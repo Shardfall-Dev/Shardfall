@@ -205,7 +205,7 @@ export class Gateway {
     if (u && u.a === a) { u[what] = false; if (!u.items && !u.pos) this.unsaved.delete(a.characterId); }
   }
   /* the progress written with the items (SF-QA-023: a lesson's gold and skill, a death's pack and ghost, in one transaction) */
-  private progressOf(a: Actor) { const b = a.ch.base || a.ch; return { hp: Math.ceil(a.hp), mana: Math.round(a.mana), ghost: a.ghost, skills: a.ch.skills, str: b.str, dex: b.dex, int: b.int, ...(a.ch.quests ? { quests: a.ch.quests } : {}) }; }   // MP-05-10: the quest state with the items   // MP-05-06b: the natural stats (a boon or hex is not saved)
+  private progressOf(a: Actor) { const b = a.ch.base || a.ch; return { hp: Math.ceil(a.hp), mana: Math.round(a.mana), ghost: a.ghost, skills: a.ch.skills, str: b.str, dex: b.dex, int: b.int, ...(a.ch.quests ? { quests: a.ch.quests } : {}), law: this.world.lawRow(a) }; }   // MP-07-01: the law row too (a looter's crime with the take, a count as soon as it is reported)   // MP-05-10: the quest state with the items   // MP-05-06b: the natural stats (a boon or hex is not saved)
   /* ground (MP-02-02, rule 7): something passed between this character and the ground (a drop, a take, a death). The realm's
      ground row (and the id counter it draws on) as it is this instant is written in the same transaction as the items: both
      or neither, so nothing is duplicated or lost. */

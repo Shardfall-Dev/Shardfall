@@ -1680,6 +1680,10 @@ export class World {
   private notoOf(a: Actor): Noto { return this.lawOf(a.realmId).notoriety(a.characterId, this.now); }
   /* the law row the gateway writes with the position: live while the character is in the world, else what it took out with it */
   lawRow(a: Actor): LawState { return this.actors.get(a.characterId) === a ? this.lawOf(a.realmId).actorState(a.characterId, this.now) : (a.law || { flag: 0, counts: [] }); }
+  /* MP-07-01: a crime or a murder count goes to the database at once, with the character's items and progress (the gateway's
+     items write carries the law row), not with the next 30 s position save: a crash right after a kill, a report or a theft
+     never forgets it. A take from a body needs no call: its own items write carries the looter's crime. */
+  private lawSaveNow(a: Actor) { if (a.ch && this.actors.get(a.characterId) === a) { a.invDirty = false; this.onInventory(a, false); } }
   /* another living character this one may choose as a target: in the same realm, seen, not itself */
   private characterOf(a: Actor, nid: number): Actor | null {
     const v = this.byNid.get(nid); return v && v.kind === 'player' && v !== a && v.ch && !v.ghost && !v.hidden && v.realmId === a.realmId ? v : null;
@@ -1704,7 +1708,7 @@ export class World {
     v.lastCombat = this.now;   // being attacked is combat (the logout rule)
     const an = shownName(a.mg as Guise, a.info.name), vn = shownName(v.mg as Guise, v.info.name), bn = how && how.by ? how.by.d.n : '', pn = how && how.pet ? how.pet.d.n : '';
     if (r.fresh) this.sink(v, 'combat', { k: 'law', ph: 'attacked', t: a.nid, msg: pn ? `${an} is attacking your ${pn}!` : bn ? `${an}'s ${bn} is attacking you!` : `${an} is attacking you!` });
-    if (r.crime && r.fresh) { this.sink(a, 'combat', { k: 'law', ph: 'crime', msg: before !== 'innocent' ? LAWC.LINES.renewed : pn ? LAWC.LINES.criminalPet(vn, pn) : bn ? LAWC.LINES.criminalBy(bn, vn) : LAWC.LINES.criminal(vn) }); this.lawCheck(a); this.witnessed(a); }
+    if (r.crime && r.fresh) { this.sink(a, 'combat', { k: 'law', ph: 'crime', msg: before !== 'innocent' ? LAWC.LINES.renewed : pn ? LAWC.LINES.criminalPet(vn, pn) : bn ? LAWC.LINES.criminalBy(bn, vn) : LAWC.LINES.criminal(vn) }); this.lawCheck(a); this.witnessed(a); this.lawSaveNow(a); }
   }
   /* the PvP law, part 3b: the other characters an area, a field, a flask or a trap of a's reaches around (x, y): living, seen, in the
      same realm, within r (and in sight of the centre when los is given), never a itself, and never where the Greenhand standing
@@ -1860,7 +1864,7 @@ export class World {
     r.list.splice(i, 1); if (!r.list.length) a.report = null;
     const L = this.lawOf(a.realmId), res = L.count(id, this.now, r.key + ':' + id); L.reported();
     this.sink(a, 'combat', { k: 'law', ph: 'reported', msg: LAWC.LINES.report(who.name), list: a.report ? a.report.list : [] });
-    if (res.counted) { k.dirty = true; this.sink(k, 'combat', { k: 'law', ph: 'counted', msg: LAWC.LINES.reported(shownName(a.mg as Guise, a.info.name), res.short || 0, res.long || 0) }); this.lawCheck(k); }
+    if (res.counted) { k.dirty = true; this.lawSaveNow(k); this.sink(k, 'combat', { k: 'law', ph: 'counted', msg: LAWC.LINES.reported(shownName(a.mg as Guise, a.info.name), res.short || 0, res.long || 0) }); this.lawCheck(k); }
     return null;
   }
   /* restored to life: the report is over, and a murderer with five or more short-term counts pays the classic penalty */
@@ -3574,7 +3578,7 @@ export class World {
     const L = this.lawOf(a.realmId), before = this.notoOf(a);   // the PvP law: stealing caught in the act is a crime (docs/design/PVP_LAW.md)
     L.crime(a.characterId, this.now, 'theft');
     this.sink(a, 'combat', { k: 'law', ph: 'crime', msg: before === 'innocent' ? THEFT_LINES.crime(m.name) : LAWC.LINES.renewed });
-    this.lawCheck(a); this.witnessed(a);
+    this.lawCheck(a); this.witnessed(a); this.lawSaveNow(a);
   }
   /* ---------- MP-05-06b: Veil of Invisibility and Unveil (veil.ts) ----------
      The veiled character is hidden as by Hiding (everything that reveals it ends the veil) and hears combat { k: 'hide', ph: 'hidden',
@@ -4114,7 +4118,7 @@ export class World {
   /* the aggression record and the crime (shared/law.js: an innocent NPC), the attacker told; guards who see it come (witnessed) */
   private lawAggressNpc(a: Actor, f: Folk) {
     const L = this.lawOf(a.realmId), before = this.notoOf(a), r = L.aggress(a.characterId, f.d.id, this.now); if (!r) return;
-    if (r.crime && r.fresh) { this.sink(a, 'combat', { k: 'law', ph: 'crime', msg: before !== 'innocent' ? LAWC.LINES.renewed : LAWC.LINES.criminal(f.d.name.split(',')[0]) }); this.lawCheck(a); this.witnessed(a); }
+    if (r.crime && r.fresh) { this.sink(a, 'combat', { k: 'law', ph: 'crime', msg: before !== 'innocent' ? LAWC.LINES.renewed : LAWC.LINES.criminal(f.d.name.split(',')[0]) }); this.lawCheck(a); this.witnessed(a); this.lawSaveNow(a); }
   }
   /* Hale's swing at his foe (guardFightTick → swingAt): a creature or a character, on his own swing timer */
   private escortSwing(fr: Fighter, nid: number, dd: number) {
@@ -4169,7 +4173,7 @@ export class World {
     const a = by && !by.creature && by.id ? this.actors.get(by.id) : null;
     if (a && a.realmId === realmId) {   // lawDowned: an innocent killed unlawfully reports a murder, once per death
       const L = this.lawOf(realmId), mr = L.murder(a.characterId, f.d.id, this.now, f.d.id + '@' + this.now.toFixed(2));
-      if (mr.counted) { this.sink(a, 'combat', { k: 'law', ph: 'reported', msg: LAWC.LINES.reported(first, mr.short ?? 0, mr.long ?? 0) }); this.lawCheck(a); }
+      if (mr.counted) { this.sink(a, 'combat', { k: 'law', ph: 'reported', msg: LAWC.LINES.reported(first, mr.short ?? 0, mr.long ?? 0) }); this.lawCheck(a); this.lawSaveNow(a); }
     }
     for (const p of this.populations.values()) if (p.realmId === realmId) for (const c of p.creatures) if (c.target === f.nid) { c.target = 0; if (c.state === 'stalk') c.state = 'return'; }
     for (const v of this.actors.values()) if (v.armed === f.nid) v.armed = 0;

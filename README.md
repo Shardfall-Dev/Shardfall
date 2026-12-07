@@ -186,6 +186,14 @@ Progress saves to the browser's local storage. If a save cannot be read, the sta
 - `tests/los-smoke/run.py` — line of sight in Chrome through real mouse, touch and key events at desktop and phone sizes: a held spell (at a creature and at the ground), a bow shot, the Attack button's aim assist and the Q target cycle are refused behind a wall and work in the open, with the wall both placed by the test and a real building wall found in the world: `python3 tests/los-smoke/run.py Shardfall_v0.120.html`
 - `tests/painted-smoke/run.py` — painted candidates in Chrome: flag off untouched, strict and bodies modes, fallbacks, equip/unequip, NPCs on the same path, save/reload, atlas preview, phone: `python3 tests/painted-smoke/run.py Shardfall_v0.113.html [chrome] [--shots DIR]`
 
+## vNEXT — Online: a crash never forgets a kill or a looting (MP-07-01)
+
+Crimes and murder counts are saved the moment they happen, with the character's items, instead of with the next 30-second save (`docs/server/KILL_LOOT.md`).
+
+- A crash right after a kill, a murder report, a theft or a looting keeps the killer's grey flag and count and the looter's crime.
+- New crash test on the real database: a kill, the report and a looting, then a crash; the ghost, the body, the looted item, the crimes and the count are all there, every item in one place. A looting whose save failed, then a crash, leaves the item on the body.
+- Spells and pets at Tobin and Hale stay refused, as in the offline game (now tested).
+
 ## v0.234 — Online: the bard's songs (MP-05-08c)
 
 Bards can play online: Musicianship, Peacemaking, Enticement and Provocation now run on the server, by the offline rules (`docs/server/BARD.md`).

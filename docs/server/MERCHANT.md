@@ -65,8 +65,9 @@ when they died, and where his abandoned cargo lies.
 
 ## Not yet
 
-- Spells, pets and arrows from far off at Tobin or Hale (blows in reach and bow shots in war mode work); wild creatures other than
-  the raiders do not pick them as prey.
+- An arrow at Tobin or Hale lands at once (no flight is tracked for them); wild creatures other than the raiders do not pick them
+  as prey. Spells and pets are not for them, as offline (`magic.js` `isLiving` and `petCommand` take creatures and people, never
+  townsfolk): a release at either is refused with the spell still held, a pet attack order is refused (`raids.test.ts`).
 - Adventurers answering his cry for help (`AMB_CFG.help`, offline adventurers are Living World step 7, still offline).
 - Trading with him at his stall (offline he is a shopkeeper with `SHOPS.trader` while selling).
 
