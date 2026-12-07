@@ -186,6 +186,16 @@ Progress saves to the browser's local storage. If a save cannot be read, the sta
 - `tests/los-smoke/run.py` — line of sight in Chrome through real mouse, touch and key events at desktop and phone sizes: a held spell (at a creature and at the ground), a bow shot, the Attack button's aim assist and the Q target cycle are refused behind a wall and work in the open, with the wall both placed by the test and a real building wall found in the world: `python3 tests/los-smoke/run.py Shardfall_v0.120.html`
 - `tests/painted-smoke/run.py` — painted candidates in Chrome: flag off untouched, strict and bodies modes, fallbacks, equip/unequip, NPCs on the same path, save/reload, atlas preview, phone: `python3 tests/painted-smoke/run.py Shardfall_v0.113.html [chrome] [--shots DIR]`
 
+## vNEXT — Online: Snooping and Stealing (MP-05-08b)
+
+Thieves work online now, by the game's own rules and the classic shard's rules for other players (`docs/server/THEFT.md`).
+
+- **Snoop** and **Steal** are on the target frame's ⋯ for another player and for humanoid creatures (smugglers, road bandits, captains, orcs, lizardmen), and the Snooping and Stealing skills' Use buttons and hotbar slots work online.
+- Snooping (within 1.5 m, in sight) reveals a hidden snooper and, on a success, opens the pack window: what is in the top of the pack, with a Steal button on each item that can change hands. A failure is noticed: a creature turns on you, a player is told you tried.
+- Stealing takes a second standing still and does not reveal you. It takes the item you picked (or one at random), part of a stack by your skill, never more than 10 stones. Whether or not it works, you may be noticed ((150 − Stealing) / 150): you are revealed, a creature shouts "Thief!" and comes for you, and a player is told; stealing from a player caught in the act makes you a criminal for two minutes (the law). A Greenhand may not steal, and nobody may steal from a Greenhand.
+- A creature's pack is rolled once; its body then holds what is left in it, and the pack is saved with the creature. A theft from a player moves the item between the two characters in one database transaction, as a trade does, journaled as op `steal`.
+- Server: `server/src/world/theft.ts`, new client message `thief { op: 'snoop' | 'steal' | 'stop' }`, welcome `authoritative.theft`. Tests `tests/server/unit/theft.test.ts`.
+
 ## v0.230 — Online: the living market (MP-04-01)
 
 Online shops now keep real shelves, as the offline market does (Living World step 2, `docs/server/MARKET.md`).
