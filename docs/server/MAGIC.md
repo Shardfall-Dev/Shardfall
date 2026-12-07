@@ -76,7 +76,8 @@ at `prep` with nothing spent.
 - **Earthshaker** (`area_percent_hit`, `sp.tgt` `self`: a release must name yourself, anything else is refused and the spell stays
   held): centred on the caster at release, 8 m; after 1 s every creature inside and in sight loses `MG.earthshaker(hp)` = half its
   current hit points (no resist; a ward soaks it first), so it never kills.
-- The caster and other characters are never victims (hostile spells on characters wait for MP-07-00). Code: `magic.ts areaBases`,
+- The caster is never a victim; other characters inside share the pool, each an attack under the law and never a Greenhand
+  (the PvP law, part 3b, `docs/design/PVP_LAW.md`). Code: `magic.ts areaBases`,
   `World.areaSpell` / `landArea`; tests `tests/server/unit/areas.test.ts`.
 
 ## Boons and hexes (MP-05-06b)
@@ -89,7 +90,7 @@ As `src/magic.js` applyStats / armorBoon / recomputeStats (`server/src/world/mag
   Stumble, Cloud Mind, Sap Strength, Threefold Curse; a creature or yourself): `−MG.A(M)` for `MG.hexDuration(M, R)` rounded up to a
   tick, R the recipient's Resisting Spells (a creature's `resist`); a hexed creature turns on the caster. **Mass Malison**
   (`stat_penalty_area`, anchored on a character or a creature): every creature within `sp.radius` (2 m) of the anchor and in its
-  sight, each with its own duration; the caster and other characters are left out (MP-07-00). Hexes on other characters are refused.
+  sight, each with its own duration; the caster is left out; other characters inside are hexed as an attack under the law, never a Greenhand (PvP law part 3b).
 - One strongest positive and one strongest negative channel per stat (`MG.applyStatMod`); a weaker cast says `none: true`.
 - **Ward of Protection** (`armor_boon`) and **Circle of Protection** (`area_armor_boon`, every living character within 3 m of the
   anchor and in its sight): `+MG.armorBonus(M)` (M/5) armour rating for `MG.boonDuration(M)`; a newer cast replaces it. It adds to
@@ -169,8 +170,8 @@ chestSpell and springRuneTrap with game.js liftLid. They work on the world's che
   held. The page aims like a ground spell (the range ring and the pointer ring) and says "Tap a chest".
 - **Rune Trap** (`trap`): one spark on the latch (`ChestState.rtrap`: the caster's Magery and Evaluating Intelligence, and who set it);
   a second is told "already" and spends the spell. It fires the next time the lid lifts (after an ordinary trap) or the open chest is
-  looked into: `MG.rollBase('magery.13')` at the trapper's Magery, `half_then_focus` against the victim's Resisting Spells. Until the
-  PvP contract (MP-07-00) it harms only the character who set it; on anyone else it bursts harming no one.
+  looked into: `MG.rollBase('magery.13')` at the trapper's Magery, `half_then_focus` against the victim's Resisting Spells. On anyone
+  but its setter it is the setter's attack under the law (PvP law part 3b); a Greenhand is spared (the spark bursts harming no one).
 - **Unravel Trap** (`disarm`): pulls the spark. Ordinary chest traps stay Remove Trap's (MP-05-09c), as offline.
 - **Arcane Lock** (`lock`): seals only a container its caster owns, and no world chest is anyone's: refused, still held.
 - **Open Seal** (`unlock`): with Magery at least 20 / 40 / 70 for the first / second / third tier (`CONTAINERS.MLOCK_REQ`, the book's
@@ -178,7 +179,7 @@ chestSpell and springRuneTrap with game.js liftLid. They work on the world's che
   lifts the lid with no lockpick and no pick time, and an armed trap still fires (SF-QA-011). Too weak: `res: 'strong'` with `need`,
   the spell is spent. An open chest or a lock already undone is told so (spent). A relock clears it.
 - **Far Hand** (`object_use`): touches the latch from afar; a rune trap there fires (on whoever stands within 1 m of the latch, under
-  the same MP-07-00 limit), otherwise nothing happens. It never lifts a lid or takes loot.
+  the same rule), otherwise nothing happens. It never lifts a lid or takes loot.
 - Events, to everyone in view of the chest: `spell { a, id, chest: [x, y], res, need?, sprung? }` (`res`: set, already, pulled, none,
   unsealed, undone, open, strong, touch) and, when a spark fires, `trap { x, y, how: 'rune', t?, dmg?, resisted? }`. Rune traps and
   undone locks are the realm's live chest state, not saved (like the traps rolled since the start). Tests
@@ -204,8 +205,8 @@ and dispelField. Wall of Stone, Wall of Flame, Wall of Venom, Wall of Paralysis,
   after 2 s on the wall when it did not take. **Wall of Paralysis**: bound on entering for `MG.bindDuration` (bosses immune), once
   per entry. What happened is told as `combat { k: 'fieldhit', f, t, kind, dmg?, poison?, bound?, resisted? }` (fire on a creature
   is the usual `wound` with `why: 'fire'`).
-- Until the PvP contract (MP-07-00) walls touch creatures (not pets) and their own caster only, never other characters, the same
-  rule as a rune trap.
+- Walls touch creatures (not pets), their own caster, and every other character but a Greenhand: touching another character is the
+  caster's attack under the law (PvP law part 3b), the same rule as a rune trap.
 - **Dispel Field** (`field_removal`): the point names a gate mouth within 1.2 m (it closes to new arrivals: `combat { k: 'gateshut',
   id, m: 'a' | 'b', by }`, the gate's payload carries `shut`, and `gate { id }` from that mouth is refused) or else a wall segment
   (one segment unravels, the rest holds). Neither: refused, still held.
@@ -231,15 +232,16 @@ summonRanged, banish and `src/magery.js` `MG.wild`, `MG.summonLife`, `MG.banishC
   bolt stop where it reaches and they can see: the same hit roll, then the bolt as spell damage at the spell's circle, halved
   when resisted (`combat { k: 'bolt' }` then the usual `hit` / `miss` with `spell`). It lasts `4 × Magery` s.
 - A **wild** summon ignores orders and picks its own victim every 2 s: within 6 m, the highest Tactics (Spirit Blades; a creature's
-  attack) or Intelligence (Aether Vortex), then the nearest. Online it picks creatures and **its own caster only**, never another
-  character or anyone's pet, until the PvP contract (MP-07-00); against its caster it strikes like a creature (armour, parry,
-  Rebounding Armor). The vortex's wounding blows poison (tier 2) one time in four. It lasts 90 s.
-- What a summon strikes turns on it, as on a pet; what it kills leaves remains credited to its caster. No character's blow, shot or
-  spell reaches a summon (as pets). A summon at 0 is gone (`combat { k: 'pet', ph: 'died' }` to the owner).
+  attack) or Intelligence (Aether Vortex), then the nearest: any creature or pet, its own caster, and (the PvP law, part 3c) any
+  other character not hidden, as offline; against a character it strikes like a creature (armour, parry, Rebounding Armor), and
+  against anyone but its caster that is its caster's attack under the law (never at a Greenhand, never a Greenhand's summon). The vortex's wounding blows poison (tier 2) one time in four. It lasts 90 s.
+- What a summon strikes turns on it, as on a pet; what it kills leaves remains credited to its caster. A character's blow, shot or
+  harmful spell reaches someone else's summon as it does their pet (an attack on its caster: `docs/design/PVP_LAW.md` part 3c). A summon at 0 is gone (`combat { k: 'pet', ph: 'died' }` to the owner).
 - **Banish Summon** (`dispel`, names a summon by nid) and **Mass Banishment** (`area_dispel`, an anchor nid or a point; every summon
   within 3 m): `MG.banishChance(M, difficulty, mass)` each (+0.10 for the mass spell). Everyone in view sees `combat { k: 'spell',
   …, banished: [nid…], held: [nid…] }` and `combat { k: 'banished', t, why: 'banished' }` as each goes; a time-out is `why: 'faded'`.
-  Until MP-07-00 they reach only **your own** summons ("Only your own summons can be banished for now").
+  They reach anyone's summons; banishing someone else's is an attack on its caster under the law, whether it goes or holds (the PvP
+  law, part 3c; never a Greenhand's, nor by one).
 - Never saved: a summon fades with time and leaves the world with its caster (`petsOut`); it is never in the character's pet rows.
 - Tests `tests/server/unit/summons-spells.test.ts`.
 

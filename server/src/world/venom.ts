@@ -11,8 +11,8 @@
      · on a hit: a character's melee blow that wounds (final damage above 0, after a parry or armour) spends one charge and
        poisons the creature it struck (SF.poisonOnto: a stronger poison replaces a weaker one, an equal one keeps the running
        one), ticking on the population's clock like Inflict Poison (MP-05-06b). A blow that kills still spends its charge. When the
-       last charge goes the venom is gone from the weapon. Characters are never poisoned by another character's blade online
-       (no PvP until MP-07-00).
+       last charge goes the venom is gone from the weapon. A blow at another character poisons it the same way (the PvP
+       law, part 1: world.ts pvpBlow).
    The charges are a property of the weapon (it.venom = { tier, charges }): saved with it, shown in its name, kept when it is put
    away. Pure helpers here; World (world.ts) owns the timer, the journal row and the events. */
 

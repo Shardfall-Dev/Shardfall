@@ -76,7 +76,7 @@ test('areaBases: the pool is split in whole shares, the remainder to the nearest
   assert.equal(eq.base.get(1), 45); assert.equal(eq.base.get(2), 0); assert.equal(eq.pool, 0, 'Earthshaker has no pool');
 });
 
-test('Chain Lightning anchored on a creature: after the impact delay the pool falls on the creatures in the 2 m ring, not on characters', () => {
+test('Chain Lightning anchored on a creature: after the impact delay the pool falls on everyone in the 2 m ring, another character too (the PvP law), never the caster', () => {
   const { w, out } = world(); const o = openPatch(10); const a = join(w, 'Ilse', o.x, o.y); const b = join(w, 'Brann', o.x + 5, o.y + 1.2, mage()); pop(w).clear();
   const c1 = bear(w, o.x + 5, o.y), c2 = bear(w, o.x + 5.8, o.y), c3 = bear(w, o.x + 5, o.y - 1), far = bear(w, o.x + 5, o.y + 6);
   const hp0 = new Map([c1, c2, c3, far].map(c => [c, c.hp]));
@@ -86,11 +86,13 @@ test('Chain Lightning anchored on a creature: after the impact delay the pool fa
   assert.equal(spells(out, 'magery.49').length, 0, 'nothing lands before the impact delay');
   steps(w, flight('magery.49'));
   const ev = spells(out, 'magery.49'), blast = ev.find(e => e.area !== undefined)!;
-  assert.ok(blast); assert.equal(blast.area, 3, 'three creatures in the ring'); assert.ok(blast.pool >= 6 && blast.pool <= 48);
-  const hits = ev.filter(e => e.area === undefined); assert.deepEqual(new Set(hits.map(e => e.t)), new Set([c1.nid, c2.nid, c3.nid]));
+  assert.ok(blast); assert.equal(blast.area, 4, 'three creatures and Brann in the ring'); assert.ok(blast.pool >= 6 && blast.pool <= 48);
+  const hits = ev.filter(e => e.area === undefined); assert.deepEqual(new Set(hits.map(e => e.t)), new Set([c1.nid, c2.nid, c3.nid, b.nid]));
   for (const e of hits) assert.ok(e.dmg <= Math.ceil(blast.pool / 3) * 2, 'a share, not the whole pool');
-  assert.equal(far.hp, hp0.get(far), 'the bear 6 m off is outside'); assert.ok(!ev.some(e => e.t === b.nid), 'another character in the ring is left out (MP-07-00)');
+  assert.equal(far.hp, hp0.get(far), 'the bear 6 m off is outside'); assert.ok(!ev.some(e => e.t === a.nid), 'never the caster');
+  assert.equal(w.lawOf('realm').notoriety('Ilse', w.now), 'criminal', 'an innocent caught in the area: a crime (the PvP law, part 3b)');
   for (const c of [c1, c2, c3]) assert.ok(c.hp < hp0.get(c)! || hits.find(e => e.t === c.nid)!.dmg === 0, 'each share is taken from its hit points');
+  assert.equal(Math.ceil(b.hp), Math.max(0, hits.find(e => e.t === b.nid)!.hp), "Brann's share is taken from his hit points");
   assert.ok(a.lastCombat > 0);
 });
 

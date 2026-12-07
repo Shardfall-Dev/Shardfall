@@ -14,6 +14,7 @@
   M.STEP = 0.05;              // seconds: the game's fixed simulation step (src/living.js STEPPER) and the server tick
   M.MOVE_SCALE = 1.0;         // = SF.MOVE_SCALE (src/rules.js), the one world speed constant: rules speeds (m/s) onto the tile scale (1.5 before v0.82)
   M.SHALLOWS = 9;             // T.SH
+  M.SLOW = .25;               // = SF.PROC.DEFS.hamstring.mag: a weapon's Hamstring on a character (the PvP law, part 3b; s.sl on the movement clock)
   M.WADE = .25;               // = SF.TRAP.slow: wading a blood channel (shared/collision.js wadeAt, MP-05-09g) as src/wyrmhold.js whTick's trap slow
   M.SECT_ANG = [90, 135, 180, 225, 270, 315, 0, 45];   // atlas order S, SW, W, NW, N, NE, E, SE (game.js)
   const angDiff = (a, b) => Math.abs(((a - b) % 360 + 540) % 360 - 180);
@@ -50,6 +51,7 @@
     sp *= (1 - (ctx.armourSpd || 0)) * ctx.enc.speed;
     if (COL.tileAt(world, Math.floor(s.x), Math.floor(s.y)) === M.SHALLOWS) sp *= .8;
     if (COL.wadeAt && COL.wadeAt(world, s.x, s.y)) sp *= 1 - M.WADE;   // MP-05-09g: a blood channel slows the wader while it stands in one
+    if (s.sl && s.t <= s.sl) sp *= 1 - M.SLOW;   // the PvP law, part 3b: a Hamstring slows the struck character's steps until s.sl on its movement clock
     const dx = i.x * sp * dt, dy = i.y * sp * dt;
     const moved = (dx || dy) ? COL.moveBy(world, s, dx, dy) : 0;
     s.sect = M.facing(s.sect, i.x * i.want, i.y * i.want);

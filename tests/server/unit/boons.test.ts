@@ -143,14 +143,15 @@ test('Ward of Protection adds +M/5 to the armour a creature’s blow meets; Circ
   expire(w, a.mg); steps(w, 2); assert.equal(a.mg.armor, null, 'the ward runs out');
 });
 
-test('Mass Malison: every creature in the ring and in sight, never the caster or another character', () => {
+test('Mass Malison: every creature and every other character in the ring and in sight (the PvP law), never the caster', () => {
   const { w, out } = world(); const o = openPatch(10); const a = join(w, 'Ilse', o.x, o.y); const b = join(w, 'Brann', o.x + 1, o.y); const p = pop(w); p.clear();
   const c1 = p.spawnAt(keyOf('grizzly_bear'), o.x + 1.5, o.y + .5)!, c2 = p.spawnAt(keyOf('grizzly_bear'), o.x + 7, o.y)!;
   const n0 = { str: a.ch.str, dex: a.ch.dex };
   holdNow(w, a, 'magery.46'); assert.equal(w.cast('Ilse', { op: 'release', nid: a.nid }), null);
-  const ev = spellEv(out, 'magery.46')[0]; assert.deepEqual(ev.hexed, [c1.nid]); assert.equal(ev.amt, -MG.A(100));
+  const ev = spellEv(out, 'magery.46')[0]; assert.deepEqual(ev.hexed, [c1.nid, b.nid]); assert.equal(ev.amt, -MG.A(100));
   assert.ok(c1.mg && MG.statDelta(c1.mg.mods, 'str', p.now) < 0); assert.equal(c2.mg, undefined);
-  assert.equal(a.ch.str, n0.str); assert.equal(b.mg.mods, undefined, 'other characters are left out'); assert.equal(c1.target, a.nid);
+  assert.equal(a.ch.str, n0.str); assert.ok(b.mg.mods, 'another character is hexed too'); assert.equal(c1.target, a.nid);
+  assert.equal(w.lawOf('realm').notoriety('Ilse', w.now), 'criminal', 'hexing an innocent is a crime');
 });
 
 test('death ends every boon and hex: the ghost has its natural stats back', () => {

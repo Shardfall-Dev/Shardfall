@@ -11,8 +11,9 @@
        Vortex), then the nearest. It ignores orders and lasts 90 s. The vortex's wounding blows poison (tier 2) one time in four.
      · Banish Summon (one) and Mass Banishment (everyone in 3 m of the anchor): MG.banishChance against the summon's difficulty, +0.10
        for the mass spell; a failure "holds on".
-   Until the PvP contract (MP-07-00), as for pets: a wild summon picks only creatures and its own caster (never another character
-   or anyone's pet); Banish Summon and Mass Banishment reach only your own summons; no character's blow or spell reaches a summon.
+   The PvP law, part 3c (docs/design/PVP_LAW.md): a wild summon picks any living creature, pet or character, as offline, and its harm
+   to another is its caster's attack under the law (never a Greenhand's, nor at one); Banish Summon and Mass Banishment reach anyone's
+   summons (another's: an attack on its caster); a character's blow or spell at another's summon is an attack on its caster.
    Summons are never saved: they fade with time and leave the world with their caster.
    Pure: no I/O, no timers; the world (world.ts) and the population (creatures.ts) call these. */
 import type { Species } from './creatures';

@@ -6,6 +6,7 @@ import path = require('node:path');
 import COL = require('../../../shared/collision');
 import MV = require('../../../shared/movement');
 import adapter = require('../../../shared/game-rules-adapter');
+import GH = require('../../../shared/greenhand');
 import { loadTerrain } from '../../../server/src/world/terrain';
 import { loadPopulation, worldClock, CLOCK_EPOCH_MS } from '../../../server/src/world/creatures';
 import { loadEconomy } from '../../../server/src/world/economy';
@@ -102,7 +103,7 @@ test('Open Seal undoes the lock: the lid lifts with no lockpick, an armed trap s
   assert.equal(msgs(out, a, 'combat').filter(p => p.k === 'spell' && p.chest).at(-1).res, 'open');
 });
 
-test('a rune trap fires on its setter at the lid, once; on anyone else it bursts harmlessly (MP-07-00)', () => {
+test('a rune trap fires on its setter at the lid, once; on anyone else it is the setter\'s attack (the PvP law), a Greenhand spared', () => {
   const { w, out } = world(); const a = mageAt(w, 'Ilse', PLAIN); const c = w.chestsOf('realm').get(key(PLAIN))!;
   (w as any).crng = () => .5;
   holdNow(w, a, 'magery.13'); w.cast('Ilse', { op: 'release', ...at(PLAIN) });
@@ -114,8 +115,13 @@ test('a rune trap fires on its setter at the lid, once; on anyone else it bursts
   const { w: w2, out: out2 } = world(); const b = mageAt(w2, 'Bo', PLAIN); const c2 = w2.chestsOf('realm').get(key(PLAIN))!;
   c2.rtrap = { M: 100, E: 100, by: 'Ilse' }; c2.unsealed = w2.now + 60; const bhp = b.hp;
   assert.equal(w2.chest('Bo', { op: 'open', x: PLAIN[0], y: PLAIN[1] }), null);
-  const t2 = msgs(out2, b, 'combat').find(p => p.k === 'trap' && p.how === 'rune'); assert.ok(t2 && t2.t === undefined, 'harms no one');
-  assert.equal(b.hp, bhp); assert.equal(c2.rtrap, null);
+  const t2 = msgs(out2, b, 'combat').find(p => p.k === 'trap' && p.how === 'rune'); assert.ok(t2 && t2.t === b.nid && t2.dmg > 0, 'it harms the opener');
+  assert.equal(b.hp, bhp - t2.dmg); assert.equal(c2.rtrap, null);
+  // a Greenhand opener is spared: the spark bursts harming no one
+  const { w: w3, out: out3 } = world(); const g = mageAt(w3, 'Gil', PLAIN); g.gh = GH.fresh(); const c3 = w3.chestsOf('realm').get(key(PLAIN))!;
+  c3.rtrap = { M: 100, E: 100, by: 'Ilse' }; c3.unsealed = w3.now + 60; const ghp = g.hp;
+  assert.equal(w3.chest('Gil', { op: 'open', x: PLAIN[0], y: PLAIN[1] }), null);
+  const t3 = msgs(out3, g, 'combat').find(p => p.k === 'trap' && p.how === 'rune'); assert.ok(t3 && t3.t === undefined); assert.equal(g.hp, ghp);
 });
 
 test('Far Hand springs a rune trap at the latch from afar; otherwise nothing happens', () => {

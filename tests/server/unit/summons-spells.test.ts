@@ -129,14 +129,15 @@ test('wild Spirit Blades hunt the highest-Tactics creature near them, ignore ord
   assert.ok(a.hp <= hp0);
 });
 
-test('another character is never a wild summon’s victim, nor can it banish your summon', () => {
-  const { w, out, a, o } = scene(0); const b = join(w, 'Bran', o.x + 4, o.y, mage(100)); b.s.x = o.x + 4; b.s.y = o.y;
+test('another character is a wild summon’s victim too (the PvP law, part 3c), and may banish your summon', () => {
+  const { w, out, a, o } = scene(0); const b = join(w, 'Bran', o.x + 4, o.y, mage(100)); b.s.x = o.x + 4; b.s.y = o.y; b.ch.skills.tactics.v = 1000;
   holdNow(w, a, BLADES); assert.equal(w.cast('Ilse', { op: 'release', x: o.x + 3, y: o.y }), null); const [c] = mineOf(w, a);
   secs(w, 5);
-  assert.equal(combat(out, b).some(e => e.a === c.nid && e.t === b.nid), false, 'Bran (Tactics 100) is left alone');
+  assert.ok(combat(out, b).some(e => e.a === c.nid && e.t === b.nid), 'Bran (Tactics 100) is its victim: Ilse attacked him');
+  assert.equal(w.lawOf('realm').notoriety('Ilse', w.now), 'criminal');
   holdNow(w, b, BANISH);
-  assert.match(w.cast('Bran', { op: 'release', nid: c.nid })!, /Only your own summons/);
-  assert.ok(b.mg.held, 'still held');
+  assert.equal(w.cast('Bran', { op: 'release', nid: c.nid }), null, 'he may banish it: fighting back is lawful');
+  assert.equal(w.lawOf('realm').notoriety('Bran', w.now), 'innocent');
 });
 
 test('Banish Summon and Mass Banishment send your summons away by MG.banishChance; a failure holds on', () => {

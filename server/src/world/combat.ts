@@ -135,6 +135,13 @@ export function secondaryOnCreature(SF: any, d: Species, value: number, fx: any,
   if (!(value > 0)) return 0;
   return SF.mitigate(value, { armorAR: monT2A(d).ar, arMul: SF.PROC.armorMul(fx, fxNow), player: false }, rng).final;
 }
+/* secondary damage on a character (game.js secondaryBlow for a player-like recipient, the PvP law part 3b): one body region's armour
+   and its magic armour (dAr, a ward), weakened by Armour Dent, halved for a player recipient; never a proc, poison, gain or wear */
+export function secondaryOnCharacter(SF: any, ch: any, value: number, fx: any, fxNow: number, dAr: number, rng: () => number): number {
+  if (!(value > 0)) return 0;
+  const rg = SF.EQ.regionArmor(ch, SF.EQ.pickRegion(rng));
+  return SF.mitigate(value, { armorAR: rg.ar + (dAr || 0), arMul: SF.PROC.armorMul(fx, fxNow), player: true }, rng).final;
+}
 /* Riposte (game.js applyBlow riposte, SF-QA-031): after a parried blow has resolved, the character's Riposte weapon rolls its parry
    proc; when it fires it counterattacks for half a roll of its own damage. Returns the value before the creature's armour, or 0. */
 export function riposteRoll(SF: any, ch: any, parryChance: number, cd: any, now: number, rng: () => number): number {
@@ -150,7 +157,7 @@ export function riposteRoll(SF: any, ch: any, parryChance: number, cd: any, now:
    body region's armour absorbs with the damage type read from that piece (game.js armorClassOf), and the blow is halved for a
    player recipient. The attacker learns its weapon skill, Tactics and Anatomy and wears its weapon; the struck piece and a
    parrying shield wear. A landed blow rolls the attacker's weapon proc with the PvP numbers: a 'pre' proc changes this very hit;
-   what a fired 'post' proc does next on a character waits for the PvP proc follow-up (PVP_LAW.md, open). Both ch are mutated only by
+   what a fired 'post' proc does next on a character is World's (world.ts pvpProc, the PvP law part 3b). Both ch are mutated only by
    learning and wear. Rebounding Armor soaks a melee blow first, as from a creature (mx.ward). */
 export function armorClassOf(SF: any, it: any): string {
   if (!it) return 'none'; const d = SF.ITEMS[it.id] || {}, fam = d.fam && SF.EQ.FAMILIES && SF.EQ.FAMILIES[d.fam], k = (fam && (fam.cls || fam.id)) || d.fam || d.armor || it.id;

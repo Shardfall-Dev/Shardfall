@@ -179,12 +179,30 @@ Progress saves to the browser's local storage. If a save cannot be read, the sta
 - `tests/server/unit/chat.test.ts` — the chat rules and the `say` protocol message; `tests/server/realtime.test.ts` covers delivery by range and limits.
 - `tests/server/unit/living.test.ts`, `tests/server/living.test.ts` — Server Living World step 1: a realm alive with nobody online, the population through a restart (ids, places, spawner timers, time away, dice), settling, rejected rows, an unreadable database, epoch fencing; the second file runs it on PostgreSQL without a single client.
 - `tests/greenhand.test.js` — the Greenhand standing's pure rules (`shared/greenhand.js`): 5 hours, renouncing twice, damaged records are veterans, the harm and loot rules: `node tests/greenhand.test.js`
-- `tests/greenhand-smoke/run.py` — the Greenhand standing in Chrome: green name, a hostile creature holds back until struck, death keeps the belongings and carries the ghost, another's kill waits two minutes, no attacking the innocent, renouncing, the time running out, reload, old saves are veterans: `python3 tests/greenhand-smoke/run.py Shardfall_v0.228.html`
+- `tests/greenhand-smoke/run.py` — the Greenhand standing in Chrome: green name, a hostile creature holds back until struck, death keeps the belongings and carries the ghost, another's kill waits two minutes, no attacking the innocent, renouncing, the time running out, reload, old saves are veterans: `python3 tests/greenhand-smoke/run.py Shardfall_v0.229.html`
 - `tests/nameplate-smoke/run.py` — overhead names in Chrome: every drawn actor named with nothing selected, measured heights (rat, person, troll, boss), notoriety, hostility and ownership colours and tags, zoom, six overlapping rats, deterministic layout, selection, hidden / invisible / not drawn, ghost, Menu → Names, phone portrait and landscape, save and reload: `python3 tests/nameplate-smoke/run.py Shardfall_v0.113.html [chrome] [screenshot-dir]`
 - `tests/controls-smoke/run.py` — v0.82 movement and targeting in Chrome: the one world speed constant (walk 4.1, run 5.3 tiles a second, shared with the online step), sprint drain 5 a second, holding the right mouse button walks toward the pointer (Shift runs, the pointer steers, release stops, no browser menu over the world, no drift on your own feet), keyboard walking, left click still selects, and the red outline on the creature you attack (a selected one keeps its ring only; name height still measured): `python3 tests/controls-smoke/run.py Shardfall_v0.113.html`
 - `tests/gm-smoke/clips.py` — gear graphics beyond idle (Stage 6b) in Chrome: every weapon, armour set, clip, direction and body through the real renderer; art gaps graded against `tests/gm-smoke/clips_baseline.json`: `python3 tests/gm-smoke/clips.py Shardfall_v0.131.html [chrome] [--shots DIR] [--update-baseline]`
 - `tests/los-smoke/run.py` — line of sight in Chrome through real mouse, touch and key events at desktop and phone sizes: a held spell (at a creature and at the ground), a bow shot, the Attack button's aim assist and the Q target cycle are refused behind a wall and work in the open, with the wall both placed by the test and a real building wall found in the world: `python3 tests/los-smoke/run.py Shardfall_v0.120.html`
 - `tests/painted-smoke/run.py` — painted candidates in Chrome: flag off untouched, strict and bodies modes, fallbacks, equip/unequip, NPCs on the same path, save/reload, atlas preview, phone: `python3 tests/painted-smoke/run.py Shardfall_v0.113.html [chrome] [--shots DIR]`
+
+## v0.229 — The law online, part 3c: pets and summons against people
+
+Pets and summons now fight under the law online (`docs/design/PVP_LAW.md` part 3c).
+
+- A pet or a controlled summon can be set on another character or on someone else's pet; a wild summon picks any creature, pet or person near it, as offline. Its blows are its owner's attack: a crime against an innocent, the victim told ("Brann's bear is attacking you!"), the harm counted for a murder report.
+- Someone else's pet or summon can be struck, shot and cursed, and the areas, walls and flasks catch it (never your own pets). That is an attack on its owner, who may then fight back lawfully. Banishing someone else's summon is too. A pet killed is gone without remains and is never a murder. The page asks once before arming on an innocent's pet; aim assist never picks someone's pet.
+- A Greenhand's pets harm no one and are harmed by no one; a Greenhand sets a pet on no one and is no summon's victim.
+- Tests: `tests/server/unit/pvp-pets.test.ts`; the pet, pet-spell and summon tests that expected pets and other people to be left out now expect the law.
+
+## v0.229 — The law online, part 3b: areas, fields, flasks, traps and weapon effects against people
+
+Everything that harms by touch or by blast now reaches other characters online, under the law (`docs/design/PVP_LAW.md` part 3b).
+
+- Chain Lightning, Meteor Shower, Earthshaker and Mass Malison catch every other character in the ring (never the caster); the walls of flame, venom and paralysis touch whoever walks in; a cinder flask's burst deals its whole blast to another character; a rune trap fires on whoever opens the chest. Each is the maker's attack: a crime against an innocent, the victim told, the harm counted for a murder report. A Greenhand is never caught and never catches anyone.
+- A weapon proc does to a character what it does offline, with the PvP numbers: Double Strike's share, bleeding from the striker, Stamina Drain, Armour Dent, Shield Disruption, Deep Wound, Concussion's mana cap, Paralyzing Blow, Hamstring (a quarter slower steps, shared with the page's prediction through `s.sl`) and Stagger. Cleave and the wide arc strike the creatures already fighting the striker.
+- Riposte answers a parried blow between characters, lawfully.
+- Tests: `tests/server/unit/pvp-effects.test.ts`; the area, field, hex-area and rune-trap tests that expected other characters to be left out now expect them caught. Next (part 3c): wild summons and pets against characters.
 
 ## v0.228 — The law online, part 3a: spells against people
 

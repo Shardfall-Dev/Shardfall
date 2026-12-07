@@ -5,7 +5,7 @@
      · Rune Trap (magery.13): one spark on the latch (ChestState.rtrap, with the caster's Magery and Evaluating Intelligence); a latch
        holds one. It fires the next time the lid lifts or the chest is looked into, on the opener (or, from Far Hand, on whoever stands
        within REMOTE of the latch): MG.rollBase('magery.13') at the trapper's Magery, half_then_focus against the victim's Resisting
-       Spells. Until the PvP contract (MP-07-00) a rune trap harms only the character who set it: on anyone else it bursts harmlessly.
+       Spells. On anyone but its setter it is the setter's attack under the law (the PvP law, part 3b); a Greenhand is spared.
      · Unravel Trap (magery.14): pulls the spark. Ordinary chest traps are Remove Trap's (MP-05-09c), as offline.
      · Arcane Lock (magery.19): seals only a container its caster owns, and no world chest is anyone's: refused, still held.
      · Open Seal (magery.23): undoes a shut chest's lock for UNSEALED seconds when Magery reaches MLOCK_REQ[tier] (40 and 70 for the

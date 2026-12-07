@@ -14,8 +14,8 @@
        resisted (half_only at the fourth circle). Wall of Venom: a poison attempt on entering (MG.poisonTier, one tier lower when
        resisted at the fifth circle) and one retry after VENOM_RETRY s on the field when it did not take. Wall of Paralysis: bound
        on entering for MG.bindDuration (bosses are immune), one bind per entry.
-     · Until the PvP contract (MP-07-00) a field touches creatures (not pets) and its own caster only, never other characters; the
-       same rule as a rune trap.
+     · A field touches creatures (not pets), its own caster and every other character but a Greenhand (the PvP law, part 3b,
+       docs/design/PVP_LAW.md): touching another character is the caster's attack under the law; the same rule as a rune trap.
      · Dispel Field: the point names a gate mouth (within MOUTH; it closes to new arrivals) or else a field segment (one segment
        unravels, the rest keeps holding). Neither there: refused, still held.
    Pure helpers here; World (world.ts fieldCast / fieldStep) applies them. */

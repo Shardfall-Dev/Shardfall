@@ -111,6 +111,10 @@
 
   LAW.LINES = {
     criminal: n => `You attack ${n}, an innocent. You are a criminal for two minutes.`,
+    /* the PvP law, part 3c: pets and summons (a pet's harm is its owner's; an attack on a pet is an attack on its owner) */
+    criminalPet: (n, p) => `You attack ${n}'s ${p}, and ${n} is an innocent. You are a criminal for two minutes.`,
+    criminalBy: (p, n) => `Your ${p} attacks ${n}, an innocent. You are a criminal for two minutes.`,
+    confirmPet: (n, p) => `${n}'s ${p} belongs to an innocent: attacking it is a crime. Press Attack again to do it.`,
     looted: n => `You loot ${n}'s body. You are a criminal for two minutes.`,
     renewed: 'Your criminal flag is renewed.',
     pardoned: 'You are no longer a criminal.',

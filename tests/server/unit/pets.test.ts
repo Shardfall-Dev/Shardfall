@@ -104,7 +104,7 @@ test('taming a rat: 4 s still, it holds still too, the skill teaches, it accepts
   assert.equal(enter.owner, 'Dorna'); assert.equal(enter.ownerName, 'Dorna'); assert.equal(enter.order, 'follow');
   assert.ok(out.some(m => m[1] === 'actor.leave' && m[2].nid === c.nid), 'met again as a pet');
   assert.equal(p.pack().rows.length, p.creatures.size - 1, 'a pet is never saved with the population');
-  assert.match(w.target(a.characterId, c.nid)!, /No valid target/, 'no character attacks a pet');
+  assert.match(w.target(a.characterId, c.nid)!, /your own pet/, 'nobody attacks their own pet (someone else’s: the PvP law, pvp-pets.test.ts)');
 });
 
 test('moving ends the attempt; a failure can anger the beast; refusals', () => {

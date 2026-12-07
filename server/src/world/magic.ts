@@ -23,7 +23,8 @@
    (nothing is spent) until its group comes online (docs/server/MAGIC.md).
    MP-05-06b, the areas: Chain Lightning and Meteor Shower (magic.js areaPool: one roll of the pool after the impact delay, split
    among the creatures within the radius of the anchor and in its sight, MG.splitPool) and Earthshaker (area_percent_hit: half of
-   each creature's current hit points, within 8 m of the caster). Other characters are left out until the PvP contract (MP-07-00).
+   each creature's current hit points, within 8 m of the caster). Other characters inside are hit too, each an attack under the law (the PvP
+   law, part 3b; never a Greenhand); the caster never.
    MP-05-06b, boons and hexes: the stat boons (Fleet Agility, Fox Cunning, Giant Strength, Threefold Blessing), the stat hexes (Stumble,
    Cloud Mind, Sap Strength, Threefold Curse, Mass Malison) and the armour boons (Ward of Protection, Circle of Protection), as
    magic.js applyStats / armorBoon: amount MG.A(M), a boon lasts MG.boonDuration(M), a hex MG.hexDuration(M, R) (the recipient's

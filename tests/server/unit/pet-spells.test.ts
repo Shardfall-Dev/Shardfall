@@ -92,12 +92,12 @@ test('boons and Ward of Protection on a pet; the ward softens the blows it takes
   const hexed = beastBlow(SF, wolf, c.d, roll(), { acc: -100 }); assert.equal(hexed.hit, false, 'a dexterity hex on the striker spoils its aim');
 });
 
-test('Circle of Protection wards the pets inside with the characters; hostile spells never reach a pet', () => {
+test('Circle of Protection wards the pets inside with the characters; your own hostile spells never reach your pet', () => {
   const { w, out, a, c } = tamed('bear');
   holdNow(w, a, 'magery.26'); assert.equal(w.cast(a.characterId, { op: 'release', nid: a.nid }), null);
   const e = spellEv(out, 'magery.26').at(-1); assert.ok(e.warded.includes(a.nid) && e.warded.includes(c.nid), JSON.stringify(e.warded));
   assert.ok(c.mg!.armor!.v > 0);
-  holdNow(w, a, 'magery.01'); assert.match(w.cast(a.characterId, { op: 'release', nid: c.nid })!, /cannot be cast on a pet/); assert.ok(a.mg.held, 'still held');
+  holdNow(w, a, 'magery.01'); assert.match(w.cast(a.characterId, { op: 'release', nid: c.nid })!, /cannot be cast on your own pet/); assert.ok(a.mg.held, 'still held');
   a.mg.held = null; holdNow(w, a, 'magery.46'); assert.equal(w.cast(a.characterId, { op: 'release', nid: c.nid }), null, 'Mass Malison may be centred on it');
   assert.ok(!spellEv(out, 'magery.46').at(-1).hexed.includes(c.nid), 'but leaves the pet alone'); assert.equal(c.mg!.mods?.str?.neg, undefined);
 });

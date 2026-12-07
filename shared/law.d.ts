@@ -36,7 +36,7 @@ export declare function statLoss(shortCounts: number): number;
 export declare function applyStatLoss(ch: any, frac: number): { frac: number; stats: Record<string, number>; skills: number };
 export declare function reportable(L: Law, victim: string, harmers: string[], t: number): string[];
 export declare const LINES: {
-  criminal(n: string): string; looted(n: string): string; renewed: string; pardoned: string; red: string; faded: string;
+  criminal(n: string): string; criminalPet(n: string, p: string): string; criminalBy(p: string, n: string): string; confirmPet(n: string, p: string): string; looted(n: string): string; renewed: string; pardoned: string; red: string; faded: string;
   reported(n: string, s: number, l: number): string; report(n: string): string; confirm(n: string): string; confirmSpell(n: string, sp: string): string; loss(p: number): string;
   noGuards: string; noCriminal: string; watchComes: string; noReach: string; vendor: string;
 };
