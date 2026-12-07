@@ -26,12 +26,17 @@
    or a character the law makes a target) and swings his glaive on his own swing timer. At 0 health one dies: a body with what he
    wore and carried (Tobin's cargo and purse), and he is back ten minutes later (SIM.npcdReady: Tobin at Mynoc's market with an
    empty cart, Hale beside him), as offline. Tobin waits up to AMB_CFG.escortWait for a dead Hale before setting out.
-   Not yet: trading with him at his stall. */
+   MP-04-01d, his stall (docs/server/MERCHANT.md "His stall"): while he is at a market (phase 'selling') and alive he keeps a shop
+   counter as offline (townlife.js lifeTalk: SHOPS.trader while selling): `stall` is his post (kind 'shop', role 'trader', key
+   'trader|<name>'), whose town is the market he is at, so the living market keeps his own shelf (restocked from that town's stores,
+   src/market.js mktTownOf) and owner decision D-03 his purse; the world opens it at his nid (world.ts stallAt). On the road, dead or
+   gone he trades with nobody. */
 import COL = require('../../../shared/collision');
 import MV = require('../../../shared/movement');
 import type { SimApi } from '../../../shared/game-rules-adapter';
 import type { WorldSystem } from './living';
 import { newFolk, type Folk, type FolkData, type Spot } from './townsfolk';
+import type { Post } from './economy';
 
 export interface TraderData {
   id: string; name: string; role: string; prof: string; town: string; route: string[];
@@ -129,6 +134,9 @@ export function checkTrader(t: any): TraderData | null {
   return { id: t.id, name: t.name, role: t.role || 'trader', prof: 'trader', town: t.route[0], route: t.route, markets: t.markets, beside: t.beside, roads: t.roads, shop: t.shop, escort: t.escort || null, raid: rd || null };
 }
 
+/* MP-04-01d: his stall's post key (the counters' 'role|name', as economy.json's posts) */
+export const stallKey = (t: { role: string; name: string }) => (t.role || 'trader') + '|' + t.name;
+
 /* a road with its running length, for "the point d metres along" */
 class Road {
   readonly cum: number[] = [0]; readonly len: number;
@@ -148,6 +156,7 @@ export class Merchant {
   private hurry = false;
   private shockUntil = 0;
   readonly fighters = new Map<number, Fighter>();   // MP-04-01c: Tobin and Hale by nid
+  readonly stall: Post;   // MP-04-01d: his shop counter while he sells (its town: the market he is at)
   stats = { departures: 0, arrivals: 0, delivered: 0, offered: 0, hurried: 0, blows: 0, drops: 0, recovered: 0, deaths: 0, returns: 0, haleSwings: 0 };
   constructor(readonly realmId: string, readonly data: TraderData, private SIM: SimApi, private host: MerchantHost, private walk: number, private rng: () => number) {
     for (const [k, r] of Object.entries(data.roads)) this.roads.set(k, new Road(r));
@@ -155,6 +164,7 @@ export class Merchant {
     this.tobin = newFolk(host.nextNid(), realmId, { id: data.id, name: data.name, role: data.role, prof: 'trader', town: data.town, home, blocks: [] } as FolkData);
     this.hale = data.escort ? newFolk(host.nextNid(), realmId, { id: data.escort.id, name: data.escort.name, role: data.escort.role || 'guard', prof: 'guard', town: data.town, home: data.beside[data.town], blocks: [] } as FolkData) : null;
     this.st = { phase: 'selling', town: data.town, dest: null, d: 0, until: 0, legs: 0, gold: TRADER.gold, cargo: [], lost: null, waitFrom: null };
+    const m0 = data.markets[data.town]; this.stall = { key: stallKey(data), role: data.role, kind: 'shop', name: data.name, x: m0[0], y: m0[1], town: data.town };
     for (const [f, prof] of [[this.tobin, 'trader'], [this.hale, 'guard']] as [Folk | null, 'trader' | 'guard'][]) if (f) {
       const max = Math.max(1, Math.round(host.maxHp ? host.maxHp(prof) : 1));
       this.fighters.set(f.nid, { f, prof, hp: max, max, dead: null, lastHit: -1e9, foe: 0, helpAt: -1e9, sw: { t: -1e9, ready: true } });
@@ -209,6 +219,12 @@ export class Merchant {
       fr.f.cell = -1; this.settle(); if (!tob && this.tobinUp === false) { const h = this.haleSpot(); this.moveTo(fr.f, h.x, h.y, 0, 0, 0); }
       this.host.place(fr.f);
     }
+  }
+  /* MP-04-01d: why he will not trade now (null: his stall is open). Offline lifeTalk: on the road he names the market to find him at */
+  stallShut(): string | null {
+    if (this.fights && !this.tobinUp) return 'There is no one at that counter.';
+    if (this.st.phase !== 'selling') return 'On the road to ' + townName(this.st.dest || this.next(this.st.town)) + '. Find me at the market there.';
+    return null;
   }
   get bodies(): Folk[] { return this.hale ? [this.tobin, this.hale] : [this.tobin]; }
   next(town: string) { const r = this.data.route; return r[(Math.max(0, r.indexOf(town)) + 1) % r.length]; }
@@ -292,7 +308,7 @@ export class Merchant {
     s.until = this.host.now() + this.host.hourSeconds() * TRADER.sellHours;
     if (c.length) { this.stats.offered += c.reduce((a, it) => a + it.qty, 0); this.stats.delivered += this.host.deliver ? this.host.deliver(to, c) : 0; s.gold = Math.min(TRADER.goldCap, s.gold + Math.floor(v * TRADER.cut)); }
     s.cargo = [];
-    const m = this.data.markets[to]; this.moveTo(this.tobin, m[0], m[1], 0, 0, 0); this.tobin.d.town = to; if (this.hale) this.hale.d.town = to;
+    const m = this.data.markets[to]; this.moveTo(this.tobin, m[0], m[1], 0, 0, 0); this.tobin.d.town = to; if (this.hale) this.hale.d.town = to; this.atStall();
     this.doing(this.tobin, 'trade', 'trade', this.host.hears(this.realmId, m[0], m[1], TRADER.hear) ? 'Fresh goods from the road!' : undefined);
     if (this.hale) this.doing(this.hale, 'escort', 'watch');
   }
@@ -301,7 +317,7 @@ export class Merchant {
     const s = this.st, r = this.road();
     if (s.phase === 'travel' && r) { const p = r.at(s.d); this.moveTo(this.tobin, p.x, p.y, p.dx, p.dy, 0); this.tobin.act = 'travel'; this.tobin.doing = 'walk'; }
     else { const m = this.data.markets[s.town]; this.moveTo(this.tobin, m[0], m[1], 0, 0, 0); this.tobin.act = this.tobin.doing = 'trade'; }
-    this.tobin.d.town = s.town; this.tobin.sent = this.tobin.act + '|' + this.tobin.doing;
+    this.tobin.d.town = s.town; this.tobin.sent = this.tobin.act + '|' + this.tobin.doing; this.atStall();
     if (this.hale) { const h = this.haleSpot(); this.moveTo(this.hale, h.x, h.y, 0, 0, 0); this.hale.d.town = s.town; this.hale.act = 'escort'; this.hale.doing = s.phase === 'travel' ? 'walk' : 'watch'; this.hale.sent = this.hale.act + '|' + this.hale.doing; }
   }
   /* Hale's place: a step behind on the road (at the start, between his stand and the road), beside the stand at a market */
@@ -337,6 +353,8 @@ export class Merchant {
     e.speed = Math.hypot(e.s.x - x0, e.s.y - y0) / dt; e.s.sect = MV.facing(e.s.sect, dx, dy) ?? e.s.sect; e.changed = true; this.host.place(e);
     return true;
   }
+  /* MP-04-01d: his stall is where he sells, in the town he is at */
+  private atStall() { const m = this.data.markets[this.st.town]; this.stall.town = this.st.town; this.stall.x = m[0]; this.stall.y = m[1]; }
   private moveTo(f: Folk, x: number, y: number, dx: number, dy: number, v: number) {
     const moved = f.s.x !== x || f.s.y !== y; f.s.x = x; f.s.y = y;
     if (dx || dy) f.s.sect = MV.facing(f.s.sect, dx, dy) ?? f.s.sect;

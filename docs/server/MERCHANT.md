@@ -63,13 +63,26 @@ A raid in progress is called off by a restart (the members walk home with what t
 longer in the world leaves its goods at the camp. The `merchant` row gains (additively, same version) Tobin's and Hale's health,
 when they died, and where his abandoned cargo lies.
 
+## His stall (MP-04-01d)
+
+| | Offline (src/townlife.js lifeTalk, src/market.js) | Online (merchant.ts `stall`, world.ts `keeperAt`) |
+| --- | --- | --- |
+| When | while he sells at a market (`phase` 'selling'), at any hour | the same; on the road the line "On the road to Vespar. Find me at the market there."; dead, "There is no one at that counter." |
+| What | `SHOPS.trader` (the goods his cart carries) | the same list (`economy.json` `shops.trader`) |
+| Shelf | his own market shelf (`mktShop`, keyed by him), the town his stall stands in | the post `trader\|Tobin, travelling merchant` (kind 'shop'), its town the market he is at: the living market keeps his shelf and restocks it from that town's stores |
+| Purse | the shop's purse | owner decision D-03: one purse per shop counter per realm, his too (1,000 gold, refill 150 an hour, filled by purchases to 3,000) |
+| Rules | the counter (`atCounter`: 4 tiles), `ACT.buy` / `ACT.sell` | every counter rule (economy.ts), murderers refused, one journal row per transaction (`counter.buy` / `counter.sell`, keeper = his post key) |
+
+His counter is his body: the client sends `counter { op, at }` with his nid, and the server checks on every command that he is
+there, alive, at a market and within reach. His shelf and purse are in the realm's `market` and `purses` rows with the others
+(`World.shopPostsOf`). His cargo still goes to the town's keepers on arrival (Market.deliver), not onto his own shelf.
+
 ## Not yet
 
 - An arrow at Tobin or Hale lands at once (no flight is tracked for them); wild creatures other than the raiders do not pick them
   as prey. Spells and pets are not for them, as offline (`magic.js` `isLiving` and `petCommand` take creatures and people, never
   townsfolk): a release at either is refused with the spell still held, a pet attack order is refused (`raids.test.ts`).
 - Adventurers answering his cry for help (`AMB_CFG.help`, offline adventurers are Living World step 7, still offline).
-- Trading with him at his stall (offline he is a shopkeeper with `SHOPS.trader` while selling).
 
 ## Tests
 
@@ -77,6 +90,10 @@ when they died, and where his abandoned cargo lies.
 refused), a whole trip with nobody online (his hour, the cart, his pace, Hale behind, the cargo onto Vespar's shelves, his purse),
 day and night at the market, what someone at the market sees and hears, the living system (saved mid-road, caught up after 60 s and
 after an hour, bad rows refused), and hurrying past danger.
+
+`tests/server/unit/stall.test.ts` (MP-04-01d): buying off his shelf into his purse and selling to him at Mynoc, reach, Hale keeps no
+counter, refused on the road, open again at Vespar with Vespar's stores, refused dead and to murderers, shelf and purse saved and
+restored.
 
 `tests/server/unit/raids.test.ts`: the export (the camp, the point beside his road out of both towns, the way down walkable), his
 and Hale's health, whole raids with nobody online (three seeds: sent, hidden in wait, risen, settled, everything taken carried or

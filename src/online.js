@@ -771,7 +771,7 @@ function owEnter(L, w) {
   ecoSpecies();   // the wildlife species the server may send (deer, hare, bear) have their art data
   ents.unshift(P); P.sw = SF.newSwing(); P.movedAt = -99; P.drawn = false;
   P.hp = you.hp ?? P.hp; P.ghost = !!you.ghost; P.armed = false; owGhSelf(you);
-  ONW = { L, ignores: owIgnoreList(ch.ignores), nid: you.nid, combat: !!(w.authoritative && w.authoritative.combat), items: !!(w.authoritative && w.authoritative.items), economy: !!(w.authoritative && w.authoritative.economy), magic: !!(w.authoritative && w.authoritative.magic), gather: !!(w.authoritative && w.authoritative.gathering), craft: !!(w.authoritative && w.authoritative.crafting), chests: !!(w.authoritative && w.authoritative.chests), pets: !!(w.authoritative && w.authoritative.pets), stealth: !!(w.authoritative && w.authoritative.stealth), bard: !!(w.authoritative && w.authoritative.bard), theft: !!(w.authoritative && w.authoritative.theft), trading: !!(w.authoritative && w.authoritative.trade), trade: null, counter: null, uidOf: new Map(), charId: ch.id, world, ctx: Object.assign(SF_MOVEMENT.ctxFor(SF, P), { ghost: !!you.ghost }), ps: { x: you.x, y: you.y, stam: you.stam, sect: you.sect || 0, t: you.t || 0, lastDrain: you.ld ?? -99, sc: you.sc || 0, sl: you.sl || 0 }, seq: 0, pending: [], batch: [], wasMoving: false,
+  ONW = { L, ignores: owIgnoreList(ch.ignores), nid: you.nid, combat: !!(w.authoritative && w.authoritative.combat), items: !!(w.authoritative && w.authoritative.items), economy: !!(w.authoritative && w.authoritative.economy), magic: !!(w.authoritative && w.authoritative.magic), gather: !!(w.authoritative && w.authoritative.gathering), craft: !!(w.authoritative && w.authoritative.crafting), chests: !!(w.authoritative && w.authoritative.chests), pets: !!(w.authoritative && w.authoritative.pets), stealth: !!(w.authoritative && w.authoritative.stealth), lore: !!(w.authoritative && w.authoritative.lore), bard: !!(w.authoritative && w.authoritative.bard), theft: !!(w.authoritative && w.authoritative.theft), trading: !!(w.authoritative && w.authoritative.trade), trade: null, counter: null, uidOf: new Map(), charId: ch.id, world, ctx: Object.assign(SF_MOVEMENT.ctxFor(SF, P), { ghost: !!you.ghost }), ps: { x: you.x, y: you.y, stam: you.stam, sect: you.sect || 0, t: you.t || 0, lastDrain: you.ld ?? -99, sc: you.sc || 0, sl: you.sl || 0 }, seq: 0, pending: [], batch: [], wasMoving: false,
     remotes: new Map(), hbTick: 0, hbSent: '', corrections: 0, lastErr: 0, acked: you.ack, notice: w.notice, viewRadius: w.world.viewRadius };
   ONW.hbSent = JSON.stringify(P.hotbar.slice(0, ONP.HOTBAR_SLOTS || 12).map(owSlotNorm));   // MP-05-03b: what the server holds now
   $('#cc').hidden = true; document.body.classList.add('online'); owBar(); STEPPER.reset(); try { SFXA.inWorld(); } catch (e) { }
@@ -939,10 +939,12 @@ function owFolkEnter(p, now) {
     life: { prof: p.prof, town: p.town, doing: p.doing, goal: { act: p.act } }, seated: !!p.sit, x: p.x, y: p.y, sect: p.sect || 0, speed: p.speed || 0, hp: p.max ? p.hp : 1, max: p.max || 1, buf: [[now, p.x, p.y, p.sect || 0, p.speed || 0]] };
   if (p.max) e.fights = true;   // MP-04-01c: Tobin and Hale can be struck (their health comes with them)
   if (p.dest) e.dest = p.dest;   // MP-04-01b: the travelling merchant's next market
+  if (p.prof === 'trader') { e.stall = true; e.counter = 'shop'; }   // MP-04-01d: at a market he keeps a shop counter (the server says when it is open)
   if (p.prof === 'carter') { e.life.cart = p.cart || 0; Object.defineProperty(e, 'towing', { get() { const g = this.life && this.life.goal; return g && /^cart/.test(g.act) ? 'orecart' : null; } }); }   // MP-04-02f: the ore cart behind him (src/mynoc.js mynocTow), as offline
   ONW.remotes.set(p.nid, e); ents.push(e);
 }
 function owFolk(p) { const e = ONW.remotes.get(p.nid); if (!e || !e.folk) return; e.life.doing = p.doing; e.life.goal = { act: p.act }; e.seated = !!p.sit;
+  if (e.stall && p.act === 'travel' && P.talkTo === e && ONW.counter) { closePanel(); ONW.counter = null; P.talkTo = null; }   // MP-04-01d: he packs up his stall
   if (p.cart !== undefined) e.life.cart = p.cart; if (p.dest) e.dest = p.dest; if (p.swing) { e.lunge = .001; if ((e.nid + Math.floor(GT)) % 9 === 0 && dist(e, P) < 16) sndAt('swing.hammer', e, { gain: .3 }); }   /* MP-04-02f: the ore cart's load, a recruit's swing at the drill */
   if (typeof p.say === 'string' && p.say) try { say(e, p.say); } catch (er) { } }   // MP-04-02b: a line overhead (a fright, a word at supper, Zzz); MP-04-02c: sit, at an inn's chair (src/npc3d.js draws the pose)
 /* MP-04-03: the town watch online (server/src/world/watch.ts). A guard stands at his post, goes for a grey or red character in his
@@ -965,6 +967,7 @@ function owFolkTalk(e) {
   if (act === 'shelter') { say(e, pick(LIFE_LINES.shelter)); return; }
   /* MP-04-01b: the travelling merchant on the road and Hale, his caravan guard (townlife.js lifeTalk) */
   if (L.prof === 'trader' && act === 'travel') { say(e, 'On the road to ' + (e.dest === 'vespar' ? 'Vespar' : 'Mynoc') + '. Find me at the market there.'); return; }
+  if (e.stall && ONW.economy) return owOpenCounter(e);   // MP-04-01d: at a market, his stall (townlife.js lifeTalk: the shop while he sells)
   if (act === 'escort') { say(e, L.doing === 'walk' ? pick(['Keep moving, friend. Bandits work this road.', 'Eyes on the rocks. That is where they hide.']) : pick(['I keep Tobin alive between the towns.', 'The road between Mynoc and Vespar is not safe. Brigands in the rocks.'])); return; }
   const met = e.metAt && GT - e.metAt < 600; e.metAt = GT;
   say(e, (met ? pick(['Hello again, ', 'Oh, ', 'Good day, ']) + first + '. ' : '') + pick(LIFE_LINES[L.doing] || LIFE_LINES[act] || LIFE_LINES.wander));
@@ -1018,10 +1021,11 @@ function owGreenhand(p, t, me) {
 function owCombat(p) {
   const W = ONW, a = owEnt(p.a), t = owEnt(p.t), me = t === P, mine = a === P;
   if (p.k === 'hide') { owHideNews(p); return; }   // MP-05-08a
+  if (p.k === 'lore') { owLoreNews(p); return; }   // MP-05-08d
   if (p.k === 'bard' || p.k === 'song') { owSongNews(p); return; }   // MP-05-08c
   if (p.k === 'theft') { owTheftNews(p, me); return; }   // MP-05-08b
   if (p.k === 'shout') { if (t && typeof p.say === 'string' && p.say) try { say(t, p.say); } catch (e) { } return; }   // MP-05-08b: a creature that caught a thief
-  if (p.k === 'refused') { if (p.what === 'gather' || p.what === 'craft' || p.what === 'chest' || p.what === 'hide' || p.what === 'thief') P.task = null; log(p.reason || 'Not now.', '#ffb070'); return; }
+  if (p.k === 'refused') { if (p.what === 'gather' || p.what === 'craft' || p.what === 'chest' || p.what === 'hide' || p.what === 'thief' || (p.what === 'item' && P.task && P.task.kind === 'owappraise')) P.task = null; log(p.reason || 'Not now.', '#ffb070'); return; }
   if (p.k === 'gate') { owGateOpen(p); return; }   // MP-05-06b: a Rune Gate opened in the realm
   if (p.k === 'quest') { owQuest(p); return; }   // MP-05-10: the optional quests
   if (p.k === 'gh') { owGreenhand(p, t, me); return; }   // the Greenhand standing (shared/greenhand.js)
@@ -1509,6 +1513,7 @@ function owUseSlot(i) {
   if (s.k === 'act' && ONW.pets && OW_PET_CARE.has(s.id)) return owPetCare(s.id);   // MP-05-07b
   if (s.k === 'act' && ONW.chests && OW_DEVICE_ABIL.has(s.id)) return owDeviceAbil(s.id);   // MP-05-09c
   if (s.k === 'act' && ONW.stealth && OW_HIDE_ABIL[s.id]) return owHide(OW_HIDE_ABIL[s.id]);   // MP-05-08a
+  if (s.k === 'act' && ONW.lore && OW_LORE_ABIL.has(s.id)) return owLore(s.id);   // MP-05-08d
   if (s.k === 'act' && ONW.bard && OW_BARD_ABIL[s.id]) return owBard(OW_BARD_ABIL[s.id]);   // MP-05-08c
   if (s.k === 'act' && ONW.theft && OW_THIEF_ABIL[s.id]) return owThief(OW_THIEF_ABIL[s.id]);   // MP-05-08b
   if (s.k === 'act' && ONW.chests && s.id === 'dig') return owDig();   // MP-05-09f
@@ -1736,6 +1741,30 @@ function owPetCare(id) {
   const nid = t.nid;
   AIM = { kind: 'herd', range: SF.SK.HERD.dest, r: .6, ok: true, pt: null, herd: true, fn: pt => { AIM = null; owSend('pet', { op: 'herd', nid, x: Math.round(pt.x * 100) / 100, y: Math.round(pt.y * 100) / 100 }); } };
   log('Tap where the animal should go.', '#9fd0ff');
+}
+/* ---------- MP-05-08d: the knowledge skills and Begging (server/src/world/lore.ts, docs/server/LORE.md). The selection is the
+   target (as for Animal Lore online); Anatomy with nothing chosen reads yourself. The server checks reach, sight and the
+   skill, and says the game's own line. */
+const OW_LORE_ABIL = new Set(['anatomy', 'evalint', 'armslore', 'itemid', 'taste', 'beg', 'forensic', 'spirit']);
+function owLore(id) {
+  if (P.ghost) return log('Ghosts cannot do that.', '#ffb070');
+  const t = P.sel;
+  if (id === 'anatomy') { if (t && t !== P && !((t.kind === 'mon' || t.kind === 'pet' || t.kind === 'remote') && t.online !== false && t.nid)) return log('Select a living creature or person for Anatomy.', '#ffb070'); return owSend('lore', { op: 'anatomy', nid: t && t !== P ? t.nid : ONW.nid }); }
+  if (id === 'evalint') { if (t && t !== P && !(t.nid && (t.kind === 'mon' || t.kind === 'pet' || t.kind === 'remote' || (t.kind === 'npc' && t.folk)))) return log('Tap a creature or person to judge.', '#9fd0ff'); return owSend('lore', { op: 'evalint', nid: t && t !== P ? t.nid : ONW.nid }); }
+  if (id === 'beg') { if (!t || t.kind !== 'npc' || !t.folk || t.role === 'guard') return log('Select the person to beg from.', '#9fd0ff'); return owSend('lore', { op: 'beg', nid: t.nid }); }
+  if (id === 'forensic') return owSend('lore', t && t.kind === 'corpse' && t.online && !t.chestKey ? { op: 'forensic', nid: t.nid } : { op: 'forensic' });
+  if (id === 'spirit') return owSend('lore', { op: 'spirit' });
+  if (id === 'armslore') { const w = P.equip.weapon || P.equip.chest; if (w && w.sid) return owItemCmd('armslore', { item: w.sid }); }
+  log(id === 'armslore' ? 'Choose a weapon or piece of armor in your backpack (Arms Lore).' : id === 'taste' ? 'Choose food, drink or a potion in your backpack and press Taste.' : 'Choose an item in your backpack and press Identify.'); try { openPanel('bag'); } catch (e) { }
+}
+function owLoreItem(op, u) { if (P.ghost) return log('Ghosts cannot handle items.', '#ffb070'); const sid = owSidOf(u); if (!sid) return log('That item is gone.', '#ffb070'); try { closePanel(); } catch (e) { } owItemCmd(op, { item: sid }); }
+function owLoreNews(p) {
+  if (p.op === 'appraise' && p.ph === 'begin') { P.task = { kind: 'owappraise', online: true, label: 'Appraising', t0: GT, t1: GT + (p.dur || SF.APPRAISE_TIME), still: true, x0: P.x, y0: P.y }; return; }
+  if (p.op === 'appraise' && P.task && P.task.kind === 'owappraise') P.task = null;
+  if (p.op === 'beg') { const f = p.t ? ONW.remotes.get(p.t) : null; if (p.ask) say(P, p.ask); if (f && p.reply) say(f, p.reply); }
+  if (p.op === 'spirit' && p.ok) P.spiritUntil = GT + (p.dur || 60);
+  if (p.op === 'taste' && p.ok) { const it = P.pack.items.find(i => i && i.sid === p.item); if (it) it.tasted = true; }
+  if (p.msg) log(p.msg, !p.ok ? '#a8a8a8' : p.op === 'beg' ? '#ffe08a' : p.op === 'spirit' ? '#c8b0ff' : p.op === 'taste' && p.poison ? '#7be07b' : '#e8d8b0');
 }
 /* MP-05-09f: treasure maps. Decode asks the server (Cartography is checked there); a decoded map only shows where it points.
    Dig: the server finds the decoded map whose spot is in reach and digs for 3 s standing still. */
@@ -2021,7 +2050,7 @@ function owInteract(survey) {
   if (!ONW || P.ghost) return;
   const sel = P.sel;
   if (!survey && sel && sel.kind === 'corpse' && sel.online) return owOpenRemains(sel);
-  if (!survey && sel && sel.kind === 'npc' && sel.keeper) return owOpenCounter(sel);
+  if (!survey && sel && sel.kind === 'npc' && (sel.keeper || (sel.stall && sel.life && sel.life.goal && sel.life.goal.act !== 'travel'))) return owOpenCounter(sel);   // MP-04-01d: the merchant's stall too
   if (!survey && ONW.chests && owDevice()) return;   // MP-05-09b: a lever or a chest beside you (game.js interactExtra, src/liarskeep.js lkInteract)
   if (!survey && ONW.craft && !(sel && sel.kind === 'node' && owNodeDist(sel) <= owNodeReach(sel))) { const st = nearestStation(['forge', 'anvil', 'bench', 'still', 'fire']); if (st) return openCraft(st.k); }   // MP-05-05: game.js interact
   if (!ONW.gather) return log('Gathering is not online on this server.', '#ffb070');
@@ -2178,6 +2207,8 @@ document.addEventListener('click', e => {
   if (fb && ONW.pets && (fb.dataset.a === 'petcmd' || (fb.dataset.a === 'abil' && fb.dataset.id === 'tame'))) { e.preventDefault(); e.stopImmediatePropagation(); try { if (fb.dataset.a === 'abil') owTame(); else owPetCmd(fb.dataset.c); } catch (x) { console.error(x); } return; }   // MP-05-07
   if (fb && ONW.pets && fb.dataset.a === 'abil' && OW_PET_CARE.has(fb.dataset.id)) { e.preventDefault(); e.stopImmediatePropagation(); try { owPetCare(fb.dataset.id); } catch (x) { console.error(x); } return; }   // MP-05-07b
   if (fb && ONW.stealth && ((fb.dataset.a === 'abil' && OW_HIDE_ABIL[fb.dataset.id]) || (fb.dataset.a === 'skuse' && OW_HIDE_SKILL[fb.dataset.k]))) { e.preventDefault(); e.stopImmediatePropagation(); try { if (fb.dataset.a === 'skuse') closePanel(); owHide(fb.dataset.a === 'abil' ? OW_HIDE_ABIL[fb.dataset.id] : OW_HIDE_SKILL[fb.dataset.k]); } catch (x) { console.error(x); } return; }   // MP-05-08a: Hiding and Stealth
+  if (fb && ONW.lore && ((fb.dataset.a === 'abil' && OW_LORE_ABIL.has(fb.dataset.id)) || (fb.dataset.a === 'skuse' && OW_LORE_ABIL.has(SKILL_ABIL[fb.dataset.k])))) { e.preventDefault(); e.stopImmediatePropagation(); try { if (fb.dataset.a === 'skuse') closePanel(); owLore(fb.dataset.a === 'abil' ? fb.dataset.id : SKILL_ABIL[fb.dataset.k]); } catch (x) { console.error(x); } return; }   // MP-05-08d
+  if (fb && ONW.lore && ONW.items && ((fb.dataset.a === 'skitem' && (fb.dataset.k === 'armslore' || fb.dataset.k === 'taste')) || fb.dataset.a === 'appraise')) { e.preventDefault(); e.stopImmediatePropagation(); try { owLoreItem(fb.dataset.a === 'appraise' ? 'appraise' : fb.dataset.k, fb.dataset.u); } catch (x) { console.error(x); } return; }   // MP-05-08d: the bag's Arms Lore, Taste and Identify
   if (fb && ONW.bard && ((fb.dataset.a === 'abil' && OW_BARD_ABIL[fb.dataset.id]) || (fb.dataset.a === 'skuse' && OW_BARD_SKILL[fb.dataset.k]))) { e.preventDefault(); e.stopImmediatePropagation(); try { if (fb.dataset.a === 'skuse') closePanel(); owBard(fb.dataset.a === 'abil' ? OW_BARD_ABIL[fb.dataset.id] : OW_BARD_SKILL[fb.dataset.k]); } catch (x) { console.error(x); } return; }   // MP-05-08c: the bard's songs
   if (fb && ONW.theft && ((fb.dataset.a === 'abil' && OW_THIEF_ABIL[fb.dataset.id]) || (fb.dataset.a === 'skuse' && OW_THIEF_SKILL[fb.dataset.k]) || fb.dataset.a === 'stealit')) { e.preventDefault(); e.stopImmediatePropagation(); try { if (fb.dataset.a === 'skuse') closePanel(); if (fb.dataset.a === 'stealit') owStealIt(+fb.dataset.u); else owThief(fb.dataset.a === 'abil' ? OW_THIEF_ABIL[fb.dataset.id] : OW_THIEF_SKILL[fb.dataset.k]); } catch (x) { console.error(x); } return; }   // MP-05-08b: Snooping and Stealing
   if (fb && ONW.chests && fb.dataset.a === 'abil' && OW_DEVICE_ABIL.has(fb.dataset.id)) { e.preventDefault(); e.stopImmediatePropagation(); try { owDeviceAbil(fb.dataset.id); } catch (x) { console.error(x); } return; }   // MP-05-09c   // the crafting panel's own tabs and choices: drawing only
