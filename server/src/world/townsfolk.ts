@@ -214,7 +214,7 @@ export interface FolkHost {
 
 /* the tile search's view of the ground: standable tile centres and free steps, cached per tile (game.js navStatic / navCanStep),
    on the ground as exported (every door open). One per ground, shared by every realm. */
-class Ground {
+export class Ground {
   private pass: Uint8Array; private edge: Uint8Array; private edgeOk: Uint8Array;
   constructor(readonly w: COL.World) { const n = w.W * w.H; this.pass = new Uint8Array(n); this.edge = new Uint8Array(n); this.edgeOk = new Uint8Array(n); }
   passable = (x: number, y: number) => {
@@ -243,14 +243,14 @@ class Ground {
   }
 }
 const grounds = new WeakMap<COL.World, Ground>();
-const groundOf = (w: COL.World) => { let g = grounds.get(w); if (!g) grounds.set(w, g = new Ground(w)); return g; };
+export const groundOf = (w: COL.World) => { let g = grounds.get(w); if (!g) grounds.set(w, g = new Ground(w)); return g; };
 const hashOf = (s: string) => { let h = 2166136261; for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619); return h >>> 0; };
 const r2 = (v: number) => Math.round(v * 100) / 100;
 /* string-pull a tile path into few waypoints, as SIM.smoothPath, but looking at most SMOOTH_AHEAD tiles ahead from each corner: the
    game's version tries every later point from each corner, which on a 300-tile walk round Abeerdoom's river is tens of thousands
    of swept checks in one tick; a corner every 24 tiles at most changes nothing a player can see */
 const SMOOTH_AHEAD = 24;
-function smooth(path: number[][], clear: (ax: number, ay: number, bx: number, by: number) => boolean) {
+export function smooth(path: number[][], clear: (ax: number, ay: number, bx: number, by: number) => boolean) {
   if (path.length < 3) return path.slice(); const out = [path[0]]; let i = 0;
   while (i < path.length - 1) { let j = Math.min(path.length - 1, i + SMOOTH_AHEAD); while (j > i + 1 && !clear(path[i][0], path[i][1], path[j][0], path[j][1])) j--; out.push(path[j]); i = j; }
   return out;
