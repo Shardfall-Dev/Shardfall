@@ -118,7 +118,7 @@ export interface Actor {
      law at remove), its notoriety as last told, who harmed it in the aggression window, and its report on death */
   law?: LawState; noto?: Noto; harm?: Map<string, number>; report?: Report | null;
 }
-export interface StealTask { nid: number; sid?: string; realm: string; t1: number; x0: number; y0: number }   // MP-05-08b
+export interface StealTask { nid: number; sid?: string; realm: string; t1: number; x0: number; y0: number; hid: boolean }   // hid: hidden when it began (hiding meanwhile ends it)   // MP-05-08b
 export type Bag = { items: any[]; ver: number };   // MP-05-08b: a creature's rolled pack
 export interface PickTask { key: string; realm: string; t1: number; x0: number; y0: number; job?: 'search' | 'disarm' | 'dig' }   // MP-05-09c: job search (Detecting Hidden) or disarm (Remove Trap); MP-05-09f: dig (key: the map's item id); none: a lock
 export interface CraftBatch { op: 'make' | 'repair'; rid: string; mat: string | null; sec: string | null; mark: boolean; item?: string; left: number; made: number; realm: string; t0: number; t1: number; x0: number; y0: number }
@@ -3464,7 +3464,7 @@ export class World {
     cd.steal = this.now + SF.SK.STEAL.delay;
     if (a.task) this.endTask(a, null); if (a.craft) this.endCraft(a, null); if (a.pick) this.endPick(a, null); if (a.coat) this.endCoat(a, null); if (a.hiding) this.endHide(a, null);   // one task at a time (game.js P.task)
     if ((a.mg as Meditation).med) this.endMeditate(a, MED_LINES.focus);
-    a.stealing = { nid, sid, realm: a.realmId, t1: this.now + THEFT.wind, x0: a.s.x, y0: a.s.y };
+    a.stealing = { nid, sid, realm: a.realmId, t1: this.now + THEFT.wind, x0: a.s.x, y0: a.s.y, hid: !!a.hidden };
     this.sink(a, 'combat', { k: 'theft', ph: 'begin', dur: THEFT.wind });
     return null;
   }
@@ -3474,6 +3474,7 @@ export class World {
   private stealStep(a: Actor) {
     const s = a.stealing!; if (a.ghost || !a.ch || a.realmId !== s.realm) { a.stealing = null; return; }
     if (Math.hypot(a.s.x - s.x0, a.s.y - s.y0) > THEFT.still) return this.endSteal(a, THEFT_LINES.moved);
+    if (a.task || a.craft || a.pick || a.coat || a.hiding || this.tames.has(a.characterId) || (!s.hid && a.hidden)) return this.endSteal(a, THEFT_LINES.other);   // one task at a time (game.js P.task): another one, or hiding, gives the steal up (security review)
     if (this.now < s.t1) return;
     a.stealing = null;
     const SF = this.SF, m = this.markOf(a, s.nid);
@@ -3481,8 +3482,8 @@ export class World {
     const v = m.v || null;
     if (v) {
       if (GH.active(v.gh)) return this.endSteal(a, THEFT_LINES.greenhandVictim);
-      if (this.hasTransit(a.characterId) || this.hasTransit(v.characterId)) return this.endSteal(a, 'Something is still being saved. Try again in a moment.');
-      const block = this.pairBlock(a, v); if (block) return this.endSteal(a, block.replace('Accept again', 'Try again'));
+      const block = this.hasTransit(a.characterId) || this.hasTransit(v.characterId) ? 'Something is still being saved. Try again in a moment.' : this.pairBlock(a, v);
+      if (block) { this.thiefCd(a).steal = 0; return this.endSteal(a, block.replace('Accept again', 'Try again')); }   // nothing was tried: the next attempt may come at once (security review: a victim's write in flight must not cost the thief its 10 s)
     }
     const bag = m.c ? this.bagOf(m.c) : null, from = v ? v.ch.pack : bag!;
     let snapA: any, snapV: any = null, bag0: any[] | null = null, marks: ReturnType<Ledger['mark']>[] = [];
@@ -3530,14 +3531,25 @@ export class World {
       return this.endSteal(a, 'The steal could not be completed.');
     }
     this.stats.steals++;
+    /* the write is handed over FIRST (as tradeCommit does); the notices after it never stop the law from seeing a caught thief */
     if (took) {
       this.stats.stolen++;
-      if (v) { this.stats.stolenFromPeople++; a.invDirty = false; v.invDirty = false; this.onPair(a, v, 'steal'); this.refreshInventory(a, false); this.refreshInventory(v, false); }
-      else this.inventoryChanged(a, true);
+      if (v) { this.stats.stolenFromPeople++; a.invDirty = false; v.invDirty = false; this.onPair(a, v, 'steal'); }
+      else { a.invDirty = false; this.onInventory(a); }
     }
-    this.sink(a, 'combat', Object.assign({ k: 'theft', ph: 'done', ok: !!took, msg: took ? THEFT_LINES.stole(took.qty, took.name) : why || THEFT_LINES.fail }, took ? { itemDef: took.def, qty: took.qty } : {}, caught ? { caught: true } : {}));
+    try {
+      if (took) { this.refreshInventory(a, false); if (v) this.refreshInventory(v, false); }
+      this.sink(a, 'combat', Object.assign({ k: 'theft', ph: 'done', ok: !!took, msg: took ? THEFT_LINES.stole(took.qty, took.name) : why || THEFT_LINES.fail }, took ? { itemDef: took.def, qty: took.qty } : {}, caught ? { caught: true } : {}));
+    } catch (e) { this.fault('steal notice', e); }
     if (caught) this.caughtStealing(a, m);
-    if (a.snooped === s.nid && !a.ghost) { const m2 = this.markOf(a, s.nid); if (m2) this.packSeen(a, s.nid, m2); }   // the snoop window shows what is left
+    try { if (a.snooped === s.nid && !a.ghost) { const m2 = this.markOf(a, s.nid); if (m2) this.packSeen(a, s.nid, m2); } } catch (e) { this.fault('steal notice', e); }   // the snoop window shows what is left
+  }
+  /* MP-05-08b (security review): a creature pack restored from the population row gets new item ids. The row is saved every minute,
+     apart from the thieves' writes: after a crash it can still hold an item a thief took, and its old session uids mean nothing to
+     this process. Bag items were never in the economy, so nothing refers to them. */
+  freshBags(realmId: string) {
+    const p = this.populations.get(realmId); if (!p || !this.SF) return;
+    for (const c of p.creatures) if (c.bag) { c.bag.items = c.bag.items.filter((it: any) => it && this.SF.ITEMS[it.id]).map((it: any) => { const o = Object.assign({}, it); delete o.uid; delete o.sid; return o; }); stamp(this.SF, c.bag.items); c.bag.items = c.bag.items.filter((it: any) => this.SF.itemShapeOk(it)); }
   }
   /* game.js TASKS.steal 'caught': revealed; a creature turns on the thief and shouts; a character notices, and it is a crime */
   private caughtStealing(a: Actor, m: NonNullable<ReturnType<World['markOf']>>) {

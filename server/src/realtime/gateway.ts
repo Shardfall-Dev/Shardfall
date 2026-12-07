@@ -290,12 +290,13 @@ export class Gateway {
   private tradeDone(a: Actor, b: Actor, what: 'trade' | 'steal' = 'trade') {
     const link: Link = { a, b }; this.links.set(a.characterId, link); this.links.set(b.characterId, link);
     void this.saveItems(a).then(ok => {
-      if (ok) { for (const x of [a, b]) this.toChar(x.characterId, { k: 'saved', what }); return; }
+      const told = what === 'steal' ? [a] : [a, b];   // MP-05-08b: an unnoticed theft is never announced to the one robbed (security review)
+      if (ok) { for (const x of told) this.toChar(x.characterId, { k: 'saved', what }); return; }
       if (this.fenced || this.stopping) return;
       for (const x of [a, b]) {
-        const v = this.valueOf(x.characterId); if (!this.links.has(x.characterId)) { this.toChar(x.characterId, { k: 'saved', what }); continue; }   // a later write of the pair already holds it
-        v.failed = true; v.awaiting.push({ what });
-        this.toChar(x.characterId, { k: 'unsaved', what, reason: what === 'trade' ? 'The server could not save the trade yet. It is trying again; until it is saved, items and gold wait.' : 'The server could not save that yet. It is trying again.' });
+        const v = this.valueOf(x.characterId); if (!this.links.has(x.characterId)) { if (told.includes(x)) this.toChar(x.characterId, { k: 'saved', what }); continue; }   // a later write of the pair already holds it
+        v.failed = true; if (told.includes(x)) v.awaiting.push({ what });
+        if (told.includes(x)) this.toChar(x.characterId, { k: 'unsaved', what, reason: what === 'trade' ? 'The server could not save the trade yet. It is trying again; until it is saved, items and gold wait.' : 'The server could not save that yet. It is trying again.' });
       }
     });
   }

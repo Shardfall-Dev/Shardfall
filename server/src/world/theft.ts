@@ -46,6 +46,7 @@ export const THEFT_LINES = {
   caught: 'You are noticed stealing!',
   slips: 'Your mark slips away.',
   moved: 'You move and stop stealing.',
+  other: 'You stop stealing.',
   stole: (qty: number, name: string) => `You steal ${qty > 1 ? qty + ' × ' : ''}${name.toLowerCase()}.`,
   /* the classic shard's notices to the one stolen from or snooped on */
   noticedSnoop: (n: string) => `You notice ${n} attempting to peek into your belongings!`,

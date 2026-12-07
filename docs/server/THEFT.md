@@ -25,11 +25,11 @@ Code: `server/src/world/theft.ts` (the pure parts) and `World.thief` / `snoop` /
 | --- | --- |
 | Whose pack | A living humanoid creature (smugglers, road bandits, captains, orcs, lizardmen; nobody's pet, not hidden) or another living character in view. Townsfolk carry no pack on the server yet. Within 1.5 m (`SK.STEAL.range`) and in sight. |
 | Snooping | A second apart. Reveals a hidden snooper. Checked across 0-100 and learned. A success shows the pack's top level; a failure is noticed: a creature that is after nobody turns on the snooper, a character is told who tried ("You notice X attempting to peek into your belongings!"). A success goes unnoticed. |
-| Stealing | Refused to a Greenhand, from a Greenhand (the classic young rule both ways), from a creature that is after the thief ("They are watching you too closely."), and within 10 s of the last attempt. 1 s standing still (moving gives it up), and the mark must still be in reach and sight. Does not reveal. |
+| Stealing | Refused to a Greenhand, from a Greenhand (the classic young rule both ways), from a creature that is after the thief ("They are watching you too closely."), and within 10 s of the last attempt. 1 s standing still (moving, another task or hiding meanwhile gives it up), and the mark must still be in reach and sight. Does not reveal. |
 | The item | One the game lets change hands (`SF.ITEMS[id].trade`), from the top level of the pack. From a stack: 1 to max(1, floor(Stealing / 10 / unit weight)). At most 10 stones (`SK.STEAL.maxStones`). Stealing is checked in `SK.stealWindow(weight)` and learned. |
 | Noticed | Independently of success, with chance (150 - Stealing) / 150 (`SK.caughtChance`). The thief is revealed. A creature comes out of hiding, shouts "Thief!" and goes for the thief (a Greenhand thief's caught theft wakes it, as a blow does). A character is told who tried, and the thief commits a crime: stealing caught in the act ([PVP_LAW.md](../design/PVP_LAW.md)), grey for two minutes, the watch called by witnesses. |
 | A creature's pack | Rolled the first time someone snoops or robs it: its loot table and purse, as at its death. From then on its body holds what is left in the pack (and its rare drops and maps), never a fresh roll. Saved with the population: the creature row's `bag`, as the offline save's (SF-QA-024). |
-| From a character | Both characters' items move all or nothing in memory (a copy of both, put back on any exception) and are written in ONE transaction with one journal row (Gateway links, `Characters.saveTrade`), as a trade is. Refused while either has a write unconfirmed, items in transit or a trade still being saved ("Try again in a moment"). Gold is checked to be conserved. The victim's open trade drops what left its backpack. |
+| From a character | Both characters' items move all or nothing in memory (a copy of both, put back on any exception) and are written in ONE transaction with one journal row (Gateway links, `Characters.saveTrade`), as a trade is. Refused while either has a write unconfirmed, items in transit or a trade still being saved ("Try again in a moment"; nothing was tried, so the 10 s wait is given back). Only the thief hears that it was saved: an unnoticed theft is never announced to the one robbed. Gold is checked to be conserved. The victim's open trade drops what left its backpack. |
 
 ## Journal (MP-02-04)
 
@@ -42,7 +42,8 @@ Code: `server/src/world/theft.ts` (the pure parts) and `World.thief` / `snoop` /
 
 - A creature's bag is saved with the population (every minute, not with the thief's write). After a crash in between, a creature
   that was robbed may have its stolen item back in its pack, or a pack that was never rolled is rolled again: at most one more
-  pack's worth per creature, the same as one more of its kind respawning. Nothing a character holds is ever copied.
+  pack's worth per creature, the same as one more of its kind respawning. A restored pack's items get new ids (`World.freshBags`),
+  so such an item is never the same item as one a character holds (security review).
 - A theft from a character is never half-written: both sides or neither.
 
 ## Not here

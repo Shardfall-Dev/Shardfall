@@ -233,7 +233,23 @@ test('a robbed creature keeps its pack through a restart (the population row\'s 
   const { w, c } = scene('lizardman');
   assert.equal(w.thief('Nim', { op: 'snoop', nid: c.nid }), null); const bag = JSON.stringify(c.bag!.items);
   const saved = JSON.parse(JSON.stringify(pop(w).pack()));
-  const w2 = world().w; pop(w2).clear(); pop(w2).unpack(saved, 0);
+  const w2 = world().w; pop(w2).clear(); pop(w2).unpack(saved, 0); w2.freshBags('realm');
   const c2 = [...pop(w2).creatures].find(x => x.id === c.id)!; assert.ok(c2 && c2.bag);
-  assert.equal(JSON.stringify(c2.bag!.items), bag);
+  const strip = (l: any[]) => JSON.stringify(l.map(i => { const o = Object.assign({}, i); delete o.uid; delete o.sid; return o; }));
+  assert.equal(strip(c2.bag!.items), strip(JSON.parse(bag)), 'the same goods');
+  const old = new Set(JSON.parse(bag).map((i: any) => i.sid));
+  assert.ok(c2.bag!.items.every((i: any) => typeof i.sid === 'string' && !old.has(i.sid) && SF.itemShapeOk(i)), 'new item ids: a stack a thief took before a crash is never the same item twice (security review)');
+});
+
+test('another task or hiding gives a steal up; a victim whose write is in flight costs the thief no cooldown', () => {
+  const { w, out, a, v } = pair();
+  assert.equal(w.thief('Nim', { op: 'steal', nid: v.nid }), null);
+  setSkill(a, 'hiding', 100); assert.equal(w.hide('Nim', 'hide'), null); ticks(w, .1);
+  assert.equal(a.stealing, null); assert.deepEqual(thefts(out, a).at(-1), { k: 'theft', ph: 'stop', msg: THEFT_LINES.other });
+  ticks(w, SF.SK.STEAL.delay + 1); (w as any).reveal(a, 'x');
+  w.pairBlock = () => 'Something is still being saved. Accept again in a moment.';
+  assert.equal(w.thief('Nim', { op: 'steal', nid: v.nid }), null); ticks(w, THEFT.wind + .1);
+  assert.match(thefts(out, a).at(-1).msg, /Try again/);
+  w.pairBlock = () => null;
+  assert.equal(w.thief('Nim', { op: 'steal', nid: v.nid }), null, 'no 10 s wait after a refusal that tried nothing');
 });
