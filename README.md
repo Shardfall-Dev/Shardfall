@@ -186,6 +186,16 @@ Progress saves to the browser's local storage. If a save cannot be read, the sta
 - `tests/los-smoke/run.py` — line of sight in Chrome through real mouse, touch and key events at desktop and phone sizes: a held spell (at a creature and at the ground), a bow shot, the Attack button's aim assist and the Q target cycle are refused behind a wall and work in the open, with the wall both placed by the test and a real building wall found in the world: `python3 tests/los-smoke/run.py Shardfall_v0.120.html`
 - `tests/painted-smoke/run.py` — painted candidates in Chrome: flag off untouched, strict and bodies modes, fallbacks, equip/unequip, NPCs on the same path, save/reload, atlas preview, phone: `python3 tests/painted-smoke/run.py Shardfall_v0.113.html [chrome] [--shots DIR]`
 
+## vNEXT — Online: trading at the travelling merchant's stall (MP-04-01d)
+
+Tobin, the travelling merchant, now trades online while he is at a market, as he does offline (`docs/server/MERCHANT.md` "His stall").
+
+- Tap him (or press E beside him) at Mynoc or Vespar market and his shop opens: bandages, food, lantern oil, arrows, bolts, cloth, vials, pine, iron bars and the basic tools, the goods his cart carries.
+- His stall is a shop like any other: his own shelf in the living market (restocked from the stores of the town he is at), his own shop purse (1,000 gold, owner decision D-03), the same counter rules, refusals and journal rows; murderers are refused.
+- On the road he says where to find him, and the panel closes when he packs up; dead, nobody is at his stall until he is back.
+- No new message and no protocol change: his counter is opened at his own id with the existing `counter` command. His shelf and purse are saved with the realm's others.
+- Not yet: spells, pets and far shots at Tobin or Hale; adventurers answering his cry.
+
 ## v0.234 — Online: the bard's songs (MP-05-08c)
 
 Bards can play online: Musicianship, Peacemaking, Enticement and Provocation now run on the server, by the offline rules (`docs/server/BARD.md`).

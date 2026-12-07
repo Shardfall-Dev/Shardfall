@@ -2861,7 +2861,7 @@ export class World {
   /* D-03: a realm's shop purses (null without the economy), keyed by the shop's post key */
   pursesOf(realmId: string): Purses | null {
     if (!this.eco) return null; const eco = this.eco;
-    let p = this.purses.get(realmId); if (!p) this.purses.set(realmId, p = new Purses(() => eco.posts.filter(x => x.kind === 'shop').map(x => x.key), () => this.now)); return p;
+    let p = this.purses.get(realmId); if (!p) this.purses.set(realmId, p = new Purses(() => this.shopPostsOf(realmId).map(x => x.key), () => this.now)); return p;   // MP-04-01d: the merchant's stall keeps a purse too
   }
   /* MP-04-01: a realm's living market (null without the economy, the rules or the clock) */
   marketOf(realmId: string): Market | null {
@@ -2869,6 +2869,18 @@ export class World {
     let m = this.markets.get(realmId); if (!m) this.markets.set(realmId, m = new Market(this.SF, this.creatureOpts.sim, this.eco, () => this.now, () => clock.dayMinutes * 60 / 24)); return m;
   }
   shopPosts(): Post[] { return this.eco ? this.eco.posts.filter(p => p.kind === 'shop') : []; }
+  /* MP-04-01d: a realm's shop counters with the travelling merchant's stall (its shelf and purse are saved with the others) */
+  shopPostsOf(realmId: string): Post[] { const m = this.folk.get(realmId)?.merchant; return m && this.eco ? this.shopPosts().concat([m.stall]) : this.shopPosts(); }
+  /* MP-04-01d: the counter at nid: a keeper at its post, or the travelling merchant at his stall (his body is the counter: it moves
+     with him; whether it is open is asked on every command, Merchant.stallShut) */
+  private stallKeepers = new Map<string, Keeper>();
+  keeperAt(realmId: string, nid: number): Keeper | null {
+    const k = this.keepers.get(nid); if (k) return k.realmId === realmId ? k : null;
+    const m = this.folk.get(realmId)?.merchant; if (!m || !this.eco || m.tobin.nid !== nid) return null;
+    let sk = this.stallKeepers.get(realmId);
+    if (!sk || sk.nid !== nid) this.stallKeepers.set(realmId, sk = { kind: 'npc', nid, realmId, s: m.tobin.s, speed: 0, changed: false, cell: -1, slot: -1, post: m.stall });
+    sk.s = m.tobin.s; return sk;
+  }
   nodesOf(realmId: string): Nodes | null {
     if (!this.res || !this.SF) return null;
     let n = this.nodes.get(realmId); if (!n) this.nodes.set(realmId, n = new Nodes(this.res, this.SF)); return n;
@@ -4340,7 +4352,7 @@ export class World {
     /* MP-02-04: one journal row per counter transaction, written with the character's items. A purchase or a lesson is a sink,
        a sale a source (paid from the shop's purse: owner decision D-03); the bank moves gold within the character */
     const SF = this.SF, seq = this.invSeq, g0 = goldOf(SF, a.ch), p0 = SF.count(a.ch.pack, 'gold'), sold = cmd.op === 'sell' && cmd.item ? findSid(a.ch.pack.items, cmd.item) : null;
-    const soldDef = sold ? sold.id : null, k = this.keepers.get(cmd.at);
+    const soldDef = sold ? sold.id : null, k = this.keeperAt(a.realmId, cmd.at);
     const why = this.counterOp(characterId, cmd);
     if (!why && this.invSeq !== seq) {
       const d = goldOf(SF, a.ch) - g0, dp = SF.count(a.ch.pack, 'gold') - p0;
@@ -4360,7 +4372,8 @@ export class World {
   private counterOp(characterId: string, cmd: CounterCmd): string | null {
     const a = this.actors.get(characterId); if (!a || !a.ch || !this.eco) return 'Counters are not available.';
     if (a.ghost) return 'The keeper cannot see you.';
-    const k = this.keepers.get(cmd.at); if (!k || k.realmId !== a.realmId) return 'There is no one at that counter.';
+    const k = this.keeperAt(a.realmId, cmd.at); if (!k) return 'There is no one at that counter.';
+    const shut = k.post.role === 'trader' && !this.keepers.has(k.nid) ? this.folk.get(a.realmId)?.merchant?.stallShut() : null; if (shut) return shut;   // MP-04-01d: the merchant trades only at a market, alive
     if (Math.hypot(k.s.x - a.s.x, k.s.y - a.s.y) > this.eco.reach + .5) return 'You are no longer at the counter.';
     const SF = this.SF, ch = a.ch, post = k.post;
     if (cmd.op === 'quest') return this.questCounter(a, k, cmd);   // MP-05-10
