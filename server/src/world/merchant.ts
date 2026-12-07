@@ -59,12 +59,12 @@ export interface Cargo { id: string; qty: number }
 export interface MerchantState { phase: MerchantPhase; town: string; dest: string | null; d: number; until: number; legs: number; gold: number; cargo: Cargo[];
   lost: { id: string; d: number } | null; waitFrom: number | null }   // MP-04-01c: the cargo he abandoned (a pile on the road, d along it), waiting for Hale
 /* MP-04-01c: the offline fighting profiles (src/npcfight.js NPC_FIGHT) of the merchant and his guard; skills are UO values (0-100) */
-export interface FightProfile { str: number; dex: number; int: number; hp: number; weapon: string; skills: Record<string, number>; wear: string[] }
+export interface FightProfile { str: number; dex: number; int: number; hp: number; weapon: string | null; shield?: string | null; skills: Record<string, number>; wear: string[] }
 export const NPC_FIGHT: Record<'trader' | 'guard', FightProfile> = {
   trader: { str: 50, dex: 50, int: 40, hp: 1, weapon: 'dagger', skills: { fencing: 35, tactics: 30, wrestling: 30 }, wear: ['shirt', 'trousers', 'boots'] },
   guard: { str: 85, dex: 70, int: 40, hp: 1.6, weapon: 'glaive', skills: { swordsmanship: 90, tactics: 90, anatomy: 70, parrying: 60, wrestling: 60 }, wear: ['chain_coif', 'chain_tunic', 'chain_leggings', 'boots'] } };
 /* one of the two as a combatant: health, death (the world clock second he died, null alive), his foe (Hale) and swing timer */
-export interface Fighter { f: Folk; prof: 'trader' | 'guard'; hp: number; max: number; dead: number | null; lastHit: number; foe: number; helpAt: number; sw: { t: number; ready: boolean } }
+export interface Fighter { f: Folk; prof: 'trader' | 'guard' | 'adventurer'; style?: string; hp: number; max: number; dead: number | null; lastHit: number; foe: number; helpAt: number; sw: { t: number; ready: boolean } }
 /* who struck: a creature (raider: one of the raid on him; raiders: how many of the raid are on him) or a character */
 export interface Blow { nid: number; name: string; creature: boolean; raider: boolean; raiders: number; id?: string }
 export const FIGHT = {
@@ -106,6 +106,7 @@ export interface MerchantHost {
   raiding?(): boolean;
   hostileNear?(realmId: string, x: number, y: number, r: number): boolean;
   npcd?(): { back: number; unseen: number };
+  cried?(x: number, y: number): void;   // MP-04-04d: Tobin cried for help (the adventurers within AMB_CFG.help come)
 }
 
 const fin = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
@@ -176,7 +177,7 @@ export class Merchant {
     if (fr.prof === 'trader' && by && by.raider && this.st.cargo.length && fr.hp - dmg > 0 && this.SIM.cargoDrop((fr.hp - dmg) / Math.max(1, fr.max), this.cargoValue(), by.raiders)) this.dropCargo();
     fr.hp -= dmg;
     if (fr.hp <= 0) { fr.hp = 0; this.die(fr, by); return true; }
-    if (fr.prof === 'trader') { if (this.st.phase === 'travel') this.hurry = true; if (by && now - fr.helpAt > FIGHT.cry) { fr.helpAt = now; const l = by.creature ? CRIES.creature : CRIES.person; this.host.told(f, l[Math.floor(this.rng() * l.length)]); } }
+    if (fr.prof === 'trader') { if (this.st.phase === 'travel') this.hurry = true; if (by && now - fr.helpAt > FIGHT.cry) { fr.helpAt = now; const l = by.creature ? CRIES.creature : CRIES.person; this.host.told(f, l[Math.floor(this.rng() * l.length)]); if (this.host.cried) this.host.cried(f.s.x, f.s.y); } }   // MP-04-04d: adventurers close enough hear it (ambCallHelp)
     return false;
   }
   /* AMB_CFG.shock: raiders burst from cover and he stands frozen a moment */

@@ -186,6 +186,16 @@ Progress saves to the browser's local storage. If a save cannot be read, the sta
 - `tests/los-smoke/run.py` — line of sight in Chrome through real mouse, touch and key events at desktop and phone sizes: a held spell (at a creature and at the ground), a bow shot, the Attack button's aim assist and the Q target cycle are refused behind a wall and work in the open, with the wall both placed by the test and a real building wall found in the world: `python3 tests/los-smoke/run.py Shardfall_v0.120.html`
 - `tests/painted-smoke/run.py` — painted candidates in Chrome: flag off untouched, strict and bodies modes, fallbacks, equip/unequip, NPCs on the same path, save/reload, atlas preview, phone: `python3 tests/painted-smoke/run.py Shardfall_v0.113.html [chrome] [--shots DIR]`
 
+## vNEXT — Online: the wandering adventurers (MP-04-04d)
+
+The game's six adventurers now live online too: Aldric, Brenna, Corvin, Dara, Elsbeth and Fenwick go out from Vespar, Mynoc and Moonglen to hunt, fight, heal themselves and come home, on the server and with nobody online (`docs/server/ADVENTURERS.md`).
+
+- They decide as offline (`SIM.advChoose`, `advTarget`): rest in town, hunt, flee when badly hurt or outmatched, go home when low on supplies, at nightfall (the cautious) or when the hunting is poor. They walk ways to their hunting grounds worked out once by the export (`server/data/townsfolk.json` `adventurers`).
+- They fight with the game's blows, arrows and spells (the mage and the healer cast by `SIM.advSpell`, with mana, reagents and the book chance), bandage themselves and drink healing draughts. Near you every blow is stepped; far from everyone a fight is settled at once.
+- They answer Tobin's cry for help, and Mynoc's and Vespar's adventurers sometimes watch the cart road by Brigand's Rest while he is on it.
+- They are innocent: striking one is a crime, killing one a murder count; they fight back in self-defence. One that dies leaves a body with its kit and purse and is back home ten minutes later.
+- Saved through restarts (living system `adventurers`). Not yet: their loot, the market and bank, repairs, skill gains, moving town, the ghost's walk, the Ashfen outlaws and expeditions.
+
 ## v0.234 — Online: the bard's songs (MP-05-08c)
 
 Bards can play online: Musicianship, Peacemaking, Enticement and Provocation now run on the server, by the offline rules (`docs/server/BARD.md`).

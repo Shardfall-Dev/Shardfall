@@ -42,6 +42,13 @@ export interface SimApi {
   cargoDrop(hpF: number, cargo: number, raiders: number, cfg?: unknown): boolean;
   shareLoot<T>(items: T[], n: number, price?: (it: T) => number): T[][];
   NPCD_CFG: { back: number; unseen: number };
+  /* MP-04-04d: the wandering adventurers (src/world.js, Living World phase 5), used by server/src/world/adventurers.ts */
+  ADV_CFG: { res: string; ghostWait: number; fleeAt: number; bandageAt: number; potionAt: number; healSpellAt: number; returnValue: number; stock: { bandage: number; draught: number; arrow: number; reagent: number };
+    short: { bandage: number; arrow: number; reagent: number }; repairBelow: number; hunt: { min: number; max: number }; sight: number; leash: number; searchFor: number; grounds: number; dayStart: number; nightAt: number };
+  ADV_STYLES: Record<string, { style: string; str: number; dex: number; int: number; skills: Record<string, number>; weapon: string | null; shield: string | null; wear: string[]; kit: Record<string, number>; cloth: string; spells?: string[]; crim?: string }>;
+  advChoose(s: unknown, cfg?: unknown): { act: 'flee' | 'fight' | 'town' | 'return' | 'hunt'; why: string[] };
+  advTarget<C extends { id: unknown; dist: number; hpF: number; ratio: number; onMe: boolean; onFriend: boolean; hostile: boolean }>(cands: C[], courage: number, sight: number): C | null;
+  advSpell(s: unknown, spells: string[], info: (id: string) => any): { id: string; self: boolean } | null;
   npcdPurse(prof: string | undefined, own: number | undefined, rnd: number, cfg?: unknown): number;
   /* Server Living World: stable actor ids and the offline save's creature rows (src/world.js) */
   newIds(saved?: { next: number }): SimIds;
