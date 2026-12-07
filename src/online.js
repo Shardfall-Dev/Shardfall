@@ -771,7 +771,7 @@ function owEnter(L, w) {
   ecoSpecies();   // the wildlife species the server may send (deer, hare, bear) have their art data
   ents.unshift(P); P.sw = SF.newSwing(); P.movedAt = -99; P.drawn = false;
   P.hp = you.hp ?? P.hp; P.ghost = !!you.ghost; P.armed = false; owGhSelf(you);
-  ONW = { L, ignores: owIgnoreList(ch.ignores), nid: you.nid, combat: !!(w.authoritative && w.authoritative.combat), items: !!(w.authoritative && w.authoritative.items), economy: !!(w.authoritative && w.authoritative.economy), magic: !!(w.authoritative && w.authoritative.magic), gather: !!(w.authoritative && w.authoritative.gathering), craft: !!(w.authoritative && w.authoritative.crafting), chests: !!(w.authoritative && w.authoritative.chests), pets: !!(w.authoritative && w.authoritative.pets), stealth: !!(w.authoritative && w.authoritative.stealth), theft: !!(w.authoritative && w.authoritative.theft), trading: !!(w.authoritative && w.authoritative.trade), trade: null, counter: null, uidOf: new Map(), charId: ch.id, world, ctx: Object.assign(SF_MOVEMENT.ctxFor(SF, P), { ghost: !!you.ghost }), ps: { x: you.x, y: you.y, stam: you.stam, sect: you.sect || 0, t: you.t || 0, lastDrain: you.ld ?? -99, sc: you.sc || 0, sl: you.sl || 0 }, seq: 0, pending: [], batch: [], wasMoving: false,
+  ONW = { L, ignores: owIgnoreList(ch.ignores), nid: you.nid, combat: !!(w.authoritative && w.authoritative.combat), items: !!(w.authoritative && w.authoritative.items), economy: !!(w.authoritative && w.authoritative.economy), magic: !!(w.authoritative && w.authoritative.magic), gather: !!(w.authoritative && w.authoritative.gathering), craft: !!(w.authoritative && w.authoritative.crafting), chests: !!(w.authoritative && w.authoritative.chests), pets: !!(w.authoritative && w.authoritative.pets), stealth: !!(w.authoritative && w.authoritative.stealth), bard: !!(w.authoritative && w.authoritative.bard), theft: !!(w.authoritative && w.authoritative.theft), trading: !!(w.authoritative && w.authoritative.trade), trade: null, counter: null, uidOf: new Map(), charId: ch.id, world, ctx: Object.assign(SF_MOVEMENT.ctxFor(SF, P), { ghost: !!you.ghost }), ps: { x: you.x, y: you.y, stam: you.stam, sect: you.sect || 0, t: you.t || 0, lastDrain: you.ld ?? -99, sc: you.sc || 0, sl: you.sl || 0 }, seq: 0, pending: [], batch: [], wasMoving: false,
     remotes: new Map(), hbTick: 0, hbSent: '', corrections: 0, lastErr: 0, acked: you.ack, notice: w.notice, viewRadius: w.world.viewRadius };
   ONW.hbSent = JSON.stringify(P.hotbar.slice(0, ONP.HOTBAR_SLOTS || 12).map(owSlotNorm));   // MP-05-03b: what the server holds now
   $('#cc').hidden = true; document.body.classList.add('online'); owBar(); STEPPER.reset(); try { SFXA.inWorld(); } catch (e) { }
@@ -1018,6 +1018,7 @@ function owGreenhand(p, t, me) {
 function owCombat(p) {
   const W = ONW, a = owEnt(p.a), t = owEnt(p.t), me = t === P, mine = a === P;
   if (p.k === 'hide') { owHideNews(p); return; }   // MP-05-08a
+  if (p.k === 'bard' || p.k === 'song') { owSongNews(p); return; }   // MP-05-08c
   if (p.k === 'theft') { owTheftNews(p, me); return; }   // MP-05-08b
   if (p.k === 'shout') { if (t && typeof p.say === 'string' && p.say) try { say(t, p.say); } catch (e) { } return; }   // MP-05-08b: a creature that caught a thief
   if (p.k === 'refused') { if (p.what === 'gather' || p.what === 'craft' || p.what === 'chest' || p.what === 'hide' || p.what === 'thief') P.task = null; log(p.reason || 'Not now.', '#ffb070'); return; }
@@ -1508,6 +1509,7 @@ function owUseSlot(i) {
   if (s.k === 'act' && ONW.pets && OW_PET_CARE.has(s.id)) return owPetCare(s.id);   // MP-05-07b
   if (s.k === 'act' && ONW.chests && OW_DEVICE_ABIL.has(s.id)) return owDeviceAbil(s.id);   // MP-05-09c
   if (s.k === 'act' && ONW.stealth && OW_HIDE_ABIL[s.id]) return owHide(OW_HIDE_ABIL[s.id]);   // MP-05-08a
+  if (s.k === 'act' && ONW.bard && OW_BARD_ABIL[s.id]) return owBard(OW_BARD_ABIL[s.id]);   // MP-05-08c
   if (s.k === 'act' && ONW.theft && OW_THIEF_ABIL[s.id]) return owThief(OW_THIEF_ABIL[s.id]);   // MP-05-08b
   if (s.k === 'act' && ONW.chests && s.id === 'dig') return owDig();   // MP-05-09f
   if (s.k === 'act' && ONW.gather && s.id === 'camp') return owCamp();   // MP-05-05b
@@ -1620,6 +1622,26 @@ function owDeviceAbil(id) {
 /* ---------- MP-05-08a: Hiding and Stealth (server/src/world/stealth.ts). The server hides you, spends your quiet steps and
    reveals you; state.you says whether you are hidden (owVitals), combat { k: 'hide' } says why. */
 const OW_HIDE_ABIL = { hide: 'hide', stealth: 'stealth' }, OW_HIDE_SKILL = { hiding: 'hide', stealth: 'stealth' };
+/* ---------- MP-05-08c: the bard's songs (server/src/world/bard.ts). The server checks Musicianship and the bardic skill, calms,
+   lures and provokes its creatures; the page picks the creatures and shows what it is told. */
+const OW_BARD_ABIL = { play: 'play', peace: 'peace', entice: 'entice', provoke: 'provoke' }, OW_BARD_SKILL = { musicianship: 'play', peacemaking: 'peace', enticement: 'entice', provocation: 'provoke' };
+const owWildMon = e => e.kind === 'mon' && e.online && !e.ownedBy && alive(e) && !(MON[e.type] && MON[e.type].boss);
+function owBard(op) {
+  if (P.ghost) return log('Ghosts cannot do that.', '#ffb070');
+  if (!SF.count(P.pack, 'lute')) return log('You need an instrument (a reed lute from the provisioner).', '#ffb070');
+  if (op === 'play' || op === 'peace') return owSend('bard', { op });
+  if (op === 'entice') return pickTarget('Tap the creature to lure.', owWildMon, m => owSend('bard', { op, nid: m.nid }));
+  pickTarget('Tap the creature to provoke.', owWildMon, a => pickTarget(`Tap the creature to set the ${(MON[a.type] || {}).n || 'creature'} against.`, e => owWildMon(e) && e !== a, b => owSend('bard', { op, nid: a.nid, nid2: b.nid }), false), false);
+}
+function owSongNews(p) {
+  if (p.k === 'bard') { if (p.msg) log(p.msg, !p.ok ? (p.op === 'provoke' ? '#ff8a6a' : '#a8a8a8') : p.op === 'provoke' ? '#ff9a6a' : p.op === 'play' || p.op === 'entice' ? '#c8e0ff' : '#9fd0ff'); return; }
+  const a = owEnt(p.a); if (!a) return;
+  try { sndAt(p.op === 'provoke' ? 'bard.provoke' : p.op === 'entice' ? 'bard.discord' : 'bard.lullaby', a, { gain: p.op === 'play' ? .6 : 1 }); } catch (e) { }
+  if (!p.ok) return;
+  if (p.op === 'peace') { FX.push({ k: 'ring', x: a.x, y: a.y, c: '#9fd0ff', t0: GT, dur: 1 }); for (const n of p.mons || []) { const m = owEnt(n); if (m) floater(m.x, m.y, 'calmed', '#9fd0ff'); } if (a === P) P.armed = false; }
+  else if (p.op === 'entice') { const m = owEnt(p.t); if (m) floater(m.x, m.y, 'enticed', '#c8e0ff'); }
+  else if (p.op === 'provoke') { const m = owEnt(p.t); if (m) floater(m.x, m.y, 'provoked!', '#ff9a6a'); }
+}
 function owHide(op) { if (P.ghost) return log('Ghosts cannot do that.', '#ffb070'); owSend('hide', { op }); }
 function owHideNews(p) {
   if (p.ph === 'begin') { P.task = { kind: 'owhide', online: true, label: 'Hiding', t0: GT, t1: GT + (p.dur || .7), still: true, x0: P.x, y0: P.y }; return; }
@@ -2156,6 +2178,7 @@ document.addEventListener('click', e => {
   if (fb && ONW.pets && (fb.dataset.a === 'petcmd' || (fb.dataset.a === 'abil' && fb.dataset.id === 'tame'))) { e.preventDefault(); e.stopImmediatePropagation(); try { if (fb.dataset.a === 'abil') owTame(); else owPetCmd(fb.dataset.c); } catch (x) { console.error(x); } return; }   // MP-05-07
   if (fb && ONW.pets && fb.dataset.a === 'abil' && OW_PET_CARE.has(fb.dataset.id)) { e.preventDefault(); e.stopImmediatePropagation(); try { owPetCare(fb.dataset.id); } catch (x) { console.error(x); } return; }   // MP-05-07b
   if (fb && ONW.stealth && ((fb.dataset.a === 'abil' && OW_HIDE_ABIL[fb.dataset.id]) || (fb.dataset.a === 'skuse' && OW_HIDE_SKILL[fb.dataset.k]))) { e.preventDefault(); e.stopImmediatePropagation(); try { if (fb.dataset.a === 'skuse') closePanel(); owHide(fb.dataset.a === 'abil' ? OW_HIDE_ABIL[fb.dataset.id] : OW_HIDE_SKILL[fb.dataset.k]); } catch (x) { console.error(x); } return; }   // MP-05-08a: Hiding and Stealth
+  if (fb && ONW.bard && ((fb.dataset.a === 'abil' && OW_BARD_ABIL[fb.dataset.id]) || (fb.dataset.a === 'skuse' && OW_BARD_SKILL[fb.dataset.k]))) { e.preventDefault(); e.stopImmediatePropagation(); try { if (fb.dataset.a === 'skuse') closePanel(); owBard(fb.dataset.a === 'abil' ? OW_BARD_ABIL[fb.dataset.id] : OW_BARD_SKILL[fb.dataset.k]); } catch (x) { console.error(x); } return; }   // MP-05-08c: the bard's songs
   if (fb && ONW.theft && ((fb.dataset.a === 'abil' && OW_THIEF_ABIL[fb.dataset.id]) || (fb.dataset.a === 'skuse' && OW_THIEF_SKILL[fb.dataset.k]) || fb.dataset.a === 'stealit')) { e.preventDefault(); e.stopImmediatePropagation(); try { if (fb.dataset.a === 'skuse') closePanel(); if (fb.dataset.a === 'stealit') owStealIt(+fb.dataset.u); else owThief(fb.dataset.a === 'abil' ? OW_THIEF_ABIL[fb.dataset.id] : OW_THIEF_SKILL[fb.dataset.k]); } catch (x) { console.error(x); } return; }   // MP-05-08b: Snooping and Stealing
   if (fb && ONW.chests && fb.dataset.a === 'abil' && OW_DEVICE_ABIL.has(fb.dataset.id)) { e.preventDefault(); e.stopImmediatePropagation(); try { owDeviceAbil(fb.dataset.id); } catch (x) { console.error(x); } return; }   // MP-05-09c   // the crafting panel's own tabs and choices: drawing only
   if (fb && ONW.chests && ((fb.dataset.a === 'abil' && fb.dataset.id === 'dig') || (fb.dataset.a === 'skitem' && fb.dataset.k === 'decode'))) { e.preventDefault(); e.stopImmediatePropagation(); try { if (fb.dataset.a === 'abil') owDig(); else owDecode(fb.dataset.u); } catch (x) { console.error(x); } return; }   // MP-05-09f: treasure maps

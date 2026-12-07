@@ -64,6 +64,7 @@ import { questBook, accept as questAccept, claim as questClaim, more as questMor
 import { safeRest, type Rest } from './logout';   // D-05: leaving the world as in the old days
 import { CAMPING, carveBlade, NO_BLADE, rollSkin, carvable, nearTree, fireSpot, ownFire, type CampFire } from './camping';   // MP-05-04b / MP-05-05b
 import { HIDE, REVEAL, stealthRefusal, walkQuiet, type Quiet, type Hiding } from './stealth';   // MP-05-08a
+import { BARD, BARD_LINES, DISPLAY, SKILL_OF, bardDiff, bardRange, bardWindow, freshCd, hasInstrument, type BardCd, type BardOp } from './bard';   // MP-05-08c
 import { HUMANOID, THEFT, THEFT_LINES, rollPack, stealPick, packView, thiefRefusal } from './theft';   // MP-05-08b
 import { castVeil, veilBroken, veilLeft, unveilChance, VEIL_LINES, type Veil } from './veil';   // MP-05-06b: Veil of Invisibility, Unveil
 import { MED_LINES, refuseMeditate, medWindow, armourBlocks, medActive, learnRefusal, type Meditation } from './meditation';   // MP-05-06b
@@ -314,13 +315,14 @@ export class World {
   /* MP-05-07b: a Veterinary treatment under way, and when Animal Lore and Herding may be used again (by character id) */
   private vets = new Map<string, { nid: number; realm: string; t1: number; cure: boolean }>();
   private careCd = new Map<string, { lore: number; herd: number }>();
+  private bardCds = new Map<string, BardCd>();   // MP-05-08c: the bard's songs' cool-downs by character (a reconnect keeps them)
   private thiefCds = new Map<string, { snoop: number; steal: number }>();   // MP-05-08b: Snooping and Stealing cooldowns by character (a reconnect keeps them)
   private hideCds = new Map<string, { hide: number; stealth: number }>();   // MP-05-08a: Hiding and Stealth cooldowns by character (a reconnect keeps them)
   private devCds = new Map<string, { search: number; untrap: number }>();   // MP-05-09c: Detecting Hidden and Remove Trap cooldowns by character (a reconnect keeps them)   // realm + door → world time before which it cannot be used again (game.js d.cd)
   private sink: Sink = () => {};
   readonly viewRadius: number;
   stats = { errors: 0, lastTickAt: 0, ticks: 0, overruns: 0, lastStepMs: 0, maxStepMs: 0, totalStepMs: 0, inputsApplied: 0, inputsDropped: 0, stairs: 0, doors: 0, doorsRefused: 0, travels: 0, gatesOpened: 0, gateSteps: 0, fieldsRaised: 0, fieldsDispelled: 0, inputsLate: 0, actors: 0, creatures: 0, creaturesActive: 0, creatureMs: 0, townsfolk: 0, guards: 0, entersDeferred: 0,
-    groundUnsaved: 0, groundDecayed: 0, groundDecayedItems: 0, groundDecayedGold: 0, commandsUndone: 0, undoFailed: 0, strokes: 0, nodesRefilled: 0, crafts: 0, repairs: 0, picks: 0, searches: 0, creaturesFound: 0, creaturesUnveiled: 0, veils: 0, unveiled: 0, hideTries: 0, meditations: 0, hidden: 0, revealed: 0, peopleFound: 0, trapsFound: 0, trapsDisarmed: 0, chestsOpened: 0, mapsDropped: 0, mapsDecoded: 0, treasuresDug: 0, trapsSprung: 0, mimicsWoken: 0, levers: 0, fixturesUsed: 0, fixturesBack: 0, fixturesWoke: 0, summoned: 0, floods: 0, floodBurns: 0, tamed: 0, petsDied: 0, petPvp: 0, petsFed: 0, petsWild: 0, vetTreated: 0, lores: 0, herded: 0, conjured: 0, banished: 0, conjuredFaded: 0, drillsRisen: 0, drillsGone: 0, carved: 0, kindling: 0, firesLit: 0, campsMade: 0, campsCleared: 0, creatureBites: 0, creatureKills: 0, tradesOpened: 0, tradesDone: 0, snoops: 0, snoopsFailed: 0, steals: 0, stolen: 0, stolenFromPeople: 0, thievesCaught: 0 };
+    groundUnsaved: 0, groundDecayed: 0, groundDecayedItems: 0, groundDecayedGold: 0, commandsUndone: 0, undoFailed: 0, strokes: 0, nodesRefilled: 0, crafts: 0, repairs: 0, picks: 0, searches: 0, creaturesFound: 0, creaturesUnveiled: 0, veils: 0, unveiled: 0, hideTries: 0, meditations: 0, hidden: 0, revealed: 0, peopleFound: 0, trapsFound: 0, trapsDisarmed: 0, chestsOpened: 0, mapsDropped: 0, mapsDecoded: 0, treasuresDug: 0, trapsSprung: 0, mimicsWoken: 0, levers: 0, fixturesUsed: 0, fixturesBack: 0, fixturesWoke: 0, summoned: 0, floods: 0, floodBurns: 0, tamed: 0, petsDied: 0, petPvp: 0, petsFed: 0, petsWild: 0, vetTreated: 0, lores: 0, herded: 0, conjured: 0, banished: 0, conjuredFaded: 0, drillsRisen: 0, drillsGone: 0, carved: 0, kindling: 0, firesLit: 0, campsMade: 0, campsCleared: 0, creatureBites: 0, creatureKills: 0, tradesOpened: 0, tradesDone: 0, songs: 0, calmed: 0, enticed: 0, provoked: 0, snoops: 0, snoopsFailed: 0, steals: 0, stolen: 0, stolenFromPeople: 0, thievesCaught: 0 };
 
   constructor(public terrain: Terrain | null, opts: { viewRadius?: number; creatures?: CreatureOpts | null; combat?: CombatOpts | null; economy?: EconomyData | null; resources?: ResourceData | null; townsfolk?: TownsfolkData | null } = {}) {
     this.viewRadius = opts.viewRadius || P.VIEW_RADIUS; this.creatureOpts = opts.creatures || null;
@@ -2105,11 +2107,11 @@ export class World {
      { k: 'pet', ph: 'fed' | 'treating' | 'treated' | 'lore' | 'herd' | 'mood' | 'wild', ... }. */
   private careCdOf(a: Actor) { let c = this.careCd.get(a.characterId); if (!c) { c = { lore: -1e9, herd: -1e9 }; this.careCd.set(a.characterId, c); } return c; }
   private nearPet(a: Actor, nid: number) { const c = this.livePets(a).find(o => o.nid === nid); return c && !c.dead ? c : null; }
-  private skillLook(a: Actor, keys: [string, number, number][], target: string): boolean[] | string {   // the checks of one use, learned as offline (skillCheck)
+  private skillLook(a: Actor, keys: [string, number, number][], target: string, chain = false): boolean[] | string {   // the checks of one use, learned as offline (skillCheck); chain: each only after the one before succeeded (MP-05-08c: Musicianship first)
     const SF = this.SF, ch = a.ch, out: boolean[] = [];
     const why = this.command(a.characterId, () => {
       const before = { str: ch.str, dex: ch.dex, int: ch.int }, learned: Learned[] = [];
-      for (const [k, lo, hi] of keys) { const r = SF.SK.check(ch, k, lo, hi, { rng: this.rng, now: this.now, target, locks: ch.statLocks }); note(SF, ch, before, k, r.learn, learned); out.push(!!r.success); }
+      for (const [k, lo, hi] of keys) { if (chain && out.length && !out[out.length - 1]) { out.push(false); continue; } const r = SF.SK.check(ch, k, lo, hi, { rng: this.rng, now: this.now, target, locks: ch.statLocks }); note(SF, ch, before, k, r.learn, learned); out.push(!!r.success); }
       if (learned.length) this.learned(a, learned);
       return null;
     });
@@ -3622,6 +3624,72 @@ export class World {
     for (const c of mons) if (this.crng() < MG.revealChance(M, det, c.d.diff || 40, 0) && pop!.reveal(c)) { m++; this.stats.creaturesUnveiled++; }
     this.stats.unveiled += n;
     this.event(a.realmId, x, y, Object.assign({ k: 'spell', a: a.nid, id: sp.id, x: r3(x), y: r3(y), r, unveil: n }, m ? { mons: m } : {}));
+    return null;
+  }
+  /* ---------- MP-05-08c: the bard's songs (server/src/world/bard.ts, docs/server/BARD.md) ----------
+     bard { op: 'play' | 'peace' | 'entice' | 'provoke', nid?, nid2? }. The bard hears combat { k: 'bard', op, ok, msg, n? }; everyone
+     in view sees combat { k: 'song', a, op, ok, t?, t2?, mons? } (mons: the creatures calmed). Returns a refusal (nothing spent). */
+  get bardOn() { return !!(this.SF && this.creatureOpts); }
+  bard(characterId: string, cmd: { op: string; nid?: number; nid2?: number }): string | null {
+    const a = this.actors.get(characterId); if (!a || !a.ch || !this.bardOn) return 'Bard skills are not online on this server.';
+    if (a.ghost) return 'Ghosts cannot do that.';
+    const op = cmd.op as BardOp; if (!SKILL_OF[op]) return 'Unknown song.';
+    const SF = this.SF, ch = a.ch, p = this.populations.get(a.realmId); if (!p) return 'Bard skills are not online here.';
+    if (!hasInstrument(SF, ch)) return BARD_LINES.instrument;
+    let cd = this.bardCds.get(characterId); if (!cd) this.bardCds.set(characterId, cd = freshCd());
+    if (op !== 'play' && this.now < cd.busy) return BARD_LINES.playing;
+    if (this.now < cd[op]) return BARD_LINES.notReady(DISPLAY[op], cd[op] - this.now);
+    const skill = SKILL_OF[op], range = bardRange(SF, SF.SK.value(ch, skill)) + BARD.reachLag, B = SF.SK.BARD;
+    const inSong = (c: Creature) => Math.hypot(c.s.x - a.s.x, c.s.y - a.s.y) <= range;
+    /* a wild creature the song may name: alive, not a pet, a summon or a drill, not hidden, within reach and in sight */
+    const named = (nid: number | undefined): Creature | string => {
+      const c = typeof nid === 'number' ? p.byNid.get(nid) : undefined;
+      if (!c || c.dead || c.pet || c.practice || c.hidden) return 'No valid target.';
+      if (c.d.boss) return BARD_LINES.boss(c.d.n);
+      if (!inSong(c)) return `Move within ${Math.round((range - BARD.reachLag) * 10) / 10} m.`;
+      if (!p.los(a.s.x, a.s.y, c.s.x, c.s.y)) return 'No line of sight.';
+      return c;
+    };
+    let t1: Creature | null = null, t2: Creature | null = null, near: Creature[] = [];
+    if (op === 'entice' || op === 'provoke') { const r = named(cmd.nid); if (typeof r === 'string') return r; t1 = r; }
+    if (op === 'provoke') {
+      if (cmd.nid2 === cmd.nid) return BARD_LINES.same;
+      const r = named(cmd.nid2); if (typeof r === 'string') return r; t2 = r;
+      if (Math.hypot(t1!.s.x - t2.s.x, t1!.s.y - t2.s.y) > range) return BARD_LINES.apart;
+    }
+    if (op === 'peace') this.near(a.realmId, a.s.x, a.s.y, range, b => { if (b.kind !== 'creature') return; const c = b as Creature; if (!c.dead && !c.pet && !c.practice && !c.hidden && !c.d.boss && c.realmId === a.realmId && inSong(c)) near.push(c); });
+    /* the song is played: the cool-down starts, a hidden bard is seen, and the checks are rolled (Musicianship, then the skill) */
+    cd[op] = this.now + (op === 'play' ? BARD.playCd : B.delay); if (op !== 'play') cd.busy = this.now + BARD.busy;
+    if (a.hidden) this.reveal(a, REVEAL.skill);   // game.js useAbilityReveal
+    const keys: [string, number, number][] = [['musicianship', B.musicWin[0], B.musicWin[1]]];
+    if (op !== 'play') { const [lo, hi] = op === 'peace' ? bardWindow(SF, near.map(c => bardDiff(c.d))) : bardWindow(SF, [t1!, t2].filter(Boolean).map(c => bardDiff(c!.d))); keys.push([skill, lo, hi]); }
+    const r = this.skillLook(a, keys, 'bard.' + op, true); if (typeof r === 'string') { cd[op] = 0; cd.busy = 0; return r; }
+    this.stats.songs++;
+    const tell = (ok: boolean, msg: string, x: object = {}) => this.sink(a, 'combat', Object.assign({ k: 'bard', op, ok, msg }, x));
+    const show = (ok: boolean, x: object = {}) => this.event(a.realmId, a.s.x, a.s.y, Object.assign({ k: 'song', a: a.nid, op, ok }, x));
+    const failed = (msg: string) => { if (op !== 'play') cd![op] = this.now + B.failDelay; show(false); tell(false, msg); return null; };   // game.js bardFail
+    if (!r[0]) return failed(BARD_LINES.poor);
+    if (op === 'play') { show(true); tell(true, BARD_LINES.tune); return null; }
+    if (!r[1]) {
+      if (op === 'peace') return failed(BARD_LINES.peaceFail);
+      if (op === 'entice') { if (!t1!.target && p.playerFoe(t1!) && !t1!.pet) p.rile(t1!, a.nid); return failed(BARD_LINES.enticeFail); }
+      p.rile(t1!, a.nid); p.rile(t2!, a.nid); return failed(BARD_LINES.provokeFail);
+    }
+    if (op === 'peace') {
+      const secs = B.peaceFor(SF.SK.value(ch, 'peacemaking'));
+      for (const c of near) p.pacify(c, secs);
+      for (const c of this.livePets(a)) if (c.pet!.order === 'attack') { c.pet!.order = 'follow'; c.pet!.tgt = 0; }   // game.js peaceUse: your pets stop fighting
+      a.armed = 0; this.stats.calmed += near.length;
+      show(true, { mons: near.map(c => c.nid), r: Math.round(range * 10) / 10 }); tell(true, BARD_LINES.calm(near.length), { n: near.length, dur: Math.round(secs * 10) / 10 });
+      return null;
+    }
+    if (op === 'entice') {
+      p.entice(t1!, a.s.x, a.s.y, B.enticeFor); this.stats.enticed++;
+      show(true, { t: t1!.nid }); tell(true, BARD_LINES.enticed(t1!.d.n), { t: t1!.nid });
+      return null;
+    }
+    p.provoke(t1!, t2!, B.provokeFor); this.stats.provoked++;
+    show(true, { t: t1!.nid, t2: t2!.nid }); tell(true, BARD_LINES.provoked(t1!.d.n, t2!.d.n), { t: t1!.nid, t2: t2!.nid });
     return null;
   }
   /* game.js reveal: the character is seen again (everyone in view is shown it at the next tick) */

@@ -178,6 +178,10 @@ export interface Creature {
      who comes within AMBUSH_RANGE, and a blow, Detecting Hidden or Unveil brings it out. Saved with the population (the game's flag).
      shout: a word it calls as it comes out ('Ambush!'), shown with it to those who meet it until then (population clock). */
   hidden: boolean; shout?: { text: string; until: number };
+  /* MP-05-08c (server/src/world/bard.ts, game.js m.pacified / m.provoked): until when Peacemaking keeps it calm (it goes for nobody
+     and picks no fight; any harm ends it), and until when Provocation keeps it on the creature it was set against (population clock).
+     Not saved: they last seconds. */
+  pacified?: number; provoked?: number;
   /* MP-05-08b (game.js npcPack, m.pack2): its pack once someone snooped or robbed it (rolled from its loot table and purse); its body
      then holds what is left. Saved with it (the creature row's bag). */
   bag?: { items: any[]; ver: number };
@@ -440,7 +444,7 @@ export class Population {
       else if (c.held && c.held > this.t && c.state !== 'tele' && c.state !== 'rec') c.act = 'held';   // game.js aiMon: a creature being tamed holds still
       else if (c.lured && this.lureAct(c)) { /* MP-05-07b: herded, it walks where it was sent */ }
       else {
-        if (c.hidden && this.ambush(c)) { /* MP-04-04c: it sprang out of hiding and winds its blow up at once */ }
+        if (c.hidden && !this.calm(c) && this.ambush(c)) { /* MP-04-04c: it sprang out of hiding and winds its blow up at once */ }
         else if (this.t >= c.thinkAt) { c.thinkAt = this.t + THINK_TICKS * STEP + (c.nid % 10) * .01; this.think(c, period, dark); this.stats.thinks++; }
         this.act(c, period);
       }
@@ -478,6 +482,8 @@ export class Population {
     const rng = this.SIM.senseRange(sense, ctx); const reach = Math.max(rng.sight, rng.hear, d.flight || 0) + .5;
     const enemy = this.enemyOfPlayers(d); let fleeFrom: PlayerView | null = null, fleeD = Infinity, chase: PlayerView | null = null, chaseD = Infinity;
     if (c.state === 'tele' || c.state === 'rec') return;   // an attack in progress runs its course
+    if (this.calm(c)) return;   // MP-05-08c (game.js aiMon seeP): calmed by a song, it sees nobody to go for and picks no fight
+    if (this.setOn(c)) return;   // MP-05-08c (game.js aiMon): provoked, it keeps to the creature it was set against
     this.host.playersNear(this.realmId, c.s.x, c.s.y, reach, p => {
       if (p.ghost || p.hidden) return; const dd = Math.hypot(p.s.x - c.s.x, p.s.y - c.s.y);   // MP-05-08a: game.js ecoSeesPlayer, Hiding
       const sensed = this.SIM.detect(sense, ctx, dd, { los: dd <= rng.sight && this.los(c.s.x, c.s.y, p.s.x, p.s.y), moving: p.speed > 1.2, noisy: false, hidden: false });
@@ -570,9 +576,13 @@ export class Population {
   }
 
   private act(c: Creature, period: string) {
+    if (c.provoked && this.t > c.provoked) {   // MP-05-08c (game.js aiMon): the song wears off, both at once (even mid-blow); a creature it would not fight anyway is let be
+      c.provoked = 0; const o = this.wild(c.target); if (o && !this.enemy(c, o)) { c.state = 'return'; c.target = 0; c.why = 'the song wore off'; }
+    }
     const d = c.d, base = c.anchor || c.home, homeD = Math.hypot(c.s.x - base.x, c.s.y - base.y);   // MP-04-04b: out on a trip, measured from where it took up the fight
     switch (c.state) {
       case 'stalk': {
+        if (this.calm(c)) { c.state = 'idle'; c.target = 0; c.why = 'calmed'; break; }   // MP-05-08c (game.js aiMon 'chase')
         const p = this.quarry(c.target), wild = this.wild(c.target);
         const pursuit = d.pur || d.leash;
         if (!p || p.ghost || p.hidden || homeD > pursuit || this.prot(p.s.x, p.s.y)) { c.state = 'return'; c.target = 0; c.why = !p || p.hidden ? 'lost its quarry' : p.ghost ? 'its quarry died' : homeD > pursuit ? 'too far from home' : 'its quarry reached safe ground'; break; }
@@ -685,7 +695,7 @@ export class Population {
   private campTick(period: string) {
     const night = isNight(period), byCamp = new Map<string, Creature[]>();
     for (const c of this.creatures) {
-      const cp = c.sp.cp; if (!cp || c.pet || c.practice || c.dead || c.trip || c.lured || c.state !== 'idle' || (c.held && c.held > this.t)) continue;
+      const cp = c.sp.cp; if (!cp || c.pet || c.practice || c.dead || c.trip || c.lured || c.state !== 'idle' || (c.held && c.held > this.t) || this.calm(c)) continue;
       let l = byCamp.get(cp.id); if (!l) byCamp.set(cp.id, l = []); l.push(c);
     }
     for (const [id, cp] of this.camps) {
@@ -941,6 +951,7 @@ export class Population {
     c.lastHurt = this.t; c.seenAt = this.t;
     if (from && from.nid) { const st = c.ghStruck || (c.ghStruck = new Map()); st.set(from.nid, this.t); const o = (from as unknown as Creature).pet && this.host.petOwner ? this.host.petOwner(from as unknown as Creature) : null; if (o) st.set(o.nid, this.t); }   // the Greenhand's self-defence (held)
     this.reveal(c);   // MP-04-04c (game.js damageMon, provoke): any blow or spell, even one that does nothing, brings it out
+    c.pacified = 0;   // MP-05-08c (game.js damageMon): any harm ends Peacemaking
     c.hp -= dmg;
     if (c.hp <= 0) { c.hp = 0; c.dead = true; this.stats.killed++; this.remove(c, true); return true; }   // dies once; the spawner refills at its pace
     const d = c.d;
@@ -950,6 +961,7 @@ export class Population {
       if (c.state !== 'flee') { c.fleeT0 = this.t; c.fleeUntil = this.t + 5 + this.rng() * 3; }
       c.state = 'flee'; c.threat = from.nid; c.target = 0; c.why = d.temper === 'timid' ? 'hurt and frightened' : 'badly wounded (' + Math.round(c.hp / c.max * 100) + '%)'; return false;
     }
+    if (this.setOn(c)) return false;   // MP-05-08c (game.js damageMon): a provoked creature keeps to its foe until the song wears off
     if (c.state !== 'tele' && c.state !== 'rec') { if (c.trip && c.state !== 'stalk') c.anchor = { x: c.s.x, y: c.s.y }; c.state = 'stalk'; c.target = from.nid; c.why = 'attacked'; this.callPack(c, from); }
     else if (!c.target) c.target = from.nid;
     return false;
@@ -997,6 +1009,33 @@ export class Population {
   herd(c: Creature, x: number, y: number, walk: number) {
     c.lured = { x, y, t0: this.t, until: this.t + walk }; c.target = 0; c.threat = 0; c.state = 'idle'; c.why = 'herded';
   }
+  /* ---------- MP-05-08c: the bard's songs (server/src/world/bard.ts) ---------- */
+  /* calmed by Peacemaking (game.js m.pacified > GT) */
+  calm(c: Creature) { return !!c.pacified && c.pacified > this.t; }
+  /* set on a creature by Provocation and still after it (game.js m.provoked) */
+  setOn(c: Creature) { return !!c.provoked && c.provoked > this.t && (c.state === 'stalk' || c.state === 'tele' || c.state === 'rec') && !!this.wild(c.target); }
+  /* peaceUse: calmed for `secs`; it drops its quarry and its provocation and stands where it is (unless it is running) */
+  pacify(c: Creature, secs: number) {
+    c.pacified = this.t + secs; c.provoked = 0; c.target = 0;
+    if (c.state !== 'flee') { c.state = 'idle'; c.act = 'calmed'; c.why = 'calmed by music'; }
+  }
+  /* enticeUse: drawn to the bard's spot (game.js m.lured, as Herding) */
+  entice(c: Creature, x: number, y: number, secs: number) { this.herd(c, x, y, secs); c.why = 'drawn by music'; c.pacified = 0; c.provoked = 0; }
+  /* provokeUse: a and b set on each other for `secs` */
+  provoke(a: Creature, b: Creature, secs: number) {
+    for (const [c, o] of [[a, b], [b, a]] as const) {
+      if (c.state !== 'stalk' && c.trip) c.anchor = { x: c.s.x, y: c.s.y };
+      c.lured = undefined; c.pacified = 0; c.provoked = this.t + secs; c.target = o.nid; c.threat = 0; c.why = 'provoked against ' + o.d.n;
+      if (c.state !== 'tele' && c.state !== 'rec') c.state = 'stalk';
+    }
+  }
+  /* a failed song: it goes for the bard (game.js provokeUse / enticeUse failure) */
+  rile(c: Creature, nid: number) {
+    c.pacified = 0; c.provoked = 0; c.lured = undefined; c.target = nid; c.why = 'angered by music';
+    if (c.state !== 'tele' && c.state !== 'rec') { if (c.trip && c.state !== 'stalk') c.anchor = { x: c.s.x, y: c.s.y }; c.state = 'stalk'; }
+  }
+  /* would it go for a character on sight (game.js ecoEnemy(m, P))? */
+  playerFoe(c: Creature) { return this.enemyOfPlayers(c.d); }
   /* aiMon's lure: hurt since it was sent or out of time, it is itself again; else it walks there (at 0.7 of its pace) and lingers
      up to 5 s once arrived. true while it is herded. */
   private lureAct(c: Creature): boolean {
