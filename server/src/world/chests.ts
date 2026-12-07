@@ -32,6 +32,7 @@ export interface ChestState {
   unsealed?: number;   // MP-05-06b: world time until which Open Seal has undone the lock (containers.ts)
   seen?: Map<string, number>;   // MP-05-09c: characters who found its trap (or that it is a mimic) → world time until which a found mimic's warning holds (0: not warned)
   treasure?: number;   // MP-05-09f: a dug treasure chest, its map's level (treasure.ts)
+  picked?: { by: string; at: number };   // MP-05-08d: who last forced its lock, and when (game.js c.picked, Forensic Evaluation); not saved
   spent?: boolean;     // MP-05-09f: restored opened, waiting for its loot to come back with the ground (else removed)
 }
 /* MP-05-09c: what Detecting Hidden and Remove Trap measure a chest by: its trap, or a mimic's 45 (src/liarskeep.js); 0 = nothing to find */

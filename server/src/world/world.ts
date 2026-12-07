@@ -64,6 +64,7 @@ import { questBook, accept as questAccept, claim as questClaim, more as questMor
 import { safeRest, type Rest } from './logout';   // D-05: leaving the world as in the old days
 import { CAMPING, carveBlade, NO_BLADE, rollSkin, carvable, nearTree, fireSpot, ownFire, type CampFire } from './camping';   // MP-05-04b / MP-05-05b
 import { HIDE, REVEAL, stealthRefusal, walkQuiet, type Quiet, type Hiding } from './stealth';   // MP-05-08a
+import { LORE, LORE_NAME, LORE_FAIL, BEG_LINES, SPIRIT_LINE, pickOf, anatomyLine, evalLine, armsLoreRefusal, armsLoreLine, tasteRefusal, tasteLine, magicName, appraiseLine, forensicBodyLine, forensicLockLine, remainsWho, killerOf, purseNow, type Appraisal, type BegPurse } from './lore';   // MP-05-08d
 import { castVeil, veilBroken, veilLeft, unveilChance, VEIL_LINES, type Veil } from './veil';   // MP-05-06b: Veil of Invisibility, Unveil
 import { MED_LINES, refuseMeditate, medWindow, armourBlocks, medActive, learnRefusal, type Meditation } from './meditation';   // MP-05-06b
 import { Townsfolk, FOLK, type Folk, type TownsfolkData } from './townsfolk';   // MP-04-02
@@ -109,6 +110,7 @@ export interface Actor {
   pets?: PetRow[];
   /* MP-05-08a: hidden (creatures and other characters do not see it), the quiet steps Stealth gave, a hiding attempt under way */
   hidden?: boolean; quiet?: Quiet | null; hiding?: Hiding | null;
+  spiritUntil?: number;   // MP-05-08d: Spirit Speak: the world second until which the netherworld is open (not saved)
   /* MP-05-06b: Veil of Invisibility (veil.ts): hidden by the spell until it ends, moves, arms, is hurt or is revealed */
   veil?: Veil | null;
   /* the PvP law (law.ts, docs/design/PVP_LAW.md): its flag and counts as saved (taken in at add, kept here once it left the realm's
@@ -308,11 +310,14 @@ export class World {
   private vets = new Map<string, { nid: number; realm: string; t1: number; cure: boolean }>();
   private careCd = new Map<string, { lore: number; herd: number }>();
   private hideCds = new Map<string, { hide: number; stealth: number }>();   // MP-05-08a: Hiding and Stealth cooldowns by character (a reconnect keeps them)
+  private loreCds = new Map<string, Record<string, number>>();   // MP-05-08d: the knowledge skills' and Begging's cooldowns by character (a reconnect keeps them)
+  private appraisals = new Map<string, Appraisal>();   // MP-05-08d: an appraisal under way (Item Identification)
+  private begPurses = new Map<string, BegPurse>();   // MP-05-08d: what each townsperson has left to give, by realm and person (not saved)
   private devCds = new Map<string, { search: number; untrap: number }>();   // MP-05-09c: Detecting Hidden and Remove Trap cooldowns by character (a reconnect keeps them)   // realm + door → world time before which it cannot be used again (game.js d.cd)
   private sink: Sink = () => {};
   readonly viewRadius: number;
   stats = { errors: 0, lastTickAt: 0, ticks: 0, overruns: 0, lastStepMs: 0, maxStepMs: 0, totalStepMs: 0, inputsApplied: 0, inputsDropped: 0, stairs: 0, doors: 0, doorsRefused: 0, travels: 0, gatesOpened: 0, gateSteps: 0, fieldsRaised: 0, fieldsDispelled: 0, inputsLate: 0, actors: 0, creatures: 0, creaturesActive: 0, creatureMs: 0, townsfolk: 0, guards: 0, entersDeferred: 0,
-    groundUnsaved: 0, groundDecayed: 0, groundDecayedItems: 0, groundDecayedGold: 0, commandsUndone: 0, undoFailed: 0, strokes: 0, nodesRefilled: 0, crafts: 0, repairs: 0, picks: 0, searches: 0, creaturesFound: 0, creaturesUnveiled: 0, veils: 0, unveiled: 0, hideTries: 0, meditations: 0, hidden: 0, revealed: 0, peopleFound: 0, trapsFound: 0, trapsDisarmed: 0, chestsOpened: 0, mapsDropped: 0, mapsDecoded: 0, treasuresDug: 0, trapsSprung: 0, mimicsWoken: 0, levers: 0, fixturesUsed: 0, fixturesBack: 0, fixturesWoke: 0, summoned: 0, floods: 0, floodBurns: 0, tamed: 0, petsDied: 0, petPvp: 0, petsFed: 0, petsWild: 0, vetTreated: 0, lores: 0, herded: 0, conjured: 0, banished: 0, conjuredFaded: 0, drillsRisen: 0, drillsGone: 0, carved: 0, kindling: 0, firesLit: 0, campsMade: 0, campsCleared: 0, creatureBites: 0, creatureKills: 0, tradesOpened: 0, tradesDone: 0 };
+    groundUnsaved: 0, groundDecayed: 0, groundDecayedItems: 0, groundDecayedGold: 0, commandsUndone: 0, undoFailed: 0, strokes: 0, nodesRefilled: 0, crafts: 0, repairs: 0, picks: 0, searches: 0, creaturesFound: 0, creaturesUnveiled: 0, veils: 0, unveiled: 0, hideTries: 0, loreUses: 0, begged: 0, meditations: 0, hidden: 0, revealed: 0, peopleFound: 0, trapsFound: 0, trapsDisarmed: 0, chestsOpened: 0, mapsDropped: 0, mapsDecoded: 0, treasuresDug: 0, trapsSprung: 0, mimicsWoken: 0, levers: 0, fixturesUsed: 0, fixturesBack: 0, fixturesWoke: 0, summoned: 0, floods: 0, floodBurns: 0, tamed: 0, petsDied: 0, petPvp: 0, petsFed: 0, petsWild: 0, vetTreated: 0, lores: 0, herded: 0, conjured: 0, banished: 0, conjuredFaded: 0, drillsRisen: 0, drillsGone: 0, carved: 0, kindling: 0, firesLit: 0, campsMade: 0, campsCleared: 0, creatureBites: 0, creatureKills: 0, tradesOpened: 0, tradesDone: 0 };
 
   constructor(public terrain: Terrain | null, opts: { viewRadius?: number; creatures?: CreatureOpts | null; combat?: CombatOpts | null; economy?: EconomyData | null; resources?: ResourceData | null; townsfolk?: TownsfolkData | null } = {}) {
     this.viewRadius = opts.viewRadius || P.VIEW_RADIUS; this.creatureOpts = opts.creatures || null;
@@ -543,6 +548,8 @@ export class World {
       if (this.SF) for (const a of this.actors.values()) if (a.coat) this.guard('coat', () => this.coatStep(a), () => { a.coat = null; });
       // 1a'''. hiding attempts finish (MP-05-08a)
       if (this.SF) for (const a of this.actors.values()) if (a.hiding) this.guard('hide', () => this.hideStep(a), () => { a.hiding = null; });
+      // 1a'''. appraisals finish (MP-05-08d)
+      if (this.appraisals.size) for (const a of this.actors.values()) if (this.appraisals.has(a.characterId)) this.guard('appraise', () => this.appraiseStep(a), () => { this.appraisals.delete(a.characterId); });
       // 1a'''. open trades end when the traders part, and after a long while without a change (MP-06-02)
       if (this.trades.size && this.tick % 10 === 3) this.guard('trades', () => this.tradeStep());
       // 1a'''. taming attempts finish (MP-05-07)
@@ -920,7 +927,7 @@ export class World {
     if (gh) this.greenhandGhost(a);   // kept: belongings stayed (protected ground); else they lie on the body for `left` s
     if (!kept) {
       const corpse = this.SF.deathTransaction(a.ch, this.now, { x: a.s.x, y: a.s.y });
-      const body = this.addRemains(a.realmId, { name: a.info.name + "'s body", items: corpse.items, x: a.s.x, y: a.s.y, sect: a.s.sect ?? 0, life: this.SF.CORPSE_LIFE, owner: a.characterId, ownerName: a.info.name });
+      const body = this.addRemains(a.realmId, { name: a.info.name + "'s body", items: corpse.items, x: a.s.x, y: a.s.y, sect: a.s.sect ?? 0, life: this.SF.CORPSE_LIFE, owner: a.characterId, ownerName: a.info.name, killer: killerOf(by) });   // MP-05-08d: Forensic Evaluation names who did it
       body.at = this.now; body.noto = a.noto || 'innocent';   // PvP: an innocent's body is criminal to loot for SF.LOOT_RIGHTS s (SF.lootStatus, as offline)
       this.inTransit(a.characterId, body.cont.items);   // MP-02-03: the character's until its death is written
       if (this.ledger) { const g = goldIn(body.cont.items); this.ledger.character(a.characterId, { realm: a.realmId, op: 'death', req: null, moves: { [a.characterId]: -g, [GROUND]: g },
@@ -2445,7 +2452,7 @@ export class World {
     const id = o.id || this.coreOf(realmId).ids.seq(o.pile ? 'pile' : 'corpse');   // the stable id, kept through a restart (rule 8)
     const r: Remains = { id, until: 0, untilOf: NaN, kind: 'remains', nid: this.nextNid++, realmId, s: { x: o.x, y: o.y, sect: o.sect }, speed: 0, changed: false, cell: -1, slot: -1,
       cont: { cid: 'r' + this.nextNid, kind: o.pile ? 'pile' : 'corpse', items: o.items, ver: 0 }, name: o.name, mon: o.mon ?? null, owner: o.owner ?? null, ownerName: o.ownerName ?? null,
-      expires: this.now + o.life, pile: !!o.pile, killer: o.killer ?? null, watch: new Set(), fullSent: o.items.length > 0 };
+      expires: this.now + o.life, pile: !!o.pile, killer: o.killer ?? null, watch: new Set(), fullSent: o.items.length > 0, died: this.now };
     if (o.chest) { const c = this.chestsOf(realmId).get(o.chest); if (c && !c.gone && !c.open) { r.chest = o.chest; c.open = r.nid; } }   // MP-05-09b: an open chest's loot
     this.remains.set(r.nid, r); this.place(r); return r;
   }
@@ -2466,7 +2473,8 @@ export class World {
   /* one saved remains back on the ground under its own id; null if that id is already in the world */
   putRemains(realmId: string, o: { id: string; name: string; items: any[]; x: number; y: number; sect: number; life: number; mon?: string | null; owner?: string | null; ownerName?: string | null; pile?: boolean; killer?: string | null; chest?: string }): Remains | null {
     if (!this.SF) throw new Error('no item rules: the ground cannot be restored');
-    return this.coreOf(realmId).ids.claim(o.id) ? this.addRemains(realmId, o) : null;
+    if (!this.coreOf(realmId).ids.claim(o.id)) return null;
+    const r = this.addRemains(realmId, o); r.died = undefined; return r;   // MP-05-08d: when it fell is not saved (Forensic Evaluation: 'dead for some time')
   }
   knownChest(realmId: string, key: string) { const c = this.chestsOf(realmId).get(key); return !!c && !c.gone && !c.open; }
   knownSpecies(type: string) { return !!(this.creatureOpts && Object.prototype.hasOwnProperty.call(this.creatureOpts.data.species, type)); }
@@ -2591,6 +2599,8 @@ export class World {
       case 'dig': return this.beginDig(a, cmd.item);       // MP-05-09f: digging at a decoded map's spot
       case 'carve': return this.beginCarve(a, cmd.from);   // MP-05-04b: carving a creature's remains
       case 'learn': return this.learnScroll(a, cmd.item);  // MP-05-06b: a spell scroll into the spellbook
+      case 'armslore': case 'taste': return this.itemLore(a, cmd.op, cmd.item);   // MP-05-08d: Arms Lore, Taste Identification
+      case 'appraise': return this.appraiseStart(a, cmd.item);   // MP-05-08d: Item Identification
       case 'equip': {
         const it = own(cmd.item); if (!it) return 'That item is gone.';
         const r = EQ.equipItem(ch, { uid: it.uid, slot: cmd.slot }); if (!r.ok) return cap1(r);
@@ -3247,6 +3257,7 @@ export class World {
       if (why) return this.endPick(a, why);
     } catch (e) { if (!(e instanceof UndoFailed)) throw e; this.onUndoFailed(a.characterId, e); return; }
     if (!ok) return this.endPick(a, broke ? 'You broke the lockpick.' : 'You are unable to pick the lock.');
+    c.picked = { by: shownName(a.mg as Guise, a.info.name), at: this.now };   // MP-05-08d: Forensic Evaluation reads who forced it (game.js c.picked)
     this.sink(a, 'chest', { k: 'picked', x: c.x, y: c.y });
     this.liftLid(a, c);
   }
@@ -3377,6 +3388,173 @@ export class World {
     const steps = SF.SK.stealthSteps(SF.SK.value(ch, 'stealth'));
     a.quiet = { left: steps, acc: 0, used: true }; a.dirty = true;
     this.sink(a, 'combat', { k: 'hide', ph: 'quiet', steps, msg: `You begin to move quietly: ${steps} step${steps > 1 ? 's' : ''}.` });
+    return null;
+  }
+  /* ---------- MP-05-08d: the knowledge skills and Begging (lore.ts, docs/server/LORE.md) ----------
+     lore { op: 'anatomy' | 'evalint' | 'forensic' | 'spirit' | 'beg', nid? } and item { op: 'armslore' | 'taste' | 'appraise', item }.
+     The character hears combat { k: 'lore', op, ok, msg, … } (an appraisal first ph: 'begin', dur); a refusal is the return value. */
+  get loreOn() { return !!this.SF; }
+  private loreCdOf(a: Actor) { let c = this.loreCds.get(a.characterId); if (!c) this.loreCds.set(a.characterId, c = {}); return c; }
+  /* game.js cdReady: a skill once in so many seconds (refused, it says how long) */
+  private loreReady(a: Actor, op: string, cd: number): string | null {
+    const c = this.loreCdOf(a), t = c[op] || 0; if (this.now < t) return `${LORE_NAME[op] || op} is not ready (${Math.ceil(t - this.now)} s).`;
+    c[op] = this.now + cd; return null;
+  }
+  /* one skill roll as a command (its gain saved), with an item change inside it when it succeeds */
+  private loreRoll(a: Actor, skill: string, target: string, onSuccess?: () => boolean): boolean | string {
+    let ok = false;
+    try {
+      const why = this.command(a.characterId, () => {
+        const SF = this.SF, ch = a.ch, before = { str: ch.str, dex: ch.dex, int: ch.int }, learned: Learned[] = [];
+        const r = SF.SK.check(ch, skill, 0, 100, { rng: this.rng, now: this.now, target, locks: ch.statLocks }); note(SF, ch, before, skill, r.learn, learned);
+        if (learned.length) this.learned(a, learned);
+        ok = !!r.success; const changed = ok && onSuccess ? onSuccess() : false;
+        if (changed) this.inventoryChanged(a, true);
+        return null;
+      });
+      if (why) return why;
+    } catch (e) { if (!(e instanceof UndoFailed)) throw e; this.onUndoFailed(a.characterId, e); return 'That could not be done.'; }
+    this.stats.loreUses++; return ok;
+  }
+  private loreSay(a: Actor, op: string, ok: boolean, msg: string, x: object = {}) { this.sink(a, 'combat', Object.assign({ k: 'lore', op, ok, msg }, x)); }
+  /* who a nid names for Anatomy and Evaluating Intelligence: yourself, another character, a creature or a pet, a townsperson */
+  private loreTarget(a: Actor, nid: number | undefined, folk: boolean): { name: string; x: number; y: number; who: 'self' | 'char' | 'mon' | 'folk'; v?: Actor; c?: Creature } | string {
+    if (!nid) return 'Select a creature or person first.';
+    if (nid === a.nid) return { name: shownName(a.mg as Guise, a.info.name), x: a.s.x, y: a.s.y, who: 'self', v: a };
+    const v = this.characterOf(a, nid); if (v) return { name: shownName(v.mg as Guise, v.info.name), x: v.s.x, y: v.s.y, who: 'char', v };
+    const p = this.populations.get(a.realmId), c = p && p.byNid.get(nid);
+    if (c && !c.dead && !c.hidden) { const pt = c.pet, name = pt ? (pt.owner === a.characterId ? 'your ' : (pt.ownerName || 'someone') + "'s ") + c.d.n.toLowerCase() : c.d.n; return { name, x: c.s.x, y: c.s.y, who: 'mon', c }; }
+    if (folk) { const t = this.folk.get(a.realmId), f = t && t.byNid.get(nid); if (f) return { name: f.d.name.split(',')[0], x: f.s.x, y: f.s.y, who: 'folk' }; }
+    return 'No valid target.';
+  }
+  private loreReach(a: Actor, x: number, y: number, r: number): string | null {
+    if (Math.hypot(x - a.s.x, y - a.s.y) > r + LORE.lag) return `Move within ${Math.round(r * 10) / 10} m.`;
+    const p = this.populations.get(a.realmId); if (p && !p.los(a.s.x, a.s.y, x, y)) return 'No line of sight.';
+    return null;
+  }
+  lore(characterId: string, cmd: { op: string; nid?: number }): string | null {
+    const a = this.actors.get(characterId); if (!a || !a.ch || !this.SF) return 'That skill is not available.';
+    if (a.ghost) return 'Ghosts cannot do that.';
+    switch (cmd.op) {
+      case 'anatomy': return this.anatomyUse(a, cmd.nid);
+      case 'evalint': return this.evalUse(a, cmd.nid);
+      case 'forensic': return this.forensicUse(a, cmd.nid);
+      case 'spirit': return this.spiritUse(a);
+      case 'beg': return this.begUse(a, cmd.nid);
+    }
+    return 'Unknown skill.';
+  }
+  /* game.js anatomyCheck: a living body within 8 m and in sight; Anatomy learned, then read on the skill it has now */
+  private anatomyUse(a: Actor, nid: number | undefined): string | null {
+    const t = this.loreTarget(a, nid, false); if (typeof t === 'string') return t === 'No valid target.' ? 'Select a living creature or person for Anatomy.' : t;
+    if (t.who !== 'self') { const no = this.loreReach(a, t.x, t.y, LORE.reach); if (no) return 'Move closer to study them.'; }
+    const busy = this.loreReady(a, 'anatomy', LORE.cd); if (busy) return busy;
+    const r = this.loreRoll(a, 'anatomy', 'anatomy'); if (typeof r === 'string') return r;
+    const SF = this.SF, ana = SF.SK.value(a.ch, 'anatomy');
+    const tv = t.v ? { str: t.v.ch.str, dex: t.v.ch.dex, stam: t.v.s.stam, maxStam: t.v.ch.dex } : (() => { const x = monT2A(t.c!.d); return { str: x.str, dex: x.dex, stam: x.dex, maxStam: x.dex }; })();
+    this.loreSay(a, 'anatomy', true, anatomyLine(SF, ana, t.who === 'self', t.name, tv), { t: nid });
+    return null;
+  }
+  /* game.js evalUse: anyone within 8 m and in sight, townsfolk too */
+  private evalUse(a: Actor, nid: number | undefined): string | null {
+    const t = this.loreTarget(a, nid, true); if (typeof t === 'string') return t === 'No valid target.' ? 'Tap a creature or person to judge.' : t;
+    const busy = this.loreReady(a, 'evalint', LORE.cd); if (busy) return busy;
+    if (t.who !== 'self') { const no = this.loreReach(a, t.x, t.y, LORE.reach); if (no) return no; }
+    const r = this.loreRoll(a, 'evaluatingintelligence', 'evalint'); if (typeof r === 'string') return r;
+    if (!r) { this.loreSay(a, 'evalint', false, LORE_FAIL.evalint, { t: nid }); return null; }
+    const iv = t.v ? t.v.ch.int : t.who === 'folk' ? LORE.folkInt : creatureInt(t.c!.d);
+    this.loreSay(a, 'evalint', true, evalLine(this.SF, this.SF.SK.value(a.ch, 'evaluatingintelligence'), t.name, t.who === 'char' || t.who === 'folk', iv), { t: nid });
+    return null;
+  }
+  /* ITEM_SKILL.armslore and ITEM_SKILL.taste (item ops): the piece in the pack (Arms Lore: or worn) */
+  private itemLore(a: Actor, op: 'armslore' | 'taste', sid: string | undefined): string | null {
+    const SF = this.SF, ch = a.ch, it = sid ? (op === 'armslore' ? findSid(allItems(ch), sid) : findSid(ch.pack.items, sid)) : null;
+    const no = op === 'armslore' ? armsLoreRefusal(SF, it) : tasteRefusal(SF, it); if (no) return no;
+    const busy = this.loreReady(a, op, LORE.cd); if (busy) return busy;
+    if (a.hidden) this.reveal(a, REVEAL.skill);   // game.js useAbilityReveal
+    const r = this.loreRoll(a, op === 'armslore' ? 'armslore' : 'tasteidentification', op, op === 'taste' ? () => { if (it.tasted) return false; it.tasted = true; ch.pack.ver = (ch.pack.ver || 0) + 1; return true; } : undefined);
+    if (typeof r === 'string') return r;
+    if (!r) { this.loreSay(a, op, false, LORE_FAIL[op], { item: it.sid }); return null; }
+    if (op === 'armslore') this.loreSay(a, op, true, armsLoreLine(SF, SF.SK.value(ch, 'armslore'), it), { item: it.sid });
+    else { const tl = tasteLine(SF, it); this.loreSay(a, op, true, tl.msg, { item: it.sid, poison: tl.poison }); }
+    return null;
+  }
+  /* game.js appraise: SF.APPRAISE_TIME standing still; the roll when it is up (appraiseStep) */
+  private appraiseStart(a: Actor, sid: string | undefined): string | null {
+    const it = sid ? findSid(a.ch.pack.items, sid) : null; if (!it || !this.SF.ITEMS[it.id]) return 'That item is gone.';
+    if (this.appraisals.has(a.characterId)) return 'You are already appraising something.';
+    this.appraisals.set(a.characterId, { realm: a.realmId, sid: it.sid, t1: this.now + this.SF.APPRAISE_TIME, x0: a.s.x, y0: a.s.y });
+    this.sink(a, 'combat', { k: 'lore', op: 'appraise', ph: 'begin', item: it.sid, dur: this.SF.APPRAISE_TIME });
+    return null;
+  }
+  private appraiseStep(a: Actor) {
+    const t = this.appraisals.get(a.characterId)!; if (a.ghost || !a.ch || a.realmId !== t.realm) { this.appraisals.delete(a.characterId); return; }
+    if (Math.hypot(a.s.x - t.x0, a.s.y - t.y0) > HIDE.still) { this.appraisals.delete(a.characterId); return this.loreSay(a, 'appraise', false, 'Appraising interrupted by movement.', { ph: 'stop' }); }
+    if (this.now < t.t1) return;
+    this.appraisals.delete(a.characterId);
+    const SF = this.SF, ch = a.ch, it = findSid(ch.pack.items, t.sid); if (!it) return this.loreSay(a, 'appraise', false, 'That item is gone.', { ph: 'stop' });
+    const r = this.loreRoll(a, 'itemidentification', 'appraise', () => { if (!it.unid) return false; delete it.unid; ch.pack.ver = (ch.pack.ver || 0) + 1; return true; });
+    if (typeof r === 'string') return this.loreSay(a, 'appraise', false, r, { ph: 'stop' });
+    if (!r) return this.loreSay(a, 'appraise', false, LORE_FAIL.appraise, { item: it.sid });
+    this.loreSay(a, 'appraise', true, appraiseLine(SF, SF.SK.value(ch, 'itemidentification'), it), { item: it.sid, magic: magicName(it) || undefined });
+  }
+  /* game.js forensicUse: remains within 3 m (the chosen ones, else the nearest), else a chest within 2 m whose lock was forced */
+  private forensicUse(a: Actor, nid: number | undefined): string | null {
+    const body = (() => {
+      const ok = (r: Remains | undefined) => !!r && r.realmId === a.realmId && !r.pile && !r.chest && Math.hypot(r.s.x - a.s.x, r.s.y - a.s.y) <= LORE.forensicReach + LORE.lag;
+      if (nid !== undefined) { const r = this.remains.get(nid); if (ok(r)) return r!; }
+      let best: Remains | null = null, bd = 1e9;
+      for (const r of this.remains.values()) if (ok(r)) { const d = Math.hypot(r.s.x - a.s.x, r.s.y - a.s.y); if (d < bd) { bd = d; best = r; } }
+      return best;
+    })();
+    let chest: ChestState | null = null;
+    if (!body && this.chestsOn) { let bd = 1e9; for (const c of this.chestsOf(a.realmId).values()) { const d = Math.hypot(c.x + .5 - a.s.x, c.y + .5 - a.s.y); if (c.picked && !c.gone && d <= LORE.chestReach + LORE.lag && d < bd) { bd = d; chest = c; } } }
+    if (!body && !chest) return 'Examine a body, or a chest whose lock was forced.';
+    const busy = this.loreReady(a, 'forensic', LORE.cd); if (busy) return busy;
+    if (a.hidden) this.reveal(a, REVEAL.skill);
+    const r = this.loreRoll(a, 'forensicevaluation', 'forensic'); if (typeof r === 'string') return r;
+    if (!r) { this.loreSay(a, 'forensic', false, LORE_FAIL.forensic); return null; }
+    const s = this.SF.SK.value(a.ch, 'forensicevaluation'), you = a.info.name;
+    if (body) {
+      const mine = body.owner === a.characterId;
+      this.loreSay(a, 'forensic', true, forensicBodyLine(s, { mine, who: remainsWho(body.name), ago: body.died !== undefined ? this.now - body.died : null, killer: killerOf(body.killer), you }), { t: body.nid });
+    } else this.loreSay(a, 'forensic', true, forensicLockLine(s, this.now - chest!.picked!.at, chest!.picked!.by, you), { x: chest!.x, y: chest!.y });
+    return null;
+  }
+  /* game.js spiritUse: 10 s apart; a success opens the netherworld for SK.spiritFor(skill) s (the page hears the dead) */
+  private spiritUse(a: Actor): string | null {
+    const busy = this.loreReady(a, 'spirit', LORE.spiritCd); if (busy) return busy;
+    if (a.hidden) this.reveal(a, REVEAL.skill);
+    const r = this.loreRoll(a, 'spiritspeak', 'spirit'); if (typeof r === 'string') return r;
+    if (!r) { this.loreSay(a, 'spirit', false, LORE_FAIL.spirit); return null; }
+    const d = this.SF.SK.spiritFor(this.SF.SK.value(a.ch, 'spiritspeak')); a.spiritUntil = this.now + d;
+    this.loreSay(a, 'spirit', true, SPIRIT_LINE, { dur: d });
+    return null;
+  }
+  /* game.js begUse: a townsperson (no guard) within 2.5 m and in sight, 10 s apart. Each gives once in 10 minutes; a refusal holds
+     them a minute. A success is gold from their purse (a source: journal 'beg', category begging). */
+  private begUse(a: Actor, nid: number | undefined): string | null {
+    const SF = this.SF, B = SF.SK.BEG, t = this.folk.get(a.realmId), f = nid && t ? t.byNid.get(nid) : undefined;
+    if (!f || f.d.role === 'guard' || f.d.prof === 'guard') return 'Tap the person to beg from.';
+    const no = this.loreReach(a, f.s.x, f.s.y, B.range); if (no) return no;
+    const busy = this.loreReady(a, 'beg', B.delay); if (busy) return busy;
+    if (a.hidden) this.reveal(a, REVEAL.skill);
+    const key = a.realmId + '|' + f.d.id, day = Math.floor(this.now / LORE.day), name = f.d.name.split(',')[0];
+    const p = purseNow(this.begPurses.get(key), f.d.id, day); this.begPurses.set(key, p);
+    if (this.now < p.at) { this.loreSay(a, 'beg', false, '', { t: nid, reply: pickOf(BEG_LINES.again, this.rng) }); return null; }
+    const ask = pickOf(BEG_LINES.ask, this.rng);
+    let g = 0;
+    const r = this.loreRoll(a, 'begging', 'beg', () => {
+      if (!p.gold) return false;
+      g = SF.SK.begAmount(SF.SK.value(a.ch, 'begging'), p.gold, this.rng);
+      SF.addItem(a.ch.pack, SF.newItem('gold', g));   // gold always fits (game.js give)
+      if (this.ledger) this.ledger.character(a.characterId, { realm: a.realmId, op: 'beg', category: 'begging', gold: g, moves: { [a.characterId]: g }, items: [{ def: 'gold', qty: g, to: a.characterId }], detail: { folk: f.d.id } });
+      return true;
+    });
+    if (typeof r === 'string') return r;
+    if (!r || !g) { p.at = this.now + LORE.refuseHold; this.loreSay(a, 'beg', false, '', { t: nid, ask, reply: pickOf(BEG_LINES.no, this.rng) }); return null; }
+    p.gold -= g; p.at = this.now + B.perPerson; this.stats.begged += g;
+    this.loreSay(a, 'beg', true, `${name} gives you ${g} gold.`, { t: nid, ask, reply: pickOf(BEG_LINES.yes, this.rng), gold: g });
     return null;
   }
   /* ---------- MP-05-06b: Veil of Invisibility and Unveil (veil.ts) ----------

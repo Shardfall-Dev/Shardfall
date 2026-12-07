@@ -186,6 +186,16 @@ Progress saves to the browser's local storage. If a save cannot be read, the sta
 - `tests/los-smoke/run.py` — line of sight in Chrome through real mouse, touch and key events at desktop and phone sizes: a held spell (at a creature and at the ground), a bow shot, the Attack button's aim assist and the Q target cycle are refused behind a wall and work in the open, with the wall both placed by the test and a real building wall found in the world: `python3 tests/los-smoke/run.py Shardfall_v0.120.html`
 - `tests/painted-smoke/run.py` — painted candidates in Chrome: flag off untouched, strict and bodies modes, fallbacks, equip/unequip, NPCs on the same path, save/reload, atlas preview, phone: `python3 tests/painted-smoke/run.py Shardfall_v0.113.html [chrome] [--shots DIR]`
 
+## vNEXT — Online: the knowledge skills and Begging (MP-05-08d)
+
+Anatomy, Evaluating Intelligence, Arms Lore, Item Identification, Taste Identification, Forensic Evaluation, Spirit Speak and Begging now work online, on the server, by the offline rules and with the game's own lines (`docs/server/LORE.md`).
+
+- Anatomy and Evaluating Intelligence read yourself, another player, a creature or a pet within 8 m (Evaluating Intelligence a townsperson too); exact figures from 76 skill.
+- Arms Lore (weapons and armour), Taste Identification (food, drink, potions) and Item Identification (a short still moment) work from the bag; identifying names a magic property and that is saved with the item.
+- Forensic Evaluation tells whose remains lie near you, how long ago they fell and, from 50 skill, who killed them; at a chest whose lock was forced, when and (from 40) by whom.
+- Spirit Speak opens the netherworld for 60 s plus the skill. Begging asks a townsperson for a few coins: each gives once in 10 minutes, from a purse of 3-25 gold a day; every coin is journaled as a source (category `begging`).
+- New client message `lore { op, nid? }` and item ops `armslore`, `taste`, `appraise` (no protocol version change); the welcome's `authoritative.lore` says the server does them.
+
 ## v0.231 — Online: the travelling merchant (MP-04-01b)
 
 Tobin the travelling merchant and Hale, his caravan guard, now walk the cart road between Mynoc and Vespar online, in every realm, with or without anyone watching (Living World step 7, `docs/server/MERCHANT.md`).

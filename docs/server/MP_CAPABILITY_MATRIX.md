@@ -96,7 +96,7 @@ Column key: **Auth** = account/session/ownership checked; **Range** = reach or l
 | Wild | camping, tracking | OFFLINE_ONLY |
 | Bard | musicianship, peacemaking, provocation, enticement | OFFLINE_ONLY |
 | Thief | hiding, stealth, snooping, stealing, lockpicking, poisoning, removetrap, detectinghidden | OFFLINE_ONLY, except Poisoning: blades and food online (MP-05-02c); Lockpicking, Detecting Hidden and Remove Trap on the world's chests (MP-05-09b/c); Hiding and Stealth online (MP-05-08a, [STEALTH.md](STEALTH.md)), Detecting Hidden also reveals hidden characters |
-| Lore and misc | armslore, itemidentification, tasteidentification, forensicevaluation, begging | OFFLINE_ONLY |
+| Lore and misc | armslore, itemidentification, tasteidentification, forensicevaluation, begging; active anatomy, evaluatingintelligence and spiritspeak | VERIFIED (logic, vNEXT, MP-05-08d): resolved on the server with the game's lines ([LORE.md](LORE.md), `unit/lore.test.ts`); begging from townsfolk only |
 
 Every skill is stored and survives online (skills JSON on the character); only the rows above marked PARTIAL can change
 online.
