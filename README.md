@@ -179,14 +179,14 @@ Progress saves to the browser's local storage. If a save cannot be read, the sta
 - `tests/server/unit/chat.test.ts` — the chat rules and the `say` protocol message; `tests/server/realtime.test.ts` covers delivery by range and limits.
 - `tests/server/unit/living.test.ts`, `tests/server/living.test.ts` — Server Living World step 1: a realm alive with nobody online, the population through a restart (ids, places, spawner timers, time away, dice), settling, rejected rows, an unreadable database, epoch fencing; the second file runs it on PostgreSQL without a single client.
 - `tests/greenhand.test.js` — the Greenhand standing's pure rules (`shared/greenhand.js`): 5 hours, renouncing twice, damaged records are veterans, the harm and loot rules: `node tests/greenhand.test.js`
-- `tests/greenhand-smoke/run.py` — the Greenhand standing in Chrome: green name, a hostile creature holds back until struck, death keeps the belongings and carries the ghost, another's kill waits two minutes, no attacking the innocent, renouncing, the time running out, reload, old saves are veterans: `python3 tests/greenhand-smoke/run.py Shardfall_v0.229.html`
+- `tests/greenhand-smoke/run.py` — the Greenhand standing in Chrome: green name, a hostile creature holds back until struck, death keeps the belongings and carries the ghost, another's kill waits two minutes, no attacking the innocent, renouncing, the time running out, reload, old saves are veterans: `python3 tests/greenhand-smoke/run.py Shardfall_v0.232.html`
 - `tests/nameplate-smoke/run.py` — overhead names in Chrome: every drawn actor named with nothing selected, measured heights (rat, person, troll, boss), notoriety, hostility and ownership colours and tags, zoom, six overlapping rats, deterministic layout, selection, hidden / invisible / not drawn, ghost, Menu → Names, phone portrait and landscape, save and reload: `python3 tests/nameplate-smoke/run.py Shardfall_v0.113.html [chrome] [screenshot-dir]`
 - `tests/controls-smoke/run.py` — v0.82 movement and targeting in Chrome: the one world speed constant (walk 4.1, run 5.3 tiles a second, shared with the online step), sprint drain 5 a second, holding the right mouse button walks toward the pointer (Shift runs, the pointer steers, release stops, no browser menu over the world, no drift on your own feet), keyboard walking, left click still selects, and the red outline on the creature you attack (a selected one keeps its ring only; name height still measured): `python3 tests/controls-smoke/run.py Shardfall_v0.113.html`
 - `tests/gm-smoke/clips.py` — gear graphics beyond idle (Stage 6b) in Chrome: every weapon, armour set, clip, direction and body through the real renderer; art gaps graded against `tests/gm-smoke/clips_baseline.json`: `python3 tests/gm-smoke/clips.py Shardfall_v0.131.html [chrome] [--shots DIR] [--update-baseline]`
 - `tests/los-smoke/run.py` — line of sight in Chrome through real mouse, touch and key events at desktop and phone sizes: a held spell (at a creature and at the ground), a bow shot, the Attack button's aim assist and the Q target cycle are refused behind a wall and work in the open, with the wall both placed by the test and a real building wall found in the world: `python3 tests/los-smoke/run.py Shardfall_v0.120.html`
 - `tests/painted-smoke/run.py` — painted candidates in Chrome: flag off untouched, strict and bodies modes, fallbacks, equip/unequip, NPCs on the same path, save/reload, atlas preview, phone: `python3 tests/painted-smoke/run.py Shardfall_v0.113.html [chrome] [--shots DIR]`
 
-## vNEXT — Online: raids on the travelling merchant (MP-04-01c)
+## v0.232 — Online: raids on the travelling merchant (MP-04-01c)
 
 The bandits of Brigand's Rest now raid Tobin's cart online, in every realm, whether or not anyone is watching (Living World step 7, `docs/server/MERCHANT.md` "Raids").
 
@@ -196,7 +196,7 @@ The bandits of Brigand's Rest now raid Tobin's cart online, in every realm, whet
 - Saved as the living system `raids` (what each bandit carries); a raid in progress is called off by a restart, as offline.
 - Server: `server/src/world/raids.ts`, fighters in `server/src/world/merchant.ts`; tests `tests/server/unit/raids.test.ts`.
 
-## vNEXT — Online: the travelling merchant (MP-04-01b)
+## v0.231 — Online: the travelling merchant (MP-04-01b)
 
 Tobin the travelling merchant and Hale, his caravan guard, now walk the cart road between Mynoc and Vespar online, in every realm, with or without anyone watching (Living World step 7, `docs/server/MERCHANT.md`).
 
@@ -207,7 +207,7 @@ Tobin the travelling merchant and Hale, his caravan guard, now walk the cart roa
 - Not yet: trading at his stall (raids came with MP-04-01c).
 - Server: `server/src/world/merchant.ts`; tests `tests/server/unit/merchant.test.ts`.
 
-## vNEXT — Online: the living market (MP-04-01)
+## v0.230 — Online: the living market (MP-04-01)
 
 Online shops now keep real shelves, as the offline market does (Living World step 2, `docs/server/MARKET.md`).
 

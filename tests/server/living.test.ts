@@ -16,10 +16,10 @@ test('nobody online: the realm lives, is saved, comes back the same after a rest
   const a = await startServer({}, { keep: true }); open.push(a);
   const r1 = await ready(a);
   assert.equal(r1.realtime.connections, 0); assert.ok(r1.world.creatures > 600, 'creatures with nobody online: ' + r1.world.creatures);
-  assert.deepEqual(r1.living.realm, [{ id: REALM, epoch: 1, awayS: 0, systems: ['core', 'population', 'treasure', 'ground', 'resources', 'purses'], fresh: ['core', 'population', 'treasure', 'ground', 'resources', 'purses'], rejected: [] }]);
+  assert.deepEqual(r1.living.realm, [{ id: REALM, epoch: 1, awayS: 0, systems: ['core', 'population', 'treasure', 'ground', 'resources', 'purses', 'market', 'merchant', 'raids'], fresh: ['core', 'population', 'treasure', 'ground', 'resources', 'purses', 'market', 'merchant', 'raids'], rejected: [] }]);
   await a.app.living!.save();
   const rows = (await a.db.query(`select key, version, jsonb_typeof(data) as t, saved_at from game.world_state where realm_id = $1 order by key`, [REALM])).rows;
-  assert.deepEqual(rows.map((r: any) => [r.key, r.version, r.t].join(' ')).sort(), ['_owner 1 object', 'core 1 object', 'ground 1 object', 'population 1 object', 'purses 1 object', 'resources 1 object', 'treasure 1 object']);
+  assert.deepEqual(rows.map((r: any) => [r.key, r.version, r.t].join(' ')).sort(), ['_owner 1 object', 'core 1 object', 'ground 1 object', 'market 1 object', 'merchant 1 object', 'population 1 object', 'purses 1 object', 'raids 1 object', 'resources 1 object', 'treasure 1 object']);
   const n = (await a.db.query(`select jsonb_array_length(data->'rows') as n from game.world_state where realm_id = $1 and key = 'population'`, [REALM])).rows[0].n;
   assert.equal(n, r1.world.creatures);
   const before = faces(a); open.splice(open.indexOf(a), 1); await a.close();   // shutdown saves the world
