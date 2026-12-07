@@ -5,7 +5,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="screen-orientation" content="landscape">
-<title>Shardfall v0.239</title>
+<title>Shardfall v0.240</title>
 
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@400;600;700&family=Alegreya+Sans:wght@400;500;700&family=Cinzel:wght@600;700&display=swap" rel="stylesheet">
@@ -22419,7 +22419,7 @@ if (typeof window !== 'undefined' && window.__GM) Object.assign(window.__GM, { i
   };
   return M;
 });
-const SF_RELEASE = {"build":"0.239","protocol":8,"rules":"ad211b0adf02a2cc7e171a9d24309d81bed39fa75d96ea1adf4d60573b955ea0"};
+const SF_RELEASE = {"build":"0.240","protocol":8,"rules":"ad211b0adf02a2cc7e171a9d24309d81bed39fa75d96ea1adf4d60573b955ea0"};
 /* ---------- online play (Server Foundation v1): accounts, the online roster and the alpha presence lobby ----------
    The title screen offers Play Offline (the single-player game, saved in this browser, exactly as before) and Play Online.
    Online talks to the Shardfall server on the same origin (server/; docs/server/). It never reads or writes the offline save
@@ -23101,7 +23101,57 @@ function onWatchSource() {
   for (const t of new Set(posts.map(p => p[2]))) { const G = lifeTownGeo(t);
     if (G.jur === ablJur) jur[t] = { box: AB_PLAN.box.slice(), k: 6, holes: [AB_PLAN.grave.slice()] };   // a hole holds whole tiles (abIn on the tile)
     else jur[t] = { c: [r(G.center.x), r(G.center.y)], r: NPC_JURISDICTION }; }
-  return { posts, jur, sight: NPC_GUARD_SIGHT, call: NPC_CALL_RANGE, wide: NPC_CALL_WIDE, witness: LAW_WITNESS };
+  return Object.assign({ posts, jur, sight: NPC_GUARD_SIGHT, call: NPC_CALL_RANGE, wide: NPC_CALL_WIDE, witness: LAW_WITNESS }, onShiftSource(posts));
+}
+/* MP-04-03c: Abeerdoom's shift guards (src/abeerdoom-life.js ABL_SITES, ablGuardThink) for the server. Each patrol site once: its name
+   and route (the anchors, the first is the post where the shift changes) and every leg of the round, route[j] → route[j + 1], as a
+   walk the game's own navigator finds (SIM.findPath over navPass / navCanStep with doors open, smoothed by SIM.smoothPath, tile
+   centres; the first and last points the exact ends). Each of the eight guards: the index of his post row in `posts` (they stand in
+   LIFE.npcs order), his site, day (0) or night (1) shift, his seeded offset, the route point he starts from on a resume (wp), his
+   pause at a route point beyond the base (id % 5 × 1.5 s), his rest spot in the barracks or the Watch House (ablRestSpot, worked out
+   with nobody's goal set, put back afterwards) and the walks from it to the post and back. `day`: when each shift takes the post. */
+function onShiftSource(posts) {
+  if (typeof ABL === 'undefined' || !ABL.guards.length) return {};
+  /* the walk is searched on the ground the server walks (canStand, as shared/collision.js: every sampled point of every leg is
+     standable with the doors open), not on the navigator's tile view, whose tile centres may sit in a tree's trunk or a lamp post
+     that the game's walker slides round */
+  const r = v => Math.round(v * 100) / 100, ok = (x, y) => canStand({ kind: 'player' }, x, y), seen = new Map();
+  const pass = (x, y) => { const k = y * W + x; let v = seen.get(k); if (v === undefined) seen.set(k, v = x >= 0 && y >= 0 && x < W && y < H && ok(x + .5, y + .5)); return v; };
+  const free = (ax, ay, bx, by) => { const n = Math.max(1, Math.ceil(Math.hypot(bx - ax, by - ay) * 6)); for (let i = 0; i <= n; i++) if (!ok(ax + (bx - ax) * i / n, ay + (by - ay) * i / n)) return false; return true; };
+  const step = (x, y, nx, ny) => free(x + .5, y + .5, nx + .5, ny + .5), clear = (ax, ay, bx, by) => free(ax + .5, ay + .5, bx + .5, by + .5);
+  /* a point one can stand on at or next to p (an anchor may sit on a post's bollard) */
+  const stand = p => { if (ok(p.x, p.y)) return p; for (let rr = .25; rr <= 2; rr += .25) for (let k = 0; k < 16; k++) { const x = p.x + Math.cos(k / 8 * Math.PI) * rr, y = p.y + Math.sin(k / 8 * Math.PI) * rr; if (ok(x, y)) return { x, y }; } return p; };
+  /* the tile one can stand on and walk to straight from p */
+  const tile = p => { const fx = Math.floor(p.x), fy = Math.floor(p.y); if (pass(fx, fy) && free(p.x, p.y, fx + .5, fy + .5)) return [fx, fy];
+    for (let k = 1; k <= 3; k++) for (let dy = -k; dy <= k; dy++) for (let dx = -k; dx <= k; dx++) if (Math.max(Math.abs(dx), Math.abs(dy)) === k && pass(fx + dx, fy + dy) && free(p.x, p.y, fx + dx + .5, fy + dy + .5)) return [fx + dx, fy + dy];
+    return [fx, fy]; };
+  const walk = (a, b) => {
+    a = stand(a); b = stand(b); if (free(a.x, a.y, b.x, b.y)) return [[r(a.x), r(a.y)], [r(b.x), r(b.y)]];
+    const s0 = tile(a), g0 = tile(b), pad = 130;
+    const s = SIM.findPath({ sx: s0[0], sy: s0[1], gx: g0[0], gy: g0[1], passable: pass, canStep: step, cost: navCost, minCost: .7, maxNodes: 400000, goalR: .5,
+      bounds: [Math.max(0, Math.min(s0[0], g0[0]) - pad), Math.max(0, Math.min(s0[1], g0[1]) - pad), Math.min(W - 1, Math.max(s0[0], g0[0]) + pad), Math.min(H - 1, Math.max(s0[1], g0[1]) + pad)] });
+    if (s.status !== 'found') return null;
+    const tiles = SIM.smoothPath(s.path, clear), pts = [[r(a.x), r(a.y)]];
+    for (const t of tiles) { const q = [t[0] + .5, t[1] + .5], l = pts[pts.length - 1]; if (q[0] !== l[0] || q[1] !== l[1]) pts.push(q); }
+    if (!free(pts[pts.length - 1][0], pts[pts.length - 1][1], b.x, b.y)) return null;
+    const e = [r(b.x), r(b.y)], z = pts[pts.length - 1]; if (z[0] === e[0] && z[1] === e[1]) pts.pop(); pts.push(e); return pts.length > 1 ? pts : [e, e];
+  };
+  const sites = [], shifts = [], goals = LIFE.npcs.map(o => [o, o.life && o.life.goal]);
+  try {
+    for (const o of LIFE.npcs) if (o.life) o.life.goal = null;
+    for (const S of ABL_SITES) {
+      const route = S.route.map(k => stand(ablAnchor(k))), legs = route.map((p, j) => walk(p, route[(j + 1) % route.length]));
+      if (legs.some(l => !l)) continue;
+      sites.push({ id: S.id, n: S.n, route: route.map(p => [r(p.x), r(p.y)]), legs });
+    }
+    for (const e of ABL.guards) {
+      const L = e.life, si = sites.findIndex(s => s.id === L.site.id); if (si < 0) continue;
+      const i = posts.findIndex(p => p[3] === String(e.name) && p[2] === 'abeerdoom'); if (i < 0) continue;
+      const post = stand(ablAnchor(L.site.post)), rest = stand(ablRestSpot(e)), out = walk(rest, post), back = walk(post, rest); if (!out || !back) continue;
+      shifts.push({ i, site: si, k: L.shift, off: Math.round(L.off * 1e4) / 1e4, wp: e.id % L.site.route.length, pause: (e.id % 5) * 1.5, rest: [r(rest.x), r(rest.y)], out, back });
+    }
+  } finally { for (const [o, g] of goals) if (o.life) o.life.goal = g; }
+  return { day: ABL_DAY.slice(), sites, shifts };
 }
 function onWadeSource() { const r = v => Math.round(v * 100) / 100; return typeof WHS !== 'undefined' ? WHS.channels.map(c => [r(c.x0), r(c.y0), r(c.x1), r(c.y1)]) : []; }
 /* MP-05-09d: the dungeons' fixtures as the world makes them, in one list the server and this page index alike: Gilt Maw's hoard

@@ -112,7 +112,9 @@ Choices in part 2 (not asked of the owner; changeable):
 - **Guards fight creatures online too (MP-04-03b):** a creature fighting a character, a pet or a townsperson in town, or hostile to
   townsfolk within 5 m of a guard, is his foe before any grey or red (npcThreat); a creature he strikes does not turn on him (he
   cannot be harmed online) and its remains are nobody's kill.
-- **Not yet online:** Abeerdoom's shift routes (online they stand their posts), the townsfolk's
-  grudge against a criminal they saw.
+- **Abeerdoom's shifts online (MP-04-03c):** the eight patrol guards walk their rounds (castle gate, Crown Bridge, East Gate,
+  Exchange Square), rest in the barracks or the Watch House off shift, and change shift at the post ("Post is mine. Go and
+  rest."); unseen, the hour alone says where they stand. A fight comes first; afterwards a guard goes back to his walk.
+- **Not yet online:** the townsfolk's grudge against a criminal they saw.
 
 What waited in part 1 (proc effects, Riposte, spells) is done in parts 3a and 3b; pets and wild summons against characters in part 3c.
