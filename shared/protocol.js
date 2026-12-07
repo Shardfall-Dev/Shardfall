@@ -213,6 +213,15 @@
    (a murderer's penalty on being restored), 'looted' (someone loots your body). A blow between characters carries pvp: 1.
    law { op: 'report', id } (id: a character id from the list) reports one murderer while you are a ghost; refusals are
    combat { k: 'refused', what: 'law', reason }. Anyone may open and take from another character's body (full loot).
+   Since build vNEXT (MP-05-08b, Snooping and Stealing; no version change; the welcome's authoritative.theft says the server does
+   it): thief { op: 'snoop', nid } looks into the pack of a humanoid creature or another character within 1.5 m (Snooping; reveals
+   you); thief { op: 'steal', nid, item? } steals from it (an item seen by snooping, else one at random; 1 s standing still, 10 s
+   apart; never by or from a Greenhand); thief { op: 'stop' } gives a steal up. You hear combat { k: 'theft', ph: 'pack', nid,
+   name, items } (what the snoop saw: public items with wt, sent again after each steal), 'peek' (a failed snoop, msg), 'begin'
+   (dur), 'stop' (msg), 'done' (ok, msg, itemDef?, qty?, caught?); the one snooped on or robbed hears combat { k: 'theft', ph:
+   'noticed', t, msg } when it notices. A creature that catches a thief shouts: combat { k: 'shout', t, say }. A theft from a
+   character is confirmed after commit as a trade is (combat { k: 'saved' | 'unsaved', what: 'steal' }). Stealing caught in the act
+   is a crime (combat { k: 'law', ph: 'crime' }). Refusals: combat { k: 'refused', what: 'thief', reason }.
    Since build vNEXT (MP-05-08c, the bard's songs; no version change; the welcome's authoritative.bard says the server does them):
    bard { op: 'play' | 'peace' } or bard { op: 'entice', nid } or bard { op: 'provoke', nid, nid2 } (creatures). The bard hears
    combat { k: 'bard', op, ok, msg, n?, dur?, t?, t2? }; everyone in view sees combat { k: 'song', a, op, ok, t?, t2?, mons?, r? }
@@ -234,11 +243,12 @@
   P.CLOSE = { NORMAL: 1000, GOING_AWAY: 1001, POLICY: 1008, TOO_BIG: 1009, TRY_LATER: 1013,
     UNAUTHORIZED: 4001, FORBIDDEN: 4003, TAKEN_OVER: 4004, PROTOCOL: 4005, RATE_LIMIT: 4008, TOO_MANY: 4009, SESSION_ENDED: 4010 };   // TOO_MANY: too many sockets for the account or the address (MP-01-03)
 
-  P.CLIENT = ['hello', 'ping', 'resync', 'move', 'target', 'war', 'resurrect', 'item', 'counter', 'say', 'door', 'gather', 'cast', 'craft', 'chest', 'lever', 'hotbar', 'fixture', 'gate', 'pet', 'hide', 'ignore', 'trade', 'law', 'bard'];
+  P.CLIENT = ['hello', 'ping', 'resync', 'move', 'target', 'war', 'resurrect', 'item', 'counter', 'say', 'door', 'gather', 'cast', 'craft', 'chest', 'lever', 'hotbar', 'fixture', 'gate', 'pet', 'hide', 'ignore', 'trade', 'law', 'thief', 'bard'];
   P.TRADE_OPS = ['open', 'add', 'remove', 'gold', 'accept', 'unaccept', 'cancel'];   // MP-06-02: secure two-party trade (docs/server/TRADE.md)
   P.BARD_OPS = ['play', 'peace', 'entice', 'provoke'];   // MP-05-08c: Musicianship, Peacemaking (an area), Enticement { nid }, Provocation { nid, nid2 }
   P.PET_OPS = ['tame', 'stop', 'follow', 'stay', 'attack', 'release', 'feed', 'vet', 'lore', 'herd'];   // MP-05-07: taming and pet commands; MP-05-07b: feed, vet, lore, herd
   P.HIDE_OPS = ['hide', 'stealth', 'stop'];   // MP-05-08a: Hiding (0.7 s standing still), Stealth (quiet steps while hidden), stop a hiding attempt
+  P.THIEF_OPS = ['snoop', 'steal', 'stop'];   // MP-05-08b: look into someone's pack, steal from it (an item seen, or one at random), stop a steal under way
   P.CHEST_OPS = ['open', 'stop', 'search', 'untrap'];   // MP-05-09b: a chest beside you (open it, reopen it, or pick its lock), or stop picking; MP-05-09c: search (Detecting Hidden, no tile), untrap (Remove Trap on a chest's tile)
   P.IGNORE_OPS = ['add', 'remove'];   // MP-08a: ignore another character's speech, or stop ignoring it
   P.IGNORE_MAX = 100;                 // MP-08a: names on one character's ignore list
@@ -361,6 +371,12 @@
       return null;
     },
     hide: p => !onlyKeys(p, ['op']) || !P.HIDE_OPS.includes(p.op) ? 'op must be one of ' + P.HIDE_OPS.join(', ') : null,   // MP-05-08a
+    thief: p => {   // MP-05-08b
+      if (!onlyKeys(p, ['op', 'nid', 'item']) || !P.THIEF_OPS.includes(p.op)) return 'op must be one of ' + P.THIEF_OPS.join(', ');
+      if (p.op !== 'stop' && !(Number.isSafeInteger(p.nid) && p.nid > 0)) return 'nid must be whose pack';
+      if (has(p, 'item') && (p.op !== 'steal' || !P.isUuid(p.item))) return 'item must be an item id, with steal';
+      return null;
+    },
     fixture: p => !onlyKeys(p, ['i']) || !(Number.isSafeInteger(p.i) && p.i >= 0 && p.i < 10000) ? 'i must be a fixture index' : null,   // MP-05-09d
     lever: p => !onlyKeys(p, ['i']) || !(Number.isSafeInteger(p.i) && p.i >= 0 && p.i < 10000) ? 'i must be a lever index' : null,
     hotbar: p => {   // MP-05-03b: the whole hotbar, saved with the character

@@ -80,7 +80,7 @@ Column key: **Auth** = account/session/ownership checked; **Range** = reach or l
 | Trainer lessons (choose value, cap 33.0, paid in full) | — | 4.5 tiles | queued tx incl. skills (SF-QA-023) | before commit | VERIFIED (logic) | `unit/trainers.test.ts` |
 | Stored item shape on load (non-stackable qty 1, known id, slot) | — | — | — | — | PARTIAL | Checked at creation only (`service.ts:76`); `characterFromRows` loads rows unchecked |
 | Player-to-player trade (MP-06-02) | own backpack items by UUID, both traders' acceptance of one revision | 3 m (4 m keeps it open) | one transaction for both characters (`Characters.saveTrade`), journal op `trade` | after commit, to both | VERIFIED (vNEXT) | `unit/trade.test.ts`, `trade.test.ts` (pair write, injected failure, supply audit); [TRADE.md](TRADE.md) |
-| Merchant stock, purses, restock (living market) | — | 4.5 tiles | world row `market` (60 s) | — | VERIFIED (logic) | MP-04-01, [MARKET.md](MARKET.md), `unit/market.test.ts`; the travelling merchant's cargo since MP-04-01b ([MERCHANT.md](MERCHANT.md), `unit/merchant.test.ts`) |
+| Merchant stock, purses, restock (living market) | — | 4.5 tiles | world row `market` (60 s) | — | VERIFIED (logic) | MP-04-01, [MARKET.md](MARKET.md), `unit/market.test.ts`; the travelling merchant's cargo since MP-04-01b ([MERCHANT.md](MERCHANT.md), `unit/merchant.test.ts`); raids on it since MP-04-01c (`unit/raids.test.ts`) |
 
 ## 5. Skills (49) — online state
 
@@ -95,7 +95,7 @@ Column key: **Auth** = account/session/ownership checked; **Range** = reach or l
 | Wild | animaltaming (pets follow, stay, attack; saved with the character: MP-05-07, `unit/pets.test.ts`), veterinary, animallore, herding (feeding and loyalty too: MP-05-07b, `unit/pet-care.test.ts`; friendly spells on pets: MP-05-07c, `unit/pet-spells.test.ts`) | VERIFIED (logic) |
 | Wild | camping, tracking | OFFLINE_ONLY |
 | Bard | musicianship, peacemaking, provocation, enticement | VERIFIED (logic, vNEXT, MP-05-08c): songs at creatures resolved on the server ([BARD.md](BARD.md), `unit/bard.test.ts`) |
-| Thief | hiding, stealth, snooping, stealing, lockpicking, poisoning, removetrap, detectinghidden | OFFLINE_ONLY, except Poisoning: blades and food online (MP-05-02c); Lockpicking, Detecting Hidden and Remove Trap on the world's chests (MP-05-09b/c); Hiding and Stealth online (MP-05-08a, [STEALTH.md](STEALTH.md)), Detecting Hidden also reveals hidden characters |
+| Thief | hiding, stealth, snooping, stealing, lockpicking, poisoning, removetrap, detectinghidden | OFFLINE_ONLY, except Poisoning: blades and food online (MP-05-02c); Lockpicking, Detecting Hidden and Remove Trap on the world's chests (MP-05-09b/c); Hiding and Stealth online (MP-05-08a, [STEALTH.md](STEALTH.md)), Detecting Hidden also reveals hidden characters; Snooping and Stealing online on humanoid creatures and other characters (MP-05-08b, [THEFT.md](THEFT.md)) |
 | Lore and misc | armslore, itemidentification, tasteidentification, forensicevaluation, begging | OFFLINE_ONLY |
 
 Every skill is stored and survives online (skills JSON on the character); only the rows above marked PARTIAL can change
@@ -119,7 +119,7 @@ group comes online: boons and hexes, wards, poison and cures, areas, fields, sum
 | Market (stock, prices, purses) | OFFLINE_ONLY | needs `SIM.mkt*` (merged offline) |
 | Townsfolk homes and schedules, Abeerdoom life, inns, upper floors | PARTIAL (MP-04-02) | the scheduled townsfolk keep their day online and walk it near players ([TOWNSFOLK.md](TOWNSFOLK.md)); not yet: fear, chairs, talk, upper floors |
 | Guards, law, criminals | OFFLINE_ONLY | |
-| Camps, patrols, ambushes, adventurers, expeditions, trader | PARTIAL (MP-04-04a) | camp strength and clearance online (a cleared camp stays silent, then trickles back; saved, caught up); sorties, patrols, ambushes, adventurers, expeditions and the trader still offline |
+| Camps, patrols, ambushes, adventurers, expeditions, trader | PARTIAL (MP-04-04a) | camp strength and clearance online (a cleared camp stays silent, then trickles back; saved, caught up); the trader and raids on him online since MP-04-01b/c ([MERCHANT.md](MERCHANT.md)); sorties, patrols, ambushes, adventurers, expeditions still offline |
 | Resource nodes (ore veins incl. `SF.DUNGEON_ORE`, trees, fish) | OFFLINE_ONLY | |
 | Dungeons (6), bosses, Reduced gore option | OFFLINE_ONLY | |
 

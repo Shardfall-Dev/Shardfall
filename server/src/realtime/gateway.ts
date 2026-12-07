@@ -129,7 +129,7 @@ export class Gateway {
     world.onInventory = (a: Actor, ground?: boolean) => { const p = this.saveItems(a, !!ground); if (this.cur && this.cur.id === a.characterId) this.cur.writes.push(p); };
     world.onGroundSink = g => this.log.info({ realm: g.realmId, remains: g.id, kind: g.kind, items: g.items, gold: g.gold, itemDefs: g.itemDefs }, 'ground decay: items left the world');
     world.onUndoFailed = (id: string, e: Error) => { this.undone(id, e); };   // MP-05-04: a stroke is a command run by the world tick
-    world.onPair = (a: Actor, b: Actor) => this.tradeDone(a, b);   // MP-06-02: a completed trade, both characters as one write
+    world.onPair = (a: Actor, b: Actor, what: 'trade' | 'steal') => this.tradeDone(a, b, what);   // MP-05-08b: a theft between characters is written the same way   // MP-06-02: a completed trade, both characters as one write
     world.pairBlock = (a: Actor, b: Actor) => this.pairBlocked(a, b);
     world.onTrade = t => this.log.info({ character: t.characterId, op: t.op, keeper: t.keeper, itemDef: t.itemDef, qty: t.qty, gold: t.gold }, 'counter');
   }
@@ -287,15 +287,16 @@ export class Gateway {
   }
   /* the world completed a trade: link the two and write them; both hear 'saved' once it commits (or 'unsaved', then a late
      'saved' when the retry commits, as for any value command) */
-  private tradeDone(a: Actor, b: Actor) {
+  private tradeDone(a: Actor, b: Actor, what: 'trade' | 'steal' = 'trade') {
     const link: Link = { a, b }; this.links.set(a.characterId, link); this.links.set(b.characterId, link);
     void this.saveItems(a).then(ok => {
-      if (ok) { for (const x of [a, b]) this.toChar(x.characterId, { k: 'saved', what: 'trade' }); return; }
+      const told = what === 'steal' ? [a] : [a, b];   // MP-05-08b: an unnoticed theft is never announced to the one robbed (security review)
+      if (ok) { for (const x of told) this.toChar(x.characterId, { k: 'saved', what }); return; }
       if (this.fenced || this.stopping) return;
       for (const x of [a, b]) {
-        const v = this.valueOf(x.characterId); if (!this.links.has(x.characterId)) { this.toChar(x.characterId, { k: 'saved', what: 'trade' }); continue; }   // a later write of the pair already holds it
-        v.failed = true; v.awaiting.push({ what: 'trade' });
-        this.toChar(x.characterId, { k: 'unsaved', what: 'trade', reason: 'The server could not save the trade yet. It is trying again; until it is saved, items and gold wait.' });
+        const v = this.valueOf(x.characterId); if (!this.links.has(x.characterId)) { if (told.includes(x)) this.toChar(x.characterId, { k: 'saved', what }); continue; }   // a later write of the pair already holds it
+        v.failed = true; if (told.includes(x)) v.awaiting.push({ what });
+        if (told.includes(x)) this.toChar(x.characterId, { k: 'unsaved', what, reason: what === 'trade' ? 'The server could not save the trade yet. It is trying again; until it is saved, items and gold wait.' : 'The server could not save that yet. It is trying again.' });
       }
     });
   }
@@ -641,6 +642,13 @@ export class Gateway {
       if (why) { this.world.metrics.reject('refused:hide'); this.send(c, 'combat', { k: 'refused', what: 'hide', reason: why }, m.id, true); }
       return;
     }
+    if (m.type === 'thief') {   // MP-05-08b: a snoop is answered at once; a steal lands in the world tick (a theft from a character is confirmed after commit, as a trade is)
+      let why: string | null;
+      try { why = this.world.thief(c.characterId, m.p as { op: string; nid?: number; item?: string }); }
+      catch (e) { if (!(e instanceof UndoFailed)) throw e; why = this.undone(c.characterId, e); }
+      if (why) { this.world.metrics.reject('refused:thief'); this.send(c, 'combat', { k: 'refused', what: 'thief', reason: why }, m.id, true); }
+      return;
+    }
     if (m.type === 'fixture') {   // MP-05-09d: a hoard, tomb, shrine, cage or bowl beside you; the world answers what it paid
       const why = this.world.fixture(c.characterId, m.p.i as number);
       if (why) { this.world.metrics.reject('refused:fixture'); this.send(c, 'combat', { k: 'refused', what: 'fixture', reason: why }, m.id, true); }
@@ -759,7 +767,7 @@ export class Gateway {
     delete (ch as any).law;   // the PvP law: counts are the server's; the page hears its notoriety (you.noto), never the numbers
     if (actor.ch) ch.quests = actor.ch.quests || {};   // MP-05-10: the live quest state (back in the world before its last write: memory's)
     if (inWorld && actor.pets) ch.pets = this.world.petRows(actor);   // MP-05-07: the live pets, not the last written rows   // MP-05-03b: back in the world before its last hotbar was written: the live one
-    this.send(c, 'welcome', { protocol: P.PROTOCOL_VERSION, tick: this.world.tick, tickMs: P.TICK_MS, serverAuthoritative: false, release: { build: this.release.build, protocol: this.release.protocol, rules: this.release.rules, world: this.release.world, commit: this.release.commit }, authoritative: { movement: true, creatures: !!this.world.clockInfo(), combat: this.world.combatOn, items: this.world.combatOn, economy: this.world.economyOn, magic: this.world.magicOn, gathering: this.world.gatherOn, crafting: this.world.craftOn, chests: this.world.chestsOn, pets: this.world.petsOn, stealth: this.world.stealthOn, bard: this.world.bardOn, trade: this.world.tradeOn, pvp: this.world.combatOn }, clock: this.world.clockInfo(),
+    this.send(c, 'welcome', { protocol: P.PROTOCOL_VERSION, tick: this.world.tick, tickMs: P.TICK_MS, serverAuthoritative: false, release: { build: this.release.build, protocol: this.release.protocol, rules: this.release.rules, world: this.release.world, commit: this.release.commit }, authoritative: { movement: true, creatures: !!this.world.clockInfo(), combat: this.world.combatOn, items: this.world.combatOn, economy: this.world.economyOn, magic: this.world.magicOn, gathering: this.world.gatherOn, crafting: this.world.craftOn, chests: this.world.chestsOn, pets: this.world.petsOn, stealth: this.world.stealthOn, bard: this.world.bardOn, theft: this.world.theftOn, trade: this.world.tradeOn, pvp: this.world.combatOn }, clock: this.world.clockInfo(),
       notice: NOTICE, resumed: resumed || inWorld, character: ch, presence: this.others(c),
       world: { hash: t.hash, W: t.world.W, H: t.world.H, step: MV.STEP, viewRadius: this.world.viewRadius, wades: this.world.wades }, you: this.world.selfPayload(actor), doors: this.world.doorsShut(ch.realmId), tiles: this.world.tilesOf(ch.realmId), fixtures: this.world.fixturesUsed(ch.realmId), gates: this.world.gatesOpen(ch.realmId), fields: this.world.fieldsStanding(ch.realmId) }, reqId, true);
     this.world.sendInventory(characterId);   // after the welcome: the live items (Server Items v1)

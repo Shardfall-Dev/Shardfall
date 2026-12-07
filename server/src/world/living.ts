@@ -27,6 +27,7 @@ import { resourcesSystem } from './gather';
 import { pursesSystem } from './purses';
 import { marketSystem } from './market';   // MP-04-01
 import { merchantSystem } from './merchant';   // MP-04-01b
+import { raidsSystem } from './raids';   // MP-04-01c
 import type { Ledger, Entry } from './ledger';
 import type { PopulationSave } from './creatures';
 
@@ -62,7 +63,7 @@ export function populationSystem(world: World, realmId: string, note: (what: str
     restore(saved, away) {
       if (!saved) { p.clear(); p.fill(); world.stats.creatures = world.creatureCount(); note('population filled from the spawners', { realm: realmId, creatures: p.creatures.size }); return; }   // stats.creatures is otherwise only refreshed by a tick: /api/ready right after boot read 0
       if (saved.version !== 1) throw new Error('population row: unknown version ' + saved.version);
-      const r = p.unpack(saved.data as PopulationSave, away); world.stats.creatures = world.creatureCount();
+      const r = p.unpack(saved.data as PopulationSave, away); world.freshBags(realmId); world.stats.creatures = world.creatureCount();   // MP-05-08b: restored packs get new item ids
       note('population restored', { realm: realmId, creatures: p.creatures.size, restored: r.restored, dropped: r.dropped, why: r.why, respawnedWhileAway: r.owed, awayS: Math.round(away) });
     },
     pulse(dt) { p.settle(dt); },
@@ -70,7 +71,7 @@ export function populationSystem(world: World, realmId: string, note: (what: str
 }
 export const defaultSystems = (world: World, realmId: string, note?: (what: string, extra: Record<string, unknown>) => void, now?: () => number): WorldSystem[] =>
   /* MP-05-09f: the dug treasure chests before the ground (their open loot finds them) */
-  [coreSystem(world, realmId), populationSystem(world, realmId, note)].concat(world.chestsOn ? [treasureSystem(world, realmId, note)] : [], [groundSystem(world, realmId, now, note)], world.gatherOn ? [resourcesSystem(() => world.nodesOf(realmId), () => world.now, note)] : [], world.pursesOf(realmId) ? [pursesSystem(() => world.pursesOf(realmId), note)] : [], world.marketOf(realmId) ? [marketSystem(() => world.marketOf(realmId), () => world.shopPosts(), note)] : [], world.folk.get(realmId)?.merchant ? [merchantSystem(() => world.folk.get(realmId)?.merchant || null, note)] : []);   // D-03: the shops' purses; MP-04-01: the living market; MP-04-01b: the travelling merchant
+  [coreSystem(world, realmId), populationSystem(world, realmId, note)].concat(world.chestsOn ? [treasureSystem(world, realmId, note)] : [], [groundSystem(world, realmId, now, note)], world.gatherOn ? [resourcesSystem(() => world.nodesOf(realmId), () => world.now, note)] : [], world.pursesOf(realmId) ? [pursesSystem(() => world.pursesOf(realmId), note)] : [], world.marketOf(realmId) ? [marketSystem(() => world.marketOf(realmId), () => world.shopPosts(), note)] : [], world.folk.get(realmId)?.merchant ? [merchantSystem(() => world.folk.get(realmId)?.merchant || null, note)] : [], world.folk.get(realmId)?.merchant?.data.raid && world.combatOn ? [raidsSystem(() => world.raidsOf(realmId), note)] : []);   // D-03: the shops' purses; MP-04-01: the living market; MP-04-01b: the travelling merchant
 
 export class Living {
   readonly realms = new Map<string, RealmLife>();

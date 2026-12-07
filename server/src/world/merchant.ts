@@ -18,7 +18,15 @@
    as long with nobody online and the cargo reaches the market when it would. Saved (rule 7 of docs/server/LIVING_WORLD.md) as the
    living system 'merchant': phase, town, destination, distance along the road, when the selling hour ends, trips, purse and cargo.
    A restart catches up the time away on the road (arriving if it was long enough); a selling hour is on the world clock already.
-   Not yet: raids on his cargo by Brigand's Rest (src/ambush.js), striking him or Hale, and trading with him at his stall. */
+   MP-04-01c, blows and raids (src/npcfight.js, src/npcdeath.js, src/ambush.js; docs/server/MERCHANT.md): Tobin and Hale have health
+   (NPC_FIGHT, the offline fighting profiles) and can be struck by creatures and characters. Struck, Tobin hurries on and cries for
+   help (every 6 s at most); struck by a raider while badly hurt (SIM.cargoDrop), he abandons the cart: the cargo lies on the road
+   as real items, and once the raiders are gone (nothing hostile within 14 m of it) he walks back for what is left within
+   AMB_CFG.recover metres of the road. Hale goes for whatever attacks either of them within AMB_CFG.escortR of the cart (a creature,
+   or a character the law makes a target) and swings his glaive on his own swing timer. At 0 health one dies: a body with what he
+   wore and carried (Tobin's cargo and purse), and he is back ten minutes later (SIM.npcdReady: Tobin at Mynoc's market with an
+   empty cart, Hale beside him), as offline. Tobin waits up to AMB_CFG.escortWait for a dead Hale before setting out.
+   Not yet: trading with him at his stall. */
 import COL = require('../../../shared/collision');
 import MV = require('../../../shared/movement');
 import type { SimApi } from '../../../shared/game-rules-adapter';
@@ -29,6 +37,7 @@ export interface TraderData {
   id: string; name: string; role: string; prof: string; town: string; route: string[];
   markets: Record<string, Spot>; beside: Record<string, Spot>; roads: Record<string, Spot[]>; shop: string[];
   escort: { id: string; name: string; role: string } | null;
+  raid?: { camp: string; spot: Spot; path: Spot[] } | null;   // MP-04-01c: Brigand's Rest, the ambush point and the way down to it
 }
 export const TRADER = {
   version: 1,
@@ -47,7 +56,30 @@ export const TRADER = {
 };
 export type MerchantPhase = 'selling' | 'travel';
 export interface Cargo { id: string; qty: number }
-export interface MerchantState { phase: MerchantPhase; town: string; dest: string | null; d: number; until: number; legs: number; gold: number; cargo: Cargo[] }
+export interface MerchantState { phase: MerchantPhase; town: string; dest: string | null; d: number; until: number; legs: number; gold: number; cargo: Cargo[];
+  lost: { id: string; d: number } | null; waitFrom: number | null }   // MP-04-01c: the cargo he abandoned (a pile on the road, d along it), waiting for Hale
+/* MP-04-01c: the offline fighting profiles (src/npcfight.js NPC_FIGHT) of the merchant and his guard; skills are UO values (0-100) */
+export interface FightProfile { str: number; dex: number; int: number; hp: number; weapon: string; skills: Record<string, number>; wear: string[] }
+export const NPC_FIGHT: Record<'trader' | 'guard', FightProfile> = {
+  trader: { str: 50, dex: 50, int: 40, hp: 1, weapon: 'dagger', skills: { fencing: 35, tactics: 30, wrestling: 30 }, wear: ['shirt', 'trousers', 'boots'] },
+  guard: { str: 85, dex: 70, int: 40, hp: 1.6, weapon: 'glaive', skills: { swordsmanship: 90, tactics: 90, anatomy: 70, parrying: 60, wrestling: 60 }, wear: ['chain_coif', 'chain_tunic', 'chain_leggings', 'boots'] } };
+/* one of the two as a combatant: health, death (the world clock second he died, null alive), his foe (Hale) and swing timer */
+export interface Fighter { f: Folk; prof: 'trader' | 'guard'; hp: number; max: number; dead: number | null; lastHit: number; foe: number; helpAt: number; sw: { t: number; ready: boolean } }
+/* who struck: a creature (raider: one of the raid on him; raiders: how many of the raid are on him) or a character */
+export interface Blow { nid: number; name: string; creature: boolean; raider: boolean; raiders: number; id?: string }
+export const FIGHT = {
+  cry: 6,               // seconds between two cries for help (npcFlee e.helpAt)
+  regen: 1 / 240,       // a share of his health a second out of a fight (recovery.js, about four minutes from nothing)
+  fight: 6,             // seconds after a blow he counts as in a fight
+  shock: 1.5,           // AMB_CFG.shock: frozen as raiders burst from cover
+  danger: 14,           // ambTraderDetour: nothing hostile this close to his goods before he goes back for them
+  backPace: .6,         // walking back for his goods (SF.WALK × .6)
+  pick: 1.3,            // close enough to load the goods again
+  chase: 1,             // Hale runs at his foe at SF.WALK (guardFightTick allyStep)
+};
+const CRIES = { creature: ['Help! Guards!', 'Guards! Guards!', 'Get it off me!'], person: ['Help! Murder!', 'Guards! Guards!', 'Stop! Help!'] };
+const DROP_LINES = ['Take it! Take the goods!', 'Take the cart, just let me go!', 'It is yours, all of it!'];
+const BACK_LINES = ['Still here, thank the gods.', 'Not all lost, then.', 'Back on the cart with you.'];
 export interface MerchantHost {
   now(): number; hour(): number; hourSeconds(): number;
   world(realmId: string): COL.World;
@@ -58,6 +90,22 @@ export interface MerchantHost {
   deliver?(town: string, cargo: Cargo[]): number;    // MP-04-01: onto the town's shelves (Market.deliver); how many were taken
   prices(): Record<string, number>;
   validItem(id: string): boolean;
+  /* MP-04-01c: blows, deaths and the abandoned cargo (world.ts); all optional, so a merchant without them never fights */
+  maxHp?(prof: 'trader' | 'guard'): number;
+  unplace?(f: Folk): void;
+  seen?(realmId: string, x: number, y: number): boolean;
+  died?(fr: Fighter, by: Blow | null, cargo: Cargo[], gold: number): void;
+  dropCargo?(realmId: string, x: number, y: number, cargo: Cargo[]): string | null;
+  pileAt?(realmId: string, id: string): { x: number; y: number; n: number } | null;
+  takeBack?(realmId: string, id: string): Cargo[];
+  escortFoe?(realmId: string, tobin: Folk, hale: Folk, r: number): number;
+  foeAt?(realmId: string, nid: number): { x: number; y: number } | null;
+  escortSwing?(fr: Fighter, nid: number, dd: number): void;
+  reach?(prof: 'trader' | 'guard'): number;
+  departed?(): void;
+  raiding?(): boolean;
+  hostileNear?(realmId: string, x: number, y: number, r: number): boolean;
+  npcd?(): { back: number; unseen: number };
 }
 
 const fin = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
@@ -77,7 +125,8 @@ export function checkTrader(t: any): TraderData | null {
   }
   if (!Array.isArray(t.shop) || !t.shop.every((x: unknown) => typeof x === 'string')) throw new Error('townsfolk.json: bad trader goods');
   if (t.escort !== null && t.escort !== undefined && (typeof t.escort.id !== 'string' || typeof t.escort.name !== 'string')) throw new Error('townsfolk.json: bad trader escort');
-  return { id: t.id, name: t.name, role: t.role || 'trader', prof: 'trader', town: t.route[0], route: t.route, markets: t.markets, beside: t.beside, roads: t.roads, shop: t.shop, escort: t.escort || null };
+  const rd = t.raid; if (rd !== undefined && rd !== null && (typeof rd.camp !== 'string' || !spot(rd.spot) || !Array.isArray(rd.path) || rd.path.length < 2 || !rd.path.every(spot))) throw new Error('townsfolk.json: bad trader raid');
+  return { id: t.id, name: t.name, role: t.role || 'trader', prof: 'trader', town: t.route[0], route: t.route, markets: t.markets, beside: t.beside, roads: t.roads, shop: t.shop, escort: t.escort || null, raid: rd || null };
 }
 
 /* a road with its running length, for "the point d metres along" */
@@ -97,14 +146,69 @@ export class Merchant {
   readonly st: MerchantState;
   private roads = new Map<string, Road>();
   private hurry = false;
-  stats = { departures: 0, arrivals: 0, delivered: 0, offered: 0, hurried: 0 };
+  private shockUntil = 0;
+  readonly fighters = new Map<number, Fighter>();   // MP-04-01c: Tobin and Hale by nid
+  stats = { departures: 0, arrivals: 0, delivered: 0, offered: 0, hurried: 0, blows: 0, drops: 0, recovered: 0, deaths: 0, returns: 0, haleSwings: 0 };
   constructor(readonly realmId: string, readonly data: TraderData, private SIM: SimApi, private host: MerchantHost, private walk: number, private rng: () => number) {
     for (const [k, r] of Object.entries(data.roads)) this.roads.set(k, new Road(r));
     const home = data.markets[data.town];
     this.tobin = newFolk(host.nextNid(), realmId, { id: data.id, name: data.name, role: data.role, prof: 'trader', town: data.town, home, blocks: [] } as FolkData);
     this.hale = data.escort ? newFolk(host.nextNid(), realmId, { id: data.escort.id, name: data.escort.name, role: data.escort.role || 'guard', prof: 'guard', town: data.town, home: data.beside[data.town], blocks: [] } as FolkData) : null;
-    this.st = { phase: 'selling', town: data.town, dest: null, d: 0, until: 0, legs: 0, gold: TRADER.gold, cargo: [] };
+    this.st = { phase: 'selling', town: data.town, dest: null, d: 0, until: 0, legs: 0, gold: TRADER.gold, cargo: [], lost: null, waitFrom: null };
+    for (const [f, prof] of [[this.tobin, 'trader'], [this.hale, 'guard']] as [Folk | null, 'trader' | 'guard'][]) if (f) {
+      const max = Math.max(1, Math.round(host.maxHp ? host.maxHp(prof) : 1));
+      this.fighters.set(f.nid, { f, prof, hp: max, max, dead: null, lastHit: -1e9, foe: 0, helpAt: -1e9, sw: { t: -1e9, ready: true } });
+    }
     this.settle();
+  }
+  /* ---------- MP-04-01c: blows ---------- */
+  get fights() { return !!this.host.maxHp; }
+  fighterOf(f: Folk | null) { return f ? this.fighters.get(f.nid) || null : null; }
+  /* one of them alive and in the world, by nid (a creature's quarry, a character's target) */
+  combatant(nid: number): Fighter | null { if (!this.fights) return null; const fr = this.fighters.get(nid); return fr && fr.dead === null ? fr : null; }
+  get tobinUp() { const fr = this.fighterOf(this.tobin); return !!fr && fr.dead === null; }
+  get haleUp() { const fr = this.fighterOf(this.hale); return !!fr && fr.dead === null; }
+  /* a blow landed (damageNpc): Tobin hurries and cries; struck by a raider badly hurt, he drops the cart (ambMerchantHit); Hale takes
+     the striker as his foe when the law lets him (the host decides by escortFoe each second); at 0 he dies. Returns true: killed. */
+  hurt(fr: Fighter, dmg: number, by: Blow | null): boolean {
+    if (fr.dead !== null || !(dmg >= 0)) return false;
+    const now = this.host.now(), f = fr.f; fr.lastHit = now; this.stats.blows++;
+    if (fr.prof === 'trader' && by && by.raider && this.st.cargo.length && fr.hp - dmg > 0 && this.SIM.cargoDrop((fr.hp - dmg) / Math.max(1, fr.max), this.cargoValue(), by.raiders)) this.dropCargo();
+    fr.hp -= dmg;
+    if (fr.hp <= 0) { fr.hp = 0; this.die(fr, by); return true; }
+    if (fr.prof === 'trader') { if (this.st.phase === 'travel') this.hurry = true; if (by && now - fr.helpAt > FIGHT.cry) { fr.helpAt = now; const l = by.creature ? CRIES.creature : CRIES.person; this.host.told(f, l[Math.floor(this.rng() * l.length)]); } }
+    return false;
+  }
+  /* AMB_CFG.shock: raiders burst from cover and he stands frozen a moment */
+  shock() { this.shockUntil = this.host.now() + FIGHT.shock; }
+  private dropCargo() {
+    const s = this.st, t = this.tobin; if (!this.host.dropCargo) return;
+    const id = this.host.dropCargo(this.realmId, t.s.x, t.s.y, s.cargo); if (!id) return;
+    s.lost = s.phase === 'travel' ? { id, d: s.d } : null; s.cargo = []; this.stats.drops++;
+    this.host.told(t, DROP_LINES[Math.floor(this.rng() * DROP_LINES.length)]);
+  }
+  /* npcDies: a body with what he wore and carried (Tobin: the cargo and his purse); out of the world until he comes back */
+  private die(fr: Fighter, by: Blow | null) {
+    const now = this.host.now(); fr.dead = now; fr.foe = 0; this.stats.deaths++;
+    const tob = fr.prof === 'trader', cargo = tob ? this.st.cargo : [], gold = tob ? Math.floor(this.st.gold) : 0;
+    if (tob) { this.st.cargo = []; this.st.gold = 0; this.st.lost = null; this.hurry = false; }
+    if (this.host.died) this.host.died(fr, by, cargo, gold);
+    fr.f.speed = 0; if (this.host.unplace) this.host.unplace(fr.f);
+  }
+  /* npcdReturn: back where nobody watches it happen if that can be helped (SIM.npcdReady); Tobin at the first market of his route
+     with an empty cart, as offline (npcdeath.js: the merchant starts again at Mynoc), Hale beside him */
+  private returns() {
+    const now = this.host.now(), cfg = this.host.npcd ? this.host.npcd() : { back: 600, unseen: 120 };
+    for (const fr of this.fighters.values()) {
+      if (fr.dead === null) continue; const waited = now - fr.dead; if (waited < cfg.back) continue;
+      const tob = fr.prof === 'trader';
+      if (tob) { const m = this.data.markets[this.data.town]; if (waited < cfg.back + cfg.unseen && this.host.seen && this.host.seen(this.realmId, m[0], m[1])) continue;
+        Object.assign(this.st, { phase: 'selling', town: this.data.town, dest: null, d: 0, until: 0, cargo: [], gold: TRADER.gold, lost: null, waitFrom: null }); this.hurry = false; }
+      else { const h = this.haleSpot(); if (waited < cfg.back + cfg.unseen && this.host.seen && this.host.seen(this.realmId, h.x, h.y)) continue; }
+      fr.dead = null; fr.hp = fr.max; fr.foe = 0; fr.lastHit = -1e9; this.stats.returns++;
+      fr.f.cell = -1; this.settle(); if (!tob && this.tobinUp === false) { const h = this.haleSpot(); this.moveTo(fr.f, h.x, h.y, 0, 0, 0); }
+      this.host.place(fr.f);
+    }
   }
   get bodies(): Folk[] { return this.hale ? [this.tobin, this.hale] : [this.tobin]; }
   next(town: string) { const r = this.data.route; return r[(Math.max(0, r.indexOf(town)) + 1) % r.length]; }
@@ -115,39 +219,76 @@ export class Merchant {
   /* every tick: along the road; Hale after him */
   step(dt: number) {
     const s = this.st, t = this.tobin; t.changed = false; if (this.hale) this.hale.changed = false;
-    if (s.phase === 'travel') {
+    const up = !this.fights || this.tobinUp;
+    if (s.phase === 'travel' && up && this.host.now() >= this.shockUntil) {
       const r = this.road(); if (!r) { this.arrive(); return; }
-      const v = this.speed() * (this.hurry ? TRADER.hurry : 1); s.d = Math.min(r.len, s.d + v * dt);
-      const p = r.at(s.d); this.moveTo(t, p.x, p.y, p.dx, p.dy, v);
-      if (s.d >= r.len) this.arrive();
-    }
+      if (this.goingBack()) {   // MP-04-01c (ambTraderDetour): back along the road for his goods
+        const v = this.walk * FIGHT.backPace * MV.MOVE_SCALE; s.d = Math.max(s.lost!.d, s.d - v * dt);
+        const p = r.at(s.d); this.moveTo(t, p.x, p.y, -p.dx, -p.dy, v);
+      } else {
+        const v = this.speed() * (this.hurry ? TRADER.hurry : 1); s.d = Math.min(r.len, s.d + v * dt);
+        const p = r.at(s.d); this.moveTo(t, p.x, p.y, p.dx, p.dy, v);
+        if (s.d >= r.len) this.arrive();
+      }
+    } else if (t.speed) { t.speed = 0; t.changed = true; }
     this.escort(dt);
   }
   /* once a second: set out when the selling hour is up and it is day; on the road, danger in sight; at the market, what he is doing */
   think() {
     const s = this.st, h = this.host.hour(), now = this.host.now(), t = this.tobin;
+    if (this.fights) { this.returns(); this.regen(now); this.pickFoe(); if (!this.tobinUp) return; this.recover(); }
     if (s.phase === 'selling') {
-      if (now > s.until && h >= TRADER.leave[0] && h < TRADER.leave[1]) { this.depart(); return; }
+      if (now > s.until && h >= TRADER.leave[0] && h < TRADER.leave[1] && !this.waitHale(now)) { this.depart(); return; }
       this.doing(t, 'trade', h >= 19 || h < 6 ? 'sleep' : h >= 12 && h < 13 ? 'eat' : 'trade');
       if (this.hale) this.doing(this.hale, 'escort', h >= 19 || h < 6 ? 'sleep' : 'watch');
       return;
     }
-    const th = !!this.host.danger(this.realmId, t.s.x, t.s.y, TRADER.fearR);
+    const th = !!this.host.danger(this.realmId, t.s.x, t.s.y, TRADER.fearR) || (this.fights && now - this.fighterOf(t)!.lastHit < FIGHT.fight);   // struck, he keeps hurrying
     if (th && !this.hurry) this.stats.hurried++;
     this.hurry = th;
+  }
+  /* ambWaitEscort: with Hale dead he waits for him at most AMB_CFG.escortWait before the road */
+  private waitHale(now: number) {
+    const s = this.st; if (!this.hale || this.haleUp || !this.fights) { s.waitFrom = null; return false; }
+    if (s.waitFrom === null) s.waitFrom = now;
+    if (now - s.waitFrom > this.SIM.AMB_CFG.escortWait) { s.waitFrom = null; return false; }
+    return true;
+  }
+  /* out of a fight, health comes back slowly */
+  private regen(now: number) { for (const fr of this.fighters.values()) if (fr.dead === null && fr.hp < fr.max && now - fr.lastHit > FIGHT.fight) fr.hp = Math.min(fr.max, fr.hp + fr.max * FIGHT.regen); }
+  /* Hale's foe (guardFightTick / npcCallGuards): whatever attacks either of them within his reach of the cart, if the law lets him */
+  private pickFoe() {
+    const hf = this.fighterOf(this.hale); if (!hf || hf.dead !== null || !this.host.escortFoe) return;
+    if (hf.foe && this.host.foeAt && this.host.foeAt(this.realmId, hf.foe)) { const p = this.host.foeAt(this.realmId, hf.foe)!, o = this.tobinUp ? this.tobin.s : this.hale!.s; if (Math.hypot(p.x - o.x, p.y - o.y) < this.SIM.AMB_CFG.escortR + 12) return; }
+    hf.foe = this.host.escortFoe(this.realmId, this.tobin, this.hale!, this.SIM.AMB_CFG.escortR);
+  }
+  /* ambTraderDetour: once nobody hostile is near his abandoned goods, he goes back for them along the road (within recover m) */
+  private goingBack() { const L = this.st.lost; return !!L && this.st.phase === 'travel' && this.st.d > L.d + .01 && !this.hurry; }
+  private recover() {
+    const s = this.st, L = s.lost; if (!L) return;
+    if (s.phase !== 'travel' || !this.host.pileAt) { s.lost = null; return; }
+    const p = this.host.pileAt(this.realmId, L.id);
+    if (!p || !p.n || s.d - L.d > this.SIM.AMB_CFG.recover) { s.lost = null; return; }
+    if ((this.host.raiding && this.host.raiding()) || (this.host.hostileNear && this.host.hostileNear(this.realmId, p.x, p.y, FIGHT.danger))) { s.d = Math.max(s.d, L.d + .02); return; }   // not while they are about
+    if (s.d - L.d > FIGHT.pick && Math.hypot(this.tobin.s.x - p.x, this.tobin.s.y - p.y) > FIGHT.pick) return;
+    const got = this.host.takeBack ? this.host.takeBack(this.realmId, L.id) : [];
+    s.lost = null; if (!got.length) return;
+    for (const c of got) { const o = s.cargo.find(x => x.id === c.id); if (o) o.qty += c.qty; else s.cargo.push({ id: c.id, qty: c.qty }); }
+    this.stats.recovered += got.length; this.host.told(this.tobin, BACK_LINES[Math.floor(this.rng() * BACK_LINES.length)]);
   }
   depart() {
     const s = this.st, to = this.next(s.town);
     if (!this.roads.has(s.town + '>' + to)) return;
     if (!s.cargo.length) s.cargo = this.SIM.traderCargo(this.data.shop.filter(id => this.host.validItem(id)), this.host.prices(), this.rng, TRADER.value).slice(0, TRADER.maxCargo).map(c => ({ id: c.id, qty: c.qty }));
-    s.phase = 'travel'; s.dest = to; s.d = 0; this.hurry = false; this.stats.departures++;
+    s.phase = 'travel'; s.dest = to; s.d = 0; s.lost = null; this.hurry = false; this.stats.departures++;
     this.doing(this.tobin, 'travel', 'walk', 'On to ' + townName(to) + '!');
     if (this.hale) this.doing(this.hale, 'escort', 'walk');
+    if (this.host.departed) this.host.departed();   // MP-04-01c: Brigand's Rest may send a raid (ambOnDepart)
   }
   /* traderUnload: the cargo onto the town's shelves; a quarter of its worth into his purse; an hour at the market */
   arrive() {
     const s = this.st, to = s.dest || this.next(s.town), c = s.cargo, v = this.cargoValue(c);
-    s.phase = 'selling'; s.town = to; s.dest = null; s.d = 0; s.legs++; this.hurry = false; this.stats.arrivals++;
+    s.phase = 'selling'; s.town = to; s.dest = null; s.d = 0; s.legs++; s.lost = null; this.hurry = false; this.stats.arrivals++;
     s.until = this.host.now() + this.host.hourSeconds() * TRADER.sellHours;
     if (c.length) { this.stats.offered += c.reduce((a, it) => a + it.qty, 0); this.stats.delivered += this.host.deliver ? this.host.deliver(to, c) : 0; s.gold = Math.min(TRADER.goldCap, s.gold + Math.floor(v * TRADER.cut)); }
     s.cargo = [];
@@ -174,6 +315,8 @@ export class Merchant {
   }
   private escort(dt: number) {
     const e = this.hale; if (!e) return;
+    const hf = this.fighterOf(e); if (hf && hf.dead !== null) return;
+    if (hf && hf.foe && this.fight(hf, dt)) return;   // MP-04-01c: at his foe
     const g = this.haleSpot(), dx = g.x - e.s.x, dy = g.y - e.s.y, l = Math.hypot(dx, dy);
     if (l > TRADER.escortJump) { this.moveTo(e, g.x, g.y, dx, dy, 0); return; }
     if (l < .05) { if (e.speed) { e.speed = 0; e.changed = true; } return; }
@@ -182,6 +325,17 @@ export class Merchant {
     if (moved < sp * .3 && l > 2.5) { this.moveTo(e, g.x, g.y, dx, dy, v); return; }   // wedged and falling behind: on the road again (the road is clear ground)
     const sp0 = e.speed; e.speed = moved / dt;
     if (e.s.x !== x0 || e.s.y !== y0) { e.s.sect = MV.facing(e.s.sect, dx, dy) ?? e.s.sect; e.changed = true; this.host.place(e); } else if (sp0 !== e.speed) e.changed = true;
+  }
+  /* guardFightTick: straight at his foe (sliding round what is in the way), and a swing once in reach (the world keeps his timer) */
+  private fight(hf: Fighter, dt: number): boolean {
+    const e = hf.f, p = this.host.foeAt ? this.host.foeAt(this.realmId, hf.foe) : null; if (!p) { hf.foe = 0; return false; }
+    const dx = p.x - e.s.x, dy = p.y - e.s.y, l = Math.hypot(dx, dy), reach = this.host.reach ? this.host.reach('guard') : 1.5;
+    if (l <= reach * .9) { if (e.speed) { e.speed = 0; e.changed = true; } e.s.sect = MV.facing(e.s.sect, dx, dy) ?? e.s.sect; if (this.host.escortSwing) { this.stats.haleSwings++; this.host.escortSwing(hf, hf.foe, l); } return true; }
+    const v = this.walk * FIGHT.chase * MV.MOVE_SCALE, sp = Math.min(l - reach * .8, v * dt);
+    if (sp <= 0) return true;
+    const x0 = e.s.x, y0 = e.s.y; COL.moveBy(this.host.world(this.realmId), e.s, dx / l * sp, dy / l * sp);
+    e.speed = Math.hypot(e.s.x - x0, e.s.y - y0) / dt; e.s.sect = MV.facing(e.s.sect, dx, dy) ?? e.s.sect; e.changed = true; this.host.place(e);
+    return true;
   }
   private moveTo(f: Folk, x: number, y: number, dx: number, dy: number, v: number) {
     const moved = f.s.x !== x || f.s.y !== y; f.s.x = x; f.s.y = y;
@@ -195,7 +349,11 @@ export class Merchant {
   }
 
   /* the save: plain JSON, the cargo as { id, qty } */
-  pack() { const s = this.st; return { phase: s.phase, town: s.town, dest: s.dest, d: Math.round(s.d * 100) / 100, until: s.until, legs: s.legs, gold: s.gold, cargo: s.cargo.map(c => ({ id: c.id, qty: c.qty })) }; }
+  pack() {
+    const s = this.st, now = this.host.now(), fr = (f: Folk | null) => { const x = this.fighterOf(f); return x ? { hp: Math.round(x.hp * 10) / 10, dead: x.dead === null ? null : Math.round(now - x.dead) } : null; };
+    return { phase: s.phase, town: s.town, dest: s.dest, d: Math.round(s.d * 100) / 100, until: s.until, legs: s.legs, gold: s.gold, cargo: s.cargo.map(c => ({ id: c.id, qty: c.qty })),
+      lost: s.lost ? { id: s.lost.id, d: s.lost.d } : null, tobin: fr(this.tobin), hale: fr(this.hale) };   // MP-04-01c (additive: a row without them reads as both alive and whole)
+  }
   /* back from the save, then the time away caught up on the road (a selling hour is world time already) */
   unpack(data: any, away: number) {
     if (!data || typeof data !== 'object') throw new Error('merchant row: no state');
@@ -206,14 +364,28 @@ export class Merchant {
     if (!fin(data.d) || data.d < 0 || !fin(data.until) || !Number.isSafeInteger(data.legs) || data.legs < 0 || !fin(data.gold) || data.gold < 0 || !Array.isArray(data.cargo)) throw new Error('merchant row: bad numbers');
     const cargo: Cargo[] = []; let dropped = 0;
     for (const c of data.cargo) { if (c && typeof c.id === 'string' && this.host.validItem(c.id) && Number.isSafeInteger(c.qty) && c.qty > 0 && c.qty <= 1000 && cargo.length < TRADER.maxCargo) cargo.push({ id: c.id, qty: c.qty }); else dropped++; }
-    Object.assign(s, { phase: data.phase, town: data.town, dest: data.phase === 'travel' ? data.dest : null, d: data.phase === 'travel' ? data.d : 0, until: data.until, legs: data.legs, gold: Math.min(TRADER.goldCap, data.gold), cargo });
+    Object.assign(s, { phase: data.phase, town: data.town, dest: data.phase === 'travel' ? data.dest : null, d: data.phase === 'travel' ? data.d : 0, until: data.until, legs: data.legs, gold: Math.min(TRADER.goldCap, data.gold), cargo,
+      lost: data.phase === 'travel' && data.lost && typeof data.lost.id === 'string' && fin(data.lost.d) && data.lost.d >= 0 ? { id: data.lost.id, d: data.lost.d } : null, waitFrom: null });
+    /* MP-04-01c: health and deaths; a death is on the world clock (seconds ago, the time away counts as waited) */
+    const now = this.host.now();
+    for (const [f, row] of [[this.tobin, data.tobin], [this.hale, data.hale]] as [Folk | null, any][]) {
+      const x = this.fighterOf(f); if (!x) continue; x.foe = 0; x.lastHit = -1e9;
+      x.hp = row && fin(row.hp) && row.hp > 0 ? Math.min(x.max, row.hp) : x.max;
+      x.dead = row && fin(row.dead) && row.dead >= 0 ? now - row.dead - Math.max(0, fin(away) ? away : 0) : null;
+      if (x.dead !== null) { x.hp = 0; if (this.host.unplace) this.host.unplace(x.f); }
+    }
+    if (this.fights && !this.tobinUp) { s.cargo = []; s.lost = null; }
     let arrived = false;
-    if (s.phase === 'travel') { const r = this.road()!; s.d = Math.min(r.len, s.d + this.speed() * Math.max(0, fin(away) ? away : 0)); if (s.d >= r.len) { this.arrive(); arrived = true; } }
+    if (s.phase === 'travel' && (!this.fights || this.tobinUp)) { const r = this.road()!; s.d = Math.min(r.len, s.d + this.speed() * Math.max(0, fin(away) ? away : 0)); if (s.d >= r.len) { this.arrive(); arrived = true; } }
     this.settle();
     return { phase: s.phase, town: s.town, dest: s.dest, d: Math.round(s.d), cargo: s.cargo.length, dropped, arrived };
   }
   /* a fresh realm: at the first market with an empty cart */
-  reset() { Object.assign(this.st, { phase: 'selling', town: this.data.town, dest: null, d: 0, until: 0, legs: 0, gold: TRADER.gold, cargo: [] }); this.hurry = false; this.settle(); }
+  reset() {
+    Object.assign(this.st, { phase: 'selling', town: this.data.town, dest: null, d: 0, until: 0, legs: 0, gold: TRADER.gold, cargo: [], lost: null, waitFrom: null }); this.hurry = false;
+    for (const x of this.fighters.values()) { if (x.dead !== null) { x.dead = null; x.f.cell = -1; } x.hp = x.max; x.foe = 0; }
+    this.settle(); for (const x of this.fighters.values()) if (x.f.cell < 0) this.host.place(x.f);
+  }
 }
 
 /* the living system: one row per realm (key 'merchant') */

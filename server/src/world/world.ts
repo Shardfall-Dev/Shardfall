@@ -65,9 +65,12 @@ import { safeRest, type Rest } from './logout';   // D-05: leaving the world as 
 import { CAMPING, carveBlade, NO_BLADE, rollSkin, carvable, nearTree, fireSpot, ownFire, type CampFire } from './camping';   // MP-05-04b / MP-05-05b
 import { HIDE, REVEAL, stealthRefusal, walkQuiet, type Quiet, type Hiding } from './stealth';   // MP-05-08a
 import { BARD, BARD_LINES, DISPLAY, SKILL_OF, bardDiff, bardRange, bardWindow, freshCd, hasInstrument, type BardCd, type BardOp } from './bard';   // MP-05-08c
+import { HUMANOID, THEFT, THEFT_LINES, rollPack, stealPick, packView, thiefRefusal } from './theft';   // MP-05-08b
 import { castVeil, veilBroken, veilLeft, unveilChance, VEIL_LINES, type Veil } from './veil';   // MP-05-06b: Veil of Invisibility, Unveil
 import { MED_LINES, refuseMeditate, medWindow, armourBlocks, medActive, learnRefusal, type Meditation } from './meditation';   // MP-05-06b
 import { Townsfolk, FOLK, type Folk, type TownsfolkData } from './townsfolk';   // MP-04-02
+import { NPC_FIGHT, type Fighter, type Blow, type Merchant } from './merchant';   // MP-04-01c
+import { Raids, type FightRow } from './raids';   // MP-04-01c
 import { Watch, WATCH, GUARD_FIGHTER, townAt, type Guard, type Offender } from './watch';   // MP-04-03, the town watch (the PvP law, part 2)
 import { TRADE, sideOf, otherOf, offerable, fingerprint, offerView, recheck as tradeRecheck, takeOut, putIn, packGold, type Trade as PlayerTrade } from './trade';   // MP-06-02
 import { USE, newUse, idle, useKind, potionRefusal, FA_WORD, slipNote, cap1 as capFirst, regenPerSec, flaskDamage, type UseState, type Flask } from './use';
@@ -110,12 +113,16 @@ export interface Actor {
   pets?: PetRow[];
   /* MP-05-08a: hidden (creatures and other characters do not see it), the quiet steps Stealth gave, a hiding attempt under way */
   hidden?: boolean; quiet?: Quiet | null; hiding?: Hiding | null;
+  /* MP-05-08b: a steal under way (theft.ts; still: moving ends it), and whose pack it last looked into */
+  stealing?: StealTask | null; snooped?: number;
   /* MP-05-06b: Veil of Invisibility (veil.ts): hidden by the spell until it ends, moves, arms, is hurt or is revealed */
   veil?: Veil | null;
   /* the PvP law (law.ts, docs/design/PVP_LAW.md): its flag and counts as saved (taken in at add, kept here once it left the realm's
      law at remove), its notoriety as last told, who harmed it in the aggression window, and its report on death */
   law?: LawState; noto?: Noto; harm?: Map<string, number>; report?: Report | null;
 }
+export interface StealTask { nid: number; sid?: string; realm: string; t1: number; x0: number; y0: number; hid: boolean }   // hid: hidden when it began (hiding meanwhile ends it)   // MP-05-08b
+export type Bag = { items: any[]; ver: number };   // MP-05-08b: a creature's rolled pack
 export interface PickTask { key: string; realm: string; t1: number; x0: number; y0: number; job?: 'search' | 'disarm' | 'dig' }   // MP-05-09c: job search (Detecting Hidden) or disarm (Remove Trap); MP-05-09f: dig (key: the map's item id); none: a lock
 export interface CraftBatch { op: 'make' | 'repair'; rid: string; mat: string | null; sec: string | null; mark: boolean; item?: string; left: number; made: number; realm: string; t0: number; t1: number; x0: number; y0: number }
 export interface GatherTask { op: 'gather' | 'survey' | 'carve' | 'kindling'; spot: Spot; realm: string; t1: number; x0: number; y0: number; from?: number }   // carve / kindling (MP-05-04b, camping.ts): from, the remains being carved
@@ -236,7 +243,7 @@ export class World {
   onInventory: (a: Actor, ground?: boolean) => void = () => {};
   /* MP-06-02: a trade completed between a and b: both characters' items must be written in ONE transaction (the gateway links
      them until that write commits). Without a gateway each is saved on its own. */
-  onPair: (a: Actor, b: Actor, t: PlayerTrade) => void = (a, b) => { this.onInventory(a); this.onInventory(b); };
+  onPair: (a: Actor, b: Actor, what: 'trade' | 'steal') => void = (a, b) => { this.onInventory(a); this.onInventory(b); };   // MP-05-08b: a theft between characters is written as a trade is
   /* MP-06-02: why the two characters cannot complete a trade right now (the gateway: a write still being saved), or null */
   pairBlock: (a: Actor, b: Actor) => string | null = () => null;
   /* MP-06-02: open trades, by id and by each trader's character id */
@@ -309,12 +316,13 @@ export class World {
   private vets = new Map<string, { nid: number; realm: string; t1: number; cure: boolean }>();
   private careCd = new Map<string, { lore: number; herd: number }>();
   private bardCds = new Map<string, BardCd>();   // MP-05-08c: the bard's songs' cool-downs by character (a reconnect keeps them)
+  private thiefCds = new Map<string, { snoop: number; steal: number }>();   // MP-05-08b: Snooping and Stealing cooldowns by character (a reconnect keeps them)
   private hideCds = new Map<string, { hide: number; stealth: number }>();   // MP-05-08a: Hiding and Stealth cooldowns by character (a reconnect keeps them)
   private devCds = new Map<string, { search: number; untrap: number }>();   // MP-05-09c: Detecting Hidden and Remove Trap cooldowns by character (a reconnect keeps them)   // realm + door → world time before which it cannot be used again (game.js d.cd)
   private sink: Sink = () => {};
   readonly viewRadius: number;
   stats = { errors: 0, lastTickAt: 0, ticks: 0, overruns: 0, lastStepMs: 0, maxStepMs: 0, totalStepMs: 0, inputsApplied: 0, inputsDropped: 0, stairs: 0, doors: 0, doorsRefused: 0, travels: 0, gatesOpened: 0, gateSteps: 0, fieldsRaised: 0, fieldsDispelled: 0, inputsLate: 0, actors: 0, creatures: 0, creaturesActive: 0, creatureMs: 0, townsfolk: 0, guards: 0, entersDeferred: 0,
-    groundUnsaved: 0, groundDecayed: 0, groundDecayedItems: 0, groundDecayedGold: 0, commandsUndone: 0, undoFailed: 0, strokes: 0, nodesRefilled: 0, crafts: 0, repairs: 0, picks: 0, searches: 0, creaturesFound: 0, creaturesUnveiled: 0, veils: 0, unveiled: 0, hideTries: 0, meditations: 0, hidden: 0, revealed: 0, peopleFound: 0, trapsFound: 0, trapsDisarmed: 0, chestsOpened: 0, mapsDropped: 0, mapsDecoded: 0, treasuresDug: 0, trapsSprung: 0, mimicsWoken: 0, levers: 0, fixturesUsed: 0, fixturesBack: 0, fixturesWoke: 0, summoned: 0, floods: 0, floodBurns: 0, tamed: 0, petsDied: 0, petPvp: 0, petsFed: 0, petsWild: 0, vetTreated: 0, lores: 0, herded: 0, conjured: 0, banished: 0, conjuredFaded: 0, drillsRisen: 0, drillsGone: 0, carved: 0, kindling: 0, firesLit: 0, campsMade: 0, campsCleared: 0, creatureBites: 0, creatureKills: 0, tradesOpened: 0, tradesDone: 0, songs: 0, calmed: 0, enticed: 0, provoked: 0 };
+    groundUnsaved: 0, groundDecayed: 0, groundDecayedItems: 0, groundDecayedGold: 0, commandsUndone: 0, undoFailed: 0, strokes: 0, nodesRefilled: 0, crafts: 0, repairs: 0, picks: 0, searches: 0, creaturesFound: 0, creaturesUnveiled: 0, veils: 0, unveiled: 0, hideTries: 0, meditations: 0, hidden: 0, revealed: 0, peopleFound: 0, trapsFound: 0, trapsDisarmed: 0, chestsOpened: 0, mapsDropped: 0, mapsDecoded: 0, treasuresDug: 0, trapsSprung: 0, mimicsWoken: 0, levers: 0, fixturesUsed: 0, fixturesBack: 0, fixturesWoke: 0, summoned: 0, floods: 0, floodBurns: 0, tamed: 0, petsDied: 0, petPvp: 0, petsFed: 0, petsWild: 0, vetTreated: 0, lores: 0, herded: 0, conjured: 0, banished: 0, conjuredFaded: 0, drillsRisen: 0, drillsGone: 0, carved: 0, kindling: 0, firesLit: 0, campsMade: 0, campsCleared: 0, creatureBites: 0, creatureKills: 0, tradesOpened: 0, tradesDone: 0, songs: 0, calmed: 0, enticed: 0, provoked: 0, snoops: 0, snoopsFailed: 0, steals: 0, stolen: 0, stolenFromPeople: 0, thievesCaught: 0 };
 
   constructor(public terrain: Terrain | null, opts: { viewRadius?: number; creatures?: CreatureOpts | null; combat?: CombatOpts | null; economy?: EconomyData | null; resources?: ResourceData | null; townsfolk?: TownsfolkData | null } = {}) {
     this.viewRadius = opts.viewRadius || P.VIEW_RADIUS; this.creatureOpts = opts.creatures || null;
@@ -364,8 +372,13 @@ export class World {
       /* MP-04-04b: creatures against creatures (ecology.js): a blow stepped near someone, a death in a fight settled far away, and the
          rules such a fight uses (the species' accuracy against defence, armour from its T2A numbers: pets.ts beastBlow) */
       creatureBites: (c, t) => this.creatureBites(c, t),
-      creatureSlain: (c, by) => { this.event(c.realmId, c.s.x, c.s.y, { k: 'death', t: c.nid, by: by ? by.nid : 0, name: c.d.n }); this.creatureRemains(c.realmId, c.type, c.d, c.s.x, c.s.y, c.s.sect, by ? by.d.n : 'the wild', !!c.practice); },
-      blowRules: () => { const SF = this.SF; return SF ? { hit: (a: number, d: number) => SF.hitChance(a, d), mit: (v: number, D: any, rng: () => number) => SF.mitigate(v, { parry: 0, braced: false, shieldAR: 0, armorAR: monT2A(D).ar, player: false, mace: false }, rng).final } : null as any; } };
+      creatureSlain: (c, by) => { this.event(c.realmId, c.s.x, c.s.y, { k: 'death', t: c.nid, by: by ? by.nid : 0, name: c.d.n }); this.creatureRemains(c.realmId, c.type, c.d, c.s.x, c.s.y, c.s.sect, by ? by.d.n : 'the wild', !!c.practice, undefined, c.bag); },
+      blowRules: () => { const SF = this.SF; return SF ? { hit: (a: number, d: number) => SF.hitChance(a, d), mit: (v: number, D: any, rng: () => number) => SF.mitigate(v, { parry: 0, braced: false, shieldAR: 0, armorAR: monT2A(D).ar, player: false, mace: false }, rng).final } : null as any; },
+      /* MP-04-01c: the merchant and his guard as quarry, a creature's blow at them, the raiders of Brigand's Rest */
+      folkView: (realm, nid) => { const f = this.folkFighter(realm, nid); return f ? { nid, s: f.fr.f.s, speed: f.fr.f.speed, ghost: false } : null; },
+      creatureHitsFolk: (c, nid) => this.creatureHitsFolk(c, nid),
+      raidIdle: c => { const R = this.raidsOf(c.realmId); return !!R && R.idle(c); },
+      creatureGone: (c, died) => { const R = this.raids.get(c.realmId); if (R) R.gone(c, died); } };
   }
 
   start() { if (this.timer) return; let next = Date.now() + P.TICK_MS; const loop = () => { const t0 = performance.now(), late = Math.max(0, Date.now() - next); try { this.step(); } catch (e) { this.fault('tick', e); } const dt = performance.now() - t0; this.metrics.tick(dt, late); this.stats.lastStepMs = dt; this.stats.totalStepMs += dt; if (dt > this.stats.maxStepMs) this.stats.maxStepMs = dt; if (dt > P.TICK_MS) this.stats.overruns++; next += P.TICK_MS; const wait = Math.max(0, next - Date.now()); if (wait === 0) next = Date.now(); this.timer = setTimeout(loop, wait); }; this.timer = setTimeout(loop, P.TICK_MS); }
@@ -466,7 +479,7 @@ export class World {
   /* reannounce(): forget what this character's client was shown, so the next tick sends every actor in view again (resync) */
   reannounce(characterId: string) { const a = this.actors.get(characterId); if (a) { a.known = new Known(); a.lastSentSelf = ''; } }
   /* detach(): the connection dropped — the character stays where it is (reconnect grace), stops moving and receives nothing */
-  detach(characterId: string) { this.tradeLeft(characterId, 'lost the connection'); const a = this.actors.get(characterId); if (a) { a.viewing = false; a.inputs = []; a.known = new Known(); a.task = null; a.craft = null; a.pick = null; a.coat = null; a.hiding = null; this.tames.delete(characterId); this.vets.delete(characterId); } }
+  detach(characterId: string) { this.tradeLeft(characterId, 'lost the connection'); const a = this.actors.get(characterId); if (a) { a.viewing = false; a.inputs = []; a.known = new Known(); a.task = null; a.craft = null; a.pick = null; a.coat = null; a.hiding = null; a.stealing = null; this.tames.delete(characterId); this.vets.delete(characterId); } }
   /* remove(): the character leaves the world; everyone who could see it is told at the next tick */
   remove(characterId: string): Actor | null {
     const a = this.actors.get(characterId); if (!a) return null;
@@ -545,6 +558,8 @@ export class World {
       if (this.SF) for (const a of this.actors.values()) if (a.coat) this.guard('coat', () => this.coatStep(a), () => { a.coat = null; });
       // 1a'''. hiding attempts finish (MP-05-08a)
       if (this.SF) for (const a of this.actors.values()) if (a.hiding) this.guard('hide', () => this.hideStep(a), () => { a.hiding = null; });
+      // 1a'''. steals land (MP-05-08b)
+      if (this.SF) for (const a of this.actors.values()) if (a.stealing) this.guard('steal', () => this.stealStep(a), () => { a.stealing = null; });
       // 1a'''. open trades end when the traders part, and after a long while without a change (MP-06-02)
       if (this.trades.size && this.tick % 10 === 3) this.guard('trades', () => this.tradeStep());
       // 1a'''. taming attempts finish (MP-05-07)
@@ -556,6 +571,8 @@ export class World {
       if (this.populations.size) { const c0 = performance.now(); let act = 0; for (const p of this.populations.values()) { this.guard('creatures', () => p.step()); act += p.stats.active; } this.stats.creaturesActive = act; this.stats.creatures = this.creatureCount(); this.stats.creatureMs += performance.now() - c0; }
       // 1b'. townsfolk walk their day (MP-04-02)
       if (this.folk.size) for (const f of this.folk.values()) this.guard('townsfolk', () => f.step(MV.STEP));
+      // 1b'. MP-04-01c: raids on the merchant (once a second inside)
+      if (this.raids.size) for (const R of this.raids.values()) this.guard('raids', () => R.tick());
       // 1b''. the town watch goes for greys and reds in its towns (MP-04-03)
       if (this.watches.size && this.SF) for (const w of this.watches.values()) this.guard('watch', () => w.step(MV.STEP));
       // 1c. the world pulse: the abstract life of everything nobody is near (each system guarded by Living)
@@ -633,7 +650,8 @@ export class World {
     if (a.ghost) return 'You cannot fight now.';
     const pv = this.creatureOf(a, nid) ? null : this.characterOf(a, nid);   // PvP: another character (docs/design/PVP_LAW.md)
     const pp = pv || this.creatureOf(a, nid) ? null : this.foreignPet(a, nid);   // the PvP law, part 3c: someone else's pet
-    if (!pv && !pp && !this.creatureOf(a, nid)) return this.petOf(a, nid) ? 'You would not attack your own pet.' : 'No valid target.';
+    if (!pv && !pp && !this.creatureOf(a, nid)) { if (this.SF && this.folkFighter(a.realmId, nid)) { const w0 = weaponOf(this.SF, a.ch).w; if (w0.ammo && !this.SF.count(a.ch.pack, w0.ammo)) return 'You have no ' + w0.ammo + 's.'; a.armed = nid; a.war = true; return null; }   // MP-04-01c: Tobin or Hale (a crime: they are innocent)
+      return this.petOf(a, nid) ? 'You would not attack your own pet.' : 'No valid target.'; }
     if (pv) { const no = GH.harmRefusal(GH.active(a.gh), GH.active(pv.gh)); if (no) return no; }   // the Greenhand standing (shared/greenhand.js)
     if (pp) { const no = this.petShield(a, pp.c); if (no) return no; }
     const w = weaponOf(this.SF, a.ch).w; if (w.ammo && !this.SF.count(a.ch.pack, w.ammo)) return 'You have no ' + w.ammo + 's.';
@@ -658,6 +676,7 @@ export class World {
     if (!a.armed) return;
     if (!a.war) { a.armed = 0; return; }   // no swing from peace (CLAUDE.md, war mode)
     { const v = this.characterOf(a, a.armed); if (v) return this.pvpSwing(a, v, w); }   // PvP: a character's swing at another (docs/design/PVP_LAW.md)
+    { const ff = this.folkFighter(a.realmId, a.armed); if (ff) return this.folkSwing(a, ff.m, ff.fr, w); }   // MP-04-01c: at Tobin or Hale
     const t = this.foeOf(a, a.armed);
     if (!t) { a.armed = 0; return; }
     if (t.c.pet) { const no = this.petShield(a, t.c); if (no) { a.armed = 0; this.sink(a, 'combat', { k: 'refused', what: 'attack', reason: no }); return; } }   // the PvP law, part 3c: a standing can begin after arming
@@ -692,7 +711,7 @@ export class World {
     const x = c.s.x, y = c.s.y, sect = c.s.sect, d = c.d, type = c.type;
     const drill = c.practice;
     const killed = p.hurt(c, r.hit ? r.dmg : 0, a);
-    if (killed) { if (a.armed === c.nid) a.armed = 0; this.creatureRemains(a.realmId, type, d, x, y, sect, a.info.name, !!drill, a); }
+    if (killed) { if (a.armed === c.nid) a.armed = 0; this.creatureRemains(a.realmId, type, d, x, y, sect, a.info.name, !!drill, a, c.bag); }
     /* MP-05-10 (game.js killMon): your own weapon's killing blow on your own practice creature counts for its drill; a pet's, a
        spell's or a bleed's kill, or one on someone else's drill, teaches nothing here */
     if (killed && drill && drill.owner === a.characterId && r.w && r.w.skill) this.questHappened(a, { type: 'kill', mon: type, practice: drill.key, wskill: r.w.skill, ranged: !!r.w.ammo });
@@ -815,7 +834,7 @@ export class World {
     if (hpAfter <= 0) this.event(c.realmId, c.s.x, c.s.y, { k: 'death', t: c.nid, by: a ? a.nid : undefined, name: c.d.n });
     const x = c.s.x, y = c.s.y, sect = c.s.sect, d = c.d, type = c.type;
     const killed = p.hurt(c, v, a || { nid: 0, s: c.s, speed: 0, ghost: true });
-    if (killed) { if (a && a.armed === c.nid) a.armed = 0; this.creatureRemains(c.realmId, type, d, x, y, sect, a ? a.info.name : 'bleeding', !!c.practice, a || undefined); }
+    if (killed) { if (a && a.armed === c.nid) a.armed = 0; this.creatureRemains(c.realmId, type, d, x, y, sect, a ? a.info.name : 'bleeding', !!c.practice, a || undefined, c.bag); }
   }
   /* bleed ticks (SF.PROC.bleedDue): whole points every SF.PROC.BLEED_TICK s, from the character who opened the wound */
   private procStep() {
@@ -914,7 +933,7 @@ export class World {
   private die(a: Actor, by: string, from?: Actor | null, slain = false) {
     if (a.ghost) return;
     this.lawDied(a);   // PvP: the victim may report the characters who murdered it (docs/design/PVP_LAW.md)
-    this.tradeLeft(a.characterId, 'died'); a.hp = 0; a.ghost = true; a.ghostAt = this.now; a.hidden = false; a.quiet = null; a.hiding = null; a.veil = null; a.armed = 0; a.war = false; a.dirty = true; a.mg.prep = null; a.mg.held = null;
+    this.tradeLeft(a.characterId, 'died'); a.hp = 0; a.ghost = true; a.ghostAt = this.now; a.hidden = false; a.quiet = null; a.hiding = null; a.stealing = null; a.veil = null; a.armed = 0; a.war = false; a.dirty = true; a.mg.prep = null; a.mg.held = null;
     a.ctx = Object.assign({}, a.ctx, { ghost: true });
     // game.js playerDies: away from protected ground the tradeable belongings stay on the body (SF.deathTransaction)
     const pop = this.populations.get(a.realmId), gh = GH.active(a.gh); const kept = gh || !!(pop && pop.prot(a.s.x, a.s.y));   // a Greenhand keeps the belongings (shared/greenhand.js)
@@ -1155,7 +1174,7 @@ export class World {
     if (hpAfter <= 0) this.event(a.realmId, c.s.x, c.s.y, { k: 'death', t: c.nid, by: a.nid, name: c.d.n });
     const x = c.s.x, y = c.s.y, sect = c.s.sect, d = c.d, type = c.type;
     const killed = p.hurt(c, v, a);   // even 0 provokes it, as a blow does
-    if (killed) { if (a.armed === c.nid) a.armed = 0; this.creatureRemains(a.realmId, type, d, x, y, sect, a.info.name, !!c.practice, a); }
+    if (killed) { if (a.armed === c.nid) a.armed = 0; this.creatureRemains(a.realmId, type, d, x, y, sect, a.info.name, !!c.practice, a, c.bag); }
   }
   /* ---------- MP-05-06b: poison and cures ----------
      a cure on a character clears the poison the use state holds (MP-05-03) and gives the second of immunity offline's cure gives;
@@ -2284,7 +2303,7 @@ export class World {
     this.event(t.realmId, t.s.x, t.s.y, { k: r.hit ? 'hit' : 'miss', a: c.nid, t: t.nid, dmg: r.hit ? v : 0, ward: ward || undefined, hp: hpAfter, max: t.max });
     if (r.hit && hpAfter <= 0) this.event(t.realmId, t.s.x, t.s.y, { k: 'death', t: t.nid, by: c.nid, name: t.d.n });
     const x = t.s.x, y = t.s.y, sect = t.s.sect, d = t.d, type = t.type; this.stats.creatureBites++;
-    if (p.hurt(t, r.hit ? v : 0, c as unknown as PlayerView)) { this.stats.creatureKills++; this.creatureRemains(t.realmId, type, d, x, y, sect, c.d.n); p.fed(c, t); }
+    if (p.hurt(t, r.hit ? v : 0, c as unknown as PlayerView)) { this.stats.creatureKills++; this.creatureRemains(t.realmId, type, d, x, y, sect, c.d.n, false, undefined, t.bag); p.fed(c, t); }
   }
   /* a pet's blow at the creature it was set on: as a character's would land (ward, provocation, death, remains), credited to its owner.
      roll: a blow or bolt already rolled (a summon's, MP-05-06b); spell: it was a bolt of that circle. Returns what landed. */
@@ -2296,7 +2315,7 @@ export class World {
     this.event(t.realmId, t.s.x, t.s.y, { k: r.hit ? 'hit' : 'miss', a: pc.nid, t: t.nid, dmg: v, ward: ward || undefined, hp: hpAfter, max: t.max, spell: r.spell || undefined, resisted: r.resisted || undefined });
     if (r.hit && hpAfter <= 0) this.event(t.realmId, t.s.x, t.s.y, { k: 'death', t: t.nid, by: pc.nid, name: t.d.n });
     const x = t.s.x, y = t.s.y, sect = t.s.sect, d = t.d, type = t.type;
-    if (p.hurt(t, r.hit ? v : 0, pc as unknown as PlayerView)) { const o = this.actors.get(pc.pet!.owner); if (o && o.armed === t.nid) o.armed = 0; this.creatureRemains(t.realmId, type, d, x, y, sect, pc.pet!.ownerName, !!t.practice, o); }
+    if (p.hurt(t, r.hit ? v : 0, pc as unknown as PlayerView)) { const o = this.actors.get(pc.pet!.owner); if (o && o.armed === t.nid) o.armed = 0; this.creatureRemains(t.realmId, type, d, x, y, sect, pc.pet!.ownerName, !!t.practice, o, t.bag); }
     return r.hit ? v : 0;
   }
   /* ---------- MP-05-06b: the summons (conjure.ts; magic.js summonAt, summonTarget, summonTick, summonMelee, summonRanged, banish) ----------
@@ -2451,8 +2470,8 @@ export class World {
     if (o.chest) { const c = this.chestsOf(realmId).get(o.chest); if (c && !c.gone && !c.open) { r.chest = o.chest; c.open = r.nid; } }   // MP-05-09b: an open chest's loot
     this.remains.set(r.nid, r); this.place(r); return r;
   }
-  private creatureRemains(realmId: string, type: string, d: any, x: number, y: number, sect: number, killer: string, drill = false, by?: Actor) {
-    const items = drill ? [] : rollLoot(this.SF, d, this.crng);   // MP-05-10: a practice creature leaves an empty body (game.js killMon: kills that give no credit must not farm loot)
+  private creatureRemains(realmId: string, type: string, d: any, x: number, y: number, sect: number, killer: string, drill = false, by?: Actor, bag?: Bag) {
+    const items = drill ? [] : rollLoot(this.SF, d, this.crng, bag ? bag.items : undefined);   // MP-05-08b: a pack that was snooped or robbed is what the body holds (game.js killMon m.pack2): nothing stolen comes back   // MP-05-10: a practice creature leaves an empty body (game.js killMon: kills that give no credit must not farm loot)
     const lvl = !drill && this.res && this.terrain ? creatureMap(d, this.crng) : 0; if (lvl) { items.push(this.mapMaker(realmId, this.crng)(lvl)); this.stats.mapsDropped++; }   // MP-05-09f: game.js killMon's treasure maps
     const r = this.addRemains(realmId, { name: d.n + ' remains', items, x, y, sect, life: d.boss ? ITEMS.bossCorpseLife : ITEMS.corpseLife, mon: type, killer });
     if (by) { r.kc = by.characterId; r.kg = GH.active(by.gh); r.at = this.now; }   // the Greenhand loot rules (lootRefusal): whose kill, and when
@@ -3381,6 +3400,182 @@ export class World {
     this.sink(a, 'combat', { k: 'hide', ph: 'quiet', steps, msg: `You begin to move quietly: ${steps} step${steps > 1 ? 's' : ''}.` });
     return null;
   }
+  /* ---------- MP-05-08b: Snooping and Stealing (server/src/world/theft.ts, docs/server/THEFT.md) ----------
+     thief { op: 'snoop' | 'steal' | 'stop', nid?, item? }. The thief hears combat { k: 'theft', ph: 'pack' (nid, name, items: what a
+     snoop saw, sent again after each steal from it) | 'peek' (a failed snoop) | 'begin' (dur) | 'stop' (msg) | 'done' (ok, caught?,
+     msg, itemDef?, qty?) }; the one robbed or snooped on, when it notices, combat { k: 'theft', ph: 'noticed', t, msg }; a creature
+     that catches a thief shouts { k: 'shout', t, say }. */
+  get theftOn() { return !!this.SF; }
+  thief(characterId: string, cmd: { op: string; nid?: number; item?: string }): string | null {
+    const a = this.actors.get(characterId); if (!a || !a.ch || !this.SF) return 'Snooping and Stealing are not available.';
+    if (cmd.op === 'stop') { if (a.stealing) this.endSteal(a, null); return null; }
+    if (a.ghost) return 'Ghosts cannot do that.';
+    if (!Number.isSafeInteger(cmd.nid)) return 'Choose whose pack.';
+    if (cmd.op === 'snoop') return this.snoop(a, cmd.nid!);
+    if (cmd.op === 'steal') return this.stealStart(a, cmd.nid!, cmd.item);
+    return 'Unknown thief command.';
+  }
+  private thiefCd(a: Actor) { let c = this.thiefCds.get(a.characterId); if (!c) this.thiefCds.set(a.characterId, c = { snoop: 0, steal: 0 }); return c; }
+  /* whose pack: a living humanoid creature nobody owns, or another living character in view (game.js packOwner) */
+  private markOf(a: Actor, nid: number): { c: Creature; p: Population; v?: undefined; s: { x: number; y: number }; name: string } | { v: Actor; c?: undefined; s: { x: number; y: number }; name: string } | null {
+    const t = this.creatureOf(a, nid); if (t) return HUMANOID[t.c.type] && !t.c.practice ? { c: t.c, p: t.p, s: t.c.s, name: t.c.d.n } : null;
+    const v = this.characterOf(a, nid); return v ? { v, s: v.s, name: shownName(v.mg as Guise, v.info.name) } : null;
+  }
+  /* game.js inReach: within reach and in sight */
+  private theftReach(a: Actor, at: { x: number; y: number }, slack = 0): string | null {
+    const r = this.SF.SK.STEAL.range; if (Math.hypot(at.x - a.s.x, at.y - a.s.y) > r + slack) return `Move within ${Math.round(r * 10) / 10} m.`;
+    const pop = this.populations.get(a.realmId); if (pop && !pop.los(a.s.x, a.s.y, at.x, at.y)) return 'No line of sight.';
+    return null;
+  }
+  /* a creature's pack, rolled the first time it is needed (game.js npcPack); broken items are dropped */
+  private bagOf(c: Creature): Bag {
+    if (!c.bag) { const items = rollPack(this.SF, c.d as any, this.crng); stamp(this.SF, items); c.bag = { items, ver: 0 }; }
+    else if (c.bag.items.some((it: any) => !this.SF.itemShapeOk(it))) c.bag.items = c.bag.items.filter((it: any) => this.SF.itemShapeOk(it));
+    return c.bag;
+  }
+  private packSeen(a: Actor, nid: number, m: NonNullable<ReturnType<World['markOf']>>) {
+    const items = m.c ? this.bagOf(m.c).items : m.v!.ch.pack.items;
+    a.snooped = nid; this.sink(a, 'combat', { k: 'theft', ph: 'pack', nid, name: m.name, items: packView(this.SF, items, publicItem) });
+  }
+  /* game.js snoopUse: a second apart; reveals; Snooping across 0-100; a failure is noticed */
+  private snoop(a: Actor, nid: number): string | null {
+    const SF = this.SF, cd = this.thiefCd(a); if (this.now < cd.snoop) return `Snooping is not ready (${Math.ceil(cd.snoop - this.now)} s).`;
+    const m = this.markOf(a, nid); if (!m) return 'You cannot look into that.';
+    { const no = this.theftReach(a, m.s); if (no) return no; }
+    cd.snoop = this.now + THEFT.snoopCd;
+    if (a.hidden) this.reveal(a, THEFT_LINES.reveal);   // snooping unhides (UOSA)
+    if ((a.mg as Meditation).med) this.endMeditate(a, MED_LINES.focus);
+    let ok = false;
+    try {
+      const why = this.command(a.characterId, () => {
+        const ch = a.ch, before = { str: ch.str, dex: ch.dex, int: ch.int }, learned: Learned[] = [];
+        const r = SF.SK.check(ch, 'snooping', 0, 100, { rng: this.rng, now: this.now, target: 'snoop', locks: ch.statLocks }); note(SF, ch, before, 'snooping', r.learn, learned);
+        if (learned.length) this.learned(a, learned);
+        ok = !!r.success; return null;
+      });
+      if (why) return why;
+    } catch (e) { if (!(e instanceof UndoFailed)) throw e; this.onUndoFailed(a.characterId, e); return null; }
+    this.stats.snoops++;
+    if (!ok) {
+      this.stats.snoopsFailed++; this.sink(a, 'combat', { k: 'theft', ph: 'peek', msg: THEFT_LINES.peek });
+      if (m.c) { if (!m.c.target) m.p.provoked(m.c, a.nid, 'caught a snoop'); }   // game.js snoopUse: one after nobody turns on you
+      else this.sink(m.v!, 'combat', { k: 'theft', ph: 'noticed', t: a.nid, msg: THEFT_LINES.noticedSnoop(shownName(a.mg as Guise, a.info.name)) });
+      return null;
+    }
+    this.packSeen(a, nid, m);
+    return null;
+  }
+  /* game.js stealStart: a Greenhand never steals and is never stolen from; 10 s between attempts; 1 s standing still */
+  private stealStart(a: Actor, nid: number, sid?: string): string | null {
+    const SF = this.SF; { const no = thiefRefusal(GH, !!a.ghost, GH.active(a.gh)); if (no) return no; }
+    const m = this.markOf(a, nid); if (!m) return 'You cannot steal from that.';
+    { const no = this.theftReach(a, m.s); if (no) return no; }
+    if (m.c && m.c.target === a.nid) return THEFT_LINES.watching;
+    if (m.v && GH.active(m.v.gh)) return THEFT_LINES.greenhandVictim;
+    if (a.stealing) return null;   // already at it
+    const cd = this.thiefCd(a); if (this.now < cd.steal) return `Stealing is not ready (${Math.ceil(cd.steal - this.now)} s).`;
+    cd.steal = this.now + SF.SK.STEAL.delay;
+    if (a.task) this.endTask(a, null); if (a.craft) this.endCraft(a, null); if (a.pick) this.endPick(a, null); if (a.coat) this.endCoat(a, null); if (a.hiding) this.endHide(a, null);   // one task at a time (game.js P.task)
+    if ((a.mg as Meditation).med) this.endMeditate(a, MED_LINES.focus);
+    a.stealing = { nid, sid, realm: a.realmId, t1: this.now + THEFT.wind, x0: a.s.x, y0: a.s.y, hid: !!a.hidden };
+    this.sink(a, 'combat', { k: 'theft', ph: 'begin', dur: THEFT.wind });
+    return null;
+  }
+  private endSteal(a: Actor, why: string | null) { a.stealing = null; this.sink(a, 'combat', why ? { k: 'theft', ph: 'stop', msg: why } : { k: 'theft', ph: 'stop' }); }
+  /* game.js TASKS.steal: the item, the check and the notice. From a character, both characters' items move all or nothing in memory
+     and are then written as one transaction (onPair), as a trade is; from a creature, the thief's items are written at once. */
+  private stealStep(a: Actor) {
+    const s = a.stealing!; if (a.ghost || !a.ch || a.realmId !== s.realm) { a.stealing = null; return; }
+    if (Math.hypot(a.s.x - s.x0, a.s.y - s.y0) > THEFT.still) return this.endSteal(a, THEFT_LINES.moved);
+    if (a.task || a.craft || a.pick || a.coat || a.hiding || this.tames.has(a.characterId) || (!s.hid && a.hidden)) return this.endSteal(a, THEFT_LINES.other);   // one task at a time (game.js P.task): another one, or hiding, gives the steal up (security review)
+    if (this.now < s.t1) return;
+    a.stealing = null;
+    const SF = this.SF, m = this.markOf(a, s.nid);
+    if (!m || this.theftReach(a, m.s, THEFT.slack)) return this.endSteal(a, THEFT_LINES.slips);
+    const v = m.v || null;
+    if (v) {
+      if (GH.active(v.gh)) return this.endSteal(a, THEFT_LINES.greenhandVictim);
+      const block = this.hasTransit(a.characterId) || this.hasTransit(v.characterId) ? 'Something is still being saved. Try again in a moment.' : this.pairBlock(a, v);
+      if (block) { this.thiefCd(a).steal = 0; return this.endSteal(a, block.replace('Accept again', 'Try again')); }   // nothing was tried: the next attempt may come at once (security review: a victim's write in flight must not cost the thief its 10 s)
+    }
+    const bag = m.c ? this.bagOf(m.c) : null, from = v ? v.ch.pack : bag!;
+    let snapA: any, snapV: any = null, bag0: any[] | null = null, marks: ReturnType<Ledger['mark']>[] = [];
+    try {
+      snapA = structuredClone(a.ch); if (v) snapV = structuredClone(v.ch); if (bag) bag0 = structuredClone(bag.items);
+      marks = this.ledger ? [this.ledger.mark(a.characterId, a.realmId)].concat(v ? [this.ledger.mark(v.characterId, v.realmId)] : []) : [];
+    } catch (e) { this.fault('steal', e); return this.endSteal(a, 'The steal could not be completed.'); }
+    const putBack = () => {
+      for (const [x, s0] of ([[a, snapA]] as [Actor, any][]).concat(v ? [[v, snapV]] : [])) { for (const k of Object.keys(x.ch)) if (!(k in s0)) delete x.ch[k]; Object.assign(x.ch, s0); }
+      if (bag && bag0) { bag.items = bag0; bag.ver++; }
+      for (const mk of marks) this.ledger!.rollback(mk);
+    };
+    let took: { def: string; qty: number; name: string } | null = null, ok = false, caught = false, why: string | null = null;
+    try {
+      const ch = a.ch, skill = SF.SK.value(ch, 'stealing'), pick = stealPick(SF, from.items, s.sid, skill, this.crng);
+      if ('why' in pick) return this.endSteal(a, pick.why);   // nothing rolled, nothing changed (game.js TASKS.steal)
+      const before = { str: ch.str, dex: ch.dex, int: ch.int }, learned: Learned[] = [], [lo, hi] = SF.SK.stealWindow(pick.stones);
+      const r = SF.SK.check(ch, 'stealing', lo, hi, { rng: this.rng, now: this.now, target: 'steal', locks: ch.statLocks }); note(SF, ch, before, 'stealing', r.learn, learned);
+      ok = !!r.success; caught = this.crng() < SF.SK.caughtChance(skill);
+      if (ok) {
+        const it = pick.it, def = it.id, whole = pick.qty === it.qty, sid = whole && typeof it.sid === 'string' ? it.sid : undefined, name = SF.itemName(Object.assign({}, it, { qty: pick.qty }));
+        const gA0 = goldOf(SF, ch), gV0 = v ? goldOf(SF, v.ch) : 0;
+        const t = SF.transfer(from, ch.pack, it.uid, pick.qty, { cap: SF.EQ.capFor(ch) });
+        if (!t.ok) why = String(t.reason || 'You cannot carry that.');
+        else {
+          /* a part split off arrives without an id: it gets one no item of either side holds */
+          const used = new Set<string>(allItems(ch).concat(v ? allItems(v.ch) : bag!.items).map((i: any) => i.sid).filter((x: any) => typeof x === 'string'));
+          stamp(SF, allItems(ch).filter((i: any) => typeof i.sid !== 'string'), used);
+          const dA = goldOf(SF, ch) - gA0, move: ItemMove = Object.assign(sid ? { sid } : {}, { def, qty: pick.qty, to: a.characterId }) as ItemMove;
+          if (v) {
+            const dV = goldOf(SF, v.ch) - gV0; if (dA + dV !== 0) throw new Error(`a theft did not conserve gold (${dA} + ${dV})`);
+            move.from = v.characterId;
+            if (this.ledger) this.ledger.character(a.characterId, { realm: a.realmId, op: 'steal', req: null, moves: { [a.characterId]: dA, [v.characterId]: dV }, items: [move], detail: { from: v.characterId } });
+          } else {
+            bag!.ver++;
+            if (this.ledger) this.ledger.character(a.characterId, { realm: a.realmId, op: 'steal', category: 'loot', gold: dA, moves: { [a.characterId]: dA }, items: [move], detail: { mon: m.c!.type, creature: m.c!.id } });   // a source: the pack was never in the economy
+          }
+          took = { def, qty: pick.qty, name };
+        }
+      }
+      if (learned.length) this.learned(a, learned);
+    } catch (e) {
+      this.fault('steal', e);
+      try { putBack(); } catch (e2) { this.fault('steal undo', e2); this.stats.undoFailed++; this.onUndoFailed(a.characterId, new UndoFailed(a.characterId, e2)); return; }
+      return this.endSteal(a, 'The steal could not be completed.');
+    }
+    this.stats.steals++;
+    /* the write is handed over FIRST (as tradeCommit does); the notices after it never stop the law from seeing a caught thief */
+    if (took) {
+      this.stats.stolen++;
+      if (v) { this.stats.stolenFromPeople++; a.invDirty = false; v.invDirty = false; this.onPair(a, v, 'steal'); }
+      else { a.invDirty = false; this.onInventory(a); }
+    }
+    try {
+      if (took) { this.refreshInventory(a, false); if (v) this.refreshInventory(v, false); }
+      this.sink(a, 'combat', Object.assign({ k: 'theft', ph: 'done', ok: !!took, msg: took ? THEFT_LINES.stole(took.qty, took.name) : why || THEFT_LINES.fail }, took ? { itemDef: took.def, qty: took.qty } : {}, caught ? { caught: true } : {}));
+    } catch (e) { this.fault('steal notice', e); }
+    if (caught) this.caughtStealing(a, m);
+    try { if (a.snooped === s.nid && !a.ghost) { const m2 = this.markOf(a, s.nid); if (m2) this.packSeen(a, s.nid, m2); } } catch (e) { this.fault('steal notice', e); }   // the snoop window shows what is left
+  }
+  /* MP-05-08b (security review): a creature pack restored from the population row gets new item ids. The row is saved every minute,
+     apart from the thieves' writes: after a crash it can still hold an item a thief took, and its old session uids mean nothing to
+     this process. Bag items were never in the economy, so nothing refers to them. */
+  freshBags(realmId: string) {
+    const p = this.populations.get(realmId); if (!p || !this.SF) return;
+    for (const c of p.creatures) if (c.bag) { c.bag.items = c.bag.items.filter((it: any) => it && this.SF.ITEMS[it.id]).map((it: any) => { const o = Object.assign({}, it); delete o.uid; delete o.sid; return o; }); stamp(this.SF, c.bag.items); c.bag.items = c.bag.items.filter((it: any) => this.SF.itemShapeOk(it)); }
+  }
+  /* game.js TASKS.steal 'caught': revealed; a creature turns on the thief and shouts; a character notices, and it is a crime */
+  private caughtStealing(a: Actor, m: NonNullable<ReturnType<World['markOf']>>) {
+    this.stats.thievesCaught++;
+    this.reveal(a, THEFT_LINES.caught);
+    if (m.c) { m.p.provoked(m.c, a.nid, 'caught a thief'); this.event(a.realmId, m.c.s.x, m.c.s.y, { k: 'shout', t: m.c.nid, say: 'Thief!' }); return; }
+    const v = m.v!, an = shownName(a.mg as Guise, a.info.name);
+    this.sink(v, 'combat', { k: 'theft', ph: 'noticed', t: a.nid, msg: THEFT_LINES.noticedSteal(an) });
+    const L = this.lawOf(a.realmId), before = this.notoOf(a);   // the PvP law: stealing caught in the act is a crime (docs/design/PVP_LAW.md)
+    L.crime(a.characterId, this.now, 'theft');
+    this.sink(a, 'combat', { k: 'law', ph: 'crime', msg: before === 'innocent' ? THEFT_LINES.crime(m.name) : LAWC.LINES.renewed });
+    this.lawCheck(a); this.witnessed(a);
+  }
   /* ---------- MP-05-06b: Veil of Invisibility and Unveil (veil.ts) ----------
      The veiled character is hidden as by Hiding (everything that reveals it ends the veil) and hears combat { k: 'hide', ph: 'hidden',
      msg, veil: seconds }; state.you carries iv, the seconds left. A veil that ends without revealing (the character was hidden by the
@@ -3867,6 +4062,199 @@ export class World {
     if (!this.terrain || !this.realmWorlds.has(realmId)) return [];
     const w = this.worldOf(realmId), out: number[][] = []; for (const [k, t] of w.over) out.push([k % w.W, Math.floor(k / w.W), t]); return out;
   }
+  /* ---------- MP-04-01c: the travelling merchant and his guard fight, die and come back; raids on his cart (raids.ts) ----------
+     Tobin and Hale fight as the offline game's NPC combatants (src/npcfight.js npcArm: NPC_FIGHT's stats, skills, weapon and clothes),
+     through the one blow resolver: a creature's blow at them is creatureBlow against that outfit, a character's swing is
+     characterSwing (a crime: both are innocent, so the law marks the attacker grey, and killing one is a murder count), Hale's glaive
+     at a creature is playerSwing and at a character characterSwing (as a guard's, guardStrike). A death leaves a body with what he
+     wore and carried (npcDies: the clothes, the weapon, Tobin's cargo and purse; loot rights as an innocent's body). */
+  readonly raids = new Map<string, Raids>();
+  private merchantOf(realmId: string): Merchant | null { const t = this.folk.get(realmId); return t ? t.merchant : null; }
+  private folkFighter(realmId: string, nid: number): { m: Merchant; fr: Fighter } | null { const m = this.merchantOf(realmId), fr = m && m.combatant(nid); return fr ? { m: m!, fr } : null; }
+  /* the NPC as a fighter (npcArm), made fresh for each blow so nothing carries over (as guardFighter) */
+  private npcCh(prof: 'trader' | 'guard') {
+    const SF = this.SF, F = NPC_FIGHT[prof], skills = SF.newSkills(), equip: any = {}; for (const k in F.skills) if (skills[k]) skills[k].v = F.skills[k] * 10;
+    for (const sl of SF.EQ.SLOT_IDS) equip[sl] = null; equip.weapon = SF.EQ.make(F.weapon, { origin: 'npc' });
+    for (const id of F.wear) { const d = SF.ITEMS[id]; if (d && d.slot && equip[d.slot] === null) equip[d.slot] = SF.EQ.make(id, { origin: 'npc' }); }
+    return { str: F.str, dex: F.dex, int: F.int, skills, statLocks: {}, equip };
+  }
+  private npcMaxHp(prof: 'trader' | 'guard') { return Math.round(this.SF.maxHp(this.npcCh(prof)) * NPC_FIGHT[prof].hp); }
+  /* a creature's blow at Tobin or Hale (game.js strikeOne → damageNpc) */
+  private creatureHitsFolk(c: Creature, nid: number) {
+    const ff = this.folkFighter(c.realmId, nid); if (!ff || !this.SF) return;
+    const { m, fr } = ff, SF = this.SF, wn = SF.MON_WPN && SF.MON_WPN[c.type], cw = wn ? SF.WEAPONS[wn] : undefined;
+    const r = creatureBlow(SF, c.d, this.npcCh(fr.prof), this.crng, this.now, 'f' + nid, cw);
+    const hpAfter = Math.max(0, Math.ceil(fr.hp - r.dmg));
+    this.event(c.realmId, fr.f.s.x, fr.f.s.y, { k: !r.hit ? 'miss' : r.parried ? 'parry' : 'hit', a: c.nid, t: nid, dmg: r.dmg, hp: hpAfter, max: fr.max });
+    const R = this.raids.get(c.realmId), by: Blow = { nid: c.nid, name: c.d.n, creature: true, raider: !!c.raid, raiders: R ? R.onHim(nid) : 0, id: c.id };
+    if (m.hurt(fr, r.hit ? r.dmg : 0, by) && c.target === nid) { c.target = 0; c.state = 'return'; }
+  }
+  /* a character's swing at Tobin or Hale (fightStep → swingAt; game.js lawAggress on an NPC: a crime against an innocent). A bow's
+     arrow lands at once here (no flight is tracked for them). */
+  private folkSwing(a: Actor, m: Merchant, fr: Fighter, w: any) {
+    const SF = this.SF, now = this.now, f = fr.f, pop = this.populations.get(a.realmId), dd = Math.hypot(f.s.x - a.s.x, f.s.y - a.s.y);
+    if (!a.sw.ready || dd > w.reach + .05 || (pop && !pop.los(a.s.x, a.s.y, f.s.x, f.s.y))) return;
+    if (w.ammo) {
+      if (now - a.movedAt < ((w.inn && w.inn.aim) || SF.ARCHERY.aim)) return;
+      if (!SF.count(a.ch.pack, w.ammo)) { a.armed = 0; this.sink(a, 'combat', { k: 'refused', what: 'shot', reason: 'You have no ' + w.ammo + 's.' }); return; }
+    }
+    const interval = swingDelay(SF, a.ch, a.s.stam, a.ctx.stamMax);
+    SF.swingSpend(a.sw, now); a.lastCombat = now;
+    if (a.hidden) this.reveal(a, REVEAL.swing);
+    if (w.stam) { a.s.stam = Math.max(0, a.s.stam - w.stam); a.changed = true; }
+    if (w.ammo) { SF.removeQty(a.ch.pack, w.ammo, 1); this.inventoryChanged(a, false); }
+    const dx = f.s.x - a.s.x, dy = f.s.y - a.s.y, l = Math.hypot(dx, dy) || 1; a.s.sect = MV.facing(a.s.sect, dx / l, dy / l) ?? a.s.sect; a.changed = true;
+    this.lawAggressNpc(a, f);
+    const ch = this.npcCh(fr.prof), r = characterSwing(SF, a.ch, ch, this.crng, now, 'f' + f.nid, { cd: this.procCd(a), interval }, { dist: dd, moving: f.speed > .5, hpFrac: fr.hp / Math.max(1, fr.max), ranged: !!w.ammo });
+    this.learned(a, r.learnedBy); this.wornOut(a, r.wornBy, r.brokeBy);
+    const hpAfter = Math.max(0, Math.ceil(fr.hp - r.dmg));
+    this.event(a.realmId, f.s.x, f.s.y, { k: !r.hit ? 'miss' : r.parried ? 'parry' : 'hit', a: a.nid, t: f.nid, dmg: r.dmg, hp: hpAfter, max: fr.max, w: w.ammo ? 'Bow' : r.w.fam || 'Unarmed' });
+    if (m.hurt(fr, r.hit ? r.dmg : 0, { nid: a.nid, name: a.info.name, creature: false, raider: false, raiders: 0, id: a.characterId }) && a.armed === f.nid) a.armed = 0;
+  }
+  /* the aggression record and the crime (shared/law.js: an innocent NPC), the attacker told; guards who see it come (witnessed) */
+  private lawAggressNpc(a: Actor, f: Folk) {
+    const L = this.lawOf(a.realmId), before = this.notoOf(a), r = L.aggress(a.characterId, f.d.id, this.now); if (!r) return;
+    if (r.crime && r.fresh) { this.sink(a, 'combat', { k: 'law', ph: 'crime', msg: before !== 'innocent' ? LAWC.LINES.renewed : LAWC.LINES.criminal(f.d.name.split(',')[0]) }); this.lawCheck(a); this.witnessed(a); }
+  }
+  /* Hale's swing at his foe (guardFightTick → swingAt): a creature or a character, on his own swing timer */
+  private escortSwing(fr: Fighter, nid: number, dd: number) {
+    const SF = this.SF, now = this.now, f = fr.f, ch = this.npcCh('guard'), w = weaponOf(SF, ch).w, mx = SF.maxStam(ch);
+    SF.swingTick(fr.sw, now, mx, w, ch.dex, mx); if (!fr.sw.ready) return; SF.swingSpend(fr.sw, now);
+    const t = this.creatureOf({ realmId: f.realmId } as Actor, nid);
+    if (t) {
+      const { p, c } = t; if (!p.los(f.s.x, f.s.y, c.s.x, c.s.y)) return;
+      const r = playerSwing(SF, ch, c.d, c.ward, this.crng, now, 'c' + c.nid, undefined, { dist: dd, moving: c.speed > .5, hpFrac: c.hp / Math.max(1, c.max), ar: wardOf(c.mg, p.now) });
+      if (r.ward) c.ward = Math.max(0, c.ward - r.ward);
+      const hpAfter = Math.max(0, c.hp - r.dmg), x = c.s.x, y = c.s.y, sect = c.s.sect, d = c.d, type = c.type;
+      this.event(f.realmId, x, y, { k: r.hit ? 'hit' : 'miss', a: f.nid, t: c.nid, dmg: r.dmg, hp: hpAfter, max: c.max, w: 'Polearm' });
+      if (r.hit && hpAfter <= 0) this.event(f.realmId, x, y, { k: 'death', t: c.nid, by: f.nid, name: d.n });
+      if (p.hurt(c, r.hit ? r.dmg : 0, { nid: f.nid, s: f.s, speed: f.speed, ghost: false })) { fr.foe = 0; this.creatureRemains(f.realmId, type, d, x, y, sect, f.d.name.split(',')[0], false, undefined, c.bag); }
+      return;
+    }
+    const v = this.byNid.get(nid); if (!v || v.kind !== 'player' || !v.ch || v.ghost) { fr.foe = 0; return; }
+    const r = characterSwing(SF, ch, v.ch, this.crng, now, 'p' + v.nid, undefined, { dist: dd, moving: v.speed > .5 || now - v.movedAt < 1, hpFrac: v.hp / Math.max(1, SF.maxHp(v.ch)), fx: v, dAr: wardOf(v.mg, now), ward: (x: number) => reboundHit(SF, v.mg as Wards, x, now) });
+    v.lastCombat = now; this.learned(v, r.learned); this.wornOut(v, r.worn, r.broke);
+    this.event(f.realmId, v.s.x, v.s.y, { k: !r.hit ? 'miss' : r.parried ? 'parry' : 'hit', a: f.nid, t: v.nid, dmg: r.dmg, hp: Math.max(0, Math.ceil(v.hp - r.dmg)), region: r.region || undefined, w: 'Polearm' });
+    if (r.rebound) this.restat(v, true);
+    if (r.hit && r.dmg > 0) this.damagePlayer(v, r.dmg, f.d.name.split(',')[0], null, true);   // slain by the caravan guard: the law gave him the right (no murder)
+  }
+  /* whatever attacks Tobin or Hale within r of the cart (npcThreat / lawGuardTarget): a creature fighting either, or a character the
+     law makes a target (grey or red) that struck either of them; the nearest */
+  private escortFoe(realmId: string, tobin: Folk, hale: Folk, r: number): number {
+    const m = this.merchantOf(realmId), pop = this.populations.get(realmId); if (!m) return 0;
+    const o = m.tobinUp ? tobin.s : hale.s, ids = new Set([tobin.nid, hale.nid]), L = this.lawOf(realmId); let best = 0, bd = Infinity;
+    this.near(realmId, o.x, o.y, r, b => {
+      let ok = false;
+      if (b.kind === 'creature') { const c = b as Creature; ok = !c.dead && !c.hidden && !c.pet && ids.has(c.target) && (c.state === 'stalk' || c.state === 'tele' || c.state === 'rec'); }
+      else if (b.kind === 'player') { const a = b as Actor; ok = !!a.ch && !a.ghost && !a.hidden && this.notoOf(a) !== 'innocent' && L.records(a.characterId).some(x => x.attacker === a.characterId && (x.victim === tobin.d.id || x.victim === hale.d.id) && this.now < x.expires); }
+      if (!ok) return; const d = Math.hypot(b.s.x - hale.s.x, b.s.y - hale.s.y); if (d < bd && (!pop || pop.los(hale.s.x, hale.s.y, b.s.x, b.s.y))) { bd = d; best = b.nid; }
+    });
+    return best;
+  }
+  private escortFoeAt(realmId: string, nid: number): { x: number; y: number } | null {
+    const t = this.creatureOf({ realmId } as Actor, nid); if (t) return t.c.s;
+    const v = this.byNid.get(nid); return v && v.kind === 'player' && v.ch && !v.ghost && !v.hidden && v.realmId === realmId && this.notoOf(v) !== 'innocent' ? v.s : null;
+  }
+  /* npcDies: the body, with what he wore and carried; a murder count for a character who killed him with no right to */
+  private folkDied(realmId: string, fr: Fighter, by: Blow | null, cargo: { id: string; qty: number }[], gold: number) {
+    const SF = this.SF, f = fr.f, F = NPC_FIGHT[fr.prof], items: any[] = [];
+    for (const id of [F.weapon, ...F.wear]) if (SF.ITEMS[id]) items.push(SF.EQ.make(id, { origin: 'npc' }));
+    for (const c of cargo) if (SF.ITEMS[c.id] && c.qty > 0) items.push(SF.newItem(c.id, c.qty));
+    const purse = Math.floor(this.creatureOpts!.sim.npcdPurse(fr.prof, fr.prof === 'trader' ? gold : NaN, this.crng(), undefined)); if (purse > 0) items.push(SF.newItem('gold', purse));
+    const first = f.d.name.split(',')[0];
+    const r = this.addRemains(realmId, { name: first + "'s body", items, x: f.s.x, y: f.s.y, sect: f.s.sect, life: ITEMS.corpseLife, owner: f.d.id, ownerName: first, killer: by ? by.name : null });
+    r.at = this.now;   // an innocent's body: loot rights (lawLooted)
+    if (this.ledger && items.length) { const g = goldIn(items); this.ledger.ground(realmId, { op: 'loot', category: 'loot', gold: g, moves: { [GROUND]: g }, items: itemMoves(items, undefined, r.id), detail: { remains: r.id, npc: f.d.id, killer: by ? by.name : null } }); }
+    this.event(realmId, f.s.x, f.s.y, { k: 'death', t: f.nid, name: first });
+    const a = by && !by.creature && by.id ? this.actors.get(by.id) : null;
+    if (a && a.realmId === realmId) {   // lawDowned: an innocent killed unlawfully reports a murder, once per death
+      const L = this.lawOf(realmId), mr = L.murder(a.characterId, f.d.id, this.now, f.d.id + '@' + this.now.toFixed(2));
+      if (mr.counted) { this.sink(a, 'combat', { k: 'law', ph: 'reported', msg: LAWC.LINES.reported(first, mr.short ?? 0, mr.long ?? 0) }); this.lawCheck(a); }
+    }
+    for (const p of this.populations.values()) if (p.realmId === realmId) for (const c of p.creatures) if (c.target === f.nid) { c.target = 0; if (c.state === 'stalk') c.state = 'return'; }
+    for (const v of this.actors.values()) if (v.armed === f.nid) v.armed = 0;
+  }
+  /* the merchant abandons his cart (ambMerchantHit): the cargo, real items, on the road as a pile */
+  private dropCargo(realmId: string, x: number, y: number, cargo: { id: string; qty: number }[]): string | null {
+    const SF = this.SF, items: any[] = []; for (const c of cargo) if (SF.ITEMS[c.id] && c.qty > 0) items.push(SF.newItem(c.id, c.qty)); if (!items.length) return null;
+    const r = this.addRemains(realmId, { name: "Tobin's cargo", items, x, y, sect: 0, life: ITEMS.corpseLife, pile: true });
+    if (this.ledger) this.ledger.ground(realmId, { op: 'cargo', items: itemMoves(items, undefined, r.id), detail: { remains: r.id, what: 'the merchant abandoned his cargo' } });
+    return r.id;
+  }
+  private remainsById(realmId: string, id: string): Remains | null { for (const r of this.remains.values()) if (r.realmId === realmId && r.id === id) return r; return null; }
+  /* what he takes back onto the cart (ambTraderDetour): the goods of his pile that are not on their way somewhere */
+  private takeBackCargo(realmId: string, id: string): { id: string; qty: number }[] {
+    const r = this.remainsById(realmId, id); if (!r) return [];
+    const got = r.cont.items.filter((it: any) => !this.settling.has(it.sid) && it.id !== 'gold' && this.eco && this.eco.prices[it.id] !== undefined); if (!got.length) return [];
+    r.cont.items = r.cont.items.filter((it: any) => !got.includes(it));
+    if (this.ledger) this.ledger.ground(realmId, { op: 'cargo', items: itemMoves(got, r.id), detail: { remains: r.id, what: 'the merchant took his goods back' } });
+    this.remainsChanged(r); return got.map((it: any) => ({ id: it.id, qty: it.qty }));
+  }
+  /* a raider's share (ambTake: SIM.shareLoot, dearest first) out of the goods or the body: off the ground, carried off by the raid */
+  private raiderTakes(c: Creature, id: string, share: number): any[] {
+    const r = this.remainsById(c.realmId, id); if (!r) return [];
+    const free = r.cont.items.filter((it: any) => !this.settling.has(it.sid)), n = Math.ceil(free.length / Math.max(1, share)); if (!n) return [];
+    const P0 = this.eco ? this.eco.prices : {} as Record<string, number>;
+    const mine = this.creatureOpts!.sim.shareLoot(free, Math.max(1, share), (it: any) => P0[it.id] || (it.id === 'gold' ? 1 : 0))[0].slice(0, n);
+    r.cont.items = r.cont.items.filter((it: any) => !mine.includes(it));
+    if (this.ledger) { const g = goldIn(mine); this.ledger.ground(c.realmId, { op: 'plunder', category: 'plunder', gold: -g, moves: { [GROUND]: -g }, items: itemMoves(mine, r.id), detail: { remains: r.id, raider: c.id } }); }   // a sink: the raid carries it off the ground
+    this.remainsChanged(r); return mine;
+  }
+  /* a fallen raider's haul (ambSave: what it carried lies where it falls) */
+  private raidDrop(realmId: string, x: number, y: number, items: any[], who: string) {
+    if (!items.length || !this.SF) return;
+    const r = this.addRemains(realmId, { name: 'stolen goods', items, x, y, sect: 0, life: ITEMS.corpseLife, pile: true });
+    if (this.ledger) { const g = goldIn(items); this.ledger.ground(realmId, { op: 'loot', category: 'loot', gold: g, moves: { [GROUND]: g }, items: itemMoves(items, undefined, r.id), detail: { remains: r.id, raider: who } }); }
+  }
+  /* SIM.resolveEncounter's numbers for Tobin or Hale (combat.ts playerFighter: the weapon skill, its damage scaled by Tactics,
+     Anatomy and Strength, the swing delay, the armour worn) */
+  private fightRow(fr: Fighter): FightRow | null {
+    const SF = this.SF; if (!SF) return null; const ch = this.npcCh(fr.prof), w = weaponOf(SF, ch).w, K = SF.SK, sc = SF.damageScale({ tactics: K.value(ch, 'tactics'), anatomy: K.value(ch, 'anatomy'), str: ch.str });
+    const mx = SF.maxStam(ch), ar = Math.round(SF.EQ.effective(ch).ar);
+    return { atk: K.value(ch, w.skill), def: K.value(ch, w.skill), dmg: [Math.max(1, Math.round(w.dmg[0] * sc)), Math.max(1, Math.round(w.dmg[1] * sc))], every: SF.swingDelay(mx, w, ch.dex, mx), speed: (SF.WALK || 4.1) * .6, d: { n: fr.f.d.name, hp: fr.max, ar } as any };
+  }
+  /* the merchant's host for blows, deaths and the cargo (merchant.ts MerchantHost) */
+  private merchantFightHost(realmId: string) {
+    if (!this.SF) return undefined;
+    return {
+      maxHp: (prof: 'trader' | 'guard') => this.npcMaxHp(prof),
+      unplace: (f: Folk) => this.unplace(f),
+      died: (fr: Fighter, by: Blow | null, cargo: { id: string; qty: number }[], gold: number) => this.folkDied(realmId, fr, by, cargo, gold),
+      dropCargo: (r: string, x: number, y: number, cargo: { id: string; qty: number }[]) => this.dropCargo(r, x, y, cargo),
+      pileAt: (r: string, id: string) => { const p = this.remainsById(r, id); return p ? { x: p.s.x, y: p.s.y, n: p.cont.items.length } : null; },
+      takeBack: (r: string, id: string) => this.takeBackCargo(r, id),
+      escortFoe: (r: string, t: Folk, h: Folk, rad: number) => this.escortFoe(r, t, h, rad),
+      foeAt: (r: string, nid: number) => this.escortFoeAt(r, nid),
+      escortSwing: (fr: Fighter, nid: number, dd: number) => this.escortSwing(fr, nid, dd),
+      reach: (prof: 'trader' | 'guard') => weaponOf(this.SF, this.npcCh(prof)).w.reach,
+      departed: () => { const R = this.raidsOf(realmId); if (R) R.departed(); },
+      raiding: () => { const R = this.raids.get(realmId); return !!R && R.on; },
+      hostileNear: (r: string, x: number, y: number, rad: number) => { const pop = this.populations.get(r); let n = false; this.near(r, x, y, rad, b => { if (b.kind === 'creature' && !n) { const c = b as Creature; if (!c.dead && !c.pet && !c.hidden && pop && pop.enemyOf(c.d, 'citizens')) n = true; } }); return n; },
+      npcd: () => { const C = this.creatureOpts!.sim.NPCD_CFG; return { back: C.back, unseen: C.unseen }; },
+    };
+  }
+  /* the realm's raids (made once its creatures and the merchant are there and the merchant has a raiding camp) */
+  raidsOf(realmId: string): Raids | null {
+    const have = this.raids.get(realmId); if (have) return have;
+    const m = this.merchantOf(realmId), pop = this.populations.get(realmId), o = this.creatureOpts;
+    if (!m || !m.data.raid || !pop || !o || !this.SF || !pop.camps.has(m.data.raid.camp)) return null;
+    const R = new Raids(realmId, m.data.raid, o.sim, {
+      now: () => this.now, pop: () => this.populations.get(realmId) || null, merchant: () => this.merchantOf(realmId),
+      near: (x, y, r) => { let n = false; this.near(realmId, x, y, r, b => { if (b.kind === 'player' && !(b as Actor).ghost) n = true; }); return n; },
+      los: (ax, ay, bx, by) => { const p = this.populations.get(realmId); return !p || p.los(ax, ay, bx, by); },
+      say: (c, text) => this.event(realmId, c.s.x, c.s.y, { k: 'guard', t: c.nid, say: text }),
+      pileAt: id => { const p = this.remainsById(realmId, id); return p ? { x: p.s.x, y: p.s.y, n: p.cont.items.length } : null; },
+      bodyOf: (npcId, x, y, r) => { for (const b of this.remains.values()) if (b.realmId === realmId && b.owner === npcId && b.cont.items.length && Math.hypot(b.s.x - x, b.s.y - y) < r) return b.id; return null; },
+      take: (c, id, share) => this.raiderTakes(c, id, share),
+      drop: (x, y, items, who) => this.raidDrop(realmId, x, y, items, who),
+      fightRow: fr => this.fightRow(fr),
+      blowRules: () => this.host.blowRules ? this.host.blowRules() : null,
+      struck: (fr, dmg, by) => { const mm = this.merchantOf(realmId); const R2 = this.raids.get(realmId); if (mm) mm.hurt(fr, dmg, by ? { nid: by.nid, name: by.d.n, creature: true, raider: true, raiders: R2 && R2.raid ? R2.raid.members.length : 1, id: by.id } : null); },
+      validItem: it => !!it && typeof it === 'object' && typeof it.id === 'string' && !!this.SF.ITEMS[it.id] && Number.isSafeInteger(it.qty) && it.qty > 0 && typeof it.sid === 'string',
+      event: (x, y, payload) => this.event(realmId, x, y, payload),
+    }, o.sim.stream((o.seed ?? 2026) + 29, 'raids:' + realmId));
+    this.raids.set(realmId, R); return R;
+  }
   /* MP-04-02 — the realm's townsfolk (server/src/world/townsfolk.ts), made with the realm and standing where the clock says. They
      are seen from the view radius and its leave margin: beyond that nobody sees them jump to where their day takes them. */
   placeFolk(realmId: string) {
@@ -3889,7 +4277,7 @@ export class World {
       sold: (town, item, q) => { const m = this.marketOf(realmId); if (m) m.store(town, item, q); },
       /* MP-04-01b: the travelling merchant (server/src/world/merchant.ts) unloads onto the town's shelves, at the build's prices */
       ...(this.eco && this.SF ? { deliver: (town: string, cargo: { id: string; qty: number }[]) => { const m = this.marketOf(realmId); return m ? m.deliver(this.shopPosts(), town, cargo) : 0; },
-        prices: () => this.eco!.prices, validItem: (id: string) => !!this.SF.ITEMS[id], rng: this.creatureOpts.sim.stream((this.creatureOpts.seed ?? 2026) + 23, 'merchant:' + realmId) } : {}) }, walk);
+        prices: () => this.eco!.prices, validItem: (id: string) => !!this.SF.ITEMS[id], rng: this.creatureOpts.sim.stream((this.creatureOpts.seed ?? 2026) + 23, 'merchant:' + realmId), fight: this.merchantFightHost(realmId) } : {}) }, walk);
     this.folk.set(realmId, t); this.stats.townsfolk = [...this.folk.values()].reduce((n, x) => n + x.list.length, 0);
   }
   /* MP-04-02d (townlife.js lifeGather): a townsperson's stroke at work takes one from the nearest stocked rock face or tree of the
@@ -4212,7 +4600,7 @@ export class World {
        then the trade window closes and both see what changed hands and their new backpacks */
     this.trades.delete(t.id); this.tradeBy.delete(A.characterId); this.tradeBy.delete(B.characterId); this.stats.tradesDone++;
     A.invDirty = false; B.invDirty = false;
-    this.onPair(A, B, t);
+    this.onPair(A, B, 'trade');
     try {
       const list = (m: ItemMove[], to: string) => m.filter(x => x.to === to).map(x => ({ itemDef: x.def, qty: x.qty }));
       this.sink(A, 'trade', { k: 'done', id: t.id, got: list(moved, A.characterId), gave: list(moved, B.characterId) });
