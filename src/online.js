@@ -1169,6 +1169,10 @@ function owRelease(t) {
   const nid = t === P ? ONW.nid : t && t.nid;
   if (!nid) { log(`${sp.n} needs a living target. The spell is still held.`, '#ffb070'); return false; }
   if (t !== P && dist(t, P) > (sp.range || SF.SPELL_RANGE) + .5) { log(`Out of range (${sp.range || SF.SPELL_RANGE} m). The spell is still held.`, '#ffb070'); return false; }
+  if (t && t.kind === 'remote' && sp.tgt === 'living') {   // the PvP law, part 3: a harmful spell at a person is an attack (an innocent asks twice, as Attack does)
+    const no = SF_GREENHAND.harmRefusal(ghActive(), !!t.gh); if (no) { log(no + ' The spell is still held.', '#ffb070'); return false; }
+    if ((t.noto || 'innocent') === 'innocent' && !(P.castConfirm && P.castConfirm.t === t && GT < P.castConfirm.until)) { P.castConfirm = { t, until: GT + 4 }; log(SF_LAW.LINES.confirmSpell(String(t.name).split(',')[0], sp.n), '#ffb070'); return false; }
+    P.castConfirm = null; }
   owSend('cast', { op: 'release', nid }); return true;
 }
 function owReleaseSel() {   // a second tap on the spell: release at the selection (the mends on yourself when nothing is selected)
@@ -1227,6 +1231,7 @@ function owMagicEvent(p, a, t) {   // what everyone in view sees: the chant, a f
   if (p.k === 'fizzle') { if (a) FX.push({ k: 'puff', x: a.x, y: a.y, t0: GT, dur: .6 }); return; }
   if (p.k === 'missile' && p.r) { if (Number.isFinite(p.x)) EFX.push({ k: 'groundwarn', x: p.x, y: p.y, r: p.r, t0: GT, at: GT + (p.flight || 1) }); return; }   // MP-05-06b: an area spell's warning ring
   if (p.k === 'missile') { if (a && t && sp) EFX.push({ k: 'mproj', from: a, e: t, x: a.x, y: a.y, t0: GT, t1: GT + (p.flight || 1), col: OW_MCOL[sp.id] || '#c8a0ff', until: GT + (p.flight || 1) + .05 }); return; }
+  if (p.mirrored) { if (t) { floater(t.x, t.y, 'mirrored', '#d0f0ff'); FX.push({ k: 'ring', x: t.x, y: t.y, c: '#d0f0ff', t0: GT, dur: .6 }); } if (a === P && sp) log(`${String(t && t.name || 'Your target').split(',')[0]}'s mirror ward turns ${sp.n} back on you!`, '#ffb070'); return; }   // the PvP law, part 3: a Mirror Ward
   if (p.k === 'mend') { if (!t) return; if (t === P) P.hp = p.hp; else if (t.kind === 'mon') t.hp = p.hp; FX.push({ k: 'heal', x: t.x, y: t.y, t0: GT, dur: .8 }); floater(t.x, t.y, '+' + (p.amt || 0), '#7ee08a'); try { if (sp) spellSnd(sp, t); } catch (e) { } if (t === P) refreshHud(); return; }
   /* MP-05-06b: the travel spells: a ring (a rune) or a puff (Blink Step) at the end in view; Mark Rune, told to the caster alone */
   if (p.k === 'spell' && Array.isArray(p.from)) {

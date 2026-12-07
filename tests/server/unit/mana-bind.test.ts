@@ -92,7 +92,7 @@ test('Paralyzing Bind holds a creature where it stands and turns it on the caste
   const ev2 = spellEv(out, 'magery.38')[1]; assert.equal(ev2.bound, 0); assert.equal(ev2.immune, true); assert.ok(!(b.rootUntil! > pop(w).now));
 });
 
-test('Drain Mana on yourself spends your own mana; Mana Siphon on a creature finds none; other people wait for the law', () => {
+test('Drain Mana on yourself spends your own mana; Mana Siphon on a creature finds none; on other people an attack (the PvP law)', () => {
   const { w, out } = world(); const o = openPatch(6); const a = join(w, 'Ilse', o.x, o.y); pop(w).clear();
   a.mana = 80; holdNow(w, a, 'magery.31'); assert.equal(w.cast('Ilse', { op: 'release', nid: a.nid }), null);
   const ev = spellEv(out, 'magery.31')[0]; assert.equal(ev.mana, MG.drainAmount(100)); assert.equal(a.mana, 80 - MG.drainAmount(100));
@@ -100,7 +100,8 @@ test('Drain Mana on yourself spends your own mana; Mana Siphon on a creature fin
   holdNow(w, a, 'magery.53'); assert.equal(w.cast('Ilse', { op: 'release', nid: c.nid }), null);
   const ev2 = spellEv(out, 'magery.53')[0]; assert.equal(ev2.mana, 0); assert.ok(ev2.none || ev2.resisted); assert.equal(a.mana, m);
   const b = join(w, 'Bo', o.x + 2, o.y);
-  for (const id of BOOK) { holdNow(w, a, id); assert.match(w.cast('Ilse', { op: 'release', nid: b.nid })!, /other people are not online yet/); assert.ok(a.mg.held, 'still held'); }
+  for (const id of BOOK) { holdNow(w, a, id); assert.equal(w.cast('Ilse', { op: 'release', nid: b.nid }), null, id); }
+  assert.equal(w.lawOf('realm').notoriety('Ilse', w.now), 'criminal');
 });
 
 test('Paralyzing Bind on yourself holds you for about 2 s', () => {

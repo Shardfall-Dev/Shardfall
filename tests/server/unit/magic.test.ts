@@ -105,10 +105,11 @@ test('Arcane Arrow: mana at once, reagents when the preparation ends, held, rele
   assert.equal(c.hp, hp0 - hit![2].dmg); assert.ok(c.target === a.nid || c.state === 'flee', 'the creature turns on the caster');
 });
 
-test('a release is checked: range, sight, and no spells against other people yet', () => {
+test('a release is checked: range and sight; a harmful spell at another character is an attack (the PvP law, part 3)', () => {
   const { w } = world(); const o = openPatch(14); const a = join(w, 'Ilse', o.x, o.y); const b = join(w, 'Brann', o.x + 3, o.y, mage()); const p = pop(w); p.clear();
   a.mg.held = { id: 'magery.12', scroll: false, until: w.now + 30 };
-  assert.match(w.cast('Ilse', { op: 'release', nid: b.nid })!, /other people/);
+  assert.equal(w.cast('Ilse', { op: 'release', nid: b.nid }), null); assert.equal(w.lawOf('realm').notoriety('Ilse', w.now), 'criminal', 'Inflict Harm at an innocent is a crime');
+  a.mg.held = { id: 'magery.12', scroll: false, until: w.now + 30 }; a.mg.readyAt = 0;
   const c = p.spawnAt(keyOf('grizzly_bear'), o.x + 12, o.y)!;
   assert.match(w.cast('Ilse', { op: 'release', nid: c.nid })!, /Out of range/);
   assert.ok(a.mg.held, 'still held');
@@ -243,12 +244,12 @@ test('Inflict Poison on a creature: the tier by Magery, ticks of SF.POISON every
   assert.ok(c.hp <= hp0 - SF.POISON_TICKS * SF.POISON[tier] + 1e-9); assert.equal(c.poison, undefined, 'it wears off');
 });
 
-test('Cure Venom clears a creature’s poison; Inflict Poison on another character is refused (the law comes first), on yourself it poisons you', () => {
+test('Cure Venom clears a creature’s poison; Inflict Poison on another character is an attack (the PvP law), on yourself it poisons you', () => {
   const { w, out } = world(); const o = openPatch(10); const a = join(w, 'Ilse', o.x, o.y, mage(['magery.20', 'magery.11'])); const b = join(w, 'Brann', o.x + 2, o.y, mage()); const p = pop(w); p.clear();
   const c = p.spawnAt(keyOf('grizzly_bear'), o.x + 4, o.y)!; c.poison = { tier: 2, ticks: 4, next: p.now + 2, src: a.nid }; (w as any).venomed.add(c);
   holdNow(w, a, 'magery.11'); assert.equal(w.cast('Ilse', { op: 'release', nid: c.nid }), null); assert.equal(c.poison, undefined); assert.equal((w as any).venomed.size, 0);
-  holdNow(w, a, 'magery.20'); assert.match(w.cast('Ilse', { op: 'release', nid: b.nid })!, /other people/); assert.ok(a.mg.held, 'still held');
-  assert.equal(w.cast('Ilse', { op: 'release', nid: a.nid }), null);
+  holdNow(w, a, 'magery.20'); assert.equal(w.cast('Ilse', { op: 'release', nid: b.nid }), null); assert.ok(b.harm && b.harm.has('Ilse'), 'Brann was harmed by Ilse');
+  holdNow(w, a, 'magery.20'); assert.equal(w.cast('Ilse', { op: 'release', nid: a.nid }), null);
   const ev = out.find(m => m[2].k === 'spell' && m[2].id === 'magery.20' && !m[2].ph && m[2].t === a.nid)![2];
   if (ev.poison) assert.equal(poisonOf(w, a).tier, ev.poison); else assert.equal(poisonOf(w, a), null);
 });

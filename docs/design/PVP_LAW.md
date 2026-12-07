@@ -64,8 +64,16 @@ Built in three parts, one PR each:
    across the whole city by a clear walk); "Guards!" said overhead calls them for a grey or red within 18 m in sight, once every
    6 s. A character a guard kills is slain by the guard: no murder. Shopkeepers and trainers refuse a murderer, offline and online
    (`SF_LAW.LINES.vendor`); the banker still serves.
-3. **Part 3:** hostile spells, fields, poison spells, wild summons and pets against characters (each "until MP-07-00" note in
+3. **Part 3a:** harmful single-target spells at other characters (`World.release`, as `src/magic.js effectOn`): Inflict Harm,
+   the bolts, Delayed Explosion, Mindburst, Inflict Poison, the hexes, Drain Mana, Mana Siphon, Paralyzing Bind. Each is an
+   attack under the law (an aggression record, a crime against an innocent, the victim told, harm counted for a murder report); a
+   Greenhand can be neither caster nor target; a Mirror Ward turns a reflectable spell back on its caster, and then no attack was
+   made, as offline. The page asks twice before a spell at an innocent, as Attack does (`SF_LAW.LINES.confirmSpell`).
+4. **Part 3b:** areas, fields, cinder flasks, rune traps, wild summons and pets against characters (each "until MP-07-00" note in
    `server/src/world/*.ts`), and the weapon procs' after-effects on characters (bleeds, crowd control, Riposte).
+
+Choice in part 3a (not asked of the owner; changeable): online every harmful spell at a person is an attack, as in the classic
+game; offline a hex on a townsperson is still no crime (offline the law counts blows only).
 
 Choices in part 2 (not asked of the owner; changeable):
 

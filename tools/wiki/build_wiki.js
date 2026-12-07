@@ -156,6 +156,7 @@ ${table(['Item', 'Effect', 'Repeat delay'], Object.values(SF.CONSUMABLES).map(c 
 <li>Whoever attacks you may be fought back lawfully. The game asks you to press Attack twice before you attack an innocent.</li>
 <li>Killing an innocent is a <b>murder</b>. Online, the ghost of the murdered may report each murderer once. Every report is a murder count: it stays short-term for 8 hours and long-term for 40 hours of play. Five long-term counts make you a <b>murderer</b>: guards attack you in their towns, and townsfolk, shopkeepers and trainers will not deal with you (the banker still keeps your things).</li>
 <li>Guards stand watch in Abeerdoom, Mynoc, Vespar, Skara and Moonglen. They go for any criminal or murderer they see in their town, and come when a townsperson sees a crime. Say <b>Guards!</b> in town to call them on a criminal or murderer you can see. Nobody can fight the watch online.</li>
+<li>A harmful spell cast at another person (a bolt, a poison, a curse, a bind, a drain) is an attack just like a blow: at an innocent it is a crime, and a murder by spell can be reported. A Mirror Ward turns such a spell back on its caster. Online the game asks twice before you cast one at an innocent.</li>
 <li>A murderer who dies with five or more short-term counts loses part of every skill and stat when restored to life: 10% at five counts, up to 20%.</li>
 <li>Bodies are full loot: anyone may take what a dead player carried.</li>
 <li>A player who leaves the world in the open stays there for five minutes and can be attacked under the same rules.</li></ul>`);
