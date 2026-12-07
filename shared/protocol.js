@@ -212,7 +212,11 @@
    'cleared', 'report' (you died: list [{ id, name }] of those you may report), 'reported', 'counted' (you were reported), 'loss'
    (a murderer's penalty on being restored), 'looted' (someone loots your body). A blow between characters carries pvp: 1.
    law { op: 'report', id } (id: a character id from the list) reports one murderer while you are a ghost; refusals are
-   combat { k: 'refused', what: 'law', reason }. Anyone may open and take from another character's body (full loot). */
+   combat { k: 'refused', what: 'law', reason }. Anyone may open and take from another character's body (full loot).
+   Since build vNEXT (MP-05-08c, the bard's songs; no version change; the welcome's authoritative.bard says the server does them):
+   bard { op: 'play' | 'peace' } or bard { op: 'entice', nid } or bard { op: 'provoke', nid, nid2 } (creatures). The bard hears
+   combat { k: 'bard', op, ok, msg, n?, dur?, t?, t2? }; everyone in view sees combat { k: 'song', a, op, ok, t?, t2?, mons?, r? }
+   (mons: the creatures calmed). Refusals: combat { k: 'refused', what: 'bard', reason }. */
 (function (root, factory) {
   const P = factory();
   if (typeof module !== 'undefined' && module.exports) module.exports = P; else root.SF_PROTOCOL = P;
@@ -230,8 +234,9 @@
   P.CLOSE = { NORMAL: 1000, GOING_AWAY: 1001, POLICY: 1008, TOO_BIG: 1009, TRY_LATER: 1013,
     UNAUTHORIZED: 4001, FORBIDDEN: 4003, TAKEN_OVER: 4004, PROTOCOL: 4005, RATE_LIMIT: 4008, TOO_MANY: 4009, SESSION_ENDED: 4010 };   // TOO_MANY: too many sockets for the account or the address (MP-01-03)
 
-  P.CLIENT = ['hello', 'ping', 'resync', 'move', 'target', 'war', 'resurrect', 'item', 'counter', 'say', 'door', 'gather', 'cast', 'craft', 'chest', 'lever', 'hotbar', 'fixture', 'gate', 'pet', 'hide', 'ignore', 'trade', 'law'];
+  P.CLIENT = ['hello', 'ping', 'resync', 'move', 'target', 'war', 'resurrect', 'item', 'counter', 'say', 'door', 'gather', 'cast', 'craft', 'chest', 'lever', 'hotbar', 'fixture', 'gate', 'pet', 'hide', 'ignore', 'trade', 'law', 'bard'];
   P.TRADE_OPS = ['open', 'add', 'remove', 'gold', 'accept', 'unaccept', 'cancel'];   // MP-06-02: secure two-party trade (docs/server/TRADE.md)
+  P.BARD_OPS = ['play', 'peace', 'entice', 'provoke'];   // MP-05-08c: Musicianship, Peacemaking (an area), Enticement { nid }, Provocation { nid, nid2 }
   P.PET_OPS = ['tame', 'stop', 'follow', 'stay', 'attack', 'release', 'feed', 'vet', 'lore', 'herd'];   // MP-05-07: taming and pet commands; MP-05-07b: feed, vet, lore, herd
   P.HIDE_OPS = ['hide', 'stealth', 'stop'];   // MP-05-08a: Hiding (0.7 s standing still), Stealth (quiet steps while hidden), stop a hiding attempt
   P.CHEST_OPS = ['open', 'stop', 'search', 'untrap'];   // MP-05-09b: a chest beside you (open it, reopen it, or pick its lock), or stop picking; MP-05-09c: search (Detecting Hidden, no tile), untrap (Remove Trap on a chest's tile)
@@ -348,6 +353,13 @@
       : !(typeof p.id === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(p.id)) ? 'id must be a character id' : null,   // MP-08a
     law: p => !onlyKeys(p, ['op', 'id']) || p.op !== 'report' ? "op must be 'report'"
       : !(typeof p.id === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(p.id)) ? 'id must be a character id' : null,   // the PvP law
+    bard: p => {   // MP-05-08c: play, peace; entice { nid }; provoke { nid, nid2 } (two creatures)
+      if (!onlyKeys(p, ['op', 'nid', 'nid2']) || !P.BARD_OPS.includes(p.op)) return 'op must be one of ' + P.BARD_OPS.join(', ');
+      for (const k of ['nid', 'nid2']) if (has(p, k) && !(Number.isSafeInteger(p[k]) && p[k] > 0)) return k + ' must be a positive whole number';
+      const need = { play: [], peace: [], entice: ['nid'], provoke: ['nid', 'nid2'] }[p.op];
+      for (const k of ['nid', 'nid2']) if (need.includes(k) !== has(p, k)) return need.length ? p.op + ' takes ' + need.join(' and ') : p.op + ' takes nothing else';
+      return null;
+    },
     hide: p => !onlyKeys(p, ['op']) || !P.HIDE_OPS.includes(p.op) ? 'op must be one of ' + P.HIDE_OPS.join(', ') : null,   // MP-05-08a
     fixture: p => !onlyKeys(p, ['i']) || !(Number.isSafeInteger(p.i) && p.i >= 0 && p.i < 10000) ? 'i must be a fixture index' : null,   // MP-05-09d
     lever: p => !onlyKeys(p, ['i']) || !(Number.isSafeInteger(p.i) && p.i >= 0 && p.i < 10000) ? 'i must be a lever index' : null,

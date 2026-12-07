@@ -186,6 +186,16 @@ Progress saves to the browser's local storage. If a save cannot be read, the sta
 - `tests/los-smoke/run.py` — line of sight in Chrome through real mouse, touch and key events at desktop and phone sizes: a held spell (at a creature and at the ground), a bow shot, the Attack button's aim assist and the Q target cycle are refused behind a wall and work in the open, with the wall both placed by the test and a real building wall found in the world: `python3 tests/los-smoke/run.py Shardfall_v0.120.html`
 - `tests/painted-smoke/run.py` — painted candidates in Chrome: flag off untouched, strict and bodies modes, fallbacks, equip/unequip, NPCs on the same path, save/reload, atlas preview, phone: `python3 tests/painted-smoke/run.py Shardfall_v0.113.html [chrome] [--shots DIR]`
 
+## vNEXT — Online: the bard's songs (MP-05-08c)
+
+Bards can play online: Musicianship, Peacemaking, Enticement and Provocation now run on the server, by the offline rules (`docs/server/BARD.md`).
+
+- Every song needs a reed lute and checks Musicianship (0-120) first; then the bardic skill against the hardest creature's difficulty ±25. A song takes a second to play; each skill waits 10 s (5 s after a failure).
+- Peacemaking calms every wild creature in reach (bosses aside) for 6 s plus a tenth of the skill: they drop whoever they were after and go for nobody until something harms them. Your own pets stop fighting.
+- Enticement draws one creature to where you played for 20 s; a failure turns a hostile one on you. Provocation sets two creatures on each other for 30 s, and nothing draws them off meanwhile; a failure turns both on you.
+- Everyone nearby hears the song and sees creatures calmed, enticed or provoked. Playing reveals a hidden bard. New client message `bard { op, nid?, nid2? }` (no protocol version change); the welcome's `authoritative.bard` says the server does it.
+- Not yet: Begging and the other lore skills, and songs aimed at characters (the game aims them at creatures only).
+
 ## v0.231 — Online: the travelling merchant (MP-04-01b)
 
 Tobin the travelling merchant and Hale, his caravan guard, now walk the cart road between Mynoc and Vespar online, in every realm, with or without anyone watching (Living World step 7, `docs/server/MERCHANT.md`).
