@@ -50,6 +50,7 @@ export interface SimApi {
   advChoose(s: unknown, cfg?: unknown): { act: 'flee' | 'fight' | 'town' | 'return' | 'hunt'; why: string[] };
   advTarget<C extends { id: unknown; dist: number; hpF: number; ratio: number; onMe: boolean; onFriend: boolean; hostile: boolean }>(cands: C[], courage: number, sight: number): C | null;
   advSpell(s: unknown, spells: string[], info: (id: string) => any): { id: string; self: boolean } | null;
+  advShopping(style: string, have: Record<string, number>, gold: number, prices: Record<string, number>, reagents: string[], cfg?: unknown): { buys: { id: string; qty: number; cost: number }[]; left: number };   // MP-04-04e
   npcdPurse(prof: string | undefined, own: number | undefined, rnd: number, cfg?: unknown): number;
   /* Server Living World: stable actor ids and the offline save's creature rows (src/world.js) */
   newIds(saved?: { next: number }): SimIds;

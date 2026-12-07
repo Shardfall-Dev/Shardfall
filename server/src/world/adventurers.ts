@@ -23,8 +23,11 @@
        while the law gives them the right. At 0 health one dies: a body with what it wore and its purse, and it is back in its town
        ten minutes later (SIM.NPCD_CFG, as Tobin and Hale; offline the ghost walks to a healer and goes back for its body).
    Saved (rule 7 of docs/server/LIVING_WORLD.md) as the living system 'adventurers': where each is, what it is doing, its health,
-   mana and supplies, a death on the world clock. Not yet (MP-04-04e): looting their kills, selling and buying at the living market,
-   the bank, repairs, skill gains, moving to another town, the ghost's walk, the outlaws of the Ashfen camp, dungeon expeditions. */
+   mana and supplies, a death on the world clock.
+   MP-04-04e part 1: they loot their own kills (off the ground: journal sink 'scavenge'), sell the loot to their town's keepers out of
+   D-03's purses (onto the living market's shelves), buy their supplies off the shelves (the price into the purses), bank, and carry
+   it all on their body. Not yet: repairs, skill gains, moving to another town, the ghost's walk, the outlaws of the Ashfen camp,
+   dungeon expeditions. */
 import COL = require('../../../shared/collision');
 import MV = require('../../../shared/movement');
 import type { SimApi } from '../../../shared/game-rules-adapter';
@@ -69,14 +72,27 @@ export const ADVENT = {
   hear: 16,               // a line overhead only with someone in earshot
   sayGap: 8,
   power: 8,               // ecology.js ecoPower: an NPC combatant is its health × 8
+  /* MP-04-04e: loot, market and bank (src/adventurers.js advLoot, advTown, advSell, advShop, advBank) */
+  carry: 60,              // kg of loot it carries at most (advLoot)
+  lootReach: 1.3,         // it loots its kill from this close (within 2 m, like you)
+  lootWait: .6,           // seconds of rummaging before it takes the loot
+  lootGiveUp: 25,         // seconds it tries to reach a kill before leaving it
+  errand: 2.5,            // seconds between two errands in town (sell, shop, bank)
+  bankAbove: 80, bankKeep: 60,   // advBank: a purse above 80 goes to the bank, 60 kept in hand
+  keepBack: 20,           // advShop: 20 gold kept back when buying
+  bank0: 150, gold0: 40,  // advMake: what a new adventurer has in the bank and in hand
+  noShopFor: 120,         // seconds an errand it could not pay for is not tried again (SIM.advChoose skip.shop)
+  packMax: 30,            // kinds of goods it keeps unsold in its pack; the oldest is left behind past this
+  maxBank: 1e6,
 };
 const BACK_LINES = ['Back to the hunt.', 'Time to earn my keep.', 'Off I go.'];
 const FLEE_LINES = ['Fall back!', 'Too many of them!', 'I need to get out of here!'];
 const HELP_LINES = ['I have it!', 'Hold on, friend!', 'Over here, beast!'];
 const WON_LINES = ['Got it.', 'That is done.', 'Next!'];
 const SELF_LINES = ['You will regret that!', 'Thief! Murderer!', 'Guards! Guards!'];
+const KEEP = new Set(['bandage', 'draught', 'arrow']);   // ADV_KEEP: supplies it uses, never sold (reagents too)
 
-export type AdvMode = 'town' | 'out' | 'hunt' | 'fight' | 'return' | 'flee' | 'help';
+export type AdvMode = 'town' | 'out' | 'hunt' | 'fight' | 'return' | 'flee' | 'help' | 'loot';
 export interface Supplies { bandage: number; draught: number; arrow: number; reagent: number }
 export interface Adv {
   d: AdvData; f: Folk; fr: Fighter; D: any;
@@ -87,7 +103,11 @@ export interface Adv {
   foeAt: number; mana: number; sup: Supplies; gold: number;
   tend: { kind: string; t1: number; slips: number } | null; prep: { id: string; t1: number; t: number; self: boolean } | null; castReady: number; potAt: number;
   prog: { t: number; d: number }; sayAt: number; townAt: number; safeAt: number;
-  rec: { kills: number; deaths: number; trips: number; casts: number; bandages: number; helps: number; flees: number };
+  rec: { kills: number; deaths: number; trips: number; casts: number; bandages: number; helps: number; flees: number; loots: number; earned: number; sold: number; spent: number };
+  /* MP-04-04e: its pack of loot to sell (plain items, no server id), its bank, loose reagents (a set is one of each its spells need),
+     the value looted since it last sold (SIM.advChoose value: 'pack full of loot'), its own kill to loot, errands in town */
+  pack: any[]; bank: number; spare: Record<string, number>; haul: number;
+  lootQ: { id: string; x: number; y: number; at: number } | null; lootBack: AdvMode; lootAt: number; busyAt: number; noShop: number;
 }
 /* what the adventurers need of the world (world.ts) */
 export interface FoeView { nid: number; x: number; y: number; hp: number; max: number; power: number; onMe: boolean; onFriend: boolean; hostile: boolean; live: boolean; creature: boolean }
@@ -106,7 +126,12 @@ export interface AdvHost {
   swing(fr: Fighter, nid: number, dd: number): void;        // a blow at its foe on its own timer (escortSwing)
   spell(a: Adv, sp: any, nid: number, M: number, E: number): void;   // a damaging spell landed on its foe
   settle(a: Adv, nid: number): 'won' | 'lost' | 'fled' | 'stood' | null;   // a fight with nobody near (SIM.resolveEncounter)
-  died(fr: Fighter, by: Blow | null, gold: number): void;
+  died(fr: Fighter, by: Blow | null, gold: number, items: { id: string; qty: number; cond?: number }[]): void;
+  /* MP-04-04e: the living market (market.ts) and D-03's purses (purses.ts) of its town, and the ground (items.ts remains) */
+  loot(a: Adv, remainsId: string, want: (it: any) => boolean, kg: number): any[] | null;   // its own kill's remains: what it takes (off the ground, journalled), null when gone
+  sell(a: Adv, it: any): { n: number; gold: number } | null;   // to a keeper of its town, paid from the purse; null: no keeper will ever buy it
+  prices(a: Adv, ids: string[]): Record<string, number>;     // mktTownPrices: the cheapest of its town's keepers with one on the shelf, else the list price
+  purchase(a: Adv, id: string, qty: number, gold: number): { qty: number; cost: number } | null;   // mktAdvPurchase; null: no keeper in town deals in it
   merchantOut(): boolean;                                   // Tobin is on his road
   npcd(): { back: number; unseen: number };
   rng: () => number;
@@ -119,7 +144,8 @@ const first = (n: string) => n.split(',')[0];
 export class Adventurers {
   readonly list: Adv[] = [];
   readonly byNid = new Map<number, Adv>();
-  stats = { outings: 0, kills: 0, deaths: 0, returns: 0, flees: 0, casts: 0, fizzles: 0, bandages: 0, potions: 0, swings: 0, shots: 0, settled: 0, helps: 0, cries: 0, watches: 0, unstuck: 0 };
+  stats = { outings: 0, kills: 0, deaths: 0, returns: 0, flees: 0, casts: 0, fizzles: 0, bandages: 0, potions: 0, swings: 0, shots: 0, settled: 0, helps: 0, cries: 0, watches: 0, unstuck: 0,
+    loots: 0, sold: 0, soldGold: 0, bought: 0, spent: 0, paidIn: 0, outside: 0, banked: 0, short: 0, leftBehind: 0 };
   constructor(readonly realmId: string, data: AdvData[], private SIM: SimApi, private host: AdvHost, private walkSpeed: number, private rng: () => number) {
     for (const d of data) {
       const D = (SIM.ADV_STYLES as any)[d.style]; if (!D) continue;
@@ -127,8 +153,9 @@ export class Adventurers {
       const fr: Fighter = { f, prof: 'adventurer', style: d.style, hp: 1, max: 1, dead: null, lastHit: -1e9, foe: 0, helpAt: -1e9, sw: { t: -1e9, ready: true } };
       fr.max = fr.hp = Math.max(1, Math.round(host.maxHp(fr)));
       const a: Adv = { d, f, fr, D, mode: 'town', was: 'town', modeAt: 0, thinkAt: 0, g: -1, wi: 0, walk: 0, roam: null, roamUntil: 0, gameAt: 0, help: null, helpAt: 0, anchor: null,
-        foeAt: 0, mana: D.int, sup: this.stock(D), gold: 40, tend: null, prep: null, castReady: 0, potAt: 0, prog: { t: 0, d: Infinity }, sayAt: 0, townAt: -1e9, safeAt: 0,
-        rec: { kills: 0, deaths: 0, trips: 0, casts: 0, bandages: 0, helps: 0, flees: 0 } };
+        foeAt: 0, mana: D.int, sup: this.stock(D), gold: ADVENT.gold0, tend: null, prep: null, castReady: 0, potAt: 0, prog: { t: 0, d: Infinity }, sayAt: 0, townAt: -1e9, safeAt: 0,
+        rec: { kills: 0, deaths: 0, trips: 0, casts: 0, bandages: 0, helps: 0, flees: 0, loots: 0, earned: 0, sold: 0, spent: 0 },
+        pack: [], bank: ADVENT.bank0, spare: {}, haul: 0, lootQ: null, lootBack: 'hunt', lootAt: 0, busyAt: 0, noShop: -1e9 };
       f.act = 'town'; f.doing = 'rest'; f.sent = 'town|rest';
       this.list.push(a); this.byNid.set(f.nid, a);
     }
@@ -172,15 +199,15 @@ export class Adventurers {
   }
   private die(a: Adv, by: Blow | null) {
     const fr = a.fr; fr.dead = this.host.now(); fr.foe = 0; a.prep = null; a.tend = null; a.help = null; a.roam = null;
-    a.rec.deaths++; this.stats.deaths++;
-    this.host.died(fr, by, a.gold); a.gold = 0; a.sup = { bandage: 0, draught: 0, arrow: 0, reagent: 0 };
+    a.rec.deaths++; this.stats.deaths++; a.lootQ = null;
+    this.host.died(fr, by, a.gold, this.carried(a)); a.gold = 0; a.sup = { bandage: 0, draught: 0, arrow: 0, reagent: 0 }; a.pack = []; a.spare = {}; a.haul = 0;
     a.f.speed = 0; this.host.unplace(a.f);
   }
   /* npcdReturn: back at home (where nobody watches it happen if that can be helped), whole, kitted out again from its bank */
   private returns(a: Adv) {
     const fr = a.fr, now = this.host.now(), cfg = this.host.npcd(); if (fr.dead === null || now - fr.dead < cfg.back) return;
     const h = a.d.home; if (now - fr.dead < cfg.back + cfg.unseen && this.host.seen(this.realmId, h[0], h[1])) return;
-    fr.dead = null; fr.hp = fr.max; fr.foe = 0; fr.lastHit = -1e9; a.mana = a.D.int; a.sup = this.stock(a.D); a.gold = 40; a.g = -1; a.wi = 0; a.anchor = null; a.townAt = now;
+    fr.dead = null; fr.hp = fr.max; fr.foe = 0; fr.lastHit = -1e9; a.mana = a.D.int; a.g = -1; a.wi = 0; a.anchor = null; a.townAt = now; a.busyAt = now; a.noShop = -1e9;   // MP-04-04e: no free supplies: it buys them in town from its bank
     a.f.s.x = h[0]; a.f.s.y = h[1]; a.f.cell = -1; a.f.changed = true; this.set(a, 'town', 'rest'); this.host.place(a.f);
   }
   /* Tobin cries for help (ambCallHelp): those close enough, out of town, not running and not badly hurt, come */
@@ -216,6 +243,7 @@ export class Adventurers {
         case 'flee': moved = this.homeStep(a, dt, ADVENT.run); break;
         case 'hunt': moved = this.roamStep(a, dt, now); break;
         case 'help': moved = a.help ? this.straight(a, a.help.x, a.help.y, dt, ADVENT.run, ADVENT.helpNear) : false; break;
+        case 'loot': moved = this.lootStep(a, dt, now); break;
         case 'town': moved = Math.hypot(f.s.x - a.d.home[0], f.s.y - a.d.home[1]) > .5 ? this.straight(a, a.d.home[0], a.d.home[1], dt, ADVENT.pace, .3) : false; break;
       }
       if (!moved) f.speed = 0;
@@ -312,10 +340,8 @@ export class Adventurers {
   }
   private arrived(a: Adv) {
     const now = this.host.now(); a.g = -1; a.wi = 0; a.anchor = null; a.help = null; a.roam = null; a.townAt = now; a.rec.trips++; this.stats.returns++;
-    a.sup = this.restock(a); this.set(a, 'town', 'rest');
+    a.busyAt = now; this.set(a, 'town', 'rest');   // MP-04-04e: it sells, restocks and banks at its town's market (errand)
   }
-  /* advShop, for now from its own purse and bank without the market (MP-04-04e): topped up to ADV_CFG.stock */
-  private restock(a: Adv): Supplies { const s = this.stock(a.D); return { bandage: Math.max(a.sup.bandage, s.bandage), draught: Math.max(a.sup.draught, s.draught), arrow: Math.max(a.sup.arrow, s.arrow), reagent: Math.max(a.sup.reagent, s.reagent) }; }
   /* round its ground: a point within ADVENT.roam, a few seconds there, the next */
   private roamStep(a: Adv, dt: number, now: number): boolean {
     const g = this.ground(a); if (!g) return false;
@@ -350,7 +376,116 @@ export class Adventurers {
     return false;
   }
   private face(a: Adv, p: { x: number; y: number }) { const s = MV.facing(a.f.s.sect, p.x - a.f.s.x, p.y - a.f.s.y) ?? a.f.s.sect; if (s !== a.f.s.sect) { a.f.s.sect = s; a.f.changed = true; } }
-  private afterFight(a: Adv) { const back: AdvMode = a.help ? 'help' : a.was === 'fight' || a.was === 'flee' ? 'hunt' : a.was; this.set(a, back === 'town' ? 'return' : back, 'walk'); a.thinkAt = 0; }
+  private afterFight(a: Adv) {
+    const was = a.mode === 'loot' || a.was === 'loot' ? a.lootBack : a.was, b0: AdvMode = a.help ? 'help' : was === 'fight' || was === 'flee' || was === 'loot' ? 'hunt' : was, back: AdvMode = b0 === 'town' ? 'return' : b0;
+    a.thinkAt = 0;
+    if (a.lootQ) { a.lootBack = back; a.lootAt = 0; this.set(a, 'loot', 'walk'); return; }   // advLoot: its own kill first
+    this.set(a, back, 'walk');
+  }
+
+  /* ---------- MP-04-04e: looting its own kills (advLoot) ---------- */
+  /* the world tells it of a kill of its own that left remains with something in them */
+  killed(nid: number, r: { id: string; x: number; y: number; n: number }) {
+    const a = this.byNid.get(nid); if (!a || a.fr.dead !== null || !(r.n > 0)) return;
+    a.lootQ = { id: r.id, x: r.x, y: r.y, at: this.host.now() };
+  }
+  /* advWants: gold, its supplies, and goods worth 2 gold or more that weigh 4 kg or less */
+  private wants(it: any): boolean {
+    const SF = this.host.SF, d = it && SF.ITEMS[it.id]; if (!d) return false;
+    if (it.id === 'gold' || KEEP.has(it.id) || this.isReagent(it.id)) return true;
+    return (SF.PRICES[it.id] || 0) >= 2 && (d.kg || 0) <= 4;
+  }
+  private isReagent(id: string) { const R = this.host.SF.MAGERY && this.host.SF.MAGERY.REAGENTS; return !!R && Object.hasOwn(R, id); }
+  /* the reagents its spells need (advRegsOf): a set is one of each */
+  private regs(a: Adv): string[] { const MG = this.host.SF.MAGERY, need = new Set<string>(); for (const id of a.D.spells || []) for (const r of (MG.SPELL[id] && MG.SPELL[id].regs) || []) need.add(r); return [...need].sort(); }
+  private fold(a: Adv) {
+    const R = this.regs(a); if (!R.length) return; const n = Math.min(...R.map(r => a.spare[r] || 0)); if (!(n > 0)) return;
+    a.sup.reagent += n; for (const r of R) { a.spare[r] -= n; if (!a.spare[r]) delete a.spare[r]; }
+  }
+  private packKg(a: Adv) { const SF = this.host.SF; let k = 0; for (const it of a.pack) k += ((SF.ITEMS[it.id] && SF.ITEMS[it.id].kg) || 0) * it.qty; return k; }
+  /* the value of loot (shop prices): goods and gold beyond 80 in hand (advLootValue) */
+  private worth(it: any) { return it.id === 'gold' ? it.qty : (this.host.SF.PRICES[it.id] || 0) * it.qty; }
+  /* an item taken: gold to the purse, supplies to its supplies, the rest into the pack to sell */
+  private stow(a: Adv, it: any): number {
+    const v = this.worth(it), q = it.qty | 0; if (!(q > 0)) return 0;
+    if (it.id === 'gold') { a.gold += q; a.haul += q; return v; }
+    if (it.id === 'bandage') { a.sup.bandage += q; return v; }
+    if (it.id === 'draught') { a.sup.draught += q; return v; }
+    if (it.id === 'arrow' && a.D.style === 'archer') { a.sup.arrow += q; return v; }
+    if (this.isReagent(it.id) && this.regs(a).includes(it.id)) { a.spare[it.id] = (a.spare[it.id] || 0) + q; this.fold(a); return v; }
+    const SF = this.host.SF, o: any = {}; for (const k of Object.keys(it)) if (k !== 'sid' && k !== 'uid') o[k] = it[k];
+    const ex = SF.ITEMS[it.id].stack ? a.pack.find(x => x.id === it.id) : null; if (ex) ex.qty += q; else a.pack.push(o);
+    a.haul += v; return v;
+  }
+  /* near a character it walks to the remains and rummages; with nobody near it simply has it */
+  private lootStep(a: Adv, dt: number, now: number): boolean {
+    const q = a.lootQ; if (!q || now - q.at > ADVENT.lootGiveUp) { a.lootQ = null; this.afterFight(a); return false; }
+    if (this.seen(a)) {
+      if (Math.hypot(q.x - a.f.s.x, q.y - a.f.s.y) > ADVENT.lootReach) { a.lootAt = 0; return this.straight(a, q.x, q.y, dt, ADVENT.pace, ADVENT.lootReach * .8); }
+      if (!a.lootAt) { a.lootAt = now + ADVENT.lootWait; this.set(a, 'loot', 'loot'); return false; }
+      if (now < a.lootAt) return false;
+    }
+    this.take(a, q.id); a.lootQ = null; a.lootAt = 0; this.afterFight(a); return false;
+  }
+  private take(a: Adv, id: string) {
+    const got = this.host.loot(a, id, it => this.wants(it), Math.max(0, ADVENT.carry - this.packKg(a))); if (!got || !got.length) return;
+    let v = 0; for (const it of got) v += this.stow(a, it);
+    a.rec.loots++; a.rec.earned += v; this.stats.loots++;
+  }
+  /* what it carries, for its body (advDies: the body holds everything): the loot, its supplies, its loose reagents */
+  private carried(a: Adv): { id: string; qty: number; cond?: number }[] {
+    const out: { id: string; qty: number; cond?: number }[] = [];
+    for (const it of a.pack) out.push(Number.isFinite(it.cond) ? { id: it.id, qty: it.qty, cond: it.cond } : { id: it.id, qty: it.qty });
+    if (a.sup.bandage > 0) out.push({ id: 'bandage', qty: a.sup.bandage }); if (a.sup.draught > 0) out.push({ id: 'draught', qty: a.sup.draught }); if (a.sup.arrow > 0) out.push({ id: 'arrow', qty: a.sup.arrow });
+    const R = this.regs(a), sp: Record<string, number> = { ...a.spare }; for (const r of R) sp[r] = (sp[r] || 0) + a.sup.reagent;
+    for (const r of Object.keys(sp).sort()) if (sp[r] > 0) out.push({ id: r, qty: sp[r] });
+    return out;
+  }
+
+  /* ---------- MP-04-04e: in town (advTown): sell the loot, restock, bank ---------- */
+  private errand(a: Adv, now: number): boolean { return this.sellAll(a) || this.shop(a, now) || this.toBank(a); }
+  /* advSell: everything it does not use, to the keepers of its town (market.ts, paid from D-03's purses); what no keeper will ever
+     buy is left behind, what nobody can pay for today waits for the next visit (never the offline open-market fallback: no gold from
+     outside the purses) */
+  private sellAll(a: Adv): boolean {
+    if (!a.pack.length) { a.haul = 0; return false; }
+    let g = 0, n = 0;
+    for (const it of a.pack.slice()) {
+      const r = this.host.sell(a, it);
+      if (!r) { a.pack.splice(a.pack.indexOf(it), 1); this.stats.leftBehind++; continue; }
+      if (!(r.n > 0)) continue;
+      it.qty -= r.n; if (it.qty <= 0) a.pack.splice(a.pack.indexOf(it), 1); g += r.gold; n += r.n;
+    }
+    while (a.pack.length > ADVENT.packMax) { a.pack.shift(); this.stats.leftBehind++; }
+    a.haul = 0; if (!n) return false;
+    a.gold += g; a.rec.sold += g; this.stats.sold += n; this.stats.soldGold += g; return true;
+  }
+  /* advShop: SIM.advShopping at its town's prices, bought off the keepers' shelves (the price into their purses); what no keeper in
+     town deals in comes from outside at the list price (src/market.js mktAdvPurchase, a documented external source) */
+  private shop(a: Adv, now: number): boolean {
+    const R = this.regs(a), have: Record<string, number> = { bandage: a.sup.bandage, arrow: a.sup.arrow, draught: a.sup.draught };
+    for (const r of R) have[r] = a.sup.reagent + (a.spare[r] || 0);
+    const ids = ['bandage', 'arrow', 'draught', ...R], prices = this.host.prices(a, ids);
+    let funds = a.gold + a.bank - ADVENT.keepBack;
+    const plan = this.SIM.advShopping(a.D.style, have, funds, prices, R, this.cfg) as { buys: { id: string; qty: number; cost: number }[] };
+    let got = 0;
+    for (const b of plan.buys) {
+      if (funds <= 0) break;
+      const m = this.host.purchase(a, b.id, b.qty, funds), each = b.cost / b.qty, q = m ? m.qty : Math.min(b.qty, Math.floor(funds / each)), c = m ? m.cost : q * each;
+      if (!(q > 0)) { this.stats.short += b.qty; continue; }
+      if (!m) this.stats.outside += q; else { this.stats.paidIn += c; if (q < b.qty) this.stats.short += b.qty - q; }   // paidIn: into the keepers' purses (up to their caps)
+      this.pay(a, c); funds -= c; got++; a.rec.spent += c; this.stats.spent += c; this.stats.bought += q;
+      if (b.id === 'bandage') a.sup.bandage += q; else if (b.id === 'arrow') a.sup.arrow += q; else if (b.id === 'draught') a.sup.draught += q; else a.spare[b.id] = (a.spare[b.id] || 0) + q;
+    }
+    this.fold(a);
+    if (!got) { if (this.wantsShop(a)) a.noShop = now; return false; }
+    return true;
+  }
+  private wantsShop(a: Adv) { const S = this.cfg.stock; return (a.D.style !== 'mage' && a.sup.bandage < S.bandage * .75) || (a.D.style === 'archer' && a.sup.arrow < S.arrow * .75) || (this.caster(a) && a.sup.reagent < S.reagent * .75); }
+  /* advPay: from the purse first, the rest from the bank */
+  private pay(a: Adv, n: number) { const c = Math.ceil(n), p = Math.min(c, a.gold); a.gold -= p; a.bank = Math.max(0, a.bank - (c - p)); }
+  /* advBank: a purse above 80 goes to the bank, 60 kept in hand */
+  private toBank(a: Adv): boolean { if (a.gold <= ADVENT.bankAbove) return false; const n = a.gold - ADVENT.bankKeep; a.gold -= n; a.bank = Math.min(ADVENT.maxBank, a.bank + n); this.stats.banked += n; return true; }
 
   /* ---------- about once a second: what to do (advThink, SIM.advChoose) ---------- */
   think() {
@@ -377,8 +512,8 @@ export class Adventurers {
     }
     if (foe) a.gameAt = now;
     const s = { hpF: fr.hp / fr.max, manaF: this.caster(a) ? a.mana / Math.max(1, a.D.int) : null, style: a.D.style, courage: a.d.courage, inTown, night: this.night(),
-      bandages: a.sup.bandage, draughts: a.sup.draught, arrows: a.sup.arrow, reagents: a.sup.reagent, value: 0, worst: 1,
-      foe: foe ? { ratio: foe.power / Math.max(1, fr.hp * ADVENT.power) } : null, cur: a.mode, skip: {} };
+      bandages: a.sup.bandage, draughts: a.sup.draught, arrows: a.sup.arrow, reagents: a.sup.reagent, value: Math.max(0, a.haul - Math.min(a.gold, ADVENT.bankAbove)), worst: 1,
+      foe: foe ? { ratio: foe.power / Math.max(1, fr.hp * ADVENT.power) } : null, cur: a.mode === 'loot' ? 'hunt' : a.mode, skip: { shop: now - a.noShop < ADVENT.noShopFor } };
     if (a.mode === 'flee') {   // hysteresis (advThink): once running, it runs home until nothing has been after it for 6 s
       if (foe && foe.onMe) a.safeAt = now; if (now - a.safeAt < 6) return;
     }
@@ -389,8 +524,11 @@ export class Adventurers {
       if (a.mode !== 'fight') this.set(a, 'fight', 'fight'); return;
     }
     if (a.mode === 'fight') { const won = !cur; fr.foe = 0; if (won) { a.rec.kills++; this.stats.kills++; this.say(a, WON_LINES, 10); } if (d.act !== 'flee') this.afterFight(a); }
-    if (d.act === 'flee') { if (a.mode !== 'flee') { a.rec.flees++; this.stats.flees++; a.safeAt = now; this.say(a, FLEE_LINES, 4); if (!a.anchor && a.mode !== 'out' && a.mode !== 'return') a.anchor = this.wayPoint(a); } fr.foe = 0; a.help = null; this.set(a, 'flee', 'run'); return; }
-    if (a.mode === 'town') { if (d.act === 'hunt') this.setOut(a, now); else this.set(a, 'town', fr.hp < fr.max * .95 ? 'rest' : 'wait'); return; }
+    if (d.act === 'flee') { if (a.mode !== 'flee') { a.rec.flees++; this.stats.flees++; a.safeAt = now; this.say(a, FLEE_LINES, 4); if (!a.anchor && a.mode !== 'out' && a.mode !== 'return') a.anchor = this.wayPoint(a); } fr.foe = 0; a.help = null; a.lootQ = null; this.set(a, 'flee', 'run'); return; }
+    if (a.mode === 'town') {
+      if (inTown && now >= a.busyAt && this.errand(a, now)) { a.busyAt = now + ADVENT.errand; this.set(a, 'town', 'trade'); return; }   // advTown: one errand at a time
+      if (d.act === 'hunt') this.setOut(a, now); else this.set(a, 'town', fr.hp < fr.max * .95 ? 'rest' : 'wait'); return; }
+    if (a.mode === 'loot') return;   // its kill first (lootStep)
     if (d.act === 'return' || d.act === 'town') { this.goHome(a); return; }
     if (a.mode === 'out' || a.mode === 'return') return;   // walking: nothing new
     if (a.mode === 'help') {
@@ -432,9 +570,10 @@ export class Adventurers {
   pack() {
     const now = this.host.now();
     return { v: ADVENT.version, stats: Object.assign({}, this.stats), list: this.list.map(a => {
-      const mode = a.mode === 'fight' || a.mode === 'flee' || a.mode === 'help' ? 'return' : a.mode;
+      const mode = a.mode === 'fight' || a.mode === 'flee' || a.mode === 'help' || a.mode === 'loot' ? 'return' : a.mode;
       return { id: a.d.id, mode, g: a.g, wi: a.wi, x: Math.round(a.f.s.x * 100) / 100, y: Math.round(a.f.s.y * 100) / 100, hp: Math.round(a.fr.hp * 10) / 10, mana: Math.round(a.mana),
-        dead: a.fr.dead === null ? null : Math.round(now - a.fr.dead), sup: { ...a.sup }, gold: a.gold, anchor: a.anchor, rec: { ...a.rec } };
+        dead: a.fr.dead === null ? null : Math.round(now - a.fr.dead), sup: { ...a.sup }, gold: a.gold, anchor: a.anchor, rec: { ...a.rec },
+        bank: a.bank, haul: a.haul, spare: { ...a.spare }, pack: a.pack.map(it => ({ ...it })) };   // MP-04-04e
     }) };
   }
   /* back: each where it was, doing what it did (a fight or a flight becomes the walk home), a death on the world clock */
@@ -450,6 +589,11 @@ export class Adventurers {
       a.fr.hp = Math.max(1, Math.min(a.fr.max, r.hp)); a.mana = fin(r.mana) ? Math.max(0, Math.min(a.D.int, r.mana)) : a.D.int;
       if (r.sup && typeof r.sup === 'object') for (const k of ['bandage', 'draught', 'arrow', 'reagent'] as const) if (Number.isSafeInteger(r.sup[k]) && r.sup[k] >= 0) a.sup[k] = Math.min(r.sup[k], 500);
       if (Number.isSafeInteger(r.gold) && r.gold >= 0) a.gold = Math.min(r.gold, 10000);
+      /* MP-04-04e: the bank, the loose reagents and the pack (known items only, whole quantities; anything else is dropped) */
+      if (Number.isSafeInteger(r.bank) && r.bank >= 0) a.bank = Math.min(r.bank, ADVENT.maxBank);
+      a.haul = fin(r.haul) && r.haul >= 0 ? Math.min(r.haul, 1e6) : 0;
+      a.spare = {}; if (r.spare && typeof r.spare === 'object') for (const k of Object.keys(r.spare)) if (this.isReagent(k) && Number.isSafeInteger(r.spare[k]) && r.spare[k] > 0) a.spare[k] = Math.min(r.spare[k], 500);
+      a.pack = []; if (Array.isArray(r.pack)) for (const it of r.pack.slice(0, ADVENT.packMax)) if (this.packItem(it)) a.pack.push({ ...it });
       a.anchor = r.anchor && fin(r.anchor.x) && fin(r.anchor.y) ? { x: r.anchor.x, y: r.anchor.y } : null;
       if (r.rec && typeof r.rec === 'object') for (const k of Object.keys(a.rec) as (keyof Adv['rec'])[]) if (Number.isSafeInteger(r.rec[k]) && r.rec[k] >= 0) a.rec[k] = r.rec[k];
       const p = COL.canStand(w, r.x, r.y) ? { x: r.x, y: r.y } : COL.nearestStand(w, r.x, r.y, 4) || { x: a.d.home[0], y: a.d.home[1] };
@@ -461,7 +605,13 @@ export class Adventurers {
     }
     return res;
   }
-  reset() { for (const a of this.list) { if (a.fr.dead !== null) { a.fr.dead = null; a.f.cell = -1; } a.fr.hp = a.fr.max; a.mode = 'town'; a.g = -1; a.f.s.x = a.d.home[0]; a.f.s.y = a.d.home[1]; this.host.place(a.f); } }
+  private packItem(it: any): boolean {
+    const SF = this.host.SF; if (!it || typeof it !== 'object' || Array.isArray(it) || typeof it.id !== 'string' || !SF.ITEMS[it.id] || it.id === 'gold' || !Number.isSafeInteger(it.qty) || it.qty <= 0 || it.qty > 5000) return false;
+    if (it.qty > 1 && !SF.ITEMS[it.id].stack) return false;
+    for (const k of Object.keys(it)) { const v = it[k]; if (k === 'sid' || k === 'uid' || (v !== null && typeof v === 'object') || typeof v === 'function') return false; }
+    return true;
+  }
+  reset() { for (const a of this.list) { if (a.fr.dead !== null) { a.fr.dead = null; a.f.cell = -1; } a.fr.hp = a.fr.max; a.mode = 'town'; a.g = -1; a.gold = ADVENT.gold0; a.bank = ADVENT.bank0; a.pack = []; a.spare = {}; a.haul = 0; a.lootQ = null; a.sup = this.stock(a.D); a.f.s.x = a.d.home[0]; a.f.s.y = a.d.home[1]; this.host.place(a.f); } }
 }
 
 /* the living system: one row per realm (key 'adventurers') */

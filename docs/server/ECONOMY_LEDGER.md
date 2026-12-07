@@ -43,6 +43,7 @@ The database refuses any `UPDATE`, `DELETE` or `TRUNCATE` on the table (trigger 
 | `quarantine` | sink | gold in a stored row that failed the rules was set aside when its character was loaded (MP-02-05, [ITEM_INTEGRITY.md](ITEM_INTEGRITY.md)) |
 | `gm_grant` | source | a Game Master's compensation gave gold (MP-09-02, [GAME_MASTER.md](GAME_MASTER.md) "Compensations"); the row names the GM, the role, the reason and the transaction it corrects |
 | `gm_revoke` | sink | a Game Master's compensation took gold back (MP-09-02) |
+| `scavenge` | sink | a wandering adventurer loots its own kill's gold off the ground (MP-04-04e, [ADVENTURERS.md](ADVENTURERS.md)): an NPC's purse is not money supply; the gold is back as `loot` when its body falls |
 | `reconcile` | either | at boot, when the restored ground differs from the journal's ground balance (below) |
 
 Moves between holders change nothing in the supply and have no category: a drop or a take (character ↔ ground), a death

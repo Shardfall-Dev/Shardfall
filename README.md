@@ -186,6 +186,15 @@ Progress saves to the browser's local storage. If a save cannot be read, the sta
 - `tests/los-smoke/run.py` — line of sight in Chrome through real mouse, touch and key events at desktop and phone sizes: a held spell (at a creature and at the ground), a bow shot, the Attack button's aim assist and the Q target cycle are refused behind a wall and work in the open, with the wall both placed by the test and a real building wall found in the world: `python3 tests/los-smoke/run.py Shardfall_v0.120.html`
 - `tests/painted-smoke/run.py` — painted candidates in Chrome: flag off untouched, strict and bodies modes, fallbacks, equip/unequip, NPCs on the same path, save/reload, atlas preview, phone: `python3 tests/painted-smoke/run.py Shardfall_v0.113.html [chrome] [--shots DIR]`
 
+## vNEXT — Online: the adventurers loot, trade and bank (MP-04-04e, part 1)
+
+Aldric, Brenna, Corvin, Dara, Elsbeth and Fenwick now live off their hunting online (`docs/server/ADVENTURERS.md` "Loot, market and bank").
+
+- They loot their own kills: gold, their supplies and light goods worth something. Near you they walk over and rummage; anyone may take what they leave.
+- In town they sell the loot to their town's keepers, paid from the shop purses (only what a purse holds), and the goods go onto the shelves; they buy bandages, arrows, draughts and reagents off the shelves at today's prices, and the price goes into the keepers' purses. They bank what they do not need.
+- One that falls leaves everything it carried on its body, and comes back with only its bank to buy supplies again.
+- The economy journal records the gold they take off the ground as a new sink, `scavenge` (it was decaying in the remains before); it is back as loot when one dies.
+
 ## v0.239 — Online: the wandering adventurers (MP-04-04d)
 
 The game's six adventurers now live online too: Aldric, Brenna, Corvin, Dara, Elsbeth and Fenwick go out from Vespar, Mynoc and Moonglen to hunt, fight, heal themselves and come home, on the server and with nobody online (`docs/server/ADVENTURERS.md`).

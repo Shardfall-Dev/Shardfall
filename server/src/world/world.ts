@@ -38,9 +38,9 @@ import { characterSwing, type PvpResult } from './combat';   // PvP (docs/design
 import { newRealmLaw, cleanLaw, notoShort, harmers, LAW as LAWRULE, LAWC, type Noto, type Report, type LawState } from './law';   // the PvP law (shared/law.js)
 import { playerSwing, creatureBlow, weaponOf, swingDelay, dexOf, secondaryOnCreature, secondaryOnCharacter, riposteRoll, monT2A, note, BOSS_WARD_SHARE, type Learned, type SwingResult, type BlowResult } from './combat';
 import { ITEMS, stamp, allItems, findSid, inventoryOf, publicItem, rollLoot, wornOf, type Remains } from './items';
-import { Purses } from './purses';   // D-03
+import { Purses, PURSES } from './purses';   // D-03
 import { Market } from './market';   // MP-04-01
-import { buy, sell, deposit, depositGold, depositWorn, withdraw, stockOf, offersFor, lessonsFor, train, type EconomyData, type Post, type Keeper, type Result } from './economy';
+import { buy, sell, sellPrice, deposit, depositGold, depositWorn, withdraw, stockOf, offersFor, lessonsFor, train, type EconomyData, type Post, type Keeper, type Result } from './economy';
 import { GROUND, goldOf, goldIn, itemMoves, type Ledger, type ItemMove, type Category } from './ledger';
 import { COAT, refuseCoat, coat, bladeVenom, type CoatTask } from './venom';
 import { GATHER, Nodes, spotAt, reachOf, refuseStart, refuseSurvey, resolve, survey, type ResourceData, type Spot, type Outcome } from './gather';
@@ -2524,12 +2524,13 @@ export class World {
     if (o.chest) { const c = this.chestsOf(realmId).get(o.chest); if (c && !c.gone && !c.open) { r.chest = o.chest; c.open = r.nid; } }   // MP-05-09b: an open chest's loot
     this.remains.set(r.nid, r); this.place(r); return r;
   }
-  private creatureRemains(realmId: string, type: string, d: any, x: number, y: number, sect: number, killer: string, drill = false, by?: Actor, bag?: Bag) {
+  private creatureRemains(realmId: string, type: string, d: any, x: number, y: number, sect: number, killer: string, drill = false, by?: Actor, bag?: Bag): Remains {
     const items = drill ? [] : rollLoot(this.SF, d, this.crng, bag ? bag.items : undefined);   // MP-05-08b: a pack that was snooped or robbed is what the body holds (game.js killMon m.pack2): nothing stolen comes back   // MP-05-10: a practice creature leaves an empty body (game.js killMon: kills that give no credit must not farm loot)
     const lvl = !drill && this.res && this.terrain ? creatureMap(d, this.crng) : 0; if (lvl) { items.push(this.mapMaker(realmId, this.crng)(lvl)); this.stats.mapsDropped++; }   // MP-05-09f: game.js killMon's treasure maps
     const r = this.addRemains(realmId, { name: d.n + ' remains', items, x, y, sect, life: d.boss ? ITEMS.bossCorpseLife : ITEMS.corpseLife, mon: type, killer });
     if (by) { r.kc = by.characterId; r.kg = GH.active(by.gh); r.at = this.now; }   // the Greenhand loot rules (lootRefusal): whose kill, and when
     if (this.ledger && items.length) { const g = goldIn(items); this.ledger.ground(realmId, { op: 'loot', category: 'loot', gold: g, moves: { [GROUND]: g }, items: itemMoves(items, undefined, r.id), detail: { remains: r.id, mon: type, killer } }); }   // a source, written with the ground row that first holds it
+    return r;
   }
   private removeRemains(r: Remains) {
     this.remains.delete(r.nid); this.unplace(r); const c = this.cores.get(r.realmId); if (c) c.ids.release(r.id);
@@ -4375,7 +4376,7 @@ export class World {
       const hpAfter = Math.max(0, c.hp - r.dmg), x = c.s.x, y = c.s.y, sect = c.s.sect, d = c.d, type = c.type;
       this.event(f.realmId, x, y, { k: r.hit ? 'hit' : 'miss', a: f.nid, t: c.nid, dmg: r.dmg, hp: hpAfter, max: c.max, w: fam });
       if (r.hit && hpAfter <= 0) this.event(f.realmId, x, y, { k: 'death', t: c.nid, by: f.nid, name: d.n });
-      if (p.hurt(c, r.hit ? r.dmg : 0, { nid: f.nid, s: f.s, speed: f.speed, ghost: false })) { fr.foe = 0; this.creatureRemains(f.realmId, type, d, x, y, sect, f.d.name.split(',')[0], false, undefined, c.bag); }
+      if (p.hurt(c, r.hit ? r.dmg : 0, { nid: f.nid, s: f.s, speed: f.speed, ghost: false })) { fr.foe = 0; const rm = this.creatureRemains(f.realmId, type, d, x, y, sect, f.d.name.split(',')[0], false, undefined, c.bag); if (fr.prof === 'adventurer') this.advKilled(f.realmId, f.nid, rm); }
       return;
     }
     const v = this.byNid.get(nid); if (!v || v.kind !== 'player' || !v.ch || v.ghost) { fr.foe = 0; return; }
@@ -4403,10 +4404,13 @@ export class World {
     const v = this.byNid.get(nid); return v && v.kind === 'player' && v.ch && !v.ghost && !v.hidden && v.realmId === realmId && this.notoOf(v) !== 'innocent' ? v.s : null;
   }
   /* npcDies: the body, with what he wore and carried; a murder count for a character who killed him with no right to */
-  private folkDied(realmId: string, fr: Fighter, by: Blow | null, cargo: { id: string; qty: number }[], gold: number) {
+  private folkDied(realmId: string, fr: Fighter, by: Blow | null, cargo: { id: string; qty: number; cond?: number }[], gold: number) {
     const SF = this.SF, f = fr.f, F = this.npcProfile(fr), items: any[] = [];
     for (const id of [F.weapon, F.shield, ...F.wear]) if (id && SF.ITEMS[id]) items.push(SF.EQ.make(id, { origin: 'npc' }));
-    for (const c of cargo) if (SF.ITEMS[c.id] && c.qty > 0) items.push(SF.newItem(c.id, c.qty));
+    for (const c of cargo) if (SF.ITEMS[c.id] && c.qty > 0) {   // MP-04-04e: an adventurer's loot keeps its wear
+      if (SF.EQ.isGear(c.id)) { for (let k = 0; k < c.qty; k++) { const it = SF.EQ.make(c.id, { origin: 'loot' }); if (Number.isFinite(c.cond) && it.omax) it.cond = Math.max(1, Math.min(it.omax, Math.round(c.cond!))); items.push(it); } }
+      else items.push(SF.newItem(c.id, c.qty));
+    }
     const purse = Math.floor(this.creatureOpts!.sim.npcdPurse(fr.prof, fr.prof === 'trader' || fr.prof === 'adventurer' ? gold : NaN, this.crng(), undefined)); if (purse > 0) items.push(SF.newItem('gold', purse));
     const first = f.d.name.split(',')[0];
     const r = this.addRemains(realmId, { name: first + "'s body", items, x: f.s.x, y: f.s.y, sect: f.s.sect, life: ITEMS.corpseLife, owner: f.d.id, ownerName: first, killer: by ? by.name : null });
@@ -4502,11 +4506,71 @@ export class World {
       swing: (fr, nid, dd) => this.escortSwing(fr, nid, dd),
       spell: (a, sp, nid, M, E) => this.advSpell(realmId, a, sp, nid, M, E),
       settle: (a, nid) => this.advSettle(realmId, a, nid),
-      died: (fr, by, gold) => this.folkDied(realmId, fr, by, [], gold),
+      died: (fr, by, gold, items) => this.folkDied(realmId, fr, by, items, gold),
+      loot: (a, id, want, kg) => this.advLoot(realmId, a, id, want, kg),
+      sell: (a, it) => this.advSell(realmId, a, it),
+      prices: (a, ids) => this.advPrices(realmId, a, ids),
+      purchase: (a, id, qty, gold) => this.advPurchase(realmId, a, id, qty, gold),
       merchantOut: () => { const m = this.merchantOf(realmId); return !!m && m.st.phase === 'travel' && (!m.fights || m.tobinUp); },
       npcd: () => this.creatureOpts!.sim.NPCD_CFG,
       rng: this.creatureOpts.sim.stream((this.creatureOpts.seed ?? 2026) + 29, 'adventurers:' + realmId),
       SF: this.SF };
+  }
+  /* ---------- MP-04-04e: the adventurers' loot, market and bank ---------- */
+  private advKilled(realmId: string, nid: number, r: Remains) { const A = this.advsOf(realmId); if (A) A.killed(nid, { id: r.id, x: r.s.x, y: r.s.y, n: r.cont.items.length }); }
+  /* advLoot: what it wants from its own kill's remains, within what it can carry, off the ground. Not money supply any more (an NPC's
+     purse is not a holder): a sink 'scavenge', as the raiders' 'plunder'; back on the ground as 'loot' when its body falls */
+  private advLoot(realmId: string, a: Adv, id: string, want: (it: any) => boolean, kg: number): any[] | null {
+    const r = this.remainsById(realmId, id); if (!r) return null; const SF = this.SF, got: any[] = []; let left = kg;
+    for (const it of r.cont.items) {
+      if (this.settling.has(it.sid) || !want(it)) continue;
+      const w = it.id === 'gold' ? 0 : SF.itemKg(it); if (w > left) break; left -= w; got.push(it);
+    }
+    if (!got.length) return got;
+    r.cont.items = r.cont.items.filter((it: any) => !got.includes(it));
+    if (this.ledger) { const g = goldIn(got); this.ledger.ground(realmId, { op: 'scavenge', category: 'scavenge', gold: -g, moves: { [GROUND]: -g }, items: itemMoves(got, r.id), detail: { remains: r.id, adventurer: a.d.id } }); }
+    this.remainsChanged(r); return got;
+  }
+  /* the shop counters of its town (economy.json posts), with the living market and D-03's purses */
+  private advShops(realmId: string, a: Adv) { const m = this.marketOf(realmId), P = this.pursesOf(realmId); return m && P ? { m, P, posts: this.shopPosts().filter(p => p.town === a.d.town) } : null; }
+  /* advSell (mktAdvSell): to a keeper of its town who deals in it (onto the shelf), else to any counter of the town as a character
+     may; at the market's buy-back price, paid from the keeper's purse, only what it covers (D-03) */
+  private advSell(realmId: string, a: Adv, it: any): { n: number; gold: number } | null {
+    const S = this.advShops(realmId, a); if (!S || !this.eco) return { n: 0, gold: 0 };
+    if (sellPrice(this.SF, this.eco, it, 1) === null) return null;
+    const order = S.posts.filter(p => S.m.def(p, it.id)).concat(S.posts.filter(p => !S.m.def(p, it.id)));
+    let n = 0, gold = 0;
+    for (const p of order) {
+      const left = it.qty - n; if (left <= 0) break;
+      const each = sellPrice(this.SF, this.eco, it, S.m.def(p, it.id) ? S.m.sellMul(p, it.id) : 1); if (each === null || each <= 0) continue;
+      const purse = S.P.of(p.key), q = Math.min(left, Math.floor(Math.max(0, purse.g) / each)); if (q < 1) continue;
+      purse.g = Math.max(0, purse.g - each * q); S.m.sold(p, it.id, q); n += q; gold += each * q;
+    }
+    return { n, gold };
+  }
+  /* mktTownPrices: today's cheapest price on a shelf of its town that has one, else the list price */
+  private advPrices(realmId: string, a: Adv, ids: string[]): Record<string, number> {
+    const S = this.advShops(realmId, a), out: Record<string, number> = {};
+    for (const id of ids) {
+      let best = Infinity; if (S) for (const p of S.posts) { if (!S.m.def(p, id) || S.m.have(p, id) <= 0) continue; const v = S.m.price(p, id); if (v !== null && v < best) best = v; }
+      const list = this.SF.PRICES[id]; if (best < Infinity) out[id] = best; else if (list > 0) out[id] = list;
+    }
+    return out;
+  }
+  /* mktAdvPurchase: off the shelves of its town's keepers who deal in it, cheapest first, each keeper once per order; the price into
+     the keeper's purse up to its cap (D-03: the rest leaves). null: no keeper in town deals in it (bought from outside) */
+  private advPurchase(realmId: string, a: Adv, id: string, qty: number, gold: number): { qty: number; cost: number } | null {
+    const S = this.advShops(realmId, a); if (!S) return null; const ks = S.posts.filter(p => S.m.def(p, id)); if (!ks.length) return null;
+    const out = { qty: 0, cost: 0 }, tried = new Set<string>(); let left = Math.max(0, gold);
+    while (out.qty < qty) {
+      let best: Post | null = null, bp = Infinity;
+      for (const p of ks) { if (tried.has(p.key) || S.m.have(p, id) <= 0) continue; const v = S.m.price(p, id); if (v !== null && v < bp) { bp = v; best = p; } }
+      if (!best || bp > left) break; tried.add(best.key);
+      const r = S.m.buyUpTo(best, id, qty - out.qty, left); if (!r.qty) continue;
+      const purse = S.P.of(best.key); purse.g = Math.min(PURSES.cap, purse.g + r.cost);
+      out.qty += r.qty; out.cost += r.cost; left -= r.cost;
+    }
+    return out;
   }
   /* advFoes: the creatures in sight it might fight, with what SIM.advTarget weighs (ecology.js ecoPower: health × average blow per swing) */
   private advFoes(realmId: string, a: Adv, rad: number): FoeView[] {
@@ -4531,7 +4595,7 @@ export class World {
       const r = spellHit(SF, sp, base, { M, E, R: creatureResist(c.d) }, this.crng, null, this.now), hpAfter = Math.max(0, c.hp - r.applied), x = c.s.x, y = c.s.y, sect = c.s.sect, d = c.d, type = c.type;
       this.event(realmId, x, y, { k: r.applied > 0 ? 'hit' : 'miss', a: f.nid, t: c.nid, dmg: r.applied, hp: hpAfter, max: c.max, w: 'Magic', spell: sp.id });
       if (hpAfter <= 0) this.event(realmId, x, y, { k: 'death', t: c.nid, by: f.nid, name: d.n });
-      if (pop!.hurt(c, r.applied, { nid: f.nid, s: f.s, speed: f.speed, ghost: false })) { a.fr.foe = 0; this.creatureRemains(realmId, type, d, x, y, sect, f.d.name.split(',')[0], false, undefined, c.bag); }
+      if (pop!.hurt(c, r.applied, { nid: f.nid, s: f.s, speed: f.speed, ghost: false })) { a.fr.foe = 0; this.advKilled(realmId, f.nid, this.creatureRemains(realmId, type, d, x, y, sect, f.d.name.split(',')[0], false, undefined, c.bag)); }
       return;
     }
     const v = this.byNid.get(nid); if (!v || v.kind !== 'player' || !v.ch || v.ghost || v.realmId !== realmId) return;
@@ -4553,7 +4617,7 @@ export class World {
       { id: 'c', side: 'b', hp: c.hp, max: c.max, atk: d.atk || 40, def: d.def || 30, dmg: d.dmg || [1, 2], every: (d.tele || .6) + (d.rec || 1.2), speed: d.speed || 3, flee: d.flee || 0, timid: d.temper === 'timid', target: 'adv', d }];
     const res = this.creatureOpts!.sim.resolveEncounter(rows, { rng: this.crng, hit: rules.hit, mit: rules.mit }, this.creatureOpts!.sim.PATROL_CFG);
     const ra = res.rows.find(r => r.id === 'adv')!, rc = res.rows.find(r => r.id === 'c')!;
-    if (rc.out === 'dead') { const x = c.s.x, y = c.s.y, sect = c.s.sect, type = c.type; if (pop.hurt(c, c.hp, { nid: a.f.nid, s: a.f.s, speed: 0, ghost: false })) this.creatureRemains(realmId, type, d, x, y, sect, a.d.name.split(',')[0], false, undefined, c.bag); }
+    if (rc.out === 'dead') { const x = c.s.x, y = c.s.y, sect = c.s.sect, type = c.type; if (pop.hurt(c, c.hp, { nid: a.f.nid, s: a.f.s, speed: 0, ghost: false })) this.advKilled(realmId, a.f.nid, this.creatureRemains(realmId, type, d, x, y, sect, a.d.name.split(',')[0], false, undefined, c.bag)); }
     else { if (rc.hp < c.hp) c.lastHurt = pop.now; c.hp = Math.max(1, Math.min(c.max, rc.hp)); if (c.target === a.f.nid) { c.target = 0; c.state = 'idle'; } }
     const lost = Math.max(0, fr.hp - ra.hp);
     if (ra.out === 'dead' || lost > 0) { if (A.hurt(fr, ra.out === 'dead' ? fr.hp : lost, { nid: c.nid, name: d.n, creature: true, raider: false, raiders: 0, id: c.id })) return 'lost'; }

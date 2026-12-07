@@ -120,7 +120,7 @@ test('a character strikes an adventurer: a crime, it fights back; the kill is a 
   const { w, A, out } = world(10);
   const a = named(A, 'Corvin'); const v = join(w, a.f.s.x + .8, a.f.s.y + .3); v.hp = 1e6;
   assert.equal(w.target('Wren', a.f.nid), null, 'it may be chosen');
-  for (let k = 0; k < 20 * 90 && a.fr.dead === null; k++) { w.step(); if (a.fr.hp > 1) a.fr.hp = 1; a.tend = null; a.sup.draught = 0; if (Math.hypot(v.s.x - a.f.s.x, v.s.y - a.f.s.y) > .9) { v.s.x = a.f.s.x + .8; v.s.y = a.f.s.y + .3; (w as any).place(v); } }
+  for (let k = 0; k < 20 * 90 && a.fr.dead === null; k++) { w.step(); if (a.fr.hp > 1) a.fr.hp = 1; a.tend = null; a.potAt = 1e12; if (Math.hypot(v.s.x - a.f.s.x, v.s.y - a.f.s.y) > .9) { v.s.x = a.f.s.x + .8; v.s.y = a.f.s.y + .3; (w as any).place(v); } }
   assert.ok(out.some(([x, t, p]) => x === v && t === 'combat' && p.k === 'law' && p.ph === 'crime'), 'a crime');
   assert.ok(out.some(([x, t, p]) => x === v && t === 'combat' && p.a === a.f.nid && p.t === v.nid), 'it struck back in self-defence');
   assert.notEqual(a.fr.dead, null, 'it fell');

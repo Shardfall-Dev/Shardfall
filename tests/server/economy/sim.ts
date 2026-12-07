@@ -165,7 +165,8 @@ export async function runEconomySim(opts: SimOptions): Promise<SimReport> {
     if ((holders.get(GROUND) || 0) !== groundGold()) violations.push(`${label}: the ground holds ${groundGold()}, the journal says ${holders.get(GROUND) || 0}`);
     for (const k of shopKeys) { const p = purses.of(k).g; if (!(p >= 0 && p <= PURSES.cap)) violations.push(`${label}: purse ${k} is ${p}`); }
     const paidOut = cum.shop_sell || 0, paidIn = -(cum.shop_buy || 0), hoursGone = w.now / 3600;
-    const bound = shopKeys.length * (PURSES.purse + PURSES.refillPerHour * hoursGone) + paidIn;
+    const A = w.advsOf(REALM), advIn = A ? A.stats.paidIn - A.stats.soldGold : 0;   // MP-04-04e: the adventurers pay into the purses for supplies and are paid from them for loot
+    const bound = shopKeys.length * (PURSES.purse + PURSES.refillPerHour * hoursGone) + paidIn + advIn;
     if (paidOut > bound + 1) violations.push(`${label}: shops paid ${paidOut}, more than the D-03 bound ${Math.round(bound)}`);
     if (w.stats.errors) violations.push(`${label}: ${w.stats.errors} world system errors`);
     if (violations.length > 50) violations.length = 50;
