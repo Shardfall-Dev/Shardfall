@@ -75,12 +75,12 @@ Column key: **Auth** = account/session/ownership checked; **Range** = reach or l
 | Split / merge / merge all | own pack | — | queued tx | before commit | VERIFIED (logic) | `unit/items.test.ts` |
 | Use / consume (bandage, potion, food) | own pack item; bandage on another character | 2 m (+0.5 lag) for a bandage | queued tx | before commit | VERIFIED (logic) | MP-05-03, `unit/use.test.ts`; containers: not online |
 | Bank deposit / deposit gold / deposit worn / withdraw (capacity) | own item | 4.5 tiles of a banker | queued tx | before commit | VERIFIED (logic) | `economy.test.ts` |
-| Shop buy (stock list, price, gear one at a time, capacity) | — | 4.5 tiles | queued tx | before commit | VERIFIED (logic) | `economy.test.ts`; unlimited stock |
+| Shop buy (stock list, price, gear one at a time, capacity) | — | 4.5 tiles | queued tx | before commit | VERIFIED (logic) | `economy.test.ts`; the shelf since MP-04-01 (`unit/market.test.ts`) |
 | Shop sell (40 %, starter gear refused) | own item | 4.5 tiles | queued tx | before commit | PARTIAL | Unlimited purse (faucet); no `SF.GEAR_SELL` premium; gold added without a capacity check (not a defect in normal play: gold 0.001 kg) |
 | Trainer lessons (choose value, cap 33.0, paid in full) | — | 4.5 tiles | queued tx incl. skills (SF-QA-023) | before commit | VERIFIED (logic) | `unit/trainers.test.ts` |
 | Stored item shape on load (non-stackable qty 1, known id, slot) | — | — | — | — | PARTIAL | Checked at creation only (`service.ts:76`); `characterFromRows` loads rows unchecked |
 | Player-to-player trade (MP-06-02) | own backpack items by UUID, both traders' acceptance of one revision | 3 m (4 m keeps it open) | one transaction for both characters (`Characters.saveTrade`), journal op `trade` | after commit, to both | VERIFIED (vNEXT) | `unit/trade.test.ts`, `trade.test.ts` (pair write, injected failure, supply audit); [TRADE.md](TRADE.md) |
-| Merchant stock, purses, restock (living market) | — | — | — | — | OFFLINE_ONLY | `LIVING_WORLD.md` step 2 planned |
+| Merchant stock, purses, restock (living market) | — | 4.5 tiles | world row `market` (60 s) | — | VERIFIED (logic) | MP-04-01, [MARKET.md](MARKET.md), `unit/market.test.ts`; the travelling merchant's cargo waits on step 7 |
 
 ## 5. Skills (49) — online state
 

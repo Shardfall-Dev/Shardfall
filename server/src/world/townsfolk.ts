@@ -30,7 +30,7 @@
    dry under them), a fisher lands a fish every other cast; with 8 in hand they take the haul to their buyer (the place of their
    'trade' block), sell it and go back to work. A scheduled trade block sells what they carry on arrival. Abeerdoom's porters walk
    their round leg by leg (the ship, customs, the King's Warehouse, the market drop), 4-7 s at each, a crate from the ship to the
-   drop. What they carry is not saved (a restart starts them empty-handed); the towns' stores wait on the living market (MP-04-01).
+   drop. What they carry is not saved (a restart starts them empty-handed); a sale goes into the town's stores, which the living market's shops make goods from (MP-04-01, server/src/world/market.ts).
    MP-04-02e, beds upstairs (src/storeys.js storeyBedFor / storeyVia): Abeerdoom's citizens whose house has an upper floor sleep
    in its bedroom, and the King's Rest's three lodgers in their guest rooms (exported where the bed is, in the floor's pocket in the
    north-east sea; townsfolk.json storeys: each floor's stair foot on the street, its landing and its box). A walk between floors
@@ -42,7 +42,7 @@
    a survey, the campfire and the other one-off acts, a townsperson says the act's line once if anyone is in earshot. The ore runs:
    Mynoc's miners leave their hauls at the mining camp (the town's camp pile), the ore carter loads up to 24 there, weighs them in at
    the weigh house (the town's ore) and takes up to 10 on to the forge yard once every 10 minutes; the cart is drawn behind him while
-   a cart block lasts, heaped while it is loaded (folk { cart }). The piles are the realm's, not saved, as LIFE.stock offline.
+   a cart block lasts, heaped while it is loaded (folk { cart }). The piles are the realm's, saved with the market's stores (MP-04-01); the forge yard's is what Mynoc's metal goods are made from.
    MP-04-02g, Abeerdoom's tending and docking (src/abeerdoom-life.js ablDo): the dockers and haulers at the quays and the mine yard,
    the gardener on Crown Green, the grooms at the mews and the scullion at the castle kitchen move between four spots of their place
    (exported, as a stroll's) every 22-38 s, and take a stroke every 5-8 s while anyone sees them (folk { swing: 1 }, the lunge offline);
@@ -121,6 +121,8 @@ export const FOLK = {
 const ABL_WORK: Record<string, 'docked' | 'tended'> = { dock: 'docked', tend: 'tended', serve: 'tended' };
 /* MP-04-02f: the acts that say their line once on arrival (mypDo: deliver, receive, … wash; handover) */
 const ONCE: Record<string, 1> = { handover: 1, deliver: 1, receive: 1, parts: 1, notice: 1, lead: 1, feed: 1, survey: 1, tend: 1, inspect: 1, unload: 1, campfire: 1, wait: 1, cartwait: 1, wash: 1 };
+/* what a gatherer's haul is (src/townlife.js LIFE_ITEM) */
+const LIFE_ITEM: Record<string, string> = { miner: 'ore', woodcutter: 'pine', fisher: 'fish' };
 /* Mynoc's ore piles (LIFE.stock.mynoc offline): the camp the miners fill, the weigh house's, the forge yard's */
 export interface OrePiles { camp: number; ore: number; forge: number }
 
@@ -189,6 +191,8 @@ export interface FolkHost {
   danger(realmId: string, x: number, y: number, r: number): FolkThreat | null;   // MP-04-02b: the nearest creature in sight that would fight a citizen
   hears(realmId: string, x: number, y: number, r: number): boolean;            // MP-04-02b: a living character within r
   stroke(realmId: string, x: number, y: number, skill: 'mining' | 'lumberjacking', r: number): boolean;   // MP-04-02d: one from a stocked node within r (false: none)
+  piles?(): OrePiles | null;            // MP-04-01: Mynoc's piles, the market's stores for the town (else the realm keeps its own, unsaved)
+  sold?(town: string, item: string, q: number): void;   // MP-04-01: a haul sold into the town's stores (townlife.js lifeSell)
 }
 
 /* the tile search's view of the ground: standable tile centres and free steps, cached per tile (game.js navStatic / navCanStep),
@@ -244,12 +248,13 @@ export class Townsfolk {
   private tick = 0;
   stats = { walks: 0, jumps: 0, searches: 0, cached: 0, failed: 0, gaveUp: 0, doors: 0, walking: 0, frights: 0, sheltering: 0, lines: 0, sat: 0, seated: 0, strokes: 0, hauls: 0, sold: 0, crates: 0, stairs: 0,
     fetches: 0, swings: 0, musters: 0, loads: 0, weighed: 0, forged: 0, docked: 0, tended: 0 };
-  readonly ore: OrePiles = { camp: 0, ore: 0, forge: 0 };   // MP-04-02f: Mynoc's ore piles in this realm (not saved)
+  readonly ore: OrePiles;   // MP-04-02f: Mynoc's ore piles in this realm (MP-04-01: the market's stores for Mynoc, saved with it)
   private seatOcc: Int32Array; private seatBad: Float64Array;   // MP-04-02c: who has each chair (nid, 0 free), and until when nobody tries it
   private lastHour = -1;
 
   constructor(readonly realmId: string, base: COL.World, private data: TownsfolkData, private SIM: SimApi, private host: FolkHost, private walk: number) {
     this.ground = groundOf(base);
+    this.ore = (host.piles && host.piles()) || { camp: 0, ore: 0, forge: 0 };
     this.seatOcc = new Int32Array(data.seats.length); this.seatBad = new Float64Array(data.seats.length);
     const hour = host.hour();
     for (const d of data.people) {
@@ -460,6 +465,7 @@ export class Townsfolk {
     const now = this.host.now();
     if (f.act === 'trade' && f.carry > 0) {
       if (f.d.town === 'mynoc' && /^crew|^miner$/.test(f.d.prof)) this.ore.camp += f.carry;   // MP-04-02f: Mynoc's miners leave the ore at the mining camp (mypStockKey)
+      else if (this.host.sold) this.host.sold(f.d.town, LIFE_ITEM[f.d.prof] || 'ore', f.carry);   // MP-04-01: the town's stores (townlife.js lifeSell), what its shops make goods from
       f.carry = 0; this.stats.sold++; if (f.haul) f.backAt = now + FOLK.sellStay; return;
     }
     if (f.d.town === 'mynoc') this.mynoc(f, now);
