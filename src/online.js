@@ -939,10 +939,12 @@ function owFolkEnter(p, now) {
     life: { prof: p.prof, town: p.town, doing: p.doing, goal: { act: p.act } }, seated: !!p.sit, x: p.x, y: p.y, sect: p.sect || 0, speed: p.speed || 0, hp: p.max ? p.hp : 1, max: p.max || 1, buf: [[now, p.x, p.y, p.sect || 0, p.speed || 0]] };
   if (p.max) e.fights = true;   // MP-04-01c: Tobin and Hale can be struck (their health comes with them)
   if (p.dest) e.dest = p.dest;   // MP-04-01b: the travelling merchant's next market
+  if (p.prof === 'trader') { e.stall = true; e.counter = 'shop'; }   // MP-04-01d: at a market he keeps a shop counter (the server says when it is open)
   if (p.prof === 'carter') { e.life.cart = p.cart || 0; Object.defineProperty(e, 'towing', { get() { const g = this.life && this.life.goal; return g && /^cart/.test(g.act) ? 'orecart' : null; } }); }   // MP-04-02f: the ore cart behind him (src/mynoc.js mynocTow), as offline
   ONW.remotes.set(p.nid, e); ents.push(e);
 }
 function owFolk(p) { const e = ONW.remotes.get(p.nid); if (!e || !e.folk) return; e.life.doing = p.doing; e.life.goal = { act: p.act }; e.seated = !!p.sit;
+  if (e.stall && p.act === 'travel' && P.talkTo === e && ONW.counter) { closePanel(); ONW.counter = null; P.talkTo = null; }   // MP-04-01d: he packs up his stall
   if (p.cart !== undefined) e.life.cart = p.cart; if (p.dest) e.dest = p.dest; if (p.swing) { e.lunge = .001; if ((e.nid + Math.floor(GT)) % 9 === 0 && dist(e, P) < 16) sndAt('swing.hammer', e, { gain: .3 }); }   /* MP-04-02f: the ore cart's load, a recruit's swing at the drill */
   if (typeof p.say === 'string' && p.say) try { say(e, p.say); } catch (er) { } }   // MP-04-02b: a line overhead (a fright, a word at supper, Zzz); MP-04-02c: sit, at an inn's chair (src/npc3d.js draws the pose)
 /* MP-04-03: the town watch online (server/src/world/watch.ts). A guard stands at his post, goes for a grey or red character in his
@@ -965,6 +967,7 @@ function owFolkTalk(e) {
   if (act === 'shelter') { say(e, pick(LIFE_LINES.shelter)); return; }
   /* MP-04-01b: the travelling merchant on the road and Hale, his caravan guard (townlife.js lifeTalk) */
   if (L.prof === 'trader' && act === 'travel') { say(e, 'On the road to ' + (e.dest === 'vespar' ? 'Vespar' : 'Mynoc') + '. Find me at the market there.'); return; }
+  if (e.stall && ONW.economy) return owOpenCounter(e);   // MP-04-01d: at a market, his stall (townlife.js lifeTalk: the shop while he sells)
   if (act === 'escort') { say(e, L.doing === 'walk' ? pick(['Keep moving, friend. Bandits work this road.', 'Eyes on the rocks. That is where they hide.']) : pick(['I keep Tobin alive between the towns.', 'The road between Mynoc and Vespar is not safe. Brigands in the rocks.'])); return; }
   const met = e.metAt && GT - e.metAt < 600; e.metAt = GT;
   say(e, (met ? pick(['Hello again, ', 'Oh, ', 'Good day, ']) + first + '. ' : '') + pick(LIFE_LINES[L.doing] || LIFE_LINES[act] || LIFE_LINES.wander));
@@ -2047,7 +2050,7 @@ function owInteract(survey) {
   if (!ONW || P.ghost) return;
   const sel = P.sel;
   if (!survey && sel && sel.kind === 'corpse' && sel.online) return owOpenRemains(sel);
-  if (!survey && sel && sel.kind === 'npc' && sel.keeper) return owOpenCounter(sel);
+  if (!survey && sel && sel.kind === 'npc' && (sel.keeper || (sel.stall && sel.life && sel.life.goal && sel.life.goal.act !== 'travel'))) return owOpenCounter(sel);   // MP-04-01d: the merchant's stall too
   if (!survey && ONW.chests && owDevice()) return;   // MP-05-09b: a lever or a chest beside you (game.js interactExtra, src/liarskeep.js lkInteract)
   if (!survey && ONW.craft && !(sel && sel.kind === 'node' && owNodeDist(sel) <= owNodeReach(sel))) { const st = nearestStation(['forge', 'anvil', 'bench', 'still', 'fire']); if (st) return openCraft(st.k); }   // MP-05-05: game.js interact
   if (!ONW.gather) return log('Gathering is not online on this server.', '#ffb070');
