@@ -126,6 +126,13 @@ export interface CreatureHost {
   creatureBites?(c: Creature, t: Creature): void;
   creatureSlain?(c: Creature, by: Creature | null): void;
   blowRules?(): { hit(atk: number, def: number): number; mit(v: number, D: Species, rng: () => number): number };
+  /* MP-04-01c (src/ambush.js, src/npcfight.js): the travelling merchant and his caravan guard as quarry (alive, in the world: where
+     they stand), and a creature's blow at one of them (resolved by the world); a raider of Brigand's Rest at rest is walked by the
+     raid (true: its step is spoken for) and is told when it leaves the world (what it carries falls with it) */
+  folkView?(realmId: string, nid: number): PlayerView | null;
+  creatureHitsFolk?(c: Creature, nid: number): void;
+  raidIdle?(c: Creature): boolean;
+  creatureGone?(c: Creature, died: boolean): void;
 }
 
 export type CreatureState = 'idle' | 'stalk' | 'tele' | 'rec' | 'flee' | 'return';
@@ -171,6 +178,16 @@ export interface Creature {
      who comes within AMBUSH_RANGE, and a blow, Detecting Hidden or Unveil brings it out. Saved with the population (the game's flag).
      shout: a word it calls as it comes out ('Ambush!'), shown with it to those who meet it until then (population clock). */
   hidden: boolean; shout?: { text: string; until: number };
+  /* MP-05-08c (server/src/world/bard.ts, game.js m.pacified / m.provoked): until when Peacemaking keeps it calm (it goes for nobody
+     and picks no fight; any harm ends it), and until when Provocation keeps it on the creature it was set against (population clock).
+     Not saved: they last seconds. */
+  pacified?: number; provoked?: number;
+  /* MP-05-08b (game.js npcPack, m.pack2): its pack once someone snooped or robbed it (rolled from its loot table and purse); its body
+     then holds what is left. Saved with it (the creature row's bag). */
+  bag?: { items: any[]; ver: number };
+  /* MP-04-01c (src/ambush.js m.raid): the raid on the merchant it is part of (server/src/world/raids.ts). Not saved here: the raid's
+     own row (living system 'raids') keeps the party and what it carries. */
+  raid: unknown;
 }
 /* the population's row in game.world_state (key 'population', version 1) */
 export interface PopulationSave { v: 1; world: string; rows: unknown[][]; timers: Record<string, number>; rng: number; camps?: Record<string, CampSave> }
@@ -335,7 +352,7 @@ export class Population {
       s: { x, y, sect }, home: { x: hx, y: hy }, hp: d.hp, max: d.hp, speed: 0, changed: true, cell: -1, slot: -1,
       state: 'idle', act: 'idle', target: 0, threat: 0, fleeUntil: 0, fleeT0: 0, preyTired: 0, wx: hx, wy: hy, wt: 0, wStuck: 0, thinkAt: 0, leader, seenAt: -99, why: '',
       st: 0, lastHurt: -99, ward: d.ward || 0, fleeDone: false, dead: false, mode: 'melee', aim: { x, y }, wardAt: 0, r2At: 0, liveTick: -1, lone: 0,
-      fedAt: this.t - this.prng() * (d.sated || 300), wildThinks: 0, inView: this.ticks, trip: undefined, anchor: null, feed: undefined, settledAt: undefined, hidden: false, shout: undefined };   // ecology.js spawnTick: some come into the world hungry; a newcomer counts as in sight until the next look round
+      fedAt: this.t - this.prng() * (d.sated || 300), wildThinks: 0, inView: this.ticks, trip: undefined, anchor: null, feed: undefined, settledAt: undefined, hidden: false, shout: undefined, raid: undefined };   // ecology.js spawnTick: some come into the world hungry; a newcomer counts as in sight until the next look round
     this.creatures.add(c); this.byNid.set(c.nid, c); this.host.place(c); s.n++; return c;
   }
   /* one spawn at a spawner: a creature, or its pack behind a leader, up to the cap. Returns how many came. */
@@ -387,6 +404,7 @@ export class Population {
   /* boot: fill every spawner (the game's boot fill), a few passes so packs and crowded spawners settle */
   fill() { for (let k = 0; k < 4; k++) this.spawnTick(true); }
   private remove(c: Creature, died = false) {
+    if (c.sp.camp && this.host.creatureGone) this.host.creatureGone(c, died);   // MP-04-01c: a raider's haul falls with it (a camp creature: it may carry after the raid is over)
     this.creatures.delete(c); this.byNid.delete(c.nid); c.sp.n--; this.campLeft(c.sp, died); this.host.unplace(c); this.host.releaseId(this.realmId, c.id);
     const tr = c.trip; if (tr) { if (tr.leader === c) this.endTrip(tr, died ? 'fallen' : 'gone'); else { tr.was.delete(c); c.trip = undefined; } }   // a patrol leader killed on the road ends the patrol (ecology.js ecoDied)
     for (const o of this.creatures) { if (o.leader === c) o.leader = null; if (o.trip) { const w = o.trip.was; if (w.get(o) === c) w.set(o, null); } }
@@ -426,7 +444,7 @@ export class Population {
       else if (c.held && c.held > this.t && c.state !== 'tele' && c.state !== 'rec') c.act = 'held';   // game.js aiMon: a creature being tamed holds still
       else if (c.lured && this.lureAct(c)) { /* MP-05-07b: herded, it walks where it was sent */ }
       else {
-        if (c.hidden && this.ambush(c)) { /* MP-04-04c: it sprang out of hiding and winds its blow up at once */ }
+        if (c.hidden && !this.calm(c) && this.ambush(c)) { /* MP-04-04c: it sprang out of hiding and winds its blow up at once */ }
         else if (this.t >= c.thinkAt) { c.thinkAt = this.t + THINK_TICKS * STEP + (c.nid % 10) * .01; this.think(c, period, dark); this.stats.thinks++; }
         this.act(c, period);
       }
@@ -464,6 +482,8 @@ export class Population {
     const rng = this.SIM.senseRange(sense, ctx); const reach = Math.max(rng.sight, rng.hear, d.flight || 0) + .5;
     const enemy = this.enemyOfPlayers(d); let fleeFrom: PlayerView | null = null, fleeD = Infinity, chase: PlayerView | null = null, chaseD = Infinity;
     if (c.state === 'tele' || c.state === 'rec') return;   // an attack in progress runs its course
+    if (this.calm(c)) return;   // MP-05-08c (game.js aiMon seeP): calmed by a song, it sees nobody to go for and picks no fight
+    if (this.setOn(c)) return;   // MP-05-08c (game.js aiMon): provoked, it keeps to the creature it was set against
     this.host.playersNear(this.realmId, c.s.x, c.s.y, reach, p => {
       if (p.ghost || p.hidden) return; const dd = Math.hypot(p.s.x - c.s.x, p.s.y - c.s.y);   // MP-05-08a: game.js ecoSeesPlayer, Hiding
       const sensed = this.SIM.detect(sense, ctx, dd, { los: dd <= rng.sight && this.los(c.s.x, c.s.y, p.s.x, p.s.y), moving: p.speed > 1.2, noisy: false, hidden: false });
@@ -472,6 +492,7 @@ export class Population {
       if (enemy && !this.prot(p.s.x, p.s.y) && !(d.temper === 'territorial' && dd > d.aggro * (act === 'sleep' ? .5 : 1)) && dd < chaseD && !this.held(c, p)) { chase = p; chaseD = dd; }
     });
     if (fleeFrom) { const p = fleeFrom as PlayerView; if (c.state !== 'flee') { c.fleeT0 = this.t; c.fleeUntil = this.t + 5 + this.rng() * 3; } c.state = 'flee'; c.threat = p.nid; c.target = 0; c.why = 'startled by a player'; this.callPack(c, null); return; }
+    if (chase && c.raid && c.state === 'stalk' && this.host.folkView && this.host.folkView(this.realmId, c.target)) chase = null;   // MP-04-01c (ambThinkOpts): striking, a raider keeps to the merchant
     if (chase && (c.state === 'idle' || c.state === 'return' || c.state === 'stalk')) { const p = chase as PlayerView; if (c.state !== 'stalk' && c.trip) c.anchor = { x: c.s.x, y: c.s.y }; c.state = 'stalk'; c.target = p.nid; c.why = d.temper === 'territorial' ? 'defends its ground' : 'enemy in sight'; this.callPack(c, p); return; }
     if (this.seen(c) && (c.state !== 'idle' || (++c.wildThinks & 1))) this.thinkWild(c, sense, ctx, rng, reach, act);   // at rest, it looks over the creatures about every other look (~0.9 s)
   }
@@ -504,7 +525,7 @@ export class Population {
   /* a wild creature that is a fair quarry for another (not a pet, a summon or a practice drill, alive, in the world) */
   wild(nid: number): Creature | null { const o = this.byNid.get(nid); return o && !o.dead && !o.pet && !o.practice ? o : null; }
   /* whoever a creature is after or running from: a character (or a pet, as the host gives it), or a wild creature */
-  private quarry(nid: number): PlayerView | null { const p = this.host.playerByNid(nid); if (p) return p; const o = this.wild(nid); return o ? o as unknown as PlayerView : null; }
+  private quarry(nid: number): PlayerView | null { const p = this.host.playerByNid(nid); if (p) return p; const o = this.wild(nid); if (o) return o as unknown as PlayerView; return this.host.folkView ? this.host.folkView(this.realmId, nid) : null; }   // MP-04-01c: Tobin or Hale
   /* may a creature on a trip hunt? only a pack at its hunting ground or within 30 m of it (patrols.js patMayHunt) */
   private mayHunt(c: Creature) {
     const tr = c.trip; if (!tr) return true; const L = tr.leader; if (!tr.ground) return false;
@@ -555,9 +576,13 @@ export class Population {
   }
 
   private act(c: Creature, period: string) {
+    if (c.provoked && this.t > c.provoked) {   // MP-05-08c (game.js aiMon): the song wears off, both at once (even mid-blow); a creature it would not fight anyway is let be
+      c.provoked = 0; const o = this.wild(c.target); if (o && !this.enemy(c, o)) { c.state = 'return'; c.target = 0; c.why = 'the song wore off'; }
+    }
     const d = c.d, base = c.anchor || c.home, homeD = Math.hypot(c.s.x - base.x, c.s.y - base.y);   // MP-04-04b: out on a trip, measured from where it took up the fight
     switch (c.state) {
       case 'stalk': {
+        if (this.calm(c)) { c.state = 'idle'; c.target = 0; c.why = 'calmed'; break; }   // MP-05-08c (game.js aiMon 'chase')
         const p = this.quarry(c.target), wild = this.wild(c.target);
         const pursuit = d.pur || d.leash;
         if (!p || p.ghost || p.hidden || homeD > pursuit || this.prot(p.s.x, p.s.y)) { c.state = 'return'; c.target = 0; c.why = !p || p.hidden ? 'lost its quarry' : p.ghost ? 'its quarry died' : homeD > pursuit ? 'too far from home' : 'its quarry reached safe ground'; break; }
@@ -567,13 +592,14 @@ export class Population {
           c.wardAt = this.t + d.wardEvery; c.ward = d.ward; this.host.event(this.realmId, c.s.x, c.s.y, { k: 'ward', a: c.nid, ward: c.ward });
         }
         if (d.ranged && d.keep && dd < d.keep - .5) { this.stepTo(c, p.s.x, p.s.y, d.speed, true); c.act = 'keeping its distance'; break; }
-        const r2 = wild ? undefined : d.ranged2;   // a boss's bolt and slam are for characters; against a creature, its blow
+        const folk = !wild && !this.host.playerByNid(p.nid);   // MP-04-01c: the merchant or his guard: a blow, as at a creature
+        const r2 = wild || folk ? undefined : d.ranged2;   // a boss's bolt and slam are for characters; against a creature, its blow
         if (r2 && dd > reach + .5 && dd <= r2.range && this.t > c.r2At) {   // aiMon: out of reach but within range, a boss winds up its bolt
           c.state = 'tele'; c.st = this.t; c.mode = 'r2'; c.aim = { x: p.s.x, y: p.s.y }; this.face(c, p.s.x, p.s.y); c.act = 'winding up a bolt';
           this.host.event(this.realmId, c.s.x, c.s.y, { k: 'tele', a: c.nid, t: p.nid, dur: r2.tele, mode: 'r2' }); break;
         }
         if (dd <= reach * .92) {   // aiMon: in reach and in sight, the wind-up starts (a boss with an area blow slams the ground)
-          c.state = 'tele'; c.st = this.t; c.mode = d.aoe && !wild ? 'aoe' : 'melee'; c.aim = { x: p.s.x, y: p.s.y }; this.face(c, p.s.x, p.s.y); c.act = 'winding up';
+          c.state = 'tele'; c.st = this.t; c.mode = d.aoe && !wild && !folk ? 'aoe' : 'melee'; c.aim = { x: p.s.x, y: p.s.y }; this.face(c, p.s.x, p.s.y); c.act = 'winding up';
           this.host.event(this.realmId, c.s.x, c.s.y, c.mode === 'aoe' ? { k: 'tele', a: c.nid, t: p.nid, dur: d.tele || .6, mode: 'aoe', r: d.aoe } : { k: 'tele', a: c.nid, t: p.nid, dur: d.tele || .6 }); break;
         }
         this.stepTo(c, p.s.x, p.s.y, d.speed); c.act = 'chasing'; break;
@@ -600,7 +626,9 @@ export class Population {
           // the blow lands only on a target still alive, in reach (with the game's small grace) and in sight: a sidestep beats it
           if (p && !p.ghost && !p.hidden && Math.hypot(p.s.x - c.s.x, p.s.y - c.s.y) <= (d.reach || 1.2) + .35 && this.los(c.s.x, c.s.y, p.s.x, p.s.y)) {
             this.stats.strikes++; const o = this.wild(p.nid);
-            if (o) { if (this.host.creatureBites) this.host.creatureBites(c, o); } else this.host.creatureStrikes(c, p.nid);   // MP-04-04b: a creature's blow at another
+            if (o) { if (this.host.creatureBites) this.host.creatureBites(c, o); }   // MP-04-04b: a creature's blow at another
+            else if (this.host.creatureHitsFolk && !this.host.playerByNid(p.nid) && this.host.folkView && this.host.folkView(this.realmId, p.nid)) this.host.creatureHitsFolk(c, p.nid);   // MP-04-01c: at the merchant or his guard
+            else this.host.creatureStrikes(c, p.nid);
           }
           else this.host.event(this.realmId, c.s.x, c.s.y, { k: 'whiff', a: c.nid, t: c.target });
         }
@@ -632,7 +660,7 @@ export class Population {
         if (Math.hypot(c.s.x - x0, c.s.y - y0) < .002) { c.wStuck += STEP * this.mul; if (c.wStuck > 4) { if (c.anchor) c.anchor = { x: c.s.x, y: c.s.y }; else c.home = { x: c.s.x, y: c.s.y }; c.wStuck = 0; } }   // cannot get there from here: this will do
         c.act = 'returning'; break;
       }
-      default: this.idle(c, period);
+      default: if (!(c.raid && this.host.raidIdle && this.host.raidIdle(c))) this.idle(c, period);   // MP-04-01c: a raider at rest goes where the raid sends it
     }
   }
   /* ecoIdle: follow the leader, sleep, or roam the territory by activity hours */
@@ -667,7 +695,7 @@ export class Population {
   private campTick(period: string) {
     const night = isNight(period), byCamp = new Map<string, Creature[]>();
     for (const c of this.creatures) {
-      const cp = c.sp.cp; if (!cp || c.pet || c.practice || c.dead || c.trip || c.lured || c.state !== 'idle' || (c.held && c.held > this.t)) continue;
+      const cp = c.sp.cp; if (!cp || c.pet || c.practice || c.dead || c.trip || c.lured || c.state !== 'idle' || (c.held && c.held > this.t) || this.calm(c)) continue;
       let l = byCamp.get(cp.id); if (!l) byCamp.set(cp.id, l = []); l.push(c);
     }
     for (const [id, cp] of this.camps) {
@@ -729,6 +757,12 @@ export class Population {
     for (const o of tr.was.keys()) if (o.trip === tr && this.creatures.has(o) && o.hidden !== on) { if (on) this.conceal(o); else this.reveal(o); }
   }
   /* ---------- MP-04-04c: hidden creatures (game.js m.hidden, aiMon's ambush) ---------- */
+  /* MP-05-08b (game.js snoopUse / TASKS.steal): a character caught at its pack. It comes out of hiding and goes for the character, who
+     may be a Greenhand (a theft wakes it, as a blow does: held() lets it) */
+  provoked(c: Creature, nid: number, why: string) {
+    if (c.dead || c.pet) return; (c.ghStruck || (c.ghStruck = new Map())).set(nid, this.t); this.reveal(c);
+    c.state = 'stalk'; c.target = nid; c.why = why; c.seenAt = this.t;
+  }
   conceal(c: Creature) { if (c.hidden || c.dead || c.pet) return; c.hidden = true; c.shout = undefined; this.stats.hid++; }
   /* out of hiding: everyone in view is shown it at the next tick. Returns whether it was hidden. */
   reveal(c: Creature) { if (!c.hidden) return false; c.hidden = false; this.stats.unhid++; return true; }
@@ -917,6 +951,7 @@ export class Population {
     c.lastHurt = this.t; c.seenAt = this.t;
     if (from && from.nid) { const st = c.ghStruck || (c.ghStruck = new Map()); st.set(from.nid, this.t); const o = (from as unknown as Creature).pet && this.host.petOwner ? this.host.petOwner(from as unknown as Creature) : null; if (o) st.set(o.nid, this.t); }   // the Greenhand's self-defence (held)
     this.reveal(c);   // MP-04-04c (game.js damageMon, provoke): any blow or spell, even one that does nothing, brings it out
+    c.pacified = 0;   // MP-05-08c (game.js damageMon): any harm ends Peacemaking
     c.hp -= dmg;
     if (c.hp <= 0) { c.hp = 0; c.dead = true; this.stats.killed++; this.remove(c, true); return true; }   // dies once; the spawner refills at its pace
     const d = c.d;
@@ -926,11 +961,17 @@ export class Population {
       if (c.state !== 'flee') { c.fleeT0 = this.t; c.fleeUntil = this.t + 5 + this.rng() * 3; }
       c.state = 'flee'; c.threat = from.nid; c.target = 0; c.why = d.temper === 'timid' ? 'hurt and frightened' : 'badly wounded (' + Math.round(c.hp / c.max * 100) + '%)'; return false;
     }
+    if (this.setOn(c)) return false;   // MP-05-08c (game.js damageMon): a provoked creature keeps to its foe until the song wears off
     if (c.state !== 'tele' && c.state !== 'rec') { if (c.trip && c.state !== 'stalk') c.anchor = { x: c.s.x, y: c.s.y }; c.state = 'stalk'; c.target = from.nid; c.why = 'attacked'; this.callPack(c, from); }
     else if (!c.target) c.target = from.nid;
     return false;
   }
   rand() { return this.rng(); }
+  /* MP-04-01c (server/src/world/raids.ts): a raider walked by the raid near someone (its species' step, sliding round what is in the
+     way), set down out of everyone's sight, and whether it was stepped this tick or the last (someone is near) */
+  walk(c: Creature, x: number, y: number, spd: number) { this.stepTo(c, x, y, spd); }
+  setDown(c: Creature, x: number, y: number) { return this.put(c, x, y); }
+  live(c: Creature) { return this.ticks - c.liveTick <= 1; }
 
   /* ---------- MP-05-07: pets (server/src/world/pets.ts) ---------- */
   /* a tamed creature leaves the wild (TASKS.tame): its spawner gets the vacancy, its pack lets it go, whoever fought it gives up;
@@ -968,6 +1009,33 @@ export class Population {
   herd(c: Creature, x: number, y: number, walk: number) {
     c.lured = { x, y, t0: this.t, until: this.t + walk }; c.target = 0; c.threat = 0; c.state = 'idle'; c.why = 'herded';
   }
+  /* ---------- MP-05-08c: the bard's songs (server/src/world/bard.ts) ---------- */
+  /* calmed by Peacemaking (game.js m.pacified > GT) */
+  calm(c: Creature) { return !!c.pacified && c.pacified > this.t; }
+  /* set on a creature by Provocation and still after it (game.js m.provoked) */
+  setOn(c: Creature) { return !!c.provoked && c.provoked > this.t && (c.state === 'stalk' || c.state === 'tele' || c.state === 'rec') && !!this.wild(c.target); }
+  /* peaceUse: calmed for `secs`; it drops its quarry and its provocation and stands where it is (unless it is running) */
+  pacify(c: Creature, secs: number) {
+    c.pacified = this.t + secs; c.provoked = 0; c.target = 0;
+    if (c.state !== 'flee') { c.state = 'idle'; c.act = 'calmed'; c.why = 'calmed by music'; }
+  }
+  /* enticeUse: drawn to the bard's spot (game.js m.lured, as Herding) */
+  entice(c: Creature, x: number, y: number, secs: number) { this.herd(c, x, y, secs); c.why = 'drawn by music'; c.pacified = 0; c.provoked = 0; }
+  /* provokeUse: a and b set on each other for `secs` */
+  provoke(a: Creature, b: Creature, secs: number) {
+    for (const [c, o] of [[a, b], [b, a]] as const) {
+      if (c.state !== 'stalk' && c.trip) c.anchor = { x: c.s.x, y: c.s.y };
+      c.lured = undefined; c.pacified = 0; c.provoked = this.t + secs; c.target = o.nid; c.threat = 0; c.why = 'provoked against ' + o.d.n;
+      if (c.state !== 'tele' && c.state !== 'rec') c.state = 'stalk';
+    }
+  }
+  /* a failed song: it goes for the bard (game.js provokeUse / enticeUse failure) */
+  rile(c: Creature, nid: number) {
+    c.pacified = 0; c.provoked = 0; c.lured = undefined; c.target = nid; c.why = 'angered by music';
+    if (c.state !== 'tele' && c.state !== 'rec') { if (c.trip && c.state !== 'stalk') c.anchor = { x: c.s.x, y: c.s.y }; c.state = 'stalk'; }
+  }
+  /* would it go for a character on sight (game.js ecoEnemy(m, P))? */
+  playerFoe(c: Creature) { return this.enemyOfPlayers(c.d); }
   /* aiMon's lure: hurt since it was sent or out of time, it is itself again; else it walks there (at 0.7 of its pace) and lingers
      up to 5 s once arrived. true while it is herded. */
   private lureAct(c: Creature): boolean {
@@ -1038,7 +1106,7 @@ export class Population {
     const lead = (c: Creature) => { const l = c.trip ? c.trip.was.get(c) || null : c.leader; return l && this.creatures.has(l) ? l : null; };   // MP-04-04b: out on a trip, its own pack
     for (const c of this.creatures) { const l = lead(c); if (!c.pet && !c.practice && l && !packNo.has(l)) packNo.set(l, ++n); }
     const list = [...this.creatures].filter(c => !c.pet && !c.practice).map(c => ({ id: c.id, type: c.type, sp: c.sp.key, x: c.s.x, y: c.s.y, hp: c.hp, hx: c.home.x, hy: c.home.y,
-      pack: packNo.get(lead(c) || c) || 0, lead: packNo.has(c), hidden: c.hidden }));   // MP-04-04c: the save keeps who lies hidden (the game's flag)
+      pack: packNo.get(lead(c) || c) || 0, lead: packNo.has(c), hidden: c.hidden, bag: c.bag ? c.bag.items : undefined }));   // MP-04-04c: the save keeps who lies hidden (the game's flag); MP-05-08b: and a rolled pack (SF-QA-024's bag)
     const timers: Record<string, number> = {};
     for (const s of this.spawners) { const left = Math.ceil(s.next - this.t); if (left > 0) timers[s.key] = left; }
     const camps: Record<string, CampSave> = {};
@@ -1083,6 +1151,7 @@ export class Population {
       let h = 0; for (let i = 0; i < r.id.length; i++) h = (h * 31 + r.id.charCodeAt(i)) >>> 0;
       const c = this.born(s, x, y, h % 8, r.hx, r.hy, null, r.id);
       c.hidden = !!r.hidden;   // MP-04-04c
+      if (Array.isArray(r.bag)) c.bag = { items: r.bag.filter((it: any) => it && typeof it.id === 'string' && typeof it.sid === 'string'), ver: 0 };   // MP-05-08b: what is left in a rolled pack, never refilled
       c.hp = Math.min(c.max, r.hp); if (c.hp < c.max || Math.hypot(x - r.hx, y - r.hy) > FAR_FROM_HOME) c.state = 'return';   // a hurt creature walks home and heals there, as after any fight; one saved out on a trip walks home (ecoRestore)
       if (s.cp) { s.cp.alive++; s.cp.ever = true; }   // counted back in, not a replenishment (ecology.js ecoRestore)
       if (r.pack) { if (r.lead) leaders.set(r.pack, c); else followers.push([c, r.pack]); }

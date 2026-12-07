@@ -35,6 +35,14 @@ export interface SimApi {
   mktEssential(id: string, isReagent: boolean): boolean;
   /* MP-04-01b: what the travelling merchant loads for a leg (src/world.js SIM.traderCargo), used by server/src/world/merchant.ts */
   traderCargo(stock: string[], prices: Record<string, number>, rnd: () => number, value?: number): { id: string; qty: number }[];
+  /* MP-04-01c: the raids on the merchant and NPC deaths (src/world.js), used by server/src/world/raids.ts and merchant.ts */
+  AMB_CFG: { gap: [number, number]; first: [number, number]; size: number; minSize: number; shock: number; sight: number; wait: number; reach: number; drop: number; clear: number; escortR: number; escortWait: number; help: number; recover: number; hurt: number };
+  raidReady(s: { now: number; at: number | null; members: number; cargo: number; leaving: boolean; escortNear: boolean; cleared: boolean }, cfg?: unknown): { go: boolean; why: string };
+  raidWithdraw(s: { phase: string; start: number; alive: number; fit: number; waited?: number; merchantDist?: number; merchantSafe?: boolean; plunder?: number; carrying?: boolean }, cfg?: unknown): string | null;
+  cargoDrop(hpF: number, cargo: number, raiders: number, cfg?: unknown): boolean;
+  shareLoot<T>(items: T[], n: number, price?: (it: T) => number): T[][];
+  NPCD_CFG: { back: number; unseen: number };
+  npcdPurse(prof: string | undefined, own: number | undefined, rnd: number, cfg?: unknown): number;
   /* Server Living World: stable actor ids and the offline save's creature rows (src/world.js) */
   newIds(saved?: { next: number }): SimIds;
   packCreatures(list: SimCreatureRow[]): unknown[][];
@@ -63,5 +71,5 @@ export interface SimSearchOpts { sx: number; sy: number; gx: number; gy: number;
 export interface SimSearch { status: 'running' | 'found' | 'failed'; path: number[][] | null; expanded: number; reason: string | null; step(budget: number): 'running' | 'found' | 'failed' }
 export interface SimRng { (): number; state(): number; setState(s: number): void }
 export interface SimIds { named(prefix: string, name: string): string; seq(prefix: string): string; claim(id: string): boolean; release(id: string): void; has(id: string): boolean; save(): { next: number }; readonly size: number }
-export interface SimCreatureRow { id: string; type: string; sp: string; x: number; y: number; hp: number; hx: number; hy: number; pack?: number; lead?: boolean; hidden?: boolean; purse?: number; fedAgo?: number }
+export interface SimCreatureRow { id: string; type: string; sp: string; x: number; y: number; hp: number; hx: number; hy: number; pack?: number; lead?: boolean; hidden?: boolean; purse?: number; fedAgo?: number; bag?: any[] }   // bag: a rolled pack (SF-QA-024; online MP-05-08b)
 export declare function loadSim(srcDir?: string): SimApi;

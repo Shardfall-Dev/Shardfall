@@ -85,21 +85,24 @@ export function allItems(ch: any) { const a: any[] = [...ch.pack.items, ...ch.ba
 export const findSid = (items: any[], sid: string) => items.find(it => it.sid === sid) || null;
 
 /* a creature's loot (game.js killMon + lootItem): each entry of its loot table in its range, gear with a wear state, its purse */
-export function rollLoot(SF: any, d: { loot?: Record<string, number[]>; purse?: number[]; boss?: boolean; rare?: [string, number][] }, rng: () => number) {
-  const items: any[] = [], rnd = (a: number, b: number) => a + Math.floor(rng() * (b - a + 1));
-  const lootItem = (id: string, q: number, pct: number) => {
-    if (SF.EQ.isGear(id)) { const it = SF.EQ.make(id, { origin: 'loot' }); if (it.omax) it.cond = Math.max(1, Math.round(it.omax * pct / 100)); return it; }
-    return SF.newItem(id, q, SF.WEARABLE(id) ? { cond: pct, maxc: 100 } : null);
-  };
-  for (const k of Object.keys(d.loot || {})) { if (!SF.ITEMS[k]) continue; const [a, b] = d.loot![k]; const q = rnd(a, b); if (q > 0) items.push(lootItem(k, q, 100)); }
+export function lootItem(SF: any, id: string, q: number, pct: number) {
+  if (SF.EQ.isGear(id)) { const it = SF.EQ.make(id, { origin: 'loot' }); if (it.omax) it.cond = Math.max(1, Math.round(it.omax * pct / 100)); return it; }
+  return SF.newItem(id, q, SF.WEARABLE(id) ? { cond: pct, maxc: 100 } : null);
+}
+/* pack (MP-05-08b, theft.ts): a creature whose pack was rolled (snooped or robbed) leaves what is left in it instead of its loot table
+   and purse (game.js killMon: m.pack2); its rare drops are rolled as ever */
+export function rollLoot(SF: any, d: { loot?: Record<string, number[]>; purse?: number[]; boss?: boolean; rare?: [string, number][] }, rng: () => number, pack?: any[]) {
+  const items: any[] = pack ? pack.slice() : [], rnd = (a: number, b: number) => a + Math.floor(rng() * (b - a + 1));
+  const lootItem_ = (id: string, q: number, pct: number) => lootItem(SF, id, q, pct);
+  if (!pack) for (const k of Object.keys(d.loot || {})) { if (!SF.ITEMS[k]) continue; const [a, b] = d.loot![k]; const q = rnd(a, b); if (q > 0) items.push(lootItem_(k, q, 100)); }
   /* rare drops (game.js killMon + magicLoot, MP-05-09): each by its chance, worn 60-100 %; a boss's always carries a hidden magic
      property up to level 5, another creature's one time in three up to level 3, named by Item Identification */
   for (const [k, ch] of d.rare || []) {
-    if (!SF.ITEMS[k] || !(rng() < ch)) continue; const it = lootItem(k, 1, rnd(60, 100));
+    if (!SF.ITEMS[k] || !(rng() < ch)) continue; const it = lootItem_(k, 1, rnd(60, 100));
     if (rng() < (d.boss ? 1 : .35)) { const m = SF.SK.rollMagic(k, d.boss ? 5 : 3, rng); if (m) { it.magic = m; it.unid = true; } }
     items.push(it);
   }
-  if (d.purse) { const q = rnd(d.purse[0], d.purse[1]); if (q > 0) items.push(SF.newItem('gold', q)); }
+  if (d.purse && !pack) { const q = rnd(d.purse[0], d.purse[1]); if (q > 0) items.push(SF.newItem('gold', q)); }
   return items;
 }
 
