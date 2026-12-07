@@ -16,7 +16,7 @@ The world is the server's and runs with nobody in it. Design, the ten rules and 
 | Health | `/api/ready` reports `living`: realms, epoch, seconds away, systems, saves, bytes, pulse cost, restore errors, `fenced` |
 | Tests | 11 unit tests (`tests/server/unit/living.test.ts`), one end-to-end on PostgreSQL with no client at all (`tests/server/living.test.ts`) |
 | Ground | Piles, creature remains and characters' bodies come back after a restart (crash or clean) under the same ids with the same items; a drop, take or death writes the ground with the character's items in one fenced transaction; decay timers resume (a body gets at least 5 minutes); decay with items is logged as a sink; a boot check removes any ground copy of an item a character holds (MP-02-02) |
-| Market | Every shop's shelf, prices that follow it and restock from the towns' stores, saved as the row `market` (MP-04-01, [MARKET.md](MARKET.md)); the travelling merchant walks Mynoc–Vespar and unloads there, row `merchant` (MP-04-01b, [MERCHANT.md](MERCHANT.md)) |
+| Market | Every shop's shelf, prices that follow it and restock from the towns' stores, saved as the row `market` (MP-04-01, [MARKET.md](MARKET.md)); the travelling merchant walks Mynoc–Vespar and unloads there, row `merchant` (MP-04-01b, [MERCHANT.md](MERCHANT.md)); Brigand's Rest raids him, row `raids` (MP-04-01c) |
 | Not yet | Townsfolk, guards and law, camps, adventurers, expeditions (steps 2 to 7), and an always-on host (step 8, the owner's decision) |
 
 ---
