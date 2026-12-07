@@ -133,6 +133,20 @@ test('a character strikes Tobin: a crime, Hale fights back, the kill is a murder
   assert.ok(m.tobinUp); assert.equal(m.st.town, 'mynoc'); assert.equal(m.fighterOf(m.tobin)!.hp, m.fighterOf(m.tobin)!.max);
 });
 
+test('spells and pets are not for Tobin or Hale (as offline: magic.js isLiving and petCommand take creatures and people, never townsfolk)', () => {
+  const { w, m } = world(10);
+  steps(w, FOLK.thinkTicks + 1);
+  const a = join(w, m.tobin.s.x + .8, m.tobin.s.y + .3); steps(w, 2);
+  for (const nid of [m.tobin.nid, m.hale!.nid]) {
+    a.mg.held = { id: 'magery.12', scroll: false, until: w.now + 30 } as any; a.mg.readyAt = 0;
+    assert.match(String(w.cast('Wren', { op: 'release', nid })), /needs a living target/, 'a harmful spell is refused');
+    assert.ok(a.mg.held, 'and stays held');
+    (w as any).livePets = () => [{ nid: 99999, s: a.s, pet: {} }];   // a pet of hers (only its presence matters here)
+    assert.match(String((w as any).petCommand(a, 'attack', undefined, nid)), /Select a creature or someone/, 'pets are not sent at him');
+  }
+  assert.equal((w as any).notoOf(a), 'innocent', 'nothing was done: no crime');
+});
+
 test('a raider struck badly hurt makes him drop the cart; he walks back for what is left once they are gone', () => {
   const { w, m } = world(10);
   steps(w, FOLK.thinkTicks + 1); m.st.d = 150; steps(w, 2);
