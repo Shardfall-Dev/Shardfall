@@ -54,7 +54,7 @@ import path = require('node:path');
 import COL = require('../../../shared/collision');
 import MV = require('../../../shared/movement');
 import type { SimApi, SimSearch } from '../../../shared/game-rules-adapter';
-import { Merchant, checkTrader, type TraderData, type Cargo } from './merchant';   // MP-04-01b
+import { Merchant, checkTrader, type TraderData, type Cargo, type MerchantHost } from './merchant';   // MP-04-01b
 
 export type Spot = [number, number];
 /* [from, to, act, spots]: one block of the day (src/townlife.js LIFE_SCHED), with where the game sends this person for it */
@@ -207,6 +207,7 @@ export interface FolkHost {
   prices?(): Record<string, number>;
   validItem?(id: string): boolean;
   rng?(): number;
+  fight?: Partial<MerchantHost>;   // MP-04-01c: blows, deaths, the abandoned cargo and the raids (world.ts)
 }
 
 /* the tile search's view of the ground: standable tile centres and free steps, cached per tile (game.js navStatic / navCanStep),
@@ -281,7 +282,7 @@ export class Townsfolk {
     }
     if (data.trader && host.prices) {
       const H = host, m = new Merchant(realmId, data.trader, SIM, { now: H.now, hour: H.hour, hourSeconds: H.hourSeconds, world: H.world, nextNid: H.nextNid, place: H.place, told: (f, say) => H.told(f, say),
-        danger: H.danger, hears: H.hears, deliver: H.deliver, prices: H.prices!, validItem: H.validItem || (() => true) }, walk / FOLK.pace, H.rng || (() => .5));
+        danger: H.danger, hears: H.hears, deliver: H.deliver, prices: H.prices!, validItem: H.validItem || (() => true), seen: H.seen, ...(H.fight || {}) }, walk / FOLK.pace, H.rng || (() => .5));
       this.merchant = m; for (const f of m.bodies) { this.byNid.set(f.nid, f); host.place(f); }
     }
   }
@@ -602,6 +603,8 @@ export class Townsfolk {
   }
   payload(f: Folk) {
     const d = f.d;
-    return { kind: 'folk', nid: f.nid, x: r2(f.s.x), y: r2(f.s.y), sect: f.s.sect, speed: r2(f.speed), id: d.id, name: d.name, role: d.role, prof: d.prof, town: d.town, hx: d.home[0], hy: d.home[1], act: f.act, doing: f.doing, ...(f.seated ? { sit: 1 } : {}), ...(d.prof === 'carter' ? { cart: f.carry } : {}), ...(d.prof === 'trader' && this.merchant && this.merchant.st.dest ? { dest: this.merchant.st.dest } : {}) };
+    return { kind: 'folk', nid: f.nid, x: r2(f.s.x), y: r2(f.s.y), sect: f.s.sect, speed: r2(f.speed), id: d.id, name: d.name, role: d.role, prof: d.prof, town: d.town, hx: d.home[0], hy: d.home[1], act: f.act, doing: f.doing, ...(f.seated ? { sit: 1 } : {}), ...(d.prof === 'carter' ? { cart: f.carry } : {}), ...(d.prof === 'trader' && this.merchant && this.merchant.st.dest ? { dest: this.merchant.st.dest } : {}), ...this.fightPayload(f) };
   }
+  /* MP-04-01c: Tobin's and Hale's health, so a page can show it (and strike them) */
+  private fightPayload(f: Folk) { const fr = this.merchant && this.merchant.combatant(f.nid); return fr ? { hp: Math.ceil(fr.hp), max: fr.max } : {}; }
 }

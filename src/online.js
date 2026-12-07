@@ -485,8 +485,28 @@ function onTraderSource() {
       roads[a + '>' + b] = road.map(([x, y]) => [r2(x), r2(y)]);
     }
     return { id: t.actorId, name: t.name, role: t.role, prof: 'trader', town: L.route[0], route: L.route.slice(), markets, beside, roads,
-      shop: (SHOPS.trader || []).slice(), escort: h ? { id: h.actorId, name: h.name, role: h.role } : null };
+      shop: (SHOPS.trader || []).slice(), escort: h ? { id: h.actorId, name: h.name, role: h.role } : null, raid: onRaidSource() };
   } finally { for (const [e, g] of saved) if (e.life) e.life.goal = g; }
+}
+/* MP-04-01c (Living World step 7, src/ambush.js): the raids on the merchant for the server, exported with him (townsfolk.json
+   trader.raid): the camp that raids (Brigand's Rest, AMB_CAMP), the ambush point on his road (ambSpot: SIM.ambushSpot over the cart
+   road, snapped to walkable ground, as offline) and the way down from the camp to it, worked out once with the game's own search
+   (navTo's passable ground with avoidProt, as ambWalk asks for) and string-pulled over standable ground as the road is. The raiders
+   walk that way out and back. Null without the camp or a way down. */
+function onRaidSource() {
+  const c = typeof ambCamp === 'function' ? ambCamp() : null, sp = c && ambSpot(); if (!c || !sp) return null;
+  const r2 = v => Math.round(v * 100) / 100, o = { doors: false, avoidProt: true }, pass = navPass(o), pad = 30;
+  const [sx, sy] = navSnap(Math.floor(c.x), Math.floor(c.y), 4), [gx, gy] = navSnap(Math.floor(sp.x), Math.floor(sp.y), 4);
+  const s = SIM.newSearch({ sx, sy, gx, gy, passable: pass, canStep: navCanStep(o), cost: navCost, minCost: .7, maxNodes: 200000, goalR: 1.5,
+    bounds: [Math.max(0, Math.min(sx, gx) - pad), Math.max(0, Math.min(sy, gy) - pad), Math.min(W - 1, Math.max(sx, gx) + pad), Math.min(H - 1, Math.max(sy, gy) + pad)] });
+  let st; do st = s.step(1e6); while (st === 'running');
+  if (st !== 'found') return null;
+  const pts = s.path.map(([x, y]) => [x + .5, y + .5]), clear = navClear(pass, o);
+  const free = (p, q) => { const n = Math.max(1, Math.ceil(Math.hypot(q[0] - p[0], q[1] - p[1]) * 6)); for (let k = 0; k <= n; k++) if (!canStand({ kind: 'mon' }, p[0] + (q[0] - p[0]) * k / n, p[1] + (q[1] - p[1]) * k / n)) return false;
+    return clear(Math.floor(p[0]), Math.floor(p[1]), Math.floor(q[0]), Math.floor(q[1])); };
+  const path = [pts[0]]; let i0 = 0;
+  while (i0 < pts.length - 1) { let j = pts.length - 1; while (j > i0 + 1 && !free(pts[i0], pts[j])) j--; path.push(pts[j]); i0 = j; }
+  return { camp: AMB_CAMP, spot: [r2(sp.x), r2(sp.y)], path: path.map(([x, y]) => [r2(x), r2(y)]) };
 }
 /* the counters for the server (Server Economy v1), exported by tools/export-world.py: every banker and shopkeeper the offline
    game places (game.js populate, anniabreen.js, frontier.js) at the post they keep (where they work: a townsperson with a daily
@@ -916,7 +936,8 @@ function owMessage(m) {
    a word (MP-04-02b, owFolkTalk). */
 function owFolkEnter(p, now) {
   const e = { kind: 'npc', online: true, folk: true, id: 4e6 + p.nid, nid: p.nid, actorId: p.id, role: p.role, name: p.name, town: p.town || null, home: { x: p.hx, y: p.hy },
-    life: { prof: p.prof, town: p.town, doing: p.doing, goal: { act: p.act } }, seated: !!p.sit, x: p.x, y: p.y, sect: p.sect || 0, speed: p.speed || 0, hp: 1, max: 1, buf: [[now, p.x, p.y, p.sect || 0, p.speed || 0]] };
+    life: { prof: p.prof, town: p.town, doing: p.doing, goal: { act: p.act } }, seated: !!p.sit, x: p.x, y: p.y, sect: p.sect || 0, speed: p.speed || 0, hp: p.max ? p.hp : 1, max: p.max || 1, buf: [[now, p.x, p.y, p.sect || 0, p.speed || 0]] };
+  if (p.max) e.fights = true;   // MP-04-01c: Tobin and Hale can be struck (their health comes with them)
   if (p.dest) e.dest = p.dest;   // MP-04-01b: the travelling merchant's next market
   if (p.prof === 'carter') { e.life.cart = p.cart || 0; Object.defineProperty(e, 'towing', { get() { const g = this.life && this.life.goal; return g && /^cart/.test(g.act) ? 'orecart' : null; } }); }   // MP-04-02f: the ore cart behind him (src/mynoc.js mynocTow), as offline
   ONW.remotes.set(p.nid, e); ents.push(e);
@@ -1005,7 +1026,8 @@ function owCombat(p) {
   if (p.k === 'gh') { owGreenhand(p, t, me); return; }   // the Greenhand standing (shared/greenhand.js)
   if (p.k === 'noto') { if (t && t !== P) t.noto = SF_LAW.LONG[p.n] || 'innocent'; return; }   // the PvP law: someone in view turned grey, red or blue
   if (p.k === 'law') { owLaw(p, a); return; }
-  if (p.k === 'guard') { if (t && typeof p.say === 'string' && p.say) try { say(t, p.say); } catch (e) { } return; }   // MP-04-03: a guard's challenge, a townsperson's cry for the guards
+  if (p.k === 'guard') { if (t && typeof p.say === 'string' && p.say) try { say(t, p.say); } catch (e) { } return; }
+  if (p.k === 'raid') { if (p.ph === 'strike' && P && Math.hypot(p.x - P.x, p.y - P.y) < 40) log('Bandits burst from cover on the cart road and fall on Tobin!', '#ff8a6a'); return; }   // MP-04-01c (ambStrike)   // MP-04-03: a guard's challenge, a townsperson's cry for the guards
   if (p.k === 'field' || p.k === 'unfield' || p.k === 'gateshut' || p.k === 'fieldhit') { owFieldEvent(p, a, t, me); return; }   // MP-05-06b: the walls and Dispel Field
   if (p.k === 'node') { owNode(p.x, p.y, p.empty ? { n: 0 } : null); return; }
   if (p.k === 'camp') { if (p.ph === 'cleared') log((p.name || 'The camp') + ' falls silent. Nothing will stir here for a good while.', '#ffe08a'); return; }   // MP-04-04a (ecology.js ecoCampCleared)
@@ -1062,6 +1084,7 @@ function owCombat(p) {
     if (p.k === 'whiff' || !t) return;
     if (t.kind === 'mon' || t.kind === 'pet') { if (p.hp !== undefined) t.hp = p.hp; if (p.max) t.max = p.max; if (p.ward) floater(t.x, t.y - .4, 'ward ' + p.ward, '#e8d090'); if (p.k === 'hit') { t.hitT = GT; floater(t.x, t.y, String(p.dmg), '#ffd27a'); } else floater(t.x, t.y, 'miss', '#c8c8c8'); if (mine) t.nameUntil = GT + 3; }
     else if (me) { P.lastCombat = GT; if (p.spell && p.k === 'hit') log(`The ${a && a.name || 'creature'}'s spell strikes you: ${p.dmg}${p.resisted ? ' (resisted)' : ''}.`, '#ff9a8a', 'combat'); if (p.resisted) floater(P.x, P.y - .4, 'resisted', '#c8a0ff'); if (p.absorbed) { floater(P.x, P.y - .4, 'absorbed ' + p.absorbed, '#e8c070'); if (!(p.dmg > 0)) { try { wardSound(P); } catch (e) { } refreshHud(); return; } }   /* MP-05-06b: Rebounding Armor soaked the blow */ if (p.k === 'hit' && p.dmg > 0) { P.hp = p.hp; floater(P.x, P.y, '-' + p.dmg, '#ff6a5a'); try { hurtVoice(.8); } catch (e) { } } else floater(P.x, P.y, p.k === 'parry' ? 'parry' : 'dodge', p.k === 'parry' ? '#cfe8ff' : '#c8c8c8'); refreshHud(); }
+    else if (t.folk) { if (p.hp !== undefined) t.hp = p.hp; if (p.max) t.max = p.max; t.hitT = GT; floater(t.x, t.y, p.k === 'hit' ? String(p.dmg) : 'miss', p.k === 'hit' ? '#ffd27a' : '#c8c8c8'); if (mine) t.nameUntil = GT + 3; }   // MP-04-01c: Tobin or Hale struck
     else if (p.k === 'hit') floater(t.x, t.y, '-' + p.dmg, '#ff9a8a');
     return;
   }
@@ -1928,6 +1951,7 @@ function owToggleArm() {
   if (P.armed) { P.armed = false; owSend('target', { nid: null }); log('Attack disarmed.'); refreshHud(); return; }
   if (P.sel && P.sel.kind === 'remote' && ONW.remotes.get(P.sel.nid) === P.sel) return owArmPlayer(P.sel);   // the PvP law: another character, chosen on purpose
   if (P.sel && owTheirPet(P.sel) && ONW.remotes.get(P.sel.nid) === P.sel) return owArmPet(P.sel);   // the PvP law, part 3c: someone else's pet, chosen on purpose
+  if (P.sel && P.sel.folk && P.sel.fights && ONW.remotes.get(P.sel.nid) === P.sel) return owArmFolk(P.sel);   // MP-04-01c: Tobin or Hale, chosen on purpose
   let t = P.sel && P.sel.kind === 'mon' && P.sel.online && ONW.remotes.get(P.sel.nid) === P.sel ? P.sel : null;
   /* aim assist never picks someone's pet (part 3c) */
   if (!t) { let bd = 15; for (const e of ONW.remotes.values()) { if (e.kind !== 'mon' || e.ownedBy || !(e.hp > 0)) continue; const d = dist(e, P); if (d < bd && los(P, e)) { bd = d; t = e; } } }
@@ -1940,6 +1964,13 @@ function owArmPlayer(t) {
   if (t.ghost) return log('No valid target.', '#ffb070');
   { const no = SF_GREENHAND.harmRefusal(ghActive(), !!t.gh); if (no) return log(no, '#ffb070'); }
   if ((t.noto || 'innocent') === 'innocent' && !(P.armConfirm && P.armConfirm.t === t && GT < P.armConfirm.until)) { P.armConfirm = { t, until: GT + 4 }; return log(SF_LAW.LINES.confirm(String(t.name).split(',')[0]), '#ffb070'); }
+  P.armConfirm = null; t.nameUntil = GT + 3; P.war = true; P.drawn = true; P.armed = true; ONW.warAt = performance.now(); owSend('target', { nid: t.nid }); log('Attack armed on ' + t.name + '.'); refreshHud();
+}
+/* MP-04-01c: arming on the travelling merchant or his guard (offline you may attack townsfolk, src/law.js): both are innocent, so
+   it is a crime and asks once, as for a person (game.js armOn) */
+function owArmFolk(t) {
+  if (!(t.hp > 0)) return log('No valid target.', '#ffb070');
+  if (!(P.armConfirm && P.armConfirm.t === t && GT < P.armConfirm.until)) { P.armConfirm = { t, until: GT + 4 }; return log(SF_LAW.LINES.confirm(String(t.name).split(',')[0]), '#ffb070'); }
   P.armConfirm = null; t.nameUntil = GT + 3; P.war = true; P.drawn = true; P.armed = true; ONW.warAt = performance.now(); owSend('target', { nid: t.nid }); log('Attack armed on ' + t.name + '.'); refreshHud();
 }
 /* the PvP law, part 3c: someone else's pet or summon (another's tamed pet is drawn as a creature with its owner's name, another's

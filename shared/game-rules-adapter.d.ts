@@ -35,6 +35,14 @@ export interface SimApi {
   mktEssential(id: string, isReagent: boolean): boolean;
   /* MP-04-01b: what the travelling merchant loads for a leg (src/world.js SIM.traderCargo), used by server/src/world/merchant.ts */
   traderCargo(stock: string[], prices: Record<string, number>, rnd: () => number, value?: number): { id: string; qty: number }[];
+  /* MP-04-01c: the raids on the merchant and NPC deaths (src/world.js), used by server/src/world/raids.ts and merchant.ts */
+  AMB_CFG: { gap: [number, number]; first: [number, number]; size: number; minSize: number; shock: number; sight: number; wait: number; reach: number; drop: number; clear: number; escortR: number; escortWait: number; help: number; recover: number; hurt: number };
+  raidReady(s: { now: number; at: number | null; members: number; cargo: number; leaving: boolean; escortNear: boolean; cleared: boolean }, cfg?: unknown): { go: boolean; why: string };
+  raidWithdraw(s: { phase: string; start: number; alive: number; fit: number; waited?: number; merchantDist?: number; merchantSafe?: boolean; plunder?: number; carrying?: boolean }, cfg?: unknown): string | null;
+  cargoDrop(hpF: number, cargo: number, raiders: number, cfg?: unknown): boolean;
+  shareLoot<T>(items: T[], n: number, price?: (it: T) => number): T[][];
+  NPCD_CFG: { back: number; unseen: number };
+  npcdPurse(prof: string | undefined, own: number | undefined, rnd: number, cfg?: unknown): number;
   /* Server Living World: stable actor ids and the offline save's creature rows (src/world.js) */
   newIds(saved?: { next: number }): SimIds;
   packCreatures(list: SimCreatureRow[]): unknown[][];
