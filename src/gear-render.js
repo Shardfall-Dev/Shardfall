@@ -218,7 +218,7 @@ function wdAppearance(e) {
 }
 function gearOfActor(e) {
   const ghost = !!((e === P && P.ghost) || (e.kind === 'remote' && e.ghost) || (e.kind === 'ally' && e.ghost) || (e.adv && e.ghost));
-  if (e.kind === 'player' || e.kind === 'remote' || (e.kind === 'ally' && e.equip) || (e.adv && e.equip)) {   // NPC adventurers wear their real equipment (v0.36)
+  if (e.kind === 'player' || e.kind === 'remote' || (e.kind === 'ally' && e.equip) || ((e.adv || e.advOn) && e.equip)) {   // NPC adventurers wear their real equipment (v0.36; MP-04-04d: online too)
     if (e.kind === 'ally' && !e._gLook) e._gLook = GEAR.npcLook(e.aid || e.name, { body: 'female', cloth: 'forest' });
     const look = e.kind === 'player' || e.kind === 'remote' ? e.look : e._gLook, sig = EQ.signature(e) + '|' + (SF.CREATION ? SF.CREATION.lookKey(look) : '');
     if (e._gSig !== sig) { e._gSig = sig; e._gA = { R: GEAR.resolve(e.equip, look), rl: rigLook(look) }; }
