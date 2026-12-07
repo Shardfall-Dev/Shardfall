@@ -186,6 +186,17 @@ Progress saves to the browser's local storage. If a save cannot be read, the sta
 - `tests/los-smoke/run.py` — line of sight in Chrome through real mouse, touch and key events at desktop and phone sizes: a held spell (at a creature and at the ground), a bow shot, the Attack button's aim assist and the Q target cycle are refused behind a wall and work in the open, with the wall both placed by the test and a real building wall found in the world: `python3 tests/los-smoke/run.py Shardfall_v0.120.html`
 - `tests/painted-smoke/run.py` — painted candidates in Chrome: flag off untouched, strict and bodies modes, fallbacks, equip/unequip, NPCs on the same path, save/reload, atlas preview, phone: `python3 tests/painted-smoke/run.py Shardfall_v0.113.html [chrome] [--shots DIR]`
 
+## vNEXT — Online: Abeerdoom's guards walk their shifts (MP-04-03c)
+
+Abeerdoom's eight patrol guards now keep their shifts online, as they do offline (`src/abeerdoom-life.js`, `server/src/world/watch.ts`).
+
+- A day and a night guard at each of four sites (castle gate, Crown Bridge, East Gate, Exchange Square). On shift a guard walks his site's round point by point, standing a few seconds at each (longer by night); off shift he rests in the barracks or the Watch House.
+- At the change of shift the relief walks from the barracks to the post, the old shift finishes his round to the post and waits there, they hand over ("Post is mine. Go and rest." / "All quiet at the castle gate."), and he walks back to rest. If the relief does not come within 150 s he goes anyway.
+- They walk at the townsfolk's pace and open and close the doors in their way. Where nobody sees them they are simply where the hour puts them, so nothing is saved and a restart needs no catch-up.
+- A fight comes first, as for every guard; afterwards he walks back to the walk he was on.
+- The rounds and walks are exported from the build (`tools/export-world.py`, `server/data/resources.json` `watch.sites` and `watch.shifts`), searched on the ground the server walks; the export fails if any point of them cannot be stood on.
+- No protocol or save change. Tests: `tests/server/unit/watch-shifts.test.ts`.
+
 ## v0.237 — Online: the town watch fights creatures (MP-04-03b)
 
 Town guards now fight creatures online, as they do offline (`docs/design/PVP_LAW.md` part 2, `server/src/world/watch.ts`).

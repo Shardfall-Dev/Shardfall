@@ -64,6 +64,10 @@ EXPORT_JS = """async () => {
   for (let i = 0; i < 100000; i++) mcmp(rnd() * s.W, rnd() * s.H);
   for (const sp of pop.spawners) for (let k = 0; k < 6; k++) mcmp(sp.x + (rnd() - .5) * 2 * sp.r, sp.y + (rnd() - .5) * 2 * sp.r);
   const economy = s.economy(); const resources = s.resources();
+  let wbad = 0; const wex = []; { const wt = resources.watch, was = w.doors.map((d, i) => C.doorOpen(w, i)); w.doors.forEach((d, i) => C.setDoor(w, i, true));   // MP-04-03c: every shift guard's walk, sampled, with every door open (he opens them)
+    const seg = l => { for (let i = 1; i < l.length; i++) { const n = Math.max(1, Math.ceil(Math.hypot(l[i][0] - l[i - 1][0], l[i][1] - l[i - 1][1]) * 6)); for (let k = 0; k <= n; k++) if (!C.canStand(w, l[i - 1][0] + (l[i][0] - l[i - 1][0]) * k / n, l[i - 1][1] + (l[i][1] - l[i - 1][1]) * k / n)) { wbad++; wex.push([l[i - 1], l[i]]); return; } } };
+    for (const st of wt.sites || []) st.legs.forEach(seg); for (const sh of wt.shifts || []) { seg(sh.out); seg(sh.back); }
+    was.forEach((o, i) => C.setDoor(w, i, o)); }
   const spawns = s.townSpawns(); const bin = C.encode(w);
   const folk = s.townsfolk(); let fbad = 0; for (const f of folk) for (const b of f.blocks) for (const p of b[3]) if (!C.canStand(w, p[0], p[1])) fbad++; for (const f of folk) for (const l of Object.values(f.steps || {})) for (const p of l) if (!C.canStand(w, p[0], p[1])) fbad++;   // MP-04-02 (MP-04-02f: a routine's steps too), last: it moves the clock and puts it back
   const shelters = s.folkShelters(), folkLines = s.folkLines(); for (const t in shelters) for (const p of shelters[t]) if (!C.canStand(w, p[0], p[1])) fbad++;   // MP-04-02b
@@ -72,7 +76,7 @@ EXPORT_JS = """async () => {
   const trader = s.trader(); if (trader) { for (const t in trader.markets) for (const p of [trader.markets[t], trader.beside[t]]) if (!C.canStand(w, p[0], p[1])) fbad++;   // MP-04-01b: every point of the cart road, sampled, with every door shut
     w.doors.forEach((d, i) => C.setDoor(w, i, false)); for (const r of Object.values(trader.roads).concat(trader.raid ? [trader.raid.path] : [])) for (let i = 1; i < r.length; i++) { const n = Math.ceil(Math.hypot(r[i][0] - r[i - 1][0], r[i][1] - r[i - 1][1]) * 6); for (let k = 0; k <= n; k++) if (!C.canStand(w, r[i - 1][0] + (r[i][0] - r[i - 1][0]) * k / n, r[i - 1][1] + (r[i][1] - r[i - 1][1]) * k / n)) { fbad++; break; } } w.doors.forEach((d, i) => C.setDoor(w, i, true)); }
   let b64 = ''; for (let i = 0; i < bin.length; i += 0x8000) b64 += String.fromCharCode.apply(null, bin.subarray(i, i + 0x8000));
-  return { W: s.W, H: s.H, rects: s.rects.length, doors: w.doors.length, hash: C.hash(w), compared: n, diff, ex, spawns, shrines: s.shrines, bin: btoa(b64), species: pop.species, spawners: pop.spawners, camps: pop.camps, sightBlock: pop.sightBlock, ground: pop.ground.mask, mcompared: mn, mdiff, mex, economy, resources, folk, shelters, folkLines, seats, storeys, trader, fbad };
+  return { W: s.W, H: s.H, rects: s.rects.length, doors: w.doors.length, hash: C.hash(w), compared: n, diff, ex, spawns, shrines: s.shrines, bin: btoa(b64), species: pop.species, spawners: pop.spawners, camps: pop.camps, sightBlock: pop.sightBlock, ground: pop.ground.mask, mcompared: mn, mdiff, mex, economy, resources, folk, shelters, folkLines, seats, storeys, trader, fbad, wbad, wex };
 }"""
 
 async def load(browser, url):
@@ -122,6 +126,9 @@ async def main():
     wt = rv['watch']
     if len(wt['posts']) < 20 or any(p[2] not in wt['jur'] for p in wt['posts']) or 'abeerdoom' not in wt['jur']: raise SystemExit(f"FAIL the town watch is missing ({len(wt['posts'])} posts) or a guard's town has no jurisdiction (MP-04-03)")
     print(f"ok   {len(wt['posts'])} guards of the town watch in {len(wt['jur'])} guarded towns ({', '.join(sorted(wt['jur']))}) (MP-04-03)")
+    if len(wt.get('shifts', [])) != 8 or len(wt.get('sites', [])) != 4 or any(sh['i'] >= len(wt['posts']) or wt['posts'][sh['i']][2] != 'abeerdoom' for sh in wt['shifts']): raise SystemExit(f"FAIL Abeerdoom's shift guards are missing: {len(wt.get('shifts', []))} of 8 guards, {len(wt.get('sites', []))} of 4 patrol sites (MP-04-03c)")
+    if a['wbad']: raise SystemExit(f"FAIL {a['wbad']} of the shift guards' walks cross ground nobody can stand on (MP-04-03c), e.g. {a['wex'][:4]}")
+    print(f"ok   {len(wt['shifts'])} Abeerdoom shift guards walking {len(wt['sites'])} patrol rounds ({sum(len(l) for st in wt['sites'] for l in st['legs'])} waypoints) (MP-04-03c)")
     if not any(st[0] == 'forge' for st in rv['stations']) or not any(st[0] == 'anvil' for st in rv['stations']): raise SystemExit('FAIL no forge or anvil among the crafting stations')
     print(f"ok   {len(rv['stations'])} crafting stations (forges, anvils, workbenches, stills, cooking fires)")
     if not rv['chests'] or not any(c[4] for c in rv['chests']) or not rv['devices']['levers'] or not rv['devices']['walls']: raise SystemExit('FAIL no chests, mimics, levers or false walls among the dungeon devices')

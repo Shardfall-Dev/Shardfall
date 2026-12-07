@@ -1918,6 +1918,10 @@ export class World {
       threats: (g, rad) => this.guardThreats(g, rad),
       beast: (r, nid) => { const p = this.populations.get(r), c = p && p.byNid.get(nid); return c && this.beastFoe(c, p!) ? { nid, x: c.s.x, y: c.s.y } : null; },
       strikeBeast: (g, nid, dd) => this.guardStrikeBeast(g, nid, dd),
+      /* MP-04-03c: Abeerdoom's shift guards keep the world clock, are heard handing over and open doors as the townsfolk do */
+      hour: () => this.creatureOpts ? this.creatureOpts.clock.hour() : null,
+      hears: (r, x, y, rad) => { let n = false; this.near(r, x, y, rad, b => { if (b.kind === 'player' && !(b as Actor).ghost) n = true; }); return n; },
+      door: (r, i, open, g) => this.folkDoor(r, i, open, g),
     }, walk);
     this.watches.set(realmId, w); this.stats.guards = [...this.watches.values()].reduce((n, x) => n + x.list.length, 0);
   }
@@ -4534,7 +4538,7 @@ export class World {
   }
   /* a townsperson opens a shut door in its way, or closes one it opened behind it (game.js navStep / navCloseDoors): the same
      debounce as a character's door and never shut on anyone standing in it; everyone in the realm hears it, as for a character */
-  private folkDoor(realmId: string, i: number, open: boolean, f: Folk): boolean {
+  private folkDoor(realmId: string, i: number, open: boolean, f: Folk | Guard): boolean {   // MP-04-03c: a shift guard's too
     const w = this.worldOf(realmId), d = w.doors[i]; if (!d) return false;
     if (COL.doorOpen(w, i) === open) return true;
     const key = realmId + '#' + i; if (this.now < (this.doorCd.get(key) ?? -1)) return false;
