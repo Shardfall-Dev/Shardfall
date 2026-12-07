@@ -106,6 +106,15 @@ export class Market {
     this.stats.bought += qty; this.stats.emergency += below;
     return { ok: true, cost: r.cost, undo: () => { if (had) s.s[id] = n0; else delete s.s[id]; this.stats.bought -= qty; this.stats.emergency -= below; } };
   }
+  /* MP-04-04e: an adventurer's order (src/market.js mktAdvPurchase, SIM.mktBuyUpTo): up to qty while the shelf has one and `gold`
+     covers it, each unit at its own price; the caller puts the cost into the keeper's purse */
+  buyUpTo(post: Post, id: string, qty: number, gold: number): { qty: number; cost: number } {
+    const d = this.def(post, id); if (!d) return { qty: 0, cost: 0 };
+    const s = this.shelf(post), r = this.SIM.mktBuyUpTo(s, d, qty, gold, this.cfg); s.g = 0;
+    this.stats.bought += r.qty; this.stats.emergency += r.emergency || 0; return { qty: r.qty, cost: r.cost };
+  }
+  /* how many one more buyer could have (SIM.mktHave: the shelf, or an essential's emergency stock) */
+  have(post: Post, id: string): number { const d = this.def(post, id); return d ? this.SIM.mktHave(this.shelf(post), d, this.cfg) : 0; }
   /* what the keeper pays, as a multiplier on the usual buy-back (src/market.js mktSellPrice): 1 for a good it does not sell */
   sellMul(post: Post, id: string): number { const d = this.def(post, id); return d ? this.SIM.mktSellMul(this.shelf(post), d, this.cfg) : 1; }
   /* sold to the keeper: a good it sells goes on its shelf (SIM.mktSell's shelf half; the purse paid already) */
