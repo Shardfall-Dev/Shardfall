@@ -186,6 +186,17 @@ Progress saves to the browser's local storage. If a save cannot be read, the sta
 - `tests/los-smoke/run.py` — line of sight in Chrome through real mouse, touch and key events at desktop and phone sizes: a held spell (at a creature and at the ground), a bow shot, the Attack button's aim assist and the Q target cycle are refused behind a wall and work in the open, with the wall both placed by the test and a real building wall found in the world: `python3 tests/los-smoke/run.py Shardfall_v0.120.html`
 - `tests/painted-smoke/run.py` — painted candidates in Chrome: flag off untouched, strict and bodies modes, fallbacks, equip/unequip, NPCs on the same path, save/reload, atlas preview, phone: `python3 tests/painted-smoke/run.py Shardfall_v0.113.html [chrome] [--shots DIR]`
 
+## vNEXT — Online: the town watch fights creatures (MP-04-03b)
+
+Town guards now fight creatures online, as they do offline (`docs/design/PVP_LAW.md` part 2, `server/src/world/watch.ts`).
+
+- A creature fighting a character, a pet or a townsperson inside a guarded town, or one hostile to townsfolk right beside a guard, draws the nearest guard in sight ("Halt, beast!"). He walks up, swings his glaive with the guard's own skills through the one blow resolver, and walks back to his post when it is dead, gone, hidden or out of his town.
+- A creature comes first; a grey or red in sight waits until it is dealt with. A guard busy with a creature close by does not answer a cry.
+- What he kills leaves its remains as any creature's, killed by him: nobody's kill, so anyone may loot it.
+- He lets be a creature calmed by a song, a hidden one and Hale's practice drills, and only looks for creatures where a character could see him.
+- Online nobody can harm a guard, so a creature he strikes keeps on whom it was after (offline it often turns on him).
+- No protocol or save change. Tests: `tests/server/unit/watch-beasts.test.ts`.
+
 ## v0.236 — Online: trading at the travelling merchant's stall (MP-04-01d)
 
 Tobin, the travelling merchant, now trades online while he is at a market, as he does offline (`docs/server/MERCHANT.md` "His stall").

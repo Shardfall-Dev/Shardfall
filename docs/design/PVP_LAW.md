@@ -109,7 +109,10 @@ Choices in part 2 (not asked of the owner; changeable):
 - **Guards cannot be fought online.** Nobody can target or harm a guard (the classic watch could not be beaten either); offline
   guards can still be hurt as before.
 - **The bank serves a murderer.** The classic red kept a bank; only shops and trainers turn a red away.
-- **Not yet online:** guards fighting creatures in town, Abeerdoom's shift routes (online they stand their posts), the townsfolk's
+- **Guards fight creatures online too (MP-04-03b):** a creature fighting a character, a pet or a townsperson in town, or hostile to
+  townsfolk within 5 m of a guard, is his foe before any grey or red (npcThreat); a creature he strikes does not turn on him (he
+  cannot be harmed online) and its remains are nobody's kill.
+- **Not yet online:** Abeerdoom's shift routes (online they stand their posts), the townsfolk's
   grudge against a criminal they saw.
 
 What waited in part 1 (proc effects, Riposte, spells) is done in parts 3a and 3b; pets and wild summons against characters in part 3c.
