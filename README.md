@@ -179,20 +179,31 @@ Progress saves to the browser's local storage. If a save cannot be read, the sta
 - `tests/server/unit/chat.test.ts` — the chat rules and the `say` protocol message; `tests/server/realtime.test.ts` covers delivery by range and limits.
 - `tests/server/unit/living.test.ts`, `tests/server/living.test.ts` — Server Living World step 1: a realm alive with nobody online, the population through a restart (ids, places, spawner timers, time away, dice), settling, rejected rows, an unreadable database, epoch fencing; the second file runs it on PostgreSQL without a single client.
 - `tests/greenhand.test.js` — the Greenhand standing's pure rules (`shared/greenhand.js`): 5 hours, renouncing twice, damaged records are veterans, the harm and loot rules: `node tests/greenhand.test.js`
-- `tests/greenhand-smoke/run.py` — the Greenhand standing in Chrome: green name, a hostile creature holds back until struck, death keeps the belongings and carries the ghost, another's kill waits two minutes, no attacking the innocent, renouncing, the time running out, reload, old saves are veterans: `python3 tests/greenhand-smoke/run.py Shardfall_v0.237.html`
+- `tests/greenhand-smoke/run.py` — the Greenhand standing in Chrome: green name, a hostile creature holds back until struck, death keeps the belongings and carries the ghost, another's kill waits two minutes, no attacking the innocent, renouncing, the time running out, reload, old saves are veterans: `python3 tests/greenhand-smoke/run.py Shardfall_v0.238.html`
 - `tests/nameplate-smoke/run.py` — overhead names in Chrome: every drawn actor named with nothing selected, measured heights (rat, person, troll, boss), notoriety, hostility and ownership colours and tags, zoom, six overlapping rats, deterministic layout, selection, hidden / invisible / not drawn, ghost, Menu → Names, phone portrait and landscape, save and reload: `python3 tests/nameplate-smoke/run.py Shardfall_v0.113.html [chrome] [screenshot-dir]`
 - `tests/controls-smoke/run.py` — v0.82 movement and targeting in Chrome: the one world speed constant (walk 4.1, run 5.3 tiles a second, shared with the online step), sprint drain 5 a second, holding the right mouse button walks toward the pointer (Shift runs, the pointer steers, release stops, no browser menu over the world, no drift on your own feet), keyboard walking, left click still selects, and the red outline on the creature you attack (a selected one keeps its ring only; name height still measured): `python3 tests/controls-smoke/run.py Shardfall_v0.113.html`
 - `tests/gm-smoke/clips.py` — gear graphics beyond idle (Stage 6b) in Chrome: every weapon, armour set, clip, direction and body through the real renderer; art gaps graded against `tests/gm-smoke/clips_baseline.json`: `python3 tests/gm-smoke/clips.py Shardfall_v0.131.html [chrome] [--shots DIR] [--update-baseline]`
 - `tests/los-smoke/run.py` — line of sight in Chrome through real mouse, touch and key events at desktop and phone sizes: a held spell (at a creature and at the ground), a bow shot, the Attack button's aim assist and the Q target cycle are refused behind a wall and work in the open, with the wall both placed by the test and a real building wall found in the world: `python3 tests/los-smoke/run.py Shardfall_v0.120.html`
 - `tests/painted-smoke/run.py` — painted candidates in Chrome: flag off untouched, strict and bodies modes, fallbacks, equip/unequip, NPCs on the same path, save/reload, atlas preview, phone: `python3 tests/painted-smoke/run.py Shardfall_v0.113.html [chrome] [--shots DIR]`
 
-## v0.237 — Online: a crash never forgets a kill or a looting (MP-07-01)
+## v0.238 — Online: a crash never forgets a kill or a looting (MP-07-01)
 
 Crimes and murder counts are saved the moment they happen, with the character's items, instead of with the next 30-second save (`docs/server/KILL_LOOT.md`).
 
 - A crash right after a kill, a murder report, a theft or a looting keeps the killer's grey flag and count and the looter's crime.
 - New crash test on the real database: a kill, the report and a looting, then a crash; the ghost, the body, the looted item, the crimes and the count are all there, every item in one place. A looting whose save failed, then a crash, leaves the item on the body.
 - Spells and pets at Tobin and Hale stay refused, as in the offline game (now tested).
+
+## v0.237 — Online: the town watch fights creatures (MP-04-03b)
+
+Town guards now fight creatures online, as they do offline (`docs/design/PVP_LAW.md` part 2, `server/src/world/watch.ts`).
+
+- A creature fighting a character, a pet or a townsperson inside a guarded town, or one hostile to townsfolk right beside a guard, draws the nearest guard in sight ("Halt, beast!"). He walks up, swings his glaive with the guard's own skills through the one blow resolver, and walks back to his post when it is dead, gone, hidden or out of his town.
+- A creature comes first; a grey or red in sight waits until it is dealt with. A guard busy with a creature close by does not answer a cry.
+- What he kills leaves its remains as any creature's, killed by him: nobody's kill, so anyone may loot it.
+- He lets be a creature calmed by a song, a hidden one and Hale's practice drills, and only looks for creatures where a character could see him.
+- Online nobody can harm a guard, so a creature he strikes keeps on whom it was after (offline it often turns on him).
+- No protocol or save change. Tests: `tests/server/unit/watch-beasts.test.ts`.
 
 ## v0.236 — Online: trading at the travelling merchant's stall (MP-04-01d)
 
