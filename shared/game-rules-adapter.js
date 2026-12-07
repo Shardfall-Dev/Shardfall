@@ -136,7 +136,7 @@ function loadSim(srcDir) {
   ctx.globalThis = ctx;
   vm.runInContext(code, ctx, { filename: 'src/world.js' });
   const SIM = mod.exports;
-  for (const k of ['newClock', 'lightAt', 'activityOf', 'senseRange', 'detect', 'newFactions', 'FACTION_RULES', 'stream', 'newIds', 'packCreatures', 'unpackCreatures', 'newCamp', 'PATROL_CFG', 'huntGrounds', 'pickGround', 'resolveEncounter', 'scheduleAt', 'newSearch', 'smoothPath', 'newShop', 'mktTouch', 'mktBuy', 'mktSellMul', 'mktRows', 'mktLoad']) if (!SIM[k]) throw new Error('src/world.js: SIM.' + k + ' missing');
+  for (const k of ['newClock', 'lightAt', 'activityOf', 'senseRange', 'detect', 'newFactions', 'FACTION_RULES', 'stream', 'newIds', 'packCreatures', 'unpackCreatures', 'newCamp', 'PATROL_CFG', 'huntGrounds', 'pickGround', 'resolveEncounter', 'scheduleAt', 'newSearch', 'smoothPath', 'newShop', 'mktTouch', 'mktBuy', 'mktSellMul', 'mktRows', 'mktLoad', 'traderCargo']) if (!SIM[k]) throw new Error('src/world.js: SIM.' + k + ' missing');
   if (!srcDir) simCached = SIM;
   return SIM;
 }

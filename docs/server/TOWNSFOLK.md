@@ -14,7 +14,7 @@ Abeerdoom, Mynoc, Vespar, Skara Bryn and Moonglen. Left out, on purpose:
 - anyone who keeps a counter online (a banker, shopkeeper, teacher or guild officer: the same rule as `economy.json`). They stay at
   their posts so the counters never close;
 - the guards (they patrol and keep the law: MP-04-03, after the PvP contract MP-07-00);
-- the travelling merchant and his caravan guard (step 7), anyone standing a fixed post or a guard shift;
+- the travelling merchant and his caravan guard (their own walk on the cart road since MP-04-01b, [MERCHANT.md](MERCHANT.md)), anyone standing a fixed post or a guard shift;
 
 For each person: the actor id (the wardrobe dresses them by it), name, role, profession, town, home, and each block of the day
 `[from, to, act, spots]`. The spots are where the game's own `lifePlace` sends that person for the block, worked out in the page

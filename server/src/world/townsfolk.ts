@@ -54,6 +54,7 @@ import path = require('node:path');
 import COL = require('../../../shared/collision');
 import MV = require('../../../shared/movement');
 import type { SimApi, SimSearch } from '../../../shared/game-rules-adapter';
+import { Merchant, checkTrader, type TraderData, type Cargo } from './merchant';   // MP-04-01b
 
 export type Spot = [number, number];
 /* [from, to, act, spots]: one block of the day (src/townlife.js LIFE_SCHED), with where the game sends this person for it */
@@ -64,7 +65,7 @@ export interface FolkData { id: string; name: string; role: string; prof: string
 export type Seat = [number, number, number, number];
 /* MP-04-02e: an upper floor (src/storeys.js): its stair foot on the street, the landing at the top in its pocket, and the pocket's box */
 export interface Storey { id: string; foot: Spot; landing: Spot; box: [number, number, number, number] }
-export interface TownsfolkData { world: string; build: string; people: FolkData[]; shelters: Record<string, Spot[]>; lines: Record<string, string[]>; seats: Seat[]; storeys: Storey[] }
+export interface TownsfolkData { world: string; build: string; people: FolkData[]; shelters: Record<string, Spot[]>; lines: Record<string, string[]>; seats: Seat[]; storeys: Storey[]; trader?: TraderData | null }
 
 export const FOLK = {
   pace: .55,            // game.js lifeGo: townsfolk walk at SF.WALK × .55
@@ -156,7 +157,7 @@ export function checkTownsfolk(m: any): TownsfolkData {
   const floor = (p: Spot) => storeys.findIndex(st => p[0] >= st.box[0] && p[0] < st.box[2] && p[1] >= st.box[1] && p[1] < st.box[3]);
   for (const st of storeys) if (floor(st.landing) < 0 || floor(st.foot) >= 0) throw new Error('townsfolk.json: the stair of ' + st.id + ' does not join the street to its floor');
   for (const f of m.people) for (const b of f.blocks) for (const p of b[3]) if (p[0] >= 2100 && p[0] <= 2600 && p[1] <= 120 && floor(p) < 0) throw new Error('townsfolk.json: ' + f.id + ' sleeps on no floor with a stair');
-  return { world: m.world, build: m.build, people: m.people, shelters, lines, seats, storeys };
+  return { world: m.world, build: m.build, people: m.people, shelters, lines, seats, storeys, trader: checkTrader(m.trader) };   // MP-04-01b: the travelling merchant
 }
 
 export interface Folk {
@@ -179,6 +180,13 @@ export interface Folk {
   final: { x: number; y: number } | null; hop: Spot | null;   // MP-04-02e: walking to a stair, where they go on to once it is taken, and its other end
   leg: number; stepAt: number; said: number; forgedAt: number;   // MP-04-02f: a routine's leg and next step, the block whose line was said, the carter's last forge run
 }
+/* a body for the interest grid, standing at home (MP-04-01b: the travelling merchant and his guard are folk too, server/src/world/merchant.ts) */
+export function newFolk(nid: number, realmId: string, d: FolkData): Folk {
+  return { kind: 'folk', nid, realmId, s: { x: d.home[0], y: d.home[1], sect: 2 }, speed: 0, changed: false, cell: -1, slot: -1, d,
+    bi: -1, si: 0, act: 'home', doing: 'home', goal: null, path: null, wi: 0, search: null, big: false, retried: false, dwellUntil: 0, retryAt: 0,
+    prog: { t: 0, d: Infinity }, stuck: 0, replans: 0, opened: [], sent: '', safety: 0, chatAt: 0, zzzAt: 0, seat: -1, seated: false, seatBy: 0, seatUntil: 0, seatCool: 0,
+    carry: 0, strokeAt: 0, casts: 0, haul: false, backAt: 0, final: null, hop: null, leg: 0, stepAt: 0, said: -1, forgedAt: -Infinity };
+}
 /* the creature that frightened a townsperson (MP-04-02b) */
 export interface FolkThreat { nid: number; x: number; y: number }
 export interface FolkHost {
@@ -193,6 +201,12 @@ export interface FolkHost {
   stroke(realmId: string, x: number, y: number, skill: 'mining' | 'lumberjacking', r: number): boolean;   // MP-04-02d: one from a stocked node within r (false: none)
   piles?(): OrePiles | null;            // MP-04-01: Mynoc's piles, the market's stores for the town (else the realm keeps its own, unsaved)
   sold?(town: string, item: string, q: number): void;   // MP-04-01: a haul sold into the town's stores (townlife.js lifeSell)
+  /* MP-04-01b, the travelling merchant (server/src/world/merchant.ts): his cargo onto a town's shelves, the build's prices, which
+     item ids exist, his dice. Without prices there is no merchant. */
+  deliver?(town: string, cargo: Cargo[]): number;
+  prices?(): Record<string, number>;
+  validItem?(id: string): boolean;
+  rng?(): number;
 }
 
 /* the tile search's view of the ground: standable tile centres and free steps, cached per tile (game.js navStatic / navCanStep),
@@ -251,6 +265,7 @@ export class Townsfolk {
   readonly ore: OrePiles;   // MP-04-02f: Mynoc's ore piles in this realm (MP-04-01: the market's stores for Mynoc, saved with it)
   private seatOcc: Int32Array; private seatBad: Float64Array;   // MP-04-02c: who has each chair (nid, 0 free), and until when nobody tries it
   private lastHour = -1;
+  readonly merchant: Merchant | null = null;   // MP-04-01b: Tobin and Hale on the cart road (not in list: their own walk)
 
   constructor(readonly realmId: string, base: COL.World, private data: TownsfolkData, private SIM: SimApi, private host: FolkHost, private walk: number) {
     this.ground = groundOf(base);
@@ -258,14 +273,16 @@ export class Townsfolk {
     this.seatOcc = new Int32Array(data.seats.length); this.seatBad = new Float64Array(data.seats.length);
     const hour = host.hour();
     for (const d of data.people) {
-      const f: Folk = { kind: 'folk', nid: host.nextNid(), realmId, s: { x: d.home[0], y: d.home[1], sect: 2 }, speed: 0, changed: false, cell: -1, slot: -1, d,
-        bi: -1, si: 0, act: 'home', doing: 'home', goal: null, path: null, wi: 0, search: null, big: false, retried: false, dwellUntil: 0, retryAt: 0,
-        prog: { t: 0, d: Infinity }, stuck: 0, replans: 0, opened: [], sent: '', safety: 0, chatAt: 0, zzzAt: 0, seat: -1, seated: false, seatBy: 0, seatUntil: 0, seatCool: 0,
-        carry: 0, strokeAt: 0, casts: 0, haul: false, backAt: 0, final: null, hop: null, leg: 0, stepAt: 0, said: -1, forgedAt: -Infinity };
+      const f = newFolk(host.nextNid(), realmId, d);
       const b = this.blockAt(f, hour);
       if (b >= 0) { f.bi = b; f.si = this.firstStop(f, b); const p = this.stop(f); this.put(f, p[0], p[1]); f.act = f.doing = d.blocks[b][2]; f.sent = f.act + '|' + f.doing; f.dwellUntil = host.now() + this.dwellOf(f); }
       else this.put(f, d.home[0], d.home[1]);
       this.list.push(f); this.byNid.set(f.nid, f); host.place(f);
+    }
+    if (data.trader && host.prices) {
+      const H = host, m = new Merchant(realmId, data.trader, SIM, { now: H.now, hour: H.hour, hourSeconds: H.hourSeconds, world: H.world, nextNid: H.nextNid, place: H.place, told: (f, say) => H.told(f, say),
+        danger: H.danger, hears: H.hears, deliver: H.deliver, prices: H.prices!, validItem: H.validItem || (() => true) }, walk / FOLK.pace, H.rng || (() => .5));
+      this.merchant = m; for (const f of m.bodies) { this.byNid.set(f.nid, f); host.place(f); }
     }
   }
   private blockAt(f: Folk, hour: number) { const b = this.SIM.scheduleAt(f.d.blocks, hour); return b ? b.i : -1; }
@@ -299,7 +316,8 @@ export class Townsfolk {
       if (f.speed !== sp) f.changed = true;
     }
     this.stats.walking = walking;
-    if (this.tick % FOLK.thinkTicks === 0) this.think();
+    if (this.merchant) this.merchant.step(dt);   // MP-04-01b
+    if (this.tick % FOLK.thinkTicks === 0) { this.think(); if (this.merchant) this.merchant.think(); }
   }
   /* the schedule: a new block, the next wandering stop, a walk that gave up and is due again; before it, danger (MP-04-02b) */
   think() {
@@ -584,6 +602,6 @@ export class Townsfolk {
   }
   payload(f: Folk) {
     const d = f.d;
-    return { kind: 'folk', nid: f.nid, x: r2(f.s.x), y: r2(f.s.y), sect: f.s.sect, speed: r2(f.speed), id: d.id, name: d.name, role: d.role, prof: d.prof, town: d.town, hx: d.home[0], hy: d.home[1], act: f.act, doing: f.doing, ...(f.seated ? { sit: 1 } : {}), ...(d.prof === 'carter' ? { cart: f.carry } : {}) };
+    return { kind: 'folk', nid: f.nid, x: r2(f.s.x), y: r2(f.s.y), sect: f.s.sect, speed: r2(f.speed), id: d.id, name: d.name, role: d.role, prof: d.prof, town: d.town, hx: d.home[0], hy: d.home[1], act: f.act, doing: f.doing, ...(f.seated ? { sit: 1 } : {}), ...(d.prof === 'carter' ? { cart: f.carry } : {}), ...(d.prof === 'trader' && this.merchant && this.merchant.st.dest ? { dest: this.merchant.st.dest } : {}) };
   }
 }

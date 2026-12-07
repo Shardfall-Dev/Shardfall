@@ -5,7 +5,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="screen-orientation" content="landscape">
-<title>Shardfall v0.230</title>
+<title>Shardfall v0.231</title>
 
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@400;600;700&family=Alegreya+Sans:wght@400;500;700&family=Cinzel:wght@600;700&display=swap" rel="stylesheet">
@@ -22378,7 +22378,7 @@ if (typeof window !== 'undefined' && window.__GM) Object.assign(window.__GM, { i
   };
   return M;
 });
-const SF_RELEASE = {"build":"0.230","protocol":8,"rules":"591a9723f040fb23c8ee099951175cc9773403b5e325c6bd074bbfab31155453"};
+const SF_RELEASE = {"build":"0.231","protocol":8,"rules":"591a9723f040fb23c8ee099951175cc9773403b5e325c6bd074bbfab31155453"};
 /* ---------- online play (Server Foundation v1): accounts, the online roster and the alpha presence lobby ----------
    The title screen offers Play Offline (the single-player game, saved in this browser, exactly as before) and Play Online.
    Online talks to the Shardfall server on the same origin (server/; docs/server/). It never reads or writes the offline save
@@ -22727,13 +22727,14 @@ function onWorldSource() {
     folkShelters: onFolkShelters,   // MP-04-02b: where a frightened townsperson runs, and what they say
     folkSeats: onFolkSeats,         // MP-04-02c: the inns' chairs
     folkStoreys: onFolkStoreys,     // MP-04-02e: the upper floors' stairs, for the townsfolk who sleep upstairs
+    trader: onTraderSource,         // MP-04-01b: the travelling merchant, his markets and the cart road
     folkLines: () => JSON.parse(JSON.stringify(LIFE_LINES)),
     townSpawns: () => Object.fromEntries(CR.TOWNS.map(t => [t.id, CR.townReady(t.id, { shrines: SHRINES, npcs: ANN.npcs, stand: (x, y) => canStand({ kind: 'player' }, x, y) })])) };
 }
 /* MP-04-02 (Living World step 4, townsfolk): every townsperson with a daily routine for the server, exported by
    tools/export-world.py into server/data/townsfolk.json. Who: the scheduled townsfolk of src/townlife.js, src/mynoc-people.js and
    src/abeerdoom-life.js (LIFE.npcs with a schedule), except those who keep a counter online (the same rule as onEconomySource:
-   they stay at their posts), the guards (they wait for law, MP-04-03), the travelling merchant and his guard (step 7) and anyone
+   they stay at their posts), the guards (they wait for law, MP-04-03), the travelling merchant and his guard (their own export, onTraderSource, MP-04-01b) and anyone
    standing a fixed post or a guard shift. The King's Rest's lodgers (src/storeys.js) are in since MP-04-02e. What: the actor id (the wardrobe dresses them by it, as offline), name, role, town,
    home, and for each block of the day [from, to, act, spots]: where the game's own lifePlace sends them for that block, worked
    out with the clock set to the middle of the block. A wandering block (wander, stroll) gets four spots, the stops the game
@@ -22827,6 +22828,46 @@ function onFolkSeats() {
 function onFolkStoreys() {
   const r2 = v => Math.round(v * 100) / 100;
   return STOREYS.filter(st => st.stair && st.foot0 && st.landing).map(st => ({ id: st.id, foot: [r2(st.foot0.x), r2(st.foot0.y)], landing: [r2(st.landing.x), r2(st.landing.y)], box: [st.px0, st.py0, st.px1, st.py1] }));
+}
+/* MP-04-01b (Living World step 7): the travelling merchant for the server (src/townlife.js traderThink, src/ambush.js), exported by
+   tools/export-world.py into server/data/townsfolk.json `trader`: who he is (Tobin, his actor id: the wardrobe dresses him by it),
+   his route, where he stands at each market (lifeSpot round the town's market, as traderThink picks it) and where Hale, his caravan
+   guard, stands beside him there; what his cart carries (SHOPS.trader, for SIM.traderCargo); and the cart road from each market to
+   the next, worked out once with the game's own search (navRequest's: the same passable ground, step rule, road-preferring cost and
+   node limit traderThink's lifeGo uses; smoothed by SIM.smoothPath with navClear). The server walks him along that road, so the
+   trip takes as long online as offline and nothing has to search a 400,000-node box in the server's tick. The goals the spot choice
+   reads are cleared and put back afterwards; the game is left as it was. Null when the game has no merchant. */
+function onTraderSource() {
+  const t = LIFE.trader, h = LIFE.escort; if (!t || !t.life) return null;
+  const r2 = v => Math.round(v * 100) / 100, L = t.life, saved = LIFE.npcs.map(o => [o, o.life && o.life.goal]);
+  try {
+    for (const o of LIFE.npcs) if (o.life) o.life.goal = null;
+    const markets = {}, beside = {}, roads = {};
+    for (const id of L.route) {
+      const G = lifeTownGeo(id), p = lifeSpot(t, G.market, 5), q = lifeSpot({ id: 78 }, p, 2.5);
+      markets[id] = [r2(p.x), r2(p.y)]; beside[id] = canStand({ kind: 'npc' }, q.x, q.y) ? [r2(q.x), r2(q.y)] : markets[id];
+    }
+    const o = { doors: true }, pass = navPass(o), pad = 40;
+    for (let i = 0; i < L.route.length; i++) {
+      const a = L.route[i], b = L.route[(i + 1) % L.route.length], A = markets[a], B = markets[b];
+      const [sx, sy] = navSnap(Math.floor(A[0]), Math.floor(A[1])), [gx, gy] = navSnap(Math.floor(B[0]), Math.floor(B[1]));
+      const s = SIM.newSearch({ sx, sy, gx, gy, passable: pass, canStep: navCanStep(o), cost: navCost, minCost: .7, maxNodes: 400000, goalR: 1.5,
+        bounds: [Math.max(0, Math.min(sx, gx) - pad), Math.max(0, Math.min(sy, gy) - pad), Math.min(W - 1, Math.max(sx, gx) + pad), Math.min(H - 1, Math.max(sy, gy) + pad)] });
+      let st; do st = s.step(1e6); while (st === 'running');
+      if (st !== 'found') return null;
+      /* string-pulled over the tile centres from market to market, a corner kept wherever the straight line would touch a wall, a
+         trunk or a tile the search refuses (navClear) or anywhere a body cannot stand (canStand, which the server's collision equals):
+         every point of the road is ground he can walk */
+      const pts = [A].concat(s.path.slice(1, -1).map(([x, y]) => [x + .5, y + .5]), [B]), clear = navClear(pass, o);
+      const free = (p, q) => { const n = Math.max(1, Math.ceil(Math.hypot(q[0] - p[0], q[1] - p[1]) * 6)); for (let k = 0; k <= n; k++) if (!canStand({ kind: 'npc' }, p[0] + (q[0] - p[0]) * k / n, p[1] + (q[1] - p[1]) * k / n)) return false;
+        return clear(Math.floor(p[0]), Math.floor(p[1]), Math.floor(q[0]), Math.floor(q[1])); };
+      const road = [pts[0]]; let i0 = 0;
+      while (i0 < pts.length - 1) { let j = pts.length - 1; while (j > i0 + 1 && !free(pts[i0], pts[j])) j--; road.push(pts[j]); i0 = j; }
+      roads[a + '>' + b] = road.map(([x, y]) => [r2(x), r2(y)]);
+    }
+    return { id: t.actorId, name: t.name, role: t.role, prof: 'trader', town: L.route[0], route: L.route.slice(), markets, beside, roads,
+      shop: (SHOPS.trader || []).slice(), escort: h ? { id: h.actorId, name: h.name, role: h.role } : null };
+  } finally { for (const [e, g] of saved) if (e.life) e.life.goal = g; }
 }
 /* the counters for the server (Server Economy v1), exported by tools/export-world.py: every banker and shopkeeper the offline
    game places (game.js populate, anniabreen.js, frontier.js) at the post they keep (where they work: a townsperson with a daily
@@ -23257,11 +23298,12 @@ function owMessage(m) {
 function owFolkEnter(p, now) {
   const e = { kind: 'npc', online: true, folk: true, id: 4e6 + p.nid, nid: p.nid, actorId: p.id, role: p.role, name: p.name, town: p.town || null, home: { x: p.hx, y: p.hy },
     life: { prof: p.prof, town: p.town, doing: p.doing, goal: { act: p.act } }, seated: !!p.sit, x: p.x, y: p.y, sect: p.sect || 0, speed: p.speed || 0, hp: 1, max: 1, buf: [[now, p.x, p.y, p.sect || 0, p.speed || 0]] };
+  if (p.dest) e.dest = p.dest;   // MP-04-01b: the travelling merchant's next market
   if (p.prof === 'carter') { e.life.cart = p.cart || 0; Object.defineProperty(e, 'towing', { get() { const g = this.life && this.life.goal; return g && /^cart/.test(g.act) ? 'orecart' : null; } }); }   // MP-04-02f: the ore cart behind him (src/mynoc.js mynocTow), as offline
   ONW.remotes.set(p.nid, e); ents.push(e);
 }
 function owFolk(p) { const e = ONW.remotes.get(p.nid); if (!e || !e.folk) return; e.life.doing = p.doing; e.life.goal = { act: p.act }; e.seated = !!p.sit;
-  if (p.cart !== undefined) e.life.cart = p.cart; if (p.swing) { e.lunge = .001; if ((e.nid + Math.floor(GT)) % 9 === 0 && dist(e, P) < 16) sndAt('swing.hammer', e, { gain: .3 }); }   /* MP-04-02f: the ore cart's load, a recruit's swing at the drill */
+  if (p.cart !== undefined) e.life.cart = p.cart; if (p.dest) e.dest = p.dest; if (p.swing) { e.lunge = .001; if ((e.nid + Math.floor(GT)) % 9 === 0 && dist(e, P) < 16) sndAt('swing.hammer', e, { gain: .3 }); }   /* MP-04-02f: the ore cart's load, a recruit's swing at the drill */
   if (typeof p.say === 'string' && p.say) try { say(e, p.say); } catch (er) { } }   // MP-04-02b: a line overhead (a fright, a word at supper, Zzz); MP-04-02c: sit, at an inn's chair (src/npc3d.js draws the pose)
 /* MP-04-03: the town watch online (server/src/world/watch.ts). A guard stands at his post, goes for a grey or red character in his
    town and swings his glaive (combat hit/miss with his nid as the attacker); the wardrobe dresses him in his town's uniform as offline
@@ -23281,6 +23323,9 @@ function owFolkTalk(e) {
   const L = e.life, act = L.goal && L.goal.act, first = (P.name || 'friend').split(' ')[0];
   if (act === 'sleep' && L.doing === 'sleep') { say(e, 'Zzz…'); log(String(e.name).split(',')[0] + ' is asleep.', '#b6a68a'); return; }
   if (act === 'shelter') { say(e, pick(LIFE_LINES.shelter)); return; }
+  /* MP-04-01b: the travelling merchant on the road and Hale, his caravan guard (townlife.js lifeTalk) */
+  if (L.prof === 'trader' && act === 'travel') { say(e, 'On the road to ' + (e.dest === 'vespar' ? 'Vespar' : 'Mynoc') + '. Find me at the market there.'); return; }
+  if (act === 'escort') { say(e, L.doing === 'walk' ? pick(['Keep moving, friend. Bandits work this road.', 'Eyes on the rocks. That is where they hide.']) : pick(['I keep Tobin alive between the towns.', 'The road between Mynoc and Vespar is not safe. Brigands in the rocks.'])); return; }
   const met = e.metAt && GT - e.metAt < 600; e.metAt = GT;
   say(e, (met ? pick(['Hello again, ', 'Oh, ', 'Good day, ']) + first + '. ' : '') + pick(LIFE_LINES[L.doing] || LIFE_LINES[act] || LIFE_LINES.wander));
 }
