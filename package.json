@@ -17,6 +17,7 @@
     "test:server": "node --import tsx --test --test-concurrency=1 tests/server/*.test.ts",
     "test:load": "node --import tsx tests/server/load/bots.ts",
     "test:conservation": "node --import tsx tests/server/conservation/harness.ts",
+    "test:economy": "node --import tsx tests/server/economy/sim.ts",
     "test": "npm run test:unit && npm run test:server"
   },
   "dependencies": {
