@@ -46,7 +46,7 @@ const n3Hex = h => typeof h === 'string' && /^#[0-9a-f]{6}$/i.test(h) ? h.toLowe
 function n3Look(e) {
   if (e._n3 !== undefined && GT - (e._n3T || 0) < .5) return e._n3; e._n3T = GT;
   let L = null;
-  if ((e.kind === 'ally' || e.adv) && e.equip) {   // real equipment: exactly what they wear (the hireling, NPC adventurers)
+  if ((e.kind === 'ally' || e.adv || e.advOn) && e.equip) {   // real equipment: exactly what they wear (the hireling, NPC adventurers; MP-04-04d: online too)
     const id = e.actorId || e.aid || e.name || 'ally', body = e.kind === 'ally' ? 'female' : (SF.WARDROBE ? SF.WARDROBE.identityFor(id, {}).body : 'male');
     const q = e.equip, w = q.weapon, wid = w && ((SF.ITEMS[w.id] && SF.ITEMS[w.id].wpn) || w.id);
     const two = !!(SF.WEAPONS[wid] && SF.WEAPONS[wid].two);

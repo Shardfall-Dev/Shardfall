@@ -194,3 +194,9 @@ the server in `server/src/world/creatures.ts` (`conceal`, `reveal`, `ambush`) an
   `MG.revealChance(Magery, Detecting Hidden, difficulty or 40, 0)`. `chest { k: 'found' }` and the Unveil event carry `mons`.
   Other creatures sense a hidden one as the game does (`SIM.detect` with `hidden`).
 - Tests: `tests/server/unit/hidden-creatures.test.ts`.
+
+## Step 6, part 4 — the wandering adventurers (MP-04-04d)
+
+The six lawful adventurers of the offline game hunt, fight, heal, flee, die and come back in every realm, and answer Tobin's cry
+for help: [ADVENTURERS.md](ADVENTURERS.md). Their own living system (`adventurers`) keeps them through a restart; with nobody
+near they walk on at the same pace and their fights are settled at once. Tests: `tests/server/unit/adventurers.test.ts`.

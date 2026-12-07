@@ -179,14 +179,14 @@ Progress saves to the browser's local storage. If a save cannot be read, the sta
 - `tests/server/unit/chat.test.ts` — the chat rules and the `say` protocol message; `tests/server/realtime.test.ts` covers delivery by range and limits.
 - `tests/server/unit/living.test.ts`, `tests/server/living.test.ts` — Server Living World step 1: a realm alive with nobody online, the population through a restart (ids, places, spawner timers, time away, dice), settling, rejected rows, an unreadable database, epoch fencing; the second file runs it on PostgreSQL without a single client.
 - `tests/greenhand.test.js` — the Greenhand standing's pure rules (`shared/greenhand.js`): 5 hours, renouncing twice, damaged records are veterans, the harm and loot rules: `node tests/greenhand.test.js`
-- `tests/greenhand-smoke/run.py` — the Greenhand standing in Chrome: green name, a hostile creature holds back until struck, death keeps the belongings and carries the ghost, another's kill waits two minutes, no attacking the innocent, renouncing, the time running out, reload, old saves are veterans: `python3 tests/greenhand-smoke/run.py Shardfall_v0.238.html`
+- `tests/greenhand-smoke/run.py` — the Greenhand standing in Chrome: green name, a hostile creature holds back until struck, death keeps the belongings and carries the ghost, another's kill waits two minutes, no attacking the innocent, renouncing, the time running out, reload, old saves are veterans: `python3 tests/greenhand-smoke/run.py Shardfall_v0.240.html`
 - `tests/nameplate-smoke/run.py` — overhead names in Chrome: every drawn actor named with nothing selected, measured heights (rat, person, troll, boss), notoriety, hostility and ownership colours and tags, zoom, six overlapping rats, deterministic layout, selection, hidden / invisible / not drawn, ghost, Menu → Names, phone portrait and landscape, save and reload: `python3 tests/nameplate-smoke/run.py Shardfall_v0.113.html [chrome] [screenshot-dir]`
 - `tests/controls-smoke/run.py` — v0.82 movement and targeting in Chrome: the one world speed constant (walk 4.1, run 5.3 tiles a second, shared with the online step), sprint drain 5 a second, holding the right mouse button walks toward the pointer (Shift runs, the pointer steers, release stops, no browser menu over the world, no drift on your own feet), keyboard walking, left click still selects, and the red outline on the creature you attack (a selected one keeps its ring only; name height still measured): `python3 tests/controls-smoke/run.py Shardfall_v0.113.html`
 - `tests/gm-smoke/clips.py` — gear graphics beyond idle (Stage 6b) in Chrome: every weapon, armour set, clip, direction and body through the real renderer; art gaps graded against `tests/gm-smoke/clips_baseline.json`: `python3 tests/gm-smoke/clips.py Shardfall_v0.131.html [chrome] [--shots DIR] [--update-baseline]`
 - `tests/los-smoke/run.py` — line of sight in Chrome through real mouse, touch and key events at desktop and phone sizes: a held spell (at a creature and at the ground), a bow shot, the Attack button's aim assist and the Q target cycle are refused behind a wall and work in the open, with the wall both placed by the test and a real building wall found in the world: `python3 tests/los-smoke/run.py Shardfall_v0.120.html`
 - `tests/painted-smoke/run.py` — painted candidates in Chrome: flag off untouched, strict and bodies modes, fallbacks, equip/unequip, NPCs on the same path, save/reload, atlas preview, phone: `python3 tests/painted-smoke/run.py Shardfall_v0.113.html [chrome] [--shots DIR]`
 
-## vNEXT — Online: Abeerdoom's guards walk their shifts (MP-04-03c)
+## v0.240 — Online: Abeerdoom's guards walk their shifts (MP-04-03c)
 
 Abeerdoom's eight patrol guards now keep their shifts online, as they do offline (`src/abeerdoom-life.js`, `server/src/world/watch.ts`).
 
@@ -197,6 +197,15 @@ Abeerdoom's eight patrol guards now keep their shifts online, as they do offline
 - The rounds and walks are exported from the build (`tools/export-world.py`, `server/data/resources.json` `watch.sites` and `watch.shifts`), searched on the ground the server walks; the export fails if any point of them cannot be stood on.
 - No protocol or save change. Tests: `tests/server/unit/watch-shifts.test.ts`.
 
+## v0.239 — Online: the wandering adventurers (MP-04-04d)
+
+The game's six adventurers now live online too: Aldric, Brenna, Corvin, Dara, Elsbeth and Fenwick go out from Vespar, Mynoc and Moonglen to hunt, fight, heal themselves and come home, on the server and with nobody online (`docs/server/ADVENTURERS.md`).
+
+- They decide as offline (`SIM.advChoose`, `advTarget`): rest in town, hunt, flee when badly hurt or outmatched, go home when low on supplies, at nightfall (the cautious) or when the hunting is poor. They walk ways to their hunting grounds worked out once by the export (`server/data/townsfolk.json` `adventurers`).
+- They fight with the game's blows, arrows and spells (the mage and the healer cast by `SIM.advSpell`, with mana, reagents and the book chance), bandage themselves and drink healing draughts. Near you every blow is stepped; far from everyone a fight is settled at once.
+- They answer Tobin's cry for help, and Mynoc's and Vespar's adventurers sometimes watch the cart road by Brigand's Rest while he is on it.
+- They are innocent: striking one is a crime, killing one a murder count; they fight back in self-defence. One that dies leaves a body with its kit and purse and is back home ten minutes later.
+- Saved through restarts (living system `adventurers`). Not yet: their loot, the market and bank, repairs, skill gains, moving town, the ghost's walk, the Ashfen outlaws and expeditions.
 ## v0.238 — Online: a crash never forgets a kill or a looting (MP-07-01)
 
 Crimes and murder counts are saved the moment they happen, with the character's items, instead of with the next 30-second save (`docs/server/KILL_LOOT.md`).

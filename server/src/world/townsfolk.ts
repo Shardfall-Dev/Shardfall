@@ -55,6 +55,7 @@ import COL = require('../../../shared/collision');
 import MV = require('../../../shared/movement');
 import type { SimApi, SimSearch } from '../../../shared/game-rules-adapter';
 import { Merchant, checkTrader, type TraderData, type Cargo, type MerchantHost } from './merchant';   // MP-04-01b
+import { Adventurers, checkAdventurers, type AdvData, type AdvHost } from './adventurers';   // MP-04-04d
 
 export type Spot = [number, number];
 /* [from, to, act, spots]: one block of the day (src/townlife.js LIFE_SCHED), with where the game sends this person for it */
@@ -65,7 +66,7 @@ export interface FolkData { id: string; name: string; role: string; prof: string
 export type Seat = [number, number, number, number];
 /* MP-04-02e: an upper floor (src/storeys.js): its stair foot on the street, the landing at the top in its pocket, and the pocket's box */
 export interface Storey { id: string; foot: Spot; landing: Spot; box: [number, number, number, number] }
-export interface TownsfolkData { world: string; build: string; people: FolkData[]; shelters: Record<string, Spot[]>; lines: Record<string, string[]>; seats: Seat[]; storeys: Storey[]; trader?: TraderData | null }
+export interface TownsfolkData { world: string; build: string; people: FolkData[]; shelters: Record<string, Spot[]>; lines: Record<string, string[]>; seats: Seat[]; storeys: Storey[]; trader?: TraderData | null; adventurers?: AdvData[] }
 
 export const FOLK = {
   pace: .55,            // game.js lifeGo: townsfolk walk at SF.WALK × .55
@@ -157,7 +158,7 @@ export function checkTownsfolk(m: any): TownsfolkData {
   const floor = (p: Spot) => storeys.findIndex(st => p[0] >= st.box[0] && p[0] < st.box[2] && p[1] >= st.box[1] && p[1] < st.box[3]);
   for (const st of storeys) if (floor(st.landing) < 0 || floor(st.foot) >= 0) throw new Error('townsfolk.json: the stair of ' + st.id + ' does not join the street to its floor');
   for (const f of m.people) for (const b of f.blocks) for (const p of b[3]) if (p[0] >= 2100 && p[0] <= 2600 && p[1] <= 120 && floor(p) < 0) throw new Error('townsfolk.json: ' + f.id + ' sleeps on no floor with a stair');
-  return { world: m.world, build: m.build, people: m.people, shelters, lines, seats, storeys, trader: checkTrader(m.trader) };   // MP-04-01b: the travelling merchant
+  return { world: m.world, build: m.build, people: m.people, shelters, lines, seats, storeys, trader: checkTrader(m.trader), adventurers: checkAdventurers(m.adventurers) };   // MP-04-01b: the travelling merchant
 }
 
 export interface Folk {
@@ -208,6 +209,7 @@ export interface FolkHost {
   validItem?(id: string): boolean;
   rng?(): number;
   fight?: Partial<MerchantHost>;   // MP-04-01c: blows, deaths, the abandoned cargo and the raids (world.ts)
+  adv?: AdvHost;                    // MP-04-04d: the wandering adventurers (world.ts); without it there are none
 }
 
 /* the tile search's view of the ground: standable tile centres and free steps, cached per tile (game.js navStatic / navCanStep),
@@ -267,6 +269,7 @@ export class Townsfolk {
   private seatOcc: Int32Array; private seatBad: Float64Array;   // MP-04-02c: who has each chair (nid, 0 free), and until when nobody tries it
   private lastHour = -1;
   readonly merchant: Merchant | null = null;   // MP-04-01b: Tobin and Hale on the cart road (not in list: their own walk)
+  readonly adventurers: Adventurers | null = null;   // MP-04-04d: the wandering adventurers (not in list: their own walk)
 
   constructor(readonly realmId: string, base: COL.World, private data: TownsfolkData, private SIM: SimApi, private host: FolkHost, private walk: number) {
     this.ground = groundOf(base);
@@ -284,6 +287,10 @@ export class Townsfolk {
       const H = host, m = new Merchant(realmId, data.trader, SIM, { now: H.now, hour: H.hour, hourSeconds: H.hourSeconds, world: H.world, nextNid: H.nextNid, place: H.place, told: (f, say) => H.told(f, say),
         danger: H.danger, hears: H.hears, deliver: H.deliver, prices: H.prices!, validItem: H.validItem || (() => true), seen: H.seen, ...(H.fight || {}) }, walk / FOLK.pace, H.rng || (() => .5));
       this.merchant = m; for (const f of m.bodies) { this.byNid.set(f.nid, f); host.place(f); }
+    }
+    if (data.adventurers && data.adventurers.length && host.adv) {
+      const A = new Adventurers(realmId, data.adventurers, SIM, host.adv, walk / FOLK.pace, host.adv.rng);
+      this.adventurers = A; for (const f of A.bodies) { this.byNid.set(f.nid, f); host.place(f); }
     }
   }
   private blockAt(f: Folk, hour: number) { const b = this.SIM.scheduleAt(f.d.blocks, hour); return b ? b.i : -1; }
@@ -318,7 +325,8 @@ export class Townsfolk {
     }
     this.stats.walking = walking;
     if (this.merchant) this.merchant.step(dt);   // MP-04-01b
-    if (this.tick % FOLK.thinkTicks === 0) { this.think(); if (this.merchant) this.merchant.think(); }
+    if (this.adventurers) this.adventurers.step(dt);   // MP-04-04d
+    if (this.tick % FOLK.thinkTicks === 0) { this.think(); if (this.merchant) this.merchant.think(); if (this.adventurers) { this.adventurers.think(); this.adventurers.settleAll(); } }
   }
   /* the schedule: a new block, the next wandering stop, a walk that gave up and is due again; before it, danger (MP-04-02b) */
   think() {
@@ -603,8 +611,10 @@ export class Townsfolk {
   }
   payload(f: Folk) {
     const d = f.d;
-    return { kind: 'folk', nid: f.nid, x: r2(f.s.x), y: r2(f.s.y), sect: f.s.sect, speed: r2(f.speed), id: d.id, name: d.name, role: d.role, prof: d.prof, town: d.town, hx: d.home[0], hy: d.home[1], act: f.act, doing: f.doing, ...(f.seated ? { sit: 1 } : {}), ...(d.prof === 'carter' ? { cart: f.carry } : {}), ...(d.prof === 'trader' && this.merchant && this.merchant.st.dest ? { dest: this.merchant.st.dest } : {}), ...this.fightPayload(f) };
+    return { kind: 'folk', nid: f.nid, x: r2(f.s.x), y: r2(f.s.y), sect: f.s.sect, speed: r2(f.speed), id: d.id, name: d.name, role: d.role, prof: d.prof, town: d.town, hx: d.home[0], hy: d.home[1], act: f.act, doing: f.doing, ...(f.seated ? { sit: 1 } : {}), ...(d.prof === 'carter' ? { cart: f.carry } : {}), ...(d.prof === 'trader' && this.merchant && this.merchant.st.dest ? { dest: this.merchant.st.dest } : {}), ...this.fightPayload(f), ...this.advPayload(f) };
   }
   /* MP-04-01c: Tobin's and Hale's health, so a page can show it (and strike them) */
-  private fightPayload(f: Folk) { const fr = this.merchant && this.merchant.combatant(f.nid); return fr ? { hp: Math.ceil(fr.hp), max: fr.max } : {}; }
+  private fightPayload(f: Folk) { const fr = (this.merchant && this.merchant.combatant(f.nid)) || (this.adventurers && this.adventurers.combatant(f.nid)); return fr ? { hp: Math.ceil(fr.hp), max: fr.max } : {}; }
+  /* MP-04-04d: an adventurer's look (the wardrobe dresses it by body and cloth, as advMake) and archetype */
+  private advPayload(f: Folk) { const a = this.adventurers && this.adventurers.of(f.nid); return a ? { look: { body: a.d.body, cloth: a.d.cloth }, style: a.d.style } : {}; }
 }

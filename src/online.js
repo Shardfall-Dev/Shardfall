@@ -347,6 +347,7 @@ function onWorldSource() {
     folkSeats: onFolkSeats,         // MP-04-02c: the inns' chairs
     folkStoreys: onFolkStoreys,     // MP-04-02e: the upper floors' stairs, for the townsfolk who sleep upstairs
     trader: onTraderSource,         // MP-04-01b: the travelling merchant, his markets and the cart road
+    adventurers: onAdventurersSource,   // MP-04-04d: the wandering adventurers, their homes and hunting grounds
     folkLines: () => JSON.parse(JSON.stringify(LIFE_LINES)),
     townSpawns: () => Object.fromEntries(CR.TOWNS.map(t => [t.id, CR.townReady(t.id, { shrines: SHRINES, npcs: ANN.npcs, stand: (x, y) => canStand({ kind: 'player' }, x, y) })])) };
 }
@@ -507,6 +508,76 @@ function onRaidSource() {
   const path = [pts[0]]; let i0 = 0;
   while (i0 < pts.length - 1) { let j = pts.length - 1; while (j > i0 + 1 && !free(pts[i0], pts[j])) j--; path.push(pts[j]); i0 = j; }
   return { camp: AMB_CAMP, spot: [r2(sp.x), r2(sp.y)], path: path.map(([x, y]) => [r2(x), r2(y)]) };
+}
+/* MP-04-04d (Living World step 6, src/adventurers.js): the wandering adventurers for the server, exported by tools/export-world.py into
+   server/data/townsfolk.json `adventurers`. Who: the lawful adventurers of SIM.ADV_ROSTER as advPopulate makes them (the outlaws of
+   the Ashfen camp wait for their own step), their actor id (the wardrobe dresses them by it), name, archetype, home town, courage,
+   body and cloth, and where each stands in its town (its home, advMake's lifeSpot round the market). Where they hunt: advPickGround's
+   rule over the spawners rather than the creatures of the moment (so the export is the same on every load): a spawner of a creature
+   that fights back, not a boss, not in a dungeon or on protected ground, ADV_CFG.hunt.min to .max from the town's centre, no harder
+   than the adventurer's power + 5, scored as advPickGround scores a creature; one ground per 25 m. For the best few, the way there
+   from its home, worked out once with the game's own search (ADV_NAV's passable ground, doors open) and string-pulled over standable
+   ground as the merchant's road is; a ground with no way to it is left out (advTravel's 'bad' ground). The server walks them along
+   that way, so nothing searches in its tick. Grounds are chosen with no player near (the offline 50 m rule is the server's). */
+const ON_ADV_GROUNDS = 4;
+/* MP-04-04d: the road watch, one more ground for an adventurer of a town on the merchant's route: a point of his cart road
+   ON_ADV_WATCH metres from the ambush point, on the town's side, within AMB_CFG.help of it (so a cry from there is heard), and the
+   way to it. Offline an adventurer hears Tobin only if its hunt happens to take it within 45 m of the road out there; online, those
+   of Mynoc and Vespar sometimes go and watch the road while he is on it (adventurers.ts). Null without the merchant or the point. */
+const ON_ADV_WATCH = 14;
+function onRoadWatch(town, home, o, pass, free) {
+  const t = LIFE.trader, sp = t && t.life && t.life.route.includes(town) && typeof ambSpot === 'function' ? ambSpot() : null; if (!sp) return null;
+  const road = ambRoad(), G = advGeo(town), r2 = v => Math.round(v * 100) / 100;
+  const dir = Math.hypot(road[0][0] - G.center.x, road[0][1] - G.center.y) < Math.hypot(road[road.length - 1][0] - G.center.x, road[road.length - 1][1] - G.center.y) ? -1 : 1;
+  let i = sp.i, acc = 0; while (i + dir >= 0 && i + dir < road.length && acc < ON_ADV_WATCH) { acc += Math.hypot(road[i + dir][0] - road[i][0], road[i + dir][1] - road[i][1]); i += dir; }
+  const g = navSnap(Math.floor(road[i][0]), Math.floor(road[i][1]), 4); if (!g || !canStand({ kind: 'npc' }, g[0] + .5, g[1] + .5)) return null;
+  const [sx, sy] = navSnap(Math.floor(home[0]), Math.floor(home[1])), [gx, gy] = g, pad = 40;
+  const S = SIM.newSearch({ sx, sy, gx, gy, passable: pass, canStep: navCanStep(o), cost: navCost, minCost: .7, maxNodes: 400000, goalR: 1.5,
+    bounds: [Math.max(0, Math.min(sx, gx) - pad), Math.max(0, Math.min(sy, gy) - pad), Math.min(W - 1, Math.max(sx, gx) + pad), Math.min(H - 1, Math.max(sy, gy) + pad)] });
+  let st; do st = S.step(1e6); while (st === 'running');
+  if (st !== 'found') return null;
+  const pts = [home].concat(S.path.slice(1).map(([x, y]) => [x + .5, y + .5])), path = [pts[0]]; let i0 = 0;
+  while (i0 < pts.length - 1) { let j = pts.length - 1; while (j > i0 + 1 && !free(pts[i0], pts[j])) j--; path.push(pts[j]); i0 = j; }
+  const end = path[path.length - 1];
+  if (Math.hypot(end[0] - sp.x, end[1] - sp.y) > SIM.AMB_CFG.help - 5) return null;
+  return { x: r2(end[0]), y: r2(end[1]), key: 'road', type: null, diff: 0, road: true, path: path.map(([x, y]) => [r2(x), r2(y)]) };
+}
+function onAdventurersSource() {
+  if (typeof ADV === 'undefined' || !ADV.list.length) return [];
+  const r2 = v => Math.round(v * 100) / 100, C = SIM.ADV_CFG, o = { doors: true }, pass = navPass(o), clear = navClear(pass, o), pad = 40, out = [];
+  const free = (p, q) => { const n = Math.max(1, Math.ceil(Math.hypot(q[0] - p[0], q[1] - p[1]) * 6)); for (let k = 0; k <= n; k++) if (!canStand({ kind: 'npc' }, p[0] + (q[0] - p[0]) * k / n, p[1] + (q[1] - p[1]) * k / n)) return false;
+    return clear(Math.floor(p[0]), Math.floor(p[1]), Math.floor(q[0]), Math.floor(q[1])); };
+  for (const e of ADV.list) {
+    const A = e.adv; if (!A || A.crim) continue;
+    const G = advGeo(A.town), cap = advPower(e), home = [r2(e.home.x), r2(e.home.y)], cands = [];
+    for (const s of SPAWNS) {
+      const d = MON[s.type]; if (s.quest || !d || d.boss || s.boss || (s.starterMoved && !s.max && !s.nightMax) || ecoP(s.type).temper === 'passive') continue;
+      if (levelAt(Math.floor(s.x), Math.floor(s.y)) || protAt(s.x, s.y)) continue;
+      const dd = Math.hypot(s.x - G.center.x, s.y - G.center.y); if (dd < C.hunt.min || dd > C.hunt.max) continue;
+      const diff = d.diff || 30; if (diff > cap + 5) continue;
+      cands.push({ s, diff, sc: 1 - Math.abs(cap - 10 - diff) / 100 - dd / 400 - (ecoP(s.type).temper === 'timid' ? .3 : 0) });
+    }
+    cands.sort((a, b) => b.sc - a.sc || (a.s.key < b.s.key ? -1 : 1));
+    const grounds = [];
+    for (const c of cands) {
+      if (grounds.length >= ON_ADV_GROUNDS) break;
+      if (grounds.some(g => Math.hypot(g.x - c.s.x, g.y - c.s.y) < 25)) continue;
+      const [sx, sy] = navSnap(Math.floor(home[0]), Math.floor(home[1])), g = navSnap(Math.floor(c.s.x), Math.floor(c.s.y), 4); if (!g) continue; const [gx, gy] = g;
+      if (!canStand({ kind: 'npc' }, gx + .5, gy + .5)) continue;
+      const S = SIM.newSearch({ sx, sy, gx, gy, passable: pass, canStep: navCanStep(o), cost: navCost, minCost: .7, maxNodes: 200000, goalR: 1.5,
+        bounds: [Math.max(0, Math.min(sx, gx) - pad), Math.max(0, Math.min(sy, gy) - pad), Math.min(W - 1, Math.max(sx, gx) + pad), Math.min(H - 1, Math.max(sy, gy) + pad)] });
+      let st; do st = S.step(1e6); while (st === 'running');
+      if (st !== 'found') continue;
+      const pts = [home].concat(S.path.slice(1).map(([x, y]) => [x + .5, y + .5])), path = [pts[0]]; let i0 = 0;
+      while (i0 < pts.length - 1) { let j = pts.length - 1; while (j > i0 + 1 && !free(pts[i0], pts[j])) j--; path.push(pts[j]); i0 = j; }
+      const end = path[path.length - 1];
+      grounds.push({ x: r2(end[0]), y: r2(end[1]), key: c.s.key, type: c.s.type, diff: c.diff, path: path.map(([x, y]) => [r2(x), r2(y)]) });
+    }
+    const rw = onRoadWatch(A.town, home, o, pass, free); if (rw) grounds.push(rw);
+    for (const g of grounds) if (g.path.length < 2) g.path.push(g.path[0].slice());
+    out.push({ id: e.actorId, name: e.name, style: A.key, town: A.town, courage: A.courage, body: A.body, cloth: A.D.cloth, home, grounds });
+  }
+  return out;
 }
 /* the counters for the server (Server Economy v1), exported by tools/export-world.py: every banker and shopkeeper the offline
    game places (game.js populate, anniabreen.js, frontier.js) at the post they keep (where they work: a townsperson with a daily
@@ -989,6 +1060,10 @@ function owFolkEnter(p, now) {
     life: { prof: p.prof, town: p.town, doing: p.doing, goal: { act: p.act } }, seated: !!p.sit, x: p.x, y: p.y, sect: p.sect || 0, speed: p.speed || 0, hp: p.max ? p.hp : 1, max: p.max || 1, buf: [[now, p.x, p.y, p.sect || 0, p.speed || 0]] };
   if (p.max) e.fights = true;   // MP-04-01c: Tobin and Hale can be struck (their health comes with them)
   if (p.dest) e.dest = p.dest;   // MP-04-01b: the travelling merchant's next market
+  /* MP-04-04d: a wandering adventurer wears its archetype's kit (advMake: SIM.ADV_STYLES' weapon, shield and armour) with its own look */
+  if (p.role === 'adventurer' && p.style && SIM.ADV_STYLES[p.style]) { const D = SIM.ADV_STYLES[p.style]; e.advOn = p.style; e.equip = emptyEquip(); if (D.weapon) e.equip.weapon = advItem(D.weapon); if (D.shield) e.equip.shield = advItem(D.shield);
+    for (const id of D.wear) { const s = SF.ITEMS[id] && SF.ITEMS[id].slot; if (s && !e.equip[s]) e.equip[s] = advItem(id); }
+    e._gLook = GEAR.npcLook(p.id || p.name, { body: p.look && p.look.body, cloth: p.look && p.look.cloth }); }
   if (p.prof === 'trader') { e.stall = true; e.counter = 'shop'; }   // MP-04-01d: at a market he keeps a shop counter (the server says when it is open)
   if (p.prof === 'carter') { e.life.cart = p.cart || 0; Object.defineProperty(e, 'towing', { get() { const g = this.life && this.life.goal; return g && /^cart/.test(g.act) ? 'orecart' : null; } }); }   // MP-04-02f: the ore cart behind him (src/mynoc.js mynocTow), as offline
   ONW.remotes.set(p.nid, e); ents.push(e);
@@ -1017,6 +1092,7 @@ function owFolkTalk(e) {
   if (act === 'shelter') { say(e, pick(LIFE_LINES.shelter)); return; }
   /* MP-04-01b: the travelling merchant on the road and Hale, his caravan guard (townlife.js lifeTalk) */
   if (L.prof === 'trader' && act === 'travel') { say(e, 'On the road to ' + (e.dest === 'vespar' ? 'Vespar' : 'Mynoc') + '. Find me at the market there.'); return; }
+  if (L.prof === 'adventurer') { say(e, act === 'town' ? pick(['Resting up before the next hunt.', 'The wilds pay, if you live to sell what you find.', 'Watch the roads at night, friend.']) : act === 'help' ? 'No time to talk! Someone needs help!' : act === 'fight' || act === 'flee' ? 'Not now!' : pick(['Good hunting out here.', 'Plenty of game past the fields.', 'Keep your blade ready.'])); return; }   // MP-04-04d
   if (e.stall && ONW.economy) return owOpenCounter(e);   // MP-04-01d: at a market, his stall (townlife.js lifeTalk: the shop while he sells)
   if (act === 'escort') { say(e, L.doing === 'walk' ? pick(['Keep moving, friend. Bandits work this road.', 'Eyes on the rocks. That is where they hide.']) : pick(['I keep Tobin alive between the towns.', 'The road between Mynoc and Vespar is not safe. Brigands in the rocks.'])); return; }
   const met = e.metAt && GT - e.metAt < 600; e.metAt = GT;
