@@ -177,6 +177,7 @@ Progress saves to the browser's local storage. If a save cannot be read, the sta
 - `tests/loot-smoke/run.py` — loot and carving guards in Chrome (ghost, stale window, pending open, expired body, reclaim, ghost HUD body), and through `steal_persist.py` stolen creature loot across save and reload (SF-QA-024): `python3 tests/loot-smoke/run.py Shardfall_v0.113.html`
 - `tests/cemetery-smoke/run.py` — the town cemeteries in Chrome (one per starting town, outside and near the guard zone, fence and one gate, graves, kit sprites, the walk back to town, day and night spawns, the rare lich, first loot, the ghoul): `python3 tests/cemetery-smoke/run.py Shardfall_v0.84.html`
 - `tests/server/unit/chat.test.ts` — the chat rules and the `say` protocol message; `tests/server/realtime.test.ts` covers delivery by range and limits.
+- `tests/server/unit/backup.test.ts`, `tests/server/backup.test.ts` — MP-09-03 backups: a live backup is one snapshot, restored into an empty database identical to its manifest, the server boots on it with a balanced audit; damaged, unfinished, newer-server and non-empty-target cases refused (`docs/server/BACKUPS.md`). Needs `pg_dump` / `pg_restore` at least the server's major version.
 - `tests/server/unit/living.test.ts`, `tests/server/living.test.ts` — Server Living World step 1: a realm alive with nobody online, the population through a restart (ids, places, spawner timers, time away, dice), settling, rejected rows, an unreadable database, epoch fencing; the second file runs it on PostgreSQL without a single client.
 - `tests/greenhand.test.js` — the Greenhand standing's pure rules (`shared/greenhand.js`): 5 hours, renouncing twice, damaged records are veterans, the harm and loot rules: `node tests/greenhand.test.js`
 - `tests/greenhand-smoke/run.py` — the Greenhand standing in Chrome: green name, a hostile creature holds back until struck, death keeps the belongings and carries the ghost, another's kill waits two minutes, no attacking the innocent, renouncing, the time running out, reload, old saves are veterans: `python3 tests/greenhand-smoke/run.py Shardfall_v0.242.html`
@@ -185,6 +186,15 @@ Progress saves to the browser's local storage. If a save cannot be read, the sta
 - `tests/gm-smoke/clips.py` — gear graphics beyond idle (Stage 6b) in Chrome: every weapon, armour set, clip, direction and body through the real renderer; art gaps graded against `tests/gm-smoke/clips_baseline.json`: `python3 tests/gm-smoke/clips.py Shardfall_v0.131.html [chrome] [--shots DIR] [--update-baseline]`
 - `tests/los-smoke/run.py` — line of sight in Chrome through real mouse, touch and key events at desktop and phone sizes: a held spell (at a creature and at the ground), a bow shot, the Attack button's aim assist and the Q target cycle are refused behind a wall and work in the open, with the wall both placed by the test and a real building wall found in the world: `python3 tests/los-smoke/run.py Shardfall_v0.120.html`
 - `tests/painted-smoke/run.py` — painted candidates in Chrome: flag off untouched, strict and bodies modes, fallbacks, equip/unequip, NPCs on the same path, save/reload, atlas preview, phone: `python3 tests/painted-smoke/run.py Shardfall_v0.113.html [chrome] [--shots DIR]`
+
+## vNEXT — Server: backups, the restore drill and incident runbooks (MP-09-03)
+
+The online realm's data can now be backed up and brought back, and there are written steps for when things go wrong (`docs/server/BACKUPS.md`, `docs/server/RUNBOOKS.md`). Nothing about play changes.
+
+- `npm run db:backup` takes one consistent copy of the game's data while the server runs: a single snapshot, a manifest with the file's checksum and a fingerprint of every table and each realm's gold. Player sessions are never in a backup.
+- `npm run db:restore` restores only into an empty database, all or nothing, refuses a damaged file or a backup from a newer server, and checks the restored data against the fingerprint before anything else runs. `npm run db:drill` does both against a scratch database; `npm run db:status` shows each realm's owner, last save and economy audit.
+- Runbooks for a database outage, a dupe, a leaked secret and two servers on one realm.
+- Tests: `tests/server/backup.test.ts` (a backup taken while a writer commits comes back identical, the server boots on it and the gold audit balances; damaged, unfinished, newer and non-empty cases refused), `tests/server/unit/backup.test.ts`.
 
 ## v0.242 — Online: the adventurers learn, mend their kit, walk back as ghosts and move between towns (MP-04-04e, part 2)
 
