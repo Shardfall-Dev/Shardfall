@@ -58,8 +58,9 @@ export function blinkRefusal(w: COL.World, x: number, y: number, occupied: boole
   return null;
 }
 /* the rune a release names: a rune in the pack (by its item id), or the refusal */
+/* UOR-1b: or a rune tome (its entry names the place: SF.MAGERY.travelMark) */
 export function runeOf(ch: any, sid: unknown): { it: any } | { why: string } {
-  const it = typeof sid === 'string' ? ch.pack.items.find((i: any) => i.sid === sid && i.id === 'rune') : null;
+  const it = typeof sid === 'string' ? ch.pack.items.find((i: any) => i.sid === sid && (i.id === 'rune' || i.id === 'rune_tome')) : null;
   return it ? { it } : { why: 'Choose one of your runes.' };
 }
 /* a mark as stored on the rune: the caster's exact point (ground it stood on, so Recall lands there) */

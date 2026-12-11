@@ -19,6 +19,10 @@ EXPECT = {
                  'pocket': dict({'panel': 'mgate', 'moved': True, 'legal': True, 'near': True, 'sameLevel': True, 'sight': True}, onMouth=True), 'pets_wall': {'legal': True, 'came': True, 'sight': True, 'sameLevel': True, 'apart': True}, 'pets_coast': {'legal': True, 'came': True, 'sight': True, 'sameLevel': True, 'apart': True}, 'recallPets': dict({'legal': True, 'came': True, 'sight': True, 'sameLevel': True, 'apart': True}, onMark=True),
                  'refused': {'panel': 'mgate', 'stayed': True, 'reopened': False, 'promptAfterStepOut': True, 'crossed': True}},
   'invis.js': {'cast': True, 'beforeExpiry': True, 'afterExpiry': False, 'flagCleared': True, 'hunted': True, 'skillHideKept': True, 'skillFlagGone': True, 'manualCleared': True, 'rehideKept': True, 'recast': True, 'recastEnds': True, 'moved': False},
+  # UOR-1a / UOR-1b: bank notes at the bank panel; the rune tome window, recall to a tome entry and a charge with no Magery
+  'tome.js': {'bankPanel': 'bank', 'input': True, 'wrote': True, 'note': {'value': 2500, 'name': 'Bank note · 2,500 gold'}, 'bankAfter': 1500, 'cash': True, 'bankCashed': 4000, 'noteGone': True,
+              'tomePanel': 'mtome', 'added': True, 'runes': 1, 'runesLeft': 0, 'charged': True, 'charges': 3, 'held': True, 'runePanel': 'mrunes', 'chosen': True, 'recalled': True,
+              'go': True, 'chargeRecall': True, 'chargesAfter': 2, 'out': True, 'runeBack': True},
   'targeting.js': {'keptAfterMiss': True, 'releasedOnTap': True, 'scrollInterrupt': {'after': {'scroll': 1, 'manaLost': 3}}, 'scrollHeld': 'magery.12', 'scrollLeft': 0},
 }
 def sub(exp, got, path=''):

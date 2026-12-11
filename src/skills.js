@@ -402,6 +402,7 @@ SK.addInscription = () => {
   const MG = SF.MAGERY; if (!MG || SF.RECIPE.insc_magery_01 || SF.RECIPES.some(r => r.insc)) return;
   for (const sp of MG.SPELLS) { if (sp.legacy || !sp.circle) continue; const inputs = { blankscroll: 1 }; for (const r of sp.regs || []) inputs[r] = (inputs[r] || 0) + 1;
     SF.RECIPES.push({ id: 'insc_' + sp.id.replace('.', '_'), name: 'Scroll: ' + sp.n, out: sp.scroll, qty: 1, skill: 'inscription', min: SK.inscMin(sp.circle), diff: SK.inscDiff(sp.circle), station: 'any', tool: 'scribepen', cat: 'Circle ' + sp.circle, insc: sp.id, inputs }); }
+  if (SF.RECIPES_TOME && !SF.RECIPE.insc_rune_tome) SF.RECIPES.push(Object.assign({}, SF.RECIPES_TOME));   // UOR-1b: the rune tome (src/magery.js)
   SF.reindexRecipes();
 };
 /* cartography recipes */
