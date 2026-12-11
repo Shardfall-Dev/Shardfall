@@ -1423,11 +1423,11 @@ function genDungeon(r, carve) {
     ['kp_rubble', 2], ['hd_bones', 2], ['hd_puddle', 2], ['kp_candelabra', 1]];
   const BELL2 = BELL.concat([['sb_pillar', 2], ['sb_pillar_broken', 2], ['sb_chain', 2], ['sb_ribs', 1]]), BELL3 = BELL.concat([['sb_pillar', 3], ['sb_pillar_broken', 1], ['sb_anchor', 2], ['sb_ribs', 2], ['sb_chain', 2], ['kp_statue', 1]]);
   const BELLB = [['sb_bell', 3], ['sb_pillar', 5], ['sb_anchor', 2], ['sb_ribs', 2], ['sb_lantern', 3], ['sb_chain', 2], ['sb_kelp_a', 2], ['sb_weed', 3], ['kp_candelabra', 2]];
-  for (const L of LEVELS) if (L.dg === 'bell') dunDress(rooms[L.id], 'bell' + L.id, 7300 + L.id, L.id === 3 ? BELL3 : L.id === 2 ? BELL2 : BELL, L.id === 1 ? 4 : 5, BELLB);
+  for (const L of LEVELS) if (L.dg === 'bell') dunDress(rooms[L.id], 'bell' + L.id, 7300 + L.id, L.id === 3 ? BELL3 : L.id === 2 ? BELL2 : BELL, L.id === 1 ? 5 : 7, BELLB);
 }
 /* Dungeon dressing from the Blender kits (keep-v1, hollowdeep-v1): a few extra props in every hall, from their own seeded stream and laid after
    the creatures and chests, so no layout, spawner or chest moves. kinds = [[sprite id, weight], ...]; never on the hall's central cross (the passages),
-   on a stair, a chest, a lamp or water, and never two props closer than 1.7 tiles. Skips ids whose art is missing (older builds). */
+   on a stair, a chest, a lamp or water, and never two props closer than 1.5 tiles. Skips ids whose art is missing (older builds). */
 function dunDress(rooms, zone, seed, kinds, per, bossKinds) {
   const rr = mulberry(seed), ok = kinds.filter(k => ENV_SPR[k[0]]); if (!ok.length) return 0; const tot = ok.reduce((a, k) => a + k[1], 0), used = [];
   const free = (x, y) => tAt(x, y) === T.CF && !STAIRS.some(o => Math.abs(o.x - x) <= 1 && Math.abs(o.y - y) <= 1);
@@ -1437,7 +1437,7 @@ function dunDress(rooms, zone, seed, kinds, per, bossKinds) {
   rooms.forEach((o, i) => { const boss = !!o.boss, want = boss ? 8 : (i === 0 ? 2 : per + Math.floor(rr() * 3)), list = boss && bossKinds ? bossKinds.filter(k => ENV_SPR[k[0]]) : ok, lt = list.reduce((a, k) => a + k[1], 0);
     if (!list.length) return;
     for (let k = 0, made = 0; made < want && k < 60; k++) { const x = o.x + 1 + Math.floor(rr() * (o.w - 2)), y = o.y + 1 + Math.floor(rr() * (o.h - 2));
-      if (!free(x, y) || !clear(x, y) || Math.abs(x - o.cx) <= 1 || Math.abs(y - o.cy) <= 1) continue; if (used.some(u => Math.hypot(u[0] - x, u[1] - y) < 1.7)) continue;
+      if (!free(x, y) || !clear(x, y) || Math.abs(x - o.cx) <= 1 || Math.abs(y - o.cy) <= 1) continue; if (used.some(u => Math.hypot(u[0] - x, u[1] - y) < 1.5)) continue;
       const id = pick(list, lt), px = x + .5, py = y + .5, p = place(id, px, py, { col: !!ENV_COL[id] }); p.dun = 1; used.push([x, y]); made++; n++; } });
   return n;
 }

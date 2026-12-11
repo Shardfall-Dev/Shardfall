@@ -133,11 +133,11 @@ function whCageArt(c) { c.p.open = c.freed; if (c.p.id !== '__lm' && ENV_SPR.wh_
 function whBowlArt(b) { b.p.taken = b.taken; }
 /* more dressing for every hall, after the creatures and chests so nothing else moves */
 const WH_EXTRA = {
-  wh1: [['wh_head_spikes', 3], ['wh_banner', 3], ['wh_brazier', 2], ['wh_pillar', 2], ['wh_rack', 2], ['wh_candles', 2], ['wh_pool', 1], ['wh_pillar_broken', 1]],
-  wh2: [['wh_heads_chain', 5], ['wh_head_spikes', 2], ['wh_gibbet', 2], ['wh_chandelier', 2], ['wh_banner', 2], ['wh_pool', 2], ['wh_candles', 2], ['wh_pillar', 1]],
-  wh3: [['wh_butcher', 3], ['wh_hooks', 3], ['wh_grate', 2], ['wh_pool', 2], ['wh_gibbet', 2], ['wh_rack', 1], ['wh_brazier', 2], ['wh_heads_chain', 1]],
-  wh4: [['wh_chandelier', 3], ['wh_pillar', 3], ['wh_brazier', 2], ['wh_candles', 3], ['wh_banner', 2], ['wh_bell', 1], ['wh_pool', 2], ['wh_head_spikes', 2]] };
-const WH_ALTAR = [['wh_pillar', 5], ['wh_chandelier', 3], ['wh_candles', 4], ['wh_banner', 2], ['wh_head_spikes', 2], ['wh_brazier', 2]];
+  wh1: [['wh_head_spikes', 3], ['wh_banner', 3], ['wh_brazier', 2], ['wh_pillar', 2], ['wh_rack', 2], ['wh_candles', 2], ['wh_pool', 1], ['wh_pillar_broken', 1], ['wh_obelisk', 2], ['wh_idol', 2], ['wh_sigil', 2], ['wh_cauldron', 1], ['wh_brand_forge', 1]],
+  wh2: [['wh_heads_chain', 5], ['wh_head_spikes', 2], ['wh_gibbet', 2], ['wh_chandelier', 2], ['wh_banner', 2], ['wh_pool', 2], ['wh_candles', 2], ['wh_pillar', 1], ['wh_brand_forge', 2], ['wh_idol', 2], ['wh_obelisk', 1], ['wh_sigil', 1]],
+  wh3: [['wh_butcher', 3], ['wh_hooks', 3], ['wh_grate', 2], ['wh_pool', 2], ['wh_gibbet', 2], ['wh_rack', 1], ['wh_brazier', 2], ['wh_heads_chain', 1], ['wh_cauldron', 3], ['wh_brand_forge', 2], ['wh_sigil', 2], ['wh_obelisk', 1]],
+  wh4: [['wh_chandelier', 3], ['wh_pillar', 3], ['wh_brazier', 2], ['wh_candles', 3], ['wh_banner', 2], ['wh_bell', 1], ['wh_pool', 2], ['wh_head_spikes', 2], ['wh_obelisk', 3], ['wh_sigil', 4], ['wh_idol', 2], ['wh_cauldron', 1]] };
+const WH_ALTAR = [['wh_pillar', 5], ['wh_chandelier', 3], ['wh_candles', 4], ['wh_banner', 2], ['wh_head_spikes', 2], ['wh_brazier', 2], ['wh_obelisk', 4], ['wh_sigil', 3], ['wh_idol', 2]];
 
 function genWyrmhold() {   // chest traps roll on the game's R: give them a stream of their own, so the shared stream (and every seeded test) is untouched
   const R0 = R; R = mulberry(8167); try { whGen(); } finally { R = R0; }
@@ -210,7 +210,7 @@ function whGen() {
     R2.forEach((o, i) => { if (i === 0) return;
       if (o.boss) { mk(o, ['archdaemon', 1, 1], { r: 1, delay: 600, boss: true, y: o.y + o.h - 7.5 }); chest(o.x + 2, o.y + 2, 2, L); chest(o.x + o.w - 3, o.y + 2, 2, L); chest(o.x + 2, o.y + o.h - 3, 2, L); chest(o.x + o.w - 3, o.y + o.h - 3, 2, L); return; }
       mk(o, C.mix[(i - 1) % C.mix.length]); if (r() < .6) chest(o.x + 2, o.y + o.h - 2, C.chest[i % 2], L); }); }
-  for (const L of Ls) dunDress(WHS.rooms[L.zone], L.zone, 8181 + L.id, WH_EXTRA[L.zone], L.zone === 'wh1' ? 3 : 4, WH_ALTAR);
+  for (const L of Ls) dunDress(WHS.rooms[L.zone], L.zone, 8181 + L.id, WH_EXTRA[L.zone], L.zone === 'wh1' ? 5 : 7, WH_ALTAR);
   // the gory pieces dunDress laid down join the reduced-gore swap list
   for (const a of PIECES.values()) for (const p of a) if (p && p.id && WH_GORE[p.id] && !p.whBase) { const L = levelOf(Math.floor(p.x), Math.floor(p.y)); if (L && L.dg === 'wyrmhold') { p.whBase = p.id; WHS.gore.push(p); } }
   whGoreApply();

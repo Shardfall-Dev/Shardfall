@@ -194,6 +194,8 @@ Progress saves to the browser's local storage. If a save cannot be read, the sta
 
 The Sunken Bell, the starter dungeon, had no art of its own and borrowed pieces from other dungeons. New Blender kit `bell-v1` (17 pieces, `docs/art/ENVKIT_BELL_V1.md`): barnacle-crusted columns and pews, hanging fishing nets, kelp, rotted barrels, a rusted anchor and chain, a wreck's ribs, glowing chapel lamps and a fallen verdigris bell. Each level has its own mix and the bell chamber is dressed with the fallen bell, anchors and ribs. Dressing stays on its own seeded stream, so no layout, creature or chest moves. The other five dungeons already have kits (keep-v1, hollowdeep-v1, crypt-v1, tithe-v1). Zero Ludo credits.
 
+Second half of the art pass: the five other dungeons (Liar's Keep, Hollowdeep, Gilt Maw, Sorrowstone, Wyrmhold) each get five new Blender set-dressing pieces in their own kits (25 in all: chessboard, fallen chandelier and rug for the Keep; stalagmites, glow-crystals and a winch for Hollowdeep; scales, a serpent statue and eggs for Gilt Maw; tombstones, a bier and ghost lamps for Sorrowstone; obelisks, sigils and a brand forge for Wyrmhold; details in `docs/art/ENVKIT_*_V1.md`). Every hall holds one to two more props than before, deeper levels lean on the new pieces, and the Bell's anchor and chain pile are redrawn. Layouts, spawners and chests do not move (dressing runs on each dungeon's own seeded stream); 0 Ludo credits.
+
 ## v0.254 — Online: guilds and guild wars (MP-08c)
 
 Guilds the old-school way, online (`docs/server/GUILDS.md`).

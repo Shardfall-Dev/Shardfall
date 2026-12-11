@@ -2181,10 +2181,10 @@ def kit_inn_v1():
 # ---------------------------------------------------------------- Bell kit (bell-v1): the Sunken Bell, the tier-1 drowned chapel by Abeerdoom
 # Barnacle-crusted columns and pews, hanging fishing nets, kelp, rotted barrels, a rusted anchor and chain, a ship's ribs, a green bronze
 # bell on its side, shells and weed. Self-contained like keep-v1 (helpers prefixed sb_), no Ludo, no masks.
-SPAL = dict(stone=['#4c5254', '#454b4e', '#545a59'], stoned='#2f3638', barn='#c9c4b0', barnd='#9b9684', weed='#3d6a48', weedd='#274a33', weedl='#5d8c58',
+SBPAL = dict(stone=['#4c5254', '#454b4e', '#545a59'], stoned='#2f3638', barn='#c9c4b0', barnd='#9b9684', weed='#3d6a48', weedd='#274a33', weedl='#5d8c58',
             wood='#4a3c2e', woodd='#32281f', woodl='#65533f', rope='#8a7a58', ropel='#a8966c', cork='#b58a4e', iron='#34312f', rust='#7a4528', rustl='#9a5a32',
             bronze='#3f7a64', bronzel='#6aa890', bronzed='#2a5646', shell='#d9c8b6', shellp='#c98a86', glass='#b8e0d0', flame='#9affd0', bone='#cfc5a8')
-def sb_c(k, j=0.0, rnd=None): return hexcol(SPAL[k] if isinstance(SPAL[k], str) else SPAL[k][0], j, rnd)
+def sb_c(k, j=0.0, rnd=None): return hexcol(SBPAL[k] if isinstance(SBPAL[k], str) else SBPAL[k][0], j, rnd)
 def sb_stone(): return mat_color('sb_stone', rough=0.9, noise=0.5)
 def sb_barnm(): return mat_color('sb_barn', rough=0.95, noise=0.4)
 def sb_wood(): return mat_color('sb_wood', rough=0.92, noise=0.4)
@@ -2299,7 +2299,7 @@ def sb_lantern(seed):
     box(0.26, -0.1, 1.4, 0.46, 0.1, 1.44, c, mat=im); hd_cone((0.36, 0, 1.76), (0.36, 0, 1.86), 0.14, 0.02, c, im, seg=4)
     for sx, sy in ((-1, -1), (1, -1), (1, 1), (-1, 1)): box(0.36 + sx * 0.09 - 0.012, sy * 0.09 - 0.012, 1.44, 0.36 + sx * 0.09 + 0.012, sy * 0.09 + 0.012, 1.76, c, mat=im)
     box(0.28, -0.075, 1.46, 0.44, 0.075, 1.74, sb_c('glass'), mat=mat_color('sb_pane', rough=0.3, emit=0.8))
-    blob(0.36, 0, 1.6, 0.06, hexcol(SPAL['flame']), mat=sb_glow(), rnd=rnd, sub=1, squash=1.5, jitter=0.0)
+    blob(0.36, 0, 1.6, 0.06, hexcol(SBPAL['flame']), mat=sb_glow(), rnd=rnd, sub=1, squash=1.5, jitter=0.0)
     sb_barnacles(rnd, 0, 0, 0.1, 0.8, 0.04, 8, 0.025)
     for k in range(3): sb_weed_blade((0.05, 0.03, 0.1), (rnd.uniform(-0.1, 0.1), 0.06, rnd.uniform(0.4, 0.8)), 0.04, sb_c('weedd', 0.05, rnd), rnd)
 
@@ -2382,6 +2382,364 @@ def kit_bell_v1():
     K['sb_shells'] = (lambda: sb_shells(916), 64, 40, 32, 24, 'prop')
     K['sb_weed'] = (lambda: sb_weed_decal(917), 80, 44, 40, 22, 'wall')
     return K
+
+# ---------------------------------------------------------------- Dungeon art pass 2: extra set-dressing for every dungeon kit (d2_ helpers)
+# Added to the existing kits through PASS2 (merged in main()); same camera, scale and palettes as the kit each piece joins.
+def d2_link(x, y, z, ang, L, w, col, mat, hole=True):
+    """one chain link lying flat: an iron slab with a dark eye on top"""
+    box(x - L / 2, y - w / 2, z, x + L / 2, y + w / 2, z + w * 0.7, col, mat=mat, bevel=0.015, rz=ang)
+    if hole:
+        ca, sa = math.cos(math.radians(ang)), math.sin(math.radians(ang))
+        box(x - L * 0.3, y - w * 0.22, z + w * 0.66, x + L * 0.3, y + w * 0.22, z + w * 0.74, hexcol('#0e0e10'), mat=mat_color('d2_eye', rough=1.0), rz=ang)
+
+def d2_chain(pts, L, w, col, mat, rnd, z0=0.0):
+    """a chain along the polyline pts (x, y), links alternating flat and edge-on"""
+    n = 0
+    for (x0, y0), (x1, y1) in zip(pts, pts[1:]):
+        d = math.hypot(x1 - x0, y1 - y0); k = max(1, int(d / (L * 0.72))); ang = math.degrees(math.atan2(y1 - y0, x1 - x0))
+        for i in range(k):
+            t = (i + 0.5) / k; x, y = x0 + (x1 - x0) * t, y0 + (y1 - y0) * t
+            if n % 2 == 0: d2_link(x, y, z0, ang, L, w, col, mat)
+            else: box(x - L * 0.45, y - w * 0.18, z0, x + L * 0.45, y + w * 0.18, z0 + w * 1.05, col, mat=mat, bevel=0.012, rz=ang)
+            n += 1
+
+def sb_anchor_big(seed):
+    """a big rusted admiralty anchor leaning on its fluke, its chain running off across the floor"""
+    rnd = random.Random(seed); im = sb_metal(); c = sb_c('rust', 0.05, rnd); cd = sb_c('iron', 0.04, rnd)
+    for i in range(6):
+        a = rnd.uniform(0, math.tau); blob(math.cos(a) * 0.5, math.sin(a) * 0.4, 0.07, rnd.uniform(0.12, 0.2), sb_c('stone', 0.06, rnd), mat=sb_stone(), rnd=rnd, sub=1, squash=0.6, jitter=0.25)
+    hd_beam((0.0, 0.0, 0.12), (0.0, 0.0, 2.15), 0.17, 0.17, c, im)                            # shank
+    hd_beam((-0.52, 0.0, 1.9), (0.52, 0.0, 1.9), 0.12, 0.12, sb_c('rustl'), im)              # stock
+    for sx in (-1, 1): blob(sx * 0.56, 0, 1.9, 0.1, c, mat=im, rnd=rnd, sub=1, jitter=0.05)
+    blob(0, 0, 0.15, 0.2, cd, mat=im, rnd=rnd, sub=1, jitter=0.05, squash=0.8)                # crown
+    for sx in (-1, 1):                                                                        # the curved arms
+        pts = [(sx * 0.1, 0, 0.18), (sx * 0.38, 0, 0.32), (sx * 0.62, 0, 0.62), (sx * 0.78, 0, 0.98)]
+        for p0, p1 in zip(pts, pts[1:]): hd_beam(p0, p1, 0.15, 0.15, c, im)
+        hd_cone((sx * 0.78, 0, 0.98), (sx * 0.88, 0, 1.25), 0.2, 0.0, cd, im, seg=4)         # the flukes
+    for k in range(8):                                                                        # shackle ring on top
+        a = k / 8 * math.tau; blob(math.cos(a) * 0.2, 0, 2.38 + math.sin(a) * 0.2, 0.06, sb_c('rustl'), mat=im, rnd=rnd, sub=1, jitter=0.05)
+    hd_beam((0, 0, 2.15), (0, 0, 2.3), 0.12, 0.12, cd, im)
+    d2_chain([(0.0, 0.3), (0.5, 0.55), (0.9, 0.95)], 0.2, 0.12, cd, im, rnd)
+    sb_barnacles(rnd, 0, 0, 0.3, 1.9, 0.12, 22, 0.04)
+    for k in range(5): sb_weed_blade((rnd.uniform(-0.15, 0.15), 0.14, 0.15), (rnd.uniform(-0.3, 0.3), 0.16, rnd.uniform(0.7, 1.4)), 0.06, sb_c('weed', 0.05, rnd), rnd)
+
+def sb_chain_heap(seed):
+    """two heavy chains lying in loose coils, dark iron with rust only on the edges"""
+    rnd = random.Random(seed); im = sb_metal(); cd = sb_c('iron', 0.05, rnd)
+    blob(0.0, 0.0, 0.02, 0.38, sb_c('stoned', 0.05, rnd), mat=sb_stone(), rnd=rnd, sub=1, squash=0.2, jitter=0.2)
+    for ring, (R, z) in enumerate(((0.36, 0.0), (0.26, 0.09), (0.15, 0.17))):
+        pts = [(math.cos(a / 10 * math.tau + ring) * R, math.sin(a / 10 * math.tau + ring) * R * 0.8) for a in range(11)]
+        d2_chain(pts, 0.17, 0.1, cd, im, rnd, z0=z)
+    d2_chain([(0.1, 0.1), (0.5, 0.35), (0.85, 0.3)], 0.17, 0.1, cd, im, rnd)
+    for i in range(6): blob(rnd.uniform(-0.3, 0.3), rnd.uniform(-0.25, 0.25), 0.18, 0.025, sb_c('rustl', 0.06, rnd), mat=im, rnd=rnd, sub=1, jitter=0.1)
+    sb_barnacles(rnd, 0, 0, 0.03, 0.15, 0.32, 6, 0.03)
+
+# ---- Liar's Keep
+def kp_rug(seed):
+    """flat: a long crimson rug with a gilt border, a worn bald patch and frayed ends"""
+    rnd = random.Random(seed); cm = kp_cloth(); W, H = 0.95, 0.5
+    box(-W, -H, 0.004, W, H, 0.014, kp_c('giltd'), mat=cm)
+    box(-W + 0.07, -H + 0.07, 0.014, W - 0.07, H - 0.07, 0.022, kp_c('crimson', 0.04, rnd), mat=cm)
+    box(-W + 0.2, -H + 0.16, 0.022, W - 0.2, H - 0.16, 0.03, kp_c('purple', 0.03, rnd), mat=cm)
+    for i in range(4): box(-0.55 + i * 0.36, -0.08, 0.03, -0.37 + i * 0.36, 0.08, 0.036, kp_c('gilt'), mat=kp_gilt(), rz=45)
+    blob(0.35, 0.12, 0.034, 0.17, kp_c('stoned', 0.04, rnd), mat=cm, rnd=rnd, sub=1, squash=0.03, jitter=0.3)
+    for sx in (-1, 1):
+        for i in range(9): box(sx * (W + 0.05) - 0.03, -H + 0.05 + i * 0.11, 0.004, sx * (W + 0.05) + 0.03, -H + 0.09 + i * 0.11, 0.01, kp_c('giltd'), mat=cm)
+
+def kp_chess(seed):
+    """a giant stone chessboard, a game of lies left half played: big pieces stand on the squares"""
+    rnd = random.Random(seed); sm = kp_stone(); n = 4; S = 0.36
+    for i in range(n):
+        for j in range(n):
+            col = hexcol('#8a8478' if (i + j) % 2 else '#34312e', 0.03, rnd)
+            box(-n * S / 2 + i * S, -n * S / 2 + j * S, 0.0, -n * S / 2 + (i + 1) * S, -n * S / 2 + (j + 1) * S, 0.05, col, mat=sm, bevel=0.005)
+    def piece(x, y, h, col, kind):
+        cyl(x, y, 0.05, 0.12, 0.13, col, mat=sm, seg=10, r1=0.1)
+        cyl(x, y, 0.12, 0.12 + h * 0.6, 0.09, col, mat=sm, seg=10, r1=0.06)
+        blob(x, y, 0.12 + h * 0.66, 0.1, col, mat=sm, rnd=rnd, sub=1, jitter=0.03)
+        if kind == 'king': box(x - 0.015, y - 0.015, 0.12 + h * 0.74, x + 0.015, y + 0.015, 0.12 + h * 0.74 + 0.16, col, mat=sm); box(x - 0.07, y - 0.015, 0.12 + h * 0.74 + 0.07, x + 0.07, y + 0.015, 0.12 + h * 0.74 + 0.1, col, mat=sm)
+        if kind == 'knight': hd_cone((x, y, 0.12 + h * 0.6), (x + 0.1, y, 0.12 + h * 0.95), 0.07, 0.03, col, sm, seg=4)
+    piece(0.0, 0.0, 0.8, hexcol('#c9c2b0'), 'king'); piece(-0.36, 0.36, 0.55, hexcol('#2a2826'), 'knight'); piece(0.36, -0.36, 0.4, hexcol('#c9c2b0'), 'pawn')
+    cyl(0.18, 0.5, 0.05, 0.1, 0.12, hexcol('#2a2826'), mat=sm, seg=8); cyl(-0.5, -0.1, 0.0, 0.05, 0.09, hexcol('#c9c2b0'), mat=sm, seg=8, r1=0.09)
+
+def kp_chandelier_fallen(seed):
+    """an iron candle ring that crashed to the floor: bent rim, wax stubs, a snapped chain, tipped candles"""
+    rnd = random.Random(seed); im = kp_metal(); wm = mat_color('kp_wax', rough=0.7)
+    pts = [(math.cos(k / 12 * math.tau) * 0.52, math.sin(k / 12 * math.tau) * 0.42) for k in range(13)]
+    for (x0, y0), (x1, y1) in zip(pts, pts[1:]): hd_beam((x0, y0, 0.1 + (0.1 if x0 > 0.2 else 0)), (x1, y1, 0.1 + (0.1 if x1 > 0.2 else 0)), 0.07, 0.07, kp_c('iron'), im)
+    for k in range(8):
+        a = k / 8 * math.tau; x, y = math.cos(a) * 0.5, math.sin(a) * 0.4
+        if k in (2, 5): box(x - 0.035, y - 0.035, 0.12, x + 0.035, y + 0.035, 0.34, kp_c('wax', 0.05, rnd), mat=wm)
+        else: cyl(x, y, 0.1, 0.18, 0.035, kp_c('wax', 0.05, rnd), mat=wm, seg=6)
+    for sx in (-1, 1): hd_beam((0, 0, 0.12), (sx * 0.5, sx * 0.0, 0.14), 0.04, 0.04, kp_c('iron'), im)
+    d2_chain([(-0.05, 0.05), (-0.3, 0.7), (0.2, 0.95), (0.6, 0.8)], 0.17, 0.09, kp_c('iron'), im, rnd, z0=0.0)
+    for i in range(5): blob(rnd.uniform(-0.45, 0.45), rnd.uniform(-0.35, 0.35), 0.03, 0.07, kp_c('wax', 0.04, rnd), mat=wm, rnd=rnd, sub=1, squash=0.2, jitter=0.2)
+    blob(0.18, -0.12, 0.2, 0.05, hexcol('#ffc060'), mat=kp_glow(), rnd=rnd, sub=1, squash=1.4, jitter=0.0)
+
+def kp_screen(seed):
+    """a folding painted screen, three panels in a zigzag, each with a gilt oval where a face has been scraped out"""
+    rnd = random.Random(seed); cm = kp_cloth(); H = 1.5
+    for i, (x, rz) in enumerate(((-0.62, 20), (0.0, -20), (0.62, 20))):
+        box(x - 0.31, -0.03, 0, x + 0.31, 0.03, H, kp_c('woodd'), mat=kp_wood(), bevel=0.01, rz=rz)
+        box(x - 0.26, -0.035, 0.08, x + 0.26, 0.035, H - 0.08, kp_c('purple' if i != 1 else 'crimson', 0.05, rnd), mat=cm, rz=rz)
+        blob(x, -0.04 if rz > 0 else 0.04, 0.95, 0.12, kp_c('giltl', 0.04, rnd), mat=kp_gilt(), rnd=rnd, sub=1, squash=0.2, jitter=0.03).scale = (0.9, 0.25, 1.7)
+        box(x - 0.2, -0.04, 0.15, x + 0.2, 0.04, 0.2, kp_c('gilt'), mat=kp_gilt(), rz=rz)
+    box(-0.66, -0.03, H - 0.01, 0.66, 0.03, H + 0.05, kp_c('woodd'), mat=kp_wood())
+
+def kp_mask_pile(seed):
+    """a heap of discarded theatre masks: pale and gilt ovals, eye-holes dark, a few grinning"""
+    rnd = random.Random(seed); gm = kp_gilt(); cm = mat_color('kp_mask', rough=0.6)
+    for i in range(12):
+        a = rnd.uniform(0, math.tau); d = rnd.uniform(0.0, 0.3); x, y = math.cos(a) * d, math.sin(a) * d * 0.8; z = 0.05 + rnd.uniform(0, 0.2) * (1 - d / 0.4)
+        col = kp_c('giltl', 0.05, rnd) if i % 3 == 0 else hexcol(rnd.choice(['#d8d0be', '#c4bca8', '#e6dfcd']), 0.04, rnd)
+        o = blob(x, y, z, 0.12, col, mat=gm if i % 3 == 0 else cm, rnd=rnd, sub=1, squash=0.3, jitter=0.05); o.scale = (0.8, 1.2, 0.35); o.rotation_euler = (rnd.uniform(-0.5, 0.5), rnd.uniform(-0.5, 0.5), rnd.uniform(0, 3))
+        for sx in (-0.045, 0.045): blob(x + sx, y - 0.03, z + 0.05, 0.022, hexcol('#0e0c0c'), mat=cm, rnd=rnd, sub=1, squash=0.5, jitter=0.0)
+    blob(0, 0.0, 0.03, 0.4, kp_c('crimson', 0.04, rnd), mat=kp_cloth(), rnd=rnd, sub=1, squash=0.1, jitter=0.25)
+
+# ---- Hollowdeep
+def hd_stalagmites(seed):
+    rnd = random.Random(seed)
+    blob(0, 0, 0.03, 0.5, hexcol(HPAL['rockd']), mat=hd_wet(), rnd=rnd, sub=1, squash=0.15, jitter=0.25)
+    for i, (x, y, h, r) in enumerate(((0.0, 0.0, 1.35, 0.17), (0.28, 0.14, 0.8, 0.13), (-0.26, 0.1, 0.62, 0.12), (0.1, -0.28, 0.48, 0.1), (-0.12, 0.34, 0.36, 0.08))):
+        hd_cone((x, y, 0.03), (x + rnd.uniform(-0.04, 0.04), y, h), r, 0.015, hexcol(rnd.choice(HPAL['rock']), 0.06, rnd), hd_wet(), seg=7)
+        blob(x, y, 0.06, r * 1.15, hexcol(HPAL['moss'], 0.08, rnd), mat=hd_wet(), rnd=rnd, sub=1, squash=0.4, jitter=0.2)
+    blob(0.36, -0.1, 0.02, 0.2, hexcol(HPAL['water']), mat=mat_color('hd_dw', rough=0.05, emit=0.1), rnd=rnd, sub=1, squash=0.04, jitter=0.2)
+
+def hd_glow_crystals(seed):
+    """a cluster of teal glow-crystals pushing out of a rock"""
+    rnd = random.Random(seed); gl = mat_color('hd_cry', rough=0.25, emit=2.4); gd = mat_color('hd_cryd', rough=0.3, emit=1.0)
+    hd_rock(0, 0, 0.1, 0.4, rnd, squash=0.5)
+    for i, (x, y, h, tl) in enumerate(((0, 0, 1.0, 0.0), (0.2, 0.1, 0.7, 0.35), (-0.2, 0.06, 0.62, -0.3), (0.06, -0.2, 0.5, 0.2), (-0.12, -0.14, 0.4, -0.25), (0.28, -0.1, 0.36, 0.4))):
+        col = hexcol(HPAL['fungus'] if i % 2 else '#7af0d4', 0.04, rnd)
+        hd_cone((x, y, 0.18), (x + tl * 0.4, y + rnd.uniform(-0.05, 0.05), 0.18 + h), 0.1, 0.0, col, gl if i % 2 else gd, seg=6)
+    for k in range(4): blob(rnd.uniform(-0.3, 0.3), rnd.uniform(-0.25, 0.25), 0.04, 0.05, hexcol(HPAL['fungusd']), mat=gd, rnd=rnd, sub=1, squash=0.5, jitter=0.2)
+
+def hd_winch(seed):
+    """a timber hoist over a shaft: two posts, a drum with a crank, a rope and a hanging bucket; a dark hole below"""
+    rnd = random.Random(seed); wm = hd_wood(); im = hd_iron()
+    blob(0, 0.0, 0.01, 0.38, hexcol('#0b0b0c'), mat=mat_color('hd_hole', rough=1.0), rnd=rnd, sub=1, squash=0.03, jitter=0.1)
+    for sx in (-0.62, 0.62): hd_beam((sx, -0.3, 0), (sx, 0.0, 1.5), 0.13, 0.13, hexcol(HPAL['timber'], 0.05, rnd), wm); hd_beam((sx, 0.3, 0), (sx, 0.0, 1.5), 0.13, 0.13, hexcol(HPAL['timber'], 0.05, rnd), wm)
+    hd_beam((-0.7, 0, 1.45), (0.7, 0, 1.45), 0.1, 0.1, hexcol(HPAL['timberd']), wm)
+    cyl(-0.45, 0, 1.2, 1.7, 0.001, hexcol('#000'), mat=im, seg=3, axis='x') if False else None
+    cyl(-0.4, 0, 1.2, 0.9, 0.17, hexcol(HPAL['timberl'], 0.05, rnd), mat=wm, seg=10, axis='x')
+    hd_beam((0.5, 0, 1.2), (0.78, 0.0, 1.2), 0.04, 0.04, hexcol(HPAL['iron']), im); hd_beam((0.78, 0, 1.2), (0.78, 0.0, 0.9), 0.04, 0.04, hexcol(HPAL['iron']), im)
+    hd_beam((0.0, 0.05, 1.18), (0.0, 0.05, 0.62), 0.025, 0.025, hexcol(HPAL['rope']), wm)
+    cyl(0, 0.05, 0.3, 0.62, 0.15, hexcol(HPAL['timber'], 0.05, rnd), mat=wm, seg=9, r1=0.12)
+    for z in (0.35, 0.55): cyl(0, 0.05, z, z + 0.03, 0.16, hexcol(HPAL['iron']), mat=im, seg=9)
+
+def hd_miner_remains(seed):
+    """a miner who did not come back: ribs, a skull in a rusted helmet, a pick, a lamp gone dark"""
+    rnd = random.Random(seed); bm = mat_color('hd_bn', rough=0.75, noise=0.2); im = hd_iron()
+    blob(0, 0, 0.02, 0.42, hexcol(HPAL['rockd']), mat=hd_wet(), rnd=rnd, sub=1, squash=0.1, jitter=0.25)
+    for i in range(5): cx = -0.05 + i * 0.08; hd_beam((cx, -0.12, 0.08), (cx + 0.02, 0.0, 0.2), 0.03, 0.03, hexcol(HPAL['bone']), bm); hd_beam((cx + 0.02, 0.0, 0.2), (cx, 0.12, 0.08), 0.03, 0.03, hexcol(HPAL['bone']), bm)
+    hd_beam((0.0, -0.02, 0.1), (0.5, 0.0, 0.07), 0.04, 0.04, hexcol(HPAL['boned']), bm); hd_beam((-0.05, 0.02, 0.1), (-0.5, 0.1, 0.07), 0.04, 0.04, hexcol(HPAL['boned']), bm)
+    blob(-0.42, -0.04, 0.12, 0.11, hexcol(HPAL['bone']), mat=bm, rnd=rnd, sub=1, jitter=0.04)
+    blob(-0.42, -0.04, 0.17, 0.125, hexcol('#6a4a2a'), mat=im, rnd=rnd, sub=1, squash=0.6, jitter=0.03)
+    hd_beam((0.15, -0.3, 0.04), (0.55, -0.25, 0.06), 0.035, 0.035, hexcol(HPAL['timber']), hd_wood()); hd_cone((0.55, -0.25, 0.06), (0.7, -0.22, 0.1), 0.06, 0.0, hexcol(HPAL['ironl']), im, seg=4)
+    cyl(0.25, 0.25, 0.02, 0.14, 0.06, hexcol(HPAL['iron']), mat=im, seg=7)
+
+def hd_support(seed):
+    """a stone-and-timber roof prop: a thick stone footing, a squared post, a cap beam and cross braces, split by the weight above"""
+    rnd = random.Random(seed); wm = hd_wood()
+    box(-0.34, -0.34, 0, 0.34, 0.34, 0.2, hexcol(rnd.choice(HPAL['rock']), 0.05, rnd), mat=hd_wet(), bevel=0.03)
+    hd_beam((0, 0, 0.18), (0.02, 0, 1.75), 0.26, 0.26, hexcol(HPAL['timber'], 0.05, rnd), wm)
+    hd_beam((-0.5, 0, 1.7), (0.5, 0, 1.78), 0.2, 0.2, hexcol(HPAL['timberd'], 0.05, rnd), wm)
+    for sx in (-1, 1): hd_beam((sx * 0.5, 0, 1.55), (sx * 0.14, 0, 1.1), 0.1, 0.1, hexcol(HPAL['timberl']), wm)
+    box(-0.12, -0.14, 0.7, 0.14, 0.14, 0.78, hexcol(HPAL['iron']), mat=hd_iron())
+    for i in range(4): blob(rnd.uniform(-0.3, 0.3), rnd.uniform(-0.3, 0.3), 0.08, 0.07, hexcol(HPAL['moss'], 0.08, rnd), mat=hd_wet(), rnd=rnd, sub=1, squash=0.5, jitter=0.2)
+    blob(0.35, -0.2, 0.08, 0.14, hexcol(rnd.choice(HPAL['rock'])), mat=hd_wet(), rnd=rnd, sub=1, squash=0.6, jitter=0.3)
+
+# ---- Gilt Maw
+def gm_balance(seed):
+    """huge brass scales of judgement: one pan heaped with coin sinks low, the other pan holds a lone skull and swings high"""
+    rnd = random.Random(seed); gm = kp_goldmat()
+    box(-0.3, -0.3, 0, 0.3, 0.3, 0.14, kp_c('stoned'), mat=kp_stone(), bevel=0.02)
+    cyl(0, 0, 0.14, 1.75, 0.07, kp_c('giltd'), mat=gm, seg=8, r1=0.1); blob(0, 0, 1.8, 0.1, kp_c('giltl'), mat=gm, rnd=rnd, sub=1, jitter=0.02)
+    hd_beam((-0.78, 0, 1.7), (0.78, 0, 1.9), 0.06, 0.06, kp_c('gilt'), gm)
+    for sx, z, heavy in ((-0.78, 1.7, True), (0.78, 1.9, False)):
+        pz = z - (0.95 if heavy else 0.6)
+        for k in (-1, 1): hd_beam((sx, 0, z), (sx + k * 0.28, 0.0, pz + 0.04), 0.012, 0.012, kp_c('giltd'), gm); hd_beam((sx, 0, z), (sx, k * 0.28, pz + 0.04), 0.012, 0.012, kp_c('giltd'), gm)
+        cyl(sx, 0, pz, pz + 0.07, 0.32, kp_c('gilt', 0.04, rnd), mat=gm, seg=14, r1=0.2)
+        if heavy:
+            for i in range(14): kp_coin(sx + rnd.uniform(-0.2, 0.2), rnd.uniform(-0.2, 0.2), pz + 0.07 + rnd.uniform(0.0, 0.11), 0.075, rnd)
+        else: blob(sx, 0, pz + 0.17, 0.1, hexcol('#d8cfb4'), mat=mat_color('gm_sk', rough=0.7), rnd=rnd, sub=1, jitter=0.05)
+
+def gm_serpent_statue(seed):
+    """a gilt serpent coiled up a black plinth, hood flared, ruby eyes"""
+    rnd = random.Random(seed); gm = kp_goldmat(); body = kp_c('gilt', 0.03, rnd)
+    box(-0.42, -0.42, 0, 0.42, 0.42, 0.26, kp_c('stoned'), mat=kp_stone(), bevel=0.03); box(-0.34, -0.34, 0.26, 0.34, 0.34, 0.34, kp_c('stone'), mat=kp_stone(), bevel=0.02)
+    for i in range(30):
+        t = i / 29; a = t * 3.2 * math.tau * 0.5 + 0.4; R = 0.26 - t * 0.12; z = 0.4 + t * 0.95
+        blob(math.cos(a) * R, math.sin(a) * R, z, 0.1 - t * 0.04, hexcol('#e2b830' if i % 4 else '#a97c1a', 0.04, rnd), mat=gm, rnd=rnd, sub=1, jitter=0.04)
+    hx, hy, hz = 0.0, 0.0, 1.52
+    blob(hx, hy, hz - 0.08, 0.09, body, mat=gm, rnd=rnd, sub=1, jitter=0.03)
+    o = blob(hx, hy - 0.03, hz + 0.08, 0.16, kp_c('giltl'), mat=gm, rnd=rnd, sub=1, jitter=0.03); o.scale = (1.2, 0.35, 1.0)
+    blob(hx, hy - 0.07, hz + 0.12, 0.08, body, mat=gm, rnd=rnd, sub=1, jitter=0.02)
+    for sx in (-0.04, 0.04): blob(hx + sx, hy - 0.12, hz + 0.16, 0.018, hexcol('#c81c30'), mat=mat_color('gm_ruby', rough=0.2, emit=1.5), rnd=rnd, sub=1, jitter=0.0)
+
+def gm_eggs(seed):
+    """a serpent's nest: a ring of shed skin and bones round five mottled eggs"""
+    rnd = random.Random(seed); sk = mat_color('gm_nest', rough=0.9, noise=0.3); em = mat_color('gm_egg', rough=0.45, noise=0.35)
+    for i in range(22):
+        a = i / 22 * math.tau; R = 0.44 + rnd.uniform(-0.04, 0.05)
+        blob(math.cos(a) * R, math.sin(a) * R * 0.82, 0.07, rnd.uniform(0.07, 0.12), hexcol(rnd.choice(['#8a8450', '#a89a62', '#6b6a3c', '#cfc5a8']), 0.05, rnd), mat=sk, rnd=rnd, sub=1, squash=0.7, jitter=0.3)
+    blob(0, 0, 0.04, 0.4, hexcol('#5a5230'), mat=sk, rnd=rnd, sub=1, squash=0.25, jitter=0.25)
+    for x, y, c in ((0.0, 0.0, '#c8c49a'), (0.2, 0.1, '#b8b890'), (-0.18, 0.12, '#c8c49a'), (0.02, -0.2, '#d6d0a8'), (0.2, -0.16, '#b8b890')):
+        o = blob(x, y, 0.2, 0.12, hexcol(c, 0.04, rnd), mat=em, rnd=rnd, sub=2, jitter=0.02); o.scale = (0.8, 0.8, 1.2)
+        blob(x + 0.04, y - 0.05, 0.3, 0.03, hexcol('#e2b830'), mat=kp_goldmat(), rnd=rnd, sub=1, squash=0.5, jitter=0.1)
+    cyl(-0.4, -0.3, 0.02, 0.1, 0.1, hexcol('#d9d2b6'), mat=em, seg=7)
+
+def gm_plates(seed):
+    """a toppled crate of table-gold: plates, goblets and a candlestick spilled across the floor"""
+    rnd = random.Random(seed); gm = kp_goldmat(); wm = kp_wood()
+    box(-0.34, -0.26, 0.0, 0.1, 0.28, 0.4, kp_c('woodd', 0.05, rnd), mat=wm, bevel=0.01, rz=14); box(-0.28, -0.2, 0.04, 0.04, 0.22, 0.42, hexcol('#1a1410'), mat=wm, rz=14)
+    for i in range(7): x = 0.15 + rnd.uniform(0.0, 0.45); y = rnd.uniform(-0.4, 0.4); cyl(x, y, 0.02 + i * 0.012, 0.04 + i * 0.012, 0.13, hexcol('#e2b830', 0.06, rnd), mat=gm, seg=12, r1=0.1)
+    for i in range(4):
+        x, y = rnd.uniform(0.0, 0.6), rnd.uniform(-0.45, 0.45); o = cyl(x, y, 0.1, 0.1, 0.04, hexcol('#f0cf6a', 0.05, rnd), mat=gm, seg=8, axis='x', rz=rnd.uniform(0, 180))
+        cyl(x, y, 0.08, 0.2, 0.045, hexcol('#f0cf6a', 0.05, rnd), mat=gm, seg=8, r1=0.065, axis='x', rz=rnd.uniform(0, 180))
+    for i in range(10): kp_coin(rnd.uniform(-0.1, 0.7), rnd.uniform(-0.5, 0.5), 0.02, 0.06, rnd)
+    hd_beam((0.0, 0.4, 0.04), (0.5, 0.55, 0.06), 0.035, 0.035, kp_c('gilt'), gm)
+
+def gm_ingots(seed):
+    """a stacked pyramid of gold ingots on a wooden pallet, a few spilled"""
+    rnd = random.Random(seed); gm = kp_goldmat()
+    box(-0.5, -0.36, 0, 0.5, 0.36, 0.08, kp_c('woodd', 0.05, rnd), mat=kp_wood(), bevel=0.01)
+    for row, (n, z) in enumerate(((4, 0.08), (3, 0.2), (2, 0.32), (1, 0.44))):
+        for i in range(n):
+            x = (i - (n - 1) / 2) * 0.24
+            for y in (-0.14, 0.14): box(x - 0.11, y - 0.09, z, x + 0.11, y + 0.09, z + 0.1, hexcol('#e2b830' if (i + row) % 2 else '#f0cf6a', 0.05, rnd), mat=gm, bevel=0.02)
+    for i in range(3): box(0.5 + i * 0.06, 0.1 - i * 0.2, 0.0, 0.7 + i * 0.06, 0.2 - i * 0.2, 0.09, hexcol('#e2b830', 0.05, rnd), mat=gm, bevel=0.02, rz=rnd.uniform(-30, 30))
+
+# ---- Sorrowstone
+def sr_tombstones(seed):
+    """a huddle of leaning headstones and one broken cross, moss at the feet, dead flowers laid before"""
+    rnd = random.Random(seed); sm = sr_stone()
+    blob(0, 0, 0.02, 0.55, hexcol(SPAL['moss'], 0.05, rnd), mat=sr_cloth(), rnd=rnd, sub=1, squash=0.06, jitter=0.25)
+    for x, y, h, tl in ((-0.4, 0.0, 0.8, 0.12), (0.0, -0.08, 0.95, -0.08), (0.4, 0.04, 0.72, 0.18)):
+        o = box(x - 0.17, y - 0.05, 0, x + 0.17, y + 0.05, h - 0.1, sr_c('stone', 0.05, rnd), mat=sm, bevel=0.02, ry=tl * 40)
+        blob(x, y, h - 0.1, 0.17, sr_c('stone', 0.05, rnd), mat=sm, rnd=rnd, sub=1, squash=0.55, jitter=0.03)
+        box(x - 0.06, y - 0.055, h * 0.55, x + 0.06, y - 0.05, h * 0.6, sr_c('stoned'), mat=sm); box(x - 0.015, y - 0.055, h * 0.45, x + 0.015, y - 0.05, h * 0.72, sr_c('stoned'), mat=sm)
+    box(0.15, 0.3, 0.0, 0.25, 0.36, 0.5, sr_c('stone'), mat=sm, bevel=0.01, ry=70); box(0.2, 0.3, 0.2, 0.46, 0.36, 0.28, sr_c('stone'), mat=sm, bevel=0.01, ry=70)
+    for i in range(7): blob(rnd.uniform(-0.4, 0.4), rnd.uniform(-0.28, -0.14), 0.05, 0.04, hexcol(rnd.choice(['#6a5a68', '#8a7a5a', '#5a4a52']), 0.06, rnd), mat=sr_cloth(), rnd=rnd, sub=1, squash=0.5, jitter=0.2)
+
+def sr_bier(seed):
+    """a stone bier with a shrouded body, two cold candles at its head"""
+    rnd = random.Random(seed); sm = sr_marble(); cm = sr_cloth()
+    box(-0.8, -0.38, 0, 0.8, 0.38, 0.14, sr_c('marbled', 0.04, rnd), mat=sm, bevel=0.03); box(-0.72, -0.3, 0.14, 0.72, 0.3, 0.52, sr_c('marble', 0.03, rnd), mat=sm, bevel=0.03)
+    box(-0.78, -0.36, 0.52, 0.78, 0.36, 0.6, sr_c('stonel', 0.04, rnd), mat=sm, bevel=0.03)
+    for x0, x1, h in ((-0.6, -0.4, 0.14), (-0.42, 0.1, 0.2), (0.08, 0.6, 0.13)):
+        o = blob((x0 + x1) / 2, 0, 0.6 + h * 0.4, 0.3, hexcol('#cfc8bd', 0.03, rnd), mat=cm, rnd=rnd, sub=1, squash=0.5, jitter=0.04); o.scale = ((x1 - x0) / 0.6, 0.85, h / 0.3)
+    blob(-0.56, 0, 0.78, 0.13, hexcol('#cfc8bd'), mat=cm, rnd=rnd, sub=1, squash=0.9, jitter=0.03)
+    for sx in (-1, 1):
+        cyl(-0.88, sx * 0.22, 0.0, 0.5, 0.025, sr_c('iron'), mat=sr_iron(), seg=6); cyl(-0.88, sx * 0.22, 0.5, 0.54, 0.07, sr_c('ironl'), mat=sr_iron(), seg=8)
+        cyl(-0.88, sx * 0.22, 0.54, 0.7, 0.032, sr_c('wax'), mat=sr_waxm(), seg=7); blob(-0.88, sx * 0.22, 0.74, 0.04, hexcol(SPAL['flame']), mat=sr_glow(), rnd=rnd, sub=1, squash=1.5, jitter=0.0)
+
+def sr_ghostlamp(seed):
+    """a thin wrought lamp post whose flame burns pale ghost-blue; crystal drops hang from the arm"""
+    rnd = random.Random(seed); im = sr_iron(); c = sr_c('iron', 0.04, rnd)
+    cyl(0, 0, 0, 0.12, 0.18, sr_c('stoned'), mat=sr_stone(), seg=8, r1=0.22)
+    hd_beam((0, 0, 0.1), (0, 0, 1.85), 0.05, 0.05, c, im)
+    for k in range(7): a = k / 7 * math.pi; blob(0.14 - 0.14 * math.cos(a), 0, 1.85 + 0.18 * math.sin(a), 0.03, c, mat=im, rnd=rnd, sub=1, jitter=0.05)
+    hd_beam((0, 0, 1.85), (0.34, 0, 1.78), 0.04, 0.04, c, im)
+    box(0.26, -0.1, 1.5, 0.42, 0.1, 1.54, c, mat=im); hd_cone((0.34, 0, 1.78), (0.34, 0, 1.9), 0.13, 0.015, c, im, seg=4)
+    for sx, sy in ((-1, -1), (1, -1), (1, 1), (-1, 1)): box(0.34 + sx * 0.08 - 0.01, sy * 0.08 - 0.01, 1.54, 0.34 + sx * 0.08 + 0.01, sy * 0.08 + 0.01, 1.78, c, mat=im)
+    blob(0.34, 0, 1.64, 0.08, hexcol(SPAL['ghost']), mat=sr_ghost(), rnd=rnd, sub=1, squash=1.6, jitter=0.0)
+    for i, x in enumerate((0.1, 0.2)): hd_beam((x, 0, 1.82), (x, 0, 1.6 - i * 0.12), 0.012, 0.012, sr_c('ironl'), im); blob(x, 0, 1.55 - i * 0.12, 0.03, hexcol(SPAL['gem']), mat=sr_ghost(), rnd=rnd, sub=1, jitter=0.02)
+
+def sr_wreath(seed):
+    """flat: a ring of dead flowers and a spill of petals on the floor"""
+    rnd = random.Random(seed); cm = sr_cloth()
+    for i in range(18):
+        a = i / 18 * math.tau; R = 0.28
+        blob(math.cos(a) * R, math.sin(a) * R * 0.8, 0.012, rnd.uniform(0.05, 0.08), hexcol(rnd.choice(['#5a4a52', '#7a6a52', '#4a5a44', '#8a7a8a']), 0.07, rnd), mat=cm, rnd=rnd, sub=1, squash=0.2, jitter=0.3)
+    for i in range(16): blob(rnd.uniform(-0.55, 0.55), rnd.uniform(-0.4, 0.4), 0.006, rnd.uniform(0.025, 0.045), hexcol(rnd.choice(['#8a7a8a', '#a59ab0', '#6a5a62']), 0.07, rnd), mat=cm, rnd=rnd, sub=1, squash=0.1, jitter=0.3)
+
+def sr_funeral_bell(seed):
+    """a squat stone frame with a black bell hung low, a crape ribbon on the rope"""
+    rnd = random.Random(seed); sm = sr_stone(); im = sr_iron()
+    for sx in (-0.5, 0.5): box(sx - 0.1, -0.12, 0, sx + 0.1, 0.12, 1.6, sr_c('stone', 0.04, rnd), mat=sm, bevel=0.02)
+    box(-0.62, -0.14, 1.55, 0.62, 0.14, 1.72, sr_c('stonel', 0.04, rnd), mat=sm, bevel=0.02)
+    hd_beam((0, 0, 1.55), (0, 0, 1.3), 0.05, 0.05, sr_c('ironl'), im)
+    hd_cone((0, 0, 0.5), (0, 0, 1.3), 0.34, 0.14, hexcol('#26282c', 0.03, rnd), im, seg=14); cyl(0, 0, 0.5, 0.56, 0.36, hexcol('#1c1d20'), mat=im, seg=14)
+    blob(0, 0, 0.42, 0.06, sr_c('ironl'), mat=im, rnd=rnd, sub=1, jitter=0.02)
+    hd_beam((0.0, 0.1, 1.55), (0.12, 0.18, 0.7), 0.04, 0.012, hexcol('#1a1a22'), sr_cloth())
+    for i in range(3): blob(rnd.uniform(-0.25, 0.25), rnd.uniform(0.2, 0.4), 0.03, 0.06, hexcol(SPAL['bone']), mat=sr_bonem(), rnd=rnd, sub=1, squash=0.4, jitter=0.2)
+
+# ---- Wyrmhold (no gore: no reduced-gore twins needed)
+def wh_sigil(seed):
+    """flat: a summoning circle burned into the floor, glowing dull red, with a pentagram and ash at the edge"""
+    rnd = random.Random(seed); gl = mat_color('wh_sg', rough=0.6, emit=1.6)
+    for R, w in ((0.95, 0.045), (0.78, 0.03)):
+        n = 40
+        for k in range(n):
+            a0, a1 = k / n * math.tau, (k + 1.1) / n * math.tau
+            hd_beam((math.cos(a0) * R, math.sin(a0) * R * 0.85, 0.008), (math.cos(a1) * R, math.sin(a1) * R * 0.85, 0.008), w, 0.008, hexcol('#c8321c'), gl)
+    pts = [(math.cos(k * 2 / 5 * math.tau + 1.57) * 0.74, math.sin(k * 2 / 5 * math.tau + 1.57) * 0.74 * 0.85) for k in range(6)]
+    for (x0, y0), (x1, y1) in zip(pts, pts[1:]): hd_beam((x0, y0, 0.01), (x1, y1, 0.01), 0.04, 0.008, hexcol('#e04a22'), gl)
+    for k in range(10): blob(rnd.uniform(-1.0, 1.0), rnd.uniform(-0.8, 0.8), 0.006, rnd.uniform(0.04, 0.09), hexcol('#2a2420'), mat=wh_cloth(), rnd=rnd, sub=1, squash=0.08, jitter=0.3)
+
+def wh_obelisk(seed):
+    """a black stone obelisk, its runes glowing in banded red"""
+    rnd = random.Random(seed); sm = wh_stone(); gl = mat_color('wh_rune', rough=0.5, emit=3.0)
+    box(-0.4, -0.4, 0, 0.4, 0.4, 0.2, wh_c('stoned'), mat=sm, bevel=0.03); box(-0.32, -0.32, 0.2, 0.32, 0.32, 0.34, wh_c('stone', 0.03, rnd), mat=sm, bevel=0.02)
+    hd_cone((0, 0, 0.34), (0, 0, 2.1), 0.3, 0.14, hexcol('#1e1c20', 0.03, rnd), sm, seg=4); hd_cone((0, 0, 2.1), (0, 0, 2.4), 0.14, 0.0, hexcol('#1e1c20'), sm, seg=4)
+    for z in (0.7, 1.05, 1.4, 1.75):
+        r = 0.3 - (z - 0.34) / 1.76 * 0.16
+        for sx, sy, w, d in ((0, -1, r * 1.0, 0.012), (0, 1, r * 1.0, 0.012)): box(-w * 0.55, sy * (r * 0.72 + 0.01) - 0.01, z, w * 0.55, sy * (r * 0.72 + 0.01) + 0.01, z + 0.1, hexcol('#d83a1c'), mat=gl)
+    for k in range(5): blob(math.cos(k * 1.3) * 0.5, math.sin(k * 1.3) * 0.5, 0.05, 0.08, wh_c('stoned', 0.05, rnd), mat=sm, rnd=rnd, sub=1, squash=0.6, jitter=0.3)
+
+def wh_brand_forge(seed):
+    """a low brazier-forge: glowing coals, three branding irons standing in them, a bellows, a quench trough"""
+    rnd = random.Random(seed); sm = wh_stone(); im = wh_iron()
+    box(-0.5, -0.4, 0, 0.5, 0.4, 0.42, wh_c('stone', 0.04, rnd), mat=sm, bevel=0.03); box(-0.4, -0.3, 0.4, 0.4, 0.3, 0.46, hexcol('#1a1414'), mat=sm)
+    for i in range(14): blob(rnd.uniform(-0.34, 0.34), rnd.uniform(-0.24, 0.24), 0.5, rnd.uniform(0.04, 0.07), hexcol(rnd.choice(['#ff5a1e', '#ffa040', '#c02a10'])), mat=wh_glow(), rnd=rnd, sub=1, squash=0.8, jitter=0.2)
+    for i, x in enumerate((-0.2, 0.0, 0.2)):
+        hd_beam((x, 0.0, 0.5), (x + 0.04, 0.1, 1.0), 0.03, 0.03, wh_c('iron'), im); hd_beam((x + 0.04, 0.1, 1.0), (x + 0.06, 0.16, 1.18), 0.05, 0.05, wh_c('ironl'), im); blob(x + 0.06, 0.16, 1.2, 0.05, hexcol('#ff6a2a'), mat=wh_glow(), rnd=rnd, sub=1, jitter=0.02)
+    hd_cone((-0.5, 0.0, 0.3), (-0.82, 0.0, 0.26), 0.12, 0.04, hexcol('#4a3424'), wh_wood(), seg=6); box(-0.62, -0.16, 0.14, -0.44, 0.16, 0.2, wh_c('woodl'), mat=wh_wood())
+    box(-0.5, 0.48, 0, 0.2, 0.72, 0.26, wh_c('woodd'), mat=wh_wood(), bevel=0.01); box(-0.44, 0.52, 0.2, 0.14, 0.68, 0.27, hexcol('#1e2a30'), mat=wh_wet())
+
+def wh_idol(seed):
+    """a small basalt daemon idol on a plinth: horns, folded arms, eyes still lit"""
+    rnd = random.Random(seed); sm = wh_stone(); c = hexcol('#2a2628', 0.03, rnd)
+    box(-0.4, -0.4, 0, 0.4, 0.4, 0.3, wh_c('stoned'), mat=sm, bevel=0.03); box(-0.3, -0.3, 0.3, 0.3, 0.3, 0.42, wh_c('stone', 0.03, rnd), mat=sm, bevel=0.02)
+    hd_cone((0, 0, 0.42), (0, 0, 1.15), 0.28, 0.2, c, sm, seg=8)                                   # body
+    for sx in (-1, 1): hd_beam((sx * 0.24, 0, 1.05), (sx * 0.12, -0.2, 0.7), 0.1, 0.1, c, sm); hd_cone((sx * 0.32, 0, 1.08), (sx * 0.4, 0, 0.9), 0.1, 0.06, c, sm, seg=6)
+    blob(0, -0.02, 1.35, 0.2, c, mat=sm, rnd=rnd, sub=2, jitter=0.05)
+    for sx in (-1, 1): hd_cone((sx * 0.14, 0, 1.46), (sx * 0.34, 0, 1.78), 0.07, 0.0, hexcol('#1a1618'), sm, seg=5)
+    blob(0, -0.17, 1.28, 0.1, c, mat=sm, rnd=rnd, sub=1, squash=0.7, jitter=0.04)
+    for sx in (-0.08, 0.08): blob(sx, -0.18, 1.4, 0.03, hexcol('#ff5028'), mat=mat_color('wh_eye', rough=0.4, emit=4.0), rnd=rnd, sub=1, jitter=0.0)
+    for k in range(3): blob(rnd.uniform(-0.3, 0.3), rnd.uniform(-0.45, -0.3), 0.04, 0.05, hexcol('#c9a95a'), mat=wh_cloth(), rnd=rnd, sub=1, squash=0.4, jitter=0.2)
+
+def wh_cauldron(seed):
+    """a black iron cauldron on three legs over embers, a dark red brew simmering, a long ladle hooked on the rim"""
+    rnd = random.Random(seed); im = wh_iron()
+    for k in range(3):
+        a = k / 3 * math.tau + 0.5; hd_beam((math.cos(a) * 0.34, math.sin(a) * 0.34, 0.0), (math.cos(a) * 0.22, math.sin(a) * 0.22, 0.42), 0.06, 0.06, wh_c('iron'), im)
+    for i in range(10): blob(rnd.uniform(-0.25, 0.25), rnd.uniform(-0.25, 0.25), 0.03, rnd.uniform(0.04, 0.06), hexcol(rnd.choice(['#ff5a1e', '#c02a10', '#ffa040'])), mat=wh_glow(), rnd=rnd, sub=1, squash=0.7, jitter=0.2)
+    blob(0, 0, 0.68, 0.4, wh_c('iron', 0.03, rnd), mat=im, rnd=rnd, sub=2, squash=0.85, jitter=0.02)
+    cyl(0, 0, 0.88, 0.92, 0.36, wh_c('ironl'), mat=im, seg=16, r1=0.36); cyl(0, 0, 0.9, 0.915, 0.31, hexcol('#5a0a0c'), mat=mat_color('wh_brew', rough=0.12, emit=0.5), seg=16)
+    for i in range(5): blob(rnd.uniform(-0.18, 0.18), rnd.uniform(-0.18, 0.18), 0.93, rnd.uniform(0.02, 0.04), hexcol('#a01818'), mat=mat_color('wh_bub', rough=0.1, emit=0.7), rnd=rnd, sub=1, squash=0.6, jitter=0.1)
+    hd_beam((0.3, 0.3, 0.9), (0.7, 0.5, 0.35), 0.03, 0.03, wh_c('woodl'), wh_wood()); blob(0.72, 0.52, 0.32, 0.07, wh_c('ironl'), mat=im, rnd=rnd, sub=1, squash=0.6, jitter=0.03)
+    for sx in (-1, 1): hd_beam((sx * 0.42, 0, 0.8), (sx * 0.5, 0, 0.98), 0.05, 0.03, wh_c('ironl'), im)
+
+PASS2 = {
+  'bell-v1': {'sb_anchor': (lambda: sb_anchor_big(909), 140, 190, 70, 160, 'prop'), 'sb_chain': (lambda: sb_chain_heap(910), 96, 64, 44, 44, 'prop')},
+  'keep-v1': {'kp_rug': (lambda: kp_rug(1001), 130, 66, 65, 33, 'wall'), 'kp_chess': (lambda: kp_chess(1002), 120, 110, 60, 78, 'prop'),
+              'kp_chandelier_fallen': (lambda: kp_chandelier_fallen(1003), 110, 80, 52, 48, 'prop'), 'kp_screen': (lambda: kp_screen(1004), 112, 120, 56, 92, 'prop'),
+              'kp_mask_pile': (lambda: kp_mask_pile(1005), 70, 52, 35, 34, 'prop'),
+              'gm_balance': (lambda: gm_balance(1201), 130, 160, 65, 130, 'prop'), 'gm_serpent_statue': (lambda: gm_serpent_statue(1202), 84, 130, 42, 98, 'prop'),
+              'gm_eggs': (lambda: gm_eggs(1203), 90, 60, 45, 40, 'prop'), 'gm_plates': (lambda: gm_plates(1204), 110, 64, 44, 42, 'prop'),
+              'gm_ingots': (lambda: gm_ingots(1205), 120, 90, 56, 62, 'prop')},
+  'hollowdeep-v1': {'hd_stalagmites': (lambda: hd_stalagmites(1101), 90, 90, 45, 66, 'prop'), 'hd_crystals': (lambda: hd_glow_crystals(1102), 84, 84, 42, 58, 'prop'),
+                    'hd_winch': (lambda: hd_winch(1103), 124, 120, 62, 92, 'prop'), 'hd_miner_remains': (lambda: hd_miner_remains(1104), 100, 56, 46, 36, 'prop'),
+                    'hd_support': (lambda: hd_support(1105), 90, 120, 45, 96, 'prop')},
+  'crypt-v1': {'sr_tombstones': (lambda: sr_tombstones(1301), 120, 90, 60, 64, 'prop'), 'sr_bier': (lambda: sr_bier(1302), 150, 100, 66, 80, 'prop'),
+               'sr_ghostlamp': (lambda: sr_ghostlamp(1303), 90, 140, 28, 118, 'prop'), 'sr_wreath': (lambda: sr_wreath(1304), 90, 50, 45, 25, 'wall'),
+               'sr_funeral_bell': (lambda: sr_funeral_bell(1305), 124, 130, 62, 106, 'prop')},
+  'tithe-v1': {'wh_sigil': (lambda: wh_sigil(1401), 150, 76, 75, 38, 'wall'), 'wh_obelisk': (lambda: wh_obelisk(1402), 74, 140, 37, 112, 'prop'),
+              'wh_brand_forge': (lambda: wh_brand_forge(1403), 130, 110, 60, 80, 'prop'), 'wh_idol': (lambda: wh_idol(1404), 84, 120, 42, 92, 'prop'),
+              'wh_cauldron': (lambda: wh_cauldron(1405), 100, 100, 50, 76, 'prop')},
+}
 
 EXTRA_KITS = {'bell-v1': kit_bell_v1, 'hollowdeep-v1': kit_hollowdeep_v1, 'keep-v1': kit_keep_v1, 'crypt-v1': kit_crypt_v1, 'tithe-v1': kit_tithe_v1, 'inn-v1': kit_inn_v1}
 
@@ -2635,7 +2993,7 @@ def main(argv):
     a = ap.parse_args(argv); os.makedirs(a.out, exist_ok=True)
     # hash() of tuples of str is salted per process; make seeds stable
     import builtins; builtins.hash = lambda o: int.from_bytes(__import__('hashlib').md5(repr(o).encode()).digest()[:4], 'little')
-    K = {**KITS, **EXTRA_KITS}[a.kit](); only = set(filter(None, a.only.split(',')))
+    K = {**KITS, **EXTRA_KITS}[a.kit](); K.update(PASS2.get(a.kit, {})); only = set(filter(None, a.only.split(',')))
     meta_p = os.path.join(a.out, 'raw.json'); meta = json.load(open(meta_p)) if os.path.exists(meta_p) else {}
     for pid, (fn, W, H, ax, ay, kind) in K.items():
         if only and pid not in only: continue

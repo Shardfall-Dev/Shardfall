@@ -17,6 +17,8 @@ kelp `sb_kelp_a` (tall) and `sb_kelp_b`; rotted barrels `sb_barrel` and `sb_barr
 a drowned-chapel lamp post `sb_lantern` (pale green glow); a wreck's ribs `sb_ribs`; chapel pews `sb_pew` and `sb_pew_broken`;
 a verdigris bronze bell on its side `sb_bell`; `sb_shells`; and `sb_weed`, a flat decal (no outline, no shadow). Colliders are `SB_COL` in `kit_pack.py`.
 
+Art pass 2 redrew two pieces that read poorly: `sb_anchor` is now a big admiralty anchor (about twice the height) with its chain running off, and `sb_chain` is a pile of real alternating links in dark iron (it used to read as rust berries). The bell palette is `SBPAL` (it was `SPAL`, which shadowed the crypt kit's palette and broke a later `crypt-v1` render).
+
 ## Use in the game
 
 `src/game.js` (the Sunken Bell block of the dungeon generator) feeds them to `dunDress`, on the existing seeded stream (`7300` plus the level), so no
