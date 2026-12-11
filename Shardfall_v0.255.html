@@ -5,7 +5,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="screen-orientation" content="landscape">
-<title>Shardfall v0.254</title>
+<title>Shardfall v0.255</title>
 
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@400;600;700&family=Alegreya+Sans:wght@400;500;700&family=Cinzel:wght@600;700&display=swap" rel="stylesheet">
@@ -217,6 +217,14 @@ body.online #panel{top:calc(50% + 26px);max-height:min(88vh,calc(100vh - 76px))}
 #owend .owendbox{max-width:420px;margin:16px;padding:18px 20px;border:2px solid #6a4a26;border-radius:8px;color:var(--inkp);background:linear-gradient(var(--parch),var(--parch2));text-align:center}
 #owend h2{margin:0 0 8px;font:700 22px var(--gothic);color:#4a2e12}
 @media (max-width:620px){#owbar{top:auto;bottom:max(14px,env(safe-area-inset-bottom));left:auto;right:10px;transform:none;gap:6px;font-size:12px;padding:4px 6px 4px 8px}#owbar .owalpha{display:none}}
+/* MP-08h-02: placing a house (src/housing-ui.js), carved wood like the online bar */
+#hsbar{position:fixed;left:50%;bottom:max(96px,calc(env(safe-area-inset-bottom) + 96px));transform:translateX(-50%);z-index:41;display:flex;flex-direction:column;align-items:center;gap:6px;padding:8px 12px;border:1px solid var(--brass);border-radius:8px;
+  background:linear-gradient(rgba(58,40,24,.95),rgba(23,13,7,.95));color:#f3e6c8;font:13px var(--px);box-shadow:0 4px 14px rgba(0,0,0,.5);max-width:calc(100vw - 20px)}
+#hsbar .hsh,#hsbar .hsb{display:flex;align-items:center;gap:8px;flex-wrap:wrap;justify-content:center}
+#hsbar .hss{color:#c9b48a;font-size:12px}
+#hsbar .hsm{font-size:12px;color:#e8d8b0;text-align:center;max-width:360px}#hsbar .hsm.ok{color:#9fe08a}#hsbar .hsm.no{color:#ffb070}
+#hsbar[hidden]{display:none}   /* the id rule's display:flex would otherwise keep the bar up after Cancel or Place */
+@media (max-height:520px){#hsbar{top:max(8px,env(safe-area-inset-top));bottom:auto;gap:3px;padding:5px 10px}#hsbar .hsb button{padding:4px 10px;min-height:34px}}   /* phones held sideways: the bar goes to the top so the house preview ahead of you stays in sight */
 /* attribute lock buttons (Character page and paper doll) */
 .lk{min-width:30px;min-height:30px;padding:0 4px;border-radius:5px;border:1px solid var(--edge);background:#14203a;color:var(--ink);font:12px var(--px);vertical-align:middle;cursor:pointer}
 .lk-hold{color:#f0c040}.lk-lower{color:#ff8a6a}
@@ -1136,6 +1144,17 @@ SF.PRICES = { pine: 3, ore: 4, ironbar: 16, ironshard: 1, hide: 4, sinew: 2, str
   hatchet: 20, pickaxe: 24, knife: 8, rod: 12, tongs: 15, sewkit: 6, dagger: 30, sword: 70, hammer: 75, glaive: 110, shortbow: 60, crossbow: 95, heavycrossbow: 140, battleaxe: 85, mace: 60, waraxe: 75, kryss: 70, spear: 65, buckler: 40,
   clothvest: 30, leather: 90, chain: 220, plate: 420, lockpick: 4, trapkit: 20, repairkit: 30, lute: 40, venom: 22, bellshard: 45, silk: 6 };
 Object.assign(SF.PRICES, SF.PRICES_NEW); delete SF.PRICES_NEW;
+/* MP-08h-02, player housing (docs/design/HOUSING.md): a deed for every plan that can be placed now, and the architect's surveyor's rod,
+   from the housing rules (shared/housing.js SF_HOUSING: the plans and prices live there and nowhere else). The browser game calls this
+   when shared/housing.js loads (after this file); the server's rules adapter calls it after loading the rules. A deed is an item like
+   any other (traded, stolen, looted, banked), sold by an architect online only (`online`), never bought back by a shop (`deed`: the
+   architect's buy-back is MP-08h-06). */
+SF.addDeeds = HS => {
+  if (!HS || !HS.PLANS || SF.ITEMS[HS.SURVEY_ROD]) return;
+  for (const pid of Object.keys(HS.PLANS)) { const p = HS.PLANS[pid]; if (p.later) continue; const id = HS.deedId(pid);
+    SF.ITEMS[id] = { id, n: 'Deed: ' + p.n.toLowerCase(), kg: .1, cat: 'scroll', icon: 'tmap', deed: pid, online: true, trade: true }; SF.PRICES[id] = p.price; }
+  SF.ITEMS[HS.SURVEY_ROD] = { id: HS.SURVEY_ROD, n: 'Surveyor\'s rod', kg: 1, cat: 'tool', icon: 'rod', survey: true, trade: true }; SF.PRICES[HS.SURVEY_ROD] = HS.SURVEY_PRICE;
+};
 
 let UID = 1;
 SF.setUidBase = n => { UID = Math.max(UID, n); };
@@ -6159,7 +6178,8 @@ const ENV_COL={"wall_saltstone_x": [[0, -0.075, 1, 0.075]], "wall_saltstone_z": 
    Times are seconds of realm time (online: the living world's clock, downtime never counts) or of play time (offline). */
 (function (root, factory) {
   const H = factory();
-  if (typeof module !== 'undefined' && module.exports) module.exports = H; else root.SF_HOUSING = H;
+  if (typeof module !== 'undefined' && module.exports) module.exports = H;
+  else { root.SF_HOUSING = H; if (root.SF && typeof root.SF.addDeeds === 'function') root.SF.addDeeds(H); }   // MP-08h-02: the deeds and the surveyor's rod become items of the game (src/rules.js SF.addDeeds)
 })(typeof globalThis !== 'undefined' ? globalThis : this, function () {
   'use strict';
   const H = { VERSION: '1.0.0' };
@@ -6187,6 +6207,10 @@ const ENV_COL={"wall_saltstone_x": [[0, -0.075, 1, 0.075]], "wall_saltstone_z": 
   H.retryEvery = H.DAY;    // an unpaid week is tried again once a realm day
   H.buyBack = 0.7;         // the architect buys an unplaced deed back for this share of the price (section 8)
   H.decayOn = true;        // a GM may freeze upkeep and decay realm-wide (closed tests)
+  H.SURVEY_ROD = 'survey_rod';   // MP-08h-02: the architect's cheap tool that previews any plan anywhere, with no deed
+  H.SURVEY_PRICE = 60;
+  H.WALL = 0.25;           // a house wall's thickness for collision (shared/collision.js setHouses): on the footprint's edges, the doorway open
+  H.NAME_MAX = 32;         // a house's name on its sign (MP-08h-03 lets the owner rename it)
 
   /* ---- plans (section 3). foot: per door side, the floor rectangles [dx, dy, w, d] from the house's corner (x, y), as the
      town kit builds them (src/game.js kitBuilding: cells [x, x + w) × [y, y + d), d even; turned (door E or W) kitBuildingZ: w even
@@ -6222,6 +6246,48 @@ const ENV_COL={"wall_saltstone_x": [[0, -0.075, 1, 0.075]], "wall_saltstone_z": 
   H.gap = (a, b) => { let best = Infinity;
     for (const r of a) for (const s of b) { const dx = Math.max(0, s[0] - r[2], r[0] - s[2]), dy = Math.max(0, s[1] - r[3], r[1] - s[3]); best = Math.min(best, Math.hypot(dx, dy)); }
     return best; };
+
+  /* ---- walls and the door (MP-08h-02): what the town kit builds (src/game.js kitBuilding / kitBuildingZ / kitBuildingL), as the
+     server's collision and the client's prediction need it. The door is on the main block (the plan's first rectangle), in the
+     middle of its door-side wall as the kit puts it (x + (w >> 1) on a south or north wall, y + (d >> 1) on an east or west one):
+     { x, y, axis, side } with axis 'x' for a door in a wall along X (south, north) and 'z' along Y (east, west), x, y the tile edge
+     it stands on. ---- */
+  H.doorOf = (plan, x, y, side) => {
+    const p = typeof plan === 'string' ? H.plan(plan) : plan; if (!p || !p.foot[side]) return null;
+    const [dx, dy, w, d] = p.foot[side][0], X = x + dx, Y = y + dy;
+    if (side === 'S') return { x: X + (w >> 1), y: Y + d, axis: 'x', side };
+    if (side === 'N') return { x: X + (w >> 1), y: Y, axis: 'x', side };
+    if (side === 'E') return { x: X + w, y: Y + (d >> 1), axis: 'z', side };
+    return { x: X, y: Y + (d >> 1), axis: 'z', side };
+  };
+  /* the point just outside the door (where a placer standing on the footprint is moved, and where the sign hangs) */
+  H.outside = door => door.axis === 'x' ? { x: door.x + .5, y: door.side === 'S' ? door.y + .8 : door.y - .8 } : { x: door.side === 'E' ? door.x + .8 : door.x - .8, y: door.y + .5 };
+  /* the walls as collision rectangles [x0, y0, x1, y1]: every tile edge between the footprint and the outside, merged into runs,
+     H.WALL thick, with the door's edge left open (an open doorway in this stage; doors and locks are MP-08h-03) */
+  H.walls = (plan, x, y, side) => {
+    const rs = H.rects(plan, x, y, side); if (!rs.length) return [];
+    const door = H.doorOf(plan, x, y, side), t = H.WALL / 2, inn = (tx, ty) => H.inside(rs, tx, ty), b = H.bounds(rs), out = [];
+    const isDoor = (axis, ex, ey) => door && door.axis === axis && door.x === ex && door.y === ey;
+    // edges along X (between rows ey - 1 and ey), runs over x
+    for (let ey = b[1]; ey <= b[3]; ey++) { let run = null;
+      for (let ex = b[0]; ex <= b[2]; ex++) {
+        const wall = ex < b[2] && inn(ex, ey - 1) !== inn(ex, ey) && !isDoor('x', ex, ey);
+        if (wall) { if (!run) run = [ex, ex + 1]; else run[1] = ex + 1; }
+        else if (run) { out.push([run[0] - t, ey - t, run[1] + t, ey + t]); run = null; }
+      } }
+    // edges along Y (between columns ex - 1 and ex), runs over y
+    for (let ex = b[0]; ex <= b[2]; ex++) { let run = null;
+      for (let ey = b[1]; ey <= b[3]; ey++) {
+        const wall = ey < b[3] && inn(ex - 1, ey) !== inn(ex, ey) && !isDoor('z', ex, ey);
+        if (wall) { if (!run) run = [ey, ey + 1]; else run[1] = ey + 1; }
+        else if (run) { out.push([ex - t, run[0] - t, ex + t, run[1] + t]); run = null; }
+      } }
+    return out;
+  };
+  /* what the server tells everyone of a house (the welcome, combat { k: 'house' }): no owner id, no account, no lists */
+  H.view = (h, now) => ({ id: h.id, plan: h.plan, x: h.x, y: h.y, side: h.side, name: h.name, owner: h.ownerName, cond: h.up ? H.condition(h.up, now).n : H.FEE_STAGES[0].n });
+  /* a house's name on its sign: printable, at most NAME_MAX, never empty (the plan's name with the owner's) */
+  H.cleanName = (s, fallback) => { const t = String(s == null ? '' : s).normalize('NFC').replace(/[\u0000-\u001f\u007f<>]/g, '').replace(/\s+/g, ' ').trim().slice(0, H.NAME_MAX); return t || String(fallback || 'A house').slice(0, H.NAME_MAX); };
 
   /* ---- the housing mask (section 4.1): one byte per tile, 0 where a footprint tile (or its margin) may stand, else the first
      fixed reason it may not. Exported by tools/export-world.py into resources.json `housing`. ---- */
@@ -17640,6 +17706,7 @@ function drawOverlay(camX, camY) {
   { const k = GT - (P.stairT ?? -9); if (k >= 0 && k < .55) { g.fillStyle = `rgba(0,0,0,${(1 - k / .55).toFixed(3)})`; g.fillRect(0, 0, VW, VH); } }   // a short fade from black after a stair (same map, no loading)
   for (const f of FX) { if (f.k !== 'txt') continue; const p = (GT - f.t0) / f.dur; const [x, y] = S(f.x, f.y); g.font = `bold 15px ${PXF}`; g.globalAlpha = 1 - p * p; g.lineWidth = 3; g.strokeStyle = '#000'; g.strokeText(f.t, x, y - 80 - p * 26); g.fillStyle = f.c; g.fillText(f.t, x, y - 80 - p * 26); g.globalAlpha = 1; }
   questMarkers(g, S);
+  if (typeof HSU !== 'undefined' && HSU.on) hsDrawGhost(g, S);   // MP-08h-02: the house's survey ghost (src/housing-ui.js)
   // ground-aim reticle preview
   if (AIM && AIM.pt) { const [x, y] = S(AIM.pt.x, AIM.pt.y); const ok = AIM.ok; g.strokeStyle = ok ? '#ffe08a' : '#ff5050'; g.lineWidth = 2; g.beginPath(); g.ellipse(x, y, AIM.r * HW * 1.41 / CAM.f, AIM.r * HH * 1.41 / CAM.f, 0, 0, 7); g.stroke(); g.setLineDash([4, 4]); g.beginPath(); g.ellipse(px, py, AIM.range * HW * 1.41 / CAM.f, AIM.range * HH * 1.41 / CAM.f, 0, 0, 7); g.stroke(); g.setLineDash([]); }
   // action bars under the player
@@ -17780,6 +17847,7 @@ function bagActions(it) {
   if (d.use === 'consume') a += btn('useitem', 'Use', { id: it.id });
   if (d.use === 'bandage') a += btn('useitem', 'Bandage self', { id: it.id }) + btn('bandother', 'Bandage other', {});
   if (d.use === 'eat') a += btn('useitem', 'Eat', { id: it.id, u: it.uid });
+  if ((d.deed || d.survey) && typeof hsBagBtn === 'function') a += hsBagBtn(it);   // MP-08h-02: place a house, survey land (online)
   if (d.use || SF.CONSUMABLES[it.id]) a += btn('assign', 'Slot', { k: 'item', id: it.id });
   if (d.use === 'bandage') a += btn('assign', 'Slot other', { k: 'act', id: 'bandother' });
   if (SF.WEARABLE(it.id) && (it.cond !== undefined && it.cond < (it.maxc || 100))) a += btn('repair', 'Repair', { u: it.uid });
@@ -20731,6 +20799,7 @@ document.addEventListener('contextmenu', e => { const t = e.target.closest('[dat
 function openCtx(src, x, y) {
   const [k, v] = src.split(':'); const it = dragItemOf(src); if (!it) return; const d = SF.ITEMS[it.id]; let b = '';
   if (k === 'pack') { if (d.slot) b += btn('equip', 'Equip', { u: it.uid }); if (d.use === 'consume' || d.use === 'eat') b += btn('useitem', d.use === 'eat' ? 'Eat' : 'Use', d.use === 'eat' ? { id: it.id, u: it.uid } : { id: it.id });
+    if ((d.deed || d.survey) && typeof hsBagBtn === 'function') b += hsBagBtn(it);   // MP-08h-02
     if (d.stack && it.qty > 1) b += btn('split', 'Split half', { u: it.uid, q: Math.floor(it.qty / 2) }) + btn('split', 'Split off 1', { u: it.uid, q: 1 });
     if (d.stack && P.pack.items.some(o => o !== it && SF.canStack(o, it))) b += btn('mergekind', 'Merge stacks', { u: it.uid }); }
   else b += btn('uneq', 'Remove', { s: v });
@@ -22903,6 +22972,17 @@ if (typeof window !== 'undefined' && window.__GM) Object.assign(window.__GM, { i
    bard { op: 'play' | 'peace' } or bard { op: 'entice', nid } or bard { op: 'provoke', nid, nid2 } (creatures). The bard hears
    combat { k: 'bard', op, ok, msg, n?, dur?, t?, t2? }; everyone in view sees combat { k: 'song', a, op, ok, t?, t2?, mons?, r? }
    (mons: the creatures calmed). Refusals: combat { k: 'refused', what: 'bard', reason }.
+   Since build vNEXT (MP-08h-02, player houses, docs/server/HOUSING.md; no version change: older clients ignore the new kinds and
+   fields): the welcome and a resync carry houses: [{ id, plan, x, y, side, name, owner, cond }] (shared/housing.js view; plan and
+   side give the footprint, walls and door through shared/housing.js, which the client's prediction applies as the server does,
+   SF_COLLISION.setHouses). house { op: 'survey', plan, x, y, side } asks whether a plan may stand there now (needs that plan's deed or
+   the surveyor's rod in the backpack); the answer, at once and to you only: combat { k: 'house', op: 'survey', plan, x, y, side, ok, msg,
+   reason?, tiles } (tiles: the blocked tiles to paint red, at most 400). house { op: 'place', deed, x, y, side } places one from a deed in your backpack (deed: its item id; x, y:
+   the footprint's corner tile); it is a value command, confirmed after commit (combat { k: 'saved' | 'unsaved', what: 'house' }).
+   Everyone in the realm hears combat { k: 'house', op: 'add', h, by } and, if the database refuses it, { op: 'remove', id }; the
+   placer hears { op: 'placed', id, msg, moved? } (moved: where it now stands, outside the door, if it stood on the footprint),
+   { op: 'blocked', reason, msg, tiles } (the ground refused: the tiles to paint red) or { op: 'refused', id, msg }. Refusals:
+   combat { k: 'refused', what: 'house', reason }.
    Since build vNEXT (UOR-1e, Tracking; no version change; the welcome's authoritative.track says the server does it): track { op:
    'look', kind: 'animals' | 'monsters' | 'people' } checks Tracking (once in 10 s) and lists the nearest of that kind in range;
    track { op: 'follow', nid } follows one of the last list; track { op: 'stop' } forgets the trail. The tracker hears combat
@@ -22970,7 +23050,7 @@ if (typeof window !== 'undefined' && window.__GM) Object.assign(window.__GM, { i
   P.CLOSE = { NORMAL: 1000, GOING_AWAY: 1001, POLICY: 1008, TOO_BIG: 1009, TRY_LATER: 1013,
     UNAUTHORIZED: 4001, FORBIDDEN: 4003, TAKEN_OVER: 4004, PROTOCOL: 4005, RATE_LIMIT: 4008, TOO_MANY: 4009, SESSION_ENDED: 4010 };   // TOO_MANY: too many sockets for the account or the address (MP-01-03)
 
-  P.CLIENT = ['hello', 'ping', 'resync', 'move', 'target', 'war', 'resurrect', 'item', 'counter', 'say', 'door', 'gather', 'cast', 'craft', 'chest', 'lever', 'hotbar', 'fixture', 'gate', 'pet', 'hide', 'ignore', 'trade', 'law', 'thief', 'bard', 'lore', 'track', 'help', 'lock', 'party', 'guild'];
+  P.CLIENT = ['hello', 'ping', 'resync', 'move', 'target', 'war', 'resurrect', 'item', 'counter', 'say', 'door', 'gather', 'cast', 'craft', 'chest', 'lever', 'hotbar', 'fixture', 'gate', 'pet', 'hide', 'ignore', 'trade', 'law', 'thief', 'bard', 'lore', 'track', 'help', 'lock', 'party', 'guild', 'house'];
   P.TRADE_OPS = ['open', 'add', 'remove', 'gold', 'accept', 'unaccept', 'cancel'];   // MP-06-02: secure two-party trade (docs/server/TRADE.md)
   P.BARD_OPS = ['play', 'peace', 'entice', 'provoke'];   // MP-05-08c: Musicianship, Peacemaking (an area), Enticement { nid }, Provocation { nid, nid2 }
   P.PET_OPS = ['tame', 'stop', 'follow', 'stay', 'attack', 'release', 'feed', 'vet', 'lore', 'herd'];   // MP-05-07: taming and pet commands; MP-05-07b: feed, vet, lore, herd
@@ -22978,6 +23058,7 @@ if (typeof window !== 'undefined' && window.__GM) Object.assign(window.__GM, { i
   P.LOCK_OPS = ['lock', 'unlock', 'pick', 'arm', 'untrap', 'stop'];   // UOR-1e: lockboxes, keys and practice boxes (docs/server/LOCKS.md)
   P.LORE_OPS = ['anatomy', 'evalint', 'forensic', 'spirit', 'beg'];   // MP-05-08d: the knowledge skills on a body (nid), Spirit Speak, Begging from a townsperson (nid)
   P.HIDE_OPS = ['hide', 'stealth', 'stop'];   // MP-05-08a: Hiding (0.7 s standing still), Stealth (quiet steps while hidden), stop a hiding attempt
+  P.HOUSE_OPS = ['survey', 'place'];   // MP-08h-02: survey the ground for a plan, place a house (the sign, lists, contents and upkeep ops come with MP-08h-03 to -06)
   P.THIEF_OPS = ['snoop', 'steal', 'stop'];   // MP-05-08b: look into someone's pack, steal from it (an item seen, or one at random), stop a steal under way
   P.CHEST_OPS = ['open', 'stop', 'search', 'untrap'];   // MP-05-09b: a chest beside you (open it, reopen it, or pick its lock), or stop picking; MP-05-09c: search (Detecting Hidden, no tile), untrap (Remove Trap on a chest's tile)
   P.IGNORE_OPS = ['add', 'remove'];   // MP-08a: ignore another character's speech, or stop ignoring it
@@ -23156,6 +23237,14 @@ if (typeof window !== 'undefined' && window.__GM) Object.assign(window.__GM, { i
       return null;
     },
     hide: p => !onlyKeys(p, ['op']) || !P.HIDE_OPS.includes(p.op) ? 'op must be one of ' + P.HIDE_OPS.join(', ') : null,   // MP-05-08a
+    house: p => {   // MP-08h-02: survey a plan's ground, or place a house from a deed in the backpack
+      if (!p || !P.HOUSE_OPS.includes(p.op)) return 'op must be one of ' + P.HOUSE_OPS.join(', ');
+      if (p.op === 'survey') { if (!onlyKeys(p, ['op', 'plan', 'x', 'y', 'side'])) return 'survey takes plan, x, y and side'; if (!(typeof p.plan === 'string' && /^[a-z_]{1,24}$/.test(p.plan))) return 'plan must be a plan id'; }
+      else { if (!onlyKeys(p, ['op', 'deed', 'x', 'y', 'side'])) return 'place takes deed, x, y and side'; if (!P.isUuid(p.deed)) return 'deed must be an item id'; }
+      if (!(Number.isSafeInteger(p.x) && Number.isSafeInteger(p.y) && p.x >= 0 && p.y >= 0 && p.x < 1e5 && p.y < 1e5)) return 'x and y must be a whole tile';
+      if (!['S', 'E', 'N', 'W'].includes(p.side)) return "side must be 'S', 'E', 'N' or 'W'";
+      return null;
+    },
     track: p => !onlyKeys(p, ['op', 'kind', 'nid']) || !P.TRACK_OPS.includes(p.op) ? 'op must be one of ' + P.TRACK_OPS.join(', ')
       : p.op === 'look' ? (!P.TRACK_KINDS.includes(p.kind) || has(p, 'nid') ? 'look needs kind: ' + P.TRACK_KINDS.join(', ') : null)
       : p.op === 'follow' ? (!(Number.isSafeInteger(p.nid) && p.nid > 0) || has(p, 'kind') ? 'follow needs nid, a positive whole number' : null)
@@ -23276,7 +23365,10 @@ if (typeof window !== 'undefined' && window.__GM) Object.assign(window.__GM, { i
    refused when its centre's tile holds one. Never in the hash.
    Wades (MP-05-09g): ground that slows whoever walks through it (Wyrmhold's blood channels, src/wyrmhold.js WHS.channels) as
    half-open boxes [x0, y0, x1, y1], set by setWades from server/data/resources.json `wades`; shared/movement.js reads wadeAt.
-   They never block anything and are not in the hash. */
+   They never block anything and are not in the hash.
+   Houses (MP-08h-02, docs/design/HOUSING.md): the player houses standing in a realm are live state too (world.hcol: tile key → the
+   wall rectangles touching it, as ecol; world.hin: tile key → 1 on every floor tile), set by setHouses from shared/housing.js walls.
+   Their walls block canStand as the town kit's do; the floor keeps out the wild (houseAt, for creatures). Never in the hash. */
 (function (root, factory) {
   const C = factory();
   if (typeof module !== 'undefined' && module.exports) module.exports = C; else root.SF_COLLISION = C;
@@ -23319,7 +23411,37 @@ if (typeof window !== 'undefined' && window.__GM) Object.assign(window.__GM, { i
   };
   /* view(world) — the same ground with its own door state (all open): one per realm on the server, so a door shut in one realm
      is open in another. Everything but shut is shared. */
-  C.view = function (w) { return Object.assign({}, w, { shut: new Uint8Array(w.doors ? w.doors.length : 0), over: new Map(), fld: new Map() }); };
+  C.view = function (w) { return Object.assign({}, w, { shut: new Uint8Array(w.doors ? w.doors.length : 0), over: new Map(), fld: new Map(), hcol: new Map(), hin: new Map() }); };
+  /* setHouses(world, list) — MP-08h-02: the houses standing now, [{ walls: [[x0, y0, x1, y1], …], floor: [[x0, y0, x1, y1], …] }, …]
+     (shared/housing.js walls and rects); replaces the last list. houseAt(world, x, y): does (x, y) stand on a house's floor? */
+  C.setHouses = function (w, list) {
+    const hcol = new Map(), hin = new Map(), W = w.W;
+    for (const h of list || []) {
+      for (const r of h.walls || []) { if (!Array.isArray(r) || r.length < 4 || !r.slice(0, 4).every(Number.isFinite)) continue;
+        for (let y = Math.floor(r[1] - .5); y <= Math.floor(r[3] + .5); y++) for (let x = Math.floor(r[0] - .5); x <= Math.floor(r[2] + .5); x++) { const k = y * W + x; let a = hcol.get(k); if (!a) hcol.set(k, a = []); a.push(r); } }
+      for (const r of h.floor || []) { if (!Array.isArray(r) || r.length < 4) continue; for (let y = r[1]; y < r[3]; y++) for (let x = r[0]; x < r[2]; x++) hin.set(y * W + x, 1); }
+    }
+    w.hcol = hcol; w.hin = hin; return hin.size;
+  };
+  C.houseAt = (w, x, y) => !!(w.hin && w.hin.size && w.hin.get(Math.floor(y) * w.W + Math.floor(x)));
+  /* houseSight(world, ax, ay, bx, by) — does the line from a to b pass through a house wall? (sight stops at the walls as walking
+     does; the open doorway lets it through). The walls met along the line are tested exactly against the segment. */
+  C.houseSight = function (w, ax, ay, bx, by) {
+    if (!w.hcol || !w.hcol.size) return false;
+    const d = Math.hypot(bx - ax, by - ay), n = Math.max(1, Math.ceil(d / .5)), seen = new Set(), dx = bx - ax, dy = by - ay;
+    for (let i = 0; i <= n; i++) {
+      const a = w.hcol.get(Math.floor(ay + dy * i / n) * w.W + Math.floor(ax + dx * i / n)); if (!a) continue;
+      for (const r of a) { if (seen.has(r)) continue; seen.add(r);
+        let t0 = 0, t1 = 1, hit = true;   // slab test of the segment against the wall's box
+        for (const [p0, dd, lo, hi] of [[ax, dx, r[0], r[2]], [ay, dy, r[1], r[3]]]) {
+          if (Math.abs(dd) < 1e-12) { if (p0 < lo || p0 > hi) { hit = false; break; } continue; }
+          let u0 = (lo - p0) / dd, u1 = (hi - p0) / dd; if (u0 > u1) { const t = u0; u0 = u1; u1 = t; }
+          t0 = Math.max(t0, u0); t1 = Math.min(t1, u1); if (t0 > t1) { hit = false; break; }
+        }
+        if (hit) return true; }
+    }
+    return false;
+  };
   /* setFields(world, list) — MP-05-06b: the solid field segments standing now, [[x, y, sight], …] (sight 1: it blocks sight too,
      Wall of Stone); replaces the last list. fieldAt(world, x, y): 0 none, 1 blocks walking, 2 walking and sight. */
   C.setFields = function (w, list) {
@@ -23359,6 +23481,8 @@ if (typeof window !== 'undefined' && window.__GM) Object.assign(window.__GM, { i
     if (a) for (const c of a) if (x + r > c[0] && x - r < c[2] && y + r > c[1] && y - r < c[3]) return true;
     const ds = w.doorK && w.doorK.get(Math.floor(y) * w.W + Math.floor(x));
     if (ds) for (const i of ds) { const d = w.doors[i]; if (w.shut[i] && x + r > d[3] && x - r < d[5] && y + r > d[4] && y - r < d[6]) return true; }
+    const hs = w.hcol && w.hcol.size && w.hcol.get(Math.floor(y) * w.W + Math.floor(x));   // MP-08h-02: a player house's walls
+    if (hs) for (const c of hs) if (x + r > c[0] && x - r < c[2] && y + r > c[1] && y - r < c[3]) return true;
     return false;
   }
   /* canStand(world, x, y) — may a player's body stand here? (game.js canStand for kind 'player': closed doors block, no fields) */
@@ -23507,7 +23631,7 @@ if (typeof window !== 'undefined' && window.__GM) Object.assign(window.__GM, { i
   };
   return M;
 });
-const SF_RELEASE = {"build":"0.254","protocol":8,"rules":"27094fc8dd082488ac72620d51e76c046bcd73bb23a787c115160774a22da5db"};
+const SF_RELEASE = {"build":"0.255","protocol":8,"rules":"9f93c79b9833acb6fc23119deca731e7752a48c5c54cfff6f351028c71789e33"};
 /* ---------- online play (Server Foundation v1): accounts, the online roster and the alpha presence lobby ----------
    The title screen offers Play Offline (the single-player game, saved in this browser, exactly as before) and Play Online.
    Online talks to the Shardfall server on the same origin (server/; docs/server/). It never reads or writes the offline save
@@ -23895,7 +24019,7 @@ function onWorldSource() {
 const ON_FOLK_WANDER = { wander: 1, stroll: 1 };
 const ON_FOLK_ABL_WORK = { dock: 1, tend: 1, serve: 1 };   // MP-04-02g: Abeerdoom's work at a place moves on between spots of it (abeerdoom-life.js ablDo, L.sn)
 function onTownsfolkSource() {
-  const keeper = e => !!(MERCHANT_ROLES[e.role] || SHOPS[e.role] || onTeacher(e.role) || onGiver(e.role));
+  const keeper = e => !!(MERCHANT_ROLES[e.role] || onShop(e.role) || onTeacher(e.role) || onGiver(e.role));
   const list = LIFE.npcs.filter(e => e.life && Array.isArray(e.life.sched) && e.actorId && !e.gone && !e.adv && !e.dev && !keeper(e) &&
     e.role !== 'guard' && e.life.prof !== 'guard' && e.life.prof !== 'trader' && !e.life.escort && !e.life.fixed && e.life.shift === undefined);
   const saved = LIFE.npcs.map(o => [o, o.life && o.life.goal, o.life && o.life.sn, o.life && o.life.wn, o.id]), gt0 = GT;
@@ -24194,17 +24318,22 @@ const onTeacher = r => !!(SF.SK.TRAINERS[r] && !SHOPS[r] && !MERCHANT_ROLES[r] &
 /* MP-05-10b: the Quay's guild officers who only give work (game.js GUILDS without a town: Dena the assaymaster, Mara the quay smith)
    keep a 'quest' post: their counter is the guild panel */
 const onGiver = r => GUILDS.some(G => !G.town && !G.later && G.npc === r);
+/* MP-08h-02 (player housing): the architect (Mynoc's master builder, Oswin Marl) keeps a counter online only, selling the surveyor's
+   rod off the living market's shelf and, outside it, a deed for every plan that can be placed now at the plan's price (src/rules.js
+   SF.addDeeds; the server adds the deeds, server/src/world/economy.ts deedStock); offline he stays a townsperson with no shop */
+const ON_SHOP_ONLINE = { architect: () => [SF_HOUSING.SURVEY_ROD] };
+const onShop = r => !!(SHOPS[r] || ON_SHOP_ONLINE[r]);
 function onEconomySource() {
   const posts = [], seen = new Set();
   for (const e of ents) {
-    if (e.kind !== 'npc' || !(MERCHANT_ROLES[e.role] || SHOPS[e.role] || onTeacher(e.role) || onGiver(e.role)) || e.role === 'trader' || e.adv || e.dev) continue;
+    if (e.kind !== 'npc' || !(MERCHANT_ROLES[e.role] || onShop(e.role) || onTeacher(e.role) || onGiver(e.role)) || e.role === 'trader' || e.adv || e.dev) continue;
     const h = (e.life && e.life.work) || e.home || e; const x = Math.round(h.x * 100) / 100, y = Math.round(h.y * 100) / 100;
     if (!(x >= 0 && y >= 0 && x < W && y < H)) continue;
     const key = e.role + '|' + e.name; if (seen.has(key)) continue; seen.add(key);
-    posts.push({ key, role: e.role, kind: MERCHANT_ROLES[e.role] ? 'bank' : SHOPS[e.role] ? 'shop' : onTeacher(e.role) ? 'trainer' : 'quest', name: e.name, x, y, town: e.town || null });
+    posts.push({ key, role: e.role, kind: MERCHANT_ROLES[e.role] ? 'bank' : onShop(e.role) ? 'shop' : onTeacher(e.role) ? 'trainer' : 'quest', name: e.name, x, y, town: e.town || null });
   }
   posts.sort((a, b) => a.key < b.key ? -1 : a.key > b.key ? 1 : 0);
-  const shops = {}; for (const r of Object.keys(SHOPS).sort()) shops[r] = SHOPS[r].filter(id => SF.ITEMS[id] && SF.PRICES[id] !== undefined);
+  const shops = {}; for (const r of [...Object.keys(SHOPS), ...Object.keys(ON_SHOP_ONLINE)].sort()) shops[r] = (SHOPS[r] || ON_SHOP_ONLINE[r]()).filter(id => SF.ITEMS[id] && SF.PRICES[id] !== undefined);
   const prices = {}; for (const id of Object.keys(SF.PRICES).sort()) if (SF.ITEMS[id] && Number.isFinite(SF.PRICES[id])) prices[id] = SF.PRICES[id];
   const trainers = {}; for (const r of [...new Set(posts.map(p => p.role))].sort()) if (SF.SK.TRAINERS[r]) trainers[r] = SF.SK.TRAINERS[r].slice();
   return { posts, shops, prices, trainers, train: { cap: SF.SK.TRAIN_CAP, price: SF.SK.TRAIN_PRICE }, reach: 4 };
@@ -24544,6 +24673,7 @@ function owEnter(L, w) {
   ONW = { L, ignores: owIgnoreList(ch.ignores), nid: you.nid, combat: !!(w.authoritative && w.authoritative.combat), items: !!(w.authoritative && w.authoritative.items), economy: !!(w.authoritative && w.authoritative.economy), magic: !!(w.authoritative && w.authoritative.magic), gather: !!(w.authoritative && w.authoritative.gathering), craft: !!(w.authoritative && w.authoritative.crafting), chests: !!(w.authoritative && w.authoritative.chests), pets: !!(w.authoritative && w.authoritative.pets), stealth: !!(w.authoritative && w.authoritative.stealth), lore: !!(w.authoritative && w.authoritative.lore), track: !!(w.authoritative && w.authoritative.track), locks: !!(w.authoritative && w.authoritative.locks), bard: !!(w.authoritative && w.authoritative.bard), theft: !!(w.authoritative && w.authoritative.theft), trading: !!(w.authoritative && w.authoritative.trade), partyOn: !!(w.authoritative && w.authoritative.party), guildOn: !!(w.authoritative && w.authoritative.guild), guild: null, ginv: null, gdir: null, party: null, pinv: null, pstat: new Map(), trade: null, counter: null, uidOf: new Map(), charId: ch.id, world, ctx: Object.assign(SF_MOVEMENT.ctxFor(SF, P), { ghost: !!you.ghost }), ps: { x: you.x, y: you.y, stam: you.stam, sect: you.sect || 0, t: you.t || 0, lastDrain: you.ld ?? -99, sc: you.sc || 0, sl: you.sl || 0 }, seq: 0, pending: [], batch: [], wasMoving: false,
     remotes: new Map(), hbTick: 0, hbSent: '', corrections: 0, lastErr: 0, acked: you.ack, notice: w.notice, viewRadius: w.world.viewRadius };
   ONW.hbSent = JSON.stringify(P.hotbar.slice(0, ONP.HOTBAR_SLOTS || 12).map(owSlotNorm));   // MP-05-03b: what the server holds now
+  hsSetAll(w.houses);   // MP-08h-02: the realm's houses, built from the town kit (src/housing-ui.js)
   $('#cc').hidden = true; document.body.classList.add('online'); owBar(); STEPPER.reset(); try { SFXA.inWorld(); } catch (e) { }
   log(w.authoritative && w.authoritative.economy ? 'Welcome to Anniabreen, online. The server decides where everyone walks, what the wildlife does, every blow, every item and every coin. ' + (w.authoritative.crafting ? 'Trading between players is not online yet.' : 'Trading between players and crafting are not online yet.') : w.authoritative && w.authoritative.items ? 'Welcome to Anniabreen, online. The server decides where everyone walks, what the wildlife does, every blow and every item. Banks, shops and trading are not online yet.' : w.authoritative && w.authoritative.combat ? 'Welcome to Anniabreen, online. The server decides where everyone walks, what the wildlife does and every blow. Items, loot and trading are not online yet.' : w.authoritative && w.authoritative.creatures ? 'Welcome to Anniabreen, online. The server decides where everyone walks and what the wildlife does. Combat, items and trading are not online yet: creatures may stalk you, but cannot attack.' : 'Welcome to Anniabreen, online. Walking is decided by the server; creatures, combat, items and trading are not online yet.', '#ffe08a');
   log(ONW.combat ? 'Left stick or WASD moves; Sprint runs. Tap a creature, then Attack (or Space). Leave from the online bar.' : 'Left stick or WASD moves; Sprint runs. Leave from the online bar.', '#b6a68a');
@@ -24572,13 +24702,14 @@ function owResume(w) {   // a reconnect: the server's position replaces the pred
   owFixtures(w.fixtures);   // MP-05-09d: and which fixtures stand used
   owGates(w.gates);   // MP-05-06b: and the Rune Gates open in the realm
   owFields(W.world, w.fields);   // MP-05-06b: and the fields standing in it
+  hsSetAll(w.houses);   // MP-08h-02: and the houses standing now
   owBar();
 }
 function owResync(w) {   // a resync on the same connection (SF-QA-022): the server's live self replaces ours; the live inventory ('inv') and every actor in view (actor.enter) follow
   const W = ONW; for (const e of W.remotes.values()) { if (e.chestKey !== undefined) owChestShut(e); rmEnt(e); } W.remotes.clear(); W.creatures = 0;
   if (P.lootOpen || P.talkTo) { closePanel(); P.lootOpen = null; P.talkTo = null; W.counter = null; } if (P.sel && P.sel !== P) P.sel = null;
   if (Array.isArray(w.doors)) owDoors(W.world, w.doors);
-  owTiles(W.world, w.tiles); owFixtures(w.fixtures); owGates(w.gates); owFields(W.world, w.fields);
+  owTiles(W.world, w.tiles); owFixtures(w.fixtures); owGates(w.gates); owFields(W.world, w.fields); hsSetAll(w.houses);
   const y = w.you; W.acked = y.ack; W.pending = W.pending.filter(i => i.s > y.ack);   // intents the server has not applied yet are replayed on its position
   const ps = { x: y.x, y: y.y, stam: y.stam, sect: y.sect || 0, t: y.t || 0, lastDrain: y.ld ?? -99, sc: y.sc || 0 };
   for (const i of W.pending) SF_MOVEMENT.step(W.world, ps, { x: i.x, y: i.y, want: i.w, sprint: i.r }, W.ctx, SF_COLLISION);
@@ -24806,6 +24937,8 @@ function owCombat(p) {
   if (p.k === 'bard' || p.k === 'song') { owSongNews(p); return; }   // MP-05-08c
   if (p.k === 'theft') { owTheftNews(p, me); return; }   // MP-05-08b
   if (p.k === 'shout') { if (t && typeof p.say === 'string' && p.say) try { say(t, p.say); } catch (e) { } return; }   // MP-05-08b: a creature that caught a thief
+  if (p.k === 'house') { hsNews(p); return; }   // MP-08h-02: houses placed and taken down, the survey's answer
+  if (p.k === 'refused' && p.what === 'house') hsRefused();
   if (p.k === 'refused' && p.what === 'help') { owHelp().err = p.reason || 'Not now.'; log(owHelp().err, '#ffb070'); if (PANEL === 'helppage') renderPanel(true); return; }   // MP-08d
   if (p.k === 'refused') { if (p.what === 'gather' || p.what === 'craft' || p.what === 'chest' || p.what === 'hide' || p.what === 'thief' || (p.what === 'lock' && P.task && P.task.kind === 'owlock') || (p.what === 'item' && P.task && P.task.kind === 'owappraise')) P.task = null; log(p.reason || 'Not now.', '#ffb070'); return; }
   if (p.k === 'gate') { owGateOpen(p); return; }   // MP-05-06b: a Rune Gate opened in the realm
@@ -26229,7 +26362,7 @@ function owCraft(p) {
   if (PANEL === 'craft') renderPanel();
 }
 const owNearShrine = () => SHRINES.some(z => Math.hypot(z.x + .5 - P.x, z.y + .5 - P.y) <= 2.5);   // the server's reach (world.ts COMBAT.shrineReach)
-function owTap(sx, sy) { if (AIM && (AIM.kind === 'flask' || AIM.kind === 'blink' || AIM.kind === 'herd')) { const w = screenToWorld(sx, sy); if (Math.hypot(w.x - P.x, w.y - P.y) > AIM.range) { log('Out of range.', '#ffb070'); return true; } AIM.fn({ x: w.x, y: w.y }); return true; }   /* MP-05-03b: a flask takes the tap */ const w = screenToWorld(sx, sy), hits = hitEnts(w.wx, w.wy).filter(e => e.kind === 'mon' || e.kind === 'pet' || e.kind === 'remote' || (e.kind === 'corpse' && e.online) || (e.kind === 'npc' && (e.keeper || e.folk || e.guard))); if (P.held && ONW.magic) return owHeldTap(hits, w); /* MP-05-06: a held spell takes the tap */ if (!hits.length) { const dr = doorAtScreen(w.wx, w.wy); if (dr) { if (doorDist(dr) <= 2.2) return owUseDoor(dr); log('Walk up to the door.'); return true; } return ONW.gather ? owTapNode(w) : false; } P.sel = hits[0]; if (hits[0].kind === 'corpse') { if (ONW.items) owOpenRemains(hits[0]); return true; } if (hits[0].kind === 'npc') { P.sel.nameUntil = GT + 3; if (hits[0].guard) owGuardTalk(hits[0]); else if (hits[0].folk) owFolkTalk(hits[0]); else owOpenCounter(hits[0]); return true; } P.sel.nameUntil = GT + 3; return true; }
+function owTap(sx, sy) { if (HSU.on && hsTap(sx, sy)) return true;   /* MP-08h-02: surveying, a tap moves the house's ghost */ if (AIM && (AIM.kind === 'flask' || AIM.kind === 'blink' || AIM.kind === 'herd')) { const w = screenToWorld(sx, sy); if (Math.hypot(w.x - P.x, w.y - P.y) > AIM.range) { log('Out of range.', '#ffb070'); return true; } AIM.fn({ x: w.x, y: w.y }); return true; }   /* MP-05-03b: a flask takes the tap */ const w = screenToWorld(sx, sy), hits = hitEnts(w.wx, w.wy).filter(e => e.kind === 'mon' || e.kind === 'pet' || e.kind === 'remote' || (e.kind === 'corpse' && e.online) || (e.kind === 'npc' && (e.keeper || e.folk || e.guard))); if (P.held && ONW.magic) return owHeldTap(hits, w); /* MP-05-06: a held spell takes the tap */ if (!hits.length) { const dr = doorAtScreen(w.wx, w.wy); if (dr) { if (doorDist(dr) <= 2.2) return owUseDoor(dr); log('Walk up to the door.'); return true; } return ONW.gather ? owTapNode(w) : false; } P.sel = hits[0]; if (hits[0].kind === 'corpse') { if (ONW.items) owOpenRemains(hits[0]); return true; } if (hits[0].kind === 'npc') { P.sel.nameUntil = GT + 3; if (hits[0].guard) owGuardTalk(hits[0]); else if (hits[0].folk) owFolkTalk(hits[0]); else owOpenCounter(hits[0]); return true; } P.sel.nameUntil = GT + 3; return true; }
 function drawRemote(g, e, x, y) {
   const mv = e.speed > .3, k = mv ? 'Walk' : 'Idle', im = e.ghost ? animSheet(k, true) : tinted(animSheet(k), e.look, k);
   if (!im) { drawScout(g, e, x, y, e.look); return true; }

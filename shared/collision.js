@@ -20,7 +20,10 @@
    refused when its centre's tile holds one. Never in the hash.
    Wades (MP-05-09g): ground that slows whoever walks through it (Wyrmhold's blood channels, src/wyrmhold.js WHS.channels) as
    half-open boxes [x0, y0, x1, y1], set by setWades from server/data/resources.json `wades`; shared/movement.js reads wadeAt.
-   They never block anything and are not in the hash. */
+   They never block anything and are not in the hash.
+   Houses (MP-08h-02, docs/design/HOUSING.md): the player houses standing in a realm are live state too (world.hcol: tile key → the
+   wall rectangles touching it, as ecol; world.hin: tile key → 1 on every floor tile), set by setHouses from shared/housing.js walls.
+   Their walls block canStand as the town kit's do; the floor keeps out the wild (houseAt, for creatures). Never in the hash. */
 (function (root, factory) {
   const C = factory();
   if (typeof module !== 'undefined' && module.exports) module.exports = C; else root.SF_COLLISION = C;
@@ -63,7 +66,37 @@
   };
   /* view(world) — the same ground with its own door state (all open): one per realm on the server, so a door shut in one realm
      is open in another. Everything but shut is shared. */
-  C.view = function (w) { return Object.assign({}, w, { shut: new Uint8Array(w.doors ? w.doors.length : 0), over: new Map(), fld: new Map() }); };
+  C.view = function (w) { return Object.assign({}, w, { shut: new Uint8Array(w.doors ? w.doors.length : 0), over: new Map(), fld: new Map(), hcol: new Map(), hin: new Map() }); };
+  /* setHouses(world, list) — MP-08h-02: the houses standing now, [{ walls: [[x0, y0, x1, y1], …], floor: [[x0, y0, x1, y1], …] }, …]
+     (shared/housing.js walls and rects); replaces the last list. houseAt(world, x, y): does (x, y) stand on a house's floor? */
+  C.setHouses = function (w, list) {
+    const hcol = new Map(), hin = new Map(), W = w.W;
+    for (const h of list || []) {
+      for (const r of h.walls || []) { if (!Array.isArray(r) || r.length < 4 || !r.slice(0, 4).every(Number.isFinite)) continue;
+        for (let y = Math.floor(r[1] - .5); y <= Math.floor(r[3] + .5); y++) for (let x = Math.floor(r[0] - .5); x <= Math.floor(r[2] + .5); x++) { const k = y * W + x; let a = hcol.get(k); if (!a) hcol.set(k, a = []); a.push(r); } }
+      for (const r of h.floor || []) { if (!Array.isArray(r) || r.length < 4) continue; for (let y = r[1]; y < r[3]; y++) for (let x = r[0]; x < r[2]; x++) hin.set(y * W + x, 1); }
+    }
+    w.hcol = hcol; w.hin = hin; return hin.size;
+  };
+  C.houseAt = (w, x, y) => !!(w.hin && w.hin.size && w.hin.get(Math.floor(y) * w.W + Math.floor(x)));
+  /* houseSight(world, ax, ay, bx, by) — does the line from a to b pass through a house wall? (sight stops at the walls as walking
+     does; the open doorway lets it through). The walls met along the line are tested exactly against the segment. */
+  C.houseSight = function (w, ax, ay, bx, by) {
+    if (!w.hcol || !w.hcol.size) return false;
+    const d = Math.hypot(bx - ax, by - ay), n = Math.max(1, Math.ceil(d / .5)), seen = new Set(), dx = bx - ax, dy = by - ay;
+    for (let i = 0; i <= n; i++) {
+      const a = w.hcol.get(Math.floor(ay + dy * i / n) * w.W + Math.floor(ax + dx * i / n)); if (!a) continue;
+      for (const r of a) { if (seen.has(r)) continue; seen.add(r);
+        let t0 = 0, t1 = 1, hit = true;   // slab test of the segment against the wall's box
+        for (const [p0, dd, lo, hi] of [[ax, dx, r[0], r[2]], [ay, dy, r[1], r[3]]]) {
+          if (Math.abs(dd) < 1e-12) { if (p0 < lo || p0 > hi) { hit = false; break; } continue; }
+          let u0 = (lo - p0) / dd, u1 = (hi - p0) / dd; if (u0 > u1) { const t = u0; u0 = u1; u1 = t; }
+          t0 = Math.max(t0, u0); t1 = Math.min(t1, u1); if (t0 > t1) { hit = false; break; }
+        }
+        if (hit) return true; }
+    }
+    return false;
+  };
   /* setFields(world, list) — MP-05-06b: the solid field segments standing now, [[x, y, sight], …] (sight 1: it blocks sight too,
      Wall of Stone); replaces the last list. fieldAt(world, x, y): 0 none, 1 blocks walking, 2 walking and sight. */
   C.setFields = function (w, list) {
@@ -103,6 +136,8 @@
     if (a) for (const c of a) if (x + r > c[0] && x - r < c[2] && y + r > c[1] && y - r < c[3]) return true;
     const ds = w.doorK && w.doorK.get(Math.floor(y) * w.W + Math.floor(x));
     if (ds) for (const i of ds) { const d = w.doors[i]; if (w.shut[i] && x + r > d[3] && x - r < d[5] && y + r > d[4] && y - r < d[6]) return true; }
+    const hs = w.hcol && w.hcol.size && w.hcol.get(Math.floor(y) * w.W + Math.floor(x));   // MP-08h-02: a player house's walls
+    if (hs) for (const c of hs) if (x + r > c[0] && x - r < c[2] && y + r > c[1] && y - r < c[3]) return true;
     return false;
   }
   /* canStand(world, x, y) — may a player's body stand here? (game.js canStand for kind 'player': closed doors block, no fields) */
