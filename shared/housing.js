@@ -13,7 +13,8 @@
    Times are seconds of realm time (online: the living world's clock, downtime never counts) or of play time (offline). */
 (function (root, factory) {
   const H = factory();
-  if (typeof module !== 'undefined' && module.exports) module.exports = H; else root.SF_HOUSING = H;
+  if (typeof module !== 'undefined' && module.exports) module.exports = H;
+  else { root.SF_HOUSING = H; if (root.SF && typeof root.SF.addDeeds === 'function') root.SF.addDeeds(H); }   // MP-08h-02: the deeds and the surveyor's rod become items of the game (src/rules.js SF.addDeeds)
 })(typeof globalThis !== 'undefined' ? globalThis : this, function () {
   'use strict';
   const H = { VERSION: '1.0.0' };
@@ -41,6 +42,10 @@
   H.retryEvery = H.DAY;    // an unpaid week is tried again once a realm day
   H.buyBack = 0.7;         // the architect buys an unplaced deed back for this share of the price (section 8)
   H.decayOn = true;        // a GM may freeze upkeep and decay realm-wide (closed tests)
+  H.SURVEY_ROD = 'survey_rod';   // MP-08h-02: the architect's cheap tool that previews any plan anywhere, with no deed
+  H.SURVEY_PRICE = 60;
+  H.WALL = 0.25;           // a house wall's thickness for collision (shared/collision.js setHouses): on the footprint's edges, the doorway open
+  H.NAME_MAX = 32;         // a house's name on its sign (MP-08h-03 lets the owner rename it)
 
   /* ---- plans (section 3). foot: per door side, the floor rectangles [dx, dy, w, d] from the house's corner (x, y), as the
      town kit builds them (src/game.js kitBuilding: cells [x, x + w) × [y, y + d), d even; turned (door E or W) kitBuildingZ: w even
@@ -76,6 +81,48 @@
   H.gap = (a, b) => { let best = Infinity;
     for (const r of a) for (const s of b) { const dx = Math.max(0, s[0] - r[2], r[0] - s[2]), dy = Math.max(0, s[1] - r[3], r[1] - s[3]); best = Math.min(best, Math.hypot(dx, dy)); }
     return best; };
+
+  /* ---- walls and the door (MP-08h-02): what the town kit builds (src/game.js kitBuilding / kitBuildingZ / kitBuildingL), as the
+     server's collision and the client's prediction need it. The door is on the main block (the plan's first rectangle), in the
+     middle of its door-side wall as the kit puts it (x + (w >> 1) on a south or north wall, y + (d >> 1) on an east or west one):
+     { x, y, axis, side } with axis 'x' for a door in a wall along X (south, north) and 'z' along Y (east, west), x, y the tile edge
+     it stands on. ---- */
+  H.doorOf = (plan, x, y, side) => {
+    const p = typeof plan === 'string' ? H.plan(plan) : plan; if (!p || !p.foot[side]) return null;
+    const [dx, dy, w, d] = p.foot[side][0], X = x + dx, Y = y + dy;
+    if (side === 'S') return { x: X + (w >> 1), y: Y + d, axis: 'x', side };
+    if (side === 'N') return { x: X + (w >> 1), y: Y, axis: 'x', side };
+    if (side === 'E') return { x: X + w, y: Y + (d >> 1), axis: 'z', side };
+    return { x: X, y: Y + (d >> 1), axis: 'z', side };
+  };
+  /* the point just outside the door (where a placer standing on the footprint is moved, and where the sign hangs) */
+  H.outside = door => door.axis === 'x' ? { x: door.x + .5, y: door.side === 'S' ? door.y + .8 : door.y - .8 } : { x: door.side === 'E' ? door.x + .8 : door.x - .8, y: door.y + .5 };
+  /* the walls as collision rectangles [x0, y0, x1, y1]: every tile edge between the footprint and the outside, merged into runs,
+     H.WALL thick, with the door's edge left open (an open doorway in this stage; doors and locks are MP-08h-03) */
+  H.walls = (plan, x, y, side) => {
+    const rs = H.rects(plan, x, y, side); if (!rs.length) return [];
+    const door = H.doorOf(plan, x, y, side), t = H.WALL / 2, inn = (tx, ty) => H.inside(rs, tx, ty), b = H.bounds(rs), out = [];
+    const isDoor = (axis, ex, ey) => door && door.axis === axis && door.x === ex && door.y === ey;
+    // edges along X (between rows ey - 1 and ey), runs over x
+    for (let ey = b[1]; ey <= b[3]; ey++) { let run = null;
+      for (let ex = b[0]; ex <= b[2]; ex++) {
+        const wall = ex < b[2] && inn(ex, ey - 1) !== inn(ex, ey) && !isDoor('x', ex, ey);
+        if (wall) { if (!run) run = [ex, ex + 1]; else run[1] = ex + 1; }
+        else if (run) { out.push([run[0] - t, ey - t, run[1] + t, ey + t]); run = null; }
+      } }
+    // edges along Y (between columns ex - 1 and ex), runs over y
+    for (let ex = b[0]; ex <= b[2]; ex++) { let run = null;
+      for (let ey = b[1]; ey <= b[3]; ey++) {
+        const wall = ey < b[3] && inn(ex - 1, ey) !== inn(ex, ey) && !isDoor('z', ex, ey);
+        if (wall) { if (!run) run = [ey, ey + 1]; else run[1] = ey + 1; }
+        else if (run) { out.push([ex - t, run[0] - t, ex + t, run[1] + t]); run = null; }
+      } }
+    return out;
+  };
+  /* what the server tells everyone of a house (the welcome, combat { k: 'house' }): no owner id, no account, no lists */
+  H.view = (h, now) => ({ id: h.id, plan: h.plan, x: h.x, y: h.y, side: h.side, name: h.name, owner: h.ownerName, cond: h.up ? H.condition(h.up, now).n : H.FEE_STAGES[0].n });
+  /* a house's name on its sign: printable, at most NAME_MAX, never empty (the plan's name with the owner's) */
+  H.cleanName = (s, fallback) => { const t = String(s == null ? '' : s).normalize('NFC').replace(/[\u0000-\u001f\u007f<>]/g, '').replace(/\s+/g, ' ').trim().slice(0, H.NAME_MAX); return t || String(fallback || 'A house').slice(0, H.NAME_MAX); };
 
   /* ---- the housing mask (section 4.1): one byte per tile, 0 where a footprint tile (or its margin) may stand, else the first
      fixed reason it may not. Exported by tools/export-world.py into resources.json `housing`. ---- */

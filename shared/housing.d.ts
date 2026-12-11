@@ -56,3 +56,11 @@ export declare function feeStage(unpaid: number): { id: string; n: string };
 export declare function visitStage(days: number): { id: string; n: string | null };
 export declare function condition(h: Pick<Upkeep, 'plan' | 'unpaid' | 'due' | 'visited'>, now: number): Condition;
 export declare function warning(h: Pick<Upkeep, 'plan' | 'unpaid' | 'due' | 'visited'>, now: number, near?: string | null): string | null;
+/* MP-08h-02 */
+export declare const SURVEY_ROD: string, SURVEY_PRICE: number, WALL: number, NAME_MAX: number;
+export interface Door { x: number; y: number; axis: 'x' | 'z'; side: Side }
+export declare function doorOf(plan: string | Plan, x: number, y: number, side: Side | string): Door | null;
+export declare function outside(door: Door): { x: number; y: number };
+export declare function walls(plan: string | Plan, x: number, y: number, side: Side | string): Rect[];
+export declare function view(h: { id: string; plan: string; x: number; y: number; side: string; name: string; ownerName: string; up?: Upkeep }, now: number): { id: string; plan: string; x: number; y: number; side: string; name: string; owner: string; cond: string };
+export declare function cleanName(s: unknown, fallback?: string): string;
