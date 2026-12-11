@@ -103,8 +103,20 @@ async def wait_js(page, expr, timeout):
     try: await page.wait_for_function(expr, timeout=timeout); return True
     except Exception: return False
 
+async def ready(page, timeout=15000):
+    """the page is started and in the world: connected, welcomed, nothing pending, and the game loop has drawn frames since
+    (a phone's first walk right after sign-in used to be lost to a page still starting up)"""
+    ok = await wait_js(page, "__ONLINE.world && __ONLINE.world.ps && __ONLINE.state.lobby && __ONLINE.state.lobby.status === 'connected' && (__ONLINE.state.lobby.welcomes || 0) >= 1 && __ONLINE.world.pending.length === 0", timeout)
+    await page.bring_to_front()
+    await page.evaluate("new Promise(r => requestAnimationFrame(() => requestAnimationFrame(() => r())))")
+    return ok
+
 async def walk(page, key, ms):
-    await page.keyboard.down(key); await page.wait_for_timeout(ms); await page.keyboard.up(key)
+    """hold the key until the character has really started to move (the game loop took the key), then ms more"""
+    p0 = await page.evaluate("[__ONLINE.world.ps.x, __ONLINE.world.ps.y]")
+    await page.keyboard.down(key)
+    await wait_js(page, f"Math.hypot(__ONLINE.world.ps.x - {p0[0]}, __ONLINE.world.ps.y - {p0[1]}) > .05", 3000)
+    await page.wait_for_timeout(ms); await page.keyboard.up(key)
 
 async def settled(page, timeout=8000):   # every intent acknowledged by the server
     return await wait_js(page, "__ONLINE.world && __ONLINE.world.pending.length === 0 && __ONLINE.state.lobby.status === 'connected'", timeout)
@@ -122,6 +134,7 @@ async def agree(pa, pb, na, nb, tag):
 
 async def walk_clean(pb, key, tag, ms=800):
     """B walks; the server acknowledges every step and B's prediction needs no correction"""
+    await ready(pb)
     s0 = await pb.evaluate(STATE)
     await walk(pb, key, ms); ok = await settled(pb)
     s1 = await pb.evaluate(STATE)

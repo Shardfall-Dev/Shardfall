@@ -49,7 +49,7 @@ const q = (a: Actor, id: string) => a.ch.quests[id];
 const ask = (w: World, a: Actor, k: any, quest: string, act: string) => w.counter(a.characterId, { op: 'quest', at: k.nid, quest, act });
 
 test('the build’s quests are all known here: every step has its rule, every giver keeps a post, the places are in the world', () => {
-  assert.deepEqual(B.D.quests.map(d => d.id), ['BD1', 'BK1', 'BW1', 'CG1', 'ED1', 'FI1', 'FP1', 'LS1', 'LW1', 'M1', 'MG1', 'S1', 'TM1', 'WM1']);
+  assert.deepEqual(B.D.quests.map(d => d.id), ['BD1', 'BK1', 'BW1', 'CF1', 'CG1', 'ED1', 'FI1', 'FP1', 'FS1', 'HD1', 'LS1', 'LW1', 'M1', 'MG1', 'S1', 'TJ1', 'TM1', 'WM1']);
   assert.deepEqual(unknownSteps(B), [], 'a step the server does not know');
   for (const d of B.D.quests) assert.ok(ECO.posts.some(p => p.role === d.npc && p.town === d.town && (!d.giver || p.name.startsWith(d.giver))), d.id + ': its giver keeps a post online');
   assert.deepEqual(questsAt(B, ECO.posts.find(p => p.name.startsWith('Sergeant-at-arms Roderic Hale'))!), ['BW1', 'CG1', 'LW1', 'WM1']);
@@ -308,4 +308,24 @@ test('starter lessons, batch 2: a spell cast, a hare tamed, war then peace, and 
     const ck = keeper(w, 'Brother Cael')!; a.s.x = ck.s.x; a.s.y = ck.s.y + 1.2; assert.equal(w.counter('Wren7', { op: 'open', at: ck.nid }), null);
     a.s.x = k.s.x; a.s.y = k.s.y + 1.2;
     assert.equal(ask(w, a, k, 'LW1', 'claim'), null); assert.equal(q(a, 'LW1').s, 'done'); }
+});
+
+test('starter lessons, batch 3: logs felled, fish landed, a fire lit and a camp made, a hiding that worked', () => {
+  const { w } = world();
+  { const { a, k } = beside(w, 'Wren8', 'Edwin Hartwood'); a.ch.pack.items.length = 0;
+    assert.equal(ask(w, a, k, 'TJ1', 'accept'), null); assert.equal(SF.count(a.ch.pack, 'hatchet'), 1, 'a hatchet to chop with');
+    assert.deepEqual(questEvent(SF, B, a.ch, { type: 'harvest', skill: 'mining', mat: 'iron', qty: 3, x: 0, y: 0 }), [], 'ore is not timber');
+    questEvent(SF, B, a.ch, { type: 'harvest', skill: 'lumberjacking', mat: null, qty: 2, x: 1, y: 1 }); assert.match(ask(w, a, k, 'TJ1', 'claim')!, /not finished/);
+    questEvent(SF, B, a.ch, { type: 'harvest', skill: 'lumberjacking', mat: null, qty: 1, x: 1, y: 1 }); assert.equal(ask(w, a, k, 'TJ1', 'claim'), null); assert.equal(q(a, 'TJ1').s, 'done'); }
+  { const { a, k } = beside(w, 'Wren9', 'Dunstan Reel'); a.ch.pack.items.length = 0;
+    assert.equal(ask(w, a, k, 'FS1', 'accept'), null); assert.equal(SF.count(a.ch.pack, 'rod'), 1);
+    questEvent(SF, B, a.ch, { type: 'harvest', skill: 'fishing', mat: null, qty: 1, x: 1, y: 1 }); assert.match(ask(w, a, k, 'FS1', 'claim')!, /not finished/);
+    questEvent(SF, B, a.ch, { type: 'harvest', skill: 'fishing', mat: null, qty: 1, x: 1, y: 1 }); assert.equal(ask(w, a, k, 'FS1', 'claim'), null); assert.equal(q(a, 'FS1').s, 'done'); }
+  { const { a, k } = beside(w, 'Wren10', 'Wendel Crane'); a.ch.pack.items.length = 0;
+    assert.equal(ask(w, a, k, 'CF1', 'accept'), null); assert.equal(SF.count(a.ch.pack, 'kindling'), 4); assert.equal(SF.count(a.ch.pack, 'bedroll'), 1);
+    questEvent(SF, B, a.ch, { type: 'camp', op: 'lit' }); assert.match(ask(w, a, k, 'CF1', 'claim')!, /not finished/);
+    questEvent(SF, B, a.ch, { type: 'camp', op: 'made' }); assert.equal(ask(w, a, k, 'CF1', 'claim'), null); assert.equal(q(a, 'CF1').s, 'done'); }
+  { const { a, k } = beside(w, 'Wren11', 'Nell Cutter');
+    assert.equal(ask(w, a, k, 'HD1', 'accept'), null); assert.match(ask(w, a, k, 'HD1', 'claim')!, /not finished/);
+    questEvent(SF, B, a.ch, { type: 'hide' }); assert.equal(ask(w, a, k, 'HD1', 'claim'), null); assert.equal(q(a, 'HD1').s, 'done'); }
 });

@@ -37,7 +37,9 @@ export type QEvent =
   | { type: 'trade'; op: 'buy' | 'sell' | 'deposit' | 'withdraw' | 'train'; skill?: string }
   | { type: 'bandage'; kind: string }
   /* Stage 5 starter lessons, batch 2: a spell cast, a creature tamed, the war stance chosen, a keeper's counter opened */
-  | { type: 'cast'; spell: string } | { type: 'tame'; mon: string } | { type: 'war'; on: boolean } | { type: 'talk'; npc: string };
+  | { type: 'cast'; spell: string } | { type: 'tame'; mon: string } | { type: 'war'; on: boolean } | { type: 'talk'; npc: string }
+  /* Stage 6 starter lessons, batch 3: a campfire lit or a camp made, a hiding that worked (lumber and fishing ride on 'harvest') */
+  | { type: 'camp'; op: 'lit' | 'made' } | { type: 'hide' };
 
 export const QUESTS = { maxOwn: 20 };
 
@@ -88,6 +90,11 @@ export const STEP_RULES: Record<string, Rule> = {
   'WM1.0': e => e.type === 'war' && e.on ? 1 : 0,   // Stand and Stand Down (Roderic Hale)
   'WM1.1': e => e.type === 'war' && !e.on ? 1 : 0,
   'LW1.0': e => e.type === 'talk' && e.npc.startsWith('Brother Cael') ? 1 : 0,   // The King's Peace (Hale sends you to Cael)
+  'TJ1.0': e => e.type === 'harvest' && e.skill === 'lumberjacking' ? e.qty : 0,   // Stage 6: Timber for the Hearth (Edwin Hartwood)
+  'FS1.0': e => e.type === 'harvest' && e.skill === 'fishing' ? e.qty : 0,   // A Line in the Water (Dunstan Reel)
+  'CF1.0': e => e.type === 'camp' && e.op === 'lit' ? 1 : 0,   // A Fire in the Wild (Wendel Crane)
+  'CF1.1': e => e.type === 'camp' && e.op === 'made' ? 1 : 0,
+  'HD1.0': e => e.type === 'hide' ? 1 : 0,   // Out of Sight (Nell Cutter)
   'ED1.0': e => e.type === 'make' && e.out === 'dagger' && e.mat === 'iron' && e.anvil ? e.qty : 0,
 };
 /* steps that keep the piece they counted (game.js steps[].own): only that piece can be delivered */

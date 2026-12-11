@@ -5,7 +5,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="screen-orientation" content="landscape">
-<title>Shardfall v0.250</title>
+<title>Shardfall v0.251</title>
 
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@400;600;700&family=Alegreya+Sans:wght@400;500;700&family=Cinzel:wght@600;700&display=swap" rel="stylesheet">
@@ -14966,7 +14966,7 @@ function hide() {
 function finishHide() {
   skillDelay('hide', 10); const ok = skillCheck('hiding', 0, 100);       // Hiding: a check across 0–100 (classic), 10 s between attempts
   if (!ok) return log('You can\'t seem to hide here.', '#a8a8a8');
-  P.hidden = true; P.stepBudget = 0; P.stepAcc = 0; P.stealthUsed = false; log('You have hidden yourself well. Moving reveals you unless you use Stealth; attacking, casting and most skills reveal you.', '#9fd0ff');
+  P.hidden = true; questEvent({ type: 'hide' }); P.stepBudget = 0; P.stepAcc = 0; P.stealthUsed = false; log('You have hidden yourself well. Moving reveals you unless you use Stealth; attacking, casting and most skills reveal you.', '#9fd0ff');
   for (const m of ents) if (m.target === P) { m.target = null; m.state = 'return'; }
 }
 function reveal(msg) { if (!P.hidden) return; P.hidden = false; P.stepBudget = 0; log(msg || 'You are revealed.', '#ffb070'); }
@@ -15056,7 +15056,7 @@ function finishGather(n) {
   const sk = n.skill, tier = sk === 'fishing' ? (Math.hypot(n.x - 92, n.y - 300) < 120 ? 0 : 1) : nodeTier(n.x, n.y), diff = SF.NODE_TIER_DIFF[tier];
   if (sk === 'fishing') { const rod = findTool('rod'); if (!rod) return log('You need a fishing rod.', '#ffb070'); if (spendTool(rod)) log('Your fishing rod snaps.', '#ff6a5a'); }
   if (sk === 'fishing' && !fishCheck(diff)) { log('Nothing bites.'); return again(); }   // forage: picking reagents takes no skill in the Second Age
-  if (sk === 'fishing') { give('fish', 1, tier ? { q: tier } : null); simEmit('ResourceGathered', { actor: aidOf(P), skill: sk, item: 'fish', qty: 1, x: n.x, y: n.y }); log('You land a brine perch.'); snd('fish.catch', { key: 'P' }); return again(); }
+  if (sk === 'fishing') { give('fish', 1, tier ? { q: tier } : null); simEmit('ResourceGathered', { actor: aidOf(P), skill: sk, item: 'fish', qty: 1, x: n.x, y: n.y }); log('You land a brine perch.'); questEvent({ type: 'harvest', skill: 'fishing', mat: null, qty: 1 }); snd('fish.catch', { key: 'P' }); return again(); }
   const st = nodeStock(n.x, n.y); st.n--; if (st.n <= 0) st.t = GT + 300;
   const out = NODE_OUT[n.t]; const q = sk === 'forage' ? 1 + (tier >= 2 ? 1 : 0) : 1; give(out, q, tier ? { q: tier } : null); simEmit('ResourceGathered', { actor: aidOf(P), skill: sk, item: out, qty: q, node: n.y * W + n.x, x: n.x, y: n.y });
   if (sk === 'mining' && R() < .12) give('ironshard', 2);
@@ -16084,9 +16084,9 @@ function lightKindling() {
   if (!skillCheck('camping', 0, 100)) return log('You fail to ignite the campfire.', '#a8a8a8');
   const c = { x: fx + .5, y: fy + .5, t0: GT, until: GT + SKD.CAMP.life, secureAt: GT + SKD.CAMP.secureAfter, under: tAt(fx, fy), st: { k: 'fire', x: fx, y: fy, camp: true } };
   tSet(fx, fy, T.FP); CAMPS.push(c); STATIONS.push(c.st); sndAt('world.hearth', c, { gain: .6 });   // the existing fire-pit tile is the campfire
-  log('The kindling catches. You can cook here; stay close and the camp will be secure.', '#ffd090');
+  questEvent({ type: 'camp', op: 'lit' }); log('The kindling catches. You can cook here; stay close and the camp will be secure.', '#ffd090');
 }
-function makeCamp(c) { P.camp = { x: P.x, y: P.y, at: GT }; save(); log('You feel it would be safe to rest here. You make camp; the game is saved and you will wake here.', '#9fd0ff'); }
+function makeCamp(c) { P.camp = { x: P.x, y: P.y, at: GT }; questEvent({ type: 'camp', op: 'made' }); save(); log('You feel it would be safe to rest here. You make camp; the game is saved and you will wake here.', '#9fd0ff'); }
 function campTick() {
   for (let i = CAMPS.length - 1; i >= 0; i--) { const c = CAMPS[i];
     if (Math.hypot(c.x - P.x, c.y - P.y) > SKD.CAMP.range && c.secureAt > GT) c.secureAt = GT + SKD.CAMP.secureAfter;   // you must stay by it for the camp to become secure
@@ -17672,6 +17672,10 @@ const GUILDS = [
   { k: 'abmercy', n: 'Mercy House', npc: 'healer', town: 'abeerdoom', who: 'Sister Ilse, healer', where: 'at Mercy House', buys: 'Teaches healing, and speaks for the dead.', q: ['LS1'] },
   { k: 'abspire', n: 'The Azure Spire', npc: 'mage', town: 'abeerdoom', who: 'Magister Vell Arrant, mage', where: 'at the Azure Spire', buys: 'Teaches Magery, Evaluating Intelligence and Meditation.', q: ['MG1'] },
   { k: 'abmews', n: 'The King’s Mews', npc: 'stable', town: 'abeerdoom', who: 'Rolf Tanager, stablemaster', where: 'at the King’s Mews', buys: 'Teaches taming, lore, veterinary and herding.', q: ['TM1'] },
+  { k: 'abjoinery', n: 'Hartwood’s Joinery', npc: 'carpenter', town: 'abeerdoom', who: 'Edwin Hartwood, joiner', where: 'at Hartwood’s Joinery', buys: 'Sells hatchets, boards and shields, and wants good timber.', q: ['TJ1'] },
+  { k: 'abfishhall', n: 'Netmenders’ Fish Hall', npc: 'fishmonger', town: 'abeerdoom', giver: 'Dunstan Reel', who: 'Dunstan Reel, fishmonger', where: 'at the Netmenders’ Fish Hall', buys: 'Buys fresh fish, and sells rods.', q: ['FS1'] },
+  { k: 'aboutfit', n: 'The Exchange Hall outfitters', npc: 'outfitter', town: 'abeerdoom', who: 'Wendel Crane, outfitter', where: 'at the Exchange Hall', buys: 'Sells bedrolls, kindling and travel gear.', q: ['CF1'] },
+  { k: 'abdock', n: 'The Docks', npc: 'rogue', town: 'abeerdoom', who: 'Nell Cutter, dock fixer', where: 'on the Silver Net quay', buys: 'Teaches hiding, lockpicking and stealing, no questions asked.', q: ['HD1'] },
   { k: 'mining', n: 'Mining', npc: 'assay', who: 'Dena, assaymaster', buys: 'Buys named ore and ingots, and pays for prospecting.', q: ['M1'] },
   { k: 'smithing', n: 'Blacksmithing', npc: 'qsmith', who: 'Mara, quay smith', buys: 'Buys fittings and arms, and orders repairs.', q: ['S1'] },
   { k: 'woodworking', n: 'Woodworking', who: 'Elin, timber scaler', buys: 'Buys boards, handles and seasoned stock.', later: true },
@@ -17788,6 +17792,36 @@ const GQD = {
     steps: [
       { t: 'Speak to Brother Cael at the House of the White Hand', short: 'Visit Brother Cael', need: 1, ev: e => e.type === 'talk' && e.npc.startsWith('Brother Cael') ? 1 : 0, at: () => gqNpc(GQD.BD1) }],
     reward: { gold: 10 }, done: '“Then you know the law, and where the dead are raised. Walk lawfully, and the watch is your friend.”',
+    next: 'More starter errands open in a later build.' },
+  /* Starter lessons, batch 3 (Stage 6): gathering, the road and the shadows. Steps count questEvent 'harvest' (lumber, fishing), 'camp' {op: lit | made} and 'hide' (server/src/world/quests.ts too). */
+  TJ1: { id: 'TJ1', guild: 'abjoinery', npc: 'carpenter', town: 'abeerdoom', giver: 'Edwin Hartwood', skill: 'lumberjacking', min: 0, plain: true, n: 'Timber for the Hearth',
+    say: '“Every beam in this city was a tree once. Walk out through any gate to where the pines stand, take a hatchet (here is one, if you have none), face a tree and chop: each stroke may fell a log or nothing at all, and a tree gives out after a while and grows back. Fell three logs and show me the work. Better wood needs more skill, and the heavy ones are best left to a stronger back.”',
+    grant: [{ id: 'hatchet', qty: 1, ifNone: true }],
+    steps: [
+      { t: 'Fell 3 logs from trees outside the city walls (select a tree with the hatchet in your pack and keep chopping)', short: 'Fell 3 logs', need: 3, ev: e => e.type === 'harvest' && e.skill === 'lumberjacking' ? e.qty : 0, at: () => gqNpc(GQD.TJ1) }],
+    reward: { gold: 12 }, done: '“Straight and clean. Sell the logs to a bowyer or a smith’s yard, or keep them: planks and arrows start there.”',
+    next: 'Dunstan Reel at the Fish Hall teaches the rod (A Line in the Water).' },
+  FS1: { id: 'FS1', guild: 'abfishhall', npc: 'fishmonger', town: 'abeerdoom', giver: 'Dunstan Reel', skill: 'fishing', min: 0, plain: true, n: 'A Line in the Water',
+    say: '“A rod, a bit of patience and open water: that is all of it. Stand on the bank or the quay, select the water and cast; stay still while you wait, since a step spoils the cast. Some casts bring nothing. A rod wears out with use, too. Here is one if you have none. Land two fish and bring the smell of the quay to my door.”',
+    grant: [{ id: 'rod', qty: 1, ifNone: true }],
+    steps: [
+      { t: 'Land 2 fish (select open water with a rod in your pack, cast and wait)', short: 'Land 2 fish', need: 2, ev: e => e.type === 'harvest' && e.skill === 'fishing' ? e.qty : 0, at: () => gqNpc(GQD.FS1) }],
+    reward: { gold: 12 }, done: '“Good fish. Cooked at a fire they feed you and heal a little; I buy them raw, too.”',
+    next: 'Wendel Crane at the Exchange Hall teaches the road (A Fire in the Wild).' },
+  CF1: { id: 'CF1', guild: 'aboutfit', npc: 'outfitter', town: 'abeerdoom', giver: 'Wendel Crane', skill: 'camping', min: 0, plain: true, n: 'A Fire in the Wild',
+    say: '“A traveller who cannot make a fire dies of his own foolishness. Out in the wilds, use the kindling: it lights a campfire on a free tile beside you, and a fire cooks and mends and keeps off the dark. Stay close to it a while and the camp becomes secure; with a bedroll you may then make camp. A character who sleeps at their own secure camp, or in an inn, leaves the world at once when they log out, safe; anywhere else the body lingers a few minutes, and anyone may strike it. Kindling is here, and a bedroll if you have none. Light a fire outside the gates, then make camp.”',
+    grant: [{ id: 'kindling', qty: 4 }, { id: 'bedroll', qty: 1, ifNone: true }],
+    steps: [
+      { t: 'Light a campfire outside the city (use the kindling; it can fail, and each try spends one)', short: 'Light a campfire', need: 1, ev: e => e.type === 'camp' && e.op === 'lit' ? 1 : 0, at: () => gqNpc(GQD.CF1) },
+      { t: 'Stay by your fire until the camp is secure, then use the bedroll to make camp', short: 'Make camp by your fire', need: 1, ev: e => e.type === 'camp' && e.op === 'made' ? 1 : 0, at: () => gqNpc(GQD.CF1) }],
+    reward: { gold: 15 }, done: '“Now you can cross the wilds and sleep without fear of the road. Never camp on a dungeon stair, and never leave your pack unwatched.”',
+    next: 'Nell Cutter on the Silver Net quay teaches keeping out of sight (Out of Sight).' },
+  HD1: { id: 'HD1', guild: 'abdock', npc: 'rogue', town: 'abeerdoom', giver: 'Nell Cutter', skill: 'hiding', min: 0, plain: true, n: 'Out of Sight',
+    say: '“Folk look where they expect to look. Stand still, use Hiding, and for a few heartbeats you are not there; it may fail, and you wait ten seconds before the next try. Hidden, you slip past creatures that have not yet marked you, but moving, fighting, casting and most skills show you again, and a creature already on your heels will not be fooled. Stealth, later, lets you walk a few paces unseen. Try it right here, in the shade of the quay.”',
+    grant: [],
+    steps: [
+      { t: 'Hide yourself (use Hiding from the abilities list and stay still until it works)', short: 'Hide successfully', need: 1, ev: e => e.type === 'hide' ? 1 : 0, at: () => gqNpc(GQD.HD1) }],
+    reward: { gold: 10 }, done: '“There, and gone. Keep that for the day you need to be somewhere else. Mind the watch: I never saw you.”',
     next: 'More starter errands open in a later build.' } };
 /* Stage 2 helpers: the melee weapon families Hale drills, the war-mode key, day and night, the dagger chance, and where the work is */
 const TUT_MELEE = ['swordsmanship', 'macefighting', 'fencing'];
@@ -22936,7 +22970,7 @@ if (typeof window !== 'undefined' && window.__GM) Object.assign(window.__GM, { i
   };
   return M;
 });
-const SF_RELEASE = {"build":"0.250","protocol":8,"rules":"5b151ad6983ba95cc0a4dd89901e70723e619cbf0cd4dcd7eb5f388b902d78ae"};
+const SF_RELEASE = {"build":"0.251","protocol":8,"rules":"5b151ad6983ba95cc0a4dd89901e70723e619cbf0cd4dcd7eb5f388b902d78ae"};
 /* ---------- online play (Server Foundation v1): accounts, the online roster and the alpha presence lobby ----------
    The title screen offers Play Offline (the single-player game, saved in this browser, exactly as before) and Play Online.
    Online talks to the Shardfall server on the same origin (server/; docs/server/). It never reads or writes the offline save

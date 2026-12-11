@@ -556,6 +556,16 @@ with sync_playwright() as p:
   check(r['tm1c'] == [] and r['tm1d'] == 'done', 'A Gentle Hand: only a tamed hare or rat counts', r)
   check(r['wm1a'] == [1] and r['wm1b'] == [1, 1] and r['wm1d'] == 'done', 'Stand and Stand Down: war then peace counts and pays', r)
   check(r['lw1a'] == [] and r['lw1b'] == [1] and r['lw1d'] == 'done', 'The King\'s Peace: speaking to Brother Cael counts and Hale pays', r)
+  # 10e. Stage 6 starter lessons, batch 3: logs, fish, a fire and a camp, a hiding
+  r = run(pg, """P.pack.items.length = 0; const near = n => { const e = npcNamed(n); tp(e.x, e.y + 1.5); talkTo(n); return e; };
+    near('Edwin Hartwood'); S.ACT.gqacc({ q: 'TJ1' }); out.tj1g = SF.count(P.pack, 'hatchet'); S.questEvent({ type: 'harvest', skill: 'mining', mat: 'iron', qty: 3 }); out.tj1c = S.gq('TJ1').p.slice(); S.questEvent({ type: 'harvest', skill: 'lumberjacking', mat: null, qty: 3 }); S.ACT.gqclaim({ q: 'TJ1' }); out.tj1d = S.gq('TJ1').s;
+    near('Dunstan Reel'); S.ACT.gqacc({ q: 'FS1' }); out.fs1g = SF.count(P.pack, 'rod'); S.questEvent({ type: 'harvest', skill: 'fishing', mat: null, qty: 2 }); S.ACT.gqclaim({ q: 'FS1' }); out.fs1d = S.gq('FS1').s;
+    near('Wendel Crane'); S.ACT.gqacc({ q: 'CF1' }); out.cf1g = [SF.count(P.pack, 'kindling'), SF.count(P.pack, 'bedroll')]; S.questEvent({ type: 'camp', op: 'lit' }); out.cf1c = S.gq('CF1').p.slice(); S.questEvent({ type: 'camp', op: 'made' }); S.ACT.gqclaim({ q: 'CF1' }); out.cf1d = S.gq('CF1').s;
+    near('Nell Cutter'); S.ACT.gqacc({ q: 'HD1' }); S.questEvent({ type: 'hide' }); S.ACT.gqclaim({ q: 'HD1' }); out.hd1d = S.gq('HD1').s;""")
+  check(r['tj1g'] == 1 and r['tj1c'] == [] and r['tj1d'] == 'done', 'Timber for the Hearth: a hatchet on Accept, only felled logs count', r)
+  check(r['fs1g'] == 1 and r['fs1d'] == 'done', 'A Line in the Water: a rod on Accept, two fish pay', r)
+  check(r['cf1g'] == [4, 1] and r['cf1c'] == [1] and r['cf1d'] == 'done', 'A Fire in the Wild: kindling and a bedroll, the fire then the camp', r)
+  check(r['hd1d'] == 'done', 'Out of Sight: a hiding that worked pays Nell Cutter', r)
   # 11. drawing cost: Exchange Square against Mynoc's Charter Square (same viewport)
   r = pg.evaluate("""() => { const S = __SF, t = (x, y) => { S.P.x = x; S.P.y = y; S.update(.05); for (let i = 0; i < 5; i++) S.render(); /* best of five bursts: a shared CI runner stalls now and then, and the fastest burst is the real draw cost */ let best = 1e9; for (let k = 0; k < 5; k++) { const t0 = performance.now(); for (let i = 0; i < 20; i++) S.render(); best = Math.min(best, (performance.now() - t0) / 20); } return best; };
     const [mx, my] = S.annWarp(546.5, 306.5); return { square: t(414.5, 1047.5), castle: t(340.5, 990.5), docks: t(400.5, 1116.5), mynoc: t(mx, my) }; }""")
