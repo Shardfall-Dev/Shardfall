@@ -274,7 +274,7 @@ SK.PET_LIMIT = 5;   // Shardfall deviation: the Second Age had no follower cap; 
    goes in; a pet left longer costs 5 gold for each further real day, at most 150, paid when it comes out (Shardfall's addition:
    the era charged once). Fees come out of the bank first, then the backpack, as the era's trainer drew on the bank. A claimed pet
    comes out wonderfully happy (fed). Summons are never stabled. Pure: the game and the server pass the clock (real ms). */
-SK.STABLE = { fee: 30, paidDays: 7, dayFee: 5, maxDue: 150, reach: 8, cap: 30, DAY: 86400000 };
+SK.STABLE = { fee: 30, paidDays: 7, dayFee: 5, maxDue: 150, reach: 8, cap: 15, DAY: 86400000 };   // cap: past any reachable count (8 at three 100s); 5 pets + 15 stabled fit the pets column's 20 rows (characters_pets_array)
 SK.stableMax = (taming, lore, vet) => {
   const s = taming + lore + vet; let m = s >= 240 ? 5 : s >= 200 ? 4 : s >= 160 ? 3 : 2;
   for (const v of [taming, lore, vet]) if (v >= 100) m += Math.floor((v - 90) / 10);

@@ -108,3 +108,7 @@ test('a keeper who is not a stablemaster keeps no stable; the rows survive a log
   const rows = JSON.parse(JSON.stringify(w.savedPets(a))); w.remove('Dorna');
   const { a: b } = beside(w, 'Dorna', /Rolf/, rows); assert.equal(live(w, b).length, 0, 'a stabled pet does not walk out with its owner'); assert.equal(b.stabled!.length, 1);
 });
+
+test('five pets and the most a stable keeps fit the pets column (characters_pets_array: at most 20 rows)', () => {
+  assert.ok(SF.SK.PET_LIMIT + S.cap <= 20); assert.ok(SF.SK.stableMax(120, 120, 120) <= S.cap);
+});

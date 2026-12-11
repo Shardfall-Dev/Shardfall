@@ -16,7 +16,7 @@ free tile to a fixed spot beside a town building. Online they are exported as tr
 
 | Rule | Value | Source |
 | --- | --- | --- |
-| Slots | 2; 3 when Taming + Animal Lore + Veterinary ≥ 160; 4 at 200; 5 at 240; +1 for every 10 points past 90 of each of the three skills at 100 or more (capped at 30) | RunUO pre-AoS `AnimalTrainer.GetMaxStabled` |
+| Slots | 2; 3 when Taming + Animal Lore + Veterinary ≥ 160; 4 at 200; 5 at 240; +1 for every 10 points past 90 of each of the three skills at 100 or more (capped at 15: with 5 pets that fills the 20 rows the pets column holds) | RunUO pre-AoS `AnimalTrainer.GetMaxStabled` |
 | Fee to stable | 30 gold, a real week's keep | the era's animal trainer ("30 gold per pet for a real week's stable time") |
 | Longer stays | 5 gold for each further whole real day, at most 150, paid at the claim | Shardfall's addition (the era charged once); keeps a forgotten pet affordable |
 | Paid from | the bank first, then the backpack; all or nothing | the era drew on the bank |
