@@ -3478,6 +3478,7 @@ function optionsPanel() {
   if (typeof ONW !== 'undefined' && ONW && ONW.ignores) {   // MP-08a: online, the players whose speech you do not hear
     h += '<div class="sec">Ignored players</div>' + (ONW.ignores.length ? ONW.ignores.map(e => `<div class="row"><span class="nm">${esc(e.name || 'Someone')}</span>${btn('ignore', 'Hear again', { id: e.id, op: 'remove' })}</div>`).join('') : '<p class="note">Nobody. Choose another player, press ⋯ and Ignore to stop hearing what they say.</p>');
   }
+  if (typeof ONW !== 'undefined' && ONW) h += '<div class="sec">Help</div>' + row('Game Masters', btn('hpopen', 'Page a Game Master'), 'Stuck, someone harassing you, a bug: page a Game Master, or ask to be helped to the nearest town.');   // MP-08d
   h += '<div class="sec">Sound</div><div class="grid2">' + btn('mute', muted ? 'Sound off' : 'Sound on') + btn('music', SFXA.musicOn ? 'Music on' : 'Music off') + '</div>';
   h += '<div class="sec">Game</div><div class="grid2">' + btn('savenow', 'Save now') + btn('open', 'How to play', { p: 'help' }) + btn('open', 'Event log', { p: 'log' }) + '</div>';
   h += `<p class="note" style="margin-top:12px">Shardfall web slice · offline M1. ${btn('wipe', 'Delete character', {}, 'on')}</p>`;
