@@ -700,17 +700,19 @@ export class World {
     if (a.ghost) return 'You cannot fight now.';
     const pv = this.creatureOf(a, nid) ? null : this.characterOf(a, nid);   // PvP: another character (docs/design/PVP_LAW.md)
     const pp = pv || this.creatureOf(a, nid) ? null : this.foreignPet(a, nid);   // the PvP law, part 3c: someone else's pet
-    if (!pv && !pp && !this.creatureOf(a, nid)) { if (this.SF && this.folkFighter(a.realmId, nid)) { const w0 = weaponOf(this.SF, a.ch).w; if (w0.ammo && !this.SF.count(a.ch.pack, w0.ammo)) return 'You have no ' + w0.ammo + 's.'; a.armed = nid; a.war = true; return null; }   // MP-04-01c: Tobin or Hale (a crime: they are innocent)
+    if (!pv && !pp && !this.creatureOf(a, nid)) { if (this.SF && this.folkFighter(a.realmId, nid)) { const w0 = weaponOf(this.SF, a.ch).w; if (w0.ammo && !this.SF.count(a.ch.pack, w0.ammo)) return 'You have no ' + w0.ammo + 's.'; a.armed = nid; this.warOn(a); return null; }   // MP-04-01c: Tobin or Hale (a crime: they are innocent)
       return this.petOf(a, nid) ? 'You would not attack your own pet.' : 'No valid target.'; }
     if (pv) { const no = GH.harmRefusal(GH.active(a.gh), GH.active(pv.gh)); if (no) return no; }   // the Greenhand standing (shared/greenhand.js)
     if (pp) { const no = this.petShield(a, pp.c); if (no) return no; }
     const w = weaponOf(this.SF, a.ch).w; if (w.ammo && !this.SF.count(a.ch.pack, w.ammo)) return 'You have no ' + w.ammo + 's.';
-    a.armed = nid; a.war = true; return null;   // arming takes the combat stance, as in the game (owToggleArm)
+    a.armed = nid; this.warOn(a); return null;   // arming takes the combat stance, as in the game (owToggleArm)
   }
+  private warOn(a: Actor) { if (!a.war) this.questHappened(a, { type: 'war', on: true }); a.war = true; }   // Stage 5: arming takes the stance as setWar does
   /* war(): the combat stance on (true) or off (false). Back to peace stands down the attack. Ghosts are always at peace. */
   setWar(characterId: string, on: boolean): string | null {
     const a = this.actors.get(characterId); if (!a || !a.ch) return 'Combat is not available.';
     if (on && a.ghost) return 'You cannot fight now.';
+    if (a.war !== on) this.questHappened(a, { type: 'war', on });   // Stage 5: Stand and Stand Down
     a.war = on; if (!on) a.armed = 0; return null;
   }
   /* one tick of a character's fight (game.js attackTick → swingAt): the swing timer runs; an armed character swings when ready, in reach and in sight */
@@ -1031,7 +1033,8 @@ export class World {
     if (cmd.op !== 'release') return 'Unknown cast command.';
     if (!g.held) return g.prep ? 'The spell is not ready yet.' : 'No spell is held.';
     const selfVeil = MG.SPELL[g.held.id].effect === 'concealment' && cmd.nid === a.nid, veiled = !!a.veil;
-    const why = this.release(a, cmd);
+    const heldId = g.held.id, why = this.release(a, cmd);
+    if (why === null && !g.held) this.questHappened(a, { type: 'cast', spell: heldId });   // Stage 5 (src/magic.js releaseHeld): a released spell counts for A First Spell
     if (why === null && !g.held && a.hidden && !selfVeil) this.reveal(a, veiled ? VEIL_LINES.casting : REVEAL.spell);   // MP-05-08a: magic.js releaseHeld, a released spell reveals (MP-05-06b: but not the veil cast on yourself)
     return why;
   }
@@ -2262,6 +2265,7 @@ export class World {
     const row: PetRow = { id: c.id, type: c.type, hp: Math.ceil(c.hp), order: 'follow', x: rnd2(c.s.x), y: rnd2(c.s.y), loyal: SF.SK.LOYALTY.max, fedAgo: 0 };
     p.adopt(c, { owner: a.characterId, ownerName: a.info.name, row: c.id, order: 'follow', tgt: 0, ready: 0, loyal: row.loyal, fedAt: this.now });
     (a.pets || (a.pets = [])).push(row); this.petLive.set(c.nid, c); a.dirty = true; this.stats.tamed++;
+    this.questHappened(a, { type: 'tame', mon: c.type });   // Stage 5 (game.js tame): A Gentle Hand
     this.sink(a, 'combat', { k: 'pet', ph: 'tamed', t: c.nid, type: c.type });
   }
   private petCommand(a: Actor, op: PetOrder, nid: number | undefined, at: number | undefined): string | null {
@@ -5063,7 +5067,7 @@ export class World {
     if (shopOnly.includes(cmd.op) && post.kind !== 'shop') return 'This keeper does not trade.';
     let r: Result, look = false; const pack = (sid?: string) => sid ? findSid(ch.pack.items, sid) : null;
     switch (cmd.op) {
-      case 'open': this.sink(a, 'counter', this.counterView(a, k)); return null;
+      case 'open': this.questHappened(a, { type: 'talk', npc: k.post.name }); this.sink(a, 'counter', this.counterView(a, k)); return null;   // Stage 5: The King's Peace sends you to speak to someone
       case 'buy': r = buy(SF, this.eco, ch, post, cmd.itemDef || '', cmd.qty ?? 1, post.kind === 'shop' ? this.pursesOf(k.realmId)!.of(post.key) : undefined, post.kind === 'shop' ? this.marketOf(k.realmId) : null); break;   // MP-04-01: off the shelf
       case 'sell': { const it = pack(cmd.item); r = it ? sell(SF, this.eco, ch, post, it, cmd.qty, post.kind === 'shop' ? this.pursesOf(k.realmId)!.of(post.key) : undefined, post.kind === 'shop' ? this.marketOf(k.realmId) : null) : { ok: false, reason: 'That item is not in your backpack.' }; break; }   // D-03: paid from the shop's purse; MP-04-01: onto the shelf
       case 'deposit': { const it = pack(cmd.item); r = it ? deposit(SF, ch, it) : { ok: false, reason: 'That item is not in your backpack.' }; break; }

@@ -22,6 +22,10 @@ gateway and PostgreSQL).
 | FP1 A Fair Price | Hal Brightwater, provisioner | none | buy anything at his counter; sell something back | 10 gold (20 gold on Accept) |
 | BD1 Binding Wounds | Brother Cael, healer | none | carry 2 bandage treatments through (a cure or a raising does not count) | 10 gold and 5 bandages (3 bandages on Accept) |
 | LS1 A Lesson Paid For | Sister Ilse, healer | none | buy one lesson from any teacher | 10 gold (20 gold on Accept) |
+| MG1 A First Spell | Magister Vell Arrant, mage | Magery 1.1 | cast any spell (a released cast) | 15 gold (reagents on Accept) |
+| TM1 A Gentle Hand | Rolf Tanager, stablemaster | none | tame a hare or a rat | 15 gold |
+| WM1 Stand and Stand Down | Roderic Hale | none | enter war mode; return to peace | 10 gold |
+| LW1 The King's Peace | Roderic Hale | none | open Brother Cael's counter (speak to him) | 10 gold |
 
 The four starter lessons (Stage 4 of the tutorial queue) count what the server did at a counter or at a bandage: `QEvent`
 `{ type: 'trade', op: 'buy' | 'sell' | 'deposit' | 'withdraw' | 'train' }` from `World.counter` (a deposit of gold, an item or a worn piece
@@ -85,3 +89,5 @@ quests and the known shape only (`cleanQuests`).
 
 The beacon quest (A Light for the Quay); the creator's quest suggestions, the journal panel and map
 pins beyond what the claim adds on the page.
+
+Batch 2 adds `QEvent` `cast { spell }` (a spell released by `release`), `tame { mon }` (a taming that succeeded), `war { on }` (the stance changed by `setWar` or by arming) and `talk { npc }` (a counter `open` at that keeper). Their rules are in `STEP_RULES` (`MG1.0`, `TM1.0`, `WM1.0`, `WM1.1`, `LW1.0`).

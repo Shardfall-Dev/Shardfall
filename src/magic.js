@@ -155,7 +155,7 @@ function releaseHeld(t, extra) {
   }
   const res = sp.legacy ? (applyLegacy(sp, target), true) : effectOn(sp, target, extra || {});
   if (res === false) return false;                                                // effect refused the target: the hold timer keeps running
-  playOnce('CastRelease', 0); P.held = null; AIM = null; P.spellReadyAt = GT + MG.RECOVERY; closeMagicPanel();
+  playOnce('CastRelease', 0); questEvent({ type: 'cast', spell: sp.id }); P.held = null; AIM = null; P.spellReadyAt = GT + MG.RECOVERY; closeMagicPanel();
   if (!sp.legacy) { if (sp.delay) snd('magic.release', { key: 'P' }); if (!DELIVERED[sp.effect]) spellSnd(sp, target === P ? P : pos); }   // launch, then the effect where it lands
   if (P.hidden && !(sp.effect === 'concealment' && target === P)) reveal(P.mg && P.mg.invis > GT ? 'Casting ends your invisibility.' : 'Your spell reveals you.');
   if (target !== P && pos.x !== undefined) faceToward(P, pos.x, pos.y);
