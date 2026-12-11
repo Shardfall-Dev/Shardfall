@@ -667,7 +667,52 @@ function onResourceSource() {
   const LKs = typeof LK !== 'undefined' ? LK : { levers: [], falseWalls: {} }, levers = LKs.levers.map(l => [l.x, l.y, l.zone]), walls = [];
   for (const z of Object.keys(LKs.falseWalls).sort()) for (const [x, y] of LKs.falseWalls[z]) walls.push([z, x, y]);
   const pockets = LEVELS.map(L => [L.x0, L.y0, LV, L.zone]);   // MP-05-06b: every dungeon level, where no rune takes a mark (server/src/world/travel.ts)
-  return { W, H, nodes, layer: btoa(b64), levels, forage, water: T.WA, fishing: { x: 92, y: 300, r: 120 }, stations, chests, devices: { CH: T.CH, CF: T.CF, FP: T.FP, TR: T.TR, levers, walls }, fixtures: onFixtureSource(), pockets, summons: onSummonSource(), wades: onWadeSource(), quests: onQuestSource(), inns: onInnSource(), watch: onWatchSource() };
+  return { W, H, nodes, layer: btoa(b64), levels, forage, water: T.WA, fishing: { x: 92, y: 300, r: 120 }, stations, chests, devices: { CH: T.CH, CF: T.CF, FP: T.FP, TR: T.TR, levers, walls }, fixtures: onFixtureSource(), pockets, summons: onSummonSource(), wades: onWadeSource(), quests: onQuestSource(), inns: onInnSource(), watch: onWatchSource(), housing: onHousingSource() };
+}
+/* MP-08h-01 (player housing, docs/design/HOUSING.md section 4.1): where a house may stand, as one reason byte per tile
+   (shared/housing.js H.R; 0: a footprint or margin tile may stand there), from the game's own world. The tile itself: dry open ground (grass, dirt, sand) with nothing on it that a player cannot walk through; not a
+   dungeon level, a storey pocket or its sea, nor the old Saltmarsh island (kept for the future lawless haven). Then 25 m from any
+   guarded ground, the new players' grounds round Abeerdoom's gates (WILDS_STARTER.safe), and 12 m from a road, a spawner's home or a
+   camp, a resource node, and a shrine, stair, dungeon mouth or outpost, station, counter or quest post and cemetery. Only fixed
+   things: other houses and anyone standing there are the server's live checks (H.canPlace). tools/export-world.py writes the
+   bytes to server/data/housing.bin.gz and the counts with its hash to resources.json `housing`. */
+function onHousingSource() {
+  const HS = SF_HOUSING, R = HS.R, N = W * H, base = new Uint8Array(N), town = new Uint8Array(N), road = new Uint8Array(N), node = new Uint8Array(N);
+  const open = new Set([T.G, T.DI, T.SA]), roadT = new Set([T.RD, T.BR, T.SBR]), waterT = new Set([T.WA, T.SH]);
+  const sea = typeof STOREY_SEA !== 'undefined' ? STOREY_SEA : null;
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    const i = y * W + x, t = map[i];
+    if (PROT[i] === 1) town[i] = 1;
+    if (roadT.has(t)) road[i] = 1;
+    { const n = nodeAt(x, y); if (n && n.skill) node[i] = n.skill === 'lumberjacking' ? 2 : 1; }
+    let r = 0;
+    if (levelAt(x, y) || VOID[i] || storeyOf(x, y) || (sea && x >= sea.x0 && x <= sea.x1 && y >= sea.y0 && y <= sea.y1)) r = R.pocket;
+    else if (waterT.has(t)) r = R.water;
+    else if (roadT.has(t)) r = R.road;
+    else if (x < SW && y < SW) r = R.island;
+    else if (!open.has(t) || BLK[t] || ECOL.has(i) || DOORK.has(i) || !canStand({ kind: 'player' }, x + .5, y + .5)) r = R.ground;
+    base[i] = r;
+  }
+  /* a lone tree is only in the way of its own tile; a grove (HS.GROVE trees within 3 m) is a resource node like an ore face */
+  { const G = HS.GROVE, sat = new Int32Array((W + 1) * (H + 1)), S = (x, y) => sat[y * (W + 1) + x];
+    for (let y = 0; y < H; y++) { let row = 0; for (let x = 0; x < W; x++) { row += node[y * W + x] === 2 ? 1 : 0; sat[(y + 1) * (W + 1) + x + 1] = S(x + 1, y) + row; } }
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const i = y * W + x; if (node[i] !== 2) continue;
+      const x0 = Math.max(0, x - 3), y0 = Math.max(0, y - 3), x1 = Math.min(W, x + 4), y1 = Math.min(H, y + 4);
+      node[i] = S(x1, y1) - S(x0, y1) - S(x1, y0) + S(x0, y0) >= G ? 1 : 0; } }
+  const spawn = SPAWNS.map(s => [s.x, s.y]); for (const c of ECOS.camps.values()) spawn.push([c.x, c.y]);
+  const site = []; for (const s of SHRINES) site.push([s.x, s.y]); for (const o of STAIRS) site.push([o.x, o.y]); for (const s of STATIONS) site.push([s.x, s.y]);
+  if (typeof FRONT !== 'undefined') for (const s of FRONT.sites) { if (s.k === 'camp') spawn.push([s.x, s.y]); else site.push([s.x, s.y]); }
+  for (const p of onEconomySource().posts) site.push([p.x, p.y]);
+  if (typeof CEMETERIES !== 'undefined') for (const c of CEMETERIES) { const b = c.box; for (let y = b[1]; y <= b[3]; y++) for (let x = b[0]; x <= b[2]; x++) site.push([x, y]); }
+  const starter = typeof wildsStarterGates === 'function' ? wildsStarterGates().map(g => ({ x: g[0], y: g[1], r: WILDS_STARTER.safe })) : [];
+  const mask = HS.maskFrom({ W, H, base, town, starter, near: { road, spawn, node, site } });
+  const count = {}; for (let i = 0; i < N; i++) { const k = HS.reasonName(mask[i]); count[k] = (count[k] || 0) + 1; }
+  /* how many corners would take the smallest cottage, door south (its 5 × 6 and the margin all open), counted with a summed table */
+  const fw = 5 + 2 * HS.MARGIN, fd = 6 + 2 * HS.MARGIN, sat = new Int32Array((W + 1) * (H + 1)); let spots = 0;
+  for (let y = 0; y < H; y++) { let row = 0; for (let x = 0; x < W; x++) { row += mask[y * W + x] ? 1 : 0; sat[(y + 1) * (W + 1) + x + 1] = sat[y * (W + 1) + x + 1] + row; } }
+  for (let y = 0; y + fd <= H; y++) for (let x = 0; x + fw <= W; x++) if (sat[(y + fd) * (W + 1) + x + fw] - sat[y * (W + 1) + x + fw] - sat[(y + fd) * (W + 1) + x] + sat[y * (W + 1) + x] === 0) spots++;
+  let b64 = ''; for (let i = 0; i < mask.length; i += 0x8000) b64 += String.fromCharCode.apply(null, mask.subarray(i, i + 0x8000));
+  return { W, H, mask: btoa(b64), count, spots };
 }
 /* MP-05-10: the optional quests online, as data for the server (server/src/world/quests.ts holds what each step counts, keyed by
    quest and step): Abeerdoom's skill tutorials (game.js GQD entries with a town: Greta Delve's First Iron, Hale's A Blade for the

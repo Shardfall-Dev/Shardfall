@@ -1,0 +1,301 @@
+/* Shardfall player housing (SF_HOUSING): the pure rules of docs/design/HOUSING.md (UOR-3a, row MP-08h-01). One file with no DOM,
+   no network and no clock of its own, shared by the game (build.sh puts it into the page), the server (the authority), the
+   client's placement preview, the offline game and the tests. Every number of the design is a constant here (HOUSE.*): tune it
+   here and nowhere else.
+   What is in it:
+     · the plans (deeds): footprints in both orientations, kit material, lock downs, secures, price, weekly upkeep;
+     · placement: canPlace(world, plan, x, y, side) against the exported housing mask (fixed rules, one byte per tile: why a
+       house may not stand there) plus the live rules (other houses, anyone standing there); maskFrom builds that mask from a
+       world description (the game does it for tools/export-world.py), packMask / unpackMask carry it in resources.json;
+     · roles: owner, co-owner, friend, anyone, banned, and what each may do; secure access levels; list caps;
+     · upkeep and decay: the weekly fee (upkeep purse first, then the owner's bank, all or nothing), prepaying up to 8 weeks,
+       unpaid stages, the visit clock, the sign's condition (the worse of the two) and the fall.
+   Times are seconds of realm time (online: the living world's clock, downtime never counts) or of play time (offline). */
+(function (root, factory) {
+  const H = factory();
+  if (typeof module !== 'undefined' && module.exports) module.exports = H; else root.SF_HOUSING = H;
+})(typeof globalThis !== 'undefined' ? globalThis : this, function () {
+  'use strict';
+  const H = { VERSION: '1.0.0' };
+
+  /* ---- numbers (section 4, 5, 7 of the design) ---- */
+  H.MARGIN = 2;            // open tiles round a footprint
+  H.TOWN_GAP = 25;         // metres from any town's guarded ground
+  H.NEAR_GAP = 12;         // metres from a spawner's home, camp, dungeon mouth or stair, shrine, resource node, station, road, post, cemetery
+  H.GROVE = 12;           // trees within 3 m (a 7 × 7 square) that make a grove: a resource node; a lone tree only blocks its own tile
+  H.HOUSE_GAP = 12;        // metres between two houses (footprints)
+  H.PLACE_REACH = 12;      // the placer stands within this of the spot
+  H.SIGN_REACH = 3;        // the sign's ops: within this of the sign, or inside
+  H.PEACE_S = 10;          // out of war mode this long before placing
+  H.OP_PACE_MS = 250;      // one house op per connection per this
+  H.MAX_PER_ACCOUNT = 1;   // owner, 2026-12-11 (H-2)
+  H.CAPS = { coowners: 10, friends: 50, bans: 50 };
+  H.KEYS_AT_PLACING = 2;   // one in the pack, one in the bank
+  H.REKEY_FEE = 500;
+  H.looseCap = 125;        // loose stacks inside one house
+  H.DAY = 86400; H.WEEK = 7 * H.DAY;
+  H.upkeepRate = 0.04;     // of the deed price, a week (owner, 2026-12-11: "need maintenance fee")
+  H.prepayWeeks = 8;
+  H.unpaidFall = 4;        // weeks unpaid: the house falls (owner, 2026-12-11: "longer time to collapse")
+  H.visitFall = 90;        // days with no visit by the owner or a co-owner: the house falls even if paid
+  H.retryEvery = H.DAY;    // an unpaid week is tried again once a realm day
+  H.buyBack = 0.7;         // the architect buys an unplaced deed back for this share of the price (section 8)
+  H.decayOn = true;        // a GM may freeze upkeep and decay realm-wide (closed tests)
+
+  /* ---- plans (section 3). foot: per door side, the floor rectangles [dx, dy, w, d] from the house's corner (x, y), as the
+     town kit builds them (src/game.js kitBuilding: cells [x, x + w) × [y, y + d), d even; turned (door E or W) kitBuildingZ: w even
+     and d at least 1.6 w, CLAUDE.md; an L shape kitBuildingL: main block then wing). later: not placeable yet (needs two storeys
+     or new art, MP-08h-11 / -12). ---- */
+  const rect = (w, d) => [[0, 0, w, d]];
+  const sides = (front, turned) => ({ S: front, N: front, E: turned, W: turned });
+  H.PLANS = {
+    cottage_timber:    { n: 'Timber cottage', mat: 'timber', foot: sides(rect(5, 6), rect(4, 7)), lockdowns: 40, secures: 1, price: 30000, upkeep: 1200 },
+    cottage_stone:     { n: 'Fieldstone cottage', mat: 'stone', foot: sides(rect(5, 6), rect(4, 7)), lockdowns: 50, secures: 1, price: 36000, upkeep: 1400 },
+    cottage_whitewash: { n: 'Whitewashed cottage', mat: 'whitewash', foot: sides(rect(5, 6), rect(4, 7)), lockdowns: 50, secures: 1, price: 36000, upkeep: 1400 },
+    hall_timber:       { n: 'Timber hall', mat: 'darktimber', foot: sides(rect(7, 8), rect(6, 10)), lockdowns: 90, secures: 2, price: 72000, upkeep: 2900 },
+    hall_granite:      { n: 'Granite hall', mat: 'granite', foot: sides(rect(7, 8), rect(6, 10)), lockdowns: 110, secures: 2, price: 84000, upkeep: 3400 },
+    // the corner house: main block and a wing (wing on the south side of a front-door house, on the east of a turned one)
+    longhouse_l:       { n: 'Corner house', mat: 'granite', l: true, foot: sides([[0, 0, 9, 4], [0, 4, 4, 5]], [[0, 0, 4, 9], [4, 0, 5, 4]]), lockdowns: 160, secures: 3, price: 140000, upkeep: 5600 },
+    tower_stone:       { n: 'Stone tower', mat: 'granite', later: true, foot: sides(rect(7, 7), rect(7, 7)), lockdowns: 220, secures: 4, price: 260000, upkeep: 10000 },
+    keep_stone:        { n: 'Small keep', mat: 'granite', later: true, foot: sides(rect(13, 13), rect(13, 13)), lockdowns: 450, secures: 8, price: 600000, upkeep: 22000 },
+    castle_stone:      { n: 'Castle', mat: 'granite', later: true, foot: sides(rect(25, 25), rect(25, 25)), lockdowns: 900, secures: 15, price: 1200000, upkeep: 40000 }
+  };
+  H.SIDES = ['S', 'E', 'N', 'W'];
+  H.plan = id => Object.prototype.hasOwnProperty.call(H.PLANS, id) ? H.PLANS[id] : null;
+  H.deedId = id => 'deed_' + id;
+  H.planOfDeed = itemId => { const m = /^deed_([a-z_]+)$/.exec(String(itemId || '')); return m && H.plan(m[1]) ? m[1] : null; };
+  /* the plan's floor rectangles in world tiles, [x0, y0, x1, y1] with x1, y1 exclusive */
+  H.rects = (plan, x, y, side) => {
+    const p = typeof plan === 'string' ? H.plan(plan) : plan; if (!p || !p.foot[side]) return [];
+    return p.foot[side].map(([dx, dy, w, d]) => [x + dx, y + dy, x + dx + w, y + dy + d]);
+  };
+  /* the bounding box of a footprint [x0, y0, x1, y1] (exclusive) */
+  H.bounds = rs => rs.reduce((b, r) => [Math.min(b[0], r[0]), Math.min(b[1], r[1]), Math.max(b[2], r[2]), Math.max(b[3], r[3])], [Infinity, Infinity, -Infinity, -Infinity]);
+  H.inside = (rs, x, y) => rs.some(r => x >= r[0] && x < r[2] && y >= r[1] && y < r[3]);
+  /* the gap in metres between two sets of rectangles (0 when they touch or overlap) */
+  H.gap = (a, b) => { let best = Infinity;
+    for (const r of a) for (const s of b) { const dx = Math.max(0, s[0] - r[2], r[0] - s[2]), dy = Math.max(0, s[1] - r[3], r[1] - s[3]); best = Math.min(best, Math.hypot(dx, dy)); }
+    return best; };
+
+  /* ---- the housing mask (section 4.1): one byte per tile, 0 where a footprint tile (or its margin) may stand, else the first
+     fixed reason it may not. Exported by tools/export-world.py into resources.json `housing`. ---- */
+  H.R = { ok: 0, water: 1, ground: 2, road: 3, town: 4, starter: 5, pocket: 6, island: 7, spawn: 8, node: 9, site: 10, edge: 11 };
+  const RNAME = Object.keys(H.R).reduce((o, k) => { o[H.R[k]] = k; return o; }, []);
+  H.reasonName = code => RNAME[code] || 'ground';
+  H.TEXT = {
+    water: 'A house needs dry ground, not water.',
+    ground: 'A house needs open ground: no trees, rocks, walls, floors or fields.',
+    road: 'Too close to a road: houses never block the roads.',
+    town: 'Too close to a town: its guarded ground and edges stay open.',
+    starter: 'This is the new players\' hunting ground near Abeerdoom: no houses here.',
+    pocket: 'No house may stand here.',
+    island: 'No houses on the old Saltmarsh island.',
+    spawn: 'Too close to the wild creatures\' haunt or a camp.',
+    node: 'Too close to ore, trees or other things people gather.',
+    site: 'Too close to a shrine, a dungeon, a cemetery, a workplace or a post.',
+    edge: 'Too close to the edge of the world.',
+    house: 'Too close to another house.',
+    occupied: 'Someone or something is standing there.',
+    later: 'This kind of house cannot be built yet.',
+    plan: 'There is no such house.',
+    side: 'A door cannot face that way.'
+  };
+  /* Euclidean distance test on a grid: a Uint8Array with 1 on every tile within r metres (centre to centre) of a source tile.
+     Separable squared distance transform (Felzenszwalb and Huttenlocher), exact; about a second for the whole world. */
+  H.near = (W, Hh, src, r) => {
+    const INF = 1e12, d = new Float64Array(W * Hh), out = new Uint8Array(W * Hh), n = Math.max(W, Hh);
+    const f = new Float64Array(n), g = new Float64Array(n), v = new Int32Array(n), z = new Float64Array(n + 1);
+    const pass = len => {   // the lower envelope of parabolas: f[0..len) → g[0..len)
+      let k = 0; v[0] = 0; z[0] = -Infinity; z[1] = Infinity;
+      for (let q = 1; q < len; q++) {
+        let s = ((f[q] + q * q) - (f[v[k]] + v[k] * v[k])) / (2 * q - 2 * v[k]);
+        while (s <= z[k]) { k--; s = ((f[q] + q * q) - (f[v[k]] + v[k] * v[k])) / (2 * q - 2 * v[k]); }
+        k++; v[k] = q; z[k] = s; z[k + 1] = Infinity;
+      }
+      k = 0; for (let q = 0; q < len; q++) { while (z[k + 1] < q) k++; const p = v[k]; g[q] = (q - p) * (q - p) + f[p]; }
+    };
+    for (let x = 0; x < W; x++) { for (let y = 0; y < Hh; y++) f[y] = src[y * W + x] ? 0 : INF; pass(Hh); for (let y = 0; y < Hh; y++) d[y * W + x] = g[y]; }
+    const r2 = r * r;
+    for (let y = 0; y < Hh; y++) { for (let x = 0; x < W; x++) f[x] = d[y * W + x]; pass(W); for (let x = 0; x < W; x++) if (g[x] < r2) out[y * W + x] = 1; }
+    return out;
+  };
+  /* the mask from a world description:
+       o.W, o.H        the world's size in tiles
+       o.base          Uint8Array, one reason per tile for the tile itself (0: open ground; else water, ground, pocket, island …)
+       o.town          Uint8Array, 1 on guarded ground (kept 0 if absent): no house within TOWN_GAP of it
+       o.starter       [{ x, y, r }]: circles that stay free (the new players' grounds)
+       o.near          { road, spawn, node, site }: each a Uint8Array with 1 on the source tiles, or a list of [x, y] points;
+                        no house within NEAR_GAP of any of them
+     Order of reasons (the first that holds is kept): the tile itself, then town, starter, road, spawn, node, site, then the edge. */
+  H.maskFrom = o => {
+    const W = o.W, Hh = o.H, N = W * Hh, m = Uint8Array.from(o.base);
+    const grid = s => { if (!s) return null; if (s instanceof Uint8Array) return s; const g = new Uint8Array(N);
+      for (const p of s) { const x = Math.floor(p[0]), y = Math.floor(p[1]); if (x >= 0 && y >= 0 && x < W && y < Hh) g[y * W + x] = 1; } return g; };
+    const mark = (src, r, code) => { const g = grid(src); if (!g) return; const nr = H.near(W, Hh, g, r); for (let i = 0; i < N; i++) if (!m[i] && nr[i]) m[i] = code; };
+    if (o.town) { mark(o.town, H.TOWN_GAP, H.R.town); for (let i = 0; i < N; i++) if (o.town[i] && (!m[i] || m[i] === H.R.town)) m[i] = H.R.town; }
+    for (const c of o.starter || []) { const x0 = Math.max(0, Math.floor(c.x - c.r)), x1 = Math.min(W - 1, Math.ceil(c.x + c.r)), y0 = Math.max(0, Math.floor(c.y - c.r)), y1 = Math.min(Hh - 1, Math.ceil(c.y + c.r));
+      for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) { const i = y * W + x; if (!m[i] && Math.hypot(x + .5 - c.x, y + .5 - c.y) < c.r) m[i] = H.R.starter; } }
+    const nb = o.near || {};
+    for (const k of ['road', 'spawn', 'node', 'site']) mark(nb[k], H.NEAR_GAP, H.R[k]);
+    const e = H.MARGIN + 1; for (let y = 0; y < Hh; y++) for (let x = 0; x < W; x++) if ((x < e || y < e || x >= W - e || y >= Hh - e) && !m[y * W + x]) m[y * W + x] = H.R.edge;
+    return m;
+  };
+  /* run-length packing for resources.json: (value, run length) pairs as unsigned LEB128, then base64 */
+  const B64 = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';
+  const b64enc = bytes => { let s = ''; for (let i = 0; i < bytes.length; i += 3) { const a = bytes[i], b = bytes[i + 1], c = bytes[i + 2], n = (a << 16) | ((b || 0) << 8) | (c || 0);
+    s += B64[n >> 18 & 63] + B64[n >> 12 & 63] + (i + 1 < bytes.length ? B64[n >> 6 & 63] : '=') + (i + 2 < bytes.length ? B64[n & 63] : '='); } return s; };
+  const b64dec = s => { s = String(s).replace(/[^A-Za-z0-9+/]/g, ''); const out = new Uint8Array(Math.floor(s.length * 3 / 4)); let o = 0, buf = 0, bits = 0;
+    for (let i = 0; i < s.length; i++) { buf = (buf << 6) | B64.indexOf(s[i]); bits += 6; if (bits >= 8) { bits -= 8; out[o++] = (buf >> bits) & 255; } } return out.subarray(0, o); };
+  H.packMask = m => {
+    const bytes = []; const put = n => { do { let b = n & 127; n = Math.floor(n / 128); if (n) b |= 128; bytes.push(b); } while (n); };
+    for (let i = 0; i < m.length;) { const v = m[i]; let j = i + 1; while (j < m.length && m[j] === v) j++; put(v); put(j - i); i = j; }
+    return b64enc(bytes);
+  };
+  H.unpackMask = (s, N) => {
+    const bytes = b64dec(s), m = new Uint8Array(N); let p = 0, i = 0;
+    const get = () => { let n = 0, mul = 1, b; do { if (p >= bytes.length) throw new Error('housing mask is cut short'); b = bytes[p++]; n += (b & 127) * mul; mul *= 128; } while (b & 128); return n; };
+    while (i < N && p < bytes.length) { const v = get(), len = get(); if (i + len > N) throw new Error('housing mask runs past the world'); if (v) m.fill(v, i, i + len); i += len; }
+    if (i !== N) throw new Error('housing mask does not cover the world');
+    return m;
+  };
+
+  /* ---- placement (section 4). world: { W, H, mask (Uint8Array from unpackMask), houses: [{ id, plan, x, y, side }],
+     occupied(x0, y0, x1, y1) → true when a character, creature, pet, pile or body stands in that box (optional) }.
+     Returns { ok: true, rects } or { ok: false, reason, text, tiles: [[x, y], …] } (tiles for the preview to paint red, at most 400). ---- */
+  H.canPlace = (world, planId, x, y, side) => {
+    const no = (reason, tiles) => ({ ok: false, reason, text: H.TEXT[reason] || H.TEXT.ground, tiles: tiles || [] });
+    const p = H.plan(planId); if (!p) return no('plan');
+    if (p.later) return no('later');
+    if (!H.SIDES.includes(side)) return no('side');
+    if (!Number.isInteger(x) || !Number.isInteger(y)) return no('edge');
+    const rs = H.rects(p, x, y, side), M = H.MARGIN, W = world.W, Hh = world.H, mask = world.mask;
+    let first = 0; const bad = [];
+    for (const r of rs) for (let ty = r[1] - M; ty < r[3] + M; ty++) for (let tx = r[0] - M; tx < r[2] + M; tx++) {
+      const code = tx < 0 || ty < 0 || tx >= W || ty >= Hh ? H.R.edge : mask[ty * W + tx];
+      if (code) { if (!first || code < first) first = code; if (bad.length < 400 && !bad.some(t => t[0] === tx && t[1] === ty)) bad.push([tx, ty]); }
+    }
+    if (first) return no(H.reasonName(first), bad);
+    for (const h of world.houses || []) { const hr = H.rects(h.plan, h.x, h.y, h.side); if (H.gap(rs, hr) < H.HOUSE_GAP) return no('house', rs.flatMap(r => [[r[0], r[1]], [r[2] - 1, r[3] - 1]])); }
+    if (world.occupied) for (const r of rs) if (world.occupied(r[0] - M, r[1] - M, r[2] + M, r[3] + M)) return no('occupied');
+    return { ok: true, rects: rs };
+  };
+  /* who may place at all (before the ground is looked at): the account's limit, alive, peace, distance, standing in the law */
+  H.placeRefusal = o => {
+    if (!o) return 'You cannot place a house now.';
+    if (o.dead) return 'The dead cannot build.';
+    if ((o.housesOfAccount || 0) >= H.MAX_PER_ACCOUNT) return 'Your account already owns a house.';
+    if (o.criminal || o.murderer) return 'No architect\'s deed will take for one hunted by the law.';
+    if (o.warAgo !== undefined && o.warAgo !== null && o.warAgo < H.PEACE_S) return 'Put away your weapons a moment before you build.';
+    if (o.dist !== undefined && !(o.dist <= H.PLACE_REACH)) return 'Stand closer to where the house should go.';
+    return null;   // a Greenhand may place (the era let new players own houses)
+  };
+
+  /* ---- roles (section 5). house: { owner, account, coowners: [], friends: [], bans: [], open (doors open to all) };
+     who: { id, account }. Lists hold character ids, never names. ---- */
+  H.ROLES = ['owner', 'coowner', 'friend', 'anyone', 'banned'];
+  H.roleOf = (house, who) => {
+    if (!house || !who || !who.id) return 'anyone';
+    if (who.id === house.owner) return 'owner';
+    if ((house.coowners || []).includes(who.id)) return 'coowner';
+    if ((house.bans || []).includes(who.id)) return 'banned';
+    if ((house.friends || []).includes(who.id)) return 'friend';
+    if (who.account && who.account === house.account) return 'friend';   // the owner's own other characters
+    return 'anyone';
+  };
+  /* what each role may do: one row per act, the lowest role that may (owner > coowner > friend > anyone) */
+  const RANK = { owner: 3, coowner: 2, friend: 1, anyone: 0, banned: -1 };
+  H.ACTS = {
+    enter: 'anyone',      // through an open door; a banned character never
+    take: 'anyone',       // loose items (not a crime)
+    door: 'friend',       // open a locked house door
+    logout: 'friend',     // the house as a safe rest (D-05)
+    travel: 'friend',     // Blink Step / Rune Recall / Rune Gate / a pet or summon ending inside; Mark Rune inside
+    friends: 'coowner',   // add and remove friends
+    ban: 'coowner', unban: 'coowner', eject: 'coowner',
+    down: 'coowner', release: 'coowner', secure: 'coowner', access: 'coowner',
+    prepay: 'coowner',
+    refresh: 'coowner',   // a visit keeps the house (friends do not)
+    coowners: 'owner', name: 'owner', rekey: 'owner', doors: 'owner', demolish: 'owner', transfer: 'owner'
+  };
+  H.may = (role, act) => role !== 'banned' && H.ACTS[act] !== undefined && RANK[role] >= RANK[H.ACTS[act]];
+  /* a secure container's access level: 'owner' | 'coowner' | 'friend' | 'anyone' */
+  H.ACCESS = ['owner', 'coowner', 'friend', 'anyone'];
+  H.secureOpen = (role, access) => role !== 'banned' && H.ACCESS.includes(access) && RANK[role] >= RANK[access];
+  /* adding to a list: null when it may, else why not. list: 'coowners' | 'friends' | 'bans' */
+  H.listRefusal = (house, list, by, target) => {
+    if (!H.CAPS[list]) return 'There is no such list.';
+    const role = H.roleOf(house, by), act = list === 'coowners' ? 'coowners' : list === 'friends' ? 'friends' : 'ban';
+    if (!H.may(role, act)) return 'Only the owner' + (act === 'coowners' ? '' : ' or a co-owner') + ' may do that.';
+    if (!target || !target.id) return 'Choose someone in view.';
+    if (target.id === house.owner) return 'The owner is always the owner.';
+    if (list === 'bans' && H.roleOf(house, target) === 'coowner') return 'A co-owner cannot be banned; the owner must take them off first.';
+    if ((house[list] || []).includes(target.id)) return 'They are already on that list.';
+    if ((house[list] || []).length >= H.CAPS[list]) return 'That list is full (' + H.CAPS[list] + ').';
+    return null;
+  };
+
+  /* ---- upkeep and decay (section 7). h: { plan, placed, due (when the next week falls due), unpaid (weeks), retry (when an
+     unpaid week is tried again), purse (gold prepaid), visited (the last visit by the owner or a co-owner), at (the last pass) }. ---- */
+  H.upkeep = planId => { const p = H.plan(planId); return p ? p.upkeep : 0; };
+  H.fresh = (planId, now) => ({ plan: planId, placed: now, at: now, due: now + H.WEEK, unpaid: 0, retry: null, purse: 0, visited: now });
+  /* all or nothing: purse first, then the bank. Returns { purse, bank } taken, or null when both together hold less than fee */
+  H.charge = (fee, purse, bank) => {
+    purse = Math.max(0, Math.floor(purse || 0)); bank = Math.max(0, Math.floor(bank || 0));
+    if (!(fee > 0)) return { purse: 0, bank: 0 };
+    if (purse + bank < fee) return null;
+    const fp = Math.min(purse, fee); return { purse: fp, bank: fee - fp };
+  };
+  /* how much more gold the purse takes before it holds prepayWeeks weeks */
+  H.prepayRoom = h => Math.max(0, H.prepayWeeks * H.upkeep(h.plan) - Math.max(0, h.purse || 0));
+  /* the hourly pass, pure: bring h up to now. bank() → gold in the owner's bank now; takeBank(n) takes n from it.
+     Each week that falls due is paid at once if it can be (purse, then bank); otherwise it is unpaid and tried again once a realm
+     day, oldest first, all or nothing per week. Returns { paid: [gold, …] (one per week paid now), unpaid, fell: null | 'unpaid' | 'visit' }.
+     Frozen (decayOn false): nothing is due and the clocks move on with now (no arrears build up). */
+  H.pass = (h, now, bank, takeBank) => {
+    const fee = H.upkeep(h.plan), out = { paid: [], unpaid: h.unpaid || 0, fell: null };
+    const at = Number.isFinite(h.at) ? h.at : now; h.at = Math.max(at, now);
+    if (!H.decayOn) { const dt = Math.max(0, now - at); h.due += dt; h.visited += dt; if (h.retry !== null) h.retry += dt; return out; }   // frozen: both clocks stand still
+    const pay = () => { const c = H.charge(fee, h.purse, bank ? bank() : 0); if (!c) return false; h.purse -= c.purse; if (c.bank && takeBank) takeBank(c.bank); out.paid.push(fee); return true; };
+    // arrears first, at most once a day
+    if (h.unpaid > 0 && h.retry !== null && now >= h.retry) { while (h.unpaid > 0 && pay()) h.unpaid--; h.retry = h.unpaid ? now + H.retryEvery : null; }
+    let guard = 0;
+    while (now >= h.due && guard++ < 10000) {
+      if (!h.unpaid && pay()) { h.due += H.WEEK; continue; }
+      h.unpaid++; h.due += H.WEEK; if (h.retry === null) h.retry = now + H.retryEvery;
+    }
+    out.unpaid = h.unpaid;
+    if (h.unpaid >= H.unpaidFall) out.fell = 'unpaid';
+    else if (now - h.visited >= H.visitFall * H.DAY) out.fell = 'visit';
+    return out;
+  };
+  /* paying at the sign clears every unpaid week at once (from the pack's gold, given), or nothing. Returns the gold taken. */
+  H.payArrears = (h, gold) => { const owed = (h.unpaid || 0) * H.upkeep(h.plan); if (!owed || gold < owed) return 0; h.unpaid = 0; h.retry = null; return owed; };
+  /* the owner or a co-owner came by */
+  H.visit = (h, now) => { if (now > h.visited) h.visited = now; };
+
+  H.FEE_STAGES = [   // by unpaid weeks
+    { id: 'kept', n: 'Well kept' }, { id: 'overdue', n: 'Upkeep overdue' }, { id: 'behind', n: 'Falling behind' }, { id: 'neglected', n: 'Neglected' }, { id: 'fall', n: 'Fallen' }];
+  H.VISIT_STAGES = [   // [from day, id, sign]
+    [0, 'fresh', null], [30, 'quiet', 'Quiet'], [60, 'abandoned', 'Looks abandoned'], [80, 'close', 'Close to falling'], [90, 'fall', 'Fallen']];
+  H.feeStage = unpaid => H.FEE_STAGES[Math.max(0, Math.min(H.unpaidFall, Math.floor(unpaid || 0)))];
+  H.visitStage = days => { let s = H.VISIT_STAGES[0]; for (const v of H.VISIT_STAGES) if (days >= v[0]) s = v; return { id: s[1], n: s[2] }; };
+  /* the sign: the worse of the two clocks, with the days left before the fall (by either clock) */
+  H.condition = (h, now) => {
+    const fee = H.feeStage(h.unpaid), vd = (now - h.visited) / H.DAY, vis = H.visitStage(vd);
+    const feeLeft = h.unpaid ? Math.max(0, (h.due + (H.unpaidFall - h.unpaid - 1) * H.WEEK - now) / H.DAY) : Infinity;
+    const visitLeft = Math.max(0, H.visitFall - vd), left = Math.min(feeLeft, visitLeft);
+    const feeRank = H.FEE_STAGES.indexOf(fee), visRank = H.VISIT_STAGES.findIndex(v => v[1] === vis.id);
+    const byFee = feeRank > 0 && (feeRank >= visRank || fee.id === 'fall');
+    const id = byFee ? fee.id : visRank > 0 ? vis.id : 'kept', n = byFee ? fee.n : visRank > 0 ? vis.n : H.FEE_STAGES[0].n;
+    return { id, n, unpaid: h.unpaid || 0, owed: (h.unpaid || 0) * H.upkeep(h.plan), days: Number.isFinite(left) ? Math.ceil(left) : null,
+      noNewLockdowns: (h.unpaid || 0) >= 3, warn: id !== 'kept' && id !== 'fresh' };
+  };
+  /* the login warning to the owner and co-owners (null when there is nothing to say) */
+  H.warning = (h, now, near) => {
+    const c = H.condition(h, now); if (!c.warn) return null; const p = H.plan(h.plan), name = (p ? p.n : 'house').toLowerCase(), where = near ? ' ' + near : '';
+    const days = c.days === null ? '' : c.days <= 1 ? ' It falls within a day.' : ' It falls in ' + c.days + ' days.';
+    if (c.unpaid) return 'Your ' + name + where + ' owes ' + c.unpaid + ' week' + (c.unpaid > 1 ? 's' : '') + ' of upkeep (' + c.owed.toLocaleString('en-GB') + ' gold).' + days;
+    return 'Your ' + name + where + ' has not seen its owner in ' + Math.floor((now - h.visited) / H.DAY) + ' days.' + days;
+  };
+  return H;
+});
