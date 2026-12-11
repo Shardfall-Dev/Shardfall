@@ -5,7 +5,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="screen-orientation" content="landscape">
-<title>Shardfall v0.257</title>
+<title>Shardfall v0.258</title>
 
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@400;600;700&family=Alegreya+Sans:wght@400;500;700&family=Cinzel:wght@600;700&display=swap" rel="stylesheet">
@@ -46,6 +46,8 @@ button:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
 #act>*{position:absolute;right:var(--x);bottom:var(--y);pointer-events:auto}
 .mirror #act{right:auto;left:calc(env(safe-area-inset-left) + 10px)}.mirror #act>*{right:auto;left:var(--x)}
 .mirror #log{left:auto;right:calc(env(safe-area-inset-right) + 8px);text-align:right}
+#log>div{width:fit-content;max-width:100%;margin:1px 0;padding:0 5px;border-radius:3px;background:rgba(12,9,5,.46)}   /* a faint plate: green and grey lines were lost on grass and cobbles */
+.mirror #log>div{margin-left:auto}
 #b-atk{width:96px;height:96px;border-radius:50%;background:radial-gradient(circle at 40% 35%,#5a2a28,#2a1212);border:2px solid var(--edge);display:flex;flex-direction:column;align-items:center;justify-content:center}
 #b-atk b{font:700 17px var(--px)}#b-atk small{font:11px var(--px);color:var(--dim)}
 #b-war.on{background:linear-gradient(#7a2418,#3a0e08);border-color:#e0704a;color:#ffd8c8;box-shadow:0 0 10px rgba(255,90,60,.45)}
@@ -383,7 +385,7 @@ ol.steps{margin:4px 0 6px;padding-left:22px}ol.steps li{margin:3px 0}ol.steps li
 #tgt .tf-h{display:flex;align-items:center;gap:6px;min-height:36px;margin:-3px 0 -4px}
 .tf-dot{flex:none;width:9px;height:9px;border-radius:50%;background:#5aa8ff;box-shadow:0 0 0 1px rgba(0,0,0,.6)}
 .tf-dot.red{background:#ff5a48}.tf-dot.grey{background:#b8b8b8}.tf-dot.boss{background:#ff9a40}.tf-dot.self{background:#8ec2ff}.tf-dot.item{background:#c8b48a}.tf-dot.res{background:#7ccf8a}.tf-dot.neu{background:#5aa8ff}
-.tf-n{flex:1;font:600 14px/1.15 var(--px);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:#f2e8d0}
+.tf-n{flex:1;min-width:0;font:600 14px/1.15 var(--px);display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;overflow-wrap:anywhere;color:#f2e8d0}   /* two lines: 'Sergeant-at-arms Roderic Hale' was cut to 'Sergeant-at-ar…' on a phone */
 #tgt .tf-x{flex:none;width:44px;height:44px;min-width:44px;min-height:44px;margin:-4px -2px -4px 0;padding:0;font:400 26px/1 system-ui;color:#f2dfa8;border-radius:6px}
 #tgt .tf-x:hover,#tgt .tf-more:hover{background:rgba(255,255,255,.08)}
 #tgt .tf-more{flex:none;width:36px;height:36px;margin:-2px -4px -2px 0;padding:0;border:0;border-radius:6px;background:none;font:700 18px/1 system-ui;color:#c8b48a}#tgt .tf-more.on{color:#ffd060;background:rgba(255,208,96,.12)}
@@ -1300,7 +1302,7 @@ Object.assign(SF.ITEMS, {
   hinge: { id: 'hinge', n: 'Hinge', base: 'hinge', kg: .3, stack: 1, cat: 'fitting', matItem: 'metal', trade: true } });
 Object.assign(SF.PRICES, { rivet: 1, nail: 1, hinge: 4 });
 // metal-primary equipment: a neutral base name; legacy pieces with no recorded metal are iron
-for (const [id, base] of [['dagger', 'dagger'], ['sword', 'Quay sword'], ['hammer', 'war hammer'], ['glaive', 'glaive'], ['battleaxe', 'battle axe'], ['mace', 'mace'], ['waraxe', 'war axe'], ['kryss', 'kryss'], ['spear', 'spear'], ['chain', 'chain armor'], ['plate', 'plate armor']]) Object.assign(SF.ITEMS[id], { base, prim: 'metal' });
+for (const [id, base] of [['dagger', 'dagger'], ['sword', 'longsword'], ['hammer', 'war hammer'], ['glaive', 'glaive'], ['battleaxe', 'battle axe'], ['mace', 'mace'], ['waraxe', 'war axe'], ['kryss', 'kryss'], ['spear', 'spear'], ['chain', 'chain armor'], ['plate', 'plate armor']]) Object.assign(SF.ITEMS[id], { base, prim: 'metal' });
 for (const id of SF.WEAPON_NEW) { const w = SF.WEAPONS[id]; if (w.mat === 'metal') Object.assign(SF.ITEMS[id], { base: w.n.toLowerCase().replace(/^executioner's/, "executioner's"), prim: 'metal' }); else SF.ITEMS[id].prim = 'wood'; }
 // the bow and both crossbows are wood-primary recipes (any wood), so the item says so too: the GM menu and tools can then offer woods
 for (const id of ['shortbow', 'crossbow', 'heavycrossbow']) SF.ITEMS[id].prim = 'wood';
@@ -1470,7 +1472,7 @@ SF.craft = (ch, r, rng, cap, mat, sec) => { const p = SF.craftPlan(ch, ch.pack, 
 /* recipe registry: shape the existing smith rows, add fittings and coloured smelting, then rebuild the index */
 Object.assign(SF.RECIPE.ironbar, { cat: 'Smelt', name: 'Smelt iron bar' });
 Object.assign(SF.RECIPE.ironshard, { cat: 'Fittings', name: 'Cut iron shards', fixedMat: 'iron' });
-for (const [id, n, nm] of [['dagger', 1, 'Dagger'], ['sword', 3, 'Quay sword']]) { const r = SF.RECIPE[id]; Object.assign(r, { name: nm, prim: 'metal', defMat: 'iron', cat: 'Weapons', lines: [{ form: 'ingot', qty: n }, { item: 'strap', qty: 1 }] }); delete r.inputs; }
+for (const [id, n, nm] of [['dagger', 1, 'Dagger'], ['sword', 3, 'longsword']]) { const r = SF.RECIPE[id]; Object.assign(r, { name: nm, prim: 'metal', defMat: 'iron', cat: 'Weapons', lines: [{ form: 'ingot', qty: n }, { item: 'strap', qty: 1 }] }); delete r.inputs; }
 SF.RECIPES.push(
   { id: 'rivets', name: 'Mooring rivets', out: 'rivet', qty: 8, skill: 'blacksmithy', min: 0, station: 'anvil', tool: 'tongs', prim: 'metal', defMat: 'iron', cat: 'Fittings', lines: [{ form: 'ingot', qty: 1 }] },
   { id: 'nails', name: 'Nail strip', out: 'nail', qty: 12, skill: 'blacksmithy', min: 0, station: 'anvil', tool: 'tongs', prim: 'metal', defMat: 'iron', cat: 'Fittings', lines: [{ form: 'ingot', qty: 1 }] },
@@ -17829,11 +17831,13 @@ function skillsPanel() {
   h += ghLine();   // Greenhand time left (src/greenhand.js)
   h += `<div class="note">Real total ${f1(tot)} / 700.0 · ▲ raise · ■ hold · ▼ lower (gives points back at the cap). ${SKUI.real ? 'Real values: what you trained.' : 'Displayed values include a small lift from your stats; the real value counts toward 700.'}</div>`;
   if (P.skillPool > 0) h += `<div class="sec">Skill reform</div><p class="note">${f1(P.skillPool)} trained points from skills that merged or were retired are waiting. Tap +1.0 on a skill to place them (never past 100.0 or the 700.0 total).</p>`;
-  for (const [g, gn] of SF.SKILL_GROUPS) {
+  const trained = g => SF.SKILLS.some(sk => sk[2] === g && P.skills[sk[0]].v > 0);   // groups holding something you have trained come first: a new character's three skills sat under 'Miscellaneous' and 'Combat' among 49 rows
+  for (const [g, gn] of SF.SKILL_GROUPS.slice().sort((a, b) => trained(b[0]) - trained(a[0]))) {
     const rows = SF.SKILLS.filter(sk => sk[2] === g && (!q || sk[1].toLowerCase().includes(q) || (SF.SKILL_TIP[sk[0]] || '').toLowerCase().includes(q)));
     if (!rows.length) continue; const sum = rows.reduce((a, sk) => a + P.skills[sk[0]].v, 0), shut = SKUI.closed[g] && !q;
     h += `<button class="skgrp" data-a="skgrp" data-g="${g}" aria-expanded="${!shut}">${shut ? '▸' : '▾'} ${gn} <span class="note">${f1(sum)}</span></button>`;
     if (shut) continue;
+    rows.sort((a, b) => (P.skills[b[0]].v > 0) - (P.skills[a[0]].v > 0));   // what you have trained leads its group
     for (const [k, n] of rows) {
       const s = P.skills[k], D = SF.SKILL[k], lk = s.lock === 'raise' ? '▲' : s.lock === 'hold' ? '■' : '▼', v = SKUI.real ? s.v / 10 : sv(k), ab = SKILL_ABIL[k];
       const badge = D.state === 'pending' ? ' <span class="badge pend">pending</span>' : D.state === 'partial' ? ' <span class="badge part">partial</span>' : '';
@@ -17852,8 +17856,9 @@ const trainerRole = n => n && n.role;
 const teachesHere = n => !!(SF.SK.TRAINERS[trainerRole(n)] && !SHOPS[n.role] && !(n.life && n.life.doing === 'sleep'));
 const TRUI = {};   // per skill: the value (tenths) the player wants to reach; kept while the panel redraws
 /* unchosen, a lesson goes to 33.0 when the purse pays for it, else as far as the purse goes; the price is shown either way */
+/* unchosen, a lesson buys about 30% of the purse (3.0 for a new character's 100 gold) so food and bandages stay affordable; the quick picks reach further */
 const trainTo = k => { const v = P.skills[k] ? P.skills[k].v : 0, t = TRUI[k]; if (Number.isFinite(t) && t > v) return Math.min(SF.SK.TRAIN_CAP, t);
-  const afford = P.freeLessons > 0 ? SF.SK.TRAIN_CAP : v + Math.floor(SF.count(P.pack, 'gold') / SF.SK.TRAIN_PRICE); return afford > v ? Math.min(SF.SK.TRAIN_CAP, afford) : SF.SK.TRAIN_CAP; };
+  const gold = SF.count(P.pack, 'gold'), afford = P.freeLessons > 0 ? SF.SK.TRAIN_CAP : v + Math.min(Math.floor(gold / SF.SK.TRAIN_PRICE), Math.max(1, Math.floor(gold * .3 / SF.SK.TRAIN_PRICE))); return afford > v ? Math.min(SF.SK.TRAIN_CAP, afford) : SF.SK.TRAIN_CAP; };
 function trainQuoteUI(k) { return SF.SK.trainQuote(P, k, SF.count(P.pack, 'gold'), P.freeLessons > 0, trainTo(k)); }
 function trainOffer(k) { const q = trainQuoteUI(k);
   if (q.ok) return { ok: true, text: `+${f1(q.tenths)} to ${f1(q.to)} · ${q.price ? q.price + ' gold, ' + (SF.count(P.pack, 'gold') - q.price) + ' left' : 'free'}` };
@@ -17892,7 +17897,12 @@ function trainerHint(short) {
   const list = SF.SK.TRAINERS[best.role].slice(), sk = list.sort((a, b) => (mine(b) ? 1 : 0) - (mine(a) ? 1 : 0)).slice(0, 4).map(k => SF.SKILL[k].n).join(', ');
   return short ? `${who} (${where} now) teaches ${sk}.` : `Townsfolk teach their trade's skills for gold, up to ${f1(SF.SK.TRAIN_CAP)}. ${who}, ${where}, teaches ${sk}: tap them, choose how far to learn and see the price before you pay.`;
 }
-function trainerPanel() { const n = P.talkTo; if (!npcAvail(n) || dist(n, P) > 4) return null; return [n.name, `<div class="note" style="text-align:right">${SF.count(P.pack, 'gold')} gold</div>` + trainerRows(n) + gqHere(n).map(gqBlock).join('')]; }
+/* A trainer who also gives starter work (Hale has four tasks, Brother Cael two) shows Lessons and Work as tabs, as a shop does: the work used to sit under the whole lesson list, a screen or four down on a phone. Work opens first when something is ready to hand in or pay out. */
+function trainerPanel() { const n = P.talkTo; if (!npcAvail(n) || dist(n, P) > 4) return null; const work = gqHere(n), gold = `<div class="note" style="text-align:right">${SF.count(P.pack, 'gold')} gold</div>`;
+  if (!work.length) return [n.name, gold + trainerRows(n)];
+  const tab = PTAB === 'work' || PTAB === 'learn' ? PTAB : (work.some(id => gqReady(id) || (gq(id).s === 'done' && gqOwed(id))) ? 'work' : 'learn');   // online sets PTAB 'buy' for every counter
+  PTAB = tab;   // sticky: after a hand-in the next task (or the pay-out) stays on screen instead of the panel flipping back to the lessons
+  return [n.name, `<div class="tabs">${btn('tab', 'Lessons', { t: 'learn' }, tab === 'learn' ? 'ac' : '')}${btn('tab', 'Work' + (work.some(id => gq(id).s === 'none' && !(GQD[id].after && gq(GQD[id].after).s !== 'done')) ? ' !' : ''), { t: 'work' }, tab === 'work' ? 'ac' : '')}<span class="note" style="margin-left:auto">${SF.count(P.pack, 'gold')} gold</span></div>` + (tab === 'work' ? work.map(gqBlock).join('') : trainerRows(n))]; }
 /* natural attributes with their locks (src/stats.js). Effective values (spells, equipment) show beside when they differ. */
 function statRowsHtml() { const b = SF.STATS.natural(P), L = P.statLocks || SF.STATS.newLocks(), sym = { raise: '▲', hold: '■', lower: '▼' };
   return SF.STATS.KEYS.map(k => { const eff = k === 'dex' ? P.dex + (P.eqDex || 0) : P[k]; const tip = SF.STATS.NAME[k] + ' is trained by ' + SF.STATS.trainedBy(k).join(', ');
@@ -23533,7 +23543,7 @@ if (typeof window !== 'undefined' && window.__GM) Object.assign(window.__GM, { i
   };
   return M;
 });
-const SF_RELEASE = {"build":"0.257","protocol":8,"rules":"c1141596c24fc26b1fec54c29ae6c393960d3401ef70f5f757901b9cda00d538"};
+const SF_RELEASE = {"build":"0.258","protocol":8,"rules":"1c1cae0bf7363f34aebd39a4fe3df5fa5bafd302184d120499551256e7f016ef"};
 /* ---------- online play (Server Foundation v1): accounts, the online roster and the alpha presence lobby ----------
    The title screen offers Play Offline (the single-player game, saved in this browser, exactly as before) and Play Online.
    Online talks to the Shardfall server on the same origin (server/; docs/server/). It never reads or writes the offline save
@@ -26269,17 +26279,7 @@ function owCraft(p) {
   if (PANEL === 'craft') renderPanel();
 }
 const owNearShrine = () => SHRINES.some(z => Math.hypot(z.x + .5 - P.x, z.y + .5 - P.y) <= 2.5);   // the server's reach (world.ts COMBAT.shrineReach)
-<<<<<<< HEAD:Shardfall_v0.257.html
 function owTap(sx, sy) { if (HSU.on && hsTap(sx, sy)) return true;   /* MP-08h-02: surveying, a tap moves the house's ghost */ if (AIM && (AIM.kind === 'flask' || AIM.kind === 'blink' || AIM.kind === 'herd')) { const w = screenToWorld(sx, sy); if (Math.hypot(w.x - P.x, w.y - P.y) > AIM.range) { log('Out of range.', '#ffb070'); return true; } AIM.fn({ x: w.x, y: w.y }); return true; }   /* MP-05-03b: a flask takes the tap */ const w = screenToWorld(sx, sy), hits = hitEnts(w.wx, w.wy).filter(e => e.kind === 'mon' || e.kind === 'pet' || e.kind === 'remote' || (e.kind === 'corpse' && e.online) || (e.kind === 'npc' && (e.keeper || e.folk || e.guard))); if (P.held && ONW.magic) return owHeldTap(hits, w); /* MP-05-06: a held spell takes the tap */ if (!hits.length) { const hd = hsDoorAtScreen(w.wx, w.wy); if (hd) return hsUseDoor(hd);   /* MP-08h-03: a house's door */ const dr = doorAtScreen(w.wx, w.wy); if (dr) { if (doorDist(dr) <= 2.2) return owUseDoor(dr); log('Walk up to the door.'); return true; } return ONW.gather ? owTapNode(w) : false; } P.sel = hits[0]; if (hits[0].kind === 'corpse') { if (ONW.items) owOpenRemains(hits[0]); return true; } if (hits[0].kind === 'npc') { P.sel.nameUntil = GT + 3; if (hits[0].guard) owGuardTalk(hits[0]); else if (hits[0].folk) owFolkTalk(hits[0]); else owOpenCounter(hits[0]); return true; } P.sel.nameUntil = GT + 3; return true; }
-function drawRemote(g, e, x, y) {
-  const mv = e.speed > .3, k = mv ? 'Walk' : 'Idle', im = e.ghost ? animSheet(k, true) : tinted(animSheet(k), e.look, k);
-  if (!im) { drawScout(g, e, x, y, e.look); return true; }
-  const f = mv ? Math.floor(GT * 12 * Math.min(1.4, Math.max(.7, e.speed / 5))) % 8 : 0;
-  g.imageSmoothingEnabled = false; g.drawImage(im, f * 128, (e.sect || 0) * 128, 128, 128, Math.round(x - 64), Math.round(y - 106), 128, 128); return true;
-}
-=======
-function owTap(sx, sy) { if (HSU.on && hsTap(sx, sy)) return true;   /* MP-08h-02: surveying, a tap moves the house's ghost */ if (AIM && (AIM.kind === 'flask' || AIM.kind === 'blink' || AIM.kind === 'herd')) { const w = screenToWorld(sx, sy); if (Math.hypot(w.x - P.x, w.y - P.y) > AIM.range) { log('Out of range.', '#ffb070'); return true; } AIM.fn({ x: w.x, y: w.y }); return true; }   /* MP-05-03b: a flask takes the tap */ const w = screenToWorld(sx, sy), hits = hitEnts(w.wx, w.wy).filter(e => e.kind === 'mon' || e.kind === 'pet' || e.kind === 'remote' || (e.kind === 'corpse' && e.online) || (e.kind === 'npc' && (e.keeper || e.folk || e.guard))); if (P.held && ONW.magic) return owHeldTap(hits, w); /* MP-05-06: a held spell takes the tap */ if (!hits.length) { const dr = doorAtScreen(w.wx, w.wy); if (dr) { if (doorDist(dr) <= 2.2) return owUseDoor(dr); log('Walk up to the door.'); return true; } return ONW.gather ? owTapNode(w) : false; } P.sel = hits[0]; if (hits[0].kind === 'corpse') { if (ONW.items) owOpenRemains(hits[0]); return true; } if (hits[0].kind === 'npc') { P.sel.nameUntil = GT + 3; if (hits[0].guard) owGuardTalk(hits[0]); else if (hits[0].folk) owFolkTalk(hits[0]); else owOpenCounter(hits[0]); return true; } P.sel.nameUntil = GT + 3; return true; }
->>>>>>> origin/claude/project-thread-3cur57:Shardfall_v0.255.html
 /* the online bar: where you are, who is near, the connection, and the way out */
 function owBar() {
   if (!ONW) return; let el = $('#owbar');
@@ -26789,7 +26789,7 @@ function ccStepHtml() {
   const v = ccValidate(); const val = v.ok ? v.value : null; const kit = val ? CR.kit(val) : null; const sv0 = CCD.online ? null : ccSaved();
   return `<h2>Starting town &amp; review</h2>
     <div class="cctowns" role="radiogroup" aria-label="Starting town">${CR.TOWNS.map(t => { const on = CCD.town === t.id, rec = CR.TEMPLATES.filter(x => x.town === t.id && !x.advanced).map(x => x.n);
-      return `<button type="button" role="radio" aria-checked="${on}" class="cctown ${on ? 'on' : ''}" data-c="town" data-t="${t.id}"><b>${esc(t.n)}</b>${t.tutorial ? '<span class="ccbadge">Tutorial · recommended</span>' : ''}<span class="ccnote">${esc(t.d)}</span><span class="cctk">${t.services.map(esc).join(' · ')}</span>${rec.length ? `<span class="ccnote">Suits: ${esc(rec.join(', '))}</span>` : ''}</button>`; }).join('')}</div>
+      return `<button type="button" role="radio" aria-checked="${on}" class="cctown ${on ? 'on' : ''}" data-c="town" data-t="${t.id}"><b>${esc(t.n)}</b>${t.capital ? '<span class="ccbadge">Recommended · first lessons</span>' : t.tutorial ? '<span class="ccbadge">Small tutorial isle</span>' : ''}<span class="ccnote">${esc(t.d)}</span><span class="cctk">${t.services.map(esc).join(' · ')}</span>${rec.length ? `<span class="ccnote">Suits: ${esc(rec.join(', '))}</span>` : ''}</button>`; }).join('')}</div>
     ${CCD.town !== 'quay' ? '<p class="ccnote">The Quay\'s tutorial (Wren and the Shore Beacon) stays at Saltmarsh Quay; you can sail there from Vespar (the royal packet from Abeerdoom goes to Vespar).</p>' : ''}
     <div class="ccsec ccrev"><div class="cchd"><span>Review</span></div>
     <div class="cckv"><span>Name</span><b>${esc(CR.cleanName(CCD.name) || '—')}</b><span>Body</span><b>${CCD.look.body === 'female' ? 'Female' : 'Male'}</b><span>Template</span><b>${esc(ccTplName())}</b>

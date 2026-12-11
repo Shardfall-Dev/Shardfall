@@ -12,7 +12,7 @@ let c = ch({ blacksmithy: 80 }); SF.addItem(c.pack, SF.newItem('ingot_copper', 3
 let p = SF.craftPlan(c, c.pack, SF.RECIPE.sword, 'copper');
 eq([p.effMin, p.diff], [50, 65], 'copper sword effMin/diff'); near(p.chance, .7375, 'copper sword success'); near(p.exc, .20, 'exceptional conditional'); near(p.perExc, .1475, 'per-attempt exceptional');
 let r = SF.craftAttempt(c, c.pack, p, seq([.1, .9]), cap, {}); eq([r.success, r.exceptional, r.items[0].omax, r.items[0].maxc, r.items[0].material, r.items[0].maker], [true, false, 110, 110, 'copper', undefined], 'normal copper sword 110/110');
-eq(SF.itemName(r.items[0]), 'Copper Quay sword', 'display name');
+eq(SF.itemName(r.items[0]), 'Copper longsword', 'display name');
 c = ch({ blacksmithy: 80 }); SF.addItem(c.pack, SF.newItem('ingot_copper', 3)); SF.addItem(c.pack, SF.newItem('strap', 1)); p = SF.craftPlan(c, c.pack, SF.RECIPE.sword, 'copper');
 r = SF.craftAttempt(c, c.pack, p, seq([.1, .1]), cap, { mark: true }); eq([r.exceptional, r.items[0].omax, r.items[0].maker], [true, 121, undefined], 'exceptional 121/121, mark hidden at 80');
 c = ch({ blacksmithy: 80 }); SF.addItem(c.pack, SF.newItem('ingot_copper', 3)); SF.addItem(c.pack, SF.newItem('strap', 1)); p = SF.craftPlan(c, c.pack, SF.RECIPE.sword, 'copper');
