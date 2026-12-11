@@ -205,6 +205,8 @@ const API = {
   /* per frame: a scheduled sound whose action was cancelled before it became audible is dropped */
   tick() { if (!ctx) return; const t = ctx.currentTime; for (const r of [...pending]) { if (r.at !== undefined && r.at <= t) { pending.delete(r); continue; } if (r.valid && !r.valid()) { r.cancel(); if (r.voice) voices.delete(r.voice); } } },
   cancelPending, stopCat,
+  /* UOR-9a: the context and the ambience bus for sounds made in code (src/weather.js rain, wind, thunder); null until the first gesture */
+  audioGraph() { return ctx ? { ctx, bus: ambBus } : null; },
   /* music(id): the track this area wants (a MUSIC id, or null for silence); safe to call every frame */
   music(id) { if (id === musicWant) return; musicWant = id; musicApply(); },
   get musicOn() { return musicOn; }, set musicOn(v) { musicOn = !!v; musicApply(); },

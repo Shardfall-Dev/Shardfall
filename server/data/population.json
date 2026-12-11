@@ -1,6 +1,6 @@
 {
  "format": 1,
- "build": "0.252",
+ "build": "0.256",
  "world": "6e7c113a",
  "groundSha256": "8377acd7d9a37b33c7b00a8d9f4feeeec74f643dacba1cc4df917dc761b7428d",
  "sightBlock": [
@@ -19775,6 +19775,14 @@
    "type": "earth_elemental",
    "x": 1699.5,
    "y": 260.5,
+   "r": 1,
+   "max": 0
+  },
+  {
+   "key": "tm:giant_serpent",
+   "type": "giant_serpent",
+   "x": 2349.5,
+   "y": 1471.5,
    "r": 1,
    "max": 0
   },

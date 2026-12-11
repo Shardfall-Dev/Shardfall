@@ -242,7 +242,7 @@ Design first (architect, Opus high on the open question of where houses may stan
 | UOR-6a | **Ship contract**: ship deeds from a shipwright, placement on water, helmsman commands said aloud (forward, left, stop, anchor) as overhead speech, hold, key, decay; boarding, PvP at sea | architect | movement of a group on a moving platform online |
 | UOR-6b | **Ships online and offline** (small and medium ship first) | Opus medium | |
 | UOR-6c | **Ship art** | art engineer | |
-| UOR-6d | **Deep-sea fishing**: sea serpents, sunken chests, "bottled letters" that point to a wreck at sea | Opus medium | uses the treasure map system |
+| UOR-6d | **Deep-sea fishing**: sea serpents, sunken chests, "bottled letters" that point to a wreck at sea | Opus medium | Done (vNEXT, [WEATHER_AND_DEEP_SEA.md](WEATHER_AND_DEEP_SEA.md)): uses the treasure map system |
 | UOR-6e | Later: the pirate haven on the old starter island (owner's future note) | — | not now |
 
 ### Stage UOR-7: loot breadth (M)
@@ -266,7 +266,7 @@ Design and build rows BW-01..BW-10: `docs/design/BANNER_WAR.md`.
 
 | Row | Task | Model | Notes |
 | --- | --- | --- | --- |
-| UOR-9a | **Weather**: rain, snow in the north, storms at sea; dark nights option | Sonnet medium | visual first, then small rules (rain puts out campfires) |
+| UOR-9a | **Weather**: rain, snow in the north, storms at sea; dark nights option | Sonnet medium | Done (vNEXT, [WEATHER_AND_DEEP_SEA.md](WEATHER_AND_DEEP_SEA.md)): visual and sound, seeded per region; rain-on-campfires and dark-nights option still open |
 | UOR-9b | **Books players write** (built, vNEXT, [DYE_TUBS_AND_BOOKS.md](DYE_TUBS_AND_BOOKS.md); notice boards still to do) **and notice boards** | Sonnet medium | online text goes through the chat clean filter |
 | UOR-9c | **Greenhand guides**: trusted players flagged as guides who can see Greenhands' help requests | Sonnet medium | the era's companion programme |
 
