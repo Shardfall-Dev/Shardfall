@@ -190,6 +190,10 @@ Progress saves to the browser's local storage. If a save cannot be read, the sta
 - `tests/los-smoke/run.py` — line of sight in Chrome through real mouse, touch and key events at desktop and phone sizes: a held spell (at a creature and at the ground), a bow shot, the Attack button's aim assist and the Q target cycle are refused behind a wall and work in the open, with the wall both placed by the test and a real building wall found in the world: `python3 tests/los-smoke/run.py Shardfall_v0.120.html`
 - `tests/painted-smoke/run.py` — painted candidates in Chrome: flag off untouched, strict and bodies modes, fallbacks, equip/unequip, NPCs on the same path, save/reload, atlas preview, phone: `python3 tests/painted-smoke/run.py Shardfall_v0.113.html [chrome] [--shots DIR]`
 
+## vNEXT — Dungeon art pass: the Sunken Bell gets its own kit
+
+The Sunken Bell, the starter dungeon, had no art of its own and borrowed pieces from other dungeons. New Blender kit `bell-v1` (17 pieces, `docs/art/ENVKIT_BELL_V1.md`): barnacle-crusted columns and pews, hanging fishing nets, kelp, rotted barrels, a rusted anchor and chain, a wreck's ribs, glowing chapel lamps and a fallen verdigris bell. Each level has its own mix and the bell chamber is dressed with the fallen bell, anchors and ribs. Dressing stays on its own seeded stream, so no layout, creature or chest moves. The other five dungeons already have kits (keep-v1, hollowdeep-v1, crypt-v1, tithe-v1). Zero Ludo credits.
+
 ## v0.254 — Online: guilds and guild wars (MP-08c)
 
 Guilds the old-school way, online (`docs/server/GUILDS.md`).
