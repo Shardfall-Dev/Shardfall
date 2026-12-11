@@ -192,7 +192,7 @@ new (the server is the authority; offline follows the same shared rules file, as
 | --- | --- | --- | --- |
 | UOR-1a | **Bank notes** (bank checks; built, vNEXT, [BANK_NOTES_AND_RUNE_TOMES.md](BANK_NOTES_AND_RUNE_TOMES.md)): write a note for 1,000–1,000,000 gold at a banker, cash it at any banker; tradeable; journal rows (no gold created) | Opus medium | `shared/` rule, offline and online; conservation test |
 | UOR-1b | **Rune tome** (rune book; built, vNEXT, [BANK_NOTES_AND_RUNE_TOMES.md](BANK_NOTES_AND_RUNE_TOMES.md)): holds up to 16 marked runes, recall/gate from the tome, charges from recall scrolls; Inscription recipe | Opus medium | online through the travel spells' code |
-| UOR-1c | **Dye tubs**: a dye tub and dyes from the tailor; dye cloth items with the recolour masks | Sonnet medium | colours from the wardrobe data |
+| UOR-1c | **Dye tubs** (built, vNEXT, [DYE_TUBS_AND_BOOKS.md](DYE_TUBS_AND_BOOKS.md)): a dye tub and dyes from the tailor; dye cloth items with the recolour masks | Sonnet medium | colours from the wardrobe data |
 | UOR-1d | **Escort a traveller**: townsfolk asking to be walked to another town; one at a time, cooldown, pay on arrival | Sonnet medium | NPC walking from townlife |
 | UOR-1e | **Online parity**: Tracking online; ferries and packet boats online; lockboxes and keys online | Opus medium | three small PRs; boats PR #381; Tracking + lockboxes/keys in one PR (`docs/server/TRACKING.md`, `docs/server/LOCKS.md`) |
 
@@ -266,7 +266,7 @@ sigils), faction gear and war mounts. A Greenhand cannot join until they renounc
 | Row | Task | Model | Notes |
 | --- | --- | --- | --- |
 | UOR-9a | **Weather**: rain, snow in the north, storms at sea; dark nights option | Sonnet medium | visual first, then small rules (rain puts out campfires) |
-| UOR-9b | **Books players write and notice boards** | Sonnet medium | online text goes through the chat clean filter |
+| UOR-9b | **Books players write** (built, vNEXT, [DYE_TUBS_AND_BOOKS.md](DYE_TUBS_AND_BOOKS.md); notice boards still to do) **and notice boards** | Sonnet medium | online text goes through the chat clean filter |
 | UOR-9c | **Greenhand guides**: trusted players flagged as guides who can see Greenhands' help requests | Sonnet medium | the era's companion programme |
 
 ### Suggested order

@@ -24,6 +24,8 @@ export declare const LOCK_OPS: string[];
 export declare const THIEF_OPS: string[];
 export declare const IGNORE_OPS: string[];   // MP-08a
 export declare const IGNORE_MAX: number;
+export declare const BOOK_PAGES: number;
+export declare const BOOK_TEXT_MAX: number;
 export declare const PARTY_OPS: string[];   // MP-08b
 export declare const GUILD_OPS: string[];   // MP-08c
 export declare const GUILD_FOUND_COST: number;

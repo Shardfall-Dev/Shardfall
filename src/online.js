@@ -997,6 +997,7 @@ function owEnter(L, w) {
   if (ONW.craft) log('Smelting, crafting and repairs are the server\'s too: stand at a forge, anvil, workbench, still or cooking fire and press Interact (E).', '#b6a68a');
   if (ONW.gather) log('Mining, lumberjacking, foraging and fishing are kept by the server: select a rock face, tree, reeds or water beside you and press Gather (E). Every miner in the realm works the same veins.', '#b6a68a');
   if (ONW.economy) log('Bankers, shopkeepers and teachers keep their posts: tap one beside you to bank, buy, sell or take a lesson. The server keeps every coin.', '#b6a68a');
+  if (ONW.items) dyeBooksUi();   // UOR-1c / UOR-9b: the dye tub and book panels
   if (ONW.magic) mageryUi();   // the spellbook panel and the Cancel button (src/magic.js); casting goes to the server (owCast)
   if (ONW.magic) log('Magic is live on the server: Spells on the online bar opens your book. The direct hits, Mindburst and the mends work online; the other spells come later.', '#b6a68a');
   if (P.ghost) log('You are a ghost. Walk to a shrine to be restored, or use Return to shrine.', '#ffe08a');
@@ -1298,6 +1299,7 @@ function owCombat(p) {
   if (p.k === 'help') return owHelpNews(p);   // MP-08d: your help page and the journey to town
   if (p.k === 'ignore') { ONW.ignores = owIgnoreList(p.list); if (p.msg) log(p.msg, '#9fd0ff'); if (PANEL === 'menu') renderPanel(true); return; }   // MP-08a
   if (p.k === 'meditate' || p.k === 'learned') return owMedNews(p);   // MP-05-06b: your trance, a scroll learned
+  if (p.k === 'dye' || p.k === 'book') { log(String(p.msg || ''), '#ffe08a'); try { snd('ui.page'); if (PANEL) renderPanel(); } catch (e) { } return; }   // UOR-1c / UOR-9b: a dye tub or a book changed
   if (p.k === 'tome') { log(String(p.msg || ''), '#ffe08a'); try { snd('ui.page'); if (PANEL) renderPanel(); } catch (e) { } return; }   // UOR-1b: a rune tome changed
   if (p.k === 'venom' && t) { t.poison = { tier: p.tier }; floater(t.x, t.y, 'poisoned', '#5bd65b'); return; }
   /* MP-05-03: bandages, potions, food and poison */
@@ -1454,6 +1456,18 @@ function owRuneAct(a, d) {
   }
   if (!it.mark) return log('That rune is blank. Mark it first.', '#ffb070');
   owSend('cast', { op: 'release', rune: it.sid });
+}
+/* UOR-1c / UOR-9b, dye tubs and books (src/dyebooks-ui.js): the same buttons, sent to the server as item ops; it cleans the text, decides
+   every dye and signature and answers with the inventory and combat { k: 'dye' | 'book', op, msg } */
+const OW_DYEBOOK_ACTS = new Set(['dpour', 'ddye', 'dwash', 'bsave', 'btitle', 'bsign']);
+function owDyeBookAct(a, d) {
+  const val = id => { const el = document.getElementById(id); return el ? String(el.value).slice(0, 2000) : ''; };
+  if (a === 'dpour' || a === 'ddye') { const tub = owSidOf(d.u), it = owSidOf(a === 'dpour' ? d.p : d.t); if (!tub || !it) return log('That is not in your pack.', '#ffb070'); return void owItemCmd(a === 'dpour' ? 'dyepour' : 'dye', { item: it, into: tub }); }
+  if (a === 'dwash') { const it = owSidOf(d.t); return void (it && owItemCmd('undye', { item: it })); }
+  const b = P.pack.items.find(i => i.uid === BK.uid && i.id === 'book'), sid = b && b.sid; if (!sid) return log('Your book is not in your pack.', '#ffb070');
+  if (a === 'btitle') return void owItemCmd('booktitle', { item: sid, text: val('booktitle') });
+  if (a === 'bsave' || (a === 'bsign' && document.getElementById('bookpage') && val('bookpage') !== (SF.BOOK.pages(b)[BK.page] || ''))) { owItemCmd('bookwrite', { item: sid, page: BK.page, text: val('bookpage') }); delete BK.drafts[BK.page]; }
+  if (a === 'bsign') owItemCmd('booksign', { item: sid });
 }
 /* UOR-1b, rune tomes: putting runes in, taking one out and binding Recall scrolls are item commands; a charge is a Recall
    preparation the server spends from the tome (cast { op: 'prep', spell, tome, entry }) */
@@ -2713,6 +2727,7 @@ document.addEventListener('click', e => {
   if (fb && ONW.items && OW_UI.has(fb.dataset.a)) return;   // drawing only: the game's own handler runs
   if (fb && ONW.magic && fb.dataset.a === 'mgate') { e.preventDefault(); e.stopImmediatePropagation(); try { owStepGate(); } catch (x) { console.error(x); } return; }   // MP-05-06b: Rune Gate's 'Step through'
   if (fb && ONW.items && fb.dataset.a === 'mtome') return;   // UOR-1b: opening a rune tome draws (the game's own handler)
+  if (fb && ONW.items && OW_DYEBOOK_ACTS.has(fb.dataset.a)) { e.preventDefault(); e.stopImmediatePropagation(); try { owDyeBookAct(fb.dataset.a, fb.dataset); } catch (x) { console.error(x); } return; }   // UOR-1c / UOR-9b
   if (fb && ONW.items && OW_TOME_ACTS.has(fb.dataset.a)) { e.preventDefault(); e.stopImmediatePropagation(); try { owTomeAct(fb.dataset.a, fb.dataset); } catch (x) { console.error(x); } return; }   // UOR-1b
   if (fb && ONW.magic && (fb.dataset.a === 'mrune' || fb.dataset.a === 'mmarkok')) { e.preventDefault(); e.stopImmediatePropagation(); try { owRuneAct(fb.dataset.a, fb.dataset); } catch (x) { console.error(x); } return; }   // MP-05-06b: a rune for Mark Rune / Rune Recall
   if (fb && ONW.magic && fb.dataset.a === 'mform') { e.preventDefault(); e.stopImmediatePropagation(); if (P.held && OW_FORM(fb.dataset.f)) owSend('cast', { op: 'release', nid: ONW.nid, form: fb.dataset.f }); closePanel(); return; }   // MP-05-06b: Borrowed Form's shape
