@@ -196,6 +196,15 @@ The online realm's data can now be backed up and brought back, and there are wri
 - `npm run db:restore` restores only into an empty database, all or nothing, refuses a damaged file or a backup from a newer server, and checks the restored data against the fingerprint before anything else runs. `npm run db:drill` does both against a scratch database; `npm run db:status` shows each realm's owner, last save and economy audit.
 - Runbooks for a database outage, a dupe, a leaked secret and two servers on one realm.
 - Tests: `tests/server/backup.test.ts` (a backup taken while a writer commits comes back identical, the server boots on it and the gold audit balances; damaged, unfinished, newer and non-empty cases refused), `tests/server/unit/backup.test.ts`.
+## vNEXT — Online: parties (MP-08b)
+
+Players online can now band together the old-school way (`docs/server/SOCIAL.md` "Parties").
+
+- Choose another player, press ⋯ and **Invite to party**. They have 30 seconds to accept in the Party window. A party holds up to ten, only the leader invites or removes, and the next member leads when the leader leaves.
+- Members see each other's health in the Party window and as green dots on the minimap.
+- **Let my party loot my body**: switched on, your party may take from your body without becoming criminals. Otherwise the law treats members like anyone else.
+- No party chat: speech stays overhead. A party is not saved: leaving the world leaves it.
+- Server: `party` client message, `server/src/world/party.ts`; tests `tests/server/unit/party.test.ts` and a gateway test in `tests/server/trade.test.ts`.
 
 ## v0.249 — Richer magic loot: durability, slayers, wands and charged jewellery (UOR-7)
 
