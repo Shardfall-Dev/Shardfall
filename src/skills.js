@@ -267,6 +267,47 @@ SK.LOYALTY = { max: 10, step: 600, labels: ['confused', 'extremely unhappy', 'ra
 SK.DIET = { hare: 'veg', deer: 'veg', boar: 'veg', rat: 'any', bear: 'any', hound: 'meat', dire_wolf: 'meat', snapper: 'fish', wreckcrab: 'fish', spider: 'meat', giant_spider: 'meat' };
 SK.FOOD = { meat: ['meat', 'cookedmeat'], fish: ['fish', 'cookedfish'], veg: ['marshroot', 'travelloaf'], any: ['meat', 'cookedmeat', 'fish', 'cookedfish', 'marshroot', 'travelloaf', 'softcheese'] };
 SK.PET_LIMIT = 5;   // Shardfall deviation: the Second Age had no follower cap; a single-player simulation keeps at most five tamed pets
+/* Stables (UOR-5a, docs/design/STABLES.md): the classic animal trainer. A stablemaster keeps tamed pets you leave with him and
+   gives them back at any stable in the realm (stables share one ledger, as in the era). How many he keeps for you is the era's
+   rule (RunUO pre-AoS GetMaxStabled): 2, 3 at Taming + Animal Lore + Veterinary 160, 4 at 200, 5 at 240, and one more for every
+   ten points past 90 of each of the three skills at 100 or above. The fee is the era's 30 gold for a real week, paid when the pet
+   goes in; a pet left longer costs 5 gold for each further real day, at most 150, paid when it comes out (Shardfall's addition:
+   the era charged once). Fees come out of the bank first, then the backpack, as the era's trainer drew on the bank. A claimed pet
+   comes out wonderfully happy (fed). Summons are never stabled. Pure: the game and the server pass the clock (real ms). */
+SK.STABLE = { fee: 30, paidDays: 7, dayFee: 5, maxDue: 150, reach: 8, cap: 30, DAY: 86400000 };
+SK.stableMax = (taming, lore, vet) => {
+  const s = taming + lore + vet; let m = s >= 240 ? 5 : s >= 200 ? 4 : s >= 160 ? 3 : 2;
+  for (const v of [taming, lore, vet]) if (v >= 100) m += Math.floor((v - 90) / 10);
+  return Math.min(SK.STABLE.cap, m);
+};
+SK.stableMaxOf = ch => SK.stableMax(SK.value(ch, 'animaltaming'), SK.value(ch, 'animallore'), SK.value(ch, 'veterinary'));
+/* what a pet stabled at `since` owes when it is claimed at `now` (whole real days past the paid week) */
+SK.stableDue = (since, now) => { const S = SK.STABLE, d = Math.floor(Math.max(0, now - since) / S.DAY) - S.paidDays; return d > 0 ? Math.min(S.maxDue, d * S.dayFee) : 0; };
+SK.stableFunds = ch => SF.count(ch.bank, 'gold') + SF.count(ch.pack, 'gold');
+/* take n gold, the bank first then the backpack; all or nothing. { ok, bank, pack } */
+SK.stablePay = (ch, n) => {
+  if (!(n > 0)) return { ok: true, bank: 0, pack: 0 };
+  const b = Math.min(n, SF.count(ch.bank, 'gold')); if (b + SF.count(ch.pack, 'gold') < n) return { ok: false, bank: 0, pack: 0 };
+  if (b) SF.removeQty(ch.bank, 'gold', b); if (n - b) SF.removeQty(ch.pack, 'gold', n - b);
+  return { ok: true, bank: b, pack: n - b };
+};
+/* whether a pet may go in: null, or the stablemaster's refusal */
+SK.stableRefusal = o => {
+  if (!o.pet || o.summon) return 'I cannot stable that.';
+  if (o.dead) return 'That creature is dead.';
+  if (o.far) return 'Bring the animal closer, within ' + SK.STABLE.reach + ' m.';
+  if (o.loaded) return 'You need to unload your pet.';
+  if (o.stabled >= o.max) return 'You have too many pets in the stables!';
+  if (o.funds < SK.STABLE.fee) return 'Thou dost not have the ' + SK.STABLE.fee + ' gold to stable this pet.';
+  return null;
+};
+SK.STABLE_LINES = {
+  inn: n => 'Very well, thy ' + n + ' is stabled. Thou mayst claim it back at any stable in the realm.',
+  out: n => 'Here thy ' + n + ' is. It is well fed and rested.',
+  none: 'But I have no animals stabled with me at the moment!',
+  full: 'You have too many followers to claim that pet.',
+  owe: g => 'Thou owest ' + g + ' gold for the keep of that pet, and hast not got it.',
+};
 /* Veterinary: bandages on pets heal like First Aid with Veterinary and Animal Lore; poison is cured from 60 / 60 (real). No pet
    resurrection by bandage in this era. */
 SK.vetRange = (vet, lore) => SF.healRange(vet, lore);

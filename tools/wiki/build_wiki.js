@@ -258,7 +258,11 @@ add('taming', 'Taming', `
 <ul><li><b>Loyalty:</b> pets are happy or not (from “${esc(SK.LOYALTY.labels[0])}” to “${esc(SK.LOYALTY.labels[SK.LOYALTY.max])}”). Feed them food they like and they stay; neglect makes them leave.</li>
 <li><b>Skill:</b> each species needs a minimum Animal Taming. <a href="skills.html#animallore">Animal Lore</a> and <a href="skills.html#veterinary">Veterinary</a> help you control and heal them.</li></ul>
 ${table(['Creature', 'Minimum Taming', 'Eats', 'Health', 'Damage'], tamable.map(k => [`<b>${esc(cap(MON[k].n))}</b>`, SK.TAME_MIN[k], esc({ veg: 'plants', meat: 'meat', fish: 'fish', any: 'anything' }[SK.DIET[k]] || SK.DIET[k] || '—'), MON[k].hp, range(MON[k].dmg)]))}
-<p>${soon('Taming minimums are being adjusted to be easier; this table follows the current game.')}</p>`);
+<p>${soon('Taming minimums are being adjusted to be easier; this table follows the current game.')}</p>
+<h2>Stables</h2>
+<p>Every town's stablemaster keeps pets you leave with them: Abeerdoom's King's Mews, Mynoc's Bridle Yard, Skara's stable, Vespar and Moonglen. Talk to one and the stable is at the top of their panel. A pet goes in for <b>${SK.STABLE.fee} gold</b>, which keeps it for a real week; after that it costs ${SK.STABLE.dayFee} gold a day (at most ${SK.STABLE.maxDue}) when you claim it. Fees come from your bank first, then your backpack. Any stablemaster gives your pets back, fed and following.</p>
+<ul><li><b>How many:</b> 2 pets, 3 when Animal Taming, Animal Lore and Veterinary add up to 160, 4 at 200, 5 at 240, and one more for every ten points past 90 in each of the three skills once it reaches 100.</li>
+<li>Bring the pet within ${SK.STABLE.reach} m of you. Summoned creatures cannot be stabled. A claimed pet needs a free follower place.</li></ul>`);
 
 /* ---------------- world ---------------- */
 const annSrc = fs.readFileSync(path.join(ROOT, 'src/anniabreen.js'), 'utf8');

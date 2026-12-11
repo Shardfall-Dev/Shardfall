@@ -64,7 +64,7 @@ export function beastBlow(SF: any, A: Species, D: Species, rng: () => number, mx
 export function cleanRows(SF: any, species: Record<string, Species>, rows: unknown): PetRow[] {
   const out: PetRow[] = []; if (!Array.isArray(rows)) return out; const seen = new Set<string>();
   for (const r of rows as any[]) {
-    if (!r || typeof r !== 'object' || typeof r.id !== 'string' || r.id.length > 64 || seen.has(r.id)) continue;
+    if (!r || typeof r !== 'object' || typeof r.id !== 'string' || r.id.length > 64 || seen.has(r.id) || r.st !== undefined) continue;   // st: a stabled row (cleanStabled)
     const d = species[r.type]; if (!d || tameMin(SF, r.type) === null) continue;
     const hp = Number(r.hp); if (!(hp > 0)) continue;
     const x = Number(r.x), y = Number(r.y), loyal = Number(r.loyal), ago = Number(r.fedAgo);
@@ -125,3 +125,19 @@ export function loreReport(SF: any, type: string, d: Species, hp: number, max: n
 /* herdUse's window: the taming minimum when it has one, else its difficulty */
 export const herdDiff = (SF: any, type: string, d: Species) => { const m = tameMin(SF, type); return m !== null ? m : (d.diff || 30); };   // game.js monDiff
 export const hasCrook = (ch: any) => !!((ch.equip && ch.equip.weapon && ch.equip.weapon.id === 'crook') || (ch.pack && ch.pack.items || []).some((i: any) => i && i.id === 'crook'));
+
+/* ---------- UOR-5a: stables (docs/design/STABLES.md; the rules are src/skills.js SK.STABLE, the offline game's src/stables.js) ----------
+   A stabled pet is a row of the same column (game.characters.pets) with st: the real time (ms) it went in. It is not in the world
+   and not a follower; any stablemaster (a keeper whose role is 'stable') gives it back. */
+export interface StabledRow { id: string; type: string; hp: number; st: number; name?: string }
+export function cleanStabled(SF: any, species: Record<string, Species>, rows: unknown, live: { id: string }[] = []): StabledRow[] {
+  const out: StabledRow[] = []; if (!Array.isArray(rows)) return out; const seen = new Set<string>(live.map(r => r.id));
+  for (const r of rows as any[]) {
+    if (!r || typeof r !== 'object' || typeof r.id !== 'string' || r.id.length > 64 || seen.has(r.id) || r.st === undefined) continue;
+    const d = species[r.type]; if (!d || tameMin(SF, r.type) === null) continue;
+    const hp = Number(r.hp), st = Number(r.st); if (!(hp > 0) || !Number.isFinite(st) || st < 0) continue;
+    seen.add(r.id); out.push({ id: r.id, type: r.type, hp: Math.min(d.hp, Math.ceil(hp)), st: Math.round(st) });
+    if (out.length >= SF.SK.STABLE.cap) break;
+  }
+  return out;
+}

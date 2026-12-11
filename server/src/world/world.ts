@@ -55,7 +55,7 @@ import { SUMMON, SUMMONERS, summonSpawner, bossStage, bossCall, inPool, type Cal
 import { FIX, FX_EMPTY, fixtureRefusal, fixtureReward, fixtureWakes, fixtureOmen, fxSpawner, type FixtureState } from './fixtures';
 import { CHEST, chestKey, trapRoll, chestLoot, springTrap, chestRefusal, trapPower, type ChestState } from './chests';
 import { DIG, TRAP as TMAP_TRAP, tmapSpawner, mapSpot, newMap, creatureMap, decodeRefusal, digMap, digStill, levelOf, chestTier, treasureLoot, validSpot, type MapMaker, type TreasureRow } from './treasure';
-import { PET, BITE, tameMin, tameRefusal, beastBlow, cleanRows, petSpot, petLimit, type PetRow, type PetOrder, CARE, loyaltyAt, petFood, HUNGRY_FOR, loreReport, herdDiff, hasCrook } from './pets';
+import { PET, BITE, tameMin, tameRefusal, beastBlow, cleanRows, cleanStabled, type StabledRow, petSpot, petLimit, type PetRow, type PetOrder, CARE, loyaltyAt, petFood, HUNGRY_FOR, loreReport, herdDiff, hasCrook } from './pets';
 import { CONJURE, CONJURE_EFFECTS, typeOf as conjType, speciesOf as conjSpecies, stateOf as conjState, slotsUsed, summonRefusal, pickVictim, boltOf, banishChance, type Victim } from './conjure';   // MP-05-06b, the summons
 import { CONTAINERS, CONTAINER_EFFECTS, chestAt, chestSpell, unsealed, runeBurst } from './containers';   // MP-05-06b, the containers group
 import { FIELDS, FIELD_EFFECTS, fieldPlan, solidList, segAt, fieldPayload, touch, solidKind, type Field } from './fields';   // MP-05-06b, the fields group
@@ -113,6 +113,8 @@ export interface Actor {
   ignores?: Ignored[];
   /* MP-05-07: the character's pets as saved (server/src/world/pets.ts PetRow), refreshed from the live ones (petRows) */
   pets?: PetRow[];
+  /* UOR-5a: the pets it keeps at the stables (pets.ts StabledRow), saved in the same column as the pets, with the items at a stable */
+  stabled?: StabledRow[];
   /* MP-05-08a: hidden (creatures and other characters do not see it), the quiet steps Stealth gave, a hiding attempt under way */
   hidden?: boolean; quiet?: Quiet | null; hiding?: Hiding | null;
   spiritUntil?: number;   // MP-05-08d: Spirit Speak: the world second until which the netherworld is open (not saved)
@@ -139,7 +141,7 @@ export const COMBAT = { inCombat: 6, regenPerSec: .1, shrineReach: 2.5, ghostRet
 export type Sink = (a: Actor, type: string, payload: object) => void;
 /* anything with a place in the interest grid: a character or a creature */
 export type Body = Actor | Creature | Remains | Keeper | Folk | Guard;   // Folk: MP-04-02, the townsfolk; Guard: MP-04-03, the town watch
-export interface CounterCmd { op: string; at: number; itemDef?: string; item?: string; slot?: string; qty?: number; skill?: string; upTo?: number; quest?: string; act?: string }   // quest / act: MP-05-10
+export interface CounterCmd { op: string; at: number; itemDef?: string; item?: string; slot?: string; qty?: number; skill?: string; upTo?: number; quest?: string; act?: string; pet?: number; row?: string }   // quest / act: MP-05-10; pet / row: UOR-5a stables
 /* one completed counter transaction (the gateway logs it) */
 export interface Trade { characterId: string; op: string; keeper: string; itemDef?: string; qty?: number; gold?: number }
 /* MP-01-04: the answer to a command that threw and was put back, and the error when even that failed */
@@ -311,6 +313,9 @@ export class World {
   private floods = new Map<string, { until: number; told: Set<string> }>();
   /* MP-05-07: live pets by nid, a taming attempt under way and when each character may try again (by character id) */
   private petLive = new Map<number, Creature>();
+  /* UOR-5a: the real clock the stables charge by (a week in the stable is a real week); tests set it */
+  wallNow: () => number = () => Date.now();
+  private stableNote: { pet: string; type: string } | null = null;   // what the last stable command moved, for its journal row
   private tames = new Map<string, { nid: number; realm: string; t1: number; x0: number; y0: number }>();
   private tameCd = new Map<string, number>();
   /* MP-05-06b: the summons of characters in the world (each also a live pet) */
@@ -328,7 +333,7 @@ export class World {
   private sink: Sink = () => {};
   readonly viewRadius: number;
   stats = { errors: 0, lastTickAt: 0, ticks: 0, overruns: 0, lastStepMs: 0, maxStepMs: 0, totalStepMs: 0, inputsApplied: 0, inputsDropped: 0, stairs: 0, doors: 0, doorsRefused: 0, travels: 0, gatesOpened: 0, gateSteps: 0, fieldsRaised: 0, fieldsDispelled: 0, inputsLate: 0, actors: 0, creatures: 0, creaturesActive: 0, creatureMs: 0, townsfolk: 0, guards: 0, guardKills: 0, entersDeferred: 0,
-    groundUnsaved: 0, groundDecayed: 0, groundDecayedItems: 0, groundDecayedGold: 0, commandsUndone: 0, undoFailed: 0, strokes: 0, nodesRefilled: 0, crafts: 0, repairs: 0, picks: 0, searches: 0, creaturesFound: 0, creaturesUnveiled: 0, veils: 0, unveiled: 0, hideTries: 0, loreUses: 0, begged: 0, meditations: 0, hidden: 0, revealed: 0, peopleFound: 0, trapsFound: 0, trapsDisarmed: 0, chestsOpened: 0, mapsDropped: 0, mapsDecoded: 0, treasuresDug: 0, trapsSprung: 0, mimicsWoken: 0, levers: 0, fixturesUsed: 0, fixturesBack: 0, fixturesWoke: 0, summoned: 0, floods: 0, floodBurns: 0, tamed: 0, petsDied: 0, petPvp: 0, petsFed: 0, petsWild: 0, vetTreated: 0, lores: 0, herded: 0, conjured: 0, banished: 0, conjuredFaded: 0, drillsRisen: 0, drillsGone: 0, carved: 0, kindling: 0, firesLit: 0, campsMade: 0, campsCleared: 0, creatureBites: 0, creatureKills: 0, tradesOpened: 0, tradesDone: 0, songs: 0, calmed: 0, enticed: 0, provoked: 0, snoops: 0, snoopsFailed: 0, steals: 0, stolen: 0, stolenFromPeople: 0, thievesCaught: 0 };
+    groundUnsaved: 0, groundDecayed: 0, groundDecayedItems: 0, groundDecayedGold: 0, commandsUndone: 0, undoFailed: 0, strokes: 0, nodesRefilled: 0, crafts: 0, repairs: 0, picks: 0, searches: 0, creaturesFound: 0, creaturesUnveiled: 0, veils: 0, unveiled: 0, hideTries: 0, loreUses: 0, begged: 0, meditations: 0, hidden: 0, revealed: 0, peopleFound: 0, trapsFound: 0, trapsDisarmed: 0, chestsOpened: 0, mapsDropped: 0, mapsDecoded: 0, treasuresDug: 0, trapsSprung: 0, mimicsWoken: 0, levers: 0, fixturesUsed: 0, fixturesBack: 0, fixturesWoke: 0, summoned: 0, floods: 0, floodBurns: 0, tamed: 0, petsDied: 0, petPvp: 0, petsFed: 0, petsWild: 0, petsStabled: 0, petsClaimed: 0, vetTreated: 0, lores: 0, herded: 0, conjured: 0, banished: 0, conjuredFaded: 0, drillsRisen: 0, drillsGone: 0, carved: 0, kindling: 0, firesLit: 0, campsMade: 0, campsCleared: 0, creatureBites: 0, creatureKills: 0, tradesOpened: 0, tradesDone: 0, songs: 0, calmed: 0, enticed: 0, provoked: 0, snoops: 0, snoopsFailed: 0, steals: 0, stolen: 0, stolenFromPeople: 0, thievesCaught: 0 };
 
   constructor(public terrain: Terrain | null, opts: { viewRadius?: number; creatures?: CreatureOpts | null; combat?: CombatOpts | null; economy?: EconomyData | null; resources?: ResourceData | null; townsfolk?: TownsfolkData | null } = {}) {
     this.viewRadius = opts.viewRadius || P.VIEW_RADIUS; this.creatureOpts = opts.creatures || null;
@@ -2130,9 +2135,15 @@ export class World {
     for (const c of this.livePets(a)) { const r = a.pets.find(o => o.id === c.pet!.row); if (r) { r.hp = Math.max(1, Math.ceil(c.hp)); r.x = rnd2(c.s.x); r.y = rnd2(c.s.y); r.order = c.pet!.order === 'stay' ? 'stay' : 'follow'; r.loyal = c.pet!.loyal; r.fedAgo = Math.max(0, Math.round(this.now - (c.pet!.fedAt ?? this.now))); } }
     return a.pets;
   }
+  /* what the character's pets column holds: the live rows (petRows) and, UOR-5a, the stabled ones (pets.ts StabledRow) */
+  savedPets(a: Actor): (PetRow | StabledRow)[] | undefined {
+    const live = this.petRows(a); if (!live) return undefined;
+    return a.stabled && a.stabled.length ? (live as (PetRow | StabledRow)[]).concat(a.stabled) : live;
+  }
   private petsIn(a: Actor, raw: unknown) {
     const p = this.population(a.realmId); if (!p) return;
     const rows = cleanRows(this.SF, this.creatureOpts!.data.species, raw); a.pets = [];
+    a.stabled = cleanStabled(this.SF, this.creatureOpts!.data.species, raw, rows);   // UOR-5a
     const taken = (x: number, y: number) => { for (const o of this.petLive.values()) if (o.realmId === a.realmId && Math.hypot(o.s.x - x, o.s.y - y) < .45) return true; return false; };
     for (const r of rows) {
       const at = petSpot(r, a.s.x, a.s.y, (x, y) => p.petStand(x, y), taken);
@@ -4945,7 +4956,8 @@ export class World {
     if (k.post.kind === 'bank') return Object.assign(base, { bank: a.ch.bank.items.map(publicItem), gold: SF.count(a.ch.bank, 'gold') });
     const lessons = lessonsFor(SF, k.post, a.ch), teach = lessons.length ? { lessons } : {};   // Server Trainers v1
     const work = this.quests && questsAt(this.quests, k.post).length ? { quests: questsOf(a.ch) } : {};   // MP-05-10: a giver's counter carries the character's quests
-    if (k.post.kind === 'trainer' || k.post.kind === 'quest') return Object.assign(base, teach, { gold: SF.count(a.ch.pack, 'gold') }, work);   // MP-05-10b: a 'quest' post gives work only
+    const stable = k.post.role === 'stable' && this.petsOn && a.pets ? { stable: this.stableView(a) } : {};   // UOR-5a: a stablemaster's counter carries the stable
+    if (k.post.kind === 'trainer' || k.post.kind === 'quest') return Object.assign(base, teach, { gold: SF.count(a.ch.pack, 'gold') }, work, stable);   // MP-05-10b: a 'quest' post gives work only
     const mk = this.marketOf(k.realmId);   // MP-04-01: today's shelf and prices, and what this keeper pays for each good it sells
     return Object.assign(base, { stock: stockOf(SF, this.eco!, k.post, mk), offers: offersFor(SF, this.eco!, a.ch, mk ? id => mk.sellMul(k.post, id) : undefined), gold: SF.count(a.ch.pack, 'gold'), purse: this.pursesOf(k.realmId)!.gold(k.post.key) }, teach, work);   // D-03: what the keeper can pay
   }
@@ -4963,12 +4975,12 @@ export class World {
     if (!why && this.invSeq !== seq) {
       const d = goldOf(SF, a.ch) - g0, dp = SF.count(a.ch.pack, 'gold') - p0;
       const category: Category | null = cmd.op === 'buy' ? 'shop_buy' : cmd.op === 'sell' ? 'shop_sell' : cmd.op === 'train' ? 'training' : cmd.op === 'quest' ? 'quest'
-        : cmd.op === 'note' ? 'note_write' : cmd.op === 'cash' ? 'note_cash' : null;   // MP-05-10: a quest's purse is a source; UOR-1a: writing a bank note takes its gold out of the supply, cashing puts it back
+        : cmd.op === 'note' ? 'note_write' : cmd.op === 'cash' ? 'note_cash' : cmd.op === 'stable' || cmd.op === 'claim' ? 'stable' : null;   // UOR-5a: a stable fee is a sink   // MP-05-10: a quest's purse is a source; UOR-1a: writing a bank note takes its gold out of the supply, cashing puts it back
       const items: ItemMove[] = cmd.op === 'buy' ? [{ def: String(cmd.itemDef), qty: cmd.qty ?? 1, to: characterId }]
         : cmd.op === 'sell' && soldDef ? [{ sid: cmd.item, def: soldDef, qty: cmd.qty ?? 1, from: characterId }] : cmd.op === 'deposit' || cmd.op === 'withdraw' ? this.bankMove(a.ch, cmd) : cmd.op === 'quest' ? this.questMoves
         : cmd.op === 'note' ? [{ def: 'bank_note', qty: 1, to: characterId }] : cmd.op === 'cash' && cashed ? [{ sid: cmd.item, def: 'bank_note', qty: 1, from: characterId }] : [];
       this.ledger.character(characterId, { realm: a.realmId, op: 'counter.' + cmd.op, category: category && d ? category : null, gold: category ? d : 0, moves: { [characterId]: d }, items,
-        detail: Object.assign({ keeper: k ? k.post.key : null }, dp !== d ? { pack: dp, bank: d - dp } : {}, cmd.op === 'train' && cmd.skill ? { skill: cmd.skill } : {}, cmd.op === 'quest' ? { quest: cmd.quest, act: cmd.act } : {}, cmd.op === 'depositworn' && cmd.slot ? { slot: cmd.slot } : {}, cmd.op === 'note' || cmd.op === 'cash' ? { note: cmd.op === 'note' ? -d : noteVal } : {}) });
+        detail: Object.assign({ keeper: k ? k.post.key : null }, dp !== d ? { pack: dp, bank: d - dp } : {}, cmd.op === 'train' && cmd.skill ? { skill: cmd.skill } : {}, cmd.op === 'quest' ? { quest: cmd.quest, act: cmd.act } : {}, cmd.op === 'depositworn' && cmd.slot ? { slot: cmd.slot } : {}, cmd.op === 'note' || cmd.op === 'cash' ? { note: cmd.op === 'note' ? -d : noteVal } : {}, (cmd.op === 'stable' || cmd.op === 'claim') && this.stableNote ? this.stableNote : {}) });
     }
     return why;
   }
@@ -4986,6 +4998,7 @@ export class World {
     const SF = this.SF, ch = a.ch, post = k.post;
     if (cmd.op === 'quest') return this.questCounter(a, k, cmd);   // MP-05-10
     if ((post.kind === 'shop' || post.kind === 'trainer') && this.notoOf(a) === 'murderer') return LAWC.LINES.vendor;   // the PvP law: shopkeepers and trainers will not deal with a murderer (src/law.js lawRefuses); the bank still serves
+    if (cmd.op === 'stable' || cmd.op === 'claim') return this.stableCounter(a, k, cmd);   // UOR-5a
     const bankOnly = ['deposit', 'depositgold', 'depositworn', 'withdraw', 'note', 'cash'], shopOnly = ['buy', 'sell'];
     if (bankOnly.includes(cmd.op) && post.kind !== 'bank') return 'This keeper keeps no bank.';
     if (shopOnly.includes(cmd.op) && post.kind !== 'shop') return 'This keeper does not trade.';
@@ -5008,6 +5021,52 @@ export class World {
     this.inventoryChanged(a, true, look);
     this.sink(a, 'counter', r.note ? Object.assign(this.counterView(a, k), { say: r.note }) : this.counterView(a, k));   // D-03: 'That is all I can pay for today.'
     this.onTrade({ characterId, op: cmd.op, keeper: post.key, itemDef: cmd.itemDef || r.skill, qty: cmd.qty ?? (r.skill ? (r.to! - r.from!) : undefined), gold: r.gold });
+    return null;
+  }
+  /* ---------- UOR-5a: stables (docs/design/STABLES.md; the rules are src/skills.js SK.STABLE, the offline src/stables.js) ----------
+     At a stablemaster (a keeper whose role is 'stable') a character leaves a pet of its own (counter { op: 'stable', pet: nid }:
+     within SK.STABLE.reach of the character, not a summon, a free stable slot by SK.stableMaxOf, SK.STABLE.fee gold from the bank
+     then the backpack) or takes one back at any stable (counter { op: 'claim', row }: a free follower slot, SK.stableDue gold for
+     the days past its paid week; it comes out fed, following, beside the character). The fee, the pet leaving or entering the world
+     and the pet rows are one write (the pet rows go with the items: gateway progressOf), journaled 'stable' (a sink). */
+  private stableView(a: Actor) {
+    const SF = this.SF, S = SF.SK.STABLE, sp = this.creatureOpts!.data.species, now = this.wallNow(), nm = (t: string) => 'your ' + ((sp[t] && sp[t].n) || t);
+    return { max: SF.SK.stableMaxOf(a.ch), fee: S.fee,
+      rows: (a.stabled || []).map(r => ({ id: r.id, type: r.type, name: nm(r.type), days: Math.floor(Math.max(0, now - r.st) / S.DAY), due: SF.SK.stableDue(r.st, now) })),
+      pets: this.livePets(a).filter(c => !c.summon).map(c => ({ p: c.nid, type: c.type, name: nm(c.type), far: c.realmId !== a.realmId || Math.hypot(c.s.x - a.s.x, c.s.y - a.s.y) > S.reach, loaded: false })) };
+  }
+  private stableCounter(a: Actor, k: Keeper, cmd: CounterCmd): string | null {
+    const SF = this.SF, S = SF.SK.STABLE, L = SF.SK.STABLE_LINES, ch = a.ch; this.stableNote = null;
+    if (k.post.role !== 'stable') return 'This keeper keeps no stable.';
+    const p = this.populations.get(a.realmId); if (!this.petsOn || !a.pets || !p) return 'Pets are not online on this server.';
+    const st = a.stabled || (a.stabled = []), sp = this.creatureOpts!.data.species; let line: string;
+    if (cmd.op === 'stable') {
+      const c = typeof cmd.pet === 'number' ? this.petLive.get(cmd.pet) : undefined, mine = !!c && c.pet!.owner === a.characterId && !c.summon;
+      const why = SF.SK.stableRefusal({ pet: !!c && c.pet!.owner === a.characterId, summon: !!(c && c.summon), dead: !!c && (c.dead || c.hp <= 0), far: mine && (c!.realmId !== a.realmId || Math.hypot(c!.s.x - a.s.x, c!.s.y - a.s.y) > S.reach),
+        loaded: false, stabled: st.length, max: SF.SK.stableMaxOf(ch), funds: SF.SK.stableFunds(ch) });
+      if (why) return why;
+      this.petRows(a); const row = c!.pet!.row;
+      if (!SF.SK.stablePay(ch, S.fee).ok) return L.owe(S.fee);
+      st.push({ id: row, type: c!.type, hp: Math.max(1, Math.ceil(c!.hp)), st: this.wallNow() });
+      a.pets = a.pets.filter(r => r.id !== row); this.petLive.delete(c!.nid); const cp = this.populations.get(c!.realmId); if (cp) cp.banish(c!);
+      this.tames.delete(a.characterId); this.stableNote = { pet: row, type: c!.type }; this.stats.petsStabled++;
+      line = L.inn(((sp[c!.type] && sp[c!.type].n) || c!.type));
+    } else {
+      const i = st.findIndex(r => r.id === cmd.row); if (i < 0) return L.none;
+      const r = st[i]; if (a.pets.length >= petLimit(SF)) return L.full;
+      const due = SF.SK.stableDue(r.st, this.wallNow()); if (!SF.SK.stablePay(ch, due).ok) return L.owe(due);
+      const taken = (x: number, y: number) => { for (const o of this.petLive.values()) if (o.realmId === a.realmId && Math.hypot(o.s.x - x, o.s.y - y) < .45) return true; return false; };
+      const row: PetRow = { id: r.id, type: r.type, hp: r.hp, order: 'follow', x: -1, y: -1, loyal: SF.SK.LOYALTY.max, fedAgo: 0 };
+      const at = petSpot(row, a.s.x, a.s.y, (x, y) => p.petStand(x, y), taken);
+      const c = p.petAt(r.type, at.x, at.y, r.hp, { owner: a.characterId, ownerName: a.info.name, row: r.id, order: 'follow', tgt: 0, ready: 0, loyal: SF.SK.LOYALTY.max, fedAt: this.now }, r.id);
+      if (c) { row.id = c.id; c.pet!.row = c.id; this.petLive.set(c.nid, c); row.x = rnd2(c.s.x); row.y = rnd2(c.s.y); }
+      st.splice(i, 1); a.pets.push(row);   // one that cannot stand anywhere near stays on the character and comes back next time (petsIn)
+      this.stableNote = { pet: row.id, type: r.type }; this.stats.petsClaimed++;
+      line = L.out(((sp[r.type] && sp[r.type].n) || r.type));
+    }
+    this.inventoryChanged(a, true);
+    this.sink(a, 'counter', Object.assign(this.counterView(a, k), { say: line }));
+    this.onTrade({ characterId: a.characterId, op: 'stable.' + cmd.op, keeper: k.post.key, itemDef: this.stableNote!.type });
     return null;
   }
   /* ---------- MP-05-10: the optional quests (server/src/world/quests.ts, docs/server/QUESTS.md) ----------

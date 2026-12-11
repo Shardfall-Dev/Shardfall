@@ -104,3 +104,7 @@ Tests `tests/server/unit/pet-spells.test.ts`.
 - Pets defending you unasked (offline they only attack on order too).
 - Summoned creatures (Magery) are pets that carry their spell's numbers (`c.summon`): see `docs/server/MAGIC.md` "Summons" (MP-05-06b).
 - PvP: a character cannot attack a pet, a pet cannot attack a character.
+
+## Stables (UOR-5a)
+
+A stabled pet is a row of the same `game.characters.pets` column with `st` (the real time, in ms, it went in): not in the world and not a follower (`server/src/world/pets.ts` `cleanStabled`; `cleanRows` skips it). A stable or a claim is a counter command at a stablemaster, written with the items in one transaction with its fee (the gateway's `progressOf` carries the pet rows; the position save leaves them to a pending item write). Design and rules: `docs/design/STABLES.md`.

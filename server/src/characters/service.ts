@@ -24,7 +24,7 @@ export function publicCharacter(r: any, rules: RulesApi, items?: any[]) {
 }
 
 export type ItemRow = { id: string; container: string; slot: string | null; position: number; item_def: string; qty: number; props: Record<string, unknown> };
-export type Progress = { hp: number; mana: number; ghost: boolean; skills: any; str: number; dex: number; int: number; quests?: unknown; law?: unknown };   // law: MP-07-01, the PvP law row with the items
+export type Progress = { hp: number; mana: number; ghost: boolean; skills: any; str: number; dex: number; int: number; quests?: unknown; law?: unknown; pets?: unknown };   // pets: UOR-5a, a stable's fee and the pet rows in one write   // law: MP-07-01, the PvP law row with the items
 
 export class Characters {
   constructor(private db: Db, private rules: RulesApi, private purgeDays: number) {}
@@ -257,6 +257,7 @@ export class Characters {
     if (progress) await c.query(`update game.characters set hp = $2, mana = $3, ghost = $4, skills = $5::jsonb, str = $6, dex = $7, int = $8, updated_at = now() where id = $1 and deleted_at is null`,
       [characterId, Math.max(0, progress.hp), Math.max(0, progress.mana), progress.ghost, JSON.stringify(progress.skills), progress.str, progress.dex, progress.int]);
     if (progress && progress.quests && typeof progress.quests === 'object') await c.query('update game.characters set quests = $2::jsonb where id = $1 and deleted_at is null', [characterId, JSON.stringify(progress.quests)]);   // MP-05-10: accepted / claimed with the items it gave and took
+    if (progress && Array.isArray(progress.pets)) await c.query('update game.characters set pets = $2::jsonb where id = $1 and deleted_at is null', [characterId, JSON.stringify(progress.pets)]);   // UOR-5a: a pet stabled or claimed with the fee it cost
     if (progress && progress.law && typeof progress.law === 'object') await c.query('update game.characters set law = $2::jsonb where id = $1 and deleted_at is null', [characterId, JSON.stringify(progress.law)]);   // MP-07-01: a crime or a murder count with the death, the take or the theft that brought it
   }
   private async writeItems(c: Tx, characterId: string, rows: ItemRow[]) {

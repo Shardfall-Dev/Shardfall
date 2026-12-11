@@ -1,5 +1,8 @@
 # Pet travel and placement (QA-025 / QA-026): a pet ordered to Stay is left behind by Recall/Gate, and a saved pet is always
 # put on legal ground, near where it belongs, never overlapping another pet and never lost.
+# Stables (UOR-5a, src/stables.js, SK.STABLE in src/skills.js): every starting town has a stablemaster; a pet goes in for the fee
+# (bank first, then backpack), the slot limit follows Taming + Lore + Veterinary, any stablemaster gives it back, a pet kept past its
+# paid week owes its days, it comes out fed and following, and the stabled pets are saved with the character.
 # usage: python3 tests/pet-smoke/run.py Shardfall_vX.Y.html [/path/to/chrome]
 import sys, os
 from playwright.sync_api import sync_playwright
@@ -29,6 +32,32 @@ SCRIPT = """() => { const S = __SF, P = S.P, out = {};
   P.x = wall.x - .5; P.y = wall.y + .5; const p1 = pet(0, 0, 'follow'), q1 = petLoadPos(saved, { x: P.x, y: P.y }); p1.x = q1.x; p1.y = q1.y; const q2 = petLoadPos(saved, { x: P.x, y: P.y });
   out.noOverlap = ok(q2.x, q2.y) && Math.hypot(q1.x - q2.x, q1.y - q2.y) >= .45;
   return out; }"""
+STABLE = """() => { const S = __SF, P = S.P, out = {}, SK = S.SF.SK, D = S.stableDev, { addEnt, aidOf, ACT, MON, openPanel } = D, rmEnt = S.rmEnt;
+  const masters = S.ents.filter(e => e.kind === 'npc' && e.role === 'stable');
+  out.fiveStables = ['abeerdoom', 'mynoc', 'skaraland', 'vespar', 'moonglen'].every(t => masters.some(m => m.town === t || (t === 'abeerdoom' && /Rolf/.test(m.name)) || (t === 'mynoc' && /^Wat/.test(m.name))));
+  out.standing = masters.every(m => S.canStand({ kind: 'npc' }, m.x, m.y));
+  const rolf = masters.find(m => /Rolf/.test(m.name)), dorn = masters.find(m => /Dorn/.test(m.name));
+  for (const e of S.ents.slice()) if (e.kind === 'pet') rmEnt(e);
+  P.x = rolf.x + 1; P.y = rolf.y + .5; P.talkTo = rolf; P.stabled = [];
+  P.skills.animaltaming.v = 500; P.skills.animallore.v = 300; P.skills.veterinary.v = 0;
+  P.bank.items = P.bank.items.filter(i => i.id !== 'gold'); P.pack.items = P.pack.items.filter(i => i.id !== 'gold'); S.SF.addItem(P.bank, S.SF.newItem('gold', 40)); S.SF.addItem(P.pack, S.SF.newItem('gold', 100));
+  const mk = n => addEnt({ kind: 'pet', type: 'boar', name: 'your boar ' + n, x: P.x + .6, y: P.y + .6, hp: 9, max: MON.boar.hp, state: '', home: { x: P.x, y: P.y }, order: 'follow', slots: 1, target: null, loyal: 3, fedAt: 0 });
+  const a = mk(1), b = mk(2), c = mk(3); out.max2 = SK.stableMaxOf(P) === 2;
+  out.rule = SK.stableMax(100, 100, 100) === 8 && SK.stableMax(80, 80, 0) === 3 && SK.stableMax(0, 0, 0) === 2 && SK.stableDue(0, 7.9 * SK.STABLE.DAY) === 0 && SK.stableDue(0, 10 * SK.STABLE.DAY) === 15 && SK.stableDue(0, 400 * SK.STABLE.DAY) === 150;
+  openPanel('trainer'); out.panel = /Stables/.test(document.getElementById('panel').innerText) && !!document.querySelector('[data-a="stablein"]');
+  ACT.stablein({ p: aidOf(a) }); out.inA = a.gone && P.stabled.length === 1 && S.SF.count(P.bank, 'gold') === 10 && S.SF.count(P.pack, 'gold') === 100;
+  ACT.stablein({ p: aidOf(b) }); out.inB = b.gone && P.stabled.length === 2 && S.SF.count(P.bank, 'gold') === 0 && S.SF.count(P.pack, 'gold') === 80;
+  ACT.stablein({ p: aidOf(c) }); out.fullRefused = !c.gone && P.stabled.length === 2 && S.SF.count(P.pack, 'gold') === 80;
+  c.x = P.x + 20; P.skills.veterinary.v = 900; ACT.stablein({ p: aidOf(c) }); out.farRefused = !c.gone;
+  out.saved = (S.saveData().char.stabled || []).length === 2 && S.saveData().char.stabled[0].id === aidOf(a);
+  // claim at another stable, ten real days later: 15 gold owed, fed, following, its actor id kept
+  P.x = dorn.x + 1; P.y = dorn.y + .5; P.talkTo = dorn; const aid = P.stabled[0].id; P.stabled[0].since = Date.now() - 10 * SK.STABLE.DAY;
+  ACT.stableout({ id: aid }); const back = S.ents.find(e => e.kind === 'pet' && !e.gone && e.actorId === aid);
+  out.claimed = !!back && P.stabled.length === 1 && S.SF.count(P.pack, 'gold') === 65 && back.loyal === SK.LOYALTY.max && back.order === 'follow' && Math.hypot(back.x - P.x, back.y - P.y) < 3 && back.hp === 9;
+  // no gold for the keep: refused, the pet stays stabled
+  P.pack.items = P.pack.items.filter(i => i.id !== 'gold'); P.stabled[0].since = Date.now() - 30 * SK.STABLE.DAY; ACT.stableout({ id: P.stabled[0].id });
+  out.oweRefused = P.stabled.length === 1;
+  return out; }"""
 errs = []; fails = 0
 with sync_playwright() as p:
   b = p.chromium.launch(executable_path=chrome, args=['--no-sandbox']); pg = b.new_page(viewport={'width': 1280, 'height': 720})
@@ -38,6 +67,9 @@ with sync_playwright() as p:
   out = pg.evaluate(SCRIPT)
   for k in ['stayLeft', 'followCame', 'foundWall', 'followLegal', 'stayNearOwn', 'noOverlap']:
     ok = out.get(k) is True; fails += not ok; print(('ok   ' if ok else 'FAIL ') + k)
+  out = pg.evaluate(STABLE)
+  for k in ['fiveStables', 'standing', 'max2', 'rule', 'panel', 'inA', 'inB', 'fullRefused', 'farRefused', 'saved', 'claimed', 'oweRefused']:
+    ok = out.get(k) is True; fails += not ok; print(('ok   ' if ok else 'FAIL ') + 'stables: ' + k)
   for e in errs: fails += 1; print('FAIL page error: ' + e)
   b.close()
 print('ALL PASS' if not fails else f'{fails} FAILED'); sys.exit(1 if fails else 0)
