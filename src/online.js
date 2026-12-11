@@ -349,6 +349,7 @@ function onWorldSource() {
     trader: onTraderSource,         // MP-04-01b: the travelling merchant, his markets and the cart road
     adventurers: onAdventurersSource,   // MP-04-04d: the wandering adventurers, their homes and hunting grounds
     advTowns: onAdvTownsSource,         // MP-04-04e part 2: the roads between their towns, newcomers' homes
+    keepers: onKeeperRoutines,          // MP-04-02h: the keepers' own routines at their posts (Brega's forge, the veteran's drill, the fiddler's sets)
     folkLines: () => JSON.parse(JSON.stringify(LIFE_LINES)),
     townSpawns: () => Object.fromEntries(CR.TOWNS.map(t => [t.id, CR.townReady(t.id, { shrines: SHRINES, npcs: ANN.npcs, stand: (x, y) => canStand({ kind: 'player' }, x, y) })])) };
 }
@@ -415,6 +416,36 @@ function onFolkSteps(e) {
   if (e.life.prof !== 'apprentice' || e.life.town !== 'mynoc' || typeof mypFetchSpots !== 'function') return null;
   const f = mypFetchSpots(), r2 = v => Math.round(v * 100) / 100, l = [f.rack, f.hearth].filter(p => p && canStand({ kind: 'npc' }, p.x, p.y) && !levelAt(Math.floor(p.x), Math.floor(p.y)));
   return l.length === 2 ? { fetch: l.map(p => [r2(p.x), r2(p.y)]) } : null;
+}
+/* MP-04-02h (the keepers' own routines online): the keepers who keep a counter online and have a routine of their own offline
+   (src/mynoc-people.js mypDo): Brega's forge, the veteran's drill, the fiddler's sets. Online they keep their counter all day, as
+   an old-school vendor does (the post never shuts for a meal or the night); in the blocks of their day that are a routine they do
+   it at their post: { key (the counter's post key, economy.json), name, town, blocks [from, to, act] (only the routine's blocks),
+   steps }. steps.forge is Brega's round as mypDo walks it, in order: the forge's hearth, the anvil, the slack tub, each
+   [x, y, seconds there, 1 for the hammer's swing]; a spot more than 6 m from her post is left out, as mypDo leaves it, and one a
+   character could not stand on (the server's footing, canStand({ kind: 'player' }), is a little stricter than a townsperson's) is
+   moved to the nearest point within 1 m that one can (none: left out, and she stays at the spot before it for that step, as mypDo
+   does when it cannot go there). The server finds the way between the spots itself. */
+const ON_KEEPER_ACTS = { forge: 1, drill: 1, rehearse: 1, perform: 1 };
+function onKeeperRoutines() {
+  const posts = onEconomySource().posts, r2 = v => Math.round(v * 100) / 100, out = [];
+  const stand = (x, y) => canStand({ kind: 'player' }, x, y) && !levelAt(Math.floor(x), Math.floor(y));
+  const ok = (p, c) => { if (!p || !canStand({ kind: 'npc' }, p.x, p.y) || Math.hypot(p.x - c.x, p.y - c.y) >= 6) return null; if (stand(p.x, p.y)) return p;
+    for (let r = .1; r <= 1.001; r += .1) for (let k = 0; k < 16; k++) { const a = k * Math.PI / 8, x = p.x + Math.cos(a) * r, y = p.y + Math.sin(a) * r; if (stand(x, y)) return { x, y }; }
+    return null; };
+  for (const e of LIFE.npcs) {
+    if (!e.life || !Array.isArray(e.life.sched) || !e.actorId || e.gone || e.adv || e.dev) continue;
+    const post = posts.find(p => p.name === e.name && p.town === e.life.town); if (!post) continue;
+    const blocks = e.life.sched.filter(b => ON_KEEPER_ACTS[b[2]]).map(b => [r2(b[0]), r2(b[1]), b[2]]); if (!blocks.length) continue;
+    const r = { key: post.key, name: e.name, town: e.life.town, blocks };
+    if (blocks.some(b => b[2] === 'forge') && typeof mypAnchor === 'function') {   // mypDo 'forge': cyc 0 the hearth, 1 the anvil (7 + 5 s, the hammer), 2 the slack tub
+      const st = k => { const s = STATIONS.find(s => s.town === e.life.town && s.k === k); return s ? { x: s.x + .5, y: s.y + 1.4 } : null; };
+      let last = null; const round = [[st('forge'), 7, 0], [st('anvil'), 12, 1], [mypAnchor('slack_tub'), 7, 0]].map(([p, t, sw]) => { const q = ok(p, post) || last; last = q; return q ? [r2(q.x), r2(q.y), t, sw] : null; });   // a spot left out: she stays where the last one took her for its time, as mypDo
+      if (round.every(Boolean)) r.steps = { forge: round };
+    }
+    out.push(r);
+  }
+  return out.sort((a, b) => a.key < b.key ? -1 : a.key > b.key ? 1 : 0);
 }
 /* MP-04-02b (fear and shelter online): the buildings a frightened townsperson runs to when home is far (townlife.js lifePlace
    'shelter': home within 45 m, else the nearest building of their town), per town: each building's centre, or the nearest point
@@ -1107,10 +1138,16 @@ function owFolkEnter(p, now) {
 }
 /* MP-04-04e part 2: a fallen adventurer's ghost walks to a healer (act 'ghost'): drawn as a ghost, its kit on its body */
 function owAdvGhost(e, g) { if (!e.advOn || !!e.ghost === g) return; e.ghost = g; e.equip = g ? emptyEquip() : e._kit; e._wdSig = null; }
-function owFolk(p) { const e = ONW.remotes.get(p.nid); if (!e || !e.folk) return; e.life.doing = p.doing; e.life.goal = { act: p.act }; e.seated = !!p.sit; owAdvGhost(e, p.act === 'ghost');
+function owFolk(p) { const e = ONW.remotes.get(p.nid); if (e && e.keeper) return owKeeperDo(e, p); if (!e || !e.folk) return; e.life.doing = p.doing; e.life.goal = { act: p.act }; e.seated = !!p.sit; owAdvGhost(e, p.act === 'ghost');
   if (e.stall && p.act === 'travel' && P.talkTo === e && ONW.counter) { closePanel(); ONW.counter = null; P.talkTo = null; }   // MP-04-01d: he packs up his stall
   if (p.cart !== undefined) e.life.cart = p.cart; if (p.dest) e.dest = p.dest; if (p.swing) { e.lunge = .001; if ((e.nid + Math.floor(GT)) % 9 === 0 && dist(e, P) < 16) sndAt('swing.hammer', e, { gain: .3 }); }   /* MP-04-02f: the ore cart's load, a recruit's swing at the drill */
   if (typeof p.say === 'string' && p.say) try { say(e, p.say); } catch (er) { } }   // MP-04-02b: a line overhead (a fright, a word at supper, Zzz); MP-04-02c: sit, at an inn's chair (src/npc3d.js draws the pose)
+/* MP-04-02h: a keeper's routine at the post (server/src/world/keepers.ts; offline src/mynoc-people.js mypDo): Brega's hammer at the
+   anvil, the veteran's drill swing, a line overhead (a drill call, the fiddler's set). Where she walks comes in the state moves. */
+function owKeeperDo(e, p) {
+  if (p.swing) { e.lunge = .001; if (dist(e, P) < 16) { if (p.act === 'forge') sndAt('craft.smith', e, { gain: .45, key: 'mypforge' + e.nid }); else if ((e.nid + Math.floor(GT)) % 9 === 0) sndAt('swing.hammer', e, { gain: .3 }); } }
+  if (typeof p.say === 'string' && p.say) try { say(e, p.say); } catch (er) { }
+}
 /* MP-04-03: the town watch online (server/src/world/watch.ts). A guard stands at his post, goes for a grey or red character in his
    town and swings his glaive (combat hit/miss with his nid as the attacker); the wardrobe dresses him in his town's uniform as offline
    (src/wardrobe.js, role 'guard'). Nobody can strike a guard online; a tap gets a word. */

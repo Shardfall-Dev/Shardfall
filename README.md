@@ -186,6 +186,16 @@ Progress saves to the browser's local storage. If a save cannot be read, the sta
 - `tests/los-smoke/run.py` — line of sight in Chrome through real mouse, touch and key events at desktop and phone sizes: a held spell (at a creature and at the ground), a bow shot, the Attack button's aim assist and the Q target cycle are refused behind a wall and work in the open, with the wall both placed by the test and a real building wall found in the world: `python3 tests/los-smoke/run.py Shardfall_v0.120.html`
 - `tests/painted-smoke/run.py` — painted candidates in Chrome: flag off untouched, strict and bodies modes, fallbacks, equip/unequip, NPCs on the same path, save/reload, atlas preview, phone: `python3 tests/painted-smoke/run.py Shardfall_v0.113.html [chrome] [--shots DIR]`
 
+## vNEXT — Online: Mynoc's keepers keep their own routines at their posts (MP-04-02h)
+
+Brega, the veteran and the fiddler now do online what they do offline, without ever leaving their counters (`docs/server/TOWNSFOLK.md` "The keepers' routines").
+
+- Brega the forgemistress works her round in the forge hours while anyone watches: the hearth, the anvil (the hammer rings) and back. When someone steps up to her counter she stops and serves where she stands.
+- Veteran Gorm Ashby swings with the recruits in the drill hours and calls "Guard up!" or "Again!" to anyone within earshot.
+- Lark the fiddler rehearses in the afternoon and plays his sets at night: a tune when the town sits about for the evening, "…to an empty hall" when nobody does.
+- Like an old-school vendor, every keeper's counter stays open all day online: they never walk off for a meal or to bed.
+- `tools/export-world.py` now writes the keepers' routines into `server/data/townsfolk.json` (`keepers`); the fiddler's lines moved into the game's `LIFE_LINES` so the server says the same ones.
+
 ## v0.242 — Online: the adventurers learn, mend their kit, walk back as ghosts and move between towns (MP-04-04e, part 2)
 
 Aldric, Brenna, Corvin, Dara, Elsbeth and Fenwick now grow and travel online (`docs/server/ADVENTURERS.md` "Wear, learning, death and moving on").

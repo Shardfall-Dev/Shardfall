@@ -70,6 +70,7 @@ import { HUMANOID, THEFT, THEFT_LINES, rollPack, stealPick, packView, thiefRefus
 import { castVeil, veilBroken, veilLeft, unveilChance, VEIL_LINES, type Veil } from './veil';   // MP-05-06b: Veil of Invisibility, Unveil
 import { MED_LINES, refuseMeditate, medWindow, armourBlocks, medActive, learnRefusal, type Meditation } from './meditation';   // MP-05-06b
 import { Townsfolk, FOLK, type Folk, type TownsfolkData } from './townsfolk';   // MP-04-02
+import { KeeperRoutines } from './keepers';   // MP-04-02h
 import { NPC_FIGHT, type Fighter, type Blow, type Merchant, type FightProfile } from './merchant';   // MP-04-01c
 import type { Adv, AdvHost, Adventurers, FoeView } from './adventurers';   // MP-04-04d
 import { Raids, type FightRow } from './raids';   // MP-04-01c
@@ -222,6 +223,8 @@ export class World {
   /* the counters (Server Economy v1): keepers by nid, and which realms have theirs */
   readonly keepers = new Map<number, Keeper>();
   private keeperRealms = new Set<string>();
+  /* MP-04-02h: each realm's keepers who keep a routine at their posts (server/src/world/keepers.ts) */
+  readonly keeperRoutines = new Map<string, KeeperRoutines>();
   /* MP-04-02: each realm's townsfolk with a daily routine (server/src/world/townsfolk.ts), and who they are (server/data/townsfolk.json) */
   readonly folk = new Map<string, Townsfolk>();
   private folkData: TownsfolkData | null = null;
@@ -422,7 +425,7 @@ export class World {
   }
   /* Server Living World: a realm is made when the server boots, not by its first character. fill false leaves the population
      empty for a restore from game.world_state (server/src/world/living.ts). */
-  openRealm(realmId: string, fill = true) { const p = this.population(realmId, fill); this.placeKeepers(realmId); this.placeFolk(realmId); this.placeWatch(realmId); return p; }
+  openRealm(realmId: string, fill = true) { const p = this.population(realmId, fill); this.placeKeepers(realmId); this.placeFolk(realmId); this.placeKeeperRoutines(realmId); this.placeWatch(realmId); return p; }
   /* the realm's actor id counter (rule 8): made on first use, or put back from the realm's saved 'core' row before any id is issued */
   coreOf(realmId: string): RealmCore {
     let c = this.cores.get(realmId);
@@ -477,6 +480,7 @@ export class World {
     this.population(o.realmId);   // the realm's creatures, filled out of this first character's sight
     this.placeKeepers(o.realmId);   // the realm's bankers and shopkeepers at their posts
     this.placeFolk(o.realmId);   // MP-04-02: and its townsfolk, where the clock says
+    this.placeKeeperRoutines(o.realmId);   // MP-04-02h: the keepers' own routines at their posts
     this.placeWatch(o.realmId);   // MP-04-03: and its guards at their posts
     if (a.ch && this.creatureOpts && o.pets !== undefined) this.petsIn(a, o.pets);   // MP-05-07: the character's pets come back beside it
     this.lawOf(o.realmId).adopt(o.characterId, this.now, cleanLaw(o.law)); a.noto = this.notoOf(a);   // the PvP law: its flag and murder counts, aged only by time in the world
@@ -579,6 +583,8 @@ export class World {
       if (this.populations.size) { const c0 = performance.now(); let act = 0; for (const p of this.populations.values()) { this.guard('creatures', () => p.step()); act += p.stats.active; } this.stats.creaturesActive = act; this.stats.creatures = this.creatureCount(); this.stats.creatureMs += performance.now() - c0; }
       // 1b'. townsfolk walk their day (MP-04-02)
       if (this.folk.size) for (const f of this.folk.values()) this.guard('townsfolk', () => f.step(MV.STEP));
+      // 1b'. the keepers' routines at their posts (MP-04-02h)
+      if (this.keeperRoutines.size) for (const r of this.keeperRoutines.values()) this.guard('keepers', () => r.step(MV.STEP));
       // 1b'. MP-04-01c: raids on the merchant (once a second inside)
       if (this.raids.size) for (const R of this.raids.values()) this.guard('raids', () => R.tick());
       // 1b''. the town watch goes for greys and reds in its towns (MP-04-03)
@@ -4718,6 +4724,23 @@ export class World {
         prices: () => this.eco!.prices, validItem: (id: string) => !!this.SF.ITEMS[id], rng: this.creatureOpts.sim.stream((this.creatureOpts.seed ?? 2026) + 23, 'merchant:' + realmId), fight: this.merchantFightHost(realmId) } : {}),
       ...(this.SF ? { adv: this.advHost(realmId) } : {}) }, walk);   // MP-04-04d: the wandering adventurers
     this.folk.set(realmId, t); this.stats.townsfolk = [...this.folk.values()].reduce((n, x) => n + x.list.length, 0);
+  }
+  /* MP-04-02h: the realm's keepers who keep a routine of their own (Brega's forge, the veteran's drill, the fiddler's sets), made
+     once the realm has its keepers and townsfolk. Seen as the townsfolk are; what they do goes out as folk { nid, act, doing, say?,
+     swing? } to those who see them; a customer within the counter's reach holds Brega's round */
+  placeKeeperRoutines(realmId: string) {
+    const list = this.folkData?.keepers; if (!list || !list.length || !this.eco || !this.terrain || !this.creatureOpts || this.keeperRoutines.has(realmId)) return;
+    const clock = this.creatureOpts.clock, R2 = (this.viewRadius + FOLK.seenPad) ** 2, walk = (this.SF ? this.SF.WALK : 4.1) * FOLK.pace, reach = this.eco.reach + .5;
+    const mine = [...this.keepers.values()].filter(k => k.realmId === realmId);
+    const r = new KeeperRoutines(realmId, this.terrain.world, mine, list, this.folkData!.lines, {
+      now: () => this.now, hour: () => clock.hour(), world: rr => this.worldOf(rr), place: k => this.place(k),
+      seen: (rr, x, y) => { for (const a of this.actors.values()) if (a.realmId === rr && (a.s.x - x) ** 2 + (a.s.y - y) ** 2 <= R2) return true; return false; },
+      hears: (rr, x, y, rad) => { let n = false; this.near(rr, x, y, rad, b => { if (b.kind === 'player' && !(b as Actor).ghost) n = true; }); return n; },
+      customer: k => { let n = false; this.near(k.realmId, k.s.x, k.s.y, reach, b => { if (b.kind === 'player' && !(b as Actor).ghost && Math.hypot(b.s.x - k.s.x, b.s.y - k.s.y) <= reach) n = true; }); return n; },
+      audience: (rr, x, y, rad) => { let n = 0; this.near(rr, x, y, rad, b => { if (b.kind === 'folk' && (b as Folk).doing === 'social' && Math.hypot(b.s.x - x, b.s.y - y) <= rad) n++; }); return n; },
+      told: (k, act, say, swing) => { const m: Record<string, unknown> = { nid: k.nid, act, doing: act }; if (say) m.say = say; if (swing) m.swing = 1; for (const v of this.actors.values()) if (v.viewing && v.realmId === k.realmId && v.known.has(k)) this.sink(v, 'folk', m); },
+    }, walk);
+    if (r.list.length) this.keeperRoutines.set(realmId, r);
   }
   /* MP-04-02d (townlife.js lifeGather): a townsperson's stroke at work takes one from the nearest stocked rock face or tree of the
      realm within r, the same nodes the players work (a fresh one rolls its specialty on its own stream, so the players' dice do not
