@@ -404,6 +404,7 @@ function onTownsfolkSource() {
         const b = L.sched[i], h = mid(b); setHour(h);
         for (const o of LIFE.npcs) if (o.life) o.life.goal = null;   // the earlier townsfolk stand where they chose for this hour
         for (const o of out) { const k = SIM.scheduleAt(o.sched, h); const s = k && spotsOf.get(o.id)[k.i]; if (s) { const t = list.find(x => x.actorId === o.id); t.life.goal = { x: s[0][0], y: s[0][1], nx: s[0][2], ny: s[0][3] }; } }
+        const potter = !ON_FOLK_WANDER[b[2]] && !(L.town === 'abeerdoom' && ON_FOLK_ABL_WORK[b[2]]) && b[2] !== 'trade' && b[3] !== 'bed' && LIFE_POTTER[b[2]];   // 2026-12-11: a standing block (the evening at the hall, a muster, a shift at work) gets stops near its place, as offline pottering does (townlife.js lifePotter)
         const n = ON_FOLK_WANDER[b[2]] || (L.town === 'abeerdoom' && ON_FOLK_ABL_WORK[b[2]]) ? 4 : b[2] === 'haul' && L.town === 'abeerdoom' ? ABL_LEGS.length : 1, spots = [];
         for (let k = 0; k < n; k++) {
           L.sn = k; L.wn = k; let p;
@@ -416,6 +417,10 @@ function onTownsfolkSource() {
           spots.push([r2(p.x), r2(p.y)].concat(p.nx !== undefined ? [p.nx, p.ny] : []));
         }
         if (!spots.length) spots.push([r2(L.home.x), r2(L.home.y)]);
+        if (potter && spots.length === 1) {   // up to three more spots around the first, each a step or two away from the others
+          const a = { x: spots[0][0], y: spots[0][1] };
+          for (let k = 1; k <= 6 && spots.length < 4; k++) { const q = lifePotterSpot(e, a, potter, k); if (q && !levelAt(Math.floor(q.x), Math.floor(q.y)) && spots.every(s => Math.hypot(s[0] - q.x, s[1] - q.y) > .6)) spots.push([r2(q.x), r2(q.y)]); }
+        }
         mine.push(spots); blocks.push([r2(b[0]), r2(b[1]), b[2], spots.map(s => [s[0], s[1]])]);
       }
       spotsOf.set(e.actorId, mine);
