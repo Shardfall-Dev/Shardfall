@@ -12,6 +12,7 @@ Lightweight and in-process: `server/src/metrics.ts`, no collector, no new servic
   The bots run in their own process (`tests/server/load/botclient.ts`, forked by `tests/server/load/bots.ts` once their
   characters exist and driven over IPC), so `eventLoop`, `cpu`, `gc` and `memory` describe the server alone; the generator's
   own CPU share and memory are printed under `loadGenerator`.
+- The tick budget (`tests/server/unit/tick-budget.test.ts`, part of `npm run test:unit` and so of CI) plays the load test's 200-player crowd (200 characters, 600 piles at Saltmarsh Quay) in process, without sockets or a database, prints each system's ms per tick and fails when the whole step, the interest scan or any other system goes over its ceiling. The ceilings are in yardsticks, not milliseconds: the time the same process takes, between the same ticks, for a plain walk over every body near every character, so a slow or busy CI machine does not fail it. `TICK_BUDGET_SCALE` widens or narrows them. A new world system that is slow in a crowd shows up there first.
 
 ## What is measured
 
