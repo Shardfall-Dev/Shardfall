@@ -3540,6 +3540,141 @@ SF.itemName = it => {
 })(typeof globalThis !== 'undefined' ? globalThis : this);
 </script>
 <script>
+/* Shardfall notice boards and escort journeys (UOR-9b notice boards, UOR-1d escort quests; docs/design/BOARDS_AND_ESCORTS.md).
+   Pure, renderer-free, network-free. Extends the rules module (SF) with SF.BOARD and SF.ESCORT. The same file is evaluated by the
+   server (shared/game-rules-adapter.js), so offline and online follow one set of rules.
+
+   NOTICE BOARDS. Every town keeps a board at its bank (the keeper reads it out to you). Anyone may pin a short notice: a title (one
+   line, SF.BOARD.TITLE characters) and a body (SF.BOARD.LINES lines, SF.BOARD.BODY characters), cleaned the way a book's page and
+   overhead speech are cleaned (SF.BOOK.clean: control and bidirectional characters out). A notice stays SF.BOARD.DAYS days, then the
+   board sweeps it; an author may take their own down at any time, and a Game Master any. One account keeps at most SF.BOARD.PER_WHO
+   notices on one board, a board holds SF.BOARD.CAP, and one account pins at most one every SF.BOARD.GAP_MS (the pace is kept in
+   memory, not saved). `who` is whatever keeps authorship apart: the account online, 'you' offline; it is never shown to a reader.
+
+   ESCORTS. At a town's bank the clerk tells of travellers who want to be walked to another town (a merchant, a noble, a pilgrim, a
+   seeker): SF.ESCORT.offers(town, now) is a pure function of the town and the quarter-hour, so every client and the server see the
+   same two. Taking one makes the traveller step out beside you and follow your steps (they walk where you walked); only one at a
+   time; a traveller waits no more than SF.ESCORT.timeout(...) seconds, loses nerve when something hostile comes near, and bolts when
+   it is gone; when you stand with them at the destination's bank the clerk pays the fee, once. Leaving the world, dying, or
+   getting far from them ends the journey (nothing is saved, so no save format changes). */
+(function (root) {
+const SF = root.SF; if (!SF || !SF.BOOK) return;
+
+/* ---------------- notice boards ---------------- */
+const BD = { TITLE: 40, BODY: 240, LINES: 5, DAYS: 7, CAP: 40, PER_WHO: 3, GAP_MS: 60000, BY: 30 };
+BD.TTL_MS = BD.DAYS * 86400000;
+BD.TOWNS = ['quay', 'abeerdoom', 'skara', 'mynoc', 'vespar', 'moonglen'];
+BD.NAMES = { quay: 'the Quay', abeerdoom: 'Abeerdoom', skara: 'Skara Bryn', mynoc: 'Mynoc', vespar: 'Vespar', moonglen: 'Moonglen' };
+/* the board a bank keeper keeps: by the keeper's town; the Quay's banker (Odile) has no town in the data */
+BD.townOf = post => post && post.role === 'banker' ? (post.town || (/^Odile\b/.test(post.name || '') ? 'quay' : null)) : null;
+BD.create = () => ({ seq: 0, posts: [] });
+const cleanTitle = s => SF.BOOK.clean(s, BD.TITLE, 1), cleanBody = s => SF.BOOK.clean(s, BD.BODY, BD.LINES);
+/* a saved board read defensively (anything may be in a row): bad posts dropped, text cleaned again, the count capped */
+BD.load = raw => {
+  const st = BD.create(); if (!raw || typeof raw !== 'object') return st;
+  st.seq = Number.isSafeInteger(raw.seq) && raw.seq >= 0 ? raw.seq : 0;
+  for (const p of Array.isArray(raw.posts) ? raw.posts : []) {
+    if (!p || !Number.isSafeInteger(p.id) || p.id < 1 || !BD.TOWNS.includes(p.town) || !Number.isFinite(p.at) || !Number.isFinite(p.exp) || typeof p.who !== 'string') continue;
+    const title = cleanTitle(p.title), body = cleanBody(p.body), by = SF.BOOK.clean(typeof p.by === 'string' ? p.by : '', BD.BY, 1); if (!title || !by) continue;
+    st.posts.push({ id: p.id, town: p.town, at: p.at, exp: Math.min(p.exp, p.at + BD.TTL_MS), title, body, by, who: p.who.slice(0, 64) }); st.seq = Math.max(st.seq, p.id);
+  }
+  if (st.posts.length > BD.CAP * BD.TOWNS.length) st.posts.length = BD.CAP * BD.TOWNS.length;
+  return st;
+};
+BD.sweep = (st, now) => { const n = st.posts.length; st.posts = st.posts.filter(p => p.exp > now); return n - st.posts.length; };
+/* what a reader sees: newest first, never the author's account; mine is whether the reader pinned it */
+BD.view = (st, town, now, who) => st.posts.filter(p => p.town === town && p.exp > now).sort((a, b) => b.at - a.at || b.id - a.id)
+  .map(p => ({ id: p.id, title: p.title, body: p.body, by: p.by, at: p.at, left: Math.max(0, p.exp - now), mine: !!who && p.who === who }));
+BD.post = (st, o) => {
+  const now = o.now; BD.sweep(st, now);
+  if (!BD.TOWNS.includes(o.town)) return { ok: false, reason: 'There is no board here.' };
+  const title = cleanTitle(o.title), body = cleanBody(o.body), by = SF.BOOK.clean(String(o.by || ''), BD.BY, 1);
+  if (!title) return { ok: false, reason: 'A notice needs a title.' };
+  if (!body) return { ok: false, reason: 'A notice needs a few words under its title.' };
+  if (!by || !o.who) return { ok: false, reason: 'A notice is pinned under a name.' };
+  const mine = st.posts.filter(p => p.town === o.town && p.who === o.who).length;
+  if (mine >= BD.PER_WHO) return { ok: false, reason: `You have ${BD.PER_WHO} notices on this board already. Take one down first.` };
+  if (st.posts.filter(p => p.town === o.town).length >= BD.CAP) return { ok: false, reason: 'The board is full. Come back when a notice has come down.' };
+  const gap = st.gap || (st.gap = new Map()), last = gap.get(o.who) || 0;
+  if (now - last < BD.GAP_MS) return { ok: false, reason: 'Give the board a minute before the next notice.' };
+  gap.set(o.who, now); if (gap.size > 2000) for (const [k, v] of gap) if (now - v > BD.GAP_MS) gap.delete(k);
+  const p = { id: ++st.seq, town: o.town, at: now, exp: now + BD.TTL_MS, title, body, by, who: String(o.who).slice(0, 64) }; st.posts.push(p);
+  return { ok: true, post: p };
+};
+/* an author takes their own down; a Game Master (gm true) any */
+BD.remove = (st, id, who, gm) => {
+  const i = st.posts.findIndex(p => p.id === id); if (i < 0) return { ok: false, reason: 'That notice is gone already.' };
+  const p = st.posts[i]; if (!gm && p.who !== who) return { ok: false, reason: 'That is not your notice to take down.' };
+  st.posts.splice(i, 1); return { ok: true, post: p };
+};
+/* the saved form (the pace map is not kept) */
+BD.pack = st => ({ seq: st.seq, posts: st.posts.map(p => ({ id: p.id, town: p.town, at: p.at, exp: p.exp, title: p.title, body: p.body, by: p.by, who: p.who })) });
+SF.BOARD = BD;
+
+/* ---------------- escort journeys ---------------- */
+const E = { SLOT_MS: 900000, OFFERS: 2, COOL_MS: 480000, NERVE: 3, NERVE_R: 8, NERVE_GAP_S: 12, NEAR: 9, LOST: 45, LOST_S: 12, SPEED: .94, ARRIVE_R: 9 };
+/* the mainland towns known to be joined by land (Skara Bryn and Moonglen wait for the ships); (x, y) is the bank the journey ends at (the keeper's post) */
+E.TOWNS = { abeerdoom: { n: 'Abeerdoom', x: 398.5, y: 1023.6 }, mynoc: { n: 'Mynoc', x: 1387.5, y: 386.7 }, vespar: { n: 'Vespar', x: 1868.5, y: 773.4 } };
+E.IDS = Object.keys(E.TOWNS);
+/* who asks: kind → [label, pay multiplier, first names, family names, what they say on setting out] */
+E.KINDS = {
+  merchant: { n: 'merchant', mult: 1,   first: ['Corwin', 'Hesper', 'Dalla', 'Ivor', 'Mirren', 'Tobias'], last: ['Vane', 'Ashdown', 'Pell', 'Marrow', 'Thatcher', 'Lowe'], say: 'My wares will not sell themselves on the road. Lead on.' },
+  noble:    { n: 'noble',    mult: 1.5, first: ['Aldric', 'Elowen', 'Rhys', 'Isolde', 'Perrin', 'Maelis'], last: ['of Hartwell', 'of Greycastle', 'Valmont', 'of the Seven Oaks', 'Aubrey', 'Fenwick'], say: 'I do hope the road is quiet. Do keep close.' },
+  pilgrim:  { n: 'pilgrim',  mult: .8,  first: ['Brother Anselm', 'Sister Wren', 'Old Tam', 'Marta', 'Jory', 'Sister Olwen'], last: ['', '', '', '', '', ''], say: 'Walk on, friend. I will keep your pace.' },
+  seeker:   { n: 'seeker',   mult: 1.2, first: ['Kestrel', 'Rook', 'Sable', 'Wynn', 'Fenn', 'Lark'], last: ['Dunmore', 'Hale', 'Quill', 'Rushmere', 'Teague', 'Ward'], say: 'There is a name I must find in that town. Quickly now.' } };
+E.KIND_IDS = Object.keys(E.KINDS);
+const hash = s => { let h = 2166136261; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; };
+E.dist = (a, b) => Math.hypot(E.TOWNS[a].x - E.TOWNS[b].x, E.TOWNS[a].y - E.TOWNS[b].y);
+E.pay = (kind, from, to) => Math.max(20, Math.round((25 + E.dist(from, to) * .06) * E.KINDS[kind].mult / 5) * 5);
+/* seconds a traveller waits: the walk at the traveller's pace, doubled, and two minutes */
+E.timeout = (from, to) => Math.round(120 + 2 * E.dist(from, to) / (SF.WALK * E.SPEED));
+E.slot = now => Math.floor(now / E.SLOT_MS);
+/* the travellers asking in a town this quarter-hour: the same for everyone, nothing stored */
+E.offers = (town, now) => {
+  if (!E.TOWNS[town]) return []; const slot = E.slot(now), out = [], others = E.IDS.filter(t => t !== town), seen = new Set();
+  for (let i = 0; i < E.OFFERS; i++) {
+    const h = hash(town + '|' + slot + '|' + i), kind = E.KIND_IDS[h % E.KIND_IDS.length], K = E.KINDS[kind];
+    const first = K.first[(h >>> 4) % K.first.length], last = K.last[(h >>> 9) % K.last.length], to = others[(h >>> 14) % others.length];
+    const name = (first + (last ? ' ' + last : '')).trim(); if (seen.has(name)) continue; seen.add(name);
+    out.push({ id: town + '.' + slot + '.' + i, kind, name, from: town, to, pay: E.pay(kind, town, to), secs: E.timeout(town, to), until: (slot + 1) * E.SLOT_MS });
+  }
+  return out;
+};
+/* an offer by its id, if it is still on offer (the quarter-hour has not turned); else null */
+E.offer = (id, now) => { const m = /^([a-z]+)\.(\d+)\.(\d)$/.exec(String(id || '')); if (!m) return null; return E.offers(m[1], now).find(o => o.id === id) || null; };
+/* the journey a character is on (kept in memory with the traveller), from an offer taken at `now` */
+E.start = (o, now) => ({ id: o.id, kind: o.kind, name: o.name, from: o.from, to: o.to, pay: o.pay, deadline: now + o.secs * 1000, nerve: E.NERVE, nerveAt: -1e9, startedAt: now });
+/* the whole refusal ladder for taking one: not already on a journey, rested, the offer still stands, and the clerk is in its town */
+E.takeRefusal = (st, now, town, offerId, coolUntil) => {
+  if (st) return `You are already escorting ${st.name}. Finish that journey first.`;
+  if (coolUntil && now < coolUntil) return `The clerks have no one for you yet. Try again in ${Math.ceil((coolUntil - now) / 60000)} minute${Math.ceil((coolUntil - now) / 60000) === 1 ? '' : 's'}.`;
+  const o = E.offer(offerId, now); if (!o || o.from !== town) return 'That traveller has found another escort.';
+  return null;
+};
+/* the fee is due when the character stands at the destination's bank with the traveller beside them */
+E.claimRefusal = (st, now, town, near) => {
+  if (!st) return 'You are not escorting anyone.';
+  if (town !== st.to) return `${st.name} wants ${E.TOWNS[st.to].n}, not here.`;
+  if (!near) return `${st.name} is not with you. Wait for them.`;
+  if (now > st.deadline) return `${st.name} gave up waiting.`;
+  return null;
+};
+/* one second of the journey: what ends it, or what costs nerve. threat: a hostile creature close to the traveller. dist: how far
+   the traveller is from the escort; far: seconds already spent that far. Returns { end: 'late'|'nerve'|'lost'|null, nerve, line }. */
+E.tick = (st, now, threat, far) => {
+  if (now > st.deadline) return { end: 'late' };
+  if (far >= E.LOST_S) return { end: 'lost' };
+  if (threat && (now - st.nerveAt) / 1000 >= E.NERVE_GAP_S) { st.nerve--; st.nerveAt = now; return st.nerve <= 0 ? { end: 'nerve' } : { end: null, line: st.nerve === 1 ? 'We must get out of here!' : 'Something is watching us…' }; }
+  return { end: null };
+};
+/* what the fee is if they arrive shaken: full at 3 nerve, a fifth off for each point lost */
+E.fee = st => Math.max(5, Math.round(st.pay * (1 - .2 * (E.NERVE - st.nerve)) / 5) * 5);
+E.END = { late: 'waited long enough and has gone off on their own.', nerve: 'has lost their nerve and bolted for the nearest town.', lost: 'lost sight of you and turned back.' };
+E.LINES = { bolt: 'I cannot go on!', late: 'We are too late.', thanks: 'Safely there. Thank you.' };
+SF.ESCORT = E;
+})(typeof globalThis !== 'undefined' ? globalThis : this);
+</script>
+<script>
 /* Shardfall NPC wardrobe & faction appearance v1.0 (SF.WARDROBE) — docs/handoffs/npc-costume-design-v1.md, docs/wardrobe/STATUS.md.
    Pure data + a deterministic resolver. No DOM, no Math.random, no gameplay state: it never creates, moves or changes an item,
    a stat, a loot table, an AI rule or a save field other than the player's own appearance identity (look.body/skin/hair/…).
@@ -7557,7 +7692,7 @@ function mageryBoot(saved) {
   if (!SHOPS.apothecary.includes('black_pearl')) { SHOPS.apothecary.push(...Object.keys(MG.REAGENTS), 'spellbook', 'rune', 'rune_tome', ...MG.SPELLS.filter(s => s.circle <= 3).map(s => s.scroll)); SHOPS.outlaw.push('nightshade', 'black_pearl', ...MG.SPELLS.filter(s => s.circle === 4 || s.circle === 5).map(s => s.scroll)); }
   const L = (k, o) => { if (MON[k] && !MON[k].loot.__mg) Object.assign(MON[k].loot, o, { __mg: 0 }); };
   L('spider', { spider_silk: [1, 3] }); L('wisp', { sulfurous_ash: [1, 3] }); L('smuggler', { black_pearl: [0, 2], nightshade: [0, 2] }); L('boar', { mandrake_root: [0, 1] }); L('captain', { black_pearl: [2, 4], blood_moss: [1, 3] }); L('bellkeeper', { [MG.SPELLS[50].scroll]: [1, 1] });
-  mageryUi(); dyeBooksUi();   // UOR-1c / UOR-9b: the dye tub and book panels (src/dyebooks-ui.js)
+  mageryUi(); dyeBooksUi(); boardsUi();   // UOR-1c / UOR-9b: the dye tub and book panels (src/dyebooks-ui.js); UOR-9b / UOR-1d: the notice board and escort panel (src/boards-ui.js)
 }
 /* the spellbook panels, their actions and the Cancel button (offline at boot; online from owEnter, MP-05-06) */
 function mageryUi() {
@@ -7643,6 +7778,124 @@ function dyeBooksUi() {
     btitle: () => { const b = P.pack.items.find(i => i.uid === BK.uid), el = document.getElementById('booktitle'), r = SF.BOOK.setTitle(P.pack, b, el ? el.value : ''); log(r.ok ? 'The title is set.' : r.reason, r.ok ? '#ffe08a' : '#ffb070'); if (r.ok) save(); renderPanel(); },
     bsign: () => { const b = P.pack.items.find(i => i.uid === BK.uid); bookStash(); if (BK.drafts[BK.page] !== undefined) { const w = SF.BOOK.write(P.pack, b, BK.page, BK.drafts[BK.page]); if (!w.ok) { log(w.reason, '#ffb070'); return renderPanel(); } delete BK.drafts[BK.page]; }
       const r = SF.BOOK.sign(P.pack, b, P.name); log(r.ok ? `You sign the book "${SF.BOOK.title(b)}". It can never be changed now.` : r.reason, r.ok ? '#ffe08a' : '#ffb070'); if (r.ok) { snd('ui.page'); save(); } renderPanel(); } });
+}
+/* Shardfall notice board and escort panels (UOR-9b, UOR-1d; docs/design/BOARDS_AND_ESCORTS.md). The rules are src/boards.js
+   (SF.BOARD, SF.ESCORT). The bank panel gets a "Notice board" section; its button opens one side panel with the travellers who ask
+   for an escort, the journey you are on, the notices pinned there and a small form to pin your own.
+   Offline the board is yours alone (kept in the save's cx bag) and the traveller is a townsperson-looking body that follows your trail;
+   online src/online.js intercepts the same buttons (owBoardAct) and sends board / counter { op: 'escort' } messages, so the server
+   decides every notice and every fee. Both are ordinary side panels: the HUD stays, WASD still walks while no field is focused. */
+const BDS = { off: null, offFor: null, v: null, at: 0, comp: { title: '', text: '' }, wrapped: false, esc: null, rest: 0, msg: '' };
+/* the board of the banker you are talking to (null: not a banker with a town) */
+function bdTown(n) { return n ? SF.BOARD.townOf({ role: n.role, town: n.town, name: n.name }) : null; }
+const bdOnline = () => typeof ONW !== 'undefined' && !!ONW && !!ONW.boardOn;
+function bdOffState() { if (BDS.offFor !== P) { BDS.offFor = P; BDS.off = SF.BOARD.load(P.cx && P.cx.board); } return BDS.off; }
+function bdOffSave() { P.cx = P.cx || {}; P.cx.board = SF.BOARD.pack(BDS.off); save(); }
+/* the view the panel draws: online what the server last sent; offline worked out here from the same rules */
+function bdModel() {
+  if (bdOnline()) return BDS.v;
+  const n = P.talkTo, town = bdTown(n); if (!town) return null; const E = SF.ESCORT, now = Date.now(), st = bdOffState(), J = BDS.esc;
+  return { town, townName: SF.BOARD.NAMES[town], posts: SF.BOARD.view(st, town, now, 'you'), msg: BDS.msg,
+    trips: E.TOWNS[town] ? E.offers(town, now).map(o => ({ id: o.id, kind: o.kind, name: o.name, to: o.to, toName: E.TOWNS[o.to].n, pay: o.pay, secs: o.secs })) : [],
+    rest: Math.max(0, Math.ceil((BDS.rest - now) / 1000)),
+    esc: J ? { name: J.st.name, kind: J.st.kind, to: J.st.to, toName: E.TOWNS[J.st.to].n, pay: E.fee(J.st), nerve: J.st.nerve, left: Math.max(0, Math.round((J.st.deadline - now) / 1000)) } : null };
+}
+const bdLeft = ms => { const d = Math.floor(ms / 86400000), h = Math.floor(ms / 3600000); return d >= 1 ? d + ' day' + (d === 1 ? '' : 's') : h >= 1 ? h + ' h' : 'under an hour'; };
+function bdPanel() {
+  const n = P.talkTo; if (!bdOnline() && (!n || n.gone || dist(n, P) > 4.5)) return null;
+  const M = bdModel(); if (!M) return null; const E = SF.ESCORT, B = SF.BOARD; let h = '';
+  if (M.msg) h += `<p class="note" style="color:#ffe08a">${esc(M.msg)}</p>`;
+  if (M.esc) {
+    const x = M.esc, k = E.KINDS[x.kind];
+    h += `<div class="sec">Your traveller</div><div class="row"><span class="nm"><b>${esc(x.name)}</b>, ${esc(k ? k.n : 'traveller')}, bound for ${esc(x.toName)}<br><small>Fee ${x.pay} gold · nerve ${'♥'.repeat(Math.max(0, x.nerve))}${'♡'.repeat(Math.max(0, E.NERVE - x.nerve))} · ${Math.max(0, Math.round(x.left / 60))} min left</small></span>${btn('bdclaim', 'Claim the fee', {}, 'ac')}${btn('bddrop', 'Send them away', {})}</div>`;
+    h += `<p class="note">They follow your steps. Keep them close and out of harm's way; claim the fee at the bank in ${esc(x.toName)} with ${esc(x.name.split(' ')[0])} beside you.</p>`;
+  } else if (M.trips && M.trips.length) {
+    h += '<div class="sec">Travellers wanting an escort</div>' + (M.rest > 0 ? `<p class="note">The clerks have no one for you just now. Try again in ${Math.ceil(M.rest / 60)} min.</p>` : '');
+    for (const t of M.trips) { const k = E.KINDS[t.kind]; h += `<div class="row"><span class="nm"><b>${esc(t.name)}</b>, ${esc(k ? k.n : 'traveller')}<br><small>to ${esc(t.toName)} · ${t.pay} gold · ${Math.round(t.secs / 60)} min allowed</small></span>${M.rest > 0 ? '' : btn('bdtake', 'Escort', { o: t.id }, 'ac')}</div>`; }
+    h += '<p class="note">One at a time. A traveller follows you on foot, loses nerve when anything hostile comes near, and gives up if you outrun them or take too long.</p>';
+  }
+  h += `<div class="sec">Notices at ${esc(M.townName)} (${M.posts.length})</div>`;
+  if (!M.posts.length) h += '<p class="note">Nothing is pinned here yet.</p>';
+  for (const p of M.posts) h += `<div class="row" style="align-items:flex-start"><span class="nm"><b>${esc(p.title)}</b><br><small>${esc(p.by)} · ${bdLeft(p.left)} left</small><div style="white-space:pre-wrap;margin-top:.2em">${esc(p.body)}</div></span>${p.mine ? btn('bdrm', 'Take down', { id: p.id }) : ''}</div>`;
+  h += `<div class="sec">Pin a notice</div><div class="row"><span class="nm">Title <input id="bdtitle" type="text" maxlength="${B.TITLE}" value="${esc(BDS.comp.title)}" style="width:14em" aria-label="Notice title" autocomplete="off"></span></div>`
+    + `<textarea id="bdtext" rows="4" maxlength="${B.BODY}" style="width:100%;box-sizing:border-box" aria-label="Notice text" autocomplete="off" placeholder="A few words: ${B.BODY} characters, ${B.LINES} lines.">${esc(BDS.comp.text)}</textarea>`
+    + `<div class="acts">${btn('bdpin', 'Pin it', {}, 'ac')}</div><p class="note">Notices stay ${B.DAYS} days. You may keep ${B.PER_WHO} on a board, one a minute, and take your own down. There is no chat: this is the one place for a longer word.</p>`;
+  return ['Notice board · ' + M.townName, h];
+}
+const bdVals = () => { const a = document.getElementById('bdtitle'), b = document.getElementById('bdtext'); if (a) BDS.comp.title = a.value; if (b) BDS.comp.text = b.value; return { title: BDS.comp.title, text: BDS.comp.text }; };
+const bdFail = r => log(r, '#ffb070');
+
+/* ---------------- offline: your own board, and a traveller who follows you ---------------- */
+function bdOffOpen() { BDS.msg = ''; openPanel('board'); }
+function bdOffPin() {
+  const n = P.talkTo, town = bdTown(n), v = bdVals(); if (!town) return;
+  const r = SF.BOARD.post(bdOffState(), { town, title: v.title, body: v.text, by: P.name, who: 'you', now: Date.now() });
+  if (!r.ok) { BDS.msg = r.reason; return renderPanel(true); }
+  BDS.comp = { title: '', text: '' }; BDS.msg = 'Your notice is pinned. It stays up ' + SF.BOARD.DAYS + ' days.'; snd('ui.page'); bdOffSave(); renderPanel(true);
+}
+function bdOffRemove(id) { const r = SF.BOARD.remove(bdOffState(), +id, 'you', false); BDS.msg = r.ok ? 'The notice is taken down.' : r.reason; if (r.ok) bdOffSave(); renderPanel(true); }
+function bdOffTake(offerId) {
+  const n = P.talkTo, town = bdTown(n), E = SF.ESCORT, now = Date.now(); if (!town || !E.TOWNS[town]) return;
+  const why = E.takeRefusal(BDS.esc && BDS.esc.st, now, town, offerId, BDS.rest); if (why) { BDS.msg = why; return renderPanel(true); }
+  const o = E.offer(offerId, now), st = E.start(o, now), K = E.KINDS[o.kind];
+  const e = addEnt({ kind: 'npc', role: 'resident', name: st.name + ', ' + K.n, town: st.from, x: P.x + 1.2, y: P.y + 1.2, sect: 0, escort: true, home: { x: P.x, y: P.y }, hp: 1, max: 1,
+    life: { prof: 'traveller', town: st.from, doing: 'walk', goal: { act: 'walk' }, needs: SIM.newNeeds(), mem: SIM.newMemory(2), mind: {}, thinkAt: 0 } });
+  for (let k = 0; k < 8; k++) { const a = k / 8 * Math.PI * 2 + .7, px = P.x + Math.cos(a) * 1.4, py = P.y + Math.sin(a) * 1.4; if (canStand(e, px, py)) { e.x = px; e.y = py; break; } }   // beside you, on free ground
+  BDS.esc = { st, e, trail: [], last: [P.x, P.y], stuck: 0, far: 0, sec: 0 }; say(e, K.say, 4);
+  BDS.msg = `${st.name} will pay ${o.pay} gold at the bank in ${E.TOWNS[o.to].n} if you bring them safely. Walk on; they follow.`; snd('ui.page'); renderPanel(true);
+}
+function bdOffClaim() {
+  const J = BDS.esc, n = P.talkTo, town = bdTown(n), E = SF.ESCORT; if (!town) return;
+  const near = !!J && dist(J.e, P) <= E.NEAR, why = E.claimRefusal(J && J.st, Date.now(), town, near); if (why) { BDS.msg = why; return renderPanel(true); }
+  const fee = E.fee(J.st), r = SF.addItem(P.pack, SF.newItem('gold', fee), cap()); if (!r.ok) { BDS.msg = 'Your pack is too full to take the fee. Make room.'; return renderPanel(true); }
+  const nm = J.st.name; say(J.e, E.LINES.thanks, 3); bdOffEnd('claimed'); BDS.msg = `${nm} is safely in ${E.TOWNS[town].n}. The clerk counts out ${fee} gold.`; snd('loot.coin'); log(`Escort fee: +${fee} gold.`, '#ffe08a'); save(); renderPanel(true);
+}
+function bdOffDrop() { const J = BDS.esc; if (!J) return; const nm = J.st.name; bdOffEnd('dropped'); BDS.msg = `You send ${nm} on their own way.`; renderPanel(true); }
+/* end the journey: the traveller walks off and is gone a few seconds later. why: claimed | dropped | late | nerve | lost */
+function bdOffEnd(why) {
+  const J = BDS.esc; if (!J) return; BDS.esc = null; const E = SF.ESCORT;
+  if (why !== 'dropped') BDS.rest = Date.now() + (why === 'claimed' ? E.COOL_MS : E.COOL_MS / 2);
+  setTimeout(() => { if (!J.e.gone) rmEnt(J.e); }, 1500); J.e.speed = 0;
+  if (why !== 'claimed' && why !== 'dropped') log(`${J.st.name} ${E.END[why] || 'has gone.'}`, '#ffb070');
+}
+/* the traveller walks the trail you left (a point every 0.8 m), a little under your walking pace, faster when it has fallen well behind */
+function bdTick(dt) {
+  const J = BDS.esc; if (!J) return; const e = J.e, E = SF.ESCORT;
+  if (e.gone || !P || ONW) return bdOffEnd('lost');
+  if (Math.hypot(P.x - J.last[0], P.y - J.last[1]) >= .8) { J.trail.push([P.x, P.y]); J.last = [P.x, P.y]; if (J.trail.length > 64) J.trail.splice(0, J.trail.length - 64); }
+  const away = Math.hypot(P.x - e.x, P.y - e.y); let moved = 0;
+  if (!(away <= 2 && J.trail.length < 3)) {
+    let step = SF.WALK * E.SPEED * MOVE_SCALE * dt * (away > 6 ? 1.35 : 1);
+    while (step > 1e-6) {
+      const t = J.trail.length ? J.trail[0] : [P.x, P.y], dx = t[0] - e.x, dy = t[1] - e.y, l = Math.hypot(dx, dy);
+      if (l < .3) { if (J.trail.length) { J.trail.shift(); continue; } break; }
+      if (!J.trail.length && l <= 2) break;
+      const s = Math.min(step, l), m = moveBy(e, dx / l * s, dy / l * s); updateFacing(e, dx, dy); moved += m; step -= s; if (m < s * .3) { J.stuck++; break; }
+    }
+    if (moved > 0) J.stuck = 0;
+    if (J.stuck >= 40) { const k = J.trail.find(p => Math.hypot(p[0] - e.x, p[1] - e.y) > .5) || [P.x, P.y]; e.x = k[0]; e.y = k[1]; J.stuck = 0; moved = 1; }
+  }
+  e.speed = moved > 0 ? moved / dt : 0; e.life.doing = 'walk';
+  if ((J.sec += dt) < 1) return; J.sec = 0;
+  if (P.ghost) { say(e, E.LINES.bolt, 3); return bdOffEnd('lost'); }
+  J.far = away > E.LOST ? J.far + 1 : 0; const now = Date.now();
+  const threat = ents.some(m => m.kind === 'mon' && !m.gone && !m.dead && m.hp > 0 && !m.quest && !m.practice && ['hostile', 'territorial'].includes(ecoP(m.type).temper) && Math.hypot(m.x - e.x, m.y - e.y) <= E.NERVE_R);
+  const r = E.tick(J.st, now, threat, J.far);
+  if (r.line) { say(e, r.line, 3); log(`${J.st.name} is frightened (nerve ${J.st.nerve} of ${E.NERVE}). The fee shrinks.`, '#ffb070'); if (PANEL === 'board') renderPanel(true); }
+  if (r.end) { say(e, r.end === 'late' ? E.LINES.late : E.LINES.bolt, 3); bdOffEnd(r.end); }
+}
+
+function bdBankSection() {
+  if (typeof ONW !== 'undefined' && ONW && !ONW.boardOn) return '';   // an online server without boards
+  const n = P.talkTo, town = bdTown(n); if (!town || (bdOnline() ? false : !npcAvail(n))) return '';
+  const E = SF.ESCORT, trips = !bdOnline() && E.TOWNS[town] ? E.offers(town, Date.now()).length : 0, J = bdOnline() ? false : !!BDS.esc;
+  return `<div class="sec">Notice board</div><p class="note">The bank keeps the town's notices${E.TOWNS[town] ? ' and tells of travellers wanting an escort' : ''}.${trips && !J ? ' ' + trips + ' ask for one today.' : ''} ${btn('bdopen', 'Read the board', {})}</p>`;
+}
+function boardsUi() {
+  if (BDS.wrapped) return; BDS.wrapped = true; if (window.__SF) Object.assign(window.__SF, { BDS, bdTown });   // for tests/magery-smoke/boards.js
+  const bankP = PANELS.bank; PANELS.bank = () => { const r = bankP(); if (!r) return r; return [r[0], r[1] + bdBankSection(), ...r.slice(2)]; };
+  PANELS.board = bdPanel;
+  Object.assign(ACT, { bdopen: bdOffOpen, bdpin: bdOffPin, bdrm: d => bdOffRemove(d.id), bdtake: d => bdOffTake(d.o), bdclaim: bdOffClaim, bddrop: bdOffDrop });
 }
 /* ================= MYNOC v2: the first art-directed town (the Minoc of Shardfall) =================
    Mynoc keeps its name, zone id ('mynoc'), shrine, mine, roads, NPC names and saves. v0.55 rebuilds it as a lived-in
@@ -15684,7 +15937,7 @@ function openCorpse(c) {
   if (!lootGuard(c, 2)) return;
   const tok = P.opening = GT + .35; at(.35, () => { if (P.opening !== tok) return; P.opening = 0; if (lootGuard(c, 3, true)) { P.lootOpen = c; openPanel('loot'); sndAt('loot.rummage', c); } });
 }
-function talk(n) { if (lawRefuses(n)) return; if (!P.ghost && n.name) questEvent({ type: 'talk', npc: n.name });   /* Stage 5: a starter errand can send you to speak to someone */ if (advTalk(n)) return; if (n.dev) return say(n, n.nav && n.nav.state === 'moving' ? 'On my way to ' + (n.nav.goal.name || 'somewhere') + '.' : 'Just passing through.'); if (!P.ghost && teachesHere(n)) { P.talkTo = n; return openPanel('trainer'); } if (lifeTalk(n)) return; if (annTalk(n)) return; if (n.role === 'assay' || n.role === 'qsmith') { if (P.ghost) return; P.talkTo = n; return openPanel('guild'); } if (n.role === 'quaywarden') { if (P.ghost) return resurrect(); P.talkTo = n; return openPanel('quest'); } if (n.role === 'healer' || n.role === 'guard') { if (P.ghost) return resurrect(); say(n, n.role === 'guard' ? 'Keep the peace inside the Quay.' : 'Rest easy. Bind at the shrine if you travel.'); return; } P.talkTo = n; openPanel(n.role === 'banker' || n.role === 'campbank' ? 'bank' : n.role === 'trainer' ? 'trainer' : 'shop'); }
+function talk(n) { if (n.escort) { say(n, pick(['Lead on, I will keep close.', 'Mind the road.', 'How far is it?']), 3); return; }   /* UOR-1d */ if (lawRefuses(n)) return; if (!P.ghost && n.name) questEvent({ type: 'talk', npc: n.name });   /* Stage 5: a starter errand can send you to speak to someone */ if (advTalk(n)) return; if (n.dev) return say(n, n.nav && n.nav.state === 'moving' ? 'On my way to ' + (n.nav.goal.name || 'somewhere') + '.' : 'Just passing through.'); if (!P.ghost && teachesHere(n)) { P.talkTo = n; return openPanel('trainer'); } if (lifeTalk(n)) return; if (annTalk(n)) return; if (n.role === 'assay' || n.role === 'qsmith') { if (P.ghost) return; P.talkTo = n; return openPanel('guild'); } if (n.role === 'quaywarden') { if (P.ghost) return resurrect(); P.talkTo = n; return openPanel('quest'); } if (n.role === 'healer' || n.role === 'guard') { if (P.ghost) return resurrect(); say(n, n.role === 'guard' ? 'Keep the peace inside the Quay.' : 'Rest easy. Bind at the shrine if you travel.'); return; } P.talkTo = n; openPanel(n.role === 'banker' || n.role === 'campbank' ? 'bank' : n.role === 'trainer' ? 'trainer' : 'shop'); }
 
 /* ---------- world population ---------- */
 function populate() {
@@ -15736,9 +15989,9 @@ function update(dt) {
     if (!inCombat() && !P.poison) P.hp = Math.min(SF.maxHp(P), P.hp + (P.fed > GT ? 1 : .1) * dt);
     if (P.poison && GT >= P.poison.next) { P.poison.next = GT + SF.POISON_GAP; damagePlayer(SF.POISON[P.poison.tier], null, 'poison'); if (P.poison && --P.poison.ticks <= 0) P.poison = null; }
   }
-  procTick(); lawTick(); advWorldTick(); npcdTick(); ambTick(); navTick(); ecoTick(); const aiT0 = DEV.on ? performance.now() : 0;
+  procTick(); lawTick(); advWorldTick(); npcdTick(); ambTick(); navTick(); ecoTick(); bdTick(dt);   /* UOR-1d: an escorted traveller walks your trail (src/boards-ui.js) */ const aiT0 = DEV.on ? performance.now() : 0;
   for (const e of ents.slice()) {                                    // every actor is driven by its controller; corpses are objects that decay
-    if (e.gone || e === P) continue;
+    if (e.gone || e === P || e.escort) continue;   // an escorted traveller is driven by bdTick, not by a routine
     if (e._paceLeft > 0 && monPaceSkip(e, dt)) continue;   // a creature off screen on its slower pace (MON_PACE)
     if (e.kind === 'corpse') { if (GT > e.expires) { if (e.mine) log('Your body has crumbled to dust, and everything on it is gone.', '#ff6a5a'); rmEnt(e); if (P.task && P.task.corpse === e) { P.task = null; log('The remains crumble away before you finish carving.', '#ffb070'); } if (P.lootOpen === e) { closePanel(); P.lootOpen = null; } } continue; }
     const tick = CONTROL[WS ? simAdopt(e) : SIM.controllerFor(archetypeOf(e))]; if (tick) { const td = tierStep(e, dt); if (td) tick(e, td); }   // simulation tiers A/B/C (src/tiers.js)
@@ -23092,7 +23345,17 @@ if (typeof window !== 'undefined' && window.__GM) Object.assign(window.__GM, { i
    character combat { k: 'ginvite', from, name, guild, abbr, until, msg }, a 'dir' asker combat { k: 'gdir', list }; everyone in view
    sees combat { k: 'gtag', t, g?, ga? } when someone's guild changes, and actor.enter for a player carries g (guild id) and ga (the
    abbreviation, when shown). Members of two guilds at war fight without crime (shared/law.js atWar). No guild chat. Refusals:
-   combat { k: 'refused', what: 'guild', reason }. */
+   combat { k: 'refused', what: 'guild', reason }.
+   Since build vNEXT (UOR-9b notice boards, UOR-1d escort journeys; no version change: older clients ignore the new kinds): every
+   town's bank keeps a notice board. board { op: 'read', at } (at: the banker's id, within reach) answers combat { k: 'board',
+   town, posts: [{ id, title, body, by, left, mine }], msg? }; 'post' { at, title, text } pins one (title cut to 40, text to 240
+   characters and 5 lines, 3 notices an account per board, one a minute) and answers the board again; 'remove' { at, id } takes
+   down your own (a Game Master's removal is the GM API's). Refusals: combat { k: 'refused', what: 'board', reason }. At a bank
+   counter { op: 'escort', at, act: 'take', offer } takes up a traveller's request (the offers of a bank: combat { k: 'board' }
+   carries trips: [{ id, kind, name, to, pay, secs }]); the traveller then appears as an actor.enter kind 'folk' that follows you
+   (id 'esc:...'); combat { k: 'escort', ph: 'taken' | 'claimed' | 'dropped' | 'ended' | 'nerve', ... } tells the journey; act 'claim'
+   at the destination's bank, with the traveller beside you, pays the fee (confirmed after commit; journaled 'escort', a source);
+   act 'drop' sends them away. Refusals: combat { k: 'refused', what: 'counter', reason }. */
 (function (root, factory) {
   const P = factory();
   if (typeof module !== 'undefined' && module.exports) module.exports = P; else root.SF_PROTOCOL = P;
@@ -23110,7 +23373,7 @@ if (typeof window !== 'undefined' && window.__GM) Object.assign(window.__GM, { i
   P.CLOSE = { NORMAL: 1000, GOING_AWAY: 1001, POLICY: 1008, TOO_BIG: 1009, TRY_LATER: 1013,
     UNAUTHORIZED: 4001, FORBIDDEN: 4003, TAKEN_OVER: 4004, PROTOCOL: 4005, RATE_LIMIT: 4008, TOO_MANY: 4009, SESSION_ENDED: 4010 };   // TOO_MANY: too many sockets for the account or the address (MP-01-03)
 
-  P.CLIENT = ['hello', 'ping', 'resync', 'move', 'target', 'war', 'resurrect', 'item', 'counter', 'say', 'door', 'gather', 'cast', 'craft', 'chest', 'lever', 'hotbar', 'fixture', 'gate', 'pet', 'hide', 'ignore', 'trade', 'law', 'thief', 'bard', 'lore', 'track', 'help', 'lock', 'party', 'guild', 'house'];
+  P.CLIENT = ['hello', 'ping', 'resync', 'move', 'target', 'war', 'resurrect', 'item', 'counter', 'say', 'door', 'gather', 'cast', 'craft', 'chest', 'lever', 'hotbar', 'fixture', 'gate', 'pet', 'hide', 'ignore', 'trade', 'law', 'thief', 'bard', 'lore', 'track', 'help', 'lock', 'party', 'guild', 'house', 'board'];
   P.TRADE_OPS = ['open', 'add', 'remove', 'gold', 'accept', 'unaccept', 'cancel'];   // MP-06-02: secure two-party trade (docs/server/TRADE.md)
   P.BARD_OPS = ['play', 'peace', 'entice', 'provoke'];   // MP-05-08c: Musicianship, Peacemaking (an area), Enticement { nid }, Provocation { nid, nid2 }
   P.PET_OPS = ['tame', 'stop', 'follow', 'stay', 'attack', 'release', 'feed', 'vet', 'lore', 'herd'];   // MP-05-07: taming and pet commands; MP-05-07b: feed, vet, lore, herd
@@ -23135,7 +23398,10 @@ if (typeof window !== 'undefined' && window.__GM) Object.assign(window.__GM, { i
   P.HELP_STUCK_HOURS = 6;             // MP-08d: one self-help journey per account this often
   P.HOTBAR_SLOTS = 12;   // MP-05-03b: the page keeps 9 (three pages of three); a little room
   P.CAST_OPS = ['prep', 'release', 'cancel', 'meditate'];   // MP-05-06: prepare a spell, release the held one at a target (nid: yourself, a character or a creature; MP-05-06b: rune, or x and y, for the travel spells), let it go
-  P.COUNTER_OPS = ['open', 'buy', 'sell', 'deposit', 'depositgold', 'depositworn', 'withdraw', 'train', 'quest', 'note', 'cash', 'charter'];   // note / cash (UOR-1a): write a bank note for qty gold out of the bank; cash the note item (backpack or bank) into the bank; charter: found a guild at a bank (MP-08c)
+  P.COUNTER_OPS = ['open', 'buy', 'sell', 'deposit', 'depositgold', 'depositworn', 'withdraw', 'train', 'quest', 'note', 'cash', 'charter', 'escort'];   // note / cash (UOR-1a): write a bank note for qty gold out of the bank; cash the note item (backpack or bank) into the bank; charter: found a guild at a bank (MP-08c)
+  P.BOARD_OPS = ['read', 'post', 'remove'];   // UOR-9b: the notice board at a town's bank (docs/design/BOARDS_AND_ESCORTS.md)
+  P.BOARD_TITLE_MAX = 200; P.BOARD_TEXT_MAX = 1000;   // characters sent; the rules then cut a title to 40 and a notice to 240
+  P.ESCORT_ACTS = ['take', 'claim', 'drop'];   // UOR-1d: counter { op: 'escort', at, act, offer? } at a bank
   P.QUEST_ACTS = ['accept', 'claim', 'more'];   // MP-05-10: counter { op: 'quest', at, quest, act } at the quest's giver
   P.GATHER_OPS = ['start', 'survey', 'stop', 'camp'];   // camp (MP-05-05b): game.js campUse (make camp, light kindling or cut it), no tile
   P.CRAFT_OPS = ['make', 'repair', 'stop'];
@@ -23192,7 +23458,7 @@ if (typeof window !== 'undefined' && window.__GM) Object.assign(window.__GM, { i
       return null;
     },
     counter: p => {
-      if (!onlyKeys(p, ['op', 'at', 'itemDef', 'item', 'slot', 'qty', 'skill', 'upTo', 'quest', 'act', 'name', 'abbr']) || !P.COUNTER_OPS.includes(p.op)) return 'op must be one of ' + P.COUNTER_OPS.join(', ');
+      if (!onlyKeys(p, ['op', 'at', 'itemDef', 'item', 'slot', 'qty', 'skill', 'upTo', 'quest', 'act', 'name', 'abbr', 'offer']) || !P.COUNTER_OPS.includes(p.op)) return 'op must be one of ' + P.COUNTER_OPS.join(', ');
       if (p.op === 'charter' ? !(typeof p.name === 'string' && p.name.length <= 64 && typeof p.abbr === 'string' && p.abbr.length <= 8) : has(p, 'name') || has(p, 'abbr')) return p.op === 'charter' ? 'charter needs name (at most 64) and abbr (at most 8)' : 'name and abbr are for charter';   // MP-08c
       if (!(Number.isSafeInteger(p.at) && p.at > 0)) return 'at must be the keeper id';
       if (has(p, 'itemDef') && !(typeof p.itemDef === 'string' && /^[a-z0-9_]{1,40}$/.test(p.itemDef))) return 'itemDef must be an item kind';
@@ -23201,6 +23467,13 @@ if (typeof window !== 'undefined' && window.__GM) Object.assign(window.__GM, { i
       if (has(p, 'qty') && !(Number.isSafeInteger(p.qty) && p.qty >= 1 && p.qty <= 1e9)) return 'qty must be a whole number from 1';
       if (has(p, 'skill') && !(typeof p.skill === 'string' && /^[a-z]{1,30}$/.test(p.skill))) return 'skill must be a skill name';
       if (has(p, 'upTo') && !(p.op === 'train' && Number.isSafeInteger(p.upTo) && p.upTo >= 1 && p.upTo <= 1000)) return 'upTo must be a skill value in tenths, for train';
+      if (p.op === 'escort') {   // UOR-1d: take { offer } | claim | drop, at a bank
+        if (!P.ESCORT_ACTS.includes(p.act)) return 'escort needs act (' + P.ESCORT_ACTS.join(', ') + ')';
+        if (p.act === 'take' ? !(typeof p.offer === 'string' && /^[a-z]{3,12}\.\d{1,10}\.\d$/.test(p.offer)) : has(p, 'offer')) return p.act === 'take' ? 'take needs offer (a traveller\'s id)' : 'offer is for take';
+        for (const k of ['itemDef', 'item', 'slot', 'qty', 'skill', 'upTo', 'quest', 'name', 'abbr']) if (has(p, k)) return 'escort takes only at, act and offer';
+        return Number.isSafeInteger(p.at) && p.at > 0 ? null : 'at must be the keeper id';
+      }
+      if (has(p, 'offer')) return 'offer is for escort';
       if (p.op === 'quest' ? !(typeof p.quest === 'string' && /^[A-Z][A-Z0-9]{1,7}$/.test(p.quest) && P.QUEST_ACTS.includes(p.act)) : has(p, 'quest') || has(p, 'act')) return p.op === 'quest' ? 'quest needs quest (an id) and act (' + P.QUEST_ACTS.join(', ') + ')' : 'quest and act are for quest';
       const need = { open: [], buy: ['itemDef'], sell: ['item'], deposit: ['item'], depositgold: [], depositworn: ['slot'], withdraw: ['item'], train: ['skill'], quest: ['quest', 'act'], note: ['qty'], cash: ['item'], charter: ['name', 'abbr'] }[p.op];
       for (const k of need) if (!has(p, k)) return p.op + ' needs ' + k;
@@ -23277,6 +23550,16 @@ if (typeof window !== 'undefined' && window.__GM) Object.assign(window.__GM, { i
       if (has(p, 'yes') && typeof p.yes !== 'boolean') return 'yes must be true or false';
       if (has(p, 'g') && !(Number.isSafeInteger(p.g) && p.g > 0)) return 'g must be a guild id';
       if (has(p, 'k') && p.k !== 'war' && p.k !== 'ally') return "k must be 'war' or 'ally'";
+      return null;
+    },
+    board: p => {   // UOR-9b: read { at } | post { at, title, text } | remove { at, id }; at is the banker's id
+      if (!isObj(p) || !onlyKeys(p, ['op', 'at', 'title', 'text', 'id']) || !P.BOARD_OPS.includes(p.op)) return 'op must be one of ' + P.BOARD_OPS.join(', ');
+      if (!(Number.isSafeInteger(p.at) && p.at > 0)) return 'at must be the keeper id';
+      const need = { read: [], post: ['title', 'text'], remove: ['id'] }[p.op];
+      for (const k of ['title', 'text', 'id']) if (need.includes(k) !== has(p, k)) return need.length ? p.op + ' takes ' + need.join(' and ') : p.op + ' takes nothing else';
+      if (has(p, 'title') && !(typeof p.title === 'string' && p.title.length <= P.BOARD_TITLE_MAX)) return 'title must be text of at most ' + P.BOARD_TITLE_MAX;
+      if (has(p, 'text') && !(typeof p.text === 'string' && p.text.length <= P.BOARD_TEXT_MAX)) return 'text must be text of at most ' + P.BOARD_TEXT_MAX;
+      if (has(p, 'id') && !(Number.isSafeInteger(p.id) && p.id > 0)) return 'id must be a notice number';
       return null;
     },
     help: p => {   // MP-08d: page { cat, text, about? }; cancel, status, stuck, stop take nothing else
@@ -23716,7 +23999,7 @@ if (typeof window !== 'undefined' && window.__GM) Object.assign(window.__GM, { i
   };
   return M;
 });
-const SF_RELEASE = {"build":"0.256","protocol":8,"rules":"c1141596c24fc26b1fec54c29ae6c393960d3401ef70f5f757901b9cda00d538"};
+const SF_RELEASE = {"build":"0.256","protocol":8,"rules":"1bec608582e5909470f6f9f71eb4fdbb6aefbd23fd7f0e4eba4f6fe55e13413e"};
 /* ---------- online play (Server Foundation v1): accounts, the online roster and the alpha presence lobby ----------
    The title screen offers Play Offline (the single-player game, saved in this browser, exactly as before) and Play Online.
    Online talks to the Shardfall server on the same origin (server/; docs/server/). It never reads or writes the offline save
@@ -24755,7 +25038,7 @@ function owEnter(L, w) {
   ecoSpecies();   // the wildlife species the server may send (deer, hare, bear) have their art data
   ents.unshift(P); P.sw = SF.newSwing(); P.movedAt = -99; P.drawn = false;
   P.hp = you.hp ?? P.hp; P.ghost = !!you.ghost; P.armed = false; owGhSelf(you);
-  ONW = { L, ignores: owIgnoreList(ch.ignores), nid: you.nid, combat: !!(w.authoritative && w.authoritative.combat), items: !!(w.authoritative && w.authoritative.items), economy: !!(w.authoritative && w.authoritative.economy), magic: !!(w.authoritative && w.authoritative.magic), gather: !!(w.authoritative && w.authoritative.gathering), craft: !!(w.authoritative && w.authoritative.crafting), chests: !!(w.authoritative && w.authoritative.chests), pets: !!(w.authoritative && w.authoritative.pets), stealth: !!(w.authoritative && w.authoritative.stealth), lore: !!(w.authoritative && w.authoritative.lore), track: !!(w.authoritative && w.authoritative.track), locks: !!(w.authoritative && w.authoritative.locks), bard: !!(w.authoritative && w.authoritative.bard), theft: !!(w.authoritative && w.authoritative.theft), trading: !!(w.authoritative && w.authoritative.trade), partyOn: !!(w.authoritative && w.authoritative.party), guildOn: !!(w.authoritative && w.authoritative.guild), guild: null, ginv: null, gdir: null, party: null, pinv: null, pstat: new Map(), trade: null, counter: null, uidOf: new Map(), charId: ch.id, world, ctx: Object.assign(SF_MOVEMENT.ctxFor(SF, P), { ghost: !!you.ghost }), ps: { x: you.x, y: you.y, stam: you.stam, sect: you.sect || 0, t: you.t || 0, lastDrain: you.ld ?? -99, sc: you.sc || 0, sl: you.sl || 0 }, seq: 0, pending: [], batch: [], wasMoving: false,
+  ONW = { L, ignores: owIgnoreList(ch.ignores), nid: you.nid, combat: !!(w.authoritative && w.authoritative.combat), items: !!(w.authoritative && w.authoritative.items), economy: !!(w.authoritative && w.authoritative.economy), magic: !!(w.authoritative && w.authoritative.magic), gather: !!(w.authoritative && w.authoritative.gathering), craft: !!(w.authoritative && w.authoritative.crafting), chests: !!(w.authoritative && w.authoritative.chests), pets: !!(w.authoritative && w.authoritative.pets), stealth: !!(w.authoritative && w.authoritative.stealth), lore: !!(w.authoritative && w.authoritative.lore), track: !!(w.authoritative && w.authoritative.track), locks: !!(w.authoritative && w.authoritative.locks), bard: !!(w.authoritative && w.authoritative.bard), theft: !!(w.authoritative && w.authoritative.theft), trading: !!(w.authoritative && w.authoritative.trade), partyOn: !!(w.authoritative && w.authoritative.party), guildOn: !!(w.authoritative && w.authoritative.guild), boardOn: !!(w.authoritative && w.authoritative.board), guild: null, ginv: null, gdir: null, party: null, pinv: null, pstat: new Map(), trade: null, counter: null, uidOf: new Map(), charId: ch.id, world, ctx: Object.assign(SF_MOVEMENT.ctxFor(SF, P), { ghost: !!you.ghost }), ps: { x: you.x, y: you.y, stam: you.stam, sect: you.sect || 0, t: you.t || 0, lastDrain: you.ld ?? -99, sc: you.sc || 0, sl: you.sl || 0 }, seq: 0, pending: [], batch: [], wasMoving: false,
     remotes: new Map(), hbTick: 0, hbSent: '', corrections: 0, lastErr: 0, acked: you.ack, notice: w.notice, viewRadius: w.world.viewRadius };
   ONW.hbSent = JSON.stringify(P.hotbar.slice(0, ONP.HOTBAR_SLOTS || 12).map(owSlotNorm));   // MP-05-03b: what the server holds now
   hsSetAll(w.houses);   // MP-08h-02: the realm's houses, built from the town kit (src/housing-ui.js)
@@ -24768,6 +25051,7 @@ function owEnter(L, w) {
   if (ONW.gather) log('Mining, lumberjacking, foraging and fishing are kept by the server: select a rock face, tree, reeds or water beside you and press Gather (E). Every miner in the realm works the same veins.', '#b6a68a');
   if (ONW.economy) log('Bankers, shopkeepers and teachers keep their posts: tap one beside you to bank, buy, sell or take a lesson. The server keeps every coin.', '#b6a68a');
   if (ONW.items) dyeBooksUi();   // UOR-1c / UOR-9b: the dye tub and book panels
+  boardsUi();   // UOR-9b / UOR-1d: the notice board and escort panel (a no-op when the offline boot already added them)
   if (ONW.magic) mageryUi();   // the spellbook panel and the Cancel button (src/magic.js); casting goes to the server (owCast)
   if (ONW.magic) log('Magic is live on the server: Spells on the online bar opens your book. The direct hits, Mindburst and the mends work online; the other spells come later.', '#b6a68a');
   if (P.ghost) log('You are a ghost. Walk to a shrine to be restored, or use Return to shrine.', '#ffe08a');
@@ -24830,7 +25114,7 @@ function onlineStep(dt) {
   if (r.moved > 0) { P.movedAt = GT; try { stepSound(r.moved); } catch (e) { } }
   const rt = performance.now() - OW_INTERP_MS; for (const e of W.remotes.values()) { owInterp(e, rt); if ((e.folk || e.guard) && e.lunge) { e.lunge += dt / .2; if (e.lunge >= 1) e.lunge = 0; }   /* MP-04-02f: a townsperson's swing (as npcfight.js) */ if (e.recUntil && GT > e.recUntil) { e.state = 'idle'; e.recUntil = 0; e.impactT = null; } }
   if (P.armed || P.sw) try { SF.swingTick(P.sw, GT, P.stam, wDef(), dexOf(P), maxStamOf(P)); } catch (e) { }   // the server's V1.1 timer (MP-05-02b)
-  if (W.counter && P.talkTo && (PANEL === 'bank' || PANEL === 'shop' || PANEL === 'trainer' || PANEL === 'guild') && dist(P.talkTo, P) > OW_COUNTER_REACH + .5) { closePanel(); W.counter = null; P.talkTo = null; log('You walk away from the counter.'); }
+  if (W.counter && P.talkTo && (PANEL === 'bank' || PANEL === 'shop' || PANEL === 'trainer' || PANEL === 'guild' || PANEL === 'board') && dist(P.talkTo, P) > OW_COUNTER_REACH + .5) { closePanel(); W.counter = null; P.talkTo = null; log('You walk away from the counter.'); }
   if (W.magic) gateTick();   // MP-05-06b: the realm's Rune Gates (src/magic.js GATES): expiry, and the 'Step through?' prompt in a mouth
   if (FIELDS.length) owFieldsExpire();   // MP-05-06b: walls fall on their own clock (the server drops them at the same moment)
   if (P.ghost && Math.floor(GT * 2) !== Math.floor((GT - dt) * 2)) { const n = owNearShrine(); if (n !== W.nearShrine) { W.nearShrine = n; owBar(); } }
@@ -24955,7 +25239,7 @@ function owGuardTalk(e) {
 /* MP-04-02b: a tap on a townsperson within reach: a word for you, from the game's own lines (townlife.js lifeTalk) by what they are
    doing; asleep, Zzz; sheltering, the warning. It changes nothing and only your page shows it. */
 function owFolkTalk(e) {
-  if (P.ghost) return; if (dist(e, P) > 2.5) { log('Walk up to ' + String(e.name).split(',')[0] + ' to talk.'); return; }
+  if (P.ghost) return; if (/^esc:/.test(e.actorId || '')) { say(e, pick(['Lead on, I will keep close.', 'Mind the road.', 'How far is it?']), 3); return; }   // UOR-1d: an escorted traveller if (dist(e, P) > 2.5) { log('Walk up to ' + String(e.name).split(',')[0] + ' to talk.'); return; }
   const L = e.life, act = L.goal && L.goal.act, first = (P.name || 'friend').split(' ')[0];
   if (act === 'sleep' && L.doing === 'sleep') { say(e, 'Zzz…'); log(String(e.name).split(',')[0] + ' is asleep.', '#b6a68a'); return; }
   if (act === 'shelter') { say(e, pick(LIFE_LINES.shelter)); return; }
@@ -25069,6 +25353,7 @@ function owCombat(p) {
   if (p.k === 'coat') return owCoatNews(p);
   if (p.k === 'party' || p.k === 'pinvite' || p.k === 'pstat') return owPartyNews(p);   // MP-08b
   if (p.k === 'guild' || p.k === 'ginvite' || p.k === 'gdir' || p.k === 'gtag') return owGuildNews(p, t);   // MP-08c
+  if (p.k === 'board' || p.k === 'escort') return owBoardNews(p);   // UOR-9b / UOR-1d
   if (p.k === 'help') return owHelpNews(p);   // MP-08d: your help page and the journey to town
   if (p.k === 'ignore') { ONW.ignores = owIgnoreList(p.list); if (p.msg) log(p.msg, '#9fd0ff'); if (PANEL === 'menu') renderPanel(true); return; }   // MP-08a
   if (p.k === 'meditate' || p.k === 'learned') return owMedNews(p);   // MP-05-06b: your trance, a scroll learned
@@ -25662,6 +25947,29 @@ function owGuildAct(a, d) {
   if (a === 'ganswer') { send({ op: 'answer', g: gid, k, yes: d.y === '1' }); return; }
   if (a === 'gwithdraw') { send({ op: 'withdraw', g: gid, k }); return; }
   if (a === 'gend') { send({ op: 'end', g: gid, k }); return; }
+}
+
+/* UOR-9b / UOR-1d (server/src/world/boards.ts, escort.ts, docs/server/BOARDS.md): the notice board at a bank and the escort journeys.
+   The page asks (board { op, at }) and draws the server's answer, combat { k: 'board', town, posts, trips, rest, esc }; a journey is
+   taken, paid and dropped at the bank (counter { op: 'escort', at, act }). The traveller is an ordinary townsperson body that follows
+   you (owFolkEnter), and the server holds every notice, every fee and every ounce of nerve. */
+const OW_BOARD_ACTS = new Set(['bdopen', 'bdpin', 'bdrm', 'bdtake', 'bdclaim', 'bddrop']);
+function owBoardNews(p) {
+  const W = ONW; if (!W) return;
+  if (p.k === 'escort') { if (p.msg) log(p.msg, p.ph === 'nerve' ? '#ffb070' : '#ffe08a'); if (PANEL === 'board' && BDS.at) owSend('board', { op: 'read', at: BDS.at }); return; }
+  if (!p.town || !Array.isArray(p.posts)) return; BDS.v = p; if (p.msg) log(p.msg, '#ffe08a');
+  if (PANEL === 'board') { if (p.msg && /pinned/.test(p.msg)) BDS.comp = { title: '', text: '' }; renderPanel(true); } else openPanel('board');
+}
+function owBoardAct(a, d) {
+  if (P.ghost) return log('Ghosts cannot use the board.', '#ffb070');
+  const c = P.talkTo && P.talkTo.nid && SF.BOARD.townOf({ role: P.talkTo.role, town: P.talkTo.town, name: P.talkTo.name }) ? P.talkTo : null;
+  if (a === 'bdopen') { if (!c) return log('Speak to a banker to read the board.', '#ffb070'); BDS.at = c.nid; return owSend('board', { op: 'read', at: c.nid }); }
+  const at = BDS.at; if (!at || !P.talkTo || P.talkTo.nid !== at) return log('Speak to a banker to use the board.', '#ffb070');
+  if (a === 'bdpin') { const v = bdVals(); return owSend('board', { op: 'post', at, title: v.title.slice(0, 200), text: v.text.slice(0, 1000) }); }
+  if (a === 'bdrm') return owSend('board', { op: 'remove', at, id: +d.id });
+  if (a === 'bdtake') return owSend('counter', { op: 'escort', at, act: 'take', offer: String(d.o) });
+  if (a === 'bdclaim') return owSend('counter', { op: 'escort', at, act: 'claim' });
+  if (a === 'bddrop') return owSend('counter', { op: 'escort', at, act: 'drop' });
 }
 
 /* MP-08a (server/src/world/ignore.ts): ignoring another player's speech. The list is the server's (welcome character.ignores,
@@ -26507,6 +26815,7 @@ document.addEventListener('click', e => {
   if (fb && ONW.magic && ((fb.dataset.a === 'abil' && fb.dataset.id === 'meditate') || (fb.dataset.a === 'skuse' && fb.dataset.k === 'meditation'))) { e.preventDefault(); e.stopImmediatePropagation(); try { if (fb.dataset.a === 'skuse') closePanel(); owMeditate(); } catch (x) { console.error(x); } return; }   // MP-05-06b: active meditation
   if (fb && ONW.magic && ONW.items && fb.dataset.a === 'mlearn') { e.preventDefault(); e.stopImmediatePropagation(); try { owLearn(fb.dataset.s); } catch (x) { console.error(x); } return; }   // MP-05-06b: a scroll into the book
   if (fb && ONW.magic && OW_MAGIC_ACTS.has(fb.dataset.a)) return;   // MP-05-06: the book's tabs and details draw; Cast, Read and Cancel reach the server through castSlot / cancelCast
+  if (fb && ONW.boardOn && OW_BOARD_ACTS.has(fb.dataset.a)) { e.preventDefault(); e.stopImmediatePropagation(); try { owBoardAct(fb.dataset.a, fb.dataset); } catch (x) { console.error(x); } return; }   // UOR-9b / UOR-1d
   if (fb && ONW.guildOn && OW_GUILD_ACTS.has(fb.dataset.a)) { e.preventDefault(); e.stopImmediatePropagation(); try { owGuildAct(fb.dataset.a, fb.dataset); } catch (x) { console.error(x); } return; }   // MP-08c
   if (fb && ONW.partyOn && OW_PARTY_ACTS.has(fb.dataset.a)) { e.preventDefault(); e.stopImmediatePropagation(); try { owPartyAct(fb.dataset.a, fb.dataset); } catch (x) { console.error(x); } return; }   // MP-08b
   if (fb && OW_HELP_ACTS.has(fb.dataset.a)) { e.preventDefault(); e.stopImmediatePropagation(); try { owHelpAct(fb.dataset.a, fb.dataset); } catch (x) { console.error(x); } return; }   // MP-08d: the help menu
