@@ -47,15 +47,18 @@ def analyse(path):
 
 
 def music(root):
-    sdir = os.path.join(root, '..', 'music', 'v1.0.0')
-    with open(os.path.join(sdir, 'soundtrack.json'), encoding='utf-8') as f:
-        st = json.load(f)
     out = {}
-    for t in st['tracks']:
-        web = 'assets/audio/web/music/%s.m4a' % t['id']
-        if not os.path.isfile(os.path.join(root, 'web', 'music', t['id'] + '.m4a')):
-            raise SystemExit(f'missing {web}: run tools/encode_web_audio.sh')
-        out[t['id']] = {'title': t['title'], 'web': web, 'mp3': 'assets/music/v1.0.0/' + t['mp3'], 'loopEnd': t['loop_end_seconds']}
+    for ver in ('v1.0.0', 'v1.1.0'):
+        sdir = os.path.join(root, '..', 'music', ver)
+        if not os.path.isfile(os.path.join(sdir, 'soundtrack.json')):
+            continue
+        with open(os.path.join(sdir, 'soundtrack.json'), encoding='utf-8') as f:
+            st = json.load(f)
+        for t in st['tracks']:
+            web = 'assets/audio/web/music/%s.m4a' % t['id']
+            if not os.path.isfile(os.path.join(root, 'web', 'music', t['id'] + '.m4a')):
+                raise SystemExit(f'missing {web}: run tools/encode_web_audio.sh')
+            out[t['id']] = {'title': t['title'], 'web': web, 'mp3': 'assets/music/%s/%s' % (ver, t['mp3']), 'loopEnd': t['loop_end_seconds']}
     return out
 
 
