@@ -498,6 +498,17 @@ SF.PRICES = { pine: 3, ore: 4, ironbar: 16, ironshard: 1, hide: 4, sinew: 2, str
   hatchet: 20, pickaxe: 24, knife: 8, rod: 12, tongs: 15, sewkit: 6, dagger: 30, sword: 70, hammer: 75, glaive: 110, shortbow: 60, crossbow: 95, heavycrossbow: 140, battleaxe: 85, mace: 60, waraxe: 75, kryss: 70, spear: 65, buckler: 40,
   clothvest: 30, leather: 90, chain: 220, plate: 420, lockpick: 4, trapkit: 20, repairkit: 30, lute: 40, venom: 22, bellshard: 45, silk: 6 };
 Object.assign(SF.PRICES, SF.PRICES_NEW); delete SF.PRICES_NEW;
+/* MP-08h-02, player housing (docs/design/HOUSING.md): a deed for every plan that can be placed now, and the architect's surveyor's rod,
+   from the housing rules (shared/housing.js SF_HOUSING: the plans and prices live there and nowhere else). The browser game calls this
+   when shared/housing.js loads (after this file); the server's rules adapter calls it after loading the rules. A deed is an item like
+   any other (traded, stolen, looted, banked), sold by an architect online only (`online`), never bought back by a shop (`deed`: the
+   architect's buy-back is MP-08h-06). */
+SF.addDeeds = HS => {
+  if (!HS || !HS.PLANS || SF.ITEMS[HS.SURVEY_ROD]) return;
+  for (const pid of Object.keys(HS.PLANS)) { const p = HS.PLANS[pid]; if (p.later) continue; const id = HS.deedId(pid);
+    SF.ITEMS[id] = { id, n: 'Deed: ' + p.n.toLowerCase(), kg: .1, cat: 'scroll', icon: 'tmap', deed: pid, online: true, trade: true }; SF.PRICES[id] = p.price; }
+  SF.ITEMS[HS.SURVEY_ROD] = { id: HS.SURVEY_ROD, n: 'Surveyor\'s rod', kg: 1, cat: 'tool', icon: 'rod', survey: true, trade: true }; SF.PRICES[HS.SURVEY_ROD] = HS.SURVEY_PRICE;
+};
 
 let UID = 1;
 SF.setUidBase = n => { UID = Math.max(UID, n); };

@@ -33,6 +33,7 @@ function load(srcDir) {
   }
   delete ctx.module;
   const SF = ctx.SF;
+  if (SF && typeof SF.addDeeds === 'function') SF.addDeeds(require('./housing.js'));   // MP-08h-02: the house deeds and the surveyor's rod (in the browser shared/housing.js calls it)
   if (!SF || !SF.CREATION || !SF.EQ || !SF.SK || !SF.STATS || !SF.MAGERY) throw new Error('game rules did not load');
   const api = makeApi(SF);
   if (!srcDir) cached = api;

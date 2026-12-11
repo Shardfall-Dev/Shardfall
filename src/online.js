@@ -366,7 +366,7 @@ function onWorldSource() {
 const ON_FOLK_WANDER = { wander: 1, stroll: 1 };
 const ON_FOLK_ABL_WORK = { dock: 1, tend: 1, serve: 1 };   // MP-04-02g: Abeerdoom's work at a place moves on between spots of it (abeerdoom-life.js ablDo, L.sn)
 function onTownsfolkSource() {
-  const keeper = e => !!(MERCHANT_ROLES[e.role] || SHOPS[e.role] || onTeacher(e.role) || onGiver(e.role));
+  const keeper = e => !!(MERCHANT_ROLES[e.role] || onShop(e.role) || onTeacher(e.role) || onGiver(e.role));
   const list = LIFE.npcs.filter(e => e.life && Array.isArray(e.life.sched) && e.actorId && !e.gone && !e.adv && !e.dev && !keeper(e) &&
     e.role !== 'guard' && e.life.prof !== 'guard' && e.life.prof !== 'trader' && !e.life.escort && !e.life.fixed && e.life.shift === undefined);
   const saved = LIFE.npcs.map(o => [o, o.life && o.life.goal, o.life && o.life.sn, o.life && o.life.wn, o.id]), gt0 = GT;
@@ -627,17 +627,22 @@ const onTeacher = r => !!(SF.SK.TRAINERS[r] && !SHOPS[r] && !MERCHANT_ROLES[r] &
 /* MP-05-10b: the Quay's guild officers who only give work (game.js GUILDS without a town: Dena the assaymaster, Mara the quay smith)
    keep a 'quest' post: their counter is the guild panel */
 const onGiver = r => GUILDS.some(G => !G.town && !G.later && G.npc === r);
+/* MP-08h-02 (player housing): the architect (Mynoc's master builder, Oswin Marl) keeps a counter online only, selling the surveyor's
+   rod off the living market's shelf and, outside it, a deed for every plan that can be placed now at the plan's price (src/rules.js
+   SF.addDeeds; the server adds the deeds, server/src/world/economy.ts deedStock); offline he stays a townsperson with no shop */
+const ON_SHOP_ONLINE = { architect: () => [SF_HOUSING.SURVEY_ROD] };
+const onShop = r => !!(SHOPS[r] || ON_SHOP_ONLINE[r]);
 function onEconomySource() {
   const posts = [], seen = new Set();
   for (const e of ents) {
-    if (e.kind !== 'npc' || !(MERCHANT_ROLES[e.role] || SHOPS[e.role] || onTeacher(e.role) || onGiver(e.role)) || e.role === 'trader' || e.adv || e.dev) continue;
+    if (e.kind !== 'npc' || !(MERCHANT_ROLES[e.role] || onShop(e.role) || onTeacher(e.role) || onGiver(e.role)) || e.role === 'trader' || e.adv || e.dev) continue;
     const h = (e.life && e.life.work) || e.home || e; const x = Math.round(h.x * 100) / 100, y = Math.round(h.y * 100) / 100;
     if (!(x >= 0 && y >= 0 && x < W && y < H)) continue;
     const key = e.role + '|' + e.name; if (seen.has(key)) continue; seen.add(key);
-    posts.push({ key, role: e.role, kind: MERCHANT_ROLES[e.role] ? 'bank' : SHOPS[e.role] ? 'shop' : onTeacher(e.role) ? 'trainer' : 'quest', name: e.name, x, y, town: e.town || null });
+    posts.push({ key, role: e.role, kind: MERCHANT_ROLES[e.role] ? 'bank' : onShop(e.role) ? 'shop' : onTeacher(e.role) ? 'trainer' : 'quest', name: e.name, x, y, town: e.town || null });
   }
   posts.sort((a, b) => a.key < b.key ? -1 : a.key > b.key ? 1 : 0);
-  const shops = {}; for (const r of Object.keys(SHOPS).sort()) shops[r] = SHOPS[r].filter(id => SF.ITEMS[id] && SF.PRICES[id] !== undefined);
+  const shops = {}; for (const r of [...Object.keys(SHOPS), ...Object.keys(ON_SHOP_ONLINE)].sort()) shops[r] = (SHOPS[r] || ON_SHOP_ONLINE[r]()).filter(id => SF.ITEMS[id] && SF.PRICES[id] !== undefined);
   const prices = {}; for (const id of Object.keys(SF.PRICES).sort()) if (SF.ITEMS[id] && Number.isFinite(SF.PRICES[id])) prices[id] = SF.PRICES[id];
   const trainers = {}; for (const r of [...new Set(posts.map(p => p.role))].sort()) if (SF.SK.TRAINERS[r]) trainers[r] = SF.SK.TRAINERS[r].slice();
   return { posts, shops, prices, trainers, train: { cap: SF.SK.TRAIN_CAP, price: SF.SK.TRAIN_PRICE }, reach: 4 };
@@ -977,6 +982,7 @@ function owEnter(L, w) {
   ONW = { L, ignores: owIgnoreList(ch.ignores), nid: you.nid, combat: !!(w.authoritative && w.authoritative.combat), items: !!(w.authoritative && w.authoritative.items), economy: !!(w.authoritative && w.authoritative.economy), magic: !!(w.authoritative && w.authoritative.magic), gather: !!(w.authoritative && w.authoritative.gathering), craft: !!(w.authoritative && w.authoritative.crafting), chests: !!(w.authoritative && w.authoritative.chests), pets: !!(w.authoritative && w.authoritative.pets), stealth: !!(w.authoritative && w.authoritative.stealth), lore: !!(w.authoritative && w.authoritative.lore), bard: !!(w.authoritative && w.authoritative.bard), theft: !!(w.authoritative && w.authoritative.theft), trading: !!(w.authoritative && w.authoritative.trade), trade: null, counter: null, uidOf: new Map(), charId: ch.id, world, ctx: Object.assign(SF_MOVEMENT.ctxFor(SF, P), { ghost: !!you.ghost }), ps: { x: you.x, y: you.y, stam: you.stam, sect: you.sect || 0, t: you.t || 0, lastDrain: you.ld ?? -99, sc: you.sc || 0, sl: you.sl || 0 }, seq: 0, pending: [], batch: [], wasMoving: false,
     remotes: new Map(), hbTick: 0, hbSent: '', corrections: 0, lastErr: 0, acked: you.ack, notice: w.notice, viewRadius: w.world.viewRadius };
   ONW.hbSent = JSON.stringify(P.hotbar.slice(0, ONP.HOTBAR_SLOTS || 12).map(owSlotNorm));   // MP-05-03b: what the server holds now
+  hsSetAll(w.houses);   // MP-08h-02: the realm's houses, built from the town kit (src/housing-ui.js)
   $('#cc').hidden = true; document.body.classList.add('online'); owBar(); STEPPER.reset(); try { SFXA.inWorld(); } catch (e) { }
   log(w.authoritative && w.authoritative.economy ? 'Welcome to Anniabreen, online. The server decides where everyone walks, what the wildlife does, every blow, every item and every coin. ' + (w.authoritative.crafting ? 'Trading between players is not online yet.' : 'Trading between players and crafting are not online yet.') : w.authoritative && w.authoritative.items ? 'Welcome to Anniabreen, online. The server decides where everyone walks, what the wildlife does, every blow and every item. Banks, shops and trading are not online yet.' : w.authoritative && w.authoritative.combat ? 'Welcome to Anniabreen, online. The server decides where everyone walks, what the wildlife does and every blow. Items, loot and trading are not online yet.' : w.authoritative && w.authoritative.creatures ? 'Welcome to Anniabreen, online. The server decides where everyone walks and what the wildlife does. Combat, items and trading are not online yet: creatures may stalk you, but cannot attack.' : 'Welcome to Anniabreen, online. Walking is decided by the server; creatures, combat, items and trading are not online yet.', '#ffe08a');
   log(ONW.combat ? 'Left stick or WASD moves; Sprint runs. Tap a creature, then Attack (or Space). Leave from the online bar.' : 'Left stick or WASD moves; Sprint runs. Leave from the online bar.', '#b6a68a');
@@ -1004,13 +1010,14 @@ function owResume(w) {   // a reconnect: the server's position replaces the pred
   owFixtures(w.fixtures);   // MP-05-09d: and which fixtures stand used
   owGates(w.gates);   // MP-05-06b: and the Rune Gates open in the realm
   owFields(W.world, w.fields);   // MP-05-06b: and the fields standing in it
+  hsSetAll(w.houses);   // MP-08h-02: and the houses standing now
   owBar();
 }
 function owResync(w) {   // a resync on the same connection (SF-QA-022): the server's live self replaces ours; the live inventory ('inv') and every actor in view (actor.enter) follow
   const W = ONW; for (const e of W.remotes.values()) { if (e.chestKey !== undefined) owChestShut(e); rmEnt(e); } W.remotes.clear(); W.creatures = 0;
   if (P.lootOpen || P.talkTo) { closePanel(); P.lootOpen = null; P.talkTo = null; W.counter = null; } if (P.sel && P.sel !== P) P.sel = null;
   if (Array.isArray(w.doors)) owDoors(W.world, w.doors);
-  owTiles(W.world, w.tiles); owFixtures(w.fixtures); owGates(w.gates); owFields(W.world, w.fields);
+  owTiles(W.world, w.tiles); owFixtures(w.fixtures); owGates(w.gates); owFields(W.world, w.fields); hsSetAll(w.houses);
   const y = w.you; W.acked = y.ack; W.pending = W.pending.filter(i => i.s > y.ack);   // intents the server has not applied yet are replayed on its position
   const ps = { x: y.x, y: y.y, stam: y.stam, sect: y.sect || 0, t: y.t || 0, lastDrain: y.ld ?? -99, sc: y.sc || 0 };
   for (const i of W.pending) SF_MOVEMENT.step(W.world, ps, { x: i.x, y: i.y, want: i.w, sprint: i.r }, W.ctx, SF_COLLISION);
@@ -1235,6 +1242,8 @@ function owCombat(p) {
   if (p.k === 'bard' || p.k === 'song') { owSongNews(p); return; }   // MP-05-08c
   if (p.k === 'theft') { owTheftNews(p, me); return; }   // MP-05-08b
   if (p.k === 'shout') { if (t && typeof p.say === 'string' && p.say) try { say(t, p.say); } catch (e) { } return; }   // MP-05-08b: a creature that caught a thief
+  if (p.k === 'house') { hsNews(p); return; }   // MP-08h-02: houses placed and taken down, the survey's answer
+  if (p.k === 'refused' && p.what === 'house') hsRefused();
   if (p.k === 'refused') { if (p.what === 'gather' || p.what === 'craft' || p.what === 'chest' || p.what === 'hide' || p.what === 'thief' || (p.what === 'item' && P.task && P.task.kind === 'owappraise')) P.task = null; log(p.reason || 'Not now.', '#ffb070'); return; }
   if (p.k === 'gate') { owGateOpen(p); return; }   // MP-05-06b: a Rune Gate opened in the realm
   if (p.k === 'quest') { owQuest(p); return; }   // MP-05-10: the optional quests
@@ -2380,7 +2389,7 @@ function owCraft(p) {
   if (PANEL === 'craft') renderPanel();
 }
 const owNearShrine = () => SHRINES.some(z => Math.hypot(z.x + .5 - P.x, z.y + .5 - P.y) <= 2.5);   // the server's reach (world.ts COMBAT.shrineReach)
-function owTap(sx, sy) { if (AIM && (AIM.kind === 'flask' || AIM.kind === 'blink' || AIM.kind === 'herd')) { const w = screenToWorld(sx, sy); if (Math.hypot(w.x - P.x, w.y - P.y) > AIM.range) { log('Out of range.', '#ffb070'); return true; } AIM.fn({ x: w.x, y: w.y }); return true; }   /* MP-05-03b: a flask takes the tap */ const w = screenToWorld(sx, sy), hits = hitEnts(w.wx, w.wy).filter(e => e.kind === 'mon' || e.kind === 'pet' || e.kind === 'remote' || (e.kind === 'corpse' && e.online) || (e.kind === 'npc' && (e.keeper || e.folk || e.guard))); if (P.held && ONW.magic) return owHeldTap(hits, w); /* MP-05-06: a held spell takes the tap */ if (!hits.length) { const dr = doorAtScreen(w.wx, w.wy); if (dr) { if (doorDist(dr) <= 2.2) return owUseDoor(dr); log('Walk up to the door.'); return true; } return ONW.gather ? owTapNode(w) : false; } P.sel = hits[0]; if (hits[0].kind === 'corpse') { if (ONW.items) owOpenRemains(hits[0]); return true; } if (hits[0].kind === 'npc') { P.sel.nameUntil = GT + 3; if (hits[0].guard) owGuardTalk(hits[0]); else if (hits[0].folk) owFolkTalk(hits[0]); else owOpenCounter(hits[0]); return true; } P.sel.nameUntil = GT + 3; return true; }
+function owTap(sx, sy) { if (HSU.on && hsTap(sx, sy)) return true;   /* MP-08h-02: surveying, a tap moves the house's ghost */ if (AIM && (AIM.kind === 'flask' || AIM.kind === 'blink' || AIM.kind === 'herd')) { const w = screenToWorld(sx, sy); if (Math.hypot(w.x - P.x, w.y - P.y) > AIM.range) { log('Out of range.', '#ffb070'); return true; } AIM.fn({ x: w.x, y: w.y }); return true; }   /* MP-05-03b: a flask takes the tap */ const w = screenToWorld(sx, sy), hits = hitEnts(w.wx, w.wy).filter(e => e.kind === 'mon' || e.kind === 'pet' || e.kind === 'remote' || (e.kind === 'corpse' && e.online) || (e.kind === 'npc' && (e.keeper || e.folk || e.guard))); if (P.held && ONW.magic) return owHeldTap(hits, w); /* MP-05-06: a held spell takes the tap */ if (!hits.length) { const dr = doorAtScreen(w.wx, w.wy); if (dr) { if (doorDist(dr) <= 2.2) return owUseDoor(dr); log('Walk up to the door.'); return true; } return ONW.gather ? owTapNode(w) : false; } P.sel = hits[0]; if (hits[0].kind === 'corpse') { if (ONW.items) owOpenRemains(hits[0]); return true; } if (hits[0].kind === 'npc') { P.sel.nameUntil = GT + 3; if (hits[0].guard) owGuardTalk(hits[0]); else if (hits[0].folk) owFolkTalk(hits[0]); else owOpenCounter(hits[0]); return true; } P.sel.nameUntil = GT + 3; return true; }
 function drawRemote(g, e, x, y) {
   const mv = e.speed > .3, k = mv ? 'Walk' : 'Idle', im = e.ghost ? animSheet(k, true) : tinted(animSheet(k), e.look, k);
   if (!im) { drawScout(g, e, x, y, e.look); return true; }

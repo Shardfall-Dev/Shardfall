@@ -26,6 +26,7 @@
    everything nobody is near, and server/src/world/living.ts saves and restores the world's own state.
    Nothing a client sends sets a position, a speed or a stamina value. Combat, NPCs, items and the rest are not simulated here
    yet; they will arrive as further systems in this loop, one at a time. */
+import crypto = require('node:crypto');
 import P = require('../../../shared/protocol');
 import COL = require('../../../shared/collision');
 import MV = require('../../../shared/movement');
@@ -40,7 +41,7 @@ import { playerSwing, creatureBlow, weaponOf, swingDelay, dexOf, secondaryOnCrea
 import { ITEMS, stamp, allItems, findSid, inventoryOf, publicItem, rollLoot, wornOf, wear, type Remains } from './items';
 import { Purses, PURSES } from './purses';   // D-03
 import { Market } from './market';   // MP-04-01
-import { buy, sell, sellPrice, deposit, depositGold, depositWorn, withdraw, stockOf, offersFor, lessonsFor, train, type EconomyData, type Post, type Keeper, type Result } from './economy';
+import { buy, buyDeed, isDeedBuy, sell, sellPrice, deposit, depositGold, depositWorn, withdraw, stockOf, offersFor, lessonsFor, train, type EconomyData, type Post, type Keeper, type Result } from './economy';
 import { GROUND, goldOf, goldIn, itemMoves, type Ledger, type ItemMove, type Category } from './ledger';
 import { COAT, refuseCoat, coat, bladeVenom, type CoatTask } from './venom';
 import { GATHER, Nodes, spotAt, reachOf, refuseStart, refuseSurvey, resolve, survey, type ResourceData, type Spot, type Outcome } from './gather';
@@ -60,6 +61,8 @@ import { CONJURE, CONJURE_EFFECTS, typeOf as conjType, speciesOf as conjSpecies,
 import { CONTAINERS, CONTAINER_EFFECTS, chestAt, chestSpell, unsealed, runeBurst } from './containers';   // MP-05-06b, the containers group
 import { FIELDS, FIELD_EFFECTS, fieldPlan, solidList, segAt, fieldPayload, touch, solidKind, type Field } from './fields';   // MP-05-06b, the fields group
 import type { Ignored } from './ignore';   // MP-08a
+import HS = require('../../../shared/housing');   // MP-08h-02, player housing
+import { HOUSING, applyHouses, footDistance, houseFromRow, type House, type HouseStore, type HousingMask } from './housing';
 import { questBook, accept as questAccept, claim as questClaim, more as questMore, questEvent, questsAt, givesAt, drillOn, isAnvil, pickLoan, tongsLoan, cleanQuests, questsOf, type QuestBook, type QEvent, type QResult, type Moved } from './quests';   // MP-05-10
 import { safeRest, type Rest } from './logout';   // D-05: leaving the world as in the old days
 import { CAMPING, carveBlade, NO_BLADE, rollSkin, carvable, nearTree, fireSpot, ownFire, type CampFire } from './camping';   // MP-05-04b / MP-05-05b
@@ -109,6 +112,9 @@ export interface Actor {
   pick?: PickTask | null;
   /* MP-05-03b: the hotbar the page last sent (hotbar { slots }); written with the position save, given back in the welcome */
   hotbar?: ({ k: string; id: string } | null)[];
+  /* MP-08h-02: when war mode last ended (houses are placed in peace), and how many houses the account owns in other realms (read at
+     the hello; undefined until then, and placing waits for it) */
+  peaceAt?: number; houseAway?: number;
   /* MP-08a: the characters whose speech this one does not hear (server/src/world/ignore.ts); written with the position save */
   ignores?: Ignored[];
   /* MP-05-07: the character's pets as saved (server/src/world/pets.ts PetRow), refreshed from the live ones (petRows) */
@@ -251,6 +257,11 @@ export class World {
   pairBlock: (a: Actor, b: Actor) => string | null = () => null;
   /* MP-06-02: open trades, by id and by each trader's character id */
   readonly trades = new Map<number, PlayerTrade>();
+  /* MP-08h-02, player housing (housing.ts, docs/server/HOUSING.md): the houses standing in each realm by id, the housing mask and the
+     houses table. Housing is on only with all three (a living world with a database): a house must be written with the deed. */
+  readonly houses = new Map<string, Map<string, House>>();
+  housingMask: HousingMask | null = null;
+  houseStore: HouseStore | null = null;
   private tradeBy = new Map<string, PlayerTrade>();
   private tradeSeq = 0;
   private tradeCds = new Map<string, number>();
@@ -327,7 +338,7 @@ export class World {
   private devCds = new Map<string, { search: number; untrap: number }>();   // MP-05-09c: Detecting Hidden and Remove Trap cooldowns by character (a reconnect keeps them)   // realm + door → world time before which it cannot be used again (game.js d.cd)
   private sink: Sink = () => {};
   readonly viewRadius: number;
-  stats = { errors: 0, lastTickAt: 0, ticks: 0, overruns: 0, lastStepMs: 0, maxStepMs: 0, totalStepMs: 0, inputsApplied: 0, inputsDropped: 0, stairs: 0, doors: 0, doorsRefused: 0, travels: 0, gatesOpened: 0, gateSteps: 0, fieldsRaised: 0, fieldsDispelled: 0, inputsLate: 0, actors: 0, creatures: 0, creaturesActive: 0, creatureMs: 0, townsfolk: 0, guards: 0, guardKills: 0, entersDeferred: 0,
+  stats = { houses: 0, housesPlaced: 0, housesRefused: 0, errors: 0, lastTickAt: 0, ticks: 0, overruns: 0, lastStepMs: 0, maxStepMs: 0, totalStepMs: 0, inputsApplied: 0, inputsDropped: 0, stairs: 0, doors: 0, doorsRefused: 0, travels: 0, gatesOpened: 0, gateSteps: 0, fieldsRaised: 0, fieldsDispelled: 0, inputsLate: 0, actors: 0, creatures: 0, creaturesActive: 0, creatureMs: 0, townsfolk: 0, guards: 0, guardKills: 0, entersDeferred: 0,
     groundUnsaved: 0, groundDecayed: 0, groundDecayedItems: 0, groundDecayedGold: 0, commandsUndone: 0, undoFailed: 0, strokes: 0, nodesRefilled: 0, crafts: 0, repairs: 0, picks: 0, searches: 0, creaturesFound: 0, creaturesUnveiled: 0, veils: 0, unveiled: 0, hideTries: 0, loreUses: 0, begged: 0, meditations: 0, hidden: 0, revealed: 0, peopleFound: 0, trapsFound: 0, trapsDisarmed: 0, chestsOpened: 0, mapsDropped: 0, mapsDecoded: 0, treasuresDug: 0, trapsSprung: 0, mimicsWoken: 0, levers: 0, fixturesUsed: 0, fixturesBack: 0, fixturesWoke: 0, summoned: 0, floods: 0, floodBurns: 0, tamed: 0, petsDied: 0, petPvp: 0, petsFed: 0, petsWild: 0, vetTreated: 0, lores: 0, herded: 0, conjured: 0, banished: 0, conjuredFaded: 0, drillsRisen: 0, drillsGone: 0, carved: 0, kindling: 0, firesLit: 0, campsMade: 0, campsCleared: 0, creatureBites: 0, creatureKills: 0, tradesOpened: 0, tradesDone: 0, songs: 0, calmed: 0, enticed: 0, provoked: 0, snoops: 0, snoopsFailed: 0, steals: 0, stolen: 0, stolenFromPeople: 0, thievesCaught: 0 };
 
   constructor(public terrain: Terrain | null, opts: { viewRadius?: number; creatures?: CreatureOpts | null; combat?: CombatOpts | null; economy?: EconomyData | null; resources?: ResourceData | null; townsfolk?: TownsfolkData | null } = {}) {
@@ -669,6 +680,7 @@ export class World {
   setWar(characterId: string, on: boolean): string | null {
     const a = this.actors.get(characterId); if (!a || !a.ch) return 'Combat is not available.';
     if (on && a.ghost) return 'You cannot fight now.';
+    if (a.war && !on) a.peaceAt = this.now;   // MP-08h-02: a house is placed only after a moment out of war mode (HOUSE.PEACE_S)
     a.war = on; if (!on) a.armed = 0; return null;
   }
   /* one tick of a character's fight (game.js attackTick → swingAt): the swing timer runs; an armed character swings when ready, in reach and in sight */
@@ -1624,6 +1636,148 @@ export class World {
         for (const k of f.occ.keys()) if (!seen.has(k)) f.occ.delete(k);   // gone from near the wall: a fresh entry next time
       }
     }
+  }
+
+  /* ---------- MP-08h-02: player houses (housing.ts, docs/server/HOUSING.md, docs/design/HOUSING.md sections 4 and 9.1) ----------
+     A house is placed by `house { op: 'place', deed, x, y, side }`, a value command (confirmed after commit, like a purchase). The
+     server checks everything (shared/housing.js placeRefusal and canPlace, the deed in the pack, the account's limit), then in one step
+     takes the deed, stands the house in the realm (its walls in the realm's walkable view: COL.setHouses) and tells everyone in the
+     realm; the character's item write carries the new row (Gateway.saveItems → houseWrites), so the deed and the house reach the
+     database together or not at all. */
+  get housingOn() { return !!(this.housingMask && this.houseStore && this.SF && this.terrain); }
+  attachHousing(mask: HousingMask, store: HouseStore) { this.housingMask = mask; this.houseStore = store; }
+  housesOf(realmId: string) { let m = this.houses.get(realmId); if (!m) this.houses.set(realmId, m = new Map()); return m; }
+  private rehouse(realmId: string) { if (this.terrain) applyHouses(this.worldOf(realmId), this.housesOf(realmId).values()); }
+  /* at boot, before anyone joins: the realm's houses from the table. A row that no longer fits the rules is skipped and reported. */
+  async loadHouses(realmId: string): Promise<{ loaded: number; skipped: { id: string; why: string }[] }> {
+    if (!this.houseStore) return { loaded: 0, skipped: [] };
+    const rows = await this.houseStore.load(realmId), m = this.housesOf(realmId), skipped: { id: string; why: string }[] = [];
+    for (const r of rows) { const o = houseFromRow(r); if (!o.house) { skipped.push({ id: String(r.id), why: o.why || 'unreadable' }); continue; } m.set(o.house.id, o.house); }
+    this.rehouse(realmId); this.stats.houses = [...this.houses.values()].reduce((n, x) => n + x.size, 0);
+    return { loaded: m.size, skipped };
+  }
+  /* what the welcome and a resync carry: every house standing in the realm */
+  housesStanding(realmId: string) { const now = this.houseClock(); return [...this.housesOf(realmId).values()].map(h => HS.view(h, now)); }
+  /* the upkeep clock (realm seconds; MP-08h-05 puts it on the living world's clock with the downtime cap) */
+  private houseClock() { return Math.floor(Date.now() / 1000); }
+  /* the gateway read how many houses the account owns in other realms */
+  setHouseAway(characterId: string, n: number) { const a = this.actors.get(characterId); if (a) a.houseAway = Math.max(0, Math.floor(n) || 0); }
+  /* the houses this character placed whose rows are not in the database yet: every write of the character carries them */
+  houseWrites(characterId: string): House[] { const out: House[] = []; for (const m of this.houses.values()) for (const h of m.values()) if (h.pending && h.pending.by === characterId) out.push(h); return out; }
+  hasPendingHouse(characterId: string) { return this.houseWrites(characterId).length > 0; }
+  /* a write carrying these houses committed */
+  housesWritten(list: House[]) { for (const h of list) if (h.pending && this.housesOf(h.realmId).get(h.id) === h) h.pending = null; }
+  /* the database refused the row (the account already owns a house elsewhere): the house comes down and the deed goes back to its
+     placer's pack (or bank if the pack cannot take it), on the very actor the gateway is writing, in the world or already gone from
+     it: never lost, never doubled. The caller then writes the character again, now without the house. */
+  houseRefused(houseId: string, a: Actor): boolean {
+    const characterId = a.characterId;
+    a.houseAway = Math.max(1, a.houseAway ?? 0);   // the account owns one elsewhere: no second try until the next hello reads it again
+    for (const [realmId, m] of this.houses) {
+      const h = m.get(houseId); if (!h || !h.pending || h.pending.by !== characterId) continue;
+      m.delete(houseId); this.rehouse(realmId); this.stats.houses--;
+      for (const v of this.actors.values()) if (v.viewing && v.realmId === realmId) this.sink(v, 'combat', { k: 'house', op: 'remove', id: houseId });
+      const deed = h.pending.deed; h.pending = null;
+      if (a.ch && deed) {
+        const live = this.actors.get(characterId) === a;
+        const r = this.SF.addItem(a.ch.pack, deed, live ? this.SF.EQ.capFor(a.ch) : undefined); if (!r.ok) this.SF.addItem(a.ch.bank, deed);
+        if (this.ledger) this.ledger.character(characterId, { realm: realmId, op: 'house.refused', moves: {}, items: [{ sid: deed.sid, def: deed.id, qty: 1, from: 'house:' + houseId, to: characterId }], detail: { house: houseId } });
+        if (live) { this.refreshInventory(a, false); this.sink(a, 'combat', { k: 'house', op: 'refused', id: houseId, msg: 'Your account already owns a house. The deed is back with you.' }); }
+      }
+      this.stats.housesRefused++;
+      return true;
+    }
+    return false;
+  }
+  house(characterId: string, cmd: { op: string; deed?: string; x?: number; y?: number; side?: string }): string | null {
+    const a = this.actors.get(characterId); if (!a || !a.ch) return 'Houses are not available.';
+    if (cmd.op === 'place') return this.housePlace(a, cmd);
+    return 'Unknown house command.';
+  }
+  /* the survey (design section 4.2, step 2): may this plan stand here, and if not why and on which tiles? Answered at once on the
+     character's own channel, changing nothing; it needs a deed of that plan or the architect's surveyor's rod in the pack (the
+     gateway paces it). The same checks as placing, so the ghost's green is the server's own word at that moment. */
+  houseSurvey(characterId: string, cmd: { plan?: string; x?: number; y?: number; side?: string }): void {
+    const a = this.actors.get(characterId); if (!a || !a.ch) return;
+    const planId = String(cmd.plan || ''), plan = HS.plan(planId), side = String(cmd.side || '') as HS.Side, x = cmd.x, y = cmd.y;
+    const answer = (ok: boolean, msg: string, reason?: string, tiles?: number[][]) =>
+      this.sink(a, 'combat', { k: 'house', op: 'survey', plan: planId, x, y, side, ok, msg, ...(reason ? { reason } : {}), tiles: (tiles || []).slice(0, 400) });
+    if (!this.housingOn) return answer(false, 'Houses cannot be placed on this server yet.');
+    if (!plan) return answer(false, HS.TEXT.plan || 'No such plan.', 'plan');
+    const SF = this.SF, items = a.ch.pack.items as any[];
+    if (!items.some(it => it && (it.id === HS.SURVEY_ROD || it.id === HS.deedId(planId)) && SF.ITEMS[it.id])) return answer(false, 'You need that plan\'s deed or a surveyor\'s rod.');
+    if (plan.later) return answer(false, HS.TEXT.later, 'later');
+    if (!HS.SIDES.includes(side)) return answer(false, HS.TEXT.side, 'side');
+    if (!Number.isSafeInteger(x) || !Number.isSafeInteger(y)) return answer(false, HS.TEXT.edge, 'edge');
+    const why = this.houseWho(a, plan, x!, y!, side); if (why) return answer(false, why, 'who');
+    const res = this.houseGround(a, planId, x!, y!, side, true);
+    if (!res.ok) return answer(false, res.text, res.reason, res.tiles);
+    answer(true, 'The land is good for a ' + plan.n.toLowerCase() + '.');
+  }
+  /* who may place here now (shared/housing.js placeRefusal): the account's limit (this realm's houses, pending ones too, and the
+     others read at the hello), alive, at peace 10 s, within reach, not hunted by the law */
+  private houseWho(a: Actor, plan: HS.Plan, x: number, y: number, side: HS.Side): string | null {
+    let mine = a.houseAway ?? 0; for (const h of this.housesOf(a.realmId).values()) if (h.account === a.accountId) mine++;
+    const noto = this.notoOf(a);
+    return HS.placeRefusal({ dead: a.ghost, housesOfAccount: mine, criminal: noto === 'criminal', murderer: noto === 'murderer',
+      warAgo: a.war ? 0 : this.now - (a.peaceAt ?? -1e9), dist: footDistance(HS.rects(plan, x, y, side), a.s.x, a.s.y) });
+  }
+  /* the ground (shared/housing.js canPlace): the exported mask, the other houses, and anyone but the placer standing on the
+     footprint or its margin. The survey (survey true) does not see the hidden (no free Detecting Hidden); placing finds them: a
+     hidden character there is revealed and the place refused, a hidden creature simply blocks it. */
+  private houseGround(a: Actor, planId: string, x: number, y: number, side: HS.Side, survey = false) {
+    const M = this.housingMask!;
+    const occupied = (x0: number, y0: number, x1: number, y1: number) => {
+      let hit = false; const cx = (x0 + x1) / 2, cy = (y0 + y1) / 2, r = Math.hypot(x1 - x0, y1 - y0) / 2 + 1, found: Actor[] = [];
+      this.near(a.realmId, cx, cy, r, b => {
+        if (b === a || !(b.s.x >= x0 - .3 && b.s.x < x1 + .3 && b.s.y >= y0 - .3 && b.s.y < y1 + .3)) return;
+        if ((b as any).hidden) { if (survey) return; if ((b as any).kind === 'player') found.push(b as Actor); }
+        hit = true;
+      });
+      for (const o of found) this.reveal(o, 'Someone laying out a house finds you where you hide.');
+      return hit;
+    };
+    return HS.canPlace({ W: M.W, H: M.H, mask: M.mask, houses: [...this.housesOf(a.realmId).values()], occupied }, planId, x, y, side);
+  }
+  private housePlace(a: Actor, cmd: { deed?: string; x?: number; y?: number; side?: string }): string | null {
+    if (!this.housingOn) return 'Houses cannot be placed on this server yet.';
+    const ch = a.ch;
+    if (a.ghost) return HS.placeRefusal({ dead: true });
+    const deed = cmd.deed ? findSid(ch.pack.items, cmd.deed) : null; if (!deed) return 'That deed is not in your backpack.';
+    const planId = HS.planOfDeed(deed.id); if (!planId) return 'That is not a house deed.';
+    const plan = HS.plan(planId)!; if (plan.later) return HS.TEXT.later;
+    const side = String(cmd.side || '') as HS.Side; if (!HS.SIDES.includes(side)) return HS.TEXT.side;
+    const x = cmd.x, y = cmd.y; if (!Number.isSafeInteger(x) || !Number.isSafeInteger(y)) return HS.TEXT.edge;
+    if (a.houseAway === undefined) return 'Your account\'s houses are still being looked up. Try again in a moment.';
+    for (const t of this.trades.values()) if (sideOf(t, a.characterId)) return 'Finish or cancel your trade first.';
+    const m = this.housesOf(a.realmId); if (m.size >= HOUSING.maxPerRealm) return 'The land registry of this realm is full.';
+    const why = this.houseWho(a, plan, x!, y!, side); if (why) return why;
+    const rs = HS.rects(plan, x!, y!, side), door = HS.doorOf(plan, x!, y!, side)!, inside = HS.inside(rs, Math.floor(a.s.x), Math.floor(a.s.y));
+    const res = this.houseGround(a, planId, x!, y!, side);
+    if (!res.ok) { this.sink(a, 'combat', { k: 'house', op: 'blocked', reason: res.reason, msg: res.text, tiles: res.tiles.slice(0, 100) }); return res.text; }
+    /* everything checked: the deed leaves the pack and the house stands, in this one step */
+    const i = ch.pack.items.indexOf(deed); if (i < 0) return 'That deed is not in your backpack.';
+    if (deed.qty > 1) return 'That deed cannot be used.';   // deeds never stack; a stacked one is not a deed this build made
+    const now = this.houseClock();
+    const h: House = { id: crypto.randomUUID(), realmId: a.realmId, plan: planId, x: x!, y: y!, side, name: HS.cleanName(a.info.name + '\'s ' + plan.n.toLowerCase(), plan.n),
+      owner: a.characterId, account: a.accountId, ownerName: a.info.name, lists: { coowners: [], friends: [], bans: [] }, up: HS.fresh(planId, now), createdAt: now, pending: { by: a.characterId, deed } };
+    ch.pack.items.splice(i, 1); ch.pack.ver++;
+    m.set(h.id, h);
+    try {
+      this.rehouse(a.realmId); this.stats.houses++; this.stats.housesPlaced++;
+      const walled = !inside && !COL.canStand(this.worldOf(a.realmId), a.s.x, a.s.y);   // standing on the wall line itself
+      if (inside || walled) { const q = HS.outside(door); a.s.x = q.x; a.s.y = q.y; a.inputs = []; a.changed = true; a.dirty = true; this.place(a); }
+      if (this.ledger) this.ledger.character(a.characterId, { realm: a.realmId, op: 'house.place', moves: {}, items: [{ sid: deed.sid, def: deed.id, qty: 1, from: a.characterId, to: 'house:' + h.id }], detail: { house: h.id, plan: planId, x, y, side } });
+      const ev = { k: 'house', op: 'add', h: HS.view(h, now) };   // no placer id: the whole realm hears it
+      for (const v of this.actors.values()) if (v.viewing && v.realmId === a.realmId) this.sink(v, 'combat', ev);
+      this.sink(a, 'combat', { k: 'house', op: 'placed', id: h.id, msg: 'Your ' + plan.n.toLowerCase() + ' stands. It is saved as soon as the server confirms.', ...(inside || walled ? { moved: [Math.round(a.s.x * 100) / 100, Math.round(a.s.y * 100) / 100] } : {}) });
+      this.inventoryChanged(a, true);
+    } catch (e) {   // put the realm back (the command puts the character and the journal back)
+      m.delete(h.id); this.stats.houses = [...this.houses.values()].reduce((n, x) => n + x.size, 0); try { this.rehouse(a.realmId); } catch { /* */ }
+      for (const v of this.actors.values()) if (v.viewing && v.realmId === a.realmId) this.sink(v, 'combat', { k: 'house', op: 'remove', id: h.id });   // in case the add went out
+      throw e;
+    }
+    return null;
   }
 
   /* the doors that stand closed in a realm (for the welcome and a resync) */
@@ -4783,7 +4937,7 @@ export class World {
     const why = this.counterOp(characterId, cmd);
     if (!why && this.invSeq !== seq) {
       const d = goldOf(SF, a.ch) - g0, dp = SF.count(a.ch.pack, 'gold') - p0;
-      const category: Category | null = cmd.op === 'buy' ? 'shop_buy' : cmd.op === 'sell' ? 'shop_sell' : cmd.op === 'train' ? 'training' : cmd.op === 'quest' ? 'quest' : null;   // MP-05-10: a quest's purse is a source
+      const category: Category | null = cmd.op === 'buy' ? (k && isDeedBuy(k.post, cmd.itemDef) ? 'housing' : 'shop_buy') : cmd.op === 'sell' ? 'shop_sell' : cmd.op === 'train' ? 'training' : cmd.op === 'quest' ? 'quest' : null;   // MP-05-10: a quest's purse is a source
       const items: ItemMove[] = cmd.op === 'buy' ? [{ def: String(cmd.itemDef), qty: cmd.qty ?? 1, to: characterId }]
         : cmd.op === 'sell' && soldDef ? [{ sid: cmd.item, def: soldDef, qty: cmd.qty ?? 1, from: characterId }] : cmd.op === 'deposit' || cmd.op === 'withdraw' ? this.bankMove(a.ch, cmd) : cmd.op === 'quest' ? this.questMoves : [];
       this.ledger.character(characterId, { realm: a.realmId, op: 'counter.' + cmd.op, category: category && d ? category : null, gold: category ? d : 0, moves: { [characterId]: d }, items,
@@ -4811,7 +4965,8 @@ export class World {
     let r: Result, look = false; const pack = (sid?: string) => sid ? findSid(ch.pack.items, sid) : null;
     switch (cmd.op) {
       case 'open': this.sink(a, 'counter', this.counterView(a, k)); return null;
-      case 'buy': r = buy(SF, this.eco, ch, post, cmd.itemDef || '', cmd.qty ?? 1, post.kind === 'shop' ? this.pursesOf(k.realmId)!.of(post.key) : undefined, post.kind === 'shop' ? this.marketOf(k.realmId) : null); break;   // MP-04-01: off the shelf
+      case 'buy': r = isDeedBuy(post, cmd.itemDef) ? buyDeed(SF, ch, post, cmd.itemDef!, cmd.qty ?? 1)   // MP-08h-02: an architect's deed, at the plan's price, a sink
+        : buy(SF, this.eco, ch, post, cmd.itemDef || '', cmd.qty ?? 1, post.kind === 'shop' ? this.pursesOf(k.realmId)!.of(post.key) : undefined, post.kind === 'shop' ? this.marketOf(k.realmId) : null); break;   // MP-04-01: off the shelf
       case 'sell': { const it = pack(cmd.item); r = it ? sell(SF, this.eco, ch, post, it, cmd.qty, post.kind === 'shop' ? this.pursesOf(k.realmId)!.of(post.key) : undefined, post.kind === 'shop' ? this.marketOf(k.realmId) : null) : { ok: false, reason: 'That item is not in your backpack.' }; break; }   // D-03: paid from the shop's purse; MP-04-01: onto the shelf
       case 'deposit': { const it = pack(cmd.item); r = it ? deposit(SF, ch, it) : { ok: false, reason: 'That item is not in your backpack.' }; break; }
       case 'depositgold': r = depositGold(SF, ch); break;

@@ -68,6 +68,8 @@ import MV = require('../../../shared/movement');
 import { cleanIgnores, changeIgnores, ignores } from '../world/ignore';   // MP-08a
 import { refuseClient, UPDATE_MESSAGE, type Release } from '../release';
 import { lingerLine } from '../world/logout';   // D-05
+import HS = require('../../../shared/housing');   // MP-08h-02
+import { isHouseTaken, type House, type HouseStore } from '../world/housing';
 
 interface Conn {
   id: number; socket: WebSocket; sessionId: string; sessionToken: string; accountId: string; characterId: string | null; realmId: string | null; joining: string | null;
@@ -194,6 +196,10 @@ export class Gateway {
      character whose items did not move with it. */
   private groundRetry = new Set<string>();
   private groundOps = new Map<string, number>();
+  private houseOps = new Map<string, number>();   // MP-08h-02: one house command per character every HS.OP_PACE_MS
+  /* MP-08h-02: the houses table (the app attaches it with the living world) */
+  private houseStore: HouseStore | null = null;
+  attachHouses(store: HouseStore) { this.houseStore = store; }
   private retryGround(a: Actor, on: boolean) {
     if (on) this.groundRetry.add(a.characterId); else this.groundRetry.delete(a.characterId);
     if (this.living) this.living.holdGround(a.realmId, a.characterId, on);
@@ -223,6 +229,7 @@ export class Gateway {
        and snapshotted together when its turn in the queue comes, not when it was asked for, so it is one instant of the world
        and a write queued earlier (this character's or anyone's) has committed or failed by then */
     let link: Link | null = null, b: Actor | null = null, journalB: JournalEntry[] = [];
+    let houses: House[] = [];   // MP-08h-02: the houses this write carries (copies; the live ones are marked written on commit)
     return this.queue([id], () => {
       const fence = this.fenceOf(a.realmId);
       if (fence === false) throw new Error('this process does not own the realm');
@@ -239,12 +246,22 @@ export class Gateway {
       const rows = rowsOf(a.ch), progress = JSON.parse(JSON.stringify(this.progressOf(a)));
       if (g) g.snap!();
       if (this.ledger) journal = this.ledger.takeCharacter(id);   // MP-02-04: the rows of everything these items already reflect
-      return this.chars.saveInventory(id, rows, progress, fence, g ? c => g!.write(c) : undefined, journal);
+      /* MP-08h-02: a house this character placed and the database does not hold yet goes into the same transaction as the items
+         (the deed gone from them): both or neither. Snapshotted with the items, at this write's turn. Fail closed: a house waits
+         for a write under the realm's epoch. */
+      houses = this.houseStore ? this.world.houseWrites(id).map(h => Object.assign({}, h, { lists: JSON.parse(JSON.stringify(h.lists)), up: Object.assign({}, h.up), pending: null })) : [];
+      if (houses.length && !fence) throw new Error('a house needs a write under the realm epoch: the items are not saved until it can be');
+      const store = this.houseStore, list = houses, also = g || list.length ? async (c: Tx) => { if (g) await g.write(c); for (const h of list) await store!.insertIn(c, h); } : undefined;
+      return this.chars.saveInventory(id, rows, progress, fence, also, journal);
     },
       e => {
         left(); if (this.ledger) { this.ledger.putBackCharacter(id, journal); if (b) this.ledger.putBackCharacter(b.characterId, journalB); } journal = []; journalB = [];
         const w = link && b && ctx.writer !== id ? b : a;   // MP-06-02: the ground went with whichever trader needed it
         if (g) { g.failed(); this.retryGround(w, true); } if (this.refusedWrite(e, a.realmId)) return;
+        if (isHouseTaken(e)) {   // MP-08h-02: the deed goes back and the items are written again at once, without the house: not a database failure
+          this.world.houseRefused(e.houseId, a); this.log.warn({ character: id, house: e.houseId }, 'a house was refused: the account already owns one');
+          if (!this.gone(a)) { void this.saveItems(a); return; }
+        }
         for (const x of b ? [a, b] : [a]) { if (this.gone(x)) this.mark(x, 'items', true); else x.invDirty = true; }
         this.itemWriteFailed(); this.log.error({ err: e.message, character: id, with: b ? b.characterId : undefined }, b ? 'saving a trade failed' : 'saving items failed');
       },
@@ -252,6 +269,7 @@ export class Gateway {
         ok = true; left(); if (this.ledger) this.ledger.written(journal.length + journalB.length); journal = []; journalB = [];
         const w = link && b && ctx.writer !== id ? b : a, wid = w.characterId;
         if (g) { g.done(); this.retryGround(w, false); if (ctx.mark !== undefined) this.world.settledUpTo(wid, ctx.mark); if (this.groundDue.get(wid) === due) this.groundDue.delete(wid); }
+        if (houses.length) { const live = this.world.houseWrites(id), ids = new Set(houses.map(h => h.id)); this.world.housesWritten(live.filter(h => ids.has(h.id))); houses = []; }   // MP-08h-02
         this.mark(a, 'items', false); this.itemsCommitted(id, stamp);
         if (link && b) {
           this.mark(b, 'items', false); this.itemsCommitted(b.characterId, stamp);
@@ -305,7 +323,7 @@ export class Gateway {
     for (const x of [a, b]) {
       const id = x.characterId, v = this.values.get(id);
       if (this.links.has(id)) return 'The last trade is still being saved. Accept again in a moment.';
-      if ((v && (v.failed || v.busy)) || (this.groundDue.get(id) ?? 0) > 0 || this.groundRetry.has(id)) return 'Something is still being saved. Accept again in a moment.';
+      if ((v && (v.failed || v.busy)) || (this.groundDue.get(id) ?? 0) > 0 || this.groundRetry.has(id) || this.world.hasPendingHouse(id)) return 'Something is still being saved. Accept again in a moment.';   // MP-08h-02: a house not yet written goes with its placer's own write, never a trade's
     }
     if (this.fenced || this.stopping) return 'The server is moving. Try again in a moment.';
     return null;
@@ -356,7 +374,7 @@ export class Gateway {
     for (const r of list) if (!v.seen.has(r.req)) this.remember(v, r.req, 'saved', r.op.startsWith('counter.') ? 'counter' : 'item');
   }
   /* item and counter commands. 'open' (looking at a counter) changes nothing and is answered at once. */
-  private valueCmd(c: Conn, type: 'item' | 'counter', p: any, reqId?: string) {
+  private valueCmd(c: Conn, type: 'item' | 'counter' | 'house', p: any, reqId?: string) {
     const id = c.characterId!, what = type;
     if (type === 'counter' && p.op === 'open') { const why = this.apply(id, () => this.world.counter(id, p), false); if (why) this.send(c, 'combat', { k: 'refused', what, reason: why }, reqId, true); return; }
     const v = this.valueOf(id);
@@ -378,14 +396,14 @@ export class Gateway {
     }
     this.runValue(id, type, p, reqId);
   }
-  private runValue(id: string, type: 'item' | 'counter', p: any, reqId?: string) {
+  private runValue(id: string, type: 'item' | 'counter' | 'house', p: any, reqId?: string) {
     const v = this.valueOf(id), what = type, t0 = Date.now(), after = this.jobSeq;   // any write snapshotted later holds this command
     if (v.failed || this.fenced || this.stopping) { if (reqId) v.seen.delete(reqId); this.toChar(id, { k: 'refused', what, reason: SAVING }, reqId); return this.nextValue(id); }
     this.counters.valueCmds++;
     const cur = this.cur = { id, writes: [] as Promise<boolean>[] };
     let why: string | null;
     if (this.ledger) this.ledger.context = { req: this.keyOf(reqId) };   // MP-02-04: the retry key goes on the journal row
-    try { why = this.apply(id, () => type === 'item' ? this.world.item(id, p) : this.world.counter(id, p)); } finally { this.cur = null; if (this.ledger) this.ledger.context = null; }
+    try { why = this.apply(id, () => type === 'item' ? this.world.item(id, p) : type === 'house' ? this.world.house(id, p) : this.world.counter(id, p)); } finally { this.cur = null; if (this.ledger) this.ledger.context = null; }
     if (why === COMMAND_UNDONE) { this.counters.valueUndone++; if (reqId) v.seen.delete(reqId); this.toChar(id, { k: 'refused', what, reason: why }, reqId); return this.nextValue(id); }   // MP-01-04: put back; a write it asked for writes the state from before it
     if (why && !cur.writes.length) { if (reqId) v.seen.delete(reqId); this.toChar(id, { k: 'refused', what, reason: why }, reqId); return this.nextValue(id); }
     if (why) this.toChar(id, { k: 'refused', what, reason: why, partial: true }, reqId);   // part of it was done (a takeall that stopped): told, then confirmed like any change
@@ -611,6 +629,14 @@ export class Gateway {
       return;
     }
     if (m.type === 'item' || m.type === 'counter') return this.valueCmd(c, m.type, m.p, m.id);   // MP-02-03: confirmed after commit
+    if (m.type === 'house') {   // MP-08h-02: placing a house is a value command (the deed and the house are written together, confirmed after commit)
+      if (this.links.has(c.characterId)) return this.send(c, 'combat', { k: 'refused', what: 'house', reason: 'Your last trade is still being saved. Try again in a moment.' }, m.id, true);
+      const now = Date.now(), last = this.houseOps.get(c.characterId) ?? 0;
+      if (now - last < HS.OP_PACE_MS) return this.send(c, 'combat', { k: 'refused', what: 'house', reason: 'You are doing that too quickly.' }, m.id, true);
+      this.houseOps.set(c.characterId, now);
+      if (m.p.op === 'survey') { this.world.houseSurvey(c.characterId, m.p as any); return; }   // reads only, changes nothing: answered at once
+      return this.valueCmd(c, 'house', m.p, m.id);
+    }
     if (m.type === 'gather') {   // MP-05-04: the stroke itself is resolved in the world tick, as a command, and saved at once
       const why = this.world.gather(c.characterId, m.p as { op: string; x?: number; y?: number });   // starting changes nothing
       if (why) { this.world.metrics.reject('refused:gather'); this.send(c, 'combat', { k: 'refused', what: 'gather', reason: why }, m.id, true); }
@@ -707,7 +733,7 @@ export class Gateway {
     }
     const i = e.info;
     this.send(c, 'snapshot', { tick: this.world.tick, live: true, character: { id, name: i.name, body: i.body, appearance: i.appearance, startingTown: i.town, title: i.title },
-      presence: this.others(c), you: this.world.selfPayload(a), doors: this.world.doorsShut(a.realmId), tiles: this.world.tilesOf(a.realmId), fixtures: this.world.fixturesUsed(a.realmId), gates: this.world.gatesOpen(a.realmId), fields: this.world.fieldsStanding(a.realmId) }, reqId);
+      presence: this.others(c), you: this.world.selfPayload(a), doors: this.world.doorsShut(a.realmId), tiles: this.world.tilesOf(a.realmId), fixtures: this.world.fixturesUsed(a.realmId), gates: this.world.gatesOpen(a.realmId), fields: this.world.fieldsStanding(a.realmId), houses: this.world.housesStanding(a.realmId) }, reqId);
     this.world.sendInventory(id);
     this.world.reannounce(id);
   }
@@ -774,8 +800,11 @@ export class Gateway {
     if (inWorld && actor.pets) ch.pets = this.world.petRows(actor);   // MP-05-07: the live pets, not the last written rows   // MP-05-03b: back in the world before its last hotbar was written: the live one
     this.send(c, 'welcome', { protocol: P.PROTOCOL_VERSION, tick: this.world.tick, tickMs: P.TICK_MS, serverAuthoritative: false, release: { build: this.release.build, protocol: this.release.protocol, rules: this.release.rules, world: this.release.world, commit: this.release.commit }, authoritative: { movement: true, creatures: !!this.world.clockInfo(), combat: this.world.combatOn, items: this.world.combatOn, economy: this.world.economyOn, magic: this.world.magicOn, gathering: this.world.gatherOn, crafting: this.world.craftOn, chests: this.world.chestsOn, pets: this.world.petsOn, stealth: this.world.stealthOn, lore: this.world.loreOn, bard: this.world.bardOn, theft: this.world.theftOn, trade: this.world.tradeOn, pvp: this.world.combatOn }, clock: this.world.clockInfo(),
       notice: NOTICE, resumed: resumed || inWorld, character: ch, presence: this.others(c),
-      world: { hash: t.hash, W: t.world.W, H: t.world.H, step: MV.STEP, viewRadius: this.world.viewRadius, wades: this.world.wades }, you: this.world.selfPayload(actor), doors: this.world.doorsShut(ch.realmId), tiles: this.world.tilesOf(ch.realmId), fixtures: this.world.fixturesUsed(ch.realmId), gates: this.world.gatesOpen(ch.realmId), fields: this.world.fieldsStanding(ch.realmId) }, reqId, true);
+      world: { hash: t.hash, W: t.world.W, H: t.world.H, step: MV.STEP, viewRadius: this.world.viewRadius, wades: this.world.wades }, you: this.world.selfPayload(actor), doors: this.world.doorsShut(ch.realmId), tiles: this.world.tilesOf(ch.realmId), fixtures: this.world.fixturesUsed(ch.realmId), gates: this.world.gatesOpen(ch.realmId), fields: this.world.fieldsStanding(ch.realmId), houses: this.world.housesStanding(ch.realmId) }, reqId, true);
     this.world.sendInventory(characterId);   // after the welcome: the live items (Server Items v1)
+    if (this.houseStore && actor.houseAway === undefined) {   // MP-08h-02: the account's houses in other realms (one per account, H-2); placing waits for this
+      const store = this.houseStore; store.elsewhere(c.accountId, ch.realmId).then(n => this.world.setHouseAway(characterId, n), e => this.log.warn({ err: (e as Error).message, character: characterId }, 'reading the account\'s houses failed; placing a house waits for the next join'));
+    }
     c.log.info({ character: characterId, resumed }, 'joined lobby');
     this.chars.markPlayed(characterId).catch(() => {});
   }

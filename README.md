@@ -187,6 +187,16 @@ Progress saves to the browser's local storage. If a save cannot be read, the sta
 - `tests/los-smoke/run.py` — line of sight in Chrome through real mouse, touch and key events at desktop and phone sizes: a held spell (at a creature and at the ground), a bow shot, the Attack button's aim assist and the Q target cycle are refused behind a wall and work in the open, with the wall both placed by the test and a real building wall found in the world: `python3 tests/los-smoke/run.py Shardfall_v0.120.html`
 - `tests/painted-smoke/run.py` — painted candidates in Chrome: flag off untouched, strict and bodies modes, fallbacks, equip/unequip, NPCs on the same path, save/reload, atlas preview, phone: `python3 tests/painted-smoke/run.py Shardfall_v0.113.html [chrome] [--shots DIR]`
 
+## vNEXT — Player housing, step 2: deeds, the survey and the first houses online (MP-08h-02)
+
+The first playable slice of player housing online (`docs/design/HOUSING.md`, server details `docs/server/HOUSING.md`). Offline play is unchanged.
+
+- **Deeds at the architect:** Oswin Marl, Mynoc's master builder at Beam & Measure, keeps a counter online. He sells a deed for each plan that can be placed now (timber, fieldstone and whitewashed cottages, timber and granite halls, the corner house) at the plan's price, and a surveyor's rod (60 gold) that previews any plan without a deed. A deed's whole price leaves the economy (journal category `housing`); no shop buys a deed back yet.
+- **Survey and place:** Place house (or Survey land) in the backpack opens the survey. A ghost of the house follows a point 4 m ahead of you, or the last spot you tap; the server answers each spot at once, so the tiles show green, or red with the reason. Turn (R) moves the door round the four sides, Place (Enter) builds, Cancel (Esc) puts the plans away. The deed is used and the house stands at once, built from the town kit, for everyone in the realm. One house per account.
+- **Saved with the deed:** the house row (`game.houses`, new migration) is written in the same transaction as the placer's items, so the deed and the house reach the database together or not at all. If the account already owns a house in another realm, the house comes down and the deed comes back.
+- **Walls:** the walls stop walking and sight on the server and in the client's prediction; the doorway is open in this step (locked doors and keys are the next step). Wild creatures never walk into a house.
+- Tests: `tests/server/unit/housing.test.ts` (placing, refusals, the deed once, the database refusal, boot load, the architect's deeds, sight through walls), `tests/housing-smoke/run.py` (every plan and side built from the kit and taken down cleanly, the survey bar).
+
 ## vNEXT — Player housing, step 1: the rules and where a house may stand (MP-08h-01)
 
 The first build step of player housing (`docs/design/HOUSING.md`). Nothing changes in play yet: this is the groundwork the next steps build on.
