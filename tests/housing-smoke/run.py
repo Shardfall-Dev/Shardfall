@@ -50,6 +50,13 @@ with sync_playwright() as p:
       return { txt, side, plan, hidden: document.querySelector('#hsbar').hidden }; }""")
     check('Too near a road.' in r['txt'] and 'Granite hall' in r['txt'], 'the bar names the plan and the reason the ground refused', r)
     check(r['side'] == 'E' and r['plan'] != 'hall_granite' and r['hidden'], 'Turn moves the door, the rod cycles the plans, Cancel hides the bar', r)
+    check(pg.evaluate("() => getComputedStyle(document.querySelector('#hsbar')).display") == 'none', 'the hidden bar is really gone from the screen (not kept up by its own display rule)')
+    # a phone held sideways: the bar sits at the top, clear of the preview ahead of the player in the middle of the screen
+    pg.set_viewport_size({'width': 844, 'height': 390}); pg.wait_for_timeout(200)
+    r = pg.evaluate("""() => { const { HSU, hsBarRender } = __SF; Object.assign(HSU, { on: true, plan: 'cottage_timber', side: 'S', rod: false, pin: null, ans: null }); hsBarRender();
+      const b = document.querySelector('#hsbar').getBoundingClientRect(); __SF.hsStop(); return { top: b.top, bottom: b.bottom, h: innerHeight }; }""")
+    check(r['bottom'] < r['h'] * 0.4, 'on a phone held sideways the survey bar sits in the top part of the screen', r)
+    pg.set_viewport_size({'width': 1280, 'height': 800}); pg.wait_for_timeout(200)
     check(not errs, 'no page errors', errs[:3])
     br.close()
 print('ALL PASS' if not fails else f'{len(fails)} FAILED'); sys.exit(1 if fails else 0)
