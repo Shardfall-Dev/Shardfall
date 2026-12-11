@@ -24,8 +24,8 @@ function rlTownName(id) { const s = SHRINES.find(o => o.id === id); return s ? s
 const rlAbsH = () => RL.absHours(WS.clock.dayAt(GT), WS.clock.hourAt(GT));
 /* a standable spot near a point, the same every time (a spiral, no randomness, no other actor considered) */
 function rlSpotNear(x, y, rmax) {
-  if (canStand({ kind: 'npc' }, x, y) && !levelAt(Math.floor(x), Math.floor(y))) return { x, y };
-  for (let k = 1; k <= 24; k++) { const r = rmax * k / 24, a = k * 2.39996; const px = x + Math.cos(a) * r, py = y + Math.sin(a) * r; if (canStand({ kind: 'npc' }, px, py) && !levelAt(Math.floor(px), Math.floor(py))) return { x: px, y: py }; }
+  if (canStand({ kind: 'player' }, x, y) && !levelAt(Math.floor(x), Math.floor(y))) return { x, y };
+  for (let k = 1; k <= 24; k++) { const r = rmax * k / 24, a = k * 2.39996; const px = x + Math.cos(a) * r, py = y + Math.sin(a) * r; if (canStand({ kind: 'player' }, px, py) && !levelAt(Math.floor(px), Math.floor(py))) return { x: px, y: py }; }
   return null;
 }
 const rl2 = v => Math.round(v * 100) / 100;
@@ -42,14 +42,14 @@ function rlCrierSpot(town) { if (!SHRINES.some(s => s.id === town)) return null;
 /* ---------- the bards' roads: the game's own search (navTo's passable ground, doors open), string-pulled over standable ground ---------- */
 function rlFree(o) {
   const pass = navPass(o), clear = navClear(pass, o);
-  return (p, q) => { const n = Math.max(1, Math.ceil(Math.hypot(q[0] - p[0], q[1] - p[1]) * 6)); for (let k = 0; k <= n; k++) if (!canStand({ kind: 'npc' }, p[0] + (q[0] - p[0]) * k / n, p[1] + (q[1] - p[1]) * k / n)) return false;
+  return (p, q) => { const n = Math.max(1, Math.ceil(Math.hypot(q[0] - p[0], q[1] - p[1]) * 6)); for (let k = 0; k <= n; k++) if (!canStand({ kind: 'player' }, p[0] + (q[0] - p[0]) * k / n, p[1] + (q[1] - p[1]) * k / n)) return false;
     return clear(Math.floor(p[0]), Math.floor(p[1]), Math.floor(q[0]), Math.floor(q[1])); };
 }
 function rlRoadSearch(A, B) {
   const o = { doors: true }, free = rlFree(o), pass = navPass(o), pad = 60;
   if (free(A, B)) return { done: true, road: [A, B] };
   const [sx, sy] = navSnap(Math.floor(A[0]), Math.floor(A[1])), [gx, gy] = navSnap(Math.floor(B[0]), Math.floor(B[1]));
-  const S = SIM.newSearch({ sx, sy, gx, gy, passable: pass, canStep: navCanStep(o), cost: navCost, minCost: .7, maxNodes: 1500000, goalR: 1.5,
+  const S = SIM.newSearch({ sx, sy, gx, gy, passable: pass, canStep: navCanStep(o), cost: navCost, minCost: .7, maxNodes: 1500000, goalR: .5,
     bounds: [Math.max(0, Math.min(sx, gx) - pad), Math.max(0, Math.min(sy, gy) - pad), Math.min(W - 1, Math.max(sx, gx) + pad), Math.min(H - 1, Math.max(sy, gy) + pad)] });
   return { done: false, road: null, step(n) {
     if (this.done) return; const st = S.step(n); if (st === 'running') return; this.done = true; if (st !== 'found') return;
@@ -81,7 +81,7 @@ function rlGrid() {
   const gates = typeof wildsStarterGates === 'function' ? wildsStarterGates() : [];
   const ok = (x, y) => { if (x < 1 || y < 1 || x >= W - 1 || y >= H - 1) return false; if (levelAt(x, y) || VOID[y * W + x] || protAt(x, y)) return false;
     if (typeof STOREY_SEA !== 'undefined' && x >= STOREY_SEA.x0 && x <= STOREY_SEA.x1 && y >= STOREY_SEA.y0 && y <= STOREY_SEA.y1) return false;
-    const z = zoneAt(x, y); if (z && (z.startsWith('site_') || z === 'camp' || z === 'abgrave')) return false; return canStand({ kind: 'npc' }, x + .5, y + .5); };
+    const z = zoneAt(x, y); if (z && (z.startsWith('site_') || z === 'camp' || z === 'abgrave')) return false; return canStand({ kind: 'player' }, x + .5, y + .5); };
   for (let cy = 0; cy < gh; cy++) for (let cx = 0; cx < gw; cx++) {
     let p = null; for (let k = 0; k < 25 && !p; k++) { const x = cx * C + Math.floor(C * ((k % 5) * 2 + 1) / 10), y = cy * C + Math.floor(C * (Math.floor(k / 5) * 2 + 1) / 10); if (ok(x, y)) p = [x + .5, y + .5]; }
     if (!p) continue;
@@ -147,7 +147,7 @@ function rlListen() {
 function rlEncSpot(x, y, ang, r) {
   for (let k = 0; k < 12; k++) { const a = ang + (k % 2 ? 1 : -1) * Math.ceil(k / 2) * .45, rr = r[0] + (r[1] - r[0]) * ((k * 7) % 5) / 4, px = x + Math.cos(a) * rr, py = y + Math.sin(a) * rr;
     const tx = Math.floor(px), ty = Math.floor(py); if (tx < 1 || ty < 1 || tx >= W - 1 || ty >= H - 1 || levelAt(tx, ty) || protAt(tx, ty) || VOID[ty * W + tx]) continue;
-    if (canStand({ kind: 'npc' }, px, py)) return { x: px, y: py }; }
+    if (canStand({ kind: 'player' }, px, py)) return { x: px, y: py }; }
   return null;
 }
 function rlNearestTown(x, y) { let best = null, bd = 1e9; for (const s of (typeof wildsTowns === 'function' ? wildsTowns() : SHRINES)) { const d = Math.hypot(x - s.x, y - s.y); if (d < bd) { bd = d; best = s; } } return best; }

@@ -6730,7 +6730,11 @@ const ENV_COL={"wall_saltstone_x": [[0, -0.075, 1, 0.075]], "wall_saltstone_z": 
   };
   RL.newsOk = n => !!n && typeof n === 'object' && typeof n.k === 'string' && Number.isFinite(n.t) && RL.newsLine(n, x => x) !== null;
   /* keep the newest CRY.keep items */
-  RL.addNews = (list, n) => { if (!RL.newsOk(n)) return list; list.push(n); while (list.length > RL.CRY.keep) list.shift(); return list; };
+  RL.addNews = (list, n) => {
+    if (!RL.newsOk(n)) return list; const line = RL.newsLine(n, x => x);
+    if (list.some(o => n.t - o.t < 1 && RL.newsLine(o, x => x) === line)) return list;   // the same news within the game hour is told once
+    list.push(n); while (list.length > RL.CRY.keep) list.shift(); return list;
+  };
   /* the call at world second `sec`: k = the call's number. A third are the hour, a third the news (the k-th most recent that is fresh, in
      turn), a third a ship due in port or a line of the town's own; with no fresh news, its turn goes to a ship or a line */
   RL.crierLine = (town, townName, hour, absH, sec, news) => {
@@ -6799,7 +6803,9 @@ const ENV_COL={"wall_saltstone_x": [[0, -0.075, 1, 0.075]], "wall_saltstone_z": 
   RL.cellOf = (x, y) => [Math.floor(x / RL.ENC.cell), Math.floor(y / RL.ENC.cell)];
   RL.codeAt = (grid, cx, cy) => grid && cx >= 0 && cy >= 0 && cx < grid.w && cy < grid.h ? grid.codes[cy * grid.w + cx] | 0 : 0;
   /* what the encounter is called in the news (beasts and brigands only) */
-  RL.encNews = (e, names) => e.kind === 'bandits' ? 'brigands' : e.kind === 'pack' && e.beasts ? (e.beasts[0][1] > 1 ? 'a pack of ' : 'a lone ') + (names[e.beasts[0][0]] || e.beasts[0][0].replace(/_/g, ' ')) + (e.beasts[0][1] > 1 ? 's' : '') : null;
+  RL.plural = w => /man$/.test(w) ? w.replace(/man$/, 'men') : /f$/.test(w) ? w.replace(/f$/, 'ves') : /[^aeiou]y$/.test(w) ? w.replace(/y$/, 'ies') : /(s|x|ch|sh)$/.test(w) ? w + 'es' : w + 's';
+  RL.encNews = (e, names) => { if (e.kind === 'bandits') return 'brigands'; if (e.kind !== 'pack' || !e.beasts) return null; const [type, n] = e.beasts[0], w = String(names[type] || type.replace(/_/g, ' ')).toLowerCase();
+    return n > 1 ? (n > 2 ? 'a pack of ' : 'a pair of ') + RL.plural(w) : 'a lone ' + w; };
   /* a person's line: n-th line of their kind, filled */
   RL.personLine = (tag, k, seed, o) => { const P = RL.PEOPLE[tag === 'traveller' ? 'lost' : tag === 'pilgrim' ? 'pilgrims' : 'pedlar']; return fill(pickOf(P.lines, seed + ':' + k), o); };
   /* a walker's step towards (gx, gy): straight on if it can stand there, else 45° either side, else 90°; null if boxed in */
@@ -14550,8 +14556,8 @@ function rlTownName(id) { const s = SHRINES.find(o => o.id === id); return s ? s
 const rlAbsH = () => RL.absHours(WS.clock.dayAt(GT), WS.clock.hourAt(GT));
 /* a standable spot near a point, the same every time (a spiral, no randomness, no other actor considered) */
 function rlSpotNear(x, y, rmax) {
-  if (canStand({ kind: 'npc' }, x, y) && !levelAt(Math.floor(x), Math.floor(y))) return { x, y };
-  for (let k = 1; k <= 24; k++) { const r = rmax * k / 24, a = k * 2.39996; const px = x + Math.cos(a) * r, py = y + Math.sin(a) * r; if (canStand({ kind: 'npc' }, px, py) && !levelAt(Math.floor(px), Math.floor(py))) return { x: px, y: py }; }
+  if (canStand({ kind: 'player' }, x, y) && !levelAt(Math.floor(x), Math.floor(y))) return { x, y };
+  for (let k = 1; k <= 24; k++) { const r = rmax * k / 24, a = k * 2.39996; const px = x + Math.cos(a) * r, py = y + Math.sin(a) * r; if (canStand({ kind: 'player' }, px, py) && !levelAt(Math.floor(px), Math.floor(py))) return { x: px, y: py }; }
   return null;
 }
 const rl2 = v => Math.round(v * 100) / 100;
@@ -14568,14 +14574,14 @@ function rlCrierSpot(town) { if (!SHRINES.some(s => s.id === town)) return null;
 /* ---------- the bards' roads: the game's own search (navTo's passable ground, doors open), string-pulled over standable ground ---------- */
 function rlFree(o) {
   const pass = navPass(o), clear = navClear(pass, o);
-  return (p, q) => { const n = Math.max(1, Math.ceil(Math.hypot(q[0] - p[0], q[1] - p[1]) * 6)); for (let k = 0; k <= n; k++) if (!canStand({ kind: 'npc' }, p[0] + (q[0] - p[0]) * k / n, p[1] + (q[1] - p[1]) * k / n)) return false;
+  return (p, q) => { const n = Math.max(1, Math.ceil(Math.hypot(q[0] - p[0], q[1] - p[1]) * 6)); for (let k = 0; k <= n; k++) if (!canStand({ kind: 'player' }, p[0] + (q[0] - p[0]) * k / n, p[1] + (q[1] - p[1]) * k / n)) return false;
     return clear(Math.floor(p[0]), Math.floor(p[1]), Math.floor(q[0]), Math.floor(q[1])); };
 }
 function rlRoadSearch(A, B) {
   const o = { doors: true }, free = rlFree(o), pass = navPass(o), pad = 60;
   if (free(A, B)) return { done: true, road: [A, B] };
   const [sx, sy] = navSnap(Math.floor(A[0]), Math.floor(A[1])), [gx, gy] = navSnap(Math.floor(B[0]), Math.floor(B[1]));
-  const S = SIM.newSearch({ sx, sy, gx, gy, passable: pass, canStep: navCanStep(o), cost: navCost, minCost: .7, maxNodes: 1500000, goalR: 1.5,
+  const S = SIM.newSearch({ sx, sy, gx, gy, passable: pass, canStep: navCanStep(o), cost: navCost, minCost: .7, maxNodes: 1500000, goalR: .5,
     bounds: [Math.max(0, Math.min(sx, gx) - pad), Math.max(0, Math.min(sy, gy) - pad), Math.min(W - 1, Math.max(sx, gx) + pad), Math.min(H - 1, Math.max(sy, gy) + pad)] });
   return { done: false, road: null, step(n) {
     if (this.done) return; const st = S.step(n); if (st === 'running') return; this.done = true; if (st !== 'found') return;
@@ -14607,7 +14613,7 @@ function rlGrid() {
   const gates = typeof wildsStarterGates === 'function' ? wildsStarterGates() : [];
   const ok = (x, y) => { if (x < 1 || y < 1 || x >= W - 1 || y >= H - 1) return false; if (levelAt(x, y) || VOID[y * W + x] || protAt(x, y)) return false;
     if (typeof STOREY_SEA !== 'undefined' && x >= STOREY_SEA.x0 && x <= STOREY_SEA.x1 && y >= STOREY_SEA.y0 && y <= STOREY_SEA.y1) return false;
-    const z = zoneAt(x, y); if (z && (z.startsWith('site_') || z === 'camp' || z === 'abgrave')) return false; return canStand({ kind: 'npc' }, x + .5, y + .5); };
+    const z = zoneAt(x, y); if (z && (z.startsWith('site_') || z === 'camp' || z === 'abgrave')) return false; return canStand({ kind: 'player' }, x + .5, y + .5); };
   for (let cy = 0; cy < gh; cy++) for (let cx = 0; cx < gw; cx++) {
     let p = null; for (let k = 0; k < 25 && !p; k++) { const x = cx * C + Math.floor(C * ((k % 5) * 2 + 1) / 10), y = cy * C + Math.floor(C * (Math.floor(k / 5) * 2 + 1) / 10); if (ok(x, y)) p = [x + .5, y + .5]; }
     if (!p) continue;
@@ -14673,7 +14679,7 @@ function rlListen() {
 function rlEncSpot(x, y, ang, r) {
   for (let k = 0; k < 12; k++) { const a = ang + (k % 2 ? 1 : -1) * Math.ceil(k / 2) * .45, rr = r[0] + (r[1] - r[0]) * ((k * 7) % 5) / 4, px = x + Math.cos(a) * rr, py = y + Math.sin(a) * rr;
     const tx = Math.floor(px), ty = Math.floor(py); if (tx < 1 || ty < 1 || tx >= W - 1 || ty >= H - 1 || levelAt(tx, ty) || protAt(tx, ty) || VOID[ty * W + tx]) continue;
-    if (canStand({ kind: 'npc' }, px, py)) return { x: px, y: py }; }
+    if (canStand({ kind: 'player' }, px, py)) return { x: px, y: py }; }
   return null;
 }
 function rlNearestTown(x, y) { let best = null, bd = 1e9; for (const s of (typeof wildsTowns === 'function' ? wildsTowns() : SHRINES)) { const d = Math.hypot(x - s.x, y - s.y); if (d < bd) { bd = d; best = s; } } return best; }
@@ -24070,7 +24076,7 @@ if (typeof window !== 'undefined' && window.__GM) Object.assign(window.__GM, { i
   };
   return M;
 });
-const SF_RELEASE = {"build":"0.255","protocol":8,"rules":"9f93c79b9833acb6fc23119deca731e7752a48c5c54cfff6f351028c71789e33"};
+const SF_RELEASE = {"build":"0.255","protocol":8,"rules":"615aa9e6eebd1a2cec9d6e8efdbc8ed850fe92fc35a4ce58df683fd046c19597"};
 /* ---------- online play (Server Foundation v1): accounts, the online roster and the alpha presence lobby ----------
    The title screen offers Play Offline (the single-player game, saved in this browser, exactly as before) and Play Online.
    Online talks to the Shardfall server on the same origin (server/; docs/server/). It never reads or writes the offline save
@@ -24441,6 +24447,7 @@ function onWorldSource() {
     adventurers: onAdventurersSource,   // MP-04-04d: the wandering adventurers, their homes and hunting grounds
     advTowns: onAdvTownsSource,         // MP-04-04e part 2: the roads between their towns, newcomers' homes
     expeditions: onExpeditionsSource,   // MP-04-04e part 3: the Sunken Bell's levels and stairs, and the way to it from each town
+    roadlife: onRoadlifeSource,         // Living World part 2: the bards' venues and roads, the criers' posts, the encounter grid
     folkLines: () => JSON.parse(JSON.stringify(LIFE_LINES)),
     townSpawns: () => Object.fromEntries(CR.TOWNS.map(t => [t.id, CR.townReady(t.id, { shrines: SHRINES, npcs: ANN.npcs, stand: (x, y) => canStand({ kind: 'player' }, x, y) })])) };
 }
@@ -24994,6 +25001,23 @@ function onSummonSpawners() {
   for (const s of SPAWNS) { const t = ON_SUMMONED[s.type]; if (!t || seen.has(t) || !MON[t] || s.quest) continue; seen.add(t); out.push({ key: `sm:${t}`, type: t, x: +s.x.toFixed(3), y: +s.y.toFixed(3), r: 1, max: 0 }); }
   return out;
 }
+/* Living World part 2 (src/roadlife.js, shared/roadlife.js): what the server needs to run the bards, the criers and the encounters as
+   offline. The bards' venues and the roads between them are the game's own (rlPlan, searched to the end here); the criers' posts;
+   each town's name, market and shrine (where the pilgrims and the pedlar walk); the encounter grid (rlGrid). Same build, same answers. */
+function onRoadlifeSource() {
+  if (typeof RLG === 'undefined') return null;
+  const { plan } = rlPlan(true), r2 = v => Math.round(v * 100) / 100, towns = {};
+  for (const t of RL_TOWNS) { const sh = SHRINES.find(s => s.id === t); if (!sh) continue; const G = lifeTownGeo(t), c = rlCrierSpot(t);
+    towns[t] = { n: rlTownName(t), market: [r2(G.market.x), r2(G.market.y)], shrine: [r2(sh.x + .5), r2(sh.y + 2.5)], crier: c }; }
+  const wild = (typeof wildsTowns === 'function' ? wildsTowns() : SHRINES).map(s => [s.id, r2(s.x), r2(s.y)]);
+  return { version: RL.VERSION, venues: plan.venues, roads: plan.roads, towns, wild, grid: rlGrid() };
+}
+/* Living World part 2: one spawner of each kind an encounter can bring (enc:<type>, never filling by itself, max 0), standing at the first
+   post of that kind; the server places each one where the encounter comes in */
+function onEncounterSpawners() {
+  const out = []; for (const t of RL.encTypes()) { if (!MON[t]) continue; const s = SPAWNS.find(o => o.type === t && !o.quest) || SPAWNS[0]; out.push({ key: `enc:${t}`, type: t, x: +s.x.toFixed(3), y: +s.y.toFixed(3), r: 1, max: 0 }); }
+  return out;
+}
 /* MP-05-09f: the guardians a dug treasure chest raises (SK.TMAP_GUARDS): one spawner of each kind that never fills by itself (max 0,
    like a summoned kind's), standing at the first post of that kind; the server places each guardian beside its chest */
 function onTreasureSpawners() {
@@ -25022,6 +25046,7 @@ function onPopulationSource() {
   for (const o of onFixtureSpawners()) { spawners.push(o); types.add(o.type); }   // MP-05-09d
   for (const o of onSummonSpawners()) { spawners.push(o); types.add(o.type); }   // MP-05-09e
   for (const o of onTreasureSpawners()) { spawners.push(o); types.add(o.type); }   // MP-05-09f
+  for (const o of onEncounterSpawners()) { spawners.push(o); types.add(o.type); }   // Living World part 2: the encounters' beasts and brigands
   for (const o of onPracticeSpawners()) { spawners.push(o); types.add(o.type); }   // MP-05-10
   const species = {};
   for (const t of [...types].sort()) {

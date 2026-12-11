@@ -170,6 +170,7 @@ export interface Creature {
      character on that step: its own name, softer blows (soft: the damage range), town ground under its feet, an empty body,
      and never saved. Only its owner's own weapon earns the step. */
   practice?: { owner: string; key: string; soft: [number, number]; name: string };
+  passing?: boolean;   // Living World part 2 (roadlife.ts): an encounter's beast or brigand, never saved
   /* MP-04-04b (src/ecology.js, src/patrols.js): the camp trip it is on; where it fights from out on a trip (its pursuit is counted
      from there, not from home); when it last ate (a predator hunts again once its meal is spent) and until when it feeds at a kill;
      when a fight it was in was last settled at a distance. Not saved. */
@@ -1107,8 +1108,8 @@ export class Population {
   pack(): PopulationSave {
     const packNo = new Map<Creature, number>(); let n = 0;
     const lead = (c: Creature) => { const l = c.trip ? c.trip.was.get(c) || null : c.leader; return l && this.creatures.has(l) ? l : null; };   // MP-04-04b: out on a trip, its own pack
-    for (const c of this.creatures) { const l = lead(c); if (!c.pet && !c.practice && l && !packNo.has(l)) packNo.set(l, ++n); }
-    const list = [...this.creatures].filter(c => !c.pet && !c.practice).map(c => ({ id: c.id, type: c.type, sp: c.sp.key, x: c.s.x, y: c.s.y, hp: c.hp, hx: c.home.x, hy: c.home.y,
+    for (const c of this.creatures) { const l = lead(c); if (!c.pet && !c.practice && !c.passing && l && !packNo.has(l)) packNo.set(l, ++n); }
+    const list = [...this.creatures].filter(c => !c.pet && !c.practice && !c.passing).map(c => ({ id: c.id, type: c.type, sp: c.sp.key, x: c.s.x, y: c.s.y, hp: c.hp, hx: c.home.x, hy: c.home.y,
       pack: packNo.get(lead(c) || c) || 0, lead: packNo.has(c), hidden: c.hidden, bag: c.bag ? c.bag.items : undefined }));   // MP-04-04c: the save keeps who lies hidden (the game's flag); MP-05-08b: and a rolled pack (SF-QA-024's bag)
     const timers: Record<string, number> = {};
     for (const s of this.spawners) { const left = Math.ceil(s.next - this.t); if (left > 0) timers[s.key] = left; }
