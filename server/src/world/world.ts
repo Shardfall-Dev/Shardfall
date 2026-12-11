@@ -135,6 +135,8 @@ export interface Impact { a: Actor; sp: any; to: { kind: 'creature' | 'player'; 
 export interface CastCmd { op: 'prep' | 'release' | 'cancel' | 'meditate'; spell?: string; scroll?: boolean; nid?: number; rune?: string; x?: number; y?: number; name?: string; form?: string; entry?: number; tome?: string }   // entry / tome: rune tomes (UOR-1b)   // rune / x, y / name: the travel spells (travel.ts)
 export interface Shot { a: Actor; nid: number; at: number; x0: number; y0: number; reach: number; r: SwingResult | null; pvp?: boolean }   // pvp: an arrow at a character, resolved where it lands (characterSwing)
 export interface CombatOpts { SF: any; seed?: number }
+/* MP-08d: the shrines' towns as the help menu names them */
+const TOWN_NAMES: Record<string, string> = { quay: 'the Quay', camp: 'the Ashfen shrine', mynoc: 'Mynoc', vespar: 'Vespar', skara: 'Skara Bryn', moonglen: 'Moonglen', southwatch: 'Southwatch', abeerdoom: 'Abeerdoom' };
 export const COMBAT = { inCombat: 6, regenPerSec: .1, shrineReach: 2.5, ghostReturn: 12 };   // game.js inCombat, the unfed regeneration, nearestRes reach, ghostret wait
 export type Sink = (a: Actor, type: string, payload: object) => void;
 /* anything with a place in the interest grid: a character or a creature */
@@ -2142,6 +2144,35 @@ export class World {
     a.hp = Math.ceil(SF.maxHp(a.ch) * .25); a.s.stam = Math.ceil(SF.maxStam(a.ch) * .2); a.mana = Math.ceil(SF.maxMana(a.ch) * .2); a.dirty = true; a.lastCombat = -99;
     this.event(a.realmId, a.s.x, a.s.y, { k: 'res', t: a.nid, name: shownName(a.mg as Guise, a.info.name) });
     return null;
+  }
+  /* ---------- MP-08d: the help menu (help.ts; the gateway runs it, gm/pages.ts answers pages) ---------- */
+  /* what the self-help journey and a page need to know about a character in the world, or null */
+  helpState(characterId: string) {
+    const a = this.actors.get(characterId); if (!a) return null;
+    const SF = this.SF, heavy = !!(SF && a.ch && SF.EQ.encumbrance(a.ch).ratio > 1 + 1e-9);   // magic.js travelCheck's weight rule, as Rune Recall
+    const upstairs = a.s.x >= 2100 && a.s.x < 2600 && a.s.y >= 12 && a.s.y < 120;   // STOREY_SEA (src/storeys.js): an upper floor, never a place to be stuck
+    return { realmId: a.realmId, x: a.s.x, y: a.s.y, sect: a.s.sect ?? 0, ghost: !!a.ghost, criminal: a.noto === 'criminal', lastCombat: a.lastCombat,
+      sinceCombatS: a.lastCombat <= -99 ? Infinity : this.now - a.lastCombat, rooted: !!(a.rootUntil && a.rootUntil > this.now), heavy, upstairs };
+  }
+  /* move a character to the nearest place to stand at (x, y) in its realm, as a travel spell moves it (queued steps dropped,
+     weapon lowered, the next state puts the page there). False when there is nowhere to stand. */
+  helpMove(characterId: string, x: number, y: number): boolean {
+    const a = this.actors.get(characterId); if (!a || !Number.isFinite(x) || !Number.isFinite(y)) return false;
+    const q = COL.nearestStand(this.worldOf(a.realmId), x, y, 12); if (!q) return false;
+    a.s.x = q.x; a.s.y = q.y; a.s.sect = 0; a.inputs = []; a.armed = 0; a.changed = true; a.dirty = true; this.place(a);
+    return true;
+  }
+  /* the self-help journey's end: beside the nearest town shrine (from a dungeon level or another sealed pocket: the capital) */
+  helpTownOf(characterId: string): { name: string; x: number; y: number } | null {
+    const a = this.actors.get(characterId), t = this.terrain; if (!a || !t || !t.shrines.length) return null;
+    const pocket = !!this.res && inPocket(this.res.pockets || [], Math.floor(a.s.x), Math.floor(a.s.y));
+    let best = pocket ? t.shrines.find(sh => sh.id === 'abeerdoom') || null : null;
+    if (!best) { let bd = Infinity; for (const sh of t.shrines) { const d = Math.hypot(sh.x + .5 - a.s.x, sh.y + .5 - a.s.y); if (d < bd) { bd = d; best = sh; } } }
+    return best ? { name: TOWN_NAMES[best.id] || best.id, x: best.x + .5, y: best.y + 1.7 } : null;
+  }
+  helpTown(characterId: string): { town: string } | null {
+    const to = this.helpTownOf(characterId); if (!to || !this.helpMove(characterId, to.x, to.y)) return null;
+    return { town: to.name };
   }
   /* skills and stats learned in a fight: told to the character, saved, and the movement context follows a changed Dexterity */
   private learned(a: Actor, list: Learned[]) {

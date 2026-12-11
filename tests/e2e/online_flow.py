@@ -276,6 +276,20 @@ async def main():
             await pa.wait_for_function("__ONLINE.world.ignores.length === 0", timeout=8000); await pa.evaluate("__SF.closePanel()")
             await pb.evaluate("chatSay('And now')"); await pa.wait_for_function(f"({RB}.say || {{}}).t === 'And now'", timeout=8000)
             check(True, 'Options lists B; Hear again: A hears B again')
+            # MP-08d: B reports A from the target frame's ⋯ Report: the Help window opens on "Report a player" with A chosen; the page goes
+            # to the server and comes back as waiting; B withdraws it
+            RA = f"[...__ONLINE.world.remotes.values()].find(e => e.kind === 'remote' && e.name === '{na}')"
+            await pb.evaluate(f"__SF.P.sel = {RA}; refreshHud()"); await pb.click('#tgt [data-a=tfmore]'); await pb.click('#tgt [data-a=hpreport]')
+            await pb.wait_for_function("document.querySelector('#panel') && /Page a Game Master/.test(document.querySelector('#panel').textContent) && !!document.querySelector('#hptext')", timeout=8000)
+            check(await pb.evaluate(f"owHelp().cat === 'harass' && owHelp().about === {RA}.characterId"), 'Report opens the Help window on "Report a player" with A chosen')
+            await pb.fill('#hptext', 'Testing the help desk from the browser flow')
+            await shot(pb, 'B_06d_help_report_phone')
+            await pb.click('#panel [data-a=hpsend]')
+            await pb.wait_for_function("__ONLINE.world.help.page && __ONLINE.world.help.page.status === 'open'", timeout=8000)
+            check(await pb.evaluate(f"__ONLINE.world.help.page.cat === 'harass' && __ONLINE.world.help.page.about === '{na}'"), 'the page is with the server, waiting for a Game Master')
+            await shot(pb, 'B_06e_help_waiting_phone')
+            await pb.click('#panel [data-a=hpcancel]'); await pb.wait_for_function("__ONLINE.world.help.page === null", timeout=8000); await pb.evaluate("__SF.closePanel(); __SF.P.sel = null; refreshHud()")
+            check(True, 'B withdraws the page')
             # B leaves the world: A sees B go
             await leave_world(pb)
             try: await pb.wait_for_selector('.oncard', timeout=45000)
