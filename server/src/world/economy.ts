@@ -24,6 +24,7 @@ import fs = require('node:fs');
 import path = require('node:path');
 import { PURSES, type Purse } from './purses';
 import type { Market } from './market';   // MP-04-01: the living market (shelves, prices that follow them, restock)
+import HS = require('../../../shared/housing');   // MP-08h-02: the deeds' plans and prices
 
 /* kind 'quest' (MP-05-10b): a guild officer who only gives work (the Quay's Dena and Mara, server/src/world/quests.ts) */
 export interface Post { key: string; role: string; kind: 'bank' | 'shop' | 'trainer' | 'quest'; name: string; x: number; y: number; town: string | null }
@@ -48,13 +49,18 @@ const isGearLike = (SF: any, id: string) => SF.EQ.isGear(id) || (SF.WEARABLE(id)
    today's price of the next unit, how many are on the shelf, and the label beside it ('3 left', 'sold out') */
 export function stockOf(SF: any, eco: EconomyData, post: Post, market?: Market | null) {
   if (post.kind !== 'shop') return [];
+  if (post.role === ARCHITECT) {   // MP-08h-02: the deeds at their plan's price, never off a shelf; the rest (the surveyor's rod) as any shop
+    const rest = market ? (market.view(post) as any[]).filter(r => !SF.ITEMS[r.itemDef] || !SF.ITEMS[r.itemDef].deed)
+      : (eco.shops[post.role] || []).filter(id => SF.ITEMS[id] && !SF.ITEMS[id].deed && eco.prices[id] !== undefined).map(id => ({ itemDef: id, price: eco.prices[id], stack: !!SF.ITEMS[id].stack }));
+    return deedStock(SF).concat(rest);
+  }
   if (market) return market.view(post);
   return (eco.shops[post.role] || []).filter(id => SF.ITEMS[id] && eco.prices[id] !== undefined).map(id => ({ itemDef: id, price: eco.prices[id], stack: !!SF.ITEMS[id].stack }));
 }
 /* what a shop pays for one unit of an item, or null if it buys none (game.js ACT.sell) */
 /* mul (MP-04-01): the market's curve for a good this keeper sells (src/market.js mktSellPrice: a glut pays less, a shortage more) */
 export function sellPrice(SF: any, eco: EconomyData, it: any, mul = 1): number | null {
-  const d = SF.ITEMS[it.id]; if (!d || !d.trade || d.nosell || it.id === 'gold' || it.starter) return null;   // nosell: a bank note (UOR-1a) is cashed at a bank, never sold
+  const d = SF.ITEMS[it.id]; if (!d || !d.trade || d.nosell || d.deed || it.id === 'gold' || it.starter) return null;   // nosell: a bank note (UOR-1a) is cashed at a bank, never sold; MP-08h-02: no shop buys a house deed (the architect's buy-back is MP-08h-06)
   /* MP-06-01: SF.sellPrice is the game's own buy-back: 40 % of the price (a work tool by its uses left), and for gear the owner's
      modest premium for material and quality (SF.GEAR_SELL, at most ×2) reduced by wear (src/equipment.js). The server's price
      list is the build's (tested), so the rule reads SF.PRICES. */
@@ -101,6 +107,30 @@ export function buy(SF: any, eco: EconomyData, ch: any, post: Post, id: string, 
   if (!SF.removeQty(ch.pack, 'gold', price)) { SF.removeQty(ch.pack, id, n); undo(); return { ok: false, reason: 'Not enough gold.' }; }   // cannot happen after the count; never leaves goods unpaid
   if (purse) purse.g = Math.min(PURSES.cap, purse.g + price);   // D-03: the price goes into the keeper's purse, up to its cap (the rest leaves the economy)
   return { ok: true, gold: -price };
+}
+/* ---------- MP-08h-02: the architect's deeds (docs/design/HOUSING.md section 3, docs/server/HOUSING.md) ----------
+   An architect is a shop counter (the build's 'architect' role: Oswin Marl of Beam & Measure in Mynoc). Its deeds are sold at the plan's
+   price from shared/housing.js, one at a time, outside the living market (no shelf, no curve) and outside the keeper's purse: the
+   whole price leaves the economy (journal category 'housing', owner decision H-5). Anything else it sells (the surveyor's rod) is an
+   ordinary purchase. */
+export const ARCHITECT = 'architect';
+export function deedStock(SF: any) {
+  const out: { itemDef: string; price: number; stack: boolean }[] = [];
+  for (const pid of Object.keys(HS.PLANS)) { const p = HS.PLANS[pid], id = HS.deedId(pid); if (!p.later && SF.ITEMS[id]) out.push({ itemDef: id, price: p.price, stack: false }); }
+  return out;
+}
+export const isDeedBuy = (post: Post, id: unknown) => post.role === ARCHITECT && !!HS.planOfDeed(id);
+export function buyDeed(SF: any, ch: any, post: Post, id: string, n: number): Result {
+  if (post.kind !== 'shop' || post.role !== ARCHITECT) return { ok: false, reason: 'That is not for sale here.' };
+  const pid = HS.planOfDeed(id), plan = pid ? HS.plan(pid) : null;
+  if (!plan || plan.later || !SF.ITEMS[id]) return { ok: false, reason: 'That is not for sale here.' };
+  if (n !== 1) return { ok: false, reason: 'Buy that one at a time.' };
+  const price = plan.price; if (!Number.isSafeInteger(price) || price <= 0) return { ok: false, reason: 'That is not for sale here.' };
+  if (SF.count(ch.pack, 'gold') < price) return { ok: false, reason: 'Not enough gold. A ' + plan.n.toLowerCase() + ' costs ' + price.toLocaleString('en-GB') + ' gold, from your backpack.' };
+  const it = SF.newItem(id, 1, null);
+  const r = SF.addItem(ch.pack, it, SF.EQ.capFor(ch)); if (!r.ok) return { ok: false, reason: cap1(r) };
+  if (!SF.removeQty(ch.pack, 'gold', price)) { SF.removeQty(ch.pack, id, 1); return { ok: false, reason: 'Not enough gold.' }; }   // cannot happen after the count; never a deed unpaid
+  return { ok: true, gold: -price, note: 'Choose your land well: use the deed where the house should stand.' };
 }
 /* sell qty of one backpack item to any shop (game.js ACT.sell) */
 /* D-03 (docs/server/SHOP_PURSES.md): with a purse, the keeper pays out of it: as many as it covers, none when it covers not one */

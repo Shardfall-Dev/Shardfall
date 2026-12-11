@@ -1,12 +1,22 @@
-/* Player housing on the server (docs/design/HOUSING.md). MP-08h-01: only the world's housing mask, where a house may stand by the
-   fixed rules (section 4.1): server/data/housing.bin.gz, one reason byte per tile (shared/housing.js H.R; 0: open), exported by
-   tools/export-world.py from the game's own world (src/online.js onHousingSource) with its hash in resources.json `housing`.
-   The server checks a placement with H.canPlace against this mask, the realm's houses and whoever stands there (MP-08h-02). */
+/* Player housing on the server (docs/design/HOUSING.md, docs/server/HOUSING.md).
+   MP-08h-01: the world's housing mask, where a house may stand by the fixed rules (section 4.1): server/data/housing.bin.gz, one
+   reason byte per tile (shared/housing.js H.R; 0: open), exported by tools/export-world.py from the game's own world
+   (src/online.js onHousingSource) with its hash in resources.json `housing`.
+   MP-08h-02: the houses themselves. A house is realm state with its own table (game.houses, one row per house; one house per
+   account, enforced by a unique index across every realm). It is written only inside the placing character's item transaction
+   (Characters.saveInventory `also`), so the deed leaves the pack in the database exactly when the house row arrives: both or
+   neither. Until that write commits the house is `pending` in memory (already standing: others see it and nothing else may be
+   placed over it), and every write of that character carries it again. A row the database refuses because the account already
+   owns a house elsewhere (another realm, another process, at the same moment) throws HouseTaken: the world takes the house down
+   and gives the deed back (World.houseRefused) before the character's items are written again. Pure helpers here; World
+   (world.ts house / housePlace) applies them. */
 import fs = require('node:fs');
 import path = require('node:path');
 import zlib = require('node:zlib');
 import crypto = require('node:crypto');
 import H = require('../../../shared/housing');
+import COL = require('../../../shared/collision');
+import type { Tx, Db } from '../db/pool';
 
 export interface HousingMask { W: number; H: number; mask: Uint8Array; count: Record<string, number>; spots: number }
 
@@ -24,4 +34,98 @@ export function loadHousingMask(repoRoot: string, worldHash?: string): HousingMa
 export function housingReasonAt(M: HousingMask, x: number, y: number): string {
   if (!Number.isSafeInteger(x) || !Number.isSafeInteger(y) || x < 0 || y < 0 || x >= M.W || y >= M.H) return 'edge';
   return H.reasonName(M.mask[y * M.W + x]);
+}
+
+/* ---------- MP-08h-02: houses ---------- */
+export interface House {
+  id: string; realmId: string; plan: string; x: number; y: number; side: H.Side; name: string;
+  owner: string; account: string; ownerName: string;
+  lists: { coowners: string[]; friends: string[]; bans: string[] };
+  up: H.Upkeep; createdAt: number;
+  /* not yet in the database: the character whose item write carries it, and the deed it was made from (given back if refused) */
+  pending: { by: string; deed: any } | null;
+}
+export const HOUSING = { maxPerRealm: 5000, loadLimit: 10000 };
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+/* thrown inside a character's item transaction when the database already holds a house for that account: nothing is written */
+export class HouseTaken extends Error {
+  readonly houseTaken = true;
+  constructor(readonly houseId: string, readonly characterId: string) { super(`house ${houseId}: the account already owns a house (game.houses one per account)`); this.name = 'HouseTaken'; }
+}
+export const isHouseTaken = (e: unknown): e is HouseTaken => !!e && (e as any).houseTaken === true;
+
+/* the walls and floor of every house standing in a realm, as shared/collision.js setHouses wants them */
+export function houseShapes(list: Iterable<House>) {
+  const out: { walls: number[][]; floor: number[][] }[] = [];
+  for (const h of list) out.push({ walls: H.walls(h.plan, h.x, h.y, h.side), floor: H.rects(h.plan, h.x, h.y, h.side) });
+  return out;
+}
+export function applyHouses(w: COL.World, list: Iterable<House>) { return COL.setHouses(w, houseShapes(list)); }
+/* the house whose footprint holds (x, y), if any */
+export function houseAtPoint(list: Iterable<House>, x: number, y: number): House | null {
+  const fx = Math.floor(x), fy = Math.floor(y); for (const h of list) if (H.inside(H.rects(h.plan, h.x, h.y, h.side), fx, fy)) return h; return null;
+}
+/* the nearest distance from (x, y) to a footprint, in metres (0 inside) */
+export function footDistance(rs: H.Rect[], x: number, y: number) {
+  let best = Infinity; for (const r of rs) { const dx = Math.max(r[0] - x, 0, x - r[2]), dy = Math.max(r[1] - y, 0, y - r[3]); best = Math.min(best, Math.hypot(dx, dy)); } return best;
+}
+
+/* a stored row back into a house; null (and why) when it does not fit the rules any more: such a row is left in the database,
+   untouched and not served, and logged (a GM looks at it), never rewritten */
+export function houseFromRow(r: any): { house: House | null; why?: string } {
+  const plan = H.plan(r.plan); if (!plan) return { house: null, why: 'unknown plan ' + r.plan };
+  if (plan.later) return { house: null, why: 'plan ' + r.plan + ' is not placeable in this build' };
+  if (!H.SIDES.includes(r.side)) return { house: null, why: 'bad side' };
+  if (!Number.isSafeInteger(r.x) || !Number.isSafeInteger(r.y)) return { house: null, why: 'bad place' };
+  if (!UUID_RE.test(String(r.id)) || !UUID_RE.test(String(r.owner_id)) || !UUID_RE.test(String(r.account_id))) return { house: null, why: 'bad ids' };
+  const ids = (l: unknown) => Array.isArray(l) ? l.filter(v => typeof v === 'string' && UUID_RE.test(v)) as string[] : [];
+  const lists = r.lists && typeof r.lists === 'object' ? r.lists : {};
+  const now = Date.parse(r.created_at) / 1000 || 0, u = r.upkeep && typeof r.upkeep === 'object' && Number.isFinite(r.upkeep.due) ? r.upkeep : H.fresh(r.plan, now);
+  return { house: { id: r.id, realmId: r.realm_id, plan: r.plan, x: r.x, y: r.y, side: r.side, name: H.cleanName(r.name, plan.n), owner: r.owner_id, account: r.account_id,
+    ownerName: String(r.owner_name || 'Someone'), lists: { coowners: ids(lists.coowners), friends: ids(lists.friends), bans: ids(lists.bans) }, up: u, createdAt: now, pending: null } };
+}
+
+/* the houses table */
+export interface HouseStore {
+  load(realmId: string): Promise<any[]>;
+  /* inside the placing character's item transaction (after the realm's owner check): the new row, or HouseTaken */
+  insertIn(c: Tx, h: House): Promise<void>;
+  /* how many houses the account owns in other realms (the per-account limit is checked in memory for this realm) */
+  elsewhere(accountId: string, realmId: string): Promise<number>;
+}
+export class PgHouseStore implements HouseStore {
+  constructor(private db: Db) {}
+  async load(realmId: string) {
+    const r = await this.db.query(`select h.id, h.realm_id, h.account_id, h.owner_id, h.plan, h.x, h.y, h.side, h.name, h.lists, h.upkeep, h.created_at, c.name as owner_name
+      from game.houses h join game.characters c on c.id = h.owner_id where h.realm_id = $1 order by h.created_at, h.id limit ${HOUSING.loadLimit}`, [realmId]);
+    return r.rows;
+  }
+  async insertIn(c: Tx, h: House) {
+    const r = await c.query(`insert into game.houses (id, realm_id, account_id, owner_id, plan, x, y, side, name, lists, upkeep)
+      select $1, $2, $3, $4, $5, $6, $7, $8, $9, $10::jsonb, $11::jsonb
+      where exists (select 1 from game.characters where id = $4 and account_id = $3 and realm_id = $2 and deleted_at is null)
+      on conflict do nothing returning id`,
+      [h.id, h.realmId, h.account, h.owner, h.plan, h.x, h.y, h.side, h.name, JSON.stringify(h.lists), JSON.stringify(h.up)]);
+    if (r.rowCount) return;
+    /* nothing inserted: the same house already written (a retry after a commit whose answer was lost) is fine; anything else is
+       the account's other house (or the owner is gone), and the whole transaction is rolled back */
+    const had = await c.query('select 1 from game.houses where id = $1 and account_id = $2 and owner_id = $3', [h.id, h.account, h.owner]);
+    if (!had.rowCount) throw new HouseTaken(h.id, h.owner);
+  }
+  async elsewhere(accountId: string, realmId: string) {
+    const r = await this.db.query('select count(*)::int as n from game.houses where account_id = $1 and realm_id <> $2', [accountId, realmId]);
+    return r.rows[0].n as number;
+  }
+}
+/* the same contract in memory, for unit tests */
+export class MemoryHouseStore implements HouseStore {
+  rows: any[] = []; fail = false;
+  async load(realmId: string) { return this.rows.filter(r => r.realm_id === realmId).map(r => Object.assign({}, r)); }
+  async insertIn(_c: Tx, h: House) {
+    if (this.fail) throw new Error('the database is not reachable');
+    if (this.rows.some(r => r.id === h.id)) return;
+    if (this.rows.some(r => r.account_id === h.account)) throw new HouseTaken(h.id, h.owner);
+    this.rows.push({ id: h.id, realm_id: h.realmId, account_id: h.account, owner_id: h.owner, plan: h.plan, x: h.x, y: h.y, side: h.side, name: h.name, lists: JSON.parse(JSON.stringify(h.lists)), upkeep: JSON.parse(JSON.stringify(h.up)), created_at: new Date().toISOString(), owner_name: h.ownerName });
+  }
+  async elsewhere(accountId: string, realmId: string) { return this.rows.filter(r => r.account_id === accountId && r.realm_id !== realmId).length; }
 }

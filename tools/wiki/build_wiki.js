@@ -313,6 +313,7 @@ add('coming-soon', 'Coming soon', `
 <li><b>Bestiary 2.0:</b> a larger catalogue of creatures with new art.</li>
 <li><b>Real multiplayer:</b> today the world is not shared between players; the server is being built step by step.</li>
 <li><b>New layered armour art</b> and a rebuilt Mynoc.</li>
+<li><b>Player houses (online):</b> buy a deed from Mynoc's master builder, survey open wild land and place a cottage, hall or corner house. Doors, keys, storage and the weekly upkeep follow in later steps.</li>
 </ul>
 <p>Public launch is planned for later. Watch the game's title screen for news.</p>`);
 

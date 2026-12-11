@@ -129,6 +129,7 @@ jobs:
           run giltmaw     python3 tests/giltmaw-smoke/run.py "$G"
           run sorrowstone python3 tests/sorrowstone-smoke/run.py "$G"
           run storeys     python3 tests/storeys-smoke/run.py "$G"
+          run housing     python3 tests/housing-smoke/run.py "$G"
           run wyrmhold    python3 tests/wyrmhold-smoke/run.py "$G"
           run ui          python3 tests/ui-smoke/run.py "$G"
           run nameplate   python3 tests/nameplate-smoke/run.py "$G"

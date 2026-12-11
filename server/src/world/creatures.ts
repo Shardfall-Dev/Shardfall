@@ -291,14 +291,16 @@ export class Population {
   /* footing: the shared collision plus protected ground (game.js canStand for kind 'mon') */
   stand(x: number, y: number) {
     if (!COL.canStand(this.terrain.world, x, y)) return false;
+    if (COL.houseAt(this.terrain.world, x, y)) return false;   // MP-08h-02: the wild never walks into a player house (its open doorway included)
     const fx = Math.floor(x), fy = Math.floor(y); return !(this.data.ground[fy * this.data.W + fx] & 1);
   }
   prot(x: number, y: number) { const fx = Math.floor(x), fy = Math.floor(y); return fx >= 0 && fy >= 0 && fx < this.data.W && fy < this.data.H && (this.data.ground[fy * this.data.W + fx] & 1) === 1; }
   private noSpawn(x: number, y: number) { const fx = Math.floor(x), fy = Math.floor(y); return fx < 0 || fy < 0 || fx >= this.data.W || fy >= this.data.H || (this.data.ground[fy * this.data.W + fx] & 3) !== 0; }
-  /* game.js los: no sight-blocking tile on the line, sampled every quarter tile (MP-05-06b: nor a Wall of Stone, fieldBlocksSight) */
+  /* game.js los: no sight-blocking tile on the line, sampled every quarter tile (MP-05-06b: nor a Wall of Stone, fieldBlocksSight; MP-08h-02: nor a house wall) */
   los(ax: number, ay: number, bx: number, by: number) {
     const d = Math.hypot(bx - ax, by - ay), n = Math.ceil(d / .25), w = this.terrain.world, fld = !!(w.fld && w.fld.size);
     for (let i = 1; i < n; i++) { const x = ax + (bx - ax) * i / n, y = ay + (by - ay) * i / n; if (this.data.sightBlock[COL.tileAt(w, Math.floor(x), Math.floor(y))]) return false; if (fld && COL.fieldAt(w, x, y) === 2) return false; }
+    if (COL.houseSight(w, ax, ay, bx, by)) return false;   // MP-08h-02: a house's walls stop sight as they stop walking (its doorway does not)
     return true;
   }
   /* a pet walks where its owner walks: protected (town) ground keeps out only the wild (game.js canStand: kind 'mon') */
