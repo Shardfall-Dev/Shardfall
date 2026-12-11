@@ -27,6 +27,11 @@ gateway and PostgreSQL).
 | WM1 Stand and Stand Down | Roderic Hale | none | enter war mode; return to peace | 10 gold |
 | LW1 The King's Peace | Roderic Hale | none | open Brother Cael's counter (speak to him) | 10 gold |
 
+| TJ1 Timber for the Hearth | Edwin Hartwood, joiner | none | fell 3 logs (a hatchet on Accept if you hold none) | 12 gold |
+| FS1 A Line in the Water | Dunstan Reel, fishmonger | none | land 2 fish (a rod on Accept if you hold none) | 12 gold |
+| CF1 A Fire in the Wild | Wendel Crane, outfitter | none | light a campfire; make camp by it (4 kindling, a bedroll if none) | 15 gold |
+| HD1 Out of Sight | Nell Cutter, dock fixer | none | hide successfully | 10 gold |
+
 The four starter lessons (Stage 4 of the tutorial queue) count what the server did at a counter or at a bandage: `QEvent`
 `{ type: 'trade', op: 'buy' | 'sell' | 'deposit' | 'withdraw' | 'train' }` from `World.counter` (a deposit of gold, an item or a worn piece
 is `deposit`) and `{ type: 'bandage', kind }` from `finishBandage` (game.js `finishFirstAid`). Their text teaches the rest: the bank is
@@ -91,3 +96,5 @@ The beacon quest (A Light for the Quay); the creator's quest suggestions, the jo
 pins beyond what the claim adds on the page.
 
 Batch 2 adds `QEvent` `cast { spell }` (a spell released by `release`), `tame { mon }` (a taming that succeeded), `war { on }` (the stance changed by `setWar` or by arming) and `talk { npc }` (a counter `open` at that keeper). Their rules are in `STEP_RULES` (`MG1.0`, `TM1.0`, `WM1.0`, `WM1.1`, `LW1.0`).
+
+Batch 3 adds `QEvent` `camp { op }` (`lit` from `lightKindling`, `made` from `campUse`) and `hide` (a successful `hideStep`); lumber and fishing use the existing `harvest`. Rules `TJ1.0`, `FS1.0`, `CF1.0`, `CF1.1`, `HD1.0`.
