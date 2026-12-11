@@ -35,7 +35,9 @@ export type QEvent =
   | { type: 'kill'; mon: string; practice: string | null; wskill: string; ranged: boolean }
   /* Stage 4 starter lessons (game.js ACT buy/sell/dep/wd/train, finishFirstAid): the counter acts the server resolved, and a bandage carried through */
   | { type: 'trade'; op: 'buy' | 'sell' | 'deposit' | 'withdraw' | 'train'; skill?: string }
-  | { type: 'bandage'; kind: string };
+  | { type: 'bandage'; kind: string }
+  /* Stage 5 starter lessons, batch 2: a spell cast, a creature tamed, the war stance chosen, a keeper's counter opened */
+  | { type: 'cast'; spell: string } | { type: 'tame'; mon: string } | { type: 'war'; on: boolean } | { type: 'talk'; npc: string };
 
 export const QUESTS = { maxOwn: 20 };
 
@@ -81,6 +83,11 @@ export const STEP_RULES: Record<string, Rule> = {
   'FP1.1': e => e.type === 'trade' && e.op === 'sell' ? 1 : 0,
   'BD1.0': e => e.type === 'bandage' && e.kind === 'heal' ? 1 : 0,   // Binding Wounds (Brother Cael)
   'LS1.0': e => e.type === 'trade' && e.op === 'train' ? 1 : 0,   // A Lesson Paid For (Sister Ilse)
+  'MG1.0': e => e.type === 'cast' ? 1 : 0,   // Stage 5: A First Spell (Vell Arrant)
+  'TM1.0': e => e.type === 'tame' && (e.mon === 'hare' || e.mon === 'rat') ? 1 : 0,   // A Gentle Hand (Rolf Tanager)
+  'WM1.0': e => e.type === 'war' && e.on ? 1 : 0,   // Stand and Stand Down (Roderic Hale)
+  'WM1.1': e => e.type === 'war' && !e.on ? 1 : 0,
+  'LW1.0': e => e.type === 'talk' && e.npc.startsWith('Brother Cael') ? 1 : 0,   // The King's Peace (Hale sends you to Cael)
   'ED1.0': e => e.type === 'make' && e.out === 'dagger' && e.mat === 'iron' && e.anvil ? e.qty : 0,
 };
 /* steps that keep the piece they counted (game.js steps[].own): only that piece can be delivered */

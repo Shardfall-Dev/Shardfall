@@ -194,6 +194,11 @@ Four short Abeerdoom errands that teach how the town's services work (`docs/desi
 - Two small new quest events, `trade` (buy, sell, deposit, withdraw, train) and `bandage`, fire from the counters and from a finished treatment, offline (`src/game.js`) and online (`World.counter`, `finishBandage`, `STEP_RULES` in `server/src/world/quests.ts`). The bank panel now shows its giver's quest like a shop does.
 - `server/data/resources.json` re-exported. Tests: `tests/server/unit/quests.test.ts` and `tests/abeerdoom-smoke/run.py` (10c).
 
+### Batch 2: magic, taming, war mode and the law
+
+- **A First Spell** (Magister Vell Arrant; Magery 1.1): reagents for the first book, cast any spell. **A Gentle Hand** (Rolf Tanager): tame a hare or a rat. **Stand and Stand Down** (Sergeant Hale): enter war mode, then return to peace. **The King's Peace** (Hale): the law (blue, grey, red, murder counts, full loot, the Greenhand standing and how to renounce it), then speak to Brother Cael.
+- Four small quest events: `cast` (a spell released), `tame`, `war` (the stance chosen) and `talk` (a keeper's counter opened), offline (`src/magic.js`, `src/game.js`) and online (`World.release`, `tameStep`, `setWar`, counter `open`; `STEP_RULES`). Tests: `quests.test.ts` and abeerdoom smoke 10d.
+
 ## v0.242 — Online: the adventurers learn, mend their kit, walk back as ghosts and move between towns (MP-04-04e, part 2)
 
 Aldric, Brenna, Corvin, Dara, Elsbeth and Fenwick now grow and travel online (`docs/server/ADVENTURERS.md` "Wear, learning, death and moving on").
