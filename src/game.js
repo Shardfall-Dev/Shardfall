@@ -133,7 +133,7 @@ function gain(key, diff, ctx) { const v = sv(key), ch = SF.SK.windowChance(v, di
 
 /* ---------- sound: src/audio.js (SFXA) plays the sound pack; this section decides what plays and where ---------- */
 let AC = null, muted = false;   // AC is SFXA's shared AudioContext once a gesture unlocks it; muted persists in SETTINGS
-const SND = { gainAt: -9, hurtAt: -9, stepAcc: 0, zone: null, ambNext: 0, ambPos: null, grp: {}, musWant: undefined, musAt: 0, musFirst: 0 };
+const SND = { gainAt: -9, hurtAt: -9, stepAcc: 0, zone: null, ambNext: 0, ambPos: null, grp: {}, musWant: undefined, musAt: 0, musFirst: 0, scCur: null, scKey: '', scNext: 0, scSt: 0, scState: null };
 const snd = (ev, o) => SFXA.play(ev, o);                                                     // UI and the player's own sounds: centred
 const sndAt = (ev, at, o) => SFXA.play(ev, Object.assign({ pos: { x: at.x, y: at.y }, ent: at.kind ? at : null, key: at.id }, o || {}));
 const sndOnce = (k, cd) => { if (GT < (SND.grp[k] || 0)) return false; SND.grp[k] = GT + cd; return true; };   // group cooldown
@@ -210,11 +210,50 @@ const ZONE_MUSIC = { quay: '01-saltmarsh-home', homes: '01-saltmarsh-home', beac
   ford: '03-mist-on-the-causeway', silt: '03-mist-on-the-causeway', ashfen: '03-mist-on-the-causeway', camp: '03-mist-on-the-causeway', wreck: '03-mist-on-the-causeway',
   bell: '04-the-empty-watch', bell1: '04-the-empty-watch', bell2: '04-the-empty-watch', bell3: '04-the-empty-watch' };
 Object.assign(ZONE_MUSIC, ANN_ZONE_MUSIC); ZONE_MUSIC.cem_quay = '04-the-empty-watch';
+/* the second score (assets/music/v1.1.0, "s2-" ids): an area asks for a short playlist by place and hour; each cue plays through once,
+   then another from the list (never the same one twice running) takes over with the usual crossfade. Missing cues fall back to ZONE_MUSIC. */
+const SCORE_WYRM = ['s2-boss'], SCORE_DUNGEON = ['s2-dungeon', '04-the-empty-watch'];
+function scoreList(z, st) {
+  const base = ZONE_MUSIC[z] || null;
+  if (!st) return base ? [base] : [];
+  const night = st.hour >= 21 || st.hour < 5, ok = l => l.filter(i => typeof MUSIC !== 'undefined' && MUSIC[i]);
+  if (st.dungeon) return st.dg === 'bell' ? ok([base || '04-the-empty-watch']) : st.dg === 'wyrmhold' && st.depth > 1 ? ok(SCORE_WYRM) : ok(SCORE_DUNGEON);
+  if (st.inside === 'inn') return ok(['s2-inn']);
+  if (st.inside) return ok(night ? ['s2-town-night'] : [base]);   // houses keep the town's tune, softly
+  if (st.town) return ok(st.water > .25 ? ['s2-sea', base] : night ? ['s2-town-night', base] : z === 'abeerdoom' ? [base, 's2-court', '01-saltmarsh-home'] : [base, '01-saltmarsh-home']);
+  if (st.water > .45) return ok(['s2-sea', base]);
+  if (night) return ok(['s2-wilds-night', base]);
+  const road = z === 'safe' || z === 'roads' || z === 'cross' || z === 'crownlands';
+  return ok(road ? ['s2-road', base, 's2-wilds-day'] : ['s2-wilds-day', base, 's2-road']);
+}
+function scorePick(list) {
+  const key = list.join('|'), cur = SND.scCur;
+  if (key === SND.scKey && list.includes(cur) && GT < SND.scNext) return cur;
+  SND.scKey = key; if (!list.length) return null;
+  let c = cur; if (!list.includes(c) || GT >= SND.scNext) { const alt = list.length > 1 ? list.filter(i => i !== cur) : list; c = alt[Math.floor(SFXA.rand() * alt.length)]; }
+  SND.scCur = c; SND.scNext = GT + ((MUSIC[c] && MUSIC[c].loopEnd) || 90) + 3; return c;
+}
 function musicTick(z) {
-  const want = P.ghost ? null : ZONE_MUSIC[z] || null;
+  let want = null;
+  if (!P.ghost) {
+    if (GT >= SND.scSt) { SND.scSt = GT + 1; try { SND.scState = SFXA.ambState && SFXA.ambState(); } catch (e) { SND.scState = null; } }
+    want = scorePick(scoreList(z, SND.scState)) || ZONE_MUSIC[z] || null;
+  }
   if (want !== SND.musWant) { SND.musWant = want; SND.musAt = GT + (SFXA.musicNow || SND.musFirst ? 3 : 0); SND.musFirst = 1; }
   if (GT >= SND.musAt) SFXA.music(SND.musWant);
 }
+/* what src/ambience.js needs to know about the place, polled four times a second there (also online); null while no world runs */
+const AMB_WINDY = { beacon: 1, pine: 1, ridge: 1, greyspine: 1, barrows: 1, reach: 1, ford: 0 }, AMB_FOREST = { pine: 1, woods: 1, mglen: 1, vale: 1 };
+SFXA.ambState = () => {
+  if (typeof P === 'undefined' || !P || !P.x) return null;
+  const x = Math.floor(P.x), y = Math.floor(P.y), L = levelOf(x, y), z = zoneAt(x, y), nm = ZONE_NAME[z] || '';
+  const frac = f => { let n = 0, c = 0; for (let dy = -12; dy <= 12; dy += 4) for (let dx = -12; dx <= 12; dx += 4) { c++; if (f(tAt(x + dx, y + dy))) n++; } return n / c; };
+  let forge = null; for (const s of STATIONS) if (s.k === 'forge' || s.k === 'anvil') { const dx = s.x + .5 - P.x, dy = s.y + .5 - P.y, d = Math.hypot(dx, dy); if (d < 24 && (!forge || d < forge.d)) forge = { dx, dy, d }; }
+  const b = L ? null : insideBuildTile(x, y);
+  return { zone: z, hour: hourOfDay(), ghost: !!P.ghost, town: /protected/.test(nm), dungeon: !!L, dg: L ? L.dg : null, depth: L ? LEVELS.filter(l => l.dg === L.dg && l.id <= L.id).length : 0,
+    inside: b ? (/inn|tavern/.test((b.kind || '') + (b.role || '') + (b.svc || '')) ? 'inn' : 'house') : null, water: L ? 0 : frac(t => t === T.WA), marsh: L ? 0 : frac(t => t === T.SH || t === T.RB || t === T.MR),
+    windy: !!AMB_WINDY[z], forest: !!AMB_FOREST[z], forge: L ? null : forge, combat: inCombat() };
+};
 /* per frame: drop cancelled scheduled sounds, clear stale ones on a zone change, schedule sparse ambience */
 function sndTick() {
   SFXA.tick(); if (!P) return;
@@ -1113,7 +1152,7 @@ function openCorpse(c) {
   if (!lootGuard(c, 2)) return;
   const tok = P.opening = GT + .35; at(.35, () => { if (P.opening !== tok) return; P.opening = 0; if (lootGuard(c, 3, true)) { P.lootOpen = c; openPanel('loot'); sndAt('loot.rummage', c); } });
 }
-function talk(n) { if (lawRefuses(n)) return; if (!P.ghost && n.name) questEvent({ type: 'talk', npc: n.name });   /* Stage 5: a starter errand can send you to speak to someone */ if (advTalk(n)) return; if (n.dev) return say(n, n.nav && n.nav.state === 'moving' ? 'On my way to ' + (n.nav.goal.name || 'somewhere') + '.' : 'Just passing through.'); if (!P.ghost && teachesHere(n)) { P.talkTo = n; return openPanel('trainer'); } if (lifeTalk(n)) return; if (annTalk(n)) return; if (n.role === 'assay' || n.role === 'qsmith') { if (P.ghost) return; P.talkTo = n; return openPanel('guild'); } if (n.role === 'quaywarden') { if (P.ghost) return resurrect(); P.talkTo = n; return openPanel('quest'); } if (n.role === 'healer' || n.role === 'guard') { if (P.ghost) return resurrect(); say(n, n.role === 'guard' ? 'Keep the peace inside the Quay.' : 'Rest easy. Bind at the shrine if you travel.'); return; } P.talkTo = n; openPanel(n.role === 'banker' || n.role === 'campbank' ? 'bank' : n.role === 'trainer' ? 'trainer' : 'shop'); }
+function talk(n) { if (lawRefuses(n)) return; if (!P.ghost && n.name) questEvent({ type: 'talk', npc: n.name });   /* Stage 5: a starter errand can send you to speak to someone */ if (advTalk(n)) return; if (rlTalk(n)) return; if (n.dev) return say(n, n.nav && n.nav.state === 'moving' ? 'On my way to ' + (n.nav.goal.name || 'somewhere') + '.' : 'Just passing through.'); if (!P.ghost && teachesHere(n)) { P.talkTo = n; return openPanel('trainer'); } if (lifeTalk(n)) return; if (annTalk(n)) return; if (n.role === 'assay' || n.role === 'qsmith') { if (P.ghost) return; P.talkTo = n; return openPanel('guild'); } if (n.role === 'quaywarden') { if (P.ghost) return resurrect(); P.talkTo = n; return openPanel('quest'); } if (n.role === 'healer' || n.role === 'guard') { if (P.ghost) return resurrect(); say(n, n.role === 'guard' ? 'Keep the peace inside the Quay.' : 'Rest easy. Bind at the shrine if you travel.'); return; } P.talkTo = n; openPanel(n.role === 'banker' || n.role === 'campbank' ? 'bank' : n.role === 'trainer' ? 'trainer' : 'shop'); }
 
 /* ---------- world population ---------- */
 function populate() {
@@ -1130,6 +1169,7 @@ function populate() {
   lifePopulate(npc); advPopulate(npc);   // advPopulate: the NPC adventurers (v0.36, src/adventurers.js)   // Living World phase 4: homes, workplaces, routines, residents, guard patrols, the travelling merchant (src/townlife.js)
   if (!ecoRestore()) for (let i = 0; i < 12; i++) { for (const s of SPAWNS) s.next = 0; spawnTick(true); }   // a save with its creatures brings them back (phase 6); otherwise the world fills fresh
   storeyLodgers(npc);   // the King's Rest's guests, who sleep upstairs (src/storeys.js); last, so no older actor's id moves
+  rlPopulate(npc);   // Living World part 2: the town criers and travelling bards (src/roadlife.js), after every older actor
 }
 const SHOPS = { provisioner: ['hatchet', 'pickaxe', 'knife', 'rod', 'tongs', 'sewkit', 'cloth', 'vial', 'bandage', 'lanternoil', 'cookedmeat', 'shirt', 'trousers', 'shoes', 'cloak', 'lute', 'lockpick', 'repairkit'], smith: ['dagger', 'kryss', 'spear', 'sword', 'battleaxe', 'glaive', 'mace', 'waraxe', 'hammer', 'ironbar', 'ringmail_tunic', 'ringmail_sleeves', 'ringmail_gloves', 'ringmail_leggings', 'chain_coif', 'chain_tunic', 'chain_leggings', 'plate_gorget', 'plate_chest', 'plate_arms', 'plate_gauntlets', 'plate_leggings', 'bascinet', 'open_helm', 'closed_helm', 'plate_helm', 'buckler', 'metal_shield', 'kite_shield'], workshop: ['shortbow', 'crossbow', 'heavycrossbow', 'arrow', 'bolt', 'pine', 'buckler', 'wooden_shield', 'strap', 'trapkit', 'repairkit'], apothecary: ['reedash', 'shelldust', 'marshroot', 'lanternoil', 'blacksalt', 'vial', 'draught', 'antidote', 'manatonic', 'stamtonic', 'cinder'], outlaw: ['bandage', 'draught', 'arrow', 'cookedmeat', 'cloth', 'vial', 'reedash', 'marshroot', 'knife', 'dagger', 'lockpick', 'venom', 'trapkit'] };
 /* Weapon System V1.1: the 33 new weapons are sold where their trade is (smith: metal, workshop: wood and ammo weapons, provisioner: kitchen blades) */
@@ -1165,7 +1205,7 @@ function update(dt) {
     if (!inCombat() && !P.poison) P.hp = Math.min(SF.maxHp(P), P.hp + (P.fed > GT ? 1 : .1) * dt);
     if (P.poison && GT >= P.poison.next) { P.poison.next = GT + SF.POISON_GAP; damagePlayer(SF.POISON[P.poison.tier], null, 'poison'); if (P.poison && --P.poison.ticks <= 0) P.poison = null; }
   }
-  procTick(); lawTick(); advWorldTick(); npcdTick(); ambTick(); navTick(); ecoTick(); const aiT0 = DEV.on ? performance.now() : 0;
+  procTick(); lawTick(); advWorldTick(); npcdTick(); ambTick(); rlTick(dt); navTick(); ecoTick(); const aiT0 = DEV.on ? performance.now() : 0;
   for (const e of ents.slice()) {                                    // every actor is driven by its controller; corpses are objects that decay
     if (e.gone || e === P) continue;
     if (e._paceLeft > 0 && monPaceSkip(e, dt)) continue;   // a creature off screen on its slower pace (MON_PACE)
@@ -1417,14 +1457,18 @@ function genDungeon(r, carve) {
   L1.forEach((o, i) => { if (i === 0 || i === L1.length - 1) return; mk(o, rpick(['spider', 'smuggler', 'skeleton', 'skeleton']), 2); if (rc() < .5) placeChest(o.x + 2, o.y + o.h - 2, i % 2 ? 1 : 0); });
   L2.forEach((o, i) => { if (i === 0) return; mk(o, rpick(['wisp', 'sentinel', 'skeleton']), 2); if (rc() < .5) placeChest(o.x + 2, o.y + o.h - 2, 1); });
   L3.forEach((o, i) => { if (i === 0) return; if (o.boss) { mk(o, 'bellkeeper', 1, { r: 1, delay: 600, boss: true }); placeChest(o.x + 2, o.y + 2, 2); placeChest(o.x + o.w - 3, o.y + 2, 2); return; } mk(o, rpick(['sentinel', 'captain', 'wisp']), i % 3 === 0 ? 1 : 2); if (rc() < .5) placeChest(o.x + 2, o.y + o.h - 2, 2); });
-  /* the drowned chapel's dressing: broken columns, fallen stone, bones, standing water, old candelabra, a few statues and crates; deeper is bleaker (own stream) */
-  const BELL = [['kp_pillar_broken', 3], ['kp_rubble', 4], ['hd_bones', 3], ['hd_puddle', 3], ['kp_candelabra', 2], ['kp_statue', 1], ['hd_crates', 2], ['kp_shards', 1]];
-  for (const L of LEVELS) if (L.dg === 'bell') dunDress(rooms[L.id], 'bell' + L.id, 7300 + L.id, L.id === 3 ? BELL.concat([['kp_pillar', 3], ['kp_statue', 2]]) : BELL, L.id === 1 ? 3 : 4, BELL.concat([['kp_pillar', 5], ['kp_candelabra', 3]]));
+  /* the drowned chapel's dressing (Blender kit bell-v1, src/envkit-art-bell.js, plus a few keep-v1 and hollowdeep-v1 pieces): nets and kelp and barrels
+     up top, pews and chains and barnacle columns below, anchors, ribs and lamps round the bell chamber; deeper is bleaker (own stream) */
+  const BELL = [['sb_net', 2], ['sb_net_heap', 2], ['sb_kelp_a', 2], ['sb_kelp_b', 3], ['sb_barrel', 2], ['sb_barrel_tipped', 1], ['sb_pew', 2], ['sb_pew_broken', 2], ['sb_lantern', 2], ['sb_shells', 2], ['sb_weed', 4],
+    ['kp_rubble', 2], ['hd_bones', 2], ['hd_puddle', 2], ['kp_candelabra', 1]];
+  const BELL2 = BELL.concat([['sb_pillar', 2], ['sb_pillar_broken', 2], ['sb_chain', 2], ['sb_ribs', 1]]), BELL3 = BELL.concat([['sb_pillar', 3], ['sb_pillar_broken', 1], ['sb_anchor', 2], ['sb_ribs', 2], ['sb_chain', 2], ['kp_statue', 1]]);
+  const BELLB = [['sb_bell', 3], ['sb_pillar', 5], ['sb_anchor', 2], ['sb_ribs', 2], ['sb_lantern', 3], ['sb_chain', 2], ['sb_kelp_a', 2], ['sb_weed', 3], ['kp_candelabra', 2]];
+  for (const L of LEVELS) if (L.dg === 'bell') dunDress(rooms[L.id], 'bell' + L.id, 7300 + L.id, L.id === 3 ? BELL3 : L.id === 2 ? BELL2 : BELL, L.id === 1 ? 5 : 7, BELLB);
 }
 /* Dungeon dressing from the Blender kits (keep-v1, hollowdeep-v1): a few extra props in every hall, from their own seeded stream and laid after
-   the creatures and chests, so no layout, spawner or chest moves. kinds = [[sprite id, weight], ...]; never on the hall's central cross (the passages),
-   on a stair, a chest, a lamp or water, and never two props closer than 1.7 tiles. Skips ids whose art is missing (older builds). */
-function dunDress(rooms, zone, seed, kinds, per, bossKinds) {
+   the creatures and chests, so no layout, spawner or chest moves. kinds = [[sprite id, weight], ...]; never on the hall's central cross (the passages) or where the optional avoid(x, y) says no (Wyrmhold's blood channels stay clear to wade),
+   on a stair, a chest, a lamp or water, and never two props closer than 1.5 tiles. Skips ids whose art is missing (older builds). */
+function dunDress(rooms, zone, seed, kinds, per, bossKinds, avoid) {
   const rr = mulberry(seed), ok = kinds.filter(k => ENV_SPR[k[0]]); if (!ok.length) return 0; const tot = ok.reduce((a, k) => a + k[1], 0), used = [];
   const free = (x, y) => tAt(x, y) === T.CF && !STAIRS.some(o => Math.abs(o.x - x) <= 1 && Math.abs(o.y - y) <= 1);
   const clear = (x, y) => { for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) { const t = tAt(x + dx, y + dy); if (t === T.CH || t === T.LP || t === T.SU || t === T.SD) return false; } return true; };
@@ -1433,7 +1477,7 @@ function dunDress(rooms, zone, seed, kinds, per, bossKinds) {
   rooms.forEach((o, i) => { const boss = !!o.boss, want = boss ? 8 : (i === 0 ? 2 : per + Math.floor(rr() * 3)), list = boss && bossKinds ? bossKinds.filter(k => ENV_SPR[k[0]]) : ok, lt = list.reduce((a, k) => a + k[1], 0);
     if (!list.length) return;
     for (let k = 0, made = 0; made < want && k < 60; k++) { const x = o.x + 1 + Math.floor(rr() * (o.w - 2)), y = o.y + 1 + Math.floor(rr() * (o.h - 2));
-      if (!free(x, y) || !clear(x, y) || Math.abs(x - o.cx) <= 1 || Math.abs(y - o.cy) <= 1) continue; if (used.some(u => Math.hypot(u[0] - x, u[1] - y) < 1.7)) continue;
+      if (!free(x, y) || !clear(x, y) || Math.abs(x - o.cx) <= 1 || Math.abs(y - o.cy) <= 1 || (avoid && avoid(x, y))) continue; if (used.some(u => Math.hypot(u[0] - x, u[1] - y) < 1.5)) continue;
       const id = pick(list, lt), px = x + .5, py = y + .5, p = place(id, px, py, { col: !!ENV_COL[id] }); p.dun = 1; used.push([x, y]); made++; n++; } });
   return n;
 }
@@ -3172,8 +3216,11 @@ try { Object.assign(SETTINGS, JSON.parse(localStorage.getItem('shardfall.setting
 const saveSettings = () => { try { localStorage.setItem('shardfall.settings', JSON.stringify(SETTINGS)); } catch (e) { } };
 if (!(SETTINGS.bagStyleV >= 2)) { delete SETTINGS.bagStyle; SETTINGS.bagStyleV = 2; saveSettings(); }
 muted = !!SETTINGS.muted; SFXA.setMuted(muted);   // mute persists with the other settings
+SFXA.scoreOn = typeof MUSIC !== 'undefined' && !!MUSIC['s2-inn'];   // the second score is present: it replaces the synthesised moods
 SFXA.musicOn = SETTINGS.music !== false;           // music on unless turned off in the menu
+SFXA.setVolume('music', SETTINGS.musicVol === undefined ? 1 : SETTINGS.musicVol / 100); SFXA.setVolume('amb', SETTINGS.ambVol === undefined ? 1 : SETTINGS.ambVol / 100);   // Options sliders, 0 to 100
 
+document.addEventListener('input', e => { const t = e.target; if (!t || !t.dataset || !t.dataset.vol) return; const v = Math.max(0, Math.min(100, +t.value || 0)); SETTINGS[t.dataset.vol === 'amb' ? 'ambVol' : 'musicVol'] = v; saveSettings(); SFXA.setVolume(t.dataset.vol, v / 100); });
 /* ---------- HUD ---------- */
 function bar(id, v, m, lbl) { const el = $(id); el.querySelector('i').style.width = cl(v / m * 100, 0, 100) + '%'; el.querySelector('span').textContent = lbl + ' ' + Math.floor(v) + '/' + m; }
 function refreshHud() {
@@ -3439,7 +3486,8 @@ function optionsPanel() {
     h += '<div class="sec">Ignored players</div>' + (ONW.ignores.length ? ONW.ignores.map(e => `<div class="row"><span class="nm">${esc(e.name || 'Someone')}</span>${btn('ignore', 'Hear again', { id: e.id, op: 'remove' })}</div>`).join('') : '<p class="note">Nobody. Choose another player, press ⋯ and Ignore to stop hearing what they say.</p>');
   }
   if (typeof ONW !== 'undefined' && ONW) h += '<div class="sec">Help</div>' + row('Game Masters', btn('hpopen', 'Page a Game Master'), 'Stuck, someone harassing you, a bug: page a Game Master, or ask to be helped to the nearest town.');   // MP-08d
-  h += '<div class="sec">Sound</div><div class="grid2">' + btn('mute', muted ? 'Sound off' : 'Sound on') + btn('music', SFXA.musicOn ? 'Music on' : 'Music off') + '</div>';
+  h += '<div class="sec">Sound</div><div class="grid2">' + btn('mute', muted ? 'Sound off' : 'Sound on') + btn('music', SFXA.musicOn ? 'Music on' : 'Music off') + '</div>'
+    + `<div class="row"><span class="nm">Ambience</span><input type="range" min="0" max="100" step="5" data-vol="amb" value="${SETTINGS.ambVol === undefined ? 100 : SETTINGS.ambVol}" aria-label="Ambience volume"></div><div class="row"><span class="nm">Music</span><input type="range" min="0" max="100" step="5" data-vol="music" value="${SETTINGS.musicVol === undefined ? 100 : SETTINGS.musicVol}" aria-label="Music volume"></div><p class="note">Ambience is the wind, water, crowds and the world around you; music is the score.</p>`;
   h += '<div class="sec">Game</div><div class="grid2">' + btn('savenow', 'Save now') + btn('open', 'How to play', { p: 'help' }) + btn('open', 'Event log', { p: 'log' }) + '</div>';
   h += `<p class="note" style="margin-top:12px">Shardfall web slice · offline M1. ${btn('wipe', 'Delete character', {}, 'on')}</p>`;
   return ['Options', h];
@@ -4534,7 +4582,8 @@ function spawnMon(type, dx = 3, dy = 0) { const d = MON[type]; if (!d) return nu
   return addEnt({ kind: 'mon', type, name: d.n, x, y, hp: d.hp, max: d.hp, state: 'idle', home: { x, y }, sect: 0, ward: 0 }); }
 /* __SF is a development and test hook (the browser suites drive the game through it). It is not a security boundary: anything
    here is reachable from the console in an offline single-player game, and a multiplayer server must not trust the client. */
-window.__SF = { trainerHint, paintPlayerDoll, WILDS, h3ClothTint, MON_PACE, EXP, LEVELS, MKT, REC, expDev, expEnd, expLoad, expPrey, expRegister, expRegisterBell, expSave, expStart, expTick, mktBuy, mktDefs, mktDeliver, mktDev, mktKeepers, mktLeft, mktLoad, mktPriceOf, mktSave, mktSell, mktSellPrice, mktShop, mktTick, mktTownPrices, patGatherAdv, patSettleAdv, recDev, recHealers, recRegen, recSeek, recTick, bsLoad, drawBestiary, bsVariantOf, BALIAS, BSR, BSM, BMOB, B2, B2_REF, B2_LOG, B2_SITES, MSI, SKD, ARMORED, SPECIES_CLASS, CHAT, chatOpen, chatClose, chatSay, chatHear, NPM, npRel, NPL, MYNOC_PLAN, AB_PLAN, AB, abZone, abAudience, abCourtOpen, abObjective, questObjective, abMineAt, missFx, monCalm, ecoSortieEnd, PATROL, patPlan, patRoute, patGround, patEncTick, patGather, patSettle, patDev, patRoads, AMB, ambTick, ambStart, ambSpot, ambRoad, ambCamp, ambEscort, ambOnDepart, ambSave, ambLoad, ambDev, escortThink, REMAINS, remainsSave, remainsLoad, traderUnload, get DP() { return DP; }, get DPR() { return DPR; }, get ZOOM() { return ZOOM; }, BB_BUDGET, LB, SAVE, saveData, get saveLocked() { return saveLocked; }, NPCD, CRIM, npcDies, npcdReturn, npcdTick, npcdLooted, npcdById, npcdSave, npcdLoad, crimPreyFor, crimBodyFor, lawOutlawSeen, advGeo, ADV, npcUp, advTick, advThink, advDamaged, advDies, advResurrect, advCast, advSave, advLoad, advInspect, advDev, advPickGround, advTalk, advLooted, advById, advChoice: advSpellChoice, get LAW() { return LAW; }, LAWF, LAW_WITNESS, lawAggress, lawCallOut, lawCrime, lawWitness, lawDowned, lawReport, lawRefuses, lawGuardTarget, lawRegion, notoOf, notoColor, lawSave, lawLoad, toggleArm, attackTick, FRAME_ERR, SHRINES, los, NPCF, NPC_FIGHT, NPC_DOWN_TIME, npcArm, damageNpc, npcEngage, npcCombatant, npcUp, npcSave, ecoTargetable, readSave, validateSave, get WS() { return WS; }, dist, closePanel, lifeSave, LIFE, LIFE_SCHED, lifeTick, lifeResume, lifeInspect, lifeTownGeo, lifeTalk, talk, ECO, ECOS, ECO_FACTIONS, factionOf, ecoThink, ecoInspect, ecoRegionCounts, ecoSave, ecoEnemy, ecoSeesPlayer, spawnTick, ecoTick, rmEnt, ecoP, ecoActivity, ecoSenseOf, ecoSenseCtx, get CRE() { return CRE; }, sndAt, beastSprite, FRONT, annWarp, annUnwarp, ANN_RIGID, get ANN_BOUNDS() { return ANN_BOUNDS; }, STAIRS, KBUILD, insideBuild, NAV, navTo, navStep, navStatic, navRequest, navTick, navGraph, navPlaces, devTraveller, lightNow, hourOfDay, STEPPER, simStep, get ALPHA() { return ALPHA; }, DEV, setDoor, SIM, simAdopt, archetypeOf, damageActor, aidOf, CONTROL, inspect: e => SIM.inspect(e, e ? Object.assign({ tick: e === P || !!CONTROL[e.ctrl] }, e === P ? { hp: [Math.round(P.hp), SF.maxHp(P)] } : null) : null), LOG, spawnMon, ANN, annTravel, annGateTo, get miniImg() { return miniImg; }, canStand, drawMap, openScreen, closeScreen, get SCREEN() { return SCREEN; }, get PANEL_K() { return PANEL; }, GW: W, GH: H, BESTIARY, bestiaryPose, get BSI() { return BSI; }, aiMon, setRng: f => { R = f || Math.random; procSeed(f ? 0x9e3779b9 : (Date.now() ^ 0x5bd1e995)); }, RES, gq, GQD, gqStep, gqReady, gqHere, tutTick, TUT_SPOT, TUT_PRACTICE, questEvent, startCraft, startSurvey, finishStroke, migrateSave, save, get CUI() { return CUI; }, isQuayNode, QUAY_ROCKS, QUAY_TREES, guildObjective, moveBy, BUILD, LM, protAt, zoneAt, BLK, levelAt, get Q() { return Q(); }, get P() { return P; }, ents, update, render, tapWorld, interact, useSlot, castSlot, toggleArm, ACT, MON, SF, get GT() { return GT; }, get CAM() { return CAM; }, startGather, nodeAt, CHESTS, TRAPS, openPanel, get PANEL() { return PANEL; }, get AIM() { return AIM; }, releaseHeld, tAt, T, finishGather, nodeStock, SHRINES, STATIONS, damagePlayer, DOORS, useDoor, surfaceStep, damageMon, killMon, addEnt, openCorpse, JOY, firstAid, firstAidOther, finishFirstAid, swingAt, strikeOne, applyBlow, fighter, allyOf, allyDies, damageAlly, allyCommand, anatomyCheck, weaponChanged, findTool, makeAlly, FX, EFX, tSet, refreshHud, SPAWNS, screenOf: e => ({ x: (SX(e.x, e.y) - CAM.x) / CAM.f, y: (SY(e.x, e.y) - CAM.y) / CAM.f }), get W() { return wDef(); }, procSeed, toggleWar, setWar, warOf, armOn, warDefend, stanceClip, playerClip, HERO3D: typeof HERO3D !== 'undefined' ? HERO3D : null, H3, gaitOf, gaitFrame, h3Outfit, h3Pieces, h3Whole, h3Stack, h3Body, h3Weapon, h3Clip, drawPlayer3D, TD, PIECES, MAPROT, MV, mapPt, drawNpc3D, finishCraft, interactExtra, monStrike, pctText, petTick, stairFollowers, worldTick, skipGT: d => { GT += d; } };
+window.__SF = { trainerHint, paintPlayerDoll, WILDS, h3ClothTint, MON_PACE, EXP, LEVELS, MKT, REC, expDev, expEnd, expLoad, expPrey, expRegister, expRegisterBell, expSave, expStart, expTick, mktBuy, mktDefs, mktDeliver, mktDev, mktKeepers, mktLeft, mktLoad, mktPriceOf, mktSave, mktSell, mktSellPrice, mktShop, mktTick, mktTownPrices, patGatherAdv, patSettleAdv, recDev, recHealers, recRegen, recSeek, recTick, bsLoad, drawBestiary, bsVariantOf, BALIAS, BSR, BSM, BMOB, B2, B2_REF, B2_LOG, B2_SITES, MSI, SKD, ARMORED, SPECIES_CLASS, CHAT, chatOpen, chatClose, chatSay, chatHear, NPM, npRel, NPL, MYNOC_PLAN, AB_PLAN, AB, abZone, abAudience, abCourtOpen, abObjective, questObjective, abMineAt, missFx, monCalm, ecoSortieEnd, PATROL, patPlan, patRoute, patGround, patEncTick, patGather, patSettle, patDev, patRoads, AMB, ambTick, ambStart, ambSpot, ambRoad, ambCamp, ambEscort, ambOnDepart, ambSave, ambLoad, ambDev, escortThink, REMAINS, remainsSave, remainsLoad, traderUnload, get DP() { return DP; }, get DPR() { return DPR; }, get ZOOM() { return ZOOM; }, BB_BUDGET, LB, SAVE, saveData, get saveLocked() { return saveLocked; }, NPCD, CRIM, npcDies, npcdReturn, npcdTick, npcdLooted, npcdById, npcdSave, npcdLoad, crimPreyFor, crimBodyFor, lawOutlawSeen, advGeo, ADV, npcUp, advTick, advThink, advDamaged, advDies, advResurrect, advCast, advSave, advLoad, advInspect, advDev, advPickGround, advTalk, advLooted, advById, advChoice: advSpellChoice, get LAW() { return LAW; }, LAWF, LAW_WITNESS, lawAggress, lawCallOut, lawCrime, lawWitness, lawDowned, lawReport, lawRefuses, lawGuardTarget, lawRegion, notoOf, notoColor, lawSave, lawLoad, toggleArm, attackTick, FRAME_ERR, SHRINES, los, NPCF, NPC_FIGHT, NPC_DOWN_TIME, npcArm, damageNpc, npcEngage, npcCombatant, npcUp, npcSave, ecoTargetable, readSave, validateSave, get WS() { return WS; }, dist, closePanel, lifeSave, LIFE, LIFE_SCHED, lifeTick, lifeResume, lifeInspect, lifeTownGeo, lifeTalk, talk, ECO, ECOS, ECO_FACTIONS, factionOf, ecoThink, ecoInspect, ecoRegionCounts, ecoSave, ecoEnemy, ecoSeesPlayer, spawnTick, ecoTick, rmEnt, ecoP, ecoActivity, ecoSenseOf, ecoSenseCtx, get CRE() { return CRE; }, sndAt, beastSprite, FRONT, annWarp, annUnwarp, ANN_RIGID, get ANN_BOUNDS() { return ANN_BOUNDS; }, STAIRS, KBUILD, insideBuild, NAV, navTo, navStep, navStatic, navRequest, navTick, navGraph, navPlaces, devTraveller, lightNow, hourOfDay, STEPPER, simStep, get ALPHA() { return ALPHA; }, DEV, setDoor, SIM, simAdopt, archetypeOf, damageActor, aidOf, CONTROL, inspect: e => SIM.inspect(e, e ? Object.assign({ tick: e === P || !!CONTROL[e.ctrl] }, e === P ? { hp: [Math.round(P.hp), SF.maxHp(P)] } : null) : null), LOG, spawnMon, ANN, annTravel, annGateTo, get miniImg() { return miniImg; }, canStand, drawMap, openScreen, closeScreen, get SCREEN() { return SCREEN; }, get PANEL_K() { return PANEL; }, GW: W, GH: H, BESTIARY, bestiaryPose, get BSI() { return BSI; }, aiMon, setRng: f => { R = f || Math.random; procSeed(f ? 0x9e3779b9 : (Date.now() ^ 0x5bd1e995)); }, RES, gq, GQD, gqStep, gqReady, gqHere, tutTick, TUT_SPOT, TUT_PRACTICE, questEvent, startCraft, startSurvey, finishStroke, migrateSave, save, get CUI() { return CUI; }, isQuayNode, QUAY_ROCKS, QUAY_TREES, guildObjective, moveBy, BUILD, LM, protAt, zoneAt, BLK, levelAt, get Q() { return Q(); }, get P() { return P; }, ents, update, render, tapWorld, interact, useSlot, castSlot, toggleArm, ACT, MON, SF, get GT() { return GT; }, get CAM() { return CAM; }, startGather, nodeAt, CHESTS, TRAPS, openPanel, get PANEL() { return PANEL; }, get AIM() { return AIM; }, releaseHeld, tAt, T, finishGather, nodeStock, SHRINES, STATIONS, damagePlayer, DOORS, useDoor, surfaceStep, damageMon, killMon, addEnt, openCorpse, JOY, firstAid, firstAidOther, finishFirstAid, swingAt, strikeOne, applyBlow, fighter, allyOf, allyDies, damageAlly, allyCommand, anatomyCheck, weaponChanged, findTool, makeAlly, FX, EFX, tSet, refreshHud, SPAWNS, screenOf: e => ({ x: (SX(e.x, e.y) - CAM.x) / CAM.f, y: (SY(e.x, e.y) - CAM.y) / CAM.f }), get W() { return wDef(); }, procSeed, toggleWar, setWar, warOf, armOn, warDefend, stanceClip, playerClip, HERO3D: typeof HERO3D !== 'undefined' ? HERO3D : null, H3, gaitOf, gaitFrame, h3Outfit, h3Pieces, h3Whole, h3Stack, h3Body, h3Weapon, h3Clip, drawPlayer3D, TD, PIECES, MAPROT, MV, mapPt, drawNpc3D, finishCraft, interactExtra, monStrike, pctText, petTick, stairFollowers, worldTick, scoreList, scorePick, skipGT: d => { GT += d; } };
+Object.assign(window.__SF, { RL, RLG, rlDev, rlTick, rlGrid, rlPlan, rlNews, rlBardPos, rlEncStart, rlTownName });   // Living World part 2 (src/roadlife.js)
 Object.assign(window.__SF, { SHOPS, MYP, ABL, mypSellRate, mypRepair, mypPopulate });
 Object.assign(window.__SF, { ACT, dropPile, lootGuard, ghostBody, playerDies, resurrect, finishSkin, skin, rmEnt, addEnt });   // loot/carve guards (v0.106), for the browser suites   // Mynoc's people (src/mynoc-people.js)
 Object.assign(window.__SF, { CEMETERIES, CEM_LOG, CEM_SPAWNS, CEM_LOOT, CEM_LICH_DELAY, cemAt, cemLoot, cemZoneAt, killMon, ecoNight, ENV_SPR }); Object.defineProperty(window.__SF, 'CEMK', { get: () => CEMK });   // town cemeteries (src/cemeteries.js)   // Mynoc's people (src/mynoc-people.js)

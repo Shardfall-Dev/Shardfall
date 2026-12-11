@@ -46,3 +46,17 @@ Sound pack **v1.0.0** (107 events, 249 takes), integrated in game build **v0.17*
 ## Versioning sound releases
 
 Every sound release gets `vMAJOR.MINOR.PATCH`, carried in the ZIP, every audio filename, the MIDI, SoundFont, preview and handoff. The take number stays separate (`door.wood.open_01_v1.0.0.wav`). Update `releaseVersion` and every asset path in the manifest together; keep compatible event IDs stable. Patch = fixes, minor = added sounds, major = breaking event changes.
+
+## Generated ambience and moods (`src/ambience.js`)
+
+Made with Web Audio at run time: no files, no download, no licence, no Ludo credits. Loaded lazily (nothing is built until its place needs it; a bed silent for 25 s is switched off again).
+
+- **Beds** (continuous, levels follow the place and the hour, 1.5 s crossfade): wind (more on headlands, the ridge, in the pines and at night), surf (by water), crickets (night, outdoors), town murmur (day and dusk in protected towns), inn chatter (inside inns), dungeon drone (every dungeon level, heavier with depth).
+- **Scatter** one-shots: birds by day (more in forests), owls at night, frogs in the marsh at dusk and night, drips and distant stone in dungeons, forge clangs within 24 tiles of a forge or anvil by day, mug clinks in inns.
+- **Moods** (a small generative score on the music bus, replacing the recorded track where it fits): `dungeon` (every dungeon except the Sunken Bell, which keeps *The Empty Watch*), `night` (wilds after 21:00), `tavern` (a lute jig in D dorian inside inns, never the same twice). **Danger**: a sting when a fight starts (at most one per 25 s), a low pulse while it lasts, the recorded track and moods ducked.
+- **Options**: Ambience and Music volume sliders (0–100, saved as `ambVol` / `musicVol`), beside Sound and Music on/off. `SFXA.setVolume('amb' | 'music', 0..1)`.
+- The place comes from `SFXA.ambState()` (the sound section of `src/game.js`), polled four times a second, offline and online alike. Test: `python3 tests/ambience-smoke/run.py Shardfall_v0.NNN.html`.
+
+## Second score (music-v1.1)
+
+Nine original instrumental cues in `assets/music/v1.1.0/` (ids `s2-*`; README there lists them): towns after dark, wilds by day and night, roads, the sea, inns, dungeons, Wyrmhold, Abeerdoom's court. They were generated with Ludo `createMusic` from written descriptions of the instrumentation and mood only; no existing tune was supplied. `scoreList(zone, state)` in `src/game.js` returns a short playlist by place and hour (state from `SFXA.ambState`); each cue plays through once, then another from the list takes over with the normal crossfade, never the same cue twice running. The five v1.0.0 cues stay in the rotation, and the Sunken Bell keeps its own. While the second score is loaded (`SFXA.scoreOn`) the synthesised moods in `src/ambience.js` stay silent; they remain as the fallback. The Music slider scales the cues. Levels and playlists are untuned guesses until someone has listened. Add a cue: put its MP3 and an entry in `soundtrack.json`, run `tools/encode_web_audio.sh` (re-encodes everything; commit only the new `.m4a`), and add it to a list in `scoreList`.

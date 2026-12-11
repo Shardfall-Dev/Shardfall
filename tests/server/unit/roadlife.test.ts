@@ -1,0 +1,123 @@
+/* Living World part 2 online (server/src/world/roadlife.ts, shared/roadlife.js, docs/design/LIVING_WORLD_2.md): the bards stand where the
+   world clock puts them (the same rule and the same roads as offline), the criers call the hour and the realm's news to those in
+   earshot, the encounters come in from the exported grid with the starter grounds' rule, their beasts are never saved, and everything
+   leaves once nobody can see it. */
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import path = require('node:path');
+import fs = require('node:fs');
+import COL = require('../../../shared/collision');
+import MV = require('../../../shared/movement');
+import RL = require('../../../shared/roadlife');
+import adapter = require('../../../shared/game-rules-adapter');
+import { loadTerrain } from '../../../server/src/world/terrain';
+import { loadPopulation, worldClock, CLOCK_EPOCH_MS } from '../../../server/src/world/creatures';
+import { loadTownsfolk, checkTownsfolk } from '../../../server/src/world/townsfolk';
+import { checkRoadlife } from '../../../server/src/world/roadlife';
+import { World, type Actor } from '../../../server/src/world/world';
+
+const ROOT = path.join(__dirname, '..', '..', '..');
+const T = loadTerrain(ROOT); const DATA = loadPopulation(ROOT, T); const SIM = adapter.loadSim(); const FD = loadTownsfolk(ROOT, T.hash);
+const R = adapter.load(); const SF = R.SF; const CR = SF.CREATION; const RD = FD.roadlife!;
+const HOUR_MS = 300_000;   // a 120-minute day
+const clockAt = (hour: number) => CLOCK_EPOCH_MS + (((hour - 9) % 24 + 24) % 24) * HOUR_MS;
+function world(hour: number) {
+  const c = { t: clockAt(hour) };
+  const w = new World(T, { creatures: { data: DATA, sim: SIM, clock: worldClock(SIM, () => c.t), seed: 5 }, combat: { SF, seed: 9 }, townsfolk: FD });
+  const out: [Actor, string, any][] = []; w.setSink((a, t, p) => out.push([a, t, p]));
+  return { w, out, c, clock: worldClock(SIM, () => c.t), setMs: (ms: number) => { c.t = ms; } };
+}
+const roadOf = (w: World) => w.folk.get('realm')!.roadlife!;
+const steps = (w: World, n: number) => { for (let i = 0; i < n; i++) w.step(); };
+function join(w: World, x: number, y: number, id = 'Wren') {
+  const v = R.validateCreation({ name: id, look: CR.defaultLook('female'), str: 30, dex: 30, int: 20, skills: [['swordsmanship', 50], ['tactics', 30], ['healing', 20]], town: 'quay' });
+  assert.ok(v.ok); const b = R.buildCharacter(v.value);
+  const ch = R.characterFromRows({ name: b.name, str: b.str, dex: b.dex, int: b.int, skills: b.skills, stat_locks: b.statLocks, appearance: b.appearance }, b.items.map((i, n) => Object.assign({ id: 'i' + n }, i)));
+  return w.add({ characterId: id, accountId: 'acc-' + id, realmId: 'realm', info: { characterId: id, name: id, body: 'female', appearance: {}, title: null, town: 'quay', equip: {} }, position: { x, y }, stam: SF.maxStam(ch), ctx: MV.ctxFor(SF, ch), ch } as any).actor;
+}
+
+test('the export: every bard\'s road on standable ground, a crier\'s post in each town, the encounter grid and spawners; a bad file stops the boot', () => {
+  const w = T.world, open = w, was = w.doors.map((d, i) => COL.doorOpen(w, i)); w.doors.forEach((d, i) => COL.setDoor(w, i, true));   // the bards walk through the inns' doors
+  let n = 0;
+  for (const b of RL.BARDS) b.stops.forEach((s, i) => {
+    const r = RD.roads[RL.roadKey(b, i)]; assert.ok(r && r.length >= 2, 'road ' + RL.roadKey(b, i));
+    const pace = RL.lengthOf(r) / (s[2] * 300) / SF.WALK;   // metres a second over the walking pace (a game hour is 300 s)
+    assert.ok(pace > .3 && pace < .8, `${RL.roadKey(b, i)} walks at ${pace.toFixed(2)} × the walking pace`);
+    for (let k = 1; k < r.length; k++) { const m = Math.max(1, Math.ceil(Math.hypot(r[k][0] - r[k - 1][0], r[k][1] - r[k - 1][1]) * 4)); for (let q = 0; q <= m; q++) { assert.ok(COL.canStand(open, r[k - 1][0] + (r[k][0] - r[k - 1][0]) * q / m, r[k - 1][1] + (r[k][1] - r[k - 1][1]) * q / m), RL.roadKey(b, i)); n++; } }
+  });
+  w.doors.forEach((d, i) => COL.setDoor(w, i, was[i])); assert.ok(n > 500, 'sampled ' + n);
+  assert.ok(RL.BARDS.some(b => new Set(b.stops.map(s => RL.townOfVenue(s[0]))).size > 1), 'at least one bard walks between towns');
+  for (const t of ['abeerdoom', 'mynoc', 'vespar', 'skara', 'moonglen']) assert.ok(RD.towns[t] && RD.towns[t].crier, 'a crier in ' + t);
+  assert.ok(RD.grid.codes.filter(Boolean).length > 300, 'encounter cells');
+  for (const t of RL.encTypes()) if (DATA.species[t]) assert.ok(DATA.spawners.some(s => s.key === 'enc:' + t && s.max === 0), 'spawner enc:' + t);
+  assert.throws(() => checkRoadlife(Object.assign({}, RD, { roads: {} })), /no road/);
+  assert.throws(() => checkRoadlife(Object.assign({}, RD, { grid: { w: 2, h: 2, cell: 48, codes: [1] } })), /grid/);
+  const raw = JSON.parse(fs.readFileSync(path.join(ROOT, 'server', 'data', 'townsfolk.json'), 'utf8')); delete raw.roadlife; assert.equal(checkTownsfolk(raw).roadlife, null);   // an older export: no bards, criers or encounters
+});
+
+test('the bards stand where the clock says, at a venue or on the road, with nobody watching; seen, they walk', () => {
+  const W0 = world(10); W0.w.openRealm('realm'); const rl = roadOf(W0.w);
+  assert.equal(rl.bards.length, RL.BARDS.length); assert.ok(rl.criers.length >= 6);
+  const expect = (b: (typeof RL.BARDS)[number], h: number) => { const at = RL.bardAt(b, h); return at.phase === 'play' ? RD.venues[at.venue]! : (({ x, y }) => [x, y])(RL.along(RD.roads[RL.roadKey(b, at.i)], at.f)!); };
+  for (let k = 0; k < 40; k++) {
+    W0.setMs(clockAt(10) + k * 37_000); W0.w.step(); const h = RL.absHours(W0.clock.day!(), W0.clock.hour());
+    for (const B of rl.bards) { const e = expect(B.b, h); assert.ok(Math.hypot(B.f.s.x - e[0], B.f.s.y - e[1]) < .3, `${B.b.id} at ${B.f.s.x},${B.f.s.y}, the clock says ${e}`); }
+  }
+  /* Elsbet walks the cart road: find an hour on it, watch her from beside it, and see her move at a walk */
+  const el = rl.bards.find(B => B.b.id === 'elsbet')!; let ms = clockAt(10);
+  for (let k = 0; k < 400; k++) { const c = worldClock(SIM, () => ms), at = RL.bardAt(el.b, RL.absHours(c.day!(), c.hour())); if (at.phase === 'road' && at.i === 1 && at.f > .2 && at.f < .6) break; ms += 30_000; }
+  W0.setMs(ms); W0.w.step(); const x0 = el.f.s.x, y0 = el.f.s.y, near = COL.nearestStand(T.world, x0 + 3, y0 + 3, 8)!; const me = join(W0.w, near.x, near.y);
+  steps(W0.w, 2); assert.ok(W0.out.some(m => m[0] === me && m[1] === 'actor.enter' && m[2].nid === el.f.nid && m[2].role === 'bard' && m[2].act === 'walk'), 'the walking bard is announced');
+  for (let i = 0; i < 40; i++) { W0.setMs(ms + i * 50); W0.w.step(); }
+  const moved = Math.hypot(el.f.s.x - x0, el.f.s.y - y0); assert.ok(moved > 2 && moved < 8, 'walked ' + moved.toFixed(2) + ' m in 2 s'); assert.ok(el.f.speed > 0);
+});
+
+test('a crier calls the hour and the realm\'s news to those in earshot, and nothing to nobody', () => {
+  const W0 = world(13); W0.w.openRealm('realm'); const rl = roadOf(W0.w), cr = rl.criers.find(C => C.town === 'abeerdoom')!;
+  steps(W0.w, 20 * 50); assert.equal(rl.stats.calls, 0, 'nobody in earshot, no calls');
+  const near = COL.nearestStand(T.world, cr.f.s.x + 4, cr.f.s.y + 2, 6)!; const me = join(W0.w, near.x, near.y);
+  W0.w.event('realm', 500, 500, { k: 'camp', ph: 'cleared', camp: 'kragmaw', name: 'Kragmaw' });
+  W0.w.event('realm', 500, 500, { k: 'death', t: 1, name: DATA.species.hollow_mother ? DATA.species.hollow_mother.n : 'nobody' });
+  assert.ok(rl.news.some(n => n.k === 'camp' && n.camp === 'Kragmaw'), 'a cleared camp is news');
+  if (DATA.species.hollow_mother) assert.ok(rl.news.some(n => n.k === 'boss'), 'a slain boss is news');
+  const said = () => W0.out.filter(m => m[0] === me && m[1] === 'folk' && m[2].nid === cr.f.nid && m[2].say).map(m => m[2].say as string);
+  for (let i = 0; i < 20 * 40 * 7; i++) { W0.setMs(clockAt(13) + i * 50); W0.w.step(); }
+  const lines = said(); assert.ok(lines.length >= 5, 'calls ' + lines.length);
+  assert.ok(lines.some(l => /^Oyez! .*Abeerdoom/.test(l)), 'the hour: ' + lines.join(' | '));
+  assert.ok(lines.some(l => /Kragmaw|has fallen/.test(l)), 'the news: ' + lines.join(' | '));
+});
+
+test('encounters: rolled from the grid, people walk to town and talk, beasts are passing creatures never saved; all leave unseen', () => {
+  const W0 = world(11); W0.w.openRealm('realm'); const rl = roadOf(W0.w), g = RD.grid;
+  /* a far, non-starter cell with open ground in its middle */
+  let cell: number[] | null = null;
+  for (let i = 0; i < g.codes.length && !cell; i++) { const c = RL.decode(g.codes[i]); if (!c || c.starter || c.band < 2) continue; const x = (i % g.w) * 48 + 24, y = Math.floor(i / g.w) * 48 + 24, s = COL.nearestStand(T.world, x, y, 6); if (s && !W0.w.populations.get('realm')!.prot(s.x, s.y)) cell = [i % g.w, Math.floor(i / g.w), s.x, s.y, g.codes[i]]; }
+  assert.ok(cell); const [cx, cy, x, y, code] = cell!; const me = join(W0.w, x, y);
+  const want = (kind: string) => { for (let s = 0; s < 5000; s++) { const r = RL.encRoll(code, cx, cy, s); if (r && r.kind === kind) return r; } throw new Error('no ' + kind); };
+  const E1 = rl.start(want('pilgrims'), { x, y })!; assert.ok(E1 && E1.members.length >= 2 && E1.members.every(m => m.f));
+  const E2 = rl.start(want('bandits'), { x, y })!; assert.ok(E2 && E2.members.length >= 2 && E2.members.every(m => m.c && m.c.passing && m.c.d.n));
+  const pop = W0.w.populations.get('realm')!; const saved = JSON.stringify(pop.pack());
+  for (const m of E2.members) assert.ok(!saved.includes('"' + m.c!.id + '"'), 'an encounter\'s beast is not saved');
+  assert.ok(rl.news.some(n => n.k === 'enc' && n.what === 'brigands'), 'brigands on the road are news');
+  const goal = E1.goal!, d0 = Math.hypot(E1.members[0].f!.s.x - goal[0], E1.members[0].f!.s.y - goal[1]);
+  for (let i = 0; i < 20 * 30; i++) W0.w.step();
+  const f0 = E1.members[0].f!; assert.ok(Math.hypot(f0.s.x - goal[0], f0.s.y - goal[1]) < d0 - 5, 'the pilgrims walk towards the shrine'); assert.ok(COL.canStand(W0.w.worldOf('realm'), f0.s.x, f0.s.y));
+  assert.ok(W0.out.some(m => m[0] === me && m[1] === 'actor.enter' && m[2].nid === f0.nid && m[2].role === 'pilgrim'), 'the pilgrims are announced');
+  /* the character goes far away, the time runs out: the pilgrims and any brigand not on someone leave */
+  W0.w.remove('Wren');
+  for (const E of rl.enc) E.t0 -= RL.ENC.life + 1;
+  for (const E of [E2]) for (const m of E.members) if (m.c) { m.c.state = 'idle'; m.c.target = 0 as any; }
+  steps(W0.w, 3);
+  assert.ok(!rl.enc.includes(E1) && !rl.bodies.includes(f0), 'the pilgrims are gone');
+  assert.ok(!rl.enc.includes(E2) && E2.members.every(m => !pop.byNid.has(m.c!.nid)), 'the brigands are gone');
+});
+
+test('the starter grounds roll only the peaceful kinds and single starter-fair beasts; the roll is the same for the same cell and slot', () => {
+  for (const band of [1, 2, 3]) for (const kind of RL.KINDS) for (let s = 0; s < 400; s++) {
+    const r = RL.encRoll(RL.code(band, kind, true), 7, 9, s); if (!r) continue;
+    assert.notEqual(r.kind, 'bandits');
+    if (r.kind === 'pack') { assert.equal(r.beasts!.length, 1); assert.equal(r.beasts![0][1], 1); assert.ok(RL.STARTER_FAIR.includes(r.beasts![0][0])); }
+  }
+  assert.deepEqual(RL.encRoll(RL.code(2, 'forest', false), 3, 4, 77), RL.encRoll(RL.code(2, 'forest', false), 3, 4, 77));
+  assert.equal(RL.encRoll(0, 3, 4, 77), null);
+});
