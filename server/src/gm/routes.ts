@@ -19,9 +19,10 @@ import type { Gateway } from '../realtime/gateway';
 import { verifyGmPassword } from './password';
 import { auditSupply } from '../world/ledger';
 import { roleOf, can, permissionsOf, type GmPermission } from './roles';
+import { registerPageRoutes, type HelpPages } from './pages';
 import { GRANT_SCHEMA, REVOKE_SCHEMA, cleanReason, gmKey, normalise, fingerprint, type GmCmd } from './commands';
 
-export function registerGmRoutes(app: FastifyInstance, cfg: Config, db: Db, sessions: Sessions, guards: ReturnType<typeof makeGuards>, gateway: Gateway, realms: () => string[] = () => []) {
+export function registerGmRoutes(app: FastifyInstance, cfg: Config, db: Db, sessions: Sessions, guards: ReturnType<typeof makeGuards>, gateway: Gateway, realms: () => string[] = () => [], pages?: HelpPages) {
   const enabled = () => !!cfg.gm.hash;
   const off = () => fail(404, 'not_found', 'Not found.');
   const requireGm = async (req: any) => {
@@ -33,6 +34,7 @@ export function registerGmRoutes(app: FastifyInstance, cfg: Config, db: Db, sess
     if (!can(role(req), p)) { await audit(db, req.sess!.account_id, 'gm.forbidden', { need: p, role: role(req), url: String(req.url).slice(0, 120) }); throw fail(403, 'gm_forbidden', 'Your Game Master role cannot do that.'); }
   };
   const pre = (p: GmPermission) => [guards.requireSession(), requireGm, need(p)];
+  if (pages) registerPageRoutes(app, db, pages, gateway, pre);   // MP-08d: the help queue (gm/pages.ts)
 
   app.get('/api/gm/status', { preHandler: guards.requireSession() }, async req => {
     if (!enabled()) throw off();

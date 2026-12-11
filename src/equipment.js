@@ -273,9 +273,10 @@ SF.GEAR_SELL = { step: .2, cap: 2 };
   /* gear is a `fam` piece (armour, shields, jewellery) or a crafted weapon (loose gear: material and quality, no family); playtest 2026-12-04:
      weapons ignored the premium and wear, so a worn iron sword paid the same as a fresh exceptional valorite one */
   const looseGear = d => !!d.wpn && d.cat === 'weapon' && !!d.prim;
-  SF.sellPrice = (it, rate = .4) => { const d = SF.ITEMS[it.id], p = baseSell(it, rate); if (!d || !(d.fam || looseGear(d))) return p;
+  SF.sellPrice = (it, rate = .4) => { const d = SF.ITEMS[it.id], p = baseSell(it, rate); if (!d) return p;
+    if (!(d.fam || looseGear(d))) return it.charm || it.magic ? Math.max(1, Math.floor(p * Math.min(SF.GEAR_SELL.cap, 1 + SF.GEAR_SELL.step * SF.MAGIC_LOOT.steps(it)))) : p;   // UOR-7: a charged wand
     const base = d.val || SF.PRICES[it.id] || 1, plain = Object.assign({}, it, { cond: undefined }),
-      r = (d.fam ? EQ.value(plain) : base * EQ.mat(SF.matOf(it)).val * EQ.qual(it).val) / base, prem = Math.min(SF.GEAR_SELL.cap, 1 + SF.GEAR_SELL.step * Math.max(0, r - 1)),
+      r = (d.fam ? EQ.value(plain) : base * EQ.mat(SF.matOf(it)).val * EQ.qual(it).val) / base, prem = Math.min(SF.GEAR_SELL.cap, 1 + SF.GEAR_SELL.step * (Math.max(0, r - 1) + SF.MAGIC_LOOT.steps(it))),   // UOR-7: identified magic counts as steps, inside the same x2 cap
       wear = it.cond === undefined ? 1 : .5 + .5 * clamp(0, 1, it.cond / (it.maxc || 1));
     return Math.max(1, Math.floor(p * prem * wear)); }; }
 SF.itemWt = it => SF.itemKg(it) * SF.WU;
@@ -519,6 +520,133 @@ EQ.migrateActor = c => {
   for (const s of EQ.SLOT_IDS) if (c.equip[s] === undefined) c.equip[s] = null;
   c.eqMig = EQ.MIGRATION; return out;
 };
+
+/* ================= Magic loot breadth (UOR-7a / 7b / 7c; docs/design/MAGIC_LOOT.md) =================
+   One rule set for the game and the server (server/src/world/items.ts, chests.ts, treasure.ts call it with their seeded streams).
+   A magic weapon or armour piece carries it.magic = { k, l, a?, d?, s? }: k/l the first property and its level 1–5 ('dmg' damage,
+   'acc' accuracy, 'def' armour; the older saves have only these), a: an accuracy level beside damage, d: a durability level (more
+   maximum condition, set once when the item is made), s: a slayer family (double damage against those creatures, half again against
+   a boss of them). A charged item carries it.charm = { s: spell id, c: charges left, p: power (the Magery the spell works at),
+   l: its level }: a wand (any spell that aims: hits, hexes, mends, Drain Mana) used from the pack, or a ring, bracelet, necklace or
+   worn clothing (boons, Night Sight, Mirror Ward, Veil of Invisibility, Blink Step) used while worn. A use spends one charge when the
+   spell's own preparation ends: no reagents, mana, scroll or Magery, and it never fizzles. Loot is unidentified (it.unid) until
+   Item Identification names it; an unidentified charged item cannot be used and merchants pay the plain price for it. The tier
+   names are Shardfall's own. */
+const ML = {};
+ML.NAMES = {
+  dmg: ['', 'honed', 'keen', 'rending', 'sundering', 'doomwrought'],
+  acc: ['', 'steady', 'sure', 'unerring', 'hawkeyed', 'fated'],
+  def: ['', 'stout', 'warded', 'bastion', 'aegis', 'adamant'],
+  dur: ['', 'sturdy', 'seasoned', 'ironbound', 'enduring', 'everlasting'] };
+ML.DUR_STEP = .2;   // each durability level: +20 % of the piece's maximum condition
+/* slayer families: the creature factions they bite (population species `f`, game ecoP(type).f) */
+ML.SLAY = {
+  dead: { n: 'silvered', foe: 'the restless dead', f: ['undead'] },
+  fiend: { n: 'consecrated', foe: 'daemons', f: ['daemons'] },
+  stone: { n: 'shattering', foe: 'elementals and living stone', f: ['elementals', 'constructs'] },
+  brute: { n: 'brutebane', foe: 'orcs and giants', f: ['orcs', 'giants'] },
+  web: { n: 'webcutter', foe: 'spiders', f: ['arachnids'] },
+  beast: { n: "huntsman's", foe: 'wild hunters, wyrms and harpies', f: ['predators', 'harpies', 'lizardfolk'] } };
+ML.SLAY_IDS = Object.keys(ML.SLAY);
+ML.SLAY_MUL = 2; ML.SLAY_BOSS = 1.5;
+ML.slayMul = (it, fac, boss) => { const s = it && it.magic && ML.SLAY[it.magic.s]; return s && fac && s.f.includes(fac) ? (boss ? ML.SLAY_BOSS : ML.SLAY_MUL) : 1; };
+/* charged items: [spell, lowest level it rolls at] */
+ML.WAND_SPELLS = [['magery.05', 1], ['magery.12', 1], ['magery.01', 1], ['magery.03', 1], ['magery.08', 1], ['magery.04', 1], ['magery.18', 2], ['magery.31', 3], ['magery.29', 3], ['magery.30', 3]];
+ML.CHARM_SPELLS = [['magery.06', 1], ['magery.09', 1], ['magery.10', 1], ['magery.16', 1], ['magery.15', 2], ['magery.36', 3], ['magery.22', 3], ['magery.44', 4]];
+ML.CHARM_ITEMS = ['ring', 'bracelet', 'necklace', 'cloak', 'robe', 'boots', 'belt'];
+ML.WAND_WOOD = ['pine', 'oak', 'ash', 'yew', 'heartwood', 'bloodwood'];   // a wand's wood shows its level (the tinted sceptre tile)
+ML.power = l => Math.min(100, 40 + 12 * l);
+ML.charges = (l, rng) => 5 + Math.floor(rng() * (5 * l + 1));
+ML.MAX_CHARGES = 30;
+SF.ITEMS.wand = { id: 'wand', n: 'Wand', base: 'wand', kg: .2, cat: 'magic', trade: true, icon: 'scepter', prim: 'wood', tintable: true };
+if (SF.PRICES) SF.PRICES.wand = 60;
+const mlv = (L, rng) => 1 + Math.floor(rng() * Math.max(1, Math.min(5, L)));
+const mpick = (l, rng) => l[Math.floor(rng() * l.length)];
+ML.rollCharm = (list, L, rng) => { const ok = list.filter(e => e[1] <= Math.max(1, L)), s = mpick(ok, rng)[0], l = mlv(L, rng); return { s, c: ML.charges(l, rng), p: ML.power(l), l }; };
+/* the properties an item of this kind rolls up to level L: { magic } or { charm }, or null for an item that takes none */
+ML.roll = (id, L, rng) => {
+  const d = SF.ITEMS[id]; if (!d) return null;
+  if (d.wpn) { const m = rng() < .6 ? { k: 'dmg', l: mlv(L, rng) } : { k: 'acc', l: mlv(L, rng) };
+    if (m.k === 'dmg' && rng() < .4) m.a = mlv(L, rng);
+    if (rng() < .35) m.d = mlv(L, rng);
+    if (rng() < .15) m.s = mpick(ML.SLAY_IDS, rng);
+    return { magic: m }; }
+  if (id === 'wand') return { charm: ML.rollCharm(ML.WAND_SPELLS, L, rng) };
+  if (d.cat === 'jewelry' || (ML.CHARM_ITEMS.includes(id) && rng() < .5)) return { charm: ML.rollCharm(ML.CHARM_SPELLS, L, rng) };
+  if (d.slot && d.slot !== 'weapon') { const m = { k: 'def', l: mlv(L, rng) }; if (d.fam && rng() < .4) m.d = mlv(L, rng); return { magic: m }; }
+  return null;
+};
+/* durability: once, when the property is set */
+ML.applyDur = it => { const l = it.magic && it.magic.d; if (!l || it.maxc === undefined) return;
+  const add = Math.round((it.omax || it.maxc) * ML.DUR_STEP * l); if (it.omax) it.omax += add; it.maxc += add; it.cond = Math.min(it.maxc, (it.cond === undefined ? it.maxc - add : it.cond) + add); };
+/* give an item its hidden magic (unidentified); false when the kind takes none */
+ML.enchant = (it, L, rng) => { if (!it) return false; const r = ML.roll(it.id, L, rng); if (!r) return false;
+  if (r.magic) { it.magic = r.magic; ML.applyDur(it); } if (r.charm) it.charm = r.charm; it.unid = true; return true; };
+/* the old single roll (SK.rollMagic's shape): the magic property alone */
+if (SF.SK) {   // (some rules tests load this file without the skill engine)
+  SF.SK.rollMagic = (id, L, rng) => { const r = ML.roll(id, L, rng); return r && r.magic ? r.magic : null; };
+  SF.SK.magicAcc = it => it && it.magic ? (it.magic.k === 'acc' ? it.magic.l : it.magic.a || 0) * 5 : 0; }
+/* ---- drop tables by tier ----
+   A creature's tier comes from its difficulty (the dungeons' deeper levels and their scaled bosses are the hard ones): under 50 none,
+   then 1 (50+), 2 (60+), 3 (70+), 4 (80+), 5 (90+), 6 (95+ or a boss). Each kill rolls once for one extra magic item at the tier's
+   chance and highest level. */
+ML.tierOf = d => !d ? 0 : d.boss ? 6 : d.diff >= 95 ? 6 : d.diff >= 90 ? 5 : d.diff >= 80 ? 4 : d.diff >= 70 ? 3 : d.diff >= 60 ? 2 : d.diff >= 50 ? 1 : 0;
+ML.DROP = { chance: [0, .03, .05, .08, .11, .15, .5], lvl: [0, 1, 2, 3, 4, 5, 5] };
+let MLPOOL = null;
+ML.pool = () => MLPOOL || (MLPOOL = {
+  weapon: Object.keys(SF.ITEMS).filter(k => { const d = SF.ITEMS[k]; return d.wpn && d.cat === 'weapon' && d.trade && !d.rare && !d.legacy; }),
+  armour: EQ.DEFS.filter(d => (d.cat === 'armor' || d.cat === 'shield') && !d.rare && !d.legacy && SF.ITEMS[d.id] && !SF.ITEMS[d.id].legacy).map(d => d.id),
+  charm: ML.CHARM_ITEMS.filter(k => SF.ITEMS[k]) });
+/* one random magic item up to level L (always enchanted): a weapon 4 in 10, armour 3, a wand 1.5, jewellery or clothing 1.5 */
+ML.randomItem = (L, rng) => {
+  const P = ML.pool(), r = rng(); let it;
+  if (r < .85 && r >= .7) { it = SF.newItem('wand', 1, {}); ML.enchant(it, L, rng); it.material = ML.WAND_WOOD[Math.min(5, it.charm.l) - 1] || 'pine'; return it; }
+  const id = r < .4 ? mpick(P.weapon, rng) : r < .7 ? mpick(P.armour, rng) : mpick(P.charm, rng);
+  it = EQ.make(id, { origin: 'loot' });
+  if (r >= .85 && SF.ITEMS[id].cat !== 'jewelry') { it.charm = ML.rollCharm(ML.CHARM_SPELLS, L, rng); it.unid = true; return it; }   // clothing drawn here always carries a charge
+  ML.enchant(it, L, rng); return it;
+};
+ML.tierDrop = (d, rng) => { const t = ML.tierOf(d); return t && rng() < ML.DROP.chance[t] ? ML.randomItem(ML.DROP.lvl[t], rng) : null; };
+/* dungeon chests (tier 1 and 2 of game.js chestLoot) and dug treasure (level 1–5): now and then a charged or magic item */
+ML.chestExtra = (tier, rng) => tier >= 2 ? (rng() < .15 ? ML.randomItem(3, rng) : null) : tier === 1 ? (rng() < .05 ? ML.randomItem(1, rng) : null) : null;
+ML.treasureExtra = (lvl, rng) => rng() < .1 * lvl ? ML.randomItem(lvl, rng) : null;
+/* ---- charged items ---- */
+ML.charmOf = it => it && it.charm && SF.MAGERY && SF.MAGERY.SPELL[it.charm.s] && Number.isSafeInteger(it.charm.c) ? it.charm : null;
+ML.isWand = it => !!it && it.id === 'wand';
+ML.worn = (ch, it) => !!it && Object.values(ch.equip || {}).includes(it);
+/* a worn charm casts on its wearer at once; a wand (and Blink Step) is held and aimed like any prepared spell */
+ML.selfCast = it => { const c = ML.charmOf(it); if (!c || ML.isWand(it)) return false; const t = SF.MAGERY.SPELL[c.s].tgt; return t === 'self' || t === 'friend'; };
+ML.find = (ch, key, by) => { const m = i => i && i[by || 'uid'] === key; return (ch.pack ? ch.pack.items : []).find(m) || Object.values(ch.equip || {}).find(m) || null; };
+ML.useRefusal = (ch, it) => {
+  if (!it) return 'That item is gone.'; const c = ML.charmOf(it); if (!c) return 'It holds no charged magic.';
+  if (it.unid) return 'You do not know its magic yet. Identify it first.';
+  if (c.c <= 0) return 'Its charges are spent.';
+  if (ML.isWand(it)) { if (!(ch.pack && ch.pack.items.includes(it))) return 'The wand must be in your backpack.'; }
+  else if (!ML.worn(ch, it)) return 'Wear it to use its magic.';
+  return null;
+};
+/* ---- names and worth ---- */
+ML.describe = it => { if (!it) return ''; const m = it.magic, N = ML.NAMES, out = [];
+  if (m) { if (m.d) out.push(N.dur[m.d]); if (m.k === 'acc') out.push(N.acc[m.l]); if (m.a) out.push(N.acc[m.a]); if (m.k === 'dmg') out.push(N.dmg[m.l]); if (m.k === 'def') out.push(N.def[m.l]);
+    if (m.s && ML.SLAY[m.s]) out.push(ML.SLAY[m.s].n + ' (bane of ' + ML.SLAY[m.s].foe + ')'); }
+  const c = ML.charmOf(it); if (c) out.push(SF.MAGERY.SPELL[c.s].n + ', ' + c.c + ' charge' + (c.c === 1 ? '' : 's'));
+  const s = out.filter(Boolean).join(', '); return s || (m || it.charm ? 'magic' : ''); };
+/* the item card's lines (identified only) */
+ML.lines = it => { const L = [], m = it.magic, N = ML.NAMES; if (!it || it.unid) return L;
+  if (m) { if (m.k === 'dmg') L.push('Damage +' + SF.MAGIC_DMG[m.l] + ' (' + N.dmg[m.l] + ')');
+    if (m.k === 'acc' || m.a) { const a = m.k === 'acc' ? m.l : m.a; L.push('Accuracy +' + a * 5 + ' skill (' + N.acc[a] + ')'); }
+    if (m.k === 'def') L.push('Defense +' + m.l + ' armor (' + N.def[m.l] + ')');
+    if (m.d) L.push('Durability +' + Math.round(ML.DUR_STEP * m.d * 100) + ' % (' + N.dur[m.d] + ')');
+    if (m.s && ML.SLAY[m.s]) L.push(cap1s(ML.SLAY[m.s].n) + ': double damage to ' + ML.SLAY[m.s].foe); }
+  const c = ML.charmOf(it); if (c) L.push(SF.MAGERY.SPELL[c.s].n + ' · ' + c.c + ' charge' + (c.c === 1 ? '' : 's') + ' · power ' + c.p + (ML.isWand(it) ? '' : ' · while worn'));
+  return L; };
+const cap1s = s => s.charAt(0).toUpperCase() + s.slice(1);
+/* value steps for the merchant's premium (SF.GEAR_SELL: 0.2 a step, never above x2 with the material and quality); unidentified: none */
+ML.steps = it => { if (!it || it.unid) return 0; let s = 0; const m = it.magic, c = ML.charmOf(it);
+  if (m) s += (m.k === 'acc' ? .3 : .5) * (m.l || 0) + .3 * (m.a || 0) + .2 * (m.d || 0) + (m.s ? 1 : 0);
+  if (c && c.c > 0) s += .25 * (c.l || 1) + .05 * Math.min(ML.MAX_CHARGES, c.c);
+  return s; };
+SF.MAGIC_LOOT = ML;
 
 SF.EQ = EQ;
 if (typeof module !== 'undefined' && module.exports) module.exports = EQ;

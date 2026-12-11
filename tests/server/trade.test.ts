@@ -100,3 +100,21 @@ test('a write that fails for one trader fails for both: the database never holds
   const audit = await auditSupply(srv.app.db, REALM); assert.equal(audit.holdersOffCount, 0, JSON.stringify(audit.holdersOff));
   a.w.close(); b.w.close(); await sleep(200);
 });
+
+/* MP-08b, parties (docs/server/SOCIAL.md "Parties"), over the real gateway: an invitation, accepted; both hear the party and the
+   other's health every 2 s; a member cannot invite; leaving ends a party of two */
+test('party: an invitation over the socket, accepted; both hear the party and each other\'s health; leaving ends it', async () => {
+  const a = await player('Lead'), b = await player('Follow', 1);
+  assert.equal((await a.w.wait(m => m.type === 'welcome')).p.authoritative.party, true);
+  await b.w.wait(m => m.type === 'actor.enter' && m.p.kind === 'player' && m.p.nid === a.nid, 8000);
+  await a.w.wait(m => m.type === 'actor.enter' && m.p.kind === 'player' && m.p.nid === b.nid, 8000);
+  a.w.send('party', { op: 'invite', nid: b.nid });
+  const inv = await b.w.wait(m => m.type === 'combat' && m.p.k === 'pinvite', 8000); assert.equal(inv.p.from, a.nid);
+  b.w.send('party', { op: 'accept' });
+  for (const w of [a.w, b.w]) { const v = await w.wait(m => m.type === 'combat' && m.p.k === 'party' && m.p.members.length === 2, 8000); assert.equal(v.p.leader, a.ch.id); }
+  const st = await a.w.wait(m => m.type === 'combat' && m.p.k === 'pstat' && m.p.m.length === 1, 8000); assert.equal(st.p.m[0][0], b.nid);
+  const r = b.w.send('party', { op: 'invite', nid: a.nid }); assert.equal((await b.w.wait(m => m.type === 'combat' && m.p.k === 'refused' && m.id === r, 8000)).p.what, 'party');
+  b.w.send('party', { op: 'leave' });
+  await a.w.wait(m => m.type === 'combat' && m.p.k === 'party' && m.p.members.length === 0 && /disbanded/.test(m.p.msg || ''), 8000);
+  a.w.close(); b.w.close();
+});

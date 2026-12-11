@@ -96,6 +96,10 @@ test('a kill, the report and the looting, then kill -9: ghost, body, crimes, cou
   /* C loots the fresh body: a take, and a crime (an innocent's body in its first 90 s) */
   const it = body!.cont.items.find((i: any) => i.id !== 'gold') || body!.cont.items[0]; const sid = it.sid, def = it.id, qty = it.qty;
   const c0 = await units(a.db, C.ch.id, def);
+  /* the body's belongings are still the victim's until the victim's death write commits (MP-02-03: a take before that is told
+     "only just put down"); on a slow CI machine that write can outlast the report, so wait for it as a looter would */
+  for (let i = 0; i < 100 && W.settling.has(sid); i++) await sleep(50);
+  assert.ok(!W.settling.has(sid), "the victim's death write committed");
   assert.equal(await cmd(wC, { op: 'take', from: body!.nid, item: sid }), null);
   assert.equal(W.actors.get(C.ch.id)!.noto, 'criminal', 'looting a fresh innocent body is a crime');
   await settle(a); await settle(a);

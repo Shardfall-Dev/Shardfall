@@ -70,8 +70,9 @@ export function registerAccountRoutes(app: FastifyInstance, cfg: Config, db: Db,
     const characters = (await db.query('select * from game.characters where account_id = $1 order by created_at', [id])).rows;
     const items = (await db.query('select i.* from game.items i join game.characters c on c.id = i.character_id where c.account_id = $1 order by i.character_id, i.container, i.position', [id])).rows;
     const events = (await db.query('select kind, detail, created_at from game.audit_events where account_id = $1 order by created_at desc limit 500', [id])).rows;
+    const helpPages = (await db.query('select id, character_name, category, text, about_name, self_help, status, created_at, closed_at, reply from game.help_pages where account_id = $1 order by created_at desc limit 500', [id])).rows;   // MP-08d: the pages this account filed (not a GM's notes)
     reply.header('content-disposition', 'attachment; filename="shardfall-account-export.json"');
-    return { exportedAt: new Date().toISOString(), account, characters: characters.map(c => { delete c.creation_key; return c; }), items, securityEvents: events };
+    return { exportedAt: new Date().toISOString(), account, characters: characters.map(c => { delete c.creation_key; return c; }), items, securityEvents: events, helpPages };
   });
 
   /* delete: recent sign-in + the exact phrase. Characters and items go with the account; the Supabase Auth user is deleted. */
@@ -87,6 +88,7 @@ export function registerAccountRoutes(app: FastifyInstance, cfg: Config, db: Db,
         await c.query(`update game.accounts set status = 'deleted', deleted_at = now(), display_name = null, auth_subject = 'deleted:' || id::text, updated_at = now() where id = $1`, [s.account_id]);
         await journalGone(c, 'ch.account_id = $1', [s.account_id]);   // MP-02-04: their gold is a sink
         await c.query('delete from game.characters where account_id = $1', [s.account_id]);   // items cascade
+        await c.query('delete from game.help_pages where account_id = $1', [s.account_id]);   // MP-08d: the pages it filed
         const r = await c.query(`update game.sessions set revoked_at = now(), revoked_reason = 'account_deleted' where account_id = $1 and revoked_at is null returning id`, [s.account_id]);
         await audit(c, s.account_id, 'account.deleted', {});
         return r.rows.map((x: any) => x.id as string);

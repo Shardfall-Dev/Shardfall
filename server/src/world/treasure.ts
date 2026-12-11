@@ -97,9 +97,10 @@ export function treasureLoot(SF: any, lvl: number, rng: () => number, map: MapMa
     let it: any;
     if (SF.EQ.isGear(id)) { it = SF.EQ.make(id, { origin: 'loot' }); if (it.omax) it.cond = Math.max(1, Math.round(it.omax * pct / 100)); }
     else it = SF.newItem(id, 1, SF.WEARABLE(id) ? { cond: pct, maxc: 100 } : null);
-    if (rng() < .8) { const m = SF.SK.rollMagic(id, lvl, rng); if (m) { it.magic = m; it.unid = true; } }
+    if (rng() < .8) SF.MAGIC_LOOT.enchant(it, lvl, rng);   // UOR-7
     items.push(it);
   }
+  { const xi = SF.MAGIC_LOOT.treasureExtra(lvl, rng); if (xi) items.push(xi); }   // UOR-7 (game.js treasureLoot)
   if (rng() < DROP.again) items.push(map(Math.min(5, lvl + 1)));
   return items;
 }

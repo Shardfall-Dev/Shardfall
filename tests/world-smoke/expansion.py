@@ -10,9 +10,14 @@ fails = 0
 def check(ok, msg, got=None):
   global fails
   print(('ok   ' if ok else 'FAIL ') + msg + ('' if ok or got is None else '  got: ' + json.dumps(got)[:700])); fails += 0 if ok else 1
+def teardown_noise(m):
+  # Chrome reports a resource whose socket was dropped as the page or context closes ("Failed to load resource: net::ERR_SOCKET_NOT_CONNECTED")
+  # as a console error. The game makes no network request from a file:// page (src/audio.js CAN_FETCH, src/online.js is for the served build),
+  # so only that exact message for a non-file URL is ignored; any other console error, and any error for a file:// URL, still fails the check.
+  return 'ERR_SOCKET_NOT_CONNECTED' in m.text and not str(m.location.get('url', '')).startswith('file:')
 def page(b, url=None):
   ctx = b.new_context(viewport={'width': 844, 'height': 390}); pg = ctx.new_page(); errs = []
-  pg.on('pageerror', lambda e: errs.append(str(e))); pg.on('console', lambda m: errs.append('console: ' + m.text) if m.type == 'error' else None)
+  pg.on('pageerror', lambda e: errs.append(str(e))); pg.on('console', lambda m: errs.append('console: ' + m.text + ' @ ' + str(m.location.get('url', ''))) if m.type == 'error' and not teardown_noise(m) else None)
   pg.add_init_script(HOLD); pg.goto('file://' + (url or f)); pg.wait_for_timeout(400); return ctx, pg, errs
 def new_char(pg):
   pg.evaluate('localStorage.clear()'); pg.reload(); pg.wait_for_timeout(400)
