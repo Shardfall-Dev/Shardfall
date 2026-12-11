@@ -181,15 +181,16 @@ Progress saves to the browser's local storage. If a save cannot be read, the sta
 - `tests/server/unit/chat.test.ts` — the chat rules and the `say` protocol message; `tests/server/realtime.test.ts` covers delivery by range and limits.
 - `tests/server/unit/backup.test.ts`, `tests/server/backup.test.ts` — MP-09-03 backups: a live backup is one snapshot, restored into an empty database identical to its manifest, the server boots on it with a balanced audit; damaged, unfinished, newer-server and non-empty-target cases refused (`docs/server/BACKUPS.md`). Needs `pg_dump` / `pg_restore` at least the server's major version.
 - `tests/server/unit/living.test.ts`, `tests/server/living.test.ts` — Server Living World step 1: a realm alive with nobody online, the population through a restart (ids, places, spawner timers, time away, dice), settling, rejected rows, an unreadable database, epoch fencing; the second file runs it on PostgreSQL without a single client.
+- `tests/housing.test.js` — player housing's pure rules (`shared/housing.js`, MP-08h-01): plans, placement against the exported mask, roles and lists, secure access, the weekly upkeep, unpaid stages, the visit clock and the fall: `node tests/housing.test.js`
 - `tests/greenhand.test.js` — the Greenhand standing's pure rules (`shared/greenhand.js`): 5 hours, renouncing twice, damaged records are veterans, the harm and loot rules: `node tests/greenhand.test.js`
-- `tests/greenhand-smoke/run.py` — the Greenhand standing in Chrome: green name, a hostile creature holds back until struck, death keeps the belongings and carries the ghost, another's kill waits two minutes, no attacking the innocent, renouncing, the time running out, reload, old saves are veterans: `python3 tests/greenhand-smoke/run.py Shardfall_v0.252.html`
+- `tests/greenhand-smoke/run.py` — the Greenhand standing in Chrome: green name, a hostile creature holds back until struck, death keeps the belongings and carries the ghost, another's kill waits two minutes, no attacking the innocent, renouncing, the time running out, reload, old saves are veterans: `python3 tests/greenhand-smoke/run.py Shardfall_v0.253.html`
 - `tests/nameplate-smoke/run.py` — overhead names in Chrome: every drawn actor named with nothing selected, measured heights (rat, person, troll, boss), notoriety, hostility and ownership colours and tags, zoom, six overlapping rats, deterministic layout, selection, hidden / invisible / not drawn, ghost, Menu → Names, phone portrait and landscape, save and reload: `python3 tests/nameplate-smoke/run.py Shardfall_v0.113.html [chrome] [screenshot-dir]`
 - `tests/controls-smoke/run.py` — v0.82 movement and targeting in Chrome: the one world speed constant (walk 4.1, run 5.3 tiles a second, shared with the online step), sprint drain 5 a second, holding the right mouse button walks toward the pointer (Shift runs, the pointer steers, release stops, no browser menu over the world, no drift on your own feet), keyboard walking, left click still selects, and the red outline on the creature you attack (a selected one keeps its ring only; name height still measured): `python3 tests/controls-smoke/run.py Shardfall_v0.113.html`
 - `tests/gm-smoke/clips.py` — gear graphics beyond idle (Stage 6b) in Chrome: every weapon, armour set, clip, direction and body through the real renderer; art gaps graded against `tests/gm-smoke/clips_baseline.json`: `python3 tests/gm-smoke/clips.py Shardfall_v0.131.html [chrome] [--shots DIR] [--update-baseline]`
 - `tests/los-smoke/run.py` — line of sight in Chrome through real mouse, touch and key events at desktop and phone sizes: a held spell (at a creature and at the ground), a bow shot, the Attack button's aim assist and the Q target cycle are refused behind a wall and work in the open, with the wall both placed by the test and a real building wall found in the world: `python3 tests/los-smoke/run.py Shardfall_v0.120.html`
 - `tests/painted-smoke/run.py` — painted candidates in Chrome: flag off untouched, strict and bodies modes, fallbacks, equip/unequip, NPCs on the same path, save/reload, atlas preview, phone: `python3 tests/painted-smoke/run.py Shardfall_v0.113.html [chrome] [--shots DIR]`
 
-## vNEXT — Online: guilds and guild wars (MP-08c)
+## v0.254 — Online: guilds and guild wars (MP-08c)
 
 Guilds the old-school way, online (`docs/server/GUILDS.md`).
 
@@ -198,7 +199,7 @@ Guilds the old-school way, online (`docs/server/GUILDS.md`).
 - A guildmaster may declare war on another guild or offer an alliance; the other guildmaster must accept, and either side can end it. Members of guilds at war may fight and loot each other anywhere, guarded towns too, with no crime, no murder count and no guards. Attacking anyone else is judged as always.
 - Guildmates and allies are drawn green, enemies orange; criminals and murderers keep grey and red. No guild chat.
 - Server: `guild` client message, counter op `charter`, `server/src/world/guilds.ts`, the realm's `guilds` row (the founding gold and the guild saved together), journal category `guild_found`; the law's new `atWar` hook in `shared/law.js`. Tests `tests/server/unit/guilds.test.ts`.
-## vNEXT — Dye tubs and writable books (UOR-1c, UOR-9b)
+## v0.254 — Dye tubs and writable books (UOR-1c, UOR-9b)
 
 Two small Renaissance-era pleasures, offline and online (`docs/design/DYE_TUBS_AND_BOOKS.md`).
 
@@ -306,6 +307,13 @@ Four short Abeerdoom errands that teach how the town's services work (`docs/desi
 
 - **Timber for the Hearth** (Edwin Hartwood, joiner): fell 3 logs (a hatchet is lent if you have none). **A Line in the Water** (Dunstan Reel, Fish Hall): land 2 fish (a rod is lent). **A Fire in the Wild** (Wendel Crane, outfitter): light a campfire, then make camp by it (kindling and a bedroll handed over; it explains the logout rule). **Out of Sight** (Nell Cutter, dock fixer): hide successfully.
 - Two small new quest events, `camp` (`lit`, `made`) and `hide`, plus fishing now reports a `harvest`; offline (`src/game.js`) and online (`World.lightKindling`, `campUse`, `hideStep`). Steps are independent counters, as in the earlier batches. Tests: `tests/server/unit/quests.test.ts`, `tests/abeerdoom-smoke/run.py` (10e).
+## v0.253 — Player housing, step 1: the rules and where a house may stand (MP-08h-01)
+
+The first build step of player housing (`docs/design/HOUSING.md`). Nothing changes in play yet: this is the groundwork the next steps build on.
+
+- `shared/housing.js` (`SF_HOUSING`, in the game and on the server) holds every housing rule and number: the nine plans (three cottages, two halls and the corner house now; tower, keep and castle later), footprints that fit the town kit in both orientations, placement (`canPlace`: a 2-tile open margin, 25 m from any town's guarded ground, clear of Abeerdoom's new-player grounds, 12 m from roads, creature haunts and camps, ore, groves and gathering spots, shrines, stairs, dungeon mouths, workplaces, posts and cemeteries, 12 m between houses, nobody standing there; never on the old Saltmarsh island or in a pocket), who may do what (owner, co-owner, friend, anyone, banned; list caps; secure access levels), and the owner's upkeep rule: a weekly fee of about 4 % of the deed price from the upkeep purse and then the bank, up to 8 weeks prepaid, warning stages, the fall after 4 unpaid weeks or 90 days with no visit.
+- `tools/export-world.py` now writes where a house may stand: `server/data/housing.bin.gz` (one byte per tile saying why not, or open) with its hash and counts in `resources.json` `housing`; about a third of the dry wild land is open to houses. `server/src/world/housing.ts` loads it.
+- Tests: `node tests/housing.test.js` (every rule) and `tests/server/unit/housing.test.ts` (the mask against the server's terrain).
 
 ## v0.242 — Online: the adventurers learn, mend their kit, walk back as ghosts and move between towns (MP-04-04e, part 2)
 
