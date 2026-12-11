@@ -195,6 +195,13 @@ The 200-player crowd (`BOTS=200 SCENARIO=crowd npm run test:load`, 200 bots and 
 - What is sent does not change: a new test plays a busy scene (walkers, teleports, hiding, a second realm, creatures, piles, joins and leaves) and checks tick by tick that every character gets the same enters in the same order, the same move rows in the same order and the same leavers as the plain scan sent (`tests/server/unit/crowd.test.ts`).
 - Measured on one machine with #367's runner: main 16.8–20.5 ms a tick, now 11.6–11.7 ms; all 200 connected and seeing each other.
 - A tick budget test (`tests/server/unit/tick-budget.test.ts`, in CI) plays the same crowd in process and fails when the step, the interest scan or any system goes over its ceiling, measured against a yardstick taken on the same machine (`docs/server/METRICS.md`).
+## vNEXT — Bank notes and rune tomes (UOR-1a, UOR-1b)
+
+Two Renaissance-era conveniences, offline and online (`docs/design/BANK_NOTES_AND_RUNE_TOMES.md`).
+
+- **Bank notes**: any banker writes a note for 1,000 to 1,000,000 gold out of your bank, and any banker cashes it back into the bank of whoever brings it. A note is a plain item: tradeable, lootable, never sold to merchants. Online, writing is a `note_write` sink and cashing a `note_cash` source in the economy journal, and the supply audit reports the notes written, cashed and held, so no gold is ever made.
+- **Rune tomes**: a tome (reagent sellers, or Inscription 45.0) holds up to 16 marked runes and 10 charges. Put marked runes in, take them out again, and choose a place from the tome when casting Rune Recall or Rune Gate. Rune Recall scrolls bound in become charges: a charge recalls to any place in the tome with no reagents, mana or Magery, after Recall's preparation, and is spent only on arrival.
+- Online: `counter { op: 'note' | 'cash' }`, item ops `tomeadd`, `tomeout`, `tomecharge`, and `entry` / `tome` on a cast (`shared/protocol.js`). Tests: `tests/server/unit/notes-tomes.test.ts`, `tests/magery-smoke/tome.js`.
 
 ## v0.243 — Online: the Ashfen outlaws and dungeon expeditions (MP-04-04e, part 3)
 
