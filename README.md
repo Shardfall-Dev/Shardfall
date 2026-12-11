@@ -196,6 +196,15 @@ The Sunken Bell, the starter dungeon, had no art of its own and borrowed pieces 
 
 Second half of the art pass: the five other dungeons (Liar's Keep, Hollowdeep, Gilt Maw, Sorrowstone, Wyrmhold) each get five new Blender set-dressing pieces in their own kits (25 in all: chessboard, fallen chandelier and rug for the Keep; stalagmites, glow-crystals and a winch for Hollowdeep; scales, a serpent statue and eggs for Gilt Maw; tombstones, a bier and ghost lamps for Sorrowstone; obelisks, sigils and a brand forge for Wyrmhold; details in `docs/art/ENVKIT_*_V1.md`). Every hall holds one to two more props than before, deeper levels lean on the new pieces, and the Bell's anchor and chain pile are redrawn. Layouts, spawners and chests do not move (dressing runs on each dungeon's own seeded stream); 0 Ludo credits.
 
+## v0.257 — Living world: nobody stands frozen in town
+
+The owner saw too many townsfolk standing still. Measured in the built game (player at each town's shrine, 90 s of game time, day and evening): 54 of 89 awake townsfolk who are not behind a counter never moved; Vespar's and Mynoc's evening crowds stood 9 of 9 and 29 of 30. A game hour is five real minutes, so an evening at the hall, a muster or a dockhand's shift was up to ten minutes of a crowd frozen on one spot. Now 6 of 89.
+
+- `src/townlife.js` `lifePotter`: someone who has arrived for a standing act (the evening at the hall, a meal standing, an hour at home awake, study, a shift at work, Mynoc's muster, washing, the caravan's campfire, the courier's and orderly's rounds) moves every 14 to 34 s to another free spot within one to two and a half metres of where the act takes place, in the same room and on the same floor (`lifePotterSpot`). Keepers at their counters and desks, sleepers, the seated, guards, the merchant and the routines that already move (the forge, the drill, the ore run, Abeerdoom's strolls, work and hauls) are left as they were. Nothing is saved.
+- A fix found on the way (`lifeGo`): every journey now starts its own stall watchdog. An old one, left over from the walk before, could end the next walk on its first tick as "close enough", leaving someone a step or two short of a counter.
+- Online: `src/online.js` `onTownsfolkSource` gives each standing block up to four stops near its place (the same spots), so the server's townsfolk move between them every 14 to 30 s as a stroll does; `server/data/townsfolk.json` re-exported (standing blocks with one stop: 372 → 40), `release.json` regenerated.
+- Tests: `tests/world-smoke/townsfolk_busy.py` (in `run.py`'s list: at most one in five awake townsfolk per town may stand still for 90 s, five towns, day and evening; fails on the old build with 54 of 89) and a new case in `tests/server/unit/townsfolk.test.ts` (standing blocks have stops close together; Vespar's evening crowd moves under a watching eye). Before/after GIF: project files `living-world-check/`.
+
 ## v0.254 — Online: guilds and guild wars (MP-08c)
 
 Guilds the old-school way, online (`docs/server/GUILDS.md`).
