@@ -186,6 +186,16 @@ Progress saves to the browser's local storage. If a save cannot be read, the sta
 - `tests/los-smoke/run.py` — line of sight in Chrome through real mouse, touch and key events at desktop and phone sizes: a held spell (at a creature and at the ground), a bow shot, the Attack button's aim assist and the Q target cycle are refused behind a wall and work in the open, with the wall both placed by the test and a real building wall found in the world: `python3 tests/los-smoke/run.py Shardfall_v0.120.html`
 - `tests/painted-smoke/run.py` — painted candidates in Chrome: flag off untouched, strict and bodies modes, fallbacks, equip/unequip, NPCs on the same path, save/reload, atlas preview, phone: `python3 tests/painted-smoke/run.py Shardfall_v0.113.html [chrome] [--shots DIR]`
 
+## vNEXT — Online: parties (MP-08b)
+
+Players online can now band together the old-school way (`docs/server/SOCIAL.md` "Parties").
+
+- Choose another player, press ⋯ and **Invite to party**. They have 30 seconds to accept in the Party window. A party holds up to ten, only the leader invites or removes, and the next member leads when the leader leaves.
+- Members see each other's health in the Party window and as green dots on the minimap.
+- **Let my party loot my body**: switched on, your party may take from your body without becoming criminals. Otherwise the law treats members like anyone else.
+- No party chat: speech stays overhead. A party is not saved: leaving the world leaves it.
+- Server: `party` client message, `server/src/world/party.ts`; tests `tests/server/unit/party.test.ts` and a gateway test in `tests/server/realtime.test.ts`.
+
 ## v0.242 — Online: the adventurers learn, mend their kit, walk back as ghosts and move between towns (MP-04-04e, part 2)
 
 Aldric, Brenna, Corvin, Dara, Elsbeth and Fenwick now grow and travel online (`docs/server/ADVENTURERS.md` "Wear, learning, death and moving on").

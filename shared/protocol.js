@@ -233,7 +233,15 @@
    Since build vNEXT (MP-05-08c, the bard's songs; no version change; the welcome's authoritative.bard says the server does them):
    bard { op: 'play' | 'peace' } or bard { op: 'entice', nid } or bard { op: 'provoke', nid, nid2 } (creatures). The bard hears
    combat { k: 'bard', op, ok, msg, n?, dur?, t?, t2? }; everyone in view sees combat { k: 'song', a, op, ok, t?, t2?, mons?, r? }
-   (mons: the creatures calmed). Refusals: combat { k: 'refused', what: 'bard', reason }. */
+   (mons: the creatures calmed). Refusals: combat { k: 'refused', what: 'bard', reason }.
+   Since build vNEXT (MP-08b, parties; no version change: older clients ignore the new kinds): party { op: 'invite', nid } invites
+   another character in view (you lead a new party, or must lead yours), party { op: 'accept' | 'decline' } answers the invitation
+   you hold (it stands 30 s), party { op: 'leave' } leaves, party { op: 'remove', id } (leader only) removes a member, party
+   { op: 'loot', on } lets your party loot your body without a crime, or stops it. The invited character hears combat { k:
+   'pinvite', from, name, until }; every member hears combat { k: 'party', id, leader, members: [{ id, nid, name, loot }], msg? }
+   after each change (members: [] once you are out of it) and every 2 s combat { k: 'pstat', m: [[nid, hp %, x, y, ghost]] } for
+   the other members in the realm. Not saved: leaving the world leaves the party. No party chat (overhead speech only). Refusals:
+   combat { k: 'refused', what: 'party', reason }. */
 (function (root, factory) {
   const P = factory();
   if (typeof module !== 'undefined' && module.exports) module.exports = P; else root.SF_PROTOCOL = P;
@@ -251,7 +259,7 @@
   P.CLOSE = { NORMAL: 1000, GOING_AWAY: 1001, POLICY: 1008, TOO_BIG: 1009, TRY_LATER: 1013,
     UNAUTHORIZED: 4001, FORBIDDEN: 4003, TAKEN_OVER: 4004, PROTOCOL: 4005, RATE_LIMIT: 4008, TOO_MANY: 4009, SESSION_ENDED: 4010 };   // TOO_MANY: too many sockets for the account or the address (MP-01-03)
 
-  P.CLIENT = ['hello', 'ping', 'resync', 'move', 'target', 'war', 'resurrect', 'item', 'counter', 'say', 'door', 'gather', 'cast', 'craft', 'chest', 'lever', 'hotbar', 'fixture', 'gate', 'pet', 'hide', 'ignore', 'trade', 'law', 'thief', 'bard', 'lore'];
+  P.CLIENT = ['hello', 'ping', 'resync', 'move', 'target', 'war', 'resurrect', 'item', 'counter', 'say', 'door', 'gather', 'cast', 'craft', 'chest', 'lever', 'hotbar', 'fixture', 'gate', 'pet', 'hide', 'ignore', 'trade', 'law', 'thief', 'bard', 'lore', 'party'];
   P.TRADE_OPS = ['open', 'add', 'remove', 'gold', 'accept', 'unaccept', 'cancel'];   // MP-06-02: secure two-party trade (docs/server/TRADE.md)
   P.BARD_OPS = ['play', 'peace', 'entice', 'provoke'];   // MP-05-08c: Musicianship, Peacemaking (an area), Enticement { nid }, Provocation { nid, nid2 }
   P.PET_OPS = ['tame', 'stop', 'follow', 'stay', 'attack', 'release', 'feed', 'vet', 'lore', 'herd'];   // MP-05-07: taming and pet commands; MP-05-07b: feed, vet, lore, herd
@@ -261,6 +269,8 @@
   P.CHEST_OPS = ['open', 'stop', 'search', 'untrap'];   // MP-05-09b: a chest beside you (open it, reopen it, or pick its lock), or stop picking; MP-05-09c: search (Detecting Hidden, no tile), untrap (Remove Trap on a chest's tile)
   P.IGNORE_OPS = ['add', 'remove'];   // MP-08a: ignore another character's speech, or stop ignoring it
   P.IGNORE_MAX = 100;                 // MP-08a: names on one character's ignore list
+  P.PARTY_OPS = ['invite', 'accept', 'decline', 'leave', 'remove', 'loot'];   // MP-08b: parties (docs/server/SOCIAL.md)
+  P.PARTY_MAX = 10;                   // MP-08b: members in one party, the leader included
   P.HOTBAR_SLOTS = 12;   // MP-05-03b: the page keeps 9 (three pages of three); a little room
   P.CAST_OPS = ['prep', 'release', 'cancel', 'meditate'];   // MP-05-06: prepare a spell, release the held one at a target (nid: yourself, a character or a creature; MP-05-06b: rune, or x and y, for the travel spells), let it go
   P.COUNTER_OPS = ['open', 'buy', 'sell', 'deposit', 'depositgold', 'depositworn', 'withdraw', 'train', 'quest'];
@@ -371,6 +381,15 @@
     },
     ignore: p => !onlyKeys(p, ['op', 'id']) || !P.IGNORE_OPS.includes(p.op) ? 'op must be one of ' + P.IGNORE_OPS.join(', ')
       : !(typeof p.id === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(p.id)) ? 'id must be a character id' : null,   // MP-08a
+    party: p => {   // MP-08b: invite { nid }, accept, decline, leave, remove { id }, loot { on }
+      if (!onlyKeys(p, ['op', 'nid', 'id', 'on']) || !P.PARTY_OPS.includes(p.op)) return 'op must be one of ' + P.PARTY_OPS.join(', ');
+      const need = { invite: ['nid'], accept: [], decline: [], leave: [], remove: ['id'], loot: ['on'] }[p.op];
+      for (const k of ['nid', 'id', 'on']) if (need.includes(k) !== has(p, k)) return need.length ? p.op + ' takes ' + need.join(' and ') : p.op + ' takes nothing else';
+      if (has(p, 'nid') && !(Number.isSafeInteger(p.nid) && p.nid > 0)) return 'nid must be a positive whole number';
+      if (has(p, 'id') && !(typeof p.id === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(p.id))) return 'id must be a character id';
+      if (has(p, 'on') && typeof p.on !== 'boolean') return 'on must be true or false';
+      return null;
+    },
     law: p => !onlyKeys(p, ['op', 'id']) || p.op !== 'report' ? "op must be 'report'"
       : !(typeof p.id === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(p.id)) ? 'id must be a character id' : null,   // the PvP law
     bard: p => {   // MP-05-08c: play, peace; entice { nid }; provoke { nid, nid2 } (two creatures)

@@ -929,7 +929,7 @@ function owEnter(L, w) {
   ecoSpecies();   // the wildlife species the server may send (deer, hare, bear) have their art data
   ents.unshift(P); P.sw = SF.newSwing(); P.movedAt = -99; P.drawn = false;
   P.hp = you.hp ?? P.hp; P.ghost = !!you.ghost; P.armed = false; owGhSelf(you);
-  ONW = { L, ignores: owIgnoreList(ch.ignores), nid: you.nid, combat: !!(w.authoritative && w.authoritative.combat), items: !!(w.authoritative && w.authoritative.items), economy: !!(w.authoritative && w.authoritative.economy), magic: !!(w.authoritative && w.authoritative.magic), gather: !!(w.authoritative && w.authoritative.gathering), craft: !!(w.authoritative && w.authoritative.crafting), chests: !!(w.authoritative && w.authoritative.chests), pets: !!(w.authoritative && w.authoritative.pets), stealth: !!(w.authoritative && w.authoritative.stealth), lore: !!(w.authoritative && w.authoritative.lore), bard: !!(w.authoritative && w.authoritative.bard), theft: !!(w.authoritative && w.authoritative.theft), trading: !!(w.authoritative && w.authoritative.trade), trade: null, counter: null, uidOf: new Map(), charId: ch.id, world, ctx: Object.assign(SF_MOVEMENT.ctxFor(SF, P), { ghost: !!you.ghost }), ps: { x: you.x, y: you.y, stam: you.stam, sect: you.sect || 0, t: you.t || 0, lastDrain: you.ld ?? -99, sc: you.sc || 0, sl: you.sl || 0 }, seq: 0, pending: [], batch: [], wasMoving: false,
+  ONW = { L, ignores: owIgnoreList(ch.ignores), nid: you.nid, combat: !!(w.authoritative && w.authoritative.combat), items: !!(w.authoritative && w.authoritative.items), economy: !!(w.authoritative && w.authoritative.economy), magic: !!(w.authoritative && w.authoritative.magic), gather: !!(w.authoritative && w.authoritative.gathering), craft: !!(w.authoritative && w.authoritative.crafting), chests: !!(w.authoritative && w.authoritative.chests), pets: !!(w.authoritative && w.authoritative.pets), stealth: !!(w.authoritative && w.authoritative.stealth), lore: !!(w.authoritative && w.authoritative.lore), bard: !!(w.authoritative && w.authoritative.bard), theft: !!(w.authoritative && w.authoritative.theft), trading: !!(w.authoritative && w.authoritative.trade), partyOn: !!(w.authoritative && w.authoritative.party), party: null, pinv: null, pstat: new Map(), trade: null, counter: null, uidOf: new Map(), charId: ch.id, world, ctx: Object.assign(SF_MOVEMENT.ctxFor(SF, P), { ghost: !!you.ghost }), ps: { x: you.x, y: you.y, stam: you.stam, sect: you.sect || 0, t: you.t || 0, lastDrain: you.ld ?? -99, sc: you.sc || 0, sl: you.sl || 0 }, seq: 0, pending: [], batch: [], wasMoving: false,
     remotes: new Map(), hbTick: 0, hbSent: '', corrections: 0, lastErr: 0, acked: you.ack, notice: w.notice, viewRadius: w.world.viewRadius };
   ONW.hbSent = JSON.stringify(P.hotbar.slice(0, ONP.HOTBAR_SLOTS || 12).map(owSlotNorm));   // MP-05-03b: what the server holds now
   $('#cc').hidden = true; document.body.classList.add('online'); owBar(); STEPPER.reset(); try { SFXA.inWorld(); } catch (e) { }
@@ -1232,6 +1232,7 @@ function owCombat(p) {
   if (p.k === 'cast' || p.k === 'fizzle' || p.k === 'missile' || p.k === 'mend' || p.k === 'spell') { owMagicEvent(p, a, t); return; }
   /* MP-05-02c: applying poison (your own work) and a loaded blade poisoning a creature (magic.js applyPoison's word) */
   if (p.k === 'coat') return owCoatNews(p);
+  if (p.k === 'party' || p.k === 'pinvite' || p.k === 'pstat') return owPartyNews(p);   // MP-08b
   if (p.k === 'ignore') { ONW.ignores = owIgnoreList(p.list); if (p.msg) log(p.msg, '#9fd0ff'); if (PANEL === 'menu') renderPanel(true); return; }   // MP-08a
   if (p.k === 'meditate' || p.k === 'learned') return owMedNews(p);   // MP-05-06b: your trance, a scroll learned
   if (p.k === 'venom' && t) { t.poison = { tier: p.tier }; floater(t.x, t.y, 'poisoned', '#5bd65b'); return; }
@@ -1651,6 +1652,55 @@ function owThrow(it) {
   AIM = { kind: 'flask', r: c.radius, range: 9, fn: pt => { AIM = null; if (!it.sid || !P.pack.items.includes(it)) return log('You no longer have the ' + c.n.toLowerCase() + '.', '#ffb070'); owItemCmd('use', { item: it.sid, x: Math.round(pt.x * 100) / 100, y: Math.round(pt.y * 100) / 100 }); } };
   log('Tap the ground to throw the ' + c.n.toLowerCase() + '.');
 }
+/* MP-08b (server/src/world/party.ts, docs/server/SOCIAL.md "Parties"): the old-school party. The target frame's ⋯ on another player
+   offers Invite to party; an invitation opens the Party window (Accept / Decline, 30 s); members see each other's health there and as
+   green dots on the minimap (combat { k: 'pstat' } every 2 s); each member may let the party loot their body without a crime. There is
+   no party chat: speech stays overhead. The server keeps the party; this page only draws what it is told. */
+const OW_PARTY_ACTS = new Set(['pinvite', 'paccept', 'pdecline', 'pleave', 'premove', 'ploot', 'popen']);
+function owInParty() { return !!(ONW && ONW.party && ONW.party.members && ONW.party.members.length); }
+function owPartyMember(id) { return !!(owInParty() && ONW.party.members.some(m => m.id === id)); }
+function owPartyLeads() { return !!(owInParty() && ONW.party.leader === ONW.charId); }
+function owPartyNews(p) {
+  const W = ONW; if (!W) return;
+  if (p.k === 'pstat') { W.pstat = new Map((p.m || []).filter(r => Array.isArray(r) && r.length >= 5).map(r => [r[0], { hp: r[1], x: r[2], y: r[3], ghost: !!r[4] }])); if (PANEL === 'party') renderPanel(); return; }
+  if (p.k === 'pinvite') { W.pinv = { from: p.from, name: String(p.name || 'Someone'), until: GT + (p.until || 30) }; log(p.msg || `${W.pinv.name} invites you to join their party.`, '#a0e0a0'); try { snd('ui.open'); } catch (x) { } if (PANEL !== 'party') openPanel('party'); else renderPanel(true); return; }
+  const had = owInParty(); W.party = Array.isArray(p.members) && p.members.length ? { id: p.id, leader: p.leader, members: p.members.map(m => ({ id: String(m.id), nid: m.nid | 0, name: String(m.name || ''), loot: !!m.loot })) } : null;
+  if (W.party) W.pinv = null; else W.pstat = new Map();
+  if (p.msg) log(p.msg, '#a0e0a0');
+  if (PANEL === 'party') { if (!W.party && !W.pinv && had) closePanel(); else renderPanel(true); }
+  refreshHud();
+}
+function owPartyPanel() {
+  const W = ONW; if (!W) return null; let h = '';
+  if (W.pinv && W.pinv.until > GT) h += `<div class="sec">Invitation</div><p class="note">${esc(W.pinv.name)} invites you to join their party (${Math.ceil(W.pinv.until - GT)} s).</p><div class="acts">${btn('paccept', 'Accept', {}, 'ac')}${btn('pdecline', 'Decline', {})}</div>`;
+  if (owInParty()) {
+    const lead = owPartyLeads(), me = W.party.members.find(m => m.id === W.charId);
+    h += `<div class="sec">Party (${W.party.members.length}/${(ONP && ONP.PARTY_MAX) || 10})</div>` + W.party.members.map(m => {
+      const self = m.id === W.charId, st = self ? null : W.pstat.get(m.nid), f = self ? P.hp / SF.maxHp(P) : st ? st.hp / 100 : null;
+      const sub = self ? 'You' : !st ? 'far away' : st.ghost ? 'ghost' : Math.round(Math.hypot(st.x - P.x, st.y - P.y)) + ' m';
+      return `<div class="row"><span class="nm">${m.id === W.party.leader ? '★ ' : ''}${esc(m.name || 'Someone')} <small>${sub}${m.loot ? ' · may be looted' : ''}</small></span>${f !== null && !(st && st.ghost) ? hpBar(f) : ''}${lead && !self ? btn('premove', 'Remove', { id: m.id }) : ''}</div>`; }).join('')
+      + `<div class="row"><span class="nm">Let my party loot my body</span>${btn('ploot', me && me.loot ? 'On' : 'Off', { on: me && me.loot ? 0 : 1 }, me && me.loot ? 'on' : '')}</div>`
+      + `<p class="note">${lead ? 'You lead: choose another player, press ⋯ and Invite to party.' : 'Only the leader invites.'} There is no party chat: speak aloud as always.</p>`
+      + `<div class="acts">${btn('pleave', 'Leave party', {})}</div>`;
+  }
+  if (!h) return null;
+  return ['Party', h];
+}
+PANELS.party = owPartyPanel;
+function owPartyAct(a, d) {
+  if (a === 'popen') { openPanel('party'); return; }
+  if (a === 'pinvite') { const t = P.sel; if (!t || t.kind !== 'remote') return log('Choose another player, then Invite to party.', '#ffb070'); owSend('party', { op: 'invite', nid: t.nid }); return; }
+  if (a === 'paccept' || a === 'pdecline') { ONW.pinv = null; owSend('party', { op: a === 'paccept' ? 'accept' : 'decline' }); if (!owInParty()) closePanel(); else renderPanel(true); return; }
+  if (a === 'pleave') { owSend('party', { op: 'leave' }); return; }
+  if (a === 'premove') { if (d.id) owSend('party', { op: 'remove', id: d.id }); return; }
+  if (a === 'ploot') { owSend('party', { op: 'loot', on: d.on === '1' }); return; }
+}
+/* the minimap (game.js drawMini): party members out of sight as green dots */
+function owPartyMini(g, VP) {
+  if (!ONW || !owInParty() || !ONW.pstat.size) return;
+  for (const st of ONW.pstat.values()) { const dx = st.x - VP.x, dy = st.y - VP.y; if (Math.abs(dx) > 45 || Math.abs(dy) > 45) continue; g.fillStyle = st.ghost ? '#a8b8a8' : '#5fd068'; g.fillRect(dx - 1.6, dy - 1.6, 3.2, 3.2); }
+}
+
 /* MP-08a (server/src/world/ignore.ts): ignoring another player's speech. The list is the server's (welcome character.ignores,
    then combat { k: 'ignore', list } after each change); the target frame's ⋯ offers Ignore / Hear again on another player, and
    Options lists everyone ignored. The server already keeps their lines from this page; chatHear drops any that still arrive. */
@@ -2390,6 +2440,7 @@ document.addEventListener('click', e => {
   if (fb && ONW.magic && ((fb.dataset.a === 'abil' && fb.dataset.id === 'meditate') || (fb.dataset.a === 'skuse' && fb.dataset.k === 'meditation'))) { e.preventDefault(); e.stopImmediatePropagation(); try { if (fb.dataset.a === 'skuse') closePanel(); owMeditate(); } catch (x) { console.error(x); } return; }   // MP-05-06b: active meditation
   if (fb && ONW.magic && ONW.items && fb.dataset.a === 'mlearn') { e.preventDefault(); e.stopImmediatePropagation(); try { owLearn(fb.dataset.s); } catch (x) { console.error(x); } return; }   // MP-05-06b: a scroll into the book
   if (fb && ONW.magic && OW_MAGIC_ACTS.has(fb.dataset.a)) return;   // MP-05-06: the book's tabs and details draw; Cast, Read and Cancel reach the server through castSlot / cancelCast
+  if (fb && ONW.partyOn && OW_PARTY_ACTS.has(fb.dataset.a)) { e.preventDefault(); e.stopImmediatePropagation(); try { owPartyAct(fb.dataset.a, fb.dataset); } catch (x) { console.error(x); } return; }   // MP-08b
   if (fb && fb.dataset.a === 'ignore') { e.preventDefault(); e.stopImmediatePropagation(); try { owIgnore(fb.dataset); } catch (x) { console.error(x); } return; }   // MP-08a
   if (fb && OW_OPTIONS.has(fb.dataset.a) && PANEL === 'menu') return;   // a setting on this device: the game's own handler runs
   if (fb && fb.dataset.a === 'desel' && ONW.combat) { e.preventDefault(); e.stopImmediatePropagation(); if (P.armed) owSend('target', { nid: null }); P.sel = null; P.armed = false; refreshHud(); return; }

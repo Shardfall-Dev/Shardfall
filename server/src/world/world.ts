@@ -60,6 +60,8 @@ import { CONJURE, CONJURE_EFFECTS, typeOf as conjType, speciesOf as conjSpecies,
 import { CONTAINERS, CONTAINER_EFFECTS, chestAt, chestSpell, unsealed, runeBurst } from './containers';   // MP-05-06b, the containers group
 import { FIELDS, FIELD_EFFECTS, fieldPlan, solidList, segAt, fieldPayload, touch, solidKind, type Field } from './fields';   // MP-05-06b, the fields group
 import type { Ignored } from './ignore';   // MP-08a
+import { ignores as ignoresOf } from './ignore';   // MP-08b: an ignored player's party invitation is dropped silently
+import { PARTY, LINES as PARTY_LINES, inviteRefusal, dropMember, partyLoots, type Party, type Invite } from './party';   // MP-08b
 import { questBook, accept as questAccept, claim as questClaim, more as questMore, questEvent, questsAt, givesAt, drillOn, isAnvil, pickLoan, tongsLoan, cleanQuests, questsOf, type QuestBook, type QEvent, type QResult, type Moved } from './quests';   // MP-05-10
 import { safeRest, type Rest } from './logout';   // D-05: leaving the world as in the old days
 import { CAMPING, carveBlade, NO_BLADE, rollSkin, carvable, nearTree, fireSpot, ownFire, type CampFire } from './camping';   // MP-05-04b / MP-05-05b
@@ -255,6 +257,12 @@ export class World {
   private tradeSeq = 0;
   private tradeCds = new Map<string, number>();
   private tradeSnubs = new Map<string, number>();   // 'target|opener' → until when the opener may not open on the target again
+  /* MP-08b: parties (server/src/world/party.ts), by id and by member; standing invitations by the invited character's id */
+  readonly parties = new Map<number, Party>();
+  private partyBy = new Map<string, Party>();
+  private invites = new Map<string, Invite>();
+  private partySeq = 0;
+  private partyCds = new Map<string, number>();
   /* called when remains decay with items in them: the items leave the world (a recorded sink, MP-02-02) */
   onGroundSink: (s: GroundSink) => void = () => {};
   /* MP-02-04: the economy journal (server/src/world/ledger.ts). Set by the app when a living world runs; null: nothing is recorded */
@@ -328,7 +336,7 @@ export class World {
   private sink: Sink = () => {};
   readonly viewRadius: number;
   stats = { errors: 0, lastTickAt: 0, ticks: 0, overruns: 0, lastStepMs: 0, maxStepMs: 0, totalStepMs: 0, inputsApplied: 0, inputsDropped: 0, stairs: 0, doors: 0, doorsRefused: 0, travels: 0, gatesOpened: 0, gateSteps: 0, fieldsRaised: 0, fieldsDispelled: 0, inputsLate: 0, actors: 0, creatures: 0, creaturesActive: 0, creatureMs: 0, townsfolk: 0, guards: 0, guardKills: 0, entersDeferred: 0,
-    groundUnsaved: 0, groundDecayed: 0, groundDecayedItems: 0, groundDecayedGold: 0, commandsUndone: 0, undoFailed: 0, strokes: 0, nodesRefilled: 0, crafts: 0, repairs: 0, picks: 0, searches: 0, creaturesFound: 0, creaturesUnveiled: 0, veils: 0, unveiled: 0, hideTries: 0, loreUses: 0, begged: 0, meditations: 0, hidden: 0, revealed: 0, peopleFound: 0, trapsFound: 0, trapsDisarmed: 0, chestsOpened: 0, mapsDropped: 0, mapsDecoded: 0, treasuresDug: 0, trapsSprung: 0, mimicsWoken: 0, levers: 0, fixturesUsed: 0, fixturesBack: 0, fixturesWoke: 0, summoned: 0, floods: 0, floodBurns: 0, tamed: 0, petsDied: 0, petPvp: 0, petsFed: 0, petsWild: 0, vetTreated: 0, lores: 0, herded: 0, conjured: 0, banished: 0, conjuredFaded: 0, drillsRisen: 0, drillsGone: 0, carved: 0, kindling: 0, firesLit: 0, campsMade: 0, campsCleared: 0, creatureBites: 0, creatureKills: 0, tradesOpened: 0, tradesDone: 0, songs: 0, calmed: 0, enticed: 0, provoked: 0, snoops: 0, snoopsFailed: 0, steals: 0, stolen: 0, stolenFromPeople: 0, thievesCaught: 0 };
+    groundUnsaved: 0, groundDecayed: 0, groundDecayedItems: 0, groundDecayedGold: 0, commandsUndone: 0, undoFailed: 0, strokes: 0, nodesRefilled: 0, crafts: 0, repairs: 0, picks: 0, searches: 0, creaturesFound: 0, creaturesUnveiled: 0, veils: 0, unveiled: 0, hideTries: 0, loreUses: 0, begged: 0, meditations: 0, hidden: 0, revealed: 0, peopleFound: 0, trapsFound: 0, trapsDisarmed: 0, chestsOpened: 0, mapsDropped: 0, mapsDecoded: 0, treasuresDug: 0, trapsSprung: 0, mimicsWoken: 0, levers: 0, fixturesUsed: 0, fixturesBack: 0, fixturesWoke: 0, summoned: 0, floods: 0, floodBurns: 0, tamed: 0, petsDied: 0, petPvp: 0, petsFed: 0, petsWild: 0, vetTreated: 0, lores: 0, herded: 0, conjured: 0, banished: 0, conjuredFaded: 0, drillsRisen: 0, drillsGone: 0, carved: 0, kindling: 0, firesLit: 0, campsMade: 0, campsCleared: 0, creatureBites: 0, creatureKills: 0, tradesOpened: 0, tradesDone: 0, songs: 0, calmed: 0, enticed: 0, provoked: 0, snoops: 0, snoopsFailed: 0, steals: 0, stolen: 0, stolenFromPeople: 0, thievesCaught: 0, partiesFormed: 0, partyJoins: 0 };
 
   constructor(public terrain: Terrain | null, opts: { viewRadius?: number; creatures?: CreatureOpts | null; combat?: CombatOpts | null; economy?: EconomyData | null; resources?: ResourceData | null; townsfolk?: TownsfolkData | null } = {}) {
     this.viewRadius = opts.viewRadius || P.VIEW_RADIUS; this.creatureOpts = opts.creatures || null;
@@ -490,6 +498,7 @@ export class World {
   remove(characterId: string): Actor | null {
     const a = this.actors.get(characterId); if (!a) return null;
     this.tradeLeft(characterId, 'left');   // MP-06-02: an open trade ends, nothing moves
+    this.partyGone(characterId);   // MP-08b: a party is not saved: leaving the world leaves it
     this.petsOut(a);   // MP-05-07: its pets leave with it (their rows are written with the character)
     { const L = this.lawOf(a.realmId); a.law = L.actorState(characterId, this.now); L.forget(characterId); }   // the PvP law: kept as seconds until it comes back
     this.actors.delete(characterId); this.byNid.delete(a.nid); this.tames.delete(characterId); this.vets.delete(characterId); this.careCd.delete(characterId);
@@ -570,6 +579,8 @@ export class World {
       if (this.SF) for (const a of this.actors.values()) if (a.stealing) this.guard('steal', () => this.stealStep(a), () => { a.stealing = null; });
       // 1a'''. open trades end when the traders part, and after a long while without a change (MP-06-02)
       if (this.trades.size && this.tick % 10 === 3) this.guard('trades', () => this.tradeStep());
+      // 1a'''. party members see each other's health and place; invitations lapse (MP-08b)
+      if ((this.parties.size || this.invites.size) && this.tick % PARTY.statusEvery === 7) this.guard('parties', () => this.partyStep());
       // 1a'''. taming attempts finish (MP-05-07)
       if (this.tames.size) for (const a of this.actors.values()) if (this.tames.has(a.characterId)) this.guard('tame', () => this.tameStep(a), () => { this.tames.delete(a.characterId); });
       // 1a'''. pet treatments finish, pets grow hungry (MP-05-07b)
@@ -1890,7 +1901,7 @@ export class World {
   /* may this character look into or take from these remains? Full loot: anyone may take from another character's body; a Greenhand
      may not while it would be a crime (shared/greenhand.js: no criminal acts), and the Greenhand loot rules for kills stand */
   private bodyRefusal(a: Actor, r: Remains): string | null {
-    if (r.owner && r.owner !== a.characterId && GH.active(a.gh) && !this.SF.lootStatus({ diedAt: r.at ?? -1e9, owner: r.owner }, a.characterId, this.now).lawful && (r.noto || 'innocent') === 'innocent')
+    if (r.owner && r.owner !== a.characterId && GH.active(a.gh) && !this.SF.lootStatus({ diedAt: r.at ?? -1e9, owner: r.owner }, a.characterId, this.now).lawful && (r.noto || 'innocent') === 'innocent' && !this.partyLoot(r.owner, a.characterId))
       return `As a Greenhand you may not loot ${r.ownerName || 'someone'}'s body yet.`;
     return this.lootRefusal(a, r);
   }
@@ -1898,6 +1909,7 @@ export class World {
   private lawLooted(a: Actor, r: Remains) {
     if (!r.owner || r.owner === a.characterId || (r.noto || 'innocent') !== 'innocent') return;
     if (this.SF.lootStatus({ diedAt: r.at ?? -1e9, owner: r.owner }, a.characterId, this.now).lawful) return;
+    if (this.partyLoot(r.owner, a.characterId)) return;   // MP-08b: a member who lets the party loot them
     const L = this.lawOf(a.realmId), before = this.notoOf(a), last = (r as any).crimeBy && (r as any).crimeBy[a.characterId];
     if (last !== undefined && this.now - last < 10) return; ((r as any).crimeBy || ((r as any).crimeBy = {}))[a.characterId] = this.now;
     L.crime(a.characterId, this.now, 'looting');
@@ -4937,6 +4949,106 @@ export class World {
       }
       default: return 'Unknown trade command.';
     }
+  }
+  /* ---------- MP-08b, parties (server/src/world/party.ts; docs/server/SOCIAL.md "Parties") ---------- */
+  /* may `looter` take from `owner`'s body without a crime because they share a party and the owner allows it? */
+  partyLoot(owner: string, looter: string) { return partyLoots(this.partyBy.get(owner), owner, looter); }
+  partyOf(characterId: string): Party | undefined { return this.partyBy.get(characterId); }
+  party(characterId: string, p: { op: string; nid?: number; id?: string; on?: boolean }): string | null {
+    const a = this.actors.get(characterId); if (!a || a.kind !== 'player') return 'Parties are not available.';
+    const mine = this.partyBy.get(characterId);
+    switch (p.op) {
+      case 'invite': {
+        const b = p.nid !== undefined ? this.byNid.get(p.nid) : undefined;
+        if (!b || b.kind !== 'player' || b === a || b.realmId !== a.realmId || !a.known.has(b)) return 'Choose another player to invite.';
+        const why = inviteRefusal(mine, characterId, this.partyBy.get(b.characterId)); if (why) return why;
+        if (!b.viewing) return `${this.tradeName(b)} cannot answer right now.`;
+        const cd = this.partyCds.get(characterId) ?? -1e9; if (this.now < cd) return 'Wait a moment before you invite again.';
+        this.partyCds.set(characterId, this.now + PARTY.inviteCd);
+        const id = mine ? mine.id : 0, name = this.tradeName(a);
+        this.sink(a, 'combat', { k: 'party', ...this.partyView(mine), msg: PARTY_LINES.invited(this.tradeName(b)) });
+        if (ignoresOf(b.ignores, characterId)) return null;   // ignored: the invitation goes nowhere, and nobody is told
+        const inv: Invite = { party: id, from: characterId, fromName: name, to: b.characterId, until: this.now + PARTY.inviteFor };
+        this.invites.set(b.characterId, inv);
+        this.sink(b, 'combat', { k: 'pinvite', from: a.nid, name, until: PARTY.inviteFor, msg: PARTY_LINES.invitedYou(name) });
+        return null;
+      }
+      case 'accept': case 'decline': {
+        const inv = this.invites.get(characterId); this.invites.delete(characterId);
+        if (!inv || inv.until < this.now) return 'Nobody is inviting you to a party.';
+        const from = this.actors.get(inv.from);
+        if (p.op === 'decline') { if (from) this.sink(from, 'combat', { k: 'party', ...this.partyView(this.partyBy.get(inv.from)), msg: PARTY_LINES.declined(this.tradeName(a)) }); return null; }
+        if (mine) return 'Leave your party first.';
+        if (!from || from.realmId !== a.realmId) return `${inv.fromName} is no longer here.`;
+        let pt = this.partyBy.get(inv.from);
+        if ((inv.party && (!pt || pt.id !== inv.party)) || (pt && pt.leader !== inv.from)) return 'That invitation is no longer good.';   // the party it was for is gone, or the inviter no longer leads one
+        if (pt && pt.members.length >= P.PARTY_MAX) return 'That party is full.';
+        if (!pt) { pt = { id: ++this.partySeq, realmId: a.realmId, leader: inv.from, members: [{ id: inv.from, loot: false }] }; this.parties.set(pt.id, pt); this.partyBy.set(inv.from, pt); this.stats.partiesFormed++; }
+        pt.members.push({ id: characterId, loot: false }); this.partyBy.set(characterId, pt); this.stats.partyJoins++;
+        this.partyTell(pt, PARTY_LINES.joined(this.tradeName(a)), characterId);
+        this.sink(a, 'combat', { k: 'party', ...this.partyView(pt), msg: PARTY_LINES.youJoined(inv.fromName) });
+        this.partyStatus(pt);
+        return null;
+      }
+      case 'leave': if (!mine) return 'You are not in a party.'; this.partyDrop(mine, characterId, 'left'); return null;
+      case 'remove': {
+        if (!mine) return 'You are not in a party.';
+        if (mine.leader !== characterId) return 'Only the leader can remove a member.';
+        if (p.id === characterId) return 'Leave the party instead.';
+        if (!mine.members.some(m => m.id === p.id)) return 'They are not in your party.';
+        this.partyDrop(mine, p.id!, 'removed'); return null;
+      }
+      case 'loot': {
+        if (!mine) return 'You are not in a party.';
+        const m = mine.members.find(x => x.id === characterId)!; m.loot = !!p.on;
+        this.partyTell(mine, '', characterId);
+        this.sink(a, 'combat', { k: 'party', ...this.partyView(mine), msg: m.loot ? PARTY_LINES.lootOn : PARTY_LINES.lootOff });
+        return null;
+      }
+    }
+    return 'Unknown party command.';
+  }
+  /* what a member's page is told: the party, or no party (members: []) */
+  private partyView(pt: Party | undefined) {
+    if (!pt) return { id: 0, leader: null, members: [] as unknown[] };
+    return { id: pt.id, leader: pt.leader, members: pt.members.map(m => { const o = this.actors.get(m.id); return { id: m.id, nid: o ? o.nid : 0, name: o ? o.info.name : '', loot: m.loot }; }) };
+  }
+  /* every member but `skip` hears the party as it is now, with a line */
+  private partyTell(pt: Party, msg: string, skip?: string) {
+    const v = this.partyView(pt);
+    for (const m of pt.members) { if (m.id === skip) continue; const o = this.actors.get(m.id); if (o) this.sink(o, 'combat', msg ? { k: 'party', ...v, msg } : { k: 'party', ...v }); }
+  }
+  /* a member leaves (left, removed, or gone from the world); a party of one ends */
+  private partyDrop(pt: Party, id: string, how: 'left' | 'removed' | 'gone') {
+    const o = this.actors.get(id), name = o ? o.info.name : 'Someone';
+    const r = dropMember(pt, id); this.partyBy.delete(id);
+    if (o && how !== 'gone') this.sink(o, 'combat', { k: 'party', ...this.partyView(undefined), msg: how === 'removed' ? PARTY_LINES.youRemoved : PARTY_LINES.youLeft });
+    if (r.ended) {
+      this.parties.delete(pt.id);
+      for (const m of pt.members) { this.partyBy.delete(m.id); const x = this.actors.get(m.id); if (x) this.sink(x, 'combat', { k: 'party', ...this.partyView(undefined), msg: (how === 'removed' ? PARTY_LINES.removed(name) : PARTY_LINES.left(name)) + ' ' + PARTY_LINES.disbanded }); }
+      pt.members = [];
+      for (const [to, inv] of this.invites) if (inv.party === pt.id) this.invites.delete(to);
+      return;
+    }
+    const lead = r.leader ? this.actors.get(r.leader) : null;
+    this.partyTell(pt, (how === 'removed' ? PARTY_LINES.removed(name) : PARTY_LINES.left(name)) + (lead ? ' ' + PARTY_LINES.leads(lead.info.name) : ''));
+    if (r.leader) for (const [to, inv] of this.invites) if (inv.party === pt.id) this.invites.delete(to);   // the old leader's invitations lapse
+  }
+  /* the character left the world: out of its party, its invitations gone */
+  private partyGone(characterId: string) {
+    this.invites.delete(characterId); this.partyCds.delete(characterId);
+    for (const [to, inv] of this.invites) if (inv.from === characterId) this.invites.delete(to);
+    const pt = this.partyBy.get(characterId); if (pt) this.partyDrop(pt, characterId, 'gone');
+  }
+  /* each member hears the others' health and place (those in its realm): [nid, hp %, x, y, ghost] */
+  private partyStatus(pt: Party) {
+    const rows: [Actor, (number)[]][] = [];
+    for (const m of pt.members) { const o = this.actors.get(m.id); if (!o) continue; const max = o.ch ? this.SF.maxHp(o.ch) : 0; rows.push([o, [o.nid, max > 0 ? Math.max(0, Math.min(100, Math.round(o.hp / max * 100))) : 0, Math.round(o.s.x * 10) / 10, Math.round(o.s.y * 10) / 10, o.ghost ? 1 : 0]]); }
+    for (const [o] of rows) if (o.viewing) { const m = rows.filter(([x]) => x !== o && x.realmId === o.realmId).map(([, r]) => r); this.sink(o, 'combat', { k: 'pstat', m }); }
+  }
+  private partyStep() {
+    for (const [to, inv] of this.invites) if (inv.until < this.now) this.invites.delete(to);
+    for (const pt of this.parties.values()) this.partyStatus(pt);
   }
   private tradeName(a: Actor) { return shownName(a.mg as Guise, a.info.name); }
   private tradeOpen(a: Actor, nid?: number): string | null {
