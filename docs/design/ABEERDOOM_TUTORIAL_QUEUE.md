@@ -23,6 +23,17 @@ Open PRs checked: none touch quests, trainers or the creator. #143 (urban master
 - **An Edge for Hammer & Mail** (`ED1`, Tobias, Blacksmithy 10): Accept grants 3 iron bars + 3 straps (+ tongs if none), all or nothing; forge 1 iron dagger at the mine-forge anvil; deliver a non-starter iron dagger. One top-up of 2 sets when the bars or straps run out. Below 10 the panel offers his lesson and labels the dagger for later. 20 gold + fresh starter tongs.
 - Not in this stage: wrestling (unequipped) and archery tracks, online (the server has no quest state; Stage 3).
 
+## Stage 4, batch 1: starter lessons (no skill asked)
+
+Four short errands that teach the town's services, each from a keeper who already stands in the capital, working offline and online (`GQD` BK1, FP1, BD1, LS1 in `src/game.js`; `docs/server/QUESTS.md`):
+
+- **A Safe Place for Gold** (`BK1`, Aldous Penwright, West Bank): 20 gold on Accept, deposit gold, withdraw something; 10 gold. Teaches that the bank is safe on death and shared by every bank. The bank panel carries the quest block like a shop's.
+- **A Fair Price** (`FP1`, Hal Brightwater): 20 gold on Accept, buy one thing, sell one thing back; 10 gold. Teaches the buy/sell gap and the shopkeeper's till.
+- **Binding Wounds** (`BD1`, Brother Cael): 3 bandages on Accept, carry 2 bandage treatments through; 10 gold and 5 bandages. Needs you hurt (the barracks rats will oblige).
+- **A Lesson Paid For** (`LS1`, Sister Ilse): 20 gold on Accept, buy one lesson from any teacher (you choose the points; the cap is 33); 10 gold. Her speech also explains ghosts and restoration at a healer.
+
+New hooks (small): `questEvent({ type: 'trade', op })` from the counter acts and `questEvent({ type: 'bandage', kind })` from a finished treatment, offline and in `World.counter` / `finishBandage`. Not yet: magic basics (reagents, spellbook, Mark/Recall), taming, the PvP law and Greenhand, war mode drills.
+
 ## Coverage count
 
 - 49 skills exist; **47 are selectable** at creation (`CR.CREATABLE`). Stealth and Remove Trap are barred by `SF.SKILL_NOCREATE`; Remove Trap and Stealth have no tutorial.

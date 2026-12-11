@@ -49,7 +49,7 @@ const q = (a: Actor, id: string) => a.ch.quests[id];
 const ask = (w: World, a: Actor, k: any, quest: string, act: string) => w.counter(a.characterId, { op: 'quest', at: k.nid, quest, act });
 
 test('the build’s quests are all known here: every step has its rule, every giver keeps a post, the places are in the world', () => {
-  assert.deepEqual(B.D.quests.map(d => d.id), ['BW1', 'CG1', 'ED1', 'FI1', 'M1', 'S1']);
+  assert.deepEqual(B.D.quests.map(d => d.id), ['BD1', 'BK1', 'BW1', 'CG1', 'ED1', 'FI1', 'FP1', 'LS1', 'M1', 'S1']);
   assert.deepEqual(unknownSteps(B), [], 'a step the server does not know');
   for (const d of B.D.quests) assert.ok(ECO.posts.some(p => p.role === d.npc && p.town === d.town && (!d.giver || p.name.startsWith(d.giver))), d.id + ': its giver keeps a post online');
   assert.deepEqual(questsAt(B, ECO.posts.find(p => p.name.startsWith('Sergeant-at-arms Roderic Hale'))!), ['BW1', 'CG1']);
@@ -255,4 +255,37 @@ test('Holdfast: Mara lends tongs at her anvil only; a bar, 8 iron rivets, 4 hand
   assert.equal(ask(w, a, k, 'S1', 'claim'), null);
   assert.equal(SF.count(a.ch.pack, 'gold'), g0 + 15); assert.equal(SF.countMat(a.ch.pack, 'rivet', 'iron'), r0 - 4, 'keep the other four');
   assert.equal(q(a, 'S1').s, 'done'); assert.equal(tongsLoan(B, a.ch, anvil), false);
+});
+
+test('the starter lessons: the bank, the counter, the bandage and a paid lesson count what the server did, and pay once', () => {
+  const { w, out } = world();
+  /* A Safe Place for Gold: deposit, then withdraw, at Aldous Penwright's bank */
+  { const { a, k } = beside(w, 'Wren', 'Aldous Penwright'); const g0 = SF.count(a.ch.pack, 'gold');
+    assert.equal(ask(w, a, k, 'BK1', 'accept'), null); assert.equal(SF.count(a.ch.pack, 'gold'), g0 + 20, 'twenty gold to start with');
+    assert.match(ask(w, a, k, 'BK1', 'claim')!, /not finished/);
+    assert.equal(w.counter('Wren', { op: 'depositgold', at: k.nid }), null); assert.equal(q(a, 'BK1').p[0], 1);
+    const sid = a.ch.bank.items.find((i: any) => i.id === 'gold').sid; assert.equal(w.counter('Wren', { op: 'withdraw', at: k.nid, item: sid }), null); assert.equal(q(a, 'BK1').p[1], 1);
+    assert.equal(ask(w, a, k, 'BK1', 'claim'), null); assert.equal(q(a, 'BK1').s, 'done'); assert.equal(SF.count(a.ch.pack, 'gold') + SF.count(a.ch.bank, 'gold'), g0 + 30); }
+  /* A Fair Price: a purchase and a sale at Hal's counter */
+  { const { a, k } = beside(w, 'Wren2', 'Hal Brightwater'); const g0 = SF.count(a.ch.pack, 'gold');
+    assert.equal(ask(w, a, k, 'FP1', 'accept'), null);
+    assert.equal(w.counter('Wren2', { op: 'buy', at: k.nid, itemDef: 'bandage', qty: 1 }), null); assert.equal(q(a, 'FP1').p[0], 1);
+    assert.equal(currentStep(SF, B, a.ch, 'FP1'), 1);
+    const it = a.ch.pack.items.find((i: any) => i.id === 'bandage' && !i.starter); assert.ok(it, 'a bought bandage');
+    assert.equal(w.counter('Wren2', { op: 'sell', at: k.nid, item: it.sid, qty: 1 }), null); assert.equal(q(a, 'FP1').p[1], 1);
+    assert.equal(ask(w, a, k, 'FP1', 'claim'), null); assert.equal(q(a, 'FP1').s, 'done'); assert.ok(SF.count(a.ch.pack, 'gold') >= g0 + 20 + 10 - 5); }
+  /* Binding Wounds: only a finished 'heal' treatment counts, twice */
+  { const { a, k } = beside(w, 'Wren3', 'Brother Cael');
+    assert.equal(ask(w, a, k, 'BD1', 'accept'), null);
+    assert.deepEqual(questEvent(SF, B, a.ch, { type: 'bandage', kind: 'cure' }), [], 'a cure is not a bound wound');
+    questEvent(SF, B, a.ch, { type: 'bandage', kind: 'heal' }); assert.match(ask(w, a, k, 'BD1', 'claim')!, /not finished/);
+    questEvent(SF, B, a.ch, { type: 'bandage', kind: 'heal' }); assert.equal(ask(w, a, k, 'BD1', 'claim'), null); assert.equal(q(a, 'BD1').s, 'done');
+    assert.match(ask(w, a, k, 'BD1', 'claim')!, /done and paid/); }
+  /* A Lesson Paid For: Sister Ilse's work counts a lesson bought (here the event itself: the lesson path is the trainers' own test) */
+  { const { a, k } = beside(w, 'Wren4', 'Sister Ilse');
+    assert.match(ask(w, a, k, 'BD1', 'accept')!, /no such work/, 'Brother Cael\'s work is not Sister Ilse\'s');
+    assert.equal(ask(w, a, k, 'LS1', 'accept'), null);
+    assert.deepEqual(questEvent(SF, B, a.ch, { type: 'trade', op: 'buy' }), [], 'a purchase is not a lesson');
+    questEvent(SF, B, a.ch, { type: 'trade', op: 'train', skill: 'healing' }); assert.equal(ask(w, a, k, 'LS1', 'claim'), null); assert.equal(q(a, 'LS1').s, 'done'); }
+  assert.ok(out.length > 0);
 });

@@ -186,6 +186,14 @@ Progress saves to the browser's local storage. If a save cannot be read, the sta
 - `tests/los-smoke/run.py` — line of sight in Chrome through real mouse, touch and key events at desktop and phone sizes: a held spell (at a creature and at the ground), a bow shot, the Attack button's aim assist and the Q target cycle are refused behind a wall and work in the open, with the wall both placed by the test and a real building wall found in the world: `python3 tests/los-smoke/run.py Shardfall_v0.120.html`
 - `tests/painted-smoke/run.py` — painted candidates in Chrome: flag off untouched, strict and bodies modes, fallbacks, equip/unequip, NPCs on the same path, save/reload, atlas preview, phone: `python3 tests/painted-smoke/run.py Shardfall_v0.113.html [chrome] [--shots DIR]`
 
+## vNEXT — Starter lessons: the bank, a fair price, binding wounds and a paid lesson (offline and online)
+
+Four short Abeerdoom errands that teach how the town's services work (`docs/design/ABEERDOOM_TUTORIAL_QUEUE.md` Stage 4, batch 1; `docs/server/QUESTS.md`).
+
+- **A Safe Place for Gold** (Aldous Penwright, West Bank): deposit, then withdraw. **A Fair Price** (Hal Brightwater): buy one thing, sell one back. **Binding Wounds** (Brother Cael): carry two bandage treatments through. **A Lesson Paid For** (Sister Ilse): buy one lesson from any teacher; her speech also tells what a ghost does. No skill is asked; each gives a little gold to try with and a purse at the end.
+- Two small new quest events, `trade` (buy, sell, deposit, withdraw, train) and `bandage`, fire from the counters and from a finished treatment, offline (`src/game.js`) and online (`World.counter`, `finishBandage`, `STEP_RULES` in `server/src/world/quests.ts`). The bank panel now shows its giver's quest like a shop does.
+- `server/data/resources.json` re-exported. Tests: `tests/server/unit/quests.test.ts` and `tests/abeerdoom-smoke/run.py` (10c).
+
 ## v0.242 — Online: the adventurers learn, mend their kit, walk back as ghosts and move between towns (MP-04-04e, part 2)
 
 Aldric, Brenna, Corvin, Dara, Elsbeth and Fenwick now grow and travel online (`docs/server/ADVENTURERS.md` "Wear, learning, death and moving on").
