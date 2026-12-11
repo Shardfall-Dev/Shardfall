@@ -226,6 +226,8 @@ A playthrough of the first hour on a phone (notes and before/after screenshots k
 - The target card wraps long names to two lines (it cut "Sergeant-at-arms Roderic Hale").
 - Log lines sit on a faint dark plate so they read over grass and cobbles.
 - The Skills page puts groups and skills you have trained first.
+- The starter sword is a plain "longsword" (it was "Quay sword").
+- An unchosen trainer lesson now buys about 30% of your gold (3.0 points for the first 100 gold) instead of all of it; the quick picks and the number box still go further.
 - Character creation marks Abeerdoom "Recommended · first lessons" and Saltmarsh Quay "Small tutorial isle".
 
 ## v0.252 — Server: backups, the restore drill and incident runbooks (MP-09-03)

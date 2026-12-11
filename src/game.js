@@ -3384,8 +3384,9 @@ const trainerRole = n => n && n.role;
 const teachesHere = n => !!(SF.SK.TRAINERS[trainerRole(n)] && !SHOPS[n.role] && !(n.life && n.life.doing === 'sleep'));
 const TRUI = {};   // per skill: the value (tenths) the player wants to reach; kept while the panel redraws
 /* unchosen, a lesson goes to 33.0 when the purse pays for it, else as far as the purse goes; the price is shown either way */
+/* unchosen, a lesson buys about 30% of the purse (3.0 for a new character's 100 gold) so food and bandages stay affordable; the quick picks reach further */
 const trainTo = k => { const v = P.skills[k] ? P.skills[k].v : 0, t = TRUI[k]; if (Number.isFinite(t) && t > v) return Math.min(SF.SK.TRAIN_CAP, t);
-  const afford = P.freeLessons > 0 ? SF.SK.TRAIN_CAP : v + Math.floor(SF.count(P.pack, 'gold') / SF.SK.TRAIN_PRICE); return afford > v ? Math.min(SF.SK.TRAIN_CAP, afford) : SF.SK.TRAIN_CAP; };
+  const gold = SF.count(P.pack, 'gold'), afford = P.freeLessons > 0 ? SF.SK.TRAIN_CAP : v + Math.min(Math.floor(gold / SF.SK.TRAIN_PRICE), Math.max(1, Math.floor(gold * .3 / SF.SK.TRAIN_PRICE))); return afford > v ? Math.min(SF.SK.TRAIN_CAP, afford) : SF.SK.TRAIN_CAP; };
 function trainQuoteUI(k) { return SF.SK.trainQuote(P, k, SF.count(P.pack, 'gold'), P.freeLessons > 0, trainTo(k)); }
 function trainOffer(k) { const q = trainQuoteUI(k);
   if (q.ok) return { ok: true, text: `+${f1(q.tenths)} to ${f1(q.to)} · ${q.price ? q.price + ' gold, ' + (SF.count(P.pack, 'gold') - q.price) + ' left' : 'free'}` };
