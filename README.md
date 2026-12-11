@@ -199,6 +199,11 @@ Four short Abeerdoom errands that teach how the town's services work (`docs/desi
 - **A First Spell** (Magister Vell Arrant; Magery 1.1): reagents for the first book, cast any spell. **A Gentle Hand** (Rolf Tanager): tame a hare or a rat. **Stand and Stand Down** (Sergeant Hale): enter war mode, then return to peace. **The King's Peace** (Hale): the law (blue, grey, red, murder counts, full loot, the Greenhand standing and how to renounce it), then speak to Brother Cael.
 - Four small quest events: `cast` (a spell released), `tame`, `war` (the stance chosen) and `talk` (a keeper's counter opened), offline (`src/magic.js`, `src/game.js`) and online (`World.release`, `tameStep`, `setWar`, counter `open`; `STEP_RULES`). Tests: `quests.test.ts` and abeerdoom smoke 10d.
 
+### Batch 3: timber, fish, a fire and a camp, and keeping out of sight
+
+- **Timber for the Hearth** (Edwin Hartwood, joiner): fell 3 logs (a hatchet is lent if you have none). **A Line in the Water** (Dunstan Reel, Fish Hall): land 2 fish (a rod is lent). **A Fire in the Wild** (Wendel Crane, outfitter): light a campfire, then make camp by it (kindling and a bedroll handed over; it explains the logout rule). **Out of Sight** (Nell Cutter, dock fixer): hide successfully.
+- Two small new quest events, `camp` (`lit`, `made`) and `hide`, plus fishing now reports a `harvest`; offline (`src/game.js`) and online (`World.lightKindling`, `campUse`, `hideStep`). Steps are independent counters, as in the earlier batches. Tests: `tests/server/unit/quests.test.ts`, `tests/abeerdoom-smoke/run.py` (10e).
+
 ## v0.242 — Online: the adventurers learn, mend their kit, walk back as ghosts and move between towns (MP-04-04e, part 2)
 
 Aldric, Brenna, Corvin, Dara, Elsbeth and Fenwick now grow and travel online (`docs/server/ADVENTURERS.md` "Wear, learning, death and moving on").

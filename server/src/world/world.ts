@@ -3121,6 +3121,7 @@ export class World {
     const SF = this.SF, CAMP = SF.SK.CAMP, list = this.firesOf(a.realmId), fire = ownFire(list, CAMP.range, a.s.x, a.s.y, a.characterId);
     if (fire && fire.secureAt <= this.now && SF.count(a.ch.pack, 'bedroll')) {   // game.js makeCamp: online the place is always kept; it is saved with the next position save
       a.dirty = true; this.stats.campsMade++;
+      this.questHappened(a, { type: 'camp', op: 'made' });   // Stage 6 (game.js makeCamp): A Fire in the Wild
       this.sink(a, 'gather', { k: 'camp', ph: 'made', x: fire.x, y: fire.y }); return null;
     }
     if (fire && fire.secureAt <= this.now) { this.sink(a, 'gather', { k: 'camp', ph: 'secure', x: fire.x, y: fire.y, bedroll: false }); return null; }
@@ -3164,6 +3165,7 @@ export class World {
     const CAMP = SF.SK.CAMP, c: CampFire = { x: spot.x, y: spot.y, by: a.characterId, until: this.now + CAMP.life, secureAt: this.now + CAMP.secureAfter, said: false };
     list.push(c); this.stats.firesLit++;
     this.setTiles(a.realmId, [[c.x, c.y, FP]]);
+    this.questHappened(a, { type: 'camp', op: 'lit' });   // Stage 6 (game.js lightKindling)
     this.sink(a, 'gather', { k: 'camp', ph: 'lit', x: c.x, y: c.y, life: CAMP.life, secure: CAMP.secureAfter });
     this.event(a.realmId, c.x + .5, c.y + .5, { k: 'campfire', x: c.x, y: c.y, by: a.nid, on: true });
     return null;
@@ -3454,6 +3456,7 @@ export class World {
     this.stats.hideTries++;
     if (!ok) return this.sink(a, 'combat', { k: 'hide', ph: 'fail', msg: "You can't seem to hide here." });
     a.hidden = true; a.quiet = { left: 0, acc: 0, used: false }; a.dirty = true; this.stats.hidden++;
+    this.questHappened(a, { type: 'hide' });   // Stage 6 (game.js finishHide): Out of Sight
     const p = this.populations.get(a.realmId);
     if (p) for (const c of p.creatures.values()) if (c.target === a.nid && !c.pet) { c.state = 'return'; c.target = 0; c.why = 'lost its quarry'; }   // game.js finishHide
     if (a.armed) a.armed = 0;

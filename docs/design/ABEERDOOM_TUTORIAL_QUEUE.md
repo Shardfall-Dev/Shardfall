@@ -131,3 +131,14 @@ Four more errands from keepers who already stand in the capital, offline and onl
 - **The King's Peace** (`LW1`, Hale): explains blue, grey and red names, murder counts, full loot, Greenhand and renouncing it; step: speak to Brother Cael; 10 gold.
 
 New hooks (small): `questEvent` types `cast` (magic.js `releaseHeld`; `World.castOp`), `tame` (the tame task; `World.tameStep`), `war` (`setWar`; `World.setWar`/`warOn`) and `talk` (`talk(n)`; counter `open`).
+
+## Stage 6, batch 3: timber, fish, a fire and a camp, and hiding (no skill needed)
+
+Four more errands from keepers already standing in the capital, offline and online (`GQD` TJ1, FS1, CF1, HD1 in `src/game.js`):
+
+- **Timber for the Hearth** (`TJ1`, Edwin Hartwood, joiner): a hatchet if you hold none; fell 3 logs outside the walls; 12 gold.
+- **A Line in the Water** (`FS1`, Dunstan Reel, Fish Hall): a rod if you hold none; land 2 fish; 12 gold.
+- **A Fire in the Wild** (`CF1`, Wendel Crane, outfitter): 4 kindling and a bedroll if you hold none; light a campfire, then make camp by it; 15 gold. The giver's text teaches the D-05 logout rule (own secure camp or an inn leaves at once; elsewhere the body lingers).
+- **Out of Sight** (`HD1`, Nell Cutter, dock fixer): hide successfully; 10 gold. Explains what reveals you.
+
+New hooks (small): `questEvent` `camp { op: 'lit' | 'made' }` (`lightKindling` / `makeCamp`; `World.lightKindling` / `campUse`), `hide` (`finishHide`; `World.hideStep`), and offline fishing now emits `harvest` (lumber and online fishing already did). Not covered yet: cooking, bank notes, boats, parties, the Help menu, stables (their PRs were not all on main).
