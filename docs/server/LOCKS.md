@@ -41,6 +41,6 @@ or a box in its own pack; nobody can pick a box in someone else's pack (stealing
 
 ## Left for later
 
-- House doors, secure containers and rekeying (housing, MP-08h-03) use this model.
+- House doors and rekeying use this model since MP-08h-03 (`shared/housing.js lockOf`: `{ locked, keyId, nopick }`, docs/server/HOUSING.md); secure containers come with MP-08h-04.
 - A tinker copying a key (HOUSING.md) and key rings.
 - Forensic Evaluation on a picked lockbox in the pack works offline; online it reads chests only.
