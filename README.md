@@ -218,6 +218,16 @@ The first playable slice of player housing online (`docs/design/HOUSING.md`, ser
 - **Walls:** the walls stop walking and sight on the server and in the client's prediction; the doorway is open in this step (locked doors and keys are the next step). Wild creatures never walk into a house.
 - Tests: `tests/server/unit/housing.test.ts` (placing, refusals, the deed once, the database refusal, boot load, the architect's deeds, sight through walls), `tests/housing-smoke/run.py` (every plan and side built from the kit and taken down cleanly, the survey bar).
 
+## vNEXT — New player polish: first hour on a phone
+
+A playthrough of the first hour on a phone (notes and before/after screenshots kept with the project files) turned up five small things, all fixed:
+
+- Trainers who also give starter work (Roderic Hale, Brother Cael, Sister Ilse, Rolf Tanager, Nell Cutter) show **Lessons** and **Work** tabs like the shops. The work used to sit under the whole lesson list. Work opens first when something is ready to hand in or collect, and stays open after a hand-in.
+- The target card wraps long names to two lines (it cut "Sergeant-at-arms Roderic Hale").
+- Log lines sit on a faint dark plate so they read over grass and cobbles.
+- The Skills page puts groups and skills you have trained first.
+- Character creation marks Abeerdoom "Recommended · first lessons" and Saltmarsh Quay "Small tutorial isle".
+
 ## v0.252 — Server: backups, the restore drill and incident runbooks (MP-09-03)
 
 The online realm's data can now be backed up and brought back, and there are written steps for when things go wrong (`docs/server/BACKUPS.md`, `docs/server/RUNBOOKS.md`). Nothing about play changes.
