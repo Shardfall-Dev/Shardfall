@@ -405,6 +405,7 @@ function onTownsfolkSource() {
         const b = L.sched[i], h = mid(b); setHour(h);
         for (const o of LIFE.npcs) if (o.life) o.life.goal = null;   // the earlier townsfolk stand where they chose for this hour
         for (const o of out) { const k = SIM.scheduleAt(o.sched, h); const s = k && spotsOf.get(o.id)[k.i]; if (s) { const t = list.find(x => x.actorId === o.id); t.life.goal = { x: s[0][0], y: s[0][1], nx: s[0][2], ny: s[0][3] }; } }
+        const potter = !ON_FOLK_WANDER[b[2]] && !(L.town === 'abeerdoom' && ON_FOLK_ABL_WORK[b[2]]) && b[2] !== 'trade' && b[3] !== 'bed' && LIFE_POTTER[b[2]];   // 2026-12-11: a standing block (the evening at the hall, a muster, a shift at work) gets stops near its place, as offline pottering does (townlife.js lifePotter)
         const n = ON_FOLK_WANDER[b[2]] || (L.town === 'abeerdoom' && ON_FOLK_ABL_WORK[b[2]]) ? 4 : b[2] === 'haul' && L.town === 'abeerdoom' ? ABL_LEGS.length : 1, spots = [];
         for (let k = 0; k < n; k++) {
           L.sn = k; L.wn = k; let p;
@@ -417,6 +418,10 @@ function onTownsfolkSource() {
           spots.push([r2(p.x), r2(p.y)].concat(p.nx !== undefined ? [p.nx, p.ny] : []));
         }
         if (!spots.length) spots.push([r2(L.home.x), r2(L.home.y)]);
+        if (potter && spots.length === 1) {   // up to three more spots around the first, each a step or two away from the others
+          const a = { x: spots[0][0], y: spots[0][1] };
+          for (let k = 1; k <= 6 && spots.length < 4; k++) { const q = lifePotterSpot(e, a, potter, k); if (q && !levelAt(Math.floor(q.x), Math.floor(q.y)) && spots.every(s => Math.hypot(s[0] - q.x, s[1] - q.y) > .6)) spots.push([r2(q.x), r2(q.y)]); }
+        }
         mine.push(spots); blocks.push([r2(b[0]), r2(b[1]), b[2], spots.map(s => [s[0], s[1]])]);
       }
       spotsOf.set(e.actorId, mine);
@@ -1323,7 +1328,7 @@ function owCombat(p) {
   if (p.k === 'theft') { owTheftNews(p, me); return; }   // MP-05-08b
   if (p.k === 'shout') { if (t && typeof p.say === 'string' && p.say) try { say(t, p.say); } catch (e) { } return; }   // MP-05-08b: a creature that caught a thief
   if (p.k === 'house') { hsNews(p); return; }   // MP-08h-02: houses placed and taken down, the survey's answer
-  if (p.k === 'refused' && p.what === 'house') hsRefused();
+  if (p.k === 'refused' && p.what === 'house') hsRefused(p.reason);
   if (p.k === 'refused' && p.what === 'help') { owHelp().err = p.reason || 'Not now.'; log(owHelp().err, '#ffb070'); if (PANEL === 'helppage') renderPanel(true); return; }   // MP-08d
   if (p.k === 'refused') { if (p.what === 'gather' || p.what === 'craft' || p.what === 'chest' || p.what === 'hide' || p.what === 'thief' || (p.what === 'lock' && P.task && P.task.kind === 'owlock') || (p.what === 'item' && P.task && P.task.kind === 'owappraise')) P.task = null; log(p.reason || 'Not now.', '#ffb070'); return; }
   if (p.k === 'gate') { owGateOpen(p); return; }   // MP-05-06b: a Rune Gate opened in the realm
@@ -2747,13 +2752,7 @@ function owCraft(p) {
   if (PANEL === 'craft') renderPanel();
 }
 const owNearShrine = () => SHRINES.some(z => Math.hypot(z.x + .5 - P.x, z.y + .5 - P.y) <= 2.5);   // the server's reach (world.ts COMBAT.shrineReach)
-function owTap(sx, sy) { if (HSU.on && hsTap(sx, sy)) return true;   /* MP-08h-02: surveying, a tap moves the house's ghost */ if (AIM && (AIM.kind === 'flask' || AIM.kind === 'blink' || AIM.kind === 'herd')) { const w = screenToWorld(sx, sy); if (Math.hypot(w.x - P.x, w.y - P.y) > AIM.range) { log('Out of range.', '#ffb070'); return true; } AIM.fn({ x: w.x, y: w.y }); return true; }   /* MP-05-03b: a flask takes the tap */ const w = screenToWorld(sx, sy), hits = hitEnts(w.wx, w.wy).filter(e => e.kind === 'mon' || e.kind === 'pet' || e.kind === 'remote' || (e.kind === 'corpse' && e.online) || (e.kind === 'npc' && (e.keeper || e.folk || e.guard))); if (P.held && ONW.magic) return owHeldTap(hits, w); /* MP-05-06: a held spell takes the tap */ if (!hits.length) { const dr = doorAtScreen(w.wx, w.wy); if (dr) { if (doorDist(dr) <= 2.2) return owUseDoor(dr); log('Walk up to the door.'); return true; } return ONW.gather ? owTapNode(w) : false; } P.sel = hits[0]; if (hits[0].kind === 'corpse') { if (ONW.items) owOpenRemains(hits[0]); return true; } if (hits[0].kind === 'npc') { P.sel.nameUntil = GT + 3; if (hits[0].guard) owGuardTalk(hits[0]); else if (hits[0].folk) owFolkTalk(hits[0]); else owOpenCounter(hits[0]); return true; } P.sel.nameUntil = GT + 3; return true; }
-function drawRemote(g, e, x, y) {
-  const mv = e.speed > .3, k = mv ? 'Walk' : 'Idle', im = e.ghost ? animSheet(k, true) : tinted(animSheet(k), e.look, k);
-  if (!im) { drawScout(g, e, x, y, e.look); return true; }
-  const f = mv ? Math.floor(GT * 12 * Math.min(1.4, Math.max(.7, e.speed / 5))) % 8 : 0;
-  g.imageSmoothingEnabled = false; g.drawImage(im, f * 128, (e.sect || 0) * 128, 128, 128, Math.round(x - 64), Math.round(y - 106), 128, 128); return true;
-}
+function owTap(sx, sy) { if (HSU.on && hsTap(sx, sy)) return true;   /* MP-08h-02: surveying, a tap moves the house's ghost */ if (AIM && (AIM.kind === 'flask' || AIM.kind === 'blink' || AIM.kind === 'herd')) { const w = screenToWorld(sx, sy); if (Math.hypot(w.x - P.x, w.y - P.y) > AIM.range) { log('Out of range.', '#ffb070'); return true; } AIM.fn({ x: w.x, y: w.y }); return true; }   /* MP-05-03b: a flask takes the tap */ const w = screenToWorld(sx, sy), hits = hitEnts(w.wx, w.wy).filter(e => e.kind === 'mon' || e.kind === 'pet' || e.kind === 'remote' || (e.kind === 'corpse' && e.online) || (e.kind === 'npc' && (e.keeper || e.folk || e.guard))); if (P.held && ONW.magic) return owHeldTap(hits, w); /* MP-05-06: a held spell takes the tap */ if (!hits.length) { const hd = hsDoorAtScreen(w.wx, w.wy); if (hd) return hsUseDoor(hd);   /* MP-08h-03: a house's door */ const dr = doorAtScreen(w.wx, w.wy); if (dr) { if (doorDist(dr) <= 2.2) return owUseDoor(dr); log('Walk up to the door.'); return true; } return ONW.gather ? owTapNode(w) : false; } P.sel = hits[0]; if (hits[0].kind === 'corpse') { if (ONW.items) owOpenRemains(hits[0]); return true; } if (hits[0].kind === 'npc') { P.sel.nameUntil = GT + 3; if (hits[0].guard) owGuardTalk(hits[0]); else if (hits[0].folk) owFolkTalk(hits[0]); else owOpenCounter(hits[0]); return true; } P.sel.nameUntil = GT + 3; return true; }
 /* the online bar: where you are, who is near, the connection, and the way out */
 function owBar() {
   if (!ONW) return; let el = $('#owbar');
@@ -2771,7 +2770,7 @@ function owLeave() { const L = ONW && ONW.L; if (L) { L.stop = true; try { if (L
 /* online, only walking is live: other keys and HUD actions are held back here, before the offline handlers see them */
 addEventListener('keydown', e => { if (!ONW || e.target.matches('input,select,textarea')) return; if (ONW.items && OW_KEYS_ITEMS.has(e.key) && !e.ctrlKey && !e.metaKey && !e.altKey) { e.stopImmediatePropagation(); e.preventDefault(); if (e.key === 'c' || e.key === 'C') { try { toggleEqWin(); } catch (x) { } } else uiOpen('bag'); refreshHud(); return; }
   const ik = typeof kbKeyOf === 'function' ? kbKeyOf('act:interact', 'e') : 'e';
-  if (ik && e.key.toLowerCase() === ik.toLowerCase() && !e.ctrlKey && !e.metaKey && !e.altKey) { e.stopImmediatePropagation(); e.preventDefault(); if (!e.repeat) { const dr = nearDoor(), sel = P.sel, nearSel = sel && ((sel.kind === 'node' && owNodeDist(sel) <= owNodeReach(sel)) || ((sel.kind === 'corpse' || sel.kind === 'npc') && sel.online !== false && dist(sel, P) <= 2.5)); if (dr && !nearSel) owUseDoor(dr); else owInteract(); } return; }   // the interact key (E): the door beside you (MP-05-01b), else what game.js interact would do online: the selection in reach, remains, a counter, or gathering (MP-05-04)
+  if (ik && e.key.toLowerCase() === ik.toLowerCase() && !e.ctrlKey && !e.metaKey && !e.altKey) { e.stopImmediatePropagation(); e.preventDefault(); if (!e.repeat) { const hd = hsNearDoor(), dr0 = nearDoor(), dr = hd && (!dr0 || Math.hypot(hsDoorMid(hd.door)[0] - P.x, hsDoorMid(hd.door)[1] - P.y) <= doorDist(dr0)) ? null : dr0, sel = P.sel, nearSel = sel && ((sel.kind === 'node' && owNodeDist(sel) <= owNodeReach(sel)) || ((sel.kind === 'corpse' || sel.kind === 'npc') && sel.online !== false && dist(sel, P) <= 2.5)); if (hd && !dr && !nearSel) hsUseDoor(hd); else if (dr && !nearSel) owUseDoor(dr); else owInteract(); } return; }   // the interact key (E): the door beside you (MP-05-01b), else what game.js interact would do online: the selection in reach, remains, a counter, or gathering (MP-05-04)
   if (ONW.items && /^[1-3]$/.test(e.key) && !e.ctrlKey && !e.metaKey && !e.altKey) { e.stopImmediatePropagation(); e.preventDefault(); if (!e.repeat) owUseSlot(+e.key - 1 + (P.hbPage || 0) * 3); return; }   // the hotbar (MP-05-03): bandages, potions, food
   if (ONW.combat && OW_KEYS_FIGHT.has(e.key)) { e.stopImmediatePropagation(); e.preventDefault(); if (e.key === ' ' && !e.repeat) owToggleArm(); else if (e.key === 'Tab' && !e.repeat) owToggleWar(); else if (e.key === 'Escape') { if (P.prep || P.held || P.meditating) owCancelCast(); else P.sel = null; } return; } if (!OW_KEYS.has(e.key)) { e.stopImmediatePropagation(); } }, true);
 document.addEventListener('click', e => {

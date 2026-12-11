@@ -305,7 +305,7 @@ export class Population {
     return true;
   }
   /* a pet walks where its owner walks: protected (town) ground keeps out only the wild (game.js canStand: kind 'mon') */
-  petStand(x: number, y: number) { return COL.canStand(this.terrain.world, x, y); }
+  petStand(x: number, y: number) { const w = this.terrain.world; return COL.canStand(w, x, y) && !COL.houseAt(w, x, y); }   // MP-08h-03 (review M6): a pet or summon never walks or jumps into a house; it waits by the door
   private foot(c: Creature, x: number, y: number) { return c.pet || c.practice ? this.petStand(x, y) : this.stand(x, y); }   // MP-05-10: a practice drill stands in the yard, on town ground
   private moveBy(c: Creature, dx: number, dy: number) {
     let moved = 0;

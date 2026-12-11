@@ -27,7 +27,7 @@ with sync_playwright() as p:
       for (const plan of Object.keys(SF_HOUSING.PLANS).filter(k => !SF_HOUSING.PLANS[k].later)) for (const side of SF_HOUSING.SIDES) {
         const d0 = DOORS.length, k0 = KBUILD.length, r = S.hsBuild({ id: plan + side, plan, x: x0, y: y0, side, name: 'T', owner: 'T' });
         const rs = SF_HOUSING.rects(plan, x0, y0, side); let fl = 0, n = 0; for (const q of rs) for (let y = q[1]; y < q[3]; y++) for (let x = q[0]; x < q[2]; x++) { n++; if (S.hsFloorAt(x, y)) fl++; }
-        const kb = KBUILD.length - k0, pcs = r ? r.pieces.reduce((s, e) => s + e[1].length, 0) : 0, door = r && r.pieces.some(e => e[1].some(p => /door_open/.test(p.id)));
+        const kb = KBUILD.length - k0, pcs = r ? r.pieces.reduce((s, e) => s + e[1].length, 0) : 0, door = r && r.pieces.some(e => e[1].some(p => /door_(open|closed)/.test(p.id)));
         out.push({ plan, side, ok: !!r, doors: DOORS.length - d0, kb, pcs, floor: fl === n, door, house: r && r.kb.every(b => b.house === plan + side) });
         if (r) S.hsUnbuild(r); }
       return out; }""")
@@ -57,6 +57,23 @@ with sync_playwright() as p:
       const b = document.querySelector('#hsbar').getBoundingClientRect(); __SF.hsStop(); return { top: b.top, bottom: b.bottom, h: innerHeight }; }""")
     check(r['bottom'] < r['h'] * 0.4, 'on a phone held sideways the survey bar sits in the top part of the screen', r)
     pg.set_viewport_size({'width': 1280, 'height': 800}); pg.wait_for_timeout(200)
+    # MP-08h-03: the kit door's leaf follows the server's door state; the sign window's body for an owner, a co-owner and a stranger
+    r = pg.evaluate("""() => { const { hsSetAll, HSU, hsNews, DOORS } = __SF; const x0 = Math.round(__SF.P.x) + 8, y0 = Math.round(__SF.P.y) - 4, d0 = DOORS.length;
+      hsSetAll([{ id: 'a', plan: 'cottage_timber', x: x0, y: y0, side: 'S', name: 'A', owner: 'A', door: 0 }]); const rec = HSU.houses.get('a');
+      const shut = rec.door && rec.door.leaf.id; hsNews({ k: 'house', op: 'door', id: 'a', open: true }); const open = rec.door.leaf.id;
+      hsSetAll([{ id: 'a', plan: 'cottage_timber', x: x0, y: y0, side: 'S', name: 'A', owner: 'A', door: 0 }]); const again = rec.door.leaf.id; const nd = DOORS.length - d0; hsSetAll([]);
+      return { shut, open, again, nd, kept: !!rec.door }; }""")
+    check(r['kept'] and r['shut'] == 'door_closed_x' and 'open' in r['open'] and r['again'] == 'door_closed_x' and r['nd'] == 0, 'the house door is kept off the realm list and its leaf shows shut, open, shut as the server says', r)
+    r = pg.evaluate("""() => { const L = (n, you) => ({ ref: '0123456789abcdef', name: n, you: you ? 1 : 0 }), near = [{ name: 'Wren', nid: 7, x: __SF.P.x + 2, y: __SF.P.y }];
+      const base = { id: 'a', name: 'Hearth <Rest>', owner: 'Ann', plan: 'Timber cottage', cond: 'Well kept', doors: 'locked', door: 0, pending: 0, key: 1, caps: { coowners: 10, friends: 50, bans: 50 }, fee: 500 };
+      const own = __SF.hsSignHtml(Object.assign({}, base, { role: 'owner', lists: { coowners: [L('Cy')], friends: [L('Fay')], bans: [] } }), near);
+      const co = __SF.hsSignHtml(Object.assign({}, base, { role: 'coowner', lists: { coowners: [L('Cy', 1)], friends: [], bans: [L('Bo')] } }), near);
+      const any = __SF.hsSignHtml(Object.assign({}, base, { role: 'anyone' }), near);
+      return { own, co, any }; }""")
+    o, c, a = r['own'], r['co'], r['any']
+    check('Hearth &lt;Rest&gt;' in o and 'data-a="hsrekey"' in o and 'data-a="hsname"' in o and 'Co-owner' in o and 'data-a="hseject"' in o, 'the owner sees rename, doors, change the locks, the lists and people near (names escaped)', o[:300])
+    check('data-a="hsrekey"' not in c and 'Leave' in c and 'data-l="coowners"' not in c.split('People near you')[1] and 'data-a="hsunlist"' in c, 'a co-owner keeps friends and bans, leaves the co-owners, cannot add co-owners or change the locks', c[:300])
+    check('data-a="hslist"' not in a and 'data-a="hsdoor"' in a and 'Ann' in a and 'you carry a key' in a, 'a stranger reads the sign and may use the door, nothing else', a[:300])
     check(not errs, 'no page errors', errs[:3])
     br.close()
 print('ALL PASS' if not fails else f'{len(fails)} FAILED'); sys.exit(1 if fails else 0)

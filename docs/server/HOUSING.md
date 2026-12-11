@@ -1,11 +1,11 @@
-# Player houses on the server (MP-08h-02)
+# Player houses on the server (MP-08h-02, MP-08h-03)
 
 Design and owner decisions: [`docs/design/HOUSING.md`](../design/HOUSING.md). Rules and numbers: `shared/housing.js` (`SF_HOUSING`,
 the same file in the game and on the server). Backlog rows: `docs/server/MP_BACKLOG.md` (Stage UOR-3, MP-08h-01 to -12).
 
-This step is the first playable slice: deeds are sold, a house is surveyed and placed, it is saved with the deed, everyone in the
-realm sees it and walks against its walls. Doors, keys, lists and the sign (MP-08h-03), contents (-04), upkeep and the fall (-05),
-demolish, transfer and buy-back (-06) come next.
+Step 2 was the first playable slice: deeds are sold, a house is surveyed and placed, it is saved with the deed, everyone in the
+realm sees it and walks against its walls. Step 3 (below, "Doors, keys and the sign") adds the locked door, keys, the lists and the
+sign. Contents (-04), upkeep and the fall (-05), demolish, transfer and buy-back (-06) come next.
 
 ## Data
 
@@ -76,10 +76,55 @@ Houses are built at runtime with the town kit (`kitBuilding`, `kitBuildingZ`, `k
 building record and floor tile one adds is recorded so it can be taken down exactly (a refusal, a resync). The kit's door is
 taken out of `DOORS` (the server numbers only the world's own doors). The survey ghost and its carved-wood bar are drawn in code.
 
+## Doors, keys and the sign (MP-08h-03)
+
+- **The lock**: `game.houses.flags` holds `{ keyId, open }`. The lock is `shared/locks.js`'s model (`H.lockOf`: `{ locked: !open,
+  keyId, nopick: true }`): no lockpick, Open Seal or Unravel Trap reaches it (those take chests and boxes only). `keyId` comes from
+  the operating system's randomness (`housing.ts newHouseKeyId`), never the world's dice. A row from step 2 without one gets a
+  fresh lock at load (no key fits until the owner changes the locks).
+- **Keys**: placing gives two (`H.KEYS_AT_PLACING`): one in the pack (the bank if the pack is full), one in the bank, journaled
+  with `house.place`. A refused house takes its keys back with it. Keys are ordinary items: traded, stolen, looted; a stolen key
+  opens the door (old-school).
+- **The door** (`house { op: 'door', id, open }`, `World.houseDoor`): live state, never saved, shut at every start. Open: standing
+  inside (nobody is shut in), "doors open to all", owner / co-owner / friend, or a key in the pack (`H.doorRefusal`); a banned
+  character never. It swings shut after `H.DOOR_OPEN_S` (20 s; ghosts and banned bodies in the doorway are moved out, anyone else
+  delays it). A shut door is a leaf rectangle in the realm's house walls (`H.doorLeaf`, `COL.houseLeaf`): only that leaf changes,
+  so a toggle costs the same however many houses stand; one use per door per 0.45 s.
+- **The sign** (`house { op: 'sign', id }`, within `H.SIGN_REACH` of the point outside the door, or inside): name, owner, plan,
+  condition, the door setting, whether you carry a key; the owner and co-owners also get the lists as `{ ref, name }` (`ref` an
+  opaque hash of house and character, never an id).
+- **Changes** (value commands, saved with the actor's item write): `name` and `doors` (owner), `list` / `unlist` (co-owners,
+  friends, bans: chosen by `nid` among people in view, never hidden or veiled, disconnected bodies included; a ban only in the house
+  or at its door, and it puts them out; anyone may leave a list but a ban), `eject` (owner or co-owner; someone inside or in the
+  doorway who is neither), `rekey` (owner; `H.REKEY_FEE` 500 gold from the pack then the bank, journal `house.rekey`, category
+  `housing`; a new lock and two new keys). A change raises `rev`; every editor since the last saved revision carries the house in
+  its next item write (`Gateway.saveItems` → `PgHouseStore.updateIn`, `where rev < new`, so an older snapshot never overwrites a
+  newer one). A change while the house is not yet in the database is refused. If anything throws inside an edit the house is put
+  back (`houseEdit`), as `World.command` puts the character back.
+- **Bans and arrivals**: a banned character stepping onto the floor is put out at once (`houseWalk`); anyone who comes into the
+  world on a house floor that is not theirs stands outside the door (`houseArrive`).
+- **Travel** (`World.houseTravelRefusal`): Blink Step, Mark Rune, Rune Recall, Rune Gate (at the cast and for each traveller at
+  the mouth and the landing) and summons never end inside a house unless the caster is owner, co-owner or friend. Pets and summons
+  never stand on a house floor (`creatures.ts petStand`); they wait by the door.
+- **Logging out**: inside a house where the character is owner, co-owner or friend, out of combat 2 minutes, it leaves at once
+  (`logout.ts` rest `'house'`).
+- **Deletion** (coordinator decision 2026-12-11): a character who owns or co-owns a house cannot be deleted (409 `owns_house`),
+  nor its account, until the house is passed on or turned back into its deed (MP-08h-06) or the co-owner leaves the list.
+- Client (`src/housing-ui.js`): the kit door's leaf follows the server; E or a tap on it sends `door`; a carved "House sign"
+  button appears by the door or inside and opens the sign window (rename, doors, change the locks with a second tap to confirm,
+  the lists, people near you: Friend, Co-owner, Ban, Put out).
+- Tests: `tests/server/unit/housing.test.ts` (MP-08h-03 cases and the review fixes), `tests/server/housing.test.ts` (PostgreSQL:
+  keys, a friend, a rekey and a rename in the database, a restart, the deletion refusal), `tests/housing-smoke/run.py` (door leaf,
+  sign window for owner, co-owner and stranger), `node tests/housing.test.js`.
+
 ## Open
 
-- A soft-deleted owner's house stays and blocks the account (decide before MP-08h-04: block deletion, transfer, or demolish with a
-  journal row).
+- Key copies at a tinker (design 5.2) are not built; a lost key is replaced by changing the locks.
+- The visit clock (`HS.visit`) is kept in memory only until MP-08h-05 saves `upkeep`.
+- From the step-3 security review, left low: the deletion check reads the database only (an in-memory co-owner add not yet
+  written can race a delete); a co-owner is added without asking them (they may leave at the sign); house names keep invisible
+  Unicode; list and door journal rows carry only the house id; a ghost cannot open the door from inside (it can return to its
+  shrine).
 - Every welcome and resync carries the whole realm's houses; send by interest area before the realm cap matters.
 - Player camps (D-05 bedrolls), gates and fields are not checked under a new footprint.
 - NPC navigation caches (adventurers, townsfolk, guards) are not told about new walls; they collide but may path badly.

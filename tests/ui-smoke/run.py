@@ -113,7 +113,7 @@ with sync_playwright() as p:
     # ---- hover tooltip ----
     pg.evaluate("() => { const pb = document.querySelector('#panel .pb'); pb.scrollTop = 0; }"); pg.wait_for_timeout(200)
     pg.click('#panel [data-a=bagsort][data-s="Name"]'); pg.wait_for_timeout(150)
-    bb = pg.locator(cell('Iron Quay sword')).bounding_box(); r = [bb['x'] + 20, bb['y'] + 20]
+    bb = pg.locator(cell('Iron longsword')).bounding_box(); r = [bb['x'] + 20, bb['y'] + 20]
     # v0.33.1: timed in the page (the pointer entering the tile → the moment #itip appears), so a slow runner between Playwright calls cannot make
     # the check fail (or pass) by accident; the tooltip must never appear sooner than its 300 ms delay after the pointer enters the tile
     pg.evaluate("""() => { const el = document.querySelector('#itip'); window.__tipMove = 0; window.__tipShown = 0;
@@ -169,7 +169,7 @@ with sync_playwright() as p:
     check('protection' in pg.inner_text('#ipop .cmp') and 'vs' in pg.inner_text('#ipop .cmp'), 'Compare compares with what is worn', pg.inner_text('#ipop .cmp'))
     pg.click('#ipop button:text-is("Equip")'); pg.wait_for_timeout(150)
     check(pg.evaluate("() => __SF.P.equip.chest && __SF.P.equip.chest.id") == 'chain_tunic' and pg.evaluate(IPOP) is None, 'Equip wears the tunic and closes the popup')
-    pg.click(cell('Iron Quay sword')); pg.wait_for_timeout(100); pg.click('#ipop button:text-is("Compare")'); pg.wait_for_timeout(80)
+    pg.click(cell('Iron longsword')); pg.wait_for_timeout(100); pg.click('#ipop button:text-is("Compare")'); pg.wait_for_timeout(80)
     check('avg damage' in pg.inner_text('#ipop .cmp'), 'weapon compare shows damage against the hand that holds it', pg.inner_text('#ipop .cmp'))
     pg.click('#ipop button:text-is("Equip")'); pg.wait_for_timeout(150)
     check(pg.evaluate("() => __SF.P.equip.weapon && __SF.P.equip.weapon.id") == 'sword', 'Equip wields the sword')
