@@ -1,0 +1,271 @@
+{
+ "atlases": {
+  "bell": "assets/art/envkit/bell-v1/atlas_bell.png"
+ },
+ "colliders": {
+  "sb_anchor": [
+   [
+    -0.5,
+    -0.35,
+    0.5,
+    0.35
+   ]
+  ],
+  "sb_barrel": [
+   [
+    -0.45,
+    -0.35,
+    0.45,
+    0.45
+   ]
+  ],
+  "sb_barrel_tipped": [
+   [
+    -0.45,
+    -0.4,
+    0.8,
+    0.3
+   ]
+  ],
+  "sb_bell": [
+   [
+    -0.9,
+    -0.5,
+    0.5,
+    0.5
+   ]
+  ],
+  "sb_lantern": [
+   [
+    -0.14,
+    -0.14,
+    0.14,
+    0.14
+   ]
+  ],
+  "sb_net": [
+   [
+    -0.9,
+    -0.1,
+    0.9,
+    0.1
+   ]
+  ],
+  "sb_pew": [
+   [
+    -0.78,
+    -0.25,
+    0.78,
+    0.2
+   ]
+  ],
+  "sb_pew_broken": [
+   [
+    -0.78,
+    -0.25,
+    0.78,
+    0.2
+   ]
+  ],
+  "sb_pillar": [
+   [
+    -0.3,
+    -0.3,
+    0.3,
+    0.3
+   ]
+  ],
+  "sb_pillar_broken": [
+   [
+    -0.3,
+    -0.3,
+    0.3,
+    0.3
+   ]
+  ],
+  "sb_ribs": [
+   [
+    -0.8,
+    -0.5,
+    0.8,
+    0.5
+   ]
+  ]
+ },
+ "contract": "ENV_SPR [atlas, sx, sy, w, h, pivotX, pivotY]; pivot = the game point (tile corner or prop foot) in sprite pixels",
+ "kinds": {
+  "sb_anchor": "prop",
+  "sb_barrel": "prop",
+  "sb_barrel_tipped": "prop",
+  "sb_bell": "prop",
+  "sb_chain": "prop",
+  "sb_kelp_a": "prop",
+  "sb_kelp_b": "prop",
+  "sb_lantern": "prop",
+  "sb_net": "prop",
+  "sb_net_heap": "prop",
+  "sb_pew": "prop",
+  "sb_pew_broken": "prop",
+  "sb_pillar": "prop",
+  "sb_pillar_broken": "prop",
+  "sb_ribs": "prop",
+  "sb_shells": "prop",
+  "sb_weed": "wall"
+ },
+ "kit": "bell-v1",
+ "sprites": {
+  "sb_anchor": [
+   "bell",
+   275,
+   2,
+   74,
+   83,
+   22,
+   73
+  ],
+  "sb_barrel": [
+   "bell",
+   739,
+   2,
+   66,
+   48,
+   28,
+   35
+  ],
+  "sb_barrel_tipped": [
+   "bell",
+   937,
+   2,
+   78,
+   35,
+   18,
+   26
+  ],
+  "sb_bell": [
+   "bell",
+   858,
+   2,
+   77,
+   45,
+   22,
+   32
+  ],
+  "sb_chain": [
+   "bell",
+   50,
+   116,
+   36,
+   27,
+   16,
+   18
+  ],
+  "sb_kelp_a": [
+   "bell",
+   427,
+   2,
+   56,
+   72,
+   16,
+   67
+  ],
+  "sb_kelp_b": [
+   "bell",
+   807,
+   2,
+   49,
+   48,
+   13,
+   43
+  ],
+  "sb_lantern": [
+   "bell",
+   351,
+   2,
+   74,
+   73,
+   10,
+   68
+  ],
+  "sb_net": [
+   "bell",
+   62,
+   2,
+   100,
+   109,
+   30,
+   94
+  ],
+  "sb_net_heap": [
+   "bell",
+   2,
+   116,
+   46,
+   28,
+   15,
+   21
+  ],
+  "sb_pew": [
+   "bell",
+   551,
+   2,
+   92,
+   62,
+   30,
+   47
+  ],
+  "sb_pew_broken": [
+   "bell",
+   645,
+   2,
+   92,
+   62,
+   30,
+   47
+  ],
+  "sb_pillar": [
+   "bell",
+   2,
+   2,
+   58,
+   112,
+   22,
+   101
+  ],
+  "sb_pillar_broken": [
+   "bell",
+   485,
+   2,
+   64,
+   64,
+   22,
+   53
+  ],
+  "sb_ribs": [
+   "bell",
+   164,
+   2,
+   109,
+   99,
+   41,
+   83
+  ],
+  "sb_shells": [
+   "bell",
+   88,
+   116,
+   43,
+   19,
+   19,
+   13
+  ],
+  "sb_weed": [
+   "bell",
+   133,
+   116,
+   30,
+   15,
+   15,
+   9
+  ]
+ }
+}
