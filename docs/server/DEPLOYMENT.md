@@ -83,9 +83,12 @@ the server tells connected clients it is restarting (`kicked: server_restart`) a
   `Secure` / `__Host-` cookies and HSTS, and the client uses `wss://`.
 - **Secrets**: only in the host's secret store. Never in the repository, the static build, logs or URLs.
   `SESSION_ENCRYPTION_KEY` rotation signs everyone out. Rotate the service_role key from the Supabase dashboard if exposed.
-- **Backups**: Supabase Pro takes daily backups (7 days; point-in-time recovery is an add-on). On Free, run
-  `pg_dump --schema=game "$DATABASE_URL" > shardfall-$(date +%F).sql` on a schedule and keep the files elsewhere.
-  Restore: `psql "$DATABASE_URL" < file.sql` into an empty schema. Supabase Auth users are backed up with the project.
+- **Backups** ([BACKUPS.md](BACKUPS.md), MP-09-03): `npm run db:backup` takes one consistent snapshot of the game's data with
+  a manifest (SHA-256, migrations, a fingerprint of every table and each realm's economy); `npm run db:restore` restores only
+  into an empty database and refuses anything that does not match; `npm run db:drill` does both against a scratch database.
+  Run it daily from a scheduled job, keep the copies elsewhere, encrypted, and drill monthly. Supabase Pro's own daily
+  backups (7 days) are a second copy; Supabase Auth users are backed up with the project, not by this tool.
+  Incidents (database down, dupe, leaked secret, split brain): [RUNBOOKS.md](RUNBOOKS.md).
 - **Metrics**: `/api/ready` reports database / Auth reachability, open connections, present characters, takeovers,
   reconnects, refused messages, world ticks and tick overruns. Fly's dashboard shows request rates and memory; logs are JSON
   (pino) with request ids and no secrets.
