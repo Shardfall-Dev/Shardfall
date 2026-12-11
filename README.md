@@ -209,6 +209,13 @@ When the connection to the database drops in the middle of a COMMIT, the server 
 - The server now notes each save's transaction id when it begins, and when a COMMIT fails it asks the database what became of that transaction (`pg_xact_status`). Committed: the save is confirmed at once and nothing stays in transit. Aborted or unknown: it is retried as before.
 - Applies to item, trade, position and world saves. `/api/metrics` counts lost, recovered, aborted and unknown COMMITs (`db.commits`).
 - Docs: `docs/server/CONSERVATION.md` "Lost COMMIT answers". Tests: `tests/server/lost-commit.test.ts`.
+## vNEXT — Starter lessons: the bank, a fair price, binding wounds and a paid lesson (offline and online)
+
+Four short Abeerdoom errands that teach how the town's services work (`docs/design/ABEERDOOM_TUTORIAL_QUEUE.md` Stage 4, batch 1; `docs/server/QUESTS.md`).
+
+- **A Safe Place for Gold** (Aldous Penwright, West Bank): deposit, then withdraw. **A Fair Price** (Hal Brightwater): buy one thing, sell one back. **Binding Wounds** (Brother Cael): carry two bandage treatments through. **A Lesson Paid For** (Sister Ilse): buy one lesson from any teacher; her speech also tells what a ghost does. No skill is asked; each gives a little gold to try with and a purse at the end.
+- Two small new quest events, `trade` (buy, sell, deposit, withdraw, train) and `bandage`, fire from the counters and from a finished treatment, offline (`src/game.js`) and online (`World.counter`, `finishBandage`, `STEP_RULES` in `server/src/world/quests.ts`). The bank panel now shows its giver's quest like a shop does.
+- `server/data/resources.json` re-exported. Tests: `tests/server/unit/quests.test.ts` and `tests/abeerdoom-smoke/run.py` (10c).
 
 ## v0.242 — Online: the adventurers learn, mend their kit, walk back as ghosts and move between towns (MP-04-04e, part 2)
 
