@@ -234,7 +234,7 @@ export class Gateway implements PageWorld {
        and snapshotted together when its turn in the queue comes, not when it was asked for, so it is one instant of the world
        and a write queued earlier (this character's or anyone's) has committed or failed by then */
     let link: Link | null = null, b: Actor | null = null, journalB: JournalEntry[] = [];
-    let houses: House[] = [];   // MP-08h-02: the houses this write carries (copies; the live ones are marked written on commit)
+    let houses: { h: House; insert: boolean }[] = [];   // MP-08h-02: the houses this write carries (copies; the live ones are marked written on commit); MP-08h-03: a new one is inserted, a changed one updated
     return this.queue([id], () => {
       const fence = this.fenceOf(a.realmId);
       if (fence === false) throw new Error('this process does not own the realm');
@@ -254,9 +254,9 @@ export class Gateway implements PageWorld {
       /* MP-08h-02: a house this character placed and the database does not hold yet goes into the same transaction as the items
          (the deed gone from them): both or neither. Snapshotted with the items, at this write's turn. Fail closed: a house waits
          for a write under the realm's epoch. */
-      houses = this.houseStore ? this.world.houseWrites(id).map(h => Object.assign({}, h, { lists: JSON.parse(JSON.stringify(h.lists)), up: Object.assign({}, h.up), pending: null })) : [];
+      houses = this.houseStore ? this.world.houseWrites(id).map(h => ({ insert: !!h.pending, h: Object.assign({}, h, { lists: JSON.parse(JSON.stringify(h.lists)), flags: Object.assign({}, h.flags), up: Object.assign({}, h.up), pending: null }) })) : [];
       if (houses.length && !fence) throw new Error('a house needs a write under the realm epoch: the items are not saved until it can be');
-      const store = this.houseStore, list = houses, also = g || list.length ? async (c: Tx) => { if (g) await g.write(c); for (const h of list) await store!.insertIn(c, h); } : undefined;
+      const store = this.houseStore, list = houses, also = g || list.length ? async (c: Tx) => { if (g) await g.write(c); for (const x of list) await (x.insert ? store!.insertIn(c, x.h) : store!.updateIn(c, x.h)); } : undefined;
       return this.chars.saveInventory(id, rows, progress, fence, also, journal);
     },
       e => {
@@ -274,7 +274,7 @@ export class Gateway implements PageWorld {
         ok = true; left(); if (this.ledger) this.ledger.written(journal.length + journalB.length); journal = []; journalB = [];
         const w = link && b && ctx.writer !== id ? b : a, wid = w.characterId;
         if (g) { g.done(); this.retryGround(w, false); if (ctx.mark !== undefined) this.world.settledUpTo(wid, ctx.mark); if (this.groundDue.get(wid) === due) this.groundDue.delete(wid); }
-        if (houses.length) { const live = this.world.houseWrites(id), ids = new Set(houses.map(h => h.id)); this.world.housesWritten(live.filter(h => ids.has(h.id))); houses = []; }   // MP-08h-02
+        if (houses.length) { this.world.housesWritten(houses.map(x => ({ id: x.h.id, realmId: x.h.realmId, rev: x.h.rev }))); houses = []; }   // MP-08h-02 / -03: as they were when snapshotted
         this.mark(a, 'items', false); this.itemsCommitted(id, stamp);
         if (link && b) {
           this.mark(b, 'items', false); this.itemsCommitted(b.characterId, stamp);
@@ -636,11 +636,17 @@ export class Gateway implements PageWorld {
     }
     if (m.type === 'item' || m.type === 'counter') return this.valueCmd(c, m.type, m.p, m.id);   // MP-02-03: confirmed after commit
     if (m.type === 'house') {   // MP-08h-02: placing a house is a value command (the deed and the house are written together, confirmed after commit)
-      if (this.links.has(c.characterId)) return this.send(c, 'combat', { k: 'refused', what: 'house', reason: 'Your last trade is still being saved. Try again in a moment.' }, m.id, true);
       const now = Date.now(), last = this.houseOps.get(c.characterId) ?? 0;
       if (now - last < HS.OP_PACE_MS) return this.send(c, 'combat', { k: 'refused', what: 'house', reason: 'You are doing that too quickly.' }, m.id, true);
       this.houseOps.set(c.characterId, now);
       if (m.p.op === 'survey') { this.world.houseSurvey(c.characterId, m.p as any); return; }   // reads only, changes nothing: answered at once
+      if (m.p.op === 'sign') { this.world.houseSign(c.characterId, m.p.id); return; }   // MP-08h-03: reads only
+      if (m.p.op === 'door') {   // MP-08h-03: live state, like the world's doors: nothing is saved
+        const why = this.world.houseDoor(c.characterId, m.p.id, m.p.open === true);
+        if (why) { this.world.metrics.reject('refused:house'); this.send(c, 'combat', { k: 'refused', what: 'house', reason: why }, m.id, true); }
+        return;
+      }
+      if (this.links.has(c.characterId)) return this.send(c, 'combat', { k: 'refused', what: 'house', reason: 'Your last trade is still being saved. Try again in a moment.' }, m.id, true);
       return this.valueCmd(c, 'house', m.p, m.id);
     }
     if (m.type === 'gather') {   // MP-05-04: the stroke itself is resolved in the world tick, as a command, and saved at once

@@ -16,6 +16,7 @@ import zlib = require('node:zlib');
 import crypto = require('node:crypto');
 import H = require('../../../shared/housing');
 import COL = require('../../../shared/collision');
+import LOCKS = require('../../../shared/locks');
 import type { Tx, Db } from '../db/pool';
 
 export interface HousingMask { W: number; H: number; mask: Uint8Array; count: Record<string, number>; spots: number }
@@ -40,8 +41,15 @@ export function housingReasonAt(M: HousingMask, x: number, y: number): string {
 export interface House {
   id: string; realmId: string; plan: string; x: number; y: number; side: H.Side; name: string;
   owner: string; account: string; ownerName: string;
-  lists: { coowners: string[]; friends: string[]; bans: string[] };
+  lists: { coowners: string[]; friends: string[]; bans: string[]; names?: Record<string, string> };
   up: H.Upkeep; createdAt: number;
+  /* MP-08h-03: the lock (keyId: what every key of this house carries; open: the owner's "doors open to all"), saved in flags */
+  flags: { keyId: string; open: boolean };
+  /* MP-08h-03: the row's revision (rev, written with every change) and the last one the database holds (saved); dirtyBy: the
+     character whose next item write carries the change (the one who made it: a rekey's fee and the new lock land together) */
+  rev: number; saved: number; dirtyBy: string | null;
+  /* live, never saved: the door (shut at every start, as the design wants) and when an opened one swings shut by itself */
+  doorOpen: boolean; doorUntil: number;
   /* not yet in the database: the character whose item write carries it, and the deed it was made from (given back if refused) */
   pending: { by: string; deed: any } | null;
 }
@@ -57,7 +65,7 @@ export const isHouseTaken = (e: unknown): e is HouseTaken => !!e && (e as any).h
 /* the walls and floor of every house standing in a realm, as shared/collision.js setHouses wants them */
 export function houseShapes(list: Iterable<House>) {
   const out: { walls: number[][]; floor: number[][] }[] = [];
-  for (const h of list) out.push({ walls: H.walls(h.plan, h.x, h.y, h.side), floor: H.rects(h.plan, h.x, h.y, h.side) });
+  for (const h of list) out.push({ walls: H.walls(h.plan, h.x, h.y, h.side, !h.doorOpen), floor: H.rects(h.plan, h.x, h.y, h.side) });   // MP-08h-03: a shut door's leaf is a wall
   return out;
 }
 export function applyHouses(w: COL.World, list: Iterable<House>) { return COL.setHouses(w, houseShapes(list)); }
@@ -78,11 +86,17 @@ export function houseFromRow(r: any): { house: House | null; why?: string } {
   if (!H.SIDES.includes(r.side)) return { house: null, why: 'bad side' };
   if (!Number.isSafeInteger(r.x) || !Number.isSafeInteger(r.y)) return { house: null, why: 'bad place' };
   if (!UUID_RE.test(String(r.id)) || !UUID_RE.test(String(r.owner_id)) || !UUID_RE.test(String(r.account_id))) return { house: null, why: 'bad ids' };
-  const ids = (l: unknown) => Array.isArray(l) ? l.filter(v => typeof v === 'string' && UUID_RE.test(v)) as string[] : [];
+  const ids = (l: unknown) => Array.isArray(l) ? [...new Set(l.filter(v => typeof v === 'string' && UUID_RE.test(v)) as string[])] : [];
   const lists = r.lists && typeof r.lists === 'object' ? r.lists : {};
+  const flags = r.flags && typeof r.flags === 'object' ? r.flags : {};
+  const keyId = LOCKS.validKeyId(flags.keyId) ? flags.keyId as string : newHouseKeyId();   // a row from before locks (MP-08h-02) gets one: no key fits it until the owner rekeys
+  const co = ids(lists.coowners).slice(0, H.CAPS.coowners), fr = ids(lists.friends).slice(0, H.CAPS.friends), bn = ids(lists.bans).slice(0, H.CAPS.bans), names: Record<string, string> = {};
+  const nm = lists.names && typeof lists.names === 'object' ? lists.names : {};
+  for (const id of [...co, ...fr, ...bn]) if (typeof nm[id] === 'string') names[id] = H.listName(nm[id]);
   const now = Date.parse(r.created_at) / 1000 || 0, u = r.upkeep && typeof r.upkeep === 'object' && Number.isFinite(r.upkeep.due) ? r.upkeep : H.fresh(r.plan, now);
   return { house: { id: r.id, realmId: r.realm_id, plan: r.plan, x: r.x, y: r.y, side: r.side, name: H.cleanName(r.name, plan.n), owner: r.owner_id, account: r.account_id,
-    ownerName: String(r.owner_name || 'Someone'), lists: { coowners: ids(lists.coowners), friends: ids(lists.friends), bans: ids(lists.bans) }, up: u, createdAt: now, pending: null } };
+    ownerName: String(r.owner_name || 'Someone'), lists: { coowners: co, friends: fr, bans: bn, names }, up: u, createdAt: now, pending: null,
+    flags: { keyId, open: flags.open === true }, rev: Number.isSafeInteger(r.rev) && r.rev >= 1 ? r.rev : 1, saved: Number.isSafeInteger(r.rev) && r.rev >= 1 ? r.rev : 1, dirtyBy: null, doorOpen: false, doorUntil: 0 } };
 }
 
 /* the houses table */
@@ -92,20 +106,30 @@ export interface HouseStore {
   insertIn(c: Tx, h: House): Promise<void>;
   /* how many houses the account owns in other realms (the per-account limit is checked in memory for this realm) */
   elsewhere(accountId: string, realmId: string): Promise<number>;
+  /* MP-08h-03: inside a character's item transaction (realm owner checked): a standing house's name, lists and lock as they are at
+     revision h.rev; a row already at that revision or newer is left alone (an older snapshot never overwrites a newer one) */
+  updateIn(c: Tx, h: House): Promise<void>;
 }
+/* MP-08h-03: a fresh lock for a house, from the operating system's randomness (a key id is never guessed from the world's dice) */
+export function newHouseKeyId() { return LOCKS.newKeyId(() => crypto.randomInt(36) / 36); }
+/* what a house's row keeps of its lists and lock */
+const listsRow = (h: House) => JSON.stringify(h.lists);
+const flagsRow = (h: House) => JSON.stringify({ keyId: h.flags.keyId, open: h.flags.open });
+/* MP-08h-03: a list entry as the sign shows it to the owner and co-owners: an opaque reference (never the character's id) and the name */
+export function listRef(houseId: string, characterId: string) { return crypto.createHash('sha256').update(houseId + ':' + characterId).digest('hex').slice(0, 16); }
 export class PgHouseStore implements HouseStore {
   constructor(private db: Db) {}
   async load(realmId: string) {
-    const r = await this.db.query(`select h.id, h.realm_id, h.account_id, h.owner_id, h.plan, h.x, h.y, h.side, h.name, h.lists, h.upkeep, h.created_at, c.name as owner_name
+    const r = await this.db.query(`select h.id, h.realm_id, h.account_id, h.owner_id, h.plan, h.x, h.y, h.side, h.name, h.lists, h.upkeep, h.flags, h.rev, h.created_at, c.name as owner_name
       from game.houses h join game.characters c on c.id = h.owner_id where h.realm_id = $1 order by h.created_at, h.id limit ${HOUSING.loadLimit}`, [realmId]);
     return r.rows;
   }
   async insertIn(c: Tx, h: House) {
-    const r = await c.query(`insert into game.houses (id, realm_id, account_id, owner_id, plan, x, y, side, name, lists, upkeep)
-      select $1, $2, $3, $4, $5, $6, $7, $8, $9, $10::jsonb, $11::jsonb
+    const r = await c.query(`insert into game.houses (id, realm_id, account_id, owner_id, plan, x, y, side, name, lists, upkeep, flags, rev)
+      select $1, $2, $3, $4, $5, $6, $7, $8, $9, $10::jsonb, $11::jsonb, $12::jsonb, $13
       where exists (select 1 from game.characters where id = $4 and account_id = $3 and realm_id = $2 and deleted_at is null)
       on conflict do nothing returning id`,
-      [h.id, h.realmId, h.account, h.owner, h.plan, h.x, h.y, h.side, h.name, JSON.stringify(h.lists), JSON.stringify(h.up)]);
+      [h.id, h.realmId, h.account, h.owner, h.plan, h.x, h.y, h.side, h.name, listsRow(h), JSON.stringify(h.up), flagsRow(h), h.rev]);
     if (r.rowCount) return;
     /* nothing inserted: the same house already written (a retry after a commit whose answer was lost) is fine; anything else is
        the account's other house (or the owner is gone), and the whole transaction is rolled back */
@@ -116,6 +140,10 @@ export class PgHouseStore implements HouseStore {
     const r = await this.db.query('select count(*)::int as n from game.houses where account_id = $1 and realm_id <> $2', [accountId, realmId]);
     return r.rows[0].n as number;
   }
+  async updateIn(c: Tx, h: House) {
+    await c.query(`update game.houses set name = $3, lists = $4::jsonb, flags = $5::jsonb, rev = $6, updated_at = now() where id = $1 and realm_id = $2 and rev < $6`,
+      [h.id, h.realmId, h.name, listsRow(h), flagsRow(h), h.rev]);
+  }
 }
 /* the same contract in memory, for unit tests */
 export class MemoryHouseStore implements HouseStore {
@@ -125,7 +153,12 @@ export class MemoryHouseStore implements HouseStore {
     if (this.fail) throw new Error('the database is not reachable');
     if (this.rows.some(r => r.id === h.id)) return;
     if (this.rows.some(r => r.account_id === h.account)) throw new HouseTaken(h.id, h.owner);
-    this.rows.push({ id: h.id, realm_id: h.realmId, account_id: h.account, owner_id: h.owner, plan: h.plan, x: h.x, y: h.y, side: h.side, name: h.name, lists: JSON.parse(JSON.stringify(h.lists)), upkeep: JSON.parse(JSON.stringify(h.up)), created_at: new Date().toISOString(), owner_name: h.ownerName });
+    this.rows.push({ id: h.id, realm_id: h.realmId, account_id: h.account, owner_id: h.owner, plan: h.plan, x: h.x, y: h.y, side: h.side, name: h.name, lists: JSON.parse(listsRow(h)), upkeep: JSON.parse(JSON.stringify(h.up)), flags: JSON.parse(flagsRow(h)), rev: h.rev, created_at: new Date().toISOString(), owner_name: h.ownerName });
+  }
+  async updateIn(_c: Tx, h: House) {
+    if (this.fail) throw new Error('the database is not reachable');
+    const r = this.rows.find(x => x.id === h.id && x.realm_id === h.realmId); if (!r || r.rev >= h.rev) return;
+    Object.assign(r, { name: h.name, lists: JSON.parse(listsRow(h)), flags: JSON.parse(flagsRow(h)), rev: h.rev });
   }
   async elsewhere(accountId: string, realmId: string) { return this.rows.filter(r => r.account_id === accountId && r.realm_id !== realmId).length; }
 }
