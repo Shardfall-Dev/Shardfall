@@ -62,7 +62,7 @@ import { CONTAINERS, CONTAINER_EFFECTS, chestAt, chestSpell, unsealed, runeBurst
 import { FIELDS, FIELD_EFFECTS, fieldPlan, solidList, segAt, fieldPayload, touch, solidKind, type Field } from './fields';   // MP-05-06b, the fields group
 import type { Ignored } from './ignore';   // MP-08a
 import HS = require('../../../shared/housing');   // MP-08h-02, player housing
-import { HOUSING, applyHouses, footDistance, houseFromRow, type House, type HouseStore, type HousingMask } from './housing';
+import { HOUSING, applyHouses, footDistance, houseFromRow, houseAtPoint, listRef, newHouseKeyId, type House, type HouseStore, type HousingMask } from './housing';
 import { ignores as ignoresOf } from './ignore';   // MP-08b: an ignored player's party invitation is dropped silently
 import { Guilds, GUILD, LINES as GUILD_LINES, cleanTitle, cleanCharter, isRank, type Guild, type GuildCmd, type RelKind } from './guilds';   // MP-08c
 import { PARTY, LINES as PARTY_LINES, inviteRefusal, dropMember, partyLoots, type Party, type Invite } from './party';   // MP-08b
@@ -173,6 +173,9 @@ const CELL = 16, LEAVE_MARGIN = 4, MAX_CREDIT = 3, SELF_KEEPALIVE_TICKS = 20;
 /* MP-05-01b: a door is used from within DOOR_REACH tiles of its middle (game.js: 1.6 by the interact key, 2.2 by a tap; a little more
    for the lag between what the client shows and where the server has you), and once per DOOR_CD seconds (game.js useDoor) */
 const DOOR_REACH = 2.6, DOOR_CD = .45;
+/* MP-08h-03: the house commands that change a standing house from its sign (value commands), and what every house command carries */
+const HOUSE_EDITS = new Set(['name', 'doors', 'list', 'unlist', 'eject', 'rekey']);
+export interface HouseCmd { op: string; id?: string; deed?: string; x?: number; y?: number; side?: string; name?: string; open?: boolean; list?: string; nid?: number; ref?: string }
 const FRIEND_TGT = new Set(['friend', 'anchor']);   // MP-05-07c: the target kinds that may name a pet (magic.js TGT_TEXT: yourself, a pet or a creature; an area's anchor)
 /* MP-02-02 (rule 7): world rows that must be written in the same transaction as a character's items */
 export interface WorldRows { snap?(): void; write(c: unknown): Promise<void>; done(): void; failed(): void }
@@ -375,7 +378,7 @@ export class World {
   private devCds = new Map<string, { search: number; untrap: number }>();   // MP-05-09c: Detecting Hidden and Remove Trap cooldowns by character (a reconnect keeps them)   // realm + door → world time before which it cannot be used again (game.js d.cd)
   private sink: Sink = () => {};
   readonly viewRadius: number;
-  stats = { houses: 0, housesPlaced: 0, housesRefused: 0, errors: 0, lastTickAt: 0, ticks: 0, overruns: 0, lastStepMs: 0, maxStepMs: 0, totalStepMs: 0, inputsApplied: 0, inputsDropped: 0, stairs: 0, doors: 0, doorsRefused: 0, travels: 0, gatesOpened: 0, gateSteps: 0, fieldsRaised: 0, fieldsDispelled: 0, inputsLate: 0, actors: 0, creatures: 0, creaturesActive: 0, creatureMs: 0, townsfolk: 0, guards: 0, guardKills: 0, entersDeferred: 0,
+  stats = { houses: 0, housesPlaced: 0, housesRefused: 0, houseDoors: 0, houseEjects: 0, houseEdits: 0, errors: 0, lastTickAt: 0, ticks: 0, overruns: 0, lastStepMs: 0, maxStepMs: 0, totalStepMs: 0, inputsApplied: 0, inputsDropped: 0, stairs: 0, doors: 0, doorsRefused: 0, travels: 0, gatesOpened: 0, gateSteps: 0, fieldsRaised: 0, fieldsDispelled: 0, inputsLate: 0, actors: 0, creatures: 0, creaturesActive: 0, creatureMs: 0, townsfolk: 0, guards: 0, guardKills: 0, entersDeferred: 0,
     groundUnsaved: 0, groundDecayed: 0, groundDecayedItems: 0, groundDecayedGold: 0, commandsUndone: 0, undoFailed: 0, strokes: 0, nodesRefilled: 0, crafts: 0, repairs: 0, picks: 0, searches: 0, creaturesFound: 0, creaturesUnveiled: 0, veils: 0, unveiled: 0, hideTries: 0, loreUses: 0, begged: 0, meditations: 0, hidden: 0, revealed: 0, peopleFound: 0, trapsFound: 0, trapsDisarmed: 0, chestsOpened: 0, mapsDropped: 0, mapsDecoded: 0, treasuresDug: 0, trapsSprung: 0, mimicsWoken: 0, levers: 0, fixturesUsed: 0, fixturesBack: 0, fixturesWoke: 0, summoned: 0, floods: 0, floodBurns: 0, tamed: 0, petsDied: 0, petPvp: 0, petsFed: 0, petsWild: 0, vetTreated: 0, lores: 0, herded: 0, conjured: 0, banished: 0, conjuredFaded: 0, drillsRisen: 0, drillsGone: 0, carved: 0, kindling: 0, firesLit: 0, campsMade: 0, campsCleared: 0, creatureBites: 0, creatureKills: 0, tradesOpened: 0, tradesDone: 0, songs: 0, calmed: 0, enticed: 0, provoked: 0, snoops: 0, snoopsFailed: 0, steals: 0, stolen: 0, stolenFromPeople: 0, thievesCaught: 0, tracks: 0, locksTurned: 0, boxesDisarmed: 0, partiesFormed: 0, partyJoins: 0, guildsFounded: 0, guildJoins: 0, guildsEnded: 0, guildWars: 0, guildWarsEnded: 0 };
 
   constructor(public terrain: Terrain | null, opts: { viewRadius?: number; creatures?: CreatureOpts | null; combat?: CombatOpts | null; economy?: EconomyData | null; resources?: ResourceData | null; townsfolk?: TownsfolkData | null } = {}) {
@@ -522,6 +525,7 @@ export class World {
     if (a.ch) stamp(this.SF, allItems(a.ch));
     if (a.ch) { const mx = this.SF.maxHp(a.ch); a.hp = Math.min(mx, Math.max(a.ghost ? 0 : 1, o.hp ?? mx)); if (a.ghost) { a.hp = 0; a.ctx = Object.assign({}, a.ctx, { ghost: true }); } a.mana = Math.max(0, Math.min(this.SF.maxMana(a.ch), Number.isFinite(a.mana) ? a.mana : 0)); }
     this.actors.set(o.characterId, a); this.byNid.set(a.nid, a); this.place(a); this.stats.actors = this.actors.size;
+    if (this.terrain) this.houseArrive(a);   // MP-08h-03 (review H1): nobody enters the world inside a house that is not theirs
     this.population(o.realmId);   // the realm's creatures, filled out of this first character's sight
     this.placeKeepers(o.realmId);   // the realm's bankers and shopkeepers at their posts
     this.placeFolk(o.realmId);   // MP-04-02: and its townsfolk, where the clock says
@@ -589,7 +593,7 @@ export class World {
         if (!steps) { const r = MV.step(tw, a.s, zero, a.ctx, COL); if (r.stair) { stair = true; this.tookStair(a, r.stair); } }   // standing still: stamina recovers (and a stair under you still takes you)
         a.speed = stair ? 0 : moved / (P.TICK_MS / 1000);
         a.changed = a.s.x !== x0 || a.s.y !== y0 || a.s.sect !== s0 || (a.speed === 0) !== (moved === 0);
-        if (moved || stair) { a.dirty = true; a.movedAt = this.now; this.place(a); }
+        if (moved || stair) { a.dirty = true; a.movedAt = this.now; this.place(a); if (tw.hin && tw.hin.size) this.houseWalk(a, tw); }   // MP-08h-03: a banned character never stays inside; an owner's visit
         if (a.veil && (moved > 0 || stair)) this.endVeil(a, VEIL_LINES.ends);   // MP-05-06b: magic.js magicTick, moving ends the veil (a skill-hidden character stays hidden and walks on its quiet steps)
         if (moved > 0 && (a.mg as Meditation).med) this.endMeditate(a, MED_LINES.moved);   // MP-05-06b: game.js onPlayerMoved
         if (a.hidden && moved > 0) { const why = sprint ? REVEAL.sprint : walkQuiet(this.SF, a.quiet || (a.quiet = { left: 0, acc: 0, used: false }), moved); if (why) this.reveal(a, why); }   // MP-05-08a: game.js onPlayerMoved
@@ -642,7 +646,8 @@ export class World {
       if (this.watches.size && this.SF) for (const w of this.watches.values()) this.guard('watch', () => w.step(MV.STEP));
       // 1c. the world pulse: the abstract life of everything nobody is near (each system guarded by Living)
       if (this.tick % GH_TICKS === 0) for (const a of this.actors.values()) if (a.viewing && GH.active(a.gh)) this.guard('greenhand', () => this.greenhandTick(a));   // a second of play for each Greenhand in the world
-      if (this.SF && this.tick % 10 === 7) this.guard('law', () => this.lawStep());   // the PvP law: notoriety changes are told, records pruned
+      if (this.SF && this.tick % 10 === 7) this.guard('law', () => this.lawStep());
+      if (this.houseDoorsOpen && this.tick % 10 === 4) this.guard('housedoors', () => this.houseDoorStep());   // MP-08h-03: opened house doors swing shut   // the PvP law: notoriety changes are told, records pruned
       if (this.living && this.tick % PULSE_TICKS === 0) { const l = this.living; this.guard('pulse', () => l.pulse(PULSE_TICKS * MV.STEP)); }
       // 2. interest management and state
       this.rows.clear();
@@ -1200,14 +1205,14 @@ export class World {
       const rng = sp.range || SF.SPELL_RANGE; if (Math.hypot(x! - a.s.x, y! - a.s.y) > rng + .5) return `Out of range (${rng} m).` + held;
       const pop = this.populations.get(a.realmId); if (pop && !pop.los(a.s.x, a.s.y, x!, y!)) return 'No line of sight.' + held;
       let occupied = false; this.near(a.realmId, x!, y!, TRAVEL.OCCUPIED, b => { if (b !== a && (b.kind === 'npc' || b.kind === 'folk' || b.kind === 'guard' || (b.kind === 'player' && !(b as Actor).ghost) || (b.kind === 'creature' && !(b as Creature).dead))) occupied = true; });
-      const why = blinkRefusal(w, x!, y!, occupied); if (why) return why + held;
+      const why = blinkRefusal(w, x!, y!, occupied) || this.houseTravelRefusal(a, x!, y!); if (why) return why + held;   // MP-08h-03: never into another's house
       to = { x: x!, y: y! };
     } else {
       const r = runeOf(a.ch, cmd.rune); if ('why' in r) return r.why + held;
       if (sp.effect === 'travel_preparation') {
         if (r.it.id !== 'rune') return 'Mark a rune, then put it into your tome.' + held;   // UOR-1b
         if (!this.res) return 'Runes cannot be marked on this server.' + held;
-        const why = markRefusal(w, this.res.pockets || [], a.s.x, a.s.y); if (why) return why + held;
+        const why = markRefusal(w, this.res.pockets || [], a.s.x, a.s.y) || this.houseTravelRefusal(a, a.s.x, a.s.y); if (why) return why + held;   // MP-08h-03: a mark inside a house only for its people
         g.held = null; g.readyAt = this.now + MG.RECOVERY;
         r.it.mark = markOf(a.s.x, a.s.y, cmd.name);
         this.sink(a, 'combat', { k: 'spell', ph: 'released', id: sp.id });
@@ -1218,7 +1223,7 @@ export class World {
       const mk = MG.travelMark(r.it, cmd.entry);   // UOR-1b: a rune's mark, or a tome's entry
       if (!validMark(mk)) return (r.it.id === 'rune_tome' ? 'Choose one of the runes in the tome.' : 'That rune is blank. Mark it first.') + held;
       to = { x: mk.x, y: mk.y };
-      const why = travelRefusal(SF, a.ch, { ghost: a.ghost, rooted: !!(a.rootUntil && a.rootUntil > this.now) }, w, to); if (why) return why + held;
+      const why = travelRefusal(SF, a.ch, { ghost: a.ghost, rooted: !!(a.rootUntil && a.rootUntil > this.now) }, w, to) || this.houseTravelRefusal(a, to.x, to.y); if (why) return why + held;   // MP-08h-03: Recall and Gate never into another's house
       if (sp.id === GATE_SPELL) {   // Rune Gate: the caster stays; a pair of mouths opens for everyone in the realm (gate)
         g.held = null; g.readyAt = this.now + MG.RECOVERY;
         this.sink(a, 'combat', { k: 'spell', ph: 'released', id: sp.id });
@@ -1704,9 +1709,10 @@ export class World {
     const m = mouthOf(gt, a.s.x, a.s.y); if (!m) return 'The gate is no longer there.';
     if (gt.closed && gt.closed[m.from]) return 'That gate mouth is closed.';   // MP-05-06b: Dispel Field closed it to new arrivals
     const w = this.worldOf(a.realmId), SF = this.SF;
-    const why = SF ? travelRefusal(SF, a.ch, { ghost: a.ghost, rooted: !!(a.rootUntil && a.rootUntil > this.now) }, w, m.to) : null; if (why) return why;
+    const why = (SF ? travelRefusal(SF, a.ch, { ghost: a.ghost, rooted: !!(a.rootUntil && a.rootUntil > this.now) }, w, m.to) : null) || this.houseTravelRefusal(a, m.to.x, m.to.y); if (why) return why;   // MP-08h-03: each traveller, as the house stands now
     const pop = this.populations.get(a.realmId), pockets = this.res?.pockets || [];
     const to = landingSpot(w, pockets, m.to, (x, y) => !pop || pop.los(m.to.x, m.to.y, x, y), (x, y) => { let n = false; this.near(a.realmId, x, y, TRAVEL.OCCUPIED, b => { if (b !== a && (b.kind === 'npc' || b.kind === 'folk' || b.kind === 'guard' || (b.kind === 'player' && !(b as Actor).ghost) || (b.kind === 'creature' && !(b as Creature).dead))) n = true; }); return n; });
+    { const hw = this.houseTravelRefusal(a, to.x, to.y); if (hw) return hw; }   // MP-08h-03: where it actually lands
     const from = [Math.round(a.s.x * 100) / 100, Math.round(a.s.y * 100) / 100], dest = [Math.round(to.x * 100) / 100, Math.round(to.y * 100) / 100];
     const ev = { k: 'spell', a: a.nid, t: a.nid, id: GATE_SPELL, from, to: dest, gate: gt.id };
     this.event(a.realmId, a.s.x, a.s.y, Object.assign({ end: 0 }, ev));
@@ -1857,11 +1863,14 @@ export class World {
   private houseClock() { return Math.floor(Date.now() / 1000); }
   /* the gateway read how many houses the account owns in other realms */
   setHouseAway(characterId: string, n: number) { const a = this.actors.get(characterId); if (a) a.houseAway = Math.max(0, Math.floor(n) || 0); }
-  /* the houses this character placed whose rows are not in the database yet: every write of the character carries them */
-  houseWrites(characterId: string): House[] { const out: House[] = []; for (const m of this.houses.values()) for (const h of m.values()) if (h.pending && h.pending.by === characterId) out.push(h); return out; }
-  hasPendingHouse(characterId: string) { return this.houseWrites(characterId).length > 0; }
-  /* a write carrying these houses committed */
-  housesWritten(list: House[]) { for (const h of list) if (h.pending && this.housesOf(h.realmId).get(h.id) === h) h.pending = null; }
+  /* the houses this character placed whose rows are not in the database yet, and (MP-08h-03) the standing houses this character
+     changed since the database last had them: every write of the character carries them */
+  houseWrites(characterId: string): House[] { const out: House[] = []; for (const m of this.houses.values()) for (const h of m.values()) if (h.pending ? h.pending.by === characterId : h.dirtyBy.has(characterId) && h.rev > h.saved) out.push(h); return out; }
+  hasPendingHouse(characterId: string) { for (const m of this.houses.values()) for (const h of m.values()) if (h.pending && h.pending.by === characterId) return true; return false; }
+  /* a write carrying these houses (as they were at revision rev) committed */
+  housesWritten(list: { id: string; realmId: string; rev: number }[]) {
+    for (const w of list) { const h = this.housesOf(w.realmId).get(w.id); if (!h) continue; if (h.pending) h.pending = null; if (w.rev > h.saved) h.saved = w.rev; if (h.saved >= h.rev) h.dirtyBy.clear(); }
+  }
   /* the database refused the row (the account already owns a house elsewhere): the house comes down and the deed goes back to its
      placer's pack (or bank if the pack cannot take it), on the very actor the gateway is writing, in the world or already gone from
      it: never lost, never doubled. The caller then writes the character again, now without the house. */
@@ -1873,6 +1882,7 @@ export class World {
       m.delete(houseId); this.rehouse(realmId); this.stats.houses--;
       for (const v of this.actors.values()) if (v.viewing && v.realmId === realmId) this.sink(v, 'combat', { k: 'house', op: 'remove', id: houseId });
       const deed = h.pending.deed; h.pending = null;
+      if (a.ch) for (const c of [a.ch.pack, a.ch.bank]) for (let j = c.items.length - 1; j >= 0; j--) if (c.items[j].id === LOCKS.KEY && c.items[j].keyId === h.flags.keyId) { c.items.splice(j, 1); c.ver++; }   // review L4: its keys go with it
       if (a.ch && deed) {
         const live = this.actors.get(characterId) === a;
         const r = this.SF.addItem(a.ch.pack, deed, live ? this.SF.EQ.capFor(a.ch) : undefined); if (!r.ok) this.SF.addItem(a.ch.bank, deed);
@@ -1884,9 +1894,10 @@ export class World {
     }
     return false;
   }
-  house(characterId: string, cmd: { op: string; deed?: string; x?: number; y?: number; side?: string }): string | null {
+  house(characterId: string, cmd: HouseCmd): string | null {
     const a = this.actors.get(characterId); if (!a || !a.ch) return 'Houses are not available.';
     if (cmd.op === 'place') return this.housePlace(a, cmd);
+    if (HOUSE_EDITS.has(cmd.op)) return this.houseEdit(a, cmd);
     return 'Unknown house command.';
   }
   /* the survey (design section 4.2, step 2): may this plan stand here, and if not why and on which tiles? Answered at once on the
@@ -1955,24 +1966,240 @@ export class World {
     if (deed.qty > 1) return 'That deed cannot be used.';   // deeds never stack; a stacked one is not a deed this build made
     const now = this.houseClock();
     const h: House = { id: crypto.randomUUID(), realmId: a.realmId, plan: planId, x: x!, y: y!, side, name: HS.cleanName(a.info.name + '\'s ' + plan.n.toLowerCase(), plan.n),
-      owner: a.characterId, account: a.accountId, ownerName: a.info.name, lists: { coowners: [], friends: [], bans: [] }, up: HS.fresh(planId, now), createdAt: now, pending: { by: a.characterId, deed } };
+      owner: a.characterId, account: a.accountId, ownerName: a.info.name, lists: { coowners: [], friends: [], bans: [], names: {} }, up: HS.fresh(planId, now), createdAt: now, pending: { by: a.characterId, deed },
+      flags: { keyId: newHouseKeyId(), open: false }, rev: 1, saved: 1, dirtyBy: new Set<string>(), doorOpen: false, doorUntil: 0, doorCd: 0 };
     ch.pack.items.splice(i, 1); ch.pack.ver++;
+    const keys = this.houseKeys(a, h);   // MP-08h-03: two keys come with the house, one in the pack and one in the bank (design 5.2)
     m.set(h.id, h);
     try {
       this.rehouse(a.realmId); this.stats.houses++; this.stats.housesPlaced++;
       const walled = !inside && !COL.canStand(this.worldOf(a.realmId), a.s.x, a.s.y);   // standing on the wall line itself
       if (inside || walled) { const q = HS.outside(door); a.s.x = q.x; a.s.y = q.y; a.inputs = []; a.changed = true; a.dirty = true; this.place(a); }
-      if (this.ledger) this.ledger.character(a.characterId, { realm: a.realmId, op: 'house.place', moves: {}, items: [{ sid: deed.sid, def: deed.id, qty: 1, from: a.characterId, to: 'house:' + h.id }], detail: { house: h.id, plan: planId, x, y, side } });
+      stamp(this.SF, allItems(ch));   // the keys' ids, for the journal row
+      if (this.ledger) this.ledger.character(a.characterId, { realm: a.realmId, op: 'house.place', moves: {}, items: [{ sid: deed.sid, def: deed.id, qty: 1, from: a.characterId, to: 'house:' + h.id } as ItemMove]
+        .concat(keys.map(k => ({ sid: k.sid, def: LOCKS.KEY, qty: 1, from: 'house:' + h.id, to: a.characterId } as ItemMove))), detail: { house: h.id, plan: planId, x, y, side } });
       const ev = { k: 'house', op: 'add', h: HS.view(h, now) };   // no placer id: the whole realm hears it
       for (const v of this.actors.values()) if (v.viewing && v.realmId === a.realmId) this.sink(v, 'combat', ev);
       this.sink(a, 'combat', { k: 'house', op: 'placed', id: h.id, msg: 'Your ' + plan.n.toLowerCase() + ' stands. It is saved as soon as the server confirms.', ...(inside || walled ? { moved: [Math.round(a.s.x * 100) / 100, Math.round(a.s.y * 100) / 100] } : {}) });
       this.inventoryChanged(a, true);
     } catch (e) {   // put the realm back (the command puts the character and the journal back)
+      for (const k of keys) { for (const c of [ch.pack, ch.bank]) { const j = c.items.indexOf(k); if (j >= 0) { c.items.splice(j, 1); c.ver++; } } }
       m.delete(h.id); this.stats.houses = [...this.houses.values()].reduce((n, x) => n + x.size, 0); try { this.rehouse(a.realmId); } catch { /* */ }
       for (const v of this.actors.values()) if (v.viewing && v.realmId === a.realmId) this.sink(v, 'combat', { k: 'house', op: 'remove', id: h.id });   // in case the add went out
       throw e;
     }
     return null;
+  }
+
+  /* ---------- MP-08h-03: the sign, the lists, the door and its keys (docs/design/HOUSING.md section 5, docs/server/HOUSING.md) ----------
+     Every rule is shared/housing.js's (roleOf, may, listRefusal, unlistRefusal, ejectRefusal, doorRefusal) and the lock is
+     shared/locks.js's model: { locked: !open, keyId, nopick } — no lockpick, no Open Seal (it takes chests only) and no Unravel
+     Trap reach a house door, so a key or the lists are the only way in. A change of a standing house (name, lists, lock) raises
+     its revision and marks it for the item write of the character who made it (houseWrites), so a rekey's fee and the new lock
+     reach the database together. A change while the house is not yet in the database is refused (the placing write goes first). */
+  private houseDoorsOpen = 0;
+  private houseKeys(a: Actor, h: House): any[] {
+    const SF = this.SF, lbl = h.name.slice(0, HS.KEY_LBL_MAX), out: any[] = [];
+    for (let n = 0; n < HS.KEYS_AT_PLACING; n++) {
+      const k = SF.newItem(LOCKS.KEY, 1, LOCKS.keyFields({ keyId: h.flags.keyId }, lbl)); out.push(k);
+      if (n === 0 && SF.addItem(a.ch.pack, k, SF.EQ.capFor(a.ch)).ok) continue;
+      SF.addItem(a.ch.bank, k);   // the bank always takes a key (the second key, and the first when the pack is full)
+    }
+    return out;
+  }
+  /* the house this character means: by id, in its realm, standing */
+  private houseFor(a: Actor, id: unknown): House | null { return typeof id === 'string' ? this.housesOf(a.realmId).get(id) ?? null : null; }
+  /* within reach of the sign (the point outside the door) or inside the footprint */
+  private atSign(a: Actor, h: House) {
+    const rs = HS.rects(h.plan, h.x, h.y, h.side); if (HS.inside(rs, Math.floor(a.s.x), Math.floor(a.s.y))) return true;
+    const q = HS.outside(HS.doorOf(h.plan, h.x, h.y, h.side)!); return Math.hypot(q.x - a.s.x, q.y - a.s.y) <= HS.SIGN_REACH + .5;
+  }
+  private roleIn(h: House, a: Actor) { return HS.roleOf({ owner: h.owner, account: h.account, ...h.lists }, { id: a.characterId, account: a.accountId }); }
+  private houseKeyIn(a: Actor, h: House) { return !!LOCKS.keyIn(a.ch ? a.ch.pack.items : [], HS.lockOf(h)); }
+  /* what the sign shows this character (house { op: 'sign', id }): everyone sees the name, owner and condition; the owner and
+     co-owners see the lists (opaque references and names, never ids) and the door setting */
+  houseSign(characterId: string, id: unknown): void {
+    const a = this.actors.get(characterId); if (!a || !a.ch) return;
+    const h = this.houseFor(a, id); if (!h) { this.sink(a, 'combat', { k: 'refused', what: 'house', reason: 'That house is gone.' }); return; }
+    if (!this.atSign(a, h)) { this.sink(a, 'combat', { k: 'refused', what: 'house', reason: 'Walk up to the sign.' }); return; }
+    this.sink(a, 'combat', { k: 'house', op: 'sign', s: this.signView(h, a) });
+  }
+  private signView(h: House, a: Actor) {
+    const role = this.roleIn(h, a), now = this.houseClock(), plan = HS.plan(h.plan)!;
+    const out: any = { id: h.id, name: h.name, owner: h.ownerName, plan: plan.n, cond: HS.condition(h.up, now).n, role, doors: h.flags.open ? 'open' : 'locked', door: h.doorOpen ? 1 : 0,
+      pending: h.pending ? 1 : 0, key: this.houseKeyIn(a, h) ? 1 : 0, caps: HS.CAPS, fee: HS.REKEY_FEE };
+    if (HS.may(role, 'friends')) {
+      const names = h.lists.names || {}, ent = (cid: string) => ({ ref: listRef(h.id, cid), name: names[cid] || 'Someone', you: cid === a.characterId ? 1 : 0 });
+      out.lists = { coowners: h.lists.coowners.map(ent), friends: h.lists.friends.map(ent), bans: h.lists.bans.map(ent) };
+    } else if (role === 'friend' && h.lists.friends.includes(a.characterId)) out.lists = { friends: [{ ref: listRef(h.id, a.characterId), name: (h.lists.names || {})[a.characterId] || a.info.name, you: 1 }], coowners: [], bans: [] };
+    return out;
+  }
+  /* someone in view by nid, in the same realm, living or dead, never hidden (nobody chooses whom they cannot see) */
+  private houseTarget(a: Actor, nid: unknown): Actor | null {
+    const t = typeof nid === 'number' ? this.byNid.get(nid) : undefined;
+    if (!t || t.kind !== 'player' || t.realmId !== a.realmId || t.hidden || t.veil) return null;   // review H1: a lingering (disconnected) body may be put out or banned too
+    return Math.hypot(t.s.x - a.s.x, t.s.y - a.s.y) <= this.viewRadius ? t : null;
+  }
+  /* the sign's changes: name, doors (open to all or locked), list / unlist, eject, rekey. A value command: answered after commit. */
+  private houseEdit(a: Actor, cmd: HouseCmd): string | null {
+    if (!this.housingOn) return 'Houses are not available on this server.';
+    const h = this.houseFor(a, cmd.id); if (!h) return 'That house is gone.';
+    if (a.ghost) return 'The dead cannot do that.';
+    if (!this.atSign(a, h)) return 'Walk up to the sign, or step inside.';
+    if (h.pending) return 'The house is still being saved. Try again in a moment.';
+    const before = { name: h.name, lists: JSON.parse(JSON.stringify(h.lists)), flags: Object.assign({}, h.flags), rev: h.rev, dirtyBy: new Set(h.dirtyBy) };   // review M3: World.command puts the character back, this puts the house back
+    try { return this.houseEditOp(a, h, cmd); } catch (e) { Object.assign(h, before); throw e; }
+  }
+  private houseEditOp(a: Actor, h: House, cmd: HouseCmd): string | null {
+    const role = this.roleIn(h, a), SF = this.SF;
+    const who = { id: a.characterId, account: a.accountId }, lists = { owner: h.owner, account: h.account, ...h.lists };
+    let say = '', journal: { op: string; gold?: number; items?: ItemMove[]; detail?: Record<string, unknown> } | null = null;
+    switch (cmd.op) {
+      case 'name': {
+        if (!HS.may(role, 'name')) return 'Only the owner may name the house.';
+        const name = HS.cleanName(cmd.name, h.name); if (name === h.name) return null;
+        h.name = name; say = 'The sign now reads ' + name + '.'; break;
+      }
+      case 'doors': {
+        if (!HS.may(role, 'doors')) return 'Only the owner may change the doors.';
+        const open = cmd.open === true; if (h.flags.open === open) return null;
+        h.flags.open = open; say = open ? 'Your doors now open to anyone.' : 'Your doors are locked again: only your people and a key open them.'; break;
+      }
+      case 'list': {
+        const list = String(cmd.list || ''), t = this.houseTarget(a, cmd.nid);
+        const why = HS.listRefusal(lists, list, who, t ? { id: t.characterId, account: t.accountId } : null); if (why) return why;
+        if (list === 'bans') {   // a ban reaches only someone in the house or at its door (design 5.1)
+          const rs = HS.rects(h.plan, h.x, h.y, h.side), inside = HS.inside(rs, Math.floor(t!.s.x), Math.floor(t!.s.y));
+          if (!inside && !HS.nearDoor(HS.doorOf(h.plan, h.x, h.y, h.side)!, t!.s.x, t!.s.y, HS.SIGN_REACH + 1)) return 'They must be in the house or at its door to be banned.';
+        }
+        const id = t!.characterId, drop = (l: string[]) => { const j = l.indexOf(id); if (j >= 0) l.splice(j, 1); };
+        if (list === 'coowners') { drop(h.lists.friends); drop(h.lists.bans); } else if (list === 'friends') drop(h.lists.bans); else drop(h.lists.friends);   // one list each
+        (h.lists as any)[list].push(id); (h.lists.names || (h.lists.names = {}))[id] = HS.listName(shownName(t!.mg as Guise, t!.info.name));
+        say = HS.listName(shownName(t!.mg as Guise, t!.info.name)) + (list === 'coowners' ? ' is now a co-owner.' : list === 'friends' ? ' is now a friend of the house.' : ' is banned from the house.');
+        if (list === 'bans') this.houseEject(h, t!, 'You are banned from this house.');
+        if (t !== a) this.sink(t!, 'combat', { k: 'house', op: 'listed', id: h.id, list, msg: list === 'coowners' ? 'You are now a co-owner of ' + h.name + '.' : list === 'friends' ? 'You are now a friend of ' + h.name + '.' : 'You are banned from ' + h.name + '.' });
+        break;
+      }
+      case 'unlist': {
+        const list = String(cmd.list || ''), l = (h.lists as any)[list] as string[] | undefined;
+        const id = Array.isArray(l) ? l.find(c => listRef(h.id, c) === cmd.ref) : undefined;
+        if (!id || (id !== a.characterId && !HS.may(role, 'friends'))) return HS.may(role, 'friends') ? 'They are not on that list.' : 'Only the owner or a co-owner may do that.';   // review L3: no membership oracle for strangers
+        const why = HS.unlistRefusal(lists, list, who, id); if (why) return why;
+        l!.splice(l!.indexOf(id), 1); const nm = (h.lists.names || {})[id] || 'Someone'; if (h.lists.names && !h.lists.coowners.includes(id) && !h.lists.friends.includes(id) && !h.lists.bans.includes(id)) delete h.lists.names[id];
+        say = id === a.characterId ? 'You are no longer on the house\'s ' + (list === 'coowners' ? 'co-owners.' : 'friends.') : nm + (list === 'bans' ? ' may come in again.' : ' is off the list.');
+        break;
+      }
+      case 'eject': {
+        const t = this.houseTarget(a, cmd.nid); if (!t) return 'Choose someone in view.';
+        const why = HS.ejectRefusal(lists, who, { id: t.characterId, account: t.accountId }); if (why) return why;
+        const rs = HS.rects(h.plan, h.x, h.y, h.side); if (!HS.inside(rs, Math.floor(t.s.x), Math.floor(t.s.y)) && !HS.inDoorway(HS.doorOf(h.plan, h.x, h.y, h.side)!, t.s.x, t.s.y)) return 'They are not in the house.';
+        this.houseEject(h, t, 'You are put out of the house.'); this.sink(a, 'combat', { k: 'house', op: 'done', id: h.id, msg: 'You put ' + shownName(t.mg as Guise, t.info.name) + ' out.' });
+        return null;   // nothing saved: an eject moves someone, it changes no row (and is not an attack)
+      }
+      case 'rekey': {
+        if (!HS.may(role, 'rekey')) return 'Only the owner may change the locks.';
+        const fee = HS.REKEY_FEE, inPack = SF.count(a.ch.pack, 'gold'), inBank = SF.count(a.ch.bank, 'gold');
+        if (inPack + inBank < fee) return 'A locksmith wants ' + fee + ' gold to change the locks (backpack first, then bank).';
+        const fp = Math.min(inPack, fee);
+        if (fp && !SF.removeQty(a.ch.pack, 'gold', fp)) return 'Not enough gold.';
+        if (fee - fp && !SF.removeQty(a.ch.bank, 'gold', fee - fp)) { if (fp) SF.addItem(a.ch.pack, SF.newItem('gold', fp, null)); return 'Not enough gold.'; }
+        h.flags.keyId = newHouseKeyId();   // every old key is now useless
+        const keys = this.houseKeys(a, h); stamp(SF, allItems(a.ch));
+        journal = { op: 'house.rekey', gold: -fee, items: keys.map(k => ({ sid: k.sid, def: LOCKS.KEY, qty: 1, from: 'house:' + h.id, to: a.characterId } as ItemMove)), detail: { house: h.id } };
+        say = 'The locks are changed: every old key is useless. Two new keys: one in your backpack (or bank), one in your bank.';
+        break;
+      }
+      default: return 'Unknown house command.';
+    }
+    h.rev++; h.dirtyBy.add(a.characterId); this.stats.houseEdits++;   // every editor's next write carries the house until the database has this revision (review M2)
+    if (this.ledger) this.ledger.character(a.characterId, journal ? { realm: a.realmId, op: journal.op, category: 'housing', gold: journal.gold || 0, moves: { [a.characterId]: journal.gold || 0 }, items: journal.items || [], detail: journal.detail || {} }
+      : { realm: a.realmId, op: 'house.' + cmd.op, moves: {}, items: [], detail: { house: h.id } });   // a list or sign change: a row with no gold, so the write that carries it is journaled too
+    if (cmd.op === 'name') { const ev = { k: 'house', op: 'add', h: HS.view(h, this.houseClock()) }; for (const v of this.actors.values()) if (v.viewing && v.realmId === a.realmId) this.sink(v, 'combat', ev); }
+    this.sink(a, 'combat', { k: 'house', op: 'done', id: h.id, msg: say });
+    this.sink(a, 'combat', { k: 'house', op: 'sign', s: this.signView(h, a) });
+    this.inventoryChanged(a, true);   // the write that carries the house's new revision (and the fee and keys of a rekey)
+    return null;
+  }
+  /* someone is put outside the door (an eject, a ban, a banned character walking in): a move like a resurrection's, never an attack */
+  private houseEject(h: House, t: Actor, msg: string) {
+    const rs = HS.rects(h.plan, h.x, h.y, h.side), door = HS.doorOf(h.plan, h.x, h.y, h.side)!;
+    if (!HS.inside(rs, Math.floor(t.s.x), Math.floor(t.s.y)) && !HS.inDoorway(door, t.s.x, t.s.y)) return;   // review M4: the doorway too
+    const o = HS.outside(door), q = door.axis === 'x' ? { x: o.x, y: o.y + (door.side === 'S' ? .8 : -.8) } : { x: o.x + (door.side === 'E' ? .8 : -.8), y: o.y };   // clear of the leaf
+    t.s.x = q.x; t.s.y = q.y; t.inputs = []; t.changed = true; t.dirty = true; this.place(t); this.stats.houseEjects++;
+    this.sink(t, 'combat', { k: 'house', op: 'ejected', id: h.id, msg, to: [Math.round(q.x * 100) / 100, Math.round(q.y * 100) / 100] });
+  }
+  /* after a step onto a house floor: a banned character is put out at once; the owner or a co-owner coming in counts as a visit */
+  private houseWalk(a: Actor, w: COL.World) {
+    if (!COL.houseAt(w, a.s.x, a.s.y)) return;
+    const h = houseAtPoint(this.housesOf(a.realmId).values(), a.s.x, a.s.y); if (!h) return;
+    const role = this.roleIn(h, a);
+    if (role === 'banned') { this.houseEject(h, a, 'You are banned from this house.'); return; }
+    if (HS.may(role, 'refresh')) HS.visit(h.up, this.houseClock());   // kept in memory; written with the house's next change (MP-08h-05 owns the clock)
+  }
+  /* a character comes into the world on a house floor: unless it is the owner, a co-owner or a friend, it stands outside the door */
+  private houseArrive(a: Actor) {
+    const w = this.worldOf(a.realmId); if (!w.hin || !w.hin.size || !COL.houseAt(w, a.s.x, a.s.y)) return;
+    const h = houseAtPoint(this.housesOf(a.realmId).values(), a.s.x, a.s.y); if (!h || HS.may(this.roleIn(h, a), 'travel')) return;
+    const q = HS.outside(HS.doorOf(h.plan, h.x, h.y, h.side)!); a.s.x = q.x; a.s.y = q.y; a.changed = true; a.dirty = true; this.place(a);
+  }
+  /* house { op: 'door', id, open }: the house's door, live state like the world's doors (not saved: shut at every start). Opening
+     needs doorRefusal (inside, doors open to all, a friend or better, or a key of this house in the pack); closing is anyone's, never
+     on someone in the doorway. Everyone in the realm hears combat { k: 'house', op: 'door', id, open } (the walls change). */
+  houseDoor(characterId: string, id: unknown, open: boolean): string | null {
+    const a = this.actors.get(characterId); if (!a || !a.ch || !this.terrain) return 'Not available.';
+    const h = this.houseFor(a, id); if (!h) return 'That house is gone.';
+    if (a.ghost) return 'You cannot do that as a ghost.';
+    const door = HS.doorOf(h.plan, h.x, h.y, h.side)!; if (!HS.nearDoor(door, a.s.x, a.s.y)) return 'Walk up to the door.';
+    if (h.doorOpen === open) return null;
+    if (this.now < h.doorCd) return null;   // review M1: one use per door per DOOR_CD, as the world's doors
+    if (open) {
+      const inside = HS.inside(HS.rects(h.plan, h.x, h.y, h.side), Math.floor(a.s.x), Math.floor(a.s.y));
+      const role = this.roleIn(h, a), why = HS.doorRefusal({ role, inside, open: h.flags.open, hasKey: !inside && !HS.may(role, 'door') && this.houseKeyIn(a, h) });
+      if (why) return why;
+      if (!inside && HS.may(role, 'refresh')) HS.visit(h.up, this.houseClock());
+      h.doorOpen = true; h.doorUntil = this.now + HS.DOOR_OPEN_S; this.houseDoorsOpen++;
+    } else {
+      if (this.houseDoorBlocked(h, door)) return 'Something is standing in the doorway.';
+      h.doorOpen = false; this.houseDoorsOpen = Math.max(0, this.houseDoorsOpen - 1);
+    }
+    this.stats.houseDoors++; h.doorCd = this.now + DOOR_CD; COL.houseLeaf(this.worldOf(a.realmId), HS.doorLeaf(door), !h.doorOpen);   // review M1: only this door's leaf changes
+    const ev = { k: 'house', op: 'door', id: h.id, open: h.doorOpen, by: a.nid }; for (const v of this.actors.values()) if (v.viewing && v.realmId === a.realmId) this.sink(v, 'combat', ev);
+    return null;
+  }
+  private houseDoorBlocked(h: House, door: HS.Door, push = false) {
+    const [mx, my] = HS.doorMid(door); let blocked = false; const out: Actor[] = [];
+    this.near(h.realmId, mx, my, 2, b => { if (b.kind === 'remains' || (b.kind === 'creature' && (b as Creature).dead) || !HS.inDoorway(door, b.s.x, b.s.y)) return;
+      if (push && b.kind === 'player' && ((b as Actor).ghost || this.roleIn(h, b as Actor) === 'banned')) { out.push(b as Actor); return; }   // review M4: a ghost or a banned body never props the door
+      blocked = true; });
+    for (const t of out) this.houseEject(h, t, 'You are moved out of the doorway.');
+    return blocked;
+  }
+  /* opened house doors swing shut after HS.DOOR_OPEN_S (a little later if someone stands in the doorway) */
+  private houseDoorStep() {
+    let open = 0;
+    for (const [realmId, m] of this.houses) {
+      for (const h of m.values()) { if (!h.doorOpen) continue;
+        if (this.now < h.doorUntil) { open++; continue; }
+        const door = HS.doorOf(h.plan, h.x, h.y, h.side)!;
+        if (this.houseDoorBlocked(h, door, true)) { h.doorUntil = this.now + 2; open++; continue; }
+        h.doorOpen = false; COL.houseLeaf(this.worldOf(realmId), HS.doorLeaf(door), true);
+        const ev = { k: 'house', op: 'door', id: h.id, open: false }; for (const v of this.actors.values()) if (v.viewing && v.realmId === realmId) this.sink(v, 'combat', ev);
+      }
+    }
+    this.houseDoorsOpen = open;
+  }
+  /* travel (design 5.3): Blink Step, Rune Recall, Rune Gate and Mark Rune never end (or mark) inside a house unless the traveller is
+     its owner, a co-owner or a friend. A gate is refused when its far mouth stands in a house the caster may not enter, and each
+     traveller is checked again when stepping through. */
+  houseTravelRefusal(a: Actor, x: number, y: number): string | null {
+    if (!this.terrain) return null; const w = this.worldOf(a.realmId); if (!w.hin || !w.hin.size || !COL.houseAt(w, x, y)) return null;
+    const h = houseAtPoint(this.housesOf(a.realmId).values(), x, y); if (!h) return null;
+    return HS.may(this.roleIn(h, a), 'travel') ? null : 'That place is inside someone else\'s house.';
+  }
+  /* D-05 (design 9.1): inside a house where the character is owner, co-owner or friend counts as a safe rest */
+  private houseRest(a: Actor): boolean {
+    if (!this.terrain) return false; const w = this.worldOf(a.realmId); if (!w.hin || !w.hin.size || !COL.houseAt(w, a.s.x, a.s.y)) return false;
+    const h = houseAtPoint(this.housesOf(a.realmId).values(), a.s.x, a.s.y); return !!h && !h.pending && HS.may(this.roleIn(h, a), 'logout');
   }
 
   /* the doors that stand closed in a realm (for the welcome and a resync) */
@@ -2775,7 +3002,7 @@ export class World {
     const SF = this.SF, MG = SF.MAGERY, g = a.mg, held = ' The spell is still held.', p = this.populations.get(a.realmId);
     if (!p || !this.petsOn) return `${sp.n} cannot be cast here.` + held;
     const M = SF.SK.value(a.ch, 'magery'), rng = sp.range || SF.SPELL_RANGE;
-    const reach = (x: number, y: number) => Math.hypot(x - a.s.x, y - a.s.y) > rng + .5 ? `Out of range (${rng} m).` + held : !p.los(a.s.x, a.s.y, x, y) ? 'No line of sight.' + held : null;
+    const reach = (x: number, y: number) => Math.hypot(x - a.s.x, y - a.s.y) > rng + .5 ? `Out of range (${rng} m).` + held : !p.los(a.s.x, a.s.y, x, y) ? 'No line of sight.' + held : this.houseTravelRefusal(a, x, y) ? 'Nothing may be called up inside someone else\'s house.' + held : null;   // MP-08h-03 (review M6)
     const spend = (x: number, y: number, t?: number) => {
       g.held = null; g.readyAt = this.now + MG.RECOVERY; this.sink(a, 'combat', { k: 'spell', ph: 'released', id: sp.id, t });
       const dx = x - a.s.x, dy = y - a.s.y, l = Math.hypot(dx, dy); if (l > .05) { a.s.sect = MV.facing(a.s.sect, dx / l, dy / l) ?? a.s.sect; a.changed = true; }
@@ -3503,7 +3730,7 @@ export class World {
     const a = this.actors.get(characterId); if (!a) return null;
     const CAMP = this.SF && this.SF.SK && this.SF.SK.CAMP, fire = CAMP && a.ch ? ownFire(this.firesOf(a.realmId), CAMP.range, a.s.x, a.s.y, a.characterId) : null;
     const camp = !!(fire && fire.secureAt <= this.now && this.SF.count(a.ch.pack, 'bedroll'));
-    return safeRest({ inns: this.res ? this.res.inns : [], x: a.s.x, y: a.s.y, now: this.now, lastCombat: a.lastCombat <= -99 ? -Infinity : a.lastCombat, camp, greenhand: GH.active(a.gh) });   // -99: never fought (or since a resurrection)
+    return safeRest({ inns: this.res ? this.res.inns : [], x: a.s.x, y: a.s.y, now: this.now, lastCombat: a.lastCombat <= -99 ? -Infinity : a.lastCombat, camp, greenhand: GH.active(a.gh), house: this.houseRest(a) });   // MP-08h-03: one's own (or a friend's) house is an inn; -99: never fought (or since a resurrection)
   }
   /* game.js campUse */
   private campUse(a: Actor): string | null {
