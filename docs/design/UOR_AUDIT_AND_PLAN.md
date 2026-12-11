@@ -286,14 +286,23 @@ bulk orders from smiths and tailors (a crafting loop with rewards), a champion-s
 altar, Discordance for bards, pet bonding (a pet comes back as a ghost), control slots instead of a flat five.
 Not recommended: item insurance (works against full loot), later-era item property soup (works against V1.1).
 
-## 6. Decisions the owner needs to make
+## 6. Decisions (taken 2026-12-11, the recommended options)
 
-1. **Housing land**: where houses may stand (anywhere open, or marked land per region), one house per account
-   (era) or more, decay time (era: about a week without a visit).
-2. **Guild wars**: may warring guild members fight inside town guard zones without guards stepping in (era: yes)?
-3. **Banner war**: wanted at all, and may it ignore Greenhand protection for those who join (era: joining was a choice)?
-4. **Mounts**: is a large render batch on the owner's PC acceptable, and which riding beasts.
-5. **Ships**: which sizes first, and may other players board and take a ship (era: yes, with the key or by force).
+Taken under the owner's standing rule for this project (take the recommended option and keep going); the owner may
+still change any of them.
+
+1. **Housing land**: houses stand on open land outside town guard zones, at least a set distance from roads,
+   shrines, camps and dungeon mouths, never in `STOREY_SEA` or a dungeon pocket's sea; **one house per account**
+   (as in the era); a house **decays after 7 real days** with no visit by its owner or a co-owner, and any such
+   visit refreshes it.
+2. **Guild wars**: members of two guilds at war may fight each other **inside guarded towns without the guards
+   stepping in** (as in the era); anyone else they hurt is still a crime as usual.
+3. **Banner war**: **wanted, later** (UOR-8, after guilds); joining is a choice, and a **Greenhand cannot join**
+   until they renounce Greenhand.
+4. **Mounts**: **yes** to the riding render batch on the owner's PC (no Ludo); the horse first, one riding beast
+   with an original name after.
+5. **Ships**: **small and medium first**; anyone may board, only the key holder may steer; the key is an item
+   and can be looted or stolen (full loot), so a ship can be taken by force.
 
 ## Sources
 
