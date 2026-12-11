@@ -19,6 +19,8 @@ Progress saves to the browser's local storage. If a save cannot be read, the sta
 
 **Player wiki:** `https://shardfall-dev.github.io/Shardfall/wiki/`, a static guide for players (skills, magery, weapons, armour, crafting, bestiary, taming, towns, controls). `tools/wiki/build_wiki.js` generates it at deploy time from the game's own tables (`tools/wiki/load.js` reads the latest `Shardfall_v*.html` and the creature table in `src/game.js`), so it never needs a version bump and cannot drift from the build; prose pages are in the script. Build it locally with `node tools/wiki/build_wiki.js _site/wiki`. Features not in `main` are marked "coming soon". The weapon page grows columns by itself when weapons gain `hands`, `dmgType`, `innate`, `proc` or `ppm` fields.
 
+**Launch page:** `https://shardfall-dev.github.io/Shardfall/launch/`, a static landing page (hero, trailer, features, screenshots, Play now). Source in `site/launch/` (plain HTML and CSS, images captured from the game), copied to `_site/launch/` by `pages.yml`; `tests/check-site.py` (run by CI) checks its files and that it uses no classic-UO names. Play now points at `../`, the site front page, which is always the newest build. Features not in `main` are marked "coming soon". Refresh the screenshots and trailer from a current build when the look changes. No game build or version change.
+
 ## Layout
 
 - `src/head.html` — page markup and CSS (HUD, panels).
