@@ -1,6 +1,6 @@
 {
  "format": 1,
- "build": "0.247",
+ "build": "0.249",
  "world": "6e7c113a",
  "W": 2620,
  "H": 1520,
@@ -1951,6 +1951,26 @@
     ]
    },
    {
+    "id": "LW1",
+    "n": "The King\u2019s Peace",
+    "npc": "trainer",
+    "town": "abeerdoom",
+    "giver": "Sergeant-at-arms Roderic Hale",
+    "skill": "swordsmanship",
+    "min": 0,
+    "after": null,
+    "grant": [],
+    "reward": {
+     "gold": 10,
+     "items": []
+    },
+    "steps": [
+     {
+      "need": 1
+     }
+    ]
+   },
+   {
     "id": "M1",
     "n": "A Vein by the Water",
     "npc": "assay",
@@ -1973,6 +1993,52 @@
      },
      {
       "show": true
+     }
+    ]
+   },
+   {
+    "id": "MG1",
+    "n": "A First Spell",
+    "npc": "mage",
+    "town": "abeerdoom",
+    "giver": "Magister Vell Arrant",
+    "skill": "magery",
+    "min": 1.1,
+    "after": null,
+    "grant": [
+     {
+      "id": "garlic",
+      "qty": 2,
+      "ifNone": true
+     },
+     {
+      "id": "ginseng",
+      "qty": 2,
+      "ifNone": true
+     },
+     {
+      "id": "spider_silk",
+      "qty": 2,
+      "ifNone": true
+     },
+     {
+      "id": "black_pearl",
+      "qty": 2,
+      "ifNone": true
+     },
+     {
+      "id": "nightshade",
+      "qty": 2,
+      "ifNone": true
+     }
+    ],
+    "reward": {
+     "gold": 15,
+     "items": []
+    },
+    "steps": [
+     {
+      "need": 1
      }
     ]
    },
@@ -2003,6 +2069,49 @@
        "mat": "iron",
        "n": 4
       }
+     }
+    ]
+   },
+   {
+    "id": "TM1",
+    "n": "A Gentle Hand",
+    "npc": "stable",
+    "town": "abeerdoom",
+    "giver": "Rolf Tanager",
+    "skill": "animaltaming",
+    "min": 0,
+    "after": null,
+    "grant": [],
+    "reward": {
+     "gold": 15,
+     "items": []
+    },
+    "steps": [
+     {
+      "need": 1
+     }
+    ]
+   },
+   {
+    "id": "WM1",
+    "n": "Stand and Stand Down",
+    "npc": "trainer",
+    "town": "abeerdoom",
+    "giver": "Sergeant-at-arms Roderic Hale",
+    "skill": "swordsmanship",
+    "min": 0,
+    "after": null,
+    "grant": [],
+    "reward": {
+     "gold": 10,
+     "items": []
+    },
+    "steps": [
+     {
+      "need": 1
+     },
+     {
+      "need": 1
      }
     ]
    }

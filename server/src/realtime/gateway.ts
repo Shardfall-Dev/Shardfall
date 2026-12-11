@@ -653,6 +653,16 @@ export class Gateway implements PageWorld {
       if (why) { this.world.metrics.reject('refused:hide'); this.send(c, 'combat', { k: 'refused', what: 'hide', reason: why }, m.id, true); }
       return;
     }
+    if (m.type === 'track') {   // UOR-1e: Tracking; the world answers the list and the trail, only a refusal is answered here
+      const why = this.world.track(c.characterId, m.p as { op: string; kind?: string; nid?: number });
+      if (why) { this.world.metrics.reject('refused:track'); this.send(c, 'combat', { k: 'refused', what: 'track', reason: why }, m.id, true); }
+      return;
+    }
+    if (m.type === 'lock') {   // UOR-1e: lockboxes, keys and practice boxes in the backpack
+      const why = this.world.lockCmd(c.characterId, m.p as { op: string; item?: string });
+      if (why) { this.world.metrics.reject('refused:lock'); this.send(c, 'combat', { k: 'refused', what: 'lock', reason: why }, m.id, true); }
+      return;
+    }
     if (m.type === 'lore') {   // MP-05-08d: the knowledge skills and Begging; the world answers the reading, only a refusal is answered here
       const why = this.world.lore(c.characterId, m.p as { op: string; nid?: number });
       if (why) { this.world.metrics.reject('refused:lore'); this.send(c, 'combat', { k: 'refused', what: 'lore', reason: why }, m.id, true); }
@@ -783,7 +793,7 @@ export class Gateway implements PageWorld {
     delete (ch as any).law;   // the PvP law: counts are the server's; the page hears its notoriety (you.noto), never the numbers
     if (actor.ch) ch.quests = actor.ch.quests || {};   // MP-05-10: the live quest state (back in the world before its last write: memory's)
     if (inWorld && actor.pets) ch.pets = this.world.petRows(actor);   // MP-05-07: the live pets, not the last written rows   // MP-05-03b: back in the world before its last hotbar was written: the live one
-    this.send(c, 'welcome', { protocol: P.PROTOCOL_VERSION, tick: this.world.tick, tickMs: P.TICK_MS, serverAuthoritative: false, release: { build: this.release.build, protocol: this.release.protocol, rules: this.release.rules, world: this.release.world, commit: this.release.commit }, authoritative: { movement: true, creatures: !!this.world.clockInfo(), combat: this.world.combatOn, items: this.world.combatOn, economy: this.world.economyOn, magic: this.world.magicOn, gathering: this.world.gatherOn, crafting: this.world.craftOn, chests: this.world.chestsOn, pets: this.world.petsOn, stealth: this.world.stealthOn, lore: this.world.loreOn, bard: this.world.bardOn, theft: this.world.theftOn, trade: this.world.tradeOn, pvp: this.world.combatOn, party: true }, clock: this.world.clockInfo(),
+    this.send(c, 'welcome', { protocol: P.PROTOCOL_VERSION, tick: this.world.tick, tickMs: P.TICK_MS, serverAuthoritative: false, release: { build: this.release.build, protocol: this.release.protocol, rules: this.release.rules, world: this.release.world, commit: this.release.commit }, authoritative: { movement: true, creatures: !!this.world.clockInfo(), combat: this.world.combatOn, items: this.world.combatOn, economy: this.world.economyOn, magic: this.world.magicOn, gathering: this.world.gatherOn, crafting: this.world.craftOn, chests: this.world.chestsOn, pets: this.world.petsOn, stealth: this.world.stealthOn, lore: this.world.loreOn, track: this.world.trackOn, locks: this.world.locksOn, bard: this.world.bardOn, theft: this.world.theftOn, trade: this.world.tradeOn, pvp: this.world.combatOn, party: true }, clock: this.world.clockInfo(),
       notice: NOTICE, resumed: resumed || inWorld, character: ch, presence: this.others(c),
       world: { hash: t.hash, W: t.world.W, H: t.world.H, step: MV.STEP, viewRadius: this.world.viewRadius, wades: this.world.wades }, you: this.world.selfPayload(actor), doors: this.world.doorsShut(ch.realmId), tiles: this.world.tilesOf(ch.realmId), fixtures: this.world.fixturesUsed(ch.realmId), gates: this.world.gatesOpen(ch.realmId), fields: this.world.fieldsStanding(ch.realmId) }, reqId, true);
     this.world.sendInventory(characterId);   // after the welcome: the live items (Server Items v1)

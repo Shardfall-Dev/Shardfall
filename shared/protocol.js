@@ -234,6 +234,17 @@
    bard { op: 'play' | 'peace' } or bard { op: 'entice', nid } or bard { op: 'provoke', nid, nid2 } (creatures). The bard hears
    combat { k: 'bard', op, ok, msg, n?, dur?, t?, t2? }; everyone in view sees combat { k: 'song', a, op, ok, t?, t2?, mons?, r? }
    (mons: the creatures calmed). Refusals: combat { k: 'refused', what: 'bard', reason }.
+   Since build vNEXT (UOR-1e, Tracking; no version change; the welcome's authoritative.track says the server does it): track { op:
+   'look', kind: 'animals' | 'monsters' | 'people' } checks Tracking (once in 10 s) and lists the nearest of that kind in range;
+   track { op: 'follow', nid } follows one of the last list; track { op: 'stop' } forgets the trail. The tracker hears combat
+   { k: 'track', ph: 'list', kind, ok, list: [{ nid, name, x, y, d }], msg? }, then once a second { ph: 'trail', nid, name, x, y, d,
+   msg? } while the trail holds, and { ph: 'cold', nid, msg } or { ph: 'stop' } when it ends (docs/server/TRACKING.md). Refusals:
+   combat { k: 'refused', what: 'track', reason }.
+   Since build vNEXT (UOR-1e, lockboxes and keys; no version change; authoritative.locks): lock { op: 'lock' | 'unlock' | 'pick' |
+   'arm' | 'untrap' | 'stop', item } on a tinker's lockbox or a trapped practice box in the backpack (unlock: its key in the pack;
+   pick / untrap: a short wait standing still). The character hears combat { k: 'lock', op, ok, msg, item, ph?, dur?, sprung? }
+   (ph 'begin' with dur, 'stop' when the work ends early; docs/server/LOCKS.md). A crafted lockbox comes with its key (item 'key',
+   props keyId and lbl). Refusals: combat { k: 'refused', what: 'lock', reason }.
    Since build vNEXT (UOR-1a / UOR-1b, bank notes and rune tomes; no version change; docs/design/BANK_NOTES_AND_RUNE_TOMES.md): at a
    bank counter { op: 'note', at, qty } writes a bank note for qty gold (1,000 to 1,000,000) out of the bank into the backpack, and
    counter { op: 'cash', at, item } cashes a note (backpack or bank) into the bank. item { op: 'tomeadd', item, into } puts a marked
@@ -241,6 +252,11 @@
    'tomecharge', item } binds Rune Recall scrolls into it as charges; the page hears combat { k: 'tome', op, msg } and inv. A Rune
    Recall or Rune Gate release may name a tome and its place (cast { op: 'release', rune, entry }); cast { op: 'prep', spell:
    'magery.32', tome, entry } spends one of the tome's charges on Rune Recall to that place (no scroll, reagents, mana or Magery).
+   Since build vNEXT (UOR-7, magic loot breadth; no version change; docs/design/MAGIC_LOOT.md): cast { op: 'prep', spell, wand }
+   uses one charge of a wand in the backpack or of a worn charged ring, bracelet, necklace or piece of clothing (wand: its item
+   id; spell: the spell it holds). The preparation is the spell's own; when it ends the charge is spent (no scroll, reagents, mana
+   or Magery, never a fizzle) and the spell is held at the item's power (charm.p): a worn charm's goes off on its wearer at once,
+   a wand's is released at a target like any other. The page hears combat { k: 'spell', ph: 'prep', charge: true } as for a tome.
    Since build vNEXT (MP-08d, the help menu: page a Game Master, report a player; no version change: older clients ignore the new
    kind): help { op: 'page', cat, text, about? } files a page (cat one of P.HELP_CATS; text up to P.HELP_TEXT_MAX characters; about:
    the id of a character in your realm, for a report); help { op: 'cancel' } withdraws your open page; help { op: 'status' } asks
@@ -274,10 +290,12 @@
   P.CLOSE = { NORMAL: 1000, GOING_AWAY: 1001, POLICY: 1008, TOO_BIG: 1009, TRY_LATER: 1013,
     UNAUTHORIZED: 4001, FORBIDDEN: 4003, TAKEN_OVER: 4004, PROTOCOL: 4005, RATE_LIMIT: 4008, TOO_MANY: 4009, SESSION_ENDED: 4010 };   // TOO_MANY: too many sockets for the account or the address (MP-01-03)
 
-  P.CLIENT = ['hello', 'ping', 'resync', 'move', 'target', 'war', 'resurrect', 'item', 'counter', 'say', 'door', 'gather', 'cast', 'craft', 'chest', 'lever', 'hotbar', 'fixture', 'gate', 'pet', 'hide', 'ignore', 'trade', 'law', 'thief', 'bard', 'lore', 'help', 'party'];
+  P.CLIENT = ['hello', 'ping', 'resync', 'move', 'target', 'war', 'resurrect', 'item', 'counter', 'say', 'door', 'gather', 'cast', 'craft', 'chest', 'lever', 'hotbar', 'fixture', 'gate', 'pet', 'hide', 'ignore', 'trade', 'law', 'thief', 'bard', 'lore', 'track', 'help', 'lock', 'party'];
   P.TRADE_OPS = ['open', 'add', 'remove', 'gold', 'accept', 'unaccept', 'cancel'];   // MP-06-02: secure two-party trade (docs/server/TRADE.md)
   P.BARD_OPS = ['play', 'peace', 'entice', 'provoke'];   // MP-05-08c: Musicianship, Peacemaking (an area), Enticement { nid }, Provocation { nid, nid2 }
   P.PET_OPS = ['tame', 'stop', 'follow', 'stay', 'attack', 'release', 'feed', 'vet', 'lore', 'herd'];   // MP-05-07: taming and pet commands; MP-05-07b: feed, vet, lore, herd
+  P.TRACK_OPS = ['look', 'follow', 'stop']; P.TRACK_KINDS = ['animals', 'monsters', 'people'];   // UOR-1e: Tracking (docs/server/TRACKING.md)
+  P.LOCK_OPS = ['lock', 'unlock', 'pick', 'arm', 'untrap', 'stop'];   // UOR-1e: lockboxes, keys and practice boxes (docs/server/LOCKS.md)
   P.LORE_OPS = ['anatomy', 'evalint', 'forensic', 'spirit', 'beg'];   // MP-05-08d: the knowledge skills on a body (nid), Spirit Speak, Begging from a townsperson (nid)
   P.HIDE_OPS = ['hide', 'stealth', 'stop'];   // MP-05-08a: Hiding (0.7 s standing still), Stealth (quiet steps while hidden), stop a hiding attempt
   P.THIEF_OPS = ['snoop', 'steal', 'stop'];   // MP-05-08b: look into someone's pack, steal from it (an item seen, or one at random), stop a steal under way
@@ -433,6 +451,12 @@
       return null;
     },
     hide: p => !onlyKeys(p, ['op']) || !P.HIDE_OPS.includes(p.op) ? 'op must be one of ' + P.HIDE_OPS.join(', ') : null,   // MP-05-08a
+    track: p => !onlyKeys(p, ['op', 'kind', 'nid']) || !P.TRACK_OPS.includes(p.op) ? 'op must be one of ' + P.TRACK_OPS.join(', ')
+      : p.op === 'look' ? (!P.TRACK_KINDS.includes(p.kind) || has(p, 'nid') ? 'look needs kind: ' + P.TRACK_KINDS.join(', ') : null)
+      : p.op === 'follow' ? (!(Number.isSafeInteger(p.nid) && p.nid > 0) || has(p, 'kind') ? 'follow needs nid, a positive whole number' : null)
+      : has(p, 'kind') || has(p, 'nid') ? 'stop takes nothing' : null,   // UOR-1e
+    lock: p => !onlyKeys(p, ['op', 'item']) || !P.LOCK_OPS.includes(p.op) ? 'op must be one of ' + P.LOCK_OPS.join(', ')
+      : p.op === 'stop' ? (has(p, 'item') ? 'stop takes nothing' : null) : !P.isUuid(p.item) ? 'item must be an item id' : null,   // UOR-1e
     lore: p => !onlyKeys(p, ['op', 'nid']) || !P.LORE_OPS.includes(p.op) ? 'op must be one of ' + P.LORE_OPS.join(', ')
       : has(p, 'nid') && !(Number.isSafeInteger(p.nid) && p.nid > 0) ? 'nid must be a positive whole number' : null,   // MP-05-08d
     thief: p => {   // MP-05-08b
@@ -452,7 +476,8 @@
     gate: p => !onlyKeys(p, ['id']) || !(Number.isSafeInteger(p.id) && p.id > 0) ? 'id must be a gate id' : null,   // MP-05-06b: step through Rune Gate id
     door: p => !onlyKeys(p, ['i', 'open']) || !(Number.isSafeInteger(p.i) && p.i >= 0 && p.i < 100000) ? 'i must be a door index' : typeof p.open !== 'boolean' ? 'open must be true or false' : null,
     cast: p => {
-      if (!onlyKeys(p, ['op', 'spell', 'scroll', 'nid', 'rune', 'x', 'y', 'name', 'form', 'entry', 'tome']) || !P.CAST_OPS.includes(p.op)) return 'op must be one of ' + P.CAST_OPS.join(', ');
+      if (!onlyKeys(p, ['op', 'spell', 'scroll', 'nid', 'rune', 'x', 'y', 'name', 'form', 'entry', 'tome', 'wand']) || !P.CAST_OPS.includes(p.op)) return 'op must be one of ' + P.CAST_OPS.join(', ');
+      if (has(p, 'wand') && !(p.op === 'prep' && typeof p.wand === 'string' && /^[0-9a-f-]{36}$/.test(p.wand) && !has(p, 'scroll') && !has(p, 'tome') && !has(p, 'entry'))) return 'wand (an item id) goes with prep alone';   // UOR-7
       /* UOR-1b, rune tomes: entry (with rune: a tome's item id) names one of its marked places for Rune Recall or Rune Gate; prep with
          tome (an item id) and entry spends one of that tome's charges on Rune Recall to that entry (no scroll, reagents or mana) */
       if (has(p, 'entry') && !(Number.isSafeInteger(p.entry) && p.entry >= 0 && p.entry < 64 && (has(p, 'rune') || has(p, 'tome')))) return 'entry must be a tome entry index, with rune or tome';

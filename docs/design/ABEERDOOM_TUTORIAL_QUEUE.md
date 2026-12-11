@@ -120,3 +120,14 @@ Paths: src/game.js (GQD, gq*, questEvent, guildObjective, abObjective, talk), sr
 Build: a shared versioned quest definition (id FI1), Greta's gold ! with Accept or Leave, journal steps one at a time (mine 3 iron ore at the King's Mine, smelt 1 iron bar at the mine forge, show the bar to Greta), reward one second pickaxe (starter flag) and 20 gold, claim once. Reuse P.quest.guild; no save-format change. Greta also keeps her shop and lessons. Do not touch the court quest.
 Acceptance test: a fresh pure miner (Mining 50 only) mines at the King's Mine, smelts one bar at the mine forge (38% per try, each failure costs 1 ore; verify the retry path), turns in, gets exactly one pickaxe and 20 gold, reloads and the quest stays done; a second claim pays nothing; a character who ignores Greta and walks to court is unaffected. Add the check to tests/abeerdoom-smoke/run.py. Stop when the PR is open and CI is green.
 ```
+
+## Stage 5, batch 2: magic, taming, war mode and the law (no PvP needed)
+
+Four more errands from keepers who already stand in the capital, offline and online (`GQD` MG1, TM1, WM1, LW1 in `src/game.js`):
+
+- **A First Spell** (`MG1`, Magister Vell Arrant, Magery 1.1): reagents for Lesser Mend and Arcane Arrow on Accept, cast any spell; 15 gold. Teaches mana, the spellbook, reagents, prepare/hold/release, Meditation; names Mark Rune and Rune Recall as later circles (no step for them: they need far more Magery).
+- **A Gentle Hand** (`TM1`, Rolf Tanager): tame a hare or a rat (minimum 0, no skill needed); 15 gold. Teaches taming, loyalty and feeding.
+- **Stand and Stand Down** (`WM1`, Sergeant Hale): enter war mode, then return to peace; 10 gold. Teaches Tab / the War button, Q to cycle targets, that peace is the default.
+- **The King's Peace** (`LW1`, Hale): explains blue, grey and red names, murder counts, full loot, Greenhand and renouncing it; step: speak to Brother Cael; 10 gold.
+
+New hooks (small): `questEvent` types `cast` (magic.js `releaseHeld`; `World.castOp`), `tame` (the tame task; `World.tameStep`), `war` (`setWar`; `World.setWar`/`warOn`) and `talk` (`talk(n)`; counter `open`).

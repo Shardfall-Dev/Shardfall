@@ -534,6 +534,7 @@ function applyBlow(A, t, opt) {
   const pre = SF.PROC.pre(p, pw || w, pvp);
   const raw = SF.rawDamage(A.player ? { range: w.dmg, precision: pre.precision, reliable: w.inn && w.inn.reliable, bonus: SF.SK.magicDmg(A.it) + (A.it ? SF.METAL_DMG[SF.matOf(A.it)] || 0 : 0), quality: A.it && A.it.quality, cond: A.it && A.it.cond, maxc: A.it && A.it.maxc, tactics: A.tactics, anatomy: A.anatomy, str: A.str } : { range: A.range, scale: A.scale, precision: pre.precision }, R);
   let v = raw.value;
+  if (A.player && A.it && A.it.magic && A.it.magic.s && t.kind === 'mon') v *= SF.MAGIC_LOOT.slayMul(A.it, ecoP(t.type).f, isBossT(t));   // UOR-7: a slayer weapon against its family
   if (!A.player && a.kind === 'mon') { v = monRaw(a, v); if (a.hexUntil > GT) v *= .88; }   // strength hex/boon and Dampening Hex on the striker
   if (t === P && !opt.ranged && a !== P) { v = meleeWard(a, v); if (v <= 0) { wardSound(t); return { raw, final: 0, warded: true }; } }   // Rebounding Armor
   if (t === P && P.veil && P.veil.until > GT && P.veil.left > 0) { const s = Math.min(P.veil.left, v); P.veil.left -= s; v -= s; if (s) floater(P.x, P.y, 'veil ' + Math.round(s), '#c8b890'); if (v <= 0) { wardSound(t); return { raw, final: 0, warded: true }; } }
@@ -638,7 +639,7 @@ function autoTarget() { if (P.sel && (P.sel.kind === 'mon' && alive(P.sel) || np
    the War button on the HUD and the paperdoll do the same on a phone. */
 function setWar(on, why) {
   on = !!on; if (on && P.ghost) return false; if (!!P.war === on) return true;
-  P.war = on; P.warAt = GT;
+  P.war = on; P.warAt = GT; if (why !== 'quiet') questEvent({ type: 'war', on });   // Stage 5: Stand Easy counts the stance the player chose
   if (on) { const w = wDef(); if (!P.drawn && w.fam !== 'Unarmed') snd('weapon.draw', { key: 'Pdraw', gain: .7 }); P.drawn = true; P.drawing = 0; if (why !== 'quiet') log('War mode.', '#ff9a7a'); }
   else { P.armed = false; P.armConfirm = null; P.calmOn = null; stowWeapon(); if (why !== 'quiet') log('Peace mode.', '#9fd0ff'); }
   return true;
@@ -706,6 +707,7 @@ function killMon(m, src, hx) {
   const cont = SF.newContainer('corpse'); const drill = typeof m.quest === 'string';   // a tutorial's practice creature leaves an empty body: kills that give no credit must not farm loot
   if (drill) { /* no loot, rare drop, map or purse */ } else if (m.pack2) cont.items.push(...m.pack2.items); else for (const k in d.loot) { const q = rnd(d.loot[k][0], d.loot[k][1]); if (q > 0) cont.items.push(lootItem(k, q, 100)); }   // a pack that was snooped or robbed is what the body holds: nothing stolen comes back
   for (const [id, ch] of drill ? [] : d.rare || []) if (R() < ch) cont.items.push(magicLoot(lootItem(id, 1, rnd(60, 100)), d.boss ? 5 : 3, d.boss ? 1 : .35));
+  if (!drill && m.kind === 'mon') { const xi = SF.MAGIC_LOOT.tierDrop(d, R); if (xi) cont.items.push(xi); }   // UOR-7: one more magic item now and then, by the creature's tier
   if (m.sp && m.sp.cem && !drill) cemLoot(cont, m);   // a town cemetery's first loot (src/cemeteries.js)
   if (!drill && (d.boss || d.diff >= 75) && R() < (d.boss ? 1 : .15)) cont.items.push(newTreasureMap(d.boss ? 4 + (R() < .5 ? 1 : 0) : 1 + Math.floor(R() * 3)));   // treasure maps from strong foes
   if (m.purse && !drill) cont.items.push(SF.newItem('gold', m.purse));
@@ -1111,7 +1113,7 @@ function openCorpse(c) {
   if (!lootGuard(c, 2)) return;
   const tok = P.opening = GT + .35; at(.35, () => { if (P.opening !== tok) return; P.opening = 0; if (lootGuard(c, 3, true)) { P.lootOpen = c; openPanel('loot'); sndAt('loot.rummage', c); } });
 }
-function talk(n) { if (lawRefuses(n)) return; if (advTalk(n)) return; if (n.dev) return say(n, n.nav && n.nav.state === 'moving' ? 'On my way to ' + (n.nav.goal.name || 'somewhere') + '.' : 'Just passing through.'); if (!P.ghost && teachesHere(n)) { P.talkTo = n; return openPanel('trainer'); } if (lifeTalk(n)) return; if (annTalk(n)) return; if (n.role === 'assay' || n.role === 'qsmith') { if (P.ghost) return; P.talkTo = n; return openPanel('guild'); } if (n.role === 'quaywarden') { if (P.ghost) return resurrect(); P.talkTo = n; return openPanel('quest'); } if (n.role === 'healer' || n.role === 'guard') { if (P.ghost) return resurrect(); say(n, n.role === 'guard' ? 'Keep the peace inside the Quay.' : 'Rest easy. Bind at the shrine if you travel.'); return; } P.talkTo = n; openPanel(n.role === 'banker' || n.role === 'campbank' ? 'bank' : n.role === 'trainer' ? 'trainer' : 'shop'); }
+function talk(n) { if (lawRefuses(n)) return; if (!P.ghost && n.name) questEvent({ type: 'talk', npc: n.name });   /* Stage 5: a starter errand can send you to speak to someone */ if (advTalk(n)) return; if (n.dev) return say(n, n.nav && n.nav.state === 'moving' ? 'On my way to ' + (n.nav.goal.name || 'somewhere') + '.' : 'Just passing through.'); if (!P.ghost && teachesHere(n)) { P.talkTo = n; return openPanel('trainer'); } if (lifeTalk(n)) return; if (annTalk(n)) return; if (n.role === 'assay' || n.role === 'qsmith') { if (P.ghost) return; P.talkTo = n; return openPanel('guild'); } if (n.role === 'quaywarden') { if (P.ghost) return resurrect(); P.talkTo = n; return openPanel('quest'); } if (n.role === 'healer' || n.role === 'guard') { if (P.ghost) return resurrect(); say(n, n.role === 'guard' ? 'Keep the peace inside the Quay.' : 'Rest easy. Bind at the shrine if you travel.'); return; } P.talkTo = n; openPanel(n.role === 'banker' || n.role === 'campbank' ? 'bank' : n.role === 'trainer' ? 'trainer' : 'shop'); }
 
 /* ---------- world population ---------- */
 function populate() {
@@ -1960,7 +1962,7 @@ const TASKS = {
     log(found ? `You uncover ${found} hidden thing${found > 1 ? 's' : ''}.` : ok ? 'You can see nothing hidden there.' : 'You fail to see anything hidden.', found ? '#ffe08a' : undefined); FX.push({ k: 'ring', x: P.x, y: P.y, c: '#ffe08a', t0: GT, dur: .8, r }); },
   tame: t => { const m = t.m, d = MON[m.type], min = tameMin(m.type); if (!alive(m) || dist(m, P) > SF.TAME.range + .5) return log('You are too far away to continue taming.');
     if (m.target === P && m.state === 'chase') return log('The animal is too angry to continue taming.', '#ffb070');
-    if (skillCheck('animaltaming', ...SKD.tameWindow(min))) { m.kind = 'pet'; if (m.sp) { m.sp.n--; if (m.sp.camp) m.sp.camp.removed(); m.sp = null; } if (m.sortie) ecoSortieEnd(m); m.leader = null; m.order = 'follow'; m.slots = 1; m.loyal = SKD.LOYALTY.max; m.fedAt = GT; m.name = 'your ' + d.n; m.state = ''; m.target = null; m.hidden = false; m.lured = null; for (const e of ents) if (e.target === m) { e.target = null; e.state = 'return'; } P.sel = m; simAdopt(m); log(`It seems to accept you as master.`, '#7ee08a'); }
+    if (skillCheck('animaltaming', ...SKD.tameWindow(min))) { m.kind = 'pet'; if (m.sp) { m.sp.n--; if (m.sp.camp) m.sp.camp.removed(); m.sp = null; } if (m.sortie) ecoSortieEnd(m); m.leader = null; m.order = 'follow'; m.slots = 1; m.loyal = SKD.LOYALTY.max; m.fedAt = GT; m.name = 'your ' + d.n; m.state = ''; m.target = null; m.hidden = false; m.lured = null; for (const e of ents) if (e.target === m) { e.target = null; e.state = 'return'; } P.sel = m; simAdopt(m); log(`It seems to accept you as master.`, '#7ee08a'); questEvent({ type: 'tame', mon: m.type }); }
     else { log('You fail to tame the creature.'); if (R() < d.bite) { m.target = P; m.state = 'chase'; log('You seem to anger the beast!', '#ff8a6a'); } } },
   vet: t => { const p = t.p;   // B02-012: the patient must still be a living pet of yours when the treatment lands (bandage returned, no roll)
     if (p.gone || p.dead || p.kind !== 'pet' || !(p.hp > 0)) { give('bandage', 1); return log(p.gone || p.dead || !(p.hp > 0) ? 'Your patient is beyond help.' : 'That creature is no longer your pet.', '#ffb070'); }
@@ -2013,13 +2015,13 @@ const TASKS = {
       else { if (R() < .3) { SF.removeQty(P.pack, 'lockpick', 1); log('You broke the lockpick.'); } else log('You are unable to pick the lock.'); } return; }
     const b = t.box; if (P.ghost || !b || !findU(P.pack, b.uid) || !b.locked) return;   // SF-QA-013: a stale completion does nothing
     if (!SF.count(P.pack, 'lockpick')) return log('You no longer have a lockpick.', '#ffb070');
-    if (skillCheck('lockpicking', ...SKD.lockWindow(b.lockLvl || 20))) { b.locked = false; b.picked = { by: P.name, at: GT }; P.pack.ver++; log('The lock quickly yields to your skill.', '#ffe08a'); snd('door.unlock', { key: 'P' }); }
-    else { if (R() < .3) { SF.removeQty(P.pack, 'lockpick', 1); log('You broke the lockpick.'); } else log('You are unable to pick the lock.'); } },
+    if (skillCheck('lockpicking', ...SKD.lockWindow(SF_LOCKS.level(b)))) { SF_LOCKS.picked(b, P.name, GT); P.pack.ver++; log(SF_LOCKS.LINES.yield, '#ffe08a'); snd('door.unlock', { key: 'P' }); }
+    else { if (SF_LOCKS.breaks(R())) { SF.removeQty(P.pack, 'lockpick', 1); log(SF_LOCKS.LINES.broke); } else log(SF_LOCKS.LINES.fail); } },
   appraise: t => { const it = t.item, d = SF.ITEMS[it.id], p = d.fam ? Math.max(1, SF.EQ.value(it)) : (SF.PRICES[it.id] || 1); const ok = skillCheck('itemidentification', 0, 100);
     if (!ok) return log('You are not certain…', '#a8a8a8'); const err = (1 - sv('itemidentification') / 100) * .5;
     if (it.unid) { delete it.unid; P.pack.ver++; }
     const lo = Math.max(1, Math.round(p * .4 * (1 - err))), hi = Math.round(p * 1.2 * (1 + err));
-    log(`${SF.itemName(it)}${it.quality === 'exceptional' ? ' (exceptional)' : ''}${it.magic ? ' — ' + magicName(it) : ''}: ${it.maker ? 'made by ' + it.maker + ', ' : ''}${it.poison ? 'tainted with poison, ' : ''}worth about ${lo}–${hi} gold${d.trade ? '' : ', cannot be traded'}${d.trade && (d.fam || (d.wpn && d.cat === 'weapon' && d.prim)) ? ` (a merchant pays about ${SF.sellPrice(it)} gold for it)` : ''}.`, '#e8d8b0'); },
+    log(`${SF.itemName(it)}${it.quality === 'exceptional' ? ' (exceptional)' : ''}${it.magic || it.charm ? ' — ' + magicName(it) : ''}: ${it.maker ? 'made by ' + it.maker + ', ' : ''}${it.poison ? 'tainted with poison, ' : ''}worth about ${lo}–${hi} gold${d.trade ? '' : ', cannot be traded'}${d.trade && (d.fam || (d.wpn && d.cat === 'weapon' && d.prim)) ? ` (a merchant pays about ${SF.sellPrice(it)} gold for it)` : ''}.`, '#e8d8b0'); },
   repair: t => { const it = t.item, k = SF.repairSkill(it.id);
     // SF-QA-029: the same item still has to be in the pack or worn, the station still in reach and the kit still held, before any kit is used or skill rolled
     const f = SF.EQ.find(P, it.uid); if (P.ghost || !f || f.item !== it) return log('That item is gone; nothing is repaired.', '#ffb070');
@@ -2028,14 +2030,14 @@ const TASKS = {
     const rp = SF.repairPlan(it); if (!rp.ok) return log(cap1(rp.reason), '#ffb070'); if (!SF.removeQty(P.pack, 'repairkit', 1)) return log('You need a repair kit.');
     const rd = SF.SK.repairDiff(it.cond === undefined ? 100 : it.cond, it.maxc || 100);   // a badly worn piece is harder to mend (−25 … 100)
     if (skillCheck(k, rd - 25, rd + 25)) { const r = SF.EQ.repairItem(P, { uid: it.uid, skill: sv(k), rng: R }); log(r.ok ? `Repaired to ${r.maxc}/${r.maxc}.` + (r.lost ? ` The maximum drops by ${r.lost}.` : ' The maximum holds.') : r.reason, r.ok ? '#7ee08a' : '#ffb070'); } else log('The repair fails and the kit is used up.', '#ffb070'); renderPanel(); } };
-const magicName = it => it.magic ? ({ dmg: ['', 'ruin', 'might', 'force', 'power', 'vanquishing'], acc: ['', 'accurate', 'surpassingly accurate', 'eminently accurate', 'exceedingly accurate', 'supremely accurate'], def: ['', 'defense', 'guarding', 'hardening', 'fortification', 'invulnerability'] }[it.magic.k] || [])[it.magic.l] || 'magic' : '';
+const magicName = it => SF.MAGIC_LOOT.describe(it);   // UOR-7: Shardfall's own tier names (src/equipment.js SF.MAGIC_LOOT.NAMES)
 /* chest traps (dungeon chests of the second and third tier): a poison needle or an explosion when the lid opens untouched */
 function springChestTrap(c) { const p = c.trap; c.trap = 0; c.trapSeen = false; snd('trap.spring', { key: 'P' }); if (R() < .5) { damagePlayer(Math.round(p / 4), null, 'phys', { quiet: 1 }); log('The chest explodes in your face!', '#ff8a6a'); FX.push({ k: 'boom', x: c.x + .5, y: c.y + .5, r: .8, t0: GT, dur: .5 }); } else { applyPoison(P, p >= 70 ? 3 : 2); log('A poison needle pricks your finger!', '#7be07b'); } }
 function springBox(b) { snd('trap.spring', { key: 'P' }); damagePlayer(Math.max(2, Math.round((b.power || 20) / 10)), null, 'phys', { quiet: 1 }); log('The practice box snaps shut on your fingers!', '#ff8a6a'); }
 /* ================= the ten skills Shardfall lacked (Phase D): Arms Lore, Begging, Camping, Cartography, Forensic Evaluation,
    Herding, Inscription, Snooping, Spirit Speak, Taste Identification; plus magic loot for Item Identification ================= */
 /* magic loot: some rare drops and the best chest finds carry a hidden property (SK.rollMagic); Item Identification names it */
-function magicLoot(it, lvlMax, chance) { if (!it || R() >= chance) return it; const m = SKD.rollMagic(it.id, lvlMax, R); if (m) { it.magic = m; it.unid = true; } return it; }
+function magicLoot(it, lvlMax, chance) { if (!it || R() >= chance) return it; SF.MAGIC_LOOT.enchant(it, lvlMax, R); return it; }   // UOR-7: properties, durability, slayers, charges
 /* a treasure map points at open, walkable wilderness away from towns (deterministic from the map's own seed) */
 function newTreasureMap(lvl) {
   const it = SF.newItem('tmap', 1, { level: lvl, seed: Math.floor(R() * 1e9) }); const rng = mulberry(it.seed);
@@ -2135,6 +2137,7 @@ function treasureUp(it) {
   log('You dig up a treasure chest! Its guardians rise to defend it.', '#ffe08a'); sndAt('gather.mine', { x: x + .5, y: y + .5 });
 }
 function treasureLoot(c) { const cont = chestLoot(c.tier), g = SKD.TMAP_GOLD[c.treasure]; cont.items.push(SF.newItem('gold', rnd(g[0], g[1]))); for (let i = 0; i < c.treasure; i++) { const id = pick(['kryss', 'battleaxe', 'spear', 'mace', 'waraxe', 'chain_tunic', 'plate_arms', 'kite_shield', 'closed_helm'].concat(SF.WEAPON_NEW)); const it = lootItem(id, 1, rnd(70, 100)); magicLoot(it, c.treasure, .8); cont.items.push(it); }
+  { const xi = SF.MAGIC_LOOT.treasureExtra(c.treasure, R); if (xi) cont.items.push(xi); }   // UOR-7
   if (R() < .3) cont.items.push(newTreasureMap(Math.min(5, c.treasure + 1))); return cont; }
 /* ---- Forensic Evaluation ---- */
 function forensicUse() {
@@ -2190,6 +2193,7 @@ function chestLoot(tier) { const c = SF.newContainer('chest'); const add = (id, 
   if (tier === 0) { add('gold', 15, 40); add('bandage', 2, 5); add(pick(Object.values(SF.REAGENT)), 2, 5); }
   if (tier === 1) { add('gold', 40, 90); add('draught', 0, 1); add('ironbar', 1, 2); add('lockpick', 1, 3); add(pick(Object.values(SF.REAGENT)), 3, 6); }
   if (tier === 2) { add('gold', 100, 200); add('bellshard', 1, 2); add('draught', 1, 2); if (R() < .35) add(pick(['chain_tunic', 'glaive', 'crossbow', 'studded_tunic', 'kryss', 'battleaxe', 'spear', 'norse_helm', 'kite_shield', 'ringmail_leggings']), 1, 1); for (const it of c.items) magicLoot(it, 3, .5); if (R() < .2) c.items.push(newTreasureMap(1 + Math.floor(R() * 2))); }
+  if (tier >= 1) { const xi = SF.MAGIC_LOOT.chestExtra(tier, R); if (xi) c.items.push(xi); }   // UOR-7: now and then a wand, a charged ring or a magic piece
   return c; }
 /* v0.61.3: dug treasure chests through a reload. Each chest still in the world is kept by its tile: level, tier, the ground under it,
    its trap and whether the trap was found. An opened chest's contents (their real uids) and relock time travel in the save's
@@ -3307,7 +3311,8 @@ function itemSkill(k, u, worn) {
   const it = findU(P.pack, u) || (worn ? Object.values(P.equip).find(x => x && x.uid === u) : null); if (!it) return; closePanel();
   if (k === 'picklock') return lockUse(it);
   if (k === 'untrap') return untrapUse(it);
-  if (k === 'lockup') { it.locked = true; it.lockLvl = it.lockLvl || 20; P.pack.ver++; snd('door.unlock', { key: 'P', gain: .5 }); return log(`You lock the box (lock ${it.lockLvl}).`); }
+  if (k === 'lockup') { const no = SF_LOCKS.lockRefusal(it, P.pack.items); if (no) return log(no, '#ffb070'); SF_LOCKS.lock(it); P.pack.ver++; snd('door.unlock', { key: 'P', gain: .5 }); return log(SF_LOCKS.LINES.locked(SF_LOCKS.level(it))); }
+  if (k === 'unlock') { const no = SF_LOCKS.unlockRefusal(it, P.pack.items); if (no) return log(no, '#ffb070'); SF_LOCKS.unlock(it); P.pack.ver++; snd('door.unlock', { key: 'P', gain: .5 }); return log(SF_LOCKS.LINES.unlocked, '#ffe08a'); }
   if (k === 'arm') { it.armed = true; it.power = it.power || 20; P.pack.ver++; return log(`You arm the box's trap (power ${it.power}).`); }
   if (ITEM_SKILL[k]) return ITEM_SKILL[k](it);
 }
@@ -3322,7 +3327,7 @@ function bagActions(it) {
   if (SF.WEARABLE(it.id) && (it.cond !== undefined && it.cond < (it.maxc || 100))) a += btn('repair', 'Repair', { u: it.uid });
   a += magicItemActions(it);
   a += btn('appraise', 'Identify', { u: it.uid });
-  if (it.id === 'lockbox') a += it.locked ? btn('skitem', 'Pick lock', { k: 'picklock', u: it.uid }) : btn('skitem', 'Lock', { k: 'lockup', u: it.uid });
+  if (it.id === 'lockbox') a += it.locked ? (SF_LOCKS.keyIn(P.pack.items, it) ? btn('skitem', 'Unlock', { k: 'unlock', u: it.uid }) : '') + btn('skitem', 'Pick lock', { k: 'picklock', u: it.uid }) : btn('skitem', 'Lock', { k: 'lockup', u: it.uid });   // a key that fits opens it (shared/locks.js)
   if (it.id === 'trapbox') a += it.armed ? btn('skitem', 'Remove trap', { k: 'untrap', u: it.uid }) : btn('skitem', 'Arm', { k: 'arm', u: it.uid });
   if (d.poisonLvl) a += btn('abil', 'Poison…', { id: 'poison' });
   if (SF.weaponOf(it) || (d.slot && d.slot !== 'weapon' && d.cat !== 'jewelry')) a += btn('skitem', 'Arms Lore', { k: 'armslore', u: it.uid });
@@ -3681,12 +3686,14 @@ TASKS.survey = t => {
 /* ---------- guild quests (§8): a sibling dictionary beside quest.beacon ---------- */
 const GUILDS = [
   { k: 'abmine', n: 'The King’s Mine', npc: 'miner', town: 'abeerdoom', who: 'Greta Delve, mine foreman', where: 'at the King’s Mine', buys: 'Teaches mining. Her miners work the mountain face by the mine mouth and smelt at the mine forge.', q: ['FI1'] },
-  { k: 'abbarracks', n: 'The Royal Barracks', npc: 'trainer', town: 'abeerdoom', who: 'Sergeant-at-arms Roderic Hale', where: 'in the Royal Barracks, in the castle courtyard', buys: 'Teaches the weapon skills. Drills recruits for the watch in the yard by the barracks.', q: ['BW1', 'CG1'] },
+  { k: 'abbarracks', n: 'The Royal Barracks', npc: 'trainer', town: 'abeerdoom', who: 'Sergeant-at-arms Roderic Hale', where: 'in the Royal Barracks, in the castle courtyard', buys: 'Teaches the weapon skills. Drills recruits for the watch in the yard by the barracks.', q: ['BW1', 'CG1', 'WM1', 'LW1'] },
   { k: 'abforgeyard', n: 'The Mine Forge', npc: 'smith', town: 'abeerdoom', who: 'Tobias Ironhand, mine-forge smith', where: 'at the mine forge, west of the King’s Mine mouth', buys: 'Teaches smithing. Forges blades for Hammer & Mail.', q: ['ED1'] },
   { k: 'abbank', n: 'The West Bank', npc: 'banker', town: 'abeerdoom', who: 'Aldous Penwright, West Bank banker', where: 'at the West Bank, on the Exchange', buys: 'Keeps your gold and goods safe, at every bank in Anniabreen.', q: ['BK1'] },
   { k: 'abprov', n: 'Brightwater Provisions', npc: 'provisioner', town: 'abeerdoom', who: 'Hal Brightwater, provisioner', where: 'at Brightwater Provisions, by the Exchange', buys: 'Sells tools and supplies, and buys what you carry in.', q: ['FP1'] },
   { k: 'abwhite', n: 'House of the White Hand', npc: 'healer', town: 'abeerdoom', who: 'Brother Cael, healer', where: 'at the House of the White Hand', buys: 'Teaches healing and tends the hurt.', q: ['BD1'] },
   { k: 'abmercy', n: 'Mercy House', npc: 'healer', town: 'abeerdoom', who: 'Sister Ilse, healer', where: 'at Mercy House', buys: 'Teaches healing, and speaks for the dead.', q: ['LS1'] },
+  { k: 'abspire', n: 'The Azure Spire', npc: 'mage', town: 'abeerdoom', who: 'Magister Vell Arrant, mage', where: 'at the Azure Spire', buys: 'Teaches Magery, Evaluating Intelligence and Meditation.', q: ['MG1'] },
+  { k: 'abmews', n: 'The King’s Mews', npc: 'stable', town: 'abeerdoom', who: 'Rolf Tanager, stablemaster', where: 'at the King’s Mews', buys: 'Teaches taming, lore, veterinary and herding.', q: ['TM1'] },
   { k: 'mining', n: 'Mining', npc: 'assay', who: 'Dena, assaymaster', buys: 'Buys named ore and ingots, and pays for prospecting.', q: ['M1'] },
   { k: 'smithing', n: 'Blacksmithing', npc: 'qsmith', who: 'Mara, quay smith', buys: 'Buys fittings and arms, and orders repairs.', q: ['S1'] },
   { k: 'woodworking', n: 'Woodworking', who: 'Elin, timber scaler', buys: 'Buys boards, handles and seasoned stock.', later: true },
@@ -3773,6 +3780,36 @@ const GQD = {
     steps: [
       { t: 'Buy a lesson from any teacher (open Learn, pick a skill, choose how many points)', short: 'Buy a lesson from a teacher', need: 1, ev: e => e.type === 'trade' && e.op === 'train' ? 1 : 0, at: () => gqNpc(GQD.LS1) }],
     reward: { gold: 10 }, done: '“Good. Practise what you were taught. And remember the way back if the dead take you: the nearest healer will restore you.”',
+    next: 'More starter errands open in a later build.' },
+  /* Starter lessons, batch 2 (Stage 5): magic, taming, the war stance and the law. Steps count questEvent 'cast', 'tame', 'war' and 'talk' (server/src/world/quests.ts too). */
+  MG1: { id: 'MG1', guild: 'abspire', npc: 'mage', town: 'abeerdoom', giver: 'Magister Vell Arrant', skill: 'magery', min: 1.1, under: 'Buy a lesson from a teacher first (Learn, then Magery).', n: 'A First Spell',
+    say: '“A spell wants three things: mana, a page in your spellbook, and one of each reagent it names. Cast it and the reagents are spent; a spell that is cut short gives them back, but not all the mana. You prepare it, hold it for about half a minute, and release it at a target; blows do not spoil it, but moving does. Here are reagents for Lesser Mend and Arcane Arrow, the two spells in a mage’s first book. Open your spellbook, choose one and cast it. Nim Halloway sells reagents on the square, and meditation brings the mana back.”',
+    grant: [{ id: 'garlic', qty: 2, ifNone: true }, { id: 'ginseng', qty: 2, ifNone: true }, { id: 'spider_silk', qty: 2, ifNone: true }, { id: 'black_pearl', qty: 2, ifNone: true }, { id: 'nightshade', qty: 2, ifNone: true }],
+    steps: [
+      { t: 'Cast any spell from your spellbook (prepare it, then tap a target; Lesser Mend works on yourself)', short: 'Cast a spell', need: 1, ev: e => e.type === 'cast' ? 1 : 0, at: () => gqNpc(GQD.MG1) }],
+    reward: { gold: 15 }, done: '“There is the first of many. Keep reagents in your pack, and read scrolls to learn the spells your book lacks. Later circles bring the Mark Rune and Rune Recall that carry you home.”',
+    next: 'Rolf Tanager at the King’s Mews teaches taming (A Gentle Hand).' },
+  TM1: { id: 'TM1', guild: 'abmews', npc: 'stable', town: 'abeerdoom', giver: 'Rolf Tanager', skill: 'animaltaming', min: 0, plain: true, n: 'A Gentle Hand',
+    say: '“A beast will follow one who has won it. Start small: a hare, or a rat, which need no skill at all. Stand still beside it, say nothing foolish and let the taming run its few seconds; a wild creature that bites may turn on you if you fail. A tamed beast keeps its own hunger and loyalty: feed it, or it drifts back to the wild. You may keep a few. The fields outside the city gates are full of hares.”',
+    grant: [],
+    steps: [
+      { t: 'Tame a hare or a rat (use Taming on it and stand still beside it until it accepts you)', short: 'Tame a hare or rat', need: 1, ev: e => e.type === 'tame' && (e.mon === 'hare' || e.mon === 'rat') ? 1 : 0, at: () => gqNpc(GQD.TM1) }],
+    reward: { gold: 15 }, done: '“It follows you. Good. Larger beasts need more skill, and more patience. Ask me about lore, if you wish to know what a creature eats.”',
+    next: 'More starter errands open in a later build.' },
+  WM1: { id: 'WM1', guild: 'abbarracks', npc: 'trainer', town: 'abeerdoom', giver: 'Sergeant-at-arms Roderic Hale', skill: 'swordsmanship', min: 0, plain: true, n: 'Stand and Stand Down',
+    say: '“A weapon is drawn only in war mode. Peace is the default; nobody swings in peace, so you cannot start a brawl by accident. Press Tab (the War button on a phone) to go to war, pick a target, and Q cycles between targets. A soldier who cannot stand down is a danger to his own side: go to war now, then back to peace.”',
+    grant: [],
+    steps: [
+      { t: () => `Enter war mode (${tutWarKey()})`, short: 'Enter war mode', need: 1, ev: e => e.type === 'war' && e.on ? 1 : 0, at: () => gqNpc(GQD.WM1) },
+      { t: () => `Stand down to peace mode again (${tutWarKey()})`, short: 'Return to peace', need: 1, ev: e => e.type === 'war' && !e.on ? 1 : 0, at: () => gqNpc(GQD.WM1) }],
+    reward: { gold: 10 }, done: '“Good. Peace is where you rest and trade; war is where you fight. Never forget which you are in.”',
+    next: 'The Sergeant also teaches the King’s law (The King’s Peace).' },
+  LW1: { id: 'LW1', guild: 'abbarracks', npc: 'trainer', town: 'abeerdoom', giver: 'Sergeant-at-arms Roderic Hale', skill: 'swordsmanship', min: 0, plain: true, n: 'The King’s Peace',
+    say: '“Hear the law. A name in blue is an honest person. Strike an honest person unprovoked and you turn grey for a time, and the guards will cut you down in town. Kill one and you earn a count of murder; five counts and your name goes red, and you are hunted. Defend yourself and you stay clean. Full loot is the rule of this land: what you carry, a killer may take. New arrivals have it easier: your first five hours of play you are a Greenhand, with a green name; beasts hold back unless you strike them, you keep your belongings if you die, and no one may harm you or be harmed by you. Say you renounce it twice if you want it gone. Now go and tell Brother Cael at the House of the White Hand that I sent you. The healers raise the dead, and he will tell you what it costs.”',
+    grant: [],
+    steps: [
+      { t: 'Speak to Brother Cael at the House of the White Hand', short: 'Visit Brother Cael', need: 1, ev: e => e.type === 'talk' && e.npc.startsWith('Brother Cael') ? 1 : 0, at: () => gqNpc(GQD.BD1) }],
+    reward: { gold: 10 }, done: '“Then you know the law, and where the dead are raised. Walk lawfully, and the watch is your friend.”',
     next: 'More starter errands open in a later build.' } };
 /* Stage 2 helpers: the melee weapon families Hale drills, the war-mode key, day and night, the dagger chance, and where the work is */
 const TUT_MELEE = ['swordsmanship', 'macefighting', 'fencing'];
@@ -3907,6 +3944,10 @@ function npcTip(id) {
   if (id === 'BK1') return gqStep(id) === 0 ? '“Open the bank here and press Deposit all gold.”' : '“Press Withdraw beside anything in your bank box.”';
   if (id === 'FP1') return gqStep(id) === 0 ? '“Talk to Hal and open the Buy tab.”' : '“Open the Sell tab; sell back what you bought. Not starter gear.”';
   if (id === 'BD1') return SF.count(P.pack, 'bandage') ? '“Use a bandage from your pack. You must be hurt to be bound.”' : '“Out of bandages? Hal Brightwater sells them.”';
+  if (id === 'MG1') return '“Open your spellbook, tap a spell, then tap a target (yourself for Lesser Mend). You need the reagents and the mana.”';
+  if (id === 'TM1') return '“Hares and rats need no skill. Use Taming, stand still beside it.”';
+  if (id === 'WM1') return gqStep(id) === 0 ? `“Go to war: ${tutWarKey()}.”` : '“Now back to peace.”';
+  if (id === 'LW1') return '“The House of the White Hand: Brother Cael.”';
   if (id === 'LS1') return '“Open the teacher’s Learn list, choose how many points, and pay.”';
   if (id === 'M1') return findTool('pickaxe') ? 'The marked faces are just west of here.' : 'No pick? Use mine at the marked faces just west of here.';
   if (id === 'S1') { const i = gqStep(id); return i === 0 ? '“Harl sells bars for 16 gold, or Dena will show you the quarry.”' : i === 1 ? '“Stand between the forge and my anvil. Mind your bar — a bad strike wastes it.”' : '“Four, and the rest are yours.”'; }
@@ -4025,7 +4066,7 @@ function finishCraft(t) {
   craftSound(r, res.success);
   skillUse(r.skill, p.chance, res.success, null, SF.SK.CRAFT_WINDOW(p.diff));   // every attempt teaches while the recipe is still a challenge
   if (tool.it && spendTool(tool.it)) log('Your ' + SF.ITEMS[r.tool].n.toLowerCase() + ' wear out and break.', '#ff6a5a');
-  if (res.success) { const it = res.items[0]; b.made++; if (it.id === 'lockbox') Object.assign(it, { lockLvl: Math.max(1, Math.round(sv('tinkering'))), locked: true }); if (it.id === 'trapbox') Object.assign(it, { power: Math.max(1, Math.round(sv('tinkering'))), armed: true });   // a tinker's box is as hard as its maker was skilled
+  if (res.success) { const it = res.items[0]; b.made++; if (it.id === 'lockbox') SF.addItem(P.pack, SF.newItem(SF_LOCKS.KEY, 1, SF_LOCKS.fit(it, sv('tinkering'), R, 'lockbox')), null);   // its own key comes with it (shared/locks.js) if (it.id === 'trapbox') Object.assign(it, { power: Math.max(1, Math.round(sv('tinkering'))), armed: true });   // a tinker's box is as hard as its maker was skilled
     log(`You make ${it.qty > 1 ? it.qty + ' × ' : ''}${SF.itemName(it).toLowerCase()}${res.exceptional ? ' — exceptional work!' : ''}.`, res.exceptional ? '#ffe08a' : '#e8e2d2');
     questEvent({ type: recipeCat(r) === 'Smelt' ? 'smelt' : 'make', rid: r.id, out: r.out, mat: SF.matOf(it), qty: it.qty, exceptional: res.exceptional, uid: it.uid, stn: stn.st.k, town: stn.st.town || null });
     simEmit('ItemCrafted', { actor: aidOf(P), recipe: r.id, item: it.id, qty: it.qty, uid: it.uid, exceptional: !!res.exceptional }); }

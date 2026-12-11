@@ -49,10 +49,10 @@ const q = (a: Actor, id: string) => a.ch.quests[id];
 const ask = (w: World, a: Actor, k: any, quest: string, act: string) => w.counter(a.characterId, { op: 'quest', at: k.nid, quest, act });
 
 test('the build’s quests are all known here: every step has its rule, every giver keeps a post, the places are in the world', () => {
-  assert.deepEqual(B.D.quests.map(d => d.id), ['BD1', 'BK1', 'BW1', 'CG1', 'ED1', 'FI1', 'FP1', 'LS1', 'M1', 'S1']);
+  assert.deepEqual(B.D.quests.map(d => d.id), ['BD1', 'BK1', 'BW1', 'CG1', 'ED1', 'FI1', 'FP1', 'LS1', 'LW1', 'M1', 'MG1', 'S1', 'TM1', 'WM1']);
   assert.deepEqual(unknownSteps(B), [], 'a step the server does not know');
   for (const d of B.D.quests) assert.ok(ECO.posts.some(p => p.role === d.npc && p.town === d.town && (!d.giver || p.name.startsWith(d.giver))), d.id + ': its giver keeps a post online');
-  assert.deepEqual(questsAt(B, ECO.posts.find(p => p.name.startsWith('Sergeant-at-arms Roderic Hale'))!), ['BW1', 'CG1']);
+  assert.deepEqual(questsAt(B, ECO.posts.find(p => p.name.startsWith('Sergeant-at-arms Roderic Hale'))!), ['BW1', 'CG1', 'LW1', 'WM1']);
   assert.deepEqual(questsAt(B, ECO.posts.find(p => p.name.startsWith('Ranger-captain Hale'))!), [], 'the ranger-captain is another Hale');
   assert.ok(inMine(B, 591, 845) || inMine(B, 592, 816), 'the King\'s Mine'); assert.equal(inMine(B, 100, 100), false);
   assert.ok(isAnvil(B, 567, 853)); assert.equal(isAnvil(B, 28, 1430), false, 'a Quay anvil is not Abeerdoom\'s');
@@ -288,4 +288,24 @@ test('the starter lessons: the bank, the counter, the bandage and a paid lesson 
     assert.deepEqual(questEvent(SF, B, a.ch, { type: 'trade', op: 'buy' }), [], 'a purchase is not a lesson');
     questEvent(SF, B, a.ch, { type: 'trade', op: 'train', skill: 'healing' }); assert.equal(ask(w, a, k, 'LS1', 'claim'), null); assert.equal(q(a, 'LS1').s, 'done'); }
   assert.ok(out.length > 0);
+});
+
+test('starter lessons, batch 2: a spell cast, a hare tamed, war then peace, and a word with Brother Cael', () => {
+  const { w } = world();
+  { const { a, k } = beside(w, 'Wren5', 'Magister Vell Arrant'); a.ch.skills.magery = { v: 120 }; a.ch.pack.items.length = 0;
+    assert.equal(ask(w, a, k, 'MG1', 'accept'), null); assert.ok(SF.count(a.ch.pack, 'garlic') >= 1, 'reagents for the first book');
+    assert.deepEqual(questEvent(SF, B, a.ch, { type: 'tame', mon: 'hare' }), [], 'a tamed hare is not a spell');
+    questEvent(SF, B, a.ch, { type: 'cast', spell: 'magery.04' }); assert.equal(ask(w, a, k, 'MG1', 'claim'), null); assert.equal(q(a, 'MG1').s, 'done'); }
+  { const { a, k } = beside(w, 'Wren6', 'Rolf Tanager');
+    assert.equal(ask(w, a, k, 'TM1', 'accept'), null);
+    assert.deepEqual(questEvent(SF, B, a.ch, { type: 'tame', mon: 'bear' }), [], 'only a hare or a rat');
+    questEvent(SF, B, a.ch, { type: 'tame', mon: 'hare' }); assert.equal(ask(w, a, k, 'TM1', 'claim'), null); assert.equal(q(a, 'TM1').s, 'done'); }
+  { const { a, k } = beside(w, 'Wren7', 'Sergeant-at-arms Roderic Hale');
+    assert.equal(ask(w, a, k, 'WM1', 'accept'), null); assert.equal(ask(w, a, k, 'LW1', 'accept'), null);
+    assert.equal(w.setWar('Wren7', true), null); assert.equal(q(a, 'WM1').p[0], 1); assert.match(ask(w, a, k, 'WM1', 'claim')!, /not finished/);
+    assert.equal(w.setWar('Wren7', false), null); assert.equal(ask(w, a, k, 'WM1', 'claim'), null); assert.equal(q(a, 'WM1').s, 'done');
+    assert.match(ask(w, a, k, 'LW1', 'claim')!, /not finished/);
+    const ck = keeper(w, 'Brother Cael')!; a.s.x = ck.s.x; a.s.y = ck.s.y + 1.2; assert.equal(w.counter('Wren7', { op: 'open', at: ck.nid }), null);
+    a.s.x = k.s.x; a.s.y = k.s.y + 1.2;
+    assert.equal(ask(w, a, k, 'LW1', 'claim'), null); assert.equal(q(a, 'LW1').s, 'done'); }
 });

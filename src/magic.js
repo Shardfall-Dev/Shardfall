@@ -34,6 +34,7 @@ function castSlot(id, opt) {
   if (P.prep) return log('You are already preparing a spell.');
   if (GT < (P.spellReadyAt || 0)) return log('Your hands are still recovering.');
   if (opt && opt.charge) return chargeCast(sp, opt.charge);   // UOR-1b: Rune Recall on a rune tome's charge
+  if (opt && opt.wand) return wandCast(sp, +opt.wand);   // UOR-7: a wand's or a worn charm's charge
   const M = mval(); let scroll = !!(opt && opt.scroll);
   if (!sp.legacy) {
     if (!scroll && !knownSpells().has(id)) { if (!SF.count(P.pack, 'spellbook')) return log('You need your spellbook to cast ' + sp.n + '.', '#ffb070'); return log(sp.n + ' is not in your spellbook' + (SF.count(P.pack, sp.scroll) ? ' — read the scroll from your pack, or learn it.' : '.'), '#ffb070'); }
@@ -63,6 +64,28 @@ function chargeCast(sp, c) {
   if (delay) log('You stow your weapon.');
   say(P, sp.chant); FX.push({ k: 'msign', e: P, id: sp.id, t0: GT, dur: delay + sp.prep + .2 });
 }
+/* UOR-7 (src/equipment.js SF.MAGIC_LOOT): a wand from the pack or a worn ring, bracelet, necklace or piece of clothing casts its spell
+   on one charge: the spell's own preparation (moving or a blow breaks it at no cost), no scroll, reagents, mana or Magery, never a
+   fizzle; the charge is spent when the preparation ends. The spell then works at the item's power: a worn charm's goes off on its
+   wearer at once, a wand's (and Blink Step's) is held and aimed like any prepared spell. */
+function wandCast(sp, u) {
+  const ML = SF.MAGIC_LOOT, it = ML.find(P, u), c = ML.charmOf(it), why = ML.useRefusal(P, it); if (why) return log(why, '#ffb070');
+  if (c.s !== sp.id) return log('That item holds another spell.', '#ffb070');
+  if (P.held) { log('You let ' + P.held.sp.n + ' go.'); P.held = null; AIM = null; closeMagicPanel(); }
+  const delay = stowWeapon(); P.meditating = null;
+  P.prep = { sp, t0: GT + delay, t1: GT + delay + sp.prep, x0: P.x, y0: P.y, scroll: true, escrow: { mana: 0, items: [] }, rid: ++CASTID, wand: { u, self: ML.selfCast(it) } };
+  if (delay) log('You stow your weapon.');
+  say(P, sp.chant); FX.push({ k: 'msign', e: P, id: sp.id, t0: GT, dur: delay + sp.prep + .2 });
+}
+function wandEnds(pr) {
+  const ML = SF.MAGIC_LOOT, it = ML.find(P, pr.wand.u), why = ML.useRefusal(P, it);
+  if (why) { log(why, '#ffb070'); P.spellReadyAt = GT + MG.RECOVERY; return; }
+  it.charm.c--; P.pack.ver++; save();
+  if (it.charm.c <= 0) log('Its last charge is spent.', '#b6a68a');
+  P.held = { sp: pr.sp, t0: GT, until: GT + MG.HOLD, scroll: true, rid: pr.rid, pow: it.charm.p }; snd('magic.prepare', { key: 'P' });
+  if (pr.wand.self) { if (releaseHeld(P)) return; }
+  armHeld();
+}
 function chargeEnds(pr) {
   const t = P.pack.items.find(i => i.uid === pr.charge.u && i.id === 'rune_tome'), why = MG.chargeRefusal(P.pack, t, pr.charge.e);
   if (why) { log(why, '#ffb070'); P.spellReadyAt = GT + MG.RECOVERY; return; }
@@ -71,15 +94,16 @@ function chargeEnds(pr) {
   else { P.held = null; AIM = null; P.spellReadyAt = GT + MG.RECOVERY; closeMagicPanel(); }   // refused (blocked, overweight…): the charge is kept
 }
 function interruptPrep(msg) {
-  if (!P.prep) return; const pr = P.prep, c = MG.interruptCost(pr.sp.mp); P.prep = null;
+  if (!P.prep) return; const pr = P.prep, c = pr.charge || pr.wand ? 0 : MG.interruptCost(pr.sp.mp); P.prep = null;   // a charge's preparation costs nothing when broken
   for (const r of pr.escrow.items) give(r, 1);                                   // reagents (or scroll) come back
   P.mana = Math.min(SF.maxMana(P), P.mana + pr.escrow.mana - c);                   // half the mana, rounded up, is spent
-  log(msg + ` (−${c} mana)`, '#ffb070'); P.spellReadyAt = GT + MG.RECOVERY; snd('magic.fizzle', { key: 'P' });
+  log(msg + (c ? ` (−${c} mana)` : ''), '#ffb070'); P.spellReadyAt = GT + MG.RECOVERY; snd('magic.fizzle', { key: 'P' });
 }
 function prepTick() {
   if (P.prep && GT >= P.prep.t1) {
     const pr = P.prep, sp = pr.sp; P.prep = null; const M = mval();
     if (pr.charge) return chargeEnds(pr);   // UOR-1b: a tome charge never fizzles and teaches nothing
+    if (pr.wand) return wandEnds(pr);   // UOR-7: nor does a wand's or a charm's
     const ch = sp.legacy ? SF.spellSuccess(M, sp.min) : MG.chance(sp, M, pr.scroll);
     const ok = R() < ch; skillUse('magery', ch, ok, null, sp.legacy ? [sp.min - 20, sp.min + 30] : SF.SK.magCircleWindow(pr.scroll ? Math.max(1, sp.circle - 2) : sp.circle));   // circle window: a circle stops teaching 20 points above its centre
     if (!ok) { log((pr.scroll ? 'The scroll crumbles and the spell fizzles.' : 'The spell fizzles.'), '#a8a8a8'); P.spellReadyAt = GT + MG.RECOVERY; snd('magic.fizzle', { key: 'P' }); FX.push({ k: 'puff', x: P.x, y: P.y, t0: GT, dur: .6 }); return; }
@@ -155,7 +179,7 @@ function releaseHeld(t, extra) {
   }
   const res = sp.legacy ? (applyLegacy(sp, target), true) : effectOn(sp, target, extra || {});
   if (res === false) return false;                                                // effect refused the target: the hold timer keeps running
-  playOnce('CastRelease', 0); P.held = null; AIM = null; P.spellReadyAt = GT + MG.RECOVERY; closeMagicPanel();
+  playOnce('CastRelease', 0); questEvent({ type: 'cast', spell: sp.id }); P.held = null; AIM = null; P.spellReadyAt = GT + MG.RECOVERY; closeMagicPanel();
   if (!sp.legacy) { if (sp.delay) snd('magic.release', { key: 'P' }); if (!DELIVERED[sp.effect]) spellSnd(sp, target === P ? P : pos); }   // launch, then the effect where it lands
   if (P.hidden && !(sp.effect === 'concealment' && target === P)) reveal(P.mg && P.mg.invis > GT ? 'Casting ends your invisibility.' : 'Your spell reveals you.');
   if (target !== P && pos.x !== undefined) faceToward(P, pos.x, pos.y);
@@ -193,7 +217,7 @@ function reflectFor(sp, a) {
 }
 
 function effectOn(sp, t, x) {
-  const M = mval(), E = eval_(); const cid = 'c' + P.held.rid; const ctx = { cid, M, E, src: P, circle: sp.circle };
+  const pw = P.held.pow, M = pw !== undefined ? pw : mval(), E = pw !== undefined ? pw : eval_(); const cid = 'c' + P.held.rid; const ctx = { cid, M, E, src: P, circle: sp.circle };   // UOR-7: a charged item works at its own power
   const A = MG.A(M); let a = t;
   // single-target hostile spells may meet a mirror
   if (sp.tgt === 'living' && a !== P) { const rf = reflectFor(sp, a); if (rf) { a = rf.recipient; ctx.src = rf.src; ctx.reflected = true; } }
@@ -632,7 +656,9 @@ function mageryUi() {
     mtomeout: d => { const t = P.pack.items.find(i => i.uid === +d.u), r = MG.tomeTake(P.pack, t, +d.e, cap()); log(r.ok ? `You take the rune for ${r.name} out of the tome.` : r.reason, r.ok ? '#ffe08a' : '#ffb070'); if (r.ok) save(); renderPanel(); },
     mtomecharge: d => { const t = P.pack.items.find(i => i.uid === +d.u), r = MG.tomeCharge(P.pack, t); log(r.ok ? `${r.n} scroll${r.n === 1 ? '' : 's'} bound into the tome (${MG.tomeCharges(t)} charges).` : r.reason, r.ok ? '#ffe08a' : '#ffb070'); if (r.ok) save(); renderPanel(); },
     mtomego: d => { closePanel(); castSlot(MG.TOME.RECALL, { charge: { u: d.u, e: d.e } }); }, mmarkok: d => { closePanel(); if (P.held) releaseHeld({ rune: true }, { rune: d.u, confirm: true }); },
-    mform: d => { if (P.held) releaseHeld(P, { form: d.f }); }, mgate: stepGate, mcancel: cancelCast });
+    mform: d => { if (P.held) releaseHeld(P, { form: d.f }); }, mgate: stepGate, mcancel: cancelCast,
+    /* UOR-7: a wand or a worn charm (the item card's Use button); online castSlot sends it to the server (src/online.js owCast) */
+    mcharm: d => { if (typeof closeItemPop === 'function') closeItemPop(); const c = SF.MAGIC_LOOT.charmOf(SF.MAGIC_LOOT.find(P, +d.u)); if (!c) return log('It holds no charged magic.', '#ffb070'); castSlot(c.s, { wand: +d.u }); } });
   bindMagicInput();
 }
 

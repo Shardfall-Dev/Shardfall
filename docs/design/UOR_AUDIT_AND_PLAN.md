@@ -67,8 +67,8 @@ Status words: **Yes** built and tested; **Part** some of it; **No** absent. "Off
 | Recall, Mark, Gate | Yes | Yes | |
 | Rune book (many marked runes in one book) | **No** | **No** | small gap, big quality-of-life win |
 | Magic weapons and armour (ruin…vanquishing, accuracy, defense…invulnerability) | Yes | Part (rare drops online) | |
-| Durability and silver/slayer weapons | **No** | **No** | era loot had "durable…indestructible" and silver (vs undead) |
-| Charged wands, magic jewellery and clothing (night sight, invisibility, teleport, strength…) | **No** (jewellery slots, no art) | **No** | jewellery art waits on the owner's PC |
+| Durability and silver/slayer weapons | Yes (vNEXT, UOR-7a) | Yes | our own names (sturdy … everlasting, silvered and five other slayers) |
+| Charged wands, magic jewellery and clothing (night sight, invisibility, teleport, strength…) | Yes (vNEXT, UOR-7b/7c) | Yes | jewellery art still waits on the owner's PC |
 | Resurrection as a ghost only, healer NPCs, shrines | Yes | Yes | |
 
 ### 2.3 Crafting, resources, items
@@ -194,7 +194,7 @@ new (the server is the authority; offline follows the same shared rules file, as
 | UOR-1b | **Rune tome** (rune book; built, vNEXT, [BANK_NOTES_AND_RUNE_TOMES.md](BANK_NOTES_AND_RUNE_TOMES.md)): holds up to 16 marked runes, recall/gate from the tome, charges from recall scrolls; Inscription recipe | Opus medium | online through the travel spells' code |
 | UOR-1c | **Dye tubs**: a dye tub and dyes from the tailor; dye cloth items with the recolour masks | Sonnet medium | colours from the wardrobe data |
 | UOR-1d | **Escort a traveller**: townsfolk asking to be walked to another town; one at a time, cooldown, pay on arrival | Sonnet medium | NPC walking from townlife |
-| UOR-1e | **Online parity**: Tracking online; ferries and packet boats online; lockboxes and keys online | Opus medium | three small PRs |
+| UOR-1e | **Online parity**: Tracking online; ferries and packet boats online; lockboxes and keys online | Opus medium | three small PRs; boats PR #381; Tracking + lockboxes/keys in one PR (`docs/server/TRACKING.md`, `docs/server/LOCKS.md`) |
 
 ### Stage UOR-2: grouping (M)
 
@@ -249,9 +249,9 @@ Design first (architect, Opus high on the open question of where houses may stan
 
 | Row | Task | Model | Notes |
 | --- | --- | --- | --- |
-| UOR-7a | **Durability levels and silver weapons** (bonus vs undead) on magic loot | Opus medium | Item Identification names them |
-| UOR-7b | **Charged wands** (era spells in a wand, charges) | Opus medium | |
-| UOR-7c | **Magic jewellery and clothing** with spell charges (night sight, protection, invisibility, teleport, strength, agility, cunning) | Opus medium + art | jewellery render waits on the owner's PC |
+| UOR-7a | **Durability levels and silver weapons** (bonus vs undead) on magic loot | Opus medium | Done (vNEXT, `docs/design/MAGIC_LOOT.md`): durability, six slayer families, tier drop table |
+| UOR-7b | **Charged wands** (era spells in a wand, charges) | Opus medium | Done (vNEXT) |
+| UOR-7c | **Magic jewellery and clothing** with spell charges (night sight, protection, invisibility, teleport, strength, agility, cunning) | Opus medium + art | Rules done (vNEXT); jewellery render still waits on the owner's PC |
 
 ### Stage UOR-8: banner war (factions) (L, after UOR-2)
 

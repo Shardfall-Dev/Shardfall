@@ -986,7 +986,7 @@ function owEnter(L, w) {
   ecoSpecies();   // the wildlife species the server may send (deer, hare, bear) have their art data
   ents.unshift(P); P.sw = SF.newSwing(); P.movedAt = -99; P.drawn = false;
   P.hp = you.hp ?? P.hp; P.ghost = !!you.ghost; P.armed = false; owGhSelf(you);
-  ONW = { L, ignores: owIgnoreList(ch.ignores), nid: you.nid, combat: !!(w.authoritative && w.authoritative.combat), items: !!(w.authoritative && w.authoritative.items), economy: !!(w.authoritative && w.authoritative.economy), magic: !!(w.authoritative && w.authoritative.magic), gather: !!(w.authoritative && w.authoritative.gathering), craft: !!(w.authoritative && w.authoritative.crafting), chests: !!(w.authoritative && w.authoritative.chests), pets: !!(w.authoritative && w.authoritative.pets), stealth: !!(w.authoritative && w.authoritative.stealth), lore: !!(w.authoritative && w.authoritative.lore), bard: !!(w.authoritative && w.authoritative.bard), theft: !!(w.authoritative && w.authoritative.theft), trading: !!(w.authoritative && w.authoritative.trade), partyOn: !!(w.authoritative && w.authoritative.party), party: null, pinv: null, pstat: new Map(), trade: null, counter: null, uidOf: new Map(), charId: ch.id, world, ctx: Object.assign(SF_MOVEMENT.ctxFor(SF, P), { ghost: !!you.ghost }), ps: { x: you.x, y: you.y, stam: you.stam, sect: you.sect || 0, t: you.t || 0, lastDrain: you.ld ?? -99, sc: you.sc || 0, sl: you.sl || 0 }, seq: 0, pending: [], batch: [], wasMoving: false,
+  ONW = { L, ignores: owIgnoreList(ch.ignores), nid: you.nid, combat: !!(w.authoritative && w.authoritative.combat), items: !!(w.authoritative && w.authoritative.items), economy: !!(w.authoritative && w.authoritative.economy), magic: !!(w.authoritative && w.authoritative.magic), gather: !!(w.authoritative && w.authoritative.gathering), craft: !!(w.authoritative && w.authoritative.crafting), chests: !!(w.authoritative && w.authoritative.chests), pets: !!(w.authoritative && w.authoritative.pets), stealth: !!(w.authoritative && w.authoritative.stealth), lore: !!(w.authoritative && w.authoritative.lore), track: !!(w.authoritative && w.authoritative.track), locks: !!(w.authoritative && w.authoritative.locks), bard: !!(w.authoritative && w.authoritative.bard), theft: !!(w.authoritative && w.authoritative.theft), trading: !!(w.authoritative && w.authoritative.trade), partyOn: !!(w.authoritative && w.authoritative.party), party: null, pinv: null, pstat: new Map(), trade: null, counter: null, uidOf: new Map(), charId: ch.id, world, ctx: Object.assign(SF_MOVEMENT.ctxFor(SF, P), { ghost: !!you.ghost }), ps: { x: you.x, y: you.y, stam: you.stam, sect: you.sect || 0, t: you.t || 0, lastDrain: you.ld ?? -99, sc: you.sc || 0, sl: you.sl || 0 }, seq: 0, pending: [], batch: [], wasMoving: false,
     remotes: new Map(), hbTick: 0, hbSent: '', corrections: 0, lastErr: 0, acked: you.ack, notice: w.notice, viewRadius: w.world.viewRadius };
   ONW.hbSent = JSON.stringify(P.hotbar.slice(0, ONP.HOTBAR_SLOTS || 12).map(owSlotNorm));   // MP-05-03b: what the server holds now
   $('#cc').hidden = true; document.body.classList.add('online'); owBar(); STEPPER.reset(); try { SFXA.inWorld(); } catch (e) { }
@@ -1245,11 +1245,13 @@ function owCombat(p) {
   const W = ONW, a = owEnt(p.a), t = owEnt(p.t), me = t === P, mine = a === P;
   if (p.k === 'hide') { owHideNews(p); return; }   // MP-05-08a
   if (p.k === 'lore') { owLoreNews(p); return; }   // MP-05-08d
+  if (p.k === 'track') { owTrackNews(p); return; }   // UOR-1e
+  if (p.k === 'lock') { owLockNews(p); return; }   // UOR-1e
   if (p.k === 'bard' || p.k === 'song') { owSongNews(p); return; }   // MP-05-08c
   if (p.k === 'theft') { owTheftNews(p, me); return; }   // MP-05-08b
   if (p.k === 'shout') { if (t && typeof p.say === 'string' && p.say) try { say(t, p.say); } catch (e) { } return; }   // MP-05-08b: a creature that caught a thief
   if (p.k === 'refused' && p.what === 'help') { owHelp().err = p.reason || 'Not now.'; log(owHelp().err, '#ffb070'); if (PANEL === 'helppage') renderPanel(true); return; }   // MP-08d
-  if (p.k === 'refused') { if (p.what === 'gather' || p.what === 'craft' || p.what === 'chest' || p.what === 'hide' || p.what === 'thief' || (p.what === 'item' && P.task && P.task.kind === 'owappraise')) P.task = null; log(p.reason || 'Not now.', '#ffb070'); return; }
+  if (p.k === 'refused') { if (p.what === 'gather' || p.what === 'craft' || p.what === 'chest' || p.what === 'hide' || p.what === 'thief' || (p.what === 'lock' && P.task && P.task.kind === 'owlock') || (p.what === 'item' && P.task && P.task.kind === 'owappraise')) P.task = null; log(p.reason || 'Not now.', '#ffb070'); return; }
   if (p.k === 'gate') { owGateOpen(p); return; }   // MP-05-06b: a Rune Gate opened in the realm
   if (p.k === 'quest') { owQuest(p); return; }   // MP-05-10: the optional quests
   if (p.k === 'gh') { owGreenhand(p, t, me); return; }   // the Greenhand standing (shared/greenhand.js)
@@ -1366,6 +1368,7 @@ function owCast(id, opt) {
   if (P.ghost) return log('Ghosts cannot cast.');
   if (P.held && P.held.sp.id === id) return owReleaseSel();
   if (P.prep) return log('You are already preparing a spell.');
+  if (opt && opt.wand) { const it = SF.MAGIC_LOOT.find(P, +opt.wand), why = SF.MAGIC_LOOT.useRefusal(P, it); if (why) return log(why, '#ffb070'); if (!it.sid) return log('That item is not known to the server yet.', '#ffb070'); return owSend('cast', { op: 'prep', spell: id, wand: it.sid }); }   // UOR-7: a wand's or a worn charm's charge
   owSend('cast', Object.assign({ op: 'prep', spell: id }, opt && opt.scroll ? { scroll: true } : {}));
 }
 function owCancelCast() { if (P.prep || P.held || P.meditating) owSend('cast', { op: 'cancel' }); }   // MP-05-06b: Escape ends a trance too
@@ -1874,6 +1877,7 @@ function owUseSlot(i) {
   if (s.k === 'act' && ONW.chests && OW_DEVICE_ABIL.has(s.id)) return owDeviceAbil(s.id);   // MP-05-09c
   if (s.k === 'act' && ONW.stealth && OW_HIDE_ABIL[s.id]) return owHide(OW_HIDE_ABIL[s.id]);   // MP-05-08a
   if (s.k === 'act' && ONW.lore && OW_LORE_ABIL.has(s.id)) return owLore(s.id);   // MP-05-08d
+  if (s.k === 'act' && ONW.track && s.id === 'track') return owTrackOpen();   // UOR-1e
   if (s.k === 'act' && ONW.bard && OW_BARD_ABIL[s.id]) return owBard(OW_BARD_ABIL[s.id]);   // MP-05-08c
   if (s.k === 'act' && ONW.theft && OW_THIEF_ABIL[s.id]) return owThief(OW_THIEF_ABIL[s.id]);   // MP-05-08b
   if (s.k === 'act' && ONW.chests && s.id === 'dig') return owDig();   // MP-05-09f
@@ -1979,10 +1983,40 @@ function owDeviceAbil(id) {
   if (P.ghost) return log('Ghosts cannot do that.', '#ffb070');
   if (id === 'detect') return owSend('chest', { op: 'search' });
   let c = null, bd = 2; for (const o of CHESTS.values()) { const d = Math.hypot(o.x + .5 - P.x, o.y + .5 - P.y); if (d <= bd) { bd = d; c = o; } }
-  if (id === 'untrap') { if (!c || c.open) return log('There is no known trap here.', '#ffb070'); return owSend('chest', { op: 'untrap', x: c.x, y: c.y }); }
-  if (!c) return log('Stand at a locked chest. (Tinker\'s lockboxes are not online yet.)', '#ffb070');
+  const box = k => ONW.locks && P.pack.items.find(i => i && i.sid && (k === 'pick' ? i.id === 'lockbox' && i.locked : i.id === 'trapbox' && i.armed));   // UOR-1e: game.js lockUse / untrapUse fall back to a box in the pack
+  if (id === 'untrap') { if (!c || c.open) { const b = box('untrap'); if (b) return owSend('lock', { op: 'untrap', item: b.sid }); return log('There is no known trap here.', '#ffb070'); } return owSend('chest', { op: 'untrap', x: c.x, y: c.y }); }
+  if (!c) { const b = box('pick'); if (b) return owSend('lock', { op: 'pick', item: b.sid }); return log('Stand at a locked chest, or carry a locked tinker\'s lockbox.', '#ffb070'); }
   if (c.open) return log('That chest is already open.', '#ffb070');
   owDevice();
+}
+/* ---------- UOR-1e: Tracking (server/src/world/tracking.ts). The server checks the skill and lists who is near; the game's own
+   Tracking panel draws the list, and a followed trail moves the game's arrow (trackUpdate) to where the server says it is. */
+function owTrackOpen() { if (P.ghost) return log('Ghosts cannot do that.', '#ffb070'); TRACKUI = null; openPanel('track'); }
+function owTrackFollow(i) { const e = TRACKUI && TRACKUI.list[+i]; if (e && e.nid) owSend('track', { op: 'follow', nid: e.nid }); }
+function owTrackNews(p) {
+  if (p.ph === 'list') {
+    if (!p.list || !p.list.length) { TRACKUI = null; try { closePanel(); } catch (e) { } return log(p.msg || 'You see no evidence of those in the area.', '#a8a8a8'); }
+    TRACKUI = { kind: p.kind, list: p.list.map(o => ({ nid: o.nid, name: o.name, x: o.x, y: o.y, online: true })) };
+    try { if (PANEL === 'track') renderPanel(); else openPanel('track'); } catch (e) { } return;
+  }
+  if (p.ph === 'trail') {
+    const live = owEnt(p.nid), prev = P.trackT && P.trackT.online && P.trackT.nid === p.nid && P.trackT.e.trail ? P.trackT.e : null;
+    const e = live && live !== P ? live : Object.assign(prev || { trail: true }, { x: p.x, y: p.y, name: p.name });   // out of view: a marker where the server says the trail leads
+    P.trackT = { e, nid: p.nid, online: true, until: Infinity, range: Infinity };
+    if (p.msg) { try { closePanel(); } catch (x) { } log(p.msg, '#9fd0ff'); }
+    return;
+  }
+  if (p.ph === 'cold' || p.ph === 'stop') { P.trackT = null; TRACKS = null; if (p.msg) log(p.msg, '#a8a8a8'); }
+}
+/* ---------- UOR-1e: lockboxes, keys and practice boxes (server/src/world/locks.ts on shared/locks.js). The backpack's buttons ask;
+   the server opens, locks, picks and disarms, and the box's new state comes back with the inventory. */
+const OW_LOCK_K = { picklock: 'pick', lockup: 'lock', unlock: 'unlock', arm: 'arm', untrap: 'untrap' };
+function owLockItem(k, u) { if (P.ghost) return log('Ghosts cannot handle items.', '#ffb070'); const sid = owSidOf(u); if (!sid) return log('That item is gone.', '#ffb070'); try { closePanel(); } catch (e) { } owSend('lock', { op: OW_LOCK_K[k], item: sid }); }
+function owLockNews(p) {
+  if (p.ph === 'begin') { P.task = { kind: 'owlock', online: true, label: p.op === 'pick' ? 'Picking lock' : 'Disarming', t0: GT, t1: GT + (p.dur || 2), still: true, x0: P.x, y0: P.y }; if (p.op === 'pick') try { snd('lock.pick', { key: 'P' }); } catch (e) { } return; }
+  if (P.task && P.task.kind === 'owlock') P.task = null;
+  try { if (p.sprung) snd('trap.spring', { key: 'P' }); else if (p.ok && p.op !== 'arm' && p.op !== 'untrap') snd('door.unlock', { key: 'P', gain: p.op === 'pick' ? 1 : .5 }); } catch (e) { }
+  if (p.msg) log(p.msg, p.sprung ? '#ff8a6a' : !p.ok ? '#a8a8a8' : p.op === 'untrap' ? '#7ee08a' : p.op === 'pick' || p.op === 'unlock' ? '#ffe08a' : '#e8d8b0');
 }
 /* ---------- MP-05-08a: Hiding and Stealth (server/src/world/stealth.ts). The server hides you, spends your quiet steps and
    reveals you; state.you says whether you are hidden (owVitals), combat { k: 'hide' } says why. */
@@ -2569,6 +2603,8 @@ document.addEventListener('click', e => {
   if (fb && ONW.pets && (fb.dataset.a === 'petcmd' || (fb.dataset.a === 'abil' && fb.dataset.id === 'tame'))) { e.preventDefault(); e.stopImmediatePropagation(); try { if (fb.dataset.a === 'abil') owTame(); else owPetCmd(fb.dataset.c); } catch (x) { console.error(x); } return; }   // MP-05-07
   if (fb && ONW.pets && fb.dataset.a === 'abil' && OW_PET_CARE.has(fb.dataset.id)) { e.preventDefault(); e.stopImmediatePropagation(); try { owPetCare(fb.dataset.id); } catch (x) { console.error(x); } return; }   // MP-05-07b
   if (fb && ONW.stealth && ((fb.dataset.a === 'abil' && OW_HIDE_ABIL[fb.dataset.id]) || (fb.dataset.a === 'skuse' && OW_HIDE_SKILL[fb.dataset.k]))) { e.preventDefault(); e.stopImmediatePropagation(); try { if (fb.dataset.a === 'skuse') closePanel(); owHide(fb.dataset.a === 'abil' ? OW_HIDE_ABIL[fb.dataset.id] : OW_HIDE_SKILL[fb.dataset.k]); } catch (x) { console.error(x); } return; }   // MP-05-08a: Hiding and Stealth
+  if (fb && ONW.track && ((fb.dataset.a === 'abil' && fb.dataset.id === 'track') || (fb.dataset.a === 'skuse' && fb.dataset.k === 'tracking') || fb.dataset.a === 'trackk' || fb.dataset.a === 'trackf')) { e.preventDefault(); e.stopImmediatePropagation(); try { if (fb.dataset.a === 'trackk') owSend('track', { op: 'look', kind: fb.dataset.k }); else if (fb.dataset.a === 'trackf') owTrackFollow(fb.dataset.i); else owTrackOpen(); } catch (x) { console.error(x); } return; }   // UOR-1e: Tracking
+  if (fb && ONW.locks && ONW.items && fb.dataset.a === 'skitem' && OW_LOCK_K[fb.dataset.k]) { e.preventDefault(); e.stopImmediatePropagation(); try { owLockItem(fb.dataset.k, fb.dataset.u); } catch (x) { console.error(x); } return; }   // UOR-1e: lockboxes and practice boxes
   if (fb && ONW.lore && ((fb.dataset.a === 'abil' && OW_LORE_ABIL.has(fb.dataset.id)) || (fb.dataset.a === 'skuse' && OW_LORE_ABIL.has(SKILL_ABIL[fb.dataset.k])))) { e.preventDefault(); e.stopImmediatePropagation(); try { if (fb.dataset.a === 'skuse') closePanel(); owLore(fb.dataset.a === 'abil' ? fb.dataset.id : SKILL_ABIL[fb.dataset.k]); } catch (x) { console.error(x); } return; }   // MP-05-08d
   if (fb && ONW.lore && ONW.items && ((fb.dataset.a === 'skitem' && (fb.dataset.k === 'armslore' || fb.dataset.k === 'taste')) || fb.dataset.a === 'appraise')) { e.preventDefault(); e.stopImmediatePropagation(); try { owLoreItem(fb.dataset.a === 'appraise' ? 'appraise' : fb.dataset.k, fb.dataset.u); } catch (x) { console.error(x); } return; }   // MP-05-08d: the bag's Arms Lore, Taste and Identify
   if (fb && ONW.bard && ((fb.dataset.a === 'abil' && OW_BARD_ABIL[fb.dataset.id]) || (fb.dataset.a === 'skuse' && OW_BARD_SKILL[fb.dataset.k]))) { e.preventDefault(); e.stopImmediatePropagation(); try { if (fb.dataset.a === 'skuse') closePanel(); owBard(fb.dataset.a === 'abil' ? OW_BARD_ABIL[fb.dataset.id] : OW_BARD_SKILL[fb.dataset.k]); } catch (x) { console.error(x); } return; }   // MP-05-08c: the bard's songs

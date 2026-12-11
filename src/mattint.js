@@ -18,7 +18,7 @@ const MT = { strips: new Map(), px: 0, MAXPX: 12e6, frame: -1, built: 0, PER_FRA
 const MT_DEFAULT = { iron: 1, regular: 1, pine: 1 };
 /* the tint an item's art takes: { g: metal hex | null, w: organic hex | null, key } or null when the art already shows it */
 function matTintSpec(it) {
-  if (!it || MT.off) return null; const d = SF.ITEMS[it.id]; if (!d || d.fixedMat || !(d.slot || d.wpn || SF.WEAPONS[it.id])) return null;   // worn gear only: ores, ingots and boards already have their own coloured tiles
+  if (!it || MT.off) return null; const d = SF.ITEMS[it.id]; if (!d || d.fixedMat || !(d.slot || d.wpn || SF.WEAPONS[it.id] || d.tintable)) return null;   // worn gear only: ores, ingots and boards already have their own coloured tiles
   const m = SF.matOf(it), hex = mm => mm && !MT_DEFAULT[mm] ? EQ.matColor(mm) : null;
   let kind = d.prim; if (kind !== 'metal' && kind !== 'hide' && kind !== 'wood') kind = m && SF.METAL[m] ? 'metal' : m && SF.WOOD[m] ? 'wood' : m && EQ.HIDES[m] ? 'hide' : null;
   if (!kind) return null;
