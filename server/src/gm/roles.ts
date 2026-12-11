@@ -1,7 +1,8 @@
 /* MP-09-02 — Game Master roles (RBAC). docs/server/GAME_MASTER.md "Roles".
    A GM session (the GM password on an allowed account, gm/routes.ts) acts with the role its account holds in GM_ROLES:
-     · observer  — reads: who is online, a character's items, the economy audit, the quarantine, the GM command log;
-     · moderator — an observer who also sends notices to everyone and removes characters from the realm (the v0.44 tools);
+     · observer  — reads: who is online, a character's items, the economy audit, the quarantine, the GM command log, the help queue;
+     · moderator — an observer who also sends notices to everyone and removes characters from the realm (the v0.44 tools), and
+                   answers players' help pages (MP-08d, gm/pages.ts: claim, go to, send to a town, close);
      · admin     — a moderator who also runs compensating transactions (grant, revoke: gm/commands.ts), which change what a
                    character holds. Admin commands also need a fresh GM sign-in (GM_ADMIN_FRESH_MINUTES, default 15).
    GM_ROLES is `uuid=role` pairs, comma-separated. An account in GM_ACCOUNT_IDS without a GM_ROLES entry is a moderator (what
@@ -11,11 +12,11 @@
 
 export type GmRole = 'observer' | 'moderator' | 'admin';
 export const GM_ROLES: readonly GmRole[] = ['observer', 'moderator', 'admin'];
-export type GmPermission = 'read' | 'notice' | 'kick' | 'compensate';
+export type GmPermission = 'read' | 'notice' | 'kick' | 'help' | 'compensate';
 const CAN: Record<GmRole, ReadonlySet<GmPermission>> = {
   observer: new Set(['read']),
-  moderator: new Set(['read', 'notice', 'kick']),
-  admin: new Set(['read', 'notice', 'kick', 'compensate']),
+  moderator: new Set(['read', 'notice', 'kick', 'help']),
+  admin: new Set(['read', 'notice', 'kick', 'help', 'compensate']),
 };
 export const DEFAULT_ROLE: GmRole = 'moderator';
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;

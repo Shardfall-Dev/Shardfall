@@ -230,7 +230,8 @@ const ON_PURGE = 7;
 async function onLoadGm() {
   ON.view = 'gm'; ON.busy = true; ON.gm = ON.gm || { players: null, off: false }; ccRender();
   try { const st = await onApi('GET', '/api/gm/status'); ON.session.gm = st.gm; ON.gm.until = st.until; ON.gm.off = false;
-    ON.gm.players = st.gm ? (await onApi('GET', '/api/gm/players')).players : null; }
+    ON.gm.players = st.gm ? (await onApi('GET', '/api/gm/players')).players : null; ON.gm.can = st.can || [];
+    if (st.gm) { const q = await onApi('GET', '/api/gm/pages'); ON.gm.pages = q.pages; ON.gm.counts = q.counts; } }   // MP-08d: the help queue
   catch (e) { if (e.status === 404) ON.gm.off = true; else if (e.status === 403) { ON.session.gm = false; ON.gm.players = null; } else ON.err = e.message; }
   ON.busy = false; ccRender('#on-gmpw');
 }
@@ -243,7 +244,20 @@ function onGmHtml() {
   return `<p class="onmsg">Game Master tools are unlocked${G.until ? ' until ' + onEsc(new Date(G.until).toLocaleTimeString()) : ''}. ${ccBtn('on-gmout', 'Lock GM tools', {}, 'sm')}</p>
     <div class="ccsec"><div class="cchd"><span>Message everyone online</span></div><form class="onform" data-f="gmsay">${onField('on-gmsay', 'Notice', 'text', 'maxlength="240" autocomplete="off"')}<button class="ccb sm" type="submit">Send</button></form></div>
     <div class="ccsec"><div class="cchd"><span>Online now (${ps.length})</span> ${ccBtn('on-gm', 'Refresh', {}, 'sm')}</div>${ps.length ? ps.map(p => `<div class="ccgi"><b>${onEsc(p.name)}</b> <span class="ccnote">${onEsc(p.title || '')}${p.connected ? '' : ' · reconnecting'}</span> ${ccBtn('on-gmkick', 'Remove from realm', { id: p.characterId }, 'sm')}</div>`).join('') : '<p class="ccnote">Nobody is online.</p>'}</div>
+    ${onGmPagesHtml(G)}
     <p class="ccnote">The server does not simulate the world yet, so in-world GM powers (spawning, items, skills) are in the offline GM menu for now; online they arrive with server-side gameplay.</p>`;
+}
+/* MP-08d (server/src/gm/pages.ts): the help queue, oldest first. Claim a page, go to it (your own character in the world, on
+   another tab or device, moves there), send a stuck player to the nearest town, close it with a note (only GMs see it) and an
+   optional reply the player is shown. The lines the player saw go with each page; they are evidence, not to be passed on. */
+function onGmPagesHtml(G) {
+  const ps = G.pages || [], c = G.counts || { open: 0, claimed: 0 }, help = (G.can || []).includes('help'), cat = { stuck: 'Stuck', harass: 'Report', bug: 'Bug', other: 'Other' };
+  const age = t => { const m = Math.max(0, Math.round((Date.now() - new Date(t).getTime()) / 60000)); return m < 60 ? m + ' min' : Math.round(m / 60) + ' h'; };
+  const one = p => `<div class="ccgi"><b>${onEsc(cat[p.category] || p.category)}</b> · ${onEsc(p.characterName)}${p.about ? ' about <b>' + onEsc(p.about.name) + '</b>' : ''} <span class="ccnote">${age(p.createdAt)} ago · ${p.status === 'claimed' ? 'claimed' : 'waiting'}${p.at ? ` · at ${Math.round(p.at.x)}, ${Math.round(p.at.y)}` : ''}</span>
+    ${p.text ? `<p>${onEsc(p.text)}</p>` : ''}${p.heard.length ? `<details><summary class="ccnote">What they saw said (${p.heard.length})</summary>${p.heard.map(l => `<div class="ccnote">${onEsc(new Date(l.at).toLocaleTimeString())} <b>${onEsc(l.name)}</b>: ${onEsc(l.t)}</div>`).join('')}</details>` : ''}${p.near.length ? `<p class="ccnote">Near: ${p.near.map(n => onEsc(n.name) + ' (' + Number(n.d) + ' m)').join(', ')}</p>` : ''}
+    ${help ? `<div class="ccmenu">${p.status === 'open' ? ccBtn('on-pgclaim', 'Claim', { id: p.id }, 'sm') : ''}${p.at ? ccBtn('on-pggoto', 'Go to', { id: p.id }, 'sm') : ''}${ccBtn('on-pgunstick', 'Send to town', { id: p.id }, 'sm')}</div>
+    <form class="onform" data-f="pgclose" data-id="${p.id}">${onField('on-pgnote-' + p.id, 'Note (Game Masters only)', 'text', 'maxlength="1000" autocomplete="off"')}${onField('on-pgreply-' + p.id, 'Reply to the player (optional)', 'text', 'maxlength="240" autocomplete="off"')}<button class="ccb sm" type="submit">Close page</button></form>` : ''}</div>`;
+  return `<div class="ccsec"><div class="cchd"><span>Help pages (${c.open} waiting, ${c.claimed} claimed)</span> ${ccBtn('on-gm', 'Refresh', {}, 'sm')}</div>${ps.length ? ps.map(one).join('') : '<p class="ccnote">No pages waiting.</p>'}</div>`;
 }
 function onAccountHtml() {
   const A = ON.account; if (!A) return ON.busy ? '<p class="ccnote">Loading…</p>' : '';
@@ -291,6 +305,9 @@ async function onClick(c, d) {
     if (c === 'on-logoutall') { await onApi('POST', '/api/auth/logout-all', {}); ON.session = null; ON.view = 'signin'; ON.msg = 'Signed out on every device.'; return; }
     if (c === 'on-gmout') { await onApi('POST', '/api/gm/logout', {}); ON.session.gm = false; ON.msg = 'GM tools locked.'; return onLoadGm(); }
     if (c === 'on-gmkick') { await onApi('POST', '/api/gm/kick', { characterId: d.id }); ON.msg = 'Removed from the realm.'; return onLoadGm(); }
+    if (c === 'on-pgclaim') { await onApi('POST', `/api/gm/pages/${+d.id}/claim`, {}); ON.msg = 'Page claimed. The player is told.'; return onLoadGm(); }   // MP-08d
+    if (c === 'on-pggoto') { await onApi('POST', `/api/gm/pages/${+d.id}/goto`, {}); ON.msg = 'Your character is there.'; return onLoadGm(); }
+    if (c === 'on-pgunstick') { const r = await onApi('POST', `/api/gm/pages/${+d.id}/unstick`, {}); ON.msg = 'Sent to ' + r.town + '.'; return onLoadGm(); }
     if (c === 'on-restore') { await onApi('POST', `/api/characters/${d.id}/restore`, {}); ON.msg = 'Character restored.'; return onLoadRoster(); }
     if (c === 'on-link' || c === 'on-reauthp') { const r = await onApi('POST', `/api/auth/oauth/${d.p}/${c === 'on-link' ? 'link' : 'reauth'}`, {}); location.assign(r.url); return; }
     if (c === 'on-unlink') { await onApi('POST', `/api/account/unlink/${d.p}`, {}); ON.msg = 'Sign-in method removed.'; return onLoadAccount(); }
@@ -317,6 +334,7 @@ async function onSubmit(form) {
       await onApi('POST', '/api/auth/password', { password: pw }); await onRefreshSession(); ON.msg = 'Your password has been changed.'; return f === 'reset' ? onLoadRoster() : onLoadAccount();
     }
     if (f === 'gmlogin') { if (!v('on-gmpw')) throw { message: 'Enter the Game Master password.' }; await onApi('POST', '/api/gm/login', { password: v('on-gmpw') }); ON.session.gm = true; ON.msg = 'Welcome, Game Master.'; return onLoadGm(); }
+    if (f === 'pgclose') { const id = +form.dataset.id, note = v('on-pgnote-' + id).trim(), reply = v('on-pgreply-' + id).trim(); if (note.length < 3) throw { message: 'Write what was done in a few words.' }; await onApi('POST', `/api/gm/pages/${id}/close`, Object.assign({ note }, reply ? { reply } : {})); ON.msg = 'Page closed.'; return onLoadGm(); }   // MP-08d
     if (f === 'gmsay') { const t = v('on-gmsay').trim(); if (!t) throw { message: 'Write a message first.' }; const r = await onApi('POST', '/api/gm/broadcast', { text: t }); ON.msg = `Sent to ${r.sent} online.`; return onLoadGm(); }
     if (f === 'reauth') { await onApi('POST', '/api/auth/reauth', { password: v('on-repw') }); return onLoadAccount(); }
     if (f === 'profile') { const n = v('on-dname').trim(); await onApi('PATCH', '/api/account', { displayName: n || null }); ON.msg = 'Saved.'; return onLoadAccount(); }
@@ -1230,6 +1248,7 @@ function owCombat(p) {
   if (p.k === 'bard' || p.k === 'song') { owSongNews(p); return; }   // MP-05-08c
   if (p.k === 'theft') { owTheftNews(p, me); return; }   // MP-05-08b
   if (p.k === 'shout') { if (t && typeof p.say === 'string' && p.say) try { say(t, p.say); } catch (e) { } return; }   // MP-05-08b: a creature that caught a thief
+  if (p.k === 'refused' && p.what === 'help') { owHelp().err = p.reason || 'Not now.'; log(owHelp().err, '#ffb070'); if (PANEL === 'helppage') renderPanel(true); return; }   // MP-08d
   if (p.k === 'refused') { if (p.what === 'gather' || p.what === 'craft' || p.what === 'chest' || p.what === 'hide' || p.what === 'thief' || (p.what === 'item' && P.task && P.task.kind === 'owappraise')) P.task = null; log(p.reason || 'Not now.', '#ffb070'); return; }
   if (p.k === 'gate') { owGateOpen(p); return; }   // MP-05-06b: a Rune Gate opened in the realm
   if (p.k === 'quest') { owQuest(p); return; }   // MP-05-10: the optional quests
@@ -1272,6 +1291,7 @@ function owCombat(p) {
   if (p.k === 'cast' || p.k === 'fizzle' || p.k === 'missile' || p.k === 'mend' || p.k === 'spell') { owMagicEvent(p, a, t); return; }
   /* MP-05-02c: applying poison (your own work) and a loaded blade poisoning a creature (magic.js applyPoison's word) */
   if (p.k === 'coat') return owCoatNews(p);
+  if (p.k === 'help') return owHelpNews(p);   // MP-08d: your help page and the journey to town
   if (p.k === 'ignore') { ONW.ignores = owIgnoreList(p.list); if (p.msg) log(p.msg, '#9fd0ff'); if (PANEL === 'menu') renderPanel(true); return; }   // MP-08a
   if (p.k === 'meditate' || p.k === 'learned') return owMedNews(p);   // MP-05-06b: your trance, a scroll learned
   if (p.k === 'tome') { log(String(p.msg || ''), '#ffe08a'); try { snd('ui.page'); if (PANEL) renderPanel(); } catch (e) { } return; }   // UOR-1b: a rune tome changed
@@ -1717,6 +1737,72 @@ function owThrow(it) {
 function owIgnoreList(l) { return Array.isArray(l) ? l.filter(e => e && typeof e.id === 'string').map(e => ({ id: e.id, name: String(e.name || '') })) : []; }
 function owIgnoring(id) { return !!(ONW && ONW.ignores && id && ONW.ignores.some(e => e.id === id)); }
 function owIgnore(d) { if (!ONW || !d.id) return; owSend('ignore', { op: d.op === 'remove' ? 'remove' : 'add', id: d.id }); }
+
+/* MP-08d (server/src/world/help.ts, docs/server/HELP.md): the help menu. Page a Game Master with what the page is about (stuck,
+   report a player, a bug, anything else) and a few words; the server keeps one page per character and tells you when a Game
+   Master has it and when it is closed (with their reply, if they wrote one). "Help me to a town": stand still 30 s out of combat
+   and the server moves you to the nearest town, once every 6 hours. Overhead speech stays the only chat: there is no chat window. */
+const OW_HELP_CATS = [['stuck', 'Stuck'], ['harass', 'Report a player'], ['bug', 'Bug'], ['other', 'Other']];
+const OW_HELP_ACTS = new Set(['hpopen', 'hpcat', 'hpabout', 'hpsend', 'hpcancel', 'hpstuck', 'hpstop', 'hpreport']);
+function owHelp() { return ONW.help || (ONW.help = { page: undefined, cat: 'stuck', about: null, draft: '', err: '', stuckUntil: 0, sending: false }); }
+function owHelpNews(p) {
+  const H = owHelp(); H.err = ''; H.sending = false;
+  if (p.ph === 'page') { H.page = p.page || null; if (p.page) { H.draft = ''; H.about = null; } }
+  else if (p.ph === 'stuck') { H.stuckUntil = performance.now() + (p.left || 30) * 1000; clearInterval(H.tick); H.tick = setInterval(() => { if (!ONW || !H.stuckUntil || performance.now() > H.stuckUntil + 3000) { clearInterval(H.tick); return; } if (PANEL === 'helppage') renderPanel(true); }, 1000); }   // the countdown
+  else if (p.ph === 'stopped' || p.ph === 'sent') H.stuckUntil = 0;
+  else if (p.ph === 'claimed') H.page = p.page || (H.page ? Object.assign({}, H.page, { status: 'claimed' }) : H.page);
+  else if (p.ph === 'closed') H.page = null;
+  if (p.msg) log(p.msg, p.ph === 'stopped' ? '#ffb070' : '#9fd0ff');
+  if (p.reply) log('Game Master: ' + p.reply, '#ffd27a');   // the GM's words in the journal
+  if (PANEL === 'helppage') renderPanel(true);
+}
+function owHelpPanel() {
+  if (!ONW) return null;
+  const H = owHelp(), stuckLeft = H.stuckUntil ? Math.max(0, Math.ceil((H.stuckUntil - performance.now()) / 1000)) : 0;
+  let h = H.err ? `<p class="note" style="color:#ffb070" role="alert">${esc(H.err)}</p>` : '';
+  h += '<div class="sec">I am stuck</div>';
+  h += stuckLeft ? `<p class="note">Stand still: you will be helped to the nearest town in ${stuckLeft} s.</p>${btn('hpstop', 'Stay here')}`
+    : `<p class="note">Stand still for ${P_HELP().wait} seconds, out of combat and not a criminal, and you will be helped to the nearest town (from a dungeon level: Abeerdoom). Once every ${P_HELP().hours} hours.</p>${btn('hpstuck', 'Help me to a town', {}, 'ac')}`;
+  h += '<div class="sec">Page a Game Master</div>';
+  if (H.page === undefined) h += '<p class="note">Asking the help desk…</p>';
+  else if (H.page) {
+    const c = (OW_HELP_CATS.find(x => x[0] === H.page.cat) || [0, 'Page'])[1];
+    h += `<div class="row"><span class="nm">${esc(c)}${H.page.about ? ' · ' + esc(H.page.about) : ''}<br><span class="note">${H.page.status === 'claimed' ? 'A Game Master has your page.' : 'Waiting for a Game Master. Keep playing: you will be told.'}</span></span>${btn('hpcancel', 'Withdraw')}</div>`;
+  } else {
+    h += `<div class="seg" role="group" style="flex-wrap:wrap">${OW_HELP_CATS.map(([v, l]) => btn('hpcat', l, { v }, H.cat === v ? 'ac' : '')).join('')}</div>`;
+    if (H.cat === 'harass') {
+      const near = [...ONW.remotes.values()].filter(e => e.kind === 'remote' && e.characterId).sort((a, b) => dist(a, P) - dist(b, P)).slice(0, 12);
+      h += '<p class="note">Who? Choose a player near you, or describe them below.</p>' + (near.length ? near.map(e => `<div class="row"><span class="nm">${esc(e.name)}</span><span class="v">${dist(e, P).toFixed(0)} m</span>${btn('hpabout', H.about === e.characterId ? 'Chosen' : 'Choose', { id: e.characterId }, H.about === e.characterId ? 'ac' : '')}</div>`).join('') : '<p class="note">Nobody is near you.</p>');
+      h += '<p class="note">What was said near you in the last few minutes goes with a report: only lines you saw.</p>';
+    }
+    h += `<textarea id="hptext" maxlength="${ONP.HELP_TEXT_MAX}" rows="4" placeholder="${H.cat === 'stuck' ? 'Where are you, and what happened? (optional)' : 'What is wrong? A few words.'}" style="width:100%;box-sizing:border-box;background:#140d08;border:1px solid #6f5631;color:#efe2c4;border-radius:5px;font:inherit;padding:6px;margin:6px 0">${esc(H.draft)}</textarea>`;
+    h += `<div class="acts">${btn('hpsend', H.sending ? 'Sending…' : 'Send page', {}, 'ac')}</div><p class="note">One page at a time. A Game Master sees your name, where you stand and who is near.</p>`;
+  }
+  return ['Help', h];
+}
+const P_HELP = () => ({ wait: ONP.HELP_STUCK_WAIT || 30, hours: ONP.HELP_STUCK_HOURS || 6 });
+PANELS.helppage = owHelpPanel;
+function owHelpOpen(about) {
+  const H = owHelp(); H.err = '';
+  if (about) { H.cat = 'harass'; H.about = about; }
+  owSend('help', { op: 'status' });
+  uiOpen('helppage');
+}
+function owHelpAct(a, d) {
+  const H = owHelp(), el = $('#hptext'); if (el) H.draft = el.value;
+  if (a === 'hpopen') return owHelpOpen(null);
+  if (a === 'hpreport') return owHelpOpen(d.id || null);
+  if (a === 'hpcat') { H.cat = d.v; if (d.v !== 'harass') H.about = null; H.err = ''; return renderPanel(true); }
+  if (a === 'hpabout') { H.about = H.about === d.id ? null : d.id; return renderPanel(true); }
+  if (a === 'hpcancel') return owSend('help', { op: 'cancel' });
+  if (a === 'hpstuck') return owSend('help', { op: 'stuck' });
+  if (a === 'hpstop') return owSend('help', { op: 'stop' });
+  if (a === 'hpsend') {
+    if (H.sending) return; const text = (H.draft || '').trim().slice(0, ONP.HELP_TEXT_MAX);
+    if (H.cat !== 'stuck' && text.length < 8) { H.err = 'Say in a few words what is wrong.'; return renderPanel(true); }
+    H.sending = true; owSend('help', Object.assign({ op: 'page', cat: H.cat, text }, H.cat === 'harass' && H.about ? { about: H.about } : {})); renderPanel(true);
+  }
+}
 /* MP-05-03b: the hotbar is the server's: a slot as the protocol takes it, and the whole bar sent when it changed (checked each second) */
 function owSlotNorm(s) { return s && (s.k === 'item' || s.k === 'spell' || s.k === 'act') && typeof s.id === 'string' && /^[a-z0-9_.]{1,40}$/.test(s.id) ? { k: s.k, id: s.id } : null; }
 function owHotbarSync() {
@@ -2409,7 +2495,7 @@ function owBar() {
   if (!ONW) return; let el = $('#owbar');
   if (!el) { el = document.createElement('div'); el.id = 'owbar'; el.setAttribute('role', 'status'); document.body.appendChild(el); }
   const L = ONW.L, st = L.status === 'connected' ? 'Online' : L.status === 'ended' ? 'Disconnected' : 'Reconnecting…';
-  const html = `<span class="ondot ${onEsc(L.status)}"></span><b>${st}</b><span class="owalpha">Alpha</span><span>${owPlayersNear()} nearby</span>${ONW.items ? '<button type="button" class="ccb sm" data-a="bag">Bag</button><button type="button" class="ccb sm" data-a="eqwin">Gear</button>' : ''}${ONW.magic ? '<button type="button" class="ccb sm" data-ow="spells">Spells</button>' : ''}${L.rtt != null ? `<span>${L.rtt} ms</span>` : ''}${P && P.ghost ? `<span class="owghost">Ghost</span>${owNearShrine() ? '<button type="button" class="ccb sm pri" data-ow="res-shrine">Restore at shrine</button>' : ''}${P.report && P.report.online ? `<button type="button" class="ccb sm" data-ow="report">Report murder by ${onEsc(P.report.name)}${P.report.more ? ' (+' + P.report.more + ')' : ''}</button>` : ''}` : ''}<button type="button" class="ccb sm" data-ow="opts">Options</button><button type="button" class="ccb sm" data-ow="leave">Leave world</button>`;
+  const html = `<span class="ondot ${onEsc(L.status)}"></span><b>${st}</b><span class="owalpha">Alpha</span><span>${owPlayersNear()} nearby</span>${ONW.items ? '<button type="button" class="ccb sm" data-a="bag">Bag</button><button type="button" class="ccb sm" data-a="eqwin">Gear</button>' : ''}${ONW.magic ? '<button type="button" class="ccb sm" data-ow="spells">Spells</button>' : ''}${L.rtt != null ? `<span>${L.rtt} ms</span>` : ''}${P && P.ghost ? `<span class="owghost">Ghost</span>${owNearShrine() ? '<button type="button" class="ccb sm pri" data-ow="res-shrine">Restore at shrine</button>' : ''}${P.report && P.report.online ? `<button type="button" class="ccb sm" data-ow="report">Report murder by ${onEsc(P.report.name)}${P.report.more ? ' (+' + P.report.more + ')' : ''}</button>` : ''}` : ''}<button type="button" class="ccb sm" data-a="hpopen">Help</button><button type="button" class="ccb sm" data-ow="opts">Options</button><button type="button" class="ccb sm" data-ow="leave">Leave world</button>`;
   if (el.dataset.h !== html) { el.innerHTML = html; el.dataset.h = html; }   // rebuild only on change: a rebuild under a finger (many messages a second) swallowed the tap on Leave
 }
 function owEnded(note) {
@@ -2454,6 +2540,7 @@ document.addEventListener('click', e => {
   if (fb && ONW.magic && ((fb.dataset.a === 'abil' && fb.dataset.id === 'meditate') || (fb.dataset.a === 'skuse' && fb.dataset.k === 'meditation'))) { e.preventDefault(); e.stopImmediatePropagation(); try { if (fb.dataset.a === 'skuse') closePanel(); owMeditate(); } catch (x) { console.error(x); } return; }   // MP-05-06b: active meditation
   if (fb && ONW.magic && ONW.items && fb.dataset.a === 'mlearn') { e.preventDefault(); e.stopImmediatePropagation(); try { owLearn(fb.dataset.s); } catch (x) { console.error(x); } return; }   // MP-05-06b: a scroll into the book
   if (fb && ONW.magic && OW_MAGIC_ACTS.has(fb.dataset.a)) return;   // MP-05-06: the book's tabs and details draw; Cast, Read and Cancel reach the server through castSlot / cancelCast
+  if (fb && OW_HELP_ACTS.has(fb.dataset.a)) { e.preventDefault(); e.stopImmediatePropagation(); try { owHelpAct(fb.dataset.a, fb.dataset); } catch (x) { console.error(x); } return; }   // MP-08d: the help menu
   if (fb && fb.dataset.a === 'ignore') { e.preventDefault(); e.stopImmediatePropagation(); try { owIgnore(fb.dataset); } catch (x) { console.error(x); } return; }   // MP-08a
   if (fb && OW_OPTIONS.has(fb.dataset.a) && PANEL === 'menu') return;   // a setting on this device: the game's own handler runs
   if (fb && fb.dataset.a === 'desel' && ONW.combat) { e.preventDefault(); e.stopImmediatePropagation(); if (P.armed) owSend('target', { nid: null }); P.sel = null; P.armed = false; refreshHud(); return; }

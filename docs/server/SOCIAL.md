@@ -25,9 +25,13 @@ Backlog row MP-08-* in [MP_BACKLOG.md](MP_BACKLOG.md). One slice per PR. Speech 
 - **Tests.** `tests/server/unit/ignore.test.ts` (rules and protocol), `tests/server/realtime.test.ts` "ignore: …" (over the
   real gateway: not heard by the ignorer, heard by others, refusals, saved on sign-out, back in the welcome, removed).
 
-## Still open
+## MP-08d — Help menu, player reports and the GM help queue (done)
 
-- **Report** (abuse reports to moderators) waits on the owner's moderation and retention decision (master plan §11, §14).
+The classic help menu: page a Game Master (stuck, report a player, bug, other), one page at a time with a snapshot of the
+moment, a GM queue with claim, go to, send to town and close, and the self-help journey to a town for the stuck. Full rules:
+[HELP.md](HELP.md).
+
+## Still open
 - **Trade requests** from an ignored player: once secure trade (MP-06-02, PR #340) is in, an ignored character's trade
   offer should be refused silently too.
 - **Parties and guilds** have no offline counterpart yet (player parties, guild membership and roles); they need a design

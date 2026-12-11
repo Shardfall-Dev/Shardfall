@@ -179,7 +179,7 @@ Progress saves to the browser's local storage. If a save cannot be read, the sta
 - `tests/server/unit/chat.test.ts` — the chat rules and the `say` protocol message; `tests/server/realtime.test.ts` covers delivery by range and limits.
 - `tests/server/unit/living.test.ts`, `tests/server/living.test.ts` — Server Living World step 1: a realm alive with nobody online, the population through a restart (ids, places, spawner timers, time away, dice), settling, rejected rows, an unreadable database, epoch fencing; the second file runs it on PostgreSQL without a single client.
 - `tests/greenhand.test.js` — the Greenhand standing's pure rules (`shared/greenhand.js`): 5 hours, renouncing twice, damaged records are veterans, the harm and loot rules: `node tests/greenhand.test.js`
-- `tests/greenhand-smoke/run.py` — the Greenhand standing in Chrome: green name, a hostile creature holds back until struck, death keeps the belongings and carries the ghost, another's kill waits two minutes, no attacking the innocent, renouncing, the time running out, reload, old saves are veterans: `python3 tests/greenhand-smoke/run.py Shardfall_v0.244.html`
+- `tests/greenhand-smoke/run.py` — the Greenhand standing in Chrome: green name, a hostile creature holds back until struck, death keeps the belongings and carries the ghost, another's kill waits two minutes, no attacking the innocent, renouncing, the time running out, reload, old saves are veterans: `python3 tests/greenhand-smoke/run.py Shardfall_v0.247.html`
 - `tests/nameplate-smoke/run.py` — overhead names in Chrome: every drawn actor named with nothing selected, measured heights (rat, person, troll, boss), notoriety, hostility and ownership colours and tags, zoom, six overlapping rats, deterministic layout, selection, hidden / invisible / not drawn, ghost, Menu → Names, phone portrait and landscape, save and reload: `python3 tests/nameplate-smoke/run.py Shardfall_v0.113.html [chrome] [screenshot-dir]`
 - `tests/controls-smoke/run.py` — v0.82 movement and targeting in Chrome: the one world speed constant (walk 4.1, run 5.3 tiles a second, shared with the online step), sprint drain 5 a second, holding the right mouse button walks toward the pointer (Shift runs, the pointer steers, release stops, no browser menu over the world, no drift on your own feet), keyboard walking, left click still selects, and the red outline on the creature you attack (a selected one keeps its ring only; name height still measured): `python3 tests/controls-smoke/run.py Shardfall_v0.113.html`
 - `tests/gm-smoke/clips.py` — gear graphics beyond idle (Stage 6b) in Chrome: every weapon, armour set, clip, direction and body through the real renderer; art gaps graded against `tests/gm-smoke/clips_baseline.json`: `python3 tests/gm-smoke/clips.py Shardfall_v0.131.html [chrome] [--shots DIR] [--update-baseline]`
@@ -195,6 +195,28 @@ More kinds of magic loot, offline and online, under Shardfall's own names (`docs
 - **Drop table by tier**: every kill of a creature of difficulty 50+ rolls once for an extra magic item (3 % at tier 1 up to 15 % at tier 5, 50 % for tier 6 and bosses), on top of the older rare drops; dungeon chests and dug treasure can hold wands and charged pieces.
 - **Merchants** pay a premium for identified magic inside the existing `SF.GEAR_SELL` ×2 cap; unidentified magic sells as plain.
 - Online: loot is rolled on the server's seeded streams, slayers count in server swings, `cast { op: 'prep', spell, wand }` uses a charge (journal row `spell.wand`). New player wiki page "Magic items". Tests: `tests/server/unit/magic-loot.test.ts`, `tests/loot-smoke/magic_loot.py`.
+
+## v0.247 — Online: the help menu, player reports and the Game Master help queue (MP-08d)
+
+The classic help menu, online (`docs/server/HELP.md`). Nothing changes offline.
+
+- **Help** on the bottom bar (also Options → Help): page a Game Master when you are stuck, someone is harassing you, something is broken, or anything else. One page at a time; you are told when a Game Master has it and when it is closed, with their reply. **Withdraw** takes it back.
+- **Report a player**: choose them, ⋯ → **Report**. What was said near you in the last few minutes (only lines you saw) goes with the report, with who stood near and where.
+- **Help me to a town**: stand still for 30 seconds, out of combat and not a criminal, and you are taken to the nearest town (from a dungeon level, Abeerdoom). Once every 6 hours per account.
+- Game Masters (moderator or admin) see the queue in the online GM tools: claim, go to the page with their own character, send a stuck player to town, close with a note and a reply. Every step is audited; a GM never answers their own page.
+- Limits against spam: 2 minutes between pages, 10 a day per account. Old pages are cleared: unanswered after 14 days, the speech in a closed page after 30, the page after 180. The account export lists your pages; deleting the account deletes them.
+- Server: migration `20261211100000_help_pages.sql` (`game.help_pages`), protocol `help { op }` (no version change), GM permission `help`.
+- Tests: `tests/server/help.test.ts`, `tests/server/unit/help.test.ts`, and the browser flow `tests/e2e/online_flow.py` (a report from the phone).
+
+## v0.246 — Server: a crowd's world tick 40 % cheaper
+
+The 200-player crowd (`BOTS=200 SCENARIO=crowd npm run test:load`, 200 bots and 600 piles at Saltmarsh Quay) had crept up to its 15 ms limit as the online world grew. Profiling `World.step` showed the world systems were not the cause (all of them together about 2 ms a tick): two thirds of the tick was the interest scan, every character checking every body near it.
+
+- The interest scan now reads each grid cell from a snapshot made once a tick (slot, nid, position, realm, moved), shared by every character near it, instead of each character reading the fields of 800 differently shaped bodies. A cell whose bodies are all beyond the leave radius is skipped.
+- The bodies that leave a character's view are found during that scan; the character's whole known list is walked only when the scan could not account for every known body (one hidden since, one beyond the scanned cells).
+- What is sent does not change: a new test plays a busy scene (walkers, teleports, hiding, a second realm, creatures, piles, joins and leaves) and checks tick by tick that every character gets the same enters in the same order, the same move rows in the same order and the same leavers as the plain scan sent (`tests/server/unit/crowd.test.ts`).
+- Measured on one machine with #367's runner: main 16.8–20.5 ms a tick, now 11.6–11.7 ms; all 200 connected and seeing each other.
+- A tick budget test (`tests/server/unit/tick-budget.test.ts`, in CI) plays the same crowd in process and fails when the step, the interest scan or any system goes over its ceiling, measured against a yardstick taken on the same machine (`docs/server/METRICS.md`).
 
 ## v0.244 — Bank notes and rune tomes (UOR-1a, UOR-1b)
 
@@ -212,6 +234,20 @@ The last of the offline adventurer life now runs on the server too (`docs/server
 - They answer to the PvP law as a character does: an attack on an innocent or robbing an innocent's body turns them grey, a killing counts a murder and five make them red. Their victims may fight back lawfully, guards go for them in town, and their names show grey or red.
 - Now and then two adventurers of Mynoc or Vespar go down the Sunken Bell together, hunt its levels and come home with what they found (Moonglen is an island, so its two stay).
 - `tools/export-world.py` now writes the outlaws and the way to the Sunken Bell into `server/data/townsfolk.json`.
+## v0.245 — Server: a save whose answer was lost is read back, not retried blind (MP-02-06 follow-up)
+
+When the connection to the database drops in the middle of a COMMIT, the server could not tell whether the save went in. It treated it as failed, and until the retry another save could put a picked-up item back on the ground (or leave a dropped one off it); a crash in that window duplicated or lost the item.
+
+- The server now notes each save's transaction id when it begins, and when a COMMIT fails it asks the database what became of that transaction (`pg_xact_status`). Committed: the save is confirmed at once and nothing stays in transit. Aborted or unknown: it is retried as before.
+- Applies to item, trade, position and world saves. `/api/metrics` counts lost, recovered, aborted and unknown COMMITs (`db.commits`).
+- Docs: `docs/server/CONSERVATION.md` "Lost COMMIT answers". Tests: `tests/server/lost-commit.test.ts`.
+## v0.245 — Starter lessons: the bank, a fair price, binding wounds and a paid lesson (offline and online)
+
+Four short Abeerdoom errands that teach how the town's services work (`docs/design/ABEERDOOM_TUTORIAL_QUEUE.md` Stage 4, batch 1; `docs/server/QUESTS.md`).
+
+- **A Safe Place for Gold** (Aldous Penwright, West Bank): deposit, then withdraw. **A Fair Price** (Hal Brightwater): buy one thing, sell one back. **Binding Wounds** (Brother Cael): carry two bandage treatments through. **A Lesson Paid For** (Sister Ilse): buy one lesson from any teacher; her speech also tells what a ghost does. No skill is asked; each gives a little gold to try with and a purse at the end.
+- Two small new quest events, `trade` (buy, sell, deposit, withdraw, train) and `bandage`, fire from the counters and from a finished treatment, offline (`src/game.js`) and online (`World.counter`, `finishBandage`, `STEP_RULES` in `server/src/world/quests.ts`). The bank panel now shows its giver's quest like a shop does.
+- `server/data/resources.json` re-exported. Tests: `tests/server/unit/quests.test.ts` and `tests/abeerdoom-smoke/run.py` (10c).
 
 ## v0.242 — Online: the adventurers learn, mend their kit, walk back as ghosts and move between towns (MP-04-04e, part 2)
 

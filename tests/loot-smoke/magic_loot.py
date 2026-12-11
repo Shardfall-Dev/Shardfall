@@ -1,5 +1,5 @@
 # Magic loot breadth (UOR-7, docs/design/MAGIC_LOOT.md) in the real game (Playwright + Chrome):
-#   python3 tests/loot-smoke/magic_loot.py Shardfall_v0.244.html [/path/to/chrome]
+#   python3 tests/loot-smoke/magic_loot.py Shardfall_v0.247.html [/path/to/chrome]
 # A wand is refused unidentified, then casts on one charge (no reagents, mana or Magery) at its own power and is released at a
 # creature; a charged ring works only worn and its boon lands on the wearer at once; a silvered weapon hits the dead harder; a
 # strong creature's kill can drop one more magic item; the item card names Shardfall's tier names and offers Use; identifying
