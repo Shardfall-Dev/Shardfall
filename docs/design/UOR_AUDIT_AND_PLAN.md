@@ -291,10 +291,12 @@ Not recommended: item insurance (works against full loot), later-era item proper
 Taken under the owner's standing rule for this project (take the recommended option and keep going); the owner may
 still change any of them.
 
-1. **Housing land**: houses stand on open land outside town guard zones, at least a set distance from roads,
-   shrines, camps and dungeon mouths, never in `STOREY_SEA` or a dungeon pocket's sea; **one house per account**
-   (as in the era); a house **decays after 7 real days** with no visit by its owner or a co-owner, and any such
-   visit refreshes it.
+1. **Housing land and upkeep**: houses stand on open land outside town guard zones, at least a set distance from
+   roads, shrines, camps and dungeon mouths, never in `STOREY_SEA` or a dungeon pocket's sea; **one house per
+   account** (as in the era). Upkeep is the owner's own decision (2026-12-11): "7 days is not good. Need
+   maitenance fee and longer time like to collapse". So a house costs a **maintenance fee**, and an unpaid house
+   takes **much longer than 7 days** to collapse. The fee and the countdown are designed in
+   `docs/design/HOUSING.md` (the housing design thread), not here.
 2. **Guild wars**: members of two guilds at war may fight each other **inside guarded towns without the guards
    stepping in** (as in the era); anyone else they hurt is still a crime as usual.
 3. **Banner war**: **wanted, later** (UOR-8, after guilds); joining is a choice, and a **Greenhand cannot join**

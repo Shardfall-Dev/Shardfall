@@ -76,3 +76,7 @@ Asked whether to build the PvP law (murder counts, red names, guards in towns, a
 - A murdered character reports its murderers from the ghost; each report is one count, short-term for 8 hours and long-term for 40 hours of play. A murderer who dies with five or more short-term counts loses part of its skills and stats when restored (10–20 %).
 - Full loot of bodies. Guards in towns fight criminals and murderers and answer "Guards!"; townsfolk and shops refuse murderers. A character lingering after logout is attackable under the same rules.
 - Offline and online follow one core, `shared/law.js`. Details and the choices made: `docs/design/PVP_LAW.md`.
+
+## Housing upkeep (owner, 2026-12-11)
+Shown a plan where an unvisited house decays after 7 real days, Asmax answered, word for word: "Yeah we need housing but 7 days is not good. Need maitenance fee and longer time like to collapse".
+- Player housing is wanted. A house costs a maintenance fee, and a house whose fee is not paid takes much longer than 7 days to collapse. The fee, the countdown and its stages are set in `docs/design/HOUSING.md`.
