@@ -2,7 +2,7 @@
    snapshot the realtime gateway sends. Every query is scoped by account id: a guessed UUID of someone else's character
    behaves exactly like a character that does not exist. */
 import type { Db, Tx } from '../db/pool';
-import { tx, isUniqueViolation } from '../db/pool';
+import { tx, writeTx, isUniqueViolation } from '../db/pool';
 import { audit } from '../auth/sessions';
 import { fail } from '../auth/guard';
 import type { RulesApi } from '../../../shared/game-rules-adapter';
@@ -167,7 +167,7 @@ export class Characters {
      alpha lobby and the tests that run without creatures); the gateway passes one whenever a living world runs. */
   async savePositions(list: { id: string; x: number; y: number; sect: number; town: string; stam: number; hotbar?: unknown[]; pets?: unknown[]; ignores?: unknown[]; law?: { flag: number; counts: number[] }; greenhand?: { s: number; end: string | null }; combat?: { hp: number; mana: number; ghost: boolean; skills: any; str: number; dex: number; int: number; quests?: unknown } }[], fence: Fence | null) {
     if (!list.length) return 0;
-    return tx(this.db, async c => {
+    return writeTx(this.db, async c => {
       if (fence) await assertOwner(c, fence);
       const realm = fence ? fence.realmId : null;
       const fought = list.filter(a => a.combat);
@@ -225,7 +225,7 @@ export class Characters {
      that an item came from or went to. If it throws, nothing is written. */
   async saveInventory(characterId: string, rows: ItemRow[], progress: Progress | undefined, fence: Fence | null, also?: (c: Tx) => Promise<void>, journal: Entry[] = [],
     record?: (c: Tx) => Promise<void>) {   // MP-09-02: a GM command's audit row, committed with the change
-    await tx(this.db, async c => {
+    await writeTx(this.db, async c => {
       if (fence) await this.homeCheck(c, fence, [characterId]);
       if (also) { if (!fence) throw new Error('a ground write needs the realm epoch'); await also(c); }
       await this.writeProgress(c, characterId, progress);
@@ -240,7 +240,7 @@ export class Characters {
      second's: an id the second gave away is already the first's and is not deleted with the second's old rows). */
   async saveTrade(sides: { id: string; rows: ItemRow[]; progress: Progress | undefined }[], fence: Fence | null, also?: (c: Tx) => Promise<void>, journal: Entry[] = []) {
     if (sides.length !== 2 || sides[0].id === sides[1].id) throw new Error('a trade write is two different characters');
-    await tx(this.db, async c => {
+    await writeTx(this.db, async c => {
       if (fence) await this.homeCheck(c, fence, sides.map(x => x.id));
       if (also) { if (!fence) throw new Error('a ground write needs the realm epoch'); await also(c); }
       for (const x of sides) await this.writeProgress(c, x.id, x.progress);

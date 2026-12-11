@@ -123,7 +123,7 @@ test('a boss ward takes at most half of each blow (an ordinary ward can swallow 
 test('rare drops: a boss’s come with a hidden magic property, by the game’s chances', () => {
   const d = DATA.species.bellkeeper; const rng = lcg(11); let rare = 0, magic = 0;
   const rareIds = new Set(d.rare!.map(r => r[0]));
-  for (let i = 0; i < 60; i++) for (const it of rollLoot(SF, d, rng)) if (rareIds.has(it.id)) { rare++; if (it.magic) { magic++; assert.equal(it.unid, true, 'unidentified'); } assert.ok(it.cond === undefined || it.cond <= it.omax || it.cond <= 100); }
+  for (let i = 0; i < 60; i++) for (const it of rollLoot(SF, d, rng)) if (rareIds.has(it.id)) { rare++; if (it.magic) { magic++; assert.equal(it.unid, true, 'unidentified'); } assert.ok(it.cond === undefined || it.cond <= (it.maxc ?? 100), 'condition within its maximum (UOR-7: a durability level raises both)'); }
   assert.ok(rare >= 20, 'rare drops: ' + rare); assert.ok(magic >= rare * .5, `a boss’s rare drops carry magic: ${magic}/${rare}`);
   const plain = rollLoot(SF, { loot: { gold: [1, 2] } }, rng); assert.ok(plain.every(it => !it.magic), 'no rare table, no magic');
 });

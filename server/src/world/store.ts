@@ -15,7 +15,7 @@
    newer epoch and throws FencedError, which rolls the whole transaction back.
    MemoryWorldStore is the same contract in memory, for unit tests. */
 import type { Db, Tx } from '../db/pool';
-import { tx } from '../db/pool';
+import { tx, writeTx } from '../db/pool';
 import { insertEntries, type Entry } from './ledger';
 
 export interface StateRow { key: string; version: number; data: unknown }
@@ -61,7 +61,7 @@ export class PgWorldStore implements WorldStore {
     return r.rows.map((o: any) => ({ key: o.key, version: o.version, data: o.data }));
   }
   async save(realmId: string, epoch: number, rows: SaveRow[], at: number, journal: Entry[] = []): Promise<boolean> {
-    return tx(this.db, async c => {
+    return writeTx(this.db, async c => {
       /* the owner row is taken for share first and only updated last, so character writes are not held behind the upserts */
       const o = await c.query(`select 1 from game.world_state where realm_id = $1 and key = $2 and version = $3 for share`, [realmId, OWNER, epoch]);
       if (!o.rowCount) return false;

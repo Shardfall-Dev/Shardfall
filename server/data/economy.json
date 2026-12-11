@@ -1,6 +1,6 @@
 {
  "format": 1,
- "build": "0.244",
+ "build": "0.250",
  "world": "6e7c113a",
  "posts": [
   {
@@ -1279,6 +1279,7 @@
   "ironbar": 16,
   "ironshard": 1,
   "katana": 80,
+  "key": 2,
   "kindling": 2,
   "kite_shield": 90,
   "knife": 8,
@@ -1461,6 +1462,7 @@
   "venom": 22,
   "vial": 3,
   "vikingsword": 85,
+  "wand": 60,
   "waraxe": 75,
   "warfork": 70,
   "warmace": 85,

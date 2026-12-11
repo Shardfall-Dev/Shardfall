@@ -381,6 +381,8 @@ ITEM('feast', { n: 'Saltmarsh feast', kg: 1.2, stack: 1, cat: 'food', use: 'eat'
 // tinkering: practice boxes for Lockpicking and Remove Trap, instruments of the trade, and tools for the new skills
 ITEM('lockbox', { n: 'Tinker\'s lockbox', kg: 3, cat: 'tool', lockable: true });
 ITEM('trapbox', { n: 'Trapped practice box', kg: 3, cat: 'tool', trappable: true });
+ITEM('key', { n: 'Key', kg: .1, cat: 'tool' });   // shared/locks.js: { keyId, lbl }; never stacks (each opens its own lock)
+{ const keyless = SF.itemName; SF.itemName = it => it.id === 'key' ? (it.lbl ? it.lbl.charAt(0).toUpperCase() + it.lbl.slice(1) + ' key' : 'Key') : keyless(it); }
 ITEM('sextant', { n: 'Sextant', kg: 1, stack: 1, cat: 'tool' });
 ITEM('spyglass', { n: 'Spyglass', kg: 1, stack: 1, cat: 'tool' });
 ITEM('clockwork', { n: 'Clockwork movement', kg: 1.5, stack: 1, cat: 'tool' });
@@ -397,7 +399,7 @@ ITEM('map_world', { n: 'World map', kg: .05, stack: 1, cat: 'scroll' });
 ITEM('blankscroll', { n: 'Blank scroll', kg: .05, stack: 1, cat: 'scroll' });
 ITEM('kindling', { n: 'Kindling', kg: .5, stack: 1, cat: 'timber' });
 ITEM('bedroll', { n: 'Bedroll', kg: 2, cat: 'tool' });
-PRICE({ poison_lesser: 12, poison_greater: 45, poison_deadly: 90, greater_draught: 60, fishstew: 12, meatpie: 18, feast: 45, lockbox: 40, trapbox: 45, sextant: 70, spyglass: 90, clockwork: 140,
+PRICE({ poison_lesser: 12, poison_greater: 45, poison_deadly: 90, greater_draught: 60, fishstew: 12, meatpie: 18, feast: 45, lockbox: 40, key: 2, trapbox: 45, sextant: 70, spyglass: 90, clockwork: 140,
   mappen: 10, scribepen: 10, crook: 15, blankmap: 4, map_local: 18, map_city: 35, map_sea: 60, map_world: 110, blankscroll: 3, kindling: 2, bedroll: 25 });
 const RX = o => SF.RECIPES.push(o);
 RX({ id: 'poison_lesser', out: 'poison_lesser', qty: 1, skill: 'alchemy', min: 0, diff: 15, station: 'still', inputs: { blacksalt: 1, vial: 1 } });
@@ -453,7 +455,7 @@ SK.inscDiff = circle => circle * 12.5 - 5;
 SK.inscMin = circle => Math.max(0, (circle - 2) * 12.5);
 /* Spirit Speak: for a minute and more you understand the dead */
 SK.spiritFor = s => 60 + s;
-/* magic loot (Item Identification reveals it; it works either way). Weapons: damage +1/+3/+5/+7/+9 (ruin … vanquishing) or accuracy
+/* magic loot (Item Identification reveals it; it works either way). Weapons: damage +1/+3/+5/+7/+9 (honed … doomwrought; names and the rest of the magic loot in src/equipment.js SF.MAGIC_LOOT) or accuracy
    +5 … +25 skill; armor: +1 … +5 AR on the piece (Shardfall scale for region armor). Unidentified until identified. */
 SK.MAGIC_DMG = SF.MAGIC_DMG;
 SK.rollMagic = (id, lvlMax, rng) => {
