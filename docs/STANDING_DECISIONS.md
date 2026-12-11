@@ -76,3 +76,8 @@ Asked whether to build the PvP law (murder counts, red names, guards in towns, a
 - A murdered character reports its murderers from the ghost; each report is one count, short-term for 8 hours and long-term for 40 hours of play. A murderer who dies with five or more short-term counts loses part of its skills and stats when restored (10–20 %).
 - Full loot of bodies. Guards in towns fight criminals and murderers and answer "Guards!"; townsfolk and shops refuse murderers. A character lingering after logout is attackable under the same rules.
 - Offline and online follow one core, `shared/law.js`. Details and the choices made: `docs/design/PVP_LAW.md`.
+
+## Player housing (owner, 2026-12-11)
+Asked where houses may stand, how many per account and how they decay, Asmax answered that Claude should take the recommended answers, then, on a 7-day decay draft, word for word: "Yeah we need housing but 7 days is not good. Need maitenance fee and longer time like to collapse".
+- Houses stand on open wild land anywhere that passes the placement rules, never in towns' guarded ground, the starter grounds, pockets or the old starter island. One house per account.
+- A house is kept by a weekly maintenance fee taken from the owner's bank (or the house's prepaid upkeep purse). It falls only after 4 unpaid weeks, or 90 days without a visit by its owner or a co-owner, with warning stages before either; its contents then lie on the ground for anyone. The numbers are first values in `HOUSE.*`. Details: `docs/design/HOUSING.md`.
