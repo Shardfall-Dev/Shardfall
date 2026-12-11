@@ -65,13 +65,36 @@ boot `reconcile` row covers their gold.
   it (it answers "only just put down", as for a drop in transit), so one item id is never saved with two takers.
 - Fixed: a character that takes back from its own drop or body before that drop or death is written: the put-back is
   skipped (the database still has the item with that character).
-- Open (follow-up): a write whose COMMIT succeeded but whose answer was lost (the connection dropped during COMMIT) is
-  treated as failed, so its transit entries stay. For a take, other writers then put the item back on the ground while the
-  taker's rows already hold it; for a drop (since MP-02-03) other writers leave it off the ground while the dropper's rows no
-  longer hold it. Either survives only a crash or takeover before the retry. Fix: when a write fails without an SQL error
-  code, look up one of its journal `tx_id`s and treat a hit as committed.
+- Fixed (follow-up, vNEXT): a write whose COMMIT succeeded but whose answer was lost (the connection dropped during COMMIT)
+  was treated as failed, so its transit entries stayed: for a take, other writers put the item back on the ground while the
+  taker's rows already held it; for a drop, other writers left it off the ground while the dropper's rows no longer held it.
+  A crash or takeover before the retry kept the duplicate or the loss. See "Lost COMMIT answers" below.
 - Open (low): a take whose taker's write can never commit (the character row deleted while in the world) keeps its entry
   until the restart: the item stays on every saved ground row and comes back on the ground. No duplicate.
+
+## Lost COMMIT answers
+
+The item, trade, position and world writes (`Characters.saveInventory`, `saveTrade`, `savePositions`, `PgWorldStore.save`)
+go through `writeTx` (`server/src/db/pool.ts`) instead of the plain `tx`:
+
+- the transaction's id is taken with BEGIN (`BEGIN; SELECT pg_current_xact_id()`, one round trip, no extra query);
+- when COMMIT fails for any reason, its fate is asked on another connection with `pg_xact_status`, the function PostgreSQL
+  provides for exactly this case, up to 4 times (250 ms, 500 ms, 750 ms apart while the database is unreachable or the
+  commit is still in progress);
+- `committed`: the write is returned as done, so the gateway confirms it (`saved`), clears its transit entries and does not
+  retry it; `aborted`: the original error, as before; unknown (the database could not be asked in time, or the id is too
+  old): an `AmbiguousCommit` error and the caller retries as before. A retry rewrites a whole snapshot, so committing the same
+  state twice changes nothing, and its journal rows are idempotent by `tx_id`. What is left is only the case where the
+  database stays unreachable for the whole check, and then the next write cannot commit either until it is back;
+- the broken connection is discarded, never handed out again (`release(err)`);
+- `/api/metrics` `db.commits`: `lost` (COMMITs that failed), `recovered` (committed after all), `aborted`, `unknown`.
+
+Tests: `tests/server/lost-commit.test.ts` against a real PostgreSQL: a COMMIT answer lost after it committed (returned as
+done, the pool goes on working), a connection cut before COMMIT (aborted, fails), a deferred constraint refusing the COMMIT
+(aborted, the SQL error stands), the database unreachable for the check (ambiguous), and through the gateway a drop and a
+take whose COMMIT answers are lost: both confirmed, nothing left in transit, no write counted as failed, and after a world
+save and a crash the 40 gold is with the taker only, never also on the ground. The last test fails on the code before this
+change.
 
 ## Runs
 
