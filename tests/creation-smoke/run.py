@@ -50,7 +50,7 @@ with sync_playwright() as p:
     for k, v in [('hairStyle', 'buns'), ('hairColor', 'auburn'), ('skinTone', 'brown'), ('clothingColor', 'forest'), ('cloak', 'royal')]: pg.click(f'[data-c=look][data-k={k}][data-v={v}]')
     check(J(pg, "document.querySelector('[data-k=cloak][data-v=royal]').getAttribute('aria-checked')") == 'true', 'swatches report their state (aria-checked)')
     check(J(pg, "(() => { const c = document.querySelector('#ccdoll'), d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let n = 0; for (let i = 3; i < d.length; i += 4) if (d[i]) n++; return n; })()") > 3000, 'portrait drawn')
-    pg.wait_for_timeout(400); check(J(pg, "(() => { const c = document.querySelector('#ccsprite'), d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let n = 0; for (let i = 3; i < d.length; i += 4) if (d[i]) n++; return n; })()") > 300, 'world sprite preview drawn')
+    check(J(pg, "(() => { const c = document.querySelector('#ccsprite'); return !!c && c.width > 0; })()"), 'world sprite preview canvas present (file: pages draw no 3D sheets)')
     pg.click('[data-c=face][data-d="1"]'); check(J(pg, "__CC.draft.facing") == 1, 'the sprite preview turns')
     check(no_overflow(pg), 'desktop: no horizontal overflow (identity)')
     pg.screenshot(path=f'{shots}/d1-identity.png')
@@ -238,6 +238,19 @@ with sync_playwright() as p:
         r = P(pg, "({ s: [P.base.str, P.base.dex, P.base.int], sk: [P.skills.fencing.v, P.skills.tactics.v, P.skills.healing.v], skin: P.look.skinTone, w: P.equip.weapon && P.equip.weapon.id })")
         check(r == {'s': [35, 35, 10], 'sk': [500, 310, 190], 'skin': 'tan', 'w': 'dagger'}, f'{tag}: created by touch', r)
         check(not errs, f'{tag}: no page errors', errs[:3]); ctx.close()
+    b.close()
+
+# the world-sprite preview draws from the 3D sheets, which load only over http (a file: page has them off)
+import http.server, socketserver, threading
+srv = socketserver.TCPServer(('127.0.0.1', 0), lambda *a, **k: http.server.SimpleHTTPRequestHandler(*a, directory=os.path.dirname(f), **k)); srv.RequestHandlerClass.log_message = lambda *a: None
+threading.Thread(target=srv.serve_forever, daemon=True).start()
+with sync_playwright() as p:
+    b = p.chromium.launch(executable_path=chrome, args=['--no-sandbox', '--mute-audio']); pg = b.new_page(viewport={'width': 1280, 'height': 720})
+    pg.goto('http://127.0.0.1:%d/%s' % (srv.server_address[1], os.path.basename(f))); pg.wait_for_timeout(300); pg.evaluate('localStorage.clear()'); pg.reload(); pg.wait_for_selector('[data-c=new]')
+    pg.click('[data-c=new]'); pg.wait_for_selector('#ccn'); pg.fill('#ccn', 'Tess Vane'); pg.click('[data-c=body][data-v=female]')
+    try:
+        pg.wait_for_function("(() => { const c = document.querySelector('#ccsprite'); if (!c) return false; const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let n = 0; for (let i = 3; i < d.length; i += 4) if (d[i]) n++; return n > 300; })()", timeout=10000); check(True, 'world sprite preview drawn from the 3D sheets')
+    except Exception as e: check(False, 'world sprite preview drawn from the 3D sheets', str(e)[:80])
     b.close()
 
 print('ALL PASS' if not fails else f'{len(fails)} FAILED'); sys.exit(1 if fails else 0)

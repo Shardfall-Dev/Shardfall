@@ -2605,10 +2605,8 @@ function drawTall(t, x, y) {
 }
 const TALL = new Uint8Array(64); for (const t of [30, 31, T.CL, T.GV, T.CP, T.HB, T.CH, T.TR, T.WL, 36, T.RK, T.FG, T.AN, T.AK, T.LP, T.BN, T.ST, T.FP, T.RB, T.FN, T.BL, T.MR]) TALL[t] = 1;
 
-/* ---- Saltmarsh Scout atlas: screen-direction sectors, feet at (48,86) ---- */
-const SCOUT = { img: null, cache: new Map(), cell: 96, fx: 48, fy: 86 };
+/* ---- facing: screen-direction sectors (the rows of every figure sheet) ---- */
 const SECT_ANG = [90, 135, 180, 225, 270, 315, 0, 45];   // atlas order S, SW, W, NW, N, NE, E, SE (screen angles, y down)
-function loadScout(src) { const im = new Image(); im.onload = () => { const c = document.createElement('canvas'); c.width = im.width; c.height = im.height; c.getContext('2d').drawImage(im, 0, 0); SCOUT.img = c; }; im.src = src; }
 function angDiff(a, b) { let d = ((a - b) % 360 + 540) % 360 - 180; return Math.abs(d); }
 /* quantise projected movement into 8 sectors with 5° hysteresis; keep last facing below a speed threshold */
 function updateFacing(e, vx, vy) {
@@ -2618,42 +2616,6 @@ function updateFacing(e, vx, vy) {
   e.sect = ((Math.round((ang - 90) / 45) % 8) + 8) % 8;
 }
 function faceToward(e, tx, ty) { const vx = tx - e.x, vy = ty - e.y; const s = e.sect; e.sect = undefined; updateFacing(e, vx, vy); if (e.sect === undefined) e.sect = s || 0; }
-function hexHsl(h) { const n = parseInt(h.slice(1), 16); let r = (n >> 16) / 255, g = (n >> 8 & 255) / 255, b = (n & 255) / 255; const mx = Math.max(r, g, b), mn = Math.min(r, g, b); let H = 0, S = 0, L = (mx + mn) / 2; if (mx !== mn) { const d = mx - mn; S = L > .5 ? d / (2 - mx - mn) : d / (mx + mn); H = mx === r ? (g - b) / d + (g < b ? 6 : 0) : mx === g ? (b - r) / d + 2 : (r - g) / d + 4; H *= 60; } return [H, S, L]; }
-function hsl2rgb(h, s, l) { h /= 360; const f = (p, q, t) => { t < 0 && (t += 1); t > 1 && (t -= 1); return t < 1 / 6 ? p + (q - p) * 6 * t : t < .5 ? q : t < 2 / 3 ? p + (q - p) * (2 / 3 - t) * 6 : p; }; if (!s) return [l, l, l]; const q = l < .5 ? l * (1 + s) : l + s - l * s, p = 2 * l - q; return [f(p, q, h + 1 / 3), f(p, q, h), f(p, q, h - 1 / 3)]; }
-/* ---- appearance on the traveller sprite (Character Creation v2): skin tone and cloak colour are recoloured from the drawn
-   sheets. Each sheet gets a class mask once (1 skin, 2 cloak); each look a cached copy. Hair, beards, clothing colours and female
-   sheets are not drawn yet, so the world sprite shows only these two (docs/design/character-creation-v2-status.md). ---- */
-const TINT = { prep: new Map(), out: new Map() };
-function rgbHsl(r, g, b) { r /= 255; g /= 255; b /= 255; const mx = Math.max(r, g, b), mn = Math.min(r, g, b); let H = 0, S = 0; const L = (mx + mn) / 2; if (mx !== mn) { const d = mx - mn; S = L > .5 ? d / (2 - mx - mn) : d / (mx + mn); H = (mx === r ? (g - b) / d + (g < b ? 6 : 0) : mx === g ? (b - r) / d + 2 : (r - g) / d + 4) * 60; } return [H, S, L]; }
-function tintPrep(src) {
-  let p = TINT.prep.get(src); if (p) return p; const w = src.width, h = src.height, c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d'); g.drawImage(src, 0, 0);
-  const d = g.getImageData(0, 0, w, h), a = d.data, n = w * h, cls = new Uint8Array(n), hsl = new Float32Array(n * 3);
-  for (let i = 0; i < n; i++) { if (!a[i * 4 + 3]) continue; const [H, S, L] = rgbHsl(a[i * 4], a[i * 4 + 1], a[i * 4 + 2]); hsl[i * 3] = H; hsl[i * 3 + 1] = S; hsl[i * 3 + 2] = L;
-    if (H > 150 && H < 220 && S > .1) cls[i] = 2; else if (H >= 10 && H <= 40 && S >= .25 && S <= .85 && L >= .52) cls[i] = 1; }
-  p = { w, h, d, cls, hsl }; TINT.prep.set(src, p); return p;
-}
-function tinted(src, look, tag) {
-  if (!src || !look || typeof look !== 'object') return src; const ck = SF.CREATION.cloakHex(look), sk = SF.CREATION.skinHex(look); if (!ck && !sk) return src;
-  const key = tag + '|' + (ck || '') + '|' + (sk || ''); let c = TINT.out.get(key); if (c) return c;
-  const p = tintPrep(src); c = document.createElement('canvas'); c.width = p.w; c.height = p.h; const g = c.getContext('2d'); const d = g.createImageData(p.w, p.h), a = d.data; a.set(p.d.data);
-  const C = ck && hexHsl(ck), K = sk && hexHsl(sk);
-  for (let i = 0, n = p.w * p.h; i < n; i++) { const k = p.cls[i]; if (!k) continue; const S = p.hsl[i * 3 + 1], L = p.hsl[i * 3 + 2]; let rgb = null;
-    if (k === 2 && C) rgb = hsl2rgb(C[0], Math.min(1, S * .5 + C[1] * .7), cl(L * (.5 + C[2]), 0, 1));
-    else if (k === 1 && K) rgb = hsl2rgb(K[0], cl(S * K[1] / .5, 0, 1), cl(L * K[2] / .66, 0, 1));
-    if (rgb) { a[i * 4] = rgb[0] * 255; a[i * 4 + 1] = rgb[1] * 255; a[i * 4 + 2] = rgb[2] * 255; } }
-  g.putImageData(d, 0, 0); if (TINT.out.size > 120) TINT.out.clear(); TINT.out.set(key, c); return c;
-}
-function scoutSheet(col) {
-  if (!SCOUT.img) return null; if (col && typeof col === 'object') return tinted(SCOUT.img, col, 'atlas'); const key = col || 'orig'; let c = SCOUT.cache.get(key); if (c) return c;
-  c = document.createElement('canvas'); c.width = SCOUT.img.width; c.height = SCOUT.img.height; const g = c.getContext('2d'); g.drawImage(SCOUT.img, 0, 0);
-  if (col === 'ghost') { const d = g.getImageData(0, 0, c.width, c.height), a = d.data; for (let i = 0; i < a.length; i += 4) { if (!a[i + 3]) continue; const l = (a[i] + a[i + 1] + a[i + 2]) / 3; a[i] = l * .7 + 60; a[i + 1] = l * .8 + 80; a[i + 2] = l + 110; a[i + 3] = 150; } g.putImageData(d, 0, 0); }
-  else if (col) { const [th, ts, tl] = hexHsl(col); const d = g.getImageData(0, 0, c.width, c.height), a = d.data; for (let i = 0; i < a.length; i += 4) { if (!a[i + 3]) continue; const [h, s, l] = hexHsl('#' + ((1 << 24) | (a[i] << 16) | (a[i + 1] << 8) | a[i + 2]).toString(16).slice(1)); if (h > 150 && h < 220 && s > .1) { const rgb = hsl2rgb(th, Math.min(1, s * .5 + ts * .7), cl(l * (.5 + tl * 1.0), 0, 1)); a[i] = rgb[0] * 255; a[i + 1] = rgb[1] * 255; a[i + 2] = rgb[2] * 255; } } g.putImageData(d, 0, 0); }
-  SCOUT.cache.set(key, c); return c;
-}
-/* ---- Saltmarsh Scout animation sheets (player): rows S,SW,W,NW,N,NE,E,SE; 128px cells; feet at (64,106) ---- */
-const ANIM = { img: {}, ghost: {} };
-for (const k in ANIM_CLIPS) { const im = new Image(); im.onload = () => { ANIM.img[k] = im; }; im.src = ANIM_CLIPS[k].src; }
-function animSheet(k, ghost) { const im = ANIM.img[k]; if (!im || !ghost) return im; let c = ANIM.ghost[k]; if (c) return c; c = document.createElement('canvas'); c.width = im.width; c.height = im.height; const g = c.getContext('2d'); g.drawImage(im, 0, 0); const d = g.getImageData(0, 0, c.width, c.height), a = d.data; for (let i = 0; i < a.length; i += 4) { if (!a[i + 3]) continue; const l = (a[i] + a[i + 1] + a[i + 2]) / 3; a[i] = l * .7 + 60; a[i + 1] = l * .8 + 80; a[i + 2] = l + 110; a[i + 3] = 150; } g.putImageData(d, 0, 0); ANIM.ghost[k] = c; return c; }
 function weaponFam() { return wDef().fam; }
 /* the combat stance clip: a dedicated stance clip when the art has one, else the family's ready pose, else bare-handed, else idle */
 const stanceClip = fam => [fam + '_Stance', fam + '_Ready', 'Unarmed_Ready'].find(k => ANIM_CLIPS[k]) || 'Idle';
@@ -2837,19 +2799,6 @@ function h3Stack(ps, sx, sy, C) {
 function paintPlayerDoll(cv) {
   if (!cv || !P || H3.off || typeof HERO3D === 'undefined') return 0; const g = cv.getContext('2d'); g.clearRect(0, 0, cv.width, cv.height); H3.miss = 0;
   const ok = drawPlayer3D(g, { sect: 0, speed: 0 }, cv.width / 2, cv.height - 10, true); return H3.miss ? 1 : ok ? 2 : 0;
-}
-function drawPlayerAnim(g, e, x, y, col) {
-  if (drawPlayer3D(g, e, x, y)) return true;
-  if (P.ghost) { const im = animSheet('Walk', true); if (!im) return false; const f = e.speed > .3 ? Math.floor(GT * 12) % 8 : 0; g.drawImage(im, f * 128, (e.sect || 0) * 128, 128, 128, Math.round(x - 64), Math.round(y - 106), 128, 128); return true; }
-  const [k, f] = playerClip(); const im = tinted(animSheet(k), P.look, k); if (!im) return false;
-  g.imageSmoothingEnabled = false; g.drawImage(im, f * 128, (e.sect || 0) * 128, 128, 128, Math.round(x - 64), Math.round(y - 106), 128, 128); return true;
-}
-function drawScout(g, e, x, y, col) {
-  if (e === P && drawPlayerAnim(g, e, x, y, col)) return;
-  const sh = scoutSheet(col); if (!sh) return; const s = e.sect || 0, cx = (s % 4) * 96, cy = Math.floor(s / 4) * 96;
-  const mv = e.speed > .3; const bob = mv ? (Math.floor(GT * 8) % 2) : 0;   // presentation-only step bob (idle atlas only)
-  let ox = 0, oy = -bob; if (e.lunge) { const k = Math.sin(e.lunge * Math.PI) * 4; const a = SECT_ANG[s] * Math.PI / 180; ox += Math.cos(a) * k; oy += Math.sin(a) * k * .5; }
-  g.imageSmoothingEnabled = false; g.drawImage(sh, cx, cy, 96, 96, Math.round(x - SCOUT.fx + ox), Math.round(y - SCOUT.fy + oy), 96, 96);
 }
 /* ---- creatures: vector art baked to hard pixels with an outline ---- */
 const SPR = new Map();
@@ -3049,20 +2998,15 @@ function drawEnt0(e) {
   if (P.sel === e && !P.ghost) { g.strokeStyle = relColor(e); g.lineWidth = 2; g.beginPath(); g.ellipse(x, y, 20 * big, 10 * big, 0, 0, 7); g.stroke(); }
   const ol = attackOutlined(e) && ctx === lbx; if (ol) { g = ctx = olBegin(g0, x, y); }   // the attacked target: sprite into the scratch canvas (ctx too: some renderers draw on ctx)
   if ((e.kind === 'player' || e.kind === 'remote') && drawForm(g, e, x, y)) { }
-  else if (drawPaintedActor(g, e, x, y)) { }                                         // Painted Human Candidates v0.1, developer flag only (src/painted-render.js)
   else if (drawGearActor(g, e, x, y)) { }                                            // layered equipment renderer (src/gear-render.js), when on
   else if (drawNpc3D(g, e, x, y)) { }                                               // NPCs, the hireling and human enemies on the 3D sprites (src/npc3d.js, v0.88)
-  else if (e.kind === 'remote') drawRemote(g, e, x, y);                              // another player, online (src/online.js)
-  else if (e.kind === 'player') drawScout(g, e, x, y, P.ghost ? 'ghost' : P.look);
-  else if (e.kind === 'ally') { if (e.ghost) g.globalAlpha = .75; drawScout(g, e, x, y, e.ghost ? 'ghost' : '#2f7a46'); }
-  else if (e.kind === 'npc' && e.downed) { g.save(); g.globalAlpha = .85; g.translate(x, y - 4); g.rotate(-1.4); g.translate(-x, -y); drawScout(g, e, x, y, NPC_COL[e.role] || (e.life && LIFE_COL[e.life.prof]) || '#5a5a5a'); g.restore(); }   // knocked down (phase 5)
-  else if (e.kind === 'npc' && e.adv) { if (e.ghost) g.globalAlpha = .75; drawScout(g, e, x, y, e.ghost ? 'ghost' : ADV_COL[e.adv.D.cloth] || '#5a5a5a'); }   // NPC adventurers (v0.36)
-  else if (e.kind === 'npc') drawScout(g, e, x, y, NPC_COL[e.role] || (e.life && LIFE_COL[e.life.prof]) || '#5a5a5a');
+  // a human whose 3D sheets are still loading (or off: ?hero3d=0, a page opened from disk) is drawn as just its shadow, never as an old sprite
+  else if (e.kind === 'remote' || e.kind === 'ally' || e.kind === 'npc' || (e.kind === 'mon' && MON[e.type].scout)) { }
+  else if (e.kind === 'player') drawPlayer3D(g, e, x, y);                              // the player: the 3D sheets (drawPlayer3D); nothing but the shadow until they load
   // creature art, best first: a decoded bestiary sheet, a legacy MON_SHEETS sheet, the scout tint, then procedural art.
   // A sheet that is still decoding (or failed to load) falls through, so a creature is never drawn invisible.
   else if ((e.kind === 'mon' || (e.kind === 'pet' && e.type)) && (BSL[e.type] || bsLoad(e.type), BSI[e.type]) && drawBestiary(g, e, x, y)) { }
   else if ((e.kind === 'mon' || (e.kind === 'pet' && e.type)) && MSI[e.type]) { drawSheet(g, e.type, e.sect, sheetFrame(e), x, y); }
-  else if (e.kind === 'mon' && MON[e.type].scout) drawScout(g, e, x, y, MON[e.type].scout);
   else if (e.kind === 'mon' || (e.kind === 'pet' && e.type)) { const s = beastSprite(e); g.imageSmoothingEnabled = false; g.drawImage(s, Math.round(x - s.ox), Math.round(y - s.oy)); if (e.rooted > GT) { g.fillStyle = 'rgba(120,90,50,.6)'; g.fillRect(x - 12, y - 4, 24, 4); } }
   else if (e.summon) drawSummon(g, e, x, y);
   else if (e.kind === 'pet') { g.globalAlpha = .85; g.fillStyle = '#7ab060'; g.beginPath(); g.ellipse(x, y - 14, 8, 12, 0, 0, 7); g.fill(); g.fillStyle = '#c8e890'; g.fillRect(x - 4, y - 20, 2, 2); g.fillRect(x + 2, y - 20, 2, 2); g.strokeStyle = '#5a8a40'; g.lineWidth = 2; g.beginPath(); g.moveTo(x - 6, y - 24); g.lineTo(x - 10, y - 36); g.moveTo(x + 5, y - 24); g.lineTo(x + 9, y - 38); g.stroke(); }
