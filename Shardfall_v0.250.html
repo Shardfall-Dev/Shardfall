@@ -6319,12 +6319,13 @@ const ENV_COL={"wall_saltstone_x": [[0, -0.075, 1, 0.075]], "wall_saltstone_z": 
   H.secureOpen = (role, access) => role !== 'banned' && H.ACCESS.includes(access) && RANK[role] >= RANK[access];
   /* adding to a list: null when it may, else why not. list: 'coowners' | 'friends' | 'bans' */
   H.listRefusal = (house, list, by, target) => {
-    if (!H.CAPS[list]) return 'There is no such list.';
+    if (!Object.prototype.hasOwnProperty.call(H.CAPS, list)) return 'There is no such list.';
     const role = H.roleOf(house, by), act = list === 'coowners' ? 'coowners' : list === 'friends' ? 'friends' : 'ban';
     if (!H.may(role, act)) return 'Only the owner' + (act === 'coowners' ? '' : ' or a co-owner') + ' may do that.';
     if (!target || !target.id) return 'Choose someone in view.';
     if (target.id === house.owner) return 'The owner is always the owner.';
     if (list === 'bans' && H.roleOf(house, target) === 'coowner') return 'A co-owner cannot be banned; the owner must take them off first.';
+    if (list !== 'coowners' && H.roleOf(house, target) === 'coowner') return 'They are a co-owner already.';   // one list each
     if ((house[list] || []).includes(target.id)) return 'They are already on that list.';
     if ((house[list] || []).length >= H.CAPS[list]) return 'That list is full (' + H.CAPS[list] + ').';
     return null;
@@ -6351,7 +6352,7 @@ const ENV_COL={"wall_saltstone_x": [[0, -0.075, 1, 0.075]], "wall_saltstone_z": 
   };
   /* taking someone off a list: the owner, a co-owner for friends and bans, and anyone for themselves (leaving a list) */
   H.unlistRefusal = (house, list, by, targetId) => {
-    if (!H.CAPS[list]) return 'There is no such list.';
+    if (!Object.prototype.hasOwnProperty.call(H.CAPS, list)) return 'There is no such list.';
     if (!(house[list] || []).includes(targetId)) return 'They are not on that list.';
     if (targetId === by.id && list !== 'bans') return null;   // leaving
     const role = H.roleOf(house, by);
@@ -23224,6 +23225,17 @@ if (typeof window !== 'undefined' && window.__GM) Object.assign(window.__GM, { i
     }
     w.hcol = hcol; w.hin = hin; return hin.size;
   };
+  /* houseLeaf(world, rect, shut) — MP-08h-03: one house door's leaf in or out of the realm's house walls, without rebuilding every
+     house (a door toggle stays cheap however many houses stand). The leaf is matched by its corners. */
+  C.houseLeaf = function (w, r, shut) {
+    if (!w.hcol || !Array.isArray(r) || r.length < 4) return;
+    const same = q => q[0] === r[0] && q[1] === r[1] && q[2] === r[2] && q[3] === r[3];
+    for (let y = Math.floor(r[1] - .5); y <= Math.floor(r[3] + .5); y++) for (let x = Math.floor(r[0] - .5); x <= Math.floor(r[2] + .5); x++) {
+      const k = y * w.W + x; let a = w.hcol.get(k);
+      if (shut) { if (!a) w.hcol.set(k, a = []); if (!a.some(same)) a.push(r.slice(0, 4)); }
+      else if (a) { const b = a.filter(q => !same(q)); if (b.length) w.hcol.set(k, b); else w.hcol.delete(k); }
+    }
+  };
   C.houseAt = (w, x, y) => !!(w.hin && w.hin.size && w.hin.get(Math.floor(y) * w.W + Math.floor(x)));
   /* houseSight(world, ax, ay, bx, by) — does the line from a to b pass through a house wall? (sight stops at the walls as walking
      does; the open doorway lets it through). The walls met along the line are tested exactly against the segment. */
@@ -23432,7 +23444,7 @@ if (typeof window !== 'undefined' && window.__GM) Object.assign(window.__GM, { i
   };
   return M;
 });
-const SF_RELEASE = {"build":"0.250","protocol":8,"rules":"3f762b52a1ffa9f41101d7afda56ef7bf1906b2eac52c919bf7da3a4addf8e7d"};
+const SF_RELEASE = {"build":"0.250","protocol":8,"rules":"0465045be324d009f45e7bed6d00038ef90427486fffd88b2b9c110cd58adfd8"};
 /* ---------- online play (Server Foundation v1): accounts, the online roster and the alpha presence lobby ----------
    The title screen offers Play Offline (the single-player game, saved in this browser, exactly as before) and Play Online.
    Online talks to the Shardfall server on the same origin (server/; docs/server/). It never reads or writes the offline save

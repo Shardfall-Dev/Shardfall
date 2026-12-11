@@ -187,6 +187,7 @@ function placed(skip: number, name = 'Lord') {
   return Object.assign(env, { s, a, h, door, q });
 }
 const keysOf = (ch: any, h: any) => [...ch.pack.items, ...ch.bank.items].filter((i: any) => i.id === LOCKS.KEY && i.keyId === h.flags.keyId);
+const hdoor = (w: World, ...r: Parameters<World['houseDoor']>) => { (w as any).tick += 20; return w.houseDoor(...r); };   // past the door's cooldown
 const inside = (w: World, b: Actor, s: any) => { b.s.x = s.x + 2.5; b.s.y = s.y + 3; (w as any).place(b); };
 
 test('MP-08h-03 protocol: the sign, door and list ops are validated', () => {
@@ -206,23 +207,23 @@ test('MP-08h-03: two keys come with the house; the door is shut and locked; who 
   assert.ok(L.takeCharacter('Lord').some(e => e.op === 'house.place' && e.items.filter(i => i.def === LOCKS.KEY && i.to === 'Lord').length === 2), 'the keys are journaled');
   assert.equal(COL.canStand(w.worldOf('realm'), door.x + .5, door.y), false, 'the shut door walls the doorway');
   // a stranger is refused, the owner opens, everyone hears it and the doorway is open
-  const b = hjoin(w, 'Stranger', q.x + .6, q.y + .4); assert.equal(w.houseDoor('Stranger', h.id, true), 'This door is locked.');
-  assert.equal(w.houseDoor('Lord', h.id, true), null); assert.equal(h.doorOpen, true); assert.ok(COL.canStand(w.worldOf('realm'), door.x + .5, door.y));
+  const b = hjoin(w, 'Stranger', q.x + .6, q.y + .4); assert.equal(hdoor(w, 'Stranger', h.id, true), 'This door is locked.');
+  assert.equal(hdoor(w, 'Lord', h.id, true), null); assert.equal(h.doorOpen, true); assert.ok(COL.canStand(w.worldOf('realm'), door.x + .5, door.y));
   assert.ok(out.some(m => m[0] === b && m[2] && m[2].k === 'house' && m[2].op === 'door' && m[2].open === true), 'the realm hears the door');
-  assert.equal(w.housesStanding('realm').find((v: any) => v.id === h.id).door, 1);
+  assert.equal(w.housesStanding('realm').find((v: any) => v.id === h.id)!.door, 1);
   // not shut on someone in the doorway; then shut; too far away is refused
-  b.s.x = door.x + .5; b.s.y = door.y; (w as any).place(b); assert.match(w.houseDoor('Lord', h.id, false)!, /doorway/);
-  b.s.x = q.x + .6; b.s.y = q.y + .4; (w as any).place(b); assert.equal(w.houseDoor('Lord', h.id, false), null); assert.equal(h.doorOpen, false);
-  a.s.x = q.x + 6; a.s.y = q.y + 6; assert.match(w.houseDoor('Lord', h.id, true)!, /Walk up/); a.s.x = q.x; a.s.y = q.y + .4;
+  b.s.x = door.x + .5; b.s.y = door.y; (w as any).place(b); assert.match(hdoor(w, 'Lord', h.id, false)!, /doorway/);
+  b.s.x = q.x + .6; b.s.y = q.y + .4; (w as any).place(b); assert.equal(hdoor(w, 'Lord', h.id, false), null); assert.equal(h.doorOpen, false);
+  a.s.x = q.x + 6; a.s.y = q.y + 6; assert.match(hdoor(w, 'Lord', h.id, true)!, /Walk up/); a.s.x = q.x; a.s.y = q.y + .4;
   // a key in the stranger's pack opens it (a stolen key opens doors); a key of another lock does not
-  const wrong = SF.newItem(LOCKS.KEY, 1, { keyId: 'kzzzzzzzzzz', lbl: 'x' }); b.ch.pack.items.push(wrong); assert.equal(w.houseDoor('Stranger', h.id, true), 'This door is locked.');
+  const wrong = SF.newItem(LOCKS.KEY, 1, { keyId: 'kzzzzzzzzzz', lbl: 'x' }); b.ch.pack.items.push(wrong); assert.equal(hdoor(w, 'Stranger', h.id, true), 'This door is locked.');
   const stolen = keys.find(k => a.ch.pack.items.includes(k)); a.ch.pack.items.splice(a.ch.pack.items.indexOf(stolen), 1); b.ch.pack.items.push(stolen);
-  assert.equal(w.houseDoor('Stranger', h.id, true), null, 'the key opens it');
+  assert.equal(hdoor(w, 'Stranger', h.id, true), null, 'the key opens it');
   // anyone inside may let themselves out
   h.doorOpen = false; (w as any).rehouse('realm'); b.ch.pack.items.splice(b.ch.pack.items.indexOf(stolen), 1);
-  inside(w, b, s); b.s.y = door.y - .5; b.s.x = door.x + .5; (w as any).place(b); assert.equal(w.houseDoor('Stranger', h.id, true), null, 'nobody is shut in');
+  inside(w, b, s); b.s.y = door.y - .5; b.s.x = door.x + .5; (w as any).place(b); assert.equal(hdoor(w, 'Stranger', h.id, true), null, 'nobody is shut in');
   // a ghost cannot; it swings shut by itself after DOOR_OPEN_S
-  a.ghost = true; assert.match(w.houseDoor('Lord', h.id, false)!, /ghost/); a.ghost = false;
+  a.ghost = true; assert.match(hdoor(w, 'Lord', h.id, false)!, /ghost/); a.ghost = false;
   b.s.x = q.x + 1.5; b.s.y = q.y + 1; (w as any).place(b);
   (w as any).tick += Math.ceil((H.DOOR_OPEN_S + 1) / MV.STEP); (w as any).houseDoorStep(); assert.equal(h.doorOpen, false, 'shut by itself');
   // the lock cannot be picked
@@ -250,7 +251,7 @@ test('MP-08h-03: the sign, the lists, bans, eject, the saved revision and the jo
   w.houseSign('Lord', h.id); const ls = lastHouse(out, a, 'sign').s.lists; assert.equal(ls.friends[0].ref, listRef(h.id, 'Pal')); assert.ok(!JSON.stringify(ls).includes('"Pal"') || ls.friends[0].name === 'Pal');
   assert.ok(!('id' in ls.friends[0]));
   // the friend opens the locked door; the change is written with the editor's next item write, newer revisions only
-  assert.equal(w.houseDoor('Pal', h.id, true), null); h.doorOpen = false; (w as any).rehouse('realm');
+  assert.equal(hdoor(w, 'Pal', h.id, true), null); h.doorOpen = false; (w as any).rehouse('realm');
   const w1 = w.houseWrites('Coo'); assert.equal(w1.length, 1, 'the co-owner\'s write carries the house');
   await store.updateIn(null as any, w1[0]); w.housesWritten(w1.map(z => ({ id: z.id, realmId: z.realmId, rev: z.rev })));
   assert.deepEqual(store.rows[0].lists.friends, ['Pal']); assert.equal(store.rows[0].rev, h.rev); assert.equal(w.houseWrites('Coo').length, 0);
@@ -260,7 +261,7 @@ test('MP-08h-03: the sign, the lists, bans, eject, the saved revision and the jo
   x.s.x = q.x + 5; x.s.y = q.y + 5; (w as any).place(x); assert.match(w.house('Coo', { op: 'list', id: h.id, list: 'bans', nid: x.nid })!, /door/);
   inside(w, x, s); assert.equal(w.house('Coo', { op: 'list', id: h.id, list: 'bans', nid: x.nid }), null);
   assert.equal(H.inside(H.rects('cottage_timber', s.x, s.y, 'S'), Math.floor(x.s.x), Math.floor(x.s.y)), false, 'put out at once');
-  assert.ok(lastHouse(out, x, 'ejected')); assert.equal(w.houseDoor('Pest', h.id, true), 'You are banned from this house.');
+  assert.ok(lastHouse(out, x, 'ejected')); assert.equal(hdoor(w, 'Pest', h.id, true), 'You are banned from this house.');
   x.s.x = s.x + 2.5; x.s.y = s.y + 3; (w as any).houseWalk(x, w.worldOf('realm')); assert.equal(H.inside(H.rects('cottage_timber', s.x, s.y, 'S'), Math.floor(x.s.x), Math.floor(x.s.y)), false, 'walking in, put out again');
   // a co-owner cannot be banned or put out; a co-owner cannot ban another co-owner
   inside(w, c, s); assert.match(w.house('Lord', { op: 'eject', id: h.id, nid: c.nid })!, /cannot be put out/); assert.match(w.house('Lord', { op: 'list', id: h.id, list: 'bans', nid: c.nid })!, /co-owner cannot be banned/);
@@ -280,7 +281,7 @@ test('MP-08h-03: the sign, the lists, bans, eject, the saved revision and the jo
   assert.equal(lastHouse(out, x, 'add').h.name, 'The bRest/b');
   // doors open to all: anyone opens
   assert.match(w.house('Coo', { op: 'doors', id: h.id, open: true })!, /owner/);
-  assert.equal(w.house('Lord', { op: 'doors', id: h.id, open: true }), null); x.s.x = q.x + .6; x.s.y = q.y + .4; (w as any).place(x); assert.equal(w.houseDoor('Pest', h.id, true), null);
+  assert.equal(w.house('Lord', { op: 'doors', id: h.id, open: true }), null); x.s.x = q.x + .6; x.s.y = q.y + .4; (w as any).place(x); assert.equal(hdoor(w, 'Pest', h.id, true), null);
   // a change while the house is not yet in the database is refused
   h.pending = { by: 'Lord', deed: null }; assert.match(w.house('Lord', { op: 'name', id: h.id, name: 'x' })!, /still being saved/); h.pending = null;
 });
@@ -293,11 +294,11 @@ test('MP-08h-03: rekey costs 500 gold (pack, then bank), makes old keys useless 
   assert.match(w.house('Lord', { op: 'rekey', id: h.id })!, /500 gold/); assert.equal(SF.count(a.ch.pack, 'gold') + SF.count(a.ch.bank, 'gold'), 400, 'nothing taken');
   SF.addItem(a.ch.bank, Object.assign(SF.newItem('gold', 1000, null), { sid: uid() }));
   const b = hjoin(w, 'Thief', q.x + .6, q.y + .4); b.ch.pack.items.push(old[0]);
-  assert.equal(w.houseDoor('Thief', h.id, true), null, 'the old key worked'); h.doorOpen = false; (w as any).rehouse('realm');
+  assert.equal(hdoor(w, 'Thief', h.id, true), null, 'the old key worked'); h.doorOpen = false; (w as any).rehouse('realm');
   assert.match(w.house('Thief', { op: 'rekey', id: h.id })!, /owner/);
   assert.equal(w.house('Lord', { op: 'rekey', id: h.id }), null);
   assert.notEqual(h.flags.keyId, oldId); assert.equal(SF.count(a.ch.pack, 'gold'), 0); assert.equal(SF.count(a.ch.bank, 'gold'), 900, '200 from the pack, 300 from the bank');
-  assert.equal(keysOf(a.ch, h).length, 2, 'two new keys'); assert.equal(w.houseDoor('Thief', h.id, true), 'This door is locked.', 'old keys are useless');
+  assert.equal(keysOf(a.ch, h).length, 2, 'two new keys'); assert.equal(hdoor(w, 'Thief', h.id, true), 'This door is locked.', 'old keys are useless');
   const j = L.takeCharacter('Lord').find(e => e.op === 'house.rekey')!; assert.equal(j.category, 'housing'); assert.equal(j.gold, -500); assert.equal(j.items.filter(i => i.def === LOCKS.KEY).length, 2);
   assert.deepEqual(w.houseWrites('Lord').map(z => z.id), [h.id], 'the new lock is written with the fee');
 });
@@ -312,4 +313,37 @@ test('MP-08h-03: travel never ends in another\'s house; the house is a safe rest
   inside(w, x, s); assert.equal((w as any).houseRest(x), false);
   assert.equal(safeRest({ inns: [], x: 0, y: 0, now: 500, lastCombat: 450, camp: false, house: true }), null, 'not right after a fight');
   assert.equal(safeRest({ inns: [], x: 0, y: 0, now: 500, lastCombat: 300, camp: false, house: true }), 'house');
+});
+
+test('MP-08h-03 review fixes: joining inside, a lingering body, two editors, rollback, the doorway, door cost, pets and summons', () => {
+  const { w, out, a, h, s, q, door } = placed(9); const W = w as any;   // hjoin sets the place after add, so World.add's own houseArrive is called again here
+  // H1: a stranger saved inside comes into the world outside the door; a friend saved inside stays
+  const st = hjoin(w, 'Squat', s.x + 2.5, s.y + 3); W.houseArrive(st); assert.equal(H.inside(H.rects('cottage_timber', s.x, s.y, 'S'), Math.floor(st.s.x), Math.floor(st.s.y)), false, 'a stranger arrives outside');
+  const fr = hjoin(w, 'Mate', q.x + .8, q.y + .6); assert.equal(w.house('Lord', { op: 'list', id: h.id, list: 'friends', nid: fr.nid }), null);
+  w.remove('Mate'); const fr2 = hjoin(w, 'Mate', s.x + 2.5, s.y + 3); W.houseArrive(fr2); assert.ok(H.inside(H.rects('cottage_timber', s.x, s.y, 'S'), Math.floor(fr2.s.x), Math.floor(fr2.s.y)), 'a friend arrives inside');
+  // a lingering (disconnected) body inside can still be put out
+  inside(w, st, s); st.viewing = false; assert.equal(w.house('Lord', { op: 'eject', id: h.id, nid: st.nid }), null); st.viewing = true;
+  // M2: two editors: the first editor's write still carries the house after a second edit
+  const c = hjoin(w, 'Co2', q.x - .8, q.y + .6); assert.equal(w.house('Lord', { op: 'list', id: h.id, list: 'coowners', nid: c.nid }), null);
+  w.housesWritten(w.houseWrites('Lord').map(z => ({ id: z.id, realmId: z.realmId, rev: z.rev })));
+  assert.equal(w.house('Lord', { op: 'name', id: h.id, name: 'One' }), null); assert.equal(w.house('Co2', { op: 'list', id: h.id, list: 'bans', nid: st.nid }) !== undefined, true);
+  assert.deepEqual(w.houseWrites('Lord').map(z => z.id), [h.id], 'the owner\'s write still carries the house');
+  // M3: a throw inside an edit puts the house back
+  SF.addItem(a.ch.bank, Object.assign(SF.newItem('gold', 1000, null), { sid: uid() })); a.s.x = q.x; a.s.y = q.y + .4; W.place(a);
+  const L0 = W.ledger; W.ledger = { character: () => { throw new Error('boom'); } }; const k0 = h.flags.keyId, r0 = h.rev, n0 = h.name;
+  assert.throws(() => w.house('Lord', { op: 'rekey', id: h.id }), /boom/); W.ledger = L0;
+  assert.deepEqual([h.flags.keyId, h.rev, h.name], [k0, r0, n0], 'lock, revision and name unchanged');
+  // M4: a ghost in the outer doorway does not prop the door open; eject reaches the doorway
+  a.s.x = q.x; a.s.y = q.y + .4; W.place(a); W.tick += Math.ceil(1 / MV.STEP); assert.equal(w.houseDoor('Lord', h.id, true), null);
+  const g = hjoin(w, 'Shade', door.x + .5, door.y + .2); g.ghost = true; W.place(g);
+  W.tick += Math.ceil((H.DOOR_OPEN_S + 1) / MV.STEP); W.houseDoorStep(); assert.equal(h.doorOpen, false, 'the door shut; the ghost was moved out of the doorway');
+  assert.equal(H.inDoorway(door, g.s.x, g.s.y), false);
+  // M1: a toggle changes only this door's leaf (the other walls untouched) and has a cooldown
+  const view = w.worldOf('realm'), walls0 = [...view.hcol!.values()].reduce((n, l) => n + l.length, 0);
+  W.tick += 20; assert.equal(w.houseDoor('Lord', h.id, true), null); assert.equal(w.houseDoor('Lord', h.id, false), null, 'within the cooldown: swallowed'); assert.equal(h.doorOpen, true);
+  assert.ok([...view.hcol!.values()].reduce((n, l) => n + l.length, 0) < walls0, 'the leaf left the walls'); assert.ok(COL.canStand(view, door.x + .5, door.y));
+  W.tick += 20; assert.equal(w.houseDoor('Lord', h.id, false), null); assert.equal([...view.hcol!.values()].reduce((n, l) => n + l.length, 0), walls0, 'and came back');
+  // M6: a summon inside another's house is refused (pets never stand on a house floor)
+  assert.match(w.houseTravelRefusal(st, s.x + 2.5, s.y + 3)!, /someone else/);
+  assert.ok(out.length > 0);
 });

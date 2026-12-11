@@ -283,12 +283,13 @@
   H.secureOpen = (role, access) => role !== 'banned' && H.ACCESS.includes(access) && RANK[role] >= RANK[access];
   /* adding to a list: null when it may, else why not. list: 'coowners' | 'friends' | 'bans' */
   H.listRefusal = (house, list, by, target) => {
-    if (!H.CAPS[list]) return 'There is no such list.';
+    if (!Object.prototype.hasOwnProperty.call(H.CAPS, list)) return 'There is no such list.';
     const role = H.roleOf(house, by), act = list === 'coowners' ? 'coowners' : list === 'friends' ? 'friends' : 'ban';
     if (!H.may(role, act)) return 'Only the owner' + (act === 'coowners' ? '' : ' or a co-owner') + ' may do that.';
     if (!target || !target.id) return 'Choose someone in view.';
     if (target.id === house.owner) return 'The owner is always the owner.';
     if (list === 'bans' && H.roleOf(house, target) === 'coowner') return 'A co-owner cannot be banned; the owner must take them off first.';
+    if (list !== 'coowners' && H.roleOf(house, target) === 'coowner') return 'They are a co-owner already.';   // one list each
     if ((house[list] || []).includes(target.id)) return 'They are already on that list.';
     if ((house[list] || []).length >= H.CAPS[list]) return 'That list is full (' + H.CAPS[list] + ').';
     return null;
@@ -315,7 +316,7 @@
   };
   /* taking someone off a list: the owner, a co-owner for friends and bans, and anyone for themselves (leaving a list) */
   H.unlistRefusal = (house, list, by, targetId) => {
-    if (!H.CAPS[list]) return 'There is no such list.';
+    if (!Object.prototype.hasOwnProperty.call(H.CAPS, list)) return 'There is no such list.';
     if (!(house[list] || []).includes(targetId)) return 'They are not on that list.';
     if (targetId === by.id && list !== 'bans') return null;   // leaving
     const role = H.roleOf(house, by);

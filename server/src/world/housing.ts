@@ -46,10 +46,11 @@ export interface House {
   /* MP-08h-03: the lock (keyId: what every key of this house carries; open: the owner's "doors open to all"), saved in flags */
   flags: { keyId: string; open: boolean };
   /* MP-08h-03: the row's revision (rev, written with every change) and the last one the database holds (saved); dirtyBy: the
-     character whose next item write carries the change (the one who made it: a rekey's fee and the new lock land together) */
-  rev: number; saved: number; dirtyBy: string | null;
+     characters whose next item writes carry the change (everyone who edited since the database last had it: a rekey's fee and the new
+     lock land together, whoever edits after) */
+  rev: number; saved: number; dirtyBy: Set<string>;
   /* live, never saved: the door (shut at every start, as the design wants) and when an opened one swings shut by itself */
-  doorOpen: boolean; doorUntil: number;
+  doorOpen: boolean; doorUntil: number; doorCd: number;
   /* not yet in the database: the character whose item write carries it, and the deed it was made from (given back if refused) */
   pending: { by: string; deed: any } | null;
 }
@@ -96,7 +97,7 @@ export function houseFromRow(r: any): { house: House | null; why?: string } {
   const now = Date.parse(r.created_at) / 1000 || 0, u = r.upkeep && typeof r.upkeep === 'object' && Number.isFinite(r.upkeep.due) ? r.upkeep : H.fresh(r.plan, now);
   return { house: { id: r.id, realmId: r.realm_id, plan: r.plan, x: r.x, y: r.y, side: r.side, name: H.cleanName(r.name, plan.n), owner: r.owner_id, account: r.account_id,
     ownerName: String(r.owner_name || 'Someone'), lists: { coowners: co, friends: fr, bans: bn, names }, up: u, createdAt: now, pending: null,
-    flags: { keyId, open: flags.open === true }, rev: Number.isSafeInteger(r.rev) && r.rev >= 1 ? r.rev : 1, saved: Number.isSafeInteger(r.rev) && r.rev >= 1 ? r.rev : 1, dirtyBy: null, doorOpen: false, doorUntil: 0 } };
+    flags: { keyId, open: flags.open === true }, rev: Number.isSafeInteger(r.rev) && r.rev >= 1 ? r.rev : 1, saved: Number.isSafeInteger(r.rev) && r.rev >= 1 ? r.rev : 1, dirtyBy: new Set<string>(), doorOpen: false, doorUntil: 0, doorCd: 0 } };
 }
 
 /* the houses table */

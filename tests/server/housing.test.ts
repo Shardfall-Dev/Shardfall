@@ -11,7 +11,7 @@ import COL = require('../../shared/collision');
 import H = require('../../shared/housing');
 import LOCKS = require('../../shared/locks');
 import { loadTerrain } from '../../server/src/world/terrain';
-import { loadHousingMask } from '../../server/src/world/housing';
+import { loadHousingMask, listRef } from '../../server/src/world/housing';
 import { ADMIN_DB, startServer, creation, WsClient, Client, sleep, type TestServer } from './helpers';
 
 const ROOT = path.join(__dirname, '..', '..'); const T = loadTerrain(ROOT); const M = loadHousingMask(ROOT, T.hash);
@@ -60,7 +60,7 @@ test('a house, its keys, a friend, a rekey and a rename reach the database with 
   const wO = await join(srv, O.c, O.ch.id), wF = await join(srv, F.c, F.ch.id);
   const W = srv.app.world, a = W.actors.get(O.ch.id)!;
   a.gh = { s: 0, end: 'veteran' } as any; a.peaceAt = W.now - 30;
-  const deed = W['SF'].newItem('deed_cottage_timber', 1, null); a.ch.pack.items.push(deed); W.SF.addItem(a.ch.bank, W.SF.newItem('gold', 2000, null)); W.inventoryChanged(a, true);
+  const SF = (W as any).SF; const deed = SF.newItem('deed_cottage_timber', 1, null); a.ch.pack.items.push(deed); SF.addItem(a.ch.bank, SF.newItem('gold', 2000, null)); W.inventoryChanged(a, true);
   await sleep(400);
   assert.equal(await house(wO, { op: 'place', deed: deed.sid, x: s.x, y: s.y, side: 'S' }), null, 'placed and saved');
   const row = (await srv.db.query('select id, flags, rev, lists from game.houses where owner_id = $1', [O.ch.id])).rows[0]; assert.ok(row, 'the house row'); houseId = row.id;
@@ -96,7 +96,6 @@ test('after a restart the house stands with its lists, name and lock; the door i
   assert.equal(h.name, 'Hearth Rest'); assert.deepEqual(h.lists.coowners, [friendId]); assert.equal(h.flags.keyId, keyAfter); assert.equal(h.doorOpen, false);
   const door = H.doorOf(h.plan, h.x, h.y, h.side)!; assert.equal(COL.canStand(W.worldOf('anniabreen'), door.x + .5, door.y), false, 'shut at start');
   const wF = await join(srv, F.c, friendId);
-  const { listRef } = await import('../../server/src/world/housing');
   assert.equal(await house(wF, { op: 'unlist', id: houseId, list: 'coowners', ref: listRef(houseId, friendId) }), null, 'the co-owner leaves');
   assert.deepEqual((await srv.db.query('select lists from game.houses where id = $1', [houseId])).rows[0].lists.coowners, []);
   wF.close(); await sleep(300);
