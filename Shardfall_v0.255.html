@@ -1124,7 +1124,9 @@ SF.ITEMS = {
   lute:       { n: 'Reed lute', kg: 1.5, cat: 'tool', tool: 'musicianship' },
   venom:      { n: 'Mire venom vial', kg: .2, stack: 1, cat: 'potion' },
   bellshard:  { n: 'Bell-bronze shard', kg: .3, stack: 1, cat: 'metal' },
-  silk:       { n: 'Mire silk', kg: .05, stack: 1, cat: 'cloth' }
+  silk:       { n: 'Mire silk', kg: .05, stack: 1, cat: 'cloth' },
+  /* Hearthwake (winter launch event, shared/hearthwake.js): the keepsake of its last quest. No price: no counter buys it, so it is never a gold source */
+  hearthstar: { n: 'Hearthwake star', kg: .2, cat: 'keepsake', trade: true, flavor: 'A carved and gilded star, hung in a window on the longest night so that the lost find their way home. A keepsake of Hearthwake.' }
 };
 /* Weapon System V1.1: the 33 new weapons become items with their registry id (the 15 existing weapon items and the crook keep theirs).
    Until the weapon art batch lands each one borrows the backpack icon of its closest existing weapon (icon) and a rig geometry
@@ -6162,6 +6164,48 @@ const ENV_COL={"wall_saltstone_x": [[0, -0.075, 1, 0.075]], "wall_saltstone_z": 
     notOne: 'You are not a Greenhand.'
   };
   return G;
+});
+/* Shardfall Hearthwake (SF_HEARTHWAKE): the winter launch event (owner, 2026-12-11; docs/design/HEARTHWAKE.md).
+   Hearthwake is Anniabreen's midwinter feast: on the longest night every hearth burns till dawn, so the restless dead find no
+   cold house, and a carved star hangs in the window for the travellers who did not come home. While it runs the towns are
+   dressed for it (snow on the ground, falling snow, a lit fir and lanterns by every shrine), Maud Ashgrove at the King's Rest
+   in Abeerdoom gives a short quest line, and its last quest pays the Hearthwake star, a keepsake.
+   One pure file (no DOM, no network, no clock of its own) shared by the game (build.sh puts it into the page) and the server.
+     · The feast runs by the calendar, every year: from WINDOW.from to WINDOW.to inclusive (UTC dates), crossing the new year.
+     · A Game Master can force it on or off (mode 'on' | 'off'; 'auto' follows the calendar): offline in the GM menu (this
+       browser only, never in the save), online for the whole realm (POST /api/gm/hearthwake, or the HEARTHWAKE setting at start).
+     · Online the server's answer is the one that counts: the welcome carries hearthwake { on, mode } and a change reaches
+       everyone at once (combat { k: 'hearthwake', on, mode }).
+     · The quests marked season 'hearthwake' can be accepted only while it runs; one already taken can still be finished and
+       claimed afterwards. Each is once per character. */
+(function (root, factory) {
+  const H = factory();
+  if (typeof module !== 'undefined' && module.exports) module.exports = H; else root.SF_HEARTHWAKE = H;
+})(typeof globalThis !== 'undefined' ? globalThis : this, function () {
+  const H = {
+    ID: 'hearthwake', NAME: 'Hearthwake',
+    WINDOW: { from: [12, 18], to: [1, 6] },   // [month, day], both days included: 18 December to 6 January
+    MODES: ['auto', 'on', 'off'],
+    QUESTS: ['HW1', 'HW2', 'HW3'],
+    KEEPSAKE: 'hearthstar',
+    /* the restless dead that count for Rest for the Restless (HW3): creature type ids (game.js MON, bestiary 2.0) */
+    UNDEAD: ['skeleton', 'zombie', 'ghoul', 'skeletal_knight']
+  };
+  const md = d => [d.getUTCMonth() + 1, d.getUTCDate()];
+  const le = (a, b) => a[0] < b[0] || (a[0] === b[0] && a[1] <= b[1]);
+  /* is this date (a Date or epoch milliseconds) inside the window? */
+  H.inWindow = when => {
+    const d = when instanceof Date ? when : new Date(+when); if (!Number.isFinite(d.getTime())) return false;
+    const x = md(d), f = H.WINDOW.from, t = H.WINDOW.to;
+    return le(f, t) ? le(f, x) && le(x, t) : le(f, x) || le(x, t);
+  };
+  H.cleanMode = m => H.MODES.includes(m) ? m : 'auto';
+  /* the event's state: a forced mode wins, else the calendar */
+  H.on = (when, mode) => { const m = H.cleanMode(mode); return m === 'on' ? true : m === 'off' ? false : H.inWindow(when); };
+  /* the next day the window opens, as a short text (for "come back" lines) */
+  H.opensText = () => H.WINDOW.from[1] + ' December';
+  H.isSeasonal = d => !!d && d.season === H.ID;
+  return H;
 });
 /* Shardfall player housing (SF_HOUSING): the pure rules of docs/design/HOUSING.md (UOR-3a, row MP-08h-01). One file with no DOM,
    no network and no clock of its own, shared by the game (build.sh puts it into the page), the server (the authority), the
@@ -16996,7 +17040,7 @@ function questMarkers(g, S) {
   if (qw && (s === 0 || s === 2 || (s === 1 && !hasWick()) || beaconOwed())) mk(qw.x, qw.y, s === 2 || beaconOwed() ? '?' : '!', 80);
   if (s === 1 && hasWick()) mk(LM.beacon.x + .5, LM.beacon.y + .5, '!', 70);
   for (const G of GUILDS) { if (!G.npc) continue; const n = gqNpc(GQD[G.q[0]]); if (!n || n.gone) continue; let ch = null;
-    for (const id of G.q) { const q = gq(id), d = GQD[id]; if (gqReady(id) || (q.s === 'done' && gqOwed(id))) { ch = '?'; break; } if (!ch && q.s === 'none' && sv(d.skill) >= d.min && (!d.after || gq(d.after).s === 'done')) ch = '!'; }
+    for (const id of G.q) { const q = gq(id), d = GQD[id]; if (gqSeasonOff(id)) continue; if (gqReady(id) || (q.s === 'done' && gqOwed(id))) { ch = '?'; break; } if (!ch && q.s === 'none' && sv(d.skill) >= d.min && (!d.after || gq(d.after).s === 'done')) ch = '!'; }
     if (ch) mk(n.x, n.y, ch, 80); }
   if (o && o.id && o.at && !o.at.kind && !P.ghost) { mk(o.at.x + .5, o.at.y + .5, '!', 54);
     const [tx, ty] = S(o.at.x + .5, o.at.y + .5), [px, py] = S(P.x, P.y), d = Math.hypot(o.at.x + .5 - P.x, o.at.y + .5 - P.y), on = tx > 40 && tx < VW - 40 && ty > 70 && ty < VH - 70;
@@ -17647,13 +17691,14 @@ function render() {
   const wf = Math.floor(GT * 2) % 3, vis = [];
   for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) { const X = SX(x, y), Y = SY(x, y); if (X < camX - TW || X > camX + vw + TW || Y < camY - TH || Y > camY + vh + 120) continue; if (inDun && (VOID[y * W + x] || levelAt(x, y) !== inDun)) continue; const t = tAt(x, y); if (Y < camY + vh + TH) { const gid = ENVOK ? (!inDun ? (kitGroundId(t, x, y) || worldGroundId(t, x, y) || envGroundId(t, x, y, wf)) : dunGroundId(t, x, y)) : null; if (gid) envDraw(ctx, gid, x, y); else ctx.drawImage(ground(t, x, y, wf), X - 34, Y - 2); } if (TALL[t]) vis.push({ d: x + y + 1, x, y, t }); const k = y * W + x, pc = PIECES.get(k); if (pc) { const inF = ST && ST.foot.has(k); for (const p of pc) if (!inDun || p.dun) { if (ST && !p.up && (inF || storeyUnder(ST, p))) { if (p.stair === ST) vis.push({ d: ST.host.x + ST.host.y - 2.5, p }); continue; } vis.push({ d: p.d, p }); } } }   // underground: only a level's own props (p.dun), and nothing outside the level
   if (ENVOK && !inDun) for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) { const X = SX(x, y), Y = SY(x, y); if (X < camX - TW || X > camX + vw + TW || Y < camY - TH || Y > camY + vh + TH) continue; envOverlay(ctx, tAt(x, y), x, y); }
+  if (!inDun && !ST && typeof hwGround === 'function') hwGround(ctx, x0, x1, y0, y1, camX, camY, vw, vh);   // Hearthwake: snow on the ground in towns (src/hearthwake.js)
   if (ST) for (const k of ST.foot) if (!ST.hole || !ST.hole.has(k)) { const x = k % W, y = (k - x) / W; vis.push({ d: x + y - 2, fl: [x, y] }); }   // the upper floor, under everything on it
   const eSt = e => STOREYK.size ? storeyOf(e.x, e.y) : null, inPk = (e, es) => ST ? (es === ST ? 1 : es || ST.foot.has(Math.floor(e.y) * W + Math.floor(e.x)) ? -1 : 0) : es ? -1 : 0;   // 1: upstairs with you, -1: out of sight
   for (const e of ents) if (e.kind === 'corpse' && !e.gone) { const pk = inPk(e, eSt(e)); if (pk < 0) continue; if (pk) { ctx.setTransform(1, 0, 0, 1, -CAM.x, -CAM.y); drawCorpse(e); ctx.setTransform(1, 0, 0, 1, -camX, -camY); } else drawCorpse(e); }
   for (const e of ents) { if (e.kind === 'corpse' || e.gone) continue; if (e.hidden && e !== P) continue; const pk = inPk(e, eSt(e)); if (pk < 0) continue; const X = SX(e.x, e.y) - (pk ? CAM.x : camX), Y = SY(e.x, e.y) - (pk ? CAM.y : camY); if (X < -100 || X > vw + 100 || Y < -20 || Y > vh + 120) continue; vis.push({ d: e.x + e.y - (pk ? sox + soy : 0), e, pk }); }
   vis.sort((a, b) => a.d - b.d); for (const v of vis) { if (v.e) { if (v.pk) { ctx.setTransform(1, 0, 0, 1, -CAM.x, -CAM.y); drawEnt(v.e); ctx.setTransform(1, 0, 0, 1, -camX, -camY); } else drawEnt(v.e); } else if (v.p) drawPiece(ctx, v.p); else if (v.fl) envDraw(ctx, ST.host.floor, v.fl[0], v.fl[1], STOREY_H); else { const kit = ENVOK && !inDun; if (kit && v.t === T.TR && inFront(v.x, v.y)) ctx.globalAlpha = .45; if (!(kit && envTall(ctx, v.t, v.x, v.y)) && !(inDun && ENVOK && dunTall(ctx, v.t, v.x, v.y))) drawTall(v.t, v.x, v.y); ctx.globalAlpha = 1; } }
   if (ST) ctx.setTransform(1, 0, 0, 1, -CAM.x, -CAM.y); drawEffects();
-  drawLight(LW, LH, CAM.x, CAM.y); devDraw(camX, camY);
+  drawLight(LW, LH, CAM.x, CAM.y); if (typeof hwFall === 'function') hwFall(LW, LH, camX, camY, inDun || !!ST); devDraw(camX, camY);   // Hearthwake: falling snow (src/hearthwake.js)
   mctx.setTransform(1, 0, 0, 1, 0, 0); mctx.imageSmoothingEnabled = false; mctx.drawImage(LB, 0, 0, LW * DP, LH * DP);
   drawOverlay(CAM.x, CAM.y);
 }
@@ -18006,6 +18051,7 @@ function optionsPanel() {
   h += row('Remember window positions', onoff('optremember', SETTINGS.winRemember !== false));
   h += row('Window layout', btn('optreset', 'Reset layout'), 'Puts every window back in its first place. Classic bag arrangements are kept.');
   h += '<div class="sec">Controls</div><div class="grid2">' + btn('zoom', 'Zoom ×' + ZOOM) + btn('names', SETTINGS.names === false ? 'Names: off' : 'Names: on') + btn('mirror', SETTINGS.mirror ? 'Right-handed layout' : 'Left-handed layout') + btn('sprintt', SETTINGS.stickSprint ? 'Stick sprint: on (push far)' : 'Stick sprint: off (button only)') + btn('open', 'Key bindings', { p: 'keys' }) + btn('open', 'Abilities', { p: 'abilities' }) + '</div>';
+  h += row('Winter snow', onoff('optsnow', SETTINGS.snow !== false), 'During Hearthwake (18 December to 6 January): falling snow, and snow on the ground in towns. Turn it off on a slow phone; the festive lights stay.');
   h += row('Reduced gore', onoff('optgore', SETTINGS.gore === 'reduced'), 'Wyrmhold\'s severed heads become carved wooden effigies, its blood dark water, its carcasses sacks. Nothing else changes.');
   if (typeof ONW !== 'undefined' && ONW && ONW.ignores) {   // MP-08a: online, the players whose speech you do not hear
     h += '<div class="sec">Ignored players</div>' + (ONW.ignores.length ? ONW.ignores.map(e => `<div class="row"><span class="nm">${esc(e.name || 'Someone')}</span>${btn('ignore', 'Hear again', { id: e.id, op: 'remove' })}</div>`).join('') : '<p class="note">Nobody. Choose another player, press ⋯ and Ignore to stop hearing what they say.</p>');
@@ -18083,6 +18129,7 @@ const ACT = {
   zoom: () => { ZOOM = ZOOMS[(ZOOMS.indexOf(ZOOM) + 1) % ZOOMS.length]; resize(); renderPanel(); }, mirror: () => { SETTINGS.mirror = !SETTINGS.mirror; document.body.classList.toggle('mirror', SETTINGS.mirror); saveSettings(); renderPanel(); },
   speak: () => chatOpen(),
   names: () => { SETTINGS.names = SETTINGS.names === false; saveSettings(); renderPanel(); },
+  optsnow: () => { SETTINGS.snow = SETTINGS.snow === false; saveSettings(); renderPanel(); },   // Hearthwake (src/hearthwake.js)
   optgore: () => { SETTINGS.gore = SETTINGS.gore === 'reduced' ? 'full' : 'reduced'; saveSettings(); if (typeof whGoreApply === 'function') whGoreApply(); renderPanel(); },
   sprintt: () => { SETTINGS.stickSprint = !SETTINGS.stickSprint; saveSettings(); renderPanel(); }, sprint: () => { if (P.ghost) return; if (!P.sprintOn && P.stam < 5) return log('Too tired to sprint.', '#ffb070'); P.sprintOn = !P.sprintOn; }, mute: () => { muted = !muted; SETTINGS.muted = muted; saveSettings(); SFXA.setMuted(muted); renderPanel(); }, music: () => { SFXA.musicOn = !SFXA.musicOn; SETTINGS.music = SFXA.musicOn; saveSettings(); renderPanel(); }, savenow: () => { log(save() ? 'Saved.' : 'Save failed. Check browser storage.'); },
   wipe: () => { const el = $('#panel .pb'); if (!el.querySelector('[data-a=wipe2]')) el.insertAdjacentHTML('beforeend', '<p>Delete this character for good? ' + btn('wipe2', 'Yes, delete', {}, 'on') + '</p>'); }, wipe2: () => { const why = wipeRefused(); if (why) { closePanel(); return log(why, '#ff6a5a'); } try { localStorage.removeItem(SAVEKEY); deletingSave = true; } catch (e) { return log('Could not delete the saved character.'); } location.reload(); },
@@ -18223,6 +18270,7 @@ const GUILDS = [
   { k: 'abjoinery', n: 'Hartwood’s Joinery', npc: 'carpenter', town: 'abeerdoom', who: 'Edwin Hartwood, joiner', where: 'at Hartwood’s Joinery', buys: 'Sells hatchets, boards and shields, and wants good timber.', q: ['TJ1'] },
   { k: 'abfishhall', n: 'Netmenders’ Fish Hall', npc: 'fishmonger', town: 'abeerdoom', giver: 'Dunstan Reel', who: 'Dunstan Reel, fishmonger', where: 'at the Netmenders’ Fish Hall', buys: 'Buys fresh fish, and sells rods.', q: ['FS1'] },
   { k: 'aboutfit', n: 'The Exchange Hall outfitters', npc: 'outfitter', town: 'abeerdoom', who: 'Wendel Crane, outfitter', where: 'at the Exchange Hall', buys: 'Sells bedrolls, kindling and travel gear.', q: ['CF1'] },
+  { k: 'abkingsrest', n: 'The King’s Rest', npc: 'innkeeper', town: 'abeerdoom', giver: 'Maud Ashgrove', season: 'hearthwake', who: 'Maud Ashgrove, innkeeper', where: 'at the King’s Rest inn', buys: 'Keeps the King’s Rest, and its great hearth, which burns till dawn on the longest night.', q: ['HW1', 'HW2', 'HW3'] },   // Hearthwake (winter event, shared/hearthwake.js): shown only while the feast runs
   { k: 'abdock', n: 'The Docks', npc: 'rogue', town: 'abeerdoom', who: 'Nell Cutter, dock fixer', where: 'on the Silver Net quay', buys: 'Teaches hiding, lockpicking and stealing, no questions asked.', q: ['HD1'] },
   { k: 'mining', n: 'Mining', npc: 'assay', who: 'Dena, assaymaster', buys: 'Buys named ore and ingots, and pays for prospecting.', q: ['M1'] },
   { k: 'smithing', n: 'Blacksmithing', npc: 'qsmith', who: 'Mara, quay smith', buys: 'Buys fittings and arms, and orders repairs.', q: ['S1'] },
@@ -18370,7 +18418,33 @@ const GQD = {
     steps: [
       { t: 'Hide yourself (use Hiding from the abilities list and stay still until it works)', short: 'Hide successfully', need: 1, ev: e => e.type === 'hide' ? 1 : 0, at: () => gqNpc(GQD.HD1) }],
     reward: { gold: 10 }, done: '“There, and gone. Keep that for the day you need to be somewhere else. Mind the watch: I never saw you.”',
-    next: 'More starter errands open in a later build.' } };
+    next: 'More starter errands open in a later build.' },
+  /* Hearthwake (the winter launch event, shared/hearthwake.js, docs/design/HEARTHWAKE.md): Maud Ashgrove's three errands, in order,
+     offered only while the feast runs (season); once taken they can be finished after it. Deliveries leave the pack (a sink), the
+     greetings count 'talk', the restless dead count 'kill' by your own weapon (server/src/world/quests.ts too). */
+  HW1: { id: 'HW1', guild: 'abkingsrest', npc: 'innkeeper', town: 'abeerdoom', giver: 'Maud Ashgrove', skill: 'lumberjacking', min: 0, plain: true, season: 'hearthwake', n: 'Logs for the Long Night',
+    say: '“Hearthwake is on us, love. On the longest night every hearth in Anniabreen burns till dawn, so the restless dead find no cold house to creep into, and the King’s Rest keeps the biggest fire in the city. The woodpile never lasts. Bring me four pine logs: chop them in the woods outside the gates (here is a hatchet, if you have none), or buy them, I won’t ask.”',
+    grant: [{ id: 'hatchet', qty: 1, ifNone: true }],
+    steps: [
+      { t: 'Bring Maud 4 pine logs (fell them outside the city walls with a hatchet)', short: 'Bring 4 pine logs', deliver: { id: 'pine', n: 4 }, at: () => gqNpc(GQD.HW1) }],
+    reward: { gold: 15 }, done: '“That’ll see us to midnight at least. Bless you. Sit by it a while, you’ve earned the warmth.”',
+    next: 'Maud has a greeting to send round the city (The Hearthwake Greeting).' },
+  HW2: { id: 'HW2', guild: 'abkingsrest', npc: 'innkeeper', town: 'abeerdoom', giver: 'Maud Ashgrove', skill: 'lumberjacking', min: 0, plain: true, season: 'hearthwake', after: 'HW1', n: 'The Hearthwake Greeting',
+    say: '“Old custom: on Hearthwake you carry the greeting to your neighbours, “warm hearth till dawn”, and they owe you a smile for it. My legs won’t do the rounds this year. Take it for me to Brother Cael at the House of the White Hand, Hal Brightwater at his provisions on the Exchange, and Aldous Penwright at the West Bank. Speak to each of them.”',
+    grant: [],
+    steps: [
+      { t: 'Carry the greeting to Brother Cael at the House of the White Hand', short: 'Greet Brother Cael', need: 1, ev: e => e.type === 'talk' && e.npc.startsWith('Brother Cael') ? 1 : 0, at: () => gqNpc(GQD.BD1) },
+      { t: 'Carry the greeting to Hal Brightwater at Brightwater Provisions', short: 'Greet Hal Brightwater', need: 1, ev: e => e.type === 'talk' && e.npc.startsWith('Hal Brightwater') ? 1 : 0, at: () => gqNpc(GQD.FP1) },
+      { t: 'Carry the greeting to Aldous Penwright at the West Bank', short: 'Greet Aldous Penwright', need: 1, ev: e => e.type === 'talk' && e.npc.startsWith('Aldous Penwright') ? 1 : 0, at: () => gqNpc(GQD.BK1) }],
+    reward: { gold: 10, items: [{ id: 'cookedmeat', qty: 2, n: 'two slices of roast for the road' }] }, done: '“They all sent it back, did they? Good. Here, roast from the spit, for the road.”',
+    next: 'Maud has one more errand, for the longest night itself (Rest for the Restless).' },
+  HW3: { id: 'HW3', guild: 'abkingsrest', npc: 'innkeeper', town: 'abeerdoom', giver: 'Maud Ashgrove', skill: 'lumberjacking', min: 0, plain: true, season: 'hearthwake', after: 'HW2', n: 'Rest for the Restless',
+    say: '“Here is the part the children aren’t told. The dead in the cemetery past the north road feel the cold more than we do, and on the long nights they walk. Every Hearthwake someone goes out and lays a few of them back to rest, so the city can keep its feast. Put two of the restless dead down with your own weapon. Go by daylight if you can, and come back to the fire.”',
+    grant: [],
+    steps: [
+      { t: 'Lay 2 of the restless dead to rest with your own weapon (skeletons, zombies, ghouls: the cemetery north of the city)', short: 'Lay 2 restless dead to rest', need: 2, ev: e => e.type === 'kill' && SF_HEARTHWAKE.UNDEAD.includes(e.mon) ? 1 : 0, at: () => TUT_SPOT.grave() }],
+    reward: { gold: 25, items: [{ id: 'hearthstar', qty: 1, n: 'a Hearthwake star' }] }, done: '“Then the city sleeps warm tonight, thanks to you. Take this: a Hearthwake star, carved and gilded. Hang it in your window, and whoever is lost will find the way home.”',
+    next: 'Warm hearth till dawn. Hearthwake comes again next winter.' } };
 /* Stage 2 helpers: the melee weapon families Hale drills, the war-mode key, day and night, the dagger chance, and where the work is */
 const TUT_MELEE = ['swordsmanship', 'macefighting', 'fencing'];
 const tutMelee = w => !!w && TUT_MELEE.includes(w.skill) && !w.ammo && w.fam !== 'Unarmed';
@@ -18434,7 +18508,7 @@ function questEvent(e) {
 const npcAvail = n => !!n && !n.gone && !n.ghost && !n.downed && !n.npcDead && !(n.life && n.life.doing === 'sleep' && n.life.goal && n.life.goal.act === 'sleep');
 function gqAt(id) { const d = GQD[id], n = P.talkTo; if (d && npcAvail(n) && !P.ghost && gqGiver(d, n) && dist(n, P) <= 4) return true; log('You are too far away.', '#ffb070'); closePanel(); return false; }
 function gqAccept(id) {
-  const d = GQD[id]; if (gq(id).s !== 'none') return; if (sv(d.skill) < d.min) return log(`Needs ${SF.SKILL[d.skill].n} ${d.min}.`, '#ffb070');
+  const d = GQD[id]; if (gq(id).s !== 'none') return; if (gqSeasonOff(id)) return log(`${SF_HEARTHWAKE.NAME} is over. ${d.giver || 'The giver'} has that work again from ${SF_HEARTHWAKE.opensText()}.`, '#ffb070'); if (sv(d.skill) < d.min) return log(`Needs ${SF.SKILL[d.skill].n} ${d.min}.`, '#ffb070');
   if (d.after && gq(d.after).s !== 'done') return log(`Finish ${GQD[d.after].n} first.`, '#ffb070');
   if (!gqGrant(gqGrantList(d))) return log('Your pack is too full to take the practice materials. Make room first.', '#ffb070');
   gqAll()[id] = { s: 'active', p: [], at: GT }; P.cx.track = id; snd('quest.accept');
@@ -18477,6 +18551,7 @@ function guildObjective() {
 const rwItem = i => i.n || 'a fresh ' + SF.ITEMS[i.id].n.toLowerCase();
 function gqRewardText(d) { return `${d.reward.gold} gold${(d.reward.items || []).map(i => ' and ' + rwItem(i)).join('')}`; }
 function gqBlock(id) {
+  if (gqSeasonOff(id)) return '';
   const d = GQD[id], q = gq(id); let h = `<div class="sec">${esc(d.n)}${d.plain ? '' : ` <span class="note">· ${SF.SKILL[d.skill].n} ${d.min}</span>`}</div>`;
   if (q.s === 'none' && d.after && gq(d.after).s !== 'done') return h + `<p class="note">After ${esc(GQD[d.after].n)}.</p>`;
   if (q.s === 'none') { h += `<p>${d.say}</p>`; if (d.town) h += `<p class="note">Steps: ${d.steps.map(s => esc(stepShort(s))).join('; ')}. Reward: ${esc(gqRewardText(d))}.</p>`; h += sv(d.skill) >= d.min ? `<div class="row">${btn('gqacc', 'Accept: ' + d.n, { q: id }, 'ac')}</div>` : `<p class="note">${d.under ? esc(d.under) + ' ' : ''}Come back at ${SF.SKILL[d.skill].n} ${d.min} (you have ${sv(d.skill).toFixed(1)}).</p>`; }
@@ -18491,7 +18566,9 @@ function guildPanel() {
   return [n.name, h];
 }
 /* a giver who also teaches or sells (Greta Delve) keeps her lessons; her quest sits under them */
-const gqHere = n => Object.keys(GQD).filter(id => GQD[id].town && gqGiver(GQD[id], n));
+const gqHere = n => Object.keys(GQD).filter(id => GQD[id].town && gqGiver(GQD[id], n) && !gqSeasonOff(id));
+/* Hearthwake (shared/hearthwake.js): a seasonal quest not yet taken is offered only while its feast runs (src/hearthwake.js hwOn) */
+function gqSeasonOff(id) { const d = GQD[id]; return !!(d && d.season && gq(id).s === 'none' && !(typeof hwOn === 'function' && hwOn())); }
 /* Tobias tops up the practice iron once, when every bar or strap he gave is spent and no dagger came of it */
 const gqMoreOk = id => id === 'ED1' && gq(id).s === 'active' && gqStep(id) === 0 && !gq(id).more && (SF.count(P.pack, 'ironbar') < 1 || SF.count(P.pack, 'strap') < 1);
 const GQ_MORE = { ED1: [{ id: 'ironbar', qty: 2 }, { id: 'strap', qty: 2 }] };   // the one top-up of practice iron (also the server's, MP-05-10: exported with the quests)
@@ -18503,6 +18580,9 @@ function npcTip(id) {
   if (id === 'FI1') { const i = gqStep(id), ore = SF.countMat(P.pack, 'ore', 'iron'); return i === 0 ? (findTool('pickaxe') ? '“Right at the mine mouth, on the mountain face. Swing at the rock.”' : '“No pick? Hal Brightwater sells them on the square.”') : i === 1 ? (ore >= 3 ? '“The mine forge is west of here. Open crafting at the forge and smelt iron.”' : '“A bad smelt eats an ore. Back to the same face for another three.”') : '“Show me the bar, and keep it.”'; }
   if (id === 'BK1') return gqStep(id) === 0 ? '“Open the bank here and press Deposit all gold.”' : '“Press Withdraw beside anything in your bank box.”';
   if (id === 'FP1') return gqStep(id) === 0 ? '“Talk to Hal and open the Buy tab.”' : '“Open the Sell tab; sell back what you bought. Not starter gear.”';
+  if (id === 'HW1') return SF.count(P.pack, 'pine') >= 4 ? '“Lovely, hand them over.”' : findTool('hatchet') ? '“Out through any gate to the pines. Four logs, love.”' : '“No hatchet? Hal Brightwater sells them, or buy the logs.”';
+  if (id === 'HW2') return ['“Brother Cael, at the House of the White Hand.”', '“Hal Brightwater, on the Exchange.”', '“Aldous Penwright, at the West Bank.”'][Math.max(0, gqStep(id))] || '“Back to me, then.”';
+  if (id === 'HW3') return tutDay() ? '“The cemetery past the north road. Daylight is kinder.”' : '“Night now. The dead are up in numbers; mind yourself out there.”';
   if (id === 'BD1') return SF.count(P.pack, 'bandage') ? '“Use a bandage from your pack. You must be hurt to be bound.”' : '“Out of bandages? Hal Brightwater sells them.”';
   if (id === 'MG1') return '“Open your spellbook, tap a spell, then tap a target (yourself for Lesser Mend). You need the reagents and the mana.”';
   if (id === 'TM1') return '“Hares and rats need no skill. Use Taming, stand still beside it.”';
@@ -18531,9 +18611,10 @@ function guildJournal() {
   let h = home ? '<p class="note">Work is on offer in Abeerdoom, and four guilds work by the Saltmarsh Quay bank. Anyone may take any path, in any order, at any time.</p>' : '<p class="note">Four guilds work within a short walk of the Quay bank. Paths run in order; start any of them at any time.</p>';
   h += gqRecHtml();
   for (const G of gl) {
+    if (G.season && G.q.every(gqSeasonOff)) continue;   // Hearthwake: out of season and never taken, the inn's errands are not listed
     h += `<div class="sec">${G.n} <span class="note">· ${esc(G.who)}</span></div>`;
     if (G.later) { h += '<p class="note">This guild opens in a later build.</p>'; continue; }
-    for (const id of G.q) { const d = GQD[id], q = gq(id), tr = P.cx.track === id;
+    for (const id of G.q) { if (gqSeasonOff(id)) continue; const d = GQD[id], q = gq(id), tr = P.cx.track === id;
       const tb = q.s !== 'done' ? btn('gqtrack', tr ? 'Tracking' : 'Track', { q: id }, tr ? 'ac' : '') : '';
       if (q.s === 'none' && d.after && gq(d.after).s !== 'done') h += `<div class="row"><span class="nm" style="opacity:.6"><b>${esc(d.n)}</b> <span class="note">after ${esc(GQD[d.after].n)}</span></span></div>`;
       else if (q.s === 'none') h += `<div class="row"><span class="nm"><b>${esc(d.n)}</b> <span class="note">${d.plain ? '' : SF.SKILL[d.skill].n + ' ' + d.min + ' · '}speak to ${esc(G.who.split(',')[0])}</span></span>${tb}</div>`;
@@ -20596,7 +20677,8 @@ function itemTip(it, o) {
   const cls = it.quality === 'exceptional' ? 'q-exc' : d && d.rare ? 'q-rare' : '';
   let h = `<div class="baghead">${bagIcon(it, o.icon || 48)}<span class="tiptitle ${cls}">${esc(title)}</span></div><div class="tipkv">`;
   for (const [k, v, c] of tipLines(it)) h += `<span>${esc(k)}</span><span class="${c || ''}">${esc(v)}</span>`;
-  h += '</div>'; if (o.compare !== false) h += compareLines(it);
+  h += '</div>'; if (d && d.flavor) h += `<div class="note" style="margin-top:4px;font-style:italic">${esc(d.flavor)}</div>`;   // a keepsake's line (Hearthwake)
+  if (o.compare !== false) h += compareLines(it);
   return h;
 }
 /* the backpack's hover tooltip and selected card keep their old structure (.baghead + spans) with the richer content */
@@ -22186,6 +22268,173 @@ Object.assign(ACT, {
 /* leaving the panel or switching character drops any half-finished choice */
 { const base = closePanel; closePanel = function () { KB.listen = null; KB.conflict = null; KB.msg = ''; return base.apply(this, arguments); }; }
 if (window.__SF) Object.assign(window.__SF, { KB, kbMap, kbAssign, kbKeyOf, kbLoad, kbDefs });
+/* ---------- Hearthwake: the winter launch event in the game (owner, 2026-12-11; docs/design/HEARTHWAKE.md) ----------
+   The rules (the calendar window, the Game Master's modes, the restless dead) are shared/hearthwake.js (SF_HEARTHWAKE), also the
+   server's. This file is what the player sees while the feast runs:
+     · snow on the open ground in and around every town (guarded ground and HW_SNOW_REACH tiles round it), and falling snow
+       outdoors; both follow Menu → Options → Winter snow, so a slow phone can turn them off. The flakes are a fixed handful of
+       pixels in the low-resolution world buffer (about one per 9,000 px², at most HW_FLAKES_MAX): cheap on phones;
+     · a lit Hearthwake fir and four lanterns by every town shrine, and lanterns at the King's Rest door and on Crown Green in
+       Abeerdoom. They are drawn in code (no art files, no Ludo), stand on free open tiles found at run time, block nobody, and
+       are added only while the feast runs: nothing in the world's generation or the save changes;
+     · Maud Ashgrove's errands at the King's Rest (game.js GQD HW1–HW3, offered only while it runs) and the keepsake they pay,
+       the Hearthwake star (SF.ITEMS.hearthstar), whose backpack icon is drawn here.
+   Who decides: online the server (its welcome and combat { k: 'hearthwake' } carry the realm's mode; the date is the same UTC
+   calendar on both sides); offline the calendar, unless a Game Master forced it in the GM menu (kept in this browser only,
+   never in the save). ?dev&hearthwake=on|off forces it for testing. */
+const HWK = { server: null, mode: null, applied: false, pieces: [], lights: [], mask: null, flakes: [], fallT: 0, cam: null };
+const HW_SNOW_REACH = 14, HW_FLAKES_MAX = 220;
+function hwMode() {
+  if (typeof ONW !== 'undefined' && ONW && HWK.server) return SF_HEARTHWAKE.cleanMode(HWK.server.mode);
+  try { const q = new URLSearchParams(location.search); if (q.has('dev') && q.get('hearthwake')) return SF_HEARTHWAKE.cleanMode(q.get('hearthwake')); } catch (e) { }
+  if (HWK.mode === null) { try { HWK.mode = SF_HEARTHWAKE.cleanMode(localStorage.getItem('shardfall.hearthwake') || 'auto'); } catch (e) { HWK.mode = 'auto'; } }
+  return HWK.mode;
+}
+function hwOn() { return SF_HEARTHWAKE.on(Date.now(), hwMode()); }
+/* the GM menu (src/gm.js): offline only; online the realm's mode is the server's (Game Master in the online menu) */
+function hwSetMode(m) { HWK.mode = SF_HEARTHWAKE.cleanMode(m); try { localStorage.setItem('shardfall.hearthwake', HWK.mode); } catch (e) { } hwSync(); if (typeof renderPanel === 'function' && PANEL) renderPanel(true); }
+/* online: the server's answer (welcome.hearthwake, combat { k: 'hearthwake' }); null when it said nothing (an older server) */
+function hwServer(h) { HWK.server = h && typeof h === 'object' ? { mode: SF_HEARTHWAKE.cleanMode(h.mode), on: !!h.on } : null; hwSync(); }
+const hwSnowOn = () => SETTINGS.snow !== false;
+
+/* ---- decorations: placed when the feast starts, taken away when it ends ---- */
+function hwFree(x, y) {
+  if (x < 1 || y < 1 || x >= W - 1 || y >= H - 1) return false; const t = tAt(x, y), k = y * W + x;
+  if (BLK[t] || TALL[t] || t === T.WA || t === T.SH || t === T.AK || PIECES.has(k) || DOORK.has(k) || levelAt(x, y) || insideBuild(x + .5, y + .5)) return false;
+  for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const k2 = (y + dy) * W + x + dx; if (PIECES.has(k2) || DOORK.has(k2) || BLK[tAt(x + dx, y + dy)]) return false; }
+  return canStand({ kind: 'player' }, x + .5, y + .5);
+}
+/* free tiles round a point, nearest first, at least gap apart from each other and from what is already taken */
+function hwSpots(cx, cy, n, rMin, rMax, gap, taken) {
+  const out = [], all = taken || [];
+  for (let r = rMin; r <= rMax && out.length < n; r++) for (let i = 0; i < 8 * r && out.length < n; i++) {
+    const a = i / (8 * r) * Math.PI * 2, x = Math.floor(cx + Math.cos(a) * r), y = Math.floor(cy + Math.sin(a) * r);
+    if (!hwFree(x, y) || all.some(p => Math.hypot(p[0] - x, p[1] - y) < gap)) continue; out.push([x, y]); all.push([x, y]); }
+  return out;
+}
+function hwPlace(kind, x, y) {
+  const p = { id: 'hw_' + kind, x: x + .5, y: y + .5, h: 0, d: x + y + 1, hw: kind, draw: kind === 'tree' ? hwDrawTree : hwDrawLantern, seed: (x * 73 + y * 151) % 997 };
+  const k = y * W + x; let a = PIECES.get(k); if (!a) PIECES.set(k, a = []); a.push(p); HWK.pieces.push([k, p]);
+  const l = { x, y, r: kind === 'tree' ? 3.6 : 2.6, kind: 'lamp', hw: 1 }; LIGHTS.push(l); HWK.lights.push(l);
+}
+function hwDecorate() {
+  const taken = [];
+  for (const sh of SHRINES) { if (sh.id === 'camp') continue;   // Ashfen's outlaw camp keeps no feast
+    const t = hwSpots(sh.x + .5, sh.y + .5, 1, 2, 7, 3, taken); if (t.length) hwPlace('tree', t[0][0], t[0][1]);
+    for (const [x, y] of hwSpots(sh.x + .5, sh.y + .5, 4, 2, 8, 2.5, taken)) hwPlace('lantern', x, y); }
+  if (typeof AB !== 'undefined' && AB.built && typeof AB_PLAN !== 'undefined') {   // Abeerdoom: the King's Rest door (Maud's errands) and Crown Green
+    const B = AB.b.kingsrest; if (B) for (const [x, y] of hwSpots(B.x + B.w / 2, B.y - 1.5, 2, 1, 4, 2.5, taken)) hwPlace('lantern', x, y);
+    const g = AB_PLAN.anchors.green; if (g) { const t = hwSpots(g[0], g[1], 1, 1, 6, 3, taken); if (t.length) hwPlace('tree', t[0][0], t[0][1]); for (const [x, y] of hwSpots(g[0], g[1], 2, 2, 7, 2.5, taken)) hwPlace('lantern', x, y); } }
+}
+function hwUndecorate() {
+  for (const [k, p] of HWK.pieces) { const a = PIECES.get(k); if (!a) continue; const i = a.indexOf(p); if (i >= 0) a.splice(i, 1); if (!a.length) PIECES.delete(k); }
+  for (const l of HWK.lights) { const i = LIGHTS.indexOf(l); if (i >= 0) LIGHTS.splice(i, 1); }
+  HWK.pieces = []; HWK.lights = [];
+}
+/* the feast's state reaches the world (called by the frame, the GM menu and the server) */
+function hwSync() {
+  if (typeof PIECES === 'undefined' || !P || !SHRINES.length) return; const on = hwOn();
+  if (on === HWK.applied) return; HWK.applied = on;
+  if (on) { hwDecorate(); if (P && P.created) log('Hearthwake: warm hearth till dawn! Maud Ashgrove at the King’s Rest in Abeerdoom has errands for the feast.', '#ffe08a'); } else hwUndecorate();
+}
+
+/* ---- drawing (world pixels; the piece stands at its tile's centre) ---- */
+const HW_LIGHTS = ['#ff5a4a', '#ffd24a', '#7fd0ff', '#ff9ad6', '#a6ff8a'];
+function hwDrawTree(g, p) {
+  const k = 2;   // drawn at twice the base sketch: as tall as the town kit's lamp posts and more (about two storeys)
+  g.save(); g.translate(SX(p.x, p.y), SY(p.x, p.y)); g.scale(k, k);
+  g.fillStyle = 'rgba(0,0,0,.28)'; g.beginPath(); g.ellipse(0, 0, 18, 7, 0, 0, 7); g.fill();
+  g.fillStyle = 'rgba(240,246,255,.95)'; g.beginPath(); g.ellipse(0, -1, 14, 5, 0, 0, 7); g.fill();   // snow round its foot
+  g.fillStyle = '#5a3a22'; g.fillRect(-3, -12, 6, 12);
+  for (const [ty, hw, hh] of [[-10, 22, 26], [-28, 17, 24], [-44, 12, 22]]) {
+    g.fillStyle = '#1f4a2c'; g.beginPath(); g.moveTo(0, ty - hh); g.lineTo(hw, ty); g.lineTo(-hw, ty); g.closePath(); g.fill();
+    g.fillStyle = '#2e6a3a'; g.beginPath(); g.moveTo(0, ty - hh); g.lineTo(-hw, ty); g.lineTo(-hw * .2, ty); g.closePath(); g.fill();   // the lit side
+    g.fillStyle = 'rgba(240,246,255,.92)'; g.beginPath(); g.moveTo(-hw, ty); g.quadraticCurveTo(0, ty - 5, hw, ty); g.lineTo(hw * .8, ty + 1.5); g.quadraticCurveTo(0, ty - 2, -hw * .8, ty + 1.5); g.closePath(); g.fill();   // snow on each tier
+  }
+  g.strokeStyle = 'rgba(200,40,40,.85)'; g.lineWidth = 1; for (const [y0, w0] of [[-16, 18], [-33, 13], [-49, 9]]) { g.beginPath(); g.moveTo(-w0, y0); g.quadraticCurveTo(0, y0 + 5, w0, y0 - 2); g.stroke(); }   // ribbons
+  for (let i = 0; i < 16; i++) { const r = ((p.seed + i * 37) % 100) / 100, t = 1 - ((p.seed * 3 + i * 53) % 100) / 100, ty = -12 - t * 54, w = (1 - t) * 18 + 3, x = (r * 2 - 1) * w * .85;
+    g.globalAlpha = .55 + .45 * Math.sin(GT * 2.6 + i * 1.7 + p.seed); g.fillStyle = HW_LIGHTS[i % HW_LIGHTS.length]; g.fillRect(Math.round(x) - 1, Math.round(ty) - 1, 2.5, 2.5); }
+  g.globalAlpha = 1;
+  g.fillStyle = '#ffd860'; g.beginPath(); for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + i * Math.PI / 5, r = i % 2 ? 2.6 : 6.5; g.lineTo(Math.cos(a) * r, -70 + Math.sin(a) * r); } g.closePath(); g.fill();
+  g.strokeStyle = '#8a5a10'; g.lineWidth = .8; g.stroke();
+  g.restore();
+}
+function hwDrawLantern(g, p) {
+  const k = 1.8, fl = .8 + .2 * Math.sin(GT * 7 + p.seed);
+  g.save(); g.translate(SX(p.x, p.y), SY(p.x, p.y)); g.scale(k, k);
+  g.fillStyle = 'rgba(0,0,0,.25)'; g.beginPath(); g.ellipse(0, 0, 7, 3, 0, 0, 7); g.fill();
+  g.fillStyle = '#3a2614'; g.fillRect(-1.5, -40, 3, 40); g.fillRect(-1.5, -40, 10, 2.5);   // post and arm
+  g.fillStyle = '#2f5a30'; g.beginPath(); g.arc(0, -40, 3.2, 0, 7); g.fill();   // a sprig of fir
+  g.fillStyle = '#c03028'; g.beginPath(); g.moveTo(-1, -22); g.lineTo(4, -27); g.lineTo(4, -20); g.closePath(); g.fill(); g.beginPath(); g.moveTo(1, -22); g.lineTo(-4, -27); g.lineTo(-4, -20); g.closePath(); g.fill();   // a red bow
+  g.fillStyle = '#2a1c10'; g.fillRect(4, -38, 8, 2); g.fillRect(4, -27, 8, 2);
+  g.fillStyle = `rgba(255,${Math.round(190 + 30 * fl)},110,${(.85 * fl + .15).toFixed(2)})`; g.fillRect(5, -36, 6, 9);
+  g.fillStyle = 'rgba(240,246,255,.9)'; g.fillRect(-2, -41.5, 14, 1.5); g.fillRect(4, -39.5, 8, 1.5);   // snow on the arm and the lantern
+  g.restore();
+}
+
+/* ---- snow on the ground: guarded town ground and HW_SNOW_REACH tiles round it, patchy, thinner on roads ---- */
+function hwMask() {
+  if (HWK.mask) return HWK.mask; const N = W * H, D = new Uint8Array(N), R = HW_SNOW_REACH, BIG = 255;
+  for (let i = 0; i < N; i++) D[i] = PROT[i] === 1 ? 0 : BIG;
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const i = y * W + x; let v = D[i]; if (!v) continue; if (x) v = Math.min(v, D[i - 1] + 1); if (y) v = Math.min(v, D[i - W] + 1); D[i] = v; }
+  for (let y = H - 1; y >= 0; y--) for (let x = W - 1; x >= 0; x--) { const i = y * W + x; let v = D[i]; if (!v) continue; if (x < W - 1) v = Math.min(v, D[i + 1] + 1); if (y < H - 1) v = Math.min(v, D[i + W] + 1); D[i] = v; }
+  const M = new Uint8Array(N); for (let i = 0; i < N; i++) M[i] = D[i] > R ? 0 : Math.round(255 * (1 - D[i] / (R + 1)));
+  return HWK.mask = M;
+}
+const HW_GROUND = new Map([[T.G, 1], [T.DI, 1], [T.SA, .9], [T.RD, .8]]);   // how much snow each kind of open ground keeps (roads are trodden)
+const HW_ALPHA = [.26, .45, .64, .8];
+function hwGround(g, x0, x1, y0, y1, camX, camY, vw, vh) {
+  if (!HWK.applied || !hwSnowOn()) return; const M = hwMask(), paths = HW_ALPHA.map(() => new Path2D()); let any = false;
+  for (let y = Math.max(0, y0); y <= Math.min(H - 1, y1); y++) for (let x = Math.max(0, x0); x <= Math.min(W - 1, x1); x++) {
+    const i = y * W + x, m = M[i]; if (!m) continue; const f = HW_GROUND.get(map[i]); if (!f || VOID[i]) continue;
+    const X = SX(x, y), Y = SY(x, y); if (X < camX - TW || X > camX + vw + TW || Y < camY - TH || Y > camY + vh + TH) continue;
+    const hs = (x * 374761393 + y * 668265263) >>> 0, h = hs % 1000 / 1000, h2 = (hs >>> 10) % 1000 / 1000, a = m / 255 * f * (.45 + .55 * h);
+    const b = a > .72 ? 3 : a > .5 ? 2 : a > .3 ? 1 : a > .14 ? 0 : -1; if (b < 0) continue; any = true;
+    const h3 = (hs >>> 20) % 1000 / 1000, sc = .6 + .4 * a + .25 * h3, ox = (h2 - .5) * 22, oy = (h3 - .5) * 10, P2 = paths[b];   // drifts: overlapping soft ovals of every size, bigger where the snow lies deeper
+    let cx = X + ox, cy = Y + HH + oy; P2.moveTo(cx + HW * sc, cy); P2.ellipse(cx, cy, HW * sc, HH * sc * (.8 + .4 * h), 0, 0, Math.PI * 2);
+    if (h > .35) { const s2 = sc * (.35 + .3 * h2); cx = X - ox * .9 + (h - .5) * 18; cy = Y + HH - oy + (h2 - .5) * 8; P2.moveTo(cx + HW * s2, cy); P2.ellipse(cx, cy, HW * s2, HH * s2, 0, 0, Math.PI * 2); } }
+  if (!any) return; g.fillStyle = '#f2f6fc';
+  for (let b = 0; b < paths.length; b++) { g.globalAlpha = HW_ALPHA[b]; g.fill(paths[b]); }
+  g.globalAlpha = 1;
+}
+
+/* ---- falling snow: screen-space flakes in the world buffer that drift with the world as the camera moves ---- */
+function hwFall(LW, LH, camX, camY, under) {
+  if (!HWK.applied || !hwSnowOn() || under || (P && insideBuild(P.x, P.y))) { HWK.cam = null; return; }
+  const now = performance.now() / 1000, dt = Math.min(.1, HWK.fallT ? now - HWK.fallT : 0); HWK.fallT = now;
+  const want = Math.min(HW_FLAKES_MAX, Math.max(40, Math.round(LW * LH / 6500))), F = HWK.flakes;
+  while (F.length < want) F.push({ x: Math.random() * LW, y: Math.random() * LH, v: 14 + Math.random() * 22, s: Math.random() < .25 ? 2 : 1, ph: Math.random() * 7 });
+  if (F.length > want) F.length = want;
+  const dx = HWK.cam ? camX - HWK.cam[0] : 0, dy = HWK.cam ? camY - HWK.cam[1] : 0; HWK.cam = [camX, camY];
+  const L = typeof lightNow === 'function' ? lightNow() : { dark: 0 }, al = 1 - Math.min(.55, (L.dark || 0) * .7);
+  ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.fillStyle = '#f4f8ff'; ctx.globalAlpha = .85 * al;
+  for (const f of F) {
+    f.y += f.v * dt - dy; f.x += Math.sin(now * .9 + f.ph) * 9 * dt - dx;
+    if (f.y > LH + 4) { f.y = -4; f.x = Math.random() * LW; } else if (f.y < -6) f.y = LH + 2;
+    if (f.x < -4) f.x += LW + 8; else if (f.x > LW + 4) f.x -= LW + 8;
+    ctx.fillRect(Math.round(f.x), Math.round(f.y), f.s, f.s);
+  }
+  ctx.restore();
+}
+
+/* ---- the Hearthwake star's backpack icon: drawn once here (no new art), a gilded star on a red ribbon ---- */
+let HW_ICON = null;
+function hwStarIcon() {
+  if (HW_ICON) return HW_ICON; const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d');
+  g.fillStyle = '#b02a24'; g.fillRect(29, 2, 6, 14); g.beginPath(); g.moveTo(26, 16); g.lineTo(38, 16); g.lineTo(32, 22); g.closePath(); g.fill();
+  const star = (r1, r2) => { g.beginPath(); for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + i * Math.PI / 5, r = i % 2 ? r2 : r1; g.lineTo(32 + Math.cos(a) * r, 38 + Math.sin(a) * r); } g.closePath(); };
+  star(25, 11); g.fillStyle = '#6a4416'; g.fill(); star(22, 9.5); const gr = g.createLinearGradient(12, 18, 52, 60); gr.addColorStop(0, '#ffe9a0'); gr.addColorStop(.5, '#e0a838'); gr.addColorStop(1, '#8a5a18'); g.fillStyle = gr; g.fill();
+  g.strokeStyle = 'rgba(90,50,10,.8)'; g.lineWidth = 1; for (let i = 0; i < 5; i++) { const a = -Math.PI / 2 + i * Math.PI * 2 / 5; g.beginPath(); g.moveTo(32, 38); g.lineTo(32 + Math.cos(a) * 20, 38 + Math.sin(a) * 20); g.stroke(); }   // carved ridges
+  g.fillStyle = '#fff6d0'; g.beginPath(); g.arc(28, 32, 2, 0, 7); g.fill();
+  try { HW_ICON = c.toDataURL('image/png'); } catch (e) { HW_ICON = ''; } return HW_ICON;
+}
+{ const base = bagIcon; bagIcon = function (it, size) { if (it && it.id === SF_HEARTHWAKE.KEEPSAKE) { const u = hwStarIcon(); if (u) return `<i class="bagico gearico" aria-hidden="true" data-icon="${esc(it.id)}" style="width:${size}px;height:${size}px;background-image:url(${u});background-size:contain;background-position:center"></i>`; } return base(it, size); }; }
+bagSymbols.keepsake = '✦';
+
+/* the frame keeps the decorations in step with the calendar (cheap: one date check every few seconds) */
+{ let next = 0; const tick = () => { const t = performance.now(); if (t >= next) { next = t + 4000; try { hwSync(); } catch (e) { console.error(e); } } requestAnimationFrame(tick); }; requestAnimationFrame(tick); }
+window.__HW = { probe: (x, y) => [tAt(x, y), String(kitGroundId(tAt(x, y), x, y) || worldGroundId(tAt(x, y), x, y) || "")], state: HWK, on: hwOn, mode: hwMode, setMode: hwSetMode, server: hwServer, sync: hwSync, mask: hwMask };   // tests
+if (window.__SF) { Object.assign(window.__SF, { guildJournal, PROT, SETTINGS, MAPW: W }); Object.defineProperty(window.__SF, 'bagIcon', { get: () => bagIcon, configurable: true }); }   // tests
 /* ---------- Game Master (v0.44): GM sign-in on the title screen and the in-game GM menu ----------
    Offline (this browser build): the title screen's "Game Master" button asks for the GM password. The page holds only a
    salted PBKDF2-SHA256 hash of it (GM_OFFLINE_HASH below), never the password. Honest limit: this build is a public web page
@@ -22389,6 +22638,8 @@ function gmPlayerHtml() {
     <div class="gmh">Gold</div><div class="gmrow">${[100, 1000, 10000].map(n => `<button type="button" class="gmb" data-gm="gold" data-v="${n}">+${n.toLocaleString()} gold</button>`).join('')}</div>
     <div class="gmh">Teleport</div><div class="gmgrid">${gmPlaces().map(p => `<button type="button" class="gmb gmit" data-gm="tp" data-v="${p.id}"><span>${gmEsc(p.n)}</span><small>${Math.round(p.x)}, ${Math.round(p.y)}</small></button>`).join('')}</div>
     <div class="gmrow"><span>Coordinates</span><input type="number" id="gmtx" value="${Math.round(P.x)}" aria-label="x"><input type="number" id="gmty" value="${Math.round(P.y)}" aria-label="y"><button type="button" class="gmb" data-gm="tpxy">Go</button></div>
+    <div class="gmh">Hearthwake (winter event)</div><div class="gmrow">${['auto', 'on', 'off'].map(m => `<button type="button" class="gmb${(typeof hwMode === 'function' ? hwMode() : 'auto') === m ? ' pri' : ''}" data-gm="hearthwake" data-v="${m}">${m === 'auto' ? 'By the calendar' : m === 'on' ? 'Force on' : 'Force off'}</button>`).join('')}</div>
+    <p class="gmnote">Now ${typeof hwOn === 'function' && hwOn() ? 'running' : 'not running'}. Offline this is kept in this browser only; online, use Game Master in the online menu (it sets the whole realm).</p>
     <div class="gmh">Session</div><div class="gmrow"><button type="button" class="gmb" data-gm="save">Save now</button><button type="button" class="gmb warn" data-gm="signout">Leave Game Master mode</button></div>
     <p class="gmnote">God mode and Unseen are Game Master settings, not part of your saved character. Offline, this GM lock is a convenience, not security.</p>`;
 }
@@ -22494,6 +22745,7 @@ function gmClick(e) {
   else if (a === 'heal') { P.hp = SF.maxHp(P); P.stam = SF.maxStam(P); P.mana = SF.maxMana(P); P.poison = null; gmSay('Fully healed.'); }
   else if (a === 'res') { if (P.ghost) resurrect(null); P.hp = SF.maxHp(P); P.stam = SF.maxStam(P); P.mana = SF.maxMana(P); gmSay('Resurrected.'); }
   else if (a === 'killnear') { let n = 0; for (const m of ents.slice()) if (m.kind === 'mon' && !m.dead && !m.gone && m.hp > 0 && dist(m, P) <= 14 && !(m.tamed || m.owner)) { killMon(m, P); n++; } gmSay(`Killed ${n} nearby.`); }
+  else if (a === 'hearthwake') { if (typeof hwSetMode === 'function') hwSetMode(v); gmSay(`Hearthwake: ${v === 'auto' ? 'by the calendar' : 'forced ' + v} (${typeof hwOn === 'function' && hwOn() ? 'running' : 'not running'}).`); }
   else if (a === 'gold') { give('gold', +v); save(); gmSay(`Added ${(+v).toLocaleString()} gold.`); }
   else if (a === 'tp') { const p = gmPlaces().find(x => x.id === v); if (p) gmTeleport(p.x, p.y, p.n); }
   else if (a === 'tpxy') gmTeleport(+document.getElementById('gmtx').value, +document.getElementById('gmty').value);
@@ -23631,7 +23883,7 @@ if (typeof window !== 'undefined' && window.__GM) Object.assign(window.__GM, { i
   };
   return M;
 });
-const SF_RELEASE = {"build":"0.255","protocol":8,"rules":"9f93c79b9833acb6fc23119deca731e7752a48c5c54cfff6f351028c71789e33"};
+const SF_RELEASE = {"build":"0.255","protocol":8,"rules":"8baf028e0833124874fde149deddc3bf5a4d6ef39adc9ff4957d190c798d8fcc"};
 /* ---------- online play (Server Foundation v1): accounts, the online roster and the alpha presence lobby ----------
    The title screen offers Play Offline (the single-player game, saved in this browser, exactly as before) and Play Online.
    Online talks to the Shardfall server on the same origin (server/; docs/server/). It never reads or writes the offline save
@@ -23865,7 +24117,7 @@ async function onLoadGm() {
   ON.view = 'gm'; ON.busy = true; ON.gm = ON.gm || { players: null, off: false }; ccRender();
   try { const st = await onApi('GET', '/api/gm/status'); ON.session.gm = st.gm; ON.gm.until = st.until; ON.gm.off = false;
     ON.gm.players = st.gm ? (await onApi('GET', '/api/gm/players')).players : null; ON.gm.can = st.can || [];
-    if (st.gm) { const q = await onApi('GET', '/api/gm/pages'); ON.gm.pages = q.pages; ON.gm.counts = q.counts; } }   // MP-08d: the help queue
+    if (st.gm) { const q = await onApi('GET', '/api/gm/pages'); ON.gm.pages = q.pages; ON.gm.counts = q.counts; try { ON.gm.hw = await onApi('GET', '/api/gm/hearthwake'); } catch (e) { ON.gm.hw = null; } } }   // MP-08d: the help queue; Hearthwake: the realm's winter-event mode
   catch (e) { if (e.status === 404) ON.gm.off = true; else if (e.status === 403) { ON.session.gm = false; ON.gm.players = null; } else ON.err = e.message; }
   ON.busy = false; ccRender('#on-gmpw');
 }
@@ -23876,6 +24128,7 @@ function onGmHtml() {
     <form class="onform" data-f="gmlogin" novalidate>${onField('on-gmpw', 'Game Master password', 'password', 'autocomplete="current-password" required maxlength="256"')}<div class="ccmenu"><button class="ccb pri big" type="submit"${ON.busy ? ' disabled' : ''}>Unlock GM tools</button></div></form>`;
   const ps = (G.players || []).slice().sort((a, b) => a.name.localeCompare(b.name));
   return `<p class="onmsg">Game Master tools are unlocked${G.until ? ' until ' + onEsc(new Date(G.until).toLocaleTimeString()) : ''}. ${ccBtn('on-gmout', 'Lock GM tools', {}, 'sm')}</p>
+    ${G.hw ? `<div class="ccsec"><div class="cchd"><span>Hearthwake (winter event)</span></div><p class="ccnote">Now ${G.hw.on ? 'running' : 'not running'} (${G.hw.mode === 'auto' ? 'by the calendar, ' + SF_HEARTHWAKE.WINDOW.from[1] + ' December to ' + SF_HEARTHWAKE.WINDOW.to[1] + ' January' : 'forced ' + G.hw.mode}). Everyone online sees the change at once; a restart goes back to the server's setting.</p><div class="ccmenu">${SF_HEARTHWAKE.MODES.map(m => ccBtn('on-gmhw', m === 'auto' ? 'By the calendar' : m === 'on' ? 'Force on' : 'Force off', { m }, 'sm' + (G.hw.mode === m ? ' pri' : ''))).join(' ')}</div></div>` : ''}
     <div class="ccsec"><div class="cchd"><span>Message everyone online</span></div><form class="onform" data-f="gmsay">${onField('on-gmsay', 'Notice', 'text', 'maxlength="240" autocomplete="off"')}<button class="ccb sm" type="submit">Send</button></form></div>
     <div class="ccsec"><div class="cchd"><span>Online now (${ps.length})</span> ${ccBtn('on-gm', 'Refresh', {}, 'sm')}</div>${ps.length ? ps.map(p => `<div class="ccgi"><b>${onEsc(p.name)}</b> <span class="ccnote">${onEsc(p.title || '')}${p.connected ? '' : ' · reconnecting'}</span> ${ccBtn('on-gmkick', 'Remove from realm', { id: p.characterId }, 'sm')}</div>`).join('') : '<p class="ccnote">Nobody is online.</p>'}</div>
     ${onGmPagesHtml(G)}
@@ -23938,6 +24191,7 @@ async function onClick(c, d) {
     if (c === 'on-logout') { onLobbyClose(true); await onApi('POST', '/api/auth/logout', {}); ON.session = null; ON.view = 'signin'; ON.msg = 'Signed out.'; ON.roster = null; ON.account = null; return; }
     if (c === 'on-logoutall') { await onApi('POST', '/api/auth/logout-all', {}); ON.session = null; ON.view = 'signin'; ON.msg = 'Signed out on every device.'; return; }
     if (c === 'on-gmout') { await onApi('POST', '/api/gm/logout', {}); ON.session.gm = false; ON.msg = 'GM tools locked.'; return onLoadGm(); }
+    if (c === 'on-gmhw') { const r = await onApi('POST', '/api/gm/hearthwake', { mode: d.m }); ON.msg = `Hearthwake ${r.on ? 'is running' : 'is not running'} (${r.mode}); told ${r.sent} online.`; return onLoadGm(); }
     if (c === 'on-gmkick') { await onApi('POST', '/api/gm/kick', { characterId: d.id }); ON.msg = 'Removed from the realm.'; return onLoadGm(); }
     if (c === 'on-pgclaim') { await onApi('POST', `/api/gm/pages/${+d.id}/claim`, {}); ON.msg = 'Page claimed. The player is told.'; return onLoadGm(); }   // MP-08d
     if (c === 'on-pggoto') { await onApi('POST', `/api/gm/pages/${+d.id}/goto`, {}); ON.msg = 'Your character is there.'; return onLoadGm(); }
@@ -24420,7 +24674,7 @@ function onHousingSource() {
 function onQuestSource() {
   const r2 = v => Math.round(v * 100) / 100, ids = Object.keys(GQD).filter(id => GQD[id].town === 'abeerdoom' || GUILDS.some(G => G.k === GQD[id].guild && !G.town && !G.later)).sort();
   const quests = ids.map(id => { const d = GQD[id];
-    return { id, n: d.n, npc: d.npc, town: d.town || null, giver: d.giver || null, skill: d.skill, min: d.min, after: d.after || null,
+    return { id, n: d.n, npc: d.npc, town: d.town || null, giver: d.giver || null, skill: d.skill, min: d.min, after: d.after || null, season: d.season || null,
       grant: (d.grant || []).map(g => Object.assign({ id: g.id, qty: g.qty || 1 }, g.starter ? { starter: true } : {}, g.ifNone ? { ifNone: true } : {})),
       reward: { gold: d.reward.gold || 0, items: (d.reward.items || []).map(i => Object.assign({ id: i.id, qty: i.qty || 1 }, i.starter ? { starter: true } : {})) },
       steps: d.steps.map(s => s.need ? { need: s.need } : s.deliver ? { deliver: Object.assign({}, s.deliver) } : s.have ? { have: true } : { show: true }) }; });
@@ -24666,6 +24920,7 @@ function owEnter(L, w) {
   P.charId = ch.id; P.online = true; P.created = { v: SF.CREATION.VERSION, template: ch.template, town: ch.startingTown }; P.bound = ch.boundShrine;
   P.cx = { survey: {}, pins: [], track: null, mark: false, doors: {} }; owQuestState(ch.quests || {}); P.batch = null; owDoors(world, w.doors); owTiles(world, w.tiles); owFixtures(w.fixtures); owGates(w.gates); owFields(world, w.fields); if (Array.isArray(ch.hotbar)) P.hotbar = ch.hotbar.slice(0, 9).map(owSlotNorm); while (P.hotbar.length < 9) P.hotbar.push(null);   // MP-05-03b: the server's hotbar
   WS = SIM.create({ clock: () => GT, onError: e => console.error(e) }); simAdopt(P);
+  if (typeof hwServer === 'function') hwServer(w.hearthwake || null);   // Hearthwake: the realm's mode (the server decides; src/hearthwake.js)
   if (w.clock && Number.isFinite(w.clock.hour)) { WS.clock.setDayMinutes(GT, w.clock.dayMinutes || SIM.CLOCK.dayMinutes); WS.clock.setHour(GT, w.clock.hour); }   // the server's time of day (Server Creatures v1)
   ecoSpecies();   // the wildlife species the server may send (deer, hare, bear) have their art data
   ents.unshift(P); P.sw = SF.newSwing(); P.movedAt = -99; P.drawn = false;
@@ -24942,7 +25197,8 @@ function owCombat(p) {
   if (p.k === 'refused' && p.what === 'help') { owHelp().err = p.reason || 'Not now.'; log(owHelp().err, '#ffb070'); if (PANEL === 'helppage') renderPanel(true); return; }   // MP-08d
   if (p.k === 'refused') { if (p.what === 'gather' || p.what === 'craft' || p.what === 'chest' || p.what === 'hide' || p.what === 'thief' || (p.what === 'lock' && P.task && P.task.kind === 'owlock') || (p.what === 'item' && P.task && P.task.kind === 'owappraise')) P.task = null; log(p.reason || 'Not now.', '#ffb070'); return; }
   if (p.k === 'gate') { owGateOpen(p); return; }   // MP-05-06b: a Rune Gate opened in the realm
-  if (p.k === 'quest') { owQuest(p); return; }   // MP-05-10: the optional quests
+  if (p.k === 'quest') { owQuest(p); return; }
+  if (p.k === 'hearthwake') { if (typeof hwServer === 'function') hwServer(p); log(p.on ? 'Hearthwake has begun: warm hearth till dawn!' : 'Hearthwake is over for this year.', '#ffe08a'); if (PANEL) renderPanel(true); return; }   // MP-05-10: the optional quests
   if (p.k === 'gh') { owGreenhand(p, t, me); return; }   // the Greenhand standing (shared/greenhand.js)
   if (p.k === 'noto') { if (t && t !== P) t.noto = SF_LAW.LONG[p.n] || 'innocent'; return; }   // the PvP law: someone in view turned grey, red or blue
   if (p.k === 'law') { owLaw(p, a); return; }
