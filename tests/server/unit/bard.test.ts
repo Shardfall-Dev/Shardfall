@@ -119,7 +119,9 @@ test('Peacemaking: every creature in reach is calmed (bosses aside); it goes for
   ticks(w, 5); for (const o of [o1, o2]) { assert.equal(o.target, 0, 'calmed: it leaves the bard be'); assert.notEqual(o.state, 'stalk'); }
   assert.equal(a.armed, 0);
   p.hurt(o2, 1, b as any); assert.equal(p.calm(o2), false, 'a blow ends the calm'); assert.equal(o2.target, b.nid);
-  ticks(w, 10); assert.equal(p.calm(o1), false, 'the calm wore off'); assert.ok(o1.target, 'and it goes for someone again');
+  ticks(w, 10); assert.equal(p.calm(o1), false, 'the calm wore off');
+  let again = !!o1.target; for (let k = 0; k < 15 && !again; k++) { ticks(w, 1); again = !!o1.target; }   // when its next think falls depends on the creature stream, which any change to the world's colliders shifts
+  assert.ok(again, 'and it goes for someone again');
 });
 
 test('Peacemaking failing: nothing calmed, 5 s before the next try; on an empty field the window is 0-100', () => {

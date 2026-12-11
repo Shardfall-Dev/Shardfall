@@ -20,6 +20,11 @@ the mining-v1 camera and scale contract (`tools/envkit/README.md`). No Ludo cred
 
 Colliders are in `SR_COL` in `kit_pack.py`.
 
+### Art pass 2 (extra dressing)
+
+`sr_tombstones` (leaning headstones, one broken cross, laid flowers), `sr_bier` (stone bier, shrouded body, two cold candles), `sr_ghostlamp` (wrought lamp with a ghost-blue flame), `sr_wreath` (flat decal: dead flowers and petals), `sr_funeral_bell` (stone frame, black bell, crape ribbon).
+Built in the `PASS2` table of `kit_blender.py`; colliders in `kit_pack.py`; placed by `SR_EXTRA` and `SR_COURT`: graves and wreaths on the upper levels, biers, bells and ghost lamps deeper.
+
 ## Use in the game
 
 `srProp` (`src/sorrowstone.js`) places the pieces; tombs and shrines fall back to a plain procedural block if the kit is missing.
