@@ -180,14 +180,14 @@ Progress saves to the browser's local storage. If a save cannot be read, the sta
 - `tests/server/unit/chat.test.ts` — the chat rules and the `say` protocol message; `tests/server/realtime.test.ts` covers delivery by range and limits.
 - `tests/server/unit/living.test.ts`, `tests/server/living.test.ts` — Server Living World step 1: a realm alive with nobody online, the population through a restart (ids, places, spawner timers, time away, dice), settling, rejected rows, an unreadable database, epoch fencing; the second file runs it on PostgreSQL without a single client.
 - `tests/greenhand.test.js` — the Greenhand standing's pure rules (`shared/greenhand.js`): 5 hours, renouncing twice, damaged records are veterans, the harm and loot rules: `node tests/greenhand.test.js`
-- `tests/greenhand-smoke/run.py` — the Greenhand standing in Chrome: green name, a hostile creature holds back until struck, death keeps the belongings and carries the ghost, another's kill waits two minutes, no attacking the innocent, renouncing, the time running out, reload, old saves are veterans: `python3 tests/greenhand-smoke/run.py Shardfall_v0.245.html`
+- `tests/greenhand-smoke/run.py` — the Greenhand standing in Chrome: green name, a hostile creature holds back until struck, death keeps the belongings and carries the ghost, another's kill waits two minutes, no attacking the innocent, renouncing, the time running out, reload, old saves are veterans: `python3 tests/greenhand-smoke/run.py Shardfall_v0.246.html`
 - `tests/nameplate-smoke/run.py` — overhead names in Chrome: every drawn actor named with nothing selected, measured heights (rat, person, troll, boss), notoriety, hostility and ownership colours and tags, zoom, six overlapping rats, deterministic layout, selection, hidden / invisible / not drawn, ghost, Menu → Names, phone portrait and landscape, save and reload: `python3 tests/nameplate-smoke/run.py Shardfall_v0.113.html [chrome] [screenshot-dir]`
 - `tests/controls-smoke/run.py` — v0.82 movement and targeting in Chrome: the one world speed constant (walk 4.1, run 5.3 tiles a second, shared with the online step), sprint drain 5 a second, holding the right mouse button walks toward the pointer (Shift runs, the pointer steers, release stops, no browser menu over the world, no drift on your own feet), keyboard walking, left click still selects, and the red outline on the creature you attack (a selected one keeps its ring only; name height still measured): `python3 tests/controls-smoke/run.py Shardfall_v0.113.html`
 - `tests/gm-smoke/clips.py` — gear graphics beyond idle (Stage 6b) in Chrome: every weapon, armour set, clip, direction and body through the real renderer; art gaps graded against `tests/gm-smoke/clips_baseline.json`: `python3 tests/gm-smoke/clips.py Shardfall_v0.131.html [chrome] [--shots DIR] [--update-baseline]`
 - `tests/los-smoke/run.py` — line of sight in Chrome through real mouse, touch and key events at desktop and phone sizes: a held spell (at a creature and at the ground), a bow shot, the Attack button's aim assist and the Q target cycle are refused behind a wall and work in the open, with the wall both placed by the test and a real building wall found in the world: `python3 tests/los-smoke/run.py Shardfall_v0.120.html`
 - `tests/painted-smoke/run.py` — painted candidates in Chrome: flag off untouched, strict and bodies modes, fallbacks, equip/unequip, NPCs on the same path, save/reload, atlas preview, phone: `python3 tests/painted-smoke/run.py Shardfall_v0.113.html [chrome] [--shots DIR]`
 
-## vNEXT — Server: a crowd's world tick 40 % cheaper
+## v0.246 — Server: a crowd's world tick 40 % cheaper
 
 The 200-player crowd (`BOTS=200 SCENARIO=crowd npm run test:load`, 200 bots and 600 piles at Saltmarsh Quay) had crept up to its 15 ms limit as the online world grew. Profiling `World.step` showed the world systems were not the cause (all of them together about 2 ms a tick): two thirds of the tick was the interest scan, every character checking every body near it.
 
@@ -196,7 +196,7 @@ The 200-player crowd (`BOTS=200 SCENARIO=crowd npm run test:load`, 200 bots and 
 - What is sent does not change: a new test plays a busy scene (walkers, teleports, hiding, a second realm, creatures, piles, joins and leaves) and checks tick by tick that every character gets the same enters in the same order, the same move rows in the same order and the same leavers as the plain scan sent (`tests/server/unit/crowd.test.ts`).
 - Measured on one machine with #367's runner: main 16.8–20.5 ms a tick, now 11.6–11.7 ms; all 200 connected and seeing each other.
 - A tick budget test (`tests/server/unit/tick-budget.test.ts`, in CI) plays the same crowd in process and fails when the step, the interest scan or any system goes over its ceiling, measured against a yardstick taken on the same machine (`docs/server/METRICS.md`).
-## vNEXT — Online: Tracking, lockboxes and keys (UOR-1e)
+## v0.246 — Online: Tracking, lockboxes and keys (UOR-1e)
 
 Two more offline skills now run on the server, and locks get keys.
 

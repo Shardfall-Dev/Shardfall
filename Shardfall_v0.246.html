@@ -5,7 +5,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="screen-orientation" content="landscape">
-<title>Shardfall v0.245</title>
+<title>Shardfall v0.246</title>
 
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@400;600;700&family=Alegreya+Sans:wght@400;500;700&family=Cinzel:wght@600;700&display=swap" rel="stylesheet">
@@ -706,7 +706,7 @@ SF.SKILL_DEFS = [
   ['hiding', 'Hiding', 'thief', 1, 'self', 10, [], [0, .8, .2], [0, 1, 0], 'live', 'Slip out of sight. Walking reveals you unless you also have Stealth; acting or being found reveals you.'],
   ['provocation', 'Provocation', 'bard', 1, 'creature2', 10, ['musicianship'], [0, .45, .05], [0, .5, .5], 'live', 'Play to set one creature against another: choose the first, then the second. Failure turns them on you.'],
   ['inscription', 'Inscription', 'magic', 0, 'craft', 0, ['magery'], [0, .2, .8], [0, 0, 1], 'live', 'Write spell scrolls from your spellbook onto blank scrolls with the spell\'s reagents and mana.'],
-  ['lockpicking', 'Lockpicking', 'thief', 1, 'item', 2, [], [0, 2, 0], [0, 1, 0], 'live', 'Pick locked chests and boxes with lockpicks.'],
+  ['lockpicking', 'Lockpicking', 'thief', 1, 'item', 2, [], [0, 2, 0], [0, 1, 0], 'live', 'Pick locked chests and boxes with lockpicks. A lockbox you make comes with its own key.'],
   ['magery', 'Magery', 'magic', 0, 'none', 0, [], [0, 0, 1.5], [0, 0, 1], 'live', 'Cast the eight circles of spells from your spellbook. Higher circles need more skill.'],
   ['resistingspells', 'Resisting Spells', 'magic', 0, 'none', 0, [], [.25, .25, .5], [0, 0, 0], 'live', 'A chance to halve the damage of hostile spells. It rises when resistible magic strikes you.'],
   ['tactics', 'Tactics', 'combat', 0, 'none', 0, [], [2, 0, 0], [0, 0, 0], 'live', 'Weapon damage: 50% of the rolled damage at 0, 150% at 100. Does not change hit chance.'],
@@ -2048,6 +2048,8 @@ ITEM('feast', { n: 'Saltmarsh feast', kg: 1.2, stack: 1, cat: 'food', use: 'eat'
 // tinkering: practice boxes for Lockpicking and Remove Trap, instruments of the trade, and tools for the new skills
 ITEM('lockbox', { n: 'Tinker\'s lockbox', kg: 3, cat: 'tool', lockable: true });
 ITEM('trapbox', { n: 'Trapped practice box', kg: 3, cat: 'tool', trappable: true });
+ITEM('key', { n: 'Key', kg: .1, cat: 'tool' });   // shared/locks.js: { keyId, lbl }; never stacks (each opens its own lock)
+{ const keyless = SF.itemName; SF.itemName = it => it.id === 'key' ? (it.lbl ? it.lbl.charAt(0).toUpperCase() + it.lbl.slice(1) + ' key' : 'Key') : keyless(it); }
 ITEM('sextant', { n: 'Sextant', kg: 1, stack: 1, cat: 'tool' });
 ITEM('spyglass', { n: 'Spyglass', kg: 1, stack: 1, cat: 'tool' });
 ITEM('clockwork', { n: 'Clockwork movement', kg: 1.5, stack: 1, cat: 'tool' });
@@ -2064,7 +2066,7 @@ ITEM('map_world', { n: 'World map', kg: .05, stack: 1, cat: 'scroll' });
 ITEM('blankscroll', { n: 'Blank scroll', kg: .05, stack: 1, cat: 'scroll' });
 ITEM('kindling', { n: 'Kindling', kg: .5, stack: 1, cat: 'timber' });
 ITEM('bedroll', { n: 'Bedroll', kg: 2, cat: 'tool' });
-PRICE({ poison_lesser: 12, poison_greater: 45, poison_deadly: 90, greater_draught: 60, fishstew: 12, meatpie: 18, feast: 45, lockbox: 40, trapbox: 45, sextant: 70, spyglass: 90, clockwork: 140,
+PRICE({ poison_lesser: 12, poison_greater: 45, poison_deadly: 90, greater_draught: 60, fishstew: 12, meatpie: 18, feast: 45, lockbox: 40, key: 2, trapbox: 45, sextant: 70, spyglass: 90, clockwork: 140,
   mappen: 10, scribepen: 10, crook: 15, blankmap: 4, map_local: 18, map_city: 35, map_sea: 60, map_world: 110, blankscroll: 3, kindling: 2, bedroll: 25 });
 const RX = o => SF.RECIPES.push(o);
 RX({ id: 'poison_lesser', out: 'poison_lesser', qty: 1, skill: 'alchemy', min: 0, diff: 15, station: 'still', inputs: { blacksalt: 1, vial: 1 } });
@@ -5884,6 +5886,95 @@ const ENV_COL={"wall_saltstone_x": [[0, -0.075, 1, 0.075]], "wall_saltstone_z": 
     notOne: 'You are not a Greenhand.'
   };
   return G;
+});
+/* Shardfall locks and keys (SF_LOCKS): one lock model for every lockable thing, shared by the game (build.sh puts it into the
+   page) and the server (the authority online). One pure file: no DOM, no network, no clock or dice of its own.
+   Today it locks the tinker's lockbox; housing (docs/design/HOUSING.md §5.2: house doors, secure containers, rekeying) and later
+   ship keys use the same model, so nothing here knows what kind of thing carries the lock.
+   A lock is fields on the thing that carries it:
+     · locked: true while shut;
+     · lockLvl: how hard it is to pick (1–100; SF.SK.lockWindow teaches from lockLvl − 10 to lockLvl + 40); a tinker's box is as
+       hard as its maker's Tinkering, a box from a shop or from before keys is 20 (DEFAULT_LVL);
+     · keyId: which key fits ('k' and ten base-36 letters); a lock without one (an old save's box, a shop box) locks without a key
+       and only a pick opens it, as before keys came;
+     · nopick: true for a lock no pick can open (house doors, HOUSING.md: "House door locks cannot be picked");
+     · picked: { by, at } who forced it last and when (Forensic Evaluation reads it).
+   A key is an ordinary item (id 'key', never stacks): { keyId, lbl } where lbl says what it opens ('lockbox', later a house's
+   name). It can be traded, stolen, looted and dropped like any item: a stolen key opens the lock (old-school, HOUSING.md).
+   Old-school rules followed (docs/server/LOCKS.md has the sources and choices):
+     · locking or unlocking with the right key is instant and needs no skill; a lock with a key needs that key to lock again;
+     · picking needs a lockpick in the backpack and SF.LOCK_TIME seconds standing still, then Lockpicking is checked in the lock's
+       window; a success opens it, a failure breaks the lockpick BREAK of the time (three in ten, as chests);
+     · picking a lock is never a crime by itself (old UO: only what is taken afterwards answers to the law: a body's first
+       seconds, a theft). Today every lock a character can reach is a dungeon chest or its own box. */
+(function (root, factory) {
+  const L = factory();
+  if (typeof module !== 'undefined' && module.exports) module.exports = L; else root.SF_LOCKS = L;
+})(typeof globalThis !== 'undefined' ? globalThis : this, function () {
+  'use strict';
+  const L = { VERSION: '1.0.0' };
+  L.KEY = 'key';            // the key item's id
+  L.DEFAULT_LVL = 20;       // a lock with no level of its own (game.js lockup: it.lockLvl || 20)
+  L.BREAK = .3;             // a failed pick breaks the lockpick three times in ten (game.js TASKS.lock)
+  L.KEY_RE = /^k[0-9a-z]{10}$/;
+
+  /* a new key id from a dice function rng() → [0, 1) (the server's seeded stream, or the game's R) */
+  L.newKeyId = rng => { let s = 'k'; for (let i = 0; i < 10; i++) s += Math.floor(rng() * 36).toString(36); return s; };
+  L.validKeyId = id => typeof id === 'string' && L.KEY_RE.test(id);
+  L.level = lock => Math.max(1, Math.min(100, Math.round(lock && lock.lockLvl || L.DEFAULT_LVL)));
+  /* does this key open this lock? */
+  L.fits = (key, lock) => !!(key && lock && key.id === L.KEY && L.validKeyId(key.keyId) && key.keyId === lock.keyId);
+  /* the first key in a list of items that opens this lock, or null */
+  L.keyIn = (items, lock) => (lock && L.validKeyId(lock.keyId) && (items || []).find(i => L.fits(i, lock))) || null;
+  /* the key item's own fields for this lock (SF.newItem(L.KEY, 1, L.keyFields(lock, 'lockbox'))) */
+  L.keyFields = (lock, lbl) => ({ keyId: lock.keyId, lbl: String(lbl || 'lock').slice(0, 40) });
+  /* a new lock with its own key: shut, at this level, with a fresh key id; the key's fields come back */
+  L.fit = (lock, lvl, rng, lbl) => {
+    lock.lockLvl = Math.max(1, Math.min(100, Math.round(lvl || L.DEFAULT_LVL))); lock.locked = true; lock.keyId = L.newKeyId(rng);
+    return L.keyFields(lock, lbl);
+  };
+  /* what to show for a key (its label) */
+  L.keyName = key => (key && key.lbl ? key.lbl.charAt(0).toUpperCase() + key.lbl.slice(1) + ' key' : 'Key');
+
+  /* why this lock cannot be shut now by someone carrying `items`, or null */
+  L.lockRefusal = (lock, items) => {
+    if (!lock) return 'That cannot be locked.';
+    if (lock.locked) return 'That is already locked.';
+    if (L.validKeyId(lock.keyId) && !L.keyIn(items, lock)) return 'You need its key to lock it.';
+    return null;
+  };
+  L.lock = lock => { lock.locked = true; if (!lock.lockLvl) lock.lockLvl = L.DEFAULT_LVL; };
+  /* why this lock cannot be opened with a key now, or null */
+  L.unlockRefusal = (lock, items) => {
+    if (!lock) return 'That has no lock.';
+    if (!lock.locked) return 'That is not locked.';
+    if (!L.keyIn(items, lock)) return 'You have no key that fits this lock.';
+    return null;
+  };
+  L.unlock = lock => { lock.locked = false; };
+  /* why a pick cannot be tried on this lock, or null (the lockpick in the pack is the caller's: chests word it their own way) */
+  L.pickRefusal = lock => {
+    if (!lock) return 'That has no lock.';
+    if (!lock.locked) return 'That is not locked.';
+    if (lock.nopick) return 'This lock cannot be picked.';
+    return null;
+  };
+  /* the pick landed: open, and who forced it when (Forensic Evaluation) */
+  L.picked = (lock, by, at) => { lock.locked = false; lock.picked = { by: String(by || 'someone'), at }; };
+  /* a failed pick: does the lockpick break? (roll: one draw from the dice) */
+  L.breaks = roll => roll < L.BREAK;
+
+  L.LINES = {
+    yield: 'The lock quickly yields to your skill.',
+    fail: 'You are unable to pick the lock.',
+    broke: 'You broke the lockpick.',
+    noPick: 'You need lockpicks.',
+    lost: 'You no longer have a lockpick.',
+    locked: lvl => 'You lock the box (lock ' + lvl + ').',
+    unlocked: 'You turn the key and the lock opens.',
+    moved: 'You moved, so the lock stays shut.'
+  };
+  return L;
 });
 /* GENERATED by tools/envkit/kit_pack.py from assets/art/envkit/mining-v1 (do not edit by hand). Environment kit "mining-v1":
    200 sprites merged into the Saltmarsh kit tables (ENV_ATLAS / ENV_SPR / ENV_COL) before the atlas loader runs. */
@@ -15747,8 +15838,8 @@ const TASKS = {
       else { if (R() < .3) { SF.removeQty(P.pack, 'lockpick', 1); log('You broke the lockpick.'); } else log('You are unable to pick the lock.'); } return; }
     const b = t.box; if (P.ghost || !b || !findU(P.pack, b.uid) || !b.locked) return;   // SF-QA-013: a stale completion does nothing
     if (!SF.count(P.pack, 'lockpick')) return log('You no longer have a lockpick.', '#ffb070');
-    if (skillCheck('lockpicking', ...SKD.lockWindow(b.lockLvl || 20))) { b.locked = false; b.picked = { by: P.name, at: GT }; P.pack.ver++; log('The lock quickly yields to your skill.', '#ffe08a'); snd('door.unlock', { key: 'P' }); }
-    else { if (R() < .3) { SF.removeQty(P.pack, 'lockpick', 1); log('You broke the lockpick.'); } else log('You are unable to pick the lock.'); } },
+    if (skillCheck('lockpicking', ...SKD.lockWindow(SF_LOCKS.level(b)))) { SF_LOCKS.picked(b, P.name, GT); P.pack.ver++; log(SF_LOCKS.LINES.yield, '#ffe08a'); snd('door.unlock', { key: 'P' }); }
+    else { if (SF_LOCKS.breaks(R())) { SF.removeQty(P.pack, 'lockpick', 1); log(SF_LOCKS.LINES.broke); } else log(SF_LOCKS.LINES.fail); } },
   appraise: t => { const it = t.item, d = SF.ITEMS[it.id], p = d.fam ? Math.max(1, SF.EQ.value(it)) : (SF.PRICES[it.id] || 1); const ok = skillCheck('itemidentification', 0, 100);
     if (!ok) return log('You are not certain…', '#a8a8a8'); const err = (1 - sv('itemidentification') / 100) * .5;
     if (it.unid) { delete it.unid; P.pack.ver++; }
@@ -17040,7 +17131,8 @@ function itemSkill(k, u, worn) {
   const it = findU(P.pack, u) || (worn ? Object.values(P.equip).find(x => x && x.uid === u) : null); if (!it) return; closePanel();
   if (k === 'picklock') return lockUse(it);
   if (k === 'untrap') return untrapUse(it);
-  if (k === 'lockup') { it.locked = true; it.lockLvl = it.lockLvl || 20; P.pack.ver++; snd('door.unlock', { key: 'P', gain: .5 }); return log(`You lock the box (lock ${it.lockLvl}).`); }
+  if (k === 'lockup') { const no = SF_LOCKS.lockRefusal(it, P.pack.items); if (no) return log(no, '#ffb070'); SF_LOCKS.lock(it); P.pack.ver++; snd('door.unlock', { key: 'P', gain: .5 }); return log(SF_LOCKS.LINES.locked(SF_LOCKS.level(it))); }
+  if (k === 'unlock') { const no = SF_LOCKS.unlockRefusal(it, P.pack.items); if (no) return log(no, '#ffb070'); SF_LOCKS.unlock(it); P.pack.ver++; snd('door.unlock', { key: 'P', gain: .5 }); return log(SF_LOCKS.LINES.unlocked, '#ffe08a'); }
   if (k === 'arm') { it.armed = true; it.power = it.power || 20; P.pack.ver++; return log(`You arm the box's trap (power ${it.power}).`); }
   if (ITEM_SKILL[k]) return ITEM_SKILL[k](it);
 }
@@ -17055,7 +17147,7 @@ function bagActions(it) {
   if (SF.WEARABLE(it.id) && (it.cond !== undefined && it.cond < (it.maxc || 100))) a += btn('repair', 'Repair', { u: it.uid });
   a += magicItemActions(it);
   a += btn('appraise', 'Identify', { u: it.uid });
-  if (it.id === 'lockbox') a += it.locked ? btn('skitem', 'Pick lock', { k: 'picklock', u: it.uid }) : btn('skitem', 'Lock', { k: 'lockup', u: it.uid });
+  if (it.id === 'lockbox') a += it.locked ? (SF_LOCKS.keyIn(P.pack.items, it) ? btn('skitem', 'Unlock', { k: 'unlock', u: it.uid }) : '') + btn('skitem', 'Pick lock', { k: 'picklock', u: it.uid }) : btn('skitem', 'Lock', { k: 'lockup', u: it.uid });   // a key that fits opens it (shared/locks.js)
   if (it.id === 'trapbox') a += it.armed ? btn('skitem', 'Remove trap', { k: 'untrap', u: it.uid }) : btn('skitem', 'Arm', { k: 'arm', u: it.uid });
   if (d.poisonLvl) a += btn('abil', 'Poison…', { id: 'poison' });
   if (SF.weaponOf(it) || (d.slot && d.slot !== 'weapon' && d.cat !== 'jewelry')) a += btn('skitem', 'Arms Lore', { k: 'armslore', u: it.uid });
@@ -17757,7 +17849,7 @@ function finishCraft(t) {
   craftSound(r, res.success);
   skillUse(r.skill, p.chance, res.success, null, SF.SK.CRAFT_WINDOW(p.diff));   // every attempt teaches while the recipe is still a challenge
   if (tool.it && spendTool(tool.it)) log('Your ' + SF.ITEMS[r.tool].n.toLowerCase() + ' wear out and break.', '#ff6a5a');
-  if (res.success) { const it = res.items[0]; b.made++; if (it.id === 'lockbox') Object.assign(it, { lockLvl: Math.max(1, Math.round(sv('tinkering'))), locked: true }); if (it.id === 'trapbox') Object.assign(it, { power: Math.max(1, Math.round(sv('tinkering'))), armed: true });   // a tinker's box is as hard as its maker was skilled
+  if (res.success) { const it = res.items[0]; b.made++; if (it.id === 'lockbox') SF.addItem(P.pack, SF.newItem(SF_LOCKS.KEY, 1, SF_LOCKS.fit(it, sv('tinkering'), R, 'lockbox')), null);   // its own key comes with it (shared/locks.js) if (it.id === 'trapbox') Object.assign(it, { power: Math.max(1, Math.round(sv('tinkering'))), armed: true });   // a tinker's box is as hard as its maker was skilled
     log(`You make ${it.qty > 1 ? it.qty + ' × ' : ''}${SF.itemName(it).toLowerCase()}${res.exceptional ? ' — exceptional work!' : ''}.`, res.exceptional ? '#ffe08a' : '#e8e2d2');
     questEvent({ type: recipeCat(r) === 'Smelt' ? 'smelt' : 'make', rid: r.id, out: r.out, mat: SF.matOf(it), qty: it.qty, exceptional: res.exceptional, uid: it.uid, stn: stn.st.k, town: stn.st.town || null });
     simEmit('ItemCrafted', { actor: aidOf(P), recipe: r.id, item: it.id, qty: it.qty, uid: it.uid, exceptional: !!res.exceptional }); }
@@ -22099,6 +22191,17 @@ if (typeof window !== 'undefined' && window.__GM) Object.assign(window.__GM, { i
    bard { op: 'play' | 'peace' } or bard { op: 'entice', nid } or bard { op: 'provoke', nid, nid2 } (creatures). The bard hears
    combat { k: 'bard', op, ok, msg, n?, dur?, t?, t2? }; everyone in view sees combat { k: 'song', a, op, ok, t?, t2?, mons?, r? }
    (mons: the creatures calmed). Refusals: combat { k: 'refused', what: 'bard', reason }.
+   Since build vNEXT (UOR-1e, Tracking; no version change; the welcome's authoritative.track says the server does it): track { op:
+   'look', kind: 'animals' | 'monsters' | 'people' } checks Tracking (once in 10 s) and lists the nearest of that kind in range;
+   track { op: 'follow', nid } follows one of the last list; track { op: 'stop' } forgets the trail. The tracker hears combat
+   { k: 'track', ph: 'list', kind, ok, list: [{ nid, name, x, y, d }], msg? }, then once a second { ph: 'trail', nid, name, x, y, d,
+   msg? } while the trail holds, and { ph: 'cold', nid, msg } or { ph: 'stop' } when it ends (docs/server/TRACKING.md). Refusals:
+   combat { k: 'refused', what: 'track', reason }.
+   Since build vNEXT (UOR-1e, lockboxes and keys; no version change; authoritative.locks): lock { op: 'lock' | 'unlock' | 'pick' |
+   'arm' | 'untrap' | 'stop', item } on a tinker's lockbox or a trapped practice box in the backpack (unlock: its key in the pack;
+   pick / untrap: a short wait standing still). The character hears combat { k: 'lock', op, ok, msg, item, ph?, dur?, sprung? }
+   (ph 'begin' with dur, 'stop' when the work ends early; docs/server/LOCKS.md). A crafted lockbox comes with its key (item 'key',
+   props keyId and lbl). Refusals: combat { k: 'refused', what: 'lock', reason }.
    Since build vNEXT (UOR-1a / UOR-1b, bank notes and rune tomes; no version change; docs/design/BANK_NOTES_AND_RUNE_TOMES.md): at a
    bank counter { op: 'note', at, qty } writes a bank note for qty gold (1,000 to 1,000,000) out of the bank into the backpack, and
    counter { op: 'cash', at, item } cashes a note (backpack or bank) into the bank. item { op: 'tomeadd', item, into } puts a marked
@@ -22123,10 +22226,12 @@ if (typeof window !== 'undefined' && window.__GM) Object.assign(window.__GM, { i
   P.CLOSE = { NORMAL: 1000, GOING_AWAY: 1001, POLICY: 1008, TOO_BIG: 1009, TRY_LATER: 1013,
     UNAUTHORIZED: 4001, FORBIDDEN: 4003, TAKEN_OVER: 4004, PROTOCOL: 4005, RATE_LIMIT: 4008, TOO_MANY: 4009, SESSION_ENDED: 4010 };   // TOO_MANY: too many sockets for the account or the address (MP-01-03)
 
-  P.CLIENT = ['hello', 'ping', 'resync', 'move', 'target', 'war', 'resurrect', 'item', 'counter', 'say', 'door', 'gather', 'cast', 'craft', 'chest', 'lever', 'hotbar', 'fixture', 'gate', 'pet', 'hide', 'ignore', 'trade', 'law', 'thief', 'bard', 'lore'];
+  P.CLIENT = ['hello', 'ping', 'resync', 'move', 'target', 'war', 'resurrect', 'item', 'counter', 'say', 'door', 'gather', 'cast', 'craft', 'chest', 'lever', 'hotbar', 'fixture', 'gate', 'pet', 'hide', 'ignore', 'trade', 'law', 'thief', 'bard', 'lore', 'track', 'lock'];
   P.TRADE_OPS = ['open', 'add', 'remove', 'gold', 'accept', 'unaccept', 'cancel'];   // MP-06-02: secure two-party trade (docs/server/TRADE.md)
   P.BARD_OPS = ['play', 'peace', 'entice', 'provoke'];   // MP-05-08c: Musicianship, Peacemaking (an area), Enticement { nid }, Provocation { nid, nid2 }
   P.PET_OPS = ['tame', 'stop', 'follow', 'stay', 'attack', 'release', 'feed', 'vet', 'lore', 'herd'];   // MP-05-07: taming and pet commands; MP-05-07b: feed, vet, lore, herd
+  P.TRACK_OPS = ['look', 'follow', 'stop']; P.TRACK_KINDS = ['animals', 'monsters', 'people'];   // UOR-1e: Tracking (docs/server/TRACKING.md)
+  P.LOCK_OPS = ['lock', 'unlock', 'pick', 'arm', 'untrap', 'stop'];   // UOR-1e: lockboxes, keys and practice boxes (docs/server/LOCKS.md)
   P.LORE_OPS = ['anatomy', 'evalint', 'forensic', 'spirit', 'beg'];   // MP-05-08d: the knowledge skills on a body (nid), Spirit Speak, Begging from a townsperson (nid)
   P.HIDE_OPS = ['hide', 'stealth', 'stop'];   // MP-05-08a: Hiding (0.7 s standing still), Stealth (quiet steps while hidden), stop a hiding attempt
   P.THIEF_OPS = ['snoop', 'steal', 'stop'];   // MP-05-08b: look into someone's pack, steal from it (an item seen, or one at random), stop a steal under way
@@ -22257,6 +22362,12 @@ if (typeof window !== 'undefined' && window.__GM) Object.assign(window.__GM, { i
       return null;
     },
     hide: p => !onlyKeys(p, ['op']) || !P.HIDE_OPS.includes(p.op) ? 'op must be one of ' + P.HIDE_OPS.join(', ') : null,   // MP-05-08a
+    track: p => !onlyKeys(p, ['op', 'kind', 'nid']) || !P.TRACK_OPS.includes(p.op) ? 'op must be one of ' + P.TRACK_OPS.join(', ')
+      : p.op === 'look' ? (!P.TRACK_KINDS.includes(p.kind) || has(p, 'nid') ? 'look needs kind: ' + P.TRACK_KINDS.join(', ') : null)
+      : p.op === 'follow' ? (!(Number.isSafeInteger(p.nid) && p.nid > 0) || has(p, 'kind') ? 'follow needs nid, a positive whole number' : null)
+      : has(p, 'kind') || has(p, 'nid') ? 'stop takes nothing' : null,   // UOR-1e
+    lock: p => !onlyKeys(p, ['op', 'item']) || !P.LOCK_OPS.includes(p.op) ? 'op must be one of ' + P.LOCK_OPS.join(', ')
+      : p.op === 'stop' ? (has(p, 'item') ? 'stop takes nothing' : null) : !P.isUuid(p.item) ? 'item must be an item id' : null,   // UOR-1e
     lore: p => !onlyKeys(p, ['op', 'nid']) || !P.LORE_OPS.includes(p.op) ? 'op must be one of ' + P.LORE_OPS.join(', ')
       : has(p, 'nid') && !(Number.isSafeInteger(p.nid) && p.nid > 0) ? 'nid must be a positive whole number' : null,   // MP-05-08d
     thief: p => {   // MP-05-08b
@@ -22601,7 +22712,7 @@ if (typeof window !== 'undefined' && window.__GM) Object.assign(window.__GM, { i
   };
   return M;
 });
-const SF_RELEASE = {"build":"0.245","protocol":8,"rules":"de6b395764299cf1a3ac1efbd5eea403b1d41f6192d38fff9d97bd1df061ec6a"};
+const SF_RELEASE = {"build":"0.246","protocol":8,"rules":"21de1138b8967b695289590b53b5e7ab8cf00dd54f5d2551b086e803cfa5fcbb"};
 /* ---------- online play (Server Foundation v1): accounts, the online roster and the alpha presence lobby ----------
    The title screen offers Play Offline (the single-player game, saved in this browser, exactly as before) and Play Online.
    Online talks to the Shardfall server on the same origin (server/; docs/server/). It never reads or writes the offline save
@@ -23572,7 +23683,7 @@ function owEnter(L, w) {
   ecoSpecies();   // the wildlife species the server may send (deer, hare, bear) have their art data
   ents.unshift(P); P.sw = SF.newSwing(); P.movedAt = -99; P.drawn = false;
   P.hp = you.hp ?? P.hp; P.ghost = !!you.ghost; P.armed = false; owGhSelf(you);
-  ONW = { L, ignores: owIgnoreList(ch.ignores), nid: you.nid, combat: !!(w.authoritative && w.authoritative.combat), items: !!(w.authoritative && w.authoritative.items), economy: !!(w.authoritative && w.authoritative.economy), magic: !!(w.authoritative && w.authoritative.magic), gather: !!(w.authoritative && w.authoritative.gathering), craft: !!(w.authoritative && w.authoritative.crafting), chests: !!(w.authoritative && w.authoritative.chests), pets: !!(w.authoritative && w.authoritative.pets), stealth: !!(w.authoritative && w.authoritative.stealth), lore: !!(w.authoritative && w.authoritative.lore), bard: !!(w.authoritative && w.authoritative.bard), theft: !!(w.authoritative && w.authoritative.theft), trading: !!(w.authoritative && w.authoritative.trade), trade: null, counter: null, uidOf: new Map(), charId: ch.id, world, ctx: Object.assign(SF_MOVEMENT.ctxFor(SF, P), { ghost: !!you.ghost }), ps: { x: you.x, y: you.y, stam: you.stam, sect: you.sect || 0, t: you.t || 0, lastDrain: you.ld ?? -99, sc: you.sc || 0, sl: you.sl || 0 }, seq: 0, pending: [], batch: [], wasMoving: false,
+  ONW = { L, ignores: owIgnoreList(ch.ignores), nid: you.nid, combat: !!(w.authoritative && w.authoritative.combat), items: !!(w.authoritative && w.authoritative.items), economy: !!(w.authoritative && w.authoritative.economy), magic: !!(w.authoritative && w.authoritative.magic), gather: !!(w.authoritative && w.authoritative.gathering), craft: !!(w.authoritative && w.authoritative.crafting), chests: !!(w.authoritative && w.authoritative.chests), pets: !!(w.authoritative && w.authoritative.pets), stealth: !!(w.authoritative && w.authoritative.stealth), lore: !!(w.authoritative && w.authoritative.lore), track: !!(w.authoritative && w.authoritative.track), locks: !!(w.authoritative && w.authoritative.locks), bard: !!(w.authoritative && w.authoritative.bard), theft: !!(w.authoritative && w.authoritative.theft), trading: !!(w.authoritative && w.authoritative.trade), trade: null, counter: null, uidOf: new Map(), charId: ch.id, world, ctx: Object.assign(SF_MOVEMENT.ctxFor(SF, P), { ghost: !!you.ghost }), ps: { x: you.x, y: you.y, stam: you.stam, sect: you.sect || 0, t: you.t || 0, lastDrain: you.ld ?? -99, sc: you.sc || 0, sl: you.sl || 0 }, seq: 0, pending: [], batch: [], wasMoving: false,
     remotes: new Map(), hbTick: 0, hbSent: '', corrections: 0, lastErr: 0, acked: you.ack, notice: w.notice, viewRadius: w.world.viewRadius };
   ONW.hbSent = JSON.stringify(P.hotbar.slice(0, ONP.HOTBAR_SLOTS || 12).map(owSlotNorm));   // MP-05-03b: what the server holds now
   $('#cc').hidden = true; document.body.classList.add('online'); owBar(); STEPPER.reset(); try { SFXA.inWorld(); } catch (e) { }
@@ -23831,10 +23942,12 @@ function owCombat(p) {
   const W = ONW, a = owEnt(p.a), t = owEnt(p.t), me = t === P, mine = a === P;
   if (p.k === 'hide') { owHideNews(p); return; }   // MP-05-08a
   if (p.k === 'lore') { owLoreNews(p); return; }   // MP-05-08d
+  if (p.k === 'track') { owTrackNews(p); return; }   // UOR-1e
+  if (p.k === 'lock') { owLockNews(p); return; }   // UOR-1e
   if (p.k === 'bard' || p.k === 'song') { owSongNews(p); return; }   // MP-05-08c
   if (p.k === 'theft') { owTheftNews(p, me); return; }   // MP-05-08b
   if (p.k === 'shout') { if (t && typeof p.say === 'string' && p.say) try { say(t, p.say); } catch (e) { } return; }   // MP-05-08b: a creature that caught a thief
-  if (p.k === 'refused') { if (p.what === 'gather' || p.what === 'craft' || p.what === 'chest' || p.what === 'hide' || p.what === 'thief' || (p.what === 'item' && P.task && P.task.kind === 'owappraise')) P.task = null; log(p.reason || 'Not now.', '#ffb070'); return; }
+  if (p.k === 'refused') { if (p.what === 'gather' || p.what === 'craft' || p.what === 'chest' || p.what === 'hide' || p.what === 'thief' || (p.what === 'lock' && P.task && P.task.kind === 'owlock') || (p.what === 'item' && P.task && P.task.kind === 'owappraise')) P.task = null; log(p.reason || 'Not now.', '#ffb070'); return; }
   if (p.k === 'gate') { owGateOpen(p); return; }   // MP-05-06b: a Rune Gate opened in the realm
   if (p.k === 'quest') { owQuest(p); return; }   // MP-05-10: the optional quests
   if (p.k === 'gh') { owGreenhand(p, t, me); return; }   // the Greenhand standing (shared/greenhand.js)
@@ -24342,6 +24455,7 @@ function owUseSlot(i) {
   if (s.k === 'act' && ONW.chests && OW_DEVICE_ABIL.has(s.id)) return owDeviceAbil(s.id);   // MP-05-09c
   if (s.k === 'act' && ONW.stealth && OW_HIDE_ABIL[s.id]) return owHide(OW_HIDE_ABIL[s.id]);   // MP-05-08a
   if (s.k === 'act' && ONW.lore && OW_LORE_ABIL.has(s.id)) return owLore(s.id);   // MP-05-08d
+  if (s.k === 'act' && ONW.track && s.id === 'track') return owTrackOpen();   // UOR-1e
   if (s.k === 'act' && ONW.bard && OW_BARD_ABIL[s.id]) return owBard(OW_BARD_ABIL[s.id]);   // MP-05-08c
   if (s.k === 'act' && ONW.theft && OW_THIEF_ABIL[s.id]) return owThief(OW_THIEF_ABIL[s.id]);   // MP-05-08b
   if (s.k === 'act' && ONW.chests && s.id === 'dig') return owDig();   // MP-05-09f
@@ -24447,10 +24561,40 @@ function owDeviceAbil(id) {
   if (P.ghost) return log('Ghosts cannot do that.', '#ffb070');
   if (id === 'detect') return owSend('chest', { op: 'search' });
   let c = null, bd = 2; for (const o of CHESTS.values()) { const d = Math.hypot(o.x + .5 - P.x, o.y + .5 - P.y); if (d <= bd) { bd = d; c = o; } }
-  if (id === 'untrap') { if (!c || c.open) return log('There is no known trap here.', '#ffb070'); return owSend('chest', { op: 'untrap', x: c.x, y: c.y }); }
-  if (!c) return log('Stand at a locked chest. (Tinker\'s lockboxes are not online yet.)', '#ffb070');
+  const box = k => ONW.locks && P.pack.items.find(i => i && i.sid && (k === 'pick' ? i.id === 'lockbox' && i.locked : i.id === 'trapbox' && i.armed));   // UOR-1e: game.js lockUse / untrapUse fall back to a box in the pack
+  if (id === 'untrap') { if (!c || c.open) { const b = box('untrap'); if (b) return owSend('lock', { op: 'untrap', item: b.sid }); return log('There is no known trap here.', '#ffb070'); } return owSend('chest', { op: 'untrap', x: c.x, y: c.y }); }
+  if (!c) { const b = box('pick'); if (b) return owSend('lock', { op: 'pick', item: b.sid }); return log('Stand at a locked chest, or carry a locked tinker\'s lockbox.', '#ffb070'); }
   if (c.open) return log('That chest is already open.', '#ffb070');
   owDevice();
+}
+/* ---------- UOR-1e: Tracking (server/src/world/tracking.ts). The server checks the skill and lists who is near; the game's own
+   Tracking panel draws the list, and a followed trail moves the game's arrow (trackUpdate) to where the server says it is. */
+function owTrackOpen() { if (P.ghost) return log('Ghosts cannot do that.', '#ffb070'); TRACKUI = null; openPanel('track'); }
+function owTrackFollow(i) { const e = TRACKUI && TRACKUI.list[+i]; if (e && e.nid) owSend('track', { op: 'follow', nid: e.nid }); }
+function owTrackNews(p) {
+  if (p.ph === 'list') {
+    if (!p.list || !p.list.length) { TRACKUI = null; try { closePanel(); } catch (e) { } return log(p.msg || 'You see no evidence of those in the area.', '#a8a8a8'); }
+    TRACKUI = { kind: p.kind, list: p.list.map(o => ({ nid: o.nid, name: o.name, x: o.x, y: o.y, online: true })) };
+    try { if (PANEL === 'track') renderPanel(); else openPanel('track'); } catch (e) { } return;
+  }
+  if (p.ph === 'trail') {
+    const live = owEnt(p.nid), prev = P.trackT && P.trackT.online && P.trackT.nid === p.nid && P.trackT.e.trail ? P.trackT.e : null;
+    const e = live && live !== P ? live : Object.assign(prev || { trail: true }, { x: p.x, y: p.y, name: p.name });   // out of view: a marker where the server says the trail leads
+    P.trackT = { e, nid: p.nid, online: true, until: Infinity, range: Infinity };
+    if (p.msg) { try { closePanel(); } catch (x) { } log(p.msg, '#9fd0ff'); }
+    return;
+  }
+  if (p.ph === 'cold' || p.ph === 'stop') { P.trackT = null; TRACKS = null; if (p.msg) log(p.msg, '#a8a8a8'); }
+}
+/* ---------- UOR-1e: lockboxes, keys and practice boxes (server/src/world/locks.ts on shared/locks.js). The backpack's buttons ask;
+   the server opens, locks, picks and disarms, and the box's new state comes back with the inventory. */
+const OW_LOCK_K = { picklock: 'pick', lockup: 'lock', unlock: 'unlock', arm: 'arm', untrap: 'untrap' };
+function owLockItem(k, u) { if (P.ghost) return log('Ghosts cannot handle items.', '#ffb070'); const sid = owSidOf(u); if (!sid) return log('That item is gone.', '#ffb070'); try { closePanel(); } catch (e) { } owSend('lock', { op: OW_LOCK_K[k], item: sid }); }
+function owLockNews(p) {
+  if (p.ph === 'begin') { P.task = { kind: 'owlock', online: true, label: p.op === 'pick' ? 'Picking lock' : 'Disarming', t0: GT, t1: GT + (p.dur || 2), still: true, x0: P.x, y0: P.y }; if (p.op === 'pick') try { snd('lock.pick', { key: 'P' }); } catch (e) { } return; }
+  if (P.task && P.task.kind === 'owlock') P.task = null;
+  try { if (p.sprung) snd('trap.spring', { key: 'P' }); else if (p.ok && p.op !== 'arm' && p.op !== 'untrap') snd('door.unlock', { key: 'P', gain: p.op === 'pick' ? 1 : .5 }); } catch (e) { }
+  if (p.msg) log(p.msg, p.sprung ? '#ff8a6a' : !p.ok ? '#a8a8a8' : p.op === 'untrap' ? '#7ee08a' : p.op === 'pick' || p.op === 'unlock' ? '#ffe08a' : '#e8d8b0');
 }
 /* ---------- MP-05-08a: Hiding and Stealth (server/src/world/stealth.ts). The server hides you, spends your quiet steps and
    reveals you; state.you says whether you are hidden (owVitals), combat { k: 'hide' } says why. */
@@ -25037,6 +25181,8 @@ document.addEventListener('click', e => {
   if (fb && ONW.pets && (fb.dataset.a === 'petcmd' || (fb.dataset.a === 'abil' && fb.dataset.id === 'tame'))) { e.preventDefault(); e.stopImmediatePropagation(); try { if (fb.dataset.a === 'abil') owTame(); else owPetCmd(fb.dataset.c); } catch (x) { console.error(x); } return; }   // MP-05-07
   if (fb && ONW.pets && fb.dataset.a === 'abil' && OW_PET_CARE.has(fb.dataset.id)) { e.preventDefault(); e.stopImmediatePropagation(); try { owPetCare(fb.dataset.id); } catch (x) { console.error(x); } return; }   // MP-05-07b
   if (fb && ONW.stealth && ((fb.dataset.a === 'abil' && OW_HIDE_ABIL[fb.dataset.id]) || (fb.dataset.a === 'skuse' && OW_HIDE_SKILL[fb.dataset.k]))) { e.preventDefault(); e.stopImmediatePropagation(); try { if (fb.dataset.a === 'skuse') closePanel(); owHide(fb.dataset.a === 'abil' ? OW_HIDE_ABIL[fb.dataset.id] : OW_HIDE_SKILL[fb.dataset.k]); } catch (x) { console.error(x); } return; }   // MP-05-08a: Hiding and Stealth
+  if (fb && ONW.track && ((fb.dataset.a === 'abil' && fb.dataset.id === 'track') || (fb.dataset.a === 'skuse' && fb.dataset.k === 'tracking') || fb.dataset.a === 'trackk' || fb.dataset.a === 'trackf')) { e.preventDefault(); e.stopImmediatePropagation(); try { if (fb.dataset.a === 'trackk') owSend('track', { op: 'look', kind: fb.dataset.k }); else if (fb.dataset.a === 'trackf') owTrackFollow(fb.dataset.i); else owTrackOpen(); } catch (x) { console.error(x); } return; }   // UOR-1e: Tracking
+  if (fb && ONW.locks && ONW.items && fb.dataset.a === 'skitem' && OW_LOCK_K[fb.dataset.k]) { e.preventDefault(); e.stopImmediatePropagation(); try { owLockItem(fb.dataset.k, fb.dataset.u); } catch (x) { console.error(x); } return; }   // UOR-1e: lockboxes and practice boxes
   if (fb && ONW.lore && ((fb.dataset.a === 'abil' && OW_LORE_ABIL.has(fb.dataset.id)) || (fb.dataset.a === 'skuse' && OW_LORE_ABIL.has(SKILL_ABIL[fb.dataset.k])))) { e.preventDefault(); e.stopImmediatePropagation(); try { if (fb.dataset.a === 'skuse') closePanel(); owLore(fb.dataset.a === 'abil' ? fb.dataset.id : SKILL_ABIL[fb.dataset.k]); } catch (x) { console.error(x); } return; }   // MP-05-08d
   if (fb && ONW.lore && ONW.items && ((fb.dataset.a === 'skitem' && (fb.dataset.k === 'armslore' || fb.dataset.k === 'taste')) || fb.dataset.a === 'appraise')) { e.preventDefault(); e.stopImmediatePropagation(); try { owLoreItem(fb.dataset.a === 'appraise' ? 'appraise' : fb.dataset.k, fb.dataset.u); } catch (x) { console.error(x); } return; }   // MP-05-08d: the bag's Arms Lore, Taste and Identify
   if (fb && ONW.bard && ((fb.dataset.a === 'abil' && OW_BARD_ABIL[fb.dataset.id]) || (fb.dataset.a === 'skuse' && OW_BARD_SKILL[fb.dataset.k]))) { e.preventDefault(); e.stopImmediatePropagation(); try { if (fb.dataset.a === 'skuse') closePanel(); owBard(fb.dataset.a === 'abil' ? OW_BARD_ABIL[fb.dataset.id] : OW_BARD_SKILL[fb.dataset.k]); } catch (x) { console.error(x); } return; }   // MP-05-08c: the bard's songs
