@@ -179,7 +179,7 @@ Progress saves to the browser's local storage. If a save cannot be read, the sta
 - `tests/server/unit/chat.test.ts` — the chat rules and the `say` protocol message; `tests/server/realtime.test.ts` covers delivery by range and limits.
 - `tests/server/unit/living.test.ts`, `tests/server/living.test.ts` — Server Living World step 1: a realm alive with nobody online, the population through a restart (ids, places, spawner timers, time away, dice), settling, rejected rows, an unreadable database, epoch fencing; the second file runs it on PostgreSQL without a single client.
 - `tests/greenhand.test.js` — the Greenhand standing's pure rules (`shared/greenhand.js`): 5 hours, renouncing twice, damaged records are veterans, the harm and loot rules: `node tests/greenhand.test.js`
-- `tests/greenhand-smoke/run.py` — the Greenhand standing in Chrome: green name, a hostile creature holds back until struck, death keeps the belongings and carries the ghost, another's kill waits two minutes, no attacking the innocent, renouncing, the time running out, reload, old saves are veterans: `python3 tests/greenhand-smoke/run.py Shardfall_v0.246.html`
+- `tests/greenhand-smoke/run.py` — the Greenhand standing in Chrome: green name, a hostile creature holds back until struck, death keeps the belongings and carries the ghost, another's kill waits two minutes, no attacking the innocent, renouncing, the time running out, reload, old saves are veterans: `python3 tests/greenhand-smoke/run.py Shardfall_v0.247.html`
 - `tests/nameplate-smoke/run.py` — overhead names in Chrome: every drawn actor named with nothing selected, measured heights (rat, person, troll, boss), notoriety, hostility and ownership colours and tags, zoom, six overlapping rats, deterministic layout, selection, hidden / invisible / not drawn, ghost, Menu → Names, phone portrait and landscape, save and reload: `python3 tests/nameplate-smoke/run.py Shardfall_v0.113.html [chrome] [screenshot-dir]`
 - `tests/controls-smoke/run.py` — v0.82 movement and targeting in Chrome: the one world speed constant (walk 4.1, run 5.3 tiles a second, shared with the online step), sprint drain 5 a second, holding the right mouse button walks toward the pointer (Shift runs, the pointer steers, release stops, no browser menu over the world, no drift on your own feet), keyboard walking, left click still selects, and the red outline on the creature you attack (a selected one keeps its ring only; name height still measured): `python3 tests/controls-smoke/run.py Shardfall_v0.113.html`
 - `tests/gm-smoke/clips.py` — gear graphics beyond idle (Stage 6b) in Chrome: every weapon, armour set, clip, direction and body through the real renderer; art gaps graded against `tests/gm-smoke/clips_baseline.json`: `python3 tests/gm-smoke/clips.py Shardfall_v0.131.html [chrome] [--shots DIR] [--update-baseline]`
@@ -195,6 +195,18 @@ Players online can now band together the old-school way (`docs/server/SOCIAL.md`
 - **Let my party loot my body**: switched on, your party may take from your body without becoming criminals. Otherwise the law treats members like anyone else.
 - No party chat: speech stays overhead. A party is not saved: leaving the world leaves it.
 - Server: `party` client message, `server/src/world/party.ts`; tests `tests/server/unit/party.test.ts` and a gateway test in `tests/server/trade.test.ts`.
+
+## v0.247 — Online: the help menu, player reports and the Game Master help queue (MP-08d)
+
+The classic help menu, online (`docs/server/HELP.md`). Nothing changes offline.
+
+- **Help** on the bottom bar (also Options → Help): page a Game Master when you are stuck, someone is harassing you, something is broken, or anything else. One page at a time; you are told when a Game Master has it and when it is closed, with their reply. **Withdraw** takes it back.
+- **Report a player**: choose them, ⋯ → **Report**. What was said near you in the last few minutes (only lines you saw) goes with the report, with who stood near and where.
+- **Help me to a town**: stand still for 30 seconds, out of combat and not a criminal, and you are taken to the nearest town (from a dungeon level, Abeerdoom). Once every 6 hours per account.
+- Game Masters (moderator or admin) see the queue in the online GM tools: claim, go to the page with their own character, send a stuck player to town, close with a note and a reply. Every step is audited; a GM never answers their own page.
+- Limits against spam: 2 minutes between pages, 10 a day per account. Old pages are cleared: unanswered after 14 days, the speech in a closed page after 30, the page after 180. The account export lists your pages; deleting the account deletes them.
+- Server: migration `20261211100000_help_pages.sql` (`game.help_pages`), protocol `help { op }` (no version change), GM permission `help`.
+- Tests: `tests/server/help.test.ts`, `tests/server/unit/help.test.ts`, and the browser flow `tests/e2e/online_flow.py` (a report from the phone).
 
 ## v0.246 — Server: a crowd's world tick 40 % cheaper
 

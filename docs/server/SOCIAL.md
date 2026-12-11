@@ -56,9 +56,13 @@ nobody to party with.
 - **Tests.** `tests/server/unit/party.test.ts` (rules, protocol, status, ignore, leaving the world, loot rights),
   `tests/server/trade.test.ts` "party: …" (over the real gateway).
 
-## Still open
+## MP-08d — Help menu, player reports and the GM help queue (done)
 
-- **Report** (abuse reports to moderators) waits on the owner's moderation and retention decision (master plan §11, §14).
+The classic help menu: page a Game Master (stuck, report a player, bug, other), one page at a time with a snapshot of the
+moment, a GM queue with claim, go to, send to town and close, and the self-help journey to a town for the stuck. Full rules:
+[HELP.md](HELP.md).
+
+## Still open
 - **Trade requests** from an ignored player: once secure trade (MP-06-02, PR #340) is in, an ignored character's trade
   offer should be refused silently too.
 - **Guilds** have no offline counterpart yet (membership, roles, guildstones); they need a design the owner agrees first. Guild
