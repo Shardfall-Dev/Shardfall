@@ -313,7 +313,7 @@ add('coming-soon', 'Coming soon', `
 <li><b>Bestiary 2.0:</b> a larger catalogue of creatures with new art.</li>
 <li><b>Real multiplayer:</b> today the world is not shared between players; the server is being built step by step.</li>
 <li><b>New layered armour art</b> and a rebuilt Mynoc.</li>
-<li><b>Player houses (online):</b> buy a deed from Mynoc's master builder, survey open wild land and place a cottage, hall or corner house. Doors, keys, storage and the weekly upkeep follow in later steps.</li>
+<li><b>Player houses (online):</b> buy a deed from Mynoc's master builder, survey open wild land and place a cottage, hall or corner house. Your house comes with two keys (one in your pack, one in your bank); its door is locked to everyone but you, your co-owners, your friends and whoever carries a key. Stand by the door and tap <b>House sign</b> to rename it, open the doors to all, add friends and co-owners from the people near you, ban or put someone out, or change the locks (500 gold: every old key stops working). Your own house, or a friend's, is a safe place to log out, and no spell carries a stranger inside. Storage and the weekly upkeep follow in later steps.</li>
 </ul>
 <p>Public launch is planned for later. Watch the game's title screen for news.</p>`);
 

@@ -46,6 +46,11 @@
   H.SURVEY_PRICE = 60;
   H.WALL = 0.25;           // a house wall's thickness for collision (shared/collision.js setHouses): on the footprint's edges, the doorway open
   H.NAME_MAX = 32;         // a house's name on its sign (MP-08h-03 lets the owner rename it)
+  /* MP-08h-03: doors, keys and the sign */
+  H.DOOR_REACH = 2.6;      // a house door is used from within this of its middle (as the world's doors, server world.ts DOOR_REACH)
+  H.DOOR_OPEN_S = 20;      // an opened house door swings shut by itself after this (unless someone stands in it)
+  H.KEY_LBL_MAX = 40;      // a house key's label: the house's name
+  H.LIST_NAME_MAX = 24;    // a name kept beside an id on a list (shown on the sign; the id is what counts)
 
   /* ---- plans (section 3). foot: per door side, the floor rectangles [dx, dy, w, d] from the house's corner (x, y), as the
      town kit builds them (src/game.js kitBuilding: cells [x, x + w) × [y, y + d), d even; turned (door E or W) kitBuildingZ: w even
@@ -97,9 +102,16 @@
   };
   /* the point just outside the door (where a placer standing on the footprint is moved, and where the sign hangs) */
   H.outside = door => door.axis === 'x' ? { x: door.x + .5, y: door.side === 'S' ? door.y + .8 : door.y - .8 } : { x: door.side === 'E' ? door.x + .8 : door.x - .8, y: door.y + .5 };
+  /* MP-08h-03: the shut door's leaf, a collision rectangle across the doorway (H.WALL thick, as the walls) */
+  H.doorLeaf = door => { const t = H.WALL / 2; return door.axis === 'x' ? [door.x - t, door.y - t, door.x + 1 + t, door.y + t] : [door.x - t, door.y - t, door.x + t, door.y + 1 + t]; };
+  /* is (px, py) within reach of the door's middle? */
+  H.doorMid = door => door.axis === 'x' ? [door.x + .5, door.y] : [door.x, door.y + .5];
+  H.nearDoor = (door, px, py, r) => { const m = H.doorMid(door); return Math.hypot(m[0] - px, m[1] - py) <= (r || H.DOOR_REACH); };
+  /* does a body of radius r at (px, py) stand in the doorway (a door never shuts on anyone) */
+  H.inDoorway = (door, px, py, r) => { const c = H.doorLeaf(door), rr = r === undefined ? .3 : r; return px + rr > c[0] && px - rr < c[2] && py + rr > c[1] && py - rr < c[3]; };
   /* the walls as collision rectangles [x0, y0, x1, y1]: every tile edge between the footprint and the outside, merged into runs,
-     H.WALL thick, with the door's edge left open (an open doorway in this stage; doors and locks are MP-08h-03) */
-  H.walls = (plan, x, y, side) => {
+     H.WALL thick, with the door's edge left open; shut (MP-08h-03) adds the door's leaf across it */
+  H.walls = (plan, x, y, side, shut) => {
     const rs = H.rects(plan, x, y, side); if (!rs.length) return [];
     const door = H.doorOf(plan, x, y, side), t = H.WALL / 2, inn = (tx, ty) => H.inside(rs, tx, ty), b = H.bounds(rs), out = [];
     const isDoor = (axis, ex, ey) => door && door.axis === axis && door.x === ex && door.y === ey;
@@ -117,10 +129,11 @@
         if (wall) { if (!run) run = [ey, ey + 1]; else run[1] = ey + 1; }
         else if (run) { out.push([ex - t, run[0] - t, ex + t, run[1] + t]); run = null; }
       } }
+    if (shut && door) out.push(H.doorLeaf(door));
     return out;
   };
   /* what the server tells everyone of a house (the welcome, combat { k: 'house' }): no owner id, no account, no lists */
-  H.view = (h, now) => ({ id: h.id, plan: h.plan, x: h.x, y: h.y, side: h.side, name: h.name, owner: h.ownerName, cond: h.up ? H.condition(h.up, now).n : H.FEE_STAGES[0].n });
+  H.view = (h, now) => ({ id: h.id, plan: h.plan, x: h.x, y: h.y, side: h.side, name: h.name, owner: h.ownerName, cond: h.up ? H.condition(h.up, now).n : H.FEE_STAGES[0].n, door: h.doorOpen ? 1 : 0 });   // door (MP-08h-03): 1 while the door stands open
   /* a house's name on its sign: printable, at most NAME_MAX, never empty (the plan's name with the owner's) */
   H.cleanName = (s, fallback) => { const t = String(s == null ? '' : s).normalize('NFC').replace(/[\u0000-\u001f\u007f<>]/g, '').replace(/\s+/g, ' ').trim().slice(0, H.NAME_MAX); return t || String(fallback || 'A house').slice(0, H.NAME_MAX); };
 
@@ -270,16 +283,48 @@
   H.secureOpen = (role, access) => role !== 'banned' && H.ACCESS.includes(access) && RANK[role] >= RANK[access];
   /* adding to a list: null when it may, else why not. list: 'coowners' | 'friends' | 'bans' */
   H.listRefusal = (house, list, by, target) => {
-    if (!H.CAPS[list]) return 'There is no such list.';
+    if (!Object.prototype.hasOwnProperty.call(H.CAPS, list)) return 'There is no such list.';
     const role = H.roleOf(house, by), act = list === 'coowners' ? 'coowners' : list === 'friends' ? 'friends' : 'ban';
     if (!H.may(role, act)) return 'Only the owner' + (act === 'coowners' ? '' : ' or a co-owner') + ' may do that.';
     if (!target || !target.id) return 'Choose someone in view.';
     if (target.id === house.owner) return 'The owner is always the owner.';
     if (list === 'bans' && H.roleOf(house, target) === 'coowner') return 'A co-owner cannot be banned; the owner must take them off first.';
+    if (list !== 'coowners' && H.roleOf(house, target) === 'coowner') return 'They are a co-owner already.';   // one list each
     if ((house[list] || []).includes(target.id)) return 'They are already on that list.';
     if ((house[list] || []).length >= H.CAPS[list]) return 'That list is full (' + H.CAPS[list] + ').';
     return null;
   };
+
+  /* ---- MP-08h-03: doors, keys, bans (section 5.2). A house door is shut and locked by default; the lock is shared/locks.js's
+     model ({ locked, keyId, nopick: true }: no pick and no Open Seal opens it). o: { role, inside (the opener stands on the
+     floor), open (the owner set "doors open to all"), hasKey (a key of this house in the backpack) } ---- */
+  H.lockOf = house => ({ locked: !(house.flags && house.flags.open), keyId: house.flags && house.flags.keyId, nopick: true });
+  H.doorRefusal = o => {
+    if (!o || o.role === 'banned') return 'You are banned from this house.';
+    if (o.inside) return null;   // anyone inside may let themselves out (nobody is shut in)
+    if (o.open) return null;     // doors open to all
+    if (H.may(o.role, 'door')) return null;
+    if (o.hasKey) return null;   // a key of this house, however it came to the pack (stolen keys open doors: old-school)
+    return 'This door is locked.';
+  };
+  /* who an eject or a ban may reach: never the owner or a co-owner, and a co-owner never another co-owner */
+  H.ejectRefusal = (house, by, target) => {
+    const rb = H.roleOf(house, by), rt = H.roleOf(house, target);
+    if (!H.may(rb, 'eject')) return 'Only the owner or a co-owner may do that.';
+    if (rt === 'owner' || rt === 'coowner') return 'The owner and co-owners cannot be put out.';
+    return null;
+  };
+  /* taking someone off a list: the owner, a co-owner for friends and bans, and anyone for themselves (leaving a list) */
+  H.unlistRefusal = (house, list, by, targetId) => {
+    if (!Object.prototype.hasOwnProperty.call(H.CAPS, list)) return 'There is no such list.';
+    if (!(house[list] || []).includes(targetId)) return 'They are not on that list.';
+    if (targetId === by.id && list !== 'bans') return null;   // leaving
+    const role = H.roleOf(house, by);
+    if (list === 'coowners' ? role !== 'owner' : !H.may(role, list === 'friends' ? 'friends' : 'unban')) return 'Only the owner' + (list === 'coowners' ? '' : ' or a co-owner') + ' may do that.';
+    return null;
+  };
+  /* the name kept beside an id on a list (the sign shows it; renames change nothing that counts) */
+  H.listName = s => String(s == null ? '' : s).replace(/[\u0000-\u001f\u007f<>]/g, '').trim().slice(0, H.LIST_NAME_MAX) || 'Someone';
 
   /* ---- upkeep and decay (section 7). h: { plan, placed, due (when the next week falls due), unpaid (weeks), retry (when an
      unpaid week is tried again), purse (gold prepaid), visited (the last visit by the owner or a co-owner), at (the last pass) }. ---- */
