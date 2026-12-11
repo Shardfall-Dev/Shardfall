@@ -186,6 +186,16 @@ Progress saves to the browser's local storage. If a save cannot be read, the sta
 - `tests/los-smoke/run.py` — line of sight in Chrome through real mouse, touch and key events at desktop and phone sizes: a held spell (at a creature and at the ground), a bow shot, the Attack button's aim assist and the Q target cycle are refused behind a wall and work in the open, with the wall both placed by the test and a real building wall found in the world: `python3 tests/los-smoke/run.py Shardfall_v0.120.html`
 - `tests/painted-smoke/run.py` — painted candidates in Chrome: flag off untouched, strict and bodies modes, fallbacks, equip/unequip, NPCs on the same path, save/reload, atlas preview, phone: `python3 tests/painted-smoke/run.py Shardfall_v0.113.html [chrome] [--shots DIR]`
 
+## vNEXT — Online: boats, ferries and the moongates (UOR-1e)
+
+The boat captains, the ferry crew and the public moongates now work online, as they do offline (`docs/server/VOYAGES.md`).
+
+- The seven captains and ferry hands stand at their piers on the server. Walk up and tap one to sail to the other end of their route, free: the ferry across the strait, the boats between Vespar and Moonglen, the packet between Vespar and Saltmarsh Quay, and the royal packet from Abeerdoom.
+- The dead are turned away, and nobody sails in the middle of a fight. Overloaded or rooted characters stay put, as with Recall.
+- The public moongates open the same picker; Travel steps you out beside the gate you chose. Pets that follow you catch up by themselves.
+- New client message `voyage { at }` / `voyage { to }` (no protocol version change); `server/data` re-exported with the captains (`economy.json`, kind `boat`) and the routes and moongates (`resources.json` `voyages`).
+- Test: `node --import tsx --test tests/server/unit/voyages.test.ts`.
+
 ## v0.243 — Online: the Ashfen outlaws and dungeon expeditions (MP-04-04e, part 3)
 
 The last of the offline adventurer life now runs on the server too (`docs/server/ADVENTURERS.md` "Outlaws and expeditions").

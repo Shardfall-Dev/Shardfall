@@ -666,14 +666,19 @@ const onTeacher = r => !!(SF.SK.TRAINERS[r] && !SHOPS[r] && !MERCHANT_ROLES[r] &
 /* MP-05-10b: the Quay's guild officers who only give work (game.js GUILDS without a town: Dena the assaymaster, Mara the quay smith)
    keep a 'quest' post: their counter is the guild panel */
 const onGiver = r => GUILDS.some(G => !G.town && !G.later && G.npc === r);
+/* UOR-1e: the boat captains and ferry crews (anniabreen.js annTalk, abeerdoom.js abTalk) keep a 'boat' post: a tap sails (voyage { at })
+   on the route their role names (ANN.routes by id), to the end farther from where they stand */
+const ON_BOAT_ROUTE = { ferry: 'ferry', boat: 'moon', packet: 'packet', royalboat: 'royal' };
+const onCaptain = r => !!ON_BOAT_ROUTE[r] && !SHOPS[r] && !MERCHANT_ROLES[r] && !SF.SK.TRAINERS[r];
 function onEconomySource() {
   const posts = [], seen = new Set();
   for (const e of ents) {
-    if (e.kind !== 'npc' || !(MERCHANT_ROLES[e.role] || SHOPS[e.role] || onTeacher(e.role) || onGiver(e.role)) || e.role === 'trader' || e.adv || e.dev) continue;
+    if (e.kind !== 'npc' || !(MERCHANT_ROLES[e.role] || SHOPS[e.role] || onTeacher(e.role) || onGiver(e.role) || onCaptain(e.role)) || e.role === 'trader' || e.adv || e.dev) continue;
     const h = (e.life && e.life.work) || e.home || e; const x = Math.round(h.x * 100) / 100, y = Math.round(h.y * 100) / 100;
     if (!(x >= 0 && y >= 0 && x < W && y < H)) continue;
     const key = e.role + '|' + e.name; if (seen.has(key)) continue; seen.add(key);
-    posts.push({ key, role: e.role, kind: MERCHANT_ROLES[e.role] ? 'bank' : SHOPS[e.role] ? 'shop' : onTeacher(e.role) ? 'trainer' : 'quest', name: e.name, x, y, town: e.town || null });
+    const kind = MERCHANT_ROLES[e.role] ? 'bank' : SHOPS[e.role] ? 'shop' : onTeacher(e.role) ? 'trainer' : onCaptain(e.role) ? 'boat' : 'quest';
+    posts.push(Object.assign({ key, role: e.role, kind, name: e.name, x, y, town: e.town || null }, kind === 'boat' ? { route: ON_BOAT_ROUTE[e.role] } : {}));
   }
   posts.sort((a, b) => a.key < b.key ? -1 : a.key > b.key ? 1 : 0);
   const shops = {}; for (const r of Object.keys(SHOPS).sort()) shops[r] = SHOPS[r].filter(id => SF.ITEMS[id] && SF.PRICES[id] !== undefined);
@@ -706,7 +711,7 @@ function onResourceSource() {
   const LKs = typeof LK !== 'undefined' ? LK : { levers: [], falseWalls: {} }, levers = LKs.levers.map(l => [l.x, l.y, l.zone]), walls = [];
   for (const z of Object.keys(LKs.falseWalls).sort()) for (const [x, y] of LKs.falseWalls[z]) walls.push([z, x, y]);
   const pockets = LEVELS.map(L => [L.x0, L.y0, LV, L.zone]);   // MP-05-06b: every dungeon level, where no rune takes a mark (server/src/world/travel.ts)
-  return { W, H, nodes, layer: btoa(b64), levels, forage, water: T.WA, fishing: { x: 92, y: 300, r: 120 }, stations, chests, devices: { CH: T.CH, CF: T.CF, FP: T.FP, TR: T.TR, levers, walls }, fixtures: onFixtureSource(), pockets, summons: onSummonSource(), wades: onWadeSource(), quests: onQuestSource(), inns: onInnSource(), watch: onWatchSource() };
+  return { W, H, nodes, layer: btoa(b64), levels, forage, water: T.WA, fishing: { x: 92, y: 300, r: 120 }, stations, chests, devices: { CH: T.CH, CF: T.CF, FP: T.FP, TR: T.TR, levers, walls }, fixtures: onFixtureSource(), pockets, summons: onSummonSource(), wades: onWadeSource(), quests: onQuestSource(), inns: onInnSource(), watch: onWatchSource(), voyages: onVoyageSource() };
 }
 /* MP-05-10: the optional quests online, as data for the server (server/src/world/quests.ts holds what each step counts, keyed by
    quest and step): Abeerdoom's skill tutorials (game.js GQD entries with a town: Greta Delve's First Iron, Hale's A Blade for the
@@ -734,6 +739,15 @@ function onQuestSource() {
    drill's creatures beside the one character on that step (they are never saved), at the drill's spot */
 function onPracticeSpawners() { return Object.keys(TUT_PRACTICE).sort().map(k => { const c = TUT_PRACTICE[k], at = TUT_SPOT[k](); return MON[c.type] ? { key: `tut:${k}`, type: c.type, x: +at.x.toFixed(3), y: +at.y.toFixed(3), r: 1, max: 0 } : null; }).filter(Boolean); }
 /* MP-05-09g: Wyrmhold's blood channels (src/wyrmhold.js WHS.channels) as [x0, y0, x1, y1], where a wader is slowed (shared/movement.js) */
+/* UOR-1e: boats, ferries and the public moongates online (docs/server/VOYAGES.md). The routes (ANN.routes: id, kind 'ferry' | 'boat',
+   ends a and b with the place's name), and every public moongate (ANN.gates) with the point where a traveller steps out (anniabreen.js
+   annArrival, worked out here on the game's own ground with every door open, as the rest of the export is) */
+function onVoyageSource() {
+  const r = v => Math.round(v * 1000) / 1000, end = q => ({ x: r(q.x), y: r(q.y), n: q.n });
+  const routes = ANN.routes.map(t => ({ id: t.id, kind: t.kind, a: end(t.a), b: end(t.b) }));
+  const gates = ANN.gates.map(g => { const l = annArrival(g); return { id: g.id, n: g.n, x: r(g.x), y: r(g.y), land: [r(l.x), r(l.y)] }; });
+  return { routes, gates };
+}
 /* D-05 (the logout rule, owner 2026-12-06: as in the old days): the inns, where a character who logs out out of combat leaves the
    world at once (server/src/world/logout.ts). Every inn of the towns (a kit building whose role ends in _inn, src/abeerdoom.js,
    src/mynoc.js, src/anniabreen.js), its wing (an L shape's second block) and an inn's floor upstairs (src/storeys.js kind 'inn'),
@@ -968,7 +982,7 @@ function owEnter(L, w) {
   ecoSpecies();   // the wildlife species the server may send (deer, hare, bear) have their art data
   ents.unshift(P); P.sw = SF.newSwing(); P.movedAt = -99; P.drawn = false;
   P.hp = you.hp ?? P.hp; P.ghost = !!you.ghost; P.armed = false; owGhSelf(you);
-  ONW = { L, ignores: owIgnoreList(ch.ignores), nid: you.nid, combat: !!(w.authoritative && w.authoritative.combat), items: !!(w.authoritative && w.authoritative.items), economy: !!(w.authoritative && w.authoritative.economy), magic: !!(w.authoritative && w.authoritative.magic), gather: !!(w.authoritative && w.authoritative.gathering), craft: !!(w.authoritative && w.authoritative.crafting), chests: !!(w.authoritative && w.authoritative.chests), pets: !!(w.authoritative && w.authoritative.pets), stealth: !!(w.authoritative && w.authoritative.stealth), lore: !!(w.authoritative && w.authoritative.lore), bard: !!(w.authoritative && w.authoritative.bard), theft: !!(w.authoritative && w.authoritative.theft), trading: !!(w.authoritative && w.authoritative.trade), trade: null, counter: null, uidOf: new Map(), charId: ch.id, world, ctx: Object.assign(SF_MOVEMENT.ctxFor(SF, P), { ghost: !!you.ghost }), ps: { x: you.x, y: you.y, stam: you.stam, sect: you.sect || 0, t: you.t || 0, lastDrain: you.ld ?? -99, sc: you.sc || 0, sl: you.sl || 0 }, seq: 0, pending: [], batch: [], wasMoving: false,
+  ONW = { L, ignores: owIgnoreList(ch.ignores), nid: you.nid, combat: !!(w.authoritative && w.authoritative.combat), items: !!(w.authoritative && w.authoritative.items), economy: !!(w.authoritative && w.authoritative.economy), magic: !!(w.authoritative && w.authoritative.magic), gather: !!(w.authoritative && w.authoritative.gathering), craft: !!(w.authoritative && w.authoritative.crafting), chests: !!(w.authoritative && w.authoritative.chests), pets: !!(w.authoritative && w.authoritative.pets), stealth: !!(w.authoritative && w.authoritative.stealth), lore: !!(w.authoritative && w.authoritative.lore), bard: !!(w.authoritative && w.authoritative.bard), theft: !!(w.authoritative && w.authoritative.theft), trading: !!(w.authoritative && w.authoritative.trade), voyages: !!(w.authoritative && w.authoritative.voyages), trade: null, counter: null, uidOf: new Map(), charId: ch.id, world, ctx: Object.assign(SF_MOVEMENT.ctxFor(SF, P), { ghost: !!you.ghost }), ps: { x: you.x, y: you.y, stam: you.stam, sect: you.sect || 0, t: you.t || 0, lastDrain: you.ld ?? -99, sc: you.sc || 0, sl: you.sl || 0 }, seq: 0, pending: [], batch: [], wasMoving: false,
     remotes: new Map(), hbTick: 0, hbSent: '', corrections: 0, lastErr: 0, acked: you.ack, notice: w.notice, viewRadius: w.world.viewRadius };
   ONW.hbSent = JSON.stringify(P.hotbar.slice(0, ONP.HOTBAR_SLOTS || 12).map(owSlotNorm));   // MP-05-03b: what the server holds now
   $('#cc').hidden = true; document.body.classList.add('online'); owBar(); STEPPER.reset(); try { SFXA.inWorld(); } catch (e) { }
@@ -1232,6 +1246,7 @@ function owCombat(p) {
   if (p.k === 'shout') { if (t && typeof p.say === 'string' && p.say) try { say(t, p.say); } catch (e) { } return; }   // MP-05-08b: a creature that caught a thief
   if (p.k === 'refused') { if (p.what === 'gather' || p.what === 'craft' || p.what === 'chest' || p.what === 'hide' || p.what === 'thief' || (p.what === 'item' && P.task && P.task.kind === 'owappraise')) P.task = null; log(p.reason || 'Not now.', '#ffb070'); return; }
   if (p.k === 'gate') { owGateOpen(p); return; }   // MP-05-06b: a Rune Gate opened in the realm
+  if (p.k === 'voyage') { owVoyaged(p); return; }   // UOR-1e: you sailed, crossed on the ferry or stepped out of a moongate
   if (p.k === 'quest') { owQuest(p); return; }   // MP-05-10: the optional quests
   if (p.k === 'gh') { owGreenhand(p, t, me); return; }   // the Greenhand standing (shared/greenhand.js)
   if (p.k === 'noto') { if (t && t !== P) t.noto = SF_LAW.LONG[p.n] || 'innocent'; return; }   // the PvP law: someone in view turned grey, red or blue
@@ -2093,10 +2108,30 @@ function owTiles(world, set) {
 }
 /* ---------- online counters (Server Economy v1): the server keeps the bank and the shops; the panels are the game's own ---------- */
 function owOpenCounter(e) {
+  if (e.counter === 'boat') return owSail(e);   // UOR-1e: a captain or ferry crew carries you; there is no counter
   if (!ONW || !ONW.economy) return log('Banks and shops are not online on this server.', '#ffb070');
   if (P.ghost) return log('The keeper cannot see you.', '#ffb070');
   if (dist(e, P) > OW_COUNTER_REACH) return log(`Walk up to ${e.name.split(',')[0]} to ${e.counter === 'bank' ? 'bank' : e.counter === 'trainer' ? 'learn' : e.counter === 'quest' ? 'ask about work' : 'trade'}.`);
   P.talkTo = e; PTAB = 'buy'; owSend('counter', { op: 'open', at: e.nid });
+}
+/* UOR-1e (docs/server/VOYAGES.md): boats, ferries and the public moongates are the server's. A tap on a captain within reach sails
+   (anniabreen.js annTalk: the dead are turned away with the captain's own line); the moongate picker's Travel (annGateTo) sends
+   voyage { to }. The server moves you; the next state puts you there, and combat { k: 'voyage' } tells you where. */
+function owSail(e) {
+  if (!ONW || !ONW.voyages) return log('Boats are not online on this server.', '#ffb070');
+  if (P.ghost) { say(e, 'I cannot carry the dead. Find a healer first.'); return; }
+  if (dist(e, P) > OW_COUNTER_REACH) return log(`Walk up to ${String(e.name).split(',')[0]} to sail.`);
+  owSend('voyage', { at: e.nid });
+}
+function owMoongate(g) {
+  if (!ONW || !ONW.voyages) return log('The moongates are not online on this server.', '#ffb070');
+  P.mgDeb = { out: false }; owSend('voyage', { to: g.id });   // step out before the gate asks again, as offline
+}
+function owVoyaged(p) {
+  const gate = p.kind === 'gate'; P.task = null; P.batch = null; P.sel = null; if (PANEL === 'mgpick') { MGPICK = null; closePanel(); }
+  if (gate) P.mgDeb = { out: false };
+  log(String(p.msg || ''), gate ? '#9fc4ff' : '#ffe08a');
+  try { snd(gate ? 'magic.blink' : 'world.surf'); } catch (x) { }
 }
 /* what the server shows at the counter: the bank's contents (into P.bank, which the game's bank panel draws), or a shop's prices */
 function owCounter(p) {

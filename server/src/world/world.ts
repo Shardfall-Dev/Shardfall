@@ -49,6 +49,7 @@ import { WARD_EFFECTS, castWard, reboundHit, reflectFor, wardsExpire, clearWards
 import { conjureRation, castNightSight, sightExpires, clearSight, sightStatus, restoreRefusal, type Sight } from './provisions';
 import { GUISE_EFFECTS, castDisguise, formOf, castForm, guiseExpires, clearGuise, shownName, guiseLook, guiseStatus, type Guise } from './guise';   // MP-05-06b, Veiled Identity and Borrowed Form
 import { areaBases } from './magic';   // MP-05-06b, the areas
+import { VOYAGE, VOYAGE_LINES, sailTo, sailLine, gateLine, gateAt } from './voyages';
 import { TRAVEL, TRAVEL_EFFECTS, GATE_SPELL, markRefusal, travelRefusal, blinkRefusal, runeOf, markOf, validMark, mouthOf, landingSpot, inPocket, type Gate } from './travel';
 import { MAGIC, newCasting, spellOf, refusePrep, prepEnds, prepItems, spellHit, creatureSpell, creatureResist, creatureInt, evalCheck, manaRegen, cureRoll, poisonCast, manaCast, bindCast, applyStats, armorBoon, boonSecs, hexSecs, wardOf, monAcc, monRawMul, effectiveStats, statusOf, type Casting } from './magic';
 import { SUMMON, SUMMONERS, summonSpawner, bossStage, bossCall, inPool, type Call } from './summons';
@@ -327,7 +328,7 @@ export class World {
   private devCds = new Map<string, { search: number; untrap: number }>();   // MP-05-09c: Detecting Hidden and Remove Trap cooldowns by character (a reconnect keeps them)   // realm + door → world time before which it cannot be used again (game.js d.cd)
   private sink: Sink = () => {};
   readonly viewRadius: number;
-  stats = { errors: 0, lastTickAt: 0, ticks: 0, overruns: 0, lastStepMs: 0, maxStepMs: 0, totalStepMs: 0, inputsApplied: 0, inputsDropped: 0, stairs: 0, doors: 0, doorsRefused: 0, travels: 0, gatesOpened: 0, gateSteps: 0, fieldsRaised: 0, fieldsDispelled: 0, inputsLate: 0, actors: 0, creatures: 0, creaturesActive: 0, creatureMs: 0, townsfolk: 0, guards: 0, guardKills: 0, entersDeferred: 0,
+  stats = { errors: 0, lastTickAt: 0, ticks: 0, overruns: 0, lastStepMs: 0, maxStepMs: 0, totalStepMs: 0, inputsApplied: 0, inputsDropped: 0, stairs: 0, doors: 0, doorsRefused: 0, travels: 0, gatesOpened: 0, gateSteps: 0, voyages: 0, fieldsRaised: 0, fieldsDispelled: 0, inputsLate: 0, actors: 0, creatures: 0, creaturesActive: 0, creatureMs: 0, townsfolk: 0, guards: 0, guardKills: 0, entersDeferred: 0,
     groundUnsaved: 0, groundDecayed: 0, groundDecayedItems: 0, groundDecayedGold: 0, commandsUndone: 0, undoFailed: 0, strokes: 0, nodesRefilled: 0, crafts: 0, repairs: 0, picks: 0, searches: 0, creaturesFound: 0, creaturesUnveiled: 0, veils: 0, unveiled: 0, hideTries: 0, loreUses: 0, begged: 0, meditations: 0, hidden: 0, revealed: 0, peopleFound: 0, trapsFound: 0, trapsDisarmed: 0, chestsOpened: 0, mapsDropped: 0, mapsDecoded: 0, treasuresDug: 0, trapsSprung: 0, mimicsWoken: 0, levers: 0, fixturesUsed: 0, fixturesBack: 0, fixturesWoke: 0, summoned: 0, floods: 0, floodBurns: 0, tamed: 0, petsDied: 0, petPvp: 0, petsFed: 0, petsWild: 0, vetTreated: 0, lores: 0, herded: 0, conjured: 0, banished: 0, conjuredFaded: 0, drillsRisen: 0, drillsGone: 0, carved: 0, kindling: 0, firesLit: 0, campsMade: 0, campsCleared: 0, creatureBites: 0, creatureKills: 0, tradesOpened: 0, tradesDone: 0, songs: 0, calmed: 0, enticed: 0, provoked: 0, snoops: 0, snoopsFailed: 0, steals: 0, stolen: 0, stolenFromPeople: 0, thievesCaught: 0 };
 
   constructor(public terrain: Terrain | null, opts: { viewRadius?: number; creatures?: CreatureOpts | null; combat?: CombatOpts | null; economy?: EconomyData | null; resources?: ResourceData | null; townsfolk?: TownsfolkData | null } = {}) {
@@ -1505,6 +1506,33 @@ export class World {
     this.event(a.realmId, a.s.x, a.s.y, Object.assign({ end: 0 }, ev));
     a.s.x = to.x; a.s.y = to.y; a.inputs = []; a.armed = 0; a.changed = true; a.dirty = true; this.place(a); this.stats.gateSteps++;
     this.event(a.realmId, to.x, to.y, Object.assign({ end: 1 }, ev));
+    return null;
+  }
+  /* UOR-1e — boats, ferries and the public moongates (voyages.ts, docs/server/VOYAGES.md). voyage { at }: sail with the captain or
+     ferry crew 'at' (a keeper with a 'boat' post, within the counters' reach) to the far end of their route; voyage { to }: step out of
+     the public moongate 'to' from the one you stand at. Returns a refusal or null. The move is the Rune Gate's: queued steps dropped,
+     the weapon lowered, the next state puts the page there; the traveller hears combat { k: 'voyage', kind, to, msg }, and those in view
+     of each end see them go and arrive like any body leaving or entering view. */
+  voyage(characterId: string, p: { at?: number; to?: string }): string | null {
+    const a = this.actors.get(characterId), V = this.res?.voyages; if (!a || !a.ch || !this.terrain || !V) return 'Boats and moongates are not online on this server.';
+    const w = this.worldOf(a.realmId), SF = this.SF;
+    let dest: { x: number; y: number }, kind: string, name: string, msg: string;
+    if (p.at !== undefined) {
+      const k = this.keeperAt(a.realmId, p.at); if (!k || k.post.kind !== 'boat') return 'There is no captain there.';
+      if (Math.hypot(k.s.x - a.s.x, k.s.y - a.s.y) > (this.eco ? this.eco.reach : 4) + .5) return `Walk up to ${k.post.name.split(',')[0]} to sail.`;
+      if (a.ghost) return VOYAGE_LINES.dead;
+      const rt = V.routes.find(r => r.id === k.post.route); if (!rt) return VOYAGE_LINES.noRoute;
+      if (this.now - a.lastCombat < VOYAGE.IN_COMBAT) return VOYAGE_LINES.fight;   // game.js inCombat
+      const to = sailTo(rt, k.s.x, k.s.y); dest = { x: to.x, y: to.y }; kind = rt.kind; name = to.n; msg = sailLine(rt, to);
+    } else {
+      const from = gateAt(V.gates, a.s.x, a.s.y); if (!from) return VOYAGE_LINES.noGate;
+      const g = V.gates.find(x => x.id === p.to); if (!g) return VOYAGE_LINES.unknownGate;
+      if (g === from) return VOYAGE_LINES.same;
+      dest = { x: g.land[0], y: g.land[1] }; kind = 'gate'; name = g.n; msg = gateLine(g);
+    }
+    const why = SF ? travelRefusal(SF, a.ch, { ghost: a.ghost, rooted: !!(a.rootUntil && a.rootUntil > this.now) }, w, dest) : null; if (why) return why;
+    a.s.x = dest.x; a.s.y = dest.y; a.inputs = []; a.armed = 0; a.changed = true; a.dirty = true; this.place(a); this.stats.voyages++;
+    this.sink(a, 'combat', { k: 'voyage', kind, to: name, msg });
     return null;
   }
   /* the open gates of a realm (expired ones dropped), and what the welcome and a resync carry of them */
@@ -3488,6 +3516,7 @@ export class World {
      lore { op: 'anatomy' | 'evalint' | 'forensic' | 'spirit' | 'beg', nid? } and item { op: 'armslore' | 'taste' | 'appraise', item }.
      The character hears combat { k: 'lore', op, ok, msg, … } (an appraisal first ph: 'begin', dur); a refusal is the return value. */
   get loreOn() { return !!this.SF; }
+  get voyagesOn() { return !!(this.res && this.res.voyages && this.terrain); }   // UOR-1e: boats, ferries and moongates (voyage)
   private loreCdOf(a: Actor) { let c = this.loreCds.get(a.characterId); if (!c) this.loreCds.set(a.characterId, c = {}); return c; }
   /* game.js cdReady: a skill once in so many seconds (refused, it says how long) */
   private loreReady(a: Actor, op: string, cd: number): string | null {
@@ -4925,6 +4954,7 @@ export class World {
     const shut = k.post.role === 'trader' && !this.keepers.has(k.nid) ? this.folk.get(a.realmId)?.merchant?.stallShut() : null; if (shut) return shut;   // MP-04-01d: the merchant trades only at a market, alive
     if (Math.hypot(k.s.x - a.s.x, k.s.y - a.s.y) > this.eco.reach + .5) return 'You are no longer at the counter.';
     const SF = this.SF, ch = a.ch, post = k.post;
+    if (post.kind === 'boat') return 'Speak to the captain to sail.';   // UOR-1e: a captain keeps no counter (voyage)
     if (cmd.op === 'quest') return this.questCounter(a, k, cmd);   // MP-05-10
     if ((post.kind === 'shop' || post.kind === 'trainer') && this.notoOf(a) === 'murderer') return LAWC.LINES.vendor;   // the PvP law: shopkeepers and trainers will not deal with a murderer (src/law.js lawRefuses); the bank still serves
     const bankOnly = ['deposit', 'depositgold', 'depositworn', 'withdraw'], shopOnly = ['buy', 'sell'];

@@ -417,6 +417,7 @@ function annGatePanel() {
 function annGateTo(i) {
   const g = ANN.gates[i]; if (!g) return; const from = MGPICK; MGPICK = null; closePanel();
   if (from === g) return;
+  if (typeof ONW !== 'undefined' && ONW) return owMoongate(g);   // UOR-1e: online the server moves you (src/online.js)
   const why = typeof travelCheck === 'function' ? travelCheck(null) : null; if (why) return log(why, '#ffb070');
   if (P.ghost) return log('Ghosts cannot travel this way.', '#ffb070');
   const dest = annArrival(g); if (typeof moveWithFollowers === 'function') moveWithFollowers(dest); else { P.x = dest.x; P.y = dest.y; }
