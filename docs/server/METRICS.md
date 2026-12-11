@@ -26,4 +26,4 @@ Lightweight and in-process: `server/src/metrics.ts`, no collector, no new servic
 
 ## Not measured yet
 
-- The load generator still runs in the server's process, so event-loop and CPU numbers include the bots; the child-process split from the backlog is a follow-up.
+- The load generator still runs in the server's process, so event-loop and CPU numbers include the bots; the child-process split from the backlog is a follow-up. The MP-10-01 soak runner (`npm run test:soak`, [LOAD_POPULATION.md](LOAD_POPULATION.md)) reads these numbers over HTTP and can play a server in its own process (`SERVER_URL`).
