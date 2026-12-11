@@ -3740,7 +3740,7 @@ W.ROLE_ALIAS = { smith: 'blacksmith', qsmith: 'blacksmith', miner: 'merchant', t
   healer: 'healer', apothecary: 'healer', trainer: 'trainer', assay: 'assayer', boat: 'captain_sea', packet: 'captain_sea', ferry: 'sailor', stable: 'farmer',
   outlaw: 'fence', rogue: 'fence', trader: 'trader', traveller: 'traveller', guard: 'guard', quaywarden: 'guard',
   // Mynoc's establishments (src/mynoc-people.js)
-  armourer: 'blacksmith', butcher: 'cook', outfitter: 'merchant', tanner: 'tanner', musician: 'musician', weighmaster: 'assayer', shiftboss: 'miner', clerk: 'scholar', counsellor: 'elder', architect: 'scholar',
+  armourer: 'blacksmith', butcher: 'cook', outfitter: 'merchant', tanner: 'tanner', musician: 'musician', bard: 'musician', crier: 'noble', pilgrim: 'priest', pedlar: 'trader', weighmaster: 'assayer', shiftboss: 'miner', clerk: 'scholar', counsellor: 'elder', architect: 'scholar',
   // Abeerdoom (v0.77, src/abeerdoom.js)
   king: 'royal', chamberlain: 'noble', herald: 'noble', carpenter: 'woodcutter', jeweller: 'merchant', customs: 'assayer', shipwright: 'woodcutter', harbour: 'captain_sea', royalboat: 'captain_sea', priest: 'priest' };
 // town-life profession (e.life.prof) → role, for residents whose npc.role is the generic 'resident'
@@ -6599,6 +6599,216 @@ const ENV_COL={"wall_saltstone_x": [[0, -0.075, 1, 0.075]], "wall_saltstone_z": 
     moved: 'You moved, so the lock stays shut.'
   };
   return L;
+});
+/* Shardfall Living World part 2 (SF_ROADLIFE): random encounters on the roads and in the wilds, travelling bards and town criers.
+   Design: docs/design/LIVING_WORLD_2.md. One pure file (no DOM, no network, no clock of its own) shared by the game (build.sh puts it
+   into the page; src/roadlife.js runs it offline) and the server (server/src/world/roadlife.ts runs it online), so both sides make the
+   same choices from the same inputs:
+     · bards: where a bard is follows from the world clock alone (absolute game hours, day × 24 + hour). Each bard keeps a circuit of
+       venues (an inn's hall or a market); at each one it plays for a few game hours, then walks the road to the next in a fixed number
+       of game hours. The roads themselves (polylines of standable ground) are the game's, searched once by the game and exported for
+       the server (server/data/townsfolk.json roadlife), so a bard is at the same venue or the same point of the same road in both;
+     · criers: one in each town, at its market. Every CRY.every seconds, with someone in earshot, a call: the hour, the latest news
+       of the realm (a raid on the merchant, a camp cleared, a boss slain, a guild war, a murder, wild beasts or brigands on a road),
+       a ship expected in a port town (a fixed timetable of the clock), or a line of the town's own;
+     · encounters: the wild land is cut into ENC.cell-metre cells, each with a code (danger band by distance from the nearest town
+       shrine, the land's kind, and whether it lies in Abeerdoom's starter grounds) worked out by the game and exported. For every
+       ENC.slot seconds of the world clock a cell with a character in it rolls once (encRoll, a hash, no dice stream): nothing, or one
+       encounter, people (pilgrims, a pedlar, a lost traveller), a herd, a pack of beasts or brigands, by the band and the land. The
+       starter grounds only ever roll the peaceful kinds and single starter-fair beasts (owner rule 2026-12-03).
+   Our own names throughout (UO in spirit, never its names). */
+(function (root, factory) {
+  const R = factory();
+  if (typeof module !== 'undefined' && module.exports) module.exports = R; else root.SF_ROADLIFE = R;
+})(typeof globalThis !== 'undefined' ? globalThis : this, function () {
+  'use strict';
+  const RL = { VERSION: '1.0.0' };
+  /* FNV-1a 32-bit, the same everywhere (as SF.WARDROBE.hash32) */
+  const hash = s => { let h = 0x811c9dc5; s = String(s); for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 0x01000193) >>> 0; } return h >>> 0; };
+  const unit = s => hash(s) / 4294967296;
+  RL.hash = hash; RL.unit = unit;
+  const pickOf = (list, s) => list[hash(s) % list.length];
+  RL.pickOf = pickOf;
+  /* absolute game hours: the world clock's day (1-based, SIM clock dayAt) and hour */
+  RL.absHours = (day, hour) => (Math.max(1, day) - 1) * 24 + hour;
+
+  /* ---------------- travelling bards ---------------- */
+  /* a venue is 'town:inn' (the hall of the town: its inn, or its hall), 'town:market', or 'town:<building role>' (one inn of a big town). stops: [venue, game hours played there,
+     game hours on the road to the next]. A circuit loops. The game works out each venue's spot and each road. */
+  RL.BARDS = [
+    { id: 'merrow', name: 'Merrow Quill, bard', look: 'musician', stops: [['abeerdoom:market', 1.5, .05], ['abeerdoom:ab_kingsrest_inn', 2.5, .1], ['abeerdoom:ab_gull_inn', 2, .1]],
+      songs: ['The Ballad of the Crown and Stag', 'Lord Scottish and the Long Winter', 'The Miller of the Exchange Bridge', 'Two Ravens on the Castle Wall'] },
+    { id: 'elsbet', name: 'Elsbet Larkin, bard', look: 'musician', stops: [['mynoc:inn', 2.5, .05], ['mynoc:market', 1.5, 1], ['vespar:market', 1.5, .06], ['vespar:inn', 2.5, 1.05]],
+      songs: ['The Ore Carter\'s Lament', 'Down the Cart Road', 'Twelve Picks and a Lantern', 'The River Bridge at Dawn'] },
+    { id: 'tamsin', name: 'Tamsin Reedpipe, bard', look: 'musician', stops: [['moonglen:market', 2, .09], ['moonglen:inn', 3, .09]],
+      songs: ['The Crescent Over the Water', 'A Lantern for the Tower', 'The Scholar Who Married the Sea'] },
+    { id: 'odo', name: 'Odo Fennick, bard', look: 'musician', stops: [['southwatch:market', 2.5, 1.45], ['vespar:vespar_fishhall', 2, 1.45]],
+      songs: ['The Watch on the Southern Road', 'Barley in the Rain', 'The Heath at Midnight'] },
+    { id: 'wynn', name: 'Wynn Harrowgate, bard', look: 'musician', stops: [['skara:market', 2, .05], ['skara:inn', 3, .05]],
+      songs: ['The Oak and the Arrow', 'The Ferryman\'s Daughter', 'Bowstrings and Barley'] }];
+  RL.BARD_PACE = .55;          // nominal walking pace as a share of SF.WALK (the townsfolk's); a road's hours are fixed, so the true pace is length / time
+  RL.BARD_LINES = ['♪ {song} ♪', '♪ {song}, a song for the road! ♪', 'A coin for the bard? Thank you kindly.', 'Gather round, gather round!', '♪ …and the night came down on {town}… ♪', 'Another? Very well!'];
+  RL.BARD_ROAD = ['On to {next}. They pay better there.', 'The road is long, the song is longer.', 'Hum along if you know it, friend.', '♪ Walking, walking, down the cart road… ♪'];
+  RL.BARD_EVERY = 18;          // seconds between two lines while playing, with someone in earshot
+  RL.cycleOf = b => b.stops.reduce((a, s) => a + s[1] + s[2], 0);
+  /* where a bard is at absolute game hour h: playing at stop i, or on the road from stop i to the next, f of the way along */
+  RL.bardAt = (b, h) => {
+    const C = RL.cycleOf(b); let t = ((h % C) + C) % C;
+    for (let i = 0; i < b.stops.length; i++) {
+      const s = b.stops[i];
+      if (t < s[1]) return { i, phase: 'play', venue: s[0], f: 0, left: s[1] - t };
+      t -= s[1];
+      if (t < s[2]) return { i, phase: 'road', venue: s[0], next: b.stops[(i + 1) % b.stops.length][0], f: t / s[2], left: s[2] - t };
+      t -= s[2];
+    }
+    return { i: 0, phase: 'play', venue: b.stops[0][0], f: 0, left: b.stops[0][1] };
+  };
+  RL.roadKey = (b, i) => b.id + ':' + i;   // the road from stop i to stop i + 1
+  /* a point f of the way along a polyline [[x, y], …], and the direction it faces there */
+  RL.along = (road, f) => {
+    if (!road || !road.length) return null; if (road.length === 1) return { x: road[0][0], y: road[0][1], dx: 0, dy: 1, len: 0 };
+    let L = 0; for (let i = 1; i < road.length; i++) L += Math.hypot(road[i][0] - road[i - 1][0], road[i][1] - road[i - 1][1]);
+    let want = Math.max(0, Math.min(1, f)) * L;
+    for (let i = 1; i < road.length; i++) {
+      const a = road[i - 1], c = road[i], l = Math.hypot(c[0] - a[0], c[1] - a[1]);
+      if (want <= l || i === road.length - 1) { const k = l > 0 ? Math.min(1, want / l) : 0; return { x: a[0] + (c[0] - a[0]) * k, y: a[1] + (c[1] - a[1]) * k, dx: c[0] - a[0], dy: c[1] - a[1], len: L }; }
+      want -= l;
+    }
+    return null;
+  };
+  RL.lengthOf = road => { let L = 0; for (let i = 1; i < (road || []).length; i++) L += Math.hypot(road[i][0] - road[i - 1][0], road[i][1] - road[i - 1][1]); return L; };
+  RL.townOfVenue = v => String(v).split(':')[0];
+  const fill = (s, o) => s.replace(/\{(\w+)\}/g, (_, k) => o[k] !== undefined ? o[k] : '');
+  RL.fill = fill;
+  /* the line a bard says at world second `sec` (one every BARD_EVERY s), playing or on the road */
+  RL.bardLine = (b, at, sec, townName) => {
+    const k = Math.floor(sec / RL.BARD_EVERY), song = pickOf(b.songs, b.id + ':' + Math.floor(sec / 240));
+    const o = { song, town: townName(RL.townOfVenue(at.venue)), next: at.next ? townName(RL.townOfVenue(at.next)) : '' };
+    return fill(pickOf(at.phase === 'play' ? RL.BARD_LINES : RL.BARD_ROAD, b.id + ':' + k), o);
+  };
+
+  /* ---------------- town criers ---------------- */
+  RL.CRIERS = { abeerdoom: 'Bram Holloway, town crier', mynoc: 'Gilda Stonecall, town crier', vespar: 'Piers Ashby, town crier', skara: 'Nell Thatcher, town crier',
+    moonglen: 'Aldous Vane, town crier', quay: 'Hob Saltry, town crier', southwatch: 'Corwin Dale, town crier' };
+  RL.CRY = { every: 40, hear: 18, newsHours: 6, keep: 24 };   // seconds between calls; earshot; news is called for this many game hours; at most this many kept
+  const HOURS = ['Midnight', 'One o\'clock', 'Two o\'clock', 'Three o\'clock', 'Four o\'clock', 'Five o\'clock', 'Six o\'clock', 'Seven o\'clock', 'Eight o\'clock', 'Nine o\'clock', 'Ten o\'clock', 'Eleven o\'clock',
+    'Noon', 'One o\'clock', 'Two o\'clock', 'Three o\'clock', 'Four o\'clock', 'Five o\'clock', 'Six o\'clock', 'Seven o\'clock', 'Eight o\'clock', 'Nine o\'clock', 'Ten o\'clock', 'Eleven o\'clock'];
+  RL.hourCall = (hour, townName) => {
+    const h = Math.floor(((hour % 24) + 24) % 24), night = h < 5 || h >= 21;
+    return 'Oyez! ' + HOURS[h] + (night ? ', and the watch is set in ' + townName + '!' : h === 12 ? ' in ' + townName + ', and all\'s well!' : h < 7 ? ', and dawn over ' + townName + '!' : ', and all\'s well in ' + townName + '!');
+  };
+  RL.FLAVOUR = {
+    abeerdoom: ['By order of Lord Scottish, the gates close at dusk!', 'The King\'s Mine seeks strong backs. Ask at the mine yard!', 'Mind your purses on the Exchange Bridge!', 'The Royal Docks take cargo for Vespar!'],
+    mynoc: ['The forge yard buys ore by the load!', 'The shift changes at two. Make way for the miners!', 'Fresh bread at the tavern, and ale to wash it down!'],
+    vespar: ['The river bridge is open to carts!', 'Boats for Moonglen and the Quay leave from the docks!', 'The market is open till dusk!'],
+    skara: ['The ferry runs while the light holds!', 'Bowyers wanted! Good yew comes in from the woods!', 'Mind the wolves past the fields!'],
+    moonglen: ['The tower library is open to scholars!', 'Reagents fresh from the marsh!', 'Mind the tide on the causeway!'],
+    quay: ['The Quay forge takes apprentices!', 'Boats for Vespar from the long pier!', 'Bind at the shrine before you sail!'],
+    southwatch: ['The watch needs riders for the southern road!', 'Water and bread for travellers at the gate!', 'Beasts on the heath! Travel in company!'] };
+  RL.FLAVOUR_ANY = ['Hear ye, hear ye!', 'Lost: one grey mule, answers to Turnip. Reward at the market!', 'Keep your blades sheathed in town, by order of the watch!', 'Rooms to let at the inn, clean straw, no fleas!'];
+  /* ships expected in the ports, on a timetable of the clock: [town, ship, from, hour of arrival] */
+  RL.SHIPS = [['abeerdoom', 'the Gilded Heron', 'Vespar', 10], ['abeerdoom', 'the Saltwind', 'the Quay', 16], ['vespar', 'the Moon Barge', 'Moonglen', 9],
+    ['vespar', 'the Gilded Heron', 'Abeerdoom', 15], ['quay', 'the Saltwind', 'Abeerdoom', 11], ['moonglen', 'the Moon Barge', 'Vespar', 14]];
+  RL.shipLine = (town, hour) => {
+    const h = ((hour % 24) + 24) % 24;
+    for (const [t, ship, from, at] of RL.SHIPS) if (t === town && h >= at - 2 && h < at + 1) return h < at ? `A sail on the water! ${ship} from ${from} is sighted, due at the docks by ${HOURS[at].toLowerCase()}!` : `${ship} is in from ${from}! Goods on the quay!`;
+    return null;
+  };
+  /* news of the realm: { k, t (absolute game hours), …detail } → what a crier calls. Kinds:
+     raid {road}, camp {camp}, boss {boss, place}, war {a, b}, murder {victim}, enc {what, near}, expedition {party, place} */
+  RL.newsLine = (n, townName) => {
+    switch (n.k) {
+      case 'raid': return `Hear ye! Brigands fell upon the merchant's cart on the ${n.road || 'cart road'}! Travel armed!`;
+      case 'camp': return `Hear ye! ${n.camp || 'A camp of brigands'} has been cleared by brave hands! The roads are safer for it!`;
+      case 'boss': return `Hear ye! ${n.boss || 'A terrible beast'} has fallen${n.place ? ' in ' + n.place : ''}! Glory to the slayers!`;
+      case 'war': return `Hear ye! The guild ${n.a} has declared war on ${n.b}! Keep clear of their quarrel!`;
+      case 'murder': return `Murder! ${n.victim || 'An innocent soul'} was slain${n.near ? ' near ' + townName(n.near) : ''}! The guards seek the killer!`;
+      case 'enc': return `Travellers report ${n.what} on the road${n.near ? ' near ' + townName(n.near) : ''}! Go in company!`;
+      case 'expedition': return `Hear ye! ${n.party || 'A band of adventurers'} is back from ${n.place || 'the deeps'} with tales to tell!`;
+    }
+    return null;
+  };
+  RL.newsOk = n => !!n && typeof n === 'object' && typeof n.k === 'string' && Number.isFinite(n.t) && RL.newsLine(n, x => x) !== null;
+  /* keep the newest CRY.keep items */
+  RL.addNews = (list, n) => { if (!RL.newsOk(n)) return list; list.push(n); while (list.length > RL.CRY.keep) list.shift(); return list; };
+  /* the call at world second `sec`: k = the call's number. A third are the hour, a third the news (the k-th most recent that is fresh, in
+     turn), a third a ship due in port or a line of the town's own; with no fresh news, its turn goes to a ship or a line */
+  RL.crierLine = (town, townName, hour, absH, sec, news) => {
+    const k = Math.floor(sec / RL.CRY.every), name = townName(town), turn = k % 3;
+    if (turn === 0) return RL.hourCall(hour, name);
+    const fresh = (news || []).filter(n => absH - n.t <= RL.CRY.newsHours && absH >= n.t - .01);
+    if (turn === 1 && fresh.length) { const n = fresh[fresh.length - 1 - (Math.floor(k / 3) % fresh.length)]; return RL.newsLine(n, townName); }
+    const ship = RL.shipLine(town, hour); if (ship && k % 2 === 0) return ship;
+    return pickOf((RL.FLAVOUR[town] || []).concat(RL.FLAVOUR_ANY), town + ':' + k);
+  };
+
+  /* ---------------- encounters ---------------- */
+  RL.ENC = { cell: 48, slot: 150, life: 240, near: 200, mid: 420, starter: 350, peopleR: [20, 26], beastR: [22, 30],
+    chance: [0, .38, .46, .52],   // by band
+    hear: 12, every: 22 };          // people's lines: in earshot, at most this often
+  RL.KINDS = ['forest', 'plains', 'swamp', 'mountain'];
+  /* a cell's code: 0 nothing (town ground, water, a dungeon or other sealed pocket), else band (1 near, 2 mid, 3 far) + 4 × kind + 16 × starter */
+  RL.code = (band, kind, starter) => band ? band + 4 * Math.max(0, RL.KINDS.indexOf(kind)) + (starter ? 16 : 0) : 0;
+  RL.decode = c => c ? { band: c & 3, kind: RL.KINDS[(c >> 2) & 3], starter: !!(c & 16) } : null;
+  RL.bandOf = d => d < RL.ENC.near ? 1 : d < RL.ENC.mid ? 2 : 3;
+  /* the beasts by land and band: [type, min, max] */
+  RL.PACKS = {
+    forest: [[['timber_wolf', 2, 3]], [['dire_wolf', 2, 3], ['black_bear', 1, 1]], [['troll', 1, 2], ['orc', 3, 4], ['dread_spider', 1, 1]]],
+    plains: [[['grey_wolf', 2, 3], ['hound', 2, 3]], [['grey_wolf', 3, 4], ['hound', 3, 4]], [['ogre', 1, 1], ['orc', 3, 4], ['grey_wolf', 4, 5]]],
+    swamp: [[['spider', 1, 2]], [['ratman', 2, 3], ['lizardman', 2, 3]], [['lizardman', 3, 4], ['giant_serpent', 1, 1]]],
+    mountain: [[['grey_wolf', 2, 3]], [['harpy', 2, 3], ['dire_wolf', 2, 3]], [['troll', 1, 2], ['harpy', 3, 4], ['ettin', 1, 1]]] };
+  RL.HERDS = { forest: [['deer', 3, 5], ['great_hart', 2, 3], ['boar', 2, 3]], plains: [['deer', 3, 5], ['horse', 2, 4], ['sheep', 3, 5]], swamp: [['hare', 2, 4]], mountain: [['deer', 2, 4], ['hare', 2, 3]] };
+  RL.STARTER_FAIR = ['grey_wolf', 'timber_wolf'];   // the only beasts in the starter grounds, one at a time (WILDS_STARTER.fair)
+  RL.BANDITS = [['bandit', 2, 2], ['bandit', 2, 3], ['bandit', 3, 4]];   // by band
+  /* weights by band [near, mid, far] */
+  RL.WEIGHTS = { pilgrims: [3, 2, 1], pedlar: [3, 2, 1], lost: [2, 1, 1], herd: [3, 2, 1], pack: [2, 3, 4], bandits: [0, 3, 3] };
+  RL.PEACEFUL = { pilgrims: 1, pedlar: 1, lost: 1, herd: 1 };
+  /* every creature type an encounter can bring (the server's enc:<type> spawners) */
+  RL.encTypes = () => { const s = new Set(); for (const k in RL.PACKS) for (const b of RL.PACKS[k]) for (const r of b) s.add(r[0]); for (const k in RL.HERDS) for (const r of RL.HERDS[k]) s.add(r[0]); for (const r of RL.BANDITS) s.add(r[0]); return [...s].sort(); };
+  RL.PEOPLE = {
+    pilgrims: { role: 'pilgrim', n: [2, 3], names: ['Brother Anselm', 'Sister Ottilie', 'Brother Cael', 'Sister Wenna', 'Brother Tobiah', 'Sister Maelis', 'Brother Hew'], tag: 'pilgrim',
+      lines: ['Blessings on the road, friend.', 'We walk to the shrine at {town}.', 'Seven shrines, seven summers. This is our fourth.', 'Light keep you, traveller.'] },
+    pedlar: { role: 'pedlar', n: [1, 1], names: ['Jory Tinwhistle', 'Marta Pinsworth', 'Old Abner Sack', 'Fenwick Lacey'], tag: 'pedlar',
+      lines: ['Pins, ribbons, pots and news! The news is free.', 'Bound for {town}. Best market this side of the river.', '{rumour}', 'Buy nothing, then. But hear this: {rumour}'] },
+    lost: { role: 'traveller', n: [1, 1], names: ['Corbin Hale-of-nowhere', 'Ysa the cooper', 'Dunstan Moor', 'Petra Quillon'], tag: 'traveller',
+      lines: ['Pardon! Is this the way to {town}? I\'ve walked in circles since noon.', 'These trees all look the same…', 'Ah, {town} is that way? Bless you!', 'If I see that crossroads one more time…'] } };
+  RL.BANDIT_LINES = ['Your purse or your life!', 'Stand and deliver!', 'Nice boots. Hand them over.', 'Ambush! Take them!'];
+  const span = (min, max, s) => min + hash(s) % (max - min + 1);
+  /* the roll of cell (cx, cy) in slot (world seconds / ENC.slot): null, or { kind, people?: { role, names[], tag }, beasts?: [[type, n]], ang, seed } */
+  RL.encRoll = (code, cx, cy, slot) => {
+    const c = RL.decode(code); if (!c) return null;
+    const seed = 'enc:' + cx + ',' + cy + ':' + slot;
+    if (unit(seed + ':go') >= RL.ENC.chance[c.band]) return null;
+    const bi = c.band - 1, kinds = Object.keys(RL.WEIGHTS).filter(k => !c.starter || RL.PEACEFUL[k] || k === 'pack');
+    const tot = kinds.reduce((a, k) => a + RL.WEIGHTS[k][bi], 0); if (!tot) return null;
+    let r = unit(seed + ':kind') * tot, kind = kinds[kinds.length - 1];
+    for (const k of kinds) { r -= RL.WEIGHTS[k][bi]; if (r < 0) { kind = k; break; } }
+    const ang = unit(seed + ':ang') * Math.PI * 2, out = { kind, ang, seed };
+    if (RL.PEOPLE[kind]) {
+      const P = RL.PEOPLE[kind], n = span(P.n[0], P.n[1], seed + ':n'), names = [], first = hash(seed + ':nm');
+      for (let i = 0; i < n; i++) names.push(P.names[(first + i) % P.names.length]);
+      out.people = { role: P.role, names, tag: P.tag };
+    } else if (kind === 'herd') { const h = pickOf(RL.HERDS[c.kind], seed + ':h'); out.beasts = [[h[0], span(h[1], h[2], seed + ':hn')]]; }
+    else if (kind === 'pack') {
+      if (c.starter) out.beasts = [[pickOf(RL.STARTER_FAIR, seed + ':sf'), 1]];
+      else { const p = pickOf(RL.PACKS[c.kind][bi], seed + ':p'); out.beasts = [[p[0], span(p[1], p[2], seed + ':pn')]]; }
+    } else if (kind === 'bandits') { const b = RL.BANDITS[bi]; out.beasts = [[b[0], span(b[1], b[2], seed + ':bn')]]; }
+    return out;
+  };
+  /* the cell of a point, and its code from the exported grid { w, h, cell, codes } */
+  RL.cellOf = (x, y) => [Math.floor(x / RL.ENC.cell), Math.floor(y / RL.ENC.cell)];
+  RL.codeAt = (grid, cx, cy) => grid && cx >= 0 && cy >= 0 && cx < grid.w && cy < grid.h ? grid.codes[cy * grid.w + cx] | 0 : 0;
+  /* what the encounter is called in the news (beasts and brigands only) */
+  RL.encNews = (e, names) => e.kind === 'bandits' ? 'brigands' : e.kind === 'pack' && e.beasts ? (e.beasts[0][1] > 1 ? 'a pack of ' : 'a lone ') + (names[e.beasts[0][0]] || e.beasts[0][0].replace(/_/g, ' ')) + (e.beasts[0][1] > 1 ? 's' : '') : null;
+  /* a person's line: n-th line of their kind, filled */
+  RL.personLine = (tag, k, seed, o) => { const P = RL.PEOPLE[tag === 'traveller' ? 'lost' : tag === 'pilgrim' ? 'pilgrims' : 'pedlar']; return fill(pickOf(P.lines, seed + ':' + k), o); };
+  /* a walker's step towards (gx, gy): straight on if it can stand there, else 45° either side, else 90°; null if boxed in */
+  RL.stepToward = (canStand, x, y, gx, gy, s) => {
+    const dx = gx - x, dy = gy - y, l = Math.hypot(dx, dy); if (l < 1e-6) return null; const k = Math.min(s, l) / l;
+    for (const a of [0, .785, -.785, 1.571, -1.571]) { const c = Math.cos(a), sn = Math.sin(a), nx = x + (dx * c - dy * sn) * k, ny = y + (dx * sn + dy * c) * k; if (canStand(nx, ny)) return [nx, ny]; }
+    return null;
+  };
+  return RL;
 });
 /* GENERATED by tools/envkit/kit_pack.py from assets/art/envkit/mining-v1 (do not edit by hand). Environment kit "mining-v1":
    200 sprites merged into the Saltmarsh kit tables (ENV_ATLAS / ENV_SPR / ENV_COL) before the atlas loader runs. */
@@ -14314,6 +14524,233 @@ function expDev() {
   const now = EXP.parties.map(p => advFirst(p.lead) + ' & ' + advFirst(p.mate) + ' → ' + p.D.n + ' (' + p.phase + (p.level ? ', level ' + p.level + '/' + p.deep : '') + ', ' + p.kills + ' kills)').join(' · ') || 'none out';
   return `expeditions: ${now} · dungeons ${[...EXP.dungeons.values()].map(D => D.n + (D.party ? ' (busy)' : GT < D.restUntil ? ' (resting ' + Math.round(D.restUntil - GT) + ' s)' : '') + ' trips ' + D.trips).join(', ') || '—'} · formed ${S.formed}, entered ${S.entered}, went deeper ${S.deeper}, home ${S.home}, fell ${S.deaths}; retreats: ${Object.entries(S.retreats).map(([k, v]) => v + ' ' + k).join(', ') || '—'}`;
 }
+/* ================= LIVING WORLD PART 2: ENCOUNTERS, BARDS AND CRIERS (vNEXT; docs/design/LIVING_WORLD_2.md) =================
+   The rules are shared with the server (shared/roadlife.js, SF_ROADLIFE); this file runs them in the offline game.
+     · Travelling bards (RL.BARDS): each keeps a circuit of venues (a town's inn or its market). Where a bard is follows from the
+       world clock alone: playing at a venue for a few game hours, then walking the road to the next venue in a fixed number of
+       game hours. The roads are searched once with the game's own search (rlRoadSearch, a little each step at boot; the same
+       search exports them for the server, src/online.js onRoadlifeSource), so the bard stands at the same venue, or the same point
+       of the same road, offline and online. Playing, with you in earshot, a bard sings a line overhead every RL.BARD_EVERY s.
+     · Town criers (RL.CRIERS): one at each town's market. Every RL.CRY.every s, with you in earshot, a call: the hour, the news of
+       the realm (RLG.news: a raid on the merchant's cart, a camp cleared, a boss slain, a murder reported, an expedition back, wild
+       beasts or brigands met on a road), a ship due in a port town, or a line of the town's own.
+     · Random encounters (RL.encRoll): the wild land is cut into RL.ENC.cell-metre cells, each with a code (rlGrid: danger band by
+       distance from the nearest town shrine as src/wilds.js, the land's kind, Abeerdoom's starter grounds). Once per RL.ENC.slot
+       seconds of world time the cell you stand in rolls: pilgrims on their way to a shrine, a pedlar with a rumour, a lost
+       traveller, a herd, a pack of beasts, brigands. They come in out of sight (20-30 m off), live RL.ENC.life seconds and leave
+       once you can no longer see them. Beasts and brigands are ordinary creatures (no spawner: never saved), with the starter
+       grounds' rule (owner 2026-12-03): only peaceful kinds and single starter-fair beasts within 350 m of Abeerdoom's gates.
+   Nothing here is saved: the bards follow the clock, the criers' news is the session's, encounters are passing. ?roadlife=off leaves
+   it all out. */
+const RL = SF_ROADLIFE;
+const RLG = { on: !/[?&#]roadlife=off\b/.test(location.search + location.hash), bards: [], criers: [], enc: [], rolled: new Map(), roads: {}, jobs: [], grid: null,
+  news: [], bus: null, unsub: [], thinkAt: 0, stats: { rolls: 0, encounters: 0, people: 0, beasts: 0, gone: 0, calls: 0, songs: 0, news: 0 } };
+const RL_TOWNS = ['abeerdoom', 'mynoc', 'vespar', 'skara', 'moonglen', 'quay', 'southwatch'];
+function rlTownName(id) { const s = SHRINES.find(o => o.id === id); return s ? s.n.replace(/ shrine$/, '') : id === 'quay' ? 'the Quay' : id; }
+const rlAbsH = () => RL.absHours(WS.clock.dayAt(GT), WS.clock.hourAt(GT));
+/* a standable spot near a point, the same every time (a spiral, no randomness, no other actor considered) */
+function rlSpotNear(x, y, rmax) {
+  if (canStand({ kind: 'npc' }, x, y) && !levelAt(Math.floor(x), Math.floor(y))) return { x, y };
+  for (let k = 1; k <= 24; k++) { const r = rmax * k / 24, a = k * 2.39996; const px = x + Math.cos(a) * r, py = y + Math.sin(a) * r; if (canStand({ kind: 'npc' }, px, py) && !levelAt(Math.floor(px), Math.floor(py))) return { x: px, y: py }; }
+  return null;
+}
+const rl2 = v => Math.round(v * 100) / 100;
+/* a venue's spot: 'town:inn' (the town's inn or hall) or 'town:market' (beside the market's middle) */
+function rlVenue(v) {
+  const [town, kind] = v.split(':'); if (!SHRINES.some(s => s.id === town)) return null; const G = lifeTownGeo(town);
+  const b = kind !== 'inn' && kind !== 'market' ? G.blds.find(o => o.role === kind) : null; if (kind !== 'inn' && kind !== 'market' && !b) return null;   // a named building of the town (its role)
+  const c = b ? { x: b.cx, y: b.cy } : kind === 'inn' ? G.hall : { x: G.market.x + 3, y: G.market.y + 1.5 }; const p = c && rlSpotNear(c.x, c.y, b ? Math.max(1.5, Math.min(b.w, b.h) / 2 - .9) : kind === 'inn' ? Math.max(1.5, (G.hall.r || 2)) : 4);
+  return p ? [rl2(p.x), rl2(p.y)] : null;
+}
+/* the crier's post: the other side of the market's middle */
+function rlCrierSpot(town) { if (!SHRINES.some(s => s.id === town)) return null; const G = lifeTownGeo(town), p = rlSpotNear(G.market.x - 2.5, G.market.y + 1, 5); return p ? [rl2(p.x), rl2(p.y)] : null; }
+
+/* ---------- the bards' roads: the game's own search (navTo's passable ground, doors open), string-pulled over standable ground ---------- */
+function rlFree(o) {
+  const pass = navPass(o), clear = navClear(pass, o);
+  return (p, q) => { const n = Math.max(1, Math.ceil(Math.hypot(q[0] - p[0], q[1] - p[1]) * 6)); for (let k = 0; k <= n; k++) if (!canStand({ kind: 'npc' }, p[0] + (q[0] - p[0]) * k / n, p[1] + (q[1] - p[1]) * k / n)) return false;
+    return clear(Math.floor(p[0]), Math.floor(p[1]), Math.floor(q[0]), Math.floor(q[1])); };
+}
+function rlRoadSearch(A, B) {
+  const o = { doors: true }, free = rlFree(o), pass = navPass(o), pad = 60;
+  if (free(A, B)) return { done: true, road: [A, B] };
+  const [sx, sy] = navSnap(Math.floor(A[0]), Math.floor(A[1])), [gx, gy] = navSnap(Math.floor(B[0]), Math.floor(B[1]));
+  const S = SIM.newSearch({ sx, sy, gx, gy, passable: pass, canStep: navCanStep(o), cost: navCost, minCost: .7, maxNodes: 1500000, goalR: 1.5,
+    bounds: [Math.max(0, Math.min(sx, gx) - pad), Math.max(0, Math.min(sy, gy) - pad), Math.min(W - 1, Math.max(sx, gx) + pad), Math.min(H - 1, Math.max(sy, gy) + pad)] });
+  return { done: false, road: null, step(n) {
+    if (this.done) return; const st = S.step(n); if (st === 'running') return; this.done = true; if (st !== 'found') return;
+    const pts = [A].concat(S.path.slice(1, -1).map(([x, y]) => [x + .5, y + .5]), [B]), road = [pts[0]]; let i0 = 0;
+    while (i0 < pts.length - 1) { let j = pts.length - 1; while (j > i0 + 1 && !free(pts[i0], pts[j])) j--; road.push(pts[j]); i0 = j; }
+    this.road = road.map(([x, y]) => [rl2(x), rl2(y)]);
+  } };
+}
+/* every bard's venues and roads; sync: search to the end now (the export), else a little each step (rlJobsTick) */
+function rlPlan(sync) {
+  const out = { venues: {}, roads: {} }, jobs = [];
+  for (const b of RL.BARDS) for (const s of b.stops) if (!(s[0] in out.venues)) out.venues[s[0]] = rlVenue(s[0]);
+  for (const b of RL.BARDS) {
+    if (b.stops.some(s => !out.venues[s[0]])) continue;   // a town this world does not have
+    b.stops.forEach((s, i) => { const A = out.venues[s[0]], B = out.venues[b.stops[(i + 1) % b.stops.length][0]], k = RL.roadKey(b, i), j = rlRoadSearch(A, B); j.key = k;
+      if (j.done) out.roads[k] = j.road; else if (sync) { while (!j.done) j.step(1e6); if (j.road) out.roads[k] = j.road; } else jobs.push(j); });
+  }
+  return { plan: out, jobs };
+}
+function rlJobsTick() {
+  if (!RLG.jobs.length) return; const j = RLG.jobs[0]; j.step(20000);
+  if (j.done) { RLG.jobs.shift(); if (j.road) RLG.roads[j.key] = j.road; }
+}
+
+/* ---------- the encounter grid ---------- */
+function rlGrid() {
+  const C = RL.ENC.cell, gw = Math.ceil(W / C), gh = Math.ceil(H / C), codes = new Array(gw * gh).fill(0);
+  const towns = typeof wildsTowns === 'function' ? wildsTowns() : SHRINES.filter(s => s.id !== 'camp');
+  const gates = typeof wildsStarterGates === 'function' ? wildsStarterGates() : [];
+  const ok = (x, y) => { if (x < 1 || y < 1 || x >= W - 1 || y >= H - 1) return false; if (levelAt(x, y) || VOID[y * W + x] || protAt(x, y)) return false;
+    if (typeof STOREY_SEA !== 'undefined' && x >= STOREY_SEA.x0 && x <= STOREY_SEA.x1 && y >= STOREY_SEA.y0 && y <= STOREY_SEA.y1) return false;
+    const z = zoneAt(x, y); if (z && (z.startsWith('site_') || z === 'camp' || z === 'abgrave')) return false; return canStand({ kind: 'npc' }, x + .5, y + .5); };
+  for (let cy = 0; cy < gh; cy++) for (let cx = 0; cx < gw; cx++) {
+    let p = null; for (let k = 0; k < 25 && !p; k++) { const x = cx * C + Math.floor(C * ((k % 5) * 2 + 1) / 10), y = cy * C + Math.floor(C * (Math.floor(k / 5) * 2 + 1) / 10); if (ok(x, y)) p = [x + .5, y + .5]; }
+    if (!p) continue;
+    let d = 1e9; for (const t of towns) d = Math.min(d, Math.hypot(p[0] - t.x, p[1] - t.y));
+    const rc = Math.floor(p[0] / ECO_CELL), rr = Math.floor(p[1] / ECO_CELL), reg = ECOS.regions.get('wild:crown' + rc + ',' + rr) || ECOS.regions.get('wild:' + rc + ',' + rr);
+    const kind = reg && RL.KINDS.includes(reg.kind) ? reg.kind : 'plains';
+    const starter = gates.some(g => Math.hypot(p[0] - g[0], p[1] - g[1]) < RL.ENC.starter);
+    codes[cy * gw + cx] = RL.code(RL.bandOf(d), kind, starter);
+  }
+  return { w: gw, h: gh, cell: C, codes };
+}
+
+/* ---------- people of the road ---------- */
+function rlPopulate(npc) {
+  RLG.bards = []; RLG.criers = []; RLG.enc = []; RLG.rolled.clear(); RLG.news = []; if (!RLG.on) return;
+  for (const t of RL_TOWNS) {
+    const s = rlCrierSpot(t); if (!s) continue; const e = npc('crier', RL.CRIERS[t], s[0], s[1]); e.town = t; e.home = { x: s[0], y: s[1] }; e.rl = { crier: t, said: -1 }; RLG.criers.push(e);
+  }
+  const { plan, jobs } = rlPlan(false); RLG.roads = plan.roads; RLG.jobs = jobs; RLG.venues = plan.venues;
+  for (const b of RL.BARDS) {
+    const v0 = plan.venues[b.stops[0][0]]; if (!v0 || b.stops.some(s => !plan.venues[s[0]])) continue;
+    const e = npc('bard', b.name, v0[0], v0[1]); e.town = RL.townOfVenue(b.stops[0][0]); e.home = { x: v0[0], y: v0[1] }; e.rl = { bard: b, said: -1 }; RLG.bards.push(e);
+  }
+  RLG.grid = rlGrid();
+}
+/* where a bard stands now (null: its road is still being searched; it stays where it is) */
+function rlBardPos(b, h) {
+  const at = RL.bardAt(b, h);
+  if (at.phase === 'play') { const v = RLG.venues[at.venue]; return v ? { x: v[0], y: v[1], at } : null; }
+  const road = RLG.roads[RL.roadKey(b, at.i)]; if (!road) return null; const p = RL.along(road, at.f); return p ? Object.assign(p, { at }) : null;
+}
+const rlHears = (e, r) => P && !P.ghost && !e.gone && Math.hypot(P.x - e.x, P.y - e.y) < r && (e.sect || 0) === (P.sect || 0);
+function rlBardTick(e, h, dt) {
+  if (e.gone || e.npcDead || e.downed || e.hp <= 0) return; const b = e.rl.bard, p = rlBardPos(b, h); if (!p) return;
+  const dx = p.x - e.x, dy = p.y - e.y, d = Math.hypot(dx, dy);
+  if (d > 1e-3) { if (p.at.phase === 'road' && d < 6) updateFacing(e, dx, dy); else if (p.dx !== undefined && p.at.phase === 'road') updateFacing(e, p.dx, p.dy); e.x = p.x; e.y = p.y; }
+  e.speed = p.at.phase === 'road' && d < 6 ? d / Math.max(dt, 1e-6) : 0; e.rl.phase = p.at.phase; e.rl.venue = p.at.venue; e.town = RL.townOfVenue(p.at.phase === 'road' ? p.at.next : p.at.venue);
+  const k = Math.floor(GT / RL.BARD_EVERY);
+  if (k !== e.rl.said && rlHears(e, 16)) { e.rl.said = k; say(e, RL.bardLine(b, p.at, GT, rlTownName), 4.5); RLG.stats.songs++; }
+}
+function rlCrierTick(e, h) {
+  if (e.gone || e.npcDead || e.downed || e.hp <= 0) return; const k = Math.floor(GT / RL.CRY.every);
+  if (k === e.rl.said || !rlHears(e, RL.CRY.hear)) return; e.rl.said = k;
+  say(e, RL.crierLine(e.rl.crier, rlTownName, WS.clock.hourAt(GT), h, GT, RLG.news), 5.5); RLG.stats.calls++;
+}
+/* ---------- the news ---------- */
+function rlNews(n) { n.t = rlAbsH(); if (!RL.newsOk(n)) return; RL.addNews(RLG.news, n); RLG.stats.news++; }
+function rlNearTown(x, y) { let best = null, bd = 1e9; for (const s of SHRINES) if (RL_TOWNS.includes(s.id)) { const d = Math.hypot(x - s.x, y - s.y); if (d < bd) { bd = d; best = s.id; } } return best; }
+/* the news comes off the world's event bus (src/world.js): a new bus (a new game or a load) is listened to afresh */
+function rlListen() {
+  if (!WS || RLG.bus === WS.bus) return; for (const u of RLG.unsub) try { u(); } catch (e) { } RLG.unsub = []; RLG.bus = WS.bus; const on = (k, f) => RLG.unsub.push(WS.bus.on(k, ev => { try { f(ev); } catch (err) { console.error(err); } }));
+  on('CampCleared', ev => { const c = ECOS.camps.get(ev.camp); rlNews({ k: 'camp', camp: c && c.name ? c.name : 'A brigands\' camp' }); });
+  on('ActorKilled', ev => { const d = ev.species && MON[ev.species]; if (!d || !d.boss) return; const L = levelOf(Math.floor(ev.x), Math.floor(ev.y)); rlNews({ k: 'boss', boss: d.n, place: L && L.name ? L.name.replace(/,? level \d+$/i, '').replace(/ \d+$/, '') : '' }); });
+  on('CombatStarted', ev => { if (ev.detail && ev.detail.why === 'ambush') rlNews({ k: 'raid', road: 'Mynoc road' }); });
+  /* a murder report: the actor is the victim who reports it (src/law.js) */
+  on('MurderReported', ev => { const e = ev.actor && WS.reg.get(ev.actor); rlNews({ k: 'murder', victim: e && e === P ? P.name : e && e.name ? String(e.name).split(',')[0] : '', near: rlNearTown(ev.x || 0, ev.y || 0) }); });
+  /* an expedition home from its dungeon (src/expeditions.js expEnd 'back from …') */
+  on('ExpeditionEnded', ev => { const d = ev.detail || {}; if (!/^back from /.test(d.why || '')) return; const e = ev.actor && WS.reg.get(ev.actor);
+    rlNews({ k: 'expedition', party: e && e.name ? String(e.name).split(',')[0] + ' and company' : 'A band of adventurers', place: d.why.slice(10) }); });
+}
+
+/* ---------- encounters ---------- */
+function rlEncSpot(x, y, ang, r) {
+  for (let k = 0; k < 12; k++) { const a = ang + (k % 2 ? 1 : -1) * Math.ceil(k / 2) * .45, rr = r[0] + (r[1] - r[0]) * ((k * 7) % 5) / 4, px = x + Math.cos(a) * rr, py = y + Math.sin(a) * rr;
+    const tx = Math.floor(px), ty = Math.floor(py); if (tx < 1 || ty < 1 || tx >= W - 1 || ty >= H - 1 || levelAt(tx, ty) || protAt(tx, ty) || VOID[ty * W + tx]) continue;
+    if (canStand({ kind: 'npc' }, px, py)) return { x: px, y: py }; }
+  return null;
+}
+function rlNearestTown(x, y) { let best = null, bd = 1e9; for (const s of (typeof wildsTowns === 'function' ? wildsTowns() : SHRINES)) { const d = Math.hypot(x - s.x, y - s.y); if (d < bd) { bd = d; best = s; } } return best; }
+function rlEncStart(r, cx, cy) {
+  const isPeople = !!r.people, at = rlEncSpot(P.x, P.y, r.ang, isPeople ? RL.ENC.peopleR : RL.ENC.beastR); if (!at) return null;
+  const town = rlNearestTown(at.x, at.y), E = { kind: r.kind, seed: r.seed, cell: [cx, cy], t0: GT, members: [], town: town ? town.id : null, shout: false };
+  if (isPeople) {
+    r.people.names.forEach((nm, i) => {
+      const p = rlSpotNear(at.x + (i % 2 ? 1.2 : -1.2) * Math.ceil(i / 2), at.y + .9 * i, 3) || at;
+      const e = addEnt({ kind: 'npc', role: r.people.role, name: nm + ', ' + r.people.tag, x: p.x, y: p.y, sect: 0, home: { x: p.x, y: p.y } });
+      e.rl = { enc: E, tag: r.people.tag, said: -1, i }; e.town = E.town; E.members.push(e); RLG.stats.people++;
+    });
+    /* pilgrims and the pedlar head for the nearest town's shrine (pilgrims) or market; the lost traveller waits to be found */
+    if (town) { const G = lifeTownGeo(town.id); E.goal = r.kind === 'pilgrims' ? { x: town.x + .5, y: town.y + 2.5 } : { x: G.market.x, y: G.market.y }; }
+    E.walk = r.kind !== 'lost';
+  } else {
+    for (const [type, n] of r.beasts) { const d = MON[type]; if (!d) continue;
+      for (let i = 0; i < n; i++) { const p = rlEncSpot(at.x, at.y, i * 1.3, [0, 2.6]) || at;
+        const m = addEnt({ kind: 'mon', type, name: d.n, x: p.x, y: p.y, hp: d.hp, max: d.hp, state: 'idle', home: { x: at.x, y: at.y }, sect: 0, ward: 0 });
+        m.rlEnc = E; E.members.push(m); RLG.stats.beasts++; } }
+    const what = RL.encNews(r, Object.fromEntries(Object.keys(MON).map(k => [k, String(MON[k].n || k).toLowerCase()])));
+    if (what) rlNews({ k: 'enc', what, near: rlNearTown(at.x, at.y) });
+  }
+  if (!E.members.length) return null;
+  RLG.enc.push(E); RLG.stats.encounters++; return E;
+}
+function rlEncRoll() {
+  if (!P || P.ghost || P.hp <= 0 || !RLG.grid) return; const tx = Math.floor(P.x), ty = Math.floor(P.y); if (levelAt(tx, ty) || protAt(tx, ty)) return;
+  const [cx, cy] = RL.cellOf(P.x, P.y), code = RL.codeAt(RLG.grid, cx, cy); if (!code) return;
+  const slot = Math.floor(GT / RL.ENC.slot), key = cx + ',' + cy; if (RLG.rolled.get(key) === slot) return; RLG.rolled.set(key, slot); RLG.stats.rolls++;
+  if (RLG.rolled.size > 400) for (const [k, s] of RLG.rolled) if (s < slot) RLG.rolled.delete(k);
+  if (RLG.enc.length >= 3) return;
+  const r = RL.encRoll(code, cx, cy, slot); if (r) rlEncStart(r, cx, cy);
+}
+const rlSeen = e => P && Math.hypot(P.x - e.x, P.y - e.y) < 30;
+function rlEncTick(E, dt) {
+  const alive = E.members.filter(e => !e.gone && !e.dead && !e.npcDead && e.hp > 0); E.members = alive;
+  const over = GT - E.t0 > RL.ENC.life, far = alive.every(e => !P || Math.hypot(P.x - e.x, P.y - e.y) > 90);
+  if (!alive.length || ((over || far) && !alive.some(rlSeen) && !alive.some(e => e.target === P || e.state === 'stalk' || e.state === 'tele'))) {
+    for (const e of alive) rmEnt(e); RLG.stats.gone++; return false;
+  }
+  const lead = alive[0];
+  if (E.kind === 'bandits' && !E.shout && P && Math.hypot(P.x - lead.x, P.y - lead.y) < 12) { E.shout = true; say(lead, RL.pickOf(RL.BANDIT_LINES, E.seed), 3); }
+  for (const e of alive) {
+    if (e.kind !== 'npc' || e.downed) continue;
+    const near = P && !P.ghost && Math.hypot(P.x - e.x, P.y - e.y);
+    if (E.kind === 'lost' && !E.walk && near < 6) { E.walk = true; if (E.town) { const G = lifeTownGeo(E.town); E.goal = { x: G.market.x, y: G.market.y }; } }
+    const k = Math.floor(GT / RL.ENC.every) + e.rl.i * 3;
+    if (near < RL.ENC.hear && k !== e.rl.said && (e.rl.i === 0 || k % 2)) { e.rl.said = k; const n = RLG.news[RLG.news.length - 1];
+      say(e, RL.personLine(e.rl.tag, Math.floor(GT / RL.ENC.every), E.seed + e.rl.i, { town: rlTownName(E.town), rumour: n ? RL.newsLine(n, rlTownName).replace(/^Hear ye! /, '') : 'Wolves are thick this year, they say.' }), 4); }
+    if (E.walk && E.goal && !(e.hitT && GT - e.hitT < 6)) {
+      const s = SF.WALK * .45 * MOVE_SCALE * dt, q = RL.stepToward((x, y) => canStand(e, x, y), e.x, e.y, E.goal.x + (e.rl.i % 2 ? .9 : -.9) * e.rl.i, E.goal.y + .7 * e.rl.i, s);
+      if (q) { updateFacing(e, q[0] - e.x, q[1] - e.y); e.speed = Math.hypot(q[0] - e.x, q[1] - e.y) / Math.max(dt, 1e-6); e.x = q[0]; e.y = q[1]; } else e.speed = 0;
+    } else e.speed = 0;
+  }
+  return true;
+}
+/* one step of the whole: the roads' searches, the bards and criers, once a second the encounter roll and the news */
+function rlTick(dt) {
+  if (!RLG.on || !WS) return;
+  rlJobsTick(); const h = rlAbsH();
+  for (const e of RLG.bards) rlBardTick(e, h, dt);
+  for (const e of RLG.criers) rlCrierTick(e, h);
+  RLG.enc = RLG.enc.filter(E => rlEncTick(E, dt));
+  if (NPCD.dead.some(e => e.rl && e.rl.enc)) NPCD.dead = NPCD.dead.filter(e => !(e.rl && e.rl.enc));   // the road's passers-by do not come back
+  if (GT >= RLG.thinkAt) { RLG.thinkAt = GT + 1; rlListen(); rlEncRoll(); }
+}
+/* talking to one of them (game.js talk) */
+function rlTalk(n) {
+  if (!n.rl || P.ghost) return false;
+  if (n.rl.bard) { const p = rlBardPos(n.rl.bard, rlAbsH()); say(n, p && p.at.phase === 'road' ? `On my way to ${rlTownName(RL.townOfVenue(p.at.next))}. Find me there and I'll sing you something.` : RL.bardLine(n.rl.bard, p ? p.at : { phase: 'play', venue: n.rl.bard.stops[0][0] }, GT + RL.BARD_EVERY, rlTownName), 5); return true; }
+  if (n.rl.crier) { const N = RLG.news[RLG.news.length - 1]; say(n, N ? RL.newsLine(N, rlTownName) : 'No news today, friend. All quiet in ' + rlTownName(n.rl.crier) + '.', 5); return true; }
+  if (n.rl.enc) { const E = n.rl.enc, N = RLG.news[RLG.news.length - 1]; if (E.kind === 'lost' && !E.walk) E.walk = true;
+    say(n, RL.personLine(n.rl.tag, Math.floor(GT / 3), E.seed + 'talk', { town: rlTownName(E.town), rumour: N ? RL.newsLine(N, rlTownName).replace(/^Hear ye! /, '') : 'Wolves are thick this year, they say.' }), 4.5); return true; }
+  return false;
+}
+function rlDev() { return { bards: RLG.bards.map(e => ({ name: e.name, x: rl2(e.x), y: rl2(e.y), phase: e.rl.phase, venue: e.rl.venue })), criers: RLG.criers.length, roads: Object.keys(RLG.roads).length, jobs: RLG.jobs.length, enc: RLG.enc.map(E => ({ kind: E.kind, n: E.members.length, age: Math.round(GT - E.t0) })), news: RLG.news.slice(-5), stats: RLG.stats }; }
 /* ================= SIMULATION TIERS (Living World phase 6, v0.34; master spec §25) =================
    Replaces the phase 3 stopgap (idle creatures beyond 80 m thought at a quarter rate) with the spec's three tiers. The pure
    rules are in src/world.js (SIM.tierOf, SIM.tierRadii, SIM.tierDue); this file decides each actor's tier every step, just
@@ -15637,7 +16074,7 @@ function openCorpse(c) {
   if (!lootGuard(c, 2)) return;
   const tok = P.opening = GT + .35; at(.35, () => { if (P.opening !== tok) return; P.opening = 0; if (lootGuard(c, 3, true)) { P.lootOpen = c; openPanel('loot'); sndAt('loot.rummage', c); } });
 }
-function talk(n) { if (lawRefuses(n)) return; if (!P.ghost && n.name) questEvent({ type: 'talk', npc: n.name });   /* Stage 5: a starter errand can send you to speak to someone */ if (advTalk(n)) return; if (n.dev) return say(n, n.nav && n.nav.state === 'moving' ? 'On my way to ' + (n.nav.goal.name || 'somewhere') + '.' : 'Just passing through.'); if (!P.ghost && teachesHere(n)) { P.talkTo = n; return openPanel('trainer'); } if (lifeTalk(n)) return; if (annTalk(n)) return; if (n.role === 'assay' || n.role === 'qsmith') { if (P.ghost) return; P.talkTo = n; return openPanel('guild'); } if (n.role === 'quaywarden') { if (P.ghost) return resurrect(); P.talkTo = n; return openPanel('quest'); } if (n.role === 'healer' || n.role === 'guard') { if (P.ghost) return resurrect(); say(n, n.role === 'guard' ? 'Keep the peace inside the Quay.' : 'Rest easy. Bind at the shrine if you travel.'); return; } P.talkTo = n; openPanel(n.role === 'banker' || n.role === 'campbank' ? 'bank' : n.role === 'trainer' ? 'trainer' : 'shop'); }
+function talk(n) { if (lawRefuses(n)) return; if (!P.ghost && n.name) questEvent({ type: 'talk', npc: n.name });   /* Stage 5: a starter errand can send you to speak to someone */ if (advTalk(n)) return; if (rlTalk(n)) return; if (n.dev) return say(n, n.nav && n.nav.state === 'moving' ? 'On my way to ' + (n.nav.goal.name || 'somewhere') + '.' : 'Just passing through.'); if (!P.ghost && teachesHere(n)) { P.talkTo = n; return openPanel('trainer'); } if (lifeTalk(n)) return; if (annTalk(n)) return; if (n.role === 'assay' || n.role === 'qsmith') { if (P.ghost) return; P.talkTo = n; return openPanel('guild'); } if (n.role === 'quaywarden') { if (P.ghost) return resurrect(); P.talkTo = n; return openPanel('quest'); } if (n.role === 'healer' || n.role === 'guard') { if (P.ghost) return resurrect(); say(n, n.role === 'guard' ? 'Keep the peace inside the Quay.' : 'Rest easy. Bind at the shrine if you travel.'); return; } P.talkTo = n; openPanel(n.role === 'banker' || n.role === 'campbank' ? 'bank' : n.role === 'trainer' ? 'trainer' : 'shop'); }
 
 /* ---------- world population ---------- */
 function populate() {
@@ -15654,6 +16091,7 @@ function populate() {
   lifePopulate(npc); advPopulate(npc);   // advPopulate: the NPC adventurers (v0.36, src/adventurers.js)   // Living World phase 4: homes, workplaces, routines, residents, guard patrols, the travelling merchant (src/townlife.js)
   if (!ecoRestore()) for (let i = 0; i < 12; i++) { for (const s of SPAWNS) s.next = 0; spawnTick(true); }   // a save with its creatures brings them back (phase 6); otherwise the world fills fresh
   storeyLodgers(npc);   // the King's Rest's guests, who sleep upstairs (src/storeys.js); last, so no older actor's id moves
+  rlPopulate(npc);   // Living World part 2: the town criers and travelling bards (src/roadlife.js), after every older actor
 }
 const SHOPS = { provisioner: ['hatchet', 'pickaxe', 'knife', 'rod', 'tongs', 'sewkit', 'cloth', 'vial', 'bandage', 'lanternoil', 'cookedmeat', 'shirt', 'trousers', 'shoes', 'cloak', 'lute', 'lockpick', 'repairkit'], smith: ['dagger', 'kryss', 'spear', 'sword', 'battleaxe', 'glaive', 'mace', 'waraxe', 'hammer', 'ironbar', 'ringmail_tunic', 'ringmail_sleeves', 'ringmail_gloves', 'ringmail_leggings', 'chain_coif', 'chain_tunic', 'chain_leggings', 'plate_gorget', 'plate_chest', 'plate_arms', 'plate_gauntlets', 'plate_leggings', 'bascinet', 'open_helm', 'closed_helm', 'plate_helm', 'buckler', 'metal_shield', 'kite_shield'], workshop: ['shortbow', 'crossbow', 'heavycrossbow', 'arrow', 'bolt', 'pine', 'buckler', 'wooden_shield', 'strap', 'trapkit', 'repairkit'], apothecary: ['reedash', 'shelldust', 'marshroot', 'lanternoil', 'blacksalt', 'vial', 'draught', 'antidote', 'manatonic', 'stamtonic', 'cinder'], outlaw: ['bandage', 'draught', 'arrow', 'cookedmeat', 'cloth', 'vial', 'reedash', 'marshroot', 'knife', 'dagger', 'lockpick', 'venom', 'trapkit'] };
 /* Weapon System V1.1: the 33 new weapons are sold where their trade is (smith: metal, workshop: wood and ammo weapons, provisioner: kitchen blades) */
@@ -15689,7 +16127,7 @@ function update(dt) {
     if (!inCombat() && !P.poison) P.hp = Math.min(SF.maxHp(P), P.hp + (P.fed > GT ? 1 : .1) * dt);
     if (P.poison && GT >= P.poison.next) { P.poison.next = GT + SF.POISON_GAP; damagePlayer(SF.POISON[P.poison.tier], null, 'poison'); if (P.poison && --P.poison.ticks <= 0) P.poison = null; }
   }
-  procTick(); lawTick(); advWorldTick(); npcdTick(); ambTick(); navTick(); ecoTick(); const aiT0 = DEV.on ? performance.now() : 0;
+  procTick(); lawTick(); advWorldTick(); npcdTick(); ambTick(); rlTick(dt); navTick(); ecoTick(); const aiT0 = DEV.on ? performance.now() : 0;
   for (const e of ents.slice()) {                                    // every actor is driven by its controller; corpses are objects that decay
     if (e.gone || e === P) continue;
     if (e._paceLeft > 0 && monPaceSkip(e, dt)) continue;   // a creature off screen on its slower pace (MON_PACE)
@@ -19107,6 +19545,7 @@ function spawnMon(type, dx = 3, dy = 0) { const d = MON[type]; if (!d) return nu
 /* __SF is a development and test hook (the browser suites drive the game through it). It is not a security boundary: anything
    here is reachable from the console in an offline single-player game, and a multiplayer server must not trust the client. */
 window.__SF = { trainerHint, paintPlayerDoll, WILDS, h3ClothTint, MON_PACE, EXP, LEVELS, MKT, REC, expDev, expEnd, expLoad, expPrey, expRegister, expRegisterBell, expSave, expStart, expTick, mktBuy, mktDefs, mktDeliver, mktDev, mktKeepers, mktLeft, mktLoad, mktPriceOf, mktSave, mktSell, mktSellPrice, mktShop, mktTick, mktTownPrices, patGatherAdv, patSettleAdv, recDev, recHealers, recRegen, recSeek, recTick, bsLoad, drawBestiary, bsVariantOf, BALIAS, BSR, BSM, BMOB, B2, B2_REF, B2_LOG, B2_SITES, MSI, SKD, ARMORED, SPECIES_CLASS, CHAT, chatOpen, chatClose, chatSay, chatHear, NPM, npRel, NPL, MYNOC_PLAN, AB_PLAN, AB, abZone, abAudience, abCourtOpen, abObjective, questObjective, abMineAt, missFx, monCalm, ecoSortieEnd, PATROL, patPlan, patRoute, patGround, patEncTick, patGather, patSettle, patDev, patRoads, AMB, ambTick, ambStart, ambSpot, ambRoad, ambCamp, ambEscort, ambOnDepart, ambSave, ambLoad, ambDev, escortThink, REMAINS, remainsSave, remainsLoad, traderUnload, get DP() { return DP; }, get DPR() { return DPR; }, get ZOOM() { return ZOOM; }, BB_BUDGET, LB, SAVE, saveData, get saveLocked() { return saveLocked; }, NPCD, CRIM, npcDies, npcdReturn, npcdTick, npcdLooted, npcdById, npcdSave, npcdLoad, crimPreyFor, crimBodyFor, lawOutlawSeen, advGeo, ADV, npcUp, advTick, advThink, advDamaged, advDies, advResurrect, advCast, advSave, advLoad, advInspect, advDev, advPickGround, advTalk, advLooted, advById, advChoice: advSpellChoice, get LAW() { return LAW; }, LAWF, LAW_WITNESS, lawAggress, lawCallOut, lawCrime, lawWitness, lawDowned, lawReport, lawRefuses, lawGuardTarget, lawRegion, notoOf, notoColor, lawSave, lawLoad, toggleArm, attackTick, FRAME_ERR, SHRINES, los, NPCF, NPC_FIGHT, NPC_DOWN_TIME, npcArm, damageNpc, npcEngage, npcCombatant, npcUp, npcSave, ecoTargetable, readSave, validateSave, get WS() { return WS; }, dist, closePanel, lifeSave, LIFE, LIFE_SCHED, lifeTick, lifeResume, lifeInspect, lifeTownGeo, lifeTalk, talk, ECO, ECOS, ECO_FACTIONS, factionOf, ecoThink, ecoInspect, ecoRegionCounts, ecoSave, ecoEnemy, ecoSeesPlayer, spawnTick, ecoTick, rmEnt, ecoP, ecoActivity, ecoSenseOf, ecoSenseCtx, get CRE() { return CRE; }, sndAt, beastSprite, FRONT, annWarp, annUnwarp, ANN_RIGID, get ANN_BOUNDS() { return ANN_BOUNDS; }, STAIRS, KBUILD, insideBuild, NAV, navTo, navStep, navStatic, navRequest, navTick, navGraph, navPlaces, devTraveller, lightNow, hourOfDay, STEPPER, simStep, get ALPHA() { return ALPHA; }, DEV, setDoor, SIM, simAdopt, archetypeOf, damageActor, aidOf, CONTROL, inspect: e => SIM.inspect(e, e ? Object.assign({ tick: e === P || !!CONTROL[e.ctrl] }, e === P ? { hp: [Math.round(P.hp), SF.maxHp(P)] } : null) : null), LOG, spawnMon, ANN, annTravel, annGateTo, get miniImg() { return miniImg; }, canStand, drawMap, openScreen, closeScreen, get SCREEN() { return SCREEN; }, get PANEL_K() { return PANEL; }, GW: W, GH: H, BESTIARY, bestiaryPose, get BSI() { return BSI; }, aiMon, setRng: f => { R = f || Math.random; procSeed(f ? 0x9e3779b9 : (Date.now() ^ 0x5bd1e995)); }, RES, gq, GQD, gqStep, gqReady, gqHere, tutTick, TUT_SPOT, TUT_PRACTICE, questEvent, startCraft, startSurvey, finishStroke, migrateSave, save, get CUI() { return CUI; }, isQuayNode, QUAY_ROCKS, QUAY_TREES, guildObjective, moveBy, BUILD, LM, protAt, zoneAt, BLK, levelAt, get Q() { return Q(); }, get P() { return P; }, ents, update, render, tapWorld, interact, useSlot, castSlot, toggleArm, ACT, MON, SF, get GT() { return GT; }, get CAM() { return CAM; }, startGather, nodeAt, CHESTS, TRAPS, openPanel, get PANEL() { return PANEL; }, get AIM() { return AIM; }, releaseHeld, tAt, T, finishGather, nodeStock, SHRINES, STATIONS, damagePlayer, DOORS, useDoor, surfaceStep, damageMon, killMon, addEnt, openCorpse, JOY, firstAid, firstAidOther, finishFirstAid, swingAt, strikeOne, applyBlow, fighter, allyOf, allyDies, damageAlly, allyCommand, anatomyCheck, weaponChanged, findTool, makeAlly, FX, EFX, tSet, refreshHud, SPAWNS, screenOf: e => ({ x: (SX(e.x, e.y) - CAM.x) / CAM.f, y: (SY(e.x, e.y) - CAM.y) / CAM.f }), get W() { return wDef(); }, procSeed, toggleWar, setWar, warOf, armOn, warDefend, stanceClip, playerClip, HERO3D: typeof HERO3D !== 'undefined' ? HERO3D : null, H3, gaitOf, gaitFrame, h3Outfit, h3Pieces, h3Whole, h3Stack, h3Body, h3Weapon, h3Clip, drawPlayer3D, TD, PIECES, MAPROT, MV, mapPt, drawNpc3D, finishCraft, interactExtra, monStrike, pctText, petTick, stairFollowers, worldTick, skipGT: d => { GT += d; } };
+Object.assign(window.__SF, { RL, RLG, rlDev, rlTick, rlGrid, rlPlan, rlNews, rlBardPos, rlEncStart, rlTownName });   // Living World part 2 (src/roadlife.js)
 Object.assign(window.__SF, { SHOPS, MYP, ABL, mypSellRate, mypRepair, mypPopulate });
 Object.assign(window.__SF, { ACT, dropPile, lootGuard, ghostBody, playerDies, resurrect, finishSkin, skin, rmEnt, addEnt });   // loot/carve guards (v0.106), for the browser suites   // Mynoc's people (src/mynoc-people.js)
 Object.assign(window.__SF, { CEMETERIES, CEM_LOG, CEM_SPAWNS, CEM_LOOT, CEM_LICH_DELAY, cemAt, cemLoot, cemZoneAt, killMon, ecoNight, ENV_SPR }); Object.defineProperty(window.__SF, 'CEMK', { get: () => CEMK });   // town cemeteries (src/cemeteries.js)   // Mynoc's people (src/mynoc-people.js)
