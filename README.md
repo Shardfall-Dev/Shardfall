@@ -194,7 +194,7 @@ Players online can now band together the old-school way (`docs/server/SOCIAL.md`
 - Members see each other's health in the Party window and as green dots on the minimap.
 - **Let my party loot my body**: switched on, your party may take from your body without becoming criminals. Otherwise the law treats members like anyone else.
 - No party chat: speech stays overhead. A party is not saved: leaving the world leaves it.
-- Server: `party` client message, `server/src/world/party.ts`; tests `tests/server/unit/party.test.ts` and a gateway test in `tests/server/realtime.test.ts`.
+- Server: `party` client message, `server/src/world/party.ts`; tests `tests/server/unit/party.test.ts` and a gateway test in `tests/server/trade.test.ts`.
 
 ## v0.242 — Online: the adventurers learn, mend their kit, walk back as ghosts and move between towns (MP-04-04e, part 2)
 

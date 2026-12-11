@@ -54,7 +54,7 @@ nobody to party with.
   chip on members); an invitation opens the **Party** window with Accept / Decline; your own target frame has **Party** while
   you are in one. The window lists members (★ the leader, health, distance or *far away*), the loot switch and Leave party.
 - **Tests.** `tests/server/unit/party.test.ts` (rules, protocol, status, ignore, leaving the world, loot rights),
-  `tests/server/realtime.test.ts` "party: …" (over the real gateway).
+  `tests/server/trade.test.ts` "party: …" (over the real gateway).
 
 ## Still open
 

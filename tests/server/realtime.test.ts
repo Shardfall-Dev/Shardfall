@@ -100,25 +100,6 @@ test('ignore: the ignored speaker is not heard by the one ignoring, others still
   for (const x of [A2, B, C]) x.w.close();
 });
 
-test('party: an invitation over the socket, accepted; both hear the party and each other\'s health; leaving ends it', async () => {
-  const a = await player('Lead'), b = await player('Follow');
-  const A = await join(a), B = await join(b);
-  const place = (id: string, x: number, y: number) => { srv.app.world.actors.get(id)!.s.x = x; srv.app.world.actors.get(id)!.s.y = y; };
-  place(a.ch.id, 100, 100); place(b.ch.id, 102, 100);
-  assert.equal(A.welcome.p.authoritative.party, true);
-  await sleep(300);   // both in each other's view
-  const bn = srv.app.world.actors.get(b.ch.id)!.nid, an = srv.app.world.actors.get(a.ch.id)!.nid;
-  A.w.send('party', { op: 'invite', nid: bn });
-  const inv = await B.w.wait(m => m.type === 'combat' && m.p.k === 'pinvite'); assert.equal(inv.p.from, an);
-  B.w.send('party', { op: 'accept' });
-  for (const X of [A, B]) { const v = await X.w.wait(m => m.type === 'combat' && m.p.k === 'party' && m.p.members.length === 2); assert.equal(v.p.leader, a.ch.id); }
-  const st = await A.w.wait(m => m.type === 'combat' && m.p.k === 'pstat' && m.p.m.length === 1, 5000); assert.equal(st.p.m[0][0], bn);
-  const r = B.w.send('party', { op: 'invite', nid: an }); assert.equal((await B.w.wait(m => m.type === 'combat' && m.p.k === 'refused' && m.id === r)).p.what, 'party');
-  B.w.send('party', { op: 'leave' });
-  await A.w.wait(m => m.type === 'combat' && m.p.k === 'party' && m.p.members.length === 0 && /disbanded/.test(m.p.msg || ''));
-  for (const x of [A, B]) x.w.close();
-});
-
 test('protocol mismatch, binary frames, oversize frames and floods are handled', async () => {
   const a = await player('Noisy');
   const { w } = await WsClient.open(srv, a.c); w!.send('', {}, JSON.stringify({ v: 99, type: 'ping', p: {} }));
