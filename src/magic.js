@@ -33,6 +33,7 @@ function castSlot(id, opt) {
   if (P.held && P.held.sp.id === id) return releaseSelected();
   if (P.prep) return log('You are already preparing a spell.');
   if (GT < (P.spellReadyAt || 0)) return log('Your hands are still recovering.');
+  if (opt && opt.charge) return chargeCast(sp, opt.charge);   // UOR-1b: Rune Recall on a rune tome's charge
   const M = mval(); let scroll = !!(opt && opt.scroll);
   if (!sp.legacy) {
     if (!scroll && !knownSpells().has(id)) { if (!SF.count(P.pack, 'spellbook')) return log('You need your spellbook to cast ' + sp.n + '.', '#ffb070'); return log(sp.n + ' is not in your spellbook' + (SF.count(P.pack, sp.scroll) ? ' — read the scroll from your pack, or learn it.' : '.'), '#ffb070'); }
@@ -51,6 +52,24 @@ function castSlot(id, opt) {
   if (delay) log('You stow your weapon.');
   say(P, sp.chant); FX.push({ k: 'msign', e: P, id: sp.id, t0: GT, dur: delay + sp.prep + .2 });   // preparing is quiet; magic.prepare plays when it holds
 }
+/* UOR-1b: Rune Recall on one of a rune tome's charges (MG.TOME): no scroll, reagents, mana or Magery; Recall's own preparation,
+   which moving or a blow breaks at no cost; the charge is spent only when the recall goes (prepTick) */
+function chargeCast(sp, c) {
+  if (sp.id !== MG.TOME.RECALL) return log('A tome charge works Rune Recall only.', '#ffb070');
+  const t = P.pack.items.find(i => i.uid === +c.u && i.id === 'rune_tome'), why = MG.chargeRefusal(P.pack, t, +c.e); if (why) return log(why, '#ffb070');
+  if (P.held) { log('You let ' + P.held.sp.n + ' go.'); P.held = null; AIM = null; closeMagicPanel(); }
+  const delay = stowWeapon(); P.meditating = null;
+  P.prep = { sp, t0: GT + delay, t1: GT + delay + sp.prep, x0: P.x, y0: P.y, scroll: true, escrow: { mana: 0, items: [] }, rid: ++CASTID, charge: { u: +c.u, e: +c.e } };
+  if (delay) log('You stow your weapon.');
+  say(P, sp.chant); FX.push({ k: 'msign', e: P, id: sp.id, t0: GT, dur: delay + sp.prep + .2 });
+}
+function chargeEnds(pr) {
+  const t = P.pack.items.find(i => i.uid === pr.charge.u && i.id === 'rune_tome'), why = MG.chargeRefusal(P.pack, t, pr.charge.e);
+  if (why) { log(why, '#ffb070'); P.spellReadyAt = GT + MG.RECOVERY; return; }
+  P.held = { sp: pr.sp, t0: GT, until: GT + MG.HOLD, scroll: true, rid: pr.rid };
+  if (releaseHeld({ rune: true }, { rune: t.uid, entry: pr.charge.e })) { t.charges = MG.tomeCharges(t) - 1; P.pack.ver++; save(); }
+  else { P.held = null; AIM = null; P.spellReadyAt = GT + MG.RECOVERY; closeMagicPanel(); }   // refused (blocked, overweight…): the charge is kept
+}
 function interruptPrep(msg) {
   if (!P.prep) return; const pr = P.prep, c = MG.interruptCost(pr.sp.mp); P.prep = null;
   for (const r of pr.escrow.items) give(r, 1);                                   // reagents (or scroll) come back
@@ -60,6 +79,7 @@ function interruptPrep(msg) {
 function prepTick() {
   if (P.prep && GT >= P.prep.t1) {
     const pr = P.prep, sp = pr.sp; P.prep = null; const M = mval();
+    if (pr.charge) return chargeEnds(pr);   // UOR-1b: a tome charge never fizzles and teaches nothing
     const ch = sp.legacy ? SF.spellSuccess(M, sp.min) : MG.chance(sp, M, pr.scroll);
     const ok = R() < ch; skillUse('magery', ch, ok, null, sp.legacy ? [sp.min - 20, sp.min + 30] : SF.SK.magCircleWindow(pr.scroll ? Math.max(1, sp.circle - 2) : sp.circle));   // circle window: a circle stops teaching 20 points above its centre
     if (!ok) { log((pr.scroll ? 'The scroll crumbles and the spell fizzles.' : 'The spell fizzles.'), '#a8a8a8'); P.spellReadyAt = GT + MG.RECOVERY; snd('magic.fizzle', { key: 'P' }); FX.push({ k: 'puff', x: P.x, y: P.y, t0: GT, dur: .6 }); return; }
@@ -341,6 +361,7 @@ function fieldTick() {
 
 /* ---------- runes: Mark, Recall, Gate ---------- */
 const runes = () => P.pack.items.filter(it => it.id === 'rune');
+const tomes = () => P.pack.items.filter(it => it.id === 'rune_tome');   // UOR-1b
 function travelCheck(dest) {
   if (P.ghost) return 'Ghosts cannot travel this way.'; if (overweight()) return 'You are carrying too much to travel.'; if (P.rooted > GT) return 'You are rooted in place.';
   if (P.mg && P.mg.travelLock > GT) return `You are locked in combat (${Math.ceil(P.mg.travelLock - GT)} s).`;
@@ -372,17 +393,19 @@ function moveWithFollowers(dest, land) {
   P.armed = false; P.sel = null; FX.push({ k: 'ring', x: P.x, y: P.y, c: '#ffe08a', t0: GT, dur: .8 });
 }
 function runeSpell(sp, uid, M, x) {
-  const it = P.pack.items.find(i => i.uid === +uid && i.id === 'rune'); if (!it) { log('Choose one of your runes.', '#ffb070'); return false; }
+  const it = P.pack.items.find(i => i.uid === +uid && (i.id === 'rune' || i.id === 'rune_tome')); if (!it) { log('Choose one of your runes.', '#ffb070'); return false; }
   if (sp.effect === 'travel_preparation') {
+    if (it.id !== 'rune') { log('Mark a rune, then put it into your tome.', '#ffb070'); return false; }   // UOR-1b
     if (levelAt(Math.floor(P.x), Math.floor(P.y)) || [T.SD, T.SU].includes(tAt(Math.floor(P.x), Math.floor(P.y)))) { log('This place will not hold a mark.', '#ffb070'); return false; }
     if (it.mark && !x.confirm) { PANEL_MARK = { uid: it.uid }; openPanel('mmark'); return false; }
     it.mark = { x: P.x, y: P.y, name: ZONE_NAME[zoneAt(Math.floor(P.x), Math.floor(P.y))] || 'the open marsh' }; P.pack.ver++; log('The rune now holds ' + it.mark.name + '.', '#ffe08a'); return true; }
-  if (!it.mark) { log('That rune is blank. Mark it first.', '#ffb070'); return false; }
-  const why = travelCheck(it.mark); if (why) { log(why, '#ffb070'); return false; }
-  if (sp.id === 'magery.32') { moveWithFollowers(it.mark); log('The rune pulls you to ' + it.mark.name + '.', '#ffe08a'); return true; }
-  GATES.push({ id: 'g' + P.held.rid, a: { x: P.x, y: P.y }, b: { x: it.mark.x, y: it.mark.y }, until: GT + MG.GATE_LIFE }); log('A gate opens to ' + it.mark.name + ' for 30 s. Step in and confirm to travel.', '#ffe08a'); return true;
+  const mk = MG.travelMark(it, x.entry === undefined ? undefined : +x.entry);   // UOR-1b: a rune's mark, or a tome's entry
+  if (!mk) { log(it.id === 'rune_tome' ? 'Choose one of the runes in the tome.' : 'That rune is blank. Mark it first.', '#ffb070'); return false; }
+  const why = travelCheck(mk); if (why) { log(why, '#ffb070'); return false; }
+  if (sp.id === 'magery.32') { moveWithFollowers(mk); log('The rune pulls you to ' + mk.name + '.', '#ffe08a'); return true; }
+  GATES.push({ id: 'g' + P.held.rid, a: { x: P.x, y: P.y }, b: { x: mk.x, y: mk.y }, until: GT + MG.GATE_LIFE }); log('A gate opens to ' + mk.name + ' for 30 s. Step in and confirm to travel.', '#ffe08a'); return true;
 }
-let PANEL_MARK = null, GATE_PROMPT = null;
+let PANEL_MARK = null, GATE_PROMPT = null, PANEL_TOME = null;
 function gateTick() {
   for (let i = GATES.length - 1; i >= 0; i--) if (GATES[i].until <= GT) GATES.splice(i, 1);
   if (P.ghost) return; let inMouth = null;
@@ -545,16 +568,34 @@ function runePanel() {
   let h = `<p class="note">${esc(sp.n)}: choose a rune (${Math.max(0, P.held.until - GT).toFixed(1)} s left).</p>`;
   if (!L.length) h += '<p class="warn">You carry no runes. Buy blank runes from the apothecary.</p>';
   for (const it of L) h += `<div class="row"><span class="nm">Rune · ${it.mark ? esc(it.mark.name) : '<span class="note">blank</span>'}</span>${btn('mrune', sp.effect === 'travel_preparation' ? (it.mark ? 'Overwrite' : 'Mark') : 'Use', { u: it.uid }, 'ac')}</div>`;
+  for (const t of tomes()) {   // UOR-1b: the places in each rune tome
+    const E = MG.tomeRunes(t); h += `<div class="sec">Rune tome · ${E.length} / ${MG.TOME.RUNES}</div>`;
+    if (sp.effect === 'travel_preparation') { h += '<p class="note">A tome is not marked: mark a rune, then put it into the tome.</p>'; continue; }
+    if (!E.length) h += '<p class="note">Empty.</p>';
+    E.forEach((e, i) => { h += `<div class="row"><span class="nm">${esc(e.name)}</span>${btn('mrune', 'Use', { u: t.uid, e: i }, 'ac')}</div>`; });
+  }
   return ['Runes', h];
 }
 function markPanel() { const it = PANEL_MARK && P.pack.items.find(i => i.uid === PANEL_MARK.uid); if (!it || !P.held) return null; const nm = ZONE_NAME[zoneAt(Math.floor(P.x), Math.floor(P.y))] || 'the open marsh';
   return ['Overwrite mark?', `<p>This rune holds <b>${esc(it.mark.name)}</b>. Replace it with <b>${esc(nm)}</b>?</p>${btn('mmarkok', 'Overwrite', { u: it.uid }, 'ac')} ${btn('close', 'Keep the old mark')}`]; }
 function formPanel() { if (!P.held) return null; return ['Borrowed Form', '<p class="note">Choose a shape. Your gear, stats and footprint stay your own.</p>' + MG.FORMS.map(f => btn('mform', cap1(MON[f].n), { f }, 'ac')).join(' ')]; }
+/* UOR-1b: a rune tome's own window (Open on the tome) */
+function tomePanel() {
+  const t = P.pack.items.find(i => i.uid === PANEL_TOME && i.id === 'rune_tome'); if (!t) return null;
+  const E = MG.tomeRunes(t), c = MG.tomeCharges(t), marked = runes().filter(r => r.mark).length, sc = SF.count(P.pack, MG.SPELL[MG.TOME.RECALL].scroll), u = t.uid;
+  let h = `<p class="note">${E.length} / ${MG.TOME.RUNES} runes · ${c} / ${MG.TOME.CHARGES} charges. Cast Rune Recall or Rune Gate and choose a place from the tome, or spend a charge: Recall with no reagents, mana or Magery.</p>`;
+  if (marked) h += btn('mtomeadd', `Put in marked runes (${marked})`, { u }, 'ac') + ' ';
+  if (sc && c < MG.TOME.CHARGES) h += btn('mtomecharge', `Bind Recall scrolls (${sc})`, { u });
+  if (!E.length) h += '<p class="note">The tome is empty. Mark a rune with Mark Rune, then put it in.</p>';
+  E.forEach((e, i) => { h += `<div class="row"><span class="nm">${esc(e.name)}</span>${c ? btn('mtomego', 'Recall (charge)', { u, e: i }, 'ac') : ''}${btn('mtomeout', 'Take out', { u, e: i })}</div>`; });
+  return ['Rune tome', h];
+}
 function gatePanel() { if (!GATE_PROMPT) return null; return ['Rune Gate', `<p>Step through to the other side?</p>${btn('mgate', 'Step through', {}, 'ac')} ${btn('close', 'Stay')}`]; }
 function magicItemActions(it) {
   const d = SF.ITEMS[it.id]; let a = '';
   if (d.spell) { a += btn('mread', 'Read', { s: d.spell }); if (SF.count(P.pack, 'spellbook') && !knownSpells().has(d.spell)) a += btn('mlearn', 'Learn', { s: d.spell }); }
   if (it.id === 'spellbook') a += btn('open', 'Open', { p: 'spells' });
+  if (it.id === 'rune_tome') a += btn('mtome', 'Open', { u: it.uid });   // UOR-1b
   return a;
 }
 
@@ -571,19 +612,26 @@ function mageryBoot(saved) {
   // saved while buffed (optional strBuffed, SF-QA-030): statuses are not saved, so the buff ends here and the same Strength rule applies
   const sb = saved && saved.char && saved.char.strBuffed; delete P.strBuffed; if (sb > P.str) P.str = sb;
   recomputeStats();
-  if (!SHOPS.apothecary.includes('black_pearl')) { SHOPS.apothecary.push(...Object.keys(MG.REAGENTS), 'spellbook', 'rune', ...MG.SPELLS.filter(s => s.circle <= 3).map(s => s.scroll)); SHOPS.outlaw.push('nightshade', 'black_pearl', ...MG.SPELLS.filter(s => s.circle === 4 || s.circle === 5).map(s => s.scroll)); }
+  if (!SHOPS.apothecary.includes('black_pearl')) { SHOPS.apothecary.push(...Object.keys(MG.REAGENTS), 'spellbook', 'rune', 'rune_tome', ...MG.SPELLS.filter(s => s.circle <= 3).map(s => s.scroll)); SHOPS.outlaw.push('nightshade', 'black_pearl', ...MG.SPELLS.filter(s => s.circle === 4 || s.circle === 5).map(s => s.scroll)); }
   const L = (k, o) => { if (MON[k] && !MON[k].loot.__mg) Object.assign(MON[k].loot, o, { __mg: 0 }); };
   L('spider', { spider_silk: [1, 3] }); L('wisp', { sulfurous_ash: [1, 3] }); L('smuggler', { black_pearl: [0, 2], nightshade: [0, 2] }); L('boar', { mandrake_root: [0, 1] }); L('captain', { black_pearl: [2, 4], blood_moss: [1, 3] }); L('bellkeeper', { [MG.SPELLS[50].scroll]: [1, 1] });
   mageryUi();
 }
 /* the spellbook panels, their actions and the Cancel button (offline at boot; online from owEnter, MP-05-06) */
 function mageryUi() {
-  Object.assign(PANELS, { spells: spellbookPanel, mrunes: runePanel, mmark: markPanel, mform: formPanel, mgate: gatePanel });
+  Object.assign(PANELS, { spells: spellbookPanel, mrunes: runePanel, mmark: markPanel, mform: formPanel, mgate: gatePanel, mtome: tomePanel });
   Object.assign(ACT, {
     mtab: d => { PTAB = d.c; MDET = null; renderPanel(true); }, mdet: d => { MDET = MDET === d.s ? null : d.s; renderPanel(); },
     mcast: d => { closePanel(); castSlot(d.s); }, mread: d => { closePanel(); castSlot(d.s, { scroll: true }); },
     mlearn: d => { const r = MG.learn(P.pack, MG.SPELL[d.s].scroll); log(r.ok ? `${r.spell.n} is written into your spellbook.` : cap1(r.reason) + '.', r.ok ? '#7ee08a' : '#ffb070'); renderPanel(); save(); },
-    mrune: d => { if (P.held) releaseHeld({ rune: true }, { rune: d.u }); }, mmarkok: d => { closePanel(); if (P.held) releaseHeld({ rune: true }, { rune: d.u, confirm: true }); },
+    mrune: d => { if (P.held) releaseHeld({ rune: true }, d.e === undefined ? { rune: d.u } : { rune: d.u, entry: +d.e }); },
+    /* UOR-1b: the rune tome (online these reach the server: src/online.js owTomeAct) */
+    mtome: d => { PANEL_TOME = +d.u; openPanel('mtome'); },
+    mtomeadd: d => { const t = P.pack.items.find(i => i.uid === +d.u); let n = 0; for (const r of runes().filter(r => r.mark)) { const x = MG.tomeAdd(P.pack, t, r); if (!x.ok) { if (!n) log(x.reason, '#ffb070'); break; } n++; }
+      if (n) { log(`${n} rune${n === 1 ? '' : 's'} put into the tome.`, '#ffe08a'); snd('ui.page'); save(); } renderPanel(); },
+    mtomeout: d => { const t = P.pack.items.find(i => i.uid === +d.u), r = MG.tomeTake(P.pack, t, +d.e, cap()); log(r.ok ? `You take the rune for ${r.name} out of the tome.` : r.reason, r.ok ? '#ffe08a' : '#ffb070'); if (r.ok) save(); renderPanel(); },
+    mtomecharge: d => { const t = P.pack.items.find(i => i.uid === +d.u), r = MG.tomeCharge(P.pack, t); log(r.ok ? `${r.n} scroll${r.n === 1 ? '' : 's'} bound into the tome (${MG.tomeCharges(t)} charges).` : r.reason, r.ok ? '#ffe08a' : '#ffb070'); if (r.ok) save(); renderPanel(); },
+    mtomego: d => { closePanel(); castSlot(MG.TOME.RECALL, { charge: { u: d.u, e: d.e } }); }, mmarkok: d => { closePanel(); if (P.held) releaseHeld({ rune: true }, { rune: d.u, confirm: true }); },
     mform: d => { if (P.held) releaseHeld(P, { form: d.f }); }, mgate: stepGate, mcancel: cancelCast });
   bindMagicInput();
 }
