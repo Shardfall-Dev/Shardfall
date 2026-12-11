@@ -77,6 +77,10 @@ Asked whether to build the PvP law (murder counts, red names, guards in towns, a
 - Full loot of bodies. Guards in towns fight criminals and murderers and answer "Guards!"; townsfolk and shops refuse murderers. A character lingering after logout is attackable under the same rules.
 - Offline and online follow one core, `shared/law.js`. Details and the choices made: `docs/design/PVP_LAW.md`.
 
+## Two factions, one red (owner, 2026-12-11)
+On the faction plan, Asmax answered, word for word: "Everything else ok factions we do two like used to minax red etc".
+- The plan's other recommended answers stand (guild wars, mounts, ships: `docs/design/UOR_AUDIT_AND_PLAN.md` §6).
+- The faction war has two sides, one of them a red, dark side, in the spirit of the old faction war, under Shardfall's own names (working names: the Crown's Oath and the Scarlet Pact), never the old faction names.
 ## Player housing (owner, 2026-12-11)
 Asked where houses may stand, how many per account and how they decay, Asmax answered that Claude should take the recommended answers, then, on a 7-day decay draft, word for word: "Yeah we need housing but 7 days is not good. Need maitenance fee and longer time like to collapse".
 - Houses stand on open wild land anywhere that passes the placement rules, never in towns' guarded ground, the starter grounds, pockets or the old starter island. One house per account.

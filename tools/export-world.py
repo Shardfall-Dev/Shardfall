@@ -21,6 +21,8 @@
 # Since MP-08h-01 (player housing) also where a house may stand: server/data/housing.bin.gz (one reason byte per tile, shared/housing.js
 # H.R; 0: open to a house; src/online.js onHousingSource) and its hash and counts in resources.json housing.
 # Since MP-04-04e part 2 also the adventurers' towns (townsfolk.json advTowns: hubs, newcomers' homes, ways to the hubs, the roads between them).
+# Since MP-04-04e part 3 also the Ashfen outlaws among the adventurers (crim) and the dungeon expeditions (townsfolk.json expeditions:
+# the Sunken Bell's levels, stairs and power, the way to it from each adventurers' town).
 # Checks every time: the world is identical on two separate loads (determinism) and shared/collision.js canStand answers
 # exactly like the game's canStand on 300 000 random points, around every collider and around every tree / rock / reed.
 # Needs Python Playwright and Google Chrome (CHROME=path to override).
@@ -81,12 +83,15 @@ EXPORT_JS = """async () => {
     w.doors.forEach((d, i) => C.setDoor(w, i, false)); for (const r of Object.values(trader.roads).concat(trader.raid ? [trader.raid.path] : [])) for (let i = 1; i < r.length; i++) { const n = Math.ceil(Math.hypot(r[i][0] - r[i - 1][0], r[i][1] - r[i - 1][1]) * 6); for (let k = 0; k <= n; k++) if (!C.canStand(w, r[i - 1][0] + (r[i][0] - r[i - 1][0]) * k / n, r[i - 1][1] + (r[i][1] - r[i - 1][1]) * k / n)) { fbad++; break; } } w.doors.forEach((d, i) => C.setDoor(w, i, true)); }
   const adventurers = s.adventurers(); let abad = 0; w.doors.forEach((d, i) => C.setDoor(w, i, false));   // MP-04-04d: homes and every way out, sampled with every door shut
   for (const a of adventurers) { if (!C.canStand(w, a.home[0], a.home[1])) abad++; for (const g of a.grounds) { const r = g.path; for (let i = 1; i < r.length; i++) { const n = Math.ceil(Math.hypot(r[i][0] - r[i - 1][0], r[i][1] - r[i - 1][1]) * 6); for (let k = 0; k <= n; k++) if (!C.canStand(w, r[i - 1][0] + (r[i][0] - r[i - 1][0]) * k / n, r[i - 1][1] + (r[i][1] - r[i - 1][1]) * k / n)) { abad++; break; } } } }
+  const expeditions = s.expeditions ? s.expeditions() : null;   // MP-04-04e part 3: the way from each town to the Sunken Bell, and the Bell's stairs, sampled with every door shut
+  if (expeditions) for (const D of expeditions.dungeons) { for (const r of Object.values(D.ways)) for (let i = 1; i < r.length; i++) { const n = Math.max(1, Math.ceil(Math.hypot(r[i][0] - r[i - 1][0], r[i][1] - r[i - 1][1]) * 6)); for (let k = 0; k <= n; k++) if (!C.canStand(w, r[i - 1][0] + (r[i][0] - r[i - 1][0]) * k / n, r[i - 1][1] + (r[i][1] - r[i - 1][1]) * k / n)) { abad++; break; } }
+    for (const L of D.levels) for (const p of [L.entry, L.upTo].concat(L.downTo ? [L.downTo] : [])) if (!C.canStand(w, p[0], p[1])) abad++; }
   const advTowns = s.advTowns();   // MP-04-04e part 2: newcomers' homes, the ways to the hubs and the roads between them, sampled with every door shut
   if (advTowns) { for (const t in advTowns.guests) for (const p of advTowns.guests[t]) if (!C.canStand(w, p[0], p[1])) abad++;
     for (const r of Object.values(advTowns.toHub).concat(Object.values(advTowns.roads), Object.keys(advTowns.guests).flatMap(t => advTowns.guests[t].map(p => [advTowns.hubs[t], p])))) for (let i = 1; i < r.length; i++) { const n = Math.max(1, Math.ceil(Math.hypot(r[i][0] - r[i - 1][0], r[i][1] - r[i - 1][1]) * 6)); for (let k = 0; k <= n; k++) if (!C.canStand(w, r[i - 1][0] + (r[i][0] - r[i - 1][0]) * k / n, r[i - 1][1] + (r[i][1] - r[i - 1][1]) * k / n)) { abad++; break; } } }
   w.doors.forEach((d, i) => C.setDoor(w, i, true));
   let b64 = ''; for (let i = 0; i < bin.length; i += 0x8000) b64 += String.fromCharCode.apply(null, bin.subarray(i, i + 0x8000));
-  return { W: s.W, H: s.H, rects: s.rects.length, doors: w.doors.length, hash: C.hash(w), compared: n, diff, ex, spawns, shrines: s.shrines, bin: btoa(b64), species: pop.species, spawners: pop.spawners, camps: pop.camps, sightBlock: pop.sightBlock, ground: pop.ground.mask, mcompared: mn, mdiff, mex, economy, resources, folk, shelters, folkLines, seats, storeys, trader, adventurers, advTowns, abad, fbad, wbad, wex };
+  return { W: s.W, H: s.H, rects: s.rects.length, doors: w.doors.length, hash: C.hash(w), compared: n, diff, ex, spawns, shrines: s.shrines, bin: btoa(b64), species: pop.species, spawners: pop.spawners, camps: pop.camps, sightBlock: pop.sightBlock, ground: pop.ground.mask, mcompared: mn, mdiff, mex, economy, resources, folk, shelters, folkLines, seats, storeys, trader, adventurers, advTowns, expeditions, abad, fbad, wbad, wex };
 }"""
 
 async def load(browser, url):
@@ -163,7 +168,7 @@ async def main():
     qd = rv['quests']
     if not qd['quests'] or not qd['mine'] or not qd['anvils'] or len(qd['practice']) != 2 or any(not any(s['key'] == f"tut:{p['key']}" for s in a['spawners']) for p in qd['practice']): raise SystemExit(f"FAIL the Abeerdoom tutorial quests, the King's Mine face, its anvils or the practice drills are missing (MP-05-10)")
     print(f"ok   {len(qd['quests'])} optional quests ({', '.join(q['id'] for q in qd['quests'])}), {len(qd['anvils'])} Abeerdoom anvils, {len(qd['practice'])} practice drills (MP-05-10), {len((qd.get('quay') or {}).get('faces') or [])} marked Quay faces (MP-05-10b)")
-    if a['folk'] != c['folk'] or a['shelters'] != c['shelters'] or a['folkLines'] != c['folkLines'] or a['seats'] != c['seats'] or a['storeys'] != c['storeys'] or a['trader'] != c['trader'] or a['adventurers'] != c['adventurers'] or a['advTowns'] != c['advTowns']: raise SystemExit('FAIL the townsfolk differ between two loads: not deterministic')
+    if a['folk'] != c['folk'] or a['shelters'] != c['shelters'] or a['folkLines'] != c['folkLines'] or a['seats'] != c['seats'] or a['storeys'] != c['storeys'] or a['trader'] != c['trader'] or a['adventurers'] != c['adventurers'] or a['advTowns'] != c['advTowns'] or a['expeditions'] != c['expeditions']: raise SystemExit('FAIL the townsfolk differ between two loads: not deterministic')
     if any(not a['shelters'].get(t) for t in {f['town'] for f in a['folk']}) or not a['folkLines'].get('shelter'): raise SystemExit('FAIL a town of the townsfolk has no shelter, or the shelter line is missing (MP-04-02b)')
     if len(a['seats']) < 20: raise SystemExit(f"FAIL the inns' chairs are missing ({len(a['seats'])}) (MP-04-02c)")
     up = [p for f in a['folk'] for b in f['blocks'] for p in b[3] if 2100 <= p[0] <= 2600 and 12 <= p[1] <= 120]
@@ -172,7 +177,7 @@ async def main():
     if not any(f.get('prof') == 'apprentice' and len((f.get('steps') or {}).get('fetch') or []) == 2 for f in a['folk']) or not a['folkLines'].get('mustercall'): raise SystemExit('FAIL Mynoc\'s forge apprentice has no fetch round, or the muster call is missing (MP-04-02f)')
     if a['fbad']: raise SystemExit(f"FAIL {a['fbad']} townsfolk spots are not standable on the server's collision (MP-04-02)")
     if len(a['folk']) < 40 or len({f['id'] for f in a['folk']}) != len(a['folk']): raise SystemExit(f"FAIL the townsfolk are missing or their ids repeat ({len(a['folk'])})")
-    folk = { 'format': 1, 'build': re.sub(r'^Shardfall_v|\.html$', '', name), 'world': a['hash'], 'people': a['folk'], 'shelters': a['shelters'], 'lines': a['folkLines'], 'seats': a['seats'], 'storeys': a['storeys'], 'trader': a['trader'], 'adventurers': a['adventurers'], 'advTowns': a['advTowns'], 'note': 'Generated by tools/export-world.py from the game build. Do not edit by hand.' }
+    folk = { 'format': 1, 'build': re.sub(r'^Shardfall_v|\.html$', '', name), 'world': a['hash'], 'people': a['folk'], 'shelters': a['shelters'], 'lines': a['folkLines'], 'seats': a['seats'], 'storeys': a['storeys'], 'trader': a['trader'], 'adventurers': a['adventurers'], 'advTowns': a['advTowns'], 'expeditions': a['expeditions'], 'note': 'Generated by tools/export-world.py from the game build. Do not edit by hand.' }
     tr = a['trader']
     if not tr or set(tr['roads']) != {f"{x}>{tr['route'][(i + 1) % len(tr['route'])]}" for i, x in enumerate(tr['route'])} or not tr['shop'] or not tr['escort']: raise SystemExit('FAIL the travelling merchant, his escort, his goods or a leg of his cart road is missing (MP-04-01b)')
     rd = tr.get('raid')
@@ -181,8 +186,13 @@ async def main():
     print(f"ok   the travelling merchant {tr['name']} with {tr['escort']['name']}: {', '.join(f'{k} {sum(((r[i][0] - r[i - 1][0]) ** 2 + (r[i][1] - r[i - 1][1]) ** 2) ** .5 for i in range(1, len(r))):.0f} m' for k, r in tr['roads'].items())} (MP-04-01b)")
     av = a['adventurers']
     if a['abad'] or len(av) < 6 or len({x['id'] for x in av}) != len(av) or any(not x['grounds'] for x in av): raise SystemExit(f"FAIL the wandering adventurers are missing, one has no hunting ground with a way to it, or {a['abad']} of their homes and ways are not walkable with every door shut (MP-04-04d)")
-    at = a['advTowns']; atowns = sorted({x['town'] for x in av})
-    if not at or sorted(at['hubs']) != atowns or any(x['id'] not in at['toHub'] for x in av) or any(not at['guests'].get(t) for t in atowns) or 'mynoc>vespar' not in at['roads']: raise SystemExit('FAIL the adventurers\' towns: a hub, a way to a hub, newcomers\' homes or the road between Mynoc and Vespar is missing (MP-04-04e part 2; Moonglen, an island, has none)')
+    lawful = [x for x in av if not x.get('crim')]; outl = [x for x in av if x.get('crim')]
+    at = a['advTowns']; atowns = sorted({x['town'] for x in lawful})
+    if len(outl) != 2 or any(x['town'] != 'camp' for x in outl): raise SystemExit('FAIL the Ashfen outlaws (Vesk and Mott) are missing or do not live at the camp (MP-04-04e part 3)')
+    ex = a['expeditions']
+    if not ex or not ex['dungeons'] or any(len(D['levels']) < 1 or not D['ways'] for D in ex['dungeons']) or not all(t in ex['dungeons'][0]['ways'] for t in ('mynoc', 'vespar')): raise SystemExit('FAIL the dungeon expeditions: the Sunken Bell\'s levels, its stairs or the way to it from Mynoc and Vespar is missing (MP-04-04e part 3)')
+    print(f"ok   dungeon expeditions: {', '.join(D['n'] + ' (' + str(len(D['levels'])) + ' levels; ' + ', '.join(f'{k} {sum(((r[i][0] - r[i - 1][0]) ** 2 + (r[i][1] - r[i - 1][1]) ** 2) ** .5 for i in range(1, len(r))):.0f} m' for k, r in sorted(D['ways'].items())) + ')' for D in ex['dungeons'])} (MP-04-04e part 3)")
+    if not at or sorted(at['hubs']) != atowns or any(x['id'] not in at['toHub'] for x in lawful) or any(not at['guests'].get(t) for t in atowns) or 'mynoc>vespar' not in at['roads']: raise SystemExit('FAIL the adventurers\' towns: a hub, a way to a hub, newcomers\' homes or the road between Mynoc and Vespar is missing (MP-04-04e part 2; Moonglen, an island, has none)')
     print(f"ok   roads between the adventurers' towns: {', '.join(f'{k} {sum(((r[i][0] - r[i - 1][0]) ** 2 + (r[i][1] - r[i - 1][1]) ** 2) ** .5 for i in range(1, len(r))):.0f} m' for k, r in sorted(at['roads'].items()))} (MP-04-04e part 2)")
     print(f"ok   {len(av)} wandering adventurers ({', '.join(x['name'].split(',')[0] + ' ' + str(len(x['grounds'])) for x in av)} hunting grounds) (MP-04-04d)")
     print(f"ok   {len(folk['people'])} townsfolk with a daily routine in {len({f['town'] for f in folk['people']})} towns (MP-04-02), {sum(len(v) for v in folk['shelters'].values())} shelters, {len(folk['lines'])} kinds of line (MP-04-02b), {len(folk['seats'])} inn chairs (MP-04-02c), {len(up)} beds upstairs on {len(a['storeys'])} upper floors (MP-04-02e)")

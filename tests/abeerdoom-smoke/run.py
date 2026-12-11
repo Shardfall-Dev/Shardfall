@@ -535,6 +535,27 @@ with sync_playwright() as p:
   check(r['jp'] == 'shop' and r['html'] and r['learned'][0] > 0 and r['learned'][1] == r['learned'][0], f"the joiner's Lessons tab teaches Lumberjacking at a gold per tenth ({r['learned']})", r)
   check(r['fp'] == 'trainer' and r['fhtml'] and r['hid'] > 0, f"the dock fixer's panel lists the three thief skills and teaches Hiding ({r['hid']} tenths)", r)
   check('Edwin' in r['hint'] and ('Carpentry' in r['hint']), f"a new carpenter's trainer line names the joiner ({r['hint']})", r)
+  # 10c. Stage 4 starter lessons: the bank, a purchase and a sale, a bandage, a paid lesson, each counted once and paid once
+  r = run(pg, """P.pack.items.length = 0; S.SF.addItem(P.pack, S.SF.newItem('gold', 300)); const near = n => { const e = npcNamed(n); tp(e.x, e.y + 1.5); talkTo(n); return e; }, gold = () => SF.count(P.pack, 'gold') + SF.count(P.bank, 'gold');
+    near('Aldous'); out.bankBlock = document.body.innerHTML.includes('A Safe Place for Gold'); const g0 = SF.count(P.pack, 'gold'); S.ACT.gqacc({ q: 'BK1' }); out.bk1 = [S.gq('BK1').s, SF.count(P.pack, 'gold') - g0];
+    S.ACT.depgold(); const b = P.bank.items.find(i => i.id === 'gold'); S.ACT.wd({ u: b.uid }); out.bk1p = S.gq('BK1').p.slice(); S.ACT.gqclaim({ q: 'BK1' }); out.bk1d = [S.gq('BK1').s, gold()];
+    near('Hal Brightwater'); S.ACT.gqacc({ q: 'FP1' }); S.ACT.buy({ id: 'bandage', n: 1 }); const it = P.pack.items.find(i => i.id === 'bandage'); out.fp1a = S.gq('FP1').p.slice(); S.ACT.sell({ u: it.uid }); out.fp1b = S.gq('FP1').p.slice(); S.ACT.gqclaim({ q: 'FP1' }); out.fp1d = S.gq('FP1').s;
+    near('Brother Cael'); const b0 = SF.count(P.pack, 'bandage'); S.ACT.gqacc({ q: 'BD1' }); out.bd1g = SF.count(P.pack, 'bandage') - b0; S.questEvent({ type: 'bandage', kind: 'cure' }); out.bd1c = S.gq('BD1').p.slice(); S.questEvent({ type: 'bandage', kind: 'heal' }); S.questEvent({ type: 'bandage', kind: 'heal' }); S.ACT.gqclaim({ q: 'BD1' }); out.bd1d = S.gq('BD1').s;
+    near('Sister Ilse'); S.ACT.gqacc({ q: 'LS1' }); S.ACT.train({ k: 'healing' }); out.ls1p = S.gq('LS1').p.slice(); S.ACT.gqclaim({ q: 'LS1' }); out.ls1d = S.gq('LS1').s; S.ACT.gqclaim({ q: 'LS1' }); out.again = gold();""")
+  check(r['bankBlock'] and r['bk1'] == ['active', 20] and r['bk1p'] == [1, 1] and r['bk1d'][0] == 'done', 'A Safe Place for Gold: the West Bank offers it, twenty gold to start, deposit then withdraw, claimed', r)
+  check(r['fp1a'] == [1] and r['fp1b'] == [1, 1] and r['fp1d'] == 'done', 'A Fair Price: one purchase then one sale at Hal counts, then it is claimed', r)
+  check(r['bd1g'] == 3 and r['bd1c'] == [] and r['bd1d'] == 'done', 'Binding Wounds: three bandages, a cure does not count, two treatments do', r)
+  check(r['ls1p'] == [1] and r['ls1d'] == 'done', 'A Lesson Paid For: a lesson bought from a teacher counts and pays once', r)
+  # 10d. Stage 5 starter lessons, batch 2: a spell, a tamed hare, war then peace, a word with Brother Cael
+  r = run(pg, """P.pack.items.length = 0; P.war = false; const near = n => { const e = npcNamed(n); tp(e.x, e.y + 1.5); talkTo(n); return e; };
+    near('Magister Vell'); P.skills.magery.v = Math.max(P.skills.magery.v, 30); S.ACT.gqacc({ q: 'MG1' }); out.mg1g = SF.count(P.pack, 'garlic'); S.questEvent({ type: 'tame', mon: 'hare' }); out.mg1c = S.gq('MG1').p.slice(); S.questEvent({ type: 'cast', spell: 'magery.04' }); S.ACT.gqclaim({ q: 'MG1' }); out.mg1d = S.gq('MG1').s;
+    near('Rolf Tanager'); S.ACT.gqacc({ q: 'TM1' }); S.questEvent({ type: 'tame', mon: 'bear' }); out.tm1c = S.gq('TM1').p.slice(); S.questEvent({ type: 'tame', mon: 'hare' }); S.ACT.gqclaim({ q: 'TM1' }); out.tm1d = S.gq('TM1').s;
+    near('Sergeant-at-arms Roderic'); S.ACT.gqacc({ q: 'WM1' }); S.ACT.gqacc({ q: 'LW1' }); S.ACT.war(); out.wm1a = S.gq('WM1').p.slice(); S.ACT.war(); out.wm1b = S.gq('WM1').p.slice(); S.ACT.gqclaim({ q: 'WM1' }); out.wm1d = S.gq('WM1').s;
+    out.lw1a = S.gq('LW1').p.slice(); near('Brother Cael'); out.lw1b = S.gq('LW1').p.slice(); near('Sergeant-at-arms Roderic'); S.ACT.gqclaim({ q: 'LW1' }); out.lw1d = S.gq('LW1').s;""")
+  check(r['mg1g'] >= 1 and r['mg1c'] == [] and r['mg1d'] == 'done', 'A First Spell: reagents on Accept, only a cast counts', r)
+  check(r['tm1c'] == [] and r['tm1d'] == 'done', 'A Gentle Hand: only a tamed hare or rat counts', r)
+  check(r['wm1a'] == [1] and r['wm1b'] == [1, 1] and r['wm1d'] == 'done', 'Stand and Stand Down: war then peace counts and pays', r)
+  check(r['lw1a'] == [] and r['lw1b'] == [1] and r['lw1d'] == 'done', 'The King\'s Peace: speaking to Brother Cael counts and Hale pays', r)
   # 11. drawing cost: Exchange Square against Mynoc's Charter Square (same viewport)
   r = pg.evaluate("""() => { const S = __SF, t = (x, y) => { S.P.x = x; S.P.y = y; S.update(.05); for (let i = 0; i < 5; i++) S.render(); /* best of five bursts: a shared CI runner stalls now and then, and the fastest burst is the real draw cost */ let best = 1e9; for (let k = 0; k < 5; k++) { const t0 = performance.now(); for (let i = 0; i < 20; i++) S.render(); best = Math.min(best, (performance.now() - t0) / 20); } return best; };
     const [mx, my] = S.annWarp(546.5, 306.5); return { square: t(414.5, 1047.5), castle: t(340.5, 990.5), docks: t(400.5, 1116.5), mynoc: t(mx, my) }; }""")

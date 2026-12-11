@@ -13,6 +13,8 @@
    and the sum of moves per holder is what that holder has (auditSupply checks both against the database).
    Sources: opening (the gold that existed before the journal), starter, loot, shop_sell (paid from the shop's purse: owner
    decision D-03, server/src/world/purses.ts), quest (an optional quest's purse, once per character, MP-05-10), begging (a townsperson's purse, MP-05-08d), reconcile (+). Sinks: shop_buy, training, decay, purge, quarantine (MP-02-05), plunder (raiders of Brigand's Rest carry goods off the ground: back as loot where one falls, MP-04-01c), scavenge (an adventurer loots its own kill: back as loot on its body, MP-04-04e), housing (a house deed from an architect, MP-08h-02), reconcile (−).
+   UOR-1a: a bank note written at a bank is note_write (a sink: its gold leaves the supply into the note) and cashed note_cash (a
+   source of the same amount); auditSupply reports the notes written, cashed and held, so no note ever makes gold.
    MP-09-02: a Game Master's compensation is gm_grant (a source) or gm_revoke (a sink), its row naming the GM and the reason.
    Command identity: a value command's retry key (a request id of 16-64 characters) is kept on its row; after a restart the
    gateway reads a character's recent keys back (recentRequests) so a retry is answered, never applied twice.
@@ -24,7 +26,7 @@ import { assertOwner, type Fence } from './store';
 
 export const GROUND = 'ground';
 export const LEDGER = { requestMin: 16, requestMax: 64, maxItems: 200, recentMs: 10 * 60_000 };
-export type Category = 'opening' | 'starter' | 'loot' | 'shop_sell' | 'quest' | 'reconcile' | 'shop_buy' | 'training' | 'decay' | 'purge' | 'quarantine' | 'gm_grant' | 'gm_revoke' | 'plunder' | 'begging' | 'scavenge' | 'housing';   // housing: a house deed bought from an architect (MP-08h-02; later the weekly upkeep and rekeying, docs/design/HOUSING.md H-5)   // scavenge: an NPC adventurer takes its kill's gold off the ground (MP-04-04e, adventurers.ts); plunder: raiders carry goods off the ground (MP-04-01c, raids.ts); gm_*: a Game Master's compensation (MP-09-02, gm/commands.ts); quest: an optional quest's purse (MP-05-10)
+export type Category = 'opening' | 'starter' | 'loot' | 'shop_sell' | 'quest' | 'reconcile' | 'shop_buy' | 'training' | 'decay' | 'purge' | 'quarantine' | 'gm_grant' | 'gm_revoke' | 'plunder' | 'begging' | 'scavenge' | 'note_write' | 'note_cash' | 'housing';   // housing: a house deed bought from an architect (MP-08h-02; later the weekly upkeep and rekeying, docs/design/HOUSING.md H-5)   // note_*: a bank note written (its gold leaves the supply) and cashed (it comes back), UOR-1a   // scavenge: an NPC adventurer takes its kill's gold off the ground (MP-04-04e, adventurers.ts); plunder: raiders carry goods off the ground (MP-04-01c, raids.ts); gm_*: a Game Master's compensation (MP-09-02, gm/commands.ts); quest: an optional quest's purse (MP-05-10)
 export interface ItemMove { sid?: string; def: string; qty: number; from?: string; to?: string }
 export interface Entry {
   tx: string; realm: string; at: number; op: string; actor: string | null; req: string | null;
@@ -162,7 +164,16 @@ export async function auditSupply(db: Db, realmId: string) {
     const sources: Record<string, number> = {}, sinks: Record<string, number> = {};
     for (const r of totals) { const g = Number(r.gold); if (r.up) sources[r.category] = g; else sinks[r.category] = -g; }
     const n = (await c.query('select count(*)::int as n from game.econ_journal where realm_id = $1', [realmId])).rows[0].n;
-    return { realm: realmId, transactions: n, sources, sinks, supply, exists, drift: exists - supply, holdersOff: holders.slice(0, 50), holdersOffCount: holders.length };
+    /* UOR-1a: bank notes. outstanding = written − cashed (the journal's note_write and note_cash); held = the notes that exist on
+       characters and the saved ground. held is never above outstanding; below it is notes that left the world uncashed (a body
+       that decayed with one, a deleted character): their gold simply stays out of the supply. */
+    const written = -(sinks.note_write || 0), cashed = sources.note_cash || 0;
+    const nh = (await c.query(`select coalesce(sum((i.props->>'value')::bigint), 0)::bigint as g from game.items i join game.characters ch on ch.id = i.character_id
+      where ch.realm_id = $1 and i.item_def = 'bank_note'`, [realmId])).rows[0];
+    const ng = (await c.query(`select coalesce(sum((it->3->>'value')::bigint), 0)::bigint as g from game.world_state w, jsonb_array_elements(w.data->'rows') r, jsonb_array_elements(r->'it') it
+      where w.realm_id = $1 and w.key = 'ground' and it->>1 = 'bank_note'`, [realmId])).rows[0];
+    const notes = { written, cashed, outstanding: written - cashed, held: Number(nh ? nh.g : 0) + Number(ng ? ng.g : 0) };
+    return { realm: realmId, transactions: n, sources, sinks, supply, exists, drift: exists - supply, holdersOff: holders.slice(0, 50), holdersOffCount: holders.length, notes };
   });
 }
 

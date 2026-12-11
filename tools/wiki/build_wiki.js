@@ -73,6 +73,7 @@ add('getting-started', 'Getting started', `
 <h2>Playing</h2>
 <p>Open the game and choose <b>Play Offline</b>: your character is saved in this browser. <b>Play Online</b> is an alpha test lobby where connected players can see each other; the world itself is not shared yet (see <a href="coming-soon.html">coming soon</a>). On a phone, use Share → Add to Home Screen for an app icon. Keep the game open in one tab at a time.</p>
 <p>Leaving the world online works the old way: when you leave, sign out or lose your connection, your character stays where it stands for five minutes, and monsters can still attack it. Log out inside an inn (after two minutes out of combat) or by your own secure campfire with a bedroll, and you leave at once. Until it is gone, your other characters cannot enter that realm.</p>
+<p><b>Help</b> (online, on the bottom bar and in Options): page a Game Master when you are stuck, someone is harassing you, or something is broken. Choose what it is about, add a few words and send it; you keep one page at a time and are told when a Game Master has it and when it is closed. To report a player, choose them, press ⋯ and <b>Report</b>: what was said near you in the last few minutes (only lines you saw) goes with the report. Stuck somewhere? <b>Help me to a town</b>: stand still for 30 seconds, out of combat and not a criminal, and you are taken to the nearest town (from a dungeon level, Abeerdoom), once every 6 hours.</p>
 <h2>Making a character</h2>
 <p>The creator has four steps: identity and look, starting profession, stats and skills, and starting town. There are no classes. A profession is only a starting bundle of skills and stats; you can change it freely or build your own.</p>
 <ul>
@@ -84,6 +85,8 @@ add('getting-started', 'Getting started', `
 ${table(['Profession', 'Style', 'Skills', 'STR / DEX / INT', 'Town'], tpl)}
 <h3>Starting towns</h3>
 ${table(['Town', 'About', 'Services'], CR.TOWNS.map(t => [`<b>${esc(t.n)}</b>`, esc(t.d), esc((t.services || []).join(', '))]))}
+<h2>Banks and bank notes</h2>
+<p>Every bank is one account: what you deposit in one town waits for you at all of them, and nothing in the bank is lost when you die. A banker also writes <b>bank notes</b>: a note for ${SF.goldText(SF.NOTE.MIN)} to ${SF.goldText(SF.NOTE.MAX)} gold, taken from your bank. A note weighs next to nothing, can be traded, carried or banked like any item, and any banker cashes it back into the bank of whoever brings it. Like gold, a note in your pack lies on your body if you fall. Merchants do not buy notes.</p>
 <h2>Your first hour</h2>
 <ol>
 <li>Talk to the townsfolk (tap or click them). Trainers will teach basic skills for a little gold, up to ${tenth(SK.TRAIN_CAP)}: you choose how far each lesson goes and see the price before you pay.</li>
@@ -190,7 +193,20 @@ for (let c = 1; c <= 8; c++) {
   mg += `<h2>Circle ${c}</h2><p class="meta">Mana ${MAGERY.CIRCLE_MP[c]} · circle opens at ${MAGERY.CIRCLE_MIN[c]} Magery</p>` + table(['Spell', 'Chant', 'Role', 'Mana', 'Skill', 'Reagents', 'Range', 'Effect'],
     sp.map(s => [`<b>${esc(s.n)}</b>`, esc(s.chant), esc(s.role), s.mp, s.min, esc((s.regs || []).map(r => MAGERY.REAGENTS[r] || r).join(', ')), esc(s.range ? s.range + ' m' : 'self'), esc(s.desc)]));
 }
+mg += `<h2>Runes and rune tomes</h2><p><b>Mark Rune</b> stores the place you stand on in a recall rune; <b>Rune Recall</b> takes you back there, and <b>Rune Gate</b> opens a gate to it for anyone to step through. A <b>rune tome</b> (made by Inscription from ${SF.RECIPES_TOME.inputs.blankscroll} blank scrolls and a Rune Recall and a Rune Gate scroll, or bought from reagent sellers) holds up to ${MAGERY.TOME.RUNES} marked runes: open it and put your marked runes in, or take one out again as a rune. When you cast Rune Recall or Rune Gate, every place in your tomes is offered beside your loose runes. Bind Rune Recall scrolls into the tome as <b>charges</b> (up to ${MAGERY.TOME.CHARGES}): a charge recalls you to any place in the tome with no reagents, no mana and no Magery at all, after the spell's usual preparation; moving or being struck breaks it, and the charge is only spent when you arrive.</p>`;
 add('magery', 'Magery', mg);
+
+/* ---------------- magic items (UOR-7, src/equipment.js SF.MAGIC_LOOT) ---------------- */
+{ const ML = SF.MAGIC_LOOT, N = ML.NAMES, lv = [1, 2, 3, 4, 5], sp = l => l.map(e => esc(MAGERY.SPELL[e[0]].n) + (e[1] > 1 ? ' (level ' + e[1] + '+)' : '')).join(', ');
+  let mi = `<p>Strong creatures, dungeon chests and dug treasure sometimes hold <b>magic items</b>. A found magic item is <b>unidentified</b>: it works, but you do not know what it does until <a href="skills.html#itemidentification">Item Identification</a> names it, and a merchant pays only the plain price for it. Identified magic sells for more, never more than twice the plain price together with the material and quality premium.</p>
+<h2>Weapons</h2>` + table(['Level', 'Damage', 'Accuracy', 'Durability'], lv.map(l => [l, `${esc(N.dmg[l])} (+${SF.MAGIC_DMG[l]})`, `${esc(N.acc[l])} (+${l * 5} skill)`, `${esc(N.dur[l])} (+${Math.round(ML.DUR_STEP * l * 100)} % condition)`])) + `<p>A weapon has damage or accuracy, sometimes accuracy beside damage, sometimes a durability level, and now and then a <b>slayer</b> property: it deals double damage to one family of creatures (half again against a boss of them).</p>` +
+  table(['Slayer', 'Bane of'], ML.SLAY_IDS.map(k => [esc(ML.SLAY[k].n), esc(ML.SLAY[k].foe)])) +
+  `<h2>Armour</h2>` + table(['Level', 'Defense', 'Durability'], lv.map(l => [l, `${esc(N.def[l])} (+${l} armor)`, `${esc(N.dur[l])} (+${Math.round(ML.DUR_STEP * l * 100)} % condition)`])) +
+  `<h2>Wands</h2><p>A wand holds one spell and ${ML.charges(1, () => 0)}–${ML.MAX_CHARGES} charges. Use it from your backpack: the spell takes its usual preparation, then is held and released at a target like any spell, at the wand's own power (no reagents, mana, scroll or Magery, and it never fizzles). The charge is spent when the preparation ends; a broken preparation costs nothing. Wand spells: ${sp(ML.WAND_SPELLS)}.</p>
+<h2>Charged jewellery and clothing</h2><p>A ring, bracelet, necklace, cloak, robe, pair of boots or belt may hold one spell with charges. Wear it and use it: its spell goes off on you at once (Blink Step is aimed). Charm spells: ${sp(ML.CHARM_SPELLS)}.</p>
+<h2>Where magic is found</h2>` + table(['Creature difficulty', 'Tier', 'Chance of an extra magic item', 'Highest level'], [['50+', 1], ['60+', 2], ['70+', 3], ['80+', 4], ['90+', 5], ['95+ or a boss', 6]].map(([d, t]) => [d, t, Math.round(ML.DROP.chance[t] * 100) + ' %', ML.DROP.lvl[t]])) +
+  `<p>Rare drops of strong creatures carry a hidden property one time in three (a boss's always), the best dungeon chests hold magic gear and now and then a wand or charged ring, and every treasure chest level adds to the chance.</p>`;
+  add('magicitems', 'Magic items', mi); }
 
 /* ---------------- weapons ---------------- */
 const wlist = Object.values(SF.WEAPONS).filter(w => w.id !== 'unarmed');

@@ -40,7 +40,7 @@ Column key: **Auth** = account/session/ownership checked; **Range** = reach or l
 | Interest management (grid, enter/leave) | `world.ts:263-279` | PARTIAL | Works at 150 bots; crowd of 200 in one spot fails (021) |
 | Stairs, `LEVELS`, dungeon pockets, two-storey upper floors | — | OFFLINE_ONLY | No stair handling in `server/src` (grep); Sunken Bell spawners/keepers excluded from export |
 | Boats, ferries, packet boat | — | OFFLINE_ONLY | |
-| Doors, locks, keys | Doors: MP-05-01b (shut state per realm, `door` messages) | DOORS ONLINE, locks and keys OFFLINE_ONLY | `World.door`, `shared/collision.js` doors |
+| Doors, locks, keys | Doors: MP-05-01b (shut state per realm, `door` messages) | DOORS ONLINE; lockboxes and keys ONLINE (UOR-1e, [LOCKS.md](LOCKS.md), `shared/locks.js`); locked house doors wait for housing | `World.door`, `shared/collision.js` doors |
 | World clock (day/night) | `creatures` clock, `welcome.clock` | VERIFIED | `creatures.test.ts` |
 | Minimap / world map | client only | VERIFIED (client) | e2e shows world |
 
@@ -93,9 +93,9 @@ Column key: **Auth** = account/session/ownership checked; **Range** = reach or l
 | Gathering | mining, lumberjacking, fishing | ONLINE (vNEXT, MP-05-04): server-resolved strokes, shared nodes, tool wear, skill gain ([GATHERING.md](GATHERING.md)) |
 | Crafting | alchemy, blacksmithy, bowcraft, carpentry, cooking, tailoring, tinkering, cartography, inscription, smelting, repairs | ONLINE (vNEXT, MP-05-05): server-resolved attempts at exported stations, quality and maker's mark, failure losses, tool wear, repairs ([CRAFTING.md](CRAFTING.md)) |
 | Wild | animaltaming (pets follow, stay, attack; saved with the character: MP-05-07, `unit/pets.test.ts`), veterinary, animallore, herding (feeding and loyalty too: MP-05-07b, `unit/pet-care.test.ts`; friendly spells on pets: MP-05-07c, `unit/pet-spells.test.ts`) | VERIFIED (logic) |
-| Wild | camping, tracking | OFFLINE_ONLY |
+| Wild | camping, tracking | Tracking VERIFIED (logic, vNEXT, UOR-1e): look, list and follow a trail on the server ([TRACKING.md](TRACKING.md), `unit/locks-tracking.test.ts`) |
 | Bard | musicianship, peacemaking, provocation, enticement | VERIFIED (logic, vNEXT, MP-05-08c): songs at creatures resolved on the server ([BARD.md](BARD.md), `unit/bard.test.ts`) |
-| Thief | hiding, stealth, snooping, stealing, lockpicking, poisoning, removetrap, detectinghidden | OFFLINE_ONLY, except Poisoning: blades and food online (MP-05-02c); Lockpicking, Detecting Hidden and Remove Trap on the world's chests (MP-05-09b/c); Hiding and Stealth online (MP-05-08a, [STEALTH.md](STEALTH.md)), Detecting Hidden also reveals hidden characters; Snooping and Stealing online on humanoid creatures and other characters (MP-05-08b, [THEFT.md](THEFT.md)) |
+| Thief | hiding, stealth, snooping, stealing, lockpicking, poisoning, removetrap, detectinghidden | OFFLINE_ONLY, except Poisoning: blades and food online (MP-05-02c); Lockpicking, Detecting Hidden and Remove Trap on the world's chests (MP-05-09b/c); lockboxes (lock, unlock with their key, pick) and practice boxes (arm, Remove Trap) in the pack (UOR-1e, [LOCKS.md](LOCKS.md)); Hiding and Stealth online (MP-05-08a, [STEALTH.md](STEALTH.md)), Detecting Hidden also reveals hidden characters; Snooping and Stealing online on humanoid creatures and other characters (MP-05-08b, [THEFT.md](THEFT.md)) |
 | Lore and misc | armslore, itemidentification, tasteidentification, forensicevaluation, begging; active anatomy, evaluatingintelligence and spiritspeak | VERIFIED (logic, vNEXT, MP-05-08d): resolved on the server with the game's lines ([LORE.md](LORE.md), `unit/lore.test.ts`); begging from townsfolk only |
 
 Every skill is stored and survives online (skills JSON on the character); only the rows above marked PARTIAL can change

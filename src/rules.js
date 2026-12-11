@@ -68,7 +68,7 @@ SF.SKILL_DEFS = [
   ['hiding', 'Hiding', 'thief', 1, 'self', 10, [], [0, .8, .2], [0, 1, 0], 'live', 'Slip out of sight. Walking reveals you unless you also have Stealth; acting or being found reveals you.'],
   ['provocation', 'Provocation', 'bard', 1, 'creature2', 10, ['musicianship'], [0, .45, .05], [0, .5, .5], 'live', 'Play to set one creature against another: choose the first, then the second. Failure turns them on you.'],
   ['inscription', 'Inscription', 'magic', 0, 'craft', 0, ['magery'], [0, .2, .8], [0, 0, 1], 'live', 'Write spell scrolls from your spellbook onto blank scrolls with the spell\'s reagents and mana.'],
-  ['lockpicking', 'Lockpicking', 'thief', 1, 'item', 2, [], [0, 2, 0], [0, 1, 0], 'live', 'Pick locked chests and boxes with lockpicks.'],
+  ['lockpicking', 'Lockpicking', 'thief', 1, 'item', 2, [], [0, 2, 0], [0, 1, 0], 'live', 'Pick locked chests and boxes with lockpicks. A lockbox you make comes with its own key.'],
   ['magery', 'Magery', 'magic', 0, 'none', 0, [], [0, 0, 1.5], [0, 0, 1], 'live', 'Cast the eight circles of spells from your spellbook. Higher circles need more skill.'],
   ['resistingspells', 'Resisting Spells', 'magic', 0, 'none', 0, [], [.25, .25, .5], [0, 0, 0], 'live', 'A chance to halve the damage of hostile spells. It rises when resistible magic strikes you.'],
   ['tactics', 'Tactics', 'combat', 0, 'none', 0, [], [2, 0, 0], [0, 0, 0], 'live', 'Weapon damage: 50% of the rolled damage at 0, 150% at 100. Does not change hit chance.'],
@@ -658,7 +658,29 @@ for (const id of SF.WEAPON_NEW) { const w = SF.WEAPONS[id]; if (w.mat === 'metal
 for (const id of ['shortbow', 'crossbow', 'heavycrossbow']) SF.ITEMS[id].prim = 'wood';
 SF.matOf = it => { if (!it) return null; const d = SF.ITEMS[it.id]; return it.material || d.mat || (d.prim === 'metal' ? 'iron' : null); };
 SF.matName = m => SF.METAL[m] ? SF.METAL[m].n : SF.WOOD[m] ? SF.WOOD[m].short : '';
-SF.itemName = it => { const d = SF.ITEMS[it.id]; if (!d.base) return d.n; const m = SF.matOf(it); const s = (m ? SF.matName(m) + ' ' : '') + d.base; return s[0].toUpperCase() + s.slice(1); };
+SF.itemName = it => { const d = SF.ITEMS[it.id]; if (it.id === 'bank_note') return 'Bank note · ' + SF.goldText(SF.noteValue(it)) + ' gold'; if (!d.base) return d.n; const m = SF.matOf(it); const s = (m ? SF.matName(m) + ' ' : '') + d.base; return s[0].toUpperCase() + s.slice(1); };
+/* ---------------- bank notes (UOR-1a, docs/design/BANK_NOTES_AND_RUNE_TOMES.md) ----------------
+   A banker writes a note for MIN to MAX gold out of the bank; the note is a plain, tradeable item that names its value. Any banker
+   cashes it back into the bank. Writing takes the gold out of existence and cashing puts the same amount back (online each is
+   journaled: note_write a sink, note_cash a source), so no gold is ever made: the notes held are exactly what was written and not
+   yet cashed. A note never stacks and no merchant buys it (nosell). */
+SF.ITEMS.bank_note = { id: 'bank_note', n: 'Bank note', kg: .01, cat: 'coin', trade: true, nosell: true };
+SF.NOTE = { MIN: 1000, MAX: 1000000 };
+SF.goldText = n => String(Math.floor(n)).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+SF.noteValue = it => it && it.id === 'bank_note' && Number.isSafeInteger(it.value) && it.value >= SF.NOTE.MIN && it.value <= SF.NOTE.MAX ? it.value : 0;
+/* write a note for amount out of the bank into the pack (cap: the pack's carrying limits) */
+SF.writeNote = (bank, pack, amount, cap) => {
+  if (!Number.isSafeInteger(amount) || amount < SF.NOTE.MIN || amount > SF.NOTE.MAX) return { ok: false, reason: 'A note is written for ' + SF.goldText(SF.NOTE.MIN) + ' to ' + SF.goldText(SF.NOTE.MAX) + ' gold.' };
+  const have = SF.count(bank, 'gold'); if (have < amount) return { ok: false, reason: 'Your bank holds only ' + SF.goldText(have) + ' gold.' };
+  const note = SF.newItem('bank_note', 1, { value: amount }), r = SF.addItem(pack, note, cap); if (!r.ok) return { ok: false, reason: 'Your pack has no room for the note (' + r.reason + ').' };
+  SF.removeQty(bank, 'gold', amount); return { ok: true, note, gold: amount };
+};
+/* cash note it (in the container from: the pack or the bank) into the bank */
+SF.cashNote = (from, it, bank) => {
+  const v = SF.noteValue(it); if (!v) return { ok: false, reason: 'That is not a note the bank will honour.' };
+  const i = from.items.indexOf(it); if (i < 0) return { ok: false, reason: 'That note is not with you.' };
+  from.items.splice(i, 1); from.ver++; SF.addItem(bank, SF.newItem('gold', v)); return { ok: true, gold: v };
+};
 SF.countMat = (c, id, mat) => c.items.reduce((a, it) => a + (it.id === id && (!mat || SF.matOf(it) === mat) ? it.qty : 0), 0);
 SF.removeMat = (c, id, mat, qty) => {
   if (SF.countMat(c, id, mat) < qty) return false;

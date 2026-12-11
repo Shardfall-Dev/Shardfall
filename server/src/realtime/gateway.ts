@@ -70,6 +70,8 @@ import { refuseClient, UPDATE_MESSAGE, type Release } from '../release';
 import { lingerLine } from '../world/logout';   // D-05
 import HS = require('../../../shared/housing');   // MP-08h-02
 import { isHouseTaken, type House, type HouseStore } from '../world/housing';
+import { HELP, cleanText, pageRefusal, stuckRefusal, hear, heardFor, pageView, type Heard } from '../world/help';   // MP-08d
+import type { HelpPages, PageWorld } from '../gm/pages';
 
 interface Conn {
   id: number; socket: WebSocket; sessionId: string; sessionToken: string; accountId: string; characterId: string | null; realmId: string | null; joining: string | null;
@@ -78,7 +80,7 @@ interface Conn {
   ip: string; helloTimer: NodeJS.Timeout | null;                            // admission (MP-01-03)
 }
 interface Entry { characterId: string; accountId: string; realmId: string; conn: Conn | null; info: ReturnType<typeof P.presenceOf>; graceTimer: NodeJS.Timeout | null; leaveAt?: number; lingering?: boolean;
-  pos: { x: number; y: number } | null; chat: ReturnType<typeof CHAT.limiter> }
+  pos: { x: number; y: number } | null; chat: ReturnType<typeof CHAT.limiter>; heard?: Heard[] }   // heard: MP-08d, the overhead lines this character's page was shown
 
 /* what a character visibly wears (item ids and their look-relevant fields), for others to draw it */
 const wornOf = (ch: any) => { const o: Record<string, any> = {}; for (const i of ch.items || []) if (i.container === 'equip' && i.slot) o[i.slot] = Object.assign({}, i.props, { id: i.itemDef }); return o; };
@@ -109,7 +111,7 @@ interface Link { a: Actor; b: Actor }   // MP-06-02: the two traders of a comple
 interface ValueState { busy: boolean; waiting: Array<() => void>; failed: boolean; awaiting: { id?: string; what: string }[]; seen: Map<string, { o: Outcome; what: string; at: number }> }
 const NOTICE = 'Walking, creatures, combat, items, banks and shops are server-authoritative: the server decides where everyone is, what the wildlife does, every blow, every item and every coin, and trades between players.';
 
-export class Gateway {
+export class Gateway implements PageWorld {
   private conns = new Set<Conn>();
   private presence = new Map<string, Entry>();
   private nextId = 1;
@@ -122,7 +124,8 @@ export class Gateway {
   private fenced = false;
   counters = { opened: 0, closed: 0, rejectedUpgrades: 0, takeovers: 0, reconnects: 0, lingered: 0, refused: 0, fencedWrites: 0, releaseRefused: 0,
     refusedFull: 0, refusedAccount: 0, refusedIp: 0, helloTimeouts: 0,
-    valueCmds: 0, valueUndone: 0, undoFailed: 0, valueSaved: 0, valueUnsaved: 0, valueLate: 0, valueReplayed: 0, valueRefusedSaving: 0, itemWriteFailures: 0, ackMsTotal: 0, ackMsMax: 0 };
+    valueCmds: 0, valueUndone: 0, undoFailed: 0, valueSaved: 0, valueUnsaved: 0, valueLate: 0, valueReplayed: 0, valueRefusedSaving: 0, itemWriteFailures: 0, ackMsTotal: 0, ackMsMax: 0,
+    helpPages: 0, helpStuck: 0 };   // MP-08d: help pages filed, self-help journeys taken
 
   constructor(private cfg: Config, private sessions: Sessions, private chars: Characters, private world: World, private log: any, readonly release: Release) {
     world.onFlush(() => this.flush());
@@ -145,6 +148,8 @@ export class Gateway {
   }
   /* MP-02-04: the economy journal (the app attaches it with the living world) */
   attachLedger(ledger: Ledger) { this.ledger = ledger; }
+  private pages: HelpPages | null = null;
+  attachHelp(pages: HelpPages) { this.pages = pages; }   // MP-08d
   private fenceOf(realmId: string): Fence | null | false { return this.living ? (this.living.fenceFor(realmId) || false) : null; }
   private refusedWrite(e: Error, realmId: string) {
     if (!isFenced(e)) return false;
@@ -610,6 +615,7 @@ export class Gateway {
     if (!c.characterId) return this.error(c, 'hello_first', 'Say hello with a character first.', m.id);
     if (m.type === 'say') return this.say(c, m.p.t, m.id);
     if (m.type === 'ignore') return this.ignore(c, m.p.op as 'add' | 'remove', m.p.id as string, m.id);   // MP-08a
+    if (m.type === 'help') return this.help(c, m.p as { op: string; cat?: string; text?: string; about?: string }, m.id);   // MP-08d
     if (m.type === 'law') { const why = this.world.report(c.characterId, m.p.id as string); if (why) { this.world.metrics.reject('refused:law'); this.send(c, 'combat', { k: 'refused', what: 'law', reason: why }, m.id, true); } return; }   // the PvP law: a ghost reports a murderer
     if (m.type === 'move') { this.world.input(c.characterId, m.p.inputs as any); return; }
     /* MP-02-02: a drop or a take writes the realm's ground in the character's own transaction, so one character cannot queue
@@ -666,6 +672,16 @@ export class Gateway {
     if (m.type === 'hide') {   // MP-05-08a: the attempt runs in the world tick (its roll is a command, saved at once); only a refusal is answered here
       const why = this.world.hide(c.characterId, m.p.op as string);
       if (why) { this.world.metrics.reject('refused:hide'); this.send(c, 'combat', { k: 'refused', what: 'hide', reason: why }, m.id, true); }
+      return;
+    }
+    if (m.type === 'track') {   // UOR-1e: Tracking; the world answers the list and the trail, only a refusal is answered here
+      const why = this.world.track(c.characterId, m.p as { op: string; kind?: string; nid?: number });
+      if (why) { this.world.metrics.reject('refused:track'); this.send(c, 'combat', { k: 'refused', what: 'track', reason: why }, m.id, true); }
+      return;
+    }
+    if (m.type === 'lock') {   // UOR-1e: lockboxes, keys and practice boxes in the backpack
+      const why = this.world.lockCmd(c.characterId, m.p as { op: string; item?: string });
+      if (why) { this.world.metrics.reject('refused:lock'); this.send(c, 'combat', { k: 'refused', what: 'lock', reason: why }, m.id, true); }
       return;
     }
     if (m.type === 'lore') {   // MP-05-08d: the knowledge skills and Begging; the world answers the reading, only a refusal is answered here
@@ -798,7 +814,7 @@ export class Gateway {
     delete (ch as any).law;   // the PvP law: counts are the server's; the page hears its notoriety (you.noto), never the numbers
     if (actor.ch) ch.quests = actor.ch.quests || {};   // MP-05-10: the live quest state (back in the world before its last write: memory's)
     if (inWorld && actor.pets) ch.pets = this.world.petRows(actor);   // MP-05-07: the live pets, not the last written rows   // MP-05-03b: back in the world before its last hotbar was written: the live one
-    this.send(c, 'welcome', { protocol: P.PROTOCOL_VERSION, tick: this.world.tick, tickMs: P.TICK_MS, serverAuthoritative: false, release: { build: this.release.build, protocol: this.release.protocol, rules: this.release.rules, world: this.release.world, commit: this.release.commit }, authoritative: { movement: true, creatures: !!this.world.clockInfo(), combat: this.world.combatOn, items: this.world.combatOn, economy: this.world.economyOn, magic: this.world.magicOn, gathering: this.world.gatherOn, crafting: this.world.craftOn, chests: this.world.chestsOn, pets: this.world.petsOn, stealth: this.world.stealthOn, lore: this.world.loreOn, bard: this.world.bardOn, theft: this.world.theftOn, trade: this.world.tradeOn, pvp: this.world.combatOn }, clock: this.world.clockInfo(),
+    this.send(c, 'welcome', { protocol: P.PROTOCOL_VERSION, tick: this.world.tick, tickMs: P.TICK_MS, serverAuthoritative: false, release: { build: this.release.build, protocol: this.release.protocol, rules: this.release.rules, world: this.release.world, commit: this.release.commit }, authoritative: { movement: true, creatures: !!this.world.clockInfo(), combat: this.world.combatOn, items: this.world.combatOn, economy: this.world.economyOn, magic: this.world.magicOn, gathering: this.world.gatherOn, crafting: this.world.craftOn, chests: this.world.chestsOn, pets: this.world.petsOn, stealth: this.world.stealthOn, lore: this.world.loreOn, track: this.world.trackOn, locks: this.world.locksOn, bard: this.world.bardOn, theft: this.world.theftOn, trade: this.world.tradeOn, pvp: this.world.combatOn }, clock: this.world.clockInfo(),
       notice: NOTICE, resumed: resumed || inWorld, character: ch, presence: this.others(c),
       world: { hash: t.hash, W: t.world.W, H: t.world.H, step: MV.STEP, viewRadius: this.world.viewRadius, wades: this.world.wades }, you: this.world.selfPayload(actor), doors: this.world.doorsShut(ch.realmId), tiles: this.world.tilesOf(ch.realmId), fixtures: this.world.fixturesUsed(ch.realmId), gates: this.world.gatesOpen(ch.realmId), fields: this.world.fieldsStanding(ch.realmId), houses: this.world.housesStanding(ch.realmId) }, reqId, true);
     this.world.sendInventory(characterId);   // after the welcome: the live items (Server Items v1)
@@ -820,9 +836,11 @@ export class Gateway {
     if (!r.ok) { this.counters.refused++; return this.error(c, r.reason === 'repeat' ? 'repeated' : 'rate_limited', r.reason === 'repeat' ? 'You just said that.' : 'You are speaking too fast.', reqId); }
     const sa = this.world.actors.get(e.characterId), line = { characterId: e.characterId, name: sa ? shownName(sa.mg as Guise, e.info.name) : e.info.name, t, ms: Math.round(CHAT.seconds(t) * 1000) };
     this.send(c, 'say', line);
+    const heard: Heard = { at: Date.now(), id: e.characterId, name: line.name, t };   // MP-08d: what each page was shown, for a help page
+    hear(e.heard || (e.heard = []), heard, heard.at);
     if (/\bguards?\b/i.test(t) && this.world.actors.has(e.characterId)) this.world.cry(e.characterId);   // MP-04-03: "Guards!" brings the watch for a grey or red in sight (src/law.js lawCallOut)
     const at = (o: { characterId: string; pos: { x: number; y: number } | null }) => { const a = this.world.actors.get(o.characterId); return a ? { x: a.s.x, y: a.s.y } : o.pos; };   // the shared world's positions (v0.47), else setPosition
-    const here = at(e); for (const o of this.presence.values()) if (o !== e && o.realmId === e.realmId && o.conn && CHAT.inRange(here, at(o)) && !ignores(this.world.actors.get(o.characterId)?.ignores, e.characterId)) this.send(o.conn, 'say', line);   // MP-08a: not to those ignoring the speaker
+    const here = at(e); for (const o of this.presence.values()) if (o !== e && o.realmId === e.realmId && o.conn && CHAT.inRange(here, at(o)) && !ignores(this.world.actors.get(o.characterId)?.ignores, e.characterId)) { this.send(o.conn, 'say', line); hear(o.heard || (o.heard = []), heard, heard.at); }   // MP-08a: not to those ignoring the speaker
   }
   /* MP-08a: ignore { op, id }. The other character must be in this realm now (the presence list everyone here sees) to be added;
      anyone on the list can be taken off. The list lives on the world actor and is written with the next position save. */
@@ -836,6 +854,108 @@ export class Gateway {
     a.ignores = r.list; a.dirty = true;
     this.send(c, 'combat', { k: 'ignore', list: r.list, msg: r.msg }, reqId, true);
   }
+  /* ---------- MP-08d: the help menu (world/help.ts, gm/pages.ts, docs/server/HELP.md) ----------
+     help { op: 'page', cat, text, about? } files a page with a snapshot of the moment; 'cancel' withdraws it; 'status' asks for it;
+     'stuck' starts the self-help journey to the nearest town (stand still HELP.stuckWaitS s), 'stop' gives it up. The player hears
+     combat { k: 'help', ph, ... }; a refusal is combat { k: 'refused', what: 'help', reason }. One help request per character is
+     handled at a time (the database calls are awaited); a second one meanwhile is refused as busy. */
+  private helpBusy = new Set<string>();
+  private stuck = new Map<string, { timer: NodeJS.Timeout; x: number; y: number; realmId: string; until: number; combat: number }>();
+  private async help(c: Conn, p: { op: string; cat?: string; text?: string; about?: string }, reqId?: string) {
+    const id = c.characterId!, e = this.presence.get(id);
+    const refuse = (reason: string) => { this.world.metrics.reject('refused:help'); this.send(c, 'combat', { k: 'refused', what: 'help', reason }, reqId, true); };
+    if (!e || e.conn !== c) return refuse('Not in the world.');
+    if (!this.pages) return refuse('Game Masters cannot be paged on this server.');
+    if (p.op === 'stop') { if (!this.stopStuck(id, 'You stay where you are.')) refuse('You are not waiting to be helped to a town.'); return; }
+    if (this.helpBusy.has(id)) return refuse('Your last help request is still being handled.');
+    this.helpBusy.add(id);
+    try {
+      if (p.op === 'status') return this.send(c, 'combat', { k: 'help', ph: 'page', page: pageView(await this.pages.openOf(id)) }, reqId, true);
+      if (p.op === 'cancel') {
+        const r = await this.pages.cancel(id); if (!r) return refuse('You have no page waiting.');
+        this.log.info({ character: id, page: Number(r.id) }, 'help page cancelled');
+        return this.send(c, 'combat', { k: 'help', ph: 'page', page: null, msg: 'Your page is withdrawn.' }, reqId, true);
+      }
+      if (p.op === 'stuck') return await this.startStuck(c, e, reqId);
+      /* page: the snapshot is taken now, from the live world (where the character stands, who is near, what its page was shown) */
+      const now = Date.now(), cat = String(p.cat), text = cleanText(p.text, HELP.textMax), about = p.about ? p.about.toLowerCase() : null;
+      const o = about ? this.presence.get(about) : null, aboutKnown = !!o && o.realmId === e.realmId;
+      const cheap = pageRefusal({ cat, text, about, self: id, aboutKnown }, false, [], now); if (cheap) return refuse(cheap);   // no database read for a page refused on its face
+      const why = pageRefusal({ cat, text, about, self: id, aboutKnown }, !!(await this.pages.openOf(id)), await this.pages.recent(e.accountId), now);
+      if (why) return refuse(why);
+      const a = this.world.actors.get(id), at = a ? { x: a.s.x, y: a.s.y, sect: a.s.sect ?? 0 } : e.pos ? { x: e.pos.x, y: e.pos.y, sect: 0 } : null;
+      const near: { id: string; name: string; d: number }[] = [];
+      if (at) for (const n of this.presence.values()) { if (n === e || n.realmId !== e.realmId) continue; const b = this.world.actors.get(n.characterId), q = b ? { x: b.s.x, y: b.s.y } : n.pos; if (!q) continue; const d = Math.hypot(q.x - at.x, q.y - at.y); if (d <= 24) near.push({ id: n.characterId, name: n.info.name, d: Math.round(d * 10) / 10 }); }
+      near.sort((x, y) => x.d - y.d); near.length = Math.min(near.length, 20);
+      const row = await this.pages.create({ realmId: e.realmId, accountId: e.accountId, characterId: id, characterName: e.info.name, category: cat, text, aboutId: aboutKnown ? about : null, aboutName: aboutKnown ? o!.info.name : null,
+        x: at ? Math.round(at.x * 100) / 100 : null, y: at ? Math.round(at.y * 100) / 100 : null, sect: at ? at.sect : null, context: Object.assign({ near, ghost: !!(a && a.ghost) }, cat === 'harass' ? { heard: heardFor(e.heard, now) } : {}) });   // the lines seen go with a report only (the page says so)
+      if (!row) return refuse('You already have a page waiting. Cancel it first, or wait for a Game Master.');
+      this.counters.helpPages++; this.log.info({ character: id, page: Number(row.id), cat }, 'help page filed');
+      this.send(c, 'combat', { k: 'help', ph: 'page', page: pageView(row), msg: cat === 'harass' ? 'Your report is with the Game Masters. Thank you.' : 'Your page is with the Game Masters. Keep playing: you will be told when one has it.' }, reqId, true);
+    } catch (err) {
+      this.log.error({ err: (err as Error).message, character: id }, 'a help request failed');
+      refuse('The help desk could not be reached. Try again in a moment.');
+    } finally { this.helpBusy.delete(id); }
+  }
+  /* the self-help journey: checked now, then the character must stand still, stay out of combat and stay innocent for the wait */
+  private async startStuck(c: Conn, e: Entry, reqId?: string) {
+    const id = e.characterId, refuse = (reason: string) => { this.world.metrics.reject('refused:help'); this.send(c, 'combat', { k: 'refused', what: 'help', reason }, reqId, true); };
+    if (this.stuck.has(id)) return refuse('You are already waiting to be helped to a town.');
+    const st = this.world.helpState(id);
+    const why = stuckRefusal(st ? Object.assign({ inWorld: true }, st) : { inWorld: false, ghost: false, criminal: false, sinceCombatS: 0, rooted: false }, await this.pages!.lastStuck(e.accountId), Date.now());
+    if (why) return refuse(why);
+    if (this.stuck.has(id) || this.presence.get(id) !== e || e.conn !== c) return;   // given up, or gone, while the database answered
+    const until = Date.now() + HELP.stuckWaitS * 1000;
+    const timer = setInterval(() => { void this.stuckTick(id); }, 1000); timer.unref?.();
+    this.stuck.set(id, { timer, x: st!.x, y: st!.y, realmId: st!.realmId, until, combat: st!.lastCombat });
+    this.send(c, 'combat', { k: 'help', ph: 'stuck', left: HELP.stuckWaitS, msg: `Stand still for ${HELP.stuckWaitS} seconds and you will be helped to the nearest town.` }, reqId, true);
+  }
+  private stopStuck(id: string, msg: string | null): boolean {
+    const w = this.stuck.get(id); if (!w) return false;
+    clearInterval(w.timer); this.stuck.delete(id);
+    if (msg) this.toChar(id, { k: 'help', ph: 'stopped', msg });
+    return true;
+  }
+  private async stuckTick(id: string) {
+    try { await this.stuckStep(id); }
+    catch (err) { this.log.error({ err: (err as Error).message, character: id }, 'the self-help journey failed'); this.stopStuck(id, 'The journey to town could not be made. Page a Game Master.'); }
+  }
+  private async stuckStep(id: string) {
+    const w = this.stuck.get(id); if (!w) return;
+    const st = this.world.helpState(id), e = this.presence.get(id);
+    if (!st || !e || !e.conn || st.realmId !== w.realmId) return this.stopStuck(id, null);
+    if (Math.hypot(st.x - w.x, st.y - w.y) > HELP.stuckMoveTiles) return this.stopStuck(id, 'You moved. The journey to town is off.');
+    if (st.lastCombat !== w.combat) return this.stopStuck(id, 'You were in a fight. The journey to town is off.');
+    if (st.criminal) return this.stopStuck(id, 'You are a criminal now. The journey to town is off.');
+    if (Date.now() < w.until) return;
+    clearInterval(w.timer); this.stuck.delete(id);
+    const again = stuckRefusal(Object.assign({ inWorld: true }, st), null, Date.now());   // everything but the limit again, at the moment of the move (rooted, too heavy)
+    if (again) return this.toChar(id, { k: 'help', ph: 'stopped', msg: again });
+    const town = this.world.helpTownOf(id); if (!town) return this.toChar(id, { k: 'help', ph: 'stopped', msg: 'No town could be found. Page a Game Master.' });
+    /* the record first: it is the 6-hour limit, so no journey is made that could not be counted */
+    try { await this.pages!.selfHelp({ realmId: e.realmId, accountId: e.accountId, characterId: id, characterName: e.info.name, x: Math.round(w.x * 100) / 100, y: Math.round(w.y * 100) / 100, sect: st.sect }, town.name); }
+    catch (err) { this.log.error({ err: (err as Error).message, character: id }, 'the self-help journey could not be recorded'); return this.toChar(id, { k: 'help', ph: 'stopped', msg: 'The help desk could not be reached. Try again in a moment.' }); }
+    const s2 = this.world.helpState(id);
+    if (!s2 || Math.hypot(s2.x - w.x, s2.y - w.y) > HELP.stuckMoveTiles || !this.world.helpMove(id, town.x, town.y)) return this.toChar(id, { k: 'help', ph: 'stopped', msg: 'The journey to town is off.' });
+    this.counters.helpStuck++; this.log.info({ character: id, town: town.name }, 'help: self-help journey to a town');
+    this.toChar(id, { k: 'help', ph: 'sent', msg: `You are helped to ${town.name}.` });
+  }
+  /* GM side (gm/pages.ts) */
+  helpNotice(characterId: string, payload: Record<string, unknown>) { const e = this.presence.get(characterId); if (!e || !e.conn) return false; this.send(e.conn, 'combat', payload, undefined, true); return true; }
+  /* move the GM's own character in play (an account plays one character at a time) to a point in the same realm */
+  gmGoto(accountId: string, realmId: string, x: number, y: number): string | null {
+    const e = [...this.presence.values()].find(n => n.accountId === accountId && n.conn);
+    if (!e || !this.world.actors.has(e.characterId)) return 'Enter the world with one of your characters first.';
+    if (e.realmId !== realmId) return 'Your character is in another realm.';
+    return this.world.helpMove(e.characterId, x, y) ? null : 'There is no place to stand there.';
+  }
+  helpUnstick(characterId: string): { town: string } | { why: string } {
+    if (!this.world.actors.has(characterId)) return { why: 'That character is not in the world now.' };
+    this.stopStuck(characterId, null);
+    const to = this.world.helpTown(characterId); if (!to) return { why: 'No town could be found.' };
+    this.toChar(characterId, { k: 'help', ph: 'sent', msg: `A Game Master helps you to ${to.town}.` });
+    return to;
+  }
   /* called by the movement system when a character moves (tiles) */
   setPosition(characterId: string, x: number, y: number) { const e = this.presence.get(characterId); if (e) e.pos = { x, y }; }
 
@@ -847,7 +967,7 @@ export class Gateway {
     c.log.info({ code }, 'ws closed');
     const e = c.characterId ? this.presence.get(c.characterId) : null;
     if (!e || e.conn !== c) return;                        // taken over, or never joined
-    e.conn = null;
+    e.conn = null; this.stopStuck(e.characterId, null);   // MP-08d: a journey waiting needs its player
     if (c.noGrace) return this.removeEntry(e);
     /* D-05: resting safely, a sign-out leaves at once and a dropped connection keeps only the reconnect grace; anywhere else the
        character lingers in the world for the linger time, attackable, whether the player left, signed out or lost the line */
@@ -863,6 +983,7 @@ export class Gateway {
 
   private removeEntry(e: Entry) {
     if (e.graceTimer) clearTimeout(e.graceTimer);
+    this.stopStuck(e.characterId, null);   // MP-08d: a journey waiting ends with the character's time in the world
     if (this.presence.get(e.characterId) !== e) return;
     this.presence.delete(e.characterId);
     const a = this.world.remove(e.characterId);
@@ -1013,6 +1134,7 @@ export class Gateway {
   async shutdown() {
     if (this.heartbeat) clearInterval(this.heartbeat); if (this.sessionCheck) clearInterval(this.sessionCheck); if (this.saver) clearInterval(this.saver);
     if (this.retryTimer) { clearTimeout(this.retryTimer); this.retryTimer = null; }
+    for (const id of [...this.stuck.keys()]) this.stopStuck(id, null);   // MP-08d
     for (const a of this.world.actors.values()) if (a.ch) void this.saveItems(a);
     this.retryUnsaved();   // characters that left with a failed write (SF-QA-018)
     await this.persist([...this.world.actors.values()]); await this.itemQueue; this.stopping = true;   // everything is saved; late socket closes save nothing more

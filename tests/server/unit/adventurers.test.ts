@@ -18,7 +18,7 @@ import { World, type Actor } from '../../../server/src/world/world';
 const ROOT = path.join(__dirname, '..', '..', '..');
 const T = loadTerrain(ROOT); const DATA = loadPopulation(ROOT, T); const SIM = adapter.loadSim(); const ECO = loadEconomy(ROOT, T.hash); const FD = loadTownsfolk(ROOT, T.hash);
 const R = adapter.load(); const SF = R.SF; const CR = SF.CREATION;
-const AD = FD.adventurers!, RD = FD.trader!.raid!;
+const AD = FD.adventurers!.filter(a => !a.crim), RD = FD.trader!.raid!;   // the lawful six (the Ashfen outlaws: adventurer-outlaws.test.ts)
 const HOUR_MS = 300_000;
 const clockAt = (hour: number) => CLOCK_EPOCH_MS + (((hour - 9) % 24 + 24) % 24) * HOUR_MS;
 function world(hour: number, seed = 5) {
@@ -64,7 +64,7 @@ test('the export: six lawful adventurers, homes and every way to a hunting groun
 
 test('they fight as the offline adventurers: health from SIM.ADV_STYLES\' outfit, the kit topped up to ADV_CFG.stock', () => {
   const { A } = world(10);
-  assert.equal(A.list.length, 6);
+  assert.equal(A.list.length, 8); assert.equal(A.list.filter(a => a.d.crim).length, 2);
   for (const a of A.list) {
     const D = SIM.ADV_STYLES[a.d.style]; assert.equal(a.fr.max, Math.round(SF.maxHp({ str: D.str })), a.d.id); assert.equal(a.fr.hp, a.fr.max);
     assert.equal(a.mode, 'town'); assert.deepEqual([a.f.s.x, a.f.s.y], a.d.home);
@@ -86,6 +86,7 @@ test('nobody online: they go out, hunt, settle their fights, come home and rest;
 test('someone near: the hunt is stepped blow by blow at its ground, nothing settled', () => {
   const { w, A, out } = world(10);
   const a = named(A, 'Brenna'); const g = a.d.grounds.findIndex(x => !x.road); atGround(w, a, g);
+  for (const o of A.list) if (o.d.crim) o.thinkAt = 1e12;   // the outlaws' own fights far away are settled; this is Brenna's
   const v = join(w, a.f.s.x + 4, a.f.s.y + 3); v.hp = 1e6;
   const pop = w.populations.get('realm')!, G = a.d.grounds[g];
   const prey = [...pop.creatures].find(c => !c.dead && !c.pet && !c.hidden && !c.sp.camp && c.d.temper !== 'passive' && c.d.temper !== 'timid' && !c.d.boss && (c.d.diff ?? 30) < 50);
