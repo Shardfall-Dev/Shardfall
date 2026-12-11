@@ -194,7 +194,7 @@ new (the server is the authority; offline follows the same shared rules file, as
 | UOR-1b | **Rune tome** (rune book): holds up to 16 marked runes, recall/gate from the tome, charges from recall scrolls; Inscription recipe | Opus medium | online through the travel spells' code |
 | UOR-1c | **Dye tubs**: a dye tub and dyes from the tailor; dye cloth items with the recolour masks | Sonnet medium | colours from the wardrobe data |
 | UOR-1d | **Escort a traveller**: townsfolk asking to be walked to another town; one at a time, cooldown, pay on arrival | Sonnet medium | NPC walking from townlife |
-| UOR-1e | **Online parity**: Tracking online; ferries and packet boats online; lockboxes and keys online | Opus medium | three small PRs |
+| UOR-1e | **Online parity**: Tracking online; ferries and packet boats online; lockboxes and keys online | Opus medium | three small PRs; boats PR #381; Tracking + lockboxes/keys in one PR (`docs/server/TRACKING.md`, `docs/server/LOCKS.md`) |
 
 ### Stage UOR-2: grouping (M)
 

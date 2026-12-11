@@ -68,7 +68,7 @@ SF.SKILL_DEFS = [
   ['hiding', 'Hiding', 'thief', 1, 'self', 10, [], [0, .8, .2], [0, 1, 0], 'live', 'Slip out of sight. Walking reveals you unless you also have Stealth; acting or being found reveals you.'],
   ['provocation', 'Provocation', 'bard', 1, 'creature2', 10, ['musicianship'], [0, .45, .05], [0, .5, .5], 'live', 'Play to set one creature against another: choose the first, then the second. Failure turns them on you.'],
   ['inscription', 'Inscription', 'magic', 0, 'craft', 0, ['magery'], [0, .2, .8], [0, 0, 1], 'live', 'Write spell scrolls from your spellbook onto blank scrolls with the spell\'s reagents and mana.'],
-  ['lockpicking', 'Lockpicking', 'thief', 1, 'item', 2, [], [0, 2, 0], [0, 1, 0], 'live', 'Pick locked chests and boxes with lockpicks.'],
+  ['lockpicking', 'Lockpicking', 'thief', 1, 'item', 2, [], [0, 2, 0], [0, 1, 0], 'live', 'Pick locked chests and boxes with lockpicks. A lockbox you make comes with its own key.'],
   ['magery', 'Magery', 'magic', 0, 'none', 0, [], [0, 0, 1.5], [0, 0, 1], 'live', 'Cast the eight circles of spells from your spellbook. Higher circles need more skill.'],
   ['resistingspells', 'Resisting Spells', 'magic', 0, 'none', 0, [], [.25, .25, .5], [0, 0, 0], 'live', 'A chance to halve the damage of hostile spells. It rises when resistible magic strikes you.'],
   ['tactics', 'Tactics', 'combat', 0, 'none', 0, [], [2, 0, 0], [0, 0, 0], 'live', 'Weapon damage: 50% of the rolled damage at 0, 150% at 100. Does not change hit chance.'],
