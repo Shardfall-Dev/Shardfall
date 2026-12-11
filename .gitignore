@@ -9,7 +9,6 @@ _site/
 .env.*
 !.env.example
 server/dist/
-backups/
 !assets/art/**/*.png
 
 # art pipeline scratch (rebuilt from committed sources)

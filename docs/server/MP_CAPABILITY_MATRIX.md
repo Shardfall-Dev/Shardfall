@@ -136,8 +136,7 @@ group comes online: boons and hexes, wards, poison and cures, areas, fields, sum
 | GM: individual accounts | PARTIAL | `GM_ACCOUNT_IDS` is optional; without it any account knowing the shared password elevates |
 | GM in-world powers, RBAC, audit of item creation | OFFLINE_ONLY n/a | MP-09-02 (vNEXT): roles observer/moderator/admin (`GM_ROLES`), typed audited compensations (grant, revoke) with journal rows; spawn/teleport still offline only |
 | Economy ledger, faucet/sink accounting | missing | counter trades are only logged (`gateway.ts:52`) |
-| Backups, restore drill, runbooks | VERIFIED | MP-09-03 (vNEXT): `npm run db:backup` / `db:restore` / `db:drill` (`server/src/ops/backup.ts`, [BACKUPS.md](BACKUPS.md)), [RUNBOOKS.md](RUNBOOKS.md); `backup.test.ts` |
-| PITR, staging/production split, scheduled backups, deploy | missing | no host (owner decision) |
+| Backups, PITR, staging/production split, deploy | missing | no host (owner decision) |
 
 ## 9. Regression hypotheses from earlier QA (rechecked)
 

@@ -18,11 +18,6 @@
     "test:load": "node --import tsx tests/server/load/bots.ts",
     "test:conservation": "node --import tsx tests/server/conservation/harness.ts",
     "test:economy": "node --import tsx tests/server/economy/sim.ts",
-    "db:backup": "node --import tsx server/src/ops/backup.ts backup",
-    "db:verify": "node --import tsx server/src/ops/backup.ts verify",
-    "db:restore": "node --import tsx server/src/ops/backup.ts restore",
-    "db:drill": "node --import tsx server/src/ops/backup.ts drill",
-    "db:status": "node --import tsx server/src/ops/backup.ts status",
     "test": "npm run test:unit && npm run test:server"
   },
   "dependencies": {
