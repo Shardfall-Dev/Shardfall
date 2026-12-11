@@ -190,6 +190,16 @@ Progress saves to the browser's local storage. If a save cannot be read, the sta
 - `tests/los-smoke/run.py` — line of sight in Chrome through real mouse, touch and key events at desktop and phone sizes: a held spell (at a creature and at the ground), a bow shot, the Attack button's aim assist and the Q target cycle are refused behind a wall and work in the open, with the wall both placed by the test and a real building wall found in the world: `python3 tests/los-smoke/run.py Shardfall_v0.120.html`
 - `tests/painted-smoke/run.py` — painted candidates in Chrome: flag off untouched, strict and bodies modes, fallbacks, equip/unequip, NPCs on the same path, save/reload, atlas preview, phone: `python3 tests/painted-smoke/run.py Shardfall_v0.113.html [chrome] [--shots DIR]`
 
+## vNEXT — Player vendors (UOR-4a)
+
+Hired vendors in player houses, online (`docs/design/VENDORS.md`, server details `docs/server/VENDORS.md`). Offline the contract exists but houses are online-only, so vendors are too.
+
+- **Hire:** Oswin Marl sells a *Contract of hire: vendor* (1,250 gold, a `housing` sink). Use it inside a house you own or co-own to place a vendor where you stand (a cottage holds one, a hall or corner house two).
+- **Stock:** hand the vendor backpack items, each with a price (1 to 10,000,000 gold) and a short description. Change prices, take goods back, give it gold, collect the takings, rename it, or dismiss it to take everything back (what does not fit goes to the bank). Coin and bank notes cannot be sold.
+- **Buy:** anyone allowed in the house walks up and buys, paying from the backpack first and then the bank. The price you saw is the price you pay: if it changed, the buy is refused.
+- **Wage:** 20 gold a realm day plus 1 gold per 500 gold listed (the day's peak), from the vendor's own gold (journal category `vendor_wage`, a sink). Unpaid, it quits and keeps your goods until you dismiss it. A vendor whose house is gone quits too.
+- Server: `vendor` client message (`P.VENDOR_OPS`), `server/src/world/vendors.ts`, the realm's `vendors` row written in the character's own item transaction, every move journalled under holder `vendor:<id>`. Security-reviewed. Client `src/vendors-ui.js`. Tests `tests/server/unit/vendors.test.ts`, `tests/server/vendors.test.ts`.
+
 ## v0.254 — Online: guilds and guild wars (MP-08c)
 
 Guilds the old-school way, online (`docs/server/GUILDS.md`).

@@ -3324,6 +3324,7 @@ function bagActions(it) {
   if (d.use === 'bandage') a += btn('useitem', 'Bandage self', { id: it.id }) + btn('bandother', 'Bandage other', {});
   if (d.use === 'eat') a += btn('useitem', 'Eat', { id: it.id, u: it.uid });
   if ((d.deed || d.survey) && typeof hsBagBtn === 'function') a += hsBagBtn(it);   // MP-08h-02: place a house, survey land (online)
+  if (d.vendor && typeof vnBagBtn === 'function') a += vnBagBtn(it);   // UOR-4a: place a vendor (online)
   if (d.use || SF.CONSUMABLES[it.id]) a += btn('assign', 'Slot', { k: 'item', id: it.id });
   if (d.use === 'bandage') a += btn('assign', 'Slot other', { k: 'act', id: 'bandother' });
   if (SF.WEARABLE(it.id) && (it.cond !== undefined && it.cond < (it.maxc || 100))) a += btn('repair', 'Repair', { u: it.uid });

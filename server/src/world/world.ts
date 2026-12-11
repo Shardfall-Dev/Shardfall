@@ -67,6 +67,7 @@ import { ignores as ignoresOf } from './ignore';   // MP-08b: an ignored player'
 import { Guilds, GUILD, LINES as GUILD_LINES, cleanTitle, cleanCharter, isRank, type Guild, type GuildCmd, type RelKind } from './guilds';   // MP-08c
 import { PARTY, LINES as PARTY_LINES, inviteRefusal, dropMember, partyLoots, type Party, type Invite } from './party';   // MP-08b
 import { questBook, accept as questAccept, claim as questClaim, more as questMore, questEvent, questsAt, givesAt, drillOn, isAnvil, pickLoan, tongsLoan, cleanQuests, questsOf, type QuestBook, type QEvent, type QResult, type Moved } from './quests';   // MP-05-10
+import { VendorBook, VENDORS, unpackVendors, freshVendor, goodsView, wageOf, notePeak, rowOf as rowOfVendor, holder as vholder, type Vendor } from './vendors';   // UOR-4a, player vendors
 import { safeRest, type Rest } from './logout';   // D-05: leaving the world as in the old days
 import { CAMPING, carveBlade, NO_BLADE, rollSkin, carvable, nearTree, fireSpot, ownFire, type CampFire } from './camping';   // MP-05-04b / MP-05-05b
 import { HIDE, REVEAL, stealthRefusal, walkQuiet, type Quiet, type Hiding } from './stealth';   // MP-05-08a
@@ -153,6 +154,7 @@ export const COMBAT = { inCombat: 6, regenPerSec: .1, shrineReach: 2.5, ghostRet
 export type Sink = (a: Actor, type: string, payload: object) => void;
 /* anything with a place in the interest grid: a character or a creature */
 export type Body = Actor | Creature | Remains | Keeper | Folk | Guard;   // Folk: MP-04-02, the townsfolk; Guard: MP-04-03, the town watch
+export interface VendorCmd { op: string; at?: number; item?: string; price?: number; desc?: string; qty?: number; name?: string; x?: number; y?: number }   // UOR-4a
 export interface CounterCmd { op: string; at: number; itemDef?: string; item?: string; slot?: string; qty?: number; skill?: string; upTo?: number; quest?: string; act?: string; name?: string; abbr?: string }   // name / abbr: MP-08c charter   // quest / act: MP-05-10
 /* one completed counter transaction (the gateway logs it) */
 export interface Trade { characterId: string; op: string; keeper: string; itemDef?: string; qty?: number; gold?: number }
@@ -375,7 +377,7 @@ export class World {
   private devCds = new Map<string, { search: number; untrap: number }>();   // MP-05-09c: Detecting Hidden and Remove Trap cooldowns by character (a reconnect keeps them)   // realm + door → world time before which it cannot be used again (game.js d.cd)
   private sink: Sink = () => {};
   readonly viewRadius: number;
-  stats = { houses: 0, housesPlaced: 0, housesRefused: 0, errors: 0, lastTickAt: 0, ticks: 0, overruns: 0, lastStepMs: 0, maxStepMs: 0, totalStepMs: 0, inputsApplied: 0, inputsDropped: 0, stairs: 0, doors: 0, doorsRefused: 0, travels: 0, gatesOpened: 0, gateSteps: 0, fieldsRaised: 0, fieldsDispelled: 0, inputsLate: 0, actors: 0, creatures: 0, creaturesActive: 0, creatureMs: 0, townsfolk: 0, guards: 0, guardKills: 0, entersDeferred: 0,
+  stats = { houses: 0, housesPlaced: 0, housesRefused: 0, vendorsPlaced: 0, vendorSales: 0, vendorWages: 0, vendorsQuit: 0, vendorsDismissed: 0, errors: 0, lastTickAt: 0, ticks: 0, overruns: 0, lastStepMs: 0, maxStepMs: 0, totalStepMs: 0, inputsApplied: 0, inputsDropped: 0, stairs: 0, doors: 0, doorsRefused: 0, travels: 0, gatesOpened: 0, gateSteps: 0, fieldsRaised: 0, fieldsDispelled: 0, inputsLate: 0, actors: 0, creatures: 0, creaturesActive: 0, creatureMs: 0, townsfolk: 0, guards: 0, guardKills: 0, entersDeferred: 0,
     groundUnsaved: 0, groundDecayed: 0, groundDecayedItems: 0, groundDecayedGold: 0, commandsUndone: 0, undoFailed: 0, strokes: 0, nodesRefilled: 0, crafts: 0, repairs: 0, picks: 0, searches: 0, creaturesFound: 0, creaturesUnveiled: 0, veils: 0, unveiled: 0, hideTries: 0, loreUses: 0, begged: 0, meditations: 0, hidden: 0, revealed: 0, peopleFound: 0, trapsFound: 0, trapsDisarmed: 0, chestsOpened: 0, mapsDropped: 0, mapsDecoded: 0, treasuresDug: 0, trapsSprung: 0, mimicsWoken: 0, levers: 0, fixturesUsed: 0, fixturesBack: 0, fixturesWoke: 0, summoned: 0, floods: 0, floodBurns: 0, tamed: 0, petsDied: 0, petPvp: 0, petsFed: 0, petsWild: 0, vetTreated: 0, lores: 0, herded: 0, conjured: 0, banished: 0, conjuredFaded: 0, drillsRisen: 0, drillsGone: 0, carved: 0, kindling: 0, firesLit: 0, campsMade: 0, campsCleared: 0, creatureBites: 0, creatureKills: 0, tradesOpened: 0, tradesDone: 0, songs: 0, calmed: 0, enticed: 0, provoked: 0, snoops: 0, snoopsFailed: 0, steals: 0, stolen: 0, stolenFromPeople: 0, thievesCaught: 0, tracks: 0, locksTurned: 0, boxesDisarmed: 0, partiesFormed: 0, partyJoins: 0, guildsFounded: 0, guildJoins: 0, guildsEnded: 0, guildWars: 0, guildWarsEnded: 0 };
 
   constructor(public terrain: Terrain | null, opts: { viewRadius?: number; creatures?: CreatureOpts | null; combat?: CombatOpts | null; economy?: EconomyData | null; resources?: ResourceData | null; townsfolk?: TownsfolkData | null } = {}) {
@@ -559,7 +561,7 @@ export class World {
   setCtx(characterId: string, ctx: MV.MoveCtx) { const a = this.actors.get(characterId); if (a) { a.ctx = ctx; a.s.stam = Math.min(a.s.stam, ctx.stamMax); } }
   /* the public face of an actor for actor.enter */
   enterPayload(b: Body) { return b.kind === 'creature' ? this.creaturePayload(b) : b.kind === 'remains' ? this.remainsPayload(b) : b.kind === 'npc' ? this.keeperPayload(b) : b.kind === 'folk' ? this.folk.get(b.realmId)!.payload(b) : b.kind === 'guard' ? this.watches.get(b.realmId)!.payload(b) : this.playerPayload(b); }
-  keeperPayload(k: Keeper) { return { kind: 'npc', nid: k.nid, x: r3(k.s.x), y: r3(k.s.y), sect: 0, role: k.post.role, name: k.post.name, counter: k.post.kind, town: k.post.town }; }
+  keeperPayload(k: Keeper) { const v = k.post.kind === 'vendor' ? this.vendorOfKeeper(k) : null; return { kind: 'npc', nid: k.nid, x: r3(k.s.x), y: r3(k.s.y), sect: 0, role: k.post.role, name: k.post.name, counter: k.post.kind, town: k.post.town, ...(v && v.quit ? { quit: true } : {}) }; }   // UOR-4a: a player vendor that quit
   remainsPayload(r: Remains) { return { kind: 'remains', nid: r.nid, x: r3(r.s.x), y: r3(r.s.y), sect: r.s.sect, name: r.name, mon: r.mon, pile: r.pile, owner: r.owner, ownerName: r.ownerName, left: Math.max(0, Math.round(r.expires - this.now)), full: r.cont.items.length > 0, ...(r.chest ? { chest: true } : {}), ...(r.carved ? { carved: true } : {}) }; }   // MP-03-03: never the items
   creaturePayload(c: Creature) { const pt = c.pet, sm = c.summon; return { kind: 'creature', nid: c.nid, type: c.type, name: c.practice ? c.practice.name : c.d.n, x: r3(c.s.x), y: r3(c.s.y), sect: c.s.sect, speed: r3(c.speed), hp: c.hp, max: c.max, ...(pt ? { owner: pt.owner, ownerName: pt.ownerName, order: pt.order, loyal: pt.loyal } : {}), ...(sm ? { summon: sm.sid, wild: sm.wild || undefined, ttl: Math.max(0, Math.round(sm.until - this.now)) } : {}), ...(c.shout ? { say: this.populations.get(c.realmId)?.shoutOf(c) } : {}) }; }   // MP-05-07: a pet says whose; MP-05-06b: a summon which spell; MP-04-04c: an ambusher's shout as it comes out
   playerPayload(a: Actor) { return { kind: 'player', nid: a.nid, characterId: a.characterId, name: shownName(a.mg as Guise, a.info.name), form: (a.mg as Guise).form ? (a.mg as Guise).form!.type : undefined, body: a.info.body, appearance: a.info.appearance, title: a.info.title, town: a.info.town, equip: a.info.equip, x: r3(a.s.x), y: r3(a.s.y), sect: a.s.sect ?? 0, speed: r3(a.speed), ghost: a.ghost, ...(GH.active(a.gh) ? { gh: true } : {}), ...(notoShort(a.noto || 'innocent') ? { noto: notoShort(a.noto || 'innocent') } : {}), ...this.guildTag(a) }; }   // MP-08c: g, ga   // gh: a Greenhand's green name; noto: 'c' grey or 'm' red (absent: blue)
@@ -1841,6 +1843,7 @@ export class World {
      database together or not at all. */
   get housingOn() { return !!(this.housingMask && this.houseStore && this.SF && this.terrain); }
   attachHousing(mask: HousingMask, store: HouseStore) { this.housingMask = mask; this.houseStore = store; }
+  private housesLoaded = new Set<string>();
   housesOf(realmId: string) { let m = this.houses.get(realmId); if (!m) this.houses.set(realmId, m = new Map()); return m; }
   private rehouse(realmId: string) { if (this.terrain) applyHouses(this.worldOf(realmId), this.housesOf(realmId).values()); }
   /* at boot, before anyone joins: the realm's houses from the table. A row that no longer fits the rules is skipped and reported. */
@@ -1849,6 +1852,7 @@ export class World {
     const rows = await this.houseStore.load(realmId), m = this.housesOf(realmId), skipped: { id: string; why: string }[] = [];
     for (const r of rows) { const o = houseFromRow(r); if (!o.house) { skipped.push({ id: String(r.id), why: o.why || 'unreadable' }); continue; } m.set(o.house.id, o.house); }
     this.rehouse(realmId); this.stats.houses = [...this.houses.values()].reduce((n, x) => n + x.size, 0);
+    this.housesLoaded.add(realmId);   // UOR-4a: a vendor with no house quits only once the houses are known
     return { loaded: m.size, skipped };
   }
   /* what the welcome and a resync carry: every house standing in the realm */
@@ -1973,6 +1977,242 @@ export class World {
       throw e;
     }
     return null;
+  }
+  /* ---------- UOR-4a: player vendors (vendors.ts, docs/server/VENDORS.md, docs/design/VENDORS.md) ----------
+     vendor { op, … }: open (look, answered at once), place (a contract from the backpack, inside a house the character owns or
+     co-owns), and for the vendor's owner stock, price, take, give, collect, rename, dismiss; for anyone else buy. Every op but
+     open is a value command (confirmed after commit): the change rides the character's own item write with the realm's 'vendors'
+     row (Gateway.saveItems while vendorDue). One character at a time may have unsaved changes to a vendor (VendorBook.touch,
+     busy). A vendor is a keeper (post kind 'vendor') in this.keepers, so it stands in the grid and is seen like a shopkeeper. */
+  private vendorBooks = new Map<string, VendorBook>();
+  vendorsLive = false;
+  private vendorMade: (() => void) | null = null;   // a command's vendor changes, put back if it throws (World.command)
+  private vendorClock = new Map<string, number>();
+  vendorsOf(realmId: string): VendorBook { let B = this.vendorBooks.get(realmId); if (!B) this.vendorBooks.set(realmId, B = new VendorBook(realmId)); return B; }
+  get vendorsOn() { return this.vendorsLive && this.housingOn && !!this.ledger; }
+  private vendorShown(v: Omit<Vendor, 'keeper'>) { return v.name + ', ' + HS.VENDOR.TITLE; }
+  private vendorKeeper(realmId: string, v: Omit<Vendor, 'keeper'>): Keeper {
+    const k: Keeper = { kind: 'npc', nid: this.nextNid++, realmId, s: { x: v.x, y: v.y, sect: 0 }, speed: 0, changed: false, cell: -1, slot: -1,
+      post: { key: 'pv:' + v.id, role: 'vendor', kind: 'vendor', name: this.vendorShown(v), x: v.x, y: v.y, town: null } };
+    this.keepers.set(k.nid, k); this.place(k); return k;
+  }
+  private vendorUnkeep(v: Vendor) { if (this.keepers.get(v.keeper.nid) === v.keeper) { this.keepers.delete(v.keeper.nid); this.unplace(v.keeper); } }
+  vendorOfKeeper(k: Keeper): Vendor | null { const v = this.vendorBooks.get(k.realmId)?.byNid.get(k.nid); return v && !v.gone ? v : null; }
+  /* the living system's restore: the realm's vendors from their row, standing where they stood */
+  restoreVendors(realmId: string, data: any) {
+    const B = this.vendorsOf(realmId); for (const v of B.byId.values()) this.vendorUnkeep(v); B.clear();
+    if (!this.SF) return { vendors: 0, goods: 0, dropped: 0, why: [] as string[] };
+    const r = unpackVendors(data, this.SF); let goods = 0;
+    for (const o of r.vendors) { o.realmId = realmId; B.add(Object.assign(o, { keeper: this.vendorKeeper(realmId, o) }) as Vendor); goods += o.goods.length; }
+    B.kept = r.kept;
+    return { vendors: r.vendors.length, goods, dropped: r.dropped, why: r.why };
+  }
+  /* a vendors row this process cannot read: kept as it was, every vendor closed (docs/server/VENDORS.md) */
+  freezeVendors(realmId: string, data: unknown) {
+    const B = this.vendorsOf(realmId); for (const v of B.byId.values()) this.vendorUnkeep(v); B.clear(); B.frozen = data;
+  }
+  /* the wage, from the living world's pulse: realm seconds by the wall clock while this process serves the realm */
+  vendorPulse(realmId: string) {
+    const B = this.vendorBooks.get(realmId), now = Date.now(), last = this.vendorClock.get(realmId) ?? now; this.vendorClock.set(realmId, now);
+    if (!B || !B.byId.size || B.frozen) return;
+    /* a vendor whose house is gone (its owner's account deleted, or demolished) stops trading: it quits, keeping goods and gold */
+    if (this.houseStore && this.housesLoaded.has(realmId)) for (const v of B.byId.values()) if (!v.gone && !v.quit && !v.dirtyBy && !this.vendorHouse(v)) {
+      v.quit = true; v.rev++; this.stats.vendorsQuit++; this.event(realmId, v.x, v.y, { k: 'vendor', t: v.keeper.nid, quit: true });
+    }
+    B.pulse((now - last) / 1000, (v, wage) => {
+      if (this.ledger) this.ledger.sys(realmId, 'vendors', { op: 'vendor.wage', category: 'vendor_wage', gold: -wage, moves: { [vholder(v.id)]: -wage }, items: [], detail: { vendor: v.id, owner: v.owner } });
+      this.stats.vendorWages++;
+    }, (v, wage) => {
+      this.stats.vendorsQuit++;
+      this.event(realmId, v.x, v.y, { k: 'vendor', t: v.keeper.nid, quit: true });
+      const o = this.actors.get(v.owner); if (o && o.realmId === realmId) this.sink(o, 'combat', { k: 'vendor', op: 'quit', id: v.id, msg: v.name + ' could not be paid (' + wage + ' gold a day) and has quit. Your goods wait with them: dismiss them to take everything back.' });
+    });
+  }
+  /* the gateway: does this character's next write carry the vendors row? */
+  vendorDue(characterId: string) { for (const B of this.vendorBooks.values()) if (B.due(characterId)) return true; return false; }
+  vendorsSaved(characterId: string) { for (const B of this.vendorBooks.values()) B.written(characterId); }
+  vendorsFailed(characterId: string) { for (const B of this.vendorBooks.values()) B.failed(characterId); }
+  /* everything about a vendor a command may change, put back if the command throws */
+  private vendorUndoable(B: VendorBook, v: Vendor, isNew = false) {
+    if (isNew) { const prev = this.vendorMade; this.vendorMade = () => { B.drop(v); this.vendorUnkeep(v); if (prev) prev(); }; return; }
+    const s = { gold: v.gold, goods: v.goods.map(g => Object.assign({}, g)), peak: v.peak, name: v.name, quit: v.quit, worked: v.worked, rev: v.rev, dirtyBy: v.dirtyBy, base: v.base, inDb: v.inDb, gone: v.gone, post: v.keeper.post }, prev = this.vendorMade;
+    this.vendorMade = () => { const wasGone = v.gone; Object.assign(v, { gold: s.gold, goods: s.goods, peak: s.peak, name: s.name, quit: s.quit, worked: s.worked, rev: s.rev, dirtyBy: s.dirtyBy, base: s.base, inDb: s.inDb, gone: s.gone }); v.keeper.post = s.post;
+      if (wasGone && !s.gone && !this.keepers.has(v.keeper.nid)) { this.keepers.set(v.keeper.nid, v.keeper); this.place(v.keeper); } if (prev) prev(); };
+  }
+  private vendorHouse(v: { realmId: string; house: string }) { return this.housesOf(v.realmId).get(v.house) || null; }
+  private vendorRole(h: House | null, a: Actor): HS.Role { return h ? HS.roleOf({ owner: h.owner, account: h.account, coowners: h.lists.coowners, friends: h.lists.friends, bans: h.lists.bans }, { id: a.characterId, account: a.accountId }) : 'anyone'; }
+  /* the vendor a command names, and whether this character may deal with it from where it stands */
+  private vendorReach(a: Actor, nid: unknown): { v: Vendor; B: VendorBook } | string {
+    if (!this.vendorsOn) return 'Vendors are not open on this server yet.';
+    if (a.ghost) return 'The vendor cannot see you.';
+    const B = this.vendorsOf(a.realmId); if (B.frozen) return 'The vendors are closed while their ledger is looked into.';
+    const v = Number.isSafeInteger(nid) ? B.byNid.get(nid as number) : undefined;
+    if (!v || v.gone) return 'There is no vendor there.';
+    if (Math.hypot(v.x - a.s.x, v.y - a.s.y) > HS.VENDOR.REACH + .25) return 'Walk up to the vendor.';
+    const h = this.vendorHouse(v);
+    if (h) { if (!HS.inside(HS.rects(h.plan, h.x, h.y, h.side), Math.floor(a.s.x), Math.floor(a.s.y))) return 'Step inside to deal with the vendor.'; if (this.vendorRole(h, a) === 'banned') return 'You are banned from this house.'; }
+    else if (v.owner !== a.characterId) return v.name + ' has no house to trade in and sells nothing.';   // fails closed: only its owner may still take everything back
+    return { v, B };
+  }
+  /* what a character sees at a vendor: its goods and prices; its owner also sees the gold it holds and its wage */
+  vendorView(a: Actor, v: Vendor, msg?: string) {
+    const SF = this.SF, mine = v.owner === a.characterId, wage = wageOf(v);
+    this.sink(a, 'combat', Object.assign({ k: 'vendor', op: 'view', nid: v.keeper.nid, id: v.id, name: this.vendorShown(v), owner: v.ownerName, mine, quit: v.quit, goods: goodsView(v),
+      purse: SF.count(a.ch.pack, 'gold') + SF.count(a.ch.bank, 'gold') }, mine ? { gold: v.gold, wage, days: wage > 0 ? Math.floor(v.gold / wage) : 0, left: Math.max(0, Math.round(HS.VENDOR.DAY - v.worked)), slots: HS.VENDOR.GOODS } : {}, msg ? { msg } : {}));
+  }
+  vendorOpen(characterId: string, cmd: { at?: number }): string | null {
+    const a = this.actors.get(characterId); if (!a || !a.ch) return 'Vendors are not available.';
+    const r = this.vendorReach(a, cmd.at); if (typeof r === 'string') return r;
+    this.vendorView(a, r.v); return null;
+  }
+  vendor(characterId: string, cmd: VendorCmd): string | null {
+    const a = this.actors.get(characterId); if (!a || !a.ch) return 'Vendors are not available.';
+    if (cmd.op === 'place') return this.vendorPlace(a, cmd);
+    const r = this.vendorReach(a, cmd.at); if (typeof r === 'string') return r;
+    const { v, B } = r, busy = B.busy(v, characterId); if (busy) return busy;
+    if (cmd.op === 'buy') return this.vendorBuy(a, B, v, cmd);
+    if (v.owner !== characterId) return 'Only the one who hired this vendor may do that.';
+    return this.vendorManage(a, B, v, cmd);
+  }
+  private vendorPlace(a: Actor, cmd: VendorCmd): string | null {
+    if (!this.vendorsOn) return 'Vendors are not open on this server yet.';
+    const SF = this.SF, it = cmd.item ? findSid(a.ch.pack.items, cmd.item) : null;
+    if (!it || it.id !== HS.VENDOR.CONTRACT) return 'Use a vendor contract from your backpack.';
+    const x = cmd.x, y = cmd.y; if (!Number.isFinite(x) || !Number.isFinite(y)) return 'Choose where the vendor should stand.';
+    const B = this.vendorsOf(a.realmId); if (B.frozen) return 'The vendors are closed while their ledger is looked into.';
+    if (B.byId.size >= VENDORS.maxPerRealm || !B.roomy()) return 'No more vendors may be hired in this realm.';
+    let h: House | null = null; for (const o of this.housesOf(a.realmId).values()) if (HS.inside(HS.rects(o.plan, o.x, o.y, o.side), Math.floor(x!), Math.floor(y!))) { h = o; break; }
+    if (!h) return 'A vendor stands inside a house.';
+    const here = B.inHouse(h.id), near = here.some(o => Math.hypot(o.x - x!, o.y - y!) < HS.VENDOR.SPACING);
+    const why = HS.vendorPlaceRefusal({ dead: a.ghost, role: this.vendorRole(h, a), pending: !!h.pending, inside: HS.vendorSpotOk(HS.rects(h.plan, h.x, h.y, h.side), x!, y!), dist: Math.hypot(a.s.x - x!, a.s.y - y!), here: here.length, cap: HS.vendorsFor(h.plan), near });
+    if (why) return why;
+    if (this.tradeBy.has(a.characterId)) return 'Finish your trade first.';
+    const o = freshVendor({ realmId: a.realmId, house: h.id, owner: a.characterId, account: a.accountId, ownerName: a.info.name, x: r3(x!), y: r3(y!), now: Math.floor(Date.now() / 1000) });
+    const v = Object.assign(o, { keeper: null as unknown as Keeper }) as Vendor;
+    B.touch(v, a.characterId); v.keeper = this.vendorKeeper(a.realmId, o); B.add(v); this.vendorUndoable(B, v, true);
+    a.ch.pack.items.splice(a.ch.pack.items.indexOf(it), 1); a.ch.pack.ver++;
+    if (this.ledger) this.ledger.character(a.characterId, { realm: a.realmId, op: 'vendor.place', moves: {}, items: [{ sid: it.sid, def: it.id, qty: it.qty, from: a.characterId, to: vholder(v.id) }], detail: { vendor: v.id, house: h.id, x: v.x, y: v.y } });
+    this.stats.vendorsPlaced++;
+    this.inventoryChanged(a, true);
+    this.vendorView(a, v, v.name + ' is hired. Hand them goods to sell, and gold for their wage: ' + HS.vendorWage([]) + ' gold a day, more as the stall fills.');
+    return null;
+  }
+  private vendorBuy(a: Actor, B: VendorBook, v: Vendor, cmd: VendorCmd): string | null {
+    const SF = this.SF, ch = a.ch;
+    if (v.quit) return v.name + ' has quit and sells nothing.';
+    if (v.owner === a.characterId) return 'Take your own goods back instead.';
+    const g = v.goods.find(x => x.it.sid === cmd.item); if (!g) return 'That is no longer for sale.';
+    if (cmd.price !== g.price) return 'The price has changed: it is now ' + g.price.toLocaleString('en-GB') + ' gold.';
+    if (this.tradeBy.has(a.characterId)) return 'Finish your trade first.';
+    const pack = SF.count(ch.pack, 'gold'), bank = SF.count(ch.bank, 'gold'), price = g.price;
+    if (pack + bank < price) return 'You have ' + (pack + bank).toLocaleString('en-GB') + ' gold with you and in the bank; that costs ' + price.toLocaleString('en-GB') + '.';
+    const fromPack = Math.min(pack, price), fromBank = price - fromPack;
+    /* room first, on a copy of the backpack: nothing changes unless it fits */
+    const probe = { items: ch.pack.items.map((i: any) => Object.assign({}, i)), ver: 0 }; if (fromPack) SF.removeQty(probe, 'gold', fromPack);
+    const fit = SF.addItem(probe, Object.assign({}, g.it), SF.EQ.capFor(ch)); if (!fit.ok) return 'Your backpack has no room for that.';
+    this.vendorUndoable(B, v); B.touch(v, a.characterId);
+    v.goods.splice(v.goods.indexOf(g), 1); v.gold += price;
+    if (fromPack && !SF.removeQty(ch.pack, 'gold', fromPack)) throw new Error('vendor buy: pack gold vanished');
+    if (fromBank && !SF.removeQty(ch.bank, 'gold', fromBank)) throw new Error('vendor buy: bank gold vanished');
+    const r = SF.addItem(ch.pack, g.it, SF.EQ.capFor(ch)); if (!r.ok) throw new Error('vendor buy: the item did not fit after all');
+    if (this.ledger) this.ledger.character(a.characterId, { realm: a.realmId, op: 'vendor.buy', moves: { [a.characterId]: -price, [vholder(v.id)]: price }, items: [{ sid: g.it.sid, def: g.it.id, qty: g.it.qty, from: vholder(v.id), to: a.characterId }],
+      detail: { vendor: v.id, price, ...(fromBank ? { pack: -fromPack, bank: -fromBank } : {}) } });
+    this.stats.vendorSales++;
+    this.inventoryChanged(a, true);
+    const what = (g.it.qty > 1 ? g.it.qty + ' ' : '') + (SF.itemName ? SF.itemName(g.it) : g.it.id);
+    this.vendorView(a, v, 'You buy ' + what + ' for ' + price.toLocaleString('en-GB') + ' gold' + (fromBank ? ' (' + fromBank.toLocaleString('en-GB') + ' from your bank)' : '') + '.');
+    const o = this.actors.get(v.owner); if (o && o.realmId === a.realmId && o !== a) this.sink(o, 'combat', { k: 'vendor', op: 'sold', id: v.id, msg: v.name + ' sold ' + what + ' to ' + a.info.name + ' for ' + price.toLocaleString('en-GB') + ' gold.' });
+    return null;
+  }
+  private vendorManage(a: Actor, B: VendorBook, v: Vendor, cmd: VendorCmd): string | null {
+    const SF = this.SF, ch = a.ch, cap = SF.EQ.capFor(ch), H = vholder(v.id), me = a.characterId;
+    const journal = (op: string, moves: Record<string, number>, items: { sid?: string; def: string; qty: number; from?: string; to?: string }[], detail: Record<string, unknown> = {}) => {
+      if (this.ledger) this.ledger.character(me, { realm: a.realmId, op: 'vendor.' + op, moves, items, detail: Object.assign({ vendor: v.id }, detail) }); };
+    switch (cmd.op) {
+      case 'stock': {
+        if (v.quit) return v.name + ' has quit. Dismiss them to take your goods back.';
+        const it = cmd.item ? findSid(ch.pack.items, cmd.item) : null; if (!it) return 'That item is not in your backpack.';
+        const why = HS.vendorGoodRefusal(it, SF.ITEMS[it.id]) || (SF.itemShapeOk(it) ? null : 'That item is damaged.'); if (why) return why;
+        if (v.goods.length >= HS.VENDOR.GOODS) return v.name + ' has no room for more (' + HS.VENDOR.GOODS + ').';
+        if (!HS.vendorPriceOk(cmd.price)) return 'Set a price from 1 to ' + HS.VENDOR.PRICE_MAX.toLocaleString('en-GB') + ' gold.';
+        if (!B.roomy() || Buffer.byteLength(JSON.stringify(rowOfVendor(v))) + Buffer.byteLength(JSON.stringify(publicItem(it))) + 512 > VENDORS.vendorMax) return 'The vendors\' ledger has no room for more goods just now.';
+        this.vendorUndoable(B, v); B.touch(v, me);
+        ch.pack.items.splice(ch.pack.items.indexOf(it), 1); ch.pack.ver++;
+        v.goods.push({ it, price: cmd.price!, desc: HS.vendorDesc(cmd.desc) }); notePeak(v);
+        journal('stock', {}, [{ sid: it.sid, def: it.id, qty: it.qty, from: me, to: H }], { price: cmd.price });
+        this.inventoryChanged(a, true); this.vendorView(a, v); return null;
+      }
+      case 'price': {
+        const g = v.goods.find(x => x.it.sid === cmd.item); if (!g) return 'That is not on the stall.';
+        if (!HS.vendorPriceOk(cmd.price)) return 'Set a price from 1 to ' + HS.VENDOR.PRICE_MAX.toLocaleString('en-GB') + ' gold.';
+        this.vendorUndoable(B, v); B.touch(v, me);
+        if (cmd.desc !== undefined && !B.roomy()) return 'The vendors\' ledger has no room for longer descriptions just now.';
+        g.price = cmd.price!; if (cmd.desc !== undefined) g.desc = HS.vendorDesc(cmd.desc); notePeak(v);
+        journal('price', {}, [], { item: g.it.sid, price: g.price });
+        this.inventoryChanged(a, true); this.vendorView(a, v); return null;
+      }
+      case 'take': {
+        const g = v.goods.find(x => x.it.sid === cmd.item); if (!g) return 'That is not on the stall.';
+        const fit = SF.addItem({ items: ch.pack.items.map((i: any) => Object.assign({}, i)), ver: 0 }, Object.assign({}, g.it), cap); if (!fit.ok) return 'Your backpack has no room for that.';
+        this.vendorUndoable(B, v); B.touch(v, me);
+        v.goods.splice(v.goods.indexOf(g), 1);
+        const def = g.it.id, sid = g.it.sid, qty = g.it.qty, r = SF.addItem(ch.pack, g.it, cap); if (!r.ok) throw new Error('vendor take: the item did not fit after all');
+        journal('take', {}, [{ sid, def, qty, from: H, to: me }]);
+        this.inventoryChanged(a, true); this.vendorView(a, v); return null;
+      }
+      case 'give': {
+        if (v.quit) return v.name + ' has quit. Dismiss them to take your goods back.';
+        const n = cmd.qty; if (!Number.isSafeInteger(n) || n! < 1) return 'Give a whole number of gold.';
+        if (SF.count(ch.pack, 'gold') < n!) return 'You do not carry that much gold.';
+        this.vendorUndoable(B, v); B.touch(v, me);
+        if (!SF.removeQty(ch.pack, 'gold', n)) throw new Error('vendor give: pack gold vanished');
+        v.gold += n!;
+        journal('give', { [me]: -n!, [H]: n! }, []);
+        this.inventoryChanged(a, true); this.vendorView(a, v, v.name + ' takes ' + n!.toLocaleString('en-GB') + ' gold toward their wage.'); return null;
+      }
+      case 'collect': {
+        const n = cmd.qty === undefined ? v.gold : cmd.qty; if (!Number.isSafeInteger(n) || n! < 1 || n! > v.gold) return v.gold ? 'Collect from 1 to ' + v.gold.toLocaleString('en-GB') + ' gold.' : v.name + ' holds no gold.';
+        this.vendorUndoable(B, v); B.touch(v, me);
+        v.gold -= n!; const toBank = this.vendorPay(ch, n!, cap);
+        journal('collect', { [H]: -n!, [me]: n! }, [], toBank ? { bank: toBank } : {});
+        this.inventoryChanged(a, true); this.vendorView(a, v, 'You collect ' + n!.toLocaleString('en-GB') + ' gold' + (toBank ? ' (' + toBank.toLocaleString('en-GB') + ' into your bank: your backpack is full)' : '') + '.'); return null;
+      }
+      case 'rename': {
+        const nm = HS.vendorName(cmd.name, v.name); if (nm === v.name) return null;
+        if (!B.roomy()) return 'The vendors\' ledger has no room for that just now.';
+        this.vendorUndoable(B, v); B.touch(v, me);
+        v.name = nm; v.keeper.post = Object.assign({}, v.keeper.post, { name: this.vendorShown(v) });
+        journal('rename', {}, [], { name: nm });
+        this.event(a.realmId, v.x, v.y, { k: 'vendor', t: v.keeper.nid, name: v.keeper.post.name });
+        this.inventoryChanged(a, true); this.vendorView(a, v); return null;
+      }
+      case 'dismiss': {
+        this.vendorUndoable(B, v); B.touch(v, me);
+        const moved: { sid?: string; def: string; qty: number; from?: string; to?: string }[] = []; let banked = 0;
+        for (const g of v.goods) {
+          const sid = g.it.sid, def = g.it.id, qty = g.it.qty;
+          const r = SF.addItem(ch.pack, g.it, cap); if (!r.ok) { const b = SF.addItem(ch.bank, g.it); if (!b.ok) throw new Error('vendor dismiss: the bank refused an item'); banked++; moved.push({ sid, def, qty, from: H, to: 'bank' }); }
+          else moved.push({ sid, def, qty, from: H, to: me });
+        }
+        const gold = v.gold; v.goods = []; v.gold = 0; v.gone = true;
+        const toBank = gold ? this.vendorPay(ch, gold, cap) : 0;
+        journal('dismiss', gold ? { [H]: -gold, [me]: gold } : {}, moved, { gold, ...(banked || toBank ? { bankItems: banked, bankGold: toBank } : {}) });
+        this.vendorUnkeep(v); this.stats.vendorsDismissed++;
+        this.inventoryChanged(a, true);
+        this.sink(a, 'combat', { k: 'vendor', op: 'gone', id: v.id, nid: v.keeper.nid, msg: v.name + ' packs up and leaves.' + (moved.length || gold ? ' You take back ' + moved.length + ' good' + (moved.length === 1 ? '' : 's') + (gold ? ' and ' + gold.toLocaleString('en-GB') + ' gold' : '') + (banked || toBank ? ' (what did not fit went to your bank)' : '') + '.' : '') });
+        return null;
+      }
+      default: return 'Unknown vendor command.';
+    }
+  }
+  /* gold into the backpack where it fits, the rest into the bank; returns what went to the bank */
+  private vendorPay(ch: any, n: number, cap: any): number {
+    const SF = this.SF; let left = n;
+    const r = SF.addItem(ch.pack, SF.newItem('gold', left), cap); if (r.ok) return 0;
+    let lo = 0, hi = left; while (lo < hi) { const mid = Math.ceil((lo + hi) / 2); const t = SF.addItem({ items: ch.pack.items.map((i: any) => Object.assign({}, i)), ver: 0 }, SF.newItem('gold', mid), cap); if (t.ok) lo = mid; else hi = mid - 1; }
+    if (lo > 0) { const p = SF.addItem(ch.pack, SF.newItem('gold', lo), cap); if (!p.ok) throw new Error('vendor pay: the gold did not fit after all'); left -= lo; }
+    const b = SF.addItem(ch.bank, SF.newItem('gold', left)); if (!b.ok) throw new Error('vendor pay: the bank refused gold');
+    return left;
   }
 
   /* the doors that stand closed in a realm (for the welcome and a resync) */
@@ -5450,6 +5690,7 @@ export class World {
     const shut = k.post.role === 'trader' && !this.keepers.has(k.nid) ? this.folk.get(a.realmId)?.merchant?.stallShut() : null; if (shut) return shut;   // MP-04-01d: the merchant trades only at a market, alive
     if (Math.hypot(k.s.x - a.s.x, k.s.y - a.s.y) > this.eco.reach + .5) return 'You are no longer at the counter.';
     const SF = this.SF, ch = a.ch, post = k.post;
+    if (post.kind === 'vendor') return 'Deal with a hired vendor through its own window.';   // UOR-4a: vendor { op }, never a counter
     if (cmd.op === 'quest') return this.questCounter(a, k, cmd);   // MP-05-10
     if (cmd.op === 'charter') return this.guildCharter(a, k, cmd);   // MP-08c: founding a guild at a bank
     if ((post.kind === 'shop' || post.kind === 'trainer') && this.notoOf(a) === 'murderer') return LAWC.LINES.vendor;   // the PvP law: shopkeepers and trainers will not deal with a murderer (src/law.js lawRefuses); the bank still serves
@@ -5982,11 +6223,12 @@ export class World {
     let snap: CommandSnapshot | null = null;
     try { if (changes && a && a.ch) snap = this.snapshotFor(a); }   // changes false: a look (counter 'open'), nothing to put back
     catch (e) { this.fault('command snapshot', e); return COMMAND_UNDONE; }   // nothing ran yet: nothing changed
-    this.guildMade = null;
-    try { return run(); }
+    this.guildMade = null; this.vendorMade = null;
+    try { const r = run(); this.vendorMade = null; return r; }
     catch (e) {
       this.fault('command', e); this.stats.commandsUndone++;
       if (this.guildMade) { const m = this.guildMade as { realmId: string; g: Guild }; this.guildsOf(m.realmId).unfound(m.g); this.guildMade = null; }   // MP-08c: a founding put back with its gold
+      const vm = this.vendorMade as (() => void) | null; if (vm) { this.vendorMade = null; try { vm(); } catch (e3) { this.fault('vendor undo', e3); this.stats.undoFailed++; throw new UndoFailed(characterId, e3); } }   // UOR-4a
       if (snap) { try { this.restoreFrom(snap); } catch (e2) { this.fault('command undo', e2); this.stats.undoFailed++; throw new UndoFailed(characterId, e2); } }
       return COMMAND_UNDONE;
     }

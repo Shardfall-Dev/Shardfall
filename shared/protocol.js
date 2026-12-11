@@ -245,6 +245,15 @@
    placer hears { op: 'placed', id, msg, moved? } (moved: where it now stands, outside the door, if it stood on the footprint),
    { op: 'blocked', reason, msg, tiles } (the ground refused: the tiles to paint red) or { op: 'refused', id, msg }. Refusals:
    combat { k: 'refused', what: 'house', reason }.
+   Since build vNEXT (UOR-4a, player vendors; no version change; docs/server/VENDORS.md): vendor { op: 'place', item, x, y } hires one
+   from a contract in your backpack inside a house you own or co-own; vendor { op: 'open', at } (at: the vendor's nid) answers at once
+   with combat { k: 'vendor', op: 'view', nid, id, name, owner, mine, quit, goods: [{ ...item, price, desc }], purse, and for the
+   hirer gold, wage, days, left, slots }; buy { at, item, price } (price: the one you were shown; a changed price is refused), and
+   for the hirer stock { at, item, price, desc? }, price { at, item, price, desc? }, take { at, item }, give { at, qty }, collect
+   { at, qty? }, rename { at, name }, dismiss { at }. All but open are value commands confirmed after commit (combat { k: 'saved' |
+   'unsaved' | 'refused', what: 'vendor' }). The hirer hears { k: 'vendor', op: 'sold' | 'quit' | 'gone', id, msg }; everyone in
+   view hears { k: 'vendor', t, quit? | name? } when one quits or is renamed. A vendor is a keeper (actor.enter kind npc, counter
+   'vendor', quit?).
    Since build vNEXT (UOR-1e, Tracking; no version change; the welcome's authoritative.track says the server does it): track { op:
    'look', kind: 'animals' | 'monsters' | 'people' } checks Tracking (once in 10 s) and lists the nearest of that kind in range;
    track { op: 'follow', nid } follows one of the last list; track { op: 'stop' } forgets the trail. The tracker hears combat
@@ -312,7 +321,7 @@
   P.CLOSE = { NORMAL: 1000, GOING_AWAY: 1001, POLICY: 1008, TOO_BIG: 1009, TRY_LATER: 1013,
     UNAUTHORIZED: 4001, FORBIDDEN: 4003, TAKEN_OVER: 4004, PROTOCOL: 4005, RATE_LIMIT: 4008, TOO_MANY: 4009, SESSION_ENDED: 4010 };   // TOO_MANY: too many sockets for the account or the address (MP-01-03)
 
-  P.CLIENT = ['hello', 'ping', 'resync', 'move', 'target', 'war', 'resurrect', 'item', 'counter', 'say', 'door', 'gather', 'cast', 'craft', 'chest', 'lever', 'hotbar', 'fixture', 'gate', 'pet', 'hide', 'ignore', 'trade', 'law', 'thief', 'bard', 'lore', 'track', 'help', 'lock', 'party', 'guild', 'house'];
+  P.CLIENT = ['hello', 'ping', 'resync', 'move', 'target', 'war', 'resurrect', 'item', 'counter', 'say', 'door', 'gather', 'cast', 'craft', 'chest', 'lever', 'hotbar', 'fixture', 'gate', 'pet', 'hide', 'ignore', 'trade', 'law', 'thief', 'bard', 'lore', 'track', 'help', 'lock', 'party', 'guild', 'house', 'vendor'];
   P.TRADE_OPS = ['open', 'add', 'remove', 'gold', 'accept', 'unaccept', 'cancel'];   // MP-06-02: secure two-party trade (docs/server/TRADE.md)
   P.BARD_OPS = ['play', 'peace', 'entice', 'provoke'];   // MP-05-08c: Musicianship, Peacemaking (an area), Enticement { nid }, Provocation { nid, nid2 }
   P.PET_OPS = ['tame', 'stop', 'follow', 'stay', 'attack', 'release', 'feed', 'vet', 'lore', 'herd'];   // MP-05-07: taming and pet commands; MP-05-07b: feed, vet, lore, herd
@@ -320,6 +329,7 @@
   P.LOCK_OPS = ['lock', 'unlock', 'pick', 'arm', 'untrap', 'stop'];   // UOR-1e: lockboxes, keys and practice boxes (docs/server/LOCKS.md)
   P.LORE_OPS = ['anatomy', 'evalint', 'forensic', 'spirit', 'beg'];   // MP-05-08d: the knowledge skills on a body (nid), Spirit Speak, Begging from a townsperson (nid)
   P.HIDE_OPS = ['hide', 'stealth', 'stop'];   // MP-05-08a: Hiding (0.7 s standing still), Stealth (quiet steps while hidden), stop a hiding attempt
+  P.VENDOR_OPS = ['open', 'place', 'buy', 'stock', 'price', 'take', 'give', 'collect', 'rename', 'dismiss'];   // UOR-4a: player vendors (docs/server/VENDORS.md)
   P.HOUSE_OPS = ['survey', 'place'];   // MP-08h-02: survey the ground for a plan, place a house (the sign, lists, contents and upkeep ops come with MP-08h-03 to -06)
   P.THIEF_OPS = ['snoop', 'steal', 'stop'];   // MP-05-08b: look into someone's pack, steal from it (an item seen, or one at random), stop a steal under way
   P.CHEST_OPS = ['open', 'stop', 'search', 'untrap'];   // MP-05-09b: a chest beside you (open it, reopen it, or pick its lock), or stop picking; MP-05-09c: search (Detecting Hidden, no tile), untrap (Remove Trap on a chest's tile)
@@ -505,6 +515,22 @@
       else { if (!onlyKeys(p, ['op', 'deed', 'x', 'y', 'side'])) return 'place takes deed, x, y and side'; if (!P.isUuid(p.deed)) return 'deed must be an item id'; }
       if (!(Number.isSafeInteger(p.x) && Number.isSafeInteger(p.y) && p.x >= 0 && p.y >= 0 && p.x < 1e5 && p.y < 1e5)) return 'x and y must be a whole tile';
       if (!['S', 'E', 'N', 'W'].includes(p.side)) return "side must be 'S', 'E', 'N' or 'W'";
+      return null;
+    },
+    vendor: p => {   // UOR-4a: a player vendor, named by its nid (place: a contract and a spot inside your house)
+      if (!p || !P.VENDOR_OPS.includes(p.op)) return 'op must be one of ' + P.VENDOR_OPS.join(', ');
+      const need = { open: ['at'], place: ['item', 'x', 'y'], buy: ['at', 'item', 'price'], stock: ['at', 'item', 'price'], price: ['at', 'item', 'price'], take: ['at', 'item'], give: ['at', 'qty'], collect: ['at'], rename: ['at', 'name'], dismiss: ['at'] }[p.op];
+      const may = need.concat(p.op === 'stock' || p.op === 'price' ? ['desc'] : p.op === 'collect' ? ['qty'] : []);
+      if (!onlyKeys(p, ['op'].concat(may))) return p.op + ' takes ' + may.join(', ');
+      for (const k of need) if (!has(p, k)) return p.op + ' needs ' + need.join(', ');
+      if (has(p, 'at') && !(Number.isSafeInteger(p.at) && p.at > 0)) return 'at must be the vendor';
+      if (has(p, 'item') && !P.isUuid(p.item)) return 'item must be an item id';
+      if (has(p, 'price') && !(Number.isSafeInteger(p.price) && p.price >= 1 && p.price <= 1e7)) return 'price must be a whole number of gold from 1 to 10,000,000';
+      if (has(p, 'qty') && !(Number.isSafeInteger(p.qty) && p.qty >= 1 && p.qty <= 1e12)) return 'qty must be a positive whole number';
+      if (has(p, 'desc') && !(typeof p.desc === 'string' && p.desc.length <= 120)) return 'desc must be text up to 120 characters';
+      if (has(p, 'name') && !(typeof p.name === 'string' && p.name.length >= 1 && p.name.length <= 48)) return 'name must be text up to 48 characters';
+      for (const k of ['desc', 'name']) if (has(p, k) && /[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/.test(p[k])) return k + ' must be well-formed text';
+      if (has(p, 'x') && !(typeof p.x === 'number' && Number.isFinite(p.x) && p.x >= 0 && p.x < 1e5 && typeof p.y === 'number' && Number.isFinite(p.y) && p.y >= 0 && p.y < 1e5)) return 'x and y must be a place in the world';
       return null;
     },
     track: p => !onlyKeys(p, ['op', 'kind', 'nid']) || !P.TRACK_OPS.includes(p.op) ? 'op must be one of ' + P.TRACK_OPS.join(', ')

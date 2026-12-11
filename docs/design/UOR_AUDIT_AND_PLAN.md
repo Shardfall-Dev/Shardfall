@@ -223,7 +223,7 @@ Design first (architect, Opus high on the open question of where houses may stan
 
 | Row | Task | Model | Notes |
 | --- | --- | --- | --- |
-| UOR-4a | **Hired vendors** in a house: priced goods, wages from sales or bank, the owner collects gold; buying from a vendor is an atomic trade | Opus medium + security review | needs UOR-1a, UOR-3 |
+| UOR-4a | **Hired vendors** in a house: priced goods, wages from sales or bank, the owner collects gold; buying from a vendor is an atomic trade | Opus medium + security review | built online (docs/design/VENDORS.md); wages come from the vendor's own gold only |
 | UOR-4b | **Economy sim update**: vendors, house prices and decay as sinks in `npm run test:economy` | Opus medium | answers the open "sinks ~4 %" question |
 
 ### Stage UOR-5: animals (M then L)

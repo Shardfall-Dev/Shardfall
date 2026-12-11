@@ -1,6 +1,6 @@
 {
  "format": 1,
- "build": "0.252",
+ "build": "0.255",
  "world": "6e7c113a",
  "posts": [
   {
@@ -1498,6 +1498,7 @@
   "travelloaf": 3,
   "trousers": 10,
   "twohandedaxe": 100,
+  "vendor_contract": 1250,
   "venom": 22,
   "vial": 3,
   "vikingsword": 85,

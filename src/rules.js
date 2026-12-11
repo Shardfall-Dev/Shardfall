@@ -508,6 +508,7 @@ SF.addDeeds = HS => {
   for (const pid of Object.keys(HS.PLANS)) { const p = HS.PLANS[pid]; if (p.later) continue; const id = HS.deedId(pid);
     SF.ITEMS[id] = { id, n: 'Deed: ' + p.n.toLowerCase(), kg: .1, cat: 'scroll', icon: 'tmap', deed: pid, online: true, trade: true }; SF.PRICES[id] = p.price; }
   SF.ITEMS[HS.SURVEY_ROD] = { id: HS.SURVEY_ROD, n: 'Surveyor\'s rod', kg: 1, cat: 'tool', icon: 'rod', survey: true, trade: true }; SF.PRICES[HS.SURVEY_ROD] = HS.SURVEY_PRICE;
+  if (HS.VENDOR) { const V = HS.VENDOR; SF.ITEMS[V.CONTRACT] = { id: V.CONTRACT, n: 'Contract of hire: vendor', kg: .1, cat: 'scroll', icon: 'tmap', vendor: true, online: true, trade: true }; SF.PRICES[V.CONTRACT] = V.PRICE; }   // UOR-4a: a player vendor, placed in your house
 };
 
 let UID = 1;
