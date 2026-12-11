@@ -186,6 +186,18 @@ Progress saves to the browser's local storage. If a save cannot be read, the sta
 - `tests/los-smoke/run.py` — line of sight in Chrome through real mouse, touch and key events at desktop and phone sizes: a held spell (at a creature and at the ground), a bow shot, the Attack button's aim assist and the Q target cycle are refused behind a wall and work in the open, with the wall both placed by the test and a real building wall found in the world: `python3 tests/los-smoke/run.py Shardfall_v0.120.html`
 - `tests/painted-smoke/run.py` — painted candidates in Chrome: flag off untouched, strict and bodies modes, fallbacks, equip/unequip, NPCs on the same path, save/reload, atlas preview, phone: `python3 tests/painted-smoke/run.py Shardfall_v0.113.html [chrome] [--shots DIR]`
 
+## vNEXT — Online: the help menu, player reports and the Game Master help queue (MP-08d)
+
+The classic help menu, online (`docs/server/HELP.md`). Nothing changes offline.
+
+- **Help** on the bottom bar (also Options → Help): page a Game Master when you are stuck, someone is harassing you, something is broken, or anything else. One page at a time; you are told when a Game Master has it and when it is closed, with their reply. **Withdraw** takes it back.
+- **Report a player**: choose them, ⋯ → **Report**. What was said near you in the last few minutes (only lines you saw) goes with the report, with who stood near and where.
+- **Help me to a town**: stand still for 30 seconds, out of combat and not a criminal, and you are taken to the nearest town (from a dungeon level, Abeerdoom). Once every 6 hours per account.
+- Game Masters (moderator or admin) see the queue in the online GM tools: claim, go to the page with their own character, send a stuck player to town, close with a note and a reply. Every step is audited; a GM never answers their own page.
+- Limits against spam: 2 minutes between pages, 10 a day per account. Old pages are cleared: unanswered after 14 days, the speech in a closed page after 30, the page after 180. The account export lists your pages; deleting the account deletes them.
+- Server: migration `20261211100000_help_pages.sql` (`game.help_pages`), protocol `help { op }` (no version change), GM permission `help`.
+- Tests: `tests/server/help.test.ts`, `tests/server/unit/help.test.ts`, and the browser flow `tests/e2e/online_flow.py` (a report from the phone).
+
 ## v0.243 — Online: the Ashfen outlaws and dungeon expeditions (MP-04-04e, part 3)
 
 The last of the offline adventurer life now runs on the server too (`docs/server/ADVENTURERS.md` "Outlaws and expeditions").

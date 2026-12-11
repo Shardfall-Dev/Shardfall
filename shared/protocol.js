@@ -233,7 +233,15 @@
    Since build vNEXT (MP-05-08c, the bard's songs; no version change; the welcome's authoritative.bard says the server does them):
    bard { op: 'play' | 'peace' } or bard { op: 'entice', nid } or bard { op: 'provoke', nid, nid2 } (creatures). The bard hears
    combat { k: 'bard', op, ok, msg, n?, dur?, t?, t2? }; everyone in view sees combat { k: 'song', a, op, ok, t?, t2?, mons?, r? }
-   (mons: the creatures calmed). Refusals: combat { k: 'refused', what: 'bard', reason }. */
+   (mons: the creatures calmed). Refusals: combat { k: 'refused', what: 'bard', reason }.
+   Since build vNEXT (MP-08d, the help menu: page a Game Master, report a player; no version change: older clients ignore the new
+   kind): help { op: 'page', cat, text, about? } files a page (cat one of P.HELP_CATS; text up to P.HELP_TEXT_MAX characters; about:
+   the id of a character in your realm, for a report); help { op: 'cancel' } withdraws your open page; help { op: 'status' } asks
+   for it again; help { op: 'stuck' } starts the self-help journey to the nearest town (stand still P.HELP_STUCK_WAIT s, out of
+   combat, not a criminal; once every P.HELP_STUCK_HOURS hours per account); help { op: 'stop' } gives that up. You hear
+   combat { k: 'help', ph, msg?, page?, left? }: ph 'page' (page: your open page { id, cat, status, at } or null), 'stuck' (left:
+   seconds to wait), 'sent' (you were moved to a town), 'stopped', 'claimed' (a Game Master took your page), 'closed' (msg, and a
+   Game Master's reply if one was written). Refusals: combat { k: 'refused', what: 'help', reason }. */
 (function (root, factory) {
   const P = factory();
   if (typeof module !== 'undefined' && module.exports) module.exports = P; else root.SF_PROTOCOL = P;
@@ -251,7 +259,7 @@
   P.CLOSE = { NORMAL: 1000, GOING_AWAY: 1001, POLICY: 1008, TOO_BIG: 1009, TRY_LATER: 1013,
     UNAUTHORIZED: 4001, FORBIDDEN: 4003, TAKEN_OVER: 4004, PROTOCOL: 4005, RATE_LIMIT: 4008, TOO_MANY: 4009, SESSION_ENDED: 4010 };   // TOO_MANY: too many sockets for the account or the address (MP-01-03)
 
-  P.CLIENT = ['hello', 'ping', 'resync', 'move', 'target', 'war', 'resurrect', 'item', 'counter', 'say', 'door', 'gather', 'cast', 'craft', 'chest', 'lever', 'hotbar', 'fixture', 'gate', 'pet', 'hide', 'ignore', 'trade', 'law', 'thief', 'bard', 'lore'];
+  P.CLIENT = ['hello', 'ping', 'resync', 'move', 'target', 'war', 'resurrect', 'item', 'counter', 'say', 'door', 'gather', 'cast', 'craft', 'chest', 'lever', 'hotbar', 'fixture', 'gate', 'pet', 'hide', 'ignore', 'trade', 'law', 'thief', 'bard', 'lore', 'help'];
   P.TRADE_OPS = ['open', 'add', 'remove', 'gold', 'accept', 'unaccept', 'cancel'];   // MP-06-02: secure two-party trade (docs/server/TRADE.md)
   P.BARD_OPS = ['play', 'peace', 'entice', 'provoke'];   // MP-05-08c: Musicianship, Peacemaking (an area), Enticement { nid }, Provocation { nid, nid2 }
   P.PET_OPS = ['tame', 'stop', 'follow', 'stay', 'attack', 'release', 'feed', 'vet', 'lore', 'herd'];   // MP-05-07: taming and pet commands; MP-05-07b: feed, vet, lore, herd
@@ -261,6 +269,11 @@
   P.CHEST_OPS = ['open', 'stop', 'search', 'untrap'];   // MP-05-09b: a chest beside you (open it, reopen it, or pick its lock), or stop picking; MP-05-09c: search (Detecting Hidden, no tile), untrap (Remove Trap on a chest's tile)
   P.IGNORE_OPS = ['add', 'remove'];   // MP-08a: ignore another character's speech, or stop ignoring it
   P.IGNORE_MAX = 100;                 // MP-08a: names on one character's ignore list
+  P.HELP_OPS = ['page', 'cancel', 'status', 'stuck', 'stop'];   // MP-08d: the help menu (docs/server/HELP.md)
+  P.HELP_CATS = ['stuck', 'harass', 'bug', 'other'];           // MP-08d: what a page is about (harass: report a player)
+  P.HELP_TEXT_MAX = 400;              // MP-08d: characters in a page's text
+  P.HELP_STUCK_WAIT = 30;             // MP-08d: seconds standing still before the self-help journey to a town
+  P.HELP_STUCK_HOURS = 6;             // MP-08d: one self-help journey per account this often
   P.HOTBAR_SLOTS = 12;   // MP-05-03b: the page keeps 9 (three pages of three); a little room
   P.CAST_OPS = ['prep', 'release', 'cancel', 'meditate'];   // MP-05-06: prepare a spell, release the held one at a target (nid: yourself, a character or a creature; MP-05-06b: rune, or x and y, for the travel spells), let it go
   P.COUNTER_OPS = ['open', 'buy', 'sell', 'deposit', 'depositgold', 'depositworn', 'withdraw', 'train', 'quest'];
@@ -371,6 +384,15 @@
     },
     ignore: p => !onlyKeys(p, ['op', 'id']) || !P.IGNORE_OPS.includes(p.op) ? 'op must be one of ' + P.IGNORE_OPS.join(', ')
       : !(typeof p.id === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(p.id)) ? 'id must be a character id' : null,   // MP-08a
+    help: p => {   // MP-08d: page { cat, text, about? }; cancel, status, stuck, stop take nothing else
+      if (!isObj(p) || !P.HELP_OPS.includes(p.op)) return 'op must be one of ' + P.HELP_OPS.join(', ');
+      if (p.op !== 'page') return onlyKeys(p, ['op']) ? null : p.op + ' takes nothing else';
+      if (!onlyKeys(p, ['op', 'cat', 'text', 'about'])) return 'unexpected field';
+      if (!P.HELP_CATS.includes(p.cat)) return 'cat must be one of ' + P.HELP_CATS.join(', ');
+      if (typeof p.text !== 'string' || p.text.length > P.HELP_TEXT_MAX) return 'text must be up to ' + P.HELP_TEXT_MAX + ' characters';
+      if (has(p, 'about') && !P.isUuid(p.about)) return 'about must be a character id';
+      return null;
+    },
     law: p => !onlyKeys(p, ['op', 'id']) || p.op !== 'report' ? "op must be 'report'"
       : !(typeof p.id === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(p.id)) ? 'id must be a character id' : null,   // the PvP law
     bard: p => {   // MP-05-08c: play, peace; entice { nid }; provoke { nid, nid2 } (two creatures)
