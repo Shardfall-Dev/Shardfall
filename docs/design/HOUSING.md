@@ -82,8 +82,12 @@ authority), by the client's preview, by the offline game and by the tests. It re
 (`water`, `road`, `town`, `starter`, `spawn`, `node`, `house`, `occupied`, `pocket` …) and the offending tiles for the
 preview to paint red.
 
-The world export gains a **housing mask** (`resources.json` `housing`: a run-length bitmap of tiles where a footprint may
-stand once the 12 m rules are applied to fixed things), built by `tools/export-world.py` from the game's own data, so the
+A lone tree blocks only its own tile; a **grove** (`HOUSE.GROVE`, 12 trees within 3 m) counts as a resource node for the 12 m
+rule, so houses may stand in open woodland but not in a forest's heart (MP-08h-01; without it only 7 % of the land was open).
+
+The world export gains a **housing mask** (`server/data/housing.bin.gz`: one byte per tile, 0 where a footprint or margin tile may
+stand once the 12 m rules are applied to fixed things, else the first reason why not; its hash and counts in `resources.json`
+`housing`), built by `tools/export-world.py` from the game's own data, so the
 server checks fixed rules with one lookup per tile and only the dynamic ones (other houses, occupants) live.
 
 ### 4.2 How (the survey and the place)
