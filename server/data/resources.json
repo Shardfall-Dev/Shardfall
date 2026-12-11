@@ -1,6 +1,6 @@
 {
  "format": 1,
- "build": "0.250",
+ "build": "0.252",
  "world": "6e7c113a",
  "W": 2620,
  "H": 1520,
@@ -1796,6 +1796,39 @@
     ]
    },
    {
+    "id": "CF1",
+    "n": "A Fire in the Wild",
+    "npc": "outfitter",
+    "town": "abeerdoom",
+    "giver": "Wendel Crane",
+    "skill": "camping",
+    "min": 0,
+    "after": null,
+    "grant": [
+     {
+      "id": "kindling",
+      "qty": 4
+     },
+     {
+      "id": "bedroll",
+      "qty": 1,
+      "ifNone": true
+     }
+    ],
+    "reward": {
+     "gold": 15,
+     "items": []
+    },
+    "steps": [
+     {
+      "need": 1
+     },
+     {
+      "need": 1
+     }
+    ]
+   },
+   {
     "id": "CG1",
     "n": "The Cemetery Gate",
     "npc": "trainer",
@@ -1920,6 +1953,52 @@
      {
       "need": 1
      },
+     {
+      "need": 1
+     }
+    ]
+   },
+   {
+    "id": "FS1",
+    "n": "A Line in the Water",
+    "npc": "fishmonger",
+    "town": "abeerdoom",
+    "giver": "Dunstan Reel",
+    "skill": "fishing",
+    "min": 0,
+    "after": null,
+    "grant": [
+     {
+      "id": "rod",
+      "qty": 1,
+      "ifNone": true
+     }
+    ],
+    "reward": {
+     "gold": 12,
+     "items": []
+    },
+    "steps": [
+     {
+      "need": 2
+     }
+    ]
+   },
+   {
+    "id": "HD1",
+    "n": "Out of Sight",
+    "npc": "rogue",
+    "town": "abeerdoom",
+    "giver": "Nell Cutter",
+    "skill": "hiding",
+    "min": 0,
+    "after": null,
+    "grant": [],
+    "reward": {
+     "gold": 10,
+     "items": []
+    },
+    "steps": [
      {
       "need": 1
      }
@@ -2069,6 +2148,32 @@
        "mat": "iron",
        "n": 4
       }
+     }
+    ]
+   },
+   {
+    "id": "TJ1",
+    "n": "Timber for the Hearth",
+    "npc": "carpenter",
+    "town": "abeerdoom",
+    "giver": "Edwin Hartwood",
+    "skill": "lumberjacking",
+    "min": 0,
+    "after": null,
+    "grant": [
+     {
+      "id": "hatchet",
+      "qty": 1,
+      "ifNone": true
+     }
+    ],
+    "reward": {
+     "gold": 12,
+     "items": []
+    },
+    "steps": [
+     {
+      "need": 3
      }
     ]
    },

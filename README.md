@@ -178,10 +178,11 @@ Progress saves to the browser's local storage. If a save cannot be read, the sta
 - `tests/loot-smoke/run.py` — loot and carving guards in Chrome (ghost, stale window, pending open, expired body, reclaim, ghost HUD body), and through `steal_persist.py` stolen creature loot across save and reload (SF-QA-024): `python3 tests/loot-smoke/run.py Shardfall_v0.113.html`
 - `tests/cemetery-smoke/run.py` — the town cemeteries in Chrome (one per starting town, outside and near the guard zone, fence and one gate, graves, kit sprites, the walk back to town, day and night spawns, the rare lich, first loot, the ghoul): `python3 tests/cemetery-smoke/run.py Shardfall_v0.84.html`
 - `tests/server/unit/chat.test.ts` — the chat rules and the `say` protocol message; `tests/server/realtime.test.ts` covers delivery by range and limits.
+- `tests/server/unit/backup.test.ts`, `tests/server/backup.test.ts` — MP-09-03 backups: a live backup is one snapshot, restored into an empty database identical to its manifest, the server boots on it with a balanced audit; damaged, unfinished, newer-server and non-empty-target cases refused (`docs/server/BACKUPS.md`). Needs `pg_dump` / `pg_restore` at least the server's major version.
 - `tests/server/unit/living.test.ts`, `tests/server/living.test.ts` — Server Living World step 1: a realm alive with nobody online, the population through a restart (ids, places, spawner timers, time away, dice), settling, rejected rows, an unreadable database, epoch fencing; the second file runs it on PostgreSQL without a single client.
 - `tests/housing.test.js` — player housing's pure rules (`shared/housing.js`, MP-08h-01): plans, placement against the exported mask, roles and lists, secure access, the weekly upkeep, unpaid stages, the visit clock and the fall: `node tests/housing.test.js`
 - `tests/greenhand.test.js` — the Greenhand standing's pure rules (`shared/greenhand.js`): 5 hours, renouncing twice, damaged records are veterans, the harm and loot rules: `node tests/greenhand.test.js`
-- `tests/greenhand-smoke/run.py` — the Greenhand standing in Chrome: green name, a hostile creature holds back until struck, death keeps the belongings and carries the ghost, another's kill waits two minutes, no attacking the innocent, renouncing, the time running out, reload, old saves are veterans: `python3 tests/greenhand-smoke/run.py Shardfall_v0.250.html`
+- `tests/greenhand-smoke/run.py` — the Greenhand standing in Chrome: green name, a hostile creature holds back until struck, death keeps the belongings and carries the ghost, another's kill waits two minutes, no attacking the innocent, renouncing, the time running out, reload, old saves are veterans: `python3 tests/greenhand-smoke/run.py Shardfall_v0.252.html`
 - `tests/nameplate-smoke/run.py` — overhead names in Chrome: every drawn actor named with nothing selected, measured heights (rat, person, troll, boss), notoriety, hostility and ownership colours and tags, zoom, six overlapping rats, deterministic layout, selection, hidden / invisible / not drawn, ghost, Menu → Names, phone portrait and landscape, save and reload: `python3 tests/nameplate-smoke/run.py Shardfall_v0.113.html [chrome] [screenshot-dir]`
 - `tests/controls-smoke/run.py` — v0.82 movement and targeting in Chrome: the one world speed constant (walk 4.1, run 5.3 tiles a second, shared with the online step), sprint drain 5 a second, holding the right mouse button walks toward the pointer (Shift runs, the pointer steers, release stops, no browser menu over the world, no drift on your own feet), keyboard walking, left click still selects, and the red outline on the creature you attack (a selected one keeps its ring only; name height still measured): `python3 tests/controls-smoke/run.py Shardfall_v0.113.html`
 - `tests/gm-smoke/clips.py` — gear graphics beyond idle (Stage 6b) in Chrome: every weapon, armour set, clip, direction and body through the real renderer; art gaps graded against `tests/gm-smoke/clips_baseline.json`: `python3 tests/gm-smoke/clips.py Shardfall_v0.131.html [chrome] [--shots DIR] [--update-baseline]`
@@ -215,6 +216,25 @@ The first build step of player housing (`docs/design/HOUSING.md`). Nothing chang
 - `shared/housing.js` (`SF_HOUSING`, in the game and on the server) holds every housing rule and number: the nine plans (three cottages, two halls and the corner house now; tower, keep and castle later), footprints that fit the town kit in both orientations, placement (`canPlace`: a 2-tile open margin, 25 m from any town's guarded ground, clear of Abeerdoom's new-player grounds, 12 m from roads, creature haunts and camps, ore, groves and gathering spots, shrines, stairs, dungeon mouths, workplaces, posts and cemeteries, 12 m between houses, nobody standing there; never on the old Saltmarsh island or in a pocket), who may do what (owner, co-owner, friend, anyone, banned; list caps; secure access levels), and the owner's upkeep rule: a weekly fee of about 4 % of the deed price from the upkeep purse and then the bank, up to 8 weeks prepaid, warning stages, the fall after 4 unpaid weeks or 90 days with no visit.
 - `tools/export-world.py` now writes where a house may stand: `server/data/housing.bin.gz` (one byte per tile saying why not, or open) with its hash and counts in `resources.json` `housing`; about a third of the dry wild land is open to houses. `server/src/world/housing.ts` loads it.
 - Tests: `node tests/housing.test.js` (every rule) and `tests/server/unit/housing.test.ts` (the mask against the server's terrain).
+
+## v0.252 — Server: backups, the restore drill and incident runbooks (MP-09-03)
+
+The online realm's data can now be backed up and brought back, and there are written steps for when things go wrong (`docs/server/BACKUPS.md`, `docs/server/RUNBOOKS.md`). Nothing about play changes.
+
+- `npm run db:backup` takes one consistent copy of the game's data while the server runs: a single snapshot, a manifest with the file's checksum and a fingerprint of every table and each realm's gold. Player sessions are never in a backup.
+- `npm run db:restore` restores only into an empty database, all or nothing, refuses a damaged file or a backup from a newer server, and checks the restored data against the fingerprint before anything else runs. `npm run db:drill` does both against a scratch database; `npm run db:status` shows each realm's owner, last save and economy audit.
+- Runbooks for a database outage, a dupe, a leaked secret and two servers on one realm.
+- Tests: `tests/server/backup.test.ts` (a backup taken while a writer commits comes back identical, the server boots on it and the gold audit balances; damaged, unfinished, newer and non-empty cases refused), `tests/server/unit/backup.test.ts`.
+## v0.252 — Online: parties (MP-08b)
+
+Players online can now band together the old-school way (`docs/server/SOCIAL.md` "Parties").
+
+- Choose another player, press ⋯ and **Invite to party**. They have 30 seconds to accept in the Party window. A party holds up to ten, only the leader invites or removes, and the next member leads when the leader leaves.
+- Members see each other's health in the Party window and as green dots on the minimap.
+- **Let my party loot my body**: switched on, your party may take from your body without becoming criminals. Otherwise the law treats members like anyone else.
+- No party chat: speech stays overhead. A party is not saved: leaving the world leaves it.
+- Server: `party` client message, `server/src/world/party.ts`; tests `tests/server/unit/party.test.ts` and a gateway test in `tests/server/trade.test.ts`.
+
 ## v0.249 — Richer magic loot: durability, slayers, wands and charged jewellery (UOR-7)
 
 More kinds of magic loot, offline and online, under Shardfall's own names (`docs/design/MAGIC_LOOT.md`; rules in `src/equipment.js` `SF.MAGIC_LOOT`, shared with the server).
@@ -291,6 +311,11 @@ Four short Abeerdoom errands that teach how the town's services work (`docs/desi
 - **A Safe Place for Gold** (Aldous Penwright, West Bank): deposit, then withdraw. **A Fair Price** (Hal Brightwater): buy one thing, sell one back. **Binding Wounds** (Brother Cael): carry two bandage treatments through. **A Lesson Paid For** (Sister Ilse): buy one lesson from any teacher; her speech also tells what a ghost does. No skill is asked; each gives a little gold to try with and a purse at the end.
 - Two small new quest events, `trade` (buy, sell, deposit, withdraw, train) and `bandage`, fire from the counters and from a finished treatment, offline (`src/game.js`) and online (`World.counter`, `finishBandage`, `STEP_RULES` in `server/src/world/quests.ts`). The bank panel now shows its giver's quest like a shop does.
 - `server/data/resources.json` re-exported. Tests: `tests/server/unit/quests.test.ts` and `tests/abeerdoom-smoke/run.py` (10c).
+
+### Batch 3: timber, fish, a fire and a camp, and keeping out of sight
+
+- **Timber for the Hearth** (Edwin Hartwood, joiner): fell 3 logs (a hatchet is lent if you have none). **A Line in the Water** (Dunstan Reel, Fish Hall): land 2 fish (a rod is lent). **A Fire in the Wild** (Wendel Crane, outfitter): light a campfire, then make camp by it (kindling and a bedroll handed over; it explains the logout rule). **Out of Sight** (Nell Cutter, dock fixer): hide successfully.
+- Two small new quest events, `camp` (`lit`, `made`) and `hide`, plus fishing now reports a `harvest`; offline (`src/game.js`) and online (`World.lightKindling`, `campUse`, `hideStep`). Steps are independent counters, as in the earlier batches. Tests: `tests/server/unit/quests.test.ts`, `tests/abeerdoom-smoke/run.py` (10e).
 
 ## v0.242 — Online: the adventurers learn, mend their kit, walk back as ghosts and move between towns (MP-04-04e, part 2)
 
