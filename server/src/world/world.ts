@@ -2981,6 +2981,7 @@ export class World {
     if (!b.self && (Math.hypot(t.s.x - a.s.x, t.s.y - a.s.y) > SF.FIRST_AID.range + USE.reachLag || !this.sightOf(a, t))) return tell(`${Who} moved out of reach; the ${FA_WORD[b.kind]} is wasted.`);
     const st = this.patientOf(t), now = SF.firstAidKind(st);
     if (now !== b.kind) return tell(b.kind === 'res' ? `${Who} is no longer a ghost.` : now === 'res' ? `${Who} died before you finished.` : now === 'cure' ? `${Who} was poisoned before you finished; this bandage was for wounds.` : now === 'heal' ? 'The poison is already gone; this bandage was for poison.' : `${Who} no longer needs treatment.`);
+    this.questHappened(a, { type: 'bandage', kind: b.kind });   // Stage 4 (game.js finishFirstAid): a treatment carried through counts for Binding Wounds
     const ch = a.ch, real = b.kind !== 'heal', K = SF.SK;
     const heal = real ? K.base(ch, 'healing') : K.value(ch, 'healing'), ana = real ? K.base(ch, 'anatomy') : K.value(ch, 'anatomy');   // cure and resurrection: the 60/60 and 80/80 thresholds read real skill
     const r = SF.firstAidResolve({ kind: b.kind, heal, ana, slips: b.slips, missing: st.max - st.hp }, this.crng);
@@ -5044,6 +5045,7 @@ export class World {
       default: return 'Unknown counter command.';
     }
     if (!r.ok) return r.reason;
+    this.questHappened(a, { type: 'trade', op: cmd.op === 'depositgold' || cmd.op === 'depositworn' ? 'deposit' : cmd.op as 'buy' | 'sell' | 'deposit' | 'withdraw' | 'train', skill: r.skill });   // Stage 4 (game.js ACT buy/sell/dep/wd/train): the starter lessons count what the counter did
     if (r.skill) { a.dirty = true; this.sink(a, 'gain', { skill: r.skill, value: r.to, lesson: { from: r.from, price: -(r.gold || 0), full: r.full, keeper: post.name } }); }
     this.inventoryChanged(a, true, look);
     this.sink(a, 'counter', r.note ? Object.assign(this.counterView(a, k), { say: r.note }) : this.counterView(a, k));   // D-03: 'That is all I can pay for today.'
