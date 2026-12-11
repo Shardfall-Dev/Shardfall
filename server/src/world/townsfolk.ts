@@ -56,6 +56,7 @@ import MV = require('../../../shared/movement');
 import type { SimApi, SimSearch } from '../../../shared/game-rules-adapter';
 import { Merchant, checkTrader, type TraderData, type Cargo, type MerchantHost } from './merchant';   // MP-04-01b
 import { Adventurers, checkAdventurers, checkAdvTowns, type AdvData, type AdvHost, type AdvTowns } from './adventurers';   // MP-04-04d
+import { checkExpeditions, type ExpData } from './expeditions';   // MP-04-04e part 3
 
 export type Spot = [number, number];
 /* [from, to, act, spots]: one block of the day (src/townlife.js LIFE_SCHED), with where the game sends this person for it */
@@ -66,7 +67,7 @@ export interface FolkData { id: string; name: string; role: string; prof: string
 export type Seat = [number, number, number, number];
 /* MP-04-02e: an upper floor (src/storeys.js): its stair foot on the street, the landing at the top in its pocket, and the pocket's box */
 export interface Storey { id: string; foot: Spot; landing: Spot; box: [number, number, number, number] }
-export interface TownsfolkData { world: string; build: string; people: FolkData[]; shelters: Record<string, Spot[]>; lines: Record<string, string[]>; seats: Seat[]; storeys: Storey[]; trader?: TraderData | null; adventurers?: AdvData[]; advTowns?: AdvTowns | null }
+export interface TownsfolkData { world: string; build: string; people: FolkData[]; shelters: Record<string, Spot[]>; lines: Record<string, string[]>; seats: Seat[]; storeys: Storey[]; trader?: TraderData | null; adventurers?: AdvData[]; advTowns?: AdvTowns | null; expeditions?: ExpData | null }
 
 export const FOLK = {
   pace: .55,            // game.js lifeGo: townsfolk walk at SF.WALK × .55
@@ -158,7 +159,7 @@ export function checkTownsfolk(m: any): TownsfolkData {
   const floor = (p: Spot) => storeys.findIndex(st => p[0] >= st.box[0] && p[0] < st.box[2] && p[1] >= st.box[1] && p[1] < st.box[3]);
   for (const st of storeys) if (floor(st.landing) < 0 || floor(st.foot) >= 0) throw new Error('townsfolk.json: the stair of ' + st.id + ' does not join the street to its floor');
   for (const f of m.people) for (const b of f.blocks) for (const p of b[3]) if (p[0] >= 2100 && p[0] <= 2600 && p[1] <= 120 && floor(p) < 0) throw new Error('townsfolk.json: ' + f.id + ' sleeps on no floor with a stair');
-  return { world: m.world, build: m.build, people: m.people, shelters, lines, seats, storeys, trader: checkTrader(m.trader), ...((list: AdvData[]) => ({ adventurers: list, advTowns: checkAdvTowns(m.advTowns, list) }))(checkAdventurers(m.adventurers)) };   // MP-04-01b: the travelling merchant
+  return { world: m.world, build: m.build, people: m.people, shelters, lines, seats, storeys, trader: checkTrader(m.trader), ...((list: AdvData[]) => ({ adventurers: list, advTowns: checkAdvTowns(m.advTowns, list) }))(checkAdventurers(m.adventurers)), expeditions: checkExpeditions(m.expeditions) };   // MP-04-01b: the travelling merchant
 }
 
 export interface Folk {
@@ -214,7 +215,7 @@ export interface FolkHost {
 
 /* the tile search's view of the ground: standable tile centres and free steps, cached per tile (game.js navStatic / navCanStep),
    on the ground as exported (every door open). One per ground, shared by every realm. */
-class Ground {
+export class Ground {
   private pass: Uint8Array; private edge: Uint8Array; private edgeOk: Uint8Array;
   constructor(readonly w: COL.World) { const n = w.W * w.H; this.pass = new Uint8Array(n); this.edge = new Uint8Array(n); this.edgeOk = new Uint8Array(n); }
   passable = (x: number, y: number) => {
@@ -243,14 +244,14 @@ class Ground {
   }
 }
 const grounds = new WeakMap<COL.World, Ground>();
-const groundOf = (w: COL.World) => { let g = grounds.get(w); if (!g) grounds.set(w, g = new Ground(w)); return g; };
+export const groundOf = (w: COL.World) => { let g = grounds.get(w); if (!g) grounds.set(w, g = new Ground(w)); return g; };
 const hashOf = (s: string) => { let h = 2166136261; for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619); return h >>> 0; };
 const r2 = (v: number) => Math.round(v * 100) / 100;
 /* string-pull a tile path into few waypoints, as SIM.smoothPath, but looking at most SMOOTH_AHEAD tiles ahead from each corner: the
    game's version tries every later point from each corner, which on a 300-tile walk round Abeerdoom's river is tens of thousands
    of swept checks in one tick; a corner every 24 tiles at most changes nothing a player can see */
 const SMOOTH_AHEAD = 24;
-function smooth(path: number[][], clear: (ax: number, ay: number, bx: number, by: number) => boolean) {
+export function smooth(path: number[][], clear: (ax: number, ay: number, bx: number, by: number) => boolean) {
   if (path.length < 3) return path.slice(); const out = [path[0]]; let i = 0;
   while (i < path.length - 1) { let j = Math.min(path.length - 1, i + SMOOTH_AHEAD); while (j > i + 1 && !clear(path[i][0], path[i][1], path[j][0], path[j][1])) j--; out.push(path[j]); i = j; }
   return out;
@@ -289,7 +290,7 @@ export class Townsfolk {
       this.merchant = m; for (const f of m.bodies) { this.byNid.set(f.nid, f); host.place(f); }
     }
     if (data.adventurers && data.adventurers.length && host.adv) {
-      const A = new Adventurers(realmId, data.adventurers, SIM, host.adv, walk / FOLK.pace, host.adv.rng, data.advTowns || null);
+      const A = new Adventurers(realmId, data.adventurers, SIM, host.adv, walk / FOLK.pace, host.adv.rng, data.advTowns || null, data.expeditions || null);
       this.adventurers = A; for (const f of A.bodies) { this.byNid.set(f.nid, f); host.place(f); }
     }
   }
@@ -616,5 +617,5 @@ export class Townsfolk {
   /* MP-04-01c: Tobin's and Hale's health, so a page can show it (and strike them) */
   private fightPayload(f: Folk) { const fr = (this.merchant && this.merchant.combatant(f.nid)) || (this.adventurers && this.adventurers.combatant(f.nid)); return fr ? { hp: Math.ceil(fr.hp), max: fr.max } : {}; }
   /* MP-04-04d: an adventurer's look (the wardrobe dresses it by body and cloth, as advMake) and archetype */
-  private advPayload(f: Folk) { const a = this.adventurers && this.adventurers.of(f.nid); return a ? { look: { body: a.d.body, cloth: a.d.cloth }, style: a.d.style, ...(a.town !== a.d.town ? { lives: a.town } : {}) } : {}; }
+  private advPayload(f: Folk) { const a = this.adventurers && this.adventurers.of(f.nid); return a ? { look: { body: a.d.body, cloth: a.d.cloth }, style: a.d.style, ...(a.town !== a.d.town ? { lives: a.town } : {}), ...(a.noto !== 'innocent' ? { noto: a.noto === 'murderer' ? 'm' : 'c' } : {}) } : {}; }   // noto: an outlaw grey or red (MP-04-04e part 3)
 }

@@ -37,9 +37,10 @@ import type { SimApi } from '../../../shared/game-rules-adapter';
 import type { WorldSystem } from './living';
 import type { Fighter, Blow } from './merchant';
 import { newFolk, type Folk, type FolkData, type Spot } from './townsfolk';
+import { Expeditions, type ExpData, type ExpMember } from './expeditions';
 
 export interface GroundData { x: number; y: number; key: string; type: string | null; diff: number; road?: boolean; path: Spot[] }
-export interface AdvData { id: string; name: string; style: string; town: string; courage: number; body: string; cloth: string; home: Spot; grounds: GroundData[] }
+export interface AdvData { id: string; name: string; style: string; town: string; courage: number; body: string; cloth: string; home: Spot; grounds: GroundData[]; crim: 'murderer' | 'thief' | null }
 
 /* the exported adventurers: a hand edit or a bad export must stop the boot */
 export function checkAdventurers(list: any, styles?: Record<string, unknown>): AdvData[] {
@@ -50,12 +51,13 @@ export function checkAdventurers(list: any, styles?: Record<string, unknown>): A
   for (const a of list) {
     if (!a || typeof a.id !== 'string' || ids.has(a.id) || typeof a.name !== 'string' || typeof a.style !== 'string' || typeof a.town !== 'string' || !num(a.courage) || a.courage < 0 || a.courage > 1 || !spot(a.home)) throw new Error('townsfolk.json: bad adventurer ' + (a && a.id));
     if (styles && !styles[a.style]) throw new Error('townsfolk.json: adventurer ' + a.id + ' has an unknown style ' + a.style);
+    if (a.crim !== undefined && a.crim !== null && a.crim !== 'murderer' && a.crim !== 'thief') throw new Error('townsfolk.json: adventurer ' + a.id + ' has an unknown crime ' + a.crim);   // MP-04-04e part 3: the Ashfen outlaws
     ids.add(a.id);
     if (!Array.isArray(a.grounds) || !a.grounds.length) throw new Error('townsfolk.json: adventurer ' + a.id + ' has no hunting ground');
     for (const g of a.grounds) if (!g || !num(g.x) || !num(g.y) || typeof g.key !== 'string' || !Array.isArray(g.path) || g.path.length < 2 || !g.path.every(spot) || Math.hypot(g.path[0][0] - a.home[0], g.path[0][1] - a.home[1]) > .01) throw new Error('townsfolk.json: adventurer ' + a.id + ' has a bad ground ' + (g && g.key));
   }
   return list.map((a: any) => ({ id: a.id, name: a.name, style: a.style, town: a.town, courage: a.courage, body: a.body === 'female' ? 'female' : 'male', cloth: typeof a.cloth === 'string' ? a.cloth : '', home: a.home,
-    grounds: a.grounds.map((g: any) => ({ x: g.x, y: g.y, key: g.key, type: typeof g.type === 'string' ? g.type : null, diff: num(g.diff) ? g.diff : 0, road: !!g.road, path: g.path })) }));
+    grounds: a.grounds.map((g: any) => ({ x: g.x, y: g.y, key: g.key, type: typeof g.type === 'string' ? g.type : null, diff: num(g.diff) ? g.diff : 0, road: !!g.road, path: g.path })), crim: a.crim || null }));
 }
 
 /* MP-04-04e part 2: moving on to another town (src/online.js onAdvTownsSource, townsfolk.json advTowns): each town's hub (its first
@@ -67,11 +69,11 @@ export function checkAdvTowns(t: any, list: AdvData[]): AdvTowns | null {
   const num = (v: unknown) => typeof v === 'number' && Number.isFinite(v), spot = (p: unknown): p is Spot => Array.isArray(p) && p.length === 2 && num(p[0]) && num(p[1]);
   const way = (r: unknown) => Array.isArray(r) && r.length >= 2 && r.every(spot), near = (p: Spot, q: Spot) => Math.hypot(p[0] - q[0], p[1] - q[1]) < .01;
   if (typeof t !== 'object' || !t.hubs || !t.guests || !t.toHub || !t.roads) throw new Error('townsfolk.json: bad advTowns');
-  const towns = new Set(list.map(a => a.town));
+  const law = list.filter(a => !a.crim), towns = new Set(law.map(a => a.town));   // MP-04-04e part 3: the outlaws never move on (advThink: !A.crim)
   for (const k of Object.keys(t.hubs)) if (!towns.has(k) || !spot(t.hubs[k])) throw new Error('townsfolk.json: advTowns bad hub ' + k);
   for (const k of towns) if (!t.hubs[k]) throw new Error('townsfolk.json: advTowns has no hub for ' + k);
   for (const k of Object.keys(t.guests)) if (!t.hubs[k] || !Array.isArray(t.guests[k]) || !t.guests[k].every(spot)) throw new Error('townsfolk.json: advTowns bad guest homes ' + k);
-  for (const a of list) { const r = t.toHub[a.id]; if (!way(r) || !near(r[0], a.home) || !near(r[r.length - 1], t.hubs[a.town])) throw new Error('townsfolk.json: advTowns bad way to the hub for ' + a.id); }
+  for (const a of law) { const r = t.toHub[a.id]; if (!way(r) || !near(r[0], a.home) || !near(r[r.length - 1], t.hubs[a.town])) throw new Error('townsfolk.json: advTowns bad way to the hub for ' + a.id); }
   for (const k of Object.keys(t.roads)) { const [x, y] = k.split('>'), r = t.roads[k]; if (!t.hubs[x] || !t.hubs[y] || !(x < y) || !way(r) || !near(r[0], t.hubs[x]) || !near(r[r.length - 1], t.hubs[y])) throw new Error('townsfolk.json: advTowns bad road ' + k); }
   return { hubs: t.hubs, guests: t.guests, toHub: t.toHub, roads: t.roads };
 }
@@ -121,9 +123,13 @@ const FLEE_LINES = ['Fall back!', 'Too many of them!', 'I need to get out of her
 const HELP_LINES = ['I have it!', 'Hold on, friend!', 'Over here, beast!'];
 const WON_LINES = ['Got it.', 'That is done.', 'Next!'];
 const SELF_LINES = ['You will regret that!', 'Thief! Murderer!', 'Guards! Guards!'];
+/* MP-04-04e part 3: the Ashfen outlaws (src/npcdeath.js, src/adventurers.js advThink / advProvoked) */
+const PREY_LINES = ['Your purse or your life. Both, then.', 'Nobody will hear you out here.', 'Should have stayed in town.'];
+const CRIM_BACK = ['You will regret that!', 'So that is how it is.'];
 const KEEP = new Set(['bandage', 'draught', 'arrow']);   // ADV_KEEP: supplies it uses, never sold (reagents too)
 
-export type AdvMode = 'town' | 'out' | 'hunt' | 'fight' | 'return' | 'flee' | 'help' | 'loot' | 'ghost' | 'reclaim' | 'travel';
+export type AdvMode = 'town' | 'out' | 'hunt' | 'fight' | 'return' | 'flee' | 'help' | 'loot' | 'ghost' | 'reclaim' | 'travel' | 'exp';
+export type Noto = 'innocent' | 'criminal' | 'murderer';
 export interface Supplies { bandage: number; draught: number; arrow: number; reagent: number }
 export interface Adv {
   d: AdvData; f: Folk; fr: Fighter; D: any;
@@ -146,9 +152,16 @@ export interface Adv {
   town: string; home: Spot; G: GroundData[];
   trip: { to: string; home: Spot; path: Spot[]; wi: number } | null;
   body: string | null; bodyAt: number; healer: { x: number; y: number } | null; dry: number; outKills: number; movedTrip: number; noRepair: number; skillSum: number;
+  /* MP-04-04e part 3: an outlaw's notoriety as last told, its next chance at prey (CRIM_CFG.crimeGap), the bodies it has robbed, whether
+     its loot errand is a robbery; an expedition (expeditions.ts) or the way home from a dungeon */
+  noto: Noto; nextCrime: number; robbed: string[]; rob: boolean; preyRatio: number;
+  exp: ExpMember | null;
 }
 /* what the adventurers need of the world (world.ts) */
 export interface FoeView { nid: number; x: number; y: number; hp: number; max: number; power: number; onMe: boolean; onFriend: boolean; hostile: boolean; live: boolean; creature: boolean }
+/* MP-04-04e part 3: SIM.crimPrey's and SIM.crimBody's candidates */
+export interface PreyView { nid: number; id: string; x: number; y: number; dist: number; ratio: number; guarded: boolean; hpF: number }
+export interface BodyView { key: string; x: number; y: number; dist: number; items: number; lawful: boolean; guarded: boolean }
 export interface AdvHost {
   now(): number; hour(): number;
   world(realmId: string): COL.World;
@@ -177,6 +190,17 @@ export interface AdvHost {
   reclaim(a: Adv, id: string): any[] | null;                // everything on its body, off the ground (journalled); null: gone
   make(id: string): any;                                    // a new piece of kit (SF.EQ.make)
   merchantOut(): boolean;                                   // Tobin is on his road
+  /* MP-04-04e part 3: the outlaws and the law (world.ts; shared/law.js on the realm's law, the outlaw's id as its actor) */
+  prey(a: Adv, r: number): PreyView[];                      // people a cutthroat might attack (crimPreyFor): characters, Tobin, the lawful adventurers
+  bodies(a: Adv, r: number, want: (it: any) => boolean): BodyView[];   // people's bodies an outlaw might rob (crimBodyFor)
+  robbing(a: Adv, id: string): void;                        // it takes from a person's body: inside its loot rights an innocent's is a crime (npcdLooted)
+  noto(a: Adv): Noto;                                       // its notoriety (the realm's law)
+  notoTold(a: Adv): void;                                   // it changed: tell those who see it
+  lawState(a: Adv): { flag: number; counts: number[] };     // for the save, as a character's (seconds left, seconds since each count)
+  lawAdopt(a: Adv, s: unknown): void;
+  /* MP-04-04e part 3: dungeon expeditions (expeditions.ts) */
+  power(a: Adv): number;                                    // advPower: its weapon skill, or Magery for a caster, the stronger
+  preyIn(a: Adv, box: number[], cap: number, x: number, y: number): { nid: number; name: string; x: number; y: number } | null;   // expPrey
   rng: () => number;
   SF: any;
 }
@@ -192,8 +216,10 @@ export class Adventurers {
   readonly byNid = new Map<number, Adv>();
   stats = { outings: 0, kills: 0, deaths: 0, returns: 0, flees: 0, casts: 0, fizzles: 0, bandages: 0, potions: 0, swings: 0, shots: 0, settled: 0, helps: 0, cries: 0, watches: 0, unstuck: 0,
     loots: 0, sold: 0, soldGold: 0, bought: 0, spent: 0, paidIn: 0, outside: 0, banked: 0, short: 0, leftBehind: 0,
-    gains: 0, repairs: 0, repairGold: 0, repairIn: 0, moves: 0, rises: 0, ghostHops: 0, reclaimed: 0, lostBodies: 0, rekits: 0, rekitGold: 0 };
-  constructor(readonly realmId: string, data: AdvData[], private SIM: SimApi, private host: AdvHost, private walkSpeed: number, private rng: () => number, private towns: AdvTowns | null = null) {
+    gains: 0, repairs: 0, repairGold: 0, repairIn: 0, moves: 0, rises: 0, ghostHops: 0, reclaimed: 0, lostBodies: 0, rekits: 0, rekitGold: 0,
+    preys: 0, robberies: 0 };
+  readonly X: Expeditions;   // MP-04-04e part 3: dungeon expeditions
+  constructor(readonly realmId: string, data: AdvData[], readonly SIM: SimApi, readonly host: AdvHost, private walkSpeed: number, readonly rng: () => number, readonly towns: AdvTowns | null = null, exp: ExpData | null = null) {
     for (const d of data) {
       const D = (SIM.ADV_STYLES as any)[d.style]; if (!D) continue;
       const f = newFolk(host.nextNid(), realmId, { id: d.id, name: d.name, role: 'adventurer', prof: 'adventurer', town: d.town, home: d.home, blocks: [] } as FolkData);
@@ -203,13 +229,17 @@ export class Adventurers {
         foeAt: 0, mana: D.int, sup: this.stock(D), gold: ADVENT.gold0, tend: null, prep: null, castReady: 0, potAt: 0, prog: { t: 0, d: Infinity }, sayAt: 0, townAt: -1e9, safeAt: 0,
         rec: { kills: 0, deaths: 0, trips: 0, casts: 0, bandages: 0, helps: 0, flees: 0, loots: 0, earned: 0, sold: 0, spent: 0, gains: 0, repairs: 0, moves: 0, rises: 0, reclaimed: 0 },
         pack: [], bank: ADVENT.bank0, spare: {}, haul: 0, lootQ: null, lootBack: 'hunt', lootAt: 0, busyAt: 0, noShop: -1e9,
-        town: d.town, home: d.home, G: d.grounds, trip: null, body: null, bodyAt: 0, healer: null, dry: 0, outKills: 0, movedTrip: -1, noRepair: -1e9, skillSum: 0 };
+        town: d.town, home: d.home, G: d.grounds, trip: null, body: null, bodyAt: 0, healer: null, dry: 0, outKills: 0, movedTrip: -1, noRepair: -1e9, skillSum: 0,
+        noto: 'innocent', nextCrime: 0, robbed: [], rob: false, preyRatio: 0, exp: null };
       a.skillSum = this.skillTenths(a);
       f.act = 'town'; f.doing = 'rest'; f.sent = 'town|rest';
       this.list.push(a); this.byNid.set(f.nid, a);
     }
+    this.X = new Expeditions(this, exp);
   }
-  private get cfg() { return this.SIM.ADV_CFG; }
+  byId(id: string) { return this.list.find(a => a.d.id === id) || null; }
+  get cfg() { return this.SIM.ADV_CFG; }
+  private get crimCfg() { return this.SIM.CRIM_CFG; }
   get bodies(): Folk[] { return this.list.map(a => a.f); }
   /* what an adventurer carries out of town (advMake's kit, topped up to ADV_CFG.stock as advShop buys) */
   private stock(D: any): Supplies {
@@ -218,9 +248,9 @@ export class Adventurers {
   }
   combatant(nid: number): Fighter | null { const a = this.byNid.get(nid); return a && a.fr.dead === null ? a.fr : null; }
   of(nid: number) { return this.byNid.get(nid) || null; }
-  private caster(a: Adv) { return a.D.style === 'mage' || a.D.style === 'healer'; }
+  caster(a: Adv) { return a.D.style === 'mage' || a.D.style === 'healer'; }
   /* its skills as it has learned them (skOf: the real value, tenths / 10) on its own body; its Intelligence (mana) likewise */
-  private skill(a: Adv, k: string) { const s = a.fr.ch && a.fr.ch.skills && a.fr.ch.skills[k]; return s ? s.v / 10 : (a.D.skills && a.D.skills[k]) || 0; }
+  skill(a: Adv, k: string) { const s = a.fr.ch && a.fr.ch.skills && a.fr.ch.skills[k]; return s ? s.v / 10 : (a.D.skills && a.D.skills[k]) || 0; }
   private int(a: Adv): number { return a.fr.ch && fin(a.fr.ch.int) ? a.fr.ch.int : a.D.int; }
   /* ---------- MP-04-04e part 2: learning (the shared skill engine with its own body as the character: advLearn, advCheck) ---------- */
   private learn(a: Adv, key: string, chance: number, ok: boolean, win?: number[]) { const ch = a.fr.ch; if (ch) this.host.SF.SK.use(ch, key, chance, ok, { rng: this.rng, now: this.host.now() }, win); }
@@ -232,17 +262,17 @@ export class Adventurers {
     const mx = Math.max(1, Math.round(this.host.maxHp(a.fr))); if (mx !== a.fr.max) { a.fr.max = mx; a.fr.hp = Math.min(mx, a.fr.hp); a.f.changed = true; }
   }
   private ground(a: Adv) { return a.g >= 0 ? a.G[a.g] || null : null; }
-  private say(a: Adv, lines: string[] | string, gap = ADVENT.sayGap) {
+  say(a: Adv, lines: string[] | string, gap = ADVENT.sayGap) {
     const now = this.host.now(); if (now < a.sayAt || !this.host.hears(this.realmId, a.f.s.x, a.f.s.y, ADVENT.hear)) return;
     a.sayAt = now + gap; this.host.told(a.f, typeof lines === 'string' ? lines : lines[Math.floor(this.rng() * lines.length)]);
   }
-  private set(a: Adv, mode: AdvMode, doing: string) {
+  set(a: Adv, mode: AdvMode, doing: string) {
     if (a.mode !== mode) { a.was = a.mode; a.mode = mode; a.modeAt = this.host.now(); a.prog = { t: this.host.now(), d: Infinity }; }
     const k = mode + '|' + doing; a.f.act = mode; a.f.doing = doing; if (k !== a.f.sent) { a.f.sent = k; this.host.told(a.f); }
   }
-  private inTown(a: Adv) { return Math.hypot(a.f.s.x - a.home[0], a.f.s.y - a.home[1]) < 6; }
+  inTown(a: Adv) { return Math.hypot(a.f.s.x - a.home[0], a.f.s.y - a.home[1]) < 6; }
   private night() { const h = this.host.hour(); return h >= this.cfg.nightAt || h < this.cfg.dayStart; }
-  private seen(a: Adv) { return this.host.seen(this.realmId, a.f.s.x, a.f.s.y); }
+  seen(a: Adv) { return this.host.seen(this.realmId, a.f.s.x, a.f.s.y); }
 
   /* ---------- MP-04-01c: blows (world.ts calls hurt for a creature's or a character's blow) ---------- */
   hurt(fr: Fighter, dmg: number, by: Blow | null): boolean {
@@ -252,14 +282,15 @@ export class Adventurers {
     if (a.prep && dmg > 0) this.interrupt(a);   // advInterrupt: damage breaks the cast
     fr.hp -= dmg;
     if (fr.hp <= 0) { fr.hp = 0; this.die(a, by); return true; }
-    if (by && (!fr.foe || !this.host.foeAt(this.realmId, fr.foe)) && a.mode !== 'flee') {
-      if (by.creature || this.host.rights(a, by.nid)) { fr.foe = by.nid; a.foeAt = now; if (!by.creature) this.say(a, SELF_LINES, 4); this.set(a, 'fight', 'fight'); }
+    if (by && (!fr.foe || !this.host.foeAt(this.realmId, fr.foe)) && a.mode !== 'flee' && this.host.foeAt(this.realmId, by.nid)) {   // one it can fight back (not a guard of the watch)
+      if (by.creature || a.d.crim || this.host.rights(a, by.nid)) { fr.foe = by.nid; a.foeAt = now; if (!by.creature) this.say(a, a.d.crim ? CRIM_BACK : SELF_LINES, 4); this.set(a, 'fight', 'fight'); }   // advProvoked: an outlaw always fights back
     }
     return false;
   }
   /* advDies: a body with everything it wore and carried (world.ts folkDied), and its ghost stays in the world to walk to a healer */
   private die(a: Adv, by: Blow | null) {
-    const fr = a.fr; fr.dead = this.host.now(); fr.foe = 0; a.prep = null; a.tend = null; a.help = null; a.roam = null; a.trip = null; a.anchor = null;
+    this.X.died(a);   // MP-04-04e part 3: on an expedition the other turns for home (expDied)
+    const fr = a.fr; fr.dead = this.host.now(); fr.foe = 0; a.prep = null; a.tend = null; a.help = null; a.roam = null; a.trip = null; a.anchor = null; a.rob = false;
     a.rec.deaths++; this.stats.deaths++; a.lootQ = null;
     a.body = this.host.died(fr, by, a.gold, this.carried(a)) || null; a.gold = 0; a.sup = { bandage: 0, draught: 0, arrow: 0, reagent: 0 }; a.pack = []; a.spare = {}; a.haul = 0;
     a.f.speed = 0; a.healer = this.nearestHealer(a); this.set(a, 'ghost', 'walk');
@@ -274,6 +305,7 @@ export class Adventurers {
   private ghostStep(a: Adv, dt: number, now: number): boolean {
     const h = a.healer || (a.healer = this.nearestHealer(a)), late = now - (a.fr.dead ?? now) > this.cfg.ghostWait;
     if (!h) { if (late) this.rise(a); return false; }
+    if (!late || this.seen(a)) { const up = this.X.climb(a, dt, ADVENT.ghostPace); if (up !== null) { if (!this.X.levelOf(a.f.s.x, a.f.s.y)) a.healer = null; return up; } }   // MP-04-04e part 3: fallen in a dungeon, up its stairs first (advHealer: none down there)
     if (Math.hypot(h.x - a.f.s.x, h.y - a.f.s.y) <= ADVENT.healerNear) { this.rise(a); return false; }
     if (late && !this.seen(a)) {
       const w = this.host.world(this.realmId), p = COL.nearestStand(w, h.x + .9, h.y + .9, 3) || { x: h.x, y: h.y };
@@ -290,7 +322,8 @@ export class Adventurers {
   /* its body is gone (looted bare, decayed) or out of its reach: home, to buy new kit from its bank (advRekit) */
   private lost(a: Adv) { if (a.body) this.stats.lostBodies++; a.body = null; this.homeFrom(a); }
   /* home from wherever it stands: back to the nearest point of its way and along it, or straight home without one */
-  private homeFrom(a: Adv) {
+  homeFrom(a: Adv) {
+    if (this.X.levelOf(a.f.s.x, a.f.s.y)) { this.X.sendHome(a); return; }   // MP-04-04e part 3: in a dungeon: up its stairs and home along the way
     const g = this.ground(a); a.help = null; a.roam = null;
     if (g) { let bi = 0, bd = Infinity; g.path.forEach((p, i) => { const d = Math.hypot(p[0] - a.f.s.x, p[1] - a.f.s.y); if (d < bd) { bd = d; bi = i; } }); a.anchor = { x: g.path[bi][0], y: g.path[bi][1] }; a.wi = bi; this.set(a, 'return', 'walk'); }
     else { a.anchor = null; a.townAt = this.host.now(); this.set(a, 'town', 'walk'); }
@@ -299,7 +332,8 @@ export class Adventurers {
   private reclaimStep(a: Adv, dt: number, now: number): boolean {
     const b = a.body ? this.host.bodyAt(a.body) : null; if (!b) { this.lost(a); return false; }
     if (Math.hypot(b.x - a.f.s.x, b.y - a.f.s.y) > ADVENT.bodyNear) {
-      if (now - a.bodyAt > ADVENT.bodyGiveUp) { this.lost(a); return false; }
+      if (now - a.bodyAt > ADVENT.bodyGiveUp * (this.X.levelOf(b.x, b.y) ? 4 : 1)) { this.lost(a); return false; }   // a body in a dungeon is a longer walk
+      const w = this.X.walkTo(a, b.x, b.y, dt, ADVENT.pace, ADVENT.bodyNear * .6); if (w !== null) return w;   // MP-04-04e part 3: down (or up) a dungeon's stairs to it
       return this.straight(a, b.x, b.y, dt, ADVENT.pace, ADVENT.bodyNear * .6);
     }
     const got = this.host.reclaim(a, a.body!); a.body = null;
@@ -311,7 +345,7 @@ export class Adventurers {
   cry(x: number, y: number) {
     this.stats.cries++; const r = this.SIM.AMB_CFG.help;
     for (const a of this.list) {
-      if (a.fr.dead !== null || a.mode === 'town' || a.mode === 'flee' || a.fr.hp < a.fr.max * .6 || Math.hypot(a.f.s.x - x, a.f.s.y - y) > r) continue;
+      if (a.fr.dead !== null || a.d.crim || a.exp || a.mode === 'town' || a.mode === 'flee' || a.fr.hp < a.fr.max * .6 || Math.hypot(a.f.s.x - x, a.f.s.y - y) > r) continue;
       if (!a.help) { a.rec.helps++; this.stats.helps++; if (!a.anchor) a.anchor = this.wayPoint(a); }
       a.help = { x, y }; a.helpAt = this.host.now();
       if (a.mode !== 'fight') this.set(a, 'help', 'walk');
@@ -340,6 +374,7 @@ export class Adventurers {
         case 'flee': moved = a.trip ? this.tripStep(a, dt, ADVENT.run) : this.homeStep(a, dt, ADVENT.run); break;
         case 'travel': moved = this.tripStep(a, dt, ADVENT.pace); break;
         case 'reclaim': moved = this.reclaimStep(a, dt, now); break;
+        case 'exp': moved = this.X.step(a, dt, now); break;   // MP-04-04e part 3
         case 'hunt': moved = this.roamStep(a, dt, now); break;
         case 'help': moved = a.help ? this.straight(a, a.help.x, a.help.y, dt, ADVENT.run, ADVENT.helpNear) : false; break;
         case 'loot': moved = this.lootStep(a, dt, now); break;
@@ -403,7 +438,7 @@ export class Adventurers {
   /* ---------- movement ---------- */
   /* straight towards a point through the realm's collision (sliding round what is in the way); out of everyone's sight it is simply
      there at the same pace. True: it moved. Gives up after ADVENT.stuckS without gaining ground twice (prog). */
-  private straight(a: Adv, x: number, y: number, dt: number, pace: number, near: number): boolean {
+  straight(a: Adv, x: number, y: number, dt: number, pace: number, near: number): boolean {
     const f = a.f, dx = x - f.s.x, dy = y - f.s.y, l = Math.hypot(dx, dy); if (l <= near) return false;
     const v = this.walkSpeed * pace * MV.MOVE_SCALE, sp = Math.min(l - near * .5, v * dt); if (sp <= 0) return false;
     const x0 = f.s.x, y0 = f.s.y;
@@ -439,7 +474,7 @@ export class Adventurers {
     if (a.wi > this.ground(a)!.path.length - 1) a.wi = this.ground(a)!.path.length - 1;
     return this.alongWay(a, dt, -1, pace);
   }
-  private arrived(a: Adv) {
+  arrived(a: Adv) {
     const now = this.host.now(); if (a.g >= 0 && a.outKills >= 0) a.dry = a.rec.kills > a.outKills ? 0 : a.dry + 1; a.outKills = -1;   // outings in a row without a kill (moveOn)
     a.g = -1; a.wi = 0; a.anchor = null; a.help = null; a.roam = null; a.townAt = now; a.rec.trips++; this.stats.returns++;
     a.busyAt = now; this.set(a, 'town', 'rest');   // MP-04-04e: it sells, restocks and banks at its town's market (errand)
@@ -521,7 +556,7 @@ export class Adventurers {
   }
   /* near a character it walks to the remains and rummages; with nobody near it simply has it */
   private lootStep(a: Adv, dt: number, now: number): boolean {
-    const q = a.lootQ; if (!q || now - q.at > ADVENT.lootGiveUp) { a.lootQ = null; this.afterFight(a); return false; }
+    const q = a.lootQ; if (!q || now - q.at > ADVENT.lootGiveUp) { a.lootQ = null; a.rob = false; this.afterFight(a); return false; }
     if (this.seen(a)) {
       if (Math.hypot(q.x - a.f.s.x, q.y - a.f.s.y) > ADVENT.lootReach) { a.lootAt = 0; return this.straight(a, q.x, q.y, dt, ADVENT.pace, ADVENT.lootReach * .8); }
       if (!a.lootAt) { a.lootAt = now + ADVENT.lootWait; this.set(a, 'loot', 'loot'); return false; }
@@ -530,6 +565,7 @@ export class Adventurers {
     this.take(a, q.id); a.lootQ = null; a.lootAt = 0; this.afterFight(a); return false;
   }
   private take(a: Adv, id: string) {
+    if (a.rob) { this.host.robbing(a, id); a.rob = false; this.stats.robberies++; }   // MP-04-04e part 3: a person's body (npcdLooted: a crime inside its loot rights)
     const got = this.host.loot(a, id, it => this.wants(it), Math.max(0, ADVENT.carry - this.packKg(a))); if (!got || !got.length) return;
     let v = 0; for (const it of got) v += this.stow(a, it);
     a.rec.loots++; a.rec.earned += v; this.stats.loots++;
@@ -545,7 +581,7 @@ export class Adventurers {
   }
 
   /* ---------- MP-04-04e: in town (advTown): sell the loot, restock, bank ---------- */
-  private errand(a: Adv, now: number): boolean { return this.sellAll(a) || this.repair(a, now) || this.rekit(a) || this.shop(a, now) || this.toBank(a); }
+  errand(a: Adv, now: number): boolean { return this.sellAll(a) || this.repair(a, now) || this.rekit(a) || this.shop(a, now) || this.toBank(a); }
   /* ---------- MP-04-04e part 2: its kit's wear (advWorst), repairs (advRepair) and buying lost kit back (advRekit) ---------- */
   private kit(a: Adv): any[] { const eq = a.fr.ch && a.fr.ch.equip; return eq ? Object.keys(eq).map(k => eq[k]).filter(Boolean) : []; }
   /* the worst piece it wears, as a share of its durability (SIM.advChoose worst) */
@@ -602,7 +638,7 @@ export class Adventurers {
     for (const r of R) have[r] = a.sup.reagent + (a.spare[r] || 0);
     const ids = ['bandage', 'arrow', 'draught', ...R], prices = this.host.prices(a, ids);
     let funds = a.gold + a.bank - ADVENT.keepBack;
-    const plan = this.SIM.advShopping(a.D.style, have, funds, prices, R, this.cfg) as { buys: { id: string; qty: number; cost: number }[] };
+    const plan = this.SIM.advShopping(a.D.style, have, funds, prices, R, this.X.shopCfg(a) || this.cfg) as { buys: { id: string; qty: number; cost: number }[] };
     let got = 0;
     for (const b of plan.buys) {
       if (funds <= 0) break;
@@ -625,9 +661,11 @@ export class Adventurers {
   /* ---------- about once a second: what to do (advThink, SIM.advChoose) ---------- */
   think() {
     const now = this.host.now();
+    this.X.tick(now);   // MP-04-04e part 3: now and then two of one town set out for a dungeon (expTick)
     for (const a of this.list) {
       if (a.fr.dead !== null) continue;   // a ghost walks (ghostStep)
       if (now < a.thinkAt) continue; a.thinkAt = now + .8;
+      if (a.d.crim) { const n = this.host.noto(a); if (n !== a.noto) { a.noto = n; this.host.notoTold(a); } }   // MP-04-04e part 3: grey or red, those who see it are told
       this.learnt(a);
       this.decide(a, now);
     }
@@ -638,11 +676,18 @@ export class Adventurers {
     let foe: FoeView | null = null;
     const cur = fr.foe ? this.host.foeAt(this.realmId, fr.foe) : null;
     if (cur && Math.hypot(cur.x - a.f.s.x, cur.y - a.f.s.y) < C.leash) { const list = this.host.foes(a, C.leash); foe = list.find(o => o.nid === fr.foe) || null;
-      if (!foe && this.host.rights(a, fr.foe)) foe = { nid: fr.foe, x: cur.x, y: cur.y, hp: 1, max: 1, power: 0, onMe: true, onFriend: false, hostile: true, live: true, creature: false }; }
-    const walking = a.mode === 'out' || a.mode === 'return' || a.mode === 'travel' || a.mode === 'reclaim';
+      if (!foe && (a.d.crim || this.host.rights(a, fr.foe))) foe = { nid: fr.foe, x: cur.x, y: cur.y, hp: 1, max: 1, power: a.d.crim ? a.preyRatio * fr.hp * ADVENT.power : 0, onMe: true, onFriend: false, hostile: true, live: true, creature: false }; }   // a person: an outlaw regardless of the law (advThink)
+    const ex = this.X.phase(a), walking = a.mode === 'out' || a.mode === 'return' || a.mode === 'travel' || a.mode === 'reclaim' || (a.mode === 'exp' && ex !== 'in');
+    /* MP-04-04e part 3: a cutthroat picks its prey before any creature (crimPreyFor: out of town, at 70 % health or more, at most once
+       every CRIM_CFG.crimeGap seconds; SIM.crimPrey: the weakest, nearest person it expects to beat, never where a guard would see it) */
+    let prey = false;
+    if (!foe && a.d.crim === 'murderer' && (a.mode === 'hunt' || a.mode === 'out' || a.mode === 'return') && now >= a.nextCrime && fr.hp >= fr.max * .7) {
+      const K = this.crimCfg, pick = this.SIM.crimPrey(this.host.prey(a, K.sight), K) as PreyView | null;
+      if (pick) { a.nextCrime = now + K.crimeGap; a.preyRatio = pick.ratio; prey = true; this.stats.preys++; foe = { nid: pick.nid, x: pick.x, y: pick.y, hp: 1, max: 1, power: pick.ratio * fr.hp * ADVENT.power, onMe: false, onFriend: false, hostile: true, live: true, creature: false }; }
+    }
     if (!foe && a.mode !== 'town' && a.mode !== 'flee' && !walking) {
-      const mine = fr.hp * ADVENT.power, seek = a.mode === 'hunt' || a.mode === 'help';
-      const road = !!this.ground(a)?.road, cands = this.host.foes(a, C.sight).filter(o => o.onMe || o.onFriend || (a.mode === 'help' ? o.hostile : seek && !road)).map(o => ({ id: o.nid, c: o, dist: Math.hypot(o.x - a.f.s.x, o.y - a.f.s.y), hpF: o.hp / Math.max(1, o.max), ratio: o.power / Math.max(1, mine), onMe: o.onMe, onFriend: o.onFriend, hostile: o.hostile }));
+      const mine = fr.hp * ADVENT.power, seek = a.mode === 'hunt' || a.mode === 'help', goal = ex === 'in' ? this.X.goalOf(a) : 0;
+      const road = !!this.ground(a)?.road, cands = this.host.foes(a, C.sight).filter(o => o.onMe || o.onFriend || (a.mode === 'help' ? o.hostile : seek && !road) || (goal > 0 && o.nid === goal && Math.hypot(o.x - a.f.s.x, o.y - a.f.s.y) < 7)).map(o => ({ id: o.nid, c: o, dist: Math.hypot(o.x - a.f.s.x, o.y - a.f.s.y), hpF: o.hp / Math.max(1, o.max), ratio: o.power / Math.max(1, mine), onMe: o.onMe, onFriend: o.onFriend, hostile: o.hostile }));
       const pick = this.SIM.advTarget(cands, a.d.courage, C.sight) as any; if (pick) foe = pick.c;
     } else if (!foe && walking) {   // on the way: only what is on it
       const on = this.host.foes(a, C.sight).filter(o => o.onMe); if (on.length) foe = on.sort((x, y) => Math.hypot(x.x - a.f.s.x, x.y - a.f.s.y) - Math.hypot(y.x - a.f.s.x, y.y - a.f.s.y))[0];
@@ -657,11 +702,20 @@ export class Adventurers {
     let d = this.SIM.advChoose(s, C);
     if (a.mode === 'town' && d.act === 'hunt' && now - a.townAt < ADVENT.townMin) d = { act: 'town', why: ['resting'] };
     if (d.act === 'fight' && foe) {
-      if (fr.foe !== foe.nid) { fr.foe = foe.nid; a.foeAt = now; if (foe.onFriend && a.help) this.say(a, HELP_LINES); }
-      if (a.mode !== 'fight') this.set(a, 'fight', 'fight'); return;
+      if (fr.foe !== foe.nid) { fr.foe = foe.nid; a.foeAt = now; if (foe.onFriend && a.help) this.say(a, HELP_LINES); if (prey) this.say(a, PREY_LINES, 4); }
+      if (a.mode !== 'fight') this.set(a, 'fight', 'fight');
+      if (a.exp) this.X.fighting(a, now);   // MP-04-04e part 3: a trip's limits still count in a fight (expThink)
+      return;
     }
     if (a.mode === 'fight') { const won = !cur; fr.foe = 0; if (won) { a.rec.kills++; this.stats.kills++; this.say(a, WON_LINES, 10); } if (d.act !== 'flee') this.afterFight(a); }
-    if (d.act === 'flee') { if (a.mode !== 'flee') { a.rec.flees++; this.stats.flees++; a.safeAt = now; this.say(a, FLEE_LINES, 4); if (!a.anchor && a.mode !== 'out' && a.mode !== 'return') a.anchor = this.wayPoint(a); } fr.foe = 0; a.help = null; a.lootQ = null; this.set(a, 'flee', 'run'); return; }
+    if (a.exp && this.X.think(a, d, now)) return;   // MP-04-04e part 3: on a dungeon expedition, the party decides where to go (expThink)
+    if (d.act === 'flee') { if (a.mode !== 'flee') { a.rec.flees++; this.stats.flees++; a.safeAt = now; this.say(a, FLEE_LINES, 4); if (!a.anchor && a.mode !== 'out' && a.mode !== 'return') a.anchor = this.wayPoint(a); } fr.foe = 0; a.help = null; a.lootQ = null; a.rob = false; this.set(a, 'flee', 'run'); return; }
+    /* MP-04-04e part 3: an outlaw robs the dead it has no right to, as readily as those it has (crimBodyFor, SIM.crimBody): a person's
+       body in sight with something worth carrying, not one it robbed before, never under a guard's eyes */
+    if (a.d.crim && (a.mode === 'hunt' || a.mode === 'out' || a.mode === 'return')) {
+      const K = this.crimCfg, b = this.SIM.crimBody(this.host.bodies(a, K.bodySight, it => this.wants(it)).filter(x => !a.robbed.includes(x.key)), K) as BodyView | null;
+      if (b) { a.robbed.push(b.key); if (a.robbed.length > 64) a.robbed.shift(); a.lootQ = { id: b.key, x: b.x, y: b.y, at: now }; a.rob = true; a.lootBack = a.mode; a.lootAt = 0; this.set(a, 'loot', 'walk'); return; }
+    }
     if (a.mode === 'town') {
       if (a.body && inTown && fr.hp >= fr.max * .9) { a.bodyAt = now; this.set(a, 'reclaim', 'walk'); return; }   // advThink: rested, back for its body first
       if (inTown && now >= a.busyAt && this.errand(a, now)) { a.busyAt = now + ADVENT.errand; this.set(a, 'town', 'trade'); return; }   // advTown: one errand at a time
@@ -690,7 +744,7 @@ export class Adventurers {
      near this town), it moves on to another adventurers' town it has a road to: from its home to the town's hub, along the exported
      road, to its home there (its own in its own town; a newcomer's beside the hub elsewhere, hunting the hub's grounds). */
   private moveOn(a: Adv, now: number): boolean {
-    const T = this.towns; if (!T) return false;
+    const T = this.towns; if (!T || a.d.crim) return false;   // MP-04-04e part 3: the outlaws stay by their camp (advThink: !A.crim)
     const due = (a.rec.trips > 0 && a.rec.trips % ADVENT.moveEvery === 0 && a.movedTrip !== a.rec.trips && this.rng() < ADVENT.moveOdds) || a.dry >= ADVENT.dryOutings;
     if (!due) return false; a.movedTrip = a.rec.trips;
     const to = Object.keys(T.hubs).sort().filter(t => t !== a.town && !!T.roads[[a.town, t].sort().join('>')]); if (!to.length) { a.dry = 0; return false; }
@@ -753,8 +807,8 @@ export class Adventurers {
   /* ---------- the save (living system 'adventurers') ---------- */
   pack() {
     const now = this.host.now();
-    return { v: ADVENT.version, stats: Object.assign({}, this.stats), list: this.list.map(a => {
-      const mode = a.fr.dead !== null ? 'ghost' : a.trip ? 'travel' : a.mode === 'fight' || a.mode === 'flee' || a.mode === 'help' || a.mode === 'loot' ? 'return' : a.mode;
+    return { v: ADVENT.version, stats: Object.assign({}, this.stats), exp: this.X.pack(now), list: this.list.map(a => {
+      const mode = a.fr.dead !== null ? 'ghost' : a.trip ? 'travel' : a.exp || this.X.levelOf(a.f.s.x, a.f.s.y) ? 'exp' : a.mode === 'fight' || a.mode === 'flee' || a.mode === 'help' || a.mode === 'loot' ? 'return' : a.mode;   // MP-04-04e part 3: an expedition is not saved: it comes back as the way home
       return { id: a.d.id, mode, g: a.g, wi: a.wi, x: Math.round(a.f.s.x * 100) / 100, y: Math.round(a.f.s.y * 100) / 100, hp: Math.round(a.fr.hp * 10) / 10, mana: Math.round(a.mana),
         dead: a.fr.dead === null ? null : Math.round(now - a.fr.dead), sup: { ...a.sup }, gold: a.gold, anchor: a.anchor, rec: { ...a.rec },
         bank: a.bank, haul: a.haul, spare: { ...a.spare }, pack: a.pack.map(it => ({ ...it })),   // MP-04-04e
@@ -766,6 +820,7 @@ export class Adventurers {
     const ch = a.fr.ch, skills: Record<string, number> = {}; if (ch) for (const k of Object.keys(ch.skills)) if (ch.skills[k].v > 0) skills[k] = ch.skills[k].v;
     const eq = ch ? ch.equip : {}, kit = Object.keys(eq).filter(k => eq[k]).map(k => ({ slot: k, id: eq[k].id, cond: Math.round(eq[k].cond * 100) / 100, maxc: eq[k].maxc }));
     return { town: a.town, home: a.home, trip: a.trip ? { to: a.trip.to, home: a.trip.home, wi: a.trip.wi } : null, body: a.body, bodyAgo: a.body ? Math.round(now - a.bodyAt) : 0,
+      ...(a.d.crim ? { law: this.host.lawState(a), crime: Math.max(0, Math.round(a.nextCrime - now)), robbed: a.robbed.slice(-64) } : {}),   // MP-04-04e part 3: an outlaw's flag and murder counts, as a character's
       dry: a.dry, movedTrip: a.movedTrip, outKills: a.outKills, ...(ch ? { skills, stats: { str: ch.str, dex: ch.dex, int: ch.int }, kit } : {}) };
   }
   /* back: its town and home there (a newcomer's must be one of the town's), a journey rebuilt from where it was going, its body if it
@@ -786,6 +841,11 @@ export class Adventurers {
     if (Number.isInteger(r.dry) && r.dry >= 0) a.dry = Math.min(r.dry, 10);
     if (Number.isInteger(r.movedTrip)) a.movedTrip = r.movedTrip;
     if (Number.isInteger(r.outKills) && r.outKills >= -1) a.outKills = Math.min(r.outKills, a.rec.kills);
+    if (a.d.crim) {   // MP-04-04e part 3: its flag and murder counts back onto the realm's law (shared/law.js cleanState), its next chance at prey
+      this.host.lawAdopt(a, r.law); a.noto = this.host.noto(a);
+      a.nextCrime = this.host.now() + (fin(r.crime) && r.crime >= 0 ? Math.min(r.crime, this.crimCfg.crimeGap) : 0);
+      a.robbed = Array.isArray(r.robbed) ? r.robbed.filter((k: unknown) => typeof k === 'string' && k.length < 80).slice(-64) : [];
+    }
     if (!ch) return;
     if (r.skills && typeof r.skills === 'object') for (const k of Object.keys(ch.skills)) { const v = r.skills[k]; ch.skills[k].v = Number.isSafeInteger(v) && v >= 0 && v <= SF.SKILL_MAX ? v : 0; }
     if (r.stats && typeof r.stats === 'object') for (const k of ['str', 'dex', 'int'] as const) { const v = r.stats[k]; if (Number.isSafeInteger(v) && v >= SF.STAT_MIN && v <= SF.STAT_MAX) ch[k] = v; }
@@ -803,13 +863,15 @@ export class Adventurers {
     const res = { restored: 0, dropped: 0, dead: 0 }; if (!s || typeof s !== 'object' || s.v !== ADVENT.version || !Array.isArray(s.list)) return res;
     const now = this.host.now(), w = this.host.world(this.realmId);
     if (s.stats && typeof s.stats === 'object') for (const k of Object.keys(this.stats) as (keyof Adventurers['stats'])[]) if (fin(s.stats[k]) && s.stats[k] >= 0) this.stats[k] = s.stats[k];
+    this.X.unpack(s.exp, now);   // MP-04-04e part 3: each dungeon's rest and counters
     for (const r of s.list) {
       const a = r && typeof r.id === 'string' ? this.list.find(o => o.d.id === r.id) : undefined;
-      if (!a || !['town', 'out', 'hunt', 'return', 'ghost', 'reclaim', 'travel'].includes(r.mode) || !fin(r.x) || !fin(r.y) || !fin(r.hp) || !Number.isInteger(r.g) || !Number.isInteger(r.wi)) { res.dropped++; continue; }
+      if (!a || !['town', 'out', 'hunt', 'return', 'ghost', 'reclaim', 'travel', 'exp'].includes(r.mode) || !fin(r.x) || !fin(r.y) || !fin(r.hp) || !Number.isInteger(r.g) || !Number.isInteger(r.wi)) { res.dropped++; continue; }
       this.unpackMore(a, r);   // MP-04-04e part 2: its town (and so its grounds) first
       const g = r.g >= 0 ? a.G[r.g] || null : null;
       if (r.g < -1 || r.g >= a.G.length || ((r.mode === 'out' || r.mode === 'hunt' || r.mode === 'return') && !g)) { this.moveIn(a, a.d.town, a.d.home); a.trip = null; a.body = null; res.dropped++; continue; }
       if (r.mode === 'travel' && !a.trip) r.mode = 'town'; if (r.mode === 'reclaim' && !a.body) r.mode = g ? 'return' : 'town';
+      const exp = r.mode === 'exp'; if (exp) r.mode = 'town';   // MP-04-04e part 3: from a dungeon or its way: home (below)
       if (r.mode !== 'travel') a.trip = null;
       a.mode = r.mode; a.was = r.mode; a.g = r.g; a.wi = g ? Math.max(-1, Math.min(g.path.length, r.wi)) : 0; a.modeAt = now; a.gameAt = now; a.townAt = r.mode === 'town' ? now - ADVENT.townMin : -1e9;
       a.fr.hp = Math.max(1, Math.min(a.fr.max, r.hp)); a.mana = fin(r.mana) ? Math.max(0, Math.min(this.int(a), r.mana)) : this.int(a);
@@ -829,6 +891,7 @@ export class Adventurers {
       if (a.fr.dead !== null) { a.fr.hp = 0; a.trip = null; a.healer = null; a.mode = 'ghost'; a.f.act = 'ghost'; a.f.doing = 'walk'; a.f.sent = 'ghost|walk'; res.dead++; }   // its ghost walks on to a healer
       else if (a.mode === 'ghost') { a.mode = 'town'; a.f.act = 'town'; a.f.sent = 'town|walk'; }
       this.host.place(a.f);
+      if (exp && a.fr.dead === null) this.X.sendHome(a);
       res.restored++;
     }
     return res;
@@ -839,7 +902,7 @@ export class Adventurers {
     for (const k of Object.keys(it)) { const v = it[k]; if (k === 'sid' || k === 'uid' || (v !== null && typeof v === 'object') || typeof v === 'function') return false; }
     return true;
   }
-  reset() { for (const a of this.list) { if (a.fr.dead !== null) { a.fr.dead = null; a.f.cell = -1; } this.moveIn(a, a.d.town, a.d.home); a.trip = null; a.body = null; a.healer = null; a.fr.hp = a.fr.max; a.mode = 'town'; a.g = -1; a.gold = ADVENT.gold0; a.bank = ADVENT.bank0; a.pack = []; a.spare = {}; a.haul = 0; a.lootQ = null; a.sup = this.stock(a.D); a.f.s.x = a.home[0]; a.f.s.y = a.home[1]; this.host.place(a.f); } }
+  reset() { this.X.reset(); for (const a of this.list) { a.exp = null; a.rob = false; a.robbed = []; a.nextCrime = 0; if (a.fr.dead !== null) { a.fr.dead = null; a.f.cell = -1; } this.moveIn(a, a.d.town, a.d.home); a.trip = null; a.body = null; a.healer = null; a.fr.hp = a.fr.max; a.mode = 'town'; a.g = -1; a.gold = ADVENT.gold0; a.bank = ADVENT.bank0; a.pack = []; a.spare = {}; a.haul = 0; a.lootQ = null; a.sup = this.stock(a.D); a.f.s.x = a.home[0]; a.f.s.y = a.home[1]; this.host.place(a.f); } }
 }
 
 /* the living system: one row per realm (key 'adventurers') */
