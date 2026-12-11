@@ -120,6 +120,7 @@ jobs:
           run pets        python3 tests/pet-smoke/run.py "$G"
           run npc-avail   python3 tests/npc-avail-smoke/run.py "$G"
           run sfx         python3 tests/sfx-smoke/run.py "$G"
+          run ambience    python3 tests/ambience-smoke/run.py "$G"
           run anniabreen  python3 tests/anniabreen-smoke/run.py "$G"
           run mynoc       python3 tests/mynoc-smoke/run.py "$G"
           run abeerdoom   python3 tests/abeerdoom-smoke/run.py "$G"
