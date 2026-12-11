@@ -43,7 +43,7 @@ Recommended now: A (MP-02-01) + B (MP-01-01). Add C when #271 is in. D whenever 
 - **Migration/recovery** additive: drop and re-add the check constraint with the six ids (no data change); rollback re-adds the old one only if no Abeerdoom rows exist.
 
 ### MP-01-02 Release manifest and compatibility handshake
-- **Priority** P1 · **Department** build/protocol · **Model** Sonnet medium (Opus review of the contract) · **Status** IN REVIEW (PR vNEXT: `shared/release.js`, `tools/release-manifest.js`, `server/data/release.json`; compatibility = protocol + rules hash, build id display-only; git commit comes from the server's `GIT_COMMIT` env, not the file)
+- **Priority** P1 · **Department** build/protocol · **Model** Sonnet medium (Opus review of the contract) · **Status** DONE (`shared/release.js`, `tools/release-manifest.js`, `server/data/release.json`; compatibility = protocol + rules hash, build id display-only; git commit comes from the server's `GIT_COMMIT` env, not the file)
 - **Description** One manifest: build id, git commit, protocol version, shared-rules hash (the adapter's loaded sources), world/population/economy hashes, schema version range. Exported with `server/data`, sent in `welcome`, compared by the client; a mismatch shows "update the page" and the client sends no gameplay mutation. Fix stale comments and `serverAuthoritative: false` (R-22).
 - **Existing** protocol v8 check (`protocol.js`), collision hash check (`online.js owEnter`), `economy.json` world-hash check at boot, `export-world.py --check` in CI.
 - **Evidence** R-11; v0.144 QA metadata drift.
@@ -88,7 +88,7 @@ Recommended now: A (MP-02-01) + B (MP-01-01). Add C when #271 is in. D whenever 
 - **Migration/recovery** additive (world_state row and/or a `game.ground_items` table — decide in the ticket); old saves unaffected.
 
 ### MP-02-03 ★ Acknowledge after commit; degraded mode; declared loss windows
-- **Priority** P0 · **Model** Opus medium (Opus high only if the per-character ordering proves hard) · **Status** IN PR (stacked on MP-02-02)
+- **Priority** P0 · **Model** Opus medium (Opus high only if the per-character ordering proves hard) · **Status** DONE (`tests/server/ack-commit.test.ts`)
 - **Description** Value-changing commands (item, counter, and every later trade/loot/craft) reply only after their transaction commits; the client shows a pending state; the character's next value command waits for the previous commit. If a save fails, the character's value commands are refused ("the server is saving, try again") until it succeeds; `/api/ready` reports degraded. Position, wear and combat gains keep a periodic save inside an owner-approved window (D-04) and are documented as such.
 - **Evidence** R-03, R-04, R-14, R-17.
 - **Acceptance** a forced DB failure during a buy: the client is told it failed and the DB and memory agree after recovery; the R-04 split-stack dupe cannot be produced with fault injection (failed dropper write + kill -9); p95 command ack measured under the 150-bot load.
@@ -108,7 +108,7 @@ Recommended now: A (MP-02-01) + B (MP-01-01). Add C when #271 is in. D whenever 
 - **Done (vNEXT)** `game.item_quarantine` (additive migration `20261204200000_item_quarantine.sql`); a character loaded into play (gateway `hello`, not already in the world) has every row checked by `checkStoredItem` (now also `wrong slot`, and inherited names like `constructor` are unknown); a failing row is moved out of `game.items` with its reason in one statement, never sent or saved again; gold moved out is a `quarantine` sink in the economy journal. `stamp` counts and logs a duplicate id (`integrity.dupIds` in `/api/metrics`). GM report `GET /api/gm/quarantine`. Tests `tests/server/integrity.test.ts`, unit `adapter.test.ts`, `items.test.ts`.
 
 ### MP-02-06 Conservation harness and fault injection
-- **Priority** P1 · **Model** Opus medium · **Status** IN REVIEW (PR vNEXT)
+- **Priority** P1 · **Model** Opus medium · **Status** DONE (`tests/server/conservation.test.ts`)
 - **Description** Seeded random workloads of drop/take/buy/sell/deposit across many bots with kill -9 and DB disconnects at random points; an invariant checker: every item id in exactly one place; total gold = start + recorded faucets − recorded sinks.
 - **Done (vNEXT)** `tests/server/conservation/` (harness + invariant checker), `npm run test:conservation`, a short seeded run in CI (`tests/server/conservation.test.ts`). The server runs as a child process and is really killed with SIGKILL; PostgreSQL terminates its connections; a trigger fails item writes for seconds at a time. Invariants: place, gold, acked, once, goods, alive ([CONSERVATION.md](CONSERVATION.md)). Found and fixed: (1) a take in transit was lost if another write carried the ground before the taker's write and the server crashed (`World.taken`, `packGround`); (2) a connection dropped while checked out of the pool was an uncaught exception that stopped the server (`db/pool.ts`). Not covered: trades, crafting, combat deaths, several processes per realm.
 
@@ -120,7 +120,7 @@ Recommended now: A (MP-02-01) + B (MP-01-01). Add C when #271 is in. D whenever 
 - **Evidence** R-08. **Acceptance** 200 bots in one spot: none disconnected, avg < 15 ms, p99 < 40 ms on documented hardware, overruns < 0.1 %.
 
 ### MP-03-02 Instrumentation
-- **Priority** P1 · **Model** Sonnet medium · **Status** PR open (`claude/project-thread-x9tpxq`): all but the child-process load generator, see `docs/server/METRICS.md`
+- **Priority** P1 · **Model** Sonnet medium · **Status** DONE: [METRICS.md](METRICS.md); the load generator runs in a child process (vNEXT, `tests/server/load/botclient.ts`)
 - **Description** `perf_hooks.monitorEventLoopDelay`, tick-duration histogram (p50/p95/p99/max), per-system ms, save-queue depth and oldest age, DB query latency, bytes and messages per client, reject reasons by code; run the load generator in a child process so server numbers are clean.
 - **Evidence** R-16, R-23. **Files** `world.ts` (stats only), `app.ts`, `gateway.ts`, `tests/server/load/bots.ts`.
 
