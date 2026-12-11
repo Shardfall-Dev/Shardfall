@@ -5,7 +5,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="screen-orientation" content="landscape">
-<title>Shardfall v0.248</title>
+<title>Shardfall v0.249</title>
 
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@400;600;700&family=Alegreya+Sans:wght@400;500;700&family=Cinzel:wght@600;700&display=swap" rel="stylesheet">
@@ -2120,7 +2120,7 @@ SK.inscDiff = circle => circle * 12.5 - 5;
 SK.inscMin = circle => Math.max(0, (circle - 2) * 12.5);
 /* Spirit Speak: for a minute and more you understand the dead */
 SK.spiritFor = s => 60 + s;
-/* magic loot (Item Identification reveals it; it works either way). Weapons: damage +1/+3/+5/+7/+9 (ruin … vanquishing) or accuracy
+/* magic loot (Item Identification reveals it; it works either way). Weapons: damage +1/+3/+5/+7/+9 (honed … doomwrought; names and the rest of the magic loot in src/equipment.js SF.MAGIC_LOOT) or accuracy
    +5 … +25 skill; armor: +1 … +5 AR on the piece (Shardfall scale for region armor). Unidentified until identified. */
 SK.MAGIC_DMG = SF.MAGIC_DMG;
 SK.rollMagic = (id, lvlMax, rng) => {
@@ -2688,9 +2688,10 @@ SF.GEAR_SELL = { step: .2, cap: 2 };
   /* gear is a `fam` piece (armour, shields, jewellery) or a crafted weapon (loose gear: material and quality, no family); playtest 2026-12-04:
      weapons ignored the premium and wear, so a worn iron sword paid the same as a fresh exceptional valorite one */
   const looseGear = d => !!d.wpn && d.cat === 'weapon' && !!d.prim;
-  SF.sellPrice = (it, rate = .4) => { const d = SF.ITEMS[it.id], p = baseSell(it, rate); if (!d || !(d.fam || looseGear(d))) return p;
+  SF.sellPrice = (it, rate = .4) => { const d = SF.ITEMS[it.id], p = baseSell(it, rate); if (!d) return p;
+    if (!(d.fam || looseGear(d))) return it.charm || it.magic ? Math.max(1, Math.floor(p * Math.min(SF.GEAR_SELL.cap, 1 + SF.GEAR_SELL.step * SF.MAGIC_LOOT.steps(it)))) : p;   // UOR-7: a charged wand
     const base = d.val || SF.PRICES[it.id] || 1, plain = Object.assign({}, it, { cond: undefined }),
-      r = (d.fam ? EQ.value(plain) : base * EQ.mat(SF.matOf(it)).val * EQ.qual(it).val) / base, prem = Math.min(SF.GEAR_SELL.cap, 1 + SF.GEAR_SELL.step * Math.max(0, r - 1)),
+      r = (d.fam ? EQ.value(plain) : base * EQ.mat(SF.matOf(it)).val * EQ.qual(it).val) / base, prem = Math.min(SF.GEAR_SELL.cap, 1 + SF.GEAR_SELL.step * (Math.max(0, r - 1) + SF.MAGIC_LOOT.steps(it))),   // UOR-7: identified magic counts as steps, inside the same x2 cap
       wear = it.cond === undefined ? 1 : .5 + .5 * clamp(0, 1, it.cond / (it.maxc || 1));
     return Math.max(1, Math.floor(p * prem * wear)); }; }
 SF.itemWt = it => SF.itemKg(it) * SF.WU;
@@ -2934,6 +2935,133 @@ EQ.migrateActor = c => {
   for (const s of EQ.SLOT_IDS) if (c.equip[s] === undefined) c.equip[s] = null;
   c.eqMig = EQ.MIGRATION; return out;
 };
+
+/* ================= Magic loot breadth (UOR-7a / 7b / 7c; docs/design/MAGIC_LOOT.md) =================
+   One rule set for the game and the server (server/src/world/items.ts, chests.ts, treasure.ts call it with their seeded streams).
+   A magic weapon or armour piece carries it.magic = { k, l, a?, d?, s? }: k/l the first property and its level 1–5 ('dmg' damage,
+   'acc' accuracy, 'def' armour; the older saves have only these), a: an accuracy level beside damage, d: a durability level (more
+   maximum condition, set once when the item is made), s: a slayer family (double damage against those creatures, half again against
+   a boss of them). A charged item carries it.charm = { s: spell id, c: charges left, p: power (the Magery the spell works at),
+   l: its level }: a wand (any spell that aims: hits, hexes, mends, Drain Mana) used from the pack, or a ring, bracelet, necklace or
+   worn clothing (boons, Night Sight, Mirror Ward, Veil of Invisibility, Blink Step) used while worn. A use spends one charge when the
+   spell's own preparation ends: no reagents, mana, scroll or Magery, and it never fizzles. Loot is unidentified (it.unid) until
+   Item Identification names it; an unidentified charged item cannot be used and merchants pay the plain price for it. The tier
+   names are Shardfall's own. */
+const ML = {};
+ML.NAMES = {
+  dmg: ['', 'honed', 'keen', 'rending', 'sundering', 'doomwrought'],
+  acc: ['', 'steady', 'sure', 'unerring', 'hawkeyed', 'fated'],
+  def: ['', 'stout', 'warded', 'bastion', 'aegis', 'adamant'],
+  dur: ['', 'sturdy', 'seasoned', 'ironbound', 'enduring', 'everlasting'] };
+ML.DUR_STEP = .2;   // each durability level: +20 % of the piece's maximum condition
+/* slayer families: the creature factions they bite (population species `f`, game ecoP(type).f) */
+ML.SLAY = {
+  dead: { n: 'silvered', foe: 'the restless dead', f: ['undead'] },
+  fiend: { n: 'consecrated', foe: 'daemons', f: ['daemons'] },
+  stone: { n: 'shattering', foe: 'elementals and living stone', f: ['elementals', 'constructs'] },
+  brute: { n: 'brutebane', foe: 'orcs and giants', f: ['orcs', 'giants'] },
+  web: { n: 'webcutter', foe: 'spiders', f: ['arachnids'] },
+  beast: { n: "huntsman's", foe: 'wild hunters, wyrms and harpies', f: ['predators', 'harpies', 'lizardfolk'] } };
+ML.SLAY_IDS = Object.keys(ML.SLAY);
+ML.SLAY_MUL = 2; ML.SLAY_BOSS = 1.5;
+ML.slayMul = (it, fac, boss) => { const s = it && it.magic && ML.SLAY[it.magic.s]; return s && fac && s.f.includes(fac) ? (boss ? ML.SLAY_BOSS : ML.SLAY_MUL) : 1; };
+/* charged items: [spell, lowest level it rolls at] */
+ML.WAND_SPELLS = [['magery.05', 1], ['magery.12', 1], ['magery.01', 1], ['magery.03', 1], ['magery.08', 1], ['magery.04', 1], ['magery.18', 2], ['magery.31', 3], ['magery.29', 3], ['magery.30', 3]];
+ML.CHARM_SPELLS = [['magery.06', 1], ['magery.09', 1], ['magery.10', 1], ['magery.16', 1], ['magery.15', 2], ['magery.36', 3], ['magery.22', 3], ['magery.44', 4]];
+ML.CHARM_ITEMS = ['ring', 'bracelet', 'necklace', 'cloak', 'robe', 'boots', 'belt'];
+ML.WAND_WOOD = ['pine', 'oak', 'ash', 'yew', 'heartwood', 'bloodwood'];   // a wand's wood shows its level (the tinted sceptre tile)
+ML.power = l => Math.min(100, 40 + 12 * l);
+ML.charges = (l, rng) => 5 + Math.floor(rng() * (5 * l + 1));
+ML.MAX_CHARGES = 30;
+SF.ITEMS.wand = { id: 'wand', n: 'Wand', base: 'wand', kg: .2, cat: 'magic', trade: true, icon: 'scepter', prim: 'wood', tintable: true };
+if (SF.PRICES) SF.PRICES.wand = 60;
+const mlv = (L, rng) => 1 + Math.floor(rng() * Math.max(1, Math.min(5, L)));
+const mpick = (l, rng) => l[Math.floor(rng() * l.length)];
+ML.rollCharm = (list, L, rng) => { const ok = list.filter(e => e[1] <= Math.max(1, L)), s = mpick(ok, rng)[0], l = mlv(L, rng); return { s, c: ML.charges(l, rng), p: ML.power(l), l }; };
+/* the properties an item of this kind rolls up to level L: { magic } or { charm }, or null for an item that takes none */
+ML.roll = (id, L, rng) => {
+  const d = SF.ITEMS[id]; if (!d) return null;
+  if (d.wpn) { const m = rng() < .6 ? { k: 'dmg', l: mlv(L, rng) } : { k: 'acc', l: mlv(L, rng) };
+    if (m.k === 'dmg' && rng() < .4) m.a = mlv(L, rng);
+    if (rng() < .35) m.d = mlv(L, rng);
+    if (rng() < .15) m.s = mpick(ML.SLAY_IDS, rng);
+    return { magic: m }; }
+  if (id === 'wand') return { charm: ML.rollCharm(ML.WAND_SPELLS, L, rng) };
+  if (d.cat === 'jewelry' || (ML.CHARM_ITEMS.includes(id) && rng() < .5)) return { charm: ML.rollCharm(ML.CHARM_SPELLS, L, rng) };
+  if (d.slot && d.slot !== 'weapon') { const m = { k: 'def', l: mlv(L, rng) }; if (d.fam && rng() < .4) m.d = mlv(L, rng); return { magic: m }; }
+  return null;
+};
+/* durability: once, when the property is set */
+ML.applyDur = it => { const l = it.magic && it.magic.d; if (!l || it.maxc === undefined) return;
+  const add = Math.round((it.omax || it.maxc) * ML.DUR_STEP * l); if (it.omax) it.omax += add; it.maxc += add; it.cond = Math.min(it.maxc, (it.cond === undefined ? it.maxc - add : it.cond) + add); };
+/* give an item its hidden magic (unidentified); false when the kind takes none */
+ML.enchant = (it, L, rng) => { if (!it) return false; const r = ML.roll(it.id, L, rng); if (!r) return false;
+  if (r.magic) { it.magic = r.magic; ML.applyDur(it); } if (r.charm) it.charm = r.charm; it.unid = true; return true; };
+/* the old single roll (SK.rollMagic's shape): the magic property alone */
+if (SF.SK) {   // (some rules tests load this file without the skill engine)
+  SF.SK.rollMagic = (id, L, rng) => { const r = ML.roll(id, L, rng); return r && r.magic ? r.magic : null; };
+  SF.SK.magicAcc = it => it && it.magic ? (it.magic.k === 'acc' ? it.magic.l : it.magic.a || 0) * 5 : 0; }
+/* ---- drop tables by tier ----
+   A creature's tier comes from its difficulty (the dungeons' deeper levels and their scaled bosses are the hard ones): under 50 none,
+   then 1 (50+), 2 (60+), 3 (70+), 4 (80+), 5 (90+), 6 (95+ or a boss). Each kill rolls once for one extra magic item at the tier's
+   chance and highest level. */
+ML.tierOf = d => !d ? 0 : d.boss ? 6 : d.diff >= 95 ? 6 : d.diff >= 90 ? 5 : d.diff >= 80 ? 4 : d.diff >= 70 ? 3 : d.diff >= 60 ? 2 : d.diff >= 50 ? 1 : 0;
+ML.DROP = { chance: [0, .03, .05, .08, .11, .15, .5], lvl: [0, 1, 2, 3, 4, 5, 5] };
+let MLPOOL = null;
+ML.pool = () => MLPOOL || (MLPOOL = {
+  weapon: Object.keys(SF.ITEMS).filter(k => { const d = SF.ITEMS[k]; return d.wpn && d.cat === 'weapon' && d.trade && !d.rare && !d.legacy; }),
+  armour: EQ.DEFS.filter(d => (d.cat === 'armor' || d.cat === 'shield') && !d.rare && !d.legacy && SF.ITEMS[d.id] && !SF.ITEMS[d.id].legacy).map(d => d.id),
+  charm: ML.CHARM_ITEMS.filter(k => SF.ITEMS[k]) });
+/* one random magic item up to level L (always enchanted): a weapon 4 in 10, armour 3, a wand 1.5, jewellery or clothing 1.5 */
+ML.randomItem = (L, rng) => {
+  const P = ML.pool(), r = rng(); let it;
+  if (r < .85 && r >= .7) { it = SF.newItem('wand', 1, {}); ML.enchant(it, L, rng); it.material = ML.WAND_WOOD[Math.min(5, it.charm.l) - 1] || 'pine'; return it; }
+  const id = r < .4 ? mpick(P.weapon, rng) : r < .7 ? mpick(P.armour, rng) : mpick(P.charm, rng);
+  it = EQ.make(id, { origin: 'loot' });
+  if (r >= .85 && SF.ITEMS[id].cat !== 'jewelry') { it.charm = ML.rollCharm(ML.CHARM_SPELLS, L, rng); it.unid = true; return it; }   // clothing drawn here always carries a charge
+  ML.enchant(it, L, rng); return it;
+};
+ML.tierDrop = (d, rng) => { const t = ML.tierOf(d); return t && rng() < ML.DROP.chance[t] ? ML.randomItem(ML.DROP.lvl[t], rng) : null; };
+/* dungeon chests (tier 1 and 2 of game.js chestLoot) and dug treasure (level 1–5): now and then a charged or magic item */
+ML.chestExtra = (tier, rng) => tier >= 2 ? (rng() < .15 ? ML.randomItem(3, rng) : null) : tier === 1 ? (rng() < .05 ? ML.randomItem(1, rng) : null) : null;
+ML.treasureExtra = (lvl, rng) => rng() < .1 * lvl ? ML.randomItem(lvl, rng) : null;
+/* ---- charged items ---- */
+ML.charmOf = it => it && it.charm && SF.MAGERY && SF.MAGERY.SPELL[it.charm.s] && Number.isSafeInteger(it.charm.c) ? it.charm : null;
+ML.isWand = it => !!it && it.id === 'wand';
+ML.worn = (ch, it) => !!it && Object.values(ch.equip || {}).includes(it);
+/* a worn charm casts on its wearer at once; a wand (and Blink Step) is held and aimed like any prepared spell */
+ML.selfCast = it => { const c = ML.charmOf(it); if (!c || ML.isWand(it)) return false; const t = SF.MAGERY.SPELL[c.s].tgt; return t === 'self' || t === 'friend'; };
+ML.find = (ch, key, by) => { const m = i => i && i[by || 'uid'] === key; return (ch.pack ? ch.pack.items : []).find(m) || Object.values(ch.equip || {}).find(m) || null; };
+ML.useRefusal = (ch, it) => {
+  if (!it) return 'That item is gone.'; const c = ML.charmOf(it); if (!c) return 'It holds no charged magic.';
+  if (it.unid) return 'You do not know its magic yet. Identify it first.';
+  if (c.c <= 0) return 'Its charges are spent.';
+  if (ML.isWand(it)) { if (!(ch.pack && ch.pack.items.includes(it))) return 'The wand must be in your backpack.'; }
+  else if (!ML.worn(ch, it)) return 'Wear it to use its magic.';
+  return null;
+};
+/* ---- names and worth ---- */
+ML.describe = it => { if (!it) return ''; const m = it.magic, N = ML.NAMES, out = [];
+  if (m) { if (m.d) out.push(N.dur[m.d]); if (m.k === 'acc') out.push(N.acc[m.l]); if (m.a) out.push(N.acc[m.a]); if (m.k === 'dmg') out.push(N.dmg[m.l]); if (m.k === 'def') out.push(N.def[m.l]);
+    if (m.s && ML.SLAY[m.s]) out.push(ML.SLAY[m.s].n + ' (bane of ' + ML.SLAY[m.s].foe + ')'); }
+  const c = ML.charmOf(it); if (c) out.push(SF.MAGERY.SPELL[c.s].n + ', ' + c.c + ' charge' + (c.c === 1 ? '' : 's'));
+  const s = out.filter(Boolean).join(', '); return s || (m || it.charm ? 'magic' : ''); };
+/* the item card's lines (identified only) */
+ML.lines = it => { const L = [], m = it.magic, N = ML.NAMES; if (!it || it.unid) return L;
+  if (m) { if (m.k === 'dmg') L.push('Damage +' + SF.MAGIC_DMG[m.l] + ' (' + N.dmg[m.l] + ')');
+    if (m.k === 'acc' || m.a) { const a = m.k === 'acc' ? m.l : m.a; L.push('Accuracy +' + a * 5 + ' skill (' + N.acc[a] + ')'); }
+    if (m.k === 'def') L.push('Defense +' + m.l + ' armor (' + N.def[m.l] + ')');
+    if (m.d) L.push('Durability +' + Math.round(ML.DUR_STEP * m.d * 100) + ' % (' + N.dur[m.d] + ')');
+    if (m.s && ML.SLAY[m.s]) L.push(cap1s(ML.SLAY[m.s].n) + ': double damage to ' + ML.SLAY[m.s].foe); }
+  const c = ML.charmOf(it); if (c) L.push(SF.MAGERY.SPELL[c.s].n + ' · ' + c.c + ' charge' + (c.c === 1 ? '' : 's') + ' · power ' + c.p + (ML.isWand(it) ? '' : ' · while worn'));
+  return L; };
+const cap1s = s => s.charAt(0).toUpperCase() + s.slice(1);
+/* value steps for the merchant's premium (SF.GEAR_SELL: 0.2 a step, never above x2 with the material and quality); unidentified: none */
+ML.steps = it => { if (!it || it.unid) return 0; let s = 0; const m = it.magic, c = ML.charmOf(it);
+  if (m) s += (m.k === 'acc' ? .3 : .5) * (m.l || 0) + .3 * (m.a || 0) + .2 * (m.d || 0) + (m.s ? 1 : 0);
+  if (c && c.c > 0) s += .25 * (c.l || 1) + .05 * Math.min(ML.MAX_CHARGES, c.c);
+  return s; };
+SF.MAGIC_LOOT = ML;
 
 SF.EQ = EQ;
 if (typeof module !== 'undefined' && module.exports) module.exports = EQ;
@@ -6190,6 +6318,7 @@ function castSlot(id, opt) {
   if (P.prep) return log('You are already preparing a spell.');
   if (GT < (P.spellReadyAt || 0)) return log('Your hands are still recovering.');
   if (opt && opt.charge) return chargeCast(sp, opt.charge);   // UOR-1b: Rune Recall on a rune tome's charge
+  if (opt && opt.wand) return wandCast(sp, +opt.wand);   // UOR-7: a wand's or a worn charm's charge
   const M = mval(); let scroll = !!(opt && opt.scroll);
   if (!sp.legacy) {
     if (!scroll && !knownSpells().has(id)) { if (!SF.count(P.pack, 'spellbook')) return log('You need your spellbook to cast ' + sp.n + '.', '#ffb070'); return log(sp.n + ' is not in your spellbook' + (SF.count(P.pack, sp.scroll) ? ' — read the scroll from your pack, or learn it.' : '.'), '#ffb070'); }
@@ -6219,6 +6348,28 @@ function chargeCast(sp, c) {
   if (delay) log('You stow your weapon.');
   say(P, sp.chant); FX.push({ k: 'msign', e: P, id: sp.id, t0: GT, dur: delay + sp.prep + .2 });
 }
+/* UOR-7 (src/equipment.js SF.MAGIC_LOOT): a wand from the pack or a worn ring, bracelet, necklace or piece of clothing casts its spell
+   on one charge: the spell's own preparation (moving or a blow breaks it at no cost), no scroll, reagents, mana or Magery, never a
+   fizzle; the charge is spent when the preparation ends. The spell then works at the item's power: a worn charm's goes off on its
+   wearer at once, a wand's (and Blink Step's) is held and aimed like any prepared spell. */
+function wandCast(sp, u) {
+  const ML = SF.MAGIC_LOOT, it = ML.find(P, u), c = ML.charmOf(it), why = ML.useRefusal(P, it); if (why) return log(why, '#ffb070');
+  if (c.s !== sp.id) return log('That item holds another spell.', '#ffb070');
+  if (P.held) { log('You let ' + P.held.sp.n + ' go.'); P.held = null; AIM = null; closeMagicPanel(); }
+  const delay = stowWeapon(); P.meditating = null;
+  P.prep = { sp, t0: GT + delay, t1: GT + delay + sp.prep, x0: P.x, y0: P.y, scroll: true, escrow: { mana: 0, items: [] }, rid: ++CASTID, wand: { u, self: ML.selfCast(it) } };
+  if (delay) log('You stow your weapon.');
+  say(P, sp.chant); FX.push({ k: 'msign', e: P, id: sp.id, t0: GT, dur: delay + sp.prep + .2 });
+}
+function wandEnds(pr) {
+  const ML = SF.MAGIC_LOOT, it = ML.find(P, pr.wand.u), why = ML.useRefusal(P, it);
+  if (why) { log(why, '#ffb070'); P.spellReadyAt = GT + MG.RECOVERY; return; }
+  it.charm.c--; P.pack.ver++; save();
+  if (it.charm.c <= 0) log('Its last charge is spent.', '#b6a68a');
+  P.held = { sp: pr.sp, t0: GT, until: GT + MG.HOLD, scroll: true, rid: pr.rid, pow: it.charm.p }; snd('magic.prepare', { key: 'P' });
+  if (pr.wand.self) { if (releaseHeld(P)) return; }
+  armHeld();
+}
 function chargeEnds(pr) {
   const t = P.pack.items.find(i => i.uid === pr.charge.u && i.id === 'rune_tome'), why = MG.chargeRefusal(P.pack, t, pr.charge.e);
   if (why) { log(why, '#ffb070'); P.spellReadyAt = GT + MG.RECOVERY; return; }
@@ -6227,15 +6378,16 @@ function chargeEnds(pr) {
   else { P.held = null; AIM = null; P.spellReadyAt = GT + MG.RECOVERY; closeMagicPanel(); }   // refused (blocked, overweight…): the charge is kept
 }
 function interruptPrep(msg) {
-  if (!P.prep) return; const pr = P.prep, c = MG.interruptCost(pr.sp.mp); P.prep = null;
+  if (!P.prep) return; const pr = P.prep, c = pr.charge || pr.wand ? 0 : MG.interruptCost(pr.sp.mp); P.prep = null;   // a charge's preparation costs nothing when broken
   for (const r of pr.escrow.items) give(r, 1);                                   // reagents (or scroll) come back
   P.mana = Math.min(SF.maxMana(P), P.mana + pr.escrow.mana - c);                   // half the mana, rounded up, is spent
-  log(msg + ` (−${c} mana)`, '#ffb070'); P.spellReadyAt = GT + MG.RECOVERY; snd('magic.fizzle', { key: 'P' });
+  log(msg + (c ? ` (−${c} mana)` : ''), '#ffb070'); P.spellReadyAt = GT + MG.RECOVERY; snd('magic.fizzle', { key: 'P' });
 }
 function prepTick() {
   if (P.prep && GT >= P.prep.t1) {
     const pr = P.prep, sp = pr.sp; P.prep = null; const M = mval();
     if (pr.charge) return chargeEnds(pr);   // UOR-1b: a tome charge never fizzles and teaches nothing
+    if (pr.wand) return wandEnds(pr);   // UOR-7: nor does a wand's or a charm's
     const ch = sp.legacy ? SF.spellSuccess(M, sp.min) : MG.chance(sp, M, pr.scroll);
     const ok = R() < ch; skillUse('magery', ch, ok, null, sp.legacy ? [sp.min - 20, sp.min + 30] : SF.SK.magCircleWindow(pr.scroll ? Math.max(1, sp.circle - 2) : sp.circle));   // circle window: a circle stops teaching 20 points above its centre
     if (!ok) { log((pr.scroll ? 'The scroll crumbles and the spell fizzles.' : 'The spell fizzles.'), '#a8a8a8'); P.spellReadyAt = GT + MG.RECOVERY; snd('magic.fizzle', { key: 'P' }); FX.push({ k: 'puff', x: P.x, y: P.y, t0: GT, dur: .6 }); return; }
@@ -6349,7 +6501,7 @@ function reflectFor(sp, a) {
 }
 
 function effectOn(sp, t, x) {
-  const M = mval(), E = eval_(); const cid = 'c' + P.held.rid; const ctx = { cid, M, E, src: P, circle: sp.circle };
+  const pw = P.held.pow, M = pw !== undefined ? pw : mval(), E = pw !== undefined ? pw : eval_(); const cid = 'c' + P.held.rid; const ctx = { cid, M, E, src: P, circle: sp.circle };   // UOR-7: a charged item works at its own power
   const A = MG.A(M); let a = t;
   // single-target hostile spells may meet a mirror
   if (sp.tgt === 'living' && a !== P) { const rf = reflectFor(sp, a); if (rf) { a = rf.recipient; ctx.src = rf.src; ctx.reflected = true; } }
@@ -6788,7 +6940,9 @@ function mageryUi() {
     mtomeout: d => { const t = P.pack.items.find(i => i.uid === +d.u), r = MG.tomeTake(P.pack, t, +d.e, cap()); log(r.ok ? `You take the rune for ${r.name} out of the tome.` : r.reason, r.ok ? '#ffe08a' : '#ffb070'); if (r.ok) save(); renderPanel(); },
     mtomecharge: d => { const t = P.pack.items.find(i => i.uid === +d.u), r = MG.tomeCharge(P.pack, t); log(r.ok ? `${r.n} scroll${r.n === 1 ? '' : 's'} bound into the tome (${MG.tomeCharges(t)} charges).` : r.reason, r.ok ? '#ffe08a' : '#ffb070'); if (r.ok) save(); renderPanel(); },
     mtomego: d => { closePanel(); castSlot(MG.TOME.RECALL, { charge: { u: d.u, e: d.e } }); }, mmarkok: d => { closePanel(); if (P.held) releaseHeld({ rune: true }, { rune: d.u, confirm: true }); },
-    mform: d => { if (P.held) releaseHeld(P, { form: d.f }); }, mgate: stepGate, mcancel: cancelCast });
+    mform: d => { if (P.held) releaseHeld(P, { form: d.f }); }, mgate: stepGate, mcancel: cancelCast,
+    /* UOR-7: a wand or a worn charm (the item card's Use button); online castSlot sends it to the server (src/online.js owCast) */
+    mcharm: d => { if (typeof closeItemPop === 'function') closeItemPop(); const c = SF.MAGIC_LOOT.charmOf(SF.MAGIC_LOOT.find(P, +d.u)); if (!c) return log('It holds no charged magic.', '#ffb070'); castSlot(c.s, { wand: +d.u }); } });
   bindMagicInput();
 }
 
@@ -14268,6 +14422,7 @@ function applyBlow(A, t, opt) {
   const pre = SF.PROC.pre(p, pw || w, pvp);
   const raw = SF.rawDamage(A.player ? { range: w.dmg, precision: pre.precision, reliable: w.inn && w.inn.reliable, bonus: SF.SK.magicDmg(A.it) + (A.it ? SF.METAL_DMG[SF.matOf(A.it)] || 0 : 0), quality: A.it && A.it.quality, cond: A.it && A.it.cond, maxc: A.it && A.it.maxc, tactics: A.tactics, anatomy: A.anatomy, str: A.str } : { range: A.range, scale: A.scale, precision: pre.precision }, R);
   let v = raw.value;
+  if (A.player && A.it && A.it.magic && A.it.magic.s && t.kind === 'mon') v *= SF.MAGIC_LOOT.slayMul(A.it, ecoP(t.type).f, isBossT(t));   // UOR-7: a slayer weapon against its family
   if (!A.player && a.kind === 'mon') { v = monRaw(a, v); if (a.hexUntil > GT) v *= .88; }   // strength hex/boon and Dampening Hex on the striker
   if (t === P && !opt.ranged && a !== P) { v = meleeWard(a, v); if (v <= 0) { wardSound(t); return { raw, final: 0, warded: true }; } }   // Rebounding Armor
   if (t === P && P.veil && P.veil.until > GT && P.veil.left > 0) { const s = Math.min(P.veil.left, v); P.veil.left -= s; v -= s; if (s) floater(P.x, P.y, 'veil ' + Math.round(s), '#c8b890'); if (v <= 0) { wardSound(t); return { raw, final: 0, warded: true }; } }
@@ -14440,6 +14595,7 @@ function killMon(m, src, hx) {
   const cont = SF.newContainer('corpse'); const drill = typeof m.quest === 'string';   // a tutorial's practice creature leaves an empty body: kills that give no credit must not farm loot
   if (drill) { /* no loot, rare drop, map or purse */ } else if (m.pack2) cont.items.push(...m.pack2.items); else for (const k in d.loot) { const q = rnd(d.loot[k][0], d.loot[k][1]); if (q > 0) cont.items.push(lootItem(k, q, 100)); }   // a pack that was snooped or robbed is what the body holds: nothing stolen comes back
   for (const [id, ch] of drill ? [] : d.rare || []) if (R() < ch) cont.items.push(magicLoot(lootItem(id, 1, rnd(60, 100)), d.boss ? 5 : 3, d.boss ? 1 : .35));
+  if (!drill && m.kind === 'mon') { const xi = SF.MAGIC_LOOT.tierDrop(d, R); if (xi) cont.items.push(xi); }   // UOR-7: one more magic item now and then, by the creature's tier
   if (m.sp && m.sp.cem && !drill) cemLoot(cont, m);   // a town cemetery's first loot (src/cemeteries.js)
   if (!drill && (d.boss || d.diff >= 75) && R() < (d.boss ? 1 : .15)) cont.items.push(newTreasureMap(d.boss ? 4 + (R() < .5 ? 1 : 0) : 1 + Math.floor(R() * 3)));   // treasure maps from strong foes
   if (m.purse && !drill) cont.items.push(SF.newItem('gold', m.purse));
@@ -15753,7 +15909,7 @@ const TASKS = {
     if (!ok) return log('You are not certain…', '#a8a8a8'); const err = (1 - sv('itemidentification') / 100) * .5;
     if (it.unid) { delete it.unid; P.pack.ver++; }
     const lo = Math.max(1, Math.round(p * .4 * (1 - err))), hi = Math.round(p * 1.2 * (1 + err));
-    log(`${SF.itemName(it)}${it.quality === 'exceptional' ? ' (exceptional)' : ''}${it.magic ? ' — ' + magicName(it) : ''}: ${it.maker ? 'made by ' + it.maker + ', ' : ''}${it.poison ? 'tainted with poison, ' : ''}worth about ${lo}–${hi} gold${d.trade ? '' : ', cannot be traded'}${d.trade && (d.fam || (d.wpn && d.cat === 'weapon' && d.prim)) ? ` (a merchant pays about ${SF.sellPrice(it)} gold for it)` : ''}.`, '#e8d8b0'); },
+    log(`${SF.itemName(it)}${it.quality === 'exceptional' ? ' (exceptional)' : ''}${it.magic || it.charm ? ' — ' + magicName(it) : ''}: ${it.maker ? 'made by ' + it.maker + ', ' : ''}${it.poison ? 'tainted with poison, ' : ''}worth about ${lo}–${hi} gold${d.trade ? '' : ', cannot be traded'}${d.trade && (d.fam || (d.wpn && d.cat === 'weapon' && d.prim)) ? ` (a merchant pays about ${SF.sellPrice(it)} gold for it)` : ''}.`, '#e8d8b0'); },
   repair: t => { const it = t.item, k = SF.repairSkill(it.id);
     // SF-QA-029: the same item still has to be in the pack or worn, the station still in reach and the kit still held, before any kit is used or skill rolled
     const f = SF.EQ.find(P, it.uid); if (P.ghost || !f || f.item !== it) return log('That item is gone; nothing is repaired.', '#ffb070');
@@ -15762,14 +15918,14 @@ const TASKS = {
     const rp = SF.repairPlan(it); if (!rp.ok) return log(cap1(rp.reason), '#ffb070'); if (!SF.removeQty(P.pack, 'repairkit', 1)) return log('You need a repair kit.');
     const rd = SF.SK.repairDiff(it.cond === undefined ? 100 : it.cond, it.maxc || 100);   // a badly worn piece is harder to mend (−25 … 100)
     if (skillCheck(k, rd - 25, rd + 25)) { const r = SF.EQ.repairItem(P, { uid: it.uid, skill: sv(k), rng: R }); log(r.ok ? `Repaired to ${r.maxc}/${r.maxc}.` + (r.lost ? ` The maximum drops by ${r.lost}.` : ' The maximum holds.') : r.reason, r.ok ? '#7ee08a' : '#ffb070'); } else log('The repair fails and the kit is used up.', '#ffb070'); renderPanel(); } };
-const magicName = it => it.magic ? ({ dmg: ['', 'ruin', 'might', 'force', 'power', 'vanquishing'], acc: ['', 'accurate', 'surpassingly accurate', 'eminently accurate', 'exceedingly accurate', 'supremely accurate'], def: ['', 'defense', 'guarding', 'hardening', 'fortification', 'invulnerability'] }[it.magic.k] || [])[it.magic.l] || 'magic' : '';
+const magicName = it => SF.MAGIC_LOOT.describe(it);   // UOR-7: Shardfall's own tier names (src/equipment.js SF.MAGIC_LOOT.NAMES)
 /* chest traps (dungeon chests of the second and third tier): a poison needle or an explosion when the lid opens untouched */
 function springChestTrap(c) { const p = c.trap; c.trap = 0; c.trapSeen = false; snd('trap.spring', { key: 'P' }); if (R() < .5) { damagePlayer(Math.round(p / 4), null, 'phys', { quiet: 1 }); log('The chest explodes in your face!', '#ff8a6a'); FX.push({ k: 'boom', x: c.x + .5, y: c.y + .5, r: .8, t0: GT, dur: .5 }); } else { applyPoison(P, p >= 70 ? 3 : 2); log('A poison needle pricks your finger!', '#7be07b'); } }
 function springBox(b) { snd('trap.spring', { key: 'P' }); damagePlayer(Math.max(2, Math.round((b.power || 20) / 10)), null, 'phys', { quiet: 1 }); log('The practice box snaps shut on your fingers!', '#ff8a6a'); }
 /* ================= the ten skills Shardfall lacked (Phase D): Arms Lore, Begging, Camping, Cartography, Forensic Evaluation,
    Herding, Inscription, Snooping, Spirit Speak, Taste Identification; plus magic loot for Item Identification ================= */
 /* magic loot: some rare drops and the best chest finds carry a hidden property (SK.rollMagic); Item Identification names it */
-function magicLoot(it, lvlMax, chance) { if (!it || R() >= chance) return it; const m = SKD.rollMagic(it.id, lvlMax, R); if (m) { it.magic = m; it.unid = true; } return it; }
+function magicLoot(it, lvlMax, chance) { if (!it || R() >= chance) return it; SF.MAGIC_LOOT.enchant(it, lvlMax, R); return it; }   // UOR-7: properties, durability, slayers, charges
 /* a treasure map points at open, walkable wilderness away from towns (deterministic from the map's own seed) */
 function newTreasureMap(lvl) {
   const it = SF.newItem('tmap', 1, { level: lvl, seed: Math.floor(R() * 1e9) }); const rng = mulberry(it.seed);
@@ -15869,6 +16025,7 @@ function treasureUp(it) {
   log('You dig up a treasure chest! Its guardians rise to defend it.', '#ffe08a'); sndAt('gather.mine', { x: x + .5, y: y + .5 });
 }
 function treasureLoot(c) { const cont = chestLoot(c.tier), g = SKD.TMAP_GOLD[c.treasure]; cont.items.push(SF.newItem('gold', rnd(g[0], g[1]))); for (let i = 0; i < c.treasure; i++) { const id = pick(['kryss', 'battleaxe', 'spear', 'mace', 'waraxe', 'chain_tunic', 'plate_arms', 'kite_shield', 'closed_helm'].concat(SF.WEAPON_NEW)); const it = lootItem(id, 1, rnd(70, 100)); magicLoot(it, c.treasure, .8); cont.items.push(it); }
+  { const xi = SF.MAGIC_LOOT.treasureExtra(c.treasure, R); if (xi) cont.items.push(xi); }   // UOR-7
   if (R() < .3) cont.items.push(newTreasureMap(Math.min(5, c.treasure + 1))); return cont; }
 /* ---- Forensic Evaluation ---- */
 function forensicUse() {
@@ -15924,6 +16081,7 @@ function chestLoot(tier) { const c = SF.newContainer('chest'); const add = (id, 
   if (tier === 0) { add('gold', 15, 40); add('bandage', 2, 5); add(pick(Object.values(SF.REAGENT)), 2, 5); }
   if (tier === 1) { add('gold', 40, 90); add('draught', 0, 1); add('ironbar', 1, 2); add('lockpick', 1, 3); add(pick(Object.values(SF.REAGENT)), 3, 6); }
   if (tier === 2) { add('gold', 100, 200); add('bellshard', 1, 2); add('draught', 1, 2); if (R() < .35) add(pick(['chain_tunic', 'glaive', 'crossbow', 'studded_tunic', 'kryss', 'battleaxe', 'spear', 'norse_helm', 'kite_shield', 'ringmail_leggings']), 1, 1); for (const it of c.items) magicLoot(it, 3, .5); if (R() < .2) c.items.push(newTreasureMap(1 + Math.floor(R() * 2))); }
+  if (tier >= 1) { const xi = SF.MAGIC_LOOT.chestExtra(tier, R); if (xi) c.items.push(xi); }   // UOR-7: now and then a wand, a charged ring or a magic piece
   return c; }
 /* v0.61.3: dug treasure chests through a reload. Each chest still in the world is kept by its tile: level, tier, the ground under it,
    its trap and whether the trap was found. An opened chest's contents (their real uids) and relock time travel in the save's
@@ -19722,7 +19880,7 @@ function tipLines(it) {
     const parts = [dm.quality ? (dm.quality > 0 ? '+' : '−') + Math.abs(dm.quality) + ' ' + (it.quality === 'exceptional' ? 'exceptional' : 'poor') : '', dm.metal ? `+${dm.metal} ${SF.matName(dm.metalName)}` : '', dm.magic ? `+${dm.magic} magic` : ''].filter(Boolean);
     L.push(['Damage', a + '–' + b + (parts.length ? ' (' + parts.join(', ') + ') → ' + dm.range[0] + '–' + dm.range[1] : '') + ' · ' + typeText(w)]);
     if (dm.wear < 1) L.push(['Worn blade', 'blows land at ' + Math.round(dm.wear * 100) + '% of that', 'warn']);
-    if (!it.unid && it.magic && it.magic.k === 'acc') L.push(['Magic', '+' + SF.SK.magicAcc(it) + ' ' + SF.SKILL[w.skill].n + ' to hit']);
+    if (!it.unid && it.magic && (it.magic.k === 'acc' || it.magic.a)) L.push(['Magic', '+' + SF.SK.magicAcc(it) + ' ' + SF.SKILL[w.skill].n + ' to hit']);
     L.push(['Your damage', (() => { const sc = SF.damageScale({ tactics: P ? sv('tactics') : 0, anatomy: P ? sv('anatomy') : 0, str: P ? P.str : 50 }); return Math.floor(dm.worn[0] * sc) + '–' + Math.floor(dm.worn[1] * sc) + ' with your skills'; })()]);
     L.push(['Speed', w.int.toFixed(1) + ' s · you: ' + youDelay(w).toFixed(2) + ' s']);
     L.push(['Reach', (w.ammo ? w.reachTiles + ' tiles · ' + w.ammo + 's' : w.reachTiles + (w.reachTiles > 1 ? ' tiles' : ' tile'))]);
@@ -20318,11 +20476,12 @@ function itemDesc(it) {
   return '';
 }
 /* magical properties from the item itself (venom charges, enchanted spells); none for plain goods */
-function itemMagic(it) { const L = []; if (it.venom) L.push('Venom · ' + it.venom.charges + ' charge' + (it.venom.charges === 1 ? '' : 's')); if (it.magic && !it.unid) L.push(({ dmg: 'Damage +' + SF.MAGIC_DMG[it.magic.l], acc: 'Accuracy +' + it.magic.l * 5 + ' skill', def: 'Defense +' + it.magic.l + ' armor' })[it.magic.k] || cap1(it.magic.k) + ' ' + it.magic.l); return L; }   // an unidentified level is not shown
+function itemMagic(it) { const L = []; if (it.venom) L.push('Venom · ' + it.venom.charges + ' charge' + (it.venom.charges === 1 ? '' : 's')); if ((it.magic || it.charm) && it.unid) L.push('Magic, not yet identified'); else L.push(...SF.MAGIC_LOOT.lines(it)); return L; }   // UOR-7: properties, durability, slayer, charges (src/equipment.js)   // an unidentified level is not shown
 function ipopActions(it, key) {
   const d = SF.ITEMS[it.id], [k, v] = key.split(':'); let a = '';
-  if (k === 'eq') { if (d.trade || it.id === 'garment') a += btn('uneq', 'Unequip', { s: v }); if (SF.WEARABLE(it.id) && it.cond !== undefined && it.cond < (it.maxc || 100)) a += btn('repair', 'Repair', { u: it.uid }); if (d.trade) a += btn('drop', 'Drop', { u: it.uid }); return a; }
-  a = bagActions2(it);
+  const use = SF.MAGIC_LOOT.charmOf(it) && !it.unid ? btn('mcharm', 'Use (' + it.charm.c + ' charge' + (it.charm.c === 1 ? '' : 's') + ')', { u: it.uid }, 'ac') : '';   // UOR-7: a wand, or a worn charm
+  if (k === 'eq') { a += use; if (d.trade || it.id === 'garment') a += btn('uneq', 'Unequip', { s: v }); if (SF.WEARABLE(it.id) && it.cond !== undefined && it.cond < (it.maxc || 100)) a += btn('repair', 'Repair', { u: it.uid }); if (d.trade) a += btn('drop', 'Drop', { u: it.uid }); return a; }
+  a = bagActions2(it) + (SF.MAGIC_LOOT.isWand(it) ? use : '');
   if (d.stack && it.qty > 1) a = a.replace(/(<button[^>]*data-a="split"[^>]*>Split half<\/button>)/, '$1' + btn('split', 'Split 1', { u: it.uid, q: 1 }));
   if (d.slot && EQ.SLOT[d.slot]) a += btn('ipcmp', IPOP.cmp ? 'Hide compare' : 'Compare', {}, IPOP.cmp ? 'on' : '');
   return a;
@@ -20957,7 +21116,7 @@ const MT = { strips: new Map(), px: 0, MAXPX: 12e6, frame: -1, built: 0, PER_FRA
 const MT_DEFAULT = { iron: 1, regular: 1, pine: 1 };
 /* the tint an item's art takes: { g: metal hex | null, w: organic hex | null, key } or null when the art already shows it */
 function matTintSpec(it) {
-  if (!it || MT.off) return null; const d = SF.ITEMS[it.id]; if (!d || d.fixedMat || !(d.slot || d.wpn || SF.WEAPONS[it.id])) return null;   // worn gear only: ores, ingots and boards already have their own coloured tiles
+  if (!it || MT.off) return null; const d = SF.ITEMS[it.id]; if (!d || d.fixedMat || !(d.slot || d.wpn || SF.WEAPONS[it.id] || d.tintable)) return null;   // worn gear only: ores, ingots and boards already have their own coloured tiles
   const m = SF.matOf(it), hex = mm => mm && !MT_DEFAULT[mm] ? EQ.matColor(mm) : null;
   let kind = d.prim; if (kind !== 'metal' && kind !== 'hide' && kind !== 'wood') kind = m && SF.METAL[m] ? 'metal' : m && SF.WOOD[m] ? 'wood' : m && EQ.HIDES[m] ? 'hide' : null;
   if (!kind) return null;
@@ -22143,6 +22302,11 @@ if (typeof window !== 'undefined' && window.__GM) Object.assign(window.__GM, { i
    'tomecharge', item } binds Rune Recall scrolls into it as charges; the page hears combat { k: 'tome', op, msg } and inv. A Rune
    Recall or Rune Gate release may name a tome and its place (cast { op: 'release', rune, entry }); cast { op: 'prep', spell:
    'magery.32', tome, entry } spends one of the tome's charges on Rune Recall to that place (no scroll, reagents, mana or Magery).
+   Since build vNEXT (UOR-7, magic loot breadth; no version change; docs/design/MAGIC_LOOT.md): cast { op: 'prep', spell, wand }
+   uses one charge of a wand in the backpack or of a worn charged ring, bracelet, necklace or piece of clothing (wand: its item
+   id; spell: the spell it holds). The preparation is the spell's own; when it ends the charge is spent (no scroll, reagents, mana
+   or Magery, never a fizzle) and the spell is held at the item's power (charm.p): a worn charm's goes off on its wearer at once,
+   a wand's is released at a target like any other. The page hears combat { k: 'spell', ph: 'prep', charge: true } as for a tome.
    Since build vNEXT (MP-08d, the help menu: page a Game Master, report a player; no version change: older clients ignore the new
    kind): help { op: 'page', cat, text, about? } files a page (cat one of P.HELP_CATS; text up to P.HELP_TEXT_MAX characters; about:
    the id of a character in your realm, for a report); help { op: 'cancel' } withdraws your open page; help { op: 'status' } asks
@@ -22335,7 +22499,8 @@ if (typeof window !== 'undefined' && window.__GM) Object.assign(window.__GM, { i
     gate: p => !onlyKeys(p, ['id']) || !(Number.isSafeInteger(p.id) && p.id > 0) ? 'id must be a gate id' : null,   // MP-05-06b: step through Rune Gate id
     door: p => !onlyKeys(p, ['i', 'open']) || !(Number.isSafeInteger(p.i) && p.i >= 0 && p.i < 100000) ? 'i must be a door index' : typeof p.open !== 'boolean' ? 'open must be true or false' : null,
     cast: p => {
-      if (!onlyKeys(p, ['op', 'spell', 'scroll', 'nid', 'rune', 'x', 'y', 'name', 'form', 'entry', 'tome']) || !P.CAST_OPS.includes(p.op)) return 'op must be one of ' + P.CAST_OPS.join(', ');
+      if (!onlyKeys(p, ['op', 'spell', 'scroll', 'nid', 'rune', 'x', 'y', 'name', 'form', 'entry', 'tome', 'wand']) || !P.CAST_OPS.includes(p.op)) return 'op must be one of ' + P.CAST_OPS.join(', ');
+      if (has(p, 'wand') && !(p.op === 'prep' && typeof p.wand === 'string' && /^[0-9a-f-]{36}$/.test(p.wand) && !has(p, 'scroll') && !has(p, 'tome') && !has(p, 'entry'))) return 'wand (an item id) goes with prep alone';   // UOR-7
       /* UOR-1b, rune tomes: entry (with rune: a tome's item id) names one of its marked places for Rune Recall or Rune Gate; prep with
          tome (an item id) and entry spends one of that tome's charges on Rune Recall to that entry (no scroll, reagents or mana) */
       if (has(p, 'entry') && !(Number.isSafeInteger(p.entry) && p.entry >= 0 && p.entry < 64 && (has(p, 'rune') || has(p, 'tome')))) return 'entry must be a tome entry index, with rune or tome';
@@ -22660,7 +22825,7 @@ if (typeof window !== 'undefined' && window.__GM) Object.assign(window.__GM, { i
   };
   return M;
 });
-const SF_RELEASE = {"build":"0.248","protocol":8,"rules":"b52875530d7c727e68cad1f41567082a8cec4e52efb33f55ee86d38ba5e74894"};
+const SF_RELEASE = {"build":"0.249","protocol":8,"rules":"1dabd47debce422ac7e8f4e3fc993827437aeebc180b1e85f454f2fb68fb72b3"};
 /* ---------- online play (Server Foundation v1): accounts, the online roster and the alpha presence lobby ----------
    The title screen offers Play Offline (the single-player game, saved in this browser, exactly as before) and Play Online.
    Online talks to the Shardfall server on the same origin (server/; docs/server/). It never reads or writes the offline save
@@ -24028,6 +24193,7 @@ function owCast(id, opt) {
   if (P.ghost) return log('Ghosts cannot cast.');
   if (P.held && P.held.sp.id === id) return owReleaseSel();
   if (P.prep) return log('You are already preparing a spell.');
+  if (opt && opt.wand) { const it = SF.MAGIC_LOOT.find(P, +opt.wand), why = SF.MAGIC_LOOT.useRefusal(P, it); if (why) return log(why, '#ffb070'); if (!it.sid) return log('That item is not known to the server yet.', '#ffb070'); return owSend('cast', { op: 'prep', spell: id, wand: it.sid }); }   // UOR-7: a wand's or a worn charm's charge
   owSend('cast', Object.assign({ op: 'prep', spell: id }, opt && opt.scroll ? { scroll: true } : {}));
 }
 function owCancelCast() { if (P.prep || P.held || P.meditating) owSend('cast', { op: 'cancel' }); }   // MP-05-06b: Escape ends a trance too

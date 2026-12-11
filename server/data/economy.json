@@ -1,6 +1,6 @@
 {
  "format": 1,
- "build": "0.248",
+ "build": "0.249",
  "world": "6e7c113a",
  "posts": [
   {
@@ -1443,6 +1443,7 @@
   "venom": 22,
   "vial": 3,
   "vikingsword": 85,
+  "wand": 60,
   "waraxe": 75,
   "warfork": 70,
   "warmace": 85,

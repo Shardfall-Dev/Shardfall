@@ -53,7 +53,7 @@
   run('stealing: an item leaves their pack and never comes back as loot', () => {
     set('stealing', 100); const m = near('smuggler', 1.2, 0); m.state = 'idle'; m.pacified = S.GT + 99; const pack = S.npcPack(m); const n0 = pack.items.reduce((a, i) => a + i.qty, 0); const mine0 = P.pack.items.reduce((a, i) => a + i.qty, 0);
     rng0(); S.stealStart(m, pack.items[0]); step(1.2); const n1 = pack.items.reduce((a, i) => a + i.qty, 0);
-    const stolen = n0 - n1; S.killMon(m, P); const body = S.ents.find(e => e.kind === 'corpse' && e.mon === 'smuggler' && Math.hypot(e.x - m.x, e.y - m.y) < .1); const inBody = body ? body.cont.items.reduce((a, i) => a + i.qty, 0) : -1;
+    const stolen = n0 - n1; S.killMon(m, P); const body = S.ents.find(e => e.kind === 'corpse' && e.mon === 'smuggler' && Math.hypot(e.x - m.x, e.y - m.y) < .1); const inBody = body ? body.cont.items.filter(i => !(i.unid && (i.magic || i.charm))).reduce((a, i) => a + i.qty, 0) : -1;   // UOR-7: the tier drop (rolled with the dice at 0) is not from the pack
     return { ok: stolen > 0 && inBody === n1, stolen, n1, inBody, log: lastLog(2) }; });
   run('poisoning: a blade takes charges by strength; the potion is used', () => {
     set('poisoning', 60); P.equip.weapon = SF.newItem('dagger', 1, { cond: 100 }); S.weaponChanged && S.weaponChanged(); SF.addItem(P.pack, SF.newItem('venom', 1)); const pot = P.pack.items.find(i => i.id === 'venom');
@@ -103,7 +103,7 @@
   run('spirit speak: the dead speak plainly', () => { set('spiritspeak', 50); rng0(); S.spiritUse(); const on = P.spiritUntil > S.GT; const w = S.allyOf(); S.ghostSpeech(w, 'It is so cold here…'); const plain = w.say && w.say.t; P.spiritUntil = 0; S.ghostSpeech(w, 'It is so cold here…');
     return { ok: on && plain === 'It is so cold here…' && /O/.test(w.say.t), on, plain, garbled: w.say.t }; });
   run('item identification: names a hidden magic property', () => { set('itemidentification', 50); const it = SF.newItem('kryss', 1, { cond: 100, magic: { k: 'dmg', l: 1 }, unid: true }); SF.addItem(P.pack, it); rng0(); P.task = { kind: 'appraise', item: it, label: 'Appraising', t0: S.GT, t1: S.GT + .1 }; step(.2);
-    return { ok: !it.unid && /ruin/.test(lastLog(1)[0]), unid: it.unid, log: lastLog(1) }; });
+    return { ok: !it.unid && /honed/.test(lastLog(1)[0]), unid: it.unid, log: lastLog(1) }; });   // UOR-7: Shardfall's own tier names
   run('magic damage reaches the blow', () => { const w = SF.newItem('kryss', 1, { cond: 100, maxc: 100, magic: { k: 'dmg', l: 5 } }); P.equip.weapon = w; const A = S.fighter(P); A.tactics = 50; A.anatomy = 0; A.str = 0;
     const plain = S.SF.rawDamage({ dice: A.w.dice, roll: 10, tactics: 50 }, () => 0).value, magic = S.SF.rawDamage({ dice: A.w.dice, roll: 10, bonus: S.SF.SK.magicDmg(w), tactics: 50 }, () => 0).value; return { ok: magic > plain, plain, magic }; });
   run('poisoning food: one unit splits off keeping the stack\'s fields; nothing is lost; a vanished food says so (B03-009)', () => {

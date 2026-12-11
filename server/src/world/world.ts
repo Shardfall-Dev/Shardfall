@@ -132,7 +132,7 @@ export interface GatherTask { op: 'gather' | 'survey' | 'carve' | 'kindling'; sp
 /* MP-05-06: a spell on its way (magic.js deliver): a missile, a delayed explosion, a Mindburst; it lands at 'at' on a target that
    is still alive and in the same place (a stair cancels it, as a level change does offline) */
 export interface Impact { a: Actor; sp: any; to: { kind: 'creature' | 'player'; nid: number }; at: number; M: number; E: number; base?: number; mode?: string; back?: boolean; lx: number; ly: number; area?: { x: number; y: number; r: number } }
-export interface CastCmd { op: 'prep' | 'release' | 'cancel' | 'meditate'; spell?: string; scroll?: boolean; nid?: number; rune?: string; x?: number; y?: number; name?: string; form?: string; entry?: number; tome?: string }   // entry / tome: rune tomes (UOR-1b)   // rune / x, y / name: the travel spells (travel.ts)
+export interface CastCmd { op: 'prep' | 'release' | 'cancel' | 'meditate'; spell?: string; scroll?: boolean; nid?: number; rune?: string; x?: number; y?: number; name?: string; form?: string; entry?: number; tome?: string; wand?: string }   // entry / tome: rune tomes (UOR-1b)   // rune / x, y / name: the travel spells (travel.ts)
 export interface Shot { a: Actor; nid: number; at: number; x0: number; y0: number; reach: number; r: SwingResult | null; pvp?: boolean }   // pvp: an arrow at a character, resolved where it lands (characterSwing)
 export interface CombatOpts { SF: any; seed?: number }
 /* MP-08d: the shrines' towns as the help menu names them */
@@ -1018,6 +1018,7 @@ export class World {
     }
     if (cmd.op === 'meditate') return this.meditate(a);   // MP-05-06b
     if (cmd.op === 'prep' && cmd.tome !== undefined) return this.chargePrep(a, cmd);   // UOR-1b: Rune Recall on a tome's charge
+    if (cmd.op === 'prep' && cmd.wand !== undefined) return this.wandPrep(a, cmd);   // UOR-7: a wand's or a worn charm's charge
     if (cmd.op === 'prep') {
       const sp = spellOf(SF, cmd.spell || ''); if (!sp) return 'That spell is not in any book.';
       const scroll = cmd.scroll === true;
@@ -1055,6 +1056,24 @@ export class World {
     this.event(a.realmId, a.s.x, a.s.y, { k: 'cast', a: a.nid, id: sp.id, dur: sp.prep });
     return null;
   }
+  /* UOR-7 (src/equipment.js SF.MAGIC_LOOT; magic.js wandCast): cast { op: 'prep', spell, wand } uses one charge of a wand in the
+     backpack or of a worn charged ring, bracelet, necklace or piece of clothing: the spell's own preparation (moving or a blow breaks
+     it at no cost), no scroll, reagents, mana or Magery, never a fizzle; the charge is spent as it ends (magicStep) and the spell is
+     held at the item's power, a worn charm's going off on its wearer at once. */
+  private wandPrep(a: Actor, cmd: CastCmd): string | null {
+    const SF = this.SF, ML = SF.MAGIC_LOOT, g = a.mg, now = this.now;
+    if (a.ghost) return 'Ghosts cannot cast.';
+    if (g.prep) return 'You are already preparing a spell.';
+    if (now < g.readyAt) return 'Your hands are still recovering.';
+    const it = ML.find(a.ch, cmd.wand, 'sid'), why = ML.useRefusal(a.ch, it); if (why) return why;
+    const sp = spellOf(SF, cmd.spell || ''); if (!sp || sp.id !== it.charm.s) return 'That item holds another spell.';
+    if (g.held) { this.sink(a, 'combat', { k: 'spell', ph: 'letgo', id: g.held.id }); g.held = null; }
+    if ((g as Meditation).med) this.endMeditate(a, null);
+    g.prep = { id: sp.id, scroll: true, t0: now, t1: now + sp.prep, x0: a.s.x, y0: a.s.y, mp: 0, wand: { sid: cmd.wand!, self: ML.selfCast(it) } }; g.rid++;
+    this.sink(a, 'combat', { k: 'spell', ph: 'prep', id: sp.id, dur: sp.prep, charge: true });
+    this.event(a.realmId, a.s.x, a.s.y, { k: 'cast', a: a.nid, id: sp.id, dur: sp.prep });
+    return null;
+  }
   /* cast { op: 'release' }: the held spell at its target; a refusal leaves it held */
   private release(a: Actor, cmd: CastCmd): string | null {
     const SF = this.SF, MG = SF.MAGERY, g = a.mg, now = this.now;
@@ -1086,8 +1105,8 @@ export class World {
       const pop = this.populations.get(a.realmId); if (pop && !pop.los(a.s.x, a.s.y, tx, ty)) return 'No line of sight. The spell is still held.';
     }
     /* released: the hands recover; the effect goes out */
-    g.held = null; g.readyAt = now + MG.RECOVERY;
-    const M = SF.SK.value(a.ch, 'magery'), E = SF.SK.value(a.ch, 'evaluatingintelligence');
+    const pow = g.held!.pow; g.held = null; g.readyAt = now + MG.RECOVERY;
+    const M = pow !== undefined ? pow : SF.SK.value(a.ch, 'magery'), E = pow !== undefined ? pow : SF.SK.value(a.ch, 'evaluatingintelligence');   // UOR-7: a charged item's spell works at the item's power
     if (hostile) {   // magic.js effectOn: a Mirror Ward turns a reflectable spell back on its caster (no attack then); otherwise it is an attack on a person
       if (reflectFor(sp, tp!.mg as Wards)) { this.event(a.realmId, tx, ty, { k: 'spell', a: a.nid, t: tp!.nid, id: sp.id, mirrored: true }); this.restat(tp!, true); tp = a; }
       else { this.lawAggress(a, tp!); (tp!.harm || (tp!.harm = new Map())).set(a.characterId, now); a.lastCombat = now; }
@@ -1541,6 +1560,18 @@ export class World {
       tome.charges = MG2.tomeCharges(tome) - 1;
       if (this.ledger) this.ledger.character(a.characterId, { realm: a.realmId, op: 'spell.charge', items: [], detail: { spell: sp.id, tome: ch0.tome, left: tome.charges } });
       this.inventoryChanged(a, true);
+      return;
+    }
+    const wd = pr.wand;
+    if (wd) {   // UOR-7: a wand's or a charm's charge: never fizzles, teaches nothing; spent now, journaled with what is left
+      g.prep = null; const ML = SF.MAGIC_LOOT, it = ML.find(a.ch, wd.sid, 'sid'), why = ML.useRefusal(a.ch, it);
+      if (why) { g.readyAt = now + MG.RECOVERY; this.sink(a, 'combat', { k: 'spell', ph: 'interrupted', id: sp.id, reason: why, cost: 0 }); return; }
+      it.charm.c -= 1;
+      if (this.ledger) this.ledger.character(a.characterId, { realm: a.realmId, op: 'spell.wand', items: [], detail: { spell: sp.id, item: wd.sid, def: it.id, left: it.charm.c } });
+      this.inventoryChanged(a, true);
+      g.held = { id: sp.id, scroll: true, until: now + MG.HOLD, pow: it.charm.p };
+      this.sink(a, 'combat', { k: 'spell', ph: 'held', id: sp.id, hold: MG.HOLD });
+      if (wd.self) this.cast(a.characterId, { op: 'release', nid: a.nid });   // a worn charm goes off on its wearer (magic.js wandEnds)
       return;
     }
     /* the preparation ends: the reagents (or the scroll) are taken now, fizzle or not */
@@ -3722,7 +3753,7 @@ export class World {
     const r = this.loreRoll(a, 'itemidentification', 'appraise', () => { if (!it.unid) return false; delete it.unid; ch.pack.ver = (ch.pack.ver || 0) + 1; return true; });
     if (typeof r === 'string') return this.loreSay(a, 'appraise', false, r, { ph: 'stop' });
     if (!r) return this.loreSay(a, 'appraise', false, LORE_FAIL.appraise, { item: it.sid });
-    this.loreSay(a, 'appraise', true, appraiseLine(SF, SF.SK.value(ch, 'itemidentification'), it), { item: it.sid, magic: magicName(it) || undefined });
+    this.loreSay(a, 'appraise', true, appraiseLine(SF, SF.SK.value(ch, 'itemidentification'), it), { item: it.sid, magic: magicName(SF, it) || undefined });
   }
   /* game.js forensicUse: remains within 3 m (the chosen ones, else the nearest), else a chest within 2 m whose lock was forced */
   private forensicUse(a: Actor, nid: number | undefined): string | null {

@@ -91,7 +91,7 @@ export function lootItem(SF: any, id: string, q: number, pct: number) {
 }
 /* pack (MP-05-08b, theft.ts): a creature whose pack was rolled (snooped or robbed) leaves what is left in it instead of its loot table
    and purse (game.js killMon: m.pack2); its rare drops are rolled as ever */
-export function rollLoot(SF: any, d: { loot?: Record<string, number[]>; purse?: number[]; boss?: boolean; rare?: [string, number][] }, rng: () => number, pack?: any[]) {
+export function rollLoot(SF: any, d: { loot?: Record<string, number[]>; purse?: number[]; boss?: boolean; diff?: number; rare?: [string, number][] }, rng: () => number, pack?: any[]) {
   const items: any[] = pack ? pack.slice() : [], rnd = (a: number, b: number) => a + Math.floor(rng() * (b - a + 1));
   const lootItem_ = (id: string, q: number, pct: number) => lootItem(SF, id, q, pct);
   if (!pack) for (const k of Object.keys(d.loot || {})) { if (!SF.ITEMS[k]) continue; const [a, b] = d.loot![k]; const q = rnd(a, b); if (q > 0) items.push(lootItem_(k, q, 100)); }
@@ -99,9 +99,10 @@ export function rollLoot(SF: any, d: { loot?: Record<string, number[]>; purse?: 
      property up to level 5, another creature's one time in three up to level 3, named by Item Identification */
   for (const [k, ch] of d.rare || []) {
     if (!SF.ITEMS[k] || !(rng() < ch)) continue; const it = lootItem_(k, 1, rnd(60, 100));
-    if (rng() < (d.boss ? 1 : .35)) { const m = SF.SK.rollMagic(k, d.boss ? 5 : 3, rng); if (m) { it.magic = m; it.unid = true; } }
+    if (rng() < (d.boss ? 1 : .35)) SF.MAGIC_LOOT.enchant(it, d.boss ? 5 : 3, rng);   // UOR-7: properties, durability, slayers, charges (src/equipment.js)
     items.push(it);
   }
+  { const xi = SF.MAGIC_LOOT.tierDrop(d, rng); if (xi) items.push(xi); }   // UOR-7 (game.js killMon): one more magic item now and then, by the creature's tier
   if (d.purse && !pack) { const q = rnd(d.purse[0], d.purse[1]); if (q > 0) items.push(SF.newItem('gold', q)); }
   return items;
 }

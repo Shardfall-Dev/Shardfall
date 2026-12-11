@@ -56,9 +56,10 @@ export function chestLoot(SF: any, tier: number, rng: () => number, map?: (lvl: 
   if (tier === 2) {
     add('gold', 100, 200); add('bellshard', 1, 2); add('draught', 1, 2);
     if (rng() < .35) add(pick(['chain_tunic', 'glaive', 'crossbow', 'studded_tunic', 'kryss', 'battleaxe', 'spear', 'norse_helm', 'kite_shield', 'ringmail_leggings']), 1, 1);
-    for (const it of items) { if (rng() >= .5) continue; const m = SF.SK.rollMagic(it.id, 3, rng); if (m) { it.magic = m; it.unid = true; } }   // game.js magicLoot(it, 3, .5)
+    for (const it of items) { if (rng() >= .5) continue; SF.MAGIC_LOOT.enchant(it, 3, rng); }   // game.js magicLoot(it, 3, .5)
     if (map && rng() < .2) items.push(map(1 + Math.floor(rng() * 2)));   // game.js: newTreasureMap(1 + floor(R() * 2)), 20 in 100
   }
+  if (tier >= 1) { const xi = SF.MAGIC_LOOT.chestExtra(tier, rng); if (xi) items.push(xi); }   // UOR-7 (game.js chestLoot): now and then a wand, a charged ring or a magic piece
   return items;
 }
 
