@@ -647,7 +647,29 @@ for (const id of SF.WEAPON_NEW) { const w = SF.WEAPONS[id]; if (w.mat === 'metal
 for (const id of ['shortbow', 'crossbow', 'heavycrossbow']) SF.ITEMS[id].prim = 'wood';
 SF.matOf = it => { if (!it) return null; const d = SF.ITEMS[it.id]; return it.material || d.mat || (d.prim === 'metal' ? 'iron' : null); };
 SF.matName = m => SF.METAL[m] ? SF.METAL[m].n : SF.WOOD[m] ? SF.WOOD[m].short : '';
-SF.itemName = it => { const d = SF.ITEMS[it.id]; if (!d.base) return d.n; const m = SF.matOf(it); const s = (m ? SF.matName(m) + ' ' : '') + d.base; return s[0].toUpperCase() + s.slice(1); };
+SF.itemName = it => { const d = SF.ITEMS[it.id]; if (it.id === 'bank_note') return 'Bank note · ' + SF.goldText(SF.noteValue(it)) + ' gold'; if (!d.base) return d.n; const m = SF.matOf(it); const s = (m ? SF.matName(m) + ' ' : '') + d.base; return s[0].toUpperCase() + s.slice(1); };
+/* ---------------- bank notes (UOR-1a, docs/design/BANK_NOTES_AND_RUNE_TOMES.md) ----------------
+   A banker writes a note for MIN to MAX gold out of the bank; the note is a plain, tradeable item that names its value. Any banker
+   cashes it back into the bank. Writing takes the gold out of existence and cashing puts the same amount back (online each is
+   journaled: note_write a sink, note_cash a source), so no gold is ever made: the notes held are exactly what was written and not
+   yet cashed. A note never stacks and no merchant buys it (nosell). */
+SF.ITEMS.bank_note = { id: 'bank_note', n: 'Bank note', kg: .01, cat: 'coin', trade: true, nosell: true };
+SF.NOTE = { MIN: 1000, MAX: 1000000 };
+SF.goldText = n => String(Math.floor(n)).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+SF.noteValue = it => it && it.id === 'bank_note' && Number.isSafeInteger(it.value) && it.value >= SF.NOTE.MIN && it.value <= SF.NOTE.MAX ? it.value : 0;
+/* write a note for amount out of the bank into the pack (cap: the pack's carrying limits) */
+SF.writeNote = (bank, pack, amount, cap) => {
+  if (!Number.isSafeInteger(amount) || amount < SF.NOTE.MIN || amount > SF.NOTE.MAX) return { ok: false, reason: 'A note is written for ' + SF.goldText(SF.NOTE.MIN) + ' to ' + SF.goldText(SF.NOTE.MAX) + ' gold.' };
+  const have = SF.count(bank, 'gold'); if (have < amount) return { ok: false, reason: 'Your bank holds only ' + SF.goldText(have) + ' gold.' };
+  const note = SF.newItem('bank_note', 1, { value: amount }), r = SF.addItem(pack, note, cap); if (!r.ok) return { ok: false, reason: 'Your pack has no room for the note (' + r.reason + ').' };
+  SF.removeQty(bank, 'gold', amount); return { ok: true, note, gold: amount };
+};
+/* cash note it (in the container from: the pack or the bank) into the bank */
+SF.cashNote = (from, it, bank) => {
+  const v = SF.noteValue(it); if (!v) return { ok: false, reason: 'That is not a note the bank will honour.' };
+  const i = from.items.indexOf(it); if (i < 0) return { ok: false, reason: 'That note is not with you.' };
+  from.items.splice(i, 1); from.ver++; SF.addItem(bank, SF.newItem('gold', v)); return { ok: true, gold: v };
+};
 SF.countMat = (c, id, mat) => c.items.reduce((a, it) => a + (it.id === id && (!mat || SF.matOf(it) === mat) ? it.qty : 0), 0);
 SF.removeMat = (c, id, mat, qty) => {
   if (SF.countMat(c, id, mat) < qty) return false;

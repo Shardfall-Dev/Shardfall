@@ -40,7 +40,7 @@ export const ONLINE_EFFECTS = new Set(['direct', 'delayed_hit', 'conditional_hit
   'stat_bonus', 'stat_penalty', 'stat_penalty_area', 'armor_boon', 'area_armor_boon', 'mana_attack', 'mana_transfer', 'control']);
 export const MAGIC = { regenEvery: 20 };   // mana regeneration is applied once a second (20 ticks), a second's worth at a time
 
-export interface Prep { id: string; scroll: boolean; t0: number; t1: number; x0: number; y0: number; mp: number }
+export interface Prep { id: string; scroll: boolean; t0: number; t1: number; x0: number; y0: number; mp: number; charge?: { tome: string; entry: number } }   // charge: Rune Recall on a rune tome's charge (UOR-1b)
 export interface Held { id: string; scroll: boolean; until: number }
 /* mods: MG.applyStatMod's channels (until on the world clock); armor: Ward of Protection; nat: the natural stats last told */
 export interface Statuses { mods?: any; armor?: { v: number; until: number } | null; nat?: { str: number; dex: number; int: number }; bindEnd?: number }
