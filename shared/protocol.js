@@ -307,7 +307,14 @@
    character combat { k: 'ginvite', from, name, guild, abbr, until, msg }, a 'dir' asker combat { k: 'gdir', list }; everyone in view
    sees combat { k: 'gtag', t, g?, ga? } when someone's guild changes, and actor.enter for a player carries g (guild id) and ga (the
    abbreviation, when shown). Members of two guilds at war fight without crime (shared/law.js atWar). No guild chat. Refusals:
-   combat { k: 'refused', what: 'guild', reason }. */
+   combat { k: 'refused', what: 'guild', reason }.
+   Since build vNEXT (BW-03/04, the banner war; docs/design/BANNER_WAR.md; no version change: older clients ignore the new kinds):
+   banner { op: 'view' } (your standing again), { op: 'swear', side: 'oath' | 'pact', confirm? } at that side's banner stone (a
+   guildmaster swears the whole guild: the first swear answers with ask { side, guild, drop: [{ id, name, why }], later, come },
+   a second with confirm: true within 60 s does it), { op: 'resign' } (7 days still sworn; a guildmaster resigns the guild). The
+   character hears combat { k: 'banner', b: { side, resigning, resignLeft, guild, rejoinLeft, counts, open }, ask?, msg? };
+   actor.enter and gtag carry bs ('o' or 'p') for a sworn player. Enemies (sworn to different sides) fight and loot each other
+   without crime (shared/law.js atWar). Refusals: combat { k: 'refused', what: 'banner', reason }. */
 (function (root, factory) {
   const P = factory();
   if (typeof module !== 'undefined' && module.exports) module.exports = P; else root.SF_PROTOCOL = P;
@@ -325,7 +332,7 @@
   P.CLOSE = { NORMAL: 1000, GOING_AWAY: 1001, POLICY: 1008, TOO_BIG: 1009, TRY_LATER: 1013,
     UNAUTHORIZED: 4001, FORBIDDEN: 4003, TAKEN_OVER: 4004, PROTOCOL: 4005, RATE_LIMIT: 4008, TOO_MANY: 4009, SESSION_ENDED: 4010 };   // TOO_MANY: too many sockets for the account or the address (MP-01-03)
 
-  P.CLIENT = ['hello', 'ping', 'resync', 'move', 'target', 'war', 'resurrect', 'item', 'counter', 'say', 'door', 'gather', 'cast', 'craft', 'chest', 'lever', 'hotbar', 'fixture', 'gate', 'pet', 'hide', 'ignore', 'trade', 'law', 'thief', 'bard', 'lore', 'track', 'help', 'lock', 'party', 'guild', 'house'];
+  P.CLIENT = ['hello', 'ping', 'resync', 'move', 'target', 'war', 'resurrect', 'item', 'counter', 'say', 'door', 'gather', 'cast', 'craft', 'chest', 'lever', 'hotbar', 'fixture', 'gate', 'pet', 'hide', 'ignore', 'trade', 'law', 'thief', 'bard', 'lore', 'track', 'help', 'lock', 'party', 'guild', 'house', 'banner'];
   P.TRADE_OPS = ['open', 'add', 'remove', 'gold', 'accept', 'unaccept', 'cancel'];   // MP-06-02: secure two-party trade (docs/server/TRADE.md)
   P.BARD_OPS = ['play', 'peace', 'entice', 'provoke'];   // MP-05-08c: Musicianship, Peacemaking (an area), Enticement { nid }, Provocation { nid, nid2 }
   P.PET_OPS = ['tame', 'stop', 'follow', 'stay', 'attack', 'release', 'feed', 'vet', 'lore', 'herd'];   // MP-05-07: taming and pet commands; MP-05-07b: feed, vet, lore, herd
@@ -341,6 +348,7 @@
   P.IGNORE_MAX = 100;                 // MP-08a: names on one character's ignore list
   P.PARTY_OPS = ['invite', 'accept', 'decline', 'leave', 'remove', 'loot'];   // MP-08b: parties (docs/server/SOCIAL.md)
   P.PARTY_MAX = 10;                   // MP-08b: members in one party, the leader included
+  P.BANNER_OPS = ['view', 'swear', 'resign'];   // BW-03 (docs/design/BANNER_WAR.md)
   P.GUILD_OPS = ['view', 'dir', 'invite', 'accept', 'decline', 'resign', 'remove', 'rank', 'title', 'charter', 'show', 'declare', 'answer', 'withdraw', 'end'];   // MP-08c (docs/server/GUILDS.md)
   P.GUILD_FOUND_COST = 5000;          // MP-08c: gold to found a guild (server/src/world/guilds.ts GUILD.foundCost)
   P.HELP_OPS = ['page', 'cancel', 'status', 'stuck', 'stop'];   // MP-08d: the help menu (docs/server/HELP.md)
@@ -492,6 +500,13 @@
       if (has(p, 'yes') && typeof p.yes !== 'boolean') return 'yes must be true or false';
       if (has(p, 'g') && !(Number.isSafeInteger(p.g) && p.g > 0)) return 'g must be a guild id';
       if (has(p, 'k') && p.k !== 'war' && p.k !== 'ally') return "k must be 'war' or 'ally'";
+      return null;
+    },
+    banner: p => {   // BW-03: the banner war (docs/design/BANNER_WAR.md)
+      if (!isObj(p) || !onlyKeys(p, ['op', 'side', 'confirm']) || !P.BANNER_OPS.includes(p.op)) return 'op must be one of ' + P.BANNER_OPS.join(', ');
+      if (p.op !== 'swear') return has(p, 'side') || has(p, 'confirm') ? p.op + ' takes nothing else' : null;
+      if (p.side !== 'oath' && p.side !== 'pact') return "side must be 'oath' or 'pact'";
+      if (has(p, 'confirm') && typeof p.confirm !== 'boolean') return 'confirm must be true or false';
       return null;
     },
     help: p => {   // MP-08d: page { cat, text, about? }; cancel, status, stuck, stop take nothing else

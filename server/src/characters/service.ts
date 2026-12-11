@@ -27,6 +27,8 @@ export type ItemRow = { id: string; container: string; slot: string | null; posi
 export type Progress = { hp: number; mana: number; ghost: boolean; skills: any; str: number; dex: number; int: number; quests?: unknown; law?: unknown };   // law: MP-07-01, the PvP law row with the items
 
 export class Characters {
+  /* BW-03: the live banner registry (World.bannerHolds), asked before the saved row, which can lag a moment behind an oath */
+  sworn: ((id: string) => boolean) | null = null;
   constructor(private db: Db, private rules: RulesApi, private purgeDays: number) {}
   get SF() { return this.rules.SF; }
 
@@ -147,6 +149,10 @@ export class Characters {
       if (hs.rowCount) throw fail(409, 'owns_house', hs.rows[0].owns
         ? 'This character owns a house. Pass the house on or turn it back into its deed before deleting the character.'
         : 'This character co-owns a house. Leave its co-owners at the house sign (or ask the owner) before deleting the character.');
+      /* BW-03 (docs/design/BANNER_WAR.md §3): a character sworn to a side, or still in its 7 days after resigning, is not deleted:
+         nobody escapes the war (or its account lock) by deleting and making a new character */
+      const sw = this.sworn && this.sworn(id) ? { rowCount: 1 } : await c.query(`select 1 from game.world_state where key = 'banner' and data -> 'members' @> jsonb_build_array(jsonb_build_object('id', $1::text)) limit 1`, [id]);
+      if (sw.rowCount) throw fail(409, 'sworn', 'This character is sworn to a side in the banner war. Resign at a banner stone and wait out the seven days before deleting it.');
       await c.query(`update game.characters set deleted_at = now(), purge_after = now() + ($3 || ' days')::interval, updated_at = now(), state_version = state_version + 1 where id = $1 and account_id = $2`, [id, accountId, String(this.purgeDays)]);
       await audit(c, accountId, 'character.deleted', { characterId: id });
       return { ok: true, purgeDays: this.purgeDays };

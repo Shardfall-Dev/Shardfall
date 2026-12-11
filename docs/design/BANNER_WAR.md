@@ -1,6 +1,6 @@
 # The banner war: two sworn sides (design, UOR-8)
 
-Status: **design only** (2026-12-11). No game code yet; the build rows are in §14. This is the contract the builders follow.
+Status: **being built** (2026-12-11). Built: BW-01, BW-03 and the law part of BW-04 (enemies lawful, guards out, tags); see §14. This is the contract the builders follow.
 
 The banner war is Shardfall's version of the classic faction war that the original game added with Publish 8 (5 December 2000):
 sworn sides, strongholds, ranks and kill points, a war currency, town standards to steal and turn, town offices, sworn gear and war
@@ -261,16 +261,20 @@ One row per PR, in order. Sizes: S about a session, M a few, L a week of session
 
 | Row | What | Size | Model | Needs |
 | --- | --- | --- | --- | --- |
-| BW-01 | `shared/banner.js` core + unit tests (sides, ranks, KP, deficit, balance, caps, timers); this doc as contract | S | Opus medium | — |
+| BW-01 ✅ | `shared/banner.js` core + unit tests (sides, ranks, KP, deficit, balance, caps, timers); this doc as contract | S | Opus medium | — |
 | BW-02 | Strongholds and town pedestals in the world (own seeded stream, kit art, wilds around them, map labels, export, world-smoke test) | M | Opus medium | owner sees sites on the map |
-| BW-03 | Swearing and leaving online: banner stone, account lock, Greenhand and red rules, guild enlist with removal list, balance, 7-day waits, delete refusal, tags, `banner` row + migration | M | Opus medium | guilds (done) |
-| BW-04 | Law and penalty: enemies lawful via `atWar`, orange names, guards stay out, war-weary 33 %/20 min saved | M | Opus medium | BW-03 |
+| BW-03 ✅ | Swearing and leaving online: banner stone, account lock, Greenhand and red rules, guild enlist with removal list, balance, 7-day waits, delete refusal, tags, `banner` row + migration | M | Opus medium | guilds (done) |
+| BW-04 (law ✅, war-weary left) | Law and penalty: enemies lawful via `atWar`, orange names, guards stay out, war-weary 33 %/20 min saved | M | Opus medium | BW-03 |
 | BW-05 | Kill points, deficit, atrophy, transfer, ranks, titles, marks, anti-farm (address, repeat, real-fight) | M | Opus medium | BW-04 |
 | BW-06 | Standards: steal (Stealing 80), carry rules, 1 h / 24 h / 15 min / 3 days, death drop, restart return, realm journal lines | L | Opus medium | BW-05 |
 | BW-07 | Offices: commander election, sheriff hires side guards, steward tax, treasury in the economy journal | L | Opus medium | BW-06 |
 | BW-08 | Quartermaster: sworn gear (recolour masks, kept at death 21 days, wear caps), traps | M | Opus medium + Sonnet UI | BW-05 |
 | BW-09 | War horses | S | Sonnet | mounts (riding renders on the owner's PC) |
 | BW-10 | Security review, QA soak (two-side bot war), wiki pages, `docs/server/MP_BACKLOG.md` rows | M | security + QA agents, Sonnet docs | BW-01..08 |
+
+Built so far (vNEXT): the banner stone is not placed yet, so swearing waits for BW-02. Two deviations, both one rule: a resign window that
+runs out while the character is in the world ends then (the law still treats it as sworn for 2 minutes), not at its next entry; and the
+`banner` row is written at once after an oath or a resignation by an extra world save, not inside the character's own write.
 
 ## 15. Open questions and the answers taken
 

@@ -139,6 +139,7 @@ export async function buildApp(cfg: Config, opts: { db?: Db } = {}): Promise<App
   const endSessions = (ids: string[]) => gateway.closeSessions(ids);
   registerAuthRoutes(app, cfg, db, sessions, guards, endSessions);
   registerAccountRoutes(app, cfg, db, sessions, guards, endSessions, id => gateway.closeAccount(id));
+  chars.sworn = id => world.bannerHolds(id);   // BW-03: a sworn character is not deleted
   registerCharacterRoutes(app, chars, rules, guards, id => gateway.closeCharacter(id));
   const pages = new HelpPages(db); gateway.attachHelp(pages);   // MP-08d: the help queue
   registerGmRoutes(app, cfg, db, sessions, guards, gateway, () => living ? [...living.realms.keys()] : [], pages);

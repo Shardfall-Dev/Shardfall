@@ -207,6 +207,16 @@ Two small Renaissance-era pleasures, offline and online (`docs/design/DYE_TUBS_A
 - **Books**: a blank book (tailors, mage shops, apothecaries) holds 12 pages, a title and, once signed, your name. Write in it, set the title, then sign it: a signed book can never be changed. The text is an item property, saved with the book and carried with it (trade, theft, loot). Online the server cleans and cuts every text. No chat window is added.
 - Left for later: notice boards (the other half of UOR-9b).
 - Online: item ops `dyepour`, `dye`, `undye`, `bookwrite`, `booktitle`, `booksign` (`shared/protocol.js`). New files `src/dyebooks.js` (rules, also run by the server) and `src/dyebooks-ui.js` (panels). Tests: `tests/server/unit/dye-books.test.ts`, `tests/magery-smoke/dyebooks.js`.
+## vNEXT — The banner war, step 1: the two sides, swearing and the law (BW-01, BW-03, BW-04 part)
+
+The first build rows of the banner war (`docs/design/BANNER_WAR.md`): two sworn sides, the **Crown's Oath** (Lord Scottish) and the **Scarlet Pact** (Vharra the Red). Online only. Nobody can swear yet: the banner stones come with the strongholds (BW-02).
+
+- **Rules core:** `shared/banner.js` (`SF_BANNER`): sides and enemies, the 7-day resign and rejoin waits, who may swear (one sworn character per account, no Greenhand, the Oath takes a murderer only with a guild), the balance rule (1.5× once 30 are sworn), kill points and deficit, atrophy, gifts, ranks 1–10 and titles, sworn-gear caps, the anti-farm checks and war-weary. Tests: `node tests/banner.test.js`.
+- **Swearing and leaving online** (`server/src/world/banner.ts`, saved as the realm's `banner` row at once): `banner { op: 'swear' | 'resign' | 'view' }` at a side's banner stone. A guild swears whole by its master, who first sees who cannot follow (Greenhands, a second character of a sworn account, the rejoin wait, the other side) and confirms; members away are checked when they next come into the world. A sworn guild invites only those who may follow, and its invitation says what joining means; a sworn character joins no guild of no side; no alliance across the sides. Resigning keeps a character sworn, and an enemy, for 7 days; then 7 days before it may swear again. A sworn or resigning character cannot be deleted.
+- **The law:** two characters sworn to different sides fight, kill and loot each other anywhere without crime, murder count or guards (`SF_LAW.atWar`), with a 2-minute linger when an oath runs out. Everyone else, a Greenhand and one's own side are judged as always. Sworn players show `[Oath]` or `[Pact]` after their name; enemies are drawn orange, your own side green.
+- Left for later rows: strongholds and stones (BW-02), war-weary on death (BW-04), kill points and marks (BW-05), standards (BW-06), offices (BW-07), sworn gear (BW-08), war horses (BW-09), review and soak (BW-10).
+- Tests: `tests/server/unit/banner.test.ts`, `tests/server/banner.test.ts` (PostgreSQL). Security-reviewed (no critical or high findings; the medium and low ones are fixed).
+
 ## v0.256 — Player housing, step 3: doors, keys, the sign and who may come in (MP-08h-03)
 
 The house becomes yours to keep shut (`docs/design/HOUSING.md` section 5, server details `docs/server/HOUSING.md`). Online only.

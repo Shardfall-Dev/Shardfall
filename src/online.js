@@ -1180,7 +1180,7 @@ function owMessage(m) {
       if (typeof p.say === 'string' && p.say) { e.state = 'tele'; e.st = GT; e.atkSt = GT; e.atkRow = e.sect || 0; e.mode = 'melee'; e.recUntil = GT + ((MON[p.type] && MON[p.type].tele) || .6) + 2; try { say(e, p.say); monSound(e, 'idle'); } catch (er) { } }   // MP-04-04c: out of hiding with a shout ('Ambush!'), its blow already winding up (game.js aiMon)
       return;
     }
-    const e = { kind: 'remote', id: 'r' + p.nid, nid: p.nid, characterId: p.characterId, name: p.name, form: OW_FORM(p.form), title: p.title, look: CR.normalizeLook(p.appearance || {}), equip: Object.assign(emptyEquip(), p.equip || {}), ghost: !!p.ghost, gh: !!p.gh, g: Number.isSafeInteger(p.g) ? p.g : 0, ga: typeof p.ga === 'string' ? p.ga.slice(0, 4) : '', noto: SF_LAW.LONG[p.noto] || 'innocent',   // MP-08c: guild and abbreviation   // the PvP law: grey or red (docs/design/PVP_LAW.md)
+    const e = { kind: 'remote', id: 'r' + p.nid, nid: p.nid, characterId: p.characterId, name: p.name, form: OW_FORM(p.form), title: p.title, look: CR.normalizeLook(p.appearance || {}), equip: Object.assign(emptyEquip(), p.equip || {}), ghost: !!p.ghost, gh: !!p.gh, g: Number.isSafeInteger(p.g) ? p.g : 0, ga: typeof p.ga === 'string' ? p.ga.slice(0, 4) : '', bs: OW_BS[p.bs] || '', noto: SF_LAW.LONG[p.noto] || 'innocent',   // MP-08c: guild and abbreviation   // the PvP law: grey or red (docs/design/PVP_LAW.md)
       x: p.x, y: p.y, sect: p.sect, speed: p.speed, hp: 1, max: 1, buf: [[now, p.x, p.y, p.sect, p.speed]] };
     W.remotes.set(p.nid, e); ents.push(e); owBar();
   } else if (m.type === 'combat') owCombat(p);
@@ -1350,6 +1350,7 @@ function owCombat(p) {
   if (p.k === 'coat') return owCoatNews(p);
   if (p.k === 'party' || p.k === 'pinvite' || p.k === 'pstat') return owPartyNews(p);   // MP-08b
   if (p.k === 'guild' || p.k === 'ginvite' || p.k === 'gdir' || p.k === 'gtag') return owGuildNews(p, t);   // MP-08c
+  if (p.k === 'banner') return owBannerNews(p);   // BW-03
   if (p.k === 'help') return owHelpNews(p);   // MP-08d: your help page and the journey to town
   if (p.k === 'ignore') { ONW.ignores = owIgnoreList(p.list); if (p.msg) log(p.msg, '#9fd0ff'); if (PANEL === 'menu') renderPanel(true); return; }   // MP-08a
   if (p.k === 'meditate' || p.k === 'learned') return owMedNews(p);   // MP-05-06b: your trance, a scroll learned
@@ -1863,15 +1864,30 @@ function owGuild() { return ONW && ONW.guild ? ONW.guild : null; }
 function owGuildRank() { const g = owGuild(); return g ? g.rank : null; }
 /* 'guild' | 'ally' | 'enemy' | null for someone you see (yourself: null) */
 function owGuildStanding(e) {
-  const g = owGuild(); if (!g || !e || e === P || e.kind !== 'remote' || !e.g) return null;
-  if (e.g === g.id) return 'guild'; if (g.wars.some(x => x.id === e.g)) return 'enemy'; if (g.allies.some(x => x.id === e.g)) return 'ally'; return null;
+  if (!e || e === P || e.kind !== 'remote') return null;
+  const mine = owBannerSide(); if (mine && e.bs && e.bs !== mine) return 'enemy';   // BW-04: sworn to the other side of the banner war
+  const g = owGuild(); if (!g || !e.g) return mine && e.bs === mine ? 'ally' : null;
+  if (e.g === g.id) return 'guild'; if (g.wars.some(x => x.id === e.g)) return 'enemy'; if (g.allies.some(x => x.id === e.g)) return 'ally'; return mine && e.bs === mine ? 'ally' : null;
+}
+/* BW-03/04 (docs/design/BANNER_WAR.md): the banner war, the Crown's Oath against the Scarlet Pact. The server keeps who is sworn;
+   this page draws "[Oath]" or "[Pact]" after a sworn player's name, the other side orange and your own side green, and lets you fight
+   an enemy without the crime warning. The banner stones (where one swears) come with the strongholds. */
+const OW_BS = { o: 'oath', p: 'pact' }, OW_BS_TAG = { oath: 'Oath', pact: 'Pact' };
+function owBannerSide() { return ONW && ONW.banner && (ONW.banner.side === 'oath' || ONW.banner.side === 'pact') ? ONW.banner.side : ''; }
+function owBannerTag(e) { if (!ONW) return ''; const s = e === P ? owBannerSide() : e && e.kind === 'remote' ? e.bs : ''; return OW_BS_TAG[s] || ''; }
+function owBannerNews(p) {
+  const W = ONW; if (!W) return;
+  if (p.b && typeof p.b === 'object') W.banner = p.b;
+  if (p.ask && typeof p.ask === 'object') { const a = p.ask, d = Array.isArray(a.drop) ? a.drop.slice(0, 100) : []; log(`Swear ${String(a.guild || 'your guild')} to the ${a.side === 'pact' ? 'Scarlet Pact' : "Crown's Oath"}? ${d.length ? 'These cannot follow and leave the guild: ' + d.map(x => String(x.name || 'someone') + ' (' + String(x.why || '') + ')').join(', ') + '. ' : ''}${a.later ? a.later + ' away will be asked when they return. ' : ''}Swear again to confirm.`, '#e0c070'); }
+  if (p.msg) log(String(p.msg), '#e0c070');
+  refreshHud();
 }
 function owGuildEnemy(e) { return typeof ONW !== 'undefined' && !!ONW && owGuildStanding(e) === 'enemy'; }
 /* the abbreviation drawn after a name: another player's when shown, your own when you show it */
 function owGuildAbbr(e) { if (!ONW) return ''; if (e === P) { const g = owGuild(); return g && g.show ? g.abbr : ''; } return e && e.kind === 'remote' ? e.ga || '' : ''; }
 function owGuildNews(p, t) {
   const W = ONW; if (!W) return;
-  if (p.k === 'gtag') { if (t && t.kind === 'remote') { t.g = Number.isSafeInteger(p.g) ? p.g : 0; t.ga = typeof p.ga === 'string' ? p.ga.slice(0, 4) : ''; } return; }
+  if (p.k === 'gtag') { if (t && t.kind === 'remote') { t.g = Number.isSafeInteger(p.g) ? p.g : 0; t.ga = typeof p.ga === 'string' ? p.ga.slice(0, 4) : ''; t.bs = OW_BS[p.bs] || ''; } return; }   // BW-04: bs, the side
   if (p.k === 'gdir') { W.gdir = Array.isArray(p.list) ? p.list.slice(0, 500) : []; if (PANEL === 'guildhall') renderPanel(); return; }
   if (p.k === 'ginvite') { W.ginv = { name: String(p.name || 'Someone'), guild: String(p.guild || ''), abbr: String(p.abbr || ''), until: GT + (p.until || 30) }; log(p.msg || `${W.ginv.name} invites you to join ${W.ginv.guild}.`, '#a0e0a0'); try { snd('ui.open'); } catch (x) { } if (!PANEL) openPanel('guildhall'); else if (PANEL === 'guildhall') renderPanel(true); else log('Press Guild on your own target frame to answer.', '#a0e0a0'); return; }   // never pulled out of another window
   const had = !!W.guild; W.guild = p.g && typeof p.g === 'object' ? p.g : null; if (W.guild) W.ginv = null;

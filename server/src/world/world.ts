@@ -65,6 +65,16 @@ import HS = require('../../../shared/housing');   // MP-08h-02, player housing
 import { HOUSING, applyHouses, footDistance, houseFromRow, houseAtPoint, listRef, newHouseKeyId, type House, type HouseStore, type HousingMask } from './housing';
 import { ignores as ignoresOf } from './ignore';   // MP-08b: an ignored player's party invitation is dropped silently
 import { Guilds, GUILD, LINES as GUILD_LINES, cleanTitle, cleanCharter, isRank, type Guild, type GuildCmd, type RelKind } from './guilds';   // MP-08c
+import { Banner, BANNER, type BannerCmd, type Stone } from './banner';   // BW-03/04: the banner war
+import BN = require('../../../shared/banner');
+/* BW-03: why a character cannot follow a guild to a side, or join a guild (you: told to the character; they: to the inviter; short:
+   in the list the guildmaster sees) */
+const BANNER_WHY = {
+  you: { side: 'You are sworn to the other side.', sworn: 'You are sworn to a side: you may join only a guild sworn to the same side.', greenhand: 'A Greenhand cannot join a guild sworn to a side. Renounce your Greenhand standing first.',
+    account: 'Another character of your account is sworn to a side. Only one may be.', rejoin: 'You left a side not long ago: you cannot join a sworn guild yet.', balance: 'That side has too many sworn for now.' },
+  they: { side: 'they are sworn to the other side.', sworn: 'they are sworn to a side, and your guild is not.', greenhand: 'they are a Greenhand.', account: 'another character of their account is sworn.', rejoin: 'they left a side not long ago.', balance: 'your side has too many sworn for now.' },
+  short: { side: 'sworn to the other side', sworn: 'sworn elsewhere', greenhand: 'a Greenhand', account: 'another character of the account is sworn', rejoin: 'left a side not long ago', balance: 'the side is full' },
+} as const;
 import { PARTY, LINES as PARTY_LINES, inviteRefusal, dropMember, partyLoots, type Party, type Invite } from './party';   // MP-08b
 import { questBook, accept as questAccept, claim as questClaim, more as questMore, questEvent, questsAt, givesAt, drillOn, isAnvil, pickLoan, tongsLoan, cleanQuests, questsOf, type QuestBook, type QEvent, type QResult, type Moved } from './quests';   // MP-05-10
 import { safeRest, type Rest } from './logout';   // D-05: leaving the world as in the old days
@@ -246,6 +256,10 @@ export class World {
   private laws = new Map<string, LAWC.Law>();   // the PvP law, one per realm on the world's clock (law.ts)
   /* MP-08c: guilds, one registry per realm (server/src/world/guilds.ts), saved as the living system 'guilds' */
   private guildBooks = new Map<string, Guilds>();
+  /* BW-03: the banner war, one registry per realm (server/src/world/banner.ts), saved as the living system 'banner' */
+  private bannerBooks = new Map<string, Banner>();
+  private bannerCds = new Map<string, number>();
+  private bannerAsks = new Map<string, { side: 'oath' | 'pact'; until: number }>();   // a guildmaster who has seen who cannot follow the guild
   private guildCds = new Map<string, number>();
   /* MP-08c: a founding is saved only by the living world's write (the gold with the guild row): Living sets this; without it no charter */
   guildsLive = false;
@@ -315,7 +329,7 @@ export class World {
   private crng: (() => number) | SimRng = () => .5;
   private cores = new Map<string, RealmCore>();
   /* Server Living World: the abstract life of everything nobody is near, run every PULSE_TICKS (set by Living) */
-  living: { pulse(dt: number): void; capture?(realmId: string, keys: string[], ctx?: SnapCtx): WorldRows | null } | null = null;
+  living: { pulse(dt: number): void; capture?(realmId: string, keys: string[], ctx?: SnapCtx): WorldRows | null; save?(): Promise<void> } | null = null;
   /* MP-02-03 — items in transit. An item that left a character for the ground (a drop, a death) is the character's in the
      database until that character's write commits. Until then (settling, by the character's id) it is:
        · written to the ground only in that character's own transaction (packGround's writer), never in a world save or in
@@ -532,6 +546,7 @@ export class World {
     this.placeWatch(o.realmId);   // MP-04-03: and its guards at their posts
     if (a.ch && this.creatureOpts && o.pets !== undefined) this.petsIn(a, o.pets);   // MP-05-07: the character's pets come back beside it
     this.lawOf(o.realmId).adopt(o.characterId, this.now, cleanLaw(o.law)); a.noto = this.notoOf(a);   // the PvP law: its flag and murder counts, aged only by time in the world
+    this.guard('banner', () => this.bannerEnter(a));   // BW-03: a member of a guild that swore while it was away is checked now
     return { actor: a, resumed: false };
   }
   /* reannounce(): forget what this character's client was shown, so the next tick sends every actor in view again (resync) */
@@ -544,6 +559,7 @@ export class World {
     this.tradeLeft(characterId, 'left');   // MP-06-02: an open trade ends, nothing moves
     this.partyGone(characterId);   // MP-08b: a party is not saved: leaving the world leaves it
     this.guildGone(a);   // MP-08c: its standing invitations lapse (membership is saved with the realm)
+    this.bannerNews.delete(characterId); this.bannerAsks.delete(characterId); this.bannerCds.delete(characterId); this.bannerCds.delete('v|' + characterId);   // BW-03
     this.petsOut(a);   // MP-05-07: its pets leave with it (their rows are written with the character)
     { const L = this.lawOf(a.realmId); a.law = L.actorState(characterId, this.now); L.forget(characterId); }   // the PvP law: kept as seconds until it comes back
     this.actors.delete(characterId); this.byNid.delete(a.nid); this.tames.delete(characterId); this.vets.delete(characterId); this.careCd.delete(characterId);
@@ -631,6 +647,8 @@ export class World {
       if ((this.parties.size || this.invites.size) && this.tick % PARTY.statusEvery === 7) this.guard('parties', () => this.partyStep());
       // 1a'''. guild invitations and war or alliance offers lapse (MP-08c)
       if (this.guildBooks.size && this.tick % 100 === 11) this.guard('guilds', () => this.guildStep());
+      // 1a'''. banner war: resign windows that are over (BW-03)
+      if (this.bannerBooks.size && this.tick % 100 === 37) this.guard('banner', () => this.bannerStep());
       // 1a'''. taming attempts finish (MP-05-07)
       if (this.tames.size) for (const a of this.actors.values()) if (this.tames.has(a.characterId)) this.guard('tame', () => this.tameStep(a), () => { this.tames.delete(a.characterId); });
       // 1a'''. pet treatments finish, pets grow hungry (MP-05-07b)
@@ -2260,7 +2278,7 @@ export class World {
      be fought back lawfully. A character killed by those with no right over it may report each of them once (law { op: 'report',
      id }) while it is a ghost: each report is a murder count. A murderer with five short-term counts loses part of its skills and
      stats when it is restored. Taking from an innocent's body in its first SF.LOOT_RIGHTS seconds is a crime. Guards: part 2, MP-04-03 (watch.ts, placeWatch). */
-  lawOf(realmId: string): LAWC.Law { let L = this.laws.get(realmId); if (!L) { this.laws.set(realmId, L = newRealmLaw()); const G = this.guildsOf(realmId); L.atWar = (a: string, v: string) => G.atWar(a, v); } return L; }   // MP-08c: guild wars are lawful
+  lawOf(realmId: string): LAWC.Law { let L = this.laws.get(realmId); if (!L) { this.laws.set(realmId, L = newRealmLaw()); const G = this.guildsOf(realmId), BB = this.bannerOf(realmId); L.atWar = (a: string, v: string) => G.atWar(a, v) || BB.enemies(a, v); } return L; }   // MP-08c: guild wars are lawful; BW-04: so are enemies in the banner war
   private notoOf(a: Actor): Noto { return this.lawOf(a.realmId).notoriety(a.characterId, this.now); }
   /* the law row the gateway writes with the position: live while the character is in the world, else what it took out with it */
   lawRow(a: Actor): LawState { return this.actors.get(a.characterId) === a ? this.lawOf(a.realmId).actorState(a.characterId, this.now) : (a.law || { flag: 0, counts: [] }); }
@@ -2476,6 +2494,7 @@ export class World {
     if (this.SF.lootStatus({ diedAt: r.at ?? -1e9, owner: r.owner }, a.characterId, this.now).lawful) return;
     if (this.partyLoot(r.owner, a.characterId)) return;   // MP-08b: a member who lets the party loot them
     if (this.guildsOf(a.realmId).atWar(a.characterId, r.owner)) return;   // MP-08c: an enemy's body in a guild war is fair game
+    if (this.bannerOf(a.realmId).enemies(a.characterId, r.owner)) return;   // BW-04: and an enemy's in the banner war
     const L = this.lawOf(a.realmId), before = this.notoOf(a), last = (r as any).crimeBy && (r as any).crimeBy[a.characterId];
     if (last !== undefined && this.now - last < 10) return; ((r as any).crimeBy || ((r as any).crimeBy = {}))[a.characterId] = this.now;
     L.crime(a.characterId, this.now, 'looting');
@@ -5921,10 +5940,11 @@ export class World {
   guildsOf(realmId: string): Guilds { let G = this.guildBooks.get(realmId); if (!G) this.guildBooks.set(realmId, G = new Guilds()); return G; }
   /* what a player's public face carries: g (its guild) and ga (the abbreviation, unless the member hides it); nothing while it
      wears a borrowed name (Veiled Identity hides the guild as the classic incognito did) */
-  private guildTag(a: Actor): { g?: number; ga?: string } {
+  private guildTag(a: Actor): { g?: number; ga?: string; bs?: 'o' | 'p' } {
     if (!a.characterId || (a.mg && ((a.mg as Guise).disguise || (a.mg as Guise).form))) return {};
-    const G = this.guildBooks.get(a.realmId), g = G && G.of(a.characterId); if (!g) return {};
-    const m = G!.member(g, a.characterId); return m && m.show ? { g: g.id, ga: g.abbr } : { g: g.id };
+    const BB = this.bannerBooks.get(a.realmId), side = BB ? BB.sideOf(a.characterId) : null, bs = side ? { bs: BN.SIDE[side].short } : {};   // BW-04: [Oath] or [Pact]; hidden by a borrowed name as the guild is
+    const G = this.guildBooks.get(a.realmId), g = G && G.of(a.characterId); if (!g) return bs;
+    const m = G!.member(g, a.characterId); return Object.assign(m && m.show ? { g: g.id, ga: g.abbr } : { g: g.id }, bs);
   }
   /* the gateway: does this character's next write carry its realm's guild row (a founding not yet in the database)? */
   guildDue(characterId: string): boolean { for (const G of this.guildBooks.values()) if (G.pendingFor(characterId)) return true; return false; }
@@ -5954,6 +5974,7 @@ export class World {
     if (!this.guildsLive) return 'The guild registry is closed on this server.';
     if (this.charterBlocked(a.characterId)) return 'Finish saving your last trade first, then try again.';
     const G = this.guildsOf(a.realmId), r = G.foundRefusal(a.characterId, cmd.name, cmd.abbr); if ('why' in r) return r.why;
+    { const BB = this.bannerOf(a.realmId), rec = BB.members.get(a.characterId); if (rec && rec.resignAt !== null) return 'You are leaving your side. Found a guild once your oath has run out.'; }   // BW-03: never a sworn character in a guild of no side
     const SF = this.SF, ch = a.ch, cost = GUILD.foundCost, bank = ch.bank ? SF.count(ch.bank, 'gold') : 0, pack = SF.count(ch.pack, 'gold');
     if (bank + pack < cost) return `A guild charter costs ${cost} gold, from your bank or your pack.`;
     const fromBank = Math.min(bank, cost), fromPack = cost - fromBank;
@@ -5964,9 +5985,10 @@ export class World {
       this.inventoryChanged(a, true);
       this.sink(a, 'counter', Object.assign(this.counterView(a, k), { say: GUILD_LINES.founded(g.name, g.abbr) }));
       this.sendGuild(a.characterId, GUILD_LINES.founded(g.name, g.abbr)); this.guildRetag(a.characterId);
+      { const BB = this.bannerOf(a.realmId), rec = BB.members.get(a.characterId); if (rec && !BN.resigning(rec, Date.now())) { BB.enlist(g.id, rec.side); rec.guild = g.id; this.sendBanner(a.characterId); } }   // BW-03: a sworn founder's guild is sworn to its side (saved with the guild's own row write and the next world save)
       this.onTrade({ characterId: a.characterId, op: 'charter', keeper: k.post.key, itemDef: 'guild:' + g.abbr, gold: -cost });
       this.stats.guildsFounded++;
-    } catch (e) { G.unfound(g); this.guildMade = null; throw e; }   // the gold comes back with the snapshot; the guild must not stay
+    } catch (e) { G.unfound(g); this.bannerOf(a.realmId).prune(x => G.byId.has(x)); this.guildMade = null; throw e; }   // the gold comes back with the snapshot; the guild must not stay (nor its oath, BW-03)
     return null;
   }
   guild(characterId: string, p: GuildCmd): string | null {
@@ -5980,6 +6002,7 @@ export class World {
         const b = p.nid !== undefined ? this.byNid.get(p.nid) : undefined;
         if (!b || b.kind !== 'player' || b === a || b.realmId !== a.realmId || !a.known.has(b) || !b.ch) return 'Choose another player to invite.';
         const why = G.inviteRefusal(mine, characterId, b.characterId); if (why) return why;
+        const bw = this.bannerJoinRefusal(b, mine!); if (bw) return `${this.tradeName(b)} cannot join your guild: ${BANNER_WHY.they[bw]}`;   // BW-03: a sworn guild takes no Greenhand and no one sworn elsewhere
         if (!b.viewing) return `${this.tradeName(b)} cannot answer right now.`;
         const cd = this.guildCds.get(characterId) ?? -1e9; if (this.now < cd) return 'Wait a moment before you invite again.';
         this.guildCds.set(characterId, this.now + GUILD.inviteCd);
@@ -5987,7 +6010,8 @@ export class World {
         const held = G.invites.get(b.characterId); if (held && held.until >= this.now && held.from !== characterId) return `${this.tradeName(b)} is considering another invitation.`;   // never replaced while it stands
         if (ignoresOf(b.ignores, characterId)) return null;   // ignored: the invitation goes nowhere, and nobody is told (MP-08a)
         G.invites.set(b.characterId, { guild: mine!.id, from: characterId, fromName: this.tradeName(a), to: b.characterId, until: this.now + GUILD.inviteFor });
-        this.sink(b, 'combat', { k: 'ginvite', from: a.nid, name: this.tradeName(a), guild: mine!.name, abbr: mine!.abbr, until: GUILD.inviteFor, msg: GUILD_LINES.invitedYou(this.tradeName(a), mine!.name) });
+        const gs = this.bannerOf(a.realmId).guildSide(mine!.id);   // BW-03: joining a sworn guild swears you to its side: the invitation says so
+        this.sink(b, 'combat', Object.assign({ k: 'ginvite', from: a.nid, name: this.tradeName(a), guild: mine!.name, abbr: mine!.abbr, until: GUILD.inviteFor, msg: GUILD_LINES.invitedYou(this.tradeName(a), mine!.name) + (gs ? ` The guild is sworn to the ${BN.SIDE[gs].name}: joining swears you to it, its enemies may kill you anywhere, and leaving takes 7 days.` : '') }, gs ? { side: gs } : {}));
         return null;
       }
       case 'accept': case 'decline': {
@@ -5997,8 +6021,10 @@ export class World {
         if (p.op === 'decline') { if (from && g) this.sink(from, 'combat', { k: 'guild', g: G.view(g, inv.from, this.guildOnline), msg: GUILD_LINES.declined(this.tradeName(a)) }); return null; }   // the name the inviter saw
         if (!g) return 'That guild is no more.';
         const inviter = G.member(g, inv.from); if (!inviter || inviter.rank === 'member') return 'That invitation is no longer good.';   // the inviter left the guild or lost the right to invite
+        const bw = this.bannerJoinRefusal(a, g); if (bw) return BANNER_WHY.you[bw];   // BW-03
         const why = G.join(g, { id: characterId, name }, now); if (why) return why;
         this.stats.guildJoins++;
+        this.bannerJoined(a, g);   // BW-03: joining a sworn guild swears you to its side
         this.guildTell(a.realmId, g, GUILD_LINES.joined(name), characterId);
         this.sendGuild(characterId, GUILD_LINES.youJoined(g.name)); this.guildRetag(characterId);
         return null;
@@ -6035,6 +6061,7 @@ export class World {
         const dcd = this.guildCds.get('dip|' + characterId) ?? -1e9; if (this.now < dcd) return 'Wait a moment before you send another word to a guild.';
         this.guildCds.set('dip|' + characterId, this.now + GUILD.dipCd);
         const other = G.byId.get(p.g!), k = p.k as RelKind;
+        if (k === 'ally' && (p.op === 'declare' || (p.op === 'answer' && p.yes)) && other && BN.enemies(this.bannerOf(a.realmId).guildSide(mine!.id), this.bannerOf(a.realmId).guildSide(other.id))) return 'A guild cannot ally with a guild sworn to the other side.';   // BW-03
         if (p.op === 'declare') {
           const r = G.offer(mine!, other, k, now); if ('why' in r) return r.why;
           if (r.done === 'accepted') this.guildRelated(a.realmId, mine!, other!, k);
@@ -6067,6 +6094,8 @@ export class World {
   private guildDrop(realmId: string, g: Guild, id: string, how: 'resigned' | 'removed'): null {
     const G = this.guildsOf(realmId), m = G.member(g, id)!, rels = G.relationsOf(g.id), r = G.leave(g, id);
     const o = this.actors.get(id);
+    { const BB = this.bannerOf(realmId), rec = BB.members.get(id); if (rec && rec.guild === g.id && BB.resign(id)) { if (o) this.sendBanner(id, BN.LINES.resign(rec.side, BN.days(BN.CFG.resignMs))); this.bannerSave(); }   // BW-03: leaving a sworn guild is leaving its side (after the 7 days)
+      if (r.ended && BB.guilds.has(g.id)) { BB.unenlist(g.id); this.bannerSave(); } }
     if (o) this.sink(o, 'combat', { k: 'guild', g: null, msg: how === 'removed' ? GUILD_LINES.youRemoved(g.name) : GUILD_LINES.youResigned(g.name) });
     this.guildRetag(id);
     if (r.ended) { this.stats.guildsEnded++; for (const x of rels) { const og = G.byId.get(x.id); if (og) this.guildTell(realmId, og, GUILD_LINES.ended(g.name)); } return null; }
@@ -6078,6 +6107,128 @@ export class World {
     const G = this.guildBooks.get(a.realmId); if (!G) return;
     G.invites.delete(a.characterId); this.guildCds.delete(a.characterId); this.guildCds.delete('dir|' + a.characterId); this.guildCds.delete('dip|' + a.characterId);
     for (const [to, inv] of G.invites) if (inv.from === a.characterId) G.invites.delete(to);
+  }
+  /* ---------- BW-03 / BW-04, the banner war (server/src/world/banner.ts; shared/banner.js; docs/design/BANNER_WAR.md) ---------- */
+  bannerOf(realmId: string): Banner {
+    let B = this.bannerBooks.get(realmId); if (B) return B;
+    this.bannerBooks.set(realmId, B = new Banner());
+    /* the banner stones, exported with the world (BW-02 places them in the strongholds); none yet: nobody can swear */
+    const st = this.res && (this.res as any).banner && Array.isArray((this.res as any).banner.stones) ? (this.res as any).banner.stones : [];
+    B.stones = st.filter((x: any) => x && BN.isSide(x.side) && Number.isFinite(x.x) && Number.isFinite(x.y)).map((x: any): Stone => ({ side: x.side, x: x.x, y: x.y, sect: Number.isSafeInteger(x.sect) ? x.sect : 0 }));
+    return B;
+  }
+  /* write the banner row now (a swearing or a resignation): Living writes what changed, in its turn in the save queue */
+  private bannerSave() { const l = this.living; if (l && l.save) void l.save().then(() => l.save!()).catch(() => {}); }   // a save already under way may have taken its snapshot before the change: one more after it
+  /* the delete refusal: is this character sworn, resigning or lingering in any realm right now? */
+  bannerHolds(characterId: string): boolean { for (const B of this.bannerBooks.values()) if (B.holds(characterId)) return true; return false; }
+  /* the character's own banner page */
+  sendBanner(characterId: string, msg?: string, extra?: Record<string, unknown>) {
+    const a = this.actors.get(characterId); if (!a || a.kind !== 'player') return;
+    this.sink(a, 'combat', Object.assign({ k: 'banner', b: this.bannerOf(a.realmId).view(characterId) }, extra || {}, msg ? { msg } : {}));
+  }
+  private bannerRetag(id: string) { this.guildRetag(id); }
+  /* why this character may not be (or become) sworn to `side` as a guild member: null, or a key of BANNER_WHY */
+  private bannerCannot(a: Actor, side: 'oath' | 'pact'): keyof typeof BANNER_WHY.you | null {
+    const BB = this.bannerOf(a.realmId), mine = BB.sideOf(a.characterId);
+    if (mine) return mine === side ? null : 'side';
+    if (BB.members.has(a.characterId)) return 'rejoin';   // its window is over and the law still lingers: never revived, never another side
+    if (GH.active(a.gh)) return 'greenhand';
+    if (BB.accountSworn(a.accountId, a.characterId)) return 'account';
+    if (BB.rejoinLeft(a.characterId) > 0) return 'rejoin';
+    return null;
+  }
+  /* may `a` join guild g? (a sworn guild: its side's rules and the balance; a guild of no side: never a sworn character) */
+  private bannerJoinRefusal(a: Actor, g: Guild): keyof typeof BANNER_WHY.you | null {
+    const BB = this.bannerOf(a.realmId), side = BB.guildSide(g.id);
+    if (!side) return BB.sideOf(a.characterId) ? 'sworn' : null;
+    const no = this.bannerCannot(a, side); if (no) return no;
+    if (!BB.sideOf(a.characterId) && BN.balanceRefusal(BB.counts(), side, 1)) return 'balance';
+    return null;
+  }
+  /* `a` joined guild g (or g swore while `a` was in it): sworn to g's side, or its resignation called off */
+  private bannerJoined(a: Actor, g: Guild, quiet = false) {
+    const BB = this.bannerOf(a.realmId), side = BB.guildSide(g.id); if (!side) return;
+    const rec = BB.members.get(a.characterId);
+    if (rec && (rec.side !== side || !BB.sideOf(a.characterId))) return;   // never revive a record of the other side, or one whose window is over
+    if (rec) { rec.guild = g.id; rec.resignAt = null; } else if (!BB.swear({ id: a.characterId, acc: a.accountId, name: a.info.name }, side, g.id)) return;
+    if (quiet) this.bannerNews.set(a.characterId, BN.LINES.joinedSide(side)); else { this.sendBanner(a.characterId, BN.LINES.joinedSide(side)); this.bannerRetag(a.characterId); }
+    this.bannerSave();
+  }
+  private bannerNews = new Map<string, string>();   // what a character entering the world is told once its page is ready (welcomeBanner)
+  /* the gateway, after the welcome: the character's standing, and what changed while it was away */
+  welcomeBanner(characterId: string) { const msg = this.bannerNews.get(characterId); this.bannerNews.delete(characterId); this.sendBanner(characterId, msg); }
+  /* the character comes into the world: its record learns its name; a member of a guild that swore while it was away follows the
+     guild now, or is removed from it (a Greenhand, another character of its account sworn, the rejoin wait, the other side) */
+  private bannerEnter(a: Actor) {
+    if (!a.characterId) return;
+    const BB = this.bannerOf(a.realmId), rec = BB.members.get(a.characterId); if (rec) rec.name = a.info.name.slice(0, 40);
+    const G = this.guildBooks.get(a.realmId), g = G && G.of(a.characterId), side = g ? BB.guildSide(g.id) : null;
+    if (!g || !side || (rec && rec.guild === g.id && !rec.resignAt)) return;
+    const no = this.bannerCannot(a, side);
+    if (no) { if (g.pending === a.characterId) return; this.guildDrop(a.realmId, g, a.characterId, 'removed'); this.bannerNews.set(a.characterId, BN.LINES.dropped('You', BANNER_WHY.short[no])); return; }
+    this.bannerJoined(a, g, true);
+  }
+  private bannerStep() {
+    for (const [realmId, BB] of this.bannerBooks) for (const m of BB.expire()) { const o = this.actors.get(m.id); if (o && o.realmId === realmId) { this.sendBanner(m.id, BN.LINES.left(m.side)); this.bannerRetag(m.id); } }
+    for (const [id, ask] of this.bannerAsks) if (ask.until < this.now) this.bannerAsks.delete(id);
+  }
+  /* banner { op: 'view' | 'swear' | 'resign', side?, confirm? } */
+  banner(characterId: string, p: BannerCmd): string | null {
+    const a = this.actors.get(characterId); if (!a || a.kind !== 'player' || !a.ch) return 'The banner war is not available.';
+    const BB = this.bannerOf(a.realmId), now = Date.now();
+    if (p.op === 'view') { const cd = this.bannerCds.get('v|' + characterId) ?? -1e9; if (this.now < cd) return 'Wait a moment.'; this.bannerCds.set('v|' + characterId, this.now + BANNER.viewCd); this.sendBanner(characterId); return null; }
+    const cd = this.bannerCds.get(characterId) ?? -1e9; if (this.now < cd) return 'Wait a moment.';
+    if (p.op === 'resign') {
+      const rec = BB.members.get(characterId); if (!rec || !BB.sideOf(characterId)) return 'You are not sworn to a side.';
+      if (BN.resigning(rec, now)) return `You are already leaving the ${BN.SIDE[rec.side].name}.`;
+      const G = this.guildsOf(a.realmId), g = G.of(characterId);
+      if (rec.guild && BB.guildSide(rec.guild)) {
+        if (!g || g.id !== rec.guild || G.member(g, characterId)!.rank !== 'master') return 'Your guild is sworn: leave the guild to leave its side, or ask your guildmaster.';
+        this.bannerCds.set(characterId, this.now + BANNER.swearCd);
+        for (const m of BB.unenlist(g.id)) { this.sendBanner(m.id, BN.LINES.guildResign(g.name, m.side, BN.days(BN.CFG.resignMs))); this.bannerRetag(m.id); }
+        this.bannerSave(); return null;
+      }
+      this.bannerCds.set(characterId, this.now + BANNER.swearCd);
+      BB.resign(characterId); this.sendBanner(characterId, BN.LINES.resign(rec.side, BN.days(BN.CFG.resignMs))); this.bannerSave(); return null;
+    }
+    if (p.op !== 'swear') return 'Unknown banner command.';
+    const side = p.side; if (!BN.isSide(side)) return 'Choose a side.';
+    if (a.ghost) return 'The dead swear no oaths.';
+    if (!BB.stoneNear(side, a.s.x, a.s.y, a.s.sect ?? 0)) return `Swear at the ${BN.SIDE[side].name}'s banner stone in ${BN.SIDE[side].stronghold}.`;
+    this.bannerCds.set(characterId, this.now + BANNER.swearCd);
+    const G = this.guildsOf(a.realmId), g = G.of(characterId), murderer = this.notoOf(a) === 'murderer';
+    const base = { side, ghost: !!a.ghost, greenhand: GH.active(a.gh), murderer, accountSworn: BB.accountSworn(a.accountId, characterId), sworn: BB.sideOf(characterId), rejoinLeft: BB.rejoinLeft(characterId) };
+    if (!g) {
+      const why = BN.swearRefusal(base) || BN.balanceRefusal(BB.counts(), side, 1); if (why) return why;
+      if (!BB.swear({ id: characterId, acc: a.accountId, name: a.info.name }, side, null)) return 'The banner stone holds no more names in this realm.';
+      this.sendBanner(characterId, BN.LINES.sworn(side)); this.bannerRetag(characterId); this.bannerSave(); return null;
+    }
+    /* a guild swears whole, by its master; the master first sees who cannot follow, then confirms */
+    if (G.member(g, characterId)!.rank !== 'master') return 'Only your guildmaster can swear your guild to a side.';
+    if (g.pending) return 'Your charter is still being sealed. Try again in a moment.';
+    if (BB.guildSide(g.id)) return `Your guild is already sworn to the ${BN.SIDE[BB.guildSide(g.id)!].name}.`;
+    for (const r of G.relationsOf(g.id)) if (r.k === 'ally' && BN.enemies(side, BB.guildSide(r.id))) return `End your alliance with ${G.byId.get(r.id)?.name || 'that guild'} first: it is sworn to the other side.`;
+    const why = BN.swearRefusal(Object.assign(base, { viaGuild: true })); if (why) return why;
+    const drop: { id: string; name: string; why: string }[] = [], come: Actor[] = []; let later = 0;
+    for (const m of g.members) {
+      if (m.id === characterId) continue;
+      const o = this.actors.get(m.id);
+      if (!o || o.realmId !== a.realmId) { later++; continue; }
+      const no = this.bannerCannot(o, side); if (no) drop.push({ id: m.id, name: m.name, why: BANNER_WHY.short[no] }); else come.push(o);
+    }
+    const bal = BN.balanceRefusal(BB.counts(), side, 1 + come.length + later); if (bal) return bal;
+    const ask = this.bannerAsks.get(characterId);
+    if (!p.confirm || !ask || ask.side !== side || ask.until < this.now) {
+      this.bannerAsks.set(characterId, { side, until: this.now + 60 });
+      this.sendBanner(characterId, undefined, { ask: { side, guild: g.name, drop, later, come: come.length } }); return null;
+    }
+    this.bannerAsks.delete(characterId);
+    for (const d of drop) { this.guildDrop(a.realmId, g, d.id, 'removed'); this.guildTell(a.realmId, g, BN.LINES.dropped(d.name, d.why)); this.sendBanner(d.id, BN.LINES.dropped('You', d.why)); }
+    BB.enlist(g.id, side);
+    for (const [to, inv] of G.invites) if (inv.guild === g.id) G.invites.delete(to);   // an invitation made before the oath did not say so: it lapses
+    for (const o of [a, ...come]) this.bannerJoined(o, g);
+    this.guildTell(a.realmId, g, BN.LINES.guildSworn(g.name, side));
+    return null;
   }
   private guildStep() {
     const now = Date.now();
@@ -6213,7 +6364,7 @@ export class World {
     try { return run(); }
     catch (e) {
       this.fault('command', e); this.stats.commandsUndone++;
-      if (this.guildMade) { const m = this.guildMade as { realmId: string; g: Guild }; this.guildsOf(m.realmId).unfound(m.g); this.guildMade = null; }   // MP-08c: a founding put back with its gold
+      if (this.guildMade) { const m = this.guildMade as { realmId: string; g: Guild }; this.guildsOf(m.realmId).unfound(m.g); const G2 = this.guildsOf(m.realmId); this.bannerOf(m.realmId).prune(x => G2.byId.has(x)); this.guildMade = null; }   // MP-08c: a founding put back with its gold
       if (snap) { try { this.restoreFrom(snap); } catch (e2) { this.fault('command undo', e2); this.stats.undoFailed++; throw new UndoFailed(characterId, e2); } }
       return COMMAND_UNDONE;
     }

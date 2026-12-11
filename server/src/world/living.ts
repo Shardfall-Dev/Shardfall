@@ -30,6 +30,7 @@ import { merchantSystem } from './merchant';   // MP-04-01b
 import { raidsSystem } from './raids';   // MP-04-01c
 import { adventurersSystem } from './adventurers';   // MP-04-04d
 import { guildsSystem } from './guilds';   // MP-08c
+import { bannerSystem } from './banner';   // BW-03
 import type { Ledger, Entry } from './ledger';
 import type { PopulationSave } from './creatures';
 
@@ -73,7 +74,7 @@ export function populationSystem(world: World, realmId: string, note: (what: str
 }
 export const defaultSystems = (world: World, realmId: string, note?: (what: string, extra: Record<string, unknown>) => void, now?: () => number): WorldSystem[] =>
   /* MP-05-09f: the dug treasure chests before the ground (their open loot finds them) */
-  [coreSystem(world, realmId), populationSystem(world, realmId, note)].concat(world.chestsOn ? [treasureSystem(world, realmId, note)] : [], [groundSystem(world, realmId, now, note)], world.gatherOn ? [resourcesSystem(() => world.nodesOf(realmId), () => world.now, note)] : [], world.pursesOf(realmId) ? [pursesSystem(() => world.pursesOf(realmId), note)] : [], world.marketOf(realmId) ? [marketSystem(() => world.marketOf(realmId), () => world.shopPostsOf(realmId), note)] : [], world.folk.get(realmId)?.merchant ? [merchantSystem(() => world.folk.get(realmId)?.merchant || null, note)] : [], world.folk.get(realmId)?.merchant?.data.raid && world.combatOn ? [raidsSystem(() => world.raidsOf(realmId), note)] : [], world.advsOf(realmId) ? [adventurersSystem(() => world.advsOf(realmId), note)] : [], [guildsSystem(() => world.guildsOf(realmId), note)]);   // MP-08c: the guilds   // MP-04-04d: the wandering adventurers   // D-03: the shops' purses; MP-04-01: the living market; MP-04-01b: the travelling merchant
+  [coreSystem(world, realmId), populationSystem(world, realmId, note)].concat(world.chestsOn ? [treasureSystem(world, realmId, note)] : [], [groundSystem(world, realmId, now, note)], world.gatherOn ? [resourcesSystem(() => world.nodesOf(realmId), () => world.now, note)] : [], world.pursesOf(realmId) ? [pursesSystem(() => world.pursesOf(realmId), note)] : [], world.marketOf(realmId) ? [marketSystem(() => world.marketOf(realmId), () => world.shopPostsOf(realmId), note)] : [], world.folk.get(realmId)?.merchant ? [merchantSystem(() => world.folk.get(realmId)?.merchant || null, note)] : [], world.folk.get(realmId)?.merchant?.data.raid && world.combatOn ? [raidsSystem(() => world.raidsOf(realmId), note)] : [], world.advsOf(realmId) ? [adventurersSystem(() => world.advsOf(realmId), note)] : [], [guildsSystem(() => world.guildsOf(realmId), note), bannerSystem(() => world.bannerOf(realmId), note, g => world.guildsOf(realmId).byId.has(g))]);   // BW-03: the banner war   // MP-08c: the guilds   // MP-04-04d: the wandering adventurers   // D-03: the shops' purses; MP-04-01: the living market; MP-04-01b: the travelling merchant
 
 export class Living {
   readonly realms = new Map<string, RealmLife>();

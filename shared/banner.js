@@ -1,0 +1,153 @@
+/* Shardfall banner war (SF_BANNER): the two sworn sides, the Crown's Oath and the Scarlet Pact (docs/design/BANNER_WAR.md, UOR-8,
+   row BW-01). One pure file (no DOM, no network, no clock of its own), shared like shared/law.js: the server's realm registry
+   (server/src/world/banner.ts) asks it every rule; the page may use its names and tags. Times are epoch milliseconds given by the
+   caller. Numbers are the classic ones from the faction publish (uo.com, Publish 8, 5 December 2000) unless the design says ours.
+   · Sides: 'oath' and 'pact'. Two sworn characters of different sides are enemies (also in the 7-day resign window).
+   · Swearing: one sworn character per account, never a Greenhand, the Oath refuses a murderer who comes alone, a 7-day wait after
+     leaving before swearing again, and the balance rule (once 30 are sworn, no side may grow past 1.5 times the other).
+   · Kill points: 10 % of the victim's points to the killer (at least 1 from 1 to 19), a deficit of 1 per death at 0 points (at most 6:
+     a victim in deficit gives 1, one at the cap gives nothing), 1 % a day atrophy above 10, a daily gift of 5 that arrives as 4.
+   · Ranks 1-10 by place in the side's list (classic percentile bands; 40-49 % is rank 3), titles per side, sworn-gear caps by rank.
+   · War-weary: one third of every skill for 20 minutes after falling to an enemy. */
+(function (root, factory) {
+  const B = factory();
+  if (typeof module !== 'undefined' && module.exports) module.exports = B; else root.SF_BANNER = B;
+})(typeof globalThis !== 'undefined' ? globalThis : this, function () {
+  'use strict';
+  const B = { VERSION: '1.0.0' };
+  const DAY = 24 * 3600 * 1000, HOUR = 3600 * 1000, MIN = 60 * 1000;
+  B.SIDES = ['oath', 'pact'];
+  B.SIDE = {
+    oath: { id: 'oath', name: "Crown's Oath", short: 'o', tag: 'Oath', patron: 'Lord Scottish', stronghold: 'Oathwatch', colors: ['#2a4fa8', '#d8b03a'], takesReds: 'guild' },
+    pact: { id: 'pact', name: 'Scarlet Pact', short: 'p', tag: 'Pact', patron: 'Vharra the Red', stronghold: 'Scarlet Spire', colors: ['#b01e24', '#141010'], takesReds: 'always' } };
+  B.LONG = { o: 'oath', p: 'pact' };
+  /* every timer and number in one place (design §15: each is one constant the owner may change) */
+  B.CFG = {
+    resignMs: 7 * DAY,          // a resigning character stays sworn this long
+    rejoinMs: 7 * DAY,          // and may not swear again for this long after it left (ours)
+    balanceFrom: 30,            // the balance rule applies once this many are sworn in all
+    balanceRatio: 1.5,          // no side may grow past this times the other
+    killShare: 0.10, killMinFrom: 1, killMinTo: 19,
+    deficitCap: 6,
+    atrophyAbove: 10, atrophyPerDay: 0.01,
+    giftMin: 10, giftOut: 5, giftIn: 4, giftEveryMs: DAY,
+    marksPerKp: 40,
+    wearyMs: 20 * MIN, wearyFrac: 1 / 3,
+    repeatMs: 3 * HOUR, repeatList: 5,    // a victim gives points to the same killer's account at most once in 3 h
+    addressMs: 24 * HOUR,                  // kills between two characters seen on one address within a day give nothing
+    realFightMs: 2 * MIN, realFightShare: 0.5, freshMs: 2 * MIN,
+    carryMs: HOUR, turnMs: 24 * HOUR, graceMs: 15 * MIN, heldMs: 3 * 24 * HOUR,   // standards (BW-06)
+    stealSkill: 800,            // Stealing 80.0, in tenths
+    captureMarks: 10000 };
+  B.TOWNS = ['mynoc', 'vespar', 'skara', 'moonglen'];   // the towns with a standard (never Abeerdoom, never the old starter island)
+
+  B.isSide = s => s === 'oath' || s === 'pact';
+  B.other = s => s === 'oath' ? 'pact' : s === 'pact' ? 'oath' : null;
+  /* two sides (or null for the unsworn): enemies when both are sworn and differ */
+  B.enemies = (a, b) => B.isSide(a) && B.isSide(b) && a !== b;
+  B.allied = (a, b) => B.isSide(a) && a === b;
+  /* a member record's side right now: sworn from its oath until resignAt + resignMs */
+  B.sideNow = (m, now) => !m || !B.isSide(m.side) ? null : (Number.isFinite(m.resignAt) && now >= m.resignAt + B.CFG.resignMs) ? null : m.side;
+  B.resigning = (m, now) => !!m && Number.isFinite(m.resignAt) && now < m.resignAt + B.CFG.resignMs;
+  B.resignLeft = (m, now) => !m || !Number.isFinite(m.resignAt) ? 0 : Math.max(0, m.resignAt + B.CFG.resignMs - now);
+  B.rejoinLeft = (leftAt, now) => Number.isFinite(leftAt) ? Math.max(0, leftAt + B.CFG.rejoinMs - now) : 0;
+  B.days = ms => Math.max(1, Math.ceil(ms / DAY));
+
+  /* the balance rule: may `side` take `adding` more when the sides count `counts` = { oath, pact }? */
+  B.balanceRefusal = (counts, side, adding) => {
+    if (!B.isSide(side)) return 'Choose a side.';
+    const n = Math.max(1, adding | 0), c = { oath: Math.max(0, counts && counts.oath | 0), pact: Math.max(0, counts && counts.pact | 0) };
+    const after = c[side] + n, them = c[B.other(side)];
+    if (after + them < B.CFG.balanceFrom) return null;
+    return after > B.CFG.balanceRatio * Math.max(1, them) ? `The ${B.SIDE[side].name} has too many sworn for now. The ${B.SIDE[B.other(side)].name} is open.` : null;
+  };
+  /* who may swear: o = { side, greenhand, murderer, viaGuild, accountSworn (another character of the account is sworn), sworn
+     (this character's own side or null), rejoinLeft (ms), ghost }. Returns the reason, or null. */
+  B.swearRefusal = o => {
+    o = o || {};
+    if (!B.isSide(o.side)) return 'Choose a side.';
+    if (o.ghost) return 'The dead swear no oaths.';
+    if (o.greenhand) return 'A Greenhand cannot swear to a side. Say "I renounce my Greenhand standing" twice to give it up first.';
+    if (o.sworn) return o.sworn === o.side ? `You are already sworn to the ${B.SIDE[o.side].name}.` : `You are sworn to the ${B.SIDE[o.sworn].name}.`;
+    if (o.accountSworn) return 'Another character of your account is already sworn to a side. Only one may be.';
+    if (o.rejoinLeft > 0) return `You left a side not long ago. You may swear again in ${B.days(o.rejoinLeft)} day${B.days(o.rejoinLeft) === 1 ? '' : 's'}.`;
+    if (o.murderer && o.side === 'oath' && !o.viaGuild) return "The Crown's Oath takes no murderer who comes alone.";
+    return null;
+  };
+
+  /* ---- kill points ---- */
+  /* the killer's gain and the victim's new standing: victim { kp, deficit } */
+  B.killGain = (victim) => {
+    const kp = Math.max(0, Math.floor(victim && victim.kp || 0)), def = Math.max(0, Math.min(B.CFG.deficitCap, Math.floor(victim && victim.deficit || 0)));
+    if (kp > 0) { let g = Math.floor(kp * B.CFG.killShare); if (g < 1 && kp >= B.CFG.killMinFrom) g = 1; g = Math.min(g, kp); return { gain: g, kp: kp - g, deficit: 0, marks: g * B.CFG.marksPerKp }; }
+    if (def >= B.CFG.deficitCap) return { gain: 0, kp: 0, deficit: def, marks: 0 };
+    return { gain: def > 0 ? 1 : 0, kp: 0, deficit: def + 1, marks: 0 };   // a victim in deficit gives 1 point and no marks; a fresh one at 0 gives nothing
+  };
+  /* points left after `days` of atrophy (1 % a day above 10, at least 1 a day, never below 10) */
+  B.atrophy = (kp, days) => {
+    let k = Math.max(0, Math.floor(kp || 0)); const d = Math.max(0, Math.floor(days || 0));
+    for (let i = 0; i < d && k > B.CFG.atrophyAbove; i++) k = Math.max(B.CFG.atrophyAbove, k - Math.max(1, Math.floor(k * B.CFG.atrophyPerDay)));
+    return k;
+  };
+  /* the daily gift of points to a member of one's side */
+  B.giftRefusal = (giver, now, sameSide) => {
+    if (!sameSide) return 'Points go only to a member of your own side.';
+    if (!giver || (giver.kp | 0) < B.CFG.giftMin) return `You need at least ${B.CFG.giftMin} kill points to give.`;
+    if (Number.isFinite(giver.giftAt) && now - giver.giftAt < B.CFG.giftEveryMs) return 'You have given points today already.';
+    return null;
+  };
+
+  /* ---- ranks and titles ---- */
+  /* rank 1-10 for place p (0 = best) among n members, by the share of the side at or above it (classic bands: 10 the top 1 %, 9 to the
+     top 5 %, 7-8 to the top 20 %, 4-6 to the top 50 %, 1-3 the rest; the classic page leaves 40-49 % unstated, so it is rank 3 here) */
+  B.rankAt = (p, n) => {
+    if (!(n > 0) || !(p >= 0)) return 1;
+    const s = 100 * (Math.floor(p) + 1) / n;
+    return s <= 1 ? 10 : s <= 5 ? 9 : s <= 13 ? 8 : s <= 20 ? 7 : s <= 30 ? 6 : s <= 40 ? 5 : s <= 50 ? 4 : s <= 70 ? 3 : s <= 85 ? 2 : 1;
+  };
+  /* ranks for a side's members [{ id, kp }]: by points, ties by who swore first (at) then id. Members with 0 points are rank 1. */
+  B.ranks = list => {
+    const xs = (list || []).filter(m => m && m.id).slice().sort((a, b) => (b.kp | 0) - (a.kp | 0) || (a.at || 0) - (b.at || 0) || (a.id < b.id ? -1 : 1));
+    const out = {}; xs.forEach((m, i) => { out[m.id] = (m.kp | 0) > 0 ? B.rankAt(i, xs.length) : 1; }); return out;
+  };
+  B.TITLES = {
+    oath: ['Oathsworn', 'Shieldbearer', 'Man-at-Arms', 'Sergeant', 'Banneret', 'Knight of the Oath', 'Knight-Captain', 'Marshal', 'Lord Marshal', 'Champion of the Crown'],
+    pact: ['Bloodsworn', 'Cutthroat', 'Reaver', 'Blade of the Pact', 'Scarlet Hand', 'Bloodcaller', 'Pactmaster', 'Crimson Lord', 'Scarlet Hierarch', "Vharra's Chosen"] };
+  B.title = (side, rank, female) => {
+    const l = B.TITLES[side]; if (!l) return ''; const t = l[Math.max(1, Math.min(10, rank | 0 || 1)) - 1];
+    return female && t === 'Man-at-Arms' ? 'Woman-at-Arms' : t;
+  };
+  /* how many sworn pieces may be worn (BW-08) */
+  B.gearCap = (rank, commander) => commander ? 9 : rank >= 10 ? 8 : rank >= 9 ? 7 : rank >= 7 ? 6 : rank >= 4 ? 5 : 4;
+
+  /* ---- the anti-farm rules (§11) ---- */
+  /* does this kill count? k = { sameAddress, recent: [{ acc, at }] (the victim's last givers), killerAcc, killerShare (0-1 of the
+     victim's damage in the last 2 min from the killer's side), victimIn (ms the victim was in the world) }, now */
+  B.killCounts = (k, now) => {
+    k = k || {};
+    if (k.sameAddress) return 'address';
+    if ((k.recent || []).some(r => r && r.acc === k.killerAcc && now - r.at < B.CFG.repeatMs)) return 'repeat';
+    if (!(k.killerShare >= B.CFG.realFightShare)) return 'share';
+    if (!(k.victimIn >= B.CFG.freshMs)) return 'fresh';
+    return null;
+  };
+  /* the victim's list of recent givers, with this one added (at most repeatList, newest last) */
+  B.noteGiver = (recent, acc, now) => (recent || []).filter(r => r && r.acc !== acc && now - r.at < B.CFG.repeatMs).concat([{ acc, at: now }]).slice(-B.CFG.repeatList);
+
+  /* ---- war-weary (§10) ---- */
+  B.wearyUntil = now => now + B.CFG.wearyMs;
+  B.weary = (until, now) => Number.isFinite(until) && now < until;
+  /* a skill value (tenths) as a war-weary character uses it */
+  B.wearySkill = v => Math.floor((v || 0) * (1 - B.CFG.wearyFrac));
+
+  B.LINES = {
+    sworn: s => `You swear yourself to the ${B.SIDE[s].name}. Its enemies may fight you anywhere, and you them, without crime.`,
+    guildSworn: (g, s) => `${g} swears itself to the ${B.SIDE[s].name}.`,
+    joinedSide: s => `As a member of your guild you are sworn to the ${B.SIDE[s].name}.`,
+    resign: (s, d) => `You resign from the ${B.SIDE[s].name}. You stay sworn, and an enemy, for ${d} more days.`,
+    guildResign: (g, s, d) => `${g} resigns from the ${B.SIDE[s].name}. Its members stay sworn for ${d} more days.`,
+    left: s => `You are no longer sworn to the ${B.SIDE[s].name}.`,
+    dropped: (n, why) => `${n} cannot follow the guild to a side (${why}) and is removed from the guild.`,
+    weary: 'You are war-weary: your skills are dulled for twenty minutes.' };
+  return B;
+});
