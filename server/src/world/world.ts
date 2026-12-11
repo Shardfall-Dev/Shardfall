@@ -221,6 +221,11 @@ export class World {
   /* MP-08c: guilds, one registry per realm (server/src/world/guilds.ts), saved as the living system 'guilds' */
   private guildBooks = new Map<string, Guilds>();
   private guildCds = new Map<string, number>();
+  /* MP-08c: a founding is saved only by the living world's write (the gold with the guild row): Living sets this; without it no charter */
+  guildsLive = false;
+  /* MP-08c: the gateway says when a character's next write is a pair write (a trade or a theft not yet saved), which cannot carry the guilds row */
+  charterBlocked: (characterId: string) => boolean = () => false;
+  private guildMade: { realmId: string; g: Guild } | null = null;   // the guild a command founded: World.command takes it back if the command throws
   private impacts: Impact[] = [];   // MP-05-06: spells on their way
   /* MP-05-03: bandages, potion cooldowns, poison and being fed, by character id (server/src/world/use.ts) */
   private uses = new Map<string, UseState>();
@@ -1908,7 +1913,7 @@ export class World {
   /* may this character look into or take from these remains? Full loot: anyone may take from another character's body; a Greenhand
      may not while it would be a crime (shared/greenhand.js: no criminal acts), and the Greenhand loot rules for kills stand */
   private bodyRefusal(a: Actor, r: Remains): string | null {
-    if (r.owner && r.owner !== a.characterId && GH.active(a.gh) && !this.SF.lootStatus({ diedAt: r.at ?? -1e9, owner: r.owner }, a.characterId, this.now).lawful && (r.noto || 'innocent') === 'innocent' && !this.partyLoot(r.owner, a.characterId) && !this.guildsOf(a.realmId).atWar(a.characterId, r.owner))
+    if (r.owner && r.owner !== a.characterId && GH.active(a.gh) && !this.SF.lootStatus({ diedAt: r.at ?? -1e9, owner: r.owner }, a.characterId, this.now).lawful && (r.noto || 'innocent') === 'innocent' && !this.partyLoot(r.owner, a.characterId))   // MP-08c: a guild war does not open bodies to a Greenhand, whom no enemy may touch
       return `As a Greenhand you may not loot ${r.ownerName || 'someone'}'s body yet.`;
     return this.lootRefusal(a, r);
   }
@@ -5215,12 +5220,14 @@ export class World {
      The gold and the guild row go to the database in one transaction (the gateway's write carries 'guilds' while guildDue). */
   private guildCharter(a: Actor, k: Keeper, cmd: CounterCmd): string | null {
     if (k.post.kind !== 'bank') return 'Guild charters are registered at a bank.';
+    if (!this.guildsLive) return 'The guild registry is closed on this server.';
+    if (this.charterBlocked(a.characterId)) return 'Finish saving your last trade first, then try again.';
     const G = this.guildsOf(a.realmId), r = G.foundRefusal(a.characterId, cmd.name, cmd.abbr); if ('why' in r) return r.why;
     const SF = this.SF, ch = a.ch, cost = GUILD.foundCost, bank = ch.bank ? SF.count(ch.bank, 'gold') : 0, pack = SF.count(ch.pack, 'gold');
     if (bank + pack < cost) return `A guild charter costs ${cost} gold, from your bank or your pack.`;
     const fromBank = Math.min(bank, cost), fromPack = cost - fromBank;
     if ((fromBank && !SF.removeQty(ch.bank, 'gold', fromBank)) || (fromPack && !SF.removeQty(ch.pack, 'gold', fromPack))) throw new Error('charter: counted gold could not be taken');   // put back by World.command
-    const g = G.found({ id: a.characterId, name: a.info.name }, r.name, r.abbr, Date.now());
+    const g = G.found({ id: a.characterId, name: a.info.name }, r.name, r.abbr, Date.now()); this.guildMade = { realmId: a.realmId, g };
     try {
       this.lastCharter = { id: g.id, name: g.name, abbr: g.abbr };
       this.inventoryChanged(a, true);
@@ -5228,7 +5235,7 @@ export class World {
       this.sendGuild(a.characterId, GUILD_LINES.founded(g.name, g.abbr)); this.guildRetag(a.characterId);
       this.onTrade({ characterId: a.characterId, op: 'charter', keeper: k.post.key, itemDef: 'guild:' + g.abbr, gold: -cost });
       this.stats.guildsFounded++;
-    } catch (e) { G.unfound(g); throw e; }   // the gold comes back with the snapshot; the guild must not stay
+    } catch (e) { G.unfound(g); this.guildMade = null; throw e; }   // the gold comes back with the snapshot; the guild must not stay
     return null;
   }
   guild(characterId: string, p: GuildCmd): string | null {
@@ -5246,6 +5253,7 @@ export class World {
         const cd = this.guildCds.get(characterId) ?? -1e9; if (this.now < cd) return 'Wait a moment before you invite again.';
         this.guildCds.set(characterId, this.now + GUILD.inviteCd);
         this.sink(a, 'combat', { k: 'guild', g: G.view(mine!, characterId, this.guildOnline), msg: GUILD_LINES.invited(this.tradeName(b)) });
+        const held = G.invites.get(b.characterId); if (held && held.until >= this.now && held.from !== characterId) return `${this.tradeName(b)} is considering another invitation.`;   // never replaced while it stands
         if (ignoresOf(b.ignores, characterId)) return null;   // ignored: the invitation goes nowhere, and nobody is told (MP-08a)
         G.invites.set(b.characterId, { guild: mine!.id, from: characterId, fromName: this.tradeName(a), to: b.characterId, until: this.now + GUILD.inviteFor });
         this.sink(b, 'combat', { k: 'ginvite', from: a.nid, name: this.tradeName(a), guild: mine!.name, abbr: mine!.abbr, until: GUILD.inviteFor, msg: GUILD_LINES.invitedYou(this.tradeName(a), mine!.name) });
@@ -5255,7 +5263,7 @@ export class World {
         const inv = G.invites.get(characterId); G.invites.delete(characterId);
         if (!inv || inv.until < this.now) return 'Nobody is inviting you to a guild.';
         const g = G.byId.get(inv.guild), from = this.actors.get(inv.from);
-        if (p.op === 'decline') { if (from && g) this.sink(from, 'combat', { k: 'guild', g: G.view(g, inv.from, this.guildOnline), msg: GUILD_LINES.declined(name) }); return null; }
+        if (p.op === 'decline') { if (from && g) this.sink(from, 'combat', { k: 'guild', g: G.view(g, inv.from, this.guildOnline), msg: GUILD_LINES.declined(this.tradeName(a)) }); return null; }   // the name the inviter saw
         if (!g) return 'That guild is no more.';
         const inviter = G.member(g, inv.from); if (!inviter || inviter.rank === 'member') return 'That invitation is no longer good.';   // the inviter left the guild or lost the right to invite
         const why = G.join(g, { id: characterId, name }, now); if (why) return why;
@@ -5293,6 +5301,8 @@ export class World {
       }
       case 'declare': case 'answer': case 'withdraw': case 'end': {
         const no = master(); if (no) return no;
+        const dcd = this.guildCds.get('dip|' + characterId) ?? -1e9; if (this.now < dcd) return 'Wait a moment before you send another word to a guild.';
+        this.guildCds.set('dip|' + characterId, this.now + GUILD.dipCd);
         const other = G.byId.get(p.g!), k = p.k as RelKind;
         if (p.op === 'declare') {
           const r = G.offer(mine!, other, k, now); if ('why' in r) return r.why;
@@ -5335,7 +5345,7 @@ export class World {
   /* the character left the world: invitations from or to it lapse; members still in the world see it as away */
   private guildGone(a: Actor) {
     const G = this.guildBooks.get(a.realmId); if (!G) return;
-    G.invites.delete(a.characterId); this.guildCds.delete(a.characterId); this.guildCds.delete('dir|' + a.characterId);
+    G.invites.delete(a.characterId); this.guildCds.delete(a.characterId); this.guildCds.delete('dir|' + a.characterId); this.guildCds.delete('dip|' + a.characterId);
     for (const [to, inv] of G.invites) if (inv.from === a.characterId) G.invites.delete(to);
   }
   private guildStep() {
@@ -5468,9 +5478,11 @@ export class World {
     let snap: CommandSnapshot | null = null;
     try { if (changes && a && a.ch) snap = this.snapshotFor(a); }   // changes false: a look (counter 'open'), nothing to put back
     catch (e) { this.fault('command snapshot', e); return COMMAND_UNDONE; }   // nothing ran yet: nothing changed
+    this.guildMade = null;
     try { return run(); }
     catch (e) {
       this.fault('command', e); this.stats.commandsUndone++;
+      if (this.guildMade) { const m = this.guildMade as { realmId: string; g: Guild }; this.guildsOf(m.realmId).unfound(m.g); this.guildMade = null; }   // MP-08c: a founding put back with its gold
       if (snap) { try { this.restoreFrom(snap); } catch (e2) { this.fault('command undo', e2); this.stats.undoFailed++; throw new UndoFailed(characterId, e2); } }
       return COMMAND_UNDONE;
     }

@@ -91,6 +91,7 @@ export class Living {
      written in the same transaction as that ground row; given back if the write fails */
   ledger: Ledger | null = null;
   constructor(private world: World, private store: WorldStore, opts: { now?: () => number; log?: Log; queue?: (job: () => Promise<void>) => Promise<void> } = {}) {
+    world.guildsLive = true;   // MP-08c: a founding's gold and guild row are written together by this world's writes
     this.now = opts.now || Date.now; this.queue = opts.queue || (job => job()); this.log = opts.log || ((level, msg, extra) => { if (level !== 'info') console.error('living world: ' + msg, extra || ''); });
   }
 

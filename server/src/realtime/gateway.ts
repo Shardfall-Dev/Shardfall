@@ -123,6 +123,7 @@ export class Gateway {
     valueCmds: 0, valueUndone: 0, undoFailed: 0, valueSaved: 0, valueUnsaved: 0, valueLate: 0, valueReplayed: 0, valueRefusedSaving: 0, itemWriteFailures: 0, ackMsTotal: 0, ackMsMax: 0 };
 
   constructor(private cfg: Config, private sessions: Sessions, private chars: Characters, private world: World, private log: any, readonly release: Release) {
+    world.charterBlocked = id => this.links.has(id);   // MP-08c: a pair write (trade, theft) cannot carry the guilds row
     world.onFlush(() => this.flush());
     world.metrics.gauge('realtime', () => this.metricsGauge());
     world.setSink((a: Actor, type: string, payload: object) => { const e = this.presence.get(a.characterId); if (e && e.conn) this.send(e.conn, type, payload); });

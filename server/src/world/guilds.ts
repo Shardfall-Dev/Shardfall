@@ -26,6 +26,13 @@ export const GUILD = {
   inviteCd: 2,          // seconds between one character's invitations
   offerFor: 3 * 24 * 3600 * 1000,   // ms a declaration or an alliance offer waits for the other master
   endCd: 10 * 60 * 1000,            // ms after a war ends before the same two guilds can be at war again (no flicker wars)
+  linger: 120 * 1000,               // ms a war still stands for a member who left it, and for two guilds that ended it: the law's
+                                    // aggression window, so leaving mid-fight never turns the enemy's lawful blows into crimes
+  dipCd: 5,                         // seconds between one master's declarations, answers and withdrawals
+  snubFor: 10 * 60 * 1000,          // ms before a refused declaration or offer may be made again to the same guild
+  maxInbound: 16,                   // offers waiting on one guild (apart from its own wars, alliances and offers)
+  maxGuilds: 500,                   // guilds in a realm: keeps the one saved row far below its 2 MB limit
+  maxId: 1e9,
 };
 export type Rank = 'master' | 'officer' | 'member';
 export type RelKind = 'war' | 'ally';
@@ -38,6 +45,12 @@ export interface Invite { guild: number; from: string; fromName: string; to: str
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 /* letters (any script), digits, spaces, apostrophes and hyphens; one space between words; the abbreviation letters and digits only */
 const NAME = /^[\p{L}\p{N}][\p{L}\p{N}' -]*[\p{L}\p{N}]$/u, ABBR = /^[\p{L}\p{N}]+$/u;
+/* letters that draw as nothing (Hangul fillers, the braille blank): never in a guild name or abbreviation */
+const BLANK = /[\u115f\u1160\u3164\uffa0\u2800]/;
+/* abbreviations that could pass for the staff */
+const RESERVED = new Set(['GM', 'GMS', 'ADM', 'ADMN', 'MOD', 'MODS', 'DEV', 'DEVS', 'STAF', 'SEER', 'CNS']);
+/* at most two combining marks on one letter (no towers of accents in titles and charters) */
+const marks = (s: string) => s.replace(/(\p{M}{2})\p{M}+/gu, '$1');
 // eslint-disable-next-line no-control-regex
 const BAD = /[\u0000-\u001f\u007f-\u009f​-‏‪-‮⁠-⁩﻿]/g;
 const len = (s: string) => Array.from(s).length;
@@ -46,22 +59,25 @@ const fold = (s: string) => s.normalize('NFKC').toLowerCase().replace(/[\s'-]+/g
 
 /* a guild name or abbreviation as typed, made into the stored form, or the reason it cannot be */
 export function cleanName(raw: unknown): { ok: string } | { why: string } {
-  const s = typeof raw === 'string' ? raw.replace(BAD, '').normalize('NFKC').replace(/\s+/g, ' ').trim() : '';
+  const s = typeof raw === 'string' ? marks(raw.replace(BAD, '').normalize('NFKC')).replace(/\s+/g, ' ').trim() : '';
+  if (BLANK.test(s)) return { why: 'A guild name has letters, digits, spaces, apostrophes and hyphens only.' };
   if (len(s) < GUILD.nameMin || len(s) > GUILD.nameMax) return { why: `A guild name is ${GUILD.nameMin} to ${GUILD.nameMax} letters long.` };
   if (!NAME.test(s) || /[' -]{2}/.test(s)) return { why: 'A guild name has letters, digits, spaces, apostrophes and hyphens only.' };
   return { ok: s };
 }
 export function cleanAbbr(raw: unknown): { ok: string } | { why: string } {
   const s = typeof raw === 'string' ? raw.replace(BAD, '').normalize('NFKC').trim().toUpperCase() : '';
+  if (BLANK.test(s) || /\p{M}/u.test(s)) return { why: `An abbreviation is ${GUILD.abbrMin} to ${GUILD.abbrMax} letters or digits.` };
+  if (RESERVED.has(s)) return { why: 'That abbreviation is kept for the realm\'s staff.' };
   if (len(s) < GUILD.abbrMin || len(s) > GUILD.abbrMax || !ABBR.test(s)) return { why: `An abbreviation is ${GUILD.abbrMin} to ${GUILD.abbrMax} letters or digits.` };
   return { ok: s };
 }
 export function cleanTitle(raw: unknown): string {
-  const s = typeof raw === 'string' ? raw.replace(BAD, '').normalize('NFKC').replace(/\s+/g, ' ').trim() : '';
+  const s = typeof raw === 'string' ? marks(raw.replace(BAD, '').normalize('NFKC')).replace(BLANK, '').replace(/\s+/g, ' ').trim() : '';
   return Array.from(s).slice(0, GUILD.titleMax).join('');
 }
 export function cleanCharter(raw: unknown): string {
-  const s = typeof raw === 'string' ? raw.replace(BAD, '').normalize('NFKC').replace(/\s+/g, ' ').trim() : '';
+  const s = typeof raw === 'string' ? marks(raw.replace(BAD, '').normalize('NFKC')).replace(BLANK, '').replace(/\s+/g, ' ').trim() : '';
   return Array.from(s).slice(0, GUILD.charterMax).join('');
 }
 
@@ -112,14 +128,28 @@ export class Guilds {
   private ended = new Map<string, number>();     // pair → when its last war ended (ms)
   seq = 0;
   readonly invites = new Map<string, Invite>();  // by the invited character (not saved)
+  private former = new Map<string, { g: number; until: number }>();   // a member who just left: its old guild's wars still stand for it (not saved)
+  private snubs = new Map<string, number>();     // 'from>to:k' → when that offer was refused (not saved)
+  constructor(private clock: () => number = Date.now) {}
 
   of(characterId: string): Guild | undefined { return this.byMember.get(characterId); }
   member(g: Guild, id: string): Member | undefined { return g.members.find(m => m.id === id); }
   relation(a: number, b: number): RelKind | undefined { return a === b ? undefined : this.rel.get(key(a, b)); }
   /* are these two characters in guilds at war with each other? (the law's atWar; a pending guild is at war with no one) */
+  /* a war ended, or a member left one, less than GUILD.linger ago still counts: the law's aggression window, so nobody can leave a
+     fight (resign, be removed, end the war) and turn the other side's lawful blows, the kill or the loot into crimes */
   atWar(a: string, b: string): boolean {
-    const ga = this.byMember.get(a), gb = this.byMember.get(b);
-    return !!ga && !!gb && ga !== gb && this.rel.get(key(ga.id, gb.id)) === 'war';
+    const now = this.clock(), A = this.sides(a, now), B = this.sides(b, now);
+    for (const x of A) for (const y of B) {
+      if (x === y) continue; const k = key(x, y);
+      if (this.rel.get(k) === 'war' || now - (this.ended.get(k) ?? -1e15) < GUILD.linger) return true;
+    }
+    return false;
+  }
+  private sides(id: string, now: number): number[] {
+    const out: number[] = [], g = this.byMember.get(id), f = this.former.get(id);
+    if (g) out.push(g.id); if (f) { if (f.until > now) { if (!g || g.id !== f.g) out.push(f.g); } else this.former.delete(id); }
+    return out;
   }
   /* 'guild' (same guild), 'ally' or 'enemy' between two characters, or null */
   standing(a: string, b: string): 'guild' | 'ally' | 'enemy' | null {
@@ -131,7 +161,7 @@ export class Guilds {
     for (const [k, v] of this.rel) { const [a, b] = k.split('|').map(Number); if (a === id) out.push({ id: b, k: v }); else if (b === id) out.push({ id: a, k: v }); }
     return out;
   }
-  private load(id: number) { return this.relationsOf(id).length + this.offers.filter(o => o.from === id || o.to === id).length; }
+  private load(id: number) { return this.relationsOf(id).length + this.offers.filter(o => o.from === id).length; }   // what a guild has taken on: inbound offers have their own cap (GUILD.maxInbound), so others cannot fill a guild's slots
   nameTaken(name: string, abbr: string): string | null {
     if (this.folded.has('n:' + fold(name))) return 'A guild of that name already exists.';
     if (this.folded.has('a:' + fold(abbr))) return 'Another guild already uses that abbreviation.';
@@ -142,6 +172,8 @@ export class Guilds {
   /* may this character found a guild? (before the gold is taken) */
   foundRefusal(characterId: string, rawName: unknown, rawAbbr: unknown): { why: string } | { name: string; abbr: string } {
     if (this.byMember.has(characterId)) return { why: 'Resign from your guild before you found another.' };
+    if (this.byId.size >= GUILD.maxGuilds) return { why: 'The registry holds no more charters in this realm.' };
+    if (this.seq >= GUILD.maxId) return { why: 'The registry holds no more charters in this realm.' };
     const n = cleanName(rawName); if ('why' in n) return n;
     const a = cleanAbbr(rawAbbr); if ('why' in a) return a;
     const t = this.nameTaken(n.ok, a.ok); if (t) return { why: t };
@@ -176,6 +208,7 @@ export class Guilds {
   leave(g: Guild, id: string): { newMaster: Member | null; ended: boolean } {
     const was = this.member(g, id); if (!was) return { newMaster: null, ended: false };
     g.members = g.members.filter(m => m.id !== id); this.byMember.delete(id);
+    if (this.relationsOf(g.id).some(r => r.k === 'war')) this.former.set(id, { g: g.id, until: this.clock() + GUILD.linger });
     if (!g.members.length) { this.drop(g); return { newMaster: null, ended: true }; }
     if (was.rank !== 'master') return { newMaster: null, ended: false };
     const next = g.members.filter(m => m.rank === 'officer').sort((x, y) => x.at - y.at)[0] || g.members.slice().sort((x, y) => x.at - y.at)[0];
@@ -218,8 +251,10 @@ export class Guilds {
     const theirs = this.offers.find(o => o.from === to.id && o.to === from.id && o.k === k);
     if (theirs) { this.offers = this.offers.filter(o => o !== theirs); this.rel.set(key(from.id, to.id), k); this.dropOffersBetween(from.id, to.id); return { done: 'accepted' }; }
     if (this.offers.some(o => o.from === from.id && o.to === to.id)) return { why: `Your guild already has an offer waiting with ${to.name}.` };
+    if (now - (this.snubs.get(from.id + '>' + to.id + ':' + k) ?? -1e15) < GUILD.snubFor) return { why: `${to.name} refused that only a little while ago.` };
     if (this.load(from.id) >= GUILD.maxRelations) return { why: `Your guild has too many wars, alliances and offers (${GUILD.maxRelations}).` };
-    if (this.load(to.id) >= GUILD.maxRelations) return { why: `${to.name} cannot take on another war or alliance.` };
+    if (this.relationsOf(to.id).length + this.offers.filter(o => o.from === to.id).length >= GUILD.maxRelations) return { why: `${to.name} cannot take on another war or alliance.` };
+    if (this.offers.filter(o => o.to === to.id).length >= GUILD.maxInbound) return { why: `${to.name} has too many offers waiting.` };
     this.offers.push({ k, from: from.id, to: to.id, at: now }); return { done: 'offered' };
   }
   /* the master of `to` answers an offer from `from` */
@@ -227,6 +262,7 @@ export class Guilds {
     const o = from ? this.offers.find(x => x.from === from.id && x.to === to.id && x.k === k) : undefined;
     if (!o || !from) return k === 'war' ? 'That guild has not declared war on yours.' : 'That guild has not offered an alliance.';
     this.offers = this.offers.filter(x => x !== o);
+    if (!yes) this.snubs.set(from.id + '>' + to.id + ':' + k, this.clock());
     if (yes) { if (this.relation(to.id, from.id)) return 'Your guilds already stand in a relation: end it first.'; this.rel.set(key(to.id, from.id), k); this.dropOffersBetween(to.id, from.id); }
     return null;
   }
@@ -244,7 +280,12 @@ export class Guilds {
   }
   private dropOffersBetween(a: number, b: number) { this.offers = this.offers.filter(o => !((o.from === a && o.to === b) || (o.from === b && o.to === a))); }
   /* offers older than GUILD.offerFor lapse; returns them so their guilds can be told */
-  lapse(now: number): Offer[] { const old = this.offers.filter(o => now - o.at > GUILD.offerFor); if (old.length) this.offers = this.offers.filter(o => now - o.at <= GUILD.offerFor); return old; }
+  lapse(now: number): Offer[] {
+    for (const [k, t] of this.ended) if (now - t > GUILD.endCd) this.ended.delete(k);
+    for (const [k, t] of this.snubs) if (now - t > GUILD.snubFor) this.snubs.delete(k);
+    for (const [k, f] of this.former) if (f.until <= now) this.former.delete(k);
+    const old = this.offers.filter(o => now - o.at > GUILD.offerFor); if (old.length) this.offers = this.offers.filter(o => now - o.at <= GUILD.offerFor); return old;
+  }
 
   view(g: Guild, self: string, online: (id: string) => boolean): View {
     const me = this.member(g, self), brief = (id: number) => { const o = this.byId.get(id); return { id, name: o ? o.name : '', abbr: o ? o.abbr : '' }; };
@@ -266,7 +307,7 @@ export class Guilds {
   private drop(g: Guild) {
     this.byId.delete(g.id); if (this.folded.get('n:' + fold(g.name)) === g.id) this.folded.delete('n:' + fold(g.name)); if (this.folded.get('a:' + fold(g.abbr)) === g.id) this.folded.delete('a:' + fold(g.abbr));
     for (const m of g.members) if (this.byMember.get(m.id) === g) this.byMember.delete(m.id);
-    for (const r of this.relationsOf(g.id)) this.rel.delete(key(g.id, r.id));
+    for (const r of this.relationsOf(g.id)) { if (r.k === 'war') this.ended.set(key(g.id, r.id), this.clock()); this.rel.delete(key(g.id, r.id)); }
     this.offers = this.offers.filter(o => o.from !== g.id && o.to !== g.id);
     for (const [to, inv] of this.invites) if (inv.guild === g.id) this.invites.delete(to);
   }
@@ -292,7 +333,7 @@ export class Guilds {
     let dropped = 0, members = 0; const fin = (v: unknown) => typeof v === 'number' && Number.isFinite(v);
     for (const raw of data.guilds) {
       const n = raw && cleanName(raw.name), a = raw && cleanAbbr(raw.abbr);
-      if (!raw || !Number.isSafeInteger(raw.id) || raw.id < 1 || this.byId.has(raw.id) || !n || 'why' in n || !a || 'why' in a || n.ok !== raw.name || a.ok !== raw.abbr || this.nameTaken(n.ok, a.ok) || !Array.isArray(raw.members)) { dropped++; continue; }
+      if (!raw || !Number.isSafeInteger(raw.id) || raw.id < 1 || raw.id > GUILD.maxId || this.byId.size >= GUILD.maxGuilds || this.byId.has(raw.id) || !n || 'why' in n || !a || 'why' in a || n.ok !== raw.name || a.ok !== raw.abbr || this.nameTaken(n.ok, a.ok) || !Array.isArray(raw.members)) { dropped++; continue; }
       const ms: Member[] = [];
       for (const m of raw.members) {
         if (!m || typeof m.id !== 'string' || !UUID.test(m.id) || this.byMember.has(m.id) || ms.some(x => x.id === m.id) || !RANKS.includes(m.rank) || ms.length >= GUILD.maxMembers) { dropped++; continue; }
@@ -304,16 +345,16 @@ export class Guilds {
       const g: Guild = { id: raw.id, name: n.ok, abbr: a.ok, charter: cleanCharter(raw.charter), founded: fin(raw.founded) ? raw.founded : 0, founder: typeof raw.founder === 'string' ? raw.founder : '', pending: null, members: ms };
       this.index(g); members += ms.length;
     }
-    this.seq = Math.max(Number.isSafeInteger(data.seq) ? data.seq : 0, ...[...this.byId.keys()], 0);
+    this.seq = Math.max(Number.isSafeInteger(data.seq) && data.seq <= GUILD.maxId ? data.seq : 0, ...[...this.byId.keys()], 0);
     for (const r of Array.isArray(data.rel) ? data.rel : []) {
       if (!Array.isArray(r) || r.length !== 3 || !this.byId.has(r[0]) || !this.byId.has(r[1]) || r[0] === r[1] || (r[2] !== 'war' && r[2] !== 'ally')) { dropped++; continue; }
       this.rel.set(key(r[0], r[1]), r[2]);
     }
     for (const o of Array.isArray(data.offers) ? data.offers : []) {
-      if (!o || (o.k !== 'war' && o.k !== 'ally') || !this.byId.has(o.from) || !this.byId.has(o.to) || o.from === o.to || !fin(o.at) || this.relation(o.from, o.to) || this.offers.some(x => x.from === o.from && x.to === o.to)) { dropped++; continue; }
+      if (this.offers.length >= GUILD.maxGuilds * 4 || !o || (o.k !== 'war' && o.k !== 'ally') || !this.byId.has(o.from) || !this.byId.has(o.to) || o.from === o.to || !fin(o.at) || this.relation(o.from, o.to) || this.offers.some(x => x.from === o.from && x.to === o.to)) { dropped++; continue; }
       this.offers.push({ k: o.k, from: o.from, to: o.to, at: o.at });
     }
-    for (const e of Array.isArray(data.ended) ? data.ended : []) if (Array.isArray(e) && typeof e[0] === 'string' && /^\d+\|\d+$/.test(e[0]) && fin(e[1])) this.ended.set(e[0], e[1]);
+    for (const e of (Array.isArray(data.ended) ? data.ended : []).slice(-GUILD.maxGuilds * 4)) if (Array.isArray(e) && typeof e[0] === 'string' && /^\d+\|\d+$/.test(e[0]) && fin(e[1])) this.ended.set(e[0], e[1]);
     return { guilds: this.byId.size, members, dropped };
   }
 }

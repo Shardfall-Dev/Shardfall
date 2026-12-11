@@ -47,6 +47,7 @@ function join(w: World, name: string, x: number, y: number, ch = person()) {
 const of = (out: [Actor, string, any][], a: Actor, k: string) => out.filter(m => m[0] === a && m[1] === 'combat' && m[2].k === k).map(m => m[2]);
 const lastG = (out: [Actor, string, any][], a: Actor) => { const l = of(out, a, 'guild'); return l[l.length - 1]; };
 const skip = (w: World, secs: number) => { (w as any).tick += Math.round(secs / MV.STEP); };
+const dip = (w: World, id: string, p: any) => { skip(w, 6); return w.guild(id, p); };   // a master's words to guilds are paced (GUILD.dipCd)
 const fightTo = (w: World, until: () => boolean, max = 4000) => { for (let i = 0; i < max && !until(); i++) w.step(); };
 /* a guild made directly in the realm's registry (the founding itself is tested at the bank) */
 function guildOf(w: World, master: Actor, name: string, abbr: string, ...others: Actor[]) {
@@ -78,6 +79,7 @@ test('names: letters, digits, spaces, apostrophes, hyphens; abbreviations up to 
   assert.deepEqual(cleanName('  The   Iron  Oath '), { ok: 'The Iron Oath' });
   for (const bad of ['Ab', 'x'.repeat(33), '<b>Bold</b>', 'Two  ', "It''s", 'ok‮evil']) assert.ok('why' in cleanName(bad) || (cleanName(bad) as any).ok !== bad, bad);
   assert.deepEqual(cleanAbbr('io'), { ok: 'IO' }); assert.ok('why' in cleanAbbr('ABCDE')); assert.ok('why' in cleanAbbr('A.B'));
+  assert.ok('why' in cleanAbbr('gm'), 'staff abbreviations are kept'); assert.ok('why' in cleanAbbr('\u3164\u3164'), 'blank letters'); assert.ok('why' in cleanName('Ab\u3164cd'));
   const G = new Guilds(); G.found({ id: 'm1', name: 'M' }, 'The Iron Oath', 'TIO', 0);
   assert.match((G.foundRefusal('m2', 'the iron-oath', 'XY') as any).why, /name already exists/);
   assert.match((G.foundRefusal('m2', 'Other', 'tio') as any).why, /abbreviation/);
@@ -85,7 +87,7 @@ test('names: letters, digits, spaces, apostrophes, hyphens; abbreviations up to 
 });
 
 test('founding at a bank: 5,000 gold from the bank first, a guild_found journal row, the guild pending until the founding write commits', () => {
-  const { w, out, saved } = world(); w.placeKeepers('realm');
+  const { w, out, saved } = world(); w.placeKeepers('realm'); w.guildsLive = true;
   const k = [...w.keepers.values()].find(x => x.post.kind === 'bank')!, p = COL.nearestStand(T.world, k.s.x, k.s.y + 1.2, 6)!;
   const shop = [...w.keepers.values()].find(x => x.post.kind === 'shop')!;
   const a = join(w, 'Founder', p.x, p.y); a.s.x = p.x; a.s.y = p.y; w.step();
@@ -169,13 +171,13 @@ test('an ignored player\'s invitation goes nowhere; leaving the world drops invi
 test('war: declared by one master, accepted by the other; then members fight each other without crime, murder or guards; others stay protected', () => {
   const { w, out, a, b, c } = setup();
   const red = guildOf(w, a, 'Red Hand', 'RH'), blue = guildOf(w, b, 'Blue Oath', 'BO');
-  assert.equal(w.guild(a.characterId, { op: 'declare', g: blue.id, k: 'war' }), null);
+  assert.equal(dip(w, a.characterId, { op: 'declare', g: blue.id, k: 'war' }), null);
   assert.match(lastG(out, b).msg, /Red Hand declares war/); assert.equal(lastG(out, b).g.offers[0].dir, 'in');
   assert.equal(w.guildsOf('realm').atWar(a.characterId, b.characterId), false, 'no war until accepted');
-  assert.equal(w.guild(a.characterId, { op: 'declare', g: blue.id, k: 'war' }), 'Your guild already has an offer waiting with Blue Oath.');
-  assert.equal(w.guild(b.characterId, { op: 'answer', g: red.id, k: 'war', yes: true }), null);
+  assert.equal(dip(w, a.characterId, { op: 'declare', g: blue.id, k: 'war' }), 'Your guild already has an offer waiting with Blue Oath.');
+  assert.equal(dip(w, b.characterId, { op: 'answer', g: red.id, k: 'war', yes: true }), null);
   assert.match(lastG(out, a).msg, /at war with Blue Oath/); assert.deepEqual(lastG(out, a).g.wars.map((x: any) => x.abbr), ['BO']);
-  assert.equal(w.guild(a.characterId, { op: 'declare', g: blue.id, k: 'ally' }), 'End the war with Blue Oath first.');
+  assert.equal(dip(w, a.characterId, { op: 'declare', g: blue.id, k: 'ally' }), 'End the war with Blue Oath first.');
   // a fights b: lawful both ways, no grey, no murder count
   b.hp = 3; assert.equal(w.target(a.characterId, b.nid), null); fightTo(w, () => b.ghost); w.target(a.characterId, null);
   assert.ok(b.ghost); assert.equal(a.noto || 'innocent', 'innocent', 'no crime against an enemy');
@@ -190,28 +192,33 @@ test('war: declared by one master, accepted by the other; then members fight eac
   assert.equal(w.target(a.characterId, c.nid), null); fightTo(w, () => of(out, a, 'law').some(m => m.ph === 'crime'), 300); w.target(a.characterId, null);
   assert.equal(a.noto, 'criminal', 'harming anyone else is a crime as always');
   // either side ends the war at once; then it is a crime again, and a new war waits a while
-  assert.equal(w.guild(b.characterId, { op: 'end', g: red.id, k: 'war' }), null); assert.match(lastG(out, a).msg, /war with Blue Oath is over/);
-  assert.equal(w.guildsOf('realm').atWar(a.characterId, b.characterId), false);
-  assert.match(String(w.guild(a.characterId, { op: 'declare', g: blue.id, k: 'war' })), /only just ended/);
+  assert.equal(dip(w, b.characterId, { op: 'end', g: red.id, k: 'war' }), null); assert.match(lastG(out, a).msg, /war with Blue Oath is over/);
+  const G = w.guildsOf('realm'); let t = Date.now(); (G as any).clock = () => t;
+  assert.equal(G.standing(a.characterId, b.characterId), null);
+  assert.equal(G.atWar(a.characterId, b.characterId), true, 'an ended war stands for the aggression window');
+  t += GUILD.linger + 1; assert.equal(G.atWar(a.characterId, b.characterId), false);
+  skip(w, 6); assert.match(String(dip(w, a.characterId, { op: 'declare', g: blue.id, k: 'war' })), /only just ended/);
 });
 
 test('alliances: offered and accepted (or both offering at once); allies are no lawful targets; refusals and withdrawals are told', () => {
   const { w, out, a, b, c } = setup();
   const x = guildOf(w, a, 'Iron Oath', 'IO'), y = guildOf(w, b, 'Silver Bough', 'SB'), z = guildOf(w, c, 'Grey Tower', 'GT');
-  assert.equal(w.guild(a.characterId, { op: 'declare', g: y.id, k: 'ally' }), null);
-  assert.equal(w.guild(b.characterId, { op: 'declare', g: x.id, k: 'ally' }), null, 'offering back is accepting');
+  assert.equal(dip(w, a.characterId, { op: 'declare', g: y.id, k: 'ally' }), null);
+  assert.equal(dip(w, b.characterId, { op: 'declare', g: x.id, k: 'ally' }), null, 'offering back is accepting');
   assert.equal(w.guildsOf('realm').standing(a.characterId, b.characterId), 'ally'); assert.match(lastG(out, a).msg, /allied with Silver Bough/);
   assert.equal(w.guildsOf('realm').atWar(a.characterId, b.characterId), false);
-  assert.equal(w.guild(a.characterId, { op: 'declare', g: z.id, k: 'war' }), null);
-  assert.equal(w.guild(c.characterId, { op: 'answer', g: x.id, k: 'war', yes: false }), null); assert.match(lastG(out, a).msg, /Grey Tower will not go to war/);
-  assert.equal(w.guild(a.characterId, { op: 'declare', g: z.id, k: 'ally' }), null);
-  assert.equal(w.guild(a.characterId, { op: 'withdraw', g: z.id, k: 'ally' }), null); assert.equal(lastG(out, c).g.offers.length, 0);
-  assert.equal(w.guild(b.characterId, { op: 'end', g: x.id, k: 'ally' }), null); assert.equal(w.guildsOf('realm').standing(a.characterId, b.characterId), null);
-  assert.equal(w.guild(b.characterId, { op: 'declare', g: x.id, k: 'war' }), null);
+  assert.equal(dip(w, a.characterId, { op: 'declare', g: z.id, k: 'war' }), null);
+  assert.equal(dip(w, c.characterId, { op: 'answer', g: x.id, k: 'war', yes: false }), null); assert.match(lastG(out, a).msg, /Grey Tower will not go to war/);
+  skip(w, 6); assert.match(String(dip(w, a.characterId, { op: 'declare', g: z.id, k: 'war' })), /refused that only a little while ago/);
+  skip(w, 6); assert.equal(dip(w, a.characterId, { op: 'declare', g: z.id, k: 'ally' }), null);
+  assert.match(String(w.guild(a.characterId, { op: 'withdraw', g: z.id, k: 'ally' })), /Wait a moment/, 'a master\'s words to guilds are paced');
+  assert.equal(dip(w, a.characterId, { op: 'withdraw', g: z.id, k: 'ally' }), null); assert.equal(lastG(out, c).g.offers.length, 0);
+  skip(w, 6); assert.equal(dip(w, b.characterId, { op: 'end', g: x.id, k: 'ally' }), null); assert.equal(w.guildsOf('realm').standing(a.characterId, b.characterId), null);
+  skip(w, 6); assert.equal(dip(w, b.characterId, { op: 'declare', g: x.id, k: 'war' }), null);
   skip(w, 3); assert.equal(w.guild(b.characterId, { op: 'title', id: b.characterId, title: 'x' }), null);
   // a non-master cannot touch relations
   const d = join(w, 'Dee', a.s.x + 1, a.s.y + 1); w.step(); skip(w, 3); w.guild(a.characterId, { op: 'invite', nid: d.nid }); w.guild(d.characterId, { op: 'accept' });
-  assert.equal(w.guild(d.characterId, { op: 'answer', g: y.id, k: 'war', yes: true }), 'Only the guildmaster can do that.');
+  assert.equal(dip(w, d.characterId, { op: 'answer', g: y.id, k: 'war', yes: true }), 'Only the guildmaster can do that.');
   // offers lapse after GUILD.offerFor
   const G = w.guildsOf('realm'); for (const o of G.offers) o.at -= GUILD.offerFor + 1; for (let i = 0; i < 120; i++) w.step();
   assert.equal(G.offers.length, 0);
@@ -222,4 +229,40 @@ test('a borrowed name hides the guild tag; the welcome view lists members online
   w.remove(b.characterId); w.sendGuild(a.characterId);
   const v = lastG(out, a).g; assert.deepEqual(v.members.map((m: any) => [m.name, m.on]), [['Ann', true], ['Bo', false]]);
   (a as any).mg = { disguise: { name: 'Stranger' } }; assert.equal(w.playerPayload(a).ga, undefined); assert.equal(w.playerPayload(a).g, undefined);
+});
+
+test('leaving a war mid-fight changes nothing for the aggression window: the enemy\'s blows, the kill and the loot stay lawful', () => {
+  const { w, out, a, b } = setup();
+  const red = guildOf(w, a, 'Red Hand', 'RH'), blue = guildOf(w, b, 'Blue Oath', 'BO');
+  dip(w, a.characterId, { op: 'declare', g: blue.id, k: 'war' }); dip(w, b.characterId, { op: 'answer', g: red.id, k: 'war', yes: true });
+  assert.equal(w.target(a.characterId, b.nid), null); fightTo(w, () => of(out, a, 'hit').length + of(out, a, 'miss').length > 0 || out.some(m => m[2] && m[2].a === a.nid), 200);
+  assert.equal(w.guild(b.characterId, { op: 'resign' }), null, 'the victim resigns mid-fight (its guild ends with it)');
+  b.hp = 3; fightTo(w, () => b.ghost); w.target(a.characterId, null);
+  assert.ok(b.ghost); assert.equal(a.noto || 'innocent', 'innocent', 'no crime'); assert.notEqual(w.report(b.characterId, a.characterId), null, 'no murder to report');
+  const body = [...w.remains.values()].find(r => r.owner === b.characterId)!; const it = body && body.cont.items[0];
+  if (it) { assert.equal(w.item(a.characterId, { op: 'take', from: body.nid, item: it.sid }), null); w.step(); assert.equal(a.noto || 'innocent', 'innocent', 'no loot crime'); }
+});
+
+test('a Greenhand in a guild at war may not loot an enemy\'s fresh body; a standing invitation is not replaced by another guild\'s', () => {
+  const { w, a, b, c } = setup();
+  const x = guildOf(w, a, 'Red Hand', 'RH'), y = guildOf(w, b, 'Blue Oath', 'BO');
+  skip(w, 3); assert.equal(w.guild(a.characterId, { op: 'invite', nid: c.nid }), null);
+  skip(w, 3); assert.equal(w.guild(b.characterId, { op: 'invite', nid: c.nid }), 'Cy is considering another invitation.');
+  w.guild(c.characterId, { op: 'accept' });
+  dip(w, a.characterId, { op: 'declare', g: y.id, k: 'war' }); dip(w, b.characterId, { op: 'answer', g: x.id, k: 'war', yes: true });
+  b.hp = 1; (w as any).damagePlayer(b, 5, 'a fall'); w.step();
+  const body = [...w.remains.values()].find(r => r.owner === b.characterId)!; assert.ok(body);
+  c.gh = { s: 0, end: 0 } as any;   // a Greenhand (shared/greenhand.js active)
+  c.s.x = body.s.x; c.s.y = body.s.y; w.step();
+  assert.match(String(w.openRemains(c.characterId, body.nid)), /Greenhand/);
+});
+
+test('without the living world no charter is sold; a pending trade write blocks it too', () => {
+  const { w } = world(); w.placeKeepers('realm');
+  const k = [...w.keepers.values()].find(x => x.post.kind === 'bank')!, p = COL.nearestStand(T.world, k.s.x, k.s.y + 1.2, 6)!;
+  const a = join(w, 'Founder', p.x, p.y); a.s.x = p.x; a.s.y = p.y; w.step(); a.ch.pack.items.push(SF.newItem('gold', 6000)); const g0 = SF.count(a.ch.pack, 'gold');
+  assert.match(String(w.counter(a.characterId, { op: 'charter', at: k.nid, name: 'Iron Oath', abbr: 'IO' })), /registry is closed/);
+  w.guildsLive = true; w.charterBlocked = () => true;
+  assert.match(String(w.counter(a.characterId, { op: 'charter', at: k.nid, name: 'Iron Oath', abbr: 'IO' })), /last trade/);
+  assert.equal(SF.count(a.ch.pack, 'gold'), g0, 'no gold taken');
 });

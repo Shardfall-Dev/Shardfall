@@ -21,15 +21,27 @@ window `PANELS.guildhall`, the bank's guild charter, names over heads). Tests: `
   - **War needs both masters**: one declares, the other accepts (or declares back). **Either side ends a war or an alliance at once.**
     After a war ends the same two guilds wait 10 minutes before a new one (no flicker wars). Allies are only friends: an ally's
     wars are not yours (that came after the era).
+  - **A war outlasts leaving it by two minutes** (`GUILD.linger`, the law's aggression window): a member who resigns or is removed,
+    and two guilds that end their war (or a guild that ends), still count as at war for 120 s. So nobody can leave mid-fight and turn
+    the other side's lawful blows, the kill or the loot into crimes, murder counts or a guard call (security review).
+  - Diplomacy is paced: a master's declarations, answers, withdrawals and endings at most every 5 s; a refused declaration or
+    offer waits 10 minutes before it may be made again to the same guild; a guild has at most 16 offers waiting on it, apart from
+    the 16 wars, alliances and offers of its own, so others cannot fill its slots.
+  - An invitation that stands is never replaced by another guild's; the invited page opens the Guild window only when no other
+    window is open.
+  - At most 500 guilds in a realm (`GUILD.maxGuilds`), which keeps the one saved row well under its 2 MB limit for the alpha (about
+    15,000 members). Beyond that the registry moves to its own tables.
+  - Abbreviations that could pass for staff (GM, MOD, DEV, …) are refused, and so are letters that draw as nothing.
   - A **Greenhand** may join a guild, but the Greenhand standing still forbids harm either way (`shared/greenhand.js`): an enemy
-    who is a Greenhand cannot be fought, and its name is not drawn orange.
+    who is a Greenhand cannot be fought, its name is not drawn orange, and it may not loot an enemy's fresh body either.
   - Veiled Identity and Borrowed Form hide the guild tag (as the classic incognito did); the law still knows who is at war.
   - The master resigning hands the guild to the senior officer (else the senior member); the last member out ends the guild. The
     founder cannot resign until the founding write has committed.
 
 ## Messages
 
-- `counter { op: 'charter', at, name, abbr }` at a banker: a value command (retry key, confirmed after commit, put back if it
+- `counter { op: 'charter', at, name, abbr }` at a banker (refused on a server without the living world, and while the founder's
+  last trade or theft is still being saved: those pair writes cannot carry the guilds row): a value command (retry key, confirmed after commit, put back if it
   throws). Journal row `counter.charter`, category **`guild_found`** (a sink of 5,000), detail `{ guild: { id, name, abbr } }`.
 - `guild { op }`: `view`, `dir`, `invite { nid }`, `accept`, `decline`, `resign`, `remove { id }`, `rank { id, rank }` (`master`
   hands the guild over), `title { id, title }`, `charter { text }`, `show { on }`, and for the master `declare { g, k }`,
@@ -46,7 +58,7 @@ window `PANELS.guildhall`, the bank's guild charter, names over heads). Tests: `
 `shared/law.js` gained one hook, `atWar(a, v)`, which the server's realm law points at `Guilds.atWar`; the offline game leaves it
 null. `lawfulAttack` is true when the attacker (or a pet's owner) and the victim are in guilds at war, so an attack makes no
 criminal, a kill is no murder (nothing to report), and the guards, who answer only greys and reds, stay out of it. Looting an
-enemy's body is no crime either (`lawLooted`, `bodyRefusal`). Criminals and murderers stay grey and red to everyone.
+enemy's body is no crime either (`lawLooted`; a Greenhand still waits, `bodyRefusal`). Criminals and murderers stay grey and red to everyone.
 
 ## Saving
 
