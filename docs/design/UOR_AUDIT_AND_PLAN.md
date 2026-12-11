@@ -288,8 +288,8 @@ Not recommended: item insurance (works against full loot), later-era item proper
 
 ## 6. Decisions the owner needs to make
 
-1. **Housing land**: where houses may stand (anywhere open, or marked land per region), one house per account
-   (era) or more, decay time (era: about a week without a visit).
+1. **Housing land** (DECIDED 2026-12-11, [HOUSING.md](HOUSING.md)): open wild land that passes the placement rules, one house
+   per account, a weekly maintenance fee and a fall only after 4 unpaid weeks or 90 days without a visit.
 2. **Guild wars**: may warring guild members fight inside town guard zones without guards stepping in (era: yes)?
 3. **Banner war**: wanted at all, and may it ignore Greenhand protection for those who join (era: joining was a choice)?
 4. **Mounts**: is a large render batch on the owner's PC acceptable, and which riding beasts.
