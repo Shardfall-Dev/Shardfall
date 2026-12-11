@@ -182,8 +182,6 @@ const r3 = (v: number) => Math.round(v * 1000) / 1000;
 export class Known {
   readonly bodies = new Map<number, Body>();
   private at = new Int32Array(0);
-  /* the slot array itself, for the interest scan's inner loop (read only, and only while nothing is added) */
-  get slots() { return this.at; }
   get size() { return this.bodies.size; }
   has(o: Body) { const s = o.slot; return s >= 0 && s < this.at.length && this.at[s] === o.nid; }
   add(o: Body) {
@@ -197,16 +195,6 @@ export class Known {
     return true;
   }
 }
-
-/* tick cost (crowd tick): one grid cell as the interest scan sees it this tick, made once a tick and read by every viewer near it.
-   Before, each viewer walked every body of every cell around it (a Set of differently shaped bodies: actors, creatures, remains,
-   townsfolk, guards), so a crowd of 200 viewers over 800 bodies read 160,000 bodies' fields a tick. Nothing in the interest scan
-   moves a body, hides one or changes its realm, so what the scan reads of a body (slot, nid, position, realm, moved this tick)
-   is copied here once, in the cell's own order, hidden bodies left out, and each viewer reads plain arrays. x0..y1: the box of
-   the bodies' positions, so a cell wholly beyond a viewer's leave radius is skipped (the bodies, not the cell's square: a body
-   is only re-filed when it is placed). */
-interface CellView { tick: number; n: number; body: Body[]; slot: number[]; nid: number[]; x: number[]; y: number[]; realm: string[]; moved: boolean[]; row: (number[] | undefined)[];
-  x0: number; x1: number; y0: number; y1: number }
 
 export class World {
   tick = 0;
@@ -301,7 +289,6 @@ export class World {
   private nextNid = 1;
   private nextSlot = 0; private freeSlots: number[] = [];   // grid slots (Known): a body's while it is in the grid, then reused
   private rows = new Map<Body, number[]>();   // this tick's move rows, one per body that moved (see moveRow)
-  private cellViews = new Map<number, CellView>();   // the interest scan's snapshot of each grid cell (CellView), remade once a tick
   /* MP-05-01b: each realm walks on its own view of the terrain (COL.view): the ground is shared, the doors are the realm's */
   private realmWorlds = new Map<string, COL.World>();
   private doorCd = new Map<string, number>();
@@ -416,13 +403,13 @@ export class World {
   private cellOf(x: number, y: number) { return Math.floor(y / CELL) * 4096 + Math.floor(x / CELL); }
   private place(a: Body) {
     const c = this.cellOf(a.s.x, a.s.y); if (c === a.cell) return;
-    const old = this.grid.get(a.cell); if (old) { old.delete(a); if (!old.size) { this.grid.delete(a.cell); this.cellViews.delete(a.cell); } }
+    const old = this.grid.get(a.cell); if (old) { old.delete(a); if (!old.size) this.grid.delete(a.cell); }
     let g = this.grid.get(c); if (!g) this.grid.set(c, g = new Set()); g.add(a); a.cell = c;
     if (a.slot < 0) a.slot = this.freeSlots.length ? this.freeSlots.pop()! : this.nextSlot++;
   }
   /* take a body out of the grid; everyone who could see it is told at once (a creature that sinks, a character that leaves) */
   private unplace(b: Body) {
-    const g = this.grid.get(b.cell); if (g) { g.delete(b); if (!g.size) { this.grid.delete(b.cell); this.cellViews.delete(b.cell); } } b.cell = -1;
+    const g = this.grid.get(b.cell); if (g) { g.delete(b); if (!g.size) this.grid.delete(b.cell); } b.cell = -1;
     for (const v of this.actors.values()) if (v.known.delete(b) && v.viewing) this.sink(v, 'actor.leave', { nid: b.nid });
     if (b.slot >= 0) { this.freeSlots.push(b.slot); b.slot = -1; }
   }
@@ -612,27 +599,17 @@ export class World {
         const vx = v.s.x, vy = v.s.y, realm = v.realmId, known = v.known;
         const cx = Math.floor(vx / CELL), cy = Math.floor(vy / CELL); const moves: number[][] = []; let kept = 0;
         const fresh: [number, Body][] = [];   // in view but not yet announced to this viewer
-        const vslot = v.slot, at = known.slots, atN = at.length; const gone: Body[] = [];   // known bodies the scan found beyond the leave radius or in another realm
         for (let gy = cy - span; gy <= cy + span; gy++) for (let gx = cx - span; gx <= cx + span; gx++) {
-          const key = gy * 4096 + gx, g = this.grid.get(key); if (!g) continue;
-          const cv = this.cellView(key, g), n = cv.n; if (!n) continue;
-          const ex = cv.x0 > vx ? cv.x0 - vx : vx > cv.x1 ? vx - cv.x1 : 0, ey = cv.y0 > vy ? cv.y0 - vy : vy > cv.y1 ? vy - cv.y1 : 0;
-          if (ex * ex + ey * ey > L2) continue;   // every body of the cell is beyond the leave radius
-          const xs = cv.x, ys = cv.y, slots = cv.slot, nids = cv.nid, realms = cv.realm;
-          for (let i = 0; i < n; i++) {
-            const sl = slots[i]; if (sl === vslot) continue;   // the viewer itself (a slot is one body's while it is in the grid, never below 0, so known is at[sl] === nid); hidden bodies are not in the view (MP-05-08a, MP-04-04c)
-            if (realms[i] !== realm) { if (sl < atN && at[sl] === nids[i]) gone.push(cv.body[i]); continue; }
-            const dx = xs[i] - vx, dy = ys[i] - vy, d2 = dx * dx + dy * dy;
-            if (d2 > L2) { if (sl < atN && at[sl] === nids[i]) gone.push(cv.body[i]); continue; }   // beyond the leave radius: neither stays nor enters (a known one leaves)
-            if (sl < atN && at[sl] === nids[i]) { kept++; if (cv.moved[i]) { let row = cv.row[i]; if (row === undefined) row = cv.row[i] = this.moveRow(cv.body[i]); moves.push(row); } }
-            else if (d2 <= R2) fresh.push([d2, cv.body[i]]);
+          const g = this.grid.get(gy * 4096 + gx); if (!g) continue;
+          for (const o of g) {
+            if (o === v || o.realmId !== realm || ((o.kind === 'player' || o.kind === 'creature') && o.hidden)) continue;   // MP-05-08a: a hidden character is shown to nobody else; MP-04-04c: nor a hidden creature
+            const os = o.s, dx = os.x - vx, dy = os.y - vy, d2 = dx * dx + dy * dy;
+            if (d2 > L2) continue;   // beyond the leave radius: neither stays nor enters
+            if (known.has(o)) { kept++; if (o.changed) moves.push(this.moveRow(o)); }
+            else if (d2 <= R2) fresh.push([d2, o]);
           }
         }
-        /* tick cost: when the bodies kept and the known ones the scan saw go are every known body, those are exactly the ones that
-           leave (a known body is in the grid: unplace forgets it everywhere); otherwise (one hidden since, one in a skipped cell or
-           beyond the scanned square) the known bodies are walked as before */
-        if (kept < known.size && kept + gone.length === known.size) for (const o of gone) { known.delete(o); this.sink(v, 'actor.leave', { nid: o.nid }); }
-        else if (kept < known.size) for (const o of known.bodies.values()) if (o.realmId !== realm || o.cell < 0 || ((o.kind === 'player' || o.kind === 'creature') && o.hidden) || (o.s.x - vx) ** 2 + (o.s.y - vy) ** 2 > L2) { known.delete(o); this.sink(v, 'actor.leave', { nid: o.nid }); }
+        if (kept < known.size) for (const o of known.bodies.values()) if (o.realmId !== realm || o.cell < 0 || ((o.kind === 'player' || o.kind === 'creature') && o.hidden) || (o.s.x - vx) ** 2 + (o.s.y - vy) ** 2 > L2) { known.delete(o); this.sink(v, 'actor.leave', { nid: o.nid }); }
         // SF-QA-021: newcomers are announced nearest first, ENTER_PER_TICK at a time; the others wait for the next tick
         if (fresh.length > ENTER_PER_TICK) { fresh.sort((p, q) => p[0] - q[0]); fresh.length = ENTER_PER_TICK; this.stats.entersDeferred++; }
         for (const [, o] of fresh) { known.add(o); this.sink(v, 'actor.enter', this.enterPayload(o)); }
@@ -644,23 +621,6 @@ export class World {
     for (const f of this.flushers) try { f(); } catch (e) { console.error('flush failed', (e as Error).message); }
   }
 
-  /* the interest scan's snapshot of one grid cell for this tick (CellView): made at the first viewer's look, then shared */
-  private cellView(key: number, g: Set<Body>): CellView {
-    let cv = this.cellViews.get(key);
-    if (!cv) this.cellViews.set(key, cv = { tick: -1, n: 0, body: [], slot: [], nid: [], x: [], y: [], realm: [], moved: [], row: [], x0: 0, x1: 0, y0: 0, y1: 0 });
-    if (cv.tick === this.tick) return cv;
-    cv.tick = this.tick; let n = 0, x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
-    for (const o of g) {
-      if ((o.kind === 'player' || o.kind === 'creature') && o.hidden) continue;   // MP-05-08a: a hidden character is shown to nobody else; MP-04-04c: nor a hidden creature
-      const x = o.s.x, y = o.s.y;
-      cv.body[n] = o; cv.slot[n] = o.slot; cv.nid[n] = o.nid; cv.x[n] = x; cv.y[n] = y; cv.realm[n] = o.realmId; cv.moved[n] = !!o.changed; cv.row[n] = undefined; n++;
-      if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y;
-      if (x !== x || y !== y) { x0 = y0 = -Infinity; x1 = y1 = Infinity; }   // a position that is not a number: never skip its cell (each viewer decides as before)
-    }
-    cv.n = n; cv.x0 = x0; cv.x1 = x1; cv.y0 = y0; cv.y1 = y1;
-    if (cv.body.length > n) { cv.body.length = n; cv.row.length = n; }   // no hold on bodies that left the cell
-    return cv;
-  }
   /* SF-QA-021 (tick cost): the [nid, x, y, sect, speed] row of a body that moved this tick. A crowd puts the same body in every
      nearby viewer's state, so the row is made once a tick and the same array is shared; the gateway writes each shared row as
      text once (gateway.ts, encodeState), not once per viewer. Rows are never changed after they are made. */

@@ -8,11 +8,10 @@ import P = require('../../../shared/protocol');
 import adapter = require('../../../shared/game-rules-adapter');
 import { loadTerrain } from '../../../server/src/world/terrain';
 import { World, type Actor } from '../../../server/src/world/world';
-import { loadPopulation, worldClock, CLOCK_EPOCH_MS } from '../../../server/src/world/creatures';
 import { encodeState } from '../../../server/src/realtime/gateway';
 import path = require('node:path');
 
-const ROOT = path.join(__dirname, '..', '..', '..'); const T = loadTerrain(ROOT); const W = T.world;
+const T = loadTerrain(path.join(__dirname, '..', '..', '..')); const W = T.world;
 const R = adapter.load(); const SF = R.SF; const CR = SF.CREATION;
 const ch = () => { const v = R.validateCreation({ name: 'Tess', look: CR.defaultLook('male'), str: 45, dex: 25, int: 10, skills: [['swordsmanship', 50], ['tactics', 30], ['healing', 20]], town: 'quay' }); const b = R.buildCharacter(v.value);
   return R.characterFromRows({ name: b.name, str: b.str, dex: b.dex, int: b.int, skills: b.skills, stat_locks: b.statLocks, appearance: b.appearance }, b.items.map((i, n) => Object.assign({ id: 'i' + n }, i))); };
@@ -57,54 +56,4 @@ test('interest: a body moved far away in one go (a teleport) leaves the view, an
   assert.deepEqual(of(out, v, 'actor.leave').map(q => q.nid), [b.nid]); assert.equal(v.known.size, 1);
   out.length = 0; w.reannounce('v'); w.step();
   assert.deepEqual(of(out, v, 'actor.enter').map(q => q.nid), [c.nid], 'resync announces what is in view again');
-});
-
-/* tick cost (crowd tick): the interest scan reads each grid cell from a snapshot made once a tick (CellView) and finds the leavers
-   while it scans. This plays a busy random scene (walkers, teleports, hiding, a second realm, piles on the ground, joins and
-   leaves) and checks, tick by tick and viewer by viewer, that what is sent is what the plain scan it replaced sends: the same
-   enters in the same order, the same move rows in the same order, the same leavers. */
-test('interest: the cell snapshots send exactly what the plain per-body scan sent', () => {
-  const RAD = 10, CELL = 16, LEAVE_MARGIN = 4, ENTER = 40;
-  const w = new World(T, { viewRadius: RAD, creatures: { data: loadPopulation(ROOT, T), sim: adapter.loadSim(), clock: worldClock(adapter.loadSim(), () => CLOCK_EPOCH_MS), seed: 5 }, combat: { SF, seed: 9 } });
-  const out: [Actor, string, any][] = []; w.setSink((a, t, q) => out.push([a, t, q])); w.openRealm('anniabreen'); const p = openStrip(12);
-  let seed = 7; const rnd = () => (seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648;
-  const grid: Map<number, Set<any>> = (w as any).grid;
-  for (let i = 0; i < 70; i++) (w as any).addRemains('anniabreen', { name: 'dropped items', items: [{ id: 'gold', qty: 1 }], x: p.x + rnd() * 40, y: p.y + rnd() * 6 - 3, sect: 0, life: 3600, pile: true });
-  const people: Actor[] = []; let made = 0;
-  const join = () => { const id = 'p' + made++, realm = made % 7 === 0 ? 'elsewhere' : 'anniabreen';
-    people.push(w.add({ characterId: id, accountId: 'acc-' + id, realmId: realm, info: info(id), position: { x: p.x + rnd() * 40, y: p.y + rnd() * 2 }, stam: 50, ctx }).actor); };
-  for (let i = 0; i < 60; i++) join();
-  const ref = new Map<Actor, Map<number, any>>();   // the plain scan's own known bodies, per viewer
-  const R2 = RAD * RAD, L2 = (RAD + LEAVE_MARGIN) ** 2, span = Math.ceil((RAD + LEAVE_MARGIN) / CELL);
-  const plain = (v: Actor) => {
-    let known = ref.get(v); if (!known) ref.set(v, known = new Map());
-    const vx = v.s.x, vy = v.s.y, cx = Math.floor(vx / CELL), cy = Math.floor(vy / CELL); const moves: number[] = []; const fresh: [number, any][] = []; let kept = 0;
-    for (let gy = cy - span; gy <= cy + span; gy++) for (let gx = cx - span; gx <= cx + span; gx++) {
-      const g = grid.get(gy * 4096 + gx); if (!g) continue;
-      for (const o of g) {
-        if (o === v || o.realmId !== v.realmId || ((o.kind === 'player' || o.kind === 'creature') && o.hidden)) continue;
-        const d2 = (o.s.x - vx) ** 2 + (o.s.y - vy) ** 2; if (d2 > L2) continue;
-        if (known.has(o.nid)) { kept++; if (o.changed) moves.push(o.nid); } else if (d2 <= R2) fresh.push([d2, o]);
-      }
-    }
-    const leaves: number[] = [];
-    if (kept < known.size) for (const o of known.values()) if (o.realmId !== v.realmId || o.cell < 0 || ((o.kind === 'player' || o.kind === 'creature') && o.hidden) || (o.s.x - vx) ** 2 + (o.s.y - vy) ** 2 > L2) { known.delete(o.nid); leaves.push(o.nid); }
-    if (fresh.length > ENTER) { fresh.sort((a, b) => a[0] - b[0]); fresh.length = ENTER; }
-    for (const [, o] of fresh) known.set(o.nid, o);
-    return { enters: fresh.map(([, o]) => o.nid), moves, leaves: leaves.sort((a, b) => a - b) };
-  };
-  let checked = 0, enters = 0, leaves = 0, moves = 0;
-  for (let t = 0; t < 160; t++) {
-    for (const a of people) if (rnd() < .8) { const d = rnd() * 6.283; w.input(a.characterId, [{ s: t, x: Math.cos(d), y: Math.sin(d), w: 1, r: rnd() < .3 }] as any); }
-    if (rnd() < .3) { const a = people[Math.floor(rnd() * people.length)]; a.hidden = !a.hidden; }   // hiding and showing
-    if (rnd() < .1) { const a = people[Math.floor(rnd() * people.length)]; a.s.x += rnd() < .5 ? 30 : -30; (w as any).place(a); }   // a teleport
-    if (rnd() < .05) { const a = people.splice(Math.floor(rnd() * people.length), 1)[0]; w.remove(a.characterId); for (const k of ref.values()) k.delete(a.nid); ref.delete(a); }   // leaves the world (told at once)
-    if (rnd() < .05) join();
-    out.length = 0; w.step();
-    for (const v of people) {
-      const want = plain(v), got = { enters: of(out, v, 'actor.enter').map(q => q.nid), moves: (of(out, v, 'state').pop()?.moves || []).map((r: number[]) => r[0]), leaves: of(out, v, 'actor.leave').map(q => q.nid).sort((a, b) => a - b) };
-      assert.deepEqual(got, want, `tick ${t}, viewer ${v.characterId}`); checked++; enters += want.enters.length; leaves += want.leaves.length; moves += want.moves.length;
-    }
-  }
-  assert.ok(checked > 8000 && enters > 500 && leaves > 300 && moves > 5000, `a busy scene (${checked} views, ${enters} enters, ${leaves} leaves, ${moves} rows)`);
 });

@@ -186,23 +186,6 @@ Progress saves to the browser's local storage. If a save cannot be read, the sta
 - `tests/los-smoke/run.py` — line of sight in Chrome through real mouse, touch and key events at desktop and phone sizes: a held spell (at a creature and at the ground), a bow shot, the Attack button's aim assist and the Q target cycle are refused behind a wall and work in the open, with the wall both placed by the test and a real building wall found in the world: `python3 tests/los-smoke/run.py Shardfall_v0.120.html`
 - `tests/painted-smoke/run.py` — painted candidates in Chrome: flag off untouched, strict and bodies modes, fallbacks, equip/unequip, NPCs on the same path, save/reload, atlas preview, phone: `python3 tests/painted-smoke/run.py Shardfall_v0.113.html [chrome] [--shots DIR]`
 
-## v0.244 — Server: a crowd's world tick 40 % cheaper
-
-The 200-player crowd (`BOTS=200 SCENARIO=crowd npm run test:load`, 200 bots and 600 piles at Saltmarsh Quay) had crept up to its 15 ms limit as the online world grew. Profiling `World.step` showed the world systems were not the cause (all of them together about 2 ms a tick): two thirds of the tick was the interest scan, every character checking every body near it.
-
-- The interest scan now reads each grid cell from a snapshot made once a tick (slot, nid, position, realm, moved), shared by every character near it, instead of each character reading the fields of 800 differently shaped bodies. A cell whose bodies are all beyond the leave radius is skipped.
-- The bodies that leave a character's view are found during that scan; the character's whole known list is walked only when the scan could not account for every known body (one hidden since, one beyond the scanned cells).
-- What is sent does not change: a new test plays a busy scene (walkers, teleports, hiding, a second realm, creatures, piles, joins and leaves) and checks tick by tick that every character gets the same enters in the same order, the same move rows in the same order and the same leavers as the plain scan sent (`tests/server/unit/crowd.test.ts`).
-- Measured on one machine with #367's runner: main 16.8–20.5 ms a tick, now 11.6–11.7 ms; all 200 connected and seeing each other.
-- A tick budget test (`tests/server/unit/tick-budget.test.ts`, in CI) plays the same crowd in process and fails when the step, the interest scan or any system goes over its ceiling, measured against a yardstick taken on the same machine (`docs/server/METRICS.md`).
-## v0.244 — Bank notes and rune tomes (UOR-1a, UOR-1b)
-
-Two Renaissance-era conveniences, offline and online (`docs/design/BANK_NOTES_AND_RUNE_TOMES.md`).
-
-- **Bank notes**: any banker writes a note for 1,000 to 1,000,000 gold out of your bank, and any banker cashes it back into the bank of whoever brings it. A note is a plain item: tradeable, lootable, never sold to merchants. Online, writing is a `note_write` sink and cashing a `note_cash` source in the economy journal, and the supply audit reports the notes written, cashed and held, so no gold is ever made.
-- **Rune tomes**: a tome (reagent sellers, or Inscription 45.0) holds up to 16 marked runes and 10 charges. Put marked runes in, take them out again, and choose a place from the tome when casting Rune Recall or Rune Gate. Rune Recall scrolls bound in become charges: a charge recalls to any place in the tome with no reagents, mana or Magery, after Recall's preparation, and is spent only on arrival.
-- Online: `counter { op: 'note' | 'cash' }`, item ops `tomeadd`, `tomeout`, `tomecharge`, and `entry` / `tome` on a cast (`shared/protocol.js`). Tests: `tests/server/unit/notes-tomes.test.ts`, `tests/magery-smoke/tome.js`.
-
 ## v0.243 — Online: the Ashfen outlaws and dungeon expeditions (MP-04-04e, part 3)
 
 The last of the offline adventurer life now runs on the server too (`docs/server/ADVENTURERS.md` "Outlaws and expeditions").
