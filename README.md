@@ -190,7 +190,7 @@ Progress saves to the browser's local storage. If a save cannot be read, the sta
 - `tests/los-smoke/run.py` — line of sight in Chrome through real mouse, touch and key events at desktop and phone sizes: a held spell (at a creature and at the ground), a bow shot, the Attack button's aim assist and the Q target cycle are refused behind a wall and work in the open, with the wall both placed by the test and a real building wall found in the world: `python3 tests/los-smoke/run.py Shardfall_v0.120.html`
 - `tests/painted-smoke/run.py` — painted candidates in Chrome: flag off untouched, strict and bodies modes, fallbacks, equip/unequip, NPCs on the same path, save/reload, atlas preview, phone: `python3 tests/painted-smoke/run.py Shardfall_v0.113.html [chrome] [--shots DIR]`
 
-## vNEXT — Living world: nobody stands frozen in town
+## v0.257 — Living world: nobody stands frozen in town
 
 The owner saw too many townsfolk standing still. Measured in the built game (player at each town's shrine, 90 s of game time, day and evening): 54 of 89 awake townsfolk who are not behind a counter never moved; Vespar's and Mynoc's evening crowds stood 9 of 9 and 29 of 30. A game hour is five real minutes, so an evening at the hall, a muster or a dockhand's shift was up to ten minutes of a crowd frozen on one spot. Now 6 of 89.
 
