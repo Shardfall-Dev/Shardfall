@@ -65,11 +65,16 @@ with sync_playwright() as p:
   # 1. B03-007 by the controls
   open_bag(); equip_from_bag('shortbow'); pg.wait_for_timeout(2300); pg.keyboard.press('Escape')   # the swap lock and the reload pass
   out['bowInHand'] = ev("() => __SF.W.id")
+  # Determinism: the arrow's flight is stretched (default 1 s of game time) so the mouse swap always fits inside it, even on a loaded CI runner
+  # where the click-through takes longer than a second; and the hit roll is forced, so the 1-hp rat cannot be missed. Same assertions as before.
+  FLIGHT = 10.0; flight0 = ev("() => __SF.SF.ARCHERY.flight"); ev(f"() => {{ __SF.SF.ARCHERY.flight = {FLIGHT}; __SF.setRng(() => 0.0001); }}")
   put_rat(6); a0 = [ev("() => __SF.SF.count(__SF.P.pack, 'arrow')")]
   fired = attack_with_bow(); t_rel = ev("() => __SF.GT")
-  open_bag(); equip_from_bag('sword'); t_eq = ev("() => __SF.GT"); swapped = ev("() => __SF.W.id"); shot('attr-1-swap-in-flight.png')
-  pg.wait_for_timeout(1500)
-  out['arrowThenSword'] = {'fired': fired, 'swappedBeforeImpact': (t_eq - t_rel) < 1.0, 'inHand': swapped, 'ratDead': ev(f"() => !{rat()}"), 'drill': ev("() => __SF.gq('BW1').p[1] || 0"),
+  open_bag(); equip_from_bag('sword'); t_eq = ev("() => __SF.GT"); alive_at_swap = ev(f"() => !!{rat()}"); swapped = ev("() => __SF.W.id"); shot('attr-1-swap-in-flight.png')
+  try: pg.wait_for_function(f"() => !{rat()}", timeout=30000)   # the arrow lands FLIGHT s after release; wait for that, not a fixed pause
+  except Exception: pass
+  ev("() => __SF.setRng(null)")
+  out['arrowThenSword'] = {'fired': fired, 'swappedBeforeImpact': alive_at_swap and (t_eq - t_rel) < FLIGHT, 'inHand': swapped, 'ratDead': ev(f"() => !{rat()}"), 'drill': ev("() => __SF.gq('BW1').p[1] || 0"),
     'log': ev("() => __SF.LOG.slice(-4).map(l => l.t)")}
   check(fired and out['arrowThenSword']['swappedBeforeImpact'] and out['arrowThenSword']['ratDead'] and out['arrowThenSword']['drill'] == 0, 'a bow kill landing after a swap to the sword does not count for the sword drill')
   # 2. control: the sword itself, by click and Attack
@@ -90,6 +95,7 @@ with sync_playwright() as p:
     'bowUntouched': ev(f"() => {{ const body = __SF.ents.find(e => e.kind === 'corpse' && e.mine); const it = body && body.cont.items.find(i => i.uid === {json.dumps(bow_uid)}); return !!it && it.cond === {bow_cond}; }}"),
     'noGain': ev("() => [__SF.P.skills.tactics.v, __SF.P.skills.anatomy.v]") == sk0}
   check(all(out['archerDies'].values()), 'an arrow whose archer died in flight is lost: the rat lives, the bow on the body is untouched, no gains')
+  ev(f"() => {{ __SF.SF.ARCHERY.flight = {flight0}; }}")
   b.close()
 bad += [f'page error: {e}' for e in errs]
 print(('ok   ' if not bad else 'FAIL ') + 'attribution play-test: ' + json.dumps(out)); [print('     ' + x) for x in bad]
