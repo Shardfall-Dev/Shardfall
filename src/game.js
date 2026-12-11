@@ -100,7 +100,7 @@ function npHostile(m) {
 function npRel(e) {
   const owned = e !== P && (e.kind === 'pet' || e.kind === 'ally' || !!e.summon || e.owner === P), human = e === P || e.kind === 'npc' || e.kind === 'remote', d = e.kind === 'mon' ? MON[e.type] : null;
   return NPL.relation({ self: e === P, kind: e.kind, owned, summon: !!e.summon, hireling: e.kind === 'ally', noto: human && !owned ? (notoOf(e) || 'innocent') : null,
-    hostile: !!d && npHostile(e), boss: !!(d && d.boss), hidden: e === P && !!P.hidden, ghost: !!e.ghost && e !== P, greenhand: e === P ? ghActive() : e.kind === 'remote' && !!e.gh });
+    hostile: !!d && npHostile(e), boss: !!(d && d.boss), hidden: e === P && !!P.hidden, ghost: !!e.ghost && e !== P, greenhand: e === P ? ghActive() : e.kind === 'remote' && !!e.gh, guild: typeof owGuildStanding === 'function' ? owGuildStanding(e) : null });   // MP-08c: guildmates and allies green, enemies orange
 }
 
 /* ---------- log ---------- */
@@ -3155,7 +3155,7 @@ function npOverlay(g, S) {
     const named = isC || sel || (all ? true : near || e.kind === 'remote'), tele = e.kind === 'mon' && e.state === 'tele', say = !!(e.say && e.say.until > GT);
     const bar = !isC && !self && (e.kind === 'mon' || e.kind === 'pet' || (e.kind === 'ally' && !e.ghost)) && e.max > 0 && (e.hp < e.max || sel);
     if (!named && !bar && !tele && !say) continue;
-    const r = isC ? { color: NPL.COLORS.corpse, tag: null } : npRel(e); let text = named ? npName(e) : ''; if (text && r.tag) text += ' ' + r.tag;
+    const r = isC ? { color: NPL.COLORS.corpse, tag: null } : npRel(e); let text = named ? npName(e) : ''; if (text && typeof owGuildAbbr === 'function') { const ab = owGuildAbbr(e); if (ab) text += ' [' + NPL.clean(ab, 4) + ']'; } if (text && r.tag) text += ' ' + r.tag;   // MP-08c: [ABBR]
     const lb = L[n] || (L[n] = {}); n++;
     lb.e = e; lb.x = Math.round(x); lb.y = Math.round(top); lb.text = text; lb.color = r.color; lb.bar = bar; lb.tele = tele; lb.say = say; lb.dim = (self && !!P.hidden) || (!!e.ghost && !self);
     lb.w = Math.max(text ? npW(font, text) + 4 : 0, bar ? 36 : 0, tele ? 12 : 0); lb.h = (text ? fs + 2 : 0) + (bar ? 6 : 0) + (tele ? 18 : 0);
@@ -3326,7 +3326,7 @@ function bagActions(it) {
   if (d.use || SF.CONSUMABLES[it.id]) a += btn('assign', 'Slot', { k: 'item', id: it.id });
   if (d.use === 'bandage') a += btn('assign', 'Slot other', { k: 'act', id: 'bandother' });
   if (SF.WEARABLE(it.id) && (it.cond !== undefined && it.cond < (it.maxc || 100))) a += btn('repair', 'Repair', { u: it.uid });
-  a += magicItemActions(it);
+  a += magicItemActions(it) + dyebooksItemActions(it);   // UOR-1c / UOR-9b
   a += btn('appraise', 'Identify', { u: it.uid });
   if (it.id === 'lockbox') a += it.locked ? (SF_LOCKS.keyIn(P.pack.items, it) ? btn('skitem', 'Unlock', { k: 'unlock', u: it.uid }) : '') + btn('skitem', 'Pick lock', { k: 'picklock', u: it.uid }) : btn('skitem', 'Lock', { k: 'lockup', u: it.uid });   // a key that fits opens it (shared/locks.js)
   if (it.id === 'trapbox') a += it.armed ? btn('skitem', 'Remove trap', { k: 'untrap', u: it.uid }) : btn('skitem', 'Arm', { k: 'arm', u: it.uid });

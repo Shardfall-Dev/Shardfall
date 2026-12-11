@@ -1,0 +1,58 @@
+/* shared/housing.js (SF_HOUSING): player housing's pure rules, docs/design/HOUSING.md (MP-08h-01) */
+export type Side = 'S' | 'E' | 'N' | 'W';
+export type Rect = [number, number, number, number];
+export type Role = 'owner' | 'coowner' | 'friend' | 'anyone' | 'banned';
+export type Access = 'owner' | 'coowner' | 'friend' | 'anyone';
+export interface Plan { n: string; mat: string; l?: boolean; later?: boolean; foot: Record<Side, [number, number, number, number][]>; lockdowns: number; secures: number; price: number; upkeep: number }
+export interface PlacedHouse { id?: string; plan: string; x: number; y: number; side: Side }
+export interface PlaceWorld { W: number; H: number; mask: Uint8Array; houses?: PlacedHouse[]; occupied?: (x0: number, y0: number, x1: number, y1: number) => boolean }
+export type PlaceResult = { ok: true; rects: Rect[] } | { ok: false; reason: string; text: string; tiles: [number, number][] };
+export interface HouseLists { owner: string; account?: string; coowners?: string[]; friends?: string[]; bans?: string[] }
+export interface Who { id: string; account?: string }
+export interface Upkeep { plan: string; placed: number; at?: number; due: number; unpaid: number; retry: number | null; purse: number; visited: number }
+export interface Condition { id: string; n: string; unpaid: number; owed: number; days: number | null; noNewLockdowns: boolean; warn: boolean }
+export declare const VERSION: string;
+export declare const MARGIN: number, TOWN_GAP: number, NEAR_GAP: number, GROVE: number, HOUSE_GAP: number, PLACE_REACH: number, SIGN_REACH: number, PEACE_S: number, OP_PACE_MS: number,
+  MAX_PER_ACCOUNT: number, KEYS_AT_PLACING: number, REKEY_FEE: number, looseCap: number, DAY: number, WEEK: number, upkeepRate: number, prepayWeeks: number, unpaidFall: number,
+  visitFall: number, retryEvery: number, buyBack: number;
+export declare let decayOn: boolean;
+export declare const CAPS: { coowners: number; friends: number; bans: number };
+export declare const PLANS: Record<string, Plan>;
+export declare const SIDES: Side[];
+export declare const R: Record<'ok' | 'water' | 'ground' | 'road' | 'town' | 'starter' | 'pocket' | 'island' | 'spawn' | 'node' | 'site' | 'edge', number>;
+export declare const TEXT: Record<string, string>;
+export declare const ROLES: Role[];
+export declare const ACTS: Record<string, Role>;
+export declare const ACCESS: Access[];
+export declare const FEE_STAGES: { id: string; n: string }[];
+export declare const VISIT_STAGES: [number, string, string | null][];
+export declare function plan(id: string): Plan | null;
+export declare function deedId(id: string): string;
+export declare function planOfDeed(itemId: unknown): string | null;
+export declare function rects(plan: string | Plan, x: number, y: number, side: Side): Rect[];
+export declare function bounds(rs: Rect[]): Rect;
+export declare function inside(rs: Rect[], x: number, y: number): boolean;
+export declare function gap(a: Rect[], b: Rect[]): number;
+export declare function reasonName(code: number): string;
+export declare function near(W: number, H: number, src: Uint8Array, r: number): Uint8Array;
+export declare function maskFrom(o: { W: number; H: number; base: Uint8Array; town?: Uint8Array; starter?: { x: number; y: number; r: number }[];
+  near?: Partial<Record<'road' | 'spawn' | 'node' | 'site', Uint8Array | [number, number][]>> }): Uint8Array;
+export declare function packMask(m: Uint8Array): string;
+export declare function unpackMask(s: string, n: number): Uint8Array;
+export declare function canPlace(world: PlaceWorld, planId: string, x: number, y: number, side: string): PlaceResult;
+export declare function placeRefusal(o: { dead?: boolean; housesOfAccount?: number; criminal?: boolean; murderer?: boolean; warAgo?: number | null; dist?: number; greenhand?: boolean } | null): string | null;
+export declare function roleOf(house: HouseLists | null, who: Who | null): Role;
+export declare function may(role: Role, act: string): boolean;
+export declare function secureOpen(role: Role, access: string): boolean;
+export declare function listRefusal(house: HouseLists, list: string, by: Who, target: Who | null): string | null;
+export declare function upkeep(planId: string): number;
+export declare function fresh(planId: string, now: number): Upkeep;
+export declare function charge(fee: number, purse: number, bank: number): { purse: number; bank: number } | null;
+export declare function prepayRoom(h: Upkeep): number;
+export declare function pass(h: Upkeep, now: number, bank?: () => number, takeBank?: (n: number) => void): { paid: number[]; unpaid: number; fell: null | 'unpaid' | 'visit' };
+export declare function payArrears(h: Upkeep, gold: number): number;
+export declare function visit(h: Upkeep, now: number): void;
+export declare function feeStage(unpaid: number): { id: string; n: string };
+export declare function visitStage(days: number): { id: string; n: string | null };
+export declare function condition(h: Pick<Upkeep, 'plan' | 'unpaid' | 'due' | 'visited'>, now: number): Condition;
+export declare function warning(h: Pick<Upkeep, 'plan' | 'unpaid' | 'due' | 'visited'>, now: number, near?: string | null): string | null;

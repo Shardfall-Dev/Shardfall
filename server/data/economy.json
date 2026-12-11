@@ -1,6 +1,6 @@
 {
  "format": 1,
- "build": "0.250",
+ "build": "0.254",
  "world": "6e7c113a",
  "posts": [
   {
@@ -818,7 +818,8 @@
    "scroll.21",
    "scroll.22",
    "scroll.23",
-   "scroll.24"
+   "scroll.24",
+   "book"
   ],
   "armourer": [
    "ringmail_tunic",
@@ -918,7 +919,8 @@
    "scroll.29",
    "scroll.30",
    "scroll.31",
-   "scroll.32"
+   "scroll.32",
+   "book"
   ],
   "miner": [
    "pickaxe",
@@ -1105,7 +1107,25 @@
    "leather_gloves",
    "leather_leggings",
    "studded_tunic",
-   "studded_leggings"
+   "studded_leggings",
+   "dye_tub",
+   "dye_pot_madder",
+   "dye_pot_rose",
+   "dye_pot_rust",
+   "dye_pot_saffron",
+   "dye_pot_weld",
+   "dye_pot_lichen",
+   "dye_pot_fern",
+   "dye_pot_sea",
+   "dye_pot_teal",
+   "dye_pot_woad",
+   "dye_pot_indigo",
+   "dye_pot_heather",
+   "dye_pot_plum",
+   "dye_pot_walnut",
+   "dye_pot_clay",
+   "dye_pot_ash",
+   "book"
   ],
   "tanner": [
    "hide",
@@ -1207,6 +1227,7 @@
   "bone_helm": 34,
   "bone_legs": 54,
   "boneharvester": 80,
+  "book": 35,
   "boots": 18,
   "bracelet": 24,
   "broadsword": 70,
@@ -1243,6 +1264,23 @@
   "dragon_legs": 360,
   "dragonscale": 120,
   "draught": 25,
+  "dye_pot_ash": 18,
+  "dye_pot_clay": 18,
+  "dye_pot_fern": 18,
+  "dye_pot_heather": 18,
+  "dye_pot_indigo": 18,
+  "dye_pot_lichen": 18,
+  "dye_pot_madder": 18,
+  "dye_pot_plum": 18,
+  "dye_pot_rose": 18,
+  "dye_pot_rust": 18,
+  "dye_pot_saffron": 18,
+  "dye_pot_sea": 18,
+  "dye_pot_teal": 18,
+  "dye_pot_walnut": 18,
+  "dye_pot_weld": 18,
+  "dye_pot_woad": 18,
+  "dye_tub": 120,
   "executionersaxe": 110,
   "feast": 45,
   "fish": 3,

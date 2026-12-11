@@ -61,6 +61,7 @@ import { CONTAINERS, CONTAINER_EFFECTS, chestAt, chestSpell, unsealed, runeBurst
 import { FIELDS, FIELD_EFFECTS, fieldPlan, solidList, segAt, fieldPayload, touch, solidKind, type Field } from './fields';   // MP-05-06b, the fields group
 import type { Ignored } from './ignore';   // MP-08a
 import { ignores as ignoresOf } from './ignore';   // MP-08b: an ignored player's party invitation is dropped silently
+import { Guilds, GUILD, LINES as GUILD_LINES, cleanTitle, cleanCharter, isRank, type Guild, type GuildCmd, type RelKind } from './guilds';   // MP-08c
 import { PARTY, LINES as PARTY_LINES, inviteRefusal, dropMember, partyLoots, type Party, type Invite } from './party';   // MP-08b
 import { questBook, accept as questAccept, claim as questClaim, more as questMore, questEvent, questsAt, givesAt, drillOn, isAnvil, pickLoan, tongsLoan, cleanQuests, questsOf, type QuestBook, type QEvent, type QResult, type Moved } from './quests';   // MP-05-10
 import { safeRest, type Rest } from './logout';   // D-05: leaving the world as in the old days
@@ -148,7 +149,7 @@ export const COMBAT = { inCombat: 6, regenPerSec: .1, shrineReach: 2.5, ghostRet
 export type Sink = (a: Actor, type: string, payload: object) => void;
 /* anything with a place in the interest grid: a character or a creature */
 export type Body = Actor | Creature | Remains | Keeper | Folk | Guard;   // Folk: MP-04-02, the townsfolk; Guard: MP-04-03, the town watch
-export interface CounterCmd { op: string; at: number; itemDef?: string; item?: string; slot?: string; qty?: number; skill?: string; upTo?: number; quest?: string; act?: string; pet?: number; row?: string }   // quest / act: MP-05-10; pet / row: UOR-5a stables
+export interface CounterCmd { op: string; at: number; itemDef?: string; item?: string; slot?: string; qty?: number; skill?: string; upTo?: number; quest?: string; act?: string; name?: string; abbr?: string; pet?: number; row?: string }   // pet / row: UOR-5a stables   // name / abbr: MP-08c charter   // quest / act: MP-05-10
 /* one completed counter transaction (the gateway logs it) */
 export interface Trade { characterId: string; op: string; keeper: string; itemDef?: string; qty?: number; gold?: number }
 /* MP-01-04: the answer to a command that threw and was put back, and the error when even that failed */
@@ -236,6 +237,14 @@ export class World {
   readonly remains = new Map<number, Remains>();
   private shots: Shot[] = [];
   private laws = new Map<string, LAWC.Law>();   // the PvP law, one per realm on the world's clock (law.ts)
+  /* MP-08c: guilds, one registry per realm (server/src/world/guilds.ts), saved as the living system 'guilds' */
+  private guildBooks = new Map<string, Guilds>();
+  private guildCds = new Map<string, number>();
+  /* MP-08c: a founding is saved only by the living world's write (the gold with the guild row): Living sets this; without it no charter */
+  guildsLive = false;
+  /* MP-08c: the gateway says when a character's next write is a pair write (a trade or a theft not yet saved), which cannot carry the guilds row */
+  charterBlocked: (characterId: string) => boolean = () => false;
+  private guildMade: { realmId: string; g: Guild } | null = null;   // the guild a command founded: World.command takes it back if the command throws
   private impacts: Impact[] = [];   // MP-05-06: spells on their way
   /* MP-05-03: bandages, potion cooldowns, poison and being fed, by character id (server/src/world/use.ts) */
   private uses = new Map<string, UseState>();
@@ -361,7 +370,7 @@ export class World {
   private sink: Sink = () => {};
   readonly viewRadius: number;
   stats = { errors: 0, lastTickAt: 0, ticks: 0, overruns: 0, lastStepMs: 0, maxStepMs: 0, totalStepMs: 0, inputsApplied: 0, inputsDropped: 0, stairs: 0, doors: 0, doorsRefused: 0, travels: 0, gatesOpened: 0, gateSteps: 0, fieldsRaised: 0, fieldsDispelled: 0, inputsLate: 0, actors: 0, creatures: 0, creaturesActive: 0, creatureMs: 0, townsfolk: 0, guards: 0, guardKills: 0, entersDeferred: 0,
-    groundUnsaved: 0, groundDecayed: 0, groundDecayedItems: 0, groundDecayedGold: 0, commandsUndone: 0, undoFailed: 0, strokes: 0, nodesRefilled: 0, crafts: 0, repairs: 0, picks: 0, searches: 0, creaturesFound: 0, creaturesUnveiled: 0, veils: 0, unveiled: 0, hideTries: 0, loreUses: 0, begged: 0, meditations: 0, hidden: 0, revealed: 0, peopleFound: 0, trapsFound: 0, trapsDisarmed: 0, chestsOpened: 0, mapsDropped: 0, mapsDecoded: 0, treasuresDug: 0, trapsSprung: 0, mimicsWoken: 0, levers: 0, fixturesUsed: 0, fixturesBack: 0, fixturesWoke: 0, summoned: 0, floods: 0, floodBurns: 0, tamed: 0, petsDied: 0, petPvp: 0, petsFed: 0, petsWild: 0, petsStabled: 0, petsClaimed: 0, petsBought: 0, packMoves: 0, packsDropped: 0, vetTreated: 0, lores: 0, herded: 0, conjured: 0, banished: 0, conjuredFaded: 0, drillsRisen: 0, drillsGone: 0, carved: 0, kindling: 0, firesLit: 0, campsMade: 0, campsCleared: 0, creatureBites: 0, creatureKills: 0, tradesOpened: 0, tradesDone: 0, songs: 0, calmed: 0, enticed: 0, provoked: 0, snoops: 0, snoopsFailed: 0, steals: 0, stolen: 0, stolenFromPeople: 0, thievesCaught: 0, tracks: 0, locksTurned: 0, boxesDisarmed: 0, partiesFormed: 0, partyJoins: 0 };
+    groundUnsaved: 0, groundDecayed: 0, groundDecayedItems: 0, groundDecayedGold: 0, commandsUndone: 0, undoFailed: 0, strokes: 0, nodesRefilled: 0, crafts: 0, repairs: 0, picks: 0, searches: 0, creaturesFound: 0, creaturesUnveiled: 0, veils: 0, unveiled: 0, hideTries: 0, loreUses: 0, begged: 0, meditations: 0, hidden: 0, revealed: 0, peopleFound: 0, trapsFound: 0, trapsDisarmed: 0, chestsOpened: 0, mapsDropped: 0, mapsDecoded: 0, treasuresDug: 0, trapsSprung: 0, mimicsWoken: 0, levers: 0, fixturesUsed: 0, fixturesBack: 0, fixturesWoke: 0, summoned: 0, floods: 0, floodBurns: 0, tamed: 0, petsDied: 0, petPvp: 0, petsFed: 0, petsWild: 0, petsStabled: 0, petsClaimed: 0, petsBought: 0, packMoves: 0, packsDropped: 0, vetTreated: 0, lores: 0, herded: 0, conjured: 0, banished: 0, conjuredFaded: 0, drillsRisen: 0, drillsGone: 0, carved: 0, kindling: 0, firesLit: 0, campsMade: 0, campsCleared: 0, creatureBites: 0, creatureKills: 0, tradesOpened: 0, tradesDone: 0, songs: 0, calmed: 0, enticed: 0, provoked: 0, snoops: 0, snoopsFailed: 0, steals: 0, stolen: 0, stolenFromPeople: 0, thievesCaught: 0, tracks: 0, locksTurned: 0, boxesDisarmed: 0, partiesFormed: 0, partyJoins: 0, guildsFounded: 0, guildJoins: 0, guildsEnded: 0, guildWars: 0, guildWarsEnded: 0 };
 
   constructor(public terrain: Terrain | null, opts: { viewRadius?: number; creatures?: CreatureOpts | null; combat?: CombatOpts | null; economy?: EconomyData | null; resources?: ResourceData | null; townsfolk?: TownsfolkData | null } = {}) {
     this.viewRadius = opts.viewRadius || P.VIEW_RADIUS; this.creatureOpts = opts.creatures || null;
@@ -524,6 +533,7 @@ export class World {
     const a = this.actors.get(characterId); if (!a) return null;
     this.tradeLeft(characterId, 'left');   // MP-06-02: an open trade ends, nothing moves
     this.partyGone(characterId);   // MP-08b: a party is not saved: leaving the world leaves it
+    this.guildGone(a);   // MP-08c: its standing invitations lapse (membership is saved with the realm)
     this.petsOut(a);   // MP-05-07: its pets leave with it (their rows are written with the character)
     { const L = this.lawOf(a.realmId); a.law = L.actorState(characterId, this.now); L.forget(characterId); }   // the PvP law: kept as seconds until it comes back
     this.actors.delete(characterId); this.byNid.delete(a.nid); this.tames.delete(characterId); this.vets.delete(characterId); this.careCd.delete(characterId);
@@ -546,7 +556,7 @@ export class World {
   keeperPayload(k: Keeper) { return { kind: 'npc', nid: k.nid, x: r3(k.s.x), y: r3(k.s.y), sect: 0, role: k.post.role, name: k.post.name, counter: k.post.kind, town: k.post.town }; }
   remainsPayload(r: Remains) { return { kind: 'remains', nid: r.nid, x: r3(r.s.x), y: r3(r.s.y), sect: r.s.sect, name: r.name, mon: r.mon, pile: r.pile, owner: r.owner, ownerName: r.ownerName, left: Math.max(0, Math.round(r.expires - this.now)), full: r.cont.items.length > 0, ...(r.chest ? { chest: true } : {}), ...(r.carved ? { carved: true } : {}) }; }   // MP-03-03: never the items
   creaturePayload(c: Creature) { const pt = c.pet, sm = c.summon; return { kind: 'creature', nid: c.nid, type: c.type, name: c.practice ? c.practice.name : c.d.n, x: r3(c.s.x), y: r3(c.s.y), sect: c.s.sect, speed: r3(c.speed), hp: c.hp, max: c.max, ...(pt ? { owner: pt.owner, ownerName: pt.ownerName, order: pt.order, loyal: pt.loyal } : {}), ...(sm ? { summon: sm.sid, wild: sm.wild || undefined, ttl: Math.max(0, Math.round(sm.until - this.now)) } : {}), ...(c.shout ? { say: this.populations.get(c.realmId)?.shoutOf(c) } : {}) }; }   // MP-05-07: a pet says whose; MP-05-06b: a summon which spell; MP-04-04c: an ambusher's shout as it comes out
-  playerPayload(a: Actor) { return { kind: 'player', nid: a.nid, characterId: a.characterId, name: shownName(a.mg as Guise, a.info.name), form: (a.mg as Guise).form ? (a.mg as Guise).form!.type : undefined, body: a.info.body, appearance: a.info.appearance, title: a.info.title, town: a.info.town, equip: a.info.equip, x: r3(a.s.x), y: r3(a.s.y), sect: a.s.sect ?? 0, speed: r3(a.speed), ghost: a.ghost, ...(GH.active(a.gh) ? { gh: true } : {}), ...(notoShort(a.noto || 'innocent') ? { noto: notoShort(a.noto || 'innocent') } : {}) }; }   // gh: a Greenhand's green name; noto: 'c' grey or 'm' red (absent: blue)
+  playerPayload(a: Actor) { return { kind: 'player', nid: a.nid, characterId: a.characterId, name: shownName(a.mg as Guise, a.info.name), form: (a.mg as Guise).form ? (a.mg as Guise).form!.type : undefined, body: a.info.body, appearance: a.info.appearance, title: a.info.title, town: a.info.town, equip: a.info.equip, x: r3(a.s.x), y: r3(a.s.y), sect: a.s.sect ?? 0, speed: r3(a.speed), ghost: a.ghost, ...(GH.active(a.gh) ? { gh: true } : {}), ...(notoShort(a.noto || 'innocent') ? { noto: notoShort(a.noto || 'innocent') } : {}), ...this.guildTag(a) }; }   // MP-08c: g, ga   // gh: a Greenhand's green name; noto: 'c' grey or 'm' red (absent: blue)
   selfPayload(a: Actor) { return { nid: a.nid, x: a.s.x, y: a.s.y, sect: a.s.sect ?? 0, stam: a.s.stam, stamMax: a.ctx.stamMax, ack: a.acked, t: a.s.t, ld: a.s.lastDrain, sc: a.s.sc ?? 0, ...(a.s.sl && a.s.sl > (a.s.t || 0) ? { sl: a.s.sl } : {}),   // sl: a Hamstring's end on the movement clock (the PvP law, part 3b)
    
     hp: Math.ceil(a.hp), hpMax: a.ch ? this.SF.maxHp(a.ch) : 0, ghost: a.ghost, armed: a.armed, war: a.war, ...(GH.active(a.gh) ? { gh: Math.ceil(GH.left(a.gh) / 60) } : {}),   // gh: the Greenhand's minutes left
@@ -609,6 +619,8 @@ export class World {
       if (this.trades.size && this.tick % 10 === 3) this.guard('trades', () => this.tradeStep());
       // 1a'''. party members see each other's health and place; invitations lapse (MP-08b)
       if ((this.parties.size || this.invites.size) && this.tick % PARTY.statusEvery === 7) this.guard('parties', () => this.partyStep());
+      // 1a'''. guild invitations and war or alliance offers lapse (MP-08c)
+      if (this.guildBooks.size && this.tick % 100 === 11) this.guard('guilds', () => this.guildStep());
       // 1a'''. taming attempts finish (MP-05-07)
       if (this.tames.size) for (const a of this.actors.values()) if (this.tames.has(a.characterId)) this.guard('tame', () => this.tameStep(a), () => { this.tames.delete(a.characterId); });
       // 1a'''. pet treatments finish, pets grow hungry (MP-05-07b)
@@ -1524,6 +1536,39 @@ export class World {
     this.sink(a, 'combat', { k: 'learned', id: r.sp.id, msg: `${r.sp.n} is written into your spellbook.` });
     return null;
   }
+  /* UOR-1c, dye tubs (src/dyebooks.js SF.DYE): a pot of dye poured into a tub is used up (journaled like a potion used, no gold),
+     a use of the tub dyes one cloth piece (worn or carried: the look is resent when a worn piece changes), and washing takes the
+     dye off. The page hears combat { k: 'dye', op, msg } and the inventory. */
+  private dyeOp(a: Actor, op: string, sid?: string, into?: string): string | null {
+    const SF = this.SF, D = SF.DYE, ch = a.ch, inPack = (s?: string) => s ? ch.pack.items.find((i: any) => i.sid === s) : null;
+    const worn = (s?: string) => s ? Object.values(ch.equip).find((i: any) => i && i.sid === s) : null;
+    let msg: string, lookChanged = false;
+    if (op === 'dyepour') {
+      const pot = inPack(sid), r = D.pour(ch.pack, inPack(into), pot); if (!r.ok) return r.reason;
+      this.moved.push({ sid: pot.sid, def: r.pot, qty: 1, from: a.characterId }); msg = `You pour ${r.hue.n.toLowerCase()} into the tub (${r.uses} uses).`;
+    } else if (op === 'dye') {
+      const it: any = inPack(sid) || worn(sid), r = D.apply(ch.pack, inPack(into), it); if (!r.ok) return r.reason;
+      lookChanged = !!worn(sid); msg = `The ${SF.ITEMS[it.id].n.toLowerCase()} takes the ${r.hue.n.toLowerCase()} dye (${r.left} use${r.left === 1 ? '' : 's'} left in the tub).`;
+    } else {
+      const it: any = inPack(sid) || worn(sid), r = D.wash(ch.pack, it); if (!r.ok) return r.reason;
+      lookChanged = !!worn(sid); msg = `You wash the dye out of the ${SF.ITEMS[it.id].n.toLowerCase()}.`;
+    }
+    this.inventoryChanged(a, true, lookChanged);
+    this.sink(a, 'combat', { k: 'dye', op, msg });
+    return null;
+  }
+  /* UOR-9b, writable books (src/dyebooks.js SF.BOOK): write a page, set the title, sign. The rules clean and cut every text (control
+     and bidirectional characters out, at most 14 lines and 400 characters a page); a signed book is locked for good. The page hears
+     combat { k: 'book', op, msg } and the inventory (the text is an item property, saved with the book). */
+  private bookOp(a: Actor, op: string, sid?: string, page?: number, text?: string): string | null {
+    const SF = this.SF, B = SF.BOOK, ch = a.ch, book = sid ? ch.pack.items.find((i: any) => i.sid === sid) : null; let msg: string;
+    if (op === 'bookwrite') { const r = B.write(ch.pack, book, page, text); if (!r.ok) return r.reason; msg = r.pages > r.page ? `Page ${r.page + 1} is written.` : 'The page is taken out.'; }
+    else if (op === 'booktitle') { const r = B.setTitle(ch.pack, book, text); if (!r.ok) return r.reason; msg = r.title ? `The book is titled "${r.title}".` : 'The title is rubbed out.'; }
+    else { const r = B.sign(ch.pack, book, a.info.name); if (!r.ok) return r.reason; msg = `You sign the book "${B.title(book)}". It can never be changed now.`; }
+    this.inventoryChanged(a, true);
+    this.sink(a, 'combat', { k: 'book', op, msg });
+    return null;
+  }
   /* UOR-1b, rune tomes (magic.js ACT.mtomeadd / mtomeout / mtomecharge; rules MG.tomeAdd / tomeTake / tomeCharge): a marked rune
      into a tome (the rune is used up), an entry out as a marked rune (a new item, within the carrying limits), Recall scrolls bound
      in as charges (used up). What is used up or made is journaled like a scroll learned (no gold); the tome is saved with its runes
@@ -1839,7 +1884,7 @@ export class World {
      be fought back lawfully. A character killed by those with no right over it may report each of them once (law { op: 'report',
      id }) while it is a ghost: each report is a murder count. A murderer with five short-term counts loses part of its skills and
      stats when it is restored. Taking from an innocent's body in its first SF.LOOT_RIGHTS seconds is a crime. Guards: part 2, MP-04-03 (watch.ts, placeWatch). */
-  lawOf(realmId: string): LAWC.Law { let L = this.laws.get(realmId); if (!L) this.laws.set(realmId, L = newRealmLaw()); return L; }
+  lawOf(realmId: string): LAWC.Law { let L = this.laws.get(realmId); if (!L) { this.laws.set(realmId, L = newRealmLaw()); const G = this.guildsOf(realmId); L.atWar = (a: string, v: string) => G.atWar(a, v); } return L; }   // MP-08c: guild wars are lawful
   private notoOf(a: Actor): Noto { return this.lawOf(a.realmId).notoriety(a.characterId, this.now); }
   /* the law row the gateway writes with the position: live while the character is in the world, else what it took out with it */
   lawRow(a: Actor): LawState { return this.actors.get(a.characterId) === a ? this.lawOf(a.realmId).actorState(a.characterId, this.now) : (a.law || { flag: 0, counts: [] }); }
@@ -2045,7 +2090,7 @@ export class World {
   /* may this character look into or take from these remains? Full loot: anyone may take from another character's body; a Greenhand
      may not while it would be a crime (shared/greenhand.js: no criminal acts), and the Greenhand loot rules for kills stand */
   private bodyRefusal(a: Actor, r: Remains): string | null {
-    if (r.owner && r.owner !== a.characterId && GH.active(a.gh) && !this.SF.lootStatus({ diedAt: r.at ?? -1e9, owner: r.owner }, a.characterId, this.now).lawful && (r.noto || 'innocent') === 'innocent' && !this.partyLoot(r.owner, a.characterId))
+    if (r.owner && r.owner !== a.characterId && GH.active(a.gh) && !this.SF.lootStatus({ diedAt: r.at ?? -1e9, owner: r.owner }, a.characterId, this.now).lawful && (r.noto || 'innocent') === 'innocent' && !this.partyLoot(r.owner, a.characterId))   // MP-08c: a guild war does not open bodies to a Greenhand, whom no enemy may touch
       return `As a Greenhand you may not loot ${r.ownerName || 'someone'}'s body yet.`;
     return this.lootRefusal(a, r);
   }
@@ -2054,6 +2099,7 @@ export class World {
     if (!r.owner || r.owner === a.characterId || (r.noto || 'innocent') !== 'innocent') return;
     if (this.SF.lootStatus({ diedAt: r.at ?? -1e9, owner: r.owner }, a.characterId, this.now).lawful) return;
     if (this.partyLoot(r.owner, a.characterId)) return;   // MP-08b: a member who lets the party loot them
+    if (this.guildsOf(a.realmId).atWar(a.characterId, r.owner)) return;   // MP-08c: an enemy's body in a guild war is fair game
     const L = this.lawOf(a.realmId), before = this.notoOf(a), last = (r as any).crimeBy && (r as any).crimeBy[a.characterId];
     if (last !== undefined && this.now - last < 10) return; ((r as any).crimeBy || ((r as any).crimeBy = {}))[a.characterId] = this.now;
     L.crime(a.characterId, this.now, 'looting');
@@ -2879,13 +2925,13 @@ export class World {
   /* item(): one item command from a character, validated by the shared rules. Returns a refusal reason or null.
      MP-02-04: a command that changed anything is one journal row, written with the character's items: what moved, and the
      gold that went between the character and the ground (a drop, a take). */
-  item(characterId: string, cmd: { op: string; item?: string; into?: string; slot?: string; qty?: number; from?: number; on?: number; x?: number; y?: number; entry?: number }): string | null {
+  item(characterId: string, cmd: { op: string; item?: string; into?: string; slot?: string; qty?: number; from?: number; on?: number; x?: number; y?: number; entry?: number; page?: number; text?: string }): string | null {
     const a = this.actors.get(characterId); if (!this.ledger || !a || !a.ch) return this.itemOp(characterId, cmd);
     const seq = this.invSeq, g0 = goldOf(this.SF, a.ch); this.moved = [];
     const why = this.itemOp(characterId, cmd);
     /* only what crosses the character's edge (a drop, a take) is journaled: equip, split and merge move nothing economic */
     const ground = cmd.op === 'drop' || cmd.op === 'take' || cmd.op === 'takeall';
-    if ((cmd.op === 'use' || cmd.op === 'learn' || cmd.op.startsWith('tome')) && this.invSeq !== seq && this.moved.length) {   // MP-05-03: what was used up leaves the economy (no gold); MP-05-06b: a scroll learned; UOR-1b: a rune into or out of a tome, scrolls bound in as charges
+    if ((cmd.op === 'use' || cmd.op === 'learn' || cmd.op.startsWith('tome') || cmd.op === 'dyepour') && this.invSeq !== seq && this.moved.length) {   // MP-05-03: what was used up leaves the economy (no gold); MP-05-06b: a scroll learned; UOR-1b: a rune into or out of a tome, scrolls bound in as charges
       this.ledger.character(characterId, { realm: a.realmId, op: 'item.' + cmd.op, moves: {}, items: this.moved, detail: cmd.on !== undefined ? { on: cmd.on } : {} });
     } else if (ground && this.invSeq !== seq) {
       const d = goldOf(this.SF, a.ch) - g0;
@@ -2896,7 +2942,7 @@ export class World {
     this.moved = [];
     return why;
   }
-  private itemOp(characterId: string, cmd: { op: string; item?: string; into?: string; slot?: string; qty?: number; from?: number; on?: number; x?: number; y?: number; entry?: number }): string | null {
+  private itemOp(characterId: string, cmd: { op: string; item?: string; into?: string; slot?: string; qty?: number; from?: number; on?: number; x?: number; y?: number; entry?: number; page?: number; text?: string }): string | null {
     const a = this.actors.get(characterId); if (!a || !a.ch) return 'Items are not available.';
     const SF = this.SF, EQ = SF.EQ, ch = a.ch, cap1 = (r: any) => { const m = String(r && r.reason || 'not possible'); return m.charAt(0).toUpperCase() + m.slice(1) + '.'; };
     if (a.ghost) return 'Ghosts cannot handle items.';
@@ -2915,6 +2961,8 @@ export class World {
       case 'dig': return this.beginDig(a, cmd.item);       // MP-05-09f: digging at a decoded map's spot
       case 'carve': return this.beginCarve(a, cmd.from);   // MP-05-04b: carving a creature's remains
       case 'learn': return this.learnScroll(a, cmd.item);  // MP-05-06b: a spell scroll into the spellbook
+      case 'dyepour': case 'dye': case 'undye': return this.dyeOp(a, cmd.op, cmd.item, cmd.into);   // UOR-1c: dye tubs
+      case 'bookwrite': case 'booktitle': case 'booksign': return this.bookOp(a, cmd.op, cmd.item, cmd.page, cmd.text);   // UOR-9b: writable books
       case 'tomeadd': case 'tomeout': case 'tomecharge': return this.tomeOp(a, cmd.op, cmd.item, cmd.into, cmd.entry);   // UOR-1b: rune tomes
       case 'armslore': case 'taste': return this.itemLore(a, cmd.op, cmd.item);   // MP-05-08d: Arms Lore, Taste Identification
       case 'appraise': return this.appraiseStart(a, cmd.item);   // MP-05-08d: Item Identification
@@ -5281,12 +5329,12 @@ export class World {
     if (!why && this.invSeq !== seq) {
       const d = goldOf(SF, a.ch) - g0, dp = SF.count(a.ch.pack, 'gold') - p0;
       const category: Category | null = cmd.op === 'buy' ? 'shop_buy' : cmd.op === 'sell' ? 'shop_sell' : cmd.op === 'train' ? 'training' : cmd.op === 'quest' ? 'quest'
-        : cmd.op === 'note' ? 'note_write' : cmd.op === 'cash' ? 'note_cash' : cmd.op === 'stable' || cmd.op === 'claim' || cmd.op === 'beast' ? 'stable' : null;   // UOR-5b: a pack animal's price too   // UOR-5a: a stable fee is a sink   // MP-05-10: a quest's purse is a source; UOR-1a: writing a bank note takes its gold out of the supply, cashing puts it back
+        : cmd.op === 'note' ? 'note_write' : cmd.op === 'cash' ? 'note_cash' : cmd.op === 'charter' ? 'guild_found' : cmd.op === 'stable' || cmd.op === 'claim' || cmd.op === 'beast' ? 'stable' : null;   // UOR-5a/5b: stable fees and pack animals are a sink   // MP-08c: founding a guild is a sink; MP-05-10: a quest's purse is a source; UOR-1a: writing a bank note takes its gold out of the supply, cashing puts it back
       const items: ItemMove[] = cmd.op === 'buy' ? [{ def: String(cmd.itemDef), qty: cmd.qty ?? 1, to: characterId }]
         : cmd.op === 'sell' && soldDef ? [{ sid: cmd.item, def: soldDef, qty: cmd.qty ?? 1, from: characterId }] : cmd.op === 'deposit' || cmd.op === 'withdraw' ? this.bankMove(a.ch, cmd) : cmd.op === 'quest' ? this.questMoves
         : cmd.op === 'note' ? [{ def: 'bank_note', qty: 1, to: characterId }] : cmd.op === 'cash' && cashed ? [{ sid: cmd.item, def: 'bank_note', qty: 1, from: characterId }] : [];
       this.ledger.character(characterId, { realm: a.realmId, op: 'counter.' + cmd.op, category: category && d ? category : null, gold: category ? d : 0, moves: { [characterId]: d }, items,
-        detail: Object.assign({ keeper: k ? k.post.key : null }, dp !== d ? { pack: dp, bank: d - dp } : {}, cmd.op === 'train' && cmd.skill ? { skill: cmd.skill } : {}, cmd.op === 'quest' ? { quest: cmd.quest, act: cmd.act } : {}, cmd.op === 'depositworn' && cmd.slot ? { slot: cmd.slot } : {}, cmd.op === 'note' || cmd.op === 'cash' ? { note: cmd.op === 'note' ? -d : noteVal } : {}, (cmd.op === 'stable' || cmd.op === 'claim' || cmd.op === 'beast') && this.stableNote ? this.stableNote : {}) });
+        detail: Object.assign({ keeper: k ? k.post.key : null }, cmd.op === 'charter' ? { guild: this.lastCharter } : {}, dp !== d ? { pack: dp, bank: d - dp } : {}, cmd.op === 'train' && cmd.skill ? { skill: cmd.skill } : {}, cmd.op === 'quest' ? { quest: cmd.quest, act: cmd.act } : {}, cmd.op === 'depositworn' && cmd.slot ? { slot: cmd.slot } : {}, cmd.op === 'note' || cmd.op === 'cash' ? { note: cmd.op === 'note' ? -d : noteVal } : {}, (cmd.op === 'stable' || cmd.op === 'claim' || cmd.op === 'beast') && this.stableNote ? this.stableNote : {}) });
     }
     return why;
   }
@@ -5303,6 +5351,7 @@ export class World {
     if (Math.hypot(k.s.x - a.s.x, k.s.y - a.s.y) > this.eco.reach + .5) return 'You are no longer at the counter.';
     const SF = this.SF, ch = a.ch, post = k.post;
     if (cmd.op === 'quest') return this.questCounter(a, k, cmd);   // MP-05-10
+    if (cmd.op === 'charter') return this.guildCharter(a, k, cmd);   // MP-08c: founding a guild at a bank
     if ((post.kind === 'shop' || post.kind === 'trainer') && this.notoOf(a) === 'murderer') return LAWC.LINES.vendor;   // the PvP law: shopkeepers and trainers will not deal with a murderer (src/law.js lawRefuses); the bank still serves
     if (cmd.op === 'stable' || cmd.op === 'claim' || cmd.op === 'beast') return this.stableCounter(a, k, cmd);   // UOR-5a
     const bankOnly = ['deposit', 'depositgold', 'depositworn', 'withdraw', 'note', 'cash'], shopOnly = ['buy', 'sell'];
@@ -5600,6 +5649,175 @@ export class World {
     for (const [to, inv] of this.invites) if (inv.until < this.now) this.invites.delete(to);
     for (const pt of this.parties.values()) this.partyStatus(pt);
   }
+  /* ---------- MP-08c, guilds and guild wars (server/src/world/guilds.ts; docs/server/GUILDS.md) ---------- */
+  guildsOf(realmId: string): Guilds { let G = this.guildBooks.get(realmId); if (!G) this.guildBooks.set(realmId, G = new Guilds()); return G; }
+  /* what a player's public face carries: g (its guild) and ga (the abbreviation, unless the member hides it); nothing while it
+     wears a borrowed name (Veiled Identity hides the guild as the classic incognito did) */
+  private guildTag(a: Actor): { g?: number; ga?: string } {
+    if (!a.characterId || (a.mg && ((a.mg as Guise).disguise || (a.mg as Guise).form))) return {};
+    const G = this.guildBooks.get(a.realmId), g = G && G.of(a.characterId); if (!g) return {};
+    const m = G!.member(g, a.characterId); return m && m.show ? { g: g.id, ga: g.abbr } : { g: g.id };
+  }
+  /* the gateway: does this character's next write carry its realm's guild row (a founding not yet in the database)? */
+  guildDue(characterId: string): boolean { for (const G of this.guildBooks.values()) if (G.pendingFor(characterId)) return true; return false; }
+  /* that write committed: the guild is real; its members are told */
+  guildSaved(characterId: string) {
+    for (const [realmId, G] of this.guildBooks) for (const g of G.settled(characterId)) this.guildTell(realmId, g);
+  }
+  private guildOnline = (id: string) => this.actors.has(id);
+  /* the character's own page: its guild (or none) */
+  sendGuild(characterId: string, msg?: string) {
+    const a = this.actors.get(characterId); if (!a || a.kind !== 'player') return;
+    const G = this.guildsOf(a.realmId), g = G.of(characterId);
+    this.sink(a, 'combat', Object.assign({ k: 'guild', g: g ? G.view(g, characterId, this.guildOnline) : null }, msg ? { msg } : {}));
+  }
+  /* every member in the world hears the guild as it is now; skip: one who is told separately */
+  private guildTell(realmId: string, g: Guild, msg?: string, skip?: string) {
+    const G = this.guildsOf(realmId);
+    for (const m of g.members) { if (m.id === skip) continue; const o = this.actors.get(m.id); if (o && o.realmId === realmId) this.sink(o, 'combat', Object.assign({ k: 'guild', g: G.view(g, m.id, this.guildOnline) }, msg ? { msg } : {})); }
+  }
+  /* someone's guild changed: everyone in view redraws its name (and the law's colours) */
+  private guildRetag(characterId: string) { const a = this.actors.get(characterId); if (a && a.kind === 'player') this.event(a.realmId, a.s.x, a.s.y, Object.assign({ k: 'gtag', t: a.nid }, this.guildTag(a))); }
+  private lastCharter: { id: number; name: string; abbr: string } | null = null;
+  /* counter { op: 'charter', name, abbr } at a bank: pay GUILD.foundCost (the bank's gold first, then the pack's) and found the guild.
+     The gold and the guild row go to the database in one transaction (the gateway's write carries 'guilds' while guildDue). */
+  private guildCharter(a: Actor, k: Keeper, cmd: CounterCmd): string | null {
+    if (k.post.kind !== 'bank') return 'Guild charters are registered at a bank.';
+    if (!this.guildsLive) return 'The guild registry is closed on this server.';
+    if (this.charterBlocked(a.characterId)) return 'Finish saving your last trade first, then try again.';
+    const G = this.guildsOf(a.realmId), r = G.foundRefusal(a.characterId, cmd.name, cmd.abbr); if ('why' in r) return r.why;
+    const SF = this.SF, ch = a.ch, cost = GUILD.foundCost, bank = ch.bank ? SF.count(ch.bank, 'gold') : 0, pack = SF.count(ch.pack, 'gold');
+    if (bank + pack < cost) return `A guild charter costs ${cost} gold, from your bank or your pack.`;
+    const fromBank = Math.min(bank, cost), fromPack = cost - fromBank;
+    if ((fromBank && !SF.removeQty(ch.bank, 'gold', fromBank)) || (fromPack && !SF.removeQty(ch.pack, 'gold', fromPack))) throw new Error('charter: counted gold could not be taken');   // put back by World.command
+    const g = G.found({ id: a.characterId, name: a.info.name }, r.name, r.abbr, Date.now()); this.guildMade = { realmId: a.realmId, g };
+    try {
+      this.lastCharter = { id: g.id, name: g.name, abbr: g.abbr };
+      this.inventoryChanged(a, true);
+      this.sink(a, 'counter', Object.assign(this.counterView(a, k), { say: GUILD_LINES.founded(g.name, g.abbr) }));
+      this.sendGuild(a.characterId, GUILD_LINES.founded(g.name, g.abbr)); this.guildRetag(a.characterId);
+      this.onTrade({ characterId: a.characterId, op: 'charter', keeper: k.post.key, itemDef: 'guild:' + g.abbr, gold: -cost });
+      this.stats.guildsFounded++;
+    } catch (e) { G.unfound(g); this.guildMade = null; throw e; }   // the gold comes back with the snapshot; the guild must not stay
+    return null;
+  }
+  guild(characterId: string, p: GuildCmd): string | null {
+    const a = this.actors.get(characterId); if (!a || a.kind !== 'player' || !a.ch) return 'Guilds are not available.';
+    const G = this.guildsOf(a.realmId), mine = G.of(characterId), now = Date.now(), name = a.info.name;
+    const master = () => !mine ? 'You are not in a guild.' : G.member(mine, characterId)!.rank !== 'master' ? 'Only the guildmaster can do that.' : null;
+    switch (p.op) {
+      case 'view': this.sendGuild(characterId); return null;
+      case 'dir': { const cd = this.guildCds.get('dir|' + characterId) ?? -1e9; if (this.now < cd) return 'Wait a moment.'; this.guildCds.set('dir|' + characterId, this.now + 1); this.sink(a, 'combat', { k: 'gdir', list: G.directory() }); return null; }
+      case 'invite': {
+        const b = p.nid !== undefined ? this.byNid.get(p.nid) : undefined;
+        if (!b || b.kind !== 'player' || b === a || b.realmId !== a.realmId || !a.known.has(b) || !b.ch) return 'Choose another player to invite.';
+        const why = G.inviteRefusal(mine, characterId, b.characterId); if (why) return why;
+        if (!b.viewing) return `${this.tradeName(b)} cannot answer right now.`;
+        const cd = this.guildCds.get(characterId) ?? -1e9; if (this.now < cd) return 'Wait a moment before you invite again.';
+        this.guildCds.set(characterId, this.now + GUILD.inviteCd);
+        this.sink(a, 'combat', { k: 'guild', g: G.view(mine!, characterId, this.guildOnline), msg: GUILD_LINES.invited(this.tradeName(b)) });
+        const held = G.invites.get(b.characterId); if (held && held.until >= this.now && held.from !== characterId) return `${this.tradeName(b)} is considering another invitation.`;   // never replaced while it stands
+        if (ignoresOf(b.ignores, characterId)) return null;   // ignored: the invitation goes nowhere, and nobody is told (MP-08a)
+        G.invites.set(b.characterId, { guild: mine!.id, from: characterId, fromName: this.tradeName(a), to: b.characterId, until: this.now + GUILD.inviteFor });
+        this.sink(b, 'combat', { k: 'ginvite', from: a.nid, name: this.tradeName(a), guild: mine!.name, abbr: mine!.abbr, until: GUILD.inviteFor, msg: GUILD_LINES.invitedYou(this.tradeName(a), mine!.name) });
+        return null;
+      }
+      case 'accept': case 'decline': {
+        const inv = G.invites.get(characterId); G.invites.delete(characterId);
+        if (!inv || inv.until < this.now) return 'Nobody is inviting you to a guild.';
+        const g = G.byId.get(inv.guild), from = this.actors.get(inv.from);
+        if (p.op === 'decline') { if (from && g) this.sink(from, 'combat', { k: 'guild', g: G.view(g, inv.from, this.guildOnline), msg: GUILD_LINES.declined(this.tradeName(a)) }); return null; }   // the name the inviter saw
+        if (!g) return 'That guild is no more.';
+        const inviter = G.member(g, inv.from); if (!inviter || inviter.rank === 'member') return 'That invitation is no longer good.';   // the inviter left the guild or lost the right to invite
+        const why = G.join(g, { id: characterId, name }, now); if (why) return why;
+        this.stats.guildJoins++;
+        this.guildTell(a.realmId, g, GUILD_LINES.joined(name), characterId);
+        this.sendGuild(characterId, GUILD_LINES.youJoined(g.name)); this.guildRetag(characterId);
+        return null;
+      }
+      case 'resign': {
+        if (!mine) return 'You are not in a guild.';
+        if (mine.pending === characterId) return 'Your charter is still being sealed. Try again in a moment.';
+        return this.guildDrop(a.realmId, mine, characterId, 'resigned');
+      }
+      case 'remove': {
+        if (!mine) return 'You are not in a guild.';
+        const why = G.removeRefusal(mine, characterId, p.id!); if (why) return why;
+        if (mine.pending === p.id) return 'The founder cannot be removed before the charter is sealed.';
+        return this.guildDrop(a.realmId, mine, p.id!, 'removed');
+      }
+      case 'rank': {
+        if (!mine || !isRank(p.rank)) return 'You are not in a guild.';
+        const t = G.member(mine, p.id!); const why = G.setRank(mine, characterId, p.id!, p.rank); if (why) return why;
+        this.guildTell(a.realmId, mine, p.rank === 'master' ? GUILD_LINES.master(t!.name) : GUILD_LINES.rank(t!.name, p.rank));
+        return null;
+      }
+      case 'title': {
+        if (!mine) return 'You are not in a guild.';
+        const t = G.member(mine, p.id!), title = cleanTitle(p.title); const why = G.setTitle(mine, characterId, p.id!, title); if (why) return why;
+        this.guildTell(a.realmId, mine, GUILD_LINES.title(t!.name, title)); return null;
+      }
+      case 'charter': { const no = master(); if (no) return no; mine!.charter = cleanCharter(p.text); this.guildTell(a.realmId, mine!, GUILD_LINES.charter); return null; }
+      case 'show': {
+        if (!mine) return 'You are not in a guild.';
+        G.member(mine, characterId)!.show = !!p.on; this.sendGuild(characterId, p.on ? GUILD_LINES.showOn : GUILD_LINES.showOff); this.guildRetag(characterId); return null;
+      }
+      case 'declare': case 'answer': case 'withdraw': case 'end': {
+        const no = master(); if (no) return no;
+        const dcd = this.guildCds.get('dip|' + characterId) ?? -1e9; if (this.now < dcd) return 'Wait a moment before you send another word to a guild.';
+        this.guildCds.set('dip|' + characterId, this.now + GUILD.dipCd);
+        const other = G.byId.get(p.g!), k = p.k as RelKind;
+        if (p.op === 'declare') {
+          const r = G.offer(mine!, other, k, now); if ('why' in r) return r.why;
+          if (r.done === 'accepted') this.guildRelated(a.realmId, mine!, other!, k);
+          else { this.guildTell(a.realmId, mine!, k === 'war' ? GUILD_LINES.warOffer(other!.name) : GUILD_LINES.allyOffer(other!.name)); this.guildTell(a.realmId, other!, k === 'war' ? GUILD_LINES.warOffered(mine!.name) : GUILD_LINES.allyOffered(mine!.name)); }
+          return null;
+        }
+        if (p.op === 'answer') {
+          const why = G.answer(mine!, other, k, !!p.yes); if (why) return why;
+          if (p.yes) this.guildRelated(a.realmId, mine!, other!, k);
+          else { this.guildTell(a.realmId, other!, GUILD_LINES.refusedOffer(mine!.name, k)); this.guildTell(a.realmId, mine!); }
+          return null;
+        }
+        if (p.op === 'withdraw') { const why = G.withdraw(mine!, other, k); if (why) return why; this.guildTell(a.realmId, mine!, GUILD_LINES.withdrawn(other!.name, k)); this.guildTell(a.realmId, other!); return null; }
+        const why = G.end(mine!, other, k, now); if (why) return why;
+        if (k === 'war') this.stats.guildWarsEnded++;
+        this.guildTell(a.realmId, mine!, k === 'war' ? GUILD_LINES.peace(other!.name) : GUILD_LINES.allyEnd(other!.name));
+        this.guildTell(a.realmId, other!, k === 'war' ? GUILD_LINES.peace(mine!.name) : GUILD_LINES.allyEnd(mine!.name));
+        return null;
+      }
+    }
+    return 'Unknown guild command.';
+  }
+  /* two guilds now stand at war or allied: both are told (their pages recolour the names they see from the view) */
+  private guildRelated(realmId: string, a: Guild, b: Guild, k: RelKind) {
+    if (k === 'war') this.stats.guildWars++;
+    this.guildTell(realmId, a, k === 'war' ? GUILD_LINES.atWar(b.name) : GUILD_LINES.allied(b.name));
+    this.guildTell(realmId, b, k === 'war' ? GUILD_LINES.atWar(a.name) : GUILD_LINES.allied(a.name));
+  }
+  /* a member leaves: told, the guild told (a new master named), the name redrawn; the last one out ends the guild */
+  private guildDrop(realmId: string, g: Guild, id: string, how: 'resigned' | 'removed'): null {
+    const G = this.guildsOf(realmId), m = G.member(g, id)!, rels = G.relationsOf(g.id), r = G.leave(g, id);
+    const o = this.actors.get(id);
+    if (o) this.sink(o, 'combat', { k: 'guild', g: null, msg: how === 'removed' ? GUILD_LINES.youRemoved(g.name) : GUILD_LINES.youResigned(g.name) });
+    this.guildRetag(id);
+    if (r.ended) { this.stats.guildsEnded++; for (const x of rels) { const og = G.byId.get(x.id); if (og) this.guildTell(realmId, og, GUILD_LINES.ended(g.name)); } return null; }
+    this.guildTell(realmId, g, (how === 'removed' ? GUILD_LINES.removed(m.name) : GUILD_LINES.resigned(m.name)) + (r.newMaster ? ' ' + GUILD_LINES.master(r.newMaster.name) : ''));
+    return null;
+  }
+  /* the character left the world: invitations from or to it lapse; members still in the world see it as away */
+  private guildGone(a: Actor) {
+    const G = this.guildBooks.get(a.realmId); if (!G) return;
+    G.invites.delete(a.characterId); this.guildCds.delete(a.characterId); this.guildCds.delete('dir|' + a.characterId); this.guildCds.delete('dip|' + a.characterId);
+    for (const [to, inv] of G.invites) if (inv.from === a.characterId) G.invites.delete(to);
+  }
+  private guildStep() {
+    const now = Date.now();
+    for (const [realmId, G] of this.guildBooks) {
+      for (const [to, inv] of G.invites) if (inv.until < this.now) G.invites.delete(to);
+      for (const o of G.lapse(now)) { const x = G.byId.get(o.from), y = G.byId.get(o.to); if (x) this.guildTell(realmId, x); if (y) this.guildTell(realmId, y); }
+    }
+  }
   private tradeName(a: Actor) { return shownName(a.mg as Guise, a.info.name); }
   private tradeOpen(a: Actor, nid?: number): string | null {
     if (a.ghost) return 'Ghosts cannot trade.';
@@ -5723,9 +5941,11 @@ export class World {
     let snap: CommandSnapshot | null = null;
     try { if (changes && a && a.ch) snap = this.snapshotFor(a); }   // changes false: a look (counter 'open'), nothing to put back
     catch (e) { this.fault('command snapshot', e); return COMMAND_UNDONE; }   // nothing ran yet: nothing changed
+    this.guildMade = null;
     try { return run(); }
     catch (e) {
       this.fault('command', e); this.stats.commandsUndone++;
+      if (this.guildMade) { const m = this.guildMade as { realmId: string; g: Guild }; this.guildsOf(m.realmId).unfound(m.g); this.guildMade = null; }   // MP-08c: a founding put back with its gold
       if (snap) { try { this.restoreFrom(snap); } catch (e2) { this.fault('command undo', e2); this.stats.undoFailed++; throw new UndoFailed(characterId, e2); } }
       return COMMAND_UNDONE;
     }
