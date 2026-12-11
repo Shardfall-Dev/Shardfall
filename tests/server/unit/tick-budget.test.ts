@@ -19,9 +19,9 @@ const ROOT = path.join(__dirname, '..', '..', '..');
 const T = loadTerrain(ROOT); const SIM = adapter.loadSim(); const R = adapter.load(); const SF = R.SF; const CR = SF.CREATION;
 const BOTS = 200, PILES = 600, WARM = 40, TICKS = 120, SCALE = +(process.env.TICK_BUDGET_SCALE || 1);
 /* per tick, averaged over the measured ticks, in yardsticks (below): the whole step, the interest scan, and every other system.
-   Measured at v0.242: step 0.95, interest 0.77, the next system (creatures, movement) 0.06; before the cell snapshots the step was
-   1.6 and the interest scan 1.4, so either would fail here. */
-const BUDGET = { step: 1.35, interest: 1.1, other: 0.25 };
+   Measured at v0.242: step 0.95, interest 0.77, the next system (creatures, movement) 0.06 alone, and up to 1.09 / 0.90 with the other
+   unit suites running beside it; before the cell snapshots the step was 1.6 and the interest scan 1.4, so either would fail here. */
+const BUDGET = { step: 1.45, interest: 1.2, other: 0.25 };
 
 test('tick budget: the 200-player crowd steps within its budget, system by system', () => {
   const v = R.validateCreation({ name: 'Tess', look: CR.defaultLook('male'), str: 45, dex: 25, int: 10, skills: [['swordsmanship', 50], ['tactics', 30], ['healing', 20]], town: 'quay' });

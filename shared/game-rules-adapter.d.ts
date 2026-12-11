@@ -52,6 +52,14 @@ export interface SimApi {
   advSpell(s: unknown, spells: string[], info: (id: string) => any): { id: string; self: boolean } | null;
   advShopping(style: string, have: Record<string, number>, gold: number, prices: Record<string, number>, reagents: string[], cfg?: unknown): { buys: { id: string; qty: number; cost: number }[]; left: number };   // MP-04-04e
   npcdPurse(prof: string | undefined, own: number | undefined, rnd: number, cfg?: unknown): number;
+  /* MP-04-04e part 3: the Ashfen outlaws and dungeon expeditions (src/world.js), used by adventurers.ts and expeditions.ts */
+  CRIM_CFG: { preyRatio: number; preyOnPlayer: boolean; crimeGap: number; bodySight: number; guardWary: number; sight: number };
+  crimPrey<C extends { id: unknown; dist: number; ratio: number; guarded: boolean; hpF?: number }>(cands: C[], cfg?: unknown): C | null;
+  crimBody<C extends { key: unknown; dist: number; lawful: boolean; items: number; guarded: boolean }>(cands: C[], cfg?: unknown): C | null;
+  EXP_CFG: { every: number; rest: number; kills: number; levelKills: number; time: number; levelTime: number; retreatAt: number; supplies: { bandage: number; reagent: number; arrow: number };
+    extra: { bandage: number; draught: number; arrow: number; reagent: number }; power: number[]; follow: number; haul: number; chance: number; overrun: number };
+  expReady(s: unknown, cfg?: unknown): { ok: boolean; why?: string; deep?: number };
+  expNext(s: unknown, cfg?: unknown): { act: 'retreat' | 'deeper' | 'stay'; why: string };
   /* Server Living World: stable actor ids and the offline save's creature rows (src/world.js) */
   newIds(saved?: { next: number }): SimIds;
   packCreatures(list: SimCreatureRow[]): unknown[][];

@@ -1,4 +1,4 @@
-# The wandering adventurers online (MP-04-04d)
+# The wandering adventurers online (MP-04-04d, MP-04-04e)
 
 Living World step 6, part 4. The offline game's simulated players (`src/adventurers.js`, the pure rules in `src/world.js`:
 `SIM.ADV_CFG`, `ADV_STYLES`, `ADV_ROSTER`, `advChoose`, `advTarget`, `advSpell`) live in every realm on the server
@@ -136,8 +136,50 @@ The offline adventurer's own body, ghost and travels (`src/adventurers.js` `advL
 The client (`src/online.js owAdvGhost`) draws a ghost adventurer translucent and bare; when it rises it is shown with its kit again
 (the exact pieces it has are not sent).
 
+## Outlaws and expeditions (MP-04-04e, part 3)
+
+**The Ashfen outlaws.** The two NPC criminals of the offline game (`SIM.CRIM_ROSTER`, `src/npcdeath.js`) live at the outlaw camp on
+the adventurer controller: Vesk, a cutthroat (`crim: 'murderer'`), and Mott, a cutpurse (`crim: 'thief'`). `townsfolk.json`
+`adventurers` now holds eight; the two have `crim`, town `camp`, a home at the camp and up to four grounds found by the same rule.
+- **Prey** (`crimPreyFor`, `SIM.crimPrey`): out of town, at 70 % health or more and at most once every `CRIM_CFG.crimeGap` (240 s),
+  Vesk picks the weakest, nearest person in sight he expects to beat (their strength over his below `preyRatio`, a character's
+  health × 9 against an NPC's × 8), never on protected ground, never where a guard would see (a watch guard within `guardWary` with
+  line of sight, or a town's jurisdiction). Prey online: characters, Tobin and the lawful adventurers. **A Greenhand is nobody's
+  prey**; Hale, a guard, never is. Townsfolk have no fighting body online, so unlike offline they are not prey.
+- **Bodies** (`crimBodyFor`, `SIM.crimBody`): both rob the nearest person's body in `bodySight` with something they want, one they
+  have not robbed before, never under a guard's eyes, as readily where they have no right as where they have. They take it off the
+  ground as an adventurer's loot (journal `scavenge`).
+- **The law** (`shared/law.js` on the realm's law, the outlaw's id as its actor, as a character's): striking an innocent marks him
+  grey (`aggress`); robbing an innocent's body inside its loot rights is a crime (`lawLooted`; the owner, a character, is told
+  "… is looting your body!"); killing an innocent counts a murder for him at once (`murder`; nobody need report an NPC), five
+  make him red. The victim is told "Vesk is attacking you!" and may fight back lawfully; anyone may fight a grey or red outlaw.
+  Guards who see the crime go for him, and the watch takes grey and red outlaws in its towns as it takes characters (offenders,
+  the guard's glaive through the one blow resolver). A grey or red outlaw's body is anyone's. Those in view are told when he turns
+  grey, red or blue (`combat { k: 'noto' }`); `folk` carries `noto` ('c' or 'm'); the client colours his name (`src/law.js notoOf`).
+- They always fight back, never move town, never go on an expedition; dead, the ghost walks to the nearest healer as any adventurer.
+- **Saved** in the adventurers row (the realm's law is not saved for NPCs): his flag and murder counts (`actorState`), his next
+  chance at prey and the bodies he robbed.
+
+**Dungeon expeditions** (`src/expeditions.js`, `SIM.EXP_CFG`, `expReady`, `expNext`; `server/src/world/expeditions.ts`).
+- `tools/export-world.py` writes `townsfolk.json` `expeditions` (`src/online.js onExpeditionsSource`): the dungeons the offline game
+  registers (the Sunken Bell, three levels): each level's box, power, entry and stairs, the mouth, and the way to it from each
+  adventurers' town, searched once and checked walkable with every door shut. **Moonglen is an island**: no way on foot, so its two
+  send none online (offline the travel graph takes boats).
+- Now and then (`every`, `chance`) two lawful adventurers resting in the same town, fit and strong enough (`expReady`), set out:
+  the stronger leads; they buy `EXP_CFG.extra` supplies first, walk the way to the mouth (the leader waits up to 25 s for a partner
+  18 m behind; the partner follows the leader there, inside and back), go down, and the leader goes from creature to creature of its
+  level (`expPrey`: alive, not a boss, within the weaker one's power + 5, never within 50 m of a character), deeper while both are
+  well (`expNext`, as deep as the weaker can take). Inside, a walk is a search over the level's box, so it keeps to the floor.
+- They come home on `expNext`'s retreat (hurt with no draught, supplies low, a full haul, enough kills, the time up, a flight, one
+  of them dead), up the stairs and back along the way; at home the expedition ends and the dungeon rests `EXP_CFG.rest`. A party that
+  takes too long or stops moving breaks up and each finds its own way home. A fallen one's ghost climbs out first; its partner
+  turns for home.
+- Its own dice (`expeditions:<realm>`). The dungeons' rest and counters are saved with the adventurers; a party in progress is not
+  (offline neither): after a restart its members walk home from where they stood.
+
 ## Not yet (MP-04-04e, later parts)
 
-The outlaws of the Ashfen camp (Vesk and Mott), dungeon expeditions, the healer tending hurt townsfolk, boats to Moonglen.
+The healer tending hurt townsfolk, boats to Moonglen (and Moonglen's expeditions), townsfolk as an outlaw's prey.
 
-Tests: `tests/server/unit/adventurers.test.ts`, `tests/server/unit/adventurer-trade.test.ts`, `tests/server/unit/adventurer-life.test.ts`.
+Tests: `tests/server/unit/adventurers.test.ts`, `tests/server/unit/adventurer-trade.test.ts`, `tests/server/unit/adventurer-life.test.ts`,
+`tests/server/unit/adventurer-outlaws.test.ts`.
