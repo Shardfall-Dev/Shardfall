@@ -124,8 +124,8 @@ vendors and overwriting their goods and gold. Each vendor becomes a keeper again
 ## Open
 
 - House fall and demolition (MP-08h-05/-06) must make their vendors quit and hand goods back (bank) in the same transaction.
-- A deleted owner's vendor quits and stays with its goods and gold (fails closed; see the design doc). Blocking deletion of a
-  character that hires a vendor, or handing its goods to the bank, comes with housing step 3's deletion block.
+- Deleting a character that has a hired vendor, or an account with one, is refused (409 `hires_vendor`, beside housing's
+  `owns_house`): dismiss it first. A vendor left without its house still quits and fails closed.
 - One row per vendor (a `game.vendors` table or a key each) before a realm needs more than about a hundred full stalls.
 - A write whose commit outcome is unknown leaves the vendor's base as it was; the ground row has the same exposure (MP-02-06
   lost-COMMIT follow-up).

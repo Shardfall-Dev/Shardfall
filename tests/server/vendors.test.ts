@@ -60,8 +60,8 @@ async function oneplace(db: pg.Pool, sid: string, why: string) {
 test('a vendor placed, stocked and bought from: each one transaction with the vendors row; the wage journalled; a crash and restart keep it; the audit balances', async () => {
   const a = await boot(); const land = landSpot();
   const o = await player(a, { x: land.x + 2.5, y: land.y + 2.5 }), b = await player(a, { x: land.x + 1.5, y: land.y + 4.5 });
-  /* the owner's cottage, as housing step 2 writes it */
-  await a.db.query(`insert into game.houses (id, realm_id, account_id, owner_id, plan, x, y, side, name, lists, upkeep) values ($1, $2, $3, $4, 'cottage_timber', $5, $6, 'S', 'Shop', '{}'::jsonb, $7::jsonb)`,
+  /* the owner's cottage, as housing writes it, its doors open to all (a shop) */
+  await a.db.query(`insert into game.houses (id, realm_id, account_id, owner_id, plan, x, y, side, name, lists, upkeep, flags) values ($1, $2, $3, $4, 'cottage_timber', $5, $6, 'S', 'Shop', '{}'::jsonb, $7::jsonb, '{"open": true}'::jsonb)`,
     [crypto.randomUUID(), REALM, o.acc, o.ch.id, land.x, land.y, JSON.stringify(H.fresh('cottage_timber', Math.floor(Date.now() / 1000)))]);
   await a.app.world.loadHouses(REALM);
   const wo = await join(a, o.c, o.ch.id), wb = await join(a, b.c, b.ch.id);
@@ -81,6 +81,8 @@ test('a vendor placed, stocked and bought from: each one transaction with the ve
   assert.equal(await vcmd(wo, { op: 'stock', at: v.keeper.nid, item: dagger.sid, price: 40, desc: 'keen' }), 'saved');
   assert.equal(await units(a.db, o.ch.id, 'dagger') >= 0, true); await oneplace(a.db, dagger.sid, 'stocked');
   assert.equal((await vendorRows(a.db))[0].it[0].s, dagger.sid);
+  /* a visitor joining inside a house that is not theirs is set down outside its door (housing step 3); they walk back in through the open door */
+  lb.s.x = land.x + 1.5; lb.s.y = land.y + 4.5;
   // buy (a stale price first)
   assert.match(await vcmd(wb, { op: 'buy', at: v.keeper.nid, item: dagger.sid, price: 39 }), /price has changed/);
   assert.equal(await vcmd(wb, { op: 'buy', at: v.keeper.nid, item: dagger.sid, price: 40 }), 'saved');
@@ -107,6 +109,9 @@ test('a vendor placed, stocked and bought from: each one transaction with the ve
   const wo2 = await join(c, o.c, o.ch.id); const g0 = await units(c.db, o.ch.id, 'gold');
   assert.equal(await vcmd(wo2, { op: 'collect', at: v2.keeper.nid }), 'saved');
   assert.equal(await units(c.db, o.ch.id, 'gold'), g0 + 20); assert.equal((await vendorRows(c.db))[0].g, 0);
+  // a character with a hired vendor cannot be deleted, even with no house left (the house row is taken away here only to reach that check)
+  await c.db.query('delete from game.houses where owner_id = $1', [o.ch.id]);
+  const del = await o.c.post(`/api/characters/${o.ch.id}/delete`, { confirmName: o.ch.name }); assert.equal(del.status, 409, del.text); assert.equal(del.json.error?.code ?? del.json.code, 'hires_vendor');
   // dismissal: the vendor leaves the row in the same transaction
   assert.equal(await vcmd(wo2, { op: 'dismiss', at: v2.keeper.nid }), 'saved');
   assert.deepEqual(await vendorRows(c.db), []);

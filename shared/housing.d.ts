@@ -61,9 +61,20 @@ export declare const SURVEY_ROD: string, SURVEY_PRICE: number, WALL: number, NAM
 export interface Door { x: number; y: number; axis: 'x' | 'z'; side: Side }
 export declare function doorOf(plan: string | Plan, x: number, y: number, side: Side | string): Door | null;
 export declare function outside(door: Door): { x: number; y: number };
-export declare function walls(plan: string | Plan, x: number, y: number, side: Side | string): Rect[];
-export declare function view(h: { id: string; plan: string; x: number; y: number; side: string; name: string; ownerName: string; up?: Upkeep }, now: number): { id: string; plan: string; x: number; y: number; side: string; name: string; owner: string; cond: string };
+export declare function walls(plan: string | Plan, x: number, y: number, side: Side | string, shut?: boolean): Rect[];
+export declare function view(h: { id: string; plan: string; x: number; y: number; side: string; name: string; ownerName: string; up?: Upkeep; doorOpen?: boolean }, now: number): { id: string; plan: string; x: number; y: number; side: string; name: string; owner: string; cond: string; door: number };
 export declare function cleanName(s: unknown, fallback?: string): string;
+/* MP-08h-03 */
+export declare const DOOR_REACH: number, DOOR_OPEN_S: number, KEY_LBL_MAX: number, LIST_NAME_MAX: number;
+export declare function doorLeaf(door: Door): Rect;
+export declare function doorMid(door: Door): [number, number];
+export declare function nearDoor(door: Door, px: number, py: number, r?: number): boolean;
+export declare function inDoorway(door: Door, px: number, py: number, r?: number): boolean;
+export declare function lockOf(house: { flags?: { open?: boolean; keyId?: string } }): { locked: boolean; keyId?: string; nopick: true };
+export declare function doorRefusal(o: { role: Role; inside?: boolean; open?: boolean; hasKey?: boolean } | null): string | null;
+export declare function ejectRefusal(house: HouseLists, by: Who, target: Who): string | null;
+export declare function unlistRefusal(house: HouseLists, list: string, by: Who, targetId: string): string | null;
+export declare function listName(s: unknown): string;
 /* UOR-4a: player vendors */
 export declare const VENDOR: { CONTRACT: string; PRICE: number; WAGE_BASE: number; WAGE_PER: number; DAY: number; GOODS: number; PRICE_MAX: number; DESC_MAX: number; NAME_MAX: number;
   REACH: number; PLACE_REACH: number; WALL_GAP: number; SPACING: number; PER_PLAN: Record<string, number>; NAMES: string[]; TITLE: string; RESERVED: RegExp };

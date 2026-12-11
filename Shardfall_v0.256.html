@@ -5,7 +5,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="screen-orientation" content="landscape">
-<title>Shardfall v0.255</title>
+<title>Shardfall v0.256</title>
 
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@400;600;700&family=Alegreya+Sans:wght@400;500;700&family=Cinzel:wght@600;700&display=swap" rel="stylesheet">
@@ -223,6 +223,8 @@ body.online #panel{top:calc(50% + 26px);max-height:min(88vh,calc(100vh - 76px))}
 #hsbar .hsh,#hsbar .hsb{display:flex;align-items:center;gap:8px;flex-wrap:wrap;justify-content:center}
 #hsbar .hss{color:#c9b48a;font-size:12px}
 #hsbar .hsm{font-size:12px;color:#e8d8b0;text-align:center;max-width:360px}#hsbar .hsm.ok{color:#9fe08a}#hsbar .hsm.no{color:#ffb070}
+/* MP-08h-03: the House sign button by a house's door (carved wood, above the bottom bar, never over the HUD's middle) */
+#hssign{position:fixed;left:50%;bottom:max(96px,calc(env(safe-area-inset-bottom) + 96px));transform:translateX(-50%);z-index:40;min-height:36px;max-width:min(320px,calc(100vw - 24px));overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #hsbar[hidden]{display:none}   /* the id rule's display:flex would otherwise keep the bar up after Cancel or Place */
 @media (max-height:520px){#hsbar{top:max(8px,env(safe-area-inset-top));bottom:auto;gap:3px;padding:5px 10px}#hsbar .hsb button{padding:4px 10px;min-height:34px}}   /* phones held sideways: the bar goes to the top so the house preview ahead of you stays in sight */
 /* attribute lock buttons (Character page and paper doll) */
@@ -6213,6 +6215,11 @@ const ENV_COL={"wall_saltstone_x": [[0, -0.075, 1, 0.075]], "wall_saltstone_z": 
   H.SURVEY_PRICE = 60;
   H.WALL = 0.25;           // a house wall's thickness for collision (shared/collision.js setHouses): on the footprint's edges, the doorway open
   H.NAME_MAX = 32;         // a house's name on its sign (MP-08h-03 lets the owner rename it)
+  /* MP-08h-03: doors, keys and the sign */
+  H.DOOR_REACH = 2.6;      // a house door is used from within this of its middle (as the world's doors, server world.ts DOOR_REACH)
+  H.DOOR_OPEN_S = 20;      // an opened house door swings shut by itself after this (unless someone stands in it)
+  H.KEY_LBL_MAX = 40;      // a house key's label: the house's name
+  H.LIST_NAME_MAX = 24;    // a name kept beside an id on a list (shown on the sign; the id is what counts)
 
   /* ---- plans (section 3). foot: per door side, the floor rectangles [dx, dy, w, d] from the house's corner (x, y), as the
      town kit builds them (src/game.js kitBuilding: cells [x, x + w) × [y, y + d), d even; turned (door E or W) kitBuildingZ: w even
@@ -6264,9 +6271,16 @@ const ENV_COL={"wall_saltstone_x": [[0, -0.075, 1, 0.075]], "wall_saltstone_z": 
   };
   /* the point just outside the door (where a placer standing on the footprint is moved, and where the sign hangs) */
   H.outside = door => door.axis === 'x' ? { x: door.x + .5, y: door.side === 'S' ? door.y + .8 : door.y - .8 } : { x: door.side === 'E' ? door.x + .8 : door.x - .8, y: door.y + .5 };
+  /* MP-08h-03: the shut door's leaf, a collision rectangle across the doorway (H.WALL thick, as the walls) */
+  H.doorLeaf = door => { const t = H.WALL / 2; return door.axis === 'x' ? [door.x - t, door.y - t, door.x + 1 + t, door.y + t] : [door.x - t, door.y - t, door.x + t, door.y + 1 + t]; };
+  /* is (px, py) within reach of the door's middle? */
+  H.doorMid = door => door.axis === 'x' ? [door.x + .5, door.y] : [door.x, door.y + .5];
+  H.nearDoor = (door, px, py, r) => { const m = H.doorMid(door); return Math.hypot(m[0] - px, m[1] - py) <= (r || H.DOOR_REACH); };
+  /* does a body of radius r at (px, py) stand in the doorway (a door never shuts on anyone) */
+  H.inDoorway = (door, px, py, r) => { const c = H.doorLeaf(door), rr = r === undefined ? .3 : r; return px + rr > c[0] && px - rr < c[2] && py + rr > c[1] && py - rr < c[3]; };
   /* the walls as collision rectangles [x0, y0, x1, y1]: every tile edge between the footprint and the outside, merged into runs,
-     H.WALL thick, with the door's edge left open (an open doorway in this stage; doors and locks are MP-08h-03) */
-  H.walls = (plan, x, y, side) => {
+     H.WALL thick, with the door's edge left open; shut (MP-08h-03) adds the door's leaf across it */
+  H.walls = (plan, x, y, side, shut) => {
     const rs = H.rects(plan, x, y, side); if (!rs.length) return [];
     const door = H.doorOf(plan, x, y, side), t = H.WALL / 2, inn = (tx, ty) => H.inside(rs, tx, ty), b = H.bounds(rs), out = [];
     const isDoor = (axis, ex, ey) => door && door.axis === axis && door.x === ex && door.y === ey;
@@ -6284,10 +6298,11 @@ const ENV_COL={"wall_saltstone_x": [[0, -0.075, 1, 0.075]], "wall_saltstone_z": 
         if (wall) { if (!run) run = [ey, ey + 1]; else run[1] = ey + 1; }
         else if (run) { out.push([ex - t, run[0] - t, ex + t, run[1] + t]); run = null; }
       } }
+    if (shut && door) out.push(H.doorLeaf(door));
     return out;
   };
   /* what the server tells everyone of a house (the welcome, combat { k: 'house' }): no owner id, no account, no lists */
-  H.view = (h, now) => ({ id: h.id, plan: h.plan, x: h.x, y: h.y, side: h.side, name: h.name, owner: h.ownerName, cond: h.up ? H.condition(h.up, now).n : H.FEE_STAGES[0].n });
+  H.view = (h, now) => ({ id: h.id, plan: h.plan, x: h.x, y: h.y, side: h.side, name: h.name, owner: h.ownerName, cond: h.up ? H.condition(h.up, now).n : H.FEE_STAGES[0].n, door: h.doorOpen ? 1 : 0 });   // door (MP-08h-03): 1 while the door stands open
   /* a house's name on its sign: printable, at most NAME_MAX, never empty (the plan's name with the owner's) */
   H.cleanName = (s, fallback) => { const t = String(s == null ? '' : s).normalize('NFC').replace(/[\u0000-\u001f\u007f<>]/g, '').replace(/\s+/g, ' ').trim().slice(0, H.NAME_MAX); return t || String(fallback || 'A house').slice(0, H.NAME_MAX); };
 
@@ -6437,16 +6452,48 @@ const ENV_COL={"wall_saltstone_x": [[0, -0.075, 1, 0.075]], "wall_saltstone_z": 
   H.secureOpen = (role, access) => role !== 'banned' && H.ACCESS.includes(access) && RANK[role] >= RANK[access];
   /* adding to a list: null when it may, else why not. list: 'coowners' | 'friends' | 'bans' */
   H.listRefusal = (house, list, by, target) => {
-    if (!H.CAPS[list]) return 'There is no such list.';
+    if (!Object.prototype.hasOwnProperty.call(H.CAPS, list)) return 'There is no such list.';
     const role = H.roleOf(house, by), act = list === 'coowners' ? 'coowners' : list === 'friends' ? 'friends' : 'ban';
     if (!H.may(role, act)) return 'Only the owner' + (act === 'coowners' ? '' : ' or a co-owner') + ' may do that.';
     if (!target || !target.id) return 'Choose someone in view.';
     if (target.id === house.owner) return 'The owner is always the owner.';
     if (list === 'bans' && H.roleOf(house, target) === 'coowner') return 'A co-owner cannot be banned; the owner must take them off first.';
+    if (list !== 'coowners' && H.roleOf(house, target) === 'coowner') return 'They are a co-owner already.';   // one list each
     if ((house[list] || []).includes(target.id)) return 'They are already on that list.';
     if ((house[list] || []).length >= H.CAPS[list]) return 'That list is full (' + H.CAPS[list] + ').';
     return null;
   };
+
+  /* ---- MP-08h-03: doors, keys, bans (section 5.2). A house door is shut and locked by default; the lock is shared/locks.js's
+     model ({ locked, keyId, nopick: true }: no pick and no Open Seal opens it). o: { role, inside (the opener stands on the
+     floor), open (the owner set "doors open to all"), hasKey (a key of this house in the backpack) } ---- */
+  H.lockOf = house => ({ locked: !(house.flags && house.flags.open), keyId: house.flags && house.flags.keyId, nopick: true });
+  H.doorRefusal = o => {
+    if (!o || o.role === 'banned') return 'You are banned from this house.';
+    if (o.inside) return null;   // anyone inside may let themselves out (nobody is shut in)
+    if (o.open) return null;     // doors open to all
+    if (H.may(o.role, 'door')) return null;
+    if (o.hasKey) return null;   // a key of this house, however it came to the pack (stolen keys open doors: old-school)
+    return 'This door is locked.';
+  };
+  /* who an eject or a ban may reach: never the owner or a co-owner, and a co-owner never another co-owner */
+  H.ejectRefusal = (house, by, target) => {
+    const rb = H.roleOf(house, by), rt = H.roleOf(house, target);
+    if (!H.may(rb, 'eject')) return 'Only the owner or a co-owner may do that.';
+    if (rt === 'owner' || rt === 'coowner') return 'The owner and co-owners cannot be put out.';
+    return null;
+  };
+  /* taking someone off a list: the owner, a co-owner for friends and bans, and anyone for themselves (leaving a list) */
+  H.unlistRefusal = (house, list, by, targetId) => {
+    if (!Object.prototype.hasOwnProperty.call(H.CAPS, list)) return 'There is no such list.';
+    if (!(house[list] || []).includes(targetId)) return 'They are not on that list.';
+    if (targetId === by.id && list !== 'bans') return null;   // leaving
+    const role = H.roleOf(house, by);
+    if (list === 'coowners' ? role !== 'owner' : !H.may(role, list === 'friends' ? 'friends' : 'unban')) return 'Only the owner' + (list === 'coowners' ? '' : ' or a co-owner') + ' may do that.';
+    return null;
+  };
+  /* the name kept beside an id on a list (the sign shows it; renames change nothing that counts) */
+  H.listName = s => String(s == null ? '' : s).replace(/[\u0000-\u001f\u007f<>]/g, '').trim().slice(0, H.LIST_NAME_MAX) || 'Someone';
 
   /* ---- upkeep and decay (section 7). h: { plan, placed, due (when the next week falls due), unpaid (weeks), retry (when an
      unpaid week is tried again), purse (gold prepaid), visited (the last visit by the owner or a co-owner), at (the last pass) }. ---- */
@@ -17787,7 +17834,7 @@ function drawOverlay(camX, camY) {
   { const k = GT - (P.stairT ?? -9); if (k >= 0 && k < .55) { g.fillStyle = `rgba(0,0,0,${(1 - k / .55).toFixed(3)})`; g.fillRect(0, 0, VW, VH); } }   // a short fade from black after a stair (same map, no loading)
   for (const f of FX) { if (f.k !== 'txt') continue; const p = (GT - f.t0) / f.dur; const [x, y] = S(f.x, f.y); g.font = `bold 15px ${PXF}`; g.globalAlpha = 1 - p * p; g.lineWidth = 3; g.strokeStyle = '#000'; g.strokeText(f.t, x, y - 80 - p * 26); g.fillStyle = f.c; g.fillText(f.t, x, y - 80 - p * 26); g.globalAlpha = 1; }
   questMarkers(g, S);
-  if (typeof HSU !== 'undefined' && HSU.on) hsDrawGhost(g, S);   // MP-08h-02: the house's survey ghost (src/housing-ui.js)
+  if (typeof HSU !== 'undefined') { hsFrame(); if (HSU.on) hsDrawGhost(g, S); }   // MP-08h-02: the house's survey ghost; MP-08h-03: the House sign button (src/housing-ui.js)
   // ground-aim reticle preview
   if (AIM && AIM.pt) { const [x, y] = S(AIM.pt.x, AIM.pt.y); const ok = AIM.ok; g.strokeStyle = ok ? '#ffe08a' : '#ff5050'; g.lineWidth = 2; g.beginPath(); g.ellipse(x, y, AIM.r * HW * 1.41 / CAM.f, AIM.r * HH * 1.41 / CAM.f, 0, 0, 7); g.stroke(); g.setLineDash([4, 4]); g.beginPath(); g.ellipse(px, py, AIM.range * HW * 1.41 / CAM.f, AIM.range * HH * 1.41 / CAM.f, 0, 0, 7); g.stroke(); g.setLineDash([]); }
   // action bars under the player
@@ -23066,6 +23113,19 @@ if (typeof window !== 'undefined' && window.__GM) Object.assign(window.__GM, { i
    placer hears { op: 'placed', id, msg, moved? } (moved: where it now stands, outside the door, if it stood on the footprint),
    { op: 'blocked', reason, msg, tiles } (the ground refused: the tiles to paint red) or { op: 'refused', id, msg }. Refusals:
    combat { k: 'refused', what: 'house', reason }.
+   Since build vNEXT (MP-08h-03, doors, keys and the sign; no version change): the house view gains door (1 while its door stands
+   open). house { op: 'door', id, open } opens or shuts a house's door (within H.DOOR_REACH; opening needs H.doorRefusal: standing
+   inside, doors open to all, owner / co-owner / friend, or a key of that house in the backpack; it swings shut by itself after
+   H.DOOR_OPEN_S); everyone in the realm hears combat { k: 'house', op: 'door', id, open, by? } and the client's prediction walls
+   the doorway (H.walls shut). house { op: 'sign', id } reads the sign (within H.SIGN_REACH of it or inside): combat { k: 'house',
+   op: 'sign', s: { id, name, owner, plan, cond, role, doors: 'open' | 'locked', door, pending, key, caps, fee, lists? } } (lists,
+   for the owner and co-owners: { coowners, friends, bans } of { ref, name, you }: ref is opaque, never a character id). Value
+   commands from the sign (confirmed after commit): house { op: 'name', id, name } (owner), { op: 'doors', id, open } (owner: doors
+   open to all), { op: 'list', id, list: 'coowners' | 'friends' | 'bans', nid } (someone in view; a ban only in the house or at its
+   door, and puts them out), { op: 'unlist', id, list, ref } (anyone may take themselves off), { op: 'eject', id, nid } (owner or
+   co-owner, someone inside who is neither), { op: 'rekey', id } (owner, H.REKEY_FEE gold from the backpack then the bank: a new
+   lock and two new keys). The actor hears { op: 'done', id, msg } and a fresh { op: 'sign' }; whoever was listed hears { op:
+   'listed', id, list, msg }; whoever is put out { op: 'ejected', id, msg, to }.
    Since build vNEXT (UOR-4a, player vendors; no version change; docs/server/VENDORS.md): vendor { op: 'place', item, x, y } hires one
    from a contract in your backpack inside a house you own or co-own; vendor { op: 'open', at } (at: the vendor's nid) answers at once
    with combat { k: 'vendor', op: 'view', nid, id, name, owner, mine, quit, goods: [{ ...item, price, desc }], purse, and for the
@@ -23151,7 +23211,8 @@ if (typeof window !== 'undefined' && window.__GM) Object.assign(window.__GM, { i
   P.LORE_OPS = ['anatomy', 'evalint', 'forensic', 'spirit', 'beg'];   // MP-05-08d: the knowledge skills on a body (nid), Spirit Speak, Begging from a townsperson (nid)
   P.HIDE_OPS = ['hide', 'stealth', 'stop'];   // MP-05-08a: Hiding (0.7 s standing still), Stealth (quiet steps while hidden), stop a hiding attempt
   P.VENDOR_OPS = ['open', 'place', 'buy', 'stock', 'price', 'take', 'give', 'collect', 'rename', 'dismiss'];   // UOR-4a: player vendors (docs/server/VENDORS.md)
-  P.HOUSE_OPS = ['survey', 'place'];   // MP-08h-02: survey the ground for a plan, place a house (the sign, lists, contents and upkeep ops come with MP-08h-03 to -06)
+  P.HOUSE_OPS = ['survey', 'place', 'sign', 'door', 'name', 'doors', 'list', 'unlist', 'eject', 'rekey'];   // MP-08h-02: survey, place; MP-08h-03: the sign, the door, the lists, eject, rekey (contents and upkeep ops come with MP-08h-04 to -06)
+  P.HOUSE_LISTS = ['coowners', 'friends', 'bans'];
   P.THIEF_OPS = ['snoop', 'steal', 'stop'];   // MP-05-08b: look into someone's pack, steal from it (an item seen, or one at random), stop a steal under way
   P.CHEST_OPS = ['open', 'stop', 'search', 'untrap'];   // MP-05-09b: a chest beside you (open it, reopen it, or pick its lock), or stop picking; MP-05-09c: search (Detecting Hidden, no tile), untrap (Remove Trap on a chest's tile)
   P.IGNORE_OPS = ['add', 'remove'];   // MP-08a: ignore another character's speech, or stop ignoring it
@@ -23332,6 +23393,19 @@ if (typeof window !== 'undefined' && window.__GM) Object.assign(window.__GM, { i
     hide: p => !onlyKeys(p, ['op']) || !P.HIDE_OPS.includes(p.op) ? 'op must be one of ' + P.HIDE_OPS.join(', ') : null,   // MP-05-08a
     house: p => {   // MP-08h-02: survey a plan's ground, or place a house from a deed in the backpack
       if (!p || !P.HOUSE_OPS.includes(p.op)) return 'op must be one of ' + P.HOUSE_OPS.join(', ');
+      if (p.op !== 'survey' && p.op !== 'place') {   // MP-08h-03: every other op names a standing house
+        if (!P.isUuid(p.id)) return 'id must be a house id';
+        const nid = () => Number.isSafeInteger(p.nid) && p.nid > 0;
+        switch (p.op) {
+          case 'sign': case 'rekey': return onlyKeys(p, ['op', 'id']) ? null : p.op + ' takes id';
+          case 'door': case 'doors': return onlyKeys(p, ['op', 'id', 'open']) && typeof p.open === 'boolean' ? null : p.op + ' takes id and open (true or false)';
+          case 'name': return onlyKeys(p, ['op', 'id', 'name']) && typeof p.name === 'string' && p.name.length <= 64 ? null : 'name takes id and name (text)';
+          case 'list': return onlyKeys(p, ['op', 'id', 'list', 'nid']) && P.HOUSE_LISTS.includes(p.list) && nid() ? null : 'list takes id, list (' + P.HOUSE_LISTS.join(', ') + ') and nid';
+          case 'unlist': return onlyKeys(p, ['op', 'id', 'list', 'ref']) && P.HOUSE_LISTS.includes(p.list) && typeof p.ref === 'string' && /^[0-9a-f]{16}$/.test(p.ref) ? null : 'unlist takes id, list and ref';
+          case 'eject': return onlyKeys(p, ['op', 'id', 'nid']) && nid() ? null : 'eject takes id and nid';
+        }
+        return 'unknown house op';
+      }
       if (p.op === 'survey') { if (!onlyKeys(p, ['op', 'plan', 'x', 'y', 'side'])) return 'survey takes plan, x, y and side'; if (!(typeof p.plan === 'string' && /^[a-z_]{1,24}$/.test(p.plan))) return 'plan must be a plan id'; }
       else { if (!onlyKeys(p, ['op', 'deed', 'x', 'y', 'side'])) return 'place takes deed, x, y and side'; if (!P.isUuid(p.deed)) return 'deed must be an item id'; }
       if (!(Number.isSafeInteger(p.x) && Number.isSafeInteger(p.y) && p.x >= 0 && p.y >= 0 && p.x < 1e5 && p.y < 1e5)) return 'x and y must be a whole tile';
@@ -23531,6 +23605,17 @@ if (typeof window !== 'undefined' && window.__GM) Object.assign(window.__GM, { i
       for (const r of h.floor || []) { if (!Array.isArray(r) || r.length < 4) continue; for (let y = r[1]; y < r[3]; y++) for (let x = r[0]; x < r[2]; x++) hin.set(y * W + x, 1); }
     }
     w.hcol = hcol; w.hin = hin; return hin.size;
+  };
+  /* houseLeaf(world, rect, shut) — MP-08h-03: one house door's leaf in or out of the realm's house walls, without rebuilding every
+     house (a door toggle stays cheap however many houses stand). The leaf is matched by its corners. */
+  C.houseLeaf = function (w, r, shut) {
+    if (!w.hcol || !Array.isArray(r) || r.length < 4) return;
+    const same = q => q[0] === r[0] && q[1] === r[1] && q[2] === r[2] && q[3] === r[3];
+    for (let y = Math.floor(r[1] - .5); y <= Math.floor(r[3] + .5); y++) for (let x = Math.floor(r[0] - .5); x <= Math.floor(r[2] + .5); x++) {
+      const k = y * w.W + x; let a = w.hcol.get(k);
+      if (shut) { if (!a) w.hcol.set(k, a = []); if (!a.some(same)) a.push(r.slice(0, 4)); }
+      else if (a) { const b = a.filter(q => !same(q)); if (b.length) w.hcol.set(k, b); else w.hcol.delete(k); }
+    }
   };
   C.houseAt = (w, x, y) => !!(w.hin && w.hin.size && w.hin.get(Math.floor(y) * w.W + Math.floor(x)));
   /* houseSight(world, ax, ay, bx, by) — does the line from a to b pass through a house wall? (sight stops at the walls as walking
@@ -23740,7 +23825,7 @@ if (typeof window !== 'undefined' && window.__GM) Object.assign(window.__GM, { i
   };
   return M;
 });
-const SF_RELEASE = {"build":"0.255","protocol":8,"rules":"59655b9173cb731ee9e0f0a9ae85c373a9fde6673fec79202fa35f47ef03280c"};
+const SF_RELEASE = {"build":"0.256","protocol":8,"rules":"b0c0608068612b757ac442f9280684999c368d6dc70fea583bd7af332fd58707"};
 /* ---------- online play (Server Foundation v1): accounts, the online roster and the alpha presence lobby ----------
    The title screen offers Play Offline (the single-player game, saved in this browser, exactly as before) and Play Online.
    Online talks to the Shardfall server on the same origin (server/; docs/server/). It never reads or writes the offline save
@@ -25048,7 +25133,7 @@ function owCombat(p) {
   if (p.k === 'shout') { if (t && typeof p.say === 'string' && p.say) try { say(t, p.say); } catch (e) { } return; }   // MP-05-08b: a creature that caught a thief
   if (p.k === 'vendor') { if (typeof vnNews === 'function') vnNews(p); return; }   // UOR-4a: player vendors
   if (p.k === 'house') { hsNews(p); return; }   // MP-08h-02: houses placed and taken down, the survey's answer
-  if (p.k === 'refused' && p.what === 'house') hsRefused();
+  if (p.k === 'refused' && p.what === 'house') hsRefused(p.reason);
   if (p.k === 'refused' && p.what === 'help') { owHelp().err = p.reason || 'Not now.'; log(owHelp().err, '#ffb070'); if (PANEL === 'helppage') renderPanel(true); return; }   // MP-08d
   if (p.k === 'refused') { if (p.what === 'gather' || p.what === 'craft' || p.what === 'chest' || p.what === 'hide' || p.what === 'thief' || (p.what === 'lock' && P.task && P.task.kind === 'owlock') || (p.what === 'item' && P.task && P.task.kind === 'owappraise')) P.task = null; log(p.reason || 'Not now.', '#ffb070'); return; }
   if (p.k === 'gate') { owGateOpen(p); return; }   // MP-05-06b: a Rune Gate opened in the realm
@@ -26473,7 +26558,7 @@ function owCraft(p) {
   if (PANEL === 'craft') renderPanel();
 }
 const owNearShrine = () => SHRINES.some(z => Math.hypot(z.x + .5 - P.x, z.y + .5 - P.y) <= 2.5);   // the server's reach (world.ts COMBAT.shrineReach)
-function owTap(sx, sy) { if (HSU.on && hsTap(sx, sy)) return true;   /* MP-08h-02: surveying, a tap moves the house's ghost */ if (AIM && (AIM.kind === 'flask' || AIM.kind === 'blink' || AIM.kind === 'herd')) { const w = screenToWorld(sx, sy); if (Math.hypot(w.x - P.x, w.y - P.y) > AIM.range) { log('Out of range.', '#ffb070'); return true; } AIM.fn({ x: w.x, y: w.y }); return true; }   /* MP-05-03b: a flask takes the tap */ const w = screenToWorld(sx, sy), hits = hitEnts(w.wx, w.wy).filter(e => e.kind === 'mon' || e.kind === 'pet' || e.kind === 'remote' || (e.kind === 'corpse' && e.online) || (e.kind === 'npc' && (e.keeper || e.folk || e.guard))); if (P.held && ONW.magic) return owHeldTap(hits, w); /* MP-05-06: a held spell takes the tap */ if (!hits.length) { const dr = doorAtScreen(w.wx, w.wy); if (dr) { if (doorDist(dr) <= 2.2) return owUseDoor(dr); log('Walk up to the door.'); return true; } return ONW.gather ? owTapNode(w) : false; } P.sel = hits[0]; if (hits[0].kind === 'corpse') { if (ONW.items) owOpenRemains(hits[0]); return true; } if (hits[0].kind === 'npc') { P.sel.nameUntil = GT + 3; if (hits[0].guard) owGuardTalk(hits[0]); else if (hits[0].folk) owFolkTalk(hits[0]); else owOpenCounter(hits[0]); return true; } P.sel.nameUntil = GT + 3; return true; }
+function owTap(sx, sy) { if (HSU.on && hsTap(sx, sy)) return true;   /* MP-08h-02: surveying, a tap moves the house's ghost */ if (AIM && (AIM.kind === 'flask' || AIM.kind === 'blink' || AIM.kind === 'herd')) { const w = screenToWorld(sx, sy); if (Math.hypot(w.x - P.x, w.y - P.y) > AIM.range) { log('Out of range.', '#ffb070'); return true; } AIM.fn({ x: w.x, y: w.y }); return true; }   /* MP-05-03b: a flask takes the tap */ const w = screenToWorld(sx, sy), hits = hitEnts(w.wx, w.wy).filter(e => e.kind === 'mon' || e.kind === 'pet' || e.kind === 'remote' || (e.kind === 'corpse' && e.online) || (e.kind === 'npc' && (e.keeper || e.folk || e.guard))); if (P.held && ONW.magic) return owHeldTap(hits, w); /* MP-05-06: a held spell takes the tap */ if (!hits.length) { const hd = hsDoorAtScreen(w.wx, w.wy); if (hd) return hsUseDoor(hd);   /* MP-08h-03: a house's door */ const dr = doorAtScreen(w.wx, w.wy); if (dr) { if (doorDist(dr) <= 2.2) return owUseDoor(dr); log('Walk up to the door.'); return true; } return ONW.gather ? owTapNode(w) : false; } P.sel = hits[0]; if (hits[0].kind === 'corpse') { if (ONW.items) owOpenRemains(hits[0]); return true; } if (hits[0].kind === 'npc') { P.sel.nameUntil = GT + 3; if (hits[0].guard) owGuardTalk(hits[0]); else if (hits[0].folk) owFolkTalk(hits[0]); else owOpenCounter(hits[0]); return true; } P.sel.nameUntil = GT + 3; return true; }
 function drawRemote(g, e, x, y) {
   const mv = e.speed > .3, k = mv ? 'Walk' : 'Idle', im = e.ghost ? animSheet(k, true) : tinted(animSheet(k), e.look, k);
   if (!im) { drawScout(g, e, x, y, e.look); return true; }
@@ -26497,7 +26582,7 @@ function owLeave() { const L = ONW && ONW.L; if (L) { L.stop = true; try { if (L
 /* online, only walking is live: other keys and HUD actions are held back here, before the offline handlers see them */
 addEventListener('keydown', e => { if (!ONW || e.target.matches('input,select,textarea')) return; if (ONW.items && OW_KEYS_ITEMS.has(e.key) && !e.ctrlKey && !e.metaKey && !e.altKey) { e.stopImmediatePropagation(); e.preventDefault(); if (e.key === 'c' || e.key === 'C') { try { toggleEqWin(); } catch (x) { } } else uiOpen('bag'); refreshHud(); return; }
   const ik = typeof kbKeyOf === 'function' ? kbKeyOf('act:interact', 'e') : 'e';
-  if (ik && e.key.toLowerCase() === ik.toLowerCase() && !e.ctrlKey && !e.metaKey && !e.altKey) { e.stopImmediatePropagation(); e.preventDefault(); if (!e.repeat) { const dr = nearDoor(), sel = P.sel, nearSel = sel && ((sel.kind === 'node' && owNodeDist(sel) <= owNodeReach(sel)) || ((sel.kind === 'corpse' || sel.kind === 'npc') && sel.online !== false && dist(sel, P) <= 2.5)); if (dr && !nearSel) owUseDoor(dr); else owInteract(); } return; }   // the interact key (E): the door beside you (MP-05-01b), else what game.js interact would do online: the selection in reach, remains, a counter, or gathering (MP-05-04)
+  if (ik && e.key.toLowerCase() === ik.toLowerCase() && !e.ctrlKey && !e.metaKey && !e.altKey) { e.stopImmediatePropagation(); e.preventDefault(); if (!e.repeat) { const hd = hsNearDoor(), dr0 = nearDoor(), dr = hd && (!dr0 || Math.hypot(hsDoorMid(hd.door)[0] - P.x, hsDoorMid(hd.door)[1] - P.y) <= doorDist(dr0)) ? null : dr0, sel = P.sel, nearSel = sel && ((sel.kind === 'node' && owNodeDist(sel) <= owNodeReach(sel)) || ((sel.kind === 'corpse' || sel.kind === 'npc') && sel.online !== false && dist(sel, P) <= 2.5)); if (hd && !dr && !nearSel) hsUseDoor(hd); else if (dr && !nearSel) owUseDoor(dr); else owInteract(); } return; }   // the interact key (E): the door beside you (MP-05-01b), else what game.js interact would do online: the selection in reach, remains, a counter, or gathering (MP-05-04)
   if (ONW.items && /^[1-3]$/.test(e.key) && !e.ctrlKey && !e.metaKey && !e.altKey) { e.stopImmediatePropagation(); e.preventDefault(); if (!e.repeat) owUseSlot(+e.key - 1 + (P.hbPage || 0) * 3); return; }   // the hotbar (MP-05-03): bandages, potions, food
   if (ONW.combat && OW_KEYS_FIGHT.has(e.key)) { e.stopImmediatePropagation(); e.preventDefault(); if (e.key === ' ' && !e.repeat) owToggleArm(); else if (e.key === 'Tab' && !e.repeat) owToggleWar(); else if (e.key === 'Escape') { if (P.prep || P.held || P.meditating) owCancelCast(); else P.sel = null; } return; } if (!OW_KEYS.has(e.key)) { e.stopImmediatePropagation(); } }, true);
 document.addEventListener('click', e => {
@@ -26550,8 +26635,11 @@ window.__ONLINE = ONLINE;   // test hook (the browser flow suite); not a securit
    Online only. The server's houses (welcome / resync `houses`, then combat { k: 'house', op: 'add' | 'remove' }) are built with the
    town kit the towns use (game.js kitBuilding / kitBuildingZ / kitBuildingL), so a house looks like the buildings of Mynoc; every
    piece, collider, light and floor tile one adds is remembered so the house can come down again (a refused write, a resync). The
-   kit's door is not one of the realm's doors (the server numbers only the world's own doors; this stage's doorway is open, locked
-   doors come with MP-08h-03), so it is taken out of DOORS. The prediction walks against the same walls the server does:
+   kit's door is not one of the realm's doors (the server numbers only the world's own doors), so it is taken out of DOORS and kept
+   on the house (MP-08h-03): its leaf shows the server's door state, and E or a tap on it asks the server (house { op: 'door' }).
+   MP-08h-03 also brings the sign: standing by a house's door (or inside) shows a carved "House sign" button; its window reads the
+   sign and, for the owner and co-owners, keeps the lists (co-owners, friends, bans: chosen from the people in view), puts someone
+   out, renames, sets the doors open to all or locked, and changes the locks (rekey). The prediction walks against the same walls the server does:
    SF_COLLISION.setHouses with shared/housing.js walls and rects.
    Placing: a deed's (or the surveyor's rod's) bag button opens the survey. A ghost of the plan follows a point 4 m ahead of the
    character (or the last tap on the ground); every change asks the server (house { op: 'survey' }), whose answer tints the
@@ -26578,9 +26666,10 @@ function hsBuild(v) {
       kitBuildingL(v.x + m[0], v.y + m[1], m[2], m[3], v.side, p.mat, 'house', { wing: { at: turned ? (wg[1] === m[1] ? 'N' : 'S') : (wg[0] === m[0] ? 'W' : 'E'), w: wg[2], d: wg[3] } });
     } else kitBuilding(v.x + m[0], v.y + m[1], m[2], m[3], v.side, p.mat, 'house');
   } catch (e) { console.error(e); }
-  const rec = { v, rs, tiles, pieces: [], ecol: [], lights: LIGHTS.slice(l0), kb: KBUILD.slice(k0), bd: BUILD.slice(b0) };
+  const rec = { v, rs, tiles, pieces: [], ecol: [], lights: LIGHTS.slice(l0), kb: KBUILD.slice(k0), bd: BUILD.slice(b0), door: null };
   for (const k of keys) { const a = PIECES.get(k), n = pc0.get(k); if (a && a.length > n) rec.pieces.push([k, a.slice(n)]); const c = ECOL.get(k), e = ec0.get(k); if (c && c.length > e) rec.ecol.push([k, c.slice(e)]); }
-  for (const d of DOORS.splice(d0)) for (const [k, a] of DOORK) { const i = a.indexOf(d); if (i >= 0) { a.splice(i, 1); if (!a.length) DOORK.delete(k); } }
+  for (const d of DOORS.splice(d0)) { if (!rec.door) rec.door = d; for (const [k, a] of DOORK) { const i = a.indexOf(d); if (i >= 0) { a.splice(i, 1); if (!a.length) DOORK.delete(k); } } }
+  hsDoorShow(rec);
   for (const o of rec.kb) o.house = v.id;
   try { NAV.epoch++; } catch (e) { }
   return rec;
@@ -26596,11 +26685,13 @@ function hsUnbuild(rec) {
 }
 function hsRecollide() {
   if (!ONW || !ONW.world) return;
-  SF_COLLISION.setHouses(ONW.world, [...HSU.houses.values()].map(r => ({ walls: SF_HOUSING.walls(r.v.plan, r.v.x, r.v.y, r.v.side), floor: r.rs })));
+  SF_COLLISION.setHouses(ONW.world, [...HSU.houses.values()].map(r => ({ walls: SF_HOUSING.walls(r.v.plan, r.v.x, r.v.y, r.v.side, !r.v.door), floor: r.rs })));   // MP-08h-03: a shut door walls the doorway, as on the server
 }
+/* MP-08h-03: the kit door's leaf shows whether the server has the door open */
+function hsDoorShow(rec) { const d = rec && rec.door; if (!d || !d.leaf) return; const open = !!rec.v.door; d.open = open; d.leaf.id = open ? d.openId : 'door_closed_' + (d.axis || 'x'); try { NAV.epoch++; } catch (e) { } }
 function hsAdd(v, quiet) {
   if (!v || typeof v.id !== 'string') return; const old = HSU.houses.get(v.id);
-  if (old) { if (old.v.plan === v.plan && old.v.x === v.x && old.v.y === v.y && old.v.side === v.side) { old.v = v; return; } hsUnbuild(old); HSU.houses.delete(v.id); }
+  if (old) { if (old.v.plan === v.plan && old.v.x === v.x && old.v.y === v.y && old.v.side === v.side) { const dc = !old.v.door !== !v.door; old.v = v; if (dc) { hsDoorShow(old); if (!quiet) hsRecollide(); } return; } hsUnbuild(old); HSU.houses.delete(v.id); }
   const rec = hsBuild(v); if (rec) HSU.houses.set(v.id, rec);
   if (!quiet) hsRecollide();
 }
@@ -26698,9 +26789,97 @@ function hsNews(p) {
   if (p.op === 'blocked') { HSU.placing = false; if (HSU.on) HSU.ans = { key: HSU.key, ok: false, msg: String(p.msg || ''), tiles: hsTiles(p.tiles) }; log(p.msg || 'The house cannot stand there.', '#ffb070'); hsBarRender(); return; }
   if (p.op === 'placed') { hsStop(); log(p.msg || 'Your house stands.', '#7ee08a'); try { snd('door.wood.close', { key: 'P' }); } catch (e) { } return; }
   if (p.op === 'refused') { log(p.msg || 'The house could not be saved.', '#ffb070'); return; }
+  /* MP-08h-03 */
+  if (p.op === 'door') { const r = HSU.houses.get(p.id); if (!r) return; r.v.door = p.open ? 1 : 0; hsDoorShow(r); hsRecollide(); const d = r.door;
+    if (d) try { sndAt(p.open ? 'door.' + d.mat + '.open' : 'door.' + d.mat + '.close', { x: d.x + .1, y: d.y }, { key: 'door' + d.key }); } catch (e) { } return; }
+  if (p.op === 'sign') { if (!p.s || typeof p.s.id !== 'string') return; HSU.sign = p.s; HSU.signErr = ''; if (typeof PANEL !== 'undefined' && PANEL === 'hsign') renderPanel(true); return; }
+  if (p.op === 'done') { HSU.rekeyArm = false; if (p.msg) log(p.msg, '#7ee08a'); return; }
+  if (p.op === 'listed' || p.op === 'ejected') { log(p.msg || '', p.op === 'listed' && p.list !== 'bans' ? '#7ee08a' : '#ffb070'); if (p.op === 'ejected' && typeof PANEL !== 'undefined' && PANEL === 'hsign') closePanel(); return; }
 }
-/* a refusal from the server (combat { k: 'refused', what: 'house' }): placing may be tried again */
-function hsRefused() { HSU.placing = false; hsBarRender(); }
+
+/* ---- MP-08h-03: the house's door ---- */
+const hsDoorMid = d => d.axis === 'z' ? [d.x, d.y + .5] : [d.x + .5, d.y];
+/* the house door within r of the character (E), nearest first */
+function hsNearDoor(r) { let best = null, bd = r || 1.6; for (const rec of HSU.houses.values()) { const d = rec.door; if (!d) continue; const [mx, my] = hsDoorMid(d), dd = Math.hypot(mx - P.x, my - P.y); if (dd < bd) { bd = dd; best = rec; } } return best; }
+/* the house door a tap lands on (the leaf stands about a storey above its edge, as game.js doorAtScreen) */
+function hsDoorAtScreen(wx, wy) { for (const rec of HSU.houses.values()) { const d = rec.door; if (!d) continue; const [mx, my] = hsDoorMid(d), X = SX(mx, my), Y = SY(mx, my); if (Math.abs(wx - X) < 22 && wy < Y + 8 && wy > Y - 76) return rec; } return null; }
+function hsUseDoor(rec) {
+  if (!rec || !ONW) return false; if (P.ghost) { log('You cannot do that as a ghost.', '#ffb070'); return true; }
+  const [mx, my] = hsDoorMid(rec.door); if (Math.hypot(mx - P.x, my - P.y) > 2.2) { log('Walk up to the door.'); return true; }
+  if (GT < (rec.ask || 0)) return true; rec.ask = GT + .45;
+  hsSend('house', { op: 'door', id: rec.v.id, open: !rec.v.door }); return true;
+}
+
+/* ---- MP-08h-03: the sign ---- */
+/* the house whose sign is within reach (the point outside its door) or whose floor you stand on */
+function hsSignNear() {
+  const HS = SF_HOUSING, fx = Math.floor(P.x), fy = Math.floor(P.y); let best = null, bd = HS.SIGN_REACH + .3;
+  for (const rec of HSU.houses.values()) {
+    if (HS.inside(rec.rs, fx, fy)) return rec;
+    const q = HS.outside(HS.doorOf(rec.v.plan, rec.v.x, rec.v.y, rec.v.side)), d = Math.hypot(q.x - P.x, q.y - P.y); if (d < bd) { bd = d; best = rec; }
+  }
+  return best;
+}
+/* each frame (game.js drawOverlay): the carved "House sign" button while a sign is in reach */
+function hsFrame() {
+  let el = $('#hssign'); const rec = ONW && P && !P.ghost && !HSU.on ? hsSignNear() : null;
+  if (!rec) { if (el && !el.hidden) el.hidden = true; return; }
+  if (!el) { el = document.createElement('button'); el.id = 'hssign'; el.type = 'button'; el.className = 'ccb sm'; document.body.appendChild(el); el.addEventListener('click', e => { e.preventDefault(); if (el.dataset.id) hsOpenSign(el.dataset.id); }); }
+  if (el.dataset.id !== rec.v.id) { el.dataset.id = rec.v.id; el.textContent = 'House sign: ' + String(rec.v.name || 'a house'); el.setAttribute('aria-label', 'Read the sign of ' + String(rec.v.name || 'the house')); }
+  if (el.hidden) el.hidden = false;
+}
+function hsOpenSign(id) {
+  if (!ONW) return; HSU.signFor = id; HSU.signErr = ''; HSU.rekeyArm = false; if (!HSU.sign || HSU.sign.id !== id) HSU.sign = null;
+  if (!hsSend('house', { op: 'sign', id })) setTimeout(() => hsSend('house', { op: 'sign', id }), SF_HOUSING.OP_PACE_MS + 60);
+  uiOpen('hsign');
+}
+const HS_LIST_N = { coowners: 'Co-owners', friends: 'Friends', bans: 'Banned' };
+function hsSignPanel() {
+  if (!ONW) return null; const s = HSU.sign && HSU.sign.id === HSU.signFor ? HSU.sign : null;
+  if (!s) return ['House sign', '<p class="note">Reading the sign…</p>'];
+  const near = [...ONW.remotes.values()].filter(e => e.kind === 'remote' && Number.isInteger(e.nid) && !e.ghost).sort((a, b) => dist(a, P) - dist(b, P)).filter(e => dist(e, P) < 24).slice(0, 10);
+  return ['House sign', hsSignHtml(s, near)];
+}
+/* the sign window's body (s: the server's sign view; near: the people in view, nearest first) */
+function hsSignHtml(s, near) {
+  const own = s.role === 'owner', co = own || s.role === 'coowner', roleN = { owner: 'You own this house.', coowner: 'You are a co-owner.', friend: 'You are a friend of the house.', banned: 'You are banned from this house.', anyone: '' }[s.role] || '';
+  let h = HSU.signErr ? `<p class="note" style="color:#ffb070" role="alert">${esc(HSU.signErr)}</p>` : '';
+  h += `<div class="row"><span class="nm"><b>${esc(s.name)}</b><br><span class="note">${esc(s.plan)} of ${esc(s.owner)} · ${esc(s.cond)}</span></span></div>`;
+  h += `<p class="note">${esc(roleN)} The doors are ${s.doors === 'open' ? 'open to anyone' : 'locked'}${s.key ? '; you carry a key' : ''}.${s.pending ? ' The house is still being saved.' : ''}</p>`;
+  h += `<div class="acts">${btn('hsdoor', s.door ? 'Shut the door' : 'Open the door')}</div>`;
+  if (own) {
+    h += '<div class="sec">House</div>';
+    h += `<div class="row"><input id="hsname" maxlength="${SF_HOUSING.NAME_MAX}" value="${esc(s.name)}" aria-label="House name" style="flex:1;min-width:0;background:#140d08;border:1px solid #6f5631;color:#efe2c4;border-radius:5px;font:inherit;padding:5px">${btn('hsname', 'Rename')}</div>`;
+    h += `<div class="acts">${btn('hsdoors', s.doors === 'open' ? 'Lock the doors' : 'Open doors to all', { o: s.doors === 'open' ? '0' : '1' })}${btn('hsrekey', HSU.rekeyArm ? 'Pay ' + s.fee + ' gold: change the locks' : 'Change the locks…', {}, HSU.rekeyArm ? 'ac' : '')}</div>`;
+    h += `<p class="note">Changing the locks makes every old key useless (${s.fee} gold, backpack then bank) and gives you two new keys.</p>`;
+  }
+  if (s.lists) for (const l of ['coowners', 'friends', 'bans']) {
+    const arr = s.lists[l] || []; if (!co && !arr.length) continue;
+    h += `<div class="sec">${HS_LIST_N[l]} <span class="note">${arr.length}/${(s.caps || {})[l] || ''}</span></div>`;
+    if (!arr.length) h += '<p class="note">Nobody.</p>';
+    for (const e of arr) { const may = e.you ? l !== 'bans' : l === 'coowners' ? own : co;
+      h += `<div class="row"><span class="nm">${esc(e.name)}${e.you ? ' (you)' : ''}</span>${may ? btn('hsunlist', e.you ? 'Leave' : 'Remove', { l, r: e.ref }) : ''}</div>`; }
+  }
+  if (co) {
+    h += '<div class="sec">People near you</div>';
+    if (!near.length) h += '<p class="note">Nobody is near. Stand by someone to add them.</p>';
+    for (const e of near) h += `<div class="row"><span class="nm">${esc(e.name || 'Someone')}</span><span class="v">${dist(e, P).toFixed(0)} m</span></div><div class="acts">${btn('hslist', 'Friend', { l: 'friends', n: e.nid })}${own ? btn('hslist', 'Co-owner', { l: 'coowners', n: e.nid }) : ''}${btn('hslist', 'Ban', { l: 'bans', n: e.nid })}${btn('hseject', 'Put out', { n: e.nid })}</div>`;
+    h += '<p class="note">Friends open the locked doors and may log out here at once; co-owners also keep the lists. A ban reaches someone in the house or at its door, and puts them out.</p>';
+  }
+  return h;
+}
+PANELS.hsign = hsSignPanel;
+const hsCur = () => HSU.sign && HSU.sign.id === HSU.signFor ? HSU.sign : null;
+const hsGo = p => { HSU.signErr = ''; if (!hsSend('house', p)) { HSU.signErr = 'A moment…'; renderPanel(true); } };
+ACT.hsdoor = () => { const s = hsCur(), r = s && HSU.houses.get(s.id); if (!r) return; if (r.door && Math.hypot(hsDoorMid(r.door)[0] - P.x, hsDoorMid(r.door)[1] - P.y) <= 2.2) hsUseDoor(r); else log('Walk up to the door.'); };
+ACT.hsname = () => { const s = hsCur(), el = $('#hsname'); if (s && el) hsGo({ op: 'name', id: s.id, name: el.value.slice(0, 64) }); };
+ACT.hsdoors = d => { const s = hsCur(); if (s) hsGo({ op: 'doors', id: s.id, open: d.o === '1' }); };
+ACT.hsrekey = () => { const s = hsCur(); if (!s) return; if (!HSU.rekeyArm) { HSU.rekeyArm = true; renderPanel(true); return; } HSU.rekeyArm = false; hsGo({ op: 'rekey', id: s.id }); };
+ACT.hslist = d => { const s = hsCur(); if (s) hsGo({ op: 'list', id: s.id, list: d.l, nid: +d.n }); };
+ACT.hsunlist = d => { const s = hsCur(); if (s) hsGo({ op: 'unlist', id: s.id, list: d.l, ref: String(d.r) }); };
+ACT.hseject = d => { const s = hsCur(); if (s) hsGo({ op: 'eject', id: s.id, nid: +d.n }); };
+/* a refusal from the server (combat { k: 'refused', what: 'house' }): placing may be tried again; the sign shows why */
+function hsRefused(reason) { HSU.placing = false; hsBarRender(); if (typeof PANEL !== 'undefined' && PANEL === 'hsign') { HSU.signErr = String(reason || ''); HSU.rekeyArm = false; renderPanel(true); } }
 
 /* ---- the carved-wood bar under the ghost ---- */
 function hsBarRender() {
@@ -26730,7 +26909,7 @@ ACT.hsuse = d => hsStart(d.u);
 /* for the browser suite (tests/housing-smoke): what a house adds to the world, counted */
 function hsCounts() { let pc = 0, ec = 0, dk = 0, t = 0; for (const a of PIECES.values()) pc += a.length; for (const a of ECOL.values()) ec += a.length; for (const a of DOORK.values()) dk += a.length; for (let i = 0; i < map.length; i += 7) t = (t * 31 + map[i]) >>> 0; return [pc, ec, LIGHTS.length, KBUILD.length, BUILD.length, DOORS.length, dk, t]; }
 const hsFloorAt = (x, y) => map[y * W + x] === T.FL;
-if (window.__SF) Object.assign(window.__SF, { HSU, hsBuild, hsUnbuild, hsSetAll, hsSpot, hsKey, hsTurn, hsPlan, hsStop, hsBarRender, hsBagBtn, hsCounts, hsFloorAt, KBUILD, DOORS });
+if (window.__SF) Object.assign(window.__SF, { HSU, hsBuild, hsUnbuild, hsSetAll, hsSpot, hsKey, hsTurn, hsPlan, hsStop, hsBarRender, hsBagBtn, hsCounts, hsFloorAt, KBUILD, DOORS, hsNews, hsDoorShow, hsSignPanel, hsSignHtml, hsSignNear, hsNearDoor, hsFrame, hsRecollide });
 /* ---------- UOR-4a: player vendors on the client (docs/design/VENDORS.md, docs/server/VENDORS.md) ----------
    Online only (houses stand only in the online world). A vendor contract's bag button places a vendor where you stand, inside a
    house you own or co-own. A vendor is a keeper (counter 'vendor'): tap it or press the interact key beside it to open its window,

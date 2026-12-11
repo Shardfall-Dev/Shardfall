@@ -140,6 +140,16 @@ export class Characters {
       const r = await c.query('select name, name_key from game.characters where id = $1 and account_id = $2 and deleted_at is null for update', [id, accountId]);
       if (!r.rowCount) throw fail(404, 'not_found', 'Character not found.');
       if (this.rules.nameKey(String(confirmName || '')) !== r.rows[0].name_key) throw fail(400, 'confirm_name', 'Type the character’s name to confirm.');
+      /* MP-08h-03 (coordinator decision 2026-12-11, old-school): a character who owns or co-owns a house is not deleted until the house
+         is passed on or turned back into its deed (MP-08h-06), or the owner takes it off the co-owners; a co-owner may leave the list
+         at the sign. So no standing house is ever left to a deleted character. */
+      const hs = await c.query(`select (owner_id = $1) as owns from game.houses where owner_id = $1 or (lists -> 'coowners') ? $1::text limit 1`, [id]);
+      if (hs.rowCount) throw fail(409, 'owns_house', hs.rows[0].owns
+        ? 'This character owns a house. Pass the house on or turn it back into its deed before deleting the character.'
+        : 'This character co-owns a house. Leave its co-owners at the house sign (or ask the owner) before deleting the character.');
+      /* UOR-4a: nor a character with a hired vendor: dismissing it hands back its goods and gold, so none is left to a deleted owner */
+      const vs = await c.query(`select 1 from game.world_state ws, jsonb_array_elements(case when jsonb_typeof(ws.data -> 'v') = 'array' then ws.data -> 'v' else '[]'::jsonb end) e where ws.key = 'vendors' and e ->> 'o' = $1::text limit 1`, [id]);
+      if (vs.rowCount) throw fail(409, 'hires_vendor', 'This character has a hired vendor. Dismiss the vendor (its goods and gold come back to you) before deleting the character.');
       await c.query(`update game.characters set deleted_at = now(), purge_after = now() + ($3 || ' days')::interval, updated_at = now(), state_version = state_version + 1 where id = $1 and account_id = $2`, [id, accountId, String(this.purgeDays)]);
       await audit(c, accountId, 'character.deleted', { characterId: id });
       return { ok: true, purgeDays: this.purgeDays };

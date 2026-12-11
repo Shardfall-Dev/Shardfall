@@ -54,8 +54,9 @@ contract is an item of the game offline as well; its button says vendors work on
 - When a house **falls or is demolished** (MP-08h-05 / -06, not built yet), its vendors must quit and their goods go to their
   owners' banks with the ruin rules. Today a house leaves the world only with its owner's account; a vendor left without its
   house quits and sells to nobody, and only its hirer may still take everything back.
-- A **deleted owner**'s vendor quits and keeps its goods and gold for a Game Master. Housing step 3's deletion block should also
-  cover a character that hires a vendor (or hand its goods to the bank).
+- A character (or account) with a hired vendor cannot be deleted until the vendor is dismissed, as housing step 3 does for house
+  owners and co-owners, so no vendor is ever left to a deleted owner.
+- Buyers come in as anyone does: through an open door (the owner's "doors open to all" makes a shop), as a friend, or with a key.
 - **Economy sim** (UOR-4b): vendors in `npm run test:economy`, the wage as a sink, price levels.
 - Art: vendors wear the wardrobe's merchant look (`SF.WARDROBE` role alias `vendor`); a stall or shop counter prop can come
   with the housing art batch (MP-08h-10).

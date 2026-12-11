@@ -260,6 +260,7 @@ faction war with a red, dark side, under our own names. Working names: the **Cro
 and gold) and the **Scarlet Pact** (a dark sorceress's red banner). Never the old faction names or lords.
 Strongholds, ten ranks, kill points, a faction currency, town standards to capture (a standard per town instead of
 sigils), faction gear and war mounts. A Greenhand cannot join until they renounce Greenhand.
+Design and build rows BW-01..BW-10: `docs/design/BANNER_WAR.md`.
 
 ### Stage UOR-9: atmosphere (S–M, any time)
 
