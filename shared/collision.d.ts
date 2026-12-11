@@ -25,6 +25,7 @@ export declare function inDoor(d: Door, x: number, y: number, r: number): boolea
 /** MP-05-06b: the solid fields standing now, [[x, y, sight], …]; fieldAt: 0 none, 1 blocks walking, 2 walking and sight */
 export declare function setFields(w: World, list: number[][]): number;
 export declare function setHouses(w: World, list: { walls: number[][]; floor: number[][] }[]): number;
+export declare function houseLeaf(w: World, r: number[], shut: boolean): void;
 export declare function houseAt(w: World, x: number, y: number): boolean;
 export declare function houseSight(w: World, ax: number, ay: number, bx: number, by: number): boolean;
 export declare function fieldAt(w: World, x: number, y: number): number;

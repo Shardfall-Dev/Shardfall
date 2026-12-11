@@ -78,6 +78,17 @@
     }
     w.hcol = hcol; w.hin = hin; return hin.size;
   };
+  /* houseLeaf(world, rect, shut) — MP-08h-03: one house door's leaf in or out of the realm's house walls, without rebuilding every
+     house (a door toggle stays cheap however many houses stand). The leaf is matched by its corners. */
+  C.houseLeaf = function (w, r, shut) {
+    if (!w.hcol || !Array.isArray(r) || r.length < 4) return;
+    const same = q => q[0] === r[0] && q[1] === r[1] && q[2] === r[2] && q[3] === r[3];
+    for (let y = Math.floor(r[1] - .5); y <= Math.floor(r[3] + .5); y++) for (let x = Math.floor(r[0] - .5); x <= Math.floor(r[2] + .5); x++) {
+      const k = y * w.W + x; let a = w.hcol.get(k);
+      if (shut) { if (!a) w.hcol.set(k, a = []); if (!a.some(same)) a.push(r.slice(0, 4)); }
+      else if (a) { const b = a.filter(q => !same(q)); if (b.length) w.hcol.set(k, b); else w.hcol.delete(k); }
+    }
+  };
   C.houseAt = (w, x, y) => !!(w.hin && w.hin.size && w.hin.get(Math.floor(y) * w.W + Math.floor(x)));
   /* houseSight(world, ax, ay, bx, by) — does the line from a to b pass through a house wall? (sight stops at the walls as walking
      does; the open doorway lets it through). The walls met along the line are tested exactly against the segment. */

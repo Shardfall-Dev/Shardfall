@@ -24,14 +24,24 @@ cold house to creep into, and a carved star hangs in the window for the travelle
 ## What the player sees
 
 - **Snow on the ground** in and around every town: open ground (grass, dirt, sand, and roads a little thinner, as trodden)
-  on guarded ground and up to 14 tiles round it, in soft drifts that thin out at the edge. Not in dungeons or upstairs.
+  on guarded ground and up to 14 tiles round it, deep near the walls and patchy farther out (Ludo snow tiles, below). Not in dungeons or upstairs.
 - **Falling snow** outdoors (not in dungeons, upstairs or under a roof): a fixed handful of pixels in the world buffer,
   about one per 9,000 screen pixels, at most 220. Dimmer at night.
 - Both follow **Menu → Options → Winter snow** (on by default), so a slow phone can turn them off. The lights stay.
-- **Decorations**: a lit Hearthwake fir and four lanterns by every town shrine (the outlaws' Ashfen camp keeps no feast),
-  two lanterns at the King's Rest door and another fir with lanterns on Crown Green in Abeerdoom. They are drawn in code (no
-  art files, no Ludo credits), stand on free open tiles found at run time, block nobody, light the night, and exist only
+- **Decorations**: a decorated Hearthwake fir (baubles, ribbon, candles, a golden star) and four lanterns with holly
+  wreaths by every town shrine (the outlaws' Ashfen camp keeps no feast), two lanterns at the King's Rest door and another fir
+  with lanterns on Crown Green in Abeerdoom. They are Ludo paintings (the winter kit below), stand on free open tiles found at run time, block nobody, light the night, and exist only
   while the feast runs: nothing in the world's generation, the server's exported world or the save changes.
+
+## The winter kit (art)
+
+The owner asked for Ludo art in place of the first code-drawn snow and firs (2026-12-11). `assets/art/envkit/winter-v1/ludo/`
+holds the paintings (two decorated firs and two wreathed lanterns by generateWithStyle, styled on the world kit's pine and the
+town kit's lantern; two snow ground tiles by createTile on the diamond grid), 5.5 credits in `LEDGER.tsv`.
+`python3 tools/envkit/winter_pack.py` turns them into `src/envkit-art-winter.js` (atlas `winter`): the props go through the
+town kit's pixel treatment, and each snow texture is cut into 4 x 4 blocks of tile diamonds at four covers (25 to 100 %) from
+one periodic noise, so patches run on across tiles. `hwGround` picks the cover from the distance to guarded ground (thinner
+farther out, trodden snow on roads); one `drawImage` per snowy tile on screen.
 
 ## The errands (Maud Ashgrove, innkeeper of the King's Rest, Abeerdoom)
 

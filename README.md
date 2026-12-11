@@ -195,8 +195,8 @@ Progress saves to the browser's local storage. If a save cannot be read, the sta
 
 Anniabreen keeps its midwinter feast, every year from 18 December to 6 January, offline and online (`docs/design/HEARTHWAKE.md`).
 
-- **Snow in the towns**: drifts on the open ground in and around every town, and snow falling outdoors. Menu → Options → **Winter snow** turns both off on a slow phone.
-- **Decorations**: a lit Hearthwake fir and lanterns by every town shrine, at the King's Rest door and on Crown Green, drawn in code and placed only while the feast runs (nothing in the world or the save moves).
+- **Snow in the towns**: snow on the open ground in and around every town, deep near the walls and patchy farther out (trodden on roads), and snow falling outdoors. Menu → Options → **Winter snow** turns both off on a slow phone.
+- **Decorations**: a decorated Hearthwake fir and wreathed lanterns by every town shrine, at the King's Rest door and on Crown Green, placed only while the feast runs (nothing in the world or the save moves).
 - **Maud Ashgrove's errands** at the King's Rest in Abeerdoom (Work tab), in order: *Logs for the Long Night* (4 pine logs), *The Hearthwake Greeting* (speak to Brother Cael, Hal Brightwater and Aldous Penwright), *Rest for the Restless* (put down 2 of the restless dead). Offered only while the feast runs; work already taken can be finished after it.
 - **The Hearthwake star**: the last errand's keepsake, a carved and gilded star with its own icon. No shop buys it.
 - **Game Master**: force the feast on or off, or back to the calendar: offline in the GM menu (this browser only), online in Game Master in the online menu for the whole realm (`POST /api/gm/hearthwake`, everyone hears it at once; `HEARTHWAKE` sets the mode at start).
@@ -219,6 +219,16 @@ Two small Renaissance-era pleasures, offline and online (`docs/design/DYE_TUBS_A
 - **Books**: a blank book (tailors, mage shops, apothecaries) holds 12 pages, a title and, once signed, your name. Write in it, set the title, then sign it: a signed book can never be changed. The text is an item property, saved with the book and carried with it (trade, theft, loot). Online the server cleans and cuts every text. No chat window is added.
 - Left for later: notice boards (the other half of UOR-9b).
 - Online: item ops `dyepour`, `dye`, `undye`, `bookwrite`, `booktitle`, `booksign` (`shared/protocol.js`). New files `src/dyebooks.js` (rules, also run by the server) and `src/dyebooks-ui.js` (panels). Tests: `tests/server/unit/dye-books.test.ts`, `tests/magery-smoke/dyebooks.js`.
+## v0.256 — Player housing, step 3: doors, keys, the sign and who may come in (MP-08h-03)
+
+The house becomes yours to keep shut (`docs/design/HOUSING.md` section 5, server details `docs/server/HOUSING.md`). Online only.
+
+- **Locked door and two keys:** every house's door stands shut and locked. It opens for the owner, co-owners and friends, for anyone carrying one of its keys (one comes in your pack, one in your bank; a stolen key opens it too), and from inside for anyone. It swings shut by itself after 20 seconds. No lockpick or spell opens a house door.
+- **The House sign:** stand by the door (or inside) and tap **House sign**. Everyone reads the name, owner and condition. The owner renames the house, opens the doors to all (a shop or a tavern) or locks them again, and **changes the locks** for 500 gold (backpack, then bank): every old key stops working and two new keys come. The owner adds **co-owners** (up to 10); the owner and co-owners add **friends** (up to 50), **ban** someone in the house or at its door (up to 50) and **put out** anyone inside who is neither. Lists keep characters, not names. Anyone may take themselves off a list.
+- **Safe and closed to strangers:** inside your own house, or a friend's, out of combat 2 minutes, you log out at once. Blink Step, Rune Recall, Rune Gate, Mark Rune and summons never reach inside someone else's house; pets wait by the door; anyone who logs in on another's floor stands outside the door; a banned character is put out at once.
+- **Deleting:** a character who owns or co-owns a house (or its account) cannot be deleted until the house is passed on or turned back into a deed, or the co-owner leaves the list.
+- Tests: `tests/server/unit/housing.test.ts`, `tests/server/housing.test.ts` (PostgreSQL), `tests/housing-smoke/run.py`, `node tests/housing.test.js`. Security-reviewed.
+
 ## v0.255 — Player housing, step 2: deeds, the survey and the first houses online (MP-08h-02)
 
 The first playable slice of player housing online (`docs/design/HOUSING.md`, server details `docs/server/HOUSING.md`). Offline play is unchanged.

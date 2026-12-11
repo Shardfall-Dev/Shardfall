@@ -4,9 +4,9 @@
      · snow on the open ground in and around every town (guarded ground and HW_SNOW_REACH tiles round it), and falling snow
        outdoors; both follow Menu → Options → Winter snow, so a slow phone can turn them off. The flakes are a fixed handful of
        pixels in the low-resolution world buffer (about one per 9,000 px², at most HW_FLAKES_MAX): cheap on phones;
-     · a lit Hearthwake fir and four lanterns by every town shrine, and lanterns at the King's Rest door and on Crown Green in
-       Abeerdoom. They are drawn in code (no art files, no Ludo), stand on free open tiles found at run time, block nobody, and
-       are added only while the feast runs: nothing in the world's generation or the save changes;
+     · a decorated Hearthwake fir and four wreathed lanterns by every town shrine, and lanterns at the King's Rest door and on
+       Crown Green in Abeerdoom. They and the snow on the ground are Ludo paintings (the winter kit, src/envkit-art-winter.js),
+       stand on free open tiles found at run time, block nobody, and are added only while the feast runs: nothing in the world's generation or the save changes;
      · Maud Ashgrove's errands at the King's Rest (game.js GQD HW1–HW3, offered only while it runs) and the keepsake they pay,
        the Hearthwake star (SF.ITEMS.hearthstar), whose backpack icon is drawn here.
    Who decides: online the server (its welcome and combat { k: 'hearthwake' } carry the realm's mode; the date is the same UTC
@@ -68,39 +68,17 @@ function hwSync() {
   if (on) { hwDecorate(); if (P && P.created) log('Hearthwake: warm hearth till dawn! Maud Ashgrove at the King’s Rest in Abeerdoom has errands for the feast.', '#ffe08a'); } else hwUndecorate();
 }
 
-/* ---- drawing (world pixels; the piece stands at its tile's centre) ---- */
-const HW_LIGHTS = ['#ff5a4a', '#ffd24a', '#7fd0ff', '#ff9ad6', '#a6ff8a'];
+/* ---- drawing: the winter kit's Ludo paintings (src/envkit-art-winter.js, tools/envkit/winter_pack.py), with a few twinkling glints ---- */
+const HW_LIGHTS = ['#ffe28a', '#ff6a52', '#fff4c8', '#ffd24a'];
 function hwDrawTree(g, p) {
-  const k = 2;   // drawn at twice the base sketch: as tall as the town kit's lamp posts and more (about two storeys)
-  g.save(); g.translate(SX(p.x, p.y), SY(p.x, p.y)); g.scale(k, k);
-  g.fillStyle = 'rgba(0,0,0,.28)'; g.beginPath(); g.ellipse(0, 0, 18, 7, 0, 0, 7); g.fill();
-  g.fillStyle = 'rgba(240,246,255,.95)'; g.beginPath(); g.ellipse(0, -1, 14, 5, 0, 0, 7); g.fill();   // snow round its foot
-  g.fillStyle = '#5a3a22'; g.fillRect(-3, -12, 6, 12);
-  for (const [ty, hw, hh] of [[-10, 22, 26], [-28, 17, 24], [-44, 12, 22]]) {
-    g.fillStyle = '#1f4a2c'; g.beginPath(); g.moveTo(0, ty - hh); g.lineTo(hw, ty); g.lineTo(-hw, ty); g.closePath(); g.fill();
-    g.fillStyle = '#2e6a3a'; g.beginPath(); g.moveTo(0, ty - hh); g.lineTo(-hw, ty); g.lineTo(-hw * .2, ty); g.closePath(); g.fill();   // the lit side
-    g.fillStyle = 'rgba(240,246,255,.92)'; g.beginPath(); g.moveTo(-hw, ty); g.quadraticCurveTo(0, ty - 5, hw, ty); g.lineTo(hw * .8, ty + 1.5); g.quadraticCurveTo(0, ty - 2, -hw * .8, ty + 1.5); g.closePath(); g.fill();   // snow on each tier
-  }
-  g.strokeStyle = 'rgba(200,40,40,.85)'; g.lineWidth = 1; for (const [y0, w0] of [[-16, 18], [-33, 13], [-49, 9]]) { g.beginPath(); g.moveTo(-w0, y0); g.quadraticCurveTo(0, y0 + 5, w0, y0 - 2); g.stroke(); }   // ribbons
-  for (let i = 0; i < 16; i++) { const r = ((p.seed + i * 37) % 100) / 100, t = 1 - ((p.seed * 3 + i * 53) % 100) / 100, ty = -12 - t * 54, w = (1 - t) * 18 + 3, x = (r * 2 - 1) * w * .85;
-    g.globalAlpha = .55 + .45 * Math.sin(GT * 2.6 + i * 1.7 + p.seed); g.fillStyle = HW_LIGHTS[i % HW_LIGHTS.length]; g.fillRect(Math.round(x) - 1, Math.round(ty) - 1, 2.5, 2.5); }
+  const id = 'hw_tree_' + (1 + p.seed % 2); envDraw(g, id, p.x, p.y, 0, 1); const s = ENV_SPR[id]; if (!s || !ENVI[s[0]]) return;
+  const X = SX(p.x, p.y), Y = SY(p.x, p.y), hgt = s[6];   // the painting's height above its foot
+  for (let i = 0; i < 9; i++) { const t = .12 + .72 * (((p.seed * 7 + i * 41) % 100) / 100), w = (1 - t) * s[3] * .36, x = ((((p.seed + i * 29) % 100) / 100) * 2 - 1) * w;
+    const k = Math.sin(GT * 2.2 + i * 1.9 + p.seed); if (k < .35) continue;
+    g.globalAlpha = (k - .35) * 1.4; g.fillStyle = HW_LIGHTS[i % HW_LIGHTS.length]; g.fillRect(Math.round(X + x) - 1, Math.round(Y - 8 - t * hgt * .85) - 1, 2, 2); }
   g.globalAlpha = 1;
-  g.fillStyle = '#ffd860'; g.beginPath(); for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + i * Math.PI / 5, r = i % 2 ? 2.6 : 6.5; g.lineTo(Math.cos(a) * r, -70 + Math.sin(a) * r); } g.closePath(); g.fill();
-  g.strokeStyle = '#8a5a10'; g.lineWidth = .8; g.stroke();
-  g.restore();
 }
-function hwDrawLantern(g, p) {
-  const k = 1.8, fl = .8 + .2 * Math.sin(GT * 7 + p.seed);
-  g.save(); g.translate(SX(p.x, p.y), SY(p.x, p.y)); g.scale(k, k);
-  g.fillStyle = 'rgba(0,0,0,.25)'; g.beginPath(); g.ellipse(0, 0, 7, 3, 0, 0, 7); g.fill();
-  g.fillStyle = '#3a2614'; g.fillRect(-1.5, -40, 3, 40); g.fillRect(-1.5, -40, 10, 2.5);   // post and arm
-  g.fillStyle = '#2f5a30'; g.beginPath(); g.arc(0, -40, 3.2, 0, 7); g.fill();   // a sprig of fir
-  g.fillStyle = '#c03028'; g.beginPath(); g.moveTo(-1, -22); g.lineTo(4, -27); g.lineTo(4, -20); g.closePath(); g.fill(); g.beginPath(); g.moveTo(1, -22); g.lineTo(-4, -27); g.lineTo(-4, -20); g.closePath(); g.fill();   // a red bow
-  g.fillStyle = '#2a1c10'; g.fillRect(4, -38, 8, 2); g.fillRect(4, -27, 8, 2);
-  g.fillStyle = `rgba(255,${Math.round(190 + 30 * fl)},110,${(.85 * fl + .15).toFixed(2)})`; g.fillRect(5, -36, 6, 9);
-  g.fillStyle = 'rgba(240,246,255,.9)'; g.fillRect(-2, -41.5, 14, 1.5); g.fillRect(4, -39.5, 8, 1.5);   // snow on the arm and the lantern
-  g.restore();
-}
+function hwDrawLantern(g, p) { envDraw(g, 'hw_lantern_' + (1 + p.seed % 2), p.x, p.y, 0, 1); }
 
 /* ---- snow on the ground: guarded town ground and HW_SNOW_REACH tiles round it, patchy, thinner on roads ---- */
 function hwMask() {
@@ -111,21 +89,18 @@ function hwMask() {
   const M = new Uint8Array(N); for (let i = 0; i < N; i++) M[i] = D[i] > R ? 0 : Math.round(255 * (1 - D[i] / (R + 1)));
   return HWK.mask = M;
 }
-const HW_GROUND = new Map([[T.G, 1], [T.DI, 1], [T.SA, .9], [T.RD, .8]]);   // how much snow each kind of open ground keeps (roads are trodden)
-const HW_ALPHA = [.26, .45, .64, .8];
+const HW_GROUND = new Map([[T.G, 1], [T.DI, 1], [T.SA, .9], [T.RD, .9]]);   // how much snow each kind of open ground keeps (roads are trodden)
+/* Ludo snow tiles (hw_snow_<deep|trod>_q<i><j>_c<k>): k = how much of the tile the snow covers, deeper near guarded ground; the
+   texture runs on across 4 x 4 tiles and the patches across 8 x 8 (q), roads take the trodden snow */
 function hwGround(g, x0, x1, y0, y1, camX, camY, vw, vh) {
-  if (!HWK.applied || !hwSnowOn()) return; const M = hwMask(), paths = HW_ALPHA.map(() => new Path2D()); let any = false;
+  if (!HWK.applied || !hwSnowOn() || !ENV_SPR.hw_snow_deep_q00_c0) return; const M = hwMask();
   for (let y = Math.max(0, y0); y <= Math.min(H - 1, y1); y++) for (let x = Math.max(0, x0); x <= Math.min(W - 1, x1); x++) {
-    const i = y * W + x, m = M[i]; if (!m) continue; const f = HW_GROUND.get(map[i]); if (!f || VOID[i]) continue;
+    const i = y * W + x, m = M[i]; if (!m) continue; const t = map[i], f = HW_GROUND.get(t); if (!f || VOID[i]) continue;
     const X = SX(x, y), Y = SY(x, y); if (X < camX - TW || X > camX + vw + TW || Y < camY - TH || Y > camY + vh + TH) continue;
-    const hs = (x * 374761393 + y * 668265263) >>> 0, h = hs % 1000 / 1000, h2 = (hs >>> 10) % 1000 / 1000, a = m / 255 * f * (.45 + .55 * h);
-    const b = a > .72 ? 3 : a > .5 ? 2 : a > .3 ? 1 : a > .14 ? 0 : -1; if (b < 0) continue; any = true;
-    const h3 = (hs >>> 20) % 1000 / 1000, sc = .6 + .4 * a + .25 * h3, ox = (h2 - .5) * 22, oy = (h3 - .5) * 10, P2 = paths[b];   // drifts: overlapping soft ovals of every size, bigger where the snow lies deeper
-    let cx = X + ox, cy = Y + HH + oy; P2.moveTo(cx + HW * sc, cy); P2.ellipse(cx, cy, HW * sc, HH * sc * (.8 + .4 * h), 0, 0, Math.PI * 2);
-    if (h > .35) { const s2 = sc * (.35 + .3 * h2); cx = X - ox * .9 + (h - .5) * 18; cy = Y + HH - oy + (h2 - .5) * 8; P2.moveTo(cx + HW * s2, cy); P2.ellipse(cx, cy, HW * s2, HH * s2, 0, 0, Math.PI * 2); } }
-  if (!any) return; g.fillStyle = '#f2f6fc';
-  for (let b = 0; b < paths.length; b++) { g.globalAlpha = HW_ALPHA[b]; g.fill(paths[b]); }
-  g.globalAlpha = 1;
+    const h = ((x * 374761393 + y * 668265263) >>> 0) % 1000 / 1000, a = m / 255 * f * (.92 + .12 * h);
+    const c = a > .78 ? 3 : a > .55 ? 2 : a > .33 ? 1 : a > .12 ? 0 : -1; if (c < 0) continue;
+    const s = ENV_SPR['hw_snow_' + (t === T.RD ? 'trod' : 'deep') + '_q' + (c === 3 ? (x & 3) + '' + (y & 3) : (x & 7) + '' + (y & 7)) + '_c' + c], im = s && ENVI[s[0]]; if (!im) continue;
+    g.drawImage(im, s[1], s[2], s[3], s[4], Math.round(X - s[5]), Math.round(Y - s[6]), s[3], s[4]); }
 }
 
 /* ---- falling snow: screen-space flakes in the world buffer that drift with the world as the camera moves ---- */
@@ -163,5 +138,5 @@ bagSymbols.keepsake = '✦';
 
 /* the frame keeps the decorations in step with the calendar (cheap: one date check every few seconds) */
 { let next = 0; const tick = () => { const t = performance.now(); if (t >= next) { next = t + 4000; try { hwSync(); } catch (e) { console.error(e); } } requestAnimationFrame(tick); }; requestAnimationFrame(tick); }
-window.__HW = { probe: (x, y) => [tAt(x, y), String(kitGroundId(tAt(x, y), x, y) || worldGroundId(tAt(x, y), x, y) || "")], state: HWK, on: hwOn, mode: hwMode, setMode: hwSetMode, server: hwServer, sync: hwSync, mask: hwMask };   // tests
+window.__HW = { probe: (x, y) => [tAt(x, y), String(kitGroundId(tAt(x, y), x, y) || worldGroundId(tAt(x, y), x, y) || "")], state: HWK, on: hwOn, mode: hwMode, setMode: hwSetMode, server: hwServer, sync: hwSync, mask: hwMask, kit: () => ({ atlas: !!ENVI.winter, spr: ['hw_tree_1', 'hw_tree_2', 'hw_lantern_1', 'hw_lantern_2', 'hw_snow_deep_q00_c3', 'hw_snow_trod_q33_c0'].every(k => !!ENV_SPR[k]) }) };   // tests
 if (window.__SF) { Object.assign(window.__SF, { guildJournal, PROT, SETTINGS, MAPW: W }); Object.defineProperty(window.__SF, 'bagIcon', { get: () => bagIcon, configurable: true }); }   // tests

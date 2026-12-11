@@ -12,6 +12,13 @@ from playwright.sync_api import sync_playwright
 f = os.path.abspath(sys.argv[1])
 args = [a for a in sys.argv[2:] if not a.startswith('--')]; chrome = args[0] if args and not args[0].startswith('/tmp') and not args[0].startswith('/mnt') else '/usr/bin/google-chrome'
 shots = sys.argv[sys.argv.index('--shots') + 1] if '--shots' in sys.argv else None
+# served over http from the build's folder, so the hosted build's art (hero sheets, sound) loads as on the Pages site
+import threading, functools, http.server
+class Quiet(http.server.SimpleHTTPRequestHandler):
+  def log_message(self, *a): pass
+srv = http.server.ThreadingHTTPServer(('127.0.0.1', 0), functools.partial(Quiet, directory=os.path.dirname(f)))
+threading.Thread(target=srv.serve_forever, daemon=True).start()
+URL = 'http://127.0.0.1:%d/%s' % (srv.server_address[1], os.path.basename(f))
 fails = []
 def check(c, msg, extra=None):
   print(('PASS ' if c else 'FAIL ') + msg + ('' if c or extra is None else '  ' + json.dumps(extra)[:700]))
@@ -23,8 +30,8 @@ const near = n => { const e = npcNamed(n); tp(e.x, e.y + 1.5); P.sel = e; S.inte
 def run(pg, body): return pg.evaluate('() => {' + H + body + '; return out; }')
 def boot(b, q, vp=None):
   pg = b.new_page(viewport=vp or {'width': 1280, 'height': 720}); errs = []
-  pg.on('pageerror', lambda e: errs.append(str(e))); pg.on('console', lambda m: errs.append(m.text) if m.type == 'error' and 'net::' not in m.text else None)
-  pg.goto('file://' + f + q); pg.wait_for_timeout(400); pg.evaluate('localStorage.clear()'); pg.reload(); pg.wait_for_timeout(400)
+  pg.on('pageerror', lambda e: errs.append(str(e))); pg.on('console', lambda m: errs.append(m.text) if m.type == 'error' and 'net::' not in m.text and 'Failed to load resource' not in m.text else None)
+  pg.goto(URL + q); pg.wait_for_timeout(400); pg.evaluate('localStorage.clear()'); pg.reload(); pg.wait_for_timeout(400)
   pg.evaluate("() => __CC.quick({ name: 'Tess', template: 'swordsman', town: 'abeerdoom' })"); pg.wait_for_timeout(900)
   pg.evaluate("() => __HW.sync()"); return pg, errs
 DECOR = """() => { const S = window.__SF, hw = __HW.state, pcs = hw.pieces.map(([k, p]) => p);
@@ -39,6 +46,8 @@ with sync_playwright() as p:
   check(r['on'] and r['mode'] == 'on', 'forced on with ?dev&hearthwake=on', r)
   check(r['trees'] >= len(r['near']) and all(r['near']), 'a lit fir by every town shrine but the outlaw camp (%d firs)' % r['trees'], r)
   check(r['lanterns'] >= 4 * len(r['near']) and r['lights'] == r['trees'] + r['lanterns'], '%d lanterns, every piece lit' % r['lanterns'], r)
+  r2 = pg.evaluate("() => __HW.kit()")
+  check(r2['atlas'] and r2['spr'], 'the winter kit (Ludo firs, lanterns and snow tiles) is loaded', r2)
   check(not r['blocked'] and r['inPieces'] == r['trees'] + r['lanterns'], 'every piece stands on a free walkable tile and is in the world', r)
   # 2. snow on the ground (town ground and round it, not far out in the wilds) and the Options switch
   r = pg.evaluate("""() => { const S = window.__SF, M = __HW.mask(), P = S.P, k = Math.floor(P.y) * S.MAPW + Math.floor(P.x);
@@ -52,7 +61,7 @@ with sync_playwright() as p:
     os.makedirs(shots, exist_ok=True)
     def shot(page, name, x, y, hour):
       page.evaluate("([x, y, h]) => { const S = window.__SF, P = S.P; for (const e of S.ents.slice()) if (e.kind === 'mon') { e.gone = true; } P.x = x; P.y = y; S.WS.clock.setHour(S.GT, h); S.closePanel && S.closePanel(); for (let i = 0; i < 30; i++) S.update(.05); }", [x, y, hour])
-      page.wait_for_timeout(1600); page.screenshot(path=os.path.join(shots, name)); print('shot ' + name)
+      page.wait_for_timeout(3000); page.screenshot(path=os.path.join(shots, name)); print('shot ' + name)
     sq = pg.evaluate("() => { const S = window.__SF, t = __HW.state.pieces.map(([k, p]) => p).find(p => p.hw === 'tree' && Math.hypot(p.x - 414, p.y - 1050) < 9); return [t.x + 1.5, t.y + 2.5]; }")
     shot(pg, 'hearthwake_exchange_desktop_day.png', sq[0], sq[1], 11)
     shot(pg, 'hearthwake_exchange_desktop_night.png', sq[0], sq[1], 21)
@@ -96,7 +105,7 @@ with sync_playwright() as p:
     sq = pp.evaluate("() => { const t = __HW.state.pieces.map(([k, p]) => p).find(p => p.hw === 'tree' && Math.hypot(p.x - 414, p.y - 1050) < 9); return [t.x + 1.5, t.y + 2.5]; }")
     for name, h in (('hearthwake_exchange_phone_day.png', 11), ('hearthwake_exchange_phone_night.png', 21)):
       pp.evaluate("([x, y, h]) => { const S = window.__SF, P = S.P; for (const e of S.ents.slice()) if (e.kind === 'mon') e.gone = true; P.x = x; P.y = y; S.WS.clock.setHour(S.GT, h); for (let i = 0; i < 30; i++) S.update(.05); }", [sq[0], sq[1], h])
-      pp.wait_for_timeout(1600); pp.screenshot(path=os.path.join(shots, name)); print('shot ' + name)
+      pp.wait_for_timeout(3000); pp.screenshot(path=os.path.join(shots, name)); print('shot ' + name)
     pp.evaluate("() => { const S = window.__SF, P = S.P, e = S.ents.find(e => e.kind === 'npc' && e.name.startsWith('Maud')); P.x = e.x; P.y = e.y + 1.5; P.sel = e; S.interact(); S.ACT.tab({ t: 'work' }); }")
     pp.wait_for_timeout(900); pp.screenshot(path=os.path.join(shots, 'hearthwake_maud_phone.png')); print('shot hearthwake_maud_phone.png')
     errs += errp
