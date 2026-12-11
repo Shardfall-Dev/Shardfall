@@ -5,7 +5,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="screen-orientation" content="landscape">
-<title>Shardfall v0.242</title>
+<title>Shardfall v0.246</title>
 
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@400;600;700&family=Alegreya+Sans:wght@400;500;700&family=Cinzel:wght@600;700&display=swap" rel="stylesheet">
@@ -1285,7 +1285,29 @@ for (const id of SF.WEAPON_NEW) { const w = SF.WEAPONS[id]; if (w.mat === 'metal
 for (const id of ['shortbow', 'crossbow', 'heavycrossbow']) SF.ITEMS[id].prim = 'wood';
 SF.matOf = it => { if (!it) return null; const d = SF.ITEMS[it.id]; return it.material || d.mat || (d.prim === 'metal' ? 'iron' : null); };
 SF.matName = m => SF.METAL[m] ? SF.METAL[m].n : SF.WOOD[m] ? SF.WOOD[m].short : '';
-SF.itemName = it => { const d = SF.ITEMS[it.id]; if (!d.base) return d.n; const m = SF.matOf(it); const s = (m ? SF.matName(m) + ' ' : '') + d.base; return s[0].toUpperCase() + s.slice(1); };
+SF.itemName = it => { const d = SF.ITEMS[it.id]; if (it.id === 'bank_note') return 'Bank note · ' + SF.goldText(SF.noteValue(it)) + ' gold'; if (!d.base) return d.n; const m = SF.matOf(it); const s = (m ? SF.matName(m) + ' ' : '') + d.base; return s[0].toUpperCase() + s.slice(1); };
+/* ---------------- bank notes (UOR-1a, docs/design/BANK_NOTES_AND_RUNE_TOMES.md) ----------------
+   A banker writes a note for MIN to MAX gold out of the bank; the note is a plain, tradeable item that names its value. Any banker
+   cashes it back into the bank. Writing takes the gold out of existence and cashing puts the same amount back (online each is
+   journaled: note_write a sink, note_cash a source), so no gold is ever made: the notes held are exactly what was written and not
+   yet cashed. A note never stacks and no merchant buys it (nosell). */
+SF.ITEMS.bank_note = { id: 'bank_note', n: 'Bank note', kg: .01, cat: 'coin', trade: true, nosell: true };
+SF.NOTE = { MIN: 1000, MAX: 1000000 };
+SF.goldText = n => String(Math.floor(n)).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+SF.noteValue = it => it && it.id === 'bank_note' && Number.isSafeInteger(it.value) && it.value >= SF.NOTE.MIN && it.value <= SF.NOTE.MAX ? it.value : 0;
+/* write a note for amount out of the bank into the pack (cap: the pack's carrying limits) */
+SF.writeNote = (bank, pack, amount, cap) => {
+  if (!Number.isSafeInteger(amount) || amount < SF.NOTE.MIN || amount > SF.NOTE.MAX) return { ok: false, reason: 'A note is written for ' + SF.goldText(SF.NOTE.MIN) + ' to ' + SF.goldText(SF.NOTE.MAX) + ' gold.' };
+  const have = SF.count(bank, 'gold'); if (have < amount) return { ok: false, reason: 'Your bank holds only ' + SF.goldText(have) + ' gold.' };
+  const note = SF.newItem('bank_note', 1, { value: amount }), r = SF.addItem(pack, note, cap); if (!r.ok) return { ok: false, reason: 'Your pack has no room for the note (' + r.reason + ').' };
+  SF.removeQty(bank, 'gold', amount); return { ok: true, note, gold: amount };
+};
+/* cash note it (in the container from: the pack or the bank) into the bank */
+SF.cashNote = (from, it, bank) => {
+  const v = SF.noteValue(it); if (!v) return { ok: false, reason: 'That is not a note the bank will honour.' };
+  const i = from.items.indexOf(it); if (i < 0) return { ok: false, reason: 'That note is not with you.' };
+  from.items.splice(i, 1); from.ver++; SF.addItem(bank, SF.newItem('gold', v)); return { ok: true, gold: v };
+};
 SF.countMat = (c, id, mat) => c.items.reduce((a, it) => a + (it.id === id && (!mat || SF.matOf(it) === mat) ? it.qty : 0), 0);
 SF.removeMat = (c, id, mat, qty) => {
   if (SF.countMat(c, id, mat) < qty) return false;
@@ -2115,6 +2137,7 @@ SK.addInscription = () => {
   const MG = SF.MAGERY; if (!MG || SF.RECIPE.insc_magery_01 || SF.RECIPES.some(r => r.insc)) return;
   for (const sp of MG.SPELLS) { if (sp.legacy || !sp.circle) continue; const inputs = { blankscroll: 1 }; for (const r of sp.regs || []) inputs[r] = (inputs[r] || 0) + 1;
     SF.RECIPES.push({ id: 'insc_' + sp.id.replace('.', '_'), name: 'Scroll: ' + sp.n, out: sp.scroll, qty: 1, skill: 'inscription', min: SK.inscMin(sp.circle), diff: SK.inscDiff(sp.circle), station: 'any', tool: 'scribepen', cat: 'Circle ' + sp.circle, insc: sp.id, inputs }); }
+  if (SF.RECIPES_TOME && !SF.RECIPE.insc_rune_tome) SF.RECIPES.push(Object.assign({}, SF.RECIPES_TOME));   // UOR-1b: the rune tome (src/magery.js)
   SF.reindexRecipes();
 };
 /* cartography recipes */
@@ -2341,8 +2364,51 @@ MG.LEGACY_SPELL = {}; for (const s of MG.LEGACY) MG.LEGACY_SPELL[s.id] = s;
 SF.SPELLS = MG.SPELLS;
 SF.SPELL = Object.assign({}, MG.LEGACY_SPELL, MG.SPELL);
 
+/* ---------------- rune tomes (UOR-1b, docs/design/BANK_NOTES_AND_RUNE_TOMES.md) ----------------
+   A rune tome holds up to TOME.RUNES marked places and up to TOME.CHARGES charges. A marked rune put into the tome is used up and
+   its mark becomes an entry; an entry taken out becomes a marked rune again. Rune Recall and Rune Gate may name an entry instead
+   of a rune (the release's rune is the tome, entry its index). A charge is a Recall scroll bound into the tome: using one recalls
+   to an entry with no reagents, no mana and no Magery (the old travel books worked for anyone), after Recall's own preparation
+   time, which moving or a blow can break; the charge is spent only when the preparation ends. Made by Inscription, or bought. */
+SF.ITEMS.rune_tome = { id: 'rune_tome', n: 'Rune tome', kg: 1, cat: 'magic', trade: true, icon: 'journal' };   // icon: the strapped book tile (no new art)
+if (SF.PRICES) SF.PRICES.rune_tome = 250;
+MG.TOME = { RUNES: 16, CHARGES: 10, RECALL: 'magery.32', GATE: 'magery.52' };
+MG.tomeRunes = t => Array.isArray(t && t.runes) ? t.runes : [];
+MG.tomeCharges = t => t && Number.isSafeInteger(t.charges) && t.charges > 0 ? Math.min(t.charges, MG.TOME.CHARGES) : 0;
+MG.tomeEntry = (t, i) => { const L = MG.tomeRunes(t); return Number.isSafeInteger(i) && i >= 0 && i < L.length && L[i] && Number.isFinite(L[i].x) && Number.isFinite(L[i].y) ? L[i] : null; };
+/* the mark a travel spell goes to: a rune's own, or a tome's entry i */
+MG.travelMark = (it, i) => !it ? null : it.id === 'rune' ? (it.mark || null) : it.id === 'rune_tome' ? MG.tomeEntry(it, i) : null;
+/* a marked rune from the pack into the tome (the rune is used up) */
+MG.tomeAdd = (pack, tome, rune) => {
+  if (!tome || tome.id !== 'rune_tome' || !pack.items.includes(tome)) return { ok: false, reason: 'Your rune tome is not in your pack.' };
+  if (!rune || rune.id !== 'rune' || !pack.items.includes(rune)) return { ok: false, reason: 'That rune is not in your pack.' };
+  if (!rune.mark || !Number.isFinite(rune.mark.x) || !Number.isFinite(rune.mark.y)) return { ok: false, reason: 'Only a marked rune goes into the tome.' };
+  const L = MG.tomeRunes(tome); if (L.length >= MG.TOME.RUNES) return { ok: false, reason: 'The tome holds ' + MG.TOME.RUNES + ' runes already.' };
+  tome.runes = L.concat([{ x: rune.mark.x, y: rune.mark.y, name: String(rune.mark.name || 'a marked place') }]);
+  pack.items.splice(pack.items.indexOf(rune), 1); pack.ver++; return { ok: true, name: tome.runes[tome.runes.length - 1].name };
+};
+/* entry i out of the tome as a marked rune in the pack (cap: the pack's carrying limits) */
+MG.tomeTake = (pack, tome, i, cap) => {
+  if (!tome || tome.id !== 'rune_tome' || !pack.items.includes(tome)) return { ok: false, reason: 'Your rune tome is not in your pack.' };
+  const e = MG.tomeEntry(tome, i); if (!e) return { ok: false, reason: 'There is no such rune in the tome.' };
+  const rune = SF.newItem('rune', 1, { mark: { x: e.x, y: e.y, name: e.name } }), r = SF.addItem(pack, rune, cap); if (!r.ok) return { ok: false, reason: 'Your pack has no room for the rune (' + r.reason + ').' };
+  tome.runes = MG.tomeRunes(tome).filter((_, k) => k !== i); pack.ver++; return { ok: true, rune, name: e.name };
+};
+/* Recall scrolls from the pack bound in as charges, up to TOME.CHARGES */
+MG.tomeCharge = (pack, tome) => {
+  if (!tome || tome.id !== 'rune_tome' || !pack.items.includes(tome)) return { ok: false, reason: 'Your rune tome is not in your pack.' };
+  const sc = MG.SPELL[MG.TOME.RECALL].scroll, room = MG.TOME.CHARGES - MG.tomeCharges(tome), n = Math.min(room, SF.count(pack, sc));
+  if (room <= 0) return { ok: false, reason: 'The tome holds all the charges it can.' };
+  if (n <= 0) return { ok: false, reason: 'You carry no scroll of ' + MG.SPELL[MG.TOME.RECALL].n + '.' };
+  SF.removeQty(pack, sc, n); tome.charges = MG.tomeCharges(tome) + n; pack.ver++; return { ok: true, n, scroll: sc };
+};
+/* may a charge be used now? (the entry and the charge; travelCheck comes at release) */
+MG.chargeRefusal = (pack, tome, i) => !tome || tome.id !== 'rune_tome' || !pack.items.includes(tome) ? 'Your rune tome is not in your pack.' : !MG.tomeEntry(tome, i) ? 'There is no such rune in the tome.' : !MG.tomeCharges(tome) ? 'The tome has no charges left. Bind Recall scrolls into it.' : null;
+SF.RECIPES_TOME = { id: 'insc_rune_tome', name: 'Rune tome', out: 'rune_tome', qty: 1, skill: 'inscription', min: 45, diff: 65, station: 'any', tool: 'scribepen', cat: 'Books', inputs: { blankscroll: 8, [MG.SPELL[MG.TOME.RECALL].scroll]: 1, [MG.SPELL[MG.TOME.GATE].scroll]: 1 } };
+
 const baseName = SF.itemName;
-SF.itemName = it => it.id === 'rune' ? (it.mark ? 'Recall rune · ' + it.mark.name : 'Blank recall rune') : it.id === 'spellbook' ? 'Spellbook (' + (it.spells || []).length + ' spells)' : baseName(it);
+SF.itemName = it => it.id === 'rune' ? (it.mark ? 'Recall rune · ' + it.mark.name : 'Blank recall rune') : it.id === 'spellbook' ? 'Spellbook (' + (it.spells || []).length + ' spells)'
+  : it.id === 'rune_tome' ? 'Rune tome (' + MG.tomeRunes(it).length + ' / ' + MG.TOME.RUNES + ' runes, ' + MG.tomeCharges(it) + ' charges)' : baseName(it);
 
 SF.MAGERY = MG;
 })(typeof globalThis !== 'undefined' ? globalThis : this);
@@ -6123,6 +6189,7 @@ function castSlot(id, opt) {
   if (P.held && P.held.sp.id === id) return releaseSelected();
   if (P.prep) return log('You are already preparing a spell.');
   if (GT < (P.spellReadyAt || 0)) return log('Your hands are still recovering.');
+  if (opt && opt.charge) return chargeCast(sp, opt.charge);   // UOR-1b: Rune Recall on a rune tome's charge
   const M = mval(); let scroll = !!(opt && opt.scroll);
   if (!sp.legacy) {
     if (!scroll && !knownSpells().has(id)) { if (!SF.count(P.pack, 'spellbook')) return log('You need your spellbook to cast ' + sp.n + '.', '#ffb070'); return log(sp.n + ' is not in your spellbook' + (SF.count(P.pack, sp.scroll) ? ' — read the scroll from your pack, or learn it.' : '.'), '#ffb070'); }
@@ -6141,6 +6208,24 @@ function castSlot(id, opt) {
   if (delay) log('You stow your weapon.');
   say(P, sp.chant); FX.push({ k: 'msign', e: P, id: sp.id, t0: GT, dur: delay + sp.prep + .2 });   // preparing is quiet; magic.prepare plays when it holds
 }
+/* UOR-1b: Rune Recall on one of a rune tome's charges (MG.TOME): no scroll, reagents, mana or Magery; Recall's own preparation,
+   which moving or a blow breaks at no cost; the charge is spent only when the recall goes (prepTick) */
+function chargeCast(sp, c) {
+  if (sp.id !== MG.TOME.RECALL) return log('A tome charge works Rune Recall only.', '#ffb070');
+  const t = P.pack.items.find(i => i.uid === +c.u && i.id === 'rune_tome'), why = MG.chargeRefusal(P.pack, t, +c.e); if (why) return log(why, '#ffb070');
+  if (P.held) { log('You let ' + P.held.sp.n + ' go.'); P.held = null; AIM = null; closeMagicPanel(); }
+  const delay = stowWeapon(); P.meditating = null;
+  P.prep = { sp, t0: GT + delay, t1: GT + delay + sp.prep, x0: P.x, y0: P.y, scroll: true, escrow: { mana: 0, items: [] }, rid: ++CASTID, charge: { u: +c.u, e: +c.e } };
+  if (delay) log('You stow your weapon.');
+  say(P, sp.chant); FX.push({ k: 'msign', e: P, id: sp.id, t0: GT, dur: delay + sp.prep + .2 });
+}
+function chargeEnds(pr) {
+  const t = P.pack.items.find(i => i.uid === pr.charge.u && i.id === 'rune_tome'), why = MG.chargeRefusal(P.pack, t, pr.charge.e);
+  if (why) { log(why, '#ffb070'); P.spellReadyAt = GT + MG.RECOVERY; return; }
+  P.held = { sp: pr.sp, t0: GT, until: GT + MG.HOLD, scroll: true, rid: pr.rid };
+  if (releaseHeld({ rune: true }, { rune: t.uid, entry: pr.charge.e })) { t.charges = MG.tomeCharges(t) - 1; P.pack.ver++; save(); }
+  else { P.held = null; AIM = null; P.spellReadyAt = GT + MG.RECOVERY; closeMagicPanel(); }   // refused (blocked, overweight…): the charge is kept
+}
 function interruptPrep(msg) {
   if (!P.prep) return; const pr = P.prep, c = MG.interruptCost(pr.sp.mp); P.prep = null;
   for (const r of pr.escrow.items) give(r, 1);                                   // reagents (or scroll) come back
@@ -6150,6 +6235,7 @@ function interruptPrep(msg) {
 function prepTick() {
   if (P.prep && GT >= P.prep.t1) {
     const pr = P.prep, sp = pr.sp; P.prep = null; const M = mval();
+    if (pr.charge) return chargeEnds(pr);   // UOR-1b: a tome charge never fizzles and teaches nothing
     const ch = sp.legacy ? SF.spellSuccess(M, sp.min) : MG.chance(sp, M, pr.scroll);
     const ok = R() < ch; skillUse('magery', ch, ok, null, sp.legacy ? [sp.min - 20, sp.min + 30] : SF.SK.magCircleWindow(pr.scroll ? Math.max(1, sp.circle - 2) : sp.circle));   // circle window: a circle stops teaching 20 points above its centre
     if (!ok) { log((pr.scroll ? 'The scroll crumbles and the spell fizzles.' : 'The spell fizzles.'), '#a8a8a8'); P.spellReadyAt = GT + MG.RECOVERY; snd('magic.fizzle', { key: 'P' }); FX.push({ k: 'puff', x: P.x, y: P.y, t0: GT, dur: .6 }); return; }
@@ -6431,6 +6517,7 @@ function fieldTick() {
 
 /* ---------- runes: Mark, Recall, Gate ---------- */
 const runes = () => P.pack.items.filter(it => it.id === 'rune');
+const tomes = () => P.pack.items.filter(it => it.id === 'rune_tome');   // UOR-1b
 function travelCheck(dest) {
   if (P.ghost) return 'Ghosts cannot travel this way.'; if (overweight()) return 'You are carrying too much to travel.'; if (P.rooted > GT) return 'You are rooted in place.';
   if (P.mg && P.mg.travelLock > GT) return `You are locked in combat (${Math.ceil(P.mg.travelLock - GT)} s).`;
@@ -6462,17 +6549,19 @@ function moveWithFollowers(dest, land) {
   P.armed = false; P.sel = null; FX.push({ k: 'ring', x: P.x, y: P.y, c: '#ffe08a', t0: GT, dur: .8 });
 }
 function runeSpell(sp, uid, M, x) {
-  const it = P.pack.items.find(i => i.uid === +uid && i.id === 'rune'); if (!it) { log('Choose one of your runes.', '#ffb070'); return false; }
+  const it = P.pack.items.find(i => i.uid === +uid && (i.id === 'rune' || i.id === 'rune_tome')); if (!it) { log('Choose one of your runes.', '#ffb070'); return false; }
   if (sp.effect === 'travel_preparation') {
+    if (it.id !== 'rune') { log('Mark a rune, then put it into your tome.', '#ffb070'); return false; }   // UOR-1b
     if (levelAt(Math.floor(P.x), Math.floor(P.y)) || [T.SD, T.SU].includes(tAt(Math.floor(P.x), Math.floor(P.y)))) { log('This place will not hold a mark.', '#ffb070'); return false; }
     if (it.mark && !x.confirm) { PANEL_MARK = { uid: it.uid }; openPanel('mmark'); return false; }
     it.mark = { x: P.x, y: P.y, name: ZONE_NAME[zoneAt(Math.floor(P.x), Math.floor(P.y))] || 'the open marsh' }; P.pack.ver++; log('The rune now holds ' + it.mark.name + '.', '#ffe08a'); return true; }
-  if (!it.mark) { log('That rune is blank. Mark it first.', '#ffb070'); return false; }
-  const why = travelCheck(it.mark); if (why) { log(why, '#ffb070'); return false; }
-  if (sp.id === 'magery.32') { moveWithFollowers(it.mark); log('The rune pulls you to ' + it.mark.name + '.', '#ffe08a'); return true; }
-  GATES.push({ id: 'g' + P.held.rid, a: { x: P.x, y: P.y }, b: { x: it.mark.x, y: it.mark.y }, until: GT + MG.GATE_LIFE }); log('A gate opens to ' + it.mark.name + ' for 30 s. Step in and confirm to travel.', '#ffe08a'); return true;
+  const mk = MG.travelMark(it, x.entry === undefined ? undefined : +x.entry);   // UOR-1b: a rune's mark, or a tome's entry
+  if (!mk) { log(it.id === 'rune_tome' ? 'Choose one of the runes in the tome.' : 'That rune is blank. Mark it first.', '#ffb070'); return false; }
+  const why = travelCheck(mk); if (why) { log(why, '#ffb070'); return false; }
+  if (sp.id === 'magery.32') { moveWithFollowers(mk); log('The rune pulls you to ' + mk.name + '.', '#ffe08a'); return true; }
+  GATES.push({ id: 'g' + P.held.rid, a: { x: P.x, y: P.y }, b: { x: mk.x, y: mk.y }, until: GT + MG.GATE_LIFE }); log('A gate opens to ' + mk.name + ' for 30 s. Step in and confirm to travel.', '#ffe08a'); return true;
 }
-let PANEL_MARK = null, GATE_PROMPT = null;
+let PANEL_MARK = null, GATE_PROMPT = null, PANEL_TOME = null;
 function gateTick() {
   for (let i = GATES.length - 1; i >= 0; i--) if (GATES[i].until <= GT) GATES.splice(i, 1);
   if (P.ghost) return; let inMouth = null;
@@ -6635,16 +6724,34 @@ function runePanel() {
   let h = `<p class="note">${esc(sp.n)}: choose a rune (${Math.max(0, P.held.until - GT).toFixed(1)} s left).</p>`;
   if (!L.length) h += '<p class="warn">You carry no runes. Buy blank runes from the apothecary.</p>';
   for (const it of L) h += `<div class="row"><span class="nm">Rune · ${it.mark ? esc(it.mark.name) : '<span class="note">blank</span>'}</span>${btn('mrune', sp.effect === 'travel_preparation' ? (it.mark ? 'Overwrite' : 'Mark') : 'Use', { u: it.uid }, 'ac')}</div>`;
+  for (const t of tomes()) {   // UOR-1b: the places in each rune tome
+    const E = MG.tomeRunes(t); h += `<div class="sec">Rune tome · ${E.length} / ${MG.TOME.RUNES}</div>`;
+    if (sp.effect === 'travel_preparation') { h += '<p class="note">A tome is not marked: mark a rune, then put it into the tome.</p>'; continue; }
+    if (!E.length) h += '<p class="note">Empty.</p>';
+    E.forEach((e, i) => { h += `<div class="row"><span class="nm">${esc(e.name)}</span>${btn('mrune', 'Use', { u: t.uid, e: i }, 'ac')}</div>`; });
+  }
   return ['Runes', h];
 }
 function markPanel() { const it = PANEL_MARK && P.pack.items.find(i => i.uid === PANEL_MARK.uid); if (!it || !P.held) return null; const nm = ZONE_NAME[zoneAt(Math.floor(P.x), Math.floor(P.y))] || 'the open marsh';
   return ['Overwrite mark?', `<p>This rune holds <b>${esc(it.mark.name)}</b>. Replace it with <b>${esc(nm)}</b>?</p>${btn('mmarkok', 'Overwrite', { u: it.uid }, 'ac')} ${btn('close', 'Keep the old mark')}`]; }
 function formPanel() { if (!P.held) return null; return ['Borrowed Form', '<p class="note">Choose a shape. Your gear, stats and footprint stay your own.</p>' + MG.FORMS.map(f => btn('mform', cap1(MON[f].n), { f }, 'ac')).join(' ')]; }
+/* UOR-1b: a rune tome's own window (Open on the tome) */
+function tomePanel() {
+  const t = P.pack.items.find(i => i.uid === PANEL_TOME && i.id === 'rune_tome'); if (!t) return null;
+  const E = MG.tomeRunes(t), c = MG.tomeCharges(t), marked = runes().filter(r => r.mark).length, sc = SF.count(P.pack, MG.SPELL[MG.TOME.RECALL].scroll), u = t.uid;
+  let h = `<p class="note">${E.length} / ${MG.TOME.RUNES} runes · ${c} / ${MG.TOME.CHARGES} charges. Cast Rune Recall or Rune Gate and choose a place from the tome, or spend a charge: Recall with no reagents, mana or Magery.</p>`;
+  if (marked) h += btn('mtomeadd', `Put in marked runes (${marked})`, { u }, 'ac') + ' ';
+  if (sc && c < MG.TOME.CHARGES) h += btn('mtomecharge', `Bind Recall scrolls (${sc})`, { u });
+  if (!E.length) h += '<p class="note">The tome is empty. Mark a rune with Mark Rune, then put it in.</p>';
+  E.forEach((e, i) => { h += `<div class="row"><span class="nm">${esc(e.name)}</span>${c ? btn('mtomego', 'Recall (charge)', { u, e: i }, 'ac') : ''}${btn('mtomeout', 'Take out', { u, e: i })}</div>`; });
+  return ['Rune tome', h];
+}
 function gatePanel() { if (!GATE_PROMPT) return null; return ['Rune Gate', `<p>Step through to the other side?</p>${btn('mgate', 'Step through', {}, 'ac')} ${btn('close', 'Stay')}`]; }
 function magicItemActions(it) {
   const d = SF.ITEMS[it.id]; let a = '';
   if (d.spell) { a += btn('mread', 'Read', { s: d.spell }); if (SF.count(P.pack, 'spellbook') && !knownSpells().has(d.spell)) a += btn('mlearn', 'Learn', { s: d.spell }); }
   if (it.id === 'spellbook') a += btn('open', 'Open', { p: 'spells' });
+  if (it.id === 'rune_tome') a += btn('mtome', 'Open', { u: it.uid });   // UOR-1b
   return a;
 }
 
@@ -6661,19 +6768,26 @@ function mageryBoot(saved) {
   // saved while buffed (optional strBuffed, SF-QA-030): statuses are not saved, so the buff ends here and the same Strength rule applies
   const sb = saved && saved.char && saved.char.strBuffed; delete P.strBuffed; if (sb > P.str) P.str = sb;
   recomputeStats();
-  if (!SHOPS.apothecary.includes('black_pearl')) { SHOPS.apothecary.push(...Object.keys(MG.REAGENTS), 'spellbook', 'rune', ...MG.SPELLS.filter(s => s.circle <= 3).map(s => s.scroll)); SHOPS.outlaw.push('nightshade', 'black_pearl', ...MG.SPELLS.filter(s => s.circle === 4 || s.circle === 5).map(s => s.scroll)); }
+  if (!SHOPS.apothecary.includes('black_pearl')) { SHOPS.apothecary.push(...Object.keys(MG.REAGENTS), 'spellbook', 'rune', 'rune_tome', ...MG.SPELLS.filter(s => s.circle <= 3).map(s => s.scroll)); SHOPS.outlaw.push('nightshade', 'black_pearl', ...MG.SPELLS.filter(s => s.circle === 4 || s.circle === 5).map(s => s.scroll)); }
   const L = (k, o) => { if (MON[k] && !MON[k].loot.__mg) Object.assign(MON[k].loot, o, { __mg: 0 }); };
   L('spider', { spider_silk: [1, 3] }); L('wisp', { sulfurous_ash: [1, 3] }); L('smuggler', { black_pearl: [0, 2], nightshade: [0, 2] }); L('boar', { mandrake_root: [0, 1] }); L('captain', { black_pearl: [2, 4], blood_moss: [1, 3] }); L('bellkeeper', { [MG.SPELLS[50].scroll]: [1, 1] });
   mageryUi();
 }
 /* the spellbook panels, their actions and the Cancel button (offline at boot; online from owEnter, MP-05-06) */
 function mageryUi() {
-  Object.assign(PANELS, { spells: spellbookPanel, mrunes: runePanel, mmark: markPanel, mform: formPanel, mgate: gatePanel });
+  Object.assign(PANELS, { spells: spellbookPanel, mrunes: runePanel, mmark: markPanel, mform: formPanel, mgate: gatePanel, mtome: tomePanel });
   Object.assign(ACT, {
     mtab: d => { PTAB = d.c; MDET = null; renderPanel(true); }, mdet: d => { MDET = MDET === d.s ? null : d.s; renderPanel(); },
     mcast: d => { closePanel(); castSlot(d.s); }, mread: d => { closePanel(); castSlot(d.s, { scroll: true }); },
     mlearn: d => { const r = MG.learn(P.pack, MG.SPELL[d.s].scroll); log(r.ok ? `${r.spell.n} is written into your spellbook.` : cap1(r.reason) + '.', r.ok ? '#7ee08a' : '#ffb070'); renderPanel(); save(); },
-    mrune: d => { if (P.held) releaseHeld({ rune: true }, { rune: d.u }); }, mmarkok: d => { closePanel(); if (P.held) releaseHeld({ rune: true }, { rune: d.u, confirm: true }); },
+    mrune: d => { if (P.held) releaseHeld({ rune: true }, d.e === undefined ? { rune: d.u } : { rune: d.u, entry: +d.e }); },
+    /* UOR-1b: the rune tome (online these reach the server: src/online.js owTomeAct) */
+    mtome: d => { PANEL_TOME = +d.u; openPanel('mtome'); },
+    mtomeadd: d => { const t = P.pack.items.find(i => i.uid === +d.u); let n = 0; for (const r of runes().filter(r => r.mark)) { const x = MG.tomeAdd(P.pack, t, r); if (!x.ok) { if (!n) log(x.reason, '#ffb070'); break; } n++; }
+      if (n) { log(`${n} rune${n === 1 ? '' : 's'} put into the tome.`, '#ffe08a'); snd('ui.page'); save(); } renderPanel(); },
+    mtomeout: d => { const t = P.pack.items.find(i => i.uid === +d.u), r = MG.tomeTake(P.pack, t, +d.e, cap()); log(r.ok ? `You take the rune for ${r.name} out of the tome.` : r.reason, r.ok ? '#ffe08a' : '#ffb070'); if (r.ok) save(); renderPanel(); },
+    mtomecharge: d => { const t = P.pack.items.find(i => i.uid === +d.u), r = MG.tomeCharge(P.pack, t); log(r.ok ? `${r.n} scroll${r.n === 1 ? '' : 's'} bound into the tome (${MG.tomeCharges(t)} charges).` : r.reason, r.ok ? '#ffe08a' : '#ffb070'); if (r.ok) save(); renderPanel(); },
+    mtomego: d => { closePanel(); castSlot(MG.TOME.RECALL, { charge: { u: d.u, e: d.e } }); }, mmarkok: d => { closePanel(); if (P.held) releaseHeld({ rune: true }, { rune: d.u, confirm: true }); },
     mform: d => { if (P.held) releaseHeld(P, { form: d.f }); }, mgate: stepGate, mcancel: cancelCast });
   bindMagicInput();
 }
@@ -11529,6 +11643,7 @@ const lawHuman = e => !!e && (e === P || npcCombatant(e));
 function notoOf(e) {
   if (!e) return null; if (e.kind === 'remote') return e.noto || 'innocent';   // online: another character's notoriety is the server's (src/online.js)
   if (e === P && typeof ONW !== 'undefined' && ONW) return P.onlineNoto || 'innocent';   // and yours
+  if (e.kind === 'npc' && e.online) return e.noto || 'innocent';   // online: a person of the world (an Ashfen outlaw grey or red) as the server says
   if (e.kind === 'npc' && e.role === 'outlaw') return 'murderer';
   if (!lawHuman(e)) return null; return LAW.notoriety(aidOf(e), GT);
 }
@@ -14530,6 +14645,7 @@ function finishFirstAid() {
   if (!b.self && (dist(P, e) > SF.FIRST_AID.range || !los(P, e))) { floater(P.x, P.y, 'out of reach', '#ffb070'); return out(`${cap1(who)} moved out of reach; the ${FA_WORD[b.kind]} is wasted.`); }
   const now = SF.firstAidKind(st);
   if (now !== b.kind) return out(b.kind === 'res' ? `${cap1(who)} is no longer a ghost.` : now === 'res' ? `${cap1(who)} died before you finished.` : now === 'cure' ? `${cap1(who)} was poisoned before you finished; this bandage was for wounds.` : now === 'heal' ? `The poison is already gone; this bandage was for poison.` : `${cap1(who)} no longer needs treatment.`);
+  questEvent({ type: 'bandage', kind: b.kind });   // a treatment carried through counts for Brother Cael's quest, whatever the dice say
   const real = b.kind !== 'heal', heal = real ? svReal('healing') : sv('healing'), ana = real ? svReal('anatomy') : sv('anatomy');   // cure and resurrection: the 60/60 and 80/80 thresholds read real skill
   const r = SF.firstAidResolve({ kind: b.kind, heal, ana, slips: b.slips, missing: st.max - st.hp }, R);
   if (r.chance > 0) { skillCheck('healing', 0, 120); skillCheck('anatomy', 0, 120); }    // each real treatment teaches (a sure heal still teaches up to 100.0); one the healer cannot attempt does not
@@ -17062,9 +17178,10 @@ const PANELS = {
     for (const it of c.cont.items) h += `<div class="row">${rowIcon(it)}<span class="nm">${esc(iname(it))}</span>${btn('take', 'Take', { u: it.uid })}${it.qty > 1 ? btn('take', 'Half', { u: it.uid, half: 1 }) : ''}</div>`;
     if (c.mon && !c.skinned) h += '<p>' + btn('skin', 'Carve the remains', {}) + '</p>';
     return [cap1(c.name), h]; },
-  bank: () => { let h = `<div class="note">Bank storage is safe when you die. One account at every bank: the Quay, Mynoc, Vespar, Skara Bryn, Moonglen and the camp strongbox.</div>${btn('depgold', 'Deposit all gold', {}, 'ac')}<div class="sec">Bank (${SF.count(P.bank, 'gold')} gold)</div>`;
-    if (!P.bank.items.length) h += '<p class="note">Empty.</p>'; for (const it of P.bank.items) h += `<div class="row">${rowIcon(it)}<span class="nm">${esc(iname(it))}</span>${btn('wd', 'Withdraw', { u: it.uid })}</div>`;
-    h += '<div class="sec">Pack</div>'; for (const it of P.pack.items) if (SF.ITEMS[it.id].trade) h += `<div class="row">${rowIcon(it)}<span class="nm">${esc(iname(it))}</span>${btn('dep', 'Deposit', { u: it.uid })}</div>`;
+  bank: () => { let h = `<div class="note">Bank storage is safe when you die. One account at every bank: the Quay, Mynoc, Vespar, Skara Bryn, Moonglen and the camp strongbox.</div>${btn('depgold', 'Deposit all gold', {}, 'ac')}${P.talkTo && npcAvail(P.talkTo) ? gqHere(P.talkTo).map(gqBlock).join('') : ''}<div class="sec">Bank (${SF.count(P.bank, 'gold')} gold)</div>`;
+    h += noteRow();   // UOR-1a: write a bank note
+    if (!P.bank.items.length) h += '<p class="note">Empty.</p>'; for (const it of P.bank.items) h += `<div class="row">${rowIcon(it)}<span class="nm">${esc(iname(it))}</span>${it.id === 'bank_note' ? btn('notecash', 'Cash', { u: it.uid }, 'ac') : ''}${btn('wd', 'Withdraw', { u: it.uid })}</div>`;
+    h += '<div class="sec">Pack</div>'; for (const it of P.pack.items) if (SF.ITEMS[it.id].trade) h += `<div class="row">${rowIcon(it)}<span class="nm">${esc(iname(it))}</span>${it.id === 'bank_note' ? btn('notecash', 'Cash', { u: it.uid }, 'ac') : ''}${btn('dep', 'Deposit', { u: it.uid })}</div>`;
     for (const s of SF.EQ.SLOT_IDS) { const it = P.equip[s]; if (it && SF.ITEMS[it.id].trade) h += `<div class="row">${rowIcon(it)}<span class="nm">${esc(iname(it))} <span class="note">worn</span></span>${btn('depeq', 'Deposit', { s })}</div>`; }
     return [P.talkTo ? P.talkTo.name : 'Bank', h]; },
   shop: () => { const n = P.talkTo; if (!npcAvail(n) || dist(n, P) > 4) return null; const stock = SHOPS[n.role] || [], work = gqHere(n), oc = typeof owShopNums === 'function' ? owShopNums(n) : null; const tab = PTAB || (work.some(id => gqReady(id) || (gq(id).s === 'done' && gqOwed(id))) ? 'work' : 'buy'); let h = `<div class="tabs">${btn('tab', 'Buy', { t: 'buy' }, tab === 'buy' ? 'ac' : '')}${btn('tab', 'Sell', { t: 'sell' }, tab === 'sell' ? 'ac' : '')}${SF.SK.TRAINERS[n.role] ? btn('tab', 'Lessons', { t: 'learn' }, tab === 'learn' ? 'ac' : '') : ''}${work.length ? btn('tab', 'Work' + (work.some(id => gq(id).s === 'none') ? ' !' : ''), { t: 'work' }, tab === 'work' ? 'ac' : '') : ''}${n.role === 'armourer' ? btn('tab', 'Repair', { t: 'repair' }, tab === 'repair' ? 'ac' : '') : ''}<span class="note" style="margin-left:auto">${SF.count(P.pack, 'gold')} gold${tab === 'sell' && (oc ? oc.purse !== undefined : mktPurse(n) !== null) ? ' · keeper has ' + (oc ? oc.purse : mktPurse(n)) : ''}</span></div>`;
@@ -17072,7 +17189,7 @@ const PANELS = {
     else if (tab === 'learn') h += trainerRows(n);
     else if (tab === 'repair') h += mypRepairRows();   // paid repairs at Mynoc's armourer (src/mynoc-people.js)
     else if (tab === 'buy') for (const id of oc && oc.stock ? oc.stock.map(r => r.itemDef) : stock) { const p = oc && oc.stock ? oc.stock.find(r => r.itemDef === id).price : mktPriceOf(n, id), left = oc && oc.stock ? (oc.stock.find(r => r.itemDef === id).left || '') : mktLeft(n, id), out = left === 'sold out'; const st = SF.ITEMS[id].stack; h += `<div class="row">${rowIcon({ id })}<span class="nm">${esc(SF.itemName({ id, qty: 1 }))}${left ? ` <span class="note">${left}</span>` : ''}</span><span class="v">${p} gp</span>${out ? '' : btn('buy', 'Buy', { id, n: 1 })}${st && !out ? btn('buy', '×10', { id, n: 10 }) : ''}</div>`; }   // v0.92: today's price and what is left (src/market.js); online the server's shelf (MP-04-01)
-    else for (const it of P.pack.items) { if (!SF.ITEMS[it.id].trade || it.id === 'gold') continue; const p = oc && oc.offers ? oc.offers[it.sid] : mktSellPrice(n, it); if (p === undefined) continue; h += `<div class="row">${rowIcon(it)}<span class="nm">${esc(iname(it))}</span><span class="v">${p} gp ea</span>${btn('sell', 'Sell 1', { u: it.uid })}${it.qty > 1 ? btn('sell', 'All', { u: it.uid, all: 1 }) : ''}</div>`; }
+    else for (const it of P.pack.items) { if (!SF.ITEMS[it.id].trade || it.id === 'gold' || SF.ITEMS[it.id].nosell) continue; const p = oc && oc.offers ? oc.offers[it.sid] : mktSellPrice(n, it); if (p === undefined) continue; h += `<div class="row">${rowIcon(it)}<span class="nm">${esc(iname(it))}</span><span class="v">${p} gp ea</span>${btn('sell', 'Sell 1', { u: it.uid })}${it.qty > 1 ? btn('sell', 'All', { u: it.uid, all: 1 }) : ''}</div>`; }
     return [n.name, h]; },
   trainer: () => trainerPanel(),
   log: () => ['Combat and system log', LOG.slice(-150).reverse().map(l => `<div style="color:${l.c};padding:2px 0">${esc(l.t)}</div>`).join('')],
@@ -17138,24 +17255,26 @@ const ACT = {
   take: d => { const c = P.lootOpen; if (!lootGuard(c, 2)) { renderPanel(); return; } const it = findU(c.cont, d.u); if (!it) return; const r = SF.EQ.pickupItem(P, c.cont, { uid: it.uid, qty: d.half ? Math.ceil(it.qty / 2) : it.qty }); if (!r.ok) log(r.reason, '#ffb070'); else { if (it.id === 'gold') snd('loot.coin'); npcdLooted(c, P); /* a person's body: robbing an innocent inside its loot-rights window is a crime (src/npcdeath.js) */ } renderPanel(); if (c.mine || c.pile || c.kind === 'chest') save(); },
   takeall: () => { const c = P.lootOpen; if (!c) return; if (!lootGuard(c, 2)) { renderPanel(); return; } let n = 0, gold = 0; for (const it of c.cont.items.slice()) { const r = SF.EQ.pickupItem(P, c.cont, { uid: it.uid, qty: it.qty }); if (r.ok) { n++; if (it.id === 'gold') gold++; } else { log('Stopped: ' + r.reason, '#ffb070'); break; } } if (n) { snd(gold ? 'loot.coin' : 'loot.rummage'); npcdLooted(c, P); } /* one cue for the whole transfer; Take all is looting too (v0.39) */ renderPanel(); if (c.mine || c.pile || c.kind === 'chest') save(); },
   skin: () => { const c = P.lootOpen || P.sel; if (c && c.mon && !P.ghost && dist(c, P) <= 2) skin(c); else if (P.ghost) lootGuard(c, 2); else log('Stand by the remains.'); },
-  depgold: () => { let g = 0; for (const it of P.pack.items.filter(i => i.id === 'gold')) if (SF.transfer(P.pack, P.bank, it.uid, it.qty).ok) g++; if (g) snd('loot.coin'); save(); renderPanel(); },
-  dep: d => { const it = findU(P.pack, d.u); if (it) SF.transfer(P.pack, P.bank, it.uid, it.qty); save(); renderPanel(); },
-  depeq: d => { const r = SF.EQ.unequipItem(P, { slot: d.s }); if (!r.ok) return; SF.transfer(P.pack, P.bank, r.uid); if (d.s === 'weapon') weaponChanged(); save(); renderPanel(); },
-  wd: d => { const it = findU(P.bank, d.u); if (!it) return; const r = SF.transfer(P.bank, P.pack, it.uid, it.qty, { cap: cap() }); if (!r.ok) log(r.reason, '#ffb070'); save(); renderPanel(); },
+  depgold: () => { let g = 0; for (const it of P.pack.items.filter(i => i.id === 'gold')) if (SF.transfer(P.pack, P.bank, it.uid, it.qty).ok) g++; if (g) { snd('loot.coin'); questEvent({ type: 'trade', op: 'deposit' }); } save(); renderPanel(); },
+  dep: d => { const it = findU(P.pack, d.u); if (it && SF.transfer(P.pack, P.bank, it.uid, it.qty).ok) questEvent({ type: 'trade', op: 'deposit' }); save(); renderPanel(); },
+  depeq: d => { const r = SF.EQ.unequipItem(P, { slot: d.s }); if (!r.ok) return; SF.transfer(P.pack, P.bank, r.uid); questEvent({ type: 'trade', op: 'deposit' }); if (d.s === 'weapon') weaponChanged(); save(); renderPanel(); },
+  notewrite: () => { const el = document.getElementById('notegold'), n = el ? Math.floor(+el.value) : 0; const r = SF.writeNote(P.bank, P.pack, n, cap()); if (!r.ok) { log(r.reason, '#ffb070'); return; } NOTE_UI.v = n; log(`The banker writes you a note for ${SF.goldText(n)} gold.`, '#ffe08a'); snd('ui.page'); save(); renderPanel(); },
+  notecash: d => { const from = findU(P.pack, d.u) ? P.pack : P.bank, it = findU(from, d.u); const r = SF.cashNote(from, it, P.bank); if (!r.ok) { log(r.reason, '#ffb070'); return; } log(`The banker cashes your note: ${SF.goldText(r.gold)} gold into your bank.`, '#ffe08a'); snd('loot.coin'); save(); renderPanel(); },
+  wd: d => { const it = findU(P.bank, d.u); if (!it) return; const r = SF.transfer(P.bank, P.pack, it.uid, it.qty, { cap: cap() }); if (!r.ok) log(r.reason, '#ffb070'); else questEvent({ type: 'trade', op: 'withdraw' }); save(); renderPanel(); },
   tab: d => { PTAB = d.t; renderPanel(true); snd('ui.page'); },
   buy: d => { const q = mktBuy(P.talkTo, d.id, +d.n, SF.count(P.pack, 'gold')); if (!q.ok) { renderPanel(); return log(q.reason, '#ffb070'); } const p = q.cost; const it = SF.EQ.isGear(d.id) || (SF.WEARABLE(d.id) && !SF.ITEMS[d.id].stack) ? SF.EQ.make(d.id, { origin: 'npc' }) : SF.newItem(d.id, +d.n, SF.ITEMS[d.id].stack ? null : { cond: 100 }); // v0.92: from the keeper's real stock at today's price (src/market.js); v0.68.1: pay first, then check the pack as it will really be (the coins weigh too); both happen or neither does
     const pk = P.pack, order = pk.items.slice(), coins = order.filter(i => i.id === 'gold').map(i => [i, i.qty]);
     if (!SF.removeQty(pk, 'gold', p)) { if (q.undo) q.undo(); return log('Not enough gold.', '#ffb070'); }
     const r = SF.addItem(pk, it, cap()); if (!r.ok) { for (const [i, n] of coins) i.qty = n; pk.items.length = 0; pk.items.push(...order); pk.ver++; if (q.undo) q.undo(); return log(r.reason, '#ffb070'); }
-    snd('loot.coin'); renderPanel(); },
+    snd('loot.coin'); questEvent({ type: 'trade', op: 'buy' }); renderPanel(); },
   statlock: d => { const k = d.k; if (!SF.STATS.KEYS.includes(k)) return; const cur = (P.statLocks || SF.STATS.newLocks())[k]; SF.STATS.setLock(P, k, SF.STATS.cycleLock(cur)); save(); eqChanged(); renderPanel(); },
   nrepair: d => { mypRepair(d); renderPanel(); },
-  sell: d => { const it = findU(P.pack, d.u); if (!it) return; if (it.starter) return log('Merchants do not buy back starter gear.', '#ffb070'); const q = mktSell(P.talkTo, it, d.all ? it.qty : 1); if (!q.ok) { say(P.talkTo, q.reason); return log(q.reason, '#ffb070'); } const n = q.qty, g = q.gold; if (q.short) say(P.talkTo, 'That is all I can pay for today.'); it.qty -= n; if (it.qty <= 0) P.pack.items.splice(P.pack.items.indexOf(it), 1); P.pack.ver++; SF.addItem(P.pack, SF.newItem('gold', g)); snd('loot.coin'); renderPanel(); },
+  sell: d => { const it = findU(P.pack, d.u); if (!it) return; if (it.starter) return log('Merchants do not buy back starter gear.', '#ffb070'); if (SF.ITEMS[it.id].nosell) return log('Merchants will not buy that. Any banker cashes a bank note.', '#ffb070'); const q = mktSell(P.talkTo, it, d.all ? it.qty : 1); if (!q.ok) { say(P.talkTo, q.reason); return log(q.reason, '#ffb070'); } const n = q.qty, g = q.gold; if (q.short) say(P.talkTo, 'That is all I can pay for today.'); it.qty -= n; if (it.qty <= 0) P.pack.items.splice(P.pack.items.indexOf(it), 1); P.pack.ver++; SF.addItem(P.pack, SF.newItem('gold', g)); snd('loot.coin'); questEvent({ type: 'trade', op: 'sell' }); renderPanel(); },
   train: d => { const n = P.talkTo; if (!n || dist(n, P) > 4 || !(SF.SK.TRAINERS[trainerRole(n)] || []).includes(d.k)) return log('Speak to a teacher of that skill.', '#ffb070');
     if (d.t !== undefined) TRUI[d.k] = +d.t;
     const free = P.freeLessons > 0, q = SF.SK.train(P, d.k, SF.count(P.pack, 'gold'), free, trainTo(d.k)); if (!q.ok) { say(n, q.reason); log(q.reason, '#ffb070'); return renderPanel(); }
     if (q.price) SF.removeQty(P.pack, 'gold', q.price); else P.freeLessons--;
-    delete TRUI[d.k]; say(n, q.full ? 'That is all I can teach thee.' : 'Practise what I have shown thee.'); log(`${n.name.split(',')[0]} teaches you ${SF.SKILL[d.k].n}: ${f1(q.to - q.tenths)} → ${f1(q.to)}${q.price ? ' for ' + q.price + ' gold' : ' (a free lesson)'}.`, '#7fd4ff'); snd('loot.coin'); save(); renderPanel(); },
+    delete TRUI[d.k]; say(n, q.full ? 'That is all I can teach thee.' : 'Practise what I have shown thee.'); log(`${n.name.split(',')[0]} teaches you ${SF.SKILL[d.k].n}: ${f1(q.to - q.tenths)} → ${f1(q.to)}${q.price ? ' for ' + q.price + ' gold' : ' (a free lesson)'}.`, '#7fd4ff'); snd('loot.coin'); questEvent({ type: 'trade', op: 'train', skill: d.k }); save(); renderPanel(); },
   trto: d => { if (!P.skills[d.k]) return; TRUI[d.k] = +d.t; renderPanel(); },
   skgrp: d => { SKUI.closed[d.g] = !SKUI.closed[d.g]; renderPanel(); },
   skview: () => { SKUI.real = !SKUI.real; renderPanel(); },
@@ -17174,7 +17293,15 @@ const ACT = {
 let ROTOK = false;
 /* counter actions re-check the live situation, not just that a button was drawn: alive, the right panel still open, the same
    keeper still there and within reach, and for a purchase a whole quantity of something this keeper sells. */
-const COUNTER_ACT = { depgold: 'bank', dep: 'bank', depeq: 'bank', wd: 'bank', buy: 'shop', sell: 'shop', train: 'trainer' };
+/* UOR-1a: the bank panel's note writer (offline and online: the same row; online the server writes it) */
+const NOTE_UI = { v: 0 };
+function noteRow() {
+  const have = SF.count(P.bank, 'gold'), mx = Math.min(SF.NOTE.MAX, have);
+  if (mx < SF.NOTE.MIN) return `<p class="note">Bank notes: a banker writes a note for ${SF.goldText(SF.NOTE.MIN)} to ${SF.goldText(SF.NOTE.MAX)} gold from your bank; any banker cashes it back. Your bank needs ${SF.goldText(SF.NOTE.MIN)} gold first.</p>`;
+  const v = Math.max(SF.NOTE.MIN, Math.min(mx, NOTE_UI.v || SF.NOTE.MIN));
+  return `<div class="row"><span class="nm">Write a bank note for <input id="notegold" type="number" inputmode="numeric" min="${SF.NOTE.MIN}" max="${mx}" step="1" value="${v}" style="width:7em" aria-label="Gold on the note"> gold <span class="note">(from your bank; any banker cashes it)</span></span>${btn('notewrite', 'Write note', {}, 'ac')}</div>`;
+}
+const COUNTER_ACT = { depgold: 'bank', dep: 'bank', depeq: 'bank', wd: 'bank', notewrite: 'bank', notecash: 'bank', buy: 'shop', sell: 'shop', train: 'trainer' };
 /* v0.61.3: a lesson is bought from whoever teaches it (SF.SK.TRAINERS by role): a teacher's own Lessons panel (Master Vey, the
    guards) or the Lessons tab of a shopkeeper who also teaches (Harl the smith). */
 function atCounter(kind) { const n = P && P.talkTo; if (!n || !P || P.ghost || !npcAvail(n) || dist(n, P) > 4) return false;
@@ -17289,6 +17416,10 @@ const GUILDS = [
   { k: 'abmine', n: 'The King’s Mine', npc: 'miner', town: 'abeerdoom', who: 'Greta Delve, mine foreman', where: 'at the King’s Mine', buys: 'Teaches mining. Her miners work the mountain face by the mine mouth and smelt at the mine forge.', q: ['FI1'] },
   { k: 'abbarracks', n: 'The Royal Barracks', npc: 'trainer', town: 'abeerdoom', who: 'Sergeant-at-arms Roderic Hale', where: 'in the Royal Barracks, in the castle courtyard', buys: 'Teaches the weapon skills. Drills recruits for the watch in the yard by the barracks.', q: ['BW1', 'CG1'] },
   { k: 'abforgeyard', n: 'The Mine Forge', npc: 'smith', town: 'abeerdoom', who: 'Tobias Ironhand, mine-forge smith', where: 'at the mine forge, west of the King’s Mine mouth', buys: 'Teaches smithing. Forges blades for Hammer & Mail.', q: ['ED1'] },
+  { k: 'abbank', n: 'The West Bank', npc: 'banker', town: 'abeerdoom', who: 'Aldous Penwright, West Bank banker', where: 'at the West Bank, on the Exchange', buys: 'Keeps your gold and goods safe, at every bank in Anniabreen.', q: ['BK1'] },
+  { k: 'abprov', n: 'Brightwater Provisions', npc: 'provisioner', town: 'abeerdoom', who: 'Hal Brightwater, provisioner', where: 'at Brightwater Provisions, by the Exchange', buys: 'Sells tools and supplies, and buys what you carry in.', q: ['FP1'] },
+  { k: 'abwhite', n: 'House of the White Hand', npc: 'healer', town: 'abeerdoom', who: 'Brother Cael, healer', where: 'at the House of the White Hand', buys: 'Teaches healing and tends the hurt.', q: ['BD1'] },
+  { k: 'abmercy', n: 'Mercy House', npc: 'healer', town: 'abeerdoom', who: 'Sister Ilse, healer', where: 'at Mercy House', buys: 'Teaches healing, and speaks for the dead.', q: ['LS1'] },
   { k: 'mining', n: 'Mining', npc: 'assay', who: 'Dena, assaymaster', buys: 'Buys named ore and ingots, and pays for prospecting.', q: ['M1'] },
   { k: 'smithing', n: 'Blacksmithing', npc: 'qsmith', who: 'Mara, quay smith', buys: 'Buys fittings and arms, and orders repairs.', q: ['S1'] },
   { k: 'woodworking', n: 'Woodworking', who: 'Elin, timber scaler', buys: 'Buys boards, handles and seasoned stock.', later: true },
@@ -17343,7 +17474,39 @@ const GQD = {
       { t: () => `Forge 1 iron dagger at the mine forge anvil with tongs (${tutDaggerPct()}% a try for you; a failed try uses up the bar and the strap)`, short: () => `Forge an iron dagger at the mine forge (${tutDaggerPct()}% a try)`, need: 1, ev: e => e.type === 'make' && e.out === 'dagger' && e.mat === 'iron' && e.stn === 'anvil' && e.town === 'abeerdoom' ? e.qty : 0, own: e => e.uid, at: () => TUT_SPOT.anvil() },
       { t: 'Give Tobias Ironhand the dagger you forged', short: 'Give Tobias the dagger', deliver: { id: 'dagger', mat: 'iron', n: 1, fresh: true, own: 'ED1' }, at: () => gqNpc(GQD.ED1) }],
     reward: { gold: 20, items: [{ id: 'tongs', starter: true }] }, done: '“A true edge. That one goes on Hammer & Mail’s rack. Take the purse, and fresh tongs: yours are worn by now.”',
-    next: 'More of Tobias’s work opens in a later build.' } };
+    next: 'More of Tobias’s work opens in a later build.' },
+  /* Starter lessons (Stage 4): short errands that teach how the town's services work. plain: no skill header (no skill is asked for). Their steps count
+     the counter's own acts (questEvent 'trade': buy, sell, deposit, withdraw, train; 'bandage': a treatment carried through), online too (server/src/world/quests.ts). */
+  BK1: { id: 'BK1', guild: 'abbank', npc: 'banker', town: 'abeerdoom', giver: 'Aldous Penwright', skill: 'itemidentification', min: 0, plain: true, n: 'A Safe Place for Gold',
+    say: '“What is in the bank is safe when you die, and safe from thieves. Gold in your pack is not, and neither is a purse in a corpse’s hand. Here are twenty gold as a start: put them into the bank with Deposit all gold, then take something out again, so you know the way both ways. Every bank in Anniabreen holds the same account.”',
+    grant: [{ id: 'gold', qty: 20 }],
+    steps: [
+      { t: 'Deposit gold into your bank box (open the bank and press Deposit all gold)', short: 'Deposit gold in the bank', need: 1, ev: e => e.type === 'trade' && e.op === 'deposit' ? 1 : 0, at: () => gqNpc(GQD.BK1) },
+      { t: 'Take something out of your bank box (press Withdraw beside it)', short: 'Withdraw from the bank', need: 1, ev: e => e.type === 'trade' && e.op === 'withdraw' ? 1 : 0, at: () => gqNpc(GQD.BK1) }],
+    reward: { gold: 10 }, done: '“There. Keep a purse for the road and the rest here. Wear nothing you cannot afford to lose where the dead can take it.”',
+    next: 'Hal Brightwater at Brightwater Provisions teaches buying and selling (A Fair Price).' },
+  FP1: { id: 'FP1', guild: 'abprov', npc: 'provisioner', town: 'abeerdoom', giver: 'Hal Brightwater', skill: 'itemidentification', min: 0, plain: true, n: 'A Fair Price',
+    say: '“A shop sells at one price and buys at a lower one: that gap is how I eat. Learn it with your own coin. I give you twenty gold: buy one thing at my counter, then sell something back to me, and see what the difference is. Prices move with what is on the shelves, so look before you pay. A shopkeeper only has so much gold in his till, too.”',
+    grant: [{ id: 'gold', qty: 20 }],
+    steps: [
+      { t: 'Buy anything at Hal’s counter (open the Buy tab)', short: 'Buy something from Hal', need: 1, ev: e => e.type === 'trade' && e.op === 'buy' ? 1 : 0, at: () => gqNpc(GQD.FP1) },
+      { t: 'Sell something back to Hal (the Sell tab shows what he pays for each thing you carry; starter gear is never bought back)', short: 'Sell something to Hal', need: 1, ev: e => e.type === 'trade' && e.op === 'sell' ? 1 : 0, at: () => gqNpc(GQD.FP1) }],
+    reward: { gold: 10 }, done: '“Now you know what a shop pays and asks. Sell loot where the price is best, and never carry your savings to a fight.”',
+    next: 'Brother Cael at the House of the White Hand teaches the bandage (Binding Wounds).' },
+  BD1: { id: 'BD1', guild: 'abwhite', npc: 'healer', town: 'abeerdoom', giver: 'Brother Cael', skill: 'healing', min: 0, plain: true, n: 'Binding Wounds',
+    say: '“A bandage is the cheapest healer there is. Use it on yourself, or on a friend, standing close and in sight; it takes a few heartbeats and a blow will spoil it. Cure poison and raise the fallen come with skill, later. Here are three bandages. Hurt yourself in an honest fight first: the rats in the barracks yard south of Hale’s hall will oblige. Then bind two wounds and come back.”',
+    grant: [{ id: 'bandage', qty: 3 }],
+    steps: [
+      { t: 'Bind 2 wounds with a bandage: use it from your pack on yourself or a hurt friend, and stay still while it works', short: 'Bind two wounds', need: 2, ev: e => e.type === 'bandage' && e.kind === 'heal' ? 1 : 0, at: () => gqNpc(GQD.BD1) }],
+    reward: { gold: 10, items: [{ id: 'bandage', qty: 5, n: '5 bandages' }] }, done: '“Steady hands. Healing grows with every wound you bind, and Anatomy makes each bandage count for more. Sister Ilse at Mercy House will tell you about the dead.”',
+    next: 'Sister Ilse at Mercy House offers A Lesson Paid For and speaks of death.' },
+  LS1: { id: 'LS1', guild: 'abmercy', npc: 'healer', town: 'abeerdoom', giver: 'Sister Ilse', skill: 'healing', min: 0, plain: true, n: 'A Lesson Paid For',
+    say: '“Skill is learned by doing, and by being taught. Any teacher in the city will sell you a lesson: you choose how far it goes, and see the price before you pay. A teacher takes you only to 33 points, no further. Here are twenty gold: buy a lesson from me or any teacher. And if you ever die, you walk on as a ghost: go to a healer such as Brother Cael or myself, and ask to be restored. Your belongings wait on your body.”',
+    grant: [{ id: 'gold', qty: 20 }],
+    steps: [
+      { t: 'Buy a lesson from any teacher (open Learn, pick a skill, choose how many points)', short: 'Buy a lesson from a teacher', need: 1, ev: e => e.type === 'trade' && e.op === 'train' ? 1 : 0, at: () => gqNpc(GQD.LS1) }],
+    reward: { gold: 10 }, done: '“Good. Practise what you were taught. And remember the way back if the dead take you: the nearest healer will restore you.”',
+    next: 'More starter errands open in a later build.' } };
 /* Stage 2 helpers: the melee weapon families Hale drills, the war-mode key, day and night, the dagger chance, and where the work is */
 const TUT_MELEE = ['swordsmanship', 'macefighting', 'fencing'];
 const tutMelee = w => !!w && TUT_MELEE.includes(w.skill) && !w.ammo && w.fam !== 'Unarmed';
@@ -17450,7 +17613,7 @@ function guildObjective() {
 const rwItem = i => i.n || 'a fresh ' + SF.ITEMS[i.id].n.toLowerCase();
 function gqRewardText(d) { return `${d.reward.gold} gold${(d.reward.items || []).map(i => ' and ' + rwItem(i)).join('')}`; }
 function gqBlock(id) {
-  const d = GQD[id], q = gq(id); let h = `<div class="sec">${esc(d.n)} <span class="note">· ${SF.SKILL[d.skill].n} ${d.min}</span></div>`;
+  const d = GQD[id], q = gq(id); let h = `<div class="sec">${esc(d.n)}${d.plain ? '' : ` <span class="note">· ${SF.SKILL[d.skill].n} ${d.min}</span>`}</div>`;
   if (q.s === 'none' && d.after && gq(d.after).s !== 'done') return h + `<p class="note">After ${esc(GQD[d.after].n)}.</p>`;
   if (q.s === 'none') { h += `<p>${d.say}</p>`; if (d.town) h += `<p class="note">Steps: ${d.steps.map(s => esc(stepShort(s))).join('; ')}. Reward: ${esc(gqRewardText(d))}.</p>`; h += sv(d.skill) >= d.min ? `<div class="row">${btn('gqacc', 'Accept: ' + d.n, { q: id }, 'ac')}</div>` : `<p class="note">${d.under ? esc(d.under) + ' ' : ''}Come back at ${SF.SKILL[d.skill].n} ${d.min} (you have ${sv(d.skill).toFixed(1)}).</p>`; }
   else if (q.s === 'active') { h += stepList(id); h += gqReady(id) ? `<div class="row">${btn('gqclaim', d.steps.some(s => s.deliver) ? 'Hand over and claim' : 'Show and claim', { q: id }, 'ac')}</div>` : `<p class="note">${esc(npcTip(id))}</p>`; if (gqMoreOk(id)) h += `<div class="row">${btn('gqmore', 'Ask for more practice iron', { q: id })}</div>`; }
@@ -17474,6 +17637,10 @@ function npcTip(id) {
   if (id === 'CG1') return tutDay() ? '“North of the castle, past the north road. The gate is in the east fence.”' : '“Night now. The dead are up in numbers; I would wait for daylight.”';
   if (id === 'ED1') { const i = gqStep(id); return i === 0 ? (findTool('tongs') ? '“My anvil, beside the forge. Weapons, then Dagger, in iron.”' : '“No tongs? Hal Brightwater sells them on the square.”') : '“Let me see it.”'; }
   if (id === 'FI1') { const i = gqStep(id), ore = SF.countMat(P.pack, 'ore', 'iron'); return i === 0 ? (findTool('pickaxe') ? '“Right at the mine mouth, on the mountain face. Swing at the rock.”' : '“No pick? Hal Brightwater sells them on the square.”') : i === 1 ? (ore >= 3 ? '“The mine forge is west of here. Open crafting at the forge and smelt iron.”' : '“A bad smelt eats an ore. Back to the same face for another three.”') : '“Show me the bar, and keep it.”'; }
+  if (id === 'BK1') return gqStep(id) === 0 ? '“Open the bank here and press Deposit all gold.”' : '“Press Withdraw beside anything in your bank box.”';
+  if (id === 'FP1') return gqStep(id) === 0 ? '“Talk to Hal and open the Buy tab.”' : '“Open the Sell tab; sell back what you bought. Not starter gear.”';
+  if (id === 'BD1') return SF.count(P.pack, 'bandage') ? '“Use a bandage from your pack. You must be hurt to be bound.”' : '“Out of bandages? Hal Brightwater sells them.”';
+  if (id === 'LS1') return '“Open the teacher’s Learn list, choose how many points, and pay.”';
   if (id === 'M1') return findTool('pickaxe') ? 'The marked faces are just west of here.' : 'No pick? Use mine at the marked faces just west of here.';
   if (id === 'S1') { const i = gqStep(id); return i === 0 ? '“Harl sells bars for 16 gold, or Dena will show you the quarry.”' : i === 1 ? '“Stand between the forge and my anvil. Mind your bar — a bad strike wastes it.”' : '“Four, and the rest are yours.”'; }
   return '';
@@ -17501,7 +17668,7 @@ function guildJournal() {
     for (const id of G.q) { const d = GQD[id], q = gq(id), tr = P.cx.track === id;
       const tb = q.s !== 'done' ? btn('gqtrack', tr ? 'Tracking' : 'Track', { q: id }, tr ? 'ac' : '') : '';
       if (q.s === 'none' && d.after && gq(d.after).s !== 'done') h += `<div class="row"><span class="nm" style="opacity:.6"><b>${esc(d.n)}</b> <span class="note">after ${esc(GQD[d.after].n)}</span></span></div>`;
-      else if (q.s === 'none') h += `<div class="row"><span class="nm"><b>${esc(d.n)}</b> <span class="note">${SF.SKILL[d.skill].n} ${d.min} · speak to ${esc(G.who.split(',')[0])}</span></span>${tb}</div>`;
+      else if (q.s === 'none') h += `<div class="row"><span class="nm"><b>${esc(d.n)}</b> <span class="note">${d.plain ? '' : SF.SKILL[d.skill].n + ' ' + d.min + ' · '}speak to ${esc(G.who.split(',')[0])}</span></span>${tb}</div>`;
       else if (q.s === 'active') h += `<div class="row"><span class="nm"><b>${esc(d.n)}</b>${gqReady(id) ? ' <span class="note">ready to hand in</span>' : ''}</span>${tb}</div>` + stepList(id);
       else h += `<div class="row"><span class="nm" style="opacity:.6"><b>${esc(d.n)}</b> · complete</span></div><p class="note">${esc(d.next)}</p>`; } }
   if (P.cx.ledger) h += ledgerHtml();
@@ -21934,6 +22101,13 @@ if (typeof window !== 'undefined' && window.__GM) Object.assign(window.__GM, { i
    bard { op: 'play' | 'peace' } or bard { op: 'entice', nid } or bard { op: 'provoke', nid, nid2 } (creatures). The bard hears
    combat { k: 'bard', op, ok, msg, n?, dur?, t?, t2? }; everyone in view sees combat { k: 'song', a, op, ok, t?, t2?, mons?, r? }
    (mons: the creatures calmed). Refusals: combat { k: 'refused', what: 'bard', reason }.
+   Since build vNEXT (UOR-1a / UOR-1b, bank notes and rune tomes; no version change; docs/design/BANK_NOTES_AND_RUNE_TOMES.md): at a
+   bank counter { op: 'note', at, qty } writes a bank note for qty gold (1,000 to 1,000,000) out of the bank into the backpack, and
+   counter { op: 'cash', at, item } cashes a note (backpack or bank) into the bank. item { op: 'tomeadd', item, into } puts a marked
+   rune into a rune tome, item { op: 'tomeout', item, entry } takes the tome's place entry out as a marked rune, item { op:
+   'tomecharge', item } binds Rune Recall scrolls into it as charges; the page hears combat { k: 'tome', op, msg } and inv. A Rune
+   Recall or Rune Gate release may name a tome and its place (cast { op: 'release', rune, entry }); cast { op: 'prep', spell:
+   'magery.32', tome, entry } spends one of the tome's charges on Rune Recall to that place (no scroll, reagents, mana or Magery).
    Since build vNEXT (MP-08b, parties; no version change: older clients ignore the new kinds): party { op: 'invite', nid } invites
    another character in view (you lead a new party, or must lead yours), party { op: 'accept' | 'decline' } answers the invitation
    you hold (it stands 30 s), party { op: 'leave' } leaves, party { op: 'remove', id } (leader only) removes a member, party
@@ -21973,11 +22147,11 @@ if (typeof window !== 'undefined' && window.__GM) Object.assign(window.__GM, { i
   P.PARTY_MAX = 10;                   // MP-08b: members in one party, the leader included
   P.HOTBAR_SLOTS = 12;   // MP-05-03b: the page keeps 9 (three pages of three); a little room
   P.CAST_OPS = ['prep', 'release', 'cancel', 'meditate'];   // MP-05-06: prepare a spell, release the held one at a target (nid: yourself, a character or a creature; MP-05-06b: rune, or x and y, for the travel spells), let it go
-  P.COUNTER_OPS = ['open', 'buy', 'sell', 'deposit', 'depositgold', 'depositworn', 'withdraw', 'train', 'quest'];
+  P.COUNTER_OPS = ['open', 'buy', 'sell', 'deposit', 'depositgold', 'depositworn', 'withdraw', 'train', 'quest', 'note', 'cash'];   // note / cash (UOR-1a): write a bank note for qty gold out of the bank; cash the note item (backpack or bank) into the bank
   P.QUEST_ACTS = ['accept', 'claim', 'more'];   // MP-05-10: counter { op: 'quest', at, quest, act } at the quest's giver
   P.GATHER_OPS = ['start', 'survey', 'stop', 'camp'];   // camp (MP-05-05b): game.js campUse (make camp, light kindling or cut it), no tile
   P.CRAFT_OPS = ['make', 'repair', 'stop'];
-  P.ITEM_OPS = ['equip', 'unequip', 'drop', 'take', 'takeall', 'split', 'merge', 'mergeall', 'open', 'use', 'poison', 'decode', 'dig', 'learn', 'carve', 'armslore', 'taste', 'appraise'];   // armslore / taste / appraise (MP-05-08d): Arms Lore, Taste Identification, Item Identification on an item (docs/server/LORE.md)   // carve (MP-05-04b): item { op: 'carve', from } carves a creature's remains (docs/server/CAMPING.md)   // decode / dig (MP-05-09f): a treasure map read with Cartography, and digging at its spot (item optional: the first decoded map in reach)   // poison (MP-05-02c): item { op: 'poison', item, into? } applies a poison potion to the weapon in hand (no into) or to food (into)
+  P.ITEM_OPS = ['equip', 'unequip', 'drop', 'take', 'takeall', 'split', 'merge', 'mergeall', 'open', 'use', 'poison', 'decode', 'dig', 'learn', 'carve', 'armslore', 'taste', 'appraise', 'tomeadd', 'tomeout', 'tomecharge'];   // tome* (UOR-1b): a marked rune into a rune tome (item: the rune, into: the tome), entry out as a rune (item: the tome, entry), Recall scrolls bound in as charges (item: the tome)   // armslore / taste / appraise (MP-05-08d): Arms Lore, Taste Identification, Item Identification on an item (docs/server/LORE.md)   // carve (MP-05-04b): item { op: 'carve', from } carves a creature's remains (docs/server/CAMPING.md)   // decode / dig (MP-05-09f): a treasure map read with Cartography, and digging at its spot (item optional: the first decoded map in reach)   // poison (MP-05-02c): item { op: 'poison', item, into? } applies a poison potion to the weapon in hand (no into) or to food (into)
   P.SERVER = ['welcome', 'snapshot', 'presence.join', 'presence.leave', 'pong', 'error', 'kicked', 'state', 'actor.enter', 'actor.leave', 'combat', 'gain', 'inv', 'remains', 'counter', 'notice', 'say', 'door', 'gather', 'craft', 'chest', 'tiles', 'fixture', 'folk', 'trade'];   // folk: MP-04-02, what a townsperson is doing now   // notice: a Game Master message to everyone online (v0.44)
   P.RESERVED = ['teleport', 'position', 'attack', 'use', 'equip', 'unequip', 'pickup', 'drop', 'gold', 'skill', 'stat', 'inventory', 'damage', 'loot'];
 
@@ -21997,7 +22171,11 @@ if (typeof window !== 'undefined' && window.__GM) Object.assign(window.__GM, { i
     resync: p => !onlyKeys(p, []) ? 'unexpected field' : null,
     target: p => !onlyKeys(p, ['nid']) || !has(p, 'nid') ? 'nid required' : p.nid === null || (Number.isSafeInteger(p.nid) && p.nid > 0) ? null : 'nid must be a positive whole number or null',
     item: p => {
-      if (!onlyKeys(p, ['op', 'item', 'into', 'slot', 'qty', 'from', 'on', 'x', 'y']) || !P.ITEM_OPS.includes(p.op)) return 'op must be one of ' + P.ITEM_OPS.join(', ');
+      if (!onlyKeys(p, ['op', 'item', 'into', 'slot', 'qty', 'from', 'on', 'x', 'y', 'entry']) || !P.ITEM_OPS.includes(p.op)) return 'op must be one of ' + P.ITEM_OPS.join(', ');
+      if (has(p, 'entry') !== (p.op === 'tomeout')) return p.op === 'tomeout' ? 'tomeout needs entry' : 'entry is for tomeout';
+      if (has(p, 'entry') && !(Number.isSafeInteger(p.entry) && p.entry >= 0 && p.entry < 64)) return 'entry must be a tome entry index';
+      if (p.op === 'tomeadd') return !has(p, 'item') || !has(p, 'into') ? 'tomeadd needs item and into' : ['slot', 'qty', 'from', 'on', 'x', 'y'].some(k => has(p, k)) ? 'tomeadd takes item and into only' : null;   // UOR-1b
+      if (p.op === 'tomeout' || p.op === 'tomecharge') return !has(p, 'item') ? p.op + ' needs item' : ['into', 'slot', 'qty', 'from', 'on', 'x', 'y'].some(k => has(p, k)) ? p.op + ' takes item' + (p.op === 'tomeout' ? ' and entry' : '') + ' only' : null;
       for (const k of ['item', 'into']) if (has(p, k) && !P.isUuid(p[k])) return k + ' must be an item id';
       if (has(p, 'slot') && !(typeof p.slot === 'string' && /^[a-z_]{1,20}$/.test(p.slot))) return 'slot must be a slot name';
       if (has(p, 'qty') && !(Number.isSafeInteger(p.qty) && p.qty >= 1 && p.qty <= 1e9)) return 'qty must be a whole number from 1';
@@ -22028,7 +22206,7 @@ if (typeof window !== 'undefined' && window.__GM) Object.assign(window.__GM, { i
       if (has(p, 'skill') && !(typeof p.skill === 'string' && /^[a-z]{1,30}$/.test(p.skill))) return 'skill must be a skill name';
       if (has(p, 'upTo') && !(p.op === 'train' && Number.isSafeInteger(p.upTo) && p.upTo >= 1 && p.upTo <= 1000)) return 'upTo must be a skill value in tenths, for train';
       if (p.op === 'quest' ? !(typeof p.quest === 'string' && /^[A-Z][A-Z0-9]{1,7}$/.test(p.quest) && P.QUEST_ACTS.includes(p.act)) : has(p, 'quest') || has(p, 'act')) return p.op === 'quest' ? 'quest needs quest (an id) and act (' + P.QUEST_ACTS.join(', ') + ')' : 'quest and act are for quest';
-      const need = { open: [], buy: ['itemDef'], sell: ['item'], deposit: ['item'], depositgold: [], depositworn: ['slot'], withdraw: ['item'], train: ['skill'], quest: ['quest', 'act'] }[p.op];
+      const need = { open: [], buy: ['itemDef'], sell: ['item'], deposit: ['item'], depositgold: [], depositworn: ['slot'], withdraw: ['item'], train: ['skill'], quest: ['quest', 'act'], note: ['qty'], cash: ['item'] }[p.op];
       for (const k of need) if (!has(p, k)) return p.op + ' needs ' + k;
       return null;
     },
@@ -22119,7 +22297,11 @@ if (typeof window !== 'undefined' && window.__GM) Object.assign(window.__GM, { i
     gate: p => !onlyKeys(p, ['id']) || !(Number.isSafeInteger(p.id) && p.id > 0) ? 'id must be a gate id' : null,   // MP-05-06b: step through Rune Gate id
     door: p => !onlyKeys(p, ['i', 'open']) || !(Number.isSafeInteger(p.i) && p.i >= 0 && p.i < 100000) ? 'i must be a door index' : typeof p.open !== 'boolean' ? 'open must be true or false' : null,
     cast: p => {
-      if (!onlyKeys(p, ['op', 'spell', 'scroll', 'nid', 'rune', 'x', 'y', 'name', 'form']) || !P.CAST_OPS.includes(p.op)) return 'op must be one of ' + P.CAST_OPS.join(', ');
+      if (!onlyKeys(p, ['op', 'spell', 'scroll', 'nid', 'rune', 'x', 'y', 'name', 'form', 'entry', 'tome']) || !P.CAST_OPS.includes(p.op)) return 'op must be one of ' + P.CAST_OPS.join(', ');
+      /* UOR-1b, rune tomes: entry (with rune: a tome's item id) names one of its marked places for Rune Recall or Rune Gate; prep with
+         tome (an item id) and entry spends one of that tome's charges on Rune Recall to that entry (no scroll, reagents or mana) */
+      if (has(p, 'entry') && !(Number.isSafeInteger(p.entry) && p.entry >= 0 && p.entry < 64 && (has(p, 'rune') || has(p, 'tome')))) return 'entry must be a tome entry index, with rune or tome';
+      if (has(p, 'tome') && !(p.op === 'prep' && typeof p.tome === 'string' && /^[0-9a-f-]{36}$/.test(p.tome) && has(p, 'entry') && !has(p, 'scroll'))) return 'tome (an item id) goes with prep and entry, without scroll';
       if (has(p, 'spell') && !(typeof p.spell === 'string' && /^[a-z0-9_.]{1,24}$/.test(p.spell))) return 'spell must be a spell id';
       if (has(p, 'scroll') && typeof p.scroll !== 'boolean') return 'scroll must be true or false';
       if (has(p, 'nid') && !(Number.isSafeInteger(p.nid) && p.nid > 0)) return 'nid must be a positive whole number';
@@ -22440,7 +22622,7 @@ if (typeof window !== 'undefined' && window.__GM) Object.assign(window.__GM, { i
   };
   return M;
 });
-const SF_RELEASE = {"build":"0.242","protocol":8,"rules":"98261bea3b1df44c813b28610a270afbad0599509ef7a911570ec60a3bc056bb"};
+const SF_RELEASE = {"build":"0.246","protocol":8,"rules":"a72e672575b00506700ac517794206065c09b212fa4f0e624d9d0fba45d57b99"};
 /* ---------- online play (Server Foundation v1): accounts, the online roster and the alpha presence lobby ----------
    The title screen offers Play Offline (the single-player game, saved in this browser, exactly as before) and Play Online.
    Online talks to the Shardfall server on the same origin (server/; docs/server/). It never reads or writes the offline save
@@ -22792,6 +22974,7 @@ function onWorldSource() {
     trader: onTraderSource,         // MP-04-01b: the travelling merchant, his markets and the cart road
     adventurers: onAdventurersSource,   // MP-04-04d: the wandering adventurers, their homes and hunting grounds
     advTowns: onAdvTownsSource,         // MP-04-04e part 2: the roads between their towns, newcomers' homes
+    expeditions: onExpeditionsSource,   // MP-04-04e part 3: the Sunken Bell's levels and stairs, and the way to it from each town
     folkLines: () => JSON.parse(JSON.stringify(LIFE_LINES)),
     townSpawns: () => Object.fromEntries(CR.TOWNS.map(t => [t.id, CR.townReady(t.id, { shrines: SHRINES, npcs: ANN.npcs, stand: (x, y) => canStand({ kind: 'player' }, x, y) })])) };
 }
@@ -22992,7 +23175,7 @@ function onAdventurersSource() {
   const free = (p, q) => { const n = Math.max(1, Math.ceil(Math.hypot(q[0] - p[0], q[1] - p[1]) * 6)); for (let k = 0; k <= n; k++) if (!canStand({ kind: 'npc' }, p[0] + (q[0] - p[0]) * k / n, p[1] + (q[1] - p[1]) * k / n)) return false;
     return clear(Math.floor(p[0]), Math.floor(p[1]), Math.floor(q[0]), Math.floor(q[1])); };
   for (const e of ADV.list) {
-    const A = e.adv; if (!A || A.crim) continue;
+    const A = e.adv; if (!A) continue;   // MP-04-04e part 3: the Ashfen outlaws too (town 'camp', advGeo's camp), with their crime ('murderer' or 'thief')
     const G = advGeo(A.town), cap = advPower(e), home = [r2(e.home.x), r2(e.home.y)], cands = [];
     for (const s of SPAWNS) {
       const d = MON[s.type]; if (s.quest || !d || d.boss || s.boss || (s.starterMoved && !s.max && !s.nightMax) || ecoP(s.type).temper === 'passive') continue;
@@ -23019,9 +23202,47 @@ function onAdventurersSource() {
     }
     const rw = onRoadWatch(A.town, home, o, pass, free); if (rw) grounds.push(rw);
     for (const g of grounds) if (g.path.length < 2) g.path.push(g.path[0].slice());
-    out.push({ id: e.actorId, name: e.name, style: A.key, town: A.town, courage: A.courage, body: A.body, cloth: A.D.cloth, home, grounds });
+    out.push(Object.assign({ id: e.actorId, name: e.name, style: A.key, town: A.town, courage: A.courage, body: A.body, cloth: A.D.cloth, home, grounds }, A.crim ? { crim: A.crim } : {}));
   }
   return out;
+}
+/* MP-04-04e part 3: dungeon expeditions (src/expeditions.js) for the server, exported into townsfolk.json expeditions. The registry's
+   dungeons as expRegisterBell builds them (the Sunken Bell: its three levels, the first one's way in the first stair STAIRS has onto
+   it), each level's box (LEVELS, LV square), its power (EXP_CFG.power by depth) and its stairs: up (the tile, and where it lands) and
+   down (the tile, where it lands); the mouth (the surface stair, where it lands on level 1, and where its way back up lands); and
+   from each lawful adventurers' town's hub the way to the mouth, searched once with the game's own search (navTo's passable ground,
+   doors open) and string-pulled over standable ground, as the roads between the towns. A town with no way (Moonglen, an island:
+   offline the travel graph's boat) sends no expeditions online. Inside a level the server searches the level's box itself. */
+function onExpeditionsSource() {
+  if (typeof ADV === 'undefined' || !ADV.list.length || typeof LEVELS === 'undefined') return null;
+  const r2 = v => Math.round(v * 100) / 100, o = { doors: true }, pass = navPass(o), clear = navClear(pass, o);
+  const free = (p, q) => { const n = Math.max(1, Math.ceil(Math.hypot(q[0] - p[0], q[1] - p[1]) * 6)); for (let k = 0; k <= n; k++) if (!canStand({ kind: 'npc' }, p[0] + (q[0] - p[0]) * k / n, p[1] + (q[1] - p[1]) * k / n)) return false;
+    return clear(Math.floor(p[0]), Math.floor(p[1]), Math.floor(q[0]), Math.floor(q[1])); };
+  const way = (A, B) => {
+    const [sx, sy] = navSnap(Math.floor(A[0]), Math.floor(A[1])), [gx, gy] = navSnap(Math.floor(B[0]), Math.floor(B[1])), pad = 120;
+    const S = SIM.newSearch({ sx, sy, gx, gy, passable: pass, canStep: navCanStep(o), cost: navCost, minCost: .7, maxNodes: 4000000, goalR: 1.5,
+      bounds: [Math.max(0, Math.min(sx, gx) - pad), Math.max(0, Math.min(sy, gy) - pad), Math.min(W - 1, Math.max(sx, gx) + pad), Math.min(H - 1, Math.max(sy, gy) + pad)] });
+    let st; do st = S.step(1e6); while (st === 'running');
+    if (st !== 'found') return null;
+    const pts = [A].concat(S.path.slice(1, -1).map(([x, y]) => [x + .5, y + .5]), [B]), path = [pts[0]]; let i0 = 0;
+    while (i0 < pts.length - 1) { let j = pts.length - 1; while (j > i0 + 1 && !free(pts[i0], pts[j])) j--; path.push(pts[j]); i0 = j; }
+    return path.map(([x, y]) => [r2(x), r2(y)]);
+  };
+  const lv = (x, y) => levelAt(Math.floor(x), Math.floor(y)), pt = (x, y) => [r2(x), r2(y)];
+  const bell = LEVELS.filter(L => L.dg === 'bell').sort((a, b) => a.id - b.id); if (!bell.length) return null;
+  const levels = [], ids = bell.map(L => L.id);
+  for (let i = 0; i < bell.length; i++) {
+    const L = bell[i], from = i ? bell[i - 1].id : 0, into = STAIRS.find(s => lv(s.to.x, s.to.y) === L.id && lv(s.x + .5, s.y + .5) === from); if (!into) return null;
+    const up = STAIRS.find(s => lv(s.x + .5, s.y + .5) === L.id && s.x === Math.floor(into.to.x) && lv(s.to.x, s.to.y) === from);   // the way back up stands where the way down lands
+    const down = i < bell.length - 1 ? STAIRS.find(s => lv(s.x + .5, s.y + .5) === L.id && lv(s.to.x, s.to.y) === bell[i + 1].id) : null; if (!up || (i < bell.length - 1 && !down)) return null;
+    levels.push({ id: L.id, box: [L.x0, L.y0, L.x0 + LV, L.y0 + LV], power: SIM.EXP_CFG.power[Math.min(i, SIM.EXP_CFG.power.length - 1)],
+      entry: pt(into.to.x, into.to.y + .4), from: pt(into.x + .5, into.y + .5), up: pt(up.x + .5, up.y + .5), upTo: pt(up.to.x, up.to.y + .4),
+      down: down ? pt(down.x + .5, down.y + .5) : null, downTo: down ? pt(down.to.x, down.to.y + .4) : null });
+  }
+  const mouth = levels[0].from, out = levels[0].upTo, ways = {};
+  const hubs = {}; for (const e of ADV.list) if (e.adv && !e.adv.crim && !hubs[e.adv.town]) hubs[e.adv.town] = [r2(e.home.x), r2(e.home.y)];
+  for (const t of Object.keys(hubs).sort()) { const w = way(hubs[t], out); if (w) ways[t] = w; }
+  return { dungeons: [{ id: 'bell', n: 'the Sunken Bell', levels, mouth, out, ways, ids }] };
 }
 /* MP-04-04e part 2: moving on to another town (src/adventurers.js advThink 'On to …', §8 travelling between cities) for the server,
    exported into townsfolk.json advTowns. Each adventurers' town's hub is its first adventurer's home; up to three homes for newcomers
@@ -23351,7 +23572,7 @@ const OW_KEYS_ITEMS = new Set(['c', 'C', 'b', 'B', 'i', 'I']);   // C the paper 
 /* online item UI (Server Items v1): panels and views that only draw are allowed; item changes are sent to the server */
 const OW_UI = new Set(['tfmore', 'bag', 'gear', 'eqwin', 'eqclose', 'eqsel', 'bagfilter', 'bagsort', 'baginspect', 'close', 'tab', 'gearart', 'page', 'assign', 'setslot', 'gqtrack', 'gqrechide']);   // gqtrack / gqrechide: tracking a quest is this page's own (MP-05-10)   // page, assign, setslot: the hotbar (MP-05-03), kept by the server since MP-05-03b (owHotbarSync)
 const OW_ITEM_ACTS = new Set(['equip', 'uneq', 'drop', 'take', 'takeall', 'split', 'mergekind', 'bagmerge', 'useitem', 'bandother', 'slot']);   // useitem / bandother / slot: bandages, potions and food (MP-05-03)
-const OW_COUNTER_ACTS = new Set(['depgold', 'dep', 'depeq', 'wd', 'buy', 'sell', 'train', 'gqacc', 'gqclaim', 'gqmore']);   // gq*: the quest buttons (MP-05-10)   // the game's bank, shop and lesson buttons (Server Economy v1, Server Trainers v1)
+const OW_COUNTER_ACTS = new Set(['depgold', 'dep', 'depeq', 'wd', 'buy', 'sell', 'train', 'gqacc', 'gqclaim', 'gqmore', 'notewrite', 'notecash']);   // notewrite / notecash: bank notes (UOR-1a)   // gq*: the quest buttons (MP-05-10)   // the game's bank, shop and lesson buttons (Server Economy v1, Server Trainers v1)
 const OW_COUNTER_REACH = 4;   // game.js atCounter; the server allows half a tile more for latency   // Space arms on a creature (or stands down); Escape clears the selection
 function owEnter(L, w) {
   if (P) { L.note = 'An offline game is open in this tab. Reload the page to play online.'; return false; }
@@ -23538,6 +23759,7 @@ function owMessage(m) {
 function owFolkEnter(p, now) {
   const e = { kind: 'npc', online: true, folk: true, id: 4e6 + p.nid, nid: p.nid, actorId: p.id, role: p.role, name: p.name, town: p.town || null, home: { x: p.hx, y: p.hy },
     life: { prof: p.prof, town: p.town, doing: p.doing, goal: { act: p.act } }, seated: !!p.sit, x: p.x, y: p.y, sect: p.sect || 0, speed: p.speed || 0, hp: p.max ? p.hp : 1, max: p.max || 1, buf: [[now, p.x, p.y, p.sect || 0, p.speed || 0]] };
+  if (p.noto) e.noto = SF_LAW.LONG[p.noto] || 'innocent';   // MP-04-04e part 3: an Ashfen outlaw, grey or red
   if (p.max) e.fights = true;   // MP-04-01c: Tobin and Hale can be struck (their health comes with them)
   if (p.dest) e.dest = p.dest;   // MP-04-01b: the travelling merchant's next market
   /* MP-04-04d: a wandering adventurer wears its archetype's kit (advMake: SIM.ADV_STYLES' weapon, shield and armour) with its own look */
@@ -23678,6 +23900,7 @@ function owCombat(p) {
   if (p.k === 'party' || p.k === 'pinvite' || p.k === 'pstat') return owPartyNews(p);   // MP-08b
   if (p.k === 'ignore') { ONW.ignores = owIgnoreList(p.list); if (p.msg) log(p.msg, '#9fd0ff'); if (PANEL === 'menu') renderPanel(true); return; }   // MP-08a
   if (p.k === 'meditate' || p.k === 'learned') return owMedNews(p);   // MP-05-06b: your trance, a scroll learned
+  if (p.k === 'tome') { log(String(p.msg || ''), '#ffe08a'); try { snd('ui.page'); if (PANEL) renderPanel(); } catch (e) { } return; }   // UOR-1b: a rune tome changed
   if (p.k === 'venom' && t) { t.poison = { tier: p.tier }; floater(t.x, t.y, 'poisoned', '#5bd65b'); return; }
   /* MP-05-03: bandages, potions, food and poison */
   if (p.k === 'use') return owUseNews(p, a, t);
@@ -23817,7 +24040,14 @@ function owFieldEvent(p, a, t, me) {
   if (me && p.dmg > 0) log(`The flames burn you for ${p.dmg}${p.resisted ? ' (resisted)' : ''}.`, '#ff9a40', 'combat');
 }
 function owRuneAct(a, d) {
-  if (!P.held) return; const sp = P.held.sp, it = P.pack.items.find(i => i.uid === +d.u && i.id === 'rune');
+  if (!P.held) return; const sp = P.held.sp;
+  if (d.e !== undefined) {   // UOR-1b: a place in a rune tome
+    const t = P.pack.items.find(i => i.uid === +d.u && i.id === 'rune_tome'); if (!t || !t.sid) return log('Choose one of your runes.', '#ffb070');
+    if (sp.effect === 'travel_preparation') return log('Mark a rune, then put it into your tome.', '#ffb070');
+    if (!SF.MAGERY.tomeEntry(t, +d.e)) return log('Choose one of the runes in the tome.', '#ffb070');
+    return owSend('cast', { op: 'release', rune: t.sid, entry: +d.e });
+  }
+  const it = P.pack.items.find(i => i.uid === +d.u && i.id === 'rune');
   if (!it || !it.sid) return log('Choose one of your runes.', '#ffb070');
   if (sp.effect === 'travel_preparation') {
     if (a === 'mrune' && it.mark) { PANEL_MARK = { uid: it.uid }; openPanel('mmark'); return; }   // the game's 'Overwrite mark?' panel
@@ -23825,6 +24055,17 @@ function owRuneAct(a, d) {
   }
   if (!it.mark) return log('That rune is blank. Mark it first.', '#ffb070');
   owSend('cast', { op: 'release', rune: it.sid });
+}
+/* UOR-1b, rune tomes: putting runes in, taking one out and binding Recall scrolls are item commands; a charge is a Recall
+   preparation the server spends from the tome (cast { op: 'prep', spell, tome, entry }) */
+const OW_TOME_ACTS = new Set(['mtomeadd', 'mtomeout', 'mtomecharge', 'mtomego']);
+function owTomeAct(a, d) {
+  if (P.ghost) return log('Ghosts cannot handle items.', '#ffb070');
+  const t = P.pack.items.find(i => i.uid === +d.u && i.id === 'rune_tome'); if (!t || !t.sid) return log('Your rune tome is not in your pack.', '#ffb070');
+  if (a === 'mtomeadd') { const L = P.pack.items.filter(i => i.id === 'rune' && i.mark && i.sid).slice(0, SF.MAGERY.TOME.RUNES - SF.MAGERY.tomeRunes(t).length); if (!L.length) return log('Only a marked rune goes into the tome.', '#ffb070'); for (const r of L) owItemCmd('tomeadd', { item: r.sid, into: t.sid }); return; }
+  if (a === 'mtomeout') return owItemCmd('tomeout', { item: t.sid, entry: +d.e });
+  if (a === 'mtomecharge') return owItemCmd('tomecharge', { item: t.sid });
+  if (a === 'mtomego') { if (!ONW.magic) return log('Magic is not online on this server.', '#ffb070'); closePanel(); return owSend('cast', { op: 'prep', spell: SF.MAGERY.TOME.RECALL, tome: t.sid, entry: +d.e }); }
 }
 /* MP-05-06b, Rune Gate: the realm's gates are the server's. They live in the game's own GATES (src/magic.js), so the game draws them
    and its gateTick asks "Step through?" in a mouth; Step through sends gate { id } (owStepGate) and the server moves the traveller. */
@@ -23835,7 +24076,7 @@ function owGateAdd(g) {
 function owGates(list) { if (!Array.isArray(list)) return; for (let i = GATES.length - 1; i >= 0; i--) if (GATES[i].sid) GATES.splice(i, 1); for (const g of list) owGateAdd(g); }
 function owGateOpen(p) {
   const o = owGateAdd(p); if (!o) return;
-  if (p.by === ONW.nid) { const it = P.pack.items.find(i => i.id === 'rune' && i.mark && Math.abs(i.mark.x - o.b.x) < .01 && Math.abs(i.mark.y - o.b.y) < .01); log('A gate opens to ' + (it ? it.mark.name : 'the marked place') + ' for ' + Math.round(+p.ttl || SF.MAGERY.GATE_LIFE) + ' s. Step in and confirm to travel.', '#ffe08a'); }
+  if (p.by === ONW.nid) { const near = m => m && Math.abs(m.x - o.b.x) < .01 && Math.abs(m.y - o.b.y) < .01, it = P.pack.items.find(i => i.id === 'rune' && near(i.mark)), te = !it && P.pack.items.filter(i => i.id === 'rune_tome').flatMap(t => SF.MAGERY.tomeRunes(t)).find(near); log('A gate opens to ' + (it ? it.mark.name : te ? te.name : 'the marked place') + ' for ' + Math.round(+p.ttl || SF.MAGERY.GATE_LIFE) + ' s. Step in and confirm to travel.', '#ffe08a'); }
   for (const m of [o.a, o.b]) FX.push({ k: 'ring', x: m.x, y: m.y, c: '#7aa8ff', t0: GT, dur: .8 });
 }
 function owStepGate() {
@@ -24570,6 +24811,8 @@ function owCounterAct(a, d) {
   const at = c.nid, send = p => owSend('counter', Object.assign({ at }, p));
   if (a === 'depgold') { send({ op: 'depositgold' }); try { snd('loot.coin'); } catch (x) { } return; }
   if (a === 'depeq') { send({ op: 'depositworn', slot: d.s }); return; }
+  if (a === 'notewrite') { const el = document.getElementById('notegold'), n = el ? Math.floor(+el.value) : 0; if (!(n >= SF.NOTE.MIN && n <= SF.NOTE.MAX)) return log(`A note is written for ${SF.goldText(SF.NOTE.MIN)} to ${SF.goldText(SF.NOTE.MAX)} gold.`, '#ffb070'); NOTE_UI.v = n; send({ op: 'note', qty: n }); try { snd('ui.page'); } catch (x) { } return; }   // UOR-1a: the server writes it from the bank
+  if (a === 'notecash') { const sid = owSidOf(d.u); if (sid) { send({ op: 'cash', item: sid }); try { snd('loot.coin'); } catch (x) { } } return; }
   if (a === 'dep' || a === 'wd' || a === 'sell') {
     const sid = owSidOf(d.u); if (!sid) return;
     if (a === 'sell') { const it = P.pack.items.find(i => i.sid === sid); if (!it) return; send({ op: 'sell', item: sid, qty: d.all ? it.qty : 1 }); try { snd('loot.coin'); } catch (x) { } return; }
@@ -24878,6 +25121,8 @@ document.addEventListener('click', e => {
   if (fb && ONW.economy && OW_COUNTER_ACTS.has(fb.dataset.a)) { e.preventDefault(); e.stopImmediatePropagation(); try { owCounterAct(fb.dataset.a, fb.dataset); } catch (x) { console.error(x); } return; }
   if (fb && ONW.items && OW_UI.has(fb.dataset.a)) return;   // drawing only: the game's own handler runs
   if (fb && ONW.magic && fb.dataset.a === 'mgate') { e.preventDefault(); e.stopImmediatePropagation(); try { owStepGate(); } catch (x) { console.error(x); } return; }   // MP-05-06b: Rune Gate's 'Step through'
+  if (fb && ONW.items && fb.dataset.a === 'mtome') return;   // UOR-1b: opening a rune tome draws (the game's own handler)
+  if (fb && ONW.items && OW_TOME_ACTS.has(fb.dataset.a)) { e.preventDefault(); e.stopImmediatePropagation(); try { owTomeAct(fb.dataset.a, fb.dataset); } catch (x) { console.error(x); } return; }   // UOR-1b
   if (fb && ONW.magic && (fb.dataset.a === 'mrune' || fb.dataset.a === 'mmarkok')) { e.preventDefault(); e.stopImmediatePropagation(); try { owRuneAct(fb.dataset.a, fb.dataset); } catch (x) { console.error(x); } return; }   // MP-05-06b: a rune for Mark Rune / Rune Recall
   if (fb && ONW.magic && fb.dataset.a === 'mform') { e.preventDefault(); e.stopImmediatePropagation(); if (P.held && OW_FORM(fb.dataset.f)) owSend('cast', { op: 'release', nid: ONW.nid, form: fb.dataset.f }); closePanel(); return; }   // MP-05-06b: Borrowed Form's shape
   if (fb && ONW.magic && ((fb.dataset.a === 'abil' && fb.dataset.id === 'meditate') || (fb.dataset.a === 'skuse' && fb.dataset.k === 'meditation'))) { e.preventDefault(); e.stopImmediatePropagation(); try { if (fb.dataset.a === 'skuse') closePanel(); owMeditate(); } catch (x) { console.error(x); } return; }   // MP-05-06b: active meditation

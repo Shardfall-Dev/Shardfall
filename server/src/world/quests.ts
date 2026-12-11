@@ -32,7 +32,10 @@ export type Quests = Record<string, QState>;
 export type QEvent =
   | { type: 'harvest'; skill: string; mat: string | null; qty: number; x: number; y: number }
   | { type: 'smelt' | 'make'; out: string; mat: string | null; qty: number; anvil: boolean; sid?: string }
-  | { type: 'kill'; mon: string; practice: string | null; wskill: string; ranged: boolean };
+  | { type: 'kill'; mon: string; practice: string | null; wskill: string; ranged: boolean }
+  /* Stage 4 starter lessons (game.js ACT buy/sell/dep/wd/train, finishFirstAid): the counter acts the server resolved, and a bandage carried through */
+  | { type: 'trade'; op: 'buy' | 'sell' | 'deposit' | 'withdraw' | 'train'; skill?: string }
+  | { type: 'bandage'; kind: string };
 
 export const QUESTS = { maxOwn: 20 };
 
@@ -72,6 +75,12 @@ export const STEP_RULES: Record<string, Rule> = {
   'S1.1': e => e.type === 'make' && e.out === 'rivet' && e.mat === 'iron' ? e.qty : 0,   // MP-05-10b: Holdfast (any anvil)
   'BW1.1': (e, B) => e.type === 'kill' && e.mon === 'rat' && e.practice === 'yard' && B.D.melee.includes(e.wskill) && !e.ranged ? 1 : 0,
   'CG1.0': (e, B) => e.type === 'kill' && e.mon === 'skeleton' && e.practice === 'grave' && B.D.melee.includes(e.wskill) && !e.ranged ? 1 : 0,
+  'BK1.0': e => e.type === 'trade' && e.op === 'deposit' ? 1 : 0,   // Stage 4: A Safe Place for Gold (Aldous Penwright)
+  'BK1.1': e => e.type === 'trade' && e.op === 'withdraw' ? 1 : 0,
+  'FP1.0': e => e.type === 'trade' && e.op === 'buy' ? 1 : 0,   // A Fair Price (Hal Brightwater)
+  'FP1.1': e => e.type === 'trade' && e.op === 'sell' ? 1 : 0,
+  'BD1.0': e => e.type === 'bandage' && e.kind === 'heal' ? 1 : 0,   // Binding Wounds (Brother Cael)
+  'LS1.0': e => e.type === 'trade' && e.op === 'train' ? 1 : 0,   // A Lesson Paid For (Sister Ilse)
   'ED1.0': e => e.type === 'make' && e.out === 'dagger' && e.mat === 'iron' && e.anvil ? e.qty : 0,
 };
 /* steps that keep the piece they counted (game.js steps[].own): only that piece can be delivered */

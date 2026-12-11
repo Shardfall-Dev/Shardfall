@@ -1,6 +1,6 @@
 {
  "format": 1,
- "build": "0.242",
+ "build": "0.246",
  "world": "6e7c113a",
  "W": 2620,
  "H": 1520,
@@ -1710,6 +1710,64 @@
  "quests": {
   "quests": [
    {
+    "id": "BD1",
+    "n": "Binding Wounds",
+    "npc": "healer",
+    "town": "abeerdoom",
+    "giver": "Brother Cael",
+    "skill": "healing",
+    "min": 0,
+    "after": null,
+    "grant": [
+     {
+      "id": "bandage",
+      "qty": 3
+     }
+    ],
+    "reward": {
+     "gold": 10,
+     "items": [
+      {
+       "id": "bandage",
+       "qty": 5
+      }
+     ]
+    },
+    "steps": [
+     {
+      "need": 2
+     }
+    ]
+   },
+   {
+    "id": "BK1",
+    "n": "A Safe Place for Gold",
+    "npc": "banker",
+    "town": "abeerdoom",
+    "giver": "Aldous Penwright",
+    "skill": "itemidentification",
+    "min": 0,
+    "after": null,
+    "grant": [
+     {
+      "id": "gold",
+      "qty": 20
+     }
+    ],
+    "reward": {
+     "gold": 10,
+     "items": []
+    },
+    "steps": [
+     {
+      "need": 1
+     },
+     {
+      "need": 1
+     }
+    ]
+   },
+   {
     "id": "BW1",
     "n": "A Blade for the Watch",
     "npc": "trainer",
@@ -1836,6 +1894,59 @@
      },
      {
       "show": true
+     }
+    ]
+   },
+   {
+    "id": "FP1",
+    "n": "A Fair Price",
+    "npc": "provisioner",
+    "town": "abeerdoom",
+    "giver": "Hal Brightwater",
+    "skill": "itemidentification",
+    "min": 0,
+    "after": null,
+    "grant": [
+     {
+      "id": "gold",
+      "qty": 20
+     }
+    ],
+    "reward": {
+     "gold": 10,
+     "items": []
+    },
+    "steps": [
+     {
+      "need": 1
+     },
+     {
+      "need": 1
+     }
+    ]
+   },
+   {
+    "id": "LS1",
+    "n": "A Lesson Paid For",
+    "npc": "healer",
+    "town": "abeerdoom",
+    "giver": "Sister Ilse",
+    "skill": "healing",
+    "min": 0,
+    "after": null,
+    "grant": [
+     {
+      "id": "gold",
+      "qty": 20
+     }
+    ],
+    "reward": {
+     "gold": 10,
+     "items": []
+    },
+    "steps": [
+     {
+      "need": 1
      }
     ]
    },

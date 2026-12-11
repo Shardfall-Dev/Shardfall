@@ -172,8 +172,51 @@ MG.LEGACY_SPELL = {}; for (const s of MG.LEGACY) MG.LEGACY_SPELL[s.id] = s;
 SF.SPELLS = MG.SPELLS;
 SF.SPELL = Object.assign({}, MG.LEGACY_SPELL, MG.SPELL);
 
+/* ---------------- rune tomes (UOR-1b, docs/design/BANK_NOTES_AND_RUNE_TOMES.md) ----------------
+   A rune tome holds up to TOME.RUNES marked places and up to TOME.CHARGES charges. A marked rune put into the tome is used up and
+   its mark becomes an entry; an entry taken out becomes a marked rune again. Rune Recall and Rune Gate may name an entry instead
+   of a rune (the release's rune is the tome, entry its index). A charge is a Recall scroll bound into the tome: using one recalls
+   to an entry with no reagents, no mana and no Magery (the old travel books worked for anyone), after Recall's own preparation
+   time, which moving or a blow can break; the charge is spent only when the preparation ends. Made by Inscription, or bought. */
+SF.ITEMS.rune_tome = { id: 'rune_tome', n: 'Rune tome', kg: 1, cat: 'magic', trade: true, icon: 'journal' };   // icon: the strapped book tile (no new art)
+if (SF.PRICES) SF.PRICES.rune_tome = 250;
+MG.TOME = { RUNES: 16, CHARGES: 10, RECALL: 'magery.32', GATE: 'magery.52' };
+MG.tomeRunes = t => Array.isArray(t && t.runes) ? t.runes : [];
+MG.tomeCharges = t => t && Number.isSafeInteger(t.charges) && t.charges > 0 ? Math.min(t.charges, MG.TOME.CHARGES) : 0;
+MG.tomeEntry = (t, i) => { const L = MG.tomeRunes(t); return Number.isSafeInteger(i) && i >= 0 && i < L.length && L[i] && Number.isFinite(L[i].x) && Number.isFinite(L[i].y) ? L[i] : null; };
+/* the mark a travel spell goes to: a rune's own, or a tome's entry i */
+MG.travelMark = (it, i) => !it ? null : it.id === 'rune' ? (it.mark || null) : it.id === 'rune_tome' ? MG.tomeEntry(it, i) : null;
+/* a marked rune from the pack into the tome (the rune is used up) */
+MG.tomeAdd = (pack, tome, rune) => {
+  if (!tome || tome.id !== 'rune_tome' || !pack.items.includes(tome)) return { ok: false, reason: 'Your rune tome is not in your pack.' };
+  if (!rune || rune.id !== 'rune' || !pack.items.includes(rune)) return { ok: false, reason: 'That rune is not in your pack.' };
+  if (!rune.mark || !Number.isFinite(rune.mark.x) || !Number.isFinite(rune.mark.y)) return { ok: false, reason: 'Only a marked rune goes into the tome.' };
+  const L = MG.tomeRunes(tome); if (L.length >= MG.TOME.RUNES) return { ok: false, reason: 'The tome holds ' + MG.TOME.RUNES + ' runes already.' };
+  tome.runes = L.concat([{ x: rune.mark.x, y: rune.mark.y, name: String(rune.mark.name || 'a marked place') }]);
+  pack.items.splice(pack.items.indexOf(rune), 1); pack.ver++; return { ok: true, name: tome.runes[tome.runes.length - 1].name };
+};
+/* entry i out of the tome as a marked rune in the pack (cap: the pack's carrying limits) */
+MG.tomeTake = (pack, tome, i, cap) => {
+  if (!tome || tome.id !== 'rune_tome' || !pack.items.includes(tome)) return { ok: false, reason: 'Your rune tome is not in your pack.' };
+  const e = MG.tomeEntry(tome, i); if (!e) return { ok: false, reason: 'There is no such rune in the tome.' };
+  const rune = SF.newItem('rune', 1, { mark: { x: e.x, y: e.y, name: e.name } }), r = SF.addItem(pack, rune, cap); if (!r.ok) return { ok: false, reason: 'Your pack has no room for the rune (' + r.reason + ').' };
+  tome.runes = MG.tomeRunes(tome).filter((_, k) => k !== i); pack.ver++; return { ok: true, rune, name: e.name };
+};
+/* Recall scrolls from the pack bound in as charges, up to TOME.CHARGES */
+MG.tomeCharge = (pack, tome) => {
+  if (!tome || tome.id !== 'rune_tome' || !pack.items.includes(tome)) return { ok: false, reason: 'Your rune tome is not in your pack.' };
+  const sc = MG.SPELL[MG.TOME.RECALL].scroll, room = MG.TOME.CHARGES - MG.tomeCharges(tome), n = Math.min(room, SF.count(pack, sc));
+  if (room <= 0) return { ok: false, reason: 'The tome holds all the charges it can.' };
+  if (n <= 0) return { ok: false, reason: 'You carry no scroll of ' + MG.SPELL[MG.TOME.RECALL].n + '.' };
+  SF.removeQty(pack, sc, n); tome.charges = MG.tomeCharges(tome) + n; pack.ver++; return { ok: true, n, scroll: sc };
+};
+/* may a charge be used now? (the entry and the charge; travelCheck comes at release) */
+MG.chargeRefusal = (pack, tome, i) => !tome || tome.id !== 'rune_tome' || !pack.items.includes(tome) ? 'Your rune tome is not in your pack.' : !MG.tomeEntry(tome, i) ? 'There is no such rune in the tome.' : !MG.tomeCharges(tome) ? 'The tome has no charges left. Bind Recall scrolls into it.' : null;
+SF.RECIPES_TOME = { id: 'insc_rune_tome', name: 'Rune tome', out: 'rune_tome', qty: 1, skill: 'inscription', min: 45, diff: 65, station: 'any', tool: 'scribepen', cat: 'Books', inputs: { blankscroll: 8, [MG.SPELL[MG.TOME.RECALL].scroll]: 1, [MG.SPELL[MG.TOME.GATE].scroll]: 1 } };
+
 const baseName = SF.itemName;
-SF.itemName = it => it.id === 'rune' ? (it.mark ? 'Recall rune · ' + it.mark.name : 'Blank recall rune') : it.id === 'spellbook' ? 'Spellbook (' + (it.spells || []).length + ' spells)' : baseName(it);
+SF.itemName = it => it.id === 'rune' ? (it.mark ? 'Recall rune · ' + it.mark.name : 'Blank recall rune') : it.id === 'spellbook' ? 'Spellbook (' + (it.spells || []).length + ' spells)'
+  : it.id === 'rune_tome' ? 'Rune tome (' + MG.tomeRunes(it).length + ' / ' + MG.TOME.RUNES + ' runes, ' + MG.tomeCharges(it) + ' charges)' : baseName(it);
 
 SF.MAGERY = MG;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

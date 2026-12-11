@@ -85,6 +85,8 @@ add('getting-started', 'Getting started', `
 ${table(['Profession', 'Style', 'Skills', 'STR / DEX / INT', 'Town'], tpl)}
 <h3>Starting towns</h3>
 ${table(['Town', 'About', 'Services'], CR.TOWNS.map(t => [`<b>${esc(t.n)}</b>`, esc(t.d), esc((t.services || []).join(', '))]))}
+<h2>Banks and bank notes</h2>
+<p>Every bank is one account: what you deposit in one town waits for you at all of them, and nothing in the bank is lost when you die. A banker also writes <b>bank notes</b>: a note for ${SF.goldText(SF.NOTE.MIN)} to ${SF.goldText(SF.NOTE.MAX)} gold, taken from your bank. A note weighs next to nothing, can be traded, carried or banked like any item, and any banker cashes it back into the bank of whoever brings it. Like gold, a note in your pack lies on your body if you fall. Merchants do not buy notes.</p>
 <h2>Your first hour</h2>
 <ol>
 <li>Talk to the townsfolk (tap or click them). Trainers will teach basic skills for a little gold, up to ${tenth(SK.TRAIN_CAP)}: you choose how far each lesson goes and see the price before you pay.</li>
@@ -191,6 +193,7 @@ for (let c = 1; c <= 8; c++) {
   mg += `<h2>Circle ${c}</h2><p class="meta">Mana ${MAGERY.CIRCLE_MP[c]} · circle opens at ${MAGERY.CIRCLE_MIN[c]} Magery</p>` + table(['Spell', 'Chant', 'Role', 'Mana', 'Skill', 'Reagents', 'Range', 'Effect'],
     sp.map(s => [`<b>${esc(s.n)}</b>`, esc(s.chant), esc(s.role), s.mp, s.min, esc((s.regs || []).map(r => MAGERY.REAGENTS[r] || r).join(', ')), esc(s.range ? s.range + ' m' : 'self'), esc(s.desc)]));
 }
+mg += `<h2>Runes and rune tomes</h2><p><b>Mark Rune</b> stores the place you stand on in a recall rune; <b>Rune Recall</b> takes you back there, and <b>Rune Gate</b> opens a gate to it for anyone to step through. A <b>rune tome</b> (made by Inscription from ${SF.RECIPES_TOME.inputs.blankscroll} blank scrolls and a Rune Recall and a Rune Gate scroll, or bought from reagent sellers) holds up to ${MAGERY.TOME.RUNES} marked runes: open it and put your marked runes in, or take one out again as a rune. When you cast Rune Recall or Rune Gate, every place in your tomes is offered beside your loose runes. Bind Rune Recall scrolls into the tome as <b>charges</b> (up to ${MAGERY.TOME.CHARGES}): a charge recalls you to any place in the tome with no reagents, no mana and no Magery at all, after the spell's usual preparation; moving or being struck breaks it, and the charge is only spent when you arrive.</p>`;
 add('magery', 'Magery', mg);
 
 /* ---------------- weapons ---------------- */

@@ -1,6 +1,6 @@
 {
  "format": 1,
- "build": "0.242",
+ "build": "0.246",
  "world": "6e7c113a",
  "posts": [
   {
@@ -776,6 +776,7 @@
    "sulfurous_ash",
    "spellbook",
    "rune",
+   "rune_tome",
    "scroll.01",
    "scroll.02",
    "scroll.03",
@@ -1337,6 +1338,7 @@
   "robe": 24,
   "rod": 12,
   "rune": 15,
+  "rune_tome": 250,
   "sai": 50,
   "scepter": 75,
   "scimitar": 70,
