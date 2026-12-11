@@ -202,6 +202,13 @@ The last of the offline adventurer life now runs on the server too (`docs/server
 - They answer to the PvP law as a character does: an attack on an innocent or robbing an innocent's body turns them grey, a killing counts a murder and five make them red. Their victims may fight back lawfully, guards go for them in town, and their names show grey or red.
 - Now and then two adventurers of Mynoc or Vespar go down the Sunken Bell together, hunt its levels and come home with what they found (Moonglen is an island, so its two stay).
 - `tools/export-world.py` now writes the outlaws and the way to the Sunken Bell into `server/data/townsfolk.json`.
+## vNEXT — Server: a save whose answer was lost is read back, not retried blind (MP-02-06 follow-up)
+
+When the connection to the database drops in the middle of a COMMIT, the server could not tell whether the save went in. It treated it as failed, and until the retry another save could put a picked-up item back on the ground (or leave a dropped one off it); a crash in that window duplicated or lost the item.
+
+- The server now notes each save's transaction id when it begins, and when a COMMIT fails it asks the database what became of that transaction (`pg_xact_status`). Committed: the save is confirmed at once and nothing stays in transit. Aborted or unknown: it is retried as before.
+- Applies to item, trade, position and world saves. `/api/metrics` counts lost, recovered, aborted and unknown COMMITs (`db.commits`).
+- Docs: `docs/server/CONSERVATION.md` "Lost COMMIT answers". Tests: `tests/server/lost-commit.test.ts`.
 
 ## v0.242 — Online: the adventurers learn, mend their kit, walk back as ghosts and move between towns (MP-04-04e, part 2)
 
