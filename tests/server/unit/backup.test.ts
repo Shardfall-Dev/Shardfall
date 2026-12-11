@@ -3,7 +3,7 @@
    tests/server/backup.test.ts. */
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { compare, libpqEnv, sslFrom, BACKUP, type Fingerprint } from '../../../server/src/ops/backup';
+import { compare, libpqEnv, sslFrom, stripNewerSettings, PREAMBLE_LINES, BACKUP, type Fingerprint } from '../../../server/src/ops/backup';
 
 const base = (sessions = 7): Fingerprint => ({
   tables: { 'game.items': { rows: 3, md5: 'a' }, 'game.sessions': { rows: sessions, md5: null }, 'game_meta.schema_migrations': { rows: 12, md5: 'm' } },
@@ -56,4 +56,11 @@ test('the client tools get the password through the environment and the server\'
 test('a backup never keeps sessions or sign-in flows', () => {
   assert.deepEqual(BACKUP.noData.slice().sort(), ['game.auth_flows', 'game.sessions']);
   assert.deepEqual(BACKUP.schemas, ['game', 'game_meta']);
+});
+
+test('a newer client\'s settings are dropped from the preamble only, never from the data', () => {
+  const head = ['--', 'SET transaction_timeout = 0;', 'SET statement_timeout = 0;'];
+  assert.deepEqual(stripNewerSettings(head), ['--', 'SET statement_timeout = 0;']);
+  const late = Array.from({ length: PREAMBLE_LINES }, () => 'x').concat(['SET transaction_timeout = 0;']);
+  assert.equal(stripNewerSettings(late).length, late.length, 'past the preamble nothing is touched');
 });

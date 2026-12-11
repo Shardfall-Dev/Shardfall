@@ -55,9 +55,9 @@ test('the export: hubs, newcomers\' homes, every way to a hub and the Mynoc–Ve
   assert.deepEqual(Object.keys(AT.hubs).sort(), ['moonglen', 'mynoc', 'vespar']);
   assert.ok(AT.roads['mynoc>vespar'], 'the road between Mynoc and Vespar'); assert.ok(!Object.keys(AT.roads).some(k => k.includes('moonglen')), 'Moonglen is an island: no road');
   for (const r of Object.keys(AT.roads)) walk(AT.roads[r], r);
-  for (const a of FD.adventurers!) walk(AT.toHub[a.id], a.id);
+  for (const a of FD.adventurers!.filter(x => !x.crim)) walk(AT.toHub[a.id], a.id);   // the outlaws never move town
   for (const t of Object.keys(AT.guests)) { assert.ok(AT.guests[t].length >= 1, t); for (const p of AT.guests[t]) walk([AT.hubs[t], p], t + ' newcomer'); }
-  const bad = JSON.parse(JSON.stringify(AT)); bad.roads['vespar>mynoc'] = bad.roads['mynoc>vespar']; assert.throws(() => checkAdvTowns(bad, FD.adventurers!), /bad road/);
+  const bad = JSON.parse(JSON.stringify(AT)); bad.roads['vespar>mynoc'] = bad.roads['mynoc>vespar']; assert.throws(() => checkAdvTowns(bad, FD.adventurers!), /bad road/);   // checkAdvTowns looks at the lawful only
 });
 
 test('wear and repairs: blows wear its kit; in town the worn pieces are mended, the price to its town\'s smith up to the cap', () => {

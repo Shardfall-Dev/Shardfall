@@ -70,15 +70,13 @@ export function tasteLine(SF: any, it: any): { msg: string; poison: number } {
   const d = SF.ITEMS[it.id], p = it.poison || d.poisonLvl || 0, word = ['', 'lesser', 'regular', 'greater', 'deadly'][p] || 'strange';
   return { poison: p, msg: p ? `It is ${d.poisonLvl ? 'a' : 'tainted with'} ${word} poison${d.poisonLvl ? ' potion' : ''}.` : d.cat === 'potion' ? `It is ${d.n.toLowerCase()}, and safe.` : 'You detect nothing unusual.' };
 }
-/* game.js magicName: the name a magic property shows once identified */
-const MAGIC_NAMES: Record<string, string[]> = { dmg: ['', 'ruin', 'might', 'force', 'power', 'vanquishing'], acc: ['', 'accurate', 'surpassingly accurate', 'eminently accurate', 'exceedingly accurate', 'supremely accurate'],
-  def: ['', 'defense', 'guarding', 'hardening', 'fortification', 'invulnerability'] };
-export const magicName = (it: any) => it.magic ? (MAGIC_NAMES[it.magic.k] || [])[it.magic.l] || 'magic' : '';
+/* game.js magicName: what a magic item shows once identified, in Shardfall's own tier names (UOR-7, SF.MAGIC_LOOT.describe) */
+export const magicName = (SF: any, it: any) => SF.MAGIC_LOOT.describe(it);
 /* TASKS.appraise: the worth within an error that narrows with skill, the maker, poison, a merchant's price */
 export function appraiseLine(SF: any, skill: number, it: any): string {
   const d = SF.ITEMS[it.id], p = d.fam ? Math.max(1, SF.EQ.value(it)) : (SF.PRICES[it.id] || 1), err = (1 - skill / 100) * .5;
   const lo = Math.max(1, Math.round(p * .4 * (1 - err))), hi = Math.round(p * 1.2 * (1 + err));
-  return `${SF.itemName(it)}${it.quality === 'exceptional' ? ' (exceptional)' : ''}${it.magic ? ' — ' + magicName(it) : ''}: ${it.maker ? 'made by ' + it.maker + ', ' : ''}${it.poison ? 'tainted with poison, ' : ''}worth about ${lo}–${hi} gold${d.trade ? '' : ', cannot be traded'}${d.trade && (d.fam || (d.wpn && d.cat === 'weapon' && d.prim)) ? ` (a merchant pays about ${SF.sellPrice(it)} gold for it)` : ''}.`;
+  return `${SF.itemName(it)}${it.quality === 'exceptional' ? ' (exceptional)' : ''}${it.magic || it.charm ? ' — ' + magicName(SF, it) : ''}: ${it.maker ? 'made by ' + it.maker + ', ' : ''}${it.poison ? 'tainted with poison, ' : ''}worth about ${lo}–${hi} gold${d.trade ? '' : ', cannot be traded'}${d.trade && (d.fam || (d.wpn && d.cat === 'weapon' && d.prim)) ? ` (a merchant pays about ${SF.sellPrice(it)} gold for it)` : ''}.`;
 }
 export interface Appraisal { realm: string; sid: string; t1: number; x0: number; y0: number }
 

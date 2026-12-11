@@ -99,11 +99,12 @@ function itemDesc(it) {
   return '';
 }
 /* magical properties from the item itself (venom charges, enchanted spells); none for plain goods */
-function itemMagic(it) { const L = []; if (it.venom) L.push('Venom · ' + it.venom.charges + ' charge' + (it.venom.charges === 1 ? '' : 's')); if (it.magic && !it.unid) L.push(({ dmg: 'Damage +' + SF.MAGIC_DMG[it.magic.l], acc: 'Accuracy +' + it.magic.l * 5 + ' skill', def: 'Defense +' + it.magic.l + ' armor' })[it.magic.k] || cap1(it.magic.k) + ' ' + it.magic.l); return L; }   // an unidentified level is not shown
+function itemMagic(it) { const L = []; if (it.venom) L.push('Venom · ' + it.venom.charges + ' charge' + (it.venom.charges === 1 ? '' : 's')); if ((it.magic || it.charm) && it.unid) L.push('Magic, not yet identified'); else L.push(...SF.MAGIC_LOOT.lines(it)); return L; }   // UOR-7: properties, durability, slayer, charges (src/equipment.js)   // an unidentified level is not shown
 function ipopActions(it, key) {
   const d = SF.ITEMS[it.id], [k, v] = key.split(':'); let a = '';
-  if (k === 'eq') { if (d.trade || it.id === 'garment') a += btn('uneq', 'Unequip', { s: v }); if (SF.WEARABLE(it.id) && it.cond !== undefined && it.cond < (it.maxc || 100)) a += btn('repair', 'Repair', { u: it.uid }); if (d.trade) a += btn('drop', 'Drop', { u: it.uid }); return a; }
-  a = bagActions2(it);
+  const use = SF.MAGIC_LOOT.charmOf(it) && !it.unid ? btn('mcharm', 'Use (' + it.charm.c + ' charge' + (it.charm.c === 1 ? '' : 's') + ')', { u: it.uid }, 'ac') : '';   // UOR-7: a wand, or a worn charm
+  if (k === 'eq') { a += use; if (d.trade || it.id === 'garment') a += btn('uneq', 'Unequip', { s: v }); if (SF.WEARABLE(it.id) && it.cond !== undefined && it.cond < (it.maxc || 100)) a += btn('repair', 'Repair', { u: it.uid }); if (d.trade) a += btn('drop', 'Drop', { u: it.uid }); return a; }
+  a = bagActions2(it) + (SF.MAGIC_LOOT.isWand(it) ? use : '');
   if (d.stack && it.qty > 1) a = a.replace(/(<button[^>]*data-a="split"[^>]*>Split half<\/button>)/, '$1' + btn('split', 'Split 1', { u: it.uid, q: 1 }));
   if (d.slot && EQ.SLOT[d.slot]) a += btn('ipcmp', IPOP.cmp ? 'Hide compare' : 'Compare', {}, IPOP.cmp ? 'on' : '');
   return a;
@@ -230,7 +231,7 @@ function tfModel(t) {
   else if (t.kind === 'player') { const n = t.noto || 'innocent'; m.dot = n === 'murderer' ? 'red' : n === 'criminal' ? 'grey' : 'blue'; m.name = t.name; m.sub.push(cap1(n)); m.sub.push(dm); m.bar = t.ghost ? '' : hpBar(t.hp / t.max); }
   else if (t.kind === 'remote') { m.dot = 'blue'; m.name = t.name; m.sub.push(t.ghost ? 'Ghost' : t.title || 'Player'); m.sub.push(dm);   // another player online (src/online.js); MP-06-02: Trade
     m.acts = (t.ghost ? '' : btn('tropen', 'Trade', {}, 'ac')) + btn('bandother', t.ghost ? 'Resurrect' : 'Bandage', {});
-    if (typeof owIgnoring === 'function' && t.characterId) { const ig = owIgnoring(t.characterId); if (ig) m.chips.push(['Ignored', '']); m.more = btn('ignore', ig ? 'Hear again' : 'Ignore', { id: t.characterId, op: ig ? 'remove' : 'add' }); }   // MP-08a
+    if (typeof owIgnoring === 'function' && t.characterId) { const ig = owIgnoring(t.characterId); if (ig) m.chips.push(['Ignored', '']); m.more = btn('ignore', ig ? 'Hear again' : 'Ignore', { id: t.characterId, op: ig ? 'remove' : 'add' }) + btn('hpreport', 'Report', { id: t.characterId }); }   // MP-08a; MP-08d: report to a Game Master
     if (!t.ghost && typeof ONW !== 'undefined' && ONW && ONW.theft) m.more += btn('abil', 'Snoop', { id: 'snoop' }) + btn('abil', 'Steal', { id: 'steal' }); }   // MP-05-08b
   else if (t.kind === 'ally') { m.dot = 'blue'; m.name = t.name; m.sub.push(t.ghost ? 'Ghost' : 'Ally · ' + (t.order === 'follow' ? 'following' : 'holding')); m.sub.push(dm); if (t.poison) m.chips.push(['Poisoned', 'warn']); if (!t.ghost) m.bar = hpBar(t.hp / t.max);
     m.acts = btn('bandother', t.ghost ? 'Resurrect' : t.poison ? 'Cure' : 'Bandage', {}, 'ac') + (t.ghost ? '' : btn('allycmd', t.order === 'follow' ? 'Hold' : 'Follow', { c: t.order === 'follow' ? 'wait' : 'follow' })); m.more = t.ghost ? '' : btn('abil', 'Anatomy', { id: 'anatomy' }); }

@@ -21,8 +21,8 @@ process lists. The client tools get the password through `PGPASSWORD`.
 | `npm run db:status` | `DATABASE_URL` | Read-only: each realm's owner epoch, how long since its last world save, the economy audit, items quarantined in the last day, migrations applied against this checkout, open sessions |
 
 `DATABASE_SSL` works as it does for the server (`off`, `verify` or `no-verify`; localhost defaults to off and other hosts to
-`verify`). For `pg_dump` this means `verify-full` checked against the system's CA store, `require`, or `disable`. The client
-tools must be at least the server's major version. Set `PG_DUMP` / `PG_RESTORE` to point at other binaries, for example
+`verify`). For `pg_dump` this means `verify-full` checked against the system's CA store, `require`, or `disable`. `pg_dump` must be at least the
+server's major version. A newer `pg_restore` is fine. Set `PG_DUMP` / `PG_RESTORE` / `PSQL` to point at other binaries, for example
 `/usr/lib/postgresql/17/bin/pg_dump`.
 
 On Supabase, use the direct connection (port 5432) or the session pooler. The transaction pooler will not work, because an
@@ -58,7 +58,11 @@ exported snapshot needs one session for the whole dump.
    restore it with the version that wrote it.
 3. **The target:** a database that already has `game` or `game_meta` is refused. The tool never restores over a live
    database. Make an empty database, restore into it, then point the server at it.
-4. **All or nothing:** `pg_restore --single-transaction --exit-on-error`.
+4. **All or nothing:** `pg_restore` writes the archive as SQL, and `psql --single-transaction -v ON_ERROR_STOP=1` runs it.
+   A newer client writes settings at the top of the script that an older server does not know. PostgreSQL 17's
+   `transaction_timeout` is one, and a 16 server refuses it. Those lines are left out of the preamble, and only there:
+   they set the default anyway. So a newer client restores into an older server. CI found this: its runner's client tools
+   are newer than the PostgreSQL 16 it tests against.
 5. **The comparison:** the restored data is fingerprinted in one snapshot and compared with the manifest, table by table,
    sequence by sequence, realm by realm. Any difference is listed, the command exits 1, and nothing is migrated. The
    restored database stays as it is, so you can inspect it. A sequence may come back *ahead* of the manifest, because pg_dump

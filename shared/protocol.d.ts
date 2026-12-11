@@ -18,14 +18,22 @@ export declare const CAST_OPS: string[];
 export declare const CHEST_OPS: string[];
 export declare const HIDE_OPS: string[];
 export declare const LORE_OPS: string[];
+export declare const TRACK_OPS: string[];   // UOR-1e
+export declare const TRACK_KINDS: string[];
+export declare const LOCK_OPS: string[];
 export declare const THIEF_OPS: string[];
 export declare const IGNORE_OPS: string[];   // MP-08a
 export declare const IGNORE_MAX: number;
+export declare const HELP_OPS: string[];   // MP-08d
+export declare const HELP_CATS: string[];
+export declare const HELP_TEXT_MAX: number;
+export declare const HELP_STUCK_WAIT: number;
+export declare const HELP_STUCK_HOURS: number;
 export declare const BARD_OPS: string[];
 export declare const PET_OPS: string[];
 export declare const TRADE_OPS: string[];
 export declare const RESERVED: string[];
-export interface ClientMessage { type: 'hello' | 'ping' | 'resync' | 'move' | 'target' | 'war' | 'resurrect' | 'item' | 'counter' | 'say' | 'door' | 'gather' | 'cast' | 'craft' | 'chest' | 'lever' | 'hotbar' | 'fixture' | 'gate' | 'pet' | 'hide' | 'ignore' | 'trade' | 'law' | 'thief' | 'bard' | 'lore'; id?: string; p: Record<string, any> }
+export interface ClientMessage { type: 'hello' | 'help' | 'ping' | 'resync' | 'move' | 'target' | 'war' | 'resurrect' | 'item' | 'counter' | 'say' | 'door' | 'gather' | 'cast' | 'craft' | 'chest' | 'lever' | 'hotbar' | 'fixture' | 'gate' | 'pet' | 'hide' | 'ignore' | 'trade' | 'law' | 'thief' | 'bard' | 'lore' | 'track' | 'lock'; id?: string; p: Record<string, any> }
 export declare function isUuid(s: unknown): s is string;
 export declare function parseClient(text: unknown): { ok: true; msg: ClientMessage } | { ok: false; code: string; message: string; id?: string };
 export declare function parseServer(text: string): { ok: true; msg: any } | { ok: false; code: string };

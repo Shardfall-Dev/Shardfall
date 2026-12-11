@@ -125,3 +125,17 @@ test('refused before anything is written: a damaged dump, a non-empty target, a 
   /* a live database is never a target */
   await assert.rejects(restore(dir, { url: srv.dbUrl, ssl: false }), /restore only into an empty database/);
 });
+
+test('a newer pg_restore than the server: settings the server does not know are left out (PostgreSQL 17\'s transaction_timeout on 16)', async () => {
+  /* a pg_restore 17+ writes SET transaction_timeout = 0; at the top of its script; a 16 server refuses it. Stand in for one:
+     the real pg_restore with that line added after the first, as the newer client writes it */
+  const fake = path.join(tmp, 'pg_restore_newer.sh');
+  fs.writeFileSync(fake, `#!/bin/sh\n${process.env.PG_RESTORE || 'pg_restore'} "$@" | sed '2i SET transaction_timeout = 0;'\n`, { mode: 0o755 });
+  const has = fs.readFileSync(fake, 'utf8'); assert.match(has, /transaction_timeout/);
+  const prev = process.env.PG_RESTORE; process.env.PG_RESTORE = fake;
+  try {
+    const dst = await emptyDb();
+    const r = await restore(dir, dst);
+    assert.deepEqual(r.diffs, [], 'restored identical through the newer client');
+  } finally { if (prev === undefined) delete process.env.PG_RESTORE; else process.env.PG_RESTORE = prev; }
+});

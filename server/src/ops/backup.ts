@@ -10,7 +10,8 @@
               backup is less sensitive, and a restored world signs everyone in again rather than reviving revoked sessions.
      verify   the file is the one the manifest names (SHA-256 and size) and pg_restore can read its table of contents.
      restore  into an EMPTY database only (never over a live one): verify, refuse a backup taken at a migration this checkout
-              does not have, pg_restore in one transaction (all or nothing), then fingerprint the restored data in one
+              does not have, pg_restore's script run by psql in one transaction (all or nothing; settings a newer client
+              writes that an older server lacks are left out of the preamble), then fingerprint the restored data in one
               snapshot and compare with the manifest, every table, sequence and realm; only then run the repository's newer
               migrations, if any (a release that adds one restores an older backup and migrates it, as a deploy would).
      drill    backup + restore into an empty scratch database + the comparison: the restore drill, timed.
@@ -27,7 +28,7 @@
           npm run db:restore -- BACKUP_DIR
           npm run db:drill -- [--out DIR]
           npm run db:status
-   PG_DUMP / PG_RESTORE name other client binaries (for example /usr/lib/postgresql/17/bin/pg_dump). */
+   PG_DUMP / PG_RESTORE / PSQL name other client binaries (for example /usr/lib/postgresql/17/bin/pg_dump). */
 import fs = require('node:fs');
 import path = require('node:path');
 import crypto = require('node:crypto');
@@ -86,13 +87,47 @@ export function libpqEnv(t: Target): NodeJS.ProcessEnv {
   return env;
 }
 
-const bin = (name: 'pg_dump' | 'pg_restore') => (name === 'pg_dump' ? process.env.PG_DUMP : process.env.PG_RESTORE) || name;
+const bin = (name: 'pg_dump' | 'pg_restore' | 'psql') => (name === 'pg_dump' ? process.env.PG_DUMP : name === 'pg_restore' ? process.env.PG_RESTORE : process.env.PSQL) || name;
+
+/* Session settings a newer pg_restore writes at the top of its script that an older server does not know (PostgreSQL 17's
+   transaction_timeout: a pg_restore 17+ restoring into a 16 server failed on it). Each is its default value there, so
+   leaving it out changes nothing on any server. Only the script's preamble is looked at, never the data. */
+export const NEWER_SETTINGS = /^SET (transaction_timeout) = 0;$/;
+export const PREAMBLE_LINES = 60;
+export function stripNewerSettings(head: string[]): string[] { return head.filter((l, i) => i >= PREAMBLE_LINES || !NEWER_SETTINGS.test(l)); }
+
+/* pg_restore turns the archive into SQL, the preamble filtered, psql runs it in ONE transaction, stopping at the first error */
+function restoreScript(file: string, dst: Target): Promise<void> {
+  const env = libpqEnv(dst);
+  return new Promise((resolve, reject) => {
+    const src = cp.spawn(bin('pg_restore'), ['--no-owner', '--no-privileges', '--file=-', file], { env, stdio: ['ignore', 'pipe', 'pipe'] });
+    const sql = cp.spawn(bin('psql'), ['-X', '-q', '-v', 'ON_ERROR_STOP=1', '--single-transaction', '-f', '-'], { env, stdio: ['pipe', 'ignore', 'pipe'] });
+    let errA = '', errB = '', left = 2, failed: Error | null = null;
+    const done = (e: Error | null) => { if (e && !failed) { failed = e; src.kill(); sql.kill(); } if (--left === 0) failed ? reject(failed) : resolve(); };
+    src.stderr.on('data', d => { errA += d; }); sql.stderr.on('data', d => { errB += d; });
+    src.on('error', e => done(new Error(`pg_restore could not start (${e.message}): install the PostgreSQL client tools or set PG_RESTORE`)));
+    sql.on('error', e => done(new Error(`psql could not start (${e.message}): install the PostgreSQL client tools or set PSQL`)));
+    sql.stdin.on('error', () => { /* psql stopped: its own exit reports why */ });
+    let lineNo = 0, buf = '';
+    src.stdout.on('data', (d: Buffer) => {
+      if (lineNo >= PREAMBLE_LINES) { sql.stdin.write(d); return; }
+      buf += d.toString('utf8'); const parts = buf.split('\n'); buf = parts.pop()!;
+      const kept: string[] = [];
+      for (const l of parts) { if (lineNo++ >= PREAMBLE_LINES || !NEWER_SETTINGS.test(l)) kept.push(l); }
+      if (kept.length) sql.stdin.write(kept.join('\n') + '\n');
+      if (lineNo >= PREAMBLE_LINES && buf) { sql.stdin.write(buf); buf = ''; }
+    });
+    src.stdout.on('end', () => { if (buf) sql.stdin.write(buf); sql.stdin.end(); });
+    src.on('close', code => done(code === 0 ? null : new Error(`pg_restore failed (exit ${code}): ${errA.trim().split('\n').slice(-5).join(' | ')}`)));
+    sql.on('close', code => done(code === 0 ? null : new Error(`the restore failed and was rolled back (psql exit ${code}): ${errB.trim().split('\n').slice(-5).join(' | ')}`)));
+  });
+}
 
 function run(cmd: string, args: string[], env: NodeJS.ProcessEnv): Promise<{ out: string; err: string }> {
   return new Promise((resolve, reject) => {
     const p = cp.spawn(cmd, args, { env, stdio: ['ignore', 'pipe', 'pipe'] });
     let out = '', err = ''; p.stdout.on('data', d => { out += d; }); p.stderr.on('data', d => { err += d; });
-    p.on('error', e => reject(new Error(`${cmd} could not start (${e.message}): install the PostgreSQL client tools or set ${cmd === bin('pg_dump') ? 'PG_DUMP' : 'PG_RESTORE'}`)));
+    p.on('error', e => reject(new Error(`${cmd} could not start (${e.message}): install the PostgreSQL client tools (or set PG_DUMP / PG_RESTORE / PSQL)`)));
     p.on('close', code => code === 0 ? resolve({ out, err }) : reject(new Error(`${path.basename(cmd)} failed (exit ${code}): ${err.trim().split('\n').slice(-5).join(' | ')}`)));
   });
 }
@@ -233,7 +268,7 @@ export async function restore(dir: string, dst: Target, log: (s: string) => void
     const busy = (await c.query(`select nspname from pg_namespace where nspname = any($1)`, [BACKUP.schemas])).rows.map((r: any) => r.nspname);
     if (busy.length) throw new Error(`the target database already has ${busy.join(' and ')}: restore only into an empty database (never over a live one)`);
     log(`restoring ${m.createdAt} (${m.bytes} bytes) in one transaction`);
-    await run(bin('pg_restore'), ['--no-owner', '--no-privileges', '--exit-on-error', '--single-transaction', `--dbname=${libpqEnv(dst).PGDATABASE}`, path.join(dir, m.file)], libpqEnv(dst));
+    await restoreScript(path.join(dir, m.file), dst);
     await c.query('begin isolation level repeatable read read only');
     const got = await fingerprint(c); await c.query('commit');
     const diffs = compare(m.fingerprint, got);

@@ -23,6 +23,17 @@ Open PRs checked: none touch quests, trainers or the creator. #143 (urban master
 - **An Edge for Hammer & Mail** (`ED1`, Tobias, Blacksmithy 10): Accept grants 3 iron bars + 3 straps (+ tongs if none), all or nothing; forge 1 iron dagger at the mine-forge anvil; deliver a non-starter iron dagger. One top-up of 2 sets when the bars or straps run out. Below 10 the panel offers his lesson and labels the dagger for later. 20 gold + fresh starter tongs.
 - Not in this stage: wrestling (unequipped) and archery tracks, online (the server has no quest state; Stage 3).
 
+## Stage 4, batch 1: starter lessons (no skill asked)
+
+Four short errands that teach the town's services, each from a keeper who already stands in the capital, working offline and online (`GQD` BK1, FP1, BD1, LS1 in `src/game.js`; `docs/server/QUESTS.md`):
+
+- **A Safe Place for Gold** (`BK1`, Aldous Penwright, West Bank): 20 gold on Accept, deposit gold, withdraw something; 10 gold. Teaches that the bank is safe on death and shared by every bank. The bank panel carries the quest block like a shop's.
+- **A Fair Price** (`FP1`, Hal Brightwater): 20 gold on Accept, buy one thing, sell one thing back; 10 gold. Teaches the buy/sell gap and the shopkeeper's till.
+- **Binding Wounds** (`BD1`, Brother Cael): 3 bandages on Accept, carry 2 bandage treatments through; 10 gold and 5 bandages. Needs you hurt (the barracks rats will oblige).
+- **A Lesson Paid For** (`LS1`, Sister Ilse): 20 gold on Accept, buy one lesson from any teacher (you choose the points; the cap is 33); 10 gold. Her speech also explains ghosts and restoration at a healer.
+
+New hooks (small): `questEvent({ type: 'trade', op })` from the counter acts and `questEvent({ type: 'bandage', kind })` from a finished treatment, offline and in `World.counter` / `finishBandage`. Not yet: magic basics (reagents, spellbook, Mark/Recall), taming, the PvP law and Greenhand, war mode drills.
+
 ## Coverage count
 
 - 49 skills exist; **47 are selectable** at creation (`CR.CREATABLE`). Stealth and Remove Trap are barred by `SF.SKILL_NOCREATE`; Remove Trap and Stealth have no tutorial.
@@ -109,3 +120,14 @@ Paths: src/game.js (GQD, gq*, questEvent, guildObjective, abObjective, talk), sr
 Build: a shared versioned quest definition (id FI1), Greta's gold ! with Accept or Leave, journal steps one at a time (mine 3 iron ore at the King's Mine, smelt 1 iron bar at the mine forge, show the bar to Greta), reward one second pickaxe (starter flag) and 20 gold, claim once. Reuse P.quest.guild; no save-format change. Greta also keeps her shop and lessons. Do not touch the court quest.
 Acceptance test: a fresh pure miner (Mining 50 only) mines at the King's Mine, smelts one bar at the mine forge (38% per try, each failure costs 1 ore; verify the retry path), turns in, gets exactly one pickaxe and 20 gold, reloads and the quest stays done; a second claim pays nothing; a character who ignores Greta and walks to court is unaffected. Add the check to tests/abeerdoom-smoke/run.py. Stop when the PR is open and CI is green.
 ```
+
+## Stage 5, batch 2: magic, taming, war mode and the law (no PvP needed)
+
+Four more errands from keepers who already stand in the capital, offline and online (`GQD` MG1, TM1, WM1, LW1 in `src/game.js`):
+
+- **A First Spell** (`MG1`, Magister Vell Arrant, Magery 1.1): reagents for Lesser Mend and Arcane Arrow on Accept, cast any spell; 15 gold. Teaches mana, the spellbook, reagents, prepare/hold/release, Meditation; names Mark Rune and Rune Recall as later circles (no step for them: they need far more Magery).
+- **A Gentle Hand** (`TM1`, Rolf Tanager): tame a hare or a rat (minimum 0, no skill needed); 15 gold. Teaches taming, loyalty and feeding.
+- **Stand and Stand Down** (`WM1`, Sergeant Hale): enter war mode, then return to peace; 10 gold. Teaches Tab / the War button, Q to cycle targets, that peace is the default.
+- **The King's Peace** (`LW1`, Hale): explains blue, grey and red names, murder counts, full loot, Greenhand and renouncing it; step: speak to Brother Cael; 10 gold.
+
+New hooks (small): `questEvent` types `cast` (magic.js `releaseHeld`; `World.castOp`), `tame` (the tame task; `World.tameStep`), `war` (`setWar`; `World.setWar`/`warOn`) and `talk` (`talk(n)`; counter `open`).

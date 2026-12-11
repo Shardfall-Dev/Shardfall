@@ -40,7 +40,7 @@ import { playerSwing, creatureBlow, weaponOf, swingDelay, dexOf, secondaryOnCrea
 import { ITEMS, stamp, allItems, findSid, inventoryOf, publicItem, rollLoot, wornOf, wear, type Remains } from './items';
 import { Purses, PURSES } from './purses';   // D-03
 import { Market } from './market';   // MP-04-01
-import { buy, sell, sellPrice, deposit, depositGold, depositWorn, withdraw, stockOf, offersFor, lessonsFor, train, type EconomyData, type Post, type Keeper, type Result } from './economy';
+import { buy, sell, sellPrice, deposit, depositGold, depositWorn, withdraw, writeNote, cashNote, stockOf, offersFor, lessonsFor, train, type EconomyData, type Post, type Keeper, type Result } from './economy';
 import { GROUND, goldOf, goldIn, itemMoves, type Ledger, type ItemMove, type Category } from './ledger';
 import { COAT, refuseCoat, coat, bladeVenom, type CoatTask } from './venom';
 import { GATHER, Nodes, spotAt, reachOf, refuseStart, refuseSurvey, resolve, survey, type ResourceData, type Spot, type Outcome } from './gather';
@@ -67,11 +67,14 @@ import { HIDE, REVEAL, stealthRefusal, walkQuiet, type Quiet, type Hiding } from
 import { LORE, LORE_NAME, LORE_FAIL, BEG_LINES, SPIRIT_LINE, pickOf, anatomyLine, evalLine, armsLoreRefusal, armsLoreLine, tasteRefusal, tasteLine, magicName, appraiseLine, forensicBodyLine, forensicLockLine, remainsWho, killerOf, purseNow, type Appraisal, type BegPurse } from './lore';   // MP-05-08d
 import { BARD, BARD_LINES, DISPLAY, SKILL_OF, bardDiff, bardRange, bardWindow, freshCd, hasInstrument, type BardCd, type BardOp } from './bard';   // MP-05-08c
 import { HUMANOID, THEFT, THEFT_LINES, rollPack, stealPick, packView, thiefRefusal } from './theft';   // MP-05-08b
+import { TRACK, TRACK_KINDS, TRACK_LINES, creatureKind, nearest, freshTrack, type TrackKind, type TrackState, type Sighting } from './tracking';   // UOR-1e
+import { BOX, BOX_LINES, boxOf, boxRefusal, boxPower, springDamage, type BoxJob } from './locks';   // UOR-1e
+import LOCKS = require('../../../shared/locks');   // UOR-1e: the one lock model (docs/server/LOCKS.md)
 import { castVeil, veilBroken, veilLeft, unveilChance, VEIL_LINES, type Veil } from './veil';   // MP-05-06b: Veil of Invisibility, Unveil
 import { MED_LINES, refuseMeditate, medWindow, armourBlocks, medActive, learnRefusal, type Meditation } from './meditation';   // MP-05-06b
 import { Townsfolk, FOLK, type Folk, type TownsfolkData } from './townsfolk';   // MP-04-02
 import { NPC_FIGHT, type Fighter, type Blow, type Merchant, type FightProfile } from './merchant';   // MP-04-01c
-import type { Adv, AdvHost, Adventurers, FoeView } from './adventurers';   // MP-04-04d
+import type { Adv, AdvHost, Adventurers, FoeView, PreyView, BodyView } from './adventurers';   // MP-04-04d; MP-04-04e part 3
 import { Raids, type FightRow } from './raids';   // MP-04-01c
 import { Watch, WATCH, GUARD_FIGHTER, GUARD_CLOSE, townAt, type Guard, type Offender, type Beast } from './watch';   // MP-04-03, the town watch (the PvP law, part 2)
 import { TRADE, sideOf, otherOf, offerable, fingerprint, offerView, recheck as tradeRecheck, takeOut, putIn, packGold, type Trade as PlayerTrade } from './trade';   // MP-06-02
@@ -132,9 +135,11 @@ export interface GatherTask { op: 'gather' | 'survey' | 'carve' | 'kindling'; sp
 /* MP-05-06: a spell on its way (magic.js deliver): a missile, a delayed explosion, a Mindburst; it lands at 'at' on a target that
    is still alive and in the same place (a stair cancels it, as a level change does offline) */
 export interface Impact { a: Actor; sp: any; to: { kind: 'creature' | 'player'; nid: number }; at: number; M: number; E: number; base?: number; mode?: string; back?: boolean; lx: number; ly: number; area?: { x: number; y: number; r: number } }
-export interface CastCmd { op: 'prep' | 'release' | 'cancel' | 'meditate'; spell?: string; scroll?: boolean; nid?: number; rune?: string; x?: number; y?: number; name?: string; form?: string }   // rune / x, y / name: the travel spells (travel.ts)
+export interface CastCmd { op: 'prep' | 'release' | 'cancel' | 'meditate'; spell?: string; scroll?: boolean; nid?: number; rune?: string; x?: number; y?: number; name?: string; form?: string; entry?: number; tome?: string; wand?: string }   // entry / tome: rune tomes (UOR-1b)   // rune / x, y / name: the travel spells (travel.ts)
 export interface Shot { a: Actor; nid: number; at: number; x0: number; y0: number; reach: number; r: SwingResult | null; pvp?: boolean }   // pvp: an arrow at a character, resolved where it lands (characterSwing)
 export interface CombatOpts { SF: any; seed?: number }
+/* MP-08d: the shrines' towns as the help menu names them */
+const TOWN_NAMES: Record<string, string> = { quay: 'the Quay', camp: 'the Ashfen shrine', mynoc: 'Mynoc', vespar: 'Vespar', skara: 'Skara Bryn', moonglen: 'Moonglen', southwatch: 'Southwatch', abeerdoom: 'Abeerdoom' };
 export const COMBAT = { inCombat: 6, regenPerSec: .1, shrineReach: 2.5, ghostReturn: 12 };   // game.js inCombat, the unfed regeneration, nearestRes reach, ghostret wait
 export type Sink = (a: Actor, type: string, payload: object) => void;
 /* anything with a place in the interest grid: a character or a creature */
@@ -182,6 +187,8 @@ const r3 = (v: number) => Math.round(v * 1000) / 1000;
 export class Known {
   readonly bodies = new Map<number, Body>();
   private at = new Int32Array(0);
+  /* the slot array itself, for the interest scan's inner loop (read only, and only while nothing is added) */
+  get slots() { return this.at; }
   get size() { return this.bodies.size; }
   has(o: Body) { const s = o.slot; return s >= 0 && s < this.at.length && this.at[s] === o.nid; }
   add(o: Body) {
@@ -195,6 +202,16 @@ export class Known {
     return true;
   }
 }
+
+/* tick cost (crowd tick): one grid cell as the interest scan sees it this tick, made once a tick and read by every viewer near it.
+   Before, each viewer walked every body of every cell around it (a Set of differently shaped bodies: actors, creatures, remains,
+   townsfolk, guards), so a crowd of 200 viewers over 800 bodies read 160,000 bodies' fields a tick. Nothing in the interest scan
+   moves a body, hides one or changes its realm, so what the scan reads of a body (slot, nid, position, realm, moved this tick)
+   is copied here once, in the cell's own order, hidden bodies left out, and each viewer reads plain arrays. x0..y1: the box of
+   the bodies' positions, so a cell wholly beyond a viewer's leave radius is skipped (the bodies, not the cell's square: a body
+   is only re-filed when it is placed). */
+interface CellView { tick: number; n: number; body: Body[]; slot: number[]; nid: number[]; x: number[]; y: number[]; realm: string[]; moved: boolean[]; row: (number[] | undefined)[];
+  x0: number; x1: number; y0: number; y1: number }
 
 export class World {
   tick = 0;
@@ -289,6 +306,7 @@ export class World {
   private nextNid = 1;
   private nextSlot = 0; private freeSlots: number[] = [];   // grid slots (Known): a body's while it is in the grid, then reused
   private rows = new Map<Body, number[]>();   // this tick's move rows, one per body that moved (see moveRow)
+  private cellViews = new Map<number, CellView>();   // the interest scan's snapshot of each grid cell (CellView), remade once a tick
   /* MP-05-01b: each realm walks on its own view of the terrain (COL.view): the ground is shared, the doors are the realm's */
   private realmWorlds = new Map<string, COL.World>();
   private doorCd = new Map<string, number>();
@@ -323,12 +341,14 @@ export class World {
   private hideCds = new Map<string, { hide: number; stealth: number }>();   // MP-05-08a: Hiding and Stealth cooldowns by character (a reconnect keeps them)
   private loreCds = new Map<string, Record<string, number>>();   // MP-05-08d: the knowledge skills' and Begging's cooldowns by character (a reconnect keeps them)
   private appraisals = new Map<string, Appraisal>();   // MP-05-08d: an appraisal under way (Item Identification)
+  private tracks = new Map<string, TrackState>();   // UOR-1e: each character's last Tracking list and the trail it follows (not saved)
+  private boxJobs = new Map<string, BoxJob>();   // UOR-1e: a lockbox pick or a practice box disarm under way
   private begPurses = new Map<string, BegPurse>();   // MP-05-08d: what each townsperson has left to give, by realm and person (not saved)
   private devCds = new Map<string, { search: number; untrap: number }>();   // MP-05-09c: Detecting Hidden and Remove Trap cooldowns by character (a reconnect keeps them)   // realm + door → world time before which it cannot be used again (game.js d.cd)
   private sink: Sink = () => {};
   readonly viewRadius: number;
   stats = { errors: 0, lastTickAt: 0, ticks: 0, overruns: 0, lastStepMs: 0, maxStepMs: 0, totalStepMs: 0, inputsApplied: 0, inputsDropped: 0, stairs: 0, doors: 0, doorsRefused: 0, travels: 0, gatesOpened: 0, gateSteps: 0, fieldsRaised: 0, fieldsDispelled: 0, inputsLate: 0, actors: 0, creatures: 0, creaturesActive: 0, creatureMs: 0, townsfolk: 0, guards: 0, guardKills: 0, entersDeferred: 0,
-    groundUnsaved: 0, groundDecayed: 0, groundDecayedItems: 0, groundDecayedGold: 0, commandsUndone: 0, undoFailed: 0, strokes: 0, nodesRefilled: 0, crafts: 0, repairs: 0, picks: 0, searches: 0, creaturesFound: 0, creaturesUnveiled: 0, veils: 0, unveiled: 0, hideTries: 0, loreUses: 0, begged: 0, meditations: 0, hidden: 0, revealed: 0, peopleFound: 0, trapsFound: 0, trapsDisarmed: 0, chestsOpened: 0, mapsDropped: 0, mapsDecoded: 0, treasuresDug: 0, trapsSprung: 0, mimicsWoken: 0, levers: 0, fixturesUsed: 0, fixturesBack: 0, fixturesWoke: 0, summoned: 0, floods: 0, floodBurns: 0, tamed: 0, petsDied: 0, petPvp: 0, petsFed: 0, petsWild: 0, vetTreated: 0, lores: 0, herded: 0, conjured: 0, banished: 0, conjuredFaded: 0, drillsRisen: 0, drillsGone: 0, carved: 0, kindling: 0, firesLit: 0, campsMade: 0, campsCleared: 0, creatureBites: 0, creatureKills: 0, tradesOpened: 0, tradesDone: 0, songs: 0, calmed: 0, enticed: 0, provoked: 0, snoops: 0, snoopsFailed: 0, steals: 0, stolen: 0, stolenFromPeople: 0, thievesCaught: 0 };
+    groundUnsaved: 0, groundDecayed: 0, groundDecayedItems: 0, groundDecayedGold: 0, commandsUndone: 0, undoFailed: 0, strokes: 0, nodesRefilled: 0, crafts: 0, repairs: 0, picks: 0, searches: 0, creaturesFound: 0, creaturesUnveiled: 0, veils: 0, unveiled: 0, hideTries: 0, loreUses: 0, begged: 0, meditations: 0, hidden: 0, revealed: 0, peopleFound: 0, trapsFound: 0, trapsDisarmed: 0, chestsOpened: 0, mapsDropped: 0, mapsDecoded: 0, treasuresDug: 0, trapsSprung: 0, mimicsWoken: 0, levers: 0, fixturesUsed: 0, fixturesBack: 0, fixturesWoke: 0, summoned: 0, floods: 0, floodBurns: 0, tamed: 0, petsDied: 0, petPvp: 0, petsFed: 0, petsWild: 0, vetTreated: 0, lores: 0, herded: 0, conjured: 0, banished: 0, conjuredFaded: 0, drillsRisen: 0, drillsGone: 0, carved: 0, kindling: 0, firesLit: 0, campsMade: 0, campsCleared: 0, creatureBites: 0, creatureKills: 0, tradesOpened: 0, tradesDone: 0, songs: 0, calmed: 0, enticed: 0, provoked: 0, snoops: 0, snoopsFailed: 0, steals: 0, stolen: 0, stolenFromPeople: 0, thievesCaught: 0, tracks: 0, locksTurned: 0, boxesDisarmed: 0 };
 
   constructor(public terrain: Terrain | null, opts: { viewRadius?: number; creatures?: CreatureOpts | null; combat?: CombatOpts | null; economy?: EconomyData | null; resources?: ResourceData | null; townsfolk?: TownsfolkData | null } = {}) {
     this.viewRadius = opts.viewRadius || P.VIEW_RADIUS; this.creatureOpts = opts.creatures || null;
@@ -403,13 +423,13 @@ export class World {
   private cellOf(x: number, y: number) { return Math.floor(y / CELL) * 4096 + Math.floor(x / CELL); }
   private place(a: Body) {
     const c = this.cellOf(a.s.x, a.s.y); if (c === a.cell) return;
-    const old = this.grid.get(a.cell); if (old) { old.delete(a); if (!old.size) this.grid.delete(a.cell); }
+    const old = this.grid.get(a.cell); if (old) { old.delete(a); if (!old.size) { this.grid.delete(a.cell); this.cellViews.delete(a.cell); } }
     let g = this.grid.get(c); if (!g) this.grid.set(c, g = new Set()); g.add(a); a.cell = c;
     if (a.slot < 0) a.slot = this.freeSlots.length ? this.freeSlots.pop()! : this.nextSlot++;
   }
   /* take a body out of the grid; everyone who could see it is told at once (a creature that sinks, a character that leaves) */
   private unplace(b: Body) {
-    const g = this.grid.get(b.cell); if (g) { g.delete(b); if (!g.size) this.grid.delete(b.cell); } b.cell = -1;
+    const g = this.grid.get(b.cell); if (g) { g.delete(b); if (!g.size) { this.grid.delete(b.cell); this.cellViews.delete(b.cell); } } b.cell = -1;
     for (const v of this.actors.values()) if (v.known.delete(b) && v.viewing) this.sink(v, 'actor.leave', { nid: b.nid });
     if (b.slot >= 0) { this.freeSlots.push(b.slot); b.slot = -1; }
   }
@@ -566,6 +586,9 @@ export class World {
       if (this.SF) for (const a of this.actors.values()) if (a.hiding) this.guard('hide', () => this.hideStep(a), () => { a.hiding = null; });
       // 1a'''. appraisals finish (MP-05-08d)
       if (this.appraisals.size) for (const a of this.actors.values()) if (this.appraisals.has(a.characterId)) this.guard('appraise', () => this.appraiseStep(a), () => { this.appraisals.delete(a.characterId); });
+      // 1a'''. lockbox picks and practice box disarms finish, trails are followed once a second (UOR-1e)
+      if (this.boxJobs.size) for (const a of this.actors.values()) if (this.boxJobs.has(a.characterId)) this.guard('locks', () => this.boxStep(a), () => { this.boxJobs.delete(a.characterId); });
+      if (this.tracks.size && this.tick % TRACK.pulseTicks === 11) for (const a of this.actors.values()) if (this.tracks.get(a.characterId)?.trail) this.guard('tracking', () => this.trackStep(a), () => { const t = this.tracks.get(a.characterId); if (t) t.trail = null; });
       // 1a'''. steals land (MP-05-08b)
       if (this.SF) for (const a of this.actors.values()) if (a.stealing) this.guard('steal', () => this.stealStep(a), () => { a.stealing = null; });
       // 1a'''. open trades end when the traders part, and after a long while without a change (MP-06-02)
@@ -599,17 +622,27 @@ export class World {
         const vx = v.s.x, vy = v.s.y, realm = v.realmId, known = v.known;
         const cx = Math.floor(vx / CELL), cy = Math.floor(vy / CELL); const moves: number[][] = []; let kept = 0;
         const fresh: [number, Body][] = [];   // in view but not yet announced to this viewer
+        const vslot = v.slot, at = known.slots, atN = at.length; const gone: Body[] = [];   // known bodies the scan found beyond the leave radius or in another realm
         for (let gy = cy - span; gy <= cy + span; gy++) for (let gx = cx - span; gx <= cx + span; gx++) {
-          const g = this.grid.get(gy * 4096 + gx); if (!g) continue;
-          for (const o of g) {
-            if (o === v || o.realmId !== realm || ((o.kind === 'player' || o.kind === 'creature') && o.hidden)) continue;   // MP-05-08a: a hidden character is shown to nobody else; MP-04-04c: nor a hidden creature
-            const os = o.s, dx = os.x - vx, dy = os.y - vy, d2 = dx * dx + dy * dy;
-            if (d2 > L2) continue;   // beyond the leave radius: neither stays nor enters
-            if (known.has(o)) { kept++; if (o.changed) moves.push(this.moveRow(o)); }
-            else if (d2 <= R2) fresh.push([d2, o]);
+          const key = gy * 4096 + gx, g = this.grid.get(key); if (!g) continue;
+          const cv = this.cellView(key, g), n = cv.n; if (!n) continue;
+          const ex = cv.x0 > vx ? cv.x0 - vx : vx > cv.x1 ? vx - cv.x1 : 0, ey = cv.y0 > vy ? cv.y0 - vy : vy > cv.y1 ? vy - cv.y1 : 0;
+          if (ex * ex + ey * ey > L2) continue;   // every body of the cell is beyond the leave radius
+          const xs = cv.x, ys = cv.y, slots = cv.slot, nids = cv.nid, realms = cv.realm;
+          for (let i = 0; i < n; i++) {
+            const sl = slots[i]; if (sl === vslot) continue;   // the viewer itself (a slot is one body's while it is in the grid, never below 0, so known is at[sl] === nid); hidden bodies are not in the view (MP-05-08a, MP-04-04c)
+            if (realms[i] !== realm) { if (sl < atN && at[sl] === nids[i]) gone.push(cv.body[i]); continue; }
+            const dx = xs[i] - vx, dy = ys[i] - vy, d2 = dx * dx + dy * dy;
+            if (d2 > L2) { if (sl < atN && at[sl] === nids[i]) gone.push(cv.body[i]); continue; }   // beyond the leave radius: neither stays nor enters (a known one leaves)
+            if (sl < atN && at[sl] === nids[i]) { kept++; if (cv.moved[i]) { let row = cv.row[i]; if (row === undefined) row = cv.row[i] = this.moveRow(cv.body[i]); moves.push(row); } }
+            else if (d2 <= R2) fresh.push([d2, cv.body[i]]);
           }
         }
-        if (kept < known.size) for (const o of known.bodies.values()) if (o.realmId !== realm || o.cell < 0 || ((o.kind === 'player' || o.kind === 'creature') && o.hidden) || (o.s.x - vx) ** 2 + (o.s.y - vy) ** 2 > L2) { known.delete(o); this.sink(v, 'actor.leave', { nid: o.nid }); }
+        /* tick cost: when the bodies kept and the known ones the scan saw go are every known body, those are exactly the ones that
+           leave (a known body is in the grid: unplace forgets it everywhere); otherwise (one hidden since, one in a skipped cell or
+           beyond the scanned square) the known bodies are walked as before */
+        if (kept < known.size && kept + gone.length === known.size) for (const o of gone) { known.delete(o); this.sink(v, 'actor.leave', { nid: o.nid }); }
+        else if (kept < known.size) for (const o of known.bodies.values()) if (o.realmId !== realm || o.cell < 0 || ((o.kind === 'player' || o.kind === 'creature') && o.hidden) || (o.s.x - vx) ** 2 + (o.s.y - vy) ** 2 > L2) { known.delete(o); this.sink(v, 'actor.leave', { nid: o.nid }); }
         // SF-QA-021: newcomers are announced nearest first, ENTER_PER_TICK at a time; the others wait for the next tick
         if (fresh.length > ENTER_PER_TICK) { fresh.sort((p, q) => p[0] - q[0]); fresh.length = ENTER_PER_TICK; this.stats.entersDeferred++; }
         for (const [, o] of fresh) { known.add(o); this.sink(v, 'actor.enter', this.enterPayload(o)); }
@@ -621,6 +654,23 @@ export class World {
     for (const f of this.flushers) try { f(); } catch (e) { console.error('flush failed', (e as Error).message); }
   }
 
+  /* the interest scan's snapshot of one grid cell for this tick (CellView): made at the first viewer's look, then shared */
+  private cellView(key: number, g: Set<Body>): CellView {
+    let cv = this.cellViews.get(key);
+    if (!cv) this.cellViews.set(key, cv = { tick: -1, n: 0, body: [], slot: [], nid: [], x: [], y: [], realm: [], moved: [], row: [], x0: 0, x1: 0, y0: 0, y1: 0 });
+    if (cv.tick === this.tick) return cv;
+    cv.tick = this.tick; let n = 0, x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
+    for (const o of g) {
+      if ((o.kind === 'player' || o.kind === 'creature') && o.hidden) continue;   // MP-05-08a: a hidden character is shown to nobody else; MP-04-04c: nor a hidden creature
+      const x = o.s.x, y = o.s.y;
+      cv.body[n] = o; cv.slot[n] = o.slot; cv.nid[n] = o.nid; cv.x[n] = x; cv.y[n] = y; cv.realm[n] = o.realmId; cv.moved[n] = !!o.changed; cv.row[n] = undefined; n++;
+      if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y;
+      if (x !== x || y !== y) { x0 = y0 = -Infinity; x1 = y1 = Infinity; }   // a position that is not a number: never skip its cell (each viewer decides as before)
+    }
+    cv.n = n; cv.x0 = x0; cv.x1 = x1; cv.y0 = y0; cv.y1 = y1;
+    if (cv.body.length > n) { cv.body.length = n; cv.row.length = n; }   // no hold on bodies that left the cell
+    return cv;
+  }
   /* SF-QA-021 (tick cost): the [nid, x, y, sect, speed] row of a body that moved this tick. A crowd puts the same body in every
      nearby viewer's state, so the row is made once a tick and the same array is shared; the gateway writes each shared row as
      text once (gateway.ts, encodeState), not once per viewer. Rows are never changed after they are made. */
@@ -658,17 +708,19 @@ export class World {
     if (a.ghost) return 'You cannot fight now.';
     const pv = this.creatureOf(a, nid) ? null : this.characterOf(a, nid);   // PvP: another character (docs/design/PVP_LAW.md)
     const pp = pv || this.creatureOf(a, nid) ? null : this.foreignPet(a, nid);   // the PvP law, part 3c: someone else's pet
-    if (!pv && !pp && !this.creatureOf(a, nid)) { if (this.SF && this.folkFighter(a.realmId, nid)) { const w0 = weaponOf(this.SF, a.ch).w; if (w0.ammo && !this.SF.count(a.ch.pack, w0.ammo)) return 'You have no ' + w0.ammo + 's.'; a.armed = nid; a.war = true; return null; }   // MP-04-01c: Tobin or Hale (a crime: they are innocent)
+    if (!pv && !pp && !this.creatureOf(a, nid)) { if (this.SF && this.folkFighter(a.realmId, nid)) { const w0 = weaponOf(this.SF, a.ch).w; if (w0.ammo && !this.SF.count(a.ch.pack, w0.ammo)) return 'You have no ' + w0.ammo + 's.'; a.armed = nid; this.warOn(a); return null; }   // MP-04-01c: Tobin or Hale (a crime: they are innocent)
       return this.petOf(a, nid) ? 'You would not attack your own pet.' : 'No valid target.'; }
     if (pv) { const no = GH.harmRefusal(GH.active(a.gh), GH.active(pv.gh)); if (no) return no; }   // the Greenhand standing (shared/greenhand.js)
     if (pp) { const no = this.petShield(a, pp.c); if (no) return no; }
     const w = weaponOf(this.SF, a.ch).w; if (w.ammo && !this.SF.count(a.ch.pack, w.ammo)) return 'You have no ' + w.ammo + 's.';
-    a.armed = nid; a.war = true; return null;   // arming takes the combat stance, as in the game (owToggleArm)
+    a.armed = nid; this.warOn(a); return null;   // arming takes the combat stance, as in the game (owToggleArm)
   }
+  private warOn(a: Actor) { if (!a.war) this.questHappened(a, { type: 'war', on: true }); a.war = true; }   // Stage 5: arming takes the stance as setWar does
   /* war(): the combat stance on (true) or off (false). Back to peace stands down the attack. Ghosts are always at peace. */
   setWar(characterId: string, on: boolean): string | null {
     const a = this.actors.get(characterId); if (!a || !a.ch) return 'Combat is not available.';
     if (on && a.ghost) return 'You cannot fight now.';
+    if (a.war !== on) this.questHappened(a, { type: 'war', on });   // Stage 5: Stand and Stand Down
     a.war = on; if (!on) a.armed = 0; return null;
   }
   /* one tick of a character's fight (game.js attackTick → swingAt): the swing timer runs; an armed character swings when ready, in reach and in sight */
@@ -973,6 +1025,8 @@ export class World {
       return 'You are not casting.';
     }
     if (cmd.op === 'meditate') return this.meditate(a);   // MP-05-06b
+    if (cmd.op === 'prep' && cmd.tome !== undefined) return this.chargePrep(a, cmd);   // UOR-1b: Rune Recall on a tome's charge
+    if (cmd.op === 'prep' && cmd.wand !== undefined) return this.wandPrep(a, cmd);   // UOR-7: a wand's or a worn charm's charge
     if (cmd.op === 'prep') {
       const sp = spellOf(SF, cmd.spell || ''); if (!sp) return 'That spell is not in any book.';
       const scroll = cmd.scroll === true;
@@ -988,9 +1042,45 @@ export class World {
     if (cmd.op !== 'release') return 'Unknown cast command.';
     if (!g.held) return g.prep ? 'The spell is not ready yet.' : 'No spell is held.';
     const selfVeil = MG.SPELL[g.held.id].effect === 'concealment' && cmd.nid === a.nid, veiled = !!a.veil;
-    const why = this.release(a, cmd);
+    const heldId = g.held.id, why = this.release(a, cmd);
+    if (why === null && !g.held) this.questHappened(a, { type: 'cast', spell: heldId });   // Stage 5 (src/magic.js releaseHeld): a released spell counts for A First Spell
     if (why === null && !g.held && a.hidden && !selfVeil) this.reveal(a, veiled ? VEIL_LINES.casting : REVEAL.spell);   // MP-05-08a: magic.js releaseHeld, a released spell reveals (MP-05-06b: but not the veil cast on yourself)
     return why;
+  }
+  /* UOR-1b: cast { op: 'prep', spell: Rune Recall, tome, entry } spends one of the tome's charges on Recall to that entry (magic.js
+     castSlot with a charge): no scroll, reagents, mana or Magery; Recall's own preparation, broken by moving or a blow like any
+     other (nothing is taken until it ends); the charge is spent as it ends, and the travel goes off at once (prepTick). */
+  private chargePrep(a: Actor, cmd: CastCmd): string | null {
+    const SF = this.SF, MG = SF.MAGERY, g = a.mg, now = this.now, sp = MG.SPELL[MG.TOME.RECALL];
+    if (cmd.spell !== sp.id) return 'A tome charge works Rune Recall only.';
+    if (a.ghost) return 'Ghosts cannot cast.';
+    if (g.prep) return 'You are already preparing a spell.';
+    if (now < g.readyAt) return 'Your hands are still recovering.';
+    const tome = a.ch.pack.items.find((i: any) => i.sid === cmd.tome && i.id === 'rune_tome'); const why = MG.chargeRefusal(a.ch.pack, tome, cmd.entry); if (why) return why;
+    if (g.held) { this.sink(a, 'combat', { k: 'spell', ph: 'letgo', id: g.held.id }); g.held = null; }
+    if ((g as Meditation).med) this.endMeditate(a, null);
+    g.prep = { id: sp.id, scroll: true, t0: now, t1: now + sp.prep, x0: a.s.x, y0: a.s.y, mp: 0, charge: { tome: cmd.tome!, entry: cmd.entry! } }; g.rid++;
+    this.sink(a, 'combat', { k: 'spell', ph: 'prep', id: sp.id, dur: sp.prep, charge: true });
+    this.event(a.realmId, a.s.x, a.s.y, { k: 'cast', a: a.nid, id: sp.id, dur: sp.prep });
+    return null;
+  }
+  /* UOR-7 (src/equipment.js SF.MAGIC_LOOT; magic.js wandCast): cast { op: 'prep', spell, wand } uses one charge of a wand in the
+     backpack or of a worn charged ring, bracelet, necklace or piece of clothing: the spell's own preparation (moving or a blow breaks
+     it at no cost), no scroll, reagents, mana or Magery, never a fizzle; the charge is spent as it ends (magicStep) and the spell is
+     held at the item's power, a worn charm's going off on its wearer at once. */
+  private wandPrep(a: Actor, cmd: CastCmd): string | null {
+    const SF = this.SF, ML = SF.MAGIC_LOOT, g = a.mg, now = this.now;
+    if (a.ghost) return 'Ghosts cannot cast.';
+    if (g.prep) return 'You are already preparing a spell.';
+    if (now < g.readyAt) return 'Your hands are still recovering.';
+    const it = ML.find(a.ch, cmd.wand, 'sid'), why = ML.useRefusal(a.ch, it); if (why) return why;
+    const sp = spellOf(SF, cmd.spell || ''); if (!sp || sp.id !== it.charm.s) return 'That item holds another spell.';
+    if (g.held) { this.sink(a, 'combat', { k: 'spell', ph: 'letgo', id: g.held.id }); g.held = null; }
+    if ((g as Meditation).med) this.endMeditate(a, null);
+    g.prep = { id: sp.id, scroll: true, t0: now, t1: now + sp.prep, x0: a.s.x, y0: a.s.y, mp: 0, wand: { sid: cmd.wand!, self: ML.selfCast(it) } }; g.rid++;
+    this.sink(a, 'combat', { k: 'spell', ph: 'prep', id: sp.id, dur: sp.prep, charge: true });
+    this.event(a.realmId, a.s.x, a.s.y, { k: 'cast', a: a.nid, id: sp.id, dur: sp.prep });
+    return null;
   }
   /* cast { op: 'release' }: the held spell at its target; a refusal leaves it held */
   private release(a: Actor, cmd: CastCmd): string | null {
@@ -1023,8 +1113,8 @@ export class World {
       const pop = this.populations.get(a.realmId); if (pop && !pop.los(a.s.x, a.s.y, tx, ty)) return 'No line of sight. The spell is still held.';
     }
     /* released: the hands recover; the effect goes out */
-    g.held = null; g.readyAt = now + MG.RECOVERY;
-    const M = SF.SK.value(a.ch, 'magery'), E = SF.SK.value(a.ch, 'evaluatingintelligence');
+    const pow = g.held!.pow; g.held = null; g.readyAt = now + MG.RECOVERY;
+    const M = pow !== undefined ? pow : SF.SK.value(a.ch, 'magery'), E = pow !== undefined ? pow : SF.SK.value(a.ch, 'evaluatingintelligence');   // UOR-7: a charged item's spell works at the item's power
     if (hostile) {   // magic.js effectOn: a Mirror Ward turns a reflectable spell back on its caster (no attack then); otherwise it is an attack on a person
       if (reflectFor(sp, tp!.mg as Wards)) { this.event(a.realmId, tx, ty, { k: 'spell', a: a.nid, t: tp!.nid, id: sp.id, mirrored: true }); this.restat(tp!, true); tp = a; }
       else { this.lawAggress(a, tp!); (tp!.harm || (tp!.harm = new Map())).set(a.characterId, now); a.lastCombat = now; }
@@ -1080,6 +1170,7 @@ export class World {
     } else {
       const r = runeOf(a.ch, cmd.rune); if ('why' in r) return r.why + held;
       if (sp.effect === 'travel_preparation') {
+        if (r.it.id !== 'rune') return 'Mark a rune, then put it into your tome.' + held;   // UOR-1b
         if (!this.res) return 'Runes cannot be marked on this server.' + held;
         const why = markRefusal(w, this.res.pockets || [], a.s.x, a.s.y); if (why) return why + held;
         g.held = null; g.readyAt = this.now + MG.RECOVERY;
@@ -1089,8 +1180,9 @@ export class World {
         this.inventoryChanged(a, true);
         return null;
       }
-      if (!validMark(r.it.mark)) return 'That rune is blank. Mark it first.' + held;
-      to = { x: r.it.mark.x, y: r.it.mark.y };
+      const mk = MG.travelMark(r.it, cmd.entry);   // UOR-1b: a rune's mark, or a tome's entry
+      if (!validMark(mk)) return (r.it.id === 'rune_tome' ? 'Choose one of the runes in the tome.' : 'That rune is blank. Mark it first.') + held;
+      to = { x: mk.x, y: mk.y };
       const why = travelRefusal(SF, a.ch, { ghost: a.ghost, rooted: !!(a.rootUntil && a.rootUntil > this.now) }, w, to); if (why) return why + held;
       if (sp.id === GATE_SPELL) {   // Rune Gate: the caster stays; a pair of mouths opens for everyone in the realm (gate)
         g.held = null; g.readyAt = this.now + MG.RECOVERY;
@@ -1416,6 +1508,28 @@ export class World {
     this.sink(a, 'combat', { k: 'learned', id: r.sp.id, msg: `${r.sp.n} is written into your spellbook.` });
     return null;
   }
+  /* UOR-1b, rune tomes (magic.js ACT.mtomeadd / mtomeout / mtomecharge; rules MG.tomeAdd / tomeTake / tomeCharge): a marked rune
+     into a tome (the rune is used up), an entry out as a marked rune (a new item, within the carrying limits), Recall scrolls bound
+     in as charges (used up). What is used up or made is journaled like a scroll learned (no gold); the tome is saved with its runes
+     and charges as item properties. The page hears combat { k: 'tome', op, msg } and the inventory. */
+  private tomeOp(a: Actor, op: string, sid?: string, into?: string, entry?: number): string | null {
+    const SF = this.SF, MG = SF.MAGERY, ch = a.ch, inPack = (s?: string) => s ? ch.pack.items.find((i: any) => i.sid === s) : null;
+    let msg: string;
+    if (op === 'tomeadd') {
+      const rune = inPack(sid), tome = inPack(into), mark = rune && rune.mark ? { sid: rune.sid, def: rune.id } : null;
+      const r = MG.tomeAdd(ch.pack, tome, rune); if (!r.ok) return r.reason;
+      this.moved.push({ sid: mark!.sid, def: mark!.def, qty: 1, from: a.characterId }); msg = `The rune for ${r.name} goes into the tome.`;
+    } else if (op === 'tomeout') {
+      const tome = inPack(sid), r = MG.tomeTake(ch.pack, tome, entry ?? -1, SF.EQ.capFor(ch)); if (!r.ok) return r.reason;
+      this.moved.push({ def: 'rune', qty: 1, to: a.characterId }); msg = `You take the rune for ${r.name} out of the tome.`;
+    } else {
+      const tome = inPack(sid), r = MG.tomeCharge(ch.pack, tome); if (!r.ok) return r.reason;
+      this.moved.push({ def: r.scroll, qty: r.n, from: a.characterId }); msg = `${r.n} scroll${r.n === 1 ? '' : 's'} bound into the tome (${MG.tomeCharges(tome)} charges).`;
+    }
+    this.inventoryChanged(a, true);
+    this.sink(a, 'combat', { k: 'tome', op, msg });
+    return null;
+  }
   /* game.js interruptPrep: half the mana (rounded up) is spent, the rest comes back; nothing else was taken yet */
   private interrupt(a: Actor, why: string) {
     const g = a.mg, pr = g.prep; if (!pr) return; const MG = this.SF.MAGERY, c = MG.interruptCost(pr.mp);
@@ -1443,6 +1557,31 @@ export class World {
     const sp = MG.SPELL[pr.id];
     if (!sp.walk && Math.hypot(a.s.x - pr.x0, a.s.y - pr.y0) > SF.PREP_DRIFT) { this.interrupt(a, 'You moved and lost your spell preparation.'); return; }
     if (now < pr.t1) return;
+    const ch0 = pr.charge;
+    if (ch0) {   // UOR-1b: a tome's charge: never fizzles, teaches nothing; spent only when the recall can go
+      g.prep = null; const MG2 = SF.MAGERY, tome = a.ch.pack.items.find((i: any) => i.sid === ch0.tome && i.id === 'rune_tome');
+      const why = MG2.chargeRefusal(a.ch.pack, tome, ch0.entry);
+      if (why) { g.readyAt = now + MG.RECOVERY; this.sink(a, 'combat', { k: 'spell', ph: 'interrupted', id: sp.id, reason: why, cost: 0 }); return; }
+      g.held = { id: sp.id, scroll: true, until: now + MG.HOLD };
+      const res = this.release(a, { op: 'release', rune: ch0.tome, entry: ch0.entry });
+      if (res !== null) { g.held = null; g.readyAt = now + MG.RECOVERY; this.sink(a, 'combat', { k: 'spell', ph: 'interrupted', id: sp.id, reason: res.replace(' The spell is still held.', ''), cost: 0 }); return; }
+      tome.charges = MG2.tomeCharges(tome) - 1;
+      if (this.ledger) this.ledger.character(a.characterId, { realm: a.realmId, op: 'spell.charge', items: [], detail: { spell: sp.id, tome: ch0.tome, left: tome.charges } });
+      this.inventoryChanged(a, true);
+      return;
+    }
+    const wd = pr.wand;
+    if (wd) {   // UOR-7: a wand's or a charm's charge: never fizzles, teaches nothing; spent now, journaled with what is left
+      g.prep = null; const ML = SF.MAGIC_LOOT, it = ML.find(a.ch, wd.sid, 'sid'), why = ML.useRefusal(a.ch, it);
+      if (why) { g.readyAt = now + MG.RECOVERY; this.sink(a, 'combat', { k: 'spell', ph: 'interrupted', id: sp.id, reason: why, cost: 0 }); return; }
+      it.charm.c -= 1;
+      if (this.ledger) this.ledger.character(a.characterId, { realm: a.realmId, op: 'spell.wand', items: [], detail: { spell: sp.id, item: wd.sid, def: it.id, left: it.charm.c } });
+      this.inventoryChanged(a, true);
+      g.held = { id: sp.id, scroll: true, until: now + MG.HOLD, pow: it.charm.p };
+      this.sink(a, 'combat', { k: 'spell', ph: 'held', id: sp.id, hold: MG.HOLD });
+      if (wd.self) this.cast(a.characterId, { op: 'release', nid: a.nid });   // a worn charm goes off on its wearer (magic.js wandEnds)
+      return;
+    }
     /* the preparation ends: the reagents (or the scroll) are taken now, fizzle or not */
     const items = prepItems(sp, pr.scroll), miss = items.filter((r: string) => !SF.count(a.ch.pack, r));
     if (miss.length) { this.interrupt(a, 'Your reagents are gone: ' + miss.map((r: string) => SF.ITEMS[r].n).join(', ') + '.'); return; }
@@ -1915,8 +2054,8 @@ export class World {
       now: () => this.now, world: r => this.worldOf(r), nextNid: () => this.nextNid++, place: g => this.place(g),
       seen: (r, x, y) => { for (const a of this.actors.values()) if (a.realmId === r && (a.s.x - x) ** 2 + (a.s.y - y) ** 2 <= R2) return true; return false; },
       los: (r, x0, y0, x1, y1) => { const p = this.populations.get(r); return !p || p.los(x0, y0, x1, y1); },
-      offenders: (r, x, y, rad) => { const out: Offender[] = []; this.near(r, x, y, rad, b => { if (b.kind !== 'player') return; const o = this.offenderOf(b as Actor); if (o) out.push(o); }); return out; },
-      offender: (r, id) => { const a = this.actors.get(id); return a && a.realmId === r ? this.offenderOf(a) : null; },
+      offenders: (r, x, y, rad) => { const out: Offender[] = [], A = this.advsOf(r); this.near(r, x, y, rad, b => { const o = b.kind === 'player' ? this.offenderOf(b as Actor) : b.kind === 'folk' && A ? this.outlawOffender(r, A.of(b.nid)) : null; if (o) out.push(o); }); return out; },   // MP-04-04e part 3: an outlaw too
+      offender: (r, id) => { const a = this.actors.get(id); if (a) return a.realmId === r ? this.offenderOf(a) : null; const A = this.advsOf(r); return A ? this.outlawOffender(r, A.byId(id)) : null; },
       reach: () => this.guardReach(),
       strike: (g, o, dd) => this.guardStrike(g, o, dd),
       told: (g, say) => this.event(g.realmId, g.s.x, g.s.y, { k: 'guard', t: g.nid, say }),
@@ -1983,7 +2122,7 @@ export class World {
   private guardReach() { if (!this.guardCh) this.guardCh = this.guardFighter(); return weaponOf(this.SF, this.guardCh).w.reach; }
   /* the guard's swing (guardFightTick → swingAt): his own swing timer, then the one blow resolver against the character */
   private guardStrike(g: Guard, o: Offender, dd: number) {
-    const SF = this.SF, now = this.now, v = this.actors.get(o.id); if (!v || !v.ch) return;
+    const SF = this.SF, now = this.now, v = this.actors.get(o.id); if (!v || !v.ch) { this.guardStrikeOutlaw(g, o, dd); return; }
     const ch = this.guardFighter(), w = weaponOf(SF, ch).w, mx = SF.maxStam(ch);
     if (!g.sw) g.sw = { t: -1e9, ready: true }; SF.swingTick(g.sw, now, mx, w, ch.dex, mx); if (!g.sw.ready) return;
     SF.swingSpend(g.sw, now); v.lastCombat = now;
@@ -1994,6 +2133,15 @@ export class World {
     this.event(g.realmId, v.s.x, v.s.y, { k: !r.hit ? 'miss' : r.parried ? 'parry' : 'hit', a: g.nid, t: v.nid, dmg: r.dmg, hp: hpAfter, region: r.region || undefined, w: r.w.fam || 'Polearm', absorbed: rb ? rb.absorbed : undefined });
     if (rb) this.restat(v, true);   // Rebounding Armor turns part of the blow; the watch takes no harm from it (nobody can harm a guard online)
     if (r.hit && r.dmg > 0) this.damagePlayer(v, r.dmg, g.name, null, true);
+  }
+  /* MP-04-04e part 3: the guard's swing at an outlaw (an NPC criminal: guards react to it as to you, src/npcdeath.js) */
+  private guardStrikeOutlaw(g: Guard, o: Offender, dd: number) {
+    const A = this.advsOf(g.realmId), a = A && A.byId(o.id), ff = a && this.folkFighter(g.realmId, a.f.nid); if (!ff) return;
+    const SF = this.SF, now = this.now, ch = this.guardFighter(), w = weaponOf(SF, ch).w, mx = SF.maxStam(ch);
+    if (!g.sw) g.sw = { t: -1e9, ready: true }; SF.swingTick(g.sw, now, mx, w, ch.dex, mx); if (!g.sw.ready) return; SF.swingSpend(g.sw, now);
+    const fr = ff.fr, f = fr.f, r = characterSwing(SF, ch, this.npcCh(fr), this.crng, now, 'f' + f.nid, undefined, { dist: dd, moving: f.speed > .5, hpFrac: fr.hp / Math.max(1, fr.max) });
+    this.event(g.realmId, f.s.x, f.s.y, { k: !r.hit ? 'miss' : r.parried ? 'parry' : 'hit', a: g.nid, t: f.nid, dmg: r.dmg, hp: Math.max(0, Math.ceil(fr.hp - r.dmg)), max: fr.max, w: r.w.fam || 'Polearm' });
+    ff.m.hurt(fr, r.hit ? r.dmg : 0, { nid: g.nid, name: g.name, creature: false, raider: false, raiders: 0 });
   }
   /* a crime someone sees (src/law.js lawWitness): a guard who sees it within LAW_WITNESS goes for the offender; a townsperson who
      sees it cries for the guards (one cry is enough). The victim, a character, calls them by saying "Guards!" */
@@ -2035,6 +2183,35 @@ export class World {
     a.hp = Math.ceil(SF.maxHp(a.ch) * .25); a.s.stam = Math.ceil(SF.maxStam(a.ch) * .2); a.mana = Math.ceil(SF.maxMana(a.ch) * .2); a.dirty = true; a.lastCombat = -99;
     this.event(a.realmId, a.s.x, a.s.y, { k: 'res', t: a.nid, name: shownName(a.mg as Guise, a.info.name) });
     return null;
+  }
+  /* ---------- MP-08d: the help menu (help.ts; the gateway runs it, gm/pages.ts answers pages) ---------- */
+  /* what the self-help journey and a page need to know about a character in the world, or null */
+  helpState(characterId: string) {
+    const a = this.actors.get(characterId); if (!a) return null;
+    const SF = this.SF, heavy = !!(SF && a.ch && SF.EQ.encumbrance(a.ch).ratio > 1 + 1e-9);   // magic.js travelCheck's weight rule, as Rune Recall
+    const upstairs = a.s.x >= 2100 && a.s.x < 2600 && a.s.y >= 12 && a.s.y < 120;   // STOREY_SEA (src/storeys.js): an upper floor, never a place to be stuck
+    return { realmId: a.realmId, x: a.s.x, y: a.s.y, sect: a.s.sect ?? 0, ghost: !!a.ghost, criminal: a.noto === 'criminal', lastCombat: a.lastCombat,
+      sinceCombatS: a.lastCombat <= -99 ? Infinity : this.now - a.lastCombat, rooted: !!(a.rootUntil && a.rootUntil > this.now), heavy, upstairs };
+  }
+  /* move a character to the nearest place to stand at (x, y) in its realm, as a travel spell moves it (queued steps dropped,
+     weapon lowered, the next state puts the page there). False when there is nowhere to stand. */
+  helpMove(characterId: string, x: number, y: number): boolean {
+    const a = this.actors.get(characterId); if (!a || !Number.isFinite(x) || !Number.isFinite(y)) return false;
+    const q = COL.nearestStand(this.worldOf(a.realmId), x, y, 12); if (!q) return false;
+    a.s.x = q.x; a.s.y = q.y; a.s.sect = 0; a.inputs = []; a.armed = 0; a.changed = true; a.dirty = true; this.place(a);
+    return true;
+  }
+  /* the self-help journey's end: beside the nearest town shrine (from a dungeon level or another sealed pocket: the capital) */
+  helpTownOf(characterId: string): { name: string; x: number; y: number } | null {
+    const a = this.actors.get(characterId), t = this.terrain; if (!a || !t || !t.shrines.length) return null;
+    const pocket = !!this.res && inPocket(this.res.pockets || [], Math.floor(a.s.x), Math.floor(a.s.y));
+    let best = pocket ? t.shrines.find(sh => sh.id === 'abeerdoom') || null : null;
+    if (!best) { let bd = Infinity; for (const sh of t.shrines) { const d = Math.hypot(sh.x + .5 - a.s.x, sh.y + .5 - a.s.y); if (d < bd) { bd = d; best = sh; } } }
+    return best ? { name: TOWN_NAMES[best.id] || best.id, x: best.x + .5, y: best.y + 1.7 } : null;
+  }
+  helpTown(characterId: string): { town: string } | null {
+    const to = this.helpTownOf(characterId); if (!to || !this.helpMove(characterId, to.x, to.y)) return null;
+    return { town: to.name };
   }
   /* skills and stats learned in a fight: told to the character, saved, and the movement context follows a changed Dexterity */
   private learned(a: Actor, list: Learned[]) {
@@ -2127,6 +2304,7 @@ export class World {
     const row: PetRow = { id: c.id, type: c.type, hp: Math.ceil(c.hp), order: 'follow', x: rnd2(c.s.x), y: rnd2(c.s.y), loyal: SF.SK.LOYALTY.max, fedAgo: 0 };
     p.adopt(c, { owner: a.characterId, ownerName: a.info.name, row: c.id, order: 'follow', tgt: 0, ready: 0, loyal: row.loyal, fedAt: this.now });
     (a.pets || (a.pets = [])).push(row); this.petLive.set(c.nid, c); a.dirty = true; this.stats.tamed++;
+    this.questHappened(a, { type: 'tame', mon: c.type });   // Stage 5 (game.js tame): A Gentle Hand
     this.sink(a, 'combat', { k: 'pet', ph: 'tamed', t: c.nid, type: c.type });
   }
   private petCommand(a: Actor, op: PetOrder, nid: number | undefined, at: number | undefined): string | null {
@@ -2636,13 +2814,13 @@ export class World {
   /* item(): one item command from a character, validated by the shared rules. Returns a refusal reason or null.
      MP-02-04: a command that changed anything is one journal row, written with the character's items: what moved, and the
      gold that went between the character and the ground (a drop, a take). */
-  item(characterId: string, cmd: { op: string; item?: string; into?: string; slot?: string; qty?: number; from?: number; on?: number; x?: number; y?: number }): string | null {
+  item(characterId: string, cmd: { op: string; item?: string; into?: string; slot?: string; qty?: number; from?: number; on?: number; x?: number; y?: number; entry?: number }): string | null {
     const a = this.actors.get(characterId); if (!this.ledger || !a || !a.ch) return this.itemOp(characterId, cmd);
     const seq = this.invSeq, g0 = goldOf(this.SF, a.ch); this.moved = [];
     const why = this.itemOp(characterId, cmd);
     /* only what crosses the character's edge (a drop, a take) is journaled: equip, split and merge move nothing economic */
     const ground = cmd.op === 'drop' || cmd.op === 'take' || cmd.op === 'takeall';
-    if ((cmd.op === 'use' || cmd.op === 'learn') && this.invSeq !== seq && this.moved.length) {   // MP-05-03: what was used up leaves the economy (no gold); MP-05-06b: a scroll learned
+    if ((cmd.op === 'use' || cmd.op === 'learn' || cmd.op.startsWith('tome')) && this.invSeq !== seq && this.moved.length) {   // MP-05-03: what was used up leaves the economy (no gold); MP-05-06b: a scroll learned; UOR-1b: a rune into or out of a tome, scrolls bound in as charges
       this.ledger.character(characterId, { realm: a.realmId, op: 'item.' + cmd.op, moves: {}, items: this.moved, detail: cmd.on !== undefined ? { on: cmd.on } : {} });
     } else if (ground && this.invSeq !== seq) {
       const d = goldOf(this.SF, a.ch) - g0;
@@ -2653,7 +2831,7 @@ export class World {
     this.moved = [];
     return why;
   }
-  private itemOp(characterId: string, cmd: { op: string; item?: string; into?: string; slot?: string; qty?: number; from?: number; on?: number; x?: number; y?: number }): string | null {
+  private itemOp(characterId: string, cmd: { op: string; item?: string; into?: string; slot?: string; qty?: number; from?: number; on?: number; x?: number; y?: number; entry?: number }): string | null {
     const a = this.actors.get(characterId); if (!a || !a.ch) return 'Items are not available.';
     const SF = this.SF, EQ = SF.EQ, ch = a.ch, cap1 = (r: any) => { const m = String(r && r.reason || 'not possible'); return m.charAt(0).toUpperCase() + m.slice(1) + '.'; };
     if (a.ghost) return 'Ghosts cannot handle items.';
@@ -2672,6 +2850,7 @@ export class World {
       case 'dig': return this.beginDig(a, cmd.item);       // MP-05-09f: digging at a decoded map's spot
       case 'carve': return this.beginCarve(a, cmd.from);   // MP-05-04b: carving a creature's remains
       case 'learn': return this.learnScroll(a, cmd.item);  // MP-05-06b: a spell scroll into the spellbook
+      case 'tomeadd': case 'tomeout': case 'tomecharge': return this.tomeOp(a, cmd.op, cmd.item, cmd.into, cmd.entry);   // UOR-1b: rune tomes
       case 'armslore': case 'taste': return this.itemLore(a, cmd.op, cmd.item);   // MP-05-08d: Arms Lore, Taste Identification
       case 'appraise': return this.appraiseStart(a, cmd.item);   // MP-05-08d: Item Identification
       case 'equip': {
@@ -2876,6 +3055,7 @@ export class World {
     if (!b.self && (Math.hypot(t.s.x - a.s.x, t.s.y - a.s.y) > SF.FIRST_AID.range + USE.reachLag || !this.sightOf(a, t))) return tell(`${Who} moved out of reach; the ${FA_WORD[b.kind]} is wasted.`);
     const st = this.patientOf(t), now = SF.firstAidKind(st);
     if (now !== b.kind) return tell(b.kind === 'res' ? `${Who} is no longer a ghost.` : now === 'res' ? `${Who} died before you finished.` : now === 'cure' ? `${Who} was poisoned before you finished; this bandage was for wounds.` : now === 'heal' ? 'The poison is already gone; this bandage was for poison.' : `${Who} no longer needs treatment.`);
+    this.questHappened(a, { type: 'bandage', kind: b.kind });   // Stage 4 (game.js finishFirstAid): a treatment carried through counts for Binding Wounds
     const ch = a.ch, real = b.kind !== 'heal', K = SF.SK;
     const heal = real ? K.base(ch, 'healing') : K.value(ch, 'healing'), ana = real ? K.base(ch, 'anatomy') : K.value(ch, 'anatomy');   // cure and resurrection: the 60/60 and 80/80 thresholds read real skill
     const r = SF.firstAidResolve({ kind: b.kind, heal, ana, slips: b.slips, missing: st.max - st.hp }, this.crng);
@@ -3581,7 +3761,7 @@ export class World {
     const r = this.loreRoll(a, 'itemidentification', 'appraise', () => { if (!it.unid) return false; delete it.unid; ch.pack.ver = (ch.pack.ver || 0) + 1; return true; });
     if (typeof r === 'string') return this.loreSay(a, 'appraise', false, r, { ph: 'stop' });
     if (!r) return this.loreSay(a, 'appraise', false, LORE_FAIL.appraise, { item: it.sid });
-    this.loreSay(a, 'appraise', true, appraiseLine(SF, SF.SK.value(ch, 'itemidentification'), it), { item: it.sid, magic: magicName(it) || undefined });
+    this.loreSay(a, 'appraise', true, appraiseLine(SF, SF.SK.value(ch, 'itemidentification'), it), { item: it.sid, magic: magicName(SF, it) || undefined });
   }
   /* game.js forensicUse: remains within 3 m (the chosen ones, else the nearest), else a chest within 2 m whose lock was forced */
   private forensicUse(a: Actor, nid: number | undefined): string | null {
@@ -3641,6 +3821,140 @@ export class World {
     p.gold -= g; p.at = this.now + B.perPerson; this.stats.begged += g;
     this.loreSay(a, 'beg', true, `${name} gives you ${g} gold.`, { t: nid, ask, reply: pickOf(BEG_LINES.yes, this.rng), gold: g });
     return null;
+  }
+  /* ---------- UOR-1e: Tracking (tracking.ts, docs/server/TRACKING.md) ----------
+     track { op: 'look', kind } | { op: 'follow', nid } | { op: 'stop' }. The character hears combat { k: 'track', ph, … }; a refusal
+     is the return value. */
+  get trackOn() { return !!this.SF; }
+  private trackOf(a: Actor) { let t = this.tracks.get(a.characterId); if (!t) this.tracks.set(a.characterId, t = freshTrack()); return t; }
+  private trackSay(a: Actor, ph: string, x: object = {}) { this.sink(a, 'combat', Object.assign({ k: 'track', ph }, x)); }
+  track(characterId: string, cmd: { op: string; kind?: string; nid?: number }): string | null {
+    const a = this.actors.get(characterId); if (!a || !a.ch || !this.SF) return 'Tracking is not available.';
+    const t = this.trackOf(a);
+    if (cmd.op === 'stop') { if (t.trail) { t.trail = null; this.trackSay(a, 'stop'); } return null; }
+    if (a.ghost) return 'Ghosts cannot do that.';
+    if (cmd.op === 'follow') return this.trackFollow(a, t, cmd.nid);
+    if (cmd.op !== 'look' || !TRACK_KINDS.includes(cmd.kind as TrackKind)) return 'Choose animals, monsters or people.';
+    const cd = this.loreCdOf(a); if (this.now < (cd.track || 0)) return TRACK_LINES.wait(Math.ceil(cd.track - this.now));
+    cd.track = this.now + TRACK.cd;   // game.js skillDelay('track', 10); Tracking keeps a hidden tracker hidden (KEEPS_HIDDEN)
+    const r = this.loreRoll(a, 'tracking', 'track'); if (typeof r === 'string') return r;
+    this.stats.tracks++;
+    const kind = cmd.kind as TrackKind, list = r ? this.trackList(a, kind, this.SF.SK.trackRange(this.SF.SK.value(a.ch, 'tracking'))) : [];
+    t.kind = kind; t.list = list.map(o => o.nid); t.listUntil = this.now + TRACK.listFor;
+    if (!list.length) { this.trackSay(a, 'list', { kind, ok: !!r, list: [], msg: TRACK_LINES.none }); return null; }
+    this.trackSay(a, 'list', { kind, ok: true, list: list.map(o => ({ nid: o.nid, name: o.name, x: r3(o.x), y: r3(o.y), d: Math.round(o.d) })) });
+    return null;
+  }
+  /* game.js trackList: everyone of that kind within range, nearest first */
+  private trackList(a: Actor, kind: TrackKind, range: number): Sighting[] {
+    const out: Sighting[] = [];
+    this.near(a.realmId, a.s.x, a.s.y, range, b => { if (b === a) return; const w = this.trackWho(b); if (w && w.kind === kind) out.push({ nid: b.nid, name: w.name, x: b.s.x, y: b.s.y, d: Math.hypot(b.s.x - a.s.x, b.s.y - a.s.y) }); });
+    return nearest(out);
+  }
+  /* what kind of trail a body leaves, and its name, or null (game.js trackKind: offline 'npc' and allies are people) */
+  private trackWho(b: Body): { kind: TrackKind; name: string } | null {
+    if (b.cell === -1) return null;
+    switch (b.kind) {
+      case 'player': { const v = b as Actor; return v.ch && !v.ghost && !v.hidden ? { kind: 'people', name: shownName(v.mg as Guise, v.info.name) } : null; }
+      case 'creature': { const c = b as Creature, k = creatureKind(c); return k ? { kind: k, name: c.d.n } : null; }
+      case 'folk': return { kind: 'people', name: (b as Folk).d.name.split(',')[0] };
+      case 'guard': return { kind: 'people', name: (b as Guard).name };
+      case 'npc': return { kind: 'people', name: (b as Keeper).post.name };
+    }
+    return null;
+  }
+  private trackBody(realmId: string, nid: number): Body | null {
+    const v = this.byNid.get(nid); if (v && v.kind === 'player') return v.realmId === realmId ? v : null;
+    let found: Body | null = null;
+    const c = this.populations.get(realmId)?.byNid.get(nid); if (c) return c;
+    const f = this.folk.get(realmId)?.byNid.get(nid); if (f) return f;
+    for (const g of this.grid.values()) { for (const o of g) if (o.nid === nid && o.realmId === realmId) { found = o; break; } if (found) break; }   // a guard or a shopkeeper (rare: once per follow)
+    return found;
+  }
+  /* game.js trackFollow: one of the last list, followed for TRACK.follow seconds within 1.5 × the range */
+  private trackFollow(a: Actor, t: TrackState, nid: number | undefined): string | null {
+    if (!nid || !t.list.includes(nid) || this.now > t.listUntil) return 'Look for tracks first, then choose whose trail to follow.';
+    const b = this.trackBody(a.realmId, nid), w = b && this.trackWho(b); if (!b || !w) return TRACK_LINES.lost;
+    t.trail = { nid, until: this.now + TRACK.follow, range: this.SF.SK.trackRange(this.SF.SK.value(a.ch, 'tracking')) * TRACK.rangeMul, name: w.name, body: b };
+    this.trackSay(a, 'trail', { nid, name: w.name, x: r3(b.s.x), y: r3(b.s.y), d: Math.round(Math.hypot(b.s.x - a.s.x, b.s.y - a.s.y)), msg: TRACK_LINES.found(w.name) });
+    return null;
+  }
+  /* game.js trackUpdate, once a second for each trail */
+  private trackStep(a: Actor) {
+    const t = this.tracks.get(a.characterId), tr = t && t.trail; if (!tr) return;
+    const b = a.ghost || tr.body.realmId !== a.realmId ? null : tr.body as Body, w = b && this.trackWho(b), d = b ? Math.hypot(b.s.x - a.s.x, b.s.y - a.s.y) : 1e9;
+    if (!b || !w || d > tr.range || this.now > tr.until) { t!.trail = null; this.trackSay(a, 'cold', { nid: tr.nid, msg: TRACK_LINES.cold }); return; }
+    this.trackSay(a, 'trail', { nid: tr.nid, name: tr.name, x: r3(b.s.x), y: r3(b.s.y), d: Math.round(d) });
+  }
+  /* ---------- UOR-1e: lockboxes, keys and practice boxes (locks.ts on shared/locks.js, docs/server/LOCKS.md) ----------
+     lock { op: 'lock' | 'unlock' | 'pick' | 'arm' | 'untrap' | 'stop', item }. The character hears combat { k: 'lock', op, ok, msg,
+     item, ph? }; a refusal is the return value. */
+  get locksOn() { return !!this.SF; }
+  private lockSay(a: Actor, op: string, ok: boolean, msg: string, x: object = {}) { this.sink(a, 'combat', Object.assign({ k: 'lock', op, ok, msg }, x)); }
+  lockCmd(characterId: string, cmd: { op: string; item?: string }): string | null {
+    const a = this.actors.get(characterId); if (!a || !a.ch || !this.SF) return 'Locks are not available.';
+    if (cmd.op === 'stop') { const j = this.boxJobs.get(characterId); if (j) { this.boxJobs.delete(characterId); this.lockSay(a, j.op, false, '', { ph: 'stop', item: j.sid }); } return null; }
+    if (a.ghost) return 'Ghosts cannot handle items.';
+    const SF = this.SF, it = boxOf(SF, a.ch, cmd.item, cmd.op === 'arm' || cmd.op === 'untrap' ? 'trappable' : 'lockable'); if (typeof it === 'string') return it;
+    const no = boxRefusal(SF, a.ch, cmd.op, it); if (no) return no;
+    if (cmd.op === 'lock' || cmd.op === 'unlock' || cmd.op === 'arm') {
+      let msg = '';
+      const why = this.command(a.characterId, () => {
+        if (cmd.op === 'lock') { LOCKS.lock(it); msg = LOCKS.LINES.locked(LOCKS.level(it)); }
+        else if (cmd.op === 'unlock') { LOCKS.unlock(it); msg = LOCKS.LINES.unlocked; }
+        else { it.armed = true; it.power = boxPower(it); msg = BOX_LINES.armed(it.power); }
+        a.ch.pack.ver = (a.ch.pack.ver || 0) + 1; this.inventoryChanged(a, true); return null;
+      });
+      if (why) return why;
+      this.stats.locksTurned++; this.lockSay(a, cmd.op, true, msg, { item: it.sid }); return null;
+    }
+    const j = this.boxJobs.get(characterId); if (j) return j.sid === it.sid && j.op === cmd.op ? null : BOX_LINES.busy;
+    if (cmd.op === 'untrap') { const cd = this.devCd(characterId); if (this.now < cd.untrap) return `Remove Trap is not ready (${Math.ceil(cd.untrap - this.now)} s).`; cd.untrap = this.now + BOX.untrapCd; }   // game.js cdReady('untrap', 10), shared with chests
+    if (a.task) this.endTask(a, null); if (a.craft) this.endCraft(a, null); if (a.pick) this.endPick(a, null); if (a.coat) this.endCoat(a, null);   // one task at a time (game.js P.task)
+    if (a.hidden) this.reveal(a, REVEAL.skill);   // game.js useAbilityReveal: Lockpicking and Remove Trap reveal
+    const dur = cmd.op === 'pick' ? SF.LOCK_TIME : BOX.untrapTime;
+    this.boxJobs.set(characterId, { op: cmd.op as 'pick' | 'untrap', realm: a.realmId, sid: it.sid, t1: this.now + dur, x0: a.s.x, y0: a.s.y });
+    this.lockSay(a, cmd.op, true, '', { ph: 'begin', item: it.sid, dur });
+    return null;
+  }
+  private boxStep(a: Actor) {
+    const j = this.boxJobs.get(a.characterId)!; if (a.ghost || !a.ch || a.realmId !== j.realm) { this.boxJobs.delete(a.characterId); return; }
+    if (Math.hypot(a.s.x - j.x0, a.s.y - j.y0) > BOX.still) { this.boxJobs.delete(a.characterId); return this.lockSay(a, j.op, false, BOX_LINES.moved, { ph: 'stop', item: j.sid }); }
+    if (this.now < j.t1) return;
+    this.boxJobs.delete(a.characterId);
+    /* SF-QA-013: a stale completion (the box gone, opened or disarmed meanwhile, no lockpick left) changes nothing */
+    const SF = this.SF, ch = a.ch, it = boxOf(SF, ch, j.sid, j.op === 'pick' ? 'lockable' : 'trappable');
+    const stale = typeof it === 'string' ? it : boxRefusal(SF, ch, j.op, it); if (stale) return this.lockSay(a, j.op, false, stale === LOCKS.LINES.noPick ? LOCKS.LINES.lost : stale, { ph: 'stop', item: j.sid });
+    let ok = false, broke = false, sprung = false;
+    try {
+      const why = this.command(a.characterId, () => {
+        const before = { str: ch.str, dex: ch.dex, int: ch.int }, learned: Learned[] = [], skill = j.op === 'pick' ? 'lockpicking' : 'removetrap';
+        const [lo, hi] = j.op === 'pick' ? SF.SK.lockWindow(LOCKS.level(it)) : SF.SK.trapWindow(boxPower(it));
+        const r = SF.SK.check(ch, skill, lo, hi, { rng: this.rng, now: this.now, target: j.op === 'pick' ? 'lock' : 'untrap', locks: ch.statLocks }); note(SF, ch, before, skill, r.learn, learned);
+        if (learned.length) this.learned(a, learned);
+        ok = !!r.success;
+        if (j.op === 'pick') {
+          this.stats.picks++;
+          if (ok) LOCKS.picked(it, shownName(a.mg as Guise, a.info.name), this.now);
+          else if (LOCKS.breaks(this.rng())) {
+            const pick = ch.pack.items.find((i: any) => i.id === 'lockpick');
+            if (pick && SF.removeQty(ch.pack, 'lockpick', 1)) {
+              broke = true;
+              if (this.ledger) this.ledger.character(a.characterId, { realm: a.realmId, op: 'lock.pick', moves: {}, items: [{ sid: pick.sid, def: 'lockpick', qty: 1, from: a.characterId }], detail: { box: it.sid, broke: true } });
+            }
+          }
+        } else if (ok) { it.armed = false; this.stats.boxesDisarmed++; }
+        else if (this.rng() < BOX.breakTrap) { it.armed = false; sprung = true; }
+        if (ok || broke || sprung) { ch.pack.ver = (ch.pack.ver || 0) + 1; this.inventoryChanged(a, true); }
+        return null;
+      });
+      if (why) return this.lockSay(a, j.op, false, why, { ph: 'stop', item: j.sid });
+    } catch (e) { if (!(e instanceof UndoFailed)) throw e; this.onUndoFailed(a.characterId, e); return; }
+    if (j.op === 'pick') return this.lockSay(a, 'pick', ok, ok ? LOCKS.LINES.yield : broke ? LOCKS.LINES.broke : LOCKS.LINES.fail, { item: j.sid });
+    if (ok) return this.lockSay(a, 'untrap', true, BOX_LINES.disarmed, { item: j.sid });
+    if (!sprung) return this.lockSay(a, 'untrap', false, BOX_LINES.failTrap, { item: j.sid });
+    this.lockSay(a, 'untrap', false, BOX_LINES.sprung, { item: j.sid, sprung: true });
+    this.damagePlayer(a, springDamage(it), 'practice box');
   }
   /* ---------- MP-05-08b: Snooping and Stealing (server/src/world/theft.ts, docs/server/THEFT.md) ----------
      thief { op: 'snoop' | 'steal' | 'stop', nid?, item? }. The thief hears combat { k: 'theft', ph: 'pack' (nid, name, items: what a
@@ -4389,28 +4703,48 @@ export class World {
       if (p.hurt(c, r.hit ? r.dmg : 0, { nid: f.nid, s: f.s, speed: f.speed, ghost: false })) { fr.foe = 0; const rm = this.creatureRemains(f.realmId, type, d, x, y, sect, f.d.name.split(',')[0], false, undefined, c.bag); if (fr.prof === 'adventurer') this.advKilled(f.realmId, f.nid, rm); }
       return;
     }
+    const ff = this.folkFighter(f.realmId, nid); if (ff && ff.fr !== fr) { this.folkStrikesFolk(fr, ch, ff, dd, fam); return; }   // MP-04-04e part 3: a person of the world (an outlaw and its prey)
     const v = this.byNid.get(nid); if (!v || v.kind !== 'player' || !v.ch || v.ghost) { fr.foe = 0; return; }
+    const A = this.advsOf(f.realmId), me = A && A.of(f.nid), crim = me && me.d.crim ? me : null;
+    if (crim) {   // MP-04-04e part 3: an outlaw's attack on a character (lawAggress with the outlaw as the aggressor: grey on an innocent; the victim may fight back)
+      const res = this.lawOf(f.realmId).aggress(crim.d.id, v.characterId, now);
+      if (res && res.fresh) { this.sink(v, 'combat', { k: 'law', ph: 'attacked', t: f.nid, msg: `${f.d.name.split(',')[0]} is attacking you!` }); if (res.crime) this.outlawWitnessed(f.realmId, crim); }
+    }
     const r = characterSwing(SF, ch, v.ch, this.crng, now, 'p' + v.nid, undefined, { dist: dd, moving: v.speed > .5 || now - v.movedAt < 1, hpFrac: v.hp / Math.max(1, SF.maxHp(v.ch)), fx: v, dAr: wardOf(v.mg, now), ward: (x: number) => reboundHit(SF, v.mg as Wards, x, now) });
     v.lastCombat = now; this.learned(v, r.learned); this.wornOut(v, r.worn, r.broke);
     this.event(f.realmId, v.s.x, v.s.y, { k: !r.hit ? 'miss' : r.parried ? 'parry' : 'hit', a: f.nid, t: v.nid, dmg: r.dmg, hp: Math.max(0, Math.ceil(v.hp - r.dmg)), region: r.region || undefined, w: fam });
     if (r.rebound) this.restat(v, true);
     if (r.hit && r.dmg > 0) this.damagePlayer(v, r.dmg, f.d.name.split(',')[0], null, true);   // slain by the caravan guard: the law gave him the right (no murder)
+    if (crim && v.ghost) { const L = this.lawOf(f.realmId); L.murder(crim.d.id, v.characterId, now, v.characterId + '@' + Math.round(now * 100)); fr.foe = 0; }   // MP-04-04e part 3: the outlaw's murder count (lawDowned; nobody need report an NPC)
+  }
+  /* MP-04-04e part 3: an NPC's blow at another (an outlaw at its prey, an adventurer or Hale at an outlaw): the one blow resolver
+     between their two outfits; an adventurer's attack goes on the realm's law (lawAggress), so an outlaw striking an innocent is grey */
+  private folkStrikesFolk(fr: Fighter, ch: any, ff: { m: { hurt(fr: Fighter, dmg: number, by: Blow | null): boolean }; fr: Fighter }, dd: number, fam: string) {
+    const SF = this.SF, now = this.now, f = fr.f, t = ff.fr, tf = t.f, pop = this.populations.get(f.realmId);
+    if (pop && !pop.los(f.s.x, f.s.y, tf.s.x, tf.s.y)) return;
+    const A = this.advsOf(f.realmId), me = A && A.of(f.nid);
+    if (me) { const res = this.lawOf(f.realmId).aggress(me.d.id, tf.d.id, now); if (res && res.crime && me.d.crim) this.outlawWitnessed(f.realmId, me); }
+    const r = characterSwing(SF, ch, this.npcCh(t), this.crng, now, 'f' + tf.nid, undefined, { dist: dd, moving: tf.speed > .5, hpFrac: t.hp / Math.max(1, t.max) });
+    this.event(f.realmId, tf.s.x, tf.s.y, { k: !r.hit ? 'miss' : r.parried ? 'parry' : 'hit', a: f.nid, t: tf.nid, dmg: r.dmg, hp: Math.max(0, Math.ceil(t.hp - r.dmg)), max: t.max, w: fam });
+    if (ff.m.hurt(t, r.hit ? r.dmg : 0, { nid: f.nid, name: f.d.name.split(',')[0], creature: false, raider: false, raiders: 0, id: f.d.id })) fr.foe = 0;
   }
   /* whatever attacks Tobin or Hale within r of the cart (npcThreat / lawGuardTarget): a creature fighting either, or a character the
      law makes a target (grey or red) that struck either of them; the nearest */
   private escortFoe(realmId: string, tobin: Folk, hale: Folk, r: number): number {
     const m = this.merchantOf(realmId), pop = this.populations.get(realmId); if (!m) return 0;
-    const o = m.tobinUp ? tobin.s : hale.s, ids = new Set([tobin.nid, hale.nid]), L = this.lawOf(realmId); let best = 0, bd = Infinity;
+    const o = m.tobinUp ? tobin.s : hale.s, ids = new Set([tobin.nid, hale.nid]), L = this.lawOf(realmId), A = this.advsOf(realmId); let best = 0, bd = Infinity;
     this.near(realmId, o.x, o.y, r, b => {
       let ok = false;
       if (b.kind === 'creature') { const c = b as Creature; ok = !c.dead && !c.hidden && !c.pet && ids.has(c.target) && (c.state === 'stalk' || c.state === 'tele' || c.state === 'rec'); }
       else if (b.kind === 'player') { const a = b as Actor; ok = !!a.ch && !a.ghost && !a.hidden && this.notoOf(a) !== 'innocent' && L.records(a.characterId).some(x => x.attacker === a.characterId && (x.victim === tobin.d.id || x.victim === hale.d.id) && this.now < x.expires); }
+      else if (b.kind === 'folk') { const x = A && A.of(b.nid); ok = !!x && !!x.d.crim && x.fr.dead === null && ids.has(x.fr.foe); }   // MP-04-04e part 3: an outlaw on either of them
       if (!ok) return; const d = Math.hypot(b.s.x - hale.s.x, b.s.y - hale.s.y); if (d < bd && (!pop || pop.los(hale.s.x, hale.s.y, b.s.x, b.s.y))) { bd = d; best = b.nid; }
     });
     return best;
   }
   private escortFoeAt(realmId: string, nid: number): { x: number; y: number } | null {
     const t = this.creatureOf({ realmId } as Actor, nid); if (t) return t.c.s;
+    const o = this.outlawOf(realmId, nid); if (o) return o.fr.dead === null ? o.f.s : null;   // MP-04-04e part 3
     const v = this.byNid.get(nid); return v && v.kind === 'player' && v.ch && !v.ghost && !v.hidden && v.realmId === realmId && this.notoOf(v) !== 'innocent' ? v.s : null;
   }
   /* npcDies: the body, with what he wore and carried; a murder count for a character who killed him with no right to */
@@ -4426,13 +4760,14 @@ export class World {
     const first = f.d.name.split(',')[0];
     const r = this.addRemains(realmId, { name: first + "'s body", items, x: f.s.x, y: f.s.y, sect: f.s.sect, life: ITEMS.corpseLife, owner: f.d.id, ownerName: first, killer: by ? by.name : null });
     r.at = this.now;   // an innocent's body: loot rights (lawLooted)
+    if (fr.prof === 'adventurer') { const n = this.lawOf(realmId).notoriety(f.d.id, this.now) as Noto; if (n !== 'innocent') r.noto = n; }   // MP-04-04e part 3: an outlaw's body, grey or red, is anyone's
     if (this.ledger && items.length) { const g = goldIn(items); this.ledger.ground(realmId, { op: 'loot', category: 'loot', gold: g, moves: { [GROUND]: g }, items: itemMoves(items, undefined, r.id), detail: { remains: r.id, npc: f.d.id, killer: by ? by.name : null } }); }
     this.event(realmId, f.s.x, f.s.y, { k: 'death', t: f.nid, name: first });
     const a = by && !by.creature && by.id ? this.actors.get(by.id) : null;
     if (a && a.realmId === realmId) {   // lawDowned: an innocent killed unlawfully reports a murder, once per death
       const L = this.lawOf(realmId), mr = L.murder(a.characterId, f.d.id, this.now, f.d.id + '@' + this.now.toFixed(2));
       if (mr.counted) { this.sink(a, 'combat', { k: 'law', ph: 'reported', msg: LAWC.LINES.reported(first, mr.short ?? 0, mr.long ?? 0) }); this.lawCheck(a); this.lawSaveNow(a); }
-    }
+    } else if (by && !by.creature && by.id) { const k = this.advsOf(realmId)?.byId(by.id); if (k) this.lawOf(realmId).murder(k.d.id, f.d.id, this.now, f.d.id + '@' + this.now.toFixed(2)); }   // MP-04-04e part 3: an outlaw's murder of an innocent NPC
     for (const p of this.populations.values()) if (p.realmId === realmId) for (const c of p.creatures) if (c.target === f.nid) { c.target = 0; if (c.state === 'stalk') c.state = 'return'; }
     for (const v of this.actors.values()) if (v.armed === f.nid) v.armed = 0;
     return r.id;
@@ -4502,6 +4837,75 @@ export class World {
      blow resolver as Tobin and Hale (npcCh, escortSwing, creatureHitsFolk, folkSwing, folkDied); a spell lands through spellHit with
      the creature's resist; a fight with nobody near is settled by SIM.resolveEncounter (as the raids, fightRow). */
   private advCry(realmId: string, x: number, y: number) { const A = this.advsOf(realmId); if (A) A.cry(x, y); }
+  /* ---------- MP-04-04e part 3: the Ashfen outlaws (src/npcdeath.js, SIM.CRIM_CFG) ---------- */
+  private outlawOf(realmId: string, nid: number): Adv | null { const A = this.advsOf(realmId), a = A && A.of(nid); return a && a.d.crim ? a : null; }
+  /* a grey or red outlaw, alive, as the watch's target (offenderOf) */
+  private outlawOffender(realmId: string, a: Adv | null): Offender | null {
+    if (!a || !a.d.crim || a.fr.dead !== null) return null; const n = this.lawOf(realmId).notoriety(a.d.id, this.now);
+    return n === 'criminal' || n === 'murderer' ? { id: a.d.id, nid: a.f.nid, x: a.f.s.x, y: a.f.s.y, noto: n } : null;
+  }
+  /* crimGuarded: a guard of the watch near enough to see it, or the town's own ground (lawRegion not 'wild') */
+  private outlawGuarded(realmId: string, x: number, y: number): boolean {
+    const W = this.watches.get(realmId); if (!W) return false; if (townAt(W.d, x, y)) return true;
+    const r = this.creatureOpts!.sim.CRIM_CFG.guardWary, pop = this.populations.get(realmId);
+    for (const g of W.list) if (Math.hypot(g.s.x - x, g.s.y - y) < r && (!pop || pop.los(g.s.x, g.s.y, x, y))) return true;
+    return false;
+  }
+  /* a crime the watch sees (lawWitness): a guard near enough goes for the outlaw */
+  private outlawWitnessed(realmId: string, a: Adv) {
+    const W = this.watches.get(realmId), o = W && this.outlawOffender(realmId, a); if (!W || !o) return;
+    const pop = this.populations.get(realmId), sees = (x: number, y: number) => !pop || pop.los(x, y, a.f.s.x, a.f.s.y);
+    for (const g of W.list) if (!g.foe && !g.beast && Math.hypot(g.s.x - a.f.s.x, g.s.y - a.f.s.y) <= W.d.witness && sees(g.s.x, g.s.y)) W.engage(g, o);
+  }
+  /* crimPreyFor's candidates: characters (never a Greenhand, src/greenhand.js), Tobin and the lawful adventurers, never a guard (Hale),
+     never on protected ground, in sight; ratio: their strength over its own (ecoPower: a character's health × 9, an NPC's × 8) */
+  private outlawPrey(realmId: string, a: Adv, rad: number): PreyView[] {
+    const pop = this.populations.get(realmId), out: PreyView[] = []; if (!pop) return out;
+    const x = a.f.s.x, y = a.f.s.y, mine = Math.max(1, a.fr.hp) * 8, A = this.advsOf(realmId);
+    const add = (nid: number, id: string, px: number, py: number, power: number, hpF: number) => {
+      const d = Math.hypot(px - x, py - y); if (d > rad || pop.prot(px, py) || !pop.los(x, y, px, py)) return;
+      out.push({ nid, id, x: px, y: py, dist: d, ratio: power / mine, guarded: this.outlawGuarded(realmId, px, py), hpF });
+    };
+    this.near(realmId, x, y, rad, b => {
+      if (b.kind === 'player') { const v = b as Actor; if (!v.ch || v.ghost || v.hidden || GH.active(v.gh) || this.actors.get(v.characterId) !== v) return; add(v.nid, v.characterId, v.s.x, v.s.y, Math.max(1, v.hp) * 9, v.hp / Math.max(1, this.SF.maxHp(v.ch))); return; }
+      if (b.kind !== 'folk' || b === a.f) return; const ff = this.folkFighter(realmId, b.nid); if (!ff) return;
+      const o = A && A.of(b.nid); if (o ? !!o.d.crim : ff.fr.prof === 'guard') return;
+      add(b.nid, (b as Folk).d.id, b.s.x, b.s.y, Math.max(1, ff.fr.hp) * 8, ff.fr.hp / Math.max(1, ff.fr.max));
+    });
+    return out;
+  }
+  /* crimBodyFor's candidates: people's bodies (a character's or an NPC's, not its own) with something it wants; lawful: it may take
+     from it now (a grey or red's body, or past the loot-rights window, SF.lootStatus) */
+  private outlawBodies(realmId: string, a: Adv, rad: number, want: (it: any) => boolean): BodyView[] {
+    const out: BodyView[] = [], x = a.f.s.x, y = a.f.s.y;
+    for (const r of this.remains.values()) {
+      if (r.realmId !== realmId || r.pile || r.mon || !r.owner || r.owner === a.d.id) continue;
+      const d = Math.hypot(r.s.x - x, r.s.y - y); if (d > rad) continue;
+      const n = r.cont.items.filter((it: any) => !this.settling.has(it.sid) && want(it)).length; if (!n) continue;
+      const lawful = (r.noto || 'innocent') !== 'innocent' || this.SF.lootStatus({ diedAt: r.at ?? -1e9, owner: r.owner }, a.d.id, this.now).lawful;
+      out.push({ key: r.id, x: r.s.x, y: r.s.y, dist: d, items: n, lawful, guarded: this.outlawGuarded(realmId, r.s.x, r.s.y) });
+    }
+    return out;
+  }
+  /* npcdLooted / lawLooted: taking from an innocent's body inside its loot rights is a crime (grey); its owner, a character, is told */
+  private outlawRobs(realmId: string, a: Adv, id: string) {
+    const r = this.remainsById(realmId, id); if (!r || !r.owner || r.owner === a.d.id || (r.noto || 'innocent') !== 'innocent') return;
+    if (this.SF.lootStatus({ diedAt: r.at ?? -1e9, owner: r.owner }, a.d.id, this.now).lawful) return;
+    this.lawOf(realmId).crime(a.d.id, this.now, 'looting');
+    const o = this.actors.get(r.owner); if (o && o.realmId === realmId) this.sink(o, 'combat', { k: 'law', ph: 'looted', msg: `${a.d.name.split(',')[0]} is looting your body!` });
+    this.outlawWitnessed(realmId, a);
+  }
+  /* expPrey: the nearest creature on the party's level (its box), alive, not a boss, within the weaker one's means, not near a character */
+  private expPrey(realmId: string, box: number[], cap: number, x: number, y: number): { nid: number; name: string; x: number; y: number } | null {
+    const pop = this.populations.get(realmId); if (!pop) return null; let best: Creature | null = null, bd = Infinity;
+    for (const c of pop.creatures) {
+      if (c.dead || c.pet || c.summon || c.hidden || c.practice || c.d.boss || c.sp.boss) continue;
+      if (c.s.x < box[0] || c.s.y < box[1] || c.s.x >= box[2] || c.s.y >= box[3] || (c.d.diff || 30) > cap) continue;
+      let near = false; for (const v of this.actors.values()) if (v.realmId === realmId && !v.ghost && Math.hypot(c.s.x - v.s.x, c.s.y - v.s.y) < 50) { near = true; break; }
+      if (near) continue; const dd = Math.hypot(c.s.x - x, c.s.y - y); if (dd < bd) { bd = dd; best = c; }
+    }
+    return best ? { nid: best.nid, name: best.d.n, x: best.s.x, y: best.s.y } : null;
+  }
   private advHost(realmId: string): AdvHost | undefined {
     if (!this.SF || !this.creatureOpts) return undefined;
     const clock = this.creatureOpts.clock, R2 = (this.viewRadius + FOLK.seenPad) ** 2;
@@ -4513,8 +4917,11 @@ export class World {
       maxHp: fr => Math.max(1, Math.round(this.SF.maxHp(this.npcCh(fr)) * this.npcProfile(fr).hp)),
       reach: fr => { const w = weaponOf(this.SF, this.npcCh(fr)).w; return { reach: w.reach, ammo: !!w.ammo }; },
       foes: (a, rad) => this.advFoes(realmId, a, rad),
-      foeAt: (r, nid) => { const p = this.populations.get(r), c = p && p.byNid.get(nid); if (c && !c.dead && !c.pet && !c.hidden) return c.s; const v = this.byNid.get(nid); return v && v.kind === 'player' && v.ch && !v.ghost && !v.hidden && v.realmId === r ? v.s : null; },
-      rights: (a, nid) => { const v = this.byNid.get(nid); if (!v || v.kind !== 'player' || !v.ch) return false; const id = v.characterId; return this.lawOf(realmId).records(id).some(x => x.attacker === id && x.victim === a.d.id && this.now < x.expires); },
+      foeAt: (r, nid) => { const p = this.populations.get(r), c = p && p.byNid.get(nid); if (c && !c.dead && !c.pet && !c.hidden) return c.s; const v = this.byNid.get(nid); if (v && v.kind === 'player') return v.ch && !v.ghost && !v.hidden && v.realmId === r ? v.s : null;
+        const ff = this.folkFighter(r, nid); return ff ? ff.fr.f.s : null; },   // MP-04-04e part 3: a person of the world too (an outlaw, its prey)
+      rights: (a, nid) => { const L = this.lawOf(realmId), v = this.byNid.get(nid);
+        if (v && v.kind === 'player') { if (!v.ch) return false; const id = v.characterId; return L.records(id).some(x => x.attacker === id && x.victim === a.d.id && this.now < x.expires); }
+        const o = this.outlawOf(realmId, nid); return !!o && (L.notoriety(o.d.id, this.now) !== 'innocent' || L.rights(a.d.id, o.d.id, this.now)); },   // MP-04-04e part 3: an outlaw who struck it, or one grey or red
       swing: (fr, nid, dd) => this.escortSwing(fr, nid, dd),
       spell: (a, sp, nid, M, E) => this.advSpell(realmId, a, sp, nid, M, E),
       settle: (a, nid) => this.advSettle(realmId, a, nid),
@@ -4530,6 +4937,17 @@ export class World {
       reclaim: (a, id) => this.advReclaim(realmId, a, id),
       make: id => this.SF.EQ.make(id, { origin: 'npc' }),
       merchantOut: () => { const m = this.merchantOf(realmId); return !!m && m.st.phase === 'travel' && (!m.fights || m.tobinUp); },
+      /* MP-04-04e part 3: the Ashfen outlaws (src/npcdeath.js crimPreyFor, crimBodyFor, npcdLooted) on the realm's law, the outlaw's id its actor */
+      prey: (a, rad) => this.outlawPrey(realmId, a, rad),
+      bodies: (a, rad, want) => this.outlawBodies(realmId, a, rad, want),
+      robbing: (a, id) => this.outlawRobs(realmId, a, id),
+      noto: a => this.lawOf(realmId).notoriety(a.d.id, this.now) as Noto,
+      notoTold: a => this.event(realmId, a.f.s.x, a.f.s.y, { k: 'noto', t: a.f.nid, n: LAWC.SHORT[this.lawOf(realmId).notoriety(a.d.id, this.now) as Noto] }),
+      lawState: a => this.lawOf(realmId).actorState(a.d.id, this.now),
+      lawAdopt: (a, s) => this.lawOf(realmId).adopt(a.d.id, this.now, s),
+      /* MP-04-04e part 3: dungeon expeditions (src/expeditions.js advPower, expPrey) */
+      power: a => { const A = this.advsOf(realmId), w = weaponOf(this.SF, this.npcCh(a.fr)).w; return Math.max(A ? A.skill(a, w.skill) : 0, A && A.caster(a) ? A.skill(a, 'magery') : 0); },
+      preyIn: (a, box, cap, x, y) => this.expPrey(realmId, box, cap, x, y),
       rng: this.creatureOpts.sim.stream((this.creatureOpts.seed ?? 2026) + 29, 'adventurers:' + realmId),
       SF: this.SF };
   }
@@ -4611,7 +5029,7 @@ export class World {
   private advFoes(realmId: string, a: Adv, rad: number): FoeView[] {
     const pop = this.populations.get(realmId), out: FoeView[] = []; if (!pop) return out;
     const me = a.f.nid, x = a.f.s.x, y = a.f.s.y, m = this.merchantOf(realmId), A = this.advsOf(realmId);
-    const friend = (nid: number) => { if (m && (nid === m.tobin.nid || (m.hale && nid === m.hale.nid))) return true; if (A && A.combatant(nid)) return true; const v = this.byNid.get(nid); return !!v && v.kind === 'player' && !!v.ch && !v.ghost && v.hp < this.SF.maxHp(v.ch) * .6; };
+    const friend = (nid: number) => { if (m && (nid === m.tobin.nid || (m.hale && nid === m.hale.nid))) return true; if (A && A.combatant(nid) && !A.of(nid)!.d.crim) return true; const v = this.byNid.get(nid); return !!v && v.kind === 'player' && !!v.ch && !v.ghost && v.hp < this.SF.maxHp(v.ch) * .6; };
     this.near(realmId, x, y, rad, b => {
       if (b.kind !== 'creature') return; const c = b as Creature; if (c.dead || c.pet || c.hidden || (c.pacified || 0) > pop.now) return;
       const busy = c.state === 'stalk' || c.state === 'tele' || c.state === 'rec', onMe = busy && c.target === me, onFriend = !onMe && busy && !!c.target && friend(c.target);
@@ -4631,6 +5049,15 @@ export class World {
       this.event(realmId, x, y, { k: r.applied > 0 ? 'hit' : 'miss', a: f.nid, t: c.nid, dmg: r.applied, hp: hpAfter, max: c.max, w: 'Magic', spell: sp.id });
       if (hpAfter <= 0) this.event(realmId, x, y, { k: 'death', t: c.nid, by: f.nid, name: d.n });
       if (pop!.hurt(c, r.applied, { nid: f.nid, s: f.s, speed: f.speed, ghost: false })) { a.fr.foe = 0; this.advKilled(realmId, f.nid, this.creatureRemains(realmId, type, d, x, y, sect, f.d.name.split(',')[0], false, undefined, c.bag)); }
+      return;
+    }
+    const ff = this.folkFighter(realmId, nid);
+    if (ff && ff.fr !== a.fr) {   // MP-04-04e part 3: a spell at an outlaw (or an outlaw's at its prey)
+      const t = ff.fr, tf = t.f; if (pop && !pop.los(f.s.x, f.s.y, tf.s.x, tf.s.y)) return;
+      const res = this.lawOf(realmId).aggress(a.d.id, tf.d.id, this.now); if (res && res.crime && a.d.crim) this.outlawWitnessed(realmId, a);
+      const r = spellHit(SF, sp, base, { M, E, R: SF.SK.value(this.npcCh(t), 'resistingspells') }, this.crng, null, this.now);
+      this.event(realmId, tf.s.x, tf.s.y, { k: r.applied > 0 ? 'hit' : 'miss', a: f.nid, t: tf.nid, dmg: r.applied, hp: Math.max(0, Math.ceil(t.hp - r.applied)), max: t.max, w: 'Magic', spell: sp.id });
+      if (ff.m.hurt(t, r.applied, { nid: f.nid, name: f.d.name.split(',')[0], creature: false, raider: false, raiders: 0, id: f.d.id })) a.fr.foe = 0;
       return;
     }
     const v = this.byNid.get(nid); if (!v || v.kind !== 'player' || !v.ch || v.ghost || v.realmId !== realmId) return;
@@ -4780,14 +5207,17 @@ export class World {
        a sale a source (paid from the shop's purse: owner decision D-03); the bank moves gold within the character */
     const SF = this.SF, seq = this.invSeq, g0 = goldOf(SF, a.ch), p0 = SF.count(a.ch.pack, 'gold'), sold = cmd.op === 'sell' && cmd.item ? findSid(a.ch.pack.items, cmd.item) : null;
     const soldDef = sold ? sold.id : null, k = this.keeperAt(a.realmId, cmd.at);
+    const cashed = cmd.op === 'cash' && cmd.item ? findSid(a.ch.pack.items, cmd.item) || findSid(a.ch.bank.items, cmd.item) : null, noteVal = cashed ? SF.noteValue(cashed) : 0;   // UOR-1a
     const why = this.counterOp(characterId, cmd);
     if (!why && this.invSeq !== seq) {
       const d = goldOf(SF, a.ch) - g0, dp = SF.count(a.ch.pack, 'gold') - p0;
-      const category: Category | null = cmd.op === 'buy' ? 'shop_buy' : cmd.op === 'sell' ? 'shop_sell' : cmd.op === 'train' ? 'training' : cmd.op === 'quest' ? 'quest' : null;   // MP-05-10: a quest's purse is a source
+      const category: Category | null = cmd.op === 'buy' ? 'shop_buy' : cmd.op === 'sell' ? 'shop_sell' : cmd.op === 'train' ? 'training' : cmd.op === 'quest' ? 'quest'
+        : cmd.op === 'note' ? 'note_write' : cmd.op === 'cash' ? 'note_cash' : null;   // MP-05-10: a quest's purse is a source; UOR-1a: writing a bank note takes its gold out of the supply, cashing puts it back
       const items: ItemMove[] = cmd.op === 'buy' ? [{ def: String(cmd.itemDef), qty: cmd.qty ?? 1, to: characterId }]
-        : cmd.op === 'sell' && soldDef ? [{ sid: cmd.item, def: soldDef, qty: cmd.qty ?? 1, from: characterId }] : cmd.op === 'deposit' || cmd.op === 'withdraw' ? this.bankMove(a.ch, cmd) : cmd.op === 'quest' ? this.questMoves : [];
+        : cmd.op === 'sell' && soldDef ? [{ sid: cmd.item, def: soldDef, qty: cmd.qty ?? 1, from: characterId }] : cmd.op === 'deposit' || cmd.op === 'withdraw' ? this.bankMove(a.ch, cmd) : cmd.op === 'quest' ? this.questMoves
+        : cmd.op === 'note' ? [{ def: 'bank_note', qty: 1, to: characterId }] : cmd.op === 'cash' && cashed ? [{ sid: cmd.item, def: 'bank_note', qty: 1, from: characterId }] : [];
       this.ledger.character(characterId, { realm: a.realmId, op: 'counter.' + cmd.op, category: category && d ? category : null, gold: category ? d : 0, moves: { [characterId]: d }, items,
-        detail: Object.assign({ keeper: k ? k.post.key : null }, dp !== d ? { pack: dp, bank: d - dp } : {}, cmd.op === 'train' && cmd.skill ? { skill: cmd.skill } : {}, cmd.op === 'quest' ? { quest: cmd.quest, act: cmd.act } : {}, cmd.op === 'depositworn' && cmd.slot ? { slot: cmd.slot } : {}) });
+        detail: Object.assign({ keeper: k ? k.post.key : null }, dp !== d ? { pack: dp, bank: d - dp } : {}, cmd.op === 'train' && cmd.skill ? { skill: cmd.skill } : {}, cmd.op === 'quest' ? { quest: cmd.quest, act: cmd.act } : {}, cmd.op === 'depositworn' && cmd.slot ? { slot: cmd.slot } : {}, cmd.op === 'note' || cmd.op === 'cash' ? { note: cmd.op === 'note' ? -d : noteVal } : {}) });
     }
     return why;
   }
@@ -4805,22 +5235,25 @@ export class World {
     const SF = this.SF, ch = a.ch, post = k.post;
     if (cmd.op === 'quest') return this.questCounter(a, k, cmd);   // MP-05-10
     if ((post.kind === 'shop' || post.kind === 'trainer') && this.notoOf(a) === 'murderer') return LAWC.LINES.vendor;   // the PvP law: shopkeepers and trainers will not deal with a murderer (src/law.js lawRefuses); the bank still serves
-    const bankOnly = ['deposit', 'depositgold', 'depositworn', 'withdraw'], shopOnly = ['buy', 'sell'];
+    const bankOnly = ['deposit', 'depositgold', 'depositworn', 'withdraw', 'note', 'cash'], shopOnly = ['buy', 'sell'];
     if (bankOnly.includes(cmd.op) && post.kind !== 'bank') return 'This keeper keeps no bank.';
     if (shopOnly.includes(cmd.op) && post.kind !== 'shop') return 'This keeper does not trade.';
     let r: Result, look = false; const pack = (sid?: string) => sid ? findSid(ch.pack.items, sid) : null;
     switch (cmd.op) {
-      case 'open': this.sink(a, 'counter', this.counterView(a, k)); return null;
+      case 'open': this.questHappened(a, { type: 'talk', npc: k.post.name }); this.sink(a, 'counter', this.counterView(a, k)); return null;   // Stage 5: The King's Peace sends you to speak to someone
       case 'buy': r = buy(SF, this.eco, ch, post, cmd.itemDef || '', cmd.qty ?? 1, post.kind === 'shop' ? this.pursesOf(k.realmId)!.of(post.key) : undefined, post.kind === 'shop' ? this.marketOf(k.realmId) : null); break;   // MP-04-01: off the shelf
       case 'sell': { const it = pack(cmd.item); r = it ? sell(SF, this.eco, ch, post, it, cmd.qty, post.kind === 'shop' ? this.pursesOf(k.realmId)!.of(post.key) : undefined, post.kind === 'shop' ? this.marketOf(k.realmId) : null) : { ok: false, reason: 'That item is not in your backpack.' }; break; }   // D-03: paid from the shop's purse; MP-04-01: onto the shelf
       case 'deposit': { const it = pack(cmd.item); r = it ? deposit(SF, ch, it) : { ok: false, reason: 'That item is not in your backpack.' }; break; }
       case 'depositgold': r = depositGold(SF, ch); break;
       case 'depositworn': r = depositWorn(SF, ch, cmd.slot || ''); look = r.ok; break;
       case 'withdraw': { const it = cmd.item ? findSid(ch.bank.items, cmd.item) : null; r = withdraw(SF, ch, it); break; }
+      case 'note': r = writeNote(SF, ch, cmd.qty ?? 0); break;   // UOR-1a: qty is the note's value
+      case 'cash': { const it = cmd.item ? findSid(ch.pack.items, cmd.item) || findSid(ch.bank.items, cmd.item) : null; r = it ? cashNote(SF, ch, it) : { ok: false, reason: 'That note is not with you.' }; break; }
       case 'train': r = train(SF, ch, post, cmd.skill || '', cmd.upTo); break;   // Server Trainers v1
       default: return 'Unknown counter command.';
     }
     if (!r.ok) return r.reason;
+    this.questHappened(a, { type: 'trade', op: cmd.op === 'depositgold' || cmd.op === 'depositworn' ? 'deposit' : cmd.op as 'buy' | 'sell' | 'deposit' | 'withdraw' | 'train', skill: r.skill });   // Stage 4 (game.js ACT buy/sell/dep/wd/train): the starter lessons count what the counter did
     if (r.skill) { a.dirty = true; this.sink(a, 'gain', { skill: r.skill, value: r.to, lesson: { from: r.from, price: -(r.gold || 0), full: r.full, keeper: post.name } }); }
     this.inventoryChanged(a, true, look);
     this.sink(a, 'counter', r.note ? Object.assign(this.counterView(a, k), { say: r.note }) : this.counterView(a, k));   // D-03: 'That is all I can pay for today.'
