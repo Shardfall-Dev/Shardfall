@@ -160,6 +160,11 @@ effectOn `movement`, runeSpell, travelCheck and the gate pair (`GATES`, gateTick
   Gates are live state, not saved; `/api/ready` counts `gatesOpened` and `gateSteps`. Dispel Field closing a mouth comes with the
   fields.
 
+- **Rune tomes** (UOR-1b, [BANK_NOTES_AND_RUNE_TOMES.md](../design/BANK_NOTES_AND_RUNE_TOMES.md)): Recall and Gate may name a tome's
+  place, `release { rune: tome, entry }` (`SF.MAGERY.travelMark`); Mark Rune refuses a tome. `prep { spell: 'magery.32', tome, entry }`
+  spends a charge on Recall (no scroll, reagents, mana or Magery; Recall's preparation; the charge is spent only when the recall
+  goes, `World.chargePrep` and prepTick). Item ops `tomeadd`, `tomeout`, `tomecharge` fill and empty the tome.
+
 ## Containers (MP-05-06b)
 
 `server/src/world/containers.ts` (`chestAt`, `chestSpell`, `runeBurst`) and `World.chestCast` / `World.springRune`, as `src/magic.js`

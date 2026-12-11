@@ -40,7 +40,7 @@ import { playerSwing, creatureBlow, weaponOf, swingDelay, dexOf, secondaryOnCrea
 import { ITEMS, stamp, allItems, findSid, inventoryOf, publicItem, rollLoot, wornOf, wear, type Remains } from './items';
 import { Purses, PURSES } from './purses';   // D-03
 import { Market } from './market';   // MP-04-01
-import { buy, sell, sellPrice, deposit, depositGold, depositWorn, withdraw, stockOf, offersFor, lessonsFor, train, type EconomyData, type Post, type Keeper, type Result } from './economy';
+import { buy, sell, sellPrice, deposit, depositGold, depositWorn, withdraw, writeNote, cashNote, stockOf, offersFor, lessonsFor, train, type EconomyData, type Post, type Keeper, type Result } from './economy';
 import { GROUND, goldOf, goldIn, itemMoves, type Ledger, type ItemMove, type Category } from './ledger';
 import { COAT, refuseCoat, coat, bladeVenom, type CoatTask } from './venom';
 import { GATHER, Nodes, spotAt, reachOf, refuseStart, refuseSurvey, resolve, survey, type ResourceData, type Spot, type Outcome } from './gather';
@@ -132,7 +132,7 @@ export interface GatherTask { op: 'gather' | 'survey' | 'carve' | 'kindling'; sp
 /* MP-05-06: a spell on its way (magic.js deliver): a missile, a delayed explosion, a Mindburst; it lands at 'at' on a target that
    is still alive and in the same place (a stair cancels it, as a level change does offline) */
 export interface Impact { a: Actor; sp: any; to: { kind: 'creature' | 'player'; nid: number }; at: number; M: number; E: number; base?: number; mode?: string; back?: boolean; lx: number; ly: number; area?: { x: number; y: number; r: number } }
-export interface CastCmd { op: 'prep' | 'release' | 'cancel' | 'meditate'; spell?: string; scroll?: boolean; nid?: number; rune?: string; x?: number; y?: number; name?: string; form?: string }   // rune / x, y / name: the travel spells (travel.ts)
+export interface CastCmd { op: 'prep' | 'release' | 'cancel' | 'meditate'; spell?: string; scroll?: boolean; nid?: number; rune?: string; x?: number; y?: number; name?: string; form?: string; entry?: number; tome?: string }   // entry / tome: rune tomes (UOR-1b)   // rune / x, y / name: the travel spells (travel.ts)
 export interface Shot { a: Actor; nid: number; at: number; x0: number; y0: number; reach: number; r: SwingResult | null; pvp?: boolean }   // pvp: an arrow at a character, resolved where it lands (characterSwing)
 export interface CombatOpts { SF: any; seed?: number }
 /* MP-08d: the shrines' towns as the help menu names them */
@@ -184,6 +184,8 @@ const r3 = (v: number) => Math.round(v * 1000) / 1000;
 export class Known {
   readonly bodies = new Map<number, Body>();
   private at = new Int32Array(0);
+  /* the slot array itself, for the interest scan's inner loop (read only, and only while nothing is added) */
+  get slots() { return this.at; }
   get size() { return this.bodies.size; }
   has(o: Body) { const s = o.slot; return s >= 0 && s < this.at.length && this.at[s] === o.nid; }
   add(o: Body) {
@@ -197,6 +199,16 @@ export class Known {
     return true;
   }
 }
+
+/* tick cost (crowd tick): one grid cell as the interest scan sees it this tick, made once a tick and read by every viewer near it.
+   Before, each viewer walked every body of every cell around it (a Set of differently shaped bodies: actors, creatures, remains,
+   townsfolk, guards), so a crowd of 200 viewers over 800 bodies read 160,000 bodies' fields a tick. Nothing in the interest scan
+   moves a body, hides one or changes its realm, so what the scan reads of a body (slot, nid, position, realm, moved this tick)
+   is copied here once, in the cell's own order, hidden bodies left out, and each viewer reads plain arrays. x0..y1: the box of
+   the bodies' positions, so a cell wholly beyond a viewer's leave radius is skipped (the bodies, not the cell's square: a body
+   is only re-filed when it is placed). */
+interface CellView { tick: number; n: number; body: Body[]; slot: number[]; nid: number[]; x: number[]; y: number[]; realm: string[]; moved: boolean[]; row: (number[] | undefined)[];
+  x0: number; x1: number; y0: number; y1: number }
 
 export class World {
   tick = 0;
@@ -291,6 +303,7 @@ export class World {
   private nextNid = 1;
   private nextSlot = 0; private freeSlots: number[] = [];   // grid slots (Known): a body's while it is in the grid, then reused
   private rows = new Map<Body, number[]>();   // this tick's move rows, one per body that moved (see moveRow)
+  private cellViews = new Map<number, CellView>();   // the interest scan's snapshot of each grid cell (CellView), remade once a tick
   /* MP-05-01b: each realm walks on its own view of the terrain (COL.view): the ground is shared, the doors are the realm's */
   private realmWorlds = new Map<string, COL.World>();
   private doorCd = new Map<string, number>();
@@ -405,13 +418,13 @@ export class World {
   private cellOf(x: number, y: number) { return Math.floor(y / CELL) * 4096 + Math.floor(x / CELL); }
   private place(a: Body) {
     const c = this.cellOf(a.s.x, a.s.y); if (c === a.cell) return;
-    const old = this.grid.get(a.cell); if (old) { old.delete(a); if (!old.size) this.grid.delete(a.cell); }
+    const old = this.grid.get(a.cell); if (old) { old.delete(a); if (!old.size) { this.grid.delete(a.cell); this.cellViews.delete(a.cell); } }
     let g = this.grid.get(c); if (!g) this.grid.set(c, g = new Set()); g.add(a); a.cell = c;
     if (a.slot < 0) a.slot = this.freeSlots.length ? this.freeSlots.pop()! : this.nextSlot++;
   }
   /* take a body out of the grid; everyone who could see it is told at once (a creature that sinks, a character that leaves) */
   private unplace(b: Body) {
-    const g = this.grid.get(b.cell); if (g) { g.delete(b); if (!g.size) this.grid.delete(b.cell); } b.cell = -1;
+    const g = this.grid.get(b.cell); if (g) { g.delete(b); if (!g.size) { this.grid.delete(b.cell); this.cellViews.delete(b.cell); } } b.cell = -1;
     for (const v of this.actors.values()) if (v.known.delete(b) && v.viewing) this.sink(v, 'actor.leave', { nid: b.nid });
     if (b.slot >= 0) { this.freeSlots.push(b.slot); b.slot = -1; }
   }
@@ -601,17 +614,27 @@ export class World {
         const vx = v.s.x, vy = v.s.y, realm = v.realmId, known = v.known;
         const cx = Math.floor(vx / CELL), cy = Math.floor(vy / CELL); const moves: number[][] = []; let kept = 0;
         const fresh: [number, Body][] = [];   // in view but not yet announced to this viewer
+        const vslot = v.slot, at = known.slots, atN = at.length; const gone: Body[] = [];   // known bodies the scan found beyond the leave radius or in another realm
         for (let gy = cy - span; gy <= cy + span; gy++) for (let gx = cx - span; gx <= cx + span; gx++) {
-          const g = this.grid.get(gy * 4096 + gx); if (!g) continue;
-          for (const o of g) {
-            if (o === v || o.realmId !== realm || ((o.kind === 'player' || o.kind === 'creature') && o.hidden)) continue;   // MP-05-08a: a hidden character is shown to nobody else; MP-04-04c: nor a hidden creature
-            const os = o.s, dx = os.x - vx, dy = os.y - vy, d2 = dx * dx + dy * dy;
-            if (d2 > L2) continue;   // beyond the leave radius: neither stays nor enters
-            if (known.has(o)) { kept++; if (o.changed) moves.push(this.moveRow(o)); }
-            else if (d2 <= R2) fresh.push([d2, o]);
+          const key = gy * 4096 + gx, g = this.grid.get(key); if (!g) continue;
+          const cv = this.cellView(key, g), n = cv.n; if (!n) continue;
+          const ex = cv.x0 > vx ? cv.x0 - vx : vx > cv.x1 ? vx - cv.x1 : 0, ey = cv.y0 > vy ? cv.y0 - vy : vy > cv.y1 ? vy - cv.y1 : 0;
+          if (ex * ex + ey * ey > L2) continue;   // every body of the cell is beyond the leave radius
+          const xs = cv.x, ys = cv.y, slots = cv.slot, nids = cv.nid, realms = cv.realm;
+          for (let i = 0; i < n; i++) {
+            const sl = slots[i]; if (sl === vslot) continue;   // the viewer itself (a slot is one body's while it is in the grid, never below 0, so known is at[sl] === nid); hidden bodies are not in the view (MP-05-08a, MP-04-04c)
+            if (realms[i] !== realm) { if (sl < atN && at[sl] === nids[i]) gone.push(cv.body[i]); continue; }
+            const dx = xs[i] - vx, dy = ys[i] - vy, d2 = dx * dx + dy * dy;
+            if (d2 > L2) { if (sl < atN && at[sl] === nids[i]) gone.push(cv.body[i]); continue; }   // beyond the leave radius: neither stays nor enters (a known one leaves)
+            if (sl < atN && at[sl] === nids[i]) { kept++; if (cv.moved[i]) { let row = cv.row[i]; if (row === undefined) row = cv.row[i] = this.moveRow(cv.body[i]); moves.push(row); } }
+            else if (d2 <= R2) fresh.push([d2, cv.body[i]]);
           }
         }
-        if (kept < known.size) for (const o of known.bodies.values()) if (o.realmId !== realm || o.cell < 0 || ((o.kind === 'player' || o.kind === 'creature') && o.hidden) || (o.s.x - vx) ** 2 + (o.s.y - vy) ** 2 > L2) { known.delete(o); this.sink(v, 'actor.leave', { nid: o.nid }); }
+        /* tick cost: when the bodies kept and the known ones the scan saw go are every known body, those are exactly the ones that
+           leave (a known body is in the grid: unplace forgets it everywhere); otherwise (one hidden since, one in a skipped cell or
+           beyond the scanned square) the known bodies are walked as before */
+        if (kept < known.size && kept + gone.length === known.size) for (const o of gone) { known.delete(o); this.sink(v, 'actor.leave', { nid: o.nid }); }
+        else if (kept < known.size) for (const o of known.bodies.values()) if (o.realmId !== realm || o.cell < 0 || ((o.kind === 'player' || o.kind === 'creature') && o.hidden) || (o.s.x - vx) ** 2 + (o.s.y - vy) ** 2 > L2) { known.delete(o); this.sink(v, 'actor.leave', { nid: o.nid }); }
         // SF-QA-021: newcomers are announced nearest first, ENTER_PER_TICK at a time; the others wait for the next tick
         if (fresh.length > ENTER_PER_TICK) { fresh.sort((p, q) => p[0] - q[0]); fresh.length = ENTER_PER_TICK; this.stats.entersDeferred++; }
         for (const [, o] of fresh) { known.add(o); this.sink(v, 'actor.enter', this.enterPayload(o)); }
@@ -623,6 +646,23 @@ export class World {
     for (const f of this.flushers) try { f(); } catch (e) { console.error('flush failed', (e as Error).message); }
   }
 
+  /* the interest scan's snapshot of one grid cell for this tick (CellView): made at the first viewer's look, then shared */
+  private cellView(key: number, g: Set<Body>): CellView {
+    let cv = this.cellViews.get(key);
+    if (!cv) this.cellViews.set(key, cv = { tick: -1, n: 0, body: [], slot: [], nid: [], x: [], y: [], realm: [], moved: [], row: [], x0: 0, x1: 0, y0: 0, y1: 0 });
+    if (cv.tick === this.tick) return cv;
+    cv.tick = this.tick; let n = 0, x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
+    for (const o of g) {
+      if ((o.kind === 'player' || o.kind === 'creature') && o.hidden) continue;   // MP-05-08a: a hidden character is shown to nobody else; MP-04-04c: nor a hidden creature
+      const x = o.s.x, y = o.s.y;
+      cv.body[n] = o; cv.slot[n] = o.slot; cv.nid[n] = o.nid; cv.x[n] = x; cv.y[n] = y; cv.realm[n] = o.realmId; cv.moved[n] = !!o.changed; cv.row[n] = undefined; n++;
+      if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y;
+      if (x !== x || y !== y) { x0 = y0 = -Infinity; x1 = y1 = Infinity; }   // a position that is not a number: never skip its cell (each viewer decides as before)
+    }
+    cv.n = n; cv.x0 = x0; cv.x1 = x1; cv.y0 = y0; cv.y1 = y1;
+    if (cv.body.length > n) { cv.body.length = n; cv.row.length = n; }   // no hold on bodies that left the cell
+    return cv;
+  }
   /* SF-QA-021 (tick cost): the [nid, x, y, sect, speed] row of a body that moved this tick. A crowd puts the same body in every
      nearby viewer's state, so the row is made once a tick and the same array is shared; the gateway writes each shared row as
      text once (gateway.ts, encodeState), not once per viewer. Rows are never changed after they are made. */
@@ -975,6 +1015,7 @@ export class World {
       return 'You are not casting.';
     }
     if (cmd.op === 'meditate') return this.meditate(a);   // MP-05-06b
+    if (cmd.op === 'prep' && cmd.tome !== undefined) return this.chargePrep(a, cmd);   // UOR-1b: Rune Recall on a tome's charge
     if (cmd.op === 'prep') {
       const sp = spellOf(SF, cmd.spell || ''); if (!sp) return 'That spell is not in any book.';
       const scroll = cmd.scroll === true;
@@ -993,6 +1034,23 @@ export class World {
     const why = this.release(a, cmd);
     if (why === null && !g.held && a.hidden && !selfVeil) this.reveal(a, veiled ? VEIL_LINES.casting : REVEAL.spell);   // MP-05-08a: magic.js releaseHeld, a released spell reveals (MP-05-06b: but not the veil cast on yourself)
     return why;
+  }
+  /* UOR-1b: cast { op: 'prep', spell: Rune Recall, tome, entry } spends one of the tome's charges on Recall to that entry (magic.js
+     castSlot with a charge): no scroll, reagents, mana or Magery; Recall's own preparation, broken by moving or a blow like any
+     other (nothing is taken until it ends); the charge is spent as it ends, and the travel goes off at once (prepTick). */
+  private chargePrep(a: Actor, cmd: CastCmd): string | null {
+    const SF = this.SF, MG = SF.MAGERY, g = a.mg, now = this.now, sp = MG.SPELL[MG.TOME.RECALL];
+    if (cmd.spell !== sp.id) return 'A tome charge works Rune Recall only.';
+    if (a.ghost) return 'Ghosts cannot cast.';
+    if (g.prep) return 'You are already preparing a spell.';
+    if (now < g.readyAt) return 'Your hands are still recovering.';
+    const tome = a.ch.pack.items.find((i: any) => i.sid === cmd.tome && i.id === 'rune_tome'); const why = MG.chargeRefusal(a.ch.pack, tome, cmd.entry); if (why) return why;
+    if (g.held) { this.sink(a, 'combat', { k: 'spell', ph: 'letgo', id: g.held.id }); g.held = null; }
+    if ((g as Meditation).med) this.endMeditate(a, null);
+    g.prep = { id: sp.id, scroll: true, t0: now, t1: now + sp.prep, x0: a.s.x, y0: a.s.y, mp: 0, charge: { tome: cmd.tome!, entry: cmd.entry! } }; g.rid++;
+    this.sink(a, 'combat', { k: 'spell', ph: 'prep', id: sp.id, dur: sp.prep, charge: true });
+    this.event(a.realmId, a.s.x, a.s.y, { k: 'cast', a: a.nid, id: sp.id, dur: sp.prep });
+    return null;
   }
   /* cast { op: 'release' }: the held spell at its target; a refusal leaves it held */
   private release(a: Actor, cmd: CastCmd): string | null {
@@ -1082,6 +1140,7 @@ export class World {
     } else {
       const r = runeOf(a.ch, cmd.rune); if ('why' in r) return r.why + held;
       if (sp.effect === 'travel_preparation') {
+        if (r.it.id !== 'rune') return 'Mark a rune, then put it into your tome.' + held;   // UOR-1b
         if (!this.res) return 'Runes cannot be marked on this server.' + held;
         const why = markRefusal(w, this.res.pockets || [], a.s.x, a.s.y); if (why) return why + held;
         g.held = null; g.readyAt = this.now + MG.RECOVERY;
@@ -1091,8 +1150,9 @@ export class World {
         this.inventoryChanged(a, true);
         return null;
       }
-      if (!validMark(r.it.mark)) return 'That rune is blank. Mark it first.' + held;
-      to = { x: r.it.mark.x, y: r.it.mark.y };
+      const mk = MG.travelMark(r.it, cmd.entry);   // UOR-1b: a rune's mark, or a tome's entry
+      if (!validMark(mk)) return (r.it.id === 'rune_tome' ? 'Choose one of the runes in the tome.' : 'That rune is blank. Mark it first.') + held;
+      to = { x: mk.x, y: mk.y };
       const why = travelRefusal(SF, a.ch, { ghost: a.ghost, rooted: !!(a.rootUntil && a.rootUntil > this.now) }, w, to); if (why) return why + held;
       if (sp.id === GATE_SPELL) {   // Rune Gate: the caster stays; a pair of mouths opens for everyone in the realm (gate)
         g.held = null; g.readyAt = this.now + MG.RECOVERY;
@@ -1418,6 +1478,28 @@ export class World {
     this.sink(a, 'combat', { k: 'learned', id: r.sp.id, msg: `${r.sp.n} is written into your spellbook.` });
     return null;
   }
+  /* UOR-1b, rune tomes (magic.js ACT.mtomeadd / mtomeout / mtomecharge; rules MG.tomeAdd / tomeTake / tomeCharge): a marked rune
+     into a tome (the rune is used up), an entry out as a marked rune (a new item, within the carrying limits), Recall scrolls bound
+     in as charges (used up). What is used up or made is journaled like a scroll learned (no gold); the tome is saved with its runes
+     and charges as item properties. The page hears combat { k: 'tome', op, msg } and the inventory. */
+  private tomeOp(a: Actor, op: string, sid?: string, into?: string, entry?: number): string | null {
+    const SF = this.SF, MG = SF.MAGERY, ch = a.ch, inPack = (s?: string) => s ? ch.pack.items.find((i: any) => i.sid === s) : null;
+    let msg: string;
+    if (op === 'tomeadd') {
+      const rune = inPack(sid), tome = inPack(into), mark = rune && rune.mark ? { sid: rune.sid, def: rune.id } : null;
+      const r = MG.tomeAdd(ch.pack, tome, rune); if (!r.ok) return r.reason;
+      this.moved.push({ sid: mark!.sid, def: mark!.def, qty: 1, from: a.characterId }); msg = `The rune for ${r.name} goes into the tome.`;
+    } else if (op === 'tomeout') {
+      const tome = inPack(sid), r = MG.tomeTake(ch.pack, tome, entry ?? -1, SF.EQ.capFor(ch)); if (!r.ok) return r.reason;
+      this.moved.push({ def: 'rune', qty: 1, to: a.characterId }); msg = `You take the rune for ${r.name} out of the tome.`;
+    } else {
+      const tome = inPack(sid), r = MG.tomeCharge(ch.pack, tome); if (!r.ok) return r.reason;
+      this.moved.push({ def: r.scroll, qty: r.n, from: a.characterId }); msg = `${r.n} scroll${r.n === 1 ? '' : 's'} bound into the tome (${MG.tomeCharges(tome)} charges).`;
+    }
+    this.inventoryChanged(a, true);
+    this.sink(a, 'combat', { k: 'tome', op, msg });
+    return null;
+  }
   /* game.js interruptPrep: half the mana (rounded up) is spent, the rest comes back; nothing else was taken yet */
   private interrupt(a: Actor, why: string) {
     const g = a.mg, pr = g.prep; if (!pr) return; const MG = this.SF.MAGERY, c = MG.interruptCost(pr.mp);
@@ -1445,6 +1527,19 @@ export class World {
     const sp = MG.SPELL[pr.id];
     if (!sp.walk && Math.hypot(a.s.x - pr.x0, a.s.y - pr.y0) > SF.PREP_DRIFT) { this.interrupt(a, 'You moved and lost your spell preparation.'); return; }
     if (now < pr.t1) return;
+    const ch0 = pr.charge;
+    if (ch0) {   // UOR-1b: a tome's charge: never fizzles, teaches nothing; spent only when the recall can go
+      g.prep = null; const MG2 = SF.MAGERY, tome = a.ch.pack.items.find((i: any) => i.sid === ch0.tome && i.id === 'rune_tome');
+      const why = MG2.chargeRefusal(a.ch.pack, tome, ch0.entry);
+      if (why) { g.readyAt = now + MG.RECOVERY; this.sink(a, 'combat', { k: 'spell', ph: 'interrupted', id: sp.id, reason: why, cost: 0 }); return; }
+      g.held = { id: sp.id, scroll: true, until: now + MG.HOLD };
+      const res = this.release(a, { op: 'release', rune: ch0.tome, entry: ch0.entry });
+      if (res !== null) { g.held = null; g.readyAt = now + MG.RECOVERY; this.sink(a, 'combat', { k: 'spell', ph: 'interrupted', id: sp.id, reason: res.replace(' The spell is still held.', ''), cost: 0 }); return; }
+      tome.charges = MG2.tomeCharges(tome) - 1;
+      if (this.ledger) this.ledger.character(a.characterId, { realm: a.realmId, op: 'spell.charge', items: [], detail: { spell: sp.id, tome: ch0.tome, left: tome.charges } });
+      this.inventoryChanged(a, true);
+      return;
+    }
     /* the preparation ends: the reagents (or the scroll) are taken now, fizzle or not */
     const items = prepItems(sp, pr.scroll), miss = items.filter((r: string) => !SF.count(a.ch.pack, r));
     if (miss.length) { this.interrupt(a, 'Your reagents are gone: ' + miss.map((r: string) => SF.ITEMS[r].n).join(', ') + '.'); return; }
@@ -2676,13 +2771,13 @@ export class World {
   /* item(): one item command from a character, validated by the shared rules. Returns a refusal reason or null.
      MP-02-04: a command that changed anything is one journal row, written with the character's items: what moved, and the
      gold that went between the character and the ground (a drop, a take). */
-  item(characterId: string, cmd: { op: string; item?: string; into?: string; slot?: string; qty?: number; from?: number; on?: number; x?: number; y?: number }): string | null {
+  item(characterId: string, cmd: { op: string; item?: string; into?: string; slot?: string; qty?: number; from?: number; on?: number; x?: number; y?: number; entry?: number }): string | null {
     const a = this.actors.get(characterId); if (!this.ledger || !a || !a.ch) return this.itemOp(characterId, cmd);
     const seq = this.invSeq, g0 = goldOf(this.SF, a.ch); this.moved = [];
     const why = this.itemOp(characterId, cmd);
     /* only what crosses the character's edge (a drop, a take) is journaled: equip, split and merge move nothing economic */
     const ground = cmd.op === 'drop' || cmd.op === 'take' || cmd.op === 'takeall';
-    if ((cmd.op === 'use' || cmd.op === 'learn') && this.invSeq !== seq && this.moved.length) {   // MP-05-03: what was used up leaves the economy (no gold); MP-05-06b: a scroll learned
+    if ((cmd.op === 'use' || cmd.op === 'learn' || cmd.op.startsWith('tome')) && this.invSeq !== seq && this.moved.length) {   // MP-05-03: what was used up leaves the economy (no gold); MP-05-06b: a scroll learned; UOR-1b: a rune into or out of a tome, scrolls bound in as charges
       this.ledger.character(characterId, { realm: a.realmId, op: 'item.' + cmd.op, moves: {}, items: this.moved, detail: cmd.on !== undefined ? { on: cmd.on } : {} });
     } else if (ground && this.invSeq !== seq) {
       const d = goldOf(this.SF, a.ch) - g0;
@@ -2693,7 +2788,7 @@ export class World {
     this.moved = [];
     return why;
   }
-  private itemOp(characterId: string, cmd: { op: string; item?: string; into?: string; slot?: string; qty?: number; from?: number; on?: number; x?: number; y?: number }): string | null {
+  private itemOp(characterId: string, cmd: { op: string; item?: string; into?: string; slot?: string; qty?: number; from?: number; on?: number; x?: number; y?: number; entry?: number }): string | null {
     const a = this.actors.get(characterId); if (!a || !a.ch) return 'Items are not available.';
     const SF = this.SF, EQ = SF.EQ, ch = a.ch, cap1 = (r: any) => { const m = String(r && r.reason || 'not possible'); return m.charAt(0).toUpperCase() + m.slice(1) + '.'; };
     if (a.ghost) return 'Ghosts cannot handle items.';
@@ -2712,6 +2807,7 @@ export class World {
       case 'dig': return this.beginDig(a, cmd.item);       // MP-05-09f: digging at a decoded map's spot
       case 'carve': return this.beginCarve(a, cmd.from);   // MP-05-04b: carving a creature's remains
       case 'learn': return this.learnScroll(a, cmd.item);  // MP-05-06b: a spell scroll into the spellbook
+      case 'tomeadd': case 'tomeout': case 'tomecharge': return this.tomeOp(a, cmd.op, cmd.item, cmd.into, cmd.entry);   // UOR-1b: rune tomes
       case 'armslore': case 'taste': return this.itemLore(a, cmd.op, cmd.item);   // MP-05-08d: Arms Lore, Taste Identification
       case 'appraise': return this.appraiseStart(a, cmd.item);   // MP-05-08d: Item Identification
       case 'equip': {
@@ -2916,6 +3012,7 @@ export class World {
     if (!b.self && (Math.hypot(t.s.x - a.s.x, t.s.y - a.s.y) > SF.FIRST_AID.range + USE.reachLag || !this.sightOf(a, t))) return tell(`${Who} moved out of reach; the ${FA_WORD[b.kind]} is wasted.`);
     const st = this.patientOf(t), now = SF.firstAidKind(st);
     if (now !== b.kind) return tell(b.kind === 'res' ? `${Who} is no longer a ghost.` : now === 'res' ? `${Who} died before you finished.` : now === 'cure' ? `${Who} was poisoned before you finished; this bandage was for wounds.` : now === 'heal' ? 'The poison is already gone; this bandage was for poison.' : `${Who} no longer needs treatment.`);
+    this.questHappened(a, { type: 'bandage', kind: b.kind });   // Stage 4 (game.js finishFirstAid): a treatment carried through counts for Binding Wounds
     const ch = a.ch, real = b.kind !== 'heal', K = SF.SK;
     const heal = real ? K.base(ch, 'healing') : K.value(ch, 'healing'), ana = real ? K.base(ch, 'anatomy') : K.value(ch, 'anatomy');   // cure and resurrection: the 60/60 and 80/80 thresholds read real skill
     const r = SF.firstAidResolve({ kind: b.kind, heal, ana, slips: b.slips, missing: st.max - st.hp }, this.crng);
@@ -4933,14 +5030,17 @@ export class World {
        a sale a source (paid from the shop's purse: owner decision D-03); the bank moves gold within the character */
     const SF = this.SF, seq = this.invSeq, g0 = goldOf(SF, a.ch), p0 = SF.count(a.ch.pack, 'gold'), sold = cmd.op === 'sell' && cmd.item ? findSid(a.ch.pack.items, cmd.item) : null;
     const soldDef = sold ? sold.id : null, k = this.keeperAt(a.realmId, cmd.at);
+    const cashed = cmd.op === 'cash' && cmd.item ? findSid(a.ch.pack.items, cmd.item) || findSid(a.ch.bank.items, cmd.item) : null, noteVal = cashed ? SF.noteValue(cashed) : 0;   // UOR-1a
     const why = this.counterOp(characterId, cmd);
     if (!why && this.invSeq !== seq) {
       const d = goldOf(SF, a.ch) - g0, dp = SF.count(a.ch.pack, 'gold') - p0;
-      const category: Category | null = cmd.op === 'buy' ? 'shop_buy' : cmd.op === 'sell' ? 'shop_sell' : cmd.op === 'train' ? 'training' : cmd.op === 'quest' ? 'quest' : null;   // MP-05-10: a quest's purse is a source
+      const category: Category | null = cmd.op === 'buy' ? 'shop_buy' : cmd.op === 'sell' ? 'shop_sell' : cmd.op === 'train' ? 'training' : cmd.op === 'quest' ? 'quest'
+        : cmd.op === 'note' ? 'note_write' : cmd.op === 'cash' ? 'note_cash' : null;   // MP-05-10: a quest's purse is a source; UOR-1a: writing a bank note takes its gold out of the supply, cashing puts it back
       const items: ItemMove[] = cmd.op === 'buy' ? [{ def: String(cmd.itemDef), qty: cmd.qty ?? 1, to: characterId }]
-        : cmd.op === 'sell' && soldDef ? [{ sid: cmd.item, def: soldDef, qty: cmd.qty ?? 1, from: characterId }] : cmd.op === 'deposit' || cmd.op === 'withdraw' ? this.bankMove(a.ch, cmd) : cmd.op === 'quest' ? this.questMoves : [];
+        : cmd.op === 'sell' && soldDef ? [{ sid: cmd.item, def: soldDef, qty: cmd.qty ?? 1, from: characterId }] : cmd.op === 'deposit' || cmd.op === 'withdraw' ? this.bankMove(a.ch, cmd) : cmd.op === 'quest' ? this.questMoves
+        : cmd.op === 'note' ? [{ def: 'bank_note', qty: 1, to: characterId }] : cmd.op === 'cash' && cashed ? [{ sid: cmd.item, def: 'bank_note', qty: 1, from: characterId }] : [];
       this.ledger.character(characterId, { realm: a.realmId, op: 'counter.' + cmd.op, category: category && d ? category : null, gold: category ? d : 0, moves: { [characterId]: d }, items,
-        detail: Object.assign({ keeper: k ? k.post.key : null }, dp !== d ? { pack: dp, bank: d - dp } : {}, cmd.op === 'train' && cmd.skill ? { skill: cmd.skill } : {}, cmd.op === 'quest' ? { quest: cmd.quest, act: cmd.act } : {}, cmd.op === 'depositworn' && cmd.slot ? { slot: cmd.slot } : {}) });
+        detail: Object.assign({ keeper: k ? k.post.key : null }, dp !== d ? { pack: dp, bank: d - dp } : {}, cmd.op === 'train' && cmd.skill ? { skill: cmd.skill } : {}, cmd.op === 'quest' ? { quest: cmd.quest, act: cmd.act } : {}, cmd.op === 'depositworn' && cmd.slot ? { slot: cmd.slot } : {}, cmd.op === 'note' || cmd.op === 'cash' ? { note: cmd.op === 'note' ? -d : noteVal } : {}) });
     }
     return why;
   }
@@ -4958,7 +5058,7 @@ export class World {
     const SF = this.SF, ch = a.ch, post = k.post;
     if (cmd.op === 'quest') return this.questCounter(a, k, cmd);   // MP-05-10
     if ((post.kind === 'shop' || post.kind === 'trainer') && this.notoOf(a) === 'murderer') return LAWC.LINES.vendor;   // the PvP law: shopkeepers and trainers will not deal with a murderer (src/law.js lawRefuses); the bank still serves
-    const bankOnly = ['deposit', 'depositgold', 'depositworn', 'withdraw'], shopOnly = ['buy', 'sell'];
+    const bankOnly = ['deposit', 'depositgold', 'depositworn', 'withdraw', 'note', 'cash'], shopOnly = ['buy', 'sell'];
     if (bankOnly.includes(cmd.op) && post.kind !== 'bank') return 'This keeper keeps no bank.';
     if (shopOnly.includes(cmd.op) && post.kind !== 'shop') return 'This keeper does not trade.';
     let r: Result, look = false; const pack = (sid?: string) => sid ? findSid(ch.pack.items, sid) : null;
@@ -4970,10 +5070,13 @@ export class World {
       case 'depositgold': r = depositGold(SF, ch); break;
       case 'depositworn': r = depositWorn(SF, ch, cmd.slot || ''); look = r.ok; break;
       case 'withdraw': { const it = cmd.item ? findSid(ch.bank.items, cmd.item) : null; r = withdraw(SF, ch, it); break; }
+      case 'note': r = writeNote(SF, ch, cmd.qty ?? 0); break;   // UOR-1a: qty is the note's value
+      case 'cash': { const it = cmd.item ? findSid(ch.pack.items, cmd.item) || findSid(ch.bank.items, cmd.item) : null; r = it ? cashNote(SF, ch, it) : { ok: false, reason: 'That note is not with you.' }; break; }
       case 'train': r = train(SF, ch, post, cmd.skill || '', cmd.upTo); break;   // Server Trainers v1
       default: return 'Unknown counter command.';
     }
     if (!r.ok) return r.reason;
+    this.questHappened(a, { type: 'trade', op: cmd.op === 'depositgold' || cmd.op === 'depositworn' ? 'deposit' : cmd.op as 'buy' | 'sell' | 'deposit' | 'withdraw' | 'train', skill: r.skill });   // Stage 4 (game.js ACT buy/sell/dep/wd/train): the starter lessons count what the counter did
     if (r.skill) { a.dirty = true; this.sink(a, 'gain', { skill: r.skill, value: r.to, lesson: { from: r.from, price: -(r.gold || 0), full: r.full, keeper: post.name } }); }
     this.inventoryChanged(a, true, look);
     this.sink(a, 'counter', r.note ? Object.assign(this.counterView(a, k), { say: r.note }) : this.counterView(a, k));   // D-03: 'That is all I can pay for today.'
