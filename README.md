@@ -186,6 +186,16 @@ Progress saves to the browser's local storage. If a save cannot be read, the sta
 - `tests/los-smoke/run.py` — line of sight in Chrome through real mouse, touch and key events at desktop and phone sizes: a held spell (at a creature and at the ground), a bow shot, the Attack button's aim assist and the Q target cycle are refused behind a wall and work in the open, with the wall both placed by the test and a real building wall found in the world: `python3 tests/los-smoke/run.py Shardfall_v0.120.html`
 - `tests/painted-smoke/run.py` — painted candidates in Chrome: flag off untouched, strict and bodies modes, fallbacks, equip/unequip, NPCs on the same path, save/reload, atlas preview, phone: `python3 tests/painted-smoke/run.py Shardfall_v0.113.html [chrome] [--shots DIR]`
 
+## vNEXT — Richer magic loot: durability, slayers, wands and charged jewellery (UOR-7)
+
+More kinds of magic loot, offline and online, under Shardfall's own names (`docs/design/MAGIC_LOOT.md`; rules in `src/equipment.js` `SF.MAGIC_LOOT`, shared with the server).
+
+- **Weapons**: damage (honed … doomwrought), accuracy (steady … fated), now also accuracy beside damage, **durability** levels (sturdy … everlasting: +20 % to +100 % condition) and **slayers** that deal double damage to one creature family (silvered vs the dead, consecrated vs daemons, shattering vs elementals and living stone, brutebane vs orcs and giants, webcutter vs spiders, huntsman's vs wild hunters, wyrms and harpies). **Armour**: defense (stout … adamant) and durability. The old ruin/vanquishing-style names are gone; old items keep their levels.
+- **Wands** with 5–30 charges (Arcane Arrow, Inflict Harm, the three hexes, the mends, Cinderball, Drain Mana, Forked Lightning) and **charged rings, bracelets, necklaces, cloaks, robes, boots and belts** (Night Sight, Fleet Agility, Fox Cunning, Giant Strength, Ward of Protection, Mirror Ward, Blink Step, Veil of Invisibility). Use from the item card: one charge, the spell's own preparation, no reagents, mana or Magery; a worn charm's spell lands on the wearer. Identify first.
+- **Drop table by tier**: every kill of a creature of difficulty 50+ rolls once for an extra magic item (3 % at tier 1 up to 15 % at tier 5, 50 % for tier 6 and bosses), on top of the older rare drops; dungeon chests and dug treasure can hold wands and charged pieces.
+- **Merchants** pay a premium for identified magic inside the existing `SF.GEAR_SELL` ×2 cap; unidentified magic sells as plain.
+- Online: loot is rolled on the server's seeded streams, slayers count in server swings, `cast { op: 'prep', spell, wand }` uses a charge (journal row `spell.wand`). New player wiki page "Magic items". Tests: `tests/server/unit/magic-loot.test.ts`, `tests/loot-smoke/magic_loot.py`.
+
 ## v0.244 — Bank notes and rune tomes (UOR-1a, UOR-1b)
 
 Two Renaissance-era conveniences, offline and online (`docs/design/BANK_NOTES_AND_RUNE_TOMES.md`).
