@@ -319,7 +319,7 @@ Each family lists: silhouette, materials, tone, usage, compatible helmets and we
 - **Silhouette:** identical to leather. The studs add a dotted texture that reads as a speckle at game scale.
 - **Master:** M12 with the **studded pattern**. No new mesh.
 - **Materials:** hide (R) + stud metal (G, `it.sec`).
-- **Tone:** the professional light fighter: veteran scouts, Skara Bryn guards, bandit veterans, trainers.
+- **Tone:** the professional light fighter: veteran scouts, Brackenwold guards, bandit veterans, trainers.
 - **Game items:** studded_gorget, studded_tunic, studded_sleeves, studded_gloves, studded_leggings.
 - **Helmets:** leather cap, bascinet, open helm.
 - **Weapons:** as leather, plus mace and war axe.
@@ -393,7 +393,7 @@ These are **combinations of the masters above** with overlays and colour rules, 
 - **Build:** M12 leather (or studded) chest and leggings over shirt and trousers, boots, `ov_bracer`, M10 cloak (often hood up outdoors), belt with pouch; quiver overlay when its art exists.
 - **Silhouette cue:** the cloak over a slim leather body, the bow.
 - **Colours:** forest green, moss, tan, dark brown; regular or wolf hide.
-- **Usage:** rangers, hunters, Skara Bryn scouts, bandit archers (worn, with `ov_wear`).
+- **Usage:** rangers, hunters, Brackenwold scouts, bandit archers (worn, with `ov_wear`).
 - **Helmets:** hood, leather cap. **Weapons:** shortbow, crossbow, knife, dagger, sword.
 
 #### Bandit mixed set

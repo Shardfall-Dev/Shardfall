@@ -15,8 +15,8 @@ already held open sea west of the old mainland and south of the Saltmarsh isle, 
 346,000 tiles of new country, **the Crownlands**, roughly x 44–935, y 644–1288. Because the grid frame does not change,
 **no saved position moves** and there is no save format change.
 
-- The Crownlands join the old mainland north of **Skara Sound**; Skara Bryn stays an island with its own landing.
-- The **East Road** runs from Abeerdoom's East Gate to the Skara Bryn landing, where it meets the old forest road.
+- The Crownlands join the old mainland north of **Bracken Sound**; Brackenwold stays an island with its own landing.
+- The **East Road** runs from Abeerdoom's East Gate to the Brackenwold landing, where it meets the old forest road.
 - The **West Road** leaves by the West Gate and West Bridge and runs to **Westwatch**, an old tower in the Kingswood.
 - The **royal packet** sails from the Royal Docks to Vespar; the **Abeerdoom moongate** stands outside the East Gate.
 - New land is left out of the shared creature stream (`ecoGenerate`) and stocked afterwards from its own stream
@@ -38,7 +38,7 @@ environment). Positions are relative; distances in Abeerdoom are Shardfall's own
 | The cemetery | Outside the north-west corner | **Abeerdoom Cemetery**: unguarded, undead | North road → cemetery path |
 | The docks | South and south-west waterfront | **Royal Docks**: piers, customs, warehouses, shipwright, taverns | Dock → customs → warehouse → market |
 | The west bridge by the stables | The way out west, over water, beside the stables | **West Bridge** over the Kingsditch, beside **the King's Mews** | Square → Quay Street → West Gate → West Road |
-| The east road out | Leaves the eastern side towards the rest of the realm | **East Gate** and the East Road to the Skara Bryn landing | Arrival from the mainland |
+| The east road out | Leaves the eastern side towards the rest of the realm | **East Gate** and the East Road to the Brackenwold landing | Arrival from the mainland |
 | Healers, mages, smiths, inns | Spread across both banks | House of the White Hand, Mercy House, the Azure Spire, Kingsforge, five inns | Each within a short walk of a bank |
 
 ### Design choices

@@ -48,7 +48,7 @@ with sync_playwright() as p:
       while (q.length && !found) { const [x, y] = q.pop(); for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const a = x + dx, b2 = y + dy; if (a < bx0 || b2 < by0 || a > bx1 || b2 > by1 || seen[(b2 - by0) * w + a - bx0]) continue;
         seen[(b2 - by0) * w + a - bx0] = 1; if (!st(a, b2)) continue; if (Math.hypot(a - sh.x, b2 - sh.y) < 4 || (c.town === 'skara' && S.zoneAt(a, b2) === 'skaraland')) { found = true; break; } q.push([a, b2]); } }
       if (!found) out.unreached.push(c.id); }""")
-  check(not r['unreached'], 'from every cemetery you can walk out of the gate to the town shrine (Skara Bryn: to its ferry landing; the town is on its island)', r['unreached'])
+  check(not r['unreached'], 'from every cemetery you can walk out of the gate to the town shrine (Brackenwold: to its ferry landing; the town is on its island)', r['unreached'])
   # 4. spawns: easy dead by day only, inside the fence; the night brings more and a knight; the lich is rare and night-only
   r = ev("""out.sp = S.SPAWNS.filter(s => s.cem && s.cem !== 'abeerdoom').map(s => [s.cem, s.type, s.max, s.nightMax || 0, s.delay || 0, s.region]);
     out.regions = S.CEMETERIES.map(c => (S.ECOS.regions.get('cemetery:' + c.id) || {}).kind);

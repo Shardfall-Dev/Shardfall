@@ -76,10 +76,10 @@
    "town": "mynoc"
   },
   {
-   "key": "banker|Ivo, Skara banker",
+   "key": "banker|Ivo, Brackenwold banker",
    "role": "banker",
    "kind": "bank",
-   "name": "Ivo, Skara banker",
+   "name": "Ivo, Brackenwold banker",
    "x": 827.5,
    "y": 850.4,
    "town": "skara"
@@ -593,6 +593,16 @@
    "x": 393.5,
    "y": 1123.2,
    "town": "abeerdoom",
+   "route": "royal"
+  },
+  {
+   "key": "royalboat|Mate Corwin Tidewell, royal packet",
+   "role": "royalboat",
+   "kind": "boat",
+   "name": "Mate Corwin Tidewell, royal packet",
+   "x": 1995.5,
+   "y": 788.6,
+   "town": "vespar",
    "route": "royal"
   },
   {

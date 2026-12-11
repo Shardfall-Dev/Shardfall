@@ -35,7 +35,7 @@ W.dye = c => isHex(c) ? c.toLowerCase() : (W.DYES[c] || null);
 W.REGIONS = {
   mynoc:     { n: 'Mynoc',       faction: 'mynoc',     p: '#bd913d', s: '#514033', a: '#858b8e', heraldry: 'crossed_hammers', zone: 'mynoc' },
   vespar:    { n: 'Vespar',      faction: 'vespar',    p: '#284663', s: '#d6d1bd', a: '#858f99', heraldry: 'river_bridge',    zone: 'vespar' },
-  skara:     { n: 'Skara Bryn',  faction: 'skara',     p: '#3e573a', s: '#786746', a: '#49382a', heraldry: 'oak_arrow',       zone: 'skara' },
+  skara:     { n: 'Brackenwold',  faction: 'skara',     p: '#3e573a', s: '#786746', a: '#49382a', heraldry: 'oak_arrow',       zone: 'skara' },
   moonglen:  { n: 'Moonglen',    faction: 'moonglen',  p: '#514269', s: '#c8c5d0', a: '#777e8c', heraldry: 'crescent',        zone: 'moonglen' },
   abeerdoom: { n: 'Abeerdoom',   faction: 'abeerdoom', p: '#6a1f2b', s: '#d8cfb8', a: '#c9a646', heraldry: 'crown_stag',      zone: 'abeerdoom' },   // v0.77: the royal capital (burgundy, crown-and-stag)
   saltmarsh: { n: 'Saltmarsh Quay', faction: 'saltmarsh', p: '#783d37', s: '#655443', a: '#85827a', heraldry: 'anchor',      zone: 'quay' } };

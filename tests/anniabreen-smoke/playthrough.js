@@ -1,4 +1,4 @@
-// The v1.0 playthrough: starter Quay → packet to Vespar → walk to Mynoc → mine, smelt, bank → fork → Skara ferry →
+// The v1.0 playthrough: starter Quay → packet to Vespar → walk to Mynoc → mine, smelt, bank → fork → Brackenwold ferry →
 // orchard moongate → Moonglen → boat to Vespar → packet home, with timings on the measured legs.
 const R = S.ANN.roads, A = road;
 const FORGE = L(562.5, 296.9), MARKET = L(905.5, 597.5), FORK = L(481.5, 681.5);
@@ -38,7 +38,7 @@ S.setRng(null);
 out.smelted = SF.count(P.pack, 'ironbar') - barsBefore;
 out.forgeToBank = walk([L(562.5, 299), L(556, 305), L(545.5, 305), L(545.5, 300.8), L(545.5, 298.6)]);
 talkTo('Hobb'); out.bankPanel = S.PANEL_K; const bar = P.pack.items.find(i => i.id === 'ironbar'); if (bar) S.ACT.dep({ u: bar.uid }); out.deposited = SF.count(P.bank, 'ironbar'); S.ACT.close();
-// 5. Mynoc → fork → Skara landing; the reverse legs are the measured fork → Mynoc and landing → fork
+// 5. Mynoc → fork → Brackenwold landing; the reverse legs are the measured fork → Mynoc and landing → fork
 tp(FORGE[0], FORGE[1]); out.forgeToFork = walk([L(562.5, 299), L(556, 304), L(546, 306), L(544.5, 314)].concat(A(NORTH)));
 out.forkToForge = walk(A(NORTH.slice().reverse()).concat([L(545, 306), L(556, 303), L(562.5, 299), FORGE]));
 tp(FORK[0], FORK[1]); out.forkToVespar = walk(A([[482, 682], [580, 652], [680, 602], [760, 560], [812, 548], [846, 556], [858, 578], [866, 590]]).concat(VESPAR_IN));
@@ -62,7 +62,7 @@ out.loopToHarbor = walk([L(1265.5, 452), L(1267, 457), L(1301, 471), L(1325, 521
 talkTo('Captain Hollis'); out.boatBack = { at: pos(), zone: S.zoneAt(Math.floor(P.x), Math.floor(P.y)) };
 talkTo('Captain Ysolde'); out.packetHome = { at: posG(), zone: S.zoneAt(Math.floor(P.x), Math.floor(P.y)) };
 talkTo('Captain Bram'); out.packetAgain = pos(); talkTo('Captain Rhea'); out.boatOut = pos();
-// 8. the other moongates: Moonglen → Miner's Cross → Skara Bryn
+// 8. the other moongates: Moonglen → Miner's Cross → Brackenwold
 walk([L(1264.5, 772), L(1264.5, 741), L(1263.5, 701), L(1265.5, 661), L(1250, 655), L(1226, 641.5), L(1210, 612), L(1205.5, 605.6), L(1205.5, 603.6)], { reach: .5 }); step(.3); out.mgPicker = S.PANEL_K;
 S.ACT.mgto({ i: S.ANN.gates.findIndex(g => g.id === 'cross') }); out.atCross = { at: pos(), zone: S.zoneAt(Math.floor(P.x), Math.floor(P.y)) }; step(2); out.crossNoReopen = S.PANEL_K !== 'mgpick';
 const sg = S.ANN.signs.find(s => s.lines[0].startsWith('↖ Mynoc Mine')); out.crossSign = sg && sg.lines;

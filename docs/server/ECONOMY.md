@@ -26,7 +26,7 @@ stack; the bank moves stacks. Only buying and selling change how much gold exist
 `tools/export-world.py` loads the built game and exports `server/data/economy.json` (`src/online.js onEconomySource`):
 
 - **posts** — every NPC whose role keeps a bank (`banker`, `campbank`) or a shop (a role in `SHOPS`), at its home: the Quay
-  (Odile, Gus, Harl, Pell, Sorrel), the camp strongbox and the fence, Mynoc, Vespar, Skara Bryn (with the ranger captain) and
+  (Odile, Gus, Harl, Pell, Sorrel), the camp strongbox and the fence, Mynoc, Vespar, Brackenwold (with the ranger captain) and
   Moonglen. The travelling merchant has no post and stays offline-only for now.
 - **shops** — what each kind of shop sells, after every addition the game makes (`ANN_SHOPS`, the tinker and outlaw extras).
 - **prices** — the build's `SF.PRICES`. The unit test checks that the server's rules price every item exactly the same.

@@ -80,7 +80,7 @@ function lifeField(e) {
   const want = lifeMiner(L) ? T.RK : T.TR, from = lifeMiner(L) ? (L.mineFrom || (L.mineFrom = lifeMineMouth(G))) : G.center;
   const key = L.town + ':' + L.prof, tiles = LIFE.fields[key] || (LIFE.fields[key] = (() => {   // every candidate node once: rock faces in the mine, trees beyond the houses
     const out = []; for (let y = Math.floor(from.y) - 70; y <= from.y + 70; y++) for (let x = Math.floor(from.x) - 70; x <= from.x + 70; x++) {
-      if (tAt(x, y) !== want) continue; if (L.prof === 'woodcutter' && Math.hypot(x - from.x, y - from.y) < 18) continue; if (lifeMiner(L) && lifeZone(x, y) !== 'mine') continue;   // woodcutters leave the trees in the heart of town alone (Skara Bryn stands in its woods)
+      if (tAt(x, y) !== want) continue; if (L.prof === 'woodcutter' && Math.hypot(x - from.x, y - from.y) < 18) continue; if (lifeMiner(L) && lifeZone(x, y) !== 'mine') continue;   // woodcutters leave the trees in the heart of town alone (Brackenwold stands in its woods)
       for (const [ox, oy] of [[0, 1.6], [1.6, 0], [-.6, .5], [.5, -.6], [0, -.6], [-.6, 0]]) { const sx = x + .5 + ox, sy = y + .5 + oy; if (canStand({ kind: 'npc' }, sx, sy)) { out.push({ x: sx, y: sy, nx: x, ny: y, d: Math.hypot(sx - from.x, sy - from.y) }); break; } } }
     return out.sort((a, b) => lifeMiner(L) ? b.d - a.d : a.d - b.d); })());   // miners work the deep faces first, leaving the ones by the entrance to visitors; woodcutters the nearest trees
   const taken = new Set(LIFE.npcs.filter(o => o !== e && o.life.goal && o.life.goal.nx !== undefined).map(o => o.life.goal.ny * W + o.life.goal.nx));
@@ -115,7 +115,7 @@ function lifePopulate(npc) {
   LIFE.npcs.length = 0; LIFE.towns = {}; LIFE.fields = {}; LIFE.stock = { vespar: { fish: 0 }, mynoc: { ore: 0, pine: 0 }, skara: { pine: 0 }, moonglen: {} };
   for (const id in LIFE_TOWNS) lifeTownGeo(id);
   const homeUse = new Map();
-  const homeFor = (town, i, live) => { const G = LIFE.towns[town]; const pool = G.homes.length ? G.homes : live ? [live] : G.hall.b ? [G.hall.b] : []; if (!pool.length) return { x: G.center.x, y: G.center.y };   // no houses (Skara Bryn, the college): they live in at their work or the hall
+  const homeFor = (town, i, live) => { const G = LIFE.towns[town]; const pool = G.homes.length ? G.homes : live ? [live] : G.hall.b ? [G.hall.b] : []; if (!pool.length) return { x: G.center.x, y: G.center.y };   // no houses (Brackenwold, the college): they live in at their work or the hall
     const b = pool[i % pool.length]; const n = homeUse.get(b) || 0; homeUse.set(b, n + 1);
     const p = { x: b.cx - 1.2 + (n % 3) * 1.2, y: b.cy - .6 + Math.floor(n / 3) * 1.1, b }; if (!canStand({ kind: 'npc' }, p.x, p.y)) { p.x = b.cx; p.y = b.cy; } return p; };
   let hi = 0;

@@ -10,7 +10,7 @@
        emergency stock at the top price (SIM.mktHave);
      · restock on the world clock (SIM.mktTouch, a quarter of the target a game hour, 48 game hours at most at once): goods made
        from a raw material draw on their town's stores, which the realm's townsfolk fill (Vespar's fish, the woodcutters' logs of
-       Skara and Mynoc, the ore Mynoc's carter takes to the forge yard: server/src/world/townsfolk.ts); without them a shelf comes
+       Brackenwold and Mynoc, the ore Mynoc's carter takes to the forge yard: server/src/world/townsfolk.ts); without them a shelf comes
        back only at a trickle (a fifth). A town that has no store of a material is supplied from afar (as offline: Abeerdoom);
      · stock above its target is sold off to the world slowly (decay);
      · deliveries (the travelling merchant's cargo, Living World step 7) fill a shelf up to twice its target (SIM.mktDeliver).

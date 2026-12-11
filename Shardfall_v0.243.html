@@ -3045,7 +3045,7 @@ CR.TOWNS = [
   { id: 'quay', n: 'Saltmarsh Quay', shrine: 'quay', tutorial: true, d: 'A small harbour on the starter isle. Wren the sellsword, the Shore Beacon quest, gentle wildlife, a packet boat to Vespar.', services: ['bank', 'healer', 'trainer', 'shops', 'boat to Vespar'] },
   { id: 'vespar', n: 'Vespar', shrine: 'vespar', d: 'The river-trade town: tailor, tinker, provisioner, fish hall. Boats to Moonglen and the Quay.', services: ['bank', 'healer', 'shops', 'boats'] },
   { id: 'mynoc', n: 'Mynoc', shrine: 'mynoc', d: 'The mining town beside Mynoc Mine, with the forge and the mine stores.', services: ['bank', 'healer', 'forge', 'mine'] },
-  { id: 'skara', n: 'Skara Bryn', shrine: 'skara', d: 'Rangers, the bowyer and the fletcher, on the forest coast. Ferry across the strait.', services: ['bank', 'healer', 'bowyer', 'ferry'] },
+  { id: 'skara', n: 'Brackenwold', shrine: 'skara', d: 'Rangers, the bowyer and the fletcher, on the forest coast. Ferry across the strait.', services: ['bank', 'healer', 'bowyer', 'ferry'] },
   { id: 'moonglen', n: 'Moonglen', shrine: 'moonglen', d: 'The college town of mages: reagents, the library, the observatory. Boat to Vespar.', services: ['bank', 'healer', 'reagents', 'boat to Vespar'] }];
 CR.TOWN = byId(CR.TOWNS);
 /* townReady(id, world) → { ok, reason }. world: { shrines: [{id,x,y}], npcs: [{role,town}], stand(x,y) } from the game after genWorld */
@@ -3235,7 +3235,7 @@ W.dye = c => isHex(c) ? c.toLowerCase() : (W.DYES[c] || null);
 W.REGIONS = {
   mynoc:     { n: 'Mynoc',       faction: 'mynoc',     p: '#bd913d', s: '#514033', a: '#858b8e', heraldry: 'crossed_hammers', zone: 'mynoc' },
   vespar:    { n: 'Vespar',      faction: 'vespar',    p: '#284663', s: '#d6d1bd', a: '#858f99', heraldry: 'river_bridge',    zone: 'vespar' },
-  skara:     { n: 'Skara Bryn',  faction: 'skara',     p: '#3e573a', s: '#786746', a: '#49382a', heraldry: 'oak_arrow',       zone: 'skara' },
+  skara:     { n: 'Brackenwold',  faction: 'skara',     p: '#3e573a', s: '#786746', a: '#49382a', heraldry: 'oak_arrow',       zone: 'skara' },
   moonglen:  { n: 'Moonglen',    faction: 'moonglen',  p: '#514269', s: '#c8c5d0', a: '#777e8c', heraldry: 'crescent',        zone: 'moonglen' },
   abeerdoom: { n: 'Abeerdoom',   faction: 'abeerdoom', p: '#6a1f2b', s: '#d8cfb8', a: '#c9a646', heraldry: 'crown_stag',      zone: 'abeerdoom' },   // v0.77: the royal capital (burgundy, crown-and-stag)
   saltmarsh: { n: 'Saltmarsh Quay', faction: 'saltmarsh', p: '#783d37', s: '#655443', a: '#85827a', heraldry: 'anchor',      zone: 'quay' } };
@@ -4733,7 +4733,7 @@ SIM.ADV_STYLES = {
     weapon: 'mace', shield: 'buckler', wear: ['leather_cap', 'leather_tunic', 'leather_sleeves', 'leather_leggings', 'boots', 'robe', 'shirt', 'trousers'], kit: { bandage: 12, reagent: 15, draught: 1, spellbook: 1 }, cloth: 'oatmeal',
     spells: ['magery.29', 'magery.04', 'magery.11', 'magery.15', 'magery.18', 'magery.05'] } };
 /* the first adventurers: name (the part after the comma is what the target frame shows), archetype, home town, courage, body.
-   Nobody starts in Skara Bryn: the town stands in its woods and few hunting grounds around it can be walked to (they may still move there) */
+   Nobody starts in Brackenwold: the town stands in its woods and few hunting grounds around it can be walked to (they may still move there) */
 SIM.ADV_ROSTER = [
   ['Aldric, sellsword', 'swordsman', 'vespar', .75, 'male'], ['Brenna, mace fighter', 'macer', 'mynoc', .85, 'female'], ['Corvin, fencer', 'fencer', 'mynoc', .6, 'male'],
   ['Dara, archer', 'archer', 'moonglen', .5, 'female'], ['Elsbeth, mage', 'mage', 'moonglen', .55, 'female'], ['Fenwick, healer', 'healer', 'vespar', .45, 'male']];
@@ -7784,17 +7784,17 @@ function townDecor() {
   for (const z of zones) for (const [id, x, y, o] of (TD_SETS[z.id] || [])) tdPut(id, x, y, Object.assign({ town: z.id }, o));
   for (const z of zones) { const dens = TD_DENSITY[z.id] !== undefined ? TD_DENSITY[z.id] : .5; tdInside(z); tdWalls(z, dens); tdStreets(z, dens); tdParks(z, dens); tdPlazas(z, dens); }
 }
-/* ================= ANNIABREEN v1.0: the mainland, Vespar's river islands, Skara Bryn and Moonglen =================
+/* ================= ANNIABREEN v1.0: the mainland, Vespar's river islands, Brackenwold and Moonglen =================
    Design reference: the four classic Britannian towns (mining, river trade, rangers and ferry, mages), redrawn with
    original coastlines, streets and footprints. Anniabreen shares the world grid with the Saltmarsh slice: it starts
    AO tiles east of the origin. Coordinates in this file are local (x − AO) unless a name says global.
    Distances follow the walk speed in game.js (SF.WALK × MOVE_SCALE: 6.15 tiles/s at full stick when it was drawn, 4.1 since v0.82). Since v0.23 the
    wilderness between the towns is stretched ×1.35 (annStretch): forge → first ore face ≈ 19 s (unchanged, inside Mynoc),
-   Mynoc → Vespar by cart road ≈ 104 s, Skara landing → fork ≈ 66 s, fork → Mynoc ≈ 91 s, fork → Vespar ≈ 104 s,
+   Mynoc → Vespar by cart road ≈ 104 s, Brackenwold landing → fork ≈ 66 s, fork → Mynoc ≈ 91 s, fork → Vespar ≈ 104 s,
    Moonglen harbor → college ≈ 24 s (unchanged) — measured in tests/anniabreen-smoke. */
 const AO = 640;
 const ANN_BOUNDS = [AO + 40, 40, AO + 1440, 830];
-const ANN_ZONE_NAME = { mynoc: 'Mynoc · protected', mine: 'Mynoc Mine · protected', vespar: 'Vespar · protected', skara: 'Skara Bryn · protected', skaraland: 'Skara Bryn landing · protected',
+const ANN_ZONE_NAME = { mynoc: 'Mynoc · protected', mine: 'Mynoc Mine · protected', vespar: 'Vespar · protected', skara: 'Brackenwold · protected', skaraland: 'Brackenwold landing · protected',
   moonglen: 'Moonglen · protected', mglen: 'Moonglen downs · wilderness', woods: 'Westwood · wilderness', ridge: 'Northern Ridge · wilderness', vale: 'Mynoc Vale · wilderness', fields: 'Anniabreen · wilderness', sea: 'Open water' };
 const ANN_ZONE_MUSIC = { mynoc: '01-saltmarsh-home', mine: '04-the-empty-watch', vespar: '02-lanterns-on-the-quay', skara: '01-saltmarsh-home', skaraland: '01-saltmarsh-home', moonglen: '02-lanterns-on-the-quay',
   mglen: '03-mist-on-the-causeway', woods: '05-beyond-the-tidegate', ridge: '04-the-empty-watch', vale: '05-beyond-the-tidegate', fields: '05-beyond-the-tidegate' };
@@ -7853,7 +7853,7 @@ function genAnniabreen(carve, disc) {
   // 1. land and water
   for (let y = 0; y < LH; y++) for (let x = 0; x < LW; x++) {
     const ja = (nA(x, y) - .5), jb = (nB(x, y) - .5), jc = nF2(x, y) - .5; let land = annInPoly(x + ja * 44 + jc * 8, y + jb * 44 - jc * 8, AL.mainland) || ell(AL.skara, x, y, ja * .14) || ell(AL.moon, x, y, ja * .12);
-    if (y >= 596 && y <= 690 && x >= 177 && x <= 189) land = false;                 // Skara channel: narrow, both landings in view
+    if (y >= 596 && y <= 690 && x >= 177 && x <= 189) land = false;                 // Bracken channel: narrow, both landings in view
     if (y >= 600 && y <= 682 && x >= 190 && x <= 206) land = true;
     if (y >= 500 && y <= 664 && x >= 1000 && x < 1100) land = x < 1016;                          // a clean harbour front for Vespar
     S(x, y, land ? T.G : T.WA);
@@ -7980,15 +7980,15 @@ function genAnniabreen(carve, disc) {
     for (let y = 598; y <= 628; y++) for (let x = 206; x <= 246; x++) { const e = x === 206 || x === 246 || y === 598 || y === 628; if (e && !(y === 628 && (x === 226 || x === 227))) S(x, y, T.FN); else if (!e) S(x, y, y % 2 ? T.CP : T.DI); }
     house(205, 652, 8, 4, 'N', 'timber', 'skara_stable'); house(222, 652, 12, 4, 'N', 'timber', 'skara_rangers');
     for (const [x, y] of [[214, 662], [216, 664]]) place('crate_shipping', x + AO + .5, y + .5, { col: true });
-    shrine('skara', 'Skara Bryn shrine', 133, 646);
+    shrine('skara', 'Brackenwold shrine', 133, 646);
     for (let y = 586; y <= 694; y++) for (let x = 62; x <= 176; x++) { if (Gt(x, y) !== T.G) continue; const inRange = x >= 80 && x <= 114 && y >= 626 && y <= 654, core = Math.hypot(x - 138, y - 640) < 24, orch = y >= 592 && y <= 618 && x >= 94 && x <= 152;
       if (!core && !orch && hash(x, y) % (inRange ? 4 : 9) === 0 && !(inRange && y >= 631 && y <= 649)) S(x, y, T.TR); }
-    town('skara', 'Skara Bryn', 60, 585, 182, 695, 132, 636); town('skaraland', null, 183, 590, 262, 676); prot(60, 585, 262, 695);
+    town('skara', 'Brackenwold', 60, 585, 182, 695, 132, 636); town('skaraland', null, 183, 590, 262, 676); prot(60, 585, 262, 695);
     npc('ferry', 'Tam, ferryman', 179.5, 640.5, 'skara'); npc('ferry', 'Wenna, ferrywoman', 186.5, 640.5, 'skaraland');
-    npc('banker', 'Ivo, Skara banker', 131.5, 626.4, 'skara'); npc('innkeeper', 'Maeve, innkeeper', 151.5, 626.4, 'skara');
+    npc('banker', 'Ivo, Brackenwold banker', 131.5, 626.4, 'skara'); npc('innkeeper', 'Maeve, innkeeper', 151.5, 626.4, 'skara');
     npc('workshop', 'Fen, bowyer', 129.5, 653.6, 'skara'); npc('fletcher', 'Ash, fletcher', 150.5, 653.6, 'skara'); npc('healer', 'Old Rowan, healer', 135.5, 648.5, 'skara');
     npc('ranger', 'Ranger-captain Hale', 228.5, 653.6, 'skaraland'); npc('stable', 'Dorn, stablehand', 209.5, 653.6, 'skaraland');
-    npc('guard', 'Skara ranger', 160.5, 643.5, 'skara'); npc('guard', 'Skara ranger', 199.5, 637.5, 'skaraland');
+    npc('guard', 'Brackenwold ranger', 160.5, 643.5, 'skara'); npc('guard', 'Brackenwold ranger', 199.5, 637.5, 'skaraland');
     label('Archery range', 98, 630, true); label('Orchard', 108, 598, true);
   }
   /* ---------------- MOONGLEN: island of mages ---------------- */
@@ -8027,18 +8027,18 @@ function genAnniabreen(carve, disc) {
   {
     for (let y = AL.fork[1] - 16; y <= AL.fork[1] + 14; y++) for (let x = AL.fork[0] - 18; x <= AL.fork[0] + 16; x++) if (Gt(x, y) === T.TR && Math.hypot(x - AL.fork[0], y - AL.fork[1]) < 14) S(x, y, T.G);   // a glade at the fork
     lm('tower', AL.tower[0] + .5, AL.tower[1] + .5, { col: .6 }); for (const [x, y] of [[470, 669], [477, 668], [471, 675]]) { if (Gt(x, y) === T.G) S(x, y, T.WL); }
-    lm('sign', AL.forkSign[0] + .5, AL.forkSign[1] + .5, { col: .12 }); ANN.signs.push({ x: AL.forkSign[0] + AO + .5, y: AL.forkSign[1] + .5, lines: ['↑ Mynoc', '→ Vespar', '← Skara Bryn ferry'] });
+    lm('sign', AL.forkSign[0] + .5, AL.forkSign[1] + .5, { col: .12 }); ANN.signs.push({ x: AL.forkSign[0] + AO + .5, y: AL.forkSign[1] + .5, lines: ['↑ Mynoc', '→ Vespar', '← Brackenwold ferry'] });
     lm('wheel', AL.wheel[0] + .5, AL.wheel[1] + .5, { d: AL.wheel[0] + AL.wheel[1] + 1.5 });
     disc(AL.cross[0] + AO + .5, AL.cross[1] + .5, 4.5, (x, y) => tSet(x, y, T.RD)); road([[AL.cross[0] + 3, AL.cross[1] - 2], [AL.crossSign[0] - 1, AL.crossSign[1]]], 2);
     lm('sign', AL.crossSign[0] + .5, AL.crossSign[1] + .5, { col: .12 }); ANN.signs.push({ x: AL.crossSign[0] + AO + .5, y: AL.crossSign[1] + .5, lines: ['↖ Mynoc Mine', 'Vespar Docks ↘'] });
     const gate = (id, n, x, y) => { const g = { id, n, x: x + AO + .5, y: y + .5 }; ANN.gates.push(g); lm('gate', x + .5, y + .5); return g; };
-    gate('cross', 'Miner’s Cross', AL.cross[0], AL.cross[1]); gate('skara', 'Skara Bryn', AL.skGate[0], AL.skGate[1]); gate('moonglen', 'Moonglen', AL.mgGate[0], AL.mgGate[1]);
+    gate('cross', 'Miner’s Cross', AL.cross[0], AL.cross[1]); gate('skara', 'Brackenwold', AL.skGate[0], AL.skGate[1]); gate('moonglen', 'Moonglen', AL.mgGate[0], AL.mgGate[1]);
     label('Forest fork', AL.fork[0], AL.fork[1] + 8, true); label('Waterwheel', AL.wheel[0] + 6, AL.wheel[1] + 6, true); label('Northern Ridge', 640, 120, true); label('Westwood', 330, 560, true);
     ANN.river = annG(AL.river);
   }
   /* ---------------- travel routes over water ---------------- */
   ANN.routes.push(
-    { id: 'ferry', kind: 'ferry', a: { x: 177.5 + AO, y: 640.5, n: 'Skara Bryn' }, b: { x: 188.5 + AO, y: 640.5, n: 'the mainland landing' } },
+    { id: 'ferry', kind: 'ferry', a: { x: 177.5 + AO, y: 640.5, n: 'Brackenwold' }, b: { x: 188.5 + AO, y: 640.5, n: 'the mainland landing' } },
     { id: 'moon', kind: 'boat', a: { x: 1029.5 + AO, y: 596.5, n: 'Vespar' }, b: { x: 1263.5 + AO, y: 777.5, n: 'Moonglen' } },
     { id: 'packet', kind: 'boat', a: { x: 1029.5 + AO, y: 596.6, n: 'Vespar' }, b: { x: 47.5, y: 288.6, n: 'Saltmarsh Quay' } });
   // wilderness: thin the woods to one tree in a 3×3 cell, so every wood is walkable; then creatures
@@ -8473,7 +8473,7 @@ const AB_ART_PIV = {"bridgepost_v0":[25,52,1,1],"cw_m0_v0":[40,121,1,1],"cw_m0_v
 
    The Crownlands: the world grows west. Abeerdoom stands on new land raised from the open sea west of the old mainland
    and south of the Saltmarsh isle (the world grid itself is unchanged, so no saved position moves). The Crownlands join
-   the mainland north of Skara Sound; the East Road meets the forest road at the Skara Bryn landing.
+   the mainland north of Bracken Sound; the East Road meets the forest road at the Brackenwold landing.
 
    Everything here is in GLOBAL world coordinates (no Anniabreen stretch): AB_PLAN is the one source of truth for the
    buildings, doors, bridges, water, landmarks and anchors; genAbeerdoom builds it, the people and tests read it.
@@ -8484,7 +8484,7 @@ const AB_PLAN = {
   box: [254, 786, 640, 1150],                 // the city (zone 'abeerdoom'); the cemetery inside it is its own unguarded zone
   prot: [[254, 916, 640, 1124], [356, 786, 640, 916]],
   grave: [292, 808, 356, 872],                // Abeerdoom Cemetery (zone 'abgrave', not protected)
-  skaraBox: [750, 805, 962, 925],             // Skara Bryn's rigid block and landing: never filled
+  skaraBox: [750, 805, 962, 925],             // Brackenwold's rigid block and landing: never filled
   /* the new land, clockwise from the north-west (global); the coast is roughened by noise away from the city and the neck */
   land: [[90, 700], [180, 662], [300, 646], [420, 654], [540, 644], [660, 656], [780, 650], [880, 656], [935, 672], [935, 792], [860, 798], [770, 800], [722, 822],
     [704, 880], [708, 960], [696, 1040], [664, 1084], [612, 1112], [560, 1132], [500, 1138], [440, 1138], [380, 1136], [320, 1138], [276, 1160], [236, 1212],
@@ -8673,7 +8673,7 @@ function abZone(x, y) {
   const m = AB.mask; if (m && x >= 0 && y >= 0 && x < W && y < H && m[y * W + x]) return tAt(x, y) === T.WA ? 'sea' : 'crownlands';
   return null;
 }
-/* the new land, its coast and wilderness: only open sea is filled; Skara Bryn, the Saltmarsh isle and the old mainland stay as they were */
+/* the new land, its coast and wilderness: only open sea is filled; Brackenwold, the Saltmarsh isle and the old mainland stay as they were */
 function abLand(r) {
   const L = AB_PLAN.land, x0 = 30, y0 = 630, x1 = 962, y1 = 1320, w = x1 - x0, h = y1 - y0, nA = annNoise(r, 34, w, h), nB = annNoise(r, 34, w, h), nF = annNoise(r, 16, w, h), nF2 = annNoise(r, 6, w, h);
   const mask = AB.mask = new Uint8Array(W * H), calm = (x, y) => abIn([AB_PLAN.box[0] - 30, AB_PLAN.box[1] - 40, AB_PLAN.box[2] + 30, AB_PLAN.box[3] + 10], x, y) || (x > 840 && y < 800);
@@ -8683,7 +8683,7 @@ function abLand(r) {
     if (!annInPoly(x + ja * 40 * k, y + jb * 40 * k, L)) continue;
     mask[y * W + x] = 1; tSet(x, y, T.G);
   }
-  // join the old mainland's beach where the Crownlands meet it (north of Skara Sound)
+  // join the old mainland's beach where the Crownlands meet it (north of Bracken Sound)
   for (let y = 650; y <= 800; y++) for (let x = 860; x <= 962; x++) if (tAt(x, y) === T.SA && !abIn(AB_PLAN.skaraBox, x, y)) { let sea = false; for (const [dx, dy] of [[2, 0], [-2, 0], [0, 2], [0, -2]]) if (tAt(x + dx, y + dy) === T.WA) sea = true; if (!sea) tSet(x, y, T.G); }
   // beaches, then woods (the Kingswood in the north-west), meadows and scattered rock
   for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) { if (!mask[y * W + x] || tAt(x, y) !== T.G) continue; for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1], [2, 0], [-2, 0], [0, 2], [0, -2]]) if (tAt(x + dx, y + dy) === T.WA) { tSet(x, y, T.SA); break; } }
@@ -8802,14 +8802,14 @@ function genAbeerdoom(carve, disc) {
   for (const b of M.buildings) if (b.svc) { const dx = b.x + (b.w >> 1); lm('shopsign', dx + 1.15, b.door === 'S' ? b.y + b.d + .14 : b.y - .1, { d: dx + 1 + b.y + b.d + 1.1, extra: { icon: AB_ICON[b.svc] || b.svc, h: 1.7 } }); }
   // signs along the routes
   const sign = (x, y, lines) => { lm('sign', x, y, { col: .12 }); ANN.signs.push({ x, y, lines }); };
-  sign(636.5, 984.5, ['Abeerdoom · East Gate', '← East Bank · Exchange Bridge · West Bank', '→ the East Road to Skara Bryn and the mainland']);
+  sign(636.5, 984.5, ['Abeerdoom · East Gate', '← East Bank · Exchange Bridge · West Bank', '→ the East Road to Brackenwold and the mainland']);
   sign(445.5, 1042.5, ['Exchange Square', '→ Exchange Bridge · East Bank', '↑ King’s Way · Guild Street', '↖ Crown Green · the Royal Castle', '↓ the Royal Docks']);
   sign(497.5, 1043.5, ['East Row', '→ East Bank', '← Exchange Bridge · West Bank']);
   sign(419.5, 993.5, ['Crown Road', '← Crown Green · the Royal Castle', '→ Crown Bridge · Hall of Lanterns']);
   sign(306.5, 1107.5, ['West Gate · the King’s Mews', '← the West Road to Westwatch', '↙ the Sunken Bell (a short walk)', '→ the Royal Docks · Exchange Square']);
   sign(361.5, 872.5, ['North Road', '↖ Abeerdoom Cemetery (unguarded)', '→ North Bridge · Lute Quarter']);
-  sign(700.5, 826.5, ['↙ Abeerdoom, the royal capital', '→ Skara Bryn landing · the forest road']);
-  sign(946.5, 872.5, ['↖ Abeerdoom, the royal capital', '↓ Skara Bryn ferry']);
+  sign(700.5, 826.5, ['↙ Abeerdoom, the royal capital', '→ Brackenwold landing · the forest road']);
+  sign(946.5, 872.5, ['↖ Abeerdoom, the royal capital', '↓ Brackenwold ferry']);
   // 10. hearth and window light where people gather at night
   for (const [x, y, rr] of [[313.5, 950, 6], [426, 877, 5], [454, 979, 6], [397, 1069, 5], [429, 1100, 6], [563, 875, 5], [400, 1026, 4], [562, 1038, 4], [567, 975, 6], [402, 901, 5]]) LIGHTS.push({ x, y, r: rr });
   // 11. zones, the town marker, labels, the moongate, the boat
@@ -8817,7 +8817,11 @@ function genAbeerdoom(carve, disc) {
   for (const [n, x, y, minor] of M.labels) ANN.labels.push({ n, x, y, minor: !!minor });
   { const g = { id: 'abeerdoom', n: 'Abeerdoom', x: M.gate[0] + .5, y: M.gate[1] + .5 }; disc(g.x, g.y, 3.5, (x, y) => { S(x, y, T.RD); mark(x, y); }); ANN.gates.push(g); lm('gate', g.x, g.y);
     for (const [x, y] of [[648.5, 1004.5], [660.5, 1004.5], [654.5, 1015.2]]) lm('stone', x, y, { col: .3 }); }
-  ANN.routes.push({ id: 'royal', kind: 'boat', a: { x: 393.5, y: 1137.5, n: 'the Royal Docks' }, b: { x: 1029.5 + AO, y: 594.6, n: 'Vespar' } });
+  /* the royal packet's Vespar end: the north end of Vespar's pier, moved by the same rigid shift the stretch gave Vespar (read off the
+     'moon' route, whose Vespar end is on that pier in local (1029.5 + AO, 596.5)); this route is pushed after the stretch, so it must not
+     use the local frame (it once landed 325 tiles west of the piers) */
+  { const vm = ANN.routes.find(r => r.id === 'moon'), dx = vm.a.x - (1029.5 + AO), dy = vm.a.y - 596.5;
+    ANN.routes.push({ id: 'royal', kind: 'boat', a: { x: 393.5, y: 1137.5, n: 'the Royal Docks' }, b: { x: 1029.5 + AO + dx, y: 590.6 + dy, n: 'Vespar' } }); }
   for (const [x0, y0, x1, y1] of M.prot) for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) if (!abIn(M.grave, x, y) && x < W && y < H) PROT[y * W + x] = 1;
   // 12. people (bound to their buildings by role), the royal court and the guard
   abPeople();
@@ -8974,7 +8978,7 @@ function abAudience(n) {
   const st = P.cx.abAud || (P.cx.abAud = { n: 0 }); st.n++;
   const kills = (P.kills || 0), towns = ['mynoc', 'vespar', 'skara', 'moonglen'].filter(t => (P.cx.seen || {})[t]).length;
   const lines = st.n === 1 ? ['Welcome to Abeerdoom, traveller. We are Lord Scottish, and this city is the heart of Anniabreen.', 'Our banks on both sides of the river keep faith with every honest purse. Our docks reach Vespar. Our gates open east and west.', 'Walk our streets in peace. The guard keeps it. Beyond the walls, the realm is wild, and it is yours to make.']
-    : st.n === 2 ? ['The crown remembers those who return. Tell us, where have your travels taken you?', towns ? 'You have seen ' + towns + ' of our towns. Mynoc’s forges, Vespar’s quays… the realm is wider than our walls.' : 'Mynoc for ore, Vespar for trade, Moonglen for learning, Skara Bryn for the bow. See them, and come tell us.']
+    : st.n === 2 ? ['The crown remembers those who return. Tell us, where have your travels taken you?', towns ? 'You have seen ' + towns + ' of our towns. Mynoc’s forges, Vespar’s quays… the realm is wider than our walls.' : 'Mynoc for ore, Vespar for trade, Moonglen for learning, Brackenwold for the bow. See them, and come tell us.']
     : [pick(['The cemetery north of the city troubles us. The dead do not rest there. Put them down, and the city sleeps easier.', 'Our smiths on Guild Street work Mynoc iron. Bring them ore, and they will make you a blade fit for the guard.',
       'A crown is a promise kept every day. We keep ours. Keep yours.', kills > 50 ? 'They speak of your deeds in the Drawbridge tavern. The crown is pleased.' : 'Every great name in Anniabreen began as a stranger at our gate.'])];
   lines.forEach((t, i) => at(i * 3.2, () => say(n, t)));
@@ -8988,6 +8992,12 @@ function abTalk(n) {
   const s = AB_SAY[n.role]; if (s) { say(n, pick(typeof s === 'function' ? s() : s)); return true; }
   if (n.role === 'guard') { if (P.ghost) return resurrect(), true; say(n, pick(['Keep the peace in the king’s city.', 'The castle gate is open by day. Mind your manners in the hall.', 'Beyond the gates the road is wild. The dead walk in the cemetery past the north road.', 'Looking for a first dungeon? The Sunken Bell lies just past the West Gate, down by the shore.'])); return true; }
   return false;
+}
+/* the royal packet's mate at Vespar, on the pier at the packet's Vespar end, sails it back to the Royal Docks (abVesparTalk below).
+   populate() adds him after everyone else, so no older actor's id moves */
+function abVesparMate(npc) {
+  const rt = ANN.routes.find(r => r.id === 'royal'); if (!rt) return;
+  const e = npc('royalboat', 'Mate Corwin Tidewell, royal packet', rt.b.x + 1, rt.b.y); e.town = 'vespar';
 }
 /* the Vespar captain of the royal packet answers on the far end too */
 function abVesparTalk(n) {
@@ -9139,7 +9149,7 @@ const CEMETERIES = [
   { id: 'quay', town: 'quay', n: 'Quayside Cemetery', box: [91, 222, 110, 244], gate: ['E', 232], path: [[111, 232], [116, 232]], crypt: 'NW', tree: [107, 226] },
   { id: 'mynoc', town: 'mynoc', n: 'Mynoc Cemetery', box: [1268, 300, 1300, 328], gate: ['E', 313], path: [[1301, 313], [1326, 313]], crypt: 'NW', tree: [1296, 304] },
   { id: 'vespar', town: 'vespar', n: 'Vespar Cemetery', box: [1735, 714, 1767, 742], gate: ['E', 727], path: [[1768, 727], [1782, 727]], crypt: 'NW', tree: [1763, 738] },
-  { id: 'skara', town: 'skara', n: 'Skara Bryn Cemetery', box: [892, 746, 922, 774], gate: ['S', 906], path: [[906, 775], [906, 782]], crypt: 'NE', tree: [896, 750] },
+  { id: 'skara', town: 'skara', n: 'Brackenwold Cemetery', box: [892, 746, 922, 774], gate: ['S', 906], path: [[906, 775], [906, 782]], crypt: 'NE', tree: [896, 750] },
   { id: 'moonglen', town: 'moonglen', n: 'Moonglen Cemetery', box: [2214, 700, 2246, 728], gate: ['E', 713], path: [[2247, 713], [2267, 713]], crypt: 'NW', tree: [2242, 704] }];
 // the undead of a town cemetery: [type, day cap, night cap, pack]; the lich is separate (rare)
 const CEM_SPAWNS = [['skeleton', 2, 4, 1], ['zombie', 1, 2, 1], ['ghoul', 1, 2, 1], ['skeletal_knight', 0, 1, 1]];   // by day four easy dead; at night more, and a knight
@@ -10443,7 +10453,7 @@ function lifeField(e) {
   const want = lifeMiner(L) ? T.RK : T.TR, from = lifeMiner(L) ? (L.mineFrom || (L.mineFrom = lifeMineMouth(G))) : G.center;
   const key = L.town + ':' + L.prof, tiles = LIFE.fields[key] || (LIFE.fields[key] = (() => {   // every candidate node once: rock faces in the mine, trees beyond the houses
     const out = []; for (let y = Math.floor(from.y) - 70; y <= from.y + 70; y++) for (let x = Math.floor(from.x) - 70; x <= from.x + 70; x++) {
-      if (tAt(x, y) !== want) continue; if (L.prof === 'woodcutter' && Math.hypot(x - from.x, y - from.y) < 18) continue; if (lifeMiner(L) && lifeZone(x, y) !== 'mine') continue;   // woodcutters leave the trees in the heart of town alone (Skara Bryn stands in its woods)
+      if (tAt(x, y) !== want) continue; if (L.prof === 'woodcutter' && Math.hypot(x - from.x, y - from.y) < 18) continue; if (lifeMiner(L) && lifeZone(x, y) !== 'mine') continue;   // woodcutters leave the trees in the heart of town alone (Brackenwold stands in its woods)
       for (const [ox, oy] of [[0, 1.6], [1.6, 0], [-.6, .5], [.5, -.6], [0, -.6], [-.6, 0]]) { const sx = x + .5 + ox, sy = y + .5 + oy; if (canStand({ kind: 'npc' }, sx, sy)) { out.push({ x: sx, y: sy, nx: x, ny: y, d: Math.hypot(sx - from.x, sy - from.y) }); break; } } }
     return out.sort((a, b) => lifeMiner(L) ? b.d - a.d : a.d - b.d); })());   // miners work the deep faces first, leaving the ones by the entrance to visitors; woodcutters the nearest trees
   const taken = new Set(LIFE.npcs.filter(o => o !== e && o.life.goal && o.life.goal.nx !== undefined).map(o => o.life.goal.ny * W + o.life.goal.nx));
@@ -10478,7 +10488,7 @@ function lifePopulate(npc) {
   LIFE.npcs.length = 0; LIFE.towns = {}; LIFE.fields = {}; LIFE.stock = { vespar: { fish: 0 }, mynoc: { ore: 0, pine: 0 }, skara: { pine: 0 }, moonglen: {} };
   for (const id in LIFE_TOWNS) lifeTownGeo(id);
   const homeUse = new Map();
-  const homeFor = (town, i, live) => { const G = LIFE.towns[town]; const pool = G.homes.length ? G.homes : live ? [live] : G.hall.b ? [G.hall.b] : []; if (!pool.length) return { x: G.center.x, y: G.center.y };   // no houses (Skara Bryn, the college): they live in at their work or the hall
+  const homeFor = (town, i, live) => { const G = LIFE.towns[town]; const pool = G.homes.length ? G.homes : live ? [live] : G.hall.b ? [G.hall.b] : []; if (!pool.length) return { x: G.center.x, y: G.center.y };   // no houses (Brackenwold, the college): they live in at their work or the hall
     const b = pool[i % pool.length]; const n = homeUse.get(b) || 0; homeUse.set(b, n + 1);
     const p = { x: b.cx - 1.2 + (n % 3) * 1.2, y: b.cy - .6 + Math.floor(n / 3) * 1.1, b }; if (!canStand({ kind: 'npc' }, p.x, p.y)) { p.x = b.cx; p.y = b.cy; } return p; };
   let hi = 0;
@@ -11759,7 +11769,7 @@ const ADV_REAGENTS = Object.keys(SF.MAGERY.REAGENTS);
 const ADV_KEEP = { gold: 1, bandage: 1, draught: 1, arrow: 1, spellbook: 1, garment: 1, journal: 1 };   // never sold
 for (const r of ADV_REAGENTS) ADV_KEEP[r] = 1;
 const ADV_SPELL_COL = { 'magery.05': '#ffd27a', 'magery.18': '#ff7a30', 'magery.42': '#5fe0d0', 'magery.30': '#e0f0ff', 'magery.12': '#c8a0ff' };
-const ADV_TOWN_N = { vespar: 'Vespar', mynoc: 'Mynoc', skara: 'Skara Bryn', moonglen: 'Moonglen', camp: 'the Ashfen camp' };
+const ADV_TOWN_N = { vespar: 'Vespar', mynoc: 'Mynoc', skara: 'Brackenwold', moonglen: 'Moonglen', camp: 'the Ashfen camp' };
 /* where an adventurer calls home: one of the four towns, or (the outlaws, v0.39) the Ashfen outlaw camp, laid out like a small town */
 let ADV_CAMP = null;
 function advGeo(town) {
@@ -12103,7 +12113,7 @@ function advTravel(e, dt) {
   // hunt
   if (!A.ground) { if (A.grounds >= C.grounds) {
       /* every ground of this outing out of reach (none walked to, only failed paths): twice running, the game here lies where a
-         hunter from this town cannot walk (Skara's quarry beyond its cliffs). Before, it rested five minutes and tried again for
+         hunter from this town cannot walk (Brackenwold's quarry beyond its cliffs). Before, it rested five minutes and tried again for
          ever, standing in the market for game hours (soak: "stands in the same spot"); now it treats the town as having no game */
       if (!A.reached && !A.crim && A.grounds > 0) A.lost = (A.lost || 0) + 1; else A.lost = 0;
       if (A.lost >= 2) { A.lost = 0; A.noGameAt = GT; A.ground = null; } else { advGiveUp(e, 'no luck hunting'); return; } }
@@ -13109,7 +13119,7 @@ function recDev() { if (!REC.on) return 'recovery: off'; const S = REC.stats, se
      · Prices move within bounds around the usual price (×0.85 to ×1.5): scarce goods cost more, a glut less. What a keeper pays
        you follows the same curve, and only out of the purse: sell a shop forty hides and it runs out of gold and wants no more.
      · Restocking takes time (a quarter of the target per game hour) and, for goods made from a raw material, the town's own
-       stores: the ore Mynoc's crews dig, haul and forge (its smith works from the forge's output), the logs of Skara Bryn and
+       stores: the ore Mynoc's crews dig, haul and forge (its smith works from the forge's output), the logs of Brackenwold and
        Mynoc's woodcutters, Vespar's fish. A town whose miners are dead or idle soon runs short of metal goods.
      · The travelling merchant's cargo restocks the shops of the town he reaches; cargo lost to raiders never arrives.
      · The NPC adventurers buy their supplies from these shelves at these prices and sell their loot into them.
@@ -14748,6 +14758,7 @@ function populate() {
   lifePopulate(npc); advPopulate(npc);   // advPopulate: the NPC adventurers (v0.36, src/adventurers.js)   // Living World phase 4: homes, workplaces, routines, residents, guard patrols, the travelling merchant (src/townlife.js)
   if (!ecoRestore()) for (let i = 0; i < 12; i++) { for (const s of SPAWNS) s.next = 0; spawnTick(true); }   // a save with its creatures brings them back (phase 6); otherwise the world fills fresh
   storeyLodgers(npc);   // the King's Rest's guests, who sleep upstairs (src/storeys.js); last, so no older actor's id moves
+  abVesparMate(npc);   // the royal packet's mate at Vespar, who sails it back to the Royal Docks (src/abeerdoom.js); after the lodgers, so no older actor's id moves
 }
 const SHOPS = { provisioner: ['hatchet', 'pickaxe', 'knife', 'rod', 'tongs', 'sewkit', 'cloth', 'vial', 'bandage', 'lanternoil', 'cookedmeat', 'shirt', 'trousers', 'shoes', 'cloak', 'lute', 'lockpick', 'repairkit'], smith: ['dagger', 'kryss', 'spear', 'sword', 'battleaxe', 'glaive', 'mace', 'waraxe', 'hammer', 'ironbar', 'ringmail_tunic', 'ringmail_sleeves', 'ringmail_gloves', 'ringmail_leggings', 'chain_coif', 'chain_tunic', 'chain_leggings', 'plate_gorget', 'plate_chest', 'plate_arms', 'plate_gauntlets', 'plate_leggings', 'bascinet', 'open_helm', 'closed_helm', 'plate_helm', 'buckler', 'metal_shield', 'kite_shield'], workshop: ['shortbow', 'crossbow', 'heavycrossbow', 'arrow', 'bolt', 'pine', 'buckler', 'wooden_shield', 'strap', 'trapkit', 'repairkit'], apothecary: ['reedash', 'shelldust', 'marshroot', 'lanternoil', 'blacksalt', 'vial', 'draught', 'antidote', 'manatonic', 'stamtonic', 'cinder'], outlaw: ['bandage', 'draught', 'arrow', 'cookedmeat', 'cloth', 'vial', 'reedash', 'marshroot', 'knife', 'dagger', 'lockpick', 'venom', 'trapkit'] };
 /* Weapon System V1.1: the 33 new weapons are sold where their trade is (smith: metal, workshop: wood and ammo weapons, provisioner: kitchen blades) */
@@ -17063,7 +17074,7 @@ const PANELS = {
     for (const it of c.cont.items) h += `<div class="row">${rowIcon(it)}<span class="nm">${esc(iname(it))}</span>${btn('take', 'Take', { u: it.uid })}${it.qty > 1 ? btn('take', 'Half', { u: it.uid, half: 1 }) : ''}</div>`;
     if (c.mon && !c.skinned) h += '<p>' + btn('skin', 'Carve the remains', {}) + '</p>';
     return [cap1(c.name), h]; },
-  bank: () => { let h = `<div class="note">Bank storage is safe when you die. One account at every bank: the Quay, Mynoc, Vespar, Skara Bryn, Moonglen and the camp strongbox.</div>${btn('depgold', 'Deposit all gold', {}, 'ac')}<div class="sec">Bank (${SF.count(P.bank, 'gold')} gold)</div>`;
+  bank: () => { let h = `<div class="note">Bank storage is safe when you die. One account at every bank: the Quay, Mynoc, Vespar, Brackenwold, Moonglen and the camp strongbox.</div>${btn('depgold', 'Deposit all gold', {}, 'ac')}<div class="sec">Bank (${SF.count(P.bank, 'gold')} gold)</div>`;
     if (!P.bank.items.length) h += '<p class="note">Empty.</p>'; for (const it of P.bank.items) h += `<div class="row">${rowIcon(it)}<span class="nm">${esc(iname(it))}</span>${btn('wd', 'Withdraw', { u: it.uid })}</div>`;
     h += '<div class="sec">Pack</div>'; for (const it of P.pack.items) if (SF.ITEMS[it.id].trade) h += `<div class="row">${rowIcon(it)}<span class="nm">${esc(iname(it))}</span>${btn('dep', 'Deposit', { u: it.uid })}</div>`;
     for (const s of SF.EQ.SLOT_IDS) { const it = P.equip[s]; if (it && SF.ITEMS[it.id].trade) h += `<div class="row">${rowIcon(it)}<span class="nm">${esc(iname(it))} <span class="note">worn</span></span>${btn('depeq', 'Deposit', { s })}</div>`; }
@@ -22428,7 +22439,7 @@ if (typeof window !== 'undefined' && window.__GM) Object.assign(window.__GM, { i
   };
   return M;
 });
-const SF_RELEASE = {"build":"0.243","protocol":8,"rules":"e8d8f25bdfd586fe063d551d2e73f08623bb527453e6b5287bce7e3bec9b84ce"};
+const SF_RELEASE = {"build":"0.243","protocol":8,"rules":"c68c69827a580d51bc42a50b52e6ffb310a5321295f3837238333f0fbe8a3990"};
 /* ---------- online play (Server Foundation v1): accounts, the online roster and the alpha presence lobby ----------
    The title screen offers Play Offline (the single-player game, saved in this browser, exactly as before) and Play Online.
    Online talks to the Shardfall server on the same origin (server/; docs/server/). It never reads or writes the offline save

@@ -9,7 +9,7 @@ offline game's own wardrobe.
 
 `server/data/townsfolk.json` is exported from the build by `tools/export-world.py` (`src/online.js` `onTownsfolkSource`). It holds
 every townsperson of `LIFE.npcs` with a schedule (`src/townlife.js`, `src/mynoc-people.js`, `src/abeerdoom-life.js`): 76 people in
-Abeerdoom, Mynoc, Vespar, Skara Bryn and Moonglen. Left out, on purpose:
+Abeerdoom, Mynoc, Vespar, Brackenwold and Moonglen. Left out, on purpose:
 
 - anyone who keeps a counter online (a banker, shopkeeper, teacher or guild officer: the same rule as `economy.json`). They stay at
   their posts so the counters never close;
