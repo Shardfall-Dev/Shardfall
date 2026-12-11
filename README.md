@@ -187,6 +187,12 @@ Progress saves to the browser's local storage. If a save cannot be read, the sta
 - `tests/los-smoke/run.py` — line of sight in Chrome through real mouse, touch and key events at desktop and phone sizes: a held spell (at a creature and at the ground), a bow shot, the Attack button's aim assist and the Q target cycle are refused behind a wall and work in the open, with the wall both placed by the test and a real building wall found in the world: `python3 tests/los-smoke/run.py Shardfall_v0.120.html`
 - `tests/painted-smoke/run.py` — painted candidates in Chrome: flag off untouched, strict and bodies modes, fallbacks, equip/unequip, NPCs on the same path, save/reload, atlas preview, phone: `python3 tests/painted-smoke/run.py Shardfall_v0.113.html [chrome] [--shots DIR]`
 
+## v0.248 — Starter lessons, batch 2: magic, taming, war mode and the law
+
+Four more short Abeerdoom errands (`docs/design/ABEERDOOM_TUTORIAL_QUEUE.md` Stage 5; `docs/server/QUESTS.md`), offline and online.
+
+- **A First Spell** (Magister Vell Arrant; Magery 1.1): reagents for the first book, cast any spell. **A Gentle Hand** (Rolf Tanager): tame a hare or a rat. **Stand and Stand Down** (Sergeant Hale): enter war mode, then return to peace. **The King's Peace** (Hale): the law (blue, grey, red, murder counts, full loot, the Greenhand standing and how to renounce it), then speak to Brother Cael.
+- Four small quest events, `cast`, `tame`, `war` and `talk`, offline (`src/magic.js`, `src/game.js`) and online (`World.castOp`, `tameStep`, `setWar`, counter `open`; `STEP_RULES`). Tests: `quests.test.ts` and abeerdoom smoke 10d.
 ## v0.247 — Online: the help menu, player reports and the Game Master help queue (MP-08d)
 
 The classic help menu, online (`docs/server/HELP.md`). Nothing changes offline.
