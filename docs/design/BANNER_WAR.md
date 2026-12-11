@@ -137,6 +137,7 @@ Copied from Publish 8.
 Four towns each have one **town standard** on a stone pedestal in the town square: **Mynoc**, **Vespar**, **Brackenwold** (now Skara
 Bryn; renamed by PR #387) and **Moonglen**.
 
+- The towns keep their ids (`mynoc`, `vespar`, `skara`, `moonglen`), so a later rename of a town's shown name changes nothing here.
 - **Abeerdoom is never held.** It is the King's capital, every new character's start and full of Greenhands; it has no standard.
 - **The old starter island (Saltmarsh Quay, Ashfen)** has no standard: it is kept for the owner's future lawless haven.
 - A town's guards, shops, banker and healer serve everyone as now, whoever holds it. Holding a town changes what §8 says, nothing more.
