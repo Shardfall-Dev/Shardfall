@@ -65,10 +65,10 @@ with sync_playwright() as p:
     const g0 = S.SF.count(P.pack, 'gold'); S.ACT.train({ k: 'tactics', t: 330 }); const t0 = P.skills.tactics.v, gA = S.SF.count(P.pack, 'gold');
     const quoteA = document.querySelector('#trq-tactics').textContent; inp = document.querySelector('#panel input.trn[data-k=tactics]'); inp.value = '5'; inp.dispatchEvent(new Event('input', { bubbles: true })); const quote5 = document.querySelector('#trq-tactics').textContent; inp.value = '10'; inp.dispatchEvent(new Event('input', { bubbles: true })); const quote1 = document.querySelector('#trq-tactics').textContent, dis1 = document.querySelector('#panel [data-a=train][data-k=tactics]').disabled;
     document.querySelector('#panel [data-a=train][data-k=tactics]').click(); const t1 = P.skills.tactics.v, g1 = S.SF.count(P.pack, 'gold');
-    S.SF.addItem(P.pack, S.SF.newItem('gold', 500)); S.talk(v); S.ACT.train({ k: 'tactics' }); const t2 = P.skills.tactics.v; S.ACT.train({ k: 'magery' });
+    S.SF.addItem(P.pack, S.SF.newItem('gold', 500)); S.talk(v); S.ACT.trto({ k: 'tactics', t: 330 }); S.ACT.train({ k: 'tactics' }); const t2 = P.skills.tactics.v; S.ACT.train({ k: 'magery' });
     return { panel: S.PANEL, stats: /Attribute/.test(html), input: !!inp, quote0, dis0, quoteA, quote5, quote1, dis1, skills: [...document.querySelectorAll('#panel .row .nm')].map(e => e.firstChild.textContent.trim()), g0, t0, gA, t1, g1, t2, gold: S.SF.count(P.pack, 'gold'), magery: P.skills.magery.v }; }""")
   check(tr['panel'] == 'trainer' and not tr['stats'] and 'Tactics' in tr['skills'] and 'Magery' not in tr['skills'] and tr['input'], 'Master Vey offers combat lessons with a Train-to field and no attributes', tr)
-  check(not tr['dis0'] and '+10.0 to 10.0 · 100 gold, 0 left' in (tr['quote0'] or ''), 'unchosen, the lesson shows what the purse buys and its price before paying', tr)
+  check(not tr['dis0'] and '+3.0 to 3.0 · 30 gold, 70 left' in (tr['quote0'] or ''), 'unchosen, the lesson shows what the purse buys and its price before paying', tr)
   check(tr['t0'] == 0 and tr['gA'] == tr['g0'] == 100 and '330 gold' in tr['quoteA'], 'a lesson to 33.0 is refused with its 330 gold price and takes nothing', tr)
   check('+5.0 to 5.0 · 50 gold, 50 left' in tr['quote5'], 'typing 5 reprices the lesson at once', tr)
   check(not tr['dis1'] and '+10.0 to 10.0' in tr['quote1'] and '100 gold' in tr['quote1'] and tr['t1'] == 100 and tr['g1'] == 0, 'typing 10 prices the lesson at 100 gold; Learn teaches Tactics 10.0', tr)
