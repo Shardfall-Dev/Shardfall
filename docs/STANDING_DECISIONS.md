@@ -80,3 +80,8 @@ Asked whether to build the PvP law (murder counts, red names, guards in towns, a
 ## Housing upkeep (owner, 2026-12-11)
 Shown a plan where an unvisited house decays after 7 real days, Asmax answered, word for word: "Yeah we need housing but 7 days is not good. Need maitenance fee and longer time like to collapse".
 - Player housing is wanted. A house costs a maintenance fee, and a house whose fee is not paid takes much longer than 7 days to collapse. The fee, the countdown and its stages are set in `docs/design/HOUSING.md`.
+
+## Two factions, one red (owner, 2026-12-11)
+On the faction plan, Asmax answered, word for word: "Everything else ok factions we do two like used to minax red etc".
+- The plan's other recommended answers stand (guild wars, mounts, ships: `docs/design/UOR_AUDIT_AND_PLAN.md` §6).
+- The faction war has two sides, one of them a red, dark side, in the spirit of the old faction war, under Shardfall's own names (working names: the Crown's Oath and the Scarlet Pact), never the old faction names.
