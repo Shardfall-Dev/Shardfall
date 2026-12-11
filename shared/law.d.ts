@@ -7,6 +7,7 @@ export interface Law {
   counts(id: string, t: number): { short: number; long: number };
   notoriety(id: string, t: number): 'innocent' | 'criminal' | 'murderer';
   rights(a: string, v: string, t: number): boolean;
+  atWar: ((a: string, v: string) => boolean) | null;   // MP-08c: guild wars (set by the server realm law)
   lawfulAttack(a: string, v: string, t: number, owner?: string | null): boolean;
   aggress(a: string, v: string, t: number, o?: { owner?: string | null; victimOwner?: string | null; region?: string | null; human?: boolean }): { rec: LawRec; crime: boolean; fresh: boolean } | null;
   crime(id: string, t: number, what?: string): boolean;
