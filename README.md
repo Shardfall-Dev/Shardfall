@@ -193,7 +193,7 @@ Progress saves to the browser's local storage. If a save cannot be read, the sta
 
 Every human is drawn from the current 3D sheets (`HERO3D`) and nothing else. Deleted: the Saltmarsh Scout atlas and walk sheets embedded in `src/assets.js` (about 2 MB of the build, the hooded dark figures), the tinting code that recoloured them, `drawScout`, `drawRemote` and the old paper-doll image, the Painted Human Candidates v0.1 experiment (`src/painted*.js`, `assets/humans/`, its tests and tool) and the Stage 1 armour test renders (`assets/art/blender/armor-stage1/`). Other players online and the creator's "in the world" preview now use the 3D sheets too. While a sheet is still loading, a person shows only their shadow, never an old sprite. The clip timing table (`ANIM_CLIPS`) stays, without its images.
 
-## vNEXT — Dungeon art pass: the Sunken Bell gets its own kit
+## v0.259 — Dungeon art pass: the Sunken Bell gets its own kit
 
 The Sunken Bell, the starter dungeon, had no art of its own and borrowed pieces from other dungeons. New Blender kit `bell-v1` (17 pieces, `docs/art/ENVKIT_BELL_V1.md`): barnacle-crusted columns and pews, hanging fishing nets, kelp, rotted barrels, a rusted anchor and chain, a wreck's ribs, glowing chapel lamps and a fallen verdigris bell. Each level has its own mix and the bell chamber is dressed with the fallen bell, anchors and ribs. Dressing stays on its own seeded stream, so no layout, creature or chest moves. The other five dungeons already have kits (keep-v1, hollowdeep-v1, crypt-v1, tithe-v1). Zero Ludo credits.
 
@@ -2716,7 +2716,7 @@ The first step of the Living World roadmap (`docs/WORLD_SIMULATION_MASTER.md`, p
 
 Next: guide steps 2–4 (full smith pattern table, woodworking and carpentry, order boards).
 
-## vNEXT — Ambient sound and generated music
+## v0.259 — Ambient sound and generated music
 
 Second score: nine new original cues (lute, harp, flute, recorder and soft strings) now play by place and time of day: towns at night, meadows, moonlit wilds, roads, the harbour, inns, dungeons, Wyrmhold and Abeerdoom's court. Each cue plays through, then another from the area's list takes over, never the same one twice in a row; the five older cues stay in the mix. The cues add about 13 MB of MP3 masters (about 11 MB of AAC for the web build) and load only when an area asks for them. The synthesised moods below stay as the fallback. See `docs/Shardfall_Audio.md`.
 
