@@ -30,6 +30,7 @@ Progress saves to the browser's local storage. If a save cannot be read, the sta
 - `src/creation.js` — the character creation rules (`SF.CREATION`): the shared validator (`validate`, used by the creator, boot and a future server), appearance allowlists, the twelve starting templates, the five starting towns, the skill-driven starter kit and the save conversion of appearances. No DOM.
 - `src/equipment.js` — the equipment rules module (`SF.EQ`): 18 equipment slots, armor families and pieces, material variants (metals, hides, cloth, bone, dragon scale), body-region armor, weight units and carrying capacity, encumbrance, effective attributes, durability and repair risk, the validated item commands (`equipItem`, `unequipItem`, `moveItem`, `dropItem`, `pickupItem`, `splitStack`, `mergeStacks`, `craftItem`, `repairItem`), appearance data and the v0.24 → v0.25 save conversion. No DOM.
 - `src/magery.js` — the Magery rules module (`SF.MAGERY`): the 64 spells (data from `docs/magery/spells.json`), success, resistance, damage, statuses, save migration. No DOM.
+- `src/dyebooks.js` — dye tubs and writable books (`SF.DYE`, `SF.BOOK`): pure rules, run by the game and the server; `src/dyebooks-ui.js` draws the tub and book panels. Design: `docs/design/DYE_TUBS_AND_BOOKS.md`.
 - `src/gm.js` — Game Master (v0.44): the GM sign-in on the title screen (a PBKDF2 hash in the page, checked in the browser; a convenience lock, not security) and the GM menu (Spawn built from `MON`, the townsfolk roles and `SF.ITEMS`; Skills; Stats; Player and world). GM rights live in session storage, never in the save.
 - `src/gm-inspect.js` — the GM item inspector (GM equipment Stage 5): the Inspect tab of the GM menu. For any worn or backpack item: id and uid, material and studs, quality, durability, weight, effective armour or damage (from `SF.EQ` and `SF.rawDamage`), strength, value, owner, origin and maker, and which bag icon, paper doll tile and world sprite it resolves to (own art, a stand-in's, or missing). Buttons: Equip full suit (in the Spawn material and quality), Remove all, Wear / Take off, and Material / Quality ◀ ▶ on the chosen item. No rule changes; inspector state is GM-only and never saved. Test: `tests/gm-smoke/inspector.py`.
 - `server/src/gm/` — Game Master on the server (v0.44): `password.ts` (scrypt hash format, check), `routes.ts` (`/api/gm/*`: sign-in with the GM password over a signed-in session, who is online, a notice to everyone, remove a character). The password hash comes from the `GM_PASSWORD_HASH` secret; `npm run gm:hash` (`tools/gm_hash.ts`) makes one. Guide: `docs/server/GAME_MASTER.md`.
@@ -189,6 +190,23 @@ Progress saves to the browser's local storage. If a save cannot be read, the sta
 - `tests/los-smoke/run.py` — line of sight in Chrome through real mouse, touch and key events at desktop and phone sizes: a held spell (at a creature and at the ground), a bow shot, the Attack button's aim assist and the Q target cycle are refused behind a wall and work in the open, with the wall both placed by the test and a real building wall found in the world: `python3 tests/los-smoke/run.py Shardfall_v0.120.html`
 - `tests/painted-smoke/run.py` — painted candidates in Chrome: flag off untouched, strict and bodies modes, fallbacks, equip/unequip, NPCs on the same path, save/reload, atlas preview, phone: `python3 tests/painted-smoke/run.py Shardfall_v0.113.html [chrome] [--shots DIR]`
 
+## v0.254 — Online: guilds and guild wars (MP-08c)
+
+Guilds the old-school way, online (`docs/server/GUILDS.md`).
+
+- Found a guild at any banker: name it, give it an abbreviation of up to four letters, and pay 5,000 gold (bank first, then pack). Its Charter Stone is kept in the bank's registry until guild houses exist.
+- Members carry **[ABBR]** after their name. The guildmaster and officers invite from another player's ⋯; the guildmaster appoints officers, grants titles, hands the guild over and writes the charter. Anyone may resign; the last one out ends the guild.
+- A guildmaster may declare war on another guild or offer an alliance; the other guildmaster must accept, and either side can end it. Members of guilds at war may fight and loot each other anywhere, guarded towns too, with no crime, no murder count and no guards. Attacking anyone else is judged as always.
+- Guildmates and allies are drawn green, enemies orange; criminals and murderers keep grey and red. No guild chat.
+- Server: `guild` client message, counter op `charter`, `server/src/world/guilds.ts`, the realm's `guilds` row (the founding gold and the guild saved together), journal category `guild_found`; the law's new `atWar` hook in `shared/law.js`. Tests `tests/server/unit/guilds.test.ts`.
+## v0.254 — Dye tubs and writable books (UOR-1c, UOR-9b)
+
+Two small Renaissance-era pleasures, offline and online (`docs/design/DYE_TUBS_AND_BOOKS.md`).
+
+- **Dye tubs**: tailors sell a dye tub and pots of dye in 16 plain cloth colours. Pour a pot into the tub (4 uses, one colour at a time), then dye a shirt, trousers, robe, cloak, tabard, cap or gloves, worn or carried; the paper doll and the body show the colour. Leather, metal and issued uniforms never take dye, and the dye can be washed out for free. Online each pot is journaled as an item used up and the server decides every dye.
+- **Books**: a blank book (tailors, mage shops, apothecaries) holds 12 pages, a title and, once signed, your name. Write in it, set the title, then sign it: a signed book can never be changed. The text is an item property, saved with the book and carried with it (trade, theft, loot). Online the server cleans and cuts every text. No chat window is added.
+- Left for later: notice boards (the other half of UOR-9b).
+- Online: item ops `dyepour`, `dye`, `undye`, `bookwrite`, `booktitle`, `booksign` (`shared/protocol.js`). New files `src/dyebooks.js` (rules, also run by the server) and `src/dyebooks-ui.js` (panels). Tests: `tests/server/unit/dye-books.test.ts`, `tests/magery-smoke/dyebooks.js`.
 ## vNEXT — Player housing, step 3: doors, keys, the sign and who may come in (MP-08h-03)
 
 The house becomes yours to keep shut (`docs/design/HOUSING.md` section 5, server details `docs/server/HOUSING.md`). Online only.
@@ -199,7 +217,7 @@ The house becomes yours to keep shut (`docs/design/HOUSING.md` section 5, server
 - **Deleting:** a character who owns or co-owns a house (or its account) cannot be deleted until the house is passed on or turned back into a deed, or the co-owner leaves the list.
 - Tests: `tests/server/unit/housing.test.ts`, `tests/server/housing.test.ts` (PostgreSQL), `tests/housing-smoke/run.py`, `node tests/housing.test.js`. Security-reviewed.
 
-## vNEXT — Player housing, step 2: deeds, the survey and the first houses online (MP-08h-02)
+## v0.255 — Player housing, step 2: deeds, the survey and the first houses online (MP-08h-02)
 
 The first playable slice of player housing online (`docs/design/HOUSING.md`, server details `docs/server/HOUSING.md`). Offline play is unchanged.
 
