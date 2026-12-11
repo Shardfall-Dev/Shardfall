@@ -14552,7 +14552,7 @@ const RL = SF_ROADLIFE;
 const RLG = { on: !/[?&#]roadlife=off\b/.test(location.search + location.hash), bards: [], criers: [], enc: [], rolled: new Map(), roads: {}, jobs: [], grid: null,
   news: [], bus: null, unsub: [], thinkAt: 0, stats: { rolls: 0, encounters: 0, people: 0, beasts: 0, gone: 0, calls: 0, songs: 0, news: 0 } };
 const RL_TOWNS = ['abeerdoom', 'mynoc', 'vespar', 'skara', 'moonglen', 'quay', 'southwatch'];
-function rlTownName(id) { const s = SHRINES.find(o => o.id === id); return s ? s.n.replace(/ shrine$/, '') : id === 'quay' ? 'the Quay' : id; }
+function rlTownName(id) { if (id === 'quay') return 'the Quay'; const s = SHRINES.find(o => o.id === id); return s ? s.n.replace(/ shrine$/, '') : id; }
 const rlAbsH = () => RL.absHours(WS.clock.dayAt(GT), WS.clock.hourAt(GT));
 /* a standable spot near a point, the same every time (a spiral, no randomness, no other actor considered) */
 function rlSpotNear(x, y, rmax) {
@@ -14630,12 +14630,12 @@ function rlGrid() {
 function rlPopulate(npc) {
   RLG.bards = []; RLG.criers = []; RLG.enc = []; RLG.rolled.clear(); RLG.news = []; if (!RLG.on) return;
   for (const t of RL_TOWNS) {
-    const s = rlCrierSpot(t); if (!s) continue; const e = npc('crier', RL.CRIERS[t], s[0], s[1]); e.town = t; e.home = { x: s[0], y: s[1] }; e.rl = { crier: t, said: -1 }; RLG.criers.push(e);
+    const s = rlCrierSpot(t); if (!s) continue; const e = npc('crier', RL.CRIERS[t], s[0], s[1]); e.town = t; e.home = { x: s[0], y: s[1] }; e.rl = { crier: t, said: -1 }; npcArm(e); RLG.criers.push(e);
   }
   const { plan, jobs } = rlPlan(false); RLG.roads = plan.roads; RLG.jobs = jobs; RLG.venues = plan.venues;
   for (const b of RL.BARDS) {
     const v0 = plan.venues[b.stops[0][0]]; if (!v0 || b.stops.some(s => !plan.venues[s[0]])) continue;
-    const e = npc('bard', b.name, v0[0], v0[1]); e.town = RL.townOfVenue(b.stops[0][0]); e.home = { x: v0[0], y: v0[1] }; e.rl = { bard: b, said: -1 }; RLG.bards.push(e);
+    const e = npc('bard', b.name, v0[0], v0[1]); e.town = RL.townOfVenue(b.stops[0][0]); e.home = { x: v0[0], y: v0[1] }; e.rl = { bard: b, said: -1 }; npcArm(e); RLG.bards.push(e);
   }
   RLG.grid = rlGrid();
 }
@@ -14690,7 +14690,7 @@ function rlEncStart(r, cx, cy) {
     r.people.names.forEach((nm, i) => {
       const p = rlSpotNear(at.x + (i % 2 ? 1.2 : -1.2) * Math.ceil(i / 2), at.y + .9 * i, 3) || at;
       const e = addEnt({ kind: 'npc', role: r.people.role, name: nm + ', ' + r.people.tag, x: p.x, y: p.y, sect: 0, home: { x: p.x, y: p.y } });
-      e.rl = { enc: E, tag: r.people.tag, said: -1, i }; e.town = E.town; E.members.push(e); RLG.stats.people++;
+      e.rl = { enc: E, tag: r.people.tag, said: -1, i }; e.town = E.town; npcArm(e); E.members.push(e); RLG.stats.people++;   // npcArm: a townsperson's body, it can be hurt and dies as one (src/npcfight.js)
     });
     /* pilgrims and the pedlar head for the nearest town's shrine (pilgrims) or market; the lost traveller waits to be found */
     if (town) { const G = lifeTownGeo(town.id); E.goal = r.kind === 'pilgrims' ? { x: town.x + .5, y: town.y + 2.5 } : { x: G.market.x, y: G.market.y }; }
