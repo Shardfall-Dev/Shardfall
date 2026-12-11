@@ -57,7 +57,8 @@ for (const k of Object.keys(SF.SKILL)) { const gap = SK.roadTo100(k, taught.has(
   console.log('     slowest 30 → 100 (uses):', most.join(', ')); }
 /* the ten added skills are live */
 eq(['armslore', 'begging', 'camping', 'cartography', 'forensicevaluation', 'herding', 'inscription', 'snooping', 'spiritspeak', 'tasteidentification'].filter(k => SF.SKILL[k].state !== 'live'), [], 'the ten added skills are usable (live)');
-eq(SF.RECIPES.filter(r => r.skill === 'inscription').length, 64, 'Inscription can write every one of the 64 spells');
+eq(SF.RECIPES.filter(r => r.skill === 'inscription' && r.insc).length, 64, 'Inscription can write every one of the 64 spells');
+eq(SF.RECIPES.filter(r => r.skill === 'inscription' && !r.insc).map(r => r.id).join(), 'insc_rune_tome', 'Inscription also makes the rune tome (UOR-1b)');
 eq([SK.TMAP_MIN[1], SK.TMAP_MIN[5], SK.tmapWindow(5)], [-3, 70, [70, 130]], 'treasure map levels (RunUO minimums) keep Cartography teaching to 100');
-eq([SK.magicDmg({ magic: { k: 'dmg', l: 5 } }), SK.magicAcc({ magic: { k: 'acc', l: 3 } }), SK.magicDef({ magic: { k: 'def', l: 2 } })], [9, 15, 2], 'magic properties: vanquishing +9, accuracy +15, defense +2');
+eq([SK.magicDmg({ magic: { k: 'dmg', l: 5 } }), SK.magicAcc({ magic: { k: 'acc', l: 3 } }), SK.magicDef({ magic: { k: 'def', l: 2 } })], [9, 15, 2], 'magic properties: doomwrought +9, accuracy +15, defense +2');
 eq(SF.rawDamage({ roll: 10, bonus: 9, scale: 1 }, () => 0).value, 19, 'a magic damage level adds to the roll');

@@ -1,6 +1,6 @@
 {
  "format": 1,
- "build": "0.243",
+ "build": "0.249",
  "world": "6e7c113a",
  "W": 2620,
  "H": 1520,
@@ -1710,6 +1710,64 @@
  "quests": {
   "quests": [
    {
+    "id": "BD1",
+    "n": "Binding Wounds",
+    "npc": "healer",
+    "town": "abeerdoom",
+    "giver": "Brother Cael",
+    "skill": "healing",
+    "min": 0,
+    "after": null,
+    "grant": [
+     {
+      "id": "bandage",
+      "qty": 3
+     }
+    ],
+    "reward": {
+     "gold": 10,
+     "items": [
+      {
+       "id": "bandage",
+       "qty": 5
+      }
+     ]
+    },
+    "steps": [
+     {
+      "need": 2
+     }
+    ]
+   },
+   {
+    "id": "BK1",
+    "n": "A Safe Place for Gold",
+    "npc": "banker",
+    "town": "abeerdoom",
+    "giver": "Aldous Penwright",
+    "skill": "itemidentification",
+    "min": 0,
+    "after": null,
+    "grant": [
+     {
+      "id": "gold",
+      "qty": 20
+     }
+    ],
+    "reward": {
+     "gold": 10,
+     "items": []
+    },
+    "steps": [
+     {
+      "need": 1
+     },
+     {
+      "need": 1
+     }
+    ]
+   },
+   {
     "id": "BW1",
     "n": "A Blade for the Watch",
     "npc": "trainer",
@@ -1734,6 +1792,39 @@
      },
      {
       "need": 2
+     }
+    ]
+   },
+   {
+    "id": "CF1",
+    "n": "A Fire in the Wild",
+    "npc": "outfitter",
+    "town": "abeerdoom",
+    "giver": "Wendel Crane",
+    "skill": "camping",
+    "min": 0,
+    "after": null,
+    "grant": [
+     {
+      "id": "kindling",
+      "qty": 4
+     },
+     {
+      "id": "bedroll",
+      "qty": 1,
+      "ifNone": true
+     }
+    ],
+    "reward": {
+     "gold": 15,
+     "items": []
+    },
+    "steps": [
+     {
+      "need": 1
+     },
+     {
+      "need": 1
      }
     ]
    },
@@ -1840,6 +1931,125 @@
     ]
    },
    {
+    "id": "FP1",
+    "n": "A Fair Price",
+    "npc": "provisioner",
+    "town": "abeerdoom",
+    "giver": "Hal Brightwater",
+    "skill": "itemidentification",
+    "min": 0,
+    "after": null,
+    "grant": [
+     {
+      "id": "gold",
+      "qty": 20
+     }
+    ],
+    "reward": {
+     "gold": 10,
+     "items": []
+    },
+    "steps": [
+     {
+      "need": 1
+     },
+     {
+      "need": 1
+     }
+    ]
+   },
+   {
+    "id": "FS1",
+    "n": "A Line in the Water",
+    "npc": "fishmonger",
+    "town": "abeerdoom",
+    "giver": "Dunstan Reel",
+    "skill": "fishing",
+    "min": 0,
+    "after": null,
+    "grant": [
+     {
+      "id": "rod",
+      "qty": 1,
+      "ifNone": true
+     }
+    ],
+    "reward": {
+     "gold": 12,
+     "items": []
+    },
+    "steps": [
+     {
+      "need": 2
+     }
+    ]
+   },
+   {
+    "id": "HD1",
+    "n": "Out of Sight",
+    "npc": "rogue",
+    "town": "abeerdoom",
+    "giver": "Nell Cutter",
+    "skill": "hiding",
+    "min": 0,
+    "after": null,
+    "grant": [],
+    "reward": {
+     "gold": 10,
+     "items": []
+    },
+    "steps": [
+     {
+      "need": 1
+     }
+    ]
+   },
+   {
+    "id": "LS1",
+    "n": "A Lesson Paid For",
+    "npc": "healer",
+    "town": "abeerdoom",
+    "giver": "Sister Ilse",
+    "skill": "healing",
+    "min": 0,
+    "after": null,
+    "grant": [
+     {
+      "id": "gold",
+      "qty": 20
+     }
+    ],
+    "reward": {
+     "gold": 10,
+     "items": []
+    },
+    "steps": [
+     {
+      "need": 1
+     }
+    ]
+   },
+   {
+    "id": "LW1",
+    "n": "The King\u2019s Peace",
+    "npc": "trainer",
+    "town": "abeerdoom",
+    "giver": "Sergeant-at-arms Roderic Hale",
+    "skill": "swordsmanship",
+    "min": 0,
+    "after": null,
+    "grant": [],
+    "reward": {
+     "gold": 10,
+     "items": []
+    },
+    "steps": [
+     {
+      "need": 1
+     }
+    ]
+   },
+   {
     "id": "M1",
     "n": "A Vein by the Water",
     "npc": "assay",
@@ -1862,6 +2072,52 @@
      },
      {
       "show": true
+     }
+    ]
+   },
+   {
+    "id": "MG1",
+    "n": "A First Spell",
+    "npc": "mage",
+    "town": "abeerdoom",
+    "giver": "Magister Vell Arrant",
+    "skill": "magery",
+    "min": 1.1,
+    "after": null,
+    "grant": [
+     {
+      "id": "garlic",
+      "qty": 2,
+      "ifNone": true
+     },
+     {
+      "id": "ginseng",
+      "qty": 2,
+      "ifNone": true
+     },
+     {
+      "id": "spider_silk",
+      "qty": 2,
+      "ifNone": true
+     },
+     {
+      "id": "black_pearl",
+      "qty": 2,
+      "ifNone": true
+     },
+     {
+      "id": "nightshade",
+      "qty": 2,
+      "ifNone": true
+     }
+    ],
+    "reward": {
+     "gold": 15,
+     "items": []
+    },
+    "steps": [
+     {
+      "need": 1
      }
     ]
    },
@@ -1892,6 +2148,75 @@
        "mat": "iron",
        "n": 4
       }
+     }
+    ]
+   },
+   {
+    "id": "TJ1",
+    "n": "Timber for the Hearth",
+    "npc": "carpenter",
+    "town": "abeerdoom",
+    "giver": "Edwin Hartwood",
+    "skill": "lumberjacking",
+    "min": 0,
+    "after": null,
+    "grant": [
+     {
+      "id": "hatchet",
+      "qty": 1,
+      "ifNone": true
+     }
+    ],
+    "reward": {
+     "gold": 12,
+     "items": []
+    },
+    "steps": [
+     {
+      "need": 3
+     }
+    ]
+   },
+   {
+    "id": "TM1",
+    "n": "A Gentle Hand",
+    "npc": "stable",
+    "town": "abeerdoom",
+    "giver": "Rolf Tanager",
+    "skill": "animaltaming",
+    "min": 0,
+    "after": null,
+    "grant": [],
+    "reward": {
+     "gold": 15,
+     "items": []
+    },
+    "steps": [
+     {
+      "need": 1
+     }
+    ]
+   },
+   {
+    "id": "WM1",
+    "n": "Stand and Stand Down",
+    "npc": "trainer",
+    "town": "abeerdoom",
+    "giver": "Sergeant-at-arms Roderic Hale",
+    "skill": "swordsmanship",
+    "min": 0,
+    "after": null,
+    "grant": [],
+    "reward": {
+     "gold": 10,
+     "items": []
+    },
+    "steps": [
+     {
+      "need": 1
+     },
+     {
+      "need": 1
      }
     ]
    }

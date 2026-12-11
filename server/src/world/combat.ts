@@ -91,7 +91,7 @@ export function playerSwing(SF: any, ch: any, d: Species, ward: number, rng: () 
   const raw = SF.rawDamage({ range: w.dmg, precision: pre.precision, reliable: inn.reliable, bonus: dmgBonus(SF, A.it), quality: A.it && A.it.quality, cond: A.it && A.it.cond, maxc: A.it && A.it.maxc, tactics: A.tactics, anatomy: A.anatomy, str: A.str }, rng);
   // V1.1 damage types against the struck armour (a creature's hide counts as none, as offline) and the innate bonuses, inside SF.TYPE_MUL_CAP
   const cap = SF.TYPE_MUL_CAP, tm = w.types ? Math.min(cap[1], Math.max(cap[0], SF.typeMul(w, 'none') * SF.PROC.innateMul(w, { cls: 'none', hpFrac: o.hpFrac ?? 1, opening: !!(o.opening && o.opening()), beast: !!o.beast }))) : 1;
-  let v = raw.value * tm * pre.dmgMul, soaked = 0; const av = v;
+  let v = raw.value * tm * pre.dmgMul * SF.MAGIC_LOOT.slayMul(A.it, d.f, !!d.boss), soaked = 0; const av = v;   // UOR-7: a slayer weapon against its family (game.js applyBlow)
   if (ward > 0) { soaked = Math.min(ward, d.boss ? Math.ceil(v * BOSS_WARD_SHARE) : v); v -= soaked; }   // a boss ward takes at most half of each blow (game.js damageMon, MP-05-09)
   const arMul = SF.PROC.arMul(w, { cls: 'none', procPen: pre.arPen, dent: pc && pc.fx ? SF.PROC.armorMul(pc.fx, pc.fxNow ?? now) : 1 });   // innate armour penetration (pickaxe, hammers, crossbow)
   const m = SF.mitigate(v, { parry: 0, braced: false, shieldAR: 0, armorAR: monT2A(d).ar + (o.ar || 0), arMul, player: false, mace: !!A.w.mace }, rng);

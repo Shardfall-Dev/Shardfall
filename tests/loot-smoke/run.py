@@ -18,6 +18,8 @@ r = subprocess.run([sys.executable, os.path.join(os.path.dirname(os.path.abspath
 if r.returncode != 0: fails.append('townsfolk_steal_persist.py')
 r = subprocess.run([sys.executable, os.path.join(os.path.dirname(os.path.abspath(__file__)), 'item_integrity.py'), f, chrome], capture_output=True, text=True); print(r.stdout.strip()); print(r.stderr[-1500:]) if r.returncode != 0 else None   # Batch 02 Stage 1: dropped piles, merchant cargo, stale chest windows
 if r.returncode != 0: fails.append('item_integrity.py')
+r = subprocess.run([sys.executable, os.path.join(os.path.dirname(os.path.abspath(__file__)), 'magic_loot.py'), f, chrome], capture_output=True, text=True); print(r.stdout.strip()); print(r.stderr[-1500:]) if r.returncode != 0 else None   # UOR-7 magic loot breadth: wands, charged rings, slayers, tier drops, item cards
+if r.returncode != 0: fails.append('magic_loot.py')
 with sync_playwright() as p:
   b = p.chromium.launch(executable_path=chrome, args=['--no-sandbox'])
   pg = b.new_page(viewport={'width': 1280, 'height': 720}); errs = []

@@ -73,7 +73,7 @@ test('the lines are the game\'s own', () => {
   assert.equal(evalLine(SF, 80, 'orc', false, 32), 'Orc looks ' + SF.SK.intWord(32) + ' (INT 32, mana about 32).');
   assert.equal(tasteLine(SF, SF.newItem('travelloaf', 1)).msg, 'You detect nothing unusual.');
   assert.equal(tasteLine(SF, Object.assign(SF.newItem('travelloaf', 1), { poison: 3 })).msg, 'It is tainted with greater poison.');
-  assert.equal(magicName({ magic: { k: 'dmg', l: 2 } }), 'might');
+  assert.equal(magicName(SF, { magic: { k: 'dmg', l: 2 } }), 'keen');   // UOR-7: Shardfall's own tier names
   assert.equal(forensicBodyLine(60, { mine: false, who: 'Orc', ago: 125, killer: 'Ilse', you: 'Ilse' }), 'These are the remains of Orc, dead about 2 minutes ago. You killed it.');
   assert.equal(forensicBodyLine(30, { mine: true, who: 'Ilse', ago: null, killer: 'Bo', you: 'Ilse' }), 'These are the remains of you, dead for some time. You cannot tell who did it.');
   assert.equal(forensicLockLine(45, 60, 'Bo', 'Ilse'), 'The lock was forced 1 minute ago by Bo.');
@@ -131,8 +131,8 @@ test('Item Identification: a still wait, then the magic property named and the u
   assert.deepEqual(lores(out, a).at(-1), { k: 'lore', op: 'appraise', ph: 'begin', item: it.sid, dur: SF.APPRAISE_TIME });
   assert.equal(w.item('Ilse', { op: 'appraise', item: it.sid }), 'You are already appraising something.');
   ticks(w, SF.APPRAISE_TIME + .1);
-  const l = lores(out, a).at(-1); assert.equal(l.ok, true); assert.equal(l.magic, 'force'); assert.equal(it.unid, undefined);
-  assert.equal(l.msg, appraiseLine(SF, 100, it)); assert.match(l.msg, / — force: worth about \d+–\d+ gold/);
+  const l = lores(out, a).at(-1); assert.equal(l.ok, true); assert.equal(l.magic, 'rending');   // UOR-7: Shardfall's own names assert.equal(it.unid, undefined);
+  assert.equal(l.msg, appraiseLine(SF, 100, it)); assert.match(l.msg, / — rending: worth about \d+–\d+ gold/);
   assert.equal(w.item('Ilse', { op: 'appraise', item: it.sid }), null); a.s.x += 1.5; ticks(w, .2);
   assert.equal(lores(out, a).at(-1).msg, 'Appraising interrupted by movement.');
 });
