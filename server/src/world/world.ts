@@ -1519,6 +1519,39 @@ export class World {
     this.sink(a, 'combat', { k: 'learned', id: r.sp.id, msg: `${r.sp.n} is written into your spellbook.` });
     return null;
   }
+  /* UOR-1c, dye tubs (src/dyebooks.js SF.DYE): a pot of dye poured into a tub is used up (journaled like a potion used, no gold),
+     a use of the tub dyes one cloth piece (worn or carried: the look is resent when a worn piece changes), and washing takes the
+     dye off. The page hears combat { k: 'dye', op, msg } and the inventory. */
+  private dyeOp(a: Actor, op: string, sid?: string, into?: string): string | null {
+    const SF = this.SF, D = SF.DYE, ch = a.ch, inPack = (s?: string) => s ? ch.pack.items.find((i: any) => i.sid === s) : null;
+    const worn = (s?: string) => s ? Object.values(ch.equip).find((i: any) => i && i.sid === s) : null;
+    let msg: string, lookChanged = false;
+    if (op === 'dyepour') {
+      const pot = inPack(sid), r = D.pour(ch.pack, inPack(into), pot); if (!r.ok) return r.reason;
+      this.moved.push({ sid: pot.sid, def: r.pot, qty: 1, from: a.characterId }); msg = `You pour ${r.hue.n.toLowerCase()} into the tub (${r.uses} uses).`;
+    } else if (op === 'dye') {
+      const it: any = inPack(sid) || worn(sid), r = D.apply(ch.pack, inPack(into), it); if (!r.ok) return r.reason;
+      lookChanged = !!worn(sid); msg = `The ${SF.ITEMS[it.id].n.toLowerCase()} takes the ${r.hue.n.toLowerCase()} dye (${r.left} use${r.left === 1 ? '' : 's'} left in the tub).`;
+    } else {
+      const it: any = inPack(sid) || worn(sid), r = D.wash(ch.pack, it); if (!r.ok) return r.reason;
+      lookChanged = !!worn(sid); msg = `You wash the dye out of the ${SF.ITEMS[it.id].n.toLowerCase()}.`;
+    }
+    this.inventoryChanged(a, true, lookChanged);
+    this.sink(a, 'combat', { k: 'dye', op, msg });
+    return null;
+  }
+  /* UOR-9b, writable books (src/dyebooks.js SF.BOOK): write a page, set the title, sign. The rules clean and cut every text (control
+     and bidirectional characters out, at most 14 lines and 400 characters a page); a signed book is locked for good. The page hears
+     combat { k: 'book', op, msg } and the inventory (the text is an item property, saved with the book). */
+  private bookOp(a: Actor, op: string, sid?: string, page?: number, text?: string): string | null {
+    const SF = this.SF, B = SF.BOOK, ch = a.ch, book = sid ? ch.pack.items.find((i: any) => i.sid === sid) : null; let msg: string;
+    if (op === 'bookwrite') { const r = B.write(ch.pack, book, page, text); if (!r.ok) return r.reason; msg = r.pages > r.page ? `Page ${r.page + 1} is written.` : 'The page is taken out.'; }
+    else if (op === 'booktitle') { const r = B.setTitle(ch.pack, book, text); if (!r.ok) return r.reason; msg = r.title ? `The book is titled "${r.title}".` : 'The title is rubbed out.'; }
+    else { const r = B.sign(ch.pack, book, a.info.name); if (!r.ok) return r.reason; msg = `You sign the book "${B.title(book)}". It can never be changed now.`; }
+    this.inventoryChanged(a, true);
+    this.sink(a, 'combat', { k: 'book', op, msg });
+    return null;
+  }
   /* UOR-1b, rune tomes (magic.js ACT.mtomeadd / mtomeout / mtomecharge; rules MG.tomeAdd / tomeTake / tomeCharge): a marked rune
      into a tome (the rune is used up), an entry out as a marked rune (a new item, within the carrying limits), Recall scrolls bound
      in as charges (used up). What is used up or made is journaled like a scroll learned (no gold); the tome is saved with its runes
@@ -2826,13 +2859,13 @@ export class World {
   /* item(): one item command from a character, validated by the shared rules. Returns a refusal reason or null.
      MP-02-04: a command that changed anything is one journal row, written with the character's items: what moved, and the
      gold that went between the character and the ground (a drop, a take). */
-  item(characterId: string, cmd: { op: string; item?: string; into?: string; slot?: string; qty?: number; from?: number; on?: number; x?: number; y?: number; entry?: number }): string | null {
+  item(characterId: string, cmd: { op: string; item?: string; into?: string; slot?: string; qty?: number; from?: number; on?: number; x?: number; y?: number; entry?: number; page?: number; text?: string }): string | null {
     const a = this.actors.get(characterId); if (!this.ledger || !a || !a.ch) return this.itemOp(characterId, cmd);
     const seq = this.invSeq, g0 = goldOf(this.SF, a.ch); this.moved = [];
     const why = this.itemOp(characterId, cmd);
     /* only what crosses the character's edge (a drop, a take) is journaled: equip, split and merge move nothing economic */
     const ground = cmd.op === 'drop' || cmd.op === 'take' || cmd.op === 'takeall';
-    if ((cmd.op === 'use' || cmd.op === 'learn' || cmd.op.startsWith('tome')) && this.invSeq !== seq && this.moved.length) {   // MP-05-03: what was used up leaves the economy (no gold); MP-05-06b: a scroll learned; UOR-1b: a rune into or out of a tome, scrolls bound in as charges
+    if ((cmd.op === 'use' || cmd.op === 'learn' || cmd.op.startsWith('tome') || cmd.op === 'dyepour') && this.invSeq !== seq && this.moved.length) {   // MP-05-03: what was used up leaves the economy (no gold); MP-05-06b: a scroll learned; UOR-1b: a rune into or out of a tome, scrolls bound in as charges
       this.ledger.character(characterId, { realm: a.realmId, op: 'item.' + cmd.op, moves: {}, items: this.moved, detail: cmd.on !== undefined ? { on: cmd.on } : {} });
     } else if (ground && this.invSeq !== seq) {
       const d = goldOf(this.SF, a.ch) - g0;
@@ -2843,7 +2876,7 @@ export class World {
     this.moved = [];
     return why;
   }
-  private itemOp(characterId: string, cmd: { op: string; item?: string; into?: string; slot?: string; qty?: number; from?: number; on?: number; x?: number; y?: number; entry?: number }): string | null {
+  private itemOp(characterId: string, cmd: { op: string; item?: string; into?: string; slot?: string; qty?: number; from?: number; on?: number; x?: number; y?: number; entry?: number; page?: number; text?: string }): string | null {
     const a = this.actors.get(characterId); if (!a || !a.ch) return 'Items are not available.';
     const SF = this.SF, EQ = SF.EQ, ch = a.ch, cap1 = (r: any) => { const m = String(r && r.reason || 'not possible'); return m.charAt(0).toUpperCase() + m.slice(1) + '.'; };
     if (a.ghost) return 'Ghosts cannot handle items.';
@@ -2862,6 +2895,8 @@ export class World {
       case 'dig': return this.beginDig(a, cmd.item);       // MP-05-09f: digging at a decoded map's spot
       case 'carve': return this.beginCarve(a, cmd.from);   // MP-05-04b: carving a creature's remains
       case 'learn': return this.learnScroll(a, cmd.item);  // MP-05-06b: a spell scroll into the spellbook
+      case 'dyepour': case 'dye': case 'undye': return this.dyeOp(a, cmd.op, cmd.item, cmd.into);   // UOR-1c: dye tubs
+      case 'bookwrite': case 'booktitle': case 'booksign': return this.bookOp(a, cmd.op, cmd.item, cmd.page, cmd.text);   // UOR-9b: writable books
       case 'tomeadd': case 'tomeout': case 'tomecharge': return this.tomeOp(a, cmd.op, cmd.item, cmd.into, cmd.entry);   // UOR-1b: rune tomes
       case 'armslore': case 'taste': return this.itemLore(a, cmd.op, cmd.item);   // MP-05-08d: Arms Lore, Taste Identification
       case 'appraise': return this.appraiseStart(a, cmd.item);   // MP-05-08d: Item Identification

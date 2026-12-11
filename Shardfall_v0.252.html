@@ -3395,6 +3395,130 @@ SF.CREATION = CR;
 })(typeof globalThis !== 'undefined' ? globalThis : this);
 </script>
 <script>
+/* Shardfall dye tubs and writable books (UOR-1c, UOR-9b; docs/design/DYE_TUBS_AND_BOOKS.md). Pure, renderer-free, network-free.
+   Extends the rules module (SF) with SF.DYE and SF.BOOK. The same file is evaluated by the server (shared/game-rules-adapter.js),
+   so offline and online follow one set of rules.
+
+   DYE TUBS. A tailor sells a dye tub (SF.ITEMS.dye_tub) and pots of dye (one item id per colour, dye_pot_<hue>). Pouring a pot
+   into a tub gives it that colour and SF.DYE.POT_USES uses (up to SF.DYE.TUB_USES); a tub holds one colour at a time, so it must
+   be used up before another colour goes in. A use dyes one cloth piece (shirt, trousers, robe, cloak, tabard, cloth cap, cloth
+   gloves; never leather, metal or a protected garment) by setting the item's `dye` to the colour (the paper doll and the 3D body
+   already paint a worn piece's `dye`). Hue limits, as in the old dye tubs: only the SF.DYE.HUES palette (no black or white, nothing
+   brighter than a plain cloth dye), and a piece marked `nodye` (an issued guard uniform) is never dyed. Washing a piece takes the
+   dye off again, free. Nothing here changes a stat or a price.
+
+   BOOKS. A book (SF.ITEMS.book) holds up to SF.BOOK.PAGES pages of text, a title and, once signed, the author's name. An unsigned
+   book can be written in by whoever holds it; signing locks it for good (nobody can change the text, not even the signer). The
+   text is kept as item properties (pages: string[], title, by, signed) so it is saved with the item and travels with it (trade,
+   theft, a body's loot). Online the server cleans every line the way overhead speech is cleaned (control and bidirectional
+   characters out) and cuts it to the limits; there is no chat window, so a book is the only place players write long text. */
+(function (root) {
+const SF = root.SF; if (!SF || !SF.ITEMS) return;
+
+/* ---------------- dyes ---------------- */
+const D = { TUB_USES: 12, POT_USES: 4 };
+/* [id, name, #hex]: plain cloth dyes. Dark enough to stay clothing, light enough to read on the doll; none is pure black or white. */
+D.HUES = [
+  ['madder', 'Madder red', '#8a3530'], ['rose', 'Rose', '#a85a66'], ['rust', 'Rust orange', '#a5602f'], ['saffron', 'Saffron', '#c29a2e'],
+  ['weld', 'Weld yellow', '#b9a33a'], ['lichen', 'Lichen green', '#7d8a46'], ['fern', 'Fern green', '#4f7a43'], ['sea', 'Sea green', '#3f7468'],
+  ['teal', 'Teal', '#397b82'], ['woad', 'Woad blue', '#3f5f94'], ['indigo', 'Indigo', '#2f3f7a'], ['heather', 'Heather', '#6e5a8c'],
+  ['plum', 'Plum', '#6a3f6a'], ['walnut', 'Walnut brown', '#5e4330'], ['clay', 'Clay', '#9a6e4f'], ['ash', 'Ash grey', '#77797c'] ];
+D.HUE = {}; for (const [id, n, hex] of D.HUES) D.HUE[id] = { id, n, hex };
+D.POT = 'dye_pot_';
+D.hueOfPot = id => typeof id === 'string' && id.startsWith(D.POT) && Object.hasOwn(D.HUE, id.slice(D.POT.length)) ? D.HUE[id.slice(D.POT.length)] : null;
+for (const [id, n] of D.HUES) { SF.ITEMS[D.POT + id] = { id: D.POT + id, n: n + ' dye', kg: .3, stack: 1, cat: 'cloth', trade: true, icon: 'vial' }; SF.PRICES[D.POT + id] = 18; }
+SF.ITEMS.dye_tub = { id: 'dye_tub', n: 'Dye tub', kg: 3, cat: 'tool', trade: true, icon: 'vial' };
+SF.PRICES.dye_tub = 120;
+D.CLOTH_SLOTS = ['shirt', 'trousers', 'robe', 'cloak', 'tunic', 'head', 'hands'];
+/* the colour a tub holds (a palette entry) and its uses, read defensively (a saved row may be anything) */
+D.tubHue = t => t && t.id === 'dye_tub' && typeof t.col === 'string' && Object.hasOwn(D.HUE, t.col) ? D.HUE[t.col] : null;
+D.tubUses = t => D.tubHue(t) && Number.isSafeInteger(t.uses) && t.uses > 0 ? Math.min(t.uses, D.TUB_USES) : 0;
+/* may this piece be dyed? (cloth family, in a clothing slot, not issued) */
+D.canDye = it => { const d = it && SF.ITEMS[it.id]; return !!(d && d.fam === 'cloth' && d.fixedMat === 'cloth' && D.CLOTH_SLOTS.includes(d.slot) && !it.nodye && it.id !== 'garment'); };
+D.dyeOf = it => it && typeof it.dye === 'string' && /^#[0-9a-f]{6}$/i.test(it.dye) ? it.dye.toLowerCase() : null;
+D.hueNameOf = it => { const h = D.dyeOf(it); const f = h && D.HUES.find(x => x[2] === h); return f ? f[1] : h ? 'dyed' : null; };
+/* pour one pot from the pack into a tub in the pack */
+D.pour = (pack, tub, pot) => {
+  if (!tub || tub.id !== 'dye_tub' || !pack.items.includes(tub)) return { ok: false, reason: 'Your dye tub is not in your pack.' };
+  const h = pot && pack.items.includes(pot) ? D.hueOfPot(pot.id) : null; if (!h) return { ok: false, reason: 'That is not a pot of dye in your pack.' };
+  const cur = D.tubHue(tub), left = D.tubUses(tub);
+  if (cur && left && cur.id !== h.id) return { ok: false, reason: 'The tub still holds ' + cur.n.toLowerCase() + ' (' + left + ' use' + (left === 1 ? '' : 's') + '). Use it up first.' };
+  if (cur && left >= D.TUB_USES) return { ok: false, reason: 'The tub is full.' };
+  const n = Math.min(D.POT_USES, D.TUB_USES - (cur && left ? left : 0)); tub.col = h.id; tub.uses = (cur && left ? left : 0) + n;
+  SF.removeQty(pack, pot.id, 1); pack.ver++; return { ok: true, hue: h, uses: tub.uses, pot: pot.id };
+};
+/* dye one piece with the tub's colour (the piece is in the pack or worn: the caller found it; pack is for the version bump) */
+D.apply = (pack, tub, it) => {
+  if (!tub || tub.id !== 'dye_tub' || !pack.items.includes(tub)) return { ok: false, reason: 'Your dye tub is not in your pack.' };
+  const h = D.tubHue(tub); if (!h || !D.tubUses(tub)) return { ok: false, reason: 'The tub is empty. Pour a pot of dye into it.' };
+  if (!it) return { ok: false, reason: 'That piece is gone.' };
+  if (!D.canDye(it)) return { ok: false, reason: it && it.nodye ? 'That piece is issued cloth and takes no dye.' : 'Only cloth takes dye (shirts, trousers, robes, cloaks, tabards, caps and gloves).' };
+  if (D.dyeOf(it) === h.hex) return { ok: false, reason: 'It is that colour already.' };
+  it.dye = h.hex; tub.uses = D.tubUses(tub) - 1; if (tub.uses <= 0) { delete tub.uses; delete tub.col; } pack.ver++; return { ok: true, hue: h, left: tub.uses || 0 };
+};
+/* take the dye off a piece (free) */
+D.wash = (pack, it) => {
+  if (!it || !D.canDye(it)) return { ok: false, reason: 'That piece takes no dye.' };
+  if (!D.dyeOf(it)) return { ok: false, reason: 'It is not dyed.' };
+  delete it.dye; pack.ver++; return { ok: true };
+};
+SF.DYE = D;
+
+/* ---------------- books ---------------- */
+const B = { PAGES: 12, PAGE_CHARS: 400, PAGE_LINES: 14, TITLE: 40, AUTHOR: 30 };
+SF.ITEMS.book = { id: 'book', n: 'Book', kg: .5, cat: 'magic', trade: true, icon: 'journal' };   // icon: the strapped book tile (no new art)
+SF.PRICES.book = 35;
+// eslint-disable-next-line no-control-regex
+const BAD = /[\u0000-\u0009\u000b-\u001f\u007f-\u009f​-‏‪-‮⁠-⁩﻿]/g;
+/* the one text cleaner: control and bidirectional characters out, no more than PAGE_LINES lines, no more than PAGE_CHARS characters,
+   lines trimmed, blank lines in a row folded into one; a title is one line (max chars) */
+B.clean = (s, max, lines) => {
+  if (typeof s !== 'string') return '';
+  let t = s.replace(/\r\n?/g, '\n').replace(BAD, ' ').split('\n').map(l => l.replace(/[ \t]+/g, ' ').trim());
+  if (lines === 1) t = [t.join(' ').replace(/\s+/g, ' ').trim()];
+  const out = []; for (const l of t) { if (!l && (!out.length || !out[out.length - 1])) continue; out.push(l); }
+  let r = out.slice(0, lines || B.PAGE_LINES).join('\n').trim(); const cps = Array.from(r); if (cps.length > max) r = cps.slice(0, max).join('').trimEnd(); return r;
+};
+B.pages = b => Array.isArray(b && b.pages) ? b.pages.slice(0, B.PAGES).map(p => B.clean(typeof p === 'string' ? p : '', B.PAGE_CHARS)) : [];
+B.title = b => B.clean(typeof (b && b.title) === 'string' ? b.title : '', B.TITLE, 1);
+B.signed = b => !!(b && b.signed === true && typeof b.by === 'string' && b.by);
+B.author = b => B.signed(b) ? B.clean(b.by, B.AUTHOR, 1) : '';
+const mine = (pack, b) => !!(b && b.id === 'book' && pack.items.includes(b));
+/* write text onto page i (0 to the number of pages: the next page is a new one); empty text on the last page takes it away */
+B.write = (pack, b, i, text) => {
+  if (!mine(pack, b)) return { ok: false, reason: 'Your book is not in your pack.' };
+  if (B.signed(b)) return { ok: false, reason: 'A signed book cannot be changed.' };
+  const P = B.pages(b); if (!Number.isSafeInteger(i) || i < 0 || i > P.length || i >= B.PAGES) return { ok: false, reason: i >= B.PAGES ? 'A book holds ' + B.PAGES + ' pages.' : 'There is no such page.' };
+  const t = B.clean(text, B.PAGE_CHARS);
+  if (!t) { if (i === P.length - 1) P.pop(); else if (i < P.length) P[i] = ''; else return { ok: false, reason: 'Write something first.' }; }
+  else P[i] = t; while (P.length && !P[P.length - 1]) P.pop();
+  b.pages = P; pack.ver++; return { ok: true, pages: P.length, page: i };
+};
+B.setTitle = (pack, b, text) => {
+  if (!mine(pack, b)) return { ok: false, reason: 'Your book is not in your pack.' };
+  if (B.signed(b)) return { ok: false, reason: 'A signed book cannot be changed.' };
+  const t = B.clean(text, B.TITLE, 1); if (t) b.title = t; else delete b.title; pack.ver++; return { ok: true, title: t };
+};
+/* sign (with the signer's own name): needs a page of text; the book is locked from now on */
+B.sign = (pack, b, name) => {
+  if (!mine(pack, b)) return { ok: false, reason: 'Your book is not in your pack.' };
+  if (B.signed(b)) return { ok: false, reason: 'It is signed already.' };
+  if (!B.pages(b).some(Boolean)) return { ok: false, reason: 'There is nothing written in it to sign.' };
+  const by = B.clean(String(name || ''), B.AUTHOR, 1); if (!by) return { ok: false, reason: 'A book is signed with a name.' };
+  b.pages = B.pages(b); if (!B.title(b)) b.title = 'Untitled'; b.by = by; b.signed = true; pack.ver++; return { ok: true, by };
+};
+SF.BOOK = B;
+
+/* ---------------- names ---------------- */
+const baseName = SF.itemName;
+SF.itemName = it => {
+  if (it.id === 'dye_tub') { const h = D.tubHue(it), u = D.tubUses(it); return h && u ? 'Dye tub (' + h.n.toLowerCase() + ', ' + u + ' use' + (u === 1 ? '' : 's') + ')' : 'Dye tub (empty)'; }
+  if (it.id === 'book') { const t = B.title(it), n = B.pages(it).length; return B.signed(it) ? '"' + t + '" by ' + B.author(it) : t ? 'Book · ' + t : n ? 'Book (' + n + ' page' + (n === 1 ? '' : 's') + ')' : 'Blank book'; }
+  return baseName(it);
+};
+})(typeof globalThis !== 'undefined' ? globalThis : this);
+</script>
+<script>
 /* Shardfall NPC wardrobe & faction appearance v1.0 (SF.WARDROBE) — docs/handoffs/npc-costume-design-v1.md, docs/wardrobe/STATUS.md.
    Pure data + a deterministic resolver. No DOM, no Math.random, no gameplay state: it never creates, moves or changes an item,
    a stat, a loot table, an AI rule or a save field other than the player's own appearance identity (look.body/skin/hair/…).
@@ -7014,7 +7138,7 @@ function mageryBoot(saved) {
   if (!SHOPS.apothecary.includes('black_pearl')) { SHOPS.apothecary.push(...Object.keys(MG.REAGENTS), 'spellbook', 'rune', 'rune_tome', ...MG.SPELLS.filter(s => s.circle <= 3).map(s => s.scroll)); SHOPS.outlaw.push('nightshade', 'black_pearl', ...MG.SPELLS.filter(s => s.circle === 4 || s.circle === 5).map(s => s.scroll)); }
   const L = (k, o) => { if (MON[k] && !MON[k].loot.__mg) Object.assign(MON[k].loot, o, { __mg: 0 }); };
   L('spider', { spider_silk: [1, 3] }); L('wisp', { sulfurous_ash: [1, 3] }); L('smuggler', { black_pearl: [0, 2], nightshade: [0, 2] }); L('boar', { mandrake_root: [0, 1] }); L('captain', { black_pearl: [2, 4], blood_moss: [1, 3] }); L('bellkeeper', { [MG.SPELLS[50].scroll]: [1, 1] });
-  mageryUi();
+  mageryUi(); dyeBooksUi();   // UOR-1c / UOR-9b: the dye tub and book panels (src/dyebooks-ui.js)
 }
 /* the spellbook panels, their actions and the Cancel button (offline at boot; online from owEnter, MP-05-06) */
 function mageryUi() {
@@ -7051,6 +7175,55 @@ function applyLegacy(sp, t) {
   const m = t; if (m === P || m.kind !== 'mon') return; if (!m.target) { m.target = P; m.state = 'chase'; }
   if (sp.unweave) { if (m.ward > 0) { m.ward = 0; floater(m.x, m.y, 'unwoven', '#c8a0ff'); spellSnd(sp, m); } else log('There is no ward on that creature to unweave.'); return; }
   if (sp.hex) { m.hexUntil = GT + sp.hex; floater(m.x, m.y, 'hexed', '#c97bff'); spellSnd(sp, m); return; }
+}
+/* Shardfall dye tub and book panels (UOR-1c, UOR-9b; docs/design/DYE_TUBS_AND_BOOKS.md). The rules are src/dyebooks.js (SF.DYE, SF.BOOK).
+   Offline these actions change the character; online src/online.js intercepts the same buttons (owDyeBookAct) and sends item ops
+   instead, so the server decides. Both panels are ordinary side panels (the HUD stays, WASD still walks while no field is focused). */
+let DY_TUB = null;                                   // the open tub's uid
+const BK = { uid: null, page: 0, drafts: {} };       // the open book: its uid, the page shown, unsaved text per page
+const dyeSwatch = hex => `<i class="dyesw" style="display:inline-block;width:.9em;height:.9em;border:1px solid #0006;border-radius:2px;vertical-align:-.1em;background:${esc(hex)}"></i>`;
+/* every cloth piece that could take dye: the pack, then what is worn */
+function dyePieces() { return [...P.pack.items.map(it => ({ it, worn: false })), ...Object.values(P.equip || {}).filter(Boolean).map(it => ({ it, worn: true }))].filter(x => SF.DYE.canDye(x.it)); }
+function dyePanel() {
+  const t = P.pack.items.find(i => i.uid === DY_TUB && i.id === 'dye_tub'); if (!t) return null; const D = SF.DYE, h = D.tubHue(t), n = D.tubUses(t), u = t.uid;
+  let s = `<p class="note">${h && n ? dyeSwatch(h.hex) + ' ' + esc(h.n) + ' · ' + n + ' of ' + D.TUB_USES + ' uses left. Each use dyes one piece of cloth.' : 'The tub is empty. Pour a pot of dye into it.'} Only cloth takes dye; leather and metal never do.</p>`;
+  const pots = P.pack.items.filter(i => D.hueOfPot(i.id));
+  if (pots.length) s += '<p class="note">Pour in a pot (4 uses; one colour at a time):</p>' + pots.map(p => `<div class="row"><span class="nm">${dyeSwatch(D.hueOfPot(p.id).hex)} ${esc(SF.itemName(p))} × ${p.qty}</span>${btn('dpour', 'Pour', { u, p: p.uid }, 'ac')}</div>`).join('');
+  else s += '<p class="note">You carry no dye. The tailors sell it.</p>';
+  const L = dyePieces(); s += '<p class="note">Your cloth:</p>' + (L.length ? L.map(({ it, worn }) => { const own = D.dyeOf(it); return `<div class="row"><span class="nm">${own ? dyeSwatch(own) + ' ' : ''}${esc(SF.itemName(it))}${worn ? ' <span class="note">(worn)</span>' : ''}</span>${h && n ? btn('ddye', 'Dye', { u, t: it.uid }, 'ac') : ''}${own ? btn('dwash', 'Wash out', { t: it.uid }) : ''}</div>`; }).join('') : '<p class="note">You carry no cloth to dye.</p>');
+  return ['Dye tub', s];
+}
+/* a book: read it, or (unsigned) write in it */
+function bookPanel() {
+  const b = P.pack.items.find(i => i.uid === BK.uid && i.id === 'book'); if (!b) return null; const B = SF.BOOK, pages = B.pages(b), signed = B.signed(b), u = b.uid;
+  const total = Math.max(1, signed ? pages.length : Math.min(B.PAGES, pages.length + 1)); BK.page = Math.max(0, Math.min(BK.page, total - 1));
+  const text = Object.hasOwn(BK.drafts, BK.page) ? BK.drafts[BK.page] : (pages[BK.page] || '');
+  let s = signed ? `<p><b>${esc(B.title(b))}</b><br><span class="note">by ${esc(B.author(b))} · signed, it can never be changed</span></p>`
+    : `<div class="row"><span class="nm">Title <input id="booktitle" type="text" maxlength="${B.TITLE}" value="${esc(B.title(b))}" style="width:14em" aria-label="Book title" autocomplete="off"></span>${btn('btitle', 'Set title', { u })}</div>`;
+  s += `<p class="note">Page ${BK.page + 1} of ${total}</p>`;
+  s += signed ? `<div style="white-space:pre-wrap;min-height:6em">${esc(text) || '<span class="note">(blank)</span>'}</div>`
+    : `<textarea id="bookpage" rows="9" maxlength="${B.PAGE_CHARS}" style="width:100%;box-sizing:border-box" aria-label="Page text" autocomplete="off" placeholder="Write here. A page holds ${B.PAGE_CHARS} characters and ${B.PAGE_LINES} lines.">${esc(text)}</textarea>`;
+  s += `<div>${btn('bgo', '‹ Previous', { u, d: -1 })}${btn('bgo', 'Next ›', { u, d: 1 })}`;
+  if (!signed) s += btn('bsave', 'Save page', { u }, 'ac') + btn('bsign', 'Sign book…', { u });
+  return ['Book', s + '</div>' + (signed ? '' : '<p class="note">Signing puts your name on the book and locks it for good. An empty last page is taken out when saved.</p>')];
+}
+function dyebooksItemActions(it) { return it.id === 'dye_tub' ? btn('dtub', 'Open', { u: it.uid }) : it.id === 'book' ? btn('bopen', SF.BOOK.signed(it) ? 'Read' : 'Open', { u: it.uid }) : ''; }
+function bookStash() { const el = document.getElementById('bookpage'); if (el) BK.drafts[BK.page] = el.value; }
+function dyeBooksUi() {
+  if (SHOPS.tailor && !SHOPS.tailor.includes('dye_tub')) SHOPS.tailor.push('dye_tub', ...SF.DYE.HUES.map(h => SF.DYE.POT + h[0]), 'book');
+  for (const k of ['mage', 'apothecary']) if (SHOPS[k] && !SHOPS[k].includes('book')) SHOPS[k].push('book');
+  Object.assign(PANELS, { dyetub: dyePanel, book: bookPanel });
+  Object.assign(ACT, {
+    dtub: d => { DY_TUB = +d.u; openPanel('dyetub'); },
+    dpour: d => { const r = SF.DYE.pour(P.pack, P.pack.items.find(i => i.uid === +d.u), P.pack.items.find(i => i.uid === +d.p)); log(r.ok ? `You pour ${r.hue.n.toLowerCase()} into the tub (${r.uses} uses).` : r.reason, r.ok ? '#ffe08a' : '#ffb070'); if (r.ok) { snd('ui.page'); save(); } renderPanel(); },
+    ddye: d => { const it = dyePieces().map(x => x.it).find(i => i.uid === +d.t), r = SF.DYE.apply(P.pack, P.pack.items.find(i => i.uid === +d.u), it); log(r.ok ? `The ${SF.ITEMS[it.id].n.toLowerCase()} takes the ${r.hue.n.toLowerCase()} dye (${r.left} use${r.left === 1 ? '' : 's'} left).` : r.reason, r.ok ? '#ffe08a' : '#ffb070'); if (r.ok) { snd('ui.page'); save(); } renderPanel(); },
+    dwash: d => { const it = dyePieces().map(x => x.it).find(i => i.uid === +d.t), r = SF.DYE.wash(P.pack, it); log(r.ok ? `You wash the dye out of the ${SF.ITEMS[it.id].n.toLowerCase()}.` : r.reason, r.ok ? '#ffe08a' : '#ffb070'); if (r.ok) { save(); } renderPanel(); },
+    bopen: d => { BK.uid = +d.u; BK.page = 0; BK.drafts = {}; openPanel('book'); },
+    bgo: d => { bookStash(); BK.page = Math.max(0, BK.page + +d.d); renderPanel(); },
+    bsave: () => { const b = P.pack.items.find(i => i.uid === BK.uid), el = document.getElementById('bookpage'), r = SF.BOOK.write(P.pack, b, BK.page, el ? el.value : ''); log(r.ok ? 'The page is written.' : r.reason, r.ok ? '#ffe08a' : '#ffb070'); if (r.ok) { delete BK.drafts[BK.page]; snd('ui.page'); save(); } renderPanel(); },
+    btitle: () => { const b = P.pack.items.find(i => i.uid === BK.uid), el = document.getElementById('booktitle'), r = SF.BOOK.setTitle(P.pack, b, el ? el.value : ''); log(r.ok ? 'The title is set.' : r.reason, r.ok ? '#ffe08a' : '#ffb070'); if (r.ok) save(); renderPanel(); },
+    bsign: () => { const b = P.pack.items.find(i => i.uid === BK.uid); bookStash(); if (BK.drafts[BK.page] !== undefined) { const w = SF.BOOK.write(P.pack, b, BK.page, BK.drafts[BK.page]); if (!w.ok) { log(w.reason, '#ffb070'); return renderPanel(); } delete BK.drafts[BK.page]; }
+      const r = SF.BOOK.sign(P.pack, b, P.name); log(r.ok ? `You sign the book "${SF.BOOK.title(b)}". It can never be changed now.` : r.reason, r.ok ? '#ffe08a' : '#ffb070'); if (r.ok) { snd('ui.page'); save(); } renderPanel(); } });
 }
 /* ================= MYNOC v2: the first art-directed town (the Minoc of Shardfall) =================
    Mynoc keeps its name, zone id ('mynoc'), shrine, mine, roads, NPC names and saves. v0.55 rebuilds it as a lived-in
@@ -17304,7 +17477,7 @@ function bagActions(it) {
   if (d.use || SF.CONSUMABLES[it.id]) a += btn('assign', 'Slot', { k: 'item', id: it.id });
   if (d.use === 'bandage') a += btn('assign', 'Slot other', { k: 'act', id: 'bandother' });
   if (SF.WEARABLE(it.id) && (it.cond !== undefined && it.cond < (it.maxc || 100))) a += btn('repair', 'Repair', { u: it.uid });
-  a += magicItemActions(it);
+  a += magicItemActions(it) + dyebooksItemActions(it);   // UOR-1c / UOR-9b
   a += btn('appraise', 'Identify', { u: it.uid });
   if (it.id === 'lockbox') a += it.locked ? (SF_LOCKS.keyIn(P.pack.items, it) ? btn('skitem', 'Unlock', { k: 'unlock', u: it.uid }) : '') + btn('skitem', 'Pick lock', { k: 'picklock', u: it.uid }) : btn('skitem', 'Lock', { k: 'lockup', u: it.uid });   // a key that fits opens it (shared/locks.js)
   if (it.id === 'trapbox') a += it.armed ? btn('skitem', 'Remove trap', { k: 'untrap', u: it.uid }) : btn('skitem', 'Arm', { k: 'arm', u: it.uid });
@@ -22504,7 +22677,8 @@ if (typeof window !== 'undefined' && window.__GM) Object.assign(window.__GM, { i
   P.QUEST_ACTS = ['accept', 'claim', 'more'];   // MP-05-10: counter { op: 'quest', at, quest, act } at the quest's giver
   P.GATHER_OPS = ['start', 'survey', 'stop', 'camp'];   // camp (MP-05-05b): game.js campUse (make camp, light kindling or cut it), no tile
   P.CRAFT_OPS = ['make', 'repair', 'stop'];
-  P.ITEM_OPS = ['equip', 'unequip', 'drop', 'take', 'takeall', 'split', 'merge', 'mergeall', 'open', 'use', 'poison', 'decode', 'dig', 'learn', 'carve', 'armslore', 'taste', 'appraise', 'tomeadd', 'tomeout', 'tomecharge'];   // tome* (UOR-1b): a marked rune into a rune tome (item: the rune, into: the tome), entry out as a rune (item: the tome, entry), Recall scrolls bound in as charges (item: the tome)   // armslore / taste / appraise (MP-05-08d): Arms Lore, Taste Identification, Item Identification on an item (docs/server/LORE.md)   // carve (MP-05-04b): item { op: 'carve', from } carves a creature's remains (docs/server/CAMPING.md)   // decode / dig (MP-05-09f): a treasure map read with Cartography, and digging at its spot (item optional: the first decoded map in reach)   // poison (MP-05-02c): item { op: 'poison', item, into? } applies a poison potion to the weapon in hand (no into) or to food (into)
+  P.BOOK_PAGES = 12; P.BOOK_TEXT_MAX = 2000;   // UOR-9b: SF.BOOK.PAGES, and the longest text one write may send (the server cuts it to SF.BOOK.PAGE_CHARS)
+  P.ITEM_OPS = ['equip', 'unequip', 'drop', 'take', 'takeall', 'split', 'merge', 'mergeall', 'open', 'use', 'poison', 'decode', 'dig', 'learn', 'carve', 'armslore', 'taste', 'appraise', 'tomeadd', 'tomeout', 'tomecharge', 'dyepour', 'dye', 'undye', 'bookwrite', 'booktitle', 'booksign'];   // dyepour / dye / undye / bookwrite / booktitle / booksign (UOR-1c, UOR-9b): a pot of dye into a dye tub (item: the pot, into: the tub), a cloth piece dyed from the tub (item: the piece, into: the tub), the dye washed off (item), text on a book's page (item: the book, page, text), its title (item, text), and its signature (item; locks it)   // tome*   // tome* (UOR-1b): a marked rune into a rune tome (item: the rune, into: the tome), entry out as a rune (item: the tome, entry), Recall scrolls bound in as charges (item: the tome)   // armslore / taste / appraise (MP-05-08d): Arms Lore, Taste Identification, Item Identification on an item (docs/server/LORE.md)   // carve (MP-05-04b): item { op: 'carve', from } carves a creature's remains (docs/server/CAMPING.md)   // decode / dig (MP-05-09f): a treasure map read with Cartography, and digging at its spot (item optional: the first decoded map in reach)   // poison (MP-05-02c): item { op: 'poison', item, into? } applies a poison potion to the weapon in hand (no into) or to food (into)
   P.SERVER = ['welcome', 'snapshot', 'presence.join', 'presence.leave', 'pong', 'error', 'kicked', 'state', 'actor.enter', 'actor.leave', 'combat', 'gain', 'inv', 'remains', 'counter', 'notice', 'say', 'door', 'gather', 'craft', 'chest', 'tiles', 'fixture', 'folk', 'trade'];   // folk: MP-04-02, what a townsperson is doing now   // notice: a Game Master message to everyone online (v0.44)
   P.RESERVED = ['teleport', 'position', 'attack', 'use', 'equip', 'unequip', 'pickup', 'drop', 'gold', 'skill', 'stat', 'inventory', 'damage', 'loot'];
 
@@ -22524,9 +22698,15 @@ if (typeof window !== 'undefined' && window.__GM) Object.assign(window.__GM, { i
     resync: p => !onlyKeys(p, []) ? 'unexpected field' : null,
     target: p => !onlyKeys(p, ['nid']) || !has(p, 'nid') ? 'nid required' : p.nid === null || (Number.isSafeInteger(p.nid) && p.nid > 0) ? null : 'nid must be a positive whole number or null',
     item: p => {
-      if (!onlyKeys(p, ['op', 'item', 'into', 'slot', 'qty', 'from', 'on', 'x', 'y', 'entry']) || !P.ITEM_OPS.includes(p.op)) return 'op must be one of ' + P.ITEM_OPS.join(', ');
+      if (!onlyKeys(p, ['op', 'item', 'into', 'slot', 'qty', 'from', 'on', 'x', 'y', 'entry', 'page', 'text']) || !P.ITEM_OPS.includes(p.op)) return 'op must be one of ' + P.ITEM_OPS.join(', ');
       if (has(p, 'entry') !== (p.op === 'tomeout')) return p.op === 'tomeout' ? 'tomeout needs entry' : 'entry is for tomeout';
       if (has(p, 'entry') && !(Number.isSafeInteger(p.entry) && p.entry >= 0 && p.entry < 64)) return 'entry must be a tome entry index';
+      /* UOR-1c / UOR-9b: dye tubs and books (docs/design/DYE_TUBS_AND_BOOKS.md); the page hears combat { k: 'dye' | 'book', op, msg } and the inventory */
+      if (has(p, 'page') !== (p.op === 'bookwrite') || has(p, 'text') !== (p.op === 'bookwrite' || p.op === 'booktitle')) return 'page is for bookwrite, text for bookwrite and booktitle';
+      if (has(p, 'page') && !(Number.isSafeInteger(p.page) && p.page >= 0 && p.page < P.BOOK_PAGES)) return 'page must be a page number';
+      if (has(p, 'text') && !(typeof p.text === 'string' && p.text.length <= P.BOOK_TEXT_MAX)) return 'text must be at most ' + P.BOOK_TEXT_MAX + ' characters';
+      if (p.op === 'dyepour' || p.op === 'dye') return !has(p, 'item') || !has(p, 'into') ? p.op + ' needs item and into' : ['slot', 'qty', 'from', 'on', 'x', 'y', 'entry'].some(k => has(p, k)) ? p.op + ' takes item and into only' : !P.isUuid(p.item) || !P.isUuid(p.into) ? 'item and into must be item ids' : null;
+      if (p.op === 'undye' || p.op === 'bookwrite' || p.op === 'booktitle' || p.op === 'booksign') return !has(p, 'item') ? p.op + ' needs item' : ['into', 'slot', 'qty', 'from', 'on', 'x', 'y', 'entry'].some(k => has(p, k)) ? p.op + ' takes item' + (p.op === 'bookwrite' ? ', page and text' : p.op === 'booktitle' ? ' and text' : '') + ' only' : !P.isUuid(p.item) ? 'item must be an item id' : null;
       if (p.op === 'tomeadd') return !has(p, 'item') || !has(p, 'into') ? 'tomeadd needs item and into' : ['slot', 'qty', 'from', 'on', 'x', 'y'].some(k => has(p, k)) ? 'tomeadd takes item and into only' : null;   // UOR-1b
       if (p.op === 'tomeout' || p.op === 'tomecharge') return !has(p, 'item') ? p.op + ' needs item' : ['into', 'slot', 'qty', 'from', 'on', 'x', 'y'].some(k => has(p, k)) ? p.op + ' takes item' + (p.op === 'tomeout' ? ' and entry' : '') + ' only' : null;
       for (const k of ['item', 'into']) if (has(p, k) && !P.isUuid(p[k])) return k + ' must be an item id';
@@ -22991,7 +23171,7 @@ if (typeof window !== 'undefined' && window.__GM) Object.assign(window.__GM, { i
   };
   return M;
 });
-const SF_RELEASE = {"build":"0.252","protocol":8,"rules":"abe8e7158fa161d3b4dfbe31f5f8b96abf8b2b1f2284f7f54e2218177190a3f8"};
+const SF_RELEASE = {"build":"0.252","protocol":8,"rules":"a2e0717afc9ab699d6ea06c21893bb692ecde224281126709a10d10b546d7aea"};
 /* ---------- online play (Server Foundation v1): accounts, the online roster and the alpha presence lobby ----------
    The title screen offers Play Offline (the single-player game, saved in this browser, exactly as before) and Play Online.
    Online talks to the Shardfall server on the same origin (server/; docs/server/). It never reads or writes the offline save
@@ -23991,6 +24171,7 @@ function owEnter(L, w) {
   if (ONW.craft) log('Smelting, crafting and repairs are the server\'s too: stand at a forge, anvil, workbench, still or cooking fire and press Interact (E).', '#b6a68a');
   if (ONW.gather) log('Mining, lumberjacking, foraging and fishing are kept by the server: select a rock face, tree, reeds or water beside you and press Gather (E). Every miner in the realm works the same veins.', '#b6a68a');
   if (ONW.economy) log('Bankers, shopkeepers and teachers keep their posts: tap one beside you to bank, buy, sell or take a lesson. The server keeps every coin.', '#b6a68a');
+  if (ONW.items) dyeBooksUi();   // UOR-1c / UOR-9b: the dye tub and book panels
   if (ONW.magic) mageryUi();   // the spellbook panel and the Cancel button (src/magic.js); casting goes to the server (owCast)
   if (ONW.magic) log('Magic is live on the server: Spells on the online bar opens your book. The direct hits, Mindburst and the mends work online; the other spells come later.', '#b6a68a');
   if (P.ghost) log('You are a ghost. Walk to a shrine to be restored, or use Return to shrine.', '#ffe08a');
@@ -24291,6 +24472,7 @@ function owCombat(p) {
   if (p.k === 'help') return owHelpNews(p);   // MP-08d: your help page and the journey to town
   if (p.k === 'ignore') { ONW.ignores = owIgnoreList(p.list); if (p.msg) log(p.msg, '#9fd0ff'); if (PANEL === 'menu') renderPanel(true); return; }   // MP-08a
   if (p.k === 'meditate' || p.k === 'learned') return owMedNews(p);   // MP-05-06b: your trance, a scroll learned
+  if (p.k === 'dye' || p.k === 'book') { log(String(p.msg || ''), '#ffe08a'); try { snd('ui.page'); if (PANEL) renderPanel(); } catch (e) { } return; }   // UOR-1c / UOR-9b: a dye tub or a book changed
   if (p.k === 'tome') { log(String(p.msg || ''), '#ffe08a'); try { snd('ui.page'); if (PANEL) renderPanel(); } catch (e) { } return; }   // UOR-1b: a rune tome changed
   if (p.k === 'venom' && t) { t.poison = { tier: p.tier }; floater(t.x, t.y, 'poisoned', '#5bd65b'); return; }
   /* MP-05-03: bandages, potions, food and poison */
@@ -24447,6 +24629,18 @@ function owRuneAct(a, d) {
   }
   if (!it.mark) return log('That rune is blank. Mark it first.', '#ffb070');
   owSend('cast', { op: 'release', rune: it.sid });
+}
+/* UOR-1c / UOR-9b, dye tubs and books (src/dyebooks-ui.js): the same buttons, sent to the server as item ops; it cleans the text, decides
+   every dye and signature and answers with the inventory and combat { k: 'dye' | 'book', op, msg } */
+const OW_DYEBOOK_ACTS = new Set(['dpour', 'ddye', 'dwash', 'bsave', 'btitle', 'bsign']);
+function owDyeBookAct(a, d) {
+  const val = id => { const el = document.getElementById(id); return el ? String(el.value).slice(0, 2000) : ''; };
+  if (a === 'dpour' || a === 'ddye') { const tub = owSidOf(d.u), it = owSidOf(a === 'dpour' ? d.p : d.t); if (!tub || !it) return log('That is not in your pack.', '#ffb070'); return void owItemCmd(a === 'dpour' ? 'dyepour' : 'dye', { item: it, into: tub }); }
+  if (a === 'dwash') { const it = owSidOf(d.t); return void (it && owItemCmd('undye', { item: it })); }
+  const b = P.pack.items.find(i => i.uid === BK.uid && i.id === 'book'), sid = b && b.sid; if (!sid) return log('Your book is not in your pack.', '#ffb070');
+  if (a === 'btitle') return void owItemCmd('booktitle', { item: sid, text: val('booktitle') });
+  if (a === 'bsave' || (a === 'bsign' && document.getElementById('bookpage') && val('bookpage') !== (SF.BOOK.pages(b)[BK.page] || ''))) { owItemCmd('bookwrite', { item: sid, page: BK.page, text: val('bookpage') }); delete BK.drafts[BK.page]; }
+  if (a === 'bsign') owItemCmd('booksign', { item: sid });
 }
 /* UOR-1b, rune tomes: putting runes in, taking one out and binding Recall scrolls are item commands; a charge is a Recall
    preparation the server spends from the tome (cast { op: 'prep', spell, tome, entry }) */
@@ -25613,6 +25807,7 @@ document.addEventListener('click', e => {
   if (fb && ONW.items && OW_UI.has(fb.dataset.a)) return;   // drawing only: the game's own handler runs
   if (fb && ONW.magic && fb.dataset.a === 'mgate') { e.preventDefault(); e.stopImmediatePropagation(); try { owStepGate(); } catch (x) { console.error(x); } return; }   // MP-05-06b: Rune Gate's 'Step through'
   if (fb && ONW.items && fb.dataset.a === 'mtome') return;   // UOR-1b: opening a rune tome draws (the game's own handler)
+  if (fb && ONW.items && OW_DYEBOOK_ACTS.has(fb.dataset.a)) { e.preventDefault(); e.stopImmediatePropagation(); try { owDyeBookAct(fb.dataset.a, fb.dataset); } catch (x) { console.error(x); } return; }   // UOR-1c / UOR-9b
   if (fb && ONW.items && OW_TOME_ACTS.has(fb.dataset.a)) { e.preventDefault(); e.stopImmediatePropagation(); try { owTomeAct(fb.dataset.a, fb.dataset); } catch (x) { console.error(x); } return; }   // UOR-1b
   if (fb && ONW.magic && (fb.dataset.a === 'mrune' || fb.dataset.a === 'mmarkok')) { e.preventDefault(); e.stopImmediatePropagation(); try { owRuneAct(fb.dataset.a, fb.dataset); } catch (x) { console.error(x); } return; }   // MP-05-06b: a rune for Mark Rune / Rune Recall
   if (fb && ONW.magic && fb.dataset.a === 'mform') { e.preventDefault(); e.stopImmediatePropagation(); if (P.held && OW_FORM(fb.dataset.f)) owSend('cast', { op: 'release', nid: ONW.nid, form: fb.dataset.f }); closePanel(); return; }   // MP-05-06b: Borrowed Form's shape
