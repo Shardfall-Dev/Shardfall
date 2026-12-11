@@ -245,7 +245,11 @@
    'stable') carries stable { max, fee, rows: [{ id, type, name, days, due }], pets: [{ p, type, name, far, loaded }] }; counter
    { op: 'stable', at, pet } leaves that pet (its nid) there for the fee, counter { op: 'claim', at, row } takes a stabled pet back
    at any stable for what it owes. The answer is the counter view again with say (the stablemaster's line); refusals as any counter's.
-   The character's pets rows (welcome character.pets) hold the stabled ones too, with st (when they went in, real ms). */
+   The character's pets rows (welcome character.pets) hold the stabled ones too, with st (when they went in, real ms).
+   Since build vNEXT (UOR-5b, pack animals; no version change): the stable view also carries sells [{ t, name, price, wt }]; counter
+   { op: 'beast', at, itemDef } buys that pack animal; pet { op: 'pack', nid } answers combat { k: 'pet', ph: 'pack', t, type, items,
+   kg, cap }, and pet { op: 'load' | 'unload', nid, item, qty? } moves a stack into or out of it (answered the same way). A pack
+   animal's pet row carries pack (its items). */
 (function (root, factory) {
   const P = factory();
   if (typeof module !== 'undefined' && module.exports) module.exports = P; else root.SF_PROTOCOL = P;
@@ -266,7 +270,7 @@
   P.CLIENT = ['hello', 'ping', 'resync', 'move', 'target', 'war', 'resurrect', 'item', 'counter', 'say', 'door', 'gather', 'cast', 'craft', 'chest', 'lever', 'hotbar', 'fixture', 'gate', 'pet', 'hide', 'ignore', 'trade', 'law', 'thief', 'bard', 'lore'];
   P.TRADE_OPS = ['open', 'add', 'remove', 'gold', 'accept', 'unaccept', 'cancel'];   // MP-06-02: secure two-party trade (docs/server/TRADE.md)
   P.BARD_OPS = ['play', 'peace', 'entice', 'provoke'];   // MP-05-08c: Musicianship, Peacemaking (an area), Enticement { nid }, Provocation { nid, nid2 }
-  P.PET_OPS = ['tame', 'stop', 'follow', 'stay', 'attack', 'release', 'feed', 'vet', 'lore', 'herd'];   // MP-05-07: taming and pet commands; MP-05-07b: feed, vet, lore, herd
+  P.PET_OPS = ['tame', 'stop', 'follow', 'stay', 'attack', 'release', 'feed', 'vet', 'lore', 'herd', 'pack', 'load', 'unload'];   // UOR-5b: pack { nid } shows a pack animal's pack, load / unload { nid, item, qty? } move a stack into or out of it   // MP-05-07: taming and pet commands; MP-05-07b: feed, vet, lore, herd
   P.LORE_OPS = ['anatomy', 'evalint', 'forensic', 'spirit', 'beg'];   // MP-05-08d: the knowledge skills on a body (nid), Spirit Speak, Begging from a townsperson (nid)
   P.HIDE_OPS = ['hide', 'stealth', 'stop'];   // MP-05-08a: Hiding (0.7 s standing still), Stealth (quiet steps while hidden), stop a hiding attempt
   P.THIEF_OPS = ['snoop', 'steal', 'stop'];   // MP-05-08b: look into someone's pack, steal from it (an item seen, or one at random), stop a steal under way
@@ -275,7 +279,7 @@
   P.IGNORE_MAX = 100;                 // MP-08a: names on one character's ignore list
   P.HOTBAR_SLOTS = 12;   // MP-05-03b: the page keeps 9 (three pages of three); a little room
   P.CAST_OPS = ['prep', 'release', 'cancel', 'meditate'];   // MP-05-06: prepare a spell, release the held one at a target (nid: yourself, a character or a creature; MP-05-06b: rune, or x and y, for the travel spells), let it go
-  P.COUNTER_OPS = ['open', 'buy', 'sell', 'deposit', 'depositgold', 'depositworn', 'withdraw', 'train', 'quest', 'note', 'cash', 'stable', 'claim'];   // stable / claim (UOR-5a): leave a pet (pet: its nid) with a stablemaster, take one back (row: its id)   // note / cash (UOR-1a): write a bank note for qty gold out of the bank; cash the note item (backpack or bank) into the bank
+  P.COUNTER_OPS = ['open', 'buy', 'sell', 'deposit', 'depositgold', 'depositworn', 'withdraw', 'train', 'quest', 'note', 'cash', 'stable', 'claim', 'beast'];   // beast (UOR-5b): buy a pack animal (itemDef: its kind) from a stablemaster   // stable / claim (UOR-5a): leave a pet (pet: its nid) with a stablemaster, take one back (row: its id)   // note / cash (UOR-1a): write a bank note for qty gold out of the bank; cash the note item (backpack or bank) into the bank
   P.QUEST_ACTS = ['accept', 'claim', 'more'];   // MP-05-10: counter { op: 'quest', at, quest, act } at the quest's giver
   P.GATHER_OPS = ['start', 'survey', 'stop', 'camp'];   // camp (MP-05-05b): game.js campUse (make camp, light kindling or cut it), no tile
   P.CRAFT_OPS = ['make', 'repair', 'stop'];
@@ -336,7 +340,7 @@
       if (p.op === 'quest' ? !(typeof p.quest === 'string' && /^[A-Z][A-Z0-9]{1,7}$/.test(p.quest) && P.QUEST_ACTS.includes(p.act)) : has(p, 'quest') || has(p, 'act')) return p.op === 'quest' ? 'quest needs quest (an id) and act (' + P.QUEST_ACTS.join(', ') + ')' : 'quest and act are for quest';
       if (has(p, 'pet') && !(p.op === 'stable' && Number.isSafeInteger(p.pet) && p.pet > 0)) return 'pet must be a creature id, for stable';
       if (has(p, 'row') && !(p.op === 'claim' && typeof p.row === 'string' && /^[A-Za-z0-9:_.-]{1,64}$/.test(p.row))) return 'row must be a stabled pet id, for claim';
-      const need = { open: [], buy: ['itemDef'], sell: ['item'], deposit: ['item'], depositgold: [], depositworn: ['slot'], withdraw: ['item'], train: ['skill'], quest: ['quest', 'act'], note: ['qty'], cash: ['item'], stable: ['pet'], claim: ['row'] }[p.op];
+      const need = { open: [], buy: ['itemDef'], sell: ['item'], deposit: ['item'], depositgold: [], depositworn: ['slot'], withdraw: ['item'], train: ['skill'], quest: ['quest', 'act'], note: ['qty'], cash: ['item'], stable: ['pet'], claim: ['row'], beast: ['itemDef'] }[p.op];
       for (const k of need) if (!has(p, k)) return p.op + ' needs ' + k;
       return null;
     },
@@ -365,9 +369,12 @@
       return null;
     },
     pet: p => {   // MP-05-07: tame { nid } (a creature), stop, follow / stay { nid? } (one pet or all), attack { nid?, at } (the creature), release { nid }
-      if (!onlyKeys(p, ['op', 'nid', 'at', 'x', 'y']) || !P.PET_OPS.includes(p.op)) return 'op must be one of ' + P.PET_OPS.join(', ');
+      if (!onlyKeys(p, ['op', 'nid', 'at', 'x', 'y', 'item', 'qty']) || !P.PET_OPS.includes(p.op)) return 'op must be one of ' + P.PET_OPS.join(', ');
+      const mv = p.op === 'load' || p.op === 'unload';   // UOR-5b
+      if (mv ? !(has(p, 'item') && P.isUuid(p.item)) : has(p, 'item')) return mv ? p.op + ' needs item (an item id)' : 'item is for load and unload';
+      if (has(p, 'qty') && !(mv && Number.isSafeInteger(p.qty) && p.qty >= 1 && p.qty <= 1e9)) return 'qty must be a whole number from 1, for load and unload';
       for (const k of ['nid', 'at']) if (has(p, k) && !(Number.isSafeInteger(p[k]) && p[k] > 0)) return k + ' must be a positive whole number';
-      if (['tame', 'release', 'feed', 'vet', 'lore', 'herd'].includes(p.op) && !has(p, 'nid')) return p.op + ' needs nid';
+      if (['tame', 'release', 'feed', 'vet', 'lore', 'herd', 'pack', 'load', 'unload'].includes(p.op) && !has(p, 'nid')) return p.op + ' needs nid';
       for (const k of ['x', 'y']) if (has(p, k) && !(typeof p[k] === 'number' && Number.isFinite(p[k]) && p[k] >= 0 && p[k] <= 100000)) return k + ' must be a map coordinate';   // MP-05-07b: herd { nid, x, y }
       if (p.op === 'herd' ? !(has(p, 'x') && has(p, 'y')) : has(p, 'x') || has(p, 'y')) return p.op === 'herd' ? 'herd needs x and y' : 'x and y are for herd';
       if (p.op === 'attack' ? !has(p, 'at') : has(p, 'at')) return p.op === 'attack' ? 'attack needs at' : 'at is for attack';

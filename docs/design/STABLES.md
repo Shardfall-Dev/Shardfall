@@ -36,6 +36,25 @@ them while an item write is pending), so a pet never leaves or comes back withou
 
 ## Pack animals (UOR-5b)
 
-Built in the next PR (stacked on this one): a pack horse and a pack mule bought from any stablemaster, tame from the start, that
-follow and carry a pack you open beside them; when one dies its pack falls as remains anyone may loot (full loot). Reuses the horse's
-art; no Ludo.
+Walking storage, as the era's pack horse and pack llama, under our own names: a **pack horse** and a **pack mule**, sold tame by every
+stablemaster (their panel lists them under the stable). Reuses the horse's art (bestiary v1.3.0, drawn through `BALIAS`; the mule
+smaller and dun where the sheet has a colour mask); no Ludo, no new renders. Mounts and riding are a later stage.
+
+| Rule | Value | Note |
+|---|---|---|
+| Price | pack horse 630 gold, pack mule 490, from the backpack | close to the era's vendor prices |
+| Carries | pack horse 1,600 wt, pack mule 1,200 wt; at most 60 stacks | `SK.PACK_BEASTS`, `SK.packKg`, `SK.PACK_STACKS` |
+| Follower place | one, like any pet; tame from the start (loyalty full), eats greens | `SK.packBuyRefusal`; `TAME_MIN` 11.1 so the rows load like any pet's |
+| Load / unload | tap it, **Pack**: its pack opens; Load from your backpack, Take back, within 2.5 m | `SK.PACK_REACH` |
+| Never carries | gold or bank notes (online, coin is counted only where characters keep it), starter things, the journal | `SK.packLoadRefusal` (our choice) |
+| Dies, goes wild, dismissed | its pack falls where it stood as a pile anyone may take (full loot), 10 minutes | the era |
+| Stable | only empty ("You need to unload your pet.") | the era |
+| Saved | with the pet: offline `pets[].pack`, online the pet row's `pack` in `game.characters.pets` | no migration |
+
+Offline: `src/packbeasts.js` (species from the horse after the bestiary loads, the stablemaster's sale, the pack window, `packDrop`).
+Online: counter `beast { itemDef }` at a stablemaster buys one (journaled `stable`, a sink); `pet { op: 'pack' | 'load' | 'unload', nid,
+item?, qty? }` shows and moves the pack (`World.packOp`: `SF.transfer` with the animal's weight cap). The pack lives on the pet
+(`PetState.pack`) and is saved in its row, which the gateway writes in the same transaction as the character's items, so a load or an
+unload is one write and nothing can be in both places. A pack that falls is journaled from the owner to the ground (`packdrop`) and
+written with the owner's items (rule 7). A saved pack is cleaned on load (`pets.ts cleanPack`: known, whole items only, no coin, at
+most 60 stacks). Tests: `tests/server/unit/stables.test.ts`, the pack part of `tests/pet-smoke/run.py`.

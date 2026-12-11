@@ -50,7 +50,7 @@ function stableBlock(n) {
   for (const p of live) h += `<div class="row"><span class="nm">${esc(cap1(p.name))}${p.far ? ' <span class="note">too far</span>' : p.loaded ? ' <span class="note">unload it first</span>' : ''}</span>${btn('stablein', 'Stable · ' + S.fee + ' g', { p: p.p }, p.far || p.loaded || rows.length >= max ? '' : 'ac')}</div>`;
   if (!live.length) h += '<p class="note">You have no tamed pets with you.</p>';
   for (const r of rows) h += `<div class="row"><span class="nm">${esc(cap1(r.name))} <span class="note">${r.days} day${r.days === 1 ? '' : 's'}${r.due ? ' · owes ' + r.due + ' g' : ''}</span></span>${btn('stableout', r.due ? 'Claim · ' + r.due + ' g' : 'Claim', { id: r.id }, 'ac')}</div>`;
-  return h;
+  return h + (typeof packBuyBlock === 'function' ? packBuyBlock(n) : '');   // UOR-5b: the animals for sale
 }
 function stableHere() {
   const n = P.talkTo; if (!n || P.ghost || !isStablemaster(n) || !npcAvail(n) || dist(n, P) > 4) { log('You are no longer at the stable.', '#ffb070'); return null; }

@@ -112,3 +112,63 @@ test('a keeper who is not a stablemaster keeps no stable; the rows survive a log
 test('five pets and the most a stable keeps fit the pets column (characters_pets_array: at most 20 rows)', () => {
   assert.ok(SF.SK.PET_LIMIT + S.cap <= 20); assert.ok(SF.SK.stableMax(120, 120, 120) <= S.cap);
 });
+
+/* UOR-5b: pack animals (src/skills.js SK.PACK_BEASTS, src/packbeasts.js, World.packOp / packDrop) */
+test('protocol: beast names a kind to buy; pack / load / unload name a pack animal and an item, nothing else', () => {
+  const ok = (type: string, p: any) => P.parseClient(JSON.stringify({ v: P.PROTOCOL_VERSION, type, p }));
+  const sid = '00000000-0000-4000-8000-000000000001';
+  assert.ok(ok('counter', { op: 'beast', at: 3, itemDef: 'pack_mule' }).ok); assert.equal(ok('counter', { op: 'beast', at: 3 }).ok, false);
+  assert.ok(ok('pet', { op: 'pack', nid: 4 }).ok); assert.ok(ok('pet', { op: 'load', nid: 4, item: sid }).ok); assert.ok(ok('pet', { op: 'unload', nid: 4, item: sid, qty: 3 }).ok);
+  for (const p of [{ op: 'pack' }, { op: 'load', nid: 4 }, { op: 'load', nid: 4, item: 'x' }, { op: 'pack', nid: 4, item: sid }, { op: 'follow', qty: 2 }, { op: 'unload', nid: 4, item: sid, qty: 0 }])
+    assert.equal(ok('pet', p).ok, false, JSON.stringify(p));
+});
+
+test('a pack animal is bought at a stablemaster, carries a pack you load and unload in reach, rides in the pet rows, and drops it when it dies', () => {
+  const { w, out, L } = world();
+  assert.ok(DATA.species.pack_horse && DATA.species.pack_mule, 'the species are exported');
+  const { a, k } = beside(w, 'Dorna', /Rolf/, []); const ch = a.ch; setGold(ch.pack, 600);
+  assert.equal(w.counter('Dorna', { op: 'open', at: k.nid }), null);
+  assert.deepEqual(last(out, a, 'counter').stable.sells.map((s: any) => s.t).sort(), ['pack_horse', 'pack_mule']);
+  assert.match(String(w.counter('Dorna', { op: 'beast', at: k.nid, itemDef: 'pack_horse' })), /afford/); assert.equal(SF.count(ch.pack, 'gold'), 600);
+  assert.match(String(w.counter('Dorna', { op: 'beast', at: k.nid, itemDef: 'boar' })), /no such animal/);
+  assert.equal(w.counter('Dorna', { op: 'beast', at: k.nid, itemDef: 'pack_mule' }), null);
+  assert.equal(SF.count(ch.pack, 'gold'), 600 - SF.SK.PACK_BEASTS.pack_mule.price);
+  const j = L.takeCharacter('Dorna').find(e => e.op === 'counter.beast')!; assert.ok(j, 'journaled'); assert.equal(j.category, 'stable'); assert.equal(j.gold, -SF.SK.PACK_BEASTS.pack_mule.price);
+  const mule = live(w, a)[0]; assert.equal(mule.type, 'pack_mule'); assert.deepEqual(mule.pet!.pack, []);
+  // load: coin refused, a stack goes in, a split part gets its own id; out of reach refused
+  const ingot = SF.newItem('ironbar', 10); SF.addItem(ch.pack, ingot); w.inventoryChanged(a, true);
+  const gold = ch.pack.items.find((i: any) => i.id === 'gold');
+  assert.match(String(w.pet('Dorna', { op: 'load', nid: mule.nid, item: gold.sid })), /gold/);
+  mule.s.x = a.s.x + .8; mule.s.y = a.s.y;
+  assert.equal(w.pet('Dorna', { op: 'load', nid: mule.nid, item: ingot.sid, qty: 4 }), null);
+  assert.equal(SF.count({ items: mule.pet!.pack }, 'ironbar'), 4); assert.equal(SF.count(ch.pack, 'ironbar'), 6);
+  const inPack: any = (mule.pet!.pack as any[])[0]; assert.ok(inPack.sid && inPack.sid !== ingot.sid, 'the part has its own id');
+  const v = last(out, a, 'combat'); assert.equal(v.ph, 'pack'); assert.equal(v.items.length, 1);
+  // too heavy for it
+  const big = SF.newItem('ironbar', 5000); SF.addItem(ch.pack, big, { slots: Infinity, kg: Infinity }); w.inventoryChanged(a, true);
+  const bigIt = ch.pack.items.find((i: any) => i.id === 'ironbar' && i.qty > 1000) || ch.pack.items.find((i: any) => i.id === 'ironbar');
+  assert.match(String(w.pet('Dorna', { op: 'load', nid: mule.nid, item: bigIt.sid })), /for it to carry/);
+  ch.pack.items = ch.pack.items.filter((i: any) => i !== bigIt); w.inventoryChanged(a, true);
+  // a loaded one is not stabled
+  assert.match(String(w.counter('Dorna', { op: 'stable', at: k.nid, pet: mule.nid })), /unload/);
+  // the pack rides in the pet rows and comes back with the owner
+  const rows = JSON.parse(JSON.stringify(w.savedPets(a))); assert.equal(rows[0].pack.length, 1);
+  assert.equal(cleanRows(SF, DATA.species, rows)[0].pack!.length, 1);
+  mule.s.x = a.s.x + 5; assert.match(String(w.pet('Dorna', { op: 'unload', nid: mule.nid, item: inPack.sid })), /Move within/);
+  mule.s.x = a.s.x + .8; assert.equal(w.pet('Dorna', { op: 'unload', nid: mule.nid, item: inPack.sid, qty: 1 }), null);
+  assert.equal(SF.count({ items: mule.pet!.pack }, 'ironbar'), 3);
+  // it dies: its pack lies where it fell, journaled from the owner to the ground
+  const piles0 = [...w.remains.values()].length;
+  (w as any).petHurt(mule, 9999, null);
+  assert.equal(live(w, a).length, 0); assert.equal(a.pets!.length, 0);
+  const pile = [...w.remains.values()].find(r => /pack/.test(r.name))!; assert.ok(pile, 'a pile named for its pack'); assert.equal([...w.remains.values()].length, piles0 + 1);
+  assert.equal(SF.count(pile.cont, 'ironbar'), 3);
+  const d = L.takeCharacter('Dorna').find(e => e.op === 'packdrop')!; assert.ok(d, 'the drop is journaled');
+});
+
+test('a saved pack is cleaned on load: unknown items, coin and too many stacks are dropped', () => {
+  const junk = [{ id: 'nothing', qty: 1 }, { id: 'gold', qty: 50 }, { id: 'bank_note', qty: 1, value: 500 }, { id: 'ironbar', qty: -3 }].concat(Array.from({ length: 80 }, () => ({ id: 'ironbar', qty: 1 })) as any);
+  const rows = cleanRows(SF, DATA.species, [{ id: 'mon:pack_horse:1', type: 'pack_horse', hp: 10, order: 'follow', x: 1, y: 1, loyal: 10, pack: junk }]);
+  assert.equal(rows[0].pack!.length, SF.SK.PACK_STACKS); assert.ok(rows[0].pack!.every(i => i.id === 'ironbar' && i.qty === 1));
+  assert.equal(cleanRows(SF, DATA.species, [{ id: 'mon:boar:1', type: 'boar', hp: 9, order: 'follow', x: 1, y: 1, loyal: 10, pack: [{ id: 'ironbar', qty: 1 }] }])[0].pack, undefined, 'only a pack animal has a pack');
+});

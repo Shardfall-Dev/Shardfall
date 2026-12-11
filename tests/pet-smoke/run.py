@@ -3,6 +3,8 @@
 # Stables (UOR-5a, src/stables.js, SK.STABLE in src/skills.js): every starting town has a stablemaster; a pet goes in for the fee
 # (bank first, then backpack), the slot limit follows Taming + Lore + Veterinary, any stablemaster gives it back, a pet kept past its
 # paid week owes its days, it comes out fed and following, and the stabled pets are saved with the character.
+# Pack animals (UOR-5b, src/packbeasts.js): a stablemaster sells a pack horse and a pack mule; the pack loads and unloads within
+# reach and by weight, it is saved with the pet, a loaded one is not stabled, and when one dies its pack falls as a pile for anyone.
 # usage: python3 tests/pet-smoke/run.py Shardfall_vX.Y.html [/path/to/chrome]
 import sys, os
 from playwright.sync_api import sync_playwright
@@ -58,6 +60,29 @@ STABLE = """() => { const S = __SF, P = S.P, out = {}, SK = S.SF.SK, D = S.stabl
   P.pack.items = P.pack.items.filter(i => i.id !== 'gold'); P.stabled[0].since = Date.now() - 30 * SK.STABLE.DAY; ACT.stableout({ id: P.stabled[0].id });
   out.oweRefused = P.stabled.length === 1;
   return out; }"""
+PACK = """() => { const S = __SF, P = S.P, out = {}, SK = S.SF.SK, D = S.stableDev, { addEnt, aidOf, ACT, MON } = D;
+  out.species = !!MON.pack_horse && !!MON.pack_mule && MON.pack_horse.pack.wt === 1600 && SK.TAME_MIN.pack_mule === 11.1;
+  const rolf = S.ents.find(e => e.kind === 'npc' && /Rolf/.test(e.name));
+  for (const e of S.ents.slice()) if (e.kind === 'pet') S.rmEnt(e);
+  P.x = rolf.x + 1; P.y = rolf.y + .5; P.talkTo = rolf; P.stabled = [];
+  P.pack.items = P.pack.items.filter(i => i.id !== 'gold'); S.SF.addItem(P.pack, S.SF.newItem('gold', 700));
+  D.openPanel('trainer'); out.forSale = !!document.querySelector('[data-a="packbuy"][data-t="pack_mule"]');
+  ACT.packbuy({ t: 'pack_horse' }); const h = S.ents.find(e => e.kind === 'pet' && !e.gone && e.type === 'pack_horse');
+  out.bought = !!h && !!h.cont && S.SF.count(P.pack, 'gold') === 70 && h.order === 'follow';
+  ACT.packbuy({ t: 'pack_mule' }); out.tooPoor = S.ents.filter(e => e.kind === 'pet' && !e.gone).length === 1 && S.SF.count(P.pack, 'gold') === 70;
+  const bar = S.SF.newItem('ironbar', 20); S.SF.addItem(P.pack, bar); P.sel = h; h.x = P.x + .8; h.y = P.y;
+  ACT.beastopen(); out.panel = /pack/.test(document.getElementById('panel').innerText) && !!document.querySelector('[data-a="beastput"]');
+  ACT.beastput({ u: bar.uid }); out.loaded = S.SF.count(h.cont, 'ironbar') === 20 && !S.SF.count(P.pack, 'ironbar');
+  const anvil = S.SF.newItem('ironbar', 99999); S.SF.addItem(P.pack, anvil); ACT.beastput({ u: anvil.uid }); out.tooHeavy = S.SF.count(h.cont, 'ironbar') === 20;
+  P.pack.items = P.pack.items.filter(i => i !== anvil);
+  const sv = S.saveData().pets.find(p => p.type === 'pack_horse'); out.saved = !!sv && sv.pack.length === 1 && sv.pack[0].qty === 20;
+  S.SF.addItem(P.bank, S.SF.newItem('gold', 100)); ACT.stablein({ p: aidOf(h) }); out.loadedNotStabled = !h.gone && P.stabled.length === 0;
+  h.x = P.x + 9; ACT.beasttake({ u: h.cont.items[0].uid }); out.reach = S.SF.count(h.cont, 'ironbar') === 20; h.x = P.x + .8;
+  ACT.beasttake({ u: h.cont.items[0].uid }); out.unloaded = S.SF.count(P.pack, 'ironbar') === 20 && !h.cont.items.length;
+  ACT.beastput({ u: P.pack.items.find(i => i.id === 'ironbar').uid });
+  killMon(h, null); const pile = S.ents.find(e => e.kind === 'corpse' && e.pile && !e.gone && /pack/.test(e.name));
+  out.dropped = !!pile && S.SF.count(pile.cont, 'ironbar') === 20 && Math.hypot(pile.x - h.x, pile.y - h.y) < .01;
+  return out; }"""
 errs = []; fails = 0
 with sync_playwright() as p:
   b = p.chromium.launch(executable_path=chrome, args=['--no-sandbox']); pg = b.new_page(viewport={'width': 1280, 'height': 720})
@@ -70,6 +95,9 @@ with sync_playwright() as p:
   out = pg.evaluate(STABLE)
   for k in ['fiveStables', 'standing', 'max2', 'rule', 'panel', 'inA', 'inB', 'fullRefused', 'farRefused', 'saved', 'claimed', 'oweRefused']:
     ok = out.get(k) is True; fails += not ok; print(('ok   ' if ok else 'FAIL ') + 'stables: ' + k)
+  out = pg.evaluate(PACK)
+  for k in ['species', 'forSale', 'bought', 'tooPoor', 'panel', 'loaded', 'tooHeavy', 'saved', 'loadedNotStabled', 'reach', 'unloaded', 'dropped']:
+    ok = out.get(k) is True; fails += not ok; print(('ok   ' if ok else 'FAIL ') + 'pack animals: ' + k)
   for e in errs: fails += 1; print('FAIL page error: ' + e)
   b.close()
 print('ALL PASS' if not fails else f'{fails} FAILED'); sys.exit(1 if fails else 0)

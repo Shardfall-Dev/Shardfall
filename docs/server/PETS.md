@@ -108,3 +108,7 @@ Tests `tests/server/unit/pet-spells.test.ts`.
 ## Stables (UOR-5a)
 
 A stabled pet is a row of the same `game.characters.pets` column with `st` (the real time, in ms, it went in): not in the world and not a follower (`server/src/world/pets.ts` `cleanStabled`; `cleanRows` skips it). A stable or a claim is a counter command at a stablemaster, written with the items in one transaction with its fee (the gateway's `progressOf` carries the pet rows; the position save leaves them to a pending item write). Design and rules: `docs/design/STABLES.md`.
+
+## Pack animals (UOR-5b)
+
+A pack animal is a pet whose row carries `pack` (its items, with their server ids). `World.packOp` loads and unloads it (`pet { op: 'pack' | 'load' | 'unload', nid, item?, qty? }`), `World.packDrop` leaves the pack as a pile when it dies, goes wild or is released. The pack is written with the items (the gateway's `progressOf` carries the pet rows). No gold or notes go in, so `auditSupply` still sees all gold in `game.items`. Design: `docs/design/STABLES.md`.

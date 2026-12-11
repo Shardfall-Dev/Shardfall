@@ -186,14 +186,16 @@ Progress saves to the browser's local storage. If a save cannot be read, the sta
 - `tests/los-smoke/run.py` — line of sight in Chrome through real mouse, touch and key events at desktop and phone sizes: a held spell (at a creature and at the ground), a bow shot, the Attack button's aim assist and the Q target cycle are refused behind a wall and work in the open, with the wall both placed by the test and a real building wall found in the world: `python3 tests/los-smoke/run.py Shardfall_v0.120.html`
 - `tests/painted-smoke/run.py` — painted candidates in Chrome: flag off untouched, strict and bodies modes, fallbacks, equip/unequip, NPCs on the same path, save/reload, atlas preview, phone: `python3 tests/painted-smoke/run.py Shardfall_v0.113.html [chrome] [--shots DIR]`
 
-## vNEXT — Stables (UOR-5a)
+## vNEXT — Stables and pack animals (UOR-5a, UOR-5b)
 
-The era's animal trainer, offline and online (`docs/design/STABLES.md`).
+The era's animal trainer and walking storage, offline and online (`docs/design/STABLES.md`).
 
 - Every town has a stablemaster: Rolf Tanager (Abeerdoom), Wat (Mynoc), Dorn (Skara) and two new ones, Bree Holloway in Vespar and Wystan Selwyn in Moonglen (added after everyone else in the world's population, so no older actor id moves). Their panel opens with the stable, then their lessons.
 - A tamed pet within 8 m goes in for 30 gold, a real week's keep; after the week it owes 5 gold a day, at most 150, paid when it is claimed. Fees come from the bank, then the backpack. Any stable gives it back, fed (wonderfully happy) and following; it needs a free follower place.
 - How many you may stable is the era's rule (RunUO pre-AoS): 2, 3 at Taming + Lore + Veterinary 160, 4 at 200, 5 at 240, plus one for every ten points past 90 of each of the three at 100 or more. Rules: `SF.SK.STABLE`, `stableMax`, `stableDue`, `stablePay`, `stableRefusal` in `src/skills.js`, shared with the server; the game side is `src/stables.js` (saved as `char.stabled`).
 - Online: counter ops `stable { pet }` and `claim { row }` at a stablemaster (`shared/protocol.js`); the stabled pets ride in `game.characters.pets` as rows with `st`, written with the items in the same transaction as the fee; each fee is a `stable` sink in the economy journal. Tests: `tests/server/unit/stables.test.ts`, the stables part of `tests/pet-smoke/run.py`.
+- Pack animals: every stablemaster sells a pack horse (630 gold, carries 1,600 wt) and a pack mule (490 gold, 1,200 wt), tame and following. Tap it and press Pack to load from your backpack or take back within 2.5 m; it will not carry coin. If it dies, goes wild or is dismissed its pack falls where it stood for anyone to take; a loaded one cannot be stabled. Drawn with the horse's art (no new art). Game side `src/packbeasts.js`; rules `SK.PACK_BEASTS`, `packLoadRefusal` in `src/skills.js`.
+- Pack animals online: counter `beast { itemDef }` buys one (a `stable` sink in the journal); `pet { op: 'pack' | 'load' | 'unload' }` shows and moves its pack, which is saved in the pet's row in `game.characters.pets` in the same write as the character's items (no migration). The two species are exported to `server/data/population.json`.
 
 ## v0.244 — Bank notes and rune tomes (UOR-1a, UOR-1b)
 

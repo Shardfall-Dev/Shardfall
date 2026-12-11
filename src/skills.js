@@ -301,12 +301,39 @@ SK.stableRefusal = o => {
   if (o.funds < SK.STABLE.fee) return 'Thou dost not have the ' + SK.STABLE.fee + ' gold to stable this pet.';
   return null;
 };
+/* Pack animals (UOR-5b, docs/design/STABLES.md): a pack horse and a pack mule (the era's pack horse and pack llama under Shardfall's
+   names), sold tame by any stablemaster for gold from the backpack, as the era's animal trainer sold them. Each follows like any pet
+   and carries a pack of its own: wt is how much it carries in weight units (the era's 1,600 stones for the pack horse; the mule
+   less, and cheaper). A pack animal that dies, goes wild or is let go drops its pack on the ground for anyone (full loot). A loaded
+   one is not stabled ("You need to unload your pet."). The era's taming minimum for both is 11.1; they eat greens and bread. */
+SK.PACK_BEASTS = { pack_horse: { price: 630, wt: 1600, n: 'pack horse' }, pack_mule: { price: 490, wt: 1200, n: 'pack mule' } };
+SK.PACK_REACH = 2.5;   // m: loading or unloading the pack
+for (const k in SK.PACK_BEASTS) { SK.TAME_MIN[k] = 11.1; SK.DIET[k] = 'veg'; }
+SK.packKg = type => SK.PACK_BEASTS[type] ? SK.PACK_BEASTS[type].wt / SF.WU : 0;
+SK.PACK_STACKS = 60;   // separate stacks one pack animal carries (also bounds the saved row online)
+/* what a pack animal will not take (null: it may go in): coin and notes stay with you (online, gold is counted where characters
+   keep it), as do a starter's things and the journal */
+SK.packLoadRefusal = (it, items) => {
+  if (!it || !SF.ITEMS[it.id]) return 'That cannot go in its pack.';
+  if (it.id === 'gold' || it.id === 'bank_note') return 'Keep thy coin about thee: it will not carry gold.';
+  if (!SF.ITEMS[it.id].trade || it.starter || it.id === 'journal') return 'That cannot go in its pack.';
+  if (items && items.length >= SK.PACK_STACKS && !items.some(o => SF.canStack(o, it))) return 'Its pack holds no more.';
+  return null;
+};
+/* a pack animal for sale here: null, or the stablemaster's refusal */
+SK.packBuyRefusal = o => {
+  if (!SK.PACK_BEASTS[o.type]) return 'I have no such animal.';
+  if (o.pets >= SK.PET_LIMIT) return 'You have too many followers to take another animal.';
+  if (o.gold < SK.PACK_BEASTS[o.type].price) return 'Thou canst not afford a ' + SK.PACK_BEASTS[o.type].n + '.';
+  return null;
+};
 SK.STABLE_LINES = {
   inn: n => 'Very well, thy ' + n + ' is stabled. Thou mayst claim it back at any stable in the realm.',
   out: n => 'Here thy ' + n + ' is. It is well fed and rested.',
   none: 'But I have no animals stabled with me at the moment!',
   full: 'You have too many followers to claim that pet.',
   owe: g => 'Thou owest ' + g + ' gold for the keep of that pet, and hast not got it.',
+  sold: n => 'Here is thy ' + n + '. Treat it well; it will carry what thou canst not.',
 };
 /* Veterinary: bandages on pets heal like First Aid with Veterinary and Animal Lore; poison is cured from 60 / 60 (real). No pet
    resurrection by bandage in this era. */

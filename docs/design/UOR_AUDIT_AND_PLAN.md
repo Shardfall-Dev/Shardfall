@@ -95,8 +95,8 @@ Status words: **Yes** built and tested; **Part** some of it; **No** absent. "Off
 | Taming, Lore, Veterinary, Herding, loyalty, feeding | Yes | Yes | |
 | Follower limit | 5 pets (Shardfall choice) | same | era used control slots; consider later |
 | Stables (store pets in town, capacity from skills) | Yes (vNEXT, UOR-5a) | Yes (vNEXT) | `docs/design/STABLES.md` |
+| Pack animals (pack horse, pack mule) | Yes (vNEXT, UOR-5b) | Yes (vNEXT) | `docs/design/STABLES.md` |
 | Mounts (horse, desert/forest riding birds…) | **No** (`horse` is wild only; lance "mounted" bonus unused) | **No** | large: art for every human pose ×8 directions |
-| Pack animals | **No** | **No** | medium; needs the stable and a pack container |
 | Escort quests | Part (adventurers and merchant escorts are NPC-only) | No | player escorts are a small quest add |
 
 ### 2.5 World, travel, sea
