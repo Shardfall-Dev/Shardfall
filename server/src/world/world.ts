@@ -67,6 +67,9 @@ import { HIDE, REVEAL, stealthRefusal, walkQuiet, type Quiet, type Hiding } from
 import { LORE, LORE_NAME, LORE_FAIL, BEG_LINES, SPIRIT_LINE, pickOf, anatomyLine, evalLine, armsLoreRefusal, armsLoreLine, tasteRefusal, tasteLine, magicName, appraiseLine, forensicBodyLine, forensicLockLine, remainsWho, killerOf, purseNow, type Appraisal, type BegPurse } from './lore';   // MP-05-08d
 import { BARD, BARD_LINES, DISPLAY, SKILL_OF, bardDiff, bardRange, bardWindow, freshCd, hasInstrument, type BardCd, type BardOp } from './bard';   // MP-05-08c
 import { HUMANOID, THEFT, THEFT_LINES, rollPack, stealPick, packView, thiefRefusal } from './theft';   // MP-05-08b
+import { TRACK, TRACK_KINDS, TRACK_LINES, creatureKind, nearest, freshTrack, type TrackKind, type TrackState, type Sighting } from './tracking';   // UOR-1e
+import { BOX, BOX_LINES, boxOf, boxRefusal, boxPower, springDamage, type BoxJob } from './locks';   // UOR-1e
+import LOCKS = require('../../../shared/locks');   // UOR-1e: the one lock model (docs/server/LOCKS.md)
 import { castVeil, veilBroken, veilLeft, unveilChance, VEIL_LINES, type Veil } from './veil';   // MP-05-06b: Veil of Invisibility, Unveil
 import { MED_LINES, refuseMeditate, medWindow, armourBlocks, medActive, learnRefusal, type Meditation } from './meditation';   // MP-05-06b
 import { Townsfolk, FOLK, type Folk, type TownsfolkData } from './townsfolk';   // MP-04-02
@@ -338,12 +341,14 @@ export class World {
   private hideCds = new Map<string, { hide: number; stealth: number }>();   // MP-05-08a: Hiding and Stealth cooldowns by character (a reconnect keeps them)
   private loreCds = new Map<string, Record<string, number>>();   // MP-05-08d: the knowledge skills' and Begging's cooldowns by character (a reconnect keeps them)
   private appraisals = new Map<string, Appraisal>();   // MP-05-08d: an appraisal under way (Item Identification)
+  private tracks = new Map<string, TrackState>();   // UOR-1e: each character's last Tracking list and the trail it follows (not saved)
+  private boxJobs = new Map<string, BoxJob>();   // UOR-1e: a lockbox pick or a practice box disarm under way
   private begPurses = new Map<string, BegPurse>();   // MP-05-08d: what each townsperson has left to give, by realm and person (not saved)
   private devCds = new Map<string, { search: number; untrap: number }>();   // MP-05-09c: Detecting Hidden and Remove Trap cooldowns by character (a reconnect keeps them)   // realm + door → world time before which it cannot be used again (game.js d.cd)
   private sink: Sink = () => {};
   readonly viewRadius: number;
   stats = { errors: 0, lastTickAt: 0, ticks: 0, overruns: 0, lastStepMs: 0, maxStepMs: 0, totalStepMs: 0, inputsApplied: 0, inputsDropped: 0, stairs: 0, doors: 0, doorsRefused: 0, travels: 0, gatesOpened: 0, gateSteps: 0, fieldsRaised: 0, fieldsDispelled: 0, inputsLate: 0, actors: 0, creatures: 0, creaturesActive: 0, creatureMs: 0, townsfolk: 0, guards: 0, guardKills: 0, entersDeferred: 0,
-    groundUnsaved: 0, groundDecayed: 0, groundDecayedItems: 0, groundDecayedGold: 0, commandsUndone: 0, undoFailed: 0, strokes: 0, nodesRefilled: 0, crafts: 0, repairs: 0, picks: 0, searches: 0, creaturesFound: 0, creaturesUnveiled: 0, veils: 0, unveiled: 0, hideTries: 0, loreUses: 0, begged: 0, meditations: 0, hidden: 0, revealed: 0, peopleFound: 0, trapsFound: 0, trapsDisarmed: 0, chestsOpened: 0, mapsDropped: 0, mapsDecoded: 0, treasuresDug: 0, trapsSprung: 0, mimicsWoken: 0, levers: 0, fixturesUsed: 0, fixturesBack: 0, fixturesWoke: 0, summoned: 0, floods: 0, floodBurns: 0, tamed: 0, petsDied: 0, petPvp: 0, petsFed: 0, petsWild: 0, vetTreated: 0, lores: 0, herded: 0, conjured: 0, banished: 0, conjuredFaded: 0, drillsRisen: 0, drillsGone: 0, carved: 0, kindling: 0, firesLit: 0, campsMade: 0, campsCleared: 0, creatureBites: 0, creatureKills: 0, tradesOpened: 0, tradesDone: 0, songs: 0, calmed: 0, enticed: 0, provoked: 0, snoops: 0, snoopsFailed: 0, steals: 0, stolen: 0, stolenFromPeople: 0, thievesCaught: 0 };
+    groundUnsaved: 0, groundDecayed: 0, groundDecayedItems: 0, groundDecayedGold: 0, commandsUndone: 0, undoFailed: 0, strokes: 0, nodesRefilled: 0, crafts: 0, repairs: 0, picks: 0, searches: 0, creaturesFound: 0, creaturesUnveiled: 0, veils: 0, unveiled: 0, hideTries: 0, loreUses: 0, begged: 0, meditations: 0, hidden: 0, revealed: 0, peopleFound: 0, trapsFound: 0, trapsDisarmed: 0, chestsOpened: 0, mapsDropped: 0, mapsDecoded: 0, treasuresDug: 0, trapsSprung: 0, mimicsWoken: 0, levers: 0, fixturesUsed: 0, fixturesBack: 0, fixturesWoke: 0, summoned: 0, floods: 0, floodBurns: 0, tamed: 0, petsDied: 0, petPvp: 0, petsFed: 0, petsWild: 0, vetTreated: 0, lores: 0, herded: 0, conjured: 0, banished: 0, conjuredFaded: 0, drillsRisen: 0, drillsGone: 0, carved: 0, kindling: 0, firesLit: 0, campsMade: 0, campsCleared: 0, creatureBites: 0, creatureKills: 0, tradesOpened: 0, tradesDone: 0, songs: 0, calmed: 0, enticed: 0, provoked: 0, snoops: 0, snoopsFailed: 0, steals: 0, stolen: 0, stolenFromPeople: 0, thievesCaught: 0, tracks: 0, locksTurned: 0, boxesDisarmed: 0 };
 
   constructor(public terrain: Terrain | null, opts: { viewRadius?: number; creatures?: CreatureOpts | null; combat?: CombatOpts | null; economy?: EconomyData | null; resources?: ResourceData | null; townsfolk?: TownsfolkData | null } = {}) {
     this.viewRadius = opts.viewRadius || P.VIEW_RADIUS; this.creatureOpts = opts.creatures || null;
@@ -581,6 +586,9 @@ export class World {
       if (this.SF) for (const a of this.actors.values()) if (a.hiding) this.guard('hide', () => this.hideStep(a), () => { a.hiding = null; });
       // 1a'''. appraisals finish (MP-05-08d)
       if (this.appraisals.size) for (const a of this.actors.values()) if (this.appraisals.has(a.characterId)) this.guard('appraise', () => this.appraiseStep(a), () => { this.appraisals.delete(a.characterId); });
+      // 1a'''. lockbox picks and practice box disarms finish, trails are followed once a second (UOR-1e)
+      if (this.boxJobs.size) for (const a of this.actors.values()) if (this.boxJobs.has(a.characterId)) this.guard('locks', () => this.boxStep(a), () => { this.boxJobs.delete(a.characterId); });
+      if (this.tracks.size && this.tick % TRACK.pulseTicks === 11) for (const a of this.actors.values()) if (this.tracks.get(a.characterId)?.trail) this.guard('tracking', () => this.trackStep(a), () => { const t = this.tracks.get(a.characterId); if (t) t.trail = null; });
       // 1a'''. steals land (MP-05-08b)
       if (this.SF) for (const a of this.actors.values()) if (a.stealing) this.guard('steal', () => this.stealStep(a), () => { a.stealing = null; });
       // 1a'''. open trades end when the traders part, and after a long while without a change (MP-06-02)
@@ -3813,6 +3821,140 @@ export class World {
     p.gold -= g; p.at = this.now + B.perPerson; this.stats.begged += g;
     this.loreSay(a, 'beg', true, `${name} gives you ${g} gold.`, { t: nid, ask, reply: pickOf(BEG_LINES.yes, this.rng), gold: g });
     return null;
+  }
+  /* ---------- UOR-1e: Tracking (tracking.ts, docs/server/TRACKING.md) ----------
+     track { op: 'look', kind } | { op: 'follow', nid } | { op: 'stop' }. The character hears combat { k: 'track', ph, … }; a refusal
+     is the return value. */
+  get trackOn() { return !!this.SF; }
+  private trackOf(a: Actor) { let t = this.tracks.get(a.characterId); if (!t) this.tracks.set(a.characterId, t = freshTrack()); return t; }
+  private trackSay(a: Actor, ph: string, x: object = {}) { this.sink(a, 'combat', Object.assign({ k: 'track', ph }, x)); }
+  track(characterId: string, cmd: { op: string; kind?: string; nid?: number }): string | null {
+    const a = this.actors.get(characterId); if (!a || !a.ch || !this.SF) return 'Tracking is not available.';
+    const t = this.trackOf(a);
+    if (cmd.op === 'stop') { if (t.trail) { t.trail = null; this.trackSay(a, 'stop'); } return null; }
+    if (a.ghost) return 'Ghosts cannot do that.';
+    if (cmd.op === 'follow') return this.trackFollow(a, t, cmd.nid);
+    if (cmd.op !== 'look' || !TRACK_KINDS.includes(cmd.kind as TrackKind)) return 'Choose animals, monsters or people.';
+    const cd = this.loreCdOf(a); if (this.now < (cd.track || 0)) return TRACK_LINES.wait(Math.ceil(cd.track - this.now));
+    cd.track = this.now + TRACK.cd;   // game.js skillDelay('track', 10); Tracking keeps a hidden tracker hidden (KEEPS_HIDDEN)
+    const r = this.loreRoll(a, 'tracking', 'track'); if (typeof r === 'string') return r;
+    this.stats.tracks++;
+    const kind = cmd.kind as TrackKind, list = r ? this.trackList(a, kind, this.SF.SK.trackRange(this.SF.SK.value(a.ch, 'tracking'))) : [];
+    t.kind = kind; t.list = list.map(o => o.nid); t.listUntil = this.now + TRACK.listFor;
+    if (!list.length) { this.trackSay(a, 'list', { kind, ok: !!r, list: [], msg: TRACK_LINES.none }); return null; }
+    this.trackSay(a, 'list', { kind, ok: true, list: list.map(o => ({ nid: o.nid, name: o.name, x: r3(o.x), y: r3(o.y), d: Math.round(o.d) })) });
+    return null;
+  }
+  /* game.js trackList: everyone of that kind within range, nearest first */
+  private trackList(a: Actor, kind: TrackKind, range: number): Sighting[] {
+    const out: Sighting[] = [];
+    this.near(a.realmId, a.s.x, a.s.y, range, b => { if (b === a) return; const w = this.trackWho(b); if (w && w.kind === kind) out.push({ nid: b.nid, name: w.name, x: b.s.x, y: b.s.y, d: Math.hypot(b.s.x - a.s.x, b.s.y - a.s.y) }); });
+    return nearest(out);
+  }
+  /* what kind of trail a body leaves, and its name, or null (game.js trackKind: offline 'npc' and allies are people) */
+  private trackWho(b: Body): { kind: TrackKind; name: string } | null {
+    if (b.cell === -1) return null;
+    switch (b.kind) {
+      case 'player': { const v = b as Actor; return v.ch && !v.ghost && !v.hidden ? { kind: 'people', name: shownName(v.mg as Guise, v.info.name) } : null; }
+      case 'creature': { const c = b as Creature, k = creatureKind(c); return k ? { kind: k, name: c.d.n } : null; }
+      case 'folk': return { kind: 'people', name: (b as Folk).d.name.split(',')[0] };
+      case 'guard': return { kind: 'people', name: (b as Guard).name };
+      case 'npc': return { kind: 'people', name: (b as Keeper).post.name };
+    }
+    return null;
+  }
+  private trackBody(realmId: string, nid: number): Body | null {
+    const v = this.byNid.get(nid); if (v && v.kind === 'player') return v.realmId === realmId ? v : null;
+    let found: Body | null = null;
+    const c = this.populations.get(realmId)?.byNid.get(nid); if (c) return c;
+    const f = this.folk.get(realmId)?.byNid.get(nid); if (f) return f;
+    for (const g of this.grid.values()) { for (const o of g) if (o.nid === nid && o.realmId === realmId) { found = o; break; } if (found) break; }   // a guard or a shopkeeper (rare: once per follow)
+    return found;
+  }
+  /* game.js trackFollow: one of the last list, followed for TRACK.follow seconds within 1.5 × the range */
+  private trackFollow(a: Actor, t: TrackState, nid: number | undefined): string | null {
+    if (!nid || !t.list.includes(nid) || this.now > t.listUntil) return 'Look for tracks first, then choose whose trail to follow.';
+    const b = this.trackBody(a.realmId, nid), w = b && this.trackWho(b); if (!b || !w) return TRACK_LINES.lost;
+    t.trail = { nid, until: this.now + TRACK.follow, range: this.SF.SK.trackRange(this.SF.SK.value(a.ch, 'tracking')) * TRACK.rangeMul, name: w.name, body: b };
+    this.trackSay(a, 'trail', { nid, name: w.name, x: r3(b.s.x), y: r3(b.s.y), d: Math.round(Math.hypot(b.s.x - a.s.x, b.s.y - a.s.y)), msg: TRACK_LINES.found(w.name) });
+    return null;
+  }
+  /* game.js trackUpdate, once a second for each trail */
+  private trackStep(a: Actor) {
+    const t = this.tracks.get(a.characterId), tr = t && t.trail; if (!tr) return;
+    const b = a.ghost || tr.body.realmId !== a.realmId ? null : tr.body as Body, w = b && this.trackWho(b), d = b ? Math.hypot(b.s.x - a.s.x, b.s.y - a.s.y) : 1e9;
+    if (!b || !w || d > tr.range || this.now > tr.until) { t!.trail = null; this.trackSay(a, 'cold', { nid: tr.nid, msg: TRACK_LINES.cold }); return; }
+    this.trackSay(a, 'trail', { nid: tr.nid, name: tr.name, x: r3(b.s.x), y: r3(b.s.y), d: Math.round(d) });
+  }
+  /* ---------- UOR-1e: lockboxes, keys and practice boxes (locks.ts on shared/locks.js, docs/server/LOCKS.md) ----------
+     lock { op: 'lock' | 'unlock' | 'pick' | 'arm' | 'untrap' | 'stop', item }. The character hears combat { k: 'lock', op, ok, msg,
+     item, ph? }; a refusal is the return value. */
+  get locksOn() { return !!this.SF; }
+  private lockSay(a: Actor, op: string, ok: boolean, msg: string, x: object = {}) { this.sink(a, 'combat', Object.assign({ k: 'lock', op, ok, msg }, x)); }
+  lockCmd(characterId: string, cmd: { op: string; item?: string }): string | null {
+    const a = this.actors.get(characterId); if (!a || !a.ch || !this.SF) return 'Locks are not available.';
+    if (cmd.op === 'stop') { const j = this.boxJobs.get(characterId); if (j) { this.boxJobs.delete(characterId); this.lockSay(a, j.op, false, '', { ph: 'stop', item: j.sid }); } return null; }
+    if (a.ghost) return 'Ghosts cannot handle items.';
+    const SF = this.SF, it = boxOf(SF, a.ch, cmd.item, cmd.op === 'arm' || cmd.op === 'untrap' ? 'trappable' : 'lockable'); if (typeof it === 'string') return it;
+    const no = boxRefusal(SF, a.ch, cmd.op, it); if (no) return no;
+    if (cmd.op === 'lock' || cmd.op === 'unlock' || cmd.op === 'arm') {
+      let msg = '';
+      const why = this.command(a.characterId, () => {
+        if (cmd.op === 'lock') { LOCKS.lock(it); msg = LOCKS.LINES.locked(LOCKS.level(it)); }
+        else if (cmd.op === 'unlock') { LOCKS.unlock(it); msg = LOCKS.LINES.unlocked; }
+        else { it.armed = true; it.power = boxPower(it); msg = BOX_LINES.armed(it.power); }
+        a.ch.pack.ver = (a.ch.pack.ver || 0) + 1; this.inventoryChanged(a, true); return null;
+      });
+      if (why) return why;
+      this.stats.locksTurned++; this.lockSay(a, cmd.op, true, msg, { item: it.sid }); return null;
+    }
+    const j = this.boxJobs.get(characterId); if (j) return j.sid === it.sid && j.op === cmd.op ? null : BOX_LINES.busy;
+    if (cmd.op === 'untrap') { const cd = this.devCd(characterId); if (this.now < cd.untrap) return `Remove Trap is not ready (${Math.ceil(cd.untrap - this.now)} s).`; cd.untrap = this.now + BOX.untrapCd; }   // game.js cdReady('untrap', 10), shared with chests
+    if (a.task) this.endTask(a, null); if (a.craft) this.endCraft(a, null); if (a.pick) this.endPick(a, null); if (a.coat) this.endCoat(a, null);   // one task at a time (game.js P.task)
+    if (a.hidden) this.reveal(a, REVEAL.skill);   // game.js useAbilityReveal: Lockpicking and Remove Trap reveal
+    const dur = cmd.op === 'pick' ? SF.LOCK_TIME : BOX.untrapTime;
+    this.boxJobs.set(characterId, { op: cmd.op as 'pick' | 'untrap', realm: a.realmId, sid: it.sid, t1: this.now + dur, x0: a.s.x, y0: a.s.y });
+    this.lockSay(a, cmd.op, true, '', { ph: 'begin', item: it.sid, dur });
+    return null;
+  }
+  private boxStep(a: Actor) {
+    const j = this.boxJobs.get(a.characterId)!; if (a.ghost || !a.ch || a.realmId !== j.realm) { this.boxJobs.delete(a.characterId); return; }
+    if (Math.hypot(a.s.x - j.x0, a.s.y - j.y0) > BOX.still) { this.boxJobs.delete(a.characterId); return this.lockSay(a, j.op, false, BOX_LINES.moved, { ph: 'stop', item: j.sid }); }
+    if (this.now < j.t1) return;
+    this.boxJobs.delete(a.characterId);
+    /* SF-QA-013: a stale completion (the box gone, opened or disarmed meanwhile, no lockpick left) changes nothing */
+    const SF = this.SF, ch = a.ch, it = boxOf(SF, ch, j.sid, j.op === 'pick' ? 'lockable' : 'trappable');
+    const stale = typeof it === 'string' ? it : boxRefusal(SF, ch, j.op, it); if (stale) return this.lockSay(a, j.op, false, stale === LOCKS.LINES.noPick ? LOCKS.LINES.lost : stale, { ph: 'stop', item: j.sid });
+    let ok = false, broke = false, sprung = false;
+    try {
+      const why = this.command(a.characterId, () => {
+        const before = { str: ch.str, dex: ch.dex, int: ch.int }, learned: Learned[] = [], skill = j.op === 'pick' ? 'lockpicking' : 'removetrap';
+        const [lo, hi] = j.op === 'pick' ? SF.SK.lockWindow(LOCKS.level(it)) : SF.SK.trapWindow(boxPower(it));
+        const r = SF.SK.check(ch, skill, lo, hi, { rng: this.rng, now: this.now, target: j.op === 'pick' ? 'lock' : 'untrap', locks: ch.statLocks }); note(SF, ch, before, skill, r.learn, learned);
+        if (learned.length) this.learned(a, learned);
+        ok = !!r.success;
+        if (j.op === 'pick') {
+          this.stats.picks++;
+          if (ok) LOCKS.picked(it, shownName(a.mg as Guise, a.info.name), this.now);
+          else if (LOCKS.breaks(this.rng())) {
+            const pick = ch.pack.items.find((i: any) => i.id === 'lockpick');
+            if (pick && SF.removeQty(ch.pack, 'lockpick', 1)) {
+              broke = true;
+              if (this.ledger) this.ledger.character(a.characterId, { realm: a.realmId, op: 'lock.pick', moves: {}, items: [{ sid: pick.sid, def: 'lockpick', qty: 1, from: a.characterId }], detail: { box: it.sid, broke: true } });
+            }
+          }
+        } else if (ok) { it.armed = false; this.stats.boxesDisarmed++; }
+        else if (this.rng() < BOX.breakTrap) { it.armed = false; sprung = true; }
+        if (ok || broke || sprung) { ch.pack.ver = (ch.pack.ver || 0) + 1; this.inventoryChanged(a, true); }
+        return null;
+      });
+      if (why) return this.lockSay(a, j.op, false, why, { ph: 'stop', item: j.sid });
+    } catch (e) { if (!(e instanceof UndoFailed)) throw e; this.onUndoFailed(a.characterId, e); return; }
+    if (j.op === 'pick') return this.lockSay(a, 'pick', ok, ok ? LOCKS.LINES.yield : broke ? LOCKS.LINES.broke : LOCKS.LINES.fail, { item: j.sid });
+    if (ok) return this.lockSay(a, 'untrap', true, BOX_LINES.disarmed, { item: j.sid });
+    if (!sprung) return this.lockSay(a, 'untrap', false, BOX_LINES.failTrap, { item: j.sid });
+    this.lockSay(a, 'untrap', false, BOX_LINES.sprung, { item: j.sid, sprung: true });
+    this.damagePlayer(a, springDamage(it), 'practice box');
   }
   /* ---------- MP-05-08b: Snooping and Stealing (server/src/world/theft.ts, docs/server/THEFT.md) ----------
      thief { op: 'snoop' | 'steal' | 'stop', nid?, item? }. The thief hears combat { k: 'theft', ph: 'pack' (nid, name, items: what a

@@ -62,6 +62,13 @@
   run('lockpicking: a tinker\'s lockbox at its maker\'s level', () => {
     set('lockpicking', 40); SF.addItem(P.pack, SF.newItem('lockpick', 5)); const box = SF.newItem('lockbox', 1, { locked: true, lockLvl: 45 }); SF.addItem(P.pack, box); rng0(); S.lockUse(box); step(SF.LOCK_TIME + .2);
     return { ok: !box.locked, locked: box.locked, log: lastLog(1) }; });
+  run('keys: a lockbox opens with its own key, locks again only with it, and no other key fits (shared/locks.js)', () => {
+    const box = SF.newItem('lockbox', 1); const key = SF.newItem('key', 1, SF_LOCKS.fit(box, 30, () => .4, 'lockbox')); const other = SF.newItem('key', 1, { keyId: SF_LOCKS.newKeyId(() => .9), lbl: 'lockbox' });
+    SF.addItem(P.pack, box); SF.addItem(P.pack, other); S.itemSkill('unlock', box.uid); const refused = box.locked;
+    SF.addItem(P.pack, key); S.itemSkill('unlock', box.uid); const opened = !box.locked;
+    P.pack.items.splice(P.pack.items.indexOf(key), 1); S.itemSkill('lockup', box.uid); const keyless = !box.locked;
+    SF.addItem(P.pack, key); S.itemSkill('lockup', box.uid);
+    return { ok: refused && opened && keyless && box.locked && SF.itemName(key) === 'Lockbox key', refused, opened, keyless, locked: box.locked, log: lastLog(3) }; });
   run('remove trap: needs 50/50, then disarms a practice box', () => {
     set('lockpicking', 40); set('detectinghidden', 60); const box = SF.newItem('trapbox', 1, { armed: true, power: 40 }); SF.addItem(P.pack, box); S.untrapUse(box); const refused = /needs 50/.test(lastLog(1)[0]);
     clearCd(); set('lockpicking', 60); set('removetrap', 50); rng0(); S.untrapUse(box); step(2.2);
