@@ -181,14 +181,14 @@ Progress saves to the browser's local storage. If a save cannot be read, the sta
 - `tests/server/unit/backup.test.ts`, `tests/server/backup.test.ts` — MP-09-03 backups: a live backup is one snapshot, restored into an empty database identical to its manifest, the server boots on it with a balanced audit; damaged, unfinished, newer-server and non-empty-target cases refused (`docs/server/BACKUPS.md`). Needs `pg_dump` / `pg_restore` at least the server's major version.
 - `tests/server/unit/living.test.ts`, `tests/server/living.test.ts` — Server Living World step 1: a realm alive with nobody online, the population through a restart (ids, places, spawner timers, time away, dice), settling, rejected rows, an unreadable database, epoch fencing; the second file runs it on PostgreSQL without a single client.
 - `tests/greenhand.test.js` — the Greenhand standing's pure rules (`shared/greenhand.js`): 5 hours, renouncing twice, damaged records are veterans, the harm and loot rules: `node tests/greenhand.test.js`
-- `tests/greenhand-smoke/run.py` — the Greenhand standing in Chrome: green name, a hostile creature holds back until struck, death keeps the belongings and carries the ghost, another's kill waits two minutes, no attacking the innocent, renouncing, the time running out, reload, old saves are veterans: `python3 tests/greenhand-smoke/run.py Shardfall_v0.251.html`
+- `tests/greenhand-smoke/run.py` — the Greenhand standing in Chrome: green name, a hostile creature holds back until struck, death keeps the belongings and carries the ghost, another's kill waits two minutes, no attacking the innocent, renouncing, the time running out, reload, old saves are veterans: `python3 tests/greenhand-smoke/run.py Shardfall_v0.252.html`
 - `tests/nameplate-smoke/run.py` — overhead names in Chrome: every drawn actor named with nothing selected, measured heights (rat, person, troll, boss), notoriety, hostility and ownership colours and tags, zoom, six overlapping rats, deterministic layout, selection, hidden / invisible / not drawn, ghost, Menu → Names, phone portrait and landscape, save and reload: `python3 tests/nameplate-smoke/run.py Shardfall_v0.113.html [chrome] [screenshot-dir]`
 - `tests/controls-smoke/run.py` — v0.82 movement and targeting in Chrome: the one world speed constant (walk 4.1, run 5.3 tiles a second, shared with the online step), sprint drain 5 a second, holding the right mouse button walks toward the pointer (Shift runs, the pointer steers, release stops, no browser menu over the world, no drift on your own feet), keyboard walking, left click still selects, and the red outline on the creature you attack (a selected one keeps its ring only; name height still measured): `python3 tests/controls-smoke/run.py Shardfall_v0.113.html`
 - `tests/gm-smoke/clips.py` — gear graphics beyond idle (Stage 6b) in Chrome: every weapon, armour set, clip, direction and body through the real renderer; art gaps graded against `tests/gm-smoke/clips_baseline.json`: `python3 tests/gm-smoke/clips.py Shardfall_v0.131.html [chrome] [--shots DIR] [--update-baseline]`
 - `tests/los-smoke/run.py` — line of sight in Chrome through real mouse, touch and key events at desktop and phone sizes: a held spell (at a creature and at the ground), a bow shot, the Attack button's aim assist and the Q target cycle are refused behind a wall and work in the open, with the wall both placed by the test and a real building wall found in the world: `python3 tests/los-smoke/run.py Shardfall_v0.120.html`
 - `tests/painted-smoke/run.py` — painted candidates in Chrome: flag off untouched, strict and bodies modes, fallbacks, equip/unequip, NPCs on the same path, save/reload, atlas preview, phone: `python3 tests/painted-smoke/run.py Shardfall_v0.113.html [chrome] [--shots DIR]`
 
-## vNEXT — Server: backups, the restore drill and incident runbooks (MP-09-03)
+## v0.252 — Server: backups, the restore drill and incident runbooks (MP-09-03)
 
 The online realm's data can now be backed up and brought back, and there are written steps for when things go wrong (`docs/server/BACKUPS.md`, `docs/server/RUNBOOKS.md`). Nothing about play changes.
 
@@ -196,7 +196,7 @@ The online realm's data can now be backed up and brought back, and there are wri
 - `npm run db:restore` restores only into an empty database, all or nothing, refuses a damaged file or a backup from a newer server, and checks the restored data against the fingerprint before anything else runs. `npm run db:drill` does both against a scratch database; `npm run db:status` shows each realm's owner, last save and economy audit.
 - Runbooks for a database outage, a dupe, a leaked secret and two servers on one realm.
 - Tests: `tests/server/backup.test.ts` (a backup taken while a writer commits comes back identical, the server boots on it and the gold audit balances; damaged, unfinished, newer and non-empty cases refused), `tests/server/unit/backup.test.ts`.
-## vNEXT — Online: parties (MP-08b)
+## v0.252 — Online: parties (MP-08b)
 
 Players online can now band together the old-school way (`docs/server/SOCIAL.md` "Parties").
 
