@@ -26768,7 +26768,9 @@ window.__ONLINE = ONLINE;   // test hook (the browser flow suite); not a securit
    ?weather=rain|storm|fog|snow|cloud|clear forces it on this page (screenshots, tests). Hooks for the ambience system (PR #409):
    WX.here is the weather at you this frame ({ kind, i } or null). */
 const WX = { off: 0, force: null, here: null, last: null, drops: [], flashUntil: 0, strikeAt: -1, said: '', saidAt: -99, snd: null, frame: 0 };
-try { const q = new URLSearchParams(location.search).get('weather'); if (q && SF_WEATHER.KINDS.includes(q)) WX.force = q; } catch (e) { }
+try { const q = new URLSearchParams(location.search).get('weather'); if (q && SF_WEATHER.KINDS.includes(q)) WX.force = q;
+  /* automated browsers (test suites) get a clear sky unless they ask for weather: the real-clock sky must not tint pixel checks */
+  else if (navigator.webdriver) WX.force = 'clear'; } catch (e) { }
 function wxMode() { return SETTINGS.weather === 'off' || SETTINGS.weather === 'light' ? SETTINGS.weather : 'full'; }
 const wxNowMs = () => Date.now() + WX.off;
 /* online: the server's wall clock at welcome (src/online.js), so a page whose clock is wrong still shows the realm's weather */
