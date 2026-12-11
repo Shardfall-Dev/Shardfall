@@ -1,6 +1,6 @@
 # The banner war: two sworn sides (design, UOR-8)
 
-Status: **being built** (2026-12-11). Built: BW-01, BW-03 and the law part of BW-04 (enemies lawful, guards out, tags); see §14. This is the contract the builders follow.
+Status: **being built** (2026-12-11). Built: BW-01, BW-02, BW-03 and BW-04; see §14. This is the contract the builders follow.
 
 The banner war is Shardfall's version of the classic faction war that the original game added with Publish 8 (5 December 2000):
 sworn sides, strongholds, ranks and kill points, a war currency, town standards to steal and turn, town offices, sworn gear and war
@@ -262,9 +262,9 @@ One row per PR, in order. Sizes: S about a session, M a few, L a week of session
 | Row | What | Size | Model | Needs |
 | --- | --- | --- | --- | --- |
 | BW-01 ✅ | `shared/banner.js` core + unit tests (sides, ranks, KP, deficit, balance, caps, timers); this doc as contract | S | Opus medium | — |
-| BW-02 | Strongholds and town pedestals in the world (own seeded stream, kit art, wilds around them, map labels, export, world-smoke test) | M | Opus medium | owner sees sites on the map |
+| BW-02 ✅ | Strongholds and town pedestals in the world (own seeded stream, kit art, wilds around them, map labels, export, world-smoke test) | M | Opus medium | owner sees sites on the map |
 | BW-03 ✅ | Swearing and leaving online: banner stone, account lock, Greenhand and red rules, guild enlist with removal list, balance, 7-day waits, delete refusal, tags, `banner` row + migration | M | Opus medium | guilds (done) |
-| BW-04 (law ✅, war-weary left) | Law and penalty: enemies lawful via `atWar`, orange names, guards stay out, war-weary 33 %/20 min saved | M | Opus medium | BW-03 |
+| BW-04 ✅ | Law and penalty: enemies lawful via `atWar`, orange names, guards stay out, war-weary 33 %/20 min saved | M | Opus medium | BW-03 |
 | BW-05 | Kill points, deficit, atrophy, transfer, ranks, titles, marks, anti-farm (address, repeat, real-fight) | M | Opus medium | BW-04 |
 | BW-06 | Standards: steal (Stealing 80), carry rules, 1 h / 24 h / 15 min / 3 days, death drop, restart return, realm journal lines | L | Opus medium | BW-05 |
 | BW-07 | Offices: commander election, sheriff hires side guards, steward tax, treasury in the economy journal | L | Opus medium | BW-06 |
@@ -272,7 +272,16 @@ One row per PR, in order. Sizes: S about a session, M a few, L a week of session
 | BW-09 | War horses | S | Sonnet | mounts (riding renders on the owner's PC) |
 | BW-10 | Security review, QA soak (two-side bot war), wiki pages, `docs/server/MP_BACKLOG.md` rows | M | security + QA agents, Sonnet docs | BW-01..08 |
 
-Built so far (vNEXT): the banner stone is not placed yet, so swearing waits for BW-02. Two deviations, both one rule: a resign window that
+Built in step 2 (vNEXT, `src/banner.js`): **Oathwatch** at (1144, 604), between Brackenwold and Mynoc, 642 m from Abeerdoom's nearest
+gate, and **Scarlet Spire** at (1584, 990), by the southern shore south-west of Vespar, 953 m out. Both 27 × 27 m behind castle-stone
+walls with a south gate, placed last of all (after the storeys) so no tile, spawner or prop of the older world moves, where no spawner's
+centre falls inside the walls. Each has its banner stone and standard plinth; the four town pedestals stand 4 to 5 m from their shrines.
+The healer, quartermaster and stable hand wait for the rows that give them work (BW-07, BW-08, BW-09). War-weary keeps each skill's full
+value (`wf`) and end (`wu`) in the skill's own record, so the penalty is saved in the same write as the skills; it also falls on a
+character that dies to anything while an enemy harmed it within the law's aggression window (2 minutes), so poison or a creature cannot
+take the last blow to dodge it; skills learned while weary pay for the skill cap first when it ends.
+
+Step 1 notes:  Two deviations, both one rule: a resign window that
 runs out while the character is in the world ends then (the law still treats it as sworn for 2 minutes), not at its next entry; and the
 `banner` row is written at once after an oath or a resignation by an extra world save, not inside the character's own write.
 

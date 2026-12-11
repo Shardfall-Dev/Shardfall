@@ -729,7 +729,7 @@ function onResourceSource() {
   const LKs = typeof LK !== 'undefined' ? LK : { levers: [], falseWalls: {} }, levers = LKs.levers.map(l => [l.x, l.y, l.zone]), walls = [];
   for (const z of Object.keys(LKs.falseWalls).sort()) for (const [x, y] of LKs.falseWalls[z]) walls.push([z, x, y]);
   const pockets = LEVELS.map(L => [L.x0, L.y0, LV, L.zone]);   // MP-05-06b: every dungeon level, where no rune takes a mark (server/src/world/travel.ts)
-  return { W, H, nodes, layer: btoa(b64), levels, forage, water: T.WA, fishing: { x: 92, y: 300, r: 120 }, stations, chests, devices: { CH: T.CH, CF: T.CF, FP: T.FP, TR: T.TR, levers, walls }, fixtures: onFixtureSource(), pockets, summons: onSummonSource(), wades: onWadeSource(), quests: onQuestSource(), inns: onInnSource(), watch: onWatchSource(), housing: onHousingSource() };
+  return { W, H, nodes, layer: btoa(b64), levels, forage, water: T.WA, fishing: { x: 92, y: 300, r: 120 }, stations, chests, devices: { CH: T.CH, CF: T.CF, FP: T.FP, TR: T.TR, levers, walls }, fixtures: onFixtureSource(), pockets, summons: onSummonSource(), wades: onWadeSource(), quests: onQuestSource(), inns: onInnSource(), watch: onWatchSource(), housing: onHousingSource(), banner: typeof bwExport === 'function' ? bwExport() : null };
 }
 /* MP-08h-01 (player housing, docs/design/HOUSING.md section 4.1): where a house may stand, as one reason byte per tile
    (shared/housing.js H.R; 0: a footprint or margin tile may stand there), from the game's own world. The tile itself: dry open ground (grass, dirt, sand) with nothing on it that a player cannot walk through; not a
@@ -766,6 +766,7 @@ function onHousingSource() {
   if (typeof FRONT !== 'undefined') for (const s of FRONT.sites) { if (s.k === 'camp') spawn.push([s.x, s.y]); else site.push([s.x, s.y]); }
   for (const p of onEconomySource().posts) site.push([p.x, p.y]);
   if (typeof CEMETERIES !== 'undefined') for (const c of CEMETERIES) { const b = c.box; for (let y = b[1]; y <= b[3]; y++) for (let x = b[0]; x <= b[2]; x++) site.push([x, y]); }
+  if (typeof BW !== 'undefined') { for (const f of BW.forts) for (let y = f.y0 - 4; y <= f.y1 + 4; y++) for (let x = f.x0 - 4; x <= f.x1 + 4; x++) site.push([x, y]); for (const p of BW.pedestals) site.push([Math.floor(p.x), Math.floor(p.y)]); }   // BW-02: no house in or against a stronghold, nor on a town's standard
   const starter = typeof wildsStarterGates === 'function' ? wildsStarterGates().map(g => ({ x: g[0], y: g[1], r: WILDS_STARTER.safe })) : [];
   const mask = HS.maskFrom({ W, H, base, town, starter, near: { road, spawn, node, site } });
   const count = {}; for (let i = 0; i < N; i++) { const k = HS.reasonName(mask[i]); count[k] = (count[k] || 0) + 1; }
@@ -1036,7 +1037,7 @@ function owEnter(L, w) {
   ecoSpecies();   // the wildlife species the server may send (deer, hare, bear) have their art data
   ents.unshift(P); P.sw = SF.newSwing(); P.movedAt = -99; P.drawn = false;
   P.hp = you.hp ?? P.hp; P.ghost = !!you.ghost; P.armed = false; owGhSelf(you);
-  ONW = { L, ignores: owIgnoreList(ch.ignores), nid: you.nid, combat: !!(w.authoritative && w.authoritative.combat), items: !!(w.authoritative && w.authoritative.items), economy: !!(w.authoritative && w.authoritative.economy), magic: !!(w.authoritative && w.authoritative.magic), gather: !!(w.authoritative && w.authoritative.gathering), craft: !!(w.authoritative && w.authoritative.crafting), chests: !!(w.authoritative && w.authoritative.chests), pets: !!(w.authoritative && w.authoritative.pets), stealth: !!(w.authoritative && w.authoritative.stealth), lore: !!(w.authoritative && w.authoritative.lore), track: !!(w.authoritative && w.authoritative.track), locks: !!(w.authoritative && w.authoritative.locks), bard: !!(w.authoritative && w.authoritative.bard), theft: !!(w.authoritative && w.authoritative.theft), trading: !!(w.authoritative && w.authoritative.trade), partyOn: !!(w.authoritative && w.authoritative.party), guildOn: !!(w.authoritative && w.authoritative.guild), guild: null, ginv: null, gdir: null, party: null, pinv: null, pstat: new Map(), trade: null, counter: null, uidOf: new Map(), charId: ch.id, world, ctx: Object.assign(SF_MOVEMENT.ctxFor(SF, P), { ghost: !!you.ghost }), ps: { x: you.x, y: you.y, stam: you.stam, sect: you.sect || 0, t: you.t || 0, lastDrain: you.ld ?? -99, sc: you.sc || 0, sl: you.sl || 0 }, seq: 0, pending: [], batch: [], wasMoving: false,
+  ONW = { L, ignores: owIgnoreList(ch.ignores), nid: you.nid, combat: !!(w.authoritative && w.authoritative.combat), items: !!(w.authoritative && w.authoritative.items), economy: !!(w.authoritative && w.authoritative.economy), magic: !!(w.authoritative && w.authoritative.magic), gather: !!(w.authoritative && w.authoritative.gathering), craft: !!(w.authoritative && w.authoritative.crafting), chests: !!(w.authoritative && w.authoritative.chests), pets: !!(w.authoritative && w.authoritative.pets), stealth: !!(w.authoritative && w.authoritative.stealth), lore: !!(w.authoritative && w.authoritative.lore), track: !!(w.authoritative && w.authoritative.track), locks: !!(w.authoritative && w.authoritative.locks), bard: !!(w.authoritative && w.authoritative.bard), theft: !!(w.authoritative && w.authoritative.theft), trading: !!(w.authoritative && w.authoritative.trade), partyOn: !!(w.authoritative && w.authoritative.party), guildOn: !!(w.authoritative && w.authoritative.guild), bannerOn: !!(w.authoritative && w.authoritative.banner), guild: null, ginv: null, gdir: null, party: null, pinv: null, pstat: new Map(), trade: null, counter: null, uidOf: new Map(), charId: ch.id, world, ctx: Object.assign(SF_MOVEMENT.ctxFor(SF, P), { ghost: !!you.ghost }), ps: { x: you.x, y: you.y, stam: you.stam, sect: you.sect || 0, t: you.t || 0, lastDrain: you.ld ?? -99, sc: you.sc || 0, sl: you.sl || 0 }, seq: 0, pending: [], batch: [], wasMoving: false,
     remotes: new Map(), hbTick: 0, hbSent: '', corrections: 0, lastErr: 0, acked: you.ack, notice: w.notice, viewRadius: w.world.viewRadius };
   ONW.hbSent = JSON.stringify(P.hotbar.slice(0, ONP.HOTBAR_SLOTS || 12).map(owSlotNorm));   // MP-05-03b: what the server holds now
   hsSetAll(w.houses);   // MP-08h-02: the realm's houses, built from the town kit (src/housing-ui.js)
@@ -1879,8 +1880,53 @@ function owBannerNews(p) {
   const W = ONW; if (!W) return;
   if (p.b && typeof p.b === 'object') W.banner = p.b;
   if (p.ask && typeof p.ask === 'object') { const a = p.ask, d = Array.isArray(a.drop) ? a.drop.slice(0, 100) : []; log(`Swear ${String(a.guild || 'your guild')} to the ${a.side === 'pact' ? 'Scarlet Pact' : "Crown's Oath"}? ${d.length ? 'These cannot follow and leave the guild: ' + d.map(x => String(x.name || 'someone') + ' (' + String(x.why || '') + ')').join(', ') + '. ' : ''}${a.later ? a.later + ' away will be asked when they return. ' : ''}Swear again to confirm.`, '#e0c070'); }
+  if (p.ask && typeof p.ask === 'object') W.bannerAsk = p.ask; else if (p.b) W.bannerAsk = null;
   if (p.msg) log(String(p.msg), '#e0c070');
+  if (PANEL === 'bannerstone') renderPanel(true);
   refreshHud();
+}
+/* BW-02: the banner stone's window (docs/design/BANNER_WAR.md §3). Use a side's stone in its stronghold (E or the Interact button):
+   the window shows your standing, the two sides and which is open, and Swear or Resign. A guildmaster swearing the guild first sees
+   who cannot follow (they leave the guild) and swears again to confirm. Carved-wood panel, like every other: it never hides the HUD
+   and walking (WASD, the stick) closes nothing. The server decides everything; this page only asks. */
+const OW_BANNER_ACTS = new Set(['bwswear', 'bwconfirm', 'bwresign', 'bwview']);
+function owBannerOpen(stone) {
+  const W = ONW; if (!W || !W.bannerOn) return log('The banner war is not open on this server.', '#ffb070');
+  W.bannerStone = stone; W.bannerAsk = null; owSend('banner', { op: 'view' }); openPanel('bannerstone');
+}
+function owBannerDays(ms) { const d = Math.max(1, Math.ceil((ms || 0) / 86400000)); return d + (d === 1 ? ' day' : ' days'); }
+function owBannerPanel() {
+  const W = ONW; if (!W || !W.bannerOn) return null;
+  const st = W.bannerStone, side = st && (st.side === 'oath' || st.side === 'pact') ? st.side : 'oath', B = typeof SF_BANNER !== 'undefined' ? SF_BANNER : null;
+  const S = B ? B.SIDE[side] : { name: side === 'pact' ? 'Scarlet Pact' : "Crown's Oath", patron: '', stronghold: '' }, o = side === 'oath' ? 'pact' : 'oath', O = B ? B.SIDE[o] : { name: o === 'pact' ? 'Scarlet Pact' : "Crown's Oath" };
+  const b = W.banner || {}, mine = b.side === 'oath' || b.side === 'pact' ? b.side : null, c = b.counts || { oath: 0, pact: 0 }, open = b.open || { oath: true, pact: true };
+  const far = !st || !P || Math.hypot(st.x - P.x, st.y - P.y) > 3;
+  let h = `<div class="sec">The banner stone of the ${esc(S.name)}</div>`;
+  h += `<p class="note">${side === 'oath' ? 'Sworn to Lord Scottish and the King\'s peace.' : 'Sworn to Vharra the Red. The Pact takes murderers.'} Those sworn to one side may fight and loot those sworn to the other anywhere, in town too, without crime, and the town guard stays out of it. Greenhands cannot swear.</p>`;
+  h += `<div class="row"><span class="nm">${esc(S.name)} <small>${c[side] | 0} sworn · ${open[side] ? 'open' : 'full for now'}</small></span></div><div class="row"><span class="nm">${esc(O.name)} <small>${c[o] | 0} sworn · ${open[o] ? 'open' : 'full for now'}</small></span></div>`;
+  h += '<div class="sec">You</div>';
+  if (mine) h += `<p class="note">You are sworn to the ${esc(B ? B.SIDE[mine].name : mine)}${b.guild ? ' with your guild' : ''}.${b.resigning ? ` You are leaving: you stay sworn, and an enemy, for ${owBannerDays(b.resignLeft)} more.` : ''}</p>`;
+  else h += `<p class="note">You are sworn to no side.${b.rejoinLeft > 0 ? ` You left a side not long ago: you may swear again in ${owBannerDays(b.rejoinLeft)}.` : ''}</p>`;
+  const a = W.bannerAsk;
+  if (a && a.side === side) {
+    const d = Array.isArray(a.drop) ? a.drop.slice(0, 100) : [];
+    h += `<div class="sec">Swear ${esc(String(a.guild || 'your guild'))} to the ${esc(S.name)}?</div>`;
+    h += d.length ? `<p class="note">These cannot follow and will leave the guild:</p>` + d.map(x => `<div class="row"><span class="nm">${esc(String(x.name || 'someone'))} <small>${esc(String(x.why || ''))}</small></span></div>`).join('') : '<p class="note">Everyone in the world can follow.</p>';
+    if (a.later) h += `<p class="note">${a.later | 0} away will be asked when they next come into the world.</p>`;
+    h += `<div class="acts">${btn('bwconfirm', 'Swear the guild', {}, 'ac')}${btn('bwview', 'Not now', {})}</div>`;
+  } else if (far) h += '<p class="note">Stand at the banner stone to swear or resign.</p>';
+  else if (!mine) h += `<div class="acts">${btn('bwswear', 'Swear to the ' + esc(S.name), {}, open[side] ? 'ac' : '')}</div><p class="note">Only one character of an account may be sworn. A guildmaster swears the whole guild; a member of a guild cannot swear alone. Leaving takes 7 days, and you may not swear again for 7 days after.</p>`;
+  else if (!b.resigning) h += `<div class="acts">${btn('bwresign', b.guild ? 'Resign the guild from the side' : 'Resign from the side', {})}</div><p class="note">You stay sworn, and an enemy, for 7 days after you resign.</p>`;
+  return ['Banner stone', h];
+}
+PANELS.bannerstone = owBannerPanel;
+function owBannerAct(a) {
+  const W = ONW, st = W.bannerStone, side = st && (st.side === 'oath' || st.side === 'pact') ? st.side : null;
+  if (a === 'bwview') { W.bannerAsk = null; owSend('banner', { op: 'view' }); return; }
+  if (a === 'bwresign') { if (!(P.bwResign && GT < P.bwResign)) { P.bwResign = GT + 4; return log('Press Resign again to leave your side. You stay sworn for 7 days.', '#ffb070'); } P.bwResign = 0; owSend('banner', { op: 'resign' }); return; }
+  if (!side) return;
+  if (a === 'bwswear') { owSend('banner', { op: 'swear', side }); return; }
+  if (a === 'bwconfirm') { W.bannerAsk = null; owSend('banner', { op: 'swear', side, confirm: true }); return; }
 }
 function owGuildEnemy(e) { return typeof ONW !== 'undefined' && !!ONW && owGuildStanding(e) === 'enemy'; }
 /* the abbreviation drawn after a name: another player's when shown, your own when you show it */
@@ -2625,6 +2671,7 @@ function owInteract(survey) {
   const sel = P.sel;
   if (!survey && sel && sel.kind === 'corpse' && sel.online) return owOpenRemains(sel);
   if (!survey && sel && sel.kind === 'npc' && (sel.keeper || (sel.stall && sel.life && sel.life.goal && sel.life.goal.act !== 'travel'))) return owOpenCounter(sel);   // MP-04-01d: the merchant's stall too
+  if (!survey && typeof bwNearStone === 'function') { const bs = bwNearStone(2.5); if (bs) return owBannerOpen(bs); }   // BW-02: a banner stone beside you
   if (!survey && ONW.chests && owDevice()) return;   // MP-05-09b: a lever or a chest beside you (game.js interactExtra, src/liarskeep.js lkInteract)
   if (!survey && ONW.craft && !(sel && sel.kind === 'node' && owNodeDist(sel) <= owNodeReach(sel))) { const st = nearestStation(['forge', 'anvil', 'bench', 'still', 'fire']); if (st) return openCraft(st.k); }   // MP-05-05: game.js interact
   if (!ONW.gather) return log('Gathering is not online on this server.', '#ffb070');
@@ -2804,6 +2851,7 @@ document.addEventListener('click', e => {
   if (fb && ONW.magic && ((fb.dataset.a === 'abil' && fb.dataset.id === 'meditate') || (fb.dataset.a === 'skuse' && fb.dataset.k === 'meditation'))) { e.preventDefault(); e.stopImmediatePropagation(); try { if (fb.dataset.a === 'skuse') closePanel(); owMeditate(); } catch (x) { console.error(x); } return; }   // MP-05-06b: active meditation
   if (fb && ONW.magic && ONW.items && fb.dataset.a === 'mlearn') { e.preventDefault(); e.stopImmediatePropagation(); try { owLearn(fb.dataset.s); } catch (x) { console.error(x); } return; }   // MP-05-06b: a scroll into the book
   if (fb && ONW.magic && OW_MAGIC_ACTS.has(fb.dataset.a)) return;   // MP-05-06: the book's tabs and details draw; Cast, Read and Cancel reach the server through castSlot / cancelCast
+  if (fb && ONW.bannerOn && OW_BANNER_ACTS.has(fb.dataset.a)) { e.preventDefault(); e.stopImmediatePropagation(); try { owBannerAct(fb.dataset.a); } catch (x) { console.error(x); } return; }   // BW-02: the banner stone
   if (fb && ONW.guildOn && OW_GUILD_ACTS.has(fb.dataset.a)) { e.preventDefault(); e.stopImmediatePropagation(); try { owGuildAct(fb.dataset.a, fb.dataset); } catch (x) { console.error(x); } return; }   // MP-08c
   if (fb && ONW.partyOn && OW_PARTY_ACTS.has(fb.dataset.a)) { e.preventDefault(); e.stopImmediatePropagation(); try { owPartyAct(fb.dataset.a, fb.dataset); } catch (x) { console.error(x); } return; }   // MP-08b
   if (fb && OW_HELP_ACTS.has(fb.dataset.a)) { e.preventDefault(); e.stopImmediatePropagation(); try { owHelpAct(fb.dataset.a, fb.dataset); } catch (x) { console.error(x); } return; }   // MP-08d: the help menu

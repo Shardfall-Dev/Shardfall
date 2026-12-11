@@ -1382,6 +1382,7 @@ function genWorld() {
   ecoGenerate();   // Living World phase 3: habitat regions, wildlife spawners, camps (own seeded stream: the map is unchanged)
   genBellSite();   // the Sunken Bell's entrance by Abeerdoom: after every population, on its own stream, so no spawner moves
   genStoreys();   // two-storey buildings: upper floors in sealed sea pockets, stairs, lifted roofs (src/storeys.js; fixed data, no dice, after everything else)
+  genStrongholds();   // BW-02: the banner war's two strongholds and the four town standards (src/banner.js; last of all, nothing else moves)
   for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const t = map[y * W + x]; if (t === T.LP) LIGHTS.push({ x, y, r: 5 }); if (t === T.FG) LIGHTS.push({ x, y, r: 4 }); if (t === T.AK) LIGHTS.push({ x, y, r: 4 }); }
 }
 const RES = new Map();

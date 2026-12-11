@@ -430,8 +430,8 @@ function annTick() {
   const g = annNearGate(.8); if (!g) { if (!annNearGate(1.9)) st.out = true; if (PANEL === 'mgpick' && MGPICK && Math.hypot(MGPICK.x - P.x, MGPICK.y - P.y) > 3.3) { MGPICK = null; closePanel(); } return; }
   if (st.out && PANEL !== 'mgpick') { st.out = false; annOpenGate(g); }
 }
-function annInteract() { if (frontierInteract()) return true; const g = annNearGate(3.1); if (g) { annOpenGate(g); return true; } const s = annNearSign(2.2); if (s) { log('The sign reads: ' + s.lines.join(' · '), '#e8d8b0'); return true; } return false; }
-function annCanInteract() { return !!(P && (frontierCanInteract() || annNearGate(3.1) || annNearSign(2.2))); }
+function annInteract() { if (frontierInteract()) return true; if (typeof bwInteract === 'function' && bwInteract()) return true; const g = annNearGate(3.1); if (g) { annOpenGate(g); return true; } const s = annNearSign(2.2); if (s) { log('The sign reads: ' + s.lines.join(' · '), '#e8d8b0'); return true; } return false; }
+function annCanInteract() { return !!(P && (frontierCanInteract() || (typeof bwCanInteract === 'function' && bwCanInteract()) || annNearGate(3.1) || annNearSign(2.2))); }
 const annNearSign = r => ANN.signs.find(s => Math.hypot(s.x - P.x, s.y - P.y) <= r);
 
 /* ---------------- overlay, minimap and map symbols ---------------- */

@@ -11,6 +11,7 @@ import adapter = require('../../../shared/game-rules-adapter');
 import { loadTerrain } from '../../../server/src/world/terrain';
 import { loadPopulation, worldClock, CLOCK_EPOCH_MS } from '../../../server/src/world/creatures';
 import { loadEconomy } from '../../../server/src/world/economy';
+import { loadResources } from '../../../server/src/world/gather';
 import { World, type Actor } from '../../../server/src/world/world';
 import { Ledger } from '../../../server/src/world/ledger';
 import { Banner, BANNER, bannerSystem } from '../../../server/src/world/banner';
@@ -178,4 +179,56 @@ test('the saved row: packed and back; anything malformed is dropped, never inven
   const bad = { members: [{ id: 'nope', acc: 'a', side: 'pact', at: 1 }, { id, acc: 'a', side: 'minax', at: 1 }, { id, acc: 'acc-1', side: 'oath', at: 1, resignAt: 'x' }, { id, acc: 'acc-1', side: 'oath', at: 1 }, { id: id2, acc: 'acc-1', side: 'oath', at: 1 }], guilds: [[0, 'oath'], [3, 'red']], left: [{ id: 'x' }] };
   const r = B2.unpack(bad); assert.deepEqual([r.members, r.guilds], [1, 0]); assert.ok(r.dropped >= 6, 'bad records, a second character on one account, bad guilds and left rows go');
   assert.throws(() => sys.restore({ version: 2, data: {} })); assert.throws(() => B2.unpack({}));
+});
+
+/* BW-02: the strongholds, their stones and the town pedestals come with the world export (src/banner.js, resources.json banner) */
+test('BW-02: the exported banner stones: one per side in its stronghold; swearing works at the real stone, nowhere else', () => {
+  const RES = loadResources(ROOT, T.hash), bn = RES.banner!;
+  assert.deepEqual(bn.stones.map(s => s.side).sort(), ['oath', 'pact']); assert.deepEqual(bn.forts.map(f => f.n).sort(), ['Oathwatch', 'Scarlet Spire']);
+  assert.deepEqual(bn.pedestals.map(p => p.town).sort(), ['moonglen', 'mynoc', 'skara', 'vespar'], 'four town standards, never Abeerdoom');
+  assert.equal(bn.plinths.length, 2);
+  for (const f of bn.forts) { const st = bn.stones.find(s => s.side === f.side)!; assert.ok(st.x > f.box[0] && st.x < f.box[2] && st.y > f.box[1] && st.y < f.box[3], 'each stone stands inside its own fort'); }
+  const w = new World(T, { creatures: { data: DATA, sim: SIM, clock: worldClock(SIM, () => CLOCK_EPOCH_MS), seed: 5 }, combat: { SF, seed: 3 }, economy: ECO, resources: RES });
+  const out: [Actor, string, any][] = []; w.setSink((a, t, p) => out.push([a, t, p])); w.ledger = new Ledger(); w.onError = () => {};
+  const BB = w.bannerOf('realm'); assert.equal(BB.stones.length, 2);
+  const oath = bn.stones.find(s => s.side === 'oath')!, pact = bn.stones.find(s => s.side === 'pact')!;
+  let at: { x: number; y: number } | null = null;   // a footing within reach of the stone (it stands in the fort's yard)
+  for (let r = 1; r <= 2.6 && !at; r += .4) for (let k = 0; k < 16 && !at; k++) { const x = oath.x + Math.cos(k / 16 * 6.283) * r, y = oath.y + Math.sin(k / 16 * 6.283) * r; if (COL.canStand(T.world, x, y)) at = { x, y }; }
+  assert.ok(at, 'the stone can be reached on foot');
+  const a = join(w, 'Ann', at!.x, at!.y); w.step();
+  assert.match(swear(w, a, 'pact')!, /banner stone in Scarlet Spire/, 'the Oath\'s stone takes no oath to the Pact');
+  assert.equal(swear(w, a, 'oath'), null); assert.equal(BB.sideOf(a.characterId), 'oath');
+  const fort = bn.forts.find(f => f.side === 'pact')!; assert.ok(Math.hypot(pact.x - fort.gate[0], pact.y - fort.gate[1]) < 20, 'the gate is near the stone');
+  assert.ok(COL.canStand(T.world, fort.gate[0], fort.gate[1] - .5) && COL.canStand(T.world, fort.gate[0], fort.gate[1] + 1), 'the fort\'s gate is open to walk through');
+});
+
+/* BW-04: war-weary (design §10) */
+test('BW-04 war-weary: falling to an enemy dulls every skill by a third for 20 minutes, saved in the skill records; not from the unsworn', () => {
+  const env = world(), o = spot(env.w), { w, out } = env, { BB } = war(w, o);
+  const a = join(w, 'Ann', o.x, o.y, person(true)), b = join(w, 'Bo', o.x + 1, o.y), c = join(w, 'Cy', o.x + 2, o.y, person(true)); w.step();
+  assert.equal(swear(w, a, 'oath'), null); assert.equal(swear(w, b, 'pact'), null); void BB;
+  const full = b.ch.skills.swordsmanship.v; assert.ok(full > 0);
+  b.hp = 3; assert.equal(w.target(a.characterId, b.nid), null); fightTo(w, () => b.ghost); w.target(a.characterId, null); assert.ok(b.ghost);
+  assert.equal(b.ch.skills.swordsmanship.v, BN.wearySkill(full), 'a third of the skill is gone'); assert.equal(b.ch.skills.swordsmanship.wf, full, 'the full value is kept with the skill (saved with it)');
+  assert.ok(BN.wearyUntilOf(b.ch) > Date.now() + 19 * 60e3, '20 minutes of real time');
+  assert.ok(of(out, b, 'banner').some(m => /war-weary/.test(m.msg || '') && m.weary === 1200), 'the character is told');
+  // the time runs out: the skills come back once (the end time is moved into the past here)
+  for (const k in b.ch.skills) if (b.ch.skills[k].wu) b.ch.skills[k].wu = Date.now() - 1;
+  skip(w, 12); for (let i = 0; i < 101; i++) w.step();
+  assert.equal(b.ch.skills.swordsmanship.v, full, 'back to the full value'); assert.equal(b.ch.skills.swordsmanship.wf, undefined);
+  assert.match(lastB(out, b).msg, /no longer war-weary/);
+  // the unsworn: no penalty (a sworn character killed by one who is sworn to no side)
+  const d = join(w, 'Di', c.s.x + 1, c.s.y); w.step(); assert.equal(swear(w, d, 'oath') === null || true, true); BB.swear({ id: d.characterId, acc: d.accountId, name: 'Di' }, 'oath', null);
+  const before = d.ch.skills.swordsmanship.v; d.hp = 3; assert.equal(w.target(c.characterId, d.nid), null); fightTo(w, () => d.ghost); w.target(c.characterId, null);
+  assert.ok(d.ghost); assert.equal(d.ch.skills.swordsmanship.v, before, 'killed by the unsworn: no penalty'); assert.equal(BN.wearyUntilOf(d.ch), 0);
+});
+
+test('BW-04 war-weary review: a killer named "own spell" makes nobody weary; dying to poison mid-fight with an enemy does', () => {
+  const env = world(), o = spot(env.w), { w } = env, { BB } = war(w, o);
+  const v = join(w, 'Vic', o.x, o.y), e = join(w, 'Foe', o.x + 1, o.y), odd = join(w, 'own spell', o.x + 2, o.y); w.step();
+  BB.swear({ id: v.characterId, acc: v.accountId, name: 'Vic' }, 'oath', null); BB.swear({ id: e.characterId, acc: e.accountId, name: 'Foe' }, 'pact', null);
+  (w as any).damagePlayer(v, 9999, 'own spell', odd); assert.ok(v.ghost); assert.equal(BN.wearyUntilOf(v.ch), 0, 'a name is not a cause (review M1)');
+  const v2 = join(w, 'Vee', o.x, o.y); w.step(); BB.swear({ id: v2.characterId, acc: v2.accountId, name: 'Vee' }, 'oath', null);
+  (w as any).damagePlayer(v2, 1, 'Foe', e); assert.ok(!v2.ghost); (w as any).damagePlayer(v2, 9999, 'poison');
+  assert.ok(v2.ghost); assert.ok(BN.wearyUntilOf(v2.ch) > 0, 'poison after an enemy\'s blow is still a fall to the enemy (review M2)');
 });

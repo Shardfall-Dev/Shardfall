@@ -140,6 +140,37 @@
   /* a skill value (tenths) as a war-weary character uses it */
   B.wearySkill = v => Math.floor((v || 0) * (1 - B.CFG.wearyFrac));
 
+  /* the penalty on the character's own skills (BW-04, server): each skill above 0 drops to two thirds and remembers its full value in
+     the skill's own record ({ v, wf, wu }: full value, war-weary until, epoch ms), so it is saved with the skills in one write and a
+     restart never loses or doubles it. A second fall while war-weary only moves the end. Returns the changed skills [{ skill, value }]. */
+  B.wearyApply = (ch, until) => {
+    const out = []; if (!ch || !ch.skills || !Number.isFinite(until)) return out;
+    const on = B.wearyUntilOf(ch) > 0;
+    for (const k in ch.skills) { const s = ch.skills[k]; if (!s || !Number.isFinite(s.v)) continue;
+      if (on) { if (Number.isFinite(s.wf)) s.wu = Math.max(s.wu || 0, until); continue; }
+      const n = B.wearySkill(Math.max(0, s.v)); s.wf = Math.max(0, s.v); s.wu = until; if (n !== s.v) { s.v = n; out.push({ skill: k, value: n }); } }
+    return out;
+  };
+  /* when the character is war-weary until (0: it is not) */
+  B.wearyUntilOf = ch => { let u = 0; if (ch && ch.skills) for (const k in ch.skills) { const s = ch.skills[k]; if (s && Number.isFinite(s.wf) && Number.isFinite(s.wu)) u = Math.max(u, s.wu); } return u; };
+  /* the skills come back once the time is over: each to its full value (a skill raised past it keeps the higher), never pushing the
+     total past `cap`: anything over the cap comes off the skills that grew past their full value while weary (what was learned with
+     the room the penalty freed is paid back), never off a skill's own full value. A full value is never above `max` (one skill's
+     ceiling). Idempotent. Returns the changed skills. `now` before the end: nothing changes. */
+  B.wearyRestore = (ch, now, cap, max) => {
+    const out = [], u = B.wearyUntilOf(ch); if (!u || now < u) return out;
+    const top = Number.isFinite(max) ? max : Infinity, next = {}; let total = 0;
+    const keys = Object.keys(ch.skills).sort();
+    for (const k of keys) { const s = ch.skills[k]; if (!s || !Number.isFinite(s.v)) continue; const wf = Number.isFinite(s.wf) ? Math.max(0, Math.min(top, s.wf)) : 0;
+      next[k] = { wf, v: Math.max(s.v, wf) }; total += next[k].v; }
+    let over = Number.isFinite(cap) ? Math.max(0, total - cap) : 0;
+    for (const k of keys) { if (!over) break; const n = next[k]; if (!n) continue; const cut = Math.min(over, Math.max(0, n.v - n.wf)); n.v -= cut; over -= cut; }
+    for (const k of keys) { const s = ch.skills[k]; if (!s) continue; const n = next[k]; delete s.wf; delete s.wu; if (n && n.v !== s.v) { s.v = n.v; out.push({ skill: k, value: s.v }); } }
+    return out;
+  };
+  /* the murderer's restoration penalty while war-weary: the full values shrink too, so it still holds once the weariness is over */
+  B.wearyScale = (ch, frac) => { if (!ch || !ch.skills || !(frac > 0)) return; for (const k in ch.skills) { const s = ch.skills[k]; if (s && Number.isFinite(s.wf)) s.wf = Math.floor(s.wf * (1 - frac)); } };
+
   B.LINES = {
     sworn: s => `You swear yourself to the ${B.SIDE[s].name}. Its enemies may fight you anywhere, and you them, without crime.`,
     guildSworn: (g, s) => `${g} swears itself to the ${B.SIDE[s].name}.`,
@@ -148,6 +179,7 @@
     guildResign: (g, s, d) => `${g} resigns from the ${B.SIDE[s].name}. Its members stay sworn for ${d} more days.`,
     left: s => `You are no longer sworn to the ${B.SIDE[s].name}.`,
     dropped: (n, why) => `${n} cannot follow the guild to a side (${why}) and is removed from the guild.`,
-    weary: 'You are war-weary: your skills are dulled for twenty minutes.' };
+    weary: 'You are war-weary: your skills are dulled for twenty minutes.',
+    wearyEnd: 'You are no longer war-weary: your skills come back to you.' };
   return B;
 });

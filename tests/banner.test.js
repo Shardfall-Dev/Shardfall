@@ -45,5 +45,24 @@ eq([B.killCounts(Object.assign({}, ok, { sameAddress: true }), 0), B.killCounts(
 eq(B.killCounts(Object.assign({}, ok, { recent: [{ acc: 'k', at: 0 }] }), 3 * 36e5), null, 'the repeat list forgets after 3 h');
 eq(B.noteGiver([{ acc: 'a', at: 0 }, { acc: 'b', at: 1 }, { acc: 'c', at: 2 }, { acc: 'd', at: 3 }, { acc: 'e', at: 4 }], 'f', 5).map(x => x.acc), ['b', 'c', 'd', 'e', 'f'], 'the givers list holds five');
 eq([B.weary(B.wearyUntil(0), 20 * 60e3 - 1), B.weary(B.wearyUntil(0), 20 * 60e3), B.wearySkill(900)], [true, false, 600], 'war-weary: a third of every skill for 20 minutes');
+{ // BW-04: the penalty on a character's skills, saved in the skill records, restored once, within the skill cap
+  const ch = { skills: { swords: { v: 900 }, tactics: { v: 300 }, none: { v: 0 } } };
+  eq(B.wearyApply(ch, 5000), [{ skill: 'swords', value: 600 }, { skill: 'tactics', value: 200 }], 'war-weary: two thirds of each skill');
+  eq([ch.skills.swords.wf, ch.skills.swords.wu, ch.skills.none.wf, B.wearyUntilOf(ch)], [900, 5000, 0, 5000], 'the full value and the end ride in the skill records');
+  eq(B.wearyApply(ch, 9000), [], 'a second fall only moves the end'); eq([ch.skills.swords.v, B.wearyUntilOf(ch)], [600, 9000], 'no double loss');
+  eq(B.wearyRestore(ch, 8999, 7000), [], 'nothing before the end');
+  ch.skills.tactics.v = 250;   // learned while weary
+  eq(B.wearyRestore(ch, 9000, 7000), [{ skill: 'swords', value: 900 }, { skill: 'tactics', value: 300 }], 'back to the full values');
+  eq([B.wearyUntilOf(ch), 'wf' in ch.skills.swords, 'wu' in ch.skills.swords], [0, false, false], 'the records are cleared');
+  eq(B.wearyRestore(ch, 99999, 7000), [], 'restoring twice gives nothing (a restart never doubles it)');
+  const capped = { skills: { a: { v: 600 }, b: { v: 100 } } }; B.wearyApply(capped, 1); capped.skills.b.v = 300;   // b grew with the room the penalty freed
+  B.wearyRestore(capped, 1, 700); eq([capped.skills.a.v, capped.skills.b.v], [600, 100], 'the restored total never passes the skill cap: the growth is paid back, never a full value');
+  { const sk = {}; for (const k of ['a', 'b', 'c', 'd', 'e', 'f', 'g']) sk[k] = { v: 1000 }; sk.resist = { v: 0 }; const c7 = { skills: sk };   // review M3: seven at 1000, resist learned while weary
+    B.wearyApply(c7, 1); c7.skills.resist.v = 150; B.wearyRestore(c7, 1, 7000);
+    eq([['a', 'b', 'c', 'd', 'e', 'f', 'g'].every(k => c7.skills[k].v === 1000), c7.skills.resist.v], [true, 0], 'every skill comes back whole; only what grew while weary pays for the cap'); }
+  { const big = { skills: { a: { v: 500, wf: 99999, wu: 1 } } }; B.wearyRestore(big, 1, 7000, 1000); eq(big.skills.a.v, 1000, 'a full value is never above one skill\'s ceiling'); }
+  const red = { skills: { a: { v: 900 } } }; B.wearyApply(red, 10); B.wearyScale(red, .2); B.wearyRestore(red, 10, 7000);
+  eq(red.skills.a.v, 720, 'a murderer\'s restoration penalty taken while weary stays after it');
+  const grown = { skills: { a: { v: 300 } } }; B.wearyApply(grown, 10); grown.skills.a.v = 330; B.wearyScale(grown, .1); eq(grown.skills.a.v, 330, 'the scaling never cuts the live value (review L4: no double penalty)'); }
 eq(typeof B.LINES.sworn('oath'), 'string', 'the lines exist');
 if (fails) { console.log(fails + ' FAILED'); process.exit(1); } console.log('all banner core checks passed');

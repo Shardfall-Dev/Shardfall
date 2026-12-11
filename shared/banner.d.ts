@@ -37,7 +37,11 @@ export declare function noteGiver(recent: { acc: string; at: number }[] | null |
 export declare function wearyUntil(now: number): number;
 export declare function weary(until: number | null | undefined, now: number): boolean;
 export declare function wearySkill(v: number): number;
+export declare function wearyApply(ch: any, until: number): { skill: string; value: number }[];
+export declare function wearyUntilOf(ch: any): number;
+export declare function wearyRestore(ch: any, now: number, cap?: number, max?: number): { skill: string; value: number }[];
+export declare function wearyScale(ch: any, frac: number): void;
 export declare const LINES: {
   sworn(s: Side): string; guildSworn(g: string, s: Side): string; joinedSide(s: Side): string; resign(s: Side, d: number): string; guildResign(g: string, s: Side, d: number): string;
-  left(s: Side): string; dropped(n: string, why: string): string; weary: string;
+  left(s: Side): string; dropped(n: string, why: string): string; weary: string; wearyEnd: string;
 };

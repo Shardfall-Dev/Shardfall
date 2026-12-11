@@ -393,7 +393,7 @@ export class World {
   private sink: Sink = () => {};
   readonly viewRadius: number;
   stats = { houses: 0, housesPlaced: 0, housesRefused: 0, houseDoors: 0, houseEjects: 0, houseEdits: 0, errors: 0, lastTickAt: 0, ticks: 0, overruns: 0, lastStepMs: 0, maxStepMs: 0, totalStepMs: 0, inputsApplied: 0, inputsDropped: 0, stairs: 0, doors: 0, doorsRefused: 0, travels: 0, gatesOpened: 0, gateSteps: 0, fieldsRaised: 0, fieldsDispelled: 0, inputsLate: 0, actors: 0, creatures: 0, creaturesActive: 0, creatureMs: 0, townsfolk: 0, guards: 0, guardKills: 0, entersDeferred: 0,
-    groundUnsaved: 0, groundDecayed: 0, groundDecayedItems: 0, groundDecayedGold: 0, commandsUndone: 0, undoFailed: 0, strokes: 0, nodesRefilled: 0, crafts: 0, repairs: 0, picks: 0, searches: 0, creaturesFound: 0, creaturesUnveiled: 0, veils: 0, unveiled: 0, hideTries: 0, loreUses: 0, begged: 0, meditations: 0, hidden: 0, revealed: 0, peopleFound: 0, trapsFound: 0, trapsDisarmed: 0, chestsOpened: 0, mapsDropped: 0, mapsDecoded: 0, treasuresDug: 0, trapsSprung: 0, mimicsWoken: 0, levers: 0, fixturesUsed: 0, fixturesBack: 0, fixturesWoke: 0, summoned: 0, floods: 0, floodBurns: 0, tamed: 0, petsDied: 0, petPvp: 0, petsFed: 0, petsWild: 0, vetTreated: 0, lores: 0, herded: 0, conjured: 0, banished: 0, conjuredFaded: 0, drillsRisen: 0, drillsGone: 0, carved: 0, kindling: 0, firesLit: 0, campsMade: 0, campsCleared: 0, creatureBites: 0, creatureKills: 0, tradesOpened: 0, tradesDone: 0, songs: 0, calmed: 0, enticed: 0, provoked: 0, snoops: 0, snoopsFailed: 0, steals: 0, stolen: 0, stolenFromPeople: 0, thievesCaught: 0, tracks: 0, locksTurned: 0, boxesDisarmed: 0, partiesFormed: 0, partyJoins: 0, guildsFounded: 0, guildJoins: 0, guildsEnded: 0, guildWars: 0, guildWarsEnded: 0 };
+    groundUnsaved: 0, groundDecayed: 0, groundDecayedItems: 0, groundDecayedGold: 0, commandsUndone: 0, undoFailed: 0, strokes: 0, nodesRefilled: 0, crafts: 0, repairs: 0, picks: 0, searches: 0, creaturesFound: 0, creaturesUnveiled: 0, veils: 0, unveiled: 0, hideTries: 0, loreUses: 0, begged: 0, meditations: 0, hidden: 0, revealed: 0, peopleFound: 0, trapsFound: 0, trapsDisarmed: 0, chestsOpened: 0, mapsDropped: 0, mapsDecoded: 0, treasuresDug: 0, trapsSprung: 0, mimicsWoken: 0, levers: 0, fixturesUsed: 0, fixturesBack: 0, fixturesWoke: 0, summoned: 0, floods: 0, floodBurns: 0, tamed: 0, petsDied: 0, petPvp: 0, petsFed: 0, petsWild: 0, vetTreated: 0, lores: 0, herded: 0, conjured: 0, banished: 0, conjuredFaded: 0, drillsRisen: 0, drillsGone: 0, carved: 0, kindling: 0, firesLit: 0, campsMade: 0, campsCleared: 0, creatureBites: 0, creatureKills: 0, tradesOpened: 0, tradesDone: 0, songs: 0, calmed: 0, enticed: 0, provoked: 0, snoops: 0, snoopsFailed: 0, steals: 0, stolen: 0, stolenFromPeople: 0, thievesCaught: 0, tracks: 0, locksTurned: 0, boxesDisarmed: 0, partiesFormed: 0, partyJoins: 0, guildsFounded: 0, guildJoins: 0, guildsEnded: 0, guildWars: 0, guildWarsEnded: 0, wearied: 0, wearyEnded: 0 };
 
   constructor(public terrain: Terrain | null, opts: { viewRadius?: number; creatures?: CreatureOpts | null; combat?: CombatOpts | null; economy?: EconomyData | null; resources?: ResourceData | null; townsfolk?: TownsfolkData | null } = {}) {
     this.viewRadius = opts.viewRadius || P.VIEW_RADIUS; this.creatureOpts = opts.creatures || null;
@@ -547,6 +547,7 @@ export class World {
     if (a.ch && this.creatureOpts && o.pets !== undefined) this.petsIn(a, o.pets);   // MP-05-07: the character's pets come back beside it
     this.lawOf(o.realmId).adopt(o.characterId, this.now, cleanLaw(o.law)); a.noto = this.notoOf(a);   // the PvP law: its flag and murder counts, aged only by time in the world
     this.guard('banner', () => this.bannerEnter(a));   // BW-03: a member of a guild that swore while it was away is checked now
+    if (a.ch && BN.wearyUntilOf(a.ch)) this.wearyPc.add(a.characterId);   // BW-04: still war-weary (or its time ran out while away: bannerStep gives the skills back)
     return { actor: a, resumed: false };
   }
   /* reannounce(): forget what this character's client was shown, so the next tick sends every actor in view again (resync) */
@@ -648,7 +649,7 @@ export class World {
       // 1a'''. guild invitations and war or alliance offers lapse (MP-08c)
       if (this.guildBooks.size && this.tick % 100 === 11) this.guard('guilds', () => this.guildStep());
       // 1a'''. banner war: resign windows that are over (BW-03)
-      if (this.bannerBooks.size && this.tick % 100 === 37) this.guard('banner', () => this.bannerStep());
+      if ((this.bannerBooks.size || this.wearyPc.size) && this.tick % 100 === 37) this.guard('banner', () => this.bannerStep());
       // 1a'''. taming attempts finish (MP-05-07)
       if (this.tames.size) for (const a of this.actors.values()) if (this.tames.has(a.characterId)) this.guard('tame', () => this.tameStep(a), () => { this.tames.delete(a.characterId); });
       // 1a'''. pet treatments finish, pets grow hungry (MP-05-07b)
@@ -1050,6 +1051,7 @@ export class World {
   /* death (game.js playerDies): a ghost, once. Online the belongings stay with the character until items are server-owned. */
   private die(a: Actor, by: string, from?: Actor | null, slain = false) {
     if (a.ghost) return;
+    this.guard('banner', () => this.bannerWeary(a, by, from));   // BW-04: a sworn character felled by an enemy (or by its own hand) is war-weary
     this.lawDied(a);   // PvP: the victim may report the characters who murdered it (docs/design/PVP_LAW.md)
     this.tradeLeft(a.characterId, 'died'); a.hp = 0; a.ghost = true; a.ghostAt = this.now; a.hidden = false; a.quiet = null; a.hiding = null; a.stealing = null; a.veil = null; a.armed = 0; a.war = false; a.dirty = true; a.mg.prep = null; a.mg.held = null;
     a.ctx = Object.assign({}, a.ctx, { ghost: true });
@@ -2474,6 +2476,7 @@ export class World {
     a.report = null; if (!a.ch) return;
     const frac = LAWC.statLoss(this.lawOf(a.realmId).counts(a.characterId, this.now).short); if (!frac) return;
     const before: Record<string, number> = {}; for (const k in a.ch.skills || {}) before[k] = a.ch.skills[k].v;
+    BN.wearyScale(a.ch, frac);   // BW-04: while war-weary the full values shrink too (the larger penalty shows)
     const lost = LAWC.applyStatLoss(a.ch, frac), out: Learned[] = [];
     for (const k in a.ch.skills || {}) if (a.ch.skills[k].v !== before[k]) out.push({ skill: k, value: a.ch.skills[k].v });
     const any = out[0] ? out[0].skill : Object.keys(a.ch.skills || {})[0];
@@ -6169,8 +6172,32 @@ export class World {
     this.bannerJoined(a, g, true);
   }
   private bannerStep() {
+    for (const id of [...this.wearyPc]) { const a = this.actors.get(id); if (!a || !a.ch) { this.wearyPc.delete(id); continue; }   // BW-04: war-weariness over
+      if (Date.now() < BN.wearyUntilOf(a.ch)) continue; this.wearyPc.delete(id);
+      const back = BN.wearyRestore(a.ch, Date.now(), this.SF ? this.SF.SKILL_CAP : undefined, this.SF ? this.SF.SKILL_MAX : undefined); a.dirty = true; this.learned(a, back as Learned[]); this.sendBanner(id, BN.LINES.wearyEnd, { weary: 0 }); this.stats.wearyEnded++; }
     for (const [realmId, BB] of this.bannerBooks) for (const m of BB.expire()) { const o = this.actors.get(m.id); if (o && o.realmId === realmId) { this.sendBanner(m.id, BN.LINES.left(m.side)); this.bannerRetag(m.id); } }
     for (const [id, ask] of this.bannerAsks) if (ask.until < this.now) this.bannerAsks.delete(id);
+  }
+  /* BW-04 (design §10): a sworn character killed by an enemy (its blow, its pet's or summon's, its spell, field, flask or trap: `from`
+     answers for all of them) or by its own hand (its own flask or spell) loses a third of every skill for 20 minutes of real time (so
+     does one who dies to anything while an enemy harmed it in the last two minutes). The
+     full values ride in the skill records ({ v, wf, wu }), so the penalty is saved with the skills in the death's own write and a
+     restart neither clears nor doubles it (shared/banner.js wearyApply / wearyRestore). Not on death to creatures, the unsworn or one's
+     own side. */
+  private wearyPc = new Set<string>();
+  private bannerWeary(a: Actor, by: string, from?: Actor | null) {
+    if (!a.ch || !a.characterId) return; const BB = this.bannerBooks.get(a.realmId); if (!BB || !BB.sideOf(a.characterId, true)) return;
+    /* own hand: no one answers for the blow and the cause is the character's own flask or spell (never a killer's name: `by` is
+       a name when someone answers for it). An enemy: the one who answers for the last blow, or any enemy who harmed it in the law's
+       aggression window (so dying to poison, a field or a creature in the middle of the fight is no way out). */
+    const self = from === a || (!from && (by === 'own flask' || by === 'own spell'));
+    let enemy = !!(from && from !== a && from.characterId && BB.enemies(a.characterId, from.characterId));
+    if (!enemy && a.harm) for (const [id, t] of a.harm) if (this.now - t <= LAWC.DEFAULTS.aggression && BB.enemies(a.characterId, id)) { enemy = true; break; }
+    if (!self && !enemy) return;
+    const until = Date.now() + BN.CFG.wearyMs, out = BN.wearyApply(a.ch, until);
+    this.wearyPc.add(a.characterId); a.dirty = true; this.stats.wearied++;
+    if (out.length) this.learned(a, out as Learned[]);
+    this.sendBanner(a.characterId, BN.LINES.weary, { weary: Math.round(BN.CFG.wearyMs / 1000) });
   }
   /* banner { op: 'view' | 'swear' | 'resign', side?, confirm? } */
   banner(characterId: string, p: BannerCmd): string | null {

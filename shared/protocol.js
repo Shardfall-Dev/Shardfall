@@ -314,7 +314,9 @@
    a second with confirm: true within 60 s does it), { op: 'resign' } (7 days still sworn; a guildmaster resigns the guild). The
    character hears combat { k: 'banner', b: { side, resigning, resignLeft, guild, rejoinLeft, counts, open }, ask?, msg? };
    actor.enter and gtag carry bs ('o' or 'p') for a sworn player. Enemies (sworn to different sides) fight and loot each other
-   without crime (shared/law.js atWar). Refusals: combat { k: 'refused', what: 'banner', reason }. */
+   without crime (shared/law.js atWar). Refusals: combat { k: 'refused', what: 'banner', reason }.
+   Since build vNEXT (BW-02/BW-04): the banner stones are the world's (resources.json banner); combat { k: 'banner', weary } tells
+   a character it is war-weary (seconds) or no longer (0); its skills' new values come as ever with 'learned'. */
 (function (root, factory) {
   const P = factory();
   if (typeof module !== 'undefined' && module.exports) module.exports = P; else root.SF_PROTOCOL = P;
