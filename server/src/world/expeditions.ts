@@ -225,7 +225,7 @@ export class Expeditions {
     if (!this.live(p)) { this.sendHome(a); return false; }
     if (x.role === 'lead' && this.waitMate(a, p, now)) return false;
     const D = p.D;
-    if (x.role === 'mate' && p.phase === 'in') return this.follow(a, p, dt, now);
+    if (x.role === 'mate' && p.phase !== 'shop') return this.follow(a, p, dt, now);   // expStep: the partner follows the leader there, inside and back
     if (p.phase === 'shop') return dist(a, a.home[0], a.home[1]) > .5 ? this.A.straight(a, a.home[0], a.home[1], dt, EXPED.pace, .3) : false;
     if (p.phase === 'travel') return this.outStep(a, D, dt, now, pace);
     if (p.phase === 'home') return this.homeStep(a, dt, now, pace, D);
@@ -252,6 +252,11 @@ export class Expeditions {
     const L = p.lead; if (L.fr.dead !== null) return false;
     const d = dist(a, L.f.s.x, L.f.s.y), lv = this.levelIn(p.D, a), ll = this.levelIn(p.D, L), pace = d > 8 ? EXPED.mateFar : EXPED.pace;
     if (lv !== ll) { const r = this.walkTo(a, L.f.s.x, L.f.s.y, dt, pace, this.cfg.follow, now); return r ?? false; }
+    if (!lv && !ll && d > EXPED.partner) {   // far behind on the road: along its own way (the same way), faster; ahead: it lets the leader come up
+      const t = p.phase === 'travel' ? p.D.d.out : a.home;
+      if (dist(a, t[0], t[1]) <= dist(L, t[0], t[1])) return false;
+      return p.phase === 'travel' ? this.outStep(a, p.D, dt, now, EXPED.mateFar) : this.homeStep(a, dt, now, EXPED.mateFar, p.D);
+    }
     if (d <= this.cfg.follow) return false;
     if (!lv) return this.A.straight(a, L.f.s.x, L.f.s.y, dt, pace, this.cfg.follow * .8);
     return this.levelWalk(a, p.D, lv - 1, L.f.s.x, L.f.s.y, dt, now, pace, 'f') ?? false;
@@ -335,11 +340,10 @@ export class Expeditions {
   }
   /* MP-04-04e part 3: to a point on another level (a fallen one's body, the leader): down or up the stairs towards it; null: the same
      level (the caller walks there itself) */
-  walkTo(a: Adv, tx: number, ty: number, dt: number, pace: number, near: number, now = this.host.now()): boolean | null {
+  walkTo(a: Adv, tx: number, ty: number, dt: number, pace: number, _near: number, now = this.host.now()): boolean | null {
     const w = this.where(a.f.s.x, a.f.s.y), t = this.where(tx, ty);
     if ((!w && !t) || (w && t && w.D === t.D && w.i === t.i)) return null;
     if (!a.exp) a.exp = { party: null, role: 'home', kills0: a.rec.kills, path: null, pi: 0, key: '', planAt: 0, run: false };   // its walking state (its mode stays)
-    const keep = a.exp.party || a.mode === 'exp';
     const r = (() => {
       if (w && (!t || t.D !== w.D || t.i < w.i)) return this.toStair(a, w.D, w.i, 'up', dt, now, pace);
       if (w && t && t.i > w.i) return this.toStair(a, w.D, w.i, 'down', dt, now, pace);
@@ -347,8 +351,7 @@ export class Expeditions {
       if (dist(a, D.d.out[0], D.d.out[1]) <= EXPED.hop) return this.hop(a, D.d.levels[0].entry, now);
       return this.A.straight(a, D.d.out[0], D.d.out[1], dt, pace, .5);
     })();
-    if (!keep && a.exp && !a.exp.party && a.exp.role === 'home' && a.mode !== 'exp') { /* reclaim keeps its own mode */ }
-    void near; return r;
+    return r;
   }
   /* up the stairs out of a dungeon (a ghost on its way to a healer); null: on the surface already */
   climb(a: Adv, dt: number, pace: number): boolean | null {

@@ -186,6 +186,15 @@ Progress saves to the browser's local storage. If a save cannot be read, the sta
 - `tests/los-smoke/run.py` — line of sight in Chrome through real mouse, touch and key events at desktop and phone sizes: a held spell (at a creature and at the ground), a bow shot, the Attack button's aim assist and the Q target cycle are refused behind a wall and work in the open, with the wall both placed by the test and a real building wall found in the world: `python3 tests/los-smoke/run.py Shardfall_v0.120.html`
 - `tests/painted-smoke/run.py` — painted candidates in Chrome: flag off untouched, strict and bodies modes, fallbacks, equip/unequip, NPCs on the same path, save/reload, atlas preview, phone: `python3 tests/painted-smoke/run.py Shardfall_v0.113.html [chrome] [--shots DIR]`
 
+## vNEXT — Online: the Ashfen outlaws and dungeon expeditions (MP-04-04e, part 3)
+
+The last of the offline adventurer life now runs on the server too (`docs/server/ADVENTURERS.md` "Outlaws and expeditions").
+
+- Vesk the cutthroat and Mott the cutpurse live at the Ashfen camp. Vesk attacks a lone person in the wild who looks weaker (never a Greenhand, never where a guard would see); both rob bodies.
+- They answer to the PvP law as a character does: an attack on an innocent or robbing an innocent's body turns them grey, a killing counts a murder and five make them red. Their victims may fight back lawfully, guards go for them in town, and their names show grey or red.
+- Now and then two adventurers of Mynoc or Vespar go down the Sunken Bell together, hunt its levels and come home with what they found (Moonglen is an island, so its two stay).
+- `tools/export-world.py` now writes the outlaws and the way to the Sunken Bell into `server/data/townsfolk.json`.
+
 ## v0.242 — Online: the adventurers learn, mend their kit, walk back as ghosts and move between towns (MP-04-04e, part 2)
 
 Aldric, Brenna, Corvin, Dara, Elsbeth and Fenwick now grow and travel online (`docs/server/ADVENTURERS.md` "Wear, learning, death and moving on").

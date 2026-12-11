@@ -1134,6 +1134,7 @@ function owMessage(m) {
 function owFolkEnter(p, now) {
   const e = { kind: 'npc', online: true, folk: true, id: 4e6 + p.nid, nid: p.nid, actorId: p.id, role: p.role, name: p.name, town: p.town || null, home: { x: p.hx, y: p.hy },
     life: { prof: p.prof, town: p.town, doing: p.doing, goal: { act: p.act } }, seated: !!p.sit, x: p.x, y: p.y, sect: p.sect || 0, speed: p.speed || 0, hp: p.max ? p.hp : 1, max: p.max || 1, buf: [[now, p.x, p.y, p.sect || 0, p.speed || 0]] };
+  if (p.noto) e.noto = SF_LAW.LONG[p.noto] || 'innocent';   // MP-04-04e part 3: an Ashfen outlaw, grey or red
   if (p.max) e.fights = true;   // MP-04-01c: Tobin and Hale can be struck (their health comes with them)
   if (p.dest) e.dest = p.dest;   // MP-04-01b: the travelling merchant's next market
   /* MP-04-04d: a wandering adventurer wears its archetype's kit (advMake: SIM.ADV_STYLES' weapon, shield and armour) with its own look */

@@ -33,6 +33,7 @@ const lawHuman = e => !!e && (e === P || npcCombatant(e));
 function notoOf(e) {
   if (!e) return null; if (e.kind === 'remote') return e.noto || 'innocent';   // online: another character's notoriety is the server's (src/online.js)
   if (e === P && typeof ONW !== 'undefined' && ONW) return P.onlineNoto || 'innocent';   // and yours
+  if (e.kind === 'npc' && e.online) return e.noto || 'innocent';   // online: a person of the world (an Ashfen outlaw grey or red) as the server says
   if (e.kind === 'npc' && e.role === 'outlaw') return 'murderer';
   if (!lawHuman(e)) return null; return LAW.notoriety(aidOf(e), GT);
 }

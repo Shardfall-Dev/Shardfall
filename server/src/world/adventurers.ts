@@ -51,7 +51,7 @@ export function checkAdventurers(list: any, styles?: Record<string, unknown>): A
   for (const a of list) {
     if (!a || typeof a.id !== 'string' || ids.has(a.id) || typeof a.name !== 'string' || typeof a.style !== 'string' || typeof a.town !== 'string' || !num(a.courage) || a.courage < 0 || a.courage > 1 || !spot(a.home)) throw new Error('townsfolk.json: bad adventurer ' + (a && a.id));
     if (styles && !styles[a.style]) throw new Error('townsfolk.json: adventurer ' + a.id + ' has an unknown style ' + a.style);
-    if (a.crim !== undefined && a.crim !== 'murderer' && a.crim !== 'thief') throw new Error('townsfolk.json: adventurer ' + a.id + ' has an unknown crime ' + a.crim);   // MP-04-04e part 3: the Ashfen outlaws
+    if (a.crim !== undefined && a.crim !== null && a.crim !== 'murderer' && a.crim !== 'thief') throw new Error('townsfolk.json: adventurer ' + a.id + ' has an unknown crime ' + a.crim);   // MP-04-04e part 3: the Ashfen outlaws
     ids.add(a.id);
     if (!Array.isArray(a.grounds) || !a.grounds.length) throw new Error('townsfolk.json: adventurer ' + a.id + ' has no hunting ground');
     for (const g of a.grounds) if (!g || !num(g.x) || !num(g.y) || typeof g.key !== 'string' || !Array.isArray(g.path) || g.path.length < 2 || !g.path.every(spot) || Math.hypot(g.path[0][0] - a.home[0], g.path[0][1] - a.home[1]) > .01) throw new Error('townsfolk.json: adventurer ' + a.id + ' has a bad ground ' + (g && g.key));
@@ -282,7 +282,7 @@ export class Adventurers {
     if (a.prep && dmg > 0) this.interrupt(a);   // advInterrupt: damage breaks the cast
     fr.hp -= dmg;
     if (fr.hp <= 0) { fr.hp = 0; this.die(a, by); return true; }
-    if (by && (!fr.foe || !this.host.foeAt(this.realmId, fr.foe)) && a.mode !== 'flee') {
+    if (by && (!fr.foe || !this.host.foeAt(this.realmId, fr.foe)) && a.mode !== 'flee' && this.host.foeAt(this.realmId, by.nid)) {   // one it can fight back (not a guard of the watch)
       if (by.creature || a.d.crim || this.host.rights(a, by.nid)) { fr.foe = by.nid; a.foeAt = now; if (!by.creature) this.say(a, a.d.crim ? CRIM_BACK : SELF_LINES, 4); this.set(a, 'fight', 'fight'); }   // advProvoked: an outlaw always fights back
     }
     return false;

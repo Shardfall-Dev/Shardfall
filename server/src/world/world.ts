@@ -71,7 +71,7 @@ import { castVeil, veilBroken, veilLeft, unveilChance, VEIL_LINES, type Veil } f
 import { MED_LINES, refuseMeditate, medWindow, armourBlocks, medActive, learnRefusal, type Meditation } from './meditation';   // MP-05-06b
 import { Townsfolk, FOLK, type Folk, type TownsfolkData } from './townsfolk';   // MP-04-02
 import { NPC_FIGHT, type Fighter, type Blow, type Merchant, type FightProfile } from './merchant';   // MP-04-01c
-import type { Adv, AdvHost, Adventurers, FoeView } from './adventurers';   // MP-04-04d
+import type { Adv, AdvHost, Adventurers, FoeView, PreyView, BodyView } from './adventurers';   // MP-04-04d; MP-04-04e part 3
 import { Raids, type FightRow } from './raids';   // MP-04-01c
 import { Watch, WATCH, GUARD_FIGHTER, GUARD_CLOSE, townAt, type Guard, type Offender, type Beast } from './watch';   // MP-04-03, the town watch (the PvP law, part 2)
 import { TRADE, sideOf, otherOf, offerable, fingerprint, offerView, recheck as tradeRecheck, takeOut, putIn, packGold, type Trade as PlayerTrade } from './trade';   // MP-06-02
@@ -1915,8 +1915,8 @@ export class World {
       now: () => this.now, world: r => this.worldOf(r), nextNid: () => this.nextNid++, place: g => this.place(g),
       seen: (r, x, y) => { for (const a of this.actors.values()) if (a.realmId === r && (a.s.x - x) ** 2 + (a.s.y - y) ** 2 <= R2) return true; return false; },
       los: (r, x0, y0, x1, y1) => { const p = this.populations.get(r); return !p || p.los(x0, y0, x1, y1); },
-      offenders: (r, x, y, rad) => { const out: Offender[] = []; this.near(r, x, y, rad, b => { if (b.kind !== 'player') return; const o = this.offenderOf(b as Actor); if (o) out.push(o); }); return out; },
-      offender: (r, id) => { const a = this.actors.get(id); return a && a.realmId === r ? this.offenderOf(a) : null; },
+      offenders: (r, x, y, rad) => { const out: Offender[] = [], A = this.advsOf(r); this.near(r, x, y, rad, b => { const o = b.kind === 'player' ? this.offenderOf(b as Actor) : b.kind === 'folk' && A ? this.outlawOffender(r, A.of(b.nid)) : null; if (o) out.push(o); }); return out; },   // MP-04-04e part 3: an outlaw too
+      offender: (r, id) => { const a = this.actors.get(id); if (a) return a.realmId === r ? this.offenderOf(a) : null; const A = this.advsOf(r); return A ? this.outlawOffender(r, A.byId(id)) : null; },
       reach: () => this.guardReach(),
       strike: (g, o, dd) => this.guardStrike(g, o, dd),
       told: (g, say) => this.event(g.realmId, g.s.x, g.s.y, { k: 'guard', t: g.nid, say }),
@@ -1983,7 +1983,7 @@ export class World {
   private guardReach() { if (!this.guardCh) this.guardCh = this.guardFighter(); return weaponOf(this.SF, this.guardCh).w.reach; }
   /* the guard's swing (guardFightTick → swingAt): his own swing timer, then the one blow resolver against the character */
   private guardStrike(g: Guard, o: Offender, dd: number) {
-    const SF = this.SF, now = this.now, v = this.actors.get(o.id); if (!v || !v.ch) return;
+    const SF = this.SF, now = this.now, v = this.actors.get(o.id); if (!v || !v.ch) { this.guardStrikeOutlaw(g, o, dd); return; }
     const ch = this.guardFighter(), w = weaponOf(SF, ch).w, mx = SF.maxStam(ch);
     if (!g.sw) g.sw = { t: -1e9, ready: true }; SF.swingTick(g.sw, now, mx, w, ch.dex, mx); if (!g.sw.ready) return;
     SF.swingSpend(g.sw, now); v.lastCombat = now;
@@ -1994,6 +1994,15 @@ export class World {
     this.event(g.realmId, v.s.x, v.s.y, { k: !r.hit ? 'miss' : r.parried ? 'parry' : 'hit', a: g.nid, t: v.nid, dmg: r.dmg, hp: hpAfter, region: r.region || undefined, w: r.w.fam || 'Polearm', absorbed: rb ? rb.absorbed : undefined });
     if (rb) this.restat(v, true);   // Rebounding Armor turns part of the blow; the watch takes no harm from it (nobody can harm a guard online)
     if (r.hit && r.dmg > 0) this.damagePlayer(v, r.dmg, g.name, null, true);
+  }
+  /* MP-04-04e part 3: the guard's swing at an outlaw (an NPC criminal: guards react to it as to you, src/npcdeath.js) */
+  private guardStrikeOutlaw(g: Guard, o: Offender, dd: number) {
+    const A = this.advsOf(g.realmId), a = A && A.byId(o.id), ff = a && this.folkFighter(g.realmId, a.f.nid); if (!ff) return;
+    const SF = this.SF, now = this.now, ch = this.guardFighter(), w = weaponOf(SF, ch).w, mx = SF.maxStam(ch);
+    if (!g.sw) g.sw = { t: -1e9, ready: true }; SF.swingTick(g.sw, now, mx, w, ch.dex, mx); if (!g.sw.ready) return; SF.swingSpend(g.sw, now);
+    const fr = ff.fr, f = fr.f, r = characterSwing(SF, ch, this.npcCh(fr), this.crng, now, 'f' + f.nid, undefined, { dist: dd, moving: f.speed > .5, hpFrac: fr.hp / Math.max(1, fr.max) });
+    this.event(g.realmId, f.s.x, f.s.y, { k: !r.hit ? 'miss' : r.parried ? 'parry' : 'hit', a: g.nid, t: f.nid, dmg: r.dmg, hp: Math.max(0, Math.ceil(fr.hp - r.dmg)), max: fr.max, w: r.w.fam || 'Polearm' });
+    ff.m.hurt(fr, r.hit ? r.dmg : 0, { nid: g.nid, name: g.name, creature: false, raider: false, raiders: 0 });
   }
   /* a crime someone sees (src/law.js lawWitness): a guard who sees it within LAW_WITNESS goes for the offender; a townsperson who
      sees it cries for the guards (one cry is enough). The victim, a character, calls them by saying "Guards!" */
@@ -4389,28 +4398,48 @@ export class World {
       if (p.hurt(c, r.hit ? r.dmg : 0, { nid: f.nid, s: f.s, speed: f.speed, ghost: false })) { fr.foe = 0; const rm = this.creatureRemains(f.realmId, type, d, x, y, sect, f.d.name.split(',')[0], false, undefined, c.bag); if (fr.prof === 'adventurer') this.advKilled(f.realmId, f.nid, rm); }
       return;
     }
+    const ff = this.folkFighter(f.realmId, nid); if (ff && ff.fr !== fr) { this.folkStrikesFolk(fr, ch, ff, dd, fam); return; }   // MP-04-04e part 3: a person of the world (an outlaw and its prey)
     const v = this.byNid.get(nid); if (!v || v.kind !== 'player' || !v.ch || v.ghost) { fr.foe = 0; return; }
+    const A = this.advsOf(f.realmId), me = A && A.of(f.nid), crim = me && me.d.crim ? me : null;
+    if (crim) {   // MP-04-04e part 3: an outlaw's attack on a character (lawAggress with the outlaw as the aggressor: grey on an innocent; the victim may fight back)
+      const res = this.lawOf(f.realmId).aggress(crim.d.id, v.characterId, now);
+      if (res && res.fresh) { this.sink(v, 'combat', { k: 'law', ph: 'attacked', t: f.nid, msg: `${f.d.name.split(',')[0]} is attacking you!` }); if (res.crime) this.outlawWitnessed(f.realmId, crim); }
+    }
     const r = characterSwing(SF, ch, v.ch, this.crng, now, 'p' + v.nid, undefined, { dist: dd, moving: v.speed > .5 || now - v.movedAt < 1, hpFrac: v.hp / Math.max(1, SF.maxHp(v.ch)), fx: v, dAr: wardOf(v.mg, now), ward: (x: number) => reboundHit(SF, v.mg as Wards, x, now) });
     v.lastCombat = now; this.learned(v, r.learned); this.wornOut(v, r.worn, r.broke);
     this.event(f.realmId, v.s.x, v.s.y, { k: !r.hit ? 'miss' : r.parried ? 'parry' : 'hit', a: f.nid, t: v.nid, dmg: r.dmg, hp: Math.max(0, Math.ceil(v.hp - r.dmg)), region: r.region || undefined, w: fam });
     if (r.rebound) this.restat(v, true);
     if (r.hit && r.dmg > 0) this.damagePlayer(v, r.dmg, f.d.name.split(',')[0], null, true);   // slain by the caravan guard: the law gave him the right (no murder)
+    if (crim && v.ghost) { const L = this.lawOf(f.realmId); L.murder(crim.d.id, v.characterId, now, v.characterId + '@' + Math.round(now * 100)); fr.foe = 0; }   // MP-04-04e part 3: the outlaw's murder count (lawDowned; nobody need report an NPC)
+  }
+  /* MP-04-04e part 3: an NPC's blow at another (an outlaw at its prey, an adventurer or Hale at an outlaw): the one blow resolver
+     between their two outfits; an adventurer's attack goes on the realm's law (lawAggress), so an outlaw striking an innocent is grey */
+  private folkStrikesFolk(fr: Fighter, ch: any, ff: { m: { hurt(fr: Fighter, dmg: number, by: Blow | null): boolean }; fr: Fighter }, dd: number, fam: string) {
+    const SF = this.SF, now = this.now, f = fr.f, t = ff.fr, tf = t.f, pop = this.populations.get(f.realmId);
+    if (pop && !pop.los(f.s.x, f.s.y, tf.s.x, tf.s.y)) return;
+    const A = this.advsOf(f.realmId), me = A && A.of(f.nid);
+    if (me) { const res = this.lawOf(f.realmId).aggress(me.d.id, tf.d.id, now); if (res && res.crime && me.d.crim) this.outlawWitnessed(f.realmId, me); }
+    const r = characterSwing(SF, ch, this.npcCh(t), this.crng, now, 'f' + tf.nid, undefined, { dist: dd, moving: tf.speed > .5, hpFrac: t.hp / Math.max(1, t.max) });
+    this.event(f.realmId, tf.s.x, tf.s.y, { k: !r.hit ? 'miss' : r.parried ? 'parry' : 'hit', a: f.nid, t: tf.nid, dmg: r.dmg, hp: Math.max(0, Math.ceil(t.hp - r.dmg)), max: t.max, w: fam });
+    if (ff.m.hurt(t, r.hit ? r.dmg : 0, { nid: f.nid, name: f.d.name.split(',')[0], creature: false, raider: false, raiders: 0, id: f.d.id })) fr.foe = 0;
   }
   /* whatever attacks Tobin or Hale within r of the cart (npcThreat / lawGuardTarget): a creature fighting either, or a character the
      law makes a target (grey or red) that struck either of them; the nearest */
   private escortFoe(realmId: string, tobin: Folk, hale: Folk, r: number): number {
     const m = this.merchantOf(realmId), pop = this.populations.get(realmId); if (!m) return 0;
-    const o = m.tobinUp ? tobin.s : hale.s, ids = new Set([tobin.nid, hale.nid]), L = this.lawOf(realmId); let best = 0, bd = Infinity;
+    const o = m.tobinUp ? tobin.s : hale.s, ids = new Set([tobin.nid, hale.nid]), L = this.lawOf(realmId), A = this.advsOf(realmId); let best = 0, bd = Infinity;
     this.near(realmId, o.x, o.y, r, b => {
       let ok = false;
       if (b.kind === 'creature') { const c = b as Creature; ok = !c.dead && !c.hidden && !c.pet && ids.has(c.target) && (c.state === 'stalk' || c.state === 'tele' || c.state === 'rec'); }
       else if (b.kind === 'player') { const a = b as Actor; ok = !!a.ch && !a.ghost && !a.hidden && this.notoOf(a) !== 'innocent' && L.records(a.characterId).some(x => x.attacker === a.characterId && (x.victim === tobin.d.id || x.victim === hale.d.id) && this.now < x.expires); }
+      else if (b.kind === 'folk') { const x = A && A.of(b.nid); ok = !!x && !!x.d.crim && x.fr.dead === null && ids.has(x.fr.foe); }   // MP-04-04e part 3: an outlaw on either of them
       if (!ok) return; const d = Math.hypot(b.s.x - hale.s.x, b.s.y - hale.s.y); if (d < bd && (!pop || pop.los(hale.s.x, hale.s.y, b.s.x, b.s.y))) { bd = d; best = b.nid; }
     });
     return best;
   }
   private escortFoeAt(realmId: string, nid: number): { x: number; y: number } | null {
     const t = this.creatureOf({ realmId } as Actor, nid); if (t) return t.c.s;
+    const o = this.outlawOf(realmId, nid); if (o) return o.fr.dead === null ? o.f.s : null;   // MP-04-04e part 3
     const v = this.byNid.get(nid); return v && v.kind === 'player' && v.ch && !v.ghost && !v.hidden && v.realmId === realmId && this.notoOf(v) !== 'innocent' ? v.s : null;
   }
   /* npcDies: the body, with what he wore and carried; a murder count for a character who killed him with no right to */
@@ -4426,13 +4455,14 @@ export class World {
     const first = f.d.name.split(',')[0];
     const r = this.addRemains(realmId, { name: first + "'s body", items, x: f.s.x, y: f.s.y, sect: f.s.sect, life: ITEMS.corpseLife, owner: f.d.id, ownerName: first, killer: by ? by.name : null });
     r.at = this.now;   // an innocent's body: loot rights (lawLooted)
+    if (fr.prof === 'adventurer') { const n = this.lawOf(realmId).notoriety(f.d.id, this.now) as Noto; if (n !== 'innocent') r.noto = n; }   // MP-04-04e part 3: an outlaw's body, grey or red, is anyone's
     if (this.ledger && items.length) { const g = goldIn(items); this.ledger.ground(realmId, { op: 'loot', category: 'loot', gold: g, moves: { [GROUND]: g }, items: itemMoves(items, undefined, r.id), detail: { remains: r.id, npc: f.d.id, killer: by ? by.name : null } }); }
     this.event(realmId, f.s.x, f.s.y, { k: 'death', t: f.nid, name: first });
     const a = by && !by.creature && by.id ? this.actors.get(by.id) : null;
     if (a && a.realmId === realmId) {   // lawDowned: an innocent killed unlawfully reports a murder, once per death
       const L = this.lawOf(realmId), mr = L.murder(a.characterId, f.d.id, this.now, f.d.id + '@' + this.now.toFixed(2));
       if (mr.counted) { this.sink(a, 'combat', { k: 'law', ph: 'reported', msg: LAWC.LINES.reported(first, mr.short ?? 0, mr.long ?? 0) }); this.lawCheck(a); this.lawSaveNow(a); }
-    }
+    } else if (by && !by.creature && by.id) { const k = this.advsOf(realmId)?.byId(by.id); if (k) this.lawOf(realmId).murder(k.d.id, f.d.id, this.now, f.d.id + '@' + this.now.toFixed(2)); }   // MP-04-04e part 3: an outlaw's murder of an innocent NPC
     for (const p of this.populations.values()) if (p.realmId === realmId) for (const c of p.creatures) if (c.target === f.nid) { c.target = 0; if (c.state === 'stalk') c.state = 'return'; }
     for (const v of this.actors.values()) if (v.armed === f.nid) v.armed = 0;
     return r.id;
@@ -4502,6 +4532,75 @@ export class World {
      blow resolver as Tobin and Hale (npcCh, escortSwing, creatureHitsFolk, folkSwing, folkDied); a spell lands through spellHit with
      the creature's resist; a fight with nobody near is settled by SIM.resolveEncounter (as the raids, fightRow). */
   private advCry(realmId: string, x: number, y: number) { const A = this.advsOf(realmId); if (A) A.cry(x, y); }
+  /* ---------- MP-04-04e part 3: the Ashfen outlaws (src/npcdeath.js, SIM.CRIM_CFG) ---------- */
+  private outlawOf(realmId: string, nid: number): Adv | null { const A = this.advsOf(realmId), a = A && A.of(nid); return a && a.d.crim ? a : null; }
+  /* a grey or red outlaw, alive, as the watch's target (offenderOf) */
+  private outlawOffender(realmId: string, a: Adv | null): Offender | null {
+    if (!a || !a.d.crim || a.fr.dead !== null) return null; const n = this.lawOf(realmId).notoriety(a.d.id, this.now);
+    return n === 'criminal' || n === 'murderer' ? { id: a.d.id, nid: a.f.nid, x: a.f.s.x, y: a.f.s.y, noto: n } : null;
+  }
+  /* crimGuarded: a guard of the watch near enough to see it, or the town's own ground (lawRegion not 'wild') */
+  private outlawGuarded(realmId: string, x: number, y: number): boolean {
+    const W = this.watches.get(realmId); if (!W) return false; if (townAt(W.d, x, y)) return true;
+    const r = this.creatureOpts!.sim.CRIM_CFG.guardWary, pop = this.populations.get(realmId);
+    for (const g of W.list) if (Math.hypot(g.s.x - x, g.s.y - y) < r && (!pop || pop.los(g.s.x, g.s.y, x, y))) return true;
+    return false;
+  }
+  /* a crime the watch sees (lawWitness): a guard near enough goes for the outlaw */
+  private outlawWitnessed(realmId: string, a: Adv) {
+    const W = this.watches.get(realmId), o = W && this.outlawOffender(realmId, a); if (!W || !o) return;
+    const pop = this.populations.get(realmId), sees = (x: number, y: number) => !pop || pop.los(x, y, a.f.s.x, a.f.s.y);
+    for (const g of W.list) if (!g.foe && !g.beast && Math.hypot(g.s.x - a.f.s.x, g.s.y - a.f.s.y) <= W.d.witness && sees(g.s.x, g.s.y)) W.engage(g, o);
+  }
+  /* crimPreyFor's candidates: characters (never a Greenhand, src/greenhand.js), Tobin and the lawful adventurers, never a guard (Hale),
+     never on protected ground, in sight; ratio: their strength over its own (ecoPower: a character's health × 9, an NPC's × 8) */
+  private outlawPrey(realmId: string, a: Adv, rad: number): PreyView[] {
+    const pop = this.populations.get(realmId), out: PreyView[] = []; if (!pop) return out;
+    const x = a.f.s.x, y = a.f.s.y, mine = Math.max(1, a.fr.hp) * 8, A = this.advsOf(realmId);
+    const add = (nid: number, id: string, px: number, py: number, power: number, hpF: number) => {
+      const d = Math.hypot(px - x, py - y); if (d > rad || pop.prot(px, py) || !pop.los(x, y, px, py)) return;
+      out.push({ nid, id, x: px, y: py, dist: d, ratio: power / mine, guarded: this.outlawGuarded(realmId, px, py), hpF });
+    };
+    this.near(realmId, x, y, rad, b => {
+      if (b.kind === 'player') { const v = b as Actor; if (!v.ch || v.ghost || v.hidden || GH.active(v.gh) || this.actors.get(v.characterId) !== v) return; add(v.nid, v.characterId, v.s.x, v.s.y, Math.max(1, v.hp) * 9, v.hp / Math.max(1, this.SF.maxHp(v.ch))); return; }
+      if (b.kind !== 'folk' || b === a.f) return; const ff = this.folkFighter(realmId, b.nid); if (!ff) return;
+      const o = A && A.of(b.nid); if (o ? !!o.d.crim : ff.fr.prof === 'guard') return;
+      add(b.nid, (b as Folk).d.id, b.s.x, b.s.y, Math.max(1, ff.fr.hp) * 8, ff.fr.hp / Math.max(1, ff.fr.max));
+    });
+    return out;
+  }
+  /* crimBodyFor's candidates: people's bodies (a character's or an NPC's, not its own) with something it wants; lawful: it may take
+     from it now (a grey or red's body, or past the loot-rights window, SF.lootStatus) */
+  private outlawBodies(realmId: string, a: Adv, rad: number, want: (it: any) => boolean): BodyView[] {
+    const out: BodyView[] = [], x = a.f.s.x, y = a.f.s.y;
+    for (const r of this.remains.values()) {
+      if (r.realmId !== realmId || r.pile || r.mon || !r.owner || r.owner === a.d.id) continue;
+      const d = Math.hypot(r.s.x - x, r.s.y - y); if (d > rad) continue;
+      const n = r.cont.items.filter((it: any) => !this.settling.has(it.sid) && want(it)).length; if (!n) continue;
+      const lawful = (r.noto || 'innocent') !== 'innocent' || this.SF.lootStatus({ diedAt: r.at ?? -1e9, owner: r.owner }, a.d.id, this.now).lawful;
+      out.push({ key: r.id, x: r.s.x, y: r.s.y, dist: d, items: n, lawful, guarded: this.outlawGuarded(realmId, r.s.x, r.s.y) });
+    }
+    return out;
+  }
+  /* npcdLooted / lawLooted: taking from an innocent's body inside its loot rights is a crime (grey); its owner, a character, is told */
+  private outlawRobs(realmId: string, a: Adv, id: string) {
+    const r = this.remainsById(realmId, id); if (!r || !r.owner || r.owner === a.d.id || (r.noto || 'innocent') !== 'innocent') return;
+    if (this.SF.lootStatus({ diedAt: r.at ?? -1e9, owner: r.owner }, a.d.id, this.now).lawful) return;
+    this.lawOf(realmId).crime(a.d.id, this.now, 'looting');
+    const o = this.actors.get(r.owner); if (o && o.realmId === realmId) this.sink(o, 'combat', { k: 'law', ph: 'looted', msg: `${a.d.name.split(',')[0]} is looting your body!` });
+    this.outlawWitnessed(realmId, a);
+  }
+  /* expPrey: the nearest creature on the party's level (its box), alive, not a boss, within the weaker one's means, not near a character */
+  private expPrey(realmId: string, box: number[], cap: number, x: number, y: number): { nid: number; name: string; x: number; y: number } | null {
+    const pop = this.populations.get(realmId); if (!pop) return null; let best: Creature | null = null, bd = Infinity;
+    for (const c of pop.creatures) {
+      if (c.dead || c.pet || c.summon || c.hidden || c.practice || c.d.boss || c.sp.boss) continue;
+      if (c.s.x < box[0] || c.s.y < box[1] || c.s.x >= box[2] || c.s.y >= box[3] || (c.d.diff || 30) > cap) continue;
+      let near = false; for (const v of this.actors.values()) if (v.realmId === realmId && !v.ghost && Math.hypot(c.s.x - v.s.x, c.s.y - v.s.y) < 50) { near = true; break; }
+      if (near) continue; const dd = Math.hypot(c.s.x - x, c.s.y - y); if (dd < bd) { bd = dd; best = c; }
+    }
+    return best ? { nid: best.nid, name: best.d.n, x: best.s.x, y: best.s.y } : null;
+  }
   private advHost(realmId: string): AdvHost | undefined {
     if (!this.SF || !this.creatureOpts) return undefined;
     const clock = this.creatureOpts.clock, R2 = (this.viewRadius + FOLK.seenPad) ** 2;
@@ -4513,8 +4612,11 @@ export class World {
       maxHp: fr => Math.max(1, Math.round(this.SF.maxHp(this.npcCh(fr)) * this.npcProfile(fr).hp)),
       reach: fr => { const w = weaponOf(this.SF, this.npcCh(fr)).w; return { reach: w.reach, ammo: !!w.ammo }; },
       foes: (a, rad) => this.advFoes(realmId, a, rad),
-      foeAt: (r, nid) => { const p = this.populations.get(r), c = p && p.byNid.get(nid); if (c && !c.dead && !c.pet && !c.hidden) return c.s; const v = this.byNid.get(nid); return v && v.kind === 'player' && v.ch && !v.ghost && !v.hidden && v.realmId === r ? v.s : null; },
-      rights: (a, nid) => { const v = this.byNid.get(nid); if (!v || v.kind !== 'player' || !v.ch) return false; const id = v.characterId; return this.lawOf(realmId).records(id).some(x => x.attacker === id && x.victim === a.d.id && this.now < x.expires); },
+      foeAt: (r, nid) => { const p = this.populations.get(r), c = p && p.byNid.get(nid); if (c && !c.dead && !c.pet && !c.hidden) return c.s; const v = this.byNid.get(nid); if (v && v.kind === 'player') return v.ch && !v.ghost && !v.hidden && v.realmId === r ? v.s : null;
+        const ff = this.folkFighter(r, nid); return ff ? ff.fr.f.s : null; },   // MP-04-04e part 3: a person of the world too (an outlaw, its prey)
+      rights: (a, nid) => { const L = this.lawOf(realmId), v = this.byNid.get(nid);
+        if (v && v.kind === 'player') { if (!v.ch) return false; const id = v.characterId; return L.records(id).some(x => x.attacker === id && x.victim === a.d.id && this.now < x.expires); }
+        const o = this.outlawOf(realmId, nid); return !!o && (L.notoriety(o.d.id, this.now) !== 'innocent' || L.rights(a.d.id, o.d.id, this.now)); },   // MP-04-04e part 3: an outlaw who struck it, or one grey or red
       swing: (fr, nid, dd) => this.escortSwing(fr, nid, dd),
       spell: (a, sp, nid, M, E) => this.advSpell(realmId, a, sp, nid, M, E),
       settle: (a, nid) => this.advSettle(realmId, a, nid),
@@ -4530,6 +4632,17 @@ export class World {
       reclaim: (a, id) => this.advReclaim(realmId, a, id),
       make: id => this.SF.EQ.make(id, { origin: 'npc' }),
       merchantOut: () => { const m = this.merchantOf(realmId); return !!m && m.st.phase === 'travel' && (!m.fights || m.tobinUp); },
+      /* MP-04-04e part 3: the Ashfen outlaws (src/npcdeath.js crimPreyFor, crimBodyFor, npcdLooted) on the realm's law, the outlaw's id its actor */
+      prey: (a, rad) => this.outlawPrey(realmId, a, rad),
+      bodies: (a, rad, want) => this.outlawBodies(realmId, a, rad, want),
+      robbing: (a, id) => this.outlawRobs(realmId, a, id),
+      noto: a => this.lawOf(realmId).notoriety(a.d.id, this.now) as Noto,
+      notoTold: a => this.event(realmId, a.f.s.x, a.f.s.y, { k: 'noto', t: a.f.nid, n: LAWC.SHORT[this.lawOf(realmId).notoriety(a.d.id, this.now) as Noto] }),
+      lawState: a => this.lawOf(realmId).actorState(a.d.id, this.now),
+      lawAdopt: (a, s) => this.lawOf(realmId).adopt(a.d.id, this.now, s),
+      /* MP-04-04e part 3: dungeon expeditions (src/expeditions.js advPower, expPrey) */
+      power: a => { const A = this.advsOf(realmId), w = weaponOf(this.SF, this.npcCh(a.fr)).w; return Math.max(A ? A.skill(a, w.skill) : 0, A && A.caster(a) ? A.skill(a, 'magery') : 0); },
+      preyIn: (a, box, cap, x, y) => this.expPrey(realmId, box, cap, x, y),
       rng: this.creatureOpts.sim.stream((this.creatureOpts.seed ?? 2026) + 29, 'adventurers:' + realmId),
       SF: this.SF };
   }
@@ -4611,7 +4724,7 @@ export class World {
   private advFoes(realmId: string, a: Adv, rad: number): FoeView[] {
     const pop = this.populations.get(realmId), out: FoeView[] = []; if (!pop) return out;
     const me = a.f.nid, x = a.f.s.x, y = a.f.s.y, m = this.merchantOf(realmId), A = this.advsOf(realmId);
-    const friend = (nid: number) => { if (m && (nid === m.tobin.nid || (m.hale && nid === m.hale.nid))) return true; if (A && A.combatant(nid)) return true; const v = this.byNid.get(nid); return !!v && v.kind === 'player' && !!v.ch && !v.ghost && v.hp < this.SF.maxHp(v.ch) * .6; };
+    const friend = (nid: number) => { if (m && (nid === m.tobin.nid || (m.hale && nid === m.hale.nid))) return true; if (A && A.combatant(nid) && !A.of(nid)!.d.crim) return true; const v = this.byNid.get(nid); return !!v && v.kind === 'player' && !!v.ch && !v.ghost && v.hp < this.SF.maxHp(v.ch) * .6; };
     this.near(realmId, x, y, rad, b => {
       if (b.kind !== 'creature') return; const c = b as Creature; if (c.dead || c.pet || c.hidden || (c.pacified || 0) > pop.now) return;
       const busy = c.state === 'stalk' || c.state === 'tele' || c.state === 'rec', onMe = busy && c.target === me, onFriend = !onMe && busy && !!c.target && friend(c.target);
@@ -4631,6 +4744,15 @@ export class World {
       this.event(realmId, x, y, { k: r.applied > 0 ? 'hit' : 'miss', a: f.nid, t: c.nid, dmg: r.applied, hp: hpAfter, max: c.max, w: 'Magic', spell: sp.id });
       if (hpAfter <= 0) this.event(realmId, x, y, { k: 'death', t: c.nid, by: f.nid, name: d.n });
       if (pop!.hurt(c, r.applied, { nid: f.nid, s: f.s, speed: f.speed, ghost: false })) { a.fr.foe = 0; this.advKilled(realmId, f.nid, this.creatureRemains(realmId, type, d, x, y, sect, f.d.name.split(',')[0], false, undefined, c.bag)); }
+      return;
+    }
+    const ff = this.folkFighter(realmId, nid);
+    if (ff && ff.fr !== a.fr) {   // MP-04-04e part 3: a spell at an outlaw (or an outlaw's at its prey)
+      const t = ff.fr, tf = t.f; if (pop && !pop.los(f.s.x, f.s.y, tf.s.x, tf.s.y)) return;
+      const res = this.lawOf(realmId).aggress(a.d.id, tf.d.id, this.now); if (res && res.crime && a.d.crim) this.outlawWitnessed(realmId, a);
+      const r = spellHit(SF, sp, base, { M, E, R: SF.SK.value(this.npcCh(t), 'resistingspells') }, this.crng, null, this.now);
+      this.event(realmId, tf.s.x, tf.s.y, { k: r.applied > 0 ? 'hit' : 'miss', a: f.nid, t: tf.nid, dmg: r.applied, hp: Math.max(0, Math.ceil(t.hp - r.applied)), max: t.max, w: 'Magic', spell: sp.id });
+      if (ff.m.hurt(t, r.applied, { nid: f.nid, name: f.d.name.split(',')[0], creature: false, raider: false, raiders: 0, id: f.d.id })) a.fr.foe = 0;
       return;
     }
     const v = this.byNid.get(nid); if (!v || v.kind !== 'player' || !v.ch || v.ghost || v.realmId !== realmId) return;
