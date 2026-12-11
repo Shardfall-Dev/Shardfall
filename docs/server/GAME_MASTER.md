@@ -46,6 +46,9 @@ from the realm. In-world powers (spawn, items, skills) arrive with server-author
 | `GM_ROLES` | empty | MP-09-02: `account-uuid=role` pairs (observer, moderator, admin), comma separated; an account named here may be GM too |
 | `GM_ADMIN_FRESH_MINUTES` | 15 | an admin's compensations need a GM sign-in at most this old |
 
+MP-08d: the `help` permission (moderator and admin) answers players' help pages: `/api/gm/pages*`, see [HELP.md](HELP.md).
+An observer can read the queue.
+
 ### How it works
 
 - `POST /api/gm/login {password}` needs a signed-in session (cookie + CSRF). Right password and an allowed account mark that

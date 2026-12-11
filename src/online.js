@@ -230,7 +230,8 @@ const ON_PURGE = 7;
 async function onLoadGm() {
   ON.view = 'gm'; ON.busy = true; ON.gm = ON.gm || { players: null, off: false }; ccRender();
   try { const st = await onApi('GET', '/api/gm/status'); ON.session.gm = st.gm; ON.gm.until = st.until; ON.gm.off = false;
-    ON.gm.players = st.gm ? (await onApi('GET', '/api/gm/players')).players : null; }
+    ON.gm.players = st.gm ? (await onApi('GET', '/api/gm/players')).players : null; ON.gm.can = st.can || [];
+    if (st.gm) { const q = await onApi('GET', '/api/gm/pages'); ON.gm.pages = q.pages; ON.gm.counts = q.counts; } }   // MP-08d: the help queue
   catch (e) { if (e.status === 404) ON.gm.off = true; else if (e.status === 403) { ON.session.gm = false; ON.gm.players = null; } else ON.err = e.message; }
   ON.busy = false; ccRender('#on-gmpw');
 }
@@ -243,7 +244,20 @@ function onGmHtml() {
   return `<p class="onmsg">Game Master tools are unlocked${G.until ? ' until ' + onEsc(new Date(G.until).toLocaleTimeString()) : ''}. ${ccBtn('on-gmout', 'Lock GM tools', {}, 'sm')}</p>
     <div class="ccsec"><div class="cchd"><span>Message everyone online</span></div><form class="onform" data-f="gmsay">${onField('on-gmsay', 'Notice', 'text', 'maxlength="240" autocomplete="off"')}<button class="ccb sm" type="submit">Send</button></form></div>
     <div class="ccsec"><div class="cchd"><span>Online now (${ps.length})</span> ${ccBtn('on-gm', 'Refresh', {}, 'sm')}</div>${ps.length ? ps.map(p => `<div class="ccgi"><b>${onEsc(p.name)}</b> <span class="ccnote">${onEsc(p.title || '')}${p.connected ? '' : ' · reconnecting'}</span> ${ccBtn('on-gmkick', 'Remove from realm', { id: p.characterId }, 'sm')}</div>`).join('') : '<p class="ccnote">Nobody is online.</p>'}</div>
+    ${onGmPagesHtml(G)}
     <p class="ccnote">The server does not simulate the world yet, so in-world GM powers (spawning, items, skills) are in the offline GM menu for now; online they arrive with server-side gameplay.</p>`;
+}
+/* MP-08d (server/src/gm/pages.ts): the help queue, oldest first. Claim a page, go to it (your own character in the world, on
+   another tab or device, moves there), send a stuck player to the nearest town, close it with a note (only GMs see it) and an
+   optional reply the player is shown. The lines the player saw go with each page; they are evidence, not to be passed on. */
+function onGmPagesHtml(G) {
+  const ps = G.pages || [], c = G.counts || { open: 0, claimed: 0 }, help = (G.can || []).includes('help'), cat = { stuck: 'Stuck', harass: 'Report', bug: 'Bug', other: 'Other' };
+  const age = t => { const m = Math.max(0, Math.round((Date.now() - new Date(t).getTime()) / 60000)); return m < 60 ? m + ' min' : Math.round(m / 60) + ' h'; };
+  const one = p => `<div class="ccgi"><b>${onEsc(cat[p.category] || p.category)}</b> · ${onEsc(p.characterName)}${p.about ? ' about <b>' + onEsc(p.about.name) + '</b>' : ''} <span class="ccnote">${age(p.createdAt)} ago · ${p.status === 'claimed' ? 'claimed' : 'waiting'}${p.at ? ` · at ${Math.round(p.at.x)}, ${Math.round(p.at.y)}` : ''}</span>
+    ${p.text ? `<p>${onEsc(p.text)}</p>` : ''}${p.heard.length ? `<details><summary class="ccnote">What they saw said (${p.heard.length})</summary>${p.heard.map(l => `<div class="ccnote">${onEsc(new Date(l.at).toLocaleTimeString())} <b>${onEsc(l.name)}</b>: ${onEsc(l.t)}</div>`).join('')}</details>` : ''}${p.near.length ? `<p class="ccnote">Near: ${p.near.map(n => onEsc(n.name) + ' (' + Number(n.d) + ' m)').join(', ')}</p>` : ''}
+    ${help ? `<div class="ccmenu">${p.status === 'open' ? ccBtn('on-pgclaim', 'Claim', { id: p.id }, 'sm') : ''}${p.at ? ccBtn('on-pggoto', 'Go to', { id: p.id }, 'sm') : ''}${ccBtn('on-pgunstick', 'Send to town', { id: p.id }, 'sm')}</div>
+    <form class="onform" data-f="pgclose" data-id="${p.id}">${onField('on-pgnote-' + p.id, 'Note (Game Masters only)', 'text', 'maxlength="1000" autocomplete="off"')}${onField('on-pgreply-' + p.id, 'Reply to the player (optional)', 'text', 'maxlength="240" autocomplete="off"')}<button class="ccb sm" type="submit">Close page</button></form>` : ''}</div>`;
+  return `<div class="ccsec"><div class="cchd"><span>Help pages (${c.open} waiting, ${c.claimed} claimed)</span> ${ccBtn('on-gm', 'Refresh', {}, 'sm')}</div>${ps.length ? ps.map(one).join('') : '<p class="ccnote">No pages waiting.</p>'}</div>`;
 }
 function onAccountHtml() {
   const A = ON.account; if (!A) return ON.busy ? '<p class="ccnote">Loading…</p>' : '';
@@ -291,6 +305,9 @@ async function onClick(c, d) {
     if (c === 'on-logoutall') { await onApi('POST', '/api/auth/logout-all', {}); ON.session = null; ON.view = 'signin'; ON.msg = 'Signed out on every device.'; return; }
     if (c === 'on-gmout') { await onApi('POST', '/api/gm/logout', {}); ON.session.gm = false; ON.msg = 'GM tools locked.'; return onLoadGm(); }
     if (c === 'on-gmkick') { await onApi('POST', '/api/gm/kick', { characterId: d.id }); ON.msg = 'Removed from the realm.'; return onLoadGm(); }
+    if (c === 'on-pgclaim') { await onApi('POST', `/api/gm/pages/${+d.id}/claim`, {}); ON.msg = 'Page claimed. The player is told.'; return onLoadGm(); }   // MP-08d
+    if (c === 'on-pggoto') { await onApi('POST', `/api/gm/pages/${+d.id}/goto`, {}); ON.msg = 'Your character is there.'; return onLoadGm(); }
+    if (c === 'on-pgunstick') { const r = await onApi('POST', `/api/gm/pages/${+d.id}/unstick`, {}); ON.msg = 'Sent to ' + r.town + '.'; return onLoadGm(); }
     if (c === 'on-restore') { await onApi('POST', `/api/characters/${d.id}/restore`, {}); ON.msg = 'Character restored.'; return onLoadRoster(); }
     if (c === 'on-link' || c === 'on-reauthp') { const r = await onApi('POST', `/api/auth/oauth/${d.p}/${c === 'on-link' ? 'link' : 'reauth'}`, {}); location.assign(r.url); return; }
     if (c === 'on-unlink') { await onApi('POST', `/api/account/unlink/${d.p}`, {}); ON.msg = 'Sign-in method removed.'; return onLoadAccount(); }
@@ -317,6 +334,7 @@ async function onSubmit(form) {
       await onApi('POST', '/api/auth/password', { password: pw }); await onRefreshSession(); ON.msg = 'Your password has been changed.'; return f === 'reset' ? onLoadRoster() : onLoadAccount();
     }
     if (f === 'gmlogin') { if (!v('on-gmpw')) throw { message: 'Enter the Game Master password.' }; await onApi('POST', '/api/gm/login', { password: v('on-gmpw') }); ON.session.gm = true; ON.msg = 'Welcome, Game Master.'; return onLoadGm(); }
+    if (f === 'pgclose') { const id = +form.dataset.id, note = v('on-pgnote-' + id).trim(), reply = v('on-pgreply-' + id).trim(); if (note.length < 3) throw { message: 'Write what was done in a few words.' }; await onApi('POST', `/api/gm/pages/${id}/close`, Object.assign({ note }, reply ? { reply } : {})); ON.msg = 'Page closed.'; return onLoadGm(); }   // MP-08d
     if (f === 'gmsay') { const t = v('on-gmsay').trim(); if (!t) throw { message: 'Write a message first.' }; const r = await onApi('POST', '/api/gm/broadcast', { text: t }); ON.msg = `Sent to ${r.sent} online.`; return onLoadGm(); }
     if (f === 'reauth') { await onApi('POST', '/api/auth/reauth', { password: v('on-repw') }); return onLoadAccount(); }
     if (f === 'profile') { const n = v('on-dname').trim(); await onApi('PATCH', '/api/account', { displayName: n || null }); ON.msg = 'Saved.'; return onLoadAccount(); }
@@ -961,7 +979,7 @@ const OW_KEYS_ITEMS = new Set(['c', 'C', 'b', 'B', 'i', 'I']);   // C the paper 
 /* online item UI (Server Items v1): panels and views that only draw are allowed; item changes are sent to the server */
 const OW_UI = new Set(['tfmore', 'bag', 'gear', 'eqwin', 'eqclose', 'eqsel', 'bagfilter', 'bagsort', 'baginspect', 'close', 'tab', 'gearart', 'page', 'assign', 'setslot', 'gqtrack', 'gqrechide']);   // gqtrack / gqrechide: tracking a quest is this page's own (MP-05-10)   // page, assign, setslot: the hotbar (MP-05-03), kept by the server since MP-05-03b (owHotbarSync)
 const OW_ITEM_ACTS = new Set(['equip', 'uneq', 'drop', 'take', 'takeall', 'split', 'mergekind', 'bagmerge', 'useitem', 'bandother', 'slot']);   // useitem / bandother / slot: bandages, potions and food (MP-05-03)
-const OW_COUNTER_ACTS = new Set(['depgold', 'dep', 'depeq', 'wd', 'buy', 'sell', 'train', 'gqacc', 'gqclaim', 'gqmore']);   // gq*: the quest buttons (MP-05-10)   // the game's bank, shop and lesson buttons (Server Economy v1, Server Trainers v1)
+const OW_COUNTER_ACTS = new Set(['depgold', 'dep', 'depeq', 'wd', 'buy', 'sell', 'train', 'gqacc', 'gqclaim', 'gqmore', 'notewrite', 'notecash']);   // notewrite / notecash: bank notes (UOR-1a)   // gq*: the quest buttons (MP-05-10)   // the game's bank, shop and lesson buttons (Server Economy v1, Server Trainers v1)
 const OW_COUNTER_REACH = 4;   // game.js atCounter; the server allows half a tile more for latency   // Space arms on a creature (or stands down); Escape clears the selection
 function owEnter(L, w) {
   if (P) { L.note = 'An offline game is open in this tab. Reload the page to play online.'; return false; }
@@ -982,7 +1000,7 @@ function owEnter(L, w) {
   ecoSpecies();   // the wildlife species the server may send (deer, hare, bear) have their art data
   ents.unshift(P); P.sw = SF.newSwing(); P.movedAt = -99; P.drawn = false;
   P.hp = you.hp ?? P.hp; P.ghost = !!you.ghost; P.armed = false; owGhSelf(you);
-  ONW = { L, ignores: owIgnoreList(ch.ignores), nid: you.nid, combat: !!(w.authoritative && w.authoritative.combat), items: !!(w.authoritative && w.authoritative.items), economy: !!(w.authoritative && w.authoritative.economy), magic: !!(w.authoritative && w.authoritative.magic), gather: !!(w.authoritative && w.authoritative.gathering), craft: !!(w.authoritative && w.authoritative.crafting), chests: !!(w.authoritative && w.authoritative.chests), pets: !!(w.authoritative && w.authoritative.pets), stealth: !!(w.authoritative && w.authoritative.stealth), lore: !!(w.authoritative && w.authoritative.lore), bard: !!(w.authoritative && w.authoritative.bard), theft: !!(w.authoritative && w.authoritative.theft), trading: !!(w.authoritative && w.authoritative.trade), voyages: !!(w.authoritative && w.authoritative.voyages), trade: null, counter: null, uidOf: new Map(), charId: ch.id, world, ctx: Object.assign(SF_MOVEMENT.ctxFor(SF, P), { ghost: !!you.ghost }), ps: { x: you.x, y: you.y, stam: you.stam, sect: you.sect || 0, t: you.t || 0, lastDrain: you.ld ?? -99, sc: you.sc || 0, sl: you.sl || 0 }, seq: 0, pending: [], batch: [], wasMoving: false,
+  ONW = { L, ignores: owIgnoreList(ch.ignores), nid: you.nid, combat: !!(w.authoritative && w.authoritative.combat), items: !!(w.authoritative && w.authoritative.items), economy: !!(w.authoritative && w.authoritative.economy), magic: !!(w.authoritative && w.authoritative.magic), gather: !!(w.authoritative && w.authoritative.gathering), craft: !!(w.authoritative && w.authoritative.crafting), chests: !!(w.authoritative && w.authoritative.chests), pets: !!(w.authoritative && w.authoritative.pets), stealth: !!(w.authoritative && w.authoritative.stealth), lore: !!(w.authoritative && w.authoritative.lore), track: !!(w.authoritative && w.authoritative.track), locks: !!(w.authoritative && w.authoritative.locks), bard: !!(w.authoritative && w.authoritative.bard), theft: !!(w.authoritative && w.authoritative.theft), trading: !!(w.authoritative && w.authoritative.trade), voyages: !!(w.authoritative && w.authoritative.voyages), partyOn: !!(w.authoritative && w.authoritative.party), party: null, pinv: null, pstat: new Map(), trade: null, counter: null, uidOf: new Map(), charId: ch.id, world, ctx: Object.assign(SF_MOVEMENT.ctxFor(SF, P), { ghost: !!you.ghost }), ps: { x: you.x, y: you.y, stam: you.stam, sect: you.sect || 0, t: you.t || 0, lastDrain: you.ld ?? -99, sc: you.sc || 0, sl: you.sl || 0 }, seq: 0, pending: [], batch: [], wasMoving: false,
     remotes: new Map(), hbTick: 0, hbSent: '', corrections: 0, lastErr: 0, acked: you.ack, notice: w.notice, viewRadius: w.world.viewRadius };
   ONW.hbSent = JSON.stringify(P.hotbar.slice(0, ONP.HOTBAR_SLOTS || 12).map(owSlotNorm));   // MP-05-03b: what the server holds now
   $('#cc').hidden = true; document.body.classList.add('online'); owBar(); STEPPER.reset(); try { SFXA.inWorld(); } catch (e) { }
@@ -1241,10 +1259,13 @@ function owCombat(p) {
   const W = ONW, a = owEnt(p.a), t = owEnt(p.t), me = t === P, mine = a === P;
   if (p.k === 'hide') { owHideNews(p); return; }   // MP-05-08a
   if (p.k === 'lore') { owLoreNews(p); return; }   // MP-05-08d
+  if (p.k === 'track') { owTrackNews(p); return; }   // UOR-1e
+  if (p.k === 'lock') { owLockNews(p); return; }   // UOR-1e
   if (p.k === 'bard' || p.k === 'song') { owSongNews(p); return; }   // MP-05-08c
   if (p.k === 'theft') { owTheftNews(p, me); return; }   // MP-05-08b
   if (p.k === 'shout') { if (t && typeof p.say === 'string' && p.say) try { say(t, p.say); } catch (e) { } return; }   // MP-05-08b: a creature that caught a thief
-  if (p.k === 'refused') { if (p.what === 'gather' || p.what === 'craft' || p.what === 'chest' || p.what === 'hide' || p.what === 'thief' || (p.what === 'item' && P.task && P.task.kind === 'owappraise')) P.task = null; log(p.reason || 'Not now.', '#ffb070'); return; }
+  if (p.k === 'refused' && p.what === 'help') { owHelp().err = p.reason || 'Not now.'; log(owHelp().err, '#ffb070'); if (PANEL === 'helppage') renderPanel(true); return; }   // MP-08d
+  if (p.k === 'refused') { if (p.what === 'gather' || p.what === 'craft' || p.what === 'chest' || p.what === 'hide' || p.what === 'thief' || (p.what === 'lock' && P.task && P.task.kind === 'owlock') || (p.what === 'item' && P.task && P.task.kind === 'owappraise')) P.task = null; log(p.reason || 'Not now.', '#ffb070'); return; }
   if (p.k === 'gate') { owGateOpen(p); return; }   // MP-05-06b: a Rune Gate opened in the realm
   if (p.k === 'voyage') { owVoyaged(p); return; }   // UOR-1e: you sailed, crossed on the ferry or stepped out of a moongate
   if (p.k === 'quest') { owQuest(p); return; }   // MP-05-10: the optional quests
@@ -1287,8 +1308,11 @@ function owCombat(p) {
   if (p.k === 'cast' || p.k === 'fizzle' || p.k === 'missile' || p.k === 'mend' || p.k === 'spell') { owMagicEvent(p, a, t); return; }
   /* MP-05-02c: applying poison (your own work) and a loaded blade poisoning a creature (magic.js applyPoison's word) */
   if (p.k === 'coat') return owCoatNews(p);
+  if (p.k === 'party' || p.k === 'pinvite' || p.k === 'pstat') return owPartyNews(p);   // MP-08b
+  if (p.k === 'help') return owHelpNews(p);   // MP-08d: your help page and the journey to town
   if (p.k === 'ignore') { ONW.ignores = owIgnoreList(p.list); if (p.msg) log(p.msg, '#9fd0ff'); if (PANEL === 'menu') renderPanel(true); return; }   // MP-08a
   if (p.k === 'meditate' || p.k === 'learned') return owMedNews(p);   // MP-05-06b: your trance, a scroll learned
+  if (p.k === 'tome') { log(String(p.msg || ''), '#ffe08a'); try { snd('ui.page'); if (PANEL) renderPanel(); } catch (e) { } return; }   // UOR-1b: a rune tome changed
   if (p.k === 'venom' && t) { t.poison = { tier: p.tier }; floater(t.x, t.y, 'poisoned', '#5bd65b'); return; }
   /* MP-05-03: bandages, potions, food and poison */
   if (p.k === 'use') return owUseNews(p, a, t);
@@ -1359,6 +1383,7 @@ function owCast(id, opt) {
   if (P.ghost) return log('Ghosts cannot cast.');
   if (P.held && P.held.sp.id === id) return owReleaseSel();
   if (P.prep) return log('You are already preparing a spell.');
+  if (opt && opt.wand) { const it = SF.MAGIC_LOOT.find(P, +opt.wand), why = SF.MAGIC_LOOT.useRefusal(P, it); if (why) return log(why, '#ffb070'); if (!it.sid) return log('That item is not known to the server yet.', '#ffb070'); return owSend('cast', { op: 'prep', spell: id, wand: it.sid }); }   // UOR-7: a wand's or a worn charm's charge
   owSend('cast', Object.assign({ op: 'prep', spell: id }, opt && opt.scroll ? { scroll: true } : {}));
 }
 function owCancelCast() { if (P.prep || P.held || P.meditating) owSend('cast', { op: 'cancel' }); }   // MP-05-06b: Escape ends a trance too
@@ -1428,7 +1453,14 @@ function owFieldEvent(p, a, t, me) {
   if (me && p.dmg > 0) log(`The flames burn you for ${p.dmg}${p.resisted ? ' (resisted)' : ''}.`, '#ff9a40', 'combat');
 }
 function owRuneAct(a, d) {
-  if (!P.held) return; const sp = P.held.sp, it = P.pack.items.find(i => i.uid === +d.u && i.id === 'rune');
+  if (!P.held) return; const sp = P.held.sp;
+  if (d.e !== undefined) {   // UOR-1b: a place in a rune tome
+    const t = P.pack.items.find(i => i.uid === +d.u && i.id === 'rune_tome'); if (!t || !t.sid) return log('Choose one of your runes.', '#ffb070');
+    if (sp.effect === 'travel_preparation') return log('Mark a rune, then put it into your tome.', '#ffb070');
+    if (!SF.MAGERY.tomeEntry(t, +d.e)) return log('Choose one of the runes in the tome.', '#ffb070');
+    return owSend('cast', { op: 'release', rune: t.sid, entry: +d.e });
+  }
+  const it = P.pack.items.find(i => i.uid === +d.u && i.id === 'rune');
   if (!it || !it.sid) return log('Choose one of your runes.', '#ffb070');
   if (sp.effect === 'travel_preparation') {
     if (a === 'mrune' && it.mark) { PANEL_MARK = { uid: it.uid }; openPanel('mmark'); return; }   // the game's 'Overwrite mark?' panel
@@ -1436,6 +1468,17 @@ function owRuneAct(a, d) {
   }
   if (!it.mark) return log('That rune is blank. Mark it first.', '#ffb070');
   owSend('cast', { op: 'release', rune: it.sid });
+}
+/* UOR-1b, rune tomes: putting runes in, taking one out and binding Recall scrolls are item commands; a charge is a Recall
+   preparation the server spends from the tome (cast { op: 'prep', spell, tome, entry }) */
+const OW_TOME_ACTS = new Set(['mtomeadd', 'mtomeout', 'mtomecharge', 'mtomego']);
+function owTomeAct(a, d) {
+  if (P.ghost) return log('Ghosts cannot handle items.', '#ffb070');
+  const t = P.pack.items.find(i => i.uid === +d.u && i.id === 'rune_tome'); if (!t || !t.sid) return log('Your rune tome is not in your pack.', '#ffb070');
+  if (a === 'mtomeadd') { const L = P.pack.items.filter(i => i.id === 'rune' && i.mark && i.sid).slice(0, SF.MAGERY.TOME.RUNES - SF.MAGERY.tomeRunes(t).length); if (!L.length) return log('Only a marked rune goes into the tome.', '#ffb070'); for (const r of L) owItemCmd('tomeadd', { item: r.sid, into: t.sid }); return; }
+  if (a === 'mtomeout') return owItemCmd('tomeout', { item: t.sid, entry: +d.e });
+  if (a === 'mtomecharge') return owItemCmd('tomecharge', { item: t.sid });
+  if (a === 'mtomego') { if (!ONW.magic) return log('Magic is not online on this server.', '#ffb070'); closePanel(); return owSend('cast', { op: 'prep', spell: SF.MAGERY.TOME.RECALL, tome: t.sid, entry: +d.e }); }
 }
 /* MP-05-06b, Rune Gate: the realm's gates are the server's. They live in the game's own GATES (src/magic.js), so the game draws them
    and its gateTick asks "Step through?" in a mouth; Step through sends gate { id } (owStepGate) and the server moves the traveller. */
@@ -1446,7 +1489,7 @@ function owGateAdd(g) {
 function owGates(list) { if (!Array.isArray(list)) return; for (let i = GATES.length - 1; i >= 0; i--) if (GATES[i].sid) GATES.splice(i, 1); for (const g of list) owGateAdd(g); }
 function owGateOpen(p) {
   const o = owGateAdd(p); if (!o) return;
-  if (p.by === ONW.nid) { const it = P.pack.items.find(i => i.id === 'rune' && i.mark && Math.abs(i.mark.x - o.b.x) < .01 && Math.abs(i.mark.y - o.b.y) < .01); log('A gate opens to ' + (it ? it.mark.name : 'the marked place') + ' for ' + Math.round(+p.ttl || SF.MAGERY.GATE_LIFE) + ' s. Step in and confirm to travel.', '#ffe08a'); }
+  if (p.by === ONW.nid) { const near = m => m && Math.abs(m.x - o.b.x) < .01 && Math.abs(m.y - o.b.y) < .01, it = P.pack.items.find(i => i.id === 'rune' && near(i.mark)), te = !it && P.pack.items.filter(i => i.id === 'rune_tome').flatMap(t => SF.MAGERY.tomeRunes(t)).find(near); log('A gate opens to ' + (it ? it.mark.name : te ? te.name : 'the marked place') + ' for ' + Math.round(+p.ttl || SF.MAGERY.GATE_LIFE) + ' s. Step in and confirm to travel.', '#ffe08a'); }
   for (const m of [o.a, o.b]) FX.push({ k: 'ring', x: m.x, y: m.y, c: '#7aa8ff', t0: GT, dur: .8 });
 }
 function owStepGate() {
@@ -1706,12 +1749,127 @@ function owThrow(it) {
   AIM = { kind: 'flask', r: c.radius, range: 9, fn: pt => { AIM = null; if (!it.sid || !P.pack.items.includes(it)) return log('You no longer have the ' + c.n.toLowerCase() + '.', '#ffb070'); owItemCmd('use', { item: it.sid, x: Math.round(pt.x * 100) / 100, y: Math.round(pt.y * 100) / 100 }); } };
   log('Tap the ground to throw the ' + c.n.toLowerCase() + '.');
 }
+/* MP-08b (server/src/world/party.ts, docs/server/SOCIAL.md "Parties"): the old-school party. The target frame's ⋯ on another player
+   offers Invite to party; an invitation opens the Party window (Accept / Decline, 30 s); members see each other's health there and as
+   green dots on the minimap (combat { k: 'pstat' } every 2 s); each member may let the party loot their body without a crime. There is
+   no party chat: speech stays overhead. The server keeps the party; this page only draws what it is told. */
+const OW_PARTY_ACTS = new Set(['pinvite', 'paccept', 'pdecline', 'pleave', 'premove', 'ploot', 'popen']);
+function owInParty() { return !!(ONW && ONW.party && ONW.party.members && ONW.party.members.length); }
+function owPartyMember(id) { return !!(owInParty() && ONW.party.members.some(m => m.id === id)); }
+function owPartyLeads() { return !!(owInParty() && ONW.party.leader === ONW.charId); }
+function owPartyNews(p) {
+  const W = ONW; if (!W) return;
+  if (p.k === 'pstat') { W.pstat = new Map((p.m || []).filter(r => Array.isArray(r) && r.length >= 5).map(r => [r[0], { hp: r[1], x: r[2], y: r[3], ghost: !!r[4] }])); if (PANEL === 'party') renderPanel(); return; }
+  if (p.k === 'pinvite') { W.pinv = { from: p.from, name: String(p.name || 'Someone'), until: GT + (p.until || 30) }; log(p.msg || `${W.pinv.name} invites you to join their party.`, '#a0e0a0'); try { snd('ui.open'); } catch (x) { } if (PANEL !== 'party') openPanel('party'); else renderPanel(true); return; }
+  const had = owInParty(); W.party = Array.isArray(p.members) && p.members.length ? { id: p.id, leader: p.leader, members: p.members.map(m => ({ id: String(m.id), nid: m.nid | 0, name: String(m.name || ''), loot: !!m.loot })) } : null;
+  if (W.party) W.pinv = null; else W.pstat = new Map();
+  if (p.msg) log(p.msg, '#a0e0a0');
+  if (PANEL === 'party') { if (!W.party && !W.pinv && had) closePanel(); else renderPanel(true); }
+  refreshHud();
+}
+function owPartyPanel() {
+  const W = ONW; if (!W) return null; let h = '';
+  if (W.pinv && W.pinv.until > GT) h += `<div class="sec">Invitation</div><p class="note">${esc(W.pinv.name)} invites you to join their party (${Math.ceil(W.pinv.until - GT)} s).</p><div class="acts">${btn('paccept', 'Accept', {}, 'ac')}${btn('pdecline', 'Decline', {})}</div>`;
+  if (owInParty()) {
+    const lead = owPartyLeads(), me = W.party.members.find(m => m.id === W.charId);
+    h += `<div class="sec">Party (${W.party.members.length}/${(ONP && ONP.PARTY_MAX) || 10})</div>` + W.party.members.map(m => {
+      const self = m.id === W.charId, st = self ? null : W.pstat.get(m.nid), f = self ? P.hp / SF.maxHp(P) : st ? st.hp / 100 : null;
+      const sub = self ? 'You' : !st ? 'far away' : st.ghost ? 'ghost' : Math.round(Math.hypot(st.x - P.x, st.y - P.y)) + ' m';
+      return `<div class="row"><span class="nm">${m.id === W.party.leader ? '★ ' : ''}${esc(m.name || 'Someone')} <small>${sub}${m.loot ? ' · may be looted' : ''}</small></span>${f !== null && !(st && st.ghost) ? hpBar(f) : ''}${lead && !self ? btn('premove', 'Remove', { id: m.id }) : ''}</div>`; }).join('')
+      + `<div class="row"><span class="nm">Let my party loot my body</span>${btn('ploot', me && me.loot ? 'On' : 'Off', { on: me && me.loot ? 0 : 1 }, me && me.loot ? 'on' : '')}</div>`
+      + `<p class="note">${lead ? 'You lead: choose another player, press ⋯ and Invite to party.' : 'Only the leader invites.'} There is no party chat: speak aloud as always.</p>`
+      + `<div class="acts">${btn('pleave', 'Leave party', {})}</div>`;
+  }
+  if (!h) return null;
+  return ['Party', h];
+}
+PANELS.party = owPartyPanel;
+function owPartyAct(a, d) {
+  if (a === 'popen') { openPanel('party'); return; }
+  if (a === 'pinvite') { const t = P.sel; if (!t || t.kind !== 'remote') return log('Choose another player, then Invite to party.', '#ffb070'); owSend('party', { op: 'invite', nid: t.nid }); return; }
+  if (a === 'paccept' || a === 'pdecline') { ONW.pinv = null; owSend('party', { op: a === 'paccept' ? 'accept' : 'decline' }); if (!owInParty()) closePanel(); else renderPanel(true); return; }
+  if (a === 'pleave') { owSend('party', { op: 'leave' }); return; }
+  if (a === 'premove') { if (d.id) owSend('party', { op: 'remove', id: d.id }); return; }
+  if (a === 'ploot') { owSend('party', { op: 'loot', on: d.on === '1' }); return; }
+}
+/* the minimap (game.js drawMini): party members out of sight as green dots */
+function owPartyMini(g, VP) {
+  if (!ONW || !owInParty() || !ONW.pstat.size) return;
+  for (const st of ONW.pstat.values()) { const dx = st.x - VP.x, dy = st.y - VP.y; if (Math.abs(dx) > 45 || Math.abs(dy) > 45) continue; g.fillStyle = st.ghost ? '#a8b8a8' : '#5fd068'; g.fillRect(dx - 1.6, dy - 1.6, 3.2, 3.2); }
+}
+
 /* MP-08a (server/src/world/ignore.ts): ignoring another player's speech. The list is the server's (welcome character.ignores,
    then combat { k: 'ignore', list } after each change); the target frame's ⋯ offers Ignore / Hear again on another player, and
    Options lists everyone ignored. The server already keeps their lines from this page; chatHear drops any that still arrive. */
 function owIgnoreList(l) { return Array.isArray(l) ? l.filter(e => e && typeof e.id === 'string').map(e => ({ id: e.id, name: String(e.name || '') })) : []; }
 function owIgnoring(id) { return !!(ONW && ONW.ignores && id && ONW.ignores.some(e => e.id === id)); }
 function owIgnore(d) { if (!ONW || !d.id) return; owSend('ignore', { op: d.op === 'remove' ? 'remove' : 'add', id: d.id }); }
+
+/* MP-08d (server/src/world/help.ts, docs/server/HELP.md): the help menu. Page a Game Master with what the page is about (stuck,
+   report a player, a bug, anything else) and a few words; the server keeps one page per character and tells you when a Game
+   Master has it and when it is closed (with their reply, if they wrote one). "Help me to a town": stand still 30 s out of combat
+   and the server moves you to the nearest town, once every 6 hours. Overhead speech stays the only chat: there is no chat window. */
+const OW_HELP_CATS = [['stuck', 'Stuck'], ['harass', 'Report a player'], ['bug', 'Bug'], ['other', 'Other']];
+const OW_HELP_ACTS = new Set(['hpopen', 'hpcat', 'hpabout', 'hpsend', 'hpcancel', 'hpstuck', 'hpstop', 'hpreport']);
+function owHelp() { return ONW.help || (ONW.help = { page: undefined, cat: 'stuck', about: null, draft: '', err: '', stuckUntil: 0, sending: false }); }
+function owHelpNews(p) {
+  const H = owHelp(); H.err = ''; H.sending = false;
+  if (p.ph === 'page') { H.page = p.page || null; if (p.page) { H.draft = ''; H.about = null; } }
+  else if (p.ph === 'stuck') { H.stuckUntil = performance.now() + (p.left || 30) * 1000; clearInterval(H.tick); H.tick = setInterval(() => { if (!ONW || !H.stuckUntil || performance.now() > H.stuckUntil + 3000) { clearInterval(H.tick); return; } if (PANEL === 'helppage') renderPanel(true); }, 1000); }   // the countdown
+  else if (p.ph === 'stopped' || p.ph === 'sent') H.stuckUntil = 0;
+  else if (p.ph === 'claimed') H.page = p.page || (H.page ? Object.assign({}, H.page, { status: 'claimed' }) : H.page);
+  else if (p.ph === 'closed') H.page = null;
+  if (p.msg) log(p.msg, p.ph === 'stopped' ? '#ffb070' : '#9fd0ff');
+  if (p.reply) log('Game Master: ' + p.reply, '#ffd27a');   // the GM's words in the journal
+  if (PANEL === 'helppage') renderPanel(true);
+}
+function owHelpPanel() {
+  if (!ONW) return null;
+  const H = owHelp(), stuckLeft = H.stuckUntil ? Math.max(0, Math.ceil((H.stuckUntil - performance.now()) / 1000)) : 0;
+  let h = H.err ? `<p class="note" style="color:#ffb070" role="alert">${esc(H.err)}</p>` : '';
+  h += '<div class="sec">I am stuck</div>';
+  h += stuckLeft ? `<p class="note">Stand still: you will be helped to the nearest town in ${stuckLeft} s.</p>${btn('hpstop', 'Stay here')}`
+    : `<p class="note">Stand still for ${P_HELP().wait} seconds, out of combat and not a criminal, and you will be helped to the nearest town (from a dungeon level: Abeerdoom). Once every ${P_HELP().hours} hours.</p>${btn('hpstuck', 'Help me to a town', {}, 'ac')}`;
+  h += '<div class="sec">Page a Game Master</div>';
+  if (H.page === undefined) h += '<p class="note">Asking the help desk…</p>';
+  else if (H.page) {
+    const c = (OW_HELP_CATS.find(x => x[0] === H.page.cat) || [0, 'Page'])[1];
+    h += `<div class="row"><span class="nm">${esc(c)}${H.page.about ? ' · ' + esc(H.page.about) : ''}<br><span class="note">${H.page.status === 'claimed' ? 'A Game Master has your page.' : 'Waiting for a Game Master. Keep playing: you will be told.'}</span></span>${btn('hpcancel', 'Withdraw')}</div>`;
+  } else {
+    h += `<div class="seg" role="group" style="flex-wrap:wrap">${OW_HELP_CATS.map(([v, l]) => btn('hpcat', l, { v }, H.cat === v ? 'ac' : '')).join('')}</div>`;
+    if (H.cat === 'harass') {
+      const near = [...ONW.remotes.values()].filter(e => e.kind === 'remote' && e.characterId).sort((a, b) => dist(a, P) - dist(b, P)).slice(0, 12);
+      h += '<p class="note">Who? Choose a player near you, or describe them below.</p>' + (near.length ? near.map(e => `<div class="row"><span class="nm">${esc(e.name)}</span><span class="v">${dist(e, P).toFixed(0)} m</span>${btn('hpabout', H.about === e.characterId ? 'Chosen' : 'Choose', { id: e.characterId }, H.about === e.characterId ? 'ac' : '')}</div>`).join('') : '<p class="note">Nobody is near you.</p>');
+      h += '<p class="note">What was said near you in the last few minutes goes with a report: only lines you saw.</p>';
+    }
+    h += `<textarea id="hptext" maxlength="${ONP.HELP_TEXT_MAX}" rows="4" placeholder="${H.cat === 'stuck' ? 'Where are you, and what happened? (optional)' : 'What is wrong? A few words.'}" style="width:100%;box-sizing:border-box;background:#140d08;border:1px solid #6f5631;color:#efe2c4;border-radius:5px;font:inherit;padding:6px;margin:6px 0">${esc(H.draft)}</textarea>`;
+    h += `<div class="acts">${btn('hpsend', H.sending ? 'Sending…' : 'Send page', {}, 'ac')}</div><p class="note">One page at a time. A Game Master sees your name, where you stand and who is near.</p>`;
+  }
+  return ['Help', h];
+}
+const P_HELP = () => ({ wait: ONP.HELP_STUCK_WAIT || 30, hours: ONP.HELP_STUCK_HOURS || 6 });
+PANELS.helppage = owHelpPanel;
+function owHelpOpen(about) {
+  const H = owHelp(); H.err = '';
+  if (about) { H.cat = 'harass'; H.about = about; }
+  owSend('help', { op: 'status' });
+  uiOpen('helppage');
+}
+function owHelpAct(a, d) {
+  const H = owHelp(), el = $('#hptext'); if (el) H.draft = el.value;
+  if (a === 'hpopen') return owHelpOpen(null);
+  if (a === 'hpreport') return owHelpOpen(d.id || null);
+  if (a === 'hpcat') { H.cat = d.v; if (d.v !== 'harass') H.about = null; H.err = ''; return renderPanel(true); }
+  if (a === 'hpabout') { H.about = H.about === d.id ? null : d.id; return renderPanel(true); }
+  if (a === 'hpcancel') return owSend('help', { op: 'cancel' });
+  if (a === 'hpstuck') return owSend('help', { op: 'stuck' });
+  if (a === 'hpstop') return owSend('help', { op: 'stop' });
+  if (a === 'hpsend') {
+    if (H.sending) return; const text = (H.draft || '').trim().slice(0, ONP.HELP_TEXT_MAX);
+    if (H.cat !== 'stuck' && text.length < 8) { H.err = 'Say in a few words what is wrong.'; return renderPanel(true); }
+    H.sending = true; owSend('help', Object.assign({ op: 'page', cat: H.cat, text }, H.cat === 'harass' && H.about ? { about: H.about } : {})); renderPanel(true);
+  }
+}
 /* MP-05-03b: the hotbar is the server's: a slot as the protocol takes it, and the whole bar sent when it changed (checked each second) */
 function owSlotNorm(s) { return s && (s.k === 'item' || s.k === 'spell' || s.k === 'act') && typeof s.id === 'string' && /^[a-z0-9_.]{1,40}$/.test(s.id) ? { k: s.k, id: s.id } : null; }
 function owHotbarSync() {
@@ -1734,6 +1892,7 @@ function owUseSlot(i) {
   if (s.k === 'act' && ONW.chests && OW_DEVICE_ABIL.has(s.id)) return owDeviceAbil(s.id);   // MP-05-09c
   if (s.k === 'act' && ONW.stealth && OW_HIDE_ABIL[s.id]) return owHide(OW_HIDE_ABIL[s.id]);   // MP-05-08a
   if (s.k === 'act' && ONW.lore && OW_LORE_ABIL.has(s.id)) return owLore(s.id);   // MP-05-08d
+  if (s.k === 'act' && ONW.track && s.id === 'track') return owTrackOpen();   // UOR-1e
   if (s.k === 'act' && ONW.bard && OW_BARD_ABIL[s.id]) return owBard(OW_BARD_ABIL[s.id]);   // MP-05-08c
   if (s.k === 'act' && ONW.theft && OW_THIEF_ABIL[s.id]) return owThief(OW_THIEF_ABIL[s.id]);   // MP-05-08b
   if (s.k === 'act' && ONW.chests && s.id === 'dig') return owDig();   // MP-05-09f
@@ -1839,10 +1998,40 @@ function owDeviceAbil(id) {
   if (P.ghost) return log('Ghosts cannot do that.', '#ffb070');
   if (id === 'detect') return owSend('chest', { op: 'search' });
   let c = null, bd = 2; for (const o of CHESTS.values()) { const d = Math.hypot(o.x + .5 - P.x, o.y + .5 - P.y); if (d <= bd) { bd = d; c = o; } }
-  if (id === 'untrap') { if (!c || c.open) return log('There is no known trap here.', '#ffb070'); return owSend('chest', { op: 'untrap', x: c.x, y: c.y }); }
-  if (!c) return log('Stand at a locked chest. (Tinker\'s lockboxes are not online yet.)', '#ffb070');
+  const box = k => ONW.locks && P.pack.items.find(i => i && i.sid && (k === 'pick' ? i.id === 'lockbox' && i.locked : i.id === 'trapbox' && i.armed));   // UOR-1e: game.js lockUse / untrapUse fall back to a box in the pack
+  if (id === 'untrap') { if (!c || c.open) { const b = box('untrap'); if (b) return owSend('lock', { op: 'untrap', item: b.sid }); return log('There is no known trap here.', '#ffb070'); } return owSend('chest', { op: 'untrap', x: c.x, y: c.y }); }
+  if (!c) { const b = box('pick'); if (b) return owSend('lock', { op: 'pick', item: b.sid }); return log('Stand at a locked chest, or carry a locked tinker\'s lockbox.', '#ffb070'); }
   if (c.open) return log('That chest is already open.', '#ffb070');
   owDevice();
+}
+/* ---------- UOR-1e: Tracking (server/src/world/tracking.ts). The server checks the skill and lists who is near; the game's own
+   Tracking panel draws the list, and a followed trail moves the game's arrow (trackUpdate) to where the server says it is. */
+function owTrackOpen() { if (P.ghost) return log('Ghosts cannot do that.', '#ffb070'); TRACKUI = null; openPanel('track'); }
+function owTrackFollow(i) { const e = TRACKUI && TRACKUI.list[+i]; if (e && e.nid) owSend('track', { op: 'follow', nid: e.nid }); }
+function owTrackNews(p) {
+  if (p.ph === 'list') {
+    if (!p.list || !p.list.length) { TRACKUI = null; try { closePanel(); } catch (e) { } return log(p.msg || 'You see no evidence of those in the area.', '#a8a8a8'); }
+    TRACKUI = { kind: p.kind, list: p.list.map(o => ({ nid: o.nid, name: o.name, x: o.x, y: o.y, online: true })) };
+    try { if (PANEL === 'track') renderPanel(); else openPanel('track'); } catch (e) { } return;
+  }
+  if (p.ph === 'trail') {
+    const live = owEnt(p.nid), prev = P.trackT && P.trackT.online && P.trackT.nid === p.nid && P.trackT.e.trail ? P.trackT.e : null;
+    const e = live && live !== P ? live : Object.assign(prev || { trail: true }, { x: p.x, y: p.y, name: p.name });   // out of view: a marker where the server says the trail leads
+    P.trackT = { e, nid: p.nid, online: true, until: Infinity, range: Infinity };
+    if (p.msg) { try { closePanel(); } catch (x) { } log(p.msg, '#9fd0ff'); }
+    return;
+  }
+  if (p.ph === 'cold' || p.ph === 'stop') { P.trackT = null; TRACKS = null; if (p.msg) log(p.msg, '#a8a8a8'); }
+}
+/* ---------- UOR-1e: lockboxes, keys and practice boxes (server/src/world/locks.ts on shared/locks.js). The backpack's buttons ask;
+   the server opens, locks, picks and disarms, and the box's new state comes back with the inventory. */
+const OW_LOCK_K = { picklock: 'pick', lockup: 'lock', unlock: 'unlock', arm: 'arm', untrap: 'untrap' };
+function owLockItem(k, u) { if (P.ghost) return log('Ghosts cannot handle items.', '#ffb070'); const sid = owSidOf(u); if (!sid) return log('That item is gone.', '#ffb070'); try { closePanel(); } catch (e) { } owSend('lock', { op: OW_LOCK_K[k], item: sid }); }
+function owLockNews(p) {
+  if (p.ph === 'begin') { P.task = { kind: 'owlock', online: true, label: p.op === 'pick' ? 'Picking lock' : 'Disarming', t0: GT, t1: GT + (p.dur || 2), still: true, x0: P.x, y0: P.y }; if (p.op === 'pick') try { snd('lock.pick', { key: 'P' }); } catch (e) { } return; }
+  if (P.task && P.task.kind === 'owlock') P.task = null;
+  try { if (p.sprung) snd('trap.spring', { key: 'P' }); else if (p.ok && p.op !== 'arm' && p.op !== 'untrap') snd('door.unlock', { key: 'P', gain: p.op === 'pick' ? 1 : .5 }); } catch (e) { }
+  if (p.msg) log(p.msg, p.sprung ? '#ff8a6a' : !p.ok ? '#a8a8a8' : p.op === 'untrap' ? '#7ee08a' : p.op === 'pick' || p.op === 'unlock' ? '#ffe08a' : '#e8d8b0');
 }
 /* ---------- MP-05-08a: Hiding and Stealth (server/src/world/stealth.ts). The server hides you, spends your quiet steps and
    reveals you; state.you says whether you are hidden (owVitals), combat { k: 'hide' } says why. */
@@ -2152,6 +2341,8 @@ function owCounterAct(a, d) {
   const at = c.nid, send = p => owSend('counter', Object.assign({ at }, p));
   if (a === 'depgold') { send({ op: 'depositgold' }); try { snd('loot.coin'); } catch (x) { } return; }
   if (a === 'depeq') { send({ op: 'depositworn', slot: d.s }); return; }
+  if (a === 'notewrite') { const el = document.getElementById('notegold'), n = el ? Math.floor(+el.value) : 0; if (!(n >= SF.NOTE.MIN && n <= SF.NOTE.MAX)) return log(`A note is written for ${SF.goldText(SF.NOTE.MIN)} to ${SF.goldText(SF.NOTE.MAX)} gold.`, '#ffb070'); NOTE_UI.v = n; send({ op: 'note', qty: n }); try { snd('ui.page'); } catch (x) { } return; }   // UOR-1a: the server writes it from the bank
+  if (a === 'notecash') { const sid = owSidOf(d.u); if (sid) { send({ op: 'cash', item: sid }); try { snd('loot.coin'); } catch (x) { } } return; }
   if (a === 'dep' || a === 'wd' || a === 'sell') {
     const sid = owSidOf(d.u); if (!sid) return;
     if (a === 'sell') { const it = P.pack.items.find(i => i.sid === sid); if (!it) return; send({ op: 'sell', item: sid, qty: d.all ? it.qty : 1 }); try { snd('loot.coin'); } catch (x) { } return; }
@@ -2422,7 +2613,7 @@ function owBar() {
   if (!ONW) return; let el = $('#owbar');
   if (!el) { el = document.createElement('div'); el.id = 'owbar'; el.setAttribute('role', 'status'); document.body.appendChild(el); }
   const L = ONW.L, st = L.status === 'connected' ? 'Online' : L.status === 'ended' ? 'Disconnected' : 'Reconnecting…';
-  const html = `<span class="ondot ${onEsc(L.status)}"></span><b>${st}</b><span class="owalpha">Alpha</span><span>${owPlayersNear()} nearby</span>${ONW.items ? '<button type="button" class="ccb sm" data-a="bag">Bag</button><button type="button" class="ccb sm" data-a="eqwin">Gear</button>' : ''}${ONW.magic ? '<button type="button" class="ccb sm" data-ow="spells">Spells</button>' : ''}${L.rtt != null ? `<span>${L.rtt} ms</span>` : ''}${P && P.ghost ? `<span class="owghost">Ghost</span>${owNearShrine() ? '<button type="button" class="ccb sm pri" data-ow="res-shrine">Restore at shrine</button>' : ''}${P.report && P.report.online ? `<button type="button" class="ccb sm" data-ow="report">Report murder by ${onEsc(P.report.name)}${P.report.more ? ' (+' + P.report.more + ')' : ''}</button>` : ''}` : ''}<button type="button" class="ccb sm" data-ow="opts">Options</button><button type="button" class="ccb sm" data-ow="leave">Leave world</button>`;
+  const html = `<span class="ondot ${onEsc(L.status)}"></span><b>${st}</b><span class="owalpha">Alpha</span><span>${owPlayersNear()} nearby</span>${ONW.items ? '<button type="button" class="ccb sm" data-a="bag">Bag</button><button type="button" class="ccb sm" data-a="eqwin">Gear</button>' : ''}${ONW.magic ? '<button type="button" class="ccb sm" data-ow="spells">Spells</button>' : ''}${L.rtt != null ? `<span>${L.rtt} ms</span>` : ''}${P && P.ghost ? `<span class="owghost">Ghost</span>${owNearShrine() ? '<button type="button" class="ccb sm pri" data-ow="res-shrine">Restore at shrine</button>' : ''}${P.report && P.report.online ? `<button type="button" class="ccb sm" data-ow="report">Report murder by ${onEsc(P.report.name)}${P.report.more ? ' (+' + P.report.more + ')' : ''}</button>` : ''}` : ''}<button type="button" class="ccb sm" data-a="hpopen">Help</button><button type="button" class="ccb sm" data-ow="opts">Options</button><button type="button" class="ccb sm" data-ow="leave">Leave world</button>`;
   if (el.dataset.h !== html) { el.innerHTML = html; el.dataset.h = html; }   // rebuild only on change: a rebuild under a finger (many messages a second) swallowed the tap on Leave
 }
 function owEnded(note) {
@@ -2447,6 +2638,8 @@ document.addEventListener('click', e => {
   if (fb && ONW.pets && (fb.dataset.a === 'petcmd' || (fb.dataset.a === 'abil' && fb.dataset.id === 'tame'))) { e.preventDefault(); e.stopImmediatePropagation(); try { if (fb.dataset.a === 'abil') owTame(); else owPetCmd(fb.dataset.c); } catch (x) { console.error(x); } return; }   // MP-05-07
   if (fb && ONW.pets && fb.dataset.a === 'abil' && OW_PET_CARE.has(fb.dataset.id)) { e.preventDefault(); e.stopImmediatePropagation(); try { owPetCare(fb.dataset.id); } catch (x) { console.error(x); } return; }   // MP-05-07b
   if (fb && ONW.stealth && ((fb.dataset.a === 'abil' && OW_HIDE_ABIL[fb.dataset.id]) || (fb.dataset.a === 'skuse' && OW_HIDE_SKILL[fb.dataset.k]))) { e.preventDefault(); e.stopImmediatePropagation(); try { if (fb.dataset.a === 'skuse') closePanel(); owHide(fb.dataset.a === 'abil' ? OW_HIDE_ABIL[fb.dataset.id] : OW_HIDE_SKILL[fb.dataset.k]); } catch (x) { console.error(x); } return; }   // MP-05-08a: Hiding and Stealth
+  if (fb && ONW.track && ((fb.dataset.a === 'abil' && fb.dataset.id === 'track') || (fb.dataset.a === 'skuse' && fb.dataset.k === 'tracking') || fb.dataset.a === 'trackk' || fb.dataset.a === 'trackf')) { e.preventDefault(); e.stopImmediatePropagation(); try { if (fb.dataset.a === 'trackk') owSend('track', { op: 'look', kind: fb.dataset.k }); else if (fb.dataset.a === 'trackf') owTrackFollow(fb.dataset.i); else owTrackOpen(); } catch (x) { console.error(x); } return; }   // UOR-1e: Tracking
+  if (fb && ONW.locks && ONW.items && fb.dataset.a === 'skitem' && OW_LOCK_K[fb.dataset.k]) { e.preventDefault(); e.stopImmediatePropagation(); try { owLockItem(fb.dataset.k, fb.dataset.u); } catch (x) { console.error(x); } return; }   // UOR-1e: lockboxes and practice boxes
   if (fb && ONW.lore && ((fb.dataset.a === 'abil' && OW_LORE_ABIL.has(fb.dataset.id)) || (fb.dataset.a === 'skuse' && OW_LORE_ABIL.has(SKILL_ABIL[fb.dataset.k])))) { e.preventDefault(); e.stopImmediatePropagation(); try { if (fb.dataset.a === 'skuse') closePanel(); owLore(fb.dataset.a === 'abil' ? fb.dataset.id : SKILL_ABIL[fb.dataset.k]); } catch (x) { console.error(x); } return; }   // MP-05-08d
   if (fb && ONW.lore && ONW.items && ((fb.dataset.a === 'skitem' && (fb.dataset.k === 'armslore' || fb.dataset.k === 'taste')) || fb.dataset.a === 'appraise')) { e.preventDefault(); e.stopImmediatePropagation(); try { owLoreItem(fb.dataset.a === 'appraise' ? 'appraise' : fb.dataset.k, fb.dataset.u); } catch (x) { console.error(x); } return; }   // MP-05-08d: the bag's Arms Lore, Taste and Identify
   if (fb && ONW.bard && ((fb.dataset.a === 'abil' && OW_BARD_ABIL[fb.dataset.id]) || (fb.dataset.a === 'skuse' && OW_BARD_SKILL[fb.dataset.k]))) { e.preventDefault(); e.stopImmediatePropagation(); try { if (fb.dataset.a === 'skuse') closePanel(); owBard(fb.dataset.a === 'abil' ? OW_BARD_ABIL[fb.dataset.id] : OW_BARD_SKILL[fb.dataset.k]); } catch (x) { console.error(x); } return; }   // MP-05-08c: the bard's songs
@@ -2460,11 +2653,15 @@ document.addEventListener('click', e => {
   if (fb && ONW.economy && OW_COUNTER_ACTS.has(fb.dataset.a)) { e.preventDefault(); e.stopImmediatePropagation(); try { owCounterAct(fb.dataset.a, fb.dataset); } catch (x) { console.error(x); } return; }
   if (fb && ONW.items && OW_UI.has(fb.dataset.a)) return;   // drawing only: the game's own handler runs
   if (fb && ONW.magic && fb.dataset.a === 'mgate') { e.preventDefault(); e.stopImmediatePropagation(); try { owStepGate(); } catch (x) { console.error(x); } return; }   // MP-05-06b: Rune Gate's 'Step through'
+  if (fb && ONW.items && fb.dataset.a === 'mtome') return;   // UOR-1b: opening a rune tome draws (the game's own handler)
+  if (fb && ONW.items && OW_TOME_ACTS.has(fb.dataset.a)) { e.preventDefault(); e.stopImmediatePropagation(); try { owTomeAct(fb.dataset.a, fb.dataset); } catch (x) { console.error(x); } return; }   // UOR-1b
   if (fb && ONW.magic && (fb.dataset.a === 'mrune' || fb.dataset.a === 'mmarkok')) { e.preventDefault(); e.stopImmediatePropagation(); try { owRuneAct(fb.dataset.a, fb.dataset); } catch (x) { console.error(x); } return; }   // MP-05-06b: a rune for Mark Rune / Rune Recall
   if (fb && ONW.magic && fb.dataset.a === 'mform') { e.preventDefault(); e.stopImmediatePropagation(); if (P.held && OW_FORM(fb.dataset.f)) owSend('cast', { op: 'release', nid: ONW.nid, form: fb.dataset.f }); closePanel(); return; }   // MP-05-06b: Borrowed Form's shape
   if (fb && ONW.magic && ((fb.dataset.a === 'abil' && fb.dataset.id === 'meditate') || (fb.dataset.a === 'skuse' && fb.dataset.k === 'meditation'))) { e.preventDefault(); e.stopImmediatePropagation(); try { if (fb.dataset.a === 'skuse') closePanel(); owMeditate(); } catch (x) { console.error(x); } return; }   // MP-05-06b: active meditation
   if (fb && ONW.magic && ONW.items && fb.dataset.a === 'mlearn') { e.preventDefault(); e.stopImmediatePropagation(); try { owLearn(fb.dataset.s); } catch (x) { console.error(x); } return; }   // MP-05-06b: a scroll into the book
   if (fb && ONW.magic && OW_MAGIC_ACTS.has(fb.dataset.a)) return;   // MP-05-06: the book's tabs and details draw; Cast, Read and Cancel reach the server through castSlot / cancelCast
+  if (fb && ONW.partyOn && OW_PARTY_ACTS.has(fb.dataset.a)) { e.preventDefault(); e.stopImmediatePropagation(); try { owPartyAct(fb.dataset.a, fb.dataset); } catch (x) { console.error(x); } return; }   // MP-08b
+  if (fb && OW_HELP_ACTS.has(fb.dataset.a)) { e.preventDefault(); e.stopImmediatePropagation(); try { owHelpAct(fb.dataset.a, fb.dataset); } catch (x) { console.error(x); } return; }   // MP-08d: the help menu
   if (fb && fb.dataset.a === 'ignore') { e.preventDefault(); e.stopImmediatePropagation(); try { owIgnore(fb.dataset); } catch (x) { console.error(x); } return; }   // MP-08a
   if (fb && OW_OPTIONS.has(fb.dataset.a) && PANEL === 'menu') return;   // a setting on this device: the game's own handler runs
   if (fb && fb.dataset.a === 'desel' && ONW.combat) { e.preventDefault(); e.stopImmediatePropagation(); if (P.armed) owSend('target', { nid: null }); P.sel = null; P.armed = false; refreshHud(); return; }

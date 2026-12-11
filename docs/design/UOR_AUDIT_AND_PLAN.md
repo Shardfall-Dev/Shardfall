@@ -67,8 +67,8 @@ Status words: **Yes** built and tested; **Part** some of it; **No** absent. "Off
 | Recall, Mark, Gate | Yes | Yes | |
 | Rune book (many marked runes in one book) | **No** | **No** | small gap, big quality-of-life win |
 | Magic weapons and armour (ruin…vanquishing, accuracy, defense…invulnerability) | Yes | Part (rare drops online) | |
-| Durability and silver/slayer weapons | **No** | **No** | era loot had "durable…indestructible" and silver (vs undead) |
-| Charged wands, magic jewellery and clothing (night sight, invisibility, teleport, strength…) | **No** (jewellery slots, no art) | **No** | jewellery art waits on the owner's PC |
+| Durability and silver/slayer weapons | Yes (vNEXT, UOR-7a) | Yes | our own names (sturdy … everlasting, silvered and five other slayers) |
+| Charged wands, magic jewellery and clothing (night sight, invisibility, teleport, strength…) | Yes (vNEXT, UOR-7b/7c) | Yes | jewellery art still waits on the owner's PC |
 | Resurrection as a ghost only, healer NPCs, shrines | Yes | Yes | |
 
 ### 2.3 Crafting, resources, items
@@ -172,7 +172,7 @@ unlocks, then by cost. Size: **S** one PR, about a day; **M** two or three PRs; 
 | 9 | **Player ships** | L (art) | Opens the sea, island houses, sea treasure | world collision on water |
 | 10 | **Deep-sea fishing** (serpents, sunken loot, bottled letters) | M | The era's fishing loop | ships |
 | 11 | **Magic item breadth**: durability, silver vs undead, charged wands, jewellery and clothing with spell charges | M (jewellery art) | Loot variety without later-era property soup | jewellery render |
-| 12 | **Factions** (four original sides, town capture) | L | The era's end-game PvP | guilds, mounts optional |
+| 12 | **Factions** (two original sides, one red; town capture) | L | The era's end-game PvP | guilds, mounts optional |
 | 13 | **Weather and seasons** | S–M | Atmosphere; snow in the north | — |
 | 14 | **Dye tubs** | S | Player colour without new art (recolour masks) | — |
 | 15 | **Books and notice boards players write** | S–M | Player stories, guild notices; no chat window needed | online text moderation |
@@ -190,11 +190,11 @@ new (the server is the authority; offline follows the same shared rules file, as
 
 | Row | Task | Model | Notes |
 | --- | --- | --- | --- |
-| UOR-1a | **Bank notes** (bank checks): write a note for 1,000–1,000,000 gold at a banker, cash it at any banker; tradeable; journal rows (no gold created) | Opus medium | `shared/` rule, offline and online; conservation test |
-| UOR-1b | **Rune tome** (rune book): holds up to 16 marked runes, recall/gate from the tome, charges from recall scrolls; Inscription recipe | Opus medium | online through the travel spells' code |
+| UOR-1a | **Bank notes** (bank checks; built, vNEXT, [BANK_NOTES_AND_RUNE_TOMES.md](BANK_NOTES_AND_RUNE_TOMES.md)): write a note for 1,000–1,000,000 gold at a banker, cash it at any banker; tradeable; journal rows (no gold created) | Opus medium | `shared/` rule, offline and online; conservation test |
+| UOR-1b | **Rune tome** (rune book; built, vNEXT, [BANK_NOTES_AND_RUNE_TOMES.md](BANK_NOTES_AND_RUNE_TOMES.md)): holds up to 16 marked runes, recall/gate from the tome, charges from recall scrolls; Inscription recipe | Opus medium | online through the travel spells' code |
 | UOR-1c | **Dye tubs**: a dye tub and dyes from the tailor; dye cloth items with the recolour masks | Sonnet medium | colours from the wardrobe data |
 | UOR-1d | **Escort a traveller**: townsfolk asking to be walked to another town; one at a time, cooldown, pay on arrival | Sonnet medium | NPC walking from townlife |
-| UOR-1e | **Online parity**: Tracking online; ferries and packet boats online; lockboxes and keys online | Opus medium | three small PRs. **Boats, ferries and the public moongates DONE (vNEXT)**: `docs/server/VOYAGES.md` |
+| UOR-1e | **Online parity**: Tracking online; ferries and packet boats online; lockboxes and keys online | Opus medium | three small PRs; **boats, ferries and the public moongates DONE (vNEXT)**: `docs/server/VOYAGES.md`; Tracking + lockboxes/keys in one PR (`docs/server/TRACKING.md`, `docs/server/LOCKS.md`) |
 
 ### Stage UOR-2: grouping (M)
 
@@ -203,7 +203,7 @@ new (the server is the authority; offline follows the same shared rules file, as
 | UOR-2a | **Parties** (MP-08b): invite, accept, leave, up to 10; party speech shown overhead only to members (a party colour, no chat window); members' health bars; party loot rights on kills | Opus medium | owner rule: no chat window; design note first |
 | UOR-2b | **Guilds** (MP-08c): a guild charter stone placed in a house or a guild hall, ranks, a three- or four-letter tag over the name, guild titles | Opus medium | before housing: charter stones in rentable guild halls in towns |
 | UOR-2c | **Guild wars**: declare, accept, end; members of warring guilds fight without crime (orange to each other) | Opus medium + security review | contract change to `shared/law.js`: needs the owner's yes |
-| UOR-2d | **Report and help queue** (MP-08d): report a player, page a GM, GM queue | Sonnet medium | |
+| UOR-2d | **Report and help queue** (MP-08d): report a player, page a GM, GM queue | Sonnet medium | **Done (vNEXT)**: [HELP.md](../server/HELP.md) |
 
 ### Stage UOR-3: housing (L, the main programme)
 
@@ -249,16 +249,17 @@ Design first (architect, Opus high on the open question of where houses may stan
 
 | Row | Task | Model | Notes |
 | --- | --- | --- | --- |
-| UOR-7a | **Durability levels and silver weapons** (bonus vs undead) on magic loot | Opus medium | Item Identification names them |
-| UOR-7b | **Charged wands** (era spells in a wand, charges) | Opus medium | |
-| UOR-7c | **Magic jewellery and clothing** with spell charges (night sight, protection, invisibility, teleport, strength, agility, cunning) | Opus medium + art | jewellery render waits on the owner's PC |
+| UOR-7a | **Durability levels and silver weapons** (bonus vs undead) on magic loot | Opus medium | Done (vNEXT, `docs/design/MAGIC_LOOT.md`): durability, six slayer families, tier drop table |
+| UOR-7b | **Charged wands** (era spells in a wand, charges) | Opus medium | Done (vNEXT) |
+| UOR-7c | **Magic jewellery and clothing** with spell charges (night sight, protection, invisibility, teleport, strength, agility, cunning) | Opus medium + art | Rules done (vNEXT); jewellery render still waits on the owner's PC |
 
 ### Stage UOR-8: banner war (factions) (L, after UOR-2)
 
-Four original sides, working names: the **Crown's Oath** (Lord Scottish), the **Ashen Circle** (mages of ruin),
-the **Free Reavers** (outlaws), the **Moonglen Conclave** (scholars). Strongholds, ten ranks, kill points, a
-faction currency, town standards to capture (a standard per town instead of sigils), faction gear and war
-mounts. Needs the owner's yes on whether it touches the Greenhand rules and the town guards.
+**Two sides** (owner, 2026-12-11: "factions we do two like used to minax red etc"), in the spirit of the old
+faction war with a red, dark side, under our own names. Working names: the **Crown's Oath** (Lord Scottish; blue
+and gold) and the **Scarlet Pact** (a dark sorceress's red banner). Never the old faction names or lords.
+Strongholds, ten ranks, kill points, a faction currency, town standards to capture (a standard per town instead of
+sigils), faction gear and war mounts. A Greenhand cannot join until they renounce Greenhand.
 
 ### Stage UOR-9: atmosphere (S–M, any time)
 
@@ -286,14 +287,25 @@ bulk orders from smiths and tailors (a crafting loop with rewards), a champion-s
 altar, Discordance for bards, pet bonding (a pet comes back as a ghost), control slots instead of a flat five.
 Not recommended: item insurance (works against full loot), later-era item property soup (works against V1.1).
 
-## 6. Decisions the owner needs to make
+## 6. Decisions (taken 2026-12-11, the recommended options)
 
-1. **Housing land**: where houses may stand (anywhere open, or marked land per region), one house per account
-   (era) or more, decay time (era: about a week without a visit).
-2. **Guild wars**: may warring guild members fight inside town guard zones without guards stepping in (era: yes)?
-3. **Banner war**: wanted at all, and may it ignore Greenhand protection for those who join (era: joining was a choice)?
-4. **Mounts**: is a large render batch on the owner's PC acceptable, and which riding beasts.
-5. **Ships**: which sizes first, and may other players board and take a ship (era: yes, with the key or by force).
+Taken under the owner's standing rule for this project (take the recommended option and keep going); the owner may
+still change any of them.
+
+1. **Housing land and upkeep**: houses stand on open land outside town guard zones, at least a set distance from
+   roads, shrines, camps and dungeon mouths, never in `STOREY_SEA` or a dungeon pocket's sea; **one house per
+   account** (as in the era). Upkeep is the owner's own decision (2026-12-11): "7 days is not good. Need
+   maitenance fee and longer time like to collapse". So a house costs a **maintenance fee**, and an unpaid house
+   takes **much longer than 7 days** to collapse. The fee and the countdown are designed in
+   `docs/design/HOUSING.md` (the housing design thread), not here.
+2. **Guild wars**: members of two guilds at war may fight each other **inside guarded towns without the guards
+   stepping in** (as in the era); anyone else they hurt is still a crime as usual.
+3. **Banner war**: **wanted, later** (UOR-8, after guilds), **two sides, one of them red** (owner, 2026-12-11);
+   joining is a choice, and a **Greenhand cannot join** until they renounce Greenhand.
+4. **Mounts**: **yes** to the riding render batch on the owner's PC (no Ludo); the horse first, one riding beast
+   with an original name after.
+5. **Ships**: **small and medium first**; anyone may board, only the key holder may steer; the key is an item
+   and can be looted or stolen (full loot), so a ship can be taken by force.
 
 ## Sources
 

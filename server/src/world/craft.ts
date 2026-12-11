@@ -10,6 +10,7 @@
        recipe's window (SK.CRAFT_WINDOW); Inscription spends the spell's mana.
    Pure apart from the state it is given: no I/O, no timers; the caller owns time and randomness. */
 import { findTool, spendTool, learn, note, type Learned } from './gather';
+import LOCKS = require('../../../shared/locks');   // UOR-1e: the one lock model (a crafted lockbox's key)
 
 export const CRAFT = { reach: 2.2, forgeBy: 2.01, slack: .35, still: .5, again: .25, maxBatch: 20, combat: 6 };
 export type Station = [string, number, number];
@@ -82,7 +83,9 @@ export function attempt(SF: any, ch: any, p: Plan, rng: () => number, now: numbe
   if (tool && spendTool(SF, ch, tool)) { out.broke = { sid: tool.sid, def: tool.id }; out.lookChanged = wasHeld; }
   if (res.success) {
     const it = res.items[0];
-    if (it.id === 'lockbox') Object.assign(it, { lockLvl: Math.max(1, Math.round(SF.SK.value(ch, 'tinkering'))), locked: true });   // a tinker's box is as hard as its maker was skilled
+    if (it.id === 'lockbox') {   // a tinker's box is as hard as its maker was skilled, and its own key comes with it (shared/locks.js, UOR-1e)
+      const key = SF.newItem(LOCKS.KEY, 1, LOCKS.fit(it, SF.SK.value(ch, 'tinkering'), rng, 'lockbox')); SF.addItem(ch.pack, key, null); res.items.push(key);
+    }
     if (it.id === 'trapbox') Object.assign(it, { power: Math.max(1, Math.round(SF.SK.value(ch, 'tinkering'))), armed: true });
     out.items = res.items; for (const l of p.plan.lines) out.used.push({ def: l.id, qty: l.qty });
   } else { out.lost = res.lost; for (const l of res.lost) out.used.push({ def: l.id, qty: l.n }); }

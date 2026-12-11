@@ -9,6 +9,10 @@ Lightweight and in-process: `server/src/metrics.ts`, no collector, no new servic
   `Authorization: Bearer <token>` (401 otherwise). `/api/health` stays open and unchanged for the host's check.
 - A structured log line `server metrics` (pino, field `metrics`) every `METRICS_LOG_SECONDS` (default 60, 0 turns it off; off in tests).
 - `npm run test:load` prints the same snapshot after the run (`MAX_P99_STEP_MS` and `MAX_LOOP_P99_MS` add optional ceilings).
+  The bots run in their own process (`tests/server/load/botclient.ts`, forked by `tests/server/load/bots.ts` once their
+  characters exist and driven over IPC), so `eventLoop`, `cpu`, `gc` and `memory` describe the server alone; the generator's
+  own CPU share and memory are printed under `loadGenerator`.
+- The tick budget (`tests/server/unit/tick-budget.test.ts`, part of `npm run test:unit` and so of CI) plays the load test's 200-player crowd (200 characters, 600 piles at Saltmarsh Quay) in process, without sockets or a database, prints each system's ms per tick and fails when the whole step, the interest scan or any other system goes over its ceiling. The ceilings are in yardsticks, not milliseconds: the time the same process takes, between the same ticks, for a plain walk over every body near every character, so a slow or busy CI machine does not fail it. `TICK_BUDGET_SCALE` widens or narrows them. A new world system that is slow in a crowd shows up there first.
 
 ## What is measured
 
@@ -24,6 +28,16 @@ Lightweight and in-process: `server/src/metrics.ts`, no collector, no new servic
 | `db` | query latency (p50 / p95 / p99 / max over the last 2 400), count, errors, slow queries (> 250 ms), pool total / idle / waiting. Pool queries and transaction clients are both timed. |
 | `integrity` | stored item rows quarantined at load since start (`quarantined`, `byReason`) and duplicate item ids reissued (`dupIds`); MP-02-05, [ITEM_INTEGRITY.md](ITEM_INTEGRITY.md). |
 
-## Not measured yet
+## The load generator in its own process
 
-- The load generator still runs in the server's process, so event-loop and CPU numbers include the bots; the child-process split from the backlog is a follow-up.
+Measured on a 4-core cloud container with PostgreSQL on the same machine (`BOTS=150 DURATION=20 npm run test:load`, mixed):
+
+| | bots in the server's process (before) | bots in a child process (now) |
+| --- | --- | --- |
+| server CPU share | 0.29 | 0.21 (the generator: 0.07, 100 MB) |
+| event-loop delay p95 / p99 | 4.7 / 7.4 ms | 1.6 / 6.0 ms |
+| tick avg / p99 | 4.9 / 11.3 ms | 4.8 / 14.3 ms |
+
+The tick itself does not change (the bots never ran inside it); what was the bots' JSON and socket work in the server's
+event loop and CPU numbers is gone. The 200-bot crowd (`SCENARIO=crowd`) now averages about 15 ms a tick either way, up from
+11.6 ms when MP-03-01 measured it at v0.157: the world has gained systems since, so that scenario sits at its 15 ms ceiling.

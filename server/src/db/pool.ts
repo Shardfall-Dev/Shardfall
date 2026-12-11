@@ -25,4 +25,57 @@ export async function tx<T>(db: Db, fn: (c: Tx) => Promise<T>): Promise<T> {
   finally { c.release(); }
 }
 
+/* MP-02-06 follow-up (lost COMMIT): a write whose COMMIT reached the database but whose answer was lost (the connection
+   dropped during COMMIT) used to be treated as failed. For the world's item and ground writes that is not harmless: the
+   gateway keeps the write's drops and takes "in transit" until the retry commits, so other writers keep putting a taken item
+   back on the ground (while the taker's rows already hold it) or leaving a dropped one off it (while the dropper's rows no
+   longer hold it), and a crash before the retry turns that into a duplicate or a loss.
+   writeTx(db, fn) is tx(db, fn) that knows: the transaction's id is taken with BEGIN (pg_current_xact_id(), one round trip),
+   and when COMMIT fails the transaction's fate is read
+   on another connection with pg_xact_status, the function PostgreSQL provides for exactly this. 'committed': the write is
+   returned as done. 'aborted': the original error. Unknown (the database cannot be reached for a while, or 'in progress'
+   after the tries): the original error, marked ambiguous, and the caller retries as before (every write it retries is a
+   whole snapshot, so a second commit of the same state changes nothing; its journal rows are idempotent by tx_id). */
+export const COMMIT_CHECK = { tries: 4, waitMs: 250 };
+export const commitStats = { lost: 0, recovered: 0, aborted: 0, unknown: 0 };
+export class AmbiguousCommit extends Error {
+  constructor(readonly cause: Error, readonly xid: string) { super(`the commit's outcome is unknown (transaction ${xid}): ${cause.message}`); }
+}
+export async function writeTx<T>(db: Db, fn: (c: Tx) => Promise<T>): Promise<T> {
+  const c = await db.connect();
+  let xid = '', r!: T, broken: Error | undefined;
+  try {
+    const begun = await c.query('BEGIN; SELECT pg_current_xact_id()::text AS xid') as unknown as pg.QueryResult[];
+    xid = String(begun[1].rows[0].xid);
+    r = await fn(c);
+  } catch (e) {
+    try { await c.query('ROLLBACK'); } catch (e2) { broken = e2 as Error; }
+    c.release(broken); throw e;
+  }
+  try { await c.query('COMMIT'); c.release(); return r; }
+  catch (e) {
+    /* any failed COMMIT is asked about, not only a dropped connection: a backend terminated during COMMIT answers with an
+       SQL code (57P01) and may still have committed; a plain refusal (a deferred constraint) reads back 'aborted' */
+    const err = e as Error & { code?: string };
+    c.release(err); commitStats.lost++;
+    const fate = await xactStatus(db, xid);
+    if (fate === 'committed') { commitStats.recovered++; console.error(`postgres commit answer lost; transaction ${xid} committed`); return r; }
+    if (fate === 'aborted') { commitStats.aborted++; throw err; }
+    commitStats.unknown++; throw new AmbiguousCommit(err, xid);
+  }
+}
+/* the fate of a transaction by its id, asked on a fresh connection a few times; null when it cannot be told */
+export async function xactStatus(db: Db, xid: string): Promise<'committed' | 'aborted' | null> {
+  for (let i = 0; i < COMMIT_CHECK.tries; i++) {
+    if (i) await new Promise(res => setTimeout(res, COMMIT_CHECK.waitMs * i));
+    try {
+      const s = (await db.query('select pg_xact_status($1::xid8) as s', [xid])).rows[0]?.s as string | null;
+      if (s === 'committed' || s === 'aborted') return s;
+      if (s === null) return null;   // too old, or never assigned: nothing to wait for
+      /* 'in progress': the backend has not finished the commit yet; ask again */
+    } catch { /* the database is not reachable yet; ask again */ }
+  }
+  return null;
+}
+
 export const isUniqueViolation = (e: any, constraint?: string) => !!e && e.code === '23505' && (!constraint || e.constraint === constraint);

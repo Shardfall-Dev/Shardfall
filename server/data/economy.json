@@ -1,6 +1,6 @@
 {
  "format": 1,
- "build": "0.243",
+ "build": "0.252",
  "world": "6e7c113a",
  "posts": [
   {
@@ -846,6 +846,7 @@
    "sulfurous_ash",
    "spellbook",
    "rune",
+   "rune_tome",
    "scroll.01",
    "scroll.02",
    "scroll.03",
@@ -1330,6 +1331,7 @@
   "ironbar": 16,
   "ironshard": 1,
   "katana": 80,
+  "key": 2,
   "kindling": 2,
   "kite_shield": 90,
   "knife": 8,
@@ -1407,6 +1409,7 @@
   "robe": 24,
   "rod": 12,
   "rune": 15,
+  "rune_tome": 250,
   "sai": 50,
   "scepter": 75,
   "scimitar": 70,
@@ -1511,6 +1514,7 @@
   "venom": 22,
   "vial": 3,
   "vikingsword": 85,
+  "wand": 60,
   "waraxe": 75,
   "warfork": 70,
   "warmace": 85,

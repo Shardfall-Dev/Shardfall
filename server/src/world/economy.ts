@@ -54,7 +54,7 @@ export function stockOf(SF: any, eco: EconomyData, post: Post, market?: Market |
 /* what a shop pays for one unit of an item, or null if it buys none (game.js ACT.sell) */
 /* mul (MP-04-01): the market's curve for a good this keeper sells (src/market.js mktSellPrice: a glut pays less, a shortage more) */
 export function sellPrice(SF: any, eco: EconomyData, it: any, mul = 1): number | null {
-  const d = SF.ITEMS[it.id]; if (!d || !d.trade || it.id === 'gold' || it.starter) return null;
+  const d = SF.ITEMS[it.id]; if (!d || !d.trade || d.nosell || it.id === 'gold' || it.starter) return null;   // nosell: a bank note (UOR-1a) is cashed at a bank, never sold
   /* MP-06-01: SF.sellPrice is the game's own buy-back: 40 % of the price (a work tool by its uses left), and for gear the owner's
      modest premium for material and quality (SF.GEAR_SELL, at most ×2) reduced by wear (src/equipment.js). The server's price
      list is the build's (tested), so the rule reads SF.PRICES. */
@@ -134,6 +134,16 @@ export function depositWorn(SF: any, ch: any, slot: string): Result {
   if (!ch.equip[slot]) return { ok: false, reason: 'Nothing is worn there.' };
   const r = SF.EQ.unequipItem(ch, { slot }); if (!r.ok) return { ok: false, reason: cap1(r) };
   const t = SF.transfer(ch.pack, ch.bank, r.uid); return t.ok ? { ok: true } : { ok: false, reason: cap1(t) };
+}
+/* UOR-1a, bank notes (game.js ACT.notewrite / notecash; rules SF.writeNote / SF.cashNote): a note for amount out of the bank into
+   the backpack, within the carrying limits; a note in the backpack or the bank cashed into the bank */
+export function writeNote(SF: any, ch: any, amount: number): Result {
+  const r = SF.writeNote(ch.bank, ch.pack, amount, SF.EQ.capFor(ch)); return r.ok ? { ok: true, gold: -r.gold } : { ok: false, reason: r.reason };
+}
+export function cashNote(SF: any, ch: any, it: any): Result {
+  const from = it && ch.pack.items.includes(it) ? ch.pack : it && ch.bank.items.includes(it) ? ch.bank : null;
+  if (!from) return { ok: false, reason: 'That note is not with you.' };
+  const r = SF.cashNote(from, it, ch.bank); return r.ok ? { ok: true, gold: r.gold } : { ok: false, reason: r.reason };
 }
 export function withdraw(SF: any, ch: any, it: any): Result {
   if (!it || !ch.bank.items.includes(it)) return { ok: false, reason: 'That item is not in your bank.' };
