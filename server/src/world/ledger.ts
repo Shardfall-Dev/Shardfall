@@ -109,14 +109,14 @@ export async function insertEntries(c: Tx | { query(q: string, v: unknown[]): Pr
 }
 
 /* gold by holder in the database: every character of the realm (deleted ones too, until purged) and the saved ground row */
-async function heldGold(c: { query(q: string, v: unknown[]): Promise<{ rows: any[] }> }, realmId: string) {
+export async function heldGold(c: { query(q: string, v: unknown[]): Promise<{ rows: any[] }> }, realmId: string) {
   const chars = (await c.query(`select i.character_id::text as id, sum(i.qty)::bigint as g from game.items i join game.characters ch on ch.id = i.character_id
     where ch.realm_id = $1 and i.item_def = 'gold' group by i.character_id`, [realmId])).rows;
   const ground = (await c.query(`select coalesce(sum((it->>2)::bigint), 0)::bigint as g from game.world_state w, jsonb_array_elements(w.data->'rows') r, jsonb_array_elements(r->'it') it
     where w.realm_id = $1 and w.key = 'ground' and it->>1 = 'gold'`, [realmId])).rows[0];
   const out: Record<string, number> = {}; for (const r of chars) out[r.id] = Number(r.g); out[GROUND] = Number(ground ? ground.g : 0); return out;
 }
-async function journalGold(c: { query(q: string, v: unknown[]): Promise<{ rows: any[] }> }, realmId: string) {
+export async function journalGold(c: { query(q: string, v: unknown[]): Promise<{ rows: any[] }> }, realmId: string) {
   const rows = (await c.query(`select m.key, sum(m.value::bigint)::bigint as g from game.econ_journal j, jsonb_each_text(j.moves) m where j.realm_id = $1 group by m.key`, [realmId])).rows;
   const out: Record<string, number> = {}; for (const r of rows) out[r.key] = Number(r.g); return out;
 }
