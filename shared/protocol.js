@@ -272,7 +272,18 @@
    'pinvite', from, name, until }; every member hears combat { k: 'party', id, leader, members: [{ id, nid, name, loot }], msg? }
    after each change (members: [] once you are out of it) and every 2 s combat { k: 'pstat', m: [[nid, hp %, x, y, ghost]] } for
    the other members in the realm. Not saved: leaving the world leaves the party. No party chat (overhead speech only). Refusals:
-   combat { k: 'refused', what: 'party', reason }. */
+   combat { k: 'refused', what: 'party', reason }.
+   Since build vNEXT (MP-08c, guilds and guild wars; no version change: older clients ignore the new kinds): a guild is founded at a
+   bank counter, counter { op: 'charter', at, name, abbr } (P.GUILD_FOUND_COST gold, confirmed after commit like a purchase). Then
+   guild { op: ... }: 'view' (your guild again), 'dir' (every guild: { id, name, abbr, n }), 'invite' { nid } (master or officer;
+   a player in view with no guild), 'accept' | 'decline' (the invitation you hold, 30 s), 'resign', 'remove' { id }, 'rank'
+   { id, rank } ('master' hands the guild over), 'title' { id, title }, 'charter' { text }, 'show' { on } (your abbreviation over
+   your head), and for the master 'declare' { g, k } (k 'war' or 'ally': the other master must accept), 'answer' { g, k, yes },
+   'withdraw' { g, k }, 'end' { g, k }. Members hear combat { k: 'guild', g: view | null, msg? } after each change, the invited
+   character combat { k: 'ginvite', from, name, guild, abbr, until, msg }, a 'dir' asker combat { k: 'gdir', list }; everyone in view
+   sees combat { k: 'gtag', t, g?, ga? } when someone's guild changes, and actor.enter for a player carries g (guild id) and ga (the
+   abbreviation, when shown). Members of two guilds at war fight without crime (shared/law.js atWar). No guild chat. Refusals:
+   combat { k: 'refused', what: 'guild', reason }. */
 (function (root, factory) {
   const P = factory();
   if (typeof module !== 'undefined' && module.exports) module.exports = P; else root.SF_PROTOCOL = P;
@@ -290,7 +301,7 @@
   P.CLOSE = { NORMAL: 1000, GOING_AWAY: 1001, POLICY: 1008, TOO_BIG: 1009, TRY_LATER: 1013,
     UNAUTHORIZED: 4001, FORBIDDEN: 4003, TAKEN_OVER: 4004, PROTOCOL: 4005, RATE_LIMIT: 4008, TOO_MANY: 4009, SESSION_ENDED: 4010 };   // TOO_MANY: too many sockets for the account or the address (MP-01-03)
 
-  P.CLIENT = ['hello', 'ping', 'resync', 'move', 'target', 'war', 'resurrect', 'item', 'counter', 'say', 'door', 'gather', 'cast', 'craft', 'chest', 'lever', 'hotbar', 'fixture', 'gate', 'pet', 'hide', 'ignore', 'trade', 'law', 'thief', 'bard', 'lore', 'track', 'help', 'lock', 'party'];
+  P.CLIENT = ['hello', 'ping', 'resync', 'move', 'target', 'war', 'resurrect', 'item', 'counter', 'say', 'door', 'gather', 'cast', 'craft', 'chest', 'lever', 'hotbar', 'fixture', 'gate', 'pet', 'hide', 'ignore', 'trade', 'law', 'thief', 'bard', 'lore', 'track', 'help', 'lock', 'party', 'guild'];
   P.TRADE_OPS = ['open', 'add', 'remove', 'gold', 'accept', 'unaccept', 'cancel'];   // MP-06-02: secure two-party trade (docs/server/TRADE.md)
   P.BARD_OPS = ['play', 'peace', 'entice', 'provoke'];   // MP-05-08c: Musicianship, Peacemaking (an area), Enticement { nid }, Provocation { nid, nid2 }
   P.PET_OPS = ['tame', 'stop', 'follow', 'stay', 'attack', 'release', 'feed', 'vet', 'lore', 'herd'];   // MP-05-07: taming and pet commands; MP-05-07b: feed, vet, lore, herd
@@ -304,6 +315,8 @@
   P.IGNORE_MAX = 100;                 // MP-08a: names on one character's ignore list
   P.PARTY_OPS = ['invite', 'accept', 'decline', 'leave', 'remove', 'loot'];   // MP-08b: parties (docs/server/SOCIAL.md)
   P.PARTY_MAX = 10;                   // MP-08b: members in one party, the leader included
+  P.GUILD_OPS = ['view', 'dir', 'invite', 'accept', 'decline', 'resign', 'remove', 'rank', 'title', 'charter', 'show', 'declare', 'answer', 'withdraw', 'end'];   // MP-08c (docs/server/GUILDS.md)
+  P.GUILD_FOUND_COST = 5000;          // MP-08c: gold to found a guild (server/src/world/guilds.ts GUILD.foundCost)
   P.HELP_OPS = ['page', 'cancel', 'status', 'stuck', 'stop'];   // MP-08d: the help menu (docs/server/HELP.md)
   P.HELP_CATS = ['stuck', 'harass', 'bug', 'other'];           // MP-08d: what a page is about (harass: report a player)
   P.HELP_TEXT_MAX = 400;              // MP-08d: characters in a page's text
@@ -311,11 +324,12 @@
   P.HELP_STUCK_HOURS = 6;             // MP-08d: one self-help journey per account this often
   P.HOTBAR_SLOTS = 12;   // MP-05-03b: the page keeps 9 (three pages of three); a little room
   P.CAST_OPS = ['prep', 'release', 'cancel', 'meditate'];   // MP-05-06: prepare a spell, release the held one at a target (nid: yourself, a character or a creature; MP-05-06b: rune, or x and y, for the travel spells), let it go
-  P.COUNTER_OPS = ['open', 'buy', 'sell', 'deposit', 'depositgold', 'depositworn', 'withdraw', 'train', 'quest', 'note', 'cash'];   // note / cash (UOR-1a): write a bank note for qty gold out of the bank; cash the note item (backpack or bank) into the bank
+  P.COUNTER_OPS = ['open', 'buy', 'sell', 'deposit', 'depositgold', 'depositworn', 'withdraw', 'train', 'quest', 'note', 'cash', 'charter'];   // note / cash (UOR-1a): write a bank note for qty gold out of the bank; cash the note item (backpack or bank) into the bank; charter: found a guild at a bank (MP-08c)
   P.QUEST_ACTS = ['accept', 'claim', 'more'];   // MP-05-10: counter { op: 'quest', at, quest, act } at the quest's giver
   P.GATHER_OPS = ['start', 'survey', 'stop', 'camp'];   // camp (MP-05-05b): game.js campUse (make camp, light kindling or cut it), no tile
   P.CRAFT_OPS = ['make', 'repair', 'stop'];
-  P.ITEM_OPS = ['equip', 'unequip', 'drop', 'take', 'takeall', 'split', 'merge', 'mergeall', 'open', 'use', 'poison', 'decode', 'dig', 'learn', 'carve', 'armslore', 'taste', 'appraise', 'tomeadd', 'tomeout', 'tomecharge'];   // tome* (UOR-1b): a marked rune into a rune tome (item: the rune, into: the tome), entry out as a rune (item: the tome, entry), Recall scrolls bound in as charges (item: the tome)   // armslore / taste / appraise (MP-05-08d): Arms Lore, Taste Identification, Item Identification on an item (docs/server/LORE.md)   // carve (MP-05-04b): item { op: 'carve', from } carves a creature's remains (docs/server/CAMPING.md)   // decode / dig (MP-05-09f): a treasure map read with Cartography, and digging at its spot (item optional: the first decoded map in reach)   // poison (MP-05-02c): item { op: 'poison', item, into? } applies a poison potion to the weapon in hand (no into) or to food (into)
+  P.BOOK_PAGES = 12; P.BOOK_TEXT_MAX = 2000;   // UOR-9b: SF.BOOK.PAGES, and the longest text one write may send (the server cuts it to SF.BOOK.PAGE_CHARS)
+  P.ITEM_OPS = ['equip', 'unequip', 'drop', 'take', 'takeall', 'split', 'merge', 'mergeall', 'open', 'use', 'poison', 'decode', 'dig', 'learn', 'carve', 'armslore', 'taste', 'appraise', 'tomeadd', 'tomeout', 'tomecharge', 'dyepour', 'dye', 'undye', 'bookwrite', 'booktitle', 'booksign'];   // dyepour / dye / undye / bookwrite / booktitle / booksign (UOR-1c, UOR-9b): a pot of dye into a dye tub (item: the pot, into: the tub), a cloth piece dyed from the tub (item: the piece, into: the tub), the dye washed off (item), text on a book's page (item: the book, page, text), its title (item, text), and its signature (item; locks it)   // tome*   // tome* (UOR-1b): a marked rune into a rune tome (item: the rune, into: the tome), entry out as a rune (item: the tome, entry), Recall scrolls bound in as charges (item: the tome)   // armslore / taste / appraise (MP-05-08d): Arms Lore, Taste Identification, Item Identification on an item (docs/server/LORE.md)   // carve (MP-05-04b): item { op: 'carve', from } carves a creature's remains (docs/server/CAMPING.md)   // decode / dig (MP-05-09f): a treasure map read with Cartography, and digging at its spot (item optional: the first decoded map in reach)   // poison (MP-05-02c): item { op: 'poison', item, into? } applies a poison potion to the weapon in hand (no into) or to food (into)
   P.SERVER = ['welcome', 'snapshot', 'presence.join', 'presence.leave', 'pong', 'error', 'kicked', 'state', 'actor.enter', 'actor.leave', 'combat', 'gain', 'inv', 'remains', 'counter', 'notice', 'say', 'door', 'gather', 'craft', 'chest', 'tiles', 'fixture', 'folk', 'trade'];   // folk: MP-04-02, what a townsperson is doing now   // notice: a Game Master message to everyone online (v0.44)
   P.RESERVED = ['teleport', 'position', 'attack', 'use', 'equip', 'unequip', 'pickup', 'drop', 'gold', 'skill', 'stat', 'inventory', 'damage', 'loot'];
 
@@ -335,9 +349,15 @@
     resync: p => !onlyKeys(p, []) ? 'unexpected field' : null,
     target: p => !onlyKeys(p, ['nid']) || !has(p, 'nid') ? 'nid required' : p.nid === null || (Number.isSafeInteger(p.nid) && p.nid > 0) ? null : 'nid must be a positive whole number or null',
     item: p => {
-      if (!onlyKeys(p, ['op', 'item', 'into', 'slot', 'qty', 'from', 'on', 'x', 'y', 'entry']) || !P.ITEM_OPS.includes(p.op)) return 'op must be one of ' + P.ITEM_OPS.join(', ');
+      if (!onlyKeys(p, ['op', 'item', 'into', 'slot', 'qty', 'from', 'on', 'x', 'y', 'entry', 'page', 'text']) || !P.ITEM_OPS.includes(p.op)) return 'op must be one of ' + P.ITEM_OPS.join(', ');
       if (has(p, 'entry') !== (p.op === 'tomeout')) return p.op === 'tomeout' ? 'tomeout needs entry' : 'entry is for tomeout';
       if (has(p, 'entry') && !(Number.isSafeInteger(p.entry) && p.entry >= 0 && p.entry < 64)) return 'entry must be a tome entry index';
+      /* UOR-1c / UOR-9b: dye tubs and books (docs/design/DYE_TUBS_AND_BOOKS.md); the page hears combat { k: 'dye' | 'book', op, msg } and the inventory */
+      if (has(p, 'page') !== (p.op === 'bookwrite') || has(p, 'text') !== (p.op === 'bookwrite' || p.op === 'booktitle')) return 'page is for bookwrite, text for bookwrite and booktitle';
+      if (has(p, 'page') && !(Number.isSafeInteger(p.page) && p.page >= 0 && p.page < P.BOOK_PAGES)) return 'page must be a page number';
+      if (has(p, 'text') && !(typeof p.text === 'string' && p.text.length <= P.BOOK_TEXT_MAX)) return 'text must be at most ' + P.BOOK_TEXT_MAX + ' characters';
+      if (p.op === 'dyepour' || p.op === 'dye') return !has(p, 'item') || !has(p, 'into') ? p.op + ' needs item and into' : ['slot', 'qty', 'from', 'on', 'x', 'y', 'entry'].some(k => has(p, k)) ? p.op + ' takes item and into only' : !P.isUuid(p.item) || !P.isUuid(p.into) ? 'item and into must be item ids' : null;
+      if (p.op === 'undye' || p.op === 'bookwrite' || p.op === 'booktitle' || p.op === 'booksign') return !has(p, 'item') ? p.op + ' needs item' : ['into', 'slot', 'qty', 'from', 'on', 'x', 'y', 'entry'].some(k => has(p, k)) ? p.op + ' takes item' + (p.op === 'bookwrite' ? ', page and text' : p.op === 'booktitle' ? ' and text' : '') + ' only' : !P.isUuid(p.item) ? 'item must be an item id' : null;
       if (p.op === 'tomeadd') return !has(p, 'item') || !has(p, 'into') ? 'tomeadd needs item and into' : ['slot', 'qty', 'from', 'on', 'x', 'y'].some(k => has(p, k)) ? 'tomeadd takes item and into only' : null;   // UOR-1b
       if (p.op === 'tomeout' || p.op === 'tomecharge') return !has(p, 'item') ? p.op + ' needs item' : ['into', 'slot', 'qty', 'from', 'on', 'x', 'y'].some(k => has(p, k)) ? p.op + ' takes item' + (p.op === 'tomeout' ? ' and entry' : '') + ' only' : null;
       for (const k of ['item', 'into']) if (has(p, k) && !P.isUuid(p[k])) return k + ' must be an item id';
@@ -361,7 +381,8 @@
       return null;
     },
     counter: p => {
-      if (!onlyKeys(p, ['op', 'at', 'itemDef', 'item', 'slot', 'qty', 'skill', 'upTo', 'quest', 'act']) || !P.COUNTER_OPS.includes(p.op)) return 'op must be one of ' + P.COUNTER_OPS.join(', ');
+      if (!onlyKeys(p, ['op', 'at', 'itemDef', 'item', 'slot', 'qty', 'skill', 'upTo', 'quest', 'act', 'name', 'abbr']) || !P.COUNTER_OPS.includes(p.op)) return 'op must be one of ' + P.COUNTER_OPS.join(', ');
+      if (p.op === 'charter' ? !(typeof p.name === 'string' && p.name.length <= 64 && typeof p.abbr === 'string' && p.abbr.length <= 8) : has(p, 'name') || has(p, 'abbr')) return p.op === 'charter' ? 'charter needs name (at most 64) and abbr (at most 8)' : 'name and abbr are for charter';   // MP-08c
       if (!(Number.isSafeInteger(p.at) && p.at > 0)) return 'at must be the keeper id';
       if (has(p, 'itemDef') && !(typeof p.itemDef === 'string' && /^[a-z0-9_]{1,40}$/.test(p.itemDef))) return 'itemDef must be an item kind';
       if (has(p, 'item') && !P.isUuid(p.item)) return 'item must be an item id';
@@ -370,7 +391,7 @@
       if (has(p, 'skill') && !(typeof p.skill === 'string' && /^[a-z]{1,30}$/.test(p.skill))) return 'skill must be a skill name';
       if (has(p, 'upTo') && !(p.op === 'train' && Number.isSafeInteger(p.upTo) && p.upTo >= 1 && p.upTo <= 1000)) return 'upTo must be a skill value in tenths, for train';
       if (p.op === 'quest' ? !(typeof p.quest === 'string' && /^[A-Z][A-Z0-9]{1,7}$/.test(p.quest) && P.QUEST_ACTS.includes(p.act)) : has(p, 'quest') || has(p, 'act')) return p.op === 'quest' ? 'quest needs quest (an id) and act (' + P.QUEST_ACTS.join(', ') + ')' : 'quest and act are for quest';
-      const need = { open: [], buy: ['itemDef'], sell: ['item'], deposit: ['item'], depositgold: [], depositworn: ['slot'], withdraw: ['item'], train: ['skill'], quest: ['quest', 'act'], note: ['qty'], cash: ['item'] }[p.op];
+      const need = { open: [], buy: ['itemDef'], sell: ['item'], deposit: ['item'], depositgold: [], depositworn: ['slot'], withdraw: ['item'], train: ['skill'], quest: ['quest', 'act'], note: ['qty'], cash: ['item'], charter: ['name', 'abbr'] }[p.op];
       for (const k of need) if (!has(p, k)) return p.op + ' needs ' + k;
       return null;
     },
@@ -430,6 +451,21 @@
       if (has(p, 'nid') && !(Number.isSafeInteger(p.nid) && p.nid > 0)) return 'nid must be a positive whole number';
       if (has(p, 'id') && !(typeof p.id === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(p.id))) return 'id must be a character id';
       if (has(p, 'on') && typeof p.on !== 'boolean') return 'on must be true or false';
+      return null;
+    },
+    guild: p => {   // MP-08c: guilds (docs/server/GUILDS.md)
+      if (!onlyKeys(p, ['op', 'nid', 'id', 'rank', 'title', 'text', 'on', 'g', 'k', 'yes']) || !P.GUILD_OPS.includes(p.op)) return 'op must be one of ' + P.GUILD_OPS.join(', ');
+      const need = { view: [], dir: [], invite: ['nid'], accept: [], decline: [], resign: [], remove: ['id'], rank: ['id', 'rank'], title: ['id', 'title'], charter: ['text'], show: ['on'], declare: ['g', 'k'], answer: ['g', 'k', 'yes'], withdraw: ['g', 'k'], end: ['g', 'k'] }[p.op];
+      for (const k of ['nid', 'id', 'rank', 'title', 'text', 'on', 'g', 'k', 'yes']) if (need.includes(k) !== has(p, k)) return need.length ? p.op + ' takes ' + need.join(', ') : p.op + ' takes nothing else';
+      if (has(p, 'nid') && !(Number.isSafeInteger(p.nid) && p.nid > 0)) return 'nid must be a positive whole number';
+      if (has(p, 'id') && !(typeof p.id === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(p.id))) return 'id must be a character id';
+      if (has(p, 'rank') && !['master', 'officer', 'member'].includes(p.rank)) return 'rank must be master, officer or member';
+      if (has(p, 'title') && !(typeof p.title === 'string' && p.title.length <= 40)) return 'title must be text of at most 40';
+      if (has(p, 'text') && !(typeof p.text === 'string' && p.text.length <= 400)) return 'text must be text of at most 400';
+      if (has(p, 'on') && typeof p.on !== 'boolean') return 'on must be true or false';
+      if (has(p, 'yes') && typeof p.yes !== 'boolean') return 'yes must be true or false';
+      if (has(p, 'g') && !(Number.isSafeInteger(p.g) && p.g > 0)) return 'g must be a guild id';
+      if (has(p, 'k') && p.k !== 'war' && p.k !== 'ally') return "k must be 'war' or 'ally'";
       return null;
     },
     help: p => {   // MP-08d: page { cat, text, about? }; cancel, status, stuck, stop take nothing else

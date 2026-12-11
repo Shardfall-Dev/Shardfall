@@ -126,6 +126,7 @@ export class Gateway implements PageWorld {
     helpPages: 0, helpStuck: 0 };   // MP-08d: help pages filed, self-help journeys taken
 
   constructor(private cfg: Config, private sessions: Sessions, private chars: Characters, private world: World, private log: any, readonly release: Release) {
+    world.charterBlocked = id => this.links.has(id);   // MP-08c: a pair write (trade, theft) cannot carry the guilds row
     world.onFlush(() => this.flush());
     world.metrics.gauge('realtime', () => this.metricsGauge());
     world.setSink((a: Actor, type: string, payload: object) => { const e = this.presence.get(a.characterId); if (e && e.conn) this.send(e.conn, type, payload); });
@@ -227,7 +228,7 @@ export class Gateway implements PageWorld {
     /* MP-02-03: everything about the write (whether it carries the ground, the character's items, the ground itself) is decided
        and snapshotted together when its turn in the queue comes, not when it was asked for, so it is one instant of the world
        and a write queued earlier (this character's or anyone's) has committed or failed by then */
-    let link: Link | null = null, b: Actor | null = null, journalB: JournalEntry[] = [];
+    let link: Link | null = null, b: Actor | null = null, journalB: JournalEntry[] = [], withGuild = false;
     return this.queue([id], () => {
       const fence = this.fenceOf(a.realmId);
       if (fence === false) throw new Error('this process does not own the realm');
@@ -237,8 +238,9 @@ export class Gateway implements PageWorld {
       if (link && b) return this.pairJob(a, b, link, fence, ctx, j => { journal = j.a; journalB = j.b; }, (st, d, gg) => { stamp = st; due = d; g = gg; });
       stamp = ++this.jobSeq; due = this.groundDue.get(id) ?? 0;
       const withGround = (due > 0 || this.groundRetry.has(id) || this.world.hasTransit(id)) && !!fence && !!this.living;
-      if (withGround) {   // fail closed: the items never move in the database without the ground they came from or went to
-        g = this.living!.capture(a.realmId, ['core', 'ground'], ctx);
+      withGuild = !!fence && !!this.living && this.world.guildDue(id);   // MP-08c: a founding's gold and its guild row, together
+      if (withGround || withGuild) {   // fail closed: the items never move in the database without the ground they came from or went to
+        g = this.living!.capture(a.realmId, (withGround ? ['core', 'ground'] : []).concat(withGuild ? ['guilds'] : []), ctx);
         if (!g) throw new Error('the ground could not be captured (the realm is not served here): the items are not saved until it can be');
       }
       const rows = rowsOf(a.ch), progress = JSON.parse(JSON.stringify(this.progressOf(a)));
@@ -255,6 +257,7 @@ export class Gateway implements PageWorld {
       },
       () => {
         ok = true; left(); if (this.ledger) this.ledger.written(journal.length + journalB.length); journal = []; journalB = [];
+        if (withGuild) this.world.guildSaved(id);   // MP-08c: the guild is in the database with its gold
         const w = link && b && ctx.writer !== id ? b : a, wid = w.characterId;
         if (g) { g.done(); this.retryGround(w, false); if (ctx.mark !== undefined) this.world.settledUpTo(wid, ctx.mark); if (this.groundDue.get(wid) === due) this.groundDue.delete(wid); }
         this.mark(a, 'items', false); this.itemsCommitted(id, stamp);
@@ -597,6 +600,11 @@ export class Gateway implements PageWorld {
     if (!c.characterId) return this.error(c, 'hello_first', 'Say hello with a character first.', m.id);
     if (m.type === 'say') return this.say(c, m.p.t, m.id);
     if (m.type === 'ignore') return this.ignore(c, m.p.op as 'add' | 'remove', m.p.id as string, m.id);   // MP-08a
+    if (m.type === 'guild') {   // MP-08c: members hear the guild from the world; only a refusal is answered here
+      const why = this.world.guild(c.characterId, m.p as any);
+      if (why) { this.world.metrics.reject('refused:guild'); this.send(c, 'combat', { k: 'refused', what: 'guild', reason: why }, m.id, true); }
+      return;
+    }
     if (m.type === 'party') {   // MP-08b: members hear the party from the world; only a refusal is answered here
       const why = this.world.party(c.characterId, m.p as { op: string; nid?: number; id?: string; on?: boolean });
       if (why) { this.world.metrics.reject('refused:party'); this.send(c, 'combat', { k: 'refused', what: 'party', reason: why }, m.id, true); }
@@ -793,10 +801,11 @@ export class Gateway implements PageWorld {
     delete (ch as any).law;   // the PvP law: counts are the server's; the page hears its notoriety (you.noto), never the numbers
     if (actor.ch) ch.quests = actor.ch.quests || {};   // MP-05-10: the live quest state (back in the world before its last write: memory's)
     if (inWorld && actor.pets) ch.pets = this.world.petRows(actor);   // MP-05-07: the live pets, not the last written rows   // MP-05-03b: back in the world before its last hotbar was written: the live one
-    this.send(c, 'welcome', { protocol: P.PROTOCOL_VERSION, tick: this.world.tick, tickMs: P.TICK_MS, serverAuthoritative: false, release: { build: this.release.build, protocol: this.release.protocol, rules: this.release.rules, world: this.release.world, commit: this.release.commit }, authoritative: { movement: true, creatures: !!this.world.clockInfo(), combat: this.world.combatOn, items: this.world.combatOn, economy: this.world.economyOn, magic: this.world.magicOn, gathering: this.world.gatherOn, crafting: this.world.craftOn, chests: this.world.chestsOn, pets: this.world.petsOn, stealth: this.world.stealthOn, lore: this.world.loreOn, track: this.world.trackOn, locks: this.world.locksOn, bard: this.world.bardOn, theft: this.world.theftOn, trade: this.world.tradeOn, pvp: this.world.combatOn, party: true }, clock: this.world.clockInfo(),
+    this.send(c, 'welcome', { protocol: P.PROTOCOL_VERSION, tick: this.world.tick, tickMs: P.TICK_MS, serverAuthoritative: false, release: { build: this.release.build, protocol: this.release.protocol, rules: this.release.rules, world: this.release.world, commit: this.release.commit }, authoritative: { movement: true, creatures: !!this.world.clockInfo(), combat: this.world.combatOn, items: this.world.combatOn, economy: this.world.economyOn, magic: this.world.magicOn, gathering: this.world.gatherOn, crafting: this.world.craftOn, chests: this.world.chestsOn, pets: this.world.petsOn, stealth: this.world.stealthOn, lore: this.world.loreOn, track: this.world.trackOn, locks: this.world.locksOn, bard: this.world.bardOn, theft: this.world.theftOn, trade: this.world.tradeOn, pvp: this.world.combatOn, party: true, guild: true }, clock: this.world.clockInfo(),
       notice: NOTICE, resumed: resumed || inWorld, character: ch, presence: this.others(c),
       world: { hash: t.hash, W: t.world.W, H: t.world.H, step: MV.STEP, viewRadius: this.world.viewRadius, wades: this.world.wades }, you: this.world.selfPayload(actor), doors: this.world.doorsShut(ch.realmId), tiles: this.world.tilesOf(ch.realmId), fixtures: this.world.fixturesUsed(ch.realmId), gates: this.world.gatesOpen(ch.realmId), fields: this.world.fieldsStanding(ch.realmId) }, reqId, true);
     this.world.sendInventory(characterId);   // after the welcome: the live items (Server Items v1)
+    this.world.sendGuild(characterId);   // MP-08c: your guild (or none)
     c.log.info({ character: characterId, resumed }, 'joined lobby');
     this.chars.markPlayed(characterId).catch(() => {});
   }

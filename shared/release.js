@@ -14,7 +14,7 @@ const crypto = require('crypto');
 
 // The sources both sides run: the adapter's modules (shared/game-rules-adapter.js MODULES) + src/world.js (loadSim) + the shared
 // files build.sh puts into the page. A unit test keeps this list equal to the adapter's.
-const RULES_FILES = ['src/rules.js', 'src/procs.js', 'src/skills.js', 'src/magery.js', 'src/equipment.js', 'src/stats.js', 'src/creation.js', 'src/world.js',
+const RULES_FILES = ['src/rules.js', 'src/procs.js', 'src/skills.js', 'src/magery.js', 'src/equipment.js', 'src/stats.js', 'src/creation.js', 'src/dyebooks.js', 'src/world.js',
   'shared/chat.js', 'shared/protocol.js', 'shared/collision.js', 'shared/movement.js', 'shared/law.js', 'shared/locks.js'];
 
 const sha = b => crypto.createHash('sha256').update(b).digest('hex');

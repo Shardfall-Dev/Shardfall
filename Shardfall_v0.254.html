@@ -5,7 +5,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="screen-orientation" content="landscape">
-<title>Shardfall v0.253</title>
+<title>Shardfall v0.254</title>
 
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@400;600;700&family=Alegreya+Sans:wght@400;500;700&family=Cinzel:wght@600;700&display=swap" rel="stylesheet">
@@ -3395,6 +3395,130 @@ SF.CREATION = CR;
 })(typeof globalThis !== 'undefined' ? globalThis : this);
 </script>
 <script>
+/* Shardfall dye tubs and writable books (UOR-1c, UOR-9b; docs/design/DYE_TUBS_AND_BOOKS.md). Pure, renderer-free, network-free.
+   Extends the rules module (SF) with SF.DYE and SF.BOOK. The same file is evaluated by the server (shared/game-rules-adapter.js),
+   so offline and online follow one set of rules.
+
+   DYE TUBS. A tailor sells a dye tub (SF.ITEMS.dye_tub) and pots of dye (one item id per colour, dye_pot_<hue>). Pouring a pot
+   into a tub gives it that colour and SF.DYE.POT_USES uses (up to SF.DYE.TUB_USES); a tub holds one colour at a time, so it must
+   be used up before another colour goes in. A use dyes one cloth piece (shirt, trousers, robe, cloak, tabard, cloth cap, cloth
+   gloves; never leather, metal or a protected garment) by setting the item's `dye` to the colour (the paper doll and the 3D body
+   already paint a worn piece's `dye`). Hue limits, as in the old dye tubs: only the SF.DYE.HUES palette (no black or white, nothing
+   brighter than a plain cloth dye), and a piece marked `nodye` (an issued guard uniform) is never dyed. Washing a piece takes the
+   dye off again, free. Nothing here changes a stat or a price.
+
+   BOOKS. A book (SF.ITEMS.book) holds up to SF.BOOK.PAGES pages of text, a title and, once signed, the author's name. An unsigned
+   book can be written in by whoever holds it; signing locks it for good (nobody can change the text, not even the signer). The
+   text is kept as item properties (pages: string[], title, by, signed) so it is saved with the item and travels with it (trade,
+   theft, a body's loot). Online the server cleans every line the way overhead speech is cleaned (control and bidirectional
+   characters out) and cuts it to the limits; there is no chat window, so a book is the only place players write long text. */
+(function (root) {
+const SF = root.SF; if (!SF || !SF.ITEMS) return;
+
+/* ---------------- dyes ---------------- */
+const D = { TUB_USES: 12, POT_USES: 4 };
+/* [id, name, #hex]: plain cloth dyes. Dark enough to stay clothing, light enough to read on the doll; none is pure black or white. */
+D.HUES = [
+  ['madder', 'Madder red', '#8a3530'], ['rose', 'Rose', '#a85a66'], ['rust', 'Rust orange', '#a5602f'], ['saffron', 'Saffron', '#c29a2e'],
+  ['weld', 'Weld yellow', '#b9a33a'], ['lichen', 'Lichen green', '#7d8a46'], ['fern', 'Fern green', '#4f7a43'], ['sea', 'Sea green', '#3f7468'],
+  ['teal', 'Teal', '#397b82'], ['woad', 'Woad blue', '#3f5f94'], ['indigo', 'Indigo', '#2f3f7a'], ['heather', 'Heather', '#6e5a8c'],
+  ['plum', 'Plum', '#6a3f6a'], ['walnut', 'Walnut brown', '#5e4330'], ['clay', 'Clay', '#9a6e4f'], ['ash', 'Ash grey', '#77797c'] ];
+D.HUE = {}; for (const [id, n, hex] of D.HUES) D.HUE[id] = { id, n, hex };
+D.POT = 'dye_pot_';
+D.hueOfPot = id => typeof id === 'string' && id.startsWith(D.POT) && Object.hasOwn(D.HUE, id.slice(D.POT.length)) ? D.HUE[id.slice(D.POT.length)] : null;
+for (const [id, n] of D.HUES) { SF.ITEMS[D.POT + id] = { id: D.POT + id, n: n + ' dye', kg: .3, stack: 1, cat: 'cloth', trade: true, icon: 'vial' }; SF.PRICES[D.POT + id] = 18; }
+SF.ITEMS.dye_tub = { id: 'dye_tub', n: 'Dye tub', kg: 3, cat: 'tool', trade: true, icon: 'vial' };
+SF.PRICES.dye_tub = 120;
+D.CLOTH_SLOTS = ['shirt', 'trousers', 'robe', 'cloak', 'tunic', 'head', 'hands'];
+/* the colour a tub holds (a palette entry) and its uses, read defensively (a saved row may be anything) */
+D.tubHue = t => t && t.id === 'dye_tub' && typeof t.col === 'string' && Object.hasOwn(D.HUE, t.col) ? D.HUE[t.col] : null;
+D.tubUses = t => D.tubHue(t) && Number.isSafeInteger(t.uses) && t.uses > 0 ? Math.min(t.uses, D.TUB_USES) : 0;
+/* may this piece be dyed? (cloth family, in a clothing slot, not issued) */
+D.canDye = it => { const d = it && SF.ITEMS[it.id]; return !!(d && d.fam === 'cloth' && d.fixedMat === 'cloth' && D.CLOTH_SLOTS.includes(d.slot) && !it.nodye && it.id !== 'garment'); };
+D.dyeOf = it => it && typeof it.dye === 'string' && /^#[0-9a-f]{6}$/i.test(it.dye) ? it.dye.toLowerCase() : null;
+D.hueNameOf = it => { const h = D.dyeOf(it); const f = h && D.HUES.find(x => x[2] === h); return f ? f[1] : h ? 'dyed' : null; };
+/* pour one pot from the pack into a tub in the pack */
+D.pour = (pack, tub, pot) => {
+  if (!tub || tub.id !== 'dye_tub' || !pack.items.includes(tub)) return { ok: false, reason: 'Your dye tub is not in your pack.' };
+  const h = pot && pack.items.includes(pot) ? D.hueOfPot(pot.id) : null; if (!h) return { ok: false, reason: 'That is not a pot of dye in your pack.' };
+  const cur = D.tubHue(tub), left = D.tubUses(tub);
+  if (cur && left && cur.id !== h.id) return { ok: false, reason: 'The tub still holds ' + cur.n.toLowerCase() + ' (' + left + ' use' + (left === 1 ? '' : 's') + '). Use it up first.' };
+  if (cur && left >= D.TUB_USES) return { ok: false, reason: 'The tub is full.' };
+  const n = Math.min(D.POT_USES, D.TUB_USES - (cur && left ? left : 0)); tub.col = h.id; tub.uses = (cur && left ? left : 0) + n;
+  SF.removeQty(pack, pot.id, 1); pack.ver++; return { ok: true, hue: h, uses: tub.uses, pot: pot.id };
+};
+/* dye one piece with the tub's colour (the piece is in the pack or worn: the caller found it; pack is for the version bump) */
+D.apply = (pack, tub, it) => {
+  if (!tub || tub.id !== 'dye_tub' || !pack.items.includes(tub)) return { ok: false, reason: 'Your dye tub is not in your pack.' };
+  const h = D.tubHue(tub); if (!h || !D.tubUses(tub)) return { ok: false, reason: 'The tub is empty. Pour a pot of dye into it.' };
+  if (!it) return { ok: false, reason: 'That piece is gone.' };
+  if (!D.canDye(it)) return { ok: false, reason: it && it.nodye ? 'That piece is issued cloth and takes no dye.' : 'Only cloth takes dye (shirts, trousers, robes, cloaks, tabards, caps and gloves).' };
+  if (D.dyeOf(it) === h.hex) return { ok: false, reason: 'It is that colour already.' };
+  it.dye = h.hex; tub.uses = D.tubUses(tub) - 1; if (tub.uses <= 0) { delete tub.uses; delete tub.col; } pack.ver++; return { ok: true, hue: h, left: tub.uses || 0 };
+};
+/* take the dye off a piece (free) */
+D.wash = (pack, it) => {
+  if (!it || !D.canDye(it)) return { ok: false, reason: 'That piece takes no dye.' };
+  if (!D.dyeOf(it)) return { ok: false, reason: 'It is not dyed.' };
+  delete it.dye; pack.ver++; return { ok: true };
+};
+SF.DYE = D;
+
+/* ---------------- books ---------------- */
+const B = { PAGES: 12, PAGE_CHARS: 400, PAGE_LINES: 14, TITLE: 40, AUTHOR: 30 };
+SF.ITEMS.book = { id: 'book', n: 'Book', kg: .5, cat: 'magic', trade: true, icon: 'journal' };   // icon: the strapped book tile (no new art)
+SF.PRICES.book = 35;
+// eslint-disable-next-line no-control-regex
+const BAD = /[\u0000-\u0009\u000b-\u001f\u007f-\u009f​-‏‪-‮⁠-⁩﻿]/g;
+/* the one text cleaner: control and bidirectional characters out, no more than PAGE_LINES lines, no more than PAGE_CHARS characters,
+   lines trimmed, blank lines in a row folded into one; a title is one line (max chars) */
+B.clean = (s, max, lines) => {
+  if (typeof s !== 'string') return '';
+  let t = s.replace(/\r\n?/g, '\n').replace(BAD, ' ').split('\n').map(l => l.replace(/[ \t]+/g, ' ').trim());
+  if (lines === 1) t = [t.join(' ').replace(/\s+/g, ' ').trim()];
+  const out = []; for (const l of t) { if (!l && (!out.length || !out[out.length - 1])) continue; out.push(l); }
+  let r = out.slice(0, lines || B.PAGE_LINES).join('\n').trim(); const cps = Array.from(r); if (cps.length > max) r = cps.slice(0, max).join('').trimEnd(); return r;
+};
+B.pages = b => Array.isArray(b && b.pages) ? b.pages.slice(0, B.PAGES).map(p => B.clean(typeof p === 'string' ? p : '', B.PAGE_CHARS)) : [];
+B.title = b => B.clean(typeof (b && b.title) === 'string' ? b.title : '', B.TITLE, 1);
+B.signed = b => !!(b && b.signed === true && typeof b.by === 'string' && b.by);
+B.author = b => B.signed(b) ? B.clean(b.by, B.AUTHOR, 1) : '';
+const mine = (pack, b) => !!(b && b.id === 'book' && pack.items.includes(b));
+/* write text onto page i (0 to the number of pages: the next page is a new one); empty text on the last page takes it away */
+B.write = (pack, b, i, text) => {
+  if (!mine(pack, b)) return { ok: false, reason: 'Your book is not in your pack.' };
+  if (B.signed(b)) return { ok: false, reason: 'A signed book cannot be changed.' };
+  const P = B.pages(b); if (!Number.isSafeInteger(i) || i < 0 || i > P.length || i >= B.PAGES) return { ok: false, reason: i >= B.PAGES ? 'A book holds ' + B.PAGES + ' pages.' : 'There is no such page.' };
+  const t = B.clean(text, B.PAGE_CHARS);
+  if (!t) { if (i === P.length - 1) P.pop(); else if (i < P.length) P[i] = ''; else return { ok: false, reason: 'Write something first.' }; }
+  else P[i] = t; while (P.length && !P[P.length - 1]) P.pop();
+  b.pages = P; pack.ver++; return { ok: true, pages: P.length, page: i };
+};
+B.setTitle = (pack, b, text) => {
+  if (!mine(pack, b)) return { ok: false, reason: 'Your book is not in your pack.' };
+  if (B.signed(b)) return { ok: false, reason: 'A signed book cannot be changed.' };
+  const t = B.clean(text, B.TITLE, 1); if (t) b.title = t; else delete b.title; pack.ver++; return { ok: true, title: t };
+};
+/* sign (with the signer's own name): needs a page of text; the book is locked from now on */
+B.sign = (pack, b, name) => {
+  if (!mine(pack, b)) return { ok: false, reason: 'Your book is not in your pack.' };
+  if (B.signed(b)) return { ok: false, reason: 'It is signed already.' };
+  if (!B.pages(b).some(Boolean)) return { ok: false, reason: 'There is nothing written in it to sign.' };
+  const by = B.clean(String(name || ''), B.AUTHOR, 1); if (!by) return { ok: false, reason: 'A book is signed with a name.' };
+  b.pages = B.pages(b); if (!B.title(b)) b.title = 'Untitled'; b.by = by; b.signed = true; pack.ver++; return { ok: true, by };
+};
+SF.BOOK = B;
+
+/* ---------------- names ---------------- */
+const baseName = SF.itemName;
+SF.itemName = it => {
+  if (it.id === 'dye_tub') { const h = D.tubHue(it), u = D.tubUses(it); return h && u ? 'Dye tub (' + h.n.toLowerCase() + ', ' + u + ' use' + (u === 1 ? '' : 's') + ')' : 'Dye tub (empty)'; }
+  if (it.id === 'book') { const t = B.title(it), n = B.pages(it).length; return B.signed(it) ? '"' + t + '" by ' + B.author(it) : t ? 'Book · ' + t : n ? 'Book (' + n + ' page' + (n === 1 ? '' : 's') + ')' : 'Blank book'; }
+  return baseName(it);
+};
+})(typeof globalThis !== 'undefined' ? globalThis : this);
+</script>
+<script>
 /* Shardfall NPC wardrobe & faction appearance v1.0 (SF.WARDROBE) — docs/handoffs/npc-costume-design-v1.md, docs/wardrobe/STATUS.md.
    Pure data + a deterministic resolver. No DOM, no Math.random, no gameplay state: it never creates, moves or changes an item,
    a stat, a loot table, an AI rule or a save field other than the player's own appearance identity (look.body/skin/hair/…).
@@ -4322,13 +4446,15 @@ NP.COLORS = {
   criminal: '#b8b8b8',   // grey: criminals, anyone may attack them
   murderer: '#ff5a48',   // red: murderers and outlaws
   greenhand: '#3fd46a',  // green: a Greenhand, a new player under the realm's protection (shared/greenhand.js)
+  ally: '#4fd08a',       // green: your guild and its allies (MP-08c, online)
+  enemy: '#ff9a3c',      // orange: a guild at war with yours (MP-08c, online): may be fought anywhere without crime
   owned: '#7ee08a',      // green: your pets, summons and your hireling
   hostile: '#ff7a5a',    // red-orange: a creature that will attack you (or is fighting you or yours)
   neutral: '#c8c8c8',    // grey: wildlife and creatures that leave you alone
   boss: '#ffa040',       // orange: bosses
   corpse: '#d8d0c0'
 };
-NP.TAGS = { greenhand: '(Greenhand)', criminal: '(criminal)', murderer: '(murderer)', tame: '(tame)', summoned: '(summoned)', hireling: '(hireling)', hidden: '(hidden)', ghost: '(ghost)' };
+NP.TAGS = { enemy: '(enemy)', greenhand: '(Greenhand)', criminal: '(criminal)', murderer: '(murderer)', tame: '(tame)', summoned: '(summoned)', hireling: '(hireling)', hidden: '(hidden)', ghost: '(ghost)' };
 
 // eslint-disable-next-line no-control-regex
 const BAD = /[\u0000-\u001f\u007f-\u009f​-‏‪-‮⁠-⁩﻿]/g;
@@ -4338,12 +4464,12 @@ NP.clean = function (s, max) {
   return t;
 };
 
-/* facts: { self, kind, noto ('innocent'|'criminal'|'murderer'|null), owned, summon, hireling, hostile, boss, hidden, ghost, greenhand } */
+/* facts: { self, kind, noto ('innocent'|'criminal'|'murderer'|null), owned, summon, hireling, hostile, boss, hidden, ghost, greenhand, guild ('guild'|'ally'|'enemy'|null, MP-08c) } */
 NP.relation = function (f) {
   f = f || {}; let rel, tag = null;
   if (f.kind === 'corpse') rel = 'corpse';
   else if (f.owned && !f.self) { rel = 'owned'; tag = f.summon ? NP.TAGS.summoned : f.hireling ? NP.TAGS.hireling : NP.TAGS.tame; }
-  else if (f.noto) { rel = NP.COLORS[f.noto] ? f.noto : 'innocent'; if (rel === 'criminal' || rel === 'murderer') tag = NP.TAGS[rel]; else if (f.greenhand && !f.ghost) { rel = 'greenhand'; tag = NP.TAGS.greenhand; } }
+  else if (f.noto) { rel = NP.COLORS[f.noto] ? f.noto : 'innocent'; if (rel === 'criminal' || rel === 'murderer') tag = NP.TAGS[rel]; else if (f.guild === 'enemy' && !f.greenhand) { rel = 'enemy'; tag = NP.TAGS.enemy; } else if (f.guild === 'guild' || f.guild === 'ally') rel = 'ally'; else if (f.greenhand && !f.ghost) { rel = 'greenhand'; tag = NP.TAGS.greenhand; } }   // MP-08c: grey and red first, as in the classic order
   else if (f.kind === 'mon') rel = f.boss ? 'boss' : f.hostile ? 'hostile' : 'neutral';
   else rel = 'neutral';
   if (f.self && f.hidden) tag = tag ? tag + ' ' + NP.TAGS.hidden : NP.TAGS.hidden;
@@ -5836,7 +5962,10 @@ const ENV_COL={"wall_saltstone_x": [[0, -0.075, 1, 0.075]], "wall_saltstone_z": 
       /* does `a` have a right over `v` right now? (v attacked a, or a's pet or summon, and that record has not expired). A record of v
          fighting back in self-defence gives the aggressor no right (v0.36): an innocent who defends itself stays protected. */
       rights(a, v, t) { return recs.some(r => !r.selfDefence && (r.attacker === v || r.owner === v) && (r.victim === a || r.victimOwner === a) && t < r.expires); },
-      lawfulAttack(a, v, t, owner) { const who = owner || a; return L.notoriety(v, t) !== 'innocent' || L.rights(who, v, t) || (!!owner && L.rights(a, v, t)); },
+      /* MP-08c (owner 2026-12-11): members of two guilds at war may fight anywhere without a crime. atWar(a, v) is set by the
+         server's realm law (server/src/world/guilds.ts); the offline game has no guilds and leaves it null. */
+      atWar: null,
+      lawfulAttack(a, v, t, owner) { const who = owner || a; return L.notoriety(v, t) !== 'innocent' || L.rights(who, v, t) || (!!owner && L.rights(a, v, t)) || (typeof L.atWar === 'function' && !!L.atWar(who, v)); },
       /* record an attack; o: { owner, victimOwner, region, human } — human:false (a creature) is never a crime. Returns { rec, crime, fresh }. */
       aggress(a, v, t, o) {
         o = o || {}; if (!a || !v || a === v) return null; const owner = o.owner && o.owner !== a ? o.owner : null, who = owner || a;
@@ -7315,7 +7444,7 @@ function mageryBoot(saved) {
   if (!SHOPS.apothecary.includes('black_pearl')) { SHOPS.apothecary.push(...Object.keys(MG.REAGENTS), 'spellbook', 'rune', 'rune_tome', ...MG.SPELLS.filter(s => s.circle <= 3).map(s => s.scroll)); SHOPS.outlaw.push('nightshade', 'black_pearl', ...MG.SPELLS.filter(s => s.circle === 4 || s.circle === 5).map(s => s.scroll)); }
   const L = (k, o) => { if (MON[k] && !MON[k].loot.__mg) Object.assign(MON[k].loot, o, { __mg: 0 }); };
   L('spider', { spider_silk: [1, 3] }); L('wisp', { sulfurous_ash: [1, 3] }); L('smuggler', { black_pearl: [0, 2], nightshade: [0, 2] }); L('boar', { mandrake_root: [0, 1] }); L('captain', { black_pearl: [2, 4], blood_moss: [1, 3] }); L('bellkeeper', { [MG.SPELLS[50].scroll]: [1, 1] });
-  mageryUi();
+  mageryUi(); dyeBooksUi();   // UOR-1c / UOR-9b: the dye tub and book panels (src/dyebooks-ui.js)
 }
 /* the spellbook panels, their actions and the Cancel button (offline at boot; online from owEnter, MP-05-06) */
 function mageryUi() {
@@ -7352,6 +7481,55 @@ function applyLegacy(sp, t) {
   const m = t; if (m === P || m.kind !== 'mon') return; if (!m.target) { m.target = P; m.state = 'chase'; }
   if (sp.unweave) { if (m.ward > 0) { m.ward = 0; floater(m.x, m.y, 'unwoven', '#c8a0ff'); spellSnd(sp, m); } else log('There is no ward on that creature to unweave.'); return; }
   if (sp.hex) { m.hexUntil = GT + sp.hex; floater(m.x, m.y, 'hexed', '#c97bff'); spellSnd(sp, m); return; }
+}
+/* Shardfall dye tub and book panels (UOR-1c, UOR-9b; docs/design/DYE_TUBS_AND_BOOKS.md). The rules are src/dyebooks.js (SF.DYE, SF.BOOK).
+   Offline these actions change the character; online src/online.js intercepts the same buttons (owDyeBookAct) and sends item ops
+   instead, so the server decides. Both panels are ordinary side panels (the HUD stays, WASD still walks while no field is focused). */
+let DY_TUB = null;                                   // the open tub's uid
+const BK = { uid: null, page: 0, drafts: {} };       // the open book: its uid, the page shown, unsaved text per page
+const dyeSwatch = hex => `<i class="dyesw" style="display:inline-block;width:.9em;height:.9em;border:1px solid #0006;border-radius:2px;vertical-align:-.1em;background:${esc(hex)}"></i>`;
+/* every cloth piece that could take dye: the pack, then what is worn */
+function dyePieces() { return [...P.pack.items.map(it => ({ it, worn: false })), ...Object.values(P.equip || {}).filter(Boolean).map(it => ({ it, worn: true }))].filter(x => SF.DYE.canDye(x.it)); }
+function dyePanel() {
+  const t = P.pack.items.find(i => i.uid === DY_TUB && i.id === 'dye_tub'); if (!t) return null; const D = SF.DYE, h = D.tubHue(t), n = D.tubUses(t), u = t.uid;
+  let s = `<p class="note">${h && n ? dyeSwatch(h.hex) + ' ' + esc(h.n) + ' · ' + n + ' of ' + D.TUB_USES + ' uses left. Each use dyes one piece of cloth.' : 'The tub is empty. Pour a pot of dye into it.'} Only cloth takes dye; leather and metal never do.</p>`;
+  const pots = P.pack.items.filter(i => D.hueOfPot(i.id));
+  if (pots.length) s += '<p class="note">Pour in a pot (4 uses; one colour at a time):</p>' + pots.map(p => `<div class="row"><span class="nm">${dyeSwatch(D.hueOfPot(p.id).hex)} ${esc(SF.itemName(p))} × ${p.qty}</span>${btn('dpour', 'Pour', { u, p: p.uid }, 'ac')}</div>`).join('');
+  else s += '<p class="note">You carry no dye. The tailors sell it.</p>';
+  const L = dyePieces(); s += '<p class="note">Your cloth:</p>' + (L.length ? L.map(({ it, worn }) => { const own = D.dyeOf(it); return `<div class="row"><span class="nm">${own ? dyeSwatch(own) + ' ' : ''}${esc(SF.itemName(it))}${worn ? ' <span class="note">(worn)</span>' : ''}</span>${h && n ? btn('ddye', 'Dye', { u, t: it.uid }, 'ac') : ''}${own ? btn('dwash', 'Wash out', { t: it.uid }) : ''}</div>`; }).join('') : '<p class="note">You carry no cloth to dye.</p>');
+  return ['Dye tub', s];
+}
+/* a book: read it, or (unsigned) write in it */
+function bookPanel() {
+  const b = P.pack.items.find(i => i.uid === BK.uid && i.id === 'book'); if (!b) return null; const B = SF.BOOK, pages = B.pages(b), signed = B.signed(b), u = b.uid;
+  const total = Math.max(1, signed ? pages.length : Math.min(B.PAGES, pages.length + 1)); BK.page = Math.max(0, Math.min(BK.page, total - 1));
+  const text = Object.hasOwn(BK.drafts, BK.page) ? BK.drafts[BK.page] : (pages[BK.page] || '');
+  let s = signed ? `<p><b>${esc(B.title(b))}</b><br><span class="note">by ${esc(B.author(b))} · signed, it can never be changed</span></p>`
+    : `<div class="row"><span class="nm">Title <input id="booktitle" type="text" maxlength="${B.TITLE}" value="${esc(B.title(b))}" style="width:14em" aria-label="Book title" autocomplete="off"></span>${btn('btitle', 'Set title', { u })}</div>`;
+  s += `<p class="note">Page ${BK.page + 1} of ${total}</p>`;
+  s += signed ? `<div style="white-space:pre-wrap;min-height:6em">${esc(text) || '<span class="note">(blank)</span>'}</div>`
+    : `<textarea id="bookpage" rows="9" maxlength="${B.PAGE_CHARS}" style="width:100%;box-sizing:border-box" aria-label="Page text" autocomplete="off" placeholder="Write here. A page holds ${B.PAGE_CHARS} characters and ${B.PAGE_LINES} lines.">${esc(text)}</textarea>`;
+  s += `<div>${btn('bgo', '‹ Previous', { u, d: -1 })}${btn('bgo', 'Next ›', { u, d: 1 })}`;
+  if (!signed) s += btn('bsave', 'Save page', { u }, 'ac') + btn('bsign', 'Sign book…', { u });
+  return ['Book', s + '</div>' + (signed ? '' : '<p class="note">Signing puts your name on the book and locks it for good. An empty last page is taken out when saved.</p>')];
+}
+function dyebooksItemActions(it) { return it.id === 'dye_tub' ? btn('dtub', 'Open', { u: it.uid }) : it.id === 'book' ? btn('bopen', SF.BOOK.signed(it) ? 'Read' : 'Open', { u: it.uid }) : ''; }
+function bookStash() { const el = document.getElementById('bookpage'); if (el) BK.drafts[BK.page] = el.value; }
+function dyeBooksUi() {
+  if (SHOPS.tailor && !SHOPS.tailor.includes('dye_tub')) SHOPS.tailor.push('dye_tub', ...SF.DYE.HUES.map(h => SF.DYE.POT + h[0]), 'book');
+  for (const k of ['mage', 'apothecary']) if (SHOPS[k] && !SHOPS[k].includes('book')) SHOPS[k].push('book');
+  Object.assign(PANELS, { dyetub: dyePanel, book: bookPanel });
+  Object.assign(ACT, {
+    dtub: d => { DY_TUB = +d.u; openPanel('dyetub'); },
+    dpour: d => { const r = SF.DYE.pour(P.pack, P.pack.items.find(i => i.uid === +d.u), P.pack.items.find(i => i.uid === +d.p)); log(r.ok ? `You pour ${r.hue.n.toLowerCase()} into the tub (${r.uses} uses).` : r.reason, r.ok ? '#ffe08a' : '#ffb070'); if (r.ok) { snd('ui.page'); save(); } renderPanel(); },
+    ddye: d => { const it = dyePieces().map(x => x.it).find(i => i.uid === +d.t), r = SF.DYE.apply(P.pack, P.pack.items.find(i => i.uid === +d.u), it); log(r.ok ? `The ${SF.ITEMS[it.id].n.toLowerCase()} takes the ${r.hue.n.toLowerCase()} dye (${r.left} use${r.left === 1 ? '' : 's'} left).` : r.reason, r.ok ? '#ffe08a' : '#ffb070'); if (r.ok) { snd('ui.page'); save(); } renderPanel(); },
+    dwash: d => { const it = dyePieces().map(x => x.it).find(i => i.uid === +d.t), r = SF.DYE.wash(P.pack, it); log(r.ok ? `You wash the dye out of the ${SF.ITEMS[it.id].n.toLowerCase()}.` : r.reason, r.ok ? '#ffe08a' : '#ffb070'); if (r.ok) { save(); } renderPanel(); },
+    bopen: d => { BK.uid = +d.u; BK.page = 0; BK.drafts = {}; openPanel('book'); },
+    bgo: d => { bookStash(); BK.page = Math.max(0, BK.page + +d.d); renderPanel(); },
+    bsave: () => { const b = P.pack.items.find(i => i.uid === BK.uid), el = document.getElementById('bookpage'), r = SF.BOOK.write(P.pack, b, BK.page, el ? el.value : ''); log(r.ok ? 'The page is written.' : r.reason, r.ok ? '#ffe08a' : '#ffb070'); if (r.ok) { delete BK.drafts[BK.page]; snd('ui.page'); save(); } renderPanel(); },
+    btitle: () => { const b = P.pack.items.find(i => i.uid === BK.uid), el = document.getElementById('booktitle'), r = SF.BOOK.setTitle(P.pack, b, el ? el.value : ''); log(r.ok ? 'The title is set.' : r.reason, r.ok ? '#ffe08a' : '#ffb070'); if (r.ok) save(); renderPanel(); },
+    bsign: () => { const b = P.pack.items.find(i => i.uid === BK.uid); bookStash(); if (BK.drafts[BK.page] !== undefined) { const w = SF.BOOK.write(P.pack, b, BK.page, BK.drafts[BK.page]); if (!w.ok) { log(w.reason, '#ffb070'); return renderPanel(); } delete BK.drafts[BK.page]; }
+      const r = SF.BOOK.sign(P.pack, b, P.name); log(r.ok ? `You sign the book "${SF.BOOK.title(b)}". It can never be changed now.` : r.reason, r.ok ? '#ffe08a' : '#ffb070'); if (r.ok) { snd('ui.page'); save(); } renderPanel(); } });
 }
 /* ================= MYNOC v2: the first art-directed town (the Minoc of Shardfall) =================
    Mynoc keeps its name, zone id ('mynoc'), shrine, mine, roads, NPC names and saves. v0.55 rebuilds it as a lived-in
@@ -14404,7 +14582,7 @@ function npHostile(m) {
 function npRel(e) {
   const owned = e !== P && (e.kind === 'pet' || e.kind === 'ally' || !!e.summon || e.owner === P), human = e === P || e.kind === 'npc' || e.kind === 'remote', d = e.kind === 'mon' ? MON[e.type] : null;
   return NPL.relation({ self: e === P, kind: e.kind, owned, summon: !!e.summon, hireling: e.kind === 'ally', noto: human && !owned ? (notoOf(e) || 'innocent') : null,
-    hostile: !!d && npHostile(e), boss: !!(d && d.boss), hidden: e === P && !!P.hidden, ghost: !!e.ghost && e !== P, greenhand: e === P ? ghActive() : e.kind === 'remote' && !!e.gh });
+    hostile: !!d && npHostile(e), boss: !!(d && d.boss), hidden: e === P && !!P.hidden, ghost: !!e.ghost && e !== P, greenhand: e === P ? ghActive() : e.kind === 'remote' && !!e.gh, guild: typeof owGuildStanding === 'function' ? owGuildStanding(e) : null });   // MP-08c: guildmates and allies green, enemies orange
 }
 
 /* ---------- log ---------- */
@@ -17458,7 +17636,7 @@ function npOverlay(g, S) {
     const named = isC || sel || (all ? true : near || e.kind === 'remote'), tele = e.kind === 'mon' && e.state === 'tele', say = !!(e.say && e.say.until > GT);
     const bar = !isC && !self && (e.kind === 'mon' || e.kind === 'pet' || (e.kind === 'ally' && !e.ghost)) && e.max > 0 && (e.hp < e.max || sel);
     if (!named && !bar && !tele && !say) continue;
-    const r = isC ? { color: NPL.COLORS.corpse, tag: null } : npRel(e); let text = named ? npName(e) : ''; if (text && r.tag) text += ' ' + r.tag;
+    const r = isC ? { color: NPL.COLORS.corpse, tag: null } : npRel(e); let text = named ? npName(e) : ''; if (text && typeof owGuildAbbr === 'function') { const ab = owGuildAbbr(e); if (ab) text += ' [' + NPL.clean(ab, 4) + ']'; } if (text && r.tag) text += ' ' + r.tag;   // MP-08c: [ABBR]
     const lb = L[n] || (L[n] = {}); n++;
     lb.e = e; lb.x = Math.round(x); lb.y = Math.round(top); lb.text = text; lb.color = r.color; lb.bar = bar; lb.tele = tele; lb.say = say; lb.dim = (self && !!P.hidden) || (!!e.ghost && !self);
     lb.w = Math.max(text ? npW(font, text) + 4 : 0, bar ? 36 : 0, tele ? 12 : 0); lb.h = (text ? fs + 2 : 0) + (bar ? 6 : 0) + (tele ? 18 : 0);
@@ -17629,7 +17807,7 @@ function bagActions(it) {
   if (d.use || SF.CONSUMABLES[it.id]) a += btn('assign', 'Slot', { k: 'item', id: it.id });
   if (d.use === 'bandage') a += btn('assign', 'Slot other', { k: 'act', id: 'bandother' });
   if (SF.WEARABLE(it.id) && (it.cond !== undefined && it.cond < (it.maxc || 100))) a += btn('repair', 'Repair', { u: it.uid });
-  a += magicItemActions(it);
+  a += magicItemActions(it) + dyebooksItemActions(it);   // UOR-1c / UOR-9b
   a += btn('appraise', 'Identify', { u: it.uid });
   if (it.id === 'lockbox') a += it.locked ? (SF_LOCKS.keyIn(P.pack.items, it) ? btn('skitem', 'Unlock', { k: 'unlock', u: it.uid }) : '') + btn('skitem', 'Pick lock', { k: 'picklock', u: it.uid }) : btn('skitem', 'Lock', { k: 'lockup', u: it.uid });   // a key that fits opens it (shared/locks.js)
   if (it.id === 'trapbox') a += it.armed ? btn('skitem', 'Remove trap', { k: 'untrap', u: it.uid }) : btn('skitem', 'Arm', { k: 'arm', u: it.uid });
@@ -21056,11 +21234,12 @@ function npcAction(t) { if (t.role === 'banker' || t.role === 'campbank') return
 const hpBar = (f, col) => `<div class="bar sm tf-hp"><i style="width:${Math.round(cl(f, 0, 1) * 100)}%;background:${col || (f > .5 ? '#5fd068' : f > .25 ? '#f0c040' : '#f04848')}"></i></div>`;
 function tfModel(t) {
   const m = { dot: 'neu', name: '', sub: [], bar: '', chips: [], acts: '', more: '' }; const dm = Math.round(tgtDist(t)) + ' m';
-  if (t === P) { m.dot = 'self'; m.name = P.name; m.sub.push('You'); m.bar = hpBar(P.hp / SF.maxHp(P)); m.acts = btn('useitem', 'Bandage', { id: 'bandage' }) + (typeof owInParty === 'function' && owInParty() ? btn('popen', 'Party', {}) : ''); m.more = btn('abil', 'Anatomy', { id: 'anatomy' }); }   // MP-08b: your party
+  if (t === P) { m.dot = 'self'; m.name = P.name; m.sub.push('You'); m.bar = hpBar(P.hp / SF.maxHp(P)); m.acts = btn('useitem', 'Bandage', { id: 'bandage' }) + (typeof owInParty === 'function' && owInParty() ? btn('popen', 'Party', {}) : '') + (typeof owGuild === 'function' && ONW && ONW.guildOn ? btn('gopen', 'Guild', {}) : ''); m.more = btn('abil', 'Anatomy', { id: 'anatomy' }); }   // MP-08b: your party; MP-08c: your guild
   else if (t.kind === 'player') { const n = t.noto || 'innocent'; m.dot = n === 'murderer' ? 'red' : n === 'criminal' ? 'grey' : 'blue'; m.name = t.name; m.sub.push(cap1(n)); m.sub.push(dm); m.bar = t.ghost ? '' : hpBar(t.hp / t.max); }
   else if (t.kind === 'remote') { m.dot = 'blue'; m.name = t.name; m.sub.push(t.ghost ? 'Ghost' : t.title || 'Player'); m.sub.push(dm);   // another player online (src/online.js); MP-06-02: Trade
     m.acts = (t.ghost ? '' : btn('tropen', 'Trade', {}, 'ac')) + btn('bandother', t.ghost ? 'Resurrect' : 'Bandage', {});
     if (typeof owIgnoring === 'function' && t.characterId) { const ig = owIgnoring(t.characterId); if (ig) m.chips.push(['Ignored', '']); m.more = btn('ignore', ig ? 'Hear again' : 'Ignore', { id: t.characterId, op: ig ? 'remove' : 'add' }) + btn('hpreport', 'Report', { id: t.characterId }); }   // MP-08a; MP-08d: report to a Game Master
+    if (typeof ONW !== 'undefined' && ONW && ONW.guildOn && t.characterId) { const st = owGuildStanding(t); if (st) m.chips.push([st === 'enemy' ? 'Enemy' : st === 'ally' ? 'Ally' : 'Guild', st === 'enemy' ? 'warn' : '']); if (t.ga) m.sub.push('[' + t.ga + ']'); if (!t.g && (owGuildRank() === 'master' || owGuildRank() === 'officer')) m.more += btn('ginvite', 'Invite to guild', {}); }   // MP-08c
     if (typeof ONW !== 'undefined' && ONW && ONW.partyOn && t.characterId) { if (owPartyMember(t.characterId)) { m.chips.push(['Party', '']); if (owPartyLeads()) m.more += btn('premove', 'Remove from party', { id: t.characterId }); } else if (!owInParty() || owPartyLeads()) m.more += btn('pinvite', 'Invite to party', {}); }   // MP-08b
     if (!t.ghost && typeof ONW !== 'undefined' && ONW && ONW.theft) m.more += btn('abil', 'Snoop', { id: 'snoop' }) + btn('abil', 'Steal', { id: 'steal' }); }   // MP-05-08b
   else if (t.kind === 'ally') { m.dot = 'blue'; m.name = t.name; m.sub.push(t.ghost ? 'Ghost' : 'Ally · ' + (t.order === 'follow' ? 'following' : 'holding')); m.sub.push(dm); if (t.poison) m.chips.push(['Poisoned', 'warn']); if (!t.ghost) m.bar = hpBar(t.hp / t.max);
@@ -22786,7 +22965,18 @@ if (typeof window !== 'undefined' && window.__GM) Object.assign(window.__GM, { i
    'pinvite', from, name, until }; every member hears combat { k: 'party', id, leader, members: [{ id, nid, name, loot }], msg? }
    after each change (members: [] once you are out of it) and every 2 s combat { k: 'pstat', m: [[nid, hp %, x, y, ghost]] } for
    the other members in the realm. Not saved: leaving the world leaves the party. No party chat (overhead speech only). Refusals:
-   combat { k: 'refused', what: 'party', reason }. */
+   combat { k: 'refused', what: 'party', reason }.
+   Since build vNEXT (MP-08c, guilds and guild wars; no version change: older clients ignore the new kinds): a guild is founded at a
+   bank counter, counter { op: 'charter', at, name, abbr } (P.GUILD_FOUND_COST gold, confirmed after commit like a purchase). Then
+   guild { op: ... }: 'view' (your guild again), 'dir' (every guild: { id, name, abbr, n }), 'invite' { nid } (master or officer;
+   a player in view with no guild), 'accept' | 'decline' (the invitation you hold, 30 s), 'resign', 'remove' { id }, 'rank'
+   { id, rank } ('master' hands the guild over), 'title' { id, title }, 'charter' { text }, 'show' { on } (your abbreviation over
+   your head), and for the master 'declare' { g, k } (k 'war' or 'ally': the other master must accept), 'answer' { g, k, yes },
+   'withdraw' { g, k }, 'end' { g, k }. Members hear combat { k: 'guild', g: view | null, msg? } after each change, the invited
+   character combat { k: 'ginvite', from, name, guild, abbr, until, msg }, a 'dir' asker combat { k: 'gdir', list }; everyone in view
+   sees combat { k: 'gtag', t, g?, ga? } when someone's guild changes, and actor.enter for a player carries g (guild id) and ga (the
+   abbreviation, when shown). Members of two guilds at war fight without crime (shared/law.js atWar). No guild chat. Refusals:
+   combat { k: 'refused', what: 'guild', reason }. */
 (function (root, factory) {
   const P = factory();
   if (typeof module !== 'undefined' && module.exports) module.exports = P; else root.SF_PROTOCOL = P;
@@ -22804,7 +22994,7 @@ if (typeof window !== 'undefined' && window.__GM) Object.assign(window.__GM, { i
   P.CLOSE = { NORMAL: 1000, GOING_AWAY: 1001, POLICY: 1008, TOO_BIG: 1009, TRY_LATER: 1013,
     UNAUTHORIZED: 4001, FORBIDDEN: 4003, TAKEN_OVER: 4004, PROTOCOL: 4005, RATE_LIMIT: 4008, TOO_MANY: 4009, SESSION_ENDED: 4010 };   // TOO_MANY: too many sockets for the account or the address (MP-01-03)
 
-  P.CLIENT = ['hello', 'ping', 'resync', 'move', 'target', 'war', 'resurrect', 'item', 'counter', 'say', 'door', 'gather', 'cast', 'craft', 'chest', 'lever', 'hotbar', 'fixture', 'gate', 'pet', 'hide', 'ignore', 'trade', 'law', 'thief', 'bard', 'lore', 'track', 'help', 'lock', 'party'];
+  P.CLIENT = ['hello', 'ping', 'resync', 'move', 'target', 'war', 'resurrect', 'item', 'counter', 'say', 'door', 'gather', 'cast', 'craft', 'chest', 'lever', 'hotbar', 'fixture', 'gate', 'pet', 'hide', 'ignore', 'trade', 'law', 'thief', 'bard', 'lore', 'track', 'help', 'lock', 'party', 'guild'];
   P.TRADE_OPS = ['open', 'add', 'remove', 'gold', 'accept', 'unaccept', 'cancel'];   // MP-06-02: secure two-party trade (docs/server/TRADE.md)
   P.BARD_OPS = ['play', 'peace', 'entice', 'provoke'];   // MP-05-08c: Musicianship, Peacemaking (an area), Enticement { nid }, Provocation { nid, nid2 }
   P.PET_OPS = ['tame', 'stop', 'follow', 'stay', 'attack', 'release', 'feed', 'vet', 'lore', 'herd'];   // MP-05-07: taming and pet commands; MP-05-07b: feed, vet, lore, herd
@@ -22818,6 +23008,8 @@ if (typeof window !== 'undefined' && window.__GM) Object.assign(window.__GM, { i
   P.IGNORE_MAX = 100;                 // MP-08a: names on one character's ignore list
   P.PARTY_OPS = ['invite', 'accept', 'decline', 'leave', 'remove', 'loot'];   // MP-08b: parties (docs/server/SOCIAL.md)
   P.PARTY_MAX = 10;                   // MP-08b: members in one party, the leader included
+  P.GUILD_OPS = ['view', 'dir', 'invite', 'accept', 'decline', 'resign', 'remove', 'rank', 'title', 'charter', 'show', 'declare', 'answer', 'withdraw', 'end'];   // MP-08c (docs/server/GUILDS.md)
+  P.GUILD_FOUND_COST = 5000;          // MP-08c: gold to found a guild (server/src/world/guilds.ts GUILD.foundCost)
   P.HELP_OPS = ['page', 'cancel', 'status', 'stuck', 'stop'];   // MP-08d: the help menu (docs/server/HELP.md)
   P.HELP_CATS = ['stuck', 'harass', 'bug', 'other'];           // MP-08d: what a page is about (harass: report a player)
   P.HELP_TEXT_MAX = 400;              // MP-08d: characters in a page's text
@@ -22825,11 +23017,12 @@ if (typeof window !== 'undefined' && window.__GM) Object.assign(window.__GM, { i
   P.HELP_STUCK_HOURS = 6;             // MP-08d: one self-help journey per account this often
   P.HOTBAR_SLOTS = 12;   // MP-05-03b: the page keeps 9 (three pages of three); a little room
   P.CAST_OPS = ['prep', 'release', 'cancel', 'meditate'];   // MP-05-06: prepare a spell, release the held one at a target (nid: yourself, a character or a creature; MP-05-06b: rune, or x and y, for the travel spells), let it go
-  P.COUNTER_OPS = ['open', 'buy', 'sell', 'deposit', 'depositgold', 'depositworn', 'withdraw', 'train', 'quest', 'note', 'cash'];   // note / cash (UOR-1a): write a bank note for qty gold out of the bank; cash the note item (backpack or bank) into the bank
+  P.COUNTER_OPS = ['open', 'buy', 'sell', 'deposit', 'depositgold', 'depositworn', 'withdraw', 'train', 'quest', 'note', 'cash', 'charter'];   // note / cash (UOR-1a): write a bank note for qty gold out of the bank; cash the note item (backpack or bank) into the bank; charter: found a guild at a bank (MP-08c)
   P.QUEST_ACTS = ['accept', 'claim', 'more'];   // MP-05-10: counter { op: 'quest', at, quest, act } at the quest's giver
   P.GATHER_OPS = ['start', 'survey', 'stop', 'camp'];   // camp (MP-05-05b): game.js campUse (make camp, light kindling or cut it), no tile
   P.CRAFT_OPS = ['make', 'repair', 'stop'];
-  P.ITEM_OPS = ['equip', 'unequip', 'drop', 'take', 'takeall', 'split', 'merge', 'mergeall', 'open', 'use', 'poison', 'decode', 'dig', 'learn', 'carve', 'armslore', 'taste', 'appraise', 'tomeadd', 'tomeout', 'tomecharge'];   // tome* (UOR-1b): a marked rune into a rune tome (item: the rune, into: the tome), entry out as a rune (item: the tome, entry), Recall scrolls bound in as charges (item: the tome)   // armslore / taste / appraise (MP-05-08d): Arms Lore, Taste Identification, Item Identification on an item (docs/server/LORE.md)   // carve (MP-05-04b): item { op: 'carve', from } carves a creature's remains (docs/server/CAMPING.md)   // decode / dig (MP-05-09f): a treasure map read with Cartography, and digging at its spot (item optional: the first decoded map in reach)   // poison (MP-05-02c): item { op: 'poison', item, into? } applies a poison potion to the weapon in hand (no into) or to food (into)
+  P.BOOK_PAGES = 12; P.BOOK_TEXT_MAX = 2000;   // UOR-9b: SF.BOOK.PAGES, and the longest text one write may send (the server cuts it to SF.BOOK.PAGE_CHARS)
+  P.ITEM_OPS = ['equip', 'unequip', 'drop', 'take', 'takeall', 'split', 'merge', 'mergeall', 'open', 'use', 'poison', 'decode', 'dig', 'learn', 'carve', 'armslore', 'taste', 'appraise', 'tomeadd', 'tomeout', 'tomecharge', 'dyepour', 'dye', 'undye', 'bookwrite', 'booktitle', 'booksign'];   // dyepour / dye / undye / bookwrite / booktitle / booksign (UOR-1c, UOR-9b): a pot of dye into a dye tub (item: the pot, into: the tub), a cloth piece dyed from the tub (item: the piece, into: the tub), the dye washed off (item), text on a book's page (item: the book, page, text), its title (item, text), and its signature (item; locks it)   // tome*   // tome* (UOR-1b): a marked rune into a rune tome (item: the rune, into: the tome), entry out as a rune (item: the tome, entry), Recall scrolls bound in as charges (item: the tome)   // armslore / taste / appraise (MP-05-08d): Arms Lore, Taste Identification, Item Identification on an item (docs/server/LORE.md)   // carve (MP-05-04b): item { op: 'carve', from } carves a creature's remains (docs/server/CAMPING.md)   // decode / dig (MP-05-09f): a treasure map read with Cartography, and digging at its spot (item optional: the first decoded map in reach)   // poison (MP-05-02c): item { op: 'poison', item, into? } applies a poison potion to the weapon in hand (no into) or to food (into)
   P.SERVER = ['welcome', 'snapshot', 'presence.join', 'presence.leave', 'pong', 'error', 'kicked', 'state', 'actor.enter', 'actor.leave', 'combat', 'gain', 'inv', 'remains', 'counter', 'notice', 'say', 'door', 'gather', 'craft', 'chest', 'tiles', 'fixture', 'folk', 'trade'];   // folk: MP-04-02, what a townsperson is doing now   // notice: a Game Master message to everyone online (v0.44)
   P.RESERVED = ['teleport', 'position', 'attack', 'use', 'equip', 'unequip', 'pickup', 'drop', 'gold', 'skill', 'stat', 'inventory', 'damage', 'loot'];
 
@@ -22849,9 +23042,15 @@ if (typeof window !== 'undefined' && window.__GM) Object.assign(window.__GM, { i
     resync: p => !onlyKeys(p, []) ? 'unexpected field' : null,
     target: p => !onlyKeys(p, ['nid']) || !has(p, 'nid') ? 'nid required' : p.nid === null || (Number.isSafeInteger(p.nid) && p.nid > 0) ? null : 'nid must be a positive whole number or null',
     item: p => {
-      if (!onlyKeys(p, ['op', 'item', 'into', 'slot', 'qty', 'from', 'on', 'x', 'y', 'entry']) || !P.ITEM_OPS.includes(p.op)) return 'op must be one of ' + P.ITEM_OPS.join(', ');
+      if (!onlyKeys(p, ['op', 'item', 'into', 'slot', 'qty', 'from', 'on', 'x', 'y', 'entry', 'page', 'text']) || !P.ITEM_OPS.includes(p.op)) return 'op must be one of ' + P.ITEM_OPS.join(', ');
       if (has(p, 'entry') !== (p.op === 'tomeout')) return p.op === 'tomeout' ? 'tomeout needs entry' : 'entry is for tomeout';
       if (has(p, 'entry') && !(Number.isSafeInteger(p.entry) && p.entry >= 0 && p.entry < 64)) return 'entry must be a tome entry index';
+      /* UOR-1c / UOR-9b: dye tubs and books (docs/design/DYE_TUBS_AND_BOOKS.md); the page hears combat { k: 'dye' | 'book', op, msg } and the inventory */
+      if (has(p, 'page') !== (p.op === 'bookwrite') || has(p, 'text') !== (p.op === 'bookwrite' || p.op === 'booktitle')) return 'page is for bookwrite, text for bookwrite and booktitle';
+      if (has(p, 'page') && !(Number.isSafeInteger(p.page) && p.page >= 0 && p.page < P.BOOK_PAGES)) return 'page must be a page number';
+      if (has(p, 'text') && !(typeof p.text === 'string' && p.text.length <= P.BOOK_TEXT_MAX)) return 'text must be at most ' + P.BOOK_TEXT_MAX + ' characters';
+      if (p.op === 'dyepour' || p.op === 'dye') return !has(p, 'item') || !has(p, 'into') ? p.op + ' needs item and into' : ['slot', 'qty', 'from', 'on', 'x', 'y', 'entry'].some(k => has(p, k)) ? p.op + ' takes item and into only' : !P.isUuid(p.item) || !P.isUuid(p.into) ? 'item and into must be item ids' : null;
+      if (p.op === 'undye' || p.op === 'bookwrite' || p.op === 'booktitle' || p.op === 'booksign') return !has(p, 'item') ? p.op + ' needs item' : ['into', 'slot', 'qty', 'from', 'on', 'x', 'y', 'entry'].some(k => has(p, k)) ? p.op + ' takes item' + (p.op === 'bookwrite' ? ', page and text' : p.op === 'booktitle' ? ' and text' : '') + ' only' : !P.isUuid(p.item) ? 'item must be an item id' : null;
       if (p.op === 'tomeadd') return !has(p, 'item') || !has(p, 'into') ? 'tomeadd needs item and into' : ['slot', 'qty', 'from', 'on', 'x', 'y'].some(k => has(p, k)) ? 'tomeadd takes item and into only' : null;   // UOR-1b
       if (p.op === 'tomeout' || p.op === 'tomecharge') return !has(p, 'item') ? p.op + ' needs item' : ['into', 'slot', 'qty', 'from', 'on', 'x', 'y'].some(k => has(p, k)) ? p.op + ' takes item' + (p.op === 'tomeout' ? ' and entry' : '') + ' only' : null;
       for (const k of ['item', 'into']) if (has(p, k) && !P.isUuid(p[k])) return k + ' must be an item id';
@@ -22875,7 +23074,8 @@ if (typeof window !== 'undefined' && window.__GM) Object.assign(window.__GM, { i
       return null;
     },
     counter: p => {
-      if (!onlyKeys(p, ['op', 'at', 'itemDef', 'item', 'slot', 'qty', 'skill', 'upTo', 'quest', 'act']) || !P.COUNTER_OPS.includes(p.op)) return 'op must be one of ' + P.COUNTER_OPS.join(', ');
+      if (!onlyKeys(p, ['op', 'at', 'itemDef', 'item', 'slot', 'qty', 'skill', 'upTo', 'quest', 'act', 'name', 'abbr']) || !P.COUNTER_OPS.includes(p.op)) return 'op must be one of ' + P.COUNTER_OPS.join(', ');
+      if (p.op === 'charter' ? !(typeof p.name === 'string' && p.name.length <= 64 && typeof p.abbr === 'string' && p.abbr.length <= 8) : has(p, 'name') || has(p, 'abbr')) return p.op === 'charter' ? 'charter needs name (at most 64) and abbr (at most 8)' : 'name and abbr are for charter';   // MP-08c
       if (!(Number.isSafeInteger(p.at) && p.at > 0)) return 'at must be the keeper id';
       if (has(p, 'itemDef') && !(typeof p.itemDef === 'string' && /^[a-z0-9_]{1,40}$/.test(p.itemDef))) return 'itemDef must be an item kind';
       if (has(p, 'item') && !P.isUuid(p.item)) return 'item must be an item id';
@@ -22884,7 +23084,7 @@ if (typeof window !== 'undefined' && window.__GM) Object.assign(window.__GM, { i
       if (has(p, 'skill') && !(typeof p.skill === 'string' && /^[a-z]{1,30}$/.test(p.skill))) return 'skill must be a skill name';
       if (has(p, 'upTo') && !(p.op === 'train' && Number.isSafeInteger(p.upTo) && p.upTo >= 1 && p.upTo <= 1000)) return 'upTo must be a skill value in tenths, for train';
       if (p.op === 'quest' ? !(typeof p.quest === 'string' && /^[A-Z][A-Z0-9]{1,7}$/.test(p.quest) && P.QUEST_ACTS.includes(p.act)) : has(p, 'quest') || has(p, 'act')) return p.op === 'quest' ? 'quest needs quest (an id) and act (' + P.QUEST_ACTS.join(', ') + ')' : 'quest and act are for quest';
-      const need = { open: [], buy: ['itemDef'], sell: ['item'], deposit: ['item'], depositgold: [], depositworn: ['slot'], withdraw: ['item'], train: ['skill'], quest: ['quest', 'act'], note: ['qty'], cash: ['item'] }[p.op];
+      const need = { open: [], buy: ['itemDef'], sell: ['item'], deposit: ['item'], depositgold: [], depositworn: ['slot'], withdraw: ['item'], train: ['skill'], quest: ['quest', 'act'], note: ['qty'], cash: ['item'], charter: ['name', 'abbr'] }[p.op];
       for (const k of need) if (!has(p, k)) return p.op + ' needs ' + k;
       return null;
     },
@@ -22944,6 +23144,21 @@ if (typeof window !== 'undefined' && window.__GM) Object.assign(window.__GM, { i
       if (has(p, 'nid') && !(Number.isSafeInteger(p.nid) && p.nid > 0)) return 'nid must be a positive whole number';
       if (has(p, 'id') && !(typeof p.id === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(p.id))) return 'id must be a character id';
       if (has(p, 'on') && typeof p.on !== 'boolean') return 'on must be true or false';
+      return null;
+    },
+    guild: p => {   // MP-08c: guilds (docs/server/GUILDS.md)
+      if (!onlyKeys(p, ['op', 'nid', 'id', 'rank', 'title', 'text', 'on', 'g', 'k', 'yes']) || !P.GUILD_OPS.includes(p.op)) return 'op must be one of ' + P.GUILD_OPS.join(', ');
+      const need = { view: [], dir: [], invite: ['nid'], accept: [], decline: [], resign: [], remove: ['id'], rank: ['id', 'rank'], title: ['id', 'title'], charter: ['text'], show: ['on'], declare: ['g', 'k'], answer: ['g', 'k', 'yes'], withdraw: ['g', 'k'], end: ['g', 'k'] }[p.op];
+      for (const k of ['nid', 'id', 'rank', 'title', 'text', 'on', 'g', 'k', 'yes']) if (need.includes(k) !== has(p, k)) return need.length ? p.op + ' takes ' + need.join(', ') : p.op + ' takes nothing else';
+      if (has(p, 'nid') && !(Number.isSafeInteger(p.nid) && p.nid > 0)) return 'nid must be a positive whole number';
+      if (has(p, 'id') && !(typeof p.id === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(p.id))) return 'id must be a character id';
+      if (has(p, 'rank') && !['master', 'officer', 'member'].includes(p.rank)) return 'rank must be master, officer or member';
+      if (has(p, 'title') && !(typeof p.title === 'string' && p.title.length <= 40)) return 'title must be text of at most 40';
+      if (has(p, 'text') && !(typeof p.text === 'string' && p.text.length <= 400)) return 'text must be text of at most 400';
+      if (has(p, 'on') && typeof p.on !== 'boolean') return 'on must be true or false';
+      if (has(p, 'yes') && typeof p.yes !== 'boolean') return 'yes must be true or false';
+      if (has(p, 'g') && !(Number.isSafeInteger(p.g) && p.g > 0)) return 'g must be a guild id';
+      if (has(p, 'k') && p.k !== 'war' && p.k !== 'ally') return "k must be 'war' or 'ally'";
       return null;
     },
     help: p => {   // MP-08d: page { cat, text, about? }; cancel, status, stuck, stop take nothing else
@@ -23316,7 +23531,7 @@ if (typeof window !== 'undefined' && window.__GM) Object.assign(window.__GM, { i
   };
   return M;
 });
-const SF_RELEASE = {"build":"0.253","protocol":8,"rules":"abe8e7158fa161d3b4dfbe31f5f8b96abf8b2b1f2284f7f54e2218177190a3f8"};
+const SF_RELEASE = {"build":"0.254","protocol":8,"rules":"27094fc8dd082488ac72620d51e76c046bcd73bb23a787c115160774a22da5db"};
 /* ---------- online play (Server Foundation v1): accounts, the online roster and the alpha presence lobby ----------
    The title screen offers Play Offline (the single-player game, saved in this browser, exactly as before) and Play Online.
    Online talks to the Shardfall server on the same origin (server/; docs/server/). It never reads or writes the offline save
@@ -24355,7 +24570,7 @@ function owEnter(L, w) {
   ecoSpecies();   // the wildlife species the server may send (deer, hare, bear) have their art data
   ents.unshift(P); P.sw = SF.newSwing(); P.movedAt = -99; P.drawn = false;
   P.hp = you.hp ?? P.hp; P.ghost = !!you.ghost; P.armed = false; owGhSelf(you);
-  ONW = { L, ignores: owIgnoreList(ch.ignores), nid: you.nid, combat: !!(w.authoritative && w.authoritative.combat), items: !!(w.authoritative && w.authoritative.items), economy: !!(w.authoritative && w.authoritative.economy), magic: !!(w.authoritative && w.authoritative.magic), gather: !!(w.authoritative && w.authoritative.gathering), craft: !!(w.authoritative && w.authoritative.crafting), chests: !!(w.authoritative && w.authoritative.chests), pets: !!(w.authoritative && w.authoritative.pets), stealth: !!(w.authoritative && w.authoritative.stealth), lore: !!(w.authoritative && w.authoritative.lore), track: !!(w.authoritative && w.authoritative.track), locks: !!(w.authoritative && w.authoritative.locks), bard: !!(w.authoritative && w.authoritative.bard), theft: !!(w.authoritative && w.authoritative.theft), trading: !!(w.authoritative && w.authoritative.trade), partyOn: !!(w.authoritative && w.authoritative.party), party: null, pinv: null, pstat: new Map(), trade: null, counter: null, uidOf: new Map(), charId: ch.id, world, ctx: Object.assign(SF_MOVEMENT.ctxFor(SF, P), { ghost: !!you.ghost }), ps: { x: you.x, y: you.y, stam: you.stam, sect: you.sect || 0, t: you.t || 0, lastDrain: you.ld ?? -99, sc: you.sc || 0, sl: you.sl || 0 }, seq: 0, pending: [], batch: [], wasMoving: false,
+  ONW = { L, ignores: owIgnoreList(ch.ignores), nid: you.nid, combat: !!(w.authoritative && w.authoritative.combat), items: !!(w.authoritative && w.authoritative.items), economy: !!(w.authoritative && w.authoritative.economy), magic: !!(w.authoritative && w.authoritative.magic), gather: !!(w.authoritative && w.authoritative.gathering), craft: !!(w.authoritative && w.authoritative.crafting), chests: !!(w.authoritative && w.authoritative.chests), pets: !!(w.authoritative && w.authoritative.pets), stealth: !!(w.authoritative && w.authoritative.stealth), lore: !!(w.authoritative && w.authoritative.lore), track: !!(w.authoritative && w.authoritative.track), locks: !!(w.authoritative && w.authoritative.locks), bard: !!(w.authoritative && w.authoritative.bard), theft: !!(w.authoritative && w.authoritative.theft), trading: !!(w.authoritative && w.authoritative.trade), partyOn: !!(w.authoritative && w.authoritative.party), guildOn: !!(w.authoritative && w.authoritative.guild), guild: null, ginv: null, gdir: null, party: null, pinv: null, pstat: new Map(), trade: null, counter: null, uidOf: new Map(), charId: ch.id, world, ctx: Object.assign(SF_MOVEMENT.ctxFor(SF, P), { ghost: !!you.ghost }), ps: { x: you.x, y: you.y, stam: you.stam, sect: you.sect || 0, t: you.t || 0, lastDrain: you.ld ?? -99, sc: you.sc || 0, sl: you.sl || 0 }, seq: 0, pending: [], batch: [], wasMoving: false,
     remotes: new Map(), hbTick: 0, hbSent: '', corrections: 0, lastErr: 0, acked: you.ack, notice: w.notice, viewRadius: w.world.viewRadius };
   ONW.hbSent = JSON.stringify(P.hotbar.slice(0, ONP.HOTBAR_SLOTS || 12).map(owSlotNorm));   // MP-05-03b: what the server holds now
   $('#cc').hidden = true; document.body.classList.add('online'); owBar(); STEPPER.reset(); try { SFXA.inWorld(); } catch (e) { }
@@ -24366,6 +24581,7 @@ function owEnter(L, w) {
   if (ONW.craft) log('Smelting, crafting and repairs are the server\'s too: stand at a forge, anvil, workbench, still or cooking fire and press Interact (E).', '#b6a68a');
   if (ONW.gather) log('Mining, lumberjacking, foraging and fishing are kept by the server: select a rock face, tree, reeds or water beside you and press Gather (E). Every miner in the realm works the same veins.', '#b6a68a');
   if (ONW.economy) log('Bankers, shopkeepers and teachers keep their posts: tap one beside you to bank, buy, sell or take a lesson. The server keeps every coin.', '#b6a68a');
+  if (ONW.items) dyeBooksUi();   // UOR-1c / UOR-9b: the dye tub and book panels
   if (ONW.magic) mageryUi();   // the spellbook panel and the Cancel button (src/magic.js); casting goes to the server (owCast)
   if (ONW.magic) log('Magic is live on the server: Spells on the online bar opens your book. The direct hits, Mindburst and the mends work online; the other spells come later.', '#b6a68a');
   if (P.ghost) log('You are a ghost. Walk to a shrine to be restored, or use Return to shrine.', '#ffe08a');
@@ -24496,7 +24712,7 @@ function owMessage(m) {
       if (typeof p.say === 'string' && p.say) { e.state = 'tele'; e.st = GT; e.atkSt = GT; e.atkRow = e.sect || 0; e.mode = 'melee'; e.recUntil = GT + ((MON[p.type] && MON[p.type].tele) || .6) + 2; try { say(e, p.say); monSound(e, 'idle'); } catch (er) { } }   // MP-04-04c: out of hiding with a shout ('Ambush!'), its blow already winding up (game.js aiMon)
       return;
     }
-    const e = { kind: 'remote', id: 'r' + p.nid, nid: p.nid, characterId: p.characterId, name: p.name, form: OW_FORM(p.form), title: p.title, look: CR.normalizeLook(p.appearance || {}), equip: Object.assign(emptyEquip(), p.equip || {}), ghost: !!p.ghost, gh: !!p.gh, noto: SF_LAW.LONG[p.noto] || 'innocent',   // the PvP law: grey or red (docs/design/PVP_LAW.md)
+    const e = { kind: 'remote', id: 'r' + p.nid, nid: p.nid, characterId: p.characterId, name: p.name, form: OW_FORM(p.form), title: p.title, look: CR.normalizeLook(p.appearance || {}), equip: Object.assign(emptyEquip(), p.equip || {}), ghost: !!p.ghost, gh: !!p.gh, g: Number.isSafeInteger(p.g) ? p.g : 0, ga: typeof p.ga === 'string' ? p.ga.slice(0, 4) : '', noto: SF_LAW.LONG[p.noto] || 'innocent',   // MP-08c: guild and abbreviation   // the PvP law: grey or red (docs/design/PVP_LAW.md)
       x: p.x, y: p.y, sect: p.sect, speed: p.speed, hp: 1, max: 1, buf: [[now, p.x, p.y, p.sect, p.speed]] };
     W.remotes.set(p.nid, e); ents.push(e); owBar();
   } else if (m.type === 'combat') owCombat(p);
@@ -24663,9 +24879,11 @@ function owCombat(p) {
   /* MP-05-02c: applying poison (your own work) and a loaded blade poisoning a creature (magic.js applyPoison's word) */
   if (p.k === 'coat') return owCoatNews(p);
   if (p.k === 'party' || p.k === 'pinvite' || p.k === 'pstat') return owPartyNews(p);   // MP-08b
+  if (p.k === 'guild' || p.k === 'ginvite' || p.k === 'gdir' || p.k === 'gtag') return owGuildNews(p, t);   // MP-08c
   if (p.k === 'help') return owHelpNews(p);   // MP-08d: your help page and the journey to town
   if (p.k === 'ignore') { ONW.ignores = owIgnoreList(p.list); if (p.msg) log(p.msg, '#9fd0ff'); if (PANEL === 'menu') renderPanel(true); return; }   // MP-08a
   if (p.k === 'meditate' || p.k === 'learned') return owMedNews(p);   // MP-05-06b: your trance, a scroll learned
+  if (p.k === 'dye' || p.k === 'book') { log(String(p.msg || ''), '#ffe08a'); try { snd('ui.page'); if (PANEL) renderPanel(); } catch (e) { } return; }   // UOR-1c / UOR-9b: a dye tub or a book changed
   if (p.k === 'tome') { log(String(p.msg || ''), '#ffe08a'); try { snd('ui.page'); if (PANEL) renderPanel(); } catch (e) { } return; }   // UOR-1b: a rune tome changed
   if (p.k === 'venom' && t) { t.poison = { tier: p.tier }; floater(t.x, t.y, 'poisoned', '#5bd65b'); return; }
   /* MP-05-03: bandages, potions, food and poison */
@@ -24823,6 +25041,18 @@ function owRuneAct(a, d) {
   if (!it.mark) return log('That rune is blank. Mark it first.', '#ffb070');
   owSend('cast', { op: 'release', rune: it.sid });
 }
+/* UOR-1c / UOR-9b, dye tubs and books (src/dyebooks-ui.js): the same buttons, sent to the server as item ops; it cleans the text, decides
+   every dye and signature and answers with the inventory and combat { k: 'dye' | 'book', op, msg } */
+const OW_DYEBOOK_ACTS = new Set(['dpour', 'ddye', 'dwash', 'bsave', 'btitle', 'bsign']);
+function owDyeBookAct(a, d) {
+  const val = id => { const el = document.getElementById(id); return el ? String(el.value).slice(0, 2000) : ''; };
+  if (a === 'dpour' || a === 'ddye') { const tub = owSidOf(d.u), it = owSidOf(a === 'dpour' ? d.p : d.t); if (!tub || !it) return log('That is not in your pack.', '#ffb070'); return void owItemCmd(a === 'dpour' ? 'dyepour' : 'dye', { item: it, into: tub }); }
+  if (a === 'dwash') { const it = owSidOf(d.t); return void (it && owItemCmd('undye', { item: it })); }
+  const b = P.pack.items.find(i => i.uid === BK.uid && i.id === 'book'), sid = b && b.sid; if (!sid) return log('Your book is not in your pack.', '#ffb070');
+  if (a === 'btitle') return void owItemCmd('booktitle', { item: sid, text: val('booktitle') });
+  if (a === 'bsave' || (a === 'bsign' && document.getElementById('bookpage') && val('bookpage') !== (SF.BOOK.pages(b)[BK.page] || ''))) { owItemCmd('bookwrite', { item: sid, page: BK.page, text: val('bookpage') }); delete BK.drafts[BK.page]; }
+  if (a === 'bsign') owItemCmd('booksign', { item: sid });
+}
 /* UOR-1b, rune tomes: putting runes in, taking one out and binding Recall scrolls are item commands; a charge is a Recall
    preparation the server spends from the tome (cast { op: 'prep', spell, tome, entry }) */
 const OW_TOME_ACTS = new Set(['mtomeadd', 'mtomeout', 'mtomecharge', 'mtomego']);
@@ -24863,7 +25093,7 @@ function owRelease(t) {
   if (t !== P && dist(t, P) > (sp.range || SF.SPELL_RANGE) + .5) { log(`Out of range (${sp.range || SF.SPELL_RANGE} m). The spell is still held.`, '#ffb070'); return false; }
   if (t && t.kind === 'remote' && sp.tgt === 'living') {   // the PvP law, part 3: a harmful spell at a person is an attack (an innocent asks twice, as Attack does)
     const no = SF_GREENHAND.harmRefusal(ghActive(), !!t.gh); if (no) { log(no + ' The spell is still held.', '#ffb070'); return false; }
-    if ((t.noto || 'innocent') === 'innocent' && !(P.castConfirm && P.castConfirm.t === t && GT < P.castConfirm.until)) { P.castConfirm = { t, until: GT + 4 }; log(SF_LAW.LINES.confirmSpell(String(t.name).split(',')[0], sp.n), '#ffb070'); return false; }
+    if ((t.noto || 'innocent') === 'innocent' && !owGuildEnemy(t) && !(P.castConfirm && P.castConfirm.t === t && GT < P.castConfirm.until)) { P.castConfirm = { t, until: GT + 4 }; log(SF_LAW.LINES.confirmSpell(String(t.name).split(',')[0], sp.n), '#ffb070'); return false; }
     P.castConfirm = null; }
   owSend('cast', { op: 'release', nid }); return true;
 }
@@ -25150,6 +25380,99 @@ function owPartyAct(a, d) {
 function owPartyMini(g, VP) {
   if (!ONW || !owInParty() || !ONW.pstat.size) return;
   for (const st of ONW.pstat.values()) { const dx = st.x - VP.x, dy = st.y - VP.y; if (Math.abs(dx) > 45 || Math.abs(dy) > 45) continue; g.fillStyle = st.ghost ? '#a8b8a8' : '#5fd068'; g.fillRect(dx - 1.6, dy - 1.6, 3.2, 3.2); }
+}
+
+/* MP-08c (server/src/world/guilds.ts, docs/server/GUILDS.md): guilds and guild wars, the old-school way. A guild is founded at a
+   bank (the bank panel's Guild charter: name, abbreviation, P.GUILD_FOUND_COST gold); members carry "[ABBR]" over their heads;
+   guildmates and allies are drawn green and enemies orange (criminals and murderers stay grey and red), and members of guilds at
+   war fight each other without the crime warning. The Guild window lists members, ranks and titles, wars, alliances and offers;
+   the master and officers invite from another player's ⋯. No guild chat: speech stays overhead. The server keeps the guild; this
+   page only draws what it is told and sends what is pressed. */
+const OW_GUILD_ACTS = new Set(['gopen', 'ginvite', 'gaccept', 'gdecline', 'gresign', 'gremove', 'grank', 'gtitle', 'gcharter', 'gshow', 'gdir', 'gdeclare', 'ganswer', 'gwithdraw', 'gend', 'gfound']);
+function owGuild() { return ONW && ONW.guild ? ONW.guild : null; }
+function owGuildRank() { const g = owGuild(); return g ? g.rank : null; }
+/* 'guild' | 'ally' | 'enemy' | null for someone you see (yourself: null) */
+function owGuildStanding(e) {
+  const g = owGuild(); if (!g || !e || e === P || e.kind !== 'remote' || !e.g) return null;
+  if (e.g === g.id) return 'guild'; if (g.wars.some(x => x.id === e.g)) return 'enemy'; if (g.allies.some(x => x.id === e.g)) return 'ally'; return null;
+}
+function owGuildEnemy(e) { return typeof ONW !== 'undefined' && !!ONW && owGuildStanding(e) === 'enemy'; }
+/* the abbreviation drawn after a name: another player's when shown, your own when you show it */
+function owGuildAbbr(e) { if (!ONW) return ''; if (e === P) { const g = owGuild(); return g && g.show ? g.abbr : ''; } return e && e.kind === 'remote' ? e.ga || '' : ''; }
+function owGuildNews(p, t) {
+  const W = ONW; if (!W) return;
+  if (p.k === 'gtag') { if (t && t.kind === 'remote') { t.g = Number.isSafeInteger(p.g) ? p.g : 0; t.ga = typeof p.ga === 'string' ? p.ga.slice(0, 4) : ''; } return; }
+  if (p.k === 'gdir') { W.gdir = Array.isArray(p.list) ? p.list.slice(0, 500) : []; if (PANEL === 'guildhall') renderPanel(); return; }
+  if (p.k === 'ginvite') { W.ginv = { name: String(p.name || 'Someone'), guild: String(p.guild || ''), abbr: String(p.abbr || ''), until: GT + (p.until || 30) }; log(p.msg || `${W.ginv.name} invites you to join ${W.ginv.guild}.`, '#a0e0a0'); try { snd('ui.open'); } catch (x) { } if (!PANEL) openPanel('guildhall'); else if (PANEL === 'guildhall') renderPanel(true); else log('Press Guild on your own target frame to answer.', '#a0e0a0'); return; }   // never pulled out of another window
+  const had = !!W.guild; W.guild = p.g && typeof p.g === 'object' ? p.g : null; if (W.guild) W.ginv = null;
+  if (p.msg) log(p.msg, '#a0e0a0');
+  if (PANEL === 'guildhall') { if (!W.guild && !W.ginv && had) closePanel(); else renderPanel(); }
+  refreshHud();
+}
+const OW_RANK = { master: 'Guildmaster', officer: 'Officer', member: 'Member' };
+function owGuildPanel() {
+  const W = ONW; if (!W || !W.guildOn) return null; let h = '';
+  if (W.ginv && W.ginv.until > GT) h += `<div class="sec">Invitation</div><p class="note">${esc(W.ginv.name)} invites you to join ${esc(W.ginv.guild)} [${esc(W.ginv.abbr)}] (${Math.ceil(W.ginv.until - GT)} s).</p><div class="acts">${btn('gaccept', 'Join', {}, 'ac')}${btn('gdecline', 'Decline', {})}</div>`;
+  const g = owGuild();
+  if (!g) {
+    if (!h) h += `<p class="note">You belong to no guild. Found one at any bank with a guild charter (${(ONP && ONP.GUILD_FOUND_COST) || 5000} gold), or ask a guildmaster or officer to invite you.</p>`;
+    return ['Guild', h];
+  }
+  const master = g.rank === 'master', officer = g.rank === 'officer', name = id => { const m = g.members.find(x => x.id === id); return m ? m.name : ''; };
+  h += `<div class="sec">${esc(g.name)} [${esc(g.abbr)}]${g.pending ? ' <small>(sealing the charter…)</small>' : ''}</div>`;
+  h += `<p class="note">${g.charter ? esc(g.charter) : master ? 'No charter written yet.' : ''}</p>`;
+  if (master) h += `<div class="row"><input id="gchart" type="text" maxlength="200" placeholder="Write the guild charter" style="flex:1;min-width:0">${btn('gcharter', 'Set', {})}</div>`;
+  h += `<div class="sec">Members (${g.members.length})</div>` + g.members.slice().sort((a, b) => ['master', 'officer', 'member'].indexOf(a.rank) - ['master', 'officer', 'member'].indexOf(b.rank) || a.name.localeCompare(b.name)).map(m => {
+    const self = m.id === W.charId, acts = [];
+    if (master && !self) { acts.push(m.rank === 'officer' ? btn('grank', 'Make member', { id: m.id, r: 'member' }) : btn('grank', 'Make officer', { id: m.id, r: 'officer' })); acts.push(btn('grank', 'Hand over', { id: m.id, r: 'master' })); acts.push(btn('gtitle', 'Title', { id: m.id })); }
+    if (!self && (master || (officer && m.rank === 'member'))) acts.push(btn('gremove', 'Remove', { id: m.id }));
+    if (master && self) acts.push(btn('gtitle', 'Title', { id: m.id }));
+    return `<div class="row"><span class="nm">${m.rank === 'master' ? '★ ' : m.rank === 'officer' ? '☆ ' : ''}${esc(m.name || 'Someone')}${m.title ? ', ' + esc(m.title) : ''} <small>${OW_RANK[m.rank] || ''} · ${self ? 'you' : m.on ? 'in the world' : 'away'}</small></span>${acts.join('')}</div>`; }).join('');
+  if (master) h += `<div class="row"><input id="gtitle" type="text" maxlength="20" placeholder="A title, then press Title on a member" style="flex:1;min-width:0"></div>`;
+  const rel = (l, k) => l.map(x => `<div class="row"><span class="nm">${esc(x.name)} [${esc(x.abbr)}]</span>${master ? btn('gend', k === 'war' ? 'End war' : 'End alliance', { g: x.id, k }) : ''}</div>`).join('');
+  h += `<div class="sec">Wars (${g.wars.length})</div>` + (rel(g.wars, 'war') || '<p class="note">At peace. Members of guilds at war may fight each other anywhere, in town too, without crime.</p>');
+  h += `<div class="sec">Allies (${g.allies.length})</div>` + (rel(g.allies, 'ally') || '<p class="note">No allies.</p>');
+  if (g.offers.length) h += `<div class="sec">Offers</div>` + g.offers.map(o => `<div class="row"><span class="nm">${o.dir === 'in' ? (o.k === 'war' ? 'War declared by ' : 'Alliance offered by ') : (o.k === 'war' ? 'You declared war on ' : 'You offered an alliance to ')}${esc(o.name)} [${esc(o.abbr)}]</span>${master ? (o.dir === 'in' ? btn('ganswer', 'Accept', { g: o.id, k: o.k, y: 1 }, 'ac') + btn('ganswer', 'Refuse', { g: o.id, k: o.k, y: 0 }) : btn('gwithdraw', 'Withdraw', { g: o.id, k: o.k })) : ''}</div>`).join('');
+  if (master) {
+    h += `<div class="sec">Other guilds</div>`;
+    if (!W.gdir) h += `<div class="acts">${btn('gdir', 'List the guilds', {})}</div>`;
+    else h += (W.gdir.filter(x => x.id !== g.id).map(x => `<div class="row"><span class="nm">${esc(x.name)} [${esc(x.abbr)}] <small>${x.n | 0} members</small></span>${g.wars.some(y => y.id === x.id) || g.allies.some(y => y.id === x.id) ? '' : btn('gdeclare', 'Declare war', { g: x.id, k: 'war' }) + btn('gdeclare', 'Offer alliance', { g: x.id, k: 'ally' })}</div>`).join('') || '<p class="note">No other guild yet.</p>') + `<div class="acts">${btn('gdir', 'Refresh', {})}</div>`;
+  }
+  h += `<div class="row"><span class="nm">Show [${esc(g.abbr)}] over my head</span>${btn('gshow', g.show ? 'On' : 'Off', { on: g.show ? 0 : 1 }, g.show ? 'on' : '')}</div>`;
+  h += `<p class="note">${master || officer ? 'To invite: choose another player, press ⋯ and Invite to guild. ' : ''}There is no guild chat: speak aloud as always.</p>`;
+  h += `<div class="acts">${btn('gresign', master && g.members.length > 1 ? 'Resign (the senior officer leads)' : 'Resign from the guild', {})}</div>`;
+  return ['Guild', h];
+}
+PANELS.guildhall = owGuildPanel;
+/* the bank panel online gets the guild charter (MP-08c) */
+{ const bankP = PANELS.bank; PANELS.bank = () => { const r = bankP(); if (!r || !ONW || !ONW.guildOn || !ONW.counter || ONW.counter.kind !== 'bank') return r;
+  const g = owGuild(), cost = (ONP && ONP.GUILD_FOUND_COST) || 5000;
+  const add = g ? `<div class="sec">Guild charter</div><p class="note">You belong to ${esc(g.name)} [${esc(g.abbr)}]. ${btn('gopen', 'Guild', {})}</p>`
+    : `<div class="sec">Guild charter</div><p class="note">Found a guild: its Charter Stone is kept in the bank's registry. The charter costs ${cost} gold, from your bank first, then your pack.</p><div class="row"><input id="gname" type="text" maxlength="32" placeholder="Guild name" style="flex:1;min-width:0"><input id="gabbr" type="text" maxlength="4" placeholder="ABBR" style="width:4.5em"></div><div class="acts">${btn('gfound', 'Found the guild', {}, 'ac')}</div>`;
+  return [r[0], r[1] + add, r[2]]; }; }
+function owGuildAct(a, d) {
+  const W = ONW, send = p => owSend('guild', p);
+  if (a === 'gopen') { if (!W.guild && !W.ginv) send({ op: 'view' }); openPanel('guildhall'); return; }
+  if (a === 'gfound') {
+    const c = W.counter, e = P.talkTo; if (!c || c.kind !== 'bank' || !e || e.nid !== c.nid) return log('Speak to a banker to found a guild.', '#ffb070');
+    const n = ($('#gname') || {}).value || '', ab = ($('#gabbr') || {}).value || '';
+    if (n.trim().length < 3 || !ab.trim()) return log('Name the guild (3 to 32 letters) and give it an abbreviation (1 to 4).', '#ffb070');
+    owSend('counter', { at: c.nid, op: 'charter', name: n.trim().slice(0, 64), abbr: ab.trim().slice(0, 8) }); return;
+  }
+  if (a === 'ginvite') { const t = P.sel; if (!t || t.kind !== 'remote') return log('Choose another player, then Invite to guild.', '#ffb070'); send({ op: 'invite', nid: t.nid }); return; }
+  if (a === 'gaccept' || a === 'gdecline') { W.ginv = null; send({ op: a === 'gaccept' ? 'accept' : 'decline' }); if (!W.guild) closePanel(); else renderPanel(true); return; }
+  if (a === 'gresign') { const g = owGuild(); if (!g) return; if (!(P.gResign && GT < P.gResign)) { P.gResign = GT + 4; return log(`Press Resign again to leave ${g.name}.`, '#ffb070'); } P.gResign = 0; send({ op: 'resign' }); return; }
+  if (a === 'gremove') { if (d.id) send({ op: 'remove', id: d.id }); return; }
+  if (a === 'grank') { if (d.id && ['member', 'officer', 'master'].includes(d.r)) { if (d.r === 'master' && !(P.gHand && P.gHand === d.id)) { P.gHand = d.id; return log('Press Hand over again to make them the guildmaster.', '#ffb070'); } P.gHand = null; send({ op: 'rank', id: d.id, rank: d.r }); } return; }
+  if (a === 'gtitle') { if (d.id) send({ op: 'title', id: d.id, title: (($('#gtitle') || {}).value || '').slice(0, 40) }); return; }
+  if (a === 'gcharter') { send({ op: 'charter', text: (($('#gchart') || {}).value || '').slice(0, 400) }); return; }
+  if (a === 'gshow') { send({ op: 'show', on: d.on === '1' }); return; }
+  if (a === 'gdir') { send({ op: 'dir' }); return; }
+  const gid = Math.floor(+d.g), k = d.k === 'war' ? 'war' : 'ally'; if (!(gid > 0)) return;
+  if (a === 'gdeclare') { send({ op: 'declare', g: gid, k }); return; }
+  if (a === 'ganswer') { send({ op: 'answer', g: gid, k, yes: d.y === '1' }); return; }
+  if (a === 'gwithdraw') { send({ op: 'withdraw', g: gid, k }); return; }
+  if (a === 'gend') { send({ op: 'end', g: gid, k }); return; }
 }
 
 /* MP-08a (server/src/world/ignore.ts): ignoring another player's speech. The list is the server's (welcome character.ignores,
@@ -25779,7 +26102,7 @@ function owToggleArm() {
 function owArmPlayer(t) {
   if (t.ghost) return log('No valid target.', '#ffb070');
   { const no = SF_GREENHAND.harmRefusal(ghActive(), !!t.gh); if (no) return log(no, '#ffb070'); }
-  if ((t.noto || 'innocent') === 'innocent' && !(P.armConfirm && P.armConfirm.t === t && GT < P.armConfirm.until)) { P.armConfirm = { t, until: GT + 4 }; return log(SF_LAW.LINES.confirm(String(t.name).split(',')[0]), '#ffb070'); }
+  if ((t.noto || 'innocent') === 'innocent' && !owGuildEnemy(t) && !(P.armConfirm && P.armConfirm.t === t && GT < P.armConfirm.until)) { P.armConfirm = { t, until: GT + 4 }; return log(SF_LAW.LINES.confirm(String(t.name).split(',')[0]), '#ffb070'); }
   P.armConfirm = null; t.nameUntil = GT + 3; P.war = true; P.drawn = true; P.armed = true; ONW.warAt = performance.now(); owSend('target', { nid: t.nid }); log('Attack armed on ' + t.name + '.'); refreshHud();
 }
 /* MP-04-01c: arming on the travelling merchant or his guard (offline you may attack townsfolk, src/law.js): both are innocent, so
@@ -25988,12 +26311,14 @@ document.addEventListener('click', e => {
   if (fb && ONW.items && OW_UI.has(fb.dataset.a)) return;   // drawing only: the game's own handler runs
   if (fb && ONW.magic && fb.dataset.a === 'mgate') { e.preventDefault(); e.stopImmediatePropagation(); try { owStepGate(); } catch (x) { console.error(x); } return; }   // MP-05-06b: Rune Gate's 'Step through'
   if (fb && ONW.items && fb.dataset.a === 'mtome') return;   // UOR-1b: opening a rune tome draws (the game's own handler)
+  if (fb && ONW.items && OW_DYEBOOK_ACTS.has(fb.dataset.a)) { e.preventDefault(); e.stopImmediatePropagation(); try { owDyeBookAct(fb.dataset.a, fb.dataset); } catch (x) { console.error(x); } return; }   // UOR-1c / UOR-9b
   if (fb && ONW.items && OW_TOME_ACTS.has(fb.dataset.a)) { e.preventDefault(); e.stopImmediatePropagation(); try { owTomeAct(fb.dataset.a, fb.dataset); } catch (x) { console.error(x); } return; }   // UOR-1b
   if (fb && ONW.magic && (fb.dataset.a === 'mrune' || fb.dataset.a === 'mmarkok')) { e.preventDefault(); e.stopImmediatePropagation(); try { owRuneAct(fb.dataset.a, fb.dataset); } catch (x) { console.error(x); } return; }   // MP-05-06b: a rune for Mark Rune / Rune Recall
   if (fb && ONW.magic && fb.dataset.a === 'mform') { e.preventDefault(); e.stopImmediatePropagation(); if (P.held && OW_FORM(fb.dataset.f)) owSend('cast', { op: 'release', nid: ONW.nid, form: fb.dataset.f }); closePanel(); return; }   // MP-05-06b: Borrowed Form's shape
   if (fb && ONW.magic && ((fb.dataset.a === 'abil' && fb.dataset.id === 'meditate') || (fb.dataset.a === 'skuse' && fb.dataset.k === 'meditation'))) { e.preventDefault(); e.stopImmediatePropagation(); try { if (fb.dataset.a === 'skuse') closePanel(); owMeditate(); } catch (x) { console.error(x); } return; }   // MP-05-06b: active meditation
   if (fb && ONW.magic && ONW.items && fb.dataset.a === 'mlearn') { e.preventDefault(); e.stopImmediatePropagation(); try { owLearn(fb.dataset.s); } catch (x) { console.error(x); } return; }   // MP-05-06b: a scroll into the book
   if (fb && ONW.magic && OW_MAGIC_ACTS.has(fb.dataset.a)) return;   // MP-05-06: the book's tabs and details draw; Cast, Read and Cancel reach the server through castSlot / cancelCast
+  if (fb && ONW.guildOn && OW_GUILD_ACTS.has(fb.dataset.a)) { e.preventDefault(); e.stopImmediatePropagation(); try { owGuildAct(fb.dataset.a, fb.dataset); } catch (x) { console.error(x); } return; }   // MP-08c
   if (fb && ONW.partyOn && OW_PARTY_ACTS.has(fb.dataset.a)) { e.preventDefault(); e.stopImmediatePropagation(); try { owPartyAct(fb.dataset.a, fb.dataset); } catch (x) { console.error(x); } return; }   // MP-08b
   if (fb && OW_HELP_ACTS.has(fb.dataset.a)) { e.preventDefault(); e.stopImmediatePropagation(); try { owHelpAct(fb.dataset.a, fb.dataset); } catch (x) { console.error(x); } return; }   // MP-08d: the help menu
   if (fb && fb.dataset.a === 'ignore') { e.preventDefault(); e.stopImmediatePropagation(); try { owIgnore(fb.dataset); } catch (x) { console.error(x); } return; }   // MP-08a
