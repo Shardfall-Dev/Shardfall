@@ -16026,9 +16026,9 @@ function genDungeon(r, carve) {
   for (const L of LEVELS) if (L.dg === 'bell') dunDress(rooms[L.id], 'bell' + L.id, 7300 + L.id, L.id === 3 ? BELL3 : L.id === 2 ? BELL2 : BELL, L.id === 1 ? 5 : 7, BELLB);
 }
 /* Dungeon dressing from the Blender kits (keep-v1, hollowdeep-v1): a few extra props in every hall, from their own seeded stream and laid after
-   the creatures and chests, so no layout, spawner or chest moves. kinds = [[sprite id, weight], ...]; never on the hall's central cross (the passages),
+   the creatures and chests, so no layout, spawner or chest moves. kinds = [[sprite id, weight], ...]; never on the hall's central cross (the passages) or where the optional avoid(x, y) says no (Wyrmhold's blood channels stay clear to wade),
    on a stair, a chest, a lamp or water, and never two props closer than 1.5 tiles. Skips ids whose art is missing (older builds). */
-function dunDress(rooms, zone, seed, kinds, per, bossKinds) {
+function dunDress(rooms, zone, seed, kinds, per, bossKinds, avoid) {
   const rr = mulberry(seed), ok = kinds.filter(k => ENV_SPR[k[0]]); if (!ok.length) return 0; const tot = ok.reduce((a, k) => a + k[1], 0), used = [];
   const free = (x, y) => tAt(x, y) === T.CF && !STAIRS.some(o => Math.abs(o.x - x) <= 1 && Math.abs(o.y - y) <= 1);
   const clear = (x, y) => { for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) { const t = tAt(x + dx, y + dy); if (t === T.CH || t === T.LP || t === T.SU || t === T.SD) return false; } return true; };
@@ -16037,7 +16037,7 @@ function dunDress(rooms, zone, seed, kinds, per, bossKinds) {
   rooms.forEach((o, i) => { const boss = !!o.boss, want = boss ? 8 : (i === 0 ? 2 : per + Math.floor(rr() * 3)), list = boss && bossKinds ? bossKinds.filter(k => ENV_SPR[k[0]]) : ok, lt = list.reduce((a, k) => a + k[1], 0);
     if (!list.length) return;
     for (let k = 0, made = 0; made < want && k < 60; k++) { const x = o.x + 1 + Math.floor(rr() * (o.w - 2)), y = o.y + 1 + Math.floor(rr() * (o.h - 2));
-      if (!free(x, y) || !clear(x, y) || Math.abs(x - o.cx) <= 1 || Math.abs(y - o.cy) <= 1) continue; if (used.some(u => Math.hypot(u[0] - x, u[1] - y) < 1.5)) continue;
+      if (!free(x, y) || !clear(x, y) || Math.abs(x - o.cx) <= 1 || Math.abs(y - o.cy) <= 1 || (avoid && avoid(x, y))) continue; if (used.some(u => Math.hypot(u[0] - x, u[1] - y) < 1.5)) continue;
       const id = pick(list, lt), px = x + .5, py = y + .5, p = place(id, px, py, { col: !!ENV_COL[id] }); p.dun = 1; used.push([x, y]); made++; n++; } });
   return n;
 }
@@ -20267,7 +20267,7 @@ function whGen() {
     R2.forEach((o, i) => { if (i === 0) return;
       if (o.boss) { mk(o, ['archdaemon', 1, 1], { r: 1, delay: 600, boss: true, y: o.y + o.h - 7.5 }); chest(o.x + 2, o.y + 2, 2, L); chest(o.x + o.w - 3, o.y + 2, 2, L); chest(o.x + 2, o.y + o.h - 3, 2, L); chest(o.x + o.w - 3, o.y + o.h - 3, 2, L); return; }
       mk(o, C.mix[(i - 1) % C.mix.length]); if (r() < .6) chest(o.x + 2, o.y + o.h - 2, C.chest[i % 2], L); }); }
-  for (const L of Ls) dunDress(WHS.rooms[L.zone], L.zone, 8181 + L.id, WH_EXTRA[L.zone], L.zone === 'wh1' ? 5 : 7, WH_ALTAR);
+  for (const L of Ls) dunDress(WHS.rooms[L.zone], L.zone, 8181 + L.id, WH_EXTRA[L.zone], L.zone === 'wh1' ? 5 : 7, WH_ALTAR, (x, y) => WHS.channels.some(c => x + .5 > c.x0 - 1 && x + .5 < c.x1 + 1 && Math.abs(y + .5 - (c.y0 + c.y1) / 2) < 1.1));
   // the gory pieces dunDress laid down join the reduced-gore swap list
   for (const a of PIECES.values()) for (const p of a) if (p && p.id && WH_GORE[p.id] && !p.whBase) { const L = levelOf(Math.floor(p.x), Math.floor(p.y)); if (L && L.dg === 'wyrmhold') { p.whBase = p.id; WHS.gore.push(p); } }
   whGoreApply();

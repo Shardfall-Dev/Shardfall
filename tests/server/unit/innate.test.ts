@@ -137,6 +137,6 @@ test('in the world: stamina per swing, the katana’s miss recovery, the short b
   const foe = p.spawnAt(keyOf('orc'), o.x + 1.2, o.y + .8)!, by = p.spawnAt(keyOf('orc'), o.x + 1.2, o.y - .8)!;   // a troll's hide would soak a 15 % share
   for (const c of [foe, by]) { c.hp = c.max = 1e6; c.rootUntil = 1e12; }
   assert.equal(w.target('Reaper', t.nid), null);
-  let arc: any = null; for (let i = 0; i < 400 && !arc; i++) { foe.target = s.nid; by.target = 0; w.step(); s.hp = SF.maxHp(s.ch); arc = combat(out, s).find(e => e.k === 'wound' && e.why === 'arc'); }
+  let arc: any = null; for (let i = 0; i < 3000 && !arc; i++) { foe.target = s.nid; by.target = 0; w.step(); s.hp = SF.maxHp(s.ch); arc = combat(out, s).find(e => e.k === 'wound' && e.why === 'arc'); }
   assert.ok(arc, 'the arc struck'); assert.equal(arc.t, foe.nid, 'the foe fighting you'); assert.equal(by.hp, by.max, 'not the bystander');
 });

@@ -210,7 +210,7 @@ function whGen() {
     R2.forEach((o, i) => { if (i === 0) return;
       if (o.boss) { mk(o, ['archdaemon', 1, 1], { r: 1, delay: 600, boss: true, y: o.y + o.h - 7.5 }); chest(o.x + 2, o.y + 2, 2, L); chest(o.x + o.w - 3, o.y + 2, 2, L); chest(o.x + 2, o.y + o.h - 3, 2, L); chest(o.x + o.w - 3, o.y + o.h - 3, 2, L); return; }
       mk(o, C.mix[(i - 1) % C.mix.length]); if (r() < .6) chest(o.x + 2, o.y + o.h - 2, C.chest[i % 2], L); }); }
-  for (const L of Ls) dunDress(WHS.rooms[L.zone], L.zone, 8181 + L.id, WH_EXTRA[L.zone], L.zone === 'wh1' ? 5 : 7, WH_ALTAR);
+  for (const L of Ls) dunDress(WHS.rooms[L.zone], L.zone, 8181 + L.id, WH_EXTRA[L.zone], L.zone === 'wh1' ? 5 : 7, WH_ALTAR, (x, y) => WHS.channels.some(c => x + .5 > c.x0 - 1 && x + .5 < c.x1 + 1 && Math.abs(y + .5 - (c.y0 + c.y1) / 2) < 1.1));
   // the gory pieces dunDress laid down join the reduced-gore swap list
   for (const a of PIECES.values()) for (const p of a) if (p && p.id && WH_GORE[p.id] && !p.whBase) { const L = levelOf(Math.floor(p.x), Math.floor(p.y)); if (L && L.dg === 'wyrmhold') { p.whBase = p.id; WHS.gore.push(p); } }
   whGoreApply();
