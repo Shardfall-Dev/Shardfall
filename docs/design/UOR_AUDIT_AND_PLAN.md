@@ -172,7 +172,7 @@ unlocks, then by cost. Size: **S** one PR, about a day; **M** two or three PRs; 
 | 9 | **Player ships** | L (art) | Opens the sea, island houses, sea treasure | world collision on water |
 | 10 | **Deep-sea fishing** (serpents, sunken loot, bottled letters) | M | The era's fishing loop | ships |
 | 11 | **Magic item breadth**: durability, silver vs undead, charged wands, jewellery and clothing with spell charges | M (jewellery art) | Loot variety without later-era property soup | jewellery render |
-| 12 | **Factions** (four original sides, town capture) | L | The era's end-game PvP | guilds, mounts optional |
+| 12 | **Factions** (two original sides, one red; town capture) | L | The era's end-game PvP | guilds, mounts optional |
 | 13 | **Weather and seasons** | S–M | Atmosphere; snow in the north | — |
 | 14 | **Dye tubs** | S | Player colour without new art (recolour masks) | — |
 | 15 | **Books and notice boards players write** | S–M | Player stories, guild notices; no chat window needed | online text moderation |
@@ -255,10 +255,11 @@ Design first (architect, Opus high on the open question of where houses may stan
 
 ### Stage UOR-8: banner war (factions) (L, after UOR-2)
 
-Four original sides, working names: the **Crown's Oath** (Lord Scottish), the **Ashen Circle** (mages of ruin),
-the **Free Reavers** (outlaws), the **Moonglen Conclave** (scholars). Strongholds, ten ranks, kill points, a
-faction currency, town standards to capture (a standard per town instead of sigils), faction gear and war
-mounts. Needs the owner's yes on whether it touches the Greenhand rules and the town guards.
+**Two sides** (owner, 2026-12-11: "factions we do two like used to minax red etc"), in the spirit of the old
+faction war with a red, dark side, under our own names. Working names: the **Crown's Oath** (Lord Scottish; blue
+and gold) and the **Scarlet Pact** (a dark sorceress's red banner). Never the old faction names or lords.
+Strongholds, ten ranks, kill points, a faction currency, town standards to capture (a standard per town instead of
+sigils), faction gear and war mounts. A Greenhand cannot join until they renounce Greenhand.
 
 ### Stage UOR-9: atmosphere (S–M, any time)
 
@@ -286,14 +287,25 @@ bulk orders from smiths and tailors (a crafting loop with rewards), a champion-s
 altar, Discordance for bards, pet bonding (a pet comes back as a ghost), control slots instead of a flat five.
 Not recommended: item insurance (works against full loot), later-era item property soup (works against V1.1).
 
-## 6. Decisions the owner needs to make
+## 6. Decisions (taken 2026-12-11, the recommended options)
 
-1. **Housing land** (DECIDED 2026-12-11, [HOUSING.md](HOUSING.md)): open wild land that passes the placement rules, one house
-   per account, a weekly maintenance fee and a fall only after 4 unpaid weeks or 90 days without a visit.
-2. **Guild wars**: may warring guild members fight inside town guard zones without guards stepping in (era: yes)?
-3. **Banner war**: wanted at all, and may it ignore Greenhand protection for those who join (era: joining was a choice)?
-4. **Mounts**: is a large render batch on the owner's PC acceptable, and which riding beasts.
-5. **Ships**: which sizes first, and may other players board and take a ship (era: yes, with the key or by force).
+Taken under the owner's standing rule for this project (take the recommended option and keep going); the owner may
+still change any of them.
+
+1. **Housing land and upkeep**: houses stand on open land outside town guard zones, at least a set distance from
+   roads, shrines, camps and dungeon mouths, never in `STOREY_SEA` or a dungeon pocket's sea; **one house per
+   account** (as in the era). Upkeep is the owner's own decision (2026-12-11): "7 days is not good. Need
+   maitenance fee and longer time like to collapse". So a house costs a **maintenance fee**, and an unpaid house
+   takes **much longer than 7 days** to collapse. The fee and the countdown are designed in
+   `docs/design/HOUSING.md` (the housing design thread), not here.
+2. **Guild wars**: members of two guilds at war may fight each other **inside guarded towns without the guards
+   stepping in** (as in the era); anyone else they hurt is still a crime as usual.
+3. **Banner war**: **wanted, later** (UOR-8, after guilds), **two sides, one of them red** (owner, 2026-12-11);
+   joining is a choice, and a **Greenhand cannot join** until they renounce Greenhand.
+4. **Mounts**: **yes** to the riding render batch on the owner's PC (no Ludo); the horse first, one riding beast
+   with an original name after.
+5. **Ships**: **small and medium first**; anyone may board, only the key holder may steer; the key is an item
+   and can be looted or stolen (full loot), so a ship can be taken by force.
 
 ## Sources
 
