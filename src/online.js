@@ -1367,6 +1367,7 @@ function owCast(id, opt) {
   if (P.ghost) return log('Ghosts cannot cast.');
   if (P.held && P.held.sp.id === id) return owReleaseSel();
   if (P.prep) return log('You are already preparing a spell.');
+  if (opt && opt.wand) { const it = SF.MAGIC_LOOT.find(P, +opt.wand), why = SF.MAGIC_LOOT.useRefusal(P, it); if (why) return log(why, '#ffb070'); if (!it.sid) return log('That item is not known to the server yet.', '#ffb070'); return owSend('cast', { op: 'prep', spell: id, wand: it.sid }); }   // UOR-7: a wand's or a worn charm's charge
   owSend('cast', Object.assign({ op: 'prep', spell: id }, opt && opt.scroll ? { scroll: true } : {}));
 }
 function owCancelCast() { if (P.prep || P.held || P.meditating) owSend('cast', { op: 'cancel' }); }   // MP-05-06b: Escape ends a trance too

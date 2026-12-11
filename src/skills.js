@@ -387,7 +387,7 @@ SK.inscDiff = circle => circle * 12.5 - 5;
 SK.inscMin = circle => Math.max(0, (circle - 2) * 12.5);
 /* Spirit Speak: for a minute and more you understand the dead */
 SK.spiritFor = s => 60 + s;
-/* magic loot (Item Identification reveals it; it works either way). Weapons: damage +1/+3/+5/+7/+9 (ruin … vanquishing) or accuracy
+/* magic loot (Item Identification reveals it; it works either way). Weapons: damage +1/+3/+5/+7/+9 (honed … doomwrought; names and the rest of the magic loot in src/equipment.js SF.MAGIC_LOOT) or accuracy
    +5 … +25 skill; armor: +1 … +5 AR on the piece (Shardfall scale for region armor). Unidentified until identified. */
 SK.MAGIC_DMG = SF.MAGIC_DMG;
 SK.rollMagic = (id, lvlMax, rng) => {

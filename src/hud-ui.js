@@ -99,11 +99,12 @@ function itemDesc(it) {
   return '';
 }
 /* magical properties from the item itself (venom charges, enchanted spells); none for plain goods */
-function itemMagic(it) { const L = []; if (it.venom) L.push('Venom · ' + it.venom.charges + ' charge' + (it.venom.charges === 1 ? '' : 's')); if (it.magic && !it.unid) L.push(({ dmg: 'Damage +' + SF.MAGIC_DMG[it.magic.l], acc: 'Accuracy +' + it.magic.l * 5 + ' skill', def: 'Defense +' + it.magic.l + ' armor' })[it.magic.k] || cap1(it.magic.k) + ' ' + it.magic.l); return L; }   // an unidentified level is not shown
+function itemMagic(it) { const L = []; if (it.venom) L.push('Venom · ' + it.venom.charges + ' charge' + (it.venom.charges === 1 ? '' : 's')); if ((it.magic || it.charm) && it.unid) L.push('Magic, not yet identified'); else L.push(...SF.MAGIC_LOOT.lines(it)); return L; }   // UOR-7: properties, durability, slayer, charges (src/equipment.js)   // an unidentified level is not shown
 function ipopActions(it, key) {
   const d = SF.ITEMS[it.id], [k, v] = key.split(':'); let a = '';
-  if (k === 'eq') { if (d.trade || it.id === 'garment') a += btn('uneq', 'Unequip', { s: v }); if (SF.WEARABLE(it.id) && it.cond !== undefined && it.cond < (it.maxc || 100)) a += btn('repair', 'Repair', { u: it.uid }); if (d.trade) a += btn('drop', 'Drop', { u: it.uid }); return a; }
-  a = bagActions2(it);
+  const use = SF.MAGIC_LOOT.charmOf(it) && !it.unid ? btn('mcharm', 'Use (' + it.charm.c + ' charge' + (it.charm.c === 1 ? '' : 's') + ')', { u: it.uid }, 'ac') : '';   // UOR-7: a wand, or a worn charm
+  if (k === 'eq') { a += use; if (d.trade || it.id === 'garment') a += btn('uneq', 'Unequip', { s: v }); if (SF.WEARABLE(it.id) && it.cond !== undefined && it.cond < (it.maxc || 100)) a += btn('repair', 'Repair', { u: it.uid }); if (d.trade) a += btn('drop', 'Drop', { u: it.uid }); return a; }
+  a = bagActions2(it) + (SF.MAGIC_LOOT.isWand(it) ? use : '');
   if (d.stack && it.qty > 1) a = a.replace(/(<button[^>]*data-a="split"[^>]*>Split half<\/button>)/, '$1' + btn('split', 'Split 1', { u: it.uid, q: 1 }));
   if (d.slot && EQ.SLOT[d.slot]) a += btn('ipcmp', IPOP.cmp ? 'Hide compare' : 'Compare', {}, IPOP.cmp ? 'on' : '');
   return a;
