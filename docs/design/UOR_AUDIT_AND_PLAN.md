@@ -240,7 +240,7 @@ Design first (architect, Opus high on the open question of where houses may stan
 | Row | Task | Model | Notes |
 | --- | --- | --- | --- |
 | UOR-6a | **Ship contract**: ship deeds from a shipwright, placement on water, helmsman commands said aloud (forward, left, stop, anchor) as overhead speech, hold, key, decay; boarding, PvP at sea | architect | movement of a group on a moving platform online |
-| UOR-6b | **Ships online and offline** (small and medium ship first). Step 1 offline built (`docs/design/SHIPS.md`, which is also the UOR-6a contract); step 2 online per its §6 | Opus medium | |
+| UOR-6b | **Ships online and offline** (small and medium ship first). Step 1 offline built (`docs/design/SHIPS.md`, which is also the UOR-6a contract); **step 2 online built (vNEXT)**: `docs/server/SHIPS.md` | Opus medium | |
 | UOR-6c | **Ship art** | art engineer | |
 | UOR-6d | **Deep-sea fishing**: sea serpents, sunken chests, "bottled letters" that point to a wreck at sea | Opus medium | uses the treasure map system |
 | UOR-6e | Later: the pirate haven on the old starter island (owner's future note) | — | not now |

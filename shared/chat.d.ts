@@ -9,4 +9,4 @@ export declare function clean(s: unknown, max?: number): string;
 export declare function seconds(t: string): number;
 export declare function wrap(text: string, measure: (s: string) => number, maxW: number): string[];
 export declare function inRange(a: { x: number; y: number } | null | undefined, b: { x: number; y: number } | null | undefined, range?: number): boolean;
-export declare function limiter(opt?: { burst?: number; refill?: number; repeat?: number }): { take(now: number, text: string): { ok: boolean; reason?: 'rate' | 'repeat' | 'empty' } };
+export declare function limiter(opt?: { burst?: number; refill?: number; repeat?: number }): { take(now: number, text: string, again?: boolean): { ok: boolean; reason?: 'rate' | 'repeat' | 'empty' } };

@@ -4305,6 +4305,7 @@ function chatSay(raw) {
   if (P.ghost) { say(P, 'Ooo…', 3, true); return; }      // a ghost only moans, as in UO
   if (ghSaid(t)) { say(P, t, SF_CHAT.seconds(t), true); return; }   // the Greenhand renouncing line (src/greenhand.js); said twice, so before the repeat guard
   if (!ONW && typeof shipHeard === 'function' && shipHeard(t)) { say(P, t, SF_CHAT.seconds(t), true); return; }   // an order to your ship's tillerman (src/ships.js): orders repeat, so before the repeat guard
+  if (ONW && P.ship && SF_SHIPS.parse(t) && CHAT.net && CHAT.net(t)) return;   // online: an order aloud aboard (the server's tillerman hears it; never held back as a repeat)
   const r = CHAT.lim.take(performance.now(), t); if (!r.ok) return log(r.reason === 'repeat' ? 'You just said that.' : 'You are speaking too fast.', '#ffb070');
   if (CHAT.net && CHAT.net(t)) return;                  // online: the server decides who hears it and sends it back (chatHear)
   say(P, t, SF_CHAT.seconds(t), true);                   // offline: your own line over your head

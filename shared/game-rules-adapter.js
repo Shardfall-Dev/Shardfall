@@ -33,6 +33,8 @@ function load(srcDir) {
   }
   delete ctx.module;
   const SF = ctx.SF;
+  /* UOR-6: ship deeds (shared/ships.js), registered exactly as the game's src/ships.js does (the client module is not loaded here) */
+  for (const d of require('./ships.js').ITEMS()) { SF.ITEMS[d.id] = { id: d.id, n: d.n, kg: d.kg, cat: 'deed', trade: true, nosell: true, shipKind: d.shipKind }; SF.PRICES[d.id] = d.price; }
   if (!SF || !SF.CREATION || !SF.EQ || !SF.SK || !SF.STATS || !SF.MAGERY) throw new Error('game rules did not load');
   const api = makeApi(SF);
   if (!srcDir) cached = api;

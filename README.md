@@ -193,6 +193,18 @@ Progress saves to the browser's local storage. If a save cannot be read, the sta
 - `tests/los-smoke/run.py` — line of sight in Chrome through real mouse, touch and key events at desktop and phone sizes: a held spell (at a creature and at the ground), a bow shot, the Attack button's aim assist and the Q target cycle are refused behind a wall and work in the open, with the wall both placed by the test and a real building wall found in the world: `python3 tests/los-smoke/run.py Shardfall_v0.120.html`
 - `tests/painted-smoke/run.py` — painted candidates in Chrome: flag off untouched, strict and bodies modes, fallbacks, equip/unequip, NPCs on the same path, save/reload, atlas preview, phone: `python3 tests/painted-smoke/run.py Shardfall_v0.113.html [chrome] [--shots DIR]`
 
+## vNEXT — Player ships, step 2: online (UOR-6)
+
+Ships on the server (`docs/server/SHIPS.md`). Everything from step 1 now works in the online realm, held by the server.
+
+- **Bram Keelson** sells and buys back deeds at his online counter (pack gold first, then the bank), journaled as `ship_buy` / `ship_sell`.
+- **Placing** writes the deed out, both keys in (pack and bank) and the ship into the realm in one database transaction; **dry dock** is the reverse. A crash in between never leaves both the deed and the ship, or neither.
+- **The server sails her**: only the key holder's orders are obeyed (said aloud or on the helm bar); everyone aboard, their pets and anything lying on deck ride with her; nobody aboard walks off her rails, on the server or in the page's prediction. Others board by an open plank; a locked one needs the key.
+- **The hold** opens from the hatch on deck; anyone aboard may take (full loot, as offline), but not a Greenhand from another's ship. What a hold holds is bounded in size.
+- **Saved** in the realm's ground row (no migration). Wear counts realm time only. Logged out aboard, you log back in aboard, unless she sailed on, sank, was docked or is locked against you: then on the nearest land.
+- **Security review** done before the PR (key ids from the system's randomness and never sent, login beside a locked hull, hold size, ground-op gate, speech limit); findings and fixes in `docs/server/SHIPS.md`.
+- New `server/src/world/ships.ts`, protocol `ship` message and item op `stow`; tests `tests/server/unit/ships.test.ts`, `tests/server/ships.test.ts`.
+
 ## vNEXT — Player ships, step 1: buy, place, sail (UOR-6)
 
 Your own ship, the Renaissance way, offline for now (`docs/design/SHIPS.md`).
@@ -203,7 +215,7 @@ Your own ship, the Renaissance way, offline for now (`docs/design/SHIPS.md`).
 - **The hold** by the forward hatch takes your goods; anyone aboard may take them (full loot), so lock her planks when you leave. The key is an ordinary item: loot or steal it and she is yours to sail.
 - **Wear**: a ship unused for 9 days sinks with her hold. **Dry dock** (empty, beside land) turns her back into her deed.
 - Saved in `char.cx.ships` (no save-format change). Never sails near the sealed dungeon or upper-storey pockets.
-- Online: not yet. The shipwright says the ships are "on the slip"; the server contract for step 2 is in `docs/design/SHIPS.md` §6. The hull, sail and tillerman are drawn in code until the art (UOR-6c).
+- Online: see step 2 above. The hull, sail and tillerman are drawn in code until the art (UOR-6c).
 - New files `shared/ships.js`, `src/ships.js`; tests `tests/ships.test.js`, `tests/ships-smoke/run.py` (both in CI). Wiki: "Your own ship" on the world page.
 
 ## v0.254 — Online: guilds and guild wars (MP-08c)
