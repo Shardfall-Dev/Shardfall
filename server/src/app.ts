@@ -28,6 +28,7 @@ import { PgWorldStore } from './world/store';
 import { auditGround } from './world/ground';
 import { Ledger, openRealm, goldIn } from './world/ledger';
 import { registerGmRoutes } from './gm/routes';
+import { HelpPages } from './gm/pages';   // MP-08d
 import { loadRelease, checkSchema } from './release';
 import P = require('../../shared/protocol');
 import adapter = require('../../shared/game-rules-adapter');
@@ -131,7 +132,8 @@ export async function buildApp(cfg: Config, opts: { db?: Db } = {}): Promise<App
   registerAuthRoutes(app, cfg, db, sessions, guards, endSessions);
   registerAccountRoutes(app, cfg, db, sessions, guards, endSessions, id => gateway.closeAccount(id));
   registerCharacterRoutes(app, chars, rules, guards, id => gateway.closeCharacter(id));
-  registerGmRoutes(app, cfg, db, sessions, guards, gateway, () => living ? [...living.realms.keys()] : []);
+  const pages = new HelpPages(db); gateway.attachHelp(pages);   // MP-08d: the help queue
+  registerGmRoutes(app, cfg, db, sessions, guards, gateway, () => living ? [...living.realms.keys()] : [], pages);
   gateway.register(app);
 
   /* liveness (v0.81): also false when the world tick has stalled for 5 s, so a host's health check restarts a frozen world.
@@ -177,7 +179,7 @@ export async function buildApp(cfg: Config, opts: { db?: Db } = {}): Promise<App
   world.metrics.start();
   const metricsLog = cfg.metricsLogSeconds > 0 ? setInterval(() => { try { app.log.info({ metrics: world.metrics.summary() }, 'server metrics'); world.metrics.resetWindow(); } catch { /* never stops the server */ } }, cfg.metricsLogSeconds * 1000) : null; metricsLog?.unref();
   world.start(); if (living) living.start();
-  const purge = setInterval(() => { chars.purge().catch(() => {}); sessions.cleanup().catch(() => {}); }, 3600_000); purge.unref();
+  const purge = setInterval(() => { chars.purge().catch(() => {}); sessions.cleanup().catch(() => {}); pages.purge().catch(() => {}); }, 3600_000); purge.unref();
   return {
     app, cfg, db, sessions, chars, gateway, world, living,
     async close() { clearInterval(purge); if (metricsLog) clearInterval(metricsLog); world.stop(); world.metrics.stop(); await gateway.shutdown(); if (living) { living.stop(); await living.flush(); } await app.close(); if (!opts.db) await db.end(); },

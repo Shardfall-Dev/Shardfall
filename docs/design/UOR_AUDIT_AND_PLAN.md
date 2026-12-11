@@ -203,7 +203,7 @@ new (the server is the authority; offline follows the same shared rules file, as
 | UOR-2a | **Parties** (MP-08b): invite, accept, leave, up to 10; party speech shown overhead only to members (a party colour, no chat window); members' health bars; party loot rights on kills | Opus medium | owner rule: no chat window; design note first |
 | UOR-2b | **Guilds** (MP-08c): a guild charter stone placed in a house or a guild hall, ranks, a three- or four-letter tag over the name, guild titles | Opus medium | before housing: charter stones in rentable guild halls in towns |
 | UOR-2c | **Guild wars**: declare, accept, end; members of warring guilds fight without crime (orange to each other) | Opus medium + security review | contract change to `shared/law.js`: needs the owner's yes |
-| UOR-2d | **Report and help queue** (MP-08d): report a player, page a GM, GM queue | Sonnet medium | |
+| UOR-2d | **Report and help queue** (MP-08d): report a player, page a GM, GM queue | Sonnet medium | **Done (vNEXT)**: [HELP.md](../server/HELP.md) |
 
 ### Stage UOR-3: housing (L, the main programme)
 
