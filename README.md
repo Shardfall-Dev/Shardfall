@@ -186,6 +186,16 @@ Progress saves to the browser's local storage. If a save cannot be read, the sta
 - `tests/los-smoke/run.py` — line of sight in Chrome through real mouse, touch and key events at desktop and phone sizes: a held spell (at a creature and at the ground), a bow shot, the Attack button's aim assist and the Q target cycle are refused behind a wall and work in the open, with the wall both placed by the test and a real building wall found in the world: `python3 tests/los-smoke/run.py Shardfall_v0.120.html`
 - `tests/painted-smoke/run.py` — painted candidates in Chrome: flag off untouched, strict and bodies modes, fallbacks, equip/unequip, NPCs on the same path, save/reload, atlas preview, phone: `python3 tests/painted-smoke/run.py Shardfall_v0.113.html [chrome] [--shots DIR]`
 
+## vNEXT — Online: guilds and guild wars (MP-08c)
+
+Guilds the old-school way, online (`docs/server/GUILDS.md`).
+
+- Found a guild at any banker: name it, give it an abbreviation of up to four letters, and pay 5,000 gold (bank first, then pack). Its Charter Stone is kept in the bank's registry until guild houses exist.
+- Members carry **[ABBR]** after their name. The guildmaster and officers invite from another player's ⋯; the guildmaster appoints officers, grants titles, hands the guild over and writes the charter. Anyone may resign; the last one out ends the guild.
+- A guildmaster may declare war on another guild or offer an alliance; the other guildmaster must accept, and either side can end it. Members of guilds at war may fight and loot each other anywhere, guarded towns too, with no crime, no murder count and no guards. Attacking anyone else is judged as always.
+- Guildmates and allies are drawn green, enemies orange; criminals and murderers keep grey and red. No guild chat.
+- Server: `guild` client message, counter op `charter`, `server/src/world/guilds.ts`, the realm's `guilds` row (the founding gold and the guild saved together), journal category `guild_found`; the law's new `atWar` hook in `shared/law.js`. Tests `tests/server/unit/guilds.test.ts`.
+
 ## vNEXT — Online: parties (MP-08b)
 
 Players online can now band together the old-school way (`docs/server/SOCIAL.md` "Parties").

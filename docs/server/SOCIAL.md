@@ -61,6 +61,6 @@ nobody to party with.
 - **Report** (abuse reports to moderators) waits on the owner's moderation and retention decision (master plan §11, §14).
 - **Trade requests** from an ignored player: once secure trade (MP-06-02, PR #340) is in, an ignored character's trade
   offer should be refused silently too.
-- **Guilds** have no offline counterpart yet (membership, roles, guildstones); they need a design the owner agrees first. Guild
-  chat must stay overhead speech (no chat window). Parties are done (MP-08b).
+- **Guilds** are done online (MP-08c): [GUILDS.md](GUILDS.md). They have no offline counterpart. Guild chat stays overhead
+  speech (no chat window).
 - **Housing and player vendors** wait on the owner's housing/vendor priority and the ownership layer.

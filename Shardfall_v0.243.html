@@ -4126,13 +4126,15 @@ NP.COLORS = {
   criminal: '#b8b8b8',   // grey: criminals, anyone may attack them
   murderer: '#ff5a48',   // red: murderers and outlaws
   greenhand: '#3fd46a',  // green: a Greenhand, a new player under the realm's protection (shared/greenhand.js)
+  ally: '#4fd08a',       // green: your guild and its allies (MP-08c, online)
+  enemy: '#ff9a3c',      // orange: a guild at war with yours (MP-08c, online): may be fought anywhere without crime
   owned: '#7ee08a',      // green: your pets, summons and your hireling
   hostile: '#ff7a5a',    // red-orange: a creature that will attack you (or is fighting you or yours)
   neutral: '#c8c8c8',    // grey: wildlife and creatures that leave you alone
   boss: '#ffa040',       // orange: bosses
   corpse: '#d8d0c0'
 };
-NP.TAGS = { greenhand: '(Greenhand)', criminal: '(criminal)', murderer: '(murderer)', tame: '(tame)', summoned: '(summoned)', hireling: '(hireling)', hidden: '(hidden)', ghost: '(ghost)' };
+NP.TAGS = { enemy: '(enemy)', greenhand: '(Greenhand)', criminal: '(criminal)', murderer: '(murderer)', tame: '(tame)', summoned: '(summoned)', hireling: '(hireling)', hidden: '(hidden)', ghost: '(ghost)' };
 
 // eslint-disable-next-line no-control-regex
 const BAD = /[\u0000-\u001f\u007f-\u009f​-‏‪-‮⁠-⁩﻿]/g;
@@ -4142,12 +4144,12 @@ NP.clean = function (s, max) {
   return t;
 };
 
-/* facts: { self, kind, noto ('innocent'|'criminal'|'murderer'|null), owned, summon, hireling, hostile, boss, hidden, ghost, greenhand } */
+/* facts: { self, kind, noto ('innocent'|'criminal'|'murderer'|null), owned, summon, hireling, hostile, boss, hidden, ghost, greenhand, guild ('guild'|'ally'|'enemy'|null, MP-08c) } */
 NP.relation = function (f) {
   f = f || {}; let rel, tag = null;
   if (f.kind === 'corpse') rel = 'corpse';
   else if (f.owned && !f.self) { rel = 'owned'; tag = f.summon ? NP.TAGS.summoned : f.hireling ? NP.TAGS.hireling : NP.TAGS.tame; }
-  else if (f.noto) { rel = NP.COLORS[f.noto] ? f.noto : 'innocent'; if (rel === 'criminal' || rel === 'murderer') tag = NP.TAGS[rel]; else if (f.greenhand && !f.ghost) { rel = 'greenhand'; tag = NP.TAGS.greenhand; } }
+  else if (f.noto) { rel = NP.COLORS[f.noto] ? f.noto : 'innocent'; if (rel === 'criminal' || rel === 'murderer') tag = NP.TAGS[rel]; else if (f.guild === 'enemy' && !f.greenhand) { rel = 'enemy'; tag = NP.TAGS.enemy; } else if (f.guild === 'guild' || f.guild === 'ally') rel = 'ally'; else if (f.greenhand && !f.ghost) { rel = 'greenhand'; tag = NP.TAGS.greenhand; } }   // MP-08c: grey and red first, as in the classic order
   else if (f.kind === 'mon') rel = f.boss ? 'boss' : f.hostile ? 'hostile' : 'neutral';
   else rel = 'neutral';
   if (f.self && f.hidden) tag = tag ? tag + ' ' + NP.TAGS.hidden : NP.TAGS.hidden;
@@ -5640,7 +5642,10 @@ const ENV_COL={"wall_saltstone_x": [[0, -0.075, 1, 0.075]], "wall_saltstone_z": 
       /* does `a` have a right over `v` right now? (v attacked a, or a's pet or summon, and that record has not expired). A record of v
          fighting back in self-defence gives the aggressor no right (v0.36): an innocent who defends itself stays protected. */
       rights(a, v, t) { return recs.some(r => !r.selfDefence && (r.attacker === v || r.owner === v) && (r.victim === a || r.victimOwner === a) && t < r.expires); },
-      lawfulAttack(a, v, t, owner) { const who = owner || a; return L.notoriety(v, t) !== 'innocent' || L.rights(who, v, t) || (!!owner && L.rights(a, v, t)); },
+      /* MP-08c (owner 2026-12-11): members of two guilds at war may fight anywhere without a crime. atWar(a, v) is set by the
+         server's realm law (server/src/world/guilds.ts); the offline game has no guilds and leaves it null. */
+      atWar: null,
+      lawfulAttack(a, v, t, owner) { const who = owner || a; return L.notoriety(v, t) !== 'innocent' || L.rights(who, v, t) || (!!owner && L.rights(a, v, t)) || (typeof L.atWar === 'function' && !!L.atWar(who, v)); },
       /* record an attack; o: { owner, victimOwner, region, human } — human:false (a creature) is never a crime. Returns { rec, crime, fresh }. */
       aggress(a, v, t, o) {
         o = o || {}; if (!a || !v || a === v) return null; const owner = o.owner && o.owner !== a ? o.owner : null, who = owner || a;
@@ -13720,7 +13725,7 @@ function npHostile(m) {
 function npRel(e) {
   const owned = e !== P && (e.kind === 'pet' || e.kind === 'ally' || !!e.summon || e.owner === P), human = e === P || e.kind === 'npc' || e.kind === 'remote', d = e.kind === 'mon' ? MON[e.type] : null;
   return NPL.relation({ self: e === P, kind: e.kind, owned, summon: !!e.summon, hireling: e.kind === 'ally', noto: human && !owned ? (notoOf(e) || 'innocent') : null,
-    hostile: !!d && npHostile(e), boss: !!(d && d.boss), hidden: e === P && !!P.hidden, ghost: !!e.ghost && e !== P, greenhand: e === P ? ghActive() : e.kind === 'remote' && !!e.gh });
+    hostile: !!d && npHostile(e), boss: !!(d && d.boss), hidden: e === P && !!P.hidden, ghost: !!e.ghost && e !== P, greenhand: e === P ? ghActive() : e.kind === 'remote' && !!e.gh, guild: typeof owGuildStanding === 'function' ? owGuildStanding(e) : null });   // MP-08c: guildmates and allies green, enemies orange
 }
 
 /* ---------- log ---------- */
@@ -16769,7 +16774,7 @@ function npOverlay(g, S) {
     const named = isC || sel || (all ? true : near || e.kind === 'remote'), tele = e.kind === 'mon' && e.state === 'tele', say = !!(e.say && e.say.until > GT);
     const bar = !isC && !self && (e.kind === 'mon' || e.kind === 'pet' || (e.kind === 'ally' && !e.ghost)) && e.max > 0 && (e.hp < e.max || sel);
     if (!named && !bar && !tele && !say) continue;
-    const r = isC ? { color: NPL.COLORS.corpse, tag: null } : npRel(e); let text = named ? npName(e) : ''; if (text && r.tag) text += ' ' + r.tag;
+    const r = isC ? { color: NPL.COLORS.corpse, tag: null } : npRel(e); let text = named ? npName(e) : ''; if (text && typeof owGuildAbbr === 'function') { const ab = owGuildAbbr(e); if (ab) text += ' [' + NPL.clean(ab, 4) + ']'; } if (text && r.tag) text += ' ' + r.tag;   // MP-08c: [ABBR]
     const lb = L[n] || (L[n] = {}); n++;
     lb.e = e; lb.x = Math.round(x); lb.y = Math.round(top); lb.text = text; lb.color = r.color; lb.bar = bar; lb.tele = tele; lb.say = say; lb.dim = (self && !!P.hidden) || (!!e.ghost && !self);
     lb.w = Math.max(text ? npW(font, text) + 4 : 0, bar ? 36 : 0, tele ? 12 : 0); lb.h = (text ? fs + 2 : 0) + (bar ? 6 : 0) + (tele ? 18 : 0);
@@ -16821,6 +16826,7 @@ function drawMini() {
   g.translate(s / 2, s / 2); g.rotate(Math.PI / 4); g.scale(sc, sc); const VP = viewPos(); g.drawImage(miniImg, -VP.x, -VP.y);   // upstairs: the place over the building   // turned 45° like the camera and the full map (v0.93): north is up-right, as on UO's radar
   annMiniDraw(g);
   shopMiniDraw(g, sc);   // shop and service badges (v0.87)
+  if (typeof owPartyMini === 'function') owPartyMini(g, VP);   // MP-08b: your party online
   if (!P.ghost) for (const e of ents) { if (e.gone || e === P || e.hidden) continue; if (e.kind !== 'mon' && e.kind !== 'npc' && e.kind !== 'ally' && !(e.kind === 'corpse' && e.mine)) continue; const dx = e.x - VP.x, dy = e.y - VP.y; if (Math.abs(dx) > 45 || Math.abs(dy) > 45) continue; g.fillStyle = e.kind === 'corpse' ? '#f0c94a' : relColor(e); g.fillRect(dx - 1, dy - 1, 2, 2); }
   for (const sh of SHRINES) { g.fillStyle = '#ffd678'; g.fillRect(sh.x - VP.x - 2, sh.y - VP.y - 2, 4, 4); }
   g.restore(); g.strokeStyle = '#c8a860'; g.lineWidth = 3; g.beginPath(); g.arc(s / 2, s / 2, s / 2 - 1.5, 0, 7); g.stroke();
@@ -20242,11 +20248,13 @@ function npcAction(t) { if (t.role === 'banker' || t.role === 'campbank') return
 const hpBar = (f, col) => `<div class="bar sm tf-hp"><i style="width:${Math.round(cl(f, 0, 1) * 100)}%;background:${col || (f > .5 ? '#5fd068' : f > .25 ? '#f0c040' : '#f04848')}"></i></div>`;
 function tfModel(t) {
   const m = { dot: 'neu', name: '', sub: [], bar: '', chips: [], acts: '', more: '' }; const dm = Math.round(tgtDist(t)) + ' m';
-  if (t === P) { m.dot = 'self'; m.name = P.name; m.sub.push('You'); m.bar = hpBar(P.hp / SF.maxHp(P)); m.acts = btn('useitem', 'Bandage', { id: 'bandage' }); m.more = btn('abil', 'Anatomy', { id: 'anatomy' }); }
+  if (t === P) { m.dot = 'self'; m.name = P.name; m.sub.push('You'); m.bar = hpBar(P.hp / SF.maxHp(P)); m.acts = btn('useitem', 'Bandage', { id: 'bandage' }) + (typeof owInParty === 'function' && owInParty() ? btn('popen', 'Party', {}) : '') + (typeof owGuild === 'function' && ONW && ONW.guildOn ? btn('gopen', 'Guild', {}) : ''); m.more = btn('abil', 'Anatomy', { id: 'anatomy' }); }   // MP-08b: your party; MP-08c: your guild
   else if (t.kind === 'player') { const n = t.noto || 'innocent'; m.dot = n === 'murderer' ? 'red' : n === 'criminal' ? 'grey' : 'blue'; m.name = t.name; m.sub.push(cap1(n)); m.sub.push(dm); m.bar = t.ghost ? '' : hpBar(t.hp / t.max); }
   else if (t.kind === 'remote') { m.dot = 'blue'; m.name = t.name; m.sub.push(t.ghost ? 'Ghost' : t.title || 'Player'); m.sub.push(dm);   // another player online (src/online.js); MP-06-02: Trade
     m.acts = (t.ghost ? '' : btn('tropen', 'Trade', {}, 'ac')) + btn('bandother', t.ghost ? 'Resurrect' : 'Bandage', {});
     if (typeof owIgnoring === 'function' && t.characterId) { const ig = owIgnoring(t.characterId); if (ig) m.chips.push(['Ignored', '']); m.more = btn('ignore', ig ? 'Hear again' : 'Ignore', { id: t.characterId, op: ig ? 'remove' : 'add' }); }   // MP-08a
+    if (typeof ONW !== 'undefined' && ONW && ONW.guildOn && t.characterId) { const st = owGuildStanding(t); if (st) m.chips.push([st === 'enemy' ? 'Enemy' : st === 'ally' ? 'Ally' : 'Guild', st === 'enemy' ? 'warn' : '']); if (t.ga) m.sub.push('[' + t.ga + ']'); if (!t.g && (owGuildRank() === 'master' || owGuildRank() === 'officer')) m.more += btn('ginvite', 'Invite to guild', {}); }   // MP-08c
+    if (typeof ONW !== 'undefined' && ONW && ONW.partyOn && t.characterId) { if (owPartyMember(t.characterId)) { m.chips.push(['Party', '']); if (owPartyLeads()) m.more += btn('premove', 'Remove from party', { id: t.characterId }); } else if (!owInParty() || owPartyLeads()) m.more += btn('pinvite', 'Invite to party', {}); }   // MP-08b
     if (!t.ghost && typeof ONW !== 'undefined' && ONW && ONW.theft) m.more += btn('abil', 'Snoop', { id: 'snoop' }) + btn('abil', 'Steal', { id: 'steal' }); }   // MP-05-08b
   else if (t.kind === 'ally') { m.dot = 'blue'; m.name = t.name; m.sub.push(t.ghost ? 'Ghost' : 'Ally · ' + (t.order === 'follow' ? 'following' : 'holding')); m.sub.push(dm); if (t.poison) m.chips.push(['Poisoned', 'warn']); if (!t.ghost) m.bar = hpBar(t.hp / t.max);
     m.acts = btn('bandother', t.ghost ? 'Resurrect' : t.poison ? 'Cure' : 'Bandage', {}, 'ac') + (t.ghost ? '' : btn('allycmd', t.order === 'follow' ? 'Hold' : 'Follow', { c: t.order === 'follow' ? 'wait' : 'follow' })); m.more = t.ghost ? '' : btn('abil', 'Anatomy', { id: 'anatomy' }); }
@@ -21932,7 +21940,26 @@ if (typeof window !== 'undefined' && window.__GM) Object.assign(window.__GM, { i
    Since build vNEXT (MP-05-08c, the bard's songs; no version change; the welcome's authoritative.bard says the server does them):
    bard { op: 'play' | 'peace' } or bard { op: 'entice', nid } or bard { op: 'provoke', nid, nid2 } (creatures). The bard hears
    combat { k: 'bard', op, ok, msg, n?, dur?, t?, t2? }; everyone in view sees combat { k: 'song', a, op, ok, t?, t2?, mons?, r? }
-   (mons: the creatures calmed). Refusals: combat { k: 'refused', what: 'bard', reason }. */
+   (mons: the creatures calmed). Refusals: combat { k: 'refused', what: 'bard', reason }.
+   Since build vNEXT (MP-08b, parties; no version change: older clients ignore the new kinds): party { op: 'invite', nid } invites
+   another character in view (you lead a new party, or must lead yours), party { op: 'accept' | 'decline' } answers the invitation
+   you hold (it stands 30 s), party { op: 'leave' } leaves, party { op: 'remove', id } (leader only) removes a member, party
+   { op: 'loot', on } lets your party loot your body without a crime, or stops it. The invited character hears combat { k:
+   'pinvite', from, name, until }; every member hears combat { k: 'party', id, leader, members: [{ id, nid, name, loot }], msg? }
+   after each change (members: [] once you are out of it) and every 2 s combat { k: 'pstat', m: [[nid, hp %, x, y, ghost]] } for
+   the other members in the realm. Not saved: leaving the world leaves the party. No party chat (overhead speech only). Refusals:
+   combat { k: 'refused', what: 'party', reason }.
+   Since build vNEXT (MP-08c, guilds and guild wars; no version change: older clients ignore the new kinds): a guild is founded at a
+   bank counter, counter { op: 'charter', at, name, abbr } (P.GUILD_FOUND_COST gold, confirmed after commit like a purchase). Then
+   guild { op: ... }: 'view' (your guild again), 'dir' (every guild: { id, name, abbr, n }), 'invite' { nid } (master or officer;
+   a player in view with no guild), 'accept' | 'decline' (the invitation you hold, 30 s), 'resign', 'remove' { id }, 'rank'
+   { id, rank } ('master' hands the guild over), 'title' { id, title }, 'charter' { text }, 'show' { on } (your abbreviation over
+   your head), and for the master 'declare' { g, k } (k 'war' or 'ally': the other master must accept), 'answer' { g, k, yes },
+   'withdraw' { g, k }, 'end' { g, k }. Members hear combat { k: 'guild', g: view | null, msg? } after each change, the invited
+   character combat { k: 'ginvite', from, name, guild, abbr, until, msg }, a 'dir' asker combat { k: 'gdir', list }; everyone in view
+   sees combat { k: 'gtag', t, g?, ga? } when someone's guild changes, and actor.enter for a player carries g (guild id) and ga (the
+   abbreviation, when shown). Members of two guilds at war fight without crime (shared/law.js atWar). No guild chat. Refusals:
+   combat { k: 'refused', what: 'guild', reason }. */
 (function (root, factory) {
   const P = factory();
   if (typeof module !== 'undefined' && module.exports) module.exports = P; else root.SF_PROTOCOL = P;
@@ -21950,7 +21977,7 @@ if (typeof window !== 'undefined' && window.__GM) Object.assign(window.__GM, { i
   P.CLOSE = { NORMAL: 1000, GOING_AWAY: 1001, POLICY: 1008, TOO_BIG: 1009, TRY_LATER: 1013,
     UNAUTHORIZED: 4001, FORBIDDEN: 4003, TAKEN_OVER: 4004, PROTOCOL: 4005, RATE_LIMIT: 4008, TOO_MANY: 4009, SESSION_ENDED: 4010 };   // TOO_MANY: too many sockets for the account or the address (MP-01-03)
 
-  P.CLIENT = ['hello', 'ping', 'resync', 'move', 'target', 'war', 'resurrect', 'item', 'counter', 'say', 'door', 'gather', 'cast', 'craft', 'chest', 'lever', 'hotbar', 'fixture', 'gate', 'pet', 'hide', 'ignore', 'trade', 'law', 'thief', 'bard', 'lore'];
+  P.CLIENT = ['hello', 'ping', 'resync', 'move', 'target', 'war', 'resurrect', 'item', 'counter', 'say', 'door', 'gather', 'cast', 'craft', 'chest', 'lever', 'hotbar', 'fixture', 'gate', 'pet', 'hide', 'ignore', 'trade', 'law', 'thief', 'bard', 'lore', 'party', 'guild'];
   P.TRADE_OPS = ['open', 'add', 'remove', 'gold', 'accept', 'unaccept', 'cancel'];   // MP-06-02: secure two-party trade (docs/server/TRADE.md)
   P.BARD_OPS = ['play', 'peace', 'entice', 'provoke'];   // MP-05-08c: Musicianship, Peacemaking (an area), Enticement { nid }, Provocation { nid, nid2 }
   P.PET_OPS = ['tame', 'stop', 'follow', 'stay', 'attack', 'release', 'feed', 'vet', 'lore', 'herd'];   // MP-05-07: taming and pet commands; MP-05-07b: feed, vet, lore, herd
@@ -21960,9 +21987,13 @@ if (typeof window !== 'undefined' && window.__GM) Object.assign(window.__GM, { i
   P.CHEST_OPS = ['open', 'stop', 'search', 'untrap'];   // MP-05-09b: a chest beside you (open it, reopen it, or pick its lock), or stop picking; MP-05-09c: search (Detecting Hidden, no tile), untrap (Remove Trap on a chest's tile)
   P.IGNORE_OPS = ['add', 'remove'];   // MP-08a: ignore another character's speech, or stop ignoring it
   P.IGNORE_MAX = 100;                 // MP-08a: names on one character's ignore list
+  P.PARTY_OPS = ['invite', 'accept', 'decline', 'leave', 'remove', 'loot'];   // MP-08b: parties (docs/server/SOCIAL.md)
+  P.PARTY_MAX = 10;                   // MP-08b: members in one party, the leader included
+  P.GUILD_OPS = ['view', 'dir', 'invite', 'accept', 'decline', 'resign', 'remove', 'rank', 'title', 'charter', 'show', 'declare', 'answer', 'withdraw', 'end'];   // MP-08c (docs/server/GUILDS.md)
+  P.GUILD_FOUND_COST = 5000;          // MP-08c: gold to found a guild (server/src/world/guilds.ts GUILD.foundCost)
   P.HOTBAR_SLOTS = 12;   // MP-05-03b: the page keeps 9 (three pages of three); a little room
   P.CAST_OPS = ['prep', 'release', 'cancel', 'meditate'];   // MP-05-06: prepare a spell, release the held one at a target (nid: yourself, a character or a creature; MP-05-06b: rune, or x and y, for the travel spells), let it go
-  P.COUNTER_OPS = ['open', 'buy', 'sell', 'deposit', 'depositgold', 'depositworn', 'withdraw', 'train', 'quest'];
+  P.COUNTER_OPS = ['open', 'buy', 'sell', 'deposit', 'depositgold', 'depositworn', 'withdraw', 'train', 'quest', 'charter'];   // charter: found a guild at a bank (MP-08c)
   P.QUEST_ACTS = ['accept', 'claim', 'more'];   // MP-05-10: counter { op: 'quest', at, quest, act } at the quest's giver
   P.GATHER_OPS = ['start', 'survey', 'stop', 'camp'];   // camp (MP-05-05b): game.js campUse (make camp, light kindling or cut it), no tile
   P.CRAFT_OPS = ['make', 'repair', 'stop'];
@@ -22008,7 +22039,8 @@ if (typeof window !== 'undefined' && window.__GM) Object.assign(window.__GM, { i
       return null;
     },
     counter: p => {
-      if (!onlyKeys(p, ['op', 'at', 'itemDef', 'item', 'slot', 'qty', 'skill', 'upTo', 'quest', 'act']) || !P.COUNTER_OPS.includes(p.op)) return 'op must be one of ' + P.COUNTER_OPS.join(', ');
+      if (!onlyKeys(p, ['op', 'at', 'itemDef', 'item', 'slot', 'qty', 'skill', 'upTo', 'quest', 'act', 'name', 'abbr']) || !P.COUNTER_OPS.includes(p.op)) return 'op must be one of ' + P.COUNTER_OPS.join(', ');
+      if (p.op === 'charter' ? !(typeof p.name === 'string' && p.name.length <= 64 && typeof p.abbr === 'string' && p.abbr.length <= 8) : has(p, 'name') || has(p, 'abbr')) return p.op === 'charter' ? 'charter needs name (at most 64) and abbr (at most 8)' : 'name and abbr are for charter';   // MP-08c
       if (!(Number.isSafeInteger(p.at) && p.at > 0)) return 'at must be the keeper id';
       if (has(p, 'itemDef') && !(typeof p.itemDef === 'string' && /^[a-z0-9_]{1,40}$/.test(p.itemDef))) return 'itemDef must be an item kind';
       if (has(p, 'item') && !P.isUuid(p.item)) return 'item must be an item id';
@@ -22017,7 +22049,7 @@ if (typeof window !== 'undefined' && window.__GM) Object.assign(window.__GM, { i
       if (has(p, 'skill') && !(typeof p.skill === 'string' && /^[a-z]{1,30}$/.test(p.skill))) return 'skill must be a skill name';
       if (has(p, 'upTo') && !(p.op === 'train' && Number.isSafeInteger(p.upTo) && p.upTo >= 1 && p.upTo <= 1000)) return 'upTo must be a skill value in tenths, for train';
       if (p.op === 'quest' ? !(typeof p.quest === 'string' && /^[A-Z][A-Z0-9]{1,7}$/.test(p.quest) && P.QUEST_ACTS.includes(p.act)) : has(p, 'quest') || has(p, 'act')) return p.op === 'quest' ? 'quest needs quest (an id) and act (' + P.QUEST_ACTS.join(', ') + ')' : 'quest and act are for quest';
-      const need = { open: [], buy: ['itemDef'], sell: ['item'], deposit: ['item'], depositgold: [], depositworn: ['slot'], withdraw: ['item'], train: ['skill'], quest: ['quest', 'act'] }[p.op];
+      const need = { open: [], buy: ['itemDef'], sell: ['item'], deposit: ['item'], depositgold: [], depositworn: ['slot'], withdraw: ['item'], train: ['skill'], quest: ['quest', 'act'], charter: ['name', 'abbr'] }[p.op];
       for (const k of need) if (!has(p, k)) return p.op + ' needs ' + k;
       return null;
     },
@@ -22070,6 +22102,30 @@ if (typeof window !== 'undefined' && window.__GM) Object.assign(window.__GM, { i
     },
     ignore: p => !onlyKeys(p, ['op', 'id']) || !P.IGNORE_OPS.includes(p.op) ? 'op must be one of ' + P.IGNORE_OPS.join(', ')
       : !(typeof p.id === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(p.id)) ? 'id must be a character id' : null,   // MP-08a
+    party: p => {   // MP-08b: invite { nid }, accept, decline, leave, remove { id }, loot { on }
+      if (!onlyKeys(p, ['op', 'nid', 'id', 'on']) || !P.PARTY_OPS.includes(p.op)) return 'op must be one of ' + P.PARTY_OPS.join(', ');
+      const need = { invite: ['nid'], accept: [], decline: [], leave: [], remove: ['id'], loot: ['on'] }[p.op];
+      for (const k of ['nid', 'id', 'on']) if (need.includes(k) !== has(p, k)) return need.length ? p.op + ' takes ' + need.join(' and ') : p.op + ' takes nothing else';
+      if (has(p, 'nid') && !(Number.isSafeInteger(p.nid) && p.nid > 0)) return 'nid must be a positive whole number';
+      if (has(p, 'id') && !(typeof p.id === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(p.id))) return 'id must be a character id';
+      if (has(p, 'on') && typeof p.on !== 'boolean') return 'on must be true or false';
+      return null;
+    },
+    guild: p => {   // MP-08c: guilds (docs/server/GUILDS.md)
+      if (!onlyKeys(p, ['op', 'nid', 'id', 'rank', 'title', 'text', 'on', 'g', 'k', 'yes']) || !P.GUILD_OPS.includes(p.op)) return 'op must be one of ' + P.GUILD_OPS.join(', ');
+      const need = { view: [], dir: [], invite: ['nid'], accept: [], decline: [], resign: [], remove: ['id'], rank: ['id', 'rank'], title: ['id', 'title'], charter: ['text'], show: ['on'], declare: ['g', 'k'], answer: ['g', 'k', 'yes'], withdraw: ['g', 'k'], end: ['g', 'k'] }[p.op];
+      for (const k of ['nid', 'id', 'rank', 'title', 'text', 'on', 'g', 'k', 'yes']) if (need.includes(k) !== has(p, k)) return need.length ? p.op + ' takes ' + need.join(', ') : p.op + ' takes nothing else';
+      if (has(p, 'nid') && !(Number.isSafeInteger(p.nid) && p.nid > 0)) return 'nid must be a positive whole number';
+      if (has(p, 'id') && !(typeof p.id === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(p.id))) return 'id must be a character id';
+      if (has(p, 'rank') && !['master', 'officer', 'member'].includes(p.rank)) return 'rank must be master, officer or member';
+      if (has(p, 'title') && !(typeof p.title === 'string' && p.title.length <= 40)) return 'title must be text of at most 40';
+      if (has(p, 'text') && !(typeof p.text === 'string' && p.text.length <= 400)) return 'text must be text of at most 400';
+      if (has(p, 'on') && typeof p.on !== 'boolean') return 'on must be true or false';
+      if (has(p, 'yes') && typeof p.yes !== 'boolean') return 'yes must be true or false';
+      if (has(p, 'g') && !(Number.isSafeInteger(p.g) && p.g > 0)) return 'g must be a guild id';
+      if (has(p, 'k') && p.k !== 'war' && p.k !== 'ally') return "k must be 'war' or 'ally'";
+      return null;
+    },
     law: p => !onlyKeys(p, ['op', 'id']) || p.op !== 'report' ? "op must be 'report'"
       : !(typeof p.id === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(p.id)) ? 'id must be a character id' : null,   // the PvP law
     bard: p => {   // MP-05-08c: play, peace; entice { nid }; provoke { nid, nid2 } (two creatures)
@@ -22420,7 +22476,7 @@ if (typeof window !== 'undefined' && window.__GM) Object.assign(window.__GM, { i
   };
   return M;
 });
-const SF_RELEASE = {"build":"0.243","protocol":8,"rules":"ad211b0adf02a2cc7e171a9d24309d81bed39fa75d96ea1adf4d60573b955ea0"};
+const SF_RELEASE = {"build":"0.243","protocol":8,"rules":"b4874e59ba5d4b7f37b7826e59c41a8d789e6a31f291af7a31d496c4415e4e02"};
 /* ---------- online play (Server Foundation v1): accounts, the online roster and the alpha presence lobby ----------
    The title screen offers Play Offline (the single-player game, saved in this browser, exactly as before) and Play Online.
    Online talks to the Shardfall server on the same origin (server/; docs/server/). It never reads or writes the offline save
@@ -23391,7 +23447,7 @@ function owEnter(L, w) {
   ecoSpecies();   // the wildlife species the server may send (deer, hare, bear) have their art data
   ents.unshift(P); P.sw = SF.newSwing(); P.movedAt = -99; P.drawn = false;
   P.hp = you.hp ?? P.hp; P.ghost = !!you.ghost; P.armed = false; owGhSelf(you);
-  ONW = { L, ignores: owIgnoreList(ch.ignores), nid: you.nid, combat: !!(w.authoritative && w.authoritative.combat), items: !!(w.authoritative && w.authoritative.items), economy: !!(w.authoritative && w.authoritative.economy), magic: !!(w.authoritative && w.authoritative.magic), gather: !!(w.authoritative && w.authoritative.gathering), craft: !!(w.authoritative && w.authoritative.crafting), chests: !!(w.authoritative && w.authoritative.chests), pets: !!(w.authoritative && w.authoritative.pets), stealth: !!(w.authoritative && w.authoritative.stealth), lore: !!(w.authoritative && w.authoritative.lore), bard: !!(w.authoritative && w.authoritative.bard), theft: !!(w.authoritative && w.authoritative.theft), trading: !!(w.authoritative && w.authoritative.trade), trade: null, counter: null, uidOf: new Map(), charId: ch.id, world, ctx: Object.assign(SF_MOVEMENT.ctxFor(SF, P), { ghost: !!you.ghost }), ps: { x: you.x, y: you.y, stam: you.stam, sect: you.sect || 0, t: you.t || 0, lastDrain: you.ld ?? -99, sc: you.sc || 0, sl: you.sl || 0 }, seq: 0, pending: [], batch: [], wasMoving: false,
+  ONW = { L, ignores: owIgnoreList(ch.ignores), nid: you.nid, combat: !!(w.authoritative && w.authoritative.combat), items: !!(w.authoritative && w.authoritative.items), economy: !!(w.authoritative && w.authoritative.economy), magic: !!(w.authoritative && w.authoritative.magic), gather: !!(w.authoritative && w.authoritative.gathering), craft: !!(w.authoritative && w.authoritative.crafting), chests: !!(w.authoritative && w.authoritative.chests), pets: !!(w.authoritative && w.authoritative.pets), stealth: !!(w.authoritative && w.authoritative.stealth), lore: !!(w.authoritative && w.authoritative.lore), bard: !!(w.authoritative && w.authoritative.bard), theft: !!(w.authoritative && w.authoritative.theft), trading: !!(w.authoritative && w.authoritative.trade), partyOn: !!(w.authoritative && w.authoritative.party), guildOn: !!(w.authoritative && w.authoritative.guild), guild: null, ginv: null, gdir: null, party: null, pinv: null, pstat: new Map(), trade: null, counter: null, uidOf: new Map(), charId: ch.id, world, ctx: Object.assign(SF_MOVEMENT.ctxFor(SF, P), { ghost: !!you.ghost }), ps: { x: you.x, y: you.y, stam: you.stam, sect: you.sect || 0, t: you.t || 0, lastDrain: you.ld ?? -99, sc: you.sc || 0, sl: you.sl || 0 }, seq: 0, pending: [], batch: [], wasMoving: false,
     remotes: new Map(), hbTick: 0, hbSent: '', corrections: 0, lastErr: 0, acked: you.ack, notice: w.notice, viewRadius: w.world.viewRadius };
   ONW.hbSent = JSON.stringify(P.hotbar.slice(0, ONP.HOTBAR_SLOTS || 12).map(owSlotNorm));   // MP-05-03b: what the server holds now
   $('#cc').hidden = true; document.body.classList.add('online'); owBar(); STEPPER.reset(); try { SFXA.inWorld(); } catch (e) { }
@@ -23532,7 +23588,7 @@ function owMessage(m) {
       if (typeof p.say === 'string' && p.say) { e.state = 'tele'; e.st = GT; e.atkSt = GT; e.atkRow = e.sect || 0; e.mode = 'melee'; e.recUntil = GT + ((MON[p.type] && MON[p.type].tele) || .6) + 2; try { say(e, p.say); monSound(e, 'idle'); } catch (er) { } }   // MP-04-04c: out of hiding with a shout ('Ambush!'), its blow already winding up (game.js aiMon)
       return;
     }
-    const e = { kind: 'remote', id: 'r' + p.nid, nid: p.nid, characterId: p.characterId, name: p.name, form: OW_FORM(p.form), title: p.title, look: CR.normalizeLook(p.appearance || {}), equip: Object.assign(emptyEquip(), p.equip || {}), ghost: !!p.ghost, gh: !!p.gh, noto: SF_LAW.LONG[p.noto] || 'innocent',   // the PvP law: grey or red (docs/design/PVP_LAW.md)
+    const e = { kind: 'remote', id: 'r' + p.nid, nid: p.nid, characterId: p.characterId, name: p.name, form: OW_FORM(p.form), title: p.title, look: CR.normalizeLook(p.appearance || {}), equip: Object.assign(emptyEquip(), p.equip || {}), ghost: !!p.ghost, gh: !!p.gh, g: Number.isSafeInteger(p.g) ? p.g : 0, ga: typeof p.ga === 'string' ? p.ga.slice(0, 4) : '', noto: SF_LAW.LONG[p.noto] || 'innocent',   // MP-08c: guild and abbreviation   // the PvP law: grey or red (docs/design/PVP_LAW.md)
       x: p.x, y: p.y, sect: p.sect, speed: p.speed, hp: 1, max: 1, buf: [[now, p.x, p.y, p.sect, p.speed]] };
     W.remotes.set(p.nid, e); ents.push(e); owBar();
   } else if (m.type === 'combat') owCombat(p);
@@ -23695,6 +23751,8 @@ function owCombat(p) {
   if (p.k === 'cast' || p.k === 'fizzle' || p.k === 'missile' || p.k === 'mend' || p.k === 'spell') { owMagicEvent(p, a, t); return; }
   /* MP-05-02c: applying poison (your own work) and a loaded blade poisoning a creature (magic.js applyPoison's word) */
   if (p.k === 'coat') return owCoatNews(p);
+  if (p.k === 'party' || p.k === 'pinvite' || p.k === 'pstat') return owPartyNews(p);   // MP-08b
+  if (p.k === 'guild' || p.k === 'ginvite' || p.k === 'gdir' || p.k === 'gtag') return owGuildNews(p, t);   // MP-08c
   if (p.k === 'ignore') { ONW.ignores = owIgnoreList(p.list); if (p.msg) log(p.msg, '#9fd0ff'); if (PANEL === 'menu') renderPanel(true); return; }   // MP-08a
   if (p.k === 'meditate' || p.k === 'learned') return owMedNews(p);   // MP-05-06b: your trance, a scroll learned
   if (p.k === 'venom' && t) { t.poison = { tier: p.tier }; floater(t.x, t.y, 'poisoned', '#5bd65b'); return; }
@@ -23874,7 +23932,7 @@ function owRelease(t) {
   if (t !== P && dist(t, P) > (sp.range || SF.SPELL_RANGE) + .5) { log(`Out of range (${sp.range || SF.SPELL_RANGE} m). The spell is still held.`, '#ffb070'); return false; }
   if (t && t.kind === 'remote' && sp.tgt === 'living') {   // the PvP law, part 3: a harmful spell at a person is an attack (an innocent asks twice, as Attack does)
     const no = SF_GREENHAND.harmRefusal(ghActive(), !!t.gh); if (no) { log(no + ' The spell is still held.', '#ffb070'); return false; }
-    if ((t.noto || 'innocent') === 'innocent' && !(P.castConfirm && P.castConfirm.t === t && GT < P.castConfirm.until)) { P.castConfirm = { t, until: GT + 4 }; log(SF_LAW.LINES.confirmSpell(String(t.name).split(',')[0], sp.n), '#ffb070'); return false; }
+    if ((t.noto || 'innocent') === 'innocent' && !owGuildEnemy(t) && !(P.castConfirm && P.castConfirm.t === t && GT < P.castConfirm.until)) { P.castConfirm = { t, until: GT + 4 }; log(SF_LAW.LINES.confirmSpell(String(t.name).split(',')[0], sp.n), '#ffb070'); return false; }
     P.castConfirm = null; }
   owSend('cast', { op: 'release', nid }); return true;
 }
@@ -24114,6 +24172,148 @@ function owThrow(it) {
   AIM = { kind: 'flask', r: c.radius, range: 9, fn: pt => { AIM = null; if (!it.sid || !P.pack.items.includes(it)) return log('You no longer have the ' + c.n.toLowerCase() + '.', '#ffb070'); owItemCmd('use', { item: it.sid, x: Math.round(pt.x * 100) / 100, y: Math.round(pt.y * 100) / 100 }); } };
   log('Tap the ground to throw the ' + c.n.toLowerCase() + '.');
 }
+/* MP-08b (server/src/world/party.ts, docs/server/SOCIAL.md "Parties"): the old-school party. The target frame's ⋯ on another player
+   offers Invite to party; an invitation opens the Party window (Accept / Decline, 30 s); members see each other's health there and as
+   green dots on the minimap (combat { k: 'pstat' } every 2 s); each member may let the party loot their body without a crime. There is
+   no party chat: speech stays overhead. The server keeps the party; this page only draws what it is told. */
+const OW_PARTY_ACTS = new Set(['pinvite', 'paccept', 'pdecline', 'pleave', 'premove', 'ploot', 'popen']);
+function owInParty() { return !!(ONW && ONW.party && ONW.party.members && ONW.party.members.length); }
+function owPartyMember(id) { return !!(owInParty() && ONW.party.members.some(m => m.id === id)); }
+function owPartyLeads() { return !!(owInParty() && ONW.party.leader === ONW.charId); }
+function owPartyNews(p) {
+  const W = ONW; if (!W) return;
+  if (p.k === 'pstat') { W.pstat = new Map((p.m || []).filter(r => Array.isArray(r) && r.length >= 5).map(r => [r[0], { hp: r[1], x: r[2], y: r[3], ghost: !!r[4] }])); if (PANEL === 'party') renderPanel(); return; }
+  if (p.k === 'pinvite') { W.pinv = { from: p.from, name: String(p.name || 'Someone'), until: GT + (p.until || 30) }; log(p.msg || `${W.pinv.name} invites you to join their party.`, '#a0e0a0'); try { snd('ui.open'); } catch (x) { } if (PANEL !== 'party') openPanel('party'); else renderPanel(true); return; }
+  const had = owInParty(); W.party = Array.isArray(p.members) && p.members.length ? { id: p.id, leader: p.leader, members: p.members.map(m => ({ id: String(m.id), nid: m.nid | 0, name: String(m.name || ''), loot: !!m.loot })) } : null;
+  if (W.party) W.pinv = null; else W.pstat = new Map();
+  if (p.msg) log(p.msg, '#a0e0a0');
+  if (PANEL === 'party') { if (!W.party && !W.pinv && had) closePanel(); else renderPanel(true); }
+  refreshHud();
+}
+function owPartyPanel() {
+  const W = ONW; if (!W) return null; let h = '';
+  if (W.pinv && W.pinv.until > GT) h += `<div class="sec">Invitation</div><p class="note">${esc(W.pinv.name)} invites you to join their party (${Math.ceil(W.pinv.until - GT)} s).</p><div class="acts">${btn('paccept', 'Accept', {}, 'ac')}${btn('pdecline', 'Decline', {})}</div>`;
+  if (owInParty()) {
+    const lead = owPartyLeads(), me = W.party.members.find(m => m.id === W.charId);
+    h += `<div class="sec">Party (${W.party.members.length}/${(ONP && ONP.PARTY_MAX) || 10})</div>` + W.party.members.map(m => {
+      const self = m.id === W.charId, st = self ? null : W.pstat.get(m.nid), f = self ? P.hp / SF.maxHp(P) : st ? st.hp / 100 : null;
+      const sub = self ? 'You' : !st ? 'far away' : st.ghost ? 'ghost' : Math.round(Math.hypot(st.x - P.x, st.y - P.y)) + ' m';
+      return `<div class="row"><span class="nm">${m.id === W.party.leader ? '★ ' : ''}${esc(m.name || 'Someone')} <small>${sub}${m.loot ? ' · may be looted' : ''}</small></span>${f !== null && !(st && st.ghost) ? hpBar(f) : ''}${lead && !self ? btn('premove', 'Remove', { id: m.id }) : ''}</div>`; }).join('')
+      + `<div class="row"><span class="nm">Let my party loot my body</span>${btn('ploot', me && me.loot ? 'On' : 'Off', { on: me && me.loot ? 0 : 1 }, me && me.loot ? 'on' : '')}</div>`
+      + `<p class="note">${lead ? 'You lead: choose another player, press ⋯ and Invite to party.' : 'Only the leader invites.'} There is no party chat: speak aloud as always.</p>`
+      + `<div class="acts">${btn('pleave', 'Leave party', {})}</div>`;
+  }
+  if (!h) return null;
+  return ['Party', h];
+}
+PANELS.party = owPartyPanel;
+function owPartyAct(a, d) {
+  if (a === 'popen') { openPanel('party'); return; }
+  if (a === 'pinvite') { const t = P.sel; if (!t || t.kind !== 'remote') return log('Choose another player, then Invite to party.', '#ffb070'); owSend('party', { op: 'invite', nid: t.nid }); return; }
+  if (a === 'paccept' || a === 'pdecline') { ONW.pinv = null; owSend('party', { op: a === 'paccept' ? 'accept' : 'decline' }); if (!owInParty()) closePanel(); else renderPanel(true); return; }
+  if (a === 'pleave') { owSend('party', { op: 'leave' }); return; }
+  if (a === 'premove') { if (d.id) owSend('party', { op: 'remove', id: d.id }); return; }
+  if (a === 'ploot') { owSend('party', { op: 'loot', on: d.on === '1' }); return; }
+}
+/* the minimap (game.js drawMini): party members out of sight as green dots */
+function owPartyMini(g, VP) {
+  if (!ONW || !owInParty() || !ONW.pstat.size) return;
+  for (const st of ONW.pstat.values()) { const dx = st.x - VP.x, dy = st.y - VP.y; if (Math.abs(dx) > 45 || Math.abs(dy) > 45) continue; g.fillStyle = st.ghost ? '#a8b8a8' : '#5fd068'; g.fillRect(dx - 1.6, dy - 1.6, 3.2, 3.2); }
+}
+
+/* MP-08c (server/src/world/guilds.ts, docs/server/GUILDS.md): guilds and guild wars, the old-school way. A guild is founded at a
+   bank (the bank panel's Guild charter: name, abbreviation, P.GUILD_FOUND_COST gold); members carry "[ABBR]" over their heads;
+   guildmates and allies are drawn green and enemies orange (criminals and murderers stay grey and red), and members of guilds at
+   war fight each other without the crime warning. The Guild window lists members, ranks and titles, wars, alliances and offers;
+   the master and officers invite from another player's ⋯. No guild chat: speech stays overhead. The server keeps the guild; this
+   page only draws what it is told and sends what is pressed. */
+const OW_GUILD_ACTS = new Set(['gopen', 'ginvite', 'gaccept', 'gdecline', 'gresign', 'gremove', 'grank', 'gtitle', 'gcharter', 'gshow', 'gdir', 'gdeclare', 'ganswer', 'gwithdraw', 'gend', 'gfound']);
+function owGuild() { return ONW && ONW.guild ? ONW.guild : null; }
+function owGuildRank() { const g = owGuild(); return g ? g.rank : null; }
+/* 'guild' | 'ally' | 'enemy' | null for someone you see (yourself: null) */
+function owGuildStanding(e) {
+  const g = owGuild(); if (!g || !e || e === P || e.kind !== 'remote' || !e.g) return null;
+  if (e.g === g.id) return 'guild'; if (g.wars.some(x => x.id === e.g)) return 'enemy'; if (g.allies.some(x => x.id === e.g)) return 'ally'; return null;
+}
+function owGuildEnemy(e) { return typeof ONW !== 'undefined' && !!ONW && owGuildStanding(e) === 'enemy'; }
+/* the abbreviation drawn after a name: another player's when shown, your own when you show it */
+function owGuildAbbr(e) { if (!ONW) return ''; if (e === P) { const g = owGuild(); return g && g.show ? g.abbr : ''; } return e && e.kind === 'remote' ? e.ga || '' : ''; }
+function owGuildNews(p, t) {
+  const W = ONW; if (!W) return;
+  if (p.k === 'gtag') { if (t && t.kind === 'remote') { t.g = Number.isSafeInteger(p.g) ? p.g : 0; t.ga = typeof p.ga === 'string' ? p.ga.slice(0, 4) : ''; } return; }
+  if (p.k === 'gdir') { W.gdir = Array.isArray(p.list) ? p.list.slice(0, 500) : []; if (PANEL === 'guildhall') renderPanel(); return; }
+  if (p.k === 'ginvite') { W.ginv = { name: String(p.name || 'Someone'), guild: String(p.guild || ''), abbr: String(p.abbr || ''), until: GT + (p.until || 30) }; log(p.msg || `${W.ginv.name} invites you to join ${W.ginv.guild}.`, '#a0e0a0'); try { snd('ui.open'); } catch (x) { } if (PANEL !== 'guildhall') openPanel('guildhall'); else renderPanel(true); return; }
+  const had = !!W.guild; W.guild = p.g && typeof p.g === 'object' ? p.g : null; if (W.guild) W.ginv = null;
+  if (p.msg) log(p.msg, '#a0e0a0');
+  if (PANEL === 'guildhall') { if (!W.guild && !W.ginv && had) closePanel(); else renderPanel(); }
+  refreshHud();
+}
+const OW_RANK = { master: 'Guildmaster', officer: 'Officer', member: 'Member' };
+function owGuildPanel() {
+  const W = ONW; if (!W || !W.guildOn) return null; let h = '';
+  if (W.ginv && W.ginv.until > GT) h += `<div class="sec">Invitation</div><p class="note">${esc(W.ginv.name)} invites you to join ${esc(W.ginv.guild)} [${esc(W.ginv.abbr)}] (${Math.ceil(W.ginv.until - GT)} s).</p><div class="acts">${btn('gaccept', 'Join', {}, 'ac')}${btn('gdecline', 'Decline', {})}</div>`;
+  const g = owGuild();
+  if (!g) {
+    if (!h) h += `<p class="note">You belong to no guild. Found one at any bank with a guild charter (${(ONP && ONP.GUILD_FOUND_COST) || 5000} gold), or ask a guildmaster or officer to invite you.</p>`;
+    return ['Guild', h];
+  }
+  const master = g.rank === 'master', officer = g.rank === 'officer', name = id => { const m = g.members.find(x => x.id === id); return m ? m.name : ''; };
+  h += `<div class="sec">${esc(g.name)} [${esc(g.abbr)}]${g.pending ? ' <small>(sealing the charter…)</small>' : ''}</div>`;
+  h += `<p class="note">${g.charter ? esc(g.charter) : master ? 'No charter written yet.' : ''}</p>`;
+  if (master) h += `<div class="row"><input id="gchart" type="text" maxlength="200" placeholder="Write the guild charter" style="flex:1;min-width:0">${btn('gcharter', 'Set', {})}</div>`;
+  h += `<div class="sec">Members (${g.members.length})</div>` + g.members.slice().sort((a, b) => ['master', 'officer', 'member'].indexOf(a.rank) - ['master', 'officer', 'member'].indexOf(b.rank) || a.name.localeCompare(b.name)).map(m => {
+    const self = m.id === W.charId, acts = [];
+    if (master && !self) { acts.push(m.rank === 'officer' ? btn('grank', 'Make member', { id: m.id, r: 'member' }) : btn('grank', 'Make officer', { id: m.id, r: 'officer' })); acts.push(btn('grank', 'Hand over', { id: m.id, r: 'master' })); acts.push(btn('gtitle', 'Title', { id: m.id })); }
+    if (!self && (master || (officer && m.rank === 'member'))) acts.push(btn('gremove', 'Remove', { id: m.id }));
+    if (master && self) acts.push(btn('gtitle', 'Title', { id: m.id }));
+    return `<div class="row"><span class="nm">${m.rank === 'master' ? '★ ' : m.rank === 'officer' ? '☆ ' : ''}${esc(m.name || 'Someone')}${m.title ? ', ' + esc(m.title) : ''} <small>${OW_RANK[m.rank] || ''} · ${self ? 'you' : m.on ? 'in the world' : 'away'}</small></span>${acts.join('')}</div>`; }).join('');
+  if (master) h += `<div class="row"><input id="gtitle" type="text" maxlength="20" placeholder="A title, then press Title on a member" style="flex:1;min-width:0"></div>`;
+  const rel = (l, k) => l.map(x => `<div class="row"><span class="nm">${esc(x.name)} [${esc(x.abbr)}]</span>${master ? btn('gend', k === 'war' ? 'End war' : 'End alliance', { g: x.id, k }) : ''}</div>`).join('');
+  h += `<div class="sec">Wars (${g.wars.length})</div>` + (rel(g.wars, 'war') || '<p class="note">At peace. Members of guilds at war may fight each other anywhere, in town too, without crime.</p>');
+  h += `<div class="sec">Allies (${g.allies.length})</div>` + (rel(g.allies, 'ally') || '<p class="note">No allies.</p>');
+  if (g.offers.length) h += `<div class="sec">Offers</div>` + g.offers.map(o => `<div class="row"><span class="nm">${o.dir === 'in' ? (o.k === 'war' ? 'War declared by ' : 'Alliance offered by ') : (o.k === 'war' ? 'You declared war on ' : 'You offered an alliance to ')}${esc(o.name)} [${esc(o.abbr)}]</span>${master ? (o.dir === 'in' ? btn('ganswer', 'Accept', { g: o.id, k: o.k, y: 1 }, 'ac') + btn('ganswer', 'Refuse', { g: o.id, k: o.k, y: 0 }) : btn('gwithdraw', 'Withdraw', { g: o.id, k: o.k })) : ''}</div>`).join('');
+  if (master) {
+    h += `<div class="sec">Other guilds</div>`;
+    if (!W.gdir) h += `<div class="acts">${btn('gdir', 'List the guilds', {})}</div>`;
+    else h += (W.gdir.filter(x => x.id !== g.id).map(x => `<div class="row"><span class="nm">${esc(x.name)} [${esc(x.abbr)}] <small>${x.n | 0} members</small></span>${g.wars.some(y => y.id === x.id) || g.allies.some(y => y.id === x.id) ? '' : btn('gdeclare', 'Declare war', { g: x.id, k: 'war' }) + btn('gdeclare', 'Offer alliance', { g: x.id, k: 'ally' })}</div>`).join('') || '<p class="note">No other guild yet.</p>') + `<div class="acts">${btn('gdir', 'Refresh', {})}</div>`;
+  }
+  h += `<div class="row"><span class="nm">Show [${esc(g.abbr)}] over my head</span>${btn('gshow', g.show ? 'On' : 'Off', { on: g.show ? 0 : 1 }, g.show ? 'on' : '')}</div>`;
+  h += `<p class="note">${master || officer ? 'To invite: choose another player, press ⋯ and Invite to guild. ' : ''}There is no guild chat: speak aloud as always.</p>`;
+  h += `<div class="acts">${btn('gresign', master && g.members.length > 1 ? 'Resign (the senior officer leads)' : 'Resign from the guild', {})}</div>`;
+  return ['Guild', h];
+}
+PANELS.guildhall = owGuildPanel;
+/* the bank panel online gets the guild charter (MP-08c) */
+{ const bankP = PANELS.bank; PANELS.bank = () => { const r = bankP(); if (!r || !ONW || !ONW.guildOn || !ONW.counter || ONW.counter.kind !== 'bank') return r;
+  const g = owGuild(), cost = (ONP && ONP.GUILD_FOUND_COST) || 5000;
+  const add = g ? `<div class="sec">Guild charter</div><p class="note">You belong to ${esc(g.name)} [${esc(g.abbr)}]. ${btn('gopen', 'Guild', {})}</p>`
+    : `<div class="sec">Guild charter</div><p class="note">Found a guild: its Charter Stone is kept in the bank's registry. The charter costs ${cost} gold, from your bank first, then your pack.</p><div class="row"><input id="gname" type="text" maxlength="32" placeholder="Guild name" style="flex:1;min-width:0"><input id="gabbr" type="text" maxlength="4" placeholder="ABBR" style="width:4.5em"></div><div class="acts">${btn('gfound', 'Found the guild', {}, 'ac')}</div>`;
+  return [r[0], r[1] + add, r[2]]; }; }
+function owGuildAct(a, d) {
+  const W = ONW, send = p => owSend('guild', p);
+  if (a === 'gopen') { if (!W.guild && !W.ginv) send({ op: 'view' }); openPanel('guildhall'); return; }
+  if (a === 'gfound') {
+    const c = W.counter, e = P.talkTo; if (!c || c.kind !== 'bank' || !e || e.nid !== c.nid) return log('Speak to a banker to found a guild.', '#ffb070');
+    const n = ($('#gname') || {}).value || '', ab = ($('#gabbr') || {}).value || '';
+    if (n.trim().length < 3 || !ab.trim()) return log('Name the guild (3 to 32 letters) and give it an abbreviation (1 to 4).', '#ffb070');
+    owSend('counter', { at: c.nid, op: 'charter', name: n.trim().slice(0, 64), abbr: ab.trim().slice(0, 8) }); return;
+  }
+  if (a === 'ginvite') { const t = P.sel; if (!t || t.kind !== 'remote') return log('Choose another player, then Invite to guild.', '#ffb070'); send({ op: 'invite', nid: t.nid }); return; }
+  if (a === 'gaccept' || a === 'gdecline') { W.ginv = null; send({ op: a === 'gaccept' ? 'accept' : 'decline' }); if (!W.guild) closePanel(); else renderPanel(true); return; }
+  if (a === 'gresign') { const g = owGuild(); if (!g) return; if (!(P.gResign && GT < P.gResign)) { P.gResign = GT + 4; return log(`Press Resign again to leave ${g.name}.`, '#ffb070'); } P.gResign = 0; send({ op: 'resign' }); return; }
+  if (a === 'gremove') { if (d.id) send({ op: 'remove', id: d.id }); return; }
+  if (a === 'grank') { if (d.id && ['member', 'officer', 'master'].includes(d.r)) { if (d.r === 'master' && !(P.gHand && P.gHand === d.id)) { P.gHand = d.id; return log('Press Hand over again to make them the guildmaster.', '#ffb070'); } P.gHand = null; send({ op: 'rank', id: d.id, rank: d.r }); } return; }
+  if (a === 'gtitle') { if (d.id) send({ op: 'title', id: d.id, title: (($('#gtitle') || {}).value || '').slice(0, 40) }); return; }
+  if (a === 'gcharter') { send({ op: 'charter', text: (($('#gchart') || {}).value || '').slice(0, 400) }); return; }
+  if (a === 'gshow') { send({ op: 'show', on: d.on === '1' }); return; }
+  if (a === 'gdir') { send({ op: 'dir' }); return; }
+  const gid = Math.floor(+d.g), k = d.k === 'war' ? 'war' : 'ally'; if (!(gid > 0)) return;
+  if (a === 'gdeclare') { send({ op: 'declare', g: gid, k }); return; }
+  if (a === 'ganswer') { send({ op: 'answer', g: gid, k, yes: d.y === '1' }); return; }
+  if (a === 'gwithdraw') { send({ op: 'withdraw', g: gid, k }); return; }
+  if (a === 'gend') { send({ op: 'end', g: gid, k }); return; }
+}
+
 /* MP-08a (server/src/world/ignore.ts): ignoring another player's speech. The list is the server's (welcome character.ignores,
    then combat { k: 'ignore', list } after each change); the target frame's ⋯ offers Ignore / Hear again on another player, and
    Options lists everyone ignored. The server already keeps their lines from this page; chatHear drops any that still arrive. */
@@ -24642,7 +24842,7 @@ function owToggleArm() {
 function owArmPlayer(t) {
   if (t.ghost) return log('No valid target.', '#ffb070');
   { const no = SF_GREENHAND.harmRefusal(ghActive(), !!t.gh); if (no) return log(no, '#ffb070'); }
-  if ((t.noto || 'innocent') === 'innocent' && !(P.armConfirm && P.armConfirm.t === t && GT < P.armConfirm.until)) { P.armConfirm = { t, until: GT + 4 }; return log(SF_LAW.LINES.confirm(String(t.name).split(',')[0]), '#ffb070'); }
+  if ((t.noto || 'innocent') === 'innocent' && !owGuildEnemy(t) && !(P.armConfirm && P.armConfirm.t === t && GT < P.armConfirm.until)) { P.armConfirm = { t, until: GT + 4 }; return log(SF_LAW.LINES.confirm(String(t.name).split(',')[0]), '#ffb070'); }
   P.armConfirm = null; t.nameUntil = GT + 3; P.war = true; P.drawn = true; P.armed = true; ONW.warAt = performance.now(); owSend('target', { nid: t.nid }); log('Attack armed on ' + t.name + '.'); refreshHud();
 }
 /* MP-04-01c: arming on the travelling merchant or his guard (offline you may attack townsfolk, src/law.js): both are innocent, so
@@ -24853,6 +25053,8 @@ document.addEventListener('click', e => {
   if (fb && ONW.magic && ((fb.dataset.a === 'abil' && fb.dataset.id === 'meditate') || (fb.dataset.a === 'skuse' && fb.dataset.k === 'meditation'))) { e.preventDefault(); e.stopImmediatePropagation(); try { if (fb.dataset.a === 'skuse') closePanel(); owMeditate(); } catch (x) { console.error(x); } return; }   // MP-05-06b: active meditation
   if (fb && ONW.magic && ONW.items && fb.dataset.a === 'mlearn') { e.preventDefault(); e.stopImmediatePropagation(); try { owLearn(fb.dataset.s); } catch (x) { console.error(x); } return; }   // MP-05-06b: a scroll into the book
   if (fb && ONW.magic && OW_MAGIC_ACTS.has(fb.dataset.a)) return;   // MP-05-06: the book's tabs and details draw; Cast, Read and Cancel reach the server through castSlot / cancelCast
+  if (fb && ONW.guildOn && OW_GUILD_ACTS.has(fb.dataset.a)) { e.preventDefault(); e.stopImmediatePropagation(); try { owGuildAct(fb.dataset.a, fb.dataset); } catch (x) { console.error(x); } return; }   // MP-08c
+  if (fb && ONW.partyOn && OW_PARTY_ACTS.has(fb.dataset.a)) { e.preventDefault(); e.stopImmediatePropagation(); try { owPartyAct(fb.dataset.a, fb.dataset); } catch (x) { console.error(x); } return; }   // MP-08b
   if (fb && fb.dataset.a === 'ignore') { e.preventDefault(); e.stopImmediatePropagation(); try { owIgnore(fb.dataset); } catch (x) { console.error(x); } return; }   // MP-08a
   if (fb && OW_OPTIONS.has(fb.dataset.a) && PANEL === 'menu') return;   // a setting on this device: the game's own handler runs
   if (fb && fb.dataset.a === 'desel' && ONW.combat) { e.preventDefault(); e.stopImmediatePropagation(); if (P.armed) owSend('target', { nid: null }); P.sel = null; P.armed = false; refreshHud(); return; }

@@ -128,8 +128,8 @@ Status words: **Yes** built and tested; **Part** some of it; **No** absent. "Off
 | --- | --- | --- | --- |
 | Overhead speech | Yes | Yes | no chat window (owner rule) |
 | Parties | **No** | **No** | MP-08 row; needs a party message without a chat window |
-| Guilds: stone, ranks, titles, abbreviations over the name | **No** | **No** | MP-08 row |
-| Guild wars (enemies may fight without a crime) | **No** | **No** | hooks into `shared/law.js` |
+| Guilds: stone, ranks, titles, abbreviations over the name | **No** | **Yes (vNEXT, MP-08c)** | `docs/server/GUILDS.md` |
+| Guild wars (enemies may fight without a crime) | **No** | **Yes (vNEXT, MP-08c)** | `shared/law.js` `atWar` |
 | Notoriety blue/grey/red, murder counts, reports, guards | Yes | Yes (PvP law) | |
 | Factions (four sides, town capture) | **No** | **No** | large; after guilds |
 | Ignore | Yes | Yes (MP-08a) | |
