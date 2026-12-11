@@ -183,7 +183,7 @@ function tick() {
   }
   /* music: which mood replaces the recorded track here */
   let want = null;
-  if (!st.ghost) {
+  if (!st.ghost && !A.scoreOn) {   // the recorded second score (game.js scoreList) replaces the synthesised moods when it is loaded
     if (dun && st.dg !== 'bell') want = 'dungeon';
     else if (st.inside === 'inn') want = 'tavern';
     else if (wild && night) want = 'night';

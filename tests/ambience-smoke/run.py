@@ -23,6 +23,8 @@ with sync_playwright() as pw:
     def at(x, y, hour=None):
         page.evaluate("([x, y]) => { __SF.P.x = x; __SF.P.y = y; }", [x, y])
         if hour is not None: page.evaluate("(h) => { window.hourOfDay = () => h; }", hour) if False else None
+    check('second score is loaded and replaces the moods', page.evaluate("SFXA.scoreOn === true && !!MUSIC['s2-inn'] && !!MUSIC['s2-boss']"))
+    page.evaluate("SFXA.scoreOn = false")   # the moods below are the fallback when the recorded score is absent
     # the state provider exists and reads the start town
     s = st(); check('state provider reports the start town', s['s'] and s['s']['town'], s['s'])
     check('day in town: murmur bed on', 'murmur' in s['beds'] or s['s']['hour'] >= 21 or s['s']['hour'] < 5, s)
@@ -51,6 +53,24 @@ with sync_playwright() as pw:
     for _ in range(12): page.evaluate("(() => { for (const k in SFXA.ambient._due || {}) {} })()"); page.wait_for_timeout(100)
     r = page.evaluate("SFXA.ambient.force && SFXA.ambient.force()")
     check('every scatter sound runs without error', r == 'ok', r)
+    page.evaluate("SFXA.ambState = window.__st")
+    # the second score: playlists by place and hour; the synthesised moods stay silent while it is on
+    page.evaluate("SFXA.scoreOn = true")
+    def lst(z, **kw):
+        d = dict(base); d.update(kw); return page.evaluate("([z, d]) => __SF.scoreList(z, d)", [z, d])
+    r = lst('woods', hour=23); check('score: wilds at night', r and r[0] == 's2-wilds-night', r)
+    r = lst('woods', hour=12); check('score: wilds by day', r and r[0] == 's2-wilds-day', r)
+    r = lst('roads', hour=12); check('score: road', r and r[0] == 's2-road', r)
+    r = lst('quay', hour=12, inside='inn', town=True); check('score: inn', r == ['s2-inn'], r)
+    r = lst('quay', hour=23, town=True); check('score: town at night', r and r[0] == 's2-town-night', r)
+    r = lst('quay', hour=12, town=True, water=.5); check('score: harbour', r and r[0] == 's2-sea', r)
+    r = lst('abeerdoom', hour=12, town=True); check('score: Abeerdoom by day has the court', 's2-court' in r, r)
+    r = lst('hollowdeep', dungeon=True, dg='hollowdeep', depth=2); check('score: dungeon', r and r[0] == 's2-dungeon', r)
+    r = lst('wyrmhold', dungeon=True, dg='wyrmhold', depth=3); check('score: Wyrmhold below the first level', r == ['s2-boss'], r)
+    r = lst('bell1', dungeon=True, dg='bell', depth=1); check('score: Sunken Bell keeps its recorded cue', r == ['04-the-empty-watch'], r)
+    r = page.evaluate("(() => { const l = ['s2-road', '05-beyond-the-tidegate'], seen = []; for (let i = 0; i < 6; i++) { __SF.skipGT(400); seen.push(__SF.scorePick(l)); } return seen; })()")
+    check('score: a cue never repeats straight away', all(a != b for a, b in zip(r, r[1:])) and len(set(r)) == 2, r)
+    r = fake(inside='inn', hour=20, zone='quay', town=True, windy=False); check('score on: no synthesised mood', r['mood'] is None, r)
     page.evaluate("SFXA.ambState = window.__st")
     # sliders
     page.evaluate("document.querySelector('#menu, [data-a=menu]') && 0")
