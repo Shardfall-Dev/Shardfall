@@ -188,6 +188,16 @@ Progress saves to the browser's local storage. If a save cannot be read, the sta
 - `tests/los-smoke/run.py` — line of sight in Chrome through real mouse, touch and key events at desktop and phone sizes: a held spell (at a creature and at the ground), a bow shot, the Attack button's aim assist and the Q target cycle are refused behind a wall and work in the open, with the wall both placed by the test and a real building wall found in the world: `python3 tests/los-smoke/run.py Shardfall_v0.120.html`
 - `tests/painted-smoke/run.py` — painted candidates in Chrome: flag off untouched, strict and bodies modes, fallbacks, equip/unequip, NPCs on the same path, save/reload, atlas preview, phone: `python3 tests/painted-smoke/run.py Shardfall_v0.113.html [chrome] [--shots DIR]`
 
+## vNEXT — Player housing, step 3: doors, keys, the sign and who may come in (MP-08h-03)
+
+The house becomes yours to keep shut (`docs/design/HOUSING.md` section 5, server details `docs/server/HOUSING.md`). Online only.
+
+- **Locked door and two keys:** every house's door stands shut and locked. It opens for the owner, co-owners and friends, for anyone carrying one of its keys (one comes in your pack, one in your bank; a stolen key opens it too), and from inside for anyone. It swings shut by itself after 20 seconds. No lockpick or spell opens a house door.
+- **The House sign:** stand by the door (or inside) and tap **House sign**. Everyone reads the name, owner and condition. The owner renames the house, opens the doors to all (a shop or a tavern) or locks them again, and **changes the locks** for 500 gold (backpack, then bank): every old key stops working and two new keys come. The owner adds **co-owners** (up to 10); the owner and co-owners add **friends** (up to 50), **ban** someone in the house or at its door (up to 50) and **put out** anyone inside who is neither. Lists keep characters, not names. Anyone may take themselves off a list.
+- **Safe and closed to strangers:** inside your own house, or a friend's, out of combat 2 minutes, you log out at once. Blink Step, Rune Recall, Rune Gate, Mark Rune and summons never reach inside someone else's house; pets wait by the door; anyone who logs in on another's floor stands outside the door; a banned character is put out at once.
+- **Deleting:** a character who owns or co-owns a house (or its account) cannot be deleted until the house is passed on or turned back into a deed, or the co-owner leaves the list.
+- Tests: `tests/server/unit/housing.test.ts`, `tests/server/housing.test.ts` (PostgreSQL), `tests/housing-smoke/run.py`, `node tests/housing.test.js`. Security-reviewed.
+
 ## vNEXT — Player housing, step 2: deeds, the survey and the first houses online (MP-08h-02)
 
 The first playable slice of player housing online (`docs/design/HOUSING.md`, server details `docs/server/HOUSING.md`). Offline play is unchanged.
