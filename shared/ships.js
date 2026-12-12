@@ -45,6 +45,9 @@
   S.kind = id => Object.prototype.hasOwnProperty.call(S.KINDS, id) ? S.KINDS[id] : null;
   S.deedId = id => 'shipdeed_' + id;
   S.kindOfDeed = itemId => { const m = /^shipdeed_([a-z]+)$/.exec(String(itemId || '')); return m && S.kind(m[1]) ? m[1] : null; };
+  /* a short public tag of a key id (32-bit FNV-1a, base 36): a page compares it with its own keys' tags to know it holds the key;
+     it cannot be turned back into the key id, and a key id is worth nothing without a key item anyway (online the server makes keys) */
+  S.keyTag = keyId => { let h = 0x811c9dc5; const t = String(keyId || ''); for (let i = 0; i < t.length; i++) { h ^= t.charCodeAt(i); h = Math.imul(h, 16777619) >>> 0; } return h.toString(36); };
   S.ITEMS = () => Object.keys(S.KINDS).map(k => ({ id: S.deedId(k), n: S.KINDS[k].n + ' deed', kg: 1, cat: 'deed', price: S.KINDS[k].price, shipKind: k }));
 
   /* ---- geometry ---- */

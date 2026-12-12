@@ -123,7 +123,7 @@ CR.TOWNS = [
   { id: 'quay', n: 'Saltmarsh Quay', shrine: 'quay', tutorial: true, d: 'A small harbour on the starter isle. Wren the sellsword, the Shore Beacon quest, gentle wildlife, a packet boat to Vespar.', services: ['bank', 'healer', 'trainer', 'shops', 'boat to Vespar'] },
   { id: 'vespar', n: 'Vespar', shrine: 'vespar', d: 'The river-trade town: tailor, tinker, provisioner, fish hall. Boats to Moonglen and the Quay.', services: ['bank', 'healer', 'shops', 'boats'] },
   { id: 'mynoc', n: 'Mynoc', shrine: 'mynoc', d: 'The mining town beside Mynoc Mine, with the forge and the mine stores.', services: ['bank', 'healer', 'forge', 'mine'] },
-  { id: 'skara', n: 'Skara Bryn', shrine: 'skara', d: 'Rangers, the bowyer and the fletcher, on the forest coast. Ferry across the strait.', services: ['bank', 'healer', 'bowyer', 'ferry'] },
+  { id: 'skara', n: 'Brackenwold', shrine: 'skara', d: 'Rangers, the bowyer and the fletcher, on the forest coast. Ferry across the strait.', services: ['bank', 'healer', 'bowyer', 'ferry'] },
   { id: 'moonglen', n: 'Moonglen', shrine: 'moonglen', d: 'The college town of mages: reagents, the library, the observatory. Boat to Vespar.', services: ['bank', 'healer', 'reagents', 'boat to Vespar'] }];
 CR.TOWN = byId(CR.TOWNS);
 /* townReady(id, world) → { ok, reason }. world: { shrines: [{id,x,y}], npcs: [{role,town}], stand(x,y) } from the game after genWorld */

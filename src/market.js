@@ -7,7 +7,7 @@
      · Prices move within bounds around the usual price (×0.85 to ×1.5): scarce goods cost more, a glut less. What a keeper pays
        you follows the same curve, and only out of the purse: sell a shop forty hides and it runs out of gold and wants no more.
      · Restocking takes time (a quarter of the target per game hour) and, for goods made from a raw material, the town's own
-       stores: the ore Mynoc's crews dig, haul and forge (its smith works from the forge's output), the logs of Skara Bryn and
+       stores: the ore Mynoc's crews dig, haul and forge (its smith works from the forge's output), the logs of Brackenwold and
        Mynoc's woodcutters, Vespar's fish. A town whose miners are dead or idle soon runs short of metal goods.
      · The travelling merchant's cargo restocks the shops of the town he reaches; cargo lost to raiders never arrives.
      · The NPC adventurers buy their supplies from these shelves at these prices and sell their loot into them.

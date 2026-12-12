@@ -40,12 +40,12 @@ with sync_playwright() as p:
     out.labels = ['West Bank', 'East Bank', 'Royal Castle', 'Royal Docks'].filter(l => S.ANN.labels.some(x => x.n === l));""")
   check(not r['bad'] and r['n'] == len(r['plan']) and r['homes'] >= 40, f"all {r['n']} establishments and {r['homes']} homes are built where the plan puts them, inside Abeerdoom, a clear tile apart", r['bad'])
   check(r['town'] and r['town']['n'] == 'Abeerdoom' and r['shrine'] and len(r['labels']) == 4, 'Abeerdoom has its town marker, shrine and the map labels West Bank, East Bank, Royal Castle and Royal Docks', r)
-  # 2. the world grew west without moving anything old: the towns, Skara Bryn, the Quay and the frontier keep their places
+  # 2. the world grew west without moving anything old: the towns, Brackenwold, the Quay and the frontier keep their places
   r = run(pg, """out.towns = Object.fromEntries(S.ANN.towns.map(t => [t.id, [t.x, t.y]])); out.skara = S.zoneAt(818, 864); out.quay = S.zoneAt(92, 300); out.land = 0; out.newland = 0;
     for (let y = 630; y < 1320; y += 4) for (let x = 30; x < 960; x += 4) { if (S.AB.mask[y * S.GW + x] && S.tAt(x, y) !== S.T.WA) out.newland++; }
     out.crown = S.zoneAt(150, 900); out.sea = S.zoneAt(300, 600); out.grave = S.zoneAt(320, 840); out.protGrave = S.protAt(320, 840); out.protSquare = S.protAt(414, 1048);""")
   check(r['towns']['mynoc'] == [1388, 398] and r['towns']['vespar'] == [1870, 786] and r['towns']['skara'] == [828, 860] and r['towns']['moonglen'] == [2348, 813], 'the old towns keep their exact positions', r['towns'])
-  check(r['skara'] == 'skara' and r['quay'] == 'quay' and r['crown'] == 'crownlands' and r['newland'] * 16 > 250000, f"Skara Bryn and the Quay are unchanged; the Crownlands add about {r['newland'] * 16} tiles of new land west of the old mainland", r)
+  check(r['skara'] == 'skara' and r['quay'] == 'quay' and r['crown'] == 'crownlands' and r['newland'] * 16 > 250000, f"Brackenwold and the Quay are unchanged; the Crownlands add about {r['newland'] * 16} tiles of new land west of the old mainland", r)
   check(r['grave'] == 'abgrave' and not r['protGrave'] and r['protSquare'], 'the cemetery is its own unguarded zone; Exchange Square is protected', r)
   # 3. every building interior, door and anchor can be reached on foot from the East Gate (and the West Gate, and the throne)
   r = run(pg, """const M = S.AB_PLAN, B = S.AB.b, A = S.AB.anchors, npc = { kind: 'npc' }, st = (x, y) => S.canStand(npc, x, y) && S.canStand(P, x, y);

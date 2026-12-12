@@ -24,6 +24,7 @@ import type { SummonData } from './summons';
 import type { WorldSystem } from './living';
 import type { Inn } from './logout';
 import type { WatchData } from './watch';
+import type { VoyageData } from './voyages';
 import DS = require('../../../shared/deepsea');   // UOR-6d deep-sea fishing (docs/design/WEATHER_AND_DEEP_SEA.md)
 
 export const GATHER = { reach: 2, fishReach: 8, slack: .35, again: .15, still: .5, surveyTime: 2 };
@@ -45,6 +46,7 @@ export interface ResourceData {
   wades: [number, number, number, number][];   // MP-05-09g: Wyrmhold's blood channels, [x0, y0, x1, y1]: they slow a wader (shared/movement.js)
   watch: WatchData | null;   // MP-04-03: the guards' posts and the guarded towns' jurisdictions (watch.ts)
   inns: Inn[];   // D-05: the inside of every inn's walls, where a character out of combat logs out at once (logout.ts)
+  voyages?: VoyageData | null;   // UOR-1e: the boat and ferry routes and the public moongates (voyages.ts)
 }
 export function loadResources(repoRoot: string, worldHash?: string): ResourceData {
   const dir = path.join(repoRoot, 'server', 'data');
@@ -54,7 +56,7 @@ export function loadResources(repoRoot: string, worldHash?: string): ResourceDat
   if (crypto.createHash('sha256').update(layer).digest('hex') !== m.sha256 || layer.length !== m.W * m.H) throw new Error('server/data/resources.bin.gz does not match resources.json — run python3 tools/export-world.py');
   return { world: m.world, W: m.W, H: m.H, layer, nodes: m.nodes, levels: m.levels || [], forage: m.forage || {}, water: m.water, fishing: m.fishing, stations: m.stations || [],
     chests: m.chests || [], devices: m.devices || { CH: -1, CF: -1, levers: [], walls: [] }, fixtures: m.fixtures || { list: [], levels: {}, goods: [], rare: [], thanks: [] }, pockets: m.pockets || [],
-    summons: m.summons || { risen: [], altar: null, pools: [] }, wades: m.wades || [], quests: m.quests || null, inns: m.inns || [], watch: m.watch || null };
+    summons: m.summons || { risen: [], altar: null, pools: [] }, wades: m.wades || [], quests: m.quests || null, inns: m.inns || [], watch: m.watch || null, voyages: m.voyages || null };
 }
 
 /* game.js hash(x, y): the forage stock of a tile */

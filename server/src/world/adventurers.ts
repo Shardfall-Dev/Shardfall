@@ -208,7 +208,7 @@ export interface AdvHost {
 const fin = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
 const first = (n: string) => n.split(',')[0];
 const near = (p: Spot, q: Spot) => Math.hypot(p[0] - q[0], p[1] - q[1]) < .01;
-const TOWN_N: Record<string, string> = { vespar: 'Vespar', mynoc: 'Mynoc', skara: 'Skara Bryn', moonglen: 'Moonglen' };   // ADV_TOWN_N
+const TOWN_N: Record<string, string> = { vespar: 'Vespar', mynoc: 'Mynoc', skara: 'Brackenwold', moonglen: 'Moonglen' };   // ADV_TOWN_N
 const plain = (it: any) => { const o: any = {}; for (const k of Object.keys(it)) if (k !== 'sid') o[k] = it[k]; return o; };   // an item off the ground, without its ground id
 
 export class Adventurers {

@@ -5,7 +5,7 @@ Owner request (2026-12-03): buildings should not all face one way; entrances on 
 ## How buildings work today (survey, 2026-12-03)
 
 - Every kit building comes from `kitBuilding(x, y, w, d, doorSide, mat, role, o)` in `src/game.js`: floor tiles `T.FL`, wall pieces on grid edges (`wall_<mat>_x` along X, `wall_<mat>_z` along Y, `_doorframe_` / `_window_` / `_b` variants), corners, one door leaf registered in `DOORS` (`regDoor`), and a roof group (`__roof` piece whose `grp.roof` list is drawn back to front).
-- Callers: town data (`MYNOC_PLAN` in `src/mynoc.js`, `AB_PLAN` in `src/abeerdoom.js`), `house()` in `src/anniabreen.js` (Vespar, Skara Bryn, Moonglen), `bld()` for Saltmarsh Quay in `src/game.js`, and the `?kit=proof` corner in `src/envkit.js`.
+- Callers: town data (`MYNOC_PLAN` in `src/mynoc.js`, `AB_PLAN` in `src/abeerdoom.js`), `house()` in `src/anniabreen.js` (Vespar, Brackenwold, Moonglen), `bld()` for Saltmarsh Quay in `src/game.js`, and the `?kit=proof` corner in `src/envkit.js`.
 - Collision: each wall piece adds its `ENV_COL` boxes (`addSprCol`); doors add a closed-leaf box in `DOORK`. The server gets the same colliders through `tools/export-world.py` (doors are open online).
 - Roof fade: inside a building the roof drops to 12% and near walls to 35% (`drawPiece`); PR #240 adds per-tile fading when the player stands behind a building. Both work on the roof tile positions, so they cover turned buildings too.
 - Art: the kit has `_x` and `_z` walls, door frames, windows, door leaves (`door_open_left/right_x/z`, `door_closed_x/z`) and steps (`foundation_step_x/z`) for every material, but roof slopes, verges and gables only exist with the ridge along X.

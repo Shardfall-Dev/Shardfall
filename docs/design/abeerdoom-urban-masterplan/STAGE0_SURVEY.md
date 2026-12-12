@@ -34,7 +34,7 @@ The package is right about the problem. Its coordinates mostly hold; these diffe
 | Store north of the square "Jeweller" | It is **The Silver Stag** (jeweller), door S at x 426; Brightwater Provisions door at x 439. |
 | West edge of the square usable from x 384 | Shore/moat tiles at x ≤ 385 make `tdFree` reject anything with a radius there; usable from x ≈ 386.5. |
 | King's Rest door x 397, Exchange Hall door x 428 (both N, y 1066) | Confirmed. Their `tdDoorNear` aprons reach into the square only to y ≈ 1062. |
-| Townsfolk to animate | **There are none.** Abeerdoom has 62 NPCs: 17 guards and 45 keepers or officials, all at fixed posts. `LIFE_TOWNS` in `src/townlife.js` covers only Vespar, Mynoc, Skara and Moonglen, and `server/data/population.json` has only the cemetery undead for Abeerdoom. Stage 5 starts from zero citizens, not from a schedule to tune. |
+| Townsfolk to animate | **There are none.** Abeerdoom has 62 NPCs: 17 guards and 45 keepers or officials, all at fixed posts. `LIFE_TOWNS` in `src/townlife.js` covers only Vespar, Mynoc, Brackenwold and Moonglen, and `server/data/population.json` has only the cemetery undead for Abeerdoom. Stage 5 starts from zero citizens, not from a schedule to tune. |
 
 ## 2. Why the square looks random: three systems stack
 

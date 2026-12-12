@@ -7,7 +7,7 @@
 
    The Crownlands: the world grows west. Abeerdoom stands on new land raised from the open sea west of the old mainland
    and south of the Saltmarsh isle (the world grid itself is unchanged, so no saved position moves). The Crownlands join
-   the mainland north of Skara Sound; the East Road meets the forest road at the Skara Bryn landing.
+   the mainland north of Bracken Sound; the East Road meets the forest road at the Brackenwold landing.
 
    Everything here is in GLOBAL world coordinates (no Anniabreen stretch): AB_PLAN is the one source of truth for the
    buildings, doors, bridges, water, landmarks and anchors; genAbeerdoom builds it, the people and tests read it.
@@ -18,7 +18,7 @@ const AB_PLAN = {
   box: [254, 786, 640, 1150],                 // the city (zone 'abeerdoom'); the cemetery inside it is its own unguarded zone
   prot: [[254, 916, 640, 1124], [356, 786, 640, 916]],
   grave: [292, 808, 356, 872],                // Abeerdoom Cemetery (zone 'abgrave', not protected)
-  skaraBox: [750, 805, 962, 925],             // Skara Bryn's rigid block and landing: never filled
+  skaraBox: [750, 805, 962, 925],             // Brackenwold's rigid block and landing: never filled
   /* the new land, clockwise from the north-west (global); the coast is roughened by noise away from the city and the neck */
   land: [[90, 700], [180, 662], [300, 646], [420, 654], [540, 644], [660, 656], [780, 650], [880, 656], [935, 672], [935, 792], [860, 798], [770, 800], [722, 822],
     [704, 880], [708, 960], [696, 1040], [664, 1084], [612, 1112], [560, 1132], [500, 1138], [440, 1138], [380, 1136], [320, 1138], [276, 1160], [236, 1212],
@@ -207,7 +207,7 @@ function abZone(x, y) {
   const m = AB.mask; if (m && x >= 0 && y >= 0 && x < W && y < H && m[y * W + x]) return tAt(x, y) === T.WA ? 'sea' : 'crownlands';
   return null;
 }
-/* the new land, its coast and wilderness: only open sea is filled; Skara Bryn, the Saltmarsh isle and the old mainland stay as they were */
+/* the new land, its coast and wilderness: only open sea is filled; Brackenwold, the Saltmarsh isle and the old mainland stay as they were */
 function abLand(r) {
   const L = AB_PLAN.land, x0 = 30, y0 = 630, x1 = 962, y1 = 1320, w = x1 - x0, h = y1 - y0, nA = annNoise(r, 34, w, h), nB = annNoise(r, 34, w, h), nF = annNoise(r, 16, w, h), nF2 = annNoise(r, 6, w, h);
   const mask = AB.mask = new Uint8Array(W * H), calm = (x, y) => abIn([AB_PLAN.box[0] - 30, AB_PLAN.box[1] - 40, AB_PLAN.box[2] + 30, AB_PLAN.box[3] + 10], x, y) || (x > 840 && y < 800);
@@ -217,7 +217,7 @@ function abLand(r) {
     if (!annInPoly(x + ja * 40 * k, y + jb * 40 * k, L)) continue;
     mask[y * W + x] = 1; tSet(x, y, T.G);
   }
-  // join the old mainland's beach where the Crownlands meet it (north of Skara Sound)
+  // join the old mainland's beach where the Crownlands meet it (north of Bracken Sound)
   for (let y = 650; y <= 800; y++) for (let x = 860; x <= 962; x++) if (tAt(x, y) === T.SA && !abIn(AB_PLAN.skaraBox, x, y)) { let sea = false; for (const [dx, dy] of [[2, 0], [-2, 0], [0, 2], [0, -2]]) if (tAt(x + dx, y + dy) === T.WA) sea = true; if (!sea) tSet(x, y, T.G); }
   // beaches, then woods (the Kingswood in the north-west), meadows and scattered rock
   for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) { if (!mask[y * W + x] || tAt(x, y) !== T.G) continue; for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1], [2, 0], [-2, 0], [0, 2], [0, -2]]) if (tAt(x + dx, y + dy) === T.WA) { tSet(x, y, T.SA); break; } }
@@ -336,14 +336,14 @@ function genAbeerdoom(carve, disc) {
   for (const b of M.buildings) if (b.svc) { const dx = b.x + (b.w >> 1); lm('shopsign', dx + 1.15, b.door === 'S' ? b.y + b.d + .14 : b.y - .1, { d: dx + 1 + b.y + b.d + 1.1, extra: { icon: AB_ICON[b.svc] || b.svc, h: 1.7 } }); }
   // signs along the routes
   const sign = (x, y, lines) => { lm('sign', x, y, { col: .12 }); ANN.signs.push({ x, y, lines }); };
-  sign(636.5, 984.5, ['Abeerdoom · East Gate', '← East Bank · Exchange Bridge · West Bank', '→ the East Road to Skara Bryn and the mainland']);
+  sign(636.5, 984.5, ['Abeerdoom · East Gate', '← East Bank · Exchange Bridge · West Bank', '→ the East Road to Brackenwold and the mainland']);
   sign(445.5, 1042.5, ['Exchange Square', '→ Exchange Bridge · East Bank', '↑ King’s Way · Guild Street', '↖ Crown Green · the Royal Castle', '↓ the Royal Docks']);
   sign(497.5, 1043.5, ['East Row', '→ East Bank', '← Exchange Bridge · West Bank']);
   sign(419.5, 993.5, ['Crown Road', '← Crown Green · the Royal Castle', '→ Crown Bridge · Hall of Lanterns']);
   sign(306.5, 1107.5, ['West Gate · the King’s Mews', '← the West Road to Westwatch', '↙ the Sunken Bell (a short walk)', '→ the Royal Docks · Exchange Square']);
   sign(361.5, 872.5, ['North Road', '↖ Abeerdoom Cemetery (unguarded)', '→ North Bridge · Lute Quarter']);
-  sign(700.5, 826.5, ['↙ Abeerdoom, the royal capital', '→ Skara Bryn landing · the forest road']);
-  sign(946.5, 872.5, ['↖ Abeerdoom, the royal capital', '↓ Skara Bryn ferry']);
+  sign(700.5, 826.5, ['↙ Abeerdoom, the royal capital', '→ Brackenwold landing · the forest road']);
+  sign(946.5, 872.5, ['↖ Abeerdoom, the royal capital', '↓ Brackenwold ferry']);
   // 10. hearth and window light where people gather at night
   for (const [x, y, rr] of [[313.5, 950, 6], [426, 877, 5], [454, 979, 6], [397, 1069, 5], [429, 1100, 6], [563, 875, 5], [400, 1026, 4], [562, 1038, 4], [567, 975, 6], [402, 901, 5]]) LIGHTS.push({ x, y, r: rr });
   // 11. zones, the town marker, labels, the moongate, the boat
@@ -351,7 +351,11 @@ function genAbeerdoom(carve, disc) {
   for (const [n, x, y, minor] of M.labels) ANN.labels.push({ n, x, y, minor: !!minor });
   { const g = { id: 'abeerdoom', n: 'Abeerdoom', x: M.gate[0] + .5, y: M.gate[1] + .5 }; disc(g.x, g.y, 3.5, (x, y) => { S(x, y, T.RD); mark(x, y); }); ANN.gates.push(g); lm('gate', g.x, g.y);
     for (const [x, y] of [[648.5, 1004.5], [660.5, 1004.5], [654.5, 1015.2]]) lm('stone', x, y, { col: .3 }); }
-  ANN.routes.push({ id: 'royal', kind: 'boat', a: { x: 393.5, y: 1137.5, n: 'the Royal Docks' }, b: { x: 1029.5 + AO, y: 594.6, n: 'Vespar' } });
+  /* the royal packet's Vespar end: the north end of Vespar's pier, moved by the same rigid shift the stretch gave Vespar (read off the
+     'moon' route, whose Vespar end is on that pier in local (1029.5 + AO, 596.5)); this route is pushed after the stretch, so it must not
+     use the local frame (it once landed 325 tiles west of the piers) */
+  { const vm = ANN.routes.find(r => r.id === 'moon'), dx = vm.a.x - (1029.5 + AO), dy = vm.a.y - 596.5;
+    ANN.routes.push({ id: 'royal', kind: 'boat', a: { x: 393.5, y: 1137.5, n: 'the Royal Docks' }, b: { x: 1029.5 + AO + dx, y: 590.6 + dy, n: 'Vespar' } }); }
   for (const [x0, y0, x1, y1] of M.prot) for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) if (!abIn(M.grave, x, y) && x < W && y < H) PROT[y * W + x] = 1;
   // 12. people (bound to their buildings by role), the royal court and the guard
   abPeople();
@@ -508,7 +512,7 @@ function abAudience(n) {
   const st = P.cx.abAud || (P.cx.abAud = { n: 0 }); st.n++;
   const kills = (P.kills || 0), towns = ['mynoc', 'vespar', 'skara', 'moonglen'].filter(t => (P.cx.seen || {})[t]).length;
   const lines = st.n === 1 ? ['Welcome to Abeerdoom, traveller. We are Lord Scottish, and this city is the heart of Anniabreen.', 'Our banks on both sides of the river keep faith with every honest purse. Our docks reach Vespar. Our gates open east and west.', 'Walk our streets in peace. The guard keeps it. Beyond the walls, the realm is wild, and it is yours to make.']
-    : st.n === 2 ? ['The crown remembers those who return. Tell us, where have your travels taken you?', towns ? 'You have seen ' + towns + ' of our towns. Mynoc’s forges, Vespar’s quays… the realm is wider than our walls.' : 'Mynoc for ore, Vespar for trade, Moonglen for learning, Skara Bryn for the bow. See them, and come tell us.']
+    : st.n === 2 ? ['The crown remembers those who return. Tell us, where have your travels taken you?', towns ? 'You have seen ' + towns + ' of our towns. Mynoc’s forges, Vespar’s quays… the realm is wider than our walls.' : 'Mynoc for ore, Vespar for trade, Moonglen for learning, Brackenwold for the bow. See them, and come tell us.']
     : [pick(['The cemetery north of the city troubles us. The dead do not rest there. Put them down, and the city sleeps easier.', 'Our smiths on Guild Street work Mynoc iron. Bring them ore, and they will make you a blade fit for the guard.',
       'A crown is a promise kept every day. We keep ours. Keep yours.', kills > 50 ? 'They speak of your deeds in the Drawbridge tavern. The crown is pleased.' : 'Every great name in Anniabreen began as a stranger at our gate.'])];
   lines.forEach((t, i) => at(i * 3.2, () => say(n, t)));
@@ -523,6 +527,12 @@ function abTalk(n) {
   const s = AB_SAY[n.role]; if (s) { say(n, pick(typeof s === 'function' ? s() : s)); return true; }
   if (n.role === 'guard') { if (P.ghost) return resurrect(), true; say(n, pick(['Keep the peace in the king’s city.', 'The castle gate is open by day. Mind your manners in the hall.', 'Beyond the gates the road is wild. The dead walk in the cemetery past the north road.', 'Looking for a first dungeon? The Sunken Bell lies just past the West Gate, down by the shore.'])); return true; }
   return false;
+}
+/* the royal packet's mate at Vespar, on the pier at the packet's Vespar end, sails it back to the Royal Docks (abVesparTalk below).
+   populate() adds him after everyone else, so no older actor's id moves */
+function abVesparMate(npc) {
+  const rt = ANN.routes.find(r => r.id === 'royal'); if (!rt) return;
+  const e = npc('royalboat', 'Mate Corwin Tidewell, royal packet', rt.b.x + 1, rt.b.y); e.town = 'vespar';
 }
 /* the Vespar captain of the royal packet answers on the far end too */
 function abVesparTalk(n) {

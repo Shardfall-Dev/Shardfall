@@ -1,6 +1,6 @@
 {
  "format": 1,
- "build": "0.263",
+ "build": "0.265",
  "world": "510e908f",
  "posts": [
   {
@@ -85,10 +85,10 @@
    "town": "mynoc"
   },
   {
-   "key": "banker|Ivo, Skara banker",
+   "key": "banker|Ivo, Brackenwold banker",
    "role": "banker",
    "kind": "bank",
-   "name": "Ivo, Skara banker",
+   "name": "Ivo, Brackenwold banker",
    "x": 827.5,
    "y": 850.4,
    "town": "skara"
@@ -139,6 +139,26 @@
    "town": "abeerdoom"
   },
   {
+   "key": "boat|Captain Hollis, Vespar boat",
+   "role": "boat",
+   "kind": "boat",
+   "name": "Captain Hollis, Vespar boat",
+   "x": 2347.4,
+   "y": 992.2,
+   "town": "moonglen",
+   "route": "moon"
+  },
+  {
+   "key": "boat|Captain Rhea, Moonglen boat",
+   "role": "boat",
+   "kind": "boat",
+   "name": "Captain Rhea, Moonglen boat",
+   "x": 1995.5,
+   "y": 792.5,
+   "town": "vespar",
+   "route": "moon"
+  },
+  {
    "key": "butcher|Hesk, butcher",
    "role": "butcher",
    "kind": "shop",
@@ -164,6 +184,26 @@
    "x": 424.5,
    "y": 929.6,
    "town": "abeerdoom"
+  },
+  {
+   "key": "ferry|Tam, ferryman",
+   "role": "ferry",
+   "kind": "boat",
+   "name": "Tam, ferryman",
+   "x": 875.5,
+   "y": 864.5,
+   "town": "skara",
+   "route": "ferry"
+  },
+  {
+   "key": "ferry|Wenna, ferrywoman",
+   "role": "ferry",
+   "kind": "boat",
+   "name": "Wenna, ferrywoman",
+   "x": 882.5,
+   "y": 864.5,
+   "town": "skaraland",
+   "route": "ferry"
   },
   {
    "key": "fishmonger|Dunstan Reel, fishmonger",
@@ -445,6 +485,26 @@
    "town": null
   },
   {
+   "key": "packet|Captain Bram, Vespar packet",
+   "role": "packet",
+   "kind": "boat",
+   "name": "Captain Bram, Vespar packet",
+   "x": 49.5,
+   "y": 288.6,
+   "town": null,
+   "route": "packet"
+  },
+  {
+   "key": "packet|Captain Ysolde, Quay packet",
+   "role": "packet",
+   "kind": "boat",
+   "name": "Captain Ysolde, Quay packet",
+   "x": 1995.5,
+   "y": 796.6,
+   "town": "vespar",
+   "route": "packet"
+  },
+  {
    "key": "provisioner|Adda, supplies",
    "role": "provisioner",
    "kind": "shop",
@@ -535,6 +595,26 @@
    "town": "abeerdoom"
   },
   {
+   "key": "royalboat|Captain Orla Wavecrest, royal packet",
+   "role": "royalboat",
+   "kind": "boat",
+   "name": "Captain Orla Wavecrest, royal packet",
+   "x": 393.5,
+   "y": 1123.2,
+   "town": "abeerdoom",
+   "route": "royal"
+  },
+  {
+   "key": "royalboat|Mate Corwin Tidewell, royal packet",
+   "role": "royalboat",
+   "kind": "boat",
+   "name": "Mate Corwin Tidewell, royal packet",
+   "x": 1995.5,
+   "y": 788.6,
+   "town": "vespar",
+   "route": "royal"
+  },
+  {
    "key": "scholar|Archivist Benedek Rhee",
    "role": "scholar",
    "kind": "trainer",
@@ -607,6 +687,15 @@
    "town": "abeerdoom"
   },
   {
+   "key": "stable|Bree Holloway, stablemistress",
+   "role": "stable",
+   "kind": "trainer",
+   "name": "Bree Holloway, stablemistress",
+   "x": 1893.5,
+   "y": 736.5,
+   "town": "vespar"
+  },
+  {
    "key": "stable|Dorn, stablehand",
    "role": "stable",
    "kind": "trainer",
@@ -632,6 +721,15 @@
    "x": 1444.25,
    "y": 402.61,
    "town": "mynoc"
+  },
+  {
+   "key": "stable|Wystan Selwyn, stablemaster",
+   "role": "stable",
+   "kind": "trainer",
+   "name": "Wystan Selwyn, stablemaster",
+   "x": 2367.5,
+   "y": 910.5,
+   "town": "moonglen"
   },
   {
    "key": "tailor|Corisande Gale, tailor",

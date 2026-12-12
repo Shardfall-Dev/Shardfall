@@ -55,7 +55,7 @@ classic-humans-v2 and layered-armor-v1 packs). It is behind a flag; the painted 
 |---|---|---|---|---|
 | Mynoc | #BD913D ochre / #514033 / #858B8E | crossed hammers | chainmail tunic and leggings, open helm, ochre tabard | mace + metal shield |
 | Vespar | #284663 navy / #D6D1BD / #858F99 | river and bridge | chain tunic, plate arms and gauntlets, chain leggings, bascinet, navy tabard | sword + heater shield, or spear |
-| Skara Bryn | #3E573A forest / #786746 / #49382A | oak leaf and arrow | studded leather, leather cap, short green cloak | shortbow, or sword |
+| Brackenwold | #3E573A forest / #786746 / #49382A | oak leaf and arrow | studded leather, leather cap, short green cloak | shortbow, or sword |
 | Moonglen | #514269 violet / #C8C5D0 / #777E8C | crescent | chainmail, coif, violet tabard | glaive (two-handed, no shield) |
 | Saltmarsh Quay | #783D37 faded red / #655443 / #85827A | anchor | ringmail tunic and sleeves, leather leggings, bascinet, red tabard | spear, or sword + wooden shield |
 
@@ -88,7 +88,7 @@ Browser suites re-run on v0.31 in this environment (classic default): world-smok
 
 ## Known limits (honest list)
 
-- Skara Bryn guards read mostly as natural leather: their spec kit is studded leather with a short green cloak, and from the front the
+- Brackenwold guards read mostly as natural leather: their spec kit is studded leather with a short green cloak, and from the front the
   cloak hangs behind the body, so their regional green shows mainly from the back and on the recruit's cap.
 
 - **All of it is procedural prototype art.** Nothing here is the painted UO-style production atlas. The heraldic devices are a few

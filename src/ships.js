@@ -3,8 +3,9 @@
    Shipwrights in Abeerdoom, placing a ship from its deed on open water beside a pier or the shore, the tillerman who obeys the
    key holder's orders said aloud (or tapped on the helm bar), the two planks (board, leave, lock with the key), the hold, the
    ship carrying everyone aboard, wear and sinking, dry-docking back into a deed, and the ships in the save (P.cx.ships).
-   Design: docs/design/SHIPS.md. Online play (server authority, other players boarding, PvP at sea) is step 2: until then the
-   shipwright does not sell deeds online and nothing here runs while ONW is set.
+   Design: docs/design/SHIPS.md. Online (step 2, docs/server/SHIPS.md) the server owns every ship: the same panels, helm bar and
+   drawing run on the server's ships (SHIPV.list mirrors the ships in view, each a remains with `ship`), and every button becomes
+   a ship, item or counter command (the "online" section at the end of this file).
    Hooks in other files (each one line): game.js canStand (shipStand), render (shipsDraw), worldTick (shipsTick), interact
    (shipInteract), tapWorld (shipTap), chatSay (shipHeard), item actions (shipItemActions), saveData (shipsSave, shipsScan),
    boot (shipsLoad); abeerdoom.js abTalk (shipwrightTalk). */
@@ -20,9 +21,12 @@ function shipSea() {
 }
 const shipById = id => SHIPV.list.find(s => s.id === id) || null;
 const shipOf = e => e && e.ship ? shipById(e.ship) : null;
-const shipKey = (s, who) => !!(s && s.keyId && SF_LOCKS.keyIn(((who || P).pack || { items: [] }).items, { keyId: s.keyId }));
+const shipKey = (s, who) => { const items = ((who || P).pack || { items: [] }).items; if (!s) return false;
+  if (s.online) return !!s.keyTag && items.some(i => i && i.id === SF_LOCKS.KEY && i.keyId && SHX.keyTag(i.keyId) === s.keyTag);   // online the server shows only a tag of her key id
+  return !!(s.keyId && SF_LOCKS.keyIn(items, { keyId: s.keyId })); };
 const shipLand = (x, y) => canStand({ kind: 'pc' }, x, y);   // standable ground for someone not aboard
 const shipRect = s => SHX.rect(s.kind, s.x, s.y, s.f);
+const shipCond = s => s.online ? String(s.cond || '') : SHX.condition(s, GT);   // online the server says how worn she is
 const shipNearPlank = (s, x, y) => { let best = null; for (let i = 0; i < 2; i++) { const p = SHX.plankAt(s, i), d = Math.hypot(p[0] - x, p[1] - y); if (!best || d < best.d) best = { i, x: p[0], y: p[1], d }; } return best; };
 
 /* canStand (game.js): null when no ship is involved; a deck is ground only for those aboard, a hull is solid to everyone else,
@@ -35,10 +39,11 @@ function shipStand(e, x, y) {
 
 /* ---- the shipwright ---- */
 function shipwrightTalk(n) {
-  if (ONW) { say(n, 'Ships for the realm are on the slip, friend. Soon.'); return true; }
+  if (ONW) { say(n, 'Step up to my counter, friend: deeds for sloops and caravels.'); return true; }   // online the counter is the server's (owOpenCounter)
   P.talkTo = n; uiOpen('shipwright'); return true;
 }
 function shipwrightPanel() {
+  if (ONW) return shipOnWrightPanel();
   const n = P.talkTo; if (!npcAvail(n) || dist(n, P) > 4) return null;
   const gold = SF.count(P.pack, 'gold'), bank = SF.count(P.bank, 'gold');
   let h = `<p class="note">“A hull of Kingswood oak, pitched in Vespar. Place her from the deed on open water beside a pier or the shore. You get two keys: one in your pack, one at the bank. Use her or lose her: a ship left idle ${SHX.DECAY_DAYS} days sinks.”</p><div class="note">${gold} gold in your pack · ${bank} in the bank</div>`;
@@ -53,29 +58,32 @@ function shipPay(price) {
   const a = Math.min(inPack, price); SF.removeQty(P.pack, 'gold', a); if (price - a) SF.removeQty(P.bank, 'gold', price - a); return true;
 }
 function shipBuy(id) {
-  const n = P.talkTo, k = SHX.kind(id); if (!k || !npcAvail(n) || dist(n, P) > 4 || n.role !== 'shipwright' || ONW) return;
+  if (ONW) { if (SHX.kind(id)) owCounterAct('buy', { id: SHX.deedId(id) }); return; }
+  const n = P.talkTo, k = SHX.kind(id); if (!k || !npcAvail(n) || dist(n, P) > 4 || n.role !== 'shipwright') return;
   if (!shipPay(k.price)) return log(`A ${k.n.toLowerCase()} deed costs ${k.price} gold (pack and bank together).`, '#ffb070');
   const deed = SF.newItem(SHX.deedId(id), 1); SF.addItem(P.pack, deed);   // one stone: always taken (the coins it cost weighed more)
   say(n, 'May she sail true. Mind the shoals.'); log(`You buy a ${k.n.toLowerCase()} deed for ${k.price} gold.`, '#ffe08a'); snd('loot.coin'); save(); renderPanel();
 }
 function shipSell(u) {
+  if (ONW) return owCounterAct('sell', { u });
   const n = P.talkTo, it = findU(P.pack, u), kid = it && SHX.kindOfDeed(it.id); if (!kid || !npcAvail(n) || dist(n, P) > 4 || n.role !== 'shipwright') return;
   const g = Math.floor(SHX.kind(kid).price * SHX.BUY_BACK); P.pack.items.splice(P.pack.items.indexOf(it), 1); P.pack.ver++; SF.addItem(P.pack, SF.newItem('gold', g));
   log(`Bram buys the deed back for ${g} gold.`, '#ffe08a'); snd('loot.coin'); save(); renderPanel();
 }
 
 /* ---- placing a ship from its deed ---- */
-function shipItemActions(it) { return SHX.kindOfDeed(it.id) && !ONW ? btn('ship', 'Place', { c: 'place', u: it.uid }) : ''; }
+function shipItemActions(it) { return SHX.kindOfDeed(it.id) ? btn('ship', 'Place', { c: 'place', u: it.uid }) : ''; }
 function shipAim(u) {
-  const it = findU(P.pack, u); if (!it || !SHX.kindOfDeed(it.id) || ONW) return;
+  const it = findU(P.pack, u); if (!it || !SHX.kindOfDeed(it.id)) return;
   if (P.dead || P.ghost) return log('The dead cannot launch a ship.', '#ffb070');
   if (P.ship) return log('Go ashore to launch a ship.', '#ffb070');
-  if (SHIPV.list.filter(s => s.owner === P.charId).length >= SHX.MAX_SHIPS) return log('You already own a ship. Dry-dock her before you launch another.', '#ffb070');
+  if (!ONW && SHIPV.list.filter(s => s.owner === P.charId).length >= SHX.MAX_SHIPS) return log('You already own a ship. Dry-dock her before you launch another.', '#ffb070');
   closePanel(); if (typeof closeCharacter === 'function') try { closeCharacter(); } catch (e) { }
   AIM = { kind: 'ship', r: 1.6, range: SHX.PLACE_REACH, ok: true, pt: null, fn: pt => { AIM = null; shipPlace(u, pt); } };
   log('Tap open water beside the pier or shore where she should lie (Escape cancels).', '#9fd0ff');
 }
 function shipPlace(u, pt) {
+  if (ONW) return shipOnPlace(u, pt);
   const it = findU(P.pack, u), kid = it && SHX.kindOfDeed(it.id); if (!kid || ONW || P.ship || P.dead || P.ghost) return;
   if (SHIPV.list.filter(s => s.owner === P.charId).length >= SHX.MAX_SHIPS) return log('You already own a ship.', '#ffb070');
   const r = SHX.place(shipSea(), kid, pt.x, pt.y, P, shipLand, SHIPV.list); if (!r.ok) return log(r.reason, '#ffb070');
@@ -100,6 +108,7 @@ function shipOpenPlank(s, i) {
   if (s.locked) s.locked = false; s.planks[i] = true; sndAt('door.open', { x: s.x, y: s.y }); return '';
 }
 function shipBoard(s) {
+  if (ONW) return shipOnSend('board', s);
   if (!s || P.ship || P.dead) return; const p = shipNearPlank(s, P.x, P.y); if (p.d > SHX.BOARD_REACH) return log('Walk up to her plank.', '#ffb070');
   const why = shipOpenPlank(s, p.i); if (why) return log(why, '#ffb070');
   const followers = typeof stairFollowers === 'function' && !P.ghost ? stairFollowers() : [], taken = [];
@@ -111,6 +120,7 @@ function shipBoard(s) {
 }
 function shipPut(e, s, at) { e.x = at[0]; e.y = at[1]; if (e._px !== undefined) { e._px = e.x; e._py = e.y; } if (s) e.ship = s.id; else delete e.ship; if (e.nav) e.nav = null; }
 function shipLeave(s) {
+  if (ONW) return shipOnSend('leave', s || shipOf(P));
   s = s || shipOf(P); if (!s || P.ship !== s.id) return; const p = shipNearPlank(s, P.x, P.y); if (p.d > SHX.BOARD_REACH) return log('Walk to a plank to go ashore.', '#ffb070');
   const why = shipOpenPlank(s, p.i); if (why) return log(why, '#ffb070');
   const land = SHX.landNear(p.x, p.y, SHX.LAND_REACH, shipLand); if (!land) return log('There is no land near enough to step onto.', '#ffb070');
@@ -120,11 +130,13 @@ function shipLeave(s) {
   log('You step ashore.', '#9fd0ff'); save();
 }
 function shipLockToggle(s) {
+  if (ONW) return shipOnSend('lock', s);
   if (!s || !shipKey(s)) return log('You need her key.', '#ffb070'); const near = P.ship === s.id || shipNearPlank(s, P.x, P.y).d <= SHX.BOARD_REACH; if (!near) return;
   if (s.locked) { s.locked = false; log('You unlock her planks.', '#9fd0ff'); } else { s.locked = true; s.planks = [false, false]; log('You close and lock her planks.', '#9fd0ff'); }
   s.used = GT; sndAt('lock.pick', { x: s.x, y: s.y }); save();
 }
 function shipPlankToggle(s) {
+  if (ONW) return shipOnSend('plank', s);
   if (!s) return; const p = shipNearPlank(s, P.x, P.y); if (p.d > SHX.BOARD_REACH) return log('Walk up to a plank.', '#ffb070');
   if (s.planks[p.i]) { s.planks[p.i] = false; sndAt('door.close', { x: p.x, y: p.y }); } else { const why = shipOpenPlank(s, p.i); if (why) return log(why, '#ffb070'); } save();
 }
@@ -133,6 +145,7 @@ function shipPlankToggle(s) {
 function tillerSay(s, t) { if (!t) return; s.say = { t, until: GT + 3.5 }; log(`Tillerman: ${t}`, '#c8e0ff'); }
 /* an order said aloud by you (chatSay, offline) or tapped on the helm bar: the tillerman of the ship you stand on obeys its key holder */
 function shipHeard(t) {
+  if (ONW) return false;   // online the server hears it (gateway say: the tillerman of the ship you stand on)
   const o = SHX.parse(t); if (!o) return false; const s = shipOf(P); if (!s || P.dead) return false;
   if (!shipKey(s)) { tillerSay(s, SHX.LINES.notCaptain); return true; }
   s.used = GT; const r = SHX.order(s, o, shipSea(), SHIPV.list);
@@ -141,7 +154,7 @@ function shipHeard(t) {
 }
 const SHIP_SAY = { fwd: 'Forward', back: 'Back', left: 'Left', right: 'Right', fl: 'Forward left', fr: 'Forward right', tl: 'Turn left', tr: 'Turn right', about: 'Come about', stop: 'Stop', one: 'Forward one' };
 function shipCmd(d) {
-  if (ONW) return; const c = d.c;
+  const c = d.c;
   if (c === 'place') return shipAim(+d.u);
   const s = c === 'board' ? shipNear(SHX.BOARD_REACH) : shipOf(P) || shipNear(SHX.BOARD_REACH); if (!s) return log('There is no ship within reach.', '#ffb070');
   if (c === 'board') return shipBoard(s);
@@ -151,11 +164,13 @@ function shipCmd(d) {
   if (c === 'hold') return shipHoldOpen(s);
   if (c === 'dock') return shipDryDock(s);
   const words = c === 'anchor' ? (s.anchor ? 'Raise anchor' : 'Drop anchor') : SHIP_SAY[c]; if (!words) return;
+  if (ONW) return shipOnOrder(s, words);
   say(P, words, 2, true); shipHeard(words);
 }
 
 /* ---- the hold: opened on deck by the hatch; anyone aboard may take from it (full loot) ---- */
 function shipHoldOpen(s) {
+  if (ONW) { if (!s || P.ship !== s.id || P.ghost) return log('The hold is opened from her deck.', '#ffb070'); SHIPV.opening = s.nid; owSend('item', { op: 'open', from: s.nid }); return; }
   if (!s || P.ship !== s.id || P.ghost) return log('The hold is opened from her deck.', '#ffb070');
   const h = SHX.holdAt(s); if (Math.hypot(h[0] - P.x, h[1] - P.y) > SHX.HOLD_REACH) return log('Walk to the hatch, forward of the mast.', '#ffb070');
   SHIPV.open = s.id; if (shipKey(s)) s.used = GT; uiOpen('shiphold'); sndAt('loot.rummage', { x: h[0], y: h[1] });
@@ -163,18 +178,23 @@ function shipHoldOpen(s) {
 function shipHoldOk() { const s = shipById(SHIPV.open); if (!s || P.ship !== s.id || P.ghost) return null; const h = SHX.holdAt(s); return Math.hypot(h[0] - P.x, h[1] - P.y) <= SHX.HOLD_REACH + .8 ? s : null; }
 function shipHoldPanel() {
   const s = shipHoldOk(); if (!s) return null; const k = SHX.kind(s.kind), c = s.hold;
+  if (ONW && !s.holdSeen) return [esc(s.name) + ' · hold', '<p class="note">Opening the hold…</p>'];
   let h = `<div class="note">${c.items.length} of ${k.hold.slots} stacks · ${Math.round(SF.containerKg(c))} of ${k.hold.kg} stones · carrying ${typeof carriedText === 'function' ? carriedText() : ''}</div>`;
   h += c.items.length ? c.items.map(it => `<div class="row"><span class="nm">${esc(SF.itemName(it))}${it.qty > 1 ? ' ×' + it.qty : ''}</span>${btn('shiptake', 'Take', { u: it.uid })}</div>`).join('') : '<p class="note">The hold is empty.</p>';
   const mine = P.pack.items.filter(it => it.id !== 'gold' || it.qty > 0);
   h += '<p class="note">Stow from your pack:</p>' + mine.map(it => `<div class="row"><span class="nm">${esc(SF.itemName(it))}${it.qty > 1 ? ' ×' + it.qty : ''}</span>${btn('shipstow', 'Stow', { u: it.uid })}</div>`).join('');
   return [esc(s.name) + ' · hold', h];
 }
-function shipTake(u) { const s = shipHoldOk(); if (!s) return renderPanel(); const r = SF.EQ.pickupItem(P, s.hold, { uid: +u }); if (!r.ok) log(r.reason, '#ffb070'); renderPanel(); save(); }
+function shipTake(u) { const s = shipHoldOk(); if (!s) return renderPanel();
+  if (ONW) { const it = s.hold.items.find(i => i.uid === +u); if (it && it.sid) owSend('item', { op: 'take', from: s.nid, item: it.sid }); return; }
+  const r = SF.EQ.pickupItem(P, s.hold, { uid: +u }); if (!r.ok) log(r.reason, '#ffb070'); renderPanel(); save(); }
 function shipStow(u) { const s = shipHoldOk(); if (!s) return renderPanel(); const it = findU(P.pack, u); if (!it) return; if (Object.values(P.equip || {}).includes(it)) return;
+  if (ONW) { if (it.sid) owSend('item', { op: 'stow', item: it.sid, from: s.nid }); try { sndAt('loot.rummage', P); } catch (e) { } return; }
   const r = SF.transfer(P.pack, s.hold, +u, undefined, { cap: SHX.kind(s.kind).hold }); if (!r.ok) log(r.reason === 'too heavy to carry' ? 'The hold cannot take that much weight.' : r.reason, '#ffb070'); renderPanel(); save(); }
 
 /* ---- dry dock: the key holder turns an empty, anchored ship back into its deed from beside a pier or the shore ---- */
 function shipDryDock(s) {
+  if (ONW) return shipOnSend('dock', s);
   if (!s || !shipKey(s)) return log('You need her key.', '#ffb070');
   if (s.hold.items.length) return log('Empty the hold first.', '#ffb070');
   if (ents.some(e => !e.gone && e.ship === s.id && e !== P && e.kind !== 'pet')) return log('Everyone must be ashore first.', '#ffb070');
@@ -189,7 +209,7 @@ function shipDryDock(s) {
 
 /* ---- interact / tap ---- */
 function shipInteract() {
-  if (ONW || !SHIPV.list.length) return false;
+  if (!SHIPV.list.length) return false;
   const s = shipOf(P);
   if (s) { const h = SHX.holdAt(s); if (!P.ghost && Math.hypot(h[0] - P.x, h[1] - P.y) <= SHX.HOLD_REACH) { shipHoldOpen(s); return true; }
     if (shipNearPlank(s, P.x, P.y).d <= SHX.BOARD_REACH) { shipLeave(s); return true; }
@@ -198,15 +218,16 @@ function shipInteract() {
   return false;
 }
 function shipTap(w) {
-  if (ONW) return false; for (const s of SHIPV.list) if (SHX.inRect(shipRect(s), w.x, w.y)) {
+  for (const s of SHIPV.list) if (SHX.inRect(shipRect(s), w.x, w.y)) {
     const d = Math.hypot(s.x - P.x, s.y - P.y); if (P.ship === s.id || shipNearPlank(s, P.x, P.y).d <= SHX.BOARD_REACH) { shipInteract(); return true; }
-    log(`${s.name} · ${SHX.condition(s, GT)}${d > 12 ? '' : ' · walk to her plank to board'}`, '#c8e0ff'); return true; }
+    log(`${s.name} · ${shipCond(s)}${d > 12 ? '' : ' · walk to her plank to board'}`, '#c8e0ff'); return true; }
   return false;
 }
 
 /* ---- the world step: sail, carry everyone aboard, wear and sinking ---- */
 function shipsTick(dt) {
-  if (ONW || !SHIPV.list.length) { shipBar(null); return; }
+  if (!SHIPV.list.length) { shipBar(null); return; }
+  if (ONW) { shipBar(shipOf(P) || shipNear(SHX.BOARD_REACH)); return; }   // online the server sails them (moves) and wears them
   const sea = shipSea();
   for (const s of SHIPV.list.slice()) {
     const r = shipRect(s);
@@ -228,14 +249,14 @@ function shipSink(s) {
    covers the HUD and takes no keys, so WASD and the stick keep working ---- */
 function shipBar(s) {
   if (typeof document === 'undefined') return; let el = document.getElementById('shipbar');
-  const aboard = s && P.ship === s.id, cap = s && shipKey(s), key = !s ? '' : [s.id, aboard ? 1 : 0, cap ? 1 : 0, s.anchor ? 1 : 0, s.locked ? 1 : 0, P.ghost ? 1 : 0].join(':');
+  const aboard = s && P.ship === s.id, cap = s && shipKey(s), key = !s ? '' : [s.id, aboard ? 1 : 0, cap ? 1 : 0, s.anchor ? 1 : 0, s.locked ? 1 : 0, P.ghost ? 1 : 0, shipCond(s)].join(':');
   if (key === SHIPV.bar) return; SHIPV.bar = key;
   if (!s) { if (el) el.hidden = true; return; }
   if (!el) { el = document.createElement('div'); el.id = 'shipbar'; el.className = 'panel'; el.setAttribute('role', 'toolbar'); el.setAttribute('aria-label', 'Ship');
     el.style.cssText = 'position:fixed;left:50%;bottom:calc(10px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:12;display:flex;flex-wrap:wrap;justify-content:center;gap:4px;padding:5px 7px;max-width:min(470px,calc(100vw - 420px));min-width:220px';
     document.body.appendChild(el); }
   const b = (c, l, t) => `<button class="round" data-a="ship" data-c="${c}" title="${t || l}" aria-label="${t || l}" style="width:auto;min-width:40px;height:38px;padding:2px 9px;font-size:12px">${l}</button>`;
-  let h = `<span class="note" style="width:100%;text-align:center;font-size:11.5px;color:#e6cf98">${esc(s.name)} · ${SHX.condition(s, GT)}</span>`;
+  let h = `<span class="note" style="width:100%;text-align:center;font-size:11.5px;color:#e6cf98">${esc(s.name)} · ${esc(shipCond(s))}</span>`;
   if (!aboard) h += b('board', 'Board') + b('plank', 'Plank', 'Open or close the nearest plank') + (cap ? b('lock', s.locked ? 'Unlock' : 'Lock') + b('dock', 'Dry-dock', 'Haul her out into a deed') : '');
   else { if (cap && !P.ghost) h += b('tl', '⟲', 'Turn left') + b('fwd', '▲', 'Forward') + b('tr', '⟳', 'Turn right') + b('left', '◀', 'Left') + b('stop', '■', 'Stop') + b('right', '▶', 'Right') + b('back', '▼', 'Back') + b('anchor', s.anchor ? 'Raise anchor' : 'Drop anchor') + b('lock', s.locked ? 'Unlock' : 'Lock');
     h += (P.ghost ? '' : b('hold', 'Hold')) + b('leave', 'Go ashore') + b('plank', 'Plank'); }
@@ -244,7 +265,7 @@ function shipBar(s) {
 
 /* ---- drawing: the hull and deck lie on the water under everyone aboard; the mast, sail and tillerman stand up among them ---- */
 function shipsDraw(g, vis, camX, camY, vw, vh) {
-  if (ONW || !SHIPV.list.length) return;
+  if (!SHIPV.list.length) return;
   for (const s of SHIPV.list) {
     const X = SX(s.x, s.y), Y = SY(s.x, s.y); if (X < camX - 400 || X > camX + vw + 400 || Y < camY - 300 || Y > camY + vh + 300) continue;
     const k = SHX.kind(s.kind), h = k.L / 2, bb = k.B / 2, pt = (a, b, lift) => { const w = SHX.toWorld(s, a, b); return [SX(w[0], w[1]), SY(w[0], w[1]) - (lift || 0)]; };
@@ -298,3 +319,70 @@ function shipsUi() {
 }
 shipsUi();
 if (typeof window !== 'undefined') window.__SHIPS = { V: SHIPV, S: SHX, place: (u, pt) => shipPlace(u, pt), heard: t => shipHeard(t), board: s => shipBoard(s), leave: s => shipLeave(s), cmd: c => shipCmd({ c }), tick: dt => shipsTick(dt), sea: () => shipSea(), dock: s => shipDryDock(s) };   // test hook
+
+/* ================= online (UOR-6 step 2, docs/server/SHIPS.md) =================
+   The server owns every ship. Each ship in view arrives as remains with `ship` (actor.enter), moves with the state's moves (sect:
+   her facing), and changes with combat { k: 'ship', nid, ... } (anchor, planks, lock, the tillerman's line); SHIPV.list mirrors
+   them so the drawing, the helm bar and the panels above work unchanged. You are aboard while the server says so (state you.sh):
+   the prediction then walks on her deck only (shipWalkWorld, SF_COLLISION.aboard), as the server does. Hooks in src/online.js
+   (each one line): owRemainsEnter, owRemainsItems, actor.leave, owInterp, owCombat, owCounter, the state and welcome (shipOnSelf),
+   onlineStep (shipsTick and the prediction's world), owInteract, owTap (the placing aim and a tap on a deck). */
+function shipOnEnter(p, now) {
+  const v = p.ship, W = ONW; if (!v || !SHX.kind(v.kind)) return;
+  const old = SHIPV.list.findIndex(o => o.nid === p.nid); if (old >= 0) SHIPV.list.splice(old, 1);
+  const s = { id: 'n' + p.nid, nid: p.nid, online: true, kind: v.kind, x: p.x, y: p.y, f: p.sect | 0, anchor: !!v.anchor, planks: Array.isArray(v.planks) ? v.planks.map(Boolean) : [false, false], locked: !!v.locked,
+    keyId: null, keyTag: typeof v.kt === 'string' ? v.kt : null, name: String(v.name || 'a ship'), owner: v.owner || null, cond: v.cond || '', cmd: v.cmd || null, hold: SF.newContainer('hold'), holdSeen: false, full: !!p.full, used: 0, say: v.say ? { t: v.say, until: GT + 3.5 } : null };
+  SHIPV.list.push(s); SHIPV.bar = '';
+  W.remotes.set(p.nid, { kind: 'ship', online: true, nid: p.nid, id: 7e6 + p.nid, x: p.x, y: p.y, sect: p.sect | 0, speed: 0, buf: [[now, p.x, p.y, p.sect | 0, 0]], s, gone: false });
+}
+function shipOnLeave(e) {
+  const i = SHIPV.list.indexOf(e.s); if (i >= 0) SHIPV.list.splice(i, 1); SHIPV.bar = '';
+  if (SHIPV.open === e.s.id) { SHIPV.open = null; if (PANEL === 'shiphold') closePanel(); }
+}
+/* her place: the newest the server sent, never drawn in the past like other remotes (those aboard ride with her, see owInterp) */
+function shipOnSync(e) { const b = e.buf, l = b[b.length - 1]; if (b.length > 1) e.buf = [l]; e.x = l[1]; e.y = l[2]; e.s.x = l[1]; e.s.y = l[2]; e.s.f = l[3] | 0; }
+const shipOnDeck = (x, y) => SHIPV.list.some(s => SHX.inRect(shipRect(s), x, y, .6));
+/* the server's word on you: aboard which ship (its nid), or ashore */
+function shipOnSelf(sh) { const id = sh ? 'n' + sh : undefined; if (P.ship !== id) { if (id) P.ship = id; else delete P.ship; SHIPV.bar = ''; } }
+/* the prediction's world: aboard, only her deck is ground (the server walks you the same way, World.walkWorld) */
+function shipWalkWorld(w) { const s = P && P.ship ? shipById(P.ship) : null; return s ? SF_COLLISION.aboard(w, (x, y) => SHX.deckOk(s, x, y)) : w; }
+function shipOnNews(p) {
+  const e = typeof p.nid === 'number' ? ONW.remotes.get(p.nid) : null, s = e && e.kind === 'ship' ? e.s : null;
+  if (p.ph === 'note' || p.ph === 'board' || p.ph === 'leave' || p.ph === 'placed' || p.ph === 'docked') { if (p.msg) log(p.msg, p.ph === 'note' ? '#ffb070' : '#9fd0ff'); if (p.ph === 'placed' || p.ph === 'docked') try { snd('ui.page'); } catch (x) { } return; }
+  if (p.ph === 'sunk') { if (p.msg) log(p.msg, '#ff6a5a'); return; }
+  if (!s) { if (p.msg) log(p.msg, '#9fd0ff'); return; }
+  const was = s.planks.join() + s.locked;
+  if (typeof p.anchor === 'boolean') s.anchor = p.anchor; if (Array.isArray(p.planks)) s.planks = p.planks.map(Boolean); if (typeof p.locked === 'boolean') s.locked = p.locked;
+  if (typeof p.name === 'string') s.name = p.name; if (typeof p.cond === 'string') s.cond = p.cond; s.cmd = p.cmd || null;
+  if (was !== s.planks.join() + s.locked) try { sndAt(s.locked ? 'lock.pick' : 'door.open', { x: s.x, y: s.y }); } catch (x) { }
+  if (p.say && !(s.say && s.say.t === p.say && s.say.until > GT)) { s.say = { t: p.say, until: GT + 3.5 }; if (P.ship === s.id) log('Tillerman: ' + p.say, '#c8e0ff'); }
+  if (p.msg) log(p.msg, '#9fd0ff'); SHIPV.bar = '';
+}
+/* the hold's contents (remains { nid, items, open }): to those by her hatch only */
+function shipOnHold(e, p) {
+  const s = e.s; if (p.full !== undefined) s.full = !!p.full;
+  if (Array.isArray(p.items)) { s.hold.items = p.items.map(owItem); s.holdSeen = true; } else if (!s.full) s.hold.items = [];
+  s.hold.ver = (s.hold.ver || 0) + 1;
+  if (p.open && SHIPV.opening === s.nid) { SHIPV.opening = 0; SHIPV.open = s.id; uiOpen('shiphold'); try { sndAt('loot.rummage', P); } catch (x) { } return; }
+  if (PANEL === 'shiphold' && SHIPV.open === s.id) renderPanel();
+}
+function shipOnSend(op, s) {
+  if (!s) return log('There is no ship within reach.', '#ffb070'); if (op === 'board' && P.ship) return;
+  owSend('ship', { op, nid: s.nid });
+}
+/* an order: said aloud, so those near hear it and the server's tillerman obeys (gateway say); the ship op if speech is not online */
+function shipOnOrder(s, words) { if (!(typeof CHAT !== 'undefined' && CHAT.net && CHAT.net(words))) owSend('ship', { op: 'order', nid: s.nid, text: words }); }
+function shipOnPlace(u, pt) {
+  const it = findU(P.pack, u), kid = it && SHX.kindOfDeed(it.id); if (!kid || !it.sid || P.ship || P.dead || P.ghost) return;
+  const r = SHX.place(shipSea(), kid, pt.x, pt.y, P, shipLand, SHIPV.list); if (!r.ok) return log(r.reason, '#ffb070');   // the same rules the server applies: a quick word, no round trip
+  owSend('ship', { op: 'place', item: it.sid, x: Math.round(pt.x * 100) / 100, y: Math.round(pt.y * 100) / 100 });
+}
+/* Bram Keelson's counter online: what the server showed (counter { kind: 'ship', kinds, gold, bank, buyBack, decayDays }) */
+function shipOnWrightPanel() {
+  const c = ONW && ONW.counter, n = P.talkTo, v = c && c.kind === 'ship' && c.ship; if (!v || !n || n.nid !== c.nid) return null;
+  let h = `<p class="note">“A hull of Kingswood oak, pitched in Vespar. Place her from the deed on open water beside a pier or the shore. You get two keys: one in your pack, one at the bank. Use her or lose her: a ship left idle ${v.decayDays} days sinks.”</p><div class="note">${v.gold} gold in your pack · ${v.bank} in the bank</div>`;
+  for (const k of v.kinds || []) { const kid = SHX.kindOfDeed(k.itemDef); if (!kid) continue; h += `<div class="row"><span class="nm">${esc(k.n)} deed<br><span class="note">${k.L} × ${k.B} paces · hold ${k.hold.slots} stacks, ${k.hold.kg} stones</span></span><span class="v">${k.price} g</span>${btn('shipbuy', 'Buy', { k: kid })}</div>`; }
+  const deeds = P.pack.items.filter(it => SHX.kindOfDeed(it.id));
+  if (deeds.length) h += '<p class="note">Deeds you carry (bought back for ' + Math.round(v.buyBack * 100) + ' %):</p>' + deeds.map(it => { const k = SHX.kind(SHX.kindOfDeed(it.id)); return `<div class="row"><span class="nm">${esc(SF.itemName(it))}</span><span class="v">${Math.floor(k.price * v.buyBack)} g</span>${btn('shipsell', 'Sell', { u: it.uid })}</div>`; }).join('');
+  return ['Kingsway Shipwrights', h];
+}

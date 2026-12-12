@@ -16,6 +16,7 @@
    change (server/src/characters/service.ts saveInventory). */
 import crypto = require('node:crypto');
 import { duplicateId } from './integrity';
+import type { ShipState } from './ships';
 
 export const ITEMS = { reach: 2.2, openReach: 3, corpseLife: 240, bossCorpseLife: 600, pileLife: 600, pileJoin: 1, maxStack: 1_000_000_000,
   maxPileItems: 4000,   // dropped stacks a realm's ground holds at most (a bound on the saved row, not a game rule)
@@ -45,6 +46,9 @@ export interface Remains {
   noto?: 'innocent' | 'criminal' | 'murderer';
   /* MP-05-08d: the world second it fell (Forensic Evaluation). Not saved: remains back from a restart say 'dead for some time' */
   died?: number;
+  /* UOR-6 step 2 (ships.ts): a player ship. The remains are the ship (its stable id 'ship:N', its hold the items) and never decay
+     by the clock (expires Infinity): only neglect sinks her (World.shipWear). s.sect is her facing (0..3) */
+  ship?: ShipState;
 }
 
 /* the public face of an item: its server id, definition, quantity and its other fields (condition, material, quality, magic …) */

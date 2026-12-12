@@ -39,7 +39,7 @@ Columns: Civ = civilians, Craft = craftsmen, Mil = village militia, Guard = town
 
 Notes:
 1. Padded has **no game item yet** (proposed `padded_tunic`, `padded_sleeves`). Until a gameplay PR adds them, militia wear leather or ringmail and the gambeson shows only as the hem under mail.
-2. Skara Bryn's regional uniform is studded leather with a green cloak (`W.UNIFORMS.skara`).
+2. Brackenwold's regional uniform is studded leather with a green cloak (`W.UNIFORMS.skara`).
 3. Iron scale has no game item yet. Bone and dragon exist; dragon is never worn by an ordinary NPC.
 4. Cultists use the vestment build in soot black and plum.
 5. Guard sergeants and captains wear the surcoat with trim; every guard wears the regional tabard (same master, M09).
@@ -69,7 +69,7 @@ For each group: the families, the silhouette cue that must read at game scale, c
 - **Wardrobe today:** none. Proposed `militia` role (or reuse the guard `recruit` rank outside towns).
 
 ### Town guards
-- **Families:** chainmail or ringmail by region (default), studded for Skara Bryn, regional tabard (M09) always.
+- **Families:** chainmail or ringmail by region (default), studded for Brackenwold, regional tabard (M09) always.
 - **Silhouette cue:** knee-length tabard in the regional colour with heraldry, a metal helmet, a polearm or sword and shield.
 - **Colour:** the regional table (`W.REGIONS`): primary on the tabard, secondary on shirt and trousers, accent as trim. Metal is iron.
 - **Rank ladder (existing):** recruit (ringmail or leather, cloth cap in regional colour) → patrol (the regional kit) → sergeant (better helm, trim).
@@ -105,7 +105,7 @@ For each group: the families, the silhouette cue that must read at game scale, c
 - **Families:** ranger / hunter outfit (leather over work clothes, cloak, bracer).
 - **Silhouette cue:** slim leather body under a cloak, hood often up outdoors, bow on the back or in hand.
 - **Colour:** forest, moss, tan, dark brown; regular or wolf hide.
-- **Wardrobe today:** `ranger`, `herbalist` (gatherer), Skara Bryn guards share the palette.
+- **Wardrobe today:** `ranger`, `herbalist` (gatherer), Brackenwold guards share the palette.
 
 ### Mages
 - **Families:** mage robes (robe + mantle).

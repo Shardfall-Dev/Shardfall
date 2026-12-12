@@ -23,7 +23,7 @@ const SF = root.SF; if (!SF || !SF.BOOK) return;
 const BD = { TITLE: 40, BODY: 240, LINES: 5, DAYS: 7, CAP: 40, PER_WHO: 3, GAP_MS: 60000, BY: 30 };
 BD.TTL_MS = BD.DAYS * 86400000;
 BD.TOWNS = ['quay', 'abeerdoom', 'skara', 'mynoc', 'vespar', 'moonglen'];
-BD.NAMES = { quay: 'the Quay', abeerdoom: 'Abeerdoom', skara: 'Skara Bryn', mynoc: 'Mynoc', vespar: 'Vespar', moonglen: 'Moonglen' };
+BD.NAMES = { quay: 'the Quay', abeerdoom: 'Abeerdoom', skara: 'Brackenwold', mynoc: 'Mynoc', vespar: 'Vespar', moonglen: 'Moonglen' };
 /* the board a bank keeper keeps: by the keeper's town; the Quay's banker (Odile) has no town in the data */
 BD.townOf = post => post && post.role === 'banker' ? (post.town || (/^Odile\b/.test(post.name || '') ? 'quay' : null)) : null;
 BD.create = () => ({ seq: 0, posts: [] });
@@ -72,7 +72,7 @@ SF.BOARD = BD;
 
 /* ---------------- escort journeys ---------------- */
 const E = { SLOT_MS: 900000, OFFERS: 2, COOL_MS: 480000, NERVE: 3, NERVE_R: 8, NERVE_GAP_S: 12, NEAR: 9, LOST: 45, LOST_S: 12, SPEED: .94, ARRIVE_R: 9 };
-/* the mainland towns known to be joined by land (Skara Bryn and Moonglen wait for the ships); (x, y) is the bank the journey ends at (the keeper's post) */
+/* the mainland towns known to be joined by land (Brackenwold and Moonglen wait for the ships); (x, y) is the bank the journey ends at (the keeper's post) */
 E.TOWNS = { abeerdoom: { n: 'Abeerdoom', x: 398.5, y: 1023.6 }, mynoc: { n: 'Mynoc', x: 1387.5, y: 386.7 }, vespar: { n: 'Vespar', x: 1868.5, y: 773.4 } };
 E.IDS = Object.keys(E.TOWNS);
 /* who asks: kind → [label, pay multiplier, first names, family names, what they say on setting out] */
