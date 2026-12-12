@@ -61,10 +61,11 @@ function panelDefault(kind, w, h) {
 }
 function placePanel(fresh) {
   const el = $('#panel'); if (!el || el.hidden) return; if (!SAFE.ok) readSafe(); const k = uiScale(), kind = winKey(el.dataset.kind);
-  el.style.maxHeight = Math.max(180, Math.min(PANEL_MAXH[kind] || 1e4, (VH - SAFE.t - SAFE.b - 12) / k)) + 'px';
+  const ob = $('#owbar'), obr = ob && ob.getBoundingClientRect(), clr = obr && obr.width && obr.top < VH / 2 ? Math.max(0, obr.bottom + 6 - SAFE.t - 4) : 0;   // QA-434 W4: the online bar at the top is never covered, nor does it cover a window's title
+  el.style.maxHeight = Math.max(180, Math.min(PANEL_MAXH[kind] || 1e4, (VH - SAFE.t - SAFE.b - 12 - clr) / k)) + 'px';
   const w = el.offsetWidth * k, h = el.offsetHeight * k;
   const p = winSaved(kind) || (fresh || !el._pos ? panelDefault(kind, w, h) : el._pos); el._pos = p;
-  const x0 = SAFE.l + 4, y0 = SAFE.t + 4, x1 = VW - SAFE.r - w - 4, y1 = VH - SAFE.b - h - 4;
+  const x0 = SAFE.l + 4, y0 = SAFE.t + 4 + clr, x1 = VW - SAFE.r - w - 4, y1 = VH - SAFE.b - h - 4;
   el.style.left = Math.round(cl(p.x, x0, Math.max(x0, x1))) + 'px'; el.style.top = Math.round(cl(p.y, y0, Math.max(y0, y1))) + 'px';
   if (fresh) winRaise('panel');
 }

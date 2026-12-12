@@ -199,6 +199,12 @@ Progress saves to the browser's local storage. If a save cannot be read, the sta
 - `tests/gm-smoke/clips.py` — gear graphics beyond idle (Stage 6b) in Chrome: every weapon, armour set, clip, direction and body through the real renderer; art gaps graded against `tests/gm-smoke/clips_baseline.json`: `python3 tests/gm-smoke/clips.py Shardfall_v0.131.html [chrome] [--shots DIR] [--update-baseline]`
 - `tests/los-smoke/run.py` — line of sight in Chrome through real mouse, touch and key events at desktop and phone sizes: a held spell (at a creature and at the ground), a bow shot, the Attack button's aim assist and the Q target cycle are refused behind a wall and work in the open, with the wall both placed by the test and a real building wall found in the world: `python3 tests/los-smoke/run.py Shardfall_v0.120.html`
 
+## vNEXT — Online windows clear the online bar (QA-434 W4)
+
+- A window's title no longer hides under the online bar on desktop and landscape phones (vendor, hold and every other centred window start below it).
+- The "House sign" button hides while a window is open (it lay over the vendor's Collect button), and the helm bar hides on a landscape phone while a window such as the hold is open.
+- QA-434 W4 checked the online vendor windows (owner and buyer) and the helm bar end to end against the local stack; the rest worked. Findings are on issue #434.
+
 ## v0.271 — Music for every city, fights and travel
 
 Ten more original cues. Abeerdoom, Mynoc, Vespar, Brackenwold and Moonglen each get their own daytime theme; fights in the open, underground and in Wyrmhold have their own combat cues (they start within half a second of the first blow and last until ten seconds after the last one, and a fight no longer ducks the music); roads and open country by day get two travelling cues. Each area still rotates through its list, never the same cue twice running. About 14 MB more MP3 and 11 MB of AAC for the web build, loaded only when an area asks. See `docs/Shardfall_Audio.md`.
