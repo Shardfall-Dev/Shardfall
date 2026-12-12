@@ -313,7 +313,7 @@ Your own ship, the Renaissance way, offline for now (`docs/design/SHIPS.md`).
 - Online: not yet. The shipwright says the ships are "on the slip"; the server contract for step 2 is in `docs/design/SHIPS.md` §6. The hull, sail and tillerman are drawn in code until the art (UOR-6c).
 - New files `shared/ships.js`, `src/ships.js`; tests `tests/ships.test.js`, `tests/ships-smoke/run.py` (both in CI). Wiki: "Your own ship" on the world page.
 
-## vNEXT — Player vendors (UOR-4a)
+## v0.266 — Player vendors (UOR-4a)
 
 Hired vendors in player houses, online (`docs/design/VENDORS.md`, server details `docs/server/VENDORS.md`). Offline the contract exists but houses are online-only, so vendors are too.
 
@@ -340,7 +340,7 @@ Two small Renaissance-era pleasures, offline and online (`docs/design/DYE_TUBS_A
 - **Books**: a blank book (tailors, mage shops, apothecaries) holds 12 pages, a title and, once signed, your name. Write in it, set the title, then sign it: a signed book can never be changed. The text is an item property, saved with the book and carried with it (trade, theft, loot). Online the server cleans and cuts every text. No chat window is added.
 - Left for later: notice boards (the other half of UOR-9b).
 - Online: item ops `dyepour`, `dye`, `undye`, `bookwrite`, `booktitle`, `booksign` (`shared/protocol.js`). New files `src/dyebooks.js` (rules, also run by the server) and `src/dyebooks-ui.js` (panels). Tests: `tests/server/unit/dye-books.test.ts`, `tests/magery-smoke/dyebooks.js`.
-## vNEXT — The banner war, step 4: offices, the quartermaster and the healer (BW-07, BW-08, BW-10)
+## v0.266 — The banner war, step 4: offices, the quartermaster and the healer (BW-07, BW-08, BW-10)
 
 Online only (`server/src/world/banner.ts`, rules `shared/banner.js`; design `docs/design/BANNER_WAR.md` §8, §9, step 4 notes).
 
@@ -353,7 +353,7 @@ Online only (`server/src/world/banner.ts`, rules `shared/banner.js`; design `doc
 - Left: side traps (BW-08b) and war horses (BW-09, waits for riding on `main`).
 - Tests: `tests/server/unit/banner-offices.test.ts`, including a two-side soak of 60 bots over three simulated weeks. Security-reviewed (one high, four medium findings fixed; see the PR).
 
-## vNEXT — The banner war, step 3: kill points, war marks and town standards (BW-05, BW-06)
+## v0.266 — The banner war, step 3: kill points, war marks and town standards (BW-05, BW-06)
 
 Online only (`server/src/world/banner.ts`, the rules in `shared/banner.js`; design `docs/design/BANNER_WAR.md` §5, §7, §11).
 
@@ -366,7 +366,7 @@ Online only (`server/src/world/banner.ts`, the rules in `shared/banner.js`; desi
 - Left for later rows: offices and the treasury's spending (BW-07), quartermaster, sworn gear and traps (BW-08), war horses (BW-09), review, soak and wiki (BW-10).
 - Tests: `node tests/banner.test.js`, `tests/server/unit/banner-war.test.ts`. Security-reviewed (one high, five medium and three low findings, all fixed).
 
-## vNEXT — The banner war, step 2: the strongholds, banner stones and war-weary (BW-02, BW-04)
+## v0.266 — The banner war, step 2: the strongholds, banner stones and war-weary (BW-02, BW-04)
 
 The banner war's places are in the world (`src/banner.js`, placed last of all on its own seeded stream, so nothing older moves), and swearing works online.
 
@@ -378,7 +378,7 @@ The banner war's places are in the world (`src/banner.js`, placed last of all on
 - Left for later rows: kill points and marks (BW-05), standards (BW-06), offices (BW-07), sworn gear and the strongholds' healer and quartermaster (BW-08), war horses (BW-09), review, soak and wiki (BW-10).
 - Tests: `node tests/banner.test.js`, `tests/server/unit/banner.test.ts`, `python3 tests/world-smoke/banner.py`. Security-reviewed (no critical or high findings; three medium and two low fixed).
 
-## vNEXT — The banner war, step 1: the two sides, swearing and the law (BW-01, BW-03, BW-04 part)
+## v0.266 — The banner war, step 1: the two sides, swearing and the law (BW-01, BW-03, BW-04 part)
 
 The first build rows of the banner war (`docs/design/BANNER_WAR.md`): two sworn sides, the **Crown's Oath** (Lord Scottish) and the **Scarlet Pact** (Vharra the Red). Online only. Nobody can swear yet: the banner stones come with the strongholds (BW-02).
 
