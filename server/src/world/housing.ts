@@ -18,6 +18,9 @@ import H = require('../../../shared/housing');
 import COL = require('../../../shared/collision');
 import LOCKS = require('../../../shared/locks');
 import type { Tx, Db } from '../db/pool';
+import { writeTx } from '../db/pool';
+import { assertOwner, type Fence } from './store';
+import { insertEntries, type Entry } from './ledger';
 
 export interface HousingMask { W: number; H: number; mask: Uint8Array; count: Record<string, number>; spots: number }
 
@@ -110,6 +113,21 @@ export function houseFromRow(r: any): { house: House | null; why?: string } {
     store: new Map(), unsaved: new Map(), irev: 0 } };
 }
 
+/* MP-08h-05: the houses' upkeep clock, a living system (key 'houseclock', one small row per realm). Both clocks of a house (the
+   weekly fee and the 90-day visit clock, docs/design/HOUSING.md 7.3) run on realm seconds: the wall clock less every second the realm
+   was down. off is that sum; at boot it grows by the time since the realm's last save (Living's away), so a realm down a day gives every
+   house a day back and no fee falls due for it. A crash before the next save is counted again from the same last save, never lost. */
+export function houseClockSystem(world: { houseClockOff(realmId: string): number; setHouseClockOff(realmId: string, off: number): void }, realmId: string) {
+  return { key: 'houseclock', version: 1,
+    restore(saved: { version: number; data: any } | null, away: number) {
+      if (!saved) { world.setHouseClockOff(realmId, 0); return; }
+      const off = saved.data && Number.isFinite(saved.data.off) && saved.data.off >= 0 ? saved.data.off : NaN;
+      if (saved.version !== 1 || !Number.isFinite(off)) throw new Error('houseclock row: bad offset');
+      world.setHouseClockOff(realmId, Math.round(off + Math.max(0, away)));
+    },
+    snapshot: () => ({ off: world.houseClockOff(realmId) }) };
+}
+
 /* the houses table */
 export interface HouseStore {
   load(realmId: string): Promise<any[]>;
@@ -125,6 +143,14 @@ export interface HouseStore {
   /* MP-08h-04: inside a character's item transaction: each house item as it is now (upsert) or gone (delete). An upsert into a house
      that is not in this realm's table throws: the whole write rolls back, so the item never leaves the backpack for nowhere. */
   itemsIn(c: Tx, list: HouseItemWrite[]): Promise<void>;
+  /* MP-08h-05: a write of the realm's own (the hourly upkeep pass, a house that falls), with no character in it: one transaction
+     under the realm's epoch (assertOwner first: a fenced process writes nothing), fn's statements, then the journal rows */
+  realmTx(fence: Fence, journal: Entry[], fn: (c: Tx) => Promise<void>): Promise<void>;
+  /* MP-08h-05: inside such a transaction: a fallen house's row goes, and with it (on delete cascade) every item it held */
+  fallIn(c: Tx, houseId: string, realmId: string): Promise<void>;
+  /* MP-08h-05: the gold in these characters' banks as the database holds it (owners who are not in the world: their bank cannot
+     change until they come back) */
+  bankGold(characterIds: string[]): Promise<Map<string, number>>;
 }
 /* MP-08h-04: a stored row back into a thing (null when it does not fit: such a row is left in the database untouched, not served) */
 export function thingFromRow(r: any): { sid: string; house: string; thing: HouseThing } | null {
@@ -146,6 +172,9 @@ export function newHouseKeyId() { return LOCKS.newKeyId(() => crypto.randomInt(3
 /* what a house's row keeps of its lists and lock */
 const listsRow = (h: House) => JSON.stringify(h.lists);
 const flagsRow = (h: House) => JSON.stringify({ keyId: h.flags.keyId, open: h.flags.open });
+/* MP-08h-05: the upkeep clocks and purse as the row keeps them (shared/housing.js fresh / pass; debt: the weeks paid from an absent
+   owner's bank, taken from it when the owner next comes into the world) */
+const upkeepRow = (h: House) => JSON.stringify(h.up);
 /* MP-08h-03: a list entry as the sign shows it to the owner and co-owners: an opaque reference (never the character's id) and the name */
 export function listRef(houseId: string, characterId: string) { return crypto.createHash('sha256').update(houseId + ':' + characterId).digest('hex').slice(0, 16); }
 export class PgHouseStore implements HouseStore {
@@ -189,8 +218,21 @@ export class PgHouseStore implements HouseStore {
     }
   }
   async updateIn(c: Tx, h: House) {
-    await c.query(`update game.houses set name = $3, lists = $4::jsonb, flags = $5::jsonb, rev = $6, updated_at = now() where id = $1 and realm_id = $2 and rev < $6`,
-      [h.id, h.realmId, h.name, listsRow(h), flagsRow(h), h.rev]);
+    await c.query(`update game.houses set name = $3, lists = $4::jsonb, flags = $5::jsonb, upkeep = $7::jsonb, rev = $6, updated_at = now() where id = $1 and realm_id = $2 and rev < $6`,
+      [h.id, h.realmId, h.name, listsRow(h), flagsRow(h), h.rev, upkeepRow(h)]);   // MP-08h-05: the upkeep with the rest
+  }
+  async realmTx(fence: Fence, journal: Entry[], fn: (c: Tx) => Promise<void>) {
+    await writeTx(this.db, async c => { await assertOwner(c, fence); await fn(c); await insertEntries(c, journal); });
+  }
+  async fallIn(c: Tx, houseId: string, realmId: string) {
+    await c.query('delete from game.houses where id = $1 and realm_id = $2', [houseId, realmId]);   // game.house_items: on delete cascade
+  }
+  async bankGold(characterIds: string[]) {
+    const out = new Map<string, number>(); if (!characterIds.length) return out;
+    const r = await this.db.query(`select c.id::text as id, coalesce(sum(i.qty) filter (where i.container = 'bank' and i.item_def = 'gold'), 0)::bigint as g
+      from game.characters c left join game.items i on i.character_id = c.id where c.id = any($1::uuid[]) group by c.id`, [characterIds]);
+    for (const row of r.rows) out.set(row.id, Number(row.g));
+    return out;
   }
 }
 /* the same contract in memory, for unit tests */
@@ -206,8 +248,20 @@ export class MemoryHouseStore implements HouseStore {
   async updateIn(_c: Tx, h: House) {
     if (this.fail) throw new Error('the database is not reachable');
     const r = this.rows.find(x => x.id === h.id && x.realm_id === h.realmId); if (!r || r.rev >= h.rev) return;
-    Object.assign(r, { name: h.name, lists: JSON.parse(listsRow(h)), flags: JSON.parse(flagsRow(h)), rev: h.rev });
+    Object.assign(r, { name: h.name, lists: JSON.parse(listsRow(h)), flags: JSON.parse(flagsRow(h)), upkeep: JSON.parse(upkeepRow(h)), rev: h.rev });
   }
+  journal: Entry[] = []; banks = new Map<string, number>(); fellIds: string[] = [];   // MP-08h-05
+  async realmTx(_fence: Fence, journal: Entry[], fn: (c: Tx) => Promise<void>) {
+    if (this.fail) throw new Error('the database is not reachable');
+    const rows = this.rows.map(r => JSON.parse(JSON.stringify(r))), items = this.items.slice();
+    try { await fn(null as unknown as Tx); } catch (e) { this.rows = rows; this.items = items; throw e; }   // all or nothing
+    this.journal.push(...journal);
+  }
+  async fallIn(_c: Tx, houseId: string, realmId: string) {
+    const n = this.rows.length; this.rows = this.rows.filter(r => !(r.id === houseId && r.realm_id === realmId));
+    if (this.rows.length !== n) { this.items = this.items.filter(r => r.house_id !== houseId); this.fellIds.push(houseId); }
+  }
+  async bankGold(characterIds: string[]) { const out = new Map<string, number>(); for (const id of characterIds) out.set(id, this.banks.get(id) ?? 0); return out; }
   async elsewhere(accountId: string, realmId: string) { return this.rows.filter(r => r.account_id === accountId && r.realm_id !== realmId).length; }
   items: any[] = []; held = new Set<string>();   // MP-08h-04: game.house_items, and the item ids characters hold (game.items)
   async loadItems(realmId: string) { const hs = new Set(this.rows.filter(r => r.realm_id === realmId).map(r => r.id)); return this.items.filter(r => hs.has(r.house_id) && !this.held.has(r.id)).map(r => JSON.parse(JSON.stringify(r))); }

@@ -133,3 +133,48 @@ test('after a restart the house holds the same things; release goes back into th
   assert.equal((await srv.db.query('select count(*)::int n from game.house_items where id = $1', [lockedId])).rows[0].n, 0);
   assert.equal((await srv.db.query('select character_id from game.items where id = $1', [lockedId])).rows[0].character_id, ownerId, 'the dagger is the owner\'s again');
 });
+
+/* MP-08h-05: the upkeep purse and the hourly pass in the database; a house left unpaid falls, its rows go and its things lie in ruins
+   on the saved ground, in one transaction */
+import { auditSupply } from '../../server/src/world/ledger';
+test('MP-08h-05: prepaying at the sign puts the purse in the house row with the gold that left the backpack', async () => {
+  const srv = await boot(dbUrl); const W = srv.app.world, SF = (W as any).SF;
+  const h = W.housesOf('anniabreen').get(houseId)!; assert.equal(h.store.size, 2, 'the box and the bandages');
+  const wO = await join(srv, O.c, ownerId), a = W.actors.get(ownerId)!;
+  a.ch.pack.items.push(SF.newItem('gold', 3000, null)); W.inventoryChanged(a, true); await sleep(400);
+  const q = H.outside(H.doorOf(h.plan, h.x, h.y, h.side)!); a.s.x = q.x; a.s.y = q.y + .4; (W as any).place(a);
+  const pack0 = Number((await srv.db.query(`select coalesce(sum(qty),0) n from game.items where character_id = $1 and item_def = 'gold' and container = 'pack'`, [ownerId])).rows[0].n);
+  assert.equal(await house(wO, { op: 'prepay', id: houseId, gold: 3000 }), null);
+  const row = (await srv.db.query('select upkeep from game.houses where id = $1', [houseId])).rows[0]; assert.equal(row.upkeep.purse, 3000);
+  const pack1 = Number((await srv.db.query(`select coalesce(sum(qty),0) n from game.items where character_id = $1 and item_def = 'gold' and container = 'pack'`, [ownerId])).rows[0].n);
+  assert.equal(pack0 - pack1, 3000, 'the same write');
+  const j = (await srv.db.query(`select gold, moves from game.econ_journal where op = 'house.prepay' and detail->>'house' = $1`, [houseId])).rows; assert.equal(j.length, 1);
+  assert.equal(Number(j[0].gold), 0); assert.equal(Number(j[0].moves['house:' + houseId]), 3000);
+  crash(srv);
+});
+test('MP-08h-05: the hourly pass pays from the purse in a write of its own; four unpaid weeks and the house falls into ruins on the ground', async () => {
+  const srv = await boot(dbUrl); const W = srv.app.world, G = srv.app.gateway as any, R = 'anniabreen', key = 'house:' + houseId;
+  const h = W.housesOf(R).get(houseId)!; const fee = H.upkeep(h.plan); assert.equal(h.up.purse, 3000);
+  const at = (t: number) => { W.houseWall = () => (t + W.houseClockOff(R)) * 1000; };
+  at(h.up.due + 10); await G.housePassNow();
+  let row = (await srv.db.query('select upkeep from game.houses where id = $1', [houseId])).rows[0]; assert.equal(row.upkeep.purse, 3000 - fee, 'the week left the purse in the database');
+  const paid = (await srv.db.query(`select gold, category from game.econ_journal where op = 'house.upkeep' and detail->>'house' = $1`, [houseId])).rows;
+  assert.equal(paid.length, 1); assert.equal(paid[0].category, 'housing'); assert.equal(Number(paid[0].gold), -fee);
+  // left unpaid: the purse and the bank run out, four weeks go by
+  const bank = Number((await srv.db.query(`select coalesce(sum(qty),0) n from game.items where character_id = $1 and item_def = 'gold' and container = 'bank'`, [ownerId])).rows[0].n);
+  const sim = JSON.parse(JSON.stringify(h.up)); let b = bank; const now = h.up.due + 14 * H.WEEK + 10; const r = H.pass(sim, now, () => b, n => { b -= n; }); assert.equal(r.fell, 'unpaid');
+  at(now); await G.housePassNow();
+  assert.equal(W.housesOf(R).has(houseId), false, 'gone from the world');
+  assert.equal((await srv.db.query('select count(*)::int n from game.houses where id = $1', [houseId])).rows[0].n, 0, 'the row is gone');
+  assert.equal((await srv.db.query('select count(*)::int n from game.house_items where house_id = $1', [houseId])).rows[0].n, 0, 'and its items');
+  const ground = (await srv.db.query(`select r->>'n' as n, it->>0 as sid, it->>1 as def, (it->>2)::bigint as qty from game.world_state w, jsonb_array_elements(w.data->'rows') r, jsonb_array_elements(r->'it') it
+    where w.realm_id = $1 and w.key = 'ground' and r->>'n' like 'ruins of %'`, [R])).rows;
+  assert.deepEqual(ground.filter((g: any) => g.def !== 'gold').map((g: any) => g.sid).sort(), [boxId, storedId].sort(), 'the box and its bandages lie in the ruins, under their own ids');
+  assert.equal(ground.filter((g: any) => g.def === 'gold').reduce((n: number, g: any) => n + Number(g.qty), 0), sim.purse, 'what was left in the purse');
+  const fall = (await srv.db.query(`select moves from game.econ_journal where op = 'house.fall' and detail->>'house' = $1`, [houseId])).rows; assert.equal(fall.length, 1);
+  assert.equal([...W.settling.values()].some(v => v.by === key), false, 'settled');
+  const au = await auditSupply(srv.db, R); assert.equal(au.holdersOff.some((x: any) => x.holder === key), false, 'the purse adds up: ' + JSON.stringify(au.holdersOff.filter((x: any) => x.holder.startsWith('house:'))));
+  crash(srv);
+  const s2 = await boot(dbUrl); assert.equal(s2.app.world.housesOf(R).has(houseId), false, 'still gone after a restart');
+  const ruins = [...s2.app.world.remains.values()].filter(x => x.name.startsWith('ruins of')); assert.ok(ruins.some(x => x.cont.items.some((i: any) => i.sid === boxId)), 'the ruins are back on the ground');
+});

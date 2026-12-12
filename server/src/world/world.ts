@@ -218,10 +218,12 @@ const CELL = 16, LEAVE_MARGIN = 4, MAX_CREDIT = 3, SELF_KEEPALIVE_TICKS = 20;
    for the lag between what the client shows and where the server has you), and once per DOOR_CD seconds (game.js useDoor) */
 const DOOR_REACH = 2.6, DOOR_CD = .45;
 /* MP-08h-03: the house commands that change a standing house from its sign (value commands), and what every house command carries */
-const HOUSE_EDITS = new Set(['name', 'doors', 'list', 'unlist', 'eject', 'rekey']);
+const HOUSE_EDITS = new Set(['name', 'doors', 'list', 'unlist', 'eject', 'rekey', 'prepay', 'pay']);   // MP-08h-05: prepay, pay (the upkeep)
 const hr2 = (n: number) => Math.round(n * 100) / 100;   // MP-08h-04: a place on a house floor, to the centimetre
 const HOUSE_STORE = new Set(['down', 'release', 'secure', 'access', 'put', 'take']);   // MP-08h-04: the house's contents
-export interface HouseCmd { op: string; id?: string; deed?: string; x?: number; y?: number; side?: string; name?: string; open?: boolean; list?: string; nid?: number; ref?: string; item?: string; box?: string; access?: string }
+/* MP-08h-05: a house that fell and the write that removes it (its ruin piles are in transit by key until that write commits) */
+export interface HouseFall { id: string; realmId: string; key: string; piles: string[]; why: 'unpaid' | 'visit' }
+export interface HouseCmd { op: string; gold?: number; id?: string; deed?: string; x?: number; y?: number; side?: string; name?: string; open?: boolean; list?: string; nid?: number; ref?: string; item?: string; box?: string; access?: string }
 const GUARD_SPELLS = new Set(['direct', 'delayed_hit', 'conditional_hit', 'shared_damage']);   // BW-07: the spells that harm a side's hired guard (castAtGuard)
 const FRIEND_TGT = new Set(['friend', 'anchor']);   // MP-05-07c: the target kinds that may name a pet (magic.js TGT_TEXT: yourself, a pet or a creature; an area's anchor)
 /* MP-02-02 (rule 7): world rows that must be written in the same transaction as a character's items */
@@ -435,7 +437,7 @@ export class World {
   private devCds = new Map<string, { search: number; untrap: number }>();   // MP-05-09c: Detecting Hidden and Remove Trap cooldowns by character (a reconnect keeps them)   // realm + door → world time before which it cannot be used again (game.js d.cd)
   private sink: Sink = () => {};
   readonly viewRadius: number;
-  stats = { houses: 0, housesPlaced: 0, housesRefused: 0, houseDoors: 0, houseEjects: 0, houseEdits: 0, houseStores: 0, houseItemsLoaded: 0, houseItemsSkipped: 0, errors: 0, lastTickAt: 0, ticks: 0, overruns: 0, lastStepMs: 0, maxStepMs: 0, totalStepMs: 0, inputsApplied: 0, inputsDropped: 0, stairs: 0, doors: 0, doorsRefused: 0, travels: 0, gatesOpened: 0, gateSteps: 0, voyages: 0, fieldsRaised: 0, fieldsDispelled: 0, inputsLate: 0, actors: 0, creatures: 0, creaturesActive: 0, creatureMs: 0, townsfolk: 0, guards: 0, guardKills: 0, entersDeferred: 0,
+  stats = { houses: 0, housePasses: 0, housesFallen: 0, houseWeeksPaid: 0, houseUpkeepGold: 0, houseDebtsSettled: 0, housePrepaid: 0, housesPlaced: 0, housesRefused: 0, houseDoors: 0, houseEjects: 0, houseEdits: 0, houseStores: 0, houseItemsLoaded: 0, houseItemsSkipped: 0, errors: 0, lastTickAt: 0, ticks: 0, overruns: 0, lastStepMs: 0, maxStepMs: 0, totalStepMs: 0, inputsApplied: 0, inputsDropped: 0, stairs: 0, doors: 0, doorsRefused: 0, travels: 0, gatesOpened: 0, gateSteps: 0, voyages: 0, fieldsRaised: 0, fieldsDispelled: 0, inputsLate: 0, actors: 0, creatures: 0, creaturesActive: 0, creatureMs: 0, townsfolk: 0, guards: 0, guardKills: 0, entersDeferred: 0,
     groundUnsaved: 0, groundDecayed: 0, groundDecayedItems: 0, groundDecayedGold: 0, commandsUndone: 0, undoFailed: 0, strokes: 0, nodesRefilled: 0, crafts: 0, repairs: 0, picks: 0, searches: 0, creaturesFound: 0, creaturesUnveiled: 0, veils: 0, unveiled: 0, hideTries: 0, loreUses: 0, begged: 0, meditations: 0, hidden: 0, revealed: 0, peopleFound: 0, trapsFound: 0, trapsDisarmed: 0, chestsOpened: 0, mapsDropped: 0, mapsDecoded: 0, treasuresDug: 0, wrecks: 0, serpents: 0, trapsSprung: 0, mimicsWoken: 0, levers: 0, fixturesUsed: 0, fixturesBack: 0, fixturesWoke: 0, summoned: 0, floods: 0, floodBurns: 0, tamed: 0, petsDied: 0, petPvp: 0, petsFed: 0, petsWild: 0, vetTreated: 0, lores: 0, herded: 0, conjured: 0, banished: 0, conjuredFaded: 0, drillsRisen: 0, drillsGone: 0, carved: 0, kindling: 0, firesLit: 0, campsMade: 0, campsCleared: 0, creatureBites: 0, creatureKills: 0, tradesOpened: 0, tradesDone: 0, songs: 0, calmed: 0, enticed: 0, provoked: 0, snoops: 0, snoopsFailed: 0, steals: 0, stolen: 0, stolenFromPeople: 0, thievesCaught: 0, tracks: 0, locksTurned: 0, boxesDisarmed: 0, partiesFormed: 0, partyJoins: 0, guildsFounded: 0, guildJoins: 0, guildsEnded: 0, guildWars: 0, guildWarsEnded: 0, petsStabled: 0, petsClaimed: 0, petsBought: 0, packMoves: 0, packsDropped: 0, shipsSunk: 0, shipsCarryFail: 0, wearied: 0, wearyEnded: 0, bannerKills: 0, bannerKillsVoid: 0, standardSteals: 0, standardMoves: 0, townsTaken: 0, vendorsPlaced: 0, vendorSales: 0, vendorWages: 0, vendorsQuit: 0, vendorsDismissed: 0 };
 
   constructor(public terrain: Terrain | null, opts: { viewRadius?: number; creatures?: CreatureOpts | null; combat?: CombatOpts | null; economy?: EconomyData | null; resources?: ResourceData | null; townsfolk?: TownsfolkData | null } = {}) {
@@ -595,6 +597,7 @@ export class World {
     this.guard('banner', () => this.swornFade(a));   // BW-08: sworn gear whose 21 days are over is ordinary again
     if (a.ch && BN.wearyUntilOf(a.ch)) this.wearyPc.add(a.characterId);   // BW-04: still war-weary (or its time ran out while away: bannerStep gives the skills back)
     this.guard('escort', () => this.escortResume(a));   // UOR-1d: the traveller they were escorting is waiting
+    if (this.housingOn) { this.guard('houseDebt', () => this.houseDebtIn(a)); this.guard('houseWarn', () => this.houseWarnIn(a)); }   // MP-08h-05: the weeks paid while away leave the bank now; a house in trouble says so
     return { actor: a, resumed: false };
   }
   /* reannounce(): forget what this character's client was shown, so the next tick sends every actor in view again (resync) */
@@ -2021,24 +2024,176 @@ export class World {
   async loadHouses(realmId: string): Promise<{ loaded: number; skipped: { id: string; why: string }[] }> {
     if (!this.houseStore) return { loaded: 0, skipped: [] };
     const rows = await this.houseStore.load(realmId), m = this.housesOf(realmId), skipped: { id: string; why: string }[] = [];
-    for (const r of rows) { const o = houseFromRow(r); if (!o.house) { skipped.push({ id: String(r.id), why: o.why || 'unreadable' }); continue; } m.set(o.house.id, o.house); }
+    for (const r of rows) { const o = houseFromRow(r); if (!o.house) { skipped.push({ id: String(r.id), why: o.why || 'unreadable' }); continue; } m.set(o.house.id, o.house); if (r.upkeep && Number.isFinite(r.upkeep.due)) this.upWritten.set(o.house.id, this.upKey(o.house.up)); }   // MP-08h-05: a row with no upkeep yet is written at the first pass
     await this.loadHouseItems(realmId, skipped);   // MP-08h-04
     this.rehouse(realmId); this.stats.houses = [...this.houses.values()].reduce((n, x) => n + x.size, 0);
     this.housesLoaded.add(realmId);   // UOR-4a: a vendor with no house quits only once the houses are known
     return { loaded: m.size, skipped };
   }
   /* what the welcome and a resync carry: every house standing in the realm */
-  housesStanding(realmId: string) { const now = this.houseClock(); return [...this.housesOf(realmId).values()].map(h => this.houseView(h, now)); }
+  housesStanding(realmId: string) { const now = this.houseClock(realmId); return [...this.housesOf(realmId).values()].map(h => this.houseView(h, now)); }
   /* what everyone sees of a house: the sign's view and (MP-08h-04) its lock downs and secure containers where they stand (no ids) */
-  houseView(h: House, now = this.houseClock()) { return HS.view(h, now); }   // MP-08h-04 (review M1): its lock downs go only to those inside (houseSeeThings, houseWalk)
+  houseView(h: House, now = this.houseClock(h.realmId)) { return HS.view(h, now); }   // MP-08h-04 (review M1): its lock downs go only to those inside (houseSeeThings, houseWalk)
   /* MP-08h-04: a character standing on a house floor is shown what stands in it (on arrival; houseWalk on coming in) */
   houseSeeThings(a: Actor) {
     const w = this.worldOf(a.realmId); if (!w.hin || !w.hin.size || !COL.houseAt(w, a.s.x, a.s.y)) { a.houseIn = undefined; return; }
     const h = houseAtPoint(this.housesOf(a.realmId).values(), a.s.x, a.s.y); if (!h) return;
     a.houseIn = h.id; this.sink(a, 'combat', { k: 'house', op: 'things', id: h.id, t: this.houseThingsView(h) });
   }
-  /* the upkeep clock (realm seconds; MP-08h-05 puts it on the living world's clock with the downtime cap) */
-  private houseClock() { return Math.floor(Date.now() / 1000); }
+  /* MP-08h-05: the upkeep clock, realm seconds: the wall clock less the time the realm was down (housing.ts houseClockSystem) */
+  private houseOff = new Map<string, number>();
+  houseClockOff(realmId: string) { return this.houseOff.get(realmId) ?? 0; }
+  setHouseClockOff(realmId: string, off: number) { this.houseOff.set(realmId, Math.max(0, Math.round(off) || 0)); }
+  houseClock(realmId: string) { return Math.floor(this.wallMs() / 1000) - this.houseClockOff(realmId); }
+  /* the wall clock the houses' upkeep reads (tests move it on by weeks) */
+  houseWall: (() => number) | null = null;
+  private wallMs() { return this.houseWall ? this.houseWall() : Date.now(); }
+  /* ---------- MP-08h-05: upkeep, the visit clock and the fall (docs/design/HOUSING.md section 7, docs/server/HOUSING.md "Upkeep") ----------
+     The hourly pass (the gateway's timer: houseBanksWanted, then housePass) brings every standing house up to the realm's upkeep clock
+     with shared/housing.js pass: each week due is paid from the house's upkeep purse, then the owner's bank, all or nothing.
+       · The owner in the world: the bank gold leaves the live bank, and the house row rides the owner's item write (dirtyBy) with one
+         journal row (house.upkeep, a 'housing' sink): the fee and the week it paid are saved together or not at all.
+       · The owner away: their bank cannot change while they are away, so the database's figure (bankGold, read just before the pass)
+         is what it holds. The week is paid by a promise on it (up.debt), taken from the bank the moment the owner comes back
+         (houseDebtIn, journaled then); the purse's part leaves at once. The house row goes in a realm write of its own (the gateway's
+         houseRealmWrite) with the purse's journal rows.
+     A house that falls (4 unpaid weeks, or 90 days with no visit by its owner or a co-owner) vanishes from the world at once; its lock
+     downs, secure containers, their contents and the purse's gold lie in ruin piles at its middle, anyone's to take with no crime (H-6).
+     The piles are in transit (settling, by 'house:<id>') until the fall's own write deletes the house row and its items and writes the
+     ground in one transaction: nobody takes from them and no other write carries them until then. */
+  private upWritten = new Map<string, string>();   // house id → its upkeep as last handed to a write (or as loaded)
+  private upKey(u: any) { const o = Object.assign({}, u); delete o.at; return JSON.stringify(o); }   // 'at' (the last pass) alone is no change worth a write
+  private houseOwnerHere(h: House): Actor | null { const o = this.actors.get(h.owner); return o && o.ch && o.realmId === h.realmId ? o : null; }
+  private houseBankDue(u: HS.Upkeep, now: number) { return now >= u.due || (u.unpaid > 0 && u.retry !== null && now >= u.retry); }
+  /* the owners not in the world whose bank the pass must read: a week (or an unpaid week's daily retry) falls due on their house */
+  houseBanksWanted(realmId: string): string[] {
+    if (!this.housesLoaded.has(realmId) || !HS.decayOn) return [];
+    const now = this.houseClock(realmId), out = new Set<string>();
+    for (const h of this.housesOf(realmId).values()) if (!h.pending && !this.houseOwnerHere(h) && this.houseBankDue(h.up, now)) out.add(h.owner);
+    return [...out];
+  }
+  /* the hourly pass over one realm. banks: the absent owners' bank gold as the database holds it (houseBanksWanted); an owner missing
+     from it (the read failed) leaves that house for the next pass: nothing is skipped, the pass catches up. Returns the houses to
+     write on their own (the gateway's houseRealmWrite) and the houses that fell (its houseFallWrite). */
+  housePass(realmId: string, banks: Map<string, number>): { write: House[]; fell: HouseFall[] } {
+    const out = { write: [] as House[], fell: [] as HouseFall[] }; if (!this.housesLoaded.has(realmId) || !this.SF) return out;
+    const now = this.houseClock(realmId); this.stats.housePasses++;
+    for (const h of [...this.housesOf(realmId).values()]) {
+      if (h.pending) continue;   // not in the database yet: its placer's write carries it
+      const before = { up: Object.assign({}, h.up), rev: h.rev };
+      this.guard('housePass', () => this.housePassOne(h, now, banks, out), () => { h.up = before.up; h.rev = before.rev; });
+    }
+    return out;
+  }
+  private housePassOne(h: House, now: number, banks: Map<string, number>, out: { write: House[]; fell: HouseFall[] }) {
+    const SF = this.SF, o = this.houseOwnerHere(h), u = h.up, key = 'house:' + h.id;
+    const away = o ? undefined : banks.get(h.owner);
+    if (!o && away === undefined && HS.decayOn && this.houseBankDue(u, now)) return;   // the bank was not read: next pass
+    const purse0 = Math.max(0, u.purse || 0), unpaid0 = u.unpaid || 0; let fromBank = 0;
+    const bank = () => o ? SF.count(o.ch.bank, 'gold') : Math.max(0, (away || 0) - Math.max(0, u.debt || 0));
+    const take = (n: number) => { fromBank += n; if (o) { if (!SF.removeQty(o.ch.bank, 'gold', n)) throw new Error('the bank held that gold a moment ago'); } else u.debt = Math.max(0, u.debt || 0) + n; };
+    const r = HS.pass(u, now, bank, take), fromPurse = purse0 - Math.max(0, u.purse || 0), weeks = r.paid.length;
+    if (weeks) {
+      this.stats.houseWeeksPaid += weeks; this.stats.houseUpkeepGold += fromPurse + fromBank;
+      if (o) { if (this.ledger) this.ledger.character(o.characterId, { realm: h.realmId, op: 'house.upkeep', req: null, category: 'housing', gold: -(fromPurse + fromBank), moves: { [o.characterId]: -fromBank, [key]: -fromPurse }, items: [], detail: { house: h.id, weeks } }); }   // one row with the owner's write, which carries the house too
+      else if (fromPurse && this.ledger) this.ledger.sys(h.realmId, key, { op: 'house.upkeep', category: 'housing', gold: -fromPurse, moves: { [key]: -fromPurse }, items: [], detail: { house: h.id, weeks, owed: fromBank } });   // the bank's part leaves when the owner comes back (houseDebtIn)
+    }
+    const busy = h.unsaved.size > 0 || (h.dirtyBy.size > 0 && h.rev > h.saved);   // something of it is still being written: it falls at the next pass
+    if (r.fell && !busy && !(o && weeks)) { this.houseFall(h, r.fell, out.fell); return; }
+    if (o && weeks) {
+      h.rev++; h.dirtyBy.add(o.characterId); this.upWritten.set(h.id, this.upKey(u)); this.inventoryChanged(o, true);
+      this.sink(o, 'combat', { k: 'house', op: 'upkeep', id: h.id, msg: 'Upkeep for ' + h.name + ': ' + (fromPurse + fromBank).toLocaleString('en-GB') + ' gold' + (fromPurse && fromBank ? ', from its purse and your bank.' : fromPurse ? ', from its purse.' : ', from your bank.') });
+    } else if (this.upKey(u) !== this.upWritten.get(h.id)) { h.rev++; out.write.push(h); }
+    if ((u.unpaid || 0) > unpaid0) this.houseTellKeepers(h, HS.warning(u, now, this.houseNear(h)) || h.name + ' could not pay its upkeep.');
+  }
+  /* the owner and co-owners in the world hear it */
+  private houseTellKeepers(h: House, msg: string) {
+    for (const id of [h.owner, ...h.lists.coowners]) { const v = this.actors.get(id); if (v && v.realmId === h.realmId) this.sink(v, 'combat', { k: 'house', op: 'upkeep', id: h.id, msg }); }
+  }
+  /* "north of Mynoc": the town the criers would name for the spot, if any */
+  private houseNear(h: House): string | null {
+    const rl = this.folk.get(h.realmId)?.roadlife; if (!rl) return null;
+    try { const t = rl.nearTown(h.x, h.y); return t ? 'near ' + rl.townName(t) : null; } catch { return null; }
+  }
+  /* the fall (H-6): the house goes from the world now; what it held lies in ruin piles at its middle, in transit until the gateway's
+     fall write commits (by 'house:<id>'). The deed is lost; the account may place a new house at once. */
+  private houseFall(h: House, why: 'unpaid' | 'visit', out: HouseFall[]) {
+    const SF = this.SF, realmId = h.realmId, key = 'house:' + h.id, items: any[] = [];
+    for (const t of h.store.values()) items.push(t.it);   // a secure container and what it held lie side by side
+    const purse = Math.max(0, Math.floor(h.up.purse || 0)); if (purse > 0) items.push(SF.newItem('gold', purse, null));
+    this.housesOf(realmId).delete(h.id); this.rehouse(realmId); this.stats.houses = Math.max(0, this.stats.houses - 1); this.stats.housesFallen++; this.upWritten.delete(h.id);
+    if (h.doorOpen) this.houseDoorsOpen = Math.max(0, this.houseDoorsOpen - 1);
+    const rs = HS.rects(h.plan, h.x, h.y, h.side); let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+    for (const q of rs) { x0 = Math.min(x0, q[0]); y0 = Math.min(y0, q[1]); x1 = Math.max(x1, q[2]); y1 = Math.max(y1, q[3]); }
+    const cx = (x0 + x1) / 2, cy = (y0 + y1) / 2, piles: string[] = [], life = Math.max(ITEMS.pileLife, ITEMS.corpseLife);
+    for (let i = 0; i < items.length; i += ITEMS.pileCap) {
+      const chunk = items.slice(i, i + ITEMS.pileCap), n = piles.length;
+      const r = this.addRemains(realmId, { name: 'ruins of ' + h.name, items: chunk, x: cx + (n % 3) * .6, y: cy + Math.floor(n / 3) * .6, sect: 0, life, pile: true });
+      this.inTransit(key, chunk); piles.push(r.id);
+      if (this.ledger) { const g = goldIn(chunk); this.ledger.sys(realmId, key, { op: 'house.fall', moves: { [key]: -g, [GROUND]: g }, items: itemMoves(chunk, key, r.id), detail: { house: h.id, why, owner: h.owner, pile: r.id } }); }   // a move, not a sink: the gold is on the ground now
+    }
+    if (!piles.length && this.ledger) this.ledger.sys(realmId, key, { op: 'house.fall', moves: {}, items: [], detail: { house: h.id, why, owner: h.owner } });
+    const ev = { k: 'house', op: 'remove', id: h.id };
+    for (const v of this.actors.values()) if (v.viewing && v.realmId === realmId) { this.sink(v, 'combat', ev); if (v.houseIn === h.id) v.houseIn = undefined; }
+    this.houseTellKeepers(h, h.name + (why === 'unpaid' ? ' has fallen: four weeks of upkeep went unpaid.' : ' has fallen: nobody who keeps it came by in ' + HS.visitFall + ' days.') + (items.length ? ' What it held lies in the ruins, free for anyone to take.' : ''));
+    out.push({ id: h.id, realmId, key, piles, why });
+  }
+  /* the gateway wrote these houses on their own (realm write) as they were at rev: the database has them */
+  houseRealmWritten(list: { id: string; realmId: string; rev: number; up: string }[], ok: boolean) {
+    for (const w of list) {
+      const h = this.housesOf(w.realmId).get(w.id);
+      if (ok) { if (h && w.rev > h.saved) h.saved = w.rev; if (h && h.saved >= h.rev) h.dirtyBy.clear(); if (h && this.upWritten.get(w.id) === undefined) this.upWritten.set(w.id, w.up); }
+      else if (this.upWritten.get(w.id) === w.up) this.upWritten.delete(w.id);   // written again at the next pass
+    }
+  }
+  /* what a realm write of this house takes at its turn (null: it fell or is pending: the fall write, or its placer's, carries it) */
+  houseRealmSnap(realmId: string, id: string) {
+    const h = this.housesOf(realmId).get(id); if (!h || h.pending) return null;
+    const up = this.upKey(h.up); this.upWritten.set(id, up);
+    return { h: Object.assign({}, h, { lists: JSON.parse(JSON.stringify(h.lists)), flags: Object.assign({}, h.flags), up: Object.assign({}, h.up), pending: null }) as House, up };
+  }
+  /* the fall's write committed (or, for a retry, is still to come): its piles are the ground's now */
+  houseFallWritten(f: HouseFall, mark: number) { this.settledUpTo(f.key, mark); }
+  /* the owner comes into the world: the weeks paid by promise while they were away leave their bank now (one 'housing' row). A bank
+     that no longer holds it all (it cannot shrink while its owner is away, so only a defect gets here) pays nothing: the weeks go back
+     to unpaid, as if never paid. */
+  private houseDebtIn(a: Actor) {
+    if (!a.ch || !this.SF) return;
+    for (const h of this.housesOf(a.realmId).values()) {
+      const u = h.up, debt = Math.max(0, Math.floor(u.debt || 0)); if (h.owner !== a.characterId || !debt || h.pending) continue;
+      const have = this.SF.count(a.ch.bank, 'gold');
+      if (have >= debt) {
+        if (!this.SF.removeQty(a.ch.bank, 'gold', debt)) continue;
+        if (this.ledger) this.ledger.character(a.characterId, { realm: a.realmId, op: 'house.upkeep', req: null, category: 'housing', gold: -debt, moves: { [a.characterId]: -debt }, items: [], detail: { house: h.id, away: 1 } });
+        this.sink(a, 'combat', { k: 'house', op: 'upkeep', id: h.id, msg: 'While you were away ' + h.name + '\'s upkeep took ' + debt.toLocaleString('en-GB') + ' gold from your bank.' });
+      } else {
+        const weeks = Math.ceil(debt / Math.max(1, HS.upkeep(h.plan))); u.unpaid = (u.unpaid || 0) + weeks; if (u.retry === null || u.retry === undefined) u.retry = this.houseClock(a.realmId) + HS.retryEvery;
+        if (this.ledger) this.ledger.character(a.characterId, { realm: a.realmId, op: 'house.upkeep', req: null, moves: {}, items: [], detail: { house: h.id, short: debt, unpaid: weeks } });   // no gold moved; the house row changes with this write
+      }
+      u.debt = 0; h.rev++; h.dirtyBy.add(a.characterId); this.upWritten.set(h.id, this.upKey(u)); this.stats.houseDebtsSettled++;
+      this.inventoryChanged(a, false);   // the next save carries the bank and the house together
+    }
+  }
+  /* the owner or a co-owner comes into the world: a house that owes upkeep or has gone quiet says so (design 7.3) */
+  private houseWarnIn(a: Actor) {
+    const now = this.houseClock(a.realmId);
+    for (const h of this.housesOf(a.realmId).values()) {
+      if (h.owner !== a.characterId && !h.lists.coowners.includes(a.characterId)) continue;
+      const msg = HS.warning(h.up, now, this.houseNear(h)); if (msg) this.sink(a, 'combat', { k: 'house', op: 'upkeep', id: h.id, warn: 1, msg });
+    }
+  }
+  /* MP-08h-05 (the #458 open item): a pile dropped on a standing house's floor keeps (design section 6: loose items are the owner's to
+     tidy; the ground's decay is paused while the house stands), up to the house's loose cap; and ruins still being written keep too */
+  private groundKeeps(r: Remains): boolean {
+    if (!r.pile || r.ship || r.owner || r.chest) return false;
+    for (const it of r.cont.items) { const t = this.settling.get(it.sid); if (t && t.by.startsWith('house:')) return true; }
+    const w = this.worldOf(r.realmId); if (!w.hin || !w.hin.size || !COL.houseAt(w, r.s.x, r.s.y)) return false;
+    const h = houseAtPoint(this.housesOf(r.realmId).values(), r.s.x, r.s.y); if (!h || h.pending) return false;
+    let n = 0; const rs = HS.rects(h.plan, h.x, h.y, h.side);   // the cap, first come first kept: the piles put down before this one count
+    for (const o of this.remains.values()) if (o.nid < r.nid && o.pile && o.realmId === r.realmId && !o.ship && !o.owner && !o.chest && HS.inside(rs, Math.floor(o.s.x), Math.floor(o.s.y))) n += o.cont.items.length;
+    return n + r.cont.items.length <= HS.looseCap;
+  }
+
   /* the gateway read how many houses the account owns in other realms */
   setHouseAway(characterId: string, n: number) { const a = this.actors.get(characterId); if (a) a.houseAway = Math.max(0, Math.floor(n) || 0); }
   /* the houses this character placed whose rows are not in the database yet, and (MP-08h-03) the standing houses this character
@@ -2143,7 +2298,7 @@ export class World {
     /* everything checked: the deed leaves the pack and the house stands, in this one step */
     const i = ch.pack.items.indexOf(deed); if (i < 0) return 'That deed is not in your backpack.';
     if (deed.qty > 1) return 'That deed cannot be used.';   // deeds never stack; a stacked one is not a deed this build made
-    const now = this.houseClock();
+    const now = this.houseClock(a.realmId);
     const h: House = { id: crypto.randomUUID(), realmId: a.realmId, plan: planId, x: x!, y: y!, side, name: HS.cleanName(a.info.name + '\'s ' + plan.n.toLowerCase(), plan.n),
       owner: a.characterId, account: a.accountId, ownerName: a.info.name, lists: { coowners: [], friends: [], bans: [], names: {} }, up: HS.fresh(planId, now), createdAt: now, pending: { by: a.characterId, deed },
       flags: { keyId: newHouseKeyId(), open: false }, rev: 1, saved: 1, dirtyBy: new Set<string>(), doorOpen: false, doorUntil: 0, doorCd: 0,
@@ -2249,7 +2404,7 @@ export class World {
       case 'down': case 'secure': {
         const it = typeof cmd.item === 'string' ? ch.pack.items.find((i: any) => i && i.sid === cmd.item) : null; if (!it) return 'That item is not in your backpack.';
         const secure = cmd.op === 'secure', spot = { x: hr2(a.s.x), y: hr2(a.s.y) };
-        const why = HS.downRefusal({ role, inside, dead: a.ghost, pending: !!h.pending, neglected: HS.condition(h.up, this.houseClock()).noNewLockdowns, used: HS.storeUsed(h.store.values()), plan: h.plan, it, def: SF.ITEMS[it.id], secure })
+        const why = HS.downRefusal({ role, inside, dead: a.ghost, pending: !!h.pending, neglected: HS.condition(h.up, this.houseClock(h.realmId)).noNewLockdowns, used: HS.storeUsed(h.store.values()), plan: h.plan, it, def: SF.ITEMS[it.id], secure })
           || (SF.itemShapeOk(it) ? null : 'That item is damaged.'); if (why) return why;
         const acc = secure ? (HS.ACCESS.includes(cmd.access as HS.Access) ? cmd.access as HS.Access : HS.STORE.ACCESS) : undefined;
         if (acc === 'owner' && role !== 'owner') return 'Only the owner may keep a container to the owner alone.';   // review L2
@@ -2326,7 +2481,7 @@ export class World {
     const role = this.roleIn(h, a), plan = HS.plan(h.plan)!, used = HS.storeUsed(h.store.values()), co = HS.may(role, 'down');
     const inside = HS.inside(HS.rects(h.plan, h.x, h.y, h.side), Math.floor(a.s.x), Math.floor(a.s.y));
     const out: any = { id: h.id, role, inside: inside ? 1 : 0, down: used.down, downCap: plan.lockdowns, secure: used.secure, secureCap: plan.secures, box: HS.STORE.BOX, reach: HS.STORE.REACH,
-      neglected: HS.condition(h.up, this.houseClock()).noNewLockdowns ? 1 : 0, items: [] as any[], boxes: [] as any[] };
+      neglected: HS.condition(h.up, this.houseClock(h.realmId)).noNewLockdowns ? 1 : 0, items: [] as any[], boxes: [] as any[] };
     for (const [sid, t] of h.store) {
       if (t.st === 'down' && co) out.items.push(Object.assign(publicItem(t.it), { x: hr2(t.x), y: hr2(t.y) }));
       if (t.st !== 'secure') continue;
@@ -2610,9 +2765,14 @@ export class World {
     this.sink(a, 'combat', { k: 'house', op: 'sign', s: this.signView(h, a) });
   }
   private signView(h: House, a: Actor) {
-    const role = this.roleIn(h, a), now = this.houseClock(), plan = HS.plan(h.plan)!;
+    const role = this.roleIn(h, a), now = this.houseClock(h.realmId), plan = HS.plan(h.plan)!;
     const out: any = { id: h.id, name: h.name, owner: h.ownerName, plan: plan.n, cond: HS.condition(h.up, now).n, role, doors: h.flags.open ? 'open' : 'locked', door: h.doorOpen ? 1 : 0,
       pending: h.pending ? 1 : 0, key: this.houseKeyIn(a, h) ? 1 : 0, caps: HS.CAPS, fee: HS.REKEY_FEE };
+    if (HS.may(role, 'refresh')) {   // MP-08h-05: the upkeep, for the owner and co-owners (design 7)
+      const c = HS.condition(h.up, now), wk = HS.upkeep(h.plan);
+      out.up = { week: wk, purse: Math.max(0, h.up.purse || 0), room: HS.prepayRoom(h.up), weeks: HS.prepayWeeks, unpaid: c.unpaid, owed: c.owed, due: Math.max(0, Math.ceil((h.up.due - now) / HS.DAY)),
+        quiet: Math.max(0, Math.floor((now - h.up.visited) / HS.DAY)), left: c.days, noDown: c.noNewLockdowns ? 1 : 0, debt: Math.max(0, h.up.debt || 0), frozen: HS.decayOn ? 0 : 1 };
+    }
     if (HS.may(role, 'friends')) {
       const names = h.lists.names || {}, ent = (cid: string) => ({ ref: listRef(h.id, cid), name: names[cid] || 'Someone', you: cid === a.characterId ? 1 : 0 });
       out.lists = { coowners: h.lists.coowners.map(ent), friends: h.lists.friends.map(ent), bans: h.lists.bans.map(ent) };
@@ -2632,13 +2792,13 @@ export class World {
     if (a.ghost) return 'The dead cannot do that.';
     if (!this.atSign(a, h)) return 'Walk up to the sign, or step inside.';
     if (h.pending) return 'The house is still being saved. Try again in a moment.';
-    const before = { name: h.name, lists: JSON.parse(JSON.stringify(h.lists)), flags: Object.assign({}, h.flags), rev: h.rev, dirtyBy: new Set(h.dirtyBy) };   // review M3: World.command puts the character back, this puts the house back
+    const before = { name: h.name, lists: JSON.parse(JSON.stringify(h.lists)), flags: Object.assign({}, h.flags), up: Object.assign({}, h.up), rev: h.rev, dirtyBy: new Set(h.dirtyBy) };   // review M3: World.command puts the character back, this puts the house back
     try { return this.houseEditOp(a, h, cmd); } catch (e) { Object.assign(h, before); throw e; }
   }
   private houseEditOp(a: Actor, h: House, cmd: HouseCmd): string | null {
     const role = this.roleIn(h, a), SF = this.SF;
     const who = { id: a.characterId, account: a.accountId }, lists = { owner: h.owner, account: h.account, ...h.lists };
-    let say = '', journal: { op: string; gold?: number; items?: ItemMove[]; detail?: Record<string, unknown> } | null = null;
+    let say = '', journal: { op: string; gold?: number; moves?: Record<string, number>; items?: ItemMove[]; detail?: Record<string, unknown> } | null = null;
     switch (cmd.op) {
       case 'name': {
         if (!HS.may(role, 'name')) return 'Only the owner may name the house.';
@@ -2694,10 +2854,40 @@ export class World {
         say = 'The locks are changed: every old key is useless. Two new keys: one in your backpack (or bank), one in your bank.';
         break;
       }
+      /* MP-08h-05 (design 7.1): gold from the backpack into the house's upkeep purse, up to prepayWeeks weeks ahead (a move: the purse
+         is the house's, holder 'house:<id>'); and every unpaid week at once (backpack, then bank: a 'housing' sink) */
+      case 'prepay': {
+        if (!HS.may(role, 'refresh')) return 'Only the owner or a co-owner may pay the upkeep.';
+        const room = HS.prepayRoom(h.up), inPack = SF.count(a.ch.pack, 'gold');
+        if (!room) return 'The purse already holds ' + HS.prepayWeeks + ' weeks of upkeep.';
+        const want = Number.isSafeInteger(cmd.gold) && cmd.gold! > 0 ? cmd.gold! : room, n = Math.min(want, room, inPack);
+        if (n < 1) return 'You carry no gold to put in the purse.';
+        if (!SF.removeQty(a.ch.pack, 'gold', n)) return 'Not enough gold.';
+        h.up.purse = Math.max(0, h.up.purse || 0) + n; this.stats.housePrepaid += n;
+        journal = { op: 'house.prepay', gold: 0, moves: { [a.characterId]: -n, ['house:' + h.id]: n }, detail: { house: h.id } };
+        const wk = Math.floor(h.up.purse / Math.max(1, HS.upkeep(h.plan)));
+        say = n.toLocaleString('en-GB') + ' gold into the upkeep purse. It holds ' + h.up.purse.toLocaleString('en-GB') + ' gold: ' + wk + ' week' + (wk === 1 ? '' : 's') + ' of upkeep.';
+        break;
+      }
+      case 'pay': {
+        if (!HS.may(role, 'refresh')) return 'Only the owner or a co-owner may pay the upkeep.';
+        const owed = (h.up.unpaid || 0) * HS.upkeep(h.plan); if (!owed) return 'Nothing is owed.';
+        const inPack = SF.count(a.ch.pack, 'gold'), inBank = SF.count(a.ch.bank, 'gold');
+        if (inPack + inBank < owed) return 'The house owes ' + owed.toLocaleString('en-GB') + ' gold (backpack first, then bank). You have ' + (inPack + inBank).toLocaleString('en-GB') + '.';
+        const fp = Math.min(inPack, owed);
+        if (fp && !SF.removeQty(a.ch.pack, 'gold', fp)) return 'Not enough gold.';
+        if (owed - fp && !SF.removeQty(a.ch.bank, 'gold', owed - fp)) { if (fp) SF.addItem(a.ch.pack, SF.newItem('gold', fp, null)); return 'Not enough gold.'; }
+        if (HS.payArrears(h.up, owed) !== owed) throw new Error('arrears changed under the payment');
+        this.stats.houseWeeksPaid += owed / Math.max(1, HS.upkeep(h.plan)); this.stats.houseUpkeepGold += owed;
+        journal = { op: 'house.upkeep', gold: -owed, detail: { house: h.id, arrears: 1 } };
+        say = 'Paid ' + owed.toLocaleString('en-GB') + ' gold: the upkeep of ' + h.name + ' is clear.';
+        break;
+      }
       default: return 'Unknown house command.';
     }
+    if (cmd.op === 'prepay' || cmd.op === 'pay') { HS.visit(h.up, this.houseClock(h.realmId)); this.upWritten.set(h.id, this.upKey(h.up)); }   // paying at the sign is a visit too; this write carries the upkeep
     h.rev++; h.dirtyBy.add(a.characterId); this.stats.houseEdits++;   // every editor's next write carries the house until the database has this revision (review M2)
-    if (this.ledger) this.ledger.character(a.characterId, journal ? { realm: a.realmId, op: journal.op, category: 'housing', gold: journal.gold || 0, moves: { [a.characterId]: journal.gold || 0 }, items: journal.items || [], detail: journal.detail || {} }
+    if (this.ledger) this.ledger.character(a.characterId, journal ? { realm: a.realmId, op: journal.op, category: 'housing', gold: journal.gold || 0, moves: journal.moves || { [a.characterId]: journal.gold || 0 }, items: journal.items || [], detail: journal.detail || {} }
       : { realm: a.realmId, op: 'house.' + cmd.op, moves: {}, items: [], detail: { house: h.id } });   // a list or sign change: a row with no gold, so the write that carries it is journaled too
     if (cmd.op === 'name') { const ev = { k: 'house', op: 'add', h: this.houseView(h) }; for (const v of this.actors.values()) if (v.viewing && v.realmId === a.realmId) this.sink(v, 'combat', ev); }
     this.sink(a, 'combat', { k: 'house', op: 'done', id: h.id, msg: say });
@@ -2721,7 +2911,7 @@ export class World {
     const role = this.roleIn(h, a);
     if (role === 'banned') { this.houseEject(h, a, 'You are banned from this house.'); return; }
     if (this.stdCarrier(a)) { this.houseEject(h, a, 'No roof hides a town\'s standard.'); return; }   // BW-06 (security review M4): a bearer stays under the sky
-    if (HS.may(role, 'refresh')) HS.visit(h.up, this.houseClock());   // kept in memory; written with the house's next change (MP-08h-05 owns the clock)
+    if (HS.may(role, 'refresh')) HS.visit(h.up, this.houseClock(h.realmId));   // kept in memory; written with the house's next change (MP-08h-05 owns the clock)
   }
   /* a character comes into the world on a house floor: unless it is the owner, a co-owner or a friend, it stands outside the door */
   private houseArrive(a: Actor) {
@@ -2743,7 +2933,7 @@ export class World {
       const inside = HS.inside(HS.rects(h.plan, h.x, h.y, h.side), Math.floor(a.s.x), Math.floor(a.s.y));
       const role = this.roleIn(h, a), why = HS.doorRefusal({ role, inside, open: h.flags.open, hasKey: !inside && !HS.may(role, 'door') && this.houseKeyIn(a, h) });
       if (why) return why;
-      if (!inside && HS.may(role, 'refresh')) HS.visit(h.up, this.houseClock());
+      if (!inside && HS.may(role, 'refresh')) HS.visit(h.up, this.houseClock(h.realmId));
       h.doorOpen = true; h.doorUntil = this.now + HS.DOOR_OPEN_S; this.houseDoorsOpen++;
     } else {
       if (this.houseDoorBlocked(h, door)) return 'Something is standing in the doorway.';
@@ -4153,6 +4343,7 @@ export class World {
     const now = this.now;
     for (const r of [...this.remains.values()]) {
       if (!(now >= r.expires || (r.pile && !r.cont.items.length))) continue;
+      if (r.cont.items.length && this.housesLoaded.size && this.groundKeeps(r)) { r.expires = now + ITEMS.pileLife; continue; }   // MP-08h-05: kept on a standing house's floor (or ruins still being written)
       if (r.cont.items.length) {   // a recorded sink: what decays with the remains leaves the world
         const itemDefs: Record<string, number> = {}; let gold = 0;
         for (const it of r.cont.items) { itemDefs[it.id] = (itemDefs[it.id] || 0) + it.qty; if (it.id === 'gold') gold += it.qty; }

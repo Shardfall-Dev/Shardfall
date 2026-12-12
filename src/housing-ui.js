@@ -164,6 +164,8 @@ function hsNews(p) {
   /* MP-08h-04: the house's lock downs and secure containers where they stand (everyone), and the storage window (you) */
   if (p.op === 'things') { if (typeof p.id === 'string' && Array.isArray(p.t)) HSU.things.set(p.id, p.t.slice(0, 600)); return; }   // shown on coming in (may come before the house itself)
   if (p.op === 'storage') { if (!p.s || typeof p.s.id !== 'string') return; HSU.store = p.s; HSU.storeErr = ''; if (typeof PANEL !== 'undefined' && PANEL === 'hstore') renderPanel(true); return; }
+  /* MP-08h-05: a week paid, a week that could not be paid, a warning at login, the fall */
+  if (p.op === 'upkeep') { if (p.msg) log(String(p.msg), p.warn || /fallen|owes|could not|not seen/.test(String(p.msg)) ? '#ffb070' : '#e8d8b0'); if (typeof PANEL !== 'undefined' && PANEL === 'hsign' && HSU.signFor === p.id) hsSend('house', { op: 'sign', id: p.id }); return; }
   if (p.op === 'listed' || p.op === 'ejected') { log(p.msg || '', p.op === 'listed' && p.list !== 'bans' ? '#7ee08a' : '#ffb070'); if (p.op === 'ejected' && typeof PANEL !== 'undefined' && PANEL === 'hsign') closePanel(); return; }
 }
 
@@ -223,6 +225,7 @@ function hsSignHtml(s, near) {
     h += `<div class="acts">${btn('hsdoors', s.doors === 'open' ? 'Lock the doors' : 'Open doors to all', { o: s.doors === 'open' ? '0' : '1' })}${btn('hsrekey', HSU.rekeyArm ? 'Pay ' + s.fee + ' gold: change the locks' : 'Change the locks…', {}, HSU.rekeyArm ? 'ac' : '')}</div>`;
     h += `<p class="note">Changing the locks makes every old key useless (${s.fee} gold, backpack then bank) and gives you two new keys.</p>`;
   }
+  if (s.up) h += hsUpkeepHtml(s.up);   /* MP-08h-05 */
   if (s.lists) for (const l of ['coowners', 'friends', 'bans']) {
     const arr = s.lists[l] || []; if (!co && !arr.length) continue;
     h += `<div class="sec">${HS_LIST_N[l]} <span class="note">${arr.length}/${(s.caps || {})[l] || ''}</span></div>`;
@@ -297,6 +300,22 @@ function hsStoreHtml(s) {
 PANELS.hstore = hsStorePanel;
 const hsStoreGo = p => { const s = hsStoreCur(); if (!s) return; HSU.storeErr = ''; if (!hsSend('house', Object.assign({ id: s.id }, p))) { HSU.storeErr = 'A moment…'; renderPanel(true); } };
 ACT.hsstore = () => { const s = hsCur(); if (s) hsOpenStore(s.id); };
+/* MP-08h-05: the upkeep (owner and co-owners): the weekly fee, the purse and what it covers, arrears, the visit clock */
+function hsUpkeepHtml(u) {
+  const g = n => Number(n || 0).toLocaleString('en-GB'), wk = Math.max(1, +u.week || 1), cover = Math.floor((+u.purse || 0) / wk);
+  let h = '<div class="sec">Upkeep</div>';
+  if (u.frozen) h += '<p class="note">Upkeep is paused on this server.</p>';
+  h += `<div class="row"><span class="nm">Weekly fee</span><span class="v">${g(u.week)} gold</span></div>`;
+  h += `<div class="row"><span class="nm">Upkeep purse</span><span class="v">${g(u.purse)} gold (${cover} week${cover === 1 ? '' : 's'})</span></div>`;
+  h += `<p class="note">The next week falls due in ${u.due} day${u.due === 1 ? '' : 's'}. It is paid from the purse first, then from your bank${u.debt ? '; ' + g(u.debt) + ' gold is owed from your bank and leaves it when you next come in' : ''}.</p>`;
+  if (u.unpaid) h += `<p class="note" style="color:#ffb070" role="alert">${u.unpaid} week${u.unpaid === 1 ? '' : 's'} unpaid: ${g(u.owed)} gold.${u.noDown ? ' Nothing more can be locked down until it is paid.' : ''}${u.left !== null && u.left !== undefined ? ' The house falls in ' + u.left + ' day' + (u.left === 1 ? '' : 's') + ' unless it is paid.' : ''}</p><div class="acts">${btn('hspay', 'Pay ' + g(u.owed) + ' gold now')}</div>`;
+  if (u.quiet >= 30) h += `<p class="note" style="color:#ffb070">Nobody who keeps the house has come by in ${u.quiet} days. A visit by the owner or a co-owner keeps it standing (it falls after 90).</p>`;
+  if (u.room > 0) h += `<div class="acts">${btn('hsprepay', 'Fill the purse (' + g(Math.min(u.room, typeof SF !== 'undefined' && P && P.pack ? SF.count(P.pack, 'gold') : u.room)) + ' gold)')}${u.room >= wk ? btn('hsprepay', 'Add one week (' + g(wk) + ')', { g: String(wk) }) : ''}</div>`;
+  h += `<p class="note">The purse takes up to ${u.weeks} weeks ahead, from your backpack. A house falls after four unpaid weeks, or ninety days without a visit; what it held then lies in its ruins for anyone to take.</p>`;
+  return h;
+}
+ACT.hspay = () => { const s = hsCur(); if (s) hsGo({ op: 'pay', id: s.id }); };
+ACT.hsprepay = d => { const s = hsCur(); if (!s) return; const n = parseInt(d && d.g, 10); hsGo(Number.isSafeInteger(n) && n > 0 ? { op: 'prepay', id: s.id, gold: n } : { op: 'prepay', id: s.id }); };
 ACT.hsdown = d => hsStoreGo({ op: 'down', item: String(d.s) });
 ACT.hssecure = d => hsStoreGo({ op: 'secure', item: String(d.s) });
 ACT.hsrelease = d => hsStoreGo({ op: 'release', item: String(d.s) });

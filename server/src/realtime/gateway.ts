@@ -56,7 +56,7 @@ import GH = require('../../../shared/greenhand');   // the Greenhand standing (d
 import { originAllowed, requestOrigin } from '../auth/guard';
 import type { Sessions } from '../auth/sessions';
 import type { Characters } from '../characters/service';
-import { COMMAND_UNDONE, UndoFailed, type World, type Actor, type SnapCtx } from '../world/world';
+import { COMMAND_UNDONE, UndoFailed, type World, type Actor, type SnapCtx, type HouseFall } from '../world/world';
 import { rowsOf, ITEMS, stamp, allItems } from '../world/items';
 import { applyCmd, journalOf, type GmCmd } from '../gm/commands';
 import type { Tx } from '../db/pool';
@@ -71,6 +71,7 @@ import { lingerLine } from '../world/logout';   // D-05
 import HS = require('../../../shared/housing');   // MP-08h-02
 import WX = require('../../../shared/weather');   // UOR-9a: the welcome carries the server's wall clock (src/weather.js wxSync)
 import { isHouseTaken, type House, type HouseStore, type HouseItemWrite } from '../world/housing';
+import type { Entry as JournalRow } from '../world/ledger';
 import { SHIPS } from '../world/ships';   // UOR-6 step 2
 import { HELP, cleanText, pageRefusal, stuckRefusal, hear, heardFor, pageView, type Heard } from '../world/help';   // MP-08d
 import type { HelpPages, PageWorld } from '../gm/pages';
@@ -105,6 +106,7 @@ export function encodeState(payload: { moves?: unknown[] } & Record<string, unkn
 }
 /* MP-02-03: value commands waiting behind an unconfirmed one (per character); request ids remembered per character, and for
    how long; how soon a failed item write is tried again (doubling up to the cap) */
+export const HOUSE_PASS = { everyMs: 3_600_000, firstMs: 60_000 };   // MP-08h-05: the houses' upkeep pass, hourly (design 7.1)
 export const VALUE = { maxWaiting: 8, rememberIds: 64, rememberMs: 10 * 60_000, retryMs: 1000, retryMaxMs: 15_000,
   retryKeyMin: 16 };   // a request id this long (a UUID, a random token) is a retry key, remembered across reconnects; shorter ids are per-connection labels
 const SAVING = 'The server is still saving your last change. Try again in a moment.';
@@ -164,7 +166,7 @@ export class Gateway implements PageWorld {
   private onFenced(why?: string) {
     if (this.fenced) return;
     this.fenced = true;
-    if (this.saver) clearInterval(this.saver); this.saver = null;
+    if (this.saver) clearInterval(this.saver); this.saver = null; this.stopHousePass();
     if (this.retryTimer) { clearTimeout(this.retryTimer); this.retryTimer = null; }
     this.unsaved.clear();
     this.log.fatal({ connections: this.conns.size, present: this.presence.size }, why || 'realm taken over by another server process: closing every connection and saving nothing more');
@@ -210,6 +212,75 @@ export class Gateway implements PageWorld {
   /* MP-08h-02: the houses table (the app attaches it with the living world) */
   private houseStore: HouseStore | null = null;
   attachHouses(store: HouseStore) { this.houseStore = store; }
+  /* ---------- MP-08h-05: the houses' hourly upkeep pass and the writes of the realm's own it makes (World.housePass) ----------
+     Every HOUSE_PASS.everyMs (and once HOUSE_PASS.firstMs after the houses are attached): per realm, the absent owners' bank gold is
+     read (one query), the pass runs, and then, in the one save queue:
+       · a house it changed (a purse payment, an unpaid week, a visit, a debt) is written on its own: its row at its revision with the
+         purse's journal rows, under the realm's epoch (houseRealmWrite). A character write that carries the house first takes those
+         rows instead (saveItems), so a row's gold and its journal always land together;
+       · a house that fell is written once its piles are snapshotted with the ground by the fall's own writer key: the ground row,
+         the delete of the house (its items go with it, on delete cascade) and the journal rows, in one transaction
+         (houseFallWrite). Until it commits the piles are in transit (nobody takes from them, no other write carries them); if it
+         fails it is tried again at the next pass, and a restart before it simply finds the house standing again. */
+  private houseTimer: NodeJS.Timeout | null = null; private houseFirst: NodeJS.Timeout | null = null;
+  private houseFalls = new Map<string, HouseFall & { queued?: boolean }>();
+  private housePassing: Promise<void> | null = null;
+  startHousePass(everyMs = HOUSE_PASS.everyMs, firstMs = HOUSE_PASS.firstMs) {
+    this.stopHousePass();
+    this.houseFirst = setTimeout(() => void this.housePassNow(), firstMs); this.houseFirst.unref?.();
+    this.houseTimer = setInterval(() => void this.housePassNow(), everyMs); this.houseTimer.unref?.();
+  }
+  stopHousePass() { if (this.houseTimer) clearInterval(this.houseTimer); if (this.houseFirst) clearTimeout(this.houseFirst); this.houseTimer = null; this.houseFirst = null; }
+  housePassNow(): Promise<void> {
+    if (!this.housePassing) this.housePassing = this.housePassRun().catch(e => this.log.error({ err: (e as Error).message }, 'the house upkeep pass failed; it runs again at the next hour')).finally(() => { this.housePassing = null; });
+    return this.housePassing;
+  }
+  private async housePassRun() {
+    const store = this.houseStore; if (!store || !this.living || this.fenced || this.stopping) return;
+    const jobs: Promise<unknown>[] = [];
+    for (const realmId of [...this.living.realms.keys()]) {
+      if (this.fenceOf(realmId) === false) continue;
+      const want = this.world.houseBanksWanted(realmId); let banks = new Map<string, number>();
+      if (want.length) try { banks = await store.bankGold(want); } catch (e) { this.log.warn({ err: (e as Error).message, realm: realmId, owners: want.length }, 'reading absent house owners\' banks failed; their houses wait for the next pass'); }
+      let r: ReturnType<World['housePass']> = { write: [], fell: [] };
+      this.world.guard('housePass', () => { r = this.world.housePass(realmId, banks); });
+      for (const h of r.write) jobs.push(this.houseRealmWrite(realmId, h.id));
+      for (const f of r.fell) { this.houseFalls.set(f.id, f); this.log.info({ realm: realmId, house: f.id, why: f.why, piles: f.piles.length }, 'a house fell'); }
+    }
+    for (const f of this.houseFalls.values()) jobs.push(this.houseFallWrite(f));
+    await Promise.all(jobs);
+  }
+  /* one house's row (and its purse's journal rows) on its own, under the realm's epoch, as it is when this write's turn comes */
+  private houseRealmWrite(realmId: string, id: string): Promise<unknown> {
+    const store = this.houseStore!, key = 'house:' + id; let snap: ReturnType<World['houseRealmSnap']> = null, journal: JournalRow[] = [];
+    const mine = () => snap ? [{ id, realmId, rev: snap.h.rev, up: snap.up }] : [];
+    return this.queue([], async () => {
+      const fence = this.fenceOf(realmId); if (!fence) throw new Error('a house write needs the realm\'s epoch');
+      snap = this.world.houseRealmSnap(realmId, id); if (!snap) return;   // it fell (its fall write takes the rows) or waits on its placer
+      journal = this.ledger ? this.ledger.takeSys(realmId, key) : [];
+      const h = snap.h; await store.realmTx(fence, journal, c => store.updateIn(c, h));
+    }, e => {
+      if (this.ledger) this.ledger.putBackSys(realmId, key, journal); journal = []; this.world.houseRealmWritten(mine(), false);
+      if (!this.refusedWrite(e, realmId)) this.log.error({ err: e.message, realm: realmId, house: id }, 'writing a house\'s upkeep failed; it is written again at the next pass');
+    }, () => { if (this.ledger) this.ledger.written(journal.length); journal = []; this.world.houseRealmWritten(mine(), true); });
+  }
+  /* a fallen house: the ground with its ruin piles (snapshotted by the fall's writer key), the house row deleted, the journal rows */
+  private houseFallWrite(f: HouseFall & { queued?: boolean }): Promise<unknown> {
+    if (f.queued) return Promise.resolve(); f.queued = true;
+    const store = this.houseStore!; let g: ReturnType<Living['capture']> = null, journal: JournalRow[] = []; const ctx: SnapCtx = { writer: f.key };
+    return this.queue([], async () => {
+      const fence = this.fenceOf(f.realmId); if (!fence || !this.living) throw new Error('a fallen house needs a write under the realm\'s epoch');
+      g = this.living.capture(f.realmId, ['ground'], ctx); if (!g) throw new Error('the ground could not be captured: the fall is written at the next pass');
+      g.snap!(); journal = this.ledger ? this.ledger.takeSys(f.realmId, f.key) : [];
+      const gw = g; await store.realmTx(fence, journal, async c => { await gw.write(c); await store.fallIn(c, f.id, f.realmId); });
+    }, e => {
+      f.queued = false; if (g) g.failed(); if (this.ledger) this.ledger.putBackSys(f.realmId, f.key, journal); journal = [];
+      if (!this.refusedWrite(e, f.realmId)) this.log.error({ err: e.message, realm: f.realmId, house: f.id }, 'writing a fallen house failed; it is tried again at the next pass');
+    }, () => {
+      if (g) g.done(); if (this.ledger) this.ledger.written(journal.length); journal = [];
+      this.world.houseFallWritten(f, ctx.mark ?? 0); this.houseFalls.delete(f.id);
+    });
+  }
   private retryGround(a: Actor, on: boolean) {
     if (on) this.groundRetry.add(a.characterId); else this.groundRetry.delete(a.characterId);
     if (this.living) this.living.holdGround(a.realmId, a.characterId, on);
@@ -239,7 +310,7 @@ export class Gateway implements PageWorld {
        and snapshotted together when its turn in the queue comes, not when it was asked for, so it is one instant of the world
        and a write queued earlier (this character's or anyone's) has committed or failed by then */
     let link: Link | null = null, b: Actor | null = null, journalB: JournalEntry[] = [], withGuild = false, withBanner = false, withVendors = false;
-    let houses: { h: House; insert: boolean }[] = [], hitems: HouseItemWrite[] = [];   // MP-08h-04: hitems, the house items this write carries   // MP-08h-02: the houses this write carries (copies; the live ones are marked written on commit); MP-08h-03: a new one is inserted, a changed one updated
+    let houses: { h: House; insert: boolean }[] = [], hitems: HouseItemWrite[] = [], hjournal: { realm: string; key: string; rows: JournalRow[] }[] = [];   // MP-08h-04: hitems, the house items this write carries   // MP-08h-02: the houses this write carries (copies; the live ones are marked written on commit); MP-08h-03: a new one is inserted, a changed one updated
     return this.queue([id], () => {
       const fence = this.fenceOf(a.realmId);
       if (fence === false) throw new Error('this process does not own the realm');
@@ -267,12 +338,14 @@ export class Gateway implements PageWorld {
       /* MP-08h-04: the house items this character moved into or out of a house (or changed) and the database does not hold yet, with
          the items they left or joined: both or neither. Taken at this write's turn, as the backpack is. */
       hitems = this.houseStore ? this.world.houseItemWrites(id) : [];
+      /* MP-08h-05: the purse's journal rows of a house this write carries go with the row that already reflects them */
+      hjournal = []; if (this.ledger) for (const x of houses) if (!x.insert) { const key = 'house:' + x.h.id, rows = this.ledger.takeSys(x.h.realmId, key); if (rows.length) hjournal.push({ realm: x.h.realmId, key, rows }); }
       if ((houses.length || hitems.length) && !fence) throw new Error('a house needs a write under the realm epoch: the items are not saved until it can be');
       const store = this.houseStore, list = houses, il = hitems, also = g || list.length || il.length ? async (c: Tx) => { if (g) await g.write(c); for (const x of list) await (x.insert ? store!.insertIn(c, x.h) : store!.updateIn(c, x.h)); if (il.length) await store!.itemsIn(c, il); } : undefined;
-      return this.chars.saveInventory(id, rows, progress, fence, also, journal);
+      return this.chars.saveInventory(id, rows, progress, fence, also, hjournal.length ? journal.concat(...hjournal.map(x => x.rows)) : journal);
     },
       e => {
-        left(); if (this.ledger) { this.ledger.putBackCharacter(id, journal); if (b) this.ledger.putBackCharacter(b.characterId, journalB); } journal = []; journalB = [];
+        left(); if (this.ledger) { this.ledger.putBackCharacter(id, journal); if (b) this.ledger.putBackCharacter(b.characterId, journalB); for (const x of hjournal) this.ledger.putBackSys(x.realm, x.key, x.rows); } journal = []; journalB = []; hjournal = [];
         const w = link && b && ctx.writer !== id ? b : a;   // MP-06-02: the ground went with whichever trader needed it
         if (withBanner) this.world.bannerWritten(id, false);   // still held: the retry carries the row again
         if (withVendors) this.world.vendorsFailed(id);   // UOR-4a: the vendors keep what the database holds as their base
@@ -285,7 +358,7 @@ export class Gateway implements PageWorld {
         this.itemWriteFailed(); this.log.error({ err: e.message, character: id, with: b ? b.characterId : undefined }, b ? 'saving a trade failed' : 'saving items failed');
       },
       () => {
-        ok = true; left(); if (this.ledger) this.ledger.written(journal.length + journalB.length); journal = []; journalB = [];
+        ok = true; left(); if (this.ledger) this.ledger.written(journal.length + journalB.length + hjournal.reduce((n, x) => n + x.rows.length, 0)); journal = []; journalB = []; hjournal = [];
         if (withGuild) this.world.guildSaved(id);   // MP-08c: the guild is in the database with its gold
         if (withBanner) this.world.bannerWritten(id, true);   // BW-08: the marks it carried are in the database with the piece
         if (withVendors) this.world.vendorsSaved(id);   // UOR-4a: the vendors this write carried are clean (or carry on from what it wrote)
@@ -1218,7 +1291,7 @@ export class Gateway implements PageWorld {
   stats() { return { connections: this.conns.size, present: this.presence.size, inWorld: this.world.actors.size, tick: this.world.tick, ...this.counters }; }
   /* stop: tell everyone, close every connection, and save where every character stands */
   async shutdown() {
-    if (this.heartbeat) clearInterval(this.heartbeat); if (this.sessionCheck) clearInterval(this.sessionCheck); if (this.saver) clearInterval(this.saver);
+    if (this.heartbeat) clearInterval(this.heartbeat); if (this.sessionCheck) clearInterval(this.sessionCheck); if (this.saver) clearInterval(this.saver); this.stopHousePass();
     if (this.retryTimer) { clearTimeout(this.retryTimer); this.retryTimer = null; }
     for (const id of [...this.stuck.keys()]) this.stopStuck(id, null);   // MP-08d
     for (const a of this.world.actors.values()) if (a.ch) void this.saveItems(a);

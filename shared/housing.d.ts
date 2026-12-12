@@ -9,7 +9,7 @@ export interface PlaceWorld { W: number; H: number; mask: Uint8Array; houses?: P
 export type PlaceResult = { ok: true; rects: Rect[] } | { ok: false; reason: string; text: string; tiles: [number, number][] };
 export interface HouseLists { owner: string; account?: string; coowners?: string[]; friends?: string[]; bans?: string[] }
 export interface Who { id: string; account?: string }
-export interface Upkeep { plan: string; placed: number; at?: number; due: number; unpaid: number; retry: number | null; purse: number; visited: number }
+export interface Upkeep { plan: string; placed: number; at?: number; due: number; unpaid: number; retry: number | null; purse: number; visited: number; debt?: number }   // debt (MP-08h-05): weeks paid from an absent owner's bank, taken when the owner comes back
 export interface Condition { id: string; n: string; unpaid: number; owed: number; days: number | null; noNewLockdowns: boolean; warn: boolean }
 export declare const VERSION: string;
 export declare const MARGIN: number, TOWN_GAP: number, NEAR_GAP: number, GROVE: number, HOUSE_GAP: number, PLACE_REACH: number, SIGN_REACH: number, PEACE_S: number, OP_PACE_MS: number,
