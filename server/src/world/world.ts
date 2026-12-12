@@ -60,7 +60,7 @@ import { SUMMON, SUMMONERS, summonSpawner, bossStage, bossCall, inPool, type Cal
 import { FIX, FX_EMPTY, fixtureRefusal, fixtureReward, fixtureWakes, fixtureOmen, fxSpawner, type FixtureState } from './fixtures';
 import { CHEST, chestKey, trapRoll, chestLoot, springTrap, chestRefusal, trapPower, type ChestState } from './chests';
 import { DIG, TRAP as TMAP_TRAP, tmapSpawner, mapSpot, newMap, creatureMap, decodeRefusal, digMap, digStill, levelOf, chestTier, treasureLoot, validSpot, type MapMaker, type TreasureRow } from './treasure';
-import { PET, BITE, tameMin, tameRefusal, beastBlow, cleanRows, cleanStabled, type StabledRow, isPackBeast, packCap, petSpot, petLimit, type PetRow, type PetOrder, CARE, loyaltyAt, petFood, HUNGRY_FOR, loreReport, herdDiff, hasCrook } from './pets';
+import { PET, BITE, tameMin, tameRefusal, beastBlow, cleanRows, cleanStabled, type StabledRow, isPackBeast, packCap, petSpot, petLimit, type PetRow, type PetOrder, type PetState, CARE, loyaltyAt, petFood, HUNGRY_FOR, loreReport, herdDiff, hasCrook } from './pets';
 import { CONJURE, CONJURE_EFFECTS, typeOf as conjType, speciesOf as conjSpecies, stateOf as conjState, slotsUsed, summonRefusal, pickVictim, boltOf, banishChance, type Victim } from './conjure';   // MP-05-06b, the summons
 import { CONTAINERS, CONTAINER_EFFECTS, chestAt, chestSpell, unsealed, runeBurst } from './containers';   // MP-05-06b, the containers group
 import { FIELDS, FIELD_EFFECTS, fieldPlan, solidList, segAt, fieldPayload, touch, solidKind, type Field } from './fields';   // MP-05-06b, the fields group
@@ -115,7 +115,7 @@ import type { RoadHost, RoadChar } from './roadlife';   // Living World part 2
 import type { Adv, AdvHost, Adventurers, FoeView, PreyView, BodyView } from './adventurers';   // MP-04-04d; MP-04-04e part 3
 import { Raids, type FightRow } from './raids';   // MP-04-01c
 import { Watch, WATCH, GUARD_FIGHTER, GUARD_CLOSE, townAt, guardPayload, type Guard, type Offender, type Beast, type WatchHost } from './watch';   // MP-04-03, the town watch (the PvP law, part 2)
-import { TRADE, sideOf, otherOf, offerable, fingerprint, offerView, recheck as tradeRecheck, takeOut, putIn, packGold, type Trade as PlayerTrade } from './trade';   // MP-06-02
+import { TRADE, sideOf, otherOf, offerable, fingerprint, offerView, recheck as tradeRecheck, takeOut, putIn, packGold, type Trade as PlayerTrade, type Side as TradeSide, PET_TRADE_LINES, petOfferRefusal, petsAfter } from './trade';   // UOR-3g: pets through the window   // MP-06-02
 import { USE, newUse, idle, useKind, potionRefusal, FA_WORD, slipNote, cap1 as capFirst, regenPerSec, flaskDamage, type UseState, type Flask } from './use';
 const rnd2 = (v: number) => Math.round(v * 100) / 100;
 
@@ -433,7 +433,7 @@ export class World {
   private sink: Sink = () => {};
   readonly viewRadius: number;
   stats = { houses: 0, housesPlaced: 0, housesRefused: 0, houseDoors: 0, houseEjects: 0, houseEdits: 0, errors: 0, lastTickAt: 0, ticks: 0, overruns: 0, lastStepMs: 0, maxStepMs: 0, totalStepMs: 0, inputsApplied: 0, inputsDropped: 0, stairs: 0, doors: 0, doorsRefused: 0, travels: 0, gatesOpened: 0, gateSteps: 0, voyages: 0, fieldsRaised: 0, fieldsDispelled: 0, inputsLate: 0, actors: 0, creatures: 0, creaturesActive: 0, creatureMs: 0, townsfolk: 0, guards: 0, guardKills: 0, entersDeferred: 0,
-    groundUnsaved: 0, groundDecayed: 0, groundDecayedItems: 0, groundDecayedGold: 0, commandsUndone: 0, undoFailed: 0, strokes: 0, nodesRefilled: 0, crafts: 0, repairs: 0, picks: 0, searches: 0, creaturesFound: 0, creaturesUnveiled: 0, veils: 0, unveiled: 0, hideTries: 0, loreUses: 0, begged: 0, meditations: 0, hidden: 0, revealed: 0, peopleFound: 0, trapsFound: 0, trapsDisarmed: 0, chestsOpened: 0, mapsDropped: 0, mapsDecoded: 0, treasuresDug: 0, wrecks: 0, serpents: 0, trapsSprung: 0, mimicsWoken: 0, levers: 0, fixturesUsed: 0, fixturesBack: 0, fixturesWoke: 0, summoned: 0, floods: 0, floodBurns: 0, tamed: 0, petsDied: 0, petPvp: 0, petsFed: 0, petsWild: 0, vetTreated: 0, lores: 0, herded: 0, conjured: 0, banished: 0, conjuredFaded: 0, drillsRisen: 0, drillsGone: 0, carved: 0, kindling: 0, firesLit: 0, campsMade: 0, campsCleared: 0, creatureBites: 0, creatureKills: 0, tradesOpened: 0, tradesDone: 0, songs: 0, calmed: 0, enticed: 0, provoked: 0, snoops: 0, snoopsFailed: 0, steals: 0, stolen: 0, stolenFromPeople: 0, thievesCaught: 0, tracks: 0, locksTurned: 0, boxesDisarmed: 0, partiesFormed: 0, partyJoins: 0, guildsFounded: 0, guildJoins: 0, guildsEnded: 0, guildWars: 0, guildWarsEnded: 0, petsStabled: 0, petsClaimed: 0, petsBought: 0, packMoves: 0, packsDropped: 0, shipsSunk: 0, shipsCarryFail: 0, wearied: 0, wearyEnded: 0, bannerKills: 0, bannerKillsVoid: 0, standardSteals: 0, standardMoves: 0, townsTaken: 0, vendorsPlaced: 0, vendorSales: 0, vendorWages: 0, vendorsQuit: 0, vendorsDismissed: 0 };
+    groundUnsaved: 0, groundDecayed: 0, groundDecayedItems: 0, groundDecayedGold: 0, commandsUndone: 0, undoFailed: 0, strokes: 0, nodesRefilled: 0, crafts: 0, repairs: 0, picks: 0, searches: 0, creaturesFound: 0, creaturesUnveiled: 0, veils: 0, unveiled: 0, hideTries: 0, loreUses: 0, begged: 0, meditations: 0, hidden: 0, revealed: 0, peopleFound: 0, trapsFound: 0, trapsDisarmed: 0, chestsOpened: 0, mapsDropped: 0, mapsDecoded: 0, treasuresDug: 0, wrecks: 0, serpents: 0, trapsSprung: 0, mimicsWoken: 0, levers: 0, fixturesUsed: 0, fixturesBack: 0, fixturesWoke: 0, summoned: 0, floods: 0, floodBurns: 0, tamed: 0, petsDied: 0, petPvp: 0, petsFed: 0, petsWild: 0, vetTreated: 0, lores: 0, herded: 0, conjured: 0, banished: 0, conjuredFaded: 0, drillsRisen: 0, drillsGone: 0, carved: 0, kindling: 0, firesLit: 0, campsMade: 0, campsCleared: 0, creatureBites: 0, creatureKills: 0, tradesOpened: 0, tradesDone: 0, songs: 0, calmed: 0, enticed: 0, provoked: 0, snoops: 0, snoopsFailed: 0, steals: 0, stolen: 0, stolenFromPeople: 0, thievesCaught: 0, tracks: 0, locksTurned: 0, boxesDisarmed: 0, partiesFormed: 0, partyJoins: 0, guildsFounded: 0, guildJoins: 0, guildsEnded: 0, guildWars: 0, guildWarsEnded: 0, petsStabled: 0, petsClaimed: 0, petsBought: 0, petsTraded: 0, packMoves: 0, packsDropped: 0, shipsSunk: 0, shipsCarryFail: 0, wearied: 0, wearyEnded: 0, bannerKills: 0, bannerKillsVoid: 0, standardSteals: 0, standardMoves: 0, townsTaken: 0, vendorsPlaced: 0, vendorSales: 0, vendorWages: 0, vendorsQuit: 0, vendorsDismissed: 0 };
 
   constructor(public terrain: Terrain | null, opts: { viewRadius?: number; creatures?: CreatureOpts | null; combat?: CombatOpts | null; economy?: EconomyData | null; resources?: ResourceData | null; townsfolk?: TownsfolkData | null } = {}) {
     this.viewRadius = opts.viewRadius || P.VIEW_RADIUS; this.creatureOpts = opts.creatures || null;
@@ -6698,7 +6698,7 @@ export class World {
      got, gave } when it completes (then combat { k: 'saved' | 'unsaved', what: 'trade' } from the gateway once the database
      holds it) and trade { k: 'closed', id, why } when it ends without one. Returns a refusal reason or null. */
   get tradeOn() { return !!this.SF; }
-  trade(characterId: string, p: { op: string; nid?: number; id?: number; item?: string; qty?: number; gold?: number; rev?: number }): string | null {
+  trade(characterId: string, p: { op: string; nid?: number; id?: number; item?: string; qty?: number; gold?: number; rev?: number; pet?: number }): string | null {
     const a = this.actors.get(characterId); if (!this.SF || !a || !a.ch) return 'Trading is not available.';
     if (p.op === 'open') return this.tradeOpen(a, p.nid);
     const t = this.tradeBy.get(characterId);
@@ -6724,6 +6724,21 @@ export class World {
         const i = me.items.findIndex(o => o.sid === p.item); if (i < 0) return 'That is not on your side.';
         me.items.splice(i, 1); this.tradeChanged(t); return null;
       }
+      case 'pet': {   // UOR-3g: one of your live pets on your side (the era's pet deed in the window)
+        if (a.ghost) return 'Ghosts cannot trade.';
+        if (!this.petsOn || !a.pets) return 'Pets are not online on this server.';
+        const nid = p.pet; if (!Number.isSafeInteger(nid)) return PET_TRADE_LINES.notMine;
+        const list = me.pets || (me.pets = []);
+        if (list.some(o => o.nid === nid)) return PET_TRADE_LINES.already;
+        if (list.length >= petLimit(SF)) return PET_TRADE_LINES.many(petLimit(SF));
+        const c = this.petLive.get(nid as number), why = this.petTradeRefusal(a, c); if (why) return why;
+        list.push({ nid: c!.nid, row: c!.pet!.row, type: c!.type });
+        this.tradeChanged(t); return null;
+      }
+      case 'unpet': {
+        const list = me.pets || [], i = list.findIndex(o => o.nid === p.pet); if (i < 0) return PET_TRADE_LINES.notOffered;
+        list.splice(i, 1); this.tradeChanged(t); return null;
+      }
       case 'gold': {
         const g = p.gold ?? 0, have = packGold(SF, a.ch);
         if (!(Number.isSafeInteger(g) && g >= 0)) return 'Offer a whole number of gold.';
@@ -6735,7 +6750,8 @@ export class World {
         if (a.ghost) return 'Ghosts cannot trade.';
         if (p.rev !== t.rev) return 'The offer changed. Look again before you accept.';
         if (this.now - t.at < TRADE.settle) return 'The offer just changed. Look again before you accept.';
-        if (!me.items.length && !me.gold && !otherOf(t, characterId).items.length && !otherOf(t, characterId).gold) return 'Nothing is offered yet.';
+        const them = otherOf(t, characterId);
+        if (!me.items.length && !me.gold && !(me.pets && me.pets.length) && !them.items.length && !them.gold && !(them.pets && them.pets.length)) return 'Nothing is offered yet.';
         me.ok = true;
         if (t.a.ok && t.b.ok) return this.tradeCommit(t);
         this.tradeSend(t, 'state'); return null;
@@ -7844,7 +7860,7 @@ export class World {
   /* what each trader sees: its own side as mine, the other's as theirs */
   private tradeSend(t: PlayerTrade, k: 'open' | 'state') {
     const A = this.actors.get(t.a.id), B = this.actors.get(t.b.id); if (!A || !B) return;
-    const va = offerView(this.SF, A.ch, t.a), vb = offerView(this.SF, B.ch, t.b);
+    const va = Object.assign(offerView(this.SF, A.ch, t.a), this.petOfferView(t.a)), vb = Object.assign(offerView(this.SF, B.ch, t.b), this.petOfferView(t.b));   // UOR-3g: pets: the deeds on each side
     this.sink(A, 'trade', { k, id: t.id, rev: t.rev, with: { nid: B.nid, name: this.tradeName(B) }, mine: va, theirs: vb });
     this.sink(B, 'trade', { k, id: t.id, rev: t.rev, with: { nid: A.nid, name: this.tradeName(A) }, mine: vb, theirs: va });
   }
@@ -7870,8 +7886,37 @@ export class World {
       const A = this.actors.get(t.a.id), B = this.actors.get(t.b.id);
       if (!A || !B || A.ghost || B.ghost || !A.viewing || !B.viewing || A.realmId !== B.realmId) { this.tradeEnd(t, 'The trade is cancelled.'); continue; }
       if (Math.hypot(A.s.x - B.s.x, A.s.y - B.s.y) > TRADE.keep) { this.tradeEnd(t, 'You moved apart. The trade is cancelled.'); continue; }
-      if (this.now - t.at > TRADE.idle) this.tradeEnd(t, 'The trade window closed: nothing changed for five minutes.');
+      if (this.now - t.at > TRADE.idle) { this.tradeEnd(t, 'The trade window closed: nothing changed for five minutes.'); continue; }
+      if (this.petOffersRecheck(t)) this.tradeChanged(t);   // UOR-3g: a pet that died, wandered off, went hungry or was stabled leaves the offer
     }
+  }
+  /* ---------- UOR-3g: pets through the trade window (docs/server/TRADE.md "Pets") ----------
+     The era's secure pet trading (Feb 2000): a pet of yours, alive, beside you, content enough (TRADE.petLoyal) and not a summon,
+     a ridden horse or a loaded pack animal, goes on your side as a deed; when both accept, it changes master with the items, and
+     both characters' pet rows go into the same one write as the items (gateway progressOf carries savedPets). */
+  private petTradeRefusal(a: Actor, c: Creature | undefined): string | null {
+    const mine = !!c && !!c.pet && c.pet.owner === a.characterId;
+    return petOfferRefusal({ found: !!c, mine, summon: !!(c && c.summon), dead: !!c && (c.dead || c.hp <= 0), sameRealm: !!c && c.realmId === a.realmId,
+      dist: c ? Math.hypot(c.s.x - a.s.x, c.s.y - a.s.y) : Infinity, loyal: c && c.pet ? c.pet.loyal : 0, packed: !!(c && c.pet && c.pet.pack && c.pet.pack.length),
+      ridden: mine && !!a.pets && !a.pets.some(r => r.id === c!.pet!.row) });
+  }
+  private petOfferView(s: TradeSide) {
+    if (!s.pets || !s.pets.length) return {};
+    const sp: Record<string, { n?: string }> = this.creatureOpts ? this.creatureOpts.data.species : {};
+    return { pets: s.pets.map(o => { const c = this.petLive.get(o.nid); return { nid: o.nid, type: o.type, name: (sp[o.type] && sp[o.type].n) || o.type, loyal: c && c.pet ? c.pet.loyal : 0 }; }) };
+  }
+  /* the pets still offerable on both sides; those that are not leave the offer. true when an offer changed */
+  private petOffersRecheck(t: PlayerTrade): boolean {
+    let changed = false;
+    for (const s of [t.a, t.b]) {
+      if (!s.pets || !s.pets.length) continue;
+      const a = this.actors.get(s.id);
+      for (let i = s.pets.length - 1; i >= 0; i--) {
+        const o = s.pets[i], c = this.petLive.get(o.nid);
+        if (!a || !c || c.pet!.row !== o.row || this.petTradeRefusal(a, c)) { s.pets.splice(i, 1); changed = true; }
+      }
+    }
+    return changed;
   }
   /* both accepted this revision: both offers move in one step, all or nothing in memory, then both characters' items are
      written as one transaction (onPair). A refusal (no room, something gone, a write still being saved) puts everything back
@@ -7885,16 +7930,25 @@ export class World {
     let snapA: any = null, snapB: any = null, marks: ReturnType<Ledger['mark']>[] = [];
     try {
       const block = this.pairBlock(A, B); if (block) return undoAccept(block);
-      if (tradeRecheck(SF, A.ch, t.a) || tradeRecheck(SF, B.ch, t.b)) { this.tradeChanged(t); return 'The offer changed. Look again before you accept.'; }
+      if (tradeRecheck(SF, A.ch, t.a) || tradeRecheck(SF, B.ch, t.b) || this.petOffersRecheck(t)) { this.tradeChanged(t); return 'The offer changed. Look again before you accept.'; }
+      /* UOR-3g: each keeps at most the follower limit after the trade (a ridden horse is a follower; stabled pets are not) */
+      const pa = (t.a.pets || []).length, pb = (t.b.pets || []).length;
+      if (pa || pb) {
+        if (!A.pets || !B.pets) return undoAccept('Pets are not online on this server.');
+        if (petsAfter(B.pets.length, pb, pa) > petLimit(SF)) return undoAccept(PET_TRADE_LINES.full(this.tradeName(B)));
+        if (petsAfter(A.pets.length, pa, pb) > petLimit(SF)) return undoAccept(PET_TRADE_LINES.full(this.tradeName(A)));
+      }
       /* all or nothing in memory: copies of both characters and the journal marks; an exception or a refusal puts them back */
       snapA = structuredClone(A.ch); snapB = structuredClone(B.ch);
       marks = this.ledger ? [this.ledger.mark(A.characterId, A.realmId), this.ledger.mark(B.characterId, B.realmId)] : [];
     } catch (e) { this.fault('trade', e); return undoAccept('The trade could not be completed.'); }
+    const petsA0 = A.pets ? A.pets.slice() : undefined, petsB0 = B.pets ? B.pets.slice() : undefined, petStates: [Creature, PetState][] = [];   // UOR-3g: what a pet move changes, to put back
     const putBack = () => {
       for (const [x, s0] of [[A, snapA], [B, snapB]] as [Actor, any][]) { for (const k of Object.keys(x.ch)) if (!(k in s0)) delete x.ch[k]; Object.assign(x.ch, s0); }
       for (const m of marks) this.ledger!.rollback(m);
+      A.pets = petsA0; B.pets = petsB0; for (const [c, st] of petStates) c.pet = st;
     };
-    let moved: ItemMove[] = [], why: string | null = null;
+    let moved: ItemMove[] = [], why: string | null = null, petMoves: { pet: string; type: string; from: string; to: string }[] = [];
     const gA0 = goldOf(SF, A.ch), gB0 = goldOf(SF, B.ch);
     try {
       const outA = takeOut(SF, A.ch, t.a), outB = takeOut(SF, B.ch, t.b);
@@ -7909,13 +7963,14 @@ export class World {
         }
       }
       if (why) { putBack(); return undoAccept(why); }
+      petMoves = this.tradePetsMove(A, B, t.a, petStates).concat(this.tradePetsMove(B, A, t.b, petStates));   // UOR-3g: after the items, which can still refuse
       /* a split part arrives without an id: it gets one no item of either trader holds */
       const seen = new Set<string>(allItems(A.ch).concat(allItems(B.ch)).map((i: any) => i.sid).filter((x: any) => typeof x === 'string'));
       const fresh = (ch: any) => allItems(ch).filter((i: any) => typeof i.sid !== 'string');
       const used = new Set(seen); stamp(SF, fresh(A.ch), used); stamp(SF, fresh(B.ch), used);
       const dA = goldOf(SF, A.ch) - gA0, dB = goldOf(SF, B.ch) - gB0;
       if (dA + dB !== 0) throw new Error(`a trade did not conserve gold (${dA} + ${dB})`);
-      if (this.ledger) this.ledger.character(A.characterId, { realm: A.realmId, op: 'trade', req: null, moves: { [A.characterId]: dA, [B.characterId]: dB }, items: moved, detail: { trade: t.id, with: B.characterId } });
+      if (this.ledger) this.ledger.character(A.characterId, { realm: A.realmId, op: 'trade', req: null, moves: { [A.characterId]: dA, [B.characterId]: dB }, items: moved, detail: Object.assign({ trade: t.id, with: B.characterId }, petMoves.length ? { pets: petMoves } : {}) });
     } catch (e) {
       this.fault('trade', e);
       try { putBack(); } catch (e2) { this.fault('trade undo', e2); this.stats.undoFailed++; this.onUndoFailed(A.characterId, new UndoFailed(A.characterId, e2)); return COMMAND_UNDONE; }
@@ -7925,14 +7980,42 @@ export class World {
        then the trade window closes and both see what changed hands and their new backpacks */
     this.trades.delete(t.id); this.tradeBy.delete(A.characterId); this.tradeBy.delete(B.characterId); this.stats.tradesDone++;
     A.invDirty = false; B.invDirty = false;
+    if (petMoves.length) this.stats.petsTraded += petMoves.length;
     this.onPair(A, B, 'trade');
     try {
       const list = (m: ItemMove[], to: string) => m.filter(x => x.to === to).map(x => ({ itemDef: x.def, qty: x.qty }));
-      this.sink(A, 'trade', { k: 'done', id: t.id, got: list(moved, A.characterId), gave: list(moved, B.characterId) });
-      this.sink(B, 'trade', { k: 'done', id: t.id, got: list(moved, B.characterId), gave: list(moved, A.characterId) });
+      const pl = (to: string) => petMoves.filter(x => x.to === to).map(x => ({ type: x.type }));   // UOR-3g
+      const pv = (got: string, gave: string) => (petMoves.length ? { pets: { got: pl(got), gave: pl(gave) } } : {});
+      this.sink(A, 'trade', Object.assign({ k: 'done', id: t.id, got: list(moved, A.characterId), gave: list(moved, B.characterId) }, pv(A.characterId, B.characterId)));
+      this.sink(B, 'trade', Object.assign({ k: 'done', id: t.id, got: list(moved, B.characterId), gave: list(moved, A.characterId) }, pv(B.characterId, A.characterId)));
+      for (const [c] of petStates) {
+        const pp = this.populations.get(c.realmId); if (pp) pp.reown(c);
+        /* whoever was fighting it under the old master stands down: a swing or a pet's order kept would now be an attack on the new one */
+        for (const x of this.actors.values()) if (x.armed === c.nid) x.armed = 0;
+        for (const o of this.petLive.values()) if (o.pet && o.pet.tgt === c.nid) { o.pet.order = 'follow'; o.pet.tgt = 0; }
+      }   // everyone meets the pet again as the new master's
       this.refreshInventory(A, false); this.refreshInventory(B, false);
     } catch (e) { this.fault('trade notice', e); }
     return null;
+  }
+  /* UOR-3g: the offered pets of one side change master: from `G`'s rows to `R`'s, following the new master, loyalty and hunger kept.
+     Records each pet's old state in `undo` (tradeCommit's putBack restores the rows and the states) */
+  private tradePetsMove(G: Actor, R: Actor, s: TradeSide, undo: [Creature, PetState][]) {
+    const out: { pet: string; type: string; from: string; to: string }[] = [];
+    if (!s.pets || !s.pets.length) return out;
+    this.petRows(G);
+    for (const o of s.pets) {
+      const c = this.petLive.get(o.nid);
+      if (!c || !c.pet || c.pet.owner !== G.characterId || c.pet.row !== o.row) throw new Error('an offered pet is no longer its owner\'s');
+      const i = G.pets!.findIndex(r => r.id === o.row); if (i < 0) throw new Error('an offered pet has no row');
+      const row = G.pets![i];
+      undo.push([c, c.pet]);
+      G.pets = G.pets!.filter(r => r !== row);
+      R.pets = R.pets!.concat([Object.assign({}, row, { order: 'follow' as const })]);
+      c.pet = Object.assign({}, c.pet, { owner: R.characterId, ownerName: R.info.name, order: 'follow' as PetOrder, tgt: 0 });
+      out.push({ pet: row.id, type: row.type, from: G.characterId, to: R.characterId });
+    }
+    return out;
   }
   /* ---------- MP-01-04 (R-10): a value command is all or nothing in memory ----------
      An item or counter command changes the character's containers, the ground near it, what is in transit and its drop

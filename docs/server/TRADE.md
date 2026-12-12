@@ -63,6 +63,29 @@ the 1.5 s settle, the link is made before anything else can throw, the hidden/on
 left: if BOTH traders die while their pair write is still unsaved, only one of them is the ground's writer in that write; the
 other's body is written by its own write right after, and a crash between the two can lose that body's contents (never copy them).
 
+## Pets (UOR-3g, the era's secure pet trading)
+
+In the Renaissance era (February 2000) a pet could be sold through the trade window: the owner's side showed a deed for the pet,
+the buyer put gold or items on the other side, and the pet changed master when both accepted. Shardfall does the same, online
+only (offline there is nobody to trade with). Code: `PetOffer`, `petOfferRefusal`, `petsAfter`, `PET_TRADE_LINES` in
+`server/src/world/trade.ts`; `World.trade` ops `pet` / `unpet`, `petTradeRefusal`, `petOffersRecheck`, `tradePetsMove` in
+`server/src/world/world.ts`; `Population.reown`. Tests: `tests/server/unit/pet-trade.test.ts`.
+
+| What | Rule |
+| --- | --- |
+| Offer | `trade { op: 'pet', id, pet }` (the pet's actor nid) puts one of your live pets on your side; `trade { op: 'unpet', id, pet }` takes it back. At most the follower limit (`SK.PET_LIMIT`, 5) on one side. Each is a new revision. |
+| Which pets | Yours, alive, in the world (not stabled, not a ridden horse), within `TRADE.petReach` (8 m) of you, not a summon, at least "somewhat content" (`TRADE.petLoyal`, loyalty 4: the era's loyalty check before a transfer), and a pack animal only when its pack is empty. |
+| While open | Every half second (and again at the commit) an offered pet that no longer passes leaves the offer as a new revision: it died, ran wild, went hungry, was stabled, ridden, released or wandered off. |
+| Views | Each side carries `pets: [{ nid, type, name, loyal }]` when it holds any; `trade { k: 'done' }` carries `pets: { got: [{ type }], gave: [{ type }] }`. |
+| Completing | Before anything moves, each trader must keep at most the follower limit after the trade (own pets, less those given, plus those received; a ridden horse counts, stabled pets do not): otherwise "X cannot keep that many pets." and the acceptances are taken back. The items and gold move first (they can still refuse); then each offered pet's row moves to the receiver's rows and the creature's master becomes the receiver (following, loyalty and hunger kept, its actor id kept). A refusal or an exception puts the rows and the masters back with the items. |
+| Durability | Pets are rows in `game.characters.pets`; both characters' rows already go in the trade's one pair write (`Characters.saveTrade` progress `pets`, gateway `progressOf` → `World.savedPets`), so a pet can never be in both columns or in neither. The journal's `trade` row lists `detail.pets: [{ pet, type, from, to }]`. Counter `petsTraded`. |
+| Others see | The pet leaves and re-enters everyone's view (`Population.reown`), so it is drawn as its new master's. |
+| Fights | Anyone armed at the pet, and any pet ordered to attack it, stands down when it changes master, so a swing meant for the old master's pet never becomes a crime against the new one. |
+| Position saves | While a trader's pair write is owed (`Gateway.links`), its position save leaves the pet rows to that write (`itemsBehind`), so no write carries one side's pets alone. |
+
+No taming skill check on the receiver, as in the era (February 2000: a transfer no longer made a pet harder to control); a hard
+pet obeys its new master by the usual control chance (`SK.controlChance`).
+
 ## Not here
 
 - Trades with a character who is not in view (secure containers, vendors, mail): MP-08.

@@ -306,7 +306,12 @@ ${table(['Creature', 'Minimum Taming', 'Eats', 'Health', 'Damage'], tamable.map(
 <ul><li><b>How many:</b> 2 pets, 3 when Animal Taming, Animal Lore and Veterinary add up to 160, 4 at 200, 5 at 240, and one more for every ten points past 90 in each of the three skills once it reaches 100.</li>
 <li>Bring the pet within ${SK.STABLE.reach} m of you. Summoned creatures cannot be stabled. A claimed pet needs a free follower place.</li></ul>
 <h2>Pack animals</h2>
-<p>Every stablemaster also sells pack animals, tame and ready to follow: ${Object.keys(SK.PACK_BEASTS).map(k => `a <b>${esc(SK.PACK_BEASTS[k].n)}</b> for ${SK.PACK_BEASTS[k].price} gold (carries ${SK.PACK_BEASTS[k].wt} wt)`).join(' and ')}. Tap yours and press <b>Pack</b> to load things from your backpack or take them back; stand within ${SK.PACK_REACH} m. It will not carry gold. If it dies, runs wild or is dismissed, its pack falls to the ground where anyone may take it. Unload it before you stable it.</p>`);
+<p>Every stablemaster also sells pack animals, tame and ready to follow: ${Object.keys(SK.PACK_BEASTS).map(k => `a <b>${esc(SK.PACK_BEASTS[k].n)}</b> for ${SK.PACK_BEASTS[k].price} gold (carries ${SK.PACK_BEASTS[k].wt} wt)`).join(' and ')}. Tap yours and press <b>Pack</b> to load things from your backpack or take them back; stand within ${SK.PACK_REACH} m. It will not carry gold. If it dies, runs wild or is dismissed, its pack falls to the ground where anyone may take it. Unload it before you stable it.</p>
+<h2>Selling and giving pets</h2>
+<p>On a shard with other players, a pet can change master through the trade window. Open a trade with another player, then press <b>Offer</b> beside one of your pets under <b>Your pets</b>: it shows on your side as a pet deed, and the other player can put gold or items on theirs. When you both accept, the pet follows its new master, keeping its loyalty and hunger.</p>
+<ul><li>The pet must be yours, alive, within 8 m of you and at least “${esc(SK.LOYALTY.labels[4])}”: feed a hungry pet first.</li>
+<li>Summoned creatures and a loaded pack animal cannot be traded.</li>
+<li>The new master needs a free follower place, so nobody ends a trade with more than ${SK.PET_LIMIT} pets.</li></ul>`);
 
 /* ---------------- world ---------------- */
 const annSrc = fs.readFileSync(path.join(ROOT, 'src/anniabreen.js'), 'utf8');

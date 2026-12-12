@@ -85,7 +85,7 @@ Status words: **Yes** built and tested; **Part** some of it; **No** absent. "Off
 | Bank, bank box capacity | Yes | Yes | |
 | Bank checks | **No** | **No** | small; needed before large trades and vendors |
 | Secure trade | Yes | Yes (MP-06-02) | |
-| Selling pets or houses through trade (temporary deed) | No | No | comes with housing / pets |
+| Selling pets or houses through trade (temporary deed) | No (single player) | **Pets: Yes (vNEXT)**; houses no | pets: `docs/server/TRADE.md` "Pets"; houses: MP-08h-06 |
 
 ### 2.4 Creatures, taming, pets
 
@@ -217,7 +217,7 @@ Design first (architect, Opus high on the open question of where houses may stan
 | UOR-3d | **Lock down and secure containers**; items in a house survive restarts and decay with the house | Opus medium | persistence, conservation harness |
 | UOR-3e | **Decay and refresh**; a fallen house drops its contents for anyone (full-loot spirit) | Opus medium | |
 | UOR-3f | **House art kit**: small stone/plaster/wood houses, tower, keep, castle | art engineer (Blender on the owner's PC) | no Ludo without the owner's yes |
-| UOR-3g | **Selling a house through trade** (temporary deed in the trade window) | Opus medium | after MP-06-02 |
+| UOR-3g | **Selling a house through trade** (temporary deed in the trade window) | Opus medium | after MP-06-02; **pets through the trade window DONE (vNEXT)**: [TRADE.md](../server/TRADE.md) "Pets"; houses wait on MP-08h-06 |
 
 ### Stage UOR-4: player economy (M)
 
