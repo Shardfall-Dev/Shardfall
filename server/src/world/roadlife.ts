@@ -38,7 +38,7 @@ export interface RoadHost {
   shout?(realmId: string, c: Creature, text: string): void;   // a creature's line overhead (the raids' say)
   names?(): Record<string, string>;   // species' names (the news of a pack)
 }
-export const ROAD = { walk: .45, seenR: 30, farR: 90, cap: 3, bardHear: 16, leaveEvery: 10 };   // leaveEvery: ticks between an old encounter's leave tests
+export const ROAD = { walk: .45, seenR: 30, farR: 90, cap: 3, bardHear: 16, leaveEvery: 10, aroundR: 60 };   // leaveEvery: ticks between an old encounter's leave tests; aroundR: an encounter this near a character is one of its ROAD.cap
 const r2 = (v: number) => Math.round(v * 100) / 100;
 
 /* the exported data: ours, but a hand edit or a bad export must stop the boot, not walk a bard into the sea */
@@ -141,10 +141,14 @@ export class Roadlife {
       const [cx, cy] = RL.cellOf(c.x, c.y), code = RL.codeAt(this.data.grid, cx, cy); if (!code) continue;
       const key = cx + ',' + cy; if (this.rolled.get(key) === slot) continue; this.rolled.set(key, slot); this.stats.rolls++;
       if (this.enc.length >= ROAD.cap * Math.max(1, Math.ceil(this.host.chars(this.realmId).length / 4))) continue;
+      if (this.around(c.x, c.y) >= ROAD.cap) continue;   // as offline (RLG.enc.length >= 3): nobody has more than ROAD.cap encounters about them
       const r = RL.encRoll(code, cx, cy, slot); if (r) this.start(r, c);
     }
     if (this.rolled.size > 400) for (const [k, s] of this.rolled) if (s < slot) this.rolled.delete(k);
   }
+  /* soak 2026-12-12: an encounter stays while anyone sees it, so beside a character who stands still they used to gather, slot
+     after slot, until the realm's cap (3 for every 4 characters): hundreds of extra bodies in view of the idle by the hour */
+  around(x: number, y: number) { let n = 0; const r2 = ROAD.aroundR * ROAD.aroundR; for (const E of this.enc) if (E.members.some(m => { const s = this.pos(m); return (s.x - x) ** 2 + (s.y - y) ** 2 <= r2; })) n++; return n; }
   private stand(x: number, y: number) { return COL.canStand(this.host.world(this.realmId), x, y) && this.host.wild(this.realmId, x, y); }
   private spotNear(x: number, y: number, ang: number, r: [number, number]) {
     for (let k = 0; k < 12; k++) { const a = ang + (k % 2 ? 1 : -1) * Math.ceil(k / 2) * .45, rr = r[0] + (r[1] - r[0]) * ((k * 7) % 5) / 4, px = x + Math.cos(a) * rr, py = y + Math.sin(a) * rr; if (this.stand(px, py)) return [px, py] as Spot; }

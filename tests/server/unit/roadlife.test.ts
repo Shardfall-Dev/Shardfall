@@ -146,3 +146,16 @@ test('tick cost: encounters a character can see stay past their time without ask
   steps(W0.w, ROAD.leaveEvery + 1);
   assert.equal(rl.enc.length, 0, 'unseen, they all go within a leave test');
 });
+
+test('a character who stands still has at most ROAD.cap encounters about them, as offline, however many slots go by (soak 2026-12-12)', () => {
+  /* The soak's encounters stayed beside idle characters (seen) and new ones kept coming slot after slot until the realm's cap
+     (3 for every 4 characters): hundreds of extra bodies in view by the hour, and the interest scan grew with them. */
+  const W0 = world(11); W0.w.openRealm('realm'); const rl = roadOf(W0.w), g = RD.grid;
+  let cell: number[] | null = null;
+  for (let i = 0; i < g.codes.length && !cell; i++) { const c = RL.decode(g.codes[i]); if (!c || c.starter || c.band < 2) continue; const x = (i % g.w) * 48 + 24, y = Math.floor(i / g.w) * 48 + 24, s = COL.nearestStand(T.world, x, y, 6); if (s && !W0.w.populations.get('realm')!.prot(s.x, s.y)) cell = [i % g.w, Math.floor(i / g.w), s.x, s.y, g.codes[i]]; }
+  const [, , x, y] = cell!; for (let k = 0; k < 12; k++) join(W0.w, x + (k % 4) * .8, y + Math.floor(k / 4) * .8, 'Idle' + k);   // the realm's cap is 9 encounters
+  const w = W0.w as any; let most = 0;
+  for (let k = 0; k < 120; k++) { w.tick += Math.round(RL.ENC.slot / MV.STEP); rl.think(); most = Math.max(most, rl.around(x, y)); }
+  assert.ok(rl.stats.encounters >= ROAD.cap, 'encounters came: ' + rl.stats.encounters);
+  assert.ok(most <= ROAD.cap && rl.enc.length <= ROAD.cap, `at most ${ROAD.cap} about them (most ${most}, ${rl.enc.length} in the realm)`);
+});
