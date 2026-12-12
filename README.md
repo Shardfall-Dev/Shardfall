@@ -206,6 +206,14 @@ Player houses now cost upkeep and can fall (online). Every week a house takes ab
 ## v0.284 — House storage: lock downs and secure lockboxes (MP-08h-04)
 
 Player houses can now hold things (online). At the house sign, the new **Storage** button opens a carved-wood window: the owner and co-owners **lock down** items from their backpack where they stand (a cottage holds 40 to 50, a hall 90 to 110, the corner house 160), and nobody can pick up, move or steal a locked-down item. A tinker's lockbox can be locked down as a **secure container** (one per cottage, two per hall, three in the corner house) that opens only for the owner, co-owners, friends or anyone, as its owner chooses; it holds 125 stacks. **Release** puts a thing back in your backpack. Gold and bank notes stay in the bank. Everything a house holds is saved in the database in the same write that takes it out of (or puts it back into) the character's backpack, and comes back after a restart. Locked-down items are drawn where they stand while you are inside. Design `docs/design/HOUSING.md` section 6; server `docs/server/HOUSING.md` "Contents"; migration `20261212200000_house_items_place.sql` (two columns on `game.house_items`). Tests: `tests/server/unit/housing.test.ts`, `tests/server/housing.test.ts`, `tests/housing-smoke/run.py`.
+## v0.282 — Server deployment ready for one click (Fly.io + Supabase)
+
+Nothing is deployed or bought: these are the files the owner's launch needs, checked in a sandbox. Step by step: `docs/server/LAUNCH.md`.
+
+- `server/deploy/`: Fly.io configs for staging and production (exactly one Machine, Frankfurt, `/api/health` check, 30 s to save on stop, migrations as the release command), `deploy.sh` (`secrets`, `check`, `deploy`, `status`; refuses a second Machine, smoke-tests health and readiness), a secrets template listing every value and where it comes from, and a checker that runs the server's own config rules on it.
+- **Actions → Deploy server**: manual one-click deploy to staging or production; production takes an encrypted backup first.
+- **Database backups** workflow: daily `age`-encrypted copies to Cloudflare R2 (8 daily, 5 weekly), and a monthly drill that restores the newest copy into an empty database and compares it. Off until switched on.
+- Fixes found on the way: the server image did not contain the 3D player and NPC sheets (online players would have drawn no figures); Supabase's own database CA can now be trusted (`DATABASE_CA_CERT`) instead of turning certificate checks off; `TRUST_PROXY` takes a hop count (`1` on Fly.io), because `true` let a client choose its own address for the per-address limits.
 
 ## v0.280 — Server: road encounters no longer slow the tick over an hour (QA-434 soak)
 

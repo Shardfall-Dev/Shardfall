@@ -48,21 +48,31 @@ the game handles both (display name optional, relay addresses accepted).
 
 ## 4. The server on Fly.io
 
+Use the files in `server/deploy/` rather than `fly launch` (which makes a second Machine and its own fly.toml). The click-by-click
+order is in [LAUNCH.md](LAUNCH.md):
+
 ```sh
-fly launch --no-deploy --dockerfile server/Dockerfile --internal-port 8787 --name shardfall-server
-fly secrets set PUBLIC_URL=https://play.your-domain NODE_ENV=production TRUST_PROXY=true \
-  DATABASE_URL='postgres://…' SUPABASE_AUTH_URL=https://<project-ref>.supabase.co/auth/v1 \
-  SUPABASE_ANON_KEY=… SUPABASE_SERVICE_ROLE_KEY=… SESSION_ENCRYPTION_KEY="$(openssl rand -base64 32)" \
-  OAUTH_GOOGLE_ENABLED=false OAUTH_APPLE_ENABLED=false
-fly deploy
-fly certs add play.your-domain        # then point the DNS record at the app
+fly apps create shardfall-realm                 # the name in server/deploy/fly.production.toml
+server/deploy/deploy.sh secrets production      # server/deploy/.env.production (template: secrets.example.env), checked first
+server/deploy/deploy.sh deploy production       # or Actions → Deploy server
+fly certs add play.your-domain -a shardfall-realm   # then the CNAME in DNS, proxy off
 ```
+
+`fly.production.toml` sets `NODE_ENV=production`, `TRUST_PROXY=1` (one hop: Fly's proxy appends the player's address to
+X-Forwarded-For, and `true` would believe the left-most entry, which the client writes), `kill_timeout` 30 s, the
+`/api/health` check and `release_command = "npm run migrate"`. `deploy.sh` deploys with `--ha=false` and fails if the app
+then has more than one Machine. Supabase signs its database certificates with its own root CA: put it in `DATABASE_CA_CERT`
+(the image's entrypoint makes Node and `pg_dump` trust it), or `DATABASE_SSL=verify` fails with "self-signed certificate in
+certificate chain".
 
 In `fly.toml` keep one Machine always running (`min_machines_running = 1`, `auto_stop_machines = "off"`): stopping it would drop
 every WebSocket. Health check path `/api/health`; readiness (database + Auth reachable) is `/api/ready`. One Machine is the
 supported topology for now — presence lives in memory, so a second Machine would split the lobby.
 
-Release order: `npm run migrate` (migrations are additive and run under an advisory lock) → deploy the new image. On shutdown
+Release order: `npm run migrate` (migrations are additive and run under an advisory lock; Fly runs it as the release command,
+and a failed migration leaves the running server alone) → the one Machine is replaced (`strategy = "rolling"`; never bluegreen
+or canary, which run two processes on one realm). Fly's health check only takes a failing Machine out of routing; it does not
+restart it, so a stalled tick (503) still needs `fly machine restart` (RUNBOOKS.md). On shutdown
 the server tells connected clients it is restarting (`kicked: server_restart`) and they reconnect.
 
 **The living world (step 1, [LIVING_WORLD.md](LIVING_WORLD.md)).** The server keeps the world's own state in
@@ -86,14 +96,16 @@ the server tells connected clients it is restarting (`kicked: server_restart`) a
 - **Backups** ([BACKUPS.md](BACKUPS.md), MP-09-03): `npm run db:backup` takes one consistent snapshot of the game's data with
   a manifest (SHA-256, migrations, a fingerprint of every table and each realm's economy); `npm run db:restore` restores only
   into an empty database and refuses anything that does not match; `npm run db:drill` does both against a scratch database.
-  Run it daily from a scheduled job, keep the copies elsewhere, encrypted, and drill monthly. Supabase Pro's own daily
+  `.github/workflows/backup.yml` runs it daily, encrypted with age, to Cloudflare R2, and drills a restore of the newest
+  copy monthly (`server/deploy/backup-offsite.sh`; switched on in LAUNCH.md step 6). Supabase Pro's own daily
   backups (7 days) are a second copy; Supabase Auth users are backed up with the project, not by this tool.
   Incidents (database down, dupe, leaked secret, split brain): [RUNBOOKS.md](RUNBOOKS.md).
 - **Metrics**: `/api/ready` reports database / Auth reachability, open connections, present characters, takeovers,
   reconnects, refused messages, world ticks and tick overruns. Fly's dashboard shows request rates and memory; logs are JSON
   (pino) with request ids and no secrets.
 - **Abuse**: rate limits are per IP (sign-in 10/min, overall 300/min) and per session (character creation). Behind a proxy set
-  `TRUST_PROXY=true` so the real client IP is used. Game sockets (MP-01-03): at most 3 per account (`WS_MAX_PER_ACCOUNT`), 30 per
+  `TRUST_PROXY` to the number of proxies in front (Fly.io: `1`) so the real client IP is used; `true` trusts every
+  X-Forwarded-For entry, including ones the client wrote itself. Game sockets (MP-01-03): at most 3 per account (`WS_MAX_PER_ACCOUNT`), 30 per
   client address (`WS_MAX_PER_IP`; without `TRUST_PROXY` behind a proxy every player shares the proxy's address and the 31st is
   refused), 2000 per process (`WS_MAX_CONNECTIONS`, answered 1013 "server full"), and a socket must say hello within 10 s
   (`WS_HELLO_SECONDS`). Refusals are counted in `/api/ready` and `/api/metrics` (`refusedAccount`, `refusedIp`, `refusedFull`,

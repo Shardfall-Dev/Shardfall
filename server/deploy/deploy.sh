@@ -1,0 +1,70 @@
+#!/usr/bin/env bash
+# One command per step for the Shardfall server on Fly.io (docs/server/LAUNCH.md). Run from anywhere; it works in the repo root.
+#
+#   server/deploy/deploy.sh secrets <staging|production> [file]   check server/deploy/.env.<env> and stage it as the app's secrets
+#   server/deploy/deploy.sh check   <staging|production>          preflight: flyctl, the app, its secrets, one Machine at most
+#   server/deploy/deploy.sh deploy  <staging|production>          preflight → build → migrations (release_command) → replace the
+#                                                                  one Machine → refuse a second Machine → health + readiness smoke
+#   server/deploy/deploy.sh status  <staging|production>          Machines, releases and /api/ready
+#
+# The "Deploy server" GitHub workflow runs the same `deploy` (with a database backup first for production).
+# It never creates paid resources: the Fly app must already exist (fly apps create <name>, see LAUNCH.md).
+set -euo pipefail
+cd "$(dirname "$0")/../.."
+cmd="${1:-}"; envname="${2:-}"
+case "$envname" in staging|production) ;; *) sed -n '2,12p' "$0"; exit 2 ;; esac
+TOML="server/deploy/fly.$envname.toml"
+APP="${FLY_APP:-$(sed -nE 's/^app *= *"([^"]+)".*/\1/p' "$TOML")}"
+FLY="${FLYCTL:-$(command -v flyctl || command -v fly || true)}"
+[ -n "$FLY" ] || { echo "flyctl is not installed: https://fly.io/docs/flyctl/install/"; exit 1; }
+REQUIRED=(PUBLIC_URL DATABASE_URL SUPABASE_AUTH_URL SUPABASE_ANON_KEY SESSION_ENCRYPTION_KEY)
+
+machines_json() { "$FLY" machines list -a "$APP" --json; }
+count_machines() { machines_json | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{const m=JSON.parse(s||"[]");console.log(m.filter(x=>x.state!=="destroyed"&&!(x.config&&x.config.metadata&&x.config.metadata.fly_process_group==="fly_app_release_command")).length)})'; }
+
+preflight() {
+  "$FLY" auth whoami >/dev/null || { echo "not signed in to Fly.io: fly auth login (or FLY_API_TOKEN)"; exit 1; }
+  "$FLY" status -a "$APP" >/dev/null 2>&1 || { echo "Fly app '$APP' does not exist (or this token cannot see it): fly apps create $APP --org personal"; exit 1; }
+  local have; have="$("$FLY" secrets list -a "$APP" --json | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>console.log(JSON.parse(s||"[]").map(x=>x.Name||x.name).join(" ")))')"
+  local miss=(); for k in "${REQUIRED[@]}"; do [[ " $have " == *" $k "* ]] || miss+=("$k"); done
+  if [ ${#miss[@]} -gt 0 ]; then echo "app '$APP' is missing secrets: ${miss[*]}  (server/deploy/deploy.sh secrets $envname)"; exit 1; fi
+  local n; n="$(count_machines)"
+  if [ "$n" -gt 1 ]; then echo "app '$APP' has $n Machines; exactly one may run a realm. Destroy the extra: fly machines list -a $APP; fly machine destroy <id> -a $APP"; exit 1; fi
+  echo "preflight ok: app $APP, secrets present, $n Machine(s)"
+}
+
+smoke() {
+  local url="${SMOKE_URL:-https://$APP.fly.dev}"   # SMOKE_URL: the realm's PUBLIC_URL once its domain points at Fly
+  echo "smoke test: $url"
+  for i in $(seq 1 30); do
+    if curl -fsS --max-time 10 "$url/api/health" >/dev/null 2>&1; then break; fi
+    [ "$i" = 30 ] && { echo "/api/health did not answer 200 within 5 minutes"; exit 1; }; sleep 10
+  done
+  curl -fsS --max-time 10 "$url/api/health"; echo
+  curl -fsS --max-time 10 "$url/api/ready" -o /tmp/shardfall-ready.json || { echo "/api/ready is not 200 (database or Auth unreachable):"; cat /tmp/shardfall-ready.json 2>/dev/null; exit 1; }
+  node -e 'const r=require("/tmp/shardfall-ready.json");console.log("ready: database",r.db,"auth",r.auth)'
+  curl -fsS --max-time 10 -o /dev/null -w "game page: HTTP %{http_code}, %{size_download} bytes\n" "$url/"
+}
+
+case "$cmd" in
+  secrets)
+    file="${3:-server/deploy/.env.$envname}"
+    [ -f "$file" ] || { echo "no $file: cp server/deploy/secrets.example.env $file and fill it in"; exit 1; }
+    tmp="$(mktemp)"; trap 'rm -f "$tmp"' EXIT
+    node --import tsx server/deploy/check-env.ts "$file" --fly-import > "$tmp"
+    "$FLY" secrets import -a "$APP" --stage < "$tmp"
+    echo "secrets staged on $APP; they take effect at the next deploy" ;;
+  check) preflight ;;
+  deploy)
+    preflight
+    commit="$(git rev-parse HEAD 2>/dev/null || echo unknown)"
+    # --ha=false: fly would otherwise create a second, standby Machine on the first deploy; a realm runs on exactly one
+    "$FLY" deploy . --config "$TOML" --dockerfile server/Dockerfile --app "$APP" --ha=false --remote-only \
+      --build-arg "GIT_COMMIT=$commit" --image-label "$(date -u +%Y%m%d-%H%M%S)-${commit:0:8}" --wait-timeout 10m
+    n="$(count_machines)"
+    if [ "$n" != 1 ]; then echo "after the deploy app '$APP' has $n Machines, not 1: fix it before players connect (fly machines list -a $APP)"; exit 1; fi
+    smoke ;;
+  status)
+    "$FLY" status -a "$APP"; "$FLY" releases -a "$APP" | head -6; smoke ;;
+  *) sed -n '2,12p' "$0"; exit 2 ;;
+esac
