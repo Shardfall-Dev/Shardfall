@@ -991,6 +991,7 @@ function onPopulationSource() {
   for (const o of onTreasureSpawners()) { spawners.push(o); types.add(o.type); }   // MP-05-09f
   for (const o of onEncounterSpawners()) { spawners.push(o); types.add(o.type); }   // Living World part 2: the encounters' beasts and brigands
   for (const o of onPracticeSpawners()) { spawners.push(o); types.add(o.type); }   // MP-05-10
+  for (const t in SF.SK.PACK_BEASTS) if (MON[t]) types.add(t);   // UOR-5b: pack animals are sold, never spawned (species only)
   const species = {};
   for (const t of [...types].sort()) {
     const d = MON[t], pr = ecoP(t), o = {};
@@ -1057,7 +1058,7 @@ const OW_KEYS_ITEMS = new Set(['c', 'C', 'b', 'B', 'i', 'I']);   // C the paper 
 /* online item UI (Server Items v1): panels and views that only draw are allowed; item changes are sent to the server */
 const OW_UI = new Set(['tfmore', 'bag', 'gear', 'eqwin', 'eqclose', 'eqsel', 'bagfilter', 'bagsort', 'baginspect', 'close', 'tab', 'gearart', 'page', 'assign', 'setslot', 'gqtrack', 'gqrechide']);   // gqtrack / gqrechide: tracking a quest is this page's own (MP-05-10)   // page, assign, setslot: the hotbar (MP-05-03), kept by the server since MP-05-03b (owHotbarSync)
 const OW_ITEM_ACTS = new Set(['equip', 'uneq', 'drop', 'take', 'takeall', 'split', 'mergekind', 'bagmerge', 'useitem', 'bandother', 'slot']);   // useitem / bandother / slot: bandages, potions and food (MP-05-03)
-const OW_COUNTER_ACTS = new Set(['depgold', 'dep', 'depeq', 'wd', 'buy', 'sell', 'train', 'gqacc', 'gqclaim', 'gqmore', 'notewrite', 'notecash']);   // notewrite / notecash: bank notes (UOR-1a)   // gq*: the quest buttons (MP-05-10)   // the game's bank, shop and lesson buttons (Server Economy v1, Server Trainers v1)
+const OW_COUNTER_ACTS = new Set(['depgold', 'dep', 'depeq', 'wd', 'buy', 'sell', 'train', 'gqacc', 'gqclaim', 'gqmore', 'notewrite', 'notecash', 'stablein', 'stableout', 'packbuy']);   // packbuy: a pack animal (UOR-5b)   // stablein / stableout: the stable (UOR-5a)   // notewrite / notecash: bank notes (UOR-1a)   // gq*: the quest buttons (MP-05-10)   // the game's bank, shop and lesson buttons (Server Economy v1, Server Trainers v1)
 const OW_COUNTER_REACH = 4;   // game.js atCounter; the server allows half a tile more for latency   // Space arms on a creature (or stands down); Escape clears the selection
 function owEnter(L, w) {
   if (P) { L.note = 'An offline game is open in this tab. Reload the page to play online.'; return false; }
@@ -2326,6 +2327,21 @@ function owPetCmd(c) {
     if (!ok) return log('Select a creature or someone for your pets to attack.'); say(P, 'Attack!'); return owSend('pet', { op: 'attack', at: t.nid }); }
   say(P, c === 'follow' ? 'Heel.' : 'Stay.'); owSend('pet', one ? { op: c, nid: one.nid } : { op: c });
 }
+/* UOR-5b: a pack animal's pack online (server pets.ts / World.packOp). The window is the offline one (src/packbeasts.js packPanel),
+   drawn from what the server last sent (ONW.beastPack); Load / Take name the item by its server id. */
+const OW_PACK_ACTS = new Set(['beastopen', 'beasttake', 'beastput']);
+function owPackAct(a, d) {
+  if (P.ghost) return log('Ghosts cannot do that.', '#ffb070');
+  if (a === 'beastopen') { const e = P.sel; if (!e || e.kind !== 'pet' || !e.online || e.foreign || !isPackBeast(e)) return log('Tap one of your pack animals first.', '#ffb070'); return owSend('pet', { op: 'pack', nid: e.nid }); }
+  const B = ONW.beastPack, e = PACKUI; if (!B || !e || e.nid !== B.nid) { closePanel(); return; }
+  if (a === 'beastput') { const sid = owSidOf(d.u); if (sid) owSend('pet', { op: 'load', nid: B.nid, item: sid }); return; }
+  const it = B.items.find(i => i.uid === +d.u); if (it) owSend('pet', { op: 'unload', nid: B.nid, item: it.sid });
+}
+function owPackNews(p, t) {
+  if (!t) return; ONW.beastPack = { nid: p.t, items: (p.items || []).map(owItem), kg: +p.kg || 0, cap: +p.cap || 0 };
+  t.cont = { kind: 'beast', items: ONW.beastPack.items };   // the offline window reads e.cont
+  PACKUI = t; if (PANEL === 'beastpack') renderPanel(); else openPanel('beastpack');
+}
 function owPetNews(p, t) {
   const W = ONW, nm = t ? t.name : p.type && MON[p.type] ? 'your ' + MON[p.type].n : 'your pet';
   if (p.ph === 'taming') { const d = t && MON[t.type] ? MON[t.type].n : 'creature'; say(P, pick(['I always wanted a ' + d + ' like you.', 'Good ' + d + '.', 'Here ' + d + '.', 'I won\'t hurt you.'])); P.task = { kind: 'tame', online: true, label: 'Taming ' + d, t0: GT, t1: GT + (p.dur || 4), still: true, x0: P.x, y0: P.y }; return; }
@@ -2337,6 +2353,7 @@ function owPetNews(p, t) {
   if (p.ph === 'balked') { log(cap1(nm) + ' looks at you and winces.'); return; }
   if (p.ph === 'released') { if (P.sel === t) P.sel = null; log(cap1(nm) + ' is released into the wild.'); return; }
   if (p.ph === 'died') { if (P.sel === t) P.sel = null; log(cap1(nm) + ' has died.', '#ff6a5a'); return; }
+  if (p.ph === 'pack') { owPackNews(p, t); return; }   // UOR-5b
   /* MP-05-07b: feeding, loyalty, Veterinary, Animal Lore, Herding (the offline lines: feedPet, petLoyaltyTick, TASKS.vet, loreUse, herdUse) */
   if (p.loyal !== undefined && t) t.loyal = p.loyal;
   if (p.ph === 'fed') { if (t) floater(t.x, t.y, 'munch', '#7ee08a'); log(`${cap1(nm)} eats the ${(SF.ITEMS[p.food] ? SF.ITEMS[p.food].n : 'food').toLowerCase()} and looks ${loyaltyWord({ loyal: p.loyal })}.`, '#7ee08a'); return; }
@@ -2543,8 +2560,8 @@ function owVoyaged(p) {
 /* what the server shows at the counter: the bank's contents (into P.bank, which the game's bank panel draws), or a shop's prices */
 function owCounter(p) {
   const W = ONW, e = W.remotes.get(p.nid); if (!e || e.kind !== 'npc') return;
-  W.counter = { nid: p.nid, kind: p.kind, stock: p.stock || null, offers: p.offers || null, lessons: p.lessons || null, gold: p.gold, purse: Number.isFinite(p.purse) ? p.purse : undefined };   // D-03: what the keeper can pay
-  if (typeof p.say === 'string' && p.say) { say(e, p.say); log(p.say, '#ffb070'); }   // D-03: a sale cut short by the purse
+  W.counter = { nid: p.nid, kind: p.kind, stock: p.stock || null, offers: p.offers || null, lessons: p.lessons || null, gold: p.gold, purse: Number.isFinite(p.purse) ? p.purse : undefined, stable: p.stable || null };   // stable: UOR-5a, a stablemaster's (src/stables.js stableBlock draws it)   // D-03: what the keeper can pay
+  if (typeof p.say === 'string' && p.say) { say(e, p.say); log(p.say, p.stable ? '#e8d8b0' : '#ffb070'); }   // UOR-5a: a stablemaster's line is news, not a refusal   // D-03: a sale cut short by the purse
   if (p.kind === 'bank') { P.bank.items = (p.bank || []).map(owItem); P.bank.ver = (P.bank.ver || 0) + 1; }
   if (p.quests) owQuestState(p.quests);   // MP-05-10: a giver's counter carries the character's quests
   P.talkTo = e; const want = p.kind === 'bank' ? 'bank' : p.kind === 'trainer' ? 'trainer' : p.kind === 'quest' ? 'guild' : 'shop';   // a teacher's lessons: the game's trainer panel (Server Trainers v1); MP-05-10b: Dena's and Mara's work, the game's guild panel
@@ -2560,6 +2577,9 @@ function owCounterAct(a, d) {
   if (a === 'depgold') { send({ op: 'depositgold' }); try { snd('loot.coin'); } catch (x) { } return; }
   if (a === 'depeq') { send({ op: 'depositworn', slot: d.s }); return; }
   if (a === 'notewrite') { const el = document.getElementById('notegold'), n = el ? Math.floor(+el.value) : 0; if (!(n >= SF.NOTE.MIN && n <= SF.NOTE.MAX)) return log(`A note is written for ${SF.goldText(SF.NOTE.MIN)} to ${SF.goldText(SF.NOTE.MAX)} gold.`, '#ffb070'); NOTE_UI.v = n; send({ op: 'note', qty: n }); try { snd('ui.page'); } catch (x) { } return; }   // UOR-1a: the server writes it from the bank
+  if (a === 'stablein') { const nid = +d.p; if (Number.isSafeInteger(nid) && nid > 0) send({ op: 'stable', pet: nid }); return; }   // UOR-5a: the server checks the pet, the slots and the fee
+  if (a === 'stableout') { if (typeof d.id === 'string' && d.id) send({ op: 'claim', row: d.id }); return; }
+  if (a === 'packbuy') { if (SF.SK.PACK_BEASTS[d.t]) send({ op: 'beast', itemDef: d.t }); return; }   // UOR-5b: the server checks the gold and the follower place
   if (a === 'notecash') { const sid = owSidOf(d.u); if (sid) { send({ op: 'cash', item: sid }); try { snd('loot.coin'); } catch (x) { } } return; }
   if (a === 'dep' || a === 'wd' || a === 'sell') {
     const sid = owSidOf(d.u); if (!sid) return;
@@ -2848,6 +2868,7 @@ document.addEventListener('click', e => {
   if (fb && (fb.dataset.a === 'interact' || fb.dataset.a === 'survey')) { e.preventDefault(); e.stopImmediatePropagation(); try { owInteract(fb.dataset.a === 'survey'); } catch (x) { console.error(x); } return; }   // MP-05-04: the target panel's Gather / Open / Talk and Survey
   if (fb && ONW.craft && (fb.dataset.a === 'cmake' || fb.dataset.a === 'repair' || (fb.dataset.a === 'abil' && (fb.dataset.id === 'draw' || fb.dataset.id === 'scribe')))) { e.preventDefault(); e.stopImmediatePropagation(); try { owCraftAct(fb.dataset.a, fb.dataset); } catch (x) { console.error(x); } return; }   // MP-05-05
   if (fb && ONW.pets && (fb.dataset.a === 'petcmd' || (fb.dataset.a === 'abil' && fb.dataset.id === 'tame'))) { e.preventDefault(); e.stopImmediatePropagation(); try { if (fb.dataset.a === 'abil') owTame(); else owPetCmd(fb.dataset.c); } catch (x) { console.error(x); } return; }   // MP-05-07
+  if (fb && ONW.pets && OW_PACK_ACTS.has(fb.dataset.a)) { e.preventDefault(); e.stopImmediatePropagation(); try { owPackAct(fb.dataset.a, fb.dataset); } catch (x) { console.error(x); } return; }   // UOR-5b: a pack animal's pack
   if (fb && ONW.pets && fb.dataset.a === 'abil' && OW_PET_CARE.has(fb.dataset.id)) { e.preventDefault(); e.stopImmediatePropagation(); try { owPetCare(fb.dataset.id); } catch (x) { console.error(x); } return; }   // MP-05-07b
   if (fb && ONW.stealth && ((fb.dataset.a === 'abil' && OW_HIDE_ABIL[fb.dataset.id]) || (fb.dataset.a === 'skuse' && OW_HIDE_SKILL[fb.dataset.k]))) { e.preventDefault(); e.stopImmediatePropagation(); try { if (fb.dataset.a === 'skuse') closePanel(); owHide(fb.dataset.a === 'abil' ? OW_HIDE_ABIL[fb.dataset.id] : OW_HIDE_SKILL[fb.dataset.k]); } catch (x) { console.error(x); } return; }   // MP-05-08a: Hiding and Stealth
   if (fb && ONW.track && ((fb.dataset.a === 'abil' && fb.dataset.id === 'track') || (fb.dataset.a === 'skuse' && fb.dataset.k === 'tracking') || fb.dataset.a === 'trackk' || fb.dataset.a === 'trackf')) { e.preventDefault(); e.stopImmediatePropagation(); try { if (fb.dataset.a === 'trackk') owSend('track', { op: 'look', kind: fb.dataset.k }); else if (fb.dataset.a === 'trackf') owTrackFollow(fb.dataset.i); else owTrackOpen(); } catch (x) { console.error(x); } return; }   // UOR-1e: Tracking

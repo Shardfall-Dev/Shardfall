@@ -94,9 +94,9 @@ Status words: **Yes** built and tested; **Part** some of it; **No** absent. "Off
 | Large bestiary, colour variants, bosses | Yes (Bestiary 2.0) | Yes | |
 | Taming, Lore, Veterinary, Herding, loyalty, feeding | Yes | Yes | |
 | Follower limit | 5 pets (Shardfall choice) | same | era used control slots; consider later |
-| Stables (store pets in town, capacity from skills) | **No** (a stable and stablehand exist as scenery) | **No** | medium; pairs with mounts |
+| Stables (store pets in town, capacity from skills) | Yes (vNEXT, UOR-5a) | Yes (vNEXT) | `docs/design/STABLES.md` |
+| Pack animals (pack horse, pack mule) | Yes (vNEXT, UOR-5b) | Yes (vNEXT) | `docs/design/STABLES.md` |
 | Mounts (horse, desert/forest riding birds…) | **No** (`horse` is wild only; lance "mounted" bonus unused) | **No** | large: art for every human pose ×8 directions |
-| Pack animals | **No** | **No** | medium; needs the stable and a pack container |
 | Escort quests | Part (adventurers and merchant escorts are NPC-only) | No | player escorts are a small quest add |
 
 ### 2.5 World, travel, sea
@@ -230,7 +230,7 @@ Design first (architect, Opus high on the open question of where houses may stan
 
 | Row | Task | Model | Notes |
 | --- | --- | --- | --- |
-| UOR-5a | **Stable master**: stable and claim pets for a fee; capacity from Taming + Lore + Veterinary | Opus medium | Dorn and one stable per town |
+| UOR-5a | **Stable master**: stable and claim pets for a fee; capacity from Taming + Lore + Veterinary | Opus medium | Built (vNEXT, `docs/design/STABLES.md`): a stablemaster in every town, offline and online |
 | UOR-5b | **Pack animals**: pack horse and pack llama-like beast (original name) with a pack container; they die and drop it (full loot) | Opus medium | |
 | UOR-5c | **Mounts (rules)**: mount and dismount, faster walk and run through `SF.MOVE_SCALE`, no casting penalties beyond the era's, dismount on heavy hits, the lance's mounted bonus | Opus medium | owner rule: pace only through `SF.MOVE_SCALE` |
 | UOR-5d | **Mounts (art)**: riding poses for HERO3D sheets and NPCs, the horse and one riding beast, 8 directions | art engineer on the owner's PC | large render batch |

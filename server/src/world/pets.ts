@@ -23,9 +23,9 @@ export const PET = {
   max: 5,                                                // SF.SK.PET_LIMIT (read from the rules when they have it)
 };
 export type PetOrder = 'follow' | 'stay' | 'attack';
-export interface PetState { owner: string; ownerName: string; row: string; order: PetOrder; tgt: number; ready: number; loyal: number; fedAt?: number }   // MP-05-07b: fedAt, world time of its last meal (unset: now)
+export interface PetState { owner: string; ownerName: string; row: string; order: PetOrder; tgt: number; ready: number; loyal: number; fedAt?: number; pack?: any[] }   // UOR-5b: pack, a pack animal's own items   // MP-05-07b: fedAt, world time of its last meal (unset: now)
 /* the saved row (the offline save's pets[] entry, by actor id): kept on the character, at most PET.max */
-export interface PetRow { id: string; type: string; hp: number; order: 'follow' | 'stay'; x: number; y: number; loyal: number; fedAgo?: number }   // MP-05-07b: fedAgo, seconds in the world since its last meal (the offline save's fedAgo)
+export interface PetRow { id: string; type: string; hp: number; order: 'follow' | 'stay'; x: number; y: number; loyal: number; fedAgo?: number; pack?: any[] }   // UOR-5b: pack, a pack animal's items (saved here, in the same write as the character's items)   // MP-05-07b: fedAgo, seconds in the world since its last meal (the offline save's fedAgo)
 
 /* the chance a failed attempt angers the beast (MON.bite: src/game.js for the rat, boar, hound, snapper and spider, src/ecology.js for
    the bear; the others never turn on a tamer). Not in the exported species, so kept here. */
@@ -64,18 +64,36 @@ export function beastBlow(SF: any, A: Species, D: Species, rng: () => number, mx
 export function cleanRows(SF: any, species: Record<string, Species>, rows: unknown): PetRow[] {
   const out: PetRow[] = []; if (!Array.isArray(rows)) return out; const seen = new Set<string>();
   for (const r of rows as any[]) {
-    if (!r || typeof r !== 'object' || typeof r.id !== 'string' || r.id.length > 64 || seen.has(r.id)) continue;
+    if (!r || typeof r !== 'object' || typeof r.id !== 'string' || r.id.length > 64 || seen.has(r.id) || r.st !== undefined) continue;   // st: a stabled row (cleanStabled)
     const d = species[r.type]; if (!d || tameMin(SF, r.type) === null) continue;
     const hp = Number(r.hp); if (!(hp > 0)) continue;
     const x = Number(r.x), y = Number(r.y), loyal = Number(r.loyal), ago = Number(r.fedAgo);
     seen.add(r.id);
     out.push({ id: r.id, type: r.type, hp: Math.min(d.hp, Math.ceil(hp)), order: r.order === 'stay' ? 'stay' : 'follow', x: Number.isFinite(x) ? x : -1, y: Number.isFinite(y) ? y : -1,
       loyal: Number.isFinite(loyal) ? Math.max(0, Math.min(SF.SK.LOYALTY.max, Math.round(loyal))) : SF.SK.LOYALTY.max,
-      fedAgo: Number.isFinite(ago) && ago > 0 ? Math.min(Math.round(ago), SF.SK.LOYALTY.max * SF.SK.LOYALTY.step) : 0 });
+      fedAgo: Number.isFinite(ago) && ago > 0 ? Math.min(Math.round(ago), SF.SK.LOYALTY.max * SF.SK.LOYALTY.step) : 0,
+      ...(isPackBeast(SF, r.type) ? { pack: cleanPack(SF, r.pack) } : {}) });
     if (out.length >= petLimit(SF)) break;
   }
   return out;
 }
+
+/* ---------- UOR-5b: pack animals (src/skills.js SK.PACK_BEASTS, src/packbeasts.js, docs/design/STABLES.md) ---------- */
+export const isPackBeast = (SF: any, type: string) => !!(SF.SK.PACK_BEASTS && SF.SK.PACK_BEASTS[type]);
+/* a saved pack read back: whole, known items only (a bad one is dropped, never a crash), at most SK.PACK_STACKS stacks. No coin is
+   ever loaded (SK.packLoadRefusal), so none is read back either: gold is counted only where characters keep it (auditSupply). */
+export function cleanPack(SF: any, raw: unknown): any[] {
+  const out: any[] = []; if (!Array.isArray(raw)) return out;
+  for (const it of raw as any[]) {
+    if (!it || typeof it !== 'object' || typeof it.id !== 'string' || !SF.ITEMS[it.id] || it.id === 'gold' || it.id === 'bank_note') continue;
+    const o = Object.assign({}, it); o.uid = SF.newItem('gold', 1).uid;   // a session number (the sid is the item's lasting id)
+    if (!SF.itemShapeOk(o)) continue;
+    out.push(o); if (out.length >= SF.SK.PACK_STACKS) break;
+  }
+  return out;
+}
+/* the weight a pack holds and may hold (SF.addItem's cap) */
+export const packCap = (SF: any, type: string) => ({ slots: Infinity, kg: SF.SK.packKg(type) });
 
 /* where a pet comes back (game.js petLoadPos): one told to stay waits where it was left when it can stand there and is not too
    far (the same pocket); otherwise beside its owner, on the first free spot of a small ring */
@@ -125,3 +143,19 @@ export function loreReport(SF: any, type: string, d: Species, hp: number, max: n
 /* herdUse's window: the taming minimum when it has one, else its difficulty */
 export const herdDiff = (SF: any, type: string, d: Species) => { const m = tameMin(SF, type); return m !== null ? m : (d.diff || 30); };   // game.js monDiff
 export const hasCrook = (ch: any) => !!((ch.equip && ch.equip.weapon && ch.equip.weapon.id === 'crook') || (ch.pack && ch.pack.items || []).some((i: any) => i && i.id === 'crook'));
+
+/* ---------- UOR-5a: stables (docs/design/STABLES.md; the rules are src/skills.js SK.STABLE, the offline game's src/stables.js) ----------
+   A stabled pet is a row of the same column (game.characters.pets) with st: the real time (ms) it went in. It is not in the world
+   and not a follower; any stablemaster (a keeper whose role is 'stable') gives it back. */
+export interface StabledRow { id: string; type: string; hp: number; st: number; name?: string }
+export function cleanStabled(SF: any, species: Record<string, Species>, rows: unknown, live: { id: string }[] = []): StabledRow[] {
+  const out: StabledRow[] = []; if (!Array.isArray(rows)) return out; const seen = new Set<string>(live.map(r => r.id));
+  for (const r of rows as any[]) {
+    if (!r || typeof r !== 'object' || typeof r.id !== 'string' || r.id.length > 64 || seen.has(r.id) || r.st === undefined) continue;
+    const d = species[r.type]; if (!d || tameMin(SF, r.type) === null) continue;
+    const hp = Number(r.hp), st = Number(r.st); if (!(hp > 0) || !Number.isFinite(st) || st < 0) continue;
+    seen.add(r.id); out.push({ id: r.id, type: r.type, hp: Math.min(d.hp, Math.ceil(hp)), st: Math.round(st) });
+    if (out.length >= SF.SK.STABLE.cap) break;
+  }
+  return out;
+}

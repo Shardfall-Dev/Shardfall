@@ -2852,6 +2852,108 @@
     "size": 2
    }
   },
+  "pack_horse": {
+   "n": "pack horse",
+   "size": 1.5750000000000002,
+   "hp": 67,
+   "speed": 5.4,
+   "aggro": 12,
+   "leash": 34,
+   "reach": 1.2,
+   "atk": 41,
+   "def": 56,
+   "dmg": [
+    6,
+    8
+   ],
+   "tele": 0.6,
+   "rec": 1.4,
+   "armor": 11,
+   "diff": 41,
+   "resist": 21,
+   "skin": {
+    "hide": [
+     3,
+     4
+    ],
+    "meat": [
+     2,
+     2
+    ],
+    "sinew": [
+     1,
+     1
+    ]
+   },
+   "f": "wildlife",
+   "hours": "day",
+   "temper": "passive",
+   "hear": 12,
+   "terr": 26,
+   "flight": 10,
+   "social": "herd",
+   "grp": [
+    2,
+    3
+   ],
+   "resp": 180,
+   "cour": 0.08,
+   "nv": 0.4,
+   "agg": 0,
+   "call": 14,
+   "cls": "animal"
+  },
+  "pack_mule": {
+   "n": "pack mule",
+   "size": 1.275,
+   "hp": 56,
+   "speed": 5.4,
+   "aggro": 12,
+   "leash": 34,
+   "reach": 1.2,
+   "atk": 41,
+   "def": 56,
+   "dmg": [
+    6,
+    8
+   ],
+   "tele": 0.6,
+   "rec": 1.4,
+   "armor": 11,
+   "diff": 41,
+   "resist": 21,
+   "skin": {
+    "hide": [
+     3,
+     4
+    ],
+    "meat": [
+     2,
+     2
+    ],
+    "sinew": [
+     1,
+     1
+    ]
+   },
+   "f": "wildlife",
+   "hours": "day",
+   "temper": "passive",
+   "hear": 12,
+   "terr": 26,
+   "flight": 10,
+   "social": "herd",
+   "grp": [
+    2,
+    3
+   ],
+   "resp": 180,
+   "cour": 0.08,
+   "nv": 0.4,
+   "agg": 0,
+   "call": 14,
+   "cls": "animal"
+  },
   "pale_wraith": {
    "n": "pale wraith",
    "size": 1,
