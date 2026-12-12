@@ -200,6 +200,16 @@ Progress saves to the browser's local storage. If a save cannot be read, the sta
 - `tests/gm-smoke/clips.py` — gear graphics beyond idle (Stage 6b) in Chrome: every weapon, armour set, clip, direction and body through the real renderer; art gaps graded against `tests/gm-smoke/clips_baseline.json`: `python3 tests/gm-smoke/clips.py Shardfall_v0.131.html [chrome] [--shots DIR] [--update-baseline]`
 - `tests/los-smoke/run.py` — line of sight in Chrome through real mouse, touch and key events at desktop and phone sizes: a held spell (at a creature and at the ground), a bow shot, the Attack button's aim assist and the Q target cycle are refused behind a wall and work in the open, with the wall both placed by the test and a real building wall found in the world: `python3 tests/los-smoke/run.py Shardfall_v0.120.html`
 
+## vNEXT — Lighter world simulation for weak devices
+
+A second performance pass for the Steam Deck and phones, on the offline world simulation. Nothing about gameplay, art, saves or the server changes. Details and the before/after tables: `docs/qa/CLIENT_SIM_PASS.md`.
+
+- **Dozing:** calm far-away actors (tier C, well beyond radius B) are skipped by the update loop with one compare instead of being re-checked in full every step. They are asked every second step whether anything made them busy (a fight, a wound, poison: they wake at most 50 ms later than before), and the whole world is checked again whenever you have moved 8 m, the screen size changes or the spatial index is rebuilt. `?doze=off` turns it off.
+- The hireling and an adventurer's body are remembered instead of searched for among all ~3,400 actors every step; the one-at-a-time doorway rule uses the spatial index; magic upkeep no longer copies the actor list each step; overhead names skip undrawn actors before building their facts.
+- One simulation step in Abeerdoom: 2.1 ms before, 1.3 ms after; with the CPU slowed 6x, 15 ms and 9 ms. Frame rate there at 3x: about 29 fps before, 35 after.
+- Online play is unchanged: the client only predicts your walk and interpolates what the server sends.
+- `tests/world-smoke/phase6.py` checks the dozing (who dozes, waking on a fight, poison and your arrival).
+
 ## vNEXT — Faster drawing for the Steam Deck and phones
 
 A performance pass for weaker hardware. The picture is unchanged; nothing about gameplay, art, saves or the server changes. Details and the full before/after table: `docs/qa/CLIENT_PERF_PASS.md`.

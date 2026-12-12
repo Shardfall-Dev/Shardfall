@@ -9082,7 +9082,8 @@ function magicTick(dt) {
   if (g.disguise && g.disguise.until <= GT) { g.disguise = null; log('Your borrowed face fades.'); }
   if (g.mods) for (const s in g.mods) for (const k of ['pos', 'neg']) if (g.mods[s][k] && g.mods[s][k].until <= GT) g.mods[s][k] = null;
   // control immunity starts when a bind is removed (expiry or damage)
-  for (const a of [P, ...ents]) { const m = a.mg; if (m && m.bound && !(a.rooted > GT)) { m.bound = false; m.ctlImmune = GT + MG.CONTROL_IMMUNE; } }
+  const unbind = a => { const m = a.mg; if (m && m.bound && !(a.rooted > GT)) { m.bound = false; m.ctlImmune = GT + MG.CONTROL_IMMUNE; } };
+  unbind(P); for (const a of ents) if (a.mg && a !== P) unbind(a);   // no copy of every actor each step (weak-device pass)
   recomputeStats();
 }
 function magicChips() { const g = P.mg || {}, c = []; if (g.armor && g.armor.until > GT) c.push('ward +' + g.armor.v); if (g.reactive && g.reactive.until > GT) c.push('rebound ' + g.reactive.pool); if (g.mirror) c.push('mirror'); if (g.night > GT) c.push('night sight'); if (g.invis > GT) c.push('invisible'); if (g.form) c.push(MON[g.form.type].n); if (g.disguise) c.push('as ' + g.disguise.name); if (P.held) c.push(P.held.sp.n + ' held ' + Math.max(0, P.held.until - GT).toFixed(1) + 's'); const ms = g.mods || {}; for (const s of ['str', 'dex', 'int']) { const v = MG.statDelta(ms, s, GT); if (v) c.push(s.toUpperCase() + (v > 0 ? '+' : '') + v); } return c; }
@@ -11994,7 +11995,7 @@ function cemTall(g, t, x, y) {
 /* ---------- fixed simulation step: the loop runs update() in 50 ms steps; the renderer interpolates between the last two ---------- */
 const STEPPER = SIM.newStepper({ step: .05, maxSteps: 5 });
 let SIMPAUSE = false, ALPHA = 0;
-function simStep(dt) { for (const e of ents) { e._px = e.x; e._py = e.y; } update(dt); }
+function simStep(dt) { const ep = TIER_DOZE.ep; for (const e of ents) if (e._dz !== ep) { e._px = e.x; e._py = e.y; } update(dt); }   // a dozing actor does not move (src/tiers.js)
 /* draw the world as it was (1 − alpha) of a step ago: positions blend between the last two steps and the render clock
    trails the simulation by the same amount, so nothing on screen is ever ahead of the simulation */
 function renderInterp() {
@@ -12208,7 +12209,7 @@ function navStep(e, dt) {
          palisade), slid away along the wall, planned again, walked back and clipped it again, for game hours (the soak's
          "stands in the same spot"). */
       const nx = n.wp[n.wi + 1]; if (soft || l < .05 || !nx || segFree(e.x, e.y, nx[0], nx[1], n.o.doors)) { n.wi++; return; } } }
-  { const d = nearDoorTo(e, 1.2); if (d && ents.some(o => o !== e && !o.gone && o.kind === 'npc' && o.nav && o.nav.state === 'moving' && Math.hypot(o.x - d.x - .5, o.y - d.y) < .7 && o.id < e.id) && (n.doorWait || 0) < 1.2) { n.doorWait = (n.doorWait || 0) + dt; e.speed = 0; return; } if (!d) n.doorWait = 0; }   // one at a time through a doorway (§14 crowding)
+  { const d = nearDoorTo(e, 1.2); if (d && (n.doorWait || 0) < 1.2 && doorTaken(e, d)) { n.doorWait = (n.doorWait || 0) + dt; e.speed = 0; return; } if (!d) n.doorWait = 0; }   // one at a time through a doorway (§14 crowding)
   if (n.o.doors) { const d = nearDoorTo(e, 1.4); if (d && !d.open) { setDoor(d, true); n.opened.push(d); sndAt('door.' + d.mat + '.open', { x: d.x + .1, y: d.y }, { key: 'door' + d.key }); } }
   const s = Math.min(l, n.o.speed * MOVE_SCALE * dt), mv = moveSplit(e, dx / l * s, dy / l * s);
   if (mv < s * .3) moveSplit(e, (n.stuck % 2 ? 1 : -1) * -dy / l * s, (n.stuck % 2 ? 1 : -1) * dx / l * s);
@@ -12228,6 +12229,10 @@ function navReplanLoop(e, n, leg) {
   if (n.replanD !== undefined && d > n.replanD - 1) n.replans = (n.replans || 0) + 1; else n.replans = 0;
   n.replanD = Math.min(n.replanD ?? Infinity, d); return n.replans >= 3;
 }
+/* is another townsperson (an earlier one) walking through this doorway? Through the spatial index, not every actor (weak-device pass);
+   the index was synced at the start of the step, so the search reaches a metre further than the .7 m rule for anyone who has moved since */
+function doorTaken(e, d) { const cx = d.x + .5, cy = d.y; let hit = false;
+  ECOS.grid.query(cx, cy, 1.7, o => { if (!hit && o !== e && !o.gone && o.kind === 'npc' && o.nav && o.nav.state === 'moving' && Math.hypot(o.x - cx, o.y - cy) < .7 && o.id < e.id) hit = true; }); return hit; }
 /* the nearest door within r: through the door tile index (DOORK) near the actor, not every door in the world (v0.97); the same
    door and distance rule as the full scan (ties go to the earlier door, as before) */
 function nearDoorTo(e, r) { let best = null, bd = r, bi = 1e9; const R = Math.ceil(r) + 2, fx = Math.floor(e.x), fy = Math.floor(e.y);
@@ -12701,11 +12706,11 @@ function ecoCampTick() {
 /* the spatial index follows every live actor into its cell: synced before the step's systems and again once every
    controller has moved and spawnTick has run, so a query between steps (or at the start of the next) never misses an actor that
    crossed a cell edge, or finds one that became a corpse, during the step. A moved actor costs one key compare. */
-function ecoGridSync() { const G = ECOS.grid; for (const e of ents) { if (e.gone || e.kind === 'corpse') { if (e._gk !== undefined) G.remove(e); continue; } G.move(e); } }
+function ecoGridSync() { const G = ECOS.grid, ep = TIER_DOZE.ep; for (const e of ents) { if (e._dz === ep && e._gk !== undefined) continue; if (e.gone || e.kind === 'corpse') { if (e._gk !== undefined) G.remove(e); continue; } G.move(e); } }   // a dozing actor has not moved (src/tiers.js)
 /* ---------- per-step upkeep: index, light, think tiers, population and sound ---------- */
 function ecoTick() {
   ECOS.stepN++;
-  if (ECOS.stepN % 200 === 0) ECOS.grid.clear();
+  if (ECOS.stepN % 200 === 0) { ECOS.grid.clear(); TIER_DOZE.ep++; }   // a rebuilt index re-files everyone, dozers too
   ecoGridSync();
   if (ECOS.stepN % 10 === 1) { const L = lightNow(); ECOS.dark = levelAt(Math.floor(P.x), Math.floor(P.y)) ? .8 : L.dark; ECOS.period = WS ? WS.clock.periodAt(GT) : 'day'; }
   if (ECOS.stepN % 20 === 7) { ecoCampTick(); ecoSinkTick(); }
@@ -15027,7 +15032,8 @@ function advDies(e, src) {
   if (advNear(e)) log(`${e.name} has fallen${src === P ? ' by your hand' : src && src.kind === 'mon' ? ' to a ' + src.name : src && src.name ? ' to ' + advFirst(src) : ''}. The body holds everything they carried.`, '#ff8a6a');
   sndAt('player.death', e, { gain: .7 });
 }
-const advBodyOf = e => ents.find(c => c.advBody === e.actorId && !c.gone && !c.abandoned) || null;   // abandoned: it gave up on reaching it
+const advBodyOf = e => { let b = e._advB; if (b && !b.gone && !b.abandoned && b.advBody === e.actorId) return b; if (!b && e._advBGen === ADV_BODY.gen) return null;   // abandoned: it gave up on reaching it
+  e._advBGen = ADV_BODY.gen; b = ents.find(c => c.advBody === e.actorId && !c.gone && !c.abandoned) || null; e._advB = b; return b; };   // looked up again only when a body is made or the known one is gone (weak-device pass: was a scan of every actor per adventurer per step)
 function advHealer(e) { let best = null, bd = 1e9; const lv = levelAt(Math.floor(e.x), Math.floor(e.y)) || null; for (const h of ents) if (h.kind === 'npc' && h.role === 'healer' && !h.gone && (levelAt(Math.floor(h.x), Math.floor(h.y)) || null) === lv) { const d = dist(h, e); if (d < bd) { bd = d; best = h; } } return best; }
 function advGhostTick(e, dt) {
   const A = e.adv, pol = SIM.advAfterDeath(ADV.cfg); e.speed = 0;
@@ -16442,6 +16448,29 @@ function rlDev() { return { bards: RLG.bards.map(e => ({ name: e.name, x: rl2(e.
 const TIER = { on: !/[?&#]tiers=off\b/.test(location.search + location.hash), radii: { a: SIM.TIER.A, b: SIM.TIER.B }, view: 0,
   counts: { A: 0, B: 0, C: 0, busy: 0 }, last: { A: 0, B: 0, C: 0, busy: 0 }, seen: -1, woke: 0, placed: 0, walked: 0 };
 const TIER_FIXED = { player: 1, pet: 1, summon: 1, hireling: 1 };
+/* dozing (weak-device pass, docs/qa/CLIENT_SIM_PASS.md): a tier C actor costs nothing to simulate, but deciding that it is still
+   tier C (simAdopt, tierBusy, the distance, the counts) ran for each of ~3,300 of them every step and was most of the offline
+   step. A calm tier C actor well beyond radius B (by `slack` metres) now dozes: the update loop skips it until something that
+   could change its tier changes. Every second step (staggered by id) it is asked tierBusy, the same question tierStep asks, so
+   an attack, a call for help, a hurt or poison wakes it at most one step (50 ms) later than before; and the whole world wakes
+   for a full check (a new `ep`) when the player has moved `slack` metres from where the last full check was made (walking, a
+   teleport, stairs, a gate), when the tier radii change (screen size), and when the spatial index is rebuilt. A dozing actor
+   does not move, so its position is not copied for interpolation (simStep) nor re-filed in the spatial index (ecoGridSync).
+   ?doze=off checks every actor every step, as before. */
+const TIER_DOZE = { on: !/[?&#]doze=off\b/.test(location.search + location.hash), ep: 0, slack: 8, px: NaN, py: NaN, ra: 0, rb: 0, sweeps: 0, skipped: 0 };
+/* once a step, before the actors run: the counts start afresh, radius A is measured, and the doze epoch moves on when it must */
+function tierBegin() {
+  if (TIER.seen !== ECOS.stepN) { TIER.seen = ECOS.stepN; TIER.last = TIER.counts; TIER.counts = { A: 0, B: 0, C: 0, busy: 0 }; if (ECOS.stepN % 20 === 1 || !TIER.view) tierMeasure(); }
+  const D = TIER_DOZE; if (!TIER.on || !D.on || !P) { D.ep++; return -1; }
+  const R = TIER.radii, dx = P.x - D.px, dy = P.y - D.py;
+  if (!(dx * dx + dy * dy <= D.slack * D.slack) || R.a !== D.ra || R.b !== D.rb) { D.ep++; D.px = P.x; D.py = P.y; D.ra = R.a; D.rb = R.b; D.sweeps++; }
+  return D.ep;
+}
+/* the update loop's check for a dozing actor: true skips it this step (it stays tier C); false sends it through tierStep */
+function tierDozes(e) {
+  if (((ECOS.stepN + (e.id | 0)) & 1) === 0 && (e.dev || e.quest || tierBusy(e))) { e._dz = -1; return false; }
+  TIER.counts.C++; TIER_DOZE.skipped++; return true;
+}
 /* radius A follows the camera: the farthest visible corner (with the same margins the renderer culls by) plus SIM.TIER.margin */
 function tierMeasure() {
   if (typeof cv === 'undefined' || !cv.width) return;
@@ -16454,18 +16483,19 @@ function tierBusy(e) {
 }
 /* the time the actor's controller should simulate this step: dt (A), the gathered time on its B turn, or 0 */
 function tierStep(e, dt) {
-  if (TIER.seen !== ECOS.stepN) { TIER.seen = ECOS.stepN; TIER.last = TIER.counts; TIER.counts = { A: 0, B: 0, C: 0, busy: 0 }; if (ECOS.stepN % 20 === 1 || !TIER.view) tierMeasure(); }
+  if (TIER.seen !== ECOS.stepN) tierBegin();
   if (!TIER.on || !P || e === P) return dt;
-  let t;
+  let t, d = 0;
   if (TIER_FIXED[e.archetype] || e.dev || e.quest) t = 'A';
   else if (tierBusy(e)) { t = 'A'; TIER.counts.busy++; }
   else {
-    t = SIM.tierOf(Math.hypot(e.x - P.x, e.y - P.y), e.tier, TIER.radii);
+    d = Math.hypot(e.x - P.x, e.y - P.y); t = SIM.tierOf(d, e.tier, TIER.radii);
     if (t === 'C' && (e.archetype === 'guard' || e.archetype === 'adventurer' || (typeof LIFE !== 'undefined' && LIFE.trader === e))) t = 'B';
   }
   const prev = e.tier; e.tier = t; TIER.counts[t]++;
-  if (prev === 'C' && t !== 'C') tierWake(e);
-  if (t === 'C') { if (prev !== 'C') e.tierAt = GT; e._acc = 0; return 0; }
+  if (prev === 'C' && t !== 'C') { e._px = e.x; e._py = e.y; tierWake(e); }   // a dozer's interpolation start was not kept up
+  if (t === 'C') { if (prev !== 'C') e.tierAt = GT; e._acc = 0;
+    if (TIER_DOZE.on && d > TIER.radii.b + TIER_DOZE.slack) { e._dz = TIER_DOZE.ep; } return 0; }
   if (t === 'A') { const a = (e._acc || 0) + dt; e._acc = 0; return a; }
   e._acc = (e._acc || 0) + dt; if (!SIM.tierDue('B', ECOS.stepN, e.id)) return 0;
   const a = Math.min(e._acc, .5); e._acc = 0; return a;   // a long gap (just left A or C) is not replayed as one big step
@@ -16711,9 +16741,9 @@ function simAdopt(e) {
 }
 function simEmit(type, d) { if (!WS) return null; try { return WS.bus.emit(type, d); } catch (err) { console.error(err); return null; } }
 const aidOf = e => e ? e === P ? (P.actorId || 'player') : e.actorId || null : null;
-const addEnt = o => { o.id = NID++; o.speed = 0; ents.push(o); simAdopt(o); if (o.allyBody) ALLY_BODY.gen++; return o; };
+const addEnt = o => { o.id = NID++; o.speed = 0; ents.push(o); simAdopt(o); if (o.allyBody) ALLY_BODY.gen++; if (o.advBody) ADV_BODY.gen++; return o; };
 /* the hireling's body (v0.97): looked up once per new body instead of a scan of every entity on every step (thousands with the busier wilds) */
-const ALLY_BODY = { gen: 0 };
+const ALLY_BODY = { gen: 0 }, ADV_BODY = { gen: 0 };   // ADV_BODY: the same for the adventurers' bodies (advBodyOf, src/adventurers.js)
 function allyBodyOf(a) { let b = a._body; if (b && !b.gone && b.allyBody === a.aid) return b; if (a._bodyGen === ALLY_BODY.gen) return null;
   a._bodyGen = ALLY_BODY.gen; b = ents.find(e => e.allyBody === a.aid && !e.gone) || null; a._body = b; return b; }
 const rmEnt = e => { const i = ents.indexOf(e); if (i >= 0) ents.splice(i, 1); e.gone = true; if (e._gk !== undefined) ECOS.grid.remove(e); if (e.kind === 'mon' && e.sp && !e.dead) ecoLeft(e); if (WS && e.actorId && WS.reg.get(e.actorId) === e) { WS.drop(e); simEmit('ActorRemoved', { actor: e.actorId, dead: !!e.dead }); } };
@@ -17490,7 +17520,8 @@ function makeAlly(sv0) {
 }
 SF.ALLY_GHOST_WAIT = 180;
 SF.BOSS_WARD_SHARE = .5;   // a boss ward (the Bellkeeper's bell hum, the Hollow Mother's stone skin) absorbs at most half of each blow
-const allyOf = () => ents.find(e => isAlly(e) && !e.gone);
+const ALLY_OF = { e: null, gen: -1 };   // the hireling, remembered (weak-device pass: it sits near the end of ~3,400 actors and was found by a scan several times a step)
+const allyOf = () => { const c = ALLY_OF.e; if (c && !c.gone && isAlly(c)) return c; if (!c && ALLY_OF.gen === NID) return null; ALLY_OF.gen = NID; return ALLY_OF.e = ents.find(e => isAlly(e) && !e.gone) || null; };   // NID moves whenever an actor is made
 function damageAlly(a, amt, src, kind, hx) {
   if (!isAlly(a) || a.ghost || amt <= 0) return; a.hp -= amt; a.lastHit = GT; a.lastCombat = GT; simEmit('ActorDamaged', { actor: aidOf(a), source: aidOf(src), amount: amt, kind: kind || 'phys', x: a.x, y: a.y });
   floater(a.x, a.y, '-' + amt, kind === 'poison' ? '#7be07b' : '#ff8a6a'); hitSound(a, kind, src, hx, a.hp <= 0);
@@ -17848,7 +17879,9 @@ function update(dt) {
     if (P.poison && GT >= P.poison.next) { P.poison.next = GT + SF.POISON_GAP; damagePlayer(SF.POISON[P.poison.tier], null, 'poison'); if (P.poison && --P.poison.ticks <= 0) P.poison = null; }
   }
   procTick(); lawTick(); advWorldTick(); npcdTick(); ambTick(); rlTick(dt); navTick(); ecoTick(); bdTick(dt);   /* UOR-1d: an escorted traveller walks your trail (src/boards-ui.js) */ const aiT0 = DEV.on ? performance.now() : 0;
+  const dzEp = tierBegin();   // dozing tier C actors are skipped with a few compares (src/tiers.js)
   for (const e of ents.slice()) {                                    // every actor is driven by its controller; corpses are objects that decay
+    if (e._dz === dzEp && tierDozes(e)) continue;
     if (e.gone || e === P || e.escort) continue;   // an escorted traveller is driven by bdTick, not by a routine
     if (e._paceLeft > 0 && monPaceSkip(e, dt)) continue;   // a creature off screen on its slower pace (MON_PACE)
     if (e.kind === 'corpse') { if (GT > e.expires) { if (e.mine) log('Your body has crumbled to dust, and everything on it is gone.', '#ff6a5a'); rmEnt(e); if (P.task && P.task.corpse === e) { P.task = null; log('The remains crumble away before you finish carving.', '#ffb070'); } if (P.lootOpen === e) { closePanel(); P.lootOpen = null; } } continue; }
@@ -19830,6 +19863,7 @@ function npOverlay(g, S) {
   for (const e of ents) {
     if (e.gone) continue; const isC = e.kind === 'corpse', self = e === P;
     if (isC) { if (P.ghost || !(e === P.sel || e.mine || e.allyBody)) continue; }             // remains keep their own interaction rule
+    else if (e._npF !== NPM.frame) continue;   // not drawn this frame, so never named (NPL.visible's rule), checked before building its facts: thousands of off-screen actors a frame
     else if (!NPL.visible({ self, gone: e.gone, dead: !!e.dead, hidden: !!e.hidden, invisible: e.invisUntil > GT, drawn: e._npF === NPM.frame, viewerGhost: !!P.ghost })) continue;
     if (!self) { const ib = insideBuild(e.x, e.y); if (ib && ib !== pIn) continue; }
     const [x, fy] = S(e.x, e.y), hh = isC ? 18 : (e._nh || (e.type && MON[e.type] ? MON[e.type].h : 74)), top = fy - hh / CAM.f - 2;
@@ -21333,7 +21367,7 @@ Object.assign(window.__SF, { RL, RLG, rlDev, rlTick, rlGrid, rlPlan, rlNews, rlB
 Object.assign(window.__SF, { SHOPS, MYP, ABL, mypSellRate, mypRepair, mypPopulate });
 Object.assign(window.__SF, { ACT, dropPile, lootGuard, ghostBody, playerDies, resurrect, finishSkin, skin, rmEnt, addEnt });   // loot/carve guards (v0.106), for the browser suites   // Mynoc's people (src/mynoc-people.js)
 Object.assign(window.__SF, { CEMETERIES, CEM_LOG, CEM_SPAWNS, CEM_LOOT, CEM_LICH_DELAY, cemAt, cemLoot, cemZoneAt, killMon, ecoNight, ENV_SPR }); Object.defineProperty(window.__SF, 'CEMK', { get: () => CEMK });   // town cemeteries (src/cemeteries.js)   // Mynoc's people (src/mynoc-people.js)
-Object.assign(window.__SF, { TIER, tierStep, tierBusy, tierInspect, tierMeasure, ECO_POP, ecoRestore, ecoSpawnKeys, ecoLoad });   // Living World phase 6 (src/tiers.js, src/ecology.js)
+Object.assign(window.__SF, { TIER, TIER_DOZE, tierStep, tierBusy, tierInspect, tierMeasure, ECO_POP, ecoRestore, ecoSpawnKeys, ecoLoad });   // Living World phase 6 (src/tiers.js, src/ecology.js)
 Object.defineProperties(window.__SF, { PICKT: { get: () => PICKT }, TRACKS: { get: () => TRACKS }, TRACKUI: { get: () => TRACKUI } });   // live views (Object.assign would copy a getter's value)
 Object.assign(window.__SF, { skillCheck, skillUse, noteLearn, SKUI, SKLOG, useAbility, ABIL, TASKS, pickTap, tameStart, loreUse, vetStart, feedPet, peaceUse, enticeUse, provokeStart, provokeUse, stealStart, npcPack, npcPacksSave, NPCPACK, poisonApply, lockUse, untrapUse, stealthUse, hide, finishHide, reveal, trackStart, trackFollow, magicStrike, petLoyaltyTick, petCommand, evalUse, meditate, playMusic, tamedPets, chestTrapRoll, itemSkill, eat, CHESTS, cdLeft, onPlayerMoved, begUse, campUse, lightKindling, makeCamp, forensicUse, herdPick, herdUse, snoopUse, spiritUse, digUse, treasureUp, newTreasureMap, magicLoot, CAMPS, ITEM_SKILL, ghostSpeech, killMon, MG: SF.MAGERY });
 /* ================= HOLLOWDEEP (v0.91): the mining dungeon under the Northern Ridge ================= /
