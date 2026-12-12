@@ -628,6 +628,11 @@ export class Gateway implements PageWorld {
       if (why) { this.world.metrics.reject('refused:party'); this.send(c, 'combat', { k: 'refused', what: 'party', reason: why }, m.id, true); }
       return;
     }
+    if (m.type === 'board') {   // UOR-9b: the notice board at a bank: answered with combat { k: 'board' }; only a refusal is answered here
+      const why = this.world.board(c.characterId, m.p as any);
+      if (why) { this.world.metrics.reject('refused:board'); this.send(c, 'combat', { k: 'refused', what: 'board', reason: why }, m.id, true); }
+      return;
+    }
     if (m.type === 'help') return this.help(c, m.p as { op: string; cat?: string; text?: string; about?: string }, m.id);   // MP-08d
     if (m.type === 'law') { const why = this.world.report(c.characterId, m.p.id as string); if (why) { this.world.metrics.reject('refused:law'); this.send(c, 'combat', { k: 'refused', what: 'law', reason: why }, m.id, true); } return; }   // the PvP law: a ghost reports a murderer
     if (m.type === 'move') { this.world.input(c.characterId, m.p.inputs as any); return; }
@@ -833,7 +838,7 @@ export class Gateway implements PageWorld {
     delete (ch as any).law;   // the PvP law: counts are the server's; the page hears its notoriety (you.noto), never the numbers
     if (actor.ch) ch.quests = actor.ch.quests || {};   // MP-05-10: the live quest state (back in the world before its last write: memory's)
     if (inWorld && actor.pets) ch.pets = this.world.petRows(actor);   // MP-05-07: the live pets, not the last written rows   // MP-05-03b: back in the world before its last hotbar was written: the live one
-    this.send(c, 'welcome', { protocol: P.PROTOCOL_VERSION, tick: this.world.tick, tickMs: P.TICK_MS, serverAuthoritative: false, release: { build: this.release.build, protocol: this.release.protocol, rules: this.release.rules, world: this.release.world, commit: this.release.commit }, authoritative: { movement: true, creatures: !!this.world.clockInfo(), combat: this.world.combatOn, items: this.world.combatOn, economy: this.world.economyOn, magic: this.world.magicOn, gathering: this.world.gatherOn, crafting: this.world.craftOn, chests: this.world.chestsOn, pets: this.world.petsOn, stealth: this.world.stealthOn, lore: this.world.loreOn, track: this.world.trackOn, locks: this.world.locksOn, bard: this.world.bardOn, theft: this.world.theftOn, trade: this.world.tradeOn, pvp: this.world.combatOn, party: true, guild: true }, clock: this.world.clockInfo(), hearthwake: { on: this.world.hearthwakeOn(), mode: this.world.hearthwakeMode },
+    this.send(c, 'welcome', { protocol: P.PROTOCOL_VERSION, tick: this.world.tick, tickMs: P.TICK_MS, serverAuthoritative: false, release: { build: this.release.build, protocol: this.release.protocol, rules: this.release.rules, world: this.release.world, commit: this.release.commit }, authoritative: { movement: true, creatures: !!this.world.clockInfo(), combat: this.world.combatOn, items: this.world.combatOn, economy: this.world.economyOn, magic: this.world.magicOn, gathering: this.world.gatherOn, crafting: this.world.craftOn, chests: this.world.chestsOn, pets: this.world.petsOn, stealth: this.world.stealthOn, lore: this.world.loreOn, track: this.world.trackOn, locks: this.world.locksOn, bard: this.world.bardOn, theft: this.world.theftOn, trade: this.world.tradeOn, pvp: this.world.combatOn, party: true, guild: true, board: this.world.boardsOn }, clock: this.world.clockInfo(), hearthwake: { on: this.world.hearthwakeOn(), mode: this.world.hearthwakeMode },
       notice: NOTICE, resumed: resumed || inWorld, character: ch, presence: this.others(c),
       world: { hash: t.hash, W: t.world.W, H: t.world.H, step: MV.STEP, viewRadius: this.world.viewRadius, wades: this.world.wades }, you: this.world.selfPayload(actor), doors: this.world.doorsShut(ch.realmId), tiles: this.world.tilesOf(ch.realmId), fixtures: this.world.fixturesUsed(ch.realmId), gates: this.world.gatesOpen(ch.realmId), fields: this.world.fieldsStanding(ch.realmId), houses: this.world.housesStanding(ch.realmId) }, reqId, true);
     this.world.sendInventory(characterId);   // after the welcome: the live items (Server Items v1)
@@ -961,6 +966,8 @@ export class Gateway implements PageWorld {
     this.toChar(id, { k: 'help', ph: 'sent', msg: `You are helped to ${town.name}.` });
   }
   /* GM side (gm/pages.ts) */
+  noticeList(realm: string) { return this.world.gmNotices(realm); }   // UOR-9b: gm/notices.ts
+  noticeRemove(realm: string, id: number) { return this.world.gmNoticeRemove(realm, id); }
   helpNotice(characterId: string, payload: Record<string, unknown>) { const e = this.presence.get(characterId); if (!e || !e.conn) return false; this.send(e.conn, 'combat', payload, undefined, true); return true; }
   /* move the GM's own character in play (an account plays one character at a time) to a point in the same realm */
   gmGoto(accountId: string, realmId: string, x: number, y: number): string | null {
