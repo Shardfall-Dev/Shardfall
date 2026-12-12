@@ -76,6 +76,11 @@ function placePanel(fresh) {
     if (obr.top < VH / 2) top = Math.max(top, obr.bottom + 2); else bot = Math.max(bot, VH - obr.top + 2);
     el.style.maxHeight = Math.max(180, Math.min(PANEL_MAXH[kind] || 1e4, (VH - top - bot - 12) / k)) + 'px'; w = el.offsetWidth * k; h = el.offsetHeight * k;
   }
+  /* QA-434 W4: on a landscape phone a window never covers the player frame (HP, stamina, mana): it starts right of it and narrows to stay left of the action buttons */
+  const me = VH < 520 && kind !== 'bag' && $('#me') && $('#me').getBoundingClientRect();
+  if (me && me.width && p.x < me.right + 6 && top + 4 < me.bottom) { let lim = VW - SAFE.r - 4; const act = $('#act');
+    if (act) for (const bt of act.querySelectorAll('button')) { const r = bt.getBoundingClientRect(); if (r.width && r.height && r.bottom > top && r.left > me.right && r.left - 6 < lim) lim = r.left - 6; }
+    p.x = me.right + 6; el.style.maxWidth = Math.max(220, (lim - p.x) / k) + 'px'; w = el.offsetWidth * k; h = el.offsetHeight * k; }
   const x0 = SAFE.l + 4, y0 = top + 4, x1 = VW - SAFE.r - w - 4, y1 = VH - bot - h - 4;
   el.style.left = Math.round(cl(p.x, x0, Math.max(x0, x1))) + 'px'; el.style.top = Math.round(cl(p.y, y0, Math.max(y0, y1))) + 'px';
   if (fresh) winRaise('panel');
