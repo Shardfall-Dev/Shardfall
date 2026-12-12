@@ -144,3 +144,4 @@ time_utc	batch	creature	tool	job_id	credits	status	notes
 2026-12-11T21Z	music-v1.1	s2-boss	createMusic 120s loop	a66c1ab6-ac3c-4f00-a707-ff51df1aa7c9	2.0	succeeded	The Red Tithe; assets/music/v1.1.0
 2026-12-11T21Z	music-v1.1	s2-court	createMusic 120s loop	819a3788-6424-42d2-8d05-75b4a8b87e5d	2.0	succeeded	The Crown Hall; assets/music/v1.1.0
 2026-12-11T21Z	ledger	update					music-v1.1: 9 createMusic jobs, 18.0 credits (owner OK within budget); balance 327.5 before. A tenth (town by day) was refused by the session's approval check and not generated; towns by day use the v1.0.0 cues and The Crown Hall
+2026-12-12T11Z	music-v1.1	s2-town-day	createMusic 120s loop	82d618aa-1f6e-4fd9-9178-4046c1e332e8	2.0	succeeded	Market Morning (owner yes 12-12); the tenth cue

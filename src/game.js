@@ -221,7 +221,7 @@ function scoreList(z, st) {
   if (st.dungeon) return st.dg === 'bell' ? ok([base || '04-the-empty-watch']) : st.dg === 'wyrmhold' && st.depth > 1 ? ok(SCORE_WYRM) : ok(SCORE_DUNGEON);
   if (st.inside === 'inn') return ok(['s2-inn']);
   if (st.inside) return ok(night ? ['s2-town-night'] : [base]);   // houses keep the town's tune, softly
-  if (st.town) return ok(st.water > .25 ? ['s2-sea', base] : night ? ['s2-town-night', base] : z === 'abeerdoom' ? [base, 's2-court', '01-saltmarsh-home'] : [base, '01-saltmarsh-home']);
+  if (st.town) return ok(st.water > .25 ? ['s2-sea', base] : night ? ['s2-town-night', base] : z === 'abeerdoom' ? ['s2-town-day', base, 's2-court', '01-saltmarsh-home'] : ['s2-town-day', base, '01-saltmarsh-home']);
   if (st.water > .45) return ok(['s2-sea', base]);
   if (night) return ok(['s2-wilds-night', base]);
   const road = z === 'safe' || z === 'roads' || z === 'cross' || z === 'crownlands';

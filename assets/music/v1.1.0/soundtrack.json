@@ -80,6 +80,15 @@
       "mp3": "MP3/s2-court.mp3",
       "loop_start_seconds": 0,
       "loop_end_seconds": 120.712
+    },
+    {
+      "id": "s2-town-day",
+      "title": "Market Morning",
+      "scene": "Towns by day",
+      "instrumentation": "lute and recorder",
+      "mp3": "MP3/s2-town-day.mp3",
+      "loop_start_seconds": 0,
+      "loop_end_seconds": 118.988
     }
   ]
 }

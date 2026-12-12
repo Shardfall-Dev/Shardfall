@@ -64,6 +64,7 @@ with sync_playwright() as pw:
     r = lst('quay', hour=12, inside='inn', town=True); check('score: inn', r == ['s2-inn'], r)
     r = lst('quay', hour=23, town=True); check('score: town at night', r and r[0] == 's2-town-night', r)
     r = lst('quay', hour=12, town=True, water=.5); check('score: harbour', r and r[0] == 's2-sea', r)
+    r = lst('quay', hour=12, town=True); check('score: town by day', r and r[0] == 's2-town-day', r)
     r = lst('abeerdoom', hour=12, town=True); check('score: Abeerdoom by day has the court', 's2-court' in r, r)
     r = lst('hollowdeep', dungeon=True, dg='hollowdeep', depth=2); check('score: dungeon', r and r[0] == 's2-dungeon', r)
     r = lst('wyrmhold', dungeon=True, dg='wyrmhold', depth=3); check('score: Wyrmhold below the first level', r == ['s2-boss'], r)
