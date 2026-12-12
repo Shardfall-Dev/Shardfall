@@ -29,6 +29,7 @@
 import crypto = require('node:crypto');
 import P = require('../../../shared/protocol');
 import COL = require('../../../shared/collision');
+import HEARTHWAKE = require('../../../shared/hearthwake');   // the Hearthwake winter event (its season, the Game Master's mode)
 import MV = require('../../../shared/movement');
 import GH = require('../../../shared/greenhand');   // the Greenhand standing (docs/design/GREENHAND.md)
 import type { Terrain } from './terrain';
@@ -722,6 +723,11 @@ export class World {
   get now() { return this.tick * MV.STEP; }
   get combatOn() { return !!this.SF; }
   get economyOn() { return !!(this.SF && this.eco); }
+  /* Hearthwake (shared/hearthwake.js, docs/design/HEARTHWAKE.md): 'auto' follows the calendar; a Game Master (or HEARTHWAKE at
+     start) forces it 'on' or 'off' for this realm. Not saved: a restart goes back to the configured mode. */
+  hearthwakeMode: HEARTHWAKE.Mode = 'auto';
+  setHearthwake(mode: unknown) { this.hearthwakeMode = HEARTHWAKE.cleanMode(mode); return this.hearthwakeMode; }
+  hearthwakeOn(now = Date.now()) { return HEARTHWAKE.on(now, this.hearthwakeMode); }
   get gatherOn() { return !!(this.SF && this.res && this.terrain); }
   get craftOn() { return !!(this.SF && this.res && this.res.stations.length); }
   /* a 'combat' event for everyone viewing within the view radius of a point */
@@ -844,8 +850,9 @@ export class World {
     const killed = p.hurt(c, r.hit ? r.dmg : 0, a);
     if (killed) { if (a.armed === c.nid) a.armed = 0; this.creatureRemains(a.realmId, type, d, x, y, sect, a.info.name, !!drill, a, c.bag); }
     /* MP-05-10 (game.js killMon): your own weapon's killing blow on your own practice creature counts for its drill; a pet's, a
-       spell's or a bleed's kill, or one on someone else's drill, teaches nothing here */
-    if (killed && drill && drill.owner === a.characterId && r.w && r.w.skill) this.questHappened(a, { type: 'kill', mon: type, practice: drill.key, wskill: r.w.skill, ranged: !!r.w.ammo });
+       spell's or a bleed's kill, or one on someone else's drill, teaches nothing here. Hearthwake: any other creature your own
+       weapon puts down is a kill too (practice null), as offline, for Rest for the Restless */
+    if (killed && r.w && r.w.skill && (!drill || drill.owner === a.characterId)) this.questHappened(a, { type: 'kill', mon: type, practice: drill ? drill.key : null, wskill: r.w.skill, ranged: !!r.w.ammo });
     if (r.hit && r.dmg > 0) this.venomHit(a, p, c, r);   // MP-05-02c: a loaded blade poisons through the wound
     if (r.proc) this.procHit(a, p, c, r);
     /* MP-05-02b, the wide arc (crescent blade, scythe; game.js applyBlow): a melee blow that drew blood also strikes one more foe
@@ -5748,7 +5755,7 @@ export class World {
     this.questMoves = [];
     if (!B || !d || !givesAt(d, k.post)) return 'There is no such work here.';
     const SF = this.SF, ch = a.ch;
-    const r: QResult = cmd.act === 'accept' ? questAccept(SF, B, ch, d.id, Date.now() / 1000) : cmd.act === 'claim' ? questClaim(SF, B, ch, d.id) : cmd.act === 'more' ? questMore(SF, B, ch, d.id) : { ok: false, reason: 'Unknown quest command.' };
+    const r: QResult = cmd.act === 'accept' ? questAccept(SF, B, ch, d.id, Date.now() / 1000, season => season === HEARTHWAKE.ID && this.hearthwakeOn()) : cmd.act === 'claim' ? questClaim(SF, B, ch, d.id) : cmd.act === 'more' ? questMore(SF, B, ch, d.id) : { ok: false, reason: 'Unknown quest command.' };
     if (!r.ok) return r.reason;
     this.questMoves = r.given.filter(g => g.id !== 'gold').map(g => ({ def: g.id, qty: g.qty, to: a.characterId } as ItemMove)).concat(r.taken.map(t => ({ def: t.def, qty: t.qty, sid: t.sid, from: a.characterId })));
     this.inventoryChanged(a, true);

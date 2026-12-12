@@ -98,6 +98,15 @@ export function registerGmRoutes(app: FastifyInstance, cfg: Config, db: Db, sess
     return { sent };
   });
 
+  /* Hearthwake (the winter event, shared/hearthwake.js): read the realm's mode, or force it on / off / back to the calendar */
+  app.get('/api/gm/hearthwake', { preHandler: pre('read') }, async () => gateway.hearthwake());
+  app.post<{ Body: { mode: 'auto' | 'on' | 'off' } }>('/api/gm/hearthwake', { preHandler: pre('notice'),
+    schema: { body: { type: 'object', additionalProperties: false, required: ['mode'], properties: { mode: { type: 'string', enum: ['auto', 'on', 'off'] } } } } },
+  async req => {
+    const r = gateway.gmHearthwake(req.body.mode); await audit(db, req.sess!.account_id, 'gm.hearthwake', { mode: r.mode, on: r.on });
+    return r;
+  });
+
   app.post<{ Body: { characterId: string } }>('/api/gm/kick', { preHandler: pre('kick'),
     schema: { body: { type: 'object', additionalProperties: false, required: ['characterId'], properties: { characterId: { type: 'string', format: 'uuid' } } } } },
   async req => {
