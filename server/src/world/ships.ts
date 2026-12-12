@@ -61,7 +61,8 @@ export const LINES = {
 export function seaOf(w: COL.World, pockets: Pocket[]): SHX.Sea {
   const P: number[][] = pockets.map(L => [L[0], L[1], L[0] + L[2], L[1] + L[2]]);
   P.push([STOREY_SEA.x0, STOREY_SEA.y0, STOREY_SEA.x1, STOREY_SEA.y1]);
-  return { W: w.W, H: w.H, water: (x, y) => w.tiles[y * w.W + x] === COL.WATER, pockets: P };
+  const open: Uint8Array = SHX.openSea(w.W, w.H, (x: number, y: number) => w.tiles[y * w.W + x] === COL.WATER);   // sea and harbour water only (shared/ships.js openSea)
+  return { W: w.W, H: w.H, water: (x, y) => open[y * w.W + x] === 1, pockets: P };
 }
 /* the face a ship shows everyone in view (with actor.enter, and combat { k: 'ship' } when it changes); kt: a short tag of her key id (shared/ships.js
    keyTag), only so a page can tell that its own key fits and show the helm; the key id itself is never sent */

@@ -44,6 +44,8 @@ export declare function holdAt(s: Ship): [number, number];
 export declare function tillerAt(s: Ship): [number, number];
 export declare function deckOk(s: Ship, x: number, y: number, r?: number): boolean;
 export declare function onDeck(s: Ship, x: number, y: number): boolean;
+export declare const NAV_R: number;
+export declare function openSea(W: number, H: number, water: (tx: number, ty: number) => boolean, R?: number): Uint8Array;
 export declare function tileOk(sea: Sea, tx: number, ty: number): boolean;
 export declare function clearRefusal(sea: Sea, kind: string | Kind, x: number, y: number, f: number, others?: (Ship | null)[], selfId?: string): string | null;
 export declare function place(sea: Sea, kind: string, x: number, y: number, from: { x: number; y: number } | null, stand: (x: number, y: number) => boolean, others?: Ship[]): { ok: boolean; f?: number; x?: number; y?: number; reason?: string };

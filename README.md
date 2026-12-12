@@ -199,6 +199,19 @@ Progress saves to the browser's local storage. If a save cannot be read, the sta
 - `tests/gm-smoke/clips.py` — gear graphics beyond idle (Stage 6b) in Chrome: every weapon, armour set, clip, direction and body through the real renderer; art gaps graded against `tests/gm-smoke/clips_baseline.json`: `python3 tests/gm-smoke/clips.py Shardfall_v0.131.html [chrome] [--shots DIR] [--update-baseline]`
 - `tests/los-smoke/run.py` — line of sight in Chrome through real mouse, touch and key events at desktop and phone sizes: a held spell (at a creature and at the ground), a bow shot, the Attack button's aim assist and the Q target cycle are refused behind a wall and work in the open, with the wall both placed by the test and a real building wall found in the world: `python3 tests/los-smoke/run.py Shardfall_v0.120.html`
 
+## v0.269 — Ships keep to the sea; town standards and the Greenhand's banner stone
+
+Follow-ups from the v0.266 playtest (choices taken by the recommended route; the owner may change them):
+
+- **Ships launch and sail only in sea and harbour water** (UOR-6): a hull may lie only on water of a body wide enough to sail, never
+  Abeerdoom's castle moat, a town river or a narrow creek. One rule for the game and the server, `SF_SHIPS.openSea` (water within
+  `NAV_R` 6 tiles of water at least 6 tiles from land). Small boats, ferries and the royal packet are unchanged. A ship already lying
+  in a moat or river keeps her place and can still be dry-docked.
+- **Town standard pedestals** (banner war, BW-02) are drawn at the banner stone's scale in the strongholds' stone: two worn steps, a
+  capstoned block with a carved mark and the holder's stud, an iron socket, a crossbar and a hanging standard in the holder's colours
+  (bare: an empty socket and a hanging chain). Procedural, no new sprites.
+- **Banner stone:** a Greenhand sees Swear greyed out, with "Greenhands cannot join the war" and how the standing ends, instead of a
+  button the server refuses.
 ## v0.268 — Playtest fixes: ship, vendor, book and Say buttons online
 
 A pre-launch playtest of v0.266 (offline on desktop and phone, online against a local server; findings in the project's
