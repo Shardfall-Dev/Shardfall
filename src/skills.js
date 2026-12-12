@@ -265,6 +265,10 @@ SK.controlChance = (taming, lore, min, loyalty) => {
 /* pets must be fed: loyalty falls a step every 10 minutes and a meal of the right kind restores it; at 0 the pet goes wild */
 SK.LOYALTY = { max: 10, step: 600, labels: ['confused', 'extremely unhappy', 'rather unhappy', 'unhappy', 'somewhat content', 'content', 'happy', 'rather happy', 'very happy', 'extremely happy', 'wonderfully happy'] };
 SK.DIET = { hare: 'veg', deer: 'veg', boar: 'veg', rat: 'any', bear: 'any', hound: 'meat', dire_wolf: 'meat', snapper: 'fish', wreckcrab: 'fish', spider: 'meat', giant_spider: 'meat' };
+/* Bestiary 2.0 kinds that are tameable (src/bestiary2.js copies the same minimum and diet from the base kind when it builds the species; the server
+   never loads bestiary2, so the table lives here for both). id: [base kind, official taming minimum]. tests/bestiary2.test.js keeps it equal to B2_REF. */
+SK.B2_TAME = { great_hart: ['deer', 59.1], black_bear: ['bear', 35.1], grizzly_bear: ['bear', 59.1], timber_wolf: ['dire_wolf', 23.1], grey_wolf: ['dire_wolf', 53.1], dread_spider: ['giant_spider', 95.1], cougar: ['dire_wolf', 41.1], horse: ['deer', 29.1], cow: ['deer', 11.1], sheep: ['deer', 11.1], alligator: ['bear', 47.1] };
+for (const k in SK.B2_TAME) { SK.TAME_MIN[k] = SK.B2_TAME[k][1]; if (SK.DIET[SK.B2_TAME[k][0]]) SK.DIET[k] = SK.DIET[SK.B2_TAME[k][0]]; }
 SK.FOOD = { meat: ['meat', 'cookedmeat'], fish: ['fish', 'cookedfish'], veg: ['marshroot', 'travelloaf'], any: ['meat', 'cookedmeat', 'fish', 'cookedfish', 'marshroot', 'travelloaf', 'softcheese'] };
 SK.PET_LIMIT = 5;   // Shardfall deviation: the Second Age had no follower cap; a single-player simulation keeps at most five tamed pets
 /* Stables (UOR-5a, docs/design/STABLES.md): the classic animal trainer. A stablemaster keeps tamed pets you leave with him and
