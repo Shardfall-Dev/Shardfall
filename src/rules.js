@@ -669,7 +669,7 @@ SF.itemName = it => { const d = SF.ITEMS[it.id]; if (it.id === 'bank_note') retu
    journaled: note_write a sink, note_cash a source), so no gold is ever made: the notes held are exactly what was written and not
    yet cashed. A note never stacks and no merchant buys it (nosell). */
 SF.ITEMS.bank_note = { id: 'bank_note', n: 'Bank note', kg: .01, cat: 'coin', trade: true, nosell: true };
-SF.NOTE = { MIN: 1000, MAX: 1000000 };
+SF.NOTE = { MIN: 100, MAX: 1000000 };   // MIN 100 (was 1,000): the starter lesson A Note for the Road asks a new character for a note on a small sum
 SF.goldText = n => String(Math.floor(n)).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
 SF.noteValue = it => it && it.id === 'bank_note' && Number.isSafeInteger(it.value) && it.value >= SF.NOTE.MIN && it.value <= SF.NOTE.MAX ? it.value : 0;
 /* write a note for amount out of the bank into the pack (cap: the pack's carrying limits) */
