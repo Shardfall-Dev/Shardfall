@@ -118,10 +118,10 @@ function lkProp(kind, x, y, o) { o = o || {}; const k = LK_KIT[kind];
 /* the lever's sprite follows the false wall (a procedural lever reads LK.open itself) */
 function lkLeverArt(p, open) { if (p && ENV_SPR.kp_lever_on) p.id = open ? 'kp_lever_on' : 'kp_lever_off'; }
 /* more dressing for every hall, after the creatures and chests so nothing else moves: broken columns, statues, armour stands, bookcases, banquet tables, shards */
-const LK_EXTRA = { lk1: [['kp_pillar', 3], ['kp_armour', 2], ['kp_statue', 2], ['kp_rubble', 3], ['kp_shards', 2], ['kp_candelabra', 2], ['kp_bookcase', 1], ['kp_banner', 2]],
-  lk2: [['kp_bookcase', 3], ['kp_pillar', 2], ['kp_pillar_broken', 2], ['kp_statue', 2], ['kp_armour', 2], ['kp_shards', 3], ['kp_banquet', 2], ['kp_candelabra', 2], ['kp_masks', 1], ['kp_curtain', 1]],
-  lk3: [['kp_pillar', 3], ['kp_statue', 3], ['kp_armour', 3], ['kp_banquet', 2], ['kp_candelabra', 3], ['kp_shards', 2], ['kp_masks', 2], ['kp_banner', 2], ['kp_rubble', 1]] };
-const LK_COURT = [['kp_pillar', 5], ['kp_statue', 3], ['kp_armour', 4], ['kp_candelabra', 3], ['kp_banner', 2]];
+const LK_EXTRA = { lk1: [['kp_pillar', 3], ['kp_armour', 2], ['kp_statue', 2], ['kp_rubble', 3], ['kp_shards', 2], ['kp_candelabra', 2], ['kp_bookcase', 1], ['kp_banner', 2], ['kp_rug', 3], ['kp_screen', 1], ['kp_mask_pile', 2]],
+  lk2: [['kp_bookcase', 3], ['kp_pillar', 2], ['kp_pillar_broken', 2], ['kp_statue', 2], ['kp_armour', 2], ['kp_shards', 3], ['kp_banquet', 2], ['kp_candelabra', 2], ['kp_masks', 1], ['kp_curtain', 1], ['kp_chess', 2], ['kp_screen', 2], ['kp_chandelier_fallen', 2], ['kp_rug', 2], ['kp_mask_pile', 2]],
+  lk3: [['kp_pillar', 3], ['kp_statue', 3], ['kp_armour', 3], ['kp_banquet', 2], ['kp_candelabra', 3], ['kp_shards', 2], ['kp_masks', 2], ['kp_banner', 2], ['kp_rubble', 1], ['kp_chandelier_fallen', 2], ['kp_chess', 2], ['kp_rug', 3], ['kp_mask_pile', 2], ['kp_screen', 1]] };
+const LK_COURT = [['kp_pillar', 5], ['kp_statue', 3], ['kp_armour', 4], ['kp_candelabra', 3], ['kp_banner', 2], ['kp_rug', 3], ['kp_chandelier_fallen', 2], ['kp_chess', 1]];
 
 function genLiarsKeep() {   // chest traps roll on the game's R: give them a stream of their own, so the shared stream (and every seeded test) is untouched
   const R0 = R; R = mulberry(5119); try { lkGen(); } finally { R = R0; }
@@ -202,7 +202,7 @@ function lkGen() {
       if (o.boss) { mk(o, ['false_king', 1, 1], { r: 1, delay: 600, boss: true, y: o.y + 6.5 }); placeChest(o.x + 2, o.y + 2, 2); placeChest(o.x + o.w - 3, o.y + 2, 2); return; }
       mk(o, C.mix[(i - 1) % C.mix.length]); if (r() < .55) { const k = CHESTS.size; placeChest(o.x + 2, o.y + o.h - 2, C.chest[i % 2]); if (CHESTS.size > k) cand.push([...CHESTS.values()].pop()); } });
     for (let k = 0; k < C.mimics && cand.length; k++) { const c = cand.splice(Math.floor(r() * cand.length), 1)[0]; c.mimic = 1; c.trap = 45; c.trapSeen = false; LK.mimics.push({ c, zone: L.zone, m: null, back: 0 }); } }
-  for (const L of Ls) dunDress(LK.rooms[L.zone], L.zone, 5131 + L.id, LK_EXTRA[L.zone], L.zone === 'lk1' ? 3 : 4, LK_COURT);
+  for (const L of Ls) dunDress(LK.rooms[L.zone], L.zone, 5131 + L.id, LK_EXTRA[L.zone], L.zone === 'lk1' ? 5 : 7, LK_COURT);
 }
 
 /* the reveal levers and the mimic chests (before the ordinary chest rules in interactExtra) */
