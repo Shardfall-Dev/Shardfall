@@ -189,7 +189,7 @@ Progress saves to the browser's local storage. If a save cannot be read, the sta
 - `tests/gm-smoke/clips.py` — gear graphics beyond idle (Stage 6b) in Chrome: every weapon, armour set, clip, direction and body through the real renderer; art gaps graded against `tests/gm-smoke/clips_baseline.json`: `python3 tests/gm-smoke/clips.py Shardfall_v0.131.html [chrome] [--shots DIR] [--update-baseline]`
 - `tests/los-smoke/run.py` — line of sight in Chrome through real mouse, touch and key events at desktop and phone sizes: a held spell (at a creature and at the ground), a bow shot, the Attack button's aim assist and the Q target cycle are refused behind a wall and work in the open, with the wall both placed by the test and a real building wall found in the world: `python3 tests/los-smoke/run.py Shardfall_v0.120.html`
 
-## vNEXT — Pre-launch playtest fixes: online players visible, trade, houses, Abeerdoom start
+## v0.260 — Pre-launch playtest fixes: online players visible, trade, houses, Abeerdoom start
 
 A full playtest of v0.259, offline and online (findings: `/mnt/project-files/playtest-2026-12-11/FINDINGS.md`, a project file, not in the repo). Fixed:
 - Online, every human was invisible: since v0.258 people are drawn only from the 3D sheets, which the page loads from `assets/art/blender/hero3d/`, and the game server served only the sound and music folders. `server/src/app.ts` now serves `assets/art/blender/hero3d` too (GitHub Pages already copied it).
