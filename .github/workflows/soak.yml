@@ -1,0 +1,63 @@
+# MP-10-01: the bot population's ramp (25 / 100 / 250) or a soak, on demand (docs/server/LOAD_POPULATION.md).
+# Manual only: it never runs on a pull request or a push. GitHub-hosted runners stop a job at 6 hours, so a 24 h soak needs a
+# machine that stays up (the staging host, MP-09-01, or a local PC with the runner's external target).
+name: Soak (manual)
+
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: 'ramp or soak'
+        default: ramp
+        type: choice
+        options: [ramp, soak]
+      stages:
+        description: 'ramp: bot counts, comma-separated'
+        default: '25,100,250'
+      stage_seconds:
+        description: 'ramp: seconds measured per stage'
+        default: '120'
+      bots:
+        description: 'soak: bots'
+        default: '100'
+      hours:
+        description: 'soak: hours (at most 5 on a GitHub runner)'
+        default: '2'
+      seed:
+        default: '1'
+
+permissions:
+  contents: read
+
+jobs:
+  soak:
+    runs-on: ubuntu-latest
+    timeout-minutes: 340
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install (exact versions from package.json)
+        run: if [ -f package-lock.json ]; then npm ci --no-audit --no-fund; else npm install --no-audit --no-fund; fi
+      - name: Start PostgreSQL, Supabase Auth and Mailpit
+        run: docker compose -f server/dev/docker-compose.yml up -d --wait
+      - name: Run
+        env:
+          SOAK_MODE: ${{ inputs.mode }}
+          STAGES: ${{ inputs.stages }}
+          STAGE_SECONDS: ${{ inputs.stage_seconds }}
+          BOTS: ${{ inputs.bots }}
+          HOURS: ${{ inputs.hours }}
+          SEED: ${{ inputs.seed }}
+          SAMPLE_SECONDS: '60'
+        run: npm run test:soak -- --report reports/soak-${{ inputs.mode }}.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: soak-${{ inputs.mode }}-${{ github.run_id }}
+          path: reports/
+          if-no-files-found: warn
+      - name: Service logs on failure
+        if: failure()
+        run: docker compose -f server/dev/docker-compose.yml logs --tail=100

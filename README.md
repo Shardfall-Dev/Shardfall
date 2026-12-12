@@ -625,6 +625,15 @@ The first build step of player housing (`docs/design/HOUSING.md`). Nothing chang
 - `tools/export-world.py` now writes where a house may stand: `server/data/housing.bin.gz` (one byte per tile saying why not, or open) with its hash and counts in `resources.json` `housing`; about a third of the dry wild land is open to houses. `server/src/world/housing.ts` loads it.
 - Tests: `node tests/housing.test.js` (every rule) and `tests/server/unit/housing.test.ts` (the mask against the server's terrain).
 
+## vNEXT — Server: a bot population with roles, ramps to 250 and soaks (MP-10-01)
+
+A crowd of bots that play like players, to test the online server for hours (`docs/server/LOAD_POPULATION.md`). Tests and tools only: the game and the server are unchanged.
+
+- Seven roles over the real gateway: hunters, walkers, miners, traders, bankers, talkers and characters who keep logging out and back in.
+- `npm run test:soak` ramps 25, 100 and 250 bots, or holds a soak (2 h, 24 h), and judges each stage on the server's own numbers (tick time, overruns, command latency, save queue, memory drift, errors, disconnects). It writes a JSON report.
+- Measured in a 4-core cloud container: 250 bots at 13.9 ms a tick (p99 24 ms), one overrun in 2 400 ticks, no errors or disconnects.
+- A manual `Soak (manual)` workflow runs a ramp or a soak of up to 5 hours on GitHub; a short 14-bot run is part of the server tests.
+
 ## v0.242 — Online: the adventurers learn, mend their kit, walk back as ghosts and move between towns (MP-04-04e, part 2)
 
 Aldric, Brenna, Corvin, Dara, Elsbeth and Fenwick now grow and travel online (`docs/server/ADVENTURERS.md` "Wear, learning, death and moving on").

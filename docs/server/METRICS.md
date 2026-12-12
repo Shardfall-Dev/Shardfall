@@ -41,3 +41,5 @@ Measured on a 4-core cloud container with PostgreSQL on the same machine (`BOTS=
 The tick itself does not change (the bots never ran inside it); what was the bots' JSON and socket work in the server's
 event loop and CPU numbers is gone. The 200-bot crowd (`SCENARIO=crowd`) now averages about 15 ms a tick either way, up from
 11.6 ms when MP-03-01 measured it at v0.157: the world has gained systems since, so that scenario sits at its 15 ms ceiling.
+
+The MP-10-01 soak runner (`npm run test:soak`, [LOAD_POPULATION.md](LOAD_POPULATION.md)) reads these numbers over HTTP and can play a separate generator process against them.
