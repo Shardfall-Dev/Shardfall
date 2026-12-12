@@ -282,7 +282,6 @@ function shipsDraw(g, vis, camX, camY, vw, vh) {
     const poly = (pts, fill, dy) => { g.fillStyle = fill; g.beginPath(); pts.forEach(([a, b], i) => { const [x, y] = pt(a, b); i ? g.lineTo(x, y + (dy || 0)) : g.moveTo(x, y + (dy || 0)); }); g.closePath(); g.fill(); };
     const hullImg = shipImg(s.kind, s.f, 'hull'), rigImg = hullImg && shipImg(s.kind, s.f, 'rig'), P2 = SHX.parts(k);
     if (hullImg) {
-      g.fillStyle = 'rgba(10,20,40,.28)'; g.beginPath(); g.ellipse(X, Y + 3, k.L * 16 + 6, k.L * 8 + 3, 0, 0, 7); g.fill();   // the hull's dark water
       g.drawImage(hullImg.im, X + hullImg.dx, Y + hullImg.dy, hullImg.w, hullImg.h);
       poly([[P2.hold[0], P2.hold[1]], [P2.hold[2], P2.hold[1]], [P2.hold[2], P2.hold[3]], [P2.hold[0], P2.hold[3]]], 'rgba(40,24,10,.55)'); // the hatch, so the deck shows where the hold opens
     } else {
@@ -293,7 +292,7 @@ function shipsDraw(g, vis, camX, camY, vw, vh) {
       poly([[P2.hold[0], P2.hold[1]], [P2.hold[2], P2.hold[1]], [P2.hold[2], P2.hold[3]], [P2.hold[0], P2.hold[3]]], '#4e321a', 0);
       g.strokeStyle = '#2e1c0e'; { const c0 = pt(P2.hold[0], P2.hold[1]), c1 = pt(P2.hold[2], P2.hold[3]); g.beginPath(); g.moveTo(c0[0], c0[1]); g.lineTo(c1[0], c1[1]); g.stroke(); }
     }
-    P2.planks.forEach(([a, b], i) => { const sg = Math.sign(b); if (s.planks[i]) poly([[a - .45, b], [a + .45, b], [a + .45, b + sg * 1.15], [a - .45, b + sg * 1.15]], '#b0855a', -1);
+    P2.planks.forEach(([a, b], i) => { const sg = Math.sign(b); if (s.planks[i]) poly([[a - .45, b], [a + .45, b], [a + .45, b + sg * 1.15], [a - .45, b + sg * 1.15]], '#7c5630', -1);
       else if (!hullImg) poly([[a - .45, b - sg * .08], [a + .45, b - sg * .08], [a + .45, b + sg * .12], [a - .45, b + sg * .12]], s.locked ? '#2a1a0c' : '#6e4a26', 0); });
     if (rigImg) vis.push({ d: s.x + s.y + .05, p: { draw: () => { const aboard = P && P.ship === s.id; if (aboard) g.globalAlpha = .55; g.drawImage(rigImg.im, X + rigImg.dx, Y + rigImg.dy, rigImg.w, rigImg.h); g.globalAlpha = 1; } } });   // sail see-through while you stand under it
     else vis.push({ d: s.x + s.y + .05, p: { draw: () => shipMast(g, s, k, pt) } });

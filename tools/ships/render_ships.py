@@ -85,7 +85,7 @@ def main():
         if a.only and name not in a.only: continue
         # game facing f: bow along game DIRS[f]; Blender scene x is game x, y is -game y. Model bow is +x (east, f=1).
         rot = (f - 1) * -math.pi / 2     # clockwise on the game map (north -> east is +90 deg) is clockwise seen from above
-        for o in (hull, rig): o.rotation_euler = (0, 0, rot)
+        for o in (hull, rig): o.rotation_mode = 'XYZ'; o.rotation_euler = (0, 0, rot)
         for nm, o, other in (('hull', hull, rig), ('rig', rig, hull)):
             o.hide_render = False; other.hide_render = True
             sc.render.filepath = os.path.join(a.out, f'{a.kind}_{name}_{nm}.png'); bpy.ops.render.render(write_still=True)
