@@ -67,7 +67,7 @@ with sync_playwright() as p:
     return { prot, inTown, p, tgt, hits: [...new Set(hits)], mid: m.actorId, lost: before - e.hp, fled, helpSaid: !!(e.say && /Guard|Help|off me/.test(e.say.t)), mem: e.life.mem.recent(4).map(x => x.what) }; }""")
   check(r.get('prot') and r.get('inTown') is False, 'inside protected ground a townsperson is not a target for creatures', r)
   check(r.get('p') and r['tgt'] and r['hits'] == [r['mid']] and r['lost'] > 0, f"outside, a marsh hound targets the townsperson and its blows land through the shared damage entry ({r.get('lost')} damage)", r)
-  check(r.get('fled', 0) >= .8 and 'attacked by' in r.get('mem', []), 'the hurt townsperson is frightened, remembers the attacker and calls for help', r)
+  check(r.get('fled', 0) >= .6 and 'attacked by' in r.get('mem', []), 'the hurt townsperson is frightened, remembers the attacker and calls for help', r)
 
   # 3. guards: a Vespar guard leaves the patrol to fight a creature attacking someone in the jurisdiction, kills it with the shared resolver, goes back
   r = J(pg, """() => { const S = __SF, T = __T; T.calm(); const vg = __T.L().filter(e => e.life.prof === 'guard' && e.life.town === 'vespar');

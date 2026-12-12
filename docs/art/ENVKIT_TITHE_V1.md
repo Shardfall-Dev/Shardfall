@@ -23,6 +23,11 @@ Other pieces: `wh_cage_captive` and `wh_cage_open` (a captive's cage, shut with 
 
 Colliders are in `WH_COL` in `kit_pack.py`; each `_rg` twin uses its piece's collider.
 
+### Art pass 2 (extra dressing)
+
+Not gory, so no reduced-gore twins: `wh_sigil` (flat glowing summoning circle), `wh_obelisk` (black stone with banded red runes), `wh_brand_forge` (coals, branding irons, bellows, quench trough), `wh_idol` (basalt daemon idol), `wh_cauldron` (iron cauldron over embers).
+Built in the `PASS2` table of `kit_blender.py`; colliders in `kit_pack.py`; placed by `WH_EXTRA` and `WH_ALTAR`.
+
 ## Use in the game
 
 `whProp` (`src/wyrmhold.js`) places the pieces and records every gory one; `whGoreApply` swaps them all for their twins and back when
