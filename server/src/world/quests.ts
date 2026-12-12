@@ -42,7 +42,11 @@ export type QEvent =
   /* Stage 6 starter lessons, batch 3: a campfire lit or a camp made, a hiding that worked (lumber and fishing ride on 'harvest') */
   | { type: 'camp'; op: 'lit' | 'made' } | { type: 'hide' }
   /* Stage 7 starter lessons, batch 4: a pet boarded at / collected from the stable, a worn piece mended (a crook and cooked fish ride on 'make'; notes on 'trade') */
-  | { type: 'stable'; op: 'in' | 'out' } | { type: 'repair' };
+  | { type: 'stable'; op: 'in' | 'out' } | { type: 'repair' }
+  /* Stage 8 starter lessons, batch 5: a moongate, boat or ferry taken; a notice pinned; an escort taken on or brought home; a party or a guild
+     joined, the guild roll read; land surveyed for a house (ok: good land); a hired vendor's goods bought; the Help page opened */
+  | { type: 'voyage'; kind: string } | { type: 'board'; op: 'pin' } | { type: 'escort'; op: 'take' | 'done' } | { type: 'party'; op: 'join' }
+  | { type: 'guild'; op: 'roll' | 'join' } | { type: 'house'; op: 'survey'; ok: boolean } | { type: 'vendor'; op: 'buy' } | { type: 'help' };
 
 export const QUESTS = { maxOwn: 20 };
 
@@ -111,6 +115,16 @@ export const STEP_RULES: Record<string, Rule> = {
   'ST1.1': e => e.type === 'stable' && e.op === 'out' ? 1 : 0,
   'RP1.0': e => e.type === 'repair' ? 1 : 0,   // Mend What Wears (Tobias Ironhand)
   'ED1.0': e => e.type === 'make' && e.out === 'dagger' && e.mat === 'iron' && e.anvil ? e.qty : 0,
+  'VY1.0': e => e.type === 'voyage' ? 1 : 0,   // Stage 8: Roads of Light and Water (Magister Vell Arrant), there and back
+  'NB1.0': e => e.type === 'board' && e.op === 'pin' ? 1 : 0,   // Word on the Board (Aldous Penwright)
+  'ES1.0': e => e.type === 'escort' && e.op === 'take' ? 1 : 0,   // Safe Passage (Aldous Penwright)
+  'ES1.1': e => e.type === 'escort' && e.op === 'done' ? 1 : 0,
+  'PT1.0': e => e.type === 'party' && e.op === 'join' ? 1 : 0,   // Shoulder to Shoulder (Roderic Hale)
+  'GD1.0': e => e.type === 'guild' ? 1 : 0,   // The Roll of Guilds (Aldous Penwright): the roll read, or a guild joined
+  'HS1.0': e => e.type === 'house' && e.op === 'survey' ? 1 : 0,   // A Plot of One's Own (Edwin Hartwood)
+  'HS1.1': e => e.type === 'house' && e.op === 'survey' && e.ok ? 1 : 0,
+  'VD1.0': e => e.type === 'vendor' && e.op === 'buy' ? 1 : 0,   // Another's Stall (Hal Brightwater)
+  'HL1.0': e => e.type === 'help' ? 1 : 0,   // Where to Turn (Wendel Crane)
 };
 /* steps that keep the piece they counted (game.js steps[].own): only that piece can be delivered */
 const OWN_STEPS = new Set(['ED1.0']);

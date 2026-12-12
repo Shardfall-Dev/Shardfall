@@ -50,10 +50,10 @@ const q = (a: Actor, id: string) => a.ch.quests[id];
 const ask = (w: World, a: Actor, k: any, quest: string, act: string) => w.counter(a.characterId, { op: 'quest', at: k.nid, quest, act });
 
 test('the build’s quests are all known here: every step has its rule, every giver keeps a post, the places are in the world', () => {
-  assert.deepEqual(B.D.quests.map(d => d.id), ['BD1', 'BK1', 'BW1', 'CF1', 'CG1', 'CK1', 'CR1', 'ED1', 'FI1', 'FP1', 'FS1', 'HD1', 'HW1', 'HW2', 'HW3', 'LS1', 'LW1', 'M1', 'MG1', 'NT1', 'RP1', 'S1', 'ST1', 'TJ1', 'TM1', 'WM1']);
+  assert.deepEqual(B.D.quests.map(d => d.id), ['BD1', 'BK1', 'BW1', 'CF1', 'CG1', 'CK1', 'CR1', 'ED1', 'ES1', 'FI1', 'FP1', 'FS1', 'GD1', 'HD1', 'HL1', 'HS1', 'HW1', 'HW2', 'HW3', 'LS1', 'LW1', 'M1', 'MG1', 'NB1', 'NT1', 'PT1', 'RP1', 'S1', 'ST1', 'TJ1', 'TM1', 'VD1', 'VY1', 'WM1']);
   assert.deepEqual(unknownSteps(B), [], 'a step the server does not know');
   for (const d of B.D.quests) assert.ok(ECO.posts.some(p => p.role === d.npc && p.town === d.town && (!d.giver || p.name.startsWith(d.giver))), d.id + ': its giver keeps a post online');
-  assert.deepEqual(questsAt(B, ECO.posts.find(p => p.name.startsWith('Sergeant-at-arms Roderic Hale'))!), ['BW1', 'CG1', 'LW1', 'WM1']);
+  assert.deepEqual(questsAt(B, ECO.posts.find(p => p.name.startsWith('Sergeant-at-arms Roderic Hale'))!), ['BW1', 'CG1', 'LW1', 'PT1', 'WM1']);
   assert.deepEqual(questsAt(B, ECO.posts.find(p => p.name.startsWith('Ranger-captain Hale'))!), [], 'the ranger-captain is another Hale');
   assert.ok(inMine(B, 591, 845) || inMine(B, 592, 816), 'the King\'s Mine'); assert.equal(inMine(B, 100, 100), false);
   assert.ok(isAnvil(B, 567, 853)); assert.equal(isAnvil(B, 28, 1430), false, 'a Quay anvil is not Abeerdoom\'s');
@@ -350,6 +350,28 @@ test('starter lessons, batch 3: logs felled, fish landed, a fire lit and a camp 
   { const { a, k } = beside(w, 'Wren16', 'Tobias Ironhand'); a.ch.pack.items.length = 0;
     assert.equal(ask(w, a, k, 'RP1', 'accept'), null); assert.equal(SF.count(a.ch.pack, 'repairkit'), 1, 'a kit to mend with'); assert.match(ask(w, a, k, 'RP1', 'claim')!, /not finished/);
     questEvent(SF, B, a.ch, { type: 'repair' }); assert.equal(ask(w, a, k, 'RP1', 'claim'), null); assert.equal(q(a, 'RP1').s, 'done'); }
+  /* Stage 8 starter lessons, batch 5: gates and boats, the notice board and escorts, parties, guilds, house land, hired vendors, Help */
+  { const { a, k } = beside(w, 'Wren17', 'Magister Vell Arrant'); a.ch.pack.items.length = 0;
+    assert.equal(ask(w, a, k, 'VY1', 'accept'), null); questEvent(SF, B, a.ch, { type: 'voyage', kind: 'gate' }); assert.match(ask(w, a, k, 'VY1', 'claim')!, /not finished/, 'there and back');
+    questEvent(SF, B, a.ch, { type: 'voyage', kind: 'ferry' }); assert.equal(ask(w, a, k, 'VY1', 'claim'), null); assert.equal(q(a, 'VY1').s, 'done'); }
+  { const { a, k } = beside(w, 'Wren18', 'Aldous Penwright'); a.ch.pack.items.length = 0;
+    assert.match(ask(w, a, k, 'NB1', 'accept')!, /Finish/, 'after A Safe Place for Gold'); (a.ch as any).quests.BK1 = { s: 'done', p: [1, 1] };
+    assert.equal(ask(w, a, k, 'NB1', 'accept'), null); questEvent(SF, B, a.ch, { type: 'board', op: 'pin' }); assert.equal(ask(w, a, k, 'NB1', 'claim'), null);
+    assert.equal(ask(w, a, k, 'ES1', 'accept'), null); questEvent(SF, B, a.ch, { type: 'escort', op: 'done' }); assert.match(ask(w, a, k, 'ES1', 'claim')!, /not finished/, 'taken on and brought home');
+    questEvent(SF, B, a.ch, { type: 'escort', op: 'take' }); assert.equal(ask(w, a, k, 'ES1', 'claim'), null); assert.equal(q(a, 'ES1').s, 'done');
+    assert.equal(ask(w, a, k, 'GD1', 'accept'), null); assert.equal(w.guild(a.characterId, { op: 'dir' } as any), null, 'anyone may read the roll'); assert.equal(ask(w, a, k, 'GD1', 'claim'), null, 'the roll read counts'); assert.equal(q(a, 'GD1').s, 'done'); }
+  { const { a, k } = beside(w, 'Wren19', 'Sergeant-at-arms Roderic Hale'); a.ch.pack.items.length = 0;
+    assert.equal(ask(w, a, k, 'PT1', 'accept'), null); assert.deepEqual(questEvent(SF, B, a.ch, { type: 'guild', op: 'join' }), [], 'a guild is not a party');
+    questEvent(SF, B, a.ch, { type: 'party', op: 'join' }); assert.equal(ask(w, a, k, 'PT1', 'claim'), null); assert.equal(q(a, 'PT1').s, 'done'); }
+  { const { a, k } = beside(w, 'Wren20', 'Edwin Hartwood'); a.ch.pack.items.length = 0;
+    assert.equal(ask(w, a, k, 'HS1', 'accept'), null); assert.equal(SF.count(a.ch.pack, 'survey_rod'), 1, 'a rod to survey with');
+    questEvent(SF, B, a.ch, { type: 'house', op: 'survey', ok: false }); assert.match(ask(w, a, k, 'HS1', 'claim')!, /not finished/, 'refused land is a lesson, not the end');
+    questEvent(SF, B, a.ch, { type: 'house', op: 'survey', ok: true }); assert.equal(ask(w, a, k, 'HS1', 'claim'), null); assert.equal(q(a, 'HS1').s, 'done'); }
+  { const { a, k } = beside(w, 'Wren21', 'Hal Brightwater'); a.ch.pack.items.length = 0; (a.ch as any).quests.FP1 = { s: 'done', p: [1, 1] };
+    assert.equal(ask(w, a, k, 'VD1', 'accept'), null); assert.deepEqual(questEvent(SF, B, a.ch, { type: 'trade', op: 'buy' }), [], 'a shop is not a hired vendor');
+    questEvent(SF, B, a.ch, { type: 'vendor', op: 'buy' }); assert.equal(ask(w, a, k, 'VD1', 'claim'), null); assert.equal(q(a, 'VD1').s, 'done'); }
+  { const { a, k } = beside(w, 'Wren22', 'Wendel Crane'); a.ch.pack.items.length = 0;
+    assert.equal(ask(w, a, k, 'HL1', 'accept'), null); w.helpOpened(a.characterId); assert.equal(ask(w, a, k, 'HL1', 'claim'), null, 'the Help page opened counts'); assert.equal(q(a, 'HL1').s, 'done'); }
 });
 
 test('Hearthwake: the calendar window crosses the new year, and a Game Master forces it on or off', () => {

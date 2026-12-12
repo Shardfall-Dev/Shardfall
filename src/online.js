@@ -2149,7 +2149,7 @@ function owGuildAbbr(e) { if (!ONW) return ''; if (e === P) { const g = owGuild(
 function owGuildNews(p, t) {
   const W = ONW; if (!W) return;
   if (p.k === 'gtag') { if (t && t.kind === 'remote') { t.g = Number.isSafeInteger(p.g) ? p.g : 0; t.ga = typeof p.ga === 'string' ? p.ga.slice(0, 4) : ''; t.bs = OW_BS[p.bs] || ''; t.sc = OW_STD_TOWN[p.sc] ? p.sc : ''; } return; }   // BW-04: bs, the side; BW-06: sc, the standard it bears
-  if (p.k === 'gdir') { W.gdir = Array.isArray(p.list) ? p.list.slice(0, 500) : []; if (PANEL === 'guildhall') renderPanel(); return; }
+  if (p.k === 'gdir') { W.gdir = Array.isArray(p.list) ? p.list.slice(0, 500) : []; if (PANEL === 'guildhall' || PANEL === 'bank') renderPanel(); return; }
   if (p.k === 'ginvite') { W.ginv = { name: String(p.name || 'Someone'), guild: String(p.guild || ''), abbr: String(p.abbr || ''), until: GT + (p.until || 30) }; log(p.msg || `${W.ginv.name} invites you to join ${W.ginv.guild}.`, '#a0e0a0'); try { snd('ui.open'); } catch (x) { } if (!PANEL) openPanel('guildhall'); else if (PANEL === 'guildhall') renderPanel(true); else log('Press Guild on your own target frame to answer.', '#a0e0a0'); return; }   // never pulled out of another window
   const had = !!W.guild; W.guild = p.g && typeof p.g === 'object' ? p.g : null; if (W.guild) W.ginv = null;
   if (p.msg) log(p.msg, '#a0e0a0');
@@ -2195,7 +2195,8 @@ PANELS.guildhall = owGuildPanel;
 { const bankP = PANELS.bank; PANELS.bank = () => { const r = bankP(); if (!r || !ONW || !ONW.guildOn || !ONW.counter || ONW.counter.kind !== 'bank') return r;
   const g = owGuild(), cost = (ONP && ONP.GUILD_FOUND_COST) || 5000;
   const add = g ? `<div class="sec">Guild charter</div><p class="note">You belong to ${esc(g.name)} [${esc(g.abbr)}]. ${btn('gopen', 'Guild', {})}</p>`
-    : `<div class="sec">Guild charter</div><p class="note">Found a guild: its Charter Stone is kept in the bank's registry. The charter costs ${cost} gold, from your bank first, then your pack.</p><div class="row"><input id="gname" type="text" maxlength="32" placeholder="Guild name" style="flex:1;min-width:0"><input id="gabbr" type="text" maxlength="4" placeholder="ABBR" style="width:4.5em"></div><div class="acts">${btn('gfound', 'Found the guild', {}, 'ac')}</div>`;
+    : `<div class="sec">Guild charter</div><p class="note">Found a guild: its Charter Stone is kept in the bank's registry. The charter costs ${cost} gold, from your bank first, then your pack.</p><div class="row"><input id="gname" type="text" maxlength="32" placeholder="Guild name" style="flex:1;min-width:0"><input id="gabbr" type="text" maxlength="4" placeholder="ABBR" style="width:4.5em"></div><div class="acts">${btn('gfound', 'Found the guild', {}, 'ac')}</div>`
+    + `<div class="sec">The guild roll</div>` + (ONW.gdir ? (ONW.gdir.map(x => `<div class="row"><span class="nm">${esc(x.name)} [${esc(x.abbr)}] <small>${x.n | 0} members</small></span></div>`).join('') || '<p class="note">No guild is on the roll yet.</p>') : '<p class="note">Every guild\'s Charter Stone is in the registry. Ask a guildmaster or officer to invite you.</p>') + `<div class="acts">${btn('gdir', ONW.gdir ? 'Read it again' : 'Read the guild roll', {})}</div>`;   // batch 5: anyone may read the roll (The Roll of Guilds)
   return [r[0], r[1] + add, r[2]]; }; }
 function owGuildAct(a, d) {
   const W = ONW, send = p => owSend('guild', p);

@@ -1875,6 +1875,7 @@ export class World {
     const why = SF ? travelRefusal(SF, a.ch, { ghost: a.ghost, rooted: !!(a.rootUntil && a.rootUntil > this.now) }, w, dest) : null; if (why) return why;
     a.s.x = dest.x; a.s.y = dest.y; a.inputs = []; a.armed = 0; a.changed = true; a.dirty = true; this.place(a); this.stats.voyages++;
     if (p.at !== undefined) this.escortCarry(a);   // UOR-1d: a ferry or a boat carries the traveller along (a moongate does not)
+    this.questHappened(a, { type: 'voyage', kind });   // Stage 8: Roads of Light and Water
     this.sink(a, 'combat', { k: 'voyage', kind, to: name, msg });
     return null;
   }
@@ -2083,6 +2084,7 @@ export class World {
     if (!Number.isSafeInteger(x) || !Number.isSafeInteger(y)) return answer(false, HS.TEXT.edge, 'edge');
     const why = this.houseWho(a, plan, x!, y!, side); if (why) return answer(false, why, 'who');
     const res = this.houseGround(a, planId, x!, y!, side, true);
+    this.questHappened(a, { type: 'house', op: 'survey', ok: !!res.ok });   // Stage 8: A Plot of One's Own (a survey the rules answered; ok: good land)
     if (!res.ok) return answer(false, res.text, res.reason, res.tiles);
     answer(true, 'The land is good for a ' + plan.n.toLowerCase() + '.');
   }
@@ -2296,6 +2298,7 @@ export class World {
     if (this.ledger) this.ledger.character(a.characterId, { realm: a.realmId, op: 'vendor.buy', moves: { [a.characterId]: -price, [vholder(v.id)]: price }, items: [{ sid: g.it.sid, def: g.it.id, qty: g.it.qty, from: vholder(v.id), to: a.characterId }],
       detail: { vendor: v.id, price, ...(fromBank ? { pack: -fromPack, bank: -fromBank } : {}) } });
     this.stats.vendorSales++;
+    this.questHappened(a, { type: 'vendor', op: 'buy' });   // Stage 8: Another's Stall
     this.inventoryChanged(a, true);
     const what = (g.it.qty > 1 ? g.it.qty + ' ' : '') + (SF.itemName ? SF.itemName(g.it) : g.it.id);
     this.vendorView(a, v, 'You buy ' + what + ' for ' + price.toLocaleString('en-GB') + ' gold' + (fromBank ? ' (' + fromBank.toLocaleString('en-GB') + ' from your bank)' : '') + '.');
@@ -6643,6 +6646,8 @@ export class World {
   }
   /* what the server resolved for this character moved a quest step (game.js questEvent). saved: inside a command whose write
      carries the quest state; else (a kill) the character's next progress save does */
+  /* Stage 8: the Help page was opened (gateway help { op: 'status' }): Where to Turn */
+  helpOpened(characterId: string) { const a = this.actors.get(characterId); if (a && a.kind === 'player') this.questHappened(a, { type: 'help' }); }
   private questHappened(a: Actor, e: QEvent, saved = false) {
     if (!this.quests || !a.ch || !a.ch.quests) return;
     const moved: Moved[] = questEvent(this.SF, this.quests, a.ch, e); if (!moved.length) return;
@@ -6767,6 +6772,7 @@ export class World {
         if (pt && pt.members.length >= P.PARTY_MAX) return 'That party is full.';
         if (!pt) { pt = { id: ++this.partySeq, realmId: a.realmId, leader: inv.from, members: [{ id: inv.from, loot: false }] }; this.parties.set(pt.id, pt); this.partyBy.set(inv.from, pt); this.stats.partiesFormed++; }
         pt.members.push({ id: characterId, loot: false }); this.partyBy.set(characterId, pt); this.stats.partyJoins++;
+        this.questHappened(a, { type: 'party', op: 'join' }); this.questHappened(from, { type: 'party', op: 'join' });   // Stage 8: Shoulder to Shoulder (the joiner and the one who asked)
         this.partyTell(pt, PARTY_LINES.joined(this.tradeName(a)), characterId);
         this.sink(a, 'combat', { k: 'party', ...this.partyView(pt), msg: PARTY_LINES.youJoined(inv.fromName) });
         this.partyStatus(pt);
@@ -6859,6 +6865,7 @@ export class World {
     const B = this.SF.BOARD, st = this.boardsOf(a.realmId), now = this.wall(); let msg: string | undefined;
     if (cmd.op === 'post') {
       const p = B.post(st, { town: r.town, title: cmd.title, body: cmd.text, by: a.info.name, who: a.accountId, now }); if (!p.ok) return p.reason;
+      this.questHappened(a, { type: 'board', op: 'pin' });   // Stage 8: Word on the Board
       msg = 'Your notice is pinned. It stays up ' + B.DAYS + ' days.';
     } else if (cmd.op === 'remove') {
       const q = st.posts.find((x: any) => x.id === cmd.id); if (q && q.town !== r.town) return 'That notice is not on this board.';
@@ -6878,7 +6885,7 @@ export class World {
       if (!E.TOWNS[town]) return 'No traveller asks for an escort from here.';
       const why = E.takeRefusal(j ? j.st : null, now, town, cmd.offer, this.escorts.rest.get(a.characterId)); if (why) return why;
       const o = E.offer(cmd.offer, now), st = E.start(o, now), jj = this.escorts.begin(a.characterId, st, this.nextNid++, a.realmId, a.s.x, a.s.y, E.KINDS[o.kind].n, this.worldOf(a.realmId));
-      this.place(jj.f); this.folkSay(jj.f, E.KINDS[o.kind].say);
+      this.place(jj.f); this.folkSay(jj.f, E.KINDS[o.kind].say); this.questHappened(a, { type: 'escort', op: 'take' });   // Stage 8: Safe Passage
       this.sink(a, 'combat', this.boardView(a, town, `${o.name} will pay ${o.pay} gold at the bank in ${E.TOWNS[o.to].n} if you bring them safely. Walk on; they follow.`)); return null;
     }
     if (cmd.act === 'drop') {
@@ -6888,7 +6895,7 @@ export class World {
     const near = !!j && Math.hypot(j.f.s.x - a.s.x, j.f.s.y - a.s.y) <= E.NEAR;
     const why = E.claimRefusal(j ? j.st : null, now, town, near); if (why) return why;
     const fee = E.fee(j!.st), r = SF.addItem(a.ch.pack, SF.newItem('gold', fee), SF.EQ.capFor(a.ch)); if (!r.ok) return 'Your pack is too full to take the fee. Make room.';
-    this.inventoryChanged(a, true); const nm = j!.st.name; this.folkSay(j!.f, E.LINES.thanks); this.escortEnd(a.characterId, 'claimed');
+    this.inventoryChanged(a, true); const nm = j!.st.name; this.folkSay(j!.f, E.LINES.thanks); this.escortEnd(a.characterId, 'claimed'); this.questHappened(a, { type: 'escort', op: 'done' });
     this.sink(a, 'combat', this.boardView(a, town, `${nm} is safely in ${E.TOWNS[town].n}. The clerk counts out ${fee} gold.`)); return null;
   }
   /* end a journey: its traveller leaves the grid. why: 'claimed' | 'dropped' | a SF.ESCORT.END key | null (the character is leaving: nobody to tell) */
@@ -7011,7 +7018,7 @@ export class World {
       this.sendGuild(a.characterId, GUILD_LINES.founded(g.name, g.abbr)); this.guildRetag(a.characterId);
       { const BB = this.bannerOf(a.realmId), rec = BB.members.get(a.characterId); if (rec && !BN.resigning(rec, Date.now())) { BB.enlist(g.id, rec.side); rec.guild = g.id; this.sendBanner(a.characterId); } }   // BW-03: a sworn founder's guild is sworn to its side (saved with the guild's own row write and the next world save)
       this.onTrade({ characterId: a.characterId, op: 'charter', keeper: k.post.key, itemDef: 'guild:' + g.abbr, gold: -cost });
-      this.stats.guildsFounded++;
+      this.stats.guildsFounded++; this.questHappened(a, { type: 'guild', op: 'join' });   // Stage 8: founding counts as joining (The Roll of Guilds)
     } catch (e) { G.unfound(g); this.bannerOf(a.realmId).prune(x => G.byId.has(x)); this.guildMade = null; throw e; }   // the gold comes back with the snapshot; the guild must not stay (nor its oath, BW-03)
     return null;
   }
@@ -7021,7 +7028,7 @@ export class World {
     const master = () => !mine ? 'You are not in a guild.' : G.member(mine, characterId)!.rank !== 'master' ? 'Only the guildmaster can do that.' : null;
     switch (p.op) {
       case 'view': this.sendGuild(characterId); return null;
-      case 'dir': { const cd = this.guildCds.get('dir|' + characterId) ?? -1e9; if (this.now < cd) return 'Wait a moment.'; this.guildCds.set('dir|' + characterId, this.now + 1); this.sink(a, 'combat', { k: 'gdir', list: G.directory() }); return null; }
+      case 'dir': { const cd = this.guildCds.get('dir|' + characterId) ?? -1e9; if (this.now < cd) return 'Wait a moment.'; this.guildCds.set('dir|' + characterId, this.now + 1); this.sink(a, 'combat', { k: 'gdir', list: G.directory() }); this.questHappened(a, { type: 'guild', op: 'roll' }); return null; }   // Stage 8: The Roll of Guilds
       case 'invite': {
         const b = p.nid !== undefined ? this.byNid.get(p.nid) : undefined;
         if (!b || b.kind !== 'player' || b === a || b.realmId !== a.realmId || !a.known.has(b) || !b.ch) return 'Choose another player to invite.';
@@ -7047,7 +7054,7 @@ export class World {
         const inviter = G.member(g, inv.from); if (!inviter || inviter.rank === 'member') return 'That invitation is no longer good.';   // the inviter left the guild or lost the right to invite
         const bw = this.bannerJoinRefusal(a, g); if (bw) return BANNER_WHY.you[bw];   // BW-03
         const why = G.join(g, { id: characterId, name }, now); if (why) return why;
-        this.stats.guildJoins++;
+        this.stats.guildJoins++; this.questHappened(a, { type: 'guild', op: 'join' });   // Stage 8: The Roll of Guilds
         this.bannerJoined(a, g);   // BW-03: joining a sworn guild swears you to its side
         this.guildTell(a.realmId, g, GUILD_LINES.joined(name), characterId);
         this.sendGuild(characterId, GUILD_LINES.youJoined(g.name)); this.guildRetag(characterId);

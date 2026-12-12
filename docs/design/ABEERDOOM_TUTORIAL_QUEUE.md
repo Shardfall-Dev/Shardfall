@@ -154,3 +154,18 @@ Five more errands from keepers already in the capital, offline and online (`GQD`
 - **Mend What Wears** (`RP1`, Tobias Ironhand): a repair kit if you hold none; mend a worn piece at an anvil, forge or bench. Gear is full when new, so this waits until a fight has worn something; 15 gold.
 
 Still without a lesson: ferries and boats, notice boards and escorts, parties and guilds, housing deeds, hired vendors and the Help menu. Each needs a new counting event or an online-only quest.
+
+## Stage 8, batch 5: gates and boats, the board, escorts, parties, guilds, house land, vendors and Help
+
+Eight more errands from keepers already in the capital (`GQD` VY1, NB1, ES1, PT1, GD1, HS1, VD1, HL1; rules in `server/src/world/quests.ts`). Four are online-only (`online: true`): offline they are listed with "online realm only" and cannot be taken.
+
+- **Roads of Light and Water** (`VY1`, Magister Vell Arrant): travel by moongate, boat or ferry twice, there and back (the Abeerdoom gate is east of the East Gate); 15 gold.
+- **Word on the Board** (`NB1`, Aldous Penwright, after A Safe Place for Gold): pin a notice on the bank's board; 10 gold.
+- **Safe Passage** (`ES1`, Aldous Penwright, after Word on the Board): take on a traveller at a board, bring one safely and claim the fee; 20 gold on top of the traveller's own fee.
+- **Shoulder to Shoulder** (`PT1`, Roderic Hale, online): join a party, or have someone join yours; 15 gold. Needs a second player.
+- **The Roll of Guilds** (`GD1`, Aldous Penwright, after A Safe Place for Gold, online): read the guild roll at a bank (new button for anyone not in a guild), or join or found a guild; 10 gold.
+- **A Plot of One's Own** (`HS1`, Edwin Hartwood, online): a surveyor's rod if you hold none; survey land, then find land good for a house; 15 gold. Teaches where houses may stand before anyone buys a deed.
+- **Another's Stall** (`VD1`, Hal Brightwater, after A Fair Price, online): buy something from a player's hired vendor; 10 gold. Needs a vendor to exist in the realm.
+- **Where to Turn** (`HL1`, Wendel Crane): open Help (offline How to play; online the Help button on the bar); 10 gold.
+
+The batch 3 and 4 errands are now also listed under their keepers in the journal (`GUILDS[].q`). Still without a lesson: Mark Rune and recall (circle 6, too high for a starter), placing a house from a deed (it costs thousands), hiring a vendor (needs a house).

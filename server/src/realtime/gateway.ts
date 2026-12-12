@@ -939,6 +939,7 @@ export class Gateway implements PageWorld {
     const id = c.characterId!, e = this.presence.get(id);
     const refuse = (reason: string) => { this.world.metrics.reject('refused:help'); this.send(c, 'combat', { k: 'refused', what: 'help', reason }, reqId, true); };
     if (!e || e.conn !== c) return refuse('Not in the world.');
+    if (p.op === 'status') this.world.helpOpened(id);   // Stage 8 starter lesson: Where to Turn (the Help page opened)
     if (!this.pages) return refuse('Game Masters cannot be paged on this server.');
     if (p.op === 'stop') { if (!this.stopStuck(id, 'You stay where you are.')) refuse('You are not waiting to be helped to a town.'); return; }
     if (this.helpBusy.has(id)) return refuse('Your last help request is still being handled.');
