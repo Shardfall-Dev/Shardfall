@@ -5,7 +5,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="screen-orientation" content="landscape">
-<title>Shardfall v0.263</title>
+<title>Shardfall v0.264</title>
 
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@400;600;700&family=Alegreya+Sans:wght@400;500;700&family=Cinzel:wght@600;700&display=swap" rel="stylesheet">
@@ -2175,6 +2175,16 @@ SF.RECIPES.push(
   { id: 'map_sea', name: 'Sea chart', out: 'map_sea', qty: 1, skill: 'cartography', min: 35, diff: 60, station: 'any', tool: 'mappen', cat: 'Maps', inputs: { blankmap: 1 } },
   { id: 'map_world', name: 'World map', out: 'map_world', qty: 1, skill: 'cartography', min: 50, diff: 75, station: 'any', tool: 'mappen', cat: 'Maps', inputs: { blankmap: 2 } });
 SF.ITEMS.tmap = { id: 'tmap', n: 'Tattered treasure map', kg: .05, cat: 'scroll', trade: true }; SF.PRICES.tmap = 30;
+/* UOR-6d deep-sea fishing (shared/deepsea.js SF_DEEPSEA): the fish of deep water, the crownscale (a prize for fishmongers), the bottled
+   letter that points to a wreck (sosnote { level, seed, tx, ty }), and a sea steak grilled from any of the three deep-sea fish */
+ITEM('seacod', { n: 'Grey sea cod', kg: 1.2, stack: 1, cat: 'food', icon: 'fish' });
+ITEM('silverjack', { n: 'Silverjack', kg: 1, stack: 1, cat: 'food', icon: 'fish' });
+ITEM('blackeel', { n: 'Blackwater eel', kg: .9, stack: 1, cat: 'food', icon: 'fish' });
+ITEM('crownscale', { n: 'Crownscale', kg: 6, cat: 'food', icon: 'fish' });
+ITEM('seasteak', { n: 'Grilled sea steak', kg: .4, stack: 1, cat: 'food', use: 'eat', icon: 'cookedfish' });
+ITEM('sosnote', { n: 'Bottled letter', kg: .1, cat: 'scroll', icon: 'tmap' });
+Object.assign(SF.PRICES, { seacod: 8, silverjack: 12, blackeel: 14, crownscale: 150, seasteak: 16, sosnote: 40 });
+for (const f of ['seacod', 'silverjack', 'blackeel']) RX({ id: 'seasteak_' + f, name: 'Grilled sea steak', out: 'seasteak', qty: 2, skill: 'cooking', min: 20, diff: 40, station: 'fire', inputs: { [f]: 1 } });
 SF.reindexRecipes();
 
 /* ================= every skill's road from 0 to 100.0 in this build (checked by tests/skills-mech.test.js) =================
@@ -5927,6 +5937,8 @@ const API = {
   /* per frame: a scheduled sound whose action was cancelled before it became audible is dropped */
   tick() { if (!ctx) return; const t = ctx.currentTime; for (const r of [...pending]) { if (r.at !== undefined && r.at <= t) { pending.delete(r); continue; } if (r.valid && !r.valid()) { r.cancel(); if (r.voice) voices.delete(r.voice); } } },
   cancelPending, stopCat,
+  /* UOR-9a: the context and the ambience bus for sounds made in code (src/weather.js rain, wind, thunder); null until the first gesture */
+  audioGraph() { return ctx ? { ctx, bus: ambBus } : null; },
   /* music(id): the track this area wants (a MUSIC id, or null for silence); safe to call every frame */
   music(id) { if (id === musicWant) return; musicWant = id; musicApply(); },
   get musicOn() { return musicOn; }, set musicOn(v) { musicOn = !!v; musicApply(); },
@@ -7466,6 +7478,224 @@ const ENV_COL={"wall_saltstone_x": [[0, -0.075, 1, 0.075]], "wall_saltstone_z": 
     return null;
   };
   return RL;
+});
+/* Shardfall weather (SF_WEATHER, UOR-9a): rain, storms with thunder and lightning, fog, and now and then snow in the cold north.
+   One pure file shared by the game (build.sh puts it into the page) and the server (the authority online, which uses it for the few
+   rules weather touches). No DOM, no clock or dice of its own: the caller gives the time and the place.
+   Design (docs/design/WEATHER_AND_DEEP_SEA.md):
+     · Weather is regional and seeded. The world is cut into CELL-tile cells (the cut is warped a little so borders are not straight
+       lines); each cell draws its kind for each front (FRONT_MS of real time) from a hash of the cell and the front's number, weighted
+       by the cell's climate. The same time and place give the same weather on every page and on the server, so everyone online sees
+       the same sky without the server sending it (it sends its wall clock in the welcome, so a page with a wrong clock still agrees).
+     · Climates: the cold north (snow there now and then, outside the Hearthwake window's town snow too), the Saltmarsh (fog), the
+       warm south (drier), the temperate middle.
+     · A front fades in and out over FADE_MS unless the next or previous front is the same kind, so nothing pops.
+     · Storms throw lightning: per cell, per LIGHTNING_MS slot, a strike or none from the same hash, so everyone in a storm sees the same
+       flash at the same moment and hears its thunder after it.
+     · Dungeon levels and upper floors (sealed pockets) have no weather: the caller does not ask there.
+   Rules weather touches (small on purpose, owner: atmosphere first, no harsh penalties): a storm raises the deep-sea serpent chance
+   and washes up more bottled letters (shared/deepsea.js). Nothing else changes: no damage, no slowing, no sight limit. */
+(function (root, factory) {
+  const W = factory();
+  if (typeof module !== 'undefined' && module.exports) module.exports = W; else root.SF_WEATHER = W;
+})(this, function () {
+  'use strict';
+  const VERSION = '1';
+  const FRONT_MS = 15 * 60 * 1000;      // a front lasts a quarter of an hour of real time
+  const FADE_MS = 90 * 1000;            // and fades in and out over a minute and a half
+  const LIGHTNING_MS = 12 * 1000;       // one possible strike per cell in every twelve seconds of a storm
+  const CELL = 240;                     // tiles per weather cell
+  const KINDS = ['clear', 'cloud', 'rain', 'storm', 'fog', 'snow'];
+  /* weights per climate, in KINDS order */
+  const CLIMATE = {
+    temperate: [42, 22, 20, 6, 10, 0],
+    north:     [34, 22, 10, 6, 8, 20],
+    marsh:     [30, 18, 20, 6, 26, 0],
+    south:     [58, 20, 12, 5, 5, 0]
+  };
+  const SALT = 0x5ea7e3;
+
+  /* a 32-bit integer hash of three integers, as a number in [0, 1) */
+  function hash3(a, b, c) {
+    let h = (Math.imul(a | 0, 0x27d4eb2d) ^ Math.imul(b | 0, 0x165667b1) ^ Math.imul(c | 0, 0x9e3779b1) ^ SALT) | 0;
+    h = Math.imul(h ^ h >>> 15, 0x2c1b3c6d); h = Math.imul(h ^ h >>> 12, 0x297a2d39); h ^= h >>> 15;
+    return (h >>> 0) / 4294967296;
+  }
+  /* which climate a tile lies in (y grows southwards on the world grid; the Saltmarsh is the slice at the origin) */
+  function climateAt(x, y) {
+    if (y < 330) return 'north';
+    if (x < 600 && y < 600) return 'marsh';
+    if (y > 1100) return 'south';
+    return 'temperate';
+  }
+  /* the cell a tile belongs to (the cut is warped by a few tens of tiles so borders wander) */
+  function cellOf(x, y) {
+    const wx = x + 36 * Math.sin(y / 83), wy = y + 36 * Math.sin(x / 97);
+    return [Math.floor(wx / CELL), Math.floor(wy / CELL)];
+  }
+  function kindOf(cx, cy, n, climate) {
+    const w = CLIMATE[climate] || CLIMATE.temperate, tot = w.reduce((a, b) => a + b, 0);
+    let r = hash3(cx, cy, n) * tot;
+    for (let i = 0; i < KINDS.length; i++) { r -= w[i]; if (r < 0) return KINDS[i]; }
+    return 'clear';
+  }
+  /* at(ms, x, y): the weather at real time ms (Date.now() on the page, corrected by the server's clock online) and tile x, y.
+     → { kind, i (0..1 how strong, fades included), wind (-1..1, the slant of rain and snow), climate, front, cell: [cx, cy], next } */
+  function at(ms, x, y) {
+    const climate = climateAt(x, y), c = cellOf(x, y), n = Math.floor(ms / FRONT_MS), t = ms - n * FRONT_MS;
+    const kind = kindOf(c[0], c[1], n, climate), prev = kindOf(c[0], c[1], n - 1, climate), next = kindOf(c[0], c[1], n + 1, climate);
+    let i = kind === 'clear' ? 0 : .45 + .55 * hash3(c[0] + 7, c[1] - 3, n);
+    if (kind !== prev && t < FADE_MS) i *= t / FADE_MS;
+    if (kind !== next && t > FRONT_MS - FADE_MS) i *= (FRONT_MS - t) / FADE_MS;
+    const wind = (hash3(c[0] - 11, c[1] + 5, n) * 2 - 1) * (kind === 'storm' ? 1 : .5);
+    return { kind, i: Math.max(0, Math.min(1, i)), wind, climate, front: n, cell: c, next };
+  }
+  /* the most recent lightning strike over tile x, y: how many ms ago (0 ≤ age < 2 slots), or -1 for none. Only in a storm. */
+  function lightning(ms, x, y) {
+    const w = at(ms, x, y); if (w.kind !== 'storm' || w.i < .2) return -1;
+    const c = w.cell, s = Math.floor(ms / LIGHTNING_MS);
+    for (const k of [s, s - 1]) {
+      if (hash3(c[0] * 31 + k, c[1] * 17, 991) >= .3 + .4 * w.i) continue;
+      const when = k * LIGHTNING_MS + Math.floor(hash3(c[0], c[1] + k, 4242) * LIGHTNING_MS);
+      if (when <= ms) return ms - when;
+    }
+    return -1;
+  }
+  /* the rules weather touches (shared/deepsea.js asks these) */
+  const stormy = w => !!w && w.kind === 'storm' && w.i >= .3;
+  const wet = w => !!w && (w.kind === 'rain' || w.kind === 'storm') && w.i >= .3;
+  /* what a person standing in it would call it */
+  function describe(w) {
+    if (!w || w.kind === 'clear' || w.i < .15) return 'Clear skies';
+    const strong = w.i > .75;
+    return { cloud: strong ? 'Overcast' : 'Cloudy', rain: strong ? 'Heavy rain' : 'Light rain', storm: 'Storm', fog: strong ? 'Thick fog' : 'Mist', snow: strong ? 'Snowfall' : 'Light snow' }[w.kind] || 'Clear skies';
+  }
+  /* a check for tests and the GM: the share of each kind over many fronts in one cell of a climate */
+  function census(climate, fronts) {
+    const out = {}; for (const k of KINDS) out[k] = 0;
+    for (let n = 0; n < fronts; n++) out[kindOf(3, 2, n, climate)]++;
+    return out;
+  }
+  return { VERSION, FRONT_MS, FADE_MS, LIGHTNING_MS, CELL, KINDS, CLIMATE, hash3, climateAt, cellOf, at, lightning, stormy, wet, describe, census };
+});
+/* Shardfall deep-sea fishing (SF_DEEPSEA, UOR-6d): deep water, its fish, bottled letters that point to a wreck, sunken chests and
+   the serpent that sometimes takes the line. One pure file shared by the game (build.sh puts it into the page) and the server (the
+   authority online: server/src/world/gather.ts). No DOM, no clock or dice of its own; the caller gives tiles, time and a stream.
+   Era: fishing from a boat in deep water surfaced sea serpents and messages in bottles that led to sunken treasure. Ours keeps that
+   loop under our own names (docs/design/WEATHER_AND_DEEP_SEA.md):
+     · Deep water is a water tile with no land within DEEP_R tiles (a 9 × 9 square of open sea). It is fished like any water (a rod,
+       8 m of reach, Fishing checked) but at the third grade's difficulty, so it teaches higher Fishing. Player ships (UOR-6) carry an
+       angler over it; until then the headlands, pier ends and ferries reach it.
+     · A good cast in deep water lands a deep-sea fish (FISH, by weight; better anglers pull up the eel and the silverjack more often),
+       now and then a crownscale (RARE, Fishing 70+), a bottled letter (BOTTLE, Fishing 40+; more in a storm) or, from Fishing 50 and
+       outside town ground, a serpent that takes the line and comes ashore after the angler (SERPENT; twice as likely in a storm).
+     · A bottled letter (item 'sosnote' { level, seed, tx, ty }) names a wreck in deep water within reach of a shore (wreckSpot, from
+       the letter's own seed). Reading it pins the spot. Fishing deep water within WRECK_R tiles of it may haul up the wreck's chest
+       (WRECK chance per good cast): a locked treasure chest of the letter's level comes ashore at the angler's feet (the treasure map
+       system's chest: its trap, its loot, a level-3+ wreck brings its serpent), and the letter is spent.
+   The letter's level follows the angler's Fishing (letterLevel), as the era's did. */
+(function (root, factory) {
+  const D = factory();
+  if (typeof module !== 'undefined' && module.exports) module.exports = D; else root.SF_DEEPSEA = D;
+})(this, function () {
+  'use strict';
+  const VERSION = '1';
+  const DEEP_R = 4;             // no land within 4 tiles
+  const TIER = 2;               // deep casts use SF.NODE_TIER_DIFF[2]
+  const WRECK_R = 6;            // a letter's wreck is fished within 6 tiles of its spot
+  const SHORE_R = 7;            // a wreck lies within 7 tiles of ground an angler can stand on (the rod reaches 8)
+  const SERPENT = { chance: .02, storm: 2, min: 50, type: 'giant_serpent' };
+  const BOTTLE = { chance: .02, storm: .01, min: 40 };
+  const RARE = { chance: .01, min: 70, id: 'crownscale' };
+  const WRECK = { base: .2, perSkill: .002 };   // 20 % + 0.2 % per point of Fishing, per good cast near the spot
+  const FISH = [['seacod', 50, 0], ['silverjack', 30, 40], ['blackeel', 20, 60]];   // id, weight, Fishing from which it bites at full weight
+  const GUARDS = ['giant_serpent'];             // what may rise with a wreck (level 3 and up) or take a line (spawners tm:<type> online)
+  const ITEMS = ['seacod', 'silverjack', 'blackeel', 'crownscale', 'sosnote'];
+  const KEEP_OUT = [[2100 - 14, 12 - 14, 2600 + 14, 120 + 14]];   // src/storeys.js STOREY_SEA (the upper floors' pockets) and a margin: no wreck there
+  const POCKET_MARGIN = 14;                                         // nor within 14 tiles of a dungeon level's box
+  /* is tile x, y in or beside a sealed pocket (pockets: [x0, y0, size][], the dungeon levels) */
+  function nearPocket(pockets, x, y) {
+    for (const k of KEEP_OUT) if (x >= k[0] && y >= k[1] && x <= k[2] && y <= k[3]) return true;
+    for (const p of pockets || []) if (x >= p[0] - POCKET_MARGIN && y >= p[1] - POCKET_MARGIN && x < p[0] + p[2] + POCKET_MARGIN && y < p[1] + p[2] + POCKET_MARGIN) return true;
+    return false;
+  }
+
+  /* deep(tileAt, water, x, y): is tile x, y deep water */
+  function deep(tileAt, water, x, y) {
+    x = Math.floor(x); y = Math.floor(y);
+    for (let dy = -DEEP_R; dy <= DEEP_R; dy++) for (let dx = -DEEP_R; dx <= DEEP_R; dx++) if (tileAt(x + dx, y + dy) !== water) return false;
+    return true;
+  }
+  /* the letter's level from the angler's Fishing (1-4; 5 only to a grandmaster, half the time) */
+  function letterLevel(skill, rng) {
+    let l = 1 + (skill >= 60 ? 1 : 0) + (skill >= 75 ? 1 : 0) + (skill >= 90 ? 1 : 0);
+    if (skill >= 99.9 && rng() < .5) l = 5;
+    return l;
+  }
+  /* which deep-sea fish: better anglers find the eel and the silverjack more often */
+  function fishOf(skill, rng) {
+    const w = FISH.map(([id, wt, from]) => [id, skill >= from ? wt : wt * .25]), tot = w.reduce((a, b) => a + b[1], 0);
+    let r = rng() * tot; for (const [id, wt] of w) { r -= wt; if (r < 0) return id; }
+    return FISH[0][0];
+  }
+  /* roll(rng, o) after a good cast in deep water. o: { skill, storm (bool), town (the angler stands on protected ground), near (a
+     readable letter whose wreck lies within WRECK_R of the cast) }
+     → { k: 'wreck' } | { k: 'serpent', type } | { k: 'bottle', level } | { k: 'rare', id } | { k: 'fish', id } */
+  function roll(rng, o) {
+    const s = +o.skill || 0, storm = !!o.storm;
+    if (o.near && rng() < WRECK.base + WRECK.perSkill * s) return { k: 'wreck' };
+    if (s >= SERPENT.min && !o.town && rng() < SERPENT.chance * (storm ? SERPENT.storm : 1)) return { k: 'serpent', type: SERPENT.type };
+    if (s >= BOTTLE.min && rng() < BOTTLE.chance + (storm ? BOTTLE.storm : 0)) return { k: 'bottle', level: letterLevel(s, rng) };
+    if (s >= RARE.min && rng() < RARE.chance) return { k: 'rare', id: RARE.id };
+    return { k: 'fish', id: fishOf(s, rng) };
+  }
+  /* mulberry32: a letter's own stream, so its wreck is decided by its seed (the same as treasure maps) */
+  function mulberry(s) { return () => { s |= 0; s = s + 0x6D2B79F5 | 0; let t = Math.imul(s ^ s >>> 15, 1 | s); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+  /* wreckSpot(seed, w): where a letter's wreck lies. w: { W, H, tileAt, water, stand(x, y) (an angler may stand on this tile, not
+     town ground), bad(x, y) (a sealed pocket: dungeon level, upper floors) }. Deep water with standable shore within SHORE_R, so it
+     can be fished from land as well as from a ship. Null when none is found in the tries (the caller rolls a new seed). */
+  function wreckSpot(seed, w) {
+    const rng = mulberry(seed);
+    for (let k = 0; k < 6000; k++) {
+      const x = Math.floor(rng() * w.W), y = Math.floor(rng() * w.H);
+      if (w.tileAt(x, y) !== w.water || (w.bad && w.bad(x, y)) || !deep(w.tileAt, w.water, x, y)) continue;
+      if (shoreNear(w, x, y)) return { x, y };
+    }
+    return null;
+  }
+  function shoreNear(w, x, y) {
+    for (let r = DEEP_R + 1; r <= SHORE_R; r++) for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) {
+      if (Math.max(Math.abs(dx), Math.abs(dy)) !== r || Math.hypot(dx, dy) > SHORE_R + .5) continue;
+      const tx = x + dx, ty = y + dy; if (w.tileAt(tx, ty) !== w.water && w.stand(tx, ty) && !(w.bad && w.bad(tx, ty))) return true;
+    }
+    return false;
+  }
+  /* a new letter's fields (the caller makes the item: SF.newItem('sosnote', 1, fields)) */
+  function newLetter(level, rng, spot) {
+    for (let k = 0; k < 4; k++) { const seed = Math.floor(rng() * 1e9), at = spot(seed); if (at) return { level, seed, tx: at.x, ty: at.y }; }
+    return null;
+  }
+  /* is item it a letter whose wreck lies within WRECK_R of the cast tile x, y */
+  const letterNear = (it, x, y) => !!it && it.id === 'sosnote' && Number.isInteger(it.tx) && Number.isInteger(it.ty) && Math.hypot(it.tx - x, it.ty - y) <= WRECK_R;
+  const letterIn = (items, x, y) => (items || []).find(it => letterNear(it, x, y)) || null;
+  const levelOf = it => (it && Number.isInteger(it.level) && it.level >= 1 && it.level <= 5 ? it.level : 1);
+  /* what a letter says when read (the same words offline and online) */
+  function letterText(it) {
+    const lines = ['…the hold is breached and she is going down. Whoever finds this, we lie in deep water at', 'To any who read this: our ship struck in the dark and sank. Her chest lies in deep water at',
+      'Mother, if this reaches you, the storm took us. The strongbox went down with her at', 'Last words of the crew: we could not save the cargo. It lies beneath the waves at'];
+    return `${lines[(it.seed >>> 0) % lines.length]} ${it.tx}, ${it.ty}.`;
+  }
+  const LINES = {
+    deep: 'You cast into deep water.',
+    fish: n => `You land a ${n}.`,
+    rare: 'A huge crownscale fights the line and you land it! Fishmongers pay well for a fish like that.',
+    bottle: 'You pull up a bottle with a letter inside.',
+    serpent: 'Something huge takes the line and drags it under. A serpent rises from the deep!',
+    serpentTown: 'A long shape passes under your line and is gone.',
+    wreck: 'The line snags on something heavy. You haul a barnacled chest up from the wreck!',
+    wreckLost: 'You feel the wreck\'s chest on the line, but there is no ground beside you to haul it onto.'
+  };
+  return { VERSION, DEEP_R, TIER, WRECK_R, SHORE_R, SERPENT, BOTTLE, RARE, WRECK, FISH, GUARDS, ITEMS, KEEP_OUT, POCKET_MARGIN, nearPocket, deep, letterLevel, fishOf, roll, mulberry, wreckSpot, newLetter, letterNear, letterIn, levelOf, letterText, LINES };
 });
 /* GENERATED by tools/envkit/kit_pack.py from assets/art/envkit/mining-v1 (do not edit by hand). Environment kit "mining-v1":
    200 sprites merged into the Saltmarsh kit tables (ENV_ATLAS / ENV_SPR / ENV_COL) before the atlas loader runs. */
@@ -10101,7 +10331,6 @@ function annGatePanel() {
 function annGateTo(i) {
   const g = ANN.gates[i]; if (!g) return; const from = MGPICK; MGPICK = null; closePanel();
   if (from === g) return;
-  if (typeof ONW !== 'undefined' && ONW) return owMoongate(g);   // UOR-1e: online the server moves you (src/online.js)
   const why = typeof travelCheck === 'function' ? travelCheck(null) : null; if (why) return log(why, '#ffb070');
   if (P.ghost) return log('Ghosts cannot travel this way.', '#ffb070');
   const dest = annArrival(g); if (typeof moveWithFollowers === 'function') moveWithFollowers(dest); else { P.x = dest.x; P.y = dest.y; }
@@ -16881,15 +17110,16 @@ function startGather(n) {
   if (!tl.ok) return log('You need a ' + SF.ITEMS[tl.id].n.toLowerCase() + '.', '#ffb070');
   if (n.skill !== 'fishing') { const tier = nodeTier(n.x, n.y), nm = nodeLabel(n); if (n.skill !== 'forage' && sv(n.skill) < SF.NODE_TIER_MIN[tier]) return log(`This ${nm} is grade ${tier + 1}; it needs ${SF.SKILL[n.skill].n} ${SF.NODE_TIER_MIN[tier]}.`, '#ffb070'); if (nodeStock(n.x, n.y).n <= 0) return log('This ' + nm + ' is exhausted for now.'); }
   if (overweight()) return log('You are carrying too much.', '#ffb070');
-  P.task = { kind: 'gather', node: n, label: n.skill === 'forage' ? 'Foraging' : SF.SKILL[n.skill].n, t0: GT, t1: GT + SF.GATHER_TIME[n.skill], still: true, x0: P.x, y0: P.y }; faceToward(P, n.x + .5, n.y + .5);
+  P.task = { kind: 'gather', node: n, label: n.skill === 'forage' ? 'Foraging' : n.skill === 'fishing' && typeof dsDeep === 'function' && dsDeep(n.x, n.y) ? 'Deep-sea fishing' : SF.SKILL[n.skill].n, t0: GT, t1: GT + SF.GATHER_TIME[n.skill], still: true, x0: P.x, y0: P.y }; faceToward(P, n.x + .5, n.y + .5);
   if (n.skill === 'fishing') snd('fish.cast', { key: 'P' });   // the committed cast
 }
 function fishCheck(diff) { const ch = SF.opposed(sv('fishing'), diff), ok = R() < ch; skillUse('fishing', ch, ok, null, SF.SK.HARVEST.common); return ok; }
 function finishGather(n) {
   if (n.skill === 'mining' || n.skill === 'lumberjacking') return finishStroke(n);
-  const sk = n.skill, tier = sk === 'fishing' ? (Math.hypot(n.x - 92, n.y - 300) < 120 ? 0 : 1) : nodeTier(n.x, n.y), diff = SF.NODE_TIER_DIFF[tier];
+  const sk = n.skill, sea = sk === 'fishing' && typeof dsDeep === 'function' && dsDeep(n.x, n.y), tier = sea ? SF_DEEPSEA.TIER : sk === 'fishing' ? (Math.hypot(n.x - 92, n.y - 300) < 120 ? 0 : 1) : nodeTier(n.x, n.y), diff = SF.NODE_TIER_DIFF[tier];   // UOR-6d: deep water is the third grade (src/deepsea.js)
   if (sk === 'fishing') { const rod = findTool('rod'); if (!rod) return log('You need a fishing rod.', '#ffb070'); if (spendTool(rod)) log('Your fishing rod snaps.', '#ff6a5a'); }
   if (sk === 'fishing' && !fishCheck(diff)) { log('Nothing bites.'); return again(); }   // forage: picking reagents takes no skill in the Second Age
+  if (sea) { dsCatch(n); return again(); }   // UOR-6d: the deep sea's own catch
   if (sk === 'fishing') { give('fish', 1, tier ? { q: tier } : null); simEmit('ResourceGathered', { actor: aidOf(P), skill: sk, item: 'fish', qty: 1, x: n.x, y: n.y }); log('You land a brine perch.'); questEvent({ type: 'harvest', skill: 'fishing', mat: null, qty: 1 }); snd('fish.catch', { key: 'P' }); return again(); }
   const st = nodeStock(n.x, n.y); st.n--; if (st.n <= 0) st.t = GT + 300;
   const out = NODE_OUT[n.t]; const q = sk === 'forage' ? 1 + (tier >= 2 ? 1 : 0) : 1; give(out, q, tier ? { q: tier } : null); simEmit('ResourceGathered', { actor: aidOf(P), skill: sk, item: out, qty: q, node: n.y * W + n.x, x: n.x, y: n.y });
@@ -18894,7 +19124,7 @@ function render() {
   for (const e of ents) { if (e.kind === 'corpse' || e.gone) continue; if (e.hidden && e !== P) continue; const pk = inPk(e, eSt(e)); if (pk < 0) continue; const X = SX(e.x, e.y) - (pk ? CAM.x : camX), Y = SY(e.x, e.y) - (pk ? CAM.y : camY); if (X < -100 || X > vw + 100 || Y < -20 || Y > vh + 120) continue; vis.push({ d: e.x + e.y - (pk ? sox + soy : 0), e, pk }); }
   vis.sort((a, b) => a.d - b.d); for (const v of vis) { if (v.e) { if (v.pk) { ctx.setTransform(1, 0, 0, 1, -CAM.x, -CAM.y); drawEnt(v.e); ctx.setTransform(1, 0, 0, 1, -camX, -camY); } else drawEnt(v.e); } else if (v.p) drawPiece(ctx, v.p); else if (v.fl) envDraw(ctx, ST.host.floor, v.fl[0], v.fl[1], STOREY_H); else { const kit = ENVOK && !inDun; if (kit && v.t === T.TR && inFront(v.x, v.y)) ctx.globalAlpha = .45; if (!(kit && envTall(ctx, v.t, v.x, v.y)) && !(inDun && ENVOK && dunTall(ctx, v.t, v.x, v.y))) drawTall(v.t, v.x, v.y); ctx.globalAlpha = 1; } }
   if (ST) ctx.setTransform(1, 0, 0, 1, -CAM.x, -CAM.y); drawEffects();
-  drawLight(LW, LH, CAM.x, CAM.y); if (typeof hwFall === 'function') hwFall(LW, LH, camX, camY, inDun || !!ST); devDraw(camX, camY);   // Hearthwake: falling snow (src/hearthwake.js)
+  drawLight(LW, LH, CAM.x, CAM.y); if (typeof hwFall === 'function') hwFall(LW, LH, camX, camY, inDun || !!ST); if (typeof wxDraw === 'function') wxDraw(ctx, LW, LH); devDraw(camX, camY);   // Hearthwake: falling snow (src/hearthwake.js); UOR-9a: weather over the scene (src/weather.js)
   mctx.setTransform(1, 0, 0, 1, 0, 0); mctx.imageSmoothingEnabled = false; mctx.drawImage(LB, 0, 0, LW * DP, LH * DP);
   drawOverlay(CAM.x, CAM.y);
 }
@@ -19102,6 +19332,7 @@ function bagActions(it) {
   if (d.poisonLvl) a += btn('abil', 'Poison…', { id: 'poison' });
   if (SF.weaponOf(it) || (d.slot && d.slot !== 'weapon' && d.cat !== 'jewelry')) a += btn('skitem', 'Arms Lore', { k: 'armslore', u: it.uid });
   if (d.use === 'eat' || d.cat === 'potion') a += btn('skitem', 'Taste', { k: 'taste', u: it.uid });
+  if (it.id === 'sosnote') a += btn('dsread', 'Read', { u: it.uid });   // UOR-6d (src/deepsea.js)
   if (it.id === 'tmap') a += btn('skitem', it.decoded ? 'Where?' : 'Decode', { k: 'decode', u: it.uid }) + (it.decoded && !it.dug ? btn('abil', 'Dig', { id: 'dig' }) : '');
   if (it.id === 'kindling') a += btn('abil', 'Light', { id: 'camp' });
   if (d.trade) a += btn('drop', 'Drop', { u: it.uid });
@@ -19260,6 +19491,7 @@ function optionsPanel() {
   h += '<div class="sec">Controls</div><div class="grid2">' + btn('zoom', 'Zoom ×' + ZOOM) + btn('names', SETTINGS.names === false ? 'Names: off' : 'Names: on') + btn('mirror', SETTINGS.mirror ? 'Right-handed layout' : 'Left-handed layout') + btn('sprintt', SETTINGS.stickSprint ? 'Stick sprint: on (push far)' : 'Stick sprint: off (button only)') + btn('open', 'Key bindings', { p: 'keys' }) + btn('open', 'Abilities', { p: 'abilities' }) + '</div>';
   h += row('Winter snow', onoff('optsnow', SETTINGS.snow !== false), 'During Hearthwake (18 December to 6 January): falling snow, and snow on the ground in towns. Turn it off on a slow phone; the festive lights stay.');
   h += row('Reduced gore', onoff('optgore', SETTINGS.gore === 'reduced'), 'Wyrmhold\'s severed heads become carved wooden effigies, its blood dark water, its carcasses sacks. Nothing else changes.');
+  if (typeof wxOptionRow === 'function') h += wxOptionRow(row, seg);   // UOR-9a (src/weather.js)
   if (typeof ONW !== 'undefined' && ONW && ONW.ignores) {   // MP-08a: online, the players whose speech you do not hear
     h += '<div class="sec">Ignored players</div>' + (ONW.ignores.length ? ONW.ignores.map(e => `<div class="row"><span class="nm">${esc(e.name || 'Someone')}</span>${btn('ignore', 'Hear again', { id: e.id, op: 'remove' })}</div>`).join('') : '<p class="note">Nobody. Choose another player, press ⋯ and Ignore to stop hearing what they say.</p>');
   }
@@ -24715,12 +24947,7 @@ if (typeof window !== 'undefined' && window.__GM) Object.assign(window.__GM, { i
    carries trips: [{ id, kind, name, to, pay, secs }]); the traveller then appears as an actor.enter kind 'folk' that follows you
    (id 'esc:...'); combat { k: 'escort', ph: 'taken' | 'claimed' | 'dropped' | 'ended' | 'nerve', ... } tells the journey; act 'claim'
    at the destination's bank, with the traveller beside you, pays the fee (confirmed after commit; journaled 'escort', a source);
-   act 'drop' sends them away. Refusals: combat { k: 'refused', what: 'counter', reason }.
-   Since build vNEXT (UOR-1e, boats, ferries and the public moongates; no version change; the welcome's authoritative.voyages says
-   the server does them): a boat captain or ferry crew is a keeper with counter 'boat' (actor.enter kind 'npc'). Beside one a client
-   sends voyage { at } (the keeper's nid) and is carried to the far end of the captain's route; standing at a public moongate it
-   sends voyage { to } (the id of the gate to step out at). The traveller hears combat { k: 'voyage', kind: 'ferry' | 'boat' | 'gate',
-   to, msg } and the next state carries the new place. Refusals: combat { k: 'refused', what: 'voyage', reason }. */
+   act 'drop' sends them away. Refusals: combat { k: 'refused', what: 'counter', reason }. */
 (function (root, factory) {
   const P = factory();
   if (typeof module !== 'undefined' && module.exports) module.exports = P; else root.SF_PROTOCOL = P;
@@ -24738,7 +24965,7 @@ if (typeof window !== 'undefined' && window.__GM) Object.assign(window.__GM, { i
   P.CLOSE = { NORMAL: 1000, GOING_AWAY: 1001, POLICY: 1008, TOO_BIG: 1009, TRY_LATER: 1013,
     UNAUTHORIZED: 4001, FORBIDDEN: 4003, TAKEN_OVER: 4004, PROTOCOL: 4005, RATE_LIMIT: 4008, TOO_MANY: 4009, SESSION_ENDED: 4010 };   // TOO_MANY: too many sockets for the account or the address (MP-01-03)
 
-  P.CLIENT = ['hello', 'ping', 'resync', 'move', 'target', 'war', 'resurrect', 'item', 'counter', 'say', 'door', 'gather', 'cast', 'craft', 'chest', 'lever', 'hotbar', 'fixture', 'gate', 'pet', 'hide', 'ignore', 'trade', 'law', 'thief', 'bard', 'lore', 'track', 'help', 'lock', 'party', 'guild', 'house', 'board', 'voyage'];
+  P.CLIENT = ['hello', 'ping', 'resync', 'move', 'target', 'war', 'resurrect', 'item', 'counter', 'say', 'door', 'gather', 'cast', 'craft', 'chest', 'lever', 'hotbar', 'fixture', 'gate', 'pet', 'hide', 'ignore', 'trade', 'law', 'thief', 'bard', 'lore', 'track', 'help', 'lock', 'party', 'guild', 'house', 'board'];
   P.TRADE_OPS = ['open', 'add', 'remove', 'gold', 'accept', 'unaccept', 'cancel'];   // MP-06-02: secure two-party trade (docs/server/TRADE.md)
   P.BARD_OPS = ['play', 'peace', 'entice', 'provoke'];   // MP-05-08c: Musicianship, Peacemaking (an area), Enticement { nid }, Provocation { nid, nid2 }
   P.PET_OPS = ['tame', 'stop', 'follow', 'stay', 'attack', 'release', 'feed', 'vet', 'lore', 'herd'];   // MP-05-07: taming and pet commands; MP-05-07b: feed, vet, lore, herd
@@ -24973,8 +25200,6 @@ if (typeof window !== 'undefined' && window.__GM) Object.assign(window.__GM, { i
       : has(p, 'kind') || has(p, 'nid') ? 'stop takes nothing' : null,   // UOR-1e
     lock: p => !onlyKeys(p, ['op', 'item']) || !P.LOCK_OPS.includes(p.op) ? 'op must be one of ' + P.LOCK_OPS.join(', ')
       : p.op === 'stop' ? (has(p, 'item') ? 'stop takes nothing' : null) : !P.isUuid(p.item) ? 'item must be an item id' : null,   // UOR-1e
-    voyage: p => !onlyKeys(p, ['at', 'to']) || has(p, 'at') === has(p, 'to') ? 'voyage takes at (a captain) or to (a moongate)'
-      : has(p, 'at') ? (Number.isSafeInteger(p.at) && p.at > 0 ? null : 'at must be the captain id') : (typeof p.to === 'string' && /^[a-z0-9_]{1,24}$/.test(p.to) ? null : 'to must be a moongate id'),   // UOR-1e
     lore: p => !onlyKeys(p, ['op', 'nid']) || !P.LORE_OPS.includes(p.op) ? 'op must be one of ' + P.LORE_OPS.join(', ')
       : has(p, 'nid') && !(Number.isSafeInteger(p.nid) && p.nid > 0) ? 'nid must be a positive whole number' : null,   // MP-05-08d
     thief: p => {   // MP-05-08b
@@ -25366,7 +25591,7 @@ if (typeof window !== 'undefined' && window.__GM) Object.assign(window.__GM, { i
   };
   return M;
 });
-const SF_RELEASE = {"build":"0.263","protocol":8,"rules":"435282a5a279fa9f06213516c0a2eeee5f85354a7489801d667a4d92581ab111"};
+const SF_RELEASE = {"build":"0.264","protocol":8,"rules":"eaa2bb8c7beff8c87e7a857b5a948d5775513bc33c1ab30f8f6a8b31c577dee9"};
 /* ---------- online play (Server Foundation v1): accounts, the online roster and the alpha presence lobby ----------
    The title screen offers Play Offline (the single-player game, saved in this browser, exactly as before) and Play Online.
    Online talks to the Shardfall server on the same origin (server/; docs/server/). It never reads or writes the offline save
@@ -26066,19 +26291,14 @@ const onGiver = r => GUILDS.some(G => !G.town && !G.later && G.npc === r);
    SF.addDeeds; the server adds the deeds, server/src/world/economy.ts deedStock); offline he stays a townsperson with no shop */
 const ON_SHOP_ONLINE = { architect: () => [SF_HOUSING.SURVEY_ROD] };
 const onShop = r => !!(SHOPS[r] || ON_SHOP_ONLINE[r]);
-/* UOR-1e: the boat captains and ferry crews (anniabreen.js annTalk, abeerdoom.js abTalk) keep a 'boat' post: a tap sails (voyage { at })
-   on the route their role names (ANN.routes by id), to the end farther from where they stand */
-const ON_BOAT_ROUTE = { ferry: 'ferry', boat: 'moon', packet: 'packet', royalboat: 'royal' };
-const onCaptain = r => !!ON_BOAT_ROUTE[r] && !SHOPS[r] && !MERCHANT_ROLES[r] && !SF.SK.TRAINERS[r];
 function onEconomySource() {
   const posts = [], seen = new Set();
   for (const e of ents) {
-    if (e.kind !== 'npc' || !(MERCHANT_ROLES[e.role] || onShop(e.role) || onTeacher(e.role) || onGiver(e.role) || onCaptain(e.role)) || e.role === 'trader' || e.adv || e.dev) continue;
+    if (e.kind !== 'npc' || !(MERCHANT_ROLES[e.role] || onShop(e.role) || onTeacher(e.role) || onGiver(e.role)) || e.role === 'trader' || e.adv || e.dev) continue;
     const h = (e.life && e.life.work) || e.home || e; const x = Math.round(h.x * 100) / 100, y = Math.round(h.y * 100) / 100;
     if (!(x >= 0 && y >= 0 && x < W && y < H)) continue;
     const key = e.role + '|' + e.name; if (seen.has(key)) continue; seen.add(key);
-    const kind = MERCHANT_ROLES[e.role] ? 'bank' : onShop(e.role) ? 'shop' : onTeacher(e.role) ? 'trainer' : onCaptain(e.role) ? 'boat' : 'quest';
-    posts.push(Object.assign({ key, role: e.role, kind, name: e.name, x, y, town: e.town || null }, kind === 'boat' ? { route: ON_BOAT_ROUTE[e.role] } : {}));
+    posts.push({ key, role: e.role, kind: MERCHANT_ROLES[e.role] ? 'bank' : onShop(e.role) ? 'shop' : onTeacher(e.role) ? 'trainer' : 'quest', name: e.name, x, y, town: e.town || null });
   }
   posts.sort((a, b) => a.key < b.key ? -1 : a.key > b.key ? 1 : 0);
   const shops = {}; for (const r of [...Object.keys(SHOPS), ...Object.keys(ON_SHOP_ONLINE)].sort()) shops[r] = (SHOPS[r] || ON_SHOP_ONLINE[r]()).filter(id => SF.ITEMS[id] && SF.PRICES[id] !== undefined);
@@ -26111,7 +26331,7 @@ function onResourceSource() {
   const LKs = typeof LK !== 'undefined' ? LK : { levers: [], falseWalls: {} }, levers = LKs.levers.map(l => [l.x, l.y, l.zone]), walls = [];
   for (const z of Object.keys(LKs.falseWalls).sort()) for (const [x, y] of LKs.falseWalls[z]) walls.push([z, x, y]);
   const pockets = LEVELS.map(L => [L.x0, L.y0, LV, L.zone]);   // MP-05-06b: every dungeon level, where no rune takes a mark (server/src/world/travel.ts)
-  return { W, H, nodes, layer: btoa(b64), levels, forage, water: T.WA, fishing: { x: 92, y: 300, r: 120 }, stations, chests, devices: { CH: T.CH, CF: T.CF, FP: T.FP, TR: T.TR, levers, walls }, fixtures: onFixtureSource(), pockets, summons: onSummonSource(), wades: onWadeSource(), quests: onQuestSource(), inns: onInnSource(), watch: onWatchSource(), voyages: onVoyageSource(), housing: onHousingSource() };
+  return { W, H, nodes, layer: btoa(b64), levels, forage, water: T.WA, fishing: { x: 92, y: 300, r: 120 }, stations, chests, devices: { CH: T.CH, CF: T.CF, FP: T.FP, TR: T.TR, levers, walls }, fixtures: onFixtureSource(), pockets, summons: onSummonSource(), wades: onWadeSource(), quests: onQuestSource(), inns: onInnSource(), watch: onWatchSource(), housing: onHousingSource() };
 }
 /* MP-08h-01 (player housing, docs/design/HOUSING.md section 4.1): where a house may stand, as one reason byte per tile
    (shared/housing.js H.R; 0: a footprint or margin tile may stand there), from the game's own world. The tile itself: dry open ground (grass, dirt, sand) with nothing on it that a player cannot walk through; not a
@@ -26184,15 +26404,6 @@ function onQuestSource() {
    drill's creatures beside the one character on that step (they are never saved), at the drill's spot */
 function onPracticeSpawners() { return Object.keys(TUT_PRACTICE).sort().map(k => { const c = TUT_PRACTICE[k], at = TUT_SPOT[k](); return MON[c.type] ? { key: `tut:${k}`, type: c.type, x: +at.x.toFixed(3), y: +at.y.toFixed(3), r: 1, max: 0 } : null; }).filter(Boolean); }
 /* MP-05-09g: Wyrmhold's blood channels (src/wyrmhold.js WHS.channels) as [x0, y0, x1, y1], where a wader is slowed (shared/movement.js) */
-/* UOR-1e: boats, ferries and the public moongates online (docs/server/VOYAGES.md). The routes (ANN.routes: id, kind 'ferry' | 'boat',
-   ends a and b with the place's name), and every public moongate (ANN.gates) with the point where a traveller steps out (anniabreen.js
-   annArrival, worked out here on the game's own ground with every door open, as the rest of the export is) */
-function onVoyageSource() {
-  const r = v => Math.round(v * 1000) / 1000, end = q => ({ x: r(q.x), y: r(q.y), n: q.n });
-  const routes = ANN.routes.map(t => ({ id: t.id, kind: t.kind, a: end(t.a), b: end(t.b) }));
-  const gates = ANN.gates.map(g => { const l = annArrival(g); return { id: g.id, n: g.n, x: r(g.x), y: r(g.y), land: [r(l.x), r(l.y)] }; });
-  return { routes, gates };
-}
 /* D-05 (the logout rule, owner 2026-12-06: as in the old days): the inns, where a character who logs out out of combat leaves the
    world at once (server/src/world/logout.ts). Every inn of the towns (a kit building whose role ends in _inn, src/abeerdoom.js,
    src/mynoc.js, src/anniabreen.js), its wing (an L shape's second block) and an inn's floor upstairs (src/storeys.js kind 'inn'),
@@ -26333,7 +26544,8 @@ function onEncounterSpawners() {
    like a summoned kind's), standing at the first post of that kind; the server places each guardian beside its chest */
 function onTreasureSpawners() {
   const out = [], seen = new Set();
-  for (const t of [].concat(...SF.SK.TMAP_GUARDS.filter(Boolean))) { if (seen.has(t) || !MON[t]) continue; seen.add(t); const s = SPAWNS.find(o => o.type === t && !o.quest); if (s) out.push({ key: `tm:${t}`, type: t, x: +s.x.toFixed(3), y: +s.y.toFixed(3), r: 1, max: 0 }); }
+  for (const t of [].concat(...SF.SK.TMAP_GUARDS.filter(Boolean), SF_DEEPSEA.GUARDS)) {   // UOR-6d: the deep sea's serpent too
+    if (seen.has(t) || !MON[t]) continue; seen.add(t); const s = SPAWNS.find(o => o.type === t && !o.quest); if (s) out.push({ key: `tm:${t}`, type: t, x: +s.x.toFixed(3), y: +s.y.toFixed(3), r: 1, max: 0 }); }
   return out;
 }
 /* the creature population for the server (Server Creatures v1), exported by tools/export-world.py: the species' movement and
@@ -26444,10 +26656,11 @@ function owEnter(L, w) {
   WS = SIM.create({ clock: () => GT, onError: e => console.error(e) }); simAdopt(P);
   if (typeof hwServer === 'function') hwServer(w.hearthwake || null);   // Hearthwake: the realm's mode (the server decides; src/hearthwake.js)
   if (w.clock && Number.isFinite(w.clock.hour)) { WS.clock.setDayMinutes(GT, w.clock.dayMinutes || SIM.CLOCK.dayMinutes); WS.clock.setHour(GT, w.clock.hour); }   // the server's time of day (Server Creatures v1)
+  if (w.weather && typeof wxSync === 'function') wxSync(w.weather.now);   // UOR-9a: the realm's weather follows the server's wall clock (src/weather.js)
   ecoSpecies();   // the wildlife species the server may send (deer, hare, bear) have their art data
   ents.unshift(P); P.sw = SF.newSwing(); P.movedAt = -99; P.drawn = false;
   P.hp = you.hp ?? P.hp; P.ghost = !!you.ghost; P.armed = false; owGhSelf(you);
-  ONW = { L, ignores: owIgnoreList(ch.ignores), nid: you.nid, combat: !!(w.authoritative && w.authoritative.combat), items: !!(w.authoritative && w.authoritative.items), economy: !!(w.authoritative && w.authoritative.economy), magic: !!(w.authoritative && w.authoritative.magic), gather: !!(w.authoritative && w.authoritative.gathering), craft: !!(w.authoritative && w.authoritative.crafting), chests: !!(w.authoritative && w.authoritative.chests), pets: !!(w.authoritative && w.authoritative.pets), stealth: !!(w.authoritative && w.authoritative.stealth), lore: !!(w.authoritative && w.authoritative.lore), track: !!(w.authoritative && w.authoritative.track), locks: !!(w.authoritative && w.authoritative.locks), bard: !!(w.authoritative && w.authoritative.bard), theft: !!(w.authoritative && w.authoritative.theft), trading: !!(w.authoritative && w.authoritative.trade), voyages: !!(w.authoritative && w.authoritative.voyages), partyOn: !!(w.authoritative && w.authoritative.party), guildOn: !!(w.authoritative && w.authoritative.guild), boardOn: !!(w.authoritative && w.authoritative.board), guild: null, ginv: null, gdir: null, party: null, pinv: null, pstat: new Map(), trade: null, counter: null, uidOf: new Map(), charId: ch.id, world, ctx: Object.assign(SF_MOVEMENT.ctxFor(SF, P), { ghost: !!you.ghost }), ps: { x: you.x, y: you.y, stam: you.stam, sect: you.sect || 0, t: you.t || 0, lastDrain: you.ld ?? -99, sc: you.sc || 0, sl: you.sl || 0 }, seq: 0, pending: [], batch: [], wasMoving: false,
+  ONW = { L, ignores: owIgnoreList(ch.ignores), nid: you.nid, combat: !!(w.authoritative && w.authoritative.combat), items: !!(w.authoritative && w.authoritative.items), economy: !!(w.authoritative && w.authoritative.economy), magic: !!(w.authoritative && w.authoritative.magic), gather: !!(w.authoritative && w.authoritative.gathering), craft: !!(w.authoritative && w.authoritative.crafting), chests: !!(w.authoritative && w.authoritative.chests), pets: !!(w.authoritative && w.authoritative.pets), stealth: !!(w.authoritative && w.authoritative.stealth), lore: !!(w.authoritative && w.authoritative.lore), track: !!(w.authoritative && w.authoritative.track), locks: !!(w.authoritative && w.authoritative.locks), bard: !!(w.authoritative && w.authoritative.bard), theft: !!(w.authoritative && w.authoritative.theft), trading: !!(w.authoritative && w.authoritative.trade), partyOn: !!(w.authoritative && w.authoritative.party), guildOn: !!(w.authoritative && w.authoritative.guild), boardOn: !!(w.authoritative && w.authoritative.board), guild: null, ginv: null, gdir: null, party: null, pinv: null, pstat: new Map(), trade: null, counter: null, uidOf: new Map(), charId: ch.id, world, ctx: Object.assign(SF_MOVEMENT.ctxFor(SF, P), { ghost: !!you.ghost }), ps: { x: you.x, y: you.y, stam: you.stam, sect: you.sect || 0, t: you.t || 0, lastDrain: you.ld ?? -99, sc: you.sc || 0, sl: you.sl || 0 }, seq: 0, pending: [], batch: [], wasMoving: false,
     remotes: new Map(), hbTick: 0, hbSent: '', corrections: 0, lastErr: 0, acked: you.ack, notice: w.notice, viewRadius: w.world.viewRadius };
   ONW.hbSent = JSON.stringify(P.hotbar.slice(0, ONP.HOTBAR_SLOTS || 12).map(owSlotNorm));   // MP-05-03b: what the server holds now
   hsSetAll(w.houses);   // MP-08h-02: the realm's houses, built from the town kit (src/housing-ui.js)
@@ -26720,7 +26933,6 @@ function owCombat(p) {
   if (p.k === 'refused' && p.what === 'help') { owHelp().err = p.reason || 'Not now.'; log(owHelp().err, '#ffb070'); if (PANEL === 'helppage') renderPanel(true); return; }   // MP-08d
   if (p.k === 'refused') { if (p.what === 'gather' || p.what === 'craft' || p.what === 'chest' || p.what === 'hide' || p.what === 'thief' || (p.what === 'lock' && P.task && P.task.kind === 'owlock') || (p.what === 'item' && P.task && P.task.kind === 'owappraise')) P.task = null; log(p.reason || 'Not now.', '#ffb070'); return; }
   if (p.k === 'gate') { owGateOpen(p); return; }   // MP-05-06b: a Rune Gate opened in the realm
-  if (p.k === 'voyage') { owVoyaged(p); return; }   // UOR-1e: you sailed, crossed on the ferry or stepped out of a moongate
   if (p.k === 'quest') { owQuest(p); return; }
   if (p.k === 'hearthwake') { if (typeof hwServer === 'function') hwServer(p); log(p.on ? 'Hearthwake has begun: warm hearth till dawn!' : 'Hearthwake is over for this year.', '#ffe08a'); if (PANEL) renderPanel(true); return; }   // MP-05-10: the optional quests
   if (p.k === 'gh') { owGreenhand(p, t, me); return; }   // the Greenhand standing (shared/greenhand.js)
@@ -27882,30 +28094,10 @@ function owTiles(world, set) {
 }
 /* ---------- online counters (Server Economy v1): the server keeps the bank and the shops; the panels are the game's own ---------- */
 function owOpenCounter(e) {
-  if (e.counter === 'boat') return owSail(e);   // UOR-1e: a captain or ferry crew carries you; there is no counter
   if (!ONW || !ONW.economy) return log('Banks and shops are not online on this server.', '#ffb070');
   if (P.ghost) return log('The keeper cannot see you.', '#ffb070');
   if (dist(e, P) > OW_COUNTER_REACH) return log(`Walk up to ${e.name.split(',')[0]} to ${e.counter === 'bank' ? 'bank' : e.counter === 'trainer' ? 'learn' : e.counter === 'quest' ? 'ask about work' : 'trade'}.`);
   P.talkTo = e; PTAB = 'buy'; owSend('counter', { op: 'open', at: e.nid });
-}
-/* UOR-1e (docs/server/VOYAGES.md): boats, ferries and the public moongates are the server's. A tap on a captain within reach sails
-   (anniabreen.js annTalk: the dead are turned away with the captain's own line); the moongate picker's Travel (annGateTo) sends
-   voyage { to }. The server moves you; the next state puts you there, and combat { k: 'voyage' } tells you where. */
-function owSail(e) {
-  if (!ONW || !ONW.voyages) return log('Boats are not online on this server.', '#ffb070');
-  if (P.ghost) { say(e, 'I cannot carry the dead. Find a healer first.'); return; }
-  if (dist(e, P) > OW_COUNTER_REACH) return log(`Walk up to ${String(e.name).split(',')[0]} to sail.`);
-  owSend('voyage', { at: e.nid });
-}
-function owMoongate(g) {
-  if (!ONW || !ONW.voyages) return log('The moongates are not online on this server.', '#ffb070');
-  P.mgDeb = { out: false }; owSend('voyage', { to: g.id });   // step out before the gate asks again, as offline
-}
-function owVoyaged(p) {
-  const gate = p.kind === 'gate'; P.task = null; P.batch = null; P.sel = null; if (PANEL === 'mgpick') { MGPICK = null; closePanel(); }
-  if (gate) P.mgDeb = { out: false };
-  log(String(p.msg || ''), gate ? '#9fc4ff' : '#ffe08a');
-  try { snd(gate ? 'magic.blink' : 'world.surf'); } catch (x) { }
 }
 /* what the server shows at the counter: the bank's contents (into P.bank, which the game's bank panel draws), or a shop's prices */
 function owCounter(p) {
@@ -28090,7 +28282,7 @@ function owGather(p) {
   if (p.k === 'start') {
     if (p.node) owNode(p.x, p.y, p.node);
     if (p.op === 'carve' || p.op === 'kindling') { P.task = { kind: 'ow' + p.op, online: true, label: p.op === 'carve' ? 'Carving' : 'Cutting kindling', t0: GT, t1: GT + p.dur, still: true, x0: P.x, y0: P.y }; faceToward(P, p.x + .5, p.y + .5); return; }   // MP-05-04b / MP-05-05b
-    const label = p.op === 'survey' ? (p.skill === 'mining' ? 'Surveying' : 'Reading the grain') : p.skill === 'forage' ? 'Foraging' : SF.SKILL[p.skill].n;
+    const label = p.op === 'survey' ? (p.skill === 'mining' ? 'Surveying' : 'Reading the grain') : p.skill === 'forage' ? 'Foraging' : p.skill === 'fishing' && p.tier === SF_DEEPSEA.TIER ? 'Deep-sea fishing' : SF.SKILL[p.skill].n;
     P.task = { kind: p.op === 'survey' ? 'survey' : 'gather', online: true, node: n, label, t0: GT + (p.wait || 0), t1: GT + (p.wait || 0) + p.dur, still: true, x0: P.x, y0: P.y }; faceToward(P, p.x + .5, p.y + .5);
     if (p.skill === 'fishing' && p.op !== 'survey') try { snd('fish.cast', { key: 'P' }); } catch (e) { }
     return;
@@ -28111,7 +28303,7 @@ function owGather(p) {
     else log({ lumberjacking: 'You chop but get nothing usable.', mining: 'You break loose rock but no ore.' }[p.skill]);
     try { sndAt(p.skill === 'mining' ? 'gather.mine' : 'gather.chop', at); } catch (e) { }
   } else if (p.skill === 'fishing') {
-    if (p.full) log(p.full, '#ffb070'); else if (!p.hit) log('Nothing bites.'); else { log('You land a brine perch.'); try { snd('fish.catch', { key: 'P' }); } catch (e) { } }
+    if (p.full) log(p.full, '#ffb070'); else if (!p.hit) log('Nothing bites.'); else if (p.deep && typeof dsOnlineNews === 'function') dsOnlineNews(p); else { log('You land a brine perch.'); try { snd('fish.catch', { key: 'P' }); } catch (e) { } }
   } else { log(`You gather ${p.qty} ${SF.ITEMS[p.item].n.toLowerCase()}${p.tier ? ' (grade ' + (p.tier + 1) + ')' : ''}.`); try { sndAt('gather.forage', at); } catch (e) { } }
   if (p.broke) log(p.broke === 'rod' ? 'Your fishing rod snaps.' : 'Your ' + SF.ITEMS[p.broke].n.toLowerCase() + ' breaks.', '#ff6a5a');
   if (p.exhausted) log('The ' + nm() + ' is exhausted.');
@@ -28255,6 +28447,174 @@ document.addEventListener('click', e => {
 const ONLINE = { worldSource: onWorldSource, fixtures: { list: owFxList, set: owFixtures, msg: owFixtureMsg, seen: owFixtureSeen }, tap: owTap, useDoor: owUseDoor, interact: owInteract, gather: owGather, craft: owCraft, craftAct: owCraftAct, arm: owToggleArm, itemAct: owItemAct, openRemains: owOpenRemains, openCounter: owOpenCounter, counterAct: owCounterAct, open: onOpen, html: onHtml, click: onClick, submit: onSubmit, bootFromUrl: onBootFromUrl, create: onCreateFromWizard, leaveWizard: onLeaveWizard, paintLobby: onLobbyPaint, drawPortraits: onDrawPortraits,
   realm: id => { ON.realm = id; onLoadRoster(); }, get state() { return ON; }, get world() { return ONW; }, get player() { return ONW ? P : null; } };
 window.__ONLINE = ONLINE;   // test hook (the browser flow suite); not a security boundary — the server checks everything
+/* ---------- weather (UOR-9a, docs/design/WEATHER_AND_DEEP_SEA.md) ----------
+   The sky over you: rain, storms with lightning and thunder, fog, and now and then snow in the cold north. Which weather is where and
+   when is shared/weather.js (SF_WEATHER), from the real clock and the place, so every page online shows the same sky (the server's
+   wall clock comes in the welcome: wxSync). This file only draws and plays it:
+     · a tint over the scene (grey under cloud and rain, darker in a storm, pale in fog, cool in snow), rain streaks or snowflakes in
+       screen space (a fixed pool, fewer on small screens and in Light mode), a white flash when lightning strikes;
+     · rain, wind and thunder made in code on the sound pack's ambience bus (no new audio files), quieter under a roof;
+     · a line in the log when the weather turns where you stand.
+   No weather in dungeon levels or upstairs (sealed pockets); under a roof there is no rain on screen.
+   Options → Weather: Full / Light (fewer drops, no flashes: easier on phones and eyes) / Off (clear sky, silent).
+   ?weather=rain|storm|fog|snow|cloud|clear forces it on this page (screenshots, tests). Hooks for the ambience system (PR #409):
+   WX.here is the weather at you this frame ({ kind, i } or null). */
+const WX = { off: 0, force: null, here: null, last: null, drops: [], flashUntil: 0, strikeAt: -1, said: '', saidAt: -99, snd: null, frame: 0 };
+try { const q = new URLSearchParams(location.search).get('weather'); if (q && SF_WEATHER.KINDS.includes(q)) WX.force = q;
+  /* automated browsers (test suites) get a clear sky unless they ask for weather: the real-clock sky must not tint pixel checks */
+  else if (navigator.webdriver) WX.force = 'clear'; } catch (e) { }
+function wxMode() { return SETTINGS.weather === 'off' || SETTINGS.weather === 'light' ? SETTINGS.weather : 'full'; }
+const wxNowMs = () => Date.now() + WX.off;
+/* online: the server's wall clock at welcome (src/online.js), so a page whose clock is wrong still shows the realm's weather */
+function wxSync(serverMs) { if (Number.isFinite(serverMs)) WX.off = Math.max(-864e5, Math.min(864e5, serverMs - Date.now())); }
+/* the weather at a tile (null in a sealed pocket) */
+function wxAt(x, y) {
+  if (levelAt(Math.floor(x), Math.floor(y))) return null;
+  if (typeof STOREY_SEA !== 'undefined' && x >= STOREY_SEA.x0 && x <= STOREY_SEA.x1 && y >= STOREY_SEA.y0 && y <= STOREY_SEA.y1) return null;
+  if (WX.force) return { kind: WX.force, i: WX.force === 'clear' ? 0 : 1, wind: .35, climate: SF_WEATHER.climateAt(x, y), cell: SF_WEATHER.cellOf(x, y), forced: true };
+  return SF_WEATHER.at(wxNowMs(), x, y);
+}
+function wxHere() { if (!P) return null; const v = typeof storeyView === 'function' ? storeyView() : null; return v ? null : wxAt(P.x, P.y); }
+/* the drop pool: screen-space particles, reused */
+function wxDrops(n, LW, LH) { const d = WX.drops; while (d.length < n) d.push({ x: Math.random() * LW, y: Math.random() * LH, v: .7 + Math.random() * .6, p: Math.random() * 6.28 }); return d; }
+const WX_TINT = { cloud: [52, 60, 76, .18], rain: [36, 46, 64, .3], storm: [18, 24, 40, .46], fog: [196, 202, 208, .38], snow: [214, 224, 242, .22] };
+/* drawn by render() after the light, in the scene canvas's own pixels */
+function wxDraw(g, LW, LH) {
+  WX.frame++;
+  const mode = wxMode(), w = mode === 'off' ? null : wxHere(); WX.here = w && w.i > .02 ? { kind: w.kind, i: w.i } : null;
+  wxNews(w); wxSound(w, mode);
+  if (!w || w.i <= .02 || w.kind === 'clear') return;
+  const i = w.i, roof = !!insideBuild(P.x, P.y), t = WX_TINT[w.kind];
+  g.save(); g.setTransform(1, 0, 0, 1, 0, 0);
+  if (t) { g.fillStyle = `rgba(${t[0]},${t[1]},${t[2]},${(t[3] * i).toFixed(3)})`; g.fillRect(0, 0, LW, LH); }
+  if (w.kind === 'fog') {   // drifting banks: three soft bands, cheap
+    const s = GT * 6; g.globalAlpha = .18 * i; g.fillStyle = '#d4d8dc';
+    for (let k = 0; k < 3; k++) { const y = ((k * LH / 3 + s * (k + 1) * .4) % (LH + 80)) - 40; g.fillRect(0, y, LW, 26 + k * 10); }
+    g.globalAlpha = 1;
+  }
+  const area = Math.min(2.2, LW * LH / (640 * 360)), light = mode === 'light';
+  if (!roof && (w.kind === 'rain' || w.kind === 'storm')) {
+    const n = Math.round((w.kind === 'storm' ? 230 : 150) * i * area * (light ? .45 : 1)), d = wxDrops(n, LW, LH), sl = w.wind * 5, len = w.kind === 'storm' ? 12 : 9;
+    g.strokeStyle = w.kind === 'storm' ? 'rgba(205,218,236,.72)' : 'rgba(186,204,228,.66)'; g.lineWidth = 1; g.beginPath();
+    for (let k = 0; k < n; k++) { const p = d[k]; p.y += 9 * p.v; p.x += sl * .6 * p.v; if (p.y > LH) { p.y -= LH + len; p.x = Math.random() * LW; } if (p.x < -10) p.x += LW + 20; else if (p.x > LW + 10) p.x -= LW + 20;
+      g.moveTo(p.x, p.y); g.lineTo(p.x - sl, p.y - len * p.v); }
+    g.stroke();
+  } else if (!roof && w.kind === 'snow') {
+    const n = Math.round(150 * i * area * (light ? .5 : 1)), d = wxDrops(n, LW, LH); g.fillStyle = 'rgba(248,250,255,.95)';
+    for (let k = 0; k < n; k++) { const p = d[k]; p.y += 1.1 * p.v; p.x += w.wind * .8 + Math.sin(GT * 1.3 + p.p) * .4; if (p.y > LH) { p.y -= LH + 4; p.x = Math.random() * LW; } if (p.x < -4) p.x += LW + 8; else if (p.x > LW + 4) p.x -= LW + 8;
+      const r = p.v > 1.1 ? 3 : 2; g.fillRect(p.x, p.y, r, r); }
+  }
+  if (w.kind === 'storm' && !light && !w.forced) {   // the flash: everyone in this cell sees it at the same moment
+    const age = SF_WEATHER.lightning(wxNowMs(), P.x, P.y); if (age >= 0 && age < 260) { g.fillStyle = `rgba(235,240,255,${((1 - age / 260) * (roof ? .18 : .5)).toFixed(3)})`; g.fillRect(0, 0, LW, LH); }
+  }
+  g.restore();
+}
+/* a line in the log when the weather turns where you stand (not more than once a minute) */
+function wxNews(w) {
+  const k = w && w.i > .35 ? w.kind : 'clear'; if (k === WX.said) return; const was = WX.said; WX.said = k;
+  if (!was || GT - WX.saidAt < 60) return; WX.saidAt = GT;
+  const line = { rain: 'Rain begins to fall.', storm: 'A storm breaks overhead. Thunder rolls across the sky.', fog: 'A fog rolls in.', snow: 'Snow begins to fall.', cloud: 'Clouds gather overhead.', clear: was === 'fog' ? 'The fog lifts.' : was === 'cloud' ? 'The clouds part.' : 'The weather clears.' }[k];
+  if (line) log(line, '#a8c4e0');
+}
+/* sound made in code on the ambience bus: a rain bed (filtered noise), wind (lower noise) in storms and snow, thunder after a flash */
+function wxNoise(ctx) { const n = ctx.sampleRate * 2, b = ctx.createBuffer(1, n, ctx.sampleRate), d = b.getChannelData(0); let l = 0; for (let k = 0; k < n; k++) { const r = Math.random() * 2 - 1; l = (l + .02 * r) / 1.02; d[k] = r * .6 + l * 3; } return b; }
+function wxSound(w, mode) {
+  if (typeof SFXA === 'undefined' || !SFXA.audioGraph) return; const gr = SFXA.audioGraph(); if (!gr || gr.ctx.state !== 'running') return;
+  const ctx = gr.ctx; let S = WX.snd;
+  if (!S) { const buf = wxNoise(ctx), bed = (type, f, q) => { const src = ctx.createBufferSource(), fl = ctx.createBiquadFilter(), gn = ctx.createGain(); src.buffer = buf; src.loop = true; fl.type = type; fl.frequency.value = f; fl.Q.value = q; gn.gain.value = 0; src.connect(fl); fl.connect(gn); gn.connect(gr.bus); src.start(ctx.currentTime + Math.random()); return gn; };
+    S = WX.snd = { buf, rain: bed('bandpass', 2600, .5), wind: bed('lowpass', 420, .7) }; }
+  const on = w && mode !== 'off' && w.i > .02, roof = on && !!insideBuild(P.x, P.y), damp = roof ? .35 : 1, t = ctx.currentTime;
+  const rain = on && (w.kind === 'rain' || w.kind === 'storm') ? (w.kind === 'storm' ? .34 : .22) * w.i * damp : 0;
+  const wind = on && (w.kind === 'storm' || w.kind === 'snow') ? (w.kind === 'storm' ? .22 : .12) * w.i * damp : 0;
+  if ((WX.frame & 7) === 0) { S.rain.gain.setTargetAtTime(rain, t, .8); S.wind.gain.setTargetAtTime(wind, t, 1.2); }
+  if (!on || w.kind !== 'storm' || w.forced) return;
+  const age = SF_WEATHER.lightning(wxNowMs(), P.x, P.y); if (age < 0 || age > 400) return;
+  const at = wxNowMs() - age; if (at === WX.strikeAt) return; WX.strikeAt = at;
+  const delay = .5 + SF_WEATHER.hash3(Math.floor(at / 1000), 7, 3) * 2.2, src = ctx.createBufferSource(), fl = ctx.createBiquadFilter(), gn = ctx.createGain();
+  src.buffer = S.buf; fl.type = 'lowpass'; fl.frequency.value = 260; gn.gain.value = 0; src.connect(fl); fl.connect(gn); gn.connect(gr.bus);
+  const t0 = t + delay, peak = .9 * w.i * damp; gn.gain.setValueAtTime(0, t0); gn.gain.linearRampToValueAtTime(peak, t0 + .08); gn.gain.setTargetAtTime(peak * .5, t0 + .3, .4); gn.gain.setTargetAtTime(0, t0 + 1.2, .7);
+  src.start(t0); src.stop(t0 + 4.5);
+}
+/* Options → Weather */
+function wxOptionRow(row, seg) { return row('Weather', seg('optwx', wxMode(), [['full', 'Full'], ['light', 'Light'], ['off', 'Off']]), 'Rain, storms, fog and northern snow, seen and heard. Light: fewer drops and no lightning flashes (easier on phones and eyes). Off: always clear and quiet. The weather is the same for everyone online.'); }
+ACT.optwx = d => { SETTINGS.weather = d.v === 'off' || d.v === 'light' ? d.v : 'full'; saveSettings(); WX.drops.length = 0; renderPanel(); };
+if (typeof OW_OPTIONS !== 'undefined') OW_OPTIONS.add('optwx');   // online too: it stays on this device
+window.__WX = { WX, wxAt, wxHere, wxSync, wxMode, now: wxNowMs };
+/* ---------- deep-sea fishing (UOR-6d, docs/design/WEATHER_AND_DEEP_SEA.md) ----------
+   The offline game's side of shared/deepsea.js (SF_DEEPSEA); online the server decides every cast (server/src/world/gather.ts,
+   world.ts deepCatch) and this file only tells the player (dsOnlineNews).
+     · A cast into deep water (no land within 4 tiles) is Deep-sea fishing: the third grade's difficulty, its own catch (game.js
+       finishGather → dsCatch): deep-sea fish, the crownscale, bottled letters, and from Fishing 50 the serpent that takes the line.
+     · A bottled letter (sosnote) names a wreck; Read pins it on your map. Fish deep water within 6 tiles of it and the wreck's chest
+       may come up: a locked treasure chest of the letter's level on the ground beside you (the treasure map system's chest: its
+       trap, its loot, kept through a reload by treasureSave), and from level 3 a serpent rises with it. The letter is spent.
+     · A storm where you fish (src/weather.js) makes the serpent twice as likely and washes up more letters. */
+const dsDeep = (x, y) => !levelAt(Math.floor(x), Math.floor(y)) && SF_DEEPSEA.deep(tAt, T.WA, x, y);
+const dsInPocket = (x, y) => SF_DEEPSEA.nearPocket(LEVELS.map(L => [L.x0, L.y0, LV]), x, y);
+/* where a new letter's wreck lies (deep water within reach of ground an angler may stand on, outside town ground and the pockets' sea) */
+const dsSpot = seed => SF_DEEPSEA.wreckSpot(seed, { W, H, tileAt: tAt, water: T.WA, stand: (x, y) => navStatic(x, y) && !protAt(x + .5, y + .5), bad: dsInPocket });
+/* a land tile beside the angler where a chest or a serpent can come ashore (not a stair, a chest or water), nearest first */
+function dsShore(r0, r1) {
+  const px = Math.floor(P.x), py = Math.floor(P.y);
+  for (let r = r0; r <= r1; r++) for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) {
+    if (Math.max(Math.abs(dx), Math.abs(dy)) !== r) continue; const x = px + dx, y = py + dy, t = tAt(x, y);
+    if (t === T.WA || t === T.SD || t === T.SU || t === T.CH || CHESTS.has(y * W + x) || !navStatic(x, y)) continue; return { x, y };
+  }
+  return null;
+}
+/* game.js finishGather: a good cast into deep water */
+function dsCatch(n) {
+  const s = sv('fishing'), w = typeof wxAt === 'function' ? wxAt(P.x, P.y) : null, town = protAt(P.x, P.y), letter = SF_DEEPSEA.letterIn(P.pack.items, n.x, n.y);
+  const c = SF_DEEPSEA.roll(R, { skill: s, storm: SF_WEATHER.stormy(w), town, near: !!letter });
+  if (c.k === 'wreck') { if (dsWreck(letter)) return; c.k = 'fish'; c.id = SF_DEEPSEA.fishOf(s, R); }
+  if (c.k === 'serpent') { dsSerpent(); return; }
+  if (c.k === 'bottle') { const f = SF_DEEPSEA.newLetter(c.level, R, dsSpot); if (f) { give('sosnote', 1, f); log(SF_DEEPSEA.LINES.bottle + ' Read it in your backpack.', '#ffe08a'); snd('fish.catch', { key: 'P' }); return; } c.k = 'fish'; c.id = SF_DEEPSEA.fishOf(s, R); }
+  give(c.id, 1); simEmit('ResourceGathered', { actor: aidOf(P), skill: 'fishing', item: c.id, qty: 1, x: n.x, y: n.y });
+  log(c.k === 'rare' ? SF_DEEPSEA.LINES.rare : SF_DEEPSEA.LINES.fish(SF.ITEMS[c.id].n.toLowerCase()) + ' (deep water)', c.k === 'rare' ? '#ffe08a' : undefined);
+  questEvent({ type: 'harvest', skill: 'fishing', mat: null, qty: 1 }); snd('fish.catch', { key: 'P' });
+}
+/* the serpent takes the line: it comes ashore beside the angler and goes for them (never on town ground) */
+function dsSerpent() {
+  if (protAt(P.x, P.y)) return log(SF_DEEPSEA.LINES.serpentTown, '#a8c4e0');
+  const at = dsShore(1, 4); if (!at) return log(SF_DEEPSEA.LINES.serpentTown, '#a8c4e0');
+  const m = spawnMon(SF_DEEPSEA.SERPENT.type, at.x + .5 - P.x, at.y + .5 - P.y); if (!m) return;
+  m.target = P; m.state = 'chase'; m.seaborn = true; log(SF_DEEPSEA.LINES.serpent, '#ff8a6a'); sndAt('gather.mine', { x: at.x + .5, y: at.y + .5 });
+}
+/* the wreck's chest comes ashore: a dug-treasure chest of the letter's level beside the angler; the letter is spent */
+function dsWreck(letter) {
+  const at = dsShore(0, 2); if (!at) { log(SF_DEEPSEA.LINES.wreckLost, '#ffb070'); return true; }
+  const lvl = SF_DEEPSEA.levelOf(letter), i = P.pack.items.indexOf(letter); if (i < 0) return false;
+  if (letter.qty > 1) letter.qty--; else P.pack.items.splice(i, 1); P.pack.ver++;
+  if (P.cx.pins) P.cx.pins = P.cx.pins.filter(p => p.k !== 'sos:' + letter.seed);
+  const under = tAt(at.x, at.y); tSet(at.x, at.y, T.CH);
+  CHESTS.set(at.y * W + at.x, { x: at.x, y: at.y, tier: lvl >= 3 ? 2 : 1, open: false, refill: 0, treasure: lvl, under, trap: TMAP_TRAP[lvl], trapSeen: false });
+  log(SF_DEEPSEA.LINES.wreck, '#ffe08a'); snd('fish.catch', { key: 'P' });
+  if (lvl >= 3 && !protAt(P.x, P.y)) dsSerpent();
+  return true;
+}
+/* Read: what the letter says, and its wreck pinned on the map (the same online: the spot is on the item) */
+function dsRead(it) {
+  if (!it || it.id !== 'sosnote') return;
+  if (!Number.isInteger(it.tx)) return log('The ink has run. Nothing can be read.', '#a8a8a8');
+  log('The letter reads: “' + SF_DEEPSEA.letterText(it) + '”', '#e8d8b0');
+  P.cx.pins = P.cx.pins || []; const k = 'sos:' + it.seed;
+  if (!P.cx.pins.some(p => p.k === k)) P.cx.pins.push({ k, n: `Wreck (level ${SF_DEEPSEA.levelOf(it)})`, x: it.tx, y: it.ty });
+  log(`The wreck is pinned on your map. Fish the deep water within ${SF_DEEPSEA.WRECK_R} paces of it.`, '#ffe08a');
+}
+ACT.dsread = d => { const it = P.pack.items.find(i => i.uid === +d.u); dsRead(it); };
+/* online: the server's word on a deep cast (gather { k: 'stroke', deep: { k, id?, level? } }) */
+function dsOnlineNews(p) {
+  const d = p.deep, L = SF_DEEPSEA.LINES;
+  if (d.k === 'bottle') log(L.bottle + ' Read it in your backpack.', '#ffe08a');
+  else if (d.k === 'rare') log(L.rare, '#ffe08a');
+  else if (d.k === 'serpent') log(L.serpent, '#ff8a6a');
+  else if (d.k === 'calm') log(L.serpentTown, '#a8c4e0');
+  else if (d.k === 'wreck') { log(L.wreck, '#ffe08a'); if (d.seed !== undefined && P.cx.pins) P.cx.pins = P.cx.pins.filter(q => q.k !== 'sos:' + d.seed); }
+  else if (d.k === 'lost') log(L.wreckLost, '#ffb070');
+  else log(L.fish(SF.ITEMS[d.id] ? SF.ITEMS[d.id].n.toLowerCase() : 'fish') + ' (deep water)');
+  if (d.k !== 'serpent' && d.k !== 'calm' && d.k !== 'lost') try { snd('fish.catch', { key: 'P' }); } catch (e) { }
+}
+window.__DS = { dsDeep, dsSpot, dsCatch, dsShore, dsRead, dsWreck, dsSerpent };
 /* ---------- MP-08h-02: player houses on the client (docs/design/HOUSING.md sections 4.2 and 10, docs/server/HOUSING.md) ----------
    Online only. The server's houses (welcome / resync `houses`, then combat { k: 'house', op: 'add' | 'remove' }) are built with the
    town kit the towns use (game.js kitBuilding / kitBuildingZ / kitBuildingL), so a house looks like the buildings of Mynoc; every

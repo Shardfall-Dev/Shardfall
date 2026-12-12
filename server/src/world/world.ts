@@ -45,7 +45,9 @@ import { Market } from './market';   // MP-04-01
 import { buy, buyDeed, isDeedBuy, sell, sellPrice, deposit, depositGold, depositWorn, withdraw, writeNote, cashNote, stockOf, offersFor, lessonsFor, train, type EconomyData, type Post, type Keeper, type Result } from './economy';
 import { GROUND, goldOf, goldIn, itemMoves, type Ledger, type ItemMove, type Category } from './ledger';
 import { COAT, refuseCoat, coat, bladeVenom, type CoatTask } from './venom';
-import { GATHER, Nodes, spotAt, reachOf, refuseStart, refuseSurvey, resolve, survey, type ResourceData, type Spot, type Outcome } from './gather';
+import { GATHER, Nodes, spotAt, reachOf, refuseStart, refuseSurvey, resolve, survey, type ResourceData, type Spot, type Outcome, type SeaCtx, type DeepNews } from './gather';
+import DS = require('../../../shared/deepsea');   // UOR-6d deep-sea fishing
+import WXR = require('../../../shared/weather');   // UOR-9a: a storm over the angler (the realm's weather from the wall clock)
 import { CRAFT, planFor, stationFor, refuseCraft, attempt, refuseRepair, repairOne, type CraftCmd, type Attempt, type Repaired, type Plan } from './craft';
 import { WARD_EFFECTS, castWard, reboundHit, reflectFor, wardsExpire, clearWards, wardStatus, type Wards } from './wards';
 import { conjureRation, castNightSight, sightExpires, clearSight, sightStatus, restoreRefusal, type Sight } from './provisions';
@@ -386,7 +388,7 @@ export class World {
   private sink: Sink = () => {};
   readonly viewRadius: number;
   stats = { houses: 0, housesPlaced: 0, housesRefused: 0, houseDoors: 0, houseEjects: 0, houseEdits: 0, errors: 0, lastTickAt: 0, ticks: 0, overruns: 0, lastStepMs: 0, maxStepMs: 0, totalStepMs: 0, inputsApplied: 0, inputsDropped: 0, stairs: 0, doors: 0, doorsRefused: 0, travels: 0, gatesOpened: 0, gateSteps: 0, voyages: 0, fieldsRaised: 0, fieldsDispelled: 0, inputsLate: 0, actors: 0, creatures: 0, creaturesActive: 0, creatureMs: 0, townsfolk: 0, guards: 0, guardKills: 0, entersDeferred: 0,
-    groundUnsaved: 0, groundDecayed: 0, groundDecayedItems: 0, groundDecayedGold: 0, commandsUndone: 0, undoFailed: 0, strokes: 0, nodesRefilled: 0, crafts: 0, repairs: 0, picks: 0, searches: 0, creaturesFound: 0, creaturesUnveiled: 0, veils: 0, unveiled: 0, hideTries: 0, loreUses: 0, begged: 0, meditations: 0, hidden: 0, revealed: 0, peopleFound: 0, trapsFound: 0, trapsDisarmed: 0, chestsOpened: 0, mapsDropped: 0, mapsDecoded: 0, treasuresDug: 0, trapsSprung: 0, mimicsWoken: 0, levers: 0, fixturesUsed: 0, fixturesBack: 0, fixturesWoke: 0, summoned: 0, floods: 0, floodBurns: 0, tamed: 0, petsDied: 0, petPvp: 0, petsFed: 0, petsWild: 0, vetTreated: 0, lores: 0, herded: 0, conjured: 0, banished: 0, conjuredFaded: 0, drillsRisen: 0, drillsGone: 0, carved: 0, kindling: 0, firesLit: 0, campsMade: 0, campsCleared: 0, creatureBites: 0, creatureKills: 0, tradesOpened: 0, tradesDone: 0, songs: 0, calmed: 0, enticed: 0, provoked: 0, snoops: 0, snoopsFailed: 0, steals: 0, stolen: 0, stolenFromPeople: 0, thievesCaught: 0, tracks: 0, locksTurned: 0, boxesDisarmed: 0, partiesFormed: 0, partyJoins: 0, guildsFounded: 0, guildJoins: 0, guildsEnded: 0, guildWars: 0, guildWarsEnded: 0 };
+    groundUnsaved: 0, groundDecayed: 0, groundDecayedItems: 0, groundDecayedGold: 0, commandsUndone: 0, undoFailed: 0, strokes: 0, nodesRefilled: 0, crafts: 0, repairs: 0, picks: 0, searches: 0, creaturesFound: 0, creaturesUnveiled: 0, veils: 0, unveiled: 0, hideTries: 0, loreUses: 0, begged: 0, meditations: 0, hidden: 0, revealed: 0, peopleFound: 0, trapsFound: 0, trapsDisarmed: 0, chestsOpened: 0, mapsDropped: 0, mapsDecoded: 0, treasuresDug: 0, wrecks: 0, serpents: 0, trapsSprung: 0, mimicsWoken: 0, levers: 0, fixturesUsed: 0, fixturesBack: 0, fixturesWoke: 0, summoned: 0, floods: 0, floodBurns: 0, tamed: 0, petsDied: 0, petPvp: 0, petsFed: 0, petsWild: 0, vetTreated: 0, lores: 0, herded: 0, conjured: 0, banished: 0, conjuredFaded: 0, drillsRisen: 0, drillsGone: 0, carved: 0, kindling: 0, firesLit: 0, campsMade: 0, campsCleared: 0, creatureBites: 0, creatureKills: 0, tradesOpened: 0, tradesDone: 0, songs: 0, calmed: 0, enticed: 0, provoked: 0, snoops: 0, snoopsFailed: 0, steals: 0, stolen: 0, stolenFromPeople: 0, thievesCaught: 0, tracks: 0, locksTurned: 0, boxesDisarmed: 0, partiesFormed: 0, partyJoins: 0, guildsFounded: 0, guildJoins: 0, guildsEnded: 0, guildWars: 0, guildWarsEnded: 0 };
 
   constructor(public terrain: Terrain | null, opts: { viewRadius?: number; creatures?: CreatureOpts | null; combat?: CombatOpts | null; economy?: EconomyData | null; resources?: ResourceData | null; townsfolk?: TownsfolkData | null } = {}) {
     this.viewRadius = opts.viewRadius || P.VIEW_RADIUS; this.creatureOpts = opts.creatures || null;
@@ -3690,7 +3692,8 @@ export class World {
     const r: Outcome = o; this.stats.strokes++;
     if (!r.ok) return this.endTask(a, r.why || null);
     this.sink(a, 'gather', { k: 'stroke', skill: r.skill, x: r.x, y: r.y, tier: s.tier, hit: r.hit ?? true, item: r.item ?? null, qty: r.qty ?? 0, mat: r.mat ?? null, rare: !!r.rare, q: r.q ?? 0,
-      shards: r.shards ?? 0, shardsLost: !!r.shardsLost, broke: r.broke ? r.broke.def : null, full: r.full ? r.why : null, node: r.node ?? null, exhausted: !!r.exhausted });
+      shards: r.shards ?? 0, shardsLost: !!r.shardsLost, broke: r.broke ? r.broke.def : null, full: r.full ? r.why : null, node: r.node ?? null, exhausted: !!r.exhausted, deep: r.deep ?? null });
+    if (r.deep) this.deepAfter(a, r.deep);   // UOR-6d: the wreck's chest and the serpent are the world's
     /* the next stroke by itself (game.js finishStroke / finishGather: again) while the character stays, the node lasts and the rest allows */
     if (r.exhausted) return this.endTask(a, null);
     if (a.ghost || Math.hypot(s.x + .5 - a.s.x, s.y + .5 - a.s.y) > reachOf(s) + GATHER.slack) return this.endTask(a, null);
@@ -3701,17 +3704,56 @@ export class World {
   /* one stroke as a command: the character's items and skills change together, journaled and saved, or not at all */
   private stroke(a: Actor, s: Spot): Outcome {
     const nodes = this.nodesOf(a.realmId)!, st = s.skill === 'fishing' ? null : nodes.stock(s, this.now, this.rng);
-    const o = resolve(this.SF, a.ch, s, st, st ? nodes.refillOf(s) : 0, this.res!, this.rng, this.now, this.pickLent(a, s));
+    const sea = s.skill === 'fishing' && s.tier === DS.TIER ? this.seaOf(a) : null;   // UOR-6d
+    const o = resolve(this.SF, a.ch, s, st, st ? nodes.refillOf(s) : 0, this.res!, this.rng, this.now, this.pickLent(a, s), sea);
     if (!o.ok) return o;
     if (o.learned.length) this.learned(a, o.learned);
-    if (o.added.length || o.broke) {
-      if (this.ledger) this.ledger.character(a.characterId, { realm: a.realmId, op: 'gather.' + s.skill, items: o.added.map(i => ({ def: i.def, qty: i.qty, to: a.characterId })).concat(o.broke ? [{ def: o.broke.def, qty: 1, sid: o.broke.sid, from: a.characterId } as any] : []),
-        detail: Object.assign({ x: s.x, y: s.y }, o.broke ? { broke: o.broke.def } : {}) });
-      if (o.item && o.qty) this.questHappened(a, { type: 'harvest', skill: s.skill, mat: o.mat ?? null, qty: o.qty, x: s.x, y: s.y }, true);   // MP-05-10 (game.js finishStroke questEvent): saved with the same write
+    if (o.added.length || o.broke || o.removed) {
+      if (this.ledger) this.ledger.character(a.characterId, { realm: a.realmId, op: 'gather.' + s.skill, items: o.added.map(i => ({ def: i.def, qty: i.qty, to: a.characterId })).concat(o.broke ? [{ def: o.broke.def, qty: 1, sid: o.broke.sid, from: a.characterId } as any] : [], (o.removed || []).map(i => ({ def: i.def, qty: i.qty, sid: i.sid, from: a.characterId } as any))),
+        detail: Object.assign({ x: s.x, y: s.y }, o.broke ? { broke: o.broke.def } : {}, o.deep ? { deep: o.deep.k } : {}) });
+      if (o.item && o.qty && !(o.deep && o.deep.k === 'bottle')) this.questHappened(a, { type: 'harvest', skill: s.skill, mat: o.mat ?? null, qty: o.qty, x: s.x, y: s.y }, true);   // MP-05-10 (game.js finishStroke questEvent): saved with the same write
       this.inventoryChanged(a, true, !!o.lookChanged);
     } else if (o.worn) { a.invDirty = true; this.sink(a, 'inv', inventoryOf(a.ch)); }   // a tool's use: saved with the next save, like wear
     if (o.exhausted) this.event(a.realmId, s.x + .5, s.y + .5, { k: 'node', x: s.x, y: s.y, empty: true });
     return o;
+  }
+  /* ---------- deep-sea fishing (UOR-6d, shared/deepsea.js, src/deepsea.js) ----------
+     A cast into deep water is resolved by gather.ts deepCatch with what the world knows here: a storm over the angler (shared/
+     weather.js from the wall clock, the same sky the pages draw), whether the angler stands on town ground, the ground beside them
+     where a chest or a serpent can come ashore, and how to place a new bottled letter's wreck (deep water within reach of standable
+     ground, outside town ground and the pockets, from the letter's own seed). After the command: a wreck's chest stands ashore as a
+     dug treasure chest of the letter's level (the treasure system keeps it through a restart; level 3 and up bring a serpent), and
+     a serpent that took the line comes ashore after the angler (spawner tm:giant_serpent). */
+  wallNow: () => number = () => Date.now();
+  private seaOf(a: Actor): SeaCtx {
+    const w = this.terrain!.world, pop = this.populations.get(a.realmId), prot = (x: number, y: number) => !!pop && pop.prot(x, y);
+    const chests = this.chestsOf(a.realmId), pockets = this.res!.pockets || [], water = this.res!.water;
+    const shore = (() => { const px = Math.floor(a.s.x), py = Math.floor(a.s.y);
+      for (let r = 0; r <= 2; r++) for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) {
+        if (Math.max(Math.abs(dx), Math.abs(dy)) !== r) continue; const x = px + dx, y = py + dy;
+        if (COL.tileAt(w, x, y) === water || chests.has(chestKey(x, y)) || COL.stairAt(w, x + .5, y + .5) || !COL.canStand(w, x + .5, y + .5)) continue; return { x, y }; }
+      return null; })();
+    const stand = (x: number, y: number) => COL.tileAt(w, x, y) !== water && COL.canStand(w, x + .5, y + .5) && !prot(x + .5, y + .5);
+    const spot = (seed: number) => DS.wreckSpot(seed, { W: w.W, H: w.H, tileAt: (x, y) => COL.tileAt(w, x, y), water, stand, bad: (x, y) => DS.nearPocket(pockets, x, y) });
+    return { storm: WXR.stormy(WXR.at(this.wallNow(), a.s.x, a.s.y)), town: prot(a.s.x, a.s.y), shore, letter: lvl => DS.newLetter(lvl, this.rng, spot) };
+  }
+  private deepAfter(a: Actor, d: DeepNews) {
+    if (d.k === 'serpent') { this.seaSerpent(a); this.stats.serpents++; return; }
+    if (d.k !== 'wreck') return;
+    const key = chestKey(d.x, d.y), chests = this.chestsOf(a.realmId); if (chests.has(key)) return;
+    const c: ChestState = { i: -1, x: d.x, y: d.y, tier: chestTier(d.level), trap: TMAP_TRAP[d.level], trapMin: 0, mimic: false, open: 0, gone: false, back: 0, mon: 0, treasure: d.level };
+    chests.set(key, c); this.setTiles(a.realmId, [[d.x, d.y, this.res!.devices.CH]]); this.stats.wrecks++;
+    const woke: [number, string][] = []; const pop = this.populations.get(a.realmId);
+    if (d.level >= 3 && !(pop && pop.prot(a.s.x, a.s.y))) { const m = this.seaSerpent(a); if (m) woke.push([m.nid, DS.SERPENT.type]); }
+    this.event(a.realmId, d.x + .5, d.y + .5, { k: 'treasure', x: d.x, y: d.y, lvl: d.level, by: a.nid, woke });
+  }
+  private seaSerpent(a: Actor): Creature | null {
+    const p = this.populations.get(a.realmId); if (!p) return null;
+    let mon: Creature | null = null;
+    for (let r = 1; r <= 4 && !mon; r++) for (let k = 0; k < 8 && !mon; k++) { const ang = k * Math.PI / 4, x = a.s.x + Math.cos(ang) * r, y = a.s.y + Math.sin(ang) * r;
+      if (COL.tileAt(this.terrain!.world, Math.floor(x), Math.floor(y)) === this.res!.water) continue; mon = p.spawnAt(tmapSpawner(DS.SERPENT.type), x, y); }
+    if (mon) { mon.state = 'stalk'; mon.target = a.nid; mon.why = 'rose from the deep'; }
+    return mon;
   }
   /* MP-05-10b (game.js gatherTool / tongsLoan): Dena's pick at a marked Quay face, Mara's tongs at her anvil, while their quests are active */
   private pickLent(a: Actor, s: Spot) { return s.skill === 'mining' && pickLoan(this.quests, a.ch, s.x, s.y); }

@@ -1109,15 +1109,16 @@ function startGather(n) {
   if (!tl.ok) return log('You need a ' + SF.ITEMS[tl.id].n.toLowerCase() + '.', '#ffb070');
   if (n.skill !== 'fishing') { const tier = nodeTier(n.x, n.y), nm = nodeLabel(n); if (n.skill !== 'forage' && sv(n.skill) < SF.NODE_TIER_MIN[tier]) return log(`This ${nm} is grade ${tier + 1}; it needs ${SF.SKILL[n.skill].n} ${SF.NODE_TIER_MIN[tier]}.`, '#ffb070'); if (nodeStock(n.x, n.y).n <= 0) return log('This ' + nm + ' is exhausted for now.'); }
   if (overweight()) return log('You are carrying too much.', '#ffb070');
-  P.task = { kind: 'gather', node: n, label: n.skill === 'forage' ? 'Foraging' : SF.SKILL[n.skill].n, t0: GT, t1: GT + SF.GATHER_TIME[n.skill], still: true, x0: P.x, y0: P.y }; faceToward(P, n.x + .5, n.y + .5);
+  P.task = { kind: 'gather', node: n, label: n.skill === 'forage' ? 'Foraging' : n.skill === 'fishing' && typeof dsDeep === 'function' && dsDeep(n.x, n.y) ? 'Deep-sea fishing' : SF.SKILL[n.skill].n, t0: GT, t1: GT + SF.GATHER_TIME[n.skill], still: true, x0: P.x, y0: P.y }; faceToward(P, n.x + .5, n.y + .5);
   if (n.skill === 'fishing') snd('fish.cast', { key: 'P' });   // the committed cast
 }
 function fishCheck(diff) { const ch = SF.opposed(sv('fishing'), diff), ok = R() < ch; skillUse('fishing', ch, ok, null, SF.SK.HARVEST.common); return ok; }
 function finishGather(n) {
   if (n.skill === 'mining' || n.skill === 'lumberjacking') return finishStroke(n);
-  const sk = n.skill, tier = sk === 'fishing' ? (Math.hypot(n.x - 92, n.y - 300) < 120 ? 0 : 1) : nodeTier(n.x, n.y), diff = SF.NODE_TIER_DIFF[tier];
+  const sk = n.skill, sea = sk === 'fishing' && typeof dsDeep === 'function' && dsDeep(n.x, n.y), tier = sea ? SF_DEEPSEA.TIER : sk === 'fishing' ? (Math.hypot(n.x - 92, n.y - 300) < 120 ? 0 : 1) : nodeTier(n.x, n.y), diff = SF.NODE_TIER_DIFF[tier];   // UOR-6d: deep water is the third grade (src/deepsea.js)
   if (sk === 'fishing') { const rod = findTool('rod'); if (!rod) return log('You need a fishing rod.', '#ffb070'); if (spendTool(rod)) log('Your fishing rod snaps.', '#ff6a5a'); }
   if (sk === 'fishing' && !fishCheck(diff)) { log('Nothing bites.'); return again(); }   // forage: picking reagents takes no skill in the Second Age
+  if (sea) { dsCatch(n); return again(); }   // UOR-6d: the deep sea's own catch
   if (sk === 'fishing') { give('fish', 1, tier ? { q: tier } : null); simEmit('ResourceGathered', { actor: aidOf(P), skill: sk, item: 'fish', qty: 1, x: n.x, y: n.y }); log('You land a brine perch.'); questEvent({ type: 'harvest', skill: 'fishing', mat: null, qty: 1 }); snd('fish.catch', { key: 'P' }); return again(); }
   const st = nodeStock(n.x, n.y); st.n--; if (st.n <= 0) st.t = GT + 300;
   const out = NODE_OUT[n.t]; const q = sk === 'forage' ? 1 + (tier >= 2 ? 1 : 0) : 1; give(out, q, tier ? { q: tier } : null); simEmit('ResourceGathered', { actor: aidOf(P), skill: sk, item: out, qty: q, node: n.y * W + n.x, x: n.x, y: n.y });
@@ -3122,7 +3123,7 @@ function render() {
   for (const e of ents) { if (e.kind === 'corpse' || e.gone) continue; if (e.hidden && e !== P) continue; const pk = inPk(e, eSt(e)); if (pk < 0) continue; const X = SX(e.x, e.y) - (pk ? CAM.x : camX), Y = SY(e.x, e.y) - (pk ? CAM.y : camY); if (X < -100 || X > vw + 100 || Y < -20 || Y > vh + 120) continue; vis.push({ d: e.x + e.y - (pk ? sox + soy : 0), e, pk }); }
   vis.sort((a, b) => a.d - b.d); for (const v of vis) { if (v.e) { if (v.pk) { ctx.setTransform(1, 0, 0, 1, -CAM.x, -CAM.y); drawEnt(v.e); ctx.setTransform(1, 0, 0, 1, -camX, -camY); } else drawEnt(v.e); } else if (v.p) drawPiece(ctx, v.p); else if (v.fl) envDraw(ctx, ST.host.floor, v.fl[0], v.fl[1], STOREY_H); else { const kit = ENVOK && !inDun; if (kit && v.t === T.TR && inFront(v.x, v.y)) ctx.globalAlpha = .45; if (!(kit && envTall(ctx, v.t, v.x, v.y)) && !(inDun && ENVOK && dunTall(ctx, v.t, v.x, v.y))) drawTall(v.t, v.x, v.y); ctx.globalAlpha = 1; } }
   if (ST) ctx.setTransform(1, 0, 0, 1, -CAM.x, -CAM.y); drawEffects();
-  drawLight(LW, LH, CAM.x, CAM.y); if (typeof hwFall === 'function') hwFall(LW, LH, camX, camY, inDun || !!ST); devDraw(camX, camY);   // Hearthwake: falling snow (src/hearthwake.js)
+  drawLight(LW, LH, CAM.x, CAM.y); if (typeof hwFall === 'function') hwFall(LW, LH, camX, camY, inDun || !!ST); if (typeof wxDraw === 'function') wxDraw(ctx, LW, LH); devDraw(camX, camY);   // Hearthwake: falling snow (src/hearthwake.js); UOR-9a: weather over the scene (src/weather.js)
   mctx.setTransform(1, 0, 0, 1, 0, 0); mctx.imageSmoothingEnabled = false; mctx.drawImage(LB, 0, 0, LW * DP, LH * DP);
   drawOverlay(CAM.x, CAM.y);
 }
@@ -3330,6 +3331,7 @@ function bagActions(it) {
   if (d.poisonLvl) a += btn('abil', 'Poison…', { id: 'poison' });
   if (SF.weaponOf(it) || (d.slot && d.slot !== 'weapon' && d.cat !== 'jewelry')) a += btn('skitem', 'Arms Lore', { k: 'armslore', u: it.uid });
   if (d.use === 'eat' || d.cat === 'potion') a += btn('skitem', 'Taste', { k: 'taste', u: it.uid });
+  if (it.id === 'sosnote') a += btn('dsread', 'Read', { u: it.uid });   // UOR-6d (src/deepsea.js)
   if (it.id === 'tmap') a += btn('skitem', it.decoded ? 'Where?' : 'Decode', { k: 'decode', u: it.uid }) + (it.decoded && !it.dug ? btn('abil', 'Dig', { id: 'dig' }) : '');
   if (it.id === 'kindling') a += btn('abil', 'Light', { id: 'camp' });
   if (d.trade) a += btn('drop', 'Drop', { u: it.uid });
@@ -3488,6 +3490,7 @@ function optionsPanel() {
   h += '<div class="sec">Controls</div><div class="grid2">' + btn('zoom', 'Zoom ×' + ZOOM) + btn('names', SETTINGS.names === false ? 'Names: off' : 'Names: on') + btn('mirror', SETTINGS.mirror ? 'Right-handed layout' : 'Left-handed layout') + btn('sprintt', SETTINGS.stickSprint ? 'Stick sprint: on (push far)' : 'Stick sprint: off (button only)') + btn('open', 'Key bindings', { p: 'keys' }) + btn('open', 'Abilities', { p: 'abilities' }) + '</div>';
   h += row('Winter snow', onoff('optsnow', SETTINGS.snow !== false), 'During Hearthwake (18 December to 6 January): falling snow, and snow on the ground in towns. Turn it off on a slow phone; the festive lights stay.');
   h += row('Reduced gore', onoff('optgore', SETTINGS.gore === 'reduced'), 'Wyrmhold\'s severed heads become carved wooden effigies, its blood dark water, its carcasses sacks. Nothing else changes.');
+  if (typeof wxOptionRow === 'function') h += wxOptionRow(row, seg);   // UOR-9a (src/weather.js)
   if (typeof ONW !== 'undefined' && ONW && ONW.ignores) {   // MP-08a: online, the players whose speech you do not hear
     h += '<div class="sec">Ignored players</div>' + (ONW.ignores.length ? ONW.ignores.map(e => `<div class="row"><span class="nm">${esc(e.name || 'Someone')}</span>${btn('ignore', 'Hear again', { id: e.id, op: 'remove' })}</div>`).join('') : '<p class="note">Nobody. Choose another player, press ⋯ and Ignore to stop hearing what they say.</p>');
   }

@@ -19779,6 +19779,14 @@
    "max": 0
   },
   {
+   "key": "tm:giant_serpent",
+   "type": "giant_serpent",
+   "x": 2349.5,
+   "y": 1471.5,
+   "r": 1,
+   "max": 0
+  },
+  {
    "key": "enc:bandit",
    "type": "bandit",
    "x": 1070.5,

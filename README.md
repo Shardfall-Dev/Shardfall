@@ -33,6 +33,8 @@ Progress saves to the browser's local storage. If a save cannot be read, the sta
 - `src/equipment.js` — the equipment rules module (`SF.EQ`): 18 equipment slots, armor families and pieces, material variants (metals, hides, cloth, bone, dragon scale), body-region armor, weight units and carrying capacity, encumbrance, effective attributes, durability and repair risk, the validated item commands (`equipItem`, `unequipItem`, `moveItem`, `dropItem`, `pickupItem`, `splitStack`, `mergeStacks`, `craftItem`, `repairItem`), appearance data and the v0.24 → v0.25 save conversion. No DOM.
 - `src/magery.js` — the Magery rules module (`SF.MAGERY`): the 64 spells (data from `docs/magery/spells.json`), success, resistance, damage, statuses, save migration. No DOM.
 - `src/dyebooks.js` — dye tubs and writable books (`SF.DYE`, `SF.BOOK`): pure rules, run by the game and the server; `src/dyebooks-ui.js` draws the tub and book panels. Design: `docs/design/DYE_TUBS_AND_BOOKS.md`.
+- `shared/weather.js`, `src/weather.js` — weather (UOR-9a): seeded regional rain, storms, fog and northern snow (`SF_WEATHER`, shared with the server), drawn and heard by `src/weather.js`; Options → Weather.
+- `shared/deepsea.js`, `src/deepsea.js` — deep-sea fishing (UOR-6d): deep water, its catch, bottled letters, wrecks and the serpent (`SF_DEEPSEA`, shared with the server's `gather.ts`).
 - `src/gm.js` — Game Master (v0.44): the GM sign-in on the title screen (a PBKDF2 hash in the page, checked in the browser; a convenience lock, not security) and the GM menu (Spawn built from `MON`, the townsfolk roles and `SF.ITEMS`; Skills; Stats; Player and world). GM rights live in session storage, never in the save.
 - `src/gm-inspect.js` — the GM item inspector (GM equipment Stage 5): the Inspect tab of the GM menu. For any worn or backpack item: id and uid, material and studs, quality, durability, weight, effective armour or damage (from `SF.EQ` and `SF.rawDamage`), strength, value, owner, origin and maker, and which bag icon, paper doll tile and world sprite it resolves to (own art, a stand-in's, or missing). Buttons: Equip full suit (in the Spawn material and quality), Remove all, Wear / Take off, and Material / Quality ◀ ▶ on the chosen item. No rule changes; inspector state is GM-only and never saved. Test: `tests/gm-smoke/inspector.py`.
 - `server/src/gm/` — Game Master on the server (v0.44): `password.ts` (scrypt hash format, check), `routes.ts` (`/api/gm/*`: sign-in with the GM password over a signed-in session, who is online, a notice to everyone, remove a character). The password hash comes from the `GM_PASSWORD_HASH` secret; `npm run gm:hash` (`tools/gm_hash.ts`) makes one. Guide: `docs/server/GAME_MASTER.md`.
@@ -206,6 +208,17 @@ The boat captains, the ferry crew and the public moongates now work online, as t
 - The public moongates open the same picker; Travel steps you out beside the gate you chose. Pets that follow you catch up by themselves.
 - New client message `voyage { at }` / `voyage { to }` (no protocol version change); `server/data` re-exported with the captains (`economy.json`, kind `boat`) and the routes and moongates (`resources.json` `voyages`).
 - Test: `node --import tsx --test tests/server/unit/voyages.test.ts`.
+## v0.264 — Weather and deep-sea fishing (UOR-9a, UOR-6d)
+
+- **Weather**: rain, storms with lightning and thunder, fog, and now and then snow in the cold north. Regional and seeded from the real
+  clock (`shared/weather.js`), so everyone online sees the same sky; the welcome carries the server's clock. Drawn and heard in code
+  (`src/weather.js`: tint, rain and snow, flashes; rain, wind and thunder on the ambience bus). None in dungeons or upstairs.
+  Options → Weather: Full / Light / Off. Atmosphere only; a storm stirs the deep sea.
+- **Deep-sea fishing**: water with no land within 4 tiles is fished at the third grade (`shared/deepsea.js`, `src/deepsea.js`):
+  grey sea cod, silverjack, blackwater eel, the crownscale, bottled letters that name a wreck (Read pins it), the wreck's treasure chest
+  hauled ashore by fishing near it (the treasure map system's chest), and from Fishing 50 a serpent that takes the line. Online the
+  server decides every cast (`gather.ts deepCatch`, `world.ts deepAfter`), journalled. Sea steaks from any deep fish.
+- Design: `docs/design/WEATHER_AND_DEEP_SEA.md`. Tests: `tests/world-smoke/weather_sea.py`, `tests/server/unit/deepsea.test.ts`.
 
 ## v0.260 — Pre-launch playtest fixes: online players visible, trade, houses, Abeerdoom start
 

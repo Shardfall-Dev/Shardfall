@@ -414,6 +414,16 @@ SF.RECIPES.push(
   { id: 'map_sea', name: 'Sea chart', out: 'map_sea', qty: 1, skill: 'cartography', min: 35, diff: 60, station: 'any', tool: 'mappen', cat: 'Maps', inputs: { blankmap: 1 } },
   { id: 'map_world', name: 'World map', out: 'map_world', qty: 1, skill: 'cartography', min: 50, diff: 75, station: 'any', tool: 'mappen', cat: 'Maps', inputs: { blankmap: 2 } });
 SF.ITEMS.tmap = { id: 'tmap', n: 'Tattered treasure map', kg: .05, cat: 'scroll', trade: true }; SF.PRICES.tmap = 30;
+/* UOR-6d deep-sea fishing (shared/deepsea.js SF_DEEPSEA): the fish of deep water, the crownscale (a prize for fishmongers), the bottled
+   letter that points to a wreck (sosnote { level, seed, tx, ty }), and a sea steak grilled from any of the three deep-sea fish */
+ITEM('seacod', { n: 'Grey sea cod', kg: 1.2, stack: 1, cat: 'food', icon: 'fish' });
+ITEM('silverjack', { n: 'Silverjack', kg: 1, stack: 1, cat: 'food', icon: 'fish' });
+ITEM('blackeel', { n: 'Blackwater eel', kg: .9, stack: 1, cat: 'food', icon: 'fish' });
+ITEM('crownscale', { n: 'Crownscale', kg: 6, cat: 'food', icon: 'fish' });
+ITEM('seasteak', { n: 'Grilled sea steak', kg: .4, stack: 1, cat: 'food', use: 'eat', icon: 'cookedfish' });
+ITEM('sosnote', { n: 'Bottled letter', kg: .1, cat: 'scroll', icon: 'tmap' });
+Object.assign(SF.PRICES, { seacod: 8, silverjack: 12, blackeel: 14, crownscale: 150, seasteak: 16, sosnote: 40 });
+for (const f of ['seacod', 'silverjack', 'blackeel']) RX({ id: 'seasteak_' + f, name: 'Grilled sea steak', out: 'seasteak', qty: 2, skill: 'cooking', min: 20, diff: 40, station: 'fire', inputs: { [f]: 1 } });
 SF.reindexRecipes();
 
 /* ================= every skill's road from 0 to 100.0 in this build (checked by tests/skills-mech.test.js) =================
