@@ -155,5 +155,18 @@ eq([H.charge(1200, 500, 1000), H.charge(1200, 2000, 0), H.charge(1200, 0, 1200),
   H.pass(h, 3 * D, get, take); H.decayOn = false; const r = H.pass(h, 3 * D + 100 * D, get, take); H.decayOn = true;
   eq([r.paid.length, bank, h.due, h.visited], [0, 1e6, Wk + 100 * D, 100 * D], 'frozen: no fee, and the due day and last visit move on with the realm');
   eq(H.pass(h, 103 * D + 1, get, take).fell, null, 'after the freeze the house stands as it did'); }
+{ // MP-08h-03: the door, its lock, who may open it, eject and unlist
+  const door = H.doorOf('cottage_timber', 10, 10, 'S'); eq(H.doorLeaf(door), [12 - H.WALL / 2, 16 - H.WALL / 2, 13 + H.WALL / 2, 16 + H.WALL / 2], 'the leaf spans the doorway');
+  eq(H.walls('cottage_timber', 10, 10, 'S', true).length, H.walls('cottage_timber', 10, 10, 'S').length + 1, 'a shut door adds its leaf to the walls');
+  eq([H.nearDoor(door, 12.5, 17), H.nearDoor(door, 12.5, 20)], [true, false], 'within reach of the door');
+  eq([H.inDoorway(door, 12.5, 16), H.inDoorway(door, 12.5, 17)], [true, false], 'standing in the doorway');
+  const house = { owner: 'o', account: 'A', coowners: ['c'], friends: ['f'], bans: ['b'], flags: { keyId: 'kabcdefghij', open: false } };
+  eq(H.lockOf(house), { locked: true, keyId: 'kabcdefghij', nopick: true }, 'a house lock: locked, its key, never picked');
+  eq([H.doorRefusal({ role: 'anyone' }), H.doorRefusal({ role: 'friend' }), H.doorRefusal({ role: 'anyone', hasKey: true }), H.doorRefusal({ role: 'anyone', open: true }), H.doorRefusal({ role: 'anyone', inside: true }), H.doorRefusal({ role: 'banned', hasKey: true })],
+    ['This door is locked.', null, null, null, null, 'You are banned from this house.'], 'who opens a house door');
+  eq([H.ejectRefusal(house, { id: 'c' }, { id: 'x' }), H.ejectRefusal(house, { id: 'c' }, { id: 'o' }), H.ejectRefusal(house, { id: 'f' }, { id: 'x' })], [null, 'The owner and co-owners cannot be put out.', 'Only the owner or a co-owner may do that.'], 'eject');
+  eq([H.unlistRefusal(house, 'friends', { id: 'f' }, 'f'), H.unlistRefusal(house, 'coowners', { id: 'c' }, 'c'), H.unlistRefusal(house, 'bans', { id: 'b' }, 'b'), H.unlistRefusal(house, 'coowners', { id: 'c' }, 'x'), H.unlistRefusal(house, 'friends', { id: 'c' }, 'f'), H.unlistRefusal(house, 'coowners', { id: 'f' }, 'c')],
+    [null, null, 'Only the owner or a co-owner may do that.', 'They are not on that list.', null, 'Only the owner may do that.'], 'unlist: anyone leaves a list (never a ban), co-owners keep friends and bans, the owner co-owners');
+  eq(H.listName('  A<b>\u0001 '), 'Ab', 'a list name is cleaned'); }
 eq([H.unpaidFall, H.visitFall, H.prepayWeeks, H.upkeepRate], [4, 90, 8, 0.04], 'the first numbers: 4 unpaid weeks, 90 days, 8 weeks ahead, 4 % a week');
 console.log(fails ? fails + ' FAILED' : 'ALL PASS'); process.exit(fails ? 1 : 0);

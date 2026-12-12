@@ -30,8 +30,8 @@ with sync_playwright() as p:
     check(not r['open'] and r['say'] == 'wasd Hello there, friends! eeee bbbb 123' and r['spoken'], 'Enter says the line over your own head', r)
     check(3 <= r['secs'] <= 8, 'it stays a few seconds, longer for longer lines', r['secs'])
     pg.screenshot(path='/tmp/chat_desktop.png')
-    n = pg.evaluate("() => { const S = __SF; S.render(); return S.NPM.pool.filter(l => l.say).length }")
-    check(n == 1, 'one speech bubble is drawn', n)
+    n = pg.evaluate("() => { const S = __SF; S.render(); return S.NPM.pool.filter(l => l.say && l.e === S.P).length }")   # your own bubble only: criers, bards and townsfolk may speak nearby
+    check(n == 1, 'one speech bubble is drawn over your head', n)
     pg.evaluate("() => __SF.update(9)")
     check(pg.evaluate("() => __SF.P.say.until <= __SF.GT"), 'the line expires')
     pg.keyboard.press('Enter'); pg.keyboard.type('never mind'); pg.keyboard.press('Escape'); pg.wait_for_timeout(100)

@@ -234,6 +234,30 @@
    bard { op: 'play' | 'peace' } or bard { op: 'entice', nid } or bard { op: 'provoke', nid, nid2 } (creatures). The bard hears
    combat { k: 'bard', op, ok, msg, n?, dur?, t?, t2? }; everyone in view sees combat { k: 'song', a, op, ok, t?, t2?, mons?, r? }
    (mons: the creatures calmed). Refusals: combat { k: 'refused', what: 'bard', reason }.
+   Since build vNEXT (MP-08h-02, player houses, docs/server/HOUSING.md; no version change: older clients ignore the new kinds and
+   fields): the welcome and a resync carry houses: [{ id, plan, x, y, side, name, owner, cond }] (shared/housing.js view; plan and
+   side give the footprint, walls and door through shared/housing.js, which the client's prediction applies as the server does,
+   SF_COLLISION.setHouses). house { op: 'survey', plan, x, y, side } asks whether a plan may stand there now (needs that plan's deed or
+   the surveyor's rod in the backpack); the answer, at once and to you only: combat { k: 'house', op: 'survey', plan, x, y, side, ok, msg,
+   reason?, tiles } (tiles: the blocked tiles to paint red, at most 400). house { op: 'place', deed, x, y, side } places one from a deed in your backpack (deed: its item id; x, y:
+   the footprint's corner tile); it is a value command, confirmed after commit (combat { k: 'saved' | 'unsaved', what: 'house' }).
+   Everyone in the realm hears combat { k: 'house', op: 'add', h, by } and, if the database refuses it, { op: 'remove', id }; the
+   placer hears { op: 'placed', id, msg, moved? } (moved: where it now stands, outside the door, if it stood on the footprint),
+   { op: 'blocked', reason, msg, tiles } (the ground refused: the tiles to paint red) or { op: 'refused', id, msg }. Refusals:
+   combat { k: 'refused', what: 'house', reason }.
+   Since build vNEXT (MP-08h-03, doors, keys and the sign; no version change): the house view gains door (1 while its door stands
+   open). house { op: 'door', id, open } opens or shuts a house's door (within H.DOOR_REACH; opening needs H.doorRefusal: standing
+   inside, doors open to all, owner / co-owner / friend, or a key of that house in the backpack; it swings shut by itself after
+   H.DOOR_OPEN_S); everyone in the realm hears combat { k: 'house', op: 'door', id, open, by? } and the client's prediction walls
+   the doorway (H.walls shut). house { op: 'sign', id } reads the sign (within H.SIGN_REACH of it or inside): combat { k: 'house',
+   op: 'sign', s: { id, name, owner, plan, cond, role, doors: 'open' | 'locked', door, pending, key, caps, fee, lists? } } (lists,
+   for the owner and co-owners: { coowners, friends, bans } of { ref, name, you }: ref is opaque, never a character id). Value
+   commands from the sign (confirmed after commit): house { op: 'name', id, name } (owner), { op: 'doors', id, open } (owner: doors
+   open to all), { op: 'list', id, list: 'coowners' | 'friends' | 'bans', nid } (someone in view; a ban only in the house or at its
+   door, and puts them out), { op: 'unlist', id, list, ref } (anyone may take themselves off), { op: 'eject', id, nid } (owner or
+   co-owner, someone inside who is neither), { op: 'rekey', id } (owner, H.REKEY_FEE gold from the backpack then the bank: a new
+   lock and two new keys). The actor hears { op: 'done', id, msg } and a fresh { op: 'sign' }; whoever was listed hears { op:
+   'listed', id, list, msg }; whoever is put out { op: 'ejected', id, msg, to }.
    Since build vNEXT (UOR-1e, Tracking; no version change; the welcome's authoritative.track says the server does it): track { op:
    'look', kind: 'animals' | 'monsters' | 'people' } checks Tracking (once in 10 s) and lists the nearest of that kind in range;
    track { op: 'follow', nid } follows one of the last list; track { op: 'stop' } forgets the trail. The tracker hears combat
@@ -284,6 +308,16 @@
    sees combat { k: 'gtag', t, g?, ga? } when someone's guild changes, and actor.enter for a player carries g (guild id) and ga (the
    abbreviation, when shown). Members of two guilds at war fight without crime (shared/law.js atWar). No guild chat. Refusals:
    combat { k: 'refused', what: 'guild', reason }.
+   Since build vNEXT (UOR-9b notice boards, UOR-1d escort journeys; no version change: older clients ignore the new kinds): every
+   town's bank keeps a notice board. board { op: 'read', at } (at: the banker's id, within reach) answers combat { k: 'board',
+   town, posts: [{ id, title, body, by, left, mine }], msg? }; 'post' { at, title, text } pins one (title cut to 40, text to 240
+   characters and 5 lines, 3 notices an account per board, one a minute) and answers the board again; 'remove' { at, id } takes
+   down your own (a Game Master's removal is the GM API's). Refusals: combat { k: 'refused', what: 'board', reason }. At a bank
+   counter { op: 'escort', at, act: 'take', offer } takes up a traveller's request (the offers of a bank: combat { k: 'board' }
+   carries trips: [{ id, kind, name, to, pay, secs }]); the traveller then appears as an actor.enter kind 'folk' that follows you
+   (id 'esc:...'); combat { k: 'escort', ph: 'taken' | 'claimed' | 'dropped' | 'ended' | 'nerve', ... } tells the journey; act 'claim'
+   at the destination's bank, with the traveller beside you, pays the fee (confirmed after commit; journaled 'escort', a source);
+   act 'drop' sends them away. Refusals: combat { k: 'refused', what: 'counter', reason }.
    Since build vNEXT (UOR-5a, stables; no version change; docs/design/STABLES.md): a stablemaster's counter view (a keeper whose role is
    'stable') carries stable { max, fee, rows: [{ id, type, name, days, due }], pets: [{ p, type, name, far, loaded }] }; counter
    { op: 'stable', at, pet } leaves that pet (its nid) there for the fee, counter { op: 'claim', at, row } takes a stabled pet back
@@ -310,7 +344,7 @@
   P.CLOSE = { NORMAL: 1000, GOING_AWAY: 1001, POLICY: 1008, TOO_BIG: 1009, TRY_LATER: 1013,
     UNAUTHORIZED: 4001, FORBIDDEN: 4003, TAKEN_OVER: 4004, PROTOCOL: 4005, RATE_LIMIT: 4008, TOO_MANY: 4009, SESSION_ENDED: 4010 };   // TOO_MANY: too many sockets for the account or the address (MP-01-03)
 
-  P.CLIENT = ['hello', 'ping', 'resync', 'move', 'target', 'war', 'resurrect', 'item', 'counter', 'say', 'door', 'gather', 'cast', 'craft', 'chest', 'lever', 'hotbar', 'fixture', 'gate', 'pet', 'hide', 'ignore', 'trade', 'law', 'thief', 'bard', 'lore', 'track', 'help', 'lock', 'party', 'guild'];
+  P.CLIENT = ['hello', 'ping', 'resync', 'move', 'target', 'war', 'resurrect', 'item', 'counter', 'say', 'door', 'gather', 'cast', 'craft', 'chest', 'lever', 'hotbar', 'fixture', 'gate', 'pet', 'hide', 'ignore', 'trade', 'law', 'thief', 'bard', 'lore', 'track', 'help', 'lock', 'party', 'guild', 'house', 'board'];
   P.TRADE_OPS = ['open', 'add', 'remove', 'gold', 'accept', 'unaccept', 'cancel'];   // MP-06-02: secure two-party trade (docs/server/TRADE.md)
   P.BARD_OPS = ['play', 'peace', 'entice', 'provoke'];   // MP-05-08c: Musicianship, Peacemaking (an area), Enticement { nid }, Provocation { nid, nid2 }
   P.PET_OPS = ['tame', 'stop', 'follow', 'stay', 'attack', 'release', 'feed', 'vet', 'lore', 'herd', 'pack', 'load', 'unload'];   // UOR-5b: pack { nid } shows a pack animal's pack, load / unload { nid, item, qty? } move a stack into or out of it   // MP-05-07: taming and pet commands; MP-05-07b: feed, vet, lore, herd
@@ -318,6 +352,8 @@
   P.LOCK_OPS = ['lock', 'unlock', 'pick', 'arm', 'untrap', 'stop'];   // UOR-1e: lockboxes, keys and practice boxes (docs/server/LOCKS.md)
   P.LORE_OPS = ['anatomy', 'evalint', 'forensic', 'spirit', 'beg'];   // MP-05-08d: the knowledge skills on a body (nid), Spirit Speak, Begging from a townsperson (nid)
   P.HIDE_OPS = ['hide', 'stealth', 'stop'];   // MP-05-08a: Hiding (0.7 s standing still), Stealth (quiet steps while hidden), stop a hiding attempt
+  P.HOUSE_OPS = ['survey', 'place', 'sign', 'door', 'name', 'doors', 'list', 'unlist', 'eject', 'rekey'];   // MP-08h-02: survey, place; MP-08h-03: the sign, the door, the lists, eject, rekey (contents and upkeep ops come with MP-08h-04 to -06)
+  P.HOUSE_LISTS = ['coowners', 'friends', 'bans'];
   P.THIEF_OPS = ['snoop', 'steal', 'stop'];   // MP-05-08b: look into someone's pack, steal from it (an item seen, or one at random), stop a steal under way
   P.CHEST_OPS = ['open', 'stop', 'search', 'untrap'];   // MP-05-09b: a chest beside you (open it, reopen it, or pick its lock), or stop picking; MP-05-09c: search (Detecting Hidden, no tile), untrap (Remove Trap on a chest's tile)
   P.IGNORE_OPS = ['add', 'remove'];   // MP-08a: ignore another character's speech, or stop ignoring it
@@ -333,7 +369,10 @@
   P.HELP_STUCK_HOURS = 6;             // MP-08d: one self-help journey per account this often
   P.HOTBAR_SLOTS = 12;   // MP-05-03b: the page keeps 9 (three pages of three); a little room
   P.CAST_OPS = ['prep', 'release', 'cancel', 'meditate'];   // MP-05-06: prepare a spell, release the held one at a target (nid: yourself, a character or a creature; MP-05-06b: rune, or x and y, for the travel spells), let it go
-  P.COUNTER_OPS = ['open', 'buy', 'sell', 'deposit', 'depositgold', 'depositworn', 'withdraw', 'train', 'quest', 'note', 'cash', 'charter', 'stable', 'claim', 'beast'];   // stable / claim (UOR-5a): leave a pet with a stablemaster, take one back; beast (UOR-5b): buy a pack animal   // note / cash (UOR-1a): write a bank note for qty gold out of the bank; cash the note item (backpack or bank) into the bank; charter: found a guild at a bank (MP-08c)
+  P.COUNTER_OPS = ['open', 'buy', 'sell', 'deposit', 'depositgold', 'depositworn', 'withdraw', 'train', 'quest', 'note', 'cash', 'charter', 'escort', 'stable', 'claim', 'beast'];   // stable / claim (UOR-5a): leave a pet with a stablemaster, take one back; beast (UOR-5b): buy a pack animal   // note / cash (UOR-1a): write a bank note for qty gold out of the bank; cash the note item (backpack or bank) into the bank; charter: found a guild at a bank (MP-08c)
+  P.BOARD_OPS = ['read', 'post', 'remove'];   // UOR-9b: the notice board at a town's bank (docs/design/BOARDS_AND_ESCORTS.md)
+  P.BOARD_TITLE_MAX = 200; P.BOARD_TEXT_MAX = 1000;   // characters sent; the rules then cut a title to 40 and a notice to 240
+  P.ESCORT_ACTS = ['take', 'claim', 'drop'];   // UOR-1d: counter { op: 'escort', at, act, offer? } at a bank
   P.QUEST_ACTS = ['accept', 'claim', 'more'];   // MP-05-10: counter { op: 'quest', at, quest, act } at the quest's giver
   P.GATHER_OPS = ['start', 'survey', 'stop', 'camp'];   // camp (MP-05-05b): game.js campUse (make camp, light kindling or cut it), no tile
   P.CRAFT_OPS = ['make', 'repair', 'stop'];
@@ -390,7 +429,7 @@
       return null;
     },
     counter: p => {
-      if (!onlyKeys(p, ['op', 'at', 'itemDef', 'item', 'slot', 'qty', 'skill', 'upTo', 'quest', 'act', 'name', 'abbr', 'pet', 'row']) || !P.COUNTER_OPS.includes(p.op)) return 'op must be one of ' + P.COUNTER_OPS.join(', ');
+      if (!onlyKeys(p, ['op', 'at', 'itemDef', 'item', 'slot', 'qty', 'skill', 'upTo', 'quest', 'act', 'name', 'abbr', 'offer', 'pet', 'row']) || !P.COUNTER_OPS.includes(p.op)) return 'op must be one of ' + P.COUNTER_OPS.join(', ');
       if (p.op === 'charter' ? !(typeof p.name === 'string' && p.name.length <= 64 && typeof p.abbr === 'string' && p.abbr.length <= 8) : has(p, 'name') || has(p, 'abbr')) return p.op === 'charter' ? 'charter needs name (at most 64) and abbr (at most 8)' : 'name and abbr are for charter';   // MP-08c
       if (!(Number.isSafeInteger(p.at) && p.at > 0)) return 'at must be the keeper id';
       if (has(p, 'itemDef') && !(typeof p.itemDef === 'string' && /^[a-z0-9_]{1,40}$/.test(p.itemDef))) return 'itemDef must be an item kind';
@@ -399,6 +438,13 @@
       if (has(p, 'qty') && !(Number.isSafeInteger(p.qty) && p.qty >= 1 && p.qty <= 1e9)) return 'qty must be a whole number from 1';
       if (has(p, 'skill') && !(typeof p.skill === 'string' && /^[a-z]{1,30}$/.test(p.skill))) return 'skill must be a skill name';
       if (has(p, 'upTo') && !(p.op === 'train' && Number.isSafeInteger(p.upTo) && p.upTo >= 1 && p.upTo <= 1000)) return 'upTo must be a skill value in tenths, for train';
+      if (p.op === 'escort') {   // UOR-1d: take { offer } | claim | drop, at a bank
+        if (!P.ESCORT_ACTS.includes(p.act)) return 'escort needs act (' + P.ESCORT_ACTS.join(', ') + ')';
+        if (p.act === 'take' ? !(typeof p.offer === 'string' && /^[a-z]{3,12}\.\d{1,10}\.\d$/.test(p.offer)) : has(p, 'offer')) return p.act === 'take' ? 'take needs offer (a traveller\'s id)' : 'offer is for take';
+        for (const k of ['itemDef', 'item', 'slot', 'qty', 'skill', 'upTo', 'quest', 'name', 'abbr', 'pet', 'row']) if (has(p, k)) return 'escort takes only at, act and offer';
+        return Number.isSafeInteger(p.at) && p.at > 0 ? null : 'at must be the keeper id';
+      }
+      if (has(p, 'offer')) return 'offer is for escort';
       if (p.op === 'quest' ? !(typeof p.quest === 'string' && /^[A-Z][A-Z0-9]{1,7}$/.test(p.quest) && P.QUEST_ACTS.includes(p.act)) : has(p, 'quest') || has(p, 'act')) return p.op === 'quest' ? 'quest needs quest (an id) and act (' + P.QUEST_ACTS.join(', ') + ')' : 'quest and act are for quest';
       if (has(p, 'pet') && !(p.op === 'stable' && Number.isSafeInteger(p.pet) && p.pet > 0)) return 'pet must be a creature id, for stable';
       if (has(p, 'row') && !(p.op === 'claim' && typeof p.row === 'string' && /^[A-Za-z0-9:_.-]{1,64}$/.test(p.row))) return 'row must be a stabled pet id, for claim';
@@ -482,6 +528,16 @@
       if (has(p, 'k') && p.k !== 'war' && p.k !== 'ally') return "k must be 'war' or 'ally'";
       return null;
     },
+    board: p => {   // UOR-9b: read { at } | post { at, title, text } | remove { at, id }; at is the banker's id
+      if (!isObj(p) || !onlyKeys(p, ['op', 'at', 'title', 'text', 'id']) || !P.BOARD_OPS.includes(p.op)) return 'op must be one of ' + P.BOARD_OPS.join(', ');
+      if (!(Number.isSafeInteger(p.at) && p.at > 0)) return 'at must be the keeper id';
+      const need = { read: [], post: ['title', 'text'], remove: ['id'] }[p.op];
+      for (const k of ['title', 'text', 'id']) if (need.includes(k) !== has(p, k)) return need.length ? p.op + ' takes ' + need.join(' and ') : p.op + ' takes nothing else';
+      if (has(p, 'title') && !(typeof p.title === 'string' && p.title.length <= P.BOARD_TITLE_MAX)) return 'title must be text of at most ' + P.BOARD_TITLE_MAX;
+      if (has(p, 'text') && !(typeof p.text === 'string' && p.text.length <= P.BOARD_TEXT_MAX)) return 'text must be text of at most ' + P.BOARD_TEXT_MAX;
+      if (has(p, 'id') && !(Number.isSafeInteger(p.id) && p.id > 0)) return 'id must be a notice number';
+      return null;
+    },
     help: p => {   // MP-08d: page { cat, text, about? }; cancel, status, stuck, stop take nothing else
       if (!isObj(p) || !P.HELP_OPS.includes(p.op)) return 'op must be one of ' + P.HELP_OPS.join(', ');
       if (p.op !== 'page') return onlyKeys(p, ['op']) ? null : p.op + ' takes nothing else';
@@ -501,6 +557,27 @@
       return null;
     },
     hide: p => !onlyKeys(p, ['op']) || !P.HIDE_OPS.includes(p.op) ? 'op must be one of ' + P.HIDE_OPS.join(', ') : null,   // MP-05-08a
+    house: p => {   // MP-08h-02: survey a plan's ground, or place a house from a deed in the backpack
+      if (!p || !P.HOUSE_OPS.includes(p.op)) return 'op must be one of ' + P.HOUSE_OPS.join(', ');
+      if (p.op !== 'survey' && p.op !== 'place') {   // MP-08h-03: every other op names a standing house
+        if (!P.isUuid(p.id)) return 'id must be a house id';
+        const nid = () => Number.isSafeInteger(p.nid) && p.nid > 0;
+        switch (p.op) {
+          case 'sign': case 'rekey': return onlyKeys(p, ['op', 'id']) ? null : p.op + ' takes id';
+          case 'door': case 'doors': return onlyKeys(p, ['op', 'id', 'open']) && typeof p.open === 'boolean' ? null : p.op + ' takes id and open (true or false)';
+          case 'name': return onlyKeys(p, ['op', 'id', 'name']) && typeof p.name === 'string' && p.name.length <= 64 ? null : 'name takes id and name (text)';
+          case 'list': return onlyKeys(p, ['op', 'id', 'list', 'nid']) && P.HOUSE_LISTS.includes(p.list) && nid() ? null : 'list takes id, list (' + P.HOUSE_LISTS.join(', ') + ') and nid';
+          case 'unlist': return onlyKeys(p, ['op', 'id', 'list', 'ref']) && P.HOUSE_LISTS.includes(p.list) && typeof p.ref === 'string' && /^[0-9a-f]{16}$/.test(p.ref) ? null : 'unlist takes id, list and ref';
+          case 'eject': return onlyKeys(p, ['op', 'id', 'nid']) && nid() ? null : 'eject takes id and nid';
+        }
+        return 'unknown house op';
+      }
+      if (p.op === 'survey') { if (!onlyKeys(p, ['op', 'plan', 'x', 'y', 'side'])) return 'survey takes plan, x, y and side'; if (!(typeof p.plan === 'string' && /^[a-z_]{1,24}$/.test(p.plan))) return 'plan must be a plan id'; }
+      else { if (!onlyKeys(p, ['op', 'deed', 'x', 'y', 'side'])) return 'place takes deed, x, y and side'; if (!P.isUuid(p.deed)) return 'deed must be an item id'; }
+      if (!(Number.isSafeInteger(p.x) && Number.isSafeInteger(p.y) && p.x >= 0 && p.y >= 0 && p.x < 1e5 && p.y < 1e5)) return 'x and y must be a whole tile';
+      if (!['S', 'E', 'N', 'W'].includes(p.side)) return "side must be 'S', 'E', 'N' or 'W'";
+      return null;
+    },
     track: p => !onlyKeys(p, ['op', 'kind', 'nid']) || !P.TRACK_OPS.includes(p.op) ? 'op must be one of ' + P.TRACK_OPS.join(', ')
       : p.op === 'look' ? (!P.TRACK_KINDS.includes(p.kind) || has(p, 'nid') ? 'look needs kind: ' + P.TRACK_KINDS.join(', ') : null)
       : p.op === 'follow' ? (!(Number.isSafeInteger(p.nid) && p.nid > 0) || has(p, 'kind') ? 'follow needs nid, a positive whole number' : null)

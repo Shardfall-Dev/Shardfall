@@ -1,0 +1,3790 @@
+{
+ "atlases": {
+  "winter": "assets/art/envkit/winter-v1/atlas_winter.png",
+  "winter2": "assets/art/envkit/winter-v1/atlas_winter2.png"
+ },
+ "contract": "ENV_SPR [atlas, sx, sy, w, h, pivotX, pivotY]; props: pivot = the foot; hw_snow_*: pivot = the top vertex of the tile",
+ "kit": "winter-v1",
+ "sprites": {
+  "hw_lantern_1": [
+   "winter",
+   217,
+   2,
+   32,
+   117,
+   16,
+   112
+  ],
+  "hw_lantern_2": [
+   "winter",
+   183,
+   2,
+   32,
+   130,
+   16,
+   125
+  ],
+  "hw_snow_deep_q00_c0": [
+   "winter",
+   251,
+   2,
+   64,
+   33,
+   32,
+   1
+  ],
+  "hw_snow_deep_q00_c1": [
+   "winter",
+   317,
+   2,
+   64,
+   33,
+   32,
+   1
+  ],
+  "hw_snow_deep_q00_c2": [
+   "winter",
+   383,
+   2,
+   64,
+   33,
+   32,
+   1
+  ],
+  "hw_snow_deep_q00_c3": [
+   "winter",
+   449,
+   2,
+   64,
+   33,
+   32,
+   1
+  ],
+  "hw_snow_deep_q01_c0": [
+   "winter",
+   515,
+   2,
+   64,
+   33,
+   32,
+   1
+  ],
+  "hw_snow_deep_q01_c1": [
+   "winter",
+   581,
+   2,
+   64,
+   33,
+   32,
+   1
+  ],
+  "hw_snow_deep_q01_c2": [
+   "winter",
+   647,
+   2,
+   64,
+   33,
+   32,
+   1
+  ],
+  "hw_snow_deep_q01_c3": [
+   "winter",
+   713,
+   2,
+   64,
+   33,
+   32,
+   1
+  ],
+  "hw_snow_deep_q02_c0": [
+   "winter",
+   779,
+   2,
+   64,
+   33,
+   32,
+   1
+  ],
+  "hw_snow_deep_q02_c1": [
+   "winter",
+   845,
+   2,
+   64,
+   33,
+   32,
+   1
+  ],
+  "hw_snow_deep_q02_c2": [
+   "winter",
+   911,
+   2,
+   64,
+   33,
+   32,
+   1
+  ],
+  "hw_snow_deep_q02_c3": [
+   "winter",
+   2,
+   190,
+   64,
+   33,
+   32,
+   1
+  ],
+  "hw_snow_deep_q03_c0": [
+   "winter",
+   68,
+   190,
+   64,
+   33,
+   32,
+   1
+  ],
+  "hw_snow_deep_q03_c1": [
+   "winter",
+   134,
+   190,
+   64,
+   33,
+   32,
+   1
+  ],
+  "hw_snow_deep_q03_c2": [
+   "winter",
+   200,
+   190,
+   64,
+   33,
+   32,
+   1
+  ],
+  "hw_snow_deep_q03_c3": [
+   "winter",
+   266,
+   190,
+   64,
+   33,
+   32,
+   1
+  ],
+  "hw_snow_deep_q04_c0": [
+   "winter",
+   332,
+   190,
+   64,
+   33,
+   32,
+   1
+  ],
+  "hw_snow_deep_q04_c1": [
+   "winter",
+   398,
+   190,
+   64,
+   33,
+   32,
+   1
+  ],
+  "hw_snow_deep_q04_c2": [
+   "winter",
+   464,
+   190,
+   64,
+   33,
+   32,
+   1
+  ],
+  "hw_snow_deep_q05_c0": [
+   "winter",
+   530,
+   190,
+   64,
+   33,
+   32,
+   1
+  ],
+  "hw_snow_deep_q05_c1": [
+   "winter",
+   596,
+   190,
+   64,
+   33,
+   32,
+   1
+  ],
+  "hw_snow_deep_q05_c2": [
+   "winter",
+   662,
+   190,
+   64,
+   33,
+   32,
+   1
+  ],
+  "hw_snow_deep_q06_c0": [
+   "winter",
+   728,
+   190,
+   64,
+   33,
+   32,
+   1
+  ],
+  "hw_snow_deep_q06_c1": [
+   "winter",
+   794,
+   190,
+   64,
+   33,
+   32,
+   1
+  ],
+  "hw_snow_deep_q06_c2": [
+   "winter",
+   860,
+   190,
+   64,
+   33,
+   32,
+   1
+  ],
+  "hw_snow_deep_q07_c0": [
+   "winter",
+   926,
+   190,
+   64,
+   33,
+   32,
+   1
+  ],
+  "hw_snow_deep_q07_c1": [
+   "winter",
+   2,
+   225,
+   64,
+   33,
+   32,
+   1
+  ],
+  "hw_snow_deep_q07_c2": [
+   "winter",
+   68,
+   225,
+   64,
+   33,
+   32,
+   1
+  ],
+  "hw_snow_deep_q10_c0": [
+   "winter",
+   134,
+   225,
+   64,
+   33,
+   32,
+   1
+  ],
+  "hw_snow_deep_q10_c1": [
+   "winter",
+   200,
+   225,
+   64,
+   33,
+   32,
+   1
+  ],
+  "hw_snow_deep_q10_c2": [
+   "winter",
+   266,
+   225,
+   64,
+   33,
+   32,
+   1
+  ],
+  "hw_snow_deep_q10_c3": [
+   "winter",
+   332,
+   225,
+   64,
+   33,
+   32,
+   1
+  ],
+  "hw_snow_deep_q11_c0": [
+   "winter",
+   398,
+   225,
+   64,
+   33,
+   32,
+   1
+  ],
+  "hw_snow_deep_q11_c1": [
+   "winter",
+   464,
+   225,
+   64,
+   33,
+   32,
+   1
+  ],
+  "hw_snow_deep_q11_c2": [
+   "winter",
+   530,
+   225,
+   64,
+   33,
+   32,
+   1
+  ],
+  "hw_snow_deep_q11_c3": [
+   "winter",
+   596,
+   225,
+   64,
+   33,
+   32,
+   1
+  ],
+  "hw_snow_deep_q12_c0": [
+   "winter",
+   662,
+   225,
+   64,
+   33,
+   32,
+   1
+  ],
+  "hw_snow_deep_q12_c1": [
+   "winter",
+   728,
+   225,
+   64,
+   33,
+   32,
+   1
+  ],
+  "hw_snow_deep_q12_c2": [
+   "winter",
+   794,
+   225,
+   64,
+   33,
+   32,
+   1
+  ],
+  "hw_snow_deep_q12_c3": [
+   "winter",
+   860,
+   225,
+   64,
+   33,
+   32,
+   1
+  ],
+  "hw_snow_deep_q13_c0": [
+   "winter",
+   926,
+   225,
+   64,
+   33,
+   32,
+   1
+  ],
+  "hw_snow_deep_q13_c1": [
+   "winter",
+   2,
+   260,
+   64,
+   33,
+   32,
+   1
+  ],
+  "hw_snow_deep_q13_c2": [
+   "winter",
+   68,
+   260,
+   64,
+   33,
+   32,
+   1
+  ],
+  "hw_snow_deep_q13_c3": [
+   "winter",
+   134,
+   260,
+   64,
+   33,
+   32,
+   1
+  ],
+  "hw_snow_deep_q14_c0": [
+   "winter",
+   200,
+   260,
+   64,
+   33,
+   32,
+   1
+  ],
+  "hw_snow_deep_q14_c1": [
+   "winter",
+   266,
+   260,
+   64,
+   33,
+   32,
+   1
+  ],
+  "hw_snow_deep_q14_c2": [
+   "winter",
+   332,
+   260,
+   64,
+   33,
+   32,
+   1
+  ],
+  "hw_snow_deep_q15_c0": [
+   "winter",
+   398,
+   260,
+   64,
+   33,
+   32,
+   1
+  ],
+  "hw_snow_deep_q15_c1": [
+   "winter",
+   464,
+   260,
+   64,
+   33,
+   32,
+   1
+  ],
+  "hw_snow_deep_q15_c2": [
+   "winter",
+   530,
+   260,
+   64,
+   33,
+   32,
+   1
+  ],
+  "hw_snow_deep_q16_c0": [
+   "winter",
+   596,
+   260,
+   64,
+   33,
+   32,
+   1
+  ],
+  "hw_snow_deep_q16_c1": [
+   "winter",
+   662,
+   260,
+   64,
+   33,
+   32,
+   1
+  ],
+  "hw_snow_deep_q16_c2": [
+   "winter",
+   728,
+   260,
+   64,
+   33,
+   32,
+   1
+  ],
+  "hw_snow_deep_q17_c0": [
+   "winter",
+   794,
+   260,
+   64,
+   33,
+   32,
+   1
+  ],
+  "hw_snow_deep_q17_c1": [
+   "winter",
+   860,
+   260,
+   64,
+   33,
+   32,
+   1
+  ],
+  "hw_snow_deep_q17_c2": [
+   "winter",
+   926,
+   260,
+   64,
+   33,
+   32,
+   1
+  ],
+  "hw_snow_deep_q20_c0": [
+   "winter",
+   2,
+   295,
+   64,
+   33,
+   32,
+   1
+  ],
+  "hw_snow_deep_q20_c1": [
+   "winter",
+   68,
+   295,
+   64,
+   33,
+   32,
+   1
+  ],
+  "hw_snow_deep_q20_c2": [
+   "winter",
+   134,
+   295,
+   64,
+   33,
+   32,
+   1
+  ],
+  "hw_snow_deep_q20_c3": [
+   "winter",
+   200,
+   295,
+   64,
+   33,
+   32,
+   1
+  ],
+  "hw_snow_deep_q21_c0": [
+   "winter",
+   266,
+   295,
+   64,
+   33,
+   32,
+   1
+  ],
+  "hw_snow_deep_q21_c1": [
+   "winter",
+   332,
+   295,
+   64,
+   33,
+   32,
+   1
+  ],
+  "hw_snow_deep_q21_c2": [
+   "winter",
+   398,
+   295,
+   64,
+   33,
+   32,
+   1
+  ],
+  "hw_snow_deep_q21_c3": [
+   "winter",
+   464,
+   295,
+   64,
+   33,
+   32,
+   1
+  ],
+  "hw_snow_deep_q22_c0": [
+   "winter",
+   530,
+   295,
+   64,
+   33,
+   32,
+   1
+  ],
+  "hw_snow_deep_q22_c1": [
+   "winter",
+   596,
+   295,
+   64,
+   33,
+   32,
+   1
+  ],
+  "hw_snow_deep_q22_c2": [
+   "winter",
+   662,
+   295,
+   64,
+   33,
+   32,
+   1
+  ],
+  "hw_snow_deep_q22_c3": [
+   "winter",
+   728,
+   295,
+   64,
+   33,
+   32,
+   1
+  ],
+  "hw_snow_deep_q23_c0": [
+   "winter",
+   794,
+   295,
+   64,
+   33,
+   32,
+   1
+  ],
+  "hw_snow_deep_q23_c1": [
+   "winter",
+   860,
+   295,
+   64,
+   33,
+   32,
+   1
+  ],
+  "hw_snow_deep_q23_c2": [
+   "winter",
+   926,
+   295,
+   64,
+   33,
+   32,
+   1
+  ],
+  "hw_snow_deep_q23_c3": [
+   "winter",
+   2,
+   330,
+   64,
+   33,
+   32,
+   1
+  ],
+  "hw_snow_deep_q24_c0": [
+   "winter",
+   68,
+   330,
+   64,
+   33,
+   32,
+   1
+  ],
+  "hw_snow_deep_q24_c1": [
+   "winter",
+   134,
+   330,
+   64,
+   33,
+   32,
+   1
+  ],
+  "hw_snow_deep_q24_c2": [
+   "winter",
+   200,
+   330,
+   64,
+   33,
+   32,
+   1
+  ],
+  "hw_snow_deep_q25_c0": [
+   "winter",
+   266,
+   330,
+   64,
+   33,
+   32,
+   1
+  ],
+  "hw_snow_deep_q25_c1": [
+   "winter",
+   332,
+   330,
+   64,
+   33,
+   32,
+   1
+  ],
+  "hw_snow_deep_q25_c2": [
+   "winter",
+   398,
+   330,
+   64,
+   33,
+   32,
+   1
+  ],
+  "hw_snow_deep_q26_c0": [
+   "winter",
+   464,
+   330,
+   64,
+   33,
+   32,
+   1
+  ],
+  "hw_snow_deep_q26_c1": [
+   "winter",
+   530,
+   330,
+   64,
+   33,
+   32,
+   1
+  ],
+  "hw_snow_deep_q26_c2": [
+   "winter",
+   596,
+   330,
+   64,
+   33,
+   32,
+   1
+  ],
+  "hw_snow_deep_q27_c0": [
+   "winter",
+   662,
+   330,
+   64,
+   33,
+   32,
+   1
+  ],
+  "hw_snow_deep_q27_c1": [
+   "winter",
+   728,
+   330,
+   64,
+   33,
+   32,
+   1
+  ],
+  "hw_snow_deep_q27_c2": [
+   "winter",
+   794,
+   330,
+   64,
+   33,
+   32,
+   1
+  ],
+  "hw_snow_deep_q30_c0": [
+   "winter",
+   860,
+   330,
+   64,
+   33,
+   32,
+   1
+  ],
+  "hw_snow_deep_q30_c1": [
+   "winter",
+   926,
+   330,
+   64,
+   33,
+   32,
+   1
+  ],
+  "hw_snow_deep_q30_c2": [
+   "winter",
+   2,
+   365,
+   64,
+   33,
+   32,
+   1
+  ],
+  "hw_snow_deep_q30_c3": [
+   "winter",
+   68,
+   365,
+   64,
+   33,
+   32,
+   1
+  ],
+  "hw_snow_deep_q31_c0": [
+   "winter",
+   134,
+   365,
+   64,
+   33,
+   32,
+   1
+  ],
+  "hw_snow_deep_q31_c1": [
+   "winter",
+   200,
+   365,
+   64,
+   33,
+   32,
+   1
+  ],
+  "hw_snow_deep_q31_c2": [
+   "winter",
+   266,
+   365,
+   64,
+   33,
+   32,
+   1
+  ],
+  "hw_snow_deep_q31_c3": [
+   "winter",
+   332,
+   365,
+   64,
+   33,
+   32,
+   1
+  ],
+  "hw_snow_deep_q32_c0": [
+   "winter",
+   398,
+   365,
+   64,
+   33,
+   32,
+   1
+  ],
+  "hw_snow_deep_q32_c1": [
+   "winter",
+   464,
+   365,
+   64,
+   33,
+   32,
+   1
+  ],
+  "hw_snow_deep_q32_c2": [
+   "winter",
+   530,
+   365,
+   64,
+   33,
+   32,
+   1
+  ],
+  "hw_snow_deep_q32_c3": [
+   "winter",
+   596,
+   365,
+   64,
+   33,
+   32,
+   1
+  ],
+  "hw_snow_deep_q33_c0": [
+   "winter",
+   662,
+   365,
+   64,
+   33,
+   32,
+   1
+  ],
+  "hw_snow_deep_q33_c1": [
+   "winter",
+   728,
+   365,
+   64,
+   33,
+   32,
+   1
+  ],
+  "hw_snow_deep_q33_c2": [
+   "winter",
+   794,
+   365,
+   64,
+   33,
+   32,
+   1
+  ],
+  "hw_snow_deep_q33_c3": [
+   "winter",
+   860,
+   365,
+   64,
+   33,
+   32,
+   1
+  ],
+  "hw_snow_deep_q34_c0": [
+   "winter",
+   926,
+   365,
+   64,
+   33,
+   32,
+   1
+  ],
+  "hw_snow_deep_q34_c1": [
+   "winter",
+   2,
+   400,
+   64,
+   33,
+   32,
+   1
+  ],
+  "hw_snow_deep_q34_c2": [
+   "winter",
+   68,
+   400,
+   64,
+   33,
+   32,
+   1
+  ],
+  "hw_snow_deep_q35_c0": [
+   "winter",
+   134,
+   400,
+   64,
+   33,
+   32,
+   1
+  ],
+  "hw_snow_deep_q35_c1": [
+   "winter",
+   200,
+   400,
+   64,
+   33,
+   32,
+   1
+  ],
+  "hw_snow_deep_q35_c2": [
+   "winter",
+   266,
+   400,
+   64,
+   33,
+   32,
+   1
+  ],
+  "hw_snow_deep_q36_c0": [
+   "winter",
+   332,
+   400,
+   64,
+   33,
+   32,
+   1
+  ],
+  "hw_snow_deep_q36_c1": [
+   "winter",
+   398,
+   400,
+   64,
+   33,
+   32,
+   1
+  ],
+  "hw_snow_deep_q36_c2": [
+   "winter",
+   464,
+   400,
+   64,
+   33,
+   32,
+   1
+  ],
+  "hw_snow_deep_q37_c0": [
+   "winter",
+   530,
+   400,
+   64,
+   33,
+   32,
+   1
+  ],
+  "hw_snow_deep_q37_c1": [
+   "winter",
+   596,
+   400,
+   64,
+   33,
+   32,
+   1
+  ],
+  "hw_snow_deep_q37_c2": [
+   "winter",
+   662,
+   400,
+   64,
+   33,
+   32,
+   1
+  ],
+  "hw_snow_deep_q40_c0": [
+   "winter",
+   728,
+   400,
+   64,
+   33,
+   32,
+   1
+  ],
+  "hw_snow_deep_q40_c1": [
+   "winter",
+   794,
+   400,
+   64,
+   33,
+   32,
+   1
+  ],
+  "hw_snow_deep_q40_c2": [
+   "winter",
+   860,
+   400,
+   64,
+   33,
+   32,
+   1
+  ],
+  "hw_snow_deep_q41_c0": [
+   "winter",
+   926,
+   400,
+   64,
+   33,
+   32,
+   1
+  ],
+  "hw_snow_deep_q41_c1": [
+   "winter",
+   2,
+   435,
+   64,
+   33,
+   32,
+   1
+  ],
+  "hw_snow_deep_q41_c2": [
+   "winter",
+   68,
+   435,
+   64,
+   33,
+   32,
+   1
+  ],
+  "hw_snow_deep_q42_c0": [
+   "winter",
+   134,
+   435,
+   64,
+   33,
+   32,
+   1
+  ],
+  "hw_snow_deep_q42_c1": [
+   "winter",
+   200,
+   435,
+   64,
+   33,
+   32,
+   1
+  ],
+  "hw_snow_deep_q42_c2": [
+   "winter",
+   266,
+   435,
+   64,
+   33,
+   32,
+   1
+  ],
+  "hw_snow_deep_q43_c0": [
+   "winter",
+   332,
+   435,
+   64,
+   33,
+   32,
+   1
+  ],
+  "hw_snow_deep_q43_c1": [
+   "winter",
+   398,
+   435,
+   64,
+   33,
+   32,
+   1
+  ],
+  "hw_snow_deep_q43_c2": [
+   "winter",
+   464,
+   435,
+   64,
+   33,
+   32,
+   1
+  ],
+  "hw_snow_deep_q44_c0": [
+   "winter",
+   530,
+   435,
+   64,
+   33,
+   32,
+   1
+  ],
+  "hw_snow_deep_q44_c1": [
+   "winter",
+   596,
+   435,
+   64,
+   33,
+   32,
+   1
+  ],
+  "hw_snow_deep_q44_c2": [
+   "winter",
+   662,
+   435,
+   64,
+   33,
+   32,
+   1
+  ],
+  "hw_snow_deep_q45_c0": [
+   "winter",
+   728,
+   435,
+   64,
+   33,
+   32,
+   1
+  ],
+  "hw_snow_deep_q45_c1": [
+   "winter",
+   794,
+   435,
+   64,
+   33,
+   32,
+   1
+  ],
+  "hw_snow_deep_q45_c2": [
+   "winter",
+   860,
+   435,
+   64,
+   33,
+   32,
+   1
+  ],
+  "hw_snow_deep_q46_c0": [
+   "winter",
+   926,
+   435,
+   64,
+   33,
+   32,
+   1
+  ],
+  "hw_snow_deep_q46_c1": [
+   "winter",
+   2,
+   470,
+   64,
+   33,
+   32,
+   1
+  ],
+  "hw_snow_deep_q46_c2": [
+   "winter",
+   68,
+   470,
+   64,
+   33,
+   32,
+   1
+  ],
+  "hw_snow_deep_q47_c0": [
+   "winter",
+   134,
+   470,
+   64,
+   33,
+   32,
+   1
+  ],
+  "hw_snow_deep_q47_c1": [
+   "winter",
+   200,
+   470,
+   64,
+   33,
+   32,
+   1
+  ],
+  "hw_snow_deep_q47_c2": [
+   "winter",
+   266,
+   470,
+   64,
+   33,
+   32,
+   1
+  ],
+  "hw_snow_deep_q50_c0": [
+   "winter",
+   332,
+   470,
+   64,
+   33,
+   32,
+   1
+  ],
+  "hw_snow_deep_q50_c1": [
+   "winter",
+   398,
+   470,
+   64,
+   33,
+   32,
+   1
+  ],
+  "hw_snow_deep_q50_c2": [
+   "winter",
+   464,
+   470,
+   64,
+   33,
+   32,
+   1
+  ],
+  "hw_snow_deep_q51_c0": [
+   "winter",
+   530,
+   470,
+   64,
+   33,
+   32,
+   1
+  ],
+  "hw_snow_deep_q51_c1": [
+   "winter",
+   596,
+   470,
+   64,
+   33,
+   32,
+   1
+  ],
+  "hw_snow_deep_q51_c2": [
+   "winter",
+   662,
+   470,
+   64,
+   33,
+   32,
+   1
+  ],
+  "hw_snow_deep_q52_c0": [
+   "winter",
+   728,
+   470,
+   64,
+   33,
+   32,
+   1
+  ],
+  "hw_snow_deep_q52_c1": [
+   "winter",
+   794,
+   470,
+   64,
+   33,
+   32,
+   1
+  ],
+  "hw_snow_deep_q52_c2": [
+   "winter",
+   860,
+   470,
+   64,
+   33,
+   32,
+   1
+  ],
+  "hw_snow_deep_q53_c0": [
+   "winter",
+   926,
+   470,
+   64,
+   33,
+   32,
+   1
+  ],
+  "hw_snow_deep_q53_c1": [
+   "winter",
+   2,
+   505,
+   64,
+   33,
+   32,
+   1
+  ],
+  "hw_snow_deep_q53_c2": [
+   "winter",
+   68,
+   505,
+   64,
+   33,
+   32,
+   1
+  ],
+  "hw_snow_deep_q54_c0": [
+   "winter",
+   134,
+   505,
+   64,
+   33,
+   32,
+   1
+  ],
+  "hw_snow_deep_q54_c1": [
+   "winter",
+   200,
+   505,
+   64,
+   33,
+   32,
+   1
+  ],
+  "hw_snow_deep_q54_c2": [
+   "winter",
+   266,
+   505,
+   64,
+   33,
+   32,
+   1
+  ],
+  "hw_snow_deep_q55_c0": [
+   "winter",
+   332,
+   505,
+   64,
+   33,
+   32,
+   1
+  ],
+  "hw_snow_deep_q55_c1": [
+   "winter",
+   398,
+   505,
+   64,
+   33,
+   32,
+   1
+  ],
+  "hw_snow_deep_q55_c2": [
+   "winter",
+   464,
+   505,
+   64,
+   33,
+   32,
+   1
+  ],
+  "hw_snow_deep_q56_c0": [
+   "winter",
+   530,
+   505,
+   64,
+   33,
+   32,
+   1
+  ],
+  "hw_snow_deep_q56_c1": [
+   "winter",
+   596,
+   505,
+   64,
+   33,
+   32,
+   1
+  ],
+  "hw_snow_deep_q56_c2": [
+   "winter",
+   662,
+   505,
+   64,
+   33,
+   32,
+   1
+  ],
+  "hw_snow_deep_q57_c0": [
+   "winter",
+   728,
+   505,
+   64,
+   33,
+   32,
+   1
+  ],
+  "hw_snow_deep_q57_c1": [
+   "winter",
+   794,
+   505,
+   64,
+   33,
+   32,
+   1
+  ],
+  "hw_snow_deep_q57_c2": [
+   "winter",
+   860,
+   505,
+   64,
+   33,
+   32,
+   1
+  ],
+  "hw_snow_deep_q60_c0": [
+   "winter",
+   926,
+   505,
+   64,
+   33,
+   32,
+   1
+  ],
+  "hw_snow_deep_q60_c1": [
+   "winter",
+   2,
+   540,
+   64,
+   33,
+   32,
+   1
+  ],
+  "hw_snow_deep_q60_c2": [
+   "winter",
+   68,
+   540,
+   64,
+   33,
+   32,
+   1
+  ],
+  "hw_snow_deep_q61_c0": [
+   "winter",
+   134,
+   540,
+   64,
+   33,
+   32,
+   1
+  ],
+  "hw_snow_deep_q61_c1": [
+   "winter",
+   200,
+   540,
+   64,
+   33,
+   32,
+   1
+  ],
+  "hw_snow_deep_q61_c2": [
+   "winter",
+   266,
+   540,
+   64,
+   33,
+   32,
+   1
+  ],
+  "hw_snow_deep_q62_c0": [
+   "winter",
+   332,
+   540,
+   64,
+   33,
+   32,
+   1
+  ],
+  "hw_snow_deep_q62_c1": [
+   "winter",
+   398,
+   540,
+   64,
+   33,
+   32,
+   1
+  ],
+  "hw_snow_deep_q62_c2": [
+   "winter",
+   464,
+   540,
+   64,
+   33,
+   32,
+   1
+  ],
+  "hw_snow_deep_q63_c0": [
+   "winter",
+   530,
+   540,
+   64,
+   33,
+   32,
+   1
+  ],
+  "hw_snow_deep_q63_c1": [
+   "winter",
+   596,
+   540,
+   64,
+   33,
+   32,
+   1
+  ],
+  "hw_snow_deep_q63_c2": [
+   "winter",
+   662,
+   540,
+   64,
+   33,
+   32,
+   1
+  ],
+  "hw_snow_deep_q64_c0": [
+   "winter",
+   728,
+   540,
+   64,
+   33,
+   32,
+   1
+  ],
+  "hw_snow_deep_q64_c1": [
+   "winter",
+   794,
+   540,
+   64,
+   33,
+   32,
+   1
+  ],
+  "hw_snow_deep_q64_c2": [
+   "winter",
+   860,
+   540,
+   64,
+   33,
+   32,
+   1
+  ],
+  "hw_snow_deep_q65_c0": [
+   "winter",
+   926,
+   540,
+   64,
+   33,
+   32,
+   1
+  ],
+  "hw_snow_deep_q65_c1": [
+   "winter",
+   2,
+   575,
+   64,
+   33,
+   32,
+   1
+  ],
+  "hw_snow_deep_q65_c2": [
+   "winter",
+   68,
+   575,
+   64,
+   33,
+   32,
+   1
+  ],
+  "hw_snow_deep_q66_c0": [
+   "winter",
+   134,
+   575,
+   64,
+   33,
+   32,
+   1
+  ],
+  "hw_snow_deep_q66_c1": [
+   "winter",
+   200,
+   575,
+   64,
+   33,
+   32,
+   1
+  ],
+  "hw_snow_deep_q66_c2": [
+   "winter",
+   266,
+   575,
+   64,
+   33,
+   32,
+   1
+  ],
+  "hw_snow_deep_q67_c0": [
+   "winter",
+   332,
+   575,
+   64,
+   33,
+   32,
+   1
+  ],
+  "hw_snow_deep_q67_c1": [
+   "winter",
+   398,
+   575,
+   64,
+   33,
+   32,
+   1
+  ],
+  "hw_snow_deep_q67_c2": [
+   "winter",
+   464,
+   575,
+   64,
+   33,
+   32,
+   1
+  ],
+  "hw_snow_deep_q70_c0": [
+   "winter",
+   530,
+   575,
+   64,
+   33,
+   32,
+   1
+  ],
+  "hw_snow_deep_q70_c1": [
+   "winter",
+   596,
+   575,
+   64,
+   33,
+   32,
+   1
+  ],
+  "hw_snow_deep_q70_c2": [
+   "winter",
+   662,
+   575,
+   64,
+   33,
+   32,
+   1
+  ],
+  "hw_snow_deep_q71_c0": [
+   "winter",
+   728,
+   575,
+   64,
+   33,
+   32,
+   1
+  ],
+  "hw_snow_deep_q71_c1": [
+   "winter",
+   794,
+   575,
+   64,
+   33,
+   32,
+   1
+  ],
+  "hw_snow_deep_q71_c2": [
+   "winter",
+   860,
+   575,
+   64,
+   33,
+   32,
+   1
+  ],
+  "hw_snow_deep_q72_c0": [
+   "winter",
+   926,
+   575,
+   64,
+   33,
+   32,
+   1
+  ],
+  "hw_snow_deep_q72_c1": [
+   "winter",
+   2,
+   610,
+   64,
+   33,
+   32,
+   1
+  ],
+  "hw_snow_deep_q72_c2": [
+   "winter",
+   68,
+   610,
+   64,
+   33,
+   32,
+   1
+  ],
+  "hw_snow_deep_q73_c0": [
+   "winter",
+   134,
+   610,
+   64,
+   33,
+   32,
+   1
+  ],
+  "hw_snow_deep_q73_c1": [
+   "winter",
+   200,
+   610,
+   64,
+   33,
+   32,
+   1
+  ],
+  "hw_snow_deep_q73_c2": [
+   "winter",
+   266,
+   610,
+   64,
+   33,
+   32,
+   1
+  ],
+  "hw_snow_deep_q74_c0": [
+   "winter",
+   332,
+   610,
+   64,
+   33,
+   32,
+   1
+  ],
+  "hw_snow_deep_q74_c1": [
+   "winter",
+   398,
+   610,
+   64,
+   33,
+   32,
+   1
+  ],
+  "hw_snow_deep_q74_c2": [
+   "winter",
+   464,
+   610,
+   64,
+   33,
+   32,
+   1
+  ],
+  "hw_snow_deep_q75_c0": [
+   "winter",
+   530,
+   610,
+   64,
+   33,
+   32,
+   1
+  ],
+  "hw_snow_deep_q75_c1": [
+   "winter",
+   596,
+   610,
+   64,
+   33,
+   32,
+   1
+  ],
+  "hw_snow_deep_q75_c2": [
+   "winter",
+   662,
+   610,
+   64,
+   33,
+   32,
+   1
+  ],
+  "hw_snow_deep_q76_c0": [
+   "winter",
+   728,
+   610,
+   64,
+   33,
+   32,
+   1
+  ],
+  "hw_snow_deep_q76_c1": [
+   "winter",
+   794,
+   610,
+   64,
+   33,
+   32,
+   1
+  ],
+  "hw_snow_deep_q76_c2": [
+   "winter",
+   860,
+   610,
+   64,
+   33,
+   32,
+   1
+  ],
+  "hw_snow_deep_q77_c0": [
+   "winter",
+   926,
+   610,
+   64,
+   33,
+   32,
+   1
+  ],
+  "hw_snow_deep_q77_c1": [
+   "winter",
+   2,
+   645,
+   64,
+   33,
+   32,
+   1
+  ],
+  "hw_snow_deep_q77_c2": [
+   "winter",
+   68,
+   645,
+   64,
+   33,
+   32,
+   1
+  ],
+  "hw_snow_trod_q00_c0": [
+   "winter",
+   134,
+   645,
+   64,
+   33,
+   32,
+   1
+  ],
+  "hw_snow_trod_q00_c1": [
+   "winter",
+   200,
+   645,
+   64,
+   33,
+   32,
+   1
+  ],
+  "hw_snow_trod_q00_c2": [
+   "winter",
+   266,
+   645,
+   64,
+   33,
+   32,
+   1
+  ],
+  "hw_snow_trod_q00_c3": [
+   "winter",
+   332,
+   645,
+   64,
+   33,
+   32,
+   1
+  ],
+  "hw_snow_trod_q01_c0": [
+   "winter",
+   398,
+   645,
+   64,
+   33,
+   32,
+   1
+  ],
+  "hw_snow_trod_q01_c1": [
+   "winter",
+   464,
+   645,
+   64,
+   33,
+   32,
+   1
+  ],
+  "hw_snow_trod_q01_c2": [
+   "winter",
+   530,
+   645,
+   64,
+   33,
+   32,
+   1
+  ],
+  "hw_snow_trod_q01_c3": [
+   "winter",
+   596,
+   645,
+   64,
+   33,
+   32,
+   1
+  ],
+  "hw_snow_trod_q02_c0": [
+   "winter",
+   662,
+   645,
+   64,
+   33,
+   32,
+   1
+  ],
+  "hw_snow_trod_q02_c1": [
+   "winter",
+   728,
+   645,
+   64,
+   33,
+   32,
+   1
+  ],
+  "hw_snow_trod_q02_c2": [
+   "winter",
+   794,
+   645,
+   64,
+   33,
+   32,
+   1
+  ],
+  "hw_snow_trod_q02_c3": [
+   "winter",
+   860,
+   645,
+   64,
+   33,
+   32,
+   1
+  ],
+  "hw_snow_trod_q03_c0": [
+   "winter",
+   926,
+   645,
+   64,
+   33,
+   32,
+   1
+  ],
+  "hw_snow_trod_q03_c1": [
+   "winter",
+   2,
+   680,
+   64,
+   33,
+   32,
+   1
+  ],
+  "hw_snow_trod_q03_c2": [
+   "winter",
+   68,
+   680,
+   64,
+   33,
+   32,
+   1
+  ],
+  "hw_snow_trod_q03_c3": [
+   "winter",
+   134,
+   680,
+   64,
+   33,
+   32,
+   1
+  ],
+  "hw_snow_trod_q04_c0": [
+   "winter",
+   200,
+   680,
+   64,
+   33,
+   32,
+   1
+  ],
+  "hw_snow_trod_q04_c1": [
+   "winter",
+   266,
+   680,
+   64,
+   33,
+   32,
+   1
+  ],
+  "hw_snow_trod_q04_c2": [
+   "winter",
+   332,
+   680,
+   64,
+   33,
+   32,
+   1
+  ],
+  "hw_snow_trod_q05_c0": [
+   "winter",
+   398,
+   680,
+   64,
+   33,
+   32,
+   1
+  ],
+  "hw_snow_trod_q05_c1": [
+   "winter",
+   464,
+   680,
+   64,
+   33,
+   32,
+   1
+  ],
+  "hw_snow_trod_q05_c2": [
+   "winter",
+   530,
+   680,
+   64,
+   33,
+   32,
+   1
+  ],
+  "hw_snow_trod_q06_c0": [
+   "winter",
+   596,
+   680,
+   64,
+   33,
+   32,
+   1
+  ],
+  "hw_snow_trod_q06_c1": [
+   "winter",
+   662,
+   680,
+   64,
+   33,
+   32,
+   1
+  ],
+  "hw_snow_trod_q06_c2": [
+   "winter",
+   728,
+   680,
+   64,
+   33,
+   32,
+   1
+  ],
+  "hw_snow_trod_q07_c0": [
+   "winter",
+   794,
+   680,
+   64,
+   33,
+   32,
+   1
+  ],
+  "hw_snow_trod_q07_c1": [
+   "winter",
+   860,
+   680,
+   64,
+   33,
+   32,
+   1
+  ],
+  "hw_snow_trod_q07_c2": [
+   "winter",
+   926,
+   680,
+   64,
+   33,
+   32,
+   1
+  ],
+  "hw_snow_trod_q10_c0": [
+   "winter",
+   2,
+   715,
+   64,
+   33,
+   32,
+   1
+  ],
+  "hw_snow_trod_q10_c1": [
+   "winter",
+   68,
+   715,
+   64,
+   33,
+   32,
+   1
+  ],
+  "hw_snow_trod_q10_c2": [
+   "winter",
+   134,
+   715,
+   64,
+   33,
+   32,
+   1
+  ],
+  "hw_snow_trod_q10_c3": [
+   "winter",
+   200,
+   715,
+   64,
+   33,
+   32,
+   1
+  ],
+  "hw_snow_trod_q11_c0": [
+   "winter",
+   266,
+   715,
+   64,
+   33,
+   32,
+   1
+  ],
+  "hw_snow_trod_q11_c1": [
+   "winter",
+   332,
+   715,
+   64,
+   33,
+   32,
+   1
+  ],
+  "hw_snow_trod_q11_c2": [
+   "winter",
+   398,
+   715,
+   64,
+   33,
+   32,
+   1
+  ],
+  "hw_snow_trod_q11_c3": [
+   "winter",
+   464,
+   715,
+   64,
+   33,
+   32,
+   1
+  ],
+  "hw_snow_trod_q12_c0": [
+   "winter",
+   530,
+   715,
+   64,
+   33,
+   32,
+   1
+  ],
+  "hw_snow_trod_q12_c1": [
+   "winter",
+   596,
+   715,
+   64,
+   33,
+   32,
+   1
+  ],
+  "hw_snow_trod_q12_c2": [
+   "winter",
+   662,
+   715,
+   64,
+   33,
+   32,
+   1
+  ],
+  "hw_snow_trod_q12_c3": [
+   "winter",
+   728,
+   715,
+   64,
+   33,
+   32,
+   1
+  ],
+  "hw_snow_trod_q13_c0": [
+   "winter",
+   794,
+   715,
+   64,
+   33,
+   32,
+   1
+  ],
+  "hw_snow_trod_q13_c1": [
+   "winter",
+   860,
+   715,
+   64,
+   33,
+   32,
+   1
+  ],
+  "hw_snow_trod_q13_c2": [
+   "winter",
+   926,
+   715,
+   64,
+   33,
+   32,
+   1
+  ],
+  "hw_snow_trod_q13_c3": [
+   "winter",
+   2,
+   750,
+   64,
+   33,
+   32,
+   1
+  ],
+  "hw_snow_trod_q14_c0": [
+   "winter",
+   68,
+   750,
+   64,
+   33,
+   32,
+   1
+  ],
+  "hw_snow_trod_q14_c1": [
+   "winter",
+   134,
+   750,
+   64,
+   33,
+   32,
+   1
+  ],
+  "hw_snow_trod_q14_c2": [
+   "winter",
+   200,
+   750,
+   64,
+   33,
+   32,
+   1
+  ],
+  "hw_snow_trod_q15_c0": [
+   "winter",
+   266,
+   750,
+   64,
+   33,
+   32,
+   1
+  ],
+  "hw_snow_trod_q15_c1": [
+   "winter",
+   332,
+   750,
+   64,
+   33,
+   32,
+   1
+  ],
+  "hw_snow_trod_q15_c2": [
+   "winter",
+   398,
+   750,
+   64,
+   33,
+   32,
+   1
+  ],
+  "hw_snow_trod_q16_c0": [
+   "winter",
+   464,
+   750,
+   64,
+   33,
+   32,
+   1
+  ],
+  "hw_snow_trod_q16_c1": [
+   "winter",
+   530,
+   750,
+   64,
+   33,
+   32,
+   1
+  ],
+  "hw_snow_trod_q16_c2": [
+   "winter",
+   596,
+   750,
+   64,
+   33,
+   32,
+   1
+  ],
+  "hw_snow_trod_q17_c0": [
+   "winter",
+   662,
+   750,
+   64,
+   33,
+   32,
+   1
+  ],
+  "hw_snow_trod_q17_c1": [
+   "winter",
+   728,
+   750,
+   64,
+   33,
+   32,
+   1
+  ],
+  "hw_snow_trod_q17_c2": [
+   "winter",
+   794,
+   750,
+   64,
+   33,
+   32,
+   1
+  ],
+  "hw_snow_trod_q20_c0": [
+   "winter",
+   860,
+   750,
+   64,
+   33,
+   32,
+   1
+  ],
+  "hw_snow_trod_q20_c1": [
+   "winter",
+   926,
+   750,
+   64,
+   33,
+   32,
+   1
+  ],
+  "hw_snow_trod_q20_c2": [
+   "winter",
+   2,
+   785,
+   64,
+   33,
+   32,
+   1
+  ],
+  "hw_snow_trod_q20_c3": [
+   "winter",
+   68,
+   785,
+   64,
+   33,
+   32,
+   1
+  ],
+  "hw_snow_trod_q21_c0": [
+   "winter",
+   134,
+   785,
+   64,
+   33,
+   32,
+   1
+  ],
+  "hw_snow_trod_q21_c1": [
+   "winter",
+   200,
+   785,
+   64,
+   33,
+   32,
+   1
+  ],
+  "hw_snow_trod_q21_c2": [
+   "winter",
+   266,
+   785,
+   64,
+   33,
+   32,
+   1
+  ],
+  "hw_snow_trod_q21_c3": [
+   "winter",
+   332,
+   785,
+   64,
+   33,
+   32,
+   1
+  ],
+  "hw_snow_trod_q22_c0": [
+   "winter",
+   398,
+   785,
+   64,
+   33,
+   32,
+   1
+  ],
+  "hw_snow_trod_q22_c1": [
+   "winter",
+   464,
+   785,
+   64,
+   33,
+   32,
+   1
+  ],
+  "hw_snow_trod_q22_c2": [
+   "winter",
+   530,
+   785,
+   64,
+   33,
+   32,
+   1
+  ],
+  "hw_snow_trod_q22_c3": [
+   "winter",
+   596,
+   785,
+   64,
+   33,
+   32,
+   1
+  ],
+  "hw_snow_trod_q23_c0": [
+   "winter",
+   662,
+   785,
+   64,
+   33,
+   32,
+   1
+  ],
+  "hw_snow_trod_q23_c1": [
+   "winter",
+   728,
+   785,
+   64,
+   33,
+   32,
+   1
+  ],
+  "hw_snow_trod_q23_c2": [
+   "winter",
+   794,
+   785,
+   64,
+   33,
+   32,
+   1
+  ],
+  "hw_snow_trod_q23_c3": [
+   "winter",
+   860,
+   785,
+   64,
+   33,
+   32,
+   1
+  ],
+  "hw_snow_trod_q24_c0": [
+   "winter",
+   926,
+   785,
+   64,
+   33,
+   32,
+   1
+  ],
+  "hw_snow_trod_q24_c1": [
+   "winter",
+   2,
+   820,
+   64,
+   33,
+   32,
+   1
+  ],
+  "hw_snow_trod_q24_c2": [
+   "winter",
+   68,
+   820,
+   64,
+   33,
+   32,
+   1
+  ],
+  "hw_snow_trod_q25_c0": [
+   "winter",
+   134,
+   820,
+   64,
+   33,
+   32,
+   1
+  ],
+  "hw_snow_trod_q25_c1": [
+   "winter",
+   200,
+   820,
+   64,
+   33,
+   32,
+   1
+  ],
+  "hw_snow_trod_q25_c2": [
+   "winter",
+   266,
+   820,
+   64,
+   33,
+   32,
+   1
+  ],
+  "hw_snow_trod_q26_c0": [
+   "winter",
+   332,
+   820,
+   64,
+   33,
+   32,
+   1
+  ],
+  "hw_snow_trod_q26_c1": [
+   "winter",
+   398,
+   820,
+   64,
+   33,
+   32,
+   1
+  ],
+  "hw_snow_trod_q26_c2": [
+   "winter",
+   464,
+   820,
+   64,
+   33,
+   32,
+   1
+  ],
+  "hw_snow_trod_q27_c0": [
+   "winter",
+   530,
+   820,
+   64,
+   33,
+   32,
+   1
+  ],
+  "hw_snow_trod_q27_c1": [
+   "winter",
+   596,
+   820,
+   64,
+   33,
+   32,
+   1
+  ],
+  "hw_snow_trod_q27_c2": [
+   "winter",
+   662,
+   820,
+   64,
+   33,
+   32,
+   1
+  ],
+  "hw_snow_trod_q30_c0": [
+   "winter",
+   728,
+   820,
+   64,
+   33,
+   32,
+   1
+  ],
+  "hw_snow_trod_q30_c1": [
+   "winter",
+   794,
+   820,
+   64,
+   33,
+   32,
+   1
+  ],
+  "hw_snow_trod_q30_c2": [
+   "winter",
+   860,
+   820,
+   64,
+   33,
+   32,
+   1
+  ],
+  "hw_snow_trod_q30_c3": [
+   "winter",
+   926,
+   820,
+   64,
+   33,
+   32,
+   1
+  ],
+  "hw_snow_trod_q31_c0": [
+   "winter",
+   2,
+   855,
+   64,
+   33,
+   32,
+   1
+  ],
+  "hw_snow_trod_q31_c1": [
+   "winter",
+   68,
+   855,
+   64,
+   33,
+   32,
+   1
+  ],
+  "hw_snow_trod_q31_c2": [
+   "winter",
+   134,
+   855,
+   64,
+   33,
+   32,
+   1
+  ],
+  "hw_snow_trod_q31_c3": [
+   "winter",
+   200,
+   855,
+   64,
+   33,
+   32,
+   1
+  ],
+  "hw_snow_trod_q32_c0": [
+   "winter",
+   266,
+   855,
+   64,
+   33,
+   32,
+   1
+  ],
+  "hw_snow_trod_q32_c1": [
+   "winter",
+   332,
+   855,
+   64,
+   33,
+   32,
+   1
+  ],
+  "hw_snow_trod_q32_c2": [
+   "winter",
+   398,
+   855,
+   64,
+   33,
+   32,
+   1
+  ],
+  "hw_snow_trod_q32_c3": [
+   "winter",
+   464,
+   855,
+   64,
+   33,
+   32,
+   1
+  ],
+  "hw_snow_trod_q33_c0": [
+   "winter",
+   530,
+   855,
+   64,
+   33,
+   32,
+   1
+  ],
+  "hw_snow_trod_q33_c1": [
+   "winter",
+   596,
+   855,
+   64,
+   33,
+   32,
+   1
+  ],
+  "hw_snow_trod_q33_c2": [
+   "winter",
+   662,
+   855,
+   64,
+   33,
+   32,
+   1
+  ],
+  "hw_snow_trod_q33_c3": [
+   "winter",
+   728,
+   855,
+   64,
+   33,
+   32,
+   1
+  ],
+  "hw_snow_trod_q34_c0": [
+   "winter",
+   794,
+   855,
+   64,
+   33,
+   32,
+   1
+  ],
+  "hw_snow_trod_q34_c1": [
+   "winter",
+   860,
+   855,
+   64,
+   33,
+   32,
+   1
+  ],
+  "hw_snow_trod_q34_c2": [
+   "winter",
+   926,
+   855,
+   64,
+   33,
+   32,
+   1
+  ],
+  "hw_snow_trod_q35_c0": [
+   "winter",
+   2,
+   890,
+   64,
+   33,
+   32,
+   1
+  ],
+  "hw_snow_trod_q35_c1": [
+   "winter",
+   68,
+   890,
+   64,
+   33,
+   32,
+   1
+  ],
+  "hw_snow_trod_q35_c2": [
+   "winter",
+   134,
+   890,
+   64,
+   33,
+   32,
+   1
+  ],
+  "hw_snow_trod_q36_c0": [
+   "winter",
+   200,
+   890,
+   64,
+   33,
+   32,
+   1
+  ],
+  "hw_snow_trod_q36_c1": [
+   "winter",
+   266,
+   890,
+   64,
+   33,
+   32,
+   1
+  ],
+  "hw_snow_trod_q36_c2": [
+   "winter",
+   332,
+   890,
+   64,
+   33,
+   32,
+   1
+  ],
+  "hw_snow_trod_q37_c0": [
+   "winter",
+   398,
+   890,
+   64,
+   33,
+   32,
+   1
+  ],
+  "hw_snow_trod_q37_c1": [
+   "winter",
+   464,
+   890,
+   64,
+   33,
+   32,
+   1
+  ],
+  "hw_snow_trod_q37_c2": [
+   "winter",
+   530,
+   890,
+   64,
+   33,
+   32,
+   1
+  ],
+  "hw_snow_trod_q40_c0": [
+   "winter",
+   596,
+   890,
+   64,
+   33,
+   32,
+   1
+  ],
+  "hw_snow_trod_q40_c1": [
+   "winter",
+   662,
+   890,
+   64,
+   33,
+   32,
+   1
+  ],
+  "hw_snow_trod_q40_c2": [
+   "winter",
+   728,
+   890,
+   64,
+   33,
+   32,
+   1
+  ],
+  "hw_snow_trod_q41_c0": [
+   "winter",
+   794,
+   890,
+   64,
+   33,
+   32,
+   1
+  ],
+  "hw_snow_trod_q41_c1": [
+   "winter",
+   860,
+   890,
+   64,
+   33,
+   32,
+   1
+  ],
+  "hw_snow_trod_q41_c2": [
+   "winter",
+   926,
+   890,
+   64,
+   33,
+   32,
+   1
+  ],
+  "hw_snow_trod_q42_c0": [
+   "winter",
+   2,
+   925,
+   64,
+   33,
+   32,
+   1
+  ],
+  "hw_snow_trod_q42_c1": [
+   "winter",
+   68,
+   925,
+   64,
+   33,
+   32,
+   1
+  ],
+  "hw_snow_trod_q42_c2": [
+   "winter",
+   134,
+   925,
+   64,
+   33,
+   32,
+   1
+  ],
+  "hw_snow_trod_q43_c0": [
+   "winter",
+   200,
+   925,
+   64,
+   33,
+   32,
+   1
+  ],
+  "hw_snow_trod_q43_c1": [
+   "winter",
+   266,
+   925,
+   64,
+   33,
+   32,
+   1
+  ],
+  "hw_snow_trod_q43_c2": [
+   "winter",
+   332,
+   925,
+   64,
+   33,
+   32,
+   1
+  ],
+  "hw_snow_trod_q44_c0": [
+   "winter",
+   398,
+   925,
+   64,
+   33,
+   32,
+   1
+  ],
+  "hw_snow_trod_q44_c1": [
+   "winter",
+   464,
+   925,
+   64,
+   33,
+   32,
+   1
+  ],
+  "hw_snow_trod_q44_c2": [
+   "winter",
+   530,
+   925,
+   64,
+   33,
+   32,
+   1
+  ],
+  "hw_snow_trod_q45_c0": [
+   "winter",
+   596,
+   925,
+   64,
+   33,
+   32,
+   1
+  ],
+  "hw_snow_trod_q45_c1": [
+   "winter",
+   662,
+   925,
+   64,
+   33,
+   32,
+   1
+  ],
+  "hw_snow_trod_q45_c2": [
+   "winter",
+   728,
+   925,
+   64,
+   33,
+   32,
+   1
+  ],
+  "hw_snow_trod_q46_c0": [
+   "winter",
+   794,
+   925,
+   64,
+   33,
+   32,
+   1
+  ],
+  "hw_snow_trod_q46_c1": [
+   "winter",
+   860,
+   925,
+   64,
+   33,
+   32,
+   1
+  ],
+  "hw_snow_trod_q46_c2": [
+   "winter",
+   926,
+   925,
+   64,
+   33,
+   32,
+   1
+  ],
+  "hw_snow_trod_q47_c0": [
+   "winter",
+   2,
+   960,
+   64,
+   33,
+   32,
+   1
+  ],
+  "hw_snow_trod_q47_c1": [
+   "winter",
+   68,
+   960,
+   64,
+   33,
+   32,
+   1
+  ],
+  "hw_snow_trod_q47_c2": [
+   "winter",
+   134,
+   960,
+   64,
+   33,
+   32,
+   1
+  ],
+  "hw_snow_trod_q50_c0": [
+   "winter",
+   200,
+   960,
+   64,
+   33,
+   32,
+   1
+  ],
+  "hw_snow_trod_q50_c1": [
+   "winter",
+   266,
+   960,
+   64,
+   33,
+   32,
+   1
+  ],
+  "hw_snow_trod_q50_c2": [
+   "winter",
+   332,
+   960,
+   64,
+   33,
+   32,
+   1
+  ],
+  "hw_snow_trod_q51_c0": [
+   "winter",
+   398,
+   960,
+   64,
+   33,
+   32,
+   1
+  ],
+  "hw_snow_trod_q51_c1": [
+   "winter",
+   464,
+   960,
+   64,
+   33,
+   32,
+   1
+  ],
+  "hw_snow_trod_q51_c2": [
+   "winter",
+   530,
+   960,
+   64,
+   33,
+   32,
+   1
+  ],
+  "hw_snow_trod_q52_c0": [
+   "winter",
+   596,
+   960,
+   64,
+   33,
+   32,
+   1
+  ],
+  "hw_snow_trod_q52_c1": [
+   "winter",
+   662,
+   960,
+   64,
+   33,
+   32,
+   1
+  ],
+  "hw_snow_trod_q52_c2": [
+   "winter",
+   728,
+   960,
+   64,
+   33,
+   32,
+   1
+  ],
+  "hw_snow_trod_q53_c0": [
+   "winter",
+   794,
+   960,
+   64,
+   33,
+   32,
+   1
+  ],
+  "hw_snow_trod_q53_c1": [
+   "winter",
+   860,
+   960,
+   64,
+   33,
+   32,
+   1
+  ],
+  "hw_snow_trod_q53_c2": [
+   "winter",
+   926,
+   960,
+   64,
+   33,
+   32,
+   1
+  ],
+  "hw_snow_trod_q54_c0": [
+   "winter2",
+   2,
+   2,
+   64,
+   33,
+   32,
+   1
+  ],
+  "hw_snow_trod_q54_c1": [
+   "winter2",
+   68,
+   2,
+   64,
+   33,
+   32,
+   1
+  ],
+  "hw_snow_trod_q54_c2": [
+   "winter2",
+   134,
+   2,
+   64,
+   33,
+   32,
+   1
+  ],
+  "hw_snow_trod_q55_c0": [
+   "winter2",
+   200,
+   2,
+   64,
+   33,
+   32,
+   1
+  ],
+  "hw_snow_trod_q55_c1": [
+   "winter2",
+   266,
+   2,
+   64,
+   33,
+   32,
+   1
+  ],
+  "hw_snow_trod_q55_c2": [
+   "winter2",
+   332,
+   2,
+   64,
+   33,
+   32,
+   1
+  ],
+  "hw_snow_trod_q56_c0": [
+   "winter2",
+   398,
+   2,
+   64,
+   33,
+   32,
+   1
+  ],
+  "hw_snow_trod_q56_c1": [
+   "winter2",
+   464,
+   2,
+   64,
+   33,
+   32,
+   1
+  ],
+  "hw_snow_trod_q56_c2": [
+   "winter2",
+   530,
+   2,
+   64,
+   33,
+   32,
+   1
+  ],
+  "hw_snow_trod_q57_c0": [
+   "winter2",
+   596,
+   2,
+   64,
+   33,
+   32,
+   1
+  ],
+  "hw_snow_trod_q57_c1": [
+   "winter2",
+   662,
+   2,
+   64,
+   33,
+   32,
+   1
+  ],
+  "hw_snow_trod_q57_c2": [
+   "winter2",
+   728,
+   2,
+   64,
+   33,
+   32,
+   1
+  ],
+  "hw_snow_trod_q60_c0": [
+   "winter2",
+   794,
+   2,
+   64,
+   33,
+   32,
+   1
+  ],
+  "hw_snow_trod_q60_c1": [
+   "winter2",
+   860,
+   2,
+   64,
+   33,
+   32,
+   1
+  ],
+  "hw_snow_trod_q60_c2": [
+   "winter2",
+   926,
+   2,
+   64,
+   33,
+   32,
+   1
+  ],
+  "hw_snow_trod_q61_c0": [
+   "winter2",
+   2,
+   37,
+   64,
+   33,
+   32,
+   1
+  ],
+  "hw_snow_trod_q61_c1": [
+   "winter2",
+   68,
+   37,
+   64,
+   33,
+   32,
+   1
+  ],
+  "hw_snow_trod_q61_c2": [
+   "winter2",
+   134,
+   37,
+   64,
+   33,
+   32,
+   1
+  ],
+  "hw_snow_trod_q62_c0": [
+   "winter2",
+   200,
+   37,
+   64,
+   33,
+   32,
+   1
+  ],
+  "hw_snow_trod_q62_c1": [
+   "winter2",
+   266,
+   37,
+   64,
+   33,
+   32,
+   1
+  ],
+  "hw_snow_trod_q62_c2": [
+   "winter2",
+   332,
+   37,
+   64,
+   33,
+   32,
+   1
+  ],
+  "hw_snow_trod_q63_c0": [
+   "winter2",
+   398,
+   37,
+   64,
+   33,
+   32,
+   1
+  ],
+  "hw_snow_trod_q63_c1": [
+   "winter2",
+   464,
+   37,
+   64,
+   33,
+   32,
+   1
+  ],
+  "hw_snow_trod_q63_c2": [
+   "winter2",
+   530,
+   37,
+   64,
+   33,
+   32,
+   1
+  ],
+  "hw_snow_trod_q64_c0": [
+   "winter2",
+   596,
+   37,
+   64,
+   33,
+   32,
+   1
+  ],
+  "hw_snow_trod_q64_c1": [
+   "winter2",
+   662,
+   37,
+   64,
+   33,
+   32,
+   1
+  ],
+  "hw_snow_trod_q64_c2": [
+   "winter2",
+   728,
+   37,
+   64,
+   33,
+   32,
+   1
+  ],
+  "hw_snow_trod_q65_c0": [
+   "winter2",
+   794,
+   37,
+   64,
+   33,
+   32,
+   1
+  ],
+  "hw_snow_trod_q65_c1": [
+   "winter2",
+   860,
+   37,
+   64,
+   33,
+   32,
+   1
+  ],
+  "hw_snow_trod_q65_c2": [
+   "winter2",
+   926,
+   37,
+   64,
+   33,
+   32,
+   1
+  ],
+  "hw_snow_trod_q66_c0": [
+   "winter2",
+   2,
+   72,
+   64,
+   33,
+   32,
+   1
+  ],
+  "hw_snow_trod_q66_c1": [
+   "winter2",
+   68,
+   72,
+   64,
+   33,
+   32,
+   1
+  ],
+  "hw_snow_trod_q66_c2": [
+   "winter2",
+   134,
+   72,
+   64,
+   33,
+   32,
+   1
+  ],
+  "hw_snow_trod_q67_c0": [
+   "winter2",
+   200,
+   72,
+   64,
+   33,
+   32,
+   1
+  ],
+  "hw_snow_trod_q67_c1": [
+   "winter2",
+   266,
+   72,
+   64,
+   33,
+   32,
+   1
+  ],
+  "hw_snow_trod_q67_c2": [
+   "winter2",
+   332,
+   72,
+   64,
+   33,
+   32,
+   1
+  ],
+  "hw_snow_trod_q70_c0": [
+   "winter2",
+   398,
+   72,
+   64,
+   33,
+   32,
+   1
+  ],
+  "hw_snow_trod_q70_c1": [
+   "winter2",
+   464,
+   72,
+   64,
+   33,
+   32,
+   1
+  ],
+  "hw_snow_trod_q70_c2": [
+   "winter2",
+   530,
+   72,
+   64,
+   33,
+   32,
+   1
+  ],
+  "hw_snow_trod_q71_c0": [
+   "winter2",
+   596,
+   72,
+   64,
+   33,
+   32,
+   1
+  ],
+  "hw_snow_trod_q71_c1": [
+   "winter2",
+   662,
+   72,
+   64,
+   33,
+   32,
+   1
+  ],
+  "hw_snow_trod_q71_c2": [
+   "winter2",
+   728,
+   72,
+   64,
+   33,
+   32,
+   1
+  ],
+  "hw_snow_trod_q72_c0": [
+   "winter2",
+   794,
+   72,
+   64,
+   33,
+   32,
+   1
+  ],
+  "hw_snow_trod_q72_c1": [
+   "winter2",
+   860,
+   72,
+   64,
+   33,
+   32,
+   1
+  ],
+  "hw_snow_trod_q72_c2": [
+   "winter2",
+   926,
+   72,
+   64,
+   33,
+   32,
+   1
+  ],
+  "hw_snow_trod_q73_c0": [
+   "winter2",
+   2,
+   107,
+   64,
+   33,
+   32,
+   1
+  ],
+  "hw_snow_trod_q73_c1": [
+   "winter2",
+   68,
+   107,
+   64,
+   33,
+   32,
+   1
+  ],
+  "hw_snow_trod_q73_c2": [
+   "winter2",
+   134,
+   107,
+   64,
+   33,
+   32,
+   1
+  ],
+  "hw_snow_trod_q74_c0": [
+   "winter2",
+   200,
+   107,
+   64,
+   33,
+   32,
+   1
+  ],
+  "hw_snow_trod_q74_c1": [
+   "winter2",
+   266,
+   107,
+   64,
+   33,
+   32,
+   1
+  ],
+  "hw_snow_trod_q74_c2": [
+   "winter2",
+   332,
+   107,
+   64,
+   33,
+   32,
+   1
+  ],
+  "hw_snow_trod_q75_c0": [
+   "winter2",
+   398,
+   107,
+   64,
+   33,
+   32,
+   1
+  ],
+  "hw_snow_trod_q75_c1": [
+   "winter2",
+   464,
+   107,
+   64,
+   33,
+   32,
+   1
+  ],
+  "hw_snow_trod_q75_c2": [
+   "winter2",
+   530,
+   107,
+   64,
+   33,
+   32,
+   1
+  ],
+  "hw_snow_trod_q76_c0": [
+   "winter2",
+   596,
+   107,
+   64,
+   33,
+   32,
+   1
+  ],
+  "hw_snow_trod_q76_c1": [
+   "winter2",
+   662,
+   107,
+   64,
+   33,
+   32,
+   1
+  ],
+  "hw_snow_trod_q76_c2": [
+   "winter2",
+   728,
+   107,
+   64,
+   33,
+   32,
+   1
+  ],
+  "hw_snow_trod_q77_c0": [
+   "winter2",
+   794,
+   107,
+   64,
+   33,
+   32,
+   1
+  ],
+  "hw_snow_trod_q77_c1": [
+   "winter2",
+   860,
+   107,
+   64,
+   33,
+   32,
+   1
+  ],
+  "hw_snow_trod_q77_c2": [
+   "winter2",
+   926,
+   107,
+   64,
+   33,
+   32,
+   1
+  ],
+  "hw_tree_1": [
+   "winter",
+   2,
+   2,
+   88,
+   186,
+   42,
+   177
+  ],
+  "hw_tree_2": [
+   "winter",
+   92,
+   2,
+   89,
+   175,
+   44,
+   165
+  ]
+ }
+}

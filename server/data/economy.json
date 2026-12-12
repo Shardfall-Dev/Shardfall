@@ -1,7 +1,7 @@
 {
  "format": 1,
- "build": "0.254",
- "world": "6e7c113a",
+ "build": "0.263",
+ "world": "510e908f",
  "posts": [
   {
    "key": "apothecary|Sorrel, apothecary",
@@ -11,6 +11,15 @@
    "x": 81.5,
    "y": 324.5,
    "town": null
+  },
+  {
+   "key": "architect|Oswin Marl, master builder",
+   "role": "architect",
+   "kind": "shop",
+   "name": "Oswin Marl, master builder",
+   "x": 1345.34,
+   "y": 393.48,
+   "town": "mynoc"
   },
   {
    "key": "armourer|Ansel, armourer",
@@ -821,6 +830,9 @@
    "scroll.24",
    "book"
   ],
+  "architect": [
+   "survey_rod"
+  ],
   "armourer": [
    "ringmail_tunic",
    "ringmail_sleeves",
@@ -1255,6 +1267,12 @@
   "crossbow": 95,
   "cutlass": 60,
   "dagger": 30,
+  "deed_cottage_stone": 36000,
+  "deed_cottage_timber": 30000,
+  "deed_cottage_whitewash": 36000,
+  "deed_hall_granite": 84000,
+  "deed_hall_timber": 72000,
+  "deed_longhouse_l": 140000,
   "doubleaxe": 100,
   "doublestaff": 90,
   "dragon_arms": 300,
@@ -1468,6 +1486,8 @@
   "sewkit": 6,
   "sextant": 70,
   "shelldust": 2,
+  "shipdeed_caravel": 9500,
+  "shipdeed_sloop": 7500,
   "shirt": 10,
   "shoes": 10,
   "shortbow": 60,
@@ -1487,6 +1507,7 @@
   "studded_sleeves": 38,
   "studded_tunic": 60,
   "sulfurous_ash": 3,
+  "survey_rod": 60,
   "sword": 70,
   "tabard": 16,
   "tetsubo": 110,

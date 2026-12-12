@@ -11,6 +11,14 @@
     0.4
    ]
   ],
+  "sr_bier": [
+   [
+    -0.85,
+    -0.4,
+    0.85,
+    0.4
+   ]
+  ],
   "sr_bone_arch": [
    [
     -1.1,
@@ -39,6 +47,22 @@
     -0.3,
     0.85,
     0.3
+   ]
+  ],
+  "sr_funeral_bell": [
+   [
+    -0.65,
+    -0.18,
+    0.65,
+    0.18
+   ]
+  ],
+  "sr_ghostlamp": [
+   [
+    -0.12,
+    -0.12,
+    0.12,
+    0.12
    ]
   ],
   "sr_mourner": [
@@ -121,6 +145,14 @@
     0.75
    ]
   ],
+  "sr_tombstones": [
+   [
+    -0.6,
+    -0.2,
+    0.6,
+    0.2
+   ]
+  ],
   "sr_urn": [
    [
     -0.2,
@@ -133,11 +165,14 @@
  "contract": "ENV_SPR [atlas, sx, sy, w, h, pivotX, pivotY]; pivot = the game point (tile corner or prop foot) in sprite pixels",
  "kinds": {
   "sr_angel": "prop",
+  "sr_bier": "prop",
   "sr_bone_arch": "prop",
   "sr_bonepile": "prop",
   "sr_brazier": "prop",
   "sr_candles": "prop",
   "sr_coffin": "prop",
+  "sr_funeral_bell": "prop",
+  "sr_ghostlamp": "prop",
   "sr_mourner": "prop",
   "sr_ossuary": "prop",
   "sr_pillar": "prop",
@@ -149,18 +184,29 @@
   "sr_skull_pyramid": "prop",
   "sr_slab": "wall",
   "sr_throne": "prop",
-  "sr_urn": "prop"
+  "sr_tombstones": "prop",
+  "sr_urn": "prop",
+  "sr_wreath": "wall"
  },
  "kit": "crypt-v1",
  "sprites": {
   "sr_angel": [
    "crypt",
-   685,
+   774,
    2,
    99,
    86,
    29,
    71
+  ],
+  "sr_bier": [
+   "crypt",
+   418,
+   150,
+   98,
+   68,
+   39,
+   49
   ],
   "sr_bone_arch": [
    "crypt",
@@ -173,7 +219,7 @@
   ],
   "sr_bonepile": [
    "crypt",
-   569,
+   961,
    150,
    49,
    29,
@@ -182,7 +228,7 @@
   ],
   "sr_brazier": [
    "crypt",
-   124,
+   342,
    150,
    74,
    71,
@@ -191,8 +237,8 @@
   ],
   "sr_candles": [
    "crypt",
-   620,
-   150,
+   2,
+   237,
    41,
    24,
    16,
@@ -200,17 +246,35 @@
   ],
   "sr_coffin": [
    "crypt",
-   277,
+   595,
    150,
    82,
    53,
    34,
    34
   ],
+  "sr_funeral_bell": [
+   "crypt",
+   685,
+   2,
+   87,
+   92,
+   25,
+   80
+  ],
+  "sr_ghostlamp": [
+   "crypt",
+   875,
+   2,
+   73,
+   85,
+   11,
+   80
+  ],
   "sr_mourner": [
    "crypt",
-   786,
    2,
+   150,
    86,
    85,
    26,
@@ -236,7 +300,7 @@
   ],
   "sr_pillar_broken": [
    "crypt",
-   200,
+   518,
    150,
    75,
    66,
@@ -245,8 +309,8 @@
   ],
   "sr_sarcophagus": [
    "crypt",
-   874,
-   2,
+   90,
+   150,
    128,
    80,
    49,
@@ -254,7 +318,7 @@
   ],
   "sr_sarcophagus_open": [
    "crypt",
-   2,
+   220,
    150,
    120,
    75,
@@ -281,7 +345,7 @@
   ],
   "sr_skull_pyramid": [
    "crypt",
-   361,
+   753,
    150,
    64,
    50,
@@ -290,7 +354,7 @@
   ],
   "sr_slab": [
    "crypt",
-   482,
+   874,
    150,
    85,
    43,
@@ -306,14 +370,32 @@
    53,
    120
   ],
+  "sr_tombstones": [
+   "crypt",
+   679,
+   150,
+   72,
+   53,
+   27,
+   41
+  ],
   "sr_urn": [
    "crypt",
-   427,
+   819,
    150,
    53,
    46,
    13,
    39
+  ],
+  "sr_wreath": [
+   "crypt",
+   45,
+   237,
+   50,
+   20,
+   25,
+   9
   ]
  }
 }

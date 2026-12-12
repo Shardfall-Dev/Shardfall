@@ -3,7 +3,7 @@
    catches a system that makes the world tick slow. The world tick is 50 ms; the load test's ceiling for the whole tick with sockets
    is 15 ms on average. Machines differ (a CI runner is slower than a developer machine, and other suites run beside this one), so
    the ceilings are not in milliseconds but in yardsticks: the time the same process takes, between the same ticks, for a plain walk
-   over every body near every character. The times are printed for the record. TICK_BUDGET_SCALE (default 1) widens or narrows
+   over every body near every character of a fixed synthetic crowd (independent of server/data, warmed up first). The times are printed for the record. TICK_BUDGET_SCALE (default 1) widens or narrows
    every ceiling. */
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -46,11 +46,18 @@ test('tick budget: the 200-player crowd steps within its budget, system by syste
   const before = (w.metrics.snapshot().tick.systems as Record<string, { totalMs: number }>); const base: Record<string, number> = {};
   for (const [k, s] of Object.entries(before)) base[k] = s.totalMs;
   /* the yardstick: the same machine's time for a plain walk over every body near every character (the scan the interest step did
-     before its cell snapshots), taken tick by tick between the steps so that a slow or busy machine slows both alike */
-  const grid: Map<number, Set<any>> = (w as any).grid; let sink = 0;
-  const yard = () => { for (const { a } of bots) { const cx = Math.floor(a.s.x / 16), cy = Math.floor(a.s.y / 16);
+     before its cell snapshots), taken tick by tick between the steps so that a slow or busy machine slows both alike. It runs on a FIXED
+     synthetic crowd built here (the same 200 characters and 1,400 other bodies every time, in four cells, every character knowing all),
+     never on the server's data: the world files (colliders, spawners) must not change what the stick measures, which they did when it
+     walked the real grid. It is warmed up before the measured ticks so the JIT has settled. */
+  const grid: Map<number, Set<any>> = new Map(); let sink = 0; const yb: any[] = [];
+  for (let i = 0; i < 1600; i++) { const o: any = { kind: i < 200 ? 'player' : 'creature', realmId: 'r', hidden: false, changed: i % 3 === 0, s: { x: 8 + (i * 7) % 29, y: 8 + (i * 13) % 29 }, known: null };
+    yb.push(o); const k = Math.floor(o.s.y / 16) * 4096 + Math.floor(o.s.x / 16); (grid.get(k) || grid.set(k, new Set()).get(k)!).add(o); }
+  const all = new Set(yb); for (let i = 0; i < 200; i++) yb[i].known = all;
+  const yard = () => { for (let i = 0; i < 200; i++) { const a = yb[i], cx = Math.floor(a.s.x / 16), cy = Math.floor(a.s.y / 16);
     for (let gy = cy - 3; gy <= cy + 3; gy++) for (let gx = cx - 3; gx <= cx + 3; gx++) { const g = grid.get(gy * 4096 + gx); if (g) for (const o of g) {
       if (o === a || o.realmId !== a.realmId || ((o.kind === 'player' || o.kind === 'creature') && o.hidden)) continue; const d2 = (o.s.x - a.s.x) ** 2 + (o.s.y - a.s.y) ** 2; if (d2 <= 2500 && a.known.has(o)) sink += o.changed ? 2 : 1; } } } };
+  for (let i = 0; i < 40; i++) yard();
   let stepMs = 0, yardMs = 0;
   for (let t = WARM; t < WARM + TICKS; t++) { walk(t); let t0 = performance.now(); w.step(); stepMs += performance.now() - t0; t0 = performance.now(); yard(); yardMs += performance.now() - t0; }
   assert.ok(sink > 0);
