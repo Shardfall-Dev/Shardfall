@@ -83,8 +83,8 @@ with sync_playwright() as p:
   r = J(pg, """() => { const S = __SF, T = __T; T.put(S.P, 93, 305); S.WS.clock.setHour(S.GT, 13); T.run(1); const h0 = S.PATROL.stats.haunts; const day = T.send('barrows');
     S.WS.clock.setHour(S.GT, 23); T.run(1); T.clear('barrows', [T.camp('barrows')]); const L = T.send('barrows'); if (!L) return { day: !!day, none: true }; const s = L.sortie; T.hold(); T.clear('barrows', s.route.concat([{ x: L.home.x, y: L.home.y }]));
     const res = { day: !!day, count: S.PATROL.stats.haunts - h0, kind: s.kind, road: s.road, n: s.route.length, onRoad: Math.max(...s.route.map(p => T.roadDist(s.road, p.x, p.y))), prot: s.route.filter(p => S.protAt(Math.floor(p.x), Math.floor(p.y))).length };
-    T.run(40); res.out = Math.round(Math.hypot(L.x - L.home.x, L.y - L.home.y)); S.WS.clock.setHour(S.GT, 7); T.run(1.2); res.dawn = L.sortie && L.sortie.phase;
-    res.home = T.run(400, () => !L.sortie); return res; }""")
+    T.run(40, () => { T.clear('barrows', s.route.concat([{ x: L.home.x, y: L.home.y }])); return false; }); res.out = Math.round(Math.hypot(L.x - L.home.x, L.y - L.home.y)); S.WS.clock.setHour(S.GT, 7); T.run(1.2, () => { T.clear('barrows', s.route); return false; }); res.dawn = L.sortie && L.sortie.phase;
+    res.home = T.run(400, () => { T.clear('barrows', s.route.concat([{ x: L.home.x, y: L.home.y }])); return !L.sortie; });   /* wildlife the road meets is not what this checks (clear() as in the other scenes) */ return res; }""")
   check(not r['day'] and r.get('count') == 1 and r.get('kind') == 'haunt' and r.get('road') == 'reachS' and r.get('prot') == 0 and r.get('onRoad', 99) < 5, f"by day the Barrows send nobody; at night the dead walk the {r.get('road')} road ({r.get('n')} waypoints, none in Southwatch's jurisdiction)", r)
   check(r.get('out', 0) > 15 and r.get('dawn') in ('back', 'home') and r.get('home', -1) > 0, f"{r.get('out')} m out on the road at night, they turn for their graves at dawn and get there", r)
 

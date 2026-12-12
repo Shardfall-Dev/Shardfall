@@ -199,7 +199,7 @@ Progress saves to the browser's local storage. If a save cannot be read, the sta
 - `tests/gm-smoke/clips.py` — gear graphics beyond idle (Stage 6b) in Chrome: every weapon, armour set, clip, direction and body through the real renderer; art gaps graded against `tests/gm-smoke/clips_baseline.json`: `python3 tests/gm-smoke/clips.py Shardfall_v0.131.html [chrome] [--shots DIR] [--update-baseline]`
 - `tests/los-smoke/run.py` — line of sight in Chrome through real mouse, touch and key events at desktop and phone sizes: a held spell (at a creature and at the ground), a bow shot, the Attack button's aim assist and the Q target cycle are refused behind a wall and work in the open, with the wall both placed by the test and a real building wall found in the world: `python3 tests/los-smoke/run.py Shardfall_v0.120.html`
 
-## vNEXT — Server deployment ready for one click (Fly.io + Supabase)
+## v0.282 — Server deployment ready for one click (Fly.io + Supabase)
 
 Nothing is deployed or bought: these are the files the owner's launch needs, checked in a sandbox. Step by step: `docs/server/LAUNCH.md`.
 
@@ -208,6 +208,12 @@ Nothing is deployed or bought: these are the files the owner's launch needs, che
 - **Database backups** workflow: daily `age`-encrypted copies to Cloudflare R2 (8 daily, 5 weekly), and a monthly drill that restores the newest copy into an empty database and compares it. Off until switched on.
 - Fixes found on the way: the server image did not contain the 3D player and NPC sheets (online players would have drawn no figures); Supabase's own database CA can now be trusted (`DATABASE_CA_CERT`) instead of turning certificate checks off; `TRUST_PROXY` takes a hop count (`1` on Fly.io), because `true` let a client choose its own address for the per-address limits.
 
+## v0.280 — Server: road encounters no longer slow the tick over an hour (QA-434 soak)
+
+The 2-hour 200-bot soak's tick doubled (8 → 17 ms) over its first hour. Cause: the Living World's road encounters (pilgrims, pedlars, herds, packs, brigands) stay while anyone can see them, so beside idle characters they build up to their cap (3 for every 4 characters online), and every one of them listed all characters and asked who could see each member on every tick: a cost of encounters × characters that grew all hour (0.9 → 3.3 ms a tick by 21 minutes in a local soak, still climbing). Two fixes: (1) the characters are listed once a tick for all encounters, each member's nearest character is found once, and an encounter past its time checks whether it may leave twice a second (`ROAD.leaveEvery`); (2) as in the offline game (at most 3 encounters about the player), nobody gets a new encounter while `ROAD.cap` (3) are already within `ROAD.aroundR` (60 m) of them, so a character who stands still no longer gathers them slot after slot. Encounters still come in out of sight and leave once nobody can see them. Regression tests in `tests/server/unit/roadlife.test.ts`.
+## v0.279 — Five more starter quests: the bench, the fire, notes, the stable and worn gear
+
+Abeerdoom's keepers teach five more systems, offline and online (`GQD` CR1, CK1, NT1, ST1, RP1; modest rewards, original names): Edwin Hartwood's **A Shepherd's Crook** (crafting at a bench, after Timber for the Hearth), Dunstan Reel's **Fish on the Fire** (cooking, after A Line in the Water), Aldous Penwright's **A Note for the Road** (write and cash a bank note, after A Safe Place for Gold), Rolf Tanager's **A Stall for a Friend** (board and collect a pet, after A Gentle Hand) and Tobias Ironhand's **Mend What Wears** (mend the worn practice dagger he hands over, with kits). New quest events `stable` and `repair`, and `trade` now carries `note` and `cash`; the server counts the same acts (`server/src/world/quests.ts`). Tests: `tests/server/unit/quests.test.ts`, `tests/abeerdoom-smoke` block 10f. Still without a lesson: ferries, notice boards and escorts, parties and guilds, housing deeds, hired vendors, the Help menu (`docs/design/ABEERDOOM_TUTORIAL_QUEUE.md`).
 ## v0.278 — QA #434: notice boards load with unique notice ids (QA-005)
 
 - A saved board whose notices repeat an id (a malformed or migrated row) loads with a new id for each repeat, in pinning order, so the same repair happens on every load, nothing is lost, and every author can take their own notice down (before, the second author was told "That is not your notice to take down"). Past the realm's bound the newest notices are kept, not the first in the row. `src/boards.js` `SF.BOARD.load`, game and server. Test: `tests/server/unit/boards-qa434.test.ts`.
@@ -227,6 +233,21 @@ Every backpack item now has a painted tile. QA #434 found 49 items still drawing
 - On a landscape phone a window starts right of the player frame (HP, stamina, mana) and narrows to stay left of the action buttons.
 - On a tablet held upright the online bar sits under the player frame instead of over it.
 - QA-434 W4 checked the online vendor windows and the helm bar end to end against the local stack; the rest worked. Findings are on issue #434.
+## v0.281 — Merge train: gold sinks, monster spread, Steam Deck, QA journeys, item matrix, ship art, soak bots
+
+One build for #448, #449, #450, #440, #442, #439 and #372 (#446 left out). Each part below.
+
+### Gold sinks: paid repairs at every crafting keeper, and an economy sim that plays like players
+- Every keeper who works a craft mends kit for gold in a new **Repair** tab, offline and online: armourers and smiths (metal), tailors and tanners (cloth and leather), fletchers, bowyers and rangers (bows), carpenters (wood). The price is the condition missing × 0.5 % of the piece's shop price a point (at least 2 gold); a repair may cost a little maximum condition, as any repair. Mynoc's armourer, the only one before, charges the same as the rest (it was half). Online: `counter { op: 'repair', at, item }`, journal sink `repair`, the price into the keeper's purse up to its cap (D-03 unchanged).
+- `npm run test:economy` now plays warriors, archers and mages: arrows and reagents bought and used, kit worn by every fight with the server's wear numbers and mended or replaced in town, house deeds bought; `--simple` keeps the old run. 30 game days: sinks take back **34.7 % / 30.4 %** of new gold (seeds 434 / 1; 33.1 % / 25.0 % without house deeds), against **6.8 %** before; supply growth at the end falls from +4.4 % to +3.1 % a day. Decision and table: `docs/design/GOLD_SINKS.md`.
+- Wiki: a "Repairs at a keeper" section on the world page.
+- **Tests:** new `tests/server/unit/repairs.test.ts`; `economy-sim.test.ts` checks repairs, arrows and casts.
+### Monsters spread across the whole world, harder the further out
+
+A survey of every overland spawner (offline and the server export, identical) found strong beasts at a town wall (an ogre camp with a cyclops 20 m from Mynoc's town ground), stray posts on top of named camps and dungeon mouths (a grizzly and bandits 11 m from Wyrmhold's mouth, an ettin, an earth elemental and bandits on Kragmaw's patrol road), a flat difficulty ramp and a few empty stretches. A new pass in `src/wilds.js` (`wildsBalance`, own seeded stream, existing creatures only) keeps anything stronger than difficulty 65 at least 130 m from town ground, clears 42 m round every named camp, fills the wild land that lay more than 85 m from any hostile post, and gives every deep wild cell (over 260 m out) a strong single. Moved posts keep their keys at cap 0, so old saves load. Strong or deadly share of the hostile cap: 4.5 % → 0.4 % at the wall, 23 % deep out; empty wild land 3.0 % → 0.3 %. Server data re-exported. Test: `tests/world-smoke/wilds.py`.
+### Steam Deck: controller play and a Handheld interface size
+Controllers work in the browser (`src/gamepad.js`, Gamepad API): left stick walks (LT runs), A interacts or presses the highlighted window button, B goes back, X arms swings, Y War / Peace, RT next target, LB / RB backpack and character, D-pad hotbar 1–3 and bandage, View map, Menu options, L3 Say, R3 journal; the right stick moves a highlight through the open window. Each button sends the game's own key, so offline and online behave as the keyboard does and rebound keys move with their buttons; windows never stop the walk. Options › Window size gains **Handheld** (windows ×1.3, HUD ×1.25), chosen once by itself when a Steam Deck's own controller is seen on a 1280 × 800 screen. Options › Key bindings lists the buttons. Wiki Controls page: controller table, Playing on Steam Deck, keys brought up to date. Test: `tests/gamepad-smoke/run.py` (fake gamepad; in CI).
+
 ## v0.275 — Phone UI: windows clear of the action buttons, 40 px targets, compact Backpack chips Online (stacked on this): the online bar's buttons are 40 px on touch screens; the Character window keeps its title clear of the bar; the hotbar, bar page, Interact and Cancel buttons are back online once the server holds items; the house placement bar sits low on a landscape phone instead of over the online bar; tablet buttons are 40 px; the turn-sideways gate is for phones only and stays away once dismissed.
 
 QA-434 W3. On a phone, windows open to the left of the action buttons and minimap (Spellbook, Skills, Journal, Options), every button is at least 40 px (helm bar included), the Backpack's two chip rows become one row that scrolls sideways, and the Say bar stops short of Sprint and Peace. Findings: issue #434.
@@ -252,6 +273,23 @@ Ten more original cues. Abeerdoom, Mynoc, Vespar, Brackenwold and Moonglen each 
 ## v0.271 — Daytime town music
 
 Towns by day get their own cue, Market Morning (lute and recorder, an original tune), first in the town playlist beside the older cues. It completes the second score of ten cues.
+### The beacon quest online again (MP-05-10c re-land, QA-434 W1)
+
+- **A Light for the Quay works online.** Quaywarden Brann gives a dry wick (and a spare when one is lost), your own wreck crab rises at the Shore Beacon, the wick lights it in one journaled write, and he pays 40 gold and 5 bandages once. This was built in PR #321 but merged into a branch that had already landed, so it never reached `main`; this re-lands that commit onto v0.270.
+- The dry wick is now a rules item (`src/rules.js`), so the server knows it; `tests/server/unit/item-matrix.test.ts` checks every item, material and quality online and offline.
+### Ship art from Ludo
+
+Player ships are drawn from a Ludo-made medieval cog instead of a flat deck: hull and deck under everyone aboard, mast and sail over them (see-through while you stand aboard), four facings, sloop and caravel. Rendered in Blender (`tools/ships/`), packed into `src/ships-art.js`; docs/art/SHIPS_V1.md. 4.5 Ludo credits. Rules, footprint, planks and the helm bar are unchanged.
+
+### Server: a bot population with roles, ramps to 250 and soaks (MP-10-01)
+
+A crowd of bots that play like players, to test the online server for hours (`docs/server/LOAD_POPULATION.md`). Tests and tools only: the game and the server are unchanged.
+
+- Seven roles over the real gateway: hunters, walkers, miners, traders, bankers, talkers and characters who keep logging out and back in.
+- `npm run test:soak` ramps 25, 100 and 250 bots, or holds a soak (2 h, 24 h), and judges each stage on the server's own numbers (tick time, overruns, command latency, save queue, memory drift, errors, disconnects). It writes a JSON report.
+- Measured in a 4-core cloud container: 250 bots at 13.9 ms a tick (p99 24 ms), one overrun in 2 400 ticks, no errors or disconnects.
+- A manual `Soak (manual)` workflow runs a ramp or a soak of up to 5 hours on GitHub; a short 14-bot run is part of the server tests.
+
 ## v0.270 — Escorts over the water, on the road and across a restart (UOR-1d follow-up)
 
 Travellers at the banks now ask for Brackenwold and Moonglen too (a small fare more): the ferry and the boat carry the traveller along with you. A traveller can be cut down: hostile and territorial creatures go for them when they are the nearer of the two, and at no health the escort fails (no fee, no rest to wait). A journey survives a lost signal, a reload or a server restart (ten minutes): the traveller steps out beside you again with their health and nerve as they were. Offline and online. Design: docs/design/BOARDS_AND_ESCORTS.md.

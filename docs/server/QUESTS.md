@@ -1,8 +1,8 @@
 # Optional quests online (MP-05-10)
 
-Online, Abeerdoom's skill tutorials and (MP-05-10b) the Quay's guild quests are the server's, on the offline game's own rules:
+Online, Abeerdoom's skill tutorials, (MP-05-10b) the Quay's guild quests and (MP-05-10c) the beacon errand are the server's, on the offline game's own rules:
 `src/game.js` (`GQD`, `gqAccept`, `gqClaim`, `gqMore`, `questEvent`, `stepDone`, `tutTick` / `tutSpawn`, `killMon`, `gatherTool`,
-`pickLoan`, `tongsLoan`). Code: `server/src/world/quests.ts` (the pure
+`pickLoan`, `tongsLoan`; for the beacon `qaccept`, `qwick`, `questCrabKilled`, `useBeacon`, `qturn`). Code: `server/src/world/quests.ts` (the pure
 rules), `World.questCounter`, `questHappened` and `drillStep` (`server/src/world/world.ts`), `Population.practiceAt`
 (`server/src/world/creatures.ts`). Data: `server/data/resources.json` `quests`, exported by `tools/export-world.py` from the
 build (`src/online.js` `onQuestSource`). Tests: `tests/server/unit/quests.test.ts`, `tests/server/quests.test.ts` (over the
@@ -18,6 +18,7 @@ gateway and PostgreSQL).
 | ED1 An Edge for Hammer & Mail | Tobias Ironhand | Blacksmithy 10 | forge an iron dagger at an Abeerdoom anvil (3 bars, 3 straps and tongs if you have none are handed over); give Tobias that dagger | 20 gold and tongs |
 | M1 A Vein by the Water | Dena, assaymaster (Saltmarsh Quay) | Mining 0 | 3 iron ore from a marked Quay face; smelt 1 iron bar; show a bar (you keep it) | 12 gold |
 | S1 Holdfast | Mara, quay smith (Saltmarsh Quay) | Blacksmithy 0 | an iron bar in the pack; forge 8 iron rivets; give Mara 4 iron rivets | 15 gold and the supply ledger |
+| LQ1 A Light for the Quay | Quaywarden Brann (Saltmarsh Quay) | nothing | the wreck crab at the Shore Beacon (your own, by any blow or spell of yours); the beacon lit with the dry wick he gives | 40 gold and 5 bandages |
 | BK1 A Safe Place for Gold | Aldous Penwright, West Bank banker | none | deposit gold in the bank box; withdraw something | 10 gold (20 gold handed over on Accept to deposit) |
 | FP1 A Fair Price | Hal Brightwater, provisioner | none | buy anything at his counter; sell something back | 10 gold (20 gold on Accept) |
 | BD1 Binding Wounds | Brother Cael, healer | none | carry 2 bandage treatments through (a cure or a raising does not count) | 10 gold and 5 bandages (3 bandages on Accept) |
@@ -31,6 +32,11 @@ gateway and PostgreSQL).
 | FS1 A Line in the Water | Dunstan Reel, fishmonger | none | land 2 fish (a rod on Accept if you hold none) | 12 gold |
 | CF1 A Fire in the Wild | Wendel Crane, outfitter | none | light a campfire; make camp by it (4 kindling, a bedroll if none) | 15 gold |
 | HD1 Out of Sight | Nell Cutter, dock fixer | none | hide successfully | 10 gold |
+| CR1 A Shepherd's Crook | Edwin Hartwood, joiner | after TJ1 | make a shepherd's crook at a bench (3 logs, a knife if none) | 12 gold |
+| CK1 Fish on the Fire | Dunstan Reel, fishmonger | after FS1 | cook a fish at a fire (2 fish, 2 kindling) | 10 gold |
+| NT1 A Note for the Road | Aldous Penwright, banker | after BK1 | write a bank note, cash a bank note | 10 gold |
+| ST1 A Stall for a Friend | Rolf Tanager, stablemaster | after TM1 | board a pet in the stable, collect it again (30 gold fee) | 30 gold |
+| RP1 Mend What Wears | Tobias Ironhand, smith | none | mend the worn practice dagger Tobias hands over (3 repair kits) | 15 gold |
 
 The four starter lessons (Stage 4 of the tutorial queue) count what the server did at a counter or at a bandage: `QEvent`
 `{ type: 'trade', op: 'buy' | 'sell' | 'deposit' | 'withdraw' | 'train' }` from `World.counter` (a deposit of gold, an item or a worn piece
@@ -50,6 +56,19 @@ tongs at her own anvil (`quests.quay.anvil`, game.js `QUAY_ANVIL`): an attempt a
 used first). Anywhere else, or with the work done or not taken, your own tool is needed (`pickLoan`, `tongsLoan` in `quests.ts`).
 The giver, minimum, materials, rewards and the number each step needs come from the build; what each step counts is
 `STEP_RULES` / `STATE_RULES` in `quests.ts`, and a test fails if the build has a step the server does not know.
+
+### A Light for the Quay (MP-05-10c)
+
+The offline errand (`Q().beacon` 0–4) is quest `LQ1` online. Brann keeps a `quest` post; the page opens his own panel (game.js
+`questPanel`) and maps `LQ1` back to `Q().beacon` (0 not taken, 1 taken with `crabDead` once its first step holds, 2 lit, 3 paid;
+4, the notice past Brine Road Gate, is only the page's). Accept hands over a dry wick (`wick`, now in `src/rules.js` so the server
+knows it; not tradeable). `more` gives a spare wick whenever the character has none and the beacon is not lit yet, as often as
+asked (game.js `qwick`). The wreck crab is a practice drill (`tut:crab`, 34 health, the crab's own blows) that rises at
+`QUEST_CRAB` for the character on step 0 within 30 m and comes back 10 s after it is lost; unlike Hale's drills a spell of the
+character's own counts too (offline any death of the quest crab does). Lighting is item `{ op: 'use', item }` on the wick within
+2.4 m (plus half a metre for lag) of the beacon (`quests.beacon`): refused while the crab stands, once lit, or with the errand not
+taken; otherwise the wick is used up and step 1 counted in one write, journaled as `item.use`. The claim is the usual one.
+Offline's owed reward (`Q().owed`, collected from Brann later) is not used online: a claim that does not fit is refused.
 
 ## Commands
 
@@ -92,11 +111,13 @@ quests and the known shape only (`cleanQuests`).
 
 ## Not online yet
 
-The beacon quest (A Light for the Quay); the creator's quest suggestions, the journal panel and map
+The creator's quest suggestions, the journal panel and map
 pins beyond what the claim adds on the page.
 
 Batch 2 adds `QEvent` `cast { spell }` (a spell released by `release`), `tame { mon }` (a taming that succeeded), `war { on }` (the stance changed by `setWar` or by arming) and `talk { npc }` (a counter `open` at that keeper). Their rules are in `STEP_RULES` (`MG1.0`, `TM1.0`, `WM1.0`, `WM1.1`, `LW1.0`).
 
 Batch 3 adds `QEvent` `camp { op }` (`lit` from `lightKindling`, `made` from `campUse`) and `hide` (a successful `hideStep`); lumber and fishing use the existing `harvest`. Rules `TJ1.0`, `FS1.0`, `CF1.0`, `CF1.1`, `HD1.0`.
+
+Batch 4 (Stage 7) adds `QEvent` `stable { op: 'in' | 'out' }` (a pet boarded by `stableIn` / `World.stableCounter` op `stable`, collected by `stableOut` / op `claim`) and `repair` (a successful repair with a kit: the `repair` task offline, `World.repairCommand` online, saved with the write); notes ride on `trade { op: 'note' | 'cash' }` and the crook and cooked fish on `make`. Rules `CR1.0`, `CK1.0`, `NT1.0`, `NT1.1`, `ST1.0`, `ST1.1`, `RP1.0`. Rewards are modest (10 to 15 gold); ST1 pays 30 only to refund the stable fee.
 
 Hearthwake (the winter event, [../design/HEARTHWAKE.md](../design/HEARTHWAKE.md)) adds Maud Ashgrove's `HW1`–`HW3` with `season: 'hearthwake'`: `accept` refuses them while the realm's feast is not running (`World.hearthwakeOn`, the calendar or a GM's mode); taken ones still count and pay. Rules `HW2.0`–`HW2.2` (`talk`), `HW3.0` (`kill` of the restless dead, `SF_HEARTHWAKE.UNDEAD`); `HW1.0` is a delivery. A kill by the character's own weapon is now a `kill` event for any creature (`practice: null`), not only a drill's.

@@ -180,7 +180,8 @@ import { safeRest } from '../../../server/src/world/logout';
 import { listRef } from '../../../server/src/world/housing';
 /* a placed and saved cottage, its owner standing by the door outside */
 function placed(skip: number, name = 'Lord') {
-  const env = hworld(); const s = spot(skip); const a = hjoin(env.w, name, s.st.x, s.st.y); const deed = giveDeed(a); a.peaceAt = env.w.now - 20;
+  const env = hworld(); const s = spot(skip); const a = hjoin(env.w, name, s.st.x, s.st.y); const pop = (env.w as any).populations.get('realm'); if (pop) for (const c of [...pop.creatures]) if (Math.hypot(c.s.x - s.x - 4, c.s.y - s.y - 4) < 14) pop.banish(c);   // no wandering creature on the plot
+  const deed = giveDeed(a); a.peaceAt = env.w.now - 20;
   assert.equal(env.w.house(name, { op: 'place', deed: deed.sid, x: s.x, y: s.y, side: 'S' }), null);
   const h = [...env.w.housesOf('realm').values()][0]; env.w.housesWritten(env.w.houseWrites(name));
   const door = H.doorOf('cottage_timber', s.x, s.y, 'S')!, q = H.outside(door); a.s.x = q.x; a.s.y = q.y + .4; (env.w as any).place(a);
