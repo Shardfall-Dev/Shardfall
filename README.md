@@ -199,6 +199,10 @@ Progress saves to the browser's local storage. If a save cannot be read, the sta
 - `tests/gm-smoke/clips.py` — gear graphics beyond idle (Stage 6b) in Chrome: every weapon, armour set, clip, direction and body through the real renderer; art gaps graded against `tests/gm-smoke/clips_baseline.json`: `python3 tests/gm-smoke/clips.py Shardfall_v0.131.html [chrome] [--shots DIR] [--update-baseline]`
 - `tests/los-smoke/run.py` — line of sight in Chrome through real mouse, touch and key events at desktop and phone sizes: a held spell (at a creature and at the ground), a bow shot, the Attack button's aim assist and the Q target cycle are refused behind a wall and work in the open, with the wall both placed by the test and a real building wall found in the world: `python3 tests/los-smoke/run.py Shardfall_v0.120.html`
 
+## vNEXT — Daytime town music
+
+Towns by day get their own cue, Market Morning (lute and recorder, an original tune), first in the town playlist beside the older cues. It completes the second score of ten cues.
+
 ## v0.269 — Ships keep to the sea; town standards and the Greenhand's banner stone
 
 Follow-ups from the v0.266 playtest (choices taken by the recommended route; the owner may change them):
