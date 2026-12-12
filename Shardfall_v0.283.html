@@ -5,7 +5,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="screen-orientation" content="landscape">
-<title>Shardfall v0.282</title>
+<title>Shardfall v0.283</title>
 
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@400;600;700&family=Alegreya+Sans:wght@400;500;700&family=Cinzel:wght@600;700&display=swap" rel="stylesheet">
@@ -9096,7 +9096,8 @@ function magicTick(dt) {
   if (g.disguise && g.disguise.until <= GT) { g.disguise = null; log('Your borrowed face fades.'); }
   if (g.mods) for (const s in g.mods) for (const k of ['pos', 'neg']) if (g.mods[s][k] && g.mods[s][k].until <= GT) g.mods[s][k] = null;
   // control immunity starts when a bind is removed (expiry or damage)
-  for (const a of [P, ...ents]) { const m = a.mg; if (m && m.bound && !(a.rooted > GT)) { m.bound = false; m.ctlImmune = GT + MG.CONTROL_IMMUNE; } }
+  const unbind = a => { const m = a.mg; if (m && m.bound && !(a.rooted > GT)) { m.bound = false; m.ctlImmune = GT + MG.CONTROL_IMMUNE; } };
+  unbind(P); for (const a of ents) if (a.mg && a !== P) unbind(a);   // no copy of every actor each step (weak-device pass)
   recomputeStats();
 }
 function magicChips() { const g = P.mg || {}, c = []; if (g.armor && g.armor.until > GT) c.push('ward +' + g.armor.v); if (g.reactive && g.reactive.until > GT) c.push('rebound ' + g.reactive.pool); if (g.mirror) c.push('mirror'); if (g.night > GT) c.push('night sight'); if (g.invis > GT) c.push('invisible'); if (g.form) c.push(MON[g.form.type].n); if (g.disguise) c.push('as ' + g.disguise.name); if (P.held) c.push(P.held.sp.n + ' held ' + Math.max(0, P.held.until - GT).toFixed(1) + 's'); const ms = g.mods || {}; for (const s of ['str', 'dex', 'int']) { const v = MG.statDelta(ms, s, GT); if (v) c.push(s.toUpperCase() + (v > 0 ? '+' : '') + v); } return c; }
@@ -12008,7 +12009,7 @@ function cemTall(g, t, x, y) {
 /* ---------- fixed simulation step: the loop runs update() in 50 ms steps; the renderer interpolates between the last two ---------- */
 const STEPPER = SIM.newStepper({ step: .05, maxSteps: 5 });
 let SIMPAUSE = false, ALPHA = 0;
-function simStep(dt) { for (const e of ents) { e._px = e.x; e._py = e.y; } update(dt); }
+function simStep(dt) { const ep = TIER_DOZE.ep; for (const e of ents) if (e._dz !== ep) { e._px = e.x; e._py = e.y; } update(dt); }   // a dozing actor does not move (src/tiers.js)
 /* draw the world as it was (1 − alpha) of a step ago: positions blend between the last two steps and the render clock
    trails the simulation by the same amount, so nothing on screen is ever ahead of the simulation */
 function renderInterp() {
@@ -12047,11 +12048,14 @@ function lightSprite(kind, RR) {
 }
 function drawLight(LW, LH, camX, camY) {
   const L = lightNow(); if (L.dark <= .02) return; const inDun = !!L.dungeon, dk = L.dark, c = L.col;
-  lctx.globalCompositeOperation = 'source-over'; lctx.clearRect(0, 0, LW, LH); lctx.fillStyle = `rgba(${c[0]},${c[1]},${c[2]},${dk})`; lctx.fillRect(0, 0, LW, LH); lctx.globalCompositeOperation = 'destination-out';
+  /* the darkness and its soft holes are drawn at 1/LIGHT_Q of the back buffer's resolution and scaled up smoothly (performance pass:
+     the holes are radial gradients, so a quarter of the pixels looks the same and costs a quarter of the fill) */
+  const LQ = LIGHT_Q, lw = lc.width, lh = lc.height;
+  lctx.globalCompositeOperation = 'source-over'; lctx.clearRect(0, 0, lw, lh); lctx.fillStyle = `rgba(${c[0]},${c[1]},${c[2]},${dk})`; lctx.fillRect(0, 0, lw, lh); lctx.globalCompositeOperation = 'destination-out';
   const lights = frameLights(dk, inDun), vis = [];
-  const hole = (wx, wy, r) => { const q = pxOf(wx, wy), X = q[0] - camX, Y = q[1] - 24 - camY, RR = Math.round(r * HW * 1.25); if (X < -RR || Y < -RR || X > LW + RR || Y > LH + RR) return false; lctx.drawImage(lightSprite('hole', RR), Math.round(X - RR), Math.round(Y - RR)); return true; };
+  const hole = (wx, wy, r) => { const q = pxOf(wx, wy), X = q[0] - camX, Y = q[1] - 24 - camY, RR = Math.round(r * HW * 1.25); if (X < -RR || Y < -RR || X > LW + RR || Y > LH + RR) return false; const Rq = Math.max(1, Math.round(RR / LQ)); lctx.drawImage(lightSprite('hole', Rq), Math.round(X / LQ - Rq), Math.round(Y / LQ - Rq)); return true; };
   hole(P.x, P.y, nightSight() ? 8 : 4.5); for (const l of lights) if (hole(l[0], l[1], l[2])) vis.push(l);
-  ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.drawImage(lc, 0, 0);
+  ctx.setTransform(1, 0, 0, 1, 0, 0); if (LQ === 1) ctx.drawImage(lc, 0, 0); else { const sm = ctx.imageSmoothingEnabled; ctx.imageSmoothingEnabled = true; ctx.drawImage(lc, 0, 0, lw * LQ, lh * LQ); ctx.imageSmoothingEnabled = sm; }
   const k = Math.min(1, dk / .62) * .32; if (k < .02) return;                     // a warm glow around fires and lamps, stronger the darker it is
   ctx.save(); ctx.globalCompositeOperation = 'lighter';
   ctx.globalAlpha = k; for (const [wx, wy, r, kind] of vis) { const q = pxOf(wx, wy), X = q[0] - camX, Y = q[1] - 24 - camY, RR = Math.round(r * HW * .9); ctx.drawImage(lightSprite(kind, RR), Math.round(X - RR), Math.round(Y - RR)); }
@@ -12219,7 +12223,7 @@ function navStep(e, dt) {
          palisade), slid away along the wall, planned again, walked back and clipped it again, for game hours (the soak's
          "stands in the same spot"). */
       const nx = n.wp[n.wi + 1]; if (soft || l < .05 || !nx || segFree(e.x, e.y, nx[0], nx[1], n.o.doors)) { n.wi++; return; } } }
-  { const d = nearDoorTo(e, 1.2); if (d && ents.some(o => o !== e && !o.gone && o.kind === 'npc' && o.nav && o.nav.state === 'moving' && Math.hypot(o.x - d.x - .5, o.y - d.y) < .7 && o.id < e.id) && (n.doorWait || 0) < 1.2) { n.doorWait = (n.doorWait || 0) + dt; e.speed = 0; return; } if (!d) n.doorWait = 0; }   // one at a time through a doorway (§14 crowding)
+  { const d = nearDoorTo(e, 1.2); if (d && (n.doorWait || 0) < 1.2 && doorTaken(e, d)) { n.doorWait = (n.doorWait || 0) + dt; e.speed = 0; return; } if (!d) n.doorWait = 0; }   // one at a time through a doorway (§14 crowding)
   if (n.o.doors) { const d = nearDoorTo(e, 1.4); if (d && !d.open) { setDoor(d, true); n.opened.push(d); sndAt('door.' + d.mat + '.open', { x: d.x + .1, y: d.y }, { key: 'door' + d.key }); } }
   const s = Math.min(l, n.o.speed * MOVE_SCALE * dt), mv = moveSplit(e, dx / l * s, dy / l * s);
   if (mv < s * .3) moveSplit(e, (n.stuck % 2 ? 1 : -1) * -dy / l * s, (n.stuck % 2 ? 1 : -1) * dx / l * s);
@@ -12239,6 +12243,10 @@ function navReplanLoop(e, n, leg) {
   if (n.replanD !== undefined && d > n.replanD - 1) n.replans = (n.replans || 0) + 1; else n.replans = 0;
   n.replanD = Math.min(n.replanD ?? Infinity, d); return n.replans >= 3;
 }
+/* is another townsperson (an earlier one) walking through this doorway? Through the spatial index, not every actor (weak-device pass);
+   the index was synced at the start of the step, so the search reaches a metre further than the .7 m rule for anyone who has moved since */
+function doorTaken(e, d) { const cx = d.x + .5, cy = d.y; let hit = false;
+  ECOS.grid.query(cx, cy, 1.7, o => { if (!hit && o !== e && !o.gone && o.kind === 'npc' && o.nav && o.nav.state === 'moving' && Math.hypot(o.x - cx, o.y - cy) < .7 && o.id < e.id) hit = true; }); return hit; }
 /* the nearest door within r: through the door tile index (DOORK) near the actor, not every door in the world (v0.97); the same
    door and distance rule as the full scan (ties go to the earlier door, as before) */
 function nearDoorTo(e, r) { let best = null, bd = r, bi = 1e9; const R = Math.ceil(r) + 2, fx = Math.floor(e.x), fy = Math.floor(e.y);
@@ -12712,11 +12720,11 @@ function ecoCampTick() {
 /* the spatial index follows every live actor into its cell: synced before the step's systems and again once every
    controller has moved and spawnTick has run, so a query between steps (or at the start of the next) never misses an actor that
    crossed a cell edge, or finds one that became a corpse, during the step. A moved actor costs one key compare. */
-function ecoGridSync() { const G = ECOS.grid; for (const e of ents) { if (e.gone || e.kind === 'corpse') { if (e._gk !== undefined) G.remove(e); continue; } G.move(e); } }
+function ecoGridSync() { const G = ECOS.grid, ep = TIER_DOZE.ep; for (const e of ents) { if (e._dz === ep && e._gk !== undefined) continue; if (e.gone || e.kind === 'corpse') { if (e._gk !== undefined) G.remove(e); continue; } G.move(e); } }   // a dozing actor has not moved (src/tiers.js)
 /* ---------- per-step upkeep: index, light, think tiers, population and sound ---------- */
 function ecoTick() {
   ECOS.stepN++;
-  if (ECOS.stepN % 200 === 0) ECOS.grid.clear();
+  if (ECOS.stepN % 200 === 0) { ECOS.grid.clear(); TIER_DOZE.ep++; }   // a rebuilt index re-files everyone, dozers too
   ecoGridSync();
   if (ECOS.stepN % 10 === 1) { const L = lightNow(); ECOS.dark = levelAt(Math.floor(P.x), Math.floor(P.y)) ? .8 : L.dark; ECOS.period = WS ? WS.clock.periodAt(GT) : 'day'; }
   if (ECOS.stepN % 20 === 7) { ecoCampTick(); ecoSinkTick(); }
@@ -15144,7 +15152,8 @@ function advDies(e, src) {
   if (advNear(e)) log(`${e.name} has fallen${src === P ? ' by your hand' : src && src.kind === 'mon' ? ' to a ' + src.name : src && src.name ? ' to ' + advFirst(src) : ''}. The body holds everything they carried.`, '#ff8a6a');
   sndAt('player.death', e, { gain: .7 });
 }
-const advBodyOf = e => ents.find(c => c.advBody === e.actorId && !c.gone && !c.abandoned) || null;   // abandoned: it gave up on reaching it
+const advBodyOf = e => { let b = e._advB; if (b && !b.gone && !b.abandoned && b.advBody === e.actorId) return b; if (!b && e._advBGen === ADV_BODY.gen) return null;   // abandoned: it gave up on reaching it
+  e._advBGen = ADV_BODY.gen; b = ents.find(c => c.advBody === e.actorId && !c.gone && !c.abandoned) || null; e._advB = b; return b; };   // looked up again only when a body is made or the known one is gone (weak-device pass: was a scan of every actor per adventurer per step)
 function advHealer(e) { let best = null, bd = 1e9; const lv = levelAt(Math.floor(e.x), Math.floor(e.y)) || null; for (const h of ents) if (h.kind === 'npc' && h.role === 'healer' && !h.gone && (levelAt(Math.floor(h.x), Math.floor(h.y)) || null) === lv) { const d = dist(h, e); if (d < bd) { bd = d; best = h; } } return best; }
 function advGhostTick(e, dt) {
   const A = e.adv, pol = SIM.advAfterDeath(ADV.cfg); e.speed = 0;
@@ -16559,6 +16568,29 @@ function rlDev() { return { bards: RLG.bards.map(e => ({ name: e.name, x: rl2(e.
 const TIER = { on: !/[?&#]tiers=off\b/.test(location.search + location.hash), radii: { a: SIM.TIER.A, b: SIM.TIER.B }, view: 0,
   counts: { A: 0, B: 0, C: 0, busy: 0 }, last: { A: 0, B: 0, C: 0, busy: 0 }, seen: -1, woke: 0, placed: 0, walked: 0 };
 const TIER_FIXED = { player: 1, pet: 1, summon: 1, hireling: 1 };
+/* dozing (weak-device pass, docs/qa/CLIENT_SIM_PASS.md): a tier C actor costs nothing to simulate, but deciding that it is still
+   tier C (simAdopt, tierBusy, the distance, the counts) ran for each of ~3,300 of them every step and was most of the offline
+   step. A calm tier C actor well beyond radius B (by `slack` metres) now dozes: the update loop skips it until something that
+   could change its tier changes. Every second step (staggered by id) it is asked tierBusy, the same question tierStep asks, so
+   an attack, a call for help, a hurt or poison wakes it at most one step (50 ms) later than before; and the whole world wakes
+   for a full check (a new `ep`) when the player has moved `slack` metres from where the last full check was made (walking, a
+   teleport, stairs, a gate), when the tier radii change (screen size), and when the spatial index is rebuilt. A dozing actor
+   does not move, so its position is not copied for interpolation (simStep) nor re-filed in the spatial index (ecoGridSync).
+   ?doze=off checks every actor every step, as before. */
+const TIER_DOZE = { on: !/[?&#]doze=off\b/.test(location.search + location.hash), ep: 0, slack: 8, px: NaN, py: NaN, ra: 0, rb: 0, sweeps: 0, skipped: 0 };
+/* once a step, before the actors run: the counts start afresh, radius A is measured, and the doze epoch moves on when it must */
+function tierBegin() {
+  if (TIER.seen !== ECOS.stepN) { TIER.seen = ECOS.stepN; TIER.last = TIER.counts; TIER.counts = { A: 0, B: 0, C: 0, busy: 0 }; if (ECOS.stepN % 20 === 1 || !TIER.view) tierMeasure(); }
+  const D = TIER_DOZE; if (!TIER.on || !D.on || !P) { D.ep++; return -1; }
+  const R = TIER.radii, dx = P.x - D.px, dy = P.y - D.py;
+  if (!(dx * dx + dy * dy <= D.slack * D.slack) || R.a !== D.ra || R.b !== D.rb) { D.ep++; D.px = P.x; D.py = P.y; D.ra = R.a; D.rb = R.b; D.sweeps++; }
+  return D.ep;
+}
+/* the update loop's check for a dozing actor: true skips it this step (it stays tier C); false sends it through tierStep */
+function tierDozes(e) {
+  if (((ECOS.stepN + (e.id | 0)) & 1) === 0 && (e.dev || e.quest || tierBusy(e))) { e._dz = -1; return false; }
+  TIER.counts.C++; TIER_DOZE.skipped++; return true;
+}
 /* radius A follows the camera: the farthest visible corner (with the same margins the renderer culls by) plus SIM.TIER.margin */
 function tierMeasure() {
   if (typeof cv === 'undefined' || !cv.width) return;
@@ -16571,18 +16603,19 @@ function tierBusy(e) {
 }
 /* the time the actor's controller should simulate this step: dt (A), the gathered time on its B turn, or 0 */
 function tierStep(e, dt) {
-  if (TIER.seen !== ECOS.stepN) { TIER.seen = ECOS.stepN; TIER.last = TIER.counts; TIER.counts = { A: 0, B: 0, C: 0, busy: 0 }; if (ECOS.stepN % 20 === 1 || !TIER.view) tierMeasure(); }
+  if (TIER.seen !== ECOS.stepN) tierBegin();
   if (!TIER.on || !P || e === P) return dt;
-  let t;
+  let t, d = 0;
   if (TIER_FIXED[e.archetype] || e.dev || e.quest) t = 'A';
   else if (tierBusy(e)) { t = 'A'; TIER.counts.busy++; }
   else {
-    t = SIM.tierOf(Math.hypot(e.x - P.x, e.y - P.y), e.tier, TIER.radii);
+    d = Math.hypot(e.x - P.x, e.y - P.y); t = SIM.tierOf(d, e.tier, TIER.radii);
     if (t === 'C' && (e.archetype === 'guard' || e.archetype === 'adventurer' || (typeof LIFE !== 'undefined' && LIFE.trader === e))) t = 'B';
   }
   const prev = e.tier; e.tier = t; TIER.counts[t]++;
-  if (prev === 'C' && t !== 'C') tierWake(e);
-  if (t === 'C') { if (prev !== 'C') e.tierAt = GT; e._acc = 0; return 0; }
+  if (prev === 'C' && t !== 'C') { e._px = e.x; e._py = e.y; tierWake(e); }   // a dozer's interpolation start was not kept up
+  if (t === 'C') { if (prev !== 'C') e.tierAt = GT; e._acc = 0;
+    if (TIER_DOZE.on && d > TIER.radii.b + TIER_DOZE.slack) { e._dz = TIER_DOZE.ep; } return 0; }
   if (t === 'A') { const a = (e._acc || 0) + dt; e._acc = 0; return a; }
   e._acc = (e._acc || 0) + dt; if (!SIM.tierDue('B', ECOS.stepN, e.id)) return 0;
   const a = Math.min(e._acc, .5); e._acc = 0; return a;   // a long gap (just left A or C) is not replayed as one big step
@@ -16828,9 +16861,9 @@ function simAdopt(e) {
 }
 function simEmit(type, d) { if (!WS) return null; try { return WS.bus.emit(type, d); } catch (err) { console.error(err); return null; } }
 const aidOf = e => e ? e === P ? (P.actorId || 'player') : e.actorId || null : null;
-const addEnt = o => { o.id = NID++; o.speed = 0; ents.push(o); simAdopt(o); if (o.allyBody) ALLY_BODY.gen++; return o; };
+const addEnt = o => { o.id = NID++; o.speed = 0; ents.push(o); simAdopt(o); if (o.allyBody) ALLY_BODY.gen++; if (o.advBody) ADV_BODY.gen++; return o; };
 /* the hireling's body (v0.97): looked up once per new body instead of a scan of every entity on every step (thousands with the busier wilds) */
-const ALLY_BODY = { gen: 0 };
+const ALLY_BODY = { gen: 0 }, ADV_BODY = { gen: 0 };   // ADV_BODY: the same for the adventurers' bodies (advBodyOf, src/adventurers.js)
 function allyBodyOf(a) { let b = a._body; if (b && !b.gone && b.allyBody === a.aid) return b; if (a._bodyGen === ALLY_BODY.gen) return null;
   a._bodyGen = ALLY_BODY.gen; b = ents.find(e => e.allyBody === a.aid && !e.gone) || null; a._body = b; return b; }
 const rmEnt = e => { const i = ents.indexOf(e); if (i >= 0) ents.splice(i, 1); e.gone = true; if (e._gk !== undefined) ECOS.grid.remove(e); if (e.kind === 'mon' && e.sp && !e.dead) ecoLeft(e); if (WS && e.actorId && WS.reg.get(e.actorId) === e) { WS.drop(e); simEmit('ActorRemoved', { actor: e.actorId, dead: !!e.dead }); } };
@@ -17608,7 +17641,8 @@ function makeAlly(sv0) {
 }
 SF.ALLY_GHOST_WAIT = 180;
 SF.BOSS_WARD_SHARE = .5;   // a boss ward (the Bellkeeper's bell hum, the Hollow Mother's stone skin) absorbs at most half of each blow
-const allyOf = () => ents.find(e => isAlly(e) && !e.gone);
+const ALLY_OF = { e: null, gen: -1 };   // the hireling, remembered (weak-device pass: it sits near the end of ~3,400 actors and was found by a scan several times a step)
+const allyOf = () => { const c = ALLY_OF.e; if (c && !c.gone && isAlly(c)) return c; if (!c && ALLY_OF.gen === NID) return null; ALLY_OF.gen = NID; return ALLY_OF.e = ents.find(e => isAlly(e) && !e.gone) || null; };   // NID moves whenever an actor is made
 function damageAlly(a, amt, src, kind, hx) {
   if (!isAlly(a) || a.ghost || amt <= 0) return; a.hp -= amt; a.lastHit = GT; a.lastCombat = GT; simEmit('ActorDamaged', { actor: aidOf(a), source: aidOf(src), amount: amt, kind: kind || 'phys', x: a.x, y: a.y });
   floater(a.x, a.y, '-' + amt, kind === 'poison' ? '#7be07b' : '#ff8a6a'); hitSound(a, kind, src, hx, a.hp <= 0);
@@ -17966,7 +18000,9 @@ function update(dt) {
     if (P.poison && GT >= P.poison.next) { P.poison.next = GT + SF.POISON_GAP; damagePlayer(SF.POISON[P.poison.tier], null, 'poison'); if (P.poison && --P.poison.ticks <= 0) P.poison = null; }
   }
   procTick(); lawTick(); advWorldTick(); npcdTick(); ambTick(); rlTick(dt); navTick(); ecoTick(); bdTick(dt);   /* UOR-1d: an escorted traveller walks your trail (src/boards-ui.js) */ const aiT0 = DEV.on ? performance.now() : 0;
+  const dzEp = tierBegin();   // dozing tier C actors are skipped with a few compares (src/tiers.js)
   for (const e of ents.slice()) {                                    // every actor is driven by its controller; corpses are objects that decay
+    if (e._dz === dzEp && tierDozes(e)) continue;
     if (e.gone || e === P || e.escort) continue;   // an escorted traveller is driven by bdTick, not by a routine
     if (e._paceLeft > 0 && monPaceSkip(e, dt)) continue;   // a creature off screen on its slower pace (MON_PACE)
     if (e.kind === 'corpse') { if (GT > e.expires) { if (e.mine) log('Your body has crumbled to dust, and everything on it is gone.', '#ff6a5a'); rmEnt(e); if (P.task && P.task.corpse === e) { P.task = null; log('The remains crumble away before you finish carving.', '#ffb070'); } if (P.lootOpen === e) { closePanel(); P.lootOpen = null; } } continue; }
@@ -18048,7 +18084,8 @@ const NODE_OUT = { [T.TR]: 'pine', [T.RK]: 'ore', [T.RB]: 'reedash', [T.SB]: 'sh
 const NODE_NAME = { [T.TR]: 'tree', [T.RK]: 'rock face', [T.RB]: 'reed bed', [T.SB]: 'shell bank', [T.HB]: 'marshroot clump', [T.SC]: 'salt crust' };
 const map = new Uint8Array(W * H);
 const tAt = (x, y) => (x < 0 || y < 0 || x >= W || y >= H) ? T.WA : map[y * W + x];
-const tSet = (x, y, t) => { if (x >= 0 && y >= 0 && x < W && y < H) map[y * W + x] = t; };
+let MAPV = 0;   // bumped on every tile change: the ground cache (GCACHE) redraws when it moves
+const tSet = (x, y, t) => { if (x >= 0 && y >= 0 && x < W && y < H) { map[y * W + x] = t; MAPV++; } };
 const blockedAt = (fx, fy) => BLK[tAt(Math.floor(fx), Math.floor(fy))] === 1;
 const ZONES = {
   quay: { n: 'Saltmarsh Quay', x0: 56, y0: 262, x1: 128, y1: 338, guarded: true },
@@ -19296,6 +19333,8 @@ const HW = 32, HH = 16, TW = 64, TH = 32;
 const SX = (x, y) => (x - y) * HW, SY = (x, y) => (x + y) * HH;          // continuous world (m) -> world px
 const LB = document.createElement('canvas'), lbx = LB.getContext('2d'); ctx = lbx;
 const lc = document.createElement('canvas'), lctx = lc.getContext('2d');
+/* the light map's resolution divisor (src/living.js drawLight); ?lightq=1 draws it at full resolution as before */
+const LIGHT_Q = /[?&#]lightq=1\b/.test(location.search + location.hash) ? 1 : 2;
 /* ---- overhead names (v0.58, SF.NAMEPLATE in src/nameplate.js): the real drawn top of every actor ----
    While an actor is drawn, every drawImage into the back buffer is measured against the opaque box of the source pixels
    (cached per image and source rectangle), through the current transform, so the name sits over the sprite actually on
@@ -19330,7 +19369,7 @@ function npTrack(g, a) {
 let CAM = { x: 0, y: 0, f: 1 };
 function resize() {
   DPR = Math.min(3, window.devicePixelRatio || 1); VW = innerWidth; VH = innerHeight; cv.width = Math.round(VW * DPR); cv.height = Math.round(VH * DPR);
-  DP = SIM.backBuffer(VW, VH, DPR, ZOOM, { budget: BB_BUDGET, phone: Math.min(VW, VH) < 600 }); LB.width = Math.ceil(cv.width / DP); LB.height = Math.ceil(cv.height / DP); lc.width = LB.width; lc.height = LB.height;
+  DP = SIM.backBuffer(VW, VH, DPR, ZOOM, { budget: BB_BUDGET, phone: Math.min(VW, VH) < 600 }); LB.width = Math.ceil(cv.width / DP); LB.height = Math.ceil(cv.height / DP); lc.width = Math.ceil(LB.width / LIGHT_Q); lc.height = Math.ceil(LB.height / LIGHT_Q);
   document.body.classList.toggle('portrait', VH > VW);
 }
 /* ---- tiles ---- */
@@ -19862,6 +19901,48 @@ function drawEffects() {
 function hourOfDay() { return WS ? WS.clock.hourAt(GT) : (GT / 60 + 9) % 24; }   // the world clock (src/world.js, src/living.js)
 function darkness() { return lightNow().dark; }   // kept for callers; the light model is lightNow() in src/living.js
 const PXF = '"Pixelify Sans", ui-monospace, monospace';
+/* ---- the ground cache (performance pass, Deck and phones): ground tiles, their overlays (shorelines, verges, floors) and the
+   Hearthwake ground snow do not change from frame to frame, so they are drawn once into a layer GCACHE.M px larger than the view
+   on every side and copied each frame (one drawImage instead of ~1200). When the view nears the layer's edge the layer scrolls:
+   the part still in view is copied across and only the newly uncovered strips are drawn (clipped, every tile that touches them,
+   in the same order), so walking never redraws the whole ground at once. The whole layer is redrawn when the map, a building,
+   the snow or the view size changes. Overworld only (dungeons animate their fallback water). ?gcache=off draws the ground every
+   frame as before. Pixel-identical: every tile lands on the same whole pixel, and a clipped redraw equals a full one. */
+const GCACHE = { on: !/[?&#]gcache=off\b/.test(location.search + location.hash), c: null, g: null, c2: null, g2: null, x: 0, y: 0, w: 0, h: 0, key: '', mask: null, builds: 0, scrolls: 0, M: 160 };
+function tileBounds(cx, cy, w, h) {
+  const inv = (sx, sy) => [(sx / HW + sy / HH) / 2, (sy / HH - sx / HW) / 2], cs = [inv(cx, cy), inv(cx + w, cy), inv(cx, cy + h), inv(cx + w, cy + h)];
+  return [Math.floor(Math.min(...cs.map(c => c[0]))) - 2, Math.ceil(Math.max(...cs.map(c => c[0]))) + 4, Math.floor(Math.min(...cs.map(c => c[1]))) - 2, Math.ceil(Math.max(...cs.map(c => c[1]))) + 4];
+}
+/* draws the ground passes for the world-pixel rectangles rs ([x, y, w, h], inside the layer) into the layer g, clipped to them */
+function gcPaint(g, rs, up) {
+  const C = GCACHE; g.save(); g.setTransform(1, 0, 0, 1, -C.x, -C.y); g.beginPath(); for (const r of rs) g.rect(r[0], r[1], r[2], r[3]); g.clip();
+  g.globalAlpha = 1; g.globalCompositeOperation = 'source-over'; g.fillStyle = '#0a1a30'; for (const r of rs) g.fillRect(r[0], r[1], r[2], r[3]); g.imageSmoothingEnabled = false;
+  const cx = Math.min(...rs.map(r => r[0])), cy = Math.min(...rs.map(r => r[1])), w = Math.max(...rs.map(r => r[0] + r[2])) - cx, h = Math.max(...rs.map(r => r[1] + r[3])) - cy;
+  const hit = (X, Y) => { for (const r of rs) if (X >= r[0] - 96 && X <= r[0] + r[2] + 96 && Y >= r[1] - 96 && Y <= r[1] + r[3] + 64) return true; return false; };
+  const [x0, x1, y0, y1] = tileBounds(cx - 96, cy - 96, w + 192, h + 160);
+  for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) { const X = SX(x, y), Y = SY(x, y); if (!hit(X, Y)) continue; const t = tAt(x, y), gid = kitGroundId(t, x, y) || worldGroundId(t, x, y) || envGroundId(t, x, y, 0); if (gid) envDraw(g, gid, x, y); else g.drawImage(ground(t, x, y, 0), X - 34, Y - 2); }
+  for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) { const X = SX(x, y), Y = SY(x, y); if (!hit(X, Y)) continue; envOverlay(g, tAt(x, y), x, y); }
+  if (!up && typeof hwGround === 'function') hwGround(g, x0, x1, y0, y1, cx, cy, w, h);
+  g.restore();
+}
+function groundCached(g0, camX, camY, vw, vh, up) {
+  const C = GCACHE, M = C.M, w = vw + 2 * M, h = vh + 2 * M, hwOn = typeof HWK !== 'undefined', hw = hwOn ? (HWK.applied ? 1 : 0) + (SETTINGS.snow !== false ? 2 : 0) : 0, mask = hwOn ? HWK.mask : null;
+  const key = MAPV + '|' + KBUILD.length + '|' + (typeof WG !== 'undefined' && WG.on ? 1 : 0) + '|' + hw + '|' + (up ? 1 : 0) + '|' + vw + 'x' + vh;
+  const inside = C.c && camX - M / 4 >= C.x && camY - M / 4 >= C.y && camX + vw + M / 4 <= C.x + C.w && camY + vh + M / 4 <= C.y + C.h;
+  if (!C.c || key !== C.key || mask !== C.mask) {   // everything again
+    if (!C.c) { C.c = document.createElement('canvas'); C.g = C.c.getContext('2d'); C.c2 = document.createElement('canvas'); C.g2 = C.c2.getContext('2d'); }
+    for (const c of [C.c, C.c2]) if (c.width !== w || c.height !== h) { c.width = w; c.height = h; }
+    C.x = camX - M; C.y = camY - M; C.w = w; C.h = h; C.key = key; C.mask = mask; C.builds++; gcPaint(C.g, [[C.x, C.y, w, h]], up);
+  } else if (!inside) {   // scroll: keep what is still in the layer, draw the uncovered strips
+    const nx = camX - M, ny = camY - M, ox = C.x, oy = C.y, g2 = C.g2; g2.setTransform(1, 0, 0, 1, 0, 0); g2.globalAlpha = 1; g2.globalCompositeOperation = 'copy'; g2.drawImage(C.c, ox - nx, oy - ny); g2.globalCompositeOperation = 'source-over';
+    [C.c, C.c2] = [C.c2, C.c]; [C.g, C.g2] = [C.g2, C.g]; C.x = nx; C.y = ny; C.scrolls++;
+    const rs = [], ix0 = Math.max(nx, ox), ix1 = Math.min(nx + w, ox + w), iy0 = Math.max(ny, oy), iy1 = Math.min(ny + h, oy + h);
+    if (ix0 >= ix1 || iy0 >= iy1) rs.push([nx, ny, w, h]);
+    else { if (iy0 > ny) rs.push([nx, ny, w, iy0 - ny]); if (iy1 < ny + h) rs.push([nx, iy1, w, ny + h - iy1]); if (ix0 > nx) rs.push([nx, iy0, ix0 - nx, iy1 - iy0]); if (ix1 < nx + w) rs.push([ix1, iy0, nx + w - ix1, iy1 - iy0]); }
+    if (rs.length) gcPaint(C.g, rs, up);
+  }
+  g0.drawImage(C.c, camX - C.x, camY - C.y, vw, vh, camX, camY, vw, vh);
+}
 function render() {
   if (!P) return; const LW = LB.width, LH = LB.height, vw = LW, vh = LH;
   /* upstairs (src/storeys.js) the camera looks at the place over the host building, a storey up: the town is drawn in its own frame (camX, camY);
@@ -19872,14 +19953,18 @@ function render() {
   const inv = (sx, sy) => [(sx / HW + sy / HH) / 2, (sy / HH - sx / HW) / 2]; const cs = [inv(camX, camY), inv(camX + vw, camY), inv(camX, camY + vh), inv(camX + vw, camY + vh)];
   const x0 = Math.floor(Math.min(...cs.map(c => c[0]))) - 2, x1 = Math.ceil(Math.max(...cs.map(c => c[0]))) + 4, y0 = Math.floor(Math.min(...cs.map(c => c[1]))) - 2, y1 = Math.ceil(Math.max(...cs.map(c => c[1]))) + 4;
   const wf = Math.floor(GT * 2) % 3, vis = [];
-  for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) { const X = SX(x, y), Y = SY(x, y); if (X < camX - TW || X > camX + vw + TW || Y < camY - TH || Y > camY + vh + 120) continue; if (inDun && (VOID[y * W + x] || levelAt(x, y) !== inDun)) continue; const t = tAt(x, y); if (Y < camY + vh + TH) { const gid = ENVOK ? (!inDun ? (kitGroundId(t, x, y) || worldGroundId(t, x, y) || envGroundId(t, x, y, wf)) : dunGroundId(t, x, y)) : null; if (gid) envDraw(ctx, gid, x, y); else ctx.drawImage(ground(t, x, y, wf), X - 34, Y - 2); } if (TALL[t]) vis.push({ d: x + y + 1, x, y, t }); const k = y * W + x, pc = PIECES.get(k); if (pc) { const inF = ST && ST.foot.has(k); for (const p of pc) if (!inDun || p.dun) { if (ST && !p.up && (inF || storeyUnder(ST, p))) { if (p.stair === ST) vis.push({ d: ST.host.x + ST.host.y - 2.5, p }); continue; } vis.push({ d: p.d, p }); } } }   // underground: only a level's own props (p.dun), and nothing outside the level
+  const gc = ENVOK && !inDun && GCACHE.on;   // overworld ground, its overlays and the ground snow come from the ground cache (one blit, not ~1200)
+  if (gc) groundCached(ctx, camX, camY, vw, vh, !!ST); else {
+  for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) { const X = SX(x, y), Y = SY(x, y); if (X < camX - TW || X > camX + vw + TW || Y < camY - TH || Y >= camY + vh + TH) continue; if (inDun && (VOID[y * W + x] || levelAt(x, y) !== inDun)) continue; const t = tAt(x, y); { const gid = ENVOK ? (!inDun ? (kitGroundId(t, x, y) || worldGroundId(t, x, y) || envGroundId(t, x, y, wf)) : dunGroundId(t, x, y)) : null; if (gid) envDraw(ctx, gid, x, y); else ctx.drawImage(ground(t, x, y, wf), X - 34, Y - 2); } }
   if (ENVOK && !inDun) for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) { const X = SX(x, y), Y = SY(x, y); if (X < camX - TW || X > camX + vw + TW || Y < camY - TH || Y > camY + vh + TH) continue; envOverlay(ctx, tAt(x, y), x, y); }
   if (!inDun && !ST && typeof hwGround === 'function') hwGround(ctx, x0, x1, y0, y1, camX, camY, vw, vh);   // Hearthwake: snow on the ground in towns (src/hearthwake.js)
+  }
+  for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) { const X = SX(x, y), Y = SY(x, y); if (X < camX - TW || X > camX + vw + TW || Y < camY - TH || Y > camY + vh + 120) continue; if (inDun && (VOID[y * W + x] || levelAt(x, y) !== inDun)) continue; const t = tAt(x, y); if (TALL[t]) vis.push({ d: x + y + 1, x, y, t }); const k = y * W + x, pc = PIECES.get(k); if (pc) { const inF = ST && ST.foot.has(k); for (const p of pc) if (!inDun || p.dun) { if (ST && !p.up && (inF || storeyUnder(ST, p))) { if (p.stair === ST) vis.push({ d: ST.host.x + ST.host.y - 2.5, p }); continue; } vis.push({ d: p.d, p }); } } }   // underground: only a level's own props (p.dun), and nothing outside the level
   if (SHIPV && SHIPV.list.length && !inDun && !ST) shipsDraw(ctx, vis, camX, camY, vw, vh);   // player ships (src/ships.js): hull and deck on the water, mast and tillerman among the actors
   if (ST) for (const k of ST.foot) if (!ST.hole || !ST.hole.has(k)) { const x = k % W, y = (k - x) / W; vis.push({ d: x + y - 2, fl: [x, y] }); }   // the upper floor, under everything on it
   const eSt = e => STOREYK.size ? storeyOf(e.x, e.y) : null, inPk = (e, es) => ST ? (es === ST ? 1 : es || ST.foot.has(Math.floor(e.y) * W + Math.floor(e.x)) ? -1 : 0) : es ? -1 : 0;   // 1: upstairs with you, -1: out of sight
-  for (const e of ents) if (e.kind === 'corpse' && !e.gone) { const pk = inPk(e, eSt(e)); if (pk < 0) continue; if (pk) { ctx.setTransform(1, 0, 0, 1, -CAM.x, -CAM.y); drawCorpse(e); ctx.setTransform(1, 0, 0, 1, -camX, -camY); } else drawCorpse(e); }
-  for (const e of ents) { if (e.kind === 'corpse' || e.gone) continue; if (e.hidden && e !== P) continue; const pk = inPk(e, eSt(e)); if (pk < 0) continue; const X = SX(e.x, e.y) - (pk ? CAM.x : camX), Y = SY(e.x, e.y) - (pk ? CAM.y : camY); if (X < -100 || X > vw + 100 || Y < -20 || Y > vh + 120) continue; vis.push({ d: e.x + e.y - (pk ? sox + soy : 0), e, pk }); }
+  for (const e of ents) if (e.kind === 'corpse' && !e.gone) { if (!ST) { const X = SX(e.x, e.y) - camX, Y = SY(e.x, e.y) - camY; if (X < -100 || X > vw + 100 || Y < -20 || Y > vh + 120) continue; }   /* off screen: skip before the storey lookup (perf) */ const pk = inPk(e, eSt(e)); if (pk < 0) continue; if (pk) { ctx.setTransform(1, 0, 0, 1, -CAM.x, -CAM.y); drawCorpse(e); ctx.setTransform(1, 0, 0, 1, -camX, -camY); } else drawCorpse(e); }
+  for (const e of ents) { if (e.kind === 'corpse' || e.gone) continue; if (e.hidden && e !== P) continue; if (!ST) { const X = SX(e.x, e.y) - camX, Y = SY(e.x, e.y) - camY; if (X < -100 || X > vw + 100 || Y < -20 || Y > vh + 120) continue; }   /* off screen: skip before the storey lookup (perf) */ const pk = inPk(e, eSt(e)); if (pk < 0) continue; const X = SX(e.x, e.y) - (pk ? CAM.x : camX), Y = SY(e.x, e.y) - (pk ? CAM.y : camY); if (X < -100 || X > vw + 100 || Y < -20 || Y > vh + 120) continue; vis.push({ d: e.x + e.y - (pk ? sox + soy : 0), e, pk }); }
   vis.sort((a, b) => a.d - b.d); for (const v of vis) { if (v.e) { if (v.pk) { ctx.setTransform(1, 0, 0, 1, -CAM.x, -CAM.y); drawEnt(v.e); ctx.setTransform(1, 0, 0, 1, -camX, -camY); } else drawEnt(v.e); } else if (v.p) drawPiece(ctx, v.p); else if (v.fl) envDraw(ctx, ST.host.floor, v.fl[0], v.fl[1], STOREY_H); else { const kit = ENVOK && !inDun; if (kit && v.t === T.TR && inFront(v.x, v.y)) ctx.globalAlpha = .45; if (!(kit && envTall(ctx, v.t, v.x, v.y)) && !(inDun && ENVOK && dunTall(ctx, v.t, v.x, v.y))) drawTall(v.t, v.x, v.y); ctx.globalAlpha = 1; } }
   if (ST) ctx.setTransform(1, 0, 0, 1, -CAM.x, -CAM.y); drawEffects();
   drawLight(LW, LH, CAM.x, CAM.y); if (typeof hwFall === 'function') hwFall(LW, LH, camX, camY, inDun || !!ST); if (typeof wxDraw === 'function') wxDraw(ctx, LW, LH); devDraw(camX, camY);   // Hearthwake: falling snow (src/hearthwake.js); UOR-9a: weather over the scene (src/weather.js)
@@ -19899,6 +19984,7 @@ function npOverlay(g, S) {
   for (const e of ents) {
     if (e.gone) continue; const isC = e.kind === 'corpse', self = e === P;
     if (isC) { if (P.ghost || !(e === P.sel || e.mine || e.allyBody)) continue; }             // remains keep their own interaction rule
+    else if (e._npF !== NPM.frame) continue;   // not drawn this frame, so never named (NPL.visible's rule), checked before building its facts: thousands of off-screen actors a frame
     else if (!NPL.visible({ self, gone: e.gone, dead: !!e.dead, hidden: !!e.hidden, invisible: e.invisUntil > GT, drawn: e._npF === NPM.frame, viewerGhost: !!P.ghost })) continue;
     if (!self) { const ib = insideBuild(e.x, e.y); if (ib && ib !== pIn) continue; }
     const [x, fy] = S(e.x, e.y), hh = isC ? 18 : (e._nh || (e.type && MON[e.type] ? MON[e.type].h : 74)), top = fy - hh / CAM.f - 2;
@@ -20700,7 +20786,8 @@ const TUT_PRACTICE = {
   yard: { q: 'BW1', step: 1, type: 'rat', n: 2, name: 'barracks rat', hp: 14, soft: [2, 4], near: 30, every: 6 },
   grave: { q: 'CG1', step: 0, type: 'skeleton', n: 1, name: 'restless skeleton', hp: 30, soft: [4, 8], near: 26, every: 20 } };
 function tutTick() {
-  for (const k in TUT_PRACTICE) { const c = TUT_PRACTICE[k], q = gq(c.q), on = q.s === 'active' && gqStep(c.q) === c.step && MON[c.type], at = TUT_SPOT[k](), mine = ents.filter(e => e.kind === 'mon' && e.quest === k && !e.gone && !e.dead);
+  const by = {}; for (const e of ents) if (e.quest && e.kind === 'mon' && !e.gone && !e.dead && TUT_PRACTICE[e.quest]) (by[e.quest] || (by[e.quest] = [])).push(e);   // one pass over the actors for every drill (performance pass)
+  for (const k in TUT_PRACTICE) { const c = TUT_PRACTICE[k], q = gq(c.q), on = q.s === 'active' && gqStep(c.q) === c.step && MON[c.type], at = TUT_SPOT[k](), mine = by[k] || [];
     if (!on || Math.hypot(P.x - at.x, P.y - at.y) > c.near * 2.5) { for (const m of mine) if (!m.target) rmEnt(m); continue; }
     if (Math.hypot(P.x - at.x, P.y - at.y) > c.near || mine.length >= c.n || GT < (TUT_PRACTICE[k].next || 0)) continue;
     c.next = GT + c.every; for (let i = mine.length; i < c.n; i++) tutSpawn(k, c, at, i); }   // the whole drill at once; a lost one comes back after c.every seconds
@@ -21435,12 +21522,12 @@ function spawnMon(type, dx = 3, dy = 0) { const d = MON[type]; if (!d) return nu
   return addEnt({ kind: 'mon', type, name: d.n, x, y, hp: d.hp, max: d.hp, state: 'idle', home: { x, y }, sect: 0, ward: 0 }); }
 /* __SF is a development and test hook (the browser suites drive the game through it). It is not a security boundary: anything
    here is reachable from the console in an offline single-player game, and a multiplayer server must not trust the client. */
-window.__SF = { trainerHint, paintPlayerDoll, WILDS, h3ClothTint, MON_PACE, EXP, LEVELS, MKT, REC, expDev, expEnd, expLoad, expPrey, expRegister, expRegisterBell, expSave, expStart, expTick, mktBuy, mktDefs, mktDeliver, mktDev, mktKeepers, mktLeft, mktLoad, mktPriceOf, mktSave, mktSell, mktSellPrice, mktShop, mktTick, mktTownPrices, patGatherAdv, patSettleAdv, recDev, recHealers, recRegen, recSeek, recTick, bsLoad, drawBestiary, bsVariantOf, BALIAS, BSR, BSM, BMOB, B2, B2_REF, B2_LOG, B2_SITES, MSI, SKD, ARMORED, SPECIES_CLASS, CHAT, chatOpen, chatClose, chatSay, chatHear, NPM, npRel, NPL, MYNOC_PLAN, AB_PLAN, AB, abZone, abAudience, abCourtOpen, abObjective, questObjective, abMineAt, missFx, monCalm, ecoSortieEnd, PATROL, patPlan, patRoute, patGround, patEncTick, patGather, patSettle, patDev, patRoads, AMB, ambTick, ambStart, ambSpot, ambRoad, ambCamp, ambEscort, ambOnDepart, ambSave, ambLoad, ambDev, escortThink, REMAINS, remainsSave, remainsLoad, traderUnload, get DP() { return DP; }, get DPR() { return DPR; }, get ZOOM() { return ZOOM; }, BB_BUDGET, LB, SAVE, saveData, get saveLocked() { return saveLocked; }, NPCD, CRIM, npcDies, npcdReturn, npcdTick, npcdLooted, npcdById, npcdSave, npcdLoad, crimPreyFor, crimBodyFor, lawOutlawSeen, advGeo, ADV, npcUp, advTick, advThink, advDamaged, advDies, advResurrect, advCast, advSave, advLoad, advInspect, advDev, advPickGround, advTalk, advLooted, advById, advChoice: advSpellChoice, get LAW() { return LAW; }, LAWF, LAW_WITNESS, lawAggress, lawCallOut, lawCrime, lawWitness, lawDowned, lawReport, lawRefuses, lawGuardTarget, lawRegion, notoOf, notoColor, lawSave, lawLoad, toggleArm, attackTick, FRAME_ERR, SHRINES, los, NPCF, NPC_FIGHT, NPC_DOWN_TIME, npcArm, damageNpc, npcEngage, npcCombatant, npcUp, npcSave, ecoTargetable, readSave, validateSave, get WS() { return WS; }, dist, closePanel, lifeSave, LIFE, LIFE_SCHED, lifeTick, lifeResume, lifeInspect, lifeTownGeo, lifeTalk, talk, ECO, ECOS, ECO_FACTIONS, factionOf, ecoThink, ecoInspect, ecoRegionCounts, ecoSave, ecoEnemy, ecoSeesPlayer, spawnTick, ecoTick, rmEnt, ecoP, ecoActivity, ecoSenseOf, ecoSenseCtx, get CRE() { return CRE; }, sndAt, beastSprite, FRONT, annWarp, annUnwarp, ANN_RIGID, get ANN_BOUNDS() { return ANN_BOUNDS; }, STAIRS, KBUILD, insideBuild, NAV, navTo, navStep, navStatic, navRequest, navTick, navGraph, navPlaces, devTraveller, lightNow, hourOfDay, STEPPER, simStep, get ALPHA() { return ALPHA; }, DEV, setDoor, SIM, simAdopt, archetypeOf, damageActor, aidOf, CONTROL, inspect: e => SIM.inspect(e, e ? Object.assign({ tick: e === P || !!CONTROL[e.ctrl] }, e === P ? { hp: [Math.round(P.hp), SF.maxHp(P)] } : null) : null), LOG, spawnMon, ANN, annTravel, annGateTo, get miniImg() { return miniImg; }, canStand, drawMap, openScreen, closeScreen, get SCREEN() { return SCREEN; }, get PANEL_K() { return PANEL; }, GW: W, GH: H, BESTIARY, bestiaryPose, get BSI() { return BSI; }, aiMon, setRng: f => { R = f || Math.random; procSeed(f ? 0x9e3779b9 : (Date.now() ^ 0x5bd1e995)); }, RES, gq, GQD, gqStep, gqReady, gqHere, tutTick, TUT_SPOT, TUT_PRACTICE, questEvent, startCraft, startSurvey, finishStroke, migrateSave, save, get CUI() { return CUI; }, isQuayNode, QUAY_ROCKS, QUAY_TREES, guildObjective, moveBy, BUILD, LM, protAt, zoneAt, BLK, levelAt, get Q() { return Q(); }, get P() { return P; }, ents, update, render, tapWorld, interact, useSlot, castSlot, toggleArm, ACT, MON, SF, get GT() { return GT; }, get CAM() { return CAM; }, startGather, nodeAt, CHESTS, TRAPS, openPanel, get PANEL() { return PANEL; }, get AIM() { return AIM; }, releaseHeld, tAt, T, finishGather, nodeStock, SHRINES, STATIONS, damagePlayer, DOORS, useDoor, surfaceStep, damageMon, killMon, addEnt, openCorpse, JOY, firstAid, firstAidOther, finishFirstAid, swingAt, strikeOne, applyBlow, fighter, allyOf, allyDies, damageAlly, allyCommand, anatomyCheck, weaponChanged, findTool, makeAlly, FX, EFX, tSet, refreshHud, SPAWNS, screenOf: e => ({ x: (SX(e.x, e.y) - CAM.x) / CAM.f, y: (SY(e.x, e.y) - CAM.y) / CAM.f }), get W() { return wDef(); }, procSeed, toggleWar, setWar, warOf, armOn, warDefend, stanceClip, playerClip, HERO3D: typeof HERO3D !== 'undefined' ? HERO3D : null, H3, gaitOf, gaitFrame, h3Outfit, h3Pieces, h3Whole, h3Stack, h3Body, h3Weapon, h3Clip, drawPlayer3D, TD, PIECES, MAPROT, MV, mapPt, drawNpc3D, finishCraft, interactExtra, monStrike, pctText, petTick, stairFollowers, worldTick, scoreList, scorePick, skipGT: d => { GT += d; } };
+window.__SF = { GCACHE, LIGHT_Q, trainerHint, paintPlayerDoll, WILDS, h3ClothTint, MON_PACE, EXP, LEVELS, MKT, REC, expDev, expEnd, expLoad, expPrey, expRegister, expRegisterBell, expSave, expStart, expTick, mktBuy, mktDefs, mktDeliver, mktDev, mktKeepers, mktLeft, mktLoad, mktPriceOf, mktSave, mktSell, mktSellPrice, mktShop, mktTick, mktTownPrices, patGatherAdv, patSettleAdv, recDev, recHealers, recRegen, recSeek, recTick, bsLoad, drawBestiary, bsVariantOf, BALIAS, BSR, BSM, BMOB, B2, B2_REF, B2_LOG, B2_SITES, MSI, SKD, ARMORED, SPECIES_CLASS, CHAT, chatOpen, chatClose, chatSay, chatHear, NPM, npRel, NPL, MYNOC_PLAN, AB_PLAN, AB, abZone, abAudience, abCourtOpen, abObjective, questObjective, abMineAt, missFx, monCalm, ecoSortieEnd, PATROL, patPlan, patRoute, patGround, patEncTick, patGather, patSettle, patDev, patRoads, AMB, ambTick, ambStart, ambSpot, ambRoad, ambCamp, ambEscort, ambOnDepart, ambSave, ambLoad, ambDev, escortThink, REMAINS, remainsSave, remainsLoad, traderUnload, get DP() { return DP; }, get DPR() { return DPR; }, get ZOOM() { return ZOOM; }, BB_BUDGET, LB, SAVE, saveData, get saveLocked() { return saveLocked; }, NPCD, CRIM, npcDies, npcdReturn, npcdTick, npcdLooted, npcdById, npcdSave, npcdLoad, crimPreyFor, crimBodyFor, lawOutlawSeen, advGeo, ADV, npcUp, advTick, advThink, advDamaged, advDies, advResurrect, advCast, advSave, advLoad, advInspect, advDev, advPickGround, advTalk, advLooted, advById, advChoice: advSpellChoice, get LAW() { return LAW; }, LAWF, LAW_WITNESS, lawAggress, lawCallOut, lawCrime, lawWitness, lawDowned, lawReport, lawRefuses, lawGuardTarget, lawRegion, notoOf, notoColor, lawSave, lawLoad, toggleArm, attackTick, FRAME_ERR, SHRINES, los, NPCF, NPC_FIGHT, NPC_DOWN_TIME, npcArm, damageNpc, npcEngage, npcCombatant, npcUp, npcSave, ecoTargetable, readSave, validateSave, get WS() { return WS; }, dist, closePanel, lifeSave, LIFE, LIFE_SCHED, lifeTick, lifeResume, lifeInspect, lifeTownGeo, lifeTalk, talk, ECO, ECOS, ECO_FACTIONS, factionOf, ecoThink, ecoInspect, ecoRegionCounts, ecoSave, ecoEnemy, ecoSeesPlayer, spawnTick, ecoTick, rmEnt, ecoP, ecoActivity, ecoSenseOf, ecoSenseCtx, get CRE() { return CRE; }, sndAt, beastSprite, FRONT, annWarp, annUnwarp, ANN_RIGID, get ANN_BOUNDS() { return ANN_BOUNDS; }, STAIRS, KBUILD, insideBuild, NAV, navTo, navStep, navStatic, navRequest, navTick, navGraph, navPlaces, devTraveller, lightNow, hourOfDay, STEPPER, simStep, get ALPHA() { return ALPHA; }, DEV, setDoor, SIM, simAdopt, archetypeOf, damageActor, aidOf, CONTROL, inspect: e => SIM.inspect(e, e ? Object.assign({ tick: e === P || !!CONTROL[e.ctrl] }, e === P ? { hp: [Math.round(P.hp), SF.maxHp(P)] } : null) : null), LOG, spawnMon, ANN, annTravel, annGateTo, get miniImg() { return miniImg; }, canStand, drawMap, openScreen, closeScreen, get SCREEN() { return SCREEN; }, get PANEL_K() { return PANEL; }, GW: W, GH: H, BESTIARY, bestiaryPose, get BSI() { return BSI; }, aiMon, setRng: f => { R = f || Math.random; procSeed(f ? 0x9e3779b9 : (Date.now() ^ 0x5bd1e995)); }, RES, gq, GQD, gqStep, gqReady, gqHere, tutTick, TUT_SPOT, TUT_PRACTICE, questEvent, startCraft, startSurvey, finishStroke, migrateSave, save, get CUI() { return CUI; }, isQuayNode, QUAY_ROCKS, QUAY_TREES, guildObjective, moveBy, BUILD, LM, protAt, zoneAt, BLK, levelAt, get Q() { return Q(); }, get P() { return P; }, ents, update, render, tapWorld, interact, useSlot, castSlot, toggleArm, ACT, MON, SF, get GT() { return GT; }, get CAM() { return CAM; }, startGather, nodeAt, CHESTS, TRAPS, openPanel, get PANEL() { return PANEL; }, get AIM() { return AIM; }, releaseHeld, tAt, T, finishGather, nodeStock, SHRINES, STATIONS, damagePlayer, DOORS, useDoor, surfaceStep, damageMon, killMon, addEnt, openCorpse, JOY, firstAid, firstAidOther, finishFirstAid, swingAt, strikeOne, applyBlow, fighter, allyOf, allyDies, damageAlly, allyCommand, anatomyCheck, weaponChanged, findTool, makeAlly, FX, EFX, tSet, refreshHud, SPAWNS, screenOf: e => ({ x: (SX(e.x, e.y) - CAM.x) / CAM.f, y: (SY(e.x, e.y) - CAM.y) / CAM.f }), get W() { return wDef(); }, procSeed, toggleWar, setWar, warOf, armOn, warDefend, stanceClip, playerClip, HERO3D: typeof HERO3D !== 'undefined' ? HERO3D : null, H3, gaitOf, gaitFrame, h3Outfit, h3Pieces, h3Whole, h3Stack, h3Body, h3Weapon, h3Clip, drawPlayer3D, TD, PIECES, MAPROT, MV, mapPt, drawNpc3D, finishCraft, interactExtra, monStrike, pctText, petTick, stairFollowers, worldTick, scoreList, scorePick, skipGT: d => { GT += d; } };
 Object.assign(window.__SF, { RL, RLG, rlDev, rlTick, rlGrid, rlPlan, rlNews, rlBardPos, rlEncStart, rlTownName });   // Living World part 2 (src/roadlife.js)
 Object.assign(window.__SF, { SHOPS, MYP, ABL, mypSellRate, mypRepair, mypPopulate });
 Object.assign(window.__SF, { ACT, dropPile, lootGuard, ghostBody, playerDies, resurrect, finishSkin, skin, rmEnt, addEnt });   // loot/carve guards (v0.106), for the browser suites   // Mynoc's people (src/mynoc-people.js)
 Object.assign(window.__SF, { CEMETERIES, CEM_LOG, CEM_SPAWNS, CEM_LOOT, CEM_LICH_DELAY, cemAt, cemLoot, cemZoneAt, killMon, ecoNight, ENV_SPR }); Object.defineProperty(window.__SF, 'CEMK', { get: () => CEMK });   // town cemeteries (src/cemeteries.js)   // Mynoc's people (src/mynoc-people.js)
-Object.assign(window.__SF, { TIER, tierStep, tierBusy, tierInspect, tierMeasure, ECO_POP, ecoRestore, ecoSpawnKeys, ecoLoad });   // Living World phase 6 (src/tiers.js, src/ecology.js)
+Object.assign(window.__SF, { TIER, TIER_DOZE, tierStep, tierBusy, tierInspect, tierMeasure, ECO_POP, ecoRestore, ecoSpawnKeys, ecoLoad });   // Living World phase 6 (src/tiers.js, src/ecology.js)
 Object.defineProperties(window.__SF, { PICKT: { get: () => PICKT }, TRACKS: { get: () => TRACKS }, TRACKUI: { get: () => TRACKUI } });   // live views (Object.assign would copy a getter's value)
 Object.assign(window.__SF, { skillCheck, skillUse, noteLearn, SKUI, SKLOG, useAbility, ABIL, TASKS, pickTap, tameStart, loreUse, vetStart, feedPet, peaceUse, enticeUse, provokeStart, provokeUse, stealStart, npcPack, npcPacksSave, NPCPACK, poisonApply, lockUse, untrapUse, stealthUse, hide, finishHide, reveal, trackStart, trackFollow, magicStrike, petLoyaltyTick, petCommand, evalUse, meditate, playMusic, tamedPets, chestTrapRoll, itemSkill, eat, CHESTS, cdLeft, onPlayerMoved, begUse, campUse, lightKindling, makeCamp, forensicUse, herdPick, herdUse, snoopUse, spiritUse, digUse, treasureUp, newTreasureMap, magicLoot, CAMPS, ITEM_SKILL, ghostSpeech, killMon, MG: SF.MAGERY });
 /* ================= HOLLOWDEEP (v0.91): the mining dungeon under the Northern Ridge ================= /
@@ -24933,14 +25020,17 @@ function matStrip(sheetKey, im, dir, spec, force) {
   if (!force) { const fr = typeof NPM !== 'undefined' ? NPM.frame : 0; if (MT.frame !== fr) { MT.frame = fr; MT.built = 0; } if (MT.built >= MT.PER_FRAME) return null; MT.built++; }
   const C = HERO3D.cell[0], w = im.width; s = document.createElement('canvas'); s.width = w; s.height = C; const g = s.getContext('2d');
   g.drawImage(im, 0, dir * C, w, C, 0, 0, w, C);
-  try { const d = g.getImageData(0, 0, w, C); matTintPixels(d.data, spec); g.putImageData(d, 0, 0); } catch (_) { MT.broken = true; return null; }   // a tainted canvas (file://): plain art from now on
+  if (!spec.plain) try { const d = g.getImageData(0, 0, w, C); matTintPixels(d.data, spec); g.putImageData(d, 0, 0); } catch (_) { MT.broken = true; return null; }   // a tainted canvas (file://): plain art from now on
   MT.strips.set(k, s); MT.px += w * C;
   while (MT.px > MT.MAXPX && MT.strips.size > 1) { const [k0, s0] = MT.strips.entries().next().value; MT.strips.delete(k0); MT.px -= s0.width * s0.height; }
   return s;
 }
 /* draw one overlay frame (helmet, gorget, belt, shield, weapon) in its item's material */
+/* performance pass: an untinted overlay is drawn from a plain copy of its direction row too (same LRU as the tinted strips). Drawn
+   straight from the sheet image, every frame paid for the browser decoding the whole sheet again once many sheets were loaded. */
+const MT_PLAIN = { key: 'plain', plain: true };
 function matOver(g, body, job, clip, f, dir, it, X, Y, force) {
-  const s = job && h3Sheet(body, job, clip, false); if (!s) return; const C = HERO3D.cell[0], st = matStrip(body + '/' + job + '/' + clip, s, dir, matTintSpec(it), force);
+  const s = job && h3Sheet(body, job, clip, false); if (!s) return; const C = HERO3D.cell[0], st = matStrip(body + '/' + job + '/' + clip, s, dir, matTintSpec(it) || (MT.off ? null : MT_PLAIN), force);
   if (st) g.drawImage(st, f * C, 0, C, C, X, Y, C, C); else g.drawImage(s, f * C, dir * C, C, C, X, Y, C, C);
 }
 /* backpack and paper-doll icons: the painted tile recoloured; null until the atlas is decoded (the caller keeps the plain tile) */
@@ -27116,7 +27206,7 @@ if (typeof window !== 'undefined' && window.__GM) Object.assign(window.__GM, { i
   };
   return M;
 });
-const SF_RELEASE = {"build":"0.282","protocol":8,"rules":"8f9b3c1d0aadf788afe9338f459dda6bba5ccd7544480e60127db5aa795253f3"};
+const SF_RELEASE = {"build":"0.283","protocol":8,"rules":"8f9b3c1d0aadf788afe9338f459dda6bba5ccd7544480e60127db5aa795253f3"};
 /* ---------- online play (Server Foundation v1): accounts, the online roster and the alpha presence lobby ----------
    The title screen offers Play Offline (the single-player game, saved in this browser, exactly as before) and Play Online.
    Online talks to the Shardfall server on the same origin (server/; docs/server/). It never reads or writes the offline save

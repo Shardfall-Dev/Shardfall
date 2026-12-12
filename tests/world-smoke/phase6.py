@@ -49,6 +49,17 @@ with sync_playwright() as p:
   r = J(pg, """() => { const S = __SF, P = S.P; const far = S.ents.filter(e => e.kind === 'mon' && !e.gone && e.sp && e.tier === 'C'); const m = far[0], o = far[1];
     m.target = o; m.state = 'chase'; __T.run(2); const t1 = m.tier; m.target = null; m.state = 'idle'; m.hp = m.max; __T.run(2); return { busy: t1, calm: m.tier }; }""")
   check(r['busy'] == 'A' and r['calm'] == 'C', 'a distant creature in a fight runs every step (tier A) and drops back to distant when calm', r)
+  # 1b. dozing (weak-device pass, docs/qa/CLIENT_SIM_PASS.md): calm distant actors are skipped with a few compares, yet a fight,
+  # poison or the player arriving still takes them out of tier C at once
+  r = J(pg, """() => { const S = __SF, P = S.P, D = S.TIER_DOZE; __T.run(4); const live = S.ents.filter(e => !e.gone && e.kind !== 'corpse' && e !== P);
+    const dz = live.filter(e => e._dz === D.ep), notC = dz.filter(e => e.tier !== 'C').length, near = dz.filter(e => Math.hypot(e.x - P.x, e.y - P.y) <= S.TIER.radii.b).length;
+    const mons = dz.filter(e => e.kind === 'mon' && e.sp), a = mons[0], b = mons[1], c = mons[2], k0 = D.skipped; __T.run(1); const perStep = D.skipped - k0;
+    a.target = b; a.state = 'chase'; __T.run(2); const fight = a.tier; a.target = null; a.state = 'idle';
+    b.poison = { tier: 0, next: S.GT + 99, ticks: 1 }; __T.run(2); const poison = b.tier; b.poison = null;
+    const x0 = P.x, y0 = P.y; P.x = c.x + 12; P.y = c.y; __T.run(1); const tele = c.tier; P.x = x0; P.y = y0; __T.run(2);
+    return { C: S.TIER.last.C, dozing: dz.length, notC, near, perStep, fight, poison, tele }; }""")
+  check(r['dozing'] > r['C'] * .8 and r['notC'] == 0 and r['near'] == 0 and r['perStep'] > r['C'] * .8, f"{r['dozing']} of {r['C']} distant actors doze (all distant, all beyond radius B), {r['perStep']} skipped in one step", r)
+  check(r['fight'] == 'A' and r['poison'] == 'A' and r['tele'] == 'A', 'a dozing creature that starts a fight or is poisoned wakes within two steps; the player arriving next to one wakes it on the next step', r)
   check(not errs, 'no page errors', errs[:5]); ctx.close()
 
   # 2. a bigger screen widens tier A (2560 × 1440, zoom as shipped)
