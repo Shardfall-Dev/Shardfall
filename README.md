@@ -199,6 +199,10 @@ Progress saves to the browser's local storage. If a save cannot be read, the sta
 - `tests/gm-smoke/clips.py` — gear graphics beyond idle (Stage 6b) in Chrome: every weapon, armour set, clip, direction and body through the real renderer; art gaps graded against `tests/gm-smoke/clips_baseline.json`: `python3 tests/gm-smoke/clips.py Shardfall_v0.131.html [chrome] [--shots DIR] [--update-baseline]`
 - `tests/los-smoke/run.py` — line of sight in Chrome through real mouse, touch and key events at desktop and phone sizes: a held spell (at a creature and at the ground), a bow shot, the Attack button's aim assist and the Q target cycle are refused behind a wall and work in the open, with the wall both placed by the test and a real building wall found in the world: `python3 tests/los-smoke/run.py Shardfall_v0.120.html`
 
+## vNEXT — A real caravel
+
+The caravel is its own Ludo model now (two masts, raised aft deck), no longer the sloop's hull stretched: four facings, hull and rig layers as for the sloop (docs/art/SHIPS_V1.md). 4.5 Ludo credits. Rules and footprint unchanged; the foremast has no collision.
+
 ## v0.282 — Server deployment ready for one click (Fly.io + Supabase)
 
 Nothing is deployed or bought: these are the files the owner's launch needs, checked in a sandbox. Step by step: `docs/server/LAUNCH.md`.
