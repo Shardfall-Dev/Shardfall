@@ -132,6 +132,17 @@ with sync_playwright() as p:
   check(r['on'] and r['worn'] == 'in danger of sinking', 'after 8 idle days she is in danger of sinking', r)
   check(r['sunk'] and r['ashore'] and r['bar'], 'after 9 she sinks; you are put ashore and the helm bar goes', r)
 
+  # 10. QA-009 (#434): sinking far out at sea, with no land within 40, puts you ashore beside the nearest shrine, never in the sea
+  r = J("""sp => { const S = __SF, X = __SHIPS, P = S.P, sea = X.sea(), land = (x, y) => S.canStand({ kind: 'pc' }, x, y); let deep = null;
+    for (let y = 20; y < sea.H - 20 && !deep; y += 37) for (let x = 20; x < sea.W - 20 && !deep; x += 37) { const cx = x + .5, cy = y + .5; if (!X.S.clearRefusal(sea, 'sloop', cx, cy, 0, []) && !X.S.landNear(cx, cy, 42, land)) deep = [cx, cy]; }
+    if (!deep) return { deep: null };
+    const deed = S.SF.newItem('shipdeed_sloop', 1); P.pack.items.push(deed); P.x = sp.lx; P.y = sp.ly; X.place(deed.uid, { x: sp.cx, y: sp.cy }); const s = X.V.list[0]; X.cmd('board');
+    s.x = deep[0]; s.y = deep[1]; s.f = 0; const q = X.S.boardSpot(s, s.x, s.y); P.x = q[0]; P.y = q[1]; P.ship = s.id;
+    s.used = S.GT - 9.1 * 86400; X.V.wearAt = 0; X.tick(.05);
+    const sh = S.SHRINES.reduce((b, h) => Math.hypot(h.x - P.x, h.y - P.y) < Math.hypot(b.x - P.x, b.y - P.y) ? h : b);
+    return { deep, sunk: !X.V.list.length, ashore: !P.ship && land(P.x, P.y), shrine: Math.round(Math.hypot(sh.x - P.x, sh.y - P.y)) }; }""", spot)
+  check(r.get('deep') and r['sunk'] and r['ashore'] and r['shrine'] <= 9, 'QA-009: sinking far out at sea puts you ashore beside the nearest shrine', r)
+
   check(not errs, 'no page errors', errs[:5])
   b.close()
 print('ALL PASS' if not fails else f'{fails} FAILED'); sys.exit(1 if fails else 0)

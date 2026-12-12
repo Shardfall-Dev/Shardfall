@@ -240,8 +240,15 @@ function shipsTick(dt) {
   if (GT > SHIPV.wearAt) { SHIPV.wearAt = GT + 5; for (const s of SHIPV.list.slice()) if (SHX.sinks(s, GT)) shipSink(s); }
   shipBar(shipOf(P) || shipNear(SHX.BOARD_REACH));
 }
+/* standable ground beside the shrine nearest (x, y) (SHRINES, src/game.js) */
+function shipShrineLand(x, y) {
+  let best = null, bd = Infinity; for (const h of SHRINES) { const d = Math.hypot(h.x - x, h.y - y); if (d < bd) { bd = d; best = h; } }
+  return best ? SHX.landNear(best.x + .5, best.y + .5, 8, shipLand) : null;
+}
 function shipSink(s) {
-  for (const e of ents) if (!e.gone && e.ship === s.id) { const land = SHX.landNear(s.x, s.y, 40, shipLand); if (land) shipPut(e, null, land); else delete e.ship; }
+  /* QA-009: everyone aboard goes ashore however far out she lies: the nearest land within 40, else beside the nearest shrine */
+  const land = SHX.landNear(s.x, s.y, 40, shipLand) || shipShrineLand(s.x, s.y);
+  for (const e of ents) if (!e.gone && e.ship === s.id) { if (!land) { delete e.ship; continue; } shipPut(e, null, e === P ? land : SHX.landNear(land[0], land[1], 2.5, shipLand) || land); }
   SHIPV.list.splice(SHIPV.list.indexOf(s), 1);
   log(`${s.name} has sunk from neglect, and her hold with her.`, '#ff6a5a'); save();
 }

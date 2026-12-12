@@ -3629,6 +3629,11 @@ export class World {
     b.s.x = at[0]; b.s.y = at[1]; b.changed = true; this.place(b);
     if (b.kind === 'player') { b.ship = r ? r.nid : undefined; b.dirty = true; b.inputs = []; }
   }
+  /* where a character put off a ship lands: standable ground within SHIPS.landReach of (x, y), else its own town (QA-009) */
+  private ashore(a: Actor, x: number, y: number): [number, number] {
+    const l = SHX.landNear(x, y, SHIPS.landReach, this.landStand(a.realmId)); if (l) return l;
+    const p = this.resolvePosition(null, a.info.town, a.realmId); return [p.x, p.y];
+  }
   /* the pets of this character that follow it, within reach */
   private followers(a: Actor, reach: number): Creature[] {
     const out: Creature[] = []; for (const c of this.petLive.values()) if (c.pet && c.pet.owner === a.characterId && c.realmId === a.realmId && !c.dead && c.pet.order !== 'stay' && Math.hypot(c.s.x - a.s.x, c.s.y - a.s.y) <= reach) out.push(c); return out;
@@ -3863,8 +3868,9 @@ export class World {
       const on = this.onBoard(r), m = SHX.step(sh, MV.STEP, sea, this.shipStates(r.realmId));
       if (m.dx || m.dy) {
         r.s.x = sh.x; r.s.y = sh.y; r.changed = true; this.place(r); this.carriedNow.push(r);
-        for (const a of on.people) { a.s.x += m.dx; a.s.y += m.dy; a.changed = true; a.dirty = true; this.place(a);
-          if (!SHX.deckOk(sh, a.s.x, a.s.y)) { const q = SHX.boardSpot(sh, a.s.x, a.s.y); if (q) { a.s.x = q[0]; a.s.y = q[1]; } else { this.stats.shipsCarryFail++; a.ship = undefined; const l = SHX.landNear(a.s.x, a.s.y, SHIPS.landReach, this.landStand(a.realmId)); if (l) { a.s.x = l[0]; a.s.y = l[1]; } this.place(a); } } }   // never off her deck: the land check on every passenger (docs §6.6)
+        for (const a of on.people) { a.s.x += m.dx; a.s.y += m.dy; a.changed = true; a.dirty = true;
+          if (!SHX.deckOk(sh, a.s.x, a.s.y)) { const q = SHX.boardSpot(sh, a.s.x, a.s.y); if (q) { a.s.x = q[0]; a.s.y = q[1]; } else { this.stats.shipsCarryFail++; a.ship = undefined; const l = this.ashore(a, a.s.x, a.s.y); a.s.x = l[0]; a.s.y = l[1]; } }   // never off her deck: the land check on every passenger (docs §6.6)
+          this.place(a); }   // QA-010: the grid follows the final place, after any correction
         for (const c of on.pets) { c.s.x += m.dx; c.s.y += m.dy; c.changed = true; this.place(c); }
         for (const t of on.things) { t.s.x += m.dx; t.s.y += m.dy; t.changed = true; this.place(t); this.carriedNow.push(t); }
       }
@@ -3879,7 +3885,11 @@ export class World {
     for (const r of [...this.ships.values()]) {
       const sh = r.ship!; if (!SHX.sinks(sh, this.now) || this.shipBusy(r)) continue;
       const on = this.onBoard(r), stand = this.landStand(r.realmId);
-      for (const b of [...on.people, ...on.pets] as (Actor | Creature)[]) { const l = SHX.landNear(sh.x, sh.y, SHIPS.landReach, stand); if (l) this.shipPut(b, l, null); else if (b.kind === 'player') b.ship = undefined; }
+      /* QA-009: everyone aboard goes ashore, however far out she lies: the nearest land within reach, else a character's own town
+         and a pet beside its master (never left standing in the open sea, where nobody can walk) */
+      for (const a of on.people) this.shipPut(a, this.ashore(a, sh.x, sh.y), null);
+      for (const c of on.pets) { const l = SHX.landNear(sh.x, sh.y, SHIPS.landReach, stand); const o = l ? null : c.pet ? this.actors.get(c.pet.owner) : undefined;
+        if (l) this.shipPut(c, l, null); else if (o && o.realmId === c.realmId && !o.ship) this.shipPut(c, SHX.landNear(o.s.x, o.s.y, 2.5, stand) || [o.s.x, o.s.y], null); }
       this.event(r.realmId, r.s.x, r.s.y, { k: 'ship', nid: r.nid, ph: 'sunk', msg: SHIP_LINES.sunk(sh.name) });
       this.stats.shipsSunk++; r.expires = this.now;   // the decay step takes her and her hold out of the world (journaled as decay)
       this.ships.delete(r.nid);

@@ -25,6 +25,8 @@ export declare const KINDS: Record<string, Kind>;
 export declare const DIRS: number[][];
 export declare const FACE_N: string[];
 export declare const MOVES: Record<string, [number, number]>;
+export declare const SWEEP: number;
+export declare function move(c: unknown): [number, number] | null;
 export declare const LINES: Record<string, string>;
 export declare function kind(id: string): Kind | null;
 export declare function deedId(id: string): string;
