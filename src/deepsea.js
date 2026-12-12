@@ -43,7 +43,7 @@ function dsWreck(letter) {
   const at = dsShore(0, 2); if (!at) { log(SF_DEEPSEA.LINES.wreckLost, '#ffb070'); return true; }
   const lvl = SF_DEEPSEA.levelOf(letter), i = P.pack.items.indexOf(letter); if (i < 0) return false;
   if (letter.qty > 1) letter.qty--; else P.pack.items.splice(i, 1); P.pack.ver++;
-  if (P.cx.pins) P.cx.pins = P.cx.pins.filter(p => p.k !== 'sos:' + letter.seed);
+  if (P.cx && P.cx.pins) P.cx.pins = P.cx.pins.filter(p => p.k !== 'sos:' + letter.seed);
   const under = tAt(at.x, at.y); tSet(at.x, at.y, T.CH);
   CHESTS.set(at.y * W + at.x, { x: at.x, y: at.y, tier: lvl >= 3 ? 2 : 1, open: false, refill: 0, treasure: lvl, under, trap: TMAP_TRAP[lvl], trapSeen: false });
   log(SF_DEEPSEA.LINES.wreck, '#ffe08a'); snd('fish.catch', { key: 'P' });
@@ -55,7 +55,7 @@ function dsRead(it) {
   if (!it || it.id !== 'sosnote') return;
   if (!Number.isInteger(it.tx)) return log('The ink has run. Nothing can be read.', '#a8a8a8');
   log('The letter reads: “' + SF_DEEPSEA.letterText(it) + '”', '#e8d8b0');
-  P.cx.pins = P.cx.pins || []; const k = 'sos:' + it.seed;
+  P.cx = P.cx || {}; P.cx.pins = P.cx.pins || []; const k = 'sos:' + it.seed;
   if (!P.cx.pins.some(p => p.k === k)) P.cx.pins.push({ k, n: `Wreck (level ${SF_DEEPSEA.levelOf(it)})`, x: it.tx, y: it.ty });
   log(`The wreck is pinned on your map. Fish the deep water within ${SF_DEEPSEA.WRECK_R} paces of it.`, '#ffe08a');
 }
@@ -67,7 +67,7 @@ function dsOnlineNews(p) {
   else if (d.k === 'rare') log(L.rare, '#ffe08a');
   else if (d.k === 'serpent') log(L.serpent, '#ff8a6a');
   else if (d.k === 'calm') log(L.serpentTown, '#a8c4e0');
-  else if (d.k === 'wreck') { log(L.wreck, '#ffe08a'); if (d.seed !== undefined && P.cx.pins) P.cx.pins = P.cx.pins.filter(q => q.k !== 'sos:' + d.seed); }
+  else if (d.k === 'wreck') { log(L.wreck, '#ffe08a'); if (d.seed !== undefined && P.cx && P.cx.pins) P.cx.pins = P.cx.pins.filter(q => q.k !== 'sos:' + d.seed); }
   else if (d.k === 'lost') log(L.wreckLost, '#ffb070');
   else log(L.fish(SF.ITEMS[d.id] ? SF.ITEMS[d.id].n.toLowerCase() : 'fish') + ' (deep water)');
   if (d.k !== 'serpent' && d.k !== 'calm' && d.k !== 'lost') try { snd('fish.catch', { key: 'P' }); } catch (e) { }

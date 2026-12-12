@@ -313,6 +313,8 @@ body.dragging,body.dragging *{cursor:grabbing!important}
 @media (pointer:coarse){#b-say{display:flex}}
 .mirror #b-say{left:auto;right:calc(env(safe-area-inset-right) + 14px)}
 body.pan-open #b-say,body.scr-open #b-say{display:none}
+/* playtest 2026-12-12: on a landscape phone the log ran down under the Say button; it now stops above it and keeps the newest lines */
+@media (pointer:coarse) and (orientation:landscape){#log{max-height:calc(100dvh - env(safe-area-inset-bottom) - 300px);overflow:hidden;display:flex;flex-direction:column;justify-content:flex-end;-webkit-mask-image:linear-gradient(transparent,#000 16px);mask-image:linear-gradient(transparent,#000 16px)}}
 /* overhead chat input (v0.59): a one-line bar over the game, not a chat window; the keyboard on phones pushes it up through visualViewport */
 #chatbox{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(env(safe-area-inset-bottom) + var(--kb,0px) + 70px);width:min(86vw,460px);z-index:30;margin:0}
 #chatbox[hidden]{display:none}
