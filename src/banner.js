@@ -86,6 +86,16 @@ function bwStandards(list) {
   for (const s of list) if (s && s.state === 'ground' && Number.isFinite(s.x) && Number.isFinite(s.y) && s.x >= 0 && s.y >= 0 && s.x < W && s.y < H) {
     const p = bwLm('bw_fallen', s.x, s.y, { extra: { town: s.town } }); BW.fallen.push({ p, k: Math.floor(s.y) * W + Math.floor(s.x), town: s.town, x: s.x, y: s.y, sect: s.sect | 0 }); }
 }
+/* BW-08b, online: the side traps this character can see (combat { k: 'btraps' }): a small plate on the ground in the side's colour,
+   its kind in the teeth (saw, spikes, a gas pot, a powder keg). Offline nothing calls this. */
+BW.traps = [];
+function bwTraps(list) {
+  if (!Array.isArray(list)) return;
+  for (const f of BW.traps) { const a = PIECES.get(f.k); if (a) { const i = a.indexOf(f.p); if (i >= 0) a.splice(i, 1); } }
+  BW.traps.length = 0;
+  for (const t of list) if (t && Number.isFinite(t.x) && Number.isFinite(t.y) && t.x >= 0 && t.y >= 0 && t.x < W && t.y < H) {
+    const p = bwLm('bw_trap', t.x, t.y, { extra: { kind: t.kind, side: t.side } }); BW.traps.push({ p, k: Math.floor(t.y) * W + Math.floor(t.x) }); }
+}
 /* the place of a standard beside you (online): its pedestal, a plinth, or where it lies; { town?, side?, x, y, kind } */
 function bwNearStd(rr) {
   if (!P) return null; let best = null, bd = rr;
@@ -142,9 +152,15 @@ Object.assign(LMD, {
   bw_fallen(g, p) { const X = SX(p.x, p.y), Y = SY(p.x, p.y), c = BW_COL.town; annShadow(g, X, Y + 2, 26, 6);   // a standard on the ground (BW-06)
     g.strokeStyle = '#5a3e22'; g.lineWidth = 3; g.beginPath(); g.moveTo(X - 26, Y + 4); g.lineTo(X + 24, Y - 6); g.stroke();
     annPoly(g, c[0], [[X - 4, Y], [X + 18, Y - 5], [X + 20, Y + 6], [X - 2, Y + 10]]); g.fillStyle = '#b070ff'; g.globalAlpha = .35 + .25 * Math.sin(GT * 4); g.beginPath(); g.ellipse(X, Y + 2, 28, 10, 0, 0, 7); g.fill(); g.globalAlpha = 1; },
+  bw_trap(g, p) { const X = SX(p.x, p.y), Y = SY(p.x, p.y), c = BW_COL[p.side] || BW_COL.town;   // a side trap (BW-08b)
+    annPoly(g, '#3a342c', [[X - 11, Y], [X, Y - 5], [X + 11, Y], [X, Y + 5]]); g.strokeStyle = c[0]; g.lineWidth = 1.5; g.beginPath(); g.moveTo(X - 11, Y); g.lineTo(X, Y - 5); g.lineTo(X + 11, Y); g.lineTo(X, Y + 5); g.closePath(); g.stroke();
+    if (p.kind === 'saw') { g.fillStyle = '#c8ccd0'; g.beginPath(); g.arc(X, Y - 3, 5, Math.PI, 0); g.fill(); g.fillStyle = '#6a6e72'; for (let i = -4; i <= 4; i += 2) g.fillRect(X + i, Y - 8 - Math.abs(i) * .2, 1, 2); }
+    else if (p.kind === 'spike') { g.fillStyle = '#b8bcc0'; for (let i = -6; i <= 6; i += 3) { g.beginPath(); g.moveTo(X + i - 1, Y); g.lineTo(X + i, Y - 7); g.lineTo(X + i + 1, Y); g.fill(); } }
+    else if (p.kind === 'gas') { annPoly(g, '#4e6a3a', [[X - 3, Y - 1], [X + 3, Y - 1], [X + 4, Y - 7], [X - 4, Y - 7]]); g.fillStyle = 'rgba(120,200,90,' + (.25 + .15 * Math.sin(GT * 3)) + ')'; g.beginPath(); g.ellipse(X, Y - 10, 6, 3, 0, 0, 7); g.fill(); }
+    else { annPoly(g, '#6b4a2a', [[X - 4, Y], [X + 4, Y], [X + 4, Y - 8], [X - 4, Y - 8]]); g.fillStyle = '#2a1c10'; g.fillRect(X - 4, Y - 6, 8, 1); g.fillRect(X - 4, Y - 3, 8, 1); g.fillStyle = '#e0a040'; g.fillRect(X - .5, Y - 11, 1, 3); } },
   bw_flag(g, p) { const X = SX(p.x, p.y), Y = SY(p.x, p.y), c = BW_COL[p.side] || BW_COL.town; annShadow(g, X, Y, 6, 2); g.fillStyle = '#4a3418'; g.fillRect(X - 1.5, Y - 112, 3, 112); g.fillStyle = '#c9a646'; g.fillRect(X - 2.5, Y - 115, 5, 3); bwBanner(g, X + 1, Y - 108, c, 26, 40, 3); },
   bw_stump(g, p) { const X = SX(p.x, p.y), Y = SY(p.x, p.y) + 6; annShadow(g, X + 10, Y, 34, 11);   // a broken corner tower of the Spire
     annPoly(g, '#8e8778', [[X - 22, Y - 4], [X, Y + 6], [X, Y - 70], [X - 7, Y - 60], [X - 13, Y - 74], [X - 22, Y - 58]]); annPoly(g, '#66604f', [[X, Y + 6], [X + 22, Y - 4], [X + 22, Y - 52], [X + 13, Y - 62], [X + 6, Y - 54], [X, Y - 70]]);
     g.fillStyle = 'rgba(40,34,28,.35)'; for (let i = 10; i < 50; i += 10) { g.fillRect(X - 22, Y - 4 - i, 22, 1); g.fillRect(X, Y - i, 22, 1); }
     g.fillStyle = '#1a1612'; g.fillRect(X - 12, Y - 40, 4, 10); g.fillStyle = BW_COL.pact[0]; g.fillRect(X + 8, Y - 46, 6, 14); } });
-Object.assign(window.__SF, { BW, BW_SITES, genStrongholds, bwExport, bwNearStone, bwInteract, bwStandards, bwNearStd });   // for the browser suites (tests/world-smoke/banner.py)
+Object.assign(window.__SF, { BW, BW_SITES, genStrongholds, bwExport, bwNearStone, bwInteract, bwStandards, bwNearStd, bwTraps });   // for the browser suites (tests/world-smoke/banner.py)

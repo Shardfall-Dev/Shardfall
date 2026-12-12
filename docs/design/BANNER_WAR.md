@@ -1,6 +1,6 @@
 # The banner war: two sworn sides (design, UOR-8)
 
-Status: **being built** (2026-12-12). Built: BW-01 to BW-08 (traps excepted) and BW-10; BW-09 waits for riding; see §14. This is the contract the builders follow.
+Status: **being built** (2026-12-12). Built: BW-01 to BW-08 with BW-08b traps (in review) and BW-10; BW-09 waits for riding; see §14. This is the contract the builders follow.
 
 The banner war is Shardfall's version of the classic faction war that the original game added with Publish 8 (5 December 2000):
 sworn sides, strongholds, ranks and kill points, a war currency, town standards to steal and turn, town offices, sworn gear and war
@@ -273,7 +273,7 @@ One row per PR, in order. Sizes: S about a session, M a few, L a week of session
 | BW-05 ✅ | Kill points, deficit, atrophy, transfer, ranks, titles, marks, anti-farm (address, repeat, real-fight) | M | Opus medium | BW-04 |
 | BW-06 ✅ | Standards: steal (Stealing 80), carry rules, 1 h / 24 h / 15 min / 3 days, death drop, restart return, realm journal lines | L | Opus medium | BW-05 |
 | BW-07 ✅ | Offices: commander election, sheriff hires side guards, steward tax, treasury in the economy journal | L | Opus medium | BW-06 |
-| BW-08 ✅ (traps: BW-08b) | Quartermaster: sworn gear (recolour masks, kept at death 21 days, wear caps), traps | M | Opus medium + Sonnet UI | BW-05 |
+| BW-08 ✅ (traps: BW-08b ✅) | Quartermaster: sworn gear (recolour masks, kept at death 21 days, wear caps), traps | M | Opus medium + Sonnet UI | BW-05 |
 | BW-09 | War horses | S | Sonnet | mounts (riding renders on the owner's PC) |
 | BW-10 ✅ (registry soak) | Security review, QA soak (two-side bot war), wiki pages, `docs/server/MP_BACKLOG.md` rows | M | security + QA agents, Sonnet docs | BW-01..08 |
 
@@ -320,7 +320,20 @@ this contract was loose or a review asked (each one constant in `SF_BANNER.CFG`)
   owner's next entry. Scrolls are not sworn (the classic 500-mark scroll has no use here yet).
 - **Healer**: the side's healer stands at its banner stone and restores the side's ghosts there (reach 3); the Oath's refuses a
   murderer, the Pact's restores one (the murderer's restoration penalty still applies). No new NPC art: the stone is the healer's place.
-- **Not yet**: traps (BW-08b), war horses (BW-09, waits for riding), quartermaster and healer as standing figures (art), and a live
+- **Traps (BW-08b)**: kinds and numbers in `SF_BANNER.TRAPS` (saw 1,000 marks + 10 iron, town, 20–35; spike 750 + 8, town, 15–25; gas
+  1,000 + 2 + a greater poison, stronghold, poison tier 2 to every enemy within 2 m; explosion 1,500 + 4 + a cinder flask, either
+  place, 25–40 to every enemy within 2.5 m). Set where the tinker stands (`banner { op: 'trap', kind }`, Tinkering 90, sworn and not
+  leaving): within 24 m of a standard the side holds, or 20 m of its own stone; 3 m apart, not on the stone or pedestal; 15 a side.
+  It springs when an enemy steps within 0.9 m (only sworn enemies: the setter's side and the unsworn walk over it). Its side always
+  sees it; an enemy sees it within Detecting Hidden / 25 m (none below 50) and may disarm it from 1.5 m with Remove Trap 80 (50 %,
+  rising to 95 % at 100; a slip sets it off on him); the setter or the commander takes one up (`disarm { trap }`). Setting is a
+  value command and atomic like sworn gear: the marks and the new trap are held until the setter's own item write (which takes the
+  iron and the potion) carries the banner row. Saved in the row (version 4). Each character is sent what it sees
+  (`combat { k: 'btraps', list }`); the page draws them and offers a Side traps window from the stone, the standard, or beside a trap.
+- **Spells on hired guards**: as with a blade, only the side's sworn enemies harm them. Damage spells aimed at a guard (bolts,
+  Mindburst, Delayed Explosion, an area anchored on him) land as on a character (his own Resisting Spells); areas, cinder flasks and
+  fire fields reach every guard of an enemy side inside them. Poisons, hexes, binds and mana spells do nothing to a guard and stay held.
+- **Not yet**: war horses (BW-09, waits for riding), quartermaster and healer as standing figures (art), and a live
   network bot soak (waits for the bot population, PR #372).
 - **Swearing is atomic**: the marks it costs are held (`Banner.hold`) until the character's own item write, which carries the banner
   row with the sworn piece in one transaction (as a guild's founding gold and row); every other save writes the marks as they were.

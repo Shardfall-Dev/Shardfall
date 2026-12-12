@@ -226,7 +226,7 @@ Design and contract: [docs/design/BANNER_WAR.md](../design/BANNER_WAR.md) (§14 
 | BW-02 | Strongholds, banner stones, plinths, town pedestals in the world | Opus medium | 01 | PR #421 |
 | BW-05 / 06 ★ | Kill points, marks, anti-farm; town standards | Opus medium | 04 | PR #425 |
 | BW-07 ★ | Offices: commander election, tithe, proclamation, sheriff (hired side guards, upkeep), steward (town tax on shop sales) | Opus medium | 06 | step 4 PR (stacked on #425) |
-| BW-08 ★ | Quartermaster: sworn gear for war marks (side colour, kept at death, side only, rank caps, never stolen, 21 days); side healer at the stone | Opus medium | 05 | step 4 PR; **traps not built** (BW-08b) |
-| BW-08b | Side traps (Tinkering 90, 15 a side, hurt only enemies, Remove Trap) | Opus medium | 08 | open |
+| BW-08 ★ | Quartermaster: sworn gear for war marks (side colour, kept at death, side only, rank caps, never stolen, 21 days); side healer at the stone | Opus medium | 05 | step 4 PR (v0.266); traps in BW-08b |
+| BW-08b | Side traps (Tinkering 90, 15 a side, hurt only enemies, Remove Trap); spells, areas and flasks on hired guards | Opus medium | 08 | PR (hold) |
 | BW-09 | War horses (rank 2, 500 marks, side colours) | Sonnet | riding (UOR-5) | **waits**: no riding on `main` yet (#390 is pack animals); riding renders on the owner's PC |
 | BW-10 | Security review, two-side soak, wiki | security + QA, Sonnet | 01–08 | step 4 PR: registry soak (60 bots, 3 simulated weeks) in `tests/server/unit/banner-offices.test.ts`; a live bot soak over the network waits for the bot population (#372) |

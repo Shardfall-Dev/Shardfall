@@ -634,7 +634,7 @@ export class Gateway implements PageWorld {
       if (why) { this.world.metrics.reject('refused:guild'); this.send(c, 'combat', { k: 'refused', what: 'guild', reason: why }, m.id, true); }
       return;
     }
-    if (m.type === 'banner' && m.p.op === 'gear') return this.valueCmd(c, 'banner', m.p, m.id);   // BW-08: a sworn piece is a value command (marks and item written together, confirmed after commit)
+    if (m.type === 'banner' && (m.p.op === 'gear' || m.p.op === 'trap')) return this.valueCmd(c, 'banner', m.p, m.id);   // BW-08: a sworn piece is a value command (marks and item written together, confirmed after commit)
     if (m.type === 'banner') {   // BW-03: the banner war; the character hears its standing from the world, only a refusal is answered here
       const why = this.world.banner(c.characterId, m.p as any);
       if (why) { this.world.metrics.reject('refused:banner'); this.send(c, 'combat', { k: 'refused', what: 'banner', reason: why }, m.id, true); }

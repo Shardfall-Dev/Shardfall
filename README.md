@@ -199,7 +199,7 @@ Progress saves to the browser's local storage. If a save cannot be read, the sta
 - `tests/gm-smoke/clips.py` — gear graphics beyond idle (Stage 6b) in Chrome: every weapon, armour set, clip, direction and body through the real renderer; art gaps graded against `tests/gm-smoke/clips_baseline.json`: `python3 tests/gm-smoke/clips.py Shardfall_v0.131.html [chrome] [--shots DIR] [--update-baseline]`
 - `tests/los-smoke/run.py` — line of sight in Chrome through real mouse, touch and key events at desktop and phone sizes: a held spell (at a creature and at the ground), a bow shot, the Attack button's aim assist and the Q target cycle are refused behind a wall and work in the open, with the wall both placed by the test and a real building wall found in the world: `python3 tests/los-smoke/run.py Shardfall_v0.120.html`
 
-## vNEXT — Playtest fixes: ship, vendor, book and Say buttons online
+## v0.268 — Playtest fixes: ship, vendor, book and Say buttons online
 
 A pre-launch playtest of v0.266 (offline on desktop and phone, online against a local server; findings in the project's
 `playtest-2026-12-12/FINDINGS.md`).
@@ -214,6 +214,11 @@ A pre-launch playtest of v0.266 (offline on desktop and phone, online against a 
   offline-only, so the next online feature cannot ship with dead buttons.
 - Phone, landscape: the message log stopped running down under the Say button; it keeps its newest lines above it.
 - Reading a bottled letter online no longer depends on the offline-only map pins.
+## v0.267 — The banner war: side traps, spells on hired guards (BW-08b)
+
+- **Side traps** (online only, `docs/design/BANNER_WAR.md` §9 and §14): a sworn tinker (Tinkering 90) sets a saw, spike, gas or explosion trap where they stand, near a standard their side holds or in their own stronghold, for war marks, iron ingots and (gas, explosion) a greater poison or a cinder flask; 15 a side. Traps harm only the side's sworn enemies; their own side always sees them, enemies only with Detecting Hidden, and Remove Trap 80 disarms one (a slip sets it off). The setter or the commander takes one up. Setting is atomic like sworn gear (held until the setter's item write carries the banner row); the row is now version 4 (older rows load). New banner commands `trap { kind }` and `disarm { trap }`; the page has a Side traps window and draws the traps it is told of.
+- **Spells on hired guards**: bolts, Mindburst, Delayed Explosion and areas anchored on a guard land on him only from his side's sworn enemies (his own Resisting Spells); areas, cinder flasks and fire fields reach every enemy-side guard inside them. Other spells do nothing to a guard and stay held.
+- Tests: `tests/server/unit/banner-traps.test.ts` (9), two conservation cases for an atomic trap in `tests/server/conservation.test.ts`.
 
 ## v0.265 — Online: boats, ferries and the moongates (UOR-1e)
 

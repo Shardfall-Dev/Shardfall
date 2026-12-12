@@ -188,3 +188,36 @@ for (const fail of [true, false]) {
     }
   });
 }
+
+/* BW-08b: setting a side trap trades war marks (the banner row) and iron (the character's rows) for a trap (the banner row): the same
+   one transaction as swearing gear. A crash before it commits keeps the marks, the iron and no trap; after it, the trap and the debit. */
+for (const fail of [true, false]) {
+  test(`banner trap: setting one ${fail ? 'whose write failed, then a world save, then a crash, keeps the marks and iron and no trap' : 'commits the debit, the iron and the trap together'}`, async () => {
+    const A = await player(srv, fail ? 'Tpf' : 'Tpo'), wa = await join(srv, A.c, A.ch.id);
+    const w: any = srv.app.world, a = w.actors.get(A.ch.id), BB = w.bannerOf(REALM);
+    BB.swear({ id: a.characterId, acc: a.accountId, name: a.info.name }, 'oath', null);
+    BB.members.get(a.characterId).marks = 1500; a.ch.skills.tinkering.v = 900;
+    BB.stones = [{ side: 'oath', x: a.s.x + 4, y: a.s.y, sect: a.s.sect ?? 0 }, ...BB.stones.filter((s: any) => s.side !== 'oath')];
+    a.ch.pack.items.push(w.SF.newItem('ironbar', 10), w.SF.newItem('cinder', 1)); w.inventoryChanged(a, true);
+    await settle(srv); await srv.app.living!.save(); await settle(srv);
+    const rowDb = async () => (await srv.db.query(`select data from game.world_state where realm_id = $1 and key = 'banner'`, [REALM])).rows[0].data;
+    const marksDb = async () => (await rowDb()).members.find((m: any) => m.id === A.ch.id).marks, trapsDb = async () => ((await rowDb()).traps || []).length;
+    const ironDb = async () => { const r = (await srv.db.query(`select coalesce(sum(qty), 0)::int as n from game.items where character_id = $1 and item_def = 'ironbar'`, [A.ch.id])).rows[0]; return r.n; };
+    assert.equal(await marksDb(), 1500); assert.equal(await ironDb(), 10); assert.equal(await trapsDb(), 0);
+    if (fail) await failWrites(srv.db, A.ch.id);
+    const g = wa.send('banner', { op: 'trap', kind: 'explosion' }), ans = (await answer(wa, g)).p; assert.equal(ans.k, fail ? 'unsaved' : 'saved', JSON.stringify(ans));
+    assert.equal(BB.members.get(a.characterId).marks, 0, 'spent in memory'); assert.equal(BB.traps.length, 1);
+    await srv.app.living!.save(); await settle(srv);
+    if (fail) {
+      assert.equal(await marksDb(), 1500, 'the world save does not write the debit'); assert.equal(await trapsDb(), 0, 'nor the trap');
+      crash(srv); wa.close(); await healWrites(srv.db);
+      srv = await boot(srv.dbUrl);
+      assert.equal(await marksDb(), 1500, 'after the crash: the marks'); assert.equal(await ironDb(), 10, 'the iron'); assert.equal(await trapsDb(), 0, 'and no trap');
+      assert.equal((srv.app.world as any).bannerOf(REALM).traps.length, 0);
+    } else {
+      assert.equal(await marksDb(), 0, 'the debit'); assert.equal(await ironDb(), 6, 'the iron'); assert.equal(await trapsDb(), 1, 'with the trap');
+      assert.equal(w.bannerDue(A.ch.id), false);
+      wa.close(); await sleep(200);
+    }
+  });
+}

@@ -19,7 +19,10 @@
        town's (sheriff, steward, tax, hired guards and when their upkeep is next paid). A town's offices go when it changes hands; a
        member's offices, candidacy and vote go when it resigns or its oath runs out. The world places the guards (world.ts). */
 import BN = require('../../../shared/banner');
-import type { Side } from '../../../shared/banner';
+import type { Side, TrapKind } from '../../../shared/banner';
+/* BW-08b: a side's trap (row version 4). pending: the setter whose item write (the marks, iron and potion it cost) has not committed
+   yet: no other save writes it before then (as the held marks) */
+export interface Trap { id: number; side: Side; kind: TrapKind; x: number; y: number; sect: number; by: string; at: number; pending?: string }
 
 export const BANNER = {
   LINGER: 120 * 1000,   // ms the law still sees a member as sworn after its window closed (the law's aggression window)
@@ -310,10 +313,21 @@ export class Banner {
   private heldSnap = new Map<string, number>();
   hold(id: string, marks: number) { this.held.set(id, (this.held.get(id) || 0) + marks); }
   unhold(id: string, marks: number) { const n = (this.held.get(id) || 0) - marks; if (n > 0) this.held.set(id, n); else this.held.delete(id); }
-  heldFor(id: string): boolean { return (this.held.get(id) || 0) > 0; }
+  heldFor(id: string): boolean { return (this.held.get(id) || 0) > 0 || this.traps.some(t => t.pending === id); }
+  /* BW-08b: the sides' traps */
+  traps: Trap[] = [];
+  private trapSeq = 0;
+  private trapSnap = new Map<string, number[]>();
+  trapsOf(side: Side) { return this.traps.filter(t => t.side === side); }
+  addTrap(t: Omit<Trap, 'id'>): Trap { const x: Trap = Object.assign({ id: ++this.trapSeq }, t); this.traps.push(x); return x; }
+  dropTrap(id: number): Trap | null { const i = this.traps.findIndex(t => t.id === id); if (i < 0) return null; return this.traps.splice(i, 1)[0]; }
+  trapsVersion = 0;   // bumped on any change: the pages' lists are sent again
   /* the character's write committed: what its snapshot held is in the database */
-  heldWritten(id: string) { const n = this.heldSnap.get(id); this.heldSnap.delete(id); if (n) this.unhold(id, n); }
-  heldFailed(id: string) { this.heldSnap.delete(id); }
+  heldWritten(id: string) {
+    const n = this.heldSnap.get(id); this.heldSnap.delete(id); if (n) this.unhold(id, n);
+    const ts = this.trapSnap.get(id); this.trapSnap.delete(id); if (ts) for (const t of this.traps) if (t.pending === id && ts.includes(t.id)) delete t.pending;
+  }
+  heldFailed(id: string) { this.heldSnap.delete(id); this.trapSnap.delete(id); }
   guardsWanted(): { town: string; side: Side; n: number }[] {
     const out: { town: string; side: Side; n: number }[] = [];
     for (const [town, t] of this.towns) { const s = this.standards.get(town); if (s && s.holder && t.guards > 0) out.push({ town, side: s.holder, n: t.guards }); }
@@ -441,11 +455,13 @@ export class Banner {
   /* ---- the saved row ---- */
   pack(writer?: string) {
     const now = this.clock();
-    if (writer) { const n = this.held.get(writer) || 0; if (n) this.heldSnap.set(writer, n); else this.heldSnap.delete(writer); }
+    if (writer) { const n = this.held.get(writer) || 0; if (n) this.heldSnap.set(writer, n); else this.heldSnap.delete(writer);
+      const ts = this.traps.filter(t => t.pending === writer).map(t => t.id); if (ts.length) this.trapSnap.set(writer, ts); else this.trapSnap.delete(writer); }
     const marks = (m: { id: string; marks: number }) => m.id === writer ? m.marks : Math.min(BANNER.maxMarks, m.marks + (this.held.get(m.id) || 0));   // held marks: not spent yet, as far as any other write knows
     return { members: [...this.members.values()].map(m => ({ ...m, marks: marks(m), rec: m.rec.filter(r => now - r.at < BN.CFG.repeatMs).map(r => ({ ...r })), ad: m.ad.filter(a => now - a[1] < BN.CFG.addressMs).map(a => [a[0], a[1]]) })), guilds: [...this.guilds].map(([g, s]) => [g, s]), left: [...this.left].map(([id, l]) => ({ id, acc: l.acc, at: l.at })),
       standards: [...this.standards.values()].map(s => ({ ...s })), treasury: { ...this.treasury },
-      offices: { oath: JSON.parse(JSON.stringify(this.offices.oath)), pact: JSON.parse(JSON.stringify(this.offices.pact)) }, towns: [...this.towns].map(([town, t]) => ({ town, ...t })) };
+      offices: { oath: JSON.parse(JSON.stringify(this.offices.oath)), pact: JSON.parse(JSON.stringify(this.offices.pact)) }, towns: [...this.towns].map(([town, t]) => ({ town, ...t })),
+      trapSeq: this.trapSeq, traps: this.traps.filter(t => !t.pending || t.pending === writer).map(t => ({ id: t.id, side: t.side, kind: t.kind, x: t.x, y: t.y, sect: t.sect, by: t.by, at: t.at })) };
   }
   /* back from the row: everything is checked; a malformed record is dropped, never invented. Throws when it is not a banner row.
      A version 1 row (BW-03) has no points, standards or treasury: its members start at 0. A standard that was being carried or lay
@@ -508,21 +524,29 @@ export class Banner {
       if (s.state === 'carried' || s.state === 'ground') { this.giveBack(s); returned++; }
     }
     this.unpackOffices(data, now);
+    /* BW-08b (row version 4): the traps; a malformed one is dropped, never more than trapMax a side */
+    this.traps = []; this.trapSnap.clear(); this.trapSeq = Number.isSafeInteger(data.trapSeq) && data.trapSeq > 0 ? data.trapSeq : 0; this.trapsVersion++;
+    for (const r of Array.isArray(data.traps) ? data.traps : []) {
+      if (!r || !Number.isSafeInteger(r.id) || r.id <= 0 || !BN.isSide(r.side) || !BN.isTrapKind(r.kind) || !fin(r.x) || !fin(r.y) || typeof r.by !== 'string' || !UUID.test(r.by)) continue;
+      if (this.traps.some(t => t.id === r.id) || this.trapsOf(r.side).length >= BN.CFG.trapMax) continue;
+      this.traps.push({ id: r.id, side: r.side, kind: r.kind, x: r.x, y: r.y, sect: Number.isSafeInteger(r.sect) ? r.sect : 0, by: r.by, at: fin(r.at) ? Math.min(now, r.at) : now });
+      this.trapSeq = Math.max(this.trapSeq, r.id);
+    }
     return { members: this.members.size, guilds: this.guilds.size, dropped, returned };
   }
 }
 
 /* the living system: one row per realm (key 'banner') */
 export function bannerSystem(banner: () => Banner | null, note: (what: string, extra: Record<string, unknown>) => void = () => {}, guildExists?: (g: number) => boolean) {
-  return { key: 'banner', version: 3,
+  return { key: 'banner', version: 4,
     restore(saved: { version: number; data: any } | null) {
       const b = banner(); if (!b) return;
       if (!saved) { b.unpack({ members: [] }); return; }
-      if (saved.version !== 1 && saved.version !== 2 && saved.version !== 3) throw new Error('banner row: unknown version ' + saved.version);
+      if (saved.version !== 1 && saved.version !== 2 && saved.version !== 3 && saved.version !== 4) throw new Error('banner row: unknown version ' + saved.version);
       const r = b.unpack(saved.data), pruned = guildExists ? b.prune(guildExists) : 0;   // restored after the guilds: a guild id never outlives its guild
       note('banner restored', Object.assign(r, { pruned }));
     },
     snapshot: (ctx?: { writer?: string }) => { const b = banner(); return b ? b.pack(ctx && ctx.writer) : { members: [], guilds: [], left: [], standards: [], treasury: { oath: 0, pact: 0 } }; } };
 }
 
-export type BannerCmd = { op: string; side?: Side; confirm?: boolean; to?: number; town?: string; id?: string; office?: 'sheriff' | 'steward'; pct?: number; text?: string; item?: string };
+export type BannerCmd = { kind?: string; trap?: number; op: string; side?: Side; confirm?: boolean; to?: number; town?: string; id?: string; office?: 'sheriff' | 'steward'; pct?: number; text?: string; item?: string };
