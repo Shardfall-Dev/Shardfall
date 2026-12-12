@@ -153,7 +153,7 @@ export interface Actor {
   hotbar?: ({ k: string; id: string } | null)[];
   /* MP-08h-02: when war mode last ended (houses are placed in peace), and how many houses the account owns in other realms (read at
      the hello; undefined until then, and placing waits for it) */
-  peaceAt?: number; houseAway?: number;
+  peaceAt?: number; houseAway?: number; houseIn?: string;   // houseIn: MP-08h-04, the house whose lock downs this character was last shown (standing on its floor)
   /* MP-08a: the characters whose speech this one does not hear (server/src/world/ignore.ts); written with the position save */
   ignores?: Ignored[];
   /* MP-05-07: the character's pets as saved (server/src/world/pets.ts PetRow), refreshed from the live ones (petRows) */
@@ -584,7 +584,7 @@ export class World {
     if (a.ch) { const mx = this.SF.maxHp(a.ch); a.hp = Math.min(mx, Math.max(a.ghost ? 0 : 1, o.hp ?? mx)); if (a.ghost) { a.hp = 0; a.ctx = Object.assign({}, a.ctx, { ghost: true }); } a.mana = Math.max(0, Math.min(this.SF.maxMana(a.ch), Number.isFinite(a.mana) ? a.mana : 0)); }
     if (ab) a.ship = ab.r.nid;
     this.actors.set(o.characterId, a); this.byNid.set(a.nid, a); this.place(a); this.stats.actors = this.actors.size;
-    if (this.terrain) this.houseArrive(a);   // MP-08h-03 (review H1): nobody enters the world inside a house that is not theirs
+    if (this.terrain) { this.houseArrive(a); this.houseSeeThings(a); }   // MP-08h-03 (review H1): nobody enters the world inside a house that is not theirs; MP-08h-04: what it holds, if inside
     this.population(o.realmId);   // the realm's creatures, filled out of this first character's sight
     this.placeKeepers(o.realmId);   // the realm's bankers and shopkeepers at their posts
     this.placeFolk(o.realmId);   // MP-04-02: and its townsfolk, where the clock says
@@ -2030,7 +2030,13 @@ export class World {
   /* what the welcome and a resync carry: every house standing in the realm */
   housesStanding(realmId: string) { const now = this.houseClock(); return [...this.housesOf(realmId).values()].map(h => this.houseView(h, now)); }
   /* what everyone sees of a house: the sign's view and (MP-08h-04) its lock downs and secure containers where they stand (no ids) */
-  houseView(h: House, now = this.houseClock()) { return Object.assign(HS.view(h, now), { t: this.houseThingsView(h) }); }
+  houseView(h: House, now = this.houseClock()) { return HS.view(h, now); }   // MP-08h-04 (review M1): its lock downs go only to those inside (houseSeeThings, houseWalk)
+  /* MP-08h-04: a character standing on a house floor is shown what stands in it (on arrival; houseWalk on coming in) */
+  houseSeeThings(a: Actor) {
+    const w = this.worldOf(a.realmId); if (!w.hin || !w.hin.size || !COL.houseAt(w, a.s.x, a.s.y)) { a.houseIn = undefined; return; }
+    const h = houseAtPoint(this.housesOf(a.realmId).values(), a.s.x, a.s.y); if (!h) return;
+    a.houseIn = h.id; this.sink(a, 'combat', { k: 'house', op: 'things', id: h.id, t: this.houseThingsView(h) });
+  }
   /* the upkeep clock (realm seconds; MP-08h-05 puts it on the living world's clock with the downtime cap) */
   private houseClock() { return Math.floor(Date.now() / 1000); }
   /* the gateway read how many houses the account owns in other realms */
@@ -2178,7 +2184,9 @@ export class World {
   private async loadHouseItems(realmId: string, skipped: { id: string; why: string }[]) {
     const store = this.houseStore; if (!store || typeof store.loadItems !== 'function') return;
     const rules = adapter.load(), SF = rules.SF, m = this.housesOf(realmId), seen = new Set<string>(), inside: { sid: string; h: House; t: HouseThing }[] = [];
-    for (const r of await store.loadItems(realmId)) {
+    const rows = await store.loadItems(realmId);
+    if (rows.length >= HOUSING.itemLoadLimit) skipped.push({ id: 'items', why: 'the realm\'s house items reached the load limit (' + HOUSING.itemLoadLimit + '): the rest are not served' });   // review I1
+    for (const r of rows) {
       const o = thingFromRow(r), h = o ? m.get(o.house) : undefined;
       const ok = !!o && !!h && !seen.has(o.sid) && Object.prototype.hasOwnProperty.call(SF.ITEMS, o.thing.it.id) && Number.isSafeInteger(o.thing.it.qty) && o.thing.it.qty >= 1
         && rules.checkStoredItem({ item_def: o.thing.it.id, qty: o.thing.it.qty, container: 'pack', slot: null }) === null;
@@ -2212,7 +2220,7 @@ export class World {
   }
   /* someone else's change to this item is still being written */
   private houseBusy(h: House, sid: string, a: Actor) { const u = h.unsaved.get(sid); return !!u && u.by !== a.characterId; }
-  private houseTouch(h: House, sid: string, a: Actor) { h.unsaved.set(sid, { by: a.characterId, rev: ++h.irev }); }
+  private houseTouch(h: House, sid: string, a: Actor, box?: string) { h.unsaved.set(sid, box ? { by: a.characterId, rev: ++h.irev, box } : { by: a.characterId, rev: ++h.irev }); }   // box: the container it went into or came out of (review L1)
   /* house { op: 'down' | 'release' | 'secure' | 'access' | 'put' | 'take', id, item, box?, access? }: a value command (answered after
      commit). If anything throws the house's contents are put back (World.command puts the character and the journal back). */
   private houseStoreCmd(a: Actor, cmd: HouseCmd): string | null {
@@ -2232,7 +2240,7 @@ export class World {
       this.stats.houseStores++; this.inventoryChanged(a, true);   // the write that carries the house rows with the backpack
       this.sink(a, 'combat', { k: 'house', op: 'done', id: h.id, msg });
       this.sink(a, 'combat', { k: 'house', op: 'storage', s: this.storageView(h, a) });
-      if (cmd.op !== 'put' && cmd.op !== 'take' && cmd.op !== 'access') { const ev = { k: 'house', op: 'things', id: h.id, t: this.houseThingsView(h) }; for (const v of this.actors.values()) if (v.viewing && v.realmId === a.realmId) this.sink(v, 'combat', ev); }
+      if (cmd.op !== 'put' && cmd.op !== 'take' && cmd.op !== 'access') { const ev = { k: 'house', op: 'things', id: h.id, t: this.houseThingsView(h) }; for (const v of this.actors.values()) if (v.viewing && v.realmId === a.realmId && v.houseIn === h.id) this.sink(v, 'combat', ev); if (a.houseIn !== h.id) { a.houseIn = h.id; this.sink(a, 'combat', ev); } }   // review M1: only to those inside
       return null;
     };
     if (a.ghost) return 'The dead cannot do that.';
@@ -2244,6 +2252,7 @@ export class World {
         const why = HS.downRefusal({ role, inside, dead: a.ghost, pending: !!h.pending, neglected: HS.condition(h.up, this.houseClock()).noNewLockdowns, used: HS.storeUsed(h.store.values()), plan: h.plan, it, def: SF.ITEMS[it.id], secure })
           || (SF.itemShapeOk(it) ? null : 'That item is damaged.'); if (why) return why;
         const acc = secure ? (HS.ACCESS.includes(cmd.access as HS.Access) ? cmd.access as HS.Access : HS.STORE.ACCESS) : undefined;
+        if (acc === 'owner' && role !== 'owner') return 'Only the owner may keep a container to the owner alone.';   // review L2
         ch.pack.items.splice(ch.pack.items.indexOf(it), 1); ch.pack.ver++;
         for (const k of ['equipped', 'slot']) delete it[k];
         const t: HouseThing = secure ? { it, st: 'secure', x: spot.x, y: spot.y, acc } : { it, st: 'down', x: spot.x, y: spot.y };
@@ -2256,7 +2265,8 @@ export class World {
         if (!HS.may(role, 'release')) return 'Only the owner or a co-owner may release things here.';
         if (!inside || !near(t)) return 'Walk up to it.';
         if (this.houseBusy(h, sid, a)) return 'Someone else\'s change to that is still being saved. Try again in a moment.';
-        if (t.st === 'secure') for (const x of h.store.values()) if (x.st === 'in' && x.box === sid) return 'Empty it first.';
+        if (t.st === 'secure') { for (const x of h.store.values()) if (x.st === 'in' && x.box === sid) return 'Empty it first.';
+          for (const u of h.unsaved.values()) if (u.box === sid && u.by !== a.characterId) return 'Someone else\'s change to what was in it is still being saved. Try again in a moment.'; }   // review L1: never a row left pointing at a container that is gone
         if (!packFits(t.it)) return 'Your backpack has no room for that.';
         h.store.delete(sid); this.houseTouch(h, sid, a);
         const r = SF.addItem(ch.pack, t.it, cap); if (!r.ok) throw new Error('house release: the item did not fit after all');
@@ -2283,7 +2293,7 @@ export class World {
         if (this.houseBusy(h, box, a)) return 'Someone else\'s change to that container is still being saved. Try again in a moment.';   // its own row first: never contents of a container the database may not hold
         ch.pack.items.splice(ch.pack.items.indexOf(it), 1); ch.pack.ver++;
         for (const k of ['equipped', 'slot']) delete it[k];
-        h.store.set(it.sid, { it, st: 'in', x: b.x, y: b.y, box }); this.houseTouch(h, it.sid, a);
+        h.store.set(it.sid, { it, st: 'in', x: b.x, y: b.y, box }); this.houseTouch(h, it.sid, a, box);
         journal('put', [{ sid: it.sid, def: it.id, qty: it.qty, from: me, to: H } as ItemMove], { box });
         return done('You put the ' + this.itemName(it) + ' away.');
       }
@@ -2294,7 +2304,7 @@ export class World {
         if (!inside || !near(b)) return 'Walk up to it.';
         if (this.houseBusy(h, sid, a)) return 'Someone else\'s change to that is still being saved. Try again in a moment.';
         if (!packFits(t.it)) return 'Your backpack has no room for that.';
-        h.store.delete(sid); this.houseTouch(h, sid, a);
+        h.store.delete(sid); this.houseTouch(h, sid, a, t.box);
         const r = SF.addItem(ch.pack, t.it, cap); if (!r.ok) throw new Error('house take: the item did not fit after all');
         journal('take', [{ sid, def: t.it.id, qty: t.it.qty, from: H, to: me } as ItemMove], { box: t.box });
         return done('You take the ' + this.itemName(t.it) + '.');
@@ -2705,8 +2715,9 @@ export class World {
   }
   /* after a step onto a house floor: a banned character is put out at once; the owner or a co-owner coming in counts as a visit */
   private houseWalk(a: Actor, w: COL.World) {
-    if (!COL.houseAt(w, a.s.x, a.s.y)) return;
-    const h = houseAtPoint(this.housesOf(a.realmId).values(), a.s.x, a.s.y); if (!h) return;
+    if (!COL.houseAt(w, a.s.x, a.s.y)) { a.houseIn = undefined; return; }
+    const h = houseAtPoint(this.housesOf(a.realmId).values(), a.s.x, a.s.y); if (!h) { a.houseIn = undefined; return; }
+    if (a.houseIn !== h.id) { a.houseIn = h.id; this.sink(a, 'combat', { k: 'house', op: 'things', id: h.id, t: this.houseThingsView(h) }); }   // MP-08h-04 (review M1): shown on coming in, never realm-wide
     const role = this.roleIn(h, a);
     if (role === 'banned') { this.houseEject(h, a, 'You are banned from this house.'); return; }
     if (this.stdCarrier(a)) { this.houseEject(h, a, 'No roof hides a town\'s standard.'); return; }   // BW-06 (security review M4): a bearer stays under the sky

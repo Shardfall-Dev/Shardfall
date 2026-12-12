@@ -258,9 +258,9 @@
    co-owner, someone inside who is neither), { op: 'rekey', id } (owner, H.REKEY_FEE gold from the backpack then the bank: a new
    lock and two new keys). The actor hears { op: 'done', id, msg } and a fresh { op: 'sign' }; whoever was listed hears { op:
    'listed', id, list, msg }; whoever is put out { op: 'ejected', id, msg, to }.
-   Since build vNEXT (MP-08h-04, lock downs and secure containers; no version change): the house view gains t: [{ d, x, y, s? }] (its
-   lock downs and secure containers, s: 1, where they stand; no ids); everyone in the realm hears combat { k: 'house', op: 'things',
-   id, t } when they change. house { op: 'storage', id } reads the house's contents (within H.SIGN_REACH of the sign, or inside):
+   Since build vNEXT (MP-08h-04, lock downs and secure containers; no version change): a character standing on a house's floor hears
+   combat { k: 'house', op: 'things', id, t: [{ d, x, y, s? }] } (its lock downs and secure containers, s: 1, where they stand; no ids)
+   on coming in and whenever they change; nobody else is told. house { op: 'storage', id } reads the house's contents (within H.SIGN_REACH of the sign, or inside):
    combat { k: 'house', op: 'storage', s: { id, role, inside, down, downCap, secure, secureCap, box, reach, neglected, items, boxes } }
    (items: the lock downs, for the owner and co-owners; boxes: the secure containers { …item, x, y, acc, open, n, in? }: in, their
    contents, only to those the access lets in, standing inside). Value commands (confirmed after commit): house { op: 'down', id, item }

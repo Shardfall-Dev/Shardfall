@@ -56,7 +56,7 @@ export interface House {
   /* MP-08h-04: what the house holds (sid → thing) and, per item, the change not yet in the database: the character whose item write
      carries it (nobody else may touch that item meanwhile) and the contents revision it was made at (irev). A sid in unsaved with no
      thing left is a row to delete. */
-  store: Map<string, HouseThing>; unsaved: Map<string, { by: string; rev: number }>; irev: number;
+  store: Map<string, HouseThing>; unsaved: Map<string, { by: string; rev: number; box?: string }>; irev: number;
 }
 /* MP-08h-04: an item in a house. st: 'down' a lock down; 'secure' a secure container (acc: who may open it); 'in' inside the secure
    container box. x, y: where it stands on the floor (an item in a container has its container's). */

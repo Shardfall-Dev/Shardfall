@@ -162,7 +162,7 @@ function hsNews(p) {
   if (p.op === 'sign') { if (!p.s || typeof p.s.id !== 'string') return; HSU.sign = p.s; HSU.signErr = ''; if (typeof PANEL !== 'undefined' && PANEL === 'hsign') renderPanel(true); return; }
   if (p.op === 'done') { HSU.rekeyArm = false; if (p.msg) log(p.msg, '#7ee08a'); return; }
   /* MP-08h-04: the house's lock downs and secure containers where they stand (everyone), and the storage window (you) */
-  if (p.op === 'things') { const r = HSU.houses.get(p.id); if (r && Array.isArray(p.t)) r.v.t = p.t; return; }
+  if (p.op === 'things') { if (typeof p.id === 'string' && Array.isArray(p.t)) HSU.things.set(p.id, p.t.slice(0, 600)); return; }   // shown on coming in (may come before the house itself)
   if (p.op === 'storage') { if (!p.s || typeof p.s.id !== 'string') return; HSU.store = p.s; HSU.storeErr = ''; if (typeof PANEL !== 'undefined' && PANEL === 'hstore') renderPanel(true); return; }
   if (p.op === 'listed' || p.op === 'ejected') { log(p.msg || '', p.op === 'listed' && p.list !== 'bans' ? '#7ee08a' : '#ffb070'); if (p.op === 'ejected' && typeof PANEL !== 'undefined' && PANEL === 'hsign') closePanel(); return; }
 }
@@ -247,7 +247,7 @@ PANELS.hsign = hsSignPanel;
    backpack's goods (Put, Take) to those its access lets in, standing within reach; the owner and co-owners set who opens it. Lock
    downs and secure containers are drawn where they stand while you are inside the house (the house's own fittings come with the art
    batch, MP-08h-10). Every button is one house command; the server checks everything. */
-HSU.store = null; HSU.storeFor = null; HSU.storeErr = '';
+HSU.store = null; HSU.storeFor = null; HSU.storeErr = ''; HSU.things = new Map();   // things: house id → its lock downs where they stand, as last shown
 let hsIconImg = null;
 const hsStoreCur = () => HSU.store && HSU.store.id === HSU.storeFor ? HSU.store : null;
 function hsOpenStore(id) {
@@ -307,10 +307,10 @@ ACT.hstake = d => hsStoreGo({ op: 'take', item: String(d.s) });
 function hsDrawThings(g, S) {
   if (!ONW || !P || typeof BAG_ICONS === 'undefined') return; const fx = Math.floor(P.x), fy = Math.floor(P.y);
   let rec = null; for (const r of HSU.houses.values()) if (SF_HOUSING.inside(r.rs, fx, fy)) { rec = r; break; }
-  if (!rec || !Array.isArray(rec.v.t) || !rec.v.t.length) return;
+  const t = rec && HSU.things.get(rec.v.id); if (!t || !t.length) return;
   if (!hsIconImg) { hsIconImg = new Image(); hsIconImg.src = BAG_ICONS.src; }
   if (!hsIconImg.complete) return;
-  for (const o of rec.v.t) {
+  for (const o of t) {
     const r = BAG_ICONS.rect[o.d] || (SF.ITEMS[o.d] && SF.ITEMS[o.d].icon && BAG_ICONS.rect[SF.ITEMS[o.d].icon]); if (!r) continue;
     const [x, y] = S(+o.x, +o.y), z = 30 / CAM.f;
     g.globalAlpha = .95; g.drawImage(hsIconImg, r[0], r[1], r[2], r[3], x - z / 2, y - z * .85, z, z); g.globalAlpha = 1;

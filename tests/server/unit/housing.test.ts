@@ -394,8 +394,8 @@ test('MP-08h-04: lock down and release move the item between the backpack and th
   assert.match(w.house('Lord', { op: 'down', id: h.id, item: uid() })!, /not in your backpack/);
   assert.equal(w.house('Lord', { op: 'down', id: h.id, item: dagger.sid }), null);
   assert.equal(inPack(a, dagger.sid), false); assert.equal(h.store.get(dagger.sid)!.st, 'down');
-  assert.deepEqual(w.housesStanding('realm')[0].t, [{ d: 'dagger', x: Math.round(a.s.x * 100) / 100, y: Math.round(a.s.y * 100) / 100 }], 'the realm sees what stands where (no ids)');
-  assert.ok(out.some(m => m[2] && m[2].k === 'house' && m[2].op === 'things'), 'everyone in the realm hears it');
+  assert.equal((w.housesStanding('realm')[0] as any).t, undefined, 'never in the realm-wide view (review M1)');
+  const th = lastHouse(out, a, 'things'); assert.deepEqual(th.t, [{ d: 'dagger', x: Math.round(a.s.x * 100) / 100, y: Math.round(a.s.y * 100) / 100 }], 'those inside see what stands where (no ids)');
   assert.ok(w.houseItemsDue('Lord'));
   const l = await commit(env, 'Lord'); assert.equal(l.length, 1); assert.equal(l[0].row!.st, 'down');
   assert.equal(w.houseItemsDue('Lord'), false); assert.equal(store.items.length, 1); assert.equal(store.items[0].state, 'down');
@@ -482,4 +482,18 @@ test('MP-08h-04: a failed write keeps the change for the retry; a store refusing
   const first = w.houseItemWrites('Lord'); assert.equal(w.house('Lord', { op: 'release', id: h.id, item: dag2.sid }), null);
   await store.itemsIn(null as any, first); w.houseItemsWritten(first); assert.ok(w.houseItemsDue('Lord'), 'the release is still owed');
   await commit(env, 'Lord'); assert.equal(store.items.some(r => r.id === dag2.sid), false);
+});
+
+test('MP-08h-04 review fixes: lock downs shown only inside; a co-owner cannot make an owner-only box; no release over another\'s unsaved take', async () => {
+  const env = await stored(25); const { w, a, h, s, out } = env;
+  const c = hjoin(w, 'Coo', s.st.x, s.st.y), far = hjoin(w, 'Far', s.st.x + 30, s.st.y + 30); h.lists.coowners.push('Coo');
+  inside(w, a, s); inside(w, c, s); w.houseSeeThings(c);
+  const box = giveItem(c, 'lockbox'); assert.match(w.house('Coo', { op: 'secure', id: h.id, item: box.sid, access: 'owner' })!, /owner alone/);
+  assert.equal(w.house('Coo', { op: 'secure', id: h.id, item: box.sid, access: 'coowner' }), null);
+  assert.ok(lastHouse(out, c, 'things'), 'the co-owner inside sees it'); assert.equal(lastHouse(out, far, 'things'), undefined, 'someone far away is never told');
+  const bd = giveItem(c, 'dagger'); assert.equal(w.house('Coo', { op: 'put', id: h.id, box: box.sid, item: bd.sid }), null);
+  await commit(env, 'Coo');
+  assert.equal(w.house('Coo', { op: 'take', id: h.id, item: bd.sid }), null);   // the take is not written yet
+  assert.match(w.house('Lord', { op: 'release', id: h.id, item: box.sid })!, /still being saved/, 'the box waits for the co-owner\'s take to be written');
+  await commit(env, 'Coo'); assert.equal(w.house('Lord', { op: 'release', id: h.id, item: box.sid }), null);
 });

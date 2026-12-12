@@ -77,7 +77,7 @@ with sync_playwright() as p:
     # MP-08h-04: the storage window's body for the owner (lock down from the backpack, release, a secure lockbox and its contents),
     # a friend at a box set for friends (put and take, no access buttons) and a stranger (locked)
     r = pg.evaluate("""() => { const { hsSetAll, HSU, hsStoreHtml, P } = __SF; const x0 = Math.round(P.x) + 8, y0 = Math.round(P.y) - 4;
-      hsSetAll([{ id: 'a', plan: 'cottage_timber', x: x0, y: y0, side: 'S', name: 'A', owner: 'A', door: 0, t: [{ d: 'dagger', x: P.x, y: P.y }] }]);
+      hsSetAll([{ id: 'a', plan: 'cottage_timber', x: x0, y: y0, side: 'S', name: 'A', owner: 'A', door: 0 }]); __SF.hsNews({ k: 'house', op: 'things', id: 'a', t: [{ d: 'dagger', x: P.x, y: P.y }] });
       const box = SF.newItem('lockbox', 1); box.sid = '22222222-2222-4222-8222-222222222222'; P.pack.items.push(box);
       for (const i of P.pack.items) if (!i.sid) i.sid = '33333333-3333-4333-8333-' + String(i.uid).padStart(12, '0');
       const it = (id, sid, x) => Object.assign({ id: sid, itemDef: id, qty: 1, props: {} }, x || {});

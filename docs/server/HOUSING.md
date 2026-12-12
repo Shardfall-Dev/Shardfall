@@ -149,8 +149,8 @@ Design section 6. Rules in `shared/housing.js` (`H.STORE`, `storeItemRefusal`, `
 - **Journal**: `house.down`, `house.secure`, `house.release`, `house.put`, `house.take` (item moves between the character and
   `house:<id>`, no gold), `house.access` (no items). The conservation invariants (`tests/server/conservation/invariants.ts`) count
   `game.house_items` as a place of its own.
-- **Seeing**: the house view carries `t: [{ d, x, y, s? }]` (no ids); the realm hears `{ op: 'things', id, t }` when it changes. The
-  client draws them while you stand in that house (item icons; fittings art is MP-08h-10). Nothing in a house can be stolen, snooped,
+- **Seeing**: a character standing on a house's floor hears `{ op: 'things', id, t: [{ d, x, y, s? }] }` (no ids) on coming in and
+  whenever it changes; nobody outside is told (security review M1: never realm-wide). The client draws them while you stand in that house (item icons; fittings art is MP-08h-10). Nothing in a house can be stolen, snooped,
   picked or reached by Far Hand: it is in no pack and not on the ground.
 - **Client**: the sign window's **Storage** button (`src/housing-ui.js hsOpenStore`, panel `hstore`).
 - Tests: `tests/server/unit/housing.test.ts` (MP-08h-04 cases: rules, roles, caps, access levels, restart, a failed write, an in-flight

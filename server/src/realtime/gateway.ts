@@ -312,6 +312,7 @@ export class Gateway implements PageWorld {
   private links = new Map<string, Link>();
   private pairJob(a: Actor, b: Actor, link: Link, fence: Fence | null, ctx: SnapCtx, took: (j: { a: JournalEntry[]; b: JournalEntry[] }) => void, set: (stamp: number, due: number, g: ReturnType<Living['capture']>) => void) {
     if (a.realmId !== b.realmId) throw new Error('the two traders are in different realms');
+    if (this.world.houseItemWrites(a.characterId).length || this.world.houseItemWrites(b.characterId).length) throw new Error('a pair write cannot carry house items: the trader\'s own write goes first');   // MP-08h-04 (review L3): never reached (pairBlocked, the link refusal), and fail closed if it ever is
     const st = ++this.jobSeq, needs = (x: Actor) => (this.groundDue.get(x.characterId) ?? 0) > 0 || this.groundRetry.has(x.characterId) || this.world.hasTransit(x.characterId);
     const w = needs(a) ? a : needs(b) ? b : null; let g: ReturnType<Living['capture']> = null; let due = 0;
     if (w && fence && this.living) {
