@@ -218,6 +218,7 @@ body.online #panel{top:calc(50% + 26px);max-height:min(88vh,calc(100vh - 76px))}
 #owend{position:fixed;inset:0;z-index:60;display:flex;align-items:center;justify-content:center;background:rgba(5,4,2,.6)}
 #owend .owendbox{max-width:420px;margin:16px;padding:18px 20px;border:2px solid #6a4a26;border-radius:8px;color:var(--inkp);background:linear-gradient(var(--parch),var(--parch2));text-align:center}
 #owend h2{margin:0 0 8px;font:700 22px var(--gothic);color:#4a2e12}
+@media (max-height:500px) and (min-width:621px){#owbar{left:calc(50% + 40px);gap:4px;font-size:11px;padding:3px 5px 3px 7px;max-width:calc(100vw - 330px)}#owbar .owalpha{display:none}#owbar .ccb.sm{padding:3px 6px;font-size:11px;min-height:0}}   /* landscape phones: clear the status panel (left) and the minimap (right) - playtest 2026-12-11 */
 @media (max-width:620px){#owbar{top:auto;bottom:max(14px,env(safe-area-inset-bottom));left:auto;right:10px;transform:none;gap:6px;font-size:12px;padding:4px 6px 4px 8px}#owbar .owalpha{display:none}}
 /* MP-08h-02: placing a house (src/housing-ui.js), carved wood like the online bar */
 #hsbar{position:fixed;left:50%;bottom:max(96px,calc(env(safe-area-inset-bottom) + 96px));transform:translateX(-50%);z-index:41;display:flex;flex-direction:column;align-items:center;gap:6px;padding:8px 12px;border:1px solid var(--brass);border-radius:8px;
