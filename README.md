@@ -254,6 +254,9 @@ Towns by day get their own cue, Market Morning (lute and recorder, an original t
 
 - **A Light for the Quay works online.** Quaywarden Brann gives a dry wick (and a spare when one is lost), your own wreck crab rises at the Shore Beacon, the wick lights it in one journaled write, and he pays 40 gold and 5 bandages once. This was built in PR #321 but merged into a branch that had already landed, so it never reached `main`; this re-lands that commit onto v0.270.
 - The dry wick is now a rules item (`src/rules.js`), so the server knows it; `tests/server/unit/item-matrix.test.ts` checks every item, material and quality online and offline.
+## vNEXT — Ship art from Ludo
+
+Player ships are drawn from a Ludo-made medieval cog instead of a flat deck: hull and deck under everyone aboard, mast and sail over them (see-through while you stand aboard), four facings, sloop and caravel. Rendered in Blender (`tools/ships/`), packed into `src/ships-art.js`; docs/art/SHIPS_V1.md. 4.5 Ludo credits. Rules, footprint, planks and the helm bar are unchanged.
 
 ## v0.270 — Escorts over the water, on the road and across a restart (UOR-1d follow-up)
 
