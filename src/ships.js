@@ -256,7 +256,7 @@ function shipBar(s) {
   if (!el) { el = document.createElement('div'); el.id = 'shipbar'; el.className = 'panel'; el.setAttribute('role', 'toolbar'); el.setAttribute('aria-label', 'Ship');
     el.style.cssText = 'position:fixed;left:50%;bottom:calc(10px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:12;display:flex;flex-wrap:wrap;justify-content:center;gap:4px;padding:5px 7px;max-width:min(470px,calc(100vw - 420px));min-width:220px';
     document.body.appendChild(el); }
-  const b = (c, l, t) => `<button class="round" data-a="ship" data-c="${c}" title="${t || l}" aria-label="${t || l}" style="width:auto;min-width:40px;height:38px;padding:2px 9px;font-size:12px">${l}</button>`;
+  const b = (c, l, t) => `<button class="round" data-a="ship" data-c="${c}" title="${t || l}" aria-label="${t || l}" style="width:auto;min-width:40px;height:40px;padding:2px 9px;font-size:12px">${l}</button>`;
   let h = `<span class="note" style="width:100%;text-align:center;font-size:11.5px;color:#e6cf98">${esc(s.name)} · ${esc(shipCond(s))}</span>`;
   if (!aboard) h += b('board', 'Board') + b('plank', 'Plank', 'Open or close the nearest plank') + (cap ? b('lock', s.locked ? 'Unlock' : 'Lock') + b('dock', 'Dry-dock', 'Haul her out into a deed') : '');
   else { if (cap && !P.ghost) h += b('tl', '⟲', 'Turn left') + b('fwd', '▲', 'Forward') + b('tr', '⟳', 'Turn right') + b('left', '◀', 'Left') + b('stop', '■', 'Stop') + b('right', '▶', 'Right') + b('back', '▼', 'Back') + b('anchor', s.anchor ? 'Raise anchor' : 'Drop anchor') + b('lock', s.locked ? 'Unlock' : 'Lock');
