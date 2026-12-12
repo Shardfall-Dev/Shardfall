@@ -77,6 +77,10 @@ export class Ledger {
   }
   takeSys(realmId: string, key: string): Entry[] { return this.takeGround(realmId + '#' + key); }
   putBackSys(realmId: string, key: string, list: Entry[]) { this.putBackGround(realmId + '#' + key, list); }
+  /* MP-08h-06: rows of that key are still waiting for their write */
+  hasSys(realmId: string, key: string) { return (this.grounds.get(realmId + '#' + key) || []).length > 0; }
+  /* MP-08h-06: a character's row taken back before any write carried it (a transfer the database refused) */
+  dropCharacter(characterId: string, tx: string) { const l = this.chars.get(characterId); if (!l) return false; const i = l.findIndex(e => e.tx === tx); if (i < 0) return false; l.splice(i, 1); this.stats.undone++; if (!l.length) this.chars.delete(characterId); return true; }
   /* taken by a write at the instant it snapshots; given back (in front, in order) if that write fails */
   takeCharacter(characterId: string): Entry[] { const l = this.chars.get(characterId); if (!l) return []; this.chars.delete(characterId); return l; }
   takeGround(realmId: string): Entry[] { const l = this.grounds.get(realmId); if (!l) return []; this.grounds.delete(realmId); return l; }

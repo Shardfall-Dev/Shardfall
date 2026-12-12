@@ -664,3 +664,119 @@ test('MP-08h-05 review fixes: a busy house waits for the next pass; a realm writ
   assert.ok(w.houseDebtDue('Lord')); assert.equal((w.houseDebtsPack('realm') as any).d.length, 1, 'other writers still save it');
   assert.equal((w.houseDebtsPack('realm', 'Lord') as any).d.length, 0, 'the owner\'s own write drops it'); w.houseDebtWritten('Lord'); assert.equal(w.houseDebtsOf('realm').size, 0);
 });
+
+/* ---------- MP-08h-06: demolish to a deed, transfer, the architect's buy-back ---------- */
+import { deedBack } from '../../../server/src/world/economy';
+
+test('MP-08h-06 protocol: demolish, transfer, accept and decline are validated', () => {
+  const ok = (p: any) => P.parseClient(JSON.stringify({ v: P.PROTOCOL_VERSION, type: 'house', p })).ok, id = '11111111-1111-4111-8111-111111111111';
+  for (const p of [{ op: 'demolish', id }, { op: 'transfer', id, nid: 7 }, { op: 'accept', id }, { op: 'decline', id }]) assert.ok(ok(p), JSON.stringify(p));
+  for (const p of [{ op: 'demolish' }, { op: 'transfer', id }, { op: 'transfer', id, nid: 0 }, { op: 'accept', id, nid: 3 }, { op: 'decline', id: 'x' }, { op: 'demolish', id, deed: id }])
+    assert.equal(ok(p), false, JSON.stringify(p));
+});
+
+test('MP-08h-06: the shared rules for demolish and transfer', () => {
+  const base = { role: 'owner' as const, inside: true, combatAgo: 999, stored: 0 };
+  assert.equal(H.demolishRefusal(base), null);
+  assert.match(H.demolishRefusal({ ...base, role: 'coowner' })!, /Only the owner/);
+  assert.match(H.demolishRefusal({ ...base, inside: false })!, /inside/);
+  assert.match(H.demolishRefusal({ ...base, combatAgo: 10 })!, /fighting/);
+  assert.match(H.demolishRefusal({ ...base, stored: 2 })!, /Release every lock down/);
+  assert.match(H.demolishRefusal({ ...base, unpaid: 1 })!, /owes upkeep/);
+  assert.match(H.demolishRefusal({ ...base, vendors: 1 })!, /vendors/);
+  assert.match(H.demolishRefusal({ ...base, busy: true })!, /still being saved/);
+  const t = { role: 'owner' as const, target: true, dist: 1, targetHouses: 0, targetKnown: true };
+  assert.equal(H.transferRefusal(t), null);
+  assert.match(H.transferRefusal({ ...t, dist: 5 })!, /within 3 m/);
+  assert.match(H.transferRefusal({ ...t, targetHouses: 1 })!, /already owns a house/);
+  assert.match(H.transferRefusal({ ...t, self: true })!, /already yours/);
+  assert.match(H.transferRefusal({ ...t, targetKnown: false })!, /looked up/);
+  assert.match(H.transferRefusal({ ...t, role: 'coowner' })!, /Only the owner/);
+  assert.equal(H.buyBack('cottage_timber'), Math.floor(H.PLANS.cottage_timber.price * 0.7)); assert.equal(H.buyBack('tower_stone'), null, 'a later plan has no deed');
+});
+
+test('MP-08h-06: demolish folds the house back into its deed with the purse; the owner\'s write deletes the row', async () => {
+  const env = await kept(50); const { w, a, h, s, store, L, out } = env;
+  assert.match(w.house('Lord', { op: 'demolish', id: h.id })!, /inside/);
+  inside(w, a, s);
+  setPack(a, FEE); assert.equal(w.house('Lord', { op: 'prepay', id: h.id, gold: FEE }), null);
+  assert.match(w.house('Lord', { op: 'demolish', id: h.id })!, /still being saved/, 'the prepay is not written yet');
+  const pw = w.houseWrites('Lord'); await store.updateIn(null as any, pw[0]); w.housesWritten(pw.map(x => ({ id: x.id, realmId: x.realmId, rev: x.rev }))); L.takeCharacter('Lord');
+  const c = hjoin(w, 'Coo', s.st.x, s.st.y); assert.match(w.house('Coo', { op: 'demolish', id: h.id })!, /Only the owner/);
+  a.lastCombat = w.now; assert.match(w.house('Lord', { op: 'demolish', id: h.id })!, /fighting/); a.lastCombat = w.now - 61;
+  const box = giveItem(a, 'dagger'); assert.equal(w.house('Lord', { op: 'down', id: h.id, item: box.sid }), null); await commit(env, 'Lord');
+  assert.match(w.house('Lord', { op: 'demolish', id: h.id })!, /Release every lock down/);
+  assert.equal(w.house('Lord', { op: 'release', id: h.id, item: box.sid }), null); await commit(env, 'Lord'); L.takeCharacter('Lord');
+  h.up.unpaid = 1; assert.match(w.house('Lord', { op: 'demolish', id: h.id })!, /owes upkeep/); h.up.unpaid = 0;
+  const g0 = SF.count(a.ch.pack, 'gold') + bankGold(a);
+  assert.equal(w.house('Lord', { op: 'demolish', id: h.id }), null);
+  assert.equal(w.housesOf('realm').size, 0, 'the house is gone'); assert.equal(COL.houseAt(w.worldOf('realm'), s.x + 2.5, s.y + 3), false, 'and its floor');
+  assert.equal(SF.count(a.ch.pack, 'deed_cottage_timber') + SF.count(a.ch.bank, 'deed_cottage_timber'), 1, 'the deed is back, once');
+  assert.equal(SF.count(a.ch.pack, 'gold') + bankGold(a), g0 + FEE, 'the purse comes back');
+  assert.equal(lastHouse(out, c, 'remove').id, h.id, 'everyone hears it');
+  const j = L.takeCharacter('Lord').find(e => e.op === 'house.demolish')!; assert.ok(j); assert.equal(j.gold, 0); assert.equal(j.moves['house:' + h.id], -FEE); assert.equal(j.moves.Lord, FEE);
+  assert.ok(j.items.some(i => i.def === 'deed_cottage_timber' && i.from === 'house:' + h.id && i.to === 'Lord'));
+  const gone = w.houseDeletes('Lord'); assert.deepEqual(gone.map(x => x.id), [h.id]);
+  await store.demolishIn(null as any, gone[0].id, gone[0].realmId, gone[0].owner); assert.equal(store.rows.length, 0); w.houseDeletesWritten('Lord', gone); assert.equal(w.houseDeletes('Lord').length, 0);
+  // the account may place again with the deed it got back
+  const deed = [...a.ch.pack.items, ...a.ch.bank.items].find((i: any) => i.id === 'deed_cottage_timber'); if (!a.ch.pack.items.includes(deed)) { a.ch.bank.items.splice(a.ch.bank.items.indexOf(deed), 1); a.ch.pack.items.push(deed); }
+  a.s.x = s.st.x; a.s.y = s.st.y; (w as any).place(a); a.peaceAt = w.now - 20;
+  assert.equal(w.house('Lord', { op: 'place', deed: deed.sid, x: s.x, y: s.y, side: 'S' }), null, 'one house per account: free again');
+});
+
+test('MP-08h-06: a house is given away: offer, decline, accept; new lock and keys, lists cleared, the new owner\'s write carries it', async () => {
+  const env = await kept(53); const { w, a, h, q, store, L, out } = env;
+  const pal = hjoin(w, 'Pal', q.x + .8, q.y + .6), far = hjoin(w, 'Far', q.x + 6, q.y + 6);
+  assert.equal(w.house('Lord', { op: 'list', id: h.id, list: 'friends', nid: pal.nid }), null); const lw = w.houseWrites('Lord'); await store.updateIn(null as any, lw[0]); w.housesWritten(lw.map(x => ({ id: x.id, realmId: x.realmId, rev: x.rev }))); L.takeCharacter('Lord');
+  const oldKeys = keysOf(a.ch, h); assert.equal(oldKeys.length, 2);
+  assert.match(w.house('Lord', { op: 'transfer', id: h.id, nid: far.nid })!, /within 3 m/);
+  assert.match(w.house('Pal', { op: 'transfer', id: h.id, nid: a.nid })!, /Only the owner/);
+  assert.match(w.house('Pal', { op: 'accept', id: h.id })!, /offer is gone/, 'no offer yet');
+  assert.equal(w.house('Lord', { op: 'transfer', id: h.id, nid: pal.nid }), null);
+  const off = lastHouse(out, pal, 'offer'); assert.equal(off.id, h.id); assert.equal(off.from, 'Lord'); assert.equal(off.s, H.TRANSFER.OFFER_S);
+  assert.match(w.house('Far', { op: 'accept', id: h.id })!, /offer is gone/, 'only the one offered');
+  assert.equal(w.house('Pal', { op: 'decline', id: h.id }), null); assert.match(w.house('Pal', { op: 'accept', id: h.id })!, /offer is gone/);
+  assert.equal(h.owner, 'Lord');
+  assert.equal(w.house('Lord', { op: 'transfer', id: h.id, nid: pal.nid }), null);
+  const rev0 = h.rev, key0 = h.flags.keyId;
+  assert.equal(w.house('Pal', { op: 'accept', id: h.id }), null);
+  assert.equal(h.owner, 'Pal'); assert.equal(h.account, 'acc-Pal'); assert.equal(h.ownerName, 'Pal'); assert.deepEqual(h.lists.friends, []);
+  assert.notEqual(h.flags.keyId, key0, 'a new lock'); assert.equal(keysOf(pal.ch, h).length, 2, 'two keys for the new owner'); assert.equal(keysOf(a.ch, h).length, 0, 'the old keys open nothing');
+  assert.equal(h.rev, rev0 + 1); assert.deepEqual(w.houseWrites('Pal').map(x => x.id), [h.id]); assert.equal(w.houseWrites('Lord').length, 0);
+  assert.equal(lastHouse(out, far, 'add').h.owner, 'Pal', 'the realm sees the new owner');
+  const j = L.takeCharacter('Pal').find(e => e.op === 'house.transfer')!; assert.ok(j); assert.equal(j.detail.from, 'Lord'); assert.equal(j.items.length, 2);
+  assert.match(w.house('Lord', { op: 'name', id: h.id, name: 'Back' })!, /owner/, 'the old owner has no say now');
+  const pw = w.houseWrites('Pal'); await store.updateIn(null as any, pw[0]); w.housesWritten(pw.map(x => ({ id: x.id, realmId: x.realmId, rev: x.rev })));
+  assert.equal(store.rows[0].owner_id, 'Pal'); assert.equal(store.rows[0].account_id, 'acc-Pal'); assert.equal(h.xfer, null);
+  // an account that owns a house cannot be offered another
+  const s2 = spot(59), b = hjoin(w, 'Bea', s2.st.x, s2.st.y); b.peaceAt = w.now - 20; const d2 = giveDeed(b);
+  assert.equal(w.house('Bea', { op: 'place', deed: d2.sid, x: s2.x, y: s2.y, side: 'S' }), null); w.housesWritten(w.houseWrites('Bea'));
+  b.s.x = pal.s.x + .5; b.s.y = pal.s.y; (w as any).place(b);
+  assert.match(w.house('Pal', { op: 'transfer', id: h.id, nid: b.nid })!, /already owns a house/);
+});
+
+test('MP-08h-06: the database refuses a transfer (their account owns a house elsewhere): everything goes back', async () => {
+  const env = await kept(56); const { w, a, h, q, store, L, out } = env;
+  store.rows.push({ id: uid(), realm_id: 'other', account_id: 'acc-Twin', owner_id: 'tw', plan: 'cottage_timber', x: 1000, y: 1000, side: 'S', name: 'Old', lists: {}, upkeep: {}, flags: {}, rev: 1 });
+  const t = hjoin(w, 'Twin', q.x + .8, q.y + .6); w.setHouseAway('Twin', 0);   // the hello did not see it (another process, the same moment)
+  assert.equal(w.house('Lord', { op: 'transfer', id: h.id, nid: t.nid }), null); assert.equal(w.house('Twin', { op: 'accept', id: h.id }), null);
+  const key1 = h.flags.keyId; assert.equal(keysOf(t.ch, h).length, 2);
+  const pw = w.houseWrites('Twin'); await assert.rejects(store.updateIn(null as any, pw[0]), (e: any) => isHouseTaken(e) && e.houseId === h.id);
+  assert.equal(w.houseRefused(h.id, t), true);
+  assert.equal(h.owner, 'Lord'); assert.equal(h.account, 'acc-Lord'); assert.notEqual(h.flags.keyId, key1); assert.equal(keysOf(a.ch, h).length, 2, 'the old keys work again');
+  assert.equal([...t.ch.pack.items, ...t.ch.bank.items].filter((i: any) => i.id === LOCKS.KEY && i.keyId === key1).length, 0, 'the new keys went back');
+  assert.equal(L.takeCharacter('Twin').filter(e => e.op === 'house.transfer').length, 0, 'and the journal row');
+  assert.equal(w.houseWrites('Twin').length, 0); assert.ok(lastHouse(out, t, 'refused'));
+  assert.equal(store.rows.find(r => r.id === h.id)!.owner_id, 'Lord');
+});
+
+test('MP-08h-06: the architect buys a deed back at 70 %; no other shop does', () => {
+  const { w, L } = hworld(); w.placeKeepers('realm');
+  const k = [...w.keepers.values()].find(k => k.post.role === 'architect')!; const p = COL.nearestStand(TT.world, k.s.x, k.s.y + 1.2, 6)!; const a = hjoin(w, 'Seller', p.x, p.y);
+  const d = giveDeed(a); const g0 = SF.count(a.ch.pack, 'gold');
+  assert.equal(deedBack(SF, k.post, d), H.buyBack('cottage_timber'));
+  const other = ECO.posts.find((x: any) => x.kind === 'shop' && x.role !== 'architect'); assert.equal(deedBack(SF, other!, d), null);
+  assert.equal(w.counter('Seller', { op: 'sell', at: k.nid, item: d.sid }), null);
+  assert.equal(SF.count(a.ch.pack, 'gold'), g0 + H.buyBack('cottage_timber')!); assert.equal(SF.count(a.ch.pack, 'deed_cottage_timber'), 0);
+  const j = L.takeCharacter('Seller').find(e => e.op === 'counter.sell')!; assert.equal(j.category, 'shop_sell'); assert.equal(j.gold, H.buyBack('cottage_timber'));
+});

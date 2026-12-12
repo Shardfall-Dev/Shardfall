@@ -440,7 +440,7 @@ export class World {
   private devCds = new Map<string, { search: number; untrap: number }>();   // MP-05-09c: Detecting Hidden and Remove Trap cooldowns by character (a reconnect keeps them)   // realm + door → world time before which it cannot be used again (game.js d.cd)
   private sink: Sink = () => {};
   readonly viewRadius: number;
-  stats = { houses: 0, housePasses: 0, housesFallen: 0, houseWeeksPaid: 0, houseUpkeepGold: 0, houseDebtsSettled: 0, housePrepaid: 0, housesPlaced: 0, housesRefused: 0, houseDoors: 0, houseEjects: 0, houseEdits: 0, houseStores: 0, houseItemsLoaded: 0, houseItemsSkipped: 0, errors: 0, lastTickAt: 0, ticks: 0, overruns: 0, lastStepMs: 0, maxStepMs: 0, totalStepMs: 0, inputsApplied: 0, inputsDropped: 0, stairs: 0, doors: 0, doorsRefused: 0, travels: 0, gatesOpened: 0, gateSteps: 0, voyages: 0, fieldsRaised: 0, fieldsDispelled: 0, inputsLate: 0, actors: 0, creatures: 0, creaturesActive: 0, creatureMs: 0, townsfolk: 0, guards: 0, guardKills: 0, entersDeferred: 0,
+  stats = { houses: 0, housePasses: 0, housesFallen: 0, houseWeeksPaid: 0, houseUpkeepGold: 0, houseDebtsSettled: 0, housePrepaid: 0, housesPlaced: 0, housesRefused: 0, housesDemolished: 0, housesTransferred: 0, houseDoors: 0, houseEjects: 0, houseEdits: 0, houseStores: 0, houseItemsLoaded: 0, houseItemsSkipped: 0, errors: 0, lastTickAt: 0, ticks: 0, overruns: 0, lastStepMs: 0, maxStepMs: 0, totalStepMs: 0, inputsApplied: 0, inputsDropped: 0, stairs: 0, doors: 0, doorsRefused: 0, travels: 0, gatesOpened: 0, gateSteps: 0, voyages: 0, fieldsRaised: 0, fieldsDispelled: 0, inputsLate: 0, actors: 0, creatures: 0, creaturesActive: 0, creatureMs: 0, townsfolk: 0, guards: 0, guardKills: 0, entersDeferred: 0,
     groundUnsaved: 0, groundDecayed: 0, groundDecayedItems: 0, groundDecayedGold: 0, commandsUndone: 0, undoFailed: 0, strokes: 0, nodesRefilled: 0, crafts: 0, repairs: 0, picks: 0, searches: 0, creaturesFound: 0, creaturesUnveiled: 0, veils: 0, unveiled: 0, hideTries: 0, loreUses: 0, begged: 0, meditations: 0, hidden: 0, revealed: 0, peopleFound: 0, trapsFound: 0, trapsDisarmed: 0, chestsOpened: 0, mapsDropped: 0, mapsDecoded: 0, treasuresDug: 0, wrecks: 0, serpents: 0, trapsSprung: 0, mimicsWoken: 0, levers: 0, fixturesUsed: 0, fixturesBack: 0, fixturesWoke: 0, summoned: 0, floods: 0, floodBurns: 0, tamed: 0, petsDied: 0, petPvp: 0, petsFed: 0, petsWild: 0, vetTreated: 0, lores: 0, herded: 0, conjured: 0, banished: 0, conjuredFaded: 0, drillsRisen: 0, drillsGone: 0, carved: 0, kindling: 0, firesLit: 0, campsMade: 0, campsCleared: 0, creatureBites: 0, creatureKills: 0, tradesOpened: 0, tradesDone: 0, songs: 0, calmed: 0, enticed: 0, provoked: 0, snoops: 0, snoopsFailed: 0, steals: 0, stolen: 0, stolenFromPeople: 0, thievesCaught: 0, tracks: 0, locksTurned: 0, boxesDisarmed: 0, partiesFormed: 0, partyJoins: 0, guildsFounded: 0, guildJoins: 0, guildsEnded: 0, guildWars: 0, guildWarsEnded: 0, petsStabled: 0, petsClaimed: 0, petsBought: 0, packMoves: 0, packsDropped: 0, shipsSunk: 0, shipsCarryFail: 0, wearied: 0, wearyEnded: 0, bannerKills: 0, bannerKillsVoid: 0, standardSteals: 0, standardMoves: 0, townsTaken: 0, vendorsPlaced: 0, vendorSales: 0, vendorWages: 0, vendorsQuit: 0, vendorsDismissed: 0 };
 
   constructor(public terrain: Terrain | null, opts: { viewRadius?: number; creatures?: CreatureOpts | null; combat?: CombatOpts | null; economy?: EconomyData | null; resources?: ResourceData | null; townsfolk?: TownsfolkData | null } = {}) {
@@ -2161,7 +2161,7 @@ export class World {
   /* the gateway wrote these houses on their own (realm write) as they were at rev: the database has them */
   houseRealmWritten(list: { id: string; realmId: string; rev: number; up: string }[], ok: boolean) {
     for (const w of list) {
-      const h = this.housesOf(w.realmId).get(w.id);
+      const h = this.housesOf(w.realmId).get(w.id); if (h) h.realmBusy = false;   // MP-08h-06
       if (ok) { if (h && w.rev > h.saved) h.saved = w.rev; if (h && h.saved >= h.rev) h.dirtyBy.clear(); if (h && this.upWritten.get(w.id) === undefined) this.upWritten.set(w.id, w.up); }
       else if (this.upWritten.get(w.id) === w.up) this.upWritten.delete(w.id);   // written again at the next pass
     }
@@ -2170,7 +2170,7 @@ export class World {
   houseRealmSnap(realmId: string, id: string) {
     const h = this.housesOf(realmId).get(id); if (!h || h.pending) return null;
     if (h.dirtyBy.size > 0 && h.rev > h.saved) return null;   // review M1: a character's write owes it (a prepay, a pay, a debt): that write carries the row and the journal rows
-    const up = this.upKey(h.up); this.upWritten.set(id, up);
+    const up = this.upKey(h.up); this.upWritten.set(id, up); h.realmBusy = true;   // MP-08h-06: not demolished or given away until this write is in
     return { h: Object.assign({}, h, { lists: JSON.parse(JSON.stringify(h.lists)), flags: Object.assign({}, h.flags), up: Object.assign({}, h.up), pending: null }) as House, up };
   }
   /* the fall's write committed (or, for a retry, is still to come): its piles are the ground's now */
@@ -2240,7 +2240,7 @@ export class World {
   hasPendingHouse(characterId: string) { for (const m of this.houses.values()) for (const h of m.values()) if (h.pending && h.pending.by === characterId) return true; return false; }
   /* a write carrying these houses (as they were at revision rev) committed */
   housesWritten(list: { id: string; realmId: string; rev: number }[]) {
-    for (const w of list) { const h = this.housesOf(w.realmId).get(w.id); if (!h) continue; if (h.pending) h.pending = null; if (w.rev > h.saved) h.saved = w.rev; if (h.saved >= h.rev) h.dirtyBy.clear(); }
+    for (const w of list) { const h = this.housesOf(w.realmId).get(w.id); if (!h) continue; if (h.pending) h.pending = null; if (w.rev > h.saved) h.saved = w.rev; if (h.saved >= h.rev) h.dirtyBy.clear(); if (h.xfer && h.saved >= h.xfer.at) h.xfer = null; }   // MP-08h-06: a transfer is the database's now
   }
   /* the database refused the row (the account already owns a house elsewhere): the house comes down and the deed goes back to its
      placer's pack (or bank if the pack cannot take it), on the very actor the gateway is writing, in the world or already gone from
@@ -2248,6 +2248,7 @@ export class World {
   houseRefused(houseId: string, a: Actor): boolean {
     const characterId = a.characterId;
     a.houseAway = Math.max(1, a.houseAway ?? 0);   // the account owns one elsewhere: no second try until the next hello reads it again
+    if (this.houseTransferRefused(houseId, a)) return true;   // MP-08h-06: a transfer to this account, refused by the database
     for (const [realmId, m] of this.houses) {
       const h = m.get(houseId); if (!h || !h.pending || h.pending.by !== characterId) continue;
       m.delete(houseId); this.rehouse(realmId); this.stats.houses--;
@@ -2268,6 +2269,10 @@ export class World {
   house(characterId: string, cmd: HouseCmd): string | null {
     const a = this.actors.get(characterId); if (!a || !a.ch) return 'Houses are not available.';
     if (cmd.op === 'place') return this.housePlace(a, cmd);
+    if (cmd.op === 'demolish') return this.houseDemolish(a, cmd);   // MP-08h-06
+    if (cmd.op === 'transfer') return this.houseOffer(a, cmd);
+    if (cmd.op === 'accept') return this.houseAccept(a, cmd);
+    if (cmd.op === 'decline') return this.houseDecline(a, cmd);
     if (HOUSE_EDITS.has(cmd.op)) return this.houseEdit(a, cmd);
     if (HOUSE_STORE.has(cmd.op)) return this.houseStoreCmd(a, cmd);   // MP-08h-04
     return 'Unknown house command.';
@@ -2932,6 +2937,143 @@ export class World {
     this.sink(a, 'combat', { k: 'house', op: 'sign', s: this.signView(h, a) });
     this.inventoryChanged(a, true);   // the write that carries the house's new revision (and the fee and keys of a rekey)
     return null;
+  }
+  /* ---------- MP-08h-06: demolish to a deed, transfer, sale (docs/design/HOUSING.md section 8, docs/server/HOUSING.md) ----------
+     Demolish: the owner, standing inside, a minute out of combat, the house empty of lock downs and secure containers, no vendors and
+     nothing owed. The house comes down now; its deed (and the upkeep purse's gold) go into the owner's pack (else the bank), and the
+     owner's next item write deletes the row in the same transaction (houseDeletes → HouseStore.demolishIn): both or neither.
+     Transfer: the owner offers the house at the sign to someone standing by; they accept within H.TRANSFER.OFFER_S. The house is theirs
+     at once: lists cleared, a new lock, two new keys; their item write carries the row with its new owner (updateIn). If the database
+     refuses it (their account owns a house in another realm, houses_one_per_account) everything goes back (houseTransferRefused).
+     Both need a house nobody's write still owes (no unsaved edit, contents, purse rows, realm write or earlier transfer). */
+  private houseGone = new Map<string, { id: string; realmId: string; owner: string }[]>();
+  private houseOffers = new Map<string, { from: string; to: string; until: number }>();
+  /* the demolished houses whose rows this character's next write deletes */
+  houseDeletes(characterId: string) { return this.houseGone.get(characterId) || []; }
+  houseDeletesWritten(characterId: string, list: { id: string }[]) {
+    const l = this.houseGone.get(characterId); if (!l) return; const done = new Set(list.map(x => x.id));
+    const rest = l.filter(x => !done.has(x.id)); if (rest.length) this.houseGone.set(characterId, rest); else this.houseGone.delete(characterId);
+  }
+  /* something still owes this house to the database */
+  private houseOwed(h: House) {
+    return h.unsaved.size > 0 || h.rev > h.saved || !!h.realmBusy || !!h.xfer || (this.ledger ? this.ledger.hasSys(h.realmId, 'house:' + h.id) : false);
+  }
+  private handsOf(h: House) {
+    const B = this.vendorBooks.get(h.realmId);
+    return { pending: !!h.pending, busy: this.houseOwed(h), unpaid: h.up.unpaid || 0, debt: Math.max(0, h.up.debt || 0), vendors: B ? B.inHouse(h.id).length : 0 };
+  }
+  private houseDemolish(a: Actor, cmd: HouseCmd): string | null {
+    if (!this.housingOn) return 'Houses are not available on this server.';
+    const h = this.houseFor(a, cmd.id); if (!h) return 'That house is gone.';
+    const ch = a.ch, SF = this.SF, rs = HS.rects(h.plan, h.x, h.y, h.side);
+    const why = HS.demolishRefusal({ role: this.roleIn(h, a), dead: a.ghost, inside: HS.inside(rs, Math.floor(a.s.x), Math.floor(a.s.y)),
+      combatAgo: a.war ? 0 : this.now - a.lastCombat, stored: h.store.size, ...this.handsOf(h) });
+    if (why) return why;
+    for (const t of this.trades.values()) if (sideOf(t, a.characterId)) return 'Finish or cancel your trade first.';
+    const deed = SF.newItem(HS.deedId(h.plan), 1, null), purse = Math.max(0, Math.floor(h.up.purse || 0)), key = 'house:' + h.id;
+    if (!SF.ITEMS[deed.id]) return 'That house has no deed in this build.';
+    const m = this.housesOf(a.realmId), offers = this.houseOffers.get(h.id), upW = this.upWritten.get(h.id);
+    const put = (it: any) => { if (!SF.addItem(ch.pack, it, SF.EQ.capFor(ch)).ok) SF.addItem(ch.bank, it); };
+    m.delete(h.id); this.houseOffers.delete(h.id);
+    const gone = this.houseGone.get(a.characterId) || [];
+    try {
+      this.rehouse(a.realmId); this.stats.houses = Math.max(0, this.stats.houses - 1); this.stats.housesDemolished++; this.upWritten.delete(h.id);
+      if (h.doorOpen) this.houseDoorsOpen = Math.max(0, this.houseDoorsOpen - 1);
+      put(deed); if (purse) put(SF.newItem('gold', purse, null));
+      stamp(SF, allItems(ch));
+      gone.push({ id: h.id, realmId: h.realmId, owner: h.owner }); this.houseGone.set(a.characterId, gone);
+      if (this.ledger) this.ledger.character(a.characterId, { realm: a.realmId, op: 'house.demolish', moves: purse ? { [key]: -purse, [a.characterId]: purse } : {},
+        items: [{ sid: deed.sid, def: deed.id, qty: 1, from: key, to: a.characterId } as ItemMove], detail: { house: h.id, plan: h.plan } });   // a move: the deed and the purse come back, no gold made or lost
+      const ev = { k: 'house', op: 'remove', id: h.id };
+      for (const v of this.actors.values()) if (v.viewing && v.realmId === a.realmId) { this.sink(v, 'combat', ev); if (v.houseIn === h.id) v.houseIn = undefined; }
+      this.sink(a, 'combat', { k: 'house', op: 'done', id: h.id, msg: 'The house folds back into its deed' + (purse ? ', and the upkeep purse\'s ' + purse.toLocaleString('en-GB') + ' gold is yours again.' : '.') + ' It is in your backpack (or bank).' });
+      this.inventoryChanged(a, true);
+    } catch (e) {   // put the realm back (World.command puts the character and the journal back)
+      m.set(h.id, h); if (offers) this.houseOffers.set(h.id, offers); if (upW !== undefined) this.upWritten.set(h.id, upW);
+      const l = this.houseGone.get(a.characterId); if (l) { const j = l.findIndex(x => x.id === h.id); if (j >= 0) l.splice(j, 1); if (!l.length) this.houseGone.delete(a.characterId); }
+      this.stats.houses = [...this.houses.values()].reduce((n, x) => n + x.size, 0); try { this.rehouse(a.realmId); } catch { /* */ }
+      const ev = { k: 'house', op: 'add', h: this.houseView(h) }; for (const v of this.actors.values()) if (v.viewing && v.realmId === a.realmId) this.sink(v, 'combat', ev);
+      throw e;
+    }
+    return null;
+  }
+  /* the checks a transfer needs, at the offer and again at the accept */
+  private transferWhy(h: House, o: Actor, t: Actor | null): string | null {
+    let mine = t ? (t.houseAway ?? 0) : 0;
+    if (t) for (const x of this.housesOf(t.realmId).values()) if (x.account === t.accountId && x.id !== h.id) mine++;
+    return HS.transferRefusal({ role: this.roleIn(h, o), dead: o.ghost, target: !!t, self: !!t && t.characterId === o.characterId, targetDead: !!t && t.ghost,
+      dist: t ? Math.hypot(t.s.x - o.s.x, t.s.y - o.s.y) : Infinity, targetHouses: mine, targetKnown: !!t && t.houseAway !== undefined, ...this.handsOf(h) });
+  }
+  private houseOffer(a: Actor, cmd: HouseCmd): string | null {
+    if (!this.housingOn) return 'Houses are not available on this server.';
+    const h = this.houseFor(a, cmd.id); if (!h) return 'That house is gone.';
+    if (!this.atSign(a, h)) return 'Walk up to the sign, or step inside.';
+    const t = this.houseTarget(a, cmd.nid);
+    const why = this.transferWhy(h, a, t); if (why) return why;
+    this.houseOffers.set(h.id, { from: a.characterId, to: t!.characterId, until: this.now + HS.TRANSFER.OFFER_S });
+    const plan = HS.plan(h.plan)!, tn = shownName(t!.mg as Guise, t!.info.name);
+    this.sink(t!, 'combat', { k: 'house', op: 'offer', id: h.id, name: h.name, plan: plan.n, from: shownName(a.mg as Guise, a.info.name), s: HS.TRANSFER.OFFER_S });
+    this.sink(a, 'combat', { k: 'house', op: 'done', id: h.id, msg: 'You offer ' + h.name + ' to ' + tn + '. They have ' + HS.TRANSFER.OFFER_S + ' seconds to accept.' });
+    return null;   // nothing changes until they accept
+  }
+  private houseDecline(a: Actor, cmd: HouseCmd): string | null {
+    const id = typeof cmd.id === 'string' ? cmd.id : '', o = this.houseOffers.get(id);
+    if (!o || o.to !== a.characterId) return 'That offer is gone.';
+    this.houseOffers.delete(id); const f = this.actors.get(o.from);
+    if (f) this.sink(f, 'combat', { k: 'house', op: 'done', id, msg: shownName(a.mg as Guise, a.info.name) + ' declines the house.' });
+    return null;
+  }
+  private houseAccept(a: Actor, cmd: HouseCmd): string | null {
+    if (!this.housingOn) return 'Houses are not available on this server.';
+    const h = this.houseFor(a, cmd.id), o = h ? this.houseOffers.get(h.id) : undefined;
+    if (!h || !o || o.to !== a.characterId || o.until < this.now) { if (h && o && o.to === a.characterId) this.houseOffers.delete(h.id); return 'That offer is gone.'; }
+    const f = this.actors.get(o.from);
+    if (!f || !f.ch || f.realmId !== a.realmId || h.owner !== f.characterId) { this.houseOffers.delete(h.id); return 'That offer is gone.'; }
+    const why = this.transferWhy(h, f, a); if (why) return why;
+    for (const t of this.trades.values()) if (sideOf(t, a.characterId) || sideOf(t, f.characterId)) return 'Finish the trade first.';
+    if (this.charBusy(f.characterId)) return 'The owner\'s last trade is still being saved. Try again in a moment.';
+    const SF = this.SF, key = 'house:' + h.id;
+    const prev = { owner: h.owner, account: h.account, ownerName: h.ownerName, lists: JSON.parse(JSON.stringify(h.lists)), flags: Object.assign({}, h.flags), rev: h.rev };
+    const before = { dirtyBy: new Set(h.dirtyBy), up: Object.assign({}, h.up) };
+    this.houseOffers.delete(h.id);
+    let keys: any[] = [];
+    try {
+      h.owner = a.characterId; h.account = a.accountId; h.ownerName = a.info.name;
+      h.lists = { coowners: [], friends: [], bans: [], names: {} }; h.flags = { keyId: newHouseKeyId(), open: false };   // the old keys open nothing now
+      HS.visit(h.up, this.houseClock(h.realmId));
+      keys = this.houseKeys(a, h); stamp(SF, allItems(a.ch));
+      h.rev++; h.dirtyBy = new Set([a.characterId]); this.upWritten.set(h.id, this.upKey(h.up)); this.stats.housesTransferred++;
+      const e = this.ledger ? this.ledger.character(a.characterId, { realm: a.realmId, op: 'house.transfer', moves: {}, items: keys.map(k => ({ sid: k.sid, def: LOCKS.KEY, qty: 1, from: key, to: a.characterId } as ItemMove)),
+        detail: { house: h.id, from: prev.owner, fromAccount: prev.account } }) : null;
+      h.xfer = { by: a.characterId, at: h.rev, tx: e ? e.tx : null, keys: keys.map(k => k.sid), prev };
+      const ev = { k: 'house', op: 'add', h: this.houseView(h) };
+      for (const v of this.actors.values()) if (v.viewing && v.realmId === a.realmId) this.sink(v, 'combat', ev);
+      this.sink(a, 'combat', { k: 'house', op: 'done', id: h.id, msg: h.name + ' is yours. The locks are new: two keys, one in your backpack (or bank) and one in your bank.' });
+      this.sink(f, 'combat', { k: 'house', op: 'done', id: h.id, msg: h.name + ' now belongs to ' + shownName(a.mg as Guise, a.info.name) + '.' });
+      this.inventoryChanged(a, true);
+    } catch (e) {
+      for (const k of keys) for (const c of [a.ch.pack, a.ch.bank]) { const j = c.items.indexOf(k); if (j >= 0) { c.items.splice(j, 1); c.ver++; } }
+      Object.assign(h, { owner: prev.owner, account: prev.account, ownerName: prev.ownerName, lists: prev.lists, flags: prev.flags, rev: prev.rev, dirtyBy: before.dirtyBy, up: before.up, xfer: null });
+      throw e;
+    }
+    return null;
+  }
+  /* the database refused a transfer (the new owner's account owns a house elsewhere): the house goes back to who had it, as it was;
+     the new owner's keys and the journal row go with it. The caller writes the character again, now without the house. */
+  private houseTransferRefused(houseId: string, a: Actor): boolean {
+    for (const m of this.houses.values()) {
+      const h = m.get(houseId); if (!h || !h.xfer || h.xfer.by !== a.characterId) continue;
+      const x = h.xfer, p = x.prev;
+      if (a.ch) for (const c of [a.ch.pack, a.ch.bank]) for (let j = c.items.length - 1; j >= 0; j--) if (x.keys.includes(c.items[j].sid)) { c.items.splice(j, 1); c.ver++; }
+      if (x.tx && this.ledger) this.ledger.dropCharacter(a.characterId, x.tx);
+      Object.assign(h, { owner: p.owner, account: p.account, ownerName: p.ownerName, lists: p.lists, flags: p.flags, rev: p.rev, xfer: null }); h.saved = Math.max(h.saved, p.rev); h.dirtyBy.clear();
+      const ev = { k: 'house', op: 'add', h: this.houseView(h) }; for (const v of this.actors.values()) if (v.viewing && v.realmId === h.realmId) this.sink(v, 'combat', ev);
+      if (this.actors.get(a.characterId) === a) { this.refreshInventory(a, false); this.sink(a, 'combat', { k: 'house', op: 'refused', id: houseId, msg: 'Your account already owns a house: ' + h.name + ' stays with its owner.' }); }
+      const f = this.actors.get(p.owner); if (f) this.sink(f, 'combat', { k: 'house', op: 'done', id: houseId, msg: h.name + ' could not pass on: their account already owns a house. It is still yours.' });
+      this.stats.housesRefused++;
+      return true;
+    }
+    return false;
   }
   /* someone is put outside the door (an eject, a ban, a banned character walking in): a move like a resurrection's, never an attack */
   private houseEject(h: House, t: Actor, msg: string) {
@@ -6908,7 +7050,7 @@ export class World {
     if (k.post.kind === 'trainer' || k.post.kind === 'quest') return Object.assign(base, teach, { gold: SF.count(a.ch.pack, 'gold') }, work, stable);   // MP-05-10b: a 'quest' post gives work only
     const mk = this.marketOf(k.realmId);   // MP-04-01: today's shelf and prices, and what this keeper pays for each good it sells
     const tx = this.bannerTax(k.realmId, k.post.town);   // BW-07: a held town's tax on what the shop sells (the page adds it to the prices)
-    return Object.assign(base, { stock: stockOf(SF, this.eco!, k.post, mk), offers: offersFor(SF, this.eco!, a.ch, mk ? id => mk.sellMul(k.post, id) : undefined), gold: SF.count(a.ch.pack, 'gold'), purse: this.pursesOf(k.realmId)!.gold(k.post.key) }, tx ? { tax: tx.pct } : {}, teach, work);   // D-03: what the keeper can pay
+    return Object.assign(base, { stock: stockOf(SF, this.eco!, k.post, mk), offers: offersFor(SF, this.eco!, a.ch, mk ? id => mk.sellMul(k.post, id) : undefined, k.post), gold: SF.count(a.ch.pack, 'gold'), purse: this.pursesOf(k.realmId)!.gold(k.post.key) }, tx ? { tax: tx.pct } : {}, teach, work);   // D-03: what the keeper can pay
   }
   /* counter(): one counter command — open, buy, sell, deposit, depositgold, depositworn, withdraw, train — at the keeper 'at'.
      The live situation is checked every time (game.js atCounter): alive, the keeper exists in this realm, within reach, and

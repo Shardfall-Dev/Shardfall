@@ -6944,6 +6944,45 @@ const ENV_COL={"wall_saltstone_x": [[0, -0.075, 1, 0.075]], "wall_saltstone_z": 
     return null;   // a Greenhand may place (the era let new players own houses)
   };
 
+  /* ---- MP-08h-06: demolish, transfer, buy-back (section 8) ---- */
+  H.DEMOLISH_PEACE_S = 60;   // out of combat this long before a house folds back into its deed
+  H.TRANSFER = { REACH: 3, OFFER_S: 30 };   // the new owner stands within REACH m of the owner and accepts within OFFER_S
+  H.BUYBACK_RATE = 0.7;      // the architect buys a deed back at 70 % of its plan's price; the other 30 % stays a sink
+  H.buyBack = planId => { const p = H.plan(planId); return p && !p.later ? Math.floor(p.price * H.BUYBACK_RATE) : null; };
+  /* what stops a house changing hands or folding up now (shared by demolish and transfer). o: { pending, busy (a write still
+     owes the house: an edit, contents, a purse row), stored (lock downs and secures), vendors, unpaid (weeks), debt } */
+  const handsRefusal = o => {
+    if (o.pending || o.busy) return 'The house is still being saved. Try again in a moment.';
+    if (o.unpaid > 0) return 'The house owes upkeep. Pay it at the sign first.';
+    if (o.debt > 0) return 'The house\'s upkeep is still being settled with your bank. Try again in a moment.';
+    if (o.vendors > 0) return 'Dismiss the vendors in the house first.';
+    return null;
+  };
+  /* o: { role, dead, inside, combatAgo (s), stored, ...handsRefusal's } */
+  H.demolishRefusal = o => {
+    if (!o) return 'You cannot do that now.';
+    if (!H.may(o.role, 'demolish')) return 'Only the owner may turn the house back into its deed.';
+    if (o.dead) return 'The dead cannot do that.';
+    if (!o.inside) return 'Stand inside the house to take it down.';
+    if (o.combatAgo !== undefined && o.combatAgo < H.DEMOLISH_PEACE_S) return 'You have been fighting. Wait a minute before you take the house down.';
+    if (o.stored > 0) return 'Release every lock down and secure container first (' + o.stored + ' left).';
+    return handsRefusal(o);
+  };
+  /* o: { role, dead, target (null: nobody chosen), self, targetDead, dist, targetHouses (houses of the target's account, this one
+     not counted), targetKnown (their account's houses have been looked up), ...handsRefusal's } */
+  H.transferRefusal = o => {
+    if (!o) return 'You cannot do that now.';
+    if (!H.may(o.role, 'transfer')) return 'Only the owner may give the house away.';
+    if (o.dead) return 'The dead cannot do that.';
+    if (!o.target) return 'Choose someone standing by you.';
+    if (o.self) return 'The house is already yours.';
+    if (o.targetDead) return 'The dead cannot take a house.';
+    if (!(o.dist <= H.TRANSFER.REACH)) return 'They must stand within ' + H.TRANSFER.REACH + ' m of you.';
+    if (!o.targetKnown) return 'Their houses are still being looked up. Try again in a moment.';
+    if ((o.targetHouses || 0) >= H.MAX_PER_ACCOUNT) return 'Their account already owns a house.';
+    return handsRefusal(o);
+  };
+
   /* ---- roles (section 5). house: { owner, account, coowners: [], friends: [], bans: [], open (doors open to all) };
      who: { id, account }. Lists hold character ids, never names. ---- */
   H.ROLES = ['owner', 'coowner', 'friend', 'anyone', 'banned'];
@@ -26352,6 +26391,14 @@ if (typeof window !== 'undefined' && window.__GM) Object.assign(window.__GM, { i
    at most up to room; all that fits when gold is left out) and { op: 'pay', id } (every unpaid week at once, backpack then bank).
    combat { k: 'house', op: 'upkeep', id, msg, warn? } tells the owner and co-owners of a week paid, a week that could not be paid,
    a warning at login (warn: 1), and the fall; a fallen house is { op: 'remove', id } for everyone, its contents in ruin piles.
+   Since build vNEXT (MP-08h-06, demolish, transfer, buy-back; no version change): house { op: 'demolish', id } (the owner, inside,
+   H.DEMOLISH_PEACE_S out of combat, nothing locked down or secured, no vendors, nothing owed) folds the house back into its deed
+   (pack, else bank) with the upkeep purse's gold; everyone hears { op: 'remove', id }. house { op: 'transfer', id, nid } (the owner,
+   at the sign) offers the house to someone within H.TRANSFER.REACH m; they hear combat { k: 'house', op: 'offer', id, name, from,
+   plan, s } (s: seconds to answer) and answer house { op: 'accept', id } (a value command, confirmed after commit) or { op: 'decline',
+   id }. On accepting the house is theirs: the lists are cleared, the locks changed, two new keys are theirs (pack or bank, and bank),
+   and everyone hears { op: 'add', h } with the new owner's name. The architect buys a deed back (counter { op: 'sell' }) at
+   H.buyBack of its plan's price.
    Since build vNEXT (UOR-4a, player vendors; no version change; docs/server/VENDORS.md): vendor { op: 'place', item, x, y } hires one
    from a contract in your backpack inside a house you own or co-own; vendor { op: 'open', at } (at: the vendor's nid) answers at once
    with combat { k: 'vendor', op: 'view', nid, id, name, owner, mine, quit, goods: [{ ...item, price, desc }], purse, and for the
@@ -26495,7 +26542,7 @@ if (typeof window !== 'undefined' && window.__GM) Object.assign(window.__GM, { i
   P.LORE_OPS = ['anatomy', 'evalint', 'forensic', 'spirit', 'beg'];   // MP-05-08d: the knowledge skills on a body (nid), Spirit Speak, Begging from a townsperson (nid)
   P.HIDE_OPS = ['hide', 'stealth', 'stop'];   // MP-05-08a: Hiding (0.7 s standing still), Stealth (quiet steps while hidden), stop a hiding attempt
   P.VENDOR_OPS = ['open', 'place', 'buy', 'stock', 'price', 'take', 'give', 'collect', 'rename', 'dismiss'];   // UOR-4a: player vendors (docs/server/VENDORS.md)
-  P.HOUSE_OPS = ['survey', 'place', 'sign', 'door', 'name', 'doors', 'list', 'unlist', 'eject', 'rekey', 'storage', 'down', 'release', 'secure', 'access', 'put', 'take', 'prepay', 'pay'];   // MP-08h-02: survey, place; MP-08h-03: the sign, the door, the lists, eject, rekey; MP-08h-04: the contents; MP-08h-05: the upkeep (prepay, pay)
+  P.HOUSE_OPS = ['survey', 'place', 'sign', 'door', 'name', 'doors', 'list', 'unlist', 'eject', 'rekey', 'storage', 'down', 'release', 'secure', 'access', 'put', 'take', 'prepay', 'pay', 'demolish', 'transfer', 'accept', 'decline'];   // MP-08h-06: demolish, transfer (offer), accept / decline (the offer's answer); MP-08h-02: survey, place; MP-08h-03: the sign, the door, the lists, eject, rekey; MP-08h-04: the contents; MP-08h-05: the upkeep (prepay, pay)
   P.HOUSE_LISTS = ['coowners', 'friends', 'bans'];
   P.HOUSE_ACCESS = ['owner', 'coowner', 'friend', 'anyone'];   // MP-08h-04: who opens a secure container (shared/housing.js H.ACCESS)
   P.THIEF_OPS = ['snoop', 'steal', 'stop'];   // MP-05-08b: look into someone's pack, steal from it (an item seen, or one at random), stop a steal under way
@@ -26738,7 +26785,8 @@ if (typeof window !== 'undefined' && window.__GM) Object.assign(window.__GM, { i
         if (!P.isUuid(p.id)) return 'id must be a house id';
         const nid = () => Number.isSafeInteger(p.nid) && p.nid > 0;
         switch (p.op) {
-          case 'sign': case 'rekey': case 'pay': return onlyKeys(p, ['op', 'id']) ? null : p.op + ' takes id';
+          case 'sign': case 'rekey': case 'pay': case 'demolish': case 'accept': case 'decline': return onlyKeys(p, ['op', 'id']) ? null : p.op + ' takes id';   // MP-08h-06: demolish, accept, decline
+          case 'transfer': return onlyKeys(p, ['op', 'id', 'nid']) && nid() ? null : 'transfer takes id and nid';   // MP-08h-06
           case 'prepay': return onlyKeys(p, ['op', 'id', 'gold']) && (p.gold === undefined || (Number.isSafeInteger(p.gold) && p.gold > 0 && p.gold <= 1e9)) ? null : 'prepay takes id and gold (a whole number, optional)';   // MP-08h-05
           case 'door': case 'doors': return onlyKeys(p, ['op', 'id', 'open']) && typeof p.open === 'boolean' ? null : p.op + ' takes id and open (true or false)';
           case 'name': return onlyKeys(p, ['op', 'id', 'name']) && typeof p.name === 'string' && p.name.length <= 64 ? null : 'name takes id and name (text)';
@@ -27194,7 +27242,7 @@ if (typeof window !== 'undefined' && window.__GM) Object.assign(window.__GM, { i
   };
   return M;
 });
-const SF_RELEASE = {"build":"0.284","protocol":8,"rules":"4176a5ff7f51f024672ccc69e1e6866eec97ed5adeecd67104fe43dae5a4bb2a"};
+const SF_RELEASE = {"build":"0.284","protocol":8,"rules":"b4c9a6eaf1c499de810d5909901ddf479ff5179125c623350fd8415898493146"};
 /* ---------- online play (Server Foundation v1): accounts, the online roster and the alpha presence lobby ----------
    The title screen offers Play Offline (the single-player game, saved in this browser, exactly as before) and Play Online.
    Online talks to the Shardfall server on the same origin (server/; docs/server/). It never reads or writes the offline save
@@ -28266,7 +28314,7 @@ const OW_PAGE_ACTS = new Set(['speak', 'trto', 'skview', 'skgrp', 'bagstyle', 'c
   'dtub', 'bopen', 'bgo',   // UOR-1c / UOR-9b: opening a dye tub or a book, turning its pages (the writes are OW_DYEBOOK_ACTS)
   'ship', 'shipbuy', 'shipsell', 'shiptake', 'shipstow',   // UOR-6 step 2
   'vnplace', 'vnbuy', 'vnpick', 'vnstock', 'vnprice', 'vntake', 'vngive', 'vncollect', 'vnrename', 'vndismiss']);   // UOR-4a
-const OW_HOUSE_ACTS = new Set(['hsuse', 'hsdoor', 'hsname', 'hsdoors', 'hsrekey', 'hslist', 'hsunlist', 'hseject', 'hsstore', 'hsdown', 'hssecure', 'hsrelease', 'hsacc', 'hsput', 'hstake', 'hspay', 'hsprepay']);   // MP-08h-05: the upkeep   // MP-08h-04: the storage window   // src/housing-ui.js: online-only, sent by hsGo / hsSend
+const OW_HOUSE_ACTS = new Set(['hsuse', 'hsdoor', 'hsname', 'hsdoors', 'hsrekey', 'hslist', 'hsunlist', 'hseject', 'hsstore', 'hsdown', 'hssecure', 'hsrelease', 'hsacc', 'hsput', 'hstake', 'hspay', 'hsprepay', 'hsdemolish', 'hsgive']);   // MP-08h-06: demolish, give away   // MP-08h-05: the upkeep   // MP-08h-04: the storage window   // src/housing-ui.js: online-only, sent by hsGo / hsSend
 /* Options online (MP-05-09): only the settings that stay on this device (Reduced gore among them); saving, the character and keys stay offline */
 const OW_OPTIONS = new Set(['optgore', 'names', 'zoom', 'mute', 'music', 'mirror', 'sprintt', 'optscale', 'close']);
 const OW_KEYS_FIGHT = new Set([' ', 'Escape', 'Tab']);   // Tab: war / peace (v0.67)
@@ -30566,7 +30614,7 @@ window.__DS = { dsDeep, dsSpot, dsCatch, dsShore, dsRead, dsWreck, dsSerpent };
    tiles green or paints the blocked ones red with the reason. Turn (R) swaps the door side, Place (Enter) sends house { op:
    'place' } with the deed, Cancel (Esc) closes it; with the rod, ◀ ▶ cycle the plans. The ghost is drawn in code (no art). */
 const HSU = { houses: new Map(), on: false, plan: null, side: 'S', deed: null, rod: false, pin: null, fx: 0, fy: 1, lx: 0, ly: 0,
-  key: '', sentKey: '', ans: null, lastOp: 0, placing: false };
+  key: '', sentKey: '', ans: null, lastOp: 0, placing: false, demolishArm: false, giveArm: null, offer: null, offerT: 0 };
 const hsKey = (plan, x, y, side) => plan + '|' + x + '|' + y + '|' + side;
 const hsTiles = l => Array.isArray(l) ? l.filter(t => Array.isArray(t) && Number.isInteger(t[0]) && Number.isInteger(t[1])).slice(0, 400) : [];
 
@@ -30704,7 +30752,7 @@ function hsTap(sx, sy) {
 /* combat { k: 'house' } from the server */
 function hsNews(p) {
   if (p.op === 'add') { hsAdd(p.h); return; }
-  if (p.op === 'remove') { hsRemove(p.id); return; }
+  if (p.op === 'remove') { hsRemove(p.id); if (HSU.offer && HSU.offer.id === p.id) hsOfferHide(); if (HSU.signFor === p.id && typeof PANEL !== 'undefined' && PANEL === 'hsign') closePanel(); return; }
   if (p.op === 'survey') { HSU.ans = { key: hsKey(p.plan, p.x, p.y, p.side), ok: !!p.ok, msg: String(p.msg || ''), tiles: hsTiles(p.tiles) }; hsBarRender(); return; }
   if (p.op === 'blocked') { HSU.placing = false; if (HSU.on) HSU.ans = { key: HSU.key, ok: false, msg: String(p.msg || ''), tiles: hsTiles(p.tiles) }; log(p.msg || 'The house cannot stand there.', '#ffb070'); hsBarRender(); return; }
   if (p.op === 'placed') { hsStop(); log(p.msg || 'Your house stands.', '#7ee08a'); try { snd('door.wood.close', { key: 'P' }); } catch (e) { } return; }
@@ -30713,7 +30761,8 @@ function hsNews(p) {
   if (p.op === 'door') { const r = HSU.houses.get(p.id); if (!r) return; r.v.door = p.open ? 1 : 0; hsDoorShow(r); hsRecollide(); const d = r.door;
     if (d) try { sndAt(p.open ? 'door.' + d.mat + '.open' : 'door.' + d.mat + '.close', { x: d.x + .1, y: d.y }, { key: 'door' + d.key }); } catch (e) { } return; }
   if (p.op === 'sign') { if (!p.s || typeof p.s.id !== 'string') return; HSU.sign = p.s; HSU.signErr = ''; if (typeof PANEL !== 'undefined' && PANEL === 'hsign') renderPanel(true); return; }
-  if (p.op === 'done') { HSU.rekeyArm = false; if (p.msg) log(p.msg, '#7ee08a'); return; }
+  if (p.op === 'done') { HSU.rekeyArm = false; HSU.demolishArm = false; HSU.giveArm = null; if (p.msg) log(p.msg, '#7ee08a'); return; }
+  if (p.op === 'offer') { if (typeof p.id === 'string') { hsOfferShow(p); log((p.from || 'Someone') + ' offers you ' + (p.name || 'a house') + '.', '#e8d8b0'); } return; }   /* MP-08h-06 */
   /* MP-08h-04: the house's lock downs and secure containers where they stand (everyone), and the storage window (you) */
   if (p.op === 'things') { if (typeof p.id === 'string' && Array.isArray(p.t)) HSU.things.set(p.id, p.t.slice(0, 600)); return; }   // shown on coming in (may come before the house itself)
   if (p.op === 'storage') { if (!p.s || typeof p.s.id !== 'string') return; HSU.store = p.s; HSU.storeErr = ''; if (typeof PANEL !== 'undefined' && PANEL === 'hstore') renderPanel(true); return; }
@@ -30754,7 +30803,7 @@ function hsFrame() {
   if (el.hidden) el.hidden = false;
 }
 function hsOpenSign(id) {
-  if (!ONW) return; HSU.signFor = id; HSU.signErr = ''; HSU.rekeyArm = false; if (!HSU.sign || HSU.sign.id !== id) HSU.sign = null;
+  if (!ONW) return; HSU.signFor = id; HSU.signErr = ''; HSU.rekeyArm = false; HSU.demolishArm = false; HSU.giveArm = null; if (!HSU.sign || HSU.sign.id !== id) HSU.sign = null;
   if (!hsSend('house', { op: 'sign', id })) setTimeout(() => hsSend('house', { op: 'sign', id }), SF_HOUSING.OP_PACE_MS + 60);
   uiOpen('hsign');
 }
@@ -30777,6 +30826,9 @@ function hsSignHtml(s, near) {
     h += `<div class="row"><input id="hsname" maxlength="${SF_HOUSING.NAME_MAX}" value="${esc(s.name)}" aria-label="House name" style="flex:1;min-width:0;background:#140d08;border:1px solid #6f5631;color:#efe2c4;border-radius:5px;font:inherit;padding:5px">${btn('hsname', 'Rename')}</div>`;
     h += `<div class="acts">${btn('hsdoors', s.doors === 'open' ? 'Lock the doors' : 'Open doors to all', { o: s.doors === 'open' ? '0' : '1' })}${btn('hsrekey', HSU.rekeyArm ? 'Pay ' + s.fee + ' gold: change the locks' : 'Change the locks…', {}, HSU.rekeyArm ? 'ac' : '')}</div>`;
     h += `<p class="note">Changing the locks makes every old key useless (${s.fee} gold, backpack then bank) and gives you two new keys.</p>`;
+    /* MP-08h-06: fold the house back into its deed (a second tap confirms) */
+    h += `<div class="acts">${btn('hsdemolish', HSU.demolishArm ? 'Yes: turn it back into its deed' : 'Turn back into a deed…', {}, HSU.demolishArm ? 'ac' : '')}</div>`;
+    h += `<p class="note">Stand inside, a minute out of combat, with nothing locked down or secured and nothing owed. The deed and the upkeep purse come back to you; the architect buys deeds back at ${Math.round(SF_HOUSING.BUYBACK_RATE * 100)} % of the price.</p>`;
   }
   if (s.up) h += hsUpkeepHtml(s.up);   /* MP-08h-05 */
   if (s.lists) for (const l of ['coowners', 'friends', 'bans']) {
@@ -30789,8 +30841,9 @@ function hsSignHtml(s, near) {
   if (co) {
     h += '<div class="sec">People near you</div>';
     if (!near.length) h += '<p class="note">Nobody is near. Stand by someone to add them.</p>';
-    for (const e of near) h += `<div class="row"><span class="nm">${esc(e.name || 'Someone')}</span><span class="v">${dist(e, P).toFixed(0)} m</span></div><div class="acts">${btn('hslist', 'Friend', { l: 'friends', n: e.nid })}${own ? btn('hslist', 'Co-owner', { l: 'coowners', n: e.nid }) : ''}${btn('hslist', 'Ban', { l: 'bans', n: e.nid })}${btn('hseject', 'Put out', { n: e.nid })}</div>`;
+    for (const e of near) h += `<div class="row"><span class="nm">${esc(e.name || 'Someone')}</span><span class="v">${dist(e, P).toFixed(0)} m</span></div><div class="acts">${btn('hslist', 'Friend', { l: 'friends', n: e.nid })}${own ? btn('hslist', 'Co-owner', { l: 'coowners', n: e.nid }) : ''}${btn('hslist', 'Ban', { l: 'bans', n: e.nid })}${btn('hseject', 'Put out', { n: e.nid })}${own ? btn('hsgive', HSU.giveArm === e.nid ? 'Yes: give the house' : 'Give house…', { n: e.nid }, HSU.giveArm === e.nid ? 'ac' : '') : ''}</div>`;
     h += '<p class="note">Friends open the locked doors and may log out here at once; co-owners also keep the lists. A ban reaches someone in the house or at its door, and puts them out.</p>';
+    if (own) h += `<p class="note">Giving the house away: they must stand within ${SF_HOUSING.TRANSFER.REACH} m of you and accept. The lists are cleared and the locks changed for them.</p>`;
   }
   return h;
 }
@@ -30898,8 +30951,20 @@ ACT.hsrekey = () => { const s = hsCur(); if (!s) return; if (!HSU.rekeyArm) { HS
 ACT.hslist = d => { const s = hsCur(); if (s) hsGo({ op: 'list', id: s.id, list: d.l, nid: +d.n }); };
 ACT.hsunlist = d => { const s = hsCur(); if (s) hsGo({ op: 'unlist', id: s.id, list: d.l, ref: String(d.r) }); };
 ACT.hseject = d => { const s = hsCur(); if (s) hsGo({ op: 'eject', id: s.id, nid: +d.n }); };
+/* MP-08h-06: demolish to a deed, give the house away (both ask for a second tap), and the answer to an offer */
+ACT.hsdemolish = () => { const s = hsCur(); if (!s) return; if (!HSU.demolishArm) { HSU.demolishArm = true; renderPanel(true); return; } HSU.demolishArm = false; hsGo({ op: 'demolish', id: s.id }); };
+ACT.hsgive = d => { const s = hsCur(), n = +d.n; if (!s) return; if (HSU.giveArm !== n) { HSU.giveArm = n; renderPanel(true); return; } HSU.giveArm = null; hsGo({ op: 'transfer', id: s.id, nid: n }); };
+function hsOfferShow(p) {
+  let el = $('#hsoffer');
+  if (!el) { el = document.createElement('div'); el.id = 'hsoffer'; el.className = 'ccw'; el.setAttribute('role', 'dialog'); el.style.cssText = 'position:fixed;left:50%;top:18%;transform:translateX(-50%);z-index:60;max-width:min(92vw,420px);padding:10px 12px;background:#1d140c;border:2px solid #6f5631;border-radius:8px;color:#efe2c4;text-align:center'; document.body.appendChild(el); }
+  HSU.offer = { id: p.id, until: performance.now() + Math.max(1, +p.s || 30) * 1000 };
+  el.innerHTML = `<p>${esc(String(p.from || 'Someone'))} offers you <b>${esc(String(p.name || 'a house'))}</b> (${esc(String(p.plan || 'a house'))}).</p><p class="note">Your account may own one house. Accepting changes its locks for you.</p><div class="acts"><button type="button" class="ccb sm ac" data-a="1">Accept</button> <button type="button" class="ccb sm" data-a="0">Decline</button></div>`;
+  for (const b of el.querySelectorAll('button')) b.addEventListener('click', e => { e.preventDefault(); const o = HSU.offer; hsOfferHide(); if (o) hsSend('house', { op: b.dataset.a === '1' ? 'accept' : 'decline', id: o.id }); });
+  el.hidden = false; clearTimeout(HSU.offerT); HSU.offerT = setTimeout(hsOfferHide, Math.max(1, +p.s || 30) * 1000);
+}
+function hsOfferHide() { HSU.offer = null; clearTimeout(HSU.offerT); const el = $('#hsoffer'); if (el) el.hidden = true; }
 /* a refusal from the server (combat { k: 'refused', what: 'house' }): placing may be tried again; the sign shows why */
-function hsRefused(reason) { HSU.placing = false; hsBarRender(); if (typeof PANEL !== 'undefined' && PANEL === 'hsign') { HSU.signErr = String(reason || ''); HSU.rekeyArm = false; renderPanel(true); }
+function hsRefused(reason) { HSU.placing = false; hsBarRender(); if (typeof PANEL !== 'undefined' && PANEL === 'hsign') { HSU.signErr = String(reason || ''); HSU.rekeyArm = false; HSU.demolishArm = false; HSU.giveArm = null; renderPanel(true); }
   if (typeof PANEL !== 'undefined' && PANEL === 'hstore') { HSU.storeErr = String(reason || ''); renderPanel(true); } }   // MP-08h-04
 
 /* ---- the carved-wood bar under the ghost ---- */

@@ -217,7 +217,7 @@ Design first (architect, Opus high on the open question of where houses may stan
 | UOR-3d | **Lock down and secure containers**; items in a house survive restarts and decay with the house | Opus medium | persistence, conservation harness · **Built (vNEXT, MP-08h-04)**: [HOUSING.md](../server/HOUSING.md) "Contents" |
 | UOR-3e | **Decay and refresh**; a fallen house drops its contents for anyone (full-loot spirit) | Opus medium | **Built (vNEXT, MP-08h-05)**: [HOUSING.md](../server/HOUSING.md) "Upkeep and the fall" |
 | UOR-3f | **House art kit**: small stone/plaster/wood houses, tower, keep, castle | art engineer (Blender on the owner's PC) | no Ludo without the owner's yes |
-| UOR-3g | **Selling a house through trade** (temporary deed in the trade window) | Opus medium | after MP-06-02 |
+| UOR-3g | **Selling a house through trade** (temporary deed in the trade window) | Opus medium | after MP-06-02 · **demolish to a deed, giving a house away and the architect's 70 % buy-back built (vNEXT, MP-08h-06)**: a house is sold by folding it into its deed and trading the deed; the title deed for a standing house is still open |
 
 ### Stage UOR-4: player economy (M)
 

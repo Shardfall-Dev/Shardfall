@@ -13,7 +13,7 @@
    tiles green or paints the blocked ones red with the reason. Turn (R) swaps the door side, Place (Enter) sends house { op:
    'place' } with the deed, Cancel (Esc) closes it; with the rod, ◀ ▶ cycle the plans. The ghost is drawn in code (no art). */
 const HSU = { houses: new Map(), on: false, plan: null, side: 'S', deed: null, rod: false, pin: null, fx: 0, fy: 1, lx: 0, ly: 0,
-  key: '', sentKey: '', ans: null, lastOp: 0, placing: false };
+  key: '', sentKey: '', ans: null, lastOp: 0, placing: false, demolishArm: false, giveArm: null, offer: null, offerT: 0 };
 const hsKey = (plan, x, y, side) => plan + '|' + x + '|' + y + '|' + side;
 const hsTiles = l => Array.isArray(l) ? l.filter(t => Array.isArray(t) && Number.isInteger(t[0]) && Number.isInteger(t[1])).slice(0, 400) : [];
 
@@ -151,7 +151,7 @@ function hsTap(sx, sy) {
 /* combat { k: 'house' } from the server */
 function hsNews(p) {
   if (p.op === 'add') { hsAdd(p.h); return; }
-  if (p.op === 'remove') { hsRemove(p.id); return; }
+  if (p.op === 'remove') { hsRemove(p.id); if (HSU.offer && HSU.offer.id === p.id) hsOfferHide(); if (HSU.signFor === p.id && typeof PANEL !== 'undefined' && PANEL === 'hsign') closePanel(); return; }
   if (p.op === 'survey') { HSU.ans = { key: hsKey(p.plan, p.x, p.y, p.side), ok: !!p.ok, msg: String(p.msg || ''), tiles: hsTiles(p.tiles) }; hsBarRender(); return; }
   if (p.op === 'blocked') { HSU.placing = false; if (HSU.on) HSU.ans = { key: HSU.key, ok: false, msg: String(p.msg || ''), tiles: hsTiles(p.tiles) }; log(p.msg || 'The house cannot stand there.', '#ffb070'); hsBarRender(); return; }
   if (p.op === 'placed') { hsStop(); log(p.msg || 'Your house stands.', '#7ee08a'); try { snd('door.wood.close', { key: 'P' }); } catch (e) { } return; }
@@ -160,7 +160,8 @@ function hsNews(p) {
   if (p.op === 'door') { const r = HSU.houses.get(p.id); if (!r) return; r.v.door = p.open ? 1 : 0; hsDoorShow(r); hsRecollide(); const d = r.door;
     if (d) try { sndAt(p.open ? 'door.' + d.mat + '.open' : 'door.' + d.mat + '.close', { x: d.x + .1, y: d.y }, { key: 'door' + d.key }); } catch (e) { } return; }
   if (p.op === 'sign') { if (!p.s || typeof p.s.id !== 'string') return; HSU.sign = p.s; HSU.signErr = ''; if (typeof PANEL !== 'undefined' && PANEL === 'hsign') renderPanel(true); return; }
-  if (p.op === 'done') { HSU.rekeyArm = false; if (p.msg) log(p.msg, '#7ee08a'); return; }
+  if (p.op === 'done') { HSU.rekeyArm = false; HSU.demolishArm = false; HSU.giveArm = null; if (p.msg) log(p.msg, '#7ee08a'); return; }
+  if (p.op === 'offer') { if (typeof p.id === 'string') { hsOfferShow(p); log((p.from || 'Someone') + ' offers you ' + (p.name || 'a house') + '.', '#e8d8b0'); } return; }   /* MP-08h-06 */
   /* MP-08h-04: the house's lock downs and secure containers where they stand (everyone), and the storage window (you) */
   if (p.op === 'things') { if (typeof p.id === 'string' && Array.isArray(p.t)) HSU.things.set(p.id, p.t.slice(0, 600)); return; }   // shown on coming in (may come before the house itself)
   if (p.op === 'storage') { if (!p.s || typeof p.s.id !== 'string') return; HSU.store = p.s; HSU.storeErr = ''; if (typeof PANEL !== 'undefined' && PANEL === 'hstore') renderPanel(true); return; }
@@ -201,7 +202,7 @@ function hsFrame() {
   if (el.hidden) el.hidden = false;
 }
 function hsOpenSign(id) {
-  if (!ONW) return; HSU.signFor = id; HSU.signErr = ''; HSU.rekeyArm = false; if (!HSU.sign || HSU.sign.id !== id) HSU.sign = null;
+  if (!ONW) return; HSU.signFor = id; HSU.signErr = ''; HSU.rekeyArm = false; HSU.demolishArm = false; HSU.giveArm = null; if (!HSU.sign || HSU.sign.id !== id) HSU.sign = null;
   if (!hsSend('house', { op: 'sign', id })) setTimeout(() => hsSend('house', { op: 'sign', id }), SF_HOUSING.OP_PACE_MS + 60);
   uiOpen('hsign');
 }
@@ -224,6 +225,9 @@ function hsSignHtml(s, near) {
     h += `<div class="row"><input id="hsname" maxlength="${SF_HOUSING.NAME_MAX}" value="${esc(s.name)}" aria-label="House name" style="flex:1;min-width:0;background:#140d08;border:1px solid #6f5631;color:#efe2c4;border-radius:5px;font:inherit;padding:5px">${btn('hsname', 'Rename')}</div>`;
     h += `<div class="acts">${btn('hsdoors', s.doors === 'open' ? 'Lock the doors' : 'Open doors to all', { o: s.doors === 'open' ? '0' : '1' })}${btn('hsrekey', HSU.rekeyArm ? 'Pay ' + s.fee + ' gold: change the locks' : 'Change the locks…', {}, HSU.rekeyArm ? 'ac' : '')}</div>`;
     h += `<p class="note">Changing the locks makes every old key useless (${s.fee} gold, backpack then bank) and gives you two new keys.</p>`;
+    /* MP-08h-06: fold the house back into its deed (a second tap confirms) */
+    h += `<div class="acts">${btn('hsdemolish', HSU.demolishArm ? 'Yes: turn it back into its deed' : 'Turn back into a deed…', {}, HSU.demolishArm ? 'ac' : '')}</div>`;
+    h += `<p class="note">Stand inside, a minute out of combat, with nothing locked down or secured and nothing owed. The deed and the upkeep purse come back to you; the architect buys deeds back at ${Math.round(SF_HOUSING.BUYBACK_RATE * 100)} % of the price.</p>`;
   }
   if (s.up) h += hsUpkeepHtml(s.up);   /* MP-08h-05 */
   if (s.lists) for (const l of ['coowners', 'friends', 'bans']) {
@@ -236,8 +240,9 @@ function hsSignHtml(s, near) {
   if (co) {
     h += '<div class="sec">People near you</div>';
     if (!near.length) h += '<p class="note">Nobody is near. Stand by someone to add them.</p>';
-    for (const e of near) h += `<div class="row"><span class="nm">${esc(e.name || 'Someone')}</span><span class="v">${dist(e, P).toFixed(0)} m</span></div><div class="acts">${btn('hslist', 'Friend', { l: 'friends', n: e.nid })}${own ? btn('hslist', 'Co-owner', { l: 'coowners', n: e.nid }) : ''}${btn('hslist', 'Ban', { l: 'bans', n: e.nid })}${btn('hseject', 'Put out', { n: e.nid })}</div>`;
+    for (const e of near) h += `<div class="row"><span class="nm">${esc(e.name || 'Someone')}</span><span class="v">${dist(e, P).toFixed(0)} m</span></div><div class="acts">${btn('hslist', 'Friend', { l: 'friends', n: e.nid })}${own ? btn('hslist', 'Co-owner', { l: 'coowners', n: e.nid }) : ''}${btn('hslist', 'Ban', { l: 'bans', n: e.nid })}${btn('hseject', 'Put out', { n: e.nid })}${own ? btn('hsgive', HSU.giveArm === e.nid ? 'Yes: give the house' : 'Give house…', { n: e.nid }, HSU.giveArm === e.nid ? 'ac' : '') : ''}</div>`;
     h += '<p class="note">Friends open the locked doors and may log out here at once; co-owners also keep the lists. A ban reaches someone in the house or at its door, and puts them out.</p>';
+    if (own) h += `<p class="note">Giving the house away: they must stand within ${SF_HOUSING.TRANSFER.REACH} m of you and accept. The lists are cleared and the locks changed for them.</p>`;
   }
   return h;
 }
@@ -345,8 +350,20 @@ ACT.hsrekey = () => { const s = hsCur(); if (!s) return; if (!HSU.rekeyArm) { HS
 ACT.hslist = d => { const s = hsCur(); if (s) hsGo({ op: 'list', id: s.id, list: d.l, nid: +d.n }); };
 ACT.hsunlist = d => { const s = hsCur(); if (s) hsGo({ op: 'unlist', id: s.id, list: d.l, ref: String(d.r) }); };
 ACT.hseject = d => { const s = hsCur(); if (s) hsGo({ op: 'eject', id: s.id, nid: +d.n }); };
+/* MP-08h-06: demolish to a deed, give the house away (both ask for a second tap), and the answer to an offer */
+ACT.hsdemolish = () => { const s = hsCur(); if (!s) return; if (!HSU.demolishArm) { HSU.demolishArm = true; renderPanel(true); return; } HSU.demolishArm = false; hsGo({ op: 'demolish', id: s.id }); };
+ACT.hsgive = d => { const s = hsCur(), n = +d.n; if (!s) return; if (HSU.giveArm !== n) { HSU.giveArm = n; renderPanel(true); return; } HSU.giveArm = null; hsGo({ op: 'transfer', id: s.id, nid: n }); };
+function hsOfferShow(p) {
+  let el = $('#hsoffer');
+  if (!el) { el = document.createElement('div'); el.id = 'hsoffer'; el.className = 'ccw'; el.setAttribute('role', 'dialog'); el.style.cssText = 'position:fixed;left:50%;top:18%;transform:translateX(-50%);z-index:60;max-width:min(92vw,420px);padding:10px 12px;background:#1d140c;border:2px solid #6f5631;border-radius:8px;color:#efe2c4;text-align:center'; document.body.appendChild(el); }
+  HSU.offer = { id: p.id, until: performance.now() + Math.max(1, +p.s || 30) * 1000 };
+  el.innerHTML = `<p>${esc(String(p.from || 'Someone'))} offers you <b>${esc(String(p.name || 'a house'))}</b> (${esc(String(p.plan || 'a house'))}).</p><p class="note">Your account may own one house. Accepting changes its locks for you.</p><div class="acts"><button type="button" class="ccb sm ac" data-a="1">Accept</button> <button type="button" class="ccb sm" data-a="0">Decline</button></div>`;
+  for (const b of el.querySelectorAll('button')) b.addEventListener('click', e => { e.preventDefault(); const o = HSU.offer; hsOfferHide(); if (o) hsSend('house', { op: b.dataset.a === '1' ? 'accept' : 'decline', id: o.id }); });
+  el.hidden = false; clearTimeout(HSU.offerT); HSU.offerT = setTimeout(hsOfferHide, Math.max(1, +p.s || 30) * 1000);
+}
+function hsOfferHide() { HSU.offer = null; clearTimeout(HSU.offerT); const el = $('#hsoffer'); if (el) el.hidden = true; }
 /* a refusal from the server (combat { k: 'refused', what: 'house' }): placing may be tried again; the sign shows why */
-function hsRefused(reason) { HSU.placing = false; hsBarRender(); if (typeof PANEL !== 'undefined' && PANEL === 'hsign') { HSU.signErr = String(reason || ''); HSU.rekeyArm = false; renderPanel(true); }
+function hsRefused(reason) { HSU.placing = false; hsBarRender(); if (typeof PANEL !== 'undefined' && PANEL === 'hsign') { HSU.signErr = String(reason || ''); HSU.rekeyArm = false; HSU.demolishArm = false; HSU.giveArm = null; renderPanel(true); }
   if (typeof PANEL !== 'undefined' && PANEL === 'hstore') { HSU.storeErr = String(reason || ''); renderPanel(true); } }   // MP-08h-04
 
 /* ---- the carved-wood bar under the ghost ---- */

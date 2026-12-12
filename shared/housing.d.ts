@@ -41,6 +41,13 @@ export declare function packMask(m: Uint8Array): string;
 export declare function unpackMask(s: string, n: number): Uint8Array;
 export declare function canPlace(world: PlaceWorld, planId: string, x: number, y: number, side: string): PlaceResult;
 export declare function placeRefusal(o: { dead?: boolean; housesOfAccount?: number; criminal?: boolean; murderer?: boolean; warAgo?: number | null; dist?: number; greenhand?: boolean } | null): string | null;
+/* MP-08h-06: demolish, transfer, buy-back */
+export declare const DEMOLISH_PEACE_S: number, BUYBACK_RATE: number;
+export declare const TRANSFER: { REACH: number; OFFER_S: number };
+export declare function buyBack(planId: string): number | null;
+export interface HandsState { pending?: boolean; busy?: boolean; unpaid?: number; debt?: number; vendors?: number }
+export declare function demolishRefusal(o: HandsState & { role: Role; dead?: boolean; inside?: boolean; combatAgo?: number; stored?: number }): string | null;
+export declare function transferRefusal(o: HandsState & { role: Role; dead?: boolean; target?: boolean; self?: boolean; targetDead?: boolean; dist?: number; targetHouses?: number; targetKnown?: boolean }): string | null;
 export declare function roleOf(house: HouseLists | null, who: Who | null): Role;
 export declare function may(role: Role, act: string): boolean;
 export declare function secureOpen(role: Role, access: string): boolean;

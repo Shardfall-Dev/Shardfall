@@ -60,6 +60,11 @@ export interface House {
      carries it (nobody else may touch that item meanwhile) and the contents revision it was made at (irev). A sid in unsaved with no
      thing left is a row to delete. */
   store: Map<string, HouseThing>; unsaved: Map<string, { by: string; rev: number; box?: string }>; irev: number;
+  /* MP-08h-06: a realm write of this house is on its way (houseRealmSnap .. houseRealmWritten): it may not change hands meanwhile */
+  realmBusy?: boolean;
+  /* MP-08h-06: a transfer not yet in the database: the new owner's write carries it; if the database refuses it (their account owns a
+     house elsewhere) everything goes back to prev and their new keys and the journal row go with it */
+  xfer?: { by: string; at: number; tx: string | null; keys: string[]; prev: { owner: string; account: string; ownerName: string; lists: House['lists']; flags: House['flags']; rev: number } } | null;
 }
 /* MP-08h-04: an item in a house. st: 'down' a lock down; 'secure' a secure container (acc: who may open it); 'in' inside the secure
    container box. x, y: where it stands on the floor (an item in a container has its container's). */
@@ -157,6 +162,9 @@ export interface HouseStore {
   realmTx(fence: Fence, journal: Entry[], fn: (c: Tx) => Promise<void>): Promise<void>;
   /* MP-08h-05: inside such a transaction: a fallen house's row goes, and with it (on delete cascade) every item it held */
   fallIn(c: Tx, houseId: string, realmId: string): Promise<void>;
+  /* MP-08h-06: inside the owner's item transaction: a demolished house's row goes (it held nothing: demolish needs it empty), with the
+     deed and the purse's gold arriving in the same write. A retry after a lost COMMIT finds no row: harmless. */
+  demolishIn(c: Tx, houseId: string, realmId: string, ownerId: string): Promise<void>;
   /* MP-08h-05: the gold in these characters' banks as the database holds it (owners who are not in the world: their bank cannot
      change until they come back) */
   bankGold(characterIds: string[]): Promise<Map<string, number>>;
@@ -227,14 +235,22 @@ export class PgHouseStore implements HouseStore {
     }
   }
   async updateIn(c: Tx, h: House) {
-    await c.query(`update game.houses set name = $3, lists = $4::jsonb, flags = $5::jsonb, upkeep = $7::jsonb, rev = $6, updated_at = now() where id = $1 and realm_id = $2 and rev < $6`,
-      [h.id, h.realmId, h.name, listsRow(h), flagsRow(h), h.rev, upkeepRow(h)]);   // MP-08h-05: the upkeep with the rest
+    try {
+      await c.query(`update game.houses set name = $3, lists = $4::jsonb, flags = $5::jsonb, upkeep = $7::jsonb, rev = $6, owner_id = $8, account_id = $9, updated_at = now() where id = $1 and realm_id = $2 and rev < $6`,
+        [h.id, h.realmId, h.name, listsRow(h), flagsRow(h), h.rev, upkeepRow(h), h.owner, h.account]);   // MP-08h-05: the upkeep with the rest; MP-08h-06: the owner (a transfer)
+    } catch (e) {   // MP-08h-06: a transfer to an account that owns a house elsewhere (houses_one_per_account): refused like a second placing
+      if ((e as any)?.code === '23505' && String((e as any)?.constraint || '').includes('one_per_account')) throw new HouseTaken(h.id, h.owner);
+      throw e;
+    }
   }
   async realmTx(fence: Fence, journal: Entry[], fn: (c: Tx) => Promise<void>) {
     await writeTx(this.db, async c => { await assertOwner(c, fence); await fn(c); await insertEntries(c, journal); });
   }
   async fallIn(c: Tx, houseId: string, realmId: string) {
     await c.query('delete from game.houses where id = $1 and realm_id = $2', [houseId, realmId]);   // game.house_items: on delete cascade
+  }
+  async demolishIn(c: Tx, houseId: string, realmId: string, ownerId: string) {
+    await c.query('delete from game.houses where id = $1 and realm_id = $2 and owner_id = $3', [houseId, realmId, ownerId]);
   }
   async bankGold(characterIds: string[]) {
     const out = new Map<string, number>(); if (!characterIds.length) return out;
@@ -257,7 +273,8 @@ export class MemoryHouseStore implements HouseStore {
   async updateIn(_c: Tx, h: House) {
     if (this.fail) throw new Error('the database is not reachable');
     const r = this.rows.find(x => x.id === h.id && x.realm_id === h.realmId); if (!r || r.rev >= h.rev) return;
-    Object.assign(r, { name: h.name, lists: JSON.parse(listsRow(h)), flags: JSON.parse(flagsRow(h)), upkeep: JSON.parse(upkeepRow(h)), rev: h.rev });
+    if (r.account_id !== h.account && this.rows.some(x => x !== r && x.account_id === h.account)) throw new HouseTaken(h.id, h.owner);   // MP-08h-06: the unique index
+    Object.assign(r, { owner_id: h.owner, account_id: h.account, owner_name: h.ownerName, name: h.name, lists: JSON.parse(listsRow(h)), flags: JSON.parse(flagsRow(h)), upkeep: JSON.parse(upkeepRow(h)), rev: h.rev });
   }
   journal: Entry[] = []; banks = new Map<string, number>(); fellIds: string[] = [];   // MP-08h-05
   async realmTx(_fence: Fence, journal: Entry[], fn: (c: Tx) => Promise<void>) {
@@ -269,6 +286,10 @@ export class MemoryHouseStore implements HouseStore {
   async fallIn(_c: Tx, houseId: string, realmId: string) {
     const n = this.rows.length; this.rows = this.rows.filter(r => !(r.id === houseId && r.realm_id === realmId));
     if (this.rows.length !== n) { this.items = this.items.filter(r => r.house_id !== houseId); this.fellIds.push(houseId); }
+  }
+  async demolishIn(_c: Tx, houseId: string, realmId: string, ownerId: string) {
+    if (this.fail) throw new Error('the database is not reachable');
+    this.rows = this.rows.filter(r => !(r.id === houseId && r.realm_id === realmId && r.owner_id === ownerId)); this.items = this.items.filter(r => this.rows.some(x => x.id === r.house_id));
   }
   async bankGold(characterIds: string[]) { const out = new Map<string, number>(); for (const id of characterIds) out.set(id, this.banks.get(id) ?? 0); return out; }
   async elsewhere(accountId: string, realmId: string) { return this.rows.filter(r => r.account_id === accountId && r.realm_id !== realmId).length; }

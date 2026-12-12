@@ -224,8 +224,13 @@ about four weeks if the bank runs dry, or three months if not.
 - **Sale through trade** (UOR-3g): a **title deed** (a temporary item naming the house) put in the secure trade window
   ([TRADE.md](../server/TRADE.md)); on the trade's commit ownership moves in the same transaction. Refused at the offer if the
   buyer's account already has a house.
-- **The architect buys deeds back** at 70 % of the price (a deed, not a placed house), paid from the D-03 purse rules
-  ([SHOP_PURSES.md](../server/SHOP_PURSES.md)): the other 30 % stays a sink.
+- **The architect buys deeds back** at 70 % of the price (a deed, not a placed house). Built (MP-08h-06): paid outside the D-03
+  purse, as deeds are sold outside it (a 1,000-gold purse could never buy back a 30,000-gold deed); the other 30 % stays a sink.
+
+Built in MP-08h-06 (online): demolish, transfer and the buy-back, with two choices made while building: demolish also needs no hired
+vendors and nothing owed, and gives the upkeep purse's gold back to the owner; a transfer offer waits 30 s for the other's Accept. The
+title deed in the trade window is not built yet (it waits on the trade changes in line); until then a house is sold by demolishing it
+and trading or selling the deed. [docs/server/HOUSING.md](../server/HOUSING.md) "Demolish, transfer, buy-back".
 
 ## 9. How it fits the rest
 
