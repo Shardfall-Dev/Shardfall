@@ -56,6 +56,11 @@ function panelDefault(kind, w, h) {
     return { x: right - w - 8, y: tr ? tr.bottom + 10 : 110 };
   }
   let x = (VW - w) / 2; const y = Math.max(SAFE.t + 6, (VH - h) / 2);
+  if (phone && !eq) {   // QA-434 W3: no window sits over the action buttons (Sprint, Peace, hotbar, Attack) or the minimap: slide it left of them when there is room
+    let lim = tr ? tr.left - 6 : right; const act = $('#act');
+    if (act) for (const bt of act.querySelectorAll('button')) { const r = bt.getBoundingClientRect(); if (r.width && r.height && r.bottom > y && r.top < y + h && r.left < lim) lim = r.left - 6; }
+    if (x + w > lim) x = Math.max(SAFE.l + 4, lim - w);
+  }
   if (eq && rectsMeet(eq, { left: x, right: x + w, top: y, bottom: y + h }) && eq.right + 10 + w <= right) x = Math.max(eq.right + 10, Math.min(x, right - w));
   return { x, y };
 }
@@ -71,6 +76,11 @@ function placePanel(fresh) {
     if (obr.top < VH / 2) top = Math.max(top, obr.bottom + 2); else bot = Math.max(bot, VH - obr.top + 2);
     el.style.maxHeight = Math.max(180, Math.min(PANEL_MAXH[kind] || 1e4, (VH - top - bot - 12) / k)) + 'px'; w = el.offsetWidth * k; h = el.offsetHeight * k;
   }
+  /* QA-434 W4: on a landscape phone a window never covers the player frame (HP, stamina, mana): it starts right of it and narrows to stay left of the action buttons */
+  const me = VH < 520 && kind !== 'bag' && $('#me') && $('#me').getBoundingClientRect();
+  if (me && me.width && p.x < me.right + 6 && top + 4 < me.bottom) { let lim = VW - SAFE.r - 4; const act = $('#act');
+    if (act) for (const bt of act.querySelectorAll('button')) { const r = bt.getBoundingClientRect(); if (r.width && r.height && r.bottom > top && r.left > me.right && r.left - 6 < lim) lim = r.left - 6; }
+    p.x = me.right + 6; el.style.maxWidth = Math.max(220, (lim - p.x) / k) + 'px'; w = el.offsetWidth * k; h = el.offsetHeight * k; }
   const x0 = SAFE.l + 4, y0 = top + 4, x1 = VW - SAFE.r - w - 4, y1 = VH - bot - h - 4;
   el.style.left = Math.round(cl(p.x, x0, Math.max(x0, x1))) + 'px'; el.style.top = Math.round(cl(p.y, y0, Math.max(y0, y1))) + 'px';
   if (fresh) winRaise('panel');

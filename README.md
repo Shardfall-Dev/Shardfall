@@ -199,10 +199,28 @@ Progress saves to the browser's local storage. If a save cannot be read, the sta
 - `tests/gm-smoke/clips.py` — gear graphics beyond idle (Stage 6b) in Chrome: every weapon, armour set, clip, direction and body through the real renderer; art gaps graded against `tests/gm-smoke/clips_baseline.json`: `python3 tests/gm-smoke/clips.py Shardfall_v0.131.html [chrome] [--shots DIR] [--update-baseline]`
 - `tests/los-smoke/run.py` — line of sight in Chrome through real mouse, touch and key events at desktop and phone sizes: a held spell (at a creature and at the ground), a bow shot, the Attack button's aim assist and the Q target cycle are refused behind a wall and work in the open, with the wall both placed by the test and a real building wall found in the world: `python3 tests/los-smoke/run.py Shardfall_v0.120.html`
 
-## vNEXT — QA #434: notice boards load with unique notice ids (QA-005)
+## v0.278 — QA #434: notice boards load with unique notice ids (QA-005)
 
 - A saved board whose notices repeat an id (a malformed or migrated row) loads with a new id for each repeat, in pinning order, so the same repair happens on every load, nothing is lost, and every author can take their own notice down (before, the second author was told "That is not your notice to take down"). Past the realm's bound the newest notices are kept, not the first in the row. `src/boards.js` `SF.BOARD.load`, game and server. Test: `tests/server/unit/boards-qa434.test.ts`.
 
+## v0.277 — Painted icons for the last 49 items, jewellery included
+
+Every backpack item now has a painted tile. QA #434 found 49 items still drawing a plain category symbol; they are painted now, in the same dark painterly style as the rest of the pack.
+
+- **v1.0.7 icon pack** (`assets/backpack-icons/v1.0.7/`): mithril ore and ingot, bank note, three poisons and the greater draught, fish stew, meat pie, feast, lockbox, trapbox, key, sextant, spyglass, clockwork, map pen, scribe pen, blank map and scroll, local, city, sea and world maps, treasure map, message in a bottle, kindling, bedroll, seven hides, bone, dragon scale, ring, bracelet, necklace (jewellery has a painted tile at last), the six house deeds, vendor contract and both ship deeds. 64 px tiles in `icons_64/`, the Ludo originals in `ludo_src/` (they are downloaded here because Ludo links expire after 7 days). Painted with Ludo `createImage` (item icon, digital painting), 25 credits for 50 images (49 icons and one redo of the bracelet). No Blender.
+- The atlas grows to 1024 x 1216 (296 icons); `tools/embed_backpack_icons.py` includes v1.0.7. Jewellery takes the metal's tint through the existing material tinting.
+- `docs/art/GEAR_ASSET_EXCEPTIONS.json`: the ring, bracelet and necklace bag exceptions are gone; `docs/art/GEAR_ASSET_TABLE.tsv` regenerated. `tests/backpack-smoke/icons.py` now expects v1.0.7 and 296 icons.
+- Still for the owner's PC: jewellery paper doll and world models (Blender renders go to the PC, nothing was rendered in the cloud).
+
+## v0.276 — Online windows keep off the helm bar and the player frame (QA-434 W4)
+
+- The "House sign" button also hides while any window is open (it lay over the vendor's Collect button); on a landscape phone the helm bar hides while a window such as the hold is open.
+- On a landscape phone a window starts right of the player frame (HP, stamina, mana) and narrows to stay left of the action buttons.
+- On a tablet held upright the online bar sits under the player frame instead of over it.
+- QA-434 W4 checked the online vendor windows and the helm bar end to end against the local stack; the rest worked. Findings are on issue #434.
+## v0.275 — Phone UI: windows clear of the action buttons, 40 px targets, compact Backpack chips Online (stacked on this): the online bar's buttons are 40 px on touch screens; the Character window keeps its title clear of the bar; the hotbar, bar page, Interact and Cancel buttons are back online once the server holds items; the house placement bar sits low on a landscape phone instead of over the online bar; tablet buttons are 40 px; the turn-sideways gate is for phones only and stays away once dismissed.
+
+QA-434 W3. On a phone, windows open to the left of the action buttons and minimap (Spellbook, Skills, Journal, Options), every button is at least 40 px (helm bar included), the Backpack's two chip rows become one row that scrolls sideways, and the Say bar stops short of Sprint and Peace. Findings: issue #434.
 ## v0.274 — QA #434: ships carry everyone exactly, and nobody is left in the open sea
 
 - QA-001 / QA-006: a ship's step reports where she ended minus where she began, the snap to a tile middle after a "one" order included, so characters, pets, bodies and piles keep the same spot of her deck (they drifted by up to half a tile, and a pet or a pile could end over the water). `shared/ships.js` `S.step`, used by the game and the server.

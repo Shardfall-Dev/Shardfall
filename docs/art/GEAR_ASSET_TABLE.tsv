@@ -12,7 +12,7 @@ bone_helm	head	own	painted tile	own	own	helm_bone_helm
 bone_legs	legs	own	painted tile	own	own	piece_bone_legs
 boneharvester	weapon	own	painted tile	own	own	weapon_bone_harvester
 boots	feet	own	painted tile	base	base	piece_common_feet
-bracelet	bracelet	missing		none	none	jewellery is not drawn
+bracelet	bracelet	own	painted tile	none	none	jewellery is not drawn
 broadsword	weapon	own	painted tile	own	own	weapon_broadsword
 buckler	shield	own	painted tile	own	own	shield_wooden_shield
 butcherknife	weapon	own	painted tile	own	own	weapon_butcher_knife
@@ -62,7 +62,7 @@ leather_tunic	chest	own	painted tile	own	own	piece_leather_chest
 mace	weapon	own	painted tile	own	own	weapon_mace
 maul	weapon	own	painted tile	own	own	weapon_maul
 metal_shield	shield	own	painted tile	own	own	shield_metal_shield
-necklace	necklace	missing		none	none	jewellery is not drawn
+necklace	necklace	own	painted tile	none	none	jewellery is not drawn
 norse_helm	head	own	painted tile	own	own	helm_norse_helm
 open_helm	head	own	painted tile	own	own	helm_open_helm
 pickaxe	weapon	own	painted tile	own	own	weapon_pickaxe
@@ -75,7 +75,7 @@ plate_helm	head	own	painted tile	own	own	helm_plate_helm
 plate_leggings	legs	own	painted tile	own	own	piece_plate_legs
 quarterstaff	weapon	own	painted tile	own	own	weapon_quarterstaff
 repeatingcrossbow	weapon	own	painted tile	own	own	weapon_repeating_crossbow
-ring	ring	missing		none	none	jewellery is not drawn
+ring	ring	own	painted tile	none	none	jewellery is not drawn
 ringmail_gloves	hands	own	painted tile	own	own	piece_chain_hands
 ringmail_leggings	legs	own	painted tile	own	own	piece_chain_legs
 ringmail_sleeves	arms	own	painted tile	own	own	piece_chain_arms
