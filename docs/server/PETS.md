@@ -31,6 +31,7 @@ Online, Animal Taming and pets are the server's. The rules are the offline game'
 - A pet fights with its species' own numbers (attack against defence, damage through the other's natural armour; no parry,
   proc, gain or wear). A creature it strikes turns on it. A kill leaves remains as any kill does, credited to the owner.
 - A pet that dies is gone (no remains), as offline. `pet { op: 'release', nid }` lets one go for good.
+- A pet can be sold or given to another player through the trade window (UOR-3g): `docs/server/TRADE.md` "Pets".
 - A pet heals half a point a second once it has not been hurt for 6 s.
 - Someone else's pet may be struck, shot and cursed, and a pet may be set on another character or another's pet: the PvP law,
   part 3c (`docs/design/PVP_LAW.md`). Harm to a pet is an attack on its owner; a pet's harm is its owner's attack. Never your own.

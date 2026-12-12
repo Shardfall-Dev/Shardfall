@@ -199,6 +199,16 @@ Progress saves to the browser's local storage. If a save cannot be read, the sta
 - `tests/gm-smoke/clips.py` — gear graphics beyond idle (Stage 6b) in Chrome: every weapon, armour set, clip, direction and body through the real renderer; art gaps graded against `tests/gm-smoke/clips_baseline.json`: `python3 tests/gm-smoke/clips.py Shardfall_v0.131.html [chrome] [--shots DIR] [--update-baseline]`
 - `tests/los-smoke/run.py` — line of sight in Chrome through real mouse, touch and key events at desktop and phone sizes: a held spell (at a creature and at the ground), a bow shot, the Attack button's aim assist and the Q target cycle are refused behind a wall and work in the open, with the wall both placed by the test and a real building wall found in the world: `python3 tests/los-smoke/run.py Shardfall_v0.120.html`
 
+## vNEXT — Sell or give a pet through the trade window (UOR-3g, pets)
+
+The Renaissance era's secure pet trading, online. Open a trade with another player and press **Offer** beside one of your pets under **Your pets**: it shows on your side as a pet deed (its kind and how content it is), and the other player puts gold or items on theirs. When both accept the same offer, the pet follows its new master, its loyalty and hunger kept, with the items and gold in the same one database write (the pet rows were already part of the trade's pair write), so a pet can never end up with both players or with neither.
+
+- Which pets: your own, alive, within 8 m of you, at least "somewhat content" (the era's loyalty check: feed a hungry pet first); never a summon or a loaded pack animal; up to 5 on one side. A pet that dies, runs wild, goes hungry, is stabled or wanders off while the window is open leaves the offer as a new revision, so both must accept again.
+- The new master needs a free follower place: nobody ends a trade with more than 5 pets (a one-for-one swap at 5 is fine). No taming check on the buyer, as in the era; a hard pet obeys by the usual control chance.
+- The journal's `trade` row lists the pets that changed hands; the pet is redrawn for everyone as its new master's.
+- Online only (offline has nobody to trade with). Selling a house the same way waits on housing step 6 (MP-08h-06).
+- Protocol: `trade { op: 'pet' | 'unpet', id, pet }`, no version change. Docs: `docs/server/TRADE.md` "Pets"; wiki Taming page "Selling and giving pets". Tests: `tests/server/unit/pet-trade.test.ts`.
+
 ## vNEXT — Server taming data: every offline-tameable creature is tameable online
 
 The server never loads `src/bestiary2.js`, so the Bestiary 2.0 kinds had no taming minimum online (horses, bears, wolves, cows and the rest could not be tamed there). `SK.B2_TAME` in `src/skills.js` now carries each kind's base kind and official minimum for both sides; diets follow the base kind. Newly tameable online: great hart 59.1, black bear 35.1, grizzly bear 59.1, timber wolf 23.1, grey wolf 53.1, dread spider 95.1, cougar 41.1, horse 29.1, cow 11.1, sheep 11.1, alligator 47.1. `tests/bestiary2.test.js` fails if the table drifts from the offline derivation or a kind is missing from the server species; `tests/server/unit/pets.test.ts` checks each kind is tameable by the server rules. Control slots and pet rows already work from species data, so nothing else was needed.
