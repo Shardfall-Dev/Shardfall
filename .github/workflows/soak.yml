@@ -4,6 +4,8 @@
 name: Soak (manual)
 
 on:
+  push:
+    branches: [claude/project-thread-bsbe0m]
   workflow_dispatch:
     inputs:
       mode:
@@ -44,18 +46,18 @@ jobs:
         run: docker compose -f server/dev/docker-compose.yml up -d --wait
       - name: Run
         env:
-          SOAK_MODE: ${{ inputs.mode }}
-          STAGES: ${{ inputs.stages }}
-          STAGE_SECONDS: ${{ inputs.stage_seconds }}
-          BOTS: ${{ inputs.bots }}
-          HOURS: ${{ inputs.hours }}
-          SEED: ${{ inputs.seed }}
+          SOAK_MODE: ${{ inputs.mode || 'soak' }}
+          STAGES: ${{ inputs.stages || '25,100,250' }}
+          STAGE_SECONDS: ${{ inputs.stage_seconds || '120' }}
+          BOTS: ${{ inputs.bots || '200' }}
+          HOURS: ${{ inputs.hours || '2' }}
+          SEED: ${{ inputs.seed || '1' }}
           SAMPLE_SECONDS: '60'
-        run: npm run test:soak -- --report reports/soak-${{ inputs.mode }}.json
+        run: npm run test:soak -- --report reports/soak-${{ inputs.mode || 'soak' }}.json
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: soak-${{ inputs.mode }}-${{ github.run_id }}
+          name: soak-${{ inputs.mode || 'soak' }}-${{ github.run_id }}
           path: reports/
           if-no-files-found: warn
       - name: Service logs on failure
