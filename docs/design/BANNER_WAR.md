@@ -301,10 +301,12 @@ this contract was loose or a review asked (each one constant in `SF_BANNER.CFG`)
   week from one result to the next; the commander stays until a successor wins, and leaves the office on resigning.
 - **Where.** The side's business (election, tithe, proclamation) at its banner stone; a held town's own offices at its stone or at
   that town's standard; the quartermaster at either.
-- **Hired guards** (sheriff or commander): at most **4** per town (the classic table allowed more, but online guards cannot be harmed,
-  §8 left the number open), 1,000 marks each from the treasury and 250 a day upkeep (unpaid ones go home), one change an hour. They
-  stand round the standard and fight only enemies of the side within 12 m of it (let go about 24 m out), not one fresh into the
-  world, and nothing else; the town watch is unchanged. A capture sends the old holder's guards home and clears the town's offices.
+- **Hired guards** (sheriff or commander): at most **4** per town (§8 left the number open), 1,000 marks each from the treasury and
+  250 a day upkeep (unpaid ones go home), one change an hour. They stand round the standard and fight only enemies of the side within
+  12 m of it (let go about 24 m out), not one fresh into the world, and nothing else; the town watch is unchanged. A capture sends the
+  old holder's guards home and clears the town's offices. As the classic sides' guards, they can be slain, but only by the side's
+  sworn enemies (250 hit points, healing 1 a second when not fighting): a slain guard leaves no body and gives no kill points and no
+  marks; the town has one fewer, and the next is a new hire from the treasury (journal `banner.guardSlain`; the side is told).
 - **Tax** (steward or commander, every 12 h): the buyer pays the shop's price plus the tax, rounded down; a positive tax goes into the
   side's treasury as marks (the gold leaves the economy), a discount comes out of the treasury and is not given when it cannot pay. The
   shop's purse takes only what the buyer paid of the shop's own price. Journal `banner.tax`.
@@ -319,8 +321,11 @@ this contract was loose or a review asked (each one constant in `SF_BANNER.CFG`)
 - **Healer**: the side's healer stands at its banner stone and restores the side's ghosts there (reach 3); the Oath's refuses a
   murderer, the Pact's restores one (the murderer's restoration penalty still applies). No new NPC art: the stone is the healer's place.
 - **Not yet**: traps (BW-08b), war horses (BW-09, waits for riding), quartermaster and healer as standing figures (art), and a live
-  network bot soak (waits for the bot population, PR #372). Known limit: the sworn piece and the marks are written by two saves, so a
-  crash between them can lose one side of a swearing (never both); an exception rolls it back.
+  network bot soak (waits for the bot population, PR #372).
+- **Swearing is atomic**: the marks it costs are held (`Banner.hold`) until the character's own item write, which carries the banner
+  row with the sworn piece in one transaction (as a guild's founding gold and row); every other save writes the marks as they were.
+  A crash before that commit keeps neither, after it both. A trade waits while marks are held. Conservation case in
+  `tests/server/conservation.test.ts`.
 
 Step 1 notes:  Two deviations, both one rule: a resign window that
 runs out while the character is in the world ends then (the law still treats it as sworn for 2 minutes), not at its next entry; and the

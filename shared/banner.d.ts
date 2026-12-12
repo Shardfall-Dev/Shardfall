@@ -12,7 +12,7 @@ export declare const CFG: {
   carryMs: number; turnMs: number; graceMs: number; heldMs: number; stealSkill: number; captureMarks: number;
   termMs: number; standMs: number; voteMs: number; retryMs: number; maxCands: number; voteRank: number; openVoteBelow: number; voteAgeMs: number; hireEveryMs: number;
   titheStep: number; titheEveryMs: number; proclaimEveryMs: number; proclaimMax: number;
-  guardHire: number; guardUpkeep: number; guardMax: number; guardRange: number; taxSteps: number[]; taxEveryMs: number;
+  guardHire: number; guardUpkeep: number; guardMax: number; guardRange: number; guardHp: number; guardRegen: number; taxSteps: number[]; taxEveryMs: number;
   swornMs: number; gearCost: { metal: number; leather: number; cloth: number }; healerReach: number;
 };
 export interface SwornMark { side: Side; by: string; until: number }
@@ -79,6 +79,6 @@ export declare const LINES: {
   stolen(t: string, n: string, s: Side): string; toward(t: string, s: Side): string; picked(t: string, n: string): string; plinth(t: string, s: Side): string;
   turned(t: string, s: Side): string; rescued(t: string): string; returned(t: string): string; captured(t: string, s: Side): string; carryOnly: string;
   stood(s: Side): string; voted(n: string): string; electOpen(s: Side): string; voteOpen(s: Side): string; elected(s: Side, n: string): string; noCands(s: Side): string;
-  appointed(o: string, t: string): string; tithe(p: number): string; tax(t: string, p: number): string; hired(t: string, n: number): string; unpaid(t: string, n: number): string;
+  appointed(o: string, t: string): string; tithe(p: number): string; tax(t: string, p: number): string; hired(t: string, n: number): string; unpaid(t: string, n: number): string; guardSlain(t: string, n: number): string;
   swornGear(n: string, s: Side, c: number): string; restored(s: Side): string;
 };

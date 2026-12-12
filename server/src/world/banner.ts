@@ -297,6 +297,23 @@ export class Banner {
     if (this.treasury[side] < -gold) return false; this.treasury[side] += gold; return true;
   }
   /* the held towns' guards: { town, side, n } (the world keeps its guards in step with this) */
+  /* review (atomic swearing): a hired guard was slain. The town has one fewer: the next one is a new hire from the treasury (hire);
+     nothing is given for it (no kill points, no marks, no remains). Returns the guards left, or null when that town has none. */
+  guardSlain(town: string): number | null {
+    const t = this.towns.get(town); if (!t || t.guards <= 0) return null;
+    t.guards--; return t.guards;
+  }
+  /* review (atomic swearing): war marks spent at the quartermaster that the database does not hold yet. The swearing is written by
+     the character's own item write (the gateway carries this row with the items while heldFor); every other save of the row writes
+     the marks as they were before (pack), so a crash keeps neither the sworn piece nor the debit, never one without the other. */
+  private held = new Map<string, number>();
+  private heldSnap = new Map<string, number>();
+  hold(id: string, marks: number) { this.held.set(id, (this.held.get(id) || 0) + marks); }
+  unhold(id: string, marks: number) { const n = (this.held.get(id) || 0) - marks; if (n > 0) this.held.set(id, n); else this.held.delete(id); }
+  heldFor(id: string): boolean { return (this.held.get(id) || 0) > 0; }
+  /* the character's write committed: what its snapshot held is in the database */
+  heldWritten(id: string) { const n = this.heldSnap.get(id); this.heldSnap.delete(id); if (n) this.unhold(id, n); }
+  heldFailed(id: string) { this.heldSnap.delete(id); }
   guardsWanted(): { town: string; side: Side; n: number }[] {
     const out: { town: string; side: Side; n: number }[] = [];
     for (const [town, t] of this.towns) { const s = this.standards.get(town); if (s && s.holder && t.guards > 0) out.push({ town, side: s.holder, n: t.guards }); }
@@ -422,9 +439,11 @@ export class Banner {
   }
 
   /* ---- the saved row ---- */
-  pack() {
+  pack(writer?: string) {
     const now = this.clock();
-    return { members: [...this.members.values()].map(m => ({ ...m, rec: m.rec.filter(r => now - r.at < BN.CFG.repeatMs).map(r => ({ ...r })), ad: m.ad.filter(a => now - a[1] < BN.CFG.addressMs).map(a => [a[0], a[1]]) })), guilds: [...this.guilds].map(([g, s]) => [g, s]), left: [...this.left].map(([id, l]) => ({ id, acc: l.acc, at: l.at })),
+    if (writer) { const n = this.held.get(writer) || 0; if (n) this.heldSnap.set(writer, n); else this.heldSnap.delete(writer); }
+    const marks = (m: { id: string; marks: number }) => m.id === writer ? m.marks : Math.min(BANNER.maxMarks, m.marks + (this.held.get(m.id) || 0));   // held marks: not spent yet, as far as any other write knows
+    return { members: [...this.members.values()].map(m => ({ ...m, marks: marks(m), rec: m.rec.filter(r => now - r.at < BN.CFG.repeatMs).map(r => ({ ...r })), ad: m.ad.filter(a => now - a[1] < BN.CFG.addressMs).map(a => [a[0], a[1]]) })), guilds: [...this.guilds].map(([g, s]) => [g, s]), left: [...this.left].map(([id, l]) => ({ id, acc: l.acc, at: l.at })),
       standards: [...this.standards.values()].map(s => ({ ...s })), treasury: { ...this.treasury },
       offices: { oath: JSON.parse(JSON.stringify(this.offices.oath)), pact: JSON.parse(JSON.stringify(this.offices.pact)) }, towns: [...this.towns].map(([town, t]) => ({ town, ...t })) };
   }
@@ -457,7 +476,7 @@ export class Banner {
     }
   }
   unpack(data: any): { members: number; guilds: number; dropped: number; returned: number } {
-    this.members.clear(); this.byAcc.clear(); this.guilds.clear(); this.left.clear(); this.rankCache = {};
+    this.members.clear(); this.byAcc.clear(); this.guilds.clear(); this.left.clear(); this.rankCache = {}; this.held.clear(); this.heldSnap.clear();
     if (!data || typeof data !== 'object' || !Array.isArray(data.members)) throw new Error('banner row: no members');
     let dropped = 0, returned = 0; const now = this.clock();
     const int = (v: unknown, max: number) => Number.isSafeInteger(v) && (v as number) >= 0 ? Math.min(max, v as number) : 0;
@@ -503,7 +522,7 @@ export function bannerSystem(banner: () => Banner | null, note: (what: string, e
       const r = b.unpack(saved.data), pruned = guildExists ? b.prune(guildExists) : 0;   // restored after the guilds: a guild id never outlives its guild
       note('banner restored', Object.assign(r, { pruned }));
     },
-    snapshot: () => { const b = banner(); return b ? b.pack() : { members: [], guilds: [], left: [], standards: [], treasury: { oath: 0, pact: 0 } }; } };
+    snapshot: (ctx?: { writer?: string }) => { const b = banner(); return b ? b.pack(ctx && ctx.writer) : { members: [], guilds: [], left: [], standards: [], treasury: { oath: 0, pact: 0 } }; } };
 }
 
 export type BannerCmd = { op: string; side?: Side; confirm?: boolean; to?: number; town?: string; id?: string; office?: 'sheriff' | 'steward'; pct?: number; text?: string; item?: string };

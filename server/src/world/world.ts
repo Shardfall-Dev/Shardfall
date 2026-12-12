@@ -683,7 +683,7 @@ export class World {
       if (this.raids.size) for (const R of this.raids.values()) this.guard('raids', () => R.tick());
       // 1b''. the town watch goes for greys and reds in its towns (MP-04-03)
       if (this.watches.size && this.SF) for (const w of this.watches.values()) this.guard('watch', () => w.step(MV.STEP));
-      if (this.bannerGuards.size && this.SF) for (const g of this.bannerGuards.values()) this.guard('banner', () => g.w.step(MV.STEP));   // BW-07: the sides' hired guards
+      if (this.bannerGuards.size && this.SF) for (const g of this.bannerGuards.values()) this.guard('banner', () => { g.w.step(MV.STEP); for (const gd of g.w.list) if (!gd.foe && gd.hp! < gd.max!) gd.hp = Math.min(gd.max!, gd.hp! + BN.CFG.guardRegen * MV.STEP); });   // BW-07: the sides' hired guards (healing when not fighting)
       // 1c. the world pulse: the abstract life of everything nobody is near (each system guarded by Living)
       if (this.tick % GH_TICKS === 0) for (const a of this.actors.values()) if (a.viewing && GH.active(a.gh)) this.guard('greenhand', () => this.greenhandTick(a));   // a second of play for each Greenhand in the world
       if (this.SF && this.tick % 10 === 7) this.guard('law', () => this.lawStep());
@@ -787,7 +787,9 @@ export class World {
     if (a.ghost) return 'You cannot fight now.';
     const pv = this.creatureOf(a, nid) ? null : this.characterOf(a, nid);   // PvP: another character (docs/design/PVP_LAW.md)
     const pp = pv || this.creatureOf(a, nid) ? null : this.foreignPet(a, nid);   // the PvP law, part 3c: someone else's pet
-    if (!pv && !pp && !this.creatureOf(a, nid)) { if (this.SF && this.folkFighter(a.realmId, nid)) { const w0 = weaponOf(this.SF, a.ch).w; if (w0.ammo && !this.SF.count(a.ch.pack, w0.ammo)) return 'You have no ' + w0.ammo + 's.'; a.armed = nid; this.warOn(a); return null; }   // MP-04-01c: Tobin or Hale (a crime: they are innocent)
+    if (!pv && !pp && !this.creatureOf(a, nid)) {
+      { const hg = this.bannerGuardOf(a.realmId, nid); if (hg) { const no = this.sideGuardRefusal(a, hg.side); if (no) return no; const w0 = weaponOf(this.SF, a.ch).w; if (w0.ammo && !this.SF.count(a.ch.pack, w0.ammo)) return 'You have no ' + w0.ammo + 's.'; a.armed = nid; this.warOn(a); return null; } }   // BW-07: a hired guard of the enemy side
+      if (this.SF && this.folkFighter(a.realmId, nid)) { const w0 = weaponOf(this.SF, a.ch).w; if (w0.ammo && !this.SF.count(a.ch.pack, w0.ammo)) return 'You have no ' + w0.ammo + 's.'; a.armed = nid; this.warOn(a); return null; }   // MP-04-01c: Tobin or Hale (a crime: they are innocent)
       return this.petOf(a, nid) ? 'You would not attack your own pet.' : 'No valid target.'; }
     if (pv) { const no = GH.harmRefusal(GH.active(a.gh), GH.active(pv.gh)); if (no) return no; }   // the Greenhand standing (shared/greenhand.js)
     if (pp) { const no = this.petShield(a, pp.c); if (no) return no; }
@@ -816,6 +818,7 @@ export class World {
     if (!a.armed) return;
     if (!a.war) { a.armed = 0; return; }   // no swing from peace (CLAUDE.md, war mode)
     { const v = this.characterOf(a, a.armed); if (v) return this.pvpSwing(a, v, w); }   // PvP: a character's swing at another (docs/design/PVP_LAW.md)
+    { const hg = this.bannerGuardOf(a.realmId, a.armed); if (hg) return this.sideGuardSwing(a, hg, w); }   // BW-07: at a hired guard of the enemy side
     { const ff = this.folkFighter(a.realmId, a.armed); if (ff) return this.folkSwing(a, ff.m, ff.fr, w); }   // MP-04-01c: at Tobin or Hale
     const t = this.foeOf(a, a.armed);
     if (!t) { a.armed = 0; return; }
@@ -6001,6 +6004,10 @@ export class World {
   }
   /* the gateway: does this character's next write carry its realm's guild row (a founding not yet in the database)? */
   guildDue(characterId: string): boolean { for (const G of this.guildBooks.values()) if (G.pendingFor(characterId)) return true; return false; }
+  /* review (atomic swearing): does this character's next write carry its realm's banner row (war marks spent on a sworn piece that
+     the database does not hold yet)? Then the row and the piece go in one transaction, as a founding's gold and guild row do. */
+  bannerDue(characterId: string): boolean { for (const BB of this.bannerBooks.values()) if (BB.heldFor(characterId)) return true; return false; }
+  bannerWritten(characterId: string, ok: boolean) { for (const BB of this.bannerBooks.values()) { if (ok) BB.heldWritten(characterId); else BB.heldFailed(characterId); } }
   /* that write committed: the guild is real; its members are told */
   guildSaved(characterId: string) {
     for (const [realmId, G] of this.guildBooks) for (const g of G.settled(characterId)) this.guildTell(realmId, g);
@@ -6413,11 +6420,13 @@ export class World {
     const worn = Object.values(ch.equip).includes(it);
     if (worn && !was) { const cap = BN.gearCap(BB.rank(a.characterId), BB.isCommander(a.characterId)); if (this.swornWorn(ch, undefined, now) >= cap) return `Your rank lets you wear ${cap} sworn pieces at once: take it off first.`; }   // review M1
     if (rec.marks < cost) return `Swearing that costs ${cost} war marks; you have ${rec.marks}.`;
+    if (this.charterBlocked(a.characterId)) return 'Finish saving your last trade first, then try again.';   // a trade's pair write never carries the banner row
     const before = { sworn: it.sworn, dye: it.dye, marks: rec.marks };
-    rec.marks -= cost; it.sworn = { side: rec.side, by: a.characterId, until: now + BN.CFG.swornMs }; it.dye = BN.SIDE[rec.side].colors[0];
+    /* atomic (review M2): the debit is held (BB.hold) until this character's own item write, which carries the banner row with the
+       sworn piece, commits (the gateway: bannerDue / bannerWritten); no other save writes it before then */
+    rec.marks -= cost; BB.hold(a.characterId, cost); it.sworn = { side: rec.side, by: a.characterId, until: now + BN.CFG.swornMs }; it.dye = BN.SIDE[rec.side].colors[0];
     try { this.inventoryChanged(a, true, worn); }
-    catch (e) { rec.marks = before.marks; if (before.sworn === undefined) delete it.sworn; else it.sworn = before.sworn; if (before.dye === undefined) delete it.dye; else it.dye = before.dye; throw e; }   // nothing half done (review M2)
-    this.bannerSave();
+    catch (e) { rec.marks = before.marks; BB.unhold(a.characterId, cost); if (before.sworn === undefined) delete it.sworn; else it.sworn = before.sworn; if (before.dye === undefined) delete it.dye; else it.dye = before.dye; throw e; }   // nothing half done
     if (this.ledger) this.ledger.ground(a.realmId, { op: 'banner.gear', detail: { by: a.characterId, side: rec.side, item: it.sid, def: it.id, marks: -cost } });
     this.sendBanner(a.characterId, BN.LINES.swornGear(d.n.toLowerCase(), rec.side, cost)); return null;
   }
@@ -6458,9 +6467,56 @@ export class World {
         offender: (r: string, cid: string) => { const v = this.actors.get(cid); return v && v.realmId === r ? this.sideFoe(v, side) : null; },
         threats: () => [], beast: () => null, hour: () => null,
       }), (this.SF ? this.SF.WALK : 4.1) * MV.MOVE_SCALE);
-      for (const g of wch.list) (g as Guard & { bs?: string }).bs = BN.SIDE[side].short;
+      for (const g of wch.list) { g.bs = BN.SIDE[side].short; g.hp = g.max = BN.CFG.guardHp; }
       this.bannerGuards.set(key, { side, n: x.n, w: wch });
     }
+  }
+  /* BW-07 (review: killable, as the classic sides' guards): the hired guard with this nid, its town and its side */
+  private bannerGuardOf(realmId: string, nid: number): { key: string; town: string; side: 'oath' | 'pact'; e: { side: 'oath' | 'pact'; n: number; w: Watch }; g: Guard } | null {
+    if (!nid || !this.bannerGuards.size) return null;
+    for (const [key, e] of this.bannerGuards) { if (!key.startsWith(realmId + '|')) continue; const g = e.w.list.find(x => x.nid === nid); if (g) return { key, town: key.slice(realmId.length + 1), side: e.side, e, g }; }
+    return null;
+  }
+  /* only the side's sworn enemies may strike its guards (an attack on them is war, not a crime: the law is not asked) */
+  private sideGuardRefusal(a: Actor, side: 'oath' | 'pact'): string | null {
+    if (a.ghost || !a.ch) return 'You cannot fight now.';
+    const BB = this.bannerBooks.get(a.realmId), mine = BB ? BB.sideOf(a.characterId, true) : null;
+    return BN.enemies(side, mine) ? null : `Only the sworn enemies of the ${BN.SIDE[side].name} may strike its guards.`;
+  }
+  /* a character's swing at a hired guard (as folkSwing): the guard turns on the attacker; at 0 he falls: no body, no points, no
+     marks; the town has one guard fewer, and the next is a new hire from the treasury (Banner.guardSlain, hire) */
+  private sideGuardSwing(a: Actor, hg: NonNullable<ReturnType<World['bannerGuardOf']>>, w: any) {
+    const SF = this.SF, now = this.now, g = hg.g, dd = Math.hypot(g.s.x - a.s.x, g.s.y - a.s.y), pop = this.populations.get(a.realmId);
+    { const no = this.sideGuardRefusal(a, hg.side); if (no) { a.armed = 0; this.sink(a, 'combat', { k: 'refused', what: 'attack', reason: no }); return; } }   // resigned meanwhile
+    if (!a.sw.ready || dd > w.reach + .05 || (pop && !pop.los(a.s.x, a.s.y, g.s.x, g.s.y))) return;
+    if (w.ammo) {
+      if (now - a.movedAt < ((w.inn && w.inn.aim) || SF.ARCHERY.aim)) return;
+      if (!SF.count(a.ch.pack, w.ammo)) { a.armed = 0; this.sink(a, 'combat', { k: 'refused', what: 'shot', reason: 'You have no ' + w.ammo + 's.' }); return; }
+    }
+    const interval = swingDelay(SF, a.ch, a.s.stam, a.ctx.stamMax);
+    SF.swingSpend(a.sw, now); a.lastCombat = now;
+    if (a.hidden) this.reveal(a, REVEAL.swing);
+    if (w.stam) { a.s.stam = Math.max(0, a.s.stam - w.stam); a.changed = true; }
+    if (w.ammo) { SF.removeQty(a.ch.pack, w.ammo, 1); this.inventoryChanged(a, false); }
+    const dx = g.s.x - a.s.x, dy = g.s.y - a.s.y, l = Math.hypot(dx, dy) || 1; a.s.sect = MV.facing(a.s.sect, dx / l, dy / l) ?? a.s.sect; a.changed = true;
+    const max = g.max ?? BN.CFG.guardHp, hp = g.hp ?? max;
+    const r = characterSwing(SF, a.ch, this.guardFighter(), this.crng, now, 'g' + g.nid, { cd: this.procCd(a), interval }, { dist: dd, moving: g.speed > .5, hpFrac: hp / Math.max(1, max), ranged: !!w.ammo });
+    this.learned(a, r.learnedBy); this.wornOut(a, r.wornBy, r.brokeBy);
+    const dmg = r.hit ? Math.max(0, r.dmg) : 0, left = Math.max(0, hp - dmg);
+    this.event(a.realmId, g.s.x, g.s.y, { k: !r.hit ? 'miss' : r.parried ? 'parry' : 'hit', a: a.nid, t: g.nid, dmg: r.dmg, hp: Math.ceil(left), max, w: w.ammo ? 'Bow' : r.w.fam || 'Unarmed' });
+    g.hp = left;
+    if (g.foe !== a.characterId && !g.beast) { g.foe = a.characterId; g.foeSeen = now; }   // he turns on whoever strikes him
+    if (left <= 0) this.sideGuardSlain(a, hg);
+  }
+  private sideGuardSlain(by: Actor, hg: NonNullable<ReturnType<World['bannerGuardOf']>>) {
+    const realmId = by.realmId, g = hg.g, BB = this.bannerOf(realmId);
+    this.event(realmId, g.s.x, g.s.y, { k: 'death', t: g.nid, by: by.nid, name: g.name });
+    const i = hg.e.w.list.indexOf(g); if (i >= 0) hg.e.w.list.splice(i, 1); this.unplace(g); by.armed = 0;
+    const n = BB.guardSlain(hg.town);
+    if (n === null || n === 0 || !hg.e.w.list.length) { for (const gd of hg.e.w.list) this.unplace(gd); this.bannerGuards.delete(hg.key); } else hg.e.n = n;   // the rest stay as they are (no fresh hit points from a rebuild)
+    if (this.ledger) this.ledger.ground(realmId, { op: 'banner.guardSlain', detail: { town: hg.town, side: hg.side, by: by.characterId, guards: n ?? 0 } });
+    this.sideTell(realmId, hg.side, BN.LINES.guardSlain(BN.TOWN_NAME[hg.town] || hg.town, n ?? 0));
+    this.bannerSave();
   }
   /* an enemy of the side a hired guard may fight: alive, seen (not hidden), sworn to the other side */
   private sideFoe(v: Actor, side: 'oath' | 'pact'): Offender | null {

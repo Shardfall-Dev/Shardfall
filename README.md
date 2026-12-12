@@ -212,9 +212,9 @@ Two small Renaissance-era pleasures, offline and online (`docs/design/DYE_TUBS_A
 Online only (`server/src/world/banner.ts`, rules `shared/banner.js`; design `docs/design/BANNER_WAR.md` §8, §9, step 4 notes).
 
 - **Commander**: each side elects one a week at its banner stone (stand a day, vote a day; rank 6 and up, or while a side has fewer than three of rank 6, every member sworn 3 days; one vote a household). The commander sets the side's tithe of war marks for the treasury, speaks to the whole side once an hour, and names a sheriff and a steward for each town the side holds.
-- **Sheriff**: hires up to four of the side's guards to keep the town's standard (1,000 marks each, 250 a day upkeep from the treasury); they fight only the side's enemies near it.
+- **Sheriff**: hires up to four of the side's guards to keep the town's standard (1,000 marks each, 250 a day upkeep from the treasury); they fight only the side's enemies near it. The enemy can slay them (no body, points or marks), and a fallen guard must be hired again.
 - **Steward**: sets the town's tax on what its shops sell (−25 %, 0, +25 % or +50 %, every 12 hours): the tax goes into the side's treasury, a discount comes out of it; shown in the shop's prices.
-- **Quartermaster**: swears a weapon, armour or clothing piece to the side for 21 days (1,000 / 750 / 200 marks): side colours, never stolen, kept at death while you are sworn, worn only by the side (4 to 9 pieces by rank).
+- **Quartermaster**: swears a weapon, armour or clothing piece to the side for 21 days (1,000 / 750 / 200 marks): side colours, never stolen, kept at death while you are sworn, worn only by the side (4 to 9 pieces by rank); the marks and the piece are saved in one transaction.
 - **Healer**: a ghost of the side is restored at its banner stone (the Pact's healer restores murderers too).
 - Saved row version 3; every treasury and marks move journaled (`banner.tithe`, `banner.hire`, `banner.fire`, `banner.tax`, `banner.gear`, `banner.elected`, `banner.unpaid`, `banner.proclaim`). Wiki: the banner war paragraph (coming soon).
 - Left: side traps (BW-08b) and war horses (BW-09, waits for riding on `main`).

@@ -234,7 +234,7 @@ export class Gateway implements PageWorld {
     /* MP-02-03: everything about the write (whether it carries the ground, the character's items, the ground itself) is decided
        and snapshotted together when its turn in the queue comes, not when it was asked for, so it is one instant of the world
        and a write queued earlier (this character's or anyone's) has committed or failed by then */
-    let link: Link | null = null, b: Actor | null = null, journalB: JournalEntry[] = [], withGuild = false;
+    let link: Link | null = null, b: Actor | null = null, journalB: JournalEntry[] = [], withGuild = false, withBanner = false;
     let houses: { h: House; insert: boolean }[] = [];   // MP-08h-02: the houses this write carries (copies; the live ones are marked written on commit); MP-08h-03: a new one is inserted, a changed one updated
     return this.queue([id], () => {
       const fence = this.fenceOf(a.realmId);
@@ -246,8 +246,9 @@ export class Gateway implements PageWorld {
       stamp = ++this.jobSeq; due = this.groundDue.get(id) ?? 0;
       const withGround = (due > 0 || this.groundRetry.has(id) || this.world.hasTransit(id)) && !!fence && !!this.living;
       withGuild = !!fence && !!this.living && this.world.guildDue(id);   // MP-08c: a founding's gold and its guild row, together
-      if (withGround || withGuild) {   // fail closed: the items never move in the database without the ground they came from or went to
-        g = this.living!.capture(a.realmId, (withGround ? ['core', 'ground'] : []).concat(withGuild ? ['guilds'] : []), ctx);
+      withBanner = !!fence && !!this.living && this.world.bannerDue(id);   // BW-08: a sworn piece and the war marks it cost, together
+      if (withGround || withGuild || withBanner) {   // fail closed: the items never move in the database without the ground they came from or went to
+        g = this.living!.capture(a.realmId, (withGround ? ['core', 'ground'] : []).concat(withGuild ? ['guilds'] : [], withBanner ? ['banner'] : []), ctx);
         if (!g) throw new Error('the ground could not be captured (the realm is not served here): the items are not saved until it can be');
       }
       const rows = rowsOf(a.ch), progress = JSON.parse(JSON.stringify(this.progressOf(a)));
@@ -264,6 +265,7 @@ export class Gateway implements PageWorld {
       e => {
         left(); if (this.ledger) { this.ledger.putBackCharacter(id, journal); if (b) this.ledger.putBackCharacter(b.characterId, journalB); } journal = []; journalB = [];
         const w = link && b && ctx.writer !== id ? b : a;   // MP-06-02: the ground went with whichever trader needed it
+        if (withBanner) this.world.bannerWritten(id, false);   // still held: the retry carries the row again
         if (g) { g.failed(); this.retryGround(w, true); } if (this.refusedWrite(e, a.realmId)) return;
         if (isHouseTaken(e)) {   // MP-08h-02: the deed goes back and the items are written again at once, without the house: not a database failure
           this.world.houseRefused(e.houseId, a); this.log.warn({ character: id, house: e.houseId }, 'a house was refused: the account already owns one');
@@ -275,6 +277,7 @@ export class Gateway implements PageWorld {
       () => {
         ok = true; left(); if (this.ledger) this.ledger.written(journal.length + journalB.length); journal = []; journalB = [];
         if (withGuild) this.world.guildSaved(id);   // MP-08c: the guild is in the database with its gold
+        if (withBanner) this.world.bannerWritten(id, true);   // BW-08: the marks it carried are in the database with the piece
         const w = link && b && ctx.writer !== id ? b : a, wid = w.characterId;
         if (g) { g.done(); this.retryGround(w, false); if (ctx.mark !== undefined) this.world.settledUpTo(wid, ctx.mark); if (this.groundDue.get(wid) === due) this.groundDue.delete(wid); }
         if (houses.length) { this.world.housesWritten(houses.map(x => ({ id: x.h.id, realmId: x.h.realmId, rev: x.h.rev }))); houses = []; }   // MP-08h-02 / -03: as they were when snapshotted
@@ -331,7 +334,7 @@ export class Gateway implements PageWorld {
     for (const x of [a, b]) {
       const id = x.characterId, v = this.values.get(id);
       if (this.links.has(id)) return 'The last trade is still being saved. Accept again in a moment.';
-      if ((v && (v.failed || v.busy)) || (this.groundDue.get(id) ?? 0) > 0 || this.groundRetry.has(id) || this.world.hasPendingHouse(id)) return 'Something is still being saved. Accept again in a moment.';   // MP-08h-02: a house not yet written goes with its placer's own write, never a trade's
+      if ((v && (v.failed || v.busy)) || (this.groundDue.get(id) ?? 0) > 0 || this.groundRetry.has(id) || this.world.hasPendingHouse(id) || this.world.bannerDue(id)) return 'Something is still being saved. Accept again in a moment.';   // MP-08h-02: a house not yet written goes with its placer's own write, never a trade's (BW-08: so do held war marks)
     }
     if (this.fenced || this.stopping) return 'The server is moving. Try again in a moment.';
     return null;
@@ -382,7 +385,7 @@ export class Gateway implements PageWorld {
     for (const r of list) if (!v.seen.has(r.req)) this.remember(v, r.req, 'saved', r.op.startsWith('counter.') ? 'counter' : 'item');
   }
   /* item and counter commands. 'open' (looking at a counter) changes nothing and is answered at once. */
-  private valueCmd(c: Conn, type: 'item' | 'counter' | 'house', p: any, reqId?: string) {
+  private valueCmd(c: Conn, type: 'item' | 'counter' | 'house' | 'banner', p: any, reqId?: string) {
     const id = c.characterId!, what = type;
     if (type === 'counter' && p.op === 'open') { const why = this.apply(id, () => this.world.counter(id, p), false); if (why) this.send(c, 'combat', { k: 'refused', what, reason: why }, reqId, true); return; }
     const v = this.valueOf(id);
@@ -404,14 +407,14 @@ export class Gateway implements PageWorld {
     }
     this.runValue(id, type, p, reqId);
   }
-  private runValue(id: string, type: 'item' | 'counter' | 'house', p: any, reqId?: string) {
+  private runValue(id: string, type: 'item' | 'counter' | 'house' | 'banner', p: any, reqId?: string) {
     const v = this.valueOf(id), what = type, t0 = Date.now(), after = this.jobSeq;   // any write snapshotted later holds this command
     if (v.failed || this.fenced || this.stopping) { if (reqId) v.seen.delete(reqId); this.toChar(id, { k: 'refused', what, reason: SAVING }, reqId); return this.nextValue(id); }
     this.counters.valueCmds++;
     const cur = this.cur = { id, writes: [] as Promise<boolean>[] };
     let why: string | null;
     if (this.ledger) this.ledger.context = { req: this.keyOf(reqId) };   // MP-02-04: the retry key goes on the journal row
-    try { why = this.apply(id, () => type === 'item' ? this.world.item(id, p) : type === 'house' ? this.world.house(id, p) : this.world.counter(id, p)); } finally { this.cur = null; if (this.ledger) this.ledger.context = null; }
+    try { why = this.apply(id, () => type === 'item' ? this.world.item(id, p) : type === 'house' ? this.world.house(id, p) : type === 'banner' ? this.world.banner(id, p) : this.world.counter(id, p)); } finally { this.cur = null; if (this.ledger) this.ledger.context = null; }
     if (why === COMMAND_UNDONE) { this.counters.valueUndone++; if (reqId) v.seen.delete(reqId); this.toChar(id, { k: 'refused', what, reason: why }, reqId); return this.nextValue(id); }   // MP-01-04: put back; a write it asked for writes the state from before it
     if (why && !cur.writes.length) { if (reqId) v.seen.delete(reqId); this.toChar(id, { k: 'refused', what, reason: why }, reqId); return this.nextValue(id); }
     if (why) this.toChar(id, { k: 'refused', what, reason: why, partial: true }, reqId);   // part of it was done (a takeall that stopped): told, then confirmed like any change
@@ -623,6 +626,7 @@ export class Gateway implements PageWorld {
       if (why) { this.world.metrics.reject('refused:guild'); this.send(c, 'combat', { k: 'refused', what: 'guild', reason: why }, m.id, true); }
       return;
     }
+    if (m.type === 'banner' && m.p.op === 'gear') return this.valueCmd(c, 'banner', m.p, m.id);   // BW-08: a sworn piece is a value command (marks and item written together, confirmed after commit)
     if (m.type === 'banner') {   // BW-03: the banner war; the character hears its standing from the world, only a refusal is answered here
       const why = this.world.banner(c.characterId, m.p as any);
       if (why) { this.world.metrics.reject('refused:banner'); this.send(c, 'combat', { k: 'refused', what: 'banner', reason: why }, m.id, true); }

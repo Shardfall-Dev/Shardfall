@@ -330,3 +330,46 @@ test('BW-10 soak: two sides of bots over three simulated weeks keep the registry
   }
   assert.ok(earned > 1000 && tithed > 0, 'marks were earned and tithed'); assert.ok(captures >= 1, 'towns changed hands'); assert.ok(elections >= 2, 'commanders were chosen'); assert.ok(spent > 0, 'guards were hired');
 });
+
+test('BW-08 swearing is atomic: the debit is held until the character\'s own item write carries the banner row', () => {
+  const env = side(2), { w, BB, list } = env, [k, m] = list;
+  const plate = SF.EQ.make('plate_arms', { origin: 'npc' }); k.ch.pack.items.push(plate); w.inventoryChanged(k, true);
+  BB.members.get(k.characterId)!.marks = 1500; BB.members.get(m.characterId)!.marks = 70;
+  assert.equal(w.bannerDue(k.characterId), false);
+  assert.equal(cmd(w, k, { op: 'gear', item: plate.sid }), null);
+  const marksIn = (row: any, id: string) => row.members.find((x: any) => x.id === id).marks;
+  assert.equal(w.bannerDue(k.characterId), true, 'the next item write of the swearer carries the banner row');
+  assert.equal(marksIn(BB.pack(), k.characterId), 1500, 'a world save writes the marks as they were: never the debit without the piece');
+  assert.equal(marksIn(BB.pack(m.characterId), k.characterId), 1500, 'nor does another character\'s write');
+  assert.equal(marksIn(BB.pack(k.characterId), k.characterId), 500, 'the swearer\'s own write holds the debit, with the sworn piece');
+  assert.equal(marksIn(BB.pack(k.characterId), m.characterId), 70);
+  w.bannerWritten(k.characterId, false); assert.equal(w.bannerDue(k.characterId), true, 'a failed write: still held, the retry carries it');
+  BB.pack(k.characterId); w.bannerWritten(k.characterId, true);
+  assert.equal(w.bannerDue(k.characterId), false); assert.equal(marksIn(BB.pack(), k.characterId), 500, 'committed: every save writes the debit');
+  /* a second swearing after the snapshot stays held for the next write */
+  const shirt = SF.newItem('shirt', 1, { cond: 100 }); k.ch.pack.items.push(shirt); w.inventoryChanged(k, true);
+  BB.pack(k.characterId); assert.equal(cmd(w, k, { op: 'gear', item: shirt.sid }), null); w.bannerWritten(k.characterId, true);
+  assert.equal(w.bannerDue(k.characterId), true); assert.equal(marksIn(BB.pack(), k.characterId), 500);
+});
+
+test('BW-07 hired guards can be slain by the side\'s enemies only: one fewer at the standard, re-hired from the treasury; no points, marks or body', () => {
+  const env = side(2), { w, out, BB, list, move, o } = env, [k] = list;
+  BB.towns.get('mynoc')!.guards = 2; (w as any).bannerGuardsSync('realm');
+  const guards = () => [...(w as any).bannerGuards.values()].flatMap((g: any) => g.w.list);
+  assert.equal(guards().length, 2); const g = guards()[0]; assert.equal(g.hp, BN.CFG.guardHp);
+  const pa = join(w, 'Pat', g.s.x + .8, g.s.y, person(true)), un = join(w, 'Una', g.s.x - .8, g.s.y, person(true)); w.step();
+  BB.swear({ id: pa.characterId, acc: pa.accountId, name: 'Pat' }, 'pact', null); move(3 * MIN);
+  assert.match(w.target(un.characterId, g.nid)!, /Only the sworn enemies of the Crown's Oath/);
+  assert.match(w.target(k.characterId, g.nid)!, /Only the sworn enemies/, 'not its own side');
+  const kp0 = BB.members.get(pa.characterId)!.kp, marks0 = BB.members.get(pa.characterId)!.marks;
+  g.hp = 1; pa.hp = 1e6;   // the test is about his fall, not the fight
+  assert.equal(w.target(pa.characterId, g.nid), null);
+  for (let i = 0; i < 2000 && guards().includes(g); i++) { at(pa, { x: g.s.x + .8, y: g.s.y }); w.step(); }
+  assert.ok(!guards().includes(g), 'he falls'); assert.equal(guards().length, 1, 'the other still stands');
+  assert.equal(BB.towns.get('mynoc')!.guards, 1, 'the town has one fewer: the next is a new hire from the treasury');
+  assert.equal(BB.members.get(pa.characterId)!.kp, kp0); assert.equal(BB.members.get(pa.characterId)!.marks, marks0, 'no points, no marks');
+  assert.equal(journal(w, 'banner.guardSlain').length, 1);
+  assert.ok(of(out, k, 'banner').some(x => /A guard of your side fell at the standard of Mynoc/.test(x.msg || '')));
+  assert.equal(pa.armed, 0);
+  (w as any).bannerGuardsSync('realm'); assert.equal(guards().length, 1, 'no rebuild brings him back');
+});
