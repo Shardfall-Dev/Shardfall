@@ -339,7 +339,7 @@ body.pan-open #b-say,body.scr-open #b-say{display:none}
 #mapc{flex:1;width:100%;min-height:0;border-radius:10px;touch-action:none;border:1px solid var(--edge)}
 body.scr-open #act,body.scr-open #topr,body.scr-open #obj,body.scr-open #tgt,body.scr-open #me,body.scr-open #log{display:none}
 body.pan-open #obj{display:none}   /* v0.90: windows no longer hide the action buttons (hotbar, Sprint, Peace...) */
-#b-int[hidden],#b-cancel[hidden]{display:none}
+#b-int[hidden],#b-cancel[hidden],#b-ride[hidden]{display:none}
 
 /* v0.14 crafting and guild panels */
 .crow{display:flex;align-items:center;gap:8px;width:100%;text-align:left;min-height:48px;padding:6px 4px;background:none;border:0;border-bottom:1px solid rgba(184,154,90,.2)}
@@ -640,6 +640,7 @@ body.hh #me,body.hh #obj,body.hh #log,body.hh #act,body.hh #topr,body.hh #tgt,bo
  <button class="round" id="b-int" data-a="interact" style="--x:0px;--y:146px;width:66px">Interact</button>
  <button class="round" id="b-run" data-a="sprint" style="--x:150px;--y:112px">Sprint</button>
  <button class="round" id="b-cancel" data-a="cancel" style="--x:72px;--y:146px;width:56px">Cancel</button>
+ <button class="round" id="b-ride" data-a="dismount" style="--x:150px;--y:166px" title="Dismount (R)" hidden>Dismount</button>
 </div>
 <button class="round" id="b-say" data-a="speak" aria-label="Speak">Say</button>
 <form id="chatbox" autocomplete="off" hidden><input id="chatin" type="text" maxlength="100" enterkeyhint="send" autocomplete="off" autocapitalize="sentences" aria-label="Say something (Enter sends, Escape cancels)" placeholder="Say something…"></form>
@@ -818,7 +819,7 @@ SF.WEAPON_ROWS = [
   ['shortspear',      'Short Spear',        'F', 2, 15, 22, 2.8, 30, 3.0,  60, 'hamstring',    3,   'P10',    'Glaive',   'shortspear',  'metal',  80, {}, 'Fast reach attacks: strikes from 2 tiles.', { reach: 2 }],
   ['spear',           'Spear',              'F', 2, 19, 28, 3.6, 45, 3.5,  65, 'paralyzing',   2,   'P10',    'Glaive',   'spear',       'metal',  80, {}, 'Reach and spacing: strikes from 2 tiles.', { reach: 2 }],
   ['pike',            'Pike',               'F', 2, 20, 30, 4.0, 50, 5.0,  90, 'paralyzing',   2.5, 'P10',    'Glaive',   'spear',       'metal',  80, {}, 'Maximum melee reach: strikes from 3 tiles.', { reach: 3 }],
-  ['lance',           'Lance',              'F', 1, 19, 29, 4.0, 55, 6.0, 100, 'armourpierce', 2.5, 'P10',    'Glaive',   'spear',       'metal', 100, { mounted: 1 }, 'Mounted attack bonus: Shardfall has no mounts, so none is applied.'],
+  ['lance',           'Lance',              'F', 1, 19, 29, 4.0, 55, 6.0, 100, 'armourpierce', 2.5, 'P10',    'Glaive',   'spear',       'metal', 100, { mounted: .25 }, 'Mounted charge: +25% damage while you ride (UOR-5c).'],
   ['doublestaff',     'Double Bladed Staff','F', 2, 17, 25, 3.2, 45, 3.5,  90, 'doublestrike', 2.5, 'S5P5',   'Glaive',   'quarterstaff','metal',  90, { lowStam: 1 }, 'Efficient consecutive attacks: low stamina cost.'],
   ['sai',             'Sai',                'F', 1,  9, 15, 2.0, 15, 1.0,  50, 'riposte',      3,   'P8C2',   'Dagger',   'dagger',      'metal',  60, { parryShield: 5, wParry: 6 }, 'Defensive parrying: +5% parry chance with a shield; parries with the sai alone (AR 6, half chance).'],
   ['club',            'Club',               'M', 1, 10, 16, 2.3, 15, 3.0,  15, 'staminadrain', 3.5, 'C10',    'Hammer',   'club',        'wood',   60, { lowStam: 1 }, 'Cheap, and a low stamina cost.', { mace: true }],
@@ -1336,7 +1337,7 @@ SF.itemName = it => { const d = SF.ITEMS[it.id]; if (it.id === 'bank_note') retu
    journaled: note_write a sink, note_cash a source), so no gold is ever made: the notes held are exactly what was written and not
    yet cashed. A note never stacks and no merchant buys it (nosell). */
 SF.ITEMS.bank_note = { id: 'bank_note', n: 'Bank note', kg: .01, cat: 'coin', trade: true, nosell: true };
-SF.NOTE = { MIN: 1000, MAX: 1000000 };
+SF.NOTE = { MIN: 100, MAX: 1000000 };   // MIN 100 (was 1,000): the starter lesson A Note for the Road asks a new character for a note on a small sum
 SF.goldText = n => String(Math.floor(n)).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
 SF.noteValue = it => it && it.id === 'bank_note' && Number.isSafeInteger(it.value) && it.value >= SF.NOTE.MIN && it.value <= SF.NOTE.MAX ? it.value : 0;
 /* write a note for amount out of the bank into the pack (cap: the pack's carrying limits) */
@@ -1700,6 +1701,7 @@ PROC.innateMul = (w, o) => {
   if (i.wounded && o.hpFrac < PROC.WOUNDED) m += i.wounded;
   if (i.opening && o.opening) m += i.opening;
   if (i.beast && o.beast) m += i.beast;
+  if (i.mounted && o.mounted) m += i.mounted;   // UOR-5c: the lance's mounted charge, while its wielder rides
   return m;
 };
 /* armour effectiveness multiplier for one hit: innate penetration + proc penetration + dent, never below half */
@@ -2044,6 +2046,10 @@ SK.controlChance = (taming, lore, min, loyalty) => {
 /* pets must be fed: loyalty falls a step every 10 minutes and a meal of the right kind restores it; at 0 the pet goes wild */
 SK.LOYALTY = { max: 10, step: 600, labels: ['confused', 'extremely unhappy', 'rather unhappy', 'unhappy', 'somewhat content', 'content', 'happy', 'rather happy', 'very happy', 'extremely happy', 'wonderfully happy'] };
 SK.DIET = { hare: 'veg', deer: 'veg', boar: 'veg', rat: 'any', bear: 'any', hound: 'meat', dire_wolf: 'meat', snapper: 'fish', wreckcrab: 'fish', spider: 'meat', giant_spider: 'meat' };
+/* Bestiary 2.0 kinds that are tameable (src/bestiary2.js copies the same minimum and diet from the base kind when it builds the species; the server
+   never loads bestiary2, so the table lives here for both). id: [base kind, official taming minimum]. tests/bestiary2.test.js keeps it equal to B2_REF. */
+SK.B2_TAME = { great_hart: ['deer', 59.1], black_bear: ['bear', 35.1], grizzly_bear: ['bear', 59.1], timber_wolf: ['dire_wolf', 23.1], grey_wolf: ['dire_wolf', 53.1], dread_spider: ['giant_spider', 95.1], cougar: ['dire_wolf', 41.1], horse: ['deer', 29.1], cow: ['deer', 11.1], sheep: ['deer', 11.1], alligator: ['bear', 47.1] };
+for (const k in SK.B2_TAME) { SK.TAME_MIN[k] = SK.B2_TAME[k][1]; if (SK.DIET[SK.B2_TAME[k][0]]) SK.DIET[k] = SK.DIET[SK.B2_TAME[k][0]]; }
 SK.FOOD = { meat: ['meat', 'cookedmeat'], fish: ['fish', 'cookedfish'], veg: ['marshroot', 'travelloaf'], any: ['meat', 'cookedmeat', 'fish', 'cookedfish', 'marshroot', 'travelloaf', 'softcheese'] };
 SK.PET_LIMIT = 5;   // Shardfall deviation: the Second Age had no follower cap; a single-player simulation keeps at most five tamed pets
 /* Stables (UOR-5a, docs/design/STABLES.md): the classic animal trainer. A stablemaster keeps tamed pets you leave with him and
@@ -2101,9 +2107,10 @@ SK.packLoadRefusal = (it, items) => {
 };
 /* a pack animal for sale here: null, or the stablemaster's refusal */
 SK.packBuyRefusal = o => {
-  if (!SK.PACK_BEASTS[o.type]) return 'I have no such animal.';
+  const B = SK.PACK_BEASTS[o.type] || (SK.MOUNTS && SK.MOUNTS[o.type]);   // UOR-5c: the riding horse too
+  if (!B) return 'I have no such animal.';
   if (o.pets >= SK.PET_LIMIT) return 'You have too many followers to take another animal.';
-  if (o.gold < SK.PACK_BEASTS[o.type].price) return 'Thou canst not afford a ' + SK.PACK_BEASTS[o.type].n + '.';
+  if (o.gold < B.price) return 'Thou canst not afford a ' + B.n + '.';
   return null;
 };
 SK.STABLE_LINES = {
@@ -2113,6 +2120,42 @@ SK.STABLE_LINES = {
   full: 'You have too many followers to claim that pet.',
   owe: g => 'Thou owest ' + g + ' gold for the keep of that pet, and hast not got it.',
   sold: n => 'Here is thy ' + n + '. Treat it well; it will carry what thou canst not.',
+};
+/* Mounts (UOR-5c, docs/design/MOUNTS.md): riding a horse, the era's way, under Shardfall's own names. A tamed horse of yours within
+   RIDE.reach: tap it and press Ride (or R). While you ride, the horse is out of the world and goes where you go (stairs, recall,
+   gates); it still counts as a follower. A mounted walk is a foot run (RIDE.walk = SF.SPRINT / SF.WALK), a gallop is RIDE.sprint
+   times a foot run's pace and costs RIDE.drain of a foot run's stamina; the pace still goes through SF.MOVE_SCALE
+   (shared/movement.js ctxFor), never per actor. You are thrown (Shardfall's choice for "dismount on heavy hits") by a single
+   blow of at least RIDE.heavy of your maximum hits, with chance RIDE.throw; you dismount when you die (the horse waits by your
+   body, told to stay) and never ride a ship's deck. Casting from the saddle is allowed, as in the era. The lance's mounted bonus
+   (src/rules.js innate `mounted`) applies while riding. Every stablemaster sells a riding horse, tame, for its price from the
+   backpack (SK.MOUNTS), as the era's animal trainer did. */
+SK.MOUNTS = { horse: { price: 550, n: 'riding horse' } };
+SK.TAME_MIN.horse = 29.1; SK.DIET.horse = 'veg';   // the horse's official minimum (uo.com; offline src/bestiary2.js sets the same from its catalogue row), here too so the server knows it: a horse online is tamed, ridden and saved like any pet
+SK.RIDE = { reach: 2, walk: SF.SPRINT / SF.WALK, sprint: 1.45, drain: .5, heavy: .25, throw: .35 };
+SK.rideable = type => !!SK.MOUNTS[type];
+/* mounting: null, or the reason it is refused (in this order) */
+SK.rideRefusal = o => {
+  if (o.ghost) return 'Ghosts cannot ride.';
+  if (o.mounted) return 'You are already riding.';
+  if (!o.pet) return 'Tap one of your horses first.';
+  if (!SK.rideable(o.type)) return 'You cannot ride that.';
+  if (o.dead) return 'That creature is dead.';
+  if (o.ship) return 'There is no room to ride on a ship.';
+  if (o.far) return 'Walk up to your horse, within ' + SK.RIDE.reach + ' m.';
+  return null;
+};
+/* a blow that throws a rider: at least RIDE.heavy of the rider's max hits in one blow, then the roll */
+SK.rideThrown = (dmg, maxHp, roll) => dmg > 0 && dmg >= maxHp * SK.RIDE.heavy && roll < SK.RIDE.throw;
+/* a horse for sale here (the stablemaster's panel and counter): the pack animals and the riding horse */
+SK.beastForSale = type => SK.PACK_BEASTS[type] || SK.MOUNTS[type] || null;
+SK.RIDE_LINES = {
+  up: n => 'You mount your ' + n + '.',
+  down: 'You dismount.',
+  thrown: 'The blow knocks you from your mount!',
+  died: 'Your horse shies away from your body and waits.',
+  board: 'Dismount before you board a ship.',
+  sold: 'Here is thy riding horse. Tap it and press Ride; thou shalt cover twice the ground.',
 };
 /* Veterinary: bandages on pets heal like First Aid with Veterinary and Animal Lore; poison is cured from 60 / 60 (real). No pet
    resurrection by bandage in this era. */
@@ -17090,7 +17133,8 @@ function playerMove(dt) {
   const enc = encumb(); if (sprint && (P.stam <= 0 || !enc.run || P.prep)) sprint = false;
   if (enc.speed <= 0 && want > 0 && GT - (P.immobileMsg || -99) > 4) { P.immobileMsg = GT; log('You carry too much to move. Drop something.', '#ffb070'); }
   if (P.hidden && sprint) reveal('You sprint and are revealed.');
-  let sp = (sprint ? SF.SPRINT : SF.WALK) * (want > .25 ? 1 : .6) * MOVE_SCALE;
+  const RD = P.mount && !P.ghost ? SF.SK.RIDE : null;   // UOR-5c: a rider walks at a foot run and gallops faster (shared/movement.js ctxFor, the same numbers online)
+  let sp = (sprint ? SF.SPRINT * (RD ? RD.walk * RD.sprint : 1) : SF.WALK * (RD ? RD.walk : 1)) * (want > .25 ? 1 : .6) * MOVE_SCALE;
   sp *= (1 - SF.EQ.effective(P).spd) * enc.speed;
   if (tAt(Math.floor(P.x), Math.floor(P.y)) === T.SH) sp *= .8;
   if (P.prep && P.prep.sp.walk) sp = Math.min(sp, SF.WALK * MOVE_SCALE * P.prep.sp.walk);
@@ -17098,7 +17142,7 @@ function playerMove(dt) {
   if (P.opening) sp = 0;
   const dx = vx * sp * dt, dy = vy * sp * dt; const moved = (dx || dy) ? moveBy(P, dx, dy) : 0;
   P.speed = moved / Math.max(dt, 1e-6); P.sprinting = !!(sprint && moved > 0); updateFacing(P, vx * want, vy * want);   // sprinting: the 3D run clip (P.speed is per-axis, so it reads higher on diagonals)
-  if (sprint && moved > 0) { P.stam = Math.max(0, P.stam - SF.SPRINT_DRAIN * enc.stam * dt); P.lastDrain = GT; if (P.stam <= 0 && P.sprintOn) { P.sprintOn = false; log('Out of stamina. Sprint off.', '#ffb070'); } }
+  if (sprint && moved > 0) { P.stam = Math.max(0, P.stam - SF.SPRINT_DRAIN * (RD ? RD.drain : 1) * enc.stam * dt); P.lastDrain = GT; if (P.stam <= 0 && P.sprintOn) { P.sprintOn = false; log('Out of stamina. Sprint off.', '#ffb070'); } }
   if (moved > 0) onPlayerMoved(moved);
 }
 function onPlayerMoved(m) {
@@ -17128,10 +17172,12 @@ function damagePlayer(amt, src, kind, hx) {
   if (P.batch || PANEL === 'craft') stopBatch(P.batch ? 'Combat stops your work.' : '');
   if (P.hidden && src && dist(src, P) <= 1) reveal('You are discovered!');
   if (P.hp > 0 && kind !== 'poison') warDefend(src);
+  if (P.hp > 0 && kind !== 'poison' && typeof rideHit === 'function') rideHit(amt);   // UOR-5c: a heavy blow may throw a rider (src/mounts.js)
   if (P.hp <= 0) playerDies(src);
 }
 function playerDies(src) {
   if (P.ghost) return;                                                                            // death resolves exactly once
+  if (typeof rideDied === 'function') rideDied();   // UOR-5c: the horse waits by the body (src/mounts.js)
   simEmit('ActorKilled', { actor: aidOf(P), killer: aidOf(src), x: P.x, y: P.y }); lawPlayerDied(src);   // an unlawful killer can be reported from the ghost window
   P.hp = 0; P.ghost = true; P.ghostAt = GT; P.opening = 0; if (P.lootOpen || PANEL === 'loot') { closePanel(); P.lootOpen = null; } P.armed = false; P.war = false; P.drawn = false; P.sel = null; P.prep = null; P.held = null; P.task = null; if (P.bandage) { P.bandDone = P.bandage.id; P.bandage = null; } P.hidden = false; P.poison = null; P.meditating = null; AIM = null; P.batch = null; if (PANEL === 'craft') closePanel();
   const gh = ghActive(), protectedRoad = protAt(P.x, P.y) || gh; P.deathSafe = !!protectedRoad;   // a Greenhand keeps the belongings (src/greenhand.js)
@@ -17339,7 +17385,7 @@ function applyBlow(A, t, opt) {
   const cls = D.regions ? armorClassOf(D.armorItem) : 'none';
   if (A.player && w.types) { const hpF = t === P ? P.hp / SF.maxHp(P) : t.hp / Math.max(1, t.max || (MON[t.type] && MON[t.type].hp) || t.hp);
     const op = SF.PROC.openingHit(a, t, GT);   // per attacker and per defender (v0.68.1)
-    v *= Math.min(SF.TYPE_MUL_CAP[1], Math.max(SF.TYPE_MUL_CAP[0], SF.typeMul(w, cls) * SF.PROC.innateMul(w, { cls, hpFrac: hpF, opening: op, beast: isAnimal(t) }))); }
+    v *= Math.min(SF.TYPE_MUL_CAP[1], Math.max(SF.TYPE_MUL_CAP[0], SF.typeMul(w, cls) * SF.PROC.innateMul(w, { cls, hpFrac: hpF, opening: op, beast: isAnimal(t), mounted: a === P && !!P.mount }))); }   // mounted: UOR-5c, the lance's charge
   v *= pre.dmgMul;
   const tw = D.player ? D.w : null, ti = (tw && tw.inn) || {};
   const m = SF.mitigate(v, { parry: D.parry, braced: false, shieldAR: D.shieldAR, wParry: D.shieldAR > 0 ? 0 : ti.wParry || 0, parryBonus: (D.shieldAR > 0 ? ti.parryShield || 0 : 0) - ((w.inn && w.inn.shieldPress) || 0),
@@ -18559,6 +18605,7 @@ const inReach = (e, r) => { if (dist(e, P) > r) { log(`Move within ${Math.round(
 // ---- pets: tamed creatures and summons. Summons keep their Magery control slots; tamed pets have no classic cap (a safety limit here)
 const petSlotsUsed = () => ents.filter(e => e.kind === 'pet' && !e.gone).reduce((a, p) => a + (p.slots || 1), 0);
 const tamedPets = () => ents.filter(e => e.kind === 'pet' && !e.gone && e.type && !e.summon);
+const petCount = () => tamedPets().length + (P && P.mount ? 1 : 0);   // UOR-5c: the horse you ride is still a follower
 const tameMin = type => SKD.TAME_MIN[type] !== undefined ? SKD.TAME_MIN[type] : null;
 const loyaltyWord = p => SKD.LOYALTY.labels[Math.max(0, Math.min(10, Math.round(p.loyal === undefined ? 10 : p.loyal)))];
 function cdReady(id, cd) { P.cdA = P.cdA || {}; if (GT < (P.cdA[id] || 0)) { log((ABIL[id] ? ABIL[id].n : cap1(id)) + ' is not ready (' + Math.ceil(P.cdA[id] - GT) + ' s).'); return false; } if (cd) P.cdA[id] = GT + cd; return true; }
@@ -18602,7 +18649,7 @@ function tameStart(m) {
   if (!inReach(m, SF.TAME.range)) return;
   if (sv('animaltaming') < min) return log(`You have no chance of taming this creature (${d.n}: ${min.toFixed(1)}).`, '#ffb070');
   if (m.target === P && m.state !== 'idle') return log('The animal is too angry to continue taming.', '#ffb070');
-  if (tamedPets().length >= SKD.PET_LIMIT) return log(`You already keep ${SKD.PET_LIMIT} pets (a limit of this world, not of the old one).`, '#ffb070');
+  if (petCount() >= SKD.PET_LIMIT) return log(`You already keep ${SKD.PET_LIMIT} pets (a limit of this world, not of the old one).`, '#ffb070');
   if (!cdReady('tame', 10)) return;
   m.taming = GT + SF.TAME.time + .5; P.task = { kind: 'tame', m, label: 'Taming ' + d.n, t0: GT, t1: GT + SF.TAME.time, still: true, x0: P.x, y0: P.y }; say(P, pick(['I always wanted a ' + d.n + ' like you.', 'Good ' + d.n + '.', 'Here ' + d.n + '.', 'I won\'t hurt you.']));
 }
@@ -19804,6 +19851,7 @@ function drawEnt0(e) {
   if (e.kind === 'pet') { g.strokeStyle = '#5aa8ff'; g.lineWidth = 1.5; g.beginPath(); g.ellipse(x, y, 14 * big, 7 * big, 0, 0, 7); g.stroke(); }
   if (P.sel === e && !P.ghost) { g.strokeStyle = relColor(e); g.lineWidth = 2; g.beginPath(); g.ellipse(x, y, 20 * big, 10 * big, 0, 0, 7); g.stroke(); }
   const ol = attackOutlined(e) && ctx === lbx; if (ol) { g = ctx = olBegin(g0, x, y); }   // the attacked target: sprite into the scratch canvas (ctx too: some renderers draw on ctx)
+  const rt = (e === P || e.kind === 'remote') && typeof rideTypeOf === 'function' ? rideTypeOf(e) : null, rs = rt ? rideSeat(g, e, rt, x, y) : null;   // UOR-5c: a rider: the horse, then the rider in its saddle (src/mounts.js)
   if ((e.kind === 'player' || e.kind === 'remote') && drawForm(g, e, x, y)) { }
   else if (drawGearActor(g, e, x, y)) { }                                            // layered equipment renderer (src/gear-render.js), when on
   else if (drawNpc3D(g, e, x, y)) { }                                               // NPCs, the hireling and human enemies on the 3D sprites (src/npc3d.js, v0.88)
@@ -19817,6 +19865,7 @@ function drawEnt0(e) {
   else if (e.kind === 'mon' || (e.kind === 'pet' && e.type)) { const s = beastSprite(e); g.imageSmoothingEnabled = false; g.drawImage(s, Math.round(x - s.ox), Math.round(y - s.oy)); if (e.rooted > GT) { g.fillStyle = 'rgba(120,90,50,.6)'; g.fillRect(x - 12, y - 4, 24, 4); } }
   else if (e.summon) drawSummon(g, e, x, y);
   else if (e.kind === 'pet') { g.globalAlpha = .85; g.fillStyle = '#7ab060'; g.beginPath(); g.ellipse(x, y - 14, 8, 12, 0, 0, 7); g.fill(); g.fillStyle = '#c8e890'; g.fillRect(x - 4, y - 20, 2, 2); g.fillRect(x + 2, y - 20, 2, 2); g.strokeStyle = '#5a8a40'; g.lineWidth = 2; g.beginPath(); g.moveTo(x - 6, y - 24); g.lineTo(x - 10, y - 36); g.moveTo(x + 5, y - 24); g.lineTo(x + 9, y - 38); g.stroke(); }
+  if (rs) rideSeatEnd(g, e, rs);
   if (ol) { ctx = lbx; olEnd(g0); }
   if ((e === P || e.kind === 'remote') && typeof owStdDraw === 'function') owStdDraw(g0, e, x, y);   // BW-06: a town's standard over the bearer's shoulder
   g0.restore(); if (e.towing && typeof mynocTow === 'function') mynocTow(e, true);   // a towed cart in front of its puller (src/mynoc.js)
@@ -19997,6 +20046,7 @@ function refreshHud() {
   { const z = zoneAt(Math.floor(P.x), Math.floor(P.y)); $('#zone').textContent = (z === 'abeerdoom' && !protAt(P.x, P.y) ? 'Abeerdoom outskirts · wilderness' : ZONE_NAME[z]) || ''; }   // the city's box reaches past its walls and gates: only guarded ground says protected
   { const ck = $('#clock'); ck.textContent = clockText(); ck.title = PERIOD_NAME[SIM.periodOf(hourOfDay())] + ' · day ' + (WS ? WS.clock.dayAt(GT) : 1); }
   const sb = $('#b-run'); sb.classList.toggle('on', !!P.sprintOn); sb.textContent = P.sprintOn ? 'Sprint on' : 'Sprint';
+  if (typeof rideHud === 'function') rideHud();   // UOR-5c: Dismount shows only while riding
   { const wb = $('#b-war'); if (wb) { wb.classList.toggle('on', !!P.war); wb.textContent = P.war ? 'War' : 'Peace'; wb.setAttribute('aria-pressed', P.war ? 'true' : 'false'); } document.body.classList.toggle('warmode', !!P.war); }
   const ab = $('#b-atk'); ab.classList.toggle('on', !!P.armed); ab.querySelector('b').textContent = P.armed ? 'Armed' : 'Attack'; { const w = wDef(), left = SF.swingLeft(P.sw, GT, P.stam, w, dexOf(P), maxStamOf(P)); ab.querySelector('small').textContent = weaponLabel(P) + (left > 0 ? ' · ' + left.toFixed(1) + ' s' : ' · ready'); }
   P.hbPage = P.hbPage || 0; $('#b-page').textContent = 'Bar ' + (P.hbPage + 1) + '/3';
@@ -20017,7 +20067,7 @@ function renderTarget() {
   else if (t.kind === 'mon') { const f = cl(t.hp / t.max, 0, 1), d = MON[t.type]; const st = { idle: 'calm', chase: 'hostile', tele: 'winding up!', strike: 'striking', rec: 'recovering', return: 'leashing back' }[t.state];
     body = `<span class="badge att" title="attackable">◆</span><b>${esc(t.name)}</b> <span class="note">${st} · ${dist(t, P).toFixed(1)} m</span><div class="bar sm"><i style="width:${f * 100}%;background:${f > .5 ? '#5fd068' : f > .25 ? '#f0c040' : '#f04848'}"></i></div>`;
     const d2 = MON[t.type]; if (ents.some(e => e.kind === 'pet' && !e.gone)) btns += btn('petcmd', 'Pets attack', { c: 'attack' }, 'on'); if (tameMin(t.type) !== null && !d2.boss) btns += btn('abil', 'Tame', { id: 'tame' }) + btn('abil', 'Lore', { id: 'lore' }); if (isAnimal(t) && (SF.count(P.pack, 'crook') || (P.equip.weapon && P.equip.weapon.id === 'crook'))) btns += btn('abil', 'Herd', { id: 'herd' }); if (SF.count(P.pack, 'lute') && !d2.boss) btns += btn('abil', 'Entice', { id: 'entice' }) + btn('abil', 'Provoke', { id: 'provoke' }); if (packOwner(t) && t.target !== P) btns += btn('abil', 'Snoop', { id: 'snoop' }) + btn('abil', 'Steal', { id: 'steal' }); btns += btn('abil', 'Anatomy', { id: 'anatomy' }); if (t.ward > 0) body += ` <span class="note">ward ${t.ward}</span>`; }
-  else if (t.kind === 'pet') { const f = cl(t.hp / t.max, 0, 1); body = `<span class="badge neu">●</span><b>${esc(t.name)}</b> <span class="note">${t.order}${t.type ? ' · ' + loyaltyWord(t) : ''}</span><div class="bar sm"><i style="width:${f * 100}%;background:#5fd068"></i></div>`; btns = btn('petcmd', 'Follow', { c: 'follow' }) + btn('petcmd', 'Stay', { c: 'stay' }) + (t.type ? btn('abil', 'Treat', { id: 'vet' }) + btn('abil', 'Feed', { id: 'feed' }) : '') + (t.type && MON[t.type] && MON[t.type].pack ? btn('beastopen', 'Pack', {}, 'ac') : '') + btn('petcmd', 'Dismiss', { c: 'dismiss' }); }   // Pack: UOR-5b
+  else if (t.kind === 'pet') { const f = cl(t.hp / t.max, 0, 1); body = `<span class="badge neu">●</span><b>${esc(t.name)}</b> <span class="note">${t.order}${t.type ? ' · ' + loyaltyWord(t) : ''}</span><div class="bar sm"><i style="width:${f * 100}%;background:#5fd068"></i></div>`; btns = btn('petcmd', 'Follow', { c: 'follow' }) + btn('petcmd', 'Stay', { c: 'stay' }) + (t.type ? btn('abil', 'Treat', { id: 'vet' }) + btn('abil', 'Feed', { id: 'feed' }) : '') + (t.type && MON[t.type] && MON[t.type].pack ? btn('beastopen', 'Pack', {}, 'ac') : '') + (t.type && SF.SK.rideable(t.type) ? btn('ride', 'Ride', {}, 'ac') : '') + btn('petcmd', 'Dismiss', { c: 'dismiss' }); }   // Pack: UOR-5b
   else if (t.kind === 'npc') { body = `<span class="badge neu" title="neutral">●</span><b>${esc(t.name)}</b>`; btns = `<button class="btn sm ac" data-a="interact">Talk</button>` + (packOwner(t) ? btn('abil', 'Beg', { id: 'beg' }) + btn('abil', 'Snoop', { id: 'snoop' }) + btn('abil', 'Steal', { id: 'steal' }) : ''); }
   else if (t.kind === 'corpse') { const ls = t.cont && Number.isFinite(t.cont.diedAt) ? SF.lootStatus(t.cont, P.id, GT) : { label: '' }; body = `<b>${esc(t.name)}</b> <span class="note">${t.mine ? ls.label + ' · ' : ''}${t.cont && !(t.online && !t.opened) ? t.cont.items.length + ' stacks' : t.full ? 'something inside' : ''} · ${dist(t, P).toFixed(1)} m</span>`; btns = `<button class="btn sm ac" data-a="interact">Open</button>${t.mon && !t.skinned ? '<button class="btn sm" data-a="skin">Carve</button>' : ''}${btn('abil', 'Examine', { id: 'forensic' })}`; }
   else if (t.kind === 'node') { const tier = t.skill === 'fishing' ? 0 : nodeTier(t.x, t.y), rw = t.skill === 'mining' || t.skill === 'lumberjacking'; const st = t.skill === 'fishing' ? '' : ' · ' + (rw ? nodeNote(t) : `${nodeStock(t.x, t.y).n} left`) + (isQuayNode(t.x, t.y) ? ' · training' : ''); body = `<b>${esc(cap1(rw ? nodeLabel(t) : t.name))}</b> <span class="note">${t.skill === 'forage' ? 'reagents · grade ' + (tier + 1) : SF.SKILL[t.skill].n + ' · grade ' + (tier + 1) + ' (needs ' + SF.NODE_TIER_MIN[tier] + ')'}${st} · ${Math.hypot(t.x + .5 - P.x, t.y + .5 - P.y).toFixed(1)} m</span>`; btns = `<button class="btn sm ac" data-a="interact">Gather</button>` + (rw ? `<button class="btn sm" data-a="survey">${t.skill === 'mining' ? 'Survey' : 'Read grain'}</button>` : ''); }
@@ -20633,7 +20683,7 @@ const GQD = {
     say: '“A raw fish is half a meal. Stand beside any cooking fire, such as a kitchen hearth, an inn fire or your own campfire, open crafting, pick Cooking and cook the fish. Cooked food heals a little and sells for more. Here are two fish from the morning’s catch, and kindling in case you want a fire of your own outside the walls. Cook one for me.”',
     grant: [{ id: 'fish', qty: 2 }, { id: 'kindling', qty: 2 }],
     steps: [
-      { t: 'Cook a fish at a fire (stand beside a hearth or campfire, open crafting, Cooking, Cooked fish)', short: 'Cook a fish at a fire', need: 1, ev: e => e.type === 'make' && e.out === 'cookedfish' ? e.qty : 0, at: () => gqNpc(GQD.CK1) }],
+      { t: 'Cook a fish at a fire (the Castle Kitchens hearth, or a campfire of your own outside the walls; stand beside it, open crafting, Cooking, Cooked fish)', short: 'Cook a fish at the castle hearth', need: 1, ev: e => e.type === 'make' && e.out === 'cookedfish' ? e.qty : 0, at: () => abHearth() || gqNpc(GQD.CK1) }],   // the Fish Hall has no fire: show the way to the Castle Kitchens hearth
     reward: { gold: 10 }, done: '“Hot and good. Eat it when you are hurt, or sell it. Stews and pies come with practice.”',
     next: 'More starter errands open in a later build.' },
   NT1: { id: 'NT1', guild: 'abbank', npc: 'banker', town: 'abeerdoom', giver: 'Aldous Penwright', after: 'BK1', skill: 'itemidentification', min: 0, plain: true, n: 'A Note for the Road',
@@ -20654,7 +20704,7 @@ const GQD = {
     next: 'More starter errands open in a later build.' },
   RP1: { id: 'RP1', guild: 'abforgeyard', npc: 'smith', town: 'abeerdoom', giver: 'Tobias Ironhand', skill: 'blacksmithy', min: 0, plain: true, n: 'Mend What Wears',
     say: '“Gear wears: every blow you take, every swing you make, takes a little off. See the condition in your pack. A worn piece protects less and breaks in the end, and each mending costs it a little of its best. Metal is mended at a forge or anvil with a repair kit, wood and cloth at a bench. Here is a chipped practice dagger, no good to a buyer, and three repair kits (a try can fail and uses up its kit). Take it to the anvil at the mine forge and mend it. Do not wait until your own gear is nearly gone.”',
-    grant: [{ id: 'dagger', qty: 1, starter: true, worn: .55 }, { id: 'repairkit', qty: 3 }],
+    grant: [{ id: 'dagger', qty: 1, starter: true, worn: .85 }, { id: 'repairkit', qty: 3 }],   // .85: at Blacksmithy 0 a try succeeds about 6 in 10 (at .55 the repair difficulty put a new character at 0 %, so the 3 kits were always lost)
     steps: [
       { t: 'Mend the chipped practice dagger at an anvil or forge with a repair kit (use the repair option on it in your pack; gear of your own wears the same way)', short: 'Mend the practice dagger', need: 1, ev: e => e.type === 'repair' ? 1 : 0, at: () => gqNpc(GQD.RP1) }],
     reward: { gold: 15 }, done: '“Good as it will get. Mend early, mend often, and buy new when the maximum falls too low.”',
@@ -20784,6 +20834,7 @@ const stepShort = s => typeof s.short === 'function' ? s.short() : s.short;
 const stepText = s => typeof s.t === 'function' ? s.t() : s.t;
 const abMineFace = () => { const a = (typeof AB !== 'undefined' && AB.anchors && AB.anchors.mine_mouth) || { x: 591.5, y: 846.6 }; return { x: a.x, y: a.y - 1.5 }; };
 const abMineForge = () => { const a = (typeof AB !== 'undefined' && AB.anchors && AB.anchors.mine_forge) || { x: 566.5, y: 855.6 }, f = STATIONS.find(t => t.k === 'forge' && t.town === 'abeerdoom' && Math.hypot(t.x + .5 - a.x, t.y + .5 - a.y) < 6); return f ? { x: f.x, y: f.y + 1 } : { x: a.x, y: a.y }; };   // the forge itself, so the guide arrow leads to a spot where crafting works
+const abHearth = () => { const f = STATIONS.find(t => t.k === 'fire' && t.town === 'abeerdoom'); return f ? { x: f.x + .5, y: f.y + 1.6 } : null; };   // the Castle Kitchens hearth (src/abeerdoom.js), the capital's public cooking fire
 const abSmeltPct = () => Math.round(SF.craftPlan(P, P.pack, SF.RECIPE.ironbar, 'iron').chance * 100);
 /* step completion. Counter steps observe committed actions after acceptance. */
 function stepDone(d, q, i) {
@@ -21292,7 +21343,7 @@ function wipeRefused() {
 function saveExportNow() { if (!P) return; try { exportSave(JSON.stringify(saveData()), 'Shardfall_' + String(P.name || 'character').replace(/[^\p{L}\p{N}_-]+/gu, '_') + '_unsaved.json'); } catch (e) { console.warn(e); } }
 function saveData() {
   {
-    const c = {}; for (const k of ['name', 'x', 'y', 'str', 'dex', 'int', 'hp', 'stam', 'mana', 'skills', 'pack', 'bank', 'equip', 'look', 'bound', 'quest', 'freeLessons', 'hotbar', 'ghost', 'ghostAt', 'gainLog', 'recipeN', 'cx', 'skillPool', 'combatMig', 't2aMig', 'camp', 'eqMig', 'bandSeq', 'bandDone', 'lowerRank', 'statLocks', 'charId', 'created', 'report', 'deathSafe', 'greenhand', 'stabled']) c[k] = P[k];   // stabled: UOR-5a, pets kept at the stables (src/stables.js)
+    const c = {}; for (const k of ['name', 'x', 'y', 'str', 'dex', 'int', 'hp', 'stam', 'mana', 'skills', 'pack', 'bank', 'equip', 'look', 'bound', 'quest', 'freeLessons', 'hotbar', 'ghost', 'ghostAt', 'gainLog', 'recipeN', 'cx', 'skillPool', 'combatMig', 't2aMig', 'camp', 'eqMig', 'bandSeq', 'bandDone', 'lowerRank', 'statLocks', 'charId', 'created', 'report', 'deathSafe', 'greenhand', 'stabled', 'mount']) c[k] = P[k];   // stabled: UOR-5a, pets kept at the stables (src/stables.js)
     c.cx = Object.assign({}, P.cx, { tchests: treasureSave() }); delete c.cx.tchest;   // v0.61.3: every dug treasure chest
     if (typeof shipsSave === 'function') c.cx.ships = shipsSave();   // UOR-6: player ships and their holds (src/ships.js)
     c.bandage = bandageSave();
@@ -21459,6 +21510,7 @@ function boot(saved, fresh) {
   P.bandage = null; if (saved) bandageLoad(saved.char.bandage); P.prep = null; P.held = null; if (saved) statusLoad(saved.char);          // an application in flight resumes once, never twice
   if (saved) for (const pt of saved.pets || []) { if (!pt) continue; const d = MON[pt.type]; if (!d) continue; const at = petLoadPos(pt, saved.char);
     addEnt({ kind: 'pet', type: pt.type, name: pt.name || 'your ' + d.n, x: at.x, y: at.y, hp: Math.min(pt.hp, d.hp), max: d.hp, state: '', home: { x: at.x, y: at.y }, sect: 0, ward: 0, order: pt.order === 'stay' ? 'stay' : 'follow', slots: pt.slots || 1, target: null, loyal: pt.loyal === undefined ? SF.SK.LOYALTY.max : pt.loyal, fedAt: GT - (pt.fedAgo || 0), savedAid: typeof pt.aid === 'string' ? pt.aid : null, owner: pt.owner || P.charId || null, ...(d.pack ? { cont: Object.assign(SF.newContainer('beast', null), { items: Array.isArray(pt.pack) ? pt.pack.filter(SF.itemShapeOk) : [] }) } : {}) }); }   // UOR-5b: a pack animal's pack
+  if (typeof rideLoad === 'function') { if (!saved) P.mount = null; rideLoad(); rideHud(); }   // UOR-5c: the horse you ride (char.mount, src/mounts.js)
   mageryBoot(saved);
   $('#cc').hidden = true; document.body.classList.toggle('mirror', SETTINGS.mirror); try { SFXA.inWorld(); } catch (e) { }
   const startTown = !saved && P.created && P.created.town !== 'quay' ? SF.CREATION.TOWN[P.created.town].n : null;
@@ -22969,7 +23021,7 @@ function stableOut(d) {
   const n = stableHere(); if (!n) return; const rows = stableRows(), i = rows.findIndex(r => r.id === d.id);
   if (i < 0) { say(n, SF.SK.STABLE_LINES.none); return renderPanel(); }
   const r = rows[i], md = MON[r.type];
-  if (tamedPets().length >= SF.SK.PET_LIMIT) { say(n, SF.SK.STABLE_LINES.full); log(SF.SK.STABLE_LINES.full, '#ffb070'); return; }
+  if (petCount() >= SF.SK.PET_LIMIT) { say(n, SF.SK.STABLE_LINES.full); log(SF.SK.STABLE_LINES.full, '#ffb070'); return; }
   const due = SF.SK.stableDue(r.since, Date.now());
   if (!SF.SK.stablePay(P, due).ok) { const l = SF.SK.STABLE_LINES.owe(due); say(n, l); log(l, '#ffb070'); return; }
   const at = petFreeSpot(P.x + .8, P.y + .8, r.type) || { x: P.x, y: P.y };
@@ -23021,11 +23073,16 @@ function packBuyBlock(n) {
   const on = typeof ONW !== 'undefined' && ONW; if (on && !(ONW.counter && ONW.counter.stable && ONW.counter.stable.sells && ONW.counter.stable.sells.length)) return '';
   let h = '<div class="sec">Pack animals</div><p class="note">Tame and ready: it follows you and carries a pack of its own. Tap it and press Pack to load or unload. If it dies, its pack lies where it fell for anyone to take.</p>';
   for (const id in SF.SK.PACK_BEASTS) { const B = SF.SK.PACK_BEASTS[id]; h += `<div class="row"><span class="nm">${esc(cap1(B.n))} <span class="note">carries ${B.wt} wt</span></span>${btn('packbuy', 'Buy · ' + B.price + ' g', { t: id }, 'ac')}</div>`; }
+  const sells = on ? ONW.counter.stable.sells.map(o => o.t) : Object.keys(SF.SK.MOUNTS || {});   // UOR-5c: the riding horse (src/mounts.js)
+  const rides = Object.keys(SF.SK.MOUNTS || {}).filter(id => sells.includes(id) && MON[id]);
+  if (rides.length) { h += '<div class="sec">Riding horses</div><p class="note">Tame and saddled. Tap it and press Ride (R): a mounted walk is a run, and a gallop is faster still. A heavy blow may throw you.</p>';
+    for (const id of rides) { const B = SF.SK.MOUNTS[id]; h += `<div class="row"><span class="nm">${esc(cap1(B.n))}</span>${btn('packbuy', 'Buy · ' + B.price + ' g', { t: id }, 'ac')}</div>`; } }
   return h;
 }
 function packBuy(d) {   // offline (online: src/online.js owCounterAct 'packbuy')
-  const n = stableHere(); if (!n) return; const B = SF.SK.PACK_BEASTS[d.t];
-  const why = SF.SK.packBuyRefusal({ type: d.t, pets: tamedPets().length, gold: SF.count(P.pack, 'gold') });
+  const n = stableHere(); if (!n) return; if (SF.SK.MOUNTS && SF.SK.MOUNTS[d.t]) return rideBuy(n, d.t);   // UOR-5c: a riding horse (src/mounts.js)
+  const B = SF.SK.PACK_BEASTS[d.t];
+  const why = SF.SK.packBuyRefusal({ type: d.t, pets: petCount(), gold: SF.count(P.pack, 'gold') });
   if (why) { say(n, why); log(why, '#ffb070'); return; }
   SF.removeQty(P.pack, 'gold', B.price);
   const md = MON[d.t], at = petFreeSpot(P.x + .8, P.y + .8, d.t) || { x: P.x, y: P.y };
@@ -23072,6 +23129,96 @@ function packMove(d, load) {
 Object.assign(PANELS, { beastpack: packPanel });
 Object.assign(ACT, { packbuy: packBuy, beastopen: packOpen, beasttake: d => packMove(d, false), beastput: d => packMove(d, true) });
 Object.assign(window.__SF, { PACK_ART, packSpecies, packDrop, packOpen, packBuy, packMove, isPackBeast });
+/* Mounts (UOR-5c, docs/design/MOUNTS.md): riding a horse, offline and the page's half online. The rules are src/skills.js SK.RIDE,
+   SK.rideRefusal, SK.rideThrown and SK.MOUNTS (shared with the server, server/src/world/world.ts rideOp):
+     · tap a tamed horse of yours within SK.RIDE.reach and press Ride (or press R near it): you mount it. While you ride, the horse
+       is out of the world and travels with you (stairs, recall, gates); it still takes a follower place (petCount);
+     · a mounted walk is a foot run and a gallop is faster still for half the stamina (game.js playerMove; online shared/movement.js
+       ctxFor with the same numbers); the lance's mounted charge applies (src/procs.js innateMul);
+     · R, the Dismount button or tapping Ride again gets you down; a heavy blow may throw you (SK.rideThrown); you dismount when you
+       die (the horse waits beside your body, told to stay); you never ride onto a ship;
+     · every stablemaster sells a riding horse, tame, for SK.MOUNTS.horse.price gold from the backpack (src/packbeasts.js packBuyBlock).
+   Offline the horse you ride is saved on the character (char.mount: { id, type, name, hp, loyal, fedAgo, slots }); it keeps its
+   actor id while you ride (released, then claimed again when it steps back into the world, as the stables do). Online the server
+   keeps the row (rd: 1 in game.characters.pets) and sends rd (its kind) on the rider: P.mount / e.mount = { type }.
+   Art: a stand-in until the riding renders (UOR-5d, the owner's PC): the horse's own bestiary sheet under the rider, the rider's
+   upper body drawn on its back (rideSeat). No new art, no Ludo. */
+const RIDE_ART = { seat: 38, hip: 30, back: 4 };   // px at 1x: the saddle's height above the horse's feet, the rider's hip above its own feet, how far the rider sits back
+const rideTypeOf = e => { const m = e && (e === P ? P.mount : e.mount); if (!m || e.ghost || e.form) return null; const t = typeof m === 'string' ? m : m.type; return MON[t] ? t : null; };
+const isRideable = e => !!(e && e.kind === 'pet' && e.type && SF.SK.rideable(e.type));
+/* the saved row read back (offline): a known kind that can be ridden, whole numbers; anything else is dropped */
+function rideLoad() {
+  const m = P.mount; if (!m) { P.mount = null; return; }
+  if (typeof m !== 'object' || !MON[m.type] || !SF.SK.rideable(m.type)) { P.mount = null; return; }
+  const d = MON[m.type]; P.mount = { id: typeof m.id === 'string' ? m.id : null, type: m.type, name: typeof m.name === 'string' ? m.name.slice(0, 60) : 'your ' + d.n, hp: Math.max(1, Math.min(d.hp, Math.ceil(+m.hp || d.hp))), loyal: Number.isFinite(m.loyal) ? m.loyal : SF.SK.LOYALTY.max, fedAgo: Number.isFinite(m.fedAgo) ? Math.max(0, m.fedAgo) : 0, slots: m.slots || 1, ...(Number.isSafeInteger(m.vari) && m.vari >= 0 ? { vari: m.vari } : {}) };
+  if (P.ghost) rideDown('quiet', { stay: true });   // a ghost saved in the saddle (older builds never did this): the horse waits beside it
+}
+/* the horse for a Ride press: the one you tapped, else the nearest of yours in reach */
+function rideTarget() {
+  const s = P.sel; if (isRideable(s) && !s.gone && (!s.owner || !P.charId || s.owner === P.charId) && !s.foreign) return s;
+  let best = null, bd = 1e9; for (const e of ents) if (isRideable(e) && !e.gone && !e.foreign && !e.summon && (!e.owner || !P.charId || e.owner === P.charId)) { const d = dist(e, P); if (d < bd) { bd = d; best = e; } }
+  return best;
+}
+function rideToggle() { if (P.mount) return rideDismount(); const t = rideTarget(); if (!t) return log('You have no horse here. Every stablemaster sells a riding horse.', '#ffb070'); rideMount(t); }
+function rideMount(e) {
+  e = e || rideTarget();
+  const why = SF.SK.rideRefusal({ ghost: !!P.ghost, mounted: !!P.mount, pet: !!e && e.kind === 'pet' && !e.foreign, type: e && e.type, dead: !!e && (e.dead || e.hp <= 0), ship: !!P.ship, far: !!e && dist(e, P) > SF.SK.RIDE.reach });
+  if (why) return log(why, '#ffb070');
+  if (typeof ONW !== 'undefined' && ONW) { if (!ONW.pets) return log('Riding is not open on this server.', '#ffb070'); owSend('pet', { op: 'ride', nid: e.nid }); return; }
+  P.mount = { id: aidOf(e), type: e.type, name: e.name, hp: Math.max(1, Math.ceil(e.hp)), loyal: e.loyal, fedAgo: Math.max(0, GT - (e.fedAt || GT)), slots: e.slots || 1, vari: bsVariantOf(e) };   // vari: its coat, drawn the same under you
+  if (P.sel === e) P.sel = null; rmEnt(e); if (WS && e.actorId) WS.ids.release(e.actorId);   // its id comes back with it (src/stables.js does the same)
+  const line = SF.SK.RIDE_LINES.up(MON[e.type].n); log(line, '#e8d8b0'); try { snd('ui.open'); } catch (x) { }
+  simEmit('PetRidden', { actor: aidOf(P), pet: P.mount.id, type: e.type }); rideHud(); save(); renderPanel();
+}
+function rideDismount() { if (!P.mount) return; if (typeof ONW !== 'undefined' && ONW) { owSend('pet', { op: 'dismount' }); return; } rideDown(SF.SK.RIDE_LINES.down); }
+/* offline: the horse steps back into the world beside you (stay: told to stay, as after a fall or a death) */
+function rideDown(line, o) {
+  const m = P.mount; if (!m) return null; o = o || {}; P.mount = null;
+  const d = MON[m.type], at = petFreeSpot(P.x + .8, P.y + .8, m.type) || { x: P.x, y: P.y };
+  const e = d ? addEnt({ kind: 'pet', type: m.type, name: m.name, x: at.x, y: at.y, hp: Math.min(m.hp, d.hp), max: d.hp, state: '', home: { x: at.x, y: at.y }, sect: P.sect || 0, ward: 0, order: o.stay ? 'stay' : 'follow', slots: m.slots || 1, target: null, loyal: m.loyal, fedAt: GT - (m.fedAgo || 0), savedAid: m.id, owner: P.charId || null, ...(m.vari !== undefined ? { vari: m.vari } : {}) }) : null;
+  if (line && line !== 'quiet') log(line, o.stay ? '#ffb070' : '#e8d8b0');
+  simEmit('PetDismounted', { actor: aidOf(P), pet: m.id, why: o.why || 'down' }); rideHud(); save();
+  return e;
+}
+/* damagePlayer: a heavy blow may throw you (offline; the server rolls its own) */
+function rideHit(amt) { if (!P.mount || P.ghost || !(amt > 0)) return; if (SF.SK.rideThrown(amt, SF.maxHp(P), R())) rideDown(SF.SK.RIDE_LINES.thrown, { stay: true, why: 'thrown' }); }
+/* playerDies: the horse waits by the body */
+function rideDied() { if (P.mount) rideDown(SF.SK.RIDE_LINES.died, { stay: true, why: 'died' }); }
+/* the Dismount button (shown only while riding) */
+function rideHud() { const b = typeof $ === 'function' && $('#b-ride'); if (b) b.hidden = !(P && P.mount && !P.ghost); }
+/* online: the server's answer (combat { k: 'ride' }): rd is the kind you ride, or none */
+function owRideNews(p, t) {
+  if (t === P || p.t === (ONW && ONW.nid)) { const was = !!P.mount; P.mount = p.rd && MON[p.rd] ? { type: p.rd } : null; ONW.ctx = Object.assign(SF_MOVEMENT.ctxFor(SF, P), { ghost: P.ghost });
+    if (p.own && p.msg) { log(p.msg, p.why === 'thrown' || p.why === 'died' ? '#ffb070' : '#e8d8b0'); if (was !== !!P.mount) try { snd('ui.open'); } catch (x) { } }   // the rider's own answer carries the line; the view's copy only the state
+    rideHud(); return; }
+  if (t && t.kind === 'remote') t.mount = p.rd && MON[p.rd] ? p.rd : null;
+}
+/* ---- drawing (game.js drawEnt0): the horse under the rider, then the rider's upper body in the saddle ---- */
+function rideSeat(g, e, type, x, y) {
+  const h = e._rideH || (e._rideH = { type, id: (e.id || 0) + 7, x: 0, y: 0, sect: 0, speed: 0 });
+  if (h.type !== type) { h.type = type; delete h.vari; }
+  const mv = e === P && P.mount && P.mount.vari; if (Number.isSafeInteger(mv)) h.vari = mv;   // offline: the coat of the horse you mounted
+  h.x = e.x; h.y = e.y; h.sect = e.sect || 0; h.speed = Math.max(e.speed || 0, e === P && P.sprinting ? 2 : 0);
+  if (!(BSL[type] || bsLoad(type), BSI[type]) || !drawBestiary(g, h, x, y)) return null;
+  const s = (MON[type].artScale || 1) / 1.3, seat = RIDE_ART.seat * s, lift = seat - RIDE_ART.hip, sv = { speed: e.speed, sprinting: e.sprinting };
+  const bx = [0, .7, 1, .7, 0, -.7, -1, -.7][e.sect || 0] * RIDE_ART.back;   // a little toward the horse's tail, by its facing (atlas order S, SW, W, NW, N, NE, E, SE)
+  g.save(); g.beginPath(); g.rect(x - 200, y - 400, 400, 400 - seat + 3); g.clip(); g.translate(bx, -lift);
+  e.speed = 0; e.sprinting = false; return sv;
+}
+function rideSeatEnd(g, e, sv) { g.restore(); e.speed = sv.speed; e.sprinting = sv.sprinting; }
+/* the stablemaster's riding horse, offline (online: src/online.js owCounterAct 'packbuy', the counter's 'beast') */
+function rideBuy(n, t) {
+  const B = SF.SK.MOUNTS[t]; const why = SF.SK.packBuyRefusal({ type: t, pets: petCount(), gold: SF.count(P.pack, 'gold') });
+  if (why) { say(n, why); log(why, '#ffb070'); return; }
+  SF.removeQty(P.pack, 'gold', B.price);
+  const md = MON[t], at = petFreeSpot(P.x + .8, P.y + .8, t) || { x: P.x, y: P.y };
+  addEnt({ kind: 'pet', type: t, name: 'your ' + md.n, x: at.x, y: at.y, hp: md.hp, max: md.hp, state: '', home: { x: at.x, y: at.y }, sect: 0, ward: 0, order: 'follow', slots: 1, target: null, loyal: SF.SK.LOYALTY.max, fedAt: GT, owner: P.charId || null });
+  const line = SF.SK.RIDE_LINES.sold; say(n, line); log(line, '#e8d8b0');
+  try { snd('loot.coin'); } catch (x) { } simEmit('ItemTransferred', { actor: aidOf(P), what: t, gold: B.price, from: aidOf(n) });
+  save(); renderPanel();
+}
+Object.assign(ACT, { ride: () => rideToggle(), dismount: () => rideDismount() });
+Object.assign(window.__SF, { RIDE_ART, petCount, rideTypeOf, rideMount, rideDismount, rideToggle, rideDown, rideHit, rideDied, rideLoad, rideBuy, owRideNews });
 /* ================= THE BANNER WAR in the world (BW-02): strongholds, banner stones and town standards ================= /
    docs/design/BANNER_WAR.md §6. The war itself is fought online (server/src/world/banner.ts, the rules in shared/banner.js, SF_BANNER);
    this file puts its places into the one world map, the same offline and online, so the export (tools/export-world.py) carries them:
@@ -23359,6 +23506,7 @@ function shipOpenPlank(s, i) {
   if (s.locked) s.locked = false; s.planks[i] = true; sndAt('door.open', { x: s.x, y: s.y }); return '';
 }
 function shipBoard(s) {
+  if (P.mount) return log(SF.SK.RIDE_LINES.board, '#ffb070');   // UOR-5c: never ride onto a deck (the server refuses it too)
   if (ONW) return shipOnSend('board', s);
   if (!s || P.ship || P.dead) return; const p = shipNearPlank(s, P.x, P.y); if (p.d > SHX.BOARD_REACH) return log('Walk up to her plank.', '#ffb070');
   const why = shipOpenPlank(s, p.i); if (why) return log(why, '#ffb070');
@@ -25205,7 +25353,7 @@ const KB = { listen: null, conflict: null, cache: null, key: null, msg: '' };
 const kbListening = () => { if (KB.listen && PANEL !== 'keys') { KB.listen = null; KB.conflict = null; } return !!KB.listen; };
 const KB_RESERVED = new Set(['w', 'a', 's', 'd', ' ', 'tab', 'escape', 'shift', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright', '1', '2', '3', 'enter']);
 const KB_WIN = [['ui:character', 'Character (paper doll)', 'c'], ['ui:bag', 'Backpack', 'b'], ['ui:journal', 'Journal and quests', 'l'], ['ui:spells', 'Spellbook', 'p'], ['ui:skills', 'Skills', 'k'], ['ui:map', 'World map', 'm'], ['ui:menu', 'Options', 'o'], ['ui:log', 'Event log', null]];
-const KB_ACT = [['act:cycle', 'Next target', 'q'], ['act:interact', 'Interact (talk, gather, loot)', 'e'], ['act:firstaid', 'Bandage yourself', 'f']];
+const KB_ACT = [['act:cycle', 'Next target', 'q'], ['act:interact', 'Interact (talk, gather, loot)', 'e'], ['act:firstaid', 'Bandage yourself', 'f'], ['act:ride', 'Mount or dismount your horse', 'r']];
 const KB_UIOPEN = { 'ui:bag': 'bag', 'ui:journal': 'journal', 'ui:spells': 'spells', 'ui:skills': 'skills', 'ui:menu': 'menu', 'ui:log': 'log' };
 function kbStoreKey() { return P ? 'shardfall.keys.v1.' + String(P.charId || P.name || 'player').slice(0, 80) : null; }
 function kbLoad() {
@@ -25246,6 +25394,7 @@ function kbRun(id) {
   if (kind === 'act' && what === 'cycle') return ACT.cycle();
   if (kind === 'act' && what === 'interact') return interact();
   if (kind === 'act' && what === 'firstaid') return firstAid(P);
+  if (kind === 'act' && what === 'ride') return rideToggle();   // UOR-5c (src/mounts.js)
   if (kind === 'spell') return castSlot(what);
   if (kind === 'act') return useEntry({ k: 'act', id: what });
 }
@@ -26296,7 +26445,9 @@ if (typeof window !== 'undefined' && window.__GM) Object.assign(window.__GM, { i
    backpack leaves the offer), trade { k: 'done', id, got, gave } when both accepted the same rev and the offers changed hands
    (then combat { k: 'saved' | 'unsaved', what: 'trade' } once the database holds both sides, written as one transaction), and
    trade { k: 'closed', id, why } when it ends without a trade (a cancel, a death, a disconnect, walking apart, five idle
-   minutes). Refusals: combat { k: 'refused', what: 'trade', reason }.
+   minutes). Refusals: combat { k: 'refused', what: 'trade', reason }. Since build vNEXT (UOR-3g, pets through the window, no
+   version change): trade { op: 'pet' | 'unpet', id, pet } puts one of your live pets (its actor nid) on your side or takes it
+   back; each side's view carries pets: [{ nid, type, name, loyal }] when it holds any, and done carries pets: { got, gave }.
    Since build vNEXT (MP-08a, ignoring another player's speech; no version change): ignore { op: 'add' | 'remove', id } (id: the
    other character's id, as presence and actor.enter carry it) adds that character to your ignore list or takes it off. The list
    is kept by the server with your character (at most P.IGNORE_MAX), comes back as character.ignores in the welcome
@@ -26483,9 +26634,9 @@ if (typeof window !== 'undefined' && window.__GM) Object.assign(window.__GM, { i
     UNAUTHORIZED: 4001, FORBIDDEN: 4003, TAKEN_OVER: 4004, PROTOCOL: 4005, RATE_LIMIT: 4008, TOO_MANY: 4009, SESSION_ENDED: 4010 };   // TOO_MANY: too many sockets for the account or the address (MP-01-03)
 
   P.CLIENT = ['hello', 'ping', 'resync', 'move', 'target', 'war', 'resurrect', 'item', 'counter', 'say', 'door', 'gather', 'cast', 'craft', 'chest', 'lever', 'hotbar', 'fixture', 'gate', 'pet', 'hide', 'ignore', 'trade', 'law', 'thief', 'bard', 'lore', 'track', 'help', 'lock', 'party', 'guild', 'house', 'board', 'voyage', 'ship', 'banner', 'vendor'];
-  P.TRADE_OPS = ['open', 'add', 'remove', 'gold', 'accept', 'unaccept', 'cancel'];   // MP-06-02: secure two-party trade (docs/server/TRADE.md)
+  P.TRADE_OPS = ['open', 'add', 'remove', 'gold', 'accept', 'unaccept', 'cancel', 'pet', 'unpet'];   // UOR-3g: pet / unpet { id, pet }, one of your pets on your side   // MP-06-02: secure two-party trade (docs/server/TRADE.md)
   P.BARD_OPS = ['play', 'peace', 'entice', 'provoke'];   // MP-05-08c: Musicianship, Peacemaking (an area), Enticement { nid }, Provocation { nid, nid2 }
-  P.PET_OPS = ['tame', 'stop', 'follow', 'stay', 'attack', 'release', 'feed', 'vet', 'lore', 'herd', 'pack', 'load', 'unload'];   // UOR-5b: pack { nid } shows a pack animal's pack, load / unload { nid, item, qty? } move a stack into or out of it   // MP-05-07: taming and pet commands; MP-05-07b: feed, vet, lore, herd
+  P.PET_OPS = ['tame', 'stop', 'follow', 'stay', 'attack', 'release', 'feed', 'vet', 'lore', 'herd', 'pack', 'load', 'unload', 'ride', 'dismount'];   // UOR-5c: ride { nid } mounts one of your horses, dismount gets down (combat { k: 'ride', t, rd } to everyone in view; rd '' when on foot)   // UOR-5b: pack { nid } shows a pack animal's pack, load / unload { nid, item, qty? } move a stack into or out of it   // MP-05-07: taming and pet commands; MP-05-07b: feed, vet, lore, herd
   P.TRACK_OPS = ['look', 'follow', 'stop']; P.TRACK_KINDS = ['animals', 'monsters', 'people'];   // UOR-1e: Tracking (docs/server/TRACKING.md)
   P.SHIP_OPS = ['place', 'board', 'leave', 'plank', 'lock', 'order', 'dock'];   // UOR-6 step 2: player ships (docs/server/SHIPS.md); the hold is item { op: 'open' | 'take' | 'takeall' | 'stow', from: the ship's nid }
   P.LOCK_OPS = ['lock', 'unlock', 'pick', 'arm', 'untrap', 'stop'];   // UOR-1e: lockboxes, keys and practice boxes (docs/server/LOCKS.md)
@@ -26626,20 +26777,21 @@ if (typeof window !== 'undefined' && window.__GM) Object.assign(window.__GM, { i
       if (mv ? !(has(p, 'item') && P.isUuid(p.item)) : has(p, 'item')) return mv ? p.op + ' needs item (an item id)' : 'item is for load and unload';
       if (has(p, 'qty') && !(mv && Number.isSafeInteger(p.qty) && p.qty >= 1 && p.qty <= 1e9)) return 'qty must be a whole number from 1, for load and unload';
       for (const k of ['nid', 'at']) if (has(p, k) && !(Number.isSafeInteger(p[k]) && p[k] > 0)) return k + ' must be a positive whole number';
-      if (['tame', 'release', 'feed', 'vet', 'lore', 'herd', 'pack', 'load', 'unload'].includes(p.op) && !has(p, 'nid')) return p.op + ' needs nid';
+      if (['tame', 'release', 'feed', 'vet', 'lore', 'herd', 'pack', 'load', 'unload', 'ride'].includes(p.op) && !has(p, 'nid')) return p.op + ' needs nid';
       for (const k of ['x', 'y']) if (has(p, k) && !(typeof p[k] === 'number' && Number.isFinite(p[k]) && p[k] >= 0 && p[k] <= 100000)) return k + ' must be a map coordinate';   // MP-05-07b: herd { nid, x, y }
       if (p.op === 'herd' ? !(has(p, 'x') && has(p, 'y')) : has(p, 'x') || has(p, 'y')) return p.op === 'herd' ? 'herd needs x and y' : 'x and y are for herd';
       if (p.op === 'attack' ? !has(p, 'at') : has(p, 'at')) return p.op === 'attack' ? 'attack needs at' : 'at is for attack';
       if (p.op === 'stop' && has(p, 'nid')) return 'stop takes nothing else';
+      if (p.op === 'dismount' && has(p, 'nid')) return 'dismount takes nothing else';   // UOR-5c
       return null;
     },
     trade: p => {   // MP-06-02: open { nid }; on an open trade (id): add { item, qty? }, remove { item }, gold { gold }, accept { rev }, unaccept, cancel
-      if (!onlyKeys(p, ['op', 'nid', 'id', 'item', 'qty', 'gold', 'rev']) || !P.TRADE_OPS.includes(p.op)) return 'op must be one of ' + P.TRADE_OPS.join(', ');
-      const allowed = { open: ['nid'], add: ['id', 'item', 'qty'], remove: ['id', 'item'], gold: ['id', 'gold'], accept: ['id', 'rev'], unaccept: ['id'], cancel: ['id'] }[p.op];
+      if (!onlyKeys(p, ['op', 'nid', 'id', 'item', 'qty', 'gold', 'rev', 'pet']) || !P.TRADE_OPS.includes(p.op)) return 'op must be one of ' + P.TRADE_OPS.join(', ');
+      const allowed = { open: ['nid'], add: ['id', 'item', 'qty'], remove: ['id', 'item'], gold: ['id', 'gold'], accept: ['id', 'rev'], unaccept: ['id'], cancel: ['id'], pet: ['id', 'pet'], unpet: ['id', 'pet'] }[p.op];
       if (!onlyKeys(p, ['op'].concat(allowed))) return p.op + ' takes ' + allowed.join(', ');
-      const need = { open: ['nid'], add: ['id', 'item'], remove: ['id', 'item'], gold: ['id', 'gold'], accept: ['id', 'rev'], unaccept: ['id'], cancel: ['id'] }[p.op];
+      const need = { open: ['nid'], add: ['id', 'item'], remove: ['id', 'item'], gold: ['id', 'gold'], accept: ['id', 'rev'], unaccept: ['id'], cancel: ['id'], pet: ['id', 'pet'], unpet: ['id', 'pet'] }[p.op];
       for (const k of need) if (!has(p, k)) return p.op + ' needs ' + k;
-      for (const k of ['nid', 'id']) if (has(p, k) && !(Number.isSafeInteger(p[k]) && p[k] > 0)) return k + ' must be a positive whole number';
+      for (const k of ['nid', 'id', 'pet']) if (has(p, k) && !(Number.isSafeInteger(p[k]) && p[k] > 0)) return k + ' must be a positive whole number';
       if (has(p, 'item') && !P.isUuid(p.item)) return 'item must be an item id';
       if (has(p, 'qty') && !(Number.isSafeInteger(p.qty) && p.qty >= 1 && p.qty <= 1e9)) return 'qty must be a whole number from 1';
       if (has(p, 'gold') && !(Number.isSafeInteger(p.gold) && p.gold >= 0 && p.gold <= 1e9)) return 'gold must be a whole number from 0';
@@ -27177,13 +27329,18 @@ if (typeof window !== 'undefined' && window.__GM) Object.assign(window.__GM, { i
   };
 
   /* ctxFor(SF, ch) — the movement context for a character from the shared rules (src/rules.js, src/equipment.js) */
+  /* UOR-5c: a rider (ch.mount set: offline the saved horse row, on the server the horse's kind) walks at SK.RIDE.walk and gallops at
+     SK.RIDE.sprint × a foot run, for SK.RIDE.drain of the stamina; the one world constant MOVE_SCALE still applies in step */
   M.ctxFor = function (SF, ch) {
+    const R = ch && ch.mount && !ch.ghost && SF.SK && SF.SK.RIDE;
+    if (R) return { walk: SF.WALK * R.walk, sprint: SF.SPRINT * R.walk * R.sprint, drain: SF.SPRINT_DRAIN * R.drain, regen: SF.STAM_REGEN, delay: SF.STAM_DELAY, stamMax: SF.maxStam(ch),
+      armourSpd: SF.EQ.effective(ch).spd || 0, enc: SF.EQ.encumbrance(ch), ghost: false, ride: true };
     return { walk: SF.WALK, sprint: SF.SPRINT, drain: SF.SPRINT_DRAIN, regen: SF.STAM_REGEN, delay: SF.STAM_DELAY, stamMax: SF.maxStam(ch),
       armourSpd: SF.EQ.effective(ch).spd || 0, enc: SF.EQ.encumbrance(ch), ghost: !!ch.ghost };
   };
   return M;
 });
-const SF_RELEASE = {"build":"0.282","protocol":8,"rules":"8f9b3c1d0aadf788afe9338f459dda6bba5ccd7544480e60127db5aa795253f3"};
+const SF_RELEASE = {"build":"0.282","protocol":8,"rules":"2796cd7e007b0c0746a2b47fa6f70f20ab2eed372371f4fe65c9cae46a148217"};
 /* ---------- online play (Server Foundation v1): accounts, the online roster and the alpha presence lobby ----------
    The title screen offers Play Offline (the single-player game, saved in this browser, exactly as before) and Play Online.
    Online talks to the Shardfall server on the same origin (server/; docs/server/). It never reads or writes the offline save
@@ -28254,7 +28411,8 @@ const OW_ACTIONS = new Set(['sprint', 'map', 'mapfit', 'mapall', 'scrclose', 'ro
 const OW_PAGE_ACTS = new Set(['speak', 'trto', 'skview', 'skgrp', 'bagstyle', 'chardetails', 'csub', 'jtab', 'ipclose', 'ipcmp', 'ipmore', 'kbset', 'dsread',
   'dtub', 'bopen', 'bgo',   // UOR-1c / UOR-9b: opening a dye tub or a book, turning its pages (the writes are OW_DYEBOOK_ACTS)
   'ship', 'shipbuy', 'shipsell', 'shiptake', 'shipstow',   // UOR-6 step 2
-  'vnplace', 'vnbuy', 'vnpick', 'vnstock', 'vnprice', 'vntake', 'vngive', 'vncollect', 'vnrename', 'vndismiss']);   // UOR-4a
+  'vnplace', 'vnbuy', 'vnpick', 'vnstock', 'vnprice', 'vntake', 'vngive', 'vncollect', 'vnrename', 'vndismiss',   // UOR-4a
+  'ride', 'dismount']);   // UOR-5c: src/mounts.js sends pet { op: 'ride' | 'dismount' } itself
 const OW_HOUSE_ACTS = new Set(['hsuse', 'hsdoor', 'hsname', 'hsdoors', 'hsrekey', 'hslist', 'hsunlist', 'hseject']);   // src/housing-ui.js: online-only, sent by hsGo / hsSend
 /* Options online (MP-05-09): only the settings that stay on this device (Reduced gore among them); saving, the character and keys stay offline */
 const OW_OPTIONS = new Set(['optgore', 'names', 'zoom', 'mute', 'music', 'mirror', 'sprintt', 'optscale', 'close']);
@@ -28286,6 +28444,7 @@ function owEnter(L, w) {
   ecoSpecies();   // the wildlife species the server may send (deer, hare, bear) have their art data
   ents.unshift(P); P.sw = SF.newSwing(); P.movedAt = -99; P.drawn = false;
   P.hp = you.hp ?? P.hp; P.ghost = !!you.ghost; P.armed = false; owGhSelf(you);
+  P.mount = typeof you.rd === 'string' && MON[you.rd] ? { type: you.rd } : null; if (typeof rideHud === 'function') rideHud();   // UOR-5c: in the saddle since the last session
   ONW = { L, ignores: owIgnoreList(ch.ignores), nid: you.nid, combat: !!(w.authoritative && w.authoritative.combat), items: !!(w.authoritative && w.authoritative.items), economy: !!(w.authoritative && w.authoritative.economy), magic: !!(w.authoritative && w.authoritative.magic), gather: !!(w.authoritative && w.authoritative.gathering), craft: !!(w.authoritative && w.authoritative.crafting), chests: !!(w.authoritative && w.authoritative.chests), pets: !!(w.authoritative && w.authoritative.pets), stealth: !!(w.authoritative && w.authoritative.stealth), lore: !!(w.authoritative && w.authoritative.lore), track: !!(w.authoritative && w.authoritative.track), locks: !!(w.authoritative && w.authoritative.locks), bard: !!(w.authoritative && w.authoritative.bard), theft: !!(w.authoritative && w.authoritative.theft), trading: !!(w.authoritative && w.authoritative.trade), voyages: !!(w.authoritative && w.authoritative.voyages), partyOn: !!(w.authoritative && w.authoritative.party), guildOn: !!(w.authoritative && w.authoritative.guild), bannerOn: !!(w.authoritative && w.authoritative.banner), boardOn: !!(w.authoritative && w.authoritative.board), guild: null, ginv: null, gdir: null, party: null, pinv: null, pstat: new Map(), trade: null, counter: null, uidOf: new Map(), charId: ch.id, world, ctx: Object.assign(SF_MOVEMENT.ctxFor(SF, P), { ghost: !!you.ghost }), ps: { x: you.x, y: you.y, stam: you.stam, sect: you.sect || 0, t: you.t || 0, lastDrain: you.ld ?? -99, sc: you.sc || 0, sl: you.sl || 0 }, seq: 0, pending: [], batch: [], wasMoving: false,
     remotes: new Map(), hbTick: 0, hbSent: '', corrections: 0, lastErr: 0, acked: you.ack, notice: w.notice, viewRadius: w.world.viewRadius };
   ONW.hbSent = JSON.stringify(P.hotbar.slice(0, ONP.HOTBAR_SLOTS || 12).map(owSlotNorm));   // MP-05-03b: what the server holds now
@@ -28439,7 +28598,7 @@ function owMessage(m) {
       if (typeof p.say === 'string' && p.say) { e.state = 'tele'; e.st = GT; e.atkSt = GT; e.atkRow = e.sect || 0; e.mode = 'melee'; e.recUntil = GT + ((MON[p.type] && MON[p.type].tele) || .6) + 2; try { say(e, p.say); monSound(e, 'idle'); } catch (er) { } }   // MP-04-04c: out of hiding with a shout ('Ambush!'), its blow already winding up (game.js aiMon)
       return;
     }
-    const e = { kind: 'remote', id: 'r' + p.nid, nid: p.nid, characterId: p.characterId, name: p.name, form: OW_FORM(p.form), title: p.title, look: CR.normalizeLook(p.appearance || {}), equip: Object.assign(emptyEquip(), p.equip || {}), ghost: !!p.ghost, gh: !!p.gh, g: Number.isSafeInteger(p.g) ? p.g : 0, ga: typeof p.ga === 'string' ? p.ga.slice(0, 4) : '', bs: OW_BS[p.bs] || '', sc: OW_STD_TOWN[p.sc] ? p.sc : '', noto: SF_LAW.LONG[p.noto] || 'innocent',   // MP-08c: guild and abbreviation   // the PvP law: grey or red (docs/design/PVP_LAW.md)
+    const e = { kind: 'remote', id: 'r' + p.nid, nid: p.nid, characterId: p.characterId, name: p.name, form: OW_FORM(p.form), title: p.title, look: CR.normalizeLook(p.appearance || {}), equip: Object.assign(emptyEquip(), p.equip || {}), ghost: !!p.ghost, gh: !!p.gh, g: Number.isSafeInteger(p.g) ? p.g : 0, ga: typeof p.ga === 'string' ? p.ga.slice(0, 4) : '', bs: OW_BS[p.bs] || '', sc: OW_STD_TOWN[p.sc] ? p.sc : '', mount: typeof p.rd === 'string' && MON[p.rd] ? p.rd : null, noto: SF_LAW.LONG[p.noto] || 'innocent',   // MP-08c: guild and abbreviation   // the PvP law: grey or red (docs/design/PVP_LAW.md)
       x: p.x, y: p.y, sect: p.sect, speed: p.speed, hp: 1, max: 1, buf: [[now, p.x, p.y, p.sect, p.speed]] };
     W.remotes.set(p.nid, e); ents.push(e); owBar();
   } else if (m.type === 'combat') owCombat(p);
@@ -28561,6 +28720,7 @@ function owCombat(p) {
   if (p.k === 'track') { owTrackNews(p); return; }   // UOR-1e
   if (p.k === 'lock') { owLockNews(p); return; }   // UOR-1e
   if (p.k === 'ship') { shipOnNews(p); return; }   // UOR-6 step 2 (src/ships.js)
+  if (p.k === 'ride') { if (typeof owRideNews === 'function') owRideNews(p, t); return; }   // UOR-5c (src/mounts.js)
   if (p.k === 'bard' || p.k === 'song') { owSongNews(p); return; }   // MP-05-08c
   if (p.k === 'theft') { owTheftNews(p, me); return; }   // MP-05-08b
   if (p.k === 'shout') { if (t && typeof p.say === 'string' && p.say) try { say(t, p.say); } catch (e) { } return; }   // MP-05-08b: a creature that caught a thief
@@ -30008,7 +30168,7 @@ function owCounterAct(a, d) {
   if (a === 'notewrite') { const el = document.getElementById('notegold'), n = el ? Math.floor(+el.value) : 0; if (!(n >= SF.NOTE.MIN && n <= SF.NOTE.MAX)) return log(`A note is written for ${SF.goldText(SF.NOTE.MIN)} to ${SF.goldText(SF.NOTE.MAX)} gold.`, '#ffb070'); NOTE_UI.v = n; send({ op: 'note', qty: n }); try { snd('ui.page'); } catch (x) { } return; }   // UOR-1a: the server writes it from the bank
   if (a === 'stablein') { const nid = +d.p; if (Number.isSafeInteger(nid) && nid > 0) send({ op: 'stable', pet: nid }); return; }   // UOR-5a: the server checks the pet, the slots and the fee
   if (a === 'stableout') { if (typeof d.id === 'string' && d.id) send({ op: 'claim', row: d.id }); return; }
-  if (a === 'packbuy') { if (SF.SK.PACK_BEASTS[d.t]) send({ op: 'beast', itemDef: d.t }); return; }   // UOR-5b: the server checks the gold and the follower place
+  if (a === 'packbuy') { if (SF.SK.beastForSale(d.t)) send({ op: 'beast', itemDef: d.t }); return; }   // UOR-5c: the riding horse too   // UOR-5b: the server checks the gold and the follower place
   if (a === 'nrepair') { const sid = owSidOf(d.u); if (sid) { send({ op: 'repair', item: sid }); try { snd('craft.smith'); } catch (x) { } } return; }   // gold sinks: the server checks the keeper, the piece and the price
   if (a === 'notecash') { const sid = owSidOf(d.u); if (sid) { send({ op: 'cash', item: sid }); try { snd('loot.coin'); } catch (x) { } } return; }
   if (a === 'dep' || a === 'wd' || a === 'sell') {
@@ -30026,7 +30186,7 @@ function owCounterAct(a, d) {
    Tap another player and press Trade (within 3 m). Both see one window: what each side offers, the gold, and whether each has
    accepted. The server keeps the offers; nothing leaves a backpack until both accept the same offer, and any change takes both
    acceptances back. The page only names items by their server id and sends the revision it shows with Accept. */
-const OW_TRADE_ACTS = new Set(['tropen', 'tradd', 'trrem', 'trgold', 'tracc', 'trunacc', 'trcan']);
+const OW_TRADE_ACTS = new Set(['tropen', 'tradd', 'trrem', 'trgold', 'tracc', 'trunacc', 'trcan', 'trpet', 'trunpet']);   // UOR-3g: trpet / trunpet, a pet on your side
 function owTradeOpen() {
   const t = P.sel; if (!t || t.kind !== 'remote') return log('Tap another player, then press Trade.', '#ffb070');
   if (P.ghost) return log('Ghosts cannot trade.', '#ffb070'); if (t.ghost) return log('You cannot trade with a ghost.', '#ffb070');
@@ -30043,7 +30203,11 @@ function owTrade(p) {
   if (p.k === 'done') {
     if (W.trade && W.trade.id === p.id) { W.trade = null; if (PANEL === 'trade') closePanel(); }
     const list = l => (l || []).map(i => (i.qty > 1 ? i.qty + ' ' : '') + (SF.ITEMS[i.itemDef] ? SF.ITEMS[i.itemDef].n.toLowerCase() : i.itemDef)).join(', ') || 'nothing';
-    log(`Trade done. You gave ${list(p.gave)} and received ${list(p.got)}.`, '#a0e0a0'); try { snd('loot.coin'); } catch (x) { } return;
+    const pets = l => (l || []).map(x => 'a tame ' + ((MON[x.type] && MON[x.type].n) || x.type).toLowerCase());   // UOR-3g
+    const gave = list(p.gave), got = list(p.got), pg = p.pets ? pets(p.pets.gave) : [], pr = p.pets ? pets(p.pets.got) : [];
+    const join = (s, extra) => extra.length ? (s === 'nothing' ? extra.join(', ') : s + ', ' + extra.join(', ')) : s;
+    log(`Trade done. You gave ${join(gave, pg)} and received ${join(got, pr)}.`, '#a0e0a0');
+    if (pr.length) log('Your new pet follows you now. Feed it to keep it loyal.', '#9fd0ff'); try { snd('loot.coin'); } catch (x) { } return;
   }
   if (p.k === 'closed') { if (W.trade && W.trade.id === p.id) { W.trade = null; if (PANEL === 'trade') closePanel(); } log(p.why || 'The trade is cancelled.', '#ffb070'); }
 }
@@ -30051,8 +30215,12 @@ const owTradeItem = o => Object.assign(SF.newItem(o.itemDef, o.qty), o.props || 
 function owTradePanel() {
   const t = ONW && ONW.trade; if (!t) return null;
   const side = (s, mine) => (s.items.length ? s.items.map(o => { const it = owTradeItem(o); return `<div class="row">${rowIcon(it)}<span class="nm">${esc(iname(it))}</span>${mine ? btn('trrem', 'Take back', { s: o.id }) : ''}</div>`; }).join('') : '<p class="note">Nothing yet.</p>')
+    + (s.pets || []).map(o => `<div class="row"><span class="nm">Pet: a tame ${esc(String(o.name).toLowerCase())}${o.loyal ? ' (' + esc(SF.SK.LOYALTY.labels[o.loyal] || '') + ')' : ''}</span>${mine ? btn('trunpet', 'Take back', { n: o.nid }) : ''}</div>`).join('')   // UOR-3g: the era's pet deed
     + `<div class="row"><span class="nm">${s.gold} gold</span></div>` + `<p class="note">${s.ok ? '✔ Accepted' : 'Not accepted yet'}</p>`;
   const offered = new Set(t.mine.items.map(o => o.id)), have = SF.count(P.pack, 'gold');
+  const petsOn = new Set((t.mine.pets || []).map(o => o.nid));   // UOR-3g: your pets beside you can go on your side (the server checks the rest)
+  const pets = ONW.pets ? ents.filter(e => e.kind === 'pet' && e.online && !e.gone && !e.foreign && !e.summon && e.hp > 0 && !petsOn.has(e.nid))
+    .map(e => `<div class="row"><span class="nm">${esc(e.name)}</span>${btn('trpet', 'Offer', { n: e.nid })}</div>`).join('') : '';
   const pack = P.pack.items.filter(i => i.sid && i.id !== 'gold' && SF.ITEMS[i.id] && SF.ITEMS[i.id].trade && !offered.has(i.sid))
     .map(i => `<div class="row">${rowIcon(i)}<span class="nm">${esc(iname(i))}</span>${SF.ITEMS[i.id].stack && i.qty > 1 ? btn('tradd', 'Offer 1', { s: i.sid, one: 1 }) : ''}${btn('tradd', i.qty > 1 ? 'Offer all' : 'Offer', { s: i.sid })}</div>`).join('') || '<p class="note">Nothing else in your backpack can be traded.</p>';
   const h = `<p class="note">Nothing changes hands until you both accept the same offer. Any change takes both acceptances back.</p>`
@@ -30060,7 +30228,8 @@ function owTradePanel() {
     + `<div class="sec">You offer</div>${side(t.mine, true)}`
     + `<div class="row"><span class="nm">Gold to offer (you carry ${have})</span><input id="trgold" type="number" min="0" max="${have}" step="1" value="${t.mine.gold}" style="width:6em">${btn('trgold', 'Set', {})}</div>`
     + `<div class="acts">${t.mine.ok ? btn('trunacc', 'Undo accept', {}) : btn('tracc', 'Accept', {}, 'ac')}${btn('trcan', 'Cancel trade', {})}</div>`
-    + `<div class="sec">Your backpack</div>${pack}`;
+    + `<div class="sec">Your backpack</div>${pack}`
+    + (pets ? `<div class="sec">Your pets</div>${pets}` : '');
   return ['Trade with ' + t.with.name, h];
 }
 PANELS.trade = owTradePanel;
@@ -30071,6 +30240,7 @@ function owTradeAct(a, d) {
   if (a === 'close' || a === 'trcan') { send({ op: 'cancel' }); return; }
   if (a === 'tradd') { const it = P.pack.items.find(i => i.sid === d.s); if (!it) return; send(d.one ? { op: 'add', item: d.s, qty: 1 } : { op: 'add', item: d.s }); return; }
   if (a === 'trrem') { send({ op: 'remove', item: d.s }); return; }
+  if (a === 'trpet' || a === 'trunpet') { const nid = +d.n; if (Number.isSafeInteger(nid) && nid > 0) send({ op: a === 'trpet' ? 'pet' : 'unpet', pet: nid }); return; }   // UOR-3g
   if (a === 'trgold') { const el = $('#trgold'), g = Math.floor(+(el && el.value) || 0); if (!(g >= 0)) return; send({ op: 'gold', gold: g }); return; }
   if (a === 'tracc') { send({ op: 'accept', rev: t.rev }); return; }
   if (a === 'trunacc') { send({ op: 'unaccept' }); return; }

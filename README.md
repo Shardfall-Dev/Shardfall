@@ -199,7 +199,11 @@ Progress saves to the browser's local storage. If a save cannot be read, the sta
 - `tests/gm-smoke/clips.py` — gear graphics beyond idle (Stage 6b) in Chrome: every weapon, armour set, clip, direction and body through the real renderer; art gaps graded against `tests/gm-smoke/clips_baseline.json`: `python3 tests/gm-smoke/clips.py Shardfall_v0.131.html [chrome] [--shots DIR] [--update-baseline]`
 - `tests/los-smoke/run.py` — line of sight in Chrome through real mouse, touch and key events at desktop and phone sizes: a held spell (at a creature and at the ground), a bow shot, the Attack button's aim assist and the Q target cycle are refused behind a wall and work in the open, with the wall both placed by the test and a real building wall found in the world: `python3 tests/los-smoke/run.py Shardfall_v0.120.html`
 
-## vNEXT — Sell or give a pet through the trade window (UOR-3g, pets)
+## vNEXT — Combined train: starter quests, riding, taming online and pet trading
+
+One integration train of #453, #463, #461, #462 and #464. Each part below keeps its own notes.
+
+### Sell or give a pet through the trade window (UOR-3g, pets)
 
 The Renaissance era's secure pet trading, online. Open a trade with another player and press **Offer** beside one of your pets under **Your pets**: it shows on your side as a pet deed (its kind and how content it is), and the other player puts gold or items on theirs. When both accept the same offer, the pet follows its new master, its loyalty and hunger kept, with the items and gold in the same one database write (the pet rows were already part of the trade's pair write), so a pet can never end up with both players or with neither.
 
@@ -209,21 +213,21 @@ The Renaissance era's secure pet trading, online. Open a trade with another play
 - Online only (offline has nobody to trade with). Selling a house the same way waits on housing step 6 (MP-08h-06).
 - Protocol: `trade { op: 'pet' | 'unpet', id, pet }`, no version change. Docs: `docs/server/TRADE.md` "Pets"; wiki Taming page "Selling and giving pets". Tests: `tests/server/unit/pet-trade.test.ts`.
 
-## vNEXT — Server taming data: every offline-tameable creature is tameable online
+### Server taming data: every offline-tameable creature is tameable online
 
 The server never loads `src/bestiary2.js`, so the Bestiary 2.0 kinds had no taming minimum online (horses, bears, wolves, cows and the rest could not be tamed there). `SK.B2_TAME` in `src/skills.js` now carries each kind's base kind and official minimum for both sides; diets follow the base kind. Newly tameable online: great hart 59.1, black bear 35.1, grizzly bear 59.1, timber wolf 23.1, grey wolf 53.1, dread spider 95.1, cougar 41.1, horse 29.1, cow 11.1, sheep 11.1, alligator 47.1. `tests/bestiary2.test.js` fails if the table drifts from the offline derivation or a kind is missing from the server species; `tests/server/unit/pets.test.ts` checks each kind is tameable by the server rules. Control slots and pet rows already work from species data, so nothing else was needed.
 
-## vNEXT — Riding horses (mounts, UOR-5c)
+### Riding horses (mounts, UOR-5c)
 
 Every stablemaster now sells a riding horse (550 gold), and any horse you own (bought or tamed, Animal Taming 29.1) can be ridden: walk up to it, tap it and press **Ride**, or press **R**. Mounted, your walk is a foot run and a gallop is faster still for half the stamina; **R** or **Dismount** gets you down. A blow of a quarter of your health or more may throw you, and you fall when you die (the horse waits beside you). You cannot ride onto a ship; the ridden horse travels with you and still counts as a follower. The lance's mounted charge (+25 % damage) now works. Offline and online (`pet { op: 'ride' | 'dismount' }`, `combat { k: 'ride' }`, the row kept in the pets column with `rd: 1`, no migration). The art is a stand-in (the horse's own sheet with the rider in the saddle) until the riding renders are made on the owner's PC. Design: `docs/design/MOUNTS.md`. Tests: `tests/server/unit/mounts.test.ts`, the mounts part of `tests/pet-smoke/run.py`.
 
-## vNEXT — Playtest of v0.281: three starter lessons a new character could not finish
+### Playtest of v0.281: three starter lessons a new character could not finish
 
 - **Mend What Wears (RP1):** Tobias's practice dagger came at 55 % condition, a repair difficulty that gave a character with Blacksmithy 0 no chance at all, so the three kits were always lost and the lesson could never be done (offline and online). The dagger now comes at 85 %: about six tries in ten succeed at Blacksmithy 0. `server/data` re-exported.
 - **A Note for the Road (NT1):** a banker wrote notes only from 1,000 gold, which no new character has. The smallest note is now 100 gold (`SF.NOTE.MIN`, game and server).
 - **Fish on the Fire (CK1):** the Fish Hall has no fire and the guide arrow pointed at Dunstan; it now points at the Castle Kitchens hearth, the capital's public cooking fire, and the step says so.
 
-## vNEXT — Eight more starter quests: gates and boats, the notice board, escorts, parties, guilds, house land, vendors and Help
+### Eight more starter quests: gates and boats, the notice board, escorts, parties, guilds, house land, vendors and Help
 
 Abeerdoom's keepers teach the systems that had no lesson yet (`GQD` VY1, NB1, ES1, PT1, GD1, HS1, VD1, HL1; 10 to 20 gold each, original names): Magister Vell Arrant's **Roads of Light and Water** (a moongate, boat or ferry there and back), Aldous Penwright's **Word on the Board** (pin a notice), **Safe Passage** (take on a traveller and bring them safely) and **The Roll of Guilds** (read the guild roll or join a guild), Sergeant Hale's **Shoulder to Shoulder** (join a party), Edwin Hartwood's **A Plot of One's Own** (survey land with a surveyor's rod and find land good for a house), Hal Brightwater's **Another's Stall** (buy from a hired vendor) and Wendel Crane's **Where to Turn** (open Help). Parties, guilds, houses and vendors exist only online, so those four are shown offline but given only online. New quest events `voyage`, `board`, `escort`, `party`, `guild`, `house`, `vendor` and `help`, counted by the game offline and by the server online (`server/src/world/quests.ts`); anyone may now read the guild roll at a bank; the batch 3 and 4 errands now show under their keepers in the journal. Tests: `tests/server/unit/quests.test.ts`, `tests/abeerdoom-smoke` block 10g.
 
