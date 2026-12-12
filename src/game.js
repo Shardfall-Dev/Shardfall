@@ -1562,6 +1562,7 @@ function nearDoor(r) { let best = null, bd = r || 1.6; for (const d of DOORS) { 
 /* one toggle per accepted action; repeats within the debounce are swallowed; never closes on an actor */
 function useDoor(d) {
   if (GT < d.cd) return; d.cd = GT + .45;
+  if (d.house && typeof hoDoorRefused === 'function') { const why = hoDoorRefused(d); if (why) return log(why, '#ffb070'); }   // MP-08h-08: a player house's door (src/housing-offline.js)
   if (d.open) { const c = d.col, r = .3; if (ents.some(e => !e.gone && e.kind !== 'corpse' && !(e === P && P.ghost) && e.x + r > c[0] && e.x - r < c[2] && e.y + r > c[1] && e.y - r < c[3])) return log('Something is standing in the doorway.', '#ffb070'); }
   setDoor(d, !d.open); sndAt(d.open ? 'door.' + d.mat + '.open' : 'door.' + d.mat + '.close', { x: d.x + .1, y: d.y }, { key: 'door' + d.key });
 }
@@ -2294,6 +2295,7 @@ function interactExtra() {
 function stairFollowers() { return ents.filter(p => p.kind === 'pet' && !p.gone && !p.dead && p.order !== 'stay' && !(p.rooted > GT) && dist(p, P) <= 6 && los(P, p)); }
 function worldTick(dt) {
   if (typeof shipsTick === 'function') shipsTick(dt);   // player ships sail and carry everyone aboard (src/ships.js)
+  if (typeof hoTick === 'function') hoTick();   // MP-08h-08: the offline house's visits, upkeep and fall (src/housing-offline.js)
   // stairs between the surface and the Sunken Bell levels
   const tx = Math.floor(P.x), ty = Math.floor(P.y), t = tAt(tx, ty);
   const hs = STOREY_STAIRK.size ? STOREY_STAIRK.get(ty * W + tx) : null;   // a house stair (src/storeys.js): no fade, you keep your target
@@ -3189,6 +3191,7 @@ function drawOverlay(camX, camY) {
   for (const f of FX) { if (f.k !== 'txt') continue; const p = (GT - f.t0) / f.dur; const [x, y] = S(f.x, f.y); g.font = `bold 15px ${PXF}`; g.globalAlpha = 1 - p * p; g.lineWidth = 3; g.strokeStyle = '#000'; g.strokeText(f.t, x, y - 80 - p * 26); g.fillStyle = f.c; g.fillText(f.t, x, y - 80 - p * 26); g.globalAlpha = 1; }
   questMarkers(g, S);
   if (typeof HSU !== 'undefined') { hsFrame(); if (HSU.on) hsDrawGhost(g, S); }   // MP-08h-02: the house's survey ghost; MP-08h-03: the House sign button (src/housing-ui.js)
+  if (typeof hoFrame === 'function') hoFrame(g, S);   // MP-08h-08: the offline house's sign button and lock downs (src/housing-offline.js)
   // ground-aim reticle preview
   if (AIM && AIM.pt) { const [x, y] = S(AIM.pt.x, AIM.pt.y); const ok = AIM.ok; g.strokeStyle = ok ? '#ffe08a' : '#ff5050'; g.lineWidth = 2; g.beginPath(); g.ellipse(x, y, AIM.r * HW * 1.41 / CAM.f, AIM.r * HH * 1.41 / CAM.f, 0, 0, 7); g.stroke(); g.setLineDash([4, 4]); g.beginPath(); g.ellipse(px, py, AIM.range * HW * 1.41 / CAM.f, AIM.range * HH * 1.41 / CAM.f, 0, 0, 7); g.stroke(); g.setLineDash([]); }
   // action bars under the player
@@ -4245,7 +4248,14 @@ function migrateSave(s, raw) {
   if (s.v < 8) migrateV8(s, raw);
   if (s.v < 9) migrateV9(s, raw);
   if (s.v < 10) migrateV10(s, raw);
+  if (s.v < 11) migrateV11(s, raw);
   return s;
+}
+/* MP-08h-08 (save v11): player houses offline (src/housing-offline.js). Additive: the save gains `houses`, an empty list; nothing
+   existing changes. A snapshot of the old save is kept once (.prev10), so a v10 build can still be gone back to. */
+function migrateV11(s, raw) {
+  try { if (raw && !localStorage.getItem(SAVEKEY + '.prev10')) localStorage.setItem(SAVEKEY + '.prev10', raw); } catch (e) { }
+  s.houses = Array.isArray(s.houses) ? s.houses : []; s.v = 11;
 }
 /* v0.61 Weapon System V1.1 (save v10): item ids, materials, quality, makers and wear are untouched; the weapon numbers live in the
    registry. Two handedness changes follow the spec: the pickaxe and the crook are now two-handed, so a shield worn beside one goes back
@@ -4444,7 +4454,7 @@ addEventListener('resize', () => { resize(); if (SCREEN === 'map') { sizeMap(); 
    exactly as Cancel); a held spell fades (its cost was already paid). Poison resumes where it was. Creature remains and other
    statuses (boons, hexes, wards, fields, summons) are not saved: see docs/magery/STATUS.md. */
 let deletingSave = false, saveLocked = false, saveFailShown = false;
-const SAVEKEY = 'shardfall.save.v1', SAVE_VERSION = 10, TAB_ID = Math.random().toString(36).slice(2);
+const SAVEKEY = 'shardfall.save.v1', SAVE_VERSION = 11, TAB_ID = Math.random().toString(36).slice(2);
 /* v0.33.1: SAVE.expect is the stored save this tab last read or wrote (undefined until the game runs). Before each write the stored
    value is compared with it: if another tab replaced or deleted the save meanwhile, this tab stops saving instead of bringing back a
    character that was deleted or replaced. SAVE.unsaved: the last write failed (storage full or blocked), shown by #unsaved. */
@@ -4495,9 +4505,9 @@ function saveData() {
     const pets = ents.filter(e => e.kind === 'pet' && e.type && !e.summon && !e.gone && e.hp > 0).map(e => ({ type: e.type, hp: e.hp, order: e.order === 'stay' ? 'stay' : 'follow', slots: e.slots, name: e.name, dx: e.x - P.x, dy: e.y - P.y, x: e.x, y: e.y, aid: e.actorId || null, owner: e.owner || P.charId || null, loyal: e.loyal, fedAgo: GT - (e.fedAt || GT), ...(e.cont ? { pack: e.cont.items } : {}) }));   // pack: UOR-5b, a pack animal's own pack   // v0.33.1: x/y (where a staying pet waits), aid (its actor id) and owner; dx/dy stay for older builds
     const nodes = []; for (const [k, o] of RES) nodes.push([k, o.gen || 1, o.spec || 0, o.n, o.max || 0, Math.round(o.t * 10) / 10]);
     const ally = allySave(); if (ally) { Object.values(ally.equip || {}).forEach(scan); ally.pack.forEach(scan); if (ally.body) ally.body.items.forEach(scan); }
-    npcdScanItems(scan); remainsScan(scan); if (typeof shipsScan === 'function') shipsScan(scan); lifeScanItems(scan); ecoScanItems(scan); npcPacksScan(scan);   // townsfolk bodies (v0.39), creature remains and the merchant's cargo (v0.43), rolled creature (SF-QA-024) and townsfolk packs: real uids
+    npcdScanItems(scan); remainsScan(scan); if (typeof hoScan === 'function') hoScan(scan);   /* MP-08h-08: what is locked down in the house */ if (typeof shipsScan === 'function') shipsScan(scan); lifeScanItems(scan); ecoScanItems(scan); npcPacksScan(scan);   // townsfolk bodies (v0.39), creature remains and the merchant's cargo (v0.43), rolled creature (SF-QA-024) and townsfolk packs: real uids
     const adv = advSave(); advScanItems(adv, scan);   // NPC adventurers (v0.36): their items carry real uids
-    return { v: SAVE_VERSION, char: c, corpses, piles, chests, pets, nodes, ally, sim: WS ? WS.save() : null, eco: ecoSave(), life: lifeSave(), adv, npcPacks: npcPacksSave(), remains: remainsSave(), uid: maxUid + 1, gt: GT, savedAt: Date.now(), tab: TAB_ID };
+    return { v: SAVE_VERSION, char: c, corpses, piles, chests, pets, nodes, ally, sim: WS ? WS.save() : null, eco: ecoSave(), life: lifeSave(), adv, npcPacks: npcPacksSave(), remains: remainsSave(), houses: typeof hoSave === 'function' ? hoSave() : [], uid: maxUid + 1, gt: GT, savedAt: Date.now(), tab: TAB_ID };
   }
 }
 /* another tab of the same game wrote the save: stop saving here so the two never overwrite each other's progress */
@@ -4634,7 +4644,8 @@ function boot(saved, fresh) {
     if (k.blacksmithy > 0) { recs.push({ q: 'ED1', skills: ['Blacksmithy'] }); log('You chose Blacksmithy. Tobias Ironhand at the mine forge offers An Edge for Hammer & Mail. Open the journal to track him.', '#ffe08a'); }
     if (recs.length) P.cx.recs = recs; }
   delete P.cx.tchest; delete P.cx.tchests;   // dug treasure chests were restored with the world (treasureLoad); saveData writes them afresh
-  if (typeof shipsLoad === 'function') shipsLoad(saved ? P.cx.ships : null); delete P.cx.ships;   // UOR-6: ships come back before the stuck-in-a-wall check (someone aboard stands on a deck)
+  if (typeof shipsLoad === 'function') shipsLoad(saved ? P.cx.ships : null); delete P.cx.ships;
+  if (typeof hoLoad === 'function') hoLoad(saved ? saved.houses : null);   // MP-08h-08: the house stands again before the stuck-in-a-wall check   // UOR-6: ships come back before the stuck-in-a-wall check (someone aboard stands on a deck)
   if (saved && !canStand(P, P.x, P.y)) { find: for (let r = 1; r <= 12; r++) for (let a = 0; a < 16; a++) { const x = P.x + Math.cos(a / 8 * Math.PI) * r, y = P.y + Math.sin(a / 8 * Math.PI) * r; if (canStand(P, x, y)) { P.x = x; P.y = y; break find; } } }   // never load into a wall or a tree
   WS = SIM.create({ clock: () => GT, saved: saved && saved.sim, onError: e => console.error(e) }); simAdopt(P);   // actor ids continue from the save
   if (!saved) simEmit('CharacterCreated', { actor: aidOf(P), charId: P.charId, template: P.created.template, town: P.created.town, body: P.look.body });

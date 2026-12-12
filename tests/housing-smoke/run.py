@@ -76,4 +76,7 @@ with sync_playwright() as p:
     check('data-a="hslist"' not in a and 'data-a="hsdoor"' in a and 'Ann' in a and 'you carry a key' in a, 'a stranger reads the sign and may use the door, nothing else', a[:300])
     check(not errs, 'no page errors', errs[:3])
     br.close()
+# MP-08h-08: the offline game's houses run in the same CI job (tests/housing-smoke/offline.py)
+import subprocess
+if subprocess.call([sys.executable, os.path.join(os.path.dirname(os.path.abspath(__file__)), 'offline.py'), f, chrome]): fails.append('offline houses (offline.py)')
 print('ALL PASS' if not fails else f'{len(fails)} FAILED'); sys.exit(1 if fails else 0)

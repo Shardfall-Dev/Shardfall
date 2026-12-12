@@ -209,7 +209,7 @@ time (it is one system). ★ = independent `shardfall-security` review before me
 | MP-08h-05 ★ | Upkeep and the fall: weekly fee from the upkeep purse then the bank, prepay, unpaid stages, the 90-day visit clock, downtime cap, hourly pass, ruin pile, login warnings | Opus medium | 04 | gold moves: security review |
 | MP-08h-06 ★ | Demolish to a deed, transfer, architect buy-back, title deed sale through trade (UOR-3g) | Opus medium | 05, MP-06-02 | |
 | MP-08h-07 | Wiki Housing page, docs polish, e2e case | Sonnet medium | 02–06 | |
-| MP-08h-08 | Offline housing (save bump, migration, backup, test; play-time decay) | Opus medium | 05 | |
+| MP-08h-08 | Offline housing (save bump, migration, backup, test; play-time decay) | Opus medium | 05 | **DONE (vNEXT)**: `src/housing-offline.js`, save format 11; test `tests/housing-smoke/offline.py` |
 | MP-08h-09 | Economy sim: housing purchases, weekly upkeep and the `housing` sink share; price and fee check | Opus medium | 05 | may retune prices and fees in `HOUSE.*` |
 | MP-08h-10 | Art batch 1 (sign, fittings, stair piece): Blender scripts and handoff for the owner's PC | art engineer (Sonnet) | 02 | renders on the owner's PC |
 | MP-08h-11 | Two-storey houses (tower, keep): house storey sea, dynamic pockets, tower/keep pieces | Opus medium | 05, 10 | art on the owner's PC first |

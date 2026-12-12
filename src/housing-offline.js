@@ -1,0 +1,254 @@
+/* ---------- MP-08h-08: player houses in the offline game (docs/design/HOUSING.md section 9.2) ----------
+   The single-player game gets houses on the same rules as the realm (shared/housing.js, SF_HOUSING) and the same building, survey
+   ghost and bar (src/housing-ui.js). What differs offline, and why:
+     · Oswin Marl, Mynoc's master builder (Beam & Measure), sells the deeds and the surveyor's rod at his own window (online the
+       server's counter does); he buys an unplaced deed back for HOUSE.buyBack of its price. Gold comes from the pack, then the bank.
+     · The ground is judged here: the housing mask is the one tools/export-world.py exports for the server (src/online.js
+       onHousingSource), made once the first time a deed or the rod is unrolled (about two seconds) and kept for the session; other
+       houses and anyone standing there are checked live, as the server does. You (and your pets and companion) are moved out of the
+       way to the door when the house goes up.
+     · One house per save (the era's one per account). You are its only owner: its door opens for you without a key, and nobody
+       else's ever (townsfolk never open a house door, src/living.js; creatures are walled out). No keys, lists or rekeying offline.
+     · Lock downs: what you set down inside stays there across saves (drawn where it was set) up to the plan's lock downs; goods only
+       (gold and bank notes belong in the bank). Release takes it back to the pack.
+     · Upkeep and the visit clock run on play time (GT, saved with the game), never on the wall clock, so a player who leaves for a
+       month does not come back to a ruin: a week of upkeep falls due after a week of play. Paid from the house's purse (prepaid at
+       the sign, up to HOUSE.prepayWeeks weeks), then the bank; four unpaid weeks or 90 days of play with no visit and the house falls:
+       what it held lies at its door in the ruins for anyone. Coming within 12 m of it is a visit.
+     · Taking the house down (the sign) gives the deed back, the purse and everything locked down to the pack (anything that does not
+       fit is left in a pile at the door).
+   Saved in the save's `houses` (save format 11: src/game.js migrateV11 adds an empty list and keeps the old save as .prev10).
+   Offline houses never go online (offline saves are never authoritative online).
+   Hooks in other files (each one line): game.js useDoor (hoDoorRefused), worldTick (hoTick), drawOverlay (hoFrame), saveData (hoSave,
+   hoScan), boot (hoLoad); housing-ui.js hsBagBtn / hsStart / hsTick / hsPlace (offline branches), hsBuild (keep the door);
+   mynoc-people.js mypTalk (hoArchitect); living.js nearDoorTo (house doors are never opened by townsfolk). */
+var HO = { list: [], mask: null, maskAt: 0, tickAt: 0, warned: {} };   // var: game.js reaches these hooks before this file runs
+const HOX = SF_HOUSING, HO_VISIT = 12, HO_TICK = 30, HO_RUIN_S = 2 * 3600;
+
+/* ---- the ground ---- */
+function hoMask() {
+  if (HO.mask) return HO.mask;
+  const s = atob(onHousingSource().mask), m = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) m[i] = s.charCodeAt(i);
+  return HO.mask = m;
+}
+const hoRects = h => HOX.rects(h.plan, h.x, h.y, h.side);
+function hoWorld() {
+  return { W, H, mask: hoMask(), houses: HO.list,
+    occupied: (x0, y0, x1, y1) => ents.some(e => !e.gone && e !== P && (e.kind === 'mon' || e.kind === 'npc' || (e.kind === 'corpse' && !e.ship)) && e.x >= x0 && e.x < x1 && e.y >= y0 && e.y < y1) };
+}
+/* the whole check, as the server makes it: who may place (skipped for the rod, which only reads the land), then the ground */
+function hoCheck(plan, x, y, side, rod) {
+  const rs = HOX.rects(plan, x, y, side); let d = Infinity;
+  for (const r of rs) d = Math.min(d, Math.hypot(Math.max(r[0] - P.x, 0, P.x - r[2]), Math.max(r[1] - P.y, 0, P.y - r[3])));
+  const noto = typeof notoOf === 'function' ? notoOf(P) : null;
+  const why = rod ? null : HOX.placeRefusal({ dead: !!(P.ghost || P.dead), housesOfAccount: HO.list.length, criminal: noto === 'criminal', murderer: noto === 'murderer', warAgo: P.war ? 0 : undefined, dist: d });
+  if (why) return { ok: false, msg: why, tiles: [] };
+  const a = HOX.canPlace(hoWorld(), plan, x, y, side);
+  return a.ok ? { ok: true, msg: rod ? 'A house could stand here.' : 'The land is good. Place (Enter) builds.', tiles: [] } : { ok: false, msg: a.text, tiles: a.tiles };
+}
+/* housing-ui.js hsTick offline: answer the survey here (the first time after the mask is made, a frame later) */
+function hoSurvey(s) {
+  if (!HO.mask) { if (!HO.maskAt) { HO.maskAt = 1; log('You unroll the plans and study the lie of the land…', '#e8d8b0'); setTimeout(() => { try { hoMask(); } catch (e) { console.error(e); } HO.maskAt = 0; }, 60); } return false; }
+  const a = hoCheck(HSU.plan, s.x, s.y, HSU.side, HSU.rod);
+  HSU.ans = { key: hsKey(HSU.plan, s.x, s.y, HSU.side), ok: a.ok, msg: a.msg, tiles: a.tiles }; hsBarRender(); return true;
+}
+
+/* ---- raising and taking down ---- */
+const hoById = id => HO.list.find(h => h.id === id) || null;
+const hoOf = d => d && d.house ? hoById(d.house) : null;
+function hoRaise(h) {
+  const rec = hsBuild({ id: h.id, plan: h.plan, x: h.x, y: h.y, side: h.side, name: h.name, owner: P.name }, true); if (!rec) return false;
+  h.rec = rec; const d = rec.door; if (d) { d.house = h.id; setDoor(d, !!h.door); }
+  return true;
+}
+function hoRaze(h) {
+  const rec = h.rec; if (!rec) return; const d = rec.door;
+  if (d) { const i = DOORS.indexOf(d); if (i >= 0) DOORS.splice(i, 1); for (const [k, a] of DOORK) { const j = a.indexOf(d); if (j >= 0) { a.splice(j, 1); if (!a.length) DOORK.delete(k); } } if (P.cx && P.cx.doors) delete P.cx.doors[d.key]; for (const o of DOORS) delete o._i; }
+  hsUnbuild(rec); h.rec = null;
+}
+/* whoever stands on the footprint or against its walls steps out to the door */
+function hoClear(h) {
+  const rs = hoRects(h), q = HOX.outside(HOX.doorOf(h.plan, h.x, h.y, h.side)), M = HOX.MARGIN;
+  const near = e => rs.some(r => e.x > r[0] - .6 && e.x < r[2] + .6 && e.y > r[1] - .6 && e.y < r[3] + .6);
+  for (const e of ents) if ((e === P || e.kind === 'pet' || e.kind === 'ally' || e.ally) && !e.gone && near(e)) {
+    let at = null; for (let r = 0; r <= M + 3 && !at; r += .5) for (let a = 0; a < 12 && !at; a++) { const x = q.x + Math.cos(a / 6 * Math.PI) * r, y = q.y + Math.sin(a / 6 * Math.PI) * r; if (!HOX.inside(rs, Math.floor(x), Math.floor(y)) && canStand(e, x, y)) at = { x, y }; }
+    if (at) { e.x = at.x; e.y = at.y; if (e._px !== undefined) { e._px = e.x; e._py = e.y; } if (e.nav) e.nav = null; }
+  }
+}
+
+/* ---- placing from a deed (housing-ui.js hsPlace offline) ---- */
+function hoPlace() {
+  const it = HSU.deed; if (!it || !P.pack.items.includes(it)) { log('The deed is no longer in your backpack.', '#ffb070'); return hsStop(); }
+  const plan = HOX.planOfDeed(it.id); if (!plan) return hsStop();
+  if (!HO.mask) hoMask();   // Place pressed before the survey had read the land: read it now
+  const s = hsSpot(); if (!s) return; const a = hoCheck(plan, s.x, s.y, HSU.side, false);
+  if (!a.ok) { HSU.ans = { key: hsKey(plan, s.x, s.y, HSU.side), ok: false, msg: a.msg, tiles: a.tiles }; log(a.msg, '#ffb070'); return hsBarRender(); }
+  const p = HOX.plan(plan), h = { id: 'h' + Date.now().toString(36) + Math.floor(R() * 1e6).toString(36), plan, x: s.x, y: s.y, side: HSU.side,
+    name: HOX.cleanName(P.name + '\'s ' + p.n.toLowerCase()), door: 0, up: HOX.fresh(plan, GT), things: [] };
+  if (!hoRaise(h)) { log('The house could not be built there.', '#ffb070'); return; }
+  P.pack.items.splice(P.pack.items.indexOf(it), 1); P.pack.ver++;
+  HO.list.push(h); hoClear(h); hsStop();
+  log(`${h.name} stands. Its door opens for you alone; the sign by the door keeps its upkeep and what you lock down inside. A week's upkeep is ${p.upkeep.toLocaleString('en-GB')} gold, due after each week of play.`, '#7ee08a');
+  try { snd('door.wood.close', { key: 'P' }); } catch (e) { }
+  save();
+}
+
+/* ---- the door (game.js useDoor): yours opens for you; a house door has no other key offline ---- */
+function hoDoorRefused(d) { const h = hoOf(d); if (!h) return null; if (P.ghost) return 'You cannot do that as a ghost.'; return null; }
+
+/* ---- each half minute of play (game.js worldTick): visits, the weekly upkeep, the fall ---- */
+function hoTick() {
+  if (!HO.list.length || (typeof ONW !== 'undefined' && ONW) || !P || GT < HO.tickAt) return; HO.tickAt = GT + HO_TICK;
+  for (const h of HO.list.slice()) {
+    const rs = hoRects(h), d = rs.reduce((m, r) => Math.min(m, Math.hypot(Math.max(r[0] - P.x, 0, P.x - r[2]), Math.max(r[1] - P.y, 0, P.y - r[3]))), Infinity);
+    if (d <= HO_VISIT && !P.ghost) HOX.visit(h.up, GT);
+    const was = h.up.unpaid || 0, r = HOX.pass(h.up, GT, () => SF.count(P.bank, 'gold'), n => { SF.removeQty(P.bank, 'gold', n); });
+    for (const g of r.paid) log(`A week's upkeep for ${h.name}: ${g.toLocaleString('en-GB')} gold.`, '#e8d8b0');
+    if (r.fell) { hoFall(h, r.fell); continue; }
+    if (r.unpaid > was) log(HOX.warning(h.up, GT) || `${h.name} owes upkeep.`, '#ffb070');
+  }
+}
+function hoFall(h, why) {
+  const items = h.things.map(t => t.it), q = HOX.outside(HOX.doorOf(h.plan, h.x, h.y, h.side));
+  hoRaze(h); HO.list.splice(HO.list.indexOf(h), 1);
+  if (items.length) { const cont = SF.newContainer('pile'); cont.items = items; addEnt({ kind: 'corpse', pile: true, name: 'ruins of ' + h.name, x: q.x, y: q.y, cont, expires: GT + HO_RUIN_S }); }
+  log(why === 'visit' ? `${h.name} stood empty too long and has fallen. What it held lies in the ruins for anyone.` : `${h.name} has fallen for want of upkeep. What it held lies in the ruins for anyone.`, '#ff6a5a');
+  save();
+}
+
+/* ---- the sign ---- */
+const hoInside = (h, x, y) => HOX.inside(hoRects(h), Math.floor(x), Math.floor(y));
+function hoSignNear() {
+  for (const h of HO.list) { if (hoInside(h, P.x, P.y)) return h; const q = HOX.outside(HOX.doorOf(h.plan, h.x, h.y, h.side)); if (Math.hypot(q.x - P.x, q.y - P.y) <= HOX.SIGN_REACH + .3) return h; }
+  return null;
+}
+/* each frame (game.js drawOverlay): the House sign button, and the lock downs of the house you stand in */
+function hoFrame(g, S) {
+  if (typeof ONW !== 'undefined' && ONW) return;
+  let el = $('#hosign'); const h = P && !P.ghost && !HSU.on && PANEL !== 'hosign' && PANEL !== 'hostore' ? hoSignNear() : null;
+  if (!h) { if (el && !el.hidden) el.hidden = true; }
+  else {
+    if (!el) { el = document.createElement('button'); el.id = 'hosign'; el.type = 'button'; el.className = 'ccb sm'; document.body.appendChild(el); el.addEventListener('click', e => { e.preventDefault(); if (el.dataset.id) { HO.signFor = el.dataset.id; HO.arm = ''; uiOpen('hosign'); } }); }
+    if (el.dataset.id !== h.id || el.dataset.n !== h.name) { el.dataset.id = h.id; el.dataset.n = h.name; el.textContent = 'House sign: ' + h.name; el.setAttribute('aria-label', 'Read the sign of ' + h.name); }
+    if (el.hidden) el.hidden = false;
+  }
+  if (!P || typeof BAG_ICONS === 'undefined') return; const here = HO.list.find(o => hoInside(o, P.x, P.y)); if (!here || !here.things.length) return;
+  if (!HO.icons) { HO.icons = new Image(); HO.icons.src = BAG_ICONS.src; } if (!HO.icons.complete) return;
+  for (const t of here.things) {
+    const def = SF.ITEMS[t.it.id], r = BAG_ICONS.rect[t.it.id] || (def && def.icon && BAG_ICONS.rect[def.icon]); if (!r) continue;
+    const [x, y] = S(t.x, t.y), z = 30 / CAM.f; g.globalAlpha = .95; g.drawImage(HO.icons, r[0], r[1], r[2], r[3], x - z / 2, y - z * .85, z, z); g.globalAlpha = 1;
+  }
+}
+const hoCur = () => { const h = hoById(HO.signFor); return h && (hoInside(h, P.x, P.y) || hoSignNear() === h) ? h : null; };
+const gb = n => Math.floor(n || 0).toLocaleString('en-GB');
+function hoSignPanel() {
+  const h = hoCur(); if (!h) return null; const p = HOX.plan(h.plan), c = HOX.condition(h.up, GT), u = h.up, wk = p.upkeep;
+  const due = Math.max(0, Math.ceil((u.due - GT) / 3600)), cover = Math.floor((u.purse || 0) / wk), pack = SF.count(P.pack, 'gold'), room = HOX.prepayRoom(u);
+  let s = `<div class="row"><span class="nm"><b>${esc(h.name)}</b><br><span class="note">${esc(p.n)} of ${esc(P.name)} · ${esc(c.n)}</span></span></div>`;
+  s += `<div class="row"><input id="honame" maxlength="${HOX.NAME_MAX}" value="${esc(h.name)}" aria-label="House name" style="flex:1;min-width:0;background:#140d08;border:1px solid #6f5631;color:#efe2c4;border-radius:5px;font:inherit;padding:5px">${btn('honame', 'Rename')}</div>`;
+  s += `<div class="acts">${btn('hostore', 'Storage (' + h.things.length + '/' + p.lockdowns + ')')}</div>`;
+  s += '<div class="sec">Upkeep</div>';
+  s += `<div class="row"><span class="nm">Weekly fee</span><span class="v">${gb(wk)} gold</span></div>`;
+  s += `<div class="row"><span class="nm">Upkeep purse</span><span class="v">${gb(u.purse)} gold (${cover} week${cover === 1 ? '' : 's'})</span></div>`;
+  s += `<p class="note">The next week falls due in ${due} hour${due === 1 ? '' : 's'} of play, paid from the purse, then your bank (${gb(SF.count(P.bank, 'gold'))} gold there).</p>`;
+  if (c.unpaid) s += `<p class="note" style="color:#ffb070" role="alert">${c.unpaid} week${c.unpaid === 1 ? '' : 's'} unpaid: ${gb(c.owed)} gold.${c.days !== null ? ' It falls in ' + c.days + ' days of play.' : ''}</p><div class="acts">${btn('hopay', 'Pay ' + gb(c.owed) + ' gold from your pack')}</div>`;
+  if (room > 0 && pack > 0) s += `<div class="acts">${btn('hoprepay', 'Fill the purse (' + gb(Math.min(room, pack)) + ' gold)')}</div>`;
+  s += `<p class="note">The purse takes up to ${HOX.prepayWeeks} weeks ahead, from your backpack. A house falls after ${HOX.unpaidFall} unpaid weeks, or ${HOX.visitFall} days of play without a visit; what it held then lies in its ruins for anyone. The clocks run only while you play.</p>`;
+  s += '<div class="sec">Take it down</div>';
+  s += `<div class="acts">${btn('hodemolish', HO.arm === 'down' ? 'Yes: take the house down' : 'Take the house down…', {}, HO.arm === 'down' ? 'ac' : '')}</div>`;
+  s += '<p class="note">You get the deed back, with the purse and everything locked down (what does not fit in your pack is left at the door).</p>';
+  return ['House sign', s];
+}
+/* what may go into a house: goods only (gold and bank notes belong in the bank), tradeable, empty */
+function hoStoreRefusal(it) {
+  const def = it && SF.ITEMS[it.id]; if (!def) return 'That cannot be stored.';
+  if (it.id === 'gold' || it.id === 'bank_note' || def.cat === 'coin') return 'Gold belongs in the bank.';
+  if (!def.trade) return 'That cannot be left in a house.';
+  if (Array.isArray(it.items) && it.items.length) return 'Empty it first.';
+  if (Object.values(P.equip || {}).includes(it)) return 'Take it off first.';
+  return null;
+}
+function hoStorePanel() {
+  const h = hoCur(); if (!h) return null; const p = HOX.plan(h.plan), inside = hoInside(h, P.x, P.y), c = HOX.condition(h.up, GT);
+  let s = `<p class="note">Lock downs ${h.things.length}/${p.lockdowns}. A lock down stays where you stood when you set it down.${c.noNewLockdowns ? ' The house owes three weeks of upkeep: nothing more can be locked down until it is paid.' : ''}</p>`;
+  if (!inside) s += '<p class="note">Step inside to set things down or take them up.</p>';
+  s += h.things.map((t, i) => `<div class="row">${rowIcon(t.it)}<span class="nm">${esc(iname(t.it))}</span>${inside ? btn('horelease', 'Release', { i }) : ''}</div>`).join('') || '<p class="note">Nothing is locked down yet.</p>';
+  if (inside && !c.noNewLockdowns && h.things.length < p.lockdowns) {
+    const goods = P.pack.items.filter(it => it && !hoStoreRefusal(it));
+    s += '<div class="sec">From your backpack</div>' + (goods.map(it => `<div class="row">${rowIcon(it)}<span class="nm">${esc(iname(it))}</span>${btn('hodown', 'Lock down', { u: it.uid })}</div>`).join('') || '<p class="note">Nothing in your backpack can be locked down.</p>');
+  }
+  s += `<div class="acts">${btn('hosignback', 'Back to the sign')}</div>`;
+  return ['House storage', s];
+}
+function hoRename() { const h = hoCur(), el = $('#honame'); if (!h || !el) return; h.name = HOX.cleanName(el.value, h.name); log(`The sign now reads ${h.name}.`, '#7ee08a'); save(); renderPanel(true); }
+function hoPay() { const h = hoCur(); if (!h) return; const g = HOX.payArrears(h.up, SF.count(P.pack, 'gold')); if (!g) return log('You do not carry enough gold for every unpaid week.', '#ffb070'); SF.removeQty(P.pack, 'gold', g); log(`You pay ${gb(g)} gold of upkeep. ${h.name} is well kept again.`, '#7ee08a'); snd('loot.coin'); save(); renderPanel(true); }
+function hoPrepay() { const h = hoCur(); if (!h) return; const g = Math.min(HOX.prepayRoom(h.up), SF.count(P.pack, 'gold')); if (!(g > 0)) return; SF.removeQty(P.pack, 'gold', g); h.up.purse = (h.up.purse || 0) + g; log(`You put ${gb(g)} gold in the upkeep purse.`, '#7ee08a'); snd('loot.coin'); save(); renderPanel(true); }
+function hoDown(u) {
+  const h = hoCur(); if (!h || !hoInside(h, P.x, P.y)) return; const p = HOX.plan(h.plan), it = P.pack.items.find(i => i.uid === +u); if (!it) return;
+  if (HOX.condition(h.up, GT).noNewLockdowns) return log('The house owes three weeks of upkeep: nothing more can be locked down until it is paid.', '#ffb070');
+  if (h.things.length >= p.lockdowns) return log(`This house holds ${p.lockdowns} lock downs.`, '#ffb070');
+  const why = hoStoreRefusal(it); if (why) return log(why, '#ffb070');
+  P.pack.items.splice(P.pack.items.indexOf(it), 1); P.pack.ver++; h.things.push({ it, x: Math.round(P.x * 100) / 100, y: Math.round(P.y * 100) / 100 });
+  log(`You lock down ${iname(it)}.`, '#e8d8b0'); save(); renderPanel(true);
+}
+function hoRelease(i) {
+  const h = hoCur(); if (!h || !hoInside(h, P.x, P.y)) return; const t = h.things[+i]; if (!t) return;
+  const r = SF.addItem(P.pack, t.it, cap()); if (!r.ok) return log('Your pack is full: ' + r.reason + '.', '#ffb070');
+  h.things.splice(+i, 1); log(`You take up ${iname(t.it)}.`, '#e8d8b0'); save(); renderPanel(true);
+}
+function hoDemolish() {
+  const h = hoCur(); if (!h) return; if (HO.arm !== 'down') { HO.arm = 'down'; return renderPanel(true); } HO.arm = '';
+  const q = HOX.outside(HOX.doorOf(h.plan, h.x, h.y, h.side)), left = [];
+  hoRaze(h); HO.list.splice(HO.list.indexOf(h), 1);
+  for (const it of [SF.newItem(HOX.deedId(h.plan), 1)].concat(h.up.purse > 0 ? [SF.newItem('gold', Math.floor(h.up.purse))] : [], h.things.map(t => t.it))) { const r = SF.addItem(P.pack, it, cap()); if (!r.ok) left.push(it); }
+  if (left.length) { const cont = SF.newContainer('pile'); cont.items = left; addEnt({ kind: 'corpse', pile: true, name: 'dropped items', x: q.x, y: q.y, cont, expires: GT + HO_RUIN_S }); }
+  closePanel(); log(`You take ${h.name} down. The deed is back in your backpack${left.length ? '; what did not fit lies at the door' : ''}.`, '#e8d8b0'); save();
+}
+
+/* ---- Oswin Marl, master builder (mynoc-people.js mypTalk), offline ---- */
+function hoArchitect(n) { if (typeof ONW !== 'undefined' && ONW) return false; if (P.ghost) return false; P.talkTo = n; uiOpen('hoarch'); return true; }
+const hoPlans = () => Object.keys(HOX.PLANS).filter(k => !HOX.PLANS[k].later);
+function hoArchPanel() {
+  const n = P.talkTo; if (!npcAvail(n) || n.role !== 'architect' || dist(n, P) > 4) return null;
+  let s = `<p class="note">“Open ground out in the wilds, friend: away from the towns, the roads, the camps and anything people gather. Unroll the deed where you mean to build and the plans will tell you if the land will take it. One house to a name, and a house wants its upkeep.”</p><div class="note">${gb(SF.count(P.pack, 'gold'))} gold in your pack · ${gb(SF.count(P.bank, 'gold'))} in the bank${HO.list.length ? ' · you own ' + esc(HO.list[0].name) : ''}</div>`;
+  for (const k of hoPlans()) { const p = HOX.PLANS[k], f = p.foot.S; const w = Math.max(...f.map(r => r[0] + r[2])), d = Math.max(...f.map(r => r[1] + r[3]));
+    s += `<div class="row"><span class="nm">${esc(p.n)} deed<br><span class="note">${w} × ${d} paces · ${p.lockdowns} lock downs · upkeep ${gb(p.upkeep)} a week</span></span><span class="v">${gb(p.price)} g</span>${btn('hobuy', 'Buy', { k })}</div>`; }
+  s += `<div class="row"><span class="nm">Surveyor's rod<br><span class="note">shows where any house may stand</span></span><span class="v">${HOX.SURVEY_PRICE} g</span>${btn('hobuy', 'Buy', { k: 'rod' })}</div>`;
+  const deeds = P.pack.items.filter(it => HOX.planOfDeed(it.id));
+  if (deeds.length) s += `<p class="note">Deeds you carry (bought back for ${Math.round(HOX.buyBack * 100)} %):</p>` + deeds.map(it => `<div class="row"><span class="nm">${esc(SF.itemName(it))}</span><span class="v">${gb(Math.floor(HOX.plan(HOX.planOfDeed(it.id)).price * HOX.buyBack))} g</span>${btn('hosell', 'Sell', { u: it.uid })}</div>`).join('');
+  return ['Beam & Measure', s];
+}
+function hoPayGold(price) { const a = SF.count(P.pack, 'gold'), b = SF.count(P.bank, 'gold'); if (a + b < price) return false; const x = Math.min(a, price); if (x) SF.removeQty(P.pack, 'gold', x); if (price - x) SF.removeQty(P.bank, 'gold', price - x); return true; }
+function hoBuy(k) {
+  const n = P.talkTo; if (!npcAvail(n) || n.role !== 'architect' || dist(n, P) > 4) return;
+  const rod = k === 'rod', p = rod ? null : HOX.plan(k); if (!rod && (!p || p.later)) return;
+  const id = rod ? HOX.SURVEY_ROD : HOX.deedId(k), price = rod ? HOX.SURVEY_PRICE : p.price;
+  if (!hoPayGold(price)) return log(`${rod ? 'The rod' : 'That deed'} costs ${gb(price)} gold (pack and bank together).`, '#ffb070');
+  SF.addItem(P.pack, SF.newItem(id, 1));   // light: always taken (the coins weighed more)
+  say(n, rod ? 'Plant it and look: green, the land will take a house; red, it will not.' : 'Build it square and keep it in repair.'); log(`You buy ${rod ? "a surveyor's rod" : 'a ' + p.n.toLowerCase() + ' deed'} for ${gb(price)} gold.`, '#ffe08a'); snd('loot.coin'); save(); renderPanel(true);
+}
+function hoSell(u) {
+  const n = P.talkTo, it = P.pack.items.find(i => i.uid === +u), k = it && HOX.planOfDeed(it.id); if (!k || !npcAvail(n) || n.role !== 'architect' || dist(n, P) > 4) return;
+  const g = Math.floor(HOX.plan(k).price * HOX.buyBack); P.pack.items.splice(P.pack.items.indexOf(it), 1); P.pack.ver++; SF.addItem(P.pack, SF.newItem('gold', g));
+  log(`Oswin buys the deed back for ${gb(g)} gold.`, '#ffe08a'); snd('loot.coin'); save(); renderPanel(true);
+}
+
+/* ---- the save (format 11: `houses`) ---- */
+function hoSave() { return HO.list.map(h => ({ id: h.id, plan: h.plan, x: h.x, y: h.y, side: h.side, name: h.name, door: h.rec && h.rec.door && h.rec.door.open ? 1 : 0, up: Object.assign({}, h.up), things: h.things.map(t => ({ x: t.x, y: t.y, it: t.it })) })); }
+function hoScan(scan) { for (const h of HO.list) for (const t of h.things) scan(t.it); }
+function hoLoad(rows) {
+  for (const h of HO.list.slice()) hoRaze(h); HO.list = []; HO.tickAt = 0;
+  for (const v of Array.isArray(rows) ? rows : []) {
+    if (!v || typeof v.id !== 'string' || !HOX.plan(v.plan) || HOX.plan(v.plan).later || !HOX.SIDES.includes(v.side) || !Number.isInteger(v.x) || !Number.isInteger(v.y) || HO.list.length >= HOX.MAX_PER_ACCOUNT) continue;
+    const up = Object.assign(HOX.fresh(v.plan, GT), v.up && typeof v.up === 'object' ? v.up : {}); for (const k of ['placed', 'at', 'due', 'unpaid', 'purse', 'visited']) if (!Number.isFinite(up[k])) up[k] = HOX.fresh(v.plan, GT)[k]; if (up.retry !== null && !Number.isFinite(up.retry)) up.retry = null;
+    const things = (Array.isArray(v.things) ? v.things : []).filter(t => t && t.it && SF.ITEMS[t.it.id] && Number.isFinite(t.x) && Number.isFinite(t.y));
+    const h = { id: v.id, plan: v.plan, x: v.x, y: v.y, side: v.side, name: HOX.cleanName(v.name, 'A house'), door: v.door ? 1 : 0, up, things };
+    if (hoRaise(h)) HO.list.push(h);
+    else if (things.length) { const q = HOX.outside(HOX.doorOf(h.plan, h.x, h.y, h.side)), cont = SF.newContainer('pile'); cont.items = things.map(t => t.it); addEnt({ kind: 'corpse', pile: true, name: 'dropped items', x: q.x, y: q.y, cont, expires: GT + HO_RUIN_S }); }   // never lose what it held
+  }
+}
+
+Object.assign(PANELS, { hoarch: hoArchPanel, hosign: hoSignPanel, hostore: hoStorePanel });
+Object.assign(ACT, { hobuy: d => hoBuy(d.k), hosell: d => hoSell(d.u), honame: hoRename, hopay: hoPay, hoprepay: hoPrepay, hodemolish: hoDemolish,
+  hostore: () => { HO.arm = ''; uiOpen('hostore'); }, hosignback: () => uiOpen('hosign'), hodown: d => hoDown(d.u), horelease: d => hoRelease(d.i) });
+if (window.__SF) Object.assign(window.__SF, { HO, hoMask, hoCheck, hoPlace, hoRaise, hoRaze, hoTick, hoFall, hoSave, hoLoad, hoSignNear, hoSignPanel, hoStorePanel, hoArchPanel, hoBuy, hoSell, hoDown, hoRelease, hoDemolish, hoPay, hoPrepay });
