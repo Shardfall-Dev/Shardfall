@@ -368,6 +368,7 @@ function onWorldSource() {
     adventurers: onAdventurersSource,   // MP-04-04d: the wandering adventurers, their homes and hunting grounds
     advTowns: onAdvTownsSource,         // MP-04-04e part 2: the roads between their towns, newcomers' homes
     expeditions: onExpeditionsSource,   // MP-04-04e part 3: the Sunken Bell's levels and stairs, and the way to it from each town
+    roadlife: onRoadlifeSource,         // Living World part 2: the bards' venues and roads, the criers' posts, the encounter grid
     folkLines: () => JSON.parse(JSON.stringify(LIFE_LINES)),
     townSpawns: () => Object.fromEntries(CR.TOWNS.map(t => [t.id, CR.townReady(t.id, { shrines: SHRINES, npcs: ANN.npcs, stand: (x, y) => canStand({ kind: 'player' }, x, y) })])) };
 }
@@ -926,6 +927,23 @@ function onSummonSpawners() {
   for (const s of SPAWNS) { const t = ON_SUMMONED[s.type]; if (!t || seen.has(t) || !MON[t] || s.quest) continue; seen.add(t); out.push({ key: `sm:${t}`, type: t, x: +s.x.toFixed(3), y: +s.y.toFixed(3), r: 1, max: 0 }); }
   return out;
 }
+/* Living World part 2 (src/roadlife.js, shared/roadlife.js): what the server needs to run the bards, the criers and the encounters as
+   offline. The bards' venues and the roads between them are the game's own (rlPlan, searched to the end here); the criers' posts;
+   each town's name, market and shrine (where the pilgrims and the pedlar walk); the encounter grid (rlGrid). Same build, same answers. */
+function onRoadlifeSource() {
+  if (typeof RLG === 'undefined') return null;
+  const { plan } = rlPlan(true), r2 = v => Math.round(v * 100) / 100, towns = {};
+  for (const t of RL_TOWNS) { const sh = SHRINES.find(s => s.id === t); if (!sh) continue; const G = lifeTownGeo(t), c = rlCrierSpot(t);
+    towns[t] = { n: rlTownName(t), market: [r2(G.market.x), r2(G.market.y)], shrine: [r2(sh.x + .5), r2(sh.y + 2.5)], crier: c }; }
+  const wild = (typeof wildsTowns === 'function' ? wildsTowns() : SHRINES).map(s => [s.id, r2(s.x), r2(s.y)]);
+  return { version: RL.VERSION, venues: plan.venues, roads: plan.roads, towns, wild, grid: rlGrid() };
+}
+/* Living World part 2: one spawner of each kind an encounter can bring (enc:<type>, never filling by itself, max 0), standing at the first
+   post of that kind; the server places each one where the encounter comes in */
+function onEncounterSpawners() {
+  const out = []; for (const t of RL.encTypes()) { if (!MON[t]) continue; const s = SPAWNS.find(o => o.type === t && !o.quest) || SPAWNS[0]; out.push({ key: `enc:${t}`, type: t, x: +s.x.toFixed(3), y: +s.y.toFixed(3), r: 1, max: 0 }); }
+  return out;
+}
 /* MP-05-09f: the guardians a dug treasure chest raises (SK.TMAP_GUARDS): one spawner of each kind that never fills by itself (max 0,
    like a summoned kind's), standing at the first post of that kind; the server places each guardian beside its chest */
 function onTreasureSpawners() {
@@ -954,6 +972,7 @@ function onPopulationSource() {
   for (const o of onFixtureSpawners()) { spawners.push(o); types.add(o.type); }   // MP-05-09d
   for (const o of onSummonSpawners()) { spawners.push(o); types.add(o.type); }   // MP-05-09e
   for (const o of onTreasureSpawners()) { spawners.push(o); types.add(o.type); }   // MP-05-09f
+  for (const o of onEncounterSpawners()) { spawners.push(o); types.add(o.type); }   // Living World part 2: the encounters' beasts and brigands
   for (const o of onPracticeSpawners()) { spawners.push(o); types.add(o.type); }   // MP-05-10
   const species = {};
   for (const t of [...types].sort()) {
