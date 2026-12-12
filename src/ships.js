@@ -272,21 +272,37 @@ function shipBar(s) {
 }
 
 /* ---- drawing: the hull and deck lie on the water under everyone aboard; the mast, sail and tillerman stand up among them ---- */
+/* the Ludo ship sprites (src/ships-art.js, tools/ships): hull and deck in one image under everyone aboard, mast and sail in another over
+   them, one pair per facing, each placed by its offset from the ship's centre. Until an image has loaded (or without SHIP_ART) the
+   hull is drawn from polygons as before. */
+const SHIP_IMG = {};
+function shipImg(kind, f, layer) {
+  const e = typeof SHIP_ART !== 'undefined' && SHIP_ART[kind] && SHIP_ART[kind][((f % 4) + 4) % 4], v = e && e[layer]; if (!v) return null;
+  const key = kind + f + layer; let im = SHIP_IMG[key]; if (!im) { im = SHIP_IMG[key] = new Image(); im.src = v[0]; }
+  return im.complete && im.naturalWidth ? { im, dx: v[1], dy: v[2], w: v[3], h: v[4] } : null;
+}
 function shipsDraw(g, vis, camX, camY, vw, vh) {
   if (!SHIPV.list.length) return;
   for (const s of SHIPV.list) {
     const X = SX(s.x, s.y), Y = SY(s.x, s.y); if (X < camX - 400 || X > camX + vw + 400 || Y < camY - 300 || Y > camY + vh + 300) continue;
     const k = SHX.kind(s.kind), h = k.L / 2, bb = k.B / 2, pt = (a, b, lift) => { const w = SHX.toWorld(s, a, b); return [SX(w[0], w[1]), SY(w[0], w[1]) - (lift || 0)]; };
-    const hull = [[-h, -bb], [h - 1.4, -bb], [h + .55, 0], [h - 1.4, bb], [-h, bb]];
     const poly = (pts, fill, dy) => { g.fillStyle = fill; g.beginPath(); pts.forEach(([a, b], i) => { const [x, y] = pt(a, b); i ? g.lineTo(x, y + (dy || 0)) : g.moveTo(x, y + (dy || 0)); }); g.closePath(); g.fill(); };
-    poly(hull, 'rgba(10,20,40,.35)', 16); poly(hull, '#3a2312', 11); poly(hull, '#5c3a1c', 4);
-    const ins = hull.map(([a, b]) => [a * (h - .2) / h, b * (bb - .2) / bb]); poly(ins, '#9a6c3e', 0);
-    g.strokeStyle = 'rgba(70,44,22,.7)'; g.lineWidth = 1; for (const b of [-.9, -.45, 0, .45, .9]) { const p0 = pt(-h + .2, b), p1 = pt(h - 1.5, b); g.beginPath(); g.moveTo(p0[0], p0[1]); g.lineTo(p1[0], p1[1]); g.stroke(); }
-    const P2 = SHX.parts(k); poly([[P2.hold[0], P2.hold[1]], [P2.hold[2], P2.hold[1]], [P2.hold[2], P2.hold[3]], [P2.hold[0], P2.hold[3]]], '#4e321a', 0);
-    g.strokeStyle = '#2e1c0e'; { const c0 = pt(P2.hold[0], P2.hold[1]), c1 = pt(P2.hold[2], P2.hold[3]); g.beginPath(); g.moveTo(c0[0], c0[1]); g.lineTo(c1[0], c1[1]); g.stroke(); }
-    P2.planks.forEach(([a, b], i) => { const sg = Math.sign(b); if (s.planks[i]) poly([[a - .45, b], [a + .45, b], [a + .45, b + sg * 1.15], [a - .45, b + sg * 1.15]], '#b0855a', -1);
-      else poly([[a - .45, b - sg * .08], [a + .45, b - sg * .08], [a + .45, b + sg * .12], [a - .45, b + sg * .12]], s.locked ? '#2a1a0c' : '#6e4a26', 0); });
-    vis.push({ d: s.x + s.y + .05, p: { draw: () => shipMast(g, s, k, pt) } });
+    const hullImg = shipImg(s.kind, s.f, 'hull'), rigImg = hullImg && shipImg(s.kind, s.f, 'rig'), P2 = SHX.parts(k);
+    if (hullImg) {
+      g.drawImage(hullImg.im, X + hullImg.dx, Y + hullImg.dy, hullImg.w, hullImg.h);
+      poly([[P2.hold[0], P2.hold[1]], [P2.hold[2], P2.hold[1]], [P2.hold[2], P2.hold[3]], [P2.hold[0], P2.hold[3]]], 'rgba(40,24,10,.55)'); // the hatch, so the deck shows where the hold opens
+    } else {
+      const hull = [[-h, -bb], [h - 1.4, -bb], [h + .55, 0], [h - 1.4, bb], [-h, bb]];
+      poly(hull, 'rgba(10,20,40,.35)', 16); poly(hull, '#3a2312', 11); poly(hull, '#5c3a1c', 4);
+      const ins = hull.map(([a, b]) => [a * (h - .2) / h, b * (bb - .2) / bb]); poly(ins, '#9a6c3e', 0);
+      g.strokeStyle = 'rgba(70,44,22,.7)'; g.lineWidth = 1; for (const b of [-.9, -.45, 0, .45, .9]) { const p0 = pt(-h + .2, b), p1 = pt(h - 1.5, b); g.beginPath(); g.moveTo(p0[0], p0[1]); g.lineTo(p1[0], p1[1]); g.stroke(); }
+      poly([[P2.hold[0], P2.hold[1]], [P2.hold[2], P2.hold[1]], [P2.hold[2], P2.hold[3]], [P2.hold[0], P2.hold[3]]], '#4e321a', 0);
+      g.strokeStyle = '#2e1c0e'; { const c0 = pt(P2.hold[0], P2.hold[1]), c1 = pt(P2.hold[2], P2.hold[3]); g.beginPath(); g.moveTo(c0[0], c0[1]); g.lineTo(c1[0], c1[1]); g.stroke(); }
+    }
+    P2.planks.forEach(([a, b], i) => { const sg = Math.sign(b); if (s.planks[i]) poly([[a - .45, b], [a + .45, b], [a + .45, b + sg * 1.15], [a - .45, b + sg * 1.15]], '#7c5630', -1);
+      else if (!hullImg) poly([[a - .45, b - sg * .08], [a + .45, b - sg * .08], [a + .45, b + sg * .12], [a - .45, b + sg * .12]], s.locked ? '#2a1a0c' : '#6e4a26', 0); });
+    if (rigImg) vis.push({ d: s.x + s.y + .05, p: { draw: () => { const aboard = P && P.ship === s.id; if (aboard) g.globalAlpha = .55; g.drawImage(rigImg.im, X + rigImg.dx, Y + rigImg.dy, rigImg.w, rigImg.h); g.globalAlpha = 1; } } });   // sail see-through while you stand under it
+    else vis.push({ d: s.x + s.y + .05, p: { draw: () => shipMast(g, s, k, pt) } });
     const ta = SHX.tillerAt(s); vis.push({ d: ta[0] + ta[1], p: { draw: () => shipTiller(g, s, ta) } });
   }
 }

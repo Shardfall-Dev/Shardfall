@@ -329,6 +329,7 @@ function los(a, b) { const d = Math.hypot(b.x - a.x, b.y - a.y), n = Math.ceil(d
 function moveIntent() {
   let vx = 0, vy = 0, want = 0;
   if (JOY.on && !P.dead) { const jx = JOY.x - JOY.x0, jy = JOY.y - JOY.y0, m = Math.hypot(jx, jy); if (m > 10) { const tx = jx / HW + jy / HH, ty = jy / HH - jx / HW, tm = Math.hypot(tx, ty); vx = tx / tm; vy = ty / tm; want = Math.min(1, m / 56); JOY.sprint = !!P.sprintOn || (SETTINGS.stickSprint && m > 70); } }
+  else if (typeof gpIntent === 'function' && GP.on && (GP.x || GP.y) && !P.dead && !CHAT.open) { const g = gpIntent(); if (g) { vx = g.vx; vy = g.vy; want = g.want; JOY.sprint = g.sprint; } }   // a controller's left stick (src/gamepad.js)
   else if (RMB.on && !P.dead && !CHAT.open) {   /* UO-style mouse walking (v0.82): hold the right button and walk toward the cursor; hold Shift to run */
     const ps = { x: (SX(P.x, P.y) - CAM.x) / CAM.f, y: (SY(P.x, P.y) - CAM.y) / CAM.f }, jx = RMB.x - ps.x, jy = RMB.y - ps.y, m = Math.hypot(jx, jy);
     if (m > RMB_DEAD) { const tx = jx / HW + jy / HH, ty = jy / HH - jx / HW, tm = Math.hypot(tx, ty); vx = tx / tm; vy = ty / tm; want = 1; JOY.sprint = !!KEYS.shift || !!P.sprintOn; } }
@@ -2328,6 +2329,7 @@ T.CL = 32; T.SBR = 33; T.GV = 34; T.CP = 35; BLK[T.CL] = 1; LOSB[T.CL] = 1;
 /* Abeerdoom (v0.77): castle curtain wall, tall dressed grey stone (src/abeerdoom.js draws it) */
 T.CW = 36; BLK[T.CW] = 1; LOSB[T.CW] = 1; BLK[T.GV] = 1;
 const QUEST_CRAB = { x: LM.beacon.x + 4.5, y: LM.beacon.y + 4.5 };
+const BEACON_REWARD = { bandage: 5, gold: 40 };   // Brann's reward for A Light for the Quay (also the server's, src/online.js onQuestSource)
 
 function genBrine(r, carve, disc) {
   const L = LM;
@@ -2368,7 +2370,6 @@ function genBrine(r, carve, disc) {
 }
 
 /* ---------- starter quest: A Light for the Quay ---------- */
-SF.ITEMS.wick = { n: 'Dry wick', kg: .05, stack: 1, cat: 'quest' };
 MON.wreckcrab = { n: 'wreck crab', col: '#c0502a', size: .9, h: 28, hp: 34, atk: 35, def: 30, dmg: [3, 6], reach: 1.2, tele: .6, rec: 1.4, speed: 2.4, aggro: 6, leash: 9, armor: 15, diff: 30, loot: { shelldust: [1, 2], gold: [2, 6] }, skin: { meat: [1, 1] } };
 MON.skeleton = { n: 'drowned skeleton', col: '#c8b890', size: 1, h: 60, hp: 55, atk: 58, def: 50, dmg: [7, 11], reach: 1.3, tele: .5, rec: 1.1, speed: 3.6, aggro: 7, leash: 18, armor: 12, diff: 55, loot: { gold: [4, 16], bellshard: [0, 1], bone: [2, 5] } };
 SPAWNS.push({ type: 'skeleton', x: 540, y: 330, r: 11, max: 3, n: 0, next: 0 });
@@ -3476,10 +3477,10 @@ const PANELS = {
     h += '<div class="sec">Pack</div>'; for (const it of P.pack.items) if (SF.ITEMS[it.id].trade) h += `<div class="row">${rowIcon(it)}<span class="nm">${esc(iname(it))}</span>${it.id === 'bank_note' ? btn('notecash', 'Cash', { u: it.uid }, 'ac') : ''}${btn('dep', 'Deposit', { u: it.uid })}</div>`;
     for (const s of SF.EQ.SLOT_IDS) { const it = P.equip[s]; if (it && SF.ITEMS[it.id].trade) h += `<div class="row">${rowIcon(it)}<span class="nm">${esc(iname(it))} <span class="note">worn</span></span>${btn('depeq', 'Deposit', { s })}</div>`; }
     return [P.talkTo ? P.talkTo.name : 'Bank', h]; },
-  shop: () => { const n = P.talkTo; if (!npcAvail(n) || dist(n, P) > 4) return null; const stock = SHOPS[n.role] || [], work = gqHere(n), oc = typeof owShopNums === 'function' ? owShopNums(n) : null; const tab = PTAB || (work.some(id => gqReady(id) || (gq(id).s === 'done' && gqOwed(id))) ? 'work' : 'buy'); let h = `<div class="tabs">${btn('tab', 'Buy', { t: 'buy' }, tab === 'buy' ? 'ac' : '')}${btn('tab', 'Sell', { t: 'sell' }, tab === 'sell' ? 'ac' : '')}${SF.SK.TRAINERS[n.role] ? btn('tab', 'Lessons', { t: 'learn' }, tab === 'learn' ? 'ac' : '') : ''}${work.length ? btn('tab', 'Work' + (work.some(id => gq(id).s === 'none') ? ' !' : ''), { t: 'work' }, tab === 'work' ? 'ac' : '') : ''}${n.role === 'armourer' ? btn('tab', 'Repair', { t: 'repair' }, tab === 'repair' ? 'ac' : '') : ''}<span class="note" style="margin-left:auto">${SF.count(P.pack, 'gold')} gold${tab === 'sell' && (oc ? oc.purse !== undefined : mktPurse(n) !== null) ? ' · keeper has ' + (oc ? oc.purse : mktPurse(n)) : ''}</span></div>`;
+  shop: () => { const n = P.talkTo; if (!npcAvail(n) || dist(n, P) > 4) return null; const stock = SHOPS[n.role] || [], work = gqHere(n), oc = typeof owShopNums === 'function' ? owShopNums(n) : null; const tab = PTAB || (work.some(id => gqReady(id) || (gq(id).s === 'done' && gqOwed(id))) ? 'work' : 'buy'); let h = `<div class="tabs">${btn('tab', 'Buy', { t: 'buy' }, tab === 'buy' ? 'ac' : '')}${btn('tab', 'Sell', { t: 'sell' }, tab === 'sell' ? 'ac' : '')}${SF.SK.TRAINERS[n.role] ? btn('tab', 'Lessons', { t: 'learn' }, tab === 'learn' ? 'ac' : '') : ''}${work.length ? btn('tab', 'Work' + (work.some(id => gq(id).s === 'none') ? ' !' : ''), { t: 'work' }, tab === 'work' ? 'ac' : '') : ''}${SF.NPC_REPAIR.roles[n.role] ? btn('tab', 'Repair', { t: 'repair' }, tab === 'repair' ? 'ac' : '') : ''}<span class="note" style="margin-left:auto">${SF.count(P.pack, 'gold')} gold${tab === 'sell' && (oc ? oc.purse !== undefined : mktPurse(n) !== null) ? ' · keeper has ' + (oc ? oc.purse : mktPurse(n)) : ''}</span></div>`;
     if (tab === 'work') h += work.map(gqBlock).join('');
     else if (tab === 'learn') h += trainerRows(n);
-    else if (tab === 'repair') h += mypRepairRows();   // paid repairs at Mynoc's armourer (src/mynoc-people.js)
+    else if (tab === 'repair') h += mypRepairRows();   // paid repairs at a crafting keeper (SF.NPC_REPAIR; src/mynoc-people.js)
     else if (tab === 'buy') for (const id of oc && oc.stock ? oc.stock.map(r => r.itemDef) : stock) { const p = oc && oc.stock ? oc.stock.find(r => r.itemDef === id).price : mktPriceOf(n, id), left = oc && oc.stock ? (oc.stock.find(r => r.itemDef === id).left || '') : mktLeft(n, id), out = left === 'sold out'; const st = SF.ITEMS[id].stack; h += `<div class="row">${rowIcon({ id })}<span class="nm">${esc(SF.itemName({ id, qty: 1 }))}${left ? ` <span class="note">${left}</span>` : ''}</span><span class="v">${p} gp</span>${out ? '' : btn('buy', 'Buy', { id, n: 1 })}${st && !out ? btn('buy', '×10', { id, n: 10 }) : ''}</div>`; }   // v0.92: today's price and what is left (src/market.js); online the server's shelf (MP-04-01)
     else for (const it of P.pack.items) { if (!SF.ITEMS[it.id].trade || it.id === 'gold' || SF.ITEMS[it.id].nosell) continue; const p = oc && oc.offers ? oc.offers[it.sid] : mktSellPrice(n, it); if (p === undefined) continue; h += `<div class="row">${rowIcon(it)}<span class="nm">${esc(iname(it))}</span><span class="v">${p} gp ea</span>${btn('sell', 'Sell 1', { u: it.uid })}${it.qty > 1 ? btn('sell', 'All', { u: it.uid, all: 1 }) : ''}</div>`; }
     return [n.name, h]; },
@@ -3496,7 +3497,7 @@ function optionsPanel() {
   const onoff = (a, on) => btn(a, on ? 'On' : 'Off', {}, on ? 'ac' : '');
   let h = '<div class="sec">Interface</div>';
   h += row('Backpack style', seg('optbag', SETTINGS.bagStyle === 'grid' ? 'grid' : 'classic', [['classic', 'Classic'], ['grid', 'Grid']]), 'Classic: a leather bag where items lie where you put them, as in the old game. Grid: tidy tiles with names. Switching never changes what you carry.');
-  h += row('Window size', seg('optscale', uiScale(), [[.85, 'Small'], [1, 'Normal'], [1.15, 'Large']]));
+  h += row('Window size', seg('optscale', uiScale(), [[.85, 'Small'], [1, 'Normal'], [1.15, 'Large'], [1.3, 'Handheld']]), 'Handheld: bigger windows, health bars, log and buttons for a small sharp screen such as a Steam Deck.');
   h += row('Movable windows', onoff('optmove', SETTINGS.winMove !== false), 'Drag a window by its title bar.');
   h += row('Remember window positions', onoff('optremember', SETTINGS.winRemember !== false));
   h += row('Window layout', btn('optreset', 'Reset layout'), 'Puts every window back in its first place. Classic bag arrangements are kept.');
@@ -3528,7 +3529,7 @@ const ACT = {
   qaccept: () => { if (Q().beacon !== 0) return; if (!atBrann()) return; const r = SF.addItem(P.pack, SF.newItem('wick', 1), cap()); if (!r.ok) return log(`You have no room for the wick (${r.reason}).`, '#ffb070');
     Q().beacon = 1; snd('quest.accept'); log('Quest accepted: A Light for the Quay. You receive a dry wick.', '#ffe08a'); say(P.talkTo || QW(), 'Lantern Road, north. Stick to the road.'); closePanel(); save(); },
   qwick: () => { if (Q().beacon !== 1 || hasWick()) return; if (!atBrann()) return; const r = SF.addItem(P.pack, SF.newItem('wick', 1), cap()); if (!r.ok) return log(`You have no room for the wick (${r.reason}).`, '#ffb070'); log('The Quaywarden hands you another wick.', '#ffe08a'); closePanel(); save(); },
-  qturn: () => { if (Q().beacon !== 2) return; if (!atBrann()) return; const q = Q(); q.beacon = 3; q.owed = { bandage: 5, gold: 40 };   // done before paying: one reward only; what does not fit waits with Brann
+  qturn: () => { if (Q().beacon !== 2) return; if (!atBrann()) return; const q = Q(); q.beacon = 3; q.owed = Object.assign({}, BEACON_REWARD);   // done before paying: one reward only; what does not fit waits with Brann
     snd('quest.complete'); log('Quest complete: A Light for the Quay.', '#7ee08a'); payBeacon(true); log('Brine Road runs east to the gate. Past the gate pillars, full-loot wilderness rules begin.', '#ffb070'); save(); renderPanel(true); },
   qpay: () => { if (!atBrann()) return; payBeacon(); save(); renderPanel(true); },
   atk: toggleArm, war: () => toggleWar(), interact, bandother: () => firstAidOther(), allycmd: d => allyCommand(d.c),
@@ -3904,10 +3905,10 @@ const GQD = {
     reward: { gold: 30 }, done: '“Fed and rested. The fee is on me this once: it is a good habit to leave a hurt beast with a stablemaster.”',
     next: 'More starter errands open in a later build.' },
   RP1: { id: 'RP1', guild: 'abforgeyard', npc: 'smith', town: 'abeerdoom', giver: 'Tobias Ironhand', skill: 'blacksmithy', min: 0, plain: true, n: 'Mend What Wears',
-    say: '“Gear wears: every blow you take, every swing you make, takes a little off. See the condition in your pack. A worn piece protects less and breaks in the end, and each mending costs it a little of its best. Metal is mended at a forge or anvil with a repair kit, wood and cloth at a bench. Here is a kit, if you have none. Fight a while, then come back with a worn piece, find an anvil, and mend it. Do not wait until it is nearly gone.”',
-    grant: [{ id: 'repairkit', qty: 1, ifNone: true }],
+    say: '“Gear wears: every blow you take, every swing you make, takes a little off. See the condition in your pack. A worn piece protects less and breaks in the end, and each mending costs it a little of its best. Metal is mended at a forge or anvil with a repair kit, wood and cloth at a bench. Here is a chipped practice dagger, no good to a buyer, and three repair kits (a try can fail and uses up its kit). Take it to the anvil at the mine forge and mend it. Do not wait until your own gear is nearly gone.”',
+    grant: [{ id: 'dagger', qty: 1, starter: true, worn: .55 }, { id: 'repairkit', qty: 3 }],
     steps: [
-      { t: 'Mend a worn piece of gear at a forge, anvil or bench with a repair kit (gear wears as you fight; check its condition in your pack)', short: 'Mend a worn piece', need: 1, ev: e => e.type === 'repair' ? 1 : 0, at: () => gqNpc(GQD.RP1) }],
+      { t: 'Mend the chipped practice dagger at an anvil or forge with a repair kit (use the repair option on it in your pack; gear of your own wears the same way)', short: 'Mend the practice dagger', need: 1, ev: e => e.type === 'repair' ? 1 : 0, at: () => gqNpc(GQD.RP1) }],
     reward: { gold: 15 }, done: '“Good as it will get. Mend early, mend often, and buy new when the maximum falls too low.”',
     next: 'More starter errands open in a later build.' },
   /* Starter lessons, batch 5 (Stage 8): travel by moongate, boat or ferry, the bank's notice board and escorts, parties, guilds, house
@@ -4082,7 +4083,7 @@ function gqClaim(id) {
    All of it goes in or none of it does, so a full pack never half-starts a quest. */
 function gqGrantList(d) { const L = (d.grant || []).filter(g => !(g.ifNone && (findTool(g.id) || SF.count(P.pack, g.id)))); if (d.id === 'BW1' && !tutMelee(wDef()) && !P.pack.items.some(it => SF.ITEMS[it.id].wpn && tutMelee(SF.weaponOf(it)))) L.push({ id: 'sword', qty: 1, starter: true }); return L; }
 function gqGrant(L) { const added = [], c0 = P.pack, snap = c0.items.map(it => [it, it.qty]);   // snapshot: a refused grant puts the pack back exactly (same stacks, same metadata), never by item type
-  for (const g of L) { const it = SF.ITEMS[g.id].stack ? SF.newItem(g.id, g.qty || 1) : SF.EQ.isGear(g.id) ? SF.EQ.make(g.id, { origin: 'npc' }) : SF.newItem(g.id, 1); if (g.starter) it.starter = true;
+  for (const g of L) { const it = SF.ITEMS[g.id].stack ? SF.newItem(g.id, g.qty || 1) : SF.EQ.isGear(g.id) ? SF.EQ.make(g.id, { origin: 'npc' }) : SF.newItem(g.id, 1); if (g.starter) it.starter = true; if (g.worn) { it.maxc = it.maxc || 100; it.cond = Math.max(1, Math.round(it.maxc * g.worn)); }
     if (!SF.addItem(P.pack, it, cap()).ok) { c0.items.length = 0; for (const [o, q] of snap) { o.qty = q; c0.items.push(o); } c0.ver++; return false; } added.push(g); }
   if (added.length) log('You receive ' + added.map(g => (g.qty || 1) + ' ' + SF.ITEMS[g.id].n.toLowerCase()).join(', ') + '.', '#7ee08a');
   return true; }

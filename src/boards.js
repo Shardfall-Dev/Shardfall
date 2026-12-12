@@ -37,7 +37,11 @@ BD.load = raw => {
     const title = cleanTitle(p.title), body = cleanBody(p.body), by = SF.BOOK.clean(typeof p.by === 'string' ? p.by : '', BD.BY, 1); if (!title || !by) continue;
     st.posts.push({ id: p.id, town: p.town, at: p.at, exp: Math.min(p.exp, p.at + BD.TTL_MS), title, body, by, who: p.who.slice(0, 64) }); st.seq = Math.max(st.seq, p.id);
   }
-  if (st.posts.length > BD.CAP * BD.TOWNS.length) st.posts.length = BD.CAP * BD.TOWNS.length;
+  /* QA-005 (#434): a notice id is unique (take-down finds a notice by it): a repeated id gets a new one, in pinning order, so the
+     repair is the same on every load and no notice is lost; past the bound, the newest are kept */
+  st.posts.sort((a, b) => a.at - b.at || a.id - b.id);
+  const ids = new Set(); for (const p of st.posts) { if (ids.has(p.id)) p.id = ++st.seq; ids.add(p.id); }
+  if (st.posts.length > BD.CAP * BD.TOWNS.length) st.posts.splice(0, st.posts.length - BD.CAP * BD.TOWNS.length);
   return st;
 };
 BD.sweep = (st, now) => { const n = st.posts.length; st.posts = st.posts.filter(p => p.exp > now); return n - st.posts.length; };

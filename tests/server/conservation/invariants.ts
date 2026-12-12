@@ -26,12 +26,14 @@ async function places(db: Q, realm: string) {
   return { items, ground };
 }
 
-/* what the journal says about the tracked kinds: + bought, − sold, − decayed from a pile or a body (or in transit) */
+/* what the journal says about the tracked kinds: + bought, + an NPC's body (MP-04-04d adventurers: its loot row is written with
+   the ground row that first holds the body, so a body lost unsaved at a crash takes its row with it), − sold, − decayed from a
+   pile or a body (or in transit). A creature's corpse is left out, as it is left out of what is held. */
 async function journalGoods(db: Q, realm: string, defs: string[]): Promise<Record<string, number>> {
-  const r = (await db.query(`select it->>'def' as def, sum(case when j.op = 'counter.buy' then (it->>'qty')::bigint else -(it->>'qty')::bigint end)::bigint as n
+  const r = (await db.query(`select it->>'def' as def, sum(case when j.op in ('counter.buy', 'loot') then (it->>'qty')::bigint else -(it->>'qty')::bigint end)::bigint as n
     from game.econ_journal j, jsonb_array_elements(j.items) it
     where j.realm_id = $1 and it->>'def' = any($2::text[])
-      and (j.op in ('counter.buy', 'counter.sell') or (j.op = 'decay' and (j.detail->>'kind' in ('pile', 'body') or j.detail ? 'inTransit')))
+      and (j.op in ('counter.buy', 'counter.sell') or (j.op = 'loot' and j.detail ? 'npc') or (j.op = 'decay' and (j.detail->>'kind' in ('pile', 'body') or j.detail ? 'inTransit')))
     group by 1`, [realm, defs])).rows;
   const o: Record<string, number> = {}; for (const d of defs) o[d] = 0; for (const x of r) o[x.def] = Number(x.n); return o;
 }

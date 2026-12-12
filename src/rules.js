@@ -480,7 +480,8 @@ SF.ITEMS = {
   bellshard:  { n: 'Bell-bronze shard', kg: .3, stack: 1, cat: 'metal' },
   silk:       { n: 'Mire silk', kg: .05, stack: 1, cat: 'cloth' },
   /* Hearthwake (winter launch event, shared/hearthwake.js): the keepsake of its last quest. No price: no counter buys it, so it is never a gold source */
-  hearthstar: { n: 'Hearthwake star', kg: .2, cat: 'keepsake', trade: true, flavor: 'A carved and gilded star, hung in a window on the longest night so that the lost find their way home. A keepsake of Hearthwake.' }
+  hearthstar: { n: 'Hearthwake star', kg: .2, cat: 'keepsake', trade: true, flavor: 'A carved and gilded star, hung in a window on the longest night so that the lost find their way home. A keepsake of Hearthwake.' },
+  wick:       { n: 'Dry wick', kg: .05, stack: 1, cat: 'quest', trade: false }   // A Light for the Quay (game.js); here since MP-05-10c, so the server knows it
 };
 /* Weapon System V1.1: the 33 new weapons become items with their registry id (the 15 existing weapon items and the crook keep theirs).
    Until the weapon art batch lands each one borrows the backpack icon of its closest existing weapon (icon) and a rig geometry

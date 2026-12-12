@@ -1,6 +1,6 @@
 {
  "format": 1,
- "build": "0.277",
+ "build": "0.281",
  "world": "d09a80a0",
  "posts": [
   {
@@ -556,6 +556,15 @@
    "name": "Mara, quay smith",
    "x": 82.6,
    "y": 272.6,
+   "town": null
+  },
+  {
+   "key": "quaywarden|Quaywarden Brann",
+   "role": "quaywarden",
+   "kind": "quest",
+   "name": "Quaywarden Brann",
+   "x": 98.5,
+   "y": 305.5,
    "town": null
   },
   {
