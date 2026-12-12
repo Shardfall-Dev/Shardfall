@@ -179,7 +179,7 @@ Spatial indexing (phase 6 in the spec) is needed earlier: phase 3 adds dozens of
      - Shore Beacon: 25 s.
      - Mynoc: 109 s, by packet boat and the cart road.
      - Moonglen: 79 s, packet then boat.
-     - Skara Bryn: 89 s, packet then moongate.
+     - Brackenwold: 89 s, packet then moongate.
   5. **Stairs and doors:**
      - Down the stairs into the Sunken Bell: 72 s.
      - A closed door is opened, used and closed behind (and saved).
@@ -223,7 +223,7 @@ Requested on 2026-11-26: bigger distances, more camps, and places for dungeons. 
 - **The world** is 2620 × 1520 tiles (3.98 M), up from 2100 × 900 (1.89 M). Saltmarsh is unchanged.
 - **Anniabreen stretched, towns untouched (`annStretch` in `src/anniabreen.js`).**
   - The v1.0 map is still drawn exactly as before, in its original frame.
-  - Every town (Mynoc with its mine, Vespar, Skara Bryn and its landing, Moonglen), the forest fork and Miner's Cross then move as rigid blocks by whole tiles.
+  - Every town (Mynoc with its mine, Vespar, Brackenwold and its landing, Moonglen), the forest fork and Miner's Cross then move as rigid blocks by whole tiles.
   - The wilderness between them stretches ×1.35 by an inverse-distance blend. It was checked fold-free before use: the smallest local area factor is 0.92 and the largest 3.2.
   - Terrain is resampled; roads and the river are carved again along their stretched lines, outside the towns only. Woods are thinned again, outside the towns only.
   - Everything the towns placed moves with them: pieces, colliders, doors, buildings, lights, stations, shrines, zones, NPC posts, signs, gates, piers and protection.
@@ -273,7 +273,7 @@ Requested on 2026-11-26: bigger distances, more camps, and places for dungeons. 
 | Route | v0.22 | v0.23 |
 |---|---|---|
 | Mynoc → Vespar by cart road | 78 s | 104 s |
-| Skara landing → fork | 48 s | 66 s |
+| Brackenwold landing → fork | 48 s | 66 s |
 | Fork → Mynoc | 67 s | 91 s |
 | Fork → Vespar | 77 s | 104 s |
 
@@ -605,7 +605,7 @@ Branch `feature/living-world-phase7a`, on main at v0.43. The spec's "caravan att
 
 ### Decisions
 
-- **A new camp beside the road, not a long raid from Cutpurse Hollow.** Cutpurse Hollow is 520 m from the cart road, and the travel graph's way there runs through Skara Bryn, its ferry and a moongate. A camp in sight of the road is what makes an ambush plausible; it is the only world change, placed last so nothing else moves.
+- **A new camp beside the road, not a long raid from Cutpurse Hollow.** Cutpurse Hollow is 520 m from the cart road, and the travel graph's way there runs through Brackenwold, its ferry and a moongate. A camp in sight of the road is what makes an ambush plausible; it is the only world change, placed last so nothing else moves.
 - **Raids are tied to the cart setting out**, not to a timer near the player. The camp reacts to the world (a full cart on the road, its own strength, its last raid), and the raid happens wherever the player is.
 - **Hale is a guard, not an adventurer.** The escort's job is the merchant, so he reuses the guard's fighting and jurisdiction code with a jurisdiction that follows the cart.
 - **No save version bump**: everything is additive, as in phase 6.
@@ -782,7 +782,7 @@ Built on `feature/living-world-phase6a` (v0.35, which already carries v0.34's la
 - **Lawful only.** The thief and murderer archetypes need NPC crime (an NPC attacking you or a townsperson unlawfully, theft); that is step 4 / phase 7. Adventurers never start a fight with a person.
 - **No dungeons yet.** The dungeon mouths are sealed until their interiors are built; adventurers hunt the wilds.
 - **Economy as a ledger.** They buy and sell at shop prices without changing shop stock, like the townsfolk's hauls; prices and supply are phase 7.
-- **Nobody starts in Skara Bryn**: few grounds around it can be walked to through its woods. They may still move there, and leave again if they find nothing.
+- **Nobody starts in Brackenwold**: few grounds around it can be walked to through its woods. They may still move there, and leave again if they find nothing.
 
 ### Not done yet
 
@@ -955,8 +955,8 @@ Regression on v0.30: every node suite, `check-build.py` and every browser suite 
     - *scholar*: library days, the inn in the evening.
     - *astronomer*: works 19:00–06:00 at the observatory, sleeps 06:00–14:00.
     - *student*: studies at the library, gathers in the evening.
-  - **Live-in homes.** A town with no houses gives its people a home in their own workplace (Skara Bryn's shops and inn, Moonglen's inn and observatory) or in the hall (the college hall for students).
-  - **Four new residents:** Bryn the forester and Ysolde the herb gatherer in Skara Bryn; Tibbet and Mira, students in Moonglen. Woodcutters leave the trees within 18 tiles of the town centre alone, so Skara Bryn's forester works the woods around the village.
+  - **Live-in homes.** A town with no houses gives its people a home in their own workplace (Brackenwold's shops and inn, Moonglen's inn and observatory) or in the hall (the college hall for students).
+  - **Four new residents:** Bryn the forester and Ysolde the herb gatherer in Brackenwold; Tibbet and Mira, students in Moonglen. Woodcutters leave the trees within 18 tiles of the town centre alone, so Brackenwold's forester works the woods around the village.
   - **Buyers by product.** Ore goes to the mine stores; wood to the mine stores, the fletcher or the bowyer; fish to the fishmonger or the innkeeper. A sale happens within 3.2 m of the buyer, across the counter.
 - **Memory of the player.** Talking to someone writes "talked with" you into their memory. After that, residents greet you by name, shopkeepers at their counter greet you (at most every two minutes), and a closed shop apologises by name.
 - **Saved NPC state (`life` block in the save; save version unchanged, the change is additive).**
@@ -971,7 +971,7 @@ Regression on v0.30: every node suite, `check-build.py` and every browser suite 
 - **The accelerated day:**
   - 10:00: all 12 shopkeepers and innkeepers at their counters, the astronomer asleep, five workers at work.
   - 03:00: all 26 day-folk asleep at home, while the astronomer is up through the night.
-  - The stores receive ore, fish and wood from Mynoc and from Skara Bryn.
+  - The stores receive ore, fish and wood from Mynoc and from Brackenwold.
 - Maeve's inn is open at 23:30.
 - Lise greets you by name the second time you talk to her.
 - After a reload, memories and stores are still there.
@@ -1080,7 +1080,7 @@ v0.26 merges phase 3 with the equipment and paper doll work (#19, which already 
 
 ### Decisions
 
-- **Two towns live fully; the others only patrol.** The spec asks to start with one town. Skara Bryn and Moonglen are the next step, using the same data.
+- **Two towns live fully; the others only patrol.** The spec asks to start with one town. Brackenwold and Moonglen are the next step, using the same data.
 - **Services never close.** Bank, healers, travel crews and Saltmarsh Quay keep their posts, so no player is ever stuck at night without a bank or a resurrection.
 - **Shops keep hours.** This is the one deliberate gameplay change: trading at night now means waiting for the morning or going to a town without routines. Banks are unaffected.
 - **Townsfolk cannot be hurt yet.** Creatures do not target NPCs, so fear is about reaction (shelter, hurrying, memory). Combat between NPCs and creatures, and NPC adventurers, are phase 5.

@@ -45,19 +45,22 @@ import { Market } from './market';   // MP-04-01
 import { buy, buyDeed, isDeedBuy, sell, sellPrice, deposit, depositGold, depositWorn, withdraw, writeNote, cashNote, stockOf, offersFor, lessonsFor, train, type EconomyData, type Post, type Keeper, type Result } from './economy';
 import { GROUND, goldOf, goldIn, itemMoves, type Ledger, type ItemMove, type Category } from './ledger';
 import { COAT, refuseCoat, coat, bladeVenom, type CoatTask } from './venom';
-import { GATHER, Nodes, spotAt, reachOf, refuseStart, refuseSurvey, resolve, survey, type ResourceData, type Spot, type Outcome } from './gather';
+import { GATHER, Nodes, spotAt, reachOf, refuseStart, refuseSurvey, resolve, survey, type ResourceData, type Spot, type Outcome, type SeaCtx, type DeepNews } from './gather';
+import DS = require('../../../shared/deepsea');   // UOR-6d deep-sea fishing
+import WXR = require('../../../shared/weather');   // UOR-9a: a storm over the angler (the realm's weather from the wall clock)
 import { CRAFT, planFor, stationFor, refuseCraft, attempt, refuseRepair, repairOne, type CraftCmd, type Attempt, type Repaired, type Plan } from './craft';
 import { WARD_EFFECTS, castWard, reboundHit, reflectFor, wardsExpire, clearWards, wardStatus, type Wards } from './wards';
 import { conjureRation, castNightSight, sightExpires, clearSight, sightStatus, restoreRefusal, type Sight } from './provisions';
 import { GUISE_EFFECTS, castDisguise, formOf, castForm, guiseExpires, clearGuise, shownName, guiseLook, guiseStatus, type Guise } from './guise';   // MP-05-06b, Veiled Identity and Borrowed Form
 import { areaBases } from './magic';   // MP-05-06b, the areas
+import { VOYAGE, VOYAGE_LINES, sailTo, sailLine, gateLine, gateAt } from './voyages';
 import { TRAVEL, TRAVEL_EFFECTS, GATE_SPELL, markRefusal, travelRefusal, blinkRefusal, runeOf, markOf, validMark, mouthOf, landingSpot, inPocket, type Gate } from './travel';
 import { MAGIC, newCasting, spellOf, refusePrep, prepEnds, prepItems, spellHit, creatureSpell, creatureResist, creatureInt, evalCheck, manaRegen, cureRoll, poisonCast, manaCast, bindCast, applyStats, armorBoon, boonSecs, hexSecs, wardOf, monAcc, monRawMul, effectiveStats, statusOf, type Casting } from './magic';
 import { SUMMON, SUMMONERS, summonSpawner, bossStage, bossCall, inPool, type Call } from './summons';
 import { FIX, FX_EMPTY, fixtureRefusal, fixtureReward, fixtureWakes, fixtureOmen, fxSpawner, type FixtureState } from './fixtures';
 import { CHEST, chestKey, trapRoll, chestLoot, springTrap, chestRefusal, trapPower, type ChestState } from './chests';
 import { DIG, TRAP as TMAP_TRAP, tmapSpawner, mapSpot, newMap, creatureMap, decodeRefusal, digMap, digStill, levelOf, chestTier, treasureLoot, validSpot, type MapMaker, type TreasureRow } from './treasure';
-import { PET, BITE, tameMin, tameRefusal, beastBlow, cleanRows, petSpot, petLimit, type PetRow, type PetOrder, CARE, loyaltyAt, petFood, HUNGRY_FOR, loreReport, herdDiff, hasCrook } from './pets';
+import { PET, BITE, tameMin, tameRefusal, beastBlow, cleanRows, cleanStabled, type StabledRow, isPackBeast, packCap, petSpot, petLimit, type PetRow, type PetOrder, CARE, loyaltyAt, petFood, HUNGRY_FOR, loreReport, herdDiff, hasCrook } from './pets';
 import { CONJURE, CONJURE_EFFECTS, typeOf as conjType, speciesOf as conjSpecies, stateOf as conjState, slotsUsed, summonRefusal, pickVictim, boltOf, banishChance, type Victim } from './conjure';   // MP-05-06b, the summons
 import { CONTAINERS, CONTAINER_EFFECTS, chestAt, chestSpell, unsealed, runeBurst } from './containers';   // MP-05-06b, the containers group
 import { FIELDS, FIELD_EFFECTS, fieldPlan, solidList, segAt, fieldPayload, touch, solidKind, type Field } from './fields';   // MP-05-06b, the fields group
@@ -101,6 +104,8 @@ import { HUMANOID, THEFT, THEFT_LINES, rollPack, stealPick, packView, thiefRefus
 import { TRACK, TRACK_KINDS, TRACK_LINES, creatureKind, nearest, freshTrack, type TrackKind, type TrackState, type Sighting } from './tracking';   // UOR-1e
 import { BOX, BOX_LINES, boxOf, boxRefusal, boxPower, springDamage, type BoxJob } from './locks';   // UOR-1e
 import LOCKS = require('../../../shared/locks');   // UOR-1e: the one lock model (docs/server/LOCKS.md)
+import SHX = require('../../../shared/ships');   // UOR-6: player ships (docs/design/SHIPS.md)
+import { SHIPS, LINES as SHIP_LINES, SHIPWRIGHT, seaOf, shipView, holdsKey, nearPlank, type ShipState } from './ships';   // UOR-6 step 2 (docs/server/SHIPS.md)
 import { castVeil, veilBroken, veilLeft, unveilChance, VEIL_LINES, type Veil } from './veil';   // MP-05-06b: Veil of Invisibility, Unveil
 import { MED_LINES, refuseMeditate, medWindow, armourBlocks, medActive, learnRefusal, type Meditation } from './meditation';   // MP-05-06b
 import { Townsfolk, FOLK, type Folk, type TownsfolkData } from './townsfolk';   // MP-04-02
@@ -151,6 +156,8 @@ export interface Actor {
   ignores?: Ignored[];
   /* MP-05-07: the character's pets as saved (server/src/world/pets.ts PetRow), refreshed from the live ones (petRows) */
   pets?: PetRow[];
+  /* UOR-5a: the pets it keeps at the stables (pets.ts StabledRow), saved in the same column as the pets, with the items at a stable */
+  stabled?: StabledRow[];
   /* MP-05-08a: hidden (creatures and other characters do not see it), the quiet steps Stealth gave, a hiding attempt under way */
   hidden?: boolean; quiet?: Quiet | null; hiding?: Hiding | null;
   spiritUntil?: number;   // MP-05-08d: Spirit Speak: the world second until which the netherworld is open (not saved)
@@ -165,6 +172,9 @@ export interface Actor {
      rule and the one who answers for a kill no character struck */
   bwLog?: { id: string; n: number; t: number }[];
   bwAddr?: string;   // BW-05: the session's hashed address (memory only)
+  /* UOR-6 step 2: the ship (her nid) this character stands on: its steps stand only on her deck, and she carries it (not saved: its
+     place on deck is, and a login there puts it back aboard) */
+  ship?: number;
 }
 export interface StealTask { nid: number; std?: string; sid?: string; realm: string; t1: number; x0: number; y0: number; hid: boolean }   // hid: hidden when it began (hiding meanwhile ends it)   // MP-05-08b
 export type Bag = { items: any[]; ver: number };   // MP-05-08b: a creature's rolled pack
@@ -178,12 +188,12 @@ export interface CastCmd { op: 'prep' | 'release' | 'cancel' | 'meditate'; spell
 export interface Shot { a: Actor; nid: number; at: number; x0: number; y0: number; reach: number; r: SwingResult | null; pvp?: boolean }   // pvp: an arrow at a character, resolved where it lands (characterSwing)
 export interface CombatOpts { SF: any; seed?: number }
 /* MP-08d: the shrines' towns as the help menu names them */
-const TOWN_NAMES: Record<string, string> = { quay: 'the Quay', camp: 'the Ashfen shrine', mynoc: 'Mynoc', vespar: 'Vespar', skara: 'Skara Bryn', moonglen: 'Moonglen', southwatch: 'Southwatch', abeerdoom: 'Abeerdoom' };
+const TOWN_NAMES: Record<string, string> = { quay: 'the Quay', camp: 'the Ashfen shrine', mynoc: 'Mynoc', vespar: 'Vespar', skara: 'Brackenwold', moonglen: 'Moonglen', southwatch: 'Southwatch', abeerdoom: 'Abeerdoom' };
 export const COMBAT = { inCombat: 6, regenPerSec: .1, shrineReach: 2.5, ghostReturn: 12 };   // game.js inCombat, the unfed regeneration, nearestRes reach, ghostret wait
 export type Sink = (a: Actor, type: string, payload: object) => void;
 /* anything with a place in the interest grid: a character or a creature */
 export type Body = Actor | Creature | Remains | Keeper | Folk | Guard;   // Folk: MP-04-02, the townsfolk; Guard: MP-04-03, the town watch
-export interface CounterCmd { op: string; at: number; itemDef?: string; item?: string; slot?: string; qty?: number; skill?: string; upTo?: number; quest?: string; act?: string; name?: string; abbr?: string; offer?: string }   // name / abbr: MP-08c charter; offer: UOR-1d, a traveller's id   // quest / act: MP-05-10
+export interface CounterCmd { op: string; at: number; itemDef?: string; item?: string; slot?: string; qty?: number; skill?: string; upTo?: number; quest?: string; act?: string; name?: string; abbr?: string; offer?: string; pet?: number; row?: string }   // pet / row: UOR-5a stables   // name / abbr: MP-08c charter; offer: UOR-1d, a traveller's id   // quest / act: MP-05-10
 /* one completed counter transaction (the gateway logs it) */
 export interface Trade { characterId: string; op: string; keeper: string; itemDef?: string; qty?: number; gold?: number }
 /* MP-01-04: the answer to a command that threw and was put back, and the error when even that failed */
@@ -191,11 +201,12 @@ export const COMMAND_UNDONE = 'Something went wrong on the server. Nothing was c
 export class UndoFailed extends Error { constructor(public characterId: string, public cause: unknown) { super('a command could not be undone for ' + characterId + ': ' + ((cause as Error)?.message || cause)); } }
 /* MP-02-06 — an item taken off the ground by a character whose write has not committed yet (World.taken): where it lay, as the
    saved ground row has it, and the part taken (a copy, with the ground stack's id and the quantity taken) */
-export interface Taken { by: string; at: number; realmId: string; rid: string; head: { k: 'c' | 'b' | 'p' | 'h'; ch?: string; x: number; y: number; s: number; n: string; m?: string; o?: string; on?: string; by?: string; expires: number }; item: any }
+export interface Taken { by: string; at: number; realmId: string; rid: string; head: { k: 'c' | 'b' | 'p' | 'h' | 's'; sh?: unknown; ch?: string; x: number; y: number; s: number; n: string; m?: string; o?: string; on?: string; by?: string; expires: number }; item: any }
 interface CommandSnapshot {
   a: Actor; ch: any; info: ActorInfo; ctx: MV.MoveCtx; stam: number; dirty: boolean; invDirty: boolean;
   remains: { r: Remains; items: any[]; expires: number; ver: number }[]; nidMark: number;
   settling: Map<string, { by: string; at: number }>; taken: Map<number, Taken>; drops: number[]; hadDrops: boolean; ledger: ReturnType<Ledger['mark']> | null;
+  docking: Map<string, { by: string; at: number; r: Remains }>;   // UOR-6
 }
 export interface CreatureOpts { data: PopulationData; sim: SimApi; clock: Clock; seed?: number }
 
@@ -213,7 +224,7 @@ export interface WorldRows { snap?(): void; write(c: unknown): Promise<void>; do
    it); included: filled by the ground snapshot with the world mark it was taken at */
 export interface SnapCtx { writer?: string; mark?: number }
 /* a recorded sink: remains that decayed with items still in them (the gateway logs it) */
-export interface GroundSink { realmId: string; id: string; kind: 'corpse' | 'body' | 'pile'; items: number; gold: number; itemDefs: Record<string, number> }
+export interface GroundSink { realmId: string; id: string; kind: 'corpse' | 'body' | 'pile' | 'ship'; items: number; gold: number; itemDefs: Record<string, number> }
 /* SF-QA-021 (crowds): at most this many bodies are announced (actor.enter) to one viewer in one tick, nearest first; the rest
    follow over the next ticks. A first view of a crowd of 600 takes 15 ticks (0.75 s) instead of 600 messages in one flush. */
 export const ENTER_PER_TICK = 40;
@@ -397,6 +408,9 @@ export class World {
   private floods = new Map<string, { until: number; told: Set<string> }>();
   /* MP-05-07: live pets by nid, a taming attempt under way and when each character may try again (by character id) */
   private petLive = new Map<number, Creature>();
+  /* UOR-5a: the real clock the stables charge by (a week in the stable is a real week), and UOR-6d: the weather a deep-sea angler fishes in; tests set it */
+  wallNow: () => number = () => Date.now();
+  private stableNote: { pet: string; type: string } | null = null;   // what the last stable command moved, for its journal row
   private tames = new Map<string, { nid: number; realm: string; t1: number; x0: number; y0: number }>();
   private tameCd = new Map<string, number>();
   /* MP-05-06b: the summons of characters in the world (each also a live pet) */
@@ -415,8 +429,8 @@ export class World {
   private devCds = new Map<string, { search: number; untrap: number }>();   // MP-05-09c: Detecting Hidden and Remove Trap cooldowns by character (a reconnect keeps them)   // realm + door → world time before which it cannot be used again (game.js d.cd)
   private sink: Sink = () => {};
   readonly viewRadius: number;
-  stats = { houses: 0, housesPlaced: 0, housesRefused: 0, houseDoors: 0, houseEjects: 0, houseEdits: 0, errors: 0, lastTickAt: 0, ticks: 0, overruns: 0, lastStepMs: 0, maxStepMs: 0, totalStepMs: 0, inputsApplied: 0, inputsDropped: 0, stairs: 0, doors: 0, doorsRefused: 0, travels: 0, gatesOpened: 0, gateSteps: 0, fieldsRaised: 0, fieldsDispelled: 0, inputsLate: 0, actors: 0, creatures: 0, creaturesActive: 0, creatureMs: 0, townsfolk: 0, guards: 0, guardKills: 0, entersDeferred: 0,
-    groundUnsaved: 0, groundDecayed: 0, groundDecayedItems: 0, groundDecayedGold: 0, commandsUndone: 0, undoFailed: 0, strokes: 0, nodesRefilled: 0, crafts: 0, repairs: 0, picks: 0, searches: 0, creaturesFound: 0, creaturesUnveiled: 0, veils: 0, unveiled: 0, hideTries: 0, loreUses: 0, begged: 0, meditations: 0, hidden: 0, revealed: 0, peopleFound: 0, trapsFound: 0, trapsDisarmed: 0, chestsOpened: 0, mapsDropped: 0, mapsDecoded: 0, treasuresDug: 0, trapsSprung: 0, mimicsWoken: 0, levers: 0, fixturesUsed: 0, fixturesBack: 0, fixturesWoke: 0, summoned: 0, floods: 0, floodBurns: 0, tamed: 0, petsDied: 0, petPvp: 0, petsFed: 0, petsWild: 0, vetTreated: 0, lores: 0, herded: 0, conjured: 0, banished: 0, conjuredFaded: 0, drillsRisen: 0, drillsGone: 0, carved: 0, kindling: 0, firesLit: 0, campsMade: 0, campsCleared: 0, creatureBites: 0, creatureKills: 0, tradesOpened: 0, tradesDone: 0, songs: 0, calmed: 0, enticed: 0, provoked: 0, snoops: 0, snoopsFailed: 0, steals: 0, stolen: 0, stolenFromPeople: 0, thievesCaught: 0, tracks: 0, locksTurned: 0, boxesDisarmed: 0, partiesFormed: 0, partyJoins: 0, guildsFounded: 0, guildJoins: 0, guildsEnded: 0, guildWars: 0, guildWarsEnded: 0, wearied: 0, wearyEnded: 0, bannerKills: 0, bannerKillsVoid: 0, standardSteals: 0, standardMoves: 0, townsTaken: 0 };
+  stats = { houses: 0, housesPlaced: 0, housesRefused: 0, houseDoors: 0, houseEjects: 0, houseEdits: 0, errors: 0, lastTickAt: 0, ticks: 0, overruns: 0, lastStepMs: 0, maxStepMs: 0, totalStepMs: 0, inputsApplied: 0, inputsDropped: 0, stairs: 0, doors: 0, doorsRefused: 0, travels: 0, gatesOpened: 0, gateSteps: 0, voyages: 0, fieldsRaised: 0, fieldsDispelled: 0, inputsLate: 0, actors: 0, creatures: 0, creaturesActive: 0, creatureMs: 0, townsfolk: 0, guards: 0, guardKills: 0, entersDeferred: 0,
+    groundUnsaved: 0, groundDecayed: 0, groundDecayedItems: 0, groundDecayedGold: 0, commandsUndone: 0, undoFailed: 0, strokes: 0, nodesRefilled: 0, crafts: 0, repairs: 0, picks: 0, searches: 0, creaturesFound: 0, creaturesUnveiled: 0, veils: 0, unveiled: 0, hideTries: 0, loreUses: 0, begged: 0, meditations: 0, hidden: 0, revealed: 0, peopleFound: 0, trapsFound: 0, trapsDisarmed: 0, chestsOpened: 0, mapsDropped: 0, mapsDecoded: 0, treasuresDug: 0, wrecks: 0, serpents: 0, trapsSprung: 0, mimicsWoken: 0, levers: 0, fixturesUsed: 0, fixturesBack: 0, fixturesWoke: 0, summoned: 0, floods: 0, floodBurns: 0, tamed: 0, petsDied: 0, petPvp: 0, petsFed: 0, petsWild: 0, vetTreated: 0, lores: 0, herded: 0, conjured: 0, banished: 0, conjuredFaded: 0, drillsRisen: 0, drillsGone: 0, carved: 0, kindling: 0, firesLit: 0, campsMade: 0, campsCleared: 0, creatureBites: 0, creatureKills: 0, tradesOpened: 0, tradesDone: 0, songs: 0, calmed: 0, enticed: 0, provoked: 0, snoops: 0, snoopsFailed: 0, steals: 0, stolen: 0, stolenFromPeople: 0, thievesCaught: 0, tracks: 0, locksTurned: 0, boxesDisarmed: 0, partiesFormed: 0, partyJoins: 0, guildsFounded: 0, guildJoins: 0, guildsEnded: 0, guildWars: 0, guildWarsEnded: 0, petsStabled: 0, petsClaimed: 0, petsBought: 0, packMoves: 0, packsDropped: 0, shipsSunk: 0, shipsCarryFail: 0, wearied: 0, wearyEnded: 0, bannerKills: 0, bannerKillsVoid: 0, standardSteals: 0, standardMoves: 0, townsTaken: 0 };
 
   constructor(public terrain: Terrain | null, opts: { viewRadius?: number; creatures?: CreatureOpts | null; combat?: CombatOpts | null; economy?: EconomyData | null; resources?: ResourceData | null; townsfolk?: TownsfolkData | null } = {}) {
     this.viewRadius = opts.viewRadius || P.VIEW_RADIUS; this.creatureOpts = opts.creatures || null;
@@ -554,13 +568,15 @@ export class World {
       had.info = had.ch ? Object.assign({}, o.info, { equip: wornOf(had.ch) }) : Object.assign({}, o.info, { equip: had.info.equip });
       return { actor: had, resumed: true };
     }
-    const p = this.resolvePosition(o.position, o.info.town, o.realmId);
+    const ab = this.shipAt(o.realmId, o.position, o.ch);   // UOR-6: saved on a deck: back aboard her, or on the nearest land if she is gone
+    const p = ab ? ab.at : this.resolvePosition(this.landedPosition(o.realmId, o.position), o.info.town, o.realmId);
     const a: Actor = { kind: 'player', nid: this.nextNid++, characterId: o.characterId, accountId: o.accountId, realmId: o.realmId, info: o.info,
       s: { x: p.x, y: p.y, sect: p.sect, stam: Math.min(o.stam, o.ctx.stamMax), lastDrain: -99, t: 0 }, ctx: o.ctx, speed: 0, changed: true,
       inputs: [], lastSeq: -1, credit: 0, acked: -1, viewing: true, known: new Known(), cell: -1, slot: -1, dirty: false, lastSentSelf: '',
       gh: GH.clean(o.greenhand), ghArmed: null, ch: this.SF && o.ch ? o.ch : null, hp: 0, mana: o.mana ?? 0, ghost: !!o.ghost, ghostAt: this.now, bound: o.bound ?? null, sw: { t: -1e9, ready: true }, armed: 0, war: false, lastCombat: -99, movedAt: -99, invDirty: false, mg: newCasting() };
     if (a.ch) stamp(this.SF, allItems(a.ch));
     if (a.ch) { const mx = this.SF.maxHp(a.ch); a.hp = Math.min(mx, Math.max(a.ghost ? 0 : 1, o.hp ?? mx)); if (a.ghost) { a.hp = 0; a.ctx = Object.assign({}, a.ctx, { ghost: true }); } a.mana = Math.max(0, Math.min(this.SF.maxMana(a.ch), Number.isFinite(a.mana) ? a.mana : 0)); }
+    if (ab) a.ship = ab.r.nid;
     this.actors.set(o.characterId, a); this.byNid.set(a.nid, a); this.place(a); this.stats.actors = this.actors.size;
     if (this.terrain) this.houseArrive(a);   // MP-08h-03 (review H1): nobody enters the world inside a house that is not theirs
     this.population(o.realmId);   // the realm's creatures, filled out of this first character's sight
@@ -608,14 +624,14 @@ export class World {
   /* the public face of an actor for actor.enter */
   enterPayload(b: Body) { return b.kind === 'creature' ? this.creaturePayload(b) : b.kind === 'remains' ? this.remainsPayload(b) : b.kind === 'npc' ? this.keeperPayload(b) : b.kind === 'folk' ? ((b as Folk).d.id.startsWith('esc:') ? escortPayload(b as Folk) : this.folk.get(b.realmId)!.payload(b as Folk)) : b.kind === 'guard' ? ((b as Guard).bs ? guardPayload(b as Guard) : this.watches.get(b.realmId)!.payload(b as Guard)) : this.playerPayload(b); }
   keeperPayload(k: Keeper) { return { kind: 'npc', nid: k.nid, x: r3(k.s.x), y: r3(k.s.y), sect: 0, role: k.post.role, name: k.post.name, counter: k.post.kind, town: k.post.town }; }
-  remainsPayload(r: Remains) { return { kind: 'remains', nid: r.nid, x: r3(r.s.x), y: r3(r.s.y), sect: r.s.sect, name: r.name, mon: r.mon, pile: r.pile, owner: r.owner, ownerName: r.ownerName, left: Math.max(0, Math.round(r.expires - this.now)), full: r.cont.items.length > 0, ...(r.chest ? { chest: true } : {}), ...(r.carved ? { carved: true } : {}) }; }   // MP-03-03: never the items
+  remainsPayload(r: Remains) { return { kind: 'remains', nid: r.nid, x: r3(r.s.x), y: r3(r.s.y), sect: r.s.sect, name: r.name, mon: r.mon, pile: r.pile, owner: r.owner, ownerName: r.ownerName, left: Math.max(0, Math.round(r.expires - this.now)), full: r.cont.items.length > 0, ...(r.chest ? { chest: true } : {}), ...(r.carved ? { carved: true } : {}), ...(r.ship ? { ship: shipView(r.ship, this.now) } : {}) }; }   // MP-03-03: never the items; UOR-6: a ship's face
   creaturePayload(c: Creature) { const pt = c.pet, sm = c.summon; return { kind: 'creature', nid: c.nid, type: c.type, name: c.practice ? c.practice.name : c.d.n, x: r3(c.s.x), y: r3(c.s.y), sect: c.s.sect, speed: r3(c.speed), hp: c.hp, max: c.max, ...(pt ? { owner: pt.owner, ownerName: pt.ownerName, order: pt.order, loyal: pt.loyal } : {}), ...(sm ? { summon: sm.sid, wild: sm.wild || undefined, ttl: Math.max(0, Math.round(sm.until - this.now)) } : {}), ...(c.shout ? { say: this.populations.get(c.realmId)?.shoutOf(c) } : {}) }; }   // MP-05-07: a pet says whose; MP-05-06b: a summon which spell; MP-04-04c: an ambusher's shout as it comes out
   playerPayload(a: Actor) { return { kind: 'player', nid: a.nid, characterId: a.characterId, name: shownName(a.mg as Guise, a.info.name), form: (a.mg as Guise).form ? (a.mg as Guise).form!.type : undefined, body: a.info.body, appearance: a.info.appearance, title: a.info.title, town: a.info.town, equip: a.info.equip, x: r3(a.s.x), y: r3(a.s.y), sect: a.s.sect ?? 0, speed: r3(a.speed), ghost: a.ghost, ...(GH.active(a.gh) ? { gh: true } : {}), ...(notoShort(a.noto || 'innocent') ? { noto: notoShort(a.noto || 'innocent') } : {}), ...this.guildTag(a) }; }   // MP-08c: g, ga   // gh: a Greenhand's green name; noto: 'c' grey or 'm' red (absent: blue)
   selfPayload(a: Actor) { return { nid: a.nid, x: a.s.x, y: a.s.y, sect: a.s.sect ?? 0, stam: a.s.stam, stamMax: a.ctx.stamMax, ack: a.acked, t: a.s.t, ld: a.s.lastDrain, sc: a.s.sc ?? 0, ...(a.s.sl && a.s.sl > (a.s.t || 0) ? { sl: a.s.sl } : {}),   // sl: a Hamstring's end on the movement clock (the PvP law, part 3b)
    
     hp: Math.ceil(a.hp), hpMax: a.ch ? this.SF.maxHp(a.ch) : 0, ghost: a.ghost, armed: a.armed, war: a.war, ...(GH.active(a.gh) ? { gh: Math.ceil(GH.left(a.gh) / 60) } : {}),   // gh: the Greenhand's minutes left
     ...(a.noto && a.noto !== 'innocent' ? { noto: notoShort(a.noto), ...(a.noto === 'criminal' ? { cl: Math.ceil(this.lawOf(a.realmId).flagLeft(a.characterId, this.now)) } : {}) } : {}),   // your notoriety, and a criminal's seconds left
-    mana: Math.floor(a.mana), manaMax: a.ch ? this.SF.maxMana(a.ch) : 0, ...(a.hidden ? { hid: true, qs: a.quiet ? Math.max(0, a.quiet.left) : 0, ...(a.veil ? { iv: veilLeft(a.veil, this.now) } : {}) } : {}) }; }   // MP-05-06b: iv, the veil's seconds left   // MP-05-08a: hid, and qs the quiet steps left   // MP-05-06: mana is the server's
+    mana: Math.floor(a.mana), manaMax: a.ch ? this.SF.maxMana(a.ch) : 0, ...(a.ship ? { sh: a.ship } : {}), ...(a.hidden ? { hid: true, qs: a.quiet ? Math.max(0, a.quiet.left) : 0, ...(a.veil ? { iv: veilLeft(a.veil, this.now) } : {}) } : {}) }; }   // MP-05-06b: iv, the veil's seconds left   // MP-05-08a: hid, and qs the quiet steps left   // MP-05-06: mana is the server's
 
   step() {
     this.tick++; this.stats.ticks++; this.stats.lastTickAt = Date.now();
@@ -624,7 +640,7 @@ export class World {
       // 1. movement
       const zero = { x: 0, y: 0, want: 0, sprint: false };
       for (const a of this.actors.values()) this.guard('move', () => {
-        const tw = this.worldOf(a.realmId);
+        const tw = this.walkWorld(a);   // UOR-6: aboard a ship, her deck is the only ground
         a.credit = Math.min(MAX_CREDIT, a.credit + 1);
         const x0 = a.s.x, y0 = a.s.y, s0 = a.s.sect; let moved = 0, steps = 0, stair = false, sprint = false;
         while (a.inputs.length && a.credit >= 1) {
@@ -693,6 +709,8 @@ export class World {
       // 1b''. the town watch goes for greys and reds in its towns (MP-04-03)
       if (this.watches.size && this.SF) for (const w of this.watches.values()) this.guard('watch', () => w.step(MV.STEP));
       if (this.bannerGuards.size && this.SF) for (const g of this.bannerGuards.values()) this.guard('banner', () => { g.w.step(MV.STEP); for (const gd of g.w.list) if (!gd.foe && gd.hp! < gd.max!) gd.hp = Math.min(gd.max!, gd.hp! + BN.CFG.guardRegen * MV.STEP); });   // BW-07: the sides' hired guards (healing when not fighting)
+      // 1b'''. player ships sail and carry everyone aboard by their own delta, after everyone's own steps (UOR-6 step 2)
+      if (this.ships.size || this.carriedNow.length) this.guard('ships', () => this.shipStep(), () => { for (const r of this.ships.values()) { const sh = r.ship!; sh.cmd = null; delete sh.left; } });
       // 1c. the world pulse: the abstract life of everything nobody is near (each system guarded by Living)
       if (this.tick % GH_TICKS === 0) for (const a of this.actors.values()) if (a.viewing && GH.active(a.gh)) this.guard('greenhand', () => this.greenhandTick(a));   // a second of play for each Greenhand in the world
       if (this.SF && this.tick % 10 === 7) this.guard('law', () => this.lawStep());
@@ -734,7 +752,7 @@ export class World {
         // SF-QA-021: newcomers are announced nearest first, ENTER_PER_TICK at a time; the others wait for the next tick
         if (fresh.length > ENTER_PER_TICK) { fresh.sort((p, q) => p[0] - q[0]); fresh.length = ENTER_PER_TICK; this.stats.entersDeferred++; }
         for (const [, o] of fresh) { known.add(o); this.sink(v, 'actor.enter', this.enterPayload(o)); }
-        const self = this.selfPayload(v); const sig = `${self.x},${self.y},${self.sect},${Math.round(self.stam * 10)},${self.ack},${self.hp},${self.ghost},${self.armed},${self.war},${self.mana},${self.manaMax},${self.hid ? self.qs : -1},${self.gh ?? 0},${self.noto ?? ''}${self.cl ?? ''}`;
+        const self = this.selfPayload(v); const sig = `${self.x},${self.y},${self.sect},${Math.round(self.stam * 10)},${self.ack},${self.hp},${self.ghost},${self.armed},${self.war},${self.mana},${self.manaMax},${self.hid ? self.qs : -1},${self.gh ?? 0},${self.noto ?? ''}${self.cl ?? ''},${self.sh ?? 0}`;
         if (moves.length || sig !== v.lastSentSelf || this.tick % SELF_KEEPALIVE_TICKS === 0) { v.lastSentSelf = sig; this.sink(v, 'state', { tick: this.tick, you: self, moves }); }
       });
     }
@@ -1820,6 +1838,33 @@ export class World {
     this.event(a.realmId, to.x, to.y, Object.assign({ end: 1 }, ev));
     return null;
   }
+  /* UOR-1e — boats, ferries and the public moongates (voyages.ts, docs/server/VOYAGES.md). voyage { at }: sail with the captain or
+     ferry crew 'at' (a keeper with a 'boat' post, within the counters' reach) to the far end of their route; voyage { to }: step out of
+     the public moongate 'to' from the one you stand at. Returns a refusal or null. The move is the Rune Gate's: queued steps dropped,
+     the weapon lowered, the next state puts the page there; the traveller hears combat { k: 'voyage', kind, to, msg }, and those in view
+     of each end see them go and arrive like any body leaving or entering view. */
+  voyage(characterId: string, p: { at?: number; to?: string }): string | null {
+    const a = this.actors.get(characterId), V = this.res?.voyages; if (!a || !a.ch || !this.terrain || !V) return 'Boats and moongates are not online on this server.';
+    const w = this.worldOf(a.realmId), SF = this.SF;
+    let dest: { x: number; y: number }, kind: string, name: string, msg: string;
+    if (p.at !== undefined) {
+      const k = this.keeperAt(a.realmId, p.at); if (!k || k.post.kind !== 'boat') return 'There is no captain there.';
+      if (Math.hypot(k.s.x - a.s.x, k.s.y - a.s.y) > (this.eco ? this.eco.reach : 4) + .5) return `Walk up to ${k.post.name.split(',')[0]} to sail.`;
+      if (a.ghost) return VOYAGE_LINES.dead;
+      const rt = V.routes.find(r => r.id === k.post.route); if (!rt) return VOYAGE_LINES.noRoute;
+      if (this.now - a.lastCombat < VOYAGE.IN_COMBAT) return VOYAGE_LINES.fight;   // game.js inCombat
+      const to = sailTo(rt, k.s.x, k.s.y); dest = { x: to.x, y: to.y }; kind = rt.kind; name = to.n; msg = sailLine(rt, to);
+    } else {
+      const from = gateAt(V.gates, a.s.x, a.s.y); if (!from) return VOYAGE_LINES.noGate;
+      const g = V.gates.find(x => x.id === p.to); if (!g) return VOYAGE_LINES.unknownGate;
+      if (g === from) return VOYAGE_LINES.same;
+      dest = { x: g.land[0], y: g.land[1] }; kind = 'gate'; name = g.n; msg = gateLine(g);
+    }
+    const why = SF ? travelRefusal(SF, a.ch, { ghost: a.ghost, rooted: !!(a.rootUntil && a.rootUntil > this.now) }, w, dest) : null; if (why) return why;
+    a.s.x = dest.x; a.s.y = dest.y; a.inputs = []; a.armed = 0; a.changed = true; a.dirty = true; this.place(a); this.stats.voyages++;
+    this.sink(a, 'combat', { k: 'voyage', kind, to: name, msg });
+    return null;
+  }
   /* the open gates of a realm (expired ones dropped), and what the welcome and a resync carry of them */
   private gatesOf(realmId: string): Gate[] {
     let l = this.gates.get(realmId); if (!l) this.gates.set(realmId, l = []);
@@ -2772,7 +2817,7 @@ export class World {
      nid? } and pet { op: 'attack', nid?, at } command one pet (nid) or all of them; pet { op: 'release', nid } lets one go. The owner
      hears combat { k: 'pet', ph, ... }; everyone in view sees a pet's blows and its death like a creature's. Returns a refusal. */
   get petsOn() { return !!(this.SF && this.creatureOpts && this.terrain); }
-  pet(characterId: string, cmd: { op: string; nid?: number; at?: number; x?: number; y?: number }): string | null {
+  pet(characterId: string, cmd: { op: string; nid?: number; at?: number; x?: number; y?: number; item?: string; qty?: number }): string | null {
     const a = this.actors.get(characterId); if (!a || !a.ch || !this.petsOn) return 'Pets are not online on this server.';
     if (cmd.op === 'stop') { if (this.tames.has(characterId)) this.endTame(a, null); if (this.vets.has(characterId)) this.endVet(a, null); return null; }
     if (a.ghost) return 'You cannot do that now.';
@@ -2782,23 +2827,30 @@ export class World {
     if (cmd.op === 'lore') return this.loreUse(a, cmd.nid as number);
     if (cmd.op === 'herd') return this.herdUse(a, cmd.nid as number, cmd.x, cmd.y);
     if (cmd.op === 'release') return this.releasePet(a, cmd.nid as number);
+    if (cmd.op === 'pack' || cmd.op === 'load' || cmd.op === 'unload') return this.packOp(a, cmd);   // UOR-5b
     return this.petCommand(a, cmd.op as PetOrder, cmd.nid, cmd.at);
   }
   /* the character's live pets, and its rows refreshed from them (what the position save writes) */
   livePets(a: Actor): Creature[] { const out: Creature[] = []; for (const c of this.petLive.values()) if (c.pet!.owner === a.characterId) out.push(c); return out; }
   petRows(a: Actor): PetRow[] | undefined {
     if (!a.pets) return undefined;
-    for (const c of this.livePets(a)) { const r = a.pets.find(o => o.id === c.pet!.row); if (r) { r.hp = Math.max(1, Math.ceil(c.hp)); r.x = rnd2(c.s.x); r.y = rnd2(c.s.y); r.order = c.pet!.order === 'stay' ? 'stay' : 'follow'; r.loyal = c.pet!.loyal; r.fedAgo = Math.max(0, Math.round(this.now - (c.pet!.fedAt ?? this.now))); } }
+    for (const c of this.livePets(a)) { const r = a.pets.find(o => o.id === c.pet!.row); if (r) { r.hp = Math.max(1, Math.ceil(c.hp)); r.x = rnd2(c.s.x); r.y = rnd2(c.s.y); r.order = c.pet!.order === 'stay' ? 'stay' : 'follow'; r.loyal = c.pet!.loyal; r.fedAgo = Math.max(0, Math.round(this.now - (c.pet!.fedAt ?? this.now))); if (c.pet!.pack) r.pack = c.pet!.pack; } }   // UOR-5b: the pack is the live one
     return a.pets;
+  }
+  /* what the character's pets column holds: the live rows (petRows) and, UOR-5a, the stabled ones (pets.ts StabledRow) */
+  savedPets(a: Actor): (PetRow | StabledRow)[] | undefined {
+    const live = this.petRows(a); if (!live) return undefined;
+    return a.stabled && a.stabled.length ? (live as (PetRow | StabledRow)[]).concat(a.stabled) : live;
   }
   private petsIn(a: Actor, raw: unknown) {
     const p = this.population(a.realmId); if (!p) return;
     const rows = cleanRows(this.SF, this.creatureOpts!.data.species, raw); a.pets = [];
+    a.stabled = cleanStabled(this.SF, this.creatureOpts!.data.species, raw, rows);   // UOR-5a
     const taken = (x: number, y: number) => { for (const o of this.petLive.values()) if (o.realmId === a.realmId && Math.hypot(o.s.x - x, o.s.y - y) < .45) return true; return false; };
     for (const r of rows) {
       const at = petSpot(r, a.s.x, a.s.y, (x, y) => p.petStand(x, y), taken);
-      const c = p.petAt(r.type, at.x, at.y, r.hp, { owner: a.characterId, ownerName: a.info.name, row: r.id, order: r.order, tgt: 0, ready: 0, loyal: r.loyal, fedAt: this.now - (r.fedAgo || 0) }, r.id);
-      if (c) { r.id = c.id; c.pet!.row = c.id; this.petLive.set(c.nid, c); }
+      const c = p.petAt(r.type, at.x, at.y, r.hp, { owner: a.characterId, ownerName: a.info.name, row: r.id, order: r.order, tgt: 0, ready: 0, loyal: r.loyal, fedAt: this.now - (r.fedAgo || 0), ...(r.pack ? { pack: r.pack } : {}) }, r.id);
+      if (c) { r.id = c.id; c.pet!.row = c.id; this.petLive.set(c.nid, c); if (r.pack) stamp(this.SF, r.pack, new Set(allItems(a.ch).map((i: any) => i.sid))); }   // UOR-5b: a pack's ids never share one with the character's
       a.pets.push(r);   // one that cannot stand anywhere near stays on the character and comes back next time
     }
   }
@@ -2881,7 +2933,48 @@ export class World {
     const c = this.livePets(a).find(o => o.nid === nid); if (!c) return 'That is not your pet.';
     this.dropPet(a, c); this.sink(a, 'combat', { k: 'pet', ph: 'released', t: nid, type: c.type }); return null;
   }
+  /* ---------- UOR-5b: pack animals (pets.ts isPackBeast / cleanPack, src/packbeasts.js, docs/design/STABLES.md) ----------
+     pet { op: 'pack', nid } shows one of your pack animals' packs; pet { op: 'load' | 'unload', nid, item, qty? } moves a stack from
+     your backpack into it or back, within SK.PACK_REACH (SF.transfer, its weight cap SK.packKg; SK.packLoadRefusal: no coin, no
+     starter things, at most SK.PACK_STACKS stacks). The pack lives on the pet (PetState.pack) and is saved in the pet rows, which
+     go with the character's items (gateway progressOf): a move is one write. The owner hears combat { k: 'pet', ph: 'pack', t,
+     type, items, kg, cap }. */
+  private packView(c: Creature) {
+    const SF = this.SF, items = c.pet!.pack || [];
+    return { k: 'pet', ph: 'pack', t: c.nid, type: c.type, items: items.map(publicItem), kg: Math.round(SF.containerKg({ items }) * 100) / 100, cap: SF.SK.packKg(c.type) };
+  }
+  private packOp(a: Actor, cmd: { op: string; nid?: number; item?: string; qty?: number }): string | null {
+    const SF = this.SF, c = this.nearPet(a, cmd.nid as number);
+    if (!c || !isPackBeast(SF, c.type) || c.summon) return 'Tap one of your pack animals first.';
+    if (c.realmId !== a.realmId || Math.hypot(c.s.x - a.s.x, c.s.y - a.s.y) > SF.SK.PACK_REACH + CARE.reachLag) return 'Move within ' + SF.SK.PACK_REACH + ' m.';
+    const pack = c.pet!.pack || (c.pet!.pack = []);
+    if (cmd.op !== 'pack') {
+      const from = cmd.op === 'load' ? a.ch.pack : { items: pack }, to = cmd.op === 'load' ? { items: pack } : a.ch.pack;
+      const it = findSid(from.items, String(cmd.item)); if (!it) return 'That item is gone.';
+      if (cmd.op === 'load') { const no = SF.SK.packLoadRefusal(it, pack); if (no) return no; }
+      const r = SF.transfer(from, to, it.uid, cmd.qty, { cap: cmd.op === 'load' ? packCap(SF, c.type) : SF.EQ.capFor(a.ch) });
+      if (!r.ok) { const why = String(r.reason || 'that cannot be moved'); return why.charAt(0).toUpperCase() + why.slice(1).replace('to carry', cmd.op === 'load' ? 'for it to carry' : 'to carry') + '.'; }
+      const seen = new Set<string>(allItems(a.ch).map((i: any) => i.sid).filter((x: any) => typeof x === 'string'));
+      stamp(SF, pack.filter((i: any) => typeof i.sid !== 'string' || seen.has(i.sid)), new Set([...seen, ...pack.map((i: any) => i.sid).filter((x: any) => typeof x === 'string')]));   // a split-off part gets its own id
+      this.stats.packMoves++; this.inventoryChanged(a, true);   // the pet rows (and the pack) go with the items
+    }
+    this.sink(a, 'combat', this.packView(c));
+    return null;
+  }
+  /* its pack falls where it stands: a pile anyone may take (full loot), written with the owner's items and pet rows (rule 7) */
+  private packDrop(a: Actor | undefined, c: Creature) {
+    const pt = c.pet; if (!pt || !pt.pack || !pt.pack.length) return;
+    const items = pt.pack; pt.pack = [];
+    const r = this.addRemains(c.realmId, { name: ((c.d && c.d.n) || 'pack animal') + '’s pack', items, x: c.s.x, y: c.s.y, sect: c.s.sect ?? 0, life: ITEMS.pileLife, pile: true });
+    this.stats.packsDropped++;
+    if (!a) return;
+    this.inTransit(a.characterId, r.cont.items);
+    if (this.ledger) this.ledger.character(a.characterId, { realm: a.realmId, op: 'packdrop', req: null, moves: {}, items: itemMoves(r.cont.items, a.characterId, r.id), detail: { pile: r.id, pet: pt.row, type: c.type } });
+    if (a.pets) { const row = a.pets.find(o => o.id === pt.row); if (row) row.pack = []; }
+    this.inventoryChanged(a, true, false, true);
+  }
   private dropPet(a: Actor | undefined, c: Creature) {
+    this.packDrop(a, c);   // UOR-5b: a pack animal that dies or is let go leaves its pack where it stood
     this.petLive.delete(c.nid); this.conjured.delete(c); c.dead = true; const p = this.populations.get(c.realmId); if (p) p.banish(c);
     if (a && a.pets && !c.summon) { a.pets = a.pets.filter(r => r.id !== c.pet!.row); a.dirty = true; }   // a summon was never saved
   }
@@ -3012,7 +3105,7 @@ export class World {
       this.sink(a, 'combat', { k: 'pet', ph: 'mood', t: c.nid, loyal: l, hungry: l === CARE.hungry || undefined });
       if (l > 0) continue;
       const p = this.populations.get(c.realmId), nid = c.nid, type = c.type;
-      this.petLive.delete(nid); a.pets = a.pets.filter(r => r.id !== pt.row); this.stats.petsWild++;
+      this.packDrop(a, c); this.petLive.delete(nid); a.pets = a.pets.filter(r => r.id !== pt.row); this.stats.petsWild++;   // UOR-5b: it sheds its pack
       if (!p || !p.unadopt(c)) c.dead = true;
       this.sink(a, 'combat', { k: 'pet', ph: 'wild', t: nid, type });
     }
@@ -3222,20 +3315,338 @@ export class World {
     if (o.characterId === c.pet!.owner) this.creatureHits(c, nid, dmg, circle);   // a wild summon at its own caster: no one else to blame
     else this.petAtCharacter(c, o, dmg, circle);   // the PvP law, part 3c: at anyone else, its caster's attack
   }
+  /* ---------- UOR-6 step 2: player ships (ships.ts, docs/server/SHIPS.md, docs/design/SHIPS.md) ----------
+     A ship is ground: Remains with a `ship` state (her hold is the remains' items), saved in the realm's ground row, so whatever
+     passes between a character and her (the deed placing her, a stow, a take, dry-docking) rides that character's item write with
+     the ground (rule 7). Her place is the server's: she sails in the ships tick and carries whoever is aboard. */
+  readonly ships = new Map<number, Remains>();
+  /* a ship dry-docked by a character whose write (with the deed) has not committed: every other snapshot of the ground still holds
+     her, so the database never has the deed and the ship together, nor neither */
+  readonly docking = new Map<string, { by: string; at: number; r: Remains }>();
+  private carriedNow: Remains[] = [];   // bodies and piles carried this tick (their move rows go out once)
+  private shipSeaC: SHX.Sea | null = null;
+  get shipsOn() { return !!(this.SF && this.terrain && this.res); }   // the sea needs the exported pockets (never a ship in a sealed pocket)
+  private shipSea(): SHX.Sea { return this.shipSeaC || (this.shipSeaC = seaOf(this.terrain!.world, this.res ? this.res.pockets as any : [])); }
+  /* the ships of a realm (their states), for the rules' "other ships" */
+  private shipStates(realmId: string): ShipState[] { const out: ShipState[] = []; for (const r of this.ships.values()) if (r.realmId === realmId) out.push(r.ship!); return out; }
+  /* ground a character not aboard may stand on in this realm (a plank's landing, the shore) */
+  private landStand(realmId: string) { const w = this.worldOf(realmId); return (x: number, y: number) => COL.canStand(w, x, y) && !COL.stairAt(w, x, y); }
+  /* the world a character's own steps walk: aboard, only her deck */
+  private walkWorld(a: Actor): COL.World {
+    const w = this.worldOf(a.realmId); if (!a.ship) return w;
+    const r = this.ships.get(a.ship); if (!r || r.realmId !== a.realmId) { a.ship = undefined; return w; }
+    const sh = r.ship!; return COL.aboard(w, (x, y) => SHX.deckOk(sh, x, y));
+  }
+  /* the ship a character stands on, if still there */
+  private shipOn(a: Actor): Remains | null { const r = a.ship ? this.ships.get(a.ship) : undefined; return r && r.realmId === a.realmId ? r : null; }
+  /* the ship to act on: the one aboard, the one named (within reach of a plank), or the one whose plank is nearest within reach */
+  private shipNear(a: Actor, nid?: number): Remains | null {
+    const on = this.shipOn(a); if (on && (nid === undefined || nid === on.nid)) return on;
+    if (nid !== undefined) { const r = this.ships.get(nid); return r && r.realmId === a.realmId && nearPlank(r.ship!, a.s.x, a.s.y).d <= SHX.BOARD_REACH + .5 ? r : null; }
+    let best: Remains | null = null, bd = SHX.BOARD_REACH + .5;
+    for (const r of this.ships.values()) if (r.realmId === a.realmId) { const d = nearPlank(r.ship!, a.s.x, a.s.y).d; if (d <= bd) { bd = d; best = r; } }
+    return best;
+  }
+  /* why this character cannot reach this ship's hold now (take: a Greenhand may not take from another player's hold), or null */
+  private holdRefusal(a: Actor, r: Remains, take: boolean): string | null {
+    const sh = r.ship!; if (a.ghost) return 'Ghosts cannot handle items.';
+    if (a.ship !== r.nid) return SHIP_LINES.holdFrom;
+    if (this.settling.has('ship:' + r.id)) return 'She is still being launched. Try again in a moment.';   // her placing is not written yet (security review)
+    const h = SHX.holdAt(sh); if (Math.hypot(h[0] - a.s.x, h[1] - a.s.y) > SHX.HOLD_REACH + .5) return SHIP_LINES.hatch;
+    if (take && GH.active(a.gh) && sh.owner !== a.characterId) return SHIP_LINES.greenhand;   // docs/design/SHIPS.md §6.4
+    return null;
+  }
+  /* everyone in view hears how she stands now (and what the tillerman said, if anything) */
+  private tellShip(r: Remains, msg?: string) { this.event(r.realmId, r.s.x, r.s.y, Object.assign({ k: 'ship', nid: r.nid }, shipView(r.ship!, this.now), msg ? { msg } : {})); }
+  private tillerSay(r: Remains, t: string | null) { if (!t) return; r.ship!.say = { t, until: this.now + SHIPS.sayS }; this.tellShip(r); }
+  private shipTell(a: Actor, msg: string, extra: object = {}) { this.sink(a, 'combat', Object.assign({ k: 'ship', ph: 'note', msg }, extra)); }
+  /* does anything of this ship's hold, or the ship herself, wait on a character's write? (she is never docked or sunk meanwhile) */
+  private shipBusy(r: Remains): boolean {
+    if (this.settling.has('ship:' + r.id)) return true;
+    for (const it of r.cont.items) if (this.settling.has(it.sid)) return true;
+    for (const t of this.taken.values()) if (t.rid === r.id) return true;
+    return false;
+  }
+  /* put a body on a deck spot (board) or ashore (leave, sink, dock): its place, the grid, a move row */
+  private shipPut(b: Actor | Creature, at: [number, number], r: Remains | null) {
+    b.s.x = at[0]; b.s.y = at[1]; b.changed = true; this.place(b);
+    if (b.kind === 'player') { b.ship = r ? r.nid : undefined; b.dirty = true; b.inputs = []; }
+  }
+  /* the pets of this character that follow it, within reach */
+  private followers(a: Actor, reach: number): Creature[] {
+    const out: Creature[] = []; for (const c of this.petLive.values()) if (c.pet && c.pet.owner === a.characterId && c.realmId === a.realmId && !c.dead && c.pet.order !== 'stay' && Math.hypot(c.s.x - a.s.x, c.s.y - a.s.y) <= reach) out.push(c); return out;
+  }
+  /* bodies standing in a ship's hull (characters aboard, her pets, bodies and piles on deck), by kind */
+  private onBoard(r: Remains) {
+    const sh = r.ship!, rect = SHX.rect(sh.kind, sh.x, sh.y, sh.f);
+    const people: Actor[] = [], pets: Creature[] = [], things: Remains[] = [];
+    for (const a of this.actors.values()) if (a.ship === r.nid) people.push(a);
+    for (const c of this.petLive.values()) if (c.realmId === r.realmId && !c.dead && SHX.inRect(rect, c.s.x, c.s.y)) pets.push(c);
+    const land = this.landStand(r.realmId);
+    for (const o of this.remains.values()) if (o !== r && !o.ship && o.realmId === r.realmId && SHX.inRect(rect, o.s.x, o.s.y) && !land(o.s.x, o.s.y)) things.push(o);   // on her deck: never a body on the pier beside her (security review)
+    return { people, pets, things };
+  }
+  /* a saved place on a deck: back aboard (where she lies now), else null */
+  /* (security review: never from land beside a hull, and never onto a locked ship whose key the character does not carry: the
+     place saved is a place, not a right to be aboard; whoever is refused lands on the nearest shore) */
+  private shipAt(realmId: string, pos: any, ch?: any): { r: Remains; at: { x: number; y: number; sect: number } } | null {
+    if (!this.ships.size || !pos || !Number.isFinite(pos.x) || !Number.isFinite(pos.y) || !this.terrain) return null;
+    if (COL.canStand(this.worldOf(realmId), pos.x, pos.y)) return null;   // standing ground: never aboard from there
+    for (const r of this.ships.values()) {
+      if (r.realmId !== realmId) continue; const sh = r.ship!;
+      if (!SHX.inRect(SHX.rect(sh.kind, sh.x, sh.y, sh.f), pos.x, pos.y)) continue;
+      if (sh.locked && !(ch && holdsKey(ch.pack.items, sh))) continue;
+      const p = SHX.deckOk(sh, pos.x, pos.y) ? [pos.x, pos.y] : SHX.boardSpot(sh, pos.x, pos.y); if (!p) continue;
+      return { r, at: { x: p[0], y: p[1], sect: Number.isInteger(pos.sect) ? pos.sect : 0 } };
+    }
+    return null;
+  }
+  /* a saved place at sea with no ship under it (she sailed on, sank or was docked meanwhile): the nearest land (docs §6.5) */
+  private landedPosition(realmId: string, pos: any) {
+    if (!this.terrain || !pos || !Number.isFinite(pos.x) || !Number.isFinite(pos.y)) return pos;
+    const w = this.worldOf(realmId); if (COL.canStand(w, pos.x, pos.y) || COL.tileAt(w, Math.floor(pos.x), Math.floor(pos.y)) !== COL.WATER) return pos;
+    const land = SHX.landNear(pos.x, pos.y, SHIPS.landReach, this.landStand(realmId)); return land ? Object.assign({}, pos, { x: land[0], y: land[1] }) : pos;
+  }
+
+  /* ship(): a ship command that moves no item (board, leave, plank, lock, order). Returns a refusal or null. */
+  ship(characterId: string, p: { op: string; nid?: number; text?: string }): string | null {
+    const a = this.actors.get(characterId); if (!a || !this.shipsOn) return 'Ships are not available.';
+    switch (p.op) {
+      case 'board': return this.shipBoard(a, p.nid);
+      case 'leave': return this.shipLeave(a);
+      case 'plank': return this.shipPlank(a, p.nid);
+      case 'lock': return this.shipLock(a, p.nid);
+      case 'order': { const o = SHX.parse(p.text); if (!o) return 'The tillerman does not understand.'; return this.shipOrder(a, o); }
+    }
+    return 'Unknown ship command.';
+  }
+  /* shipValue(): a ship command that moves items (place from a deed, dock back into one), confirmed after its write commits */
+  shipValue(characterId: string, p: { op: string; nid?: number; item?: string; x?: number; y?: number }): string | null {
+    const a = this.actors.get(characterId); if (!a || !a.ch || !this.shipsOn) return 'Ships are not available.';
+    if (p.op === 'place') return this.shipPlace(a, p.item, p.x, p.y);
+    if (p.op === 'dock') return this.shipDock(a, p.nid);
+    return this.ship(characterId, p);
+  }
+  /* an order said aloud (the gateway's say): true when it was an order to the tillerman of the ship the speaker stands on */
+  /* is this line an order to the tillerman of the ship this character stands on? (the gateway lets it repeat) */
+  shipOrderIn(characterId: string, text: string): boolean { const a = this.actors.get(characterId); return !!(a && this.shipOn(a) && SHX.parse(text)); }
+  shipHears(characterId: string, text: string): boolean {
+    const a = this.actors.get(characterId); if (!a || !this.shipOn(a)) return false;
+    const o = SHX.parse(text); if (!o) return false; this.shipOrder(a, o); return true;
+  }
+  private shipBoard(a: Actor, nid?: number): string | null {
+    if (a.ship) return 'You are already aboard.';
+    if (a.rootUntil && a.rootUntil > this.now) return 'You cannot move.';   // a Paralyzing Blow is not escaped by a plank
+    const r = this.shipNear(a, nid); if (!r) return SHIP_LINES.noShip; const sh = r.ship!;
+    const pl = nearPlank(sh, a.s.x, a.s.y); if (pl.d > SHX.BOARD_REACH + .5) return SHIP_LINES.plank;
+    const key = !a.ghost && !!a.ch && holdsKey(a.ch.pack.items, sh);
+    if (!sh.planks[pl.i]) { if (sh.locked && !key) return SHIP_LINES.locked; sh.locked = false; sh.planks[pl.i] = true; }
+    const taken: number[][] = []; for (const o of this.actors.values()) if (o.ship === r.nid) taken.push([o.s.x, o.s.y]);
+    const at = SHX.boardSpot(sh, a.s.x, a.s.y, taken); if (!at) return SHIP_LINES.noRoom;
+    const pets = a.ghost ? [] : this.followers(a, 6);
+    this.shipPut(a, at, r); taken.push(at);
+    for (const c of pets) { const q = SHX.boardSpot(sh, at[0], at[1], taken); if (!q) break; this.shipPut(c, q, r); taken.push(q); }
+    if (key) sh.used = this.now;
+    this.tellShip(r); this.shipTell(a, SHIP_LINES.boarded(sh.name, key), { ph: 'board', nid: r.nid }); return null;
+  }
+  private shipLeave(a: Actor): string | null {
+    const r = this.shipOn(a); if (!r) return SHIP_LINES.notAboard; const sh = r.ship!;
+    if (a.rootUntil && a.rootUntil > this.now) return 'You cannot move.';
+    const pl = nearPlank(sh, a.s.x, a.s.y); if (pl.d > SHX.BOARD_REACH + .5) return SHIP_LINES.plankShore;
+    const key = !a.ghost && !!a.ch && holdsKey(a.ch.pack.items, sh);
+    if (!sh.planks[pl.i] && sh.locked && !key) return SHIP_LINES.locked;
+    const stand = this.landStand(a.realmId), land = SHX.landNear(pl.x, pl.y, SHX.LAND_REACH, stand); if (!land) return SHIP_LINES.noLand;
+    if (!sh.planks[pl.i]) { sh.locked = false; sh.planks[pl.i] = true; }
+    const pets = this.onBoard(r).pets.filter(c => c.pet && c.pet.owner === a.characterId && c.pet.order !== 'stay');
+    this.shipPut(a, land, null);
+    for (const c of pets) this.shipPut(c, SHX.landNear(land[0], land[1], 2.5, stand) || land, null);
+    this.tellShip(r); this.shipTell(a, 'You step ashore.', { ph: 'leave', nid: r.nid }); return null;
+  }
+  private shipPlank(a: Actor, nid?: number): string | null {
+    const r = this.shipNear(a, nid); if (!r) return SHIP_LINES.noShip; const sh = r.ship!;
+    const pl = nearPlank(sh, a.s.x, a.s.y); if (pl.d > SHX.BOARD_REACH + .5) return SHIP_LINES.plank;
+    if (sh.planks[pl.i]) sh.planks[pl.i] = false;
+    else { const key = !a.ghost && !!a.ch && holdsKey(a.ch.pack.items, sh); if (sh.locked && !key) return SHIP_LINES.locked; sh.locked = false; sh.planks[pl.i] = true; }
+    this.tellShip(r); return null;
+  }
+  private shipLock(a: Actor, nid?: number): string | null {
+    const r = this.shipNear(a, nid); if (!r) return SHIP_LINES.noShip; const sh = r.ship!;
+    if (a.ghost || !a.ch || !holdsKey(a.ch.pack.items, sh)) return SHIP_LINES.needKey;
+    if (a.ship !== r.nid && nearPlank(sh, a.s.x, a.s.y).d > SHX.BOARD_REACH + .5) return SHIP_LINES.plank;
+    if (sh.locked) sh.locked = false; else { sh.locked = true; sh.planks = [false, false]; }
+    sh.used = this.now; this.tellShip(r, sh.locked ? 'You close and lock her planks.' : 'You unlock her planks.'); return null;
+  }
+  /* an order to the tillerman: only from aboard, and only the one with her key in the pack is obeyed (docs §3) */
+  private shipOrder(a: Actor, o: SHX.Order): string | null {
+    const r = this.shipOn(a); if (!r) return SHIP_LINES.notAboard; const sh = r.ship!;
+    if (a.ghost || !a.ch || !holdsKey(a.ch.pack.items, sh)) { this.tillerSay(r, SHX.LINES.notCaptain); return null; }
+    sh.used = this.now;
+    const before = this.onBoard(r), res = SHX.order(sh, o, this.shipSea(), this.shipStates(r.realmId));
+    if (res.turn) {   // a turn carries everyone aboard to the same place on the turned deck
+      r.s.x = sh.x; r.s.y = sh.y; r.s.sect = sh.f; r.changed = true; this.place(r);
+      for (const b of [...before.people, ...before.pets] as (Actor | Creature)[]) { const q = res.turn(b.s.x, b.s.y); b.s.x = q[0]; b.s.y = q[1]; b.changed = true; this.place(b); if (b.kind === 'player') b.dirty = true; }
+      for (const t of before.things) { const q = res.turn(t.s.x, t.s.y); t.s.x = q[0]; t.s.y = q[1]; t.changed = true; this.place(t); this.carriedNow.push(t); }
+      this.carriedNow.push(r);
+    }
+    this.tillerSay(r, res.line); return null;
+  }
+  /* placing a ship from her deed (docs §1): on deep water beside land, within reach, one per character; two keys, pack and bank */
+  private shipPlace(a: Actor, sid: string | undefined, x: number | undefined, y: number | undefined): string | null {
+    const SF = this.SF, ch = a.ch;
+    if (a.ghost) return SHIP_LINES.placeGhost; if (a.ship) return 'Go ashore to launch a ship.';
+    const deed = sid ? findSid(ch.pack.items, sid) : null, kid = deed && SHX.kindOfDeed(deed.id); if (!deed || !kid) return 'That is not a ship deed in your backpack.';
+    let mine = 0, here = 0; for (const r of this.ships.values()) { if (r.ship!.owner === a.characterId) mine++; if (r.realmId === a.realmId) here++; }
+    for (const d of this.docking.values()) if (d.r.ship!.owner === a.characterId && d.by !== a.characterId) mine++;   // docked by someone else, not yet written: still hers
+    if (mine >= SHX.MAX_SHIPS) return SHIP_LINES.own;
+    if (here >= SHIPS.maxPerRealm) return 'There is no room left on the sea.';
+    if (!Number.isFinite(x) || !Number.isFinite(y)) return 'Nowhere to place her.';
+    const pl = SHX.place(this.shipSea(), kid, x!, y!, a.s, this.landStand(a.realmId), this.shipStates(a.realmId)); if (!pl.ok) return pl.reason!;
+    const k = SHX.kind(kid)!, lbl = k.n.toLowerCase(), keyId = this.shipKeyId(a.realmId);
+    const sh: ShipState = { id: '', kind: kid, x: pl.x!, y: pl.y!, f: pl.f!, anchor: true, cmd: null, planks: [false, false], locked: true, keyId,
+      name: (a.info.name + '\'s ' + lbl).slice(0, 40), owner: a.characterId, ownerName: a.info.name, used: this.now };
+    ch.pack.items.splice(ch.pack.items.indexOf(deed), 1); ch.pack.ver = (ch.pack.ver || 0) + 1;
+    const k1 = SF.newItem(LOCKS.KEY, 1, LOCKS.keyFields({ keyId }, lbl)), k2 = SF.newItem(LOCKS.KEY, 1, LOCKS.keyFields({ keyId }, lbl));
+    ch.pack.items.push(k1); ch.bank.items.push(k2); stamp(SF, allItems(ch));
+    const r = this.addRemains(a.realmId, { name: sh.name, items: [], x: sh.x, y: sh.y, sect: sh.f, life: Infinity, ship: sh });
+    if (this.trackTransit) this.settling.set('ship:' + r.id, { by: a.characterId, at: ++this.markSeq });   // her deed is still in the saved pack until this write commits
+    if (this.ledger) this.ledger.character(a.characterId, { realm: a.realmId, op: 'ship.place', moves: {}, items: [{ sid: deed.sid, def: deed.id, qty: 1, from: a.characterId, to: r.id }, { sid: k1.sid, def: LOCKS.KEY, qty: 1, to: a.characterId }, { sid: k2.sid, def: LOCKS.KEY, qty: 1, to: 'bank' }], detail: { ship: r.id, kind: kid, x: sh.x, y: sh.y } });
+    this.inventoryChanged(a, true, false, true);   // the ship and the placer's items: one transaction (rule 7)
+    this.tillerSay(r, 'Ready when you are, captain.');
+    this.shipTell(a, SHIP_LINES.placed(sh.name, SHX.FACE_N[sh.f]), { ph: 'placed', nid: r.nid }); return null;
+  }
+  /* dry dock (docs §4): the key holder, by a plank beside land, with an empty hold and nobody else aboard, turns her into her deed */
+  private shipDock(a: Actor, nid?: number): string | null {
+    const SF = this.SF, ch = a.ch;
+    const r = this.shipNear(a, nid); if (!r) return SHIP_LINES.noShip; const sh = r.ship!;
+    if (a.ghost || !holdsKey(ch.pack.items, sh)) return SHIP_LINES.needKey;
+    if (r.cont.items.length) return SHIP_LINES.emptyHold;
+    if (this.shipBusy(r)) return SHIP_LINES.settling;
+    const on = this.onBoard(r);
+    if (on.people.some(o => o !== a)) return SHIP_LINES.crew;
+    if (on.things.length || on.pets.some(c => !c.pet || c.pet.owner !== a.characterId)) return SHIP_LINES.deckClear;
+    const pl = nearPlank(sh, a.s.x, a.s.y), stand = this.landStand(a.realmId), land = a.ship === r.nid ? SHX.landNear(pl.x, pl.y, SHX.LAND_REACH, stand) : null;
+    if (pl.d > SHX.BOARD_REACH + .5 || (a.ship === r.nid && !land)) return SHIP_LINES.alongside;
+    if (land) this.shipPut(a, land, null);
+    for (const c of on.pets) this.shipPut(c, SHX.landNear(a.s.x, a.s.y, 2.5, stand) || [a.s.x, a.s.y], null);
+    const gone: ItemMove[] = [];
+    for (const [c, where] of [[ch.pack, a.characterId], [ch.bank, 'bank']] as [any, string][]) { const ks = c.items.filter((it: any) => it.id === LOCKS.KEY && it.keyId === sh.keyId); for (const it of ks) { c.items.splice(c.items.indexOf(it), 1); gone.push({ sid: it.sid, def: it.id, qty: 1, from: where }); } if (ks.length) c.ver = (c.ver || 0) + 1; }
+    const deed = SF.newItem(SHX.deedId(sh.kind), 1); ch.pack.items.push(deed); stamp(SF, allItems(ch));
+    if (this.trackTransit) this.docking.set(r.id, { by: a.characterId, at: ++this.markSeq, r });   // until this write commits, every other snapshot still holds her
+    this.removeRemains(r);
+    if (this.ledger) this.ledger.character(a.characterId, { realm: a.realmId, op: 'ship.dock', moves: {}, items: gone.concat([{ sid: deed.sid, def: deed.id, qty: 1, from: r.id, to: a.characterId }]), detail: { ship: r.id, kind: sh.kind } });
+    this.inventoryChanged(a, true, false, true);
+    this.shipTell(a, SHIP_LINES.docked(sh.name), { ph: 'docked' }); return null;
+  }
+  /* the hold (docs §2): stowing from the pack, from her deck by the hatch, within her stacks and weight; a stack is never merged
+     into one already there (what someone stows is in transit, as a drop, until that character's write commits) */
+  /* a ship's key id: from the operating system's randomness, never the seeded world stream (whose ids repeat on every boot of a
+     public repository's code), and never one a ship already has (security review) */
+  private shipKeyId(realmId: string): string {
+    for (;;) { const id = LOCKS.newKeyId(() => crypto.randomInt(0, 2 ** 32) / 2 ** 32); let used = false; for (const r of this.ships.values()) if (r.ship!.keyId === id) used = true; for (const d of this.docking.values()) if (d.r.ship!.keyId === id) used = true; if (!used) { void realmId; return id; } }
+  }
+  /* what a hold's contents weigh in the saved ground row (JSON bytes) */
+  private holdBytes(r: Remains): number { return JSON.stringify(r.cont.items).length; }
+  private holdStow(a: Actor, from: number | undefined, sid: string | undefined, qty: number | undefined): string | null {
+    const SF = this.SF, EQ = SF.EQ, ch = a.ch, r = from !== undefined ? this.ships.get(from) : undefined;
+    if (!r || r.realmId !== a.realmId) return SHIP_LINES.noShip;
+    { const no = this.holdRefusal(a, r, false); if (no) return no; }
+    const it = sid ? findSid(ch.pack.items, sid) : null; if (!it) return 'That item is not in your backpack.';
+    const k = SHX.kind(r.ship!.kind)!, q = qty ?? it.qty; if (!SF.validQty(q) || q > it.qty) return 'Invalid quantity.';
+    if (r.cont.items.length >= k.hold.slots) return SHIP_LINES.holdFull;
+    if (SF.containerKg(r.cont) + SF.itemKg(Object.assign({}, it, { qty: q })) + (it.items ? SF.containerKg(it) : 0) > k.hold.kg + 1e-9) return SHIP_LINES.holdHeavy;
+    /* bytes (security review): the holds live in the realm's one ground row, so what they hold is bounded in size, per item, per
+       hold and for the realm's holds together, or written books could push the row past its limit and stop ground saves */
+    { const b = JSON.stringify(it).length; if (b > SHIPS.itemBytes || this.holdBytes(r) + b > SHIPS.holdBytes) return SHIP_LINES.holdBulk;
+      let all = b; for (const o of this.ships.values()) if (o.realmId === r.realmId) all += this.holdBytes(o); if (all > SHIPS.realmHoldBytes) return SHIP_LINES.seaFull; }
+    let out: any = null;
+    const res = EQ.dropItem(ch, { uid: it.uid, qty: q }, (o: any) => { out = o; r.cont.items.push(o); return true; });
+    if (!res.ok) { if (out) throw new Error('a stow was placed in the hold, then refused: ' + res.reason); const m = String(res.reason || 'not possible'); return m.charAt(0).toUpperCase() + m.slice(1) + '.'; }
+    stamp(SF, r.cont.items, new Set(allItems(ch).map((i: any) => i.sid)));
+    this.inTransit(a.characterId, [out]);   // still the stower's until the stower's write commits (as a drop)
+    this.moved = itemMoves([out], a.characterId, r.id);
+    if (holdsKey(ch.pack.items, r.ship!)) r.ship!.used = this.now;
+    r.watch.add(a.characterId);
+    this.inventoryChanged(a, true, false, true); this.remainsChanged(r); return null;
+  }
+  /* Bram Keelson's counter (kind 'ship'): deeds for gold from the pack, then the bank (all or nothing); an unplaced deed bought back */
+  private shipwrightCounter(a: Actor, k: Keeper, cmd: CounterCmd): string | null {
+    const SF = this.SF, ch = a.ch;
+    if (this.notoOf(a) === 'murderer') return LAWC.LINES.vendor;
+    const view = () => ({ nid: k.nid, kind: 'ship', role: k.post.role, name: k.post.name, gold: SF.count(ch.pack, 'gold'), bank: SF.count(ch.bank, 'gold'),
+      kinds: Object.entries(SHX.KINDS).map(([id, d]) => ({ itemDef: SHX.deedId(id), n: d.n, L: d.L, B: d.B, hold: d.hold, price: d.price })), buyBack: SHX.BUY_BACK, decayDays: SHX.DECAY_DAYS });
+    if (cmd.op === 'open') { this.sink(a, 'counter', view()); return null; }
+    if (cmd.op === 'buy') {
+      const kid = SHX.kindOfDeed(cmd.itemDef); if (!kid || (cmd.qty ?? 1) !== 1) return 'Bram builds one ship at a time.';
+      const price = SHX.kind(kid)!.price, inPack = SF.count(ch.pack, 'gold'), inBank = SF.count(ch.bank, 'gold');
+      if (inPack + inBank < price) return `A ${SHX.kind(kid)!.n.toLowerCase()} deed costs ${price} gold (pack and bank together).`;
+      const p0 = Math.min(inPack, price); if (p0) SF.removeQty(ch.pack, 'gold', p0); if (price - p0) SF.removeQty(ch.bank, 'gold', price - p0);
+      ch.pack.items.push(SF.newItem(SHX.deedId(kid), 1));   // one stone: always taken (the coins it cost weighed more)
+      this.inventoryChanged(a, true); this.sink(a, 'counter', Object.assign(view(), { say: 'May she sail true. Mind the shoals.' }));
+      this.onTrade({ characterId: a.characterId, op: 'buy', keeper: k.post.key, itemDef: cmd.itemDef, qty: 1, gold: -price }); return null;
+    }
+    if (cmd.op === 'sell') {
+      const it = cmd.item ? findSid(ch.pack.items, cmd.item) : null, kid = it && SHX.kindOfDeed(it.id); if (!it || !kid) return 'Bram buys back only an unplaced ship deed from your backpack.';
+      const g = Math.floor(SHX.kind(kid)!.price * SHX.BUY_BACK);
+      ch.pack.items.splice(ch.pack.items.indexOf(it), 1); ch.pack.ver = (ch.pack.ver || 0) + 1; SF.addItem(ch.pack, SF.newItem('gold', g));
+      this.inventoryChanged(a, true); this.sink(a, 'counter', Object.assign(view(), { say: `I will take her back for ${g} gold.` }));
+      this.onTrade({ characterId: a.characterId, op: 'sell', keeper: k.post.key, itemDef: it.id, qty: 1, gold: g }); return null;
+    }
+    return 'Bram builds and buys back ships; that is all.';
+  }
+  /* the ships tick: each sails by the rules and carries those aboard by her delta; then wear (every 5 s) */
+  private shipStep() {
+    for (const t of this.carriedNow) t.changed = false; this.carriedNow = [];
+    const sea = this.shipSea();
+    /* one pass over the characters (never characters × ships): whoever a spell, a shrine or a stair took off her hull is no longer aboard */
+    for (const a of this.actors.values()) { if (a.ship === undefined) continue; const r = this.ships.get(a.ship), sh = r && r.ship;
+      if (!r || !sh || a.realmId !== r.realmId || !SHX.inRect(SHX.rect(sh.kind, sh.x, sh.y, sh.f), a.s.x, a.s.y, SHIPS.carryPad)) a.ship = undefined; }
+    for (const r of this.ships.values()) {
+      const sh = r.ship!;
+      if (sh.anchor || !sh.cmd) continue;
+      const on = this.onBoard(r), m = SHX.step(sh, MV.STEP, sea, this.shipStates(r.realmId));
+      if (m.dx || m.dy) {
+        r.s.x = sh.x; r.s.y = sh.y; r.changed = true; this.place(r); this.carriedNow.push(r);
+        for (const a of on.people) { a.s.x += m.dx; a.s.y += m.dy; a.changed = true; a.dirty = true; this.place(a);
+          if (!SHX.deckOk(sh, a.s.x, a.s.y)) { const q = SHX.boardSpot(sh, a.s.x, a.s.y); if (q) { a.s.x = q[0]; a.s.y = q[1]; } else { this.stats.shipsCarryFail++; a.ship = undefined; const l = SHX.landNear(a.s.x, a.s.y, SHIPS.landReach, this.landStand(a.realmId)); if (l) { a.s.x = l[0]; a.s.y = l[1]; } this.place(a); } } }   // never off her deck: the land check on every passenger (docs §6.6)
+        for (const c of on.pets) { c.s.x += m.dx; c.s.y += m.dy; c.changed = true; this.place(c); }
+        for (const t of on.things) { t.s.x += m.dx; t.s.y += m.dy; t.changed = true; this.place(t); this.carriedNow.push(t); }
+      }
+      if (m.stop === 'blocked') this.tillerSay(r, SHX.LINES.blocked); else if (m.stop === 'arrived') this.tillerSay(r, SHX.LINES.arrived);
+      else if (!sh.cmd) this.tellShip(r);
+    }
+    if (this.tick % SHIPS.wearEveryTicks === 0) this.shipWear();
+  }
+  /* wear (docs §4): a ship left unused by her key holder DECAY_DAYS days of realm time sinks with her hold (a recorded sink, as
+     remains that decay); anyone aboard goes ashore. Never while something of her waits on a character's write. */
+  private shipWear() {
+    for (const r of [...this.ships.values()]) {
+      const sh = r.ship!; if (!SHX.sinks(sh, this.now) || this.shipBusy(r)) continue;
+      const on = this.onBoard(r), stand = this.landStand(r.realmId);
+      for (const b of [...on.people, ...on.pets] as (Actor | Creature)[]) { const l = SHX.landNear(sh.x, sh.y, SHIPS.landReach, stand); if (l) this.shipPut(b, l, null); else if (b.kind === 'player') b.ship = undefined; }
+      this.event(r.realmId, r.s.x, r.s.y, { k: 'ship', nid: r.nid, ph: 'sunk', msg: SHIP_LINES.sunk(sh.name) });
+      this.stats.shipsSunk++; r.expires = this.now;   // the decay step takes her and her hold out of the world (journaled as decay)
+      this.ships.delete(r.nid);
+    }
+  }
+  /* the docked ships others' snapshots still hold (ground.ts), and the ships of a realm for the welcome */
+  dockingBack(realmId: string, writer?: string): Remains[] { const out: Remains[] = []; for (const d of this.docking.values()) if (d.r.realmId === realmId && d.by !== writer) out.push(d.r); return out; }
+
   /* ---------- items in transit (MP-02-03) ---------- */
   setTransitTracking(on: boolean) { this.trackTransit = on; if (!on) { this.settling.clear(); this.taken.clear(); } }
   mark() { return this.markSeq; }
   private inTransit(characterId: string, items: any[]) { if (!this.trackTransit) return; const at = ++this.markSeq; for (const it of items) if (it && it.sid) this.settling.set(it.sid, { by: characterId, at }); }
-  hasTransit(characterId: string) { for (const v of this.settling.values()) if (v.by === characterId) return true; for (const v of this.taken.values()) if (v.by === characterId) return true; return false; }
+  hasTransit(characterId: string) { for (const v of this.settling.values()) if (v.by === characterId) return true; for (const v of this.taken.values()) if (v.by === characterId) return true; for (const v of this.docking.values()) if (v.by === characterId) return true; return false; }
   /* a write of this character that snapshotted the world at `mark` committed: everything it had in transit up to then is written */
   settledUpTo(characterId: string, mark: number) {
     for (const [sid, v] of [...this.settling]) if (v.by === characterId && v.at <= mark) this.settling.delete(sid);
     for (const [k, v] of [...this.taken]) if (v.by === characterId && v.at <= mark) this.taken.delete(k);
+    for (const [k, v] of [...this.docking]) if (v.by === characterId && v.at <= mark) this.docking.delete(k);   // UOR-6: a dry-docked ship is the deed's now
   }
   /* MP-02-06: a part of a remains' stack (or all of it) went to a character whose write has not committed */
   private tookInTransit(characterId: string, r: Remains, copy: any, qty: number) {
     if (!this.trackTransit || !(qty > 0) || typeof copy.sid !== 'string') return;
-    const head: Taken['head'] = { k: r.pile ? 'p' : r.owner ? 'b' : r.chest ? 'h' : 'c', x: r.s.x, y: r.s.y, s: r.s.sect, n: r.name, expires: r.expires };
+    const head: Taken['head'] = { k: r.ship ? 's' : r.pile ? 'p' : r.owner ? 'b' : r.chest ? 'h' : 'c', x: r.s.x, y: r.s.y, s: r.s.sect, n: r.name, expires: r.expires };
+    if (r.ship) head.sh = Object.assign({}, r.ship, { planks: r.ship.planks.slice() as [boolean, boolean] });   // UOR-6: her state, should she leave memory before the take is written
     if (r.chest) head.ch = r.chest;
     if (r.mon) head.m = r.mon; if (r.owner) head.o = r.owner; if (r.ownerName) head.on = r.ownerName; if (r.killer) head.by = r.killer;
     copy.qty = qty;
@@ -3245,13 +3656,14 @@ export class World {
   takenBack(realmId: string, writer?: string): Taken[] { const out: Taken[] = []; for (const t of this.taken.values()) if (t.realmId === realmId && t.by !== writer) out.push(t); return out; }
   takenSettling(): Taken[] { return [...this.taken.values()]; }
   /* ---------- items (Server Items v1) ---------- */
-  private addRemains(realmId: string, o: { name: string; items: any[]; x: number; y: number; sect: number; life: number; mon?: string | null; owner?: string | null; ownerName?: string | null; pile?: boolean; killer?: string | null; id?: string; chest?: string }) {
+  private addRemains(realmId: string, o: { name: string; items: any[]; x: number; y: number; sect: number; life: number; mon?: string | null; owner?: string | null; ownerName?: string | null; pile?: boolean; killer?: string | null; id?: string; chest?: string; ship?: ShipState }) {
     stamp(this.SF, o.items);
-    const id = o.id || this.coreOf(realmId).ids.seq(o.pile ? 'pile' : 'corpse');   // the stable id, kept through a restart (rule 8)
+    const id = o.id || this.coreOf(realmId).ids.seq(o.ship ? 'ship' : o.pile ? 'pile' : 'corpse');   // the stable id, kept through a restart (rule 8)
     const r: Remains = { id, until: 0, untilOf: NaN, kind: 'remains', nid: this.nextNid++, realmId, s: { x: o.x, y: o.y, sect: o.sect }, speed: 0, changed: false, cell: -1, slot: -1,
       cont: { cid: 'r' + this.nextNid, kind: o.pile ? 'pile' : 'corpse', items: o.items, ver: 0 }, name: o.name, mon: o.mon ?? null, owner: o.owner ?? null, ownerName: o.ownerName ?? null,
       expires: this.now + o.life, pile: !!o.pile, killer: o.killer ?? null, watch: new Set(), fullSent: o.items.length > 0, died: this.now };
     if (o.chest) { const c = this.chestsOf(realmId).get(o.chest); if (c && !c.gone && !c.open) { r.chest = o.chest; c.open = r.nid; } }   // MP-05-09b: an open chest's loot
+    if (o.ship) { o.ship.id = id; r.ship = o.ship; r.expires = Infinity; r.cont.kind = 'hold'; r.fullSent = true; this.ships.set(r.nid, r); }   // UOR-6: a ship (her hold, never decaying by the clock)
     this.remains.set(r.nid, r); this.place(r); return r;
   }
   private creatureRemains(realmId: string, type: string, d: any, x: number, y: number, sect: number, killer: string, drill = false, by?: Actor, bag?: Bag): Remains {
@@ -3264,13 +3676,14 @@ export class World {
   }
   private removeRemains(r: Remains) {
     this.remains.delete(r.nid); this.unplace(r); const c = this.cores.get(r.realmId); if (c) c.ids.release(r.id);
+    if (r.ship) { this.ships.delete(r.nid); this.settling.delete('ship:' + r.id); for (const a of this.actors.values()) if (a.ship === r.nid) a.ship = undefined; }   // UOR-6
     if (r.chest) { const ch = this.chestsOf(r.realmId).get(r.chest); if (ch && ch.open === r.nid) { if (ch.treasure) this.dropTreasure(r.realmId, ch); else { ch.open = 0; ch.trap = trapRoll(ch.tier, this.rng, ch.trapMin); ch.seen = undefined; ch.unsealed = 0; } } }   // game.js chestRelock: shut again, a new trap roll; a dug treasure chest is gone (MP-05-09f)
     for (const it of r.cont.items) this.settling.delete(it.sid);   // decayed with it: nothing of it is in transit any more
   }
   /* MP-02-02 (server/src/world/ground.ts): the ground of a realm cleared before a restore, and put back from its saved row */
   clearRemains(realmId: string) { for (const r of [...this.remains.values()]) if (r.realmId === realmId) this.removeRemains(r); }
   /* one saved remains back on the ground under its own id; null if that id is already in the world */
-  putRemains(realmId: string, o: { id: string; name: string; items: any[]; x: number; y: number; sect: number; life: number; mon?: string | null; owner?: string | null; ownerName?: string | null; pile?: boolean; killer?: string | null; chest?: string }): Remains | null {
+  putRemains(realmId: string, o: { id: string; name: string; items: any[]; x: number; y: number; sect: number; life: number; mon?: string | null; owner?: string | null; ownerName?: string | null; pile?: boolean; killer?: string | null; chest?: string; ship?: ShipState }): Remains | null {
     if (!this.SF) throw new Error('no item rules: the ground cannot be restored');
     if (!this.coreOf(realmId).ids.claim(o.id)) return null;
     const r = this.addRemains(realmId, o); r.died = undefined; return r;   // MP-05-08d: when it fell is not saved (Forensic Evaluation: 'dead for some time')
@@ -3293,13 +3706,13 @@ export class World {
         const itemDefs: Record<string, number> = {}; let gold = 0;
         for (const it of r.cont.items) { itemDefs[it.id] = (itemDefs[it.id] || 0) + it.qty; if (it.id === 'gold') gold += it.qty; }
         this.stats.groundDecayed++; this.stats.groundDecayedItems += r.cont.items.length; this.stats.groundDecayedGold += gold;
-        try { this.onGroundSink({ realmId: r.realmId, id: r.id, kind: r.pile ? 'pile' : r.owner ? 'body' : 'corpse', items: r.cont.items.length, gold, itemDefs }); } catch { /* a listener never stops the decay */ }
+        try { this.onGroundSink({ realmId: r.realmId, id: r.id, kind: r.ship ? 'ship' : r.pile ? 'pile' : r.owner ? 'body' : 'corpse', items: r.cont.items.length, gold, itemDefs }); } catch { /* a listener never stops the decay */ }
         /* MP-02-04: a sink, written with the ground row that no longer holds it. Items in transit (a body or pile whose owner's
            write has not committed) are still the character's in the database and in the journal, so they leave from there */
         if (this.ledger) {
           const own = new Map<string, any[]>(), mine: any[] = [];
           for (const it of r.cont.items) { const t = this.settling.get(it.sid); if (t) { let l = own.get(t.by); if (!l) own.set(t.by, l = []); l.push(it); } else mine.push(it); }
-          if (mine.length) { const g = goldIn(mine); this.ledger.ground(r.realmId, { op: 'decay', category: 'decay', gold: -g, moves: { [GROUND]: -g }, items: itemMoves(mine, r.id), detail: { remains: r.id, kind: r.pile ? 'pile' : r.owner ? 'body' : 'corpse' } }); }
+          if (mine.length) { const g = goldIn(mine); this.ledger.ground(r.realmId, { op: 'decay', category: 'decay', gold: -g, moves: { [GROUND]: -g }, items: itemMoves(mine, r.id), detail: { remains: r.id, kind: r.ship ? 'ship' : r.pile ? 'pile' : r.owner ? 'body' : 'corpse' } }); }
           for (const [by, list] of own) { const g = goldIn(list); this.ledger.character(by, { realm: r.realmId, op: 'decay', req: null, category: 'decay', gold: -g, moves: { [GROUND]: -g }, items: itemMoves(list, r.id), detail: { remains: r.id, inTransit: true } }); }   // after its own drop or death row, in the same write
         }
       }
@@ -3319,7 +3732,7 @@ export class World {
     const items = r.cont.items.map(publicItem), full = items.length > 0, reach2 = (ITEMS.openReach + 1) ** 2;
     for (const id of [...r.watch]) {
       const v = this.actors.get(id);
-      if (!v || !v.viewing || v.ghost || v.realmId !== r.realmId || !v.known.has(r) || (v.s.x - r.s.x) ** 2 + (v.s.y - r.s.y) ** 2 > reach2) { r.watch.delete(id); continue; }
+      if (!v || !v.viewing || v.ghost || v.realmId !== r.realmId || !v.known.has(r) || (r.ship ? this.holdRefusal(v, r, false) !== null : (v.s.x - r.s.x) ** 2 + (v.s.y - r.s.y) ** 2 > reach2)) { r.watch.delete(id); continue; }   // UOR-6: a hold's watchers stay aboard by the hatch
       this.sink(v, 'remains', { nid: r.nid, full, items });
     }
     if (full === r.fullSent) return; r.fullSent = full;
@@ -3333,7 +3746,8 @@ export class World {
     if (a.ghost) return 'Ghosts cannot handle items.';
     const r = nid !== undefined ? this.remains.get(nid) : undefined;
     if (!r || r.realmId !== a.realmId || !a.known.has(r)) return 'Those remains are gone.';
-    if (Math.hypot(r.s.x - a.s.x, r.s.y - a.s.y) > ITEMS.openReach) return 'Move closer to look inside.';
+    if (r.ship) { const no = this.holdRefusal(a, r, false); if (no) return no; if (holdsKey(a.ch.pack.items, r.ship)) r.ship.used = this.now; }   // UOR-6: a ship's hold, from her deck by the hatch
+    else if (Math.hypot(r.s.x - a.s.x, r.s.y - a.s.y) > ITEMS.openReach) return 'Move closer to look inside.';
     { const no = this.bodyRefusal(a, r); if (no) return no; }   // PvP: anyone may look into another character's body (full loot); a Greenhand only where it is lawful
     { const no = this.lootRefusal(a, r); if (no) return no; }   // the Greenhand loot rules
     r.watch.add(characterId);
@@ -3367,7 +3781,7 @@ export class World {
     const seq = this.invSeq, g0 = goldOf(this.SF, a.ch); this.moved = [];
     const why = this.itemOp(characterId, cmd);
     /* only what crosses the character's edge (a drop, a take) is journaled: equip, split and merge move nothing economic */
-    const ground = cmd.op === 'drop' || cmd.op === 'take' || cmd.op === 'takeall';
+    const ground = cmd.op === 'drop' || cmd.op === 'take' || cmd.op === 'takeall' || cmd.op === 'stow';   // UOR-6: into a ship's hold
     if ((cmd.op === 'use' || cmd.op === 'learn' || cmd.op.startsWith('tome') || cmd.op === 'dyepour') && this.invSeq !== seq && this.moved.length) {   // MP-05-03: what was used up leaves the economy (no gold); MP-05-06b: a scroll learned; UOR-1b: a rune into or out of a tome, scrolls bound in as charges
       this.ledger.character(characterId, { realm: a.realmId, op: 'item.' + cmd.op, moves: {}, items: this.moved, detail: cmd.on !== undefined ? { on: cmd.on } : {} });
     } else if (ground && this.invSeq !== seq) {
@@ -3387,7 +3801,8 @@ export class World {
     const remainsNear = () => {
       const r = cmd.from !== undefined ? this.remains.get(cmd.from) : undefined;
       if (!r || r.realmId !== a.realmId) return { err: 'Those remains are gone.' };
-      if (Math.hypot(r.s.x - a.s.x, r.s.y - a.s.y) > ITEMS.reach) return { err: 'Move within 2 m.' };
+      if (r.ship) { const no = this.holdRefusal(a, r, true); if (no) return { err: no }; }   // UOR-6: a ship's hold, from her deck by the hatch
+      else if (Math.hypot(r.s.x - a.s.x, r.s.y - a.s.y) > ITEMS.reach) return { err: 'Move within 2 m.' };
       { const no = this.bodyRefusal(a, r); if (no) return { err: no }; }   // PvP: full loot (docs/design/PVP_LAW.md)
       { const no = this.lootRefusal(a, r); if (no) return { err: no }; }   // the Greenhand loot rules
       return { r };
@@ -3472,6 +3887,7 @@ export class World {
         this.inventoryChanged(a, true); return null;
       }
       case 'open': return this.openRemains(characterId, cmd.from);   // MP-03-03: looks, moves nothing
+      case 'stow': return this.holdStow(a, cmd.from, cmd.item, cmd.qty);   // UOR-6: into a ship's hold
       case 'use': return this.useItem(a, cmd.item, cmd.on, cmd.x !== undefined && cmd.y !== undefined ? { x: cmd.x, y: cmd.y } : undefined);   // MP-05-03: a bandage, a potion, food; MP-05-03b: a thrown flask
       case 'mergeall': { const n = EQ.mergeAll(ch.pack); if (n) this.inventoryChanged(a, true); return n ? null : 'Nothing to merge.'; }
       default: return 'Unknown item command.';
@@ -3724,7 +4140,8 @@ export class World {
     const r: Outcome = o; this.stats.strokes++;
     if (!r.ok) return this.endTask(a, r.why || null);
     this.sink(a, 'gather', { k: 'stroke', skill: r.skill, x: r.x, y: r.y, tier: s.tier, hit: r.hit ?? true, item: r.item ?? null, qty: r.qty ?? 0, mat: r.mat ?? null, rare: !!r.rare, q: r.q ?? 0,
-      shards: r.shards ?? 0, shardsLost: !!r.shardsLost, broke: r.broke ? r.broke.def : null, full: r.full ? r.why : null, node: r.node ?? null, exhausted: !!r.exhausted });
+      shards: r.shards ?? 0, shardsLost: !!r.shardsLost, broke: r.broke ? r.broke.def : null, full: r.full ? r.why : null, node: r.node ?? null, exhausted: !!r.exhausted, deep: r.deep ?? null });
+    if (r.deep) this.deepAfter(a, r.deep);   // UOR-6d: the wreck's chest and the serpent are the world's
     /* the next stroke by itself (game.js finishStroke / finishGather: again) while the character stays, the node lasts and the rest allows */
     if (r.exhausted) return this.endTask(a, null);
     if (a.ghost || Math.hypot(s.x + .5 - a.s.x, s.y + .5 - a.s.y) > reachOf(s) + GATHER.slack) return this.endTask(a, null);
@@ -3735,17 +4152,55 @@ export class World {
   /* one stroke as a command: the character's items and skills change together, journaled and saved, or not at all */
   private stroke(a: Actor, s: Spot): Outcome {
     const nodes = this.nodesOf(a.realmId)!, st = s.skill === 'fishing' ? null : nodes.stock(s, this.now, this.rng);
-    const o = resolve(this.SF, a.ch, s, st, st ? nodes.refillOf(s) : 0, this.res!, this.rng, this.now, this.pickLent(a, s));
+    const sea = s.skill === 'fishing' && s.tier === DS.TIER ? this.seaOf(a) : null;   // UOR-6d
+    const o = resolve(this.SF, a.ch, s, st, st ? nodes.refillOf(s) : 0, this.res!, this.rng, this.now, this.pickLent(a, s), sea);
     if (!o.ok) return o;
     if (o.learned.length) this.learned(a, o.learned);
-    if (o.added.length || o.broke) {
-      if (this.ledger) this.ledger.character(a.characterId, { realm: a.realmId, op: 'gather.' + s.skill, items: o.added.map(i => ({ def: i.def, qty: i.qty, to: a.characterId })).concat(o.broke ? [{ def: o.broke.def, qty: 1, sid: o.broke.sid, from: a.characterId } as any] : []),
-        detail: Object.assign({ x: s.x, y: s.y }, o.broke ? { broke: o.broke.def } : {}) });
-      if (o.item && o.qty) this.questHappened(a, { type: 'harvest', skill: s.skill, mat: o.mat ?? null, qty: o.qty, x: s.x, y: s.y }, true);   // MP-05-10 (game.js finishStroke questEvent): saved with the same write
+    if (o.added.length || o.broke || o.removed) {
+      if (this.ledger) this.ledger.character(a.characterId, { realm: a.realmId, op: 'gather.' + s.skill, items: o.added.map(i => ({ def: i.def, qty: i.qty, to: a.characterId })).concat(o.broke ? [{ def: o.broke.def, qty: 1, sid: o.broke.sid, from: a.characterId } as any] : [], (o.removed || []).map(i => ({ def: i.def, qty: i.qty, sid: i.sid, from: a.characterId } as any))),
+        detail: Object.assign({ x: s.x, y: s.y }, o.broke ? { broke: o.broke.def } : {}, o.deep ? { deep: o.deep.k } : {}) });
+      if (o.item && o.qty && !(o.deep && o.deep.k === 'bottle')) this.questHappened(a, { type: 'harvest', skill: s.skill, mat: o.mat ?? null, qty: o.qty, x: s.x, y: s.y }, true);   // MP-05-10 (game.js finishStroke questEvent): saved with the same write
       this.inventoryChanged(a, true, !!o.lookChanged);
     } else if (o.worn) { a.invDirty = true; this.sink(a, 'inv', inventoryOf(a.ch)); }   // a tool's use: saved with the next save, like wear
     if (o.exhausted) this.event(a.realmId, s.x + .5, s.y + .5, { k: 'node', x: s.x, y: s.y, empty: true });
     return o;
+  }
+  /* ---------- deep-sea fishing (UOR-6d, shared/deepsea.js, src/deepsea.js) ----------
+     A cast into deep water is resolved by gather.ts deepCatch with what the world knows here: a storm over the angler (shared/
+     weather.js from the wall clock, the same sky the pages draw), whether the angler stands on town ground, the ground beside them
+     where a chest or a serpent can come ashore, and how to place a new bottled letter's wreck (deep water within reach of standable
+     ground, outside town ground and the pockets, from the letter's own seed). After the command: a wreck's chest stands ashore as a
+     dug treasure chest of the letter's level (the treasure system keeps it through a restart; level 3 and up bring a serpent), and
+     a serpent that took the line comes ashore after the angler (spawner tm:giant_serpent). */
+  private seaOf(a: Actor): SeaCtx {
+    const w = this.terrain!.world, pop = this.populations.get(a.realmId), prot = (x: number, y: number) => !!pop && pop.prot(x, y);
+    const chests = this.chestsOf(a.realmId), pockets = this.res!.pockets || [], water = this.res!.water;
+    const shore = (() => { const px = Math.floor(a.s.x), py = Math.floor(a.s.y);
+      for (let r = 0; r <= 2; r++) for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) {
+        if (Math.max(Math.abs(dx), Math.abs(dy)) !== r) continue; const x = px + dx, y = py + dy;
+        if (COL.tileAt(w, x, y) === water || chests.has(chestKey(x, y)) || COL.stairAt(w, x + .5, y + .5) || !COL.canStand(w, x + .5, y + .5)) continue; return { x, y }; }
+      return null; })();
+    const stand = (x: number, y: number) => COL.tileAt(w, x, y) !== water && COL.canStand(w, x + .5, y + .5) && !prot(x + .5, y + .5);
+    const spot = (seed: number) => DS.wreckSpot(seed, { W: w.W, H: w.H, tileAt: (x, y) => COL.tileAt(w, x, y), water, stand, bad: (x, y) => DS.nearPocket(pockets, x, y) });
+    return { storm: WXR.stormy(WXR.at(this.wallNow(), a.s.x, a.s.y)), town: prot(a.s.x, a.s.y), shore, letter: lvl => DS.newLetter(lvl, this.rng, spot) };
+  }
+  private deepAfter(a: Actor, d: DeepNews) {
+    if (d.k === 'serpent') { this.seaSerpent(a); this.stats.serpents++; return; }
+    if (d.k !== 'wreck') return;
+    const key = chestKey(d.x, d.y), chests = this.chestsOf(a.realmId); if (chests.has(key)) return;
+    const c: ChestState = { i: -1, x: d.x, y: d.y, tier: chestTier(d.level), trap: TMAP_TRAP[d.level], trapMin: 0, mimic: false, open: 0, gone: false, back: 0, mon: 0, treasure: d.level };
+    chests.set(key, c); this.setTiles(a.realmId, [[d.x, d.y, this.res!.devices.CH]]); this.stats.wrecks++;
+    const woke: [number, string][] = []; const pop = this.populations.get(a.realmId);
+    if (d.level >= 3 && !(pop && pop.prot(a.s.x, a.s.y))) { const m = this.seaSerpent(a); if (m) woke.push([m.nid, DS.SERPENT.type]); }
+    this.event(a.realmId, d.x + .5, d.y + .5, { k: 'treasure', x: d.x, y: d.y, lvl: d.level, by: a.nid, woke });
+  }
+  private seaSerpent(a: Actor): Creature | null {
+    const p = this.populations.get(a.realmId); if (!p) return null;
+    let mon: Creature | null = null;
+    for (let r = 1; r <= 4 && !mon; r++) for (let k = 0; k < 8 && !mon; k++) { const ang = k * Math.PI / 4, x = a.s.x + Math.cos(ang) * r, y = a.s.y + Math.sin(ang) * r;
+      if (COL.tileAt(this.terrain!.world, Math.floor(x), Math.floor(y)) === this.res!.water) continue; mon = p.spawnAt(tmapSpawner(DS.SERPENT.type), x, y); }
+    if (mon) { mon.state = 'stalk'; mon.target = a.nid; mon.why = 'rose from the deep'; }
+    return mon;
   }
   /* MP-05-10b (game.js gatherTool / tongsLoan): Dena's pick at a marked Quay face, Mara's tongs at her anvil, while their quests are active */
   private pickLent(a: Actor, s: Spot) { return s.skill === 'mining' && pickLoan(this.quests, a.ch, s.x, s.y); }
@@ -4214,6 +4669,7 @@ export class World {
      lore { op: 'anatomy' | 'evalint' | 'forensic' | 'spirit' | 'beg', nid? } and item { op: 'armslore' | 'taste' | 'appraise', item }.
      The character hears combat { k: 'lore', op, ok, msg, … } (an appraisal first ph: 'begin', dur); a refusal is the return value. */
   get loreOn() { return !!this.SF; }
+  get voyagesOn() { return !!(this.res && this.res.voyages && this.terrain); }   // UOR-1e: boats, ferries and moongates (voyage)
   private loreCdOf(a: Actor) { let c = this.loreCds.get(a.characterId); if (!c) this.loreCds.set(a.characterId, c = {}); return c; }
   /* game.js cdReady: a skill once in so many seconds (refused, it says how long) */
   private loreReady(a: Actor, op: string, cd: number): string | null {
@@ -4321,7 +4777,7 @@ export class World {
   /* game.js forensicUse: remains within 3 m (the chosen ones, else the nearest), else a chest within 2 m whose lock was forced */
   private forensicUse(a: Actor, nid: number | undefined): string | null {
     const body = (() => {
-      const ok = (r: Remains | undefined) => !!r && r.realmId === a.realmId && !r.pile && !r.chest && Math.hypot(r.s.x - a.s.x, r.s.y - a.s.y) <= LORE.forensicReach + LORE.lag;
+      const ok = (r: Remains | undefined) => !!r && r.realmId === a.realmId && !r.pile && !r.chest && !r.ship && Math.hypot(r.s.x - a.s.x, r.s.y - a.s.y) <= LORE.forensicReach + LORE.lag;
       if (nid !== undefined) { const r = this.remains.get(nid); if (ok(r)) return r!; }
       let best: Remains | null = null, bd = 1e9;
       for (const r of this.remains.values()) if (ok(r)) { const d = Math.hypot(r.s.x - a.s.x, r.s.y - a.s.y); if (d < bd) { bd = d; best = r; } }
@@ -5751,7 +6207,8 @@ export class World {
     if (k.post.kind === 'bank') return Object.assign(base, { bank: a.ch.bank.items.map(publicItem), gold: SF.count(a.ch.bank, 'gold') });
     const lessons = lessonsFor(SF, k.post, a.ch), teach = lessons.length ? { lessons } : {};   // Server Trainers v1
     const work = this.quests && questsAt(this.quests, k.post).length ? { quests: questsOf(a.ch) } : {};   // MP-05-10: a giver's counter carries the character's quests
-    if (k.post.kind === 'trainer' || k.post.kind === 'quest') return Object.assign(base, teach, { gold: SF.count(a.ch.pack, 'gold') }, work);   // MP-05-10b: a 'quest' post gives work only
+    const stable = k.post.role === 'stable' && this.petsOn && a.pets ? { stable: this.stableView(a) } : {};   // UOR-5a: a stablemaster's counter carries the stable
+    if (k.post.kind === 'trainer' || k.post.kind === 'quest') return Object.assign(base, teach, { gold: SF.count(a.ch.pack, 'gold') }, work, stable);   // MP-05-10b: a 'quest' post gives work only
     const mk = this.marketOf(k.realmId);   // MP-04-01: today's shelf and prices, and what this keeper pays for each good it sells
     const tx = this.bannerTax(k.realmId, k.post.town);   // BW-07: a held town's tax on what the shop sells (the page adds it to the prices)
     return Object.assign(base, { stock: stockOf(SF, this.eco!, k.post, mk), offers: offersFor(SF, this.eco!, a.ch, mk ? id => mk.sellMul(k.post, id) : undefined), gold: SF.count(a.ch.pack, 'gold'), purse: this.pursesOf(k.realmId)!.gold(k.post.key) }, tx ? { tax: tx.pct } : {}, teach, work);   // D-03: what the keeper can pay
@@ -5769,13 +6226,14 @@ export class World {
     const why = this.counterOp(characterId, cmd);
     if (!why && this.invSeq !== seq) {
       const d = goldOf(SF, a.ch) - g0, dp = SF.count(a.ch.pack, 'gold') - p0;
-      const category: Category | null = cmd.op === 'buy' ? (k && isDeedBuy(k.post, cmd.itemDef) ? 'housing' : 'shop_buy') : cmd.op === 'sell' ? 'shop_sell' : cmd.op === 'train' ? 'training' : cmd.op === 'quest' ? 'quest'
-        : cmd.op === 'note' ? 'note_write' : cmd.op === 'cash' ? 'note_cash' : cmd.op === 'charter' ? 'guild_found' : cmd.op === 'escort' && cmd.act === 'claim' ? 'escort' : null;   // UOR-1d: an escort's fee is a source   // MP-08c: founding a guild is a sink; MP-05-10: a quest's purse is a source; UOR-1a: writing a bank note takes its gold out of the supply, cashing puts it back; MP-08h-02: a house deed from an architect is a sink
+      let category: Category | null = cmd.op === 'buy' ? (k && isDeedBuy(k.post, cmd.itemDef) ? 'housing' : 'shop_buy') : cmd.op === 'sell' ? 'shop_sell' : cmd.op === 'train' ? 'training' : cmd.op === 'quest' ? 'quest'
+        : cmd.op === 'note' ? 'note_write' : cmd.op === 'cash' ? 'note_cash' : cmd.op === 'charter' ? 'guild_found' : cmd.op === 'escort' && cmd.act === 'claim' ? 'escort' : cmd.op === 'stable' || cmd.op === 'claim' || cmd.op === 'beast' ? 'stable' : null;   // UOR-5a/5b: stable fees and pack animals   // UOR-1d: an escort's fee is a source   // MP-08c: founding a guild is a sink; MP-05-10: a quest's purse is a source; UOR-1a: writing a bank note takes its gold out of the supply, cashing puts it back; MP-08h-02: a house deed from an architect is a sink
+      if (k && (k.post.kind as string) === 'ship' && category) category = cmd.op === 'buy' ? 'ship_buy' : 'ship_sell';   // UOR-6: a deed bought from the shipwright (a sink), one sold back (a source)
       const items: ItemMove[] = cmd.op === 'buy' ? [{ def: String(cmd.itemDef), qty: cmd.qty ?? 1, to: characterId }]
         : cmd.op === 'sell' && soldDef ? [{ sid: cmd.item, def: soldDef, qty: cmd.qty ?? 1, from: characterId }] : cmd.op === 'deposit' || cmd.op === 'withdraw' ? this.bankMove(a.ch, cmd) : cmd.op === 'quest' ? this.questMoves
         : cmd.op === 'note' ? [{ def: 'bank_note', qty: 1, to: characterId }] : cmd.op === 'cash' && cashed ? [{ sid: cmd.item, def: 'bank_note', qty: 1, from: characterId }] : [];
       this.ledger.character(characterId, { realm: a.realmId, op: 'counter.' + cmd.op, category: category && d ? category : null, gold: category ? d : 0, moves: { [characterId]: d }, items,
-        detail: Object.assign({ keeper: k ? k.post.key : null }, cmd.op === 'charter' ? { guild: this.lastCharter } : {}, dp !== d ? { pack: dp, bank: d - dp } : {}, cmd.op === 'train' && cmd.skill ? { skill: cmd.skill } : {}, cmd.op === 'quest' ? { quest: cmd.quest, act: cmd.act } : {}, cmd.op === 'depositworn' && cmd.slot ? { slot: cmd.slot } : {}, cmd.op === 'note' || cmd.op === 'cash' ? { note: cmd.op === 'note' ? -d : noteVal } : {}) });
+        detail: Object.assign({ keeper: k ? k.post.key : null }, cmd.op === 'charter' ? { guild: this.lastCharter } : {}, dp !== d ? { pack: dp, bank: d - dp } : {}, cmd.op === 'train' && cmd.skill ? { skill: cmd.skill } : {}, cmd.op === 'quest' ? { quest: cmd.quest, act: cmd.act } : {}, cmd.op === 'depositworn' && cmd.slot ? { slot: cmd.slot } : {}, cmd.op === 'note' || cmd.op === 'cash' ? { note: cmd.op === 'note' ? -d : noteVal } : {}, (cmd.op === 'stable' || cmd.op === 'claim' || cmd.op === 'beast') && this.stableNote ? this.stableNote : {}) });
     }
     return why;
   }
@@ -5791,10 +6249,13 @@ export class World {
     const shut = k.post.role === 'trader' && !this.keepers.has(k.nid) ? this.folk.get(a.realmId)?.merchant?.stallShut() : null; if (shut) return shut;   // MP-04-01d: the merchant trades only at a market, alive
     if (Math.hypot(k.s.x - a.s.x, k.s.y - a.s.y) > this.eco.reach + .5) return 'You are no longer at the counter.';
     const SF = this.SF, ch = a.ch, post = k.post;
+    if (post.kind === 'boat') return 'Speak to the captain to sail.';   // UOR-1e: a captain keeps no counter (voyage)
     if (cmd.op === 'quest') return this.questCounter(a, k, cmd);   // MP-05-10
+    if ((post.kind as string) === 'ship') return this.shipwrightCounter(a, k, cmd);   // UOR-6: Bram Keelson's deeds
     if (cmd.op === 'charter') return this.guildCharter(a, k, cmd);   // MP-08c: founding a guild at a bank
     if (cmd.op === 'escort') return this.escortCounter(a, k, cmd);   // UOR-1d: a traveller's request at a bank
     if ((post.kind === 'shop' || post.kind === 'trainer') && this.notoOf(a) === 'murderer') return LAWC.LINES.vendor;   // the PvP law: shopkeepers and trainers will not deal with a murderer (src/law.js lawRefuses); the bank still serves
+    if (cmd.op === 'stable' || cmd.op === 'claim' || cmd.op === 'beast') return this.stableCounter(a, k, cmd);   // UOR-5a
     const bankOnly = ['deposit', 'depositgold', 'depositworn', 'withdraw', 'note', 'cash'], shopOnly = ['buy', 'sell'];
     if (bankOnly.includes(cmd.op) && post.kind !== 'bank') return 'This keeper keeps no bank.';
     if (shopOnly.includes(cmd.op) && post.kind !== 'shop') return 'This keeper does not trade.';
@@ -5822,6 +6283,65 @@ export class World {
     this.inventoryChanged(a, true, look);
     this.sink(a, 'counter', r.note ? Object.assign(this.counterView(a, k), { say: r.note }) : this.counterView(a, k));   // D-03: 'That is all I can pay for today.'
     this.onTrade({ characterId, op: cmd.op, keeper: post.key, itemDef: cmd.itemDef || r.skill, qty: cmd.qty ?? (r.skill ? (r.to! - r.from!) : undefined), gold: r.gold });
+    return null;
+  }
+  /* ---------- UOR-5a: stables (docs/design/STABLES.md; the rules are src/skills.js SK.STABLE, the offline src/stables.js) ----------
+     At a stablemaster (a keeper whose role is 'stable') a character leaves a pet of its own (counter { op: 'stable', pet: nid }:
+     within SK.STABLE.reach of the character, not a summon, a free stable slot by SK.stableMaxOf, SK.STABLE.fee gold from the bank
+     then the backpack) or takes one back at any stable (counter { op: 'claim', row }: a free follower slot, SK.stableDue gold for
+     the days past its paid week; it comes out fed, following, beside the character). The fee, the pet leaving or entering the world
+     and the pet rows are one write (the pet rows go with the items: gateway progressOf), journaled 'stable' (a sink). */
+  private stableView(a: Actor) {
+    const SF = this.SF, S = SF.SK.STABLE, sp = this.creatureOpts!.data.species, now = this.wallNow(), nm = (t: string) => 'your ' + ((sp[t] && sp[t].n) || t);
+    return { max: SF.SK.stableMaxOf(a.ch), fee: S.fee,
+      rows: (a.stabled || []).map(r => ({ id: r.id, type: r.type, name: nm(r.type), days: Math.floor(Math.max(0, now - r.st) / S.DAY), due: SF.SK.stableDue(r.st, now) })),
+      pets: this.livePets(a).filter(c => !c.summon).map(c => ({ p: c.nid, type: c.type, name: nm(c.type), far: c.realmId !== a.realmId || Math.hypot(c.s.x - a.s.x, c.s.y - a.s.y) > S.reach, loaded: !!(c.pet!.pack && c.pet!.pack.length) })),
+      sells: Object.keys(SF.SK.PACK_BEASTS || {}).filter(t => sp[t]).map(t => ({ t, name: SF.SK.PACK_BEASTS[t].n, price: SF.SK.PACK_BEASTS[t].price, wt: SF.SK.PACK_BEASTS[t].wt })) };   // UOR-5b: the pack animals for sale
+  }
+  private stableCounter(a: Actor, k: Keeper, cmd: CounterCmd): string | null {
+    const SF = this.SF, S = SF.SK.STABLE, L = SF.SK.STABLE_LINES, ch = a.ch; this.stableNote = null;
+    if (k.post.role !== 'stable') return 'This keeper keeps no stable.';
+    const p = this.populations.get(a.realmId); if (!this.petsOn || !a.pets || !p) return 'Pets are not online on this server.';
+    const st = a.stabled || (a.stabled = []), sp = this.creatureOpts!.data.species; let line: string;
+    if (cmd.op === 'stable') {
+      const c = typeof cmd.pet === 'number' ? this.petLive.get(cmd.pet) : undefined, mine = !!c && c.pet!.owner === a.characterId && !c.summon;
+      const why = SF.SK.stableRefusal({ pet: !!c && c.pet!.owner === a.characterId, summon: !!(c && c.summon), dead: !!c && (c.dead || c.hp <= 0), far: mine && (c!.realmId !== a.realmId || Math.hypot(c!.s.x - a.s.x, c!.s.y - a.s.y) > S.reach),
+        loaded: !!(c && c.pet!.pack && c.pet!.pack.length), stabled: st.length, max: SF.SK.stableMaxOf(ch), funds: SF.SK.stableFunds(ch) });
+      if (why) return why;
+      this.petRows(a); const row = c!.pet!.row;
+      if (!SF.SK.stablePay(ch, S.fee).ok) return L.owe(S.fee);
+      st.push({ id: row, type: c!.type, hp: Math.max(1, Math.ceil(c!.hp)), st: this.wallNow() });
+      a.pets = a.pets.filter(r => r.id !== row); this.petLive.delete(c!.nid); const cp = this.populations.get(c!.realmId); if (cp) cp.banish(c!);
+      this.tames.delete(a.characterId); this.stableNote = { pet: row, type: c!.type }; this.stats.petsStabled++;
+      line = L.inn(((sp[c!.type] && sp[c!.type].n) || c!.type));
+    } else if (cmd.op === 'beast') {   // UOR-5b: a pack animal, tame and following, for its price from the backpack
+      const t = String(cmd.itemDef), B = SF.SK.PACK_BEASTS[t];
+      const why = sp[t] ? SF.SK.packBuyRefusal({ type: t, pets: a.pets.length, gold: SF.count(ch.pack, 'gold') }) : 'I have no such animal.'; if (why) return why;
+      SF.removeQty(ch.pack, 'gold', B.price);
+      const taken = (x: number, y: number) => { for (const o of this.petLive.values()) if (o.realmId === a.realmId && Math.hypot(o.s.x - x, o.s.y - y) < .45) return true; return false; };
+      const row: PetRow = { id: '', type: t, hp: sp[t].hp, order: 'follow', x: -1, y: -1, loyal: SF.SK.LOYALTY.max, fedAgo: 0, pack: [] };
+      const at = petSpot(row, a.s.x, a.s.y, (x, y) => p.petStand(x, y), taken);
+      const c = p.petAt(t, at.x, at.y, sp[t].hp, { owner: a.characterId, ownerName: a.info.name, row: '', order: 'follow', tgt: 0, ready: 0, loyal: SF.SK.LOYALTY.max, fedAt: this.now, pack: row.pack });
+      if (!c) { SF.addItem(ch.pack, SF.newItem('gold', B.price)); return 'There is no room here for the animal.'; }
+      row.id = c.id; c.pet!.row = c.id; this.petLive.set(c.nid, c); row.x = rnd2(c.s.x); row.y = rnd2(c.s.y); a.pets.push(row);
+      this.stableNote = { pet: row.id, type: t }; this.stats.petsBought++;
+      line = L.sold(B.n);
+    } else {
+      const i = st.findIndex(r => r.id === cmd.row); if (i < 0) return L.none;
+      const r = st[i]; if (a.pets.length >= petLimit(SF)) return L.full;
+      const due = SF.SK.stableDue(r.st, this.wallNow()); if (!SF.SK.stablePay(ch, due).ok) return L.owe(due);
+      const taken = (x: number, y: number) => { for (const o of this.petLive.values()) if (o.realmId === a.realmId && Math.hypot(o.s.x - x, o.s.y - y) < .45) return true; return false; };
+      const row: PetRow = { id: r.id, type: r.type, hp: r.hp, order: 'follow', x: -1, y: -1, loyal: SF.SK.LOYALTY.max, fedAgo: 0 };
+      const at = petSpot(row, a.s.x, a.s.y, (x, y) => p.petStand(x, y), taken);
+      const c = p.petAt(r.type, at.x, at.y, r.hp, { owner: a.characterId, ownerName: a.info.name, row: r.id, order: 'follow', tgt: 0, ready: 0, loyal: SF.SK.LOYALTY.max, fedAt: this.now, ...(isPackBeast(SF, r.type) ? { pack: [] } : {}) }, r.id);
+      if (c) { row.id = c.id; c.pet!.row = c.id; this.petLive.set(c.nid, c); row.x = rnd2(c.s.x); row.y = rnd2(c.s.y); }
+      st.splice(i, 1); a.pets.push(row);   // one that cannot stand anywhere near stays on the character and comes back next time (petsIn)
+      this.stableNote = { pet: row.id, type: r.type }; this.stats.petsClaimed++;
+      line = L.out(((sp[r.type] && sp[r.type].n) || r.type));
+    }
+    this.inventoryChanged(a, true);
+    this.sink(a, 'counter', Object.assign(this.counterView(a, k), { say: line }));
+    this.onTrade({ characterId: a.characterId, op: 'stable.' + cmd.op, keeper: k.post.key, itemDef: this.stableNote!.type });
     return null;
   }
   /* ---------- MP-05-10: the optional quests (server/src/world/quests.ts, docs/server/QUESTS.md) ----------
@@ -6959,13 +7479,13 @@ export class World {
     const near = Math.max(ITEMS.pileJoin, ITEMS.reach, ITEMS.openReach) + 1, here: Remains[] = [];
     for (const r of this.remains.values()) {
       if (r.realmId !== a.realmId) continue;
-      if (Math.hypot(r.s.x - a.s.x, r.s.y - a.s.y) <= near) here.push(r);
+      if (Math.hypot(r.s.x - a.s.x, r.s.y - a.s.y) <= (r.ship ? near + SHIPS.bodyReach : near)) here.push(r);   // UOR-6: a ship's hatch and planks lie away from her middle
     }
     return {
       a, ch: structuredClone(a.ch), info: a.info, ctx: a.ctx, stam: a.s.stam, dirty: a.dirty, invDirty: a.invDirty,
       remains: here.map(r => ({ r, items: structuredClone(r.cont.items), expires: r.expires, ver: r.cont.ver })), nidMark: this.nextNid,
       ledger: this.ledger ? this.ledger.mark(a.characterId, a.realmId) : null,
-      settling: new Map(this.settling), taken: new Map(this.taken), drops: (this.dropsBy.get(a.characterId) || []).slice(), hadDrops: this.dropsBy.has(a.characterId),
+      settling: new Map(this.settling), taken: new Map(this.taken), docking: new Map(this.docking), drops: (this.dropsBy.get(a.characterId) || []).slice(), hadDrops: this.dropsBy.has(a.characterId),
     };
   }
   private restoreFrom(s: CommandSnapshot) {
@@ -6979,10 +7499,11 @@ export class World {
     for (const r of [...this.remains.values()]) if (r.nid >= s.nidMark) this.removeRemains(r);   // nids only grow: these are new
     for (const o of s.remains) {
       const r = o.r; r.cont.items = o.items; r.expires = o.expires; r.cont.ver = Math.max(o.ver, r.cont.ver) + 1;
-      if (!this.remains.has(r.nid)) { this.coreOf(r.realmId).ids.claim(r.id); this.remains.set(r.nid, r); this.place(r); }
+      if (!this.remains.has(r.nid)) { this.coreOf(r.realmId).ids.claim(r.id); this.remains.set(r.nid, r); this.place(r); if (r.ship) this.ships.set(r.nid, r); }   // UOR-6: a ship docked by the command comes back
     }
     this.settling.clear(); for (const [k, v] of s.settling) this.settling.set(k, v);
     this.taken.clear(); for (const [k, v] of s.taken) this.taken.set(k, v);
+    this.docking.clear(); for (const [k, v] of s.docking) this.docking.set(k, v);
     if (s.hadDrops) this.dropsBy.set(a.characterId, s.drops); else this.dropsBy.delete(a.characterId);
     if (s.ledger && this.ledger) this.ledger.rollback(s.ledger);   // MP-02-04: no journal row for what did not happen
     /* everyone who saw a part of it is told how things stand again. The state is whole by now: a failure to tell is only a

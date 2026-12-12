@@ -267,6 +267,74 @@ SK.LOYALTY = { max: 10, step: 600, labels: ['confused', 'extremely unhappy', 'ra
 SK.DIET = { hare: 'veg', deer: 'veg', boar: 'veg', rat: 'any', bear: 'any', hound: 'meat', dire_wolf: 'meat', snapper: 'fish', wreckcrab: 'fish', spider: 'meat', giant_spider: 'meat' };
 SK.FOOD = { meat: ['meat', 'cookedmeat'], fish: ['fish', 'cookedfish'], veg: ['marshroot', 'travelloaf'], any: ['meat', 'cookedmeat', 'fish', 'cookedfish', 'marshroot', 'travelloaf', 'softcheese'] };
 SK.PET_LIMIT = 5;   // Shardfall deviation: the Second Age had no follower cap; a single-player simulation keeps at most five tamed pets
+/* Stables (UOR-5a, docs/design/STABLES.md): the classic animal trainer. A stablemaster keeps tamed pets you leave with him and
+   gives them back at any stable in the realm (stables share one ledger, as in the era). How many he keeps for you is the era's
+   rule (RunUO pre-AoS GetMaxStabled): 2, 3 at Taming + Animal Lore + Veterinary 160, 4 at 200, 5 at 240, and one more for every
+   ten points past 90 of each of the three skills at 100 or above. The fee is the era's 30 gold for a real week, paid when the pet
+   goes in; a pet left longer costs 5 gold for each further real day, at most 150, paid when it comes out (Shardfall's addition:
+   the era charged once). Fees come out of the bank first, then the backpack, as the era's trainer drew on the bank. A claimed pet
+   comes out wonderfully happy (fed). Summons are never stabled. Pure: the game and the server pass the clock (real ms). */
+SK.STABLE = { fee: 30, paidDays: 7, dayFee: 5, maxDue: 150, reach: 8, cap: 15, DAY: 86400000 };   // cap: past any reachable count (8 at three 100s); 5 pets + 15 stabled fit the pets column's 20 rows (characters_pets_array)
+SK.stableMax = (taming, lore, vet) => {
+  const s = taming + lore + vet; let m = s >= 240 ? 5 : s >= 200 ? 4 : s >= 160 ? 3 : 2;
+  for (const v of [taming, lore, vet]) if (v >= 100) m += Math.floor((v - 90) / 10);
+  return Math.min(SK.STABLE.cap, m);
+};
+SK.stableMaxOf = ch => SK.stableMax(SK.value(ch, 'animaltaming'), SK.value(ch, 'animallore'), SK.value(ch, 'veterinary'));
+/* what a pet stabled at `since` owes when it is claimed at `now` (whole real days past the paid week) */
+SK.stableDue = (since, now) => { const S = SK.STABLE, d = Math.floor(Math.max(0, now - since) / S.DAY) - S.paidDays; return d > 0 ? Math.min(S.maxDue, d * S.dayFee) : 0; };
+SK.stableFunds = ch => SF.count(ch.bank, 'gold') + SF.count(ch.pack, 'gold');
+/* take n gold, the bank first then the backpack; all or nothing. { ok, bank, pack } */
+SK.stablePay = (ch, n) => {
+  if (!(n > 0)) return { ok: true, bank: 0, pack: 0 };
+  const b = Math.min(n, SF.count(ch.bank, 'gold')); if (b + SF.count(ch.pack, 'gold') < n) return { ok: false, bank: 0, pack: 0 };
+  if (b) SF.removeQty(ch.bank, 'gold', b); if (n - b) SF.removeQty(ch.pack, 'gold', n - b);
+  return { ok: true, bank: b, pack: n - b };
+};
+/* whether a pet may go in: null, or the stablemaster's refusal */
+SK.stableRefusal = o => {
+  if (!o.pet || o.summon) return 'I cannot stable that.';
+  if (o.dead) return 'That creature is dead.';
+  if (o.far) return 'Bring the animal closer, within ' + SK.STABLE.reach + ' m.';
+  if (o.loaded) return 'You need to unload your pet.';
+  if (o.stabled >= o.max) return 'You have too many pets in the stables!';
+  if (o.funds < SK.STABLE.fee) return 'Thou dost not have the ' + SK.STABLE.fee + ' gold to stable this pet.';
+  return null;
+};
+/* Pack animals (UOR-5b, docs/design/STABLES.md): a pack horse and a pack mule (the era's pack horse and pack llama under Shardfall's
+   names), sold tame by any stablemaster for gold from the backpack, as the era's animal trainer sold them. Each follows like any pet
+   and carries a pack of its own: wt is how much it carries in weight units (the era's 1,600 stones for the pack horse; the mule
+   less, and cheaper). A pack animal that dies, goes wild or is let go drops its pack on the ground for anyone (full loot). A loaded
+   one is not stabled ("You need to unload your pet."). The era's taming minimum for both is 11.1; they eat greens and bread. */
+SK.PACK_BEASTS = { pack_horse: { price: 630, wt: 1600, n: 'pack horse' }, pack_mule: { price: 490, wt: 1200, n: 'pack mule' } };
+SK.PACK_REACH = 2.5;   // m: loading or unloading the pack
+for (const k in SK.PACK_BEASTS) { SK.TAME_MIN[k] = 11.1; SK.DIET[k] = 'veg'; }
+SK.packKg = type => SK.PACK_BEASTS[type] ? SK.PACK_BEASTS[type].wt / SF.WU : 0;
+SK.PACK_STACKS = 60;   // separate stacks one pack animal carries (also bounds the saved row online)
+/* what a pack animal will not take (null: it may go in): coin and notes stay with you (online, gold is counted where characters
+   keep it), as do a starter's things and the journal */
+SK.packLoadRefusal = (it, items) => {
+  if (!it || !SF.ITEMS[it.id]) return 'That cannot go in its pack.';
+  if (it.id === 'gold' || it.id === 'bank_note') return 'Keep thy coin about thee: it will not carry gold.';
+  if (!SF.ITEMS[it.id].trade || it.starter || it.id === 'journal') return 'That cannot go in its pack.';
+  if (items && items.length >= SK.PACK_STACKS && !items.some(o => SF.canStack(o, it))) return 'Its pack holds no more.';
+  return null;
+};
+/* a pack animal for sale here: null, or the stablemaster's refusal */
+SK.packBuyRefusal = o => {
+  if (!SK.PACK_BEASTS[o.type]) return 'I have no such animal.';
+  if (o.pets >= SK.PET_LIMIT) return 'You have too many followers to take another animal.';
+  if (o.gold < SK.PACK_BEASTS[o.type].price) return 'Thou canst not afford a ' + SK.PACK_BEASTS[o.type].n + '.';
+  return null;
+};
+SK.STABLE_LINES = {
+  inn: n => 'Very well, thy ' + n + ' is stabled. Thou mayst claim it back at any stable in the realm.',
+  out: n => 'Here thy ' + n + ' is. It is well fed and rested.',
+  none: 'But I have no animals stabled with me at the moment!',
+  full: 'You have too many followers to claim that pet.',
+  owe: g => 'Thou owest ' + g + ' gold for the keep of that pet, and hast not got it.',
+  sold: n => 'Here is thy ' + n + '. Treat it well; it will carry what thou canst not.',
+};
 /* Veterinary: bandages on pets heal like First Aid with Veterinary and Animal Lore; poison is cured from 60 / 60 (real). No pet
    resurrection by bandage in this era. */
 SK.vetRange = (vet, lore) => SF.healRange(vet, lore);
@@ -414,6 +482,16 @@ SF.RECIPES.push(
   { id: 'map_sea', name: 'Sea chart', out: 'map_sea', qty: 1, skill: 'cartography', min: 35, diff: 60, station: 'any', tool: 'mappen', cat: 'Maps', inputs: { blankmap: 1 } },
   { id: 'map_world', name: 'World map', out: 'map_world', qty: 1, skill: 'cartography', min: 50, diff: 75, station: 'any', tool: 'mappen', cat: 'Maps', inputs: { blankmap: 2 } });
 SF.ITEMS.tmap = { id: 'tmap', n: 'Tattered treasure map', kg: .05, cat: 'scroll', trade: true }; SF.PRICES.tmap = 30;
+/* UOR-6d deep-sea fishing (shared/deepsea.js SF_DEEPSEA): the fish of deep water, the crownscale (a prize for fishmongers), the bottled
+   letter that points to a wreck (sosnote { level, seed, tx, ty }), and a sea steak grilled from any of the three deep-sea fish */
+ITEM('seacod', { n: 'Grey sea cod', kg: 1.2, stack: 1, cat: 'food', icon: 'fish' });
+ITEM('silverjack', { n: 'Silverjack', kg: 1, stack: 1, cat: 'food', icon: 'fish' });
+ITEM('blackeel', { n: 'Blackwater eel', kg: .9, stack: 1, cat: 'food', icon: 'fish' });
+ITEM('crownscale', { n: 'Crownscale', kg: 6, cat: 'food', icon: 'fish' });
+ITEM('seasteak', { n: 'Grilled sea steak', kg: .4, stack: 1, cat: 'food', use: 'eat', icon: 'cookedfish' });
+ITEM('sosnote', { n: 'Bottled letter', kg: .1, cat: 'scroll', icon: 'tmap' });
+Object.assign(SF.PRICES, { seacod: 8, silverjack: 12, blackeel: 14, crownscale: 150, seasteak: 16, sosnote: 40 });
+for (const f of ['seacod', 'silverjack', 'blackeel']) RX({ id: 'seasteak_' + f, name: 'Grilled sea steak', out: 'seasteak', qty: 2, skill: 'cooking', min: 20, diff: 40, station: 'fire', inputs: { [f]: 1 } });
 SF.reindexRecipes();
 
 /* ================= every skill's road from 0 to 100.0 in this build (checked by tests/skills-mech.test.js) =================

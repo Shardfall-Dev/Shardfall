@@ -22,6 +22,7 @@ function ecoSpecies() {
   Object.assign(SPECIES_CLASS, { deer: 'animal', hare: 'animal', bear: 'animal' });
   Object.assign(CRE, { dire_wolf: 'hound', bear: 'boar', giant_spider: 'spider' });   // creature sounds: a documented stand-in where a species has no take of its own
   b2Species();   // Bestiary 2.0 batch 1 (src/bestiary2.js): variants derived from these bases
+  if (typeof packSpecies === 'function') packSpecies();   // UOR-5b: the pack horse and pack mule, from the horse (src/packbeasts.js)
   lkSpecies();   // Liar's Keep's False King, his reflections and the mimic (src/liarskeep.js): derived from the mummy
   gmSpecies();   // Gilt Maw's Gilded Wyrm and its brood (src/giltmaw.js): derived from the giant serpent
   srSpecies();   // Sorrowstone's Lich, pale wraiths, grave knights and elder liches (src/sorrowstone.js): derived from the Lich Lord, wraith and skeletal knight

@@ -65,7 +65,7 @@ if not wide:
   rows = [('West Bank / East Bank', 'banks on both sides of the river (one shared ledger)'), ('Royal Castle', 'moat → drawbridge → gatehouse → courtyard → great hall → throne'),
           ('River Abbe', 'flows north → south into the Royal Docks harbour'), ('Bridges (outlined)', 'North, Crown, Exchange (principal), Dock, West; two drawbridges'),
           ('Red dots', 'doors'), ('Green / blue / gold dots', 'keepers / guards / Lord Scottish'), ('Cemetery (NW)', 'unguarded: skeletons, zombies, ghouls, a skeletal knight, a rare lich'),
-          ('West Gate', 'the way out west over West Bridge, beside the King’s Mews'), ('East Gate', 'the East Road to the Skara Bryn landing and the mainland')]
+          ('West Gate', 'the way out west over West Bridge, beside the King’s Mews'), ('East Gate', 'the East Road to the Brackenwold landing and the mainland')]
   for i, (k, v) in enumerate(rows):
     g.text((lx, ly + i * 34), k, font=FB, fill=(20, 20, 20)); g.text((lx, ly + i * 34 + 14), v, font=FS, fill=(60, 60, 60))
 # grid and compass

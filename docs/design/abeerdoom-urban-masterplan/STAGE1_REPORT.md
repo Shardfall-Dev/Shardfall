@@ -34,7 +34,7 @@ sacks, the herald behind); the shrine framed by two double lamps; a delivery cor
 | Square composition | 1 fountain, 0 wells, 1 noticeboard, 4 stalls, none within 3 tiles of the West Bank door |
 | Walk times (full stick) | mine 13.1 s, arrival 118.6 s, banks 46.0 s, return 66.5 s, king 37.9 s, cargo 57.6 s: **identical** to Stage 0 |
 | Frame draw cost (best of 5) | square 9.21 ms, castle 8.68 ms, docks 11.03 ms, Mynoc 13.09 ms (passes) |
-| Other towns | kit props per town (count, FNV hash of sorted id@x,y) identical to v0.108 for Moonglen 762, Vespar 696, Mynoc 239, Quay 214, Skara 121, the Abeerdoom cemetery 76 and the mine 1 |
+| Other towns | kit props per town (count, FNV hash of sorted id@x,y) identical to v0.108 for Moonglen 762, Vespar 696, Mynoc 239, Quay 214, Brackenwold 121, the Abeerdoom cemetery 76 and the mine 1 |
 | Abeerdoom | 4,784 → 4,785 kit props (the square lost the stacked passes and gained the slots; the street pass just east of it shifts, as Stage 0 predicted) |
 | Server export | `tools/export-world.py` re-run: colliders 8,478 → 8,466, `shared/collision.js` matches the game on all 370,616 sampled points, creature footing matches on 108,202 points; `server/data/` regenerated |
 

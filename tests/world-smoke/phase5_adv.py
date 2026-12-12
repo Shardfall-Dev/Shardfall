@@ -151,14 +151,14 @@ with sync_playwright() as p:
   check(r['mode'] == 'return' and r['weapon'] == 'mace' and r['chest'] == 'chain_tunic' and r['bank'] < 2000 and r['fresh'], 'its body gone, it buys a new kit from the bank (new items, never the lost ones)', r)
   check(not errs, 'no page errors', errs[:5]); ctx.close()
 
-  # 9b. (2026-12-02, soak "stands in the same spot") a hunter whose every hunting ground lies out of walking reach from its town (Skara's
+  # 9b. (2026-12-02, soak "stands in the same spot") a hunter whose every hunting ground lies out of walking reach from its town (Brackenwold's
   # quarry is beyond its cliffs) used to rest five minutes and try again for ever, standing in the market for game hours; now, after
   # two outings with every ground out of reach, it treats the town as having no game and moves on to another one
   ctx, pg, errs = page(b); new_char(pg); J(pg, HELP)
   r = J(pg, """() => { const S = __SF, T = __T, e = T.A('Fenwick'), G = S.lifeTownGeo('skara'); T.stage(e, { x: G.center.x + 5.8, y: G.center.y + 1.9 }); T.calm();
     e.adv.town = 'skara'; e.town = 'skara'; e.adv.mode = 'town'; e.adv.ground = null; e.adv.huntAt = S.GT; e.adv.noGameAt = undefined; e.adv.dry = {}; const f0 = S.ADV.stats.moves;
     const t = T.run(900, () => e.adv.town !== 'skara'); return { t, town: e.adv.town, why: e.adv.why, moves: S.ADV.stats.moves - f0, mode: e.adv.mode, dry: e.adv.dry && e.adv.dry.skara > S.GT } }""")
-  check(r['town'] != 'skara' and r['moves'] == 1 and r['dry'] and r['t'] < 900, f"every hunting ground near Skara out of reach: after two outings it moves on to {r['town']} ({r['t']:.0f} s), not standing in the market for ever", r)
+  check(r['town'] != 'skara' and r['moves'] == 1 and r['dry'] and r['t'] < 900, f"every hunting ground near Brackenwold out of reach: after two outings it moves on to {r['town']} ({r['t']:.0f} s), not standing in the market for ever", r)
   check(not errs, 'no page errors (moving on)', errs[:5]); ctx.close()
 
   # 10. the law: attacking an adventurer is a crime and it fights back in self-defence; killing it is a murder; looting its body a crime

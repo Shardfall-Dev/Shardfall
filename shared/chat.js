@@ -47,14 +47,15 @@
     return Math.hypot(a.x - b.x, a.y - b.y) <= (range == null ? C.RANGE : range);
   };
 
-  /* take(nowMs, cleanedText) → { ok: true } or { ok: false, reason: 'rate' | 'repeat' | 'empty' } */
+  /* take(nowMs, cleanedText, again?) → { ok: true } or { ok: false, reason: 'rate' | 'repeat' | 'empty' }; again: the line may repeat
+     (an order to a ship's tillerman, "Forward one" said twice), the rate limit still holds */
   C.limiter = opt => {
     const o = Object.assign({ burst: C.BURST, refill: C.REFILL_S, repeat: C.REPEAT_S }, opt);
     let tokens = o.burst, last = null, lastText = '', lastAt = -Infinity;
-    return { take(now, text) {
+    return { take(now, text, again) {
       if (!text) return { ok: false, reason: 'empty' };
       if (last !== null) tokens = Math.min(o.burst, tokens + (now - last) / 1000 / o.refill); last = now;
-      if (text.toLowerCase() === lastText && now - lastAt < o.repeat * 1000) return { ok: false, reason: 'repeat' };
+      if (!again && text.toLowerCase() === lastText && now - lastAt < o.repeat * 1000) return { ok: false, reason: 'repeat' };
       if (tokens < 1) return { ok: false, reason: 'rate' };
       tokens -= 1; lastText = text.toLowerCase(); lastAt = now; return { ok: true };
     } };

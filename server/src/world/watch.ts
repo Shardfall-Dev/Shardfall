@@ -1,7 +1,7 @@
 /* MP-04-03 — the town watch online (the PvP law, part 2; docs/design/PVP_LAW.md).
    The offline game's guards (src/npcfight.js guardFightTick, npcCallGuards; src/law.js lawGuardTarget) in every realm, for players:
      · every guard who fights offline stands at his post (server/data/resources.json `watch.posts`, exported from the game's own
-       LIFE.npcs: Mynoc's wardens, Vespar's watch, Skara's ranger, Moonglen's wardens, Abeerdoom's royal guards, watch and wardens);
+       LIFE.npcs: Mynoc's wardens, Vespar's watch, Brackenwold's ranger, Moonglen's wardens, Abeerdoom's royal guards, watch and wardens);
      · a guard fights only a character the law makes a target (shared/law.js): grey (criminal) or red (murderer). He sees one within
        his sight (NPC_GUARD_SIGHT, 16 m) and line of sight, inside his own town's jurisdiction, and goes for it; twice a second he looks;
      · a cry brings them: a crime that a townsperson or a guard sees (LAW_WITNESS, 14 m), or a character saying "Guards!" overhead

@@ -39,7 +39,7 @@ Column key: **Auth** = account/session/ownership checked; **Range** = reach or l
 | Collision (world bin, doors treated as open) | `shared/collision.js` | PARTIAL | Matches the build on sampled points; **doors are always open**, no locks |
 | Interest management (grid, enter/leave) | `world.ts:263-279` | PARTIAL | Works at 150 bots; crowd of 200 in one spot fails (021) |
 | Stairs, `LEVELS`, dungeon pockets, two-storey upper floors | — | OFFLINE_ONLY | No stair handling in `server/src` (grep); Sunken Bell spawners/keepers excluded from export |
-| Boats, ferries, packet boat | — | OFFLINE_ONLY | |
+| Boats, ferries, packet boat, public moongates | UOR-1e: `voyage { at }` / `voyage { to }` ([VOYAGES.md](VOYAGES.md)) | VERIFIED | `unit/voyages.test.ts` |
 | Doors, locks, keys | Doors: MP-05-01b (shut state per realm, `door` messages) | DOORS ONLINE; lockboxes and keys ONLINE (UOR-1e, [LOCKS.md](LOCKS.md), `shared/locks.js`); locked house doors wait for housing | `World.door`, `shared/collision.js` doors |
 | World clock (day/night) | `creatures` clock, `welcome.clock` | VERIFIED | `creatures.test.ts` |
 | Minimap / world map | client only | VERIFIED (client) | e2e shows world |

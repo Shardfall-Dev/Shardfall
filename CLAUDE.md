@@ -51,7 +51,7 @@ Session-by-session usage is the cost that matters.
 
 ## Standing decisions (one line each; the full text is in docs/STANDING_DECISIONS.md and binds exactly as written)
 
-- Shardfall is a T2A-era Ultima Online-style 2.5D isometric sandbox MMORPG: a web game that is also the phone version, App Store later. The realm is Anniabreen; use only the game's own names, never classic-UO names or art.
+- Shardfall is a T2A-era Ultima Online-style 2.5D isometric sandbox MMORPG: a web game that is also the phone version, App Store later. The realm is Anniabreen; use only the game's own names, never classic-UO names or art. Near-copies count too: Skara Bryn was renamed **Brackenwold** (owner rule, 2026-12-11); its internal ids (`skara`, `skaraland`, `skara_*`) stay so saves and the database keep working.
 - Living World expansion (`docs/WORLD_SIMULATION_MASTER.md`): one phase at a time, stop after each is tested, track in `docs/WORLD_SIMULATION_PROGRESS.md`.
 - Server world tick: every system in `World.step` runs through `World.guard`; new tick systems must be guarded. `/api/health` is 503 when the tick stalls.
 - Server Living World (`docs/server/LIVING_WORLD.md`): the world simulates server-side with nobody online; one step at a time, its ten rules are the contract; one server process per realm; hosting is the owner's decision.

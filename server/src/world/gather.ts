@@ -24,6 +24,8 @@ import type { SummonData } from './summons';
 import type { WorldSystem } from './living';
 import type { Inn } from './logout';
 import type { WatchData } from './watch';
+import type { VoyageData } from './voyages';
+import DS = require('../../../shared/deepsea');   // UOR-6d deep-sea fishing (docs/design/WEATHER_AND_DEEP_SEA.md)
 
 export const GATHER = { reach: 2, fishReach: 8, slack: .35, again: .15, still: .5, surveyTime: 2 };
 export const NODES = { keep: 30_000, forageRefill: 300 };
@@ -45,6 +47,7 @@ export interface ResourceData {
   watch: WatchData | null;   // MP-04-03: the guards' posts and the guarded towns' jurisdictions (watch.ts)
   inns: Inn[];   // D-05: the inside of every inn's walls, where a character out of combat logs out at once (logout.ts)
   banner?: { stones: { side: string; x: number; y: number; sect?: number }[]; plinths: { side: string; x: number; y: number; sect?: number }[]; pedestals: { town: string; x: number; y: number; sect?: number }[]; forts: { side: string; n: string; box: number[]; gate: number[] }[] } | null;   // BW-02: the banner war's places (src/banner.js)
+  voyages?: VoyageData | null;   // UOR-1e: the boat and ferry routes and the public moongates (voyages.ts)
 }
 export function loadResources(repoRoot: string, worldHash?: string): ResourceData {
   const dir = path.join(repoRoot, 'server', 'data');
@@ -54,7 +57,7 @@ export function loadResources(repoRoot: string, worldHash?: string): ResourceDat
   if (crypto.createHash('sha256').update(layer).digest('hex') !== m.sha256 || layer.length !== m.W * m.H) throw new Error('server/data/resources.bin.gz does not match resources.json — run python3 tools/export-world.py');
   return { world: m.world, W: m.W, H: m.H, layer, nodes: m.nodes, levels: m.levels || [], forage: m.forage || {}, water: m.water, fishing: m.fishing, stations: m.stations || [],
     chests: m.chests || [], devices: m.devices || { CH: -1, CF: -1, levers: [], walls: [] }, fixtures: m.fixtures || { list: [], levels: {}, goods: [], rare: [], thanks: [] }, pockets: m.pockets || [],
-    summons: m.summons || { risen: [], altar: null, pools: [] }, wades: m.wades || [], quests: m.quests || null, inns: m.inns || [], watch: m.watch || null, banner: m.banner || null };
+    summons: m.summons || { risen: [], altar: null, pools: [] }, wades: m.wades || [], quests: m.quests || null, inns: m.inns || [], watch: m.watch || null, voyages: m.voyages || null, banner: m.banner || null };
 }
 
 /* game.js hash(x, y): the forage stock of a tile */
@@ -65,7 +68,10 @@ export interface Spot { skill: Skill; tier: number; x: number; y: number; tile: 
 export function spotAt(R: ResourceData, tileAt: (x: number, y: number) => number, x: number, y: number, fish: boolean): Spot | null {
   if (!Number.isSafeInteger(x) || !Number.isSafeInteger(y)) return null;
   if (x >= 0 && y >= 0 && x < R.W && y < R.H) { const b = R.layer[y * R.W + x]; if (b & 3) return { skill: KIND[b & 3] as Skill, tier: (b >> 2) & 3, x, y, tile: tileAt(x, y) }; }
-  if (fish && tileAt(x, y) === R.water) return { skill: 'fishing', tier: Math.hypot(x - R.fishing.x, y - R.fishing.y) < R.fishing.r ? 0 : 1, x, y, tile: R.water };
+  if (fish && tileAt(x, y) === R.water) {   // UOR-6d: deep water (no land within DS.DEEP_R, outside the dungeon levels) is the third grade (src/deepsea.js dsDeep)
+    const deep = !(R.pockets || []).some(p => x >= p[0] && y >= p[1] && x < p[0] + p[2] && y < p[1] + p[2]) && DS.deep(tileAt, R.water, x, y);
+    return { skill: 'fishing', tier: deep ? DS.TIER : Math.hypot(x - R.fishing.x, y - R.fishing.y) < R.fishing.r ? 0 : 1, x, y, tile: R.water };
+  }
   return null;
 }
 export const reachOf = (s: Spot) => s.skill === 'fishing' ? GATHER.fishReach : GATHER.reach;
@@ -128,7 +134,13 @@ export interface Outcome {
   hit?: boolean; item?: string; qty?: number; mat?: string; rare?: boolean; q?: number; shards?: number; shardsLost?: boolean;
   added: { def: string; qty: number }[]; learned: Learned[]; broke?: { sid: string; def: string } | null; worn?: boolean; lookChanged?: boolean;
   node?: { gen: number; n: number; max: number; left: number; spec?: string }; exhausted?: boolean; full?: boolean;
+  removed?: { def: string; qty: number; sid: string }[];   // UOR-6d: a bottled letter spent on its wreck
+  deep?: DeepNews | null;                                  // UOR-6d: what a deep cast brought (the world acts on wreck and serpent after the command)
 }
+/* UOR-6d: what the world tells the resolver about a deep cast (world.ts stroke): the weather, town ground, where a chest or serpent
+   can come ashore beside the angler, and how to write a new bottled letter (its wreck found by the server) */
+export interface SeaCtx { storm: boolean; town: boolean; shore: { x: number; y: number } | null; letter(level: number): DS.Letter | null }
+export type DeepNews = { k: 'fish' | 'rare'; id: string } | { k: 'bottle'; level: number } | { k: 'serpent' } | { k: 'calm' } | { k: 'wreck'; level: number; seed: number; x: number; y: number } | { k: 'lost' };
 
 /* a work tool in the pack or in the hand (game.js findTool) */
 export function findTool(SF: any, ch: any, id: string) { const it = SF.findTool(ch.pack, id); if (it) return it; const w = ch.equip && ch.equip.weapon; return w && w.id === id && SF.toolUses(w) > 0 ? w : null; }
@@ -164,7 +176,7 @@ export function refuseStart(SF: any, ch: any, s: Spot, st: NodeState | null, loa
 
 /* the stroke itself. st is the node (null for fishing); refill: its refill time in seconds; loan (MP-05-10b): a borrowed pick when you
    have none (game.js gatherTool: it wears nothing of yours) */
-export function resolve(SF: any, ch: any, s: Spot, st: NodeState | null, refill: number, R: ResourceData, rng: () => number, now: number, loan = false): Outcome {
+export function resolve(SF: any, ch: any, s: Spot, st: NodeState | null, refill: number, R: ResourceData, rng: () => number, now: number, loan = false, sea: SeaCtx | null = null): Outcome {
   const out: Outcome = { ok: true, skill: s.skill, x: s.x, y: s.y, added: [], learned: [] }, cap = () => SF.EQ.capFor(ch);
   const fail = (why: string): Outcome => Object.assign(out, { ok: false, why });
   const diff = SF.NODE_TIER_DIFF[s.tier];
@@ -195,6 +207,7 @@ export function resolve(SF: any, ch: any, s: Spot, st: NodeState | null, refill:
     const ch0 = SF.opposed(SF.SK.value(ch, 'fishing'), diff), hit = rng() < ch0; out.hit = hit;
     learn(SF, ch, 'fishing', ch0, hit, SF.SK.HARVEST.common, rng, now, out.learned);
     if (!hit) return out;
+    if (s.tier === DS.TIER && sea) return deepCatch(SF, ch, s, sea, rng, out, cap());   // UOR-6d
     const fish = SF.newItem('fish', 1, s.tier ? { q: s.tier } : null), add = SF.addItem(ch.pack, fish, cap());
     if (!add.ok) { out.full = true; out.why = 'Your pack is full: ' + add.reason + '. The fish slips back into the water.'; return out; }
     out.added.push({ def: 'fish', qty: 1 }); out.item = 'fish'; out.qty = 1; if (s.tier) out.q = s.tier; return out;
@@ -207,6 +220,27 @@ export function resolve(SF: any, ch: any, s: Spot, st: NodeState | null, refill:
   out.added.push({ def: id, qty: q }); out.item = id; out.qty = q; if (s.tier) out.q = s.tier;
   st.n--; if (st.n <= 0) { st.t = now + refill; out.exhausted = true; }
   out.node = nodeView(st, now); return out;
+}
+
+/* UOR-6d (src/deepsea.js dsCatch): a good cast into deep water. The pack changes here (inside the stroke's command); the chest and
+   the serpent are the world's, after the command (world.ts deepAfter). */
+function deepCatch(SF: any, ch: any, s: Spot, sea: SeaCtx, rng: () => number, out: Outcome, cap: number): Outcome {
+  const v = SF.SK.value(ch, 'fishing'), letter = DS.letterIn(ch.pack.items, s.x, s.y);
+  let c: DS.Catch = DS.roll(rng, { skill: v, storm: sea.storm, town: sea.town, near: !!letter });
+  if (c.k === 'wreck') {
+    if (!sea.shore) { out.deep = { k: 'lost' }; return out; }
+    const i = ch.pack.items.indexOf(letter); if (i < 0) { out.deep = { k: 'lost' }; return out; }
+    if (letter.qty > 1) letter.qty--; else ch.pack.items.splice(i, 1); ch.pack.ver = (ch.pack.ver || 0) + 1;
+    out.removed = [{ def: 'sosnote', qty: 1, sid: letter.sid }];
+    out.deep = { k: 'wreck', level: DS.levelOf(letter), seed: letter.seed, x: sea.shore.x, y: sea.shore.y }; return out;
+  }
+  if (c.k === 'serpent') { out.deep = sea.town || !sea.shore ? { k: 'calm' } : { k: 'serpent' }; return out; }
+  let item: any = null;
+  if (c.k === 'bottle') { const f = sea.letter(c.level); if (f) { item = SF.newItem('sosnote', 1, f); out.deep = { k: 'bottle', level: c.level }; } else c = { k: 'fish', id: DS.fishOf(v, rng) }; }
+  if (!item) { const id = (c as { id: string }).id; item = SF.newItem(id, 1); out.deep = { k: c.k === 'rare' ? 'rare' : 'fish', id }; }
+  const add = SF.addItem(ch.pack, item, cap);
+  if (!add.ok) { out.full = true; out.why = 'Your pack is full: ' + add.reason + '. The catch slips back into the water.'; out.deep = null; return out; }
+  out.added.push({ def: item.id, qty: 1 }); out.item = item.id; out.qty = 1; return out;
 }
 
 /* survey / read the grain (game.js startSurvey + TASKS.survey): what the node holds, if the character can tell */

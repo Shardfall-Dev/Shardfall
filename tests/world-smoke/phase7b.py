@@ -73,7 +73,8 @@ with sync_playwright() as p:
     T.put(S.P, wp.x + .5, wp.y); S.P.hp = 9999; const fought0 = S.PATROL.stats.fought;
     const t = T.run(200, () => L.target === S.P); const fought = S.PATROL.stats.fought - fought0, onTrip = !!L.sortie;
     const G = S.LIFE.towns.mynoc.market; T.put(S.P, G.x, G.y); S.P.hp = S.P.max || 100;
-    const back = T.run(400, () => T.band('kragmaw').every(o => o.state === 'idle' && !o.target && !o.sortie && Math.hypot(o.x - o.home.x, o.y - o.home.y) < 25));
+    const cmp = T.camp('kragmaw'), away = () => { T.clear('kragmaw', [cmp].concat(T.band('kragmaw'))); for (const e of S.ents.slice()) if (e.adv && !e.gone && Math.hypot(e.x - cmp.x, e.y - cmp.y) < 110) S.rmEnt(e); };   /* a wanderer (an ettin, an adventurer) that walks into the camp meanwhile is a fight of its own, not the patrol's way home */
+    const back = T.run(400, () => { away(); return T.band('kragmaw').every(o => o.state === 'idle' && !o.target && !o.sortie && Math.hypot(o.x - o.home.x, o.y - o.home.y) < 25); });
     return { t, fought, onTrip, back, band: T.band('kragmaw').map(o => [o.state, o.act, Math.round(Math.hypot(o.x - o.home.x, o.y - o.home.y)), o.target ? (o.target.type || o.target.name || 'P') : null, !!o.sortie, o.hp]) } }""")
   check(r['t'] > 0 and r['fought'] == 1 and not r['onTrip'], f"you stand on its road: the patrol sees you and attacks ({r['t']} s), breaking off the patrol", r)
   check(r['back'] > 0, f"with you gone, the survivors go back to the camp ({r['back']} s)", r)
@@ -89,9 +90,9 @@ with sync_playwright() as p:
 
   # 5. Greywolf's pack travels to a hunting ground and hunts there (grounds are 60–160 m out; the meeting point is up to 6 m off a ground on each axis, so 52 m and up)
   r = J(pg, """() => { const S = __SF, T = __T, c = T.camp('greywolf'); S.WS.clock.setHour(S.GT, 18.5); T.run(1); T.clear('greywolf', [c]); T.rest('greywolf'); const L = T.send('greywolf');   /* rest: with the busier wilds a wolf can be mid-hunt here, and only a pack at rest sets out */ if (!L) return { none: true, act: S.ecoActivity(T.band('greywolf')[0]) }; T.hold(); const way = [{ x: L.sortie.gx, y: L.sortie.gy }, { x: (L.x + L.sortie.gx) / 2, y: (L.y + L.sortie.gy) / 2 }]; T.clear('greywolf', way);
-    for (const e of S.ents.slice()) if (e.adv && !e.gone && way.some(p => Math.hypot(e.x - p.x, e.y - p.y) < 60)) S.rmEnt(e);   // a passing adventurer is fair game for the pack, but this checks the trip
+    for (const e of S.ents.slice()) if (e.adv && !e.gone && way.some(p => Math.hypot(e.x - p.x, e.y - p.y) < 60)) S.rmEnt(e);   // a passing adventurer is fair game for the pack, but this checks the trip (and one can wander up mid-trip: cleared below too)
     const s = L.sortie, gr = S.PATROL.grounds.get('greywolf'), d = Math.round(Math.hypot(s.gx - c.x, s.gy - c.y)), nearG = Math.min(...gr.map(g => Math.hypot(g.x - s.gx, g.y - s.gy)));
-    const t = T.run(300, () => { T.clear('greywolf', [{ x: s.gx, y: s.gy }, { x: (L.x + s.gx) / 2, y: (L.y + s.gy) / 2 }]); return !L.sortie || L.sortie.phase === 'wait'; }); const at = L.sortie && L.sortie.phase;
+    const t = T.run(300, () => { const w = [{ x: s.gx, y: s.gy }, { x: (L.x + s.gx) / 2, y: (L.y + s.gy) / 2 }]; T.clear('greywolf', w); for (const e of S.ents.slice()) if (e.adv && !e.gone && w.concat([L]).some(p => Math.hypot(e.x - p.x, e.y - p.y) < 60)) S.rmEnt(e); return !L.sortie || L.sortie.phase === 'wait'; }); const at = L.sortie && L.sortie.phase;
     for (const o of T.band('greywolf')) o.fedAt = S.GT - 5000; let dx = 7, dy = 2; for (let k = 0; k < 48; k++) { const a = Math.atan2(2, 7) + k * .785, r = 7 + (k >> 3) * .5, x = L.x + Math.cos(a) * r, y = L.y + Math.sin(a) * r; if (S.canStand({ kind: 'mon' }, x, y) && S.los(L, { x, y })) { dx = x - L.x; dy = y - L.y; break; } }   /* prey on dry ground in the pack's sight (a ground can sit by water) */ const deer = T.mon('deer', L.x + dx, L.y + dy); deer.fedAt = S.GT; const seq = T.seq();
     const ids = T.band('greywolf').map(o => o.actorId), h = T.run(30, () => T.band('greywolf').some(o => o.state === 'chase' && o.chaseKind === 'hunt'));
     const hunt = T.ev('CombatStarted', seq, e => ids.includes(e.actor) && e.reason === 'hunt').length; const keep = T.run(3, () => !T.band('greywolf').some(o => o.chaseKind === 'hunt' && o.target));

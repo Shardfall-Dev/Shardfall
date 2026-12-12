@@ -9,7 +9,7 @@ Original classic late-1990s isometric RPG art: grounded medieval fantasy, realis
 |---|---|---|---|---|---|
 | Mynoc / mynoc | #BD913D ochre | #514033 brown | #858B8E iron | crossed hammers | chain tunic, leggings, open helm, ochre tabard, mace or legal shield/weapon combination |
 | Vespar / vespar | #284663 navy | #D6D1BD ivory | #858F99 steel | river and bridge | plate/chain mix, navy tabard, sword + shield or spear alone |
-| Skara Bryn / skara | #3E573A forest | #786746 muted tan | #49382A leather | oak leaf and arrow | studded leather, short green cloak, bow or sword |
+| Brackenwold / skara | #3E573A forest | #786746 muted tan | #49382A leather | oak leaf and arrow | studded leather, short green cloak, bow or sword |
 | Moonglen / moonglen | #514269 violet | #C8C5D0 ivory | #777E8C silver-grey | crescent | chain/plate for guards, violet tabard; robe and staff for actual caster roles |
 | Saltmarsh / existing local zone ID | #783D37 faded red | #655443 brown | #85827A weathered iron | anchor | ringmail/leather, faded red tabard, spear or sword + wooden shield |
 Colors for cloth/heraldry only unless actual material is the corresponding color. Do not make silver-grey dye grant silver material stats. Use approved symbols as separate cloth/shield overlays; no inventory duplication.
