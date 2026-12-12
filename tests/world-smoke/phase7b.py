@@ -32,9 +32,10 @@ HELP = """() => { const S = __SF; window.__T = {
   band: k => S.ents.filter(m => m.kind === 'mon' && m.sp && m.sp.camp === S.ECOS.camps.get(k) && !m.gone && m.hp > 0),
   /* hold every camp's sorties, then send one camp's now */
   hold() { for (const c of S.ECOS.camps.values()) c.sortieAt = 1e12; },
-  send(k) { const c = this.camp(k); c.sortieAt = S.GT - 1; this.run(1.1); return c.sortie && c.sortie.sortie ? c.sortie : null; },
+  send(k) { const c = this.camp(k); c.sortieAt = S.GT - 1; for (let i = 0; i < 22; i++) { this.clear(k, [c]); S.update(.05); }   /* a creature that respawns by the camp meanwhile is not the band's business here */
+    return c.sortie && c.sortie.sortie ? c.sortie : null; },
   rest(k) { const c = this.camp(k); if (c.sortie) S.ecoSortieEnd ? S.ecoSortieEnd(c.sortie) : null; for (const m of this.band(k)) { m.target = null; m.state = 'idle'; m.hp = m.max; m.nav = null; m.sortie = null; m.leader = m.ownLeader || null; m.x = m.home.x; m.y = m.home.y; m._px = m.x; m._py = m.y; } c.sortie = null; },
-  clear(k, pts) { const c = S.ECOS.camps.get(k); for (const m of S.ents.slice()) if (m.kind === 'mon' && !m.gone && !(m.sp && m.sp.camp === c) && pts.some(p => Math.hypot(m.x - p.x, m.y - p.y) < 110)) S.rmEnt(m); },   /* wildlife and other camps' creatures out of the way: this checks the trip, not a chance meeting */
+  clear(k, pts) { const c = S.ECOS.camps.get(k); for (const m of S.ents.slice()) if (((m.kind === 'mon' && !(m.sp && m.sp.camp === c)) || (m.rl && m.rl.enc)) && !m.gone && pts.some(p => Math.hypot(m.x - p.x, m.y - p.y) < 110)) S.rmEnt(m); },   /* wildlife, other camps' creatures and passers-by on the road (src/roadlife.js) out of the way: this checks the trip, not a chance meeting */
   put(e, x, y) { e.x = x; e.y = y; e._px = x; e._py = y; },
   roadDist(k, x, y) { const r = S.PATROL.roads.find(r => r.k === k); return Math.min(...r.pts.map(p => Math.hypot(p[0] - x, p[1] - y))); },
   seq() { const r = S.WS.bus.recent(); return r.length ? r[r.length - 1].seq : 0; },
@@ -104,7 +105,7 @@ with sync_playwright() as p:
     const away = T.band('kragmaw').filter(o => Math.hypot(o.x - o.home.x, o.y - o.home.y) > 40).map(o => o.actorId), far = Math.round(Math.max(...T.band('kragmaw').map(o => Math.hypot(o.x - o.home.x, o.y - o.home.y)))); S.save(); return { ids, away, far } }""")
   cont(pg); J(pg, HELP)
   r2 = J(pg, """() => { const S = __SF, T = __T, band = T.band('kragmaw'); const ids = band.map(o => o.actorId).sort(), st = band.filter(o => Math.hypot(o.x - o.home.x, o.y - o.home.y) > 25).map(o => [o.actorId, o.state]);
-    const dup = new Set(S.ents.filter(e => e.actorId).map(e => e.actorId)).size !== S.ents.filter(e => e.actorId).length; const back = T.run(300, () => T.band('kragmaw').every(o => Math.hypot(o.x - o.home.x, o.y - o.home.y) < 25));
+    const dup = new Set(S.ents.filter(e => e.actorId).map(e => e.actorId)).size !== S.ents.filter(e => e.actorId).length; const back = T.run(300, () => { T.clear('kragmaw', T.band('kragmaw')); return T.band('kragmaw').every(o => Math.hypot(o.x - o.home.x, o.y - o.home.y) < 25); });   /* the walk home, not a chance meeting on the way */
     return { ids, st, dup, sortie: band.filter(o => Math.hypot(o.x - o.home.x, o.y - o.home.y) > 25).some(o => o.sortie), back } }""")
   check(len(r['away']) >= 1 and r2['ids'] == r['ids'] and not r2['dup'] and all(s[1] == 'return' for s in r2['st']) and not r2['sortie'], f"{len(r['away'])} patrol members saved out on the road (up to {r['far']} m from home) come back as the same creatures, no duplicates, walking home", {'before': r, 'after': r2})
   check(r2['back'] > 0, f"and they get home ({r2['back']} s)", r2)

@@ -20,6 +20,7 @@ import { verifyGmPassword } from './password';
 import { auditSupply } from '../world/ledger';
 import { roleOf, can, permissionsOf, type GmPermission } from './roles';
 import { registerPageRoutes, type HelpPages } from './pages';
+import { registerNoticeRoutes } from './notices';   // UOR-9b
 import { GRANT_SCHEMA, REVOKE_SCHEMA, cleanReason, gmKey, normalise, fingerprint, type GmCmd } from './commands';
 
 export function registerGmRoutes(app: FastifyInstance, cfg: Config, db: Db, sessions: Sessions, guards: ReturnType<typeof makeGuards>, gateway: Gateway, realms: () => string[] = () => [], pages?: HelpPages) {
@@ -34,6 +35,7 @@ export function registerGmRoutes(app: FastifyInstance, cfg: Config, db: Db, sess
     if (!can(role(req), p)) { await audit(db, req.sess!.account_id, 'gm.forbidden', { need: p, role: role(req), url: String(req.url).slice(0, 120) }); throw fail(403, 'gm_forbidden', 'Your Game Master role cannot do that.'); }
   };
   const pre = (p: GmPermission) => [guards.requireSession(), requireGm, need(p)];
+  registerNoticeRoutes(app, db, gateway, realms, pre);   // UOR-9b: read and remove notices
   if (pages) registerPageRoutes(app, db, pages, gateway, pre);   // MP-08d: the help queue (gm/pages.ts)
 
   app.get('/api/gm/status', { preHandler: guards.requireSession() }, async req => {
@@ -96,6 +98,15 @@ export function registerGmRoutes(app: FastifyInstance, cfg: Config, db: Db, sess
     if (!text) throw fail(400, 'bad_request', 'Write a message first.');
     const sent = gateway.gmNotice(text); await audit(db, req.sess!.account_id, 'gm.broadcast', { text, sent });
     return { sent };
+  });
+
+  /* Hearthwake (the winter event, shared/hearthwake.js): read the realm's mode, or force it on / off / back to the calendar */
+  app.get('/api/gm/hearthwake', { preHandler: pre('read') }, async () => gateway.hearthwake());
+  app.post<{ Body: { mode: 'auto' | 'on' | 'off' } }>('/api/gm/hearthwake', { preHandler: pre('notice'),
+    schema: { body: { type: 'object', additionalProperties: false, required: ['mode'], properties: { mode: { type: 'string', enum: ['auto', 'on', 'off'] } } } } },
+  async req => {
+    const r = gateway.gmHearthwake(req.body.mode); await audit(db, req.sess!.account_id, 'gm.hearthwake', { mode: r.mode, on: r.on });
+    return r;
   });
 
   app.post<{ Body: { characterId: string } }>('/api/gm/kick', { preHandler: pre('kick'),
