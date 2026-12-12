@@ -250,6 +250,11 @@ Ten more original cues. Abeerdoom, Mynoc, Vespar, Brackenwold and Moonglen each 
 ## v0.271 — Daytime town music
 
 Towns by day get their own cue, Market Morning (lute and recorder, an original tune), first in the town playlist beside the older cues. It completes the second score of ten cues.
+## vNEXT — The beacon quest online again (MP-05-10c re-land, QA-434 W1)
+
+- **A Light for the Quay works online.** Quaywarden Brann gives a dry wick (and a spare when one is lost), your own wreck crab rises at the Shore Beacon, the wick lights it in one journaled write, and he pays 40 gold and 5 bandages once. This was built in PR #321 but merged into a branch that had already landed, so it never reached `main`; this re-lands that commit onto v0.270.
+- The dry wick is now a rules item (`src/rules.js`), so the server knows it; `tests/server/unit/item-matrix.test.ts` checks every item, material and quality online and offline.
+
 ## v0.270 — Escorts over the water, on the road and across a restart (UOR-1d follow-up)
 
 Travellers at the banks now ask for Brackenwold and Moonglen too (a small fare more): the ferry and the boat carry the traveller along with you. A traveller can be cut down: hostile and territorial creatures go for them when they are the nearer of the two, and at no health the escort fails (no fee, no rest to wait). A journey survives a lost signal, a reload or a server restart (ten minutes): the traveller steps out beside you again with their health and nerve as they were. Offline and online. Design: docs/design/BOARDS_AND_ESCORTS.md.
