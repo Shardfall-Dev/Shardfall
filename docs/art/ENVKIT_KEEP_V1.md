@@ -22,6 +22,12 @@ Gilt Maw (`gm_*`): `gm_hoard` and `gm_hoard_small` (a taken pile shows the small
 
 Colliders are in `KP_COL` in `kit_pack.py`.
 
+### Art pass 2 (extra dressing)
+
+Liar's Keep: `kp_rug` (flat, worn crimson rug), `kp_chess` (a giant half-played chessboard), `kp_chandelier_fallen`, `kp_screen` (folding painted screen with scraped-out faces), `kp_mask_pile`.
+Gilt Maw: `gm_balance` (brass scales, one pan heaped with coin), `gm_serpent_statue` (gilt serpent on a plinth), `gm_eggs` (a nest of five eggs), `gm_plates` (a spilled crate of table gold), `gm_ingots` (a stacked pallet of gold bars).
+Built in the `PASS2` table of `kit_blender.py`; colliders in `kit_pack.py`; placed by `LK_EXTRA` / `GM_EXTRA` (and the boss-hall lists), per level.
+
 ## Use in the game
 
 `lkProp` and `gmProp` take the kit piece through `LK_KIT` / `GM_KIT` and fall back to the old procedural drawing when a piece is missing.

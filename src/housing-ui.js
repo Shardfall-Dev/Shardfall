@@ -1,0 +1,279 @@
+/* ---------- MP-08h-02: player houses on the client (docs/design/HOUSING.md sections 4.2 and 10, docs/server/HOUSING.md) ----------
+   Online only. The server's houses (welcome / resync `houses`, then combat { k: 'house', op: 'add' | 'remove' }) are built with the
+   town kit the towns use (game.js kitBuilding / kitBuildingZ / kitBuildingL), so a house looks like the buildings of Mynoc; every
+   piece, collider, light and floor tile one adds is remembered so the house can come down again (a refused write, a resync). The
+   kit's door is not one of the realm's doors (the server numbers only the world's own doors), so it is taken out of DOORS and kept
+   on the house (MP-08h-03): its leaf shows the server's door state, and E or a tap on it asks the server (house { op: 'door' }).
+   MP-08h-03 also brings the sign: standing by a house's door (or inside) shows a carved "House sign" button; its window reads the
+   sign and, for the owner and co-owners, keeps the lists (co-owners, friends, bans: chosen from the people in view), puts someone
+   out, renames, sets the doors open to all or locked, and changes the locks (rekey). The prediction walks against the same walls the server does:
+   SF_COLLISION.setHouses with shared/housing.js walls and rects.
+   Placing: a deed's (or the surveyor's rod's) bag button opens the survey. A ghost of the plan follows a point 4 m ahead of the
+   character (or the last tap on the ground); every change asks the server (house { op: 'survey' }), whose answer tints the
+   tiles green or paints the blocked ones red with the reason. Turn (R) swaps the door side, Place (Enter) sends house { op:
+   'place' } with the deed, Cancel (Esc) closes it; with the rod, ◀ ▶ cycle the plans. The ghost is drawn in code (no art). */
+const HSU = { houses: new Map(), on: false, plan: null, side: 'S', deed: null, rod: false, pin: null, fx: 0, fy: 1, lx: 0, ly: 0,
+  key: '', sentKey: '', ans: null, lastOp: 0, placing: false };
+const hsKey = (plan, x, y, side) => plan + '|' + x + '|' + y + '|' + side;
+const hsTiles = l => Array.isArray(l) ? l.filter(t => Array.isArray(t) && Number.isInteger(t[0]) && Number.isInteger(t[1])).slice(0, 400) : [];
+
+/* ---- houses standing in the realm ---- */
+function hsBuild(v) {
+  const HS = SF_HOUSING, p = HS.plan(v.plan); if (!p || p.later || !HS.SIDES.includes(v.side) || !Number.isInteger(v.x) || !Number.isInteger(v.y)) return null;
+  const rs = HS.rects(p, v.x, v.y, v.side), b = HS.bounds(rs);
+  if (!(b[0] >= 0 && b[1] >= 0 && b[2] <= W && b[3] <= H)) return null;
+  const keys = []; for (let y = Math.max(0, b[1] - 3); y <= Math.min(H - 1, b[3] + 3); y++) for (let x = Math.max(0, b[0] - 3); x <= Math.min(W - 1, b[2] + 3); x++) keys.push(y * W + x);
+  const pc0 = new Map(keys.map(k => [k, (PIECES.get(k) || []).length])), ec0 = new Map(keys.map(k => [k, (ECOL.get(k) || []).length]));
+  const tiles = []; for (const r of rs) for (let y = r[1]; y < r[3]; y++) for (let x = r[0]; x < r[2]; x++) tiles.push([x, y, map[y * W + x]]);
+  const d0 = DOORS.length, l0 = LIGHTS.length, k0 = KBUILD.length, b0 = BUILD.length;
+  const f = p.foot[v.side], m = f[0];
+  try {
+    if (p.l && f[1]) {
+      const wg = f[1], turned = v.side === 'E' || v.side === 'W';
+      kitBuildingL(v.x + m[0], v.y + m[1], m[2], m[3], v.side, p.mat, 'house', { wing: { at: turned ? (wg[1] === m[1] ? 'N' : 'S') : (wg[0] === m[0] ? 'W' : 'E'), w: wg[2], d: wg[3] } });
+    } else kitBuilding(v.x + m[0], v.y + m[1], m[2], m[3], v.side, p.mat, 'house');
+  } catch (e) { console.error(e); }
+  const rec = { v, rs, tiles, pieces: [], ecol: [], lights: LIGHTS.slice(l0), kb: KBUILD.slice(k0), bd: BUILD.slice(b0), door: null };
+  for (const k of keys) { const a = PIECES.get(k), n = pc0.get(k); if (a && a.length > n) rec.pieces.push([k, a.slice(n)]); const c = ECOL.get(k), e = ec0.get(k); if (c && c.length > e) rec.ecol.push([k, c.slice(e)]); }
+  for (const d of DOORS.splice(d0)) { if (!rec.door) rec.door = d; for (const [k, a] of DOORK) { const i = a.indexOf(d); if (i >= 0) { a.splice(i, 1); if (!a.length) DOORK.delete(k); } } }
+  hsDoorShow(rec);
+  for (const o of rec.kb) o.house = v.id;
+  try { NAV.epoch++; } catch (e) { }
+  return rec;
+}
+function hsUnbuild(rec) {
+  const drop = (m, k, list) => { const a = m.get(k); if (!a) return; const s = new Set(list), b = a.filter(o => !s.has(o)); if (b.length) m.set(k, b); else m.delete(k); };
+  for (const [k, l] of rec.pieces) drop(PIECES, k, l);
+  for (const [k, l] of rec.ecol) drop(ECOL, k, l);
+  const cut = (arr, list) => { for (const o of list) { const i = arr.indexOf(o); if (i >= 0) arr.splice(i, 1); } };
+  cut(LIGHTS, rec.lights); cut(KBUILD, rec.kb); cut(BUILD, rec.bd);
+  for (const [x, y, t] of rec.tiles) tSet(x, y, t);
+  try { NAV.epoch++; } catch (e) { }
+}
+function hsRecollide() {
+  if (!ONW || !ONW.world) return;
+  SF_COLLISION.setHouses(ONW.world, [...HSU.houses.values()].map(r => ({ walls: SF_HOUSING.walls(r.v.plan, r.v.x, r.v.y, r.v.side, !r.v.door), floor: r.rs })));   // MP-08h-03: a shut door walls the doorway, as on the server
+}
+/* MP-08h-03: the kit door's leaf shows whether the server has the door open */
+function hsDoorShow(rec) { const d = rec && rec.door; if (!d || !d.leaf) return; const open = !!rec.v.door; d.open = open; d.leaf.id = open ? d.openId : 'door_closed_' + (d.axis || 'x'); try { NAV.epoch++; } catch (e) { } }
+function hsAdd(v, quiet) {
+  if (!v || typeof v.id !== 'string') return; const old = HSU.houses.get(v.id);
+  if (old) { if (old.v.plan === v.plan && old.v.x === v.x && old.v.y === v.y && old.v.side === v.side) { const dc = !old.v.door !== !v.door; old.v = v; if (dc) { hsDoorShow(old); if (!quiet) hsRecollide(); } return; } hsUnbuild(old); HSU.houses.delete(v.id); }
+  const rec = hsBuild(v); if (rec) HSU.houses.set(v.id, rec);
+  if (!quiet) hsRecollide();
+}
+function hsRemove(id) { const r = HSU.houses.get(id); if (!r) return; hsUnbuild(r); HSU.houses.delete(id); hsRecollide(); }
+/* the welcome, a reconnect or a resync: the realm's houses as they stand now replace ours */
+function hsSetAll(list) {
+  if (!Array.isArray(list)) return; const want = new Map(list.filter(v => v && typeof v.id === 'string').map(v => [v.id, v]));
+  for (const id of [...HSU.houses.keys()]) if (!want.has(id)) { hsUnbuild(HSU.houses.get(id)); HSU.houses.delete(id); }
+  for (const v of want.values()) hsAdd(v, true);
+  hsRecollide();
+}
+
+/* ---- the survey and placing ---- */
+function hsBagBtn(it) {
+  if (!ONW || !it) return ''; const d = SF.ITEMS[it.id]; if (!d) return '';
+  return d.deed ? btn('hsuse', 'Place house', { u: it.uid }) : d.survey ? btn('hsuse', 'Survey land', { u: it.uid }) : '';
+}
+function hsStart(u) {
+  if (!ONW) return log('Houses stand only in the online world.', '#ffb070');
+  if (P.ghost) return log('The dead cannot build.', '#ffb070');
+  const it = P.pack.items.find(i => i.uid === +u); if (!it) return; const d = SF.ITEMS[it.id];
+  const plans = Object.keys(SF_HOUSING.PLANS).filter(k => !SF_HOUSING.PLANS[k].later);
+  if (d.deed) { HSU.plan = d.deed; HSU.deed = it; HSU.rod = false; }
+  else if (d.survey) { HSU.plan = HSU.plan && plans.includes(HSU.plan) ? HSU.plan : plans[0]; HSU.deed = null; HSU.rod = true; }
+  else return;
+  try { closePanel(); } catch (e) { }
+  HSU.on = true; HSU.side = 'S'; HSU.pin = null; HSU.ans = null; HSU.sentKey = ''; HSU.lx = P.x; HSU.ly = P.y;
+  log(HSU.rod ? 'The rod shows where a house may stand. Walk, or tap the ground; ◀ ▶ change the plan.' : 'Walk, or tap the ground, to choose the spot. Turn (R) swaps the door, Place (Enter) builds.', '#e8d8b0');
+  hsBarRender();
+}
+function hsStop() { HSU.on = false; HSU.deed = null; HSU.ans = null; HSU.pin = null; HSU.placing = false; const el = $('#hsbar'); if (el) el.hidden = true; }
+/* where the footprint stands now: its corner tile, from the point 4 m ahead (or the tap) */
+function hsSpot() {
+  const p = SF_HOUSING.plan(HSU.plan); if (!p) return null;
+  const rs = SF_HOUSING.rects(p, 0, 0, HSU.side), b = SF_HOUSING.bounds(rs);
+  const c = HSU.pin || { x: P.x + HSU.fx * 4, y: P.y + HSU.fy * 4 };
+  return { x: Math.round(c.x - b[2] / 2), y: Math.round(c.y - b[3] / 2) };
+}
+function hsSend(type, p) {
+  const now = Date.now(), wait = HSU.lastOp + SF_HOUSING.OP_PACE_MS + 30 - now;
+  if (wait > 0) return false;
+  HSU.lastOp = now; return owSend(type, p);
+}
+function hsTurn() { const S = SF_HOUSING.SIDES; HSU.side = S[(S.indexOf(HSU.side) + 1) % S.length]; HSU.ans = null; hsBarRender(); }
+function hsPlan(step) {
+  if (!HSU.rod) return; const plans = Object.keys(SF_HOUSING.PLANS).filter(k => !SF_HOUSING.PLANS[k].later);
+  HSU.plan = plans[(plans.indexOf(HSU.plan) + step + plans.length) % plans.length]; HSU.ans = null; hsBarRender();
+}
+function hsPlace() {
+  if (!HSU.on || HSU.rod) return;
+  const it = HSU.deed; if (!it || !it.sid || !P.pack.items.includes(it)) { log('The deed is no longer in your backpack.', '#ffb070'); return hsStop(); }
+  const s = hsSpot(); if (!s) return;
+  if (HSU.placing) return; HSU.placing = true; hsBarRender();   // no survey goes out meanwhile (one house op per pace on the server)
+  const go = last => { if (HSU.on && hsSend('house', { op: 'place', deed: it.sid, x: s.x, y: s.y, side: HSU.side })) return true; if (last) { HSU.placing = false; hsBarRender(); } return false; };
+  if (!go(false)) setTimeout(() => go(true), SF_HOUSING.OP_PACE_MS + 60);
+}
+/* each frame while surveying: follow the character's heading, ask the server when the spot changed */
+function hsTick() {
+  if (!HSU.on || !P) return null;
+  if (P.ghost) { hsStop(); return null; }
+  const dx = P.x - HSU.lx, dy = P.y - HSU.ly, dd = Math.hypot(dx, dy);
+  if (dd > .15) { HSU.fx = dx / dd; HSU.fy = dy / dd; HSU.lx = P.x; HSU.ly = P.y; if (HSU.pin && Math.hypot(P.x - HSU.pin.x, P.y - HSU.pin.y) > SF_HOUSING.PLACE_REACH + 4) HSU.pin = null; }
+  const s = hsSpot(); if (!s) return null;
+  HSU.key = hsKey(HSU.plan, s.x, s.y, HSU.side);
+  if (!HSU.placing && HSU.key !== HSU.sentKey && hsSend('house', { op: 'survey', plan: HSU.plan, x: s.x, y: s.y, side: HSU.side })) HSU.sentKey = HSU.key;
+  return s;
+}
+/* game.js drawOverlay: the ghost (tinted tiles and the wall outline), drawn in code */
+function hsDrawGhost(g, S) {
+  const s = hsTick(); if (!s) return;
+  const HS = SF_HOUSING, rs = HS.rects(HSU.plan, s.x, s.y, HSU.side), a = HSU.ans && HSU.ans.key === HSU.key ? HSU.ans : null;
+  const ok = !!(a && a.ok), red = new Set(a && !a.ok ? (a.tiles || []).map(t => t[0] + ',' + t[1]) : []);
+  const dia = (x, y) => { const p = [S(x, y), S(x + 1, y), S(x + 1, y + 1), S(x, y + 1)]; g.beginPath(); g.moveTo(p[0][0], p[0][1]); for (let i = 1; i < 4; i++) g.lineTo(p[i][0], p[i][1]); g.closePath(); };
+  g.save();
+  for (const r of rs) for (let y = r[1]; y < r[3]; y++) for (let x = r[0]; x < r[2]; x++) {
+    dia(x, y); g.fillStyle = !a ? 'rgba(232,216,176,.22)' : ok ? 'rgba(110,200,110,.32)' : red.has(x + ',' + y) ? 'rgba(220,70,60,.45)' : 'rgba(232,216,176,.22)'; g.fill();
+  }
+  for (const k of red) { const [x, y] = k.split(',').map(Number); if (HS.inside(rs, x, y)) continue; dia(x, y); g.fillStyle = 'rgba(220,70,60,.35)'; g.fill(); }
+  g.lineWidth = 2; g.strokeStyle = ok ? '#8fe08a' : a ? '#ff8a6a' : '#e8d8b0';
+  for (const w of HS.walls(HSU.plan, s.x, s.y, HSU.side)) { const p = [S(w[0], w[1]), S(w[2], w[1]), S(w[2], w[3]), S(w[0], w[3])]; g.beginPath(); g.moveTo(p[0][0], p[0][1]); for (let i = 1; i < 4; i++) g.lineTo(p[i][0], p[i][1]); g.closePath(); g.stroke(); }
+  const dr = HS.doorOf(HSU.plan, s.x, s.y, HSU.side); if (dr) { const q = dr.axis === 'x' ? S(dr.x + .5, dr.y) : S(dr.x, dr.y + .5); g.fillStyle = '#f0c94a'; g.beginPath(); g.arc(q[0], q[1], 4, 0, Math.PI * 2); g.fill(); }
+  g.restore();
+}
+/* owTap: a tap on the ground moves the ghost there while surveying */
+function hsTap(sx, sy) {
+  if (!HSU.on) return false; const w = screenToWorld(sx, sy);
+  if (Math.hypot(w.x - P.x, w.y - P.y) > SF_HOUSING.PLACE_REACH + 4) { log('Too far away to survey.', '#ffb070'); return true; }
+  HSU.pin = { x: w.x, y: w.y }; return true;
+}
+/* combat { k: 'house' } from the server */
+function hsNews(p) {
+  if (p.op === 'add') { hsAdd(p.h); return; }
+  if (p.op === 'remove') { hsRemove(p.id); return; }
+  if (p.op === 'survey') { HSU.ans = { key: hsKey(p.plan, p.x, p.y, p.side), ok: !!p.ok, msg: String(p.msg || ''), tiles: hsTiles(p.tiles) }; hsBarRender(); return; }
+  if (p.op === 'blocked') { HSU.placing = false; if (HSU.on) HSU.ans = { key: HSU.key, ok: false, msg: String(p.msg || ''), tiles: hsTiles(p.tiles) }; log(p.msg || 'The house cannot stand there.', '#ffb070'); hsBarRender(); return; }
+  if (p.op === 'placed') { hsStop(); log(p.msg || 'Your house stands.', '#7ee08a'); try { snd('door.wood.close', { key: 'P' }); } catch (e) { } return; }
+  if (p.op === 'refused') { log(p.msg || 'The house could not be saved.', '#ffb070'); return; }
+  /* MP-08h-03 */
+  if (p.op === 'door') { const r = HSU.houses.get(p.id); if (!r) return; r.v.door = p.open ? 1 : 0; hsDoorShow(r); hsRecollide(); const d = r.door;
+    if (d) try { sndAt(p.open ? 'door.' + d.mat + '.open' : 'door.' + d.mat + '.close', { x: d.x + .1, y: d.y }, { key: 'door' + d.key }); } catch (e) { } return; }
+  if (p.op === 'sign') { if (!p.s || typeof p.s.id !== 'string') return; HSU.sign = p.s; HSU.signErr = ''; if (typeof PANEL !== 'undefined' && PANEL === 'hsign') renderPanel(true); return; }
+  if (p.op === 'done') { HSU.rekeyArm = false; if (p.msg) log(p.msg, '#7ee08a'); return; }
+  if (p.op === 'listed' || p.op === 'ejected') { log(p.msg || '', p.op === 'listed' && p.list !== 'bans' ? '#7ee08a' : '#ffb070'); if (p.op === 'ejected' && typeof PANEL !== 'undefined' && PANEL === 'hsign') closePanel(); return; }
+}
+
+/* ---- MP-08h-03: the house's door ---- */
+const hsDoorMid = d => d.axis === 'z' ? [d.x, d.y + .5] : [d.x + .5, d.y];
+/* the house door within r of the character (E), nearest first */
+function hsNearDoor(r) { let best = null, bd = r || 1.6; for (const rec of HSU.houses.values()) { const d = rec.door; if (!d) continue; const [mx, my] = hsDoorMid(d), dd = Math.hypot(mx - P.x, my - P.y); if (dd < bd) { bd = dd; best = rec; } } return best; }
+/* the house door a tap lands on (the leaf stands about a storey above its edge, as game.js doorAtScreen) */
+function hsDoorAtScreen(wx, wy) { for (const rec of HSU.houses.values()) { const d = rec.door; if (!d) continue; const [mx, my] = hsDoorMid(d), X = SX(mx, my), Y = SY(mx, my); if (Math.abs(wx - X) < 22 && wy < Y + 8 && wy > Y - 76) return rec; } return null; }
+function hsUseDoor(rec) {
+  if (!rec || !ONW) return false; if (P.ghost) { log('You cannot do that as a ghost.', '#ffb070'); return true; }
+  const [mx, my] = hsDoorMid(rec.door); if (Math.hypot(mx - P.x, my - P.y) > 2.2) { log('Walk up to the door.'); return true; }
+  if (GT < (rec.ask || 0)) return true; rec.ask = GT + .45;
+  hsSend('house', { op: 'door', id: rec.v.id, open: !rec.v.door }); return true;
+}
+
+/* ---- MP-08h-03: the sign ---- */
+/* the house whose sign is within reach (the point outside its door) or whose floor you stand on */
+function hsSignNear() {
+  const HS = SF_HOUSING, fx = Math.floor(P.x), fy = Math.floor(P.y); let best = null, bd = HS.SIGN_REACH + .3;
+  for (const rec of HSU.houses.values()) {
+    if (HS.inside(rec.rs, fx, fy)) return rec;
+    const q = HS.outside(HS.doorOf(rec.v.plan, rec.v.x, rec.v.y, rec.v.side)), d = Math.hypot(q.x - P.x, q.y - P.y); if (d < bd) { bd = d; best = rec; }
+  }
+  return best;
+}
+/* each frame (game.js drawOverlay): the carved "House sign" button while a sign is in reach */
+function hsFrame() {
+  let el = $('#hssign'); const rec = ONW && P && !P.ghost && !HSU.on ? hsSignNear() : null;
+  if (!rec) { if (el && !el.hidden) el.hidden = true; return; }
+  if (!el) { el = document.createElement('button'); el.id = 'hssign'; el.type = 'button'; el.className = 'ccb sm'; document.body.appendChild(el); el.addEventListener('click', e => { e.preventDefault(); if (el.dataset.id) hsOpenSign(el.dataset.id); }); }
+  if (el.dataset.id !== rec.v.id) { el.dataset.id = rec.v.id; el.textContent = 'House sign: ' + String(rec.v.name || 'a house'); el.setAttribute('aria-label', 'Read the sign of ' + String(rec.v.name || 'the house')); }
+  if (el.hidden) el.hidden = false;
+}
+function hsOpenSign(id) {
+  if (!ONW) return; HSU.signFor = id; HSU.signErr = ''; HSU.rekeyArm = false; if (!HSU.sign || HSU.sign.id !== id) HSU.sign = null;
+  if (!hsSend('house', { op: 'sign', id })) setTimeout(() => hsSend('house', { op: 'sign', id }), SF_HOUSING.OP_PACE_MS + 60);
+  uiOpen('hsign');
+}
+const HS_LIST_N = { coowners: 'Co-owners', friends: 'Friends', bans: 'Banned' };
+function hsSignPanel() {
+  if (!ONW) return null; const s = HSU.sign && HSU.sign.id === HSU.signFor ? HSU.sign : null;
+  if (!s) return ['House sign', '<p class="note">Reading the sign…</p>'];
+  const near = [...ONW.remotes.values()].filter(e => e.kind === 'remote' && Number.isInteger(e.nid) && !e.ghost).sort((a, b) => dist(a, P) - dist(b, P)).filter(e => dist(e, P) < 24).slice(0, 10);
+  return ['House sign', hsSignHtml(s, near)];
+}
+/* the sign window's body (s: the server's sign view; near: the people in view, nearest first) */
+function hsSignHtml(s, near) {
+  const own = s.role === 'owner', co = own || s.role === 'coowner', roleN = { owner: 'You own this house.', coowner: 'You are a co-owner.', friend: 'You are a friend of the house.', banned: 'You are banned from this house.', anyone: '' }[s.role] || '';
+  let h = HSU.signErr ? `<p class="note" style="color:#ffb070" role="alert">${esc(HSU.signErr)}</p>` : '';
+  h += `<div class="row"><span class="nm"><b>${esc(s.name)}</b><br><span class="note">${esc(s.plan)} of ${esc(s.owner)} · ${esc(s.cond)}</span></span></div>`;
+  h += `<p class="note">${esc(roleN)} The doors are ${s.doors === 'open' ? 'open to anyone' : 'locked'}${s.key ? '; you carry a key' : ''}.${s.pending ? ' The house is still being saved.' : ''}</p>`;
+  h += `<div class="acts">${btn('hsdoor', s.door ? 'Shut the door' : 'Open the door')}</div>`;
+  if (own) {
+    h += '<div class="sec">House</div>';
+    h += `<div class="row"><input id="hsname" maxlength="${SF_HOUSING.NAME_MAX}" value="${esc(s.name)}" aria-label="House name" style="flex:1;min-width:0;background:#140d08;border:1px solid #6f5631;color:#efe2c4;border-radius:5px;font:inherit;padding:5px">${btn('hsname', 'Rename')}</div>`;
+    h += `<div class="acts">${btn('hsdoors', s.doors === 'open' ? 'Lock the doors' : 'Open doors to all', { o: s.doors === 'open' ? '0' : '1' })}${btn('hsrekey', HSU.rekeyArm ? 'Pay ' + s.fee + ' gold: change the locks' : 'Change the locks…', {}, HSU.rekeyArm ? 'ac' : '')}</div>`;
+    h += `<p class="note">Changing the locks makes every old key useless (${s.fee} gold, backpack then bank) and gives you two new keys.</p>`;
+  }
+  if (s.lists) for (const l of ['coowners', 'friends', 'bans']) {
+    const arr = s.lists[l] || []; if (!co && !arr.length) continue;
+    h += `<div class="sec">${HS_LIST_N[l]} <span class="note">${arr.length}/${(s.caps || {})[l] || ''}</span></div>`;
+    if (!arr.length) h += '<p class="note">Nobody.</p>';
+    for (const e of arr) { const may = e.you ? l !== 'bans' : l === 'coowners' ? own : co;
+      h += `<div class="row"><span class="nm">${esc(e.name)}${e.you ? ' (you)' : ''}</span>${may ? btn('hsunlist', e.you ? 'Leave' : 'Remove', { l, r: e.ref }) : ''}</div>`; }
+  }
+  if (co) {
+    h += '<div class="sec">People near you</div>';
+    if (!near.length) h += '<p class="note">Nobody is near. Stand by someone to add them.</p>';
+    for (const e of near) h += `<div class="row"><span class="nm">${esc(e.name || 'Someone')}</span><span class="v">${dist(e, P).toFixed(0)} m</span></div><div class="acts">${btn('hslist', 'Friend', { l: 'friends', n: e.nid })}${own ? btn('hslist', 'Co-owner', { l: 'coowners', n: e.nid }) : ''}${btn('hslist', 'Ban', { l: 'bans', n: e.nid })}${btn('hseject', 'Put out', { n: e.nid })}</div>`;
+    h += '<p class="note">Friends open the locked doors and may log out here at once; co-owners also keep the lists. A ban reaches someone in the house or at its door, and puts them out.</p>';
+  }
+  return h;
+}
+PANELS.hsign = hsSignPanel;
+const hsCur = () => HSU.sign && HSU.sign.id === HSU.signFor ? HSU.sign : null;
+const hsGo = p => { HSU.signErr = ''; if (!hsSend('house', p)) { HSU.signErr = 'A moment…'; renderPanel(true); } };
+ACT.hsdoor = () => { const s = hsCur(), r = s && HSU.houses.get(s.id); if (!r) return; if (r.door && Math.hypot(hsDoorMid(r.door)[0] - P.x, hsDoorMid(r.door)[1] - P.y) <= 2.2) hsUseDoor(r); else log('Walk up to the door.'); };
+ACT.hsname = () => { const s = hsCur(), el = $('#hsname'); if (s && el) hsGo({ op: 'name', id: s.id, name: el.value.slice(0, 64) }); };
+ACT.hsdoors = d => { const s = hsCur(); if (s) hsGo({ op: 'doors', id: s.id, open: d.o === '1' }); };
+ACT.hsrekey = () => { const s = hsCur(); if (!s) return; if (!HSU.rekeyArm) { HSU.rekeyArm = true; renderPanel(true); return; } HSU.rekeyArm = false; hsGo({ op: 'rekey', id: s.id }); };
+ACT.hslist = d => { const s = hsCur(); if (s) hsGo({ op: 'list', id: s.id, list: d.l, nid: +d.n }); };
+ACT.hsunlist = d => { const s = hsCur(); if (s) hsGo({ op: 'unlist', id: s.id, list: d.l, ref: String(d.r) }); };
+ACT.hseject = d => { const s = hsCur(); if (s) hsGo({ op: 'eject', id: s.id, nid: +d.n }); };
+/* a refusal from the server (combat { k: 'refused', what: 'house' }): placing may be tried again; the sign shows why */
+function hsRefused(reason) { HSU.placing = false; hsBarRender(); if (typeof PANEL !== 'undefined' && PANEL === 'hsign') { HSU.signErr = String(reason || ''); HSU.rekeyArm = false; renderPanel(true); } }
+
+/* ---- the carved-wood bar under the ghost ---- */
+function hsBarRender() {
+  let el = $('#hsbar');
+  if (!HSU.on) { if (el) el.hidden = true; return; }
+  if (!el) {
+    el = document.createElement('div'); el.id = 'hsbar'; el.setAttribute('role', 'group'); el.setAttribute('aria-label', 'Place a house'); document.body.appendChild(el);
+    el.addEventListener('click', e => { const b = e.target.closest('[data-hs]'); if (!b) return; e.preventDefault(); const k = b.dataset.hs;
+      if (k === 'turn') hsTurn(); else if (k === 'place') hsPlace(); else if (k === 'cancel') { hsStop(); log('You put the plans away.'); } else if (k === 'prev') hsPlan(-1); else if (k === 'next') hsPlan(1); });
+  }
+  const p = SF_HOUSING.plan(HSU.plan), a = HSU.ans && HSU.ans.key === HSU.key ? HSU.ans : null, side = { S: 'south', E: 'east', N: 'north', W: 'west' }[HSU.side];
+  const msg = HSU.placing ? 'Building…' : a ? a.msg : 'Surveying…';
+  const html = `<div class="hsh">${HSU.rod ? '<button type="button" class="ccb sm" data-hs="prev" aria-label="Previous plan">◀</button>' : ''}<b>${onEsc(p ? p.n : '')}</b>${HSU.rod ? '<button type="button" class="ccb sm" data-hs="next" aria-label="Next plan">▶</button>' : ''}<span class="hss">door ${side}</span></div>`
+    + `<div class="hsm ${a ? (a.ok ? 'ok' : 'no') : ''}">${onEsc(msg)}</div>`
+    + `<div class="hsb"><button type="button" class="ccb sm" data-hs="turn">Turn (R)</button>${HSU.rod ? '' : `<button type="button" class="ccb sm pri" data-hs="place"${HSU.placing ? ' disabled' : ''}>Place (Enter)</button>`}<button type="button" class="ccb sm" data-hs="cancel">Cancel (Esc)</button></div>`;
+  if (el.dataset.h !== html) { el.innerHTML = html; el.dataset.h = html; }
+  el.hidden = false;
+}
+addEventListener('keydown', e => {
+  if (!HSU.on || !P || e.target.matches('input,select,textarea') || e.target.isContentEditable) return;
+  const k = e.key; let hit = true;
+  if (k === 'r' || k === 'R') hsTurn(); else if (k === 'Enter') hsPlace(); else if (k === 'Escape') { hsStop(); log('You put the plans away.'); }
+  else if (k === '[' && HSU.rod) hsPlan(-1); else if (k === ']' && HSU.rod) hsPlan(1); else hit = false;
+  if (hit) { e.preventDefault(); e.stopImmediatePropagation(); }
+}, true);
+ACT.hsuse = d => hsStart(d.u);
+/* for the browser suite (tests/housing-smoke): what a house adds to the world, counted */
+function hsCounts() { let pc = 0, ec = 0, dk = 0, t = 0; for (const a of PIECES.values()) pc += a.length; for (const a of ECOL.values()) ec += a.length; for (const a of DOORK.values()) dk += a.length; for (let i = 0; i < map.length; i += 7) t = (t * 31 + map[i]) >>> 0; return [pc, ec, LIGHTS.length, KBUILD.length, BUILD.length, DOORS.length, dk, t]; }
+const hsFloorAt = (x, y) => map[y * W + x] === T.FL;
+if (window.__SF) Object.assign(window.__SF, { HSU, hsBuild, hsUnbuild, hsSetAll, hsSpot, hsKey, hsTurn, hsPlan, hsStop, hsBarRender, hsBagBtn, hsCounts, hsFloorAt, KBUILD, DOORS, hsNews, hsDoorShow, hsSignPanel, hsSignHtml, hsSignNear, hsNearDoor, hsFrame, hsRecollide });
