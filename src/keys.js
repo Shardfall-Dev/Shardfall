@@ -8,7 +8,7 @@ const KB = { listen: null, conflict: null, cache: null, key: null, msg: '' };
 const kbListening = () => { if (KB.listen && PANEL !== 'keys') { KB.listen = null; KB.conflict = null; } return !!KB.listen; };
 const KB_RESERVED = new Set(['w', 'a', 's', 'd', ' ', 'tab', 'escape', 'shift', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright', '1', '2', '3', 'enter']);
 const KB_WIN = [['ui:character', 'Character (paper doll)', 'c'], ['ui:bag', 'Backpack', 'b'], ['ui:journal', 'Journal and quests', 'l'], ['ui:spells', 'Spellbook', 'p'], ['ui:skills', 'Skills', 'k'], ['ui:map', 'World map', 'm'], ['ui:menu', 'Options', 'o'], ['ui:log', 'Event log', null]];
-const KB_ACT = [['act:cycle', 'Next target', 'q'], ['act:interact', 'Interact (talk, gather, loot)', 'e'], ['act:firstaid', 'Bandage yourself', 'f']];
+const KB_ACT = [['act:cycle', 'Next target', 'q'], ['act:interact', 'Interact (talk, gather, loot)', 'e'], ['act:firstaid', 'Bandage yourself', 'f'], ['act:ride', 'Mount or dismount your horse', 'r']];
 const KB_UIOPEN = { 'ui:bag': 'bag', 'ui:journal': 'journal', 'ui:spells': 'spells', 'ui:skills': 'skills', 'ui:menu': 'menu', 'ui:log': 'log' };
 function kbStoreKey() { return P ? 'shardfall.keys.v1.' + String(P.charId || P.name || 'player').slice(0, 80) : null; }
 function kbLoad() {
@@ -49,6 +49,7 @@ function kbRun(id) {
   if (kind === 'act' && what === 'cycle') return ACT.cycle();
   if (kind === 'act' && what === 'interact') return interact();
   if (kind === 'act' && what === 'firstaid') return firstAid(P);
+  if (kind === 'act' && what === 'ride') return rideToggle();   // UOR-5c (src/mounts.js)
   if (kind === 'spell') return castSlot(what);
   if (kind === 'act') return useEntry({ k: 'act', id: what });
 }

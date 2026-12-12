@@ -322,9 +322,10 @@ SK.packLoadRefusal = (it, items) => {
 };
 /* a pack animal for sale here: null, or the stablemaster's refusal */
 SK.packBuyRefusal = o => {
-  if (!SK.PACK_BEASTS[o.type]) return 'I have no such animal.';
+  const B = SK.PACK_BEASTS[o.type] || (SK.MOUNTS && SK.MOUNTS[o.type]);   // UOR-5c: the riding horse too
+  if (!B) return 'I have no such animal.';
   if (o.pets >= SK.PET_LIMIT) return 'You have too many followers to take another animal.';
-  if (o.gold < SK.PACK_BEASTS[o.type].price) return 'Thou canst not afford a ' + SK.PACK_BEASTS[o.type].n + '.';
+  if (o.gold < B.price) return 'Thou canst not afford a ' + B.n + '.';
   return null;
 };
 SK.STABLE_LINES = {
@@ -334,6 +335,42 @@ SK.STABLE_LINES = {
   full: 'You have too many followers to claim that pet.',
   owe: g => 'Thou owest ' + g + ' gold for the keep of that pet, and hast not got it.',
   sold: n => 'Here is thy ' + n + '. Treat it well; it will carry what thou canst not.',
+};
+/* Mounts (UOR-5c, docs/design/MOUNTS.md): riding a horse, the era's way, under Shardfall's own names. A tamed horse of yours within
+   RIDE.reach: tap it and press Ride (or R). While you ride, the horse is out of the world and goes where you go (stairs, recall,
+   gates); it still counts as a follower. A mounted walk is a foot run (RIDE.walk = SF.SPRINT / SF.WALK), a gallop is RIDE.sprint
+   times a foot run's pace and costs RIDE.drain of a foot run's stamina; the pace still goes through SF.MOVE_SCALE
+   (shared/movement.js ctxFor), never per actor. You are thrown (Shardfall's choice for "dismount on heavy hits") by a single
+   blow of at least RIDE.heavy of your maximum hits, with chance RIDE.throw; you dismount when you die (the horse waits by your
+   body, told to stay) and never ride a ship's deck. Casting from the saddle is allowed, as in the era. The lance's mounted bonus
+   (src/rules.js innate `mounted`) applies while riding. Every stablemaster sells a riding horse, tame, for its price from the
+   backpack (SK.MOUNTS), as the era's animal trainer did. */
+SK.MOUNTS = { horse: { price: 550, n: 'riding horse' } };
+SK.TAME_MIN.horse = 29.1; SK.DIET.horse = 'veg';   // the horse's official minimum (uo.com; offline src/bestiary2.js sets the same from its catalogue row), here too so the server knows it: a horse online is tamed, ridden and saved like any pet
+SK.RIDE = { reach: 2, walk: SF.SPRINT / SF.WALK, sprint: 1.45, drain: .5, heavy: .25, throw: .35 };
+SK.rideable = type => !!SK.MOUNTS[type];
+/* mounting: null, or the reason it is refused (in this order) */
+SK.rideRefusal = o => {
+  if (o.ghost) return 'Ghosts cannot ride.';
+  if (o.mounted) return 'You are already riding.';
+  if (!o.pet) return 'Tap one of your horses first.';
+  if (!SK.rideable(o.type)) return 'You cannot ride that.';
+  if (o.dead) return 'That creature is dead.';
+  if (o.ship) return 'There is no room to ride on a ship.';
+  if (o.far) return 'Walk up to your horse, within ' + SK.RIDE.reach + ' m.';
+  return null;
+};
+/* a blow that throws a rider: at least RIDE.heavy of the rider's max hits in one blow, then the roll */
+SK.rideThrown = (dmg, maxHp, roll) => dmg > 0 && dmg >= maxHp * SK.RIDE.heavy && roll < SK.RIDE.throw;
+/* a horse for sale here (the stablemaster's panel and counter): the pack animals and the riding horse */
+SK.beastForSale = type => SK.PACK_BEASTS[type] || SK.MOUNTS[type] || null;
+SK.RIDE_LINES = {
+  up: n => 'You mount your ' + n + '.',
+  down: 'You dismount.',
+  thrown: 'The blow knocks you from your mount!',
+  died: 'Your horse shies away from your body and waits.',
+  board: 'Dismount before you board a ship.',
+  sold: 'Here is thy riding horse. Tap it and press Ride; thou shalt cover twice the ground.',
 };
 /* Veterinary: bandages on pets heal like First Aid with Veterinary and Animal Lore; poison is cured from 60 / 60 (real). No pet
    resurrection by bandage in this era. */

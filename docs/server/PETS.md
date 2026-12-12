@@ -112,3 +112,11 @@ A stabled pet is a row of the same `game.characters.pets` column with `st` (the 
 ## Pack animals (UOR-5b)
 
 A pack animal is a pet whose row carries `pack` (its items, with their server ids). `World.packOp` loads and unloads it (`pet { op: 'pack' | 'load' | 'unload', nid, item?, qty? }`), `World.packDrop` leaves the pack as a pile when it dies, goes wild or is released. The pack is written with the items (the gateway's `progressOf` carries the pet rows). No gold or notes go in, so `auditSupply` still sees all gold in `game.items`. Design: `docs/design/STABLES.md`.
+
+## Mounts (UOR-5c)
+
+A ridden horse is a pet row with `rd: 1` in the same `game.characters.pets` column: out of the world, still a follower, at most one
+(`cleanRows`). `pet { op: 'ride', nid }` and `pet { op: 'dismount' }` (`World.rideOp`); a heavy blow (`SK.rideThrown`) or death
+puts the horse back beside the rider, told to stay. `a.ch.mount` (the kind, never saved) gives the rider's pace through
+`shared/movement.js ctxFor` and the lance's charge in `combat.ts`. Everyone in view hears `combat { k: 'ride', t, rd }`; the player
+and self payloads carry `rd`. Design: `docs/design/MOUNTS.md`.

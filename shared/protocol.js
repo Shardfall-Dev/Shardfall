@@ -396,7 +396,7 @@
   P.CLIENT = ['hello', 'ping', 'resync', 'move', 'target', 'war', 'resurrect', 'item', 'counter', 'say', 'door', 'gather', 'cast', 'craft', 'chest', 'lever', 'hotbar', 'fixture', 'gate', 'pet', 'hide', 'ignore', 'trade', 'law', 'thief', 'bard', 'lore', 'track', 'help', 'lock', 'party', 'guild', 'house', 'board', 'voyage', 'ship', 'banner', 'vendor'];
   P.TRADE_OPS = ['open', 'add', 'remove', 'gold', 'accept', 'unaccept', 'cancel'];   // MP-06-02: secure two-party trade (docs/server/TRADE.md)
   P.BARD_OPS = ['play', 'peace', 'entice', 'provoke'];   // MP-05-08c: Musicianship, Peacemaking (an area), Enticement { nid }, Provocation { nid, nid2 }
-  P.PET_OPS = ['tame', 'stop', 'follow', 'stay', 'attack', 'release', 'feed', 'vet', 'lore', 'herd', 'pack', 'load', 'unload'];   // UOR-5b: pack { nid } shows a pack animal's pack, load / unload { nid, item, qty? } move a stack into or out of it   // MP-05-07: taming and pet commands; MP-05-07b: feed, vet, lore, herd
+  P.PET_OPS = ['tame', 'stop', 'follow', 'stay', 'attack', 'release', 'feed', 'vet', 'lore', 'herd', 'pack', 'load', 'unload', 'ride', 'dismount'];   // UOR-5c: ride { nid } mounts one of your horses, dismount gets down (combat { k: 'ride', t, rd } to everyone in view; rd '' when on foot)   // UOR-5b: pack { nid } shows a pack animal's pack, load / unload { nid, item, qty? } move a stack into or out of it   // MP-05-07: taming and pet commands; MP-05-07b: feed, vet, lore, herd
   P.TRACK_OPS = ['look', 'follow', 'stop']; P.TRACK_KINDS = ['animals', 'monsters', 'people'];   // UOR-1e: Tracking (docs/server/TRACKING.md)
   P.SHIP_OPS = ['place', 'board', 'leave', 'plank', 'lock', 'order', 'dock'];   // UOR-6 step 2: player ships (docs/server/SHIPS.md); the hold is item { op: 'open' | 'take' | 'takeall' | 'stow', from: the ship's nid }
   P.LOCK_OPS = ['lock', 'unlock', 'pick', 'arm', 'untrap', 'stop'];   // UOR-1e: lockboxes, keys and practice boxes (docs/server/LOCKS.md)
@@ -537,11 +537,12 @@
       if (mv ? !(has(p, 'item') && P.isUuid(p.item)) : has(p, 'item')) return mv ? p.op + ' needs item (an item id)' : 'item is for load and unload';
       if (has(p, 'qty') && !(mv && Number.isSafeInteger(p.qty) && p.qty >= 1 && p.qty <= 1e9)) return 'qty must be a whole number from 1, for load and unload';
       for (const k of ['nid', 'at']) if (has(p, k) && !(Number.isSafeInteger(p[k]) && p[k] > 0)) return k + ' must be a positive whole number';
-      if (['tame', 'release', 'feed', 'vet', 'lore', 'herd', 'pack', 'load', 'unload'].includes(p.op) && !has(p, 'nid')) return p.op + ' needs nid';
+      if (['tame', 'release', 'feed', 'vet', 'lore', 'herd', 'pack', 'load', 'unload', 'ride'].includes(p.op) && !has(p, 'nid')) return p.op + ' needs nid';
       for (const k of ['x', 'y']) if (has(p, k) && !(typeof p[k] === 'number' && Number.isFinite(p[k]) && p[k] >= 0 && p[k] <= 100000)) return k + ' must be a map coordinate';   // MP-05-07b: herd { nid, x, y }
       if (p.op === 'herd' ? !(has(p, 'x') && has(p, 'y')) : has(p, 'x') || has(p, 'y')) return p.op === 'herd' ? 'herd needs x and y' : 'x and y are for herd';
       if (p.op === 'attack' ? !has(p, 'at') : has(p, 'at')) return p.op === 'attack' ? 'attack needs at' : 'at is for attack';
       if (p.op === 'stop' && has(p, 'nid')) return 'stop takes nothing else';
+      if (p.op === 'dismount' && has(p, 'nid')) return 'dismount takes nothing else';   // UOR-5c
       return null;
     },
     trade: p => {   // MP-06-02: open { nid }; on an open trade (id): add { item, qty? }, remove { item }, gold { gold }, accept { rev }, unaccept, cancel

@@ -5,6 +5,9 @@
 # paid week owes its days, it comes out fed and following, and the stabled pets are saved with the character.
 # Pack animals (UOR-5b, src/packbeasts.js): a stablemaster sells a pack horse and a pack mule; the pack loads and unloads within
 # reach and by weight, it is saved with the pet, a loaded one is not stabled, and when one dies its pack falls as a pile for anyone.
+# Mounts (UOR-5c, src/mounts.js): a stablemaster sells a riding horse; ridden it leaves the world and is saved on the character, the
+# rider's pace is a foot run, the Dismount button shows, a heavy blow throws the rider and death unseats it (the horse waits, told to
+# stay), a pack horse is not ridden.
 # usage: python3 tests/pet-smoke/run.py Shardfall_vX.Y.html [/path/to/chrome]
 import sys, os
 from playwright.sync_api import sync_playwright
@@ -83,6 +86,34 @@ PACK = """() => { const S = __SF, P = S.P, out = {}, SK = S.SF.SK, D = S.stableD
   killMon(h, null); const pile = S.ents.find(e => e.kind === 'corpse' && e.pile && !e.gone && /pack/.test(e.name));
   out.dropped = !!pile && S.SF.count(pile.cont, 'ironbar') === 20 && Math.hypot(pile.x - h.x, pile.y - h.y) < .01;
   return out; }"""
+RIDE = """() => { const S = __SF, P = S.P, out = {}, SK = S.SF.SK, D = S.stableDev, { ACT, MON } = D;
+  const rolf = S.ents.find(e => e.kind === 'npc' && /Rolf/.test(e.name));
+  for (const e of S.ents.slice()) if (e.kind === 'pet' || e.kind === 'corpse') S.rmEnt(e);
+  P.x = rolf.x + 1; P.y = rolf.y + .5; P.talkTo = rolf; P.stabled = []; P.mount = null; P.hp = S.SF.maxHp(P);
+  P.pack.items = P.pack.items.filter(i => i.id !== 'gold'); S.SF.addItem(P.pack, S.SF.newItem('gold', 1200));
+  D.openPanel('trainer'); out.forSale = !!document.querySelector('[data-a="packbuy"][data-t="horse"]');
+  ACT.packbuy({ t: 'horse' }); const h = S.ents.find(e => e.kind === 'pet' && !e.gone && e.type === 'horse');
+  out.bought = !!h && !h.cont && S.SF.count(P.pack, 'gold') === 1200 - SK.MOUNTS.horse.price && h.order === 'follow';
+  ACT.packbuy({ t: 'pack_horse' }); const ph = S.ents.find(e => e.kind === 'pet' && !e.gone && e.type === 'pack_horse'); ph.x = P.x + .5; ph.y = P.y;
+  P.sel = ph; S.rideMount(ph); out.packNotRidden = !P.mount && !ph.gone;
+  h.x = P.x + 8; h.y = P.y; P.sel = h; S.rideMount(h); out.far = !P.mount;
+  h.x = P.x + .8; S.rideMount(h); const aid = P.mount && P.mount.id;
+  out.mounted = !!P.mount && h.gone && P.mount.type === 'horse' && !S.ents.some(e => e.kind === 'pet' && !e.gone && e.type === 'horse');
+  out.button = !document.getElementById('b-ride').hidden;
+  out.pace = SF_MOVEMENT.ctxFor(S.SF, P).walk === S.SF.WALK * SK.RIDE.walk && SF_MOVEMENT.ctxFor(S.SF, Object.assign({}, P, { mount: null })).walk === S.SF.WALK;
+  out.follower = S.petCount() === 2;   // the pack horse and the one ridden
+  const sd = S.saveData(); out.saved = sd.char.mount && sd.char.mount.type === 'horse' && !sd.pets.some(p => p.type === 'horse');
+  ACT.dismount(); const back = S.ents.find(e => e.kind === 'pet' && !e.gone && e.type === 'horse');
+  out.dismounted = !P.mount && !!back && back.order === 'follow' && back.actorId === aid && document.getElementById('b-ride').hidden;
+  S.setRng(() => 0); P.sel = back; S.rideMount(back); const mx = S.SF.maxHp(P);
+  S.damagePlayer(Math.max(1, Math.floor(mx * SK.RIDE.heavy) - 1), null, 'phys'); out.lightStays = !!P.mount;
+  P.hp = mx; S.damagePlayer(Math.ceil(mx * SK.RIDE.heavy), null, 'phys'); const t = S.ents.find(e => e.kind === 'pet' && !e.gone && e.type === 'horse');
+  out.thrown = !P.mount && !!t && t.order === 'stay';
+  t.x = P.x + .8; t.y = P.y; P.sel = t; S.rideMount(t); P.hp = mx; S.damagePlayer(mx * 3, null, 'phys');
+  const w = S.ents.find(e => e.kind === 'pet' && !e.gone && e.type === 'horse'); out.death = P.ghost && !P.mount && !!w && w.order === 'stay';
+  w.x = P.x + .8; w.y = P.y; P.sel = w; S.rideMount(w); out.ghostRefused = !P.mount;
+  S.setRng(null);
+  return out; }"""
 errs = []; fails = 0
 with sync_playwright() as p:
   b = p.chromium.launch(executable_path=chrome, args=['--no-sandbox']); pg = b.new_page(viewport={'width': 1280, 'height': 720})
@@ -98,6 +129,9 @@ with sync_playwright() as p:
   out = pg.evaluate(PACK)
   for k in ['species', 'forSale', 'bought', 'tooPoor', 'panel', 'loaded', 'tooHeavy', 'saved', 'loadedNotStabled', 'reach', 'unloaded', 'dropped']:
     ok = out.get(k) is True; fails += not ok; print(('ok   ' if ok else 'FAIL ') + 'pack animals: ' + k)
+  out = pg.evaluate(RIDE)
+  for k in ['forSale', 'bought', 'packNotRidden', 'far', 'mounted', 'button', 'pace', 'follower', 'saved', 'dismounted', 'lightStays', 'thrown', 'death', 'ghostRefused']:
+    ok = out.get(k) is True; fails += not ok; print(('ok   ' if ok else 'FAIL ') + 'mounts: ' + k)
   for e in errs: fails += 1; print('FAIL page error: ' + e)
   b.close()
 print('ALL PASS' if not fails else f'{fails} FAILED'); sys.exit(1 if fails else 0)

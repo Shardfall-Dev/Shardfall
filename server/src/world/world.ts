@@ -433,7 +433,7 @@ export class World {
   private sink: Sink = () => {};
   readonly viewRadius: number;
   stats = { houses: 0, housesPlaced: 0, housesRefused: 0, houseDoors: 0, houseEjects: 0, houseEdits: 0, errors: 0, lastTickAt: 0, ticks: 0, overruns: 0, lastStepMs: 0, maxStepMs: 0, totalStepMs: 0, inputsApplied: 0, inputsDropped: 0, stairs: 0, doors: 0, doorsRefused: 0, travels: 0, gatesOpened: 0, gateSteps: 0, voyages: 0, fieldsRaised: 0, fieldsDispelled: 0, inputsLate: 0, actors: 0, creatures: 0, creaturesActive: 0, creatureMs: 0, townsfolk: 0, guards: 0, guardKills: 0, entersDeferred: 0,
-    groundUnsaved: 0, groundDecayed: 0, groundDecayedItems: 0, groundDecayedGold: 0, commandsUndone: 0, undoFailed: 0, strokes: 0, nodesRefilled: 0, crafts: 0, repairs: 0, picks: 0, searches: 0, creaturesFound: 0, creaturesUnveiled: 0, veils: 0, unveiled: 0, hideTries: 0, loreUses: 0, begged: 0, meditations: 0, hidden: 0, revealed: 0, peopleFound: 0, trapsFound: 0, trapsDisarmed: 0, chestsOpened: 0, mapsDropped: 0, mapsDecoded: 0, treasuresDug: 0, wrecks: 0, serpents: 0, trapsSprung: 0, mimicsWoken: 0, levers: 0, fixturesUsed: 0, fixturesBack: 0, fixturesWoke: 0, summoned: 0, floods: 0, floodBurns: 0, tamed: 0, petsDied: 0, petPvp: 0, petsFed: 0, petsWild: 0, vetTreated: 0, lores: 0, herded: 0, conjured: 0, banished: 0, conjuredFaded: 0, drillsRisen: 0, drillsGone: 0, carved: 0, kindling: 0, firesLit: 0, campsMade: 0, campsCleared: 0, creatureBites: 0, creatureKills: 0, tradesOpened: 0, tradesDone: 0, songs: 0, calmed: 0, enticed: 0, provoked: 0, snoops: 0, snoopsFailed: 0, steals: 0, stolen: 0, stolenFromPeople: 0, thievesCaught: 0, tracks: 0, locksTurned: 0, boxesDisarmed: 0, partiesFormed: 0, partyJoins: 0, guildsFounded: 0, guildJoins: 0, guildsEnded: 0, guildWars: 0, guildWarsEnded: 0, petsStabled: 0, petsClaimed: 0, petsBought: 0, packMoves: 0, packsDropped: 0, shipsSunk: 0, shipsCarryFail: 0, wearied: 0, wearyEnded: 0, bannerKills: 0, bannerKillsVoid: 0, standardSteals: 0, standardMoves: 0, townsTaken: 0, vendorsPlaced: 0, vendorSales: 0, vendorWages: 0, vendorsQuit: 0, vendorsDismissed: 0 };
+    groundUnsaved: 0, groundDecayed: 0, groundDecayedItems: 0, groundDecayedGold: 0, commandsUndone: 0, undoFailed: 0, strokes: 0, nodesRefilled: 0, crafts: 0, repairs: 0, picks: 0, searches: 0, creaturesFound: 0, creaturesUnveiled: 0, veils: 0, unveiled: 0, hideTries: 0, loreUses: 0, begged: 0, meditations: 0, hidden: 0, revealed: 0, peopleFound: 0, trapsFound: 0, trapsDisarmed: 0, chestsOpened: 0, mapsDropped: 0, mapsDecoded: 0, treasuresDug: 0, wrecks: 0, serpents: 0, trapsSprung: 0, mimicsWoken: 0, levers: 0, fixturesUsed: 0, fixturesBack: 0, fixturesWoke: 0, summoned: 0, floods: 0, floodBurns: 0, tamed: 0, petsDied: 0, petPvp: 0, petsFed: 0, petsWild: 0, vetTreated: 0, lores: 0, herded: 0, conjured: 0, banished: 0, conjuredFaded: 0, drillsRisen: 0, drillsGone: 0, carved: 0, kindling: 0, firesLit: 0, campsMade: 0, campsCleared: 0, creatureBites: 0, creatureKills: 0, tradesOpened: 0, tradesDone: 0, songs: 0, calmed: 0, enticed: 0, provoked: 0, snoops: 0, snoopsFailed: 0, steals: 0, stolen: 0, stolenFromPeople: 0, thievesCaught: 0, tracks: 0, locksTurned: 0, boxesDisarmed: 0, partiesFormed: 0, partyJoins: 0, guildsFounded: 0, guildJoins: 0, guildsEnded: 0, guildWars: 0, guildWarsEnded: 0, petsStabled: 0, petsClaimed: 0, petsBought: 0, packMoves: 0, packsDropped: 0, shipsSunk: 0, shipsCarryFail: 0, wearied: 0, wearyEnded: 0, bannerKills: 0, bannerKillsVoid: 0, standardSteals: 0, standardMoves: 0, townsTaken: 0, vendorsPlaced: 0, vendorSales: 0, vendorWages: 0, vendorsQuit: 0, vendorsDismissed: 0, mountsRidden: 0, ridersThrown: 0 };
 
   constructor(public terrain: Terrain | null, opts: { viewRadius?: number; creatures?: CreatureOpts | null; combat?: CombatOpts | null; economy?: EconomyData | null; resources?: ResourceData | null; townsfolk?: TownsfolkData | null } = {}) {
     this.viewRadius = opts.viewRadius || P.VIEW_RADIUS; this.creatureOpts = opts.creatures || null;
@@ -587,6 +587,7 @@ export class World {
     this.placeFolk(o.realmId);   // MP-04-02: and its townsfolk, where the clock says
     this.placeWatch(o.realmId);   // MP-04-03: and its guards at their posts
     if (a.ch && this.creatureOpts && o.pets !== undefined) this.petsIn(a, o.pets);   // MP-05-07: the character's pets come back beside it
+    if (a.ch && a.ch.mount) { const g = a.ctx.ghost; a.ctx = Object.assign(MV.ctxFor(this.SF, a.ch), { ghost: g }); }   // UOR-5c: back in the saddle: the rider's pace
     this.lawOf(o.realmId).adopt(o.characterId, this.now, cleanLaw(o.law)); a.noto = this.notoOf(a);   // the PvP law: its flag and murder counts, aged only by time in the world
     this.guard('banner', () => this.bannerEnter(a));   // BW-03: a member of a guild that swore while it was away is checked now
     this.guard('banner', () => this.swornFade(a));   // BW-08: sworn gear whose 21 days are over is ordinary again
@@ -630,12 +631,12 @@ export class World {
   keeperPayload(k: Keeper) { const v = k.post.kind === 'vendor' ? this.vendorOfKeeper(k) : null; return { kind: 'npc', nid: k.nid, x: r3(k.s.x), y: r3(k.s.y), sect: 0, role: k.post.role, name: k.post.name, counter: k.post.kind, town: k.post.town, ...(v && v.quit ? { quit: true } : {}) }; }   // UOR-4a: a player vendor that quit
   remainsPayload(r: Remains) { return { kind: 'remains', nid: r.nid, x: r3(r.s.x), y: r3(r.s.y), sect: r.s.sect, name: r.name, mon: r.mon, pile: r.pile, owner: r.owner, ownerName: r.ownerName, left: Math.max(0, Math.round(r.expires - this.now)), full: r.cont.items.length > 0, ...(r.chest ? { chest: true } : {}), ...(r.carved ? { carved: true } : {}), ...(r.ship ? { ship: shipView(r.ship, this.now) } : {}) }; }   // MP-03-03: never the items; UOR-6: a ship's face
   creaturePayload(c: Creature) { const pt = c.pet, sm = c.summon; return { kind: 'creature', nid: c.nid, type: c.type, name: c.practice ? c.practice.name : c.d.n, x: r3(c.s.x), y: r3(c.s.y), sect: c.s.sect, speed: r3(c.speed), hp: c.hp, max: c.max, ...(pt ? { owner: pt.owner, ownerName: pt.ownerName, order: pt.order, loyal: pt.loyal } : {}), ...(sm ? { summon: sm.sid, wild: sm.wild || undefined, ttl: Math.max(0, Math.round(sm.until - this.now)) } : {}), ...(c.shout ? { say: this.populations.get(c.realmId)?.shoutOf(c) } : {}) }; }   // MP-05-07: a pet says whose; MP-05-06b: a summon which spell; MP-04-04c: an ambusher's shout as it comes out
-  playerPayload(a: Actor) { return { kind: 'player', nid: a.nid, characterId: a.characterId, name: shownName(a.mg as Guise, a.info.name), form: (a.mg as Guise).form ? (a.mg as Guise).form!.type : undefined, body: a.info.body, appearance: a.info.appearance, title: a.info.title, town: a.info.town, equip: a.info.equip, x: r3(a.s.x), y: r3(a.s.y), sect: a.s.sect ?? 0, speed: r3(a.speed), ghost: a.ghost, ...(GH.active(a.gh) ? { gh: true } : {}), ...(notoShort(a.noto || 'innocent') ? { noto: notoShort(a.noto || 'innocent') } : {}), ...this.guildTag(a) }; }   // MP-08c: g, ga   // gh: a Greenhand's green name; noto: 'c' grey or 'm' red (absent: blue)
+  playerPayload(a: Actor) { return { kind: 'player', nid: a.nid, characterId: a.characterId, name: shownName(a.mg as Guise, a.info.name), form: (a.mg as Guise).form ? (a.mg as Guise).form!.type : undefined, body: a.info.body, appearance: a.info.appearance, title: a.info.title, town: a.info.town, equip: a.info.equip, x: r3(a.s.x), y: r3(a.s.y), sect: a.s.sect ?? 0, speed: r3(a.speed), ghost: a.ghost, ...(GH.active(a.gh) ? { gh: true } : {}), ...(notoShort(a.noto || 'innocent') ? { noto: notoShort(a.noto || 'innocent') } : {}), ...(a.ch && a.ch.mount ? { rd: a.ch.mount } : {}), ...this.guildTag(a) }; }   // UOR-5c: rd, the kind it rides   // MP-08c: g, ga   // gh: a Greenhand's green name; noto: 'c' grey or 'm' red (absent: blue)
   selfPayload(a: Actor) { return { nid: a.nid, x: a.s.x, y: a.s.y, sect: a.s.sect ?? 0, stam: a.s.stam, stamMax: a.ctx.stamMax, ack: a.acked, t: a.s.t, ld: a.s.lastDrain, sc: a.s.sc ?? 0, ...(a.s.sl && a.s.sl > (a.s.t || 0) ? { sl: a.s.sl } : {}),   // sl: a Hamstring's end on the movement clock (the PvP law, part 3b)
    
     hp: Math.ceil(a.hp), hpMax: a.ch ? this.SF.maxHp(a.ch) : 0, ghost: a.ghost, armed: a.armed, war: a.war, ...(GH.active(a.gh) ? { gh: Math.ceil(GH.left(a.gh) / 60) } : {}),   // gh: the Greenhand's minutes left
     ...(a.noto && a.noto !== 'innocent' ? { noto: notoShort(a.noto), ...(a.noto === 'criminal' ? { cl: Math.ceil(this.lawOf(a.realmId).flagLeft(a.characterId, this.now)) } : {}) } : {}),   // your notoriety, and a criminal's seconds left
-    mana: Math.floor(a.mana), manaMax: a.ch ? this.SF.maxMana(a.ch) : 0, ...(a.ship ? { sh: a.ship } : {}), ...(a.hidden ? { hid: true, qs: a.quiet ? Math.max(0, a.quiet.left) : 0, ...(a.veil ? { iv: veilLeft(a.veil, this.now) } : {}) } : {}) }; }   // MP-05-06b: iv, the veil's seconds left   // MP-05-08a: hid, and qs the quiet steps left   // MP-05-06: mana is the server's
+    mana: Math.floor(a.mana), manaMax: a.ch ? this.SF.maxMana(a.ch) : 0, ...(a.ship ? { sh: a.ship } : {}), ...(a.ch && a.ch.mount ? { rd: a.ch.mount } : {}), ...(a.hidden ? { hid: true, qs: a.quiet ? Math.max(0, a.quiet.left) : 0, ...(a.veil ? { iv: veilLeft(a.veil, this.now) } : {}) } : {}) }; }   // MP-05-06b: iv, the veil's seconds left   // MP-05-08a: hid, and qs the quiet steps left   // MP-05-06: mana is the server's
 
   step() {
     this.tick++; this.stats.ticks++; this.stats.lastTickAt = Date.now();
@@ -1144,11 +1145,13 @@ export class World {
     const md = a.mg as Meditation; md.hitAt = this.now; if (md.med) this.endMeditate(a, MED_LINES.broken);   // MP-05-06b: game.js damagePlayer (P.lastHit, the trance broken)
     if (a.mg.prep) this.interrupt(a, 'Your preparation is interrupted!');   // game.js damagePlayer: a blow breaks a preparation (a held spell stays)
     if (a.coat) this.endCoat(a, 'Applying poison interrupted.');   // MP-05-02c: any blow or poison tick ends the work (game.js damagePlayer, P.task)
+    if (a.hp > 0 && by !== 'poison' && a.ch && a.ch.mount && this.SF.SK.rideThrown(dmg, this.SF.maxHp(a.ch), this.crng())) this.rideDown(a, this.SF.SK.RIDE_LINES.thrown, 'thrown');   // UOR-5c: a heavy blow throws a rider (src/mounts.js rideHit)
     if (a.hp <= 0) this.die(a, by, from, slain);
   }
   /* death (game.js playerDies): a ghost, once. Online the belongings stay with the character until items are server-owned. */
   private die(a: Actor, by: string, from?: Actor | null, slain = false) {
     if (a.ghost) return;
+    if (a.ch && a.ch.mount) this.guard('pets', () => this.rideDown(a, this.SF.SK.RIDE_LINES.died, 'died'));   // UOR-5c: the horse waits by the body (src/mounts.js rideDied)
     this.guard('banner', () => this.bannerFall(a, from));   // BW-05/06: kill points to the enemy who answers for it; a carried standard falls
     this.guard('banner', () => this.bannerWeary(a, by, from));   // BW-04: a sworn character felled by an enemy (or by its own hand) is war-weary
     this.lawDied(a);   // PvP: the victim may report the characters who murdered it (docs/design/PVP_LAW.md)
@@ -3086,6 +3089,7 @@ export class World {
     if (cmd.op === 'herd') return this.herdUse(a, cmd.nid as number, cmd.x, cmd.y);
     if (cmd.op === 'release') return this.releasePet(a, cmd.nid as number);
     if (cmd.op === 'pack' || cmd.op === 'load' || cmd.op === 'unload') return this.packOp(a, cmd);   // UOR-5b
+    if (cmd.op === 'ride' || cmd.op === 'dismount') return this.rideOp(a, cmd);   // UOR-5c
     return this.petCommand(a, cmd.op as PetOrder, cmd.nid, cmd.at);
   }
   /* the character's live pets, and its rows refreshed from them (what the position save writes) */
@@ -3105,7 +3109,10 @@ export class World {
     const rows = cleanRows(this.SF, this.creatureOpts!.data.species, raw); a.pets = [];
     a.stabled = cleanStabled(this.SF, this.creatureOpts!.data.species, raw, rows);   // UOR-5a
     const taken = (x: number, y: number) => { for (const o of this.petLive.values()) if (o.realmId === a.realmId && Math.hypot(o.s.x - x, o.s.y - y) < .45) return true; return false; };
+    a.ch.mount = undefined;
     for (const r of rows) {
+      if (r.rd && a.ghost) { delete r.rd; r.order = 'stay'; }   // UOR-5c: a ghost does not ride: the horse waits beside it
+      if (r.rd) { a.pets.push(r); a.ch.mount = r.type; continue; }   // UOR-5c: in the saddle, out of the world
       const at = petSpot(r, a.s.x, a.s.y, (x, y) => p.petStand(x, y), taken);
       const c = p.petAt(r.type, at.x, at.y, r.hp, { owner: a.characterId, ownerName: a.info.name, row: r.id, order: r.order, tgt: 0, ready: 0, loyal: r.loyal, fedAt: this.now - (r.fedAgo || 0), ...(r.pack ? { pack: r.pack } : {}) }, r.id);
       if (c) { r.id = c.id; c.pet!.row = c.id; this.petLive.set(c.nid, c); if (r.pack) stamp(this.SF, r.pack, new Set(allItems(a.ch).map((i: any) => i.sid))); }   // UOR-5b: a pack's ids never share one with the character's
@@ -3200,6 +3207,47 @@ export class World {
   private packView(c: Creature) {
     const SF = this.SF, items = c.pet!.pack || [];
     return { k: 'pet', ph: 'pack', t: c.nid, type: c.type, items: items.map(publicItem), kg: Math.round(SF.containerKg({ items }) * 100) / 100, cap: SF.SK.packKg(c.type) };
+  }
+  /* ---------- UOR-5c: mounts (docs/design/MOUNTS.md; the rules are src/skills.js SK.RIDE, the offline game's src/mounts.js) ----------
+     pet { op: 'ride', nid } mounts one of your horses within SK.RIDE.reach: it leaves the world and its row stays in the
+     character's pets column with rd: 1 (still a follower, written with the character, no migration); a.ch.mount holds its kind,
+     which shared/movement.js ctxFor reads for the rider's pace and combat.ts for the lance's charge. pet { op: 'dismount' } puts
+     it back beside you, following; a heavy blow (SK.rideThrown) or your death puts it back told to stay. Everyone in view hears
+     combat { k: 'ride', t: nid, rd } (rd: the kind ridden, '' on foot); the rider also gets msg and why. */
+  rideRow(a: Actor): PetRow | undefined { return a.pets ? a.pets.find(r => r.rd === 1) : undefined; }
+  private rideOp(a: Actor, cmd: { op: string; nid?: number }): string | null {
+    const SF = this.SF, RL = SF.SK.RIDE_LINES, sp = this.creatureOpts!.data.species;
+    if (!a.pets) return 'Pets are not online on this server.';
+    if (cmd.op === 'dismount') { if (!this.rideRow(a)) return 'You are not riding.'; this.rideDown(a, RL.down, 'down'); return null; }
+    const c = typeof cmd.nid === 'number' ? this.petLive.get(cmd.nid) : undefined, mine = !!c && c.pet!.owner === a.characterId && !c.summon;
+    const why = SF.SK.rideRefusal({ ghost: a.ghost, mounted: !!this.rideRow(a), pet: mine, type: c && c.type, dead: !!c && (c.dead || c.hp <= 0), ship: !!a.ship,
+      far: mine && (c!.realmId !== a.realmId || Math.hypot(c!.s.x - a.s.x, c!.s.y - a.s.y) > SF.SK.RIDE.reach + .05) });
+    if (why) return why;
+    this.petRows(a); const row = a.pets.find(r => r.id === c!.pet!.row); if (!row) return 'You cannot ride that.';
+    if (this.tames.has(a.characterId)) this.endTame(a, null);
+    row.rd = 1; this.petLive.delete(c!.nid); const cp = this.populations.get(c!.realmId); if (cp) cp.banish(c!);
+    this.stats.mountsRidden++;
+    this.rideSet(a, row.type, RL.up((sp[row.type] && sp[row.type].n) || row.type), 'up');
+    return null;
+  }
+  /* the horse steps back into the world beside its rider: following after a dismount, told to stay after a fall or a death */
+  private rideDown(a: Actor, msg: string, why: 'down' | 'thrown' | 'died') {
+    const row = this.rideRow(a); if (!row) { if (a.ch && a.ch.mount) this.rideSet(a, null, msg, why); return; }
+    delete row.rd; row.order = why === 'down' ? 'follow' : 'stay';
+    const p = this.populations.get(a.realmId), taken = (x: number, y: number) => { for (const o of this.petLive.values()) if (o.realmId === a.realmId && Math.hypot(o.s.x - x, o.s.y - y) < .45) return true; return false; };
+    if (p) {
+      const at = petSpot({ ...row, x: -1, y: -1 }, a.s.x, a.s.y, (x, y) => p.petStand(x, y), taken);
+      const c = p.petAt(row.type, at.x, at.y, row.hp, { owner: a.characterId, ownerName: a.info.name, row: row.id, order: row.order, tgt: 0, ready: 0, loyal: row.loyal, fedAt: this.now - (row.fedAgo || 0) }, row.id);
+      if (c) { row.id = c.id; c.pet!.row = c.id; this.petLive.set(c.nid, c); row.x = rnd2(c.s.x); row.y = rnd2(c.s.y); }   // one that cannot stand anywhere near stays on the character and comes back next time (petsIn)
+    }
+    if (why === 'thrown') this.stats.ridersThrown++;
+    this.rideSet(a, null, msg, why);
+  }
+  private rideSet(a: Actor, type: string | null, msg: string, why: string) {
+    a.ch.mount = type || undefined;
+    const g = a.ctx.ghost; a.ctx = Object.assign(MV.ctxFor(this.SF, a.ch), { ghost: g }); a.dirty = true; a.changed = true;
+    this.event(a.realmId, a.s.x, a.s.y, { k: 'ride', t: a.nid, rd: type || '' });
+    this.sink(a, 'combat', { k: 'ride', t: a.nid, rd: type || '', msg, why, own: 1 });
   }
   private packOp(a: Actor, cmd: { op: string; nid?: number; item?: string; qty?: number }): string | null {
     const SF = this.SF, c = this.nearPet(a, cmd.nid as number);
@@ -3699,6 +3747,7 @@ export class World {
   }
   private shipBoard(a: Actor, nid?: number): string | null {
     if (a.ship) return 'You are already aboard.';
+    if (a.ch && a.ch.mount) return this.SF.SK.RIDE_LINES.board;   // UOR-5c: never ride onto a deck
     if (a.rootUntil && a.rootUntil > this.now) return 'You cannot move.';   // a Paralyzing Blow is not escaped by a plank
     const r = this.shipNear(a, nid); if (!r) return SHIP_LINES.noShip; const sh = r.ship!;
     const pl = nearPlank(sh, a.s.x, a.s.y); if (pl.d > SHX.BOARD_REACH + .5) return SHIP_LINES.plank;
@@ -6583,7 +6632,7 @@ export class World {
     return { max: SF.SK.stableMaxOf(a.ch), fee: S.fee,
       rows: (a.stabled || []).map(r => ({ id: r.id, type: r.type, name: nm(r.type), days: Math.floor(Math.max(0, now - r.st) / S.DAY), due: SF.SK.stableDue(r.st, now) })),
       pets: this.livePets(a).filter(c => !c.summon).map(c => ({ p: c.nid, type: c.type, name: nm(c.type), far: c.realmId !== a.realmId || Math.hypot(c.s.x - a.s.x, c.s.y - a.s.y) > S.reach, loaded: !!(c.pet!.pack && c.pet!.pack.length) })),
-      sells: Object.keys(SF.SK.PACK_BEASTS || {}).filter(t => sp[t]).map(t => ({ t, name: SF.SK.PACK_BEASTS[t].n, price: SF.SK.PACK_BEASTS[t].price, wt: SF.SK.PACK_BEASTS[t].wt })) };   // UOR-5b: the pack animals for sale
+      sells: Object.keys(SF.SK.PACK_BEASTS || {}).concat(Object.keys(SF.SK.MOUNTS || {})).filter(t => sp[t]).map(t => { const B = SF.SK.beastForSale(t); return { t, name: B.n, price: B.price, ...(B.wt ? { wt: B.wt } : {}) }; }) };   // UOR-5c: and the riding horse   // UOR-5b: the pack animals for sale
   }
   private stableCounter(a: Actor, k: Keeper, cmd: CounterCmd): string | null {
     const SF = this.SF, S = SF.SK.STABLE, L = SF.SK.STABLE_LINES, ch = a.ch; this.stableNote = null;
@@ -6602,17 +6651,17 @@ export class World {
       this.tames.delete(a.characterId); this.stableNote = { pet: row, type: c!.type }; this.stats.petsStabled++;
       line = L.inn(((sp[c!.type] && sp[c!.type].n) || c!.type));
     } else if (cmd.op === 'beast') {   // UOR-5b: a pack animal, tame and following, for its price from the backpack
-      const t = String(cmd.itemDef), B = SF.SK.PACK_BEASTS[t];
+      const t = String(cmd.itemDef), B = SF.SK.beastForSale(t), pk = isPackBeast(SF, t);   // UOR-5c: or a riding horse (no pack)
       const why = sp[t] ? SF.SK.packBuyRefusal({ type: t, pets: a.pets.length, gold: SF.count(ch.pack, 'gold') }) : 'I have no such animal.'; if (why) return why;
       SF.removeQty(ch.pack, 'gold', B.price);
       const taken = (x: number, y: number) => { for (const o of this.petLive.values()) if (o.realmId === a.realmId && Math.hypot(o.s.x - x, o.s.y - y) < .45) return true; return false; };
-      const row: PetRow = { id: '', type: t, hp: sp[t].hp, order: 'follow', x: -1, y: -1, loyal: SF.SK.LOYALTY.max, fedAgo: 0, pack: [] };
+      const row: PetRow = { id: '', type: t, hp: sp[t].hp, order: 'follow', x: -1, y: -1, loyal: SF.SK.LOYALTY.max, fedAgo: 0, ...(pk ? { pack: [] } : {}) };
       const at = petSpot(row, a.s.x, a.s.y, (x, y) => p.petStand(x, y), taken);
-      const c = p.petAt(t, at.x, at.y, sp[t].hp, { owner: a.characterId, ownerName: a.info.name, row: '', order: 'follow', tgt: 0, ready: 0, loyal: SF.SK.LOYALTY.max, fedAt: this.now, pack: row.pack });
+      const c = p.petAt(t, at.x, at.y, sp[t].hp, { owner: a.characterId, ownerName: a.info.name, row: '', order: 'follow', tgt: 0, ready: 0, loyal: SF.SK.LOYALTY.max, fedAt: this.now, ...(pk ? { pack: row.pack } : {}) });
       if (!c) { SF.addItem(ch.pack, SF.newItem('gold', B.price)); return 'There is no room here for the animal.'; }
       row.id = c.id; c.pet!.row = c.id; this.petLive.set(c.nid, c); row.x = rnd2(c.s.x); row.y = rnd2(c.s.y); a.pets.push(row);
       this.stableNote = { pet: row.id, type: t }; this.stats.petsBought++;
-      line = L.sold(B.n);
+      line = pk ? L.sold(B.n) : SF.SK.RIDE_LINES.sold;
     } else {
       const i = st.findIndex(r => r.id === cmd.row); if (i < 0) return L.none;
       const r = st[i]; if (a.pets.length >= petLimit(SF)) return L.full;

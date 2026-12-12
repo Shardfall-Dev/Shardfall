@@ -1,0 +1,90 @@
+/* Mounts (UOR-5c, docs/design/MOUNTS.md): riding a horse, offline and the page's half online. The rules are src/skills.js SK.RIDE,
+   SK.rideRefusal, SK.rideThrown and SK.MOUNTS (shared with the server, server/src/world/world.ts rideOp):
+     · tap a tamed horse of yours within SK.RIDE.reach and press Ride (or press R near it): you mount it. While you ride, the horse
+       is out of the world and travels with you (stairs, recall, gates); it still takes a follower place (petCount);
+     · a mounted walk is a foot run and a gallop is faster still for half the stamina (game.js playerMove; online shared/movement.js
+       ctxFor with the same numbers); the lance's mounted charge applies (src/procs.js innateMul);
+     · R, the Dismount button or tapping Ride again gets you down; a heavy blow may throw you (SK.rideThrown); you dismount when you
+       die (the horse waits beside your body, told to stay); you never ride onto a ship;
+     · every stablemaster sells a riding horse, tame, for SK.MOUNTS.horse.price gold from the backpack (src/packbeasts.js packBuyBlock).
+   Offline the horse you ride is saved on the character (char.mount: { id, type, name, hp, loyal, fedAgo, slots }); it keeps its
+   actor id while you ride (released, then claimed again when it steps back into the world, as the stables do). Online the server
+   keeps the row (rd: 1 in game.characters.pets) and sends rd (its kind) on the rider: P.mount / e.mount = { type }.
+   Art: a stand-in until the riding renders (UOR-5d, the owner's PC): the horse's own bestiary sheet under the rider, the rider's
+   upper body drawn on its back (rideSeat). No new art, no Ludo. */
+const RIDE_ART = { seat: 38, hip: 30, back: 4 };   // px at 1x: the saddle's height above the horse's feet, the rider's hip above its own feet, how far the rider sits back
+const rideTypeOf = e => { const m = e && (e === P ? P.mount : e.mount); if (!m || e.ghost || e.form) return null; const t = typeof m === 'string' ? m : m.type; return MON[t] ? t : null; };
+const isRideable = e => !!(e && e.kind === 'pet' && e.type && SF.SK.rideable(e.type));
+/* the saved row read back (offline): a known kind that can be ridden, whole numbers; anything else is dropped */
+function rideLoad() {
+  const m = P.mount; if (!m) { P.mount = null; return; }
+  if (typeof m !== 'object' || !MON[m.type] || !SF.SK.rideable(m.type)) { P.mount = null; return; }
+  const d = MON[m.type]; P.mount = { id: typeof m.id === 'string' ? m.id : null, type: m.type, name: typeof m.name === 'string' ? m.name.slice(0, 60) : 'your ' + d.n, hp: Math.max(1, Math.min(d.hp, Math.ceil(+m.hp || d.hp))), loyal: Number.isFinite(m.loyal) ? m.loyal : SF.SK.LOYALTY.max, fedAgo: Number.isFinite(m.fedAgo) ? Math.max(0, m.fedAgo) : 0, slots: m.slots || 1, ...(Number.isSafeInteger(m.vari) && m.vari >= 0 ? { vari: m.vari } : {}) };
+  if (P.ghost) rideDown('quiet', { stay: true });   // a ghost saved in the saddle (older builds never did this): the horse waits beside it
+}
+/* the horse for a Ride press: the one you tapped, else the nearest of yours in reach */
+function rideTarget() {
+  const s = P.sel; if (isRideable(s) && !s.gone && (!s.owner || !P.charId || s.owner === P.charId) && !s.foreign) return s;
+  let best = null, bd = 1e9; for (const e of ents) if (isRideable(e) && !e.gone && !e.foreign && !e.summon && (!e.owner || !P.charId || e.owner === P.charId)) { const d = dist(e, P); if (d < bd) { bd = d; best = e; } }
+  return best;
+}
+function rideToggle() { if (P.mount) return rideDismount(); const t = rideTarget(); if (!t) return log('You have no horse here. Every stablemaster sells a riding horse.', '#ffb070'); rideMount(t); }
+function rideMount(e) {
+  e = e || rideTarget();
+  const why = SF.SK.rideRefusal({ ghost: !!P.ghost, mounted: !!P.mount, pet: !!e && e.kind === 'pet' && !e.foreign, type: e && e.type, dead: !!e && (e.dead || e.hp <= 0), ship: !!P.ship, far: !!e && dist(e, P) > SF.SK.RIDE.reach });
+  if (why) return log(why, '#ffb070');
+  if (typeof ONW !== 'undefined' && ONW) { if (!ONW.pets) return log('Riding is not open on this server.', '#ffb070'); owSend('pet', { op: 'ride', nid: e.nid }); return; }
+  P.mount = { id: aidOf(e), type: e.type, name: e.name, hp: Math.max(1, Math.ceil(e.hp)), loyal: e.loyal, fedAgo: Math.max(0, GT - (e.fedAt || GT)), slots: e.slots || 1, vari: bsVariantOf(e) };   // vari: its coat, drawn the same under you
+  if (P.sel === e) P.sel = null; rmEnt(e); if (WS && e.actorId) WS.ids.release(e.actorId);   // its id comes back with it (src/stables.js does the same)
+  const line = SF.SK.RIDE_LINES.up(MON[e.type].n); log(line, '#e8d8b0'); try { snd('ui.open'); } catch (x) { }
+  simEmit('PetRidden', { actor: aidOf(P), pet: P.mount.id, type: e.type }); rideHud(); save(); renderPanel();
+}
+function rideDismount() { if (!P.mount) return; if (typeof ONW !== 'undefined' && ONW) { owSend('pet', { op: 'dismount' }); return; } rideDown(SF.SK.RIDE_LINES.down); }
+/* offline: the horse steps back into the world beside you (stay: told to stay, as after a fall or a death) */
+function rideDown(line, o) {
+  const m = P.mount; if (!m) return null; o = o || {}; P.mount = null;
+  const d = MON[m.type], at = petFreeSpot(P.x + .8, P.y + .8, m.type) || { x: P.x, y: P.y };
+  const e = d ? addEnt({ kind: 'pet', type: m.type, name: m.name, x: at.x, y: at.y, hp: Math.min(m.hp, d.hp), max: d.hp, state: '', home: { x: at.x, y: at.y }, sect: P.sect || 0, ward: 0, order: o.stay ? 'stay' : 'follow', slots: m.slots || 1, target: null, loyal: m.loyal, fedAt: GT - (m.fedAgo || 0), savedAid: m.id, owner: P.charId || null, ...(m.vari !== undefined ? { vari: m.vari } : {}) }) : null;
+  if (line && line !== 'quiet') log(line, o.stay ? '#ffb070' : '#e8d8b0');
+  simEmit('PetDismounted', { actor: aidOf(P), pet: m.id, why: o.why || 'down' }); rideHud(); save();
+  return e;
+}
+/* damagePlayer: a heavy blow may throw you (offline; the server rolls its own) */
+function rideHit(amt) { if (!P.mount || P.ghost || !(amt > 0)) return; if (SF.SK.rideThrown(amt, SF.maxHp(P), R())) rideDown(SF.SK.RIDE_LINES.thrown, { stay: true, why: 'thrown' }); }
+/* playerDies: the horse waits by the body */
+function rideDied() { if (P.mount) rideDown(SF.SK.RIDE_LINES.died, { stay: true, why: 'died' }); }
+/* the Dismount button (shown only while riding) */
+function rideHud() { const b = typeof $ === 'function' && $('#b-ride'); if (b) b.hidden = !(P && P.mount && !P.ghost); }
+/* online: the server's answer (combat { k: 'ride' }): rd is the kind you ride, or none */
+function owRideNews(p, t) {
+  if (t === P || p.t === (ONW && ONW.nid)) { const was = !!P.mount; P.mount = p.rd && MON[p.rd] ? { type: p.rd } : null; ONW.ctx = Object.assign(SF_MOVEMENT.ctxFor(SF, P), { ghost: P.ghost });
+    if (p.own && p.msg) { log(p.msg, p.why === 'thrown' || p.why === 'died' ? '#ffb070' : '#e8d8b0'); if (was !== !!P.mount) try { snd('ui.open'); } catch (x) { } }   // the rider's own answer carries the line; the view's copy only the state
+    rideHud(); return; }
+  if (t && t.kind === 'remote') t.mount = p.rd && MON[p.rd] ? p.rd : null;
+}
+/* ---- drawing (game.js drawEnt0): the horse under the rider, then the rider's upper body in the saddle ---- */
+function rideSeat(g, e, type, x, y) {
+  const h = e._rideH || (e._rideH = { type, id: (e.id || 0) + 7, x: 0, y: 0, sect: 0, speed: 0 });
+  if (h.type !== type) { h.type = type; delete h.vari; }
+  const mv = e === P && P.mount && P.mount.vari; if (Number.isSafeInteger(mv)) h.vari = mv;   // offline: the coat of the horse you mounted
+  h.x = e.x; h.y = e.y; h.sect = e.sect || 0; h.speed = Math.max(e.speed || 0, e === P && P.sprinting ? 2 : 0);
+  if (!(BSL[type] || bsLoad(type), BSI[type]) || !drawBestiary(g, h, x, y)) return null;
+  const s = (MON[type].artScale || 1) / 1.3, seat = RIDE_ART.seat * s, lift = seat - RIDE_ART.hip, sv = { speed: e.speed, sprinting: e.sprinting };
+  const bx = [0, .7, 1, .7, 0, -.7, -1, -.7][e.sect || 0] * RIDE_ART.back;   // a little toward the horse's tail, by its facing (atlas order S, SW, W, NW, N, NE, E, SE)
+  g.save(); g.beginPath(); g.rect(x - 200, y - 400, 400, 400 - seat + 3); g.clip(); g.translate(bx, -lift);
+  e.speed = 0; e.sprinting = false; return sv;
+}
+function rideSeatEnd(g, e, sv) { g.restore(); e.speed = sv.speed; e.sprinting = sv.sprinting; }
+/* the stablemaster's riding horse, offline (online: src/online.js owCounterAct 'packbuy', the counter's 'beast') */
+function rideBuy(n, t) {
+  const B = SF.SK.MOUNTS[t]; const why = SF.SK.packBuyRefusal({ type: t, pets: petCount(), gold: SF.count(P.pack, 'gold') });
+  if (why) { say(n, why); log(why, '#ffb070'); return; }
+  SF.removeQty(P.pack, 'gold', B.price);
+  const md = MON[t], at = petFreeSpot(P.x + .8, P.y + .8, t) || { x: P.x, y: P.y };
+  addEnt({ kind: 'pet', type: t, name: 'your ' + md.n, x: at.x, y: at.y, hp: md.hp, max: md.hp, state: '', home: { x: at.x, y: at.y }, sect: 0, ward: 0, order: 'follow', slots: 1, target: null, loyal: SF.SK.LOYALTY.max, fedAt: GT, owner: P.charId || null });
+  const line = SF.SK.RIDE_LINES.sold; say(n, line); log(line, '#e8d8b0');
+  try { snd('loot.coin'); } catch (x) { } simEmit('ItemTransferred', { actor: aidOf(P), what: t, gold: B.price, from: aidOf(n) });
+  save(); renderPanel();
+}
+Object.assign(ACT, { ride: () => rideToggle(), dismount: () => rideDismount() });
+Object.assign(window.__SF, { RIDE_ART, petCount, rideTypeOf, rideMount, rideDismount, rideToggle, rideDown, rideHit, rideDied, rideLoad, rideBuy, owRideNews });
