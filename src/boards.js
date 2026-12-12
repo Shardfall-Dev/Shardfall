@@ -72,8 +72,9 @@ SF.BOARD = BD;
 
 /* ---------------- escort journeys ---------------- */
 const E = { SLOT_MS: 900000, OFFERS: 2, COOL_MS: 480000, NERVE: 3, NERVE_R: 8, NERVE_GAP_S: 12, NEAR: 9, LOST: 45, LOST_S: 12, SPEED: .94, ARRIVE_R: 9 };
-/* the mainland towns known to be joined by land (Brackenwold and Moonglen wait for the ships); (x, y) is the bank the journey ends at (the keeper's post) */
-E.TOWNS = { abeerdoom: { n: 'Abeerdoom', x: 398.5, y: 1023.6 }, mynoc: { n: 'Mynoc', x: 1387.5, y: 386.7 }, vespar: { n: 'Vespar', x: 1868.5, y: 773.4 } };
+/* the towns a traveller may ask for; (x, y) is the bank the journey ends at (the keeper's post). isle: Brackenwold and Moonglen lie over water:
+   the ferry (mainland landing to Brackenwold) and the boat (Vespar to Moonglen) carry the traveller along with the escort */
+E.TOWNS = { abeerdoom: { n: 'Abeerdoom', x: 398.5, y: 1023.6 }, skara: { n: 'Brackenwold', x: 827.5, y: 850.4, isle: true }, mynoc: { n: 'Mynoc', x: 1387.5, y: 386.7 }, vespar: { n: 'Vespar', x: 1868.5, y: 773.4 }, moonglen: { n: 'Moonglen', x: 2325.5, y: 834.6, isle: true } };
 E.IDS = Object.keys(E.TOWNS);
 /* who asks: kind → [label, pay multiplier, first names, family names, what they say on setting out] */
 E.KINDS = {
@@ -84,7 +85,10 @@ E.KINDS = {
 E.KIND_IDS = Object.keys(E.KINDS);
 const hash = s => { let h = 2166136261; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; };
 E.dist = (a, b) => Math.hypot(E.TOWNS[a].x - E.TOWNS[b].x, E.TOWNS[a].y - E.TOWNS[b].y);
-E.pay = (kind, from, to) => Math.max(20, Math.round((25 + E.dist(from, to) * .06) * E.KINDS[kind].mult / 5) * 5);
+E.CROSS = 25;   // gold more for each end of the journey that lies over water
+E.pay = (kind, from, to) => Math.max(20, Math.round((25 + E.dist(from, to) * .06 + (E.TOWNS[from].isle ? E.CROSS : 0) + (E.TOWNS[to].isle ? E.CROSS : 0)) * E.KINDS[kind].mult / 5) * 5);
+/* a traveller's health: a blow from a beast or a brigand can cut them down (the escort fails; no penalty beyond that) */
+E.HP = { merchant: 40, noble: 35, pilgrim: 30, seeker: 55 };
 /* seconds a traveller waits: the walk at the traveller's pace, doubled, and two minutes */
 E.timeout = (from, to) => Math.round(120 + 2 * E.dist(from, to) / (SF.WALK * E.SPEED));
 E.slot = now => Math.floor(now / E.SLOT_MS);
@@ -102,7 +106,7 @@ E.offers = (town, now) => {
 /* an offer by its id, if it is still on offer (the quarter-hour has not turned); else null */
 E.offer = (id, now) => { const m = /^([a-z]+)\.(\d+)\.(\d)$/.exec(String(id || '')); if (!m) return null; return E.offers(m[1], now).find(o => o.id === id) || null; };
 /* the journey a character is on (kept in memory with the traveller), from an offer taken at `now` */
-E.start = (o, now) => ({ id: o.id, kind: o.kind, name: o.name, from: o.from, to: o.to, pay: o.pay, deadline: now + o.secs * 1000, nerve: E.NERVE, nerveAt: -1e9, startedAt: now });
+E.start = (o, now) => ({ id: o.id, kind: o.kind, name: o.name, from: o.from, to: o.to, pay: o.pay, deadline: now + o.secs * 1000, nerve: E.NERVE, nerveAt: -1e9, startedAt: now, hp: E.HP[o.kind], max: E.HP[o.kind] });
 /* the whole refusal ladder for taking one: not already on a journey, rested, the offer still stands, and the clerk is in its town */
 E.takeRefusal = (st, now, town, offerId, coolUntil) => {
   if (st) return `You are already escorting ${st.name}. Finish that journey first.`;
@@ -128,8 +132,21 @@ E.tick = (st, now, threat, far) => {
 };
 /* what the fee is if they arrive shaken: full at 3 nerve, a fifth off for each point lost */
 E.fee = st => Math.max(5, Math.round(st.pay * (1 - .2 * (E.NERVE - st.nerve)) / 5) * 5);
-E.END = { late: 'waited long enough and has gone off on their own.', nerve: 'has lost their nerve and bolted for the nearest town.', lost: 'lost sight of you and turned back.' };
-E.LINES = { bolt: 'I cannot go on!', late: 'We are too late.', thanks: 'Safely there. Thank you.' };
+/* a blow lands on the traveller: health down; { end: 'slain' } when it is gone (the escort fails; there is no rest to wait out) */
+E.hurt = (st, dmg) => { st.hp = Math.max(0, st.hp - Math.max(0, dmg)); return st.hp <= 0 ? { end: 'slain' } : { end: null }; };
+/* the rest before another journey is offered: a success rests a while, a drop or a death not at all, any other failure half as long */
+E.rest = why => why === 'claimed' ? E.COOL_MS : why === 'dropped' || why === 'slain' ? 0 : E.COOL_MS / 2;
+/* kept across a restart or a reload: the journey as plain numbers, and how it comes back (within GRACE of being parked, its time not running meanwhile) */
+E.GRACE_MS = 600000;
+E.park = (st, now) => ({ st: JSON.parse(JSON.stringify(st)), at: now });
+E.resume = (row, now) => {
+  const st = row && row.st; if (!st || !E.KINDS[st.kind] || !E.TOWNS[st.from] || !E.TOWNS[st.to] || typeof st.name !== 'string' || st.name.length > 60) return null;
+  for (const k of ['pay', 'deadline', 'nerve', 'nerveAt', 'startedAt', 'hp', 'max']) if (!Number.isFinite(st[k])) return null;
+  if (!(row.at <= now + 60000) || now - row.at > E.GRACE_MS || st.hp <= 0 || st.hp > st.max || st.max > 200 || st.nerve <= 0 || st.nerve > E.NERVE || st.pay < 0 || st.pay > 5000) return null;
+  const r = JSON.parse(JSON.stringify(st)); r.deadline += Math.max(0, now - row.at); if (r.deadline <= now) return null; return r;
+};
+E.END = { slain: 'was cut down on the road.', late: 'waited long enough and has gone off on their own.', nerve: 'has lost their nerve and bolted for the nearest town.', lost: 'lost sight of you and turned back.' };
+E.LINES = { slain: 'Ahh! No…', back: 'There you are. Let us go on.', bolt: 'I cannot go on!', late: 'We are too late.', thanks: 'Safely there. Thank you.' };
 SF.ESCORT = E;
 })(typeof globalThis !== 'undefined' ? globalThis : this);
 </script>

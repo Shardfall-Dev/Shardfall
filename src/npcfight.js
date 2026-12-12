@@ -50,6 +50,7 @@ const npcUp = e => npcCombatant(e) && !e.gone && !e.downed && !e.ghost && !e.npc
 
 /* ---------- taking a blow (damageActor routes every NPC here) ---------- */
 function damageNpc(e, amt, kind, src, hx) {
+  if (e.escort) return bdHurt(e, amt, src);   // an escorted traveller (src/boards-ui.js): only a creature's blow, and no law about it
   if (e.adv) return advDamaged(e, amt, kind, src, hx);   // NPC adventurers take blows, fight back and die by the player's rules (src/adventurers.js)
   if (!npcUp(e) || !(amt > 0)) return;
   if (src && lawSide(src)) lawAggress(src, e);   // the law (src/law.js): the swing already recorded it; this catches every other path

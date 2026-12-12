@@ -403,6 +403,7 @@ function annTravel(dest, msg) {
   const al = ents.find(e => e.kind === 'ally' && !e.gone && !e.dead && e.order === 'follow' && dist(e, P) <= 8);
   if (typeof moveWithFollowers === 'function') moveWithFollowers({ x: dest.x, y: dest.y }); else { P.x = dest.x; P.y = dest.y; }
   if (al) { al.x = P.x + .6; al.y = P.y + .6; }
+  if (typeof bdCarry === 'function') bdCarry();   // UOR-1d: an escorted traveller sails with you
   P.task = null; P.batch = null; resetInput(); log(msg, '#ffe08a'); sndAt('world.surf', P); save(); return true;
 }
 /* ---------------- public moongates ---------------- */

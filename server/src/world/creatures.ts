@@ -189,6 +189,8 @@ export interface Creature {
   /* MP-04-01c (src/ambush.js m.raid): the raid on the merchant it is part of (server/src/world/raids.ts). Not saved here: the raid's
      own row (living system 'raids') keeps the party and what it carries. */
   raid: unknown;
+  /* UOR-1d: until when (the population clock) it is after an escorted traveller rather than the nearest character (lureFolk) */
+  lure?: number;
 }
 /* the population's row in game.world_state (key 'population', version 1) */
 export interface PopulationSave { v: 1; world: string; rows: unknown[][]; timers: Record<string, number>; rng: number; camps?: Record<string, CampSave> }
@@ -329,6 +331,13 @@ export class Population {
   private activity(c: Creature, period: string) { return this.SIM.activityOf(c.d.hours || 'always', period); }
   /* would this creature go after a player? (ecology.js ecoEnemy against the adventurers' faction) */
   enemyOfPlayers(d: Species) { return this.enemyOf(d, PLAYER_FACTION); }
+  /* UOR-1d: a hostile creature that is idle, returning or stalking turns on an escorted traveller (a townsperson: the 'citizens'): it
+     keeps to them for a few seconds (the next look would otherwise go back to the nearest character). false: it would not, or it is busy. */
+  lureFolk(c: Creature, nid: number, secs: number): boolean {
+    if (c.dead || c.pet || c.summon || c.practice || c.state === 'tele' || c.state === 'rec' || c.state === 'flee' || !this.enemyOf(c.d, 'citizens') || this.calm(c)) return false;
+    if (c.state !== 'stalk' || c.target !== nid) { c.state = 'stalk'; c.target = nid; c.why = 'after a traveller on the road'; c.act = 'after a traveller'; }
+    c.lure = this.t + secs; return true;
+  }
   /* would this creature fight someone of faction fc? (ecology.js ecoEnemy; MP-04-02b: the townsfolk are 'citizens') */
   enemyOf(d: Species, fc: string) {
     if (d.temper === 'timid' || d.temper === 'passive') return false;
@@ -495,7 +504,7 @@ export class Population {
       if (enemy && !this.prot(p.s.x, p.s.y) && !(d.temper === 'territorial' && dd > d.aggro * (act === 'sleep' ? .5 : 1)) && dd < chaseD && !this.held(c, p)) { chase = p; chaseD = dd; }
     });
     if (fleeFrom) { const p = fleeFrom as PlayerView; if (c.state !== 'flee') { c.fleeT0 = this.t; c.fleeUntil = this.t + 5 + this.rng() * 3; } c.state = 'flee'; c.threat = p.nid; c.target = 0; c.why = 'startled by a player'; this.callPack(c, null); return; }
-    if (chase && c.raid && c.state === 'stalk' && this.host.folkView && this.host.folkView(this.realmId, c.target)) chase = null;   // MP-04-01c (ambThinkOpts): striking, a raider keeps to the merchant
+    if (chase && (c.raid || (c.lure && c.lure > this.t)) && c.state === 'stalk' && this.host.folkView && this.host.folkView(this.realmId, c.target)) chase = null;   // MP-04-01c (ambThinkOpts): striking, a raider keeps to the merchant
     if (chase && (c.state === 'idle' || c.state === 'return' || c.state === 'stalk')) { const p = chase as PlayerView; if (c.state !== 'stalk' && c.trip) c.anchor = { x: c.s.x, y: c.s.y }; c.state = 'stalk'; c.target = p.nid; c.why = d.temper === 'territorial' ? 'defends its ground' : 'enemy in sight'; this.callPack(c, p); return; }
     if (this.seen(c) && (c.state !== 'idle' || (++c.wildThinks & 1))) this.thinkWild(c, sense, ctx, rng, reach, act);   // at rest, it looks over the creatures about every other look (~0.9 s)
   }
