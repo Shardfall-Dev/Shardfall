@@ -35,12 +35,14 @@ export type QEvent =
   | { type: 'smelt' | 'make'; out: string; mat: string | null; qty: number; anvil: boolean; sid?: string }
   | { type: 'kill'; mon: string; practice: string | null; wskill: string; ranged: boolean }
   /* Stage 4 starter lessons (game.js ACT buy/sell/dep/wd/train, finishFirstAid): the counter acts the server resolved, and a bandage carried through */
-  | { type: 'trade'; op: 'buy' | 'sell' | 'deposit' | 'withdraw' | 'train'; skill?: string }
+  | { type: 'trade'; op: 'buy' | 'sell' | 'deposit' | 'withdraw' | 'train' | 'note' | 'cash'; skill?: string }
   | { type: 'bandage'; kind: string }
   /* Stage 5 starter lessons, batch 2: a spell cast, a creature tamed, the war stance chosen, a keeper's counter opened */
   | { type: 'cast'; spell: string } | { type: 'tame'; mon: string } | { type: 'war'; on: boolean } | { type: 'talk'; npc: string }
   /* Stage 6 starter lessons, batch 3: a campfire lit or a camp made, a hiding that worked (lumber and fishing ride on 'harvest') */
-  | { type: 'camp'; op: 'lit' | 'made' } | { type: 'hide' };
+  | { type: 'camp'; op: 'lit' | 'made' } | { type: 'hide' }
+  /* Stage 7 starter lessons, batch 4: a pet boarded at / collected from the stable, a worn piece mended (a crook and cooked fish ride on 'make'; notes on 'trade') */
+  | { type: 'stable'; op: 'in' | 'out' } | { type: 'repair' };
 
 export const QUESTS = { maxOwn: 20 };
 
@@ -101,6 +103,13 @@ export const STEP_RULES: Record<string, Rule> = {
   'HW2.1': e => e.type === 'talk' && e.npc.startsWith('Hal Brightwater') ? 1 : 0,
   'HW2.2': e => e.type === 'talk' && e.npc.startsWith('Aldous Penwright') ? 1 : 0,
   'HW3.0': e => e.type === 'kill' && HEARTHWAKE.UNDEAD.includes(e.mon) ? 1 : 0,
+  'CR1.0': e => e.type === 'make' && e.out === 'crook' ? e.qty : 0,   // Stage 7: A Shepherd's Crook (Edwin Hartwood)
+  'CK1.0': e => e.type === 'make' && e.out === 'cookedfish' ? e.qty : 0,   // Fish on the Fire (Dunstan Reel)
+  'NT1.0': e => e.type === 'trade' && e.op === 'note' ? 1 : 0,   // A Note for the Road (Aldous Penwright)
+  'NT1.1': e => e.type === 'trade' && e.op === 'cash' ? 1 : 0,
+  'ST1.0': e => e.type === 'stable' && e.op === 'in' ? 1 : 0,   // A Stall for a Friend (Rolf Tanager)
+  'ST1.1': e => e.type === 'stable' && e.op === 'out' ? 1 : 0,
+  'RP1.0': e => e.type === 'repair' ? 1 : 0,   // Mend What Wears (Tobias Ironhand)
   'ED1.0': e => e.type === 'make' && e.out === 'dagger' && e.mat === 'iron' && e.anvil ? e.qty : 0,
 };
 /* steps that keep the piece they counted (game.js steps[].own): only that piece can be delivered */

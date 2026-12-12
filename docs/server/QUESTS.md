@@ -31,6 +31,11 @@ gateway and PostgreSQL).
 | FS1 A Line in the Water | Dunstan Reel, fishmonger | none | land 2 fish (a rod on Accept if you hold none) | 12 gold |
 | CF1 A Fire in the Wild | Wendel Crane, outfitter | none | light a campfire; make camp by it (4 kindling, a bedroll if none) | 15 gold |
 | HD1 Out of Sight | Nell Cutter, dock fixer | none | hide successfully | 10 gold |
+| CR1 A Shepherd's Crook | Edwin Hartwood, joiner | after TJ1 | make a shepherd's crook at a bench (3 logs, a knife if none) | 12 gold |
+| CK1 Fish on the Fire | Dunstan Reel, fishmonger | after FS1 | cook a fish at a fire (2 fish, 2 kindling) | 10 gold |
+| NT1 A Note for the Road | Aldous Penwright, banker | after BK1 | write a bank note, cash a bank note | 10 gold |
+| ST1 A Stall for a Friend | Rolf Tanager, stablemaster | after TM1 | board a pet in the stable, collect it again (30 gold fee) | 30 gold |
+| RP1 Mend What Wears | Tobias Ironhand, smith | none | mend a worn piece with a repair kit (a kit if none) | 15 gold |
 
 The four starter lessons (Stage 4 of the tutorial queue) count what the server did at a counter or at a bandage: `QEvent`
 `{ type: 'trade', op: 'buy' | 'sell' | 'deposit' | 'withdraw' | 'train' }` from `World.counter` (a deposit of gold, an item or a worn piece
@@ -98,5 +103,7 @@ pins beyond what the claim adds on the page.
 Batch 2 adds `QEvent` `cast { spell }` (a spell released by `release`), `tame { mon }` (a taming that succeeded), `war { on }` (the stance changed by `setWar` or by arming) and `talk { npc }` (a counter `open` at that keeper). Their rules are in `STEP_RULES` (`MG1.0`, `TM1.0`, `WM1.0`, `WM1.1`, `LW1.0`).
 
 Batch 3 adds `QEvent` `camp { op }` (`lit` from `lightKindling`, `made` from `campUse`) and `hide` (a successful `hideStep`); lumber and fishing use the existing `harvest`. Rules `TJ1.0`, `FS1.0`, `CF1.0`, `CF1.1`, `HD1.0`.
+
+Batch 4 (Stage 7) adds `QEvent` `stable { op: 'in' | 'out' }` (a pet boarded by `stableIn` / `World.stableCounter` op `stable`, collected by `stableOut` / op `claim`) and `repair` (a successful repair with a kit: the `repair` task offline, `World.repairCommand` online, saved with the write); notes ride on `trade { op: 'note' | 'cash' }` and the crook and cooked fish on `make`. Rules `CR1.0`, `CK1.0`, `NT1.0`, `NT1.1`, `ST1.0`, `ST1.1`, `RP1.0`. Rewards are modest (10 to 15 gold); ST1 pays 30 only to refund the stable fee.
 
 Hearthwake (the winter event, [../design/HEARTHWAKE.md](../design/HEARTHWAKE.md)) adds Maud Ashgrove's `HW1`–`HW3` with `season: 'hearthwake'`: `accept` refuses them while the realm's feast is not running (`World.hearthwakeOn`, the calendar or a GM's mode); taken ones still count and pay. Rules `HW2.0`–`HW2.2` (`talk`), `HW3.0` (`kill` of the restless dead, `SF_HEARTHWAKE.UNDEAD`); `HW1.0` is a delivery. A kill by the character's own weapon is now a `kill` event for any creature (`practice: null`), not only a drill's.

@@ -63,6 +63,7 @@ function stableIn(d) {
   if (why) { say(n, why); log(why, '#ffb070'); return renderPanel(); }
   SF.SK.stablePay(P, S.fee);
   rows.push({ id: aidOf(p), type: p.type, name: p.name, hp: Math.max(1, Math.ceil(p.hp)), since: Date.now(), slots: p.slots || 1 });
+  questEvent({ type: 'stable', op: 'in' });   // Stage 7: A Stall for a Friend
   if (P.sel === p) P.sel = null; rmEnt(p); if (WS && p.actorId) WS.ids.release(p.actorId);   // free its id so it comes back under it (ids are never handed out twice: seq only climbs)
   const line = SF.SK.STABLE_LINES.inn(p.name.replace(/^your /, '')); say(n, line); log(line, '#e8d8b0');
   try { snd('loot.coin'); } catch (x) { } simEmit('PetStabled', { actor: aidOf(P), pet: rows[rows.length - 1].id, type: p.type, fee: S.fee, at: aidOf(n) });
@@ -76,7 +77,7 @@ function stableOut(d) {
   const due = SF.SK.stableDue(r.since, Date.now());
   if (!SF.SK.stablePay(P, due).ok) { const l = SF.SK.STABLE_LINES.owe(due); say(n, l); log(l, '#ffb070'); return; }
   const at = petFreeSpot(P.x + .8, P.y + .8, r.type) || { x: P.x, y: P.y };
-  rows.splice(i, 1);
+  rows.splice(i, 1); questEvent({ type: 'stable', op: 'out' });
   const pet = addEnt({ kind: 'pet', type: r.type, name: r.name, x: at.x, y: at.y, hp: Math.min(r.hp, md.hp), max: md.hp, state: '', home: { x: at.x, y: at.y }, sect: 0, ward: 0, order: 'follow', slots: r.slots || 1, target: null, loyal: SF.SK.LOYALTY.max, fedAt: GT, savedAid: r.id, owner: P.charId || null });
   if (typeof stableBeastOut === 'function') stableBeastOut(pet, r);   // a pack animal's pack (src/packbeasts.js)
   const line = SF.SK.STABLE_LINES.out(r.name.replace(/^your /, '')); say(n, line); log(line + (due ? ` (${due} gold for its keep)` : ''), '#e8d8b0');

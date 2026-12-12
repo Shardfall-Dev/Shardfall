@@ -50,7 +50,7 @@ const q = (a: Actor, id: string) => a.ch.quests[id];
 const ask = (w: World, a: Actor, k: any, quest: string, act: string) => w.counter(a.characterId, { op: 'quest', at: k.nid, quest, act });
 
 test('the build’s quests are all known here: every step has its rule, every giver keeps a post, the places are in the world', () => {
-  assert.deepEqual(B.D.quests.map(d => d.id), ['BD1', 'BK1', 'BW1', 'CF1', 'CG1', 'ED1', 'FI1', 'FP1', 'FS1', 'HD1', 'HW1', 'HW2', 'HW3', 'LS1', 'LW1', 'M1', 'MG1', 'S1', 'TJ1', 'TM1', 'WM1']);
+  assert.deepEqual(B.D.quests.map(d => d.id), ['BD1', 'BK1', 'BW1', 'CF1', 'CG1', 'CK1', 'CR1', 'ED1', 'FI1', 'FP1', 'FS1', 'HD1', 'HW1', 'HW2', 'HW3', 'LS1', 'LW1', 'M1', 'MG1', 'NT1', 'RP1', 'S1', 'ST1', 'TJ1', 'TM1', 'WM1']);
   assert.deepEqual(unknownSteps(B), [], 'a step the server does not know');
   for (const d of B.D.quests) assert.ok(ECO.posts.some(p => p.role === d.npc && p.town === d.town && (!d.giver || p.name.startsWith(d.giver))), d.id + ': its giver keeps a post online');
   assert.deepEqual(questsAt(B, ECO.posts.find(p => p.name.startsWith('Sergeant-at-arms Roderic Hale'))!), ['BW1', 'CG1', 'LW1', 'WM1']);
@@ -329,6 +329,27 @@ test('starter lessons, batch 3: logs felled, fish landed, a fire lit and a camp 
   { const { a, k } = beside(w, 'Wren11', 'Nell Cutter');
     assert.equal(ask(w, a, k, 'HD1', 'accept'), null); assert.match(ask(w, a, k, 'HD1', 'claim')!, /not finished/);
     questEvent(SF, B, a.ch, { type: 'hide' }); assert.equal(ask(w, a, k, 'HD1', 'claim'), null); assert.equal(q(a, 'HD1').s, 'done'); }
+  /* Stage 7 starter lessons, batch 4: a crook at the bench, a fish on the fire, a bank note, the stable, a mended piece */
+  { const { a, k } = beside(w, 'Wren12', 'Edwin Hartwood'); a.ch.pack.items.length = 0;
+    assert.match(ask(w, a, k, 'CR1', 'accept')!, /Finish/, 'after Timber for the Hearth'); (a.ch as any).quests.TJ1 = { s: 'done', p: [0] };
+    assert.equal(ask(w, a, k, 'CR1', 'accept'), null); assert.equal(SF.count(a.ch.pack, 'pine'), 3, 'logs to work'); assert.ok(SF.count(a.ch.pack, 'knife') >= 1 || a.ch.equip?.weapon?.id === 'knife');
+    assert.deepEqual(questEvent(SF, B, a.ch, { type: 'make', out: 'buckler', mat: null, qty: 1, anvil: false }), [], 'another piece is not a crook');
+    questEvent(SF, B, a.ch, { type: 'make', out: 'crook', mat: null, qty: 1, anvil: false }); assert.equal(ask(w, a, k, 'CR1', 'claim'), null); assert.equal(q(a, 'CR1').s, 'done'); }
+  { const { a, k } = beside(w, 'Wren13', 'Dunstan Reel'); a.ch.pack.items.length = 0; (a.ch as any).quests.FS1 = { s: 'done', p: [2] };
+    assert.equal(ask(w, a, k, 'CK1', 'accept'), null); assert.equal(SF.count(a.ch.pack, 'fish'), 2); assert.equal(SF.count(a.ch.pack, 'kindling'), 2);
+    assert.deepEqual(questEvent(SF, B, a.ch, { type: 'make', out: 'cookedmeat', mat: null, qty: 1, anvil: false }), [], 'meat is not fish');
+    questEvent(SF, B, a.ch, { type: 'make', out: 'cookedfish', mat: null, qty: 1, anvil: false }); assert.equal(ask(w, a, k, 'CK1', 'claim'), null); assert.equal(q(a, 'CK1').s, 'done'); }
+  { const { a, k } = beside(w, 'Wren14', 'Aldous Penwright'); a.ch.pack.items.length = 0; (a.ch as any).quests.BK1 = { s: 'done', p: [1, 1] };
+    assert.equal(ask(w, a, k, 'NT1', 'accept'), null);
+    questEvent(SF, B, a.ch, { type: 'trade', op: 'cash' }); assert.match(ask(w, a, k, 'NT1', 'claim')!, /not finished/, 'both steps are needed');
+    questEvent(SF, B, a.ch, { type: 'trade', op: 'note' }); assert.equal(ask(w, a, k, 'NT1', 'claim'), null); assert.equal(q(a, 'NT1').s, 'done'); }
+  { const { a, k } = beside(w, 'Wren15', 'Rolf Tanager'); a.ch.pack.items.length = 0; (a.ch as any).quests.TM1 = { s: 'done', p: [1] };
+    assert.equal(ask(w, a, k, 'ST1', 'accept'), null); assert.deepEqual(questEvent(SF, B, a.ch, { type: 'tame', mon: 'hare' }), [], 'taming is not stabling');
+    questEvent(SF, B, a.ch, { type: 'stable', op: 'in' }); assert.match(ask(w, a, k, 'ST1', 'claim')!, /not finished/);
+    questEvent(SF, B, a.ch, { type: 'stable', op: 'out' }); assert.equal(ask(w, a, k, 'ST1', 'claim'), null); assert.equal(q(a, 'ST1').s, 'done'); }
+  { const { a, k } = beside(w, 'Wren16', 'Tobias Ironhand'); a.ch.pack.items.length = 0;
+    assert.equal(ask(w, a, k, 'RP1', 'accept'), null); assert.equal(SF.count(a.ch.pack, 'repairkit'), 1, 'a kit to mend with'); assert.match(ask(w, a, k, 'RP1', 'claim')!, /not finished/);
+    questEvent(SF, B, a.ch, { type: 'repair' }); assert.equal(ask(w, a, k, 'RP1', 'claim'), null); assert.equal(q(a, 'RP1').s, 'done'); }
 });
 
 test('Hearthwake: the calendar window crosses the new year, and a Game Master forces it on or off', () => {
