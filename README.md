@@ -223,7 +223,7 @@ The owner saw too many townsfolk standing still. Measured in the built game (pla
 - Online: `src/online.js` `onTownsfolkSource` gives each standing block up to four stops near its place (the same spots), so the server's townsfolk move between them every 14 to 30 s as a stroll does; `server/data/townsfolk.json` re-exported (standing blocks with one stop: 372 → 40), `release.json` regenerated.
 - Tests: `tests/world-smoke/townsfolk_busy.py` (in `run.py`'s list: at most one in five awake townsfolk per town may stand still for 90 s, five towns, day and evening; fails on the old build with 54 of 89) and a new case in `tests/server/unit/townsfolk.test.ts` (standing blocks have stops close together; Vespar's evening crowd moves under a watching eye). Before/after GIF: project files `living-world-check/`.
 
-## vNEXT — Living world part 2: road encounters, travelling bards and town criers
+## v0.261 — Living world part 2: road encounters, travelling bards and town criers
 
 The roads and the wilds have more going on, offline and online alike (design `docs/design/LIVING_WORLD_2.md`).
 
@@ -232,7 +232,7 @@ The roads and the wilds have more going on, offline and online alike (design `do
 - **Town criers.** Every town has a crier who calls the hour and the news: a merchant raided, a camp cleared, a boss slain, a guild war declared, a murder reported, beasts or brigands on the roads, expeditions back, ships expected, and town gossip. Only when someone is in earshot.
 - Online: the same people at the same places and times, from roads and an encounter grid exported into `server/data/townsfolk.json` (`roadlife`); encounter beasts use new `enc:` spawners in `population.json` and are flagged `passing` (never saved, not counted in camps). Passers-by online cannot be attacked yet (like townsfolk). No new messages, no save change. `?roadlife=off` turns it all off offline.
 
-## vNEXT — Hearthwake: the winter launch event
+## v0.261 — Hearthwake: the winter launch event
 
 Anniabreen keeps its midwinter feast, every year from 18 December to 6 January, offline and online (`docs/design/HEARTHWAKE.md`).
 
