@@ -20,7 +20,8 @@ def check(ok, msg, got=None):
 
 NEW = ['heavycrossbow', 'battleaxe', 'mace', 'waraxe', 'kryss', 'spear', 'wick']   # v1.0.1: the seven that had only a category glyph
 N = len(IDS)
-check(ICONS['version'] == '1.0.6' and N == 247 and all(i in RECT for i in NEW + ['warmace']), 'embedded pack is v1.0.6 with 247 icons (162 + 32 weapons + 44 equipment-art tiles + shirt, tabard, cloth gloves + 6 piece tiles)', (ICONS['version'], N))
+V107 = 'ore_mithril ingot_mithril bank_note poison_lesser poison_greater poison_deadly greater_draught fishstew meatpie feast lockbox trapbox key sextant spyglass clockwork mappen scribepen blankmap map_local map_city map_sea map_world blankscroll kindling bedroll tmap sosnote hide_thick hide_wolf hide_spined hide_horned hide_troll hide_barbed hide_dragon bone dragonscale ring bracelet necklace deed_cottage_timber deed_cottage_stone deed_cottage_whitewash deed_hall_timber deed_hall_granite deed_longhouse_l vendor_contract shipdeed_sloop shipdeed_caravel'.split()
+check(ICONS['version'] == '1.0.7' and N == 296 and all(i in RECT for i in NEW + ['warmace'] + V107), 'embedded pack is v1.0.7 with 296 icons (247 + 49 Ludo-painted: ores, poisons, food, tools, maps, hides, jewellery, deeds)', (ICONS['version'], N))
 
 FILL = """ids => { const S = __SF, P = S.P, SF = S.SF; P.pack.items.length = 0;
   ids.forEach((id, i) => SF.addItem(P.pack, SF.newItem(id, SF.ITEMS[id].stack ? 1 + (i * 37) % 250 : 1), { slots: 999, kg: 1e9 })); }"""

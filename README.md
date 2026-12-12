@@ -199,6 +199,15 @@ Progress saves to the browser's local storage. If a save cannot be read, the sta
 - `tests/gm-smoke/clips.py` — gear graphics beyond idle (Stage 6b) in Chrome: every weapon, armour set, clip, direction and body through the real renderer; art gaps graded against `tests/gm-smoke/clips_baseline.json`: `python3 tests/gm-smoke/clips.py Shardfall_v0.131.html [chrome] [--shots DIR] [--update-baseline]`
 - `tests/los-smoke/run.py` — line of sight in Chrome through real mouse, touch and key events at desktop and phone sizes: a held spell (at a creature and at the ground), a bow shot, the Attack button's aim assist and the Q target cycle are refused behind a wall and work in the open, with the wall both placed by the test and a real building wall found in the world: `python3 tests/los-smoke/run.py Shardfall_v0.120.html`
 
+## v0.277 — Painted icons for the last 49 items, jewellery included
+
+Every backpack item now has a painted tile. QA #434 found 49 items still drawing a plain category symbol; they are painted now, in the same dark painterly style as the rest of the pack.
+
+- **v1.0.7 icon pack** (`assets/backpack-icons/v1.0.7/`): mithril ore and ingot, bank note, three poisons and the greater draught, fish stew, meat pie, feast, lockbox, trapbox, key, sextant, spyglass, clockwork, map pen, scribe pen, blank map and scroll, local, city, sea and world maps, treasure map, message in a bottle, kindling, bedroll, seven hides, bone, dragon scale, ring, bracelet, necklace (jewellery has a painted tile at last), the six house deeds, vendor contract and both ship deeds. 64 px tiles in `icons_64/`, the Ludo originals in `ludo_src/` (they are downloaded here because Ludo links expire after 7 days). Painted with Ludo `createImage` (item icon, digital painting), 25 credits for 50 images (49 icons and one redo of the bracelet). No Blender.
+- The atlas grows to 1024 x 1216 (296 icons); `tools/embed_backpack_icons.py` includes v1.0.7. Jewellery takes the metal's tint through the existing material tinting.
+- `docs/art/GEAR_ASSET_EXCEPTIONS.json`: the ring, bracelet and necklace bag exceptions are gone; `docs/art/GEAR_ASSET_TABLE.tsv` regenerated. `tests/backpack-smoke/icons.py` now expects v1.0.7 and 296 icons.
+- Still for the owner's PC: jewellery paper doll and world models (Blender renders go to the PC, nothing was rendered in the cloud).
+
 ## v0.276 — Online windows keep off the helm bar and the player frame (QA-434 W4)
 
 - The "House sign" button also hides while any window is open (it lay over the vendor's Collect button); on a landscape phone the helm bar hides while a window such as the hold is open.
