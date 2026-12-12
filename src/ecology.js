@@ -75,6 +75,7 @@ const ECO_SPAWN_GAP = 22;   // no spawning within 22 m of the player (out of vie
 
 function factionOf(e) {
   if (!e) return null; if (e === P || e.kind === 'ally' || e.kind === 'pet') return 'adventurers';
+  if (e.kind === 'npc' && e.rl && !e.rl.enc) return null;   // bards and town criers are no one's quarry (as online, where they are not attackable; src/roadlife.js)
   if (e.kind === 'npc') return e.role === 'guard' ? 'guards' : e.role === 'adventurer' ? 'adventurers' : MERCHANT_ROLES[e.role] || SHOPS[e.role] ? 'merchants' : e.role === 'outlaw' ? 'criminals' : 'citizens';
   if (e.kind === 'mon') return ecoP(e.type).f; return null;
 }

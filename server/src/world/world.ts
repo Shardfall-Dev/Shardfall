@@ -29,6 +29,7 @@
 import crypto = require('node:crypto');
 import P = require('../../../shared/protocol');
 import COL = require('../../../shared/collision');
+import HEARTHWAKE = require('../../../shared/hearthwake');   // the Hearthwake winter event (its season, the Game Master's mode)
 import MV = require('../../../shared/movement');
 import GH = require('../../../shared/greenhand');   // the Greenhand standing (docs/design/GREENHAND.md)
 import type { Terrain } from './terrain';
@@ -80,6 +81,7 @@ import { castVeil, veilBroken, veilLeft, unveilChance, VEIL_LINES, type Veil } f
 import { MED_LINES, refuseMeditate, medWindow, armourBlocks, medActive, learnRefusal, type Meditation } from './meditation';   // MP-05-06b
 import { Townsfolk, FOLK, type Folk, type TownsfolkData } from './townsfolk';   // MP-04-02
 import { NPC_FIGHT, type Fighter, type Blow, type Merchant, type FightProfile } from './merchant';   // MP-04-01c
+import type { RoadHost, RoadChar } from './roadlife';   // Living World part 2
 import type { Adv, AdvHost, Adventurers, FoeView, PreyView, BodyView } from './adventurers';   // MP-04-04d; MP-04-04e part 3
 import { Raids, type FightRow } from './raids';   // MP-04-01c
 import { Watch, WATCH, GUARD_FIGHTER, GUARD_CLOSE, townAt, type Guard, type Offender, type Beast } from './watch';   // MP-04-03, the town watch (the PvP law, part 2)
@@ -721,12 +723,47 @@ export class World {
   get now() { return this.tick * MV.STEP; }
   get combatOn() { return !!this.SF; }
   get economyOn() { return !!(this.SF && this.eco); }
+  /* Hearthwake (shared/hearthwake.js, docs/design/HEARTHWAKE.md): 'auto' follows the calendar; a Game Master (or HEARTHWAKE at
+     start) forces it 'on' or 'off' for this realm. Not saved: a restart goes back to the configured mode. */
+  hearthwakeMode: HEARTHWAKE.Mode = 'auto';
+  setHearthwake(mode: unknown) { this.hearthwakeMode = HEARTHWAKE.cleanMode(mode); return this.hearthwakeMode; }
+  hearthwakeOn(now = Date.now()) { return HEARTHWAKE.on(now, this.hearthwakeMode); }
   get gatherOn() { return !!(this.SF && this.res && this.terrain); }
   get craftOn() { return !!(this.SF && this.res && this.res.stations.length); }
   /* a 'combat' event for everyone viewing within the view radius of a point */
   event(realmId: string, x: number, y: number, payload: object) {
     const r2 = this.viewRadius * this.viewRadius;
     for (const v of this.actors.values()) if (v.viewing && v.realmId === realmId && (v.s.x - x) ** 2 + (v.s.y - y) ** 2 <= r2) this.sink(v, 'combat', payload);
+    this.roadNews(realmId, payload);
+  }
+  /* Living World part 2 (roadlife.ts): the realm's news for its criers, taken from the events everyone near is told: a raid striking
+     the merchant, a camp cleared, a boss slain (a species with the boss flag) */
+  private bosses: Set<string> | null = null;
+  private roadNews(realmId: string, p: any) {
+    const rl = this.folk.get(realmId)?.roadlife; if (!rl || !p) return;
+    if (p.k === 'raid' && p.ph === 'strike') rl.addNews({ k: 'raid', road: 'Mynoc road' });
+    else if (p.k === 'camp' && p.ph === 'cleared') rl.addNews({ k: 'camp', camp: p.name || 'A brigands\' camp' });
+    else if (p.k === 'death' && typeof p.name === 'string') {
+      if (!this.bosses) { this.bosses = new Set(); const sp = this.creatureOpts ? this.creatureOpts.data.species : {}; for (const k in sp) if (sp[k].boss) this.bosses.add(sp[k].n); }
+      if (this.bosses.has(p.name)) rl.addNews({ k: 'boss', boss: p.name });
+    }
+  }
+  /* Living World part 2: the bards, criers and encounters' host (roadlife.ts) */
+  private roadHost(realmId: string): RoadHost {
+    const clock = this.creatureOpts!.clock, R2 = (this.viewRadius + FOLK.seenPad) ** 2;
+    return {
+      now: () => this.now, hour: () => clock.hour(), day: () => clock.day ? clock.day() : Math.floor(this.now / (clock.dayMinutes * 60)) + 1,
+      world: r => this.worldOf(r), nextNid: () => this.nextNid++, place: f => this.place(f), unplace: f => this.unplace(f),
+      told: (f, say) => { const m: Record<string, unknown> = say ? { nid: f.nid, act: f.act, doing: f.doing, say } : { nid: f.nid, act: f.act, doing: f.doing }; for (const v of this.actors.values()) if (v.viewing && v.realmId === f.realmId && v.known.has(f)) this.sink(v, 'folk', m); },
+      hears: (r, x, y, rad) => { let n = false; this.near(r, x, y, rad, b => { if (b.kind === 'player' && !(b as Actor).ghost) n = true; }); return n; },
+      seen: (r, x, y) => { for (const a of this.actors.values()) if (a.realmId === r && (a.s.x - x) ** 2 + (a.s.y - y) ** 2 <= R2) return true; return false; },
+      chars: r => { const out: RoadChar[] = []; for (const a of this.actors.values()) if (a.realmId === r) out.push({ nid: a.nid, x: a.s.x, y: a.s.y, ghost: !!a.ghost }); return out; },
+      wild: (r, x, y) => { const p = this.populations.get(r); if (p && p.prot(x, y)) return false; return !(this.res && inPocket(this.res.pockets || [], Math.floor(x), Math.floor(y))); },
+      spawn: (r, type, x, y) => { const p = this.populations.get(r); return p ? p.spawnAt('enc:' + type, x, y) : null; },
+      banish: (r, c) => { const p = this.populations.get(r); if (p) p.banish(c); },
+      shout: (r, c, text) => this.event(r, c.s.x, c.s.y, { k: 'guard', t: c.nid, say: text }),
+      names: () => { const out: Record<string, string> = {}, sp = this.creatureOpts ? this.creatureOpts.data.species : {}; for (const k in sp) out[k] = sp[k].n; return out; },
+    };
   }
   /* MP-05-07c: a living pet in the caster's realm, anyone's (magic.js isLiving: a pet is a friend spell's target, and the anchor of an
      area); the friendly spells (heal, cure, boons, Ward of Protection) and the areas' anchors reach it, never a hostile one */
@@ -813,8 +850,9 @@ export class World {
     const killed = p.hurt(c, r.hit ? r.dmg : 0, a);
     if (killed) { if (a.armed === c.nid) a.armed = 0; this.creatureRemains(a.realmId, type, d, x, y, sect, a.info.name, !!drill, a, c.bag); }
     /* MP-05-10 (game.js killMon): your own weapon's killing blow on your own practice creature counts for its drill; a pet's, a
-       spell's or a bleed's kill, or one on someone else's drill, teaches nothing here */
-    if (killed && drill && drill.owner === a.characterId && r.w && r.w.skill) this.questHappened(a, { type: 'kill', mon: type, practice: drill.key, wskill: r.w.skill, ranged: !!r.w.ammo });
+       spell's or a bleed's kill, or one on someone else's drill, teaches nothing here. Hearthwake: any other creature your own
+       weapon puts down is a kill too (practice null), as offline, for Rest for the Restless */
+    if (killed && r.w && r.w.skill && (!drill || drill.owner === a.characterId)) this.questHappened(a, { type: 'kill', mon: type, practice: drill ? drill.key : null, wskill: r.w.skill, ranged: !!r.w.ammo });
     if (r.hit && r.dmg > 0) this.venomHit(a, p, c, r);   // MP-05-02c: a loaded blade poisons through the wound
     if (r.proc) this.procHit(a, p, c, r);
     /* MP-05-02b, the wide arc (crescent blade, scythe; game.js applyBlow): a melee blow that drew blood also strikes one more foe
@@ -2448,7 +2486,8 @@ export class World {
     r.list.splice(i, 1); if (!r.list.length) a.report = null;
     const L = this.lawOf(a.realmId), res = L.count(id, this.now, r.key + ':' + id); L.reported();
     this.sink(a, 'combat', { k: 'law', ph: 'reported', msg: LAWC.LINES.report(who.name), list: a.report ? a.report.list : [] });
-    if (res.counted) { k.dirty = true; this.lawSaveNow(k); this.sink(k, 'combat', { k: 'law', ph: 'counted', msg: LAWC.LINES.reported(shownName(a.mg as Guise, a.info.name), res.short || 0, res.long || 0) }); this.lawCheck(k); }
+    if (res.counted) { const rl = this.folk.get(a.realmId)?.roadlife; if (rl) rl.addNews({ k: 'murder', victim: shownName(a.mg as Guise, a.info.name), near: rl.nearTown(a.s.x, a.s.y) });   // Living World part 2: the criers call it
+      k.dirty = true; this.lawSaveNow(k); this.sink(k, 'combat', { k: 'law', ph: 'counted', msg: LAWC.LINES.reported(shownName(a.mg as Guise, a.info.name), res.short || 0, res.long || 0) }); this.lawCheck(k); }
     return null;
   }
   /* restored to life: the report is over, and a murderer with five or more short-term counts pays the classic penalty */
@@ -5587,7 +5626,7 @@ export class World {
       /* MP-04-01b: the travelling merchant (server/src/world/merchant.ts) unloads onto the town's shelves, at the build's prices */
       ...(this.eco && this.SF ? { deliver: (town: string, cargo: { id: string; qty: number }[]) => { const m = this.marketOf(realmId); return m ? m.deliver(this.shopPosts(), town, cargo) : 0; },
         prices: () => this.eco!.prices, validItem: (id: string) => !!this.SF.ITEMS[id], rng: this.creatureOpts.sim.stream((this.creatureOpts.seed ?? 2026) + 23, 'merchant:' + realmId), fight: this.merchantFightHost(realmId) } : {}),
-      ...(this.SF ? { adv: this.advHost(realmId) } : {}) }, walk);   // MP-04-04d: the wandering adventurers
+      ...(this.SF ? { adv: this.advHost(realmId), road: this.roadHost(realmId) } : {}) }, walk);   // MP-04-04d: the wandering adventurers; Living World part 2: bards, criers, encounters
     this.folk.set(realmId, t); this.stats.townsfolk = [...this.folk.values()].reduce((n, x) => n + x.list.length, 0);
   }
   /* MP-04-02d (townlife.js lifeGather): a townsperson's stroke at work takes one from the nearest stocked rock face or tree of the
@@ -5716,7 +5755,7 @@ export class World {
     this.questMoves = [];
     if (!B || !d || !givesAt(d, k.post)) return 'There is no such work here.';
     const SF = this.SF, ch = a.ch;
-    const r: QResult = cmd.act === 'accept' ? questAccept(SF, B, ch, d.id, Date.now() / 1000) : cmd.act === 'claim' ? questClaim(SF, B, ch, d.id) : cmd.act === 'more' ? questMore(SF, B, ch, d.id) : { ok: false, reason: 'Unknown quest command.' };
+    const r: QResult = cmd.act === 'accept' ? questAccept(SF, B, ch, d.id, Date.now() / 1000, season => season === HEARTHWAKE.ID && this.hearthwakeOn()) : cmd.act === 'claim' ? questClaim(SF, B, ch, d.id) : cmd.act === 'more' ? questMore(SF, B, ch, d.id) : { ok: false, reason: 'Unknown quest command.' };
     if (!r.ok) return r.reason;
     this.questMoves = r.given.filter(g => g.id !== 'gold').map(g => ({ def: g.id, qty: g.qty, to: a.characterId } as ItemMove)).concat(r.taken.map(t => ({ def: t.def, qty: t.qty, sid: t.sid, from: a.characterId })));
     this.inventoryChanged(a, true);
@@ -6059,7 +6098,7 @@ export class World {
   }
   /* two guilds now stand at war or allied: both are told (their pages recolour the names they see from the view) */
   private guildRelated(realmId: string, a: Guild, b: Guild, k: RelKind) {
-    if (k === 'war') this.stats.guildWars++;
+    if (k === 'war') { this.stats.guildWars++; const rl = this.folk.get(realmId)?.roadlife; if (rl) rl.addNews({ k: 'war', a: b.name, b: a.name }); }   // Living World part 2: the criers call it (b declared, a accepted)
     this.guildTell(realmId, a, k === 'war' ? GUILD_LINES.atWar(b.name) : GUILD_LINES.allied(b.name));
     this.guildTell(realmId, b, k === 'war' ? GUILD_LINES.atWar(a.name) : GUILD_LINES.allied(a.name));
   }

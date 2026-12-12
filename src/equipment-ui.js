@@ -97,7 +97,8 @@ function itemTip(it, o) {
   const cls = it.quality === 'exceptional' ? 'q-exc' : d && d.rare ? 'q-rare' : '';
   let h = `<div class="baghead">${bagIcon(it, o.icon || 48)}<span class="tiptitle ${cls}">${esc(title)}</span></div><div class="tipkv">`;
   for (const [k, v, c] of tipLines(it)) h += `<span>${esc(k)}</span><span class="${c || ''}">${esc(v)}</span>`;
-  h += '</div>'; if (o.compare !== false) h += compareLines(it);
+  h += '</div>'; if (d && d.flavor) h += `<div class="note" style="margin-top:4px;font-style:italic">${esc(d.flavor)}</div>`;   // a keepsake's line (Hearthwake)
+  if (o.compare !== false) h += compareLines(it);
   return h;
 }
 /* the backpack's hover tooltip and selected card keep their old structure (.baghead + spans) with the richer content */
