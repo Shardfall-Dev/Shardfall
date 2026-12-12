@@ -132,6 +132,7 @@ test('the serpent takes the line: it comes ashore after the angler; a new letter
 test('a deep cast in a storm: the sky over the angler comes from the world\'s wall clock, and a storm can raise a serpent', () => {
   const { w, out } = world(); let t = CALM; while (!WX.stormy(WX.at(t, SHORE!.x, SHORE!.y))) t += 600e3; w.wallNow = () => t;
   const a = join(w, 'Finn', SHORE!.x, SHORE!.y); give(a, 'rod'); a.hp = 1e6;   // the test is about the line, not the fight
+  (w as any).crng = () => .03;   // between the calm chance (2 %) and the storm's (4 %): only the storm can raise it (free dice made this a coin toss over 20 casts)
   assert.equal(w.gather('Finn', { op: 'start', x: WRECK!.x, y: WRECK!.y }), null);
   let serpent = false; for (let i = 0; i < 20 && !serpent; i++) { ticks(w, 3); serpent = msgs(out, a, 'gather').some(m => m.k === 'stroke' && m.deep && m.deep.k === 'serpent'); if (!serpent && !msgs(out, a, 'gather').slice(-1)[0]?.k?.startsWith('start')) w.gather('Finn', { op: 'start', x: WRECK!.x, y: WRECK!.y }); }
   assert.ok(serpent, 'a serpent takes the line in the storm');

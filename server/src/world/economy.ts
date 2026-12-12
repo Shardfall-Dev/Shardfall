@@ -85,6 +85,19 @@ export function lessonsFor(SF: any, post: Post, ch: any) {
   return teaches(SF, post).map(k => { const q = SF.SK.trainQuote(ch, k, gold, false), v = ch.skills[k] ? ch.skills[k].v : 0;
     return q.ok ? { skill: k, value: v, to: q.to, price: q.price } : { skill: k, value: v, reason: q.reason }; });
 }
+/* Gold sinks (2026-12-12, docs/design/GOLD_SINKS.md): a paid repair at a keeper who works the piece's craft (SF.NPC_REPAIR, the
+   offline Repair tab, src/mynoc-people.js mypRepair): the price from the backpack, all or nothing, then SF.repair at the keeper's skill
+   with the server's stream. The price goes into the keeper's purse up to its cap, like a purchase (D-03); the rest leaves the world. */
+export function repairAt(SF: any, ch: any, post: Post, it: any, rng: () => number, purse?: { g: number }): Result {
+  if (post.kind !== 'shop' || !SF.NPC_REPAIR.roles[post.role]) return { ok: false, reason: 'This keeper mends nothing.' };
+  if (!it) return { ok: false, reason: 'That item is not with you.' };
+  if (!SF.npcRepairs(post.role, it)) return { ok: false, reason: 'That is not my trade.' };
+  const plan = SF.repairPlan(it); if (!plan.ok) return { ok: false, reason: 'It is ' + plan.reason + '.' };
+  const cost = SF.npcRepairCost(it); if (SF.count(ch.pack, 'gold') < cost) return { ok: false, reason: `That repair costs ${cost} gold.` };
+  const r = SF.repair(it, { skill: SF.NPC_REPAIR.skill, rng }); if (!r.ok) return { ok: false, reason: r.reason };
+  SF.removeQty(ch.pack, 'gold', cost); if (purse) purse.g = Math.min(PURSES.cap, purse.g + cost);
+  return { ok: true, gold: -cost, note: `Mended to ${r.maxc}/${r.maxc} for ${cost} gold.` + (r.lost ? ` The maximum drops by ${r.lost}.` : '') };
+}
 /* one lesson (game.js ACT.train): to upTo (tenths) when the player chose one, all or nothing; else as far as this purse goes; the gold is taken in the same step */
 export function train(SF: any, ch: any, post: Post, k: string, upTo?: number): Result {
   if (!teaches(SF, post).includes(k)) return { ok: false, reason: 'Speak to a teacher of that skill.' };

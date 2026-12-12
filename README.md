@@ -224,6 +224,21 @@ Every backpack item now has a painted tile. QA #434 found 49 items still drawing
 - On a landscape phone a window starts right of the player frame (HP, stamina, mana) and narrows to stay left of the action buttons.
 - On a tablet held upright the online bar sits under the player frame instead of over it.
 - QA-434 W4 checked the online vendor windows and the helm bar end to end against the local stack; the rest worked. Findings are on issue #434.
+## v0.281 — Merge train: gold sinks, monster spread, Steam Deck, QA journeys, item matrix, ship art, soak bots
+
+One build for #448, #449, #450, #440, #442, #439 and #372 (#446 left out). Each part below.
+
+### Gold sinks: paid repairs at every crafting keeper, and an economy sim that plays like players
+- Every keeper who works a craft mends kit for gold in a new **Repair** tab, offline and online: armourers and smiths (metal), tailors and tanners (cloth and leather), fletchers, bowyers and rangers (bows), carpenters (wood). The price is the condition missing × 0.5 % of the piece's shop price a point (at least 2 gold); a repair may cost a little maximum condition, as any repair. Mynoc's armourer, the only one before, charges the same as the rest (it was half). Online: `counter { op: 'repair', at, item }`, journal sink `repair`, the price into the keeper's purse up to its cap (D-03 unchanged).
+- `npm run test:economy` now plays warriors, archers and mages: arrows and reagents bought and used, kit worn by every fight with the server's wear numbers and mended or replaced in town, house deeds bought; `--simple` keeps the old run. 30 game days: sinks take back **34.7 % / 30.4 %** of new gold (seeds 434 / 1; 33.1 % / 25.0 % without house deeds), against **6.8 %** before; supply growth at the end falls from +4.4 % to +3.1 % a day. Decision and table: `docs/design/GOLD_SINKS.md`.
+- Wiki: a "Repairs at a keeper" section on the world page.
+- **Tests:** new `tests/server/unit/repairs.test.ts`; `economy-sim.test.ts` checks repairs, arrows and casts.
+### Monsters spread across the whole world, harder the further out
+
+A survey of every overland spawner (offline and the server export, identical) found strong beasts at a town wall (an ogre camp with a cyclops 20 m from Mynoc's town ground), stray posts on top of named camps and dungeon mouths (a grizzly and bandits 11 m from Wyrmhold's mouth, an ettin, an earth elemental and bandits on Kragmaw's patrol road), a flat difficulty ramp and a few empty stretches. A new pass in `src/wilds.js` (`wildsBalance`, own seeded stream, existing creatures only) keeps anything stronger than difficulty 65 at least 130 m from town ground, clears 42 m round every named camp, fills the wild land that lay more than 85 m from any hostile post, and gives every deep wild cell (over 260 m out) a strong single. Moved posts keep their keys at cap 0, so old saves load. Strong or deadly share of the hostile cap: 4.5 % → 0.4 % at the wall, 23 % deep out; empty wild land 3.0 % → 0.3 %. Server data re-exported. Test: `tests/world-smoke/wilds.py`.
+### Steam Deck: controller play and a Handheld interface size
+Controllers work in the browser (`src/gamepad.js`, Gamepad API): left stick walks (LT runs), A interacts or presses the highlighted window button, B goes back, X arms swings, Y War / Peace, RT next target, LB / RB backpack and character, D-pad hotbar 1–3 and bandage, View map, Menu options, L3 Say, R3 journal; the right stick moves a highlight through the open window. Each button sends the game's own key, so offline and online behave as the keyboard does and rebound keys move with their buttons; windows never stop the walk. Options › Window size gains **Handheld** (windows ×1.3, HUD ×1.25), chosen once by itself when a Steam Deck's own controller is seen on a 1280 × 800 screen. Options › Key bindings lists the buttons. Wiki Controls page: controller table, Playing on Steam Deck, keys brought up to date. Test: `tests/gamepad-smoke/run.py` (fake gamepad; in CI).
+
 ## v0.275 — Phone UI: windows clear of the action buttons, 40 px targets, compact Backpack chips Online (stacked on this): the online bar's buttons are 40 px on touch screens; the Character window keeps its title clear of the bar; the hotbar, bar page, Interact and Cancel buttons are back online once the server holds items; the house placement bar sits low on a landscape phone instead of over the online bar; tablet buttons are 40 px; the turn-sideways gate is for phones only and stays away once dismissed.
 
 QA-434 W3. On a phone, windows open to the left of the action buttons and minimap (Spellbook, Skills, Journal, Options), every button is at least 40 px (helm bar included), the Backpack's two chip rows become one row that scrolls sideways, and the Say bar stops short of Sprint and Peace. Findings: issue #434.
@@ -249,6 +264,23 @@ Ten more original cues. Abeerdoom, Mynoc, Vespar, Brackenwold and Moonglen each 
 ## v0.271 — Daytime town music
 
 Towns by day get their own cue, Market Morning (lute and recorder, an original tune), first in the town playlist beside the older cues. It completes the second score of ten cues.
+### The beacon quest online again (MP-05-10c re-land, QA-434 W1)
+
+- **A Light for the Quay works online.** Quaywarden Brann gives a dry wick (and a spare when one is lost), your own wreck crab rises at the Shore Beacon, the wick lights it in one journaled write, and he pays 40 gold and 5 bandages once. This was built in PR #321 but merged into a branch that had already landed, so it never reached `main`; this re-lands that commit onto v0.270.
+- The dry wick is now a rules item (`src/rules.js`), so the server knows it; `tests/server/unit/item-matrix.test.ts` checks every item, material and quality online and offline.
+### Ship art from Ludo
+
+Player ships are drawn from a Ludo-made medieval cog instead of a flat deck: hull and deck under everyone aboard, mast and sail over them (see-through while you stand aboard), four facings, sloop and caravel. Rendered in Blender (`tools/ships/`), packed into `src/ships-art.js`; docs/art/SHIPS_V1.md. 4.5 Ludo credits. Rules, footprint, planks and the helm bar are unchanged.
+
+### Server: a bot population with roles, ramps to 250 and soaks (MP-10-01)
+
+A crowd of bots that play like players, to test the online server for hours (`docs/server/LOAD_POPULATION.md`). Tests and tools only: the game and the server are unchanged.
+
+- Seven roles over the real gateway: hunters, walkers, miners, traders, bankers, talkers and characters who keep logging out and back in.
+- `npm run test:soak` ramps 25, 100 and 250 bots, or holds a soak (2 h, 24 h), and judges each stage on the server's own numbers (tick time, overruns, command latency, save queue, memory drift, errors, disconnects). It writes a JSON report.
+- Measured in a 4-core cloud container: 250 bots at 13.9 ms a tick (p99 24 ms), one overrun in 2 400 ticks, no errors or disconnects.
+- A manual `Soak (manual)` workflow runs a ramp or a soak of up to 5 hours on GitHub; a short 14-bot run is part of the server tests.
+
 ## v0.270 — Escorts over the water, on the road and across a restart (UOR-1d follow-up)
 
 Travellers at the banks now ask for Brackenwold and Moonglen too (a small fare more): the ferry and the boat carry the traveller along with you. A traveller can be cut down: hostile and territorial creatures go for them when they are the nearer of the two, and at no health the escort fails (no fee, no rest to wait). A journey survives a lost signal, a reload or a server restart (ten minutes): the traveller steps out beside you again with their health and nerve as they were. Offline and online. Design: docs/design/BOARDS_AND_ESCORTS.md.

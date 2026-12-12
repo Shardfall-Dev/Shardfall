@@ -337,19 +337,20 @@ function mypTalk(n) {
   return false;
 }
 
-/* ---------- paid repairs at the armourer (no repair skill needed; the armourer is a master) ---------- */
-const MYP_REPAIR_SKILL = 95;
-function mypRepairCost(it) { const lost = (it.maxc || 100) - (it.cond ?? 100); return Math.max(2, Math.ceil(lost * Math.max(.05, (SF.PRICES[it.id] || 20) / 400))); }
-function mypRepairable() { const out = []; const add = it => { if (it && SF.WEARABLE(it.id) && it.cond !== undefined && it.cond < (it.maxc || 100) && SF.repairSkill(it.id) === 'blacksmithy') out.push(it); };
+/* ---------- paid repairs at a keeper who works a craft (SF.NPC_REPAIR, src/equipment.js: armourers and smiths, tailors and
+   tanners, fletchers and bowyers, carpenters; no repair skill needed, the keeper is a master). Gold sinks, 2026-12-12. ---------- */
+function mypRepairCost(it) { return SF.npcRepairCost(it); }
+function mypRepairable(role) { const out = []; const add = it => { if (it && it.cond !== undefined && it.cond < (it.maxc ?? 100) && SF.npcRepairs(role, it)) out.push(it); };
   for (const s of SF.EQ.SLOT_IDS) add(P.equip[s]); for (const it of P.pack.items) add(it); return out; }
 function mypRepairRows() {
-  const list = mypRepairable(); if (!list.length) return '<p class="note">Nothing of yours needs a smith\'s hand.</p>';
-  return list.map(it => `<div class="row">${rowIcon(it)}<span class="nm">${esc(iname(it))} <span class="note">${it.cond}/${it.maxc || 100}</span></span><span class="v">${mypRepairCost(it)} gp</span>${btn('nrepair', 'Repair', { u: it.uid })}</div>`).join('');
+  const n = P.talkTo, list = n ? mypRepairable(n.role) : []; if (!list.length) return '<p class="note">Nothing of yours needs this keeper\'s hand.</p>';
+  return list.map(it => `<div class="row">${rowIcon(it)}<span class="nm">${esc(iname(it))} <span class="note">${it.cond}/${it.maxc ?? 100}</span></span><span class="v">${mypRepairCost(it)} gp</span>${btn('nrepair', 'Repair', { u: it.uid })}</div>`).join('');
 }
 function mypRepair(d) {
-  const n = P.talkTo; if (!n || n.role !== 'armourer' || dist(n, P) > 4) return; const it = mypRepairable().find(x => x.uid === +d.u); if (!it) return;
+  const n = P.talkTo; if (!n || !SF.NPC_REPAIR.roles[n.role] || dist(n, P) > 4) return;
+  const it = mypRepairable(n.role).find(x => x.uid === +d.u); if (!it) return;
   const cost = mypRepairCost(it); if (SF.count(P.pack, 'gold') < cost) return log('You cannot afford that repair.', '#ffb070');
-  const r = SF.EQ.repairItem(P, { uid: it.uid, skill: MYP_REPAIR_SKILL, rng: R }); if (!r.ok) return log(r.why || 'That cannot be repaired.', '#ffb070');
+  const r = SF.EQ.repairItem(P, { uid: it.uid, skill: SF.NPC_REPAIR.skill, rng: R }); if (!r.ok) return log(r.reason || 'That cannot be repaired.', '#ffb070');
   SF.removeQty(P.pack, 'gold', cost); MYP.events.repairs++; snd('craft.smith'); log(`${n.name.split(',')[0]} repairs it to ${r.maxc}/${r.maxc} for ${cost} gold.` + (r.lost ? ` The maximum drops by ${r.lost}.` : ''), '#7ee08a'); save();
 }
 

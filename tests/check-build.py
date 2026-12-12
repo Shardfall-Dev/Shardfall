@@ -29,7 +29,7 @@ check(not bad and not re.search(r'^(<<<<<<< |>>>>>>> )', html, re.M), 'no merge-
 # Say button, the lesson length). A new button: add it to a set in src/online.js (OW_PAGE_ACTS when its handler already knows ONW),
 # or here if it must stay held online.
 OFFLINE_ONLY = {'allycmd', 'bagtidy', 'gqpay', 'hudmenu', 'ipnodrop', 'journal', 'kbclear', 'kbreset', 'optreset', 'mcharm', 'mgcancel', 'mgo', 'mgto',
-                'nrepair', 'pool', 'qaccept', 'qpay', 'qturn', 'qwick', 'saveexport', 'savenow', 'saveretry', 'statlock', 'wipe', 'wipe2'}
+                'pool', 'qaccept', 'qpay', 'qturn', 'qwick', 'saveexport', 'savenow', 'saveretry', 'statlock', 'wipe', 'wipe2'}
 acts = set()
 for n in sorted(os.listdir('src')):
   if (n.endswith('.js') and n != 'online.js') or n == 'head.html':

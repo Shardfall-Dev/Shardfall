@@ -38,6 +38,7 @@ The database refuses any `UPDATE`, `DELETE` or `TRUNCATE` on the table (trigger 
 | `quest` | source | an optional quest's purse, once per character (MP-05-10, [QUESTS.md](QUESTS.md)) |
 | `shop_buy` | sink | a purchase |
 | `training` | sink | a lesson |
+| `repair` | sink | a paid repair at a keeper who works the piece's craft (gold sinks 2026-12-12, [GOLD_SINKS.md](../design/GOLD_SINKS.md)); the price goes into the keeper's purse up to its cap, like a purchase |
 | `decay` | sink | remains or a pile rot away with gold still in them |
 | `purge` | sink | a deleted character is purged after its recovery window, or its account is deleted, with gold it still held |
 | `quarantine` | sink | gold in a stored row that failed the rules was set aside when its character was loaded (MP-02-05, [ITEM_INTEGRITY.md](ITEM_INTEGRITY.md)) |

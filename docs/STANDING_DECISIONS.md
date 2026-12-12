@@ -86,3 +86,9 @@ Asked where houses may stand, how many per account and how they decay, Asmax ans
 - Houses stand on open wild land anywhere that passes the placement rules, never in towns' guarded ground, the starter grounds, pockets or the old starter island. One house per account.
 - A house is kept by a weekly maintenance fee taken from the owner's bank (or the house's prepaid upkeep purse). It falls only after 4 unpaid weeks, or 90 days without a visit by its owner or a co-owner, with warning stages before either; its contents then lie on the ground for anyone. The numbers are first values in `HOUSE.*`. Details: `docs/design/HOUSING.md`.
 - Coordinator decision (2026-12-11, under Asmax's "don't ask, work non stop", old-school): a character who owns or co-owns a house cannot be deleted, nor its account, until the house is passed on or turned back into its deed (MP-08h-06), or the co-owner leaves the co-owners at the sign. No standing house is ever left to a deleted character. Built in MP-08h-03 (`server/src/characters/service.ts remove`, `server/src/accounts/routes.ts`).
+
+## Gold sinks online (owner, 2026-12-12)
+Told online sinks took back only about 6.5 % of new gold, Asmax answered, word for word: "Ok fucking smash it. What's next".
+- Taken as: strengthen the sinks the old-school way with what exists, no new big systems; D-03 purses, `SF.GEAR_SELL`, trainers, loot and shop prices unchanged.
+- Every keeper who works a craft mends kit for gold, offline and online (`SF.NPC_REPAIR`: condition missing × 0.5 % of the shop price a point, at least 2 gold; the `repair` sink).
+- The economy sim plays warriors, archers and mages with wear, repairs and house deeds by default. Target: recurring sinks take back 25–40 % of new gold; measured 25–33 % (34.7 % / 30.4 % with deeds). Details and the next levers: `docs/design/GOLD_SINKS.md`.
