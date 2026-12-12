@@ -25,6 +25,8 @@
   S.LAND_REACH = 3.5;      // leaving by a plank puts you on standable ground within this of it
   S.HELM_REACH = 3;        // the tillerman hears an order from anyone aboard (the key holder) within this of the deck
   S.HOLD_REACH = 2.2;      // the hold is opened from within this of its hatch (aboard)
+  S.NAV_R = 6;             // open water: within NAV_R tiles of water at least NAV_R from any land. Moats, town rivers and narrow creeks
+                           // (under about 12 tiles across) are left to boats and ferries; harbours, piers and coasts on the open sea stay
   S.POCKET_GAP = 14;       // tiles kept clear round every sealed pocket (dungeon levels, upper storeys): a ship never sails there
   S.BODY = 0.26;           // a body's radius (shared/collision.js BODY)
   S.SIDE_SPEED = 0.6;      // backing and sliding sideways go at this share of full speed
@@ -85,6 +87,29 @@
   /* ---- the sea ----
      sea: { W, H, water(tx, ty) → deep water a hull may cover, pockets: [[x0, y0, x1, y1], …] sealed areas (exclusive ends) }.
      The game passes its own tile test; the server (step 2) the exported world's. */
+  /* openSea(W, H, water) → Uint8Array, 1 where a ship may lie: water(tx, ty) tiles of a body wide enough to sail (owner decision
+     2026-12-12 via the coordinator: ships launch and sail in sea and harbour water only, never the castle moat or a town river).
+     Two chessboard distance passes: d = tiles to the nearest non-water; c = tiles to the nearest "core" (d >= NAV_R); open = c <= NAV_R.
+     A core is NAV_R from land, so the reach of a core never crosses land into a moat behind a wall. Game and server call the same. */
+  S.openSea = (W, H, water, R) => {
+    R = R || S.NAV_R; const N = W * H, d = new Int32Array(N), BIG = 1 << 20;
+    const pass = (a, seed) => {
+      for (let i = 0; i < N; i++) a[i] = seed(i);
+      for (let y = 0; y < H; y++) for (let x = 0, i = y * W; x < W; x++, i++) { let m = a[i]; if (!m) continue;
+        if (x > 0 && a[i - 1] + 1 < m) m = a[i - 1] + 1;
+        if (y > 0) { const j = i - W; if (a[j] + 1 < m) m = a[j] + 1; if (x > 0 && a[j - 1] + 1 < m) m = a[j - 1] + 1; if (x < W - 1 && a[j + 1] + 1 < m) m = a[j + 1] + 1; }
+        a[i] = m; }
+      for (let y = H - 1; y >= 0; y--) for (let x = W - 1, i = y * W + x; x >= 0; x--, i--) { let m = a[i]; if (!m) continue;
+        if (x < W - 1 && a[i + 1] + 1 < m) m = a[i + 1] + 1;
+        if (y < H - 1) { const j = i + W; if (a[j] + 1 < m) m = a[j] + 1; if (x < W - 1 && a[j + 1] + 1 < m) m = a[j + 1] + 1; if (x > 0 && a[j - 1] + 1 < m) m = a[j - 1] + 1; }
+        a[i] = m; }
+    };
+    const wet = new Uint8Array(N); for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) wet[y * W + x] = water(x, y) ? 1 : 0;
+    pass(d, i => wet[i] ? BIG : 0);   // the map's edge is not land: the outer seas stay open
+    const c = new Int32Array(N); pass(c, i => wet[i] && d[i] >= R ? 0 : BIG);
+    const out = new Uint8Array(N); for (let i = 0; i < N; i++) out[i] = wet[i] && c[i] <= R ? 1 : 0;
+    return out;
+  };
   S.tileOk = (sea, tx, ty) => {
     if (tx < 0 || ty < 0 || tx >= sea.W || ty >= sea.H) return false;
     for (const p of sea.pockets || []) if (tx >= p[0] - S.POCKET_GAP && tx < p[2] + S.POCKET_GAP && ty >= p[1] - S.POCKET_GAP && ty < p[3] + S.POCKET_GAP) return false;

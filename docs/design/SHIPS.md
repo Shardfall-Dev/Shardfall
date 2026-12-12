@@ -15,7 +15,8 @@ constant there (`SHIP.*`). The offline game's side is `src/ships.js`.
   He buys an unplaced deed back for 70 %. Deeds are `shipdeed_<kind>`; no other merchant buys them (`nosell`).
 - Prices: the housing scale (a timber cottage is 30,000) times the classic ratio of a small ship to a small house (about a quarter).
 - **Placing**: use the deed from the backpack, tap the water. The spot must be within 10 paces; every tile under the hull must be
-  deep water (`T.WA`) inside the map and at least 14 tiles from every sealed pocket (dungeon levels, the upper-storey sea), clear
+  deep water (`T.WA`) of the open sea or a harbour (`openSea`: within 6 tiles of water at least 6 tiles from land, so never the
+  castle moat, a town river or a narrow creek; decided 2026-12-12 after the playtest) inside the map and at least 14 tiles from every sealed pocket (dungeon levels, the upper-storey sea), clear
   of other ships, and one of the two planks must have standable ground within 3 paces (so it can be boarded where it lies). The
   ship lies side-on to the placer (bow along the shore), anchored and locked. One ship per character for now (`MAX_SHIPS`).
 - Two keys come with it (`shared/locks.js` key items, label "small sloop" / "caravel"): one in the pack, one in the bank.

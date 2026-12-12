@@ -143,12 +143,20 @@ Object.assign(LMD, {
     g.fillStyle = c[0]; g.globalAlpha = .55; annPoly(g, c[0], [[X - 12, Y], [X, Y - 6], [X + 12, Y], [X, Y + 6]]); g.globalAlpha = 1;
     (p.stds || []).forEach((sd, i) => { const ox = X - 6 + i * 8, oy = Y - 2 - i * 2, k = sd.turned ? c : BW_COL.town; g.fillStyle = '#5a3e22'; g.fillRect(ox - 1.5, oy - 80, 3, 80);   // standards turning on the plinth (BW-06)
       annPoly(g, k[0], [[ox + 1, oy - 76], [ox + 16, oy - 72], [ox + 14, oy - 42], [ox + 1, oy - 46]]); if (!sd.turned) { g.fillStyle = 'rgba(176,112,255,.5)'; g.fillRect(ox + 2, oy - 60, 11, 2); } }); },
-  bw_pedestal(g, p) { const X = SX(p.x, p.y), Y = SY(p.x, p.y), c = BW_COL[p.holder] || BW_COL.town; annShadow(g, X + 4, Y + 2, 16, 6);
-    annPoly(g, '#b2aea4', [[X - 12, Y - 2], [X, Y + 4], [X + 12, Y - 2], [X + 10, Y - 26], [X, Y - 22], [X - 10, Y - 26]]); annPoly(g, '#8c887e', [[X, Y + 4], [X + 12, Y - 2], [X + 10, Y - 26], [X, Y - 22]]);
-    annPoly(g, '#cfcbc0', [[X - 12, Y - 26], [X, Y - 32], [X + 12, Y - 26], [X, Y - 20]]);
-    if (p.empty) return;
-    g.fillStyle = '#5a3e22'; g.fillRect(X - 1.5, Y - 92, 3, 66); g.fillStyle = '#c9a646'; g.beginPath(); g.arc(X, Y - 94, 3, 0, 7); g.fill();
-    annPoly(g, c[0], [[X + 1, Y - 86], [X + 8, Y - 82], [X + 6, Y - 44], [X + 1, Y - 40]]); g.fillStyle = c[1]; g.fillRect(X + 2, Y - 70, 5, 2); g.fillRect(X + 2, Y - 58, 4, 2); },
+  bw_pedestal(g, p) { const X = SX(p.x, p.y), Y = SY(p.x, p.y), c = BW_COL[p.holder] || BW_COL.town; annShadow(g, X + 4, Y + 3, 24, 9);   // playtest 2026-12-12: a town standard in the strongholds' stone, at the banner stone's scale
+    // two worn steps, as the plinths (the strongholds' palette)
+    annPoly(g, '#9a968c', [[X - 22, Y - 1], [X, Y - 12], [X + 22, Y - 1], [X, Y + 10]]); annPoly(g, '#77736a', [[X - 22, Y - 1], [X, Y + 10], [X, Y + 15], [X - 22, Y + 4]]); annPoly(g, '#5f5c55', [[X, Y + 10], [X + 22, Y - 1], [X + 22, Y + 4], [X, Y + 15]]);
+    annPoly(g, '#a6a297', [[X - 14, Y - 6], [X, Y - 13], [X + 14, Y - 6], [X, Y + 1]]); annPoly(g, '#827e74', [[X - 14, Y - 6], [X, Y + 1], [X, Y + 5], [X - 14, Y - 2]]); annPoly(g, '#67645c', [[X, Y + 1], [X + 14, Y - 6], [X + 14, Y - 2], [X, Y + 5]]);
+    // the block, as the banner stone: lit west face, shaded east face, a capstone, the town's mark cut in it
+    annPoly(g, '#8a877e', [[X - 9, Y - 4], [X, Y], [X, Y - 34], [X - 9, Y - 38]]); annPoly(g, '#6d6a62', [[X, Y], [X + 9, Y - 4], [X + 9, Y - 38], [X, Y - 34]]);
+    annPoly(g, '#b2aea4', [[X - 11, Y - 38], [X, Y - 43], [X + 11, Y - 38], [X, Y - 33]]); annPoly(g, '#8c887e', [[X - 11, Y - 38], [X, Y - 33], [X, Y - 31], [X - 11, Y - 36]]); annPoly(g, '#716e66', [[X, Y - 33], [X + 11, Y - 38], [X + 11, Y - 36], [X, Y - 31]]);
+    g.fillStyle = 'rgba(30,26,22,.55)'; g.fillRect(X - 6, Y - 26, 4, 1); g.fillRect(X - 5, Y - 23, 2, 6); g.fillRect(X - 7, Y - 20, 6, 1);   // a carved cross-mark
+    g.fillStyle = c[1]; g.fillRect(X + 3, Y - 26, 3, 3);   // the holder's stud (the town's bronze while it is home)
+    // the iron socket and the pole, the crossbar and the hanging standard (as the banner stone's); bare: an empty socket and a hanging chain
+    g.fillStyle = '#3c3f44'; g.fillRect(X - 3, Y - 47, 6, 6);
+    if (p.empty) { g.fillStyle = '#2c2e32'; g.fillRect(X - 1, Y - 46, 2, 2); g.strokeStyle = '#55585e'; g.lineWidth = 1; g.beginPath(); g.moveTo(X + 3, Y - 44); g.quadraticCurveTo(X + 8, Y - 36, X + 9, Y - 30); g.stroke(); return; }
+    g.fillStyle = '#4a3418'; g.fillRect(X - 1.5, Y - 112, 3, 66); g.fillRect(X - 15, Y - 104, 30, 3); g.fillStyle = '#c9a646'; g.beginPath(); g.arc(X, Y - 114, 3, 0, 7); g.fill(); g.fillRect(X - 16.5, Y - 104.5, 3, 4); g.fillRect(X + 13.5, Y - 104.5, 3, 4);
+    bwBanner(g, X - 12, Y - 101, c, 24, 34, 1.2); g.fillStyle = c[2]; g.fillRect(X - 3, Y - 82, 6, 6); },
   bw_fallen(g, p) { const X = SX(p.x, p.y), Y = SY(p.x, p.y), c = BW_COL.town; annShadow(g, X, Y + 2, 26, 6);   // a standard on the ground (BW-06)
     g.strokeStyle = '#5a3e22'; g.lineWidth = 3; g.beginPath(); g.moveTo(X - 26, Y + 4); g.lineTo(X + 24, Y - 6); g.stroke();
     annPoly(g, c[0], [[X - 4, Y], [X + 18, Y - 5], [X + 20, Y + 6], [X - 2, Y + 10]]); g.fillStyle = '#b070ff'; g.globalAlpha = .35 + .25 * Math.sin(GT * 4); g.beginPath(); g.ellipse(X, Y + 2, 28, 10, 0, 0, 7); g.fill(); g.globalAlpha = 1; },

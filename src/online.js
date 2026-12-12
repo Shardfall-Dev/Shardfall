@@ -2063,6 +2063,7 @@ function owBannerPanel() {
     if (a.later) h += `<p class="note">${a.later | 0} away will be asked when they next come into the world.</p>`;
     h += `<div class="acts">${btn('bwconfirm', 'Swear the guild', {}, 'ac')}${btn('bwview', 'Not now', {})}</div>`;
   } else if (far) h += '<p class="note">Stand at the banner stone to swear or resign.</p>';
+  else if (!mine && ghActive()) h += `<div class="acts"><button class="btn sm" disabled aria-disabled="true" title="Greenhands cannot join the war">Swear to the ${esc(S.name)}</button></div><p class="note">Greenhands cannot join the war. Your Greenhand standing ends after 5 hours of play, or say "I renounce my Greenhand standing" twice to give it up now.</p>`;   // playtest 2026-12-12: greyed with its reason (the server refuses a Greenhand's swear)
   else if (!mine) h += `<div class="acts">${btn('bwswear', 'Swear to the ' + esc(S.name), {}, open[side] ? 'ac' : '')}</div><p class="note">Only one character of an account may be sworn. A guildmaster swears the whole guild; a member of a guild cannot swear alone. Leaving takes 7 days, and you may not swear again for 7 days after.</p>`;
   else if (!b.resigning) h += `<div class="acts">${btn('bwresign', b.guild ? 'Resign the guild from the side' : 'Resign from the side', {})}</div><p class="note">You stay sworn, and an enemy, for 7 days after you resign.</p>`;
   if (mine && !b.resigning) {   // BW-05: the daily gift to a member of your side you have chosen

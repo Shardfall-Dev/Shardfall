@@ -17,7 +17,8 @@ for (const d of SHX.ITEMS()) { SF.ITEMS[d.id] = { id: d.id, n: d.n, kg: d.kg, ca
 function shipSea() {
   if (SHIPV.sea) return SHIPV.sea;
   const pockets = LEVELS.map(L => [L.x0, L.y0, L.x0 + LV, L.y0 + LV]); if (typeof STOREY_SEA !== 'undefined') pockets.push([STOREY_SEA.x0, STOREY_SEA.y0, STOREY_SEA.x1, STOREY_SEA.y1]);
-  return SHIPV.sea = { W, H, water: (x, y) => tAt(x, y) === T.WA && !VOID[y * W + x], pockets };
+  const open = SHX.openSea(W, H, (x, y) => tAt(x, y) === T.WA && !VOID[y * W + x]);   // sea and harbour water only, never a moat or a town river
+  return SHIPV.sea = { W, H, water: (x, y) => open[y * W + x] === 1, pockets };
 }
 const shipById = id => SHIPV.list.find(s => s.id === id) || null;
 const shipOf = e => e && e.ship ? shipById(e.ship) : null;
