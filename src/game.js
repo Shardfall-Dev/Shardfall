@@ -65,6 +65,7 @@ function archetypeOf(e) {
 function idKey(e, a) {
   if (a === 'player') return { id: 'player:' + (e.id || 'p1') };
   if (a === 'hireling') return { prefix: 'npc', name: e.aid || e.name };
+  if (e.roadId) return { id: e.roadId };   // a passer-by on the road (src/roadlife.js): not a named townsperson
   if (e.kind === 'npc') return { prefix: 'npc', name: e.name };
   if (e.restoreId) return { id: e.restoreId, prefix: 'mon:' + (e.type || 'x') };   // a saved creature keeps its id (phase 6)
   const prefix = (e.kind === 'pet' ? (a === 'summon' ? 'summon' : 'pet') : 'mon') + ':' + (e.type || 'x');
@@ -1152,7 +1153,7 @@ function openCorpse(c) {
   if (!lootGuard(c, 2)) return;
   const tok = P.opening = GT + .35; at(.35, () => { if (P.opening !== tok) return; P.opening = 0; if (lootGuard(c, 3, true)) { P.lootOpen = c; openPanel('loot'); sndAt('loot.rummage', c); } });
 }
-function talk(n) { if (n.escort) { say(n, pick(['Lead on, I will keep close.', 'Mind the road.', 'How far is it?']), 3); return; }   /* UOR-1d */ if (lawRefuses(n)) return; if (!P.ghost && n.name) questEvent({ type: 'talk', npc: n.name });   /* Stage 5: a starter errand can send you to speak to someone */ if (advTalk(n)) return; if (n.dev) return say(n, n.nav && n.nav.state === 'moving' ? 'On my way to ' + (n.nav.goal.name || 'somewhere') + '.' : 'Just passing through.'); if (!P.ghost && teachesHere(n)) { P.talkTo = n; return openPanel('trainer'); } if (lifeTalk(n)) return; if (annTalk(n)) return; if (n.role === 'assay' || n.role === 'qsmith') { if (P.ghost) return; P.talkTo = n; return openPanel('guild'); } if (n.role === 'quaywarden') { if (P.ghost) return resurrect(); P.talkTo = n; return openPanel('quest'); } if (n.role === 'healer' || n.role === 'guard') { if (P.ghost) return resurrect(); say(n, n.role === 'guard' ? 'Keep the peace inside the Quay.' : 'Rest easy. Bind at the shrine if you travel.'); return; } P.talkTo = n; openPanel(n.role === 'banker' || n.role === 'campbank' ? 'bank' : n.role === 'trainer' ? 'trainer' : 'shop'); }
+function talk(n) { if (n.escort) { say(n, pick(['Lead on, I will keep close.', 'Mind the road.', 'How far is it?']), 3); return; }   /* UOR-1d */ if (lawRefuses(n)) return; if (!P.ghost && n.name) questEvent({ type: 'talk', npc: n.name });   /* Stage 5: a starter errand can send you to speak to someone */ if (advTalk(n)) return; if (rlTalk(n)) return; if (n.dev) return say(n, n.nav && n.nav.state === 'moving' ? 'On my way to ' + (n.nav.goal.name || 'somewhere') + '.' : 'Just passing through.'); if (!P.ghost && teachesHere(n)) { P.talkTo = n; return openPanel('trainer'); } if (lifeTalk(n)) return; if (annTalk(n)) return; if (n.role === 'assay' || n.role === 'qsmith') { if (P.ghost) return; P.talkTo = n; return openPanel('guild'); } if (n.role === 'quaywarden') { if (P.ghost) return resurrect(); P.talkTo = n; return openPanel('quest'); } if (n.role === 'healer' || n.role === 'guard') { if (P.ghost) return resurrect(); say(n, n.role === 'guard' ? 'Keep the peace inside the Quay.' : 'Rest easy. Bind at the shrine if you travel.'); return; } P.talkTo = n; openPanel(n.role === 'banker' || n.role === 'campbank' ? 'bank' : n.role === 'trainer' ? 'trainer' : 'shop'); }
 
 /* ---------- world population ---------- */
 function populate() {
@@ -1169,6 +1170,7 @@ function populate() {
   lifePopulate(npc); advPopulate(npc);   // advPopulate: the NPC adventurers (v0.36, src/adventurers.js)   // Living World phase 4: homes, workplaces, routines, residents, guard patrols, the travelling merchant (src/townlife.js)
   if (!ecoRestore()) for (let i = 0; i < 12; i++) { for (const s of SPAWNS) s.next = 0; spawnTick(true); }   // a save with its creatures brings them back (phase 6); otherwise the world fills fresh
   storeyLodgers(npc);   // the King's Rest's guests, who sleep upstairs (src/storeys.js); last, so no older actor's id moves
+  rlPopulate(npc);   // Living World part 2: the town criers and travelling bards (src/roadlife.js), after every older actor
 }
 const SHOPS = { provisioner: ['hatchet', 'pickaxe', 'knife', 'rod', 'tongs', 'sewkit', 'cloth', 'vial', 'bandage', 'lanternoil', 'cookedmeat', 'shirt', 'trousers', 'shoes', 'cloak', 'lute', 'lockpick', 'repairkit'], smith: ['dagger', 'kryss', 'spear', 'sword', 'battleaxe', 'glaive', 'mace', 'waraxe', 'hammer', 'ironbar', 'ringmail_tunic', 'ringmail_sleeves', 'ringmail_gloves', 'ringmail_leggings', 'chain_coif', 'chain_tunic', 'chain_leggings', 'plate_gorget', 'plate_chest', 'plate_arms', 'plate_gauntlets', 'plate_leggings', 'bascinet', 'open_helm', 'closed_helm', 'plate_helm', 'buckler', 'metal_shield', 'kite_shield'], workshop: ['shortbow', 'crossbow', 'heavycrossbow', 'arrow', 'bolt', 'pine', 'buckler', 'wooden_shield', 'strap', 'trapkit', 'repairkit'], apothecary: ['reedash', 'shelldust', 'marshroot', 'lanternoil', 'blacksalt', 'vial', 'draught', 'antidote', 'manatonic', 'stamtonic', 'cinder'], outlaw: ['bandage', 'draught', 'arrow', 'cookedmeat', 'cloth', 'vial', 'reedash', 'marshroot', 'knife', 'dagger', 'lockpick', 'venom', 'trapkit'] };
 /* Weapon System V1.1: the 33 new weapons are sold where their trade is (smith: metal, workshop: wood and ammo weapons, provisioner: kitchen blades) */
@@ -1204,7 +1206,7 @@ function update(dt) {
     if (!inCombat() && !P.poison) P.hp = Math.min(SF.maxHp(P), P.hp + (P.fed > GT ? 1 : .1) * dt);
     if (P.poison && GT >= P.poison.next) { P.poison.next = GT + SF.POISON_GAP; damagePlayer(SF.POISON[P.poison.tier], null, 'poison'); if (P.poison && --P.poison.ticks <= 0) P.poison = null; }
   }
-  procTick(); lawTick(); advWorldTick(); npcdTick(); ambTick(); navTick(); ecoTick(); bdTick(dt);   /* UOR-1d: an escorted traveller walks your trail (src/boards-ui.js) */ const aiT0 = DEV.on ? performance.now() : 0;
+  procTick(); lawTick(); advWorldTick(); npcdTick(); ambTick(); rlTick(dt); navTick(); ecoTick(); bdTick(dt);   /* UOR-1d: an escorted traveller walks your trail (src/boards-ui.js) */ const aiT0 = DEV.on ? performance.now() : 0;
   for (const e of ents.slice()) {                                    // every actor is driven by its controller; corpses are objects that decay
     if (e.gone || e === P || e.escort) continue;   // an escorted traveller is driven by bdTick, not by a routine
     if (e._paceLeft > 0 && monPaceSkip(e, dt)) continue;   // a creature off screen on its slower pace (MON_PACE)
@@ -2515,7 +2517,7 @@ function questMarkers(g, S) {
   if (qw && (s === 0 || s === 2 || (s === 1 && !hasWick()) || beaconOwed())) mk(qw.x, qw.y, s === 2 || beaconOwed() ? '?' : '!', 80);
   if (s === 1 && hasWick()) mk(LM.beacon.x + .5, LM.beacon.y + .5, '!', 70);
   for (const G of GUILDS) { if (!G.npc) continue; const n = gqNpc(GQD[G.q[0]]); if (!n || n.gone) continue; let ch = null;
-    for (const id of G.q) { const q = gq(id), d = GQD[id]; if (gqReady(id) || (q.s === 'done' && gqOwed(id))) { ch = '?'; break; } if (!ch && q.s === 'none' && sv(d.skill) >= d.min && (!d.after || gq(d.after).s === 'done')) ch = '!'; }
+    for (const id of G.q) { const q = gq(id), d = GQD[id]; if (gqSeasonOff(id)) continue; if (gqReady(id) || (q.s === 'done' && gqOwed(id))) { ch = '?'; break; } if (!ch && q.s === 'none' && sv(d.skill) >= d.min && (!d.after || gq(d.after).s === 'done')) ch = '!'; }
     if (ch) mk(n.x, n.y, ch, 80); }
   if (o && o.id && o.at && !o.at.kind && !P.ghost) { mk(o.at.x + .5, o.at.y + .5, '!', 54);
     const [tx, ty] = S(o.at.x + .5, o.at.y + .5), [px, py] = S(P.x, P.y), d = Math.hypot(o.at.x + .5 - P.x, o.at.y + .5 - P.y), on = tx > 40 && tx < VW - 40 && ty > 70 && ty < VH - 70;
@@ -3110,13 +3112,14 @@ function render() {
   const wf = Math.floor(GT * 2) % 3, vis = [];
   for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) { const X = SX(x, y), Y = SY(x, y); if (X < camX - TW || X > camX + vw + TW || Y < camY - TH || Y > camY + vh + 120) continue; if (inDun && (VOID[y * W + x] || levelAt(x, y) !== inDun)) continue; const t = tAt(x, y); if (Y < camY + vh + TH) { const gid = ENVOK ? (!inDun ? (kitGroundId(t, x, y) || worldGroundId(t, x, y) || envGroundId(t, x, y, wf)) : dunGroundId(t, x, y)) : null; if (gid) envDraw(ctx, gid, x, y); else ctx.drawImage(ground(t, x, y, wf), X - 34, Y - 2); } if (TALL[t]) vis.push({ d: x + y + 1, x, y, t }); const k = y * W + x, pc = PIECES.get(k); if (pc) { const inF = ST && ST.foot.has(k); for (const p of pc) if (!inDun || p.dun) { if (ST && !p.up && (inF || storeyUnder(ST, p))) { if (p.stair === ST) vis.push({ d: ST.host.x + ST.host.y - 2.5, p }); continue; } vis.push({ d: p.d, p }); } } }   // underground: only a level's own props (p.dun), and nothing outside the level
   if (ENVOK && !inDun) for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) { const X = SX(x, y), Y = SY(x, y); if (X < camX - TW || X > camX + vw + TW || Y < camY - TH || Y > camY + vh + TH) continue; envOverlay(ctx, tAt(x, y), x, y); }
+  if (!inDun && !ST && typeof hwGround === 'function') hwGround(ctx, x0, x1, y0, y1, camX, camY, vw, vh);   // Hearthwake: snow on the ground in towns (src/hearthwake.js)
   if (ST) for (const k of ST.foot) if (!ST.hole || !ST.hole.has(k)) { const x = k % W, y = (k - x) / W; vis.push({ d: x + y - 2, fl: [x, y] }); }   // the upper floor, under everything on it
   const eSt = e => STOREYK.size ? storeyOf(e.x, e.y) : null, inPk = (e, es) => ST ? (es === ST ? 1 : es || ST.foot.has(Math.floor(e.y) * W + Math.floor(e.x)) ? -1 : 0) : es ? -1 : 0;   // 1: upstairs with you, -1: out of sight
   for (const e of ents) if (e.kind === 'corpse' && !e.gone) { const pk = inPk(e, eSt(e)); if (pk < 0) continue; if (pk) { ctx.setTransform(1, 0, 0, 1, -CAM.x, -CAM.y); drawCorpse(e); ctx.setTransform(1, 0, 0, 1, -camX, -camY); } else drawCorpse(e); }
   for (const e of ents) { if (e.kind === 'corpse' || e.gone) continue; if (e.hidden && e !== P) continue; const pk = inPk(e, eSt(e)); if (pk < 0) continue; const X = SX(e.x, e.y) - (pk ? CAM.x : camX), Y = SY(e.x, e.y) - (pk ? CAM.y : camY); if (X < -100 || X > vw + 100 || Y < -20 || Y > vh + 120) continue; vis.push({ d: e.x + e.y - (pk ? sox + soy : 0), e, pk }); }
   vis.sort((a, b) => a.d - b.d); for (const v of vis) { if (v.e) { if (v.pk) { ctx.setTransform(1, 0, 0, 1, -CAM.x, -CAM.y); drawEnt(v.e); ctx.setTransform(1, 0, 0, 1, -camX, -camY); } else drawEnt(v.e); } else if (v.p) drawPiece(ctx, v.p); else if (v.fl) envDraw(ctx, ST.host.floor, v.fl[0], v.fl[1], STOREY_H); else { const kit = ENVOK && !inDun; if (kit && v.t === T.TR && inFront(v.x, v.y)) ctx.globalAlpha = .45; if (!(kit && envTall(ctx, v.t, v.x, v.y)) && !(inDun && ENVOK && dunTall(ctx, v.t, v.x, v.y))) drawTall(v.t, v.x, v.y); ctx.globalAlpha = 1; } }
   if (ST) ctx.setTransform(1, 0, 0, 1, -CAM.x, -CAM.y); drawEffects();
-  drawLight(LW, LH, CAM.x, CAM.y); devDraw(camX, camY);
+  drawLight(LW, LH, CAM.x, CAM.y); if (typeof hwFall === 'function') hwFall(LW, LH, camX, camY, inDun || !!ST); devDraw(camX, camY);   // Hearthwake: falling snow (src/hearthwake.js)
   mctx.setTransform(1, 0, 0, 1, 0, 0); mctx.imageSmoothingEnabled = false; mctx.drawImage(LB, 0, 0, LW * DP, LH * DP);
   drawOverlay(CAM.x, CAM.y);
 }
@@ -3480,6 +3483,7 @@ function optionsPanel() {
   h += row('Remember window positions', onoff('optremember', SETTINGS.winRemember !== false));
   h += row('Window layout', btn('optreset', 'Reset layout'), 'Puts every window back in its first place. Classic bag arrangements are kept.');
   h += '<div class="sec">Controls</div><div class="grid2">' + btn('zoom', 'Zoom ×' + ZOOM) + btn('names', SETTINGS.names === false ? 'Names: off' : 'Names: on') + btn('mirror', SETTINGS.mirror ? 'Right-handed layout' : 'Left-handed layout') + btn('sprintt', SETTINGS.stickSprint ? 'Stick sprint: on (push far)' : 'Stick sprint: off (button only)') + btn('open', 'Key bindings', { p: 'keys' }) + btn('open', 'Abilities', { p: 'abilities' }) + '</div>';
+  h += row('Winter snow', onoff('optsnow', SETTINGS.snow !== false), 'During Hearthwake (18 December to 6 January): falling snow, and snow on the ground in towns. Turn it off on a slow phone; the festive lights stay.');
   h += row('Reduced gore', onoff('optgore', SETTINGS.gore === 'reduced'), 'Wyrmhold\'s severed heads become carved wooden effigies, its blood dark water, its carcasses sacks. Nothing else changes.');
   if (typeof ONW !== 'undefined' && ONW && ONW.ignores) {   // MP-08a: online, the players whose speech you do not hear
     h += '<div class="sec">Ignored players</div>' + (ONW.ignores.length ? ONW.ignores.map(e => `<div class="row"><span class="nm">${esc(e.name || 'Someone')}</span>${btn('ignore', 'Hear again', { id: e.id, op: 'remove' })}</div>`).join('') : '<p class="note">Nobody. Choose another player, press ⋯ and Ignore to stop hearing what they say.</p>');
@@ -3558,6 +3562,7 @@ const ACT = {
   zoom: () => { ZOOM = ZOOMS[(ZOOMS.indexOf(ZOOM) + 1) % ZOOMS.length]; resize(); renderPanel(); }, mirror: () => { SETTINGS.mirror = !SETTINGS.mirror; document.body.classList.toggle('mirror', SETTINGS.mirror); saveSettings(); renderPanel(); },
   speak: () => chatOpen(),
   names: () => { SETTINGS.names = SETTINGS.names === false; saveSettings(); renderPanel(); },
+  optsnow: () => { SETTINGS.snow = SETTINGS.snow === false; saveSettings(); renderPanel(); },   // Hearthwake (src/hearthwake.js)
   optgore: () => { SETTINGS.gore = SETTINGS.gore === 'reduced' ? 'full' : 'reduced'; saveSettings(); if (typeof whGoreApply === 'function') whGoreApply(); renderPanel(); },
   sprintt: () => { SETTINGS.stickSprint = !SETTINGS.stickSprint; saveSettings(); renderPanel(); }, sprint: () => { if (P.ghost) return; if (!P.sprintOn && P.stam < 5) return log('Too tired to sprint.', '#ffb070'); P.sprintOn = !P.sprintOn; }, mute: () => { muted = !muted; SETTINGS.muted = muted; saveSettings(); SFXA.setMuted(muted); renderPanel(); }, music: () => { SFXA.musicOn = !SFXA.musicOn; SETTINGS.music = SFXA.musicOn; saveSettings(); renderPanel(); }, savenow: () => { log(save() ? 'Saved.' : 'Save failed. Check browser storage.'); },
   wipe: () => { const el = $('#panel .pb'); if (!el.querySelector('[data-a=wipe2]')) el.insertAdjacentHTML('beforeend', '<p>Delete this character for good? ' + btn('wipe2', 'Yes, delete', {}, 'on') + '</p>'); }, wipe2: () => { const why = wipeRefused(); if (why) { closePanel(); return log(why, '#ff6a5a'); } try { localStorage.removeItem(SAVEKEY); deletingSave = true; } catch (e) { return log('Could not delete the saved character.'); } location.reload(); },
@@ -3698,6 +3703,7 @@ const GUILDS = [
   { k: 'abjoinery', n: 'Hartwood’s Joinery', npc: 'carpenter', town: 'abeerdoom', who: 'Edwin Hartwood, joiner', where: 'at Hartwood’s Joinery', buys: 'Sells hatchets, boards and shields, and wants good timber.', q: ['TJ1'] },
   { k: 'abfishhall', n: 'Netmenders’ Fish Hall', npc: 'fishmonger', town: 'abeerdoom', giver: 'Dunstan Reel', who: 'Dunstan Reel, fishmonger', where: 'at the Netmenders’ Fish Hall', buys: 'Buys fresh fish, and sells rods.', q: ['FS1'] },
   { k: 'aboutfit', n: 'The Exchange Hall outfitters', npc: 'outfitter', town: 'abeerdoom', who: 'Wendel Crane, outfitter', where: 'at the Exchange Hall', buys: 'Sells bedrolls, kindling and travel gear.', q: ['CF1'] },
+  { k: 'abkingsrest', n: 'The King’s Rest', npc: 'innkeeper', town: 'abeerdoom', giver: 'Maud Ashgrove', season: 'hearthwake', who: 'Maud Ashgrove, innkeeper', where: 'at the King’s Rest inn', buys: 'Keeps the King’s Rest, and its great hearth, which burns till dawn on the longest night.', q: ['HW1', 'HW2', 'HW3'] },   // Hearthwake (winter event, shared/hearthwake.js): shown only while the feast runs
   { k: 'abdock', n: 'The Docks', npc: 'rogue', town: 'abeerdoom', who: 'Nell Cutter, dock fixer', where: 'on the Silver Net quay', buys: 'Teaches hiding, lockpicking and stealing, no questions asked.', q: ['HD1'] },
   { k: 'mining', n: 'Mining', npc: 'assay', who: 'Dena, assaymaster', buys: 'Buys named ore and ingots, and pays for prospecting.', q: ['M1'] },
   { k: 'smithing', n: 'Blacksmithing', npc: 'qsmith', who: 'Mara, quay smith', buys: 'Buys fittings and arms, and orders repairs.', q: ['S1'] },
@@ -3845,7 +3851,33 @@ const GQD = {
     steps: [
       { t: 'Hide yourself (use Hiding from the abilities list and stay still until it works)', short: 'Hide successfully', need: 1, ev: e => e.type === 'hide' ? 1 : 0, at: () => gqNpc(GQD.HD1) }],
     reward: { gold: 10 }, done: '“There, and gone. Keep that for the day you need to be somewhere else. Mind the watch: I never saw you.”',
-    next: 'More starter errands open in a later build.' } };
+    next: 'More starter errands open in a later build.' },
+  /* Hearthwake (the winter launch event, shared/hearthwake.js, docs/design/HEARTHWAKE.md): Maud Ashgrove's three errands, in order,
+     offered only while the feast runs (season); once taken they can be finished after it. Deliveries leave the pack (a sink), the
+     greetings count 'talk', the restless dead count 'kill' by your own weapon (server/src/world/quests.ts too). */
+  HW1: { id: 'HW1', guild: 'abkingsrest', npc: 'innkeeper', town: 'abeerdoom', giver: 'Maud Ashgrove', skill: 'lumberjacking', min: 0, plain: true, season: 'hearthwake', n: 'Logs for the Long Night',
+    say: '“Hearthwake is on us, love. On the longest night every hearth in Anniabreen burns till dawn, so the restless dead find no cold house to creep into, and the King’s Rest keeps the biggest fire in the city. The woodpile never lasts. Bring me four pine logs: chop them in the woods outside the gates (here is a hatchet, if you have none), or buy them, I won’t ask.”',
+    grant: [{ id: 'hatchet', qty: 1, ifNone: true }],
+    steps: [
+      { t: 'Bring Maud 4 pine logs (fell them outside the city walls with a hatchet)', short: 'Bring 4 pine logs', deliver: { id: 'pine', n: 4 }, at: () => gqNpc(GQD.HW1) }],
+    reward: { gold: 15 }, done: '“That’ll see us to midnight at least. Bless you. Sit by it a while, you’ve earned the warmth.”',
+    next: 'Maud has a greeting to send round the city (The Hearthwake Greeting).' },
+  HW2: { id: 'HW2', guild: 'abkingsrest', npc: 'innkeeper', town: 'abeerdoom', giver: 'Maud Ashgrove', skill: 'lumberjacking', min: 0, plain: true, season: 'hearthwake', after: 'HW1', n: 'The Hearthwake Greeting',
+    say: '“Old custom: on Hearthwake you carry the greeting to your neighbours, “warm hearth till dawn”, and they owe you a smile for it. My legs won’t do the rounds this year. Take it for me to Brother Cael at the House of the White Hand, Hal Brightwater at his provisions on the Exchange, and Aldous Penwright at the West Bank. Speak to each of them.”',
+    grant: [],
+    steps: [
+      { t: 'Carry the greeting to Brother Cael at the House of the White Hand', short: 'Greet Brother Cael', need: 1, ev: e => e.type === 'talk' && e.npc.startsWith('Brother Cael') ? 1 : 0, at: () => gqNpc(GQD.BD1) },
+      { t: 'Carry the greeting to Hal Brightwater at Brightwater Provisions', short: 'Greet Hal Brightwater', need: 1, ev: e => e.type === 'talk' && e.npc.startsWith('Hal Brightwater') ? 1 : 0, at: () => gqNpc(GQD.FP1) },
+      { t: 'Carry the greeting to Aldous Penwright at the West Bank', short: 'Greet Aldous Penwright', need: 1, ev: e => e.type === 'talk' && e.npc.startsWith('Aldous Penwright') ? 1 : 0, at: () => gqNpc(GQD.BK1) }],
+    reward: { gold: 10, items: [{ id: 'cookedmeat', qty: 2, n: 'two slices of roast for the road' }] }, done: '“They all sent it back, did they? Good. Here, roast from the spit, for the road.”',
+    next: 'Maud has one more errand, for the longest night itself (Rest for the Restless).' },
+  HW3: { id: 'HW3', guild: 'abkingsrest', npc: 'innkeeper', town: 'abeerdoom', giver: 'Maud Ashgrove', skill: 'lumberjacking', min: 0, plain: true, season: 'hearthwake', after: 'HW2', n: 'Rest for the Restless',
+    say: '“Here is the part the children aren’t told. The dead in the cemetery past the north road feel the cold more than we do, and on the long nights they walk. Every Hearthwake someone goes out and lays a few of them back to rest, so the city can keep its feast. Put two of the restless dead down with your own weapon. Go by daylight if you can, and come back to the fire.”',
+    grant: [],
+    steps: [
+      { t: 'Lay 2 of the restless dead to rest with your own weapon (skeletons, zombies, ghouls: the cemetery north of the city)', short: 'Lay 2 restless dead to rest', need: 2, ev: e => e.type === 'kill' && SF_HEARTHWAKE.UNDEAD.includes(e.mon) ? 1 : 0, at: () => TUT_SPOT.grave() }],
+    reward: { gold: 25, items: [{ id: 'hearthstar', qty: 1, n: 'a Hearthwake star' }] }, done: '“Then the city sleeps warm tonight, thanks to you. Take this: a Hearthwake star, carved and gilded. Hang it in your window, and whoever is lost will find the way home.”',
+    next: 'Warm hearth till dawn. Hearthwake comes again next winter.' } };
 /* Stage 2 helpers: the melee weapon families Hale drills, the war-mode key, day and night, the dagger chance, and where the work is */
 const TUT_MELEE = ['swordsmanship', 'macefighting', 'fencing'];
 const tutMelee = w => !!w && TUT_MELEE.includes(w.skill) && !w.ammo && w.fam !== 'Unarmed';
@@ -3909,7 +3941,7 @@ function questEvent(e) {
 const npcAvail = n => !!n && !n.gone && !n.ghost && !n.downed && !n.npcDead && !(n.life && n.life.doing === 'sleep' && n.life.goal && n.life.goal.act === 'sleep');
 function gqAt(id) { const d = GQD[id], n = P.talkTo; if (d && npcAvail(n) && !P.ghost && gqGiver(d, n) && dist(n, P) <= 4) return true; log('You are too far away.', '#ffb070'); closePanel(); return false; }
 function gqAccept(id) {
-  const d = GQD[id]; if (gq(id).s !== 'none') return; if (sv(d.skill) < d.min) return log(`Needs ${SF.SKILL[d.skill].n} ${d.min}.`, '#ffb070');
+  const d = GQD[id]; if (gq(id).s !== 'none') return; if (gqSeasonOff(id)) return log(`${SF_HEARTHWAKE.NAME} is over. ${d.giver || 'The giver'} has that work again from ${SF_HEARTHWAKE.opensText()}.`, '#ffb070'); if (sv(d.skill) < d.min) return log(`Needs ${SF.SKILL[d.skill].n} ${d.min}.`, '#ffb070');
   if (d.after && gq(d.after).s !== 'done') return log(`Finish ${GQD[d.after].n} first.`, '#ffb070');
   if (!gqGrant(gqGrantList(d))) return log('Your pack is too full to take the practice materials. Make room first.', '#ffb070');
   gqAll()[id] = { s: 'active', p: [], at: GT }; P.cx.track = id; snd('quest.accept');
@@ -3952,6 +3984,7 @@ function guildObjective() {
 const rwItem = i => i.n || 'a fresh ' + SF.ITEMS[i.id].n.toLowerCase();
 function gqRewardText(d) { return `${d.reward.gold} gold${(d.reward.items || []).map(i => ' and ' + rwItem(i)).join('')}`; }
 function gqBlock(id) {
+  if (gqSeasonOff(id)) return '';
   const d = GQD[id], q = gq(id); let h = `<div class="sec">${esc(d.n)}${d.plain ? '' : ` <span class="note">· ${SF.SKILL[d.skill].n} ${d.min}</span>`}</div>`;
   if (q.s === 'none' && d.after && gq(d.after).s !== 'done') return h + `<p class="note">After ${esc(GQD[d.after].n)}.</p>`;
   if (q.s === 'none') { h += `<p>${d.say}</p>`; if (d.town) h += `<p class="note">Steps: ${d.steps.map(s => esc(stepShort(s))).join('; ')}. Reward: ${esc(gqRewardText(d))}.</p>`; h += sv(d.skill) >= d.min ? `<div class="row">${btn('gqacc', 'Accept: ' + d.n, { q: id }, 'ac')}</div>` : `<p class="note">${d.under ? esc(d.under) + ' ' : ''}Come back at ${SF.SKILL[d.skill].n} ${d.min} (you have ${sv(d.skill).toFixed(1)}).</p>`; }
@@ -3966,7 +3999,9 @@ function guildPanel() {
   return [n.name, h];
 }
 /* a giver who also teaches or sells (Greta Delve) keeps her lessons; her quest sits under them */
-const gqHere = n => Object.keys(GQD).filter(id => GQD[id].town && gqGiver(GQD[id], n));
+const gqHere = n => Object.keys(GQD).filter(id => GQD[id].town && gqGiver(GQD[id], n) && !gqSeasonOff(id));
+/* Hearthwake (shared/hearthwake.js): a seasonal quest not yet taken is offered only while its feast runs (src/hearthwake.js hwOn) */
+function gqSeasonOff(id) { const d = GQD[id]; return !!(d && d.season && gq(id).s === 'none' && !(typeof hwOn === 'function' && hwOn())); }
 /* Tobias tops up the practice iron once, when every bar or strap he gave is spent and no dagger came of it */
 const gqMoreOk = id => id === 'ED1' && gq(id).s === 'active' && gqStep(id) === 0 && !gq(id).more && (SF.count(P.pack, 'ironbar') < 1 || SF.count(P.pack, 'strap') < 1);
 const GQ_MORE = { ED1: [{ id: 'ironbar', qty: 2 }, { id: 'strap', qty: 2 }] };   // the one top-up of practice iron (also the server's, MP-05-10: exported with the quests)
@@ -3978,6 +4013,9 @@ function npcTip(id) {
   if (id === 'FI1') { const i = gqStep(id), ore = SF.countMat(P.pack, 'ore', 'iron'); return i === 0 ? (findTool('pickaxe') ? '“Right at the mine mouth, on the mountain face. Swing at the rock.”' : '“No pick? Hal Brightwater sells them on the square.”') : i === 1 ? (ore >= 3 ? '“The mine forge is west of here. Open crafting at the forge and smelt iron.”' : '“A bad smelt eats an ore. Back to the same face for another three.”') : '“Show me the bar, and keep it.”'; }
   if (id === 'BK1') return gqStep(id) === 0 ? '“Open the bank here and press Deposit all gold.”' : '“Press Withdraw beside anything in your bank box.”';
   if (id === 'FP1') return gqStep(id) === 0 ? '“Talk to Hal and open the Buy tab.”' : '“Open the Sell tab; sell back what you bought. Not starter gear.”';
+  if (id === 'HW1') return SF.count(P.pack, 'pine') >= 4 ? '“Lovely, hand them over.”' : findTool('hatchet') ? '“Out through any gate to the pines. Four logs, love.”' : '“No hatchet? Hal Brightwater sells them, or buy the logs.”';
+  if (id === 'HW2') return ['“Brother Cael, at the House of the White Hand.”', '“Hal Brightwater, on the Exchange.”', '“Aldous Penwright, at the West Bank.”'][Math.max(0, gqStep(id))] || '“Back to me, then.”';
+  if (id === 'HW3') return tutDay() ? '“The cemetery past the north road. Daylight is kinder.”' : '“Night now. The dead are up in numbers; mind yourself out there.”';
   if (id === 'BD1') return SF.count(P.pack, 'bandage') ? '“Use a bandage from your pack. You must be hurt to be bound.”' : '“Out of bandages? Hal Brightwater sells them.”';
   if (id === 'MG1') return '“Open your spellbook, tap a spell, then tap a target (yourself for Lesser Mend). You need the reagents and the mana.”';
   if (id === 'TM1') return '“Hares and rats need no skill. Use Taming, stand still beside it.”';
@@ -4006,9 +4044,10 @@ function guildJournal() {
   let h = home ? '<p class="note">Work is on offer in Abeerdoom, and four guilds work by the Saltmarsh Quay bank. Anyone may take any path, in any order, at any time.</p>' : '<p class="note">Four guilds work within a short walk of the Quay bank. Paths run in order; start any of them at any time.</p>';
   h += gqRecHtml();
   for (const G of gl) {
+    if (G.season && G.q.every(gqSeasonOff)) continue;   // Hearthwake: out of season and never taken, the inn's errands are not listed
     h += `<div class="sec">${G.n} <span class="note">· ${esc(G.who)}</span></div>`;
     if (G.later) { h += '<p class="note">This guild opens in a later build.</p>'; continue; }
-    for (const id of G.q) { const d = GQD[id], q = gq(id), tr = P.cx.track === id;
+    for (const id of G.q) { if (gqSeasonOff(id)) continue; const d = GQD[id], q = gq(id), tr = P.cx.track === id;
       const tb = q.s !== 'done' ? btn('gqtrack', tr ? 'Tracking' : 'Track', { q: id }, tr ? 'ac' : '') : '';
       if (q.s === 'none' && d.after && gq(d.after).s !== 'done') h += `<div class="row"><span class="nm" style="opacity:.6"><b>${esc(d.n)}</b> <span class="note">after ${esc(GQD[d.after].n)}</span></span></div>`;
       else if (q.s === 'none') h += `<div class="row"><span class="nm"><b>${esc(d.n)}</b> <span class="note">${d.plain ? '' : SF.SKILL[d.skill].n + ' ' + d.min + ' · '}speak to ${esc(G.who.split(',')[0])}</span></span>${tb}</div>`;
@@ -4584,6 +4623,7 @@ function spawnMon(type, dx = 3, dy = 0) { const d = MON[type]; if (!d) return nu
 /* __SF is a development and test hook (the browser suites drive the game through it). It is not a security boundary: anything
    here is reachable from the console in an offline single-player game, and a multiplayer server must not trust the client. */
 window.__SF = { trainerHint, paintPlayerDoll, WILDS, h3ClothTint, MON_PACE, EXP, LEVELS, MKT, REC, expDev, expEnd, expLoad, expPrey, expRegister, expRegisterBell, expSave, expStart, expTick, mktBuy, mktDefs, mktDeliver, mktDev, mktKeepers, mktLeft, mktLoad, mktPriceOf, mktSave, mktSell, mktSellPrice, mktShop, mktTick, mktTownPrices, patGatherAdv, patSettleAdv, recDev, recHealers, recRegen, recSeek, recTick, bsLoad, drawBestiary, bsVariantOf, BALIAS, BSR, BSM, BMOB, B2, B2_REF, B2_LOG, B2_SITES, MSI, SKD, ARMORED, SPECIES_CLASS, CHAT, chatOpen, chatClose, chatSay, chatHear, NPM, npRel, NPL, MYNOC_PLAN, AB_PLAN, AB, abZone, abAudience, abCourtOpen, abObjective, questObjective, abMineAt, missFx, monCalm, ecoSortieEnd, PATROL, patPlan, patRoute, patGround, patEncTick, patGather, patSettle, patDev, patRoads, AMB, ambTick, ambStart, ambSpot, ambRoad, ambCamp, ambEscort, ambOnDepart, ambSave, ambLoad, ambDev, escortThink, REMAINS, remainsSave, remainsLoad, traderUnload, get DP() { return DP; }, get DPR() { return DPR; }, get ZOOM() { return ZOOM; }, BB_BUDGET, LB, SAVE, saveData, get saveLocked() { return saveLocked; }, NPCD, CRIM, npcDies, npcdReturn, npcdTick, npcdLooted, npcdById, npcdSave, npcdLoad, crimPreyFor, crimBodyFor, lawOutlawSeen, advGeo, ADV, npcUp, advTick, advThink, advDamaged, advDies, advResurrect, advCast, advSave, advLoad, advInspect, advDev, advPickGround, advTalk, advLooted, advById, advChoice: advSpellChoice, get LAW() { return LAW; }, LAWF, LAW_WITNESS, lawAggress, lawCallOut, lawCrime, lawWitness, lawDowned, lawReport, lawRefuses, lawGuardTarget, lawRegion, notoOf, notoColor, lawSave, lawLoad, toggleArm, attackTick, FRAME_ERR, SHRINES, los, NPCF, NPC_FIGHT, NPC_DOWN_TIME, npcArm, damageNpc, npcEngage, npcCombatant, npcUp, npcSave, ecoTargetable, readSave, validateSave, get WS() { return WS; }, dist, closePanel, lifeSave, LIFE, LIFE_SCHED, lifeTick, lifeResume, lifeInspect, lifeTownGeo, lifeTalk, talk, ECO, ECOS, ECO_FACTIONS, factionOf, ecoThink, ecoInspect, ecoRegionCounts, ecoSave, ecoEnemy, ecoSeesPlayer, spawnTick, ecoTick, rmEnt, ecoP, ecoActivity, ecoSenseOf, ecoSenseCtx, get CRE() { return CRE; }, sndAt, beastSprite, FRONT, annWarp, annUnwarp, ANN_RIGID, get ANN_BOUNDS() { return ANN_BOUNDS; }, STAIRS, KBUILD, insideBuild, NAV, navTo, navStep, navStatic, navRequest, navTick, navGraph, navPlaces, devTraveller, lightNow, hourOfDay, STEPPER, simStep, get ALPHA() { return ALPHA; }, DEV, setDoor, SIM, simAdopt, archetypeOf, damageActor, aidOf, CONTROL, inspect: e => SIM.inspect(e, e ? Object.assign({ tick: e === P || !!CONTROL[e.ctrl] }, e === P ? { hp: [Math.round(P.hp), SF.maxHp(P)] } : null) : null), LOG, spawnMon, ANN, annTravel, annGateTo, get miniImg() { return miniImg; }, canStand, drawMap, openScreen, closeScreen, get SCREEN() { return SCREEN; }, get PANEL_K() { return PANEL; }, GW: W, GH: H, BESTIARY, bestiaryPose, get BSI() { return BSI; }, aiMon, setRng: f => { R = f || Math.random; procSeed(f ? 0x9e3779b9 : (Date.now() ^ 0x5bd1e995)); }, RES, gq, GQD, gqStep, gqReady, gqHere, tutTick, TUT_SPOT, TUT_PRACTICE, questEvent, startCraft, startSurvey, finishStroke, migrateSave, save, get CUI() { return CUI; }, isQuayNode, QUAY_ROCKS, QUAY_TREES, guildObjective, moveBy, BUILD, LM, protAt, zoneAt, BLK, levelAt, get Q() { return Q(); }, get P() { return P; }, ents, update, render, tapWorld, interact, useSlot, castSlot, toggleArm, ACT, MON, SF, get GT() { return GT; }, get CAM() { return CAM; }, startGather, nodeAt, CHESTS, TRAPS, openPanel, get PANEL() { return PANEL; }, get AIM() { return AIM; }, releaseHeld, tAt, T, finishGather, nodeStock, SHRINES, STATIONS, damagePlayer, DOORS, useDoor, surfaceStep, damageMon, killMon, addEnt, openCorpse, JOY, firstAid, firstAidOther, finishFirstAid, swingAt, strikeOne, applyBlow, fighter, allyOf, allyDies, damageAlly, allyCommand, anatomyCheck, weaponChanged, findTool, makeAlly, FX, EFX, tSet, refreshHud, SPAWNS, screenOf: e => ({ x: (SX(e.x, e.y) - CAM.x) / CAM.f, y: (SY(e.x, e.y) - CAM.y) / CAM.f }), get W() { return wDef(); }, procSeed, toggleWar, setWar, warOf, armOn, warDefend, stanceClip, playerClip, HERO3D: typeof HERO3D !== 'undefined' ? HERO3D : null, H3, gaitOf, gaitFrame, h3Outfit, h3Pieces, h3Whole, h3Stack, h3Body, h3Weapon, h3Clip, drawPlayer3D, TD, PIECES, MAPROT, MV, mapPt, drawNpc3D, finishCraft, interactExtra, monStrike, pctText, petTick, stairFollowers, worldTick, scoreList, scorePick, skipGT: d => { GT += d; } };
+Object.assign(window.__SF, { RL, RLG, rlDev, rlTick, rlGrid, rlPlan, rlNews, rlBardPos, rlEncStart, rlTownName });   // Living World part 2 (src/roadlife.js)
 Object.assign(window.__SF, { SHOPS, MYP, ABL, mypSellRate, mypRepair, mypPopulate });
 Object.assign(window.__SF, { ACT, dropPile, lootGuard, ghostBody, playerDies, resurrect, finishSkin, skin, rmEnt, addEnt });   // loot/carve guards (v0.106), for the browser suites   // Mynoc's people (src/mynoc-people.js)
 Object.assign(window.__SF, { CEMETERIES, CEM_LOG, CEM_SPAWNS, CEM_LOOT, CEM_LICH_DELAY, cemAt, cemLoot, cemZoneAt, killMon, ecoNight, ENV_SPR }); Object.defineProperty(window.__SF, 'CEMK', { get: () => CEMK });   // town cemeteries (src/cemeteries.js)   // Mynoc's people (src/mynoc-people.js)
