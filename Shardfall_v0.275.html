@@ -2814,6 +2814,16 @@ SF.GEAR_SELL = { step: .2, cap: 2 };
 SF.itemWt = it => SF.itemKg(it) * SF.WU;
 SF.repairSkill = id => { const d = SF.ITEMS[id]; if (d.repair) return d.repair; if (d.fam && EQ.FAMILIES[d.fam].repair) return EQ.FAMILIES[d.fam].repair;
   const w = d.wpn && SF.WEAPONS[d.wpn]; if (w && w.ammo) return 'bowcraft'; if (w && w.mat === 'wood') return 'carpentry'; if (d.armor === 'cloth' || d.armor === 'leather') return 'tailoring'; return 'blacksmithy'; };
+/* Paid repairs at a keeper's counter (gold sinks, owner go-ahead 2026-12-12, docs/design/GOLD_SINKS.md): the keepers who work a craft
+   mend what that craft mends, as Mynoc's armourer always did offline. The price is the condition missing × the item's list price ×
+   perPoint (at least minPerPoint a point, at least min); the keeper repairs at skill 95 (SF.repairRisk), so a repair may cost
+   maximum condition like any other and a piece worn under 40 % of its first maximum must be replaced. Game and server share this. */
+SF.NPC_REPAIR = { skill: 95, perPoint: 1 / 200, minPerPoint: .1, min: 2,
+  roles: { armourer: ['blacksmithy'], smith: ['blacksmithy'], weaponsmith: ['blacksmithy'], tailor: ['tailoring'], tanner: ['tailoring'],
+    fletcher: ['bowcraft'], ranger: ['bowcraft'], workshop: ['bowcraft', 'carpentry'], carpenter: ['carpentry'] } };
+SF.npcRepairs = (role, it) => !!(it && SF.ITEMS[it.id] && SF.WEARABLE(it.id) && (SF.NPC_REPAIR.roles[role] || []).includes(SF.repairSkill(it.id)));
+SF.npcRepairCost = it => { const R = SF.NPC_REPAIR, mx = it.maxc === undefined ? 100 : it.maxc, lost = Math.max(0, mx - (it.cond === undefined ? mx : it.cond));
+  return Math.max(R.min, Math.ceil(lost * Math.max(R.minPerPoint, (SF.PRICES[it.id] || 20) * R.perPoint))); };
 
 /* ---------------- character totals ---------------- */
 EQ.equipKg = ch => { let k = 0; for (const s in ch.equip || {}) if (ch.equip[s]) k += SF.itemKg(ch.equip[s]) + (ch.equip[s].items ? SF.containerKg(ch.equip[s]) : 0); return k; };
@@ -13845,19 +13855,20 @@ function mypTalk(n) {
   return false;
 }
 
-/* ---------- paid repairs at the armourer (no repair skill needed; the armourer is a master) ---------- */
-const MYP_REPAIR_SKILL = 95;
-function mypRepairCost(it) { const lost = (it.maxc || 100) - (it.cond ?? 100); return Math.max(2, Math.ceil(lost * Math.max(.05, (SF.PRICES[it.id] || 20) / 400))); }
-function mypRepairable() { const out = []; const add = it => { if (it && SF.WEARABLE(it.id) && it.cond !== undefined && it.cond < (it.maxc || 100) && SF.repairSkill(it.id) === 'blacksmithy') out.push(it); };
+/* ---------- paid repairs at a keeper who works a craft (SF.NPC_REPAIR, src/equipment.js: armourers and smiths, tailors and
+   tanners, fletchers and bowyers, carpenters; no repair skill needed, the keeper is a master). Gold sinks, 2026-12-12. ---------- */
+function mypRepairCost(it) { return SF.npcRepairCost(it); }
+function mypRepairable(role) { const out = []; const add = it => { if (it && it.cond !== undefined && it.cond < (it.maxc ?? 100) && SF.npcRepairs(role, it)) out.push(it); };
   for (const s of SF.EQ.SLOT_IDS) add(P.equip[s]); for (const it of P.pack.items) add(it); return out; }
 function mypRepairRows() {
-  const list = mypRepairable(); if (!list.length) return '<p class="note">Nothing of yours needs a smith\'s hand.</p>';
-  return list.map(it => `<div class="row">${rowIcon(it)}<span class="nm">${esc(iname(it))} <span class="note">${it.cond}/${it.maxc || 100}</span></span><span class="v">${mypRepairCost(it)} gp</span>${btn('nrepair', 'Repair', { u: it.uid })}</div>`).join('');
+  const n = P.talkTo, list = n ? mypRepairable(n.role) : []; if (!list.length) return '<p class="note">Nothing of yours needs this keeper\'s hand.</p>';
+  return list.map(it => `<div class="row">${rowIcon(it)}<span class="nm">${esc(iname(it))} <span class="note">${it.cond}/${it.maxc ?? 100}</span></span><span class="v">${mypRepairCost(it)} gp</span>${btn('nrepair', 'Repair', { u: it.uid })}</div>`).join('');
 }
 function mypRepair(d) {
-  const n = P.talkTo; if (!n || n.role !== 'armourer' || dist(n, P) > 4) return; const it = mypRepairable().find(x => x.uid === +d.u); if (!it) return;
+  const n = P.talkTo; if (!n || !SF.NPC_REPAIR.roles[n.role] || dist(n, P) > 4) return;
+  const it = mypRepairable(n.role).find(x => x.uid === +d.u); if (!it) return;
   const cost = mypRepairCost(it); if (SF.count(P.pack, 'gold') < cost) return log('You cannot afford that repair.', '#ffb070');
-  const r = SF.EQ.repairItem(P, { uid: it.uid, skill: MYP_REPAIR_SKILL, rng: R }); if (!r.ok) return log(r.why || 'That cannot be repaired.', '#ffb070');
+  const r = SF.EQ.repairItem(P, { uid: it.uid, skill: SF.NPC_REPAIR.skill, rng: R }); if (!r.ok) return log(r.reason || 'That cannot be repaired.', '#ffb070');
   SF.removeQty(P.pack, 'gold', cost); MYP.events.repairs++; snd('craft.smith'); log(`${n.name.split(',')[0]} repairs it to ${r.maxc}/${r.maxc} for ${cost} gold.` + (r.lost ? ` The maximum drops by ${r.lost}.` : ''), '#7ee08a'); save();
 }
 
@@ -20096,10 +20107,10 @@ const PANELS = {
     h += '<div class="sec">Pack</div>'; for (const it of P.pack.items) if (SF.ITEMS[it.id].trade) h += `<div class="row">${rowIcon(it)}<span class="nm">${esc(iname(it))}</span>${it.id === 'bank_note' ? btn('notecash', 'Cash', { u: it.uid }, 'ac') : ''}${btn('dep', 'Deposit', { u: it.uid })}</div>`;
     for (const s of SF.EQ.SLOT_IDS) { const it = P.equip[s]; if (it && SF.ITEMS[it.id].trade) h += `<div class="row">${rowIcon(it)}<span class="nm">${esc(iname(it))} <span class="note">worn</span></span>${btn('depeq', 'Deposit', { s })}</div>`; }
     return [P.talkTo ? P.talkTo.name : 'Bank', h]; },
-  shop: () => { const n = P.talkTo; if (!npcAvail(n) || dist(n, P) > 4) return null; const stock = SHOPS[n.role] || [], work = gqHere(n), oc = typeof owShopNums === 'function' ? owShopNums(n) : null; const tab = PTAB || (work.some(id => gqReady(id) || (gq(id).s === 'done' && gqOwed(id))) ? 'work' : 'buy'); let h = `<div class="tabs">${btn('tab', 'Buy', { t: 'buy' }, tab === 'buy' ? 'ac' : '')}${btn('tab', 'Sell', { t: 'sell' }, tab === 'sell' ? 'ac' : '')}${SF.SK.TRAINERS[n.role] ? btn('tab', 'Lessons', { t: 'learn' }, tab === 'learn' ? 'ac' : '') : ''}${work.length ? btn('tab', 'Work' + (work.some(id => gq(id).s === 'none') ? ' !' : ''), { t: 'work' }, tab === 'work' ? 'ac' : '') : ''}${n.role === 'armourer' ? btn('tab', 'Repair', { t: 'repair' }, tab === 'repair' ? 'ac' : '') : ''}<span class="note" style="margin-left:auto">${SF.count(P.pack, 'gold')} gold${tab === 'sell' && (oc ? oc.purse !== undefined : mktPurse(n) !== null) ? ' · keeper has ' + (oc ? oc.purse : mktPurse(n)) : ''}</span></div>`;
+  shop: () => { const n = P.talkTo; if (!npcAvail(n) || dist(n, P) > 4) return null; const stock = SHOPS[n.role] || [], work = gqHere(n), oc = typeof owShopNums === 'function' ? owShopNums(n) : null; const tab = PTAB || (work.some(id => gqReady(id) || (gq(id).s === 'done' && gqOwed(id))) ? 'work' : 'buy'); let h = `<div class="tabs">${btn('tab', 'Buy', { t: 'buy' }, tab === 'buy' ? 'ac' : '')}${btn('tab', 'Sell', { t: 'sell' }, tab === 'sell' ? 'ac' : '')}${SF.SK.TRAINERS[n.role] ? btn('tab', 'Lessons', { t: 'learn' }, tab === 'learn' ? 'ac' : '') : ''}${work.length ? btn('tab', 'Work' + (work.some(id => gq(id).s === 'none') ? ' !' : ''), { t: 'work' }, tab === 'work' ? 'ac' : '') : ''}${SF.NPC_REPAIR.roles[n.role] ? btn('tab', 'Repair', { t: 'repair' }, tab === 'repair' ? 'ac' : '') : ''}<span class="note" style="margin-left:auto">${SF.count(P.pack, 'gold')} gold${tab === 'sell' && (oc ? oc.purse !== undefined : mktPurse(n) !== null) ? ' · keeper has ' + (oc ? oc.purse : mktPurse(n)) : ''}</span></div>`;
     if (tab === 'work') h += work.map(gqBlock).join('');
     else if (tab === 'learn') h += trainerRows(n);
-    else if (tab === 'repair') h += mypRepairRows();   // paid repairs at Mynoc's armourer (src/mynoc-people.js)
+    else if (tab === 'repair') h += mypRepairRows();   // paid repairs at a crafting keeper (SF.NPC_REPAIR; src/mynoc-people.js)
     else if (tab === 'buy') for (const id of oc && oc.stock ? oc.stock.map(r => r.itemDef) : stock) { const p = oc && oc.stock ? oc.stock.find(r => r.itemDef === id).price : mktPriceOf(n, id), left = oc && oc.stock ? (oc.stock.find(r => r.itemDef === id).left || '') : mktLeft(n, id), out = left === 'sold out'; const st = SF.ITEMS[id].stack; h += `<div class="row">${rowIcon({ id })}<span class="nm">${esc(SF.itemName({ id, qty: 1 }))}${left ? ` <span class="note">${left}</span>` : ''}</span><span class="v">${p} gp</span>${out ? '' : btn('buy', 'Buy', { id, n: 1 })}${st && !out ? btn('buy', '×10', { id, n: 10 }) : ''}</div>`; }   // v0.92: today's price and what is left (src/market.js); online the server's shelf (MP-04-01)
     else for (const it of P.pack.items) { if (!SF.ITEMS[it.id].trade || it.id === 'gold' || SF.ITEMS[it.id].nosell) continue; const p = oc && oc.offers ? oc.offers[it.sid] : mktSellPrice(n, it); if (p === undefined) continue; h += `<div class="row">${rowIcon(it)}<span class="nm">${esc(iname(it))}</span><span class="v">${p} gp ea</span>${btn('sell', 'Sell 1', { u: it.uid })}${it.qty > 1 ? btn('sell', 'All', { u: it.uid, all: 1 }) : ''}</div>`; }
     return [n.name, h]; },
@@ -26153,7 +26164,7 @@ if (typeof window !== 'undefined' && window.__GM) Object.assign(window.__GM, { i
   P.HELP_STUCK_HOURS = 6;             // MP-08d: one self-help journey per account this often
   P.HOTBAR_SLOTS = 12;   // MP-05-03b: the page keeps 9 (three pages of three); a little room
   P.CAST_OPS = ['prep', 'release', 'cancel', 'meditate'];   // MP-05-06: prepare a spell, release the held one at a target (nid: yourself, a character or a creature; MP-05-06b: rune, or x and y, for the travel spells), let it go
-  P.COUNTER_OPS = ['open', 'buy', 'sell', 'deposit', 'depositgold', 'depositworn', 'withdraw', 'train', 'quest', 'note', 'cash', 'charter', 'escort', 'stable', 'claim', 'beast'];   // stable / claim (UOR-5a): leave a pet with a stablemaster, take one back; beast (UOR-5b): buy a pack animal   // note / cash (UOR-1a): write a bank note for qty gold out of the bank; cash the note item (backpack or bank) into the bank; charter: found a guild at a bank (MP-08c)
+  P.COUNTER_OPS = ['open', 'buy', 'sell', 'deposit', 'depositgold', 'depositworn', 'withdraw', 'train', 'quest', 'note', 'cash', 'charter', 'escort', 'stable', 'claim', 'beast', 'repair'];   // repair: a paid repair at a crafting keeper (gold sinks, 2026-12-12)   // stable / claim (UOR-5a): leave a pet with a stablemaster, take one back; beast (UOR-5b): buy a pack animal   // note / cash (UOR-1a): write a bank note for qty gold out of the bank; cash the note item (backpack or bank) into the bank; charter: found a guild at a bank (MP-08c)
   P.BOARD_OPS = ['read', 'post', 'remove'];   // UOR-9b: the notice board at a town's bank (docs/design/BOARDS_AND_ESCORTS.md)
   P.BOARD_TITLE_MAX = 200; P.BOARD_TEXT_MAX = 1000;   // characters sent; the rules then cut a title to 40 and a notice to 240
   P.ESCORT_ACTS = ['take', 'claim', 'drop'];   // UOR-1d: counter { op: 'escort', at, act, offer? } at a bank
@@ -26233,7 +26244,7 @@ if (typeof window !== 'undefined' && window.__GM) Object.assign(window.__GM, { i
       if (p.op === 'quest' ? !(typeof p.quest === 'string' && /^[A-Z][A-Z0-9]{1,7}$/.test(p.quest) && P.QUEST_ACTS.includes(p.act)) : has(p, 'quest') || has(p, 'act')) return p.op === 'quest' ? 'quest needs quest (an id) and act (' + P.QUEST_ACTS.join(', ') + ')' : 'quest and act are for quest';
       if (has(p, 'pet') && !(p.op === 'stable' && Number.isSafeInteger(p.pet) && p.pet > 0)) return 'pet must be a creature id, for stable';
       if (has(p, 'row') && !(p.op === 'claim' && typeof p.row === 'string' && /^[A-Za-z0-9:_.-]{1,64}$/.test(p.row))) return 'row must be a stabled pet id, for claim';
-      const need = { open: [], buy: ['itemDef'], sell: ['item'], deposit: ['item'], depositgold: [], depositworn: ['slot'], withdraw: ['item'], train: ['skill'], quest: ['quest', 'act'], note: ['qty'], cash: ['item'], charter: ['name', 'abbr'], stable: ['pet'], claim: ['row'], beast: ['itemDef'] }[p.op];
+      const need = { open: [], buy: ['itemDef'], sell: ['item'], deposit: ['item'], depositgold: [], depositworn: ['slot'], withdraw: ['item'], train: ['skill'], quest: ['quest', 'act'], note: ['qty'], cash: ['item'], charter: ['name', 'abbr'], stable: ['pet'], claim: ['row'], beast: ['itemDef'], repair: ['item'] }[p.op];
       for (const k of need) if (!has(p, k)) return p.op + ' needs ' + k;
       return null;
     },
@@ -26824,7 +26835,7 @@ if (typeof window !== 'undefined' && window.__GM) Object.assign(window.__GM, { i
   };
   return M;
 });
-const SF_RELEASE = {"build":"0.275","protocol":8,"rules":"5acba39b3918253af98ca47dcb3456cc613795912cc408e3703bad0390b23640"};
+const SF_RELEASE = {"build":"0.275","protocol":8,"rules":"7f4901363eefa8c616258157481fbe736b542d42128e5c12e8bcf594da1c1b51"};
 /* ---------- online play (Server Foundation v1): accounts, the online roster and the alpha presence lobby ----------
    The title screen offers Play Offline (the single-player game, saved in this browser, exactly as before) and Play Online.
    Online talks to the Shardfall server on the same origin (server/; docs/server/). It never reads or writes the offline save
@@ -27894,7 +27905,7 @@ const OW_KEYS_ITEMS = new Set(['c', 'C', 'b', 'B', 'i', 'I']);   // C the paper 
 /* online item UI (Server Items v1): panels and views that only draw are allowed; item changes are sent to the server */
 const OW_UI = new Set(['tfmore', 'bag', 'gear', 'eqwin', 'eqclose', 'eqsel', 'bagfilter', 'bagsort', 'baginspect', 'close', 'tab', 'gearart', 'page', 'assign', 'setslot', 'gqtrack', 'gqrechide']);   // gqtrack / gqrechide: tracking a quest is this page's own (MP-05-10)   // page, assign, setslot: the hotbar (MP-05-03), kept by the server since MP-05-03b (owHotbarSync)
 const OW_ITEM_ACTS = new Set(['equip', 'uneq', 'drop', 'take', 'takeall', 'split', 'mergekind', 'bagmerge', 'useitem', 'bandother', 'slot']);   // useitem / bandother / slot: bandages, potions and food (MP-05-03)
-const OW_COUNTER_ACTS = new Set(['depgold', 'dep', 'depeq', 'wd', 'buy', 'sell', 'train', 'gqacc', 'gqclaim', 'gqmore', 'notewrite', 'notecash', 'stablein', 'stableout', 'packbuy']);   // packbuy: a pack animal (UOR-5b)   // stablein / stableout: the stable (UOR-5a)   // notewrite / notecash: bank notes (UOR-1a)   // gq*: the quest buttons (MP-05-10)   // the game's bank, shop and lesson buttons (Server Economy v1, Server Trainers v1)
+const OW_COUNTER_ACTS = new Set(['depgold', 'dep', 'depeq', 'wd', 'buy', 'sell', 'train', 'gqacc', 'gqclaim', 'gqmore', 'notewrite', 'notecash', 'stablein', 'stableout', 'packbuy', 'nrepair']);   // nrepair: a paid repair at a crafting keeper (gold sinks, SF.NPC_REPAIR)   // packbuy: a pack animal (UOR-5b)   // stablein / stableout: the stable (UOR-5a)   // notewrite / notecash: bank notes (UOR-1a)   // gq*: the quest buttons (MP-05-10)   // the game's bank, shop and lesson buttons (Server Economy v1, Server Trainers v1)
 const OW_COUNTER_REACH = 4;   // game.js atCounter; the server allows half a tile more for latency   // Space arms on a creature (or stands down); Escape clears the selection
 function owEnter(L, w) {
   if (P) { L.note = 'An offline game is open in this tab. Reload the page to play online.'; return false; }
@@ -29638,6 +29649,7 @@ function owCounterAct(a, d) {
   if (a === 'stablein') { const nid = +d.p; if (Number.isSafeInteger(nid) && nid > 0) send({ op: 'stable', pet: nid }); return; }   // UOR-5a: the server checks the pet, the slots and the fee
   if (a === 'stableout') { if (typeof d.id === 'string' && d.id) send({ op: 'claim', row: d.id }); return; }
   if (a === 'packbuy') { if (SF.SK.PACK_BEASTS[d.t]) send({ op: 'beast', itemDef: d.t }); return; }   // UOR-5b: the server checks the gold and the follower place
+  if (a === 'nrepair') { const sid = owSidOf(d.u); if (sid) { send({ op: 'repair', item: sid }); try { snd('craft.smith'); } catch (x) { } } return; }   // gold sinks: the server checks the keeper, the piece and the price
   if (a === 'notecash') { const sid = owSidOf(d.u); if (sid) { send({ op: 'cash', item: sid }); try { snd('loot.coin'); } catch (x) { } } return; }
   if (a === 'dep' || a === 'wd' || a === 'sell') {
     const sid = owSidOf(d.u); if (!sid) return;

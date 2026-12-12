@@ -42,7 +42,7 @@ import { playerSwing, creatureBlow, weaponOf, swingDelay, dexOf, secondaryOnCrea
 import { ITEMS, stamp, allItems, findSid, inventoryOf, publicItem, rollLoot, wornOf, wear, type Remains } from './items';
 import { Purses, PURSES } from './purses';   // D-03
 import { Market } from './market';   // MP-04-01
-import { buy, buyDeed, isDeedBuy, sell, sellPrice, deposit, depositGold, depositWorn, withdraw, writeNote, cashNote, stockOf, offersFor, lessonsFor, train, type EconomyData, type Post, type Keeper, type Result } from './economy';
+import { buy, buyDeed, isDeedBuy, sell, sellPrice, deposit, depositGold, depositWorn, withdraw, writeNote, cashNote, stockOf, offersFor, lessonsFor, train, repairAt, type EconomyData, type Post, type Keeper, type Result } from './economy';
 import { GROUND, goldOf, goldIn, itemMoves, type Ledger, type ItemMove, type Category } from './ledger';
 import { COAT, refuseCoat, coat, bladeVenom, type CoatTask } from './venom';
 import { GATHER, Nodes, spotAt, reachOf, refuseStart, refuseSurvey, resolve, survey, type ResourceData, type Spot, type Outcome, type SeaCtx, type DeepNews } from './gather';
@@ -6500,14 +6500,14 @@ export class World {
     const why = this.counterOp(characterId, cmd);
     if (!why && this.invSeq !== seq) {
       const d = goldOf(SF, a.ch) - g0, dp = SF.count(a.ch.pack, 'gold') - p0;
-      let category: Category | null = cmd.op === 'buy' ? (k && isDeedBuy(k.post, cmd.itemDef) ? 'housing' : 'shop_buy') : cmd.op === 'sell' ? 'shop_sell' : cmd.op === 'train' ? 'training' : cmd.op === 'quest' ? 'quest'
+      let category: Category | null = cmd.op === 'buy' ? (k && isDeedBuy(k.post, cmd.itemDef) ? 'housing' : 'shop_buy') : cmd.op === 'sell' ? 'shop_sell' : cmd.op === 'train' ? 'training' : cmd.op === 'repair' ? 'repair' : cmd.op === 'quest' ? 'quest'
         : cmd.op === 'note' ? 'note_write' : cmd.op === 'cash' ? 'note_cash' : cmd.op === 'charter' ? 'guild_found' : cmd.op === 'escort' && cmd.act === 'claim' ? 'escort' : cmd.op === 'stable' || cmd.op === 'claim' || cmd.op === 'beast' ? 'stable' : null;   // UOR-5a/5b: stable fees and pack animals   // UOR-1d: an escort's fee is a source   // MP-08c: founding a guild is a sink; MP-05-10: a quest's purse is a source; UOR-1a: writing a bank note takes its gold out of the supply, cashing puts it back; MP-08h-02: a house deed from an architect is a sink
       if (k && (k.post.kind as string) === 'ship' && category) category = cmd.op === 'buy' ? 'ship_buy' : 'ship_sell';   // UOR-6: a deed bought from the shipwright (a sink), one sold back (a source)
       const items: ItemMove[] = cmd.op === 'buy' ? [{ def: String(cmd.itemDef), qty: cmd.qty ?? 1, to: characterId }]
         : cmd.op === 'sell' && soldDef ? [{ sid: cmd.item, def: soldDef, qty: cmd.qty ?? 1, from: characterId }] : cmd.op === 'deposit' || cmd.op === 'withdraw' ? this.bankMove(a.ch, cmd) : cmd.op === 'quest' ? this.questMoves
-        : cmd.op === 'note' ? [{ def: 'bank_note', qty: 1, to: characterId }] : cmd.op === 'cash' && cashed ? [{ sid: cmd.item, def: 'bank_note', qty: 1, from: characterId }] : [];
+        : cmd.op === 'repair' && cmd.item ? [] : cmd.op === 'note' ? [{ def: 'bank_note', qty: 1, to: characterId }] : cmd.op === 'cash' && cashed ? [{ sid: cmd.item, def: 'bank_note', qty: 1, from: characterId }] : [];
       this.ledger.character(characterId, { realm: a.realmId, op: 'counter.' + cmd.op, category: category && d ? category : null, gold: category ? d : 0, moves: { [characterId]: d }, items,
-        detail: Object.assign({ keeper: k ? k.post.key : null }, cmd.op === 'charter' ? { guild: this.lastCharter } : {}, dp !== d ? { pack: dp, bank: d - dp } : {}, cmd.op === 'train' && cmd.skill ? { skill: cmd.skill } : {}, cmd.op === 'quest' ? { quest: cmd.quest, act: cmd.act } : {}, cmd.op === 'depositworn' && cmd.slot ? { slot: cmd.slot } : {}, cmd.op === 'note' || cmd.op === 'cash' ? { note: cmd.op === 'note' ? -d : noteVal } : {}, (cmd.op === 'stable' || cmd.op === 'claim' || cmd.op === 'beast') && this.stableNote ? this.stableNote : {}) });
+        detail: Object.assign({ keeper: k ? k.post.key : null }, cmd.op === 'charter' ? { guild: this.lastCharter } : {}, dp !== d ? { pack: dp, bank: d - dp } : {}, cmd.op === 'train' && cmd.skill ? { skill: cmd.skill } : {}, cmd.op === 'quest' ? { quest: cmd.quest, act: cmd.act } : {}, cmd.op === 'depositworn' && cmd.slot ? { slot: cmd.slot } : {}, cmd.op === 'repair' ? { item: cmd.item } : {}, cmd.op === 'note' || cmd.op === 'cash' ? { note: cmd.op === 'note' ? -d : noteVal } : {}, (cmd.op === 'stable' || cmd.op === 'claim' || cmd.op === 'beast') && this.stableNote ? this.stableNote : {}) });
     }
     return why;
   }
@@ -6550,6 +6550,7 @@ export class World {
       case 'note': r = writeNote(SF, ch, cmd.qty ?? 0); break;   // UOR-1a: qty is the note's value
       case 'cash': { const it = cmd.item ? findSid(ch.pack.items, cmd.item) || findSid(ch.bank.items, cmd.item) : null; r = it ? cashNote(SF, ch, it) : { ok: false, reason: 'That note is not with you.' }; break; }
       case 'train': r = train(SF, ch, post, cmd.skill || '', cmd.upTo); break;   // Server Trainers v1
+      case 'repair': r = repairAt(SF, ch, post, this.craftItemOf(ch, cmd.item), this.rng, post.kind === 'shop' ? this.pursesOf(k.realmId)!.of(post.key) : undefined); look = r.ok; break;   // gold sinks: a paid repair at a crafting keeper (SF.NPC_REPAIR)
       default: return 'Unknown counter command.';
     }
     if (!r.ok) return r.reason;

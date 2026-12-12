@@ -15,6 +15,10 @@ test('half a game day: the journal explains every coin, the shops stay within D-
   assert.ok((a.totals.sources.shop_sell || 0) <= a.shops * 1150 - (a.totals.sinks.shop_buy || 0), 'the shops paid within their purses');
   assert.ok(a.creatures > 1000 && a.shops > 40);
   assert.ok(d.purses.total > 0 && d.market.priceIndex > .8 && d.market.priceIndex < 1.6);
+  /* gold sinks (2026-12-12): full play wears kit out and mends it at a keeper (the 'repair' sink), and archers and mages use up what they buy */
+  assert.ok((a.totals.sinks.repair || 0) < 0 && d.acts.repairs > 0, 'paid repairs: ' + JSON.stringify(a.totals.sinks));
+  if (a.totals.styles.archer) assert.ok(d.acts.arrows > 0, 'archers shoot arrows'); if (a.totals.styles.mage) assert.ok(d.acts.casts > 0, 'mages burn reagents');
+  assert.ok(a.totals.recurringShare > 0 && a.totals.recurringShare <= a.totals.sinkShare);
   const b = await runEconomySim({ seed: 3, days: .5, bots: 10, online: 5 });
   assert.equal(b.digest, a.digest, 'seeded: the same report');
 });
