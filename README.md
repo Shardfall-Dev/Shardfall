@@ -202,6 +202,11 @@ Progress saves to the browser's local storage. If a save cannot be read, the sta
 ## v0.273 — Phone UI: windows clear of the action buttons, 40 px targets, compact Backpack chips Online (stacked on this): the online bar's buttons are 40 px on touch screens; the Character window keeps its title clear of the bar; the hotbar, bar page, Interact and Cancel buttons are back online once the server holds items; the house placement bar sits low on a landscape phone instead of over the online bar; tablet buttons are 40 px; the turn-sideways gate is for phones only and stays away once dismissed.
 
 QA-434 W3. On a phone, windows open to the left of the action buttons and minimap (Spellbook, Skills, Journal, Options), every button is at least 40 px (helm bar included), the Backpack's two chip rows become one row that scrolls sideways, and the Say bar stops short of Sprint and Peace. Findings: issue #434.
+## v0.272 — House sign and hold window fixes
+
+- The floating "House sign" button hides while the sign window is open (it sat over the window, worst on phone).
+- Online, a window under the online bar is placed below it (or above it when the bar is at the bottom), so the bar no longer cuts off its title.
+- The ship hold window's title no longer shows `&#39;` for an apostrophe (it was escaped twice).
 
 ## v0.271 — Music for every city, fights and travel
 

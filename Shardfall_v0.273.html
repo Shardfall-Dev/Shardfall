@@ -23187,12 +23187,12 @@ function shipHoldOpen(s) {
 function shipHoldOk() { const s = shipById(SHIPV.open); if (!s || P.ship !== s.id || P.ghost) return null; const h = SHX.holdAt(s); return Math.hypot(h[0] - P.x, h[1] - P.y) <= SHX.HOLD_REACH + .8 ? s : null; }
 function shipHoldPanel() {
   const s = shipHoldOk(); if (!s) return null; const k = SHX.kind(s.kind), c = s.hold;
-  if (ONW && !s.holdSeen) return [esc(s.name) + ' · hold', '<p class="note">Opening the hold…</p>'];
+  if (ONW && !s.holdSeen) return [s.name + ' · hold', '<p class="note">Opening the hold…</p>'];
   let h = `<div class="note">${c.items.length} of ${k.hold.slots} stacks · ${Math.round(SF.containerKg(c))} of ${k.hold.kg} stones · carrying ${typeof carriedText === 'function' ? carriedText() : ''}</div>`;
   h += c.items.length ? c.items.map(it => `<div class="row"><span class="nm">${esc(SF.itemName(it))}${it.qty > 1 ? ' ×' + it.qty : ''}</span>${btn('shiptake', 'Take', { u: it.uid })}</div>`).join('') : '<p class="note">The hold is empty.</p>';
   const mine = P.pack.items.filter(it => it.id !== 'gold' || it.qty > 0);
   h += '<p class="note">Stow from your pack:</p>' + mine.map(it => `<div class="row"><span class="nm">${esc(SF.itemName(it))}${it.qty > 1 ? ' ×' + it.qty : ''}</span>${btn('shipstow', 'Stow', { u: it.uid })}</div>`).join('');
-  return [esc(s.name) + ' · hold', h];
+  return [s.name + ' · hold', h];
 }
 function shipTake(u) { const s = shipHoldOk(); if (!s) return renderPanel();
   if (ONW) { const it = s.hold.items.find(i => i.uid === +u); if (it && it.sid) owSend('item', { op: 'take', from: s.nid, item: it.sid }); return; }
@@ -24830,9 +24830,16 @@ function panelDefault(kind, w, h) {
 function placePanel(fresh) {
   const el = $('#panel'); if (!el || el.hidden) return; if (!SAFE.ok) readSafe(); const k = uiScale(), kind = winKey(el.dataset.kind);
   el.style.maxHeight = Math.max(180, Math.min(PANEL_MAXH[kind] || 1e4, (VH - SAFE.t - SAFE.b - 12) / k)) + 'px';
-  const w = el.offsetWidth * k, h = el.offsetHeight * k;
+  let w = el.offsetWidth * k, h = el.offsetHeight * k;
   const p = winSaved(kind) || (fresh || !el._pos ? panelDefault(kind, w, h) : el._pos); el._pos = p;
-  const x0 = SAFE.l + 4, y0 = SAFE.t + 4, x1 = VW - SAFE.r - w - 4, y1 = VH - SAFE.b - h - 4;
+  /* online, the bar (top on wide screens, bottom on narrow ones) is drawn over windows: a window under it keeps its title clear */
+  let top = SAFE.t, bot = SAFE.b; const ob = document.getElementById('owbar'), obr = ob && !ob.hidden ? ob.getBoundingClientRect() : null;
+  const px = cl(p.x, SAFE.l + 4, Math.max(SAFE.l + 4, VW - SAFE.r - w - 4));
+  if (obr && obr.height && px < obr.right && px + w > obr.left) {
+    if (obr.top < VH / 2) top = Math.max(top, obr.bottom + 2); else bot = Math.max(bot, VH - obr.top + 2);
+    el.style.maxHeight = Math.max(180, Math.min(PANEL_MAXH[kind] || 1e4, (VH - top - bot - 12) / k)) + 'px'; w = el.offsetWidth * k; h = el.offsetHeight * k;
+  }
+  const x0 = SAFE.l + 4, y0 = top + 4, x1 = VW - SAFE.r - w - 4, y1 = VH - bot - h - 4;
   el.style.left = Math.round(cl(p.x, x0, Math.max(x0, x1))) + 'px'; el.style.top = Math.round(cl(p.y, y0, Math.max(y0, y1))) + 'px';
   if (fresh) winRaise('panel');
 }
@@ -30320,7 +30327,7 @@ function hsSignNear() {
 }
 /* each frame (game.js drawOverlay): the carved "House sign" button while a sign is in reach */
 function hsFrame() {
-  let el = $('#hssign'); const rec = ONW && P && !P.ghost && !HSU.on ? hsSignNear() : null;
+  let el = $('#hssign'); const rec = ONW && P && !P.ghost && !HSU.on && !(typeof PANEL !== 'undefined' && PANEL === 'hsign') ? hsSignNear() : null;   /* hidden while the sign window is open: it sat over the window */
   if (!rec) { if (el && !el.hidden) el.hidden = true; return; }
   if (!el) { el = document.createElement('button'); el.id = 'hssign'; el.type = 'button'; el.className = 'ccb sm'; document.body.appendChild(el); el.addEventListener('click', e => { e.preventDefault(); if (el.dataset.id) hsOpenSign(el.dataset.id); }); }
   if (el.dataset.id !== rec.v.id) { el.dataset.id = rec.v.id; el.textContent = 'House sign: ' + String(rec.v.name || 'a house'); el.setAttribute('aria-label', 'Read the sign of ' + String(rec.v.name || 'the house')); }

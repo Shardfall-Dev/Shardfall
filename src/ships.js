@@ -179,12 +179,12 @@ function shipHoldOpen(s) {
 function shipHoldOk() { const s = shipById(SHIPV.open); if (!s || P.ship !== s.id || P.ghost) return null; const h = SHX.holdAt(s); return Math.hypot(h[0] - P.x, h[1] - P.y) <= SHX.HOLD_REACH + .8 ? s : null; }
 function shipHoldPanel() {
   const s = shipHoldOk(); if (!s) return null; const k = SHX.kind(s.kind), c = s.hold;
-  if (ONW && !s.holdSeen) return [esc(s.name) + ' · hold', '<p class="note">Opening the hold…</p>'];
+  if (ONW && !s.holdSeen) return [s.name + ' · hold', '<p class="note">Opening the hold…</p>'];
   let h = `<div class="note">${c.items.length} of ${k.hold.slots} stacks · ${Math.round(SF.containerKg(c))} of ${k.hold.kg} stones · carrying ${typeof carriedText === 'function' ? carriedText() : ''}</div>`;
   h += c.items.length ? c.items.map(it => `<div class="row"><span class="nm">${esc(SF.itemName(it))}${it.qty > 1 ? ' ×' + it.qty : ''}</span>${btn('shiptake', 'Take', { u: it.uid })}</div>`).join('') : '<p class="note">The hold is empty.</p>';
   const mine = P.pack.items.filter(it => it.id !== 'gold' || it.qty > 0);
   h += '<p class="note">Stow from your pack:</p>' + mine.map(it => `<div class="row"><span class="nm">${esc(SF.itemName(it))}${it.qty > 1 ? ' ×' + it.qty : ''}</span>${btn('shipstow', 'Stow', { u: it.uid })}</div>`).join('');
-  return [esc(s.name) + ' · hold', h];
+  return [s.name + ' · hold', h];
 }
 function shipTake(u) { const s = shipHoldOk(); if (!s) return renderPanel();
   if (ONW) { const it = s.hold.items.find(i => i.uid === +u); if (it && it.sid) owSend('item', { op: 'take', from: s.nid, item: it.sid }); return; }
