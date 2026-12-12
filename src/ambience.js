@@ -254,10 +254,10 @@ function sting() {
   const b = ctx.createOscillator(), bg = ctx.createGain(); b.frequency.setValueAtTime(70, t); b.frequency.exponentialRampToValueAtTime(34, t + .5); bg.gain.setValueAtTime(.4, t); bg.gain.exponentialRampToValueAtTime(.0001, t + .7); b.connect(bg); bg.connect(dangerOut); b.start(t); b.stop(t + .8);
 }
 function setDanger(on) {
-  if (on === dangerOn) { if (on && ctx.currentTime > pulseT) beat(); return; }
+  if (on === dangerOn) { if (on && !A.scoreOn && ctx.currentTime > pulseT) beat(); return; }
   dangerOn = on; const t = ctx.currentTime;
   dangerOut.gain.cancelScheduledValues(t); dangerOut.gain.setTargetAtTime(on ? 1 : 0, t, on ? .15 : 1.6);
-  A.musicDuck(on ? .35 : 1, on ? .4 : 2.5); if (moodOut) { moodOut.gain.cancelScheduledValues(t); moodOut.gain.setTargetAtTime(on ? .45 : 1, t, on ? .4 : 2.5); }
+  A.musicDuck(on && !A.scoreOn ? .35 : 1, on ? .4 : 2.5); if (moodOut) { moodOut.gain.cancelScheduledValues(t); moodOut.gain.setTargetAtTime(on ? .45 : 1, t, on ? .4 : 2.5); }
   if (on) { pulseT = t + .7; if (t - stingAt > 25) { stingAt = t; sting(); } }
 }
 function beat() {   // lub-dub, about 84 to the minute, under a held minor second

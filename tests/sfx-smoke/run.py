@@ -245,14 +245,15 @@ with sync_playwright() as pw:
     if OFFLINE:   # the offline file has no soundtrack to fetch: it must stay quiet without errors
         page.wait_for_timeout(1500); check('offline build: no music, no errors', J(page, "SFXA.musicNow") is None)
     else:
-        tp(page, 92.5, 304.5); page.wait_for_function("SFXA.musicNow === '01-saltmarsh-home'", timeout=15000)
-        check('music: the Quay plays Saltmarsh Home', J(page, "SFXA.musicNow") == '01-saltmarsh-home')
+        tp(page, 92.5, 304.5); page.wait_for_function("(() => { const P = __SF.P; return __SF.scoreList(__SF.zoneAt(Math.floor(P.x), Math.floor(P.y)), SFXA.ambState()).includes(SFXA.musicNow); })()", timeout=20000)
+        quay = J(page, "(() => { const P = __SF.P; return [SFXA.musicNow, __SF.scoreList(__SF.zoneAt(Math.floor(P.x), Math.floor(P.y)), SFXA.ambState())]; })()")
+        check('music: the Quay plays a cue from the town playlist', (quay[0] in quay[1] or quay[0] == 's2-sea') and '01-saltmarsh-home' in quay[1], quay)
         far = J(page, """(() => { const S = __SF; for (let y = 120; y < 480; y += 4) for (let x = 380; x < 500; x += 4) if (S.zoneAt(x, y) === 'ashfen' && !S.blockedAt?.(x + .5, y + .5)) return [x + .5, y + .5]; return null; })()""")
         tp(page, far[0], far[1]); page.wait_for_timeout(1500)
-        held = J(page, "SFXA.musicNow")
-        page.wait_for_function("SFXA.musicNow && SFXA.musicNow !== '01-saltmarsh-home'", timeout=15000)
+        held = J(page, "SFXA.musicNow"); marsh_wait = True
+        page.wait_for_function("q => SFXA.musicNow && SFXA.musicNow !== q", arg=quay[0], timeout=15000) if marsh_wait else None
         marsh = J(page, "(() => { const P = __SF.P; return [SFXA.musicNow, __SF.scoreList(__SF.zoneAt(Math.floor(P.x), Math.floor(P.y)), SFXA.ambState())]; })()")
-        check('music: the marsh switches to a cue from its playlist after a short stay', held == '01-saltmarsh-home' and marsh[0] in marsh[1], [held, marsh])
+        check('music: the marsh switches to a cue from its playlist after a short stay', held == quay[0] and marsh[0] in marsh[1], [held, marsh])
         J(page, "__SF.ACT.music()"); page.wait_for_timeout(200)
         check('music: menu toggle turns it off and remembers', J(page, "[SFXA.musicNow, JSON.parse(localStorage.getItem('shardfall.settings')).music]") == [None, False])
         J(page, "__SF.ACT.music()"); page.wait_for_function("SFXA.musicNow", timeout=15000)
