@@ -18,7 +18,7 @@
 import { weaponOf } from './combat';
 import HEARTHWAKE = require('../../../shared/hearthwake');   // the winter event (season 'hearthwake')
 
-export interface Grant { id: string; qty: number; starter?: boolean; ifNone?: boolean }
+export interface Grant { id: string; qty: number; starter?: boolean; ifNone?: boolean; worn?: number }
 export interface Deliver { id: string; mat?: string; n: number; fresh?: boolean; own?: string }
 export interface StepDef { need?: number; deliver?: Deliver; have?: true; show?: true }
 export interface QuestDef { id: string; n: string; npc: string; town: string | null; giver: string | null; skill: string | null; min: number; after: string | null; season?: string | null; grant: Grant[]; reward: { gold: number; items: Grant[] }; steps: StepDef[] }
@@ -38,12 +38,14 @@ export type QEvent =
   | { type: 'smelt' | 'make'; out: string; mat: string | null; qty: number; anvil: boolean; sid?: string }
   | { type: 'kill'; mon: string; practice: string | null; wskill: string; ranged: boolean }
   /* Stage 4 starter lessons (game.js ACT buy/sell/dep/wd/train, finishFirstAid): the counter acts the server resolved, and a bandage carried through */
-  | { type: 'trade'; op: 'buy' | 'sell' | 'deposit' | 'withdraw' | 'train'; skill?: string }
+  | { type: 'trade'; op: 'buy' | 'sell' | 'deposit' | 'withdraw' | 'train' | 'note' | 'cash'; skill?: string }
   | { type: 'bandage'; kind: string }
   /* Stage 5 starter lessons, batch 2: a spell cast, a creature tamed, the war stance chosen, a keeper's counter opened */
   | { type: 'cast'; spell: string } | { type: 'tame'; mon: string } | { type: 'war'; on: boolean } | { type: 'talk'; npc: string }
   /* Stage 6 starter lessons, batch 3: a campfire lit or a camp made, a hiding that worked (lumber and fishing ride on 'harvest') */
   | { type: 'camp'; op: 'lit' | 'made' } | { type: 'hide' }
+  /* Stage 7 starter lessons, batch 4: a pet boarded at / collected from the stable, a worn piece mended (a crook and cooked fish ride on 'make'; notes on 'trade') */
+  | { type: 'stable'; op: 'in' | 'out' } | { type: 'repair' }
   | { type: 'beacon' };   // MP-05-10c: the Shore Beacon lit with a wick
 
 export const QUESTS = { maxOwn: 20 };
@@ -105,6 +107,13 @@ export const STEP_RULES: Record<string, Rule> = {
   'HW2.1': e => e.type === 'talk' && e.npc.startsWith('Hal Brightwater') ? 1 : 0,
   'HW2.2': e => e.type === 'talk' && e.npc.startsWith('Aldous Penwright') ? 1 : 0,
   'HW3.0': e => e.type === 'kill' && HEARTHWAKE.UNDEAD.includes(e.mon) ? 1 : 0,
+  'CR1.0': e => e.type === 'make' && e.out === 'crook' ? e.qty : 0,   // Stage 7: A Shepherd's Crook (Edwin Hartwood)
+  'CK1.0': e => e.type === 'make' && e.out === 'cookedfish' ? e.qty : 0,   // Fish on the Fire (Dunstan Reel)
+  'NT1.0': e => e.type === 'trade' && e.op === 'note' ? 1 : 0,   // A Note for the Road (Aldous Penwright)
+  'NT1.1': e => e.type === 'trade' && e.op === 'cash' ? 1 : 0,
+  'ST1.0': e => e.type === 'stable' && e.op === 'in' ? 1 : 0,   // A Stall for a Friend (Rolf Tanager)
+  'ST1.1': e => e.type === 'stable' && e.op === 'out' ? 1 : 0,
+  'RP1.0': e => e.type === 'repair' ? 1 : 0,   // Mend What Wears (Tobias Ironhand)
   'ED1.0': e => e.type === 'make' && e.out === 'dagger' && e.mat === 'iron' && e.anvil ? e.qty : 0,
   /* MP-05-10c: A Light for the Quay (game.js questCrabKilled: the beacon's crab down by any blow or spell of the character's own;
      useBeacon: the beacon lit) */
@@ -174,7 +183,7 @@ function grantAll(SF: any, ch: any, list: Grant[]): { ok: true; added: Grant[] }
   const c0 = ch.pack, snap: [any, number][] = c0.items.map((it: any) => [it, it.qty]), cap = SF.EQ.capFor(ch);
   for (const g of list) {
     const it = SF.ITEMS[g.id].stack ? SF.newItem(g.id, g.qty || 1) : SF.EQ.isGear(g.id) ? SF.EQ.make(g.id, { origin: 'npc' }) : SF.newItem(g.id, 1);
-    if (g.starter) it.starter = true;
+    if (g.starter) it.starter = true; if (g.worn) { it.maxc = it.maxc || 100; it.cond = Math.max(1, Math.round(it.maxc * g.worn)); }
     if (!SF.addItem(c0, it, cap).ok) { c0.items.length = 0; for (const [o, n] of snap) { o.qty = n; c0.items.push(o); } c0.ver++; return { ok: false }; }
   }
   return { ok: true, added: list.slice() };

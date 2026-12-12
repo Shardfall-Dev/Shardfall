@@ -1,6 +1,6 @@
 {
  "format": 1,
- "build": "0.277",
+ "build": "0.279",
  "world": "d09a80a0",
  "W": 2620,
  "H": 1520,
@@ -1854,6 +1854,67 @@
     ]
    },
    {
+    "id": "CK1",
+    "n": "Fish on the Fire",
+    "npc": "fishmonger",
+    "town": "abeerdoom",
+    "giver": "Dunstan Reel",
+    "skill": "cooking",
+    "min": 0,
+    "after": "FS1",
+    "season": null,
+    "grant": [
+     {
+      "id": "fish",
+      "qty": 2
+     },
+     {
+      "id": "kindling",
+      "qty": 2
+     }
+    ],
+    "reward": {
+     "gold": 10,
+     "items": []
+    },
+    "steps": [
+     {
+      "need": 1
+     }
+    ]
+   },
+   {
+    "id": "CR1",
+    "n": "A Shepherd\u2019s Crook",
+    "npc": "carpenter",
+    "town": "abeerdoom",
+    "giver": "Edwin Hartwood",
+    "skill": "carpentry",
+    "min": 0,
+    "after": "TJ1",
+    "season": null,
+    "grant": [
+     {
+      "id": "pine",
+      "qty": 3
+     },
+     {
+      "id": "knife",
+      "qty": 1,
+      "ifNone": true
+     }
+    ],
+    "reward": {
+     "gold": 12,
+     "items": []
+    },
+    "steps": [
+     {
+      "need": 1
+     }
+    ]
+   },
+   {
     "id": "ED1",
     "n": "An Edge for Hammer & Mail",
     "npc": "smith",
@@ -2224,6 +2285,62 @@
     ]
    },
    {
+    "id": "NT1",
+    "n": "A Note for the Road",
+    "npc": "banker",
+    "town": "abeerdoom",
+    "giver": "Aldous Penwright",
+    "skill": "itemidentification",
+    "min": 0,
+    "after": "BK1",
+    "season": null,
+    "grant": [],
+    "reward": {
+     "gold": 10,
+     "items": []
+    },
+    "steps": [
+     {
+      "need": 1
+     },
+     {
+      "need": 1
+     }
+    ]
+   },
+   {
+    "id": "RP1",
+    "n": "Mend What Wears",
+    "npc": "smith",
+    "town": "abeerdoom",
+    "giver": "Tobias Ironhand",
+    "skill": "blacksmithy",
+    "min": 0,
+    "after": null,
+    "season": null,
+    "grant": [
+     {
+      "id": "dagger",
+      "qty": 1,
+      "starter": true,
+      "worn": 0.55
+     },
+     {
+      "id": "repairkit",
+      "qty": 3
+     }
+    ],
+    "reward": {
+     "gold": 15,
+     "items": []
+    },
+    "steps": [
+     {
+      "need": 1
+     }
+    ]
+   },
+   {
     "id": "S1",
     "n": "Holdfast",
     "npc": "qsmith",
@@ -2251,6 +2368,30 @@
        "mat": "iron",
        "n": 4
       }
+     }
+    ]
+   },
+   {
+    "id": "ST1",
+    "n": "A Stall for a Friend",
+    "npc": "stable",
+    "town": "abeerdoom",
+    "giver": "Rolf Tanager",
+    "skill": "animaltaming",
+    "min": 0,
+    "after": "TM1",
+    "season": null,
+    "grant": [],
+    "reward": {
+     "gold": 30,
+     "items": []
+    },
+    "steps": [
+     {
+      "need": 1
+     },
+     {
+      "need": 1
      }
     ]
    },

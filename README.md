@@ -199,6 +199,13 @@ Progress saves to the browser's local storage. If a save cannot be read, the sta
 - `tests/gm-smoke/clips.py` — gear graphics beyond idle (Stage 6b) in Chrome: every weapon, armour set, clip, direction and body through the real renderer; art gaps graded against `tests/gm-smoke/clips_baseline.json`: `python3 tests/gm-smoke/clips.py Shardfall_v0.131.html [chrome] [--shots DIR] [--update-baseline]`
 - `tests/los-smoke/run.py` — line of sight in Chrome through real mouse, touch and key events at desktop and phone sizes: a held spell (at a creature and at the ground), a bow shot, the Attack button's aim assist and the Q target cycle are refused behind a wall and work in the open, with the wall both placed by the test and a real building wall found in the world: `python3 tests/los-smoke/run.py Shardfall_v0.120.html`
 
+## v0.279 — Five more starter quests: the bench, the fire, notes, the stable and worn gear
+
+Abeerdoom's keepers teach five more systems, offline and online (`GQD` CR1, CK1, NT1, ST1, RP1; modest rewards, original names): Edwin Hartwood's **A Shepherd's Crook** (crafting at a bench, after Timber for the Hearth), Dunstan Reel's **Fish on the Fire** (cooking, after A Line in the Water), Aldous Penwright's **A Note for the Road** (write and cash a bank note, after A Safe Place for Gold), Rolf Tanager's **A Stall for a Friend** (board and collect a pet, after A Gentle Hand) and Tobias Ironhand's **Mend What Wears** (mend the worn practice dagger he hands over, with kits). New quest events `stable` and `repair`, and `trade` now carries `note` and `cash`; the server counts the same acts (`server/src/world/quests.ts`). Tests: `tests/server/unit/quests.test.ts`, `tests/abeerdoom-smoke` block 10f. Still without a lesson: ferries, notice boards and escorts, parties and guilds, housing deeds, hired vendors, the Help menu (`docs/design/ABEERDOOM_TUTORIAL_QUEUE.md`).
+## v0.278 — QA #434: notice boards load with unique notice ids (QA-005)
+
+- A saved board whose notices repeat an id (a malformed or migrated row) loads with a new id for each repeat, in pinning order, so the same repair happens on every load, nothing is lost, and every author can take their own notice down (before, the second author was told "That is not your notice to take down"). Past the realm's bound the newest notices are kept, not the first in the row. `src/boards.js` `SF.BOARD.load`, game and server. Test: `tests/server/unit/boards-qa434.test.ts`.
+
 ## v0.277 — Painted icons for the last 49 items, jewellery included
 
 Every backpack item now has a painted tile. QA #434 found 49 items still drawing a plain category symbol; they are painted now, in the same dark painterly style as the rest of the pack.
