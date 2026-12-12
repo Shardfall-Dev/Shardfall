@@ -73,7 +73,8 @@ with sync_playwright() as p:
     T.put(S.P, wp.x + .5, wp.y); S.P.hp = 9999; const fought0 = S.PATROL.stats.fought;
     const t = T.run(200, () => L.target === S.P); const fought = S.PATROL.stats.fought - fought0, onTrip = !!L.sortie;
     const G = S.LIFE.towns.mynoc.market; T.put(S.P, G.x, G.y); S.P.hp = S.P.max || 100;
-    const back = T.run(400, () => T.band('kragmaw').every(o => o.state === 'idle' && !o.target && !o.sortie && Math.hypot(o.x - o.home.x, o.y - o.home.y) < 25));
+    const cmp = T.camp('kragmaw'), away = () => { T.clear('kragmaw', [cmp].concat(T.band('kragmaw'))); for (const e of S.ents.slice()) if (e.adv && !e.gone && Math.hypot(e.x - cmp.x, e.y - cmp.y) < 110) S.rmEnt(e); };   /* a wanderer (an ettin, an adventurer) that walks into the camp meanwhile is a fight of its own, not the patrol's way home */
+    const back = T.run(400, () => { away(); return T.band('kragmaw').every(o => o.state === 'idle' && !o.target && !o.sortie && Math.hypot(o.x - o.home.x, o.y - o.home.y) < 25); });
     return { t, fought, onTrip, back, band: T.band('kragmaw').map(o => [o.state, o.act, Math.round(Math.hypot(o.x - o.home.x, o.y - o.home.y)), o.target ? (o.target.type || o.target.name || 'P') : null, !!o.sortie, o.hp]) } }""")
   check(r['t'] > 0 and r['fought'] == 1 and not r['onTrip'], f"you stand on its road: the patrol sees you and attacks ({r['t']} s), breaking off the patrol", r)
   check(r['back'] > 0, f"with you gone, the survivors go back to the camp ({r['back']} s)", r)
