@@ -28,6 +28,10 @@ About 20 s on 4 CPU cores. `--only id,id` re-renders single pieces. Outputs:
 
 `work/` (raw renders, optional `.blend` files from `--save-blend`) is git-ignored and never shipped.
 
+## Bell kit (bell-v1)
+
+Same commands with `--kit bell-v1` (about 15 s); the Sunken Bell's nets, kelp, barnacle columns, anchor and bell, pieces and use: `docs/art/ENVKIT_BELL_V1.md`. The embed is `src/envkit-art-bell.js`.
+
 ## Hollowdeep kit (hollowdeep-v1)
 
 Same commands with `--kit hollowdeep-v1` (about 20 s); pieces, ore recolour masks and use: `docs/art/ENVKIT_HOLLOWDEEP_V1.md`.

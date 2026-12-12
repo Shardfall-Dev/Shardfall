@@ -49,6 +49,11 @@ Colliders are in `HD_COL` in `tools/envkit/kit_pack.py` (tile units about the fo
 `hd_rails_*` and `hd_puddle` have kind `wall` (no outline, no ground shadow) so tiles and decals join cleanly. The glow on
 the lantern and fungus is baked into the sprite; a runtime light (like the mining forge's `kitForgeFx`) can be added on top.
 
+## Art pass 2 (extra dressing)
+
+`hd_stalagmites`, `hd_crystals` (teal glow-crystals), `hd_winch` (a timber hoist over a shaft), `hd_miner_remains` (ribs, a rusted helmet, a pick), `hd_support` (stone-and-timber roof prop).
+Built in the `PASS2` table of `kit_blender.py`; colliders in `kit_pack.py`; placed by `HD_EXTRA`: props and a winch up top, stalagmites and miners' bones in the drowned shafts, crystals in the Hollow Heart.
+
 ## Ground
 
 `ground_hd_floor_1..4` (wet dark cave stone: slabs split by cracks, damp patches, grit, glints) and

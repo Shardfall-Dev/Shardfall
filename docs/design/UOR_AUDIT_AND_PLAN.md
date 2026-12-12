@@ -128,8 +128,8 @@ Status words: **Yes** built and tested; **Part** some of it; **No** absent. "Off
 | --- | --- | --- | --- |
 | Overhead speech | Yes | Yes | no chat window (owner rule) |
 | Parties | **No** | **No** | MP-08 row; needs a party message without a chat window |
-| Guilds: stone, ranks, titles, abbreviations over the name | **No** | **No** | MP-08 row |
-| Guild wars (enemies may fight without a crime) | **No** | **No** | hooks into `shared/law.js` |
+| Guilds: stone, ranks, titles, abbreviations over the name | **No** | **Yes (vNEXT, MP-08c)** | `docs/server/GUILDS.md` |
+| Guild wars (enemies may fight without a crime) | **No** | **Yes (vNEXT, MP-08c)** | `shared/law.js` `atWar` |
 | Notoriety blue/grey/red, murder counts, reports, guards | Yes | Yes (PvP law) | |
 | Factions (four sides, town capture) | **No** | **No** | large; after guilds |
 | Ignore | Yes | Yes (MP-08a) | |
@@ -192,8 +192,8 @@ new (the server is the authority; offline follows the same shared rules file, as
 | --- | --- | --- | --- |
 | UOR-1a | **Bank notes** (bank checks; built, vNEXT, [BANK_NOTES_AND_RUNE_TOMES.md](BANK_NOTES_AND_RUNE_TOMES.md)): write a note for 1,000–1,000,000 gold at a banker, cash it at any banker; tradeable; journal rows (no gold created) | Opus medium | `shared/` rule, offline and online; conservation test |
 | UOR-1b | **Rune tome** (rune book; built, vNEXT, [BANK_NOTES_AND_RUNE_TOMES.md](BANK_NOTES_AND_RUNE_TOMES.md)): holds up to 16 marked runes, recall/gate from the tome, charges from recall scrolls; Inscription recipe | Opus medium | online through the travel spells' code |
-| UOR-1c | **Dye tubs**: a dye tub and dyes from the tailor; dye cloth items with the recolour masks | Sonnet medium | colours from the wardrobe data |
-| UOR-1d | **Escort a traveller**: townsfolk asking to be walked to another town; one at a time, cooldown, pay on arrival | Sonnet medium | NPC walking from townlife |
+| UOR-1c | **Dye tubs** (built, vNEXT, [DYE_TUBS_AND_BOOKS.md](DYE_TUBS_AND_BOOKS.md)): a dye tub and dyes from the tailor; dye cloth items with the recolour masks | Sonnet medium | colours from the wardrobe data |
+| UOR-1d | **Escort a traveller** (built, vNEXT, [BOARDS_AND_ESCORTS.md](BOARDS_AND_ESCORTS.md)): townsfolk asking to be walked to another town; one at a time, cooldown, pay on arrival | Sonnet medium | NPC walking from townlife |
 | UOR-1e | **Online parity**: Tracking online; ferries and packet boats online; lockboxes and keys online | Opus medium | three small PRs; **boats, ferries and the public moongates DONE (vNEXT)**: `docs/server/VOYAGES.md`; Tracking + lockboxes/keys in one PR (`docs/server/TRACKING.md`, `docs/server/LOCKS.md`) |
 
 ### Stage UOR-2: grouping (M)
@@ -240,7 +240,7 @@ Design first (architect, Opus high on the open question of where houses may stan
 | Row | Task | Model | Notes |
 | --- | --- | --- | --- |
 | UOR-6a | **Ship contract**: ship deeds from a shipwright, placement on water, helmsman commands said aloud (forward, left, stop, anchor) as overhead speech, hold, key, decay; boarding, PvP at sea | architect | movement of a group on a moving platform online |
-| UOR-6b | **Ships online and offline** (small and medium ship first) | Opus medium | |
+| UOR-6b | **Ships online and offline** (small and medium ship first). Step 1 offline built (`docs/design/SHIPS.md`, which is also the UOR-6a contract); step 2 online per its §6 | Opus medium | |
 | UOR-6c | **Ship art** | art engineer | |
 | UOR-6d | **Deep-sea fishing**: sea serpents, sunken chests, "bottled letters" that point to a wreck at sea | Opus medium | uses the treasure map system |
 | UOR-6e | Later: the pirate haven on the old starter island (owner's future note) | — | not now |
@@ -260,13 +260,14 @@ faction war with a red, dark side, under our own names. Working names: the **Cro
 and gold) and the **Scarlet Pact** (a dark sorceress's red banner). Never the old faction names or lords.
 Strongholds, ten ranks, kill points, a faction currency, town standards to capture (a standard per town instead of
 sigils), faction gear and war mounts. A Greenhand cannot join until they renounce Greenhand.
+Design and build rows BW-01..BW-10: `docs/design/BANNER_WAR.md`.
 
 ### Stage UOR-9: atmosphere (S–M, any time)
 
 | Row | Task | Model | Notes |
 | --- | --- | --- | --- |
 | UOR-9a | **Weather**: rain, snow in the north, storms at sea; dark nights option | Sonnet medium | visual first, then small rules (rain puts out campfires) |
-| UOR-9b | **Books players write and notice boards** | Sonnet medium | online text goes through the chat clean filter |
+| UOR-9b | **Books players write** (built, vNEXT, [DYE_TUBS_AND_BOOKS.md](DYE_TUBS_AND_BOOKS.md); notice boards built vNEXT, [BOARDS_AND_ESCORTS.md](BOARDS_AND_ESCORTS.md)) **and notice boards** | Sonnet medium | online text goes through the chat clean filter |
 | UOR-9c | **Greenhand guides**: trusted players flagged as guides who can see Greenhands' help requests | Sonnet medium | the era's companion programme |
 
 ### Suggested order

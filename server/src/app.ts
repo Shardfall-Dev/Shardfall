@@ -25,6 +25,7 @@ import { loadPopulation, worldClock } from './world/creatures';
 import { Gateway } from './realtime/gateway';
 import { Living } from './world/living';
 import { PgWorldStore } from './world/store';
+import { PgHouseStore, loadHousingMask } from './world/housing';   // MP-08h-02
 import { auditGround } from './world/ground';
 import { Ledger, openRealm, goldIn } from './world/ledger';
 import { registerGmRoutes } from './gm/routes';
@@ -68,6 +69,7 @@ export async function buildApp(cfg: Config, opts: { db?: Db } = {}): Promise<App
   const world = new World(terrain, { viewRadius: cfg.viewRadius, creatures: cfg.creatures ? { data: loadPopulation(cfg.repoRoot, terrain), sim, clock: worldClock(sim) } : null,
     combat: cfg.creatures ? { SF: rules.SF } : null, economy: cfg.creatures ? loadEconomy(cfg.repoRoot, terrain.hash) : null, resources: cfg.creatures ? loadResources(cfg.repoRoot, terrain.hash) : null,
     townsfolk: cfg.creatures ? loadTownsfolk(cfg.repoRoot, terrain.hash) : null });   // MP-04-02
+  world.setHearthwake(cfg.hearthwake);   // the Hearthwake winter event's mode at start (shared/hearthwake.js)
   world.metrics.watchDb(db);   // MP-03-02: every query, from the boot reads on, is timed
   const gateway = new Gateway(cfg, sessions, chars, world, app.log, release);
   /* Server Living World step 1 (docs/server/LIVING_WORLD.md): every realm that is not offline is made now, before any
@@ -91,6 +93,13 @@ export async function buildApp(cfg: Config, opts: { db?: Db } = {}): Promise<App
         const o = await openRealm(db, ledger, living.fenceFor(realmId)!, ground);
         if (o.opened !== undefined) app.log.info({ realm: realmId, gold: o.opened }, 'economy journal opened');
         if (o.reconciled !== undefined) app.log.warn({ realm: realmId, gold: o.reconciled }, 'economy journal: the restored ground differs from the journal (world-owned remains not saved before a stop, or decayed on restore); reconciled');
+      }
+      /* MP-08h-02: player houses, with the housing mask they were placed by, loaded for every realm before anyone joins */
+      const houses = new PgHouseStore(db); world.attachHousing(loadHousingMask(cfg.repoRoot, terrain.hash), houses); gateway.attachHouses(houses);
+      for (const realmId of living.realms.keys()) {
+        const r = await world.loadHouses(realmId);
+        app.log.info({ realm: realmId, houses: r.loaded }, 'houses loaded');
+        if (r.skipped.length) app.log.error({ realm: realmId, skipped: r.skipped.slice(0, 20), count: r.skipped.length }, 'houses that no longer fit the rules were not served (left in the database for a GM)');
       }
       gateway.attachLiving(living);   // MP-02-01: character and item writes carry the realm's epoch; a replaced process stops serving
     } catch (e) {
@@ -169,7 +178,7 @@ export async function buildApp(cfg: Config, opts: { db?: Db } = {}): Promise<App
       const send = async (_: unknown, reply: any) => reply.type('text/html; charset=utf-8').header('cache-control', 'no-cache').send(fs.createReadStream(html));
       app.get('/', send); app.get('/' + build, send);
     }
-    for (const sub of ['audio/web', 'music']) {
+    for (const sub of ['audio/web', 'music', 'art/blender/hero3d']) {   // hero3d: the 3D player and NPC sheets the page loads beside it (as on GitHub Pages)
       const dir = path.join(cfg.repoRoot, 'assets', sub);
       if (fs.existsSync(dir)) await app.register(fastifyStatic, { root: dir, prefix: '/assets/' + sub + '/', decorateReply: false, dotfiles: 'deny', index: false });
     }

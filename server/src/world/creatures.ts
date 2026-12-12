@@ -170,6 +170,7 @@ export interface Creature {
      character on that step: its own name, softer blows (soft: the damage range), town ground under its feet, an empty body,
      and never saved. Only its owner's own weapon earns the step. */
   practice?: { owner: string; key: string; soft: [number, number]; name: string };
+  passing?: boolean;   // Living World part 2 (roadlife.ts): an encounter's beast or brigand, never saved
   /* MP-04-04b (src/ecology.js, src/patrols.js): the camp trip it is on; where it fights from out on a trip (its pursuit is counted
      from there, not from home); when it last ate (a predator hunts again once its meal is spent) and until when it feeds at a kill;
      when a fight it was in was last settled at a distance. Not saved. */
@@ -291,18 +292,20 @@ export class Population {
   /* footing: the shared collision plus protected ground (game.js canStand for kind 'mon') */
   stand(x: number, y: number) {
     if (!COL.canStand(this.terrain.world, x, y)) return false;
+    if (COL.houseAt(this.terrain.world, x, y)) return false;   // MP-08h-02: the wild never walks into a player house (its open doorway included)
     const fx = Math.floor(x), fy = Math.floor(y); return !(this.data.ground[fy * this.data.W + fx] & 1);
   }
   prot(x: number, y: number) { const fx = Math.floor(x), fy = Math.floor(y); return fx >= 0 && fy >= 0 && fx < this.data.W && fy < this.data.H && (this.data.ground[fy * this.data.W + fx] & 1) === 1; }
   private noSpawn(x: number, y: number) { const fx = Math.floor(x), fy = Math.floor(y); return fx < 0 || fy < 0 || fx >= this.data.W || fy >= this.data.H || (this.data.ground[fy * this.data.W + fx] & 3) !== 0; }
-  /* game.js los: no sight-blocking tile on the line, sampled every quarter tile (MP-05-06b: nor a Wall of Stone, fieldBlocksSight) */
+  /* game.js los: no sight-blocking tile on the line, sampled every quarter tile (MP-05-06b: nor a Wall of Stone, fieldBlocksSight; MP-08h-02: nor a house wall) */
   los(ax: number, ay: number, bx: number, by: number) {
     const d = Math.hypot(bx - ax, by - ay), n = Math.ceil(d / .25), w = this.terrain.world, fld = !!(w.fld && w.fld.size);
     for (let i = 1; i < n; i++) { const x = ax + (bx - ax) * i / n, y = ay + (by - ay) * i / n; if (this.data.sightBlock[COL.tileAt(w, Math.floor(x), Math.floor(y))]) return false; if (fld && COL.fieldAt(w, x, y) === 2) return false; }
+    if (COL.houseSight(w, ax, ay, bx, by)) return false;   // MP-08h-02: a house's walls stop sight as they stop walking (its doorway does not)
     return true;
   }
   /* a pet walks where its owner walks: protected (town) ground keeps out only the wild (game.js canStand: kind 'mon') */
-  petStand(x: number, y: number) { return COL.canStand(this.terrain.world, x, y); }
+  petStand(x: number, y: number) { const w = this.terrain.world; return COL.canStand(w, x, y) && !COL.houseAt(w, x, y); }   // MP-08h-03 (review M6): a pet or summon never walks or jumps into a house; it waits by the door
   private foot(c: Creature, x: number, y: number) { return c.pet || c.practice ? this.petStand(x, y) : this.stand(x, y); }   // MP-05-10: a practice drill stands in the yard, on town ground
   private moveBy(c: Creature, dx: number, dy: number) {
     let moved = 0;
@@ -1105,8 +1108,8 @@ export class Population {
   pack(): PopulationSave {
     const packNo = new Map<Creature, number>(); let n = 0;
     const lead = (c: Creature) => { const l = c.trip ? c.trip.was.get(c) || null : c.leader; return l && this.creatures.has(l) ? l : null; };   // MP-04-04b: out on a trip, its own pack
-    for (const c of this.creatures) { const l = lead(c); if (!c.pet && !c.practice && l && !packNo.has(l)) packNo.set(l, ++n); }
-    const list = [...this.creatures].filter(c => !c.pet && !c.practice).map(c => ({ id: c.id, type: c.type, sp: c.sp.key, x: c.s.x, y: c.s.y, hp: c.hp, hx: c.home.x, hy: c.home.y,
+    for (const c of this.creatures) { const l = lead(c); if (!c.pet && !c.practice && !c.passing && l && !packNo.has(l)) packNo.set(l, ++n); }
+    const list = [...this.creatures].filter(c => !c.pet && !c.practice && !c.passing).map(c => ({ id: c.id, type: c.type, sp: c.sp.key, x: c.s.x, y: c.s.y, hp: c.hp, hx: c.home.x, hy: c.home.y,
       pack: packNo.get(lead(c) || c) || 0, lead: packNo.has(c), hidden: c.hidden, bag: c.bag ? c.bag.items : undefined }));   // MP-04-04c: the save keeps who lies hidden (the game's flag); MP-05-08b: and a rolled pack (SF-QA-024's bag)
     const timers: Record<string, number> = {};
     for (const s of this.spawners) { const left = Math.ceil(s.next - this.t); if (left > 0) timers[s.key] = left; }

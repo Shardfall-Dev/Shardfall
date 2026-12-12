@@ -42,7 +42,7 @@ The export checks that two loads of the build give the same file, that every spo
   offline, and everyone in the realm hears it (`door { i, open, by }` with the townsperson's nid). They never step where the
   realm's collision says no (shut doors, walls of magic). Stuck: they sidestep, then plan again, then (close enough, within
   4.5 m) count as there or try again ten seconds later. A walker nobody can see any more finishes the walk at once.
-- **Wandering** blocks move on to the next stop every 14 to 30 seconds.
+- **Wandering** blocks move on to the next stop every 14 to 30 seconds. Since 2026-12-11 so do standing blocks (the evening at the hall, a meal, an hour at home, a shift at work, a muster): the export gives them up to four stops a step or two apart, in the same room (`townlife.js` `lifePotterSpot`, as offline pottering), so nobody stands a whole block on one spot.
 - **Nothing is saved.** Where everyone stands follows from the clock, so a restart puts them back where the day has them, and
   time the server was down needs no catch-up. There is no `game.world_state` row.
 

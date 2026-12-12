@@ -170,7 +170,7 @@ function lifeTick(e, dt) {
   if (!e.nav && L.doing === 'sleep' && L.goal && L.goal.act === 'sleep' && (!P || Math.abs(e.x - P.x) + Math.abs(e.y - P.y) > 20)) { e.speed = 0; return; }   // v0.55: asleep at home, out of earshot: nothing to do until the next think (Mynoc's 40 residents)
   if (e.nav && e.nav.state === 'moving') {
     const wg = L.sg || L.via || L.goal, gd = wg ? Math.hypot(wg.x - e.x, wg.y - e.y) : 0;   // L.sg: the chair a patron is walking to
-    if (!L.wd || gd < L.wd.d - .3 || (e.nav.job && e.nav.job.status === 'running')) L.wd = { d: gd, t: GT };   // a path still being searched is not a stall
+    if (!L.wd || gd < L.wd.d - .3 || (e.nav.job && e.nav.job.status === 'running') || (wg && (wg.x !== L.wd.x || wg.y !== L.wd.y))) L.wd = { d: gd, t: GT, x: wg && wg.x, y: wg && wg.y };   // 2026-12-11: a new destination starts the watchdog afresh (one left from a step about the room ended the next walk at once, 'close enough')   // a path still being searched is not a stall
     else if (GT - L.wd.t > 6 && wg) {   // watchdog: a journey that has got no closer for 6 s ends here; close enough counts as there, otherwise try again
       L.wd = null; e.nav = null; if (L.sg) { if (L.seat) L.seat.bad = GT + 600; lifeStand(e); return; }  if (Math.hypot(L.goal.x - e.x, L.goal.y - e.y) < 4.5 && !storeyOf(e.x, e.y)) { L.goal.x = e.x; L.goal.y = e.y; } else { L.retryAt = GT + 2; lifeGo(e, L.goal); } return; }
     navStep(e, dt * (L.hurry ? 1.35 : 1)); lifeSeparate(e); return; }
@@ -209,6 +209,7 @@ function lifeDo(e, dt) {
   if (!there) { if (!e.nav || e.nav.state !== 'moving') { if (!e.nav || e.nav.state === 'done') lifeGo(e, g); } return; }
   L.doing = g.act;
   if (L.town === 'abeerdoom' && ablDo(e, g, dt)) return;   // Abeerdoom's routines (src/abeerdoom-life.js)
+  lifePotter(e, g);   // 2026-12-11: nobody stands frozen through a long block (the evening crowd, a muster, a dockhand's shift)
   if (mypDo(e, g, dt)) return;   // Mynoc's routines: the forge, the ore run, deliveries, drill, music (src/mynoc-people.js)
   if (g.act === 'sleep') { if (P && dist(e, P) < 14 && GT > (L.zAt || 0)) { L.zAt = GT + 7; say(e, 'Zzz…'); } return; }
   if (g.act === 'wander' && GT > (L.wAt || 0)) { L.wAt = GT + 12 + (e.id % 9) * 2; const G = lifeTownGeo(L.town), p = lifeSpot(e, G.market, G.market.r, L.wn = (L.wn || 0) + 1); g.x = p.x; g.y = p.y; lifeGo(e, g); return; }
@@ -216,6 +217,29 @@ function lifeDo(e, dt) {
   if (g.act === 'trade' && L.carry > 0) return lifeSell(e);
   if (g.act === 'social' || g.act === 'eat') { if (GT > (L.chatAt || 0)) { L.chatAt = GT + 25 + (e.id % 13) * 3; const o = LIFE.npcs.find(o => o !== e && !o.gone && o.life.goal && o.life.doing === g.act && dist(o, e) < 3.5);
       if (o) { faceToward(e, o.x, o.y); if (P && dist(e, P) < 16) say(e, pick(LIFE_LINES[g.act])); L.mem.note(GT, 'talked with', aidOf(o), null, 900); } } }
+}
+/* ---------- pottering (2026-12-11): a game hour is five real minutes, so an evening at the hall or a dockhand's shift used to be ten minutes
+   of a crowd standing frozen on one spot. Someone who has arrived for a standing act now shifts about every 14–34 s: a few steps to another
+   free spot near where the act takes place (the anchor, the goal as it was on arrival), turning to whoever is nearby. Keepers behind
+   their counters stay put (the old way: a shop is open where its keeper stands), so do sleepers, the seated, guards and the routines
+   that already move (the forge, the drill, the ore run, Abeerdoom's strolls and hauls). A spot is only taken on the same side of a wall
+   as the anchor, so nobody leaves a room to potter about in it. Nothing is saved. */
+const LIFE_POTTER = { social: 2.4, eat: 2.2, home: 1.1, study: 1.6, work: 1.6, muster: 1.6, wash: 1.4, campfire: 1.8, wait: 1.6, cartwait: 1.2, tend: 1.4, inspect: 1.6, survey: 2, notice: 1.2, lead: 1.6, feed: 1.4, unload: 1.4, receive: 1.2, parts: 1.2, deliver: 1.2, handover: 1.6, trade: 1.2 };
+const lifeKeeper = e => e.ctrl === 'MerchantAI' || !!SHOPS[e.role] || !!LIFE_SHOP_ROLES[e.role] || /^(shop|smith|innkeeper|scholar|astronomer)$/.test(e.life && e.life.prof);   // anyone who keeps a counter or a desk (a shop's hours: the counsellor, the master builder too)
+function lifePotter(e, g) {
+  const L = e.life, r = LIFE_POTTER[g.act]; if (!r || e.seated || L.seat || L.prof === 'guard' || L.prof === 'trader' || L.fixed) return;
+  if ((g.act === 'work' || g.act === 'trade') && lifeKeeper(e)) return;
+  if (e.nav && e.nav.state === 'moving') return;
+  if (g.ax === undefined) { g.ax = g.x; g.ay = g.y; L.potAt = GT + 10 + (e.id % 9) * 2; return; }
+  if (GT < (L.potAt || 0)) return; L.potAt = GT + 14 + ((e.id * 7 + (L.potN || 0) * 5) % 21);
+  const p = lifePotterSpot(e, { x: g.ax, y: g.ay }, r, L.potN = (L.potN || 0) + 1); if (!p || Math.hypot(p.x - e.x, p.y - e.y) < .5) return;
+  g.x = p.x; g.y = p.y; lifeGo(e, g); LIFE.events.potters = (LIFE.events.potters || 0) + 1;
+}
+/* a free spot within r of the anchor a, in the same room (or the same open ground) and on the same floor; null if there is none.
+   Shared with the server export (src/online.js onTownsfolkSource), which gives a standing block these spots as its stops. */
+function lifePotterSpot(e, a, r, salt) {
+  const p = lifeSpot(e, a, r, salt); if (!p || (p.x === a.x && p.y === a.y)) return null;
+  return insideBuild(p.x, p.y) === insideBuild(a.x, a.y) && storeyOf(p.x, p.y) === storeyOf(a.x, a.y) && canStand({ kind: 'npc' }, p.x, p.y) ? p : null;
 }
 /* ---------- inn seats: patrons at the common-room chairs ----------
    annInnFurnish (src/mynoc.js) records every chair as a seat in ANN.seatMap (x, y: where a patron sits; tx, ty: the table he faces). A townsperson whose routine

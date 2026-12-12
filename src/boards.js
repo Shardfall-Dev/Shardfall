@@ -1,0 +1,135 @@
+<script>
+/* Shardfall notice boards and escort journeys (UOR-9b notice boards, UOR-1d escort quests; docs/design/BOARDS_AND_ESCORTS.md).
+   Pure, renderer-free, network-free. Extends the rules module (SF) with SF.BOARD and SF.ESCORT. The same file is evaluated by the
+   server (shared/game-rules-adapter.js), so offline and online follow one set of rules.
+
+   NOTICE BOARDS. Every town keeps a board at its bank (the keeper reads it out to you). Anyone may pin a short notice: a title (one
+   line, SF.BOARD.TITLE characters) and a body (SF.BOARD.LINES lines, SF.BOARD.BODY characters), cleaned the way a book's page and
+   overhead speech are cleaned (SF.BOOK.clean: control and bidirectional characters out). A notice stays SF.BOARD.DAYS days, then the
+   board sweeps it; an author may take their own down at any time, and a Game Master any. One account keeps at most SF.BOARD.PER_WHO
+   notices on one board, a board holds SF.BOARD.CAP, and one account pins at most one every SF.BOARD.GAP_MS (the pace is kept in
+   memory, not saved). `who` is whatever keeps authorship apart: the account online, 'you' offline; it is never shown to a reader.
+
+   ESCORTS. At a town's bank the clerk tells of travellers who want to be walked to another town (a merchant, a noble, a pilgrim, a
+   seeker): SF.ESCORT.offers(town, now) is a pure function of the town and the quarter-hour, so every client and the server see the
+   same two. Taking one makes the traveller step out beside you and follow your steps (they walk where you walked); only one at a
+   time; a traveller waits no more than SF.ESCORT.timeout(...) seconds, loses nerve when something hostile comes near, and bolts when
+   it is gone; when you stand with them at the destination's bank the clerk pays the fee, once. Leaving the world, dying, or
+   getting far from them ends the journey (nothing is saved, so no save format changes). */
+(function (root) {
+const SF = root.SF; if (!SF || !SF.BOOK) return;
+
+/* ---------------- notice boards ---------------- */
+const BD = { TITLE: 40, BODY: 240, LINES: 5, DAYS: 7, CAP: 40, PER_WHO: 3, GAP_MS: 60000, BY: 30 };
+BD.TTL_MS = BD.DAYS * 86400000;
+BD.TOWNS = ['quay', 'abeerdoom', 'skara', 'mynoc', 'vespar', 'moonglen'];
+BD.NAMES = { quay: 'the Quay', abeerdoom: 'Abeerdoom', skara: 'Brackenwold', mynoc: 'Mynoc', vespar: 'Vespar', moonglen: 'Moonglen' };
+/* the board a bank keeper keeps: by the keeper's town; the Quay's banker (Odile) has no town in the data */
+BD.townOf = post => post && post.role === 'banker' ? (post.town || (/^Odile\b/.test(post.name || '') ? 'quay' : null)) : null;
+BD.create = () => ({ seq: 0, posts: [] });
+const cleanTitle = s => SF.BOOK.clean(s, BD.TITLE, 1), cleanBody = s => SF.BOOK.clean(s, BD.BODY, BD.LINES);
+/* a saved board read defensively (anything may be in a row): bad posts dropped, text cleaned again, the count capped */
+BD.load = raw => {
+  const st = BD.create(); if (!raw || typeof raw !== 'object') return st;
+  st.seq = Number.isSafeInteger(raw.seq) && raw.seq >= 0 ? raw.seq : 0;
+  for (const p of Array.isArray(raw.posts) ? raw.posts : []) {
+    if (!p || !Number.isSafeInteger(p.id) || p.id < 1 || !BD.TOWNS.includes(p.town) || !Number.isFinite(p.at) || !Number.isFinite(p.exp) || typeof p.who !== 'string') continue;
+    const title = cleanTitle(p.title), body = cleanBody(p.body), by = SF.BOOK.clean(typeof p.by === 'string' ? p.by : '', BD.BY, 1); if (!title || !by) continue;
+    st.posts.push({ id: p.id, town: p.town, at: p.at, exp: Math.min(p.exp, p.at + BD.TTL_MS), title, body, by, who: p.who.slice(0, 64) }); st.seq = Math.max(st.seq, p.id);
+  }
+  if (st.posts.length > BD.CAP * BD.TOWNS.length) st.posts.length = BD.CAP * BD.TOWNS.length;
+  return st;
+};
+BD.sweep = (st, now) => { const n = st.posts.length; st.posts = st.posts.filter(p => p.exp > now); return n - st.posts.length; };
+/* what a reader sees: newest first, never the author's account; mine is whether the reader pinned it */
+BD.view = (st, town, now, who) => st.posts.filter(p => p.town === town && p.exp > now).sort((a, b) => b.at - a.at || b.id - a.id)
+  .map(p => ({ id: p.id, title: p.title, body: p.body, by: p.by, at: p.at, left: Math.max(0, p.exp - now), mine: !!who && p.who === who }));
+BD.post = (st, o) => {
+  const now = o.now; BD.sweep(st, now);
+  if (!BD.TOWNS.includes(o.town)) return { ok: false, reason: 'There is no board here.' };
+  const title = cleanTitle(o.title), body = cleanBody(o.body), by = SF.BOOK.clean(String(o.by || ''), BD.BY, 1);
+  if (!title) return { ok: false, reason: 'A notice needs a title.' };
+  if (!body) return { ok: false, reason: 'A notice needs a few words under its title.' };
+  if (!by || !o.who) return { ok: false, reason: 'A notice is pinned under a name.' };
+  const mine = st.posts.filter(p => p.town === o.town && p.who === o.who).length;
+  if (mine >= BD.PER_WHO) return { ok: false, reason: `You have ${BD.PER_WHO} notices on this board already. Take one down first.` };
+  if (st.posts.filter(p => p.town === o.town).length >= BD.CAP) return { ok: false, reason: 'The board is full. Come back when a notice has come down.' };
+  const gap = st.gap || (st.gap = new Map()), last = gap.get(o.who) || 0;
+  if (now - last < BD.GAP_MS) return { ok: false, reason: 'Give the board a minute before the next notice.' };
+  gap.set(o.who, now); if (gap.size > 2000) for (const [k, v] of gap) if (now - v > BD.GAP_MS) gap.delete(k);
+  const p = { id: ++st.seq, town: o.town, at: now, exp: now + BD.TTL_MS, title, body, by, who: String(o.who).slice(0, 64) }; st.posts.push(p);
+  return { ok: true, post: p };
+};
+/* an author takes their own down; a Game Master (gm true) any */
+BD.remove = (st, id, who, gm) => {
+  const i = st.posts.findIndex(p => p.id === id); if (i < 0) return { ok: false, reason: 'That notice is gone already.' };
+  const p = st.posts[i]; if (!gm && p.who !== who) return { ok: false, reason: 'That is not your notice to take down.' };
+  st.posts.splice(i, 1); return { ok: true, post: p };
+};
+/* the saved form (the pace map is not kept) */
+BD.pack = st => ({ seq: st.seq, posts: st.posts.map(p => ({ id: p.id, town: p.town, at: p.at, exp: p.exp, title: p.title, body: p.body, by: p.by, who: p.who })) });
+SF.BOARD = BD;
+
+/* ---------------- escort journeys ---------------- */
+const E = { SLOT_MS: 900000, OFFERS: 2, COOL_MS: 480000, NERVE: 3, NERVE_R: 8, NERVE_GAP_S: 12, NEAR: 9, LOST: 45, LOST_S: 12, SPEED: .94, ARRIVE_R: 9 };
+/* the mainland towns known to be joined by land (Brackenwold and Moonglen wait for the ships); (x, y) is the bank the journey ends at (the keeper's post) */
+E.TOWNS = { abeerdoom: { n: 'Abeerdoom', x: 398.5, y: 1023.6 }, mynoc: { n: 'Mynoc', x: 1387.5, y: 386.7 }, vespar: { n: 'Vespar', x: 1868.5, y: 773.4 } };
+E.IDS = Object.keys(E.TOWNS);
+/* who asks: kind → [label, pay multiplier, first names, family names, what they say on setting out] */
+E.KINDS = {
+  merchant: { n: 'merchant', mult: 1,   first: ['Corwin', 'Hesper', 'Dalla', 'Ivor', 'Mirren', 'Tobias'], last: ['Vane', 'Ashdown', 'Pell', 'Marrow', 'Thatcher', 'Lowe'], say: 'My wares will not sell themselves on the road. Lead on.' },
+  noble:    { n: 'noble',    mult: 1.5, first: ['Aldric', 'Elowen', 'Rhys', 'Isolde', 'Perrin', 'Maelis'], last: ['of Hartwell', 'of Greycastle', 'Valmont', 'of the Seven Oaks', 'Aubrey', 'Fenwick'], say: 'I do hope the road is quiet. Do keep close.' },
+  pilgrim:  { n: 'pilgrim',  mult: .8,  first: ['Brother Anselm', 'Sister Wren', 'Old Tam', 'Marta', 'Jory', 'Sister Olwen'], last: ['', '', '', '', '', ''], say: 'Walk on, friend. I will keep your pace.' },
+  seeker:   { n: 'seeker',   mult: 1.2, first: ['Kestrel', 'Rook', 'Sable', 'Wynn', 'Fenn', 'Lark'], last: ['Dunmore', 'Hale', 'Quill', 'Rushmere', 'Teague', 'Ward'], say: 'There is a name I must find in that town. Quickly now.' } };
+E.KIND_IDS = Object.keys(E.KINDS);
+const hash = s => { let h = 2166136261; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; };
+E.dist = (a, b) => Math.hypot(E.TOWNS[a].x - E.TOWNS[b].x, E.TOWNS[a].y - E.TOWNS[b].y);
+E.pay = (kind, from, to) => Math.max(20, Math.round((25 + E.dist(from, to) * .06) * E.KINDS[kind].mult / 5) * 5);
+/* seconds a traveller waits: the walk at the traveller's pace, doubled, and two minutes */
+E.timeout = (from, to) => Math.round(120 + 2 * E.dist(from, to) / (SF.WALK * E.SPEED));
+E.slot = now => Math.floor(now / E.SLOT_MS);
+/* the travellers asking in a town this quarter-hour: the same for everyone, nothing stored */
+E.offers = (town, now) => {
+  if (!E.TOWNS[town]) return []; const slot = E.slot(now), out = [], others = E.IDS.filter(t => t !== town), seen = new Set();
+  for (let i = 0; i < E.OFFERS; i++) {
+    const h = hash(town + '|' + slot + '|' + i), kind = E.KIND_IDS[h % E.KIND_IDS.length], K = E.KINDS[kind];
+    const first = K.first[(h >>> 4) % K.first.length], last = K.last[(h >>> 9) % K.last.length], to = others[(h >>> 14) % others.length];
+    const name = (first + (last ? ' ' + last : '')).trim(); if (seen.has(name)) continue; seen.add(name);
+    out.push({ id: town + '.' + slot + '.' + i, kind, name, from: town, to, pay: E.pay(kind, town, to), secs: E.timeout(town, to), until: (slot + 1) * E.SLOT_MS });
+  }
+  return out;
+};
+/* an offer by its id, if it is still on offer (the quarter-hour has not turned); else null */
+E.offer = (id, now) => { const m = /^([a-z]+)\.(\d+)\.(\d)$/.exec(String(id || '')); if (!m) return null; return E.offers(m[1], now).find(o => o.id === id) || null; };
+/* the journey a character is on (kept in memory with the traveller), from an offer taken at `now` */
+E.start = (o, now) => ({ id: o.id, kind: o.kind, name: o.name, from: o.from, to: o.to, pay: o.pay, deadline: now + o.secs * 1000, nerve: E.NERVE, nerveAt: -1e9, startedAt: now });
+/* the whole refusal ladder for taking one: not already on a journey, rested, the offer still stands, and the clerk is in its town */
+E.takeRefusal = (st, now, town, offerId, coolUntil) => {
+  if (st) return `You are already escorting ${st.name}. Finish that journey first.`;
+  if (coolUntil && now < coolUntil) return `The clerks have no one for you yet. Try again in ${Math.ceil((coolUntil - now) / 60000)} minute${Math.ceil((coolUntil - now) / 60000) === 1 ? '' : 's'}.`;
+  const o = E.offer(offerId, now); if (!o || o.from !== town) return 'That traveller has found another escort.';
+  return null;
+};
+/* the fee is due when the character stands at the destination's bank with the traveller beside them */
+E.claimRefusal = (st, now, town, near) => {
+  if (!st) return 'You are not escorting anyone.';
+  if (town !== st.to) return `${st.name} wants ${E.TOWNS[st.to].n}, not here.`;
+  if (!near) return `${st.name} is not with you. Wait for them.`;
+  if (now > st.deadline) return `${st.name} gave up waiting.`;
+  return null;
+};
+/* one second of the journey: what ends it, or what costs nerve. threat: a hostile creature close to the traveller. dist: how far
+   the traveller is from the escort; far: seconds already spent that far. Returns { end: 'late'|'nerve'|'lost'|null, nerve, line }. */
+E.tick = (st, now, threat, far) => {
+  if (now > st.deadline) return { end: 'late' };
+  if (far >= E.LOST_S) return { end: 'lost' };
+  if (threat && (now - st.nerveAt) / 1000 >= E.NERVE_GAP_S) { st.nerve--; st.nerveAt = now; return st.nerve <= 0 ? { end: 'nerve' } : { end: null, line: st.nerve === 1 ? 'We must get out of here!' : 'Something is watching us…' }; }
+  return { end: null };
+};
+/* what the fee is if they arrive shaken: full at 3 nerve, a fifth off for each point lost */
+E.fee = st => Math.max(5, Math.round(st.pay * (1 - .2 * (E.NERVE - st.nerve)) / 5) * 5);
+E.END = { late: 'waited long enough and has gone off on their own.', nerve: 'has lost their nerve and bolted for the nearest town.', lost: 'lost sight of you and turned back.' };
+E.LINES = { bolt: 'I cannot go on!', late: 'We are too late.', thanks: 'Safely there. Thank you.' };
+SF.ESCORT = E;
+})(typeof globalThis !== 'undefined' ? globalThis : this);
+</script>

@@ -44,7 +44,10 @@
       /* does `a` have a right over `v` right now? (v attacked a, or a's pet or summon, and that record has not expired). A record of v
          fighting back in self-defence gives the aggressor no right (v0.36): an innocent who defends itself stays protected. */
       rights(a, v, t) { return recs.some(r => !r.selfDefence && (r.attacker === v || r.owner === v) && (r.victim === a || r.victimOwner === a) && t < r.expires); },
-      lawfulAttack(a, v, t, owner) { const who = owner || a; return L.notoriety(v, t) !== 'innocent' || L.rights(who, v, t) || (!!owner && L.rights(a, v, t)); },
+      /* MP-08c (owner 2026-12-11): members of two guilds at war may fight anywhere without a crime. atWar(a, v) is set by the
+         server's realm law (server/src/world/guilds.ts); the offline game has no guilds and leaves it null. */
+      atWar: null,
+      lawfulAttack(a, v, t, owner) { const who = owner || a; return L.notoriety(v, t) !== 'innocent' || L.rights(who, v, t) || (!!owner && L.rights(a, v, t)) || (typeof L.atWar === 'function' && !!L.atWar(who, v)); },
       /* record an attack; o: { owner, victimOwner, region, human } — human:false (a creature) is never a crime. Returns { rec, crime, fresh }. */
       aggress(a, v, t, o) {
         o = o || {}; if (!a || !v || a === v) return null; const owner = o.owner && o.owner !== a ? o.owner : null, who = owner || a;
