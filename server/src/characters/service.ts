@@ -153,6 +153,9 @@ export class Characters {
          nobody escapes the war (or its account lock) by deleting and making a new character */
       const sw = this.sworn && this.sworn(id) ? { rowCount: 1 } : await c.query(`select 1 from game.world_state where key = 'banner' and data -> 'members' @> jsonb_build_array(jsonb_build_object('id', $1::text)) limit 1`, [id]);
       if (sw.rowCount) throw fail(409, 'sworn', 'This character is sworn to a side in the banner war. Resign at a banner stone and wait out the seven days before deleting it.');
+      /* UOR-4a: nor a character with a hired vendor: dismissing it hands back its goods and gold, so none is left to a deleted owner */
+      const vs = await c.query(`select 1 from game.world_state ws, jsonb_array_elements(case when jsonb_typeof(ws.data -> 'v') = 'array' then ws.data -> 'v' else '[]'::jsonb end) e where ws.key = 'vendors' and e ->> 'o' = $1::text limit 1`, [id]);
+      if (vs.rowCount) throw fail(409, 'hires_vendor', 'This character has a hired vendor. Dismiss the vendor (its goods and gold come back to you) before deleting the character.');
       await c.query(`update game.characters set deleted_at = now(), purge_after = now() + ($3 || ' days')::interval, updated_at = now(), state_version = state_version + 1 where id = $1 and account_id = $2`, [id, accountId, String(this.purgeDays)]);
       await audit(c, accountId, 'character.deleted', { characterId: id });
       return { ok: true, purgeDays: this.purgeDays };

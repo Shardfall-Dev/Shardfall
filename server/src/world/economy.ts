@@ -29,7 +29,7 @@ import HS = require('../../../shared/housing');   // MP-08h-02: the deeds' plans
 import { SHIPWRIGHT } from './ships';   // UOR-6 step 2: Bram Keelson's counter (kind 'ship'), the server's own post
 
 /* kind 'quest' (MP-05-10b): a guild officer who only gives work (the Quay's Dena and Mara, server/src/world/quests.ts) */
-export interface Post { key: string; role: string; kind: 'bank' | 'shop' | 'trainer' | 'quest' | 'ship' | 'boat'; name: string; x: number; y: number; town: string | null; route?: string }   // UOR-1e: 'boat', a captain or ferry crew on route (voyages.ts)
+export interface Post { key: string; role: string; kind: 'bank' | 'shop' | 'trainer' | 'quest' | 'ship' | 'boat' | 'vendor'; name: string; x: number; y: number; town: string | null; route?: string }   // UOR-1e: 'boat', a captain or ferry crew on route (voyages.ts)
 export interface EconomyData { world: string; posts: Post[]; shops: Record<string, string[]>; prices: Record<string, number>; trainers: Record<string, string[]>; reach: number }
 export interface Keeper { kind: 'npc'; nid: number; realmId: string; s: { x: number; y: number; sect: number }; speed: number; changed: boolean; cell: number; slot: number; post: Post }
 
@@ -125,12 +125,14 @@ export const ARCHITECT = 'architect';
 export function deedStock(SF: any) {
   const out: { itemDef: string; price: number; stack: boolean }[] = [];
   for (const pid of Object.keys(HS.PLANS)) { const p = HS.PLANS[pid], id = HS.deedId(pid); if (!p.later && SF.ITEMS[id]) out.push({ itemDef: id, price: p.price, stack: false }); }
+  if (SF.ITEMS[HS.VENDOR.CONTRACT]) out.push({ itemDef: HS.VENDOR.CONTRACT, price: HS.VENDOR.PRICE, stack: false });   // UOR-4a: a vendor's contract of hire
   return out;
 }
-export const isDeedBuy = (post: Post, id: unknown) => post.role === ARCHITECT && !!HS.planOfDeed(id);
+export const isDeedBuy = (post: Post, id: unknown) => post.role === ARCHITECT && (!!HS.planOfDeed(id) || id === HS.VENDOR.CONTRACT);   // UOR-4a: the vendor contract too (a 'housing' sink)
 export function buyDeed(SF: any, ch: any, post: Post, id: string, n: number): Result {
   if (post.kind !== 'shop' || post.role !== ARCHITECT) return { ok: false, reason: 'That is not for sale here.' };
-  const pid = HS.planOfDeed(id), plan = pid ? HS.plan(pid) : null;
+  const contract = id === HS.VENDOR.CONTRACT && !!SF.ITEMS[id];   // UOR-4a
+  const pid = HS.planOfDeed(id), plan = pid ? HS.plan(pid) : contract ? { n: 'Vendor contract', price: HS.VENDOR.PRICE, later: false } : null;
   if (!plan || plan.later || !SF.ITEMS[id]) return { ok: false, reason: 'That is not for sale here.' };
   if (n !== 1) return { ok: false, reason: 'Buy that one at a time.' };
   const price = plan.price; if (!Number.isSafeInteger(price) || price <= 0) return { ok: false, reason: 'That is not for sale here.' };
@@ -138,7 +140,7 @@ export function buyDeed(SF: any, ch: any, post: Post, id: string, n: number): Re
   const it = SF.newItem(id, 1, null);
   const r = SF.addItem(ch.pack, it, SF.EQ.capFor(ch)); if (!r.ok) return { ok: false, reason: cap1(r) };
   if (!SF.removeQty(ch.pack, 'gold', price)) { SF.removeQty(ch.pack, id, 1); return { ok: false, reason: 'Not enough gold.' }; }   // cannot happen after the count; never a deed unpaid
-  return { ok: true, gold: -price, note: 'Choose your land well: use the deed where the house should stand.' };
+  return { ok: true, gold: -price, note: contract ? 'Use the contract inside your house, where the vendor should stand.' : 'Choose your land well: use the deed where the house should stand.' };
 }
 /* sell qty of one backpack item to any shop (game.js ACT.sell) */
 /* D-03 (docs/server/SHOP_PURSES.md): with a purse, the keeper pays out of it: as many as it covers, none when it covers not one */

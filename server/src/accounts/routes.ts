@@ -85,6 +85,9 @@ export function registerAccountRoutes(app: FastifyInstance, cfg: Config, db: Db,
          turned back into its deed (MP-08h-06), or the co-owner leaves the list at the sign: no standing house is left to a deleted account */
       const hs = await db.query(`select 1 from game.houses h where h.account_id = $1 or exists (select 1 from game.characters c where c.account_id = $1 and (h.lists -> 'coowners') ? c.id::text) limit 1`, [s.account_id]);
       if (hs.rowCount) throw fail(409, 'owns_house', 'A character of this account owns or co-owns a house. Pass the house on, turn it back into its deed or leave its co-owners first. Nothing was deleted.');
+      /* UOR-4a: nor while one of its characters has a hired vendor (its goods and gold would be left with nobody): dismiss it first */
+      const vs = await db.query(`select 1 from game.world_state ws, jsonb_array_elements(case when jsonb_typeof(ws.data -> 'v') = 'array' then ws.data -> 'v' else '[]'::jsonb end) e where ws.key = 'vendors' and e ->> 'a' = $1::text limit 1`, [s.account_id]);
+      if (vs.rowCount) throw fail(409, 'hires_vendor', 'A character of this account has a hired vendor. Dismiss the vendor first (its goods and gold come back to you). Nothing was deleted.');
       // the identity goes first: if Supabase Auth refuses, nothing in the game is touched
       try { await sessions.auth.adminDeleteUser(s.auth_subject); }
       catch (e) { if ((e as AuthError).status !== 404) throw fail(502, 'deletion_failed', 'The account could not be deleted. Nothing was changed; try again later.'); }

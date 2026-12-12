@@ -12,7 +12,7 @@
    each holder gained or lost (a character id, or 'ground'), so the sum of gold over a realm is the gold that exists there
    and the sum of moves per holder is what that holder has (auditSupply checks both against the database).
    Sources: opening (the gold that existed before the journal), starter, loot, shop_sell (paid from the shop's purse: owner
-   decision D-03, server/src/world/purses.ts), quest (an optional quest's purse, once per character, MP-05-10), escort (the fee of an escort journey, paid at the destination's bank, UOR-1d), begging (a townsperson's purse, MP-05-08d), reconcile (+). Sinks: shop_buy, training, guild_found (founding a guild, MP-08c), housing (a house deed from an architect, MP-08h-02), decay, purge, quarantine (MP-02-05), plunder (raiders of Brigand's Rest carry goods off the ground: back as loot where one falls, MP-04-01c), scavenge (an adventurer loots its own kill: back as loot on its body, MP-04-04e), reconcile (−). UOR-6: ship_buy (a sink) and ship_sell (a source) at the shipwright.
+   decision D-03, server/src/world/purses.ts), quest (an optional quest's purse, once per character, MP-05-10), escort (the fee of an escort journey, paid at the destination's bank, UOR-1d), begging (a townsperson's purse, MP-05-08d), reconcile (+). Sinks: shop_buy, training, guild_found (founding a guild, MP-08c), housing (a house deed or vendor contract from an architect, MP-08h-02, UOR-4a), vendor_wage (a hired vendor's daily wage, UOR-4a), decay, purge, quarantine (MP-02-05), plunder (raiders of Brigand's Rest carry goods off the ground: back as loot where one falls, MP-04-01c), scavenge (an adventurer loots its own kill: back as loot on its body, MP-04-04e), reconcile (−). UOR-6: ship_buy (a sink) and ship_sell (a source) at the shipwright.
    UOR-1a: a bank note written at a bank is note_write (a sink: its gold leaves the supply into the note) and cashed note_cash (a
    source of the same amount); auditSupply reports the notes written, cashed and held, so no note ever makes gold.
    UOR-5a: a stable fee (a pet stabled, or the days past its paid week at its claim) is stable, a sink.
@@ -27,7 +27,7 @@ import { assertOwner, type Fence } from './store';
 
 export const GROUND = 'ground';
 export const LEDGER = { requestMin: 16, requestMax: 64, maxItems: 200, recentMs: 10 * 60_000 };
-export type Category = 'opening' | 'starter' | 'loot' | 'shop_sell' | 'quest' | 'reconcile' | 'shop_buy' | 'training' | 'decay' | 'purge' | 'quarantine' | 'gm_grant' | 'gm_revoke' | 'plunder' | 'begging' | 'scavenge' | 'note_write' | 'note_cash' | 'guild_found' | 'housing' | 'escort' | 'stable' | 'ship_buy' | 'ship_sell';   // stable: stable fees and pack animals (UOR-5a/5b)   // ship_*: a ship deed bought from the shipwright (a sink) or sold back (a source), UOR-6   // guild_found: the gold paid to found a guild (MP-08c, guilds.ts)   // note_*: a bank note written (its gold leaves the supply) and cashed (it comes back), UOR-1a   // scavenge: an NPC adventurer takes its kill's gold off the ground (MP-04-04e, adventurers.ts); plunder: raiders carry goods off the ground (MP-04-01c, raids.ts); gm_*: a Game Master's compensation (MP-09-02, gm/commands.ts); quest: an optional quest's purse (MP-05-10)
+export type Category = 'opening' | 'starter' | 'loot' | 'shop_sell' | 'quest' | 'reconcile' | 'shop_buy' | 'training' | 'decay' | 'purge' | 'quarantine' | 'gm_grant' | 'gm_revoke' | 'plunder' | 'begging' | 'scavenge' | 'note_write' | 'note_cash' | 'guild_found' | 'housing' | 'escort' | 'stable' | 'ship_buy' | 'ship_sell' | 'vendor_wage';   // vendor_wage: a player vendor's daily wage out of the gold it holds (UOR-4a, vendors.ts)   // stable: stable fees and pack animals (UOR-5a/5b)   // ship_*: a ship deed bought from the shipwright (a sink) or sold back (a source), UOR-6   // guild_found: the gold paid to found a guild (MP-08c, guilds.ts)   // note_*: a bank note written (its gold leaves the supply) and cashed (it comes back), UOR-1a   // scavenge: an NPC adventurer takes its kill's gold off the ground (MP-04-04e, adventurers.ts); plunder: raiders carry goods off the ground (MP-04-01c, raids.ts); gm_*: a Game Master's compensation (MP-09-02, gm/commands.ts); quest: an optional quest's purse (MP-05-10)
 export interface ItemMove { sid?: string; def: string; qty: number; from?: string; to?: string }
 export interface Entry {
   tx: string; realm: string; at: number; op: string; actor: string | null; req: string | null;
@@ -69,6 +69,13 @@ export class Ledger {
     const x = this.entry(Object.assign({}, e, { realm: realmId })); x.req = null; this.stats.recorded++;
     let l = this.grounds.get(realmId); if (!l) this.grounds.set(realmId, l = []); l.push(x); return x;
   }
+  /* UOR-4a: rows that belong with another living-world row of the realm (key 'vendors': a vendor's wage), written with that row */
+  sys(realmId: string, key: string, e: Omit<NewEntry, 'realm'>): Entry {
+    const x = this.entry(Object.assign({}, e, { realm: realmId })); x.req = null; this.stats.recorded++;
+    const k = realmId + '#' + key; let l = this.grounds.get(k); if (!l) this.grounds.set(k, l = []); l.push(x); return x;
+  }
+  takeSys(realmId: string, key: string): Entry[] { return this.takeGround(realmId + '#' + key); }
+  putBackSys(realmId: string, key: string, list: Entry[]) { this.putBackGround(realmId + '#' + key, list); }
   /* taken by a write at the instant it snapshots; given back (in front, in order) if that write fails */
   takeCharacter(characterId: string): Entry[] { const l = this.chars.get(characterId); if (!l) return []; this.chars.delete(characterId); return l; }
   takeGround(realmId: string): Entry[] { const l = this.grounds.get(realmId); if (!l) return []; this.grounds.delete(realmId); return l; }
@@ -114,7 +121,11 @@ export async function heldGold(c: { query(q: string, v: unknown[]): Promise<{ ro
     where ch.realm_id = $1 and i.item_def = 'gold' group by i.character_id`, [realmId])).rows;
   const ground = (await c.query(`select coalesce(sum((it->>2)::bigint), 0)::bigint as g from game.world_state w, jsonb_array_elements(w.data->'rows') r, jsonb_array_elements(r->'it') it
     where w.realm_id = $1 and w.key = 'ground' and it->>1 = 'gold'`, [realmId])).rows[0];
-  const out: Record<string, number> = {}; for (const r of chars) out[r.id] = Number(r.g); out[GROUND] = Number(ground ? ground.g : 0); return out;
+  const out: Record<string, number> = {}; for (const r of chars) out[r.id] = Number(r.g); out[GROUND] = Number(ground ? ground.g : 0);
+  /* UOR-4a: each player vendor's gold, as its saved row holds it (holder 'vendor:<id>', vendors.ts) */
+  const vend = (await c.query(`select v->>'id' as id, (v->>'g')::bigint as g from game.world_state w, jsonb_array_elements(w.data->'v') v where w.realm_id = $1 and w.key = 'vendors'`, [realmId])).rows;
+  for (const r of vend) if (Number(r.g)) out['vendor:' + r.id] = Number(r.g);
+  return out;
 }
 export async function journalGold(c: { query(q: string, v: unknown[]): Promise<{ rows: any[] }> }, realmId: string) {
   const rows = (await c.query(`select m.key, sum(m.value::bigint)::bigint as g from game.econ_journal j, jsonb_each_text(j.moves) m where j.realm_id = $1 group by m.key`, [realmId])).rows;

@@ -31,6 +31,7 @@ import { raidsSystem } from './raids';   // MP-04-01c
 import { adventurersSystem } from './adventurers';   // MP-04-04d
 import { guildsSystem } from './guilds';   // MP-08c
 import { bannerSystem } from './banner';   // BW-03
+import { vendorsSystem } from './vendors';   // UOR-4a
 import { boardsSystem } from './boards';   // UOR-9b
 import type { Ledger, Entry } from './ledger';
 import type { PopulationSave } from './creatures';
@@ -75,7 +76,7 @@ export function populationSystem(world: World, realmId: string, note: (what: str
 }
 export const defaultSystems = (world: World, realmId: string, note?: (what: string, extra: Record<string, unknown>) => void, now?: () => number): WorldSystem[] =>
   /* MP-05-09f: the dug treasure chests before the ground (their open loot finds them) */
-  [coreSystem(world, realmId), populationSystem(world, realmId, note)].concat(world.chestsOn ? [treasureSystem(world, realmId, note)] : [], [groundSystem(world, realmId, now, note)], world.gatherOn ? [resourcesSystem(() => world.nodesOf(realmId), () => world.now, note)] : [], world.pursesOf(realmId) ? [pursesSystem(() => world.pursesOf(realmId), note)] : [], world.marketOf(realmId) ? [marketSystem(() => world.marketOf(realmId), () => world.shopPostsOf(realmId), note)] : [], world.folk.get(realmId)?.merchant ? [merchantSystem(() => world.folk.get(realmId)?.merchant || null, note)] : [], world.folk.get(realmId)?.merchant?.data.raid && world.combatOn ? [raidsSystem(() => world.raidsOf(realmId), note)] : [], world.advsOf(realmId) ? [adventurersSystem(() => world.advsOf(realmId), note)] : [], [guildsSystem(() => world.guildsOf(realmId), note), bannerSystem(() => world.bannerOf(realmId), note, g => world.guildsOf(realmId).byId.has(g))], world.boardsOn ? [boardsSystem(() => world.rules, () => world.boardsOf(realmId), note)] : []);   // UOR-9b: the notice boards   // BW-03: the banner war   // MP-08c: the guilds   // MP-04-04d: the wandering adventurers   // D-03: the shops' purses; MP-04-01: the living market; MP-04-01b: the travelling merchant
+  [coreSystem(world, realmId), populationSystem(world, realmId, note)].concat(world.chestsOn ? [treasureSystem(world, realmId, note)] : [], [groundSystem(world, realmId, now, note)], world.gatherOn ? [resourcesSystem(() => world.nodesOf(realmId), () => world.now, note)] : [], world.pursesOf(realmId) ? [pursesSystem(() => world.pursesOf(realmId), note)] : [], world.marketOf(realmId) ? [marketSystem(() => world.marketOf(realmId), () => world.shopPostsOf(realmId), note)] : [], world.folk.get(realmId)?.merchant ? [merchantSystem(() => world.folk.get(realmId)?.merchant || null, note)] : [], world.folk.get(realmId)?.merchant?.data.raid && world.combatOn ? [raidsSystem(() => world.raidsOf(realmId), note)] : [], world.advsOf(realmId) ? [adventurersSystem(() => world.advsOf(realmId), note)] : [], [guildsSystem(() => world.guildsOf(realmId), note), bannerSystem(() => world.bannerOf(realmId), note, g => world.guildsOf(realmId).byId.has(g))], world.boardsOn ? [boardsSystem(() => world.rules, () => world.boardsOf(realmId), note)] : [], [vendorsSystem({ book: () => world.vendorsOf(realmId), restore: d => world.restoreVendors(realmId, d), freeze: d => world.freezeVendors(realmId, d), pulse: () => world.vendorPulse(realmId) }, note)]);   // UOR-4a: player vendors   // UOR-9b: the notice boards   // BW-03: the banner war   // MP-08c: the guilds   // MP-04-04d: the wandering adventurers   // D-03: the shops' purses; MP-04-01: the living market; MP-04-01b: the travelling merchant
 
 export class Living {
   readonly realms = new Map<string, RealmLife>();
@@ -93,7 +94,7 @@ export class Living {
      written in the same transaction as that ground row; given back if the write fails */
   ledger: Ledger | null = null;
   constructor(private world: World, private store: WorldStore, opts: { now?: () => number; log?: Log; queue?: (job: () => Promise<void>) => Promise<void> } = {}) {
-    world.guildsLive = true;   // MP-08c: a founding's gold and guild row are written together by this world's writes
+    world.guildsLive = true; world.vendorsLive = true;   // UOR-4a: a vendor's changes ride its dealer's writes with the 'vendors' row   // MP-08c: a founding's gold and guild row are written together by this world's writes
     this.now = opts.now || Date.now; this.queue = opts.queue || (job => job()); this.log = opts.log || ((level, msg, extra) => { if (level !== 'info') console.error('living world: ' + msg, extra || ''); });
   }
 
@@ -157,20 +158,21 @@ export class Living {
       waits.push(this.queue(async () => {
         if (this.stats.fenced) return;
         const pend = life.pending.splice(0, life.pending.length), rows: SaveRow[] = pend.slice(), mine = new Map<string, string>();
-        let journal: Entry[] = [];
+        let journal: Entry[] = [], vjournal: Entry[] = [];
         for (const s of life.systems) {
           if (s.key === 'ground' && life.held.size) continue;   // holdGround: the last committed ground stays (and its journal rows wait with it)
           const json = this.take(life, s);
           if (json !== null && s.key === 'ground' && this.ledger) journal = this.ledger.takeGround(life.realmId);   // what this ground row holds
           if (json === null || life.last.get(s.key) === json) continue;
+          if (s.key === 'vendors' && this.ledger) vjournal = this.ledger.takeSys(life.realmId, 'vendors');   // UOR-4a: the wages this row holds
           rows.push({ key: s.key, version: s.version, json }); mine.set(s.key, json); life.last.set(s.key, json);
         }
         const at = this.now();
         let ok: boolean;
-        try { ok = await this.store.save(life.realmId, life.epoch, rows, at, journal); }
-        catch (e) { this.stats.saveErrors++; this.forget(life, mine); life.pending.unshift(...pend); if (this.ledger) this.ledger.putBackGround(life.realmId, journal); this.log('error', 'saving a realm failed; it is tried again at the next save', { realm: life.realmId, err: (e as Error).message }); return; }
+        try { ok = await this.store.save(life.realmId, life.epoch, rows, at, journal.concat(vjournal)); }
+        catch (e) { this.stats.saveErrors++; this.forget(life, mine); life.pending.unshift(...pend); if (this.ledger) { this.ledger.putBackGround(life.realmId, journal); this.ledger.putBackSys(life.realmId, 'vendors', vjournal); } this.log('error', 'saving a realm failed; it is tried again at the next save', { realm: life.realmId, err: (e as Error).message }); return; }
         if (!ok) { this.forget(life, mine); this.fence(life.realmId, 'world save refused'); return; }
-        if (this.ledger) this.ledger.written(journal.length);
+        if (this.ledger) this.ledger.written(journal.length + vjournal.length);
         this.stats.saves++; this.stats.rowsSaved += rows.length; this.stats.lastSaveAt = at; for (const r of rows) this.stats.bytesSaved += Buffer.byteLength(r.json);
       }));
     }
@@ -187,7 +189,7 @@ export class Living {
     /* MP-02-03: the rows are snapshotted when the write's turn comes (snap, called by the gateway at the same instant as the
        character's own items), not when it was asked for; write() snapshots itself if snap was not called. A failed snapshot
        throws, and the character's items are not written either (fail closed). */
-    let rows: SaveRow[] | null = null; const mine = new Map<string, string>(); let journal: Entry[] = [];
+    let rows: SaveRow[] | null = null; const mine = new Map<string, string>(); let journal: Entry[] = [], vjournal: Entry[] = [];
     const snap = () => {
       if (this.stats.fenced) throw new Error('this process no longer owns the realm');
       const out: SaveRow[] = [];
@@ -197,17 +199,18 @@ export class Living {
       }
       for (const [k, j] of mine) life.last.set(k, j);
       if (this.ledger && systems.some(s => s.key === 'ground')) journal = this.ledger.takeGround(realmId);   // MP-02-04: the ground's rows go with this ground row
+      if (this.ledger && systems.some(s => s.key === 'vendors')) vjournal = this.ledger.takeSys(realmId, 'vendors');   // UOR-4a: the wages go with the vendors row
       rows = out;
     };
     return {
       snap,
       write: async c => {
         if (!rows) snap();
-        try { await this.store.saveIn(c, realmId, life.epoch, rows!, journal); }
+        try { await this.store.saveIn(c, realmId, life.epoch, rows!, journal.concat(vjournal)); }
         catch (e) { if (isFenced(e)) this.fence(realmId, 'a ground write was refused'); throw e; }
       },
-      done: () => { const list: SaveRow[] = rows || []; if (this.ledger) this.ledger.written(journal.length); journal = []; this.stats.atOnce++; this.stats.rowsSaved += list.length; for (const r of list) this.stats.bytesSaved += Buffer.byteLength(r.json); },
-      failed: () => { this.forget(life, mine); if (this.ledger) this.ledger.putBackGround(realmId, journal); journal = []; } };
+      done: () => { const list: SaveRow[] = rows || []; if (this.ledger) this.ledger.written(journal.length + vjournal.length); journal = []; vjournal = []; this.stats.atOnce++; this.stats.rowsSaved += list.length; for (const r of list) this.stats.bytesSaved += Buffer.byteLength(r.json); },
+      failed: () => { this.forget(life, mine); if (this.ledger) { this.ledger.putBackGround(realmId, journal); this.ledger.putBackSys(realmId, 'vendors', vjournal); } journal = []; vjournal = []; } };
   }
   /* MP-02-02: while a character's ground write is waiting to be retried, the world save keeps the realm's last committed
      ground row (it would otherwise run ahead of that character's items: the known split-stack dupe, MP-02-03) */

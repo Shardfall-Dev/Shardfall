@@ -200,6 +200,7 @@ W.ROLE_ALIAS = { smith: 'blacksmith', qsmith: 'blacksmith', miner: 'merchant', t
   innkeeper: 'innkeeper', workshop: 'fletcher', fletcher: 'fletcher', ranger: 'ranger', reagents: 'reagents', mage: 'mage', scholar: 'scholar', banker: 'banker', campbank: 'fence',
   healer: 'healer', apothecary: 'healer', trainer: 'trainer', assay: 'assayer', boat: 'captain_sea', packet: 'captain_sea', ferry: 'sailor', stable: 'farmer',
   outlaw: 'fence', rogue: 'fence', trader: 'trader', traveller: 'traveller', guard: 'guard', quaywarden: 'guard',
+  vendor: 'merchant',   // UOR-4a: a player's hired vendor
   // Mynoc's establishments (src/mynoc-people.js)
   armourer: 'blacksmith', butcher: 'cook', outfitter: 'merchant', tanner: 'tanner', musician: 'musician', bard: 'musician', crier: 'noble', pilgrim: 'priest', pedlar: 'trader', weighmaster: 'assayer', shiftboss: 'miner', clerk: 'scholar', counsellor: 'elder', architect: 'scholar',
   // Abeerdoom (v0.77, src/abeerdoom.js)
