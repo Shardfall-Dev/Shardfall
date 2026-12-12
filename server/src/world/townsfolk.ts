@@ -57,6 +57,7 @@ import type { SimApi, SimSearch } from '../../../shared/game-rules-adapter';
 import { Merchant, checkTrader, type TraderData, type Cargo, type MerchantHost } from './merchant';   // MP-04-01b
 import { Adventurers, checkAdventurers, checkAdvTowns, type AdvData, type AdvHost, type AdvTowns } from './adventurers';   // MP-04-04d
 import { checkExpeditions, type ExpData } from './expeditions';   // MP-04-04e part 3
+import { Roadlife, checkRoadlife, type RoadlifeData, type RoadHost } from './roadlife';   // Living World part 2
 
 export type Spot = [number, number];
 /* [from, to, act, spots]: one block of the day (src/townlife.js LIFE_SCHED), with where the game sends this person for it */
@@ -67,7 +68,7 @@ export interface FolkData { id: string; name: string; role: string; prof: string
 export type Seat = [number, number, number, number];
 /* MP-04-02e: an upper floor (src/storeys.js): its stair foot on the street, the landing at the top in its pocket, and the pocket's box */
 export interface Storey { id: string; foot: Spot; landing: Spot; box: [number, number, number, number] }
-export interface TownsfolkData { world: string; build: string; people: FolkData[]; shelters: Record<string, Spot[]>; lines: Record<string, string[]>; seats: Seat[]; storeys: Storey[]; trader?: TraderData | null; adventurers?: AdvData[]; advTowns?: AdvTowns | null; expeditions?: ExpData | null }
+export interface TownsfolkData { world: string; build: string; people: FolkData[]; shelters: Record<string, Spot[]>; lines: Record<string, string[]>; seats: Seat[]; storeys: Storey[]; trader?: TraderData | null; adventurers?: AdvData[]; advTowns?: AdvTowns | null; expeditions?: ExpData | null; roadlife?: RoadlifeData | null }
 
 export const FOLK = {
   pace: .55,            // game.js lifeGo: townsfolk walk at SF.WALK × .55
@@ -159,7 +160,7 @@ export function checkTownsfolk(m: any): TownsfolkData {
   const floor = (p: Spot) => storeys.findIndex(st => p[0] >= st.box[0] && p[0] < st.box[2] && p[1] >= st.box[1] && p[1] < st.box[3]);
   for (const st of storeys) if (floor(st.landing) < 0 || floor(st.foot) >= 0) throw new Error('townsfolk.json: the stair of ' + st.id + ' does not join the street to its floor');
   for (const f of m.people) for (const b of f.blocks) for (const p of b[3]) if (p[0] >= 2100 && p[0] <= 2600 && p[1] <= 120 && floor(p) < 0) throw new Error('townsfolk.json: ' + f.id + ' sleeps on no floor with a stair');
-  return { world: m.world, build: m.build, people: m.people, shelters, lines, seats, storeys, trader: checkTrader(m.trader), ...((list: AdvData[]) => ({ adventurers: list, advTowns: checkAdvTowns(m.advTowns, list) }))(checkAdventurers(m.adventurers)), expeditions: checkExpeditions(m.expeditions) };   // MP-04-01b: the travelling merchant
+  return { world: m.world, build: m.build, people: m.people, shelters, lines, seats, storeys, trader: checkTrader(m.trader), ...((list: AdvData[]) => ({ adventurers: list, advTowns: checkAdvTowns(m.advTowns, list) }))(checkAdventurers(m.adventurers)), expeditions: checkExpeditions(m.expeditions), roadlife: checkRoadlife(m.roadlife) };   // MP-04-01b: the travelling merchant
 }
 
 export interface Folk {
@@ -211,6 +212,7 @@ export interface FolkHost {
   rng?(): number;
   fight?: Partial<MerchantHost>;   // MP-04-01c: blows, deaths, the abandoned cargo and the raids (world.ts)
   adv?: AdvHost;                    // MP-04-04d: the wandering adventurers (world.ts); without it there are none
+  road?: RoadHost;                  // Living World part 2: bards, criers and encounters (world.ts); without it there are none
 }
 
 /* the tile search's view of the ground: standable tile centres and free steps, cached per tile (game.js navStatic / navCanStep),
@@ -271,6 +273,7 @@ export class Townsfolk {
   private lastHour = -1;
   readonly merchant: Merchant | null = null;   // MP-04-01b: Tobin and Hale on the cart road (not in list: their own walk)
   readonly adventurers: Adventurers | null = null;   // MP-04-04d: the wandering adventurers (not in list: their own walk)
+  readonly roadlife: Roadlife | null = null;   // Living World part 2: bards, criers and the road's passers-by (not in list: their own walk)
 
   constructor(readonly realmId: string, base: COL.World, private data: TownsfolkData, private SIM: SimApi, private host: FolkHost, private walk: number) {
     this.ground = groundOf(base);
@@ -292,6 +295,10 @@ export class Townsfolk {
     if (data.adventurers && data.adventurers.length && host.adv) {
       const A = new Adventurers(realmId, data.adventurers, SIM, host.adv, walk / FOLK.pace, host.adv.rng, data.advTowns || null, data.expeditions || null);
       this.adventurers = A; for (const f of A.bodies) { this.byNid.set(f.nid, f); host.place(f); }
+    }
+    if (data.roadlife && host.road) {   // Living World part 2: its bodies come and go (the passers-by), so they join byNid as they are placed
+      const R = host.road, by = this.byNid;
+      this.roadlife = new Roadlife(realmId, data.roadlife, Object.assign({}, R, { place: (f: Folk) => { by.set(f.nid, f); R.place(f); }, unplace: (f: Folk) => { by.delete(f.nid); R.unplace(f); } }), walk / FOLK.pace);
     }
   }
   private blockAt(f: Folk, hour: number) { const b = this.SIM.scheduleAt(f.d.blocks, hour); return b ? b.i : -1; }
@@ -327,6 +334,7 @@ export class Townsfolk {
     this.stats.walking = walking;
     if (this.merchant) this.merchant.step(dt);   // MP-04-01b
     if (this.adventurers) this.adventurers.step(dt);   // MP-04-04d
+    if (this.roadlife) this.roadlife.step(dt);   // Living World part 2 (its own once-a-second think)
     if (this.tick % FOLK.thinkTicks === 0) { this.think(); if (this.merchant) this.merchant.think(); if (this.adventurers) { this.adventurers.think(); this.adventurers.settleAll(); } }
   }
   /* the schedule: a new block, the next wandering stop, a walk that gave up and is due again; before it, danger (MP-04-02b) */

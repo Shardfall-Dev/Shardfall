@@ -13,8 +13,8 @@ const path = require('path');
 const vm = require('vm');
 
 const SRC = path.join(__dirname, '..', 'src');
-// load order is build.sh's: rules → procs → skills → magery → equipment → stats → creation → dyebooks
-const MODULES = ['rules.js', 'procs.js', 'skills.js', 'magery.js', 'equipment.js', 'stats.js', 'creation.js', 'dyebooks.js'];
+// load order is build.sh's: rules → procs → skills → magery → equipment → stats → creation → dyebooks → boards
+const MODULES = ['rules.js', 'procs.js', 'skills.js', 'magery.js', 'equipment.js', 'stats.js', 'creation.js', 'dyebooks.js', 'boards.js'];
 
 let cached = null;
 function load(srcDir) {
@@ -34,6 +34,8 @@ function load(srcDir) {
   delete ctx.module;
   const SF = ctx.SF;
   if (SF && typeof SF.addDeeds === 'function') SF.addDeeds(require('./housing.js'));   // MP-08h-02: the house deeds and the surveyor's rod (in the browser shared/housing.js calls it)
+  /* UOR-6: ship deeds (shared/ships.js), registered exactly as the game's src/ships.js does (the client module is not loaded here) */
+  for (const d of require('./ships.js').ITEMS()) { SF.ITEMS[d.id] = { id: d.id, n: d.n, kg: d.kg, cat: 'deed', trade: true, nosell: true, shipKind: d.shipKind }; SF.PRICES[d.id] = d.price; }
   if (!SF || !SF.CREATION || !SF.EQ || !SF.SK || !SF.STATS || !SF.MAGERY) throw new Error('game rules did not load');
   const api = makeApi(SF);
   if (!srcDir) cached = api;
