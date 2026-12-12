@@ -1,8 +1,8 @@
 # Stables and pack animals (UOR-5a, UOR-5b)
 
 Renaissance-era pet keeping, the classic way, under Shardfall's own names. Asked for by the coordinator under the owner's standing
-"work non-stop, don't ask" (2026-12-11); the plan row is UOR-5a / UOR-5b in `docs/design/UOR_AUDIT_AND_PLAN.md`. Mounts (UOR-5c/5d)
-are a later stage: they need riding renders.
+"work non-stop, don't ask" (2026-12-11); the plan row is UOR-5a / UOR-5b in `docs/design/UOR_AUDIT_AND_PLAN.md`. Mounts (UOR-5c)
+are built since vNEXT (`docs/design/MOUNTS.md`); the riding renders (UOR-5d) are a later stage.
 
 ## Stables (UOR-5a)
 
@@ -38,7 +38,7 @@ them while an item write is pending), so a pet never leaves or comes back withou
 
 Walking storage, as the era's pack horse and pack llama, under our own names: a **pack horse** and a **pack mule**, sold tame by every
 stablemaster (their panel lists them under the stable). Reuses the horse's art (bestiary v1.3.0, drawn through `BALIAS`; the mule
-smaller and dun where the sheet has a colour mask); no Ludo, no new renders. Mounts and riding are a later stage.
+smaller and dun where the sheet has a colour mask); no Ludo, no new renders. Riding a horse: `docs/design/MOUNTS.md` (UOR-5c).
 
 | Rule | Value | Note |
 |---|---|---|
