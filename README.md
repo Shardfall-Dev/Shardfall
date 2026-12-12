@@ -252,7 +252,7 @@ Anniabreen keeps its midwinter feast, every year from 18 December to 6 January, 
 - **Game Master**: force the feast on or off, or back to the calendar: offline in the GM menu (this browser only), online in Game Master in the online menu for the whole realm (`POST /api/gm/hearthwake`, everyone hears it at once; `HEARTHWAKE` sets the mode at start).
 - Online: the quests export with `season`, the server refuses a seasonal quest out of season, purses and items are journaled as quests; a kill by your own weapon counts as a quest event for any creature, as offline. New shared file `shared/hearthwake.js`, game file `src/hearthwake.js`. Tests: `tests/hearthwake-smoke/run.py`, `tests/server/unit/quests.test.ts`.
 
-## vNEXT — Player ships, step 1: buy, place, sail (UOR-6)
+## v0.262 — Player ships, step 1: buy, place, sail (UOR-6)
 
 Your own ship, the Renaissance way, offline for now (`docs/design/SHIPS.md`).
 
