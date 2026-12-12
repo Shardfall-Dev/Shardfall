@@ -567,6 +567,19 @@ with sync_playwright() as p:
   check(r['fs1g'] == 1 and r['fs1d'] == 'done', 'A Line in the Water: a rod on Accept, two fish pay', r)
   check(r['cf1g'] == [4, 1] and r['cf1c'] == [1] and r['cf1d'] == 'done', 'A Fire in the Wild: kindling and a bedroll, the fire then the camp', r)
   check(r['hd1d'] == 'done', 'Out of Sight: a hiding that worked pays Nell Cutter', r)
+  # 10f. Stage 7 starter lessons, batch 4: a crook, a fish on the fire, a bank note, the stable, a mended piece
+  r = run(pg, """P.pack.items.length = 0; const near = n => { const e = npcNamed(n); tp(e.x, e.y + 1.5); talkTo(n); return e; };
+    const G = (id, p) => { gqAll()[id] = { s: 'done', p: p || [] }; };
+    near('Edwin Hartwood'); G('TJ1'); S.ACT.gqacc({ q: 'CR1' }); out.cr1g = SF.count(P.pack, 'pine'); S.questEvent({ type: 'make', out: 'buckler', mat: null, qty: 1 }); out.cr1c = S.gq('CR1').p.slice(); S.questEvent({ type: 'make', out: 'crook', mat: null, qty: 1 }); S.ACT.gqclaim({ q: 'CR1' }); out.cr1d = S.gq('CR1').s;
+    near('Dunstan Reel'); G('FS1'); S.ACT.gqacc({ q: 'CK1' }); out.ck1g = SF.count(P.pack, 'fish'); S.questEvent({ type: 'make', out: 'cookedfish', mat: null, qty: 1 }); S.ACT.gqclaim({ q: 'CK1' }); out.ck1d = S.gq('CK1').s;
+    near('Aldous Penwright'); G('BK1'); S.ACT.gqacc({ q: 'NT1' }); S.questEvent({ type: 'trade', op: 'note' }); out.nt1c = S.gq('NT1').p.slice(); S.questEvent({ type: 'trade', op: 'cash' }); S.ACT.gqclaim({ q: 'NT1' }); out.nt1d = S.gq('NT1').s;
+    near('Rolf Tanager'); G('TM1'); S.ACT.gqacc({ q: 'ST1' }); S.questEvent({ type: 'stable', op: 'in' }); out.st1c = S.gq('ST1').p.slice(); S.questEvent({ type: 'stable', op: 'out' }); S.ACT.gqclaim({ q: 'ST1' }); out.st1d = S.gq('ST1').s;
+    near('Tobias Ironhand'); S.ACT.gqacc({ q: 'RP1' }); out.rp1g = SF.count(P.pack, 'repairkit'); { const d = P.pack.items.find(x => x.id === 'dagger'); out.rp1w = !!d && !!d.starter && d.cond < d.maxc; } S.questEvent({ type: 'repair' }); S.ACT.gqclaim({ q: 'RP1' }); out.rp1d = S.gq('RP1').s;""")
+  check(r['cr1g'] == 3 and r['cr1c'] == [] and r['cr1d'] == 'done', 'A Shepherd\'s Crook: logs on Accept, only a crook counts', r)
+  check(r['ck1g'] == 2 and r['ck1d'] == 'done', 'Fish on the Fire: two fish on Accept, a cooked fish pays', r)
+  check(r['nt1c'] == [1] and r['nt1d'] == 'done', 'A Note for the Road: write then cash a note', r)
+  check(r['st1c'] == [1] and r['st1d'] == 'done', 'A Stall for a Friend: board then collect a pet', r)
+  check(r['rp1g'] == 3 and r['rp1w'] and r['rp1d'] == 'done', 'Mend What Wears: three kits and a worn practice dagger on Accept, a mended piece pays', r)
   # 11. drawing cost: Exchange Square against Mynoc's Charter Square (same viewport)
   r = pg.evaluate("""() => { const S = __SF, t = (x, y) => { S.P.x = x; S.P.y = y; S.update(.05); for (let i = 0; i < 5; i++) S.render(); /* best of five bursts: a shared CI runner stalls now and then, and the fastest burst is the real draw cost */ let best = 1e9; for (let k = 0; k < 5; k++) { const t0 = performance.now(); for (let i = 0; i < 20; i++) S.render(); best = Math.min(best, (performance.now() - t0) / 20); } return best; };
     const [mx, my] = S.annWarp(546.5, 306.5); return { square: t(414.5, 1047.5), castle: t(340.5, 990.5), docks: t(400.5, 1116.5), mynoc: t(mx, my) }; }""")

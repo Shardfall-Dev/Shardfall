@@ -142,3 +142,15 @@ Four more errands from keepers already standing in the capital, offline and onli
 - **Out of Sight** (`HD1`, Nell Cutter, dock fixer): hide successfully; 10 gold. Explains what reveals you.
 
 New hooks (small): `questEvent` `camp { op: 'lit' | 'made' }` (`lightKindling` / `makeCamp`; `World.lightKindling` / `campUse`), `hide` (`finishHide`; `World.hideStep`), and offline fishing now emits `harvest` (lumber and online fishing already did). Not covered yet: cooking, bank notes, boats, parties, the Help menu, stables (their PRs were not all on main).
+
+## Stage 7, batch 4: the bench, the fire, notes, the stable and worn gear
+
+Five more errands from keepers already in the capital, offline and online (`GQD` CR1, CK1, NT1, ST1, RP1 in `src/game.js`; `STEP_RULES` in `server/src/world/quests.ts`). Each one follows an earlier lesson with the same keeper or trade:
+
+- **A Shepherd's Crook** (`CR1`, Edwin Hartwood, after Timber for the Hearth): 3 logs and a knife if you hold none; make a crook at a workbench; 12 gold. Teaches the crafting window and that a failed try eats the wood.
+- **Fish on the Fire** (`CK1`, Dunstan Reel, after A Line in the Water): 2 fish and 2 kindling; cook a fish at any cooking fire; 10 gold.
+- **A Note for the Road** (`NT1`, Aldous Penwright, after A Safe Place for Gold): write a bank note, then cash one; 10 gold. Teaches that notes are carried value.
+- **A Stall for a Friend** (`ST1`, Rolf Tanager, after A Gentle Hand): board a tamed pet in the stable (30 gold fee), then collect it; 30 gold, which refunds the fee.
+- **Mend What Wears** (`RP1`, Tobias Ironhand): a chipped practice dagger (starter, not sellable, condition 55%) and 3 repair kits; mend the dagger at an anvil or forge; 15 gold. Grants take a new `worn` fraction.
+
+Still without a lesson: ferries and boats, notice boards and escorts, parties and guilds, housing deeds, hired vendors and the Help menu. Each needs a new counting event or an online-only quest.

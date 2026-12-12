@@ -4725,6 +4725,7 @@ export class World {
     if (o.learned.length) this.learned(a, o.learned);
     if (this.ledger) this.ledger.character(a.characterId, { realm: a.realmId, op: 'craft.repair', items: [{ def: 'repairkit', qty: 1, from: a.characterId }],
       detail: Object.assign({ item: it.sid, def: it.id, success: o.success }, o.success ? { maxc: o.maxc, lost: o.lost } : {}) });
+    if (o.success) this.questHappened(a, { type: 'repair' }, true);   // Stage 7: Mend What Wears (saved with the write just asked for, like a piece made)
     this.inventoryChanged(a, true);
     return o;
   }
@@ -6553,7 +6554,7 @@ export class World {
       default: return 'Unknown counter command.';
     }
     if (!r.ok) return r.reason;
-    this.questHappened(a, { type: 'trade', op: cmd.op === 'depositgold' || cmd.op === 'depositworn' ? 'deposit' : cmd.op as 'buy' | 'sell' | 'deposit' | 'withdraw' | 'train', skill: r.skill });   // Stage 4 (game.js ACT buy/sell/dep/wd/train): the starter lessons count what the counter did
+    this.questHappened(a, { type: 'trade', op: cmd.op === 'depositgold' || cmd.op === 'depositworn' ? 'deposit' : cmd.op as 'buy' | 'sell' | 'deposit' | 'withdraw' | 'train' | 'note' | 'cash', skill: r.skill });   // Stage 4 (game.js ACT buy/sell/dep/wd/train): the starter lessons count what the counter did
     if (r.skill) { a.dirty = true; this.sink(a, 'gain', { skill: r.skill, value: r.to, lesson: { from: r.from, price: -(r.gold || 0), full: r.full, keeper: post.name } }); }
     this.inventoryChanged(a, true, look);
     this.sink(a, 'counter', r.note ? Object.assign(this.counterView(a, k), { say: r.note }) : this.counterView(a, k));   // D-03: 'That is all I can pay for today.'
@@ -6614,6 +6615,7 @@ export class World {
       this.stableNote = { pet: row.id, type: r.type }; this.stats.petsClaimed++;
       line = L.out(((sp[r.type] && sp[r.type].n) || r.type));
     }
+    if (cmd.op === 'stable' || cmd.op === 'claim') this.questHappened(a, { type: 'stable', op: cmd.op === 'stable' ? 'in' : 'out' });   // Stage 7: A Stall for a Friend
     this.inventoryChanged(a, true);
     this.sink(a, 'counter', Object.assign(this.counterView(a, k), { say: line }));
     this.onTrade({ characterId: a.characterId, op: 'stable.' + cmd.op, keeper: k.post.key, itemDef: this.stableNote!.type });
