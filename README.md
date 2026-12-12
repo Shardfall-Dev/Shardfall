@@ -199,6 +199,15 @@ Progress saves to the browser's local storage. If a save cannot be read, the sta
 - `tests/gm-smoke/clips.py` — gear graphics beyond idle (Stage 6b) in Chrome: every weapon, armour set, clip, direction and body through the real renderer; art gaps graded against `tests/gm-smoke/clips_baseline.json`: `python3 tests/gm-smoke/clips.py Shardfall_v0.131.html [chrome] [--shots DIR] [--update-baseline]`
 - `tests/los-smoke/run.py` — line of sight in Chrome through real mouse, touch and key events at desktop and phone sizes: a held spell (at a creature and at the ground), a bow shot, the Attack button's aim assist and the Q target cycle are refused behind a wall and work in the open, with the wall both placed by the test and a real building wall found in the world: `python3 tests/los-smoke/run.py Shardfall_v0.120.html`
 
+## vNEXT — QA #434: ships carry everyone exactly, and nobody is left in the open sea
+
+- QA-001 / QA-006: a ship's step reports where she ended minus where she began, the snap to a tile middle after a "one" order included, so characters, pets, bodies and piles keep the same spot of her deck (they drifted by up to half a tile, and a pet or a pile could end over the water). `shared/ships.js` `S.step`, used by the game and the server.
+- QA-003: a long step (a slow frame offline) is checked along its way in half-tile stretches, never only at its end.
+- QA-008: only an order's own words are orders (`S.move`, own-property lookups): "constructor" and the like are speech, not orders.
+- QA-009: a ship that sinks far out at sea (no land within 40 tiles, more than half the open sea) puts those aboard on land: online the character's own town and a pet beside its master; offline beside the nearest shrine. They were left standing in the water.
+- QA-010: a passenger moved back onto the deck by the land check is put in the server's spatial grid at that final place.
+- Tests: `tests/server/unit/ships-qa434.test.ts` (6), `tests/ships-smoke/run.py` step 10.
+
 ## v0.270 — Escorts over the water, on the road and across a restart (UOR-1d follow-up)
 
 Travellers at the banks now ask for Brackenwold and Moonglen too (a small fare more): the ferry and the boat carry the traveller along with you. A traveller can be cut down: hostile and territorial creatures go for them when they are the nearer of the two, and at no health the escort fails (no fee, no rest to wait). A journey survives a lost signal, a reload or a server restart (ten minutes): the traveller steps out beside you again with their health and nerve as they were. Offline and online. Design: docs/design/BOARDS_AND_ESCORTS.md.

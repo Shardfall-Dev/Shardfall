@@ -162,17 +162,22 @@
      a ship's live state: { id, kind, x, y, f, anchor (true: down), cmd: null or an order's move ('fwd', 'back', 'left', 'right',
      'fl', 'fr', 'bl', 'br'), left: tiles still to go for a "one" order (undefined: until stopped) } */
   S.MOVES = { fwd: [1, 0], back: [-1, 0], left: [0, -1], right: [0, 1], fl: [1, -1], fr: [1, 1], bl: [-1, -1], br: [-1, 1] };
-  /* one step of dt seconds: { dx, dy, stop: null | 'blocked' | 'arrived' }; the ship's x, y change only when the new place is clear */
+  const own = (o, k) => typeof k === 'string' && Object.prototype.hasOwnProperty.call(o, k);   // never an inherited name (QA-008: "constructor")
+  S.move = c => own(S.MOVES, c) ? S.MOVES[c] : null;
+  S.SWEEP = 0.5;           // the longest stretch of one step checked as a whole: a long step (a slow frame offline) is checked along its way
+  /* one step of dt seconds: { dx, dy, stop: null | 'blocked' | 'arrived' }; the ship's x, y change only when the new place is clear.
+     dx, dy are always where she ended minus where she began (QA-001: the snap after a "one" order is part of her move, so whoever
+     is carried by them stays on the same spot of her deck) */
   S.step = (s, dt, sea, others) => {
-    if (s.anchor || !s.cmd || !S.MOVES[s.cmd]) return { dx: 0, dy: 0, stop: null };
-    const k = S.kind(s.kind), m = S.MOVES[s.cmd], len = Math.hypot(m[0], m[1]), sp = k.speed * (s.cmd === 'fwd' ? 1 : S.SIDE_SPEED);
+    const m = S.move(s.cmd); if (s.anchor || !m) return { dx: 0, dy: 0, stop: null };
+    const k = S.kind(s.kind), len = Math.hypot(m[0], m[1]), sp = k.speed * (s.cmd === 'fwd' ? 1 : S.SIDE_SPEED);
     let dist = sp * dt; if (s.left !== undefined) dist = Math.min(dist, s.left);
     const d = S.bow(s.f), r = S.star(s.f), ux = (m[0] * d[0] + m[1] * r[0]) / len, uy = (m[0] * d[1] + m[1] * r[1]) / len;
-    const nx = s.x + ux * dist, ny = s.y + uy * dist;
-    if (S.clearRefusal(sea, s.kind, nx, ny, s.f, others, s.id)) { s.cmd = null; delete s.left; return { dx: 0, dy: 0, stop: 'blocked' }; }
-    s.x = nx; s.y = ny;
-    if (s.left !== undefined) { s.left -= dist; if (s.left <= 1e-6) { s.cmd = null; delete s.left; S.snap(s, sea, others); return { dx: ux * dist, dy: uy * dist, stop: 'arrived' }; } }
-    return { dx: ux * dist, dy: uy * dist, stop: null };
+    const x0 = s.x, y0 = s.y, n = Math.max(1, Math.ceil(dist / S.SWEEP));
+    for (let i = 1; i <= n; i++) if (S.clearRefusal(sea, s.kind, x0 + ux * dist * i / n, y0 + uy * dist * i / n, s.f, others, s.id)) { s.cmd = null; delete s.left; return { dx: 0, dy: 0, stop: 'blocked' }; }
+    s.x = x0 + ux * dist; s.y = y0 + uy * dist;
+    if (s.left !== undefined) { s.left -= dist; if (s.left <= 1e-6) { s.cmd = null; delete s.left; S.snap(s, sea, others); return { dx: s.x - x0, dy: s.y - y0, stop: 'arrived' }; } }
+    return { dx: s.x - x0, dy: s.y - y0, stop: null };
   };
   /* to the nearest tile middle (after a "one" order, and before turning) when that place is clear */
   S.snap = (s, sea, others) => { const x = Math.floor(s.x) + 0.5, y = Math.floor(s.y) + 0.5; if (!sea || !S.clearRefusal(sea, s.kind, x, y, s.f, others, s.id)) { s.x = x; s.y = y; } };
@@ -198,7 +203,7 @@
     if (['come about', 'turn around', 'about'].includes(t)) return { op: 'turn', q: 2 };
     if (['drop anchor', 'lower anchor', 'anchor'].includes(t)) return { op: 'anchor', down: true };
     if (['raise anchor', 'weigh anchor', 'lift anchor'].includes(t)) return { op: 'anchor', down: false };
-    const one = ONE.test(t), base = t.replace(ONE, '').replace(/^one\s+/, ''), mv = MOVE_WORDS[base];
+    const one = ONE.test(t), base = t.replace(ONE, '').replace(/^one\s+/, ''), mv = own(MOVE_WORDS, base) ? MOVE_WORDS[base] : null;
     if (mv) return { op: 'move', move: mv, one: one || /^one\s+/.test(t) };
     return null;
   };
@@ -215,7 +220,7 @@
     if (s.anchor) return { line: S.LINES.anchorDown };
     if (o.op === 'turn') { const was = { x: s.x, y: s.y }; S.snap(s, sea, others); const fn = S.turn(s, o.q, sea, others); if (!fn) { s.x = was.x; s.y = was.y; return { line: S.LINES.cantTurn }; }
       s.cmd = null; delete s.left; const dx = s.x - was.x, dy = s.y - was.y; return { line: S.LINES.aye, turn: (x, y) => fn(x + dx, y + dy) }; }
-    if (o.op === 'move' && S.MOVES[o.move]) { s.cmd = o.move; if (o.one) s.left = 1; else delete s.left; return { line: S.LINES.aye }; }
+    if (o.op === 'move' && S.move(o.move)) { s.cmd = o.move; if (o.one) s.left = 1; else delete s.left; return { line: S.LINES.aye }; }
     return { line: null };
   };
 
