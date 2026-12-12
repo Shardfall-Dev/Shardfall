@@ -38,7 +38,7 @@ export interface RoadHost {
   shout?(realmId: string, c: Creature, text: string): void;   // a creature's line overhead (the raids' say)
   names?(): Record<string, string>;   // species' names (the news of a pack)
 }
-export const ROAD = { walk: .45, seenR: 30, farR: 90, cap: 3, bardHear: 16 };
+export const ROAD = { walk: .45, seenR: 30, farR: 90, cap: 3, bardHear: 16, leaveEvery: 10 };   // leaveEvery: ticks between an old encounter's leave tests
 const r2 = (v: number) => Math.round(v * 100) / 100;
 
 /* the exported data: ours, but a hand edit or a bad export must stop the boot, not walk a bard into the sea */
@@ -58,7 +58,7 @@ export function checkRoadlife(d: any): RoadlifeData | null {
 interface Bard { f: Folk; b: (typeof RL.BARDS)[number]; said: number; phase: string }
 interface Crier { f: Folk; town: string; said: number }
 interface Member { f?: Folk; c?: Creature; i: number; said: number }
-interface Encounter { kind: string; seed: string; t0: number; town: string | null; goal: Spot | null; walk: boolean; shout: boolean; members: Member[] }
+interface Encounter { kind: string; seed: string; t0: number; chk?: number; town: string | null; goal: Spot | null; walk: boolean; shout: boolean; members: Member[] }
 
 export class Roadlife {
   readonly bards: Bard[] = [];
@@ -115,7 +115,10 @@ export class Roadlife {
     this.tick++; for (const f of this.byNid.values()) f.changed = false;
     const h = this.absH();
     for (const B of this.bards) this.moveBard(B, h, dt);
-    for (let i = this.enc.length - 1; i >= 0; i--) if (!this.encStep(this.enc[i], dt)) this.enc.splice(i, 1);
+    if (this.enc.length) {   // tick cost: the characters are read once a tick for every encounter, not once per encounter and member
+      const cs = this.host.chars(this.realmId).filter(c => !c.ghost);
+      for (let i = this.enc.length - 1; i >= 0; i--) if (!this.encStep(this.enc[i], dt, cs)) this.enc.splice(i, 1);
+    }
     if (this.tick % 20 === 0) this.think(h);
   }
   think(h = this.absH()) {
@@ -169,14 +172,23 @@ export class Roadlife {
     if (!E.members.length) return null;
     this.enc.push(E); this.stats.encounters++; return E;
   }
+  private leaves(E: Encounter) {   // over its time or far from everyone: it goes unless a beast is busy or anyone can see a member
+    if (E.members.some(m => m.c && (m.c.state === 'stalk' || m.c.state === 'tele' || m.c.state === 'rec'))) return false;
+    return E.members.every(m => !this.host.seen(this.realmId, this.pos(m).x, this.pos(m).y));
+  }
   private alive(m: Member) { return m.f ? this.byNid.has(m.f.nid) : !!m.c && !m.c.dead; }
   private pos(m: Member) { const s = m.f ? m.f.s : m.c!.s; return s; }
-  private encStep(E: Encounter, dt: number): boolean {
-    E.members = E.members.filter(m => this.alive(m));
-    const now = this.host.now(), chars = this.host.chars(this.realmId).filter(c => !c.ghost);
-    const dist = (m: Member) => { const s = this.pos(m); let d = Infinity; for (const c of chars) d = Math.min(d, Math.hypot(c.x - s.x, c.y - s.y)); return d; };
-    const over = now - E.t0 > RL.ENC.life, far = E.members.every(m => dist(m) > ROAD.farR), busy = E.members.some(m => m.c && (m.c.state === 'stalk' || m.c.state === 'tele' || m.c.state === 'rec'));
-    if (!E.members.length || ((over || far) && !busy && E.members.every(m => !this.host.seen(this.realmId, this.pos(m).x, this.pos(m).y)))) {
+  private encStep(E: Encounter, dt: number, chars: RoadChar[]): boolean {
+    if (!E.members.every(m => this.alive(m))) E.members = E.members.filter(m => this.alive(m));
+    const now = this.host.now();
+    /* tick cost (soak 2026-12-12): an encounter beside an idle player is seen, so it stays (rule: it goes once nobody can see it) and
+       the encounters near idle players fill up to the cap; each member's nearest character is found once a tick (squared, no
+       allocation), and the leave test, which asks the realm who can see each member, runs twice a second rather than every tick */
+    const near = E.members.map(m => { const s = this.pos(m); let d2 = Infinity; for (const c of chars) { const dx = c.x - s.x, dy = c.y - s.y, q = dx * dx + dy * dy; if (q < d2) d2 = q; } return Math.sqrt(d2); });
+    const dist = (m: Member) => near[E.members.indexOf(m)];
+    E.chk = ((E.chk || 0) + 1) % ROAD.leaveEvery;
+    const far = near.every(d => d > ROAD.farR), over = now - E.t0 > RL.ENC.life;
+    if (!E.members.length || (far || (over && E.chk === 0)) && this.leaves(E)) {
       for (const m of E.members) { if (m.f) this.drop(m.f); else if (m.c && this.host.banish) this.host.banish(this.realmId, m.c); }
       this.stats.gone++; return false;
     }

@@ -199,6 +199,10 @@ Progress saves to the browser's local storage. If a save cannot be read, the sta
 - `tests/gm-smoke/clips.py` — gear graphics beyond idle (Stage 6b) in Chrome: every weapon, armour set, clip, direction and body through the real renderer; art gaps graded against `tests/gm-smoke/clips_baseline.json`: `python3 tests/gm-smoke/clips.py Shardfall_v0.131.html [chrome] [--shots DIR] [--update-baseline]`
 - `tests/los-smoke/run.py` — line of sight in Chrome through real mouse, touch and key events at desktop and phone sizes: a held spell (at a creature and at the ground), a bow shot, the Attack button's aim assist and the Q target cycle are refused behind a wall and work in the open, with the wall both placed by the test and a real building wall found in the world: `python3 tests/los-smoke/run.py Shardfall_v0.120.html`
 
+## vNEXT — Server: road encounters no longer slow the tick over an hour (QA-434 soak)
+
+The 2-hour 200-bot soak's tick doubled (8 → 17 ms) over its first hour. Cause: the Living World's road encounters (pilgrims, pedlars, herds, packs, brigands) stay while anyone can see them, so beside idle characters they build up to their cap (3 for every 4 characters online), and every one of them listed all characters and asked who could see each member on every tick: a cost of encounters × characters that grew all hour (0.9 → 3.3 ms a tick by 21 minutes in a local soak, still climbing). Now the characters are listed once a tick for all encounters, each member's nearest character is found once, and an encounter past its time checks whether it may leave twice a second (`ROAD.leaveEvery`). Nothing changes in what players see: encounters still come and go by the same rules. Regression test in `tests/server/unit/roadlife.test.ts`.
+
 ## v0.276 — Online windows keep off the helm bar and the player frame (QA-434 W4)
 
 - The "House sign" button also hides while any window is open (it lay over the vendor's Collect button); on a landscape phone the helm bar hides while a window such as the hold is open.
