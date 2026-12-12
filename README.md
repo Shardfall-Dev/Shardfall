@@ -199,6 +199,15 @@ Progress saves to the browser's local storage. If a save cannot be read, the sta
 - `tests/gm-smoke/clips.py` — gear graphics beyond idle (Stage 6b) in Chrome: every weapon, armour set, clip, direction and body through the real renderer; art gaps graded against `tests/gm-smoke/clips_baseline.json`: `python3 tests/gm-smoke/clips.py Shardfall_v0.131.html [chrome] [--shots DIR] [--update-baseline]`
 - `tests/los-smoke/run.py` — line of sight in Chrome through real mouse, touch and key events at desktop and phone sizes: a held spell (at a creature and at the ground), a bow shot, the Attack button's aim assist and the Q target cycle are refused behind a wall and work in the open, with the wall both placed by the test and a real building wall found in the world: `python3 tests/los-smoke/run.py Shardfall_v0.120.html`
 
+## vNEXT — Server deployment ready for one click (Fly.io + Supabase)
+
+Nothing is deployed or bought: these are the files the owner's launch needs, checked in a sandbox. Step by step: `docs/server/LAUNCH.md`.
+
+- `server/deploy/`: Fly.io configs for staging and production (exactly one Machine, Frankfurt, `/api/health` check, 30 s to save on stop, migrations as the release command), `deploy.sh` (`secrets`, `check`, `deploy`, `status`; refuses a second Machine, smoke-tests health and readiness), a secrets template listing every value and where it comes from, and a checker that runs the server's own config rules on it.
+- **Actions → Deploy server**: manual one-click deploy to staging or production; production takes an encrypted backup first.
+- **Database backups** workflow: daily `age`-encrypted copies to Cloudflare R2 (8 daily, 5 weekly), and a monthly drill that restores the newest copy into an empty database and compares it. Off until switched on.
+- Fixes found on the way: the server image did not contain the 3D player and NPC sheets (online players would have drawn no figures); Supabase's own database CA can now be trusted (`DATABASE_CA_CERT`) instead of turning certificate checks off; `TRUST_PROXY` takes a hop count (`1` on Fly.io), because `true` let a client choose its own address for the per-address limits.
+
 ## v0.278 — QA #434: notice boards load with unique notice ids (QA-005)
 
 - A saved board whose notices repeat an id (a malformed or migrated row) loads with a new id for each repeat, in pinning order, so the same repair happens on every load, nothing is lost, and every author can take their own notice down (before, the second author was told "That is not your notice to take down"). Past the realm's bound the newest notices are kept, not the first in the row. `src/boards.js` `SF.BOARD.load`, game and server. Test: `tests/server/unit/boards-qa434.test.ts`.

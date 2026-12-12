@@ -30,6 +30,7 @@ only in the offline game. The UI says so on every online screen; nothing here sh
 gameplay itself is server-authoritative.
 
 - Local setup: [LOCAL_DEVELOPMENT.md](LOCAL_DEVELOPMENT.md)
+- Going online step by step (what the owner clicks): [LAUNCH.md](LAUNCH.md)
 - Hosting, Google / Apple sign-in, backups, rollback: [DEPLOYMENT.md](DEPLOYMENT.md)
 - Backups and the restore drill: [BACKUPS.md](BACKUPS.md); incident runbooks: [RUNBOOKS.md](RUNBOOKS.md)
 - Game Master accounts and the GM password secret: [GAME_MASTER.md](GAME_MASTER.md)

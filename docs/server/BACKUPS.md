@@ -74,9 +74,15 @@ When the server boots on the restored database, it takes the next realm epoch (f
 journal's ground with the restored ground row (ECONOMY_LEDGER.md), and it catches up the time it was down, within caps. The
 test boots a server on a restored database: the character joins with every item it had, and the supply audit balances.
 
-## Schedule and keeping copies (for the host the owner chooses)
+## Schedule and keeping copies
 
-Nothing below runs yet, because there is no host. When there is one:
+`.github/workflows/backup.yml` does this once switched on (LAUNCH.md step 6, repository variable `BACKUPS_ENABLED`), through
+`server/deploy/backup-offsite.sh`: daily at 02:17 UTC `db:backup` → `db:verify` → a tar encrypted with `age` to a public key →
+Cloudflare R2 (`<bucket>/production/daily/`, Sunday copies also in `weekly/`), pruned to 8 days and 5 weeks. A production
+deploy (`deploy.yml`) first takes one into `predeploy/` (kept 30 days). On the 1st of each month the drill job downloads the
+newest copy, decrypts it with the private key, and runs `db:restore` into an empty PostgreSQL of the same major version
+(`PG_MAJOR`). It was tested end to end in the cloud sandbox on 2026-12-12, against a TLS-verified PostgreSQL 16 with its own CA
+and a local stand-in for R2. The rules it follows:
 
 - **Daily:** `npm run db:backup -- --out /backups`, from a scheduled job on the host or on a machine that can reach the
   database. Each backup is about the size of the data. An empty realm takes 35 KB.
@@ -93,4 +99,5 @@ Nothing below runs yet, because there is no host. When there is one:
 | Date | Where | Data | Backup | Restore + compare | Result |
 | --- | --- | --- | --- | --- | --- |
 | 2026-12-11 | cloud sandbox, PostgreSQL 16, empty realm | 11 tables, 13 rows | 215 ms, 35 KB | 175 ms | identical |
+| 2026-12-12 | cloud sandbox, `server/deploy/backup-offsite.sh` round trip (verify-full TLS, age, stand-in bucket) | 14 tables | 240 ms, 60 KB (72 KB encrypted) | 202 ms | identical |
 | 2026-12-11 | `tests/server/backup.test.ts` (runs in CI with every server change) | a live server, one character, the ground, a writer committing during the dump | about 0.3 s | about 0.3 s | identical; server boots on it, audit balances |
