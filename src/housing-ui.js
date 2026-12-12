@@ -189,7 +189,7 @@ function hsSignNear() {
 }
 /* each frame (game.js drawOverlay): the carved "House sign" button while a sign is in reach */
 function hsFrame() {
-  let el = $('#hssign'); const rec = ONW && P && !P.ghost && !HSU.on ? hsSignNear() : null;
+  let el = $('#hssign'); const rec = ONW && P && !P.ghost && !HSU.on && !(typeof PANEL !== 'undefined' && PANEL === 'hsign') ? hsSignNear() : null;   /* hidden while the sign window is open: it sat over the window */
   if (!rec) { if (el && !el.hidden) el.hidden = true; return; }
   if (!el) { el = document.createElement('button'); el.id = 'hssign'; el.type = 'button'; el.className = 'ccb sm'; document.body.appendChild(el); el.addEventListener('click', e => { e.preventDefault(); if (el.dataset.id) hsOpenSign(el.dataset.id); }); }
   if (el.dataset.id !== rec.v.id) { el.dataset.id = rec.v.id; el.textContent = 'House sign: ' + String(rec.v.name || 'a house'); el.setAttribute('aria-label', 'Read the sign of ' + String(rec.v.name || 'the house')); }
