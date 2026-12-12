@@ -65,12 +65,14 @@ function drawDoll(cv, look) {
   const out = outlined(o); const g2 = cv.getContext('2d'); g2.clearRect(0, 0, cv.width, cv.height); g2.imageSmoothingEnabled = false;
   const k = Math.max(1, Math.floor(Math.min(cv.width / out.width, cv.height / out.height))); g2.drawImage(out, Math.round((cv.width - out.width * k) / 2), Math.round(cv.height - out.height * k), out.width * k, out.height * k);
 }
-/* ---- the world sprite: the same sheets and recolouring the game draws (tinted, src/game.js) ---- */
+/* ---- the world sprite: the same 3D sheets the game draws (HERO3D, src/hero3d-art.js): the chosen body in the common clothes, in the shirt colour picked ---- */
 function ccSpriteFrame(cv, t) {
   const g = cv.getContext('2d'); g.clearRect(0, 0, cv.width, cv.height); g.imageSmoothingEnabled = false;
-  const im = ANIM.img.Walk ? tinted(ANIM.img.Walk, CCD.look, 'Walk') : null;
-  if (im) { const f = Math.floor(t * 9) % 8; g.drawImage(im, f * 128 + 24, CCD.facing * 128 + 14, 80, 104, 0, 0, cv.width, cv.height); return; }   // the figure, cropped from its 128 px cell
-  const sh = scoutSheet(CCD.look); if (!sh) return; const s = CCD.facing, cx = (s % 4) * 96, cy = Math.floor(s / 4) * 96; g.drawImage(sh, cx + 18, cy + 6, 60, 82, 0, 0, cv.width, cv.height);
+  if (H3.off || typeof HERO3D === 'undefined') return;
+  const body = CCD.look.body === 'female' && HERO3D.have.female ? 'female' : 'male', im = h3Sheet(body, 'outfit_common', 'Walk', false); if (!im) return;   // still loading: empty, the next frame tries again
+  const C = HERO3D.cell[0], n = (HERO3D.clips.Walk || { n: 8 }).n, f = Math.floor(t * 9) % n, hx = SF.GEAR && SF.GEAR.clothHex ? SF.GEAR.clothHex(CCD.look) : null, shirt = typeof hx === 'string' && /^#[0-9a-f]{6}$/i.test(hx) ? hx.toLowerCase() : null;
+  const st = shirt ? n3Strip({ key: 'cc' + body + shirt, body, shirt, trous: null, force: true }, 'Walk', CCD.facing, im) : null;
+  if (st) g.drawImage(st, f * C + 24, 14, 80, 104, 0, 0, cv.width, cv.height); else g.drawImage(im, f * C + 24, CCD.facing * C + 14, 80, 104, 0, 0, cv.width, cv.height);   // the figure, cropped from its 128 px cell
 }
 let CC_RAF = 0;
 function ccAnimate(ts) { CC_RAF = 0; if ($('#cc').hidden || CCD.screen !== 'wiz') return; const cv = $('#ccsprite'); if (cv) ccSpriteFrame(cv, ts / 1000); CC_RAF = requestAnimationFrame(ccAnimate); }
@@ -116,7 +118,7 @@ function ccPreview() {
   const n = $('#ccpname'); if (n) n.textContent = CR.cleanName(CCD.name) || 'Unnamed';
   const t = $('#ccptpl'); if (t) t.textContent = ccTplName() + ' · ' + (CCD.look.body === 'female' ? 'Female' : 'Male');
   const p = CR.preview(CCD.stats), dv = $('#ccderived'); if (dv) dv.innerHTML = `<span>Health</span><b>${p.hp}</b><span>Stamina</span><b>${p.stam}</b><span>Mana</span><b>${p.mana}</b><span>Carry</span><b>${Math.round(p.carry)}</b>`;
-  const ws = $('#ccwnote'); if (ws) ws.textContent = 'The portrait shows every choice. In the world your traveller shows the body you chose and your shirt colour; skin tone, hair, beard and cloak are not drawn on the world sprite yet.';   // checked in the world on the 3D sprites (hero3d v1.1.0)
+  const ws = $('#ccwnote'); if (ws) ws.textContent = 'The portrait shows every choice. In the world your traveller shows the body you chose and your shirt colour.';   // checked in the world on the 3D sprites (hero3d v1.1.0)
 }
 
 /* ---- markup helpers ---- */
@@ -158,7 +160,7 @@ function ccStepHtml() {
   const v = ccValidate(); const val = v.ok ? v.value : null; const kit = val ? CR.kit(val) : null; const sv0 = CCD.online ? null : ccSaved();
   return `<h2>Starting town &amp; review</h2>
     <div class="cctowns" role="radiogroup" aria-label="Starting town">${CR.TOWNS.map(t => { const on = CCD.town === t.id, rec = CR.TEMPLATES.filter(x => x.town === t.id && !x.advanced).map(x => x.n);
-      return `<button type="button" role="radio" aria-checked="${on}" class="cctown ${on ? 'on' : ''}" data-c="town" data-t="${t.id}"><b>${esc(t.n)}</b>${t.tutorial ? '<span class="ccbadge">Tutorial · recommended</span>' : ''}<span class="ccnote">${esc(t.d)}</span><span class="cctk">${t.services.map(esc).join(' · ')}</span>${rec.length ? `<span class="ccnote">Suits: ${esc(rec.join(', '))}</span>` : ''}</button>`; }).join('')}</div>
+      return `<button type="button" role="radio" aria-checked="${on}" class="cctown ${on ? 'on' : ''}" data-c="town" data-t="${t.id}"><b>${esc(t.n)}</b>${t.capital ? '<span class="ccbadge">Recommended · first lessons</span>' : t.tutorial ? '<span class="ccbadge">Small tutorial isle</span>' : ''}<span class="ccnote">${esc(t.d)}</span><span class="cctk">${t.services.map(esc).join(' · ')}</span>${rec.length ? `<span class="ccnote">Suits: ${esc(rec.join(', '))}</span>` : ''}</button>`; }).join('')}</div>
     ${CCD.town !== 'quay' ? '<p class="ccnote">The Quay\'s tutorial (Wren and the Shore Beacon) stays at Saltmarsh Quay; you can sail there from Vespar (the royal packet from Abeerdoom goes to Vespar).</p>' : ''}
     <div class="ccsec ccrev"><div class="cchd"><span>Review</span></div>
     <div class="cckv"><span>Name</span><b>${esc(CR.cleanName(CCD.name) || '—')}</b><span>Body</span><b>${CCD.look.body === 'female' ? 'Female' : 'Male'}</b><span>Template</span><b>${esc(ccTplName())}</b>
@@ -316,4 +318,4 @@ window.__CC = {
     if (o.stats) CCD.stats = o.stats.slice(); if (o.skills) { CCD.skills = o.skills.map(r => r.slice()); while (CCD.skills.length < SF.CREATE_SKILL_SLOTS) CCD.skills.push([null, 0]); ccMarkEdited(); }
     CCD.town = o.town || 'quay'; CCD.replace = o.replace !== false; CCD.step = 3; CC.testVeteran = o.greenhand !== true; ccRender(); try { return ccCommit(); } finally { CC.testVeteran = false; } } };   // a test's character is a veteran unless it asks to be a Greenhand (src/greenhand.js)
 
-loadScout(SCOUT_SRC); if (!ONLINE.bootFromUrl()) ccRender(); resize(); requestAnimationFrame(loop);
+if (!ONLINE.bootFromUrl()) ccRender(); resize(); requestAnimationFrame(loop);

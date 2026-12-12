@@ -67,7 +67,7 @@ async function onLoadAccount() {
 
 /* ---- the creator, reused: same wizard, same validator; the server makes the character ---- */
 function onNewCharacter() {
-  CCD.online = true; CCD.screen = 'wiz'; CCD.step = 0; CCD.name = ''; CCD.look = CR.defaultLook('male'); CCD.town = 'quay'; CCD.err = ''; CCD.tried = false; CCD.replace = false; CCD.creating = false;
+  CCD.online = true; CCD.screen = 'wiz'; CCD.step = 0; CCD.name = ''; CCD.look = CR.defaultLook('male'); CCD.town = 'abeerdoom';   /* standing decision: Abeerdoom is every new character's start (playtest 2026-12-11: online defaulted to the Quay) */ CCD.err = ''; CCD.tried = false; CCD.replace = false; CCD.creating = false;
   ccSetTemplate('swordsman'); ccRender('#ccn'); snd('ui.page');
 }
 async function onCreateFromWizard(payload) {
@@ -110,7 +110,7 @@ function onConnect() {
     if (typeof m.seq === 'number') { if (L.seq && m.seq !== L.seq + 1 && L.character && !L.resyncing) { L.resyncing = true; L.resyncs = (L.resyncs || 0) + 1; ws.send(JSON.stringify({ v: ONP.PROTOCOL_VERSION, type: 'resync', p: {} })); } L.seq = m.seq; }
     if (m.type === 'snapshot') { L.resyncing = false; if (m.p.live) { m.p.character = Object.assign({}, L.character, m.p.character); if (ONW && m.p.you) owResync(m.p); } }
     if (m.type === 'welcome' || m.type === 'snapshot') { L.character = m.p.character; L.tick = m.p.tick; L.presence = new Map((m.p.presence || []).map(x => [x.characterId, x])); L.status = 'connected'; L.tries = 0; L.note = m.p.notice || L.note; if (m.type === 'welcome' && !onReleaseOk(m.p.release)) { L.stop = true; L.status = 'ended'; L.note = ON_UPDATE; try { ws.close(1000, 'release mismatch'); } catch (e) { } } else if (m.type === 'welcome') { L.joinedAt = Date.now(); L.welcomes = (L.welcomes || 0) + 1; L.resumed = !!m.p.resumed; if (ONW) owResume(m.p); else if (m.p.world && !owEnter(L, m.p)) { L.stop = true; L.status = 'ended'; try { ws.close(1000, 'world mismatch'); } catch (e) { } } } }
-    else if (m.type === 'state' || m.type === 'actor.enter' || m.type === 'actor.leave' || m.type === 'combat' || m.type === 'gain' || m.type === 'inv' || m.type === 'remains' || m.type === 'counter' || m.type === 'door' || m.type === 'gather' || m.type === 'craft' || m.type === 'chest' || m.type === 'tiles') { if (ONW) owMessage(m); return; }
+    else if (m.type === 'state' || m.type === 'actor.enter' || m.type === 'actor.leave' || m.type === 'combat' || m.type === 'gain' || m.type === 'inv' || m.type === 'remains' || m.type === 'counter' || m.type === 'door' || m.type === 'gather' || m.type === 'craft' || m.type === 'chest' || m.type === 'tiles' || m.type === 'fixture' || m.type === 'folk' || m.type === 'trade') { if (ONW) owMessage(m); return; }   // playtest 2026-12-11: fixture, folk and trade were dropped here (owMessage handles them)
     else if (m.type === 'presence.join') L.presence.set(m.p.character.characterId, Object.assign({ connected: true }, m.p.character));
     else if (m.type === 'presence.leave') L.presence.delete(m.p.characterId);
     else if (m.type === 'notice') { L.notices = (L.notices || []).concat([m.p.text]).slice(-5); if (ONW) log('Game Master: ' + m.p.text, '#ffd27a'); }
@@ -231,7 +231,7 @@ async function onLoadGm() {
   ON.view = 'gm'; ON.busy = true; ON.gm = ON.gm || { players: null, off: false }; ccRender();
   try { const st = await onApi('GET', '/api/gm/status'); ON.session.gm = st.gm; ON.gm.until = st.until; ON.gm.off = false;
     ON.gm.players = st.gm ? (await onApi('GET', '/api/gm/players')).players : null; ON.gm.can = st.can || [];
-    if (st.gm) { const q = await onApi('GET', '/api/gm/pages'); ON.gm.pages = q.pages; ON.gm.counts = q.counts; } }   // MP-08d: the help queue
+    if (st.gm) { const q = await onApi('GET', '/api/gm/pages'); ON.gm.pages = q.pages; ON.gm.counts = q.counts; try { ON.gm.hw = await onApi('GET', '/api/gm/hearthwake'); } catch (e) { ON.gm.hw = null; } } }   // MP-08d: the help queue; Hearthwake: the realm's winter-event mode
   catch (e) { if (e.status === 404) ON.gm.off = true; else if (e.status === 403) { ON.session.gm = false; ON.gm.players = null; } else ON.err = e.message; }
   ON.busy = false; ccRender('#on-gmpw');
 }
@@ -242,6 +242,7 @@ function onGmHtml() {
     <form class="onform" data-f="gmlogin" novalidate>${onField('on-gmpw', 'Game Master password', 'password', 'autocomplete="current-password" required maxlength="256"')}<div class="ccmenu"><button class="ccb pri big" type="submit"${ON.busy ? ' disabled' : ''}>Unlock GM tools</button></div></form>`;
   const ps = (G.players || []).slice().sort((a, b) => a.name.localeCompare(b.name));
   return `<p class="onmsg">Game Master tools are unlocked${G.until ? ' until ' + onEsc(new Date(G.until).toLocaleTimeString()) : ''}. ${ccBtn('on-gmout', 'Lock GM tools', {}, 'sm')}</p>
+    ${G.hw ? `<div class="ccsec"><div class="cchd"><span>Hearthwake (winter event)</span></div><p class="ccnote">Now ${G.hw.on ? 'running' : 'not running'} (${G.hw.mode === 'auto' ? 'by the calendar, ' + SF_HEARTHWAKE.WINDOW.from[1] + ' December to ' + SF_HEARTHWAKE.WINDOW.to[1] + ' January' : 'forced ' + G.hw.mode}). Everyone online sees the change at once; a restart goes back to the server's setting.</p><div class="ccmenu">${SF_HEARTHWAKE.MODES.map(m => ccBtn('on-gmhw', m === 'auto' ? 'By the calendar' : m === 'on' ? 'Force on' : 'Force off', { m }, 'sm' + (G.hw.mode === m ? ' pri' : ''))).join(' ')}</div></div>` : ''}
     <div class="ccsec"><div class="cchd"><span>Message everyone online</span></div><form class="onform" data-f="gmsay">${onField('on-gmsay', 'Notice', 'text', 'maxlength="240" autocomplete="off"')}<button class="ccb sm" type="submit">Send</button></form></div>
     <div class="ccsec"><div class="cchd"><span>Online now (${ps.length})</span> ${ccBtn('on-gm', 'Refresh', {}, 'sm')}</div>${ps.length ? ps.map(p => `<div class="ccgi"><b>${onEsc(p.name)}</b> <span class="ccnote">${onEsc(p.title || '')}${p.connected ? '' : ' · reconnecting'}</span> ${ccBtn('on-gmkick', 'Remove from realm', { id: p.characterId }, 'sm')}</div>`).join('') : '<p class="ccnote">Nobody is online.</p>'}</div>
     ${onGmPagesHtml(G)}
@@ -304,6 +305,7 @@ async function onClick(c, d) {
     if (c === 'on-logout') { onLobbyClose(true); await onApi('POST', '/api/auth/logout', {}); ON.session = null; ON.view = 'signin'; ON.msg = 'Signed out.'; ON.roster = null; ON.account = null; return; }
     if (c === 'on-logoutall') { await onApi('POST', '/api/auth/logout-all', {}); ON.session = null; ON.view = 'signin'; ON.msg = 'Signed out on every device.'; return; }
     if (c === 'on-gmout') { await onApi('POST', '/api/gm/logout', {}); ON.session.gm = false; ON.msg = 'GM tools locked.'; return onLoadGm(); }
+    if (c === 'on-gmhw') { const r = await onApi('POST', '/api/gm/hearthwake', { mode: d.m }); ON.msg = `Hearthwake ${r.on ? 'is running' : 'is not running'} (${r.mode}); told ${r.sent} online.`; return onLoadGm(); }
     if (c === 'on-gmkick') { await onApi('POST', '/api/gm/kick', { characterId: d.id }); ON.msg = 'Removed from the realm.'; return onLoadGm(); }
     if (c === 'on-pgclaim') { await onApi('POST', `/api/gm/pages/${+d.id}/claim`, {}); ON.msg = 'Page claimed. The player is told.'; return onLoadGm(); }   // MP-08d
     if (c === 'on-pggoto') { await onApi('POST', `/api/gm/pages/${+d.id}/goto`, {}); ON.msg = 'Your character is there.'; return onLoadGm(); }
@@ -368,6 +370,7 @@ function onWorldSource() {
     adventurers: onAdventurersSource,   // MP-04-04d: the wandering adventurers, their homes and hunting grounds
     advTowns: onAdvTownsSource,         // MP-04-04e part 2: the roads between their towns, newcomers' homes
     expeditions: onExpeditionsSource,   // MP-04-04e part 3: the Sunken Bell's levels and stairs, and the way to it from each town
+    roadlife: onRoadlifeSource,         // Living World part 2: the bards' venues and roads, the criers' posts, the encounter grid
     folkLines: () => JSON.parse(JSON.stringify(LIFE_LINES)),
     townSpawns: () => Object.fromEntries(CR.TOWNS.map(t => [t.id, CR.townReady(t.id, { shrines: SHRINES, npcs: ANN.npcs, stand: (x, y) => canStand({ kind: 'player' }, x, y) })])) };
 }
@@ -404,6 +407,7 @@ function onTownsfolkSource() {
         const b = L.sched[i], h = mid(b); setHour(h);
         for (const o of LIFE.npcs) if (o.life) o.life.goal = null;   // the earlier townsfolk stand where they chose for this hour
         for (const o of out) { const k = SIM.scheduleAt(o.sched, h); const s = k && spotsOf.get(o.id)[k.i]; if (s) { const t = list.find(x => x.actorId === o.id); t.life.goal = { x: s[0][0], y: s[0][1], nx: s[0][2], ny: s[0][3] }; } }
+        const potter = !ON_FOLK_WANDER[b[2]] && !(L.town === 'abeerdoom' && ON_FOLK_ABL_WORK[b[2]]) && b[2] !== 'trade' && b[3] !== 'bed' && LIFE_POTTER[b[2]];   // 2026-12-11: a standing block (the evening at the hall, a muster, a shift at work) gets stops near its place, as offline pottering does (townlife.js lifePotter)
         const n = ON_FOLK_WANDER[b[2]] || (L.town === 'abeerdoom' && ON_FOLK_ABL_WORK[b[2]]) ? 4 : b[2] === 'haul' && L.town === 'abeerdoom' ? ABL_LEGS.length : 1, spots = [];
         for (let k = 0; k < n; k++) {
           L.sn = k; L.wn = k; let p;
@@ -416,6 +420,10 @@ function onTownsfolkSource() {
           spots.push([r2(p.x), r2(p.y)].concat(p.nx !== undefined ? [p.nx, p.ny] : []));
         }
         if (!spots.length) spots.push([r2(L.home.x), r2(L.home.y)]);
+        if (potter && spots.length === 1) {   // up to three more spots around the first, each a step or two away from the others
+          const a = { x: spots[0][0], y: spots[0][1] };
+          for (let k = 1; k <= 6 && spots.length < 4; k++) { const q = lifePotterSpot(e, a, potter, k); if (q && !levelAt(Math.floor(q.x), Math.floor(q.y)) && spots.every(s => Math.hypot(s[0] - q.x, s[1] - q.y) > .6)) spots.push([r2(q.x), r2(q.y)]); }
+        }
         mine.push(spots); blocks.push([r2(b[0]), r2(b[1]), b[2], spots.map(s => [s[0], s[1]])]);
       }
       spotsOf.set(e.actorId, mine);
@@ -787,7 +795,7 @@ function onHousingSource() {
 function onQuestSource() {
   const r2 = v => Math.round(v * 100) / 100, ids = Object.keys(GQD).filter(id => GQD[id].town === 'abeerdoom' || GUILDS.some(G => G.k === GQD[id].guild && !G.town && !G.later)).sort();
   const quests = ids.map(id => { const d = GQD[id];
-    return { id, n: d.n, npc: d.npc, town: d.town || null, giver: d.giver || null, skill: d.skill, min: d.min, after: d.after || null,
+    return { id, n: d.n, npc: d.npc, town: d.town || null, giver: d.giver || null, skill: d.skill, min: d.min, after: d.after || null, season: d.season || null,
       grant: (d.grant || []).map(g => Object.assign({ id: g.id, qty: g.qty || 1 }, g.starter ? { starter: true } : {}, g.ifNone ? { ifNone: true } : {})),
       reward: { gold: d.reward.gold || 0, items: (d.reward.items || []).map(i => Object.assign({ id: i.id, qty: i.qty || 1 }, i.starter ? { starter: true } : {})) },
       steps: d.steps.map(s => s.need ? { need: s.need } : s.deliver ? { deliver: Object.assign({}, s.deliver) } : s.have ? { have: true } : { show: true }) }; });
@@ -922,6 +930,23 @@ function onSummonSpawners() {
   for (const s of SPAWNS) { const t = ON_SUMMONED[s.type]; if (!t || seen.has(t) || !MON[t] || s.quest) continue; seen.add(t); out.push({ key: `sm:${t}`, type: t, x: +s.x.toFixed(3), y: +s.y.toFixed(3), r: 1, max: 0 }); }
   return out;
 }
+/* Living World part 2 (src/roadlife.js, shared/roadlife.js): what the server needs to run the bards, the criers and the encounters as
+   offline. The bards' venues and the roads between them are the game's own (rlPlan, searched to the end here); the criers' posts;
+   each town's name, market and shrine (where the pilgrims and the pedlar walk); the encounter grid (rlGrid). Same build, same answers. */
+function onRoadlifeSource() {
+  if (typeof RLG === 'undefined') return null;
+  const { plan } = rlPlan(true), r2 = v => Math.round(v * 100) / 100, towns = {};
+  for (const t of RL_TOWNS) { const sh = SHRINES.find(s => s.id === t); if (!sh) continue; const G = lifeTownGeo(t), c = rlCrierSpot(t);
+    towns[t] = { n: rlTownName(t), market: [r2(G.market.x), r2(G.market.y)], shrine: [r2(sh.x + .5), r2(sh.y + 2.5)], crier: c }; }
+  const wild = (typeof wildsTowns === 'function' ? wildsTowns() : SHRINES).map(s => [s.id, r2(s.x), r2(s.y)]);
+  return { version: RL.VERSION, venues: plan.venues, roads: plan.roads, towns, wild, grid: rlGrid() };
+}
+/* Living World part 2: one spawner of each kind an encounter can bring (enc:<type>, never filling by itself, max 0), standing at the first
+   post of that kind; the server places each one where the encounter comes in */
+function onEncounterSpawners() {
+  const out = []; for (const t of RL.encTypes()) { if (!MON[t]) continue; const s = SPAWNS.find(o => o.type === t && !o.quest) || SPAWNS[0]; out.push({ key: `enc:${t}`, type: t, x: +s.x.toFixed(3), y: +s.y.toFixed(3), r: 1, max: 0 }); }
+  return out;
+}
 /* MP-05-09f: the guardians a dug treasure chest raises (SK.TMAP_GUARDS): one spawner of each kind that never fills by itself (max 0,
    like a summoned kind's), standing at the first post of that kind; the server places each guardian beside its chest */
 function onTreasureSpawners() {
@@ -950,6 +975,7 @@ function onPopulationSource() {
   for (const o of onFixtureSpawners()) { spawners.push(o); types.add(o.type); }   // MP-05-09d
   for (const o of onSummonSpawners()) { spawners.push(o); types.add(o.type); }   // MP-05-09e
   for (const o of onTreasureSpawners()) { spawners.push(o); types.add(o.type); }   // MP-05-09f
+  for (const o of onEncounterSpawners()) { spawners.push(o); types.add(o.type); }   // Living World part 2: the encounters' beasts and brigands
   for (const o of onPracticeSpawners()) { spawners.push(o); types.add(o.type); }   // MP-05-10
   const species = {};
   for (const t of [...types].sort()) {
@@ -1009,6 +1035,7 @@ function onCampTrips(c) {
 const OW_INTERP_MS = 120, OW_MAX_PENDING = 40;
 const OW_KEYS = new Set(['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'w', 'a', 's', 'd', 'W', 'A', 'S', 'D', 'Shift', 'Escape']);
 const OW_ACTIONS = new Set(['sprint', 'map', 'mapfit', 'mapall', 'scrclose', 'rotok']);
+const OW_HOUSE_ACTS = new Set(['hsuse', 'hsdoor', 'hsname', 'hsdoors', 'hsrekey', 'hslist', 'hsunlist', 'hseject']);   // src/housing-ui.js: online-only, sent by hsGo / hsSend
 /* Options online (MP-05-09): only the settings that stay on this device (Reduced gore among them); saving, the character and keys stay offline */
 const OW_OPTIONS = new Set(['optgore', 'names', 'zoom', 'mute', 'music', 'mirror', 'sprintt', 'optscale', 'close']);
 const OW_KEYS_FIGHT = new Set([' ', 'Escape', 'Tab']);   // Tab: war / peace (v0.67)
@@ -1033,11 +1060,12 @@ function owEnter(L, w) {
   P.charId = ch.id; P.online = true; P.created = { v: SF.CREATION.VERSION, template: ch.template, town: ch.startingTown }; P.bound = ch.boundShrine;
   P.cx = { survey: {}, pins: [], track: null, mark: false, doors: {} }; owQuestState(ch.quests || {}); P.batch = null; owDoors(world, w.doors); owTiles(world, w.tiles); owFixtures(w.fixtures); owGates(w.gates); owFields(world, w.fields); if (Array.isArray(ch.hotbar)) P.hotbar = ch.hotbar.slice(0, 9).map(owSlotNorm); while (P.hotbar.length < 9) P.hotbar.push(null);   // MP-05-03b: the server's hotbar
   WS = SIM.create({ clock: () => GT, onError: e => console.error(e) }); simAdopt(P);
+  if (typeof hwServer === 'function') hwServer(w.hearthwake || null);   // Hearthwake: the realm's mode (the server decides; src/hearthwake.js)
   if (w.clock && Number.isFinite(w.clock.hour)) { WS.clock.setDayMinutes(GT, w.clock.dayMinutes || SIM.CLOCK.dayMinutes); WS.clock.setHour(GT, w.clock.hour); }   // the server's time of day (Server Creatures v1)
   ecoSpecies();   // the wildlife species the server may send (deer, hare, bear) have their art data
   ents.unshift(P); P.sw = SF.newSwing(); P.movedAt = -99; P.drawn = false;
   P.hp = you.hp ?? P.hp; P.ghost = !!you.ghost; P.armed = false; owGhSelf(you);
-  ONW = { L, ignores: owIgnoreList(ch.ignores), nid: you.nid, combat: !!(w.authoritative && w.authoritative.combat), items: !!(w.authoritative && w.authoritative.items), economy: !!(w.authoritative && w.authoritative.economy), magic: !!(w.authoritative && w.authoritative.magic), gather: !!(w.authoritative && w.authoritative.gathering), craft: !!(w.authoritative && w.authoritative.crafting), chests: !!(w.authoritative && w.authoritative.chests), pets: !!(w.authoritative && w.authoritative.pets), stealth: !!(w.authoritative && w.authoritative.stealth), lore: !!(w.authoritative && w.authoritative.lore), track: !!(w.authoritative && w.authoritative.track), locks: !!(w.authoritative && w.authoritative.locks), bard: !!(w.authoritative && w.authoritative.bard), theft: !!(w.authoritative && w.authoritative.theft), trading: !!(w.authoritative && w.authoritative.trade), partyOn: !!(w.authoritative && w.authoritative.party), guildOn: !!(w.authoritative && w.authoritative.guild), bannerOn: !!(w.authoritative && w.authoritative.banner), guild: null, ginv: null, gdir: null, party: null, pinv: null, pstat: new Map(), trade: null, counter: null, uidOf: new Map(), charId: ch.id, world, ctx: Object.assign(SF_MOVEMENT.ctxFor(SF, P), { ghost: !!you.ghost }), ps: { x: you.x, y: you.y, stam: you.stam, sect: you.sect || 0, t: you.t || 0, lastDrain: you.ld ?? -99, sc: you.sc || 0, sl: you.sl || 0 }, seq: 0, pending: [], batch: [], wasMoving: false,
+  ONW = { L, ignores: owIgnoreList(ch.ignores), nid: you.nid, combat: !!(w.authoritative && w.authoritative.combat), items: !!(w.authoritative && w.authoritative.items), economy: !!(w.authoritative && w.authoritative.economy), magic: !!(w.authoritative && w.authoritative.magic), gather: !!(w.authoritative && w.authoritative.gathering), craft: !!(w.authoritative && w.authoritative.crafting), chests: !!(w.authoritative && w.authoritative.chests), pets: !!(w.authoritative && w.authoritative.pets), stealth: !!(w.authoritative && w.authoritative.stealth), lore: !!(w.authoritative && w.authoritative.lore), track: !!(w.authoritative && w.authoritative.track), locks: !!(w.authoritative && w.authoritative.locks), bard: !!(w.authoritative && w.authoritative.bard), theft: !!(w.authoritative && w.authoritative.theft), trading: !!(w.authoritative && w.authoritative.trade), partyOn: !!(w.authoritative && w.authoritative.party), guildOn: !!(w.authoritative && w.authoritative.guild), bannerOn: !!(w.authoritative && w.authoritative.banner), boardOn: !!(w.authoritative && w.authoritative.board), guild: null, ginv: null, gdir: null, party: null, pinv: null, pstat: new Map(), trade: null, counter: null, uidOf: new Map(), charId: ch.id, world, ctx: Object.assign(SF_MOVEMENT.ctxFor(SF, P), { ghost: !!you.ghost }), ps: { x: you.x, y: you.y, stam: you.stam, sect: you.sect || 0, t: you.t || 0, lastDrain: you.ld ?? -99, sc: you.sc || 0, sl: you.sl || 0 }, seq: 0, pending: [], batch: [], wasMoving: false,
     remotes: new Map(), hbTick: 0, hbSent: '', corrections: 0, lastErr: 0, acked: you.ack, notice: w.notice, viewRadius: w.world.viewRadius };
   ONW.hbSent = JSON.stringify(P.hotbar.slice(0, ONP.HOTBAR_SLOTS || 12).map(owSlotNorm));   // MP-05-03b: what the server holds now
   hsSetAll(w.houses);   // MP-08h-02: the realm's houses, built from the town kit (src/housing-ui.js)
@@ -1050,8 +1078,9 @@ function owEnter(L, w) {
   if (ONW.gather) log('Mining, lumberjacking, foraging and fishing are kept by the server: select a rock face, tree, reeds or water beside you and press Gather (E). Every miner in the realm works the same veins.', '#b6a68a');
   if (ONW.economy) log('Bankers, shopkeepers and teachers keep their posts: tap one beside you to bank, buy, sell or take a lesson. The server keeps every coin.', '#b6a68a');
   if (ONW.items) dyeBooksUi();   // UOR-1c / UOR-9b: the dye tub and book panels
+  boardsUi();   // UOR-9b / UOR-1d: the notice board and escort panel (a no-op when the offline boot already added them)
   if (ONW.magic) mageryUi();   // the spellbook panel and the Cancel button (src/magic.js); casting goes to the server (owCast)
-  if (ONW.magic) log('Magic is live on the server: Spells on the online bar opens your book. The direct hits, Mindburst and the mends work online; the other spells come later.', '#b6a68a');
+  if (ONW.magic) log('Magic is live on the server: Spells on the online bar opens your book.', '#b6a68a');   // playtest 2026-12-11: the old line said only the direct hits and mends worked; far more do now
   if (P.ghost) log('You are a ghost. Walk to a shrine to be restored, or use Return to shrine.', '#ffe08a');
   refreshHud(); return true;
 }
@@ -1112,7 +1141,7 @@ function onlineStep(dt) {
   if (r.moved > 0) { P.movedAt = GT; try { stepSound(r.moved); } catch (e) { } }
   const rt = performance.now() - OW_INTERP_MS; for (const e of W.remotes.values()) { owInterp(e, rt); if ((e.folk || e.guard) && e.lunge) { e.lunge += dt / .2; if (e.lunge >= 1) e.lunge = 0; }   /* MP-04-02f: a townsperson's swing (as npcfight.js) */ if (e.recUntil && GT > e.recUntil) { e.state = 'idle'; e.recUntil = 0; e.impactT = null; } }
   if (P.armed || P.sw) try { SF.swingTick(P.sw, GT, P.stam, wDef(), dexOf(P), maxStamOf(P)); } catch (e) { }   // the server's V1.1 timer (MP-05-02b)
-  if (W.counter && P.talkTo && (PANEL === 'bank' || PANEL === 'shop' || PANEL === 'trainer' || PANEL === 'guild') && dist(P.talkTo, P) > OW_COUNTER_REACH + .5) { closePanel(); W.counter = null; P.talkTo = null; log('You walk away from the counter.'); }
+  if (W.counter && P.talkTo && (PANEL === 'bank' || PANEL === 'shop' || PANEL === 'trainer' || PANEL === 'guild' || PANEL === 'board') && dist(P.talkTo, P) > OW_COUNTER_REACH + .5) { closePanel(); W.counter = null; P.talkTo = null; log('You walk away from the counter.'); }
   if (W.magic) gateTick();   // MP-05-06b: the realm's Rune Gates (src/magic.js GATES): expiry, and the 'Step through?' prompt in a mouth
   if (FIELDS.length) owFieldsExpire();   // MP-05-06b: walls fall on their own clock (the server drops them at the same moment)
   if (P.ghost && Math.floor(GT * 2) !== Math.floor((GT - dt) * 2)) { const n = owNearShrine(); if (n !== W.nearShrine) { W.nearShrine = n; owBar(); } }
@@ -1237,7 +1266,7 @@ function owGuardTalk(e) {
 /* MP-04-02b: a tap on a townsperson within reach: a word for you, from the game's own lines (townlife.js lifeTalk) by what they are
    doing; asleep, Zzz; sheltering, the warning. It changes nothing and only your page shows it. */
 function owFolkTalk(e) {
-  if (P.ghost) return; if (dist(e, P) > 2.5) { log('Walk up to ' + String(e.name).split(',')[0] + ' to talk.'); return; }
+  if (P.ghost) return; if (/^esc:/.test(e.actorId || '')) { say(e, pick(['Lead on, I will keep close.', 'Mind the road.', 'How far is it?']), 3); return; }   // UOR-1d: an escorted traveller if (dist(e, P) > 2.5) { log('Walk up to ' + String(e.name).split(',')[0] + ' to talk.'); return; }
   const L = e.life, act = L.goal && L.goal.act, first = (P.name || 'friend').split(' ')[0];
   if (act === 'sleep' && L.doing === 'sleep') { say(e, 'Zzz…'); log(String(e.name).split(',')[0] + ' is asleep.', '#b6a68a'); return; }
   if (act === 'shelter') { say(e, pick(LIFE_LINES.shelter)); return; }
@@ -1309,7 +1338,8 @@ function owCombat(p) {
   if (p.k === 'refused' && p.what === 'help') { owHelp().err = p.reason || 'Not now.'; log(owHelp().err, '#ffb070'); if (PANEL === 'helppage') renderPanel(true); return; }   // MP-08d
   if (p.k === 'refused') { if (p.what === 'gather' || p.what === 'craft' || p.what === 'chest' || p.what === 'hide' || p.what === 'thief' || (p.what === 'lock' && P.task && P.task.kind === 'owlock') || (p.what === 'item' && P.task && P.task.kind === 'owappraise')) P.task = null; log(p.reason || 'Not now.', '#ffb070'); return; }
   if (p.k === 'gate') { owGateOpen(p); return; }   // MP-05-06b: a Rune Gate opened in the realm
-  if (p.k === 'quest') { owQuest(p); return; }   // MP-05-10: the optional quests
+  if (p.k === 'quest') { owQuest(p); return; }
+  if (p.k === 'hearthwake') { if (typeof hwServer === 'function') hwServer(p); log(p.on ? 'Hearthwake has begun: warm hearth till dawn!' : 'Hearthwake is over for this year.', '#ffe08a'); if (PANEL) renderPanel(true); return; }   // MP-05-10: the optional quests
   if (p.k === 'gh') { owGreenhand(p, t, me); return; }   // the Greenhand standing (shared/greenhand.js)
   if (p.k === 'noto') { if (t && t !== P) t.noto = SF_LAW.LONG[p.n] || 'innocent'; return; }   // the PvP law: someone in view turned grey, red or blue
   if (p.k === 'law') { owLaw(p, a); return; }
@@ -1352,6 +1382,7 @@ function owCombat(p) {
   if (p.k === 'party' || p.k === 'pinvite' || p.k === 'pstat') return owPartyNews(p);   // MP-08b
   if (p.k === 'guild' || p.k === 'ginvite' || p.k === 'gdir' || p.k === 'gtag') return owGuildNews(p, t);   // MP-08c
   if (p.k === 'banner') return owBannerNews(p);   // BW-03
+  if (p.k === 'board' || p.k === 'escort') return owBoardNews(p);   // UOR-9b / UOR-1d
   if (p.k === 'help') return owHelpNews(p);   // MP-08d: your help page and the journey to town
   if (p.k === 'ignore') { ONW.ignores = owIgnoreList(p.list); if (p.msg) log(p.msg, '#9fd0ff'); if (PANEL === 'menu') renderPanel(true); return; }   // MP-08a
   if (p.k === 'meditate' || p.k === 'learned') return owMedNews(p);   // MP-05-06b: your trance, a scroll learned
@@ -2005,6 +2036,29 @@ function owGuildAct(a, d) {
   if (a === 'ganswer') { send({ op: 'answer', g: gid, k, yes: d.y === '1' }); return; }
   if (a === 'gwithdraw') { send({ op: 'withdraw', g: gid, k }); return; }
   if (a === 'gend') { send({ op: 'end', g: gid, k }); return; }
+}
+
+/* UOR-9b / UOR-1d (server/src/world/boards.ts, escort.ts, docs/server/BOARDS.md): the notice board at a bank and the escort journeys.
+   The page asks (board { op, at }) and draws the server's answer, combat { k: 'board', town, posts, trips, rest, esc }; a journey is
+   taken, paid and dropped at the bank (counter { op: 'escort', at, act }). The traveller is an ordinary townsperson body that follows
+   you (owFolkEnter), and the server holds every notice, every fee and every ounce of nerve. */
+const OW_BOARD_ACTS = new Set(['bdopen', 'bdpin', 'bdrm', 'bdtake', 'bdclaim', 'bddrop']);
+function owBoardNews(p) {
+  const W = ONW; if (!W) return;
+  if (p.k === 'escort') { if (p.msg) log(p.msg, p.ph === 'nerve' ? '#ffb070' : '#ffe08a'); if (PANEL === 'board' && BDS.at) owSend('board', { op: 'read', at: BDS.at }); return; }
+  if (!p.town || !Array.isArray(p.posts)) return; BDS.v = p; if (p.msg) log(p.msg, '#ffe08a');
+  if (PANEL === 'board') { if (p.msg && /pinned/.test(p.msg)) BDS.comp = { title: '', text: '' }; renderPanel(true); } else openPanel('board');
+}
+function owBoardAct(a, d) {
+  if (P.ghost) return log('Ghosts cannot use the board.', '#ffb070');
+  const c = P.talkTo && P.talkTo.nid && SF.BOARD.townOf({ role: P.talkTo.role, town: P.talkTo.town, name: P.talkTo.name }) ? P.talkTo : null;
+  if (a === 'bdopen') { if (!c) return log('Speak to a banker to read the board.', '#ffb070'); BDS.at = c.nid; return owSend('board', { op: 'read', at: c.nid }); }
+  const at = BDS.at; if (!at || !P.talkTo || P.talkTo.nid !== at) return log('Speak to a banker to use the board.', '#ffb070');
+  if (a === 'bdpin') { const v = bdVals(); return owSend('board', { op: 'post', at, title: v.title.slice(0, 200), text: v.text.slice(0, 1000) }); }
+  if (a === 'bdrm') return owSend('board', { op: 'remove', at, id: +d.id });
+  if (a === 'bdtake') return owSend('counter', { op: 'escort', at, act: 'take', offer: String(d.o) });
+  if (a === 'bdclaim') return owSend('counter', { op: 'escort', at, act: 'claim' });
+  if (a === 'bddrop') return owSend('counter', { op: 'escort', at, act: 'drop' });
 }
 
 /* MP-08a (server/src/world/ignore.ts): ignoring another player's speech. The list is the server's (welcome character.ignores,
@@ -2792,12 +2846,6 @@ function owCraft(p) {
 }
 const owNearShrine = () => SHRINES.some(z => Math.hypot(z.x + .5 - P.x, z.y + .5 - P.y) <= 2.5);   // the server's reach (world.ts COMBAT.shrineReach)
 function owTap(sx, sy) { if (HSU.on && hsTap(sx, sy)) return true;   /* MP-08h-02: surveying, a tap moves the house's ghost */ if (AIM && (AIM.kind === 'flask' || AIM.kind === 'blink' || AIM.kind === 'herd')) { const w = screenToWorld(sx, sy); if (Math.hypot(w.x - P.x, w.y - P.y) > AIM.range) { log('Out of range.', '#ffb070'); return true; } AIM.fn({ x: w.x, y: w.y }); return true; }   /* MP-05-03b: a flask takes the tap */ const w = screenToWorld(sx, sy), hits = hitEnts(w.wx, w.wy).filter(e => e.kind === 'mon' || e.kind === 'pet' || e.kind === 'remote' || (e.kind === 'corpse' && e.online) || (e.kind === 'npc' && (e.keeper || e.folk || e.guard))); if (P.held && ONW.magic) return owHeldTap(hits, w); /* MP-05-06: a held spell takes the tap */ if (!hits.length) { const hd = hsDoorAtScreen(w.wx, w.wy); if (hd) return hsUseDoor(hd);   /* MP-08h-03: a house's door */ const dr = doorAtScreen(w.wx, w.wy); if (dr) { if (doorDist(dr) <= 2.2) return owUseDoor(dr); log('Walk up to the door.'); return true; } return ONW.gather ? owTapNode(w) : false; } P.sel = hits[0]; if (hits[0].kind === 'corpse') { if (ONW.items) owOpenRemains(hits[0]); return true; } if (hits[0].kind === 'npc') { P.sel.nameUntil = GT + 3; if (hits[0].guard) owGuardTalk(hits[0]); else if (hits[0].folk) owFolkTalk(hits[0]); else owOpenCounter(hits[0]); return true; } P.sel.nameUntil = GT + 3; return true; }
-function drawRemote(g, e, x, y) {
-  const mv = e.speed > .3, k = mv ? 'Walk' : 'Idle', im = e.ghost ? animSheet(k, true) : tinted(animSheet(k), e.look, k);
-  if (!im) { drawScout(g, e, x, y, e.look); return true; }
-  const f = mv ? Math.floor(GT * 12 * Math.min(1.4, Math.max(.7, e.speed / 5))) % 8 : 0;
-  g.imageSmoothingEnabled = false; g.drawImage(im, f * 128, (e.sect || 0) * 128, 128, 128, Math.round(x - 64), Math.round(y - 106), 128, 128); return true;
-}
 /* the online bar: where you are, who is near, the connection, and the way out */
 function owBar() {
   if (!ONW) return; let el = $('#owbar');
@@ -2852,6 +2900,7 @@ document.addEventListener('click', e => {
   if (fb && ONW.magic && ONW.items && fb.dataset.a === 'mlearn') { e.preventDefault(); e.stopImmediatePropagation(); try { owLearn(fb.dataset.s); } catch (x) { console.error(x); } return; }   // MP-05-06b: a scroll into the book
   if (fb && ONW.magic && OW_MAGIC_ACTS.has(fb.dataset.a)) return;   // MP-05-06: the book's tabs and details draw; Cast, Read and Cancel reach the server through castSlot / cancelCast
   if (fb && ONW.bannerOn && OW_BANNER_ACTS.has(fb.dataset.a)) { e.preventDefault(); e.stopImmediatePropagation(); try { owBannerAct(fb.dataset.a); } catch (x) { console.error(x); } return; }   // BW-02: the banner stone
+  if (fb && ONW.boardOn && OW_BOARD_ACTS.has(fb.dataset.a)) { e.preventDefault(); e.stopImmediatePropagation(); try { owBoardAct(fb.dataset.a, fb.dataset); } catch (x) { console.error(x); } return; }   // UOR-9b / UOR-1d
   if (fb && ONW.guildOn && OW_GUILD_ACTS.has(fb.dataset.a)) { e.preventDefault(); e.stopImmediatePropagation(); try { owGuildAct(fb.dataset.a, fb.dataset); } catch (x) { console.error(x); } return; }   // MP-08c
   if (fb && ONW.partyOn && OW_PARTY_ACTS.has(fb.dataset.a)) { e.preventDefault(); e.stopImmediatePropagation(); try { owPartyAct(fb.dataset.a, fb.dataset); } catch (x) { console.error(x); } return; }   // MP-08b
   if (fb && OW_HELP_ACTS.has(fb.dataset.a)) { e.preventDefault(); e.stopImmediatePropagation(); try { owHelpAct(fb.dataset.a, fb.dataset); } catch (x) { console.error(x); } return; }   // MP-08d: the help menu
@@ -2859,6 +2908,7 @@ document.addEventListener('click', e => {
   if (fb && OW_OPTIONS.has(fb.dataset.a) && PANEL === 'menu') return;   // a setting on this device: the game's own handler runs
   if (fb && fb.dataset.a === 'desel' && ONW.combat) { e.preventDefault(); e.stopImmediatePropagation(); if (P.armed) owSend('target', { nid: null }); P.sel = null; P.armed = false; refreshHud(); return; }
   if (fb && fb.dataset.a === 'ghostret' && ONW.combat) { e.preventDefault(); e.stopImmediatePropagation(); owSend('resurrect', { at: 'bound' }); return; }   // the game's ghost panel: the server decides
+  if (fb && OW_HOUSE_ACTS.has(fb.dataset.a)) return;   // MP-08h: the deed, the rod and the house sign (src/housing-ui.js) talk to the server themselves (playtest 2026-12-11: they were held here)
   const b = e.target.closest('[data-a]'); if (b && !OW_ACTIONS.has(b.dataset.a)) { e.preventDefault(); e.stopImmediatePropagation(); if (GT - (ONW.heldMsg || -99) > 3) { ONW.heldMsg = GT; log(ONW.economy ? 'Not available online yet: walking, fighting, items, banks, shops and lessons are live on the server.' : ONW.combat ? 'Not available online yet: walking and fighting are live on the server.' : 'Not available online yet: only walking is live on the server.', '#ffb070'); } }
 }, true);
 

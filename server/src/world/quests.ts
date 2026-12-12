@@ -15,11 +15,12 @@
        reward: a claim whose reward does not fit is refused until there is room (nothing to collect later, nothing to lose).
    Pure: no I/O, no timers. */
 import { weaponOf } from './combat';
+import HEARTHWAKE = require('../../../shared/hearthwake');   // the winter event (season 'hearthwake')
 
 export interface Grant { id: string; qty: number; starter?: boolean; ifNone?: boolean }
 export interface Deliver { id: string; mat?: string; n: number; fresh?: boolean; own?: string }
 export interface StepDef { need?: number; deliver?: Deliver; have?: true; show?: true }
-export interface QuestDef { id: string; n: string; npc: string; town: string; giver: string | null; skill: string; min: number; after: string | null; grant: Grant[]; reward: { gold: number; items: Grant[] }; steps: StepDef[] }
+export interface QuestDef { id: string; n: string; npc: string; town: string; giver: string | null; skill: string; min: number; after: string | null; season?: string | null; grant: Grant[]; reward: { gold: number; items: Grant[] }; steps: StepDef[] }
 export interface Practice { key: string; q: string; step: number; type: string; n: number; name: string; hp: number; soft: [number, number]; near: number; every: number; x: number; y: number }
 /* MP-05-10b: the Quay's marked faces (game.js QUAY_ROCKS: Dena lends a pick there while pick's quests are active) and Mara's anvil
    (game.js QUAY_ANVIL: she lends tongs there while tongs' quests are active) */
@@ -95,6 +96,11 @@ export const STEP_RULES: Record<string, Rule> = {
   'CF1.0': e => e.type === 'camp' && e.op === 'lit' ? 1 : 0,   // A Fire in the Wild (Wendel Crane)
   'CF1.1': e => e.type === 'camp' && e.op === 'made' ? 1 : 0,
   'HD1.0': e => e.type === 'hide' ? 1 : 0,   // Out of Sight (Nell Cutter)
+  /* Hearthwake (shared/hearthwake.js): Maud Ashgrove's greeting round (HW2) and the restless dead (HW3); Logs for the Long Night is a delivery */
+  'HW2.0': e => e.type === 'talk' && e.npc.startsWith('Brother Cael') ? 1 : 0,
+  'HW2.1': e => e.type === 'talk' && e.npc.startsWith('Hal Brightwater') ? 1 : 0,
+  'HW2.2': e => e.type === 'talk' && e.npc.startsWith('Aldous Penwright') ? 1 : 0,
+  'HW3.0': e => e.type === 'kill' && HEARTHWAKE.UNDEAD.includes(e.mon) ? 1 : 0,
   'ED1.0': e => e.type === 'make' && e.out === 'dagger' && e.mat === 'iron' && e.anvil ? e.qty : 0,
 };
 /* steps that keep the piece they counted (game.js steps[].own): only that piece can be delivered */
@@ -175,10 +181,11 @@ export function grantList(SF: any, B: QuestBook, ch: any, d: QuestDef): Grant[] 
 
 export type QResult = { ok: true; msg: string; given: Grant[]; taken: { def: string; qty: number; sid?: string }[]; gold: number } | { ok: false; reason: string };
 
-/* game.js gqAccept */
-export function accept(SF: any, B: QuestBook, ch: any, id: string, now: number): QResult {
+/* game.js gqAccept. seasonOn: is the quest's season (Hearthwake) running now in this realm; a seasonal quest is taken only then */
+export function accept(SF: any, B: QuestBook, ch: any, id: string, now: number, seasonOn: (season: string) => boolean = () => false): QResult {
   const d = B.byId.get(id); if (!d) return { ok: false, reason: 'There is no such work here.' };
   if (stateOf(ch, id).s !== 'none') return { ok: false, reason: 'You have already taken that work.' };
+  if (d.season && !seasonOn(d.season)) return { ok: false, reason: d.season === HEARTHWAKE.ID ? `${HEARTHWAKE.NAME} is over. ${d.giver || 'The giver'} has that work again from ${HEARTHWAKE.opensText()}.` : 'That work is not offered now.' };
   if (SF.SK.value(ch, d.skill) < d.min) return { ok: false, reason: `Needs ${SF.SKILL[d.skill].n} ${d.min}.` };
   if (d.after && stateOf(ch, d.after).s !== 'done') return { ok: false, reason: `Finish ${B.byId.get(d.after)!.n} first.` };
   const L = grantList(SF, B, ch, d), g = grantAll(SF, ch, L);

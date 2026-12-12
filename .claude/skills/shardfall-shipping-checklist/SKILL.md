@@ -29,7 +29,6 @@ Work through these steps in order. If you skip a step, say so in the final repor
 - Bestiary: `python3 tools/embed_bestiary.py`
 - Backpack icons: `python3 tools/embed_backpack_icons.py`
 - Equipment art: `python3 tools/embed_equipment_art.py > src/equipment-art.js`
-- Painted candidates: `python3 tools/painted_candidates.py --embed`, then `--check`
 - If you added a new `src/` file, add it to `build.sh` in the documented order.
 
 ## 4. Build

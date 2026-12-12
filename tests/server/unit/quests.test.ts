@@ -15,6 +15,7 @@ import { loadResources } from '../../../server/src/world/gather';
 import { Ledger } from '../../../server/src/world/ledger';
 import { questBook, unknownSteps, cleanQuests, inMine, isAnvil, isQuayFace, pickLoan, tongsLoan, questEvent, currentStep, questsAt, accept, claim } from '../../../server/src/world/quests';
 import { World, type Actor } from '../../../server/src/world/world';
+import HW = require('../../../shared/hearthwake');
 
 const ROOT = path.join(__dirname, '..', '..', '..');
 const T = loadTerrain(ROOT); const DATA = loadPopulation(ROOT, T); const SIM = adapter.loadSim(); const ECO = loadEconomy(ROOT, T.hash); const RES = loadResources(ROOT, T.hash);
@@ -49,7 +50,7 @@ const q = (a: Actor, id: string) => a.ch.quests[id];
 const ask = (w: World, a: Actor, k: any, quest: string, act: string) => w.counter(a.characterId, { op: 'quest', at: k.nid, quest, act });
 
 test('the build’s quests are all known here: every step has its rule, every giver keeps a post, the places are in the world', () => {
-  assert.deepEqual(B.D.quests.map(d => d.id), ['BD1', 'BK1', 'BW1', 'CF1', 'CG1', 'ED1', 'FI1', 'FP1', 'FS1', 'HD1', 'LS1', 'LW1', 'M1', 'MG1', 'S1', 'TJ1', 'TM1', 'WM1']);
+  assert.deepEqual(B.D.quests.map(d => d.id), ['BD1', 'BK1', 'BW1', 'CF1', 'CG1', 'ED1', 'FI1', 'FP1', 'FS1', 'HD1', 'HW1', 'HW2', 'HW3', 'LS1', 'LW1', 'M1', 'MG1', 'S1', 'TJ1', 'TM1', 'WM1']);
   assert.deepEqual(unknownSteps(B), [], 'a step the server does not know');
   for (const d of B.D.quests) assert.ok(ECO.posts.some(p => p.role === d.npc && p.town === d.town && (!d.giver || p.name.startsWith(d.giver))), d.id + ': its giver keeps a post online');
   assert.deepEqual(questsAt(B, ECO.posts.find(p => p.name.startsWith('Sergeant-at-arms Roderic Hale'))!), ['BW1', 'CG1', 'LW1', 'WM1']);
@@ -328,4 +329,42 @@ test('starter lessons, batch 3: logs felled, fish landed, a fire lit and a camp 
   { const { a, k } = beside(w, 'Wren11', 'Nell Cutter');
     assert.equal(ask(w, a, k, 'HD1', 'accept'), null); assert.match(ask(w, a, k, 'HD1', 'claim')!, /not finished/);
     questEvent(SF, B, a.ch, { type: 'hide' }); assert.equal(ask(w, a, k, 'HD1', 'claim'), null); assert.equal(q(a, 'HD1').s, 'done'); }
+});
+
+test('Hearthwake: the calendar window crosses the new year, and a Game Master forces it on or off', () => {
+  const d = (s: string) => new Date(s + 'T12:00:00Z');
+  assert.equal(HW.inWindow(d('2026-12-17')), false); assert.equal(HW.inWindow(d('2026-12-18')), true); assert.equal(HW.inWindow(d('2026-12-25')), true);
+  assert.equal(HW.inWindow(d('2027-01-01')), true); assert.equal(HW.inWindow(d('2027-01-06')), true); assert.equal(HW.inWindow(d('2027-01-07')), false); assert.equal(HW.inWindow(d('2027-07-01')), false);
+  assert.equal(HW.on(d('2026-12-11'), 'on'), true); assert.equal(HW.on(d('2026-12-25'), 'off'), false); assert.equal(HW.on(d('2026-12-25'), 'nonsense'), true, 'an unknown mode is auto');
+  assert.equal(HW.cleanMode('ON'), 'auto', 'modes are exact'); assert.equal(HW.inWindow(NaN), false);
+});
+
+test('Hearthwake: Maud Ashgrove’s errands online only while the feast runs; logs leave the pack, three greetings, two restless dead, the star once', () => {
+  const { w, ledger } = world();
+  const { a, k } = beside(w, 'Holly', 'Maud Ashgrove'); a.ch.pack.items.length = 0;
+  assert.deepEqual(questsAt(B, k.post), ['HW1', 'HW2', 'HW3']);
+  assert.ok(B.D.quests.filter(d => d.id.startsWith('HW')).every(d => d.season === HW.ID), 'the build marks them seasonal');
+  w.setHearthwake('off'); assert.match(ask(w, a, k, 'HW1', 'accept')!, /Hearthwake is over/); assert.equal(a.ch.quests.HW1, undefined);
+  assert.equal(w.setHearthwake('bogus'), 'auto'); w.setHearthwake('on'); assert.equal(w.hearthwakeOn(), true);
+  assert.match(ask(w, a, k, 'HW2', 'accept')!, /Finish Logs for the Long Night first/);
+  assert.equal(ask(w, a, k, 'HW1', 'accept'), null); assert.equal(SF.count(a.ch.pack, 'hatchet'), 1, 'a hatchet comes with it');
+  assert.match(ask(w, a, k, 'HW1', 'claim')!, /not finished/);
+  SF.addItem(a.ch.pack, SF.newItem('pine', 5)); const g0 = SF.count(a.ch.pack, 'gold'); ledger.takeCharacter('Holly');
+  assert.equal(ask(w, a, k, 'HW1', 'claim'), null); assert.equal(q(a, 'HW1').s, 'done'); assert.equal(SF.count(a.ch.pack, 'pine'), 1, 'four logs handed over');
+  assert.equal(SF.count(a.ch.pack, 'gold') - g0, 15);
+  const [e] = ledger.takeCharacter('Holly'); assert.equal(e.category, 'quest'); assert.equal(e.gold, 15); assert.equal(e.detail.quest, 'HW1');
+  assert.ok(e.items.some((m: any) => m.def === 'pine' && m.qty === 4 && m.from === 'Holly'), 'the logs leave the pack in the journal');
+  assert.equal(ask(w, a, k, 'HW2', 'accept'), null);
+  w.setHearthwake('off');   // the feast ends: work already taken still counts and pays
+  for (const who of ['Brother Cael', 'Hal Brightwater', 'Aldous Penwright']) { const ck = keeper(w, who)!; a.s.x = ck.s.x; a.s.y = ck.s.y + 1.2; assert.equal(w.counter('Holly', { op: 'open', at: ck.nid }), null); }
+  assert.deepEqual(q(a, 'HW2').p, [1, 1, 1]); a.s.x = k.s.x; a.s.y = k.s.y + 1.2;
+  const m0 = SF.count(a.ch.pack, 'cookedmeat'); assert.equal(ask(w, a, k, 'HW2', 'claim'), null); assert.equal(SF.count(a.ch.pack, 'cookedmeat') - m0, 2);
+  assert.match(ask(w, a, k, 'HW3', 'accept')!, /Hearthwake is over/, 'nothing new is taken once it ends');
+  w.setHearthwake('on'); assert.equal(ask(w, a, k, 'HW3', 'accept'), null);
+  assert.deepEqual(questEvent(SF, B, a.ch, { type: 'kill', mon: 'hare', practice: null, wskill: 'swordsmanship', ranged: false }), [], 'a hare is not the restless dead');
+  questEvent(SF, B, a.ch, { type: 'kill', mon: 'skeleton', practice: null, wskill: 'swordsmanship', ranged: false }); assert.match(ask(w, a, k, 'HW3', 'claim')!, /not finished/);
+  questEvent(SF, B, a.ch, { type: 'kill', mon: 'ghoul', practice: null, wskill: 'archery', ranged: true });
+  assert.equal(ask(w, a, k, 'HW3', 'claim'), null); assert.equal(q(a, 'HW3').s, 'done'); assert.equal(SF.count(a.ch.pack, HW.KEEPSAKE), 1, 'the Hearthwake star');
+  assert.match(ask(w, a, k, 'HW3', 'claim')!, /done and paid/); assert.equal(SF.count(a.ch.pack, HW.KEEPSAKE), 1, 'once');
+  assert.equal(SF.PRICES[HW.KEEPSAKE], undefined, 'no counter buys the keepsake: it is never a gold source');
 });

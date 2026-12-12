@@ -35,7 +35,9 @@ HD_COL = {'hd_vein_a': [[-0.42, -0.42, 0.42, 0.42]], 'hd_vein_b': [[-0.45, -0.42
           'hd_timber_set': [[-0.54, -0.09, -0.34, 0.09], [0.34, -0.09, 0.54, 0.09]], 'hd_timber_set_y': [[-0.09, -0.54, 0.09, -0.34], [-0.09, 0.34, 0.09, 0.54]],
           'hd_beam_fallen': [[-0.6, -0.45, 0.55, 0.4]], 'hd_pick_rack': [[-0.5, -0.12, 0.5, 0.3]], 'hd_ore_pile': [[-0.4, -0.35, 0.4, 0.35]],
           'hd_spoil': [[-0.45, -0.4, 0.45, 0.4]], 'hd_lantern': [[-0.1, -0.1, 0.1, 0.1]], 'hd_cage': [[-0.45, -0.45, 0.45, 0.45]],
-          'hd_forge': [[-0.48, -0.48, 0.48, 0.48], [0.4, -0.45, 0.8, -0.1]], 'hd_crates': [[-0.45, -0.38, 0.48, 0.32]]}
+          'hd_forge': [[-0.48, -0.48, 0.48, 0.48], [0.4, -0.45, 0.8, -0.1]], 'hd_crates': [[-0.45, -0.38, 0.48, 0.32]],
+          'hd_stalagmites': [[-0.4, -0.35, 0.4, 0.35]], 'hd_crystals': [[-0.35, -0.3, 0.35, 0.3]], 'hd_winch': [[-0.7, -0.35, 0.7, 0.35]],
+          'hd_support': [[-0.3, -0.3, 0.3, 0.3]]}
 
 # Keep kit (keep-v1: Liar's Keep and Gilt Maw props) colliders, same convention
 KP_COL = {'kp_mirror': [[-0.4, -0.15, 0.4, 0.15]], 'kp_masks': [[-0.42, -0.1, 0.42, 0.1]], 'kp_banner': [[-0.08, -0.08, 0.08, 0.08]],
@@ -44,22 +46,32 @@ KP_COL = {'kp_mirror': [[-0.4, -0.15, 0.4, 0.15]], 'kp_masks': [[-0.42, -0.1, 0.
           'kp_banquet': [[-0.8, -0.4, 0.8, 0.4]], 'kp_bookcase': [[-0.55, -0.12, 0.55, 0.16]], 'kp_pillar': [[-0.3, -0.3, 0.3, 0.3]],
           'kp_pillar_broken': [[-0.3, -0.3, 0.3, 0.3]], 'gm_hoard': [[-0.5, -0.45, 0.5, 0.45]], 'gm_counting': [[-0.82, -0.42, 0.82, 0.42]],
           'gm_vaultdoor': [[-0.95, -0.14, 0.95, 0.14]], 'gm_urn': [[-0.2, -0.2, 0.2, 0.2]], 'gm_brazier': [[-0.25, -0.25, 0.25, 0.25]],
-          'gm_idol': [[-0.5, -0.5, 0.5, 0.5]], 'gm_pillar': [[-0.3, -0.3, 0.3, 0.3]], 'gm_chest_broken': [[-0.4, -0.3, 0.4, 0.3]]}
+          'gm_idol': [[-0.5, -0.5, 0.5, 0.5]], 'gm_pillar': [[-0.3, -0.3, 0.3, 0.3]], 'gm_chest_broken': [[-0.4, -0.3, 0.4, 0.3]],
+          'kp_chess': [[-0.42, -0.42, 0.42, 0.42]], 'kp_chandelier_fallen': [[-0.45, -0.35, 0.45, 0.35]], 'kp_screen': [[-0.9, -0.22, 0.9, 0.22]],
+          'gm_balance': [[-0.32, -0.32, 0.32, 0.32]], 'gm_serpent_statue': [[-0.4, -0.4, 0.4, 0.4]], 'gm_ingots': [[-0.5, -0.36, 0.5, 0.36]]}
 # Crypt kit (crypt-v1: Sorrowstone props) colliders, same convention
 SR_COL = {'sr_sarcophagus': [[-1.0, -0.5, 1.0, 0.5]], 'sr_sarcophagus_open': [[-1.0, -0.5, 1.0, 0.5]], 'sr_shrine_lit': [[-0.6, -0.36, 0.6, 0.36]],
           'sr_shrine_out': [[-0.6, -0.36, 0.6, 0.36]], 'sr_mourner': [[-0.4, -0.4, 0.4, 0.4]], 'sr_angel': [[-0.5, -0.4, 0.5, 0.4]],
           'sr_ossuary': [[-0.95, -0.36, 0.95, 0.06]], 'sr_skull_pyramid': [[-0.4, -0.4, 0.4, 0.4]], 'sr_pillar': [[-0.3, -0.3, 0.3, 0.3]],
           'sr_pillar_broken': [[-0.3, -0.3, 0.3, 0.3]], 'sr_bone_arch': [[-1.1, -0.2, -0.7, 0.2], [0.7, -0.2, 1.1, 0.2]], 'sr_throne': [[-0.9, -0.75, 0.9, 0.75]],
-          'sr_brazier': [[-0.25, -0.25, 0.25, 0.25]], 'sr_coffin': [[-0.85, -0.3, 0.85, 0.3]], 'sr_urn': [[-0.2, -0.2, 0.2, 0.2]]}
+          'sr_brazier': [[-0.25, -0.25, 0.25, 0.25]], 'sr_coffin': [[-0.85, -0.3, 0.85, 0.3]], 'sr_urn': [[-0.2, -0.2, 0.2, 0.2]],
+          'sr_tombstones': [[-0.6, -0.2, 0.6, 0.2]], 'sr_bier': [[-0.85, -0.4, 0.85, 0.4]], 'sr_ghostlamp': [[-0.12, -0.12, 0.12, 0.12]],
+          'sr_funeral_bell': [[-0.65, -0.18, 0.65, 0.18]]}
 # Tithe kit (tithe-v1: Wyrmhold props) colliders, same convention; a reduced-gore twin (_rg) collides like its gory piece
 WH_COL = {'wh_heads_chain': [[-1.1, -0.12, -0.9, 0.12], [0.9, -0.12, 1.1, 0.12]], 'wh_head_spikes': [[-0.5, -0.22, 0.5, 0.22]],
           'wh_butcher': [[-0.8, -0.42, 0.8, 0.42]], 'wh_hooks': [[-1.1, -0.1, -0.9, 0.1], [0.9, -0.1, 1.1, 0.1]], 'wh_gibbet': [[-0.65, -0.25, -0.15, 0.25]],
           'wh_altar': [[-1.2, -0.85, 1.2, 0.85]], 'wh_cage_captive': [[-0.56, -0.56, 0.56, 0.56]], 'wh_cage_open': [[-0.56, -0.56, 0.56, 0.56]],
           'wh_chandelier': [[-0.3, -0.3, 0.3, 0.3]], 'wh_bell': [[-0.95, -0.25, 0.95, 0.25]], 'wh_banner': [[-0.2, -0.2, 0.2, 0.2]],
           'wh_brazier': [[-0.3, -0.3, 0.3, 0.3]], 'wh_pillar': [[-0.34, -0.34, 0.34, 0.34]], 'wh_pillar_broken': [[-0.34, -0.34, 0.34, 0.34]],
-          'wh_tithe_bowl': [[-0.25, -0.25, 0.25, 0.25]], 'wh_rack': [[-0.6, -0.08, 0.6, 0.1]]}
+          'wh_tithe_bowl': [[-0.25, -0.25, 0.25, 0.25]], 'wh_rack': [[-0.6, -0.08, 0.6, 0.1]],
+          'wh_obelisk': [[-0.36, -0.36, 0.36, 0.36]], 'wh_brand_forge': [[-0.52, -0.42, 0.52, 0.42]], 'wh_idol': [[-0.4, -0.4, 0.4, 0.4]], 'wh_cauldron': [[-0.42, -0.42, 0.42, 0.42]]}
 WH_COL.update({k + '_rg': v for k, v in list(WH_COL.items())})
-KEEP_PREFIX = ('hd_', 'kp_', 'gm_', 'sr_', 'wh_')
+# Bell kit (bell-v1: Sunken Bell props) colliders, same convention
+SB_COL = {'sb_pillar': [[-0.3, -0.3, 0.3, 0.3]], 'sb_pillar_broken': [[-0.3, -0.3, 0.3, 0.3]], 'sb_net': [[-0.9, -0.1, 0.9, 0.1]],
+          'sb_barrel': [[-0.45, -0.35, 0.45, 0.45]], 'sb_barrel_tipped': [[-0.45, -0.4, 0.8, 0.3]], 'sb_anchor': [[-0.55, -0.4, 0.55, 0.4]],
+          'sb_lantern': [[-0.14, -0.14, 0.14, 0.14]], 'sb_ribs': [[-0.8, -0.5, 0.8, 0.5]], 'sb_pew': [[-0.78, -0.25, 0.78, 0.2]],
+          'sb_pew_broken': [[-0.78, -0.25, 0.78, 0.2]], 'sb_bell': [[-0.9, -0.5, 0.5, 0.5]]}
+KEEP_PREFIX = ('hd_', 'kp_', 'gm_', 'sr_', 'wh_', 'sb_')
 
 def keep_connected(body, shadow):
     """drop shadow pixels that do not touch the object (stray shadow-catcher specks at canvas corners)"""
@@ -192,7 +204,7 @@ def main():
         for k, (pg, x, y) in pos.items():
             if pg == p: spr[k] = [cat, x, y, sprites[k].width, sprites[k].height, anchors[k][0], anchors[k][1]]
     for k in spr:
-        c = colliders(k) or HD_COL.get(k) or KP_COL.get(k) or SR_COL.get(k) or WH_COL.get(k)
+        c = colliders(k) or HD_COL.get(k) or KP_COL.get(k) or SR_COL.get(k) or WH_COL.get(k) or SB_COL.get(k)
         if c: col[k] = c
     mask_uri = {}
     if masks:   # R recolour masks: one PNG per piece, same size and pivot as its sprite

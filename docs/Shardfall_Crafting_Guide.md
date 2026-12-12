@@ -109,7 +109,7 @@ A node holds one rolled specialty for its whole generation. Roll once on creatio
 | Hinge pair | 10 | 1 M + 4 matching rivets | Hinge ×2; doors and storage |
 | Dagger | 10 | 1 M + 1 strap | One-handed dagger; cheap replacement |
 | Tool head | 15 | 2 M | Blank tool head; sells to engineers |
-| Quay sword | 20 | 3 M + 1 strap | One-handed sword, shield compatible |
+| longsword | 20 | 3 M + 1 strap | One-handed sword, shield compatible |
 | Shield boss | 20 | 1 M | Shield boss; round shields |
 | Metal buckler | 25 | 2 M + 1 strap | Metal shield; separate ID from wooden buckler |
 | Ring blanks | 25 | 1 M | Ring blank ×6; chain assembly |
@@ -253,7 +253,7 @@ The four mentors work within walking distance of the Quay bank. Give each mentor
 | ID / skill | Commission | Objective sequence | Reward |
 |---|---|---|---|
 | S1 / 0 | **Holdfast.** “The next tide will pull that ring out. I need four good iron rivets.” | Source 1 iron bar; make 8 iron rivets; deliver 4. If arriving empty, follow Mara's optional pick → outcrop → forge route. The player keeps the other four. | 15g; supply ledger and first anvil pin |
-| S2 / 20 | **An Edge for Brine Road.** The new watch hand needs a replacement that will fit the old scabbard. | Forge an iron Quay sword and deliver that self-made sword. Mara then releases the stamped, worn practice sword for S3. | 35g; entitlement to S3 practice piece |
+| S2 / 20 | **An Edge for Brine Road.** The new watch hand needs a replacement that will fit the old scabbard. | Forge an iron longsword and deliver that self-made sword. Mara then releases the stamped, worn practice sword for S3. | 35g; entitlement to S3 practice piece |
 | S3 / 40 | **Leave Enough Metal.** “Read me what the blade will take before you mend it.” | Inspect the issue sword (iron, normal, originalMax 100, currentMax 100, current 32). Repair it and show 97/97. Hand it back. | 50g; smith's touchmark cosmetic |
 | S4 / 65 | **A Fitting Harness.** One watchman, four chain parcels. | Make coif, sleeves, leggings and tunic in one selected metal. Assemble the four into a chain harness and deliver the self-made suit. Iron qualifies. | 85g; unlock small smith orders |
 | S5 / 90 | **Six Pieces for the Watch.** Outfit the plate rack before the harbor inspection. | Accept a special set deed. Deliver one of each loose plate component in matching Bronze; partial fills persist. Source 27 Bronze ingots and 9 straps before failures. Return the filled deed. | 130g; Breakwater greatblade pattern; unlock large smith orders |
@@ -300,7 +300,7 @@ Use up to three deterministic offers per board per character per six hours of wo
 
 **Action authority.** Offline, commit from one copied snapshot and persist before acknowledging or playing success audio. The live server owns the corresponding stock, clock, recipe/RNG, item UIDs, range, inventory version and ledger. Route every step through a single action result, including gathering, craft, repair, salvage, order fill and reward claim. Use one unique event ID per committed batch entry. Reject a stale command or replay its recorded result. The game already has delayed callbacks for repeated gather/craft; guard those with a cancel token and current session/actor/station/selection. Reconnect never repeats the last completed roll. Add recipe definitions before building `SF.RECIPE` or rebuild its index after registration.
 
-**Armory and display.** Resolve “Copper Quay sword” and “Pine buckler” from a material and a neutral base name. Avoid labels like “Copper Iron sword”. Add neutral form labels to inventory, inspection, order and death messages. Material tint affects only the material pixels; silhouette, UI rarity and hostility colors stay legible. New crafting symbols can use simple original pixel art consistent with the scout, rats, skeletons and quay environment. No external game assets are required.
+**Armory and display.** Resolve “Copper longsword” and “Pine buckler” from a material and a neutral base name. Avoid labels like “Copper Iron sword”. Add neutral form labels to inventory, inspection, order and death messages. Material tint affects only the material pixels; silhouette, UI rarity and hostility colors stay legible. New crafting symbols can use simple original pixel art consistent with the scout, rats, skeletons and quay environment. No external game assets are required.
 
 **Compact mobile interaction.** Inspecting an object shows a short world label and one action. The recipe browser is an explicitly opened side sheet; opening a station never permanently fills the HUD. Use category chips, one scrollable list, and a detail view with Back, chosen material, have/need counts and Make 1/5/custom. A caretaker arrow points to the selected journal objective or a known station. Preserve joystick/action space when the sheet is collapsed, use safe-area insets and touch controls of at least 44 CSS px. On a narrow landscape device allow category → recipe → detail drill-down. Movement or entering combat closes the crafting detail and stops any unresolved batch. Use text plus an icon for grade, failure, worn tool and law boundary.
 

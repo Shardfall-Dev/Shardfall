@@ -486,7 +486,7 @@ const AB_SAY = {
   chamberlain: () => [abCourtOpen() ? 'His Majesty receives travellers now. Approach the throne and speak plainly.' : 'The king holds court from nine bells until six. Come back then and I will announce you.',
     'The kitchens and stores lie past the courtyard, south of the lane. The barracks are on your right as you enter.'],
   customs: ['Every crate from the quay comes through this house before it reaches the square.', 'Cargo for Vespar sails with the royal packet. Speak to Captain Wavecrest at the pier.'],
-  shipwright: ['The keel on the slip is for the royal packet. Ships for adventurers? Not yet, friend, not yet.', 'Timber from the Kingswood, pitch from Vespar. That is how a hull is made.'],
+  shipwright: ['The keel on the slip is for the royal packet. Yours I build from a deed: ask and I will show you.', 'Timber from the Kingswood, pitch from Vespar. That is how a hull is made.'],
   harbour: ['Three piers on the west quay, two on the east. The royal packet sails for Vespar from the middle pier.', 'Watch the tide by the tower. The river runs fast under Dock Bridge.'],
   clerk: ['West Bank is on Exchange Square, by the castle moat. East Bank is across Exchange Bridge, along East Row.', 'The castle gate is west of Crown Green. The court sits from nine bells to six.', 'The Kingsforge and the guild shops are on Guild Street. The docks are at the end of King’s Way.'],
   priest: ['The lanterns here are lit for every traveller who does not come home.', 'Rest a while. The Hall of Lanterns is open to all.'],
@@ -519,6 +519,7 @@ function abTalk(n) {
   if (n.role === 'king') { abAudience(n); return true; }
   if (n.role === 'royalboat') { if (P.ghost) return say(n, 'I cannot carry the dead. Find a healer first.'), true; const rt = ANN.routes.find(r => r.id === 'royal'); if (!rt) return false;
     const fromA = Math.hypot(rt.a.x - n.x, rt.a.y - n.y) < Math.hypot(rt.b.x - n.x, rt.b.y - n.y); const to = fromA ? rt.b : rt.a; annTravel(to, `You sail to ${to.n}.`); return true; }
+  if (n.role === 'shipwright' && typeof shipwrightTalk === 'function' && shipwrightTalk(n)) return true;   // UOR-6: ship deeds (src/ships.js)
   const s = AB_SAY[n.role]; if (s) { say(n, pick(typeof s === 'function' ? s() : s)); return true; }
   if (n.role === 'guard') { if (P.ghost) return resurrect(), true; say(n, pick(['Keep the peace in the king’s city.', 'The castle gate is open by day. Mind your manners in the hall.', 'Beyond the gates the road is wild. The dead walk in the cemetery past the north road.', 'Looking for a first dungeon? The Sunken Bell lies just past the West Gate, down by the shore.'])); return true; }
   return false;
