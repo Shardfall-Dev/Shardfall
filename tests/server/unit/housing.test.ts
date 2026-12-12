@@ -536,6 +536,7 @@ test('MP-08h-05: the weekly fee comes from the purse, then the bank, all or noth
   assert.equal(h.up.purse, 0); assert.equal(bankGold(a), FEE * 2 - (FEE - 100));
   rows = L.takeCharacter('Lord'); assert.deepEqual(rows[0].moves, { Lord: -(FEE - 100), ['house:' + h.id]: -100 }); assert.equal(rows[0].gold, -FEE);
   assert.match(lastHouse(out, a, 'upkeep').msg, /purse and your bank/);
+  w.housesWritten(w.houseWrites('Lord'));   // the owner's write carried it (a house still owed waits for the next pass)
   // week 3: not enough anywhere: nothing taken, the week is unpaid, the owner hears
   setBank(a, FEE - 1); clock.t += H.WEEK; w.housePass('realm', new Map());
   assert.equal(h.up.unpaid, 1); assert.equal(bankGold(a), FEE - 1, 'all or nothing'); assert.equal(L.takeCharacter('Lord').length, 0);
@@ -640,4 +641,25 @@ test('MP-08h-05: a pile on a standing house\'s floor keeps (up to the loose cap)
   const big = (w as any).addRemains('realm', { name: 'dropped items', items: many, x: s.x + 1.5, y: s.y + 1.5, sect: 0, life: 1, pile: true }); big.expires = w.now - 1; (w as any).decayStep();
   assert.equal(w.remains.has(big.nid), false, 'over the loose cap: it decays'); assert.ok(w.remains.has(pile.nid));
   void h;
+});
+
+test('MP-08h-05 review fixes: a busy house waits for the next pass; a realm write never takes a character\'s change; a fallen house\'s promise is still owed', async () => {
+  const env = await kept(47); const { w, a, h, L, clock, s } = env; const t0 = clock.t;
+  // M1: a prepay not yet written: the pass leaves the house alone, and a realm write would not take it
+  setPack(a, FEE); assert.equal(w.house('Lord', { op: 'prepay', id: h.id, gold: FEE }), null); L.takeCharacter('Lord');
+  clock.t = t0 + H.WEEK + 1; let r = w.housePass('realm', new Map()); assert.equal(h.up.purse, FEE, 'busy: next pass'); assert.equal(r.write.length, 0);
+  assert.equal(w.houseRealmSnap('realm', h.id), null, 'the payer\'s write carries it');
+  w.housesWritten(w.houseWrites('Lord')); r = w.housePass('realm', new Map()); assert.equal(h.up.purse, 0, 'paid once written');
+  w.housesWritten(w.houseWrites('Lord')); L.takeCharacter('Lord');
+  // L1: an owner with an unsaved trade waits too
+  w.charBusy = () => true; setBank(a, FEE); clock.t += H.WEEK; w.housePass('realm', new Map()); assert.equal(bankGold(a), FEE); w.charBusy = () => false;
+  // M2: away, weeks paid by promise, then 90 days without a visit: the promise outlives the house
+  w.remove('Lord'); clock.t = t0 + 91 * H.DAY; r = w.housePass('realm', new Map([['Lord', 100 * FEE]]));
+  assert.equal(r.fell.length, 1); const owed = w.houseDebtsOf('realm').get('Lord')!; assert.ok(owed && owed.gold > 0, 'kept');
+  assert.deepEqual((w.houseDebtsPack('realm') as any).d[0].slice(0, 2), ['Lord', owed.gold]);
+  const ch = builder(); ch.bank.items = ch.bank.items.filter((i: any) => i.id !== 'gold'); const g = SF.newItem('gold', 100 * FEE, null); g.sid = uid(); ch.bank.items.push(g);
+  const b = hjoin(w, 'Lord', s.st.x + 20, s.st.y + 20, 'acc-Lord', ch); assert.equal(bankGold(b), 100 * FEE - owed.gold, 'taken once');
+  const rows = L.takeCharacter('Lord'); assert.ok(rows.some(x => x.op === 'house.upkeep' && x.gold === -owed.gold));
+  assert.ok(w.houseDebtDue('Lord')); assert.equal((w.houseDebtsPack('realm') as any).d.length, 1, 'other writers still save it');
+  assert.equal((w.houseDebtsPack('realm', 'Lord') as any).d.length, 0, 'the owner\'s own write drops it'); w.houseDebtWritten('Lord'); assert.equal(w.houseDebtsOf('realm').size, 0);
 });

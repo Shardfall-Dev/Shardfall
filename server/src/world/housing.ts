@@ -128,6 +128,15 @@ export function houseClockSystem(world: { houseClockOff(realmId: string): number
     snapshot: () => ({ off: world.houseClockOff(realmId) }) };
 }
 
+/* MP-08h-05 (security review M2): what fallen houses' absent owners still owe from their banks, one row per realm (key 'housedebts').
+   A fall writes it with the ground; an owner coming back settles their entry, which leaves the row only with that owner's own item
+   write (the snapshot of any other writer still holds it), so the bank's debit and the debt's end are saved together. */
+export function houseDebtsSystem(world: { houseDebtsPack(realmId: string, writer?: string): unknown; houseDebtsRestore(realmId: string, data: any): void }, realmId: string) {
+  return { key: 'housedebts', version: 1,
+    restore(saved: { version: number; data: any } | null) { if (saved && saved.version !== 1) throw new Error('housedebts row: unknown version'); world.houseDebtsRestore(realmId, saved ? saved.data : null); },
+    snapshot: (ctx?: { writer?: string }) => world.houseDebtsPack(realmId, ctx && ctx.writer) };
+}
+
 /* the houses table */
 export interface HouseStore {
   load(realmId: string): Promise<any[]>;

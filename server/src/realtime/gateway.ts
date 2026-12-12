@@ -141,6 +141,7 @@ export class Gateway implements PageWorld {
     world.onUndoFailed = (id: string, e: Error) => { this.undone(id, e); };   // MP-05-04: a stroke is a command run by the world tick
     world.onPair = (a: Actor, b: Actor, what: 'trade' | 'steal') => this.tradeDone(a, b, what);   // MP-05-08b: a theft between characters is written the same way   // MP-06-02: a completed trade, both characters as one write
     world.pairBlock = (a: Actor, b: Actor) => this.pairBlocked(a, b);
+    world.charBusy = id => this.links.has(id);   // MP-08h-05 (review L1): the upkeep pass leaves an owner with an unsaved trade for the next hour
     world.onTrade = t => this.log.info({ character: t.characterId, op: t.op, keeper: t.keeper, itemDef: t.itemDef, qty: t.qty, gold: t.gold }, 'counter');
   }
   /* Realm fencing (MP-02-01). With a living world every realm this process serves was claimed at boot and every write carries
@@ -270,7 +271,7 @@ export class Gateway implements PageWorld {
     const store = this.houseStore!; let g: ReturnType<Living['capture']> = null, journal: JournalRow[] = []; const ctx: SnapCtx = { writer: f.key };
     return this.queue([], async () => {
       const fence = this.fenceOf(f.realmId); if (!fence || !this.living) throw new Error('a fallen house needs a write under the realm\'s epoch');
-      g = this.living.capture(f.realmId, ['ground'], ctx); if (!g) throw new Error('the ground could not be captured: the fall is written at the next pass');
+      g = this.living.capture(f.realmId, ['ground', 'housedebts'], ctx); if (!g) throw new Error('the ground could not be captured: the fall is written at the next pass');
       g.snap!(); journal = this.ledger ? this.ledger.takeSys(f.realmId, f.key) : [];
       const gw = g; await store.realmTx(fence, journal, async c => { await gw.write(c); await store.fallIn(c, f.id, f.realmId); });
     }, e => {
@@ -309,7 +310,7 @@ export class Gateway implements PageWorld {
     /* MP-02-03: everything about the write (whether it carries the ground, the character's items, the ground itself) is decided
        and snapshotted together when its turn in the queue comes, not when it was asked for, so it is one instant of the world
        and a write queued earlier (this character's or anyone's) has committed or failed by then */
-    let link: Link | null = null, b: Actor | null = null, journalB: JournalEntry[] = [], withGuild = false, withBanner = false, withVendors = false;
+    let link: Link | null = null, b: Actor | null = null, journalB: JournalEntry[] = [], withGuild = false, withBanner = false, withVendors = false, withDebts = false;
     let houses: { h: House; insert: boolean }[] = [], hitems: HouseItemWrite[] = [], hjournal: { realm: string; key: string; rows: JournalRow[] }[] = [];   // MP-08h-04: hitems, the house items this write carries   // MP-08h-02: the houses this write carries (copies; the live ones are marked written on commit); MP-08h-03: a new one is inserted, a changed one updated
     return this.queue([id], () => {
       const fence = this.fenceOf(a.realmId);
@@ -324,8 +325,9 @@ export class Gateway implements PageWorld {
       withBanner = !!fence && !!this.living && this.world.bannerDue(id);   // BW-08: a sworn piece and the war marks it cost, together
       withVendors = this.world.vendorDue(id);   // UOR-4a: what passed between this character and a vendor, with the vendors row
       if (withVendors && (!fence || !this.living)) throw new Error('a vendor needs a write under the realm epoch: the items are not saved until it can be');
-      if (withGround || withGuild || withBanner || withVendors) {   // fail closed: the items never move in the database without the ground they came from or went to
-        g = this.living!.capture(a.realmId, (withGround ? ['core', 'ground'] : []).concat(withGuild ? ['guilds'] : [], withBanner ? ['banner'] : [], withVendors ? ['vendors'] : []), ctx);
+      withDebts = !!fence && !!this.living && this.world.houseDebtDue(id);   // MP-08h-05: a fallen house's debt leaves the row with the bank gold it took
+      if (withGround || withGuild || withBanner || withVendors || withDebts) {   // fail closed: the items never move in the database without the ground they came from or went to
+        g = this.living!.capture(a.realmId, (withGround ? ['core', 'ground'] : []).concat(withGuild ? ['guilds'] : [], withBanner ? ['banner'] : [], withVendors ? ['vendors'] : [], withDebts ? ['housedebts'] : []), ctx);
         if (!g) throw new Error('the ground could not be captured (the realm is not served here): the items are not saved until it can be');
       }
       const rows = rowsOf(a.ch), progress = JSON.parse(JSON.stringify(this.progressOf(a)));
@@ -361,6 +363,7 @@ export class Gateway implements PageWorld {
         ok = true; left(); if (this.ledger) this.ledger.written(journal.length + journalB.length + hjournal.reduce((n, x) => n + x.rows.length, 0)); journal = []; journalB = []; hjournal = [];
         if (withGuild) this.world.guildSaved(id);   // MP-08c: the guild is in the database with its gold
         if (withBanner) this.world.bannerWritten(id, true);   // BW-08: the marks it carried are in the database with the piece
+        if (withDebts) this.world.houseDebtWritten(id);   // MP-08h-05
         if (withVendors) this.world.vendorsSaved(id);   // UOR-4a: the vendors this write carried are clean (or carry on from what it wrote)
         const w = link && b && ctx.writer !== id ? b : a, wid = w.characterId;
         if (g) { g.done(); this.retryGround(w, false); if (ctx.mark !== undefined) this.world.settledUpTo(wid, ctx.mark); if (this.groundDue.get(wid) === due) this.groundDue.delete(wid); }
@@ -420,7 +423,7 @@ export class Gateway implements PageWorld {
     for (const x of [a, b]) {
       const id = x.characterId, v = this.values.get(id);
       if (this.links.has(id)) return 'The last trade is still being saved. Accept again in a moment.';
-      if ((v && (v.failed || v.busy)) || (this.groundDue.get(id) ?? 0) > 0 || this.groundRetry.has(id) || this.world.hasPendingHouse(id) || this.world.houseItemsDue(id) || this.world.bannerDue(id) || this.world.vendorDue(id)) return 'Something is still being saved. Accept again in a moment.';   // MP-08h-02: a house not yet written goes with its placer's own write, never a trade's (BW-08: so do held war marks)
+      if ((v && (v.failed || v.busy)) || (this.groundDue.get(id) ?? 0) > 0 || this.groundRetry.has(id) || this.world.hasPendingHouse(id) || this.world.houseItemsDue(id) || this.world.bannerDue(id) || this.world.vendorDue(id) || this.world.houseDebtDue(id) || this.world.houseWrites(id).length > 0) return 'Something is still being saved. Accept again in a moment.';   // MP-08h-05: an upkeep debt or a house change goes with the character's own write   // MP-08h-02: a house not yet written goes with its placer's own write, never a trade's (BW-08: so do held war marks)
     }
     if (this.fenced || this.stopping) return 'The server is moving. Try again in a moment.';
     return null;

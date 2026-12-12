@@ -196,13 +196,21 @@ purse, visited, debt }`), which every house write now carries (`HouseStore.updat
 - **The fall** (4 unpaid weeks, or 90 days without a visit, even if paid): only when nothing of the house is still being written (no
   unsaved contents or edits; else the next pass). The house leaves the world at once (`{ op: 'remove', id }` to everyone); every lock
   down, secure container, its contents and the purse's gold lie in **ruin piles** (`ruins of <name>`, `ITEMS.pileCap` stacks each) at
-  its middle, under their own item ids, for `max(pileLife, corpseLife)`; anyone may take, no crime (H-6). An absent owner's unpaid
-  promise is forgiven (its gold never left the bank). The piles are in transit by the key `house:<id>` (`settling`) until the fall's
+  its middle, under their own item ids, for `max(pileLife, corpseLife)` from the fall's commit; anyone may take, no crime (H-6). The piles are in transit by the key `house:<id>` (`settling`) until the fall's
   own write commits: nobody takes from them ("only just put down") and no other write carries them, and they do not decay meanwhile.
   That write (`houseFallWrite`, in the one save queue) snapshots the ground with that writer key, deletes the house row (its
   `game.house_items` go with it, on delete cascade) and writes the journal (`house.fall`, a move from `house:<id>` to the ground, with
   every item), in one transaction under the realm epoch. A failure is tried again at the next pass; a crash before it finds the house
   standing again, still owing, and it falls again. The account may place a new house at once; vendors in it quit (their own rule).
+  An absent owner's unsettled promise is not forgiven: it moves to the realm's `housedebts` row (see the review note below).
+- **Security review (MP-08h-05)**: no high findings; fixed: a house any character's write still owes (an edit, a prepay, a pay,
+  a debt, contents), or whose present owner has an unsaved trade, is left for the next pass, and a realm write never takes such a
+  house (M1, L1: so a row's gold never lands without its journal or the other way round; trades are also refused while a house change
+  or debt is unsaved); a fallen house's unsettled promise stays owed in the realm row `housedebts` (written with the fall, taken from
+  the bank at the owner's next login and leaving the row only with that owner's write; M2); kept floor piles are bounded realm-wide
+  (`HOUSE_FLOOR_KEEP` 1000 stacks, well under the drop limit `ITEMS.maxPileItems`; M3); the pass's rollback restores the bank and the
+  journal (L2); ruins' time runs from the fall's commit (L3). Open from it: a very large fall (a keep or castle, not yet placeable) on a
+  near-full ground row could fail its write until the ground shrinks.
 - **Not built here**: a GM freeze is the global `H.decayOn` (no command yet); GM-paid weeks (`gm_grant`); the downtime cap of the
   living world is not applied (every second down is given back).
 - Tests: `tests/server/unit/housing.test.ts` (MP-08h-05: purse then bank, all or nothing, the owner away and back, the fall and its
