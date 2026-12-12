@@ -478,7 +478,9 @@ SF.ITEMS = {
   lute:       { n: 'Reed lute', kg: 1.5, cat: 'tool', tool: 'musicianship' },
   venom:      { n: 'Mire venom vial', kg: .2, stack: 1, cat: 'potion' },
   bellshard:  { n: 'Bell-bronze shard', kg: .3, stack: 1, cat: 'metal' },
-  silk:       { n: 'Mire silk', kg: .05, stack: 1, cat: 'cloth' }
+  silk:       { n: 'Mire silk', kg: .05, stack: 1, cat: 'cloth' },
+  /* Hearthwake (winter launch event, shared/hearthwake.js): the keepsake of its last quest. No price: no counter buys it, so it is never a gold source */
+  hearthstar: { n: 'Hearthwake star', kg: .2, cat: 'keepsake', trade: true, flavor: 'A carved and gilded star, hung in a window on the longest night so that the lost find their way home. A keepsake of Hearthwake.' }
 };
 /* Weapon System V1.1: the 33 new weapons become items with their registry id (the 15 existing weapon items and the crook keep theirs).
    Until the weapon art batch lands each one borrows the backpack icon of its closest existing weapon (icon) and a rig geometry
@@ -653,7 +655,7 @@ Object.assign(SF.ITEMS, {
   hinge: { id: 'hinge', n: 'Hinge', base: 'hinge', kg: .3, stack: 1, cat: 'fitting', matItem: 'metal', trade: true } });
 Object.assign(SF.PRICES, { rivet: 1, nail: 1, hinge: 4 });
 // metal-primary equipment: a neutral base name; legacy pieces with no recorded metal are iron
-for (const [id, base] of [['dagger', 'dagger'], ['sword', 'Quay sword'], ['hammer', 'war hammer'], ['glaive', 'glaive'], ['battleaxe', 'battle axe'], ['mace', 'mace'], ['waraxe', 'war axe'], ['kryss', 'kryss'], ['spear', 'spear'], ['chain', 'chain armor'], ['plate', 'plate armor']]) Object.assign(SF.ITEMS[id], { base, prim: 'metal' });
+for (const [id, base] of [['dagger', 'dagger'], ['sword', 'longsword'], ['hammer', 'war hammer'], ['glaive', 'glaive'], ['battleaxe', 'battle axe'], ['mace', 'mace'], ['waraxe', 'war axe'], ['kryss', 'kryss'], ['spear', 'spear'], ['chain', 'chain armor'], ['plate', 'plate armor']]) Object.assign(SF.ITEMS[id], { base, prim: 'metal' });
 for (const id of SF.WEAPON_NEW) { const w = SF.WEAPONS[id]; if (w.mat === 'metal') Object.assign(SF.ITEMS[id], { base: w.n.toLowerCase().replace(/^executioner's/, "executioner's"), prim: 'metal' }); else SF.ITEMS[id].prim = 'wood'; }
 // the bow and both crossbows are wood-primary recipes (any wood), so the item says so too: the GM menu and tools can then offer woods
 for (const id of ['shortbow', 'crossbow', 'heavycrossbow']) SF.ITEMS[id].prim = 'wood';
@@ -823,7 +825,7 @@ SF.craft = (ch, r, rng, cap, mat, sec) => { const p = SF.craftPlan(ch, ch.pack, 
 /* recipe registry: shape the existing smith rows, add fittings and coloured smelting, then rebuild the index */
 Object.assign(SF.RECIPE.ironbar, { cat: 'Smelt', name: 'Smelt iron bar' });
 Object.assign(SF.RECIPE.ironshard, { cat: 'Fittings', name: 'Cut iron shards', fixedMat: 'iron' });
-for (const [id, n, nm] of [['dagger', 1, 'Dagger'], ['sword', 3, 'Quay sword']]) { const r = SF.RECIPE[id]; Object.assign(r, { name: nm, prim: 'metal', defMat: 'iron', cat: 'Weapons', lines: [{ form: 'ingot', qty: n }, { item: 'strap', qty: 1 }] }); delete r.inputs; }
+for (const [id, n, nm] of [['dagger', 1, 'Dagger'], ['sword', 3, 'longsword']]) { const r = SF.RECIPE[id]; Object.assign(r, { name: nm, prim: 'metal', defMat: 'iron', cat: 'Weapons', lines: [{ form: 'ingot', qty: n }, { item: 'strap', qty: 1 }] }); delete r.inputs; }
 SF.RECIPES.push(
   { id: 'rivets', name: 'Mooring rivets', out: 'rivet', qty: 8, skill: 'blacksmithy', min: 0, station: 'anvil', tool: 'tongs', prim: 'metal', defMat: 'iron', cat: 'Fittings', lines: [{ form: 'ingot', qty: 1 }] },
   { id: 'nails', name: 'Nail strip', out: 'nail', qty: 12, skill: 'blacksmithy', min: 0, station: 'anvil', tool: 'tongs', prim: 'metal', defMat: 'iron', cat: 'Fittings', lines: [{ form: 'ingot', qty: 1 }] },

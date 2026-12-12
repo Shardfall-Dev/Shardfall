@@ -54,6 +54,7 @@ An observer can read the queue.
 - `POST /api/gm/login {password}` needs a signed-in session (cookie + CSRF). Right password and an allowed account mark that
   session as GM (`game.sessions.gm_at`, migration `20261128190000_game_master.sql`). A new sign-in never carries it over.
 - `GET /api/gm/status`, `POST /api/gm/logout`, `GET /api/gm/players`, `POST /api/gm/broadcast {text}`, `POST /api/gm/kick {characterId}`, `GET /api/gm/quarantine?limit=N` (stored items set aside at load, MP-02-05: [ITEM_INTEGRITY.md](ITEM_INTEGRITY.md)), `GET /api/gm/economy` (the economy journal's audit: sources, sinks, supply against the gold that exists; read-only, audited; [ECONOMY_LEDGER.md](ECONOMY_LEDGER.md)).
+- `GET /api/gm/hearthwake` (read) and `POST /api/gm/hearthwake {mode: auto|on|off}` (moderator): the Hearthwake winter event for this realm ([../design/HEARTHWAKE.md](../design/HEARTHWAKE.md)); audited as `gm.hearthwake`, heard by everyone online at once (`combat { k: 'hearthwake', on, mode }`), not saved: a restart goes back to the `HEARTHWAKE` setting (default `auto`, the calendar).
 - The realtime protocol gains one server message, `notice` (`{ from: 'gm', text }`); a removed player gets `kicked` with reason `gm_kick`.
 - Every attempt (`gm.login`, `gm.login_failed`) and every GM action is written to `game.audit_events`. The password never is.
 

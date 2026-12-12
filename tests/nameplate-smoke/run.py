@@ -4,7 +4,7 @@
 # person, a troll higher), follow zoom and phone screens, step out of each other's way, use the law's notoriety and the
 # creature's real hostility, tag criminals, murderers, pets, summons and the hireling, and never show hidden or invisible
 # actors; a ghost sees only its own name; Menu → Names off returns to the old rule; save and reload keep working.
-import sys, os, json
+import sys, os, json, http.server, socketserver, threading
 from playwright.sync_api import sync_playwright
 
 f = os.path.abspath(sys.argv[1] if len(sys.argv) > 1 else 'Shardfall_v0.58.html')
@@ -25,15 +25,18 @@ CLEAR = """() => { const S = __SF, P = S.P; for (let r = 20; r < 400; r += 4) fo
     if (S.ents.some(e => e !== P && (e.kind === 'npc' || e.kind === 'mon') && !e.gone && Math.hypot(e.x - x, e.y - y) < 25)) continue;
     P.x = x; P.y = y; P.sel = null; P.hp = S.SF.maxHp(P); S.update(.05); return [Math.round(x), Math.round(y)]; } return null; }"""
 CALM = "() => { for (const e of __SF.ents) if (e.kind === 'mon') { e.pacified = 0; e.state = 'idle'; e.target = null; e.speed = 0; e.nav = null; e.home = { x: e.x, y: e.y }; } }"
+# served over http: the people are drawn from the 3D sheets, which a file: page never loads (it would draw only their shadows)
+srv = socketserver.TCPServer(('127.0.0.1', 0), lambda *a, **k: http.server.SimpleHTTPRequestHandler(*a, directory=os.path.dirname(f), **k)); srv.RequestHandlerClass.log_message = lambda *a: None
+threading.Thread(target=srv.serve_forever, daemon=True).start(); URL = 'http://127.0.0.1:%d/%s' % (srv.server_address[1], os.path.basename(f))
 FREEZE = "() => { const S = __SF; for (const e of S.ents) if (e.kind === 'mon') { e.thinkFrozen = 1; } }"
 
 def start(pg, errs):
     pg.on('pageerror', lambda e: errs.append(str(e)))
     pg.on('console', lambda m: errs.append(m.text) if m.type == 'error' and 'Failed to load resource' not in m.text and 'fonts.g' not in m.text else None)
-    pg.goto('file://' + f); pg.wait_for_timeout(500)
+    pg.goto(URL); pg.wait_for_timeout(500)
     pg.evaluate('localStorage.clear()'); pg.reload(); pg.wait_for_timeout(500)
     pg.evaluate("o => __CC.quick(o)", {'name': 'Tess', 'template': 'advanced', 'stats': [45, 10, 25], 'skills': [['magery', 50], ['healing', 30], ['meditation', 20]]}); pg.wait_for_timeout(900)
-    pg.reload(); pg.wait_for_timeout(500); pg.click('[data-c=cont]'); pg.wait_for_timeout(1500)
+    pg.reload(); pg.wait_for_timeout(500); pg.click('[data-c=cont]'); pg.wait_for_timeout(4000)   # the 3D sheets load lazily
 
 def by(ls, pred): return [l for l in ls if pred(l)]
 def overlaps(a, b):

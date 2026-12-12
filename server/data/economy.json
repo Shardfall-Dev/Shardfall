@@ -1,7 +1,7 @@
 {
  "format": 1,
- "build": "0.255",
- "world": "6e7c113a",
+ "build": "0.263",
+ "world": "510e908f",
  "posts": [
   {
    "key": "apothecary|Sorrel, apothecary",
@@ -1468,6 +1468,8 @@
   "sewkit": 6,
   "sextant": 70,
   "shelldust": 2,
+  "shipdeed_caravel": 9500,
+  "shipdeed_sloop": 7500,
   "shirt": 10,
   "shoes": 10,
   "shortbow": 60,

@@ -35,6 +35,14 @@
     0.25
    ]
   ],
+  "wh_brand_forge": [
+   [
+    -0.52,
+    -0.42,
+    0.52,
+    0.42
+   ]
+  ],
   "wh_brazier": [
    [
     -0.3,
@@ -73,6 +81,14 @@
     -0.56,
     0.56,
     0.56
+   ]
+  ],
+  "wh_cauldron": [
+   [
+    -0.42,
+    -0.42,
+    0.42,
+    0.42
    ]
   ],
   "wh_chandelier": [
@@ -171,6 +187,22 @@
     0.1
    ]
   ],
+  "wh_idol": [
+   [
+    -0.4,
+    -0.4,
+    0.4,
+    0.4
+   ]
+  ],
+  "wh_obelisk": [
+   [
+    -0.36,
+    -0.36,
+    0.36,
+    0.36
+   ]
+  ],
   "wh_pillar": [
    [
     -0.34,
@@ -210,12 +242,14 @@
   "wh_altar_rg": "prop",
   "wh_banner": "prop",
   "wh_bell": "prop",
+  "wh_brand_forge": "prop",
   "wh_brazier": "prop",
   "wh_butcher": "prop",
   "wh_butcher_rg": "prop",
   "wh_cage_captive": "prop",
   "wh_cage_open": "prop",
   "wh_candles": "prop",
+  "wh_cauldron": "prop",
   "wh_chandelier": "prop",
   "wh_channel": "wall",
   "wh_channel_rg": "wall",
@@ -228,6 +262,8 @@
   "wh_heads_chain_rg": "prop",
   "wh_hooks": "prop",
   "wh_hooks_rg": "prop",
+  "wh_idol": "prop",
+  "wh_obelisk": "prop",
   "wh_pillar": "prop",
   "wh_pillar_broken": "prop",
   "wh_pool": "wall",
@@ -235,6 +271,7 @@
   "wh_pool_big_rg": "wall",
   "wh_pool_rg": "wall",
   "wh_rack": "prop",
+  "wh_sigil": "wall",
   "wh_tithe_bowl": "prop"
  },
  "kit": "tithe-v1",
@@ -268,16 +305,25 @@
   ],
   "wh_bell": [
    "tithe",
-   440,
+   505,
    160,
    104,
    103,
    39,
    83
   ],
+  "wh_brand_forge": [
+   "tithe",
+   451,
+   288,
+   95,
+   64,
+   40,
+   49
+  ],
   "wh_brazier": [
    "tithe",
-   216,
+   380,
    288,
    69,
    66,
@@ -286,7 +332,7 @@
   ],
   "wh_butcher": [
    "tithe",
-   2,
+   95,
    288,
    105,
    73,
@@ -295,7 +341,7 @@
   ],
   "wh_butcher_rg": [
    "tithe",
-   109,
+   202,
    288,
    105,
    73,
@@ -322,16 +368,25 @@
   ],
   "wh_candles": [
    "tithe",
-   840,
+   268,
+   364,
+   46,
+   26,
+   20,
+   17
+  ],
+  "wh_cauldron": [
+   "tithe",
+   309,
    288,
-   45,
-   27,
+   69,
+   68,
    19,
-   18
+   48
   ],
   "wh_chandelier": [
    "tithe",
-   546,
+   611,
    160,
    81,
    102,
@@ -340,8 +395,8 @@
   ],
   "wh_channel": [
    "tithe",
-   684,
-   288,
+   112,
+   364,
    76,
    40,
    38,
@@ -349,8 +404,8 @@
   ],
   "wh_channel_rg": [
    "tithe",
-   762,
-   288,
+   190,
+   364,
    76,
    40,
    38,
@@ -376,7 +431,7 @@
   ],
   "wh_grate": [
    "tithe",
-   287,
+   548,
    288,
    116,
    59,
@@ -385,7 +440,7 @@
   ],
   "wh_head_spikes": [
    "tithe",
-   629,
+   694,
    160,
    78,
    89,
@@ -394,7 +449,7 @@
   ],
   "wh_head_spikes_rg": [
    "tithe",
-   709,
+   774,
    160,
    78,
    88,
@@ -437,6 +492,24 @@
    38,
    110
   ],
+  "wh_idol": [
+   "tithe",
+   854,
+   160,
+   68,
+   88,
+   26,
+   75
+  ],
+  "wh_obelisk": [
+   "tithe",
+   440,
+   160,
+   63,
+   107,
+   26,
+   94
+  ],
   "wh_pillar": [
    "tithe",
    163,
@@ -448,8 +521,8 @@
   ],
   "wh_pillar_broken": [
    "tithe",
-   863,
-   160,
+   2,
+   288,
    91,
    74,
    26,
@@ -457,8 +530,8 @@
   ],
   "wh_pool": [
    "tithe",
-   887,
-   288,
+   316,
+   364,
    57,
    26,
    28,
@@ -466,7 +539,7 @@
   ],
   "wh_pool_big": [
    "tithe",
-   464,
+   809,
    288,
    108,
    43,
@@ -475,8 +548,8 @@
   ],
   "wh_pool_big_rg": [
    "tithe",
-   574,
-   288,
+   2,
+   364,
    108,
    43,
    57,
@@ -484,8 +557,8 @@
   ],
   "wh_pool_rg": [
    "tithe",
-   946,
-   288,
+   375,
+   364,
    57,
    26,
    28,
@@ -493,16 +566,25 @@
   ],
   "wh_rack": [
    "tithe",
-   789,
+   924,
    160,
    72,
    81,
    22,
    70
   ],
+  "wh_sigil": [
+   "tithe",
+   725,
+   288,
+   82,
+   52,
+   41,
+   23
+  ],
   "wh_tithe_bowl": [
    "tithe",
-   405,
+   666,
    288,
    57,
    54,

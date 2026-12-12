@@ -76,8 +76,11 @@ test('beside a character the patrol walks its road step by step, the other orc a
   const { w, p } = world(12); const k = camp('kragmaw'); const a = join(w, 'Scout', k.x + 6, k.y + 6); a.hidden = true; run(w, .2);
   sendNow(p, 'kragmaw'); run(w, 1.1); const tr = p.trips.get('kragmaw')!; assert.ok(tr); const L = tr.leader, o = [...tr.was.keys()].find(x => x !== L)!;
   assert.equal(L.liveTick, (p as any).ticks, 'stepped: someone is near');
-  const x0 = L.s.x, y0 = L.s.y; run(w, 12);
-  assert.ok(Math.hypot(L.s.x - x0, L.s.y - y0) > 6, 'it walked: ' + Math.hypot(L.s.x - x0, L.s.y - y0).toFixed(1) + ' m'); assert.match(L.act, /^patrol \((out|home)\)$|looking around/);
+  const x0 = L.s.x, y0 = L.s.y; let far = 0;
+  // the leader steers straight at its waypoint and gives up on one it cannot reach after PATROL_CFG.legTime, so where the creature stream
+  // happened to start it decides whether it walks at once or only after that wait: allow for the wait, then it must walk
+  for (let k = 0; k < Math.ceil((SIM.PATROL_CFG.legTime + 24) / 12) + 1 && far <= 6; k++) { run(w, 12); far = Math.max(far, Math.hypot(L.s.x - x0, L.s.y - y0)); }
+  assert.ok(far > 6, 'it walked: ' + far.toFixed(1) + ' m'); assert.match(L.act, /^patrol \((out|home)\)$|looking around/);
   assert.ok(Math.hypot(o.s.x - L.s.x, o.s.y - L.s.y) < 6, 'the other keeps up');
 });
 

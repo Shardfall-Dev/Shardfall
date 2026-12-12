@@ -27,6 +27,8 @@ EXPECT = {
   'dyebooks.js': {'tailorStock': True, 'mageBook': True, 'tubPanel': 'dyetub', 'pour': True, 'uses': 4, 'potsLeft': 1, 'tubName': 'Dye tub (woad blue, 4 uses)', 'dye': True, 'shirtDye': '#3f5f94', 'usesAfter': 3,
                   'wash': True, 'shirtWashed': True, 'bootsListed': False, 'bookPanel': 'book', 'area': True, 'titleBox': True, 'titled': True, 'title': 'Tide Notes', 'saved': True,
                   'page0': 'The tide came in at dusk.\n\nGulls everywhere.', 'next': True, 'pages': 2, 'signed': True, 'by': 'Tess', 'name': '"Tide Notes" by Tess', 'readOnly': True, 'cannotEdit': True},
+  # UOR-9b / UOR-1d: the bank's notice board (pin, take down) and an escorted traveller who follows and pays at the destination
+  'boards.js': {'town': True, 'bankHasBoard': True, 'open': True, 'panel': 'board', 'pin': True, 'listed': True, 'mine': True, 'removed': True, 'take': True, 'traveller': True, 'followed': True, 'close': True, 'claim': True, 'over': True, 'feePositive': True},
   'targeting.js': {'keptAfterMiss': True, 'releasedOnTap': True, 'scrollInterrupt': {'after': {'scroll': 1, 'manaLost': 3}}, 'scrollHeld': 'magery.12', 'scrollLeft': 0},
 }
 def sub(exp, got, path=''):

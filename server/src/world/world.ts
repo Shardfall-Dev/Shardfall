@@ -29,6 +29,7 @@
 import crypto = require('node:crypto');
 import P = require('../../../shared/protocol');
 import COL = require('../../../shared/collision');
+import HEARTHWAKE = require('../../../shared/hearthwake');   // the Hearthwake winter event (its season, the Game Master's mode)
 import MV = require('../../../shared/movement');
 import GH = require('../../../shared/greenhand');   // the Greenhand standing (docs/design/GREENHAND.md)
 import type { Terrain } from './terrain';
@@ -64,6 +65,7 @@ import type { Ignored } from './ignore';   // MP-08a
 import HS = require('../../../shared/housing');   // MP-08h-02, player housing
 import { HOUSING, applyHouses, footDistance, houseFromRow, houseAtPoint, listRef, newHouseKeyId, type House, type HouseStore, type HousingMask } from './housing';
 import { ignores as ignoresOf } from './ignore';   // MP-08b: an ignored player's party invitation is dropped silently
+import { Escorts, escortPayload } from './escort';   // UOR-1d: escort travellers
 import { Guilds, GUILD, LINES as GUILD_LINES, cleanTitle, cleanCharter, isRank, type Guild, type GuildCmd, type RelKind } from './guilds';   // MP-08c
 import { PARTY, LINES as PARTY_LINES, inviteRefusal, dropMember, partyLoots, type Party, type Invite } from './party';   // MP-08b
 import { questBook, accept as questAccept, claim as questClaim, more as questMore, questEvent, questsAt, givesAt, drillOn, isAnvil, pickLoan, tongsLoan, cleanQuests, questsOf, type QuestBook, type QEvent, type QResult, type Moved } from './quests';   // MP-05-10
@@ -81,6 +83,7 @@ import { castVeil, veilBroken, veilLeft, unveilChance, VEIL_LINES, type Veil } f
 import { MED_LINES, refuseMeditate, medWindow, armourBlocks, medActive, learnRefusal, type Meditation } from './meditation';   // MP-05-06b
 import { Townsfolk, FOLK, type Folk, type TownsfolkData } from './townsfolk';   // MP-04-02
 import { NPC_FIGHT, type Fighter, type Blow, type Merchant, type FightProfile } from './merchant';   // MP-04-01c
+import type { RoadHost, RoadChar } from './roadlife';   // Living World part 2
 import type { Adv, AdvHost, Adventurers, FoeView, PreyView, BodyView } from './adventurers';   // MP-04-04d; MP-04-04e part 3
 import { Raids, type FightRow } from './raids';   // MP-04-01c
 import { Watch, WATCH, GUARD_FIGHTER, GUARD_CLOSE, townAt, type Guard, type Offender, type Beast } from './watch';   // MP-04-03, the town watch (the PvP law, part 2)
@@ -155,7 +158,7 @@ export type Sink = (a: Actor, type: string, payload: object) => void;
 /* anything with a place in the interest grid: a character or a creature */
 export type Body = Actor | Creature | Remains | Keeper | Folk | Guard;   // Folk: MP-04-02, the townsfolk; Guard: MP-04-03, the town watch
 export interface VendorCmd { op: string; at?: number; item?: string; price?: number; desc?: string; qty?: number; name?: string; x?: number; y?: number }   // UOR-4a
-export interface CounterCmd { op: string; at: number; itemDef?: string; item?: string; slot?: string; qty?: number; skill?: string; upTo?: number; quest?: string; act?: string; name?: string; abbr?: string }   // name / abbr: MP-08c charter   // quest / act: MP-05-10
+export interface CounterCmd { op: string; at: number; itemDef?: string; item?: string; slot?: string; qty?: number; skill?: string; upTo?: number; quest?: string; act?: string; name?: string; abbr?: string; offer?: string }   // name / abbr: MP-08c charter; offer: UOR-1d, a traveller's id   // quest / act: MP-05-10
 /* one completed counter transaction (the gateway logs it) */
 export interface Trade { characterId: string; op: string; keeper: string; itemDef?: string; qty?: number; gold?: number }
 /* MP-01-04: the answer to a command that threw and was put back, and the error when even that failed */
@@ -248,6 +251,9 @@ export class World {
   private laws = new Map<string, LAWC.Law>();   // the PvP law, one per realm on the world's clock (law.ts)
   /* MP-08c: guilds, one registry per realm (server/src/world/guilds.ts), saved as the living system 'guilds' */
   private guildBooks = new Map<string, Guilds>();
+  private boardBooks = new Map<string, any>();   // UOR-9b: each realm's notice boards (src/boards.js SF.BOARD, saved by boards.ts)
+  readonly escorts = new Escorts();   // UOR-1d: the journeys characters are on (nothing of them is saved)
+  wall: () => number = () => Date.now();   // wall-clock ms: notices expire and travellers' offers turn by it (a test sets its own)
   private guildCds = new Map<string, number>();
   /* MP-08c: a founding is saved only by the living world's write (the gold with the guild row): Living sets this; without it no charter */
   guildsLive = false;
@@ -547,6 +553,7 @@ export class World {
     this.partyGone(characterId);   // MP-08b: a party is not saved: leaving the world leaves it
     this.guildGone(a);   // MP-08c: its standing invitations lapse (membership is saved with the realm)
     this.petsOut(a);   // MP-05-07: its pets leave with it (their rows are written with the character)
+    this.escortEnd(characterId, null);   // UOR-1d: a traveller waits for no one who leaves the world
     { const L = this.lawOf(a.realmId); a.law = L.actorState(characterId, this.now); L.forget(characterId); }   // the PvP law: kept as seconds until it comes back
     this.actors.delete(characterId); this.byNid.delete(a.nid); this.tames.delete(characterId); this.vets.delete(characterId); this.careCd.delete(characterId);
     this.unplace(a);
@@ -564,7 +571,7 @@ export class World {
   }
   setCtx(characterId: string, ctx: MV.MoveCtx) { const a = this.actors.get(characterId); if (a) { a.ctx = ctx; a.s.stam = Math.min(a.s.stam, ctx.stamMax); } }
   /* the public face of an actor for actor.enter */
-  enterPayload(b: Body) { return b.kind === 'creature' ? this.creaturePayload(b) : b.kind === 'remains' ? this.remainsPayload(b) : b.kind === 'npc' ? this.keeperPayload(b) : b.kind === 'folk' ? this.folk.get(b.realmId)!.payload(b) : b.kind === 'guard' ? this.watches.get(b.realmId)!.payload(b) : this.playerPayload(b); }
+  enterPayload(b: Body) { return b.kind === 'creature' ? this.creaturePayload(b) : b.kind === 'remains' ? this.remainsPayload(b) : b.kind === 'npc' ? this.keeperPayload(b) : b.kind === 'folk' ? ((b as Folk).d.id.startsWith('esc:') ? escortPayload(b as Folk) : this.folk.get(b.realmId)!.payload(b as Folk)) : b.kind === 'guard' ? this.watches.get(b.realmId)!.payload(b) : this.playerPayload(b); }
   keeperPayload(k: Keeper) { const v = k.post.kind === 'vendor' ? this.vendorOfKeeper(k) : null; return { kind: 'npc', nid: k.nid, x: r3(k.s.x), y: r3(k.s.y), sect: 0, role: k.post.role, name: k.post.name, counter: k.post.kind, town: k.post.town, ...(v && v.quit ? { quit: true } : {}) }; }   // UOR-4a: a player vendor that quit
   remainsPayload(r: Remains) { return { kind: 'remains', nid: r.nid, x: r3(r.s.x), y: r3(r.s.y), sect: r.s.sect, name: r.name, mon: r.mon, pile: r.pile, owner: r.owner, ownerName: r.ownerName, left: Math.max(0, Math.round(r.expires - this.now)), full: r.cont.items.length > 0, ...(r.chest ? { chest: true } : {}), ...(r.carved ? { carved: true } : {}) }; }   // MP-03-03: never the items
   creaturePayload(c: Creature) { const pt = c.pet, sm = c.summon; return { kind: 'creature', nid: c.nid, type: c.type, name: c.practice ? c.practice.name : c.d.n, x: r3(c.s.x), y: r3(c.s.y), sect: c.s.sect, speed: r3(c.speed), hp: c.hp, max: c.max, ...(pt ? { owner: pt.owner, ownerName: pt.ownerName, order: pt.order, loyal: pt.loyal } : {}), ...(sm ? { summon: sm.sid, wild: sm.wild || undefined, ttl: Math.max(0, Math.round(sm.until - this.now)) } : {}), ...(c.shout ? { say: this.populations.get(c.realmId)?.shoutOf(c) } : {}) }; }   // MP-05-07: a pet says whose; MP-05-06b: a summon which spell; MP-04-04c: an ambusher's shout as it comes out
@@ -633,6 +640,8 @@ export class World {
       if ((this.parties.size || this.invites.size) && this.tick % PARTY.statusEvery === 7) this.guard('parties', () => this.partyStep());
       // 1a'''. guild invitations and war or alliance offers lapse (MP-08c)
       if (this.guildBooks.size && this.tick % 100 === 11) this.guard('guilds', () => this.guildStep());
+      // 1a'''. escort travellers follow their characters; once a second the journeys are looked at (UOR-1d)
+      if (this.escorts.journeys.size) this.guard('escort', () => this.escortStep());
       // 1a'''. taming attempts finish (MP-05-07)
       if (this.tames.size) for (const a of this.actors.values()) if (this.tames.has(a.characterId)) this.guard('tame', () => this.tameStep(a), () => { this.tames.delete(a.characterId); });
       // 1a'''. pet treatments finish, pets grow hungry (MP-05-07b)
@@ -723,12 +732,49 @@ export class World {
   get now() { return this.tick * MV.STEP; }
   get combatOn() { return !!this.SF; }
   get economyOn() { return !!(this.SF && this.eco); }
+  /* Hearthwake (shared/hearthwake.js, docs/design/HEARTHWAKE.md): 'auto' follows the calendar; a Game Master (or HEARTHWAKE at
+     start) forces it 'on' or 'off' for this realm. Not saved: a restart goes back to the configured mode. */
+  hearthwakeMode: HEARTHWAKE.Mode = 'auto';
+  setHearthwake(mode: unknown) { this.hearthwakeMode = HEARTHWAKE.cleanMode(mode); return this.hearthwakeMode; }
+  hearthwakeOn(now = Date.now()) { return HEARTHWAKE.on(now, this.hearthwakeMode); }
+  get boardsOn() { return !!(this.SF && this.SF.BOARD && this.eco); }   // UOR-9b: notice boards and escorts need the economy's bankers
+  get rules(): any { return this.SF; }   // the shared rules, for the systems that save their own rows (boards.ts)
   get gatherOn() { return !!(this.SF && this.res && this.terrain); }
   get craftOn() { return !!(this.SF && this.res && this.res.stations.length); }
   /* a 'combat' event for everyone viewing within the view radius of a point */
   event(realmId: string, x: number, y: number, payload: object) {
     const r2 = this.viewRadius * this.viewRadius;
     for (const v of this.actors.values()) if (v.viewing && v.realmId === realmId && (v.s.x - x) ** 2 + (v.s.y - y) ** 2 <= r2) this.sink(v, 'combat', payload);
+    this.roadNews(realmId, payload);
+  }
+  /* Living World part 2 (roadlife.ts): the realm's news for its criers, taken from the events everyone near is told: a raid striking
+     the merchant, a camp cleared, a boss slain (a species with the boss flag) */
+  private bosses: Set<string> | null = null;
+  private roadNews(realmId: string, p: any) {
+    const rl = this.folk.get(realmId)?.roadlife; if (!rl || !p) return;
+    if (p.k === 'raid' && p.ph === 'strike') rl.addNews({ k: 'raid', road: 'Mynoc road' });
+    else if (p.k === 'camp' && p.ph === 'cleared') rl.addNews({ k: 'camp', camp: p.name || 'A brigands\' camp' });
+    else if (p.k === 'death' && typeof p.name === 'string') {
+      if (!this.bosses) { this.bosses = new Set(); const sp = this.creatureOpts ? this.creatureOpts.data.species : {}; for (const k in sp) if (sp[k].boss) this.bosses.add(sp[k].n); }
+      if (this.bosses.has(p.name)) rl.addNews({ k: 'boss', boss: p.name });
+    }
+  }
+  /* Living World part 2: the bards, criers and encounters' host (roadlife.ts) */
+  private roadHost(realmId: string): RoadHost {
+    const clock = this.creatureOpts!.clock, R2 = (this.viewRadius + FOLK.seenPad) ** 2;
+    return {
+      now: () => this.now, hour: () => clock.hour(), day: () => clock.day ? clock.day() : Math.floor(this.now / (clock.dayMinutes * 60)) + 1,
+      world: r => this.worldOf(r), nextNid: () => this.nextNid++, place: f => this.place(f), unplace: f => this.unplace(f),
+      told: (f, say) => { const m: Record<string, unknown> = say ? { nid: f.nid, act: f.act, doing: f.doing, say } : { nid: f.nid, act: f.act, doing: f.doing }; for (const v of this.actors.values()) if (v.viewing && v.realmId === f.realmId && v.known.has(f)) this.sink(v, 'folk', m); },
+      hears: (r, x, y, rad) => { let n = false; this.near(r, x, y, rad, b => { if (b.kind === 'player' && !(b as Actor).ghost) n = true; }); return n; },
+      seen: (r, x, y) => { for (const a of this.actors.values()) if (a.realmId === r && (a.s.x - x) ** 2 + (a.s.y - y) ** 2 <= R2) return true; return false; },
+      chars: r => { const out: RoadChar[] = []; for (const a of this.actors.values()) if (a.realmId === r) out.push({ nid: a.nid, x: a.s.x, y: a.s.y, ghost: !!a.ghost }); return out; },
+      wild: (r, x, y) => { const p = this.populations.get(r); if (p && p.prot(x, y)) return false; return !(this.res && inPocket(this.res.pockets || [], Math.floor(x), Math.floor(y))); },
+      spawn: (r, type, x, y) => { const p = this.populations.get(r); return p ? p.spawnAt('enc:' + type, x, y) : null; },
+      banish: (r, c) => { const p = this.populations.get(r); if (p) p.banish(c); },
+      shout: (r, c, text) => this.event(r, c.s.x, c.s.y, { k: 'guard', t: c.nid, say: text }),
+      names: () => { const out: Record<string, string> = {}, sp = this.creatureOpts ? this.creatureOpts.data.species : {}; for (const k in sp) out[k] = sp[k].n; return out; },
+    };
   }
   /* MP-05-07c: a living pet in the caster's realm, anyone's (magic.js isLiving: a pet is a friend spell's target, and the anchor of an
      area); the friendly spells (heal, cure, boons, Ward of Protection) and the areas' anchors reach it, never a hostile one */
@@ -815,8 +861,9 @@ export class World {
     const killed = p.hurt(c, r.hit ? r.dmg : 0, a);
     if (killed) { if (a.armed === c.nid) a.armed = 0; this.creatureRemains(a.realmId, type, d, x, y, sect, a.info.name, !!drill, a, c.bag); }
     /* MP-05-10 (game.js killMon): your own weapon's killing blow on your own practice creature counts for its drill; a pet's, a
-       spell's or a bleed's kill, or one on someone else's drill, teaches nothing here */
-    if (killed && drill && drill.owner === a.characterId && r.w && r.w.skill) this.questHappened(a, { type: 'kill', mon: type, practice: drill.key, wskill: r.w.skill, ranged: !!r.w.ammo });
+       spell's or a bleed's kill, or one on someone else's drill, teaches nothing here. Hearthwake: any other creature your own
+       weapon puts down is a kill too (practice null), as offline, for Rest for the Restless */
+    if (killed && r.w && r.w.skill && (!drill || drill.owner === a.characterId)) this.questHappened(a, { type: 'kill', mon: type, practice: drill ? drill.key : null, wskill: r.w.skill, ranged: !!r.w.ammo });
     if (r.hit && r.dmg > 0) this.venomHit(a, p, c, r);   // MP-05-02c: a loaded blade poisons through the wound
     if (r.proc) this.procHit(a, p, c, r);
     /* MP-05-02b, the wide arc (crescent blade, scythe; game.js applyBlow): a melee blow that drew blood also strikes one more foe
@@ -2688,7 +2735,8 @@ export class World {
     r.list.splice(i, 1); if (!r.list.length) a.report = null;
     const L = this.lawOf(a.realmId), res = L.count(id, this.now, r.key + ':' + id); L.reported();
     this.sink(a, 'combat', { k: 'law', ph: 'reported', msg: LAWC.LINES.report(who.name), list: a.report ? a.report.list : [] });
-    if (res.counted) { k.dirty = true; this.lawSaveNow(k); this.sink(k, 'combat', { k: 'law', ph: 'counted', msg: LAWC.LINES.reported(shownName(a.mg as Guise, a.info.name), res.short || 0, res.long || 0) }); this.lawCheck(k); }
+    if (res.counted) { const rl = this.folk.get(a.realmId)?.roadlife; if (rl) rl.addNews({ k: 'murder', victim: shownName(a.mg as Guise, a.info.name), near: rl.nearTown(a.s.x, a.s.y) });   // Living World part 2: the criers call it
+      k.dirty = true; this.lawSaveNow(k); this.sink(k, 'combat', { k: 'law', ph: 'counted', msg: LAWC.LINES.reported(shownName(a.mg as Guise, a.info.name), res.short || 0, res.long || 0) }); this.lawCheck(k); }
     return null;
   }
   /* restored to life: the report is over, and a murderer with five or more short-term counts pays the classic penalty */
@@ -5827,7 +5875,7 @@ export class World {
       /* MP-04-01b: the travelling merchant (server/src/world/merchant.ts) unloads onto the town's shelves, at the build's prices */
       ...(this.eco && this.SF ? { deliver: (town: string, cargo: { id: string; qty: number }[]) => { const m = this.marketOf(realmId); return m ? m.deliver(this.shopPosts(), town, cargo) : 0; },
         prices: () => this.eco!.prices, validItem: (id: string) => !!this.SF.ITEMS[id], rng: this.creatureOpts.sim.stream((this.creatureOpts.seed ?? 2026) + 23, 'merchant:' + realmId), fight: this.merchantFightHost(realmId) } : {}),
-      ...(this.SF ? { adv: this.advHost(realmId) } : {}) }, walk);   // MP-04-04d: the wandering adventurers
+      ...(this.SF ? { adv: this.advHost(realmId), road: this.roadHost(realmId) } : {}) }, walk);   // MP-04-04d: the wandering adventurers; Living World part 2: bards, criers, encounters
     this.folk.set(realmId, t); this.stats.townsfolk = [...this.folk.values()].reduce((n, x) => n + x.list.length, 0);
   }
   /* MP-04-02d (townlife.js lifeGather): a townsperson's stroke at work takes one from the nearest stocked rock face or tree of the
@@ -5896,7 +5944,7 @@ export class World {
     if (!why && this.invSeq !== seq) {
       const d = goldOf(SF, a.ch) - g0, dp = SF.count(a.ch.pack, 'gold') - p0;
       const category: Category | null = cmd.op === 'buy' ? (k && isDeedBuy(k.post, cmd.itemDef) ? 'housing' : 'shop_buy') : cmd.op === 'sell' ? 'shop_sell' : cmd.op === 'train' ? 'training' : cmd.op === 'quest' ? 'quest'
-        : cmd.op === 'note' ? 'note_write' : cmd.op === 'cash' ? 'note_cash' : cmd.op === 'charter' ? 'guild_found' : null;   // MP-08c: founding a guild is a sink; MP-05-10: a quest's purse is a source; UOR-1a: writing a bank note takes its gold out of the supply, cashing puts it back; MP-08h-02: a house deed from an architect is a sink
+        : cmd.op === 'note' ? 'note_write' : cmd.op === 'cash' ? 'note_cash' : cmd.op === 'charter' ? 'guild_found' : cmd.op === 'escort' && cmd.act === 'claim' ? 'escort' : null;   // UOR-1d: an escort's fee is a source   // MP-08c: founding a guild is a sink; MP-05-10: a quest's purse is a source; UOR-1a: writing a bank note takes its gold out of the supply, cashing puts it back; MP-08h-02: a house deed from an architect is a sink
       const items: ItemMove[] = cmd.op === 'buy' ? [{ def: String(cmd.itemDef), qty: cmd.qty ?? 1, to: characterId }]
         : cmd.op === 'sell' && soldDef ? [{ sid: cmd.item, def: soldDef, qty: cmd.qty ?? 1, from: characterId }] : cmd.op === 'deposit' || cmd.op === 'withdraw' ? this.bankMove(a.ch, cmd) : cmd.op === 'quest' ? this.questMoves
         : cmd.op === 'note' ? [{ def: 'bank_note', qty: 1, to: characterId }] : cmd.op === 'cash' && cashed ? [{ sid: cmd.item, def: 'bank_note', qty: 1, from: characterId }] : [];
@@ -5920,6 +5968,7 @@ export class World {
     if (post.kind === 'vendor') return 'Deal with a hired vendor through its own window.';   // UOR-4a: vendor { op }, never a counter
     if (cmd.op === 'quest') return this.questCounter(a, k, cmd);   // MP-05-10
     if (cmd.op === 'charter') return this.guildCharter(a, k, cmd);   // MP-08c: founding a guild at a bank
+    if (cmd.op === 'escort') return this.escortCounter(a, k, cmd);   // UOR-1d: a traveller's request at a bank
     if ((post.kind === 'shop' || post.kind === 'trainer') && this.notoOf(a) === 'murderer') return LAWC.LINES.vendor;   // the PvP law: shopkeepers and trainers will not deal with a murderer (src/law.js lawRefuses); the bank still serves
     const bankOnly = ['deposit', 'depositgold', 'depositworn', 'withdraw', 'note', 'cash'], shopOnly = ['buy', 'sell'];
     if (bankOnly.includes(cmd.op) && post.kind !== 'bank') return 'This keeper keeps no bank.';
@@ -5957,7 +6006,7 @@ export class World {
     this.questMoves = [];
     if (!B || !d || !givesAt(d, k.post)) return 'There is no such work here.';
     const SF = this.SF, ch = a.ch;
-    const r: QResult = cmd.act === 'accept' ? questAccept(SF, B, ch, d.id, Date.now() / 1000) : cmd.act === 'claim' ? questClaim(SF, B, ch, d.id) : cmd.act === 'more' ? questMore(SF, B, ch, d.id) : { ok: false, reason: 'Unknown quest command.' };
+    const r: QResult = cmd.act === 'accept' ? questAccept(SF, B, ch, d.id, Date.now() / 1000, season => season === HEARTHWAKE.ID && this.hearthwakeOn()) : cmd.act === 'claim' ? questClaim(SF, B, ch, d.id) : cmd.act === 'more' ? questMore(SF, B, ch, d.id) : { ok: false, reason: 'Unknown quest command.' };
     if (!r.ok) return r.reason;
     this.questMoves = r.given.filter(g => g.id !== 'gold').map(g => ({ def: g.id, qty: g.qty, to: a.characterId } as ItemMove)).concat(r.taken.map(t => ({ def: t.def, qty: t.qty, sid: t.sid, from: a.characterId })));
     this.inventoryChanged(a, true);
@@ -6159,6 +6208,87 @@ export class World {
     for (const pt of this.parties.values()) this.partyStatus(pt);
   }
   /* ---------- MP-08c, guilds and guild wars (server/src/world/guilds.ts; docs/server/GUILDS.md) ---------- */
+  /* ---------- UOR-9b notice boards, UOR-1d escort journeys (src/boards.js SF.BOARD / SF.ESCORT, docs/server/BOARDS.md) ----------
+     Every town's bank keeps a board. board { op: 'read' | 'post' | 'remove', at } is checked against the banker at `at` (alive,
+     within reach, a bank with a town); the answer is combat { k: 'board', town, posts, trips, rest, esc }. A journey is taken, paid
+     and dropped at a bank counter (op 'escort'); its traveller is a 'folk' body that follows the character's trail. */
+  boardsOf(realmId: string) { if (!this.SF || !this.SF.BOARD) return null; let b = this.boardBooks.get(realmId); if (!b) this.boardBooks.set(realmId, b = this.SF.BOARD.create()); return b; }
+  private bankOf(a: Actor, nid: number): { k: Keeper; town: string } | string {
+    if (!this.eco || !this.SF || !this.SF.BOARD) return 'The board is not available.';
+    if (a.ghost) return 'The keeper cannot see you.';
+    const k = this.keeperAt(a.realmId, nid); if (!k) return 'There is no one at that counter.';
+    if (Math.hypot(k.s.x - a.s.x, k.s.y - a.s.y) > this.eco.reach + .5) return 'You are no longer at the counter.';
+    const town = this.SF.BOARD.townOf(k.post); if (!town || k.post.kind !== 'bank') return 'This keeper keeps no notice board.';
+    return { k, town };
+  }
+  private boardView(a: Actor, town: string, msg?: string) {
+    const SF = this.SF, B = SF.BOARD, E = SF.ESCORT, now = this.wall(), st = this.boardsOf(a.realmId), j = this.escorts.journeys.get(a.characterId);
+    const trips = E.TOWNS[town] ? E.offers(town, now).map((o: any) => ({ id: o.id, kind: o.kind, name: o.name, to: o.to, toName: E.TOWNS[o.to].n, pay: o.pay, secs: o.secs })) : [];
+    const rest = Math.max(0, Math.ceil(((this.escorts.rest.get(a.characterId) || 0) - now) / 1000));
+    const esc = j ? { name: j.st.name, kind: j.st.kind, to: j.st.to, toName: E.TOWNS[j.st.to].n, pay: E.fee(j.st), nerve: j.st.nerve, left: Math.max(0, Math.round((j.st.deadline - now) / 1000)) } : null;
+    return { k: 'board', town, townName: B.NAMES[town], posts: B.view(st, town, now, a.accountId), trips, rest, esc, ...(msg ? { msg } : {}) };
+  }
+  board(characterId: string, cmd: { op: string; at: number; title?: string; text?: string; id?: number }): string | null {
+    const a = this.actors.get(characterId); if (!a || !a.ch) return 'The board is not available.';
+    const r = this.bankOf(a, cmd.at); if (typeof r === 'string') return r;
+    const B = this.SF.BOARD, st = this.boardsOf(a.realmId), now = this.wall(); let msg: string | undefined;
+    if (cmd.op === 'post') {
+      const p = B.post(st, { town: r.town, title: cmd.title, body: cmd.text, by: a.info.name, who: a.accountId, now }); if (!p.ok) return p.reason;
+      msg = 'Your notice is pinned. It stays up ' + B.DAYS + ' days.';
+    } else if (cmd.op === 'remove') {
+      const q = st.posts.find((x: any) => x.id === cmd.id); if (q && q.town !== r.town) return 'That notice is not on this board.';
+      const p = B.remove(st, cmd.id, a.accountId, false); if (!p.ok) return p.reason; msg = 'The notice is taken down.';
+    }
+    this.sink(a, 'combat', this.boardView(a, r.town, msg)); return null;
+  }
+  /* a Game Master reads or removes (gm/notices.ts): every notice of the realm with its author's account, or one taken down */
+  gmNotices(realmId: string) { const st = this.boardsOf(realmId); return st ? st.posts.map((p: any) => ({ id: p.id, town: p.town, at: p.at, exp: p.exp, title: p.title, body: p.body, by: p.by, account: p.who })) : []; }
+  gmNoticeRemove(realmId: string, id: number) { const st = this.boardsOf(realmId); if (!st) return null; const r = this.SF.BOARD.remove(st, id, '', true); return r.ok ? r.post : null; }
+  /* a line said overhead by a body that is not a keeper or a townsperson with a routine: those who see it hear it */
+  private folkSay(f: any, text: string) { const m = { nid: f.nid, act: f.act, doing: f.doing, say: text }; for (const v of this.actors.values()) if (v.viewing && v.realmId === f.realmId && v.known.has(f)) this.sink(v, 'folk', m); }
+  private escortCounter(a: Actor, k: Keeper, cmd: CounterCmd): string | null {
+    const SF = this.SF, E = SF.ESCORT, town = SF.BOARD && SF.BOARD.townOf(k.post); if (!town || k.post.kind !== 'bank') return 'This keeper takes no travellers.';
+    const now = this.wall(), j = this.escorts.journeys.get(a.characterId);
+    if (cmd.act === 'take') {
+      if (!E.TOWNS[town]) return 'No traveller asks for an escort from here.';
+      const why = E.takeRefusal(j ? j.st : null, now, town, cmd.offer, this.escorts.rest.get(a.characterId)); if (why) return why;
+      const o = E.offer(cmd.offer, now), st = E.start(o, now), jj = this.escorts.begin(a.characterId, st, this.nextNid++, a.realmId, a.s.x, a.s.y, E.KINDS[o.kind].n, this.worldOf(a.realmId));
+      this.place(jj.f); this.folkSay(jj.f, E.KINDS[o.kind].say);
+      this.sink(a, 'combat', this.boardView(a, town, `${o.name} will pay ${o.pay} gold at the bank in ${E.TOWNS[o.to].n} if you bring them safely. Walk on; they follow.`)); return null;
+    }
+    if (cmd.act === 'drop') {
+      if (!j) return 'You are not escorting anyone.'; const nm = j.st.name; this.escortEnd(a.characterId, 'dropped');
+      this.sink(a, 'combat', this.boardView(a, town, `You send ${nm} on their own way.`)); return null;
+    }
+    const near = !!j && Math.hypot(j.f.s.x - a.s.x, j.f.s.y - a.s.y) <= E.NEAR;
+    const why = E.claimRefusal(j ? j.st : null, now, town, near); if (why) return why;
+    const fee = E.fee(j!.st), r = SF.addItem(a.ch.pack, SF.newItem('gold', fee), SF.EQ.capFor(a.ch)); if (!r.ok) return 'Your pack is too full to take the fee. Make room.';
+    this.inventoryChanged(a, true); const nm = j!.st.name; this.folkSay(j!.f, E.LINES.thanks); this.escortEnd(a.characterId, 'claimed');
+    this.sink(a, 'combat', this.boardView(a, town, `${nm} is safely in ${E.TOWNS[town].n}. The clerk counts out ${fee} gold.`)); return null;
+  }
+  /* end a journey: its traveller leaves the grid. why: 'claimed' | 'dropped' | a SF.ESCORT.END key | null (the character is leaving: nobody to tell) */
+  escortEnd(characterId: string, why: string | null): boolean {
+    const j = this.escorts.journeys.get(characterId); if (!j) return false;
+    this.escorts.journeys.delete(characterId); this.unplace(j.f);
+    const E = this.SF && this.SF.ESCORT; if (!E) return true; const a = this.actors.get(characterId);
+    if (why && why !== 'dropped') this.escorts.rest.set(characterId, this.wall() + (why === 'claimed' ? E.COOL_MS : E.COOL_MS / 2));
+    if (a && why && why !== 'claimed' && why !== 'dropped') this.sink(a, 'combat', { k: 'escort', ph: 'ended', msg: `${j.st.name} ${E.END[why] || 'has gone.'}` });
+    return true;
+  }
+  private escortStep() {
+    const SF = this.SF, E = SF.ESCORT, dt = MV.STEP, pace = SF.WALK * E.SPEED * MV.MOVE_SCALE, now = this.wall(), sec = this.tick % 20 === 9;
+    for (const [id, j] of [...this.escorts.journeys]) {
+      const a = this.actors.get(id); if (!a || !a.ch) { this.escortEnd(id, null); continue; }
+      if (this.escorts.walk(j, a.s.x, a.s.y, this.worldOf(a.realmId), dt, pace)) this.place(j.f);
+      if (!sec) continue;
+      if (a.ghost) { this.folkSay(j.f, E.LINES.bolt); this.escortEnd(id, 'lost'); continue; }
+      const d = Math.hypot(j.f.s.x - a.s.x, j.f.s.y - a.s.y); j.far = d > E.LOST ? j.far + 1 : 0;
+      let threat = false; this.near(a.realmId, j.f.s.x, j.f.s.y, E.NERVE_R, b => { if (b.kind === 'creature') { const c = b as Creature; if (!c.dead && !c.pet && !c.summon && !c.practice && (c.d.temper === 'hostile' || c.d.temper === 'territorial')) threat = true; } });
+      const r = E.tick(j.st, now, threat, j.far);
+      if (r.line) { this.folkSay(j.f, r.line); this.sink(a, 'combat', { k: 'escort', ph: 'nerve', nerve: j.st.nerve, msg: `${j.st.name} is frightened (nerve ${j.st.nerve} of ${E.NERVE}). The fee shrinks.` }); }
+      if (r.end) { this.folkSay(j.f, r.end === 'late' ? E.LINES.late : E.LINES.bolt); this.escortEnd(id, r.end); }
+    }
+  }
   guildsOf(realmId: string): Guilds { let G = this.guildBooks.get(realmId); if (!G) this.guildBooks.set(realmId, G = new Guilds()); return G; }
   /* what a player's public face carries: g (its guild) and ga (the abbreviation, unless the member hides it); nothing while it
      wears a borrowed name (Veiled Identity hides the guild as the classic incognito did) */
@@ -6300,7 +6430,7 @@ export class World {
   }
   /* two guilds now stand at war or allied: both are told (their pages recolour the names they see from the view) */
   private guildRelated(realmId: string, a: Guild, b: Guild, k: RelKind) {
-    if (k === 'war') this.stats.guildWars++;
+    if (k === 'war') { this.stats.guildWars++; const rl = this.folk.get(realmId)?.roadlife; if (rl) rl.addNews({ k: 'war', a: b.name, b: a.name }); }   // Living World part 2: the criers call it (b declared, a accepted)
     this.guildTell(realmId, a, k === 'war' ? GUILD_LINES.atWar(b.name) : GUILD_LINES.allied(b.name));
     this.guildTell(realmId, b, k === 'war' ? GUILD_LINES.atWar(a.name) : GUILD_LINES.allied(a.name));
   }
