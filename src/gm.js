@@ -201,6 +201,8 @@ function gmPlayerHtml() {
     <div class="gmh">Gold</div><div class="gmrow">${[100, 1000, 10000].map(n => `<button type="button" class="gmb" data-gm="gold" data-v="${n}">+${n.toLocaleString()} gold</button>`).join('')}</div>
     <div class="gmh">Teleport</div><div class="gmgrid">${gmPlaces().map(p => `<button type="button" class="gmb gmit" data-gm="tp" data-v="${p.id}"><span>${gmEsc(p.n)}</span><small>${Math.round(p.x)}, ${Math.round(p.y)}</small></button>`).join('')}</div>
     <div class="gmrow"><span>Coordinates</span><input type="number" id="gmtx" value="${Math.round(P.x)}" aria-label="x"><input type="number" id="gmty" value="${Math.round(P.y)}" aria-label="y"><button type="button" class="gmb" data-gm="tpxy">Go</button></div>
+    <div class="gmh">Hearthwake (winter event)</div><div class="gmrow">${['auto', 'on', 'off'].map(m => `<button type="button" class="gmb${(typeof hwMode === 'function' ? hwMode() : 'auto') === m ? ' pri' : ''}" data-gm="hearthwake" data-v="${m}">${m === 'auto' ? 'By the calendar' : m === 'on' ? 'Force on' : 'Force off'}</button>`).join('')}</div>
+    <p class="gmnote">Now ${typeof hwOn === 'function' && hwOn() ? 'running' : 'not running'}. Offline this is kept in this browser only; online, use Game Master in the online menu (it sets the whole realm).</p>
     <div class="gmh">Session</div><div class="gmrow"><button type="button" class="gmb" data-gm="save">Save now</button><button type="button" class="gmb warn" data-gm="signout">Leave Game Master mode</button></div>
     <p class="gmnote">God mode and Unseen are Game Master settings, not part of your saved character. Offline, this GM lock is a convenience, not security.</p>`;
 }
@@ -306,6 +308,7 @@ function gmClick(e) {
   else if (a === 'heal') { P.hp = SF.maxHp(P); P.stam = SF.maxStam(P); P.mana = SF.maxMana(P); P.poison = null; gmSay('Fully healed.'); }
   else if (a === 'res') { if (P.ghost) resurrect(null); P.hp = SF.maxHp(P); P.stam = SF.maxStam(P); P.mana = SF.maxMana(P); gmSay('Resurrected.'); }
   else if (a === 'killnear') { let n = 0; for (const m of ents.slice()) if (m.kind === 'mon' && !m.dead && !m.gone && m.hp > 0 && dist(m, P) <= 14 && !(m.tamed || m.owner)) { killMon(m, P); n++; } gmSay(`Killed ${n} nearby.`); }
+  else if (a === 'hearthwake') { if (typeof hwSetMode === 'function') hwSetMode(v); gmSay(`Hearthwake: ${v === 'auto' ? 'by the calendar' : 'forced ' + v} (${typeof hwOn === 'function' && hwOn() ? 'running' : 'not running'}).`); }
   else if (a === 'gold') { give('gold', +v); save(); gmSay(`Added ${(+v).toLocaleString()} gold.`); }
   else if (a === 'tp') { const p = gmPlaces().find(x => x.id === v); if (p) gmTeleport(p.x, p.y, p.n); }
   else if (a === 'tpxy') gmTeleport(+document.getElementById('gmtx').value, +document.getElementById('gmty').value);
