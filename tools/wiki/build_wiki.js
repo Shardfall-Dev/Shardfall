@@ -53,7 +53,7 @@ add('index', 'Shardfall Wiki', `
 <p class="lead">Shardfall is a sandbox adventure in the spirit of the classic isometric online worlds: no classes, no levels, only skills you raise by doing. It runs in your browser and on your phone, and its setting is the realm of <b>Anniabreen</b>.</p>
 <div class="cards">
 <a class="card" href="getting-started.html"><b>Getting started</b><span>Make a character, pick a town, take your first steps.</span></a>
-<a class="card" href="controls.html"><b>Controls</b><span>Keyboard on a computer, touch on a phone.</span></a>
+<a class="card" href="controls.html"><b>Controls</b><span>Keyboard on a computer, touch on a phone, a controller or Steam Deck.</span></a>
 <a class="card" href="combat.html"><b>Combat</b><span>Hit chance, damage, armour, healing, spells in battle.</span></a>
 <a class="card" href="skills.html"><b>Skills</b><span>All ${SF.SKILL_DEFS.length} skills, what they do and who trains them.</span></a>
 <a class="card" href="magery.html"><b>Magery</b><span>${MAGERY.SPELLS.length} spells in eight circles, with reagents.</span></a>
@@ -111,9 +111,11 @@ ${table(['Input', 'Action'], [
   ['<kbd>Tab</kbd>', 'War mode / peace mode: you only attack in war mode, with your weapon raised'],
   ['<kbd>Space</kbd>', 'Attack your target (takes war mode first); again to stop'],
   ['<kbd>Q</kbd>', 'Cycle through nearby targets'],
-  ['<kbd>B</kbd>', 'Apply a bandage to yourself'],
+  ['<kbd>F</kbd>', 'Apply a bandage to yourself'],
   ['<kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd>', 'Hotbar slots'],
-  ['<kbd>C</kbd>', 'Open your paper doll and backpack'],
+  ['<kbd>C</kbd> <kbd>B</kbd>', 'Character (paper doll) / backpack'],
+  ['<kbd>L</kbd> <kbd>P</kbd> <kbd>K</kbd> <kbd>M</kbd> <kbd>O</kbd>', 'Journal, spellbook, skills, world map, options'],
+  ['<kbd>Enter</kbd>', 'Say something (the words appear over your head)'],
   ['<kbd>Esc</kbd>', 'Cancel, clear target, close a window'],
 ])}
 <h2>Phone and tablet</h2>
@@ -125,8 +127,32 @@ ${table(['Input', 'Action'], [
   ['Tap the bones of a fallen creature', 'Loot it'],
   ['Menu button', 'Skills, spellbook, backpack, options'],
 ])}
-<h2>Shortcuts being added</h2>
-<p>${soon('Single-key shortcuts for the main windows are built and waiting for the next release. Until then the controls above are what the game uses.')}</p>`);
+<p>Every window and action key can be changed in Options &gt; Key bindings.</p>
+<h2>Controller</h2>
+<p>Any standard controller works in the browser (Xbox, PlayStation, Steam Deck): press a button once the game is open. Each button does what its key does, so a key you rebind moves its button with it. There are no combat ability buttons: you arm your swings and your weapon does the rest.</p>
+${table(['Button', 'Action'], [
+  ['Left stick', 'Walk; hold <b>LT</b> to run'],
+  ['<b>A</b>', 'Interact (talk, gather, loot, open), or press the highlighted window button'],
+  ['<b>B</b>', 'Back: close a window, cancel, clear the target'],
+  ['<b>X</b>', 'Attack your target (arm your swings)'],
+  ['<b>Y</b>', 'War mode / peace mode'],
+  ['<b>RT</b>', 'Next target'],
+  ['<b>LB</b> / <b>RB</b>', 'Backpack / Character (paper doll)'],
+  ['D-pad', 'Hotbar 1, 2, 3 (left, up, right); bandage yourself (down)'],
+  ['Right stick', 'Move the highlight between the buttons of the open window'],
+  ['<b>View</b> / <b>Menu</b>', 'World map / Options'],
+  ['<b>L3</b> / <b>R3</b>', 'Say something / Journal'],
+])}
+<p>Windows never stop you walking: the left stick keeps working with the backpack or your skills open, as the keys do.</p>
+<h2>Playing on Steam Deck</h2>
+<ul>
+<li><b>Desktop Mode:</b> open the game's page in the browser and press F11 (or the browser's full-screen button) for the whole 1280 × 800 screen.</li>
+<li><b>Game Mode:</b> in Desktop Mode, add the browser to Steam as a non-Steam game, set its launch options to open the game's page full screen, then start it from your library. In its controller settings choose the <i>Gamepad with Mouse Trackpad</i> layout, so the sticks and buttons reach the game and the right trackpad stays a mouse.</li>
+<li>The first time the game sees the Deck's controller it switches Options &gt; Window size to <b>Handheld</b>: bigger windows, health bars, log and buttons for the small sharp screen. Pick another size there at any time.</li>
+<li>The touchscreen works like a phone's: drag on the left of the screen to walk, tap to select. The right trackpad works like a mouse.</li>
+<li>To type a line, press <b>L3</b> and then <b>Steam</b> + <b>X</b> for the on-screen keyboard.</li>
+<li>For a longer battery, cap the frame rate at 30 or 40 in the Deck's performance menu: the game plays the same at a lower frame rate.</li>
+</ul>`);
 
 /* ---------------- combat ---------------- */
 const armorRows = Object.entries(SF.ARMOR_AR).filter(([k]) => k !== 'none').map(([k, v]) => [cap(k), v]);
@@ -296,6 +322,7 @@ const townNames = Object.assign({}, TOWN);
 let wd = `<p>Anniabreen is an original realm: a mainland of forest, ridge and river, a string of river islands, and a handful of towns joined by roads, ferries and packet boats. Towns are protected ground: guards fight there. Wilderness between them is not.</p>\n<p><b>Abeerdoom</b> is the royal capital and the town new characters start in. It stands in the Crownlands, west of the old mainland, on both banks of the River Abbe: West Bank on Exchange Square beside the moated Royal Castle, East Bank across the water (both banks share one ledger), five bridges, the Royal Docks with a packet to Vespar, and a moongate outside the East Gate. Lord Scottish, King of Abeerdoom, holds court in the Great Hall from 9 to 18. The cemetery beyond the north-west corner is unguarded: inside its iron fence lie the Royal Mausoleum, the Chapel of Rest, a crypt and rows of graves, and its dead are easy first loot, with more rising at night. North-east of the city is the King’s Mine, where you can mine the mountain face and the whole cave floor (the back of the cave holds better ore); outside it are a forge and anvil, a smith who trains, the mine foreman, and Hammer &amp; Mail for armour and weapons.</p>
 <h2>Starting towns</h2>${table(['Town', 'About', 'Services'], CR.TOWNS.map(t => [`<b>${esc(t.n)}</b>`, esc(t.d), esc((t.services || []).join(', '))]))}
 <h2>Shops and prices</h2><p>Every shopkeeper has real stock and a purse. What you buy leaves the shelf, and when a keeper's swords are gone they are gone until more are made from the town's own ore, logs or fish, so a town whose miners are idle runs short of metal goods. Scarce goods cost up to half again the usual price and a glut sells cheaper. A keeper pays you only from the purse, which refills through the day, so sell a big haul across several shops. Online, each shop's purse is shared by everyone playing: it holds 1,000 gold and refills about 150 gold an hour, and what players spend there tops it up. Bandages, arrows, reagents, food and basic tools never run out, though they cost more when stock is low. The travelling merchant's cargo restocks the town he reaches, unless raiders take it on the road.</p>
+<h2>Repairs at a keeper</h2><p>Weapons and armour wear as you fight: a weapon with every blow it lands, armour where you are struck. Worn kit is weaker. Any keeper who works a craft will mend it for gold, in their shop's <b>Repair</b> tab: armourers and smiths mend metal, tailors and tanners mend cloth and leather, fletchers and bowyers mend bows, carpenters mend wooden pieces. The price grows with the wear and with what the piece is worth (${Math.round(SF.NPC_REPAIR.perPoint * 1000) / 10} % of its shop price for each point of condition, at least ${SF.NPC_REPAIR.min} gold). Like any repair it may cost a little of the piece's maximum condition, and a piece worn under 40 % of its first maximum must be replaced. With the right crafting skill and a repair kit you can mend your own kit at a forge, anvil or workbench instead.</p>
 <h2>Upstairs</h2><p>Some buildings in Abeerdoom have a second storey: the King’s Rest, with guest rooms off a passage upstairs, and a handful of town houses. Walk onto the wooden stair inside to go up, and step into the opening by the railing to come back down. Upstairs the roof lifts away and you look out over the street; downstairs the floor above is hidden, as in any house you stand in.</p>
 <h2>Hearthwake</h2><p>Every winter, from 18 December to 6 January, Anniabreen keeps Hearthwake, its midwinter feast: snow lies in the towns and falls outdoors (Options → Winter snow turns it off), and a lit fir and lanterns stand by every town shrine. Maud Ashgrove, innkeeper of the King’s Rest in Abeerdoom, has three errands for the feast on her Work tab: four pine logs for her hearth, the Hearthwake greeting carried to Brother Cael, Hal Brightwater and Aldous Penwright, and two of the restless dead laid to rest. The last pays a Hearthwake star, a keepsake. Errands taken during the feast can be finished after it.</p>
 <h2>Your own ship</h2><p>Bram Keelson at Kingsway Shipwrights on Abeerdoom's docks sells ship deeds: a <b>small sloop</b> (7,500 gold, 7 × 3 paces) and a <b>caravel</b> (9,500 gold, 9 × 3 paces, a bigger hold), paid from your pack and then your bank. Use the deed from your backpack and tap open, deep water beside a pier or the shore. She comes with two keys: one in your pack, one at the bank. Interact by her plank to board. Whoever holds the key gives the orders: say <i>Raise anchor</i>, <i>Forward</i>, <i>Back</i>, <i>Left</i>, <i>Right</i>, <i>Forward one</i>, <i>Turn left</i>, <i>Turn right</i>, <i>Come about</i>, <i>Stop</i> or <i>Drop anchor</i> aloud, or use the helm bar at the foot of the screen, and the tillerman answers. Everyone on deck sails with her. The hold by the forward hatch takes your goods, and anyone aboard may take them out, so lock her planks with the key when you leave her. A key can be looted or stolen like anything else, and whoever holds it is her captain. A ship nobody uses wears away and sinks after nine days with her hold; dry-dock her (empty, at a pier) to turn her back into a deed. Ships work the same in the online realm, where the server keeps them: only the key holder's orders are obeyed, other players board by an open plank, and anyone aboard may take from the hold (a Greenhand not from another's ship).</p>

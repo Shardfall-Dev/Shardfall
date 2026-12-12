@@ -5,7 +5,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="screen-orientation" content="landscape">
-<title>Shardfall v0.279</title>
+<title>Shardfall v0.284</title>
 
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@400;600;700&family=Alegreya+Sans:wght@400;500;700&family=Cinzel:wght@600;700&display=swap" rel="stylesheet">
@@ -418,6 +418,9 @@ body.portrait #tgt.pop-in{animation:popin .12s ease-out}
   background:linear-gradient(rgba(255,238,200,.035),rgba(0,0,0,.14)),repeating-linear-gradient(96deg,rgba(255,255,255,.012) 0 2px,rgba(0,0,0,.03) 2px 5px),linear-gradient(162deg,#382819,#251a11 55%,#1b130c);
   border:1px solid #8e7040;border-radius:7px;box-shadow:inset 0 0 0 1px #110b06,inset 0 0 0 2px rgba(205,166,96,.2),0 10px 26px rgba(0,0,0,.6)}
 #panel,#eqwin,#menuScr{transform:scale(var(--uis));transform-origin:0 0}
+/* Handheld interface size (Steam Deck, 7-inch 1280 × 800): the HUD grows with the windows; controller highlight (src/gamepad.js) */
+body.hh #me,body.hh #obj,body.hh #log,body.hh #act,body.hh #topr,body.hh #tgt,body.hh #chips,body.hh #owbar{zoom:1.25}
+.gpf{outline:3px solid #ffd060!important;outline-offset:2px;box-shadow:0 0 12px rgba(255,208,96,.6)!important}
 #panel{left:8px;top:8px;width:min(480px,calc((100vw - 16px) / var(--uis)));max-height:calc((100vh - 16px) / var(--uis))}
 #panel:focus,#eqwin:focus,#menuScr:focus{outline:none}
 #panel[data-kind=bag]{width:min(352px,calc((100vw - 12px) / var(--uis)))}

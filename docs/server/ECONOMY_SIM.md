@@ -4,7 +4,7 @@ Backlog task MP-06-03 ([MP_BACKLOG.md](MP_BACKLOG.md)). Code: `tests/server/econ
 `tests/server/unit/economy-sim.test.ts` (a short run in every unit-test run).
 
 ```
-npm run test:economy -- --days 30 --bots 30 --online 10 --seed 1 [--miners 0.15] [--step 10] [--report econ.json]
+npm run test:economy -- --days 30 --bots 30 --online 10 --seed 1 [--miners 0.15] [--step 10] [--houses 0.4] [--simple] [--report econ.json]
 ```
 
 It exits 1 if any check below failed. A 30-day run takes about 13 minutes on one cloud core.
@@ -28,6 +28,18 @@ armour piece they can wear (up to a quarter of their worth), wear it and sell ba
 Every one of those is the server's own command (`World.counter` buy / sell / train / deposit / withdraw, `World.item` take /
 split / equip / drop), so the prices, the shelves, the purses and the journal rows are the server's.
 
+### Full play (the default since 2026-12-12, [GOLD_SINKS.md](../design/GOLD_SINKS.md))
+
+The run above was every hunter a swordsman who bought bandages and nothing else (`--simple` still plays it that way). Full play
+adds what players pay for: hunters are warriors (45 %), archers (25 %) and mages (30 %, hunting the dungeons only). Archers buy
+arrows (500, topped up under 250) and shoot one a landed blow; mages buy reagents for 150 casts (topped up under 75) and cast
+one spell a ~25 points of a creature's health (Aether Bolt in the first dungeon tiers, Flame Pillar deep). A fight wears the
+weapon (25 / its durability a landed blow, a blow every 2.5 s of fight) and the struck region's armour (0.2 a blow, one every 6 s),
+the server's combat.ts numbers. In town every piece under 70 % is mended at a keeper who works its craft (`counter repair`, the
+`repair` sink); a piece too worn to mend is sold and bought new. 40 % of characters (`--houses`) buy the cheapest house deed once they
+hold its price and 10,000 more. Purchases take at most what the shelf holds and 100 at a time, then one at a time from an
+essential's emergency stock. The report adds `sinkShare`, `recurringShare` (without house deeds) and `lastWeekSinkShare`.
+
 ### Shortcuts (only here; each is marked SHORTCUT in the code)
 
 - Travel is a teleport, and a town visit costs 2 minutes.
@@ -38,7 +50,9 @@ split / equip / drop), so the prices, the shelves, the purses and the journal ro
 - Mining adds 25 ore every 34 s (the `shop_purses.py` rate) with the journal row the server's gather writes.
 - A bandage is used every third kill, with the row the server's `use` writes.
 - A new character's purse gets the `starter` row the database's creation transaction writes.
-- Nobody dies, crafts, trades with another player, buys reagents, potions or arrows, or pays for repairs.
+- Nobody dies, crafts or trades with another player. In `--simple` play nobody buys reagents, potions or arrows or pays for repairs; in
+  full play nobody buys potions or scrolls, places a house or pays its upkeep.
+- Full play: a fight's blows are counted from its length, not swung; a mage casts without mana or a spellbook.
 
 ## The checks
 
@@ -95,11 +109,17 @@ Three runs of 30 game days (60 hours of world time), 30 characters, about 10 onl
   3,300 an online hour per character), and nothing takes it back: deaths only move gold (full loot), lessons end at 33.0, and
   bought gear is sold back. The sim's characters never die, never repair and buy no reagents, potions or arrows, so real sinks are
   higher, but not twenty times higher. Loot gold, not the shops, is where new gold comes from (85 %). Whether that needs a sink
-  (repairs, housing, upkeep, a gold-for-service NPC) is the owner's economy decision; nothing was changed here.
+  (repairs, housing, upkeep, a gold-for-service NPC) was the owner's economy decision; answered 2026-12-12 ([GOLD_SINKS.md](../design/GOLD_SINKS.md)).
 - **The living market is calm**: prices drift up about 2.5 % in 30 game days, nothing sold out and no essential fell to emergency
   stock with ten online; Tobin made about 150 runs and delivered about 2,200 goods.
 - **The kill rate** measured with town visits (49–51 an online hour) is a little under the `shop_purses.py` estimate (53–78), so
   that script's hourly income is, if anything, high.
+
+## Results with full play (2026-12-12, `main` v0.275 + paid repairs)
+
+Two runs of 30 game days: sinks took back **34.7 %** (seed 434) and **30.4 %** (seed 1) of the new gold, 33.1 % and 25.0 % without
+the one-off house deeds, against 6.8 % for the simple run of the same build and seed. Supply growth at the end fell from +4.4 % to
++3.1 % a day. Full table and reading: [GOLD_SINKS.md](../design/GOLD_SINKS.md). The simple results above stand as the 2026-12-07 record.
 
 ## Not covered
 

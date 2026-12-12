@@ -85,6 +85,7 @@ function keysPanel() {
     h += `<div class="optrow"><span class="nm">${esc(n)}</span><span><button class="btn sm kbkey ${on ? 'ac' : ''}" data-a="kbset" data-id="${id}" aria-label="Key for ${esc(n)}: ${k ? k.toUpperCase() : 'none'}">${on ? 'Press a key…' : k ? k.toUpperCase() : 'None'}</button>${k && !on ? `<button class="btn sm" data-a="kbclear" data-id="${id}" aria-label="Clear key for ${esc(n)}">×</button>` : ''}</span></div>`;
   }
   if (!defs.some(d => d[3] === 'Spells')) h += '<div class="sec">Spells</div><p class="note">Spells in your spellbook appear here.</p>';
+  if (typeof GP_HELP !== 'undefined') h += '<div class="sec">Controller</div><p class="note">' + (GP.on ? 'Controller connected.' : 'Connect a controller (Steam Deck, Xbox, PlayStation) and press any button.') + ' Buttons follow the keys above, so a rebound key moves with its button.</p>' + GP_HELP.map(([b, n]) => `<div class="optrow"><span class="nm">${esc(n)}</span><span class="note">${esc(b)}</span></div>`).join('');
   h += `<div class="sec">Reset</div><div class="grid2">${btn('kbreset', 'Back to default keys')}${btn('open', 'Back to Options', { p: 'menu' })}</div>`;
   return ['Key bindings', h];
 }

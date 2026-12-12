@@ -13,7 +13,7 @@ import adapter = require('../../../shared/game-rules-adapter');
 import { loadTerrain } from '../../../server/src/world/terrain';
 import { loadPopulation, worldClock, CLOCK_EPOCH_MS } from '../../../server/src/world/creatures';
 import { loadTownsfolk, checkTownsfolk } from '../../../server/src/world/townsfolk';
-import { checkRoadlife } from '../../../server/src/world/roadlife';
+import { checkRoadlife, ROAD } from '../../../server/src/world/roadlife';
 import { World, type Actor } from '../../../server/src/world/world';
 
 const ROOT = path.join(__dirname, '..', '..', '..');
@@ -120,4 +120,42 @@ test('the starter grounds roll only the peaceful kinds and single starter-fair b
   }
   assert.deepEqual(RL.encRoll(RL.code(2, 'forest', false), 3, 4, 77), RL.encRoll(RL.code(2, 'forest', false), 3, 4, 77));
   assert.equal(RL.encRoll(0, 3, 4, 77), null);
+});
+
+test('tick cost: encounters a character can see stay past their time without asking the realm every tick for every member (soak 2026-12-12)', () => {
+  /* The 2-hour soak's tick doubled over the first hour: encounters next to idle characters stay (nobody may watch one vanish), fill
+     up to the cap, and each one used to list every character and ask who could see each member every tick, a cost of encounters ×
+     characters that grew all hour. Now the characters are listed once a tick and an old encounter's leave test runs every
+     ROAD.leaveEvery ticks. */
+  const W0 = world(11); W0.w.openRealm('realm'); const rl = roadOf(W0.w), g = RD.grid;
+  let cell: number[] | null = null;
+  for (let i = 0; i < g.codes.length && !cell; i++) { const c = RL.decode(g.codes[i]); if (!c || c.starter || c.band < 2) continue; const x = (i % g.w) * 48 + 24, y = Math.floor(i / g.w) * 48 + 24, s = COL.nearestStand(T.world, x, y, 6); if (s && !W0.w.populations.get('realm')!.prot(s.x, s.y)) cell = [i % g.w, Math.floor(i / g.w), s.x, s.y, g.codes[i]]; }
+  const [cx, cy, x, y, code] = cell!; join(W0.w, x, y); for (let k = 0; k < 6; k++) join(W0.w, x + 2 + k, y, 'Idle' + k);
+  const kinds: string[] = [];
+  for (let s = 0; s < 5000 && rl.enc.length < 6; s++) { const r = RL.encRoll(code, cx, cy, s); if (r && r.people && !kinds.includes(r.kind + s % 3)) { kinds.push(r.kind + s % 3); rl.start(r, { x, y }); } }
+  assert.ok(rl.enc.length >= 3, 'encounters started: ' + rl.enc.length);
+  for (const E of rl.enc) { E.t0 -= RL.ENC.life + 1; E.walk = false; }   // over their time, standing beside the characters
+  const host = (rl as any).host; let chars = 0, seen = 0; const c0 = host.chars, s0 = host.seen;
+  host.chars = (r: string) => { chars++; return c0(r); }; host.seen = (r: string, px: number, py: number) => { seen++; return s0(r, px, py); };
+  const n = rl.enc.length, members = rl.enc.reduce((a, E) => a + E.members.length, 0), TK = 200;
+  steps(W0.w, TK);
+  assert.equal(rl.enc.length, n, 'seen encounters stay');
+  assert.ok(chars <= TK + TK / 20 + 2, `the characters are listed once a tick for every encounter (${chars} lists in ${TK} ticks)`);   // + the once-a-second roll
+  assert.ok(seen <= members * Math.ceil(TK / ROAD.leaveEvery) + members, `who can see a member is asked every ${ROAD.leaveEvery} ticks, not every tick (${seen} asks, ${members} members, ${TK} ticks)`);
+  for (const id of ['Wren', 'Idle0', 'Idle1', 'Idle2', 'Idle3', 'Idle4', 'Idle5']) W0.w.remove(id);
+  steps(W0.w, ROAD.leaveEvery + 1);
+  assert.equal(rl.enc.length, 0, 'unseen, they all go within a leave test');
+});
+
+test('a character who stands still has at most ROAD.cap encounters about them, as offline, however many slots go by (soak 2026-12-12)', () => {
+  /* The soak's encounters stayed beside idle characters (seen) and new ones kept coming slot after slot until the realm's cap
+     (3 for every 4 characters): hundreds of extra bodies in view by the hour, and the interest scan grew with them. */
+  const W0 = world(11); W0.w.openRealm('realm'); const rl = roadOf(W0.w), g = RD.grid;
+  let cell: number[] | null = null;
+  for (let i = 0; i < g.codes.length && !cell; i++) { const c = RL.decode(g.codes[i]); if (!c || c.starter || c.band < 2) continue; const x = (i % g.w) * 48 + 24, y = Math.floor(i / g.w) * 48 + 24, s = COL.nearestStand(T.world, x, y, 6); if (s && !W0.w.populations.get('realm')!.prot(s.x, s.y)) cell = [i % g.w, Math.floor(i / g.w), s.x, s.y, g.codes[i]]; }
+  const [, , x, y] = cell!; for (let k = 0; k < 12; k++) join(W0.w, x + (k % 4) * .8, y + Math.floor(k / 4) * .8, 'Idle' + k);   // the realm's cap is 9 encounters
+  const w = W0.w as any; let most = 0;
+  for (let k = 0; k < 120; k++) { w.tick += Math.round(RL.ENC.slot / MV.STEP); rl.think(); most = Math.max(most, rl.around(x, y)); }
+  assert.ok(rl.stats.encounters >= ROAD.cap, 'encounters came: ' + rl.stats.encounters);
+  assert.ok(most <= ROAD.cap && rl.enc.length <= ROAD.cap, `at most ${ROAD.cap} about them (most ${most}, ${rl.enc.length} in the realm)`);
 });
