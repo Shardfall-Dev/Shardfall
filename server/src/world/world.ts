@@ -2383,18 +2383,18 @@ export class World {
     const store = this.houseStore; if (!store || typeof store.loadItems !== 'function') return;
     const rules = adapter.load(), SF = rules.SF, m = this.housesOf(realmId), seen = new Set<string>(), inside: { sid: string; h: House; t: HouseThing }[] = [];
     const rows = await store.loadItems(realmId);
-    if (rows.length >= HOUSING.itemLoadLimit) skipped.push({ id: 'items', why: 'the realm\'s house items reached the load limit (' + HOUSING.itemLoadLimit + '): the rest are not served' });   // review I1
+    if (rows.length >= HOUSING.itemLoadLimit) for (const hh of m.values()) hh.held = true; if (rows.length >= HOUSING.itemLoadLimit) skipped.push({ id: 'items', why: 'the realm\'s house items reached the load limit (' + HOUSING.itemLoadLimit + '): the rest are not served' });   // review I1
     for (const r of rows) {
       const o = thingFromRow(r), h = o ? m.get(o.house) : undefined;
       const ok = !!o && !!h && !seen.has(o.sid) && Object.prototype.hasOwnProperty.call(SF.ITEMS, o.thing.it.id) && Number.isSafeInteger(o.thing.it.qty) && o.thing.it.qty >= 1
         && rules.checkStoredItem({ item_def: o.thing.it.id, qty: o.thing.it.qty, container: 'pack', slot: null }) === null;
-      if (!ok) { skipped.push({ id: 'item:' + String(r && r.id), why: !o ? 'unreadable house item' : !h ? 'house item of a house not standing' : 'bad house item' }); this.stats.houseItemsSkipped++; continue; }
+      if (!ok) { if (h) h.held = true; else if (r && m.get(String(r.house_id))) m.get(String(r.house_id))!.held = true; skipped.push({ id: 'item:' + String(r && r.id), why: !o ? 'unreadable house item' : !h ? 'house item of a house not standing' : 'bad house item' }); this.stats.houseItemsSkipped++; continue; }
       seen.add(o!.sid);
       if (o!.thing.st === 'in') { inside.push({ sid: o!.sid, h: h!, t: o!.thing }); continue; }
       h!.store.set(o!.sid, o!.thing); this.stats.houseItemsLoaded++;
     }
     for (const x of inside) {   // contents after their containers
-      const b = x.h.store.get(x.t.box!); if (!b || b.st !== 'secure') { skipped.push({ id: 'item:' + x.sid, why: 'house item in a container that is not there' }); this.stats.houseItemsSkipped++; continue; }
+      const b = x.h.store.get(x.t.box!); if (!b || b.st !== 'secure') { x.h.held = true; skipped.push({ id: 'item:' + x.sid, why: 'house item in a container that is not there' }); this.stats.houseItemsSkipped++; continue; }
       x.t.x = b.x; x.t.y = b.y; x.h.store.set(x.sid, x.t); this.stats.houseItemsLoaded++;
     }
     for (const h of m.values()) stamp(SF, [...h.store.values()].map(t => t.it));
@@ -2967,11 +2967,19 @@ export class World {
     const h = this.houseFor(a, cmd.id); if (!h) return 'That house is gone.';
     const ch = a.ch, SF = this.SF, rs = HS.rects(h.plan, h.x, h.y, h.side);
     const why = HS.demolishRefusal({ role: this.roleIn(h, a), dead: a.ghost, inside: HS.inside(rs, Math.floor(a.s.x), Math.floor(a.s.y)),
-      combatAgo: a.war ? 0 : this.now - a.lastCombat, stored: h.store.size, ...this.handsOf(h) });
+      combatAgo: a.war ? 0 : this.now - a.lastCombat, stored: h.store.size, held: !!h.held, ...this.handsOf(h) });
     if (why) return why;
+    /* review M1: the running week's share is paid now (purse, then pack, then bank: a 'housing' sink), so taking a house down and
+       placing it again never skips a fee */
+    const owe = HS.decayOn ? HS.weekSoFar(h.up, this.houseClock(h.realmId)) : 0, purse0 = Math.max(0, Math.floor(h.up.purse || 0));
+    const fromPurse = Math.min(purse0, owe), rest = owe - fromPurse, inPack = this.SF.count(a.ch.pack, 'gold'), inBank = this.SF.count(a.ch.bank, 'gold');
+    if (rest > inPack + inBank) return 'Taking it down settles this week\'s upkeep so far: ' + owe.toLocaleString('en-GB') + ' gold (purse, then backpack, then bank).';
     for (const t of this.trades.values()) if (sideOf(t, a.characterId)) return 'Finish or cancel your trade first.';
-    const deed = SF.newItem(HS.deedId(h.plan), 1, null), purse = Math.max(0, Math.floor(h.up.purse || 0)), key = 'house:' + h.id;
+    const deed = SF.newItem(HS.deedId(h.plan), 1, null), purse = purse0 - fromPurse, key = 'house:' + h.id;
     if (!SF.ITEMS[deed.id]) return 'That house has no deed in this build.';
+    const fp = Math.min(inPack, rest);
+    if (fp && !SF.removeQty(ch.pack, 'gold', fp)) return 'Not enough gold.';
+    if (rest - fp && !SF.removeQty(ch.bank, 'gold', rest - fp)) throw new Error('the bank held that gold a moment ago');   // World.command puts the pack back
     const m = this.housesOf(a.realmId), offers = this.houseOffers.get(h.id), upW = this.upWritten.get(h.id);
     const put = (it: any) => { if (!SF.addItem(ch.pack, it, SF.EQ.capFor(ch)).ok) SF.addItem(ch.bank, it); };
     m.delete(h.id); this.houseOffers.delete(h.id);
@@ -2982,11 +2990,13 @@ export class World {
       put(deed); if (purse) put(SF.newItem('gold', purse, null));
       stamp(SF, allItems(ch));
       gone.push({ id: h.id, realmId: h.realmId, owner: h.owner }); this.houseGone.set(a.characterId, gone);
+      if (owe && this.ledger) this.ledger.character(a.characterId, { realm: a.realmId, op: 'house.upkeep', category: 'housing', gold: -owe, moves: { [key]: -fromPurse, [a.characterId]: -rest }, items: [], detail: { house: h.id, part: 1 } });
+      if (owe) { this.stats.houseUpkeepGold += owe; }
       if (this.ledger) this.ledger.character(a.characterId, { realm: a.realmId, op: 'house.demolish', moves: purse ? { [key]: -purse, [a.characterId]: purse } : {},
         items: [{ sid: deed.sid, def: deed.id, qty: 1, from: key, to: a.characterId } as ItemMove], detail: { house: h.id, plan: h.plan } });   // a move: the deed and the purse come back, no gold made or lost
       const ev = { k: 'house', op: 'remove', id: h.id };
       for (const v of this.actors.values()) if (v.viewing && v.realmId === a.realmId) { this.sink(v, 'combat', ev); if (v.houseIn === h.id) v.houseIn = undefined; }
-      this.sink(a, 'combat', { k: 'house', op: 'done', id: h.id, msg: 'The house folds back into its deed' + (purse ? ', and the upkeep purse\'s ' + purse.toLocaleString('en-GB') + ' gold is yours again.' : '.') + ' It is in your backpack (or bank).' });
+      this.sink(a, 'combat', { k: 'house', op: 'done', id: h.id, msg: (owe ? 'This week\'s upkeep so far: ' + owe.toLocaleString('en-GB') + ' gold. ' : '') + 'The house folds back into its deed' + (purse ? ', and the upkeep purse\'s ' + purse.toLocaleString('en-GB') + ' gold is yours again.' : '.') + ' It is in your backpack (or bank).' });
       this.inventoryChanged(a, true);
     } catch (e) {   // put the realm back (World.command puts the character and the journal back)
       m.set(h.id, h); if (offers) this.houseOffers.set(h.id, offers); if (upW !== undefined) this.upWritten.set(h.id, upW);
@@ -3010,6 +3020,7 @@ export class World {
     if (!this.atSign(a, h)) return 'Walk up to the sign, or step inside.';
     const t = this.houseTarget(a, cmd.nid);
     const why = this.transferWhy(h, a, t); if (why) return why;
+    const live = this.houseOffers.get(h.id); if (live && live.until >= this.now) return 'Wait for an answer to your offer (' + Math.ceil(live.until - this.now) + ' s).';   // review L2: no stream of offers
     this.houseOffers.set(h.id, { from: a.characterId, to: t!.characterId, until: this.now + HS.TRANSFER.OFFER_S });
     const plan = HS.plan(h.plan)!, tn = shownName(t!.mg as Guise, t!.info.name);
     this.sink(t!, 'combat', { k: 'house', op: 'offer', id: h.id, name: h.name, plan: plan.n, from: shownName(a.mg as Guise, a.info.name), s: HS.TRANSFER.OFFER_S });

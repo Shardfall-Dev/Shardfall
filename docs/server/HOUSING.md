@@ -251,6 +251,12 @@ Design section 8. Rules in `shared/housing.js` (`demolishRefusal`, `transferRefu
   (both ask for a second tap); an offer opens a small Accept / Decline window for its 30 s.
 - Tests: `tests/server/unit/housing.test.ts` (MP-08h-06: the protocol, the shared rules, demolish with the purse and the row deleted,
   a transfer offered, declined and accepted, a transfer the database refuses, the buy-back).
+- **Security review (MP-08h-06)**: no high findings. Fixed: taking a house down settles the running week's share of the fee
+  (`H.weekSoFar`: purse, then pack, then bank; journal `house.upkeep`, `housing`), so demolishing and placing again never skips a week
+  (M1); a house whose item rows the loader skipped (`House.held`) cannot be demolished, so those rows never go with it (L1); one live
+  offer per house, and a refusal never says whether someone's account owns a house (L2). Left low: a transfer back and forth changes
+  the locks for free (it needs two accounts working together); a transfer the database refuses marks the taker's account as owning a
+  house until their next hello.
 - **Not built here**: the title deed in the trade window (UOR-3g's own sale through trade; it touches `server/src/world/trade.ts`,
   which the pet trade in #465 changes); key copies; offline houses (#460).
 

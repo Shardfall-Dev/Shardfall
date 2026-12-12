@@ -688,9 +688,11 @@ test('MP-08h-06: the shared rules for demolish and transfer', () => {
   const t = { role: 'owner' as const, target: true, dist: 1, targetHouses: 0, targetKnown: true };
   assert.equal(H.transferRefusal(t), null);
   assert.match(H.transferRefusal({ ...t, dist: 5 })!, /within 3 m/);
-  assert.match(H.transferRefusal({ ...t, targetHouses: 1 })!, /already owns a house/);
+  assert.match(H.transferRefusal({ ...t, targetHouses: 1 })!, /cannot take a house/);
+  assert.match(H.demolishRefusal({ ...base, held: true })!, /Game Master/);
+  assert.equal(H.weekSoFar(H.fresh('cottage_timber', 0), 0), 0); assert.equal(H.weekSoFar(H.fresh('cottage_timber', 0), H.WEEK / 2), FEE / 2); assert.equal(H.weekSoFar(H.fresh('cottage_timber', 0), 2 * H.WEEK), FEE);
   assert.match(H.transferRefusal({ ...t, self: true })!, /already yours/);
-  assert.match(H.transferRefusal({ ...t, targetKnown: false })!, /looked up/);
+  assert.match(H.transferRefusal({ ...t, targetKnown: false })!, /just now/);
   assert.match(H.transferRefusal({ ...t, role: 'coowner' })!, /Only the owner/);
   assert.equal(H.buyBack('cottage_timber'), Math.floor(H.PLANS.cottage_timber.price * 0.7)); assert.equal(H.buyBack('tower_stone'), null, 'a later plan has no deed');
 });
@@ -708,13 +710,16 @@ test('MP-08h-06: demolish folds the house back into its deed with the purse; the
   assert.match(w.house('Lord', { op: 'demolish', id: h.id })!, /Release every lock down/);
   assert.equal(w.house('Lord', { op: 'release', id: h.id, item: box.sid }), null); await commit(env, 'Lord'); L.takeCharacter('Lord');
   h.up.unpaid = 1; assert.match(w.house('Lord', { op: 'demolish', id: h.id })!, /owes upkeep/); h.up.unpaid = 0;
+  h.held = true; assert.match(w.house('Lord', { op: 'demolish', id: h.id })!, /Game Master/, 'rows the loader skipped would go with it'); h.held = false;
+  env.clock.t += H.WEEK / 2;   // review M1: half a week lived: half a week's fee is settled from the purse first
   const g0 = SF.count(a.ch.pack, 'gold') + bankGold(a);
   assert.equal(w.house('Lord', { op: 'demolish', id: h.id }), null);
   assert.equal(w.housesOf('realm').size, 0, 'the house is gone'); assert.equal(COL.houseAt(w.worldOf('realm'), s.x + 2.5, s.y + 3), false, 'and its floor');
   assert.equal(SF.count(a.ch.pack, 'deed_cottage_timber') + SF.count(a.ch.bank, 'deed_cottage_timber'), 1, 'the deed is back, once');
-  assert.equal(SF.count(a.ch.pack, 'gold') + bankGold(a), g0 + FEE, 'the purse comes back');
+  assert.equal(SF.count(a.ch.pack, 'gold') + bankGold(a), g0 + FEE - FEE / 2, 'the purse comes back, less the half week');
+  const up = L.takeCharacter('Lord'); const uj = up.find(e => e.op === 'house.upkeep')!; assert.equal(uj.category, 'housing'); assert.equal(uj.gold, -FEE / 2); L.putBackCharacter('Lord', up);
   assert.equal(lastHouse(out, c, 'remove').id, h.id, 'everyone hears it');
-  const j = L.takeCharacter('Lord').find(e => e.op === 'house.demolish')!; assert.ok(j); assert.equal(j.gold, 0); assert.equal(j.moves['house:' + h.id], -FEE); assert.equal(j.moves.Lord, FEE);
+  const j = L.takeCharacter('Lord').find(e => e.op === 'house.demolish')!; assert.ok(j); assert.equal(j.gold, 0); assert.equal(j.moves['house:' + h.id], -FEE / 2); assert.equal(j.moves.Lord, FEE / 2);
   assert.ok(j.items.some(i => i.def === 'deed_cottage_timber' && i.from === 'house:' + h.id && i.to === 'Lord'));
   const gone = w.houseDeletes('Lord'); assert.deepEqual(gone.map(x => x.id), [h.id]);
   await store.demolishIn(null as any, gone[0].id, gone[0].realmId, gone[0].owner); assert.equal(store.rows.length, 0); w.houseDeletesWritten('Lord', gone); assert.equal(w.houseDeletes('Lord').length, 0);
@@ -733,6 +738,7 @@ test('MP-08h-06: a house is given away: offer, decline, accept; new lock and key
   assert.match(w.house('Pal', { op: 'transfer', id: h.id, nid: a.nid })!, /Only the owner/);
   assert.match(w.house('Pal', { op: 'accept', id: h.id })!, /offer is gone/, 'no offer yet');
   assert.equal(w.house('Lord', { op: 'transfer', id: h.id, nid: pal.nid }), null);
+  assert.match(w.house('Lord', { op: 'transfer', id: h.id, nid: pal.nid })!, /Wait for an answer/, 'one offer at a time');
   const off = lastHouse(out, pal, 'offer'); assert.equal(off.id, h.id); assert.equal(off.from, 'Lord'); assert.equal(off.s, H.TRANSFER.OFFER_S);
   assert.match(w.house('Far', { op: 'accept', id: h.id })!, /offer is gone/, 'only the one offered');
   assert.equal(w.house('Pal', { op: 'decline', id: h.id }), null); assert.match(w.house('Pal', { op: 'accept', id: h.id })!, /offer is gone/);
@@ -752,7 +758,7 @@ test('MP-08h-06: a house is given away: offer, decline, accept; new lock and key
   const s2 = spot(59), b = hjoin(w, 'Bea', s2.st.x, s2.st.y); b.peaceAt = w.now - 20; const d2 = giveDeed(b);
   assert.equal(w.house('Bea', { op: 'place', deed: d2.sid, x: s2.x, y: s2.y, side: 'S' }), null); w.housesWritten(w.houseWrites('Bea'));
   b.s.x = pal.s.x + .5; b.s.y = pal.s.y; (w as any).place(b);
-  assert.match(w.house('Pal', { op: 'transfer', id: h.id, nid: b.nid })!, /already owns a house/);
+  assert.match(w.house('Pal', { op: 'transfer', id: h.id, nid: b.nid })!, /cannot take a house/);
 });
 
 test('MP-08h-06: the database refuses a transfer (their account owns a house elsewhere): everything goes back', async () => {

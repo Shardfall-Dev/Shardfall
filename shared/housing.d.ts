@@ -45,8 +45,9 @@ export declare function placeRefusal(o: { dead?: boolean; housesOfAccount?: numb
 export declare const DEMOLISH_PEACE_S: number, BUYBACK_RATE: number;
 export declare const TRANSFER: { REACH: number; OFFER_S: number };
 export declare function buyBack(planId: string): number | null;
+export declare function weekSoFar(u: Upkeep, now: number): number;
 export interface HandsState { pending?: boolean; busy?: boolean; unpaid?: number; debt?: number; vendors?: number }
-export declare function demolishRefusal(o: HandsState & { role: Role; dead?: boolean; inside?: boolean; combatAgo?: number; stored?: number }): string | null;
+export declare function demolishRefusal(o: HandsState & { role: Role; dead?: boolean; inside?: boolean; combatAgo?: number; stored?: number; held?: boolean }): string | null;
 export declare function transferRefusal(o: HandsState & { role: Role; dead?: boolean; target?: boolean; self?: boolean; targetDead?: boolean; dist?: number; targetHouses?: number; targetKnown?: boolean }): string | null;
 export declare function roleOf(house: HouseLists | null, who: Who | null): Role;
 export declare function may(role: Role, act: string): boolean;

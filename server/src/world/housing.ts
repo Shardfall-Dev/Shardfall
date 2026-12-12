@@ -62,6 +62,8 @@ export interface House {
   store: Map<string, HouseThing>; unsaved: Map<string, { by: string; rev: number; box?: string }>; irev: number;
   /* MP-08h-06: a realm write of this house is on its way (houseRealmSnap .. houseRealmWritten): it may not change hands meanwhile */
   realmBusy?: boolean;
+  /* MP-08h-06 (review L1): the database holds item rows of this house the loader skipped: it may not be demolished (they would go with it) */
+  held?: boolean;
   /* MP-08h-06: a transfer not yet in the database: the new owner's write carries it; if the database refuses it (their account owns a
      house elsewhere) everything goes back to prev and their new keys and the journal row go with it */
   xfer?: { by: string; at: number; tx: string | null; keys: string[]; prev: { owner: string; account: string; ownerName: string; lists: House['lists']; flags: House['flags']; rev: number } } | null;
