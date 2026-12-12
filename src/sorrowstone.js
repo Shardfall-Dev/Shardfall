@@ -111,11 +111,11 @@ function srTombArt(t) { t.p.open = t.open; if (ENV_SPR.sr_sarcophagus_open && t.
 function srShrineArt(s) { s.p.lit = s.lit; if (ENV_SPR.sr_shrine_out && s.p.id !== '__lm') s.p.id = s.lit ? 'sr_shrine_lit' : 'sr_shrine_out'; }
 /* more dressing for every hall, after the creatures and chests so nothing else moves */
 const SR_EXTRA = {
-  sr1: [['sr_mourner', 3], ['sr_urn', 3], ['sr_candles', 3], ['sr_slab', 2], ['sr_pillar', 2], ['sr_coffin', 2], ['sr_angel', 1], ['sr_bonepile', 1]],
-  sr2: [['sr_ossuary', 4], ['sr_bonepile', 3], ['sr_skull_pyramid', 2], ['sr_candles', 2], ['sr_coffin', 2], ['sr_pillar_broken', 2], ['sr_urn', 1], ['sr_slab', 1]],
-  sr3: [['sr_bone_arch', 2], ['sr_pillar', 3], ['sr_mourner', 2], ['sr_ossuary', 2], ['sr_skull_pyramid', 2], ['sr_brazier', 2], ['sr_bonepile', 2], ['sr_angel', 2]],
-  sr4: [['sr_pillar', 3], ['sr_angel', 2], ['sr_mourner', 2], ['sr_brazier', 2], ['sr_skull_pyramid', 2], ['sr_candles', 3], ['sr_slab', 2], ['sr_pillar_broken', 2]] };
-const SR_COURT = [['sr_pillar', 5], ['sr_mourner', 3], ['sr_candles', 4], ['sr_skull_pyramid', 2], ['sr_angel', 2], ['sr_urn', 2]];
+  sr1: [['sr_mourner', 3], ['sr_urn', 3], ['sr_candles', 3], ['sr_slab', 2], ['sr_pillar', 2], ['sr_coffin', 2], ['sr_angel', 1], ['sr_bonepile', 1], ['sr_tombstones', 3], ['sr_wreath', 4], ['sr_ghostlamp', 2], ['sr_funeral_bell', 1]],
+  sr2: [['sr_ossuary', 4], ['sr_bonepile', 3], ['sr_skull_pyramid', 2], ['sr_candles', 2], ['sr_coffin', 2], ['sr_pillar_broken', 2], ['sr_urn', 1], ['sr_slab', 1], ['sr_bier', 2], ['sr_ghostlamp', 2], ['sr_wreath', 2], ['sr_tombstones', 1]],
+  sr3: [['sr_bone_arch', 2], ['sr_pillar', 3], ['sr_mourner', 2], ['sr_ossuary', 2], ['sr_skull_pyramid', 2], ['sr_brazier', 2], ['sr_bonepile', 2], ['sr_angel', 2], ['sr_bier', 2], ['sr_funeral_bell', 2], ['sr_ghostlamp', 2], ['sr_wreath', 2]],
+  sr4: [['sr_pillar', 3], ['sr_angel', 2], ['sr_mourner', 2], ['sr_brazier', 2], ['sr_skull_pyramid', 2], ['sr_candles', 3], ['sr_slab', 2], ['sr_pillar_broken', 2], ['sr_funeral_bell', 2], ['sr_ghostlamp', 3], ['sr_bier', 2], ['sr_wreath', 3]] };
+const SR_COURT = [['sr_pillar', 5], ['sr_mourner', 3], ['sr_candles', 4], ['sr_skull_pyramid', 2], ['sr_angel', 2], ['sr_urn', 2], ['sr_ghostlamp', 3], ['sr_bier', 2], ['sr_funeral_bell', 2]];
 
 function genSorrowstone() {   // chest traps roll on the game's R: give them a stream of their own, so the shared stream (and every seeded test) is untouched
   const R0 = R; R = mulberry(7157); try { srGen(); } finally { R = R0; }
@@ -184,7 +184,7 @@ function srGen() {
     R2.forEach((o, i) => { if (i === 0) return;
       if (o.boss) { mk(o, ['sorrow_lich', 1, 1], { r: 1, delay: 600, boss: true, y: o.y + o.h - 7.5 }); chest(o.x + 2, o.y + 2, 2, L); chest(o.x + o.w - 3, o.y + 2, 2, L); chest(o.x + 2, o.y + o.h - 3, 2, L); return; }
       mk(o, C.mix[(i - 1) % C.mix.length]); if (r() < .6) chest(o.x + 2, o.y + o.h - 2, C.chest[i % 2], L); }); }
-  for (const L of Ls) dunDress(SRS.rooms[L.zone], L.zone, 7171 + L.id, SR_EXTRA[L.zone], L.zone === 'sr1' ? 3 : 4, SR_COURT);
+  for (const L of Ls) dunDress(SRS.rooms[L.zone], L.zone, 7171 + L.id, SR_EXTRA[L.zone], L.zone === 'sr1' ? 5 : 7, SR_COURT);
 }
 
 /* the tombs and the shrines (before the chest rules) */

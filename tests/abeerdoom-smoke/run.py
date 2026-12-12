@@ -341,10 +341,11 @@ with sync_playwright() as p:
   pg.evaluate("() => __CC.quick({ name: 'Recruit', template: 'swordsman', town: 'abeerdoom' })"); pg.wait_for_timeout(900)
   r = run(pg, """out.recs = (P.cx.recs || []).map(x => x.q); out.obj = S.questObjective().t; out.markerFree = !S.ents.some(e => e.quest === 'yard');
     const h = npcNamed('Sergeant-at-arms Roderic Hale'); tp(h.x, h.y + 1.5); talkTo('Sergeant-at-arms Roderic Hale'); const html = document.querySelector('#panel').innerHTML;
-    out.panel = S.PANEL_K; out.lessons = html.includes('data-a="learn"') || html.includes('Learn'); out.offer = html.includes('data-a="gqacc" data-q="BW1"') || !!document.querySelector('[data-a=gqacc][data-q=BW1]'); out.cgLocked = !document.querySelector('[data-a=gqacc][data-q=CG1]') && html.includes('After A Blade for the Watch');
-    out.cgEarly = (S.ACT.gqacc({ q: 'CG1' }), S.gq('CG1').s); out.reward = html.includes('15 gold and 5 bandages');
+    out.panel = S.PANEL_K; out.lessons = html.includes('data-a="learn"') || html.includes('Learn'); out.workTab = !!document.querySelector('[data-a=tab][data-t=work]'); document.querySelector('[data-a=tab][data-t=work]').click(); const html2 = document.querySelector('#panel').innerHTML;   // v0.256: a trainer with starter work shows Lessons and Work tabs
+    out.offer = html2.includes('data-a="gqacc" data-q="BW1"') || !!document.querySelector('[data-a=gqacc][data-q=BW1]'); out.cgLocked = !document.querySelector('[data-a=gqacc][data-q=CG1]') && html2.includes('After A Blade for the Watch');
+    out.cgEarly = (S.ACT.gqacc({ q: 'CG1' }), S.gq('CG1').s); out.reward = html2.includes('15 gold and 5 bandages');
     document.querySelector('[data-a=gqacc][data-q=BW1]').click(); out.state = S.gq('BW1').s; out.step = S.gqStep('BW1'); out.obj2 = S.questObjective(); out.gold0 = SF.count(P.pack, 'gold'); out.band0 = SF.count(P.pack, 'bandage');""")
-  check(r['recs'] == ['BW1'] and 'Lord Scottish' in r['obj'] and r['panel'] == 'trainer' and r['lessons'] and r['offer'] and r['cgLocked'] and r['cgEarly'] == 'none' and r['reward'],
+  check(r['recs'] == ['BW1'] and 'Lord Scottish' in r['obj'] and r['panel'] == 'trainer' and r['workTab'] and r['lessons'] and r['offer'] and r['cgLocked'] and r['cgEarly'] == 'none' and r['reward'],
         'a fresh swordsman is suggested Hale; Hale shows his lessons, the offer and its reward, and the Cemetery Gate stays locked until the first drill is done', r)
   check(r['state'] == 'active' and r['step'] == 1 and 'barracks yard' in r['obj2']['t'],
         f"Accept starts A Blade for the Watch; with the starter sword in hand the objective is the yard ({r['obj2']['t']})", r)

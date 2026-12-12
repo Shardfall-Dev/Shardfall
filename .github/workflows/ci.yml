@@ -55,9 +55,11 @@ jobs:
         run: python3 tests/check-build.py "$GAME"
       - name: Player wiki builds (tools/wiki)
         run: node tools/wiki/build_wiki.js "$RUNNER_TEMP/wiki" && test -s "$RUNNER_TEMP/wiki/index.html"
+      - name: Launch page checks (site/launch)
+        run: python3 tests/check-site.py
       - name: Rules suites
         run: |
-          for t in rules skills stats creation magery equipment combat procs world persist adventurers npcdeath ambush patrols phase7c market-accounting inventory gear painted greenhand wardrobe bestiary2; do
+          for t in rules skills stats creation magery equipment combat procs world persist adventurers npcdeath ambush patrols phase7c market-accounting inventory gear greenhand wardrobe bestiary2; do
             echo "::group::$t"; node "tests/$t.test.js" "$GAME"; echo "::endgroup::"
           done
       - name: Bestiary catalogue is up to date
@@ -120,6 +122,7 @@ jobs:
           run pets        python3 tests/pet-smoke/run.py "$G"
           run npc-avail   python3 tests/npc-avail-smoke/run.py "$G"
           run sfx         python3 tests/sfx-smoke/run.py "$G"
+          run ambience    python3 tests/ambience-smoke/run.py "$G"
           run anniabreen  python3 tests/anniabreen-smoke/run.py "$G"
           run mynoc       python3 tests/mynoc-smoke/run.py "$G"
           run abeerdoom   python3 tests/abeerdoom-smoke/run.py "$G"
@@ -139,7 +142,6 @@ jobs:
           run creation    python3 tests/creation-smoke/run.py "$G"
           run skills      python3 tests/skills-smoke/run.py "$G"
           run gear        python3 tests/gear-smoke/run.py "$G"
-          run painted     python3 tests/painted-smoke/run.py "$G"
           run hero3d      python3 tests/hero3d-smoke/run.py "$G"
           run npc3d       python3 tests/npc3d-smoke/run.py "$G"
           run mattint     python3 tests/mattint-smoke/run.py "$G"

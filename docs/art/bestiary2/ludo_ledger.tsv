@@ -134,3 +134,13 @@ time_utc	batch	creature	tool	job_id	credits	status	notes
 2026-12-02T22:50Z	ledger	update					anim-v1.2 (animation overhaul, owner OK up to 150 cr): 14 preset jobs, 7.0 credits; balance 346.01 before
 2026-12-02T22Z	weapons-3b	katana	create3DModelImage (curved katana retry)	39d07e63-8edb-4068-9ee9-6f15958e0169	0.5	succeeded	discarded: still drawn straight; fixed at 0 credits by tools/art-pipeline/blender/bend_blade.py on the existing katana model
 2026-12-02T22Z	ledger	update					Stage 3b: the register listed 15 Ludo weapons as missing but 14 were already bought (assets/art/ludo/items-roster, owner OK 2026-11-29). Only the scythe was missing and was built in Blender instead (0 credits). Stage 3b spend so far 0.5 credits; balance 346.51 -> 346.01 (getAccount to confirm)
+2026-12-11T21Z	music-v1.1	s2-town-night	createMusic 120s loop	6d1bf507-a6af-43bc-a2ea-8030eca5336b	2.0	succeeded	Candle Hours; assets/music/v1.1.0
+2026-12-11T21Z	music-v1.1	s2-wilds-day	createMusic 120s loop	1e26fef5-9b11-4f27-a8f4-cb97ac974e70	2.0	succeeded	Open Meadow; assets/music/v1.1.0
+2026-12-11T21Z	music-v1.1	s2-wilds-night	createMusic 120s loop	541e0bc9-015f-4a6c-b384-925a7caf1d5c	2.0	succeeded	Moon on the Heath; assets/music/v1.1.0
+2026-12-11T21Z	music-v1.1	s2-road	createMusic 120s loop	baeee3c9-6873-4931-a5de-506d136fe984	2.0	succeeded	The Long Road; assets/music/v1.1.0
+2026-12-11T21Z	music-v1.1	s2-sea	createMusic 120s loop	f24aec7d-5bb2-48dc-8331-a4b834454057	2.0	succeeded	Harbour Light; assets/music/v1.1.0
+2026-12-11T21Z	music-v1.1	s2-inn	createMusic 120s loop	0a1110ab-5aa5-4786-9243-caf4797f7787	2.0	succeeded	Hearth Jig; assets/music/v1.1.0
+2026-12-11T21Z	music-v1.1	s2-dungeon	createMusic 120s loop	a344299a-6e03-4ea3-90f9-c9bb708bc028	2.0	succeeded	Below the Stones; assets/music/v1.1.0
+2026-12-11T21Z	music-v1.1	s2-boss	createMusic 120s loop	a66c1ab6-ac3c-4f00-a707-ff51df1aa7c9	2.0	succeeded	The Red Tithe; assets/music/v1.1.0
+2026-12-11T21Z	music-v1.1	s2-court	createMusic 120s loop	819a3788-6424-42d2-8d05-75b4a8b87e5d	2.0	succeeded	The Crown Hall; assets/music/v1.1.0
+2026-12-11T21Z	ledger	update					music-v1.1: 9 createMusic jobs, 18.0 credits (owner OK within budget); balance 327.5 before. A tenth (town by day) was refused by the session's approval check and not generated; towns by day use the v1.0.0 cues and The Crown Hall
