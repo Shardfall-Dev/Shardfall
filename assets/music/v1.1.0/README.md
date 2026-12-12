@@ -1,9 +1,10 @@
 # Shardfall · second score (v1.1.0)
 
-Nine original instrumental cues in the classic late-1990s fantasy mood (lute, harp, flute, recorder, soft strings), generated with Ludo `createMusic` from written descriptions (no existing melody supplied or copied). Ledger: `docs/art/bestiary2/ludo_ledger.tsv` (rows tagged `music-v1.1`, 2 credits each).
+Ten original instrumental cues in the classic late-1990s fantasy mood (lute, harp, flute, recorder, soft strings), generated with Ludo `createMusic` from written descriptions (no existing melody supplied or copied). Ledger: `docs/art/bestiary2/ludo_ledger.tsv` (rows tagged `music-v1.1`, 2 credits each).
 
 | Cue | Used for |
 | --- | --- |
+| Market Morning | towns by day |
 | Candle Hours | towns after dark |
 | Open Meadow | wilds by day |
 | Moon on the Heath | wilds at night |
