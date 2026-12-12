@@ -5,7 +5,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="screen-orientation" content="landscape">
-<title>Shardfall v0.264</title>
+<title>Shardfall v0.265</title>
 
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@400;600;700&family=Alegreya+Sans:wght@400;500;700&family=Cinzel:wght@600;700&display=swap" rel="stylesheet">
@@ -2028,6 +2028,74 @@ SK.LOYALTY = { max: 10, step: 600, labels: ['confused', 'extremely unhappy', 'ra
 SK.DIET = { hare: 'veg', deer: 'veg', boar: 'veg', rat: 'any', bear: 'any', hound: 'meat', dire_wolf: 'meat', snapper: 'fish', wreckcrab: 'fish', spider: 'meat', giant_spider: 'meat' };
 SK.FOOD = { meat: ['meat', 'cookedmeat'], fish: ['fish', 'cookedfish'], veg: ['marshroot', 'travelloaf'], any: ['meat', 'cookedmeat', 'fish', 'cookedfish', 'marshroot', 'travelloaf', 'softcheese'] };
 SK.PET_LIMIT = 5;   // Shardfall deviation: the Second Age had no follower cap; a single-player simulation keeps at most five tamed pets
+/* Stables (UOR-5a, docs/design/STABLES.md): the classic animal trainer. A stablemaster keeps tamed pets you leave with him and
+   gives them back at any stable in the realm (stables share one ledger, as in the era). How many he keeps for you is the era's
+   rule (RunUO pre-AoS GetMaxStabled): 2, 3 at Taming + Animal Lore + Veterinary 160, 4 at 200, 5 at 240, and one more for every
+   ten points past 90 of each of the three skills at 100 or above. The fee is the era's 30 gold for a real week, paid when the pet
+   goes in; a pet left longer costs 5 gold for each further real day, at most 150, paid when it comes out (Shardfall's addition:
+   the era charged once). Fees come out of the bank first, then the backpack, as the era's trainer drew on the bank. A claimed pet
+   comes out wonderfully happy (fed). Summons are never stabled. Pure: the game and the server pass the clock (real ms). */
+SK.STABLE = { fee: 30, paidDays: 7, dayFee: 5, maxDue: 150, reach: 8, cap: 15, DAY: 86400000 };   // cap: past any reachable count (8 at three 100s); 5 pets + 15 stabled fit the pets column's 20 rows (characters_pets_array)
+SK.stableMax = (taming, lore, vet) => {
+  const s = taming + lore + vet; let m = s >= 240 ? 5 : s >= 200 ? 4 : s >= 160 ? 3 : 2;
+  for (const v of [taming, lore, vet]) if (v >= 100) m += Math.floor((v - 90) / 10);
+  return Math.min(SK.STABLE.cap, m);
+};
+SK.stableMaxOf = ch => SK.stableMax(SK.value(ch, 'animaltaming'), SK.value(ch, 'animallore'), SK.value(ch, 'veterinary'));
+/* what a pet stabled at `since` owes when it is claimed at `now` (whole real days past the paid week) */
+SK.stableDue = (since, now) => { const S = SK.STABLE, d = Math.floor(Math.max(0, now - since) / S.DAY) - S.paidDays; return d > 0 ? Math.min(S.maxDue, d * S.dayFee) : 0; };
+SK.stableFunds = ch => SF.count(ch.bank, 'gold') + SF.count(ch.pack, 'gold');
+/* take n gold, the bank first then the backpack; all or nothing. { ok, bank, pack } */
+SK.stablePay = (ch, n) => {
+  if (!(n > 0)) return { ok: true, bank: 0, pack: 0 };
+  const b = Math.min(n, SF.count(ch.bank, 'gold')); if (b + SF.count(ch.pack, 'gold') < n) return { ok: false, bank: 0, pack: 0 };
+  if (b) SF.removeQty(ch.bank, 'gold', b); if (n - b) SF.removeQty(ch.pack, 'gold', n - b);
+  return { ok: true, bank: b, pack: n - b };
+};
+/* whether a pet may go in: null, or the stablemaster's refusal */
+SK.stableRefusal = o => {
+  if (!o.pet || o.summon) return 'I cannot stable that.';
+  if (o.dead) return 'That creature is dead.';
+  if (o.far) return 'Bring the animal closer, within ' + SK.STABLE.reach + ' m.';
+  if (o.loaded) return 'You need to unload your pet.';
+  if (o.stabled >= o.max) return 'You have too many pets in the stables!';
+  if (o.funds < SK.STABLE.fee) return 'Thou dost not have the ' + SK.STABLE.fee + ' gold to stable this pet.';
+  return null;
+};
+/* Pack animals (UOR-5b, docs/design/STABLES.md): a pack horse and a pack mule (the era's pack horse and pack llama under Shardfall's
+   names), sold tame by any stablemaster for gold from the backpack, as the era's animal trainer sold them. Each follows like any pet
+   and carries a pack of its own: wt is how much it carries in weight units (the era's 1,600 stones for the pack horse; the mule
+   less, and cheaper). A pack animal that dies, goes wild or is let go drops its pack on the ground for anyone (full loot). A loaded
+   one is not stabled ("You need to unload your pet."). The era's taming minimum for both is 11.1; they eat greens and bread. */
+SK.PACK_BEASTS = { pack_horse: { price: 630, wt: 1600, n: 'pack horse' }, pack_mule: { price: 490, wt: 1200, n: 'pack mule' } };
+SK.PACK_REACH = 2.5;   // m: loading or unloading the pack
+for (const k in SK.PACK_BEASTS) { SK.TAME_MIN[k] = 11.1; SK.DIET[k] = 'veg'; }
+SK.packKg = type => SK.PACK_BEASTS[type] ? SK.PACK_BEASTS[type].wt / SF.WU : 0;
+SK.PACK_STACKS = 60;   // separate stacks one pack animal carries (also bounds the saved row online)
+/* what a pack animal will not take (null: it may go in): coin and notes stay with you (online, gold is counted where characters
+   keep it), as do a starter's things and the journal */
+SK.packLoadRefusal = (it, items) => {
+  if (!it || !SF.ITEMS[it.id]) return 'That cannot go in its pack.';
+  if (it.id === 'gold' || it.id === 'bank_note') return 'Keep thy coin about thee: it will not carry gold.';
+  if (!SF.ITEMS[it.id].trade || it.starter || it.id === 'journal') return 'That cannot go in its pack.';
+  if (items && items.length >= SK.PACK_STACKS && !items.some(o => SF.canStack(o, it))) return 'Its pack holds no more.';
+  return null;
+};
+/* a pack animal for sale here: null, or the stablemaster's refusal */
+SK.packBuyRefusal = o => {
+  if (!SK.PACK_BEASTS[o.type]) return 'I have no such animal.';
+  if (o.pets >= SK.PET_LIMIT) return 'You have too many followers to take another animal.';
+  if (o.gold < SK.PACK_BEASTS[o.type].price) return 'Thou canst not afford a ' + SK.PACK_BEASTS[o.type].n + '.';
+  return null;
+};
+SK.STABLE_LINES = {
+  inn: n => 'Very well, thy ' + n + ' is stabled. Thou mayst claim it back at any stable in the realm.',
+  out: n => 'Here thy ' + n + ' is. It is well fed and rested.',
+  none: 'But I have no animals stabled with me at the moment!',
+  full: 'You have too many followers to claim that pet.',
+  owe: g => 'Thou owest ' + g + ' gold for the keep of that pet, and hast not got it.',
+  sold: n => 'Here is thy ' + n + '. Treat it well; it will carry what thou canst not.',
+};
 /* Veterinary: bandages on pets heal like First Aid with Veterinary and Animal Lore; poison is cured from 60 / 60 (real). No pet
    resurrection by bandage in this era. */
 SK.vetRange = (vet, lore) => SF.healRange(vet, lore);
@@ -3277,7 +3345,7 @@ CR.TOWNS = [
   { id: 'quay', n: 'Saltmarsh Quay', shrine: 'quay', tutorial: true, d: 'A small harbour on the starter isle. Wren the sellsword, the Shore Beacon quest, gentle wildlife, a packet boat to Vespar.', services: ['bank', 'healer', 'trainer', 'shops', 'boat to Vespar'] },
   { id: 'vespar', n: 'Vespar', shrine: 'vespar', d: 'The river-trade town: tailor, tinker, provisioner, fish hall. Boats to Moonglen and the Quay.', services: ['bank', 'healer', 'shops', 'boats'] },
   { id: 'mynoc', n: 'Mynoc', shrine: 'mynoc', d: 'The mining town beside Mynoc Mine, with the forge and the mine stores.', services: ['bank', 'healer', 'forge', 'mine'] },
-  { id: 'skara', n: 'Skara Bryn', shrine: 'skara', d: 'Rangers, the bowyer and the fletcher, on the forest coast. Ferry across the strait.', services: ['bank', 'healer', 'bowyer', 'ferry'] },
+  { id: 'skara', n: 'Brackenwold', shrine: 'skara', d: 'Rangers, the bowyer and the fletcher, on the forest coast. Ferry across the strait.', services: ['bank', 'healer', 'bowyer', 'ferry'] },
   { id: 'moonglen', n: 'Moonglen', shrine: 'moonglen', d: 'The college town of mages: reagents, the library, the observatory. Boat to Vespar.', services: ['bank', 'healer', 'reagents', 'boat to Vespar'] }];
 CR.TOWN = byId(CR.TOWNS);
 /* townReady(id, world) → { ok, reason }. world: { shrines: [{id,x,y}], npcs: [{role,town}], stand(x,y) } from the game after genWorld */
@@ -3579,7 +3647,7 @@ const SF = root.SF; if (!SF || !SF.BOOK) return;
 const BD = { TITLE: 40, BODY: 240, LINES: 5, DAYS: 7, CAP: 40, PER_WHO: 3, GAP_MS: 60000, BY: 30 };
 BD.TTL_MS = BD.DAYS * 86400000;
 BD.TOWNS = ['quay', 'abeerdoom', 'skara', 'mynoc', 'vespar', 'moonglen'];
-BD.NAMES = { quay: 'the Quay', abeerdoom: 'Abeerdoom', skara: 'Skara Bryn', mynoc: 'Mynoc', vespar: 'Vespar', moonglen: 'Moonglen' };
+BD.NAMES = { quay: 'the Quay', abeerdoom: 'Abeerdoom', skara: 'Brackenwold', mynoc: 'Mynoc', vespar: 'Vespar', moonglen: 'Moonglen' };
 /* the board a bank keeper keeps: by the keeper's town; the Quay's banker (Odile) has no town in the data */
 BD.townOf = post => post && post.role === 'banker' ? (post.town || (/^Odile\b/.test(post.name || '') ? 'quay' : null)) : null;
 BD.create = () => ({ seq: 0, posts: [] });
@@ -3628,7 +3696,7 @@ SF.BOARD = BD;
 
 /* ---------------- escort journeys ---------------- */
 const E = { SLOT_MS: 900000, OFFERS: 2, COOL_MS: 480000, NERVE: 3, NERVE_R: 8, NERVE_GAP_S: 12, NEAR: 9, LOST: 45, LOST_S: 12, SPEED: .94, ARRIVE_R: 9 };
-/* the mainland towns known to be joined by land (Skara Bryn and Moonglen wait for the ships); (x, y) is the bank the journey ends at (the keeper's post) */
+/* the mainland towns known to be joined by land (Brackenwold and Moonglen wait for the ships); (x, y) is the bank the journey ends at (the keeper's post) */
 E.TOWNS = { abeerdoom: { n: 'Abeerdoom', x: 398.5, y: 1023.6 }, mynoc: { n: 'Mynoc', x: 1387.5, y: 386.7 }, vespar: { n: 'Vespar', x: 1868.5, y: 773.4 } };
 E.IDS = Object.keys(E.TOWNS);
 /* who asks: kind → [label, pay multiplier, first names, family names, what they say on setting out] */
@@ -3726,7 +3794,7 @@ W.dye = c => isHex(c) ? c.toLowerCase() : (W.DYES[c] || null);
 W.REGIONS = {
   mynoc:     { n: 'Mynoc',       faction: 'mynoc',     p: '#bd913d', s: '#514033', a: '#858b8e', heraldry: 'crossed_hammers', zone: 'mynoc' },
   vespar:    { n: 'Vespar',      faction: 'vespar',    p: '#284663', s: '#d6d1bd', a: '#858f99', heraldry: 'river_bridge',    zone: 'vespar' },
-  skara:     { n: 'Skara Bryn',  faction: 'skara',     p: '#3e573a', s: '#786746', a: '#49382a', heraldry: 'oak_arrow',       zone: 'skara' },
+  skara:     { n: 'Brackenwold',  faction: 'skara',     p: '#3e573a', s: '#786746', a: '#49382a', heraldry: 'oak_arrow',       zone: 'skara' },
   moonglen:  { n: 'Moonglen',    faction: 'moonglen',  p: '#514269', s: '#c8c5d0', a: '#777e8c', heraldry: 'crescent',        zone: 'moonglen' },
   abeerdoom: { n: 'Abeerdoom',   faction: 'abeerdoom', p: '#6a1f2b', s: '#d8cfb8', a: '#c9a646', heraldry: 'crown_stag',      zone: 'abeerdoom' },   // v0.77: the royal capital (burgundy, crown-and-stag)
   saltmarsh: { n: 'Saltmarsh Quay', faction: 'saltmarsh', p: '#783d37', s: '#655443', a: '#85827a', heraldry: 'anchor',      zone: 'quay' } };
@@ -4680,7 +4748,7 @@ SIM.newRegistry = newRegistry;
    without bound. Movement is transient: it is never kept. */
 SIM.EVENT_TYPES = ['ActorSpawned', 'ActorRemoved', 'ActorMoved', 'ActorDamaged', 'ActorHealed', 'ActorKilled', 'CombatStarted', 'CombatEnded',
   'ItemTransferred', 'ItemCrafted', 'CrimeCommitted', 'CrimeWitnessed', 'ResourceGathered', 'MerchantArrived', 'CampCleared', 'PopulationReplenished', 'AppearanceChanged',
-  'StatChanged', 'CharacterCreated', 'AggressionRecorded', 'MurderReported', 'NotorietyChanged', 'SpellCast', 'ActorResurrected', 'CorpseLooted', 'ActorReturned', 'ShiftChanged', 'ExpeditionStarted', 'ExpeditionEnded'];   // Expedition*: v0.92 NPC dungeon expeditions (phase 7)   // ShiftChanged: Mynoc's mine crews hand over (src/mynoc-people.js)   // ActorReturned: v0.39 a dead townsperson back home (phase 5 step 4);   // SpellCast, ActorResurrected, CorpseLooted: v0.36 NPC adventurers (phase 5 step 3); AggressionRecorded … NotorietyChanged: v0.34 law (phase 5 step 2); AppearanceChanged: v0.25 equipment, for the future layered sprites; StatChanged, CharacterCreated: v0.30 natural attributes and creation
+  'StatChanged', 'CharacterCreated', 'AggressionRecorded', 'MurderReported', 'NotorietyChanged', 'SpellCast', 'ActorResurrected', 'CorpseLooted', 'ActorReturned', 'ShiftChanged', 'ExpeditionStarted', 'ExpeditionEnded', 'PetStabled', 'PetClaimed'];   // Pet*: UOR-5a stables (src/stables.js)   // Expedition*: v0.92 NPC dungeon expeditions (phase 7)   // ShiftChanged: Mynoc's mine crews hand over (src/mynoc-people.js)   // ActorReturned: v0.39 a dead townsperson back home (phase 5 step 4);   // SpellCast, ActorResurrected, CorpseLooted: v0.36 NPC adventurers (phase 5 step 3); AggressionRecorded … NotorietyChanged: v0.34 law (phase 5 step 2); AppearanceChanged: v0.25 equipment, for the future layered sprites; StatChanged, CharacterCreated: v0.30 natural attributes and creation
 SIM.TRANSIENT = { ActorMoved: 1 };
 function newBus(opt) {
   opt = opt || {}; const cap = opt.cap || 256, clock = opt.clock || (() => 0), known = new Set(SIM.EVENT_TYPES);
@@ -5156,7 +5224,7 @@ SIM.ADV_STYLES = {
     weapon: 'mace', shield: 'buckler', wear: ['leather_cap', 'leather_tunic', 'leather_sleeves', 'leather_leggings', 'boots', 'robe', 'shirt', 'trousers'], kit: { bandage: 12, reagent: 15, draught: 1, spellbook: 1 }, cloth: 'oatmeal',
     spells: ['magery.29', 'magery.04', 'magery.11', 'magery.15', 'magery.18', 'magery.05'] } };
 /* the first adventurers: name (the part after the comma is what the target frame shows), archetype, home town, courage, body.
-   Nobody starts in Skara Bryn: the town stands in its woods and few hunting grounds around it can be walked to (they may still move there) */
+   Nobody starts in Brackenwold: the town stands in its woods and few hunting grounds around it can be walked to (they may still move there) */
 SIM.ADV_ROSTER = [
   ['Aldric, sellsword', 'swordsman', 'vespar', .75, 'male'], ['Brenna, mace fighter', 'macer', 'mynoc', .85, 'female'], ['Corvin, fencer', 'fencer', 'mynoc', .6, 'male'],
   ['Dara, archer', 'archer', 'moonglen', .5, 'female'], ['Elsbeth, mage', 'mage', 'moonglen', .55, 'female'], ['Fenwick, healer', 'healer', 'vespar', .45, 'male']];
@@ -6288,14 +6356,15 @@ const ENV_COL={"wall_saltstone_x": [[0, -0.075, 1, 0.075]], "wall_saltstone_z": 
     return Math.hypot(a.x - b.x, a.y - b.y) <= (range == null ? C.RANGE : range);
   };
 
-  /* take(nowMs, cleanedText) → { ok: true } or { ok: false, reason: 'rate' | 'repeat' | 'empty' } */
+  /* take(nowMs, cleanedText, again?) → { ok: true } or { ok: false, reason: 'rate' | 'repeat' | 'empty' }; again: the line may repeat
+     (an order to a ship's tillerman, "Forward one" said twice), the rate limit still holds */
   C.limiter = opt => {
     const o = Object.assign({ burst: C.BURST, refill: C.REFILL_S, repeat: C.REPEAT_S }, opt);
     let tokens = o.burst, last = null, lastText = '', lastAt = -Infinity;
-    return { take(now, text) {
+    return { take(now, text, again) {
       if (!text) return { ok: false, reason: 'empty' };
       if (last !== null) tokens = Math.min(o.burst, tokens + (now - last) / 1000 / o.refill); last = now;
-      if (text.toLowerCase() === lastText && now - lastAt < o.repeat * 1000) return { ok: false, reason: 'repeat' };
+      if (!again && text.toLowerCase() === lastText && now - lastAt < o.repeat * 1000) return { ok: false, reason: 'repeat' };
       if (tokens < 1) return { ok: false, reason: 'rate' };
       tokens -= 1; lastText = text.toLowerCase(); lastAt = now; return { ok: true };
     } };
@@ -7101,6 +7170,9 @@ const ENV_COL={"wall_saltstone_x": [[0, -0.075, 1, 0.075]], "wall_saltstone_z": 
   S.kind = id => Object.prototype.hasOwnProperty.call(S.KINDS, id) ? S.KINDS[id] : null;
   S.deedId = id => 'shipdeed_' + id;
   S.kindOfDeed = itemId => { const m = /^shipdeed_([a-z]+)$/.exec(String(itemId || '')); return m && S.kind(m[1]) ? m[1] : null; };
+  /* a short public tag of a key id (32-bit FNV-1a, base 36): a page compares it with its own keys' tags to know it holds the key;
+     it cannot be turned back into the key id, and a key id is worth nothing without a key item anyway (online the server makes keys) */
+  S.keyTag = keyId => { let h = 0x811c9dc5; const t = String(keyId || ''); for (let i = 0; i < t.length; i++) { h ^= t.charCodeAt(i); h = Math.imul(h, 16777619) >>> 0; } return h.toString(36); };
   S.ITEMS = () => Object.keys(S.KINDS).map(k => ({ id: S.deedId(k), n: S.KINDS[k].n + ' deed', kg: 1, cat: 'deed', price: S.KINDS[k].price, shipKind: k }));
 
   /* ---- geometry ---- */
@@ -9912,17 +9984,17 @@ function townDecor() {
   for (const z of zones) for (const [id, x, y, o] of (TD_SETS[z.id] || [])) tdPut(id, x, y, Object.assign({ town: z.id }, o));
   for (const z of zones) { const dens = TD_DENSITY[z.id] !== undefined ? TD_DENSITY[z.id] : .5; tdInside(z); tdWalls(z, dens); tdStreets(z, dens); tdParks(z, dens); tdPlazas(z, dens); }
 }
-/* ================= ANNIABREEN v1.0: the mainland, Vespar's river islands, Skara Bryn and Moonglen =================
+/* ================= ANNIABREEN v1.0: the mainland, Vespar's river islands, Brackenwold and Moonglen =================
    Design reference: the four classic Britannian towns (mining, river trade, rangers and ferry, mages), redrawn with
    original coastlines, streets and footprints. Anniabreen shares the world grid with the Saltmarsh slice: it starts
    AO tiles east of the origin. Coordinates in this file are local (x − AO) unless a name says global.
    Distances follow the walk speed in game.js (SF.WALK × MOVE_SCALE: 6.15 tiles/s at full stick when it was drawn, 4.1 since v0.82). Since v0.23 the
    wilderness between the towns is stretched ×1.35 (annStretch): forge → first ore face ≈ 19 s (unchanged, inside Mynoc),
-   Mynoc → Vespar by cart road ≈ 104 s, Skara landing → fork ≈ 66 s, fork → Mynoc ≈ 91 s, fork → Vespar ≈ 104 s,
+   Mynoc → Vespar by cart road ≈ 104 s, Brackenwold landing → fork ≈ 66 s, fork → Mynoc ≈ 91 s, fork → Vespar ≈ 104 s,
    Moonglen harbor → college ≈ 24 s (unchanged) — measured in tests/anniabreen-smoke. */
 const AO = 640;
 const ANN_BOUNDS = [AO + 40, 40, AO + 1440, 830];
-const ANN_ZONE_NAME = { mynoc: 'Mynoc · protected', mine: 'Mynoc Mine · protected', vespar: 'Vespar · protected', skara: 'Skara Bryn · protected', skaraland: 'Skara Bryn landing · protected',
+const ANN_ZONE_NAME = { mynoc: 'Mynoc · protected', mine: 'Mynoc Mine · protected', vespar: 'Vespar · protected', skara: 'Brackenwold · protected', skaraland: 'Brackenwold landing · protected',
   moonglen: 'Moonglen · protected', mglen: 'Moonglen downs · wilderness', woods: 'Westwood · wilderness', ridge: 'Northern Ridge · wilderness', vale: 'Mynoc Vale · wilderness', fields: 'Anniabreen · wilderness', sea: 'Open water' };
 const ANN_ZONE_MUSIC = { mynoc: '01-saltmarsh-home', mine: '04-the-empty-watch', vespar: '02-lanterns-on-the-quay', skara: '01-saltmarsh-home', skaraland: '01-saltmarsh-home', moonglen: '02-lanterns-on-the-quay',
   mglen: '03-mist-on-the-causeway', woods: '05-beyond-the-tidegate', ridge: '04-the-empty-watch', vale: '05-beyond-the-tidegate', fields: '05-beyond-the-tidegate' };
@@ -9981,7 +10053,7 @@ function genAnniabreen(carve, disc) {
   // 1. land and water
   for (let y = 0; y < LH; y++) for (let x = 0; x < LW; x++) {
     const ja = (nA(x, y) - .5), jb = (nB(x, y) - .5), jc = nF2(x, y) - .5; let land = annInPoly(x + ja * 44 + jc * 8, y + jb * 44 - jc * 8, AL.mainland) || ell(AL.skara, x, y, ja * .14) || ell(AL.moon, x, y, ja * .12);
-    if (y >= 596 && y <= 690 && x >= 177 && x <= 189) land = false;                 // Skara channel: narrow, both landings in view
+    if (y >= 596 && y <= 690 && x >= 177 && x <= 189) land = false;                 // Bracken channel: narrow, both landings in view
     if (y >= 600 && y <= 682 && x >= 190 && x <= 206) land = true;
     if (y >= 500 && y <= 664 && x >= 1000 && x < 1100) land = x < 1016;                          // a clean harbour front for Vespar
     S(x, y, land ? T.G : T.WA);
@@ -10108,15 +10180,15 @@ function genAnniabreen(carve, disc) {
     for (let y = 598; y <= 628; y++) for (let x = 206; x <= 246; x++) { const e = x === 206 || x === 246 || y === 598 || y === 628; if (e && !(y === 628 && (x === 226 || x === 227))) S(x, y, T.FN); else if (!e) S(x, y, y % 2 ? T.CP : T.DI); }
     house(205, 652, 8, 4, 'N', 'timber', 'skara_stable'); house(222, 652, 12, 4, 'N', 'timber', 'skara_rangers');
     for (const [x, y] of [[214, 662], [216, 664]]) place('crate_shipping', x + AO + .5, y + .5, { col: true });
-    shrine('skara', 'Skara Bryn shrine', 133, 646);
+    shrine('skara', 'Brackenwold shrine', 133, 646);
     for (let y = 586; y <= 694; y++) for (let x = 62; x <= 176; x++) { if (Gt(x, y) !== T.G) continue; const inRange = x >= 80 && x <= 114 && y >= 626 && y <= 654, core = Math.hypot(x - 138, y - 640) < 24, orch = y >= 592 && y <= 618 && x >= 94 && x <= 152;
       if (!core && !orch && hash(x, y) % (inRange ? 4 : 9) === 0 && !(inRange && y >= 631 && y <= 649)) S(x, y, T.TR); }
-    town('skara', 'Skara Bryn', 60, 585, 182, 695, 132, 636); town('skaraland', null, 183, 590, 262, 676); prot(60, 585, 262, 695);
+    town('skara', 'Brackenwold', 60, 585, 182, 695, 132, 636); town('skaraland', null, 183, 590, 262, 676); prot(60, 585, 262, 695);
     npc('ferry', 'Tam, ferryman', 179.5, 640.5, 'skara'); npc('ferry', 'Wenna, ferrywoman', 186.5, 640.5, 'skaraland');
-    npc('banker', 'Ivo, Skara banker', 131.5, 626.4, 'skara'); npc('innkeeper', 'Maeve, innkeeper', 151.5, 626.4, 'skara');
+    npc('banker', 'Ivo, Brackenwold banker', 131.5, 626.4, 'skara'); npc('innkeeper', 'Maeve, innkeeper', 151.5, 626.4, 'skara');
     npc('workshop', 'Fen, bowyer', 129.5, 653.6, 'skara'); npc('fletcher', 'Ash, fletcher', 150.5, 653.6, 'skara'); npc('healer', 'Old Rowan, healer', 135.5, 648.5, 'skara');
     npc('ranger', 'Ranger-captain Hale', 228.5, 653.6, 'skaraland'); npc('stable', 'Dorn, stablehand', 209.5, 653.6, 'skaraland');
-    npc('guard', 'Skara ranger', 160.5, 643.5, 'skara'); npc('guard', 'Skara ranger', 199.5, 637.5, 'skaraland');
+    npc('guard', 'Brackenwold ranger', 160.5, 643.5, 'skara'); npc('guard', 'Brackenwold ranger', 199.5, 637.5, 'skaraland');
     label('Archery range', 98, 630, true); label('Orchard', 108, 598, true);
   }
   /* ---------------- MOONGLEN: island of mages ---------------- */
@@ -10155,18 +10227,18 @@ function genAnniabreen(carve, disc) {
   {
     for (let y = AL.fork[1] - 16; y <= AL.fork[1] + 14; y++) for (let x = AL.fork[0] - 18; x <= AL.fork[0] + 16; x++) if (Gt(x, y) === T.TR && Math.hypot(x - AL.fork[0], y - AL.fork[1]) < 14) S(x, y, T.G);   // a glade at the fork
     lm('tower', AL.tower[0] + .5, AL.tower[1] + .5, { col: .6 }); for (const [x, y] of [[470, 669], [477, 668], [471, 675]]) { if (Gt(x, y) === T.G) S(x, y, T.WL); }
-    lm('sign', AL.forkSign[0] + .5, AL.forkSign[1] + .5, { col: .12 }); ANN.signs.push({ x: AL.forkSign[0] + AO + .5, y: AL.forkSign[1] + .5, lines: ['↑ Mynoc', '→ Vespar', '← Skara Bryn ferry'] });
+    lm('sign', AL.forkSign[0] + .5, AL.forkSign[1] + .5, { col: .12 }); ANN.signs.push({ x: AL.forkSign[0] + AO + .5, y: AL.forkSign[1] + .5, lines: ['↑ Mynoc', '→ Vespar', '← Brackenwold ferry'] });
     lm('wheel', AL.wheel[0] + .5, AL.wheel[1] + .5, { d: AL.wheel[0] + AL.wheel[1] + 1.5 });
     disc(AL.cross[0] + AO + .5, AL.cross[1] + .5, 4.5, (x, y) => tSet(x, y, T.RD)); road([[AL.cross[0] + 3, AL.cross[1] - 2], [AL.crossSign[0] - 1, AL.crossSign[1]]], 2);
     lm('sign', AL.crossSign[0] + .5, AL.crossSign[1] + .5, { col: .12 }); ANN.signs.push({ x: AL.crossSign[0] + AO + .5, y: AL.crossSign[1] + .5, lines: ['↖ Mynoc Mine', 'Vespar Docks ↘'] });
     const gate = (id, n, x, y) => { const g = { id, n, x: x + AO + .5, y: y + .5 }; ANN.gates.push(g); lm('gate', x + .5, y + .5); return g; };
-    gate('cross', 'Miner’s Cross', AL.cross[0], AL.cross[1]); gate('skara', 'Skara Bryn', AL.skGate[0], AL.skGate[1]); gate('moonglen', 'Moonglen', AL.mgGate[0], AL.mgGate[1]);
+    gate('cross', 'Miner’s Cross', AL.cross[0], AL.cross[1]); gate('skara', 'Brackenwold', AL.skGate[0], AL.skGate[1]); gate('moonglen', 'Moonglen', AL.mgGate[0], AL.mgGate[1]);
     label('Forest fork', AL.fork[0], AL.fork[1] + 8, true); label('Waterwheel', AL.wheel[0] + 6, AL.wheel[1] + 6, true); label('Northern Ridge', 640, 120, true); label('Westwood', 330, 560, true);
     ANN.river = annG(AL.river);
   }
   /* ---------------- travel routes over water ---------------- */
   ANN.routes.push(
-    { id: 'ferry', kind: 'ferry', a: { x: 177.5 + AO, y: 640.5, n: 'Skara Bryn' }, b: { x: 188.5 + AO, y: 640.5, n: 'the mainland landing' } },
+    { id: 'ferry', kind: 'ferry', a: { x: 177.5 + AO, y: 640.5, n: 'Brackenwold' }, b: { x: 188.5 + AO, y: 640.5, n: 'the mainland landing' } },
     { id: 'moon', kind: 'boat', a: { x: 1029.5 + AO, y: 596.5, n: 'Vespar' }, b: { x: 1263.5 + AO, y: 777.5, n: 'Moonglen' } },
     { id: 'packet', kind: 'boat', a: { x: 1029.5 + AO, y: 596.6, n: 'Vespar' }, b: { x: 47.5, y: 288.6, n: 'Saltmarsh Quay' } });
   // wilderness: thin the woods to one tree in a 3×3 cell, so every wood is walkable; then creatures
@@ -10331,6 +10403,7 @@ function annGatePanel() {
 function annGateTo(i) {
   const g = ANN.gates[i]; if (!g) return; const from = MGPICK; MGPICK = null; closePanel();
   if (from === g) return;
+  if (typeof ONW !== 'undefined' && ONW) return owMoongate(g);   // UOR-1e: online the server moves you (src/online.js)
   const why = typeof travelCheck === 'function' ? travelCheck(null) : null; if (why) return log(why, '#ffb070');
   if (P.ghost) return log('Ghosts cannot travel this way.', '#ffb070');
   const dest = annArrival(g); if (typeof moveWithFollowers === 'function') moveWithFollowers(dest); else { P.x = dest.x; P.y = dest.y; }
@@ -10600,7 +10673,7 @@ const AB_ART_PIV = {"bridgepost_v0":[25,52,1,1],"cw_m0_v0":[40,121,1,1],"cw_m0_v
 
    The Crownlands: the world grows west. Abeerdoom stands on new land raised from the open sea west of the old mainland
    and south of the Saltmarsh isle (the world grid itself is unchanged, so no saved position moves). The Crownlands join
-   the mainland north of Skara Sound; the East Road meets the forest road at the Skara Bryn landing.
+   the mainland north of Bracken Sound; the East Road meets the forest road at the Brackenwold landing.
 
    Everything here is in GLOBAL world coordinates (no Anniabreen stretch): AB_PLAN is the one source of truth for the
    buildings, doors, bridges, water, landmarks and anchors; genAbeerdoom builds it, the people and tests read it.
@@ -10611,7 +10684,7 @@ const AB_PLAN = {
   box: [254, 786, 640, 1150],                 // the city (zone 'abeerdoom'); the cemetery inside it is its own unguarded zone
   prot: [[254, 916, 640, 1124], [356, 786, 640, 916]],
   grave: [292, 808, 356, 872],                // Abeerdoom Cemetery (zone 'abgrave', not protected)
-  skaraBox: [750, 805, 962, 925],             // Skara Bryn's rigid block and landing: never filled
+  skaraBox: [750, 805, 962, 925],             // Brackenwold's rigid block and landing: never filled
   /* the new land, clockwise from the north-west (global); the coast is roughened by noise away from the city and the neck */
   land: [[90, 700], [180, 662], [300, 646], [420, 654], [540, 644], [660, 656], [780, 650], [880, 656], [935, 672], [935, 792], [860, 798], [770, 800], [722, 822],
     [704, 880], [708, 960], [696, 1040], [664, 1084], [612, 1112], [560, 1132], [500, 1138], [440, 1138], [380, 1136], [320, 1138], [276, 1160], [236, 1212],
@@ -10800,7 +10873,7 @@ function abZone(x, y) {
   const m = AB.mask; if (m && x >= 0 && y >= 0 && x < W && y < H && m[y * W + x]) return tAt(x, y) === T.WA ? 'sea' : 'crownlands';
   return null;
 }
-/* the new land, its coast and wilderness: only open sea is filled; Skara Bryn, the Saltmarsh isle and the old mainland stay as they were */
+/* the new land, its coast and wilderness: only open sea is filled; Brackenwold, the Saltmarsh isle and the old mainland stay as they were */
 function abLand(r) {
   const L = AB_PLAN.land, x0 = 30, y0 = 630, x1 = 962, y1 = 1320, w = x1 - x0, h = y1 - y0, nA = annNoise(r, 34, w, h), nB = annNoise(r, 34, w, h), nF = annNoise(r, 16, w, h), nF2 = annNoise(r, 6, w, h);
   const mask = AB.mask = new Uint8Array(W * H), calm = (x, y) => abIn([AB_PLAN.box[0] - 30, AB_PLAN.box[1] - 40, AB_PLAN.box[2] + 30, AB_PLAN.box[3] + 10], x, y) || (x > 840 && y < 800);
@@ -10810,7 +10883,7 @@ function abLand(r) {
     if (!annInPoly(x + ja * 40 * k, y + jb * 40 * k, L)) continue;
     mask[y * W + x] = 1; tSet(x, y, T.G);
   }
-  // join the old mainland's beach where the Crownlands meet it (north of Skara Sound)
+  // join the old mainland's beach where the Crownlands meet it (north of Bracken Sound)
   for (let y = 650; y <= 800; y++) for (let x = 860; x <= 962; x++) if (tAt(x, y) === T.SA && !abIn(AB_PLAN.skaraBox, x, y)) { let sea = false; for (const [dx, dy] of [[2, 0], [-2, 0], [0, 2], [0, -2]]) if (tAt(x + dx, y + dy) === T.WA) sea = true; if (!sea) tSet(x, y, T.G); }
   // beaches, then woods (the Kingswood in the north-west), meadows and scattered rock
   for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) { if (!mask[y * W + x] || tAt(x, y) !== T.G) continue; for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1], [2, 0], [-2, 0], [0, 2], [0, -2]]) if (tAt(x + dx, y + dy) === T.WA) { tSet(x, y, T.SA); break; } }
@@ -10929,14 +11002,14 @@ function genAbeerdoom(carve, disc) {
   for (const b of M.buildings) if (b.svc) { const dx = b.x + (b.w >> 1); lm('shopsign', dx + 1.15, b.door === 'S' ? b.y + b.d + .14 : b.y - .1, { d: dx + 1 + b.y + b.d + 1.1, extra: { icon: AB_ICON[b.svc] || b.svc, h: 1.7 } }); }
   // signs along the routes
   const sign = (x, y, lines) => { lm('sign', x, y, { col: .12 }); ANN.signs.push({ x, y, lines }); };
-  sign(636.5, 984.5, ['Abeerdoom · East Gate', '← East Bank · Exchange Bridge · West Bank', '→ the East Road to Skara Bryn and the mainland']);
+  sign(636.5, 984.5, ['Abeerdoom · East Gate', '← East Bank · Exchange Bridge · West Bank', '→ the East Road to Brackenwold and the mainland']);
   sign(445.5, 1042.5, ['Exchange Square', '→ Exchange Bridge · East Bank', '↑ King’s Way · Guild Street', '↖ Crown Green · the Royal Castle', '↓ the Royal Docks']);
   sign(497.5, 1043.5, ['East Row', '→ East Bank', '← Exchange Bridge · West Bank']);
   sign(419.5, 993.5, ['Crown Road', '← Crown Green · the Royal Castle', '→ Crown Bridge · Hall of Lanterns']);
   sign(306.5, 1107.5, ['West Gate · the King’s Mews', '← the West Road to Westwatch', '↙ the Sunken Bell (a short walk)', '→ the Royal Docks · Exchange Square']);
   sign(361.5, 872.5, ['North Road', '↖ Abeerdoom Cemetery (unguarded)', '→ North Bridge · Lute Quarter']);
-  sign(700.5, 826.5, ['↙ Abeerdoom, the royal capital', '→ Skara Bryn landing · the forest road']);
-  sign(946.5, 872.5, ['↖ Abeerdoom, the royal capital', '↓ Skara Bryn ferry']);
+  sign(700.5, 826.5, ['↙ Abeerdoom, the royal capital', '→ Brackenwold landing · the forest road']);
+  sign(946.5, 872.5, ['↖ Abeerdoom, the royal capital', '↓ Brackenwold ferry']);
   // 10. hearth and window light where people gather at night
   for (const [x, y, rr] of [[313.5, 950, 6], [426, 877, 5], [454, 979, 6], [397, 1069, 5], [429, 1100, 6], [563, 875, 5], [400, 1026, 4], [562, 1038, 4], [567, 975, 6], [402, 901, 5]]) LIGHTS.push({ x, y, r: rr });
   // 11. zones, the town marker, labels, the moongate, the boat
@@ -10944,7 +11017,11 @@ function genAbeerdoom(carve, disc) {
   for (const [n, x, y, minor] of M.labels) ANN.labels.push({ n, x, y, minor: !!minor });
   { const g = { id: 'abeerdoom', n: 'Abeerdoom', x: M.gate[0] + .5, y: M.gate[1] + .5 }; disc(g.x, g.y, 3.5, (x, y) => { S(x, y, T.RD); mark(x, y); }); ANN.gates.push(g); lm('gate', g.x, g.y);
     for (const [x, y] of [[648.5, 1004.5], [660.5, 1004.5], [654.5, 1015.2]]) lm('stone', x, y, { col: .3 }); }
-  ANN.routes.push({ id: 'royal', kind: 'boat', a: { x: 393.5, y: 1137.5, n: 'the Royal Docks' }, b: { x: 1029.5 + AO, y: 594.6, n: 'Vespar' } });
+  /* the royal packet's Vespar end: the north end of Vespar's pier, moved by the same rigid shift the stretch gave Vespar (read off the
+     'moon' route, whose Vespar end is on that pier in local (1029.5 + AO, 596.5)); this route is pushed after the stretch, so it must not
+     use the local frame (it once landed 325 tiles west of the piers) */
+  { const vm = ANN.routes.find(r => r.id === 'moon'), dx = vm.a.x - (1029.5 + AO), dy = vm.a.y - 596.5;
+    ANN.routes.push({ id: 'royal', kind: 'boat', a: { x: 393.5, y: 1137.5, n: 'the Royal Docks' }, b: { x: 1029.5 + AO + dx, y: 590.6 + dy, n: 'Vespar' } }); }
   for (const [x0, y0, x1, y1] of M.prot) for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) if (!abIn(M.grave, x, y) && x < W && y < H) PROT[y * W + x] = 1;
   // 12. people (bound to their buildings by role), the royal court and the guard
   abPeople();
@@ -11101,7 +11178,7 @@ function abAudience(n) {
   const st = P.cx.abAud || (P.cx.abAud = { n: 0 }); st.n++;
   const kills = (P.kills || 0), towns = ['mynoc', 'vespar', 'skara', 'moonglen'].filter(t => (P.cx.seen || {})[t]).length;
   const lines = st.n === 1 ? ['Welcome to Abeerdoom, traveller. We are Lord Scottish, and this city is the heart of Anniabreen.', 'Our banks on both sides of the river keep faith with every honest purse. Our docks reach Vespar. Our gates open east and west.', 'Walk our streets in peace. The guard keeps it. Beyond the walls, the realm is wild, and it is yours to make.']
-    : st.n === 2 ? ['The crown remembers those who return. Tell us, where have your travels taken you?', towns ? 'You have seen ' + towns + ' of our towns. Mynoc’s forges, Vespar’s quays… the realm is wider than our walls.' : 'Mynoc for ore, Vespar for trade, Moonglen for learning, Skara Bryn for the bow. See them, and come tell us.']
+    : st.n === 2 ? ['The crown remembers those who return. Tell us, where have your travels taken you?', towns ? 'You have seen ' + towns + ' of our towns. Mynoc’s forges, Vespar’s quays… the realm is wider than our walls.' : 'Mynoc for ore, Vespar for trade, Moonglen for learning, Brackenwold for the bow. See them, and come tell us.']
     : [pick(['The cemetery north of the city troubles us. The dead do not rest there. Put them down, and the city sleeps easier.', 'Our smiths on Guild Street work Mynoc iron. Bring them ore, and they will make you a blade fit for the guard.',
       'A crown is a promise kept every day. We keep ours. Keep yours.', kills > 50 ? 'They speak of your deeds in the Drawbridge tavern. The crown is pleased.' : 'Every great name in Anniabreen began as a stranger at our gate.'])];
   lines.forEach((t, i) => at(i * 3.2, () => say(n, t)));
@@ -11116,6 +11193,12 @@ function abTalk(n) {
   const s = AB_SAY[n.role]; if (s) { say(n, pick(typeof s === 'function' ? s() : s)); return true; }
   if (n.role === 'guard') { if (P.ghost) return resurrect(), true; say(n, pick(['Keep the peace in the king’s city.', 'The castle gate is open by day. Mind your manners in the hall.', 'Beyond the gates the road is wild. The dead walk in the cemetery past the north road.', 'Looking for a first dungeon? The Sunken Bell lies just past the West Gate, down by the shore.'])); return true; }
   return false;
+}
+/* the royal packet's mate at Vespar, on the pier at the packet's Vespar end, sails it back to the Royal Docks (abVesparTalk below).
+   populate() adds him after everyone else, so no older actor's id moves */
+function abVesparMate(npc) {
+  const rt = ANN.routes.find(r => r.id === 'royal'); if (!rt) return;
+  const e = npc('royalboat', 'Mate Corwin Tidewell, royal packet', rt.b.x + 1, rt.b.y); e.town = 'vespar';
 }
 /* the Vespar captain of the royal packet answers on the far end too */
 function abVesparTalk(n) {
@@ -11267,7 +11350,7 @@ const CEMETERIES = [
   { id: 'quay', town: 'quay', n: 'Quayside Cemetery', box: [91, 222, 110, 244], gate: ['E', 232], path: [[111, 232], [116, 232]], crypt: 'NW', tree: [107, 226] },
   { id: 'mynoc', town: 'mynoc', n: 'Mynoc Cemetery', box: [1268, 300, 1300, 328], gate: ['E', 313], path: [[1301, 313], [1326, 313]], crypt: 'NW', tree: [1296, 304] },
   { id: 'vespar', town: 'vespar', n: 'Vespar Cemetery', box: [1735, 714, 1767, 742], gate: ['E', 727], path: [[1768, 727], [1782, 727]], crypt: 'NW', tree: [1763, 738] },
-  { id: 'skara', town: 'skara', n: 'Skara Bryn Cemetery', box: [892, 746, 922, 774], gate: ['S', 906], path: [[906, 775], [906, 782]], crypt: 'NE', tree: [896, 750] },
+  { id: 'skara', town: 'skara', n: 'Brackenwold Cemetery', box: [892, 746, 922, 774], gate: ['S', 906], path: [[906, 775], [906, 782]], crypt: 'NE', tree: [896, 750] },
   { id: 'moonglen', town: 'moonglen', n: 'Moonglen Cemetery', box: [2214, 700, 2246, 728], gate: ['E', 713], path: [[2247, 713], [2267, 713]], crypt: 'NW', tree: [2242, 704] }];
 // the undead of a town cemetery: [type, day cap, night cap, pack]; the lich is separate (rare)
 const CEM_SPAWNS = [['skeleton', 2, 4, 1], ['zombie', 1, 2, 1], ['ghoul', 1, 2, 1], ['skeletal_knight', 0, 1, 1]];   // by day four easy dead; at night more, and a knight
@@ -11732,6 +11815,7 @@ function ecoSpecies() {
   Object.assign(SPECIES_CLASS, { deer: 'animal', hare: 'animal', bear: 'animal' });
   Object.assign(CRE, { dire_wolf: 'hound', bear: 'boar', giant_spider: 'spider' });   // creature sounds: a documented stand-in where a species has no take of its own
   b2Species();   // Bestiary 2.0 batch 1 (src/bestiary2.js): variants derived from these bases
+  if (typeof packSpecies === 'function') packSpecies();   // UOR-5b: the pack horse and pack mule, from the horse (src/packbeasts.js)
   lkSpecies();   // Liar's Keep's False King, his reflections and the mimic (src/liarskeep.js): derived from the mummy
   gmSpecies();   // Gilt Maw's Gilded Wyrm and its brood (src/giltmaw.js): derived from the giant serpent
   srSpecies();   // Sorrowstone's Lich, pale wraiths, grave knights and elder liches (src/sorrowstone.js): derived from the Lich Lord, wraith and skeletal knight
@@ -12572,7 +12656,7 @@ function lifeField(e) {
   const want = lifeMiner(L) ? T.RK : T.TR, from = lifeMiner(L) ? (L.mineFrom || (L.mineFrom = lifeMineMouth(G))) : G.center;
   const key = L.town + ':' + L.prof, tiles = LIFE.fields[key] || (LIFE.fields[key] = (() => {   // every candidate node once: rock faces in the mine, trees beyond the houses
     const out = []; for (let y = Math.floor(from.y) - 70; y <= from.y + 70; y++) for (let x = Math.floor(from.x) - 70; x <= from.x + 70; x++) {
-      if (tAt(x, y) !== want) continue; if (L.prof === 'woodcutter' && Math.hypot(x - from.x, y - from.y) < 18) continue; if (lifeMiner(L) && lifeZone(x, y) !== 'mine') continue;   // woodcutters leave the trees in the heart of town alone (Skara Bryn stands in its woods)
+      if (tAt(x, y) !== want) continue; if (L.prof === 'woodcutter' && Math.hypot(x - from.x, y - from.y) < 18) continue; if (lifeMiner(L) && lifeZone(x, y) !== 'mine') continue;   // woodcutters leave the trees in the heart of town alone (Brackenwold stands in its woods)
       for (const [ox, oy] of [[0, 1.6], [1.6, 0], [-.6, .5], [.5, -.6], [0, -.6], [-.6, 0]]) { const sx = x + .5 + ox, sy = y + .5 + oy; if (canStand({ kind: 'npc' }, sx, sy)) { out.push({ x: sx, y: sy, nx: x, ny: y, d: Math.hypot(sx - from.x, sy - from.y) }); break; } } }
     return out.sort((a, b) => lifeMiner(L) ? b.d - a.d : a.d - b.d); })());   // miners work the deep faces first, leaving the ones by the entrance to visitors; woodcutters the nearest trees
   const taken = new Set(LIFE.npcs.filter(o => o !== e && o.life.goal && o.life.goal.nx !== undefined).map(o => o.life.goal.ny * W + o.life.goal.nx));
@@ -12607,7 +12691,7 @@ function lifePopulate(npc) {
   LIFE.npcs.length = 0; LIFE.towns = {}; LIFE.fields = {}; LIFE.stock = { vespar: { fish: 0 }, mynoc: { ore: 0, pine: 0 }, skara: { pine: 0 }, moonglen: {} };
   for (const id in LIFE_TOWNS) lifeTownGeo(id);
   const homeUse = new Map();
-  const homeFor = (town, i, live) => { const G = LIFE.towns[town]; const pool = G.homes.length ? G.homes : live ? [live] : G.hall.b ? [G.hall.b] : []; if (!pool.length) return { x: G.center.x, y: G.center.y };   // no houses (Skara Bryn, the college): they live in at their work or the hall
+  const homeFor = (town, i, live) => { const G = LIFE.towns[town]; const pool = G.homes.length ? G.homes : live ? [live] : G.hall.b ? [G.hall.b] : []; if (!pool.length) return { x: G.center.x, y: G.center.y };   // no houses (Brackenwold, the college): they live in at their work or the hall
     const b = pool[i % pool.length]; const n = homeUse.get(b) || 0; homeUse.set(b, n + 1);
     const p = { x: b.cx - 1.2 + (n % 3) * 1.2, y: b.cy - .6 + Math.floor(n / 3) * 1.1, b }; if (!canStand({ kind: 'npc' }, p.x, p.y)) { p.x = b.cx; p.y = b.cy; } return p; };
   let hi = 0;
@@ -13912,7 +13996,7 @@ const ADV_REAGENTS = Object.keys(SF.MAGERY.REAGENTS);
 const ADV_KEEP = { gold: 1, bandage: 1, draught: 1, arrow: 1, spellbook: 1, garment: 1, journal: 1 };   // never sold
 for (const r of ADV_REAGENTS) ADV_KEEP[r] = 1;
 const ADV_SPELL_COL = { 'magery.05': '#ffd27a', 'magery.18': '#ff7a30', 'magery.42': '#5fe0d0', 'magery.30': '#e0f0ff', 'magery.12': '#c8a0ff' };
-const ADV_TOWN_N = { vespar: 'Vespar', mynoc: 'Mynoc', skara: 'Skara Bryn', moonglen: 'Moonglen', camp: 'the Ashfen camp' };
+const ADV_TOWN_N = { vespar: 'Vespar', mynoc: 'Mynoc', skara: 'Brackenwold', moonglen: 'Moonglen', camp: 'the Ashfen camp' };
 /* where an adventurer calls home: one of the four towns, or (the outlaws, v0.39) the Ashfen outlaw camp, laid out like a small town */
 let ADV_CAMP = null;
 function advGeo(town) {
@@ -14256,7 +14340,7 @@ function advTravel(e, dt) {
   // hunt
   if (!A.ground) { if (A.grounds >= C.grounds) {
       /* every ground of this outing out of reach (none walked to, only failed paths): twice running, the game here lies where a
-         hunter from this town cannot walk (Skara's quarry beyond its cliffs). Before, it rested five minutes and tried again for
+         hunter from this town cannot walk (Brackenwold's quarry beyond its cliffs). Before, it rested five minutes and tried again for
          ever, standing in the market for game hours (soak: "stands in the same spot"); now it treats the town as having no game */
       if (!A.reached && !A.crim && A.grounds > 0) A.lost = (A.lost || 0) + 1; else A.lost = 0;
       if (A.lost >= 2) { A.lost = 0; A.noGameAt = GT; A.ground = null; } else { advGiveUp(e, 'no luck hunting'); return; } }
@@ -15262,7 +15346,7 @@ function recDev() { if (!REC.on) return 'recovery: off'; const S = REC.stats, se
      · Prices move within bounds around the usual price (×0.85 to ×1.5): scarce goods cost more, a glut less. What a keeper pays
        you follows the same curve, and only out of the purse: sell a shop forty hides and it runs out of gold and wants no more.
      · Restocking takes time (a quarter of the target per game hour) and, for goods made from a raw material, the town's own
-       stores: the ore Mynoc's crews dig, haul and forge (its smith works from the forge's output), the logs of Skara Bryn and
+       stores: the ore Mynoc's crews dig, haul and forge (its smith works from the forge's output), the logs of Brackenwold and
        Mynoc's woodcutters, Vespar's fish. A town whose miners are dead or idle soon runs short of metal goods.
      · The travelling merchant's cargo restocks the shops of the town he reaches; cargo lost to raiders never arrives.
      · The NPC adventurers buy their supplies from these shelves at these prices and sell their loot into them.
@@ -16741,7 +16825,7 @@ function killMon(m, src, hx) {
   simEmit('ActorKilled', { actor: aidOf(m), killer: aidOf(src), species: m.type || null, x: m.x, y: m.y });
   if (CRE[m.type] && SFXA.has(CRE[m.type] + '.death')) sndAt(CRE[m.type] + '.death', m, { prio: 4 });
   m.dead = true; rmEnt(m); ecoDied(m, src); if (m.sp) m.sp.n--; const d = MON[m.type]; const mine = src === P || (src && (src.kind === 'pet' || src.kind === 'ally'));
-  if (m.kind === 'pet') { log((m.name || d.n) + ' has died.', '#ff6a5a'); return; }
+  if (m.kind === 'pet') { log((m.name || d.n) + ' has died.', '#ff6a5a'); if (typeof packDrop === 'function') packDrop(m, 'Its pack falls to the ground.'); return; }   // UOR-5b: a pack animal's pack is anyone's (full loot)
   if (m.quest === true) questCrabKilled();
   const kw = hx && hx.w;   // B03-007: the weapon that dealt the killing blow (a bow whose arrow lands after a swap to a sword is still the bow), never the one in hand now
   if (src === P && m._kind === 'phys' && kw && kw.skill) questEvent({ type: 'kill', mon: m.type, practice: m.quest || null, wskill: kw.skill, ranged: !!(kw.ammo || hx.ranged) });   // your own weapon's blow: a guard's, a pet's or a spell's kill teaches nothing here
@@ -17174,6 +17258,8 @@ function populate() {
   if (!ecoRestore()) for (let i = 0; i < 12; i++) { for (const s of SPAWNS) s.next = 0; spawnTick(true); }   // a save with its creatures brings them back (phase 6); otherwise the world fills fresh
   storeyLodgers(npc);   // the King's Rest's guests, who sleep upstairs (src/storeys.js); last, so no older actor's id moves
   rlPopulate(npc);   // Living World part 2: the town criers and travelling bards (src/roadlife.js), after every older actor
+  abVesparMate(npc);   // the royal packet's mate at Vespar, who sails it back to the Royal Docks (src/abeerdoom.js); after the lodgers and the road folk, so no older actor's id moves
+  if (typeof stablePopulate === 'function') stablePopulate(npc);   // UOR-5a: Vespar's and Moonglen's stablemasters (src/stables.js), after everyone older (the town criers and bards too)
 }
 const SHOPS = { provisioner: ['hatchet', 'pickaxe', 'knife', 'rod', 'tongs', 'sewkit', 'cloth', 'vial', 'bandage', 'lanternoil', 'cookedmeat', 'shirt', 'trousers', 'shoes', 'cloak', 'lute', 'lockpick', 'repairkit'], smith: ['dagger', 'kryss', 'spear', 'sword', 'battleaxe', 'glaive', 'mace', 'waraxe', 'hammer', 'ironbar', 'ringmail_tunic', 'ringmail_sleeves', 'ringmail_gloves', 'ringmail_leggings', 'chain_coif', 'chain_tunic', 'chain_leggings', 'plate_gorget', 'plate_chest', 'plate_arms', 'plate_gauntlets', 'plate_leggings', 'bascinet', 'open_helm', 'closed_helm', 'plate_helm', 'buckler', 'metal_shield', 'kite_shield'], workshop: ['shortbow', 'crossbow', 'heavycrossbow', 'arrow', 'bolt', 'pine', 'buckler', 'wooden_shield', 'strap', 'trapkit', 'repairkit'], apothecary: ['reedash', 'shelldust', 'marshroot', 'lanternoil', 'blacksalt', 'vial', 'draught', 'antidote', 'manatonic', 'stamtonic', 'cinder'], outlaw: ['bandage', 'draught', 'arrow', 'cookedmeat', 'cloth', 'vial', 'reedash', 'marshroot', 'knife', 'dagger', 'lockpick', 'venom', 'trapkit'] };
 /* Weapon System V1.1: the 33 new weapons are sold where their trade is (smith: metal, workshop: wood and ammo weapons, provisioner: kitchen blades) */
@@ -19258,7 +19344,7 @@ function renderTarget() {
   else if (t.kind === 'mon') { const f = cl(t.hp / t.max, 0, 1), d = MON[t.type]; const st = { idle: 'calm', chase: 'hostile', tele: 'winding up!', strike: 'striking', rec: 'recovering', return: 'leashing back' }[t.state];
     body = `<span class="badge att" title="attackable">◆</span><b>${esc(t.name)}</b> <span class="note">${st} · ${dist(t, P).toFixed(1)} m</span><div class="bar sm"><i style="width:${f * 100}%;background:${f > .5 ? '#5fd068' : f > .25 ? '#f0c040' : '#f04848'}"></i></div>`;
     const d2 = MON[t.type]; if (ents.some(e => e.kind === 'pet' && !e.gone)) btns += btn('petcmd', 'Pets attack', { c: 'attack' }, 'on'); if (tameMin(t.type) !== null && !d2.boss) btns += btn('abil', 'Tame', { id: 'tame' }) + btn('abil', 'Lore', { id: 'lore' }); if (isAnimal(t) && (SF.count(P.pack, 'crook') || (P.equip.weapon && P.equip.weapon.id === 'crook'))) btns += btn('abil', 'Herd', { id: 'herd' }); if (SF.count(P.pack, 'lute') && !d2.boss) btns += btn('abil', 'Entice', { id: 'entice' }) + btn('abil', 'Provoke', { id: 'provoke' }); if (packOwner(t) && t.target !== P) btns += btn('abil', 'Snoop', { id: 'snoop' }) + btn('abil', 'Steal', { id: 'steal' }); btns += btn('abil', 'Anatomy', { id: 'anatomy' }); if (t.ward > 0) body += ` <span class="note">ward ${t.ward}</span>`; }
-  else if (t.kind === 'pet') { const f = cl(t.hp / t.max, 0, 1); body = `<span class="badge neu">●</span><b>${esc(t.name)}</b> <span class="note">${t.order}${t.type ? ' · ' + loyaltyWord(t) : ''}</span><div class="bar sm"><i style="width:${f * 100}%;background:#5fd068"></i></div>`; btns = btn('petcmd', 'Follow', { c: 'follow' }) + btn('petcmd', 'Stay', { c: 'stay' }) + (t.type ? btn('abil', 'Treat', { id: 'vet' }) + btn('abil', 'Feed', { id: 'feed' }) : '') + btn('petcmd', 'Dismiss', { c: 'dismiss' }); }
+  else if (t.kind === 'pet') { const f = cl(t.hp / t.max, 0, 1); body = `<span class="badge neu">●</span><b>${esc(t.name)}</b> <span class="note">${t.order}${t.type ? ' · ' + loyaltyWord(t) : ''}</span><div class="bar sm"><i style="width:${f * 100}%;background:#5fd068"></i></div>`; btns = btn('petcmd', 'Follow', { c: 'follow' }) + btn('petcmd', 'Stay', { c: 'stay' }) + (t.type ? btn('abil', 'Treat', { id: 'vet' }) + btn('abil', 'Feed', { id: 'feed' }) : '') + (t.type && MON[t.type] && MON[t.type].pack ? btn('beastopen', 'Pack', {}, 'ac') : '') + btn('petcmd', 'Dismiss', { c: 'dismiss' }); }   // Pack: UOR-5b
   else if (t.kind === 'npc') { body = `<span class="badge neu" title="neutral">●</span><b>${esc(t.name)}</b>`; btns = `<button class="btn sm ac" data-a="interact">Talk</button>` + (packOwner(t) ? btn('abil', 'Beg', { id: 'beg' }) + btn('abil', 'Snoop', { id: 'snoop' }) + btn('abil', 'Steal', { id: 'steal' }) : ''); }
   else if (t.kind === 'corpse') { const ls = t.cont && Number.isFinite(t.cont.diedAt) ? SF.lootStatus(t.cont, P.id, GT) : { label: '' }; body = `<b>${esc(t.name)}</b> <span class="note">${t.mine ? ls.label + ' · ' : ''}${t.cont && !(t.online && !t.opened) ? t.cont.items.length + ' stacks' : t.full ? 'something inside' : ''} · ${dist(t, P).toFixed(1)} m</span>`; btns = `<button class="btn sm ac" data-a="interact">Open</button>${t.mon && !t.skinned ? '<button class="btn sm" data-a="skin">Carve</button>' : ''}${btn('abil', 'Examine', { id: 'forensic' })}`; }
   else if (t.kind === 'node') { const tier = t.skill === 'fishing' ? 0 : nodeTier(t.x, t.y), rw = t.skill === 'mining' || t.skill === 'lumberjacking'; const st = t.skill === 'fishing' ? '' : ' · ' + (rw ? nodeNote(t) : `${nodeStock(t.x, t.y).n} left`) + (isQuayNode(t.x, t.y) ? ' · training' : ''); body = `<b>${esc(cap1(rw ? nodeLabel(t) : t.name))}</b> <span class="note">${t.skill === 'forage' ? 'reagents · grade ' + (tier + 1) : SF.SKILL[t.skill].n + ' · grade ' + (tier + 1) + ' (needs ' + SF.NODE_TIER_MIN[tier] + ')'}${st} · ${Math.hypot(t.x + .5 - P.x, t.y + .5 - P.y).toFixed(1)} m</span>`; btns = `<button class="btn sm ac" data-a="interact">Gather</button>` + (rw ? `<button class="btn sm" data-a="survey">${t.skill === 'mining' ? 'Survey' : 'Read grain'}</button>` : ''); }
@@ -19426,10 +19512,11 @@ function trainerHint(short) {
 }
 /* A trainer who also gives starter work (Hale has four tasks, Brother Cael two) shows Lessons and Work as tabs, as a shop does: the work used to sit under the whole lesson list, a screen or four down on a phone. Work opens first when something is ready to hand in or pay out. */
 function trainerPanel() { const n = P.talkTo; if (!npcAvail(n) || dist(n, P) > 4) return null; const work = gqHere(n), gold = `<div class="note" style="text-align:right">${SF.count(P.pack, 'gold')} gold</div>`;
-  if (!work.length) return [n.name, gold + trainerRows(n)];
+  const stab = typeof stableBlock === 'function' ? stableBlock(n) : '';   // UOR-5a: a stablemaster's panel opens with the stable
+  if (!work.length) return [n.name, gold + stab + trainerRows(n)];
   const tab = PTAB === 'work' || PTAB === 'learn' ? PTAB : (work.some(id => gqReady(id) || (gq(id).s === 'done' && gqOwed(id))) ? 'work' : 'learn');   // online sets PTAB 'buy' for every counter
   PTAB = tab;   // sticky: after a hand-in the next task (or the pay-out) stays on screen instead of the panel flipping back to the lessons
-  return [n.name, `<div class="tabs">${btn('tab', 'Lessons', { t: 'learn' }, tab === 'learn' ? 'ac' : '')}${btn('tab', 'Work' + (work.some(id => gq(id).s === 'none' && !(GQD[id].after && gq(GQD[id].after).s !== 'done')) ? ' !' : ''), { t: 'work' }, tab === 'work' ? 'ac' : '')}<span class="note" style="margin-left:auto">${SF.count(P.pack, 'gold')} gold</span></div>` + (tab === 'work' ? work.map(gqBlock).join('') : trainerRows(n))]; }
+  return [n.name, `<div class="tabs">${btn('tab', 'Lessons', { t: 'learn' }, tab === 'learn' ? 'ac' : '')}${btn('tab', 'Work' + (work.some(id => gq(id).s === 'none' && !(GQD[id].after && gq(GQD[id].after).s !== 'done')) ? ' !' : ''), { t: 'work' }, tab === 'work' ? 'ac' : '')}<span class="note" style="margin-left:auto">${SF.count(P.pack, 'gold')} gold</span></div>` + (tab === 'work' ? work.map(gqBlock).join('') : stab + trainerRows(n))]; }
 /* natural attributes with their locks (src/stats.js). Effective values (spells, equipment) show beside when they differ. */
 function statRowsHtml() { const b = SF.STATS.natural(P), L = P.statLocks || SF.STATS.newLocks(), sym = { raise: '▲', hold: '■', lower: '▼' };
   return SF.STATS.KEYS.map(k => { const eff = k === 'dex' ? P.dex + (P.eqDex || 0) : P[k]; const tip = SF.STATS.NAME[k] + ' is trained by ' + SF.STATS.trainedBy(k).join(', ');
@@ -19458,7 +19545,7 @@ const PANELS = {
     for (const it of c.cont.items) h += `<div class="row">${rowIcon(it)}<span class="nm">${esc(iname(it))}</span>${btn('take', 'Take', { u: it.uid })}${it.qty > 1 ? btn('take', 'Half', { u: it.uid, half: 1 }) : ''}</div>`;
     if (c.mon && !c.skinned) h += '<p>' + btn('skin', 'Carve the remains', {}) + '</p>';
     return [cap1(c.name), h]; },
-  bank: () => { let h = `<div class="note">Bank storage is safe when you die. One account at every bank: the Quay, Mynoc, Vespar, Skara Bryn, Moonglen and the camp strongbox.</div>${btn('depgold', 'Deposit all gold', {}, 'ac')}${P.talkTo && npcAvail(P.talkTo) ? gqHere(P.talkTo).map(gqBlock).join('') : ''}<div class="sec">Bank (${SF.count(P.bank, 'gold')} gold)</div>`;
+  bank: () => { let h = `<div class="note">Bank storage is safe when you die. One account at every bank: the Quay, Mynoc, Vespar, Brackenwold, Moonglen and the camp strongbox.</div>${btn('depgold', 'Deposit all gold', {}, 'ac')}${P.talkTo && npcAvail(P.talkTo) ? gqHere(P.talkTo).map(gqBlock).join('') : ''}<div class="sec">Bank (${SF.count(P.bank, 'gold')} gold)</div>`;
     h += noteRow();   // UOR-1a: write a bank note
     if (!P.bank.items.length) h += '<p class="note">Empty.</p>'; for (const it of P.bank.items) h += `<div class="row">${rowIcon(it)}<span class="nm">${esc(iname(it))}</span>${it.id === 'bank_note' ? btn('notecash', 'Cash', { u: it.uid }, 'ac') : ''}${btn('wd', 'Withdraw', { u: it.uid })}</div>`;
     h += '<div class="sec">Pack</div>'; for (const it of P.pack.items) if (SF.ITEMS[it.id].trade) h += `<div class="row">${rowIcon(it)}<span class="nm">${esc(iname(it))}</span>${it.id === 'bank_note' ? btn('notecash', 'Cash', { u: it.uid }, 'ac') : ''}${btn('dep', 'Deposit', { u: it.uid })}</div>`;
@@ -20275,12 +20362,12 @@ function petLoyaltyTick() {
     if (p.loyal === undefined) { p.loyal = SF.SK.LOYALTY.max; p.fedAt = GT; }
     const want = SF.SK.LOYALTY.max - Math.floor((GT - (p.fedAt || GT)) / SF.SK.LOYALTY.step);
     if (want < p.loyal) { p.loyal = Math.max(0, want); if (p.loyal === 3) log(`${cap1(p.name)} looks hungry. (Feed pet)`, '#ffb070'); }
-    if (p.loyal <= 0) { log(`${cap1(p.name)} seems to have decided that it is better off without a master!`, '#ff8a6a'); p.kind = 'mon'; p.name = undefined; p.order = null; p.loyal = undefined; p.home = { x: p.x, y: p.y }; p.state = 'return'; if (P.sel === p) P.sel = null; simAdopt(p); }
+    if (p.loyal <= 0) { log(`${cap1(p.name)} seems to have decided that it is better off without a master!`, '#ff8a6a'); p.kind = 'mon'; p.name = undefined; p.order = null; p.loyal = undefined; p.home = { x: p.x, y: p.y }; p.state = 'return'; if (P.sel === p) P.sel = null; simAdopt(p); if (typeof packDrop === 'function') packDrop(p, 'It sheds its pack.'); }   // UOR-5b
   }
 }
 function petCommand(c) {
   const pets = ents.filter(e => e.kind === 'pet' && !e.gone); if (!pets.length) return;
-  if (c === 'dismiss') { const p = P.sel && P.sel.kind === 'pet' ? P.sel : pets[0]; rmEnt(p); P.sel = null; log(p.name + ' is released into the wild.'); return; }
+  if (c === 'dismiss') { const p = P.sel && P.sel.kind === 'pet' ? P.sel : pets[0]; if (typeof packDrop === 'function') packDrop(p, 'You take its pack off and leave it on the ground.'); rmEnt(p); P.sel = null; log(p.name + ' is released into the wild.'); return; }
   const tgt = c === 'attack' ? P.sel : null; if (c === 'attack' && (!tgt || tgt.kind !== 'mon')) return log('Select a creature for your pets to attack.');
   for (const p of (P.sel && P.sel.kind === 'pet' ? [P.sel] : pets)) { if (!los(P, p)) { log(p.name + ' cannot see you.'); continue; }
     const min = p.type ? tameMin(p.type) : null, ch = min === null ? 1 : SF.SK.controlChance(sv('animaltaming'), sv('animallore'), min, p.loyal);   // 80% Taming + 20% Animal Lore against the creature (src/skills.js)
@@ -20349,6 +20436,7 @@ function chatSay(raw) {
   if (P.ghost) { say(P, 'Ooo…', 3, true); return; }      // a ghost only moans, as in UO
   if (ghSaid(t)) { say(P, t, SF_CHAT.seconds(t), true); return; }   // the Greenhand renouncing line (src/greenhand.js); said twice, so before the repeat guard
   if (!ONW && typeof shipHeard === 'function' && shipHeard(t)) { say(P, t, SF_CHAT.seconds(t), true); return; }   // an order to your ship's tillerman (src/ships.js): orders repeat, so before the repeat guard
+  if (ONW && P.ship && SF_SHIPS.parse(t) && CHAT.net && CHAT.net(t)) return;   // online: an order aloud aboard (the server's tillerman hears it; never held back as a repeat)
   const r = CHAT.lim.take(performance.now(), t); if (!r.ok) return log(r.reason === 'repeat' ? 'You just said that.' : 'You are speaking too fast.', '#ffb070');
   if (CHAT.net && CHAT.net(t)) return;                  // online: the server decides who hears it and sends it back (chatHear)
   say(P, t, SF_CHAT.seconds(t), true);                   // offline: your own line over your head
@@ -20423,7 +20511,7 @@ function wipeRefused() {
 function saveExportNow() { if (!P) return; try { exportSave(JSON.stringify(saveData()), 'Shardfall_' + String(P.name || 'character').replace(/[^\p{L}\p{N}_-]+/gu, '_') + '_unsaved.json'); } catch (e) { console.warn(e); } }
 function saveData() {
   {
-    const c = {}; for (const k of ['name', 'x', 'y', 'str', 'dex', 'int', 'hp', 'stam', 'mana', 'skills', 'pack', 'bank', 'equip', 'look', 'bound', 'quest', 'freeLessons', 'hotbar', 'ghost', 'ghostAt', 'gainLog', 'recipeN', 'cx', 'skillPool', 'combatMig', 't2aMig', 'camp', 'eqMig', 'bandSeq', 'bandDone', 'lowerRank', 'statLocks', 'charId', 'created', 'report', 'deathSafe', 'greenhand']) c[k] = P[k];
+    const c = {}; for (const k of ['name', 'x', 'y', 'str', 'dex', 'int', 'hp', 'stam', 'mana', 'skills', 'pack', 'bank', 'equip', 'look', 'bound', 'quest', 'freeLessons', 'hotbar', 'ghost', 'ghostAt', 'gainLog', 'recipeN', 'cx', 'skillPool', 'combatMig', 't2aMig', 'camp', 'eqMig', 'bandSeq', 'bandDone', 'lowerRank', 'statLocks', 'charId', 'created', 'report', 'deathSafe', 'greenhand', 'stabled']) c[k] = P[k];   // stabled: UOR-5a, pets kept at the stables (src/stables.js)
     c.cx = Object.assign({}, P.cx, { tchests: treasureSave() }); delete c.cx.tchest;   // v0.61.3: every dug treasure chest
     if (typeof shipsSave === 'function') c.cx.ships = shipsSave();   // UOR-6: player ships and their holds (src/ships.js)
     c.bandage = bandageSave();
@@ -20436,8 +20524,8 @@ function saveData() {
     const corpses = ents.filter(e => e.mine && !e.gone).map(e => ({ x: e.x, y: e.y, items: e.cont.items, left: e.expires - GT, diedAgo: GT - e.cont.diedAt, ...(e.gear ? { gear: e.gear, sect: e.sect || 0 } : {}) }));
     const piles = ents.filter(e => e.kind === 'corpse' && e.pile && !e.gone && e.cont.items.length && e.expires > GT).map(e => ({ x: e.x, y: e.y, items: e.cont.items, left: Math.round((e.expires - GT) * 10) / 10, ...(e.cargo ? { cargo: e.cargo, name: e.name } : {}) }));   // cargo: v0.61.3, the merchant's abandoned goods keep their link to him
     const chests = []; for (const [k, ch] of CHESTS) if (ch.open && ch.refill > GT) chests.push([k, Math.round((ch.refill - GT) * 10) / 10, ch.cont ? ch.cont.items : []]);
-    let maxUid = 0; const scan = it => { if (it && it.uid > maxUid) maxUid = it.uid; if (it && Array.isArray(it.items)) it.items.forEach(scan); }; P.pack.items.forEach(scan); P.bank.items.forEach(scan); Object.values(P.equip).forEach(scan); corpses.forEach(c2 => c2.items.forEach(scan)); piles.forEach(c2 => c2.items.forEach(scan)); chests.forEach(c2 => c2[2].forEach(scan));
-    const pets = ents.filter(e => e.kind === 'pet' && e.type && !e.summon && !e.gone && e.hp > 0).map(e => ({ type: e.type, hp: e.hp, order: e.order === 'stay' ? 'stay' : 'follow', slots: e.slots, name: e.name, dx: e.x - P.x, dy: e.y - P.y, x: e.x, y: e.y, aid: e.actorId || null, owner: e.owner || P.charId || null, loyal: e.loyal, fedAgo: GT - (e.fedAt || GT) }));   // v0.33.1: x/y (where a staying pet waits), aid (its actor id) and owner; dx/dy stay for older builds
+    let maxUid = 0; const scan = it => { if (it && it.uid > maxUid) maxUid = it.uid; if (it && Array.isArray(it.items)) it.items.forEach(scan); }; P.pack.items.forEach(scan); P.bank.items.forEach(scan); Object.values(P.equip).forEach(scan); corpses.forEach(c2 => c2.items.forEach(scan)); ents.forEach(e2 => { if (e2.kind === 'pet' && e2.cont) e2.cont.items.forEach(scan); }); piles.forEach(c2 => c2.items.forEach(scan)); chests.forEach(c2 => c2[2].forEach(scan));
+    const pets = ents.filter(e => e.kind === 'pet' && e.type && !e.summon && !e.gone && e.hp > 0).map(e => ({ type: e.type, hp: e.hp, order: e.order === 'stay' ? 'stay' : 'follow', slots: e.slots, name: e.name, dx: e.x - P.x, dy: e.y - P.y, x: e.x, y: e.y, aid: e.actorId || null, owner: e.owner || P.charId || null, loyal: e.loyal, fedAgo: GT - (e.fedAt || GT), ...(e.cont ? { pack: e.cont.items } : {}) }));   // pack: UOR-5b, a pack animal's own pack   // v0.33.1: x/y (where a staying pet waits), aid (its actor id) and owner; dx/dy stay for older builds
     const nodes = []; for (const [k, o] of RES) nodes.push([k, o.gen || 1, o.spec || 0, o.n, o.max || 0, Math.round(o.t * 10) / 10]);
     const ally = allySave(); if (ally) { Object.values(ally.equip || {}).forEach(scan); ally.pack.forEach(scan); if (ally.body) ally.body.items.forEach(scan); }
     npcdScanItems(scan); remainsScan(scan); if (typeof shipsScan === 'function') shipsScan(scan); lifeScanItems(scan); ecoScanItems(scan); npcPacksScan(scan);   // townsfolk bodies (v0.39), creature remains and the merchant's cargo (v0.43), rolled creature (SF-QA-024) and townsfolk packs: real uids
@@ -20589,7 +20677,7 @@ function boot(saved, fresh) {
   { const al = makeAlly(saved && saved.ally); const bd = saved && saved.ally && saved.ally.body; if (bd && bd.left > 0) { const cont = SF.newContainer('corpse', al.aid); cont.items = bd.items; cont.diedAt = GT - (bd.diedAgo ?? 999); cont.expires = GT + bd.left; addEnt({ kind: 'corpse', allyBody: al.aid, name: al.name + "'s body", x: bd.x, y: bd.y, cont, expires: GT + bd.left }); } }
   P.bandage = null; if (saved) bandageLoad(saved.char.bandage); P.prep = null; P.held = null; if (saved) statusLoad(saved.char);          // an application in flight resumes once, never twice
   if (saved) for (const pt of saved.pets || []) { if (!pt) continue; const d = MON[pt.type]; if (!d) continue; const at = petLoadPos(pt, saved.char);
-    addEnt({ kind: 'pet', type: pt.type, name: pt.name || 'your ' + d.n, x: at.x, y: at.y, hp: Math.min(pt.hp, d.hp), max: d.hp, state: '', home: { x: at.x, y: at.y }, sect: 0, ward: 0, order: pt.order === 'stay' ? 'stay' : 'follow', slots: pt.slots || 1, target: null, loyal: pt.loyal === undefined ? SF.SK.LOYALTY.max : pt.loyal, fedAt: GT - (pt.fedAgo || 0), savedAid: typeof pt.aid === 'string' ? pt.aid : null, owner: pt.owner || P.charId || null }); }
+    addEnt({ kind: 'pet', type: pt.type, name: pt.name || 'your ' + d.n, x: at.x, y: at.y, hp: Math.min(pt.hp, d.hp), max: d.hp, state: '', home: { x: at.x, y: at.y }, sect: 0, ward: 0, order: pt.order === 'stay' ? 'stay' : 'follow', slots: pt.slots || 1, target: null, loyal: pt.loyal === undefined ? SF.SK.LOYALTY.max : pt.loyal, fedAt: GT - (pt.fedAgo || 0), savedAid: typeof pt.aid === 'string' ? pt.aid : null, owner: pt.owner || P.charId || null, ...(d.pack ? { cont: Object.assign(SF.newContainer('beast', null), { items: Array.isArray(pt.pack) ? pt.pack.filter(SF.itemShapeOk) : [] }) } : {}) }); }   // UOR-5b: a pack animal's pack
   mageryBoot(saved);
   $('#cc').hidden = true; document.body.classList.toggle('mirror', SETTINGS.mirror); try { SFXA.inWorld(); } catch (e) { }
   const startTown = !saved && P.created && P.created.town !== 'quay' ? SF.CREATION.TOWN[P.created.town].n : null;
@@ -22025,13 +22113,191 @@ function storeyHidden(q) { const G = q.grp && (q.grp.main || q.grp); return stor
 function storeyRoofShown(B) { return storeyInB() !== B; }
 Object.assign(window.__SF, { storeyBeds, storeyBedFor, STOREY_LODGERS, LIGHTS, colBlocked, storeyHidden, storeyRoofShown, viewPos, STOREYS, STOREY_PLAN, STOREY_SEA, storeyOf, genStoreys, pxOf });
 Object.defineProperty(window.__SF, 'VIEW', { get: () => VIEW });
+/* Stables (UOR-5a, docs/design/STABLES.md): the classic animal trainer, offline. The rules are src/skills.js SK.STABLE (shared with
+   the server, server/src/world/stables.ts):
+     · every town's stablemaster keeps your tamed pets: Rolf Tanager at the King's Mews (Abeerdoom), Wat at the Bridle Yard (Mynoc),
+       Dorn by the Skara stable, and two new ones added here at the end of the world's population so no older actor id moves:
+       Bree Holloway in Vespar and Wystan Selwyn in Moonglen;
+     · talk to one: the lesson panel (they teach Taming, Lore, Veterinary and Herding) carries the stable below the lessons. A pet of
+       yours within SK.STABLE.reach of you goes in for SK.STABLE.fee gold (bank first, then backpack), up to SK.stableMaxOf(you);
+     · any stablemaster gives any of your pets back (stables share one ledger); a pet kept past its paid week owes SK.stableDue, it
+       needs a free follower slot (SK.PET_LIMIT) and comes out fed, beside you, following;
+     · stabled pets are saved with the character (char.stabled: { id, type, name, hp, since, slots }); since is real time (Date.now),
+       so a week in the stable is a real week whether or not you play. */
+const STABLE_NEW = [   // [name, town, local x, local y]: Anniabreen's local frame (annWarp), snapped to the nearest standing spot
+  ['Bree Holloway, stablemistress', 'vespar', 928.5, 538.4],
+  ['Wystan Selwyn, stablemaster', 'moonglen', 1284.5, 697.4],
+];
+function stablePopulate(npc) {
+  if (typeof annWarp !== 'function') return;
+  for (const [name, town, lx, ly] of STABLE_NEW) {
+    const [gx, gy] = annWarp(lx, ly), p = stableSpot(gx, gy); if (!p) continue;
+    const e = npc('stable', name, p.x, p.y); e.town = town;
+  }
+}
+function stableSpot(ox, oy) {   // nearest tile a townsperson can stand on, deterministic ring search
+  for (let r = 0; r <= 6; r += .5) for (let k = 0, n = r ? Math.round(r * 8) : 1; k < n; k++) {
+    const a = k / n * Math.PI * 2, x = Math.floor(ox + Math.cos(a) * r) + .5, y = Math.floor(oy + Math.sin(a) * r) + .5;
+    if (x >= 0 && y >= 0 && x < W && y < H && canStand({ kind: 'npc' }, x, y)) return { x, y };
+  }
+  return null;
+}
+const isStablemaster = n => !!n && trainerRole(n) === 'stable';
+/* the saved rows, cleaned: known kinds that can be tamed, at most the hard cap */
+function stableRows() {
+  const out = [], seen = new Set();
+  for (const r of Array.isArray(P.stabled) ? P.stabled : []) {
+    if (!r || typeof r !== 'object' || typeof r.id !== 'string' || seen.has(r.id) || !MON[r.type] || tameMin(r.type) === null) continue;
+    seen.add(r.id); out.push({ id: r.id, type: r.type, name: typeof r.name === 'string' ? r.name.slice(0, 60) : 'your ' + MON[r.type].n, hp: Math.max(1, Math.min(MON[r.type].hp, Math.ceil(+r.hp || MON[r.type].hp))), since: Number.isFinite(r.since) ? r.since : Date.now(), slots: r.slots || 1 });
+    if (out.length >= SF.SK.STABLE.cap) break;
+  }
+  return (P.stabled = out);
+}
+const stableDays = since => Math.max(0, Math.floor((Date.now() - since) / SF.SK.STABLE.DAY));
+/* the stable's part of a stablemaster's panel (game.js trainerPanel), offline from the save, online from the counter view */
+function stableBlock(n) {
+  if (!isStablemaster(n)) return '';
+  const S = SF.SK.STABLE, on = typeof ONW !== 'undefined' && ONW, v = on ? (ONW.counter && ONW.counter.stable) : null;
+  if (on && !v) return '';
+  const max = on ? v.max : SF.SK.stableMaxOf(P), rows = on ? v.rows : stableRows().map(r => ({ id: r.id, type: r.type, name: r.name, days: stableDays(r.since), due: SF.SK.stableDue(r.since, Date.now()) }));
+  const live = on ? v.pets : tamedPets().map(p => ({ p: aidOf(p), name: p.name, type: p.type, far: dist(p, P) > S.reach, loaded: !!(p.cont && p.cont.items.length) }));
+  let h = `<div class="sec">Stables <span class="note">${rows.length} of ${max} kept</span></div><p class="note">${S.fee} gold keeps a pet for a real week; after that ${S.dayFee} gold a day (at most ${S.maxDue}) when you claim it. Fees come from your bank, then your backpack. Any stable gives your pets back.</p>`;
+  for (const p of live) h += `<div class="row"><span class="nm">${esc(cap1(p.name))}${p.far ? ' <span class="note">too far</span>' : p.loaded ? ' <span class="note">unload it first</span>' : ''}</span>${btn('stablein', 'Stable · ' + S.fee + ' g', { p: p.p }, p.far || p.loaded || rows.length >= max ? '' : 'ac')}</div>`;
+  if (!live.length) h += '<p class="note">You have no tamed pets with you.</p>';
+  for (const r of rows) h += `<div class="row"><span class="nm">${esc(cap1(r.name))} <span class="note">${r.days} day${r.days === 1 ? '' : 's'}${r.due ? ' · owes ' + r.due + ' g' : ''}</span></span>${btn('stableout', r.due ? 'Claim · ' + r.due + ' g' : 'Claim', { id: r.id }, 'ac')}</div>`;
+  return h + (typeof packBuyBlock === 'function' ? packBuyBlock(n) : '');   // UOR-5b: the animals for sale
+}
+function stableHere() {
+  const n = P.talkTo; if (!n || P.ghost || !isStablemaster(n) || !npcAvail(n) || dist(n, P) > 4) { log('You are no longer at the stable.', '#ffb070'); return null; }
+  return n;
+}
+function stableIn(d) {
+  const n = stableHere(); if (!n) return; const S = SF.SK.STABLE, rows = stableRows();
+  const p = ents.find(e => e.kind === 'pet' && !e.gone && e.type && aidOf(e) === d.p);
+  const why = SF.SK.stableRefusal({ pet: !!p, summon: !!(p && p.summon), dead: !!(p && (p.dead || p.hp <= 0)), far: !!p && dist(p, P) > S.reach, loaded: !!(p && p.cont && p.cont.items.length), stabled: rows.length, max: SF.SK.stableMaxOf(P), funds: SF.SK.stableFunds(P) });
+  if (why) { say(n, why); log(why, '#ffb070'); return renderPanel(); }
+  SF.SK.stablePay(P, S.fee);
+  rows.push({ id: aidOf(p), type: p.type, name: p.name, hp: Math.max(1, Math.ceil(p.hp)), since: Date.now(), slots: p.slots || 1 });
+  if (P.sel === p) P.sel = null; rmEnt(p); if (WS && p.actorId) WS.ids.release(p.actorId);   // free its id so it comes back under it (ids are never handed out twice: seq only climbs)
+  const line = SF.SK.STABLE_LINES.inn(p.name.replace(/^your /, '')); say(n, line); log(line, '#e8d8b0');
+  try { snd('loot.coin'); } catch (x) { } simEmit('PetStabled', { actor: aidOf(P), pet: rows[rows.length - 1].id, type: p.type, fee: S.fee, at: aidOf(n) });
+  save(); renderPanel();
+}
+function stableOut(d) {
+  const n = stableHere(); if (!n) return; const rows = stableRows(), i = rows.findIndex(r => r.id === d.id);
+  if (i < 0) { say(n, SF.SK.STABLE_LINES.none); return renderPanel(); }
+  const r = rows[i], md = MON[r.type];
+  if (tamedPets().length >= SF.SK.PET_LIMIT) { say(n, SF.SK.STABLE_LINES.full); log(SF.SK.STABLE_LINES.full, '#ffb070'); return; }
+  const due = SF.SK.stableDue(r.since, Date.now());
+  if (!SF.SK.stablePay(P, due).ok) { const l = SF.SK.STABLE_LINES.owe(due); say(n, l); log(l, '#ffb070'); return; }
+  const at = petFreeSpot(P.x + .8, P.y + .8, r.type) || { x: P.x, y: P.y };
+  rows.splice(i, 1);
+  const pet = addEnt({ kind: 'pet', type: r.type, name: r.name, x: at.x, y: at.y, hp: Math.min(r.hp, md.hp), max: md.hp, state: '', home: { x: at.x, y: at.y }, sect: 0, ward: 0, order: 'follow', slots: r.slots || 1, target: null, loyal: SF.SK.LOYALTY.max, fedAt: GT, savedAid: r.id, owner: P.charId || null });
+  if (typeof stableBeastOut === 'function') stableBeastOut(pet, r);   // a pack animal's pack (src/packbeasts.js)
+  const line = SF.SK.STABLE_LINES.out(r.name.replace(/^your /, '')); say(n, line); log(line + (due ? ` (${due} gold for its keep)` : ''), '#e8d8b0');
+  try { snd(due ? 'loot.coin' : 'ui.open'); } catch (x) { } simEmit('PetClaimed', { actor: aidOf(P), pet: r.id, type: r.type, fee: due, at: aidOf(n) });
+  save(); renderPanel();
+}
+Object.assign(ACT, { stablein: stableIn, stableout: stableOut });
+Object.assign(window.__SF, { STABLE_NEW, stableRows, stableIn, stableOut, stableBlock, stableDev: { addEnt, aidOf, ACT, MON, openPanel, tamedPets } });
+/* Pack animals (UOR-5b, docs/design/STABLES.md), offline. The rules are src/skills.js SK.PACK_BEASTS (shared with the server):
+     · any stablemaster sells a pack horse and a pack mule (gold from the backpack), tame and following, if you have a follower place;
+     · tap your pack animal, Pack: its own pack opens; load from your backpack and take back within SK.PACK_REACH. It carries
+       SK.packKg(type) kg;
+     · a pack animal that dies, goes wild or is dismissed drops its pack on the ground where it stood (a pile anyone may take from:
+       full loot); a loaded one is not stabled;
+     · the pack is saved with the pet (save pets[].pack), so it comes back with it.
+   Art: the horse's own sheet (bestiary v1.3.0), drawn through BALIAS; the mule smaller and in a dun coat where the sheet has a
+   colour mask. No new art. */
+const PACK_ART = { pack_horse: { scale: 1.05, paint: '#5a4330' }, pack_mule: { scale: .85, paint: '#8a7a66' } };
+/* the two species, made from the horse once the bestiary has added it (called after b2Species in ecology.js) */
+function packSpecies() {
+  const h = MON.horse; if (!h || MON.pack_horse) return;
+  for (const id in SF.SK.PACK_BEASTS) {
+    const B = SF.SK.PACK_BEASTS[id], A = PACK_ART[id];
+    MON[id] = Object.assign({}, h, { n: B.n, hp: Math.round(h.hp * (id === 'pack_horse' ? 1.2 : 1)), size: (h.size || 1) * A.scale, artScale: (h.artScale || 1) * A.scale, h: Math.round((h.h || 100) * A.scale), pack: { wt: B.wt }, art: 'horse' });
+    delete MON[id].loot;
+    if (ECO.horse) ECO[id] = Object.assign({}, ECO.horse, { art: 'the horse sheet (bestiary v1.3.0); bought tame from a stablemaster, never wild' });
+    if (SPECIES_CLASS.horse) SPECIES_CLASS[id] = SPECIES_CLASS.horse;
+    if (CRE.horse) CRE[id] = CRE.horse;
+  }
+  packArt();
+}
+function packArt() {
+  for (const id in PACK_ART) {
+    if (BALIAS[id]) continue; BALIAS[id] = 'horse';
+    const vs = BESTIARY.mask && BESTIARY.mask.horse && BMOB.horse ? [{ id: 'natural' }, { id, primary: PACK_ART[id].paint }] : undefined;
+    if (BMOB.horse) BMOB[id] = Object.assign({}, BMOB.horse, { id, name: MON[id].n, variants: vs }); MON[id].bsVari = vs ? 1 : 0;
+  }
+}
+const isPackBeast = e => !!(e && e.type && MON[e.type] && MON[e.type].pack);
+const packOf = e => e.cont || (e.cont = e.online ? { kind: 'beast', items: [] } : SF.newContainer('beast', aidOf(e)));
+const packCap = e => ({ slots: Infinity, kg: SF.SK.packKg(e.type) });
+/* the stablemaster's animals for sale (below the stable in his panel) */
+function packBuyBlock(n) {
+  if (!isStablemaster(n)) return '';
+  const on = typeof ONW !== 'undefined' && ONW; if (on && !(ONW.counter && ONW.counter.stable && ONW.counter.stable.sells && ONW.counter.stable.sells.length)) return '';
+  let h = '<div class="sec">Pack animals</div><p class="note">Tame and ready: it follows you and carries a pack of its own. Tap it and press Pack to load or unload. If it dies, its pack lies where it fell for anyone to take.</p>';
+  for (const id in SF.SK.PACK_BEASTS) { const B = SF.SK.PACK_BEASTS[id]; h += `<div class="row"><span class="nm">${esc(cap1(B.n))} <span class="note">carries ${B.wt} wt</span></span>${btn('packbuy', 'Buy · ' + B.price + ' g', { t: id }, 'ac')}</div>`; }
+  return h;
+}
+function packBuy(d) {   // offline (online: src/online.js owCounterAct 'packbuy')
+  const n = stableHere(); if (!n) return; const B = SF.SK.PACK_BEASTS[d.t];
+  const why = SF.SK.packBuyRefusal({ type: d.t, pets: tamedPets().length, gold: SF.count(P.pack, 'gold') });
+  if (why) { say(n, why); log(why, '#ffb070'); return; }
+  SF.removeQty(P.pack, 'gold', B.price);
+  const md = MON[d.t], at = petFreeSpot(P.x + .8, P.y + .8, d.t) || { x: P.x, y: P.y };
+  const pet = addEnt({ kind: 'pet', type: d.t, name: 'your ' + B.n, x: at.x, y: at.y, hp: md.hp, max: md.hp, state: '', home: { x: at.x, y: at.y }, sect: 0, ward: 0, order: 'follow', slots: 1, target: null, loyal: SF.SK.LOYALTY.max, fedAt: GT, owner: P.charId || null });
+  packOf(pet); const line = SF.SK.STABLE_LINES.sold(B.n); say(n, line); log(line, '#e8d8b0');
+  try { snd('loot.coin'); } catch (x) { } simEmit('ItemTransferred', { actor: aidOf(P), what: d.t, gold: B.price, from: aidOf(n) });
+  save(); renderPanel();
+}
+/* a claimed pack animal comes out of the stable with an empty pack (src/stables.js; a loaded one never goes in) */
+function stableBeastOut(pet) { if (isPackBeast(pet)) packOf(pet); }
+/* its pack falls where it stands: a pile anyone may take from (full loot) */
+function packDrop(e, why) {
+  if (!e || !e.cont || !e.cont.items.length) { if (e) e.cont = null; return null; }
+  const cont = SF.newContainer('pile'); cont.items = e.cont.items; e.cont = null;
+  const c = addEnt({ kind: 'corpse', pile: true, name: (MON[e.type] ? MON[e.type].n : 'pack animal') + '’s pack', x: e.x, y: e.y, cont, expires: GT + 600 });
+  if (why) log(why, '#ffb070');
+  return c;
+}
+/* ---- the pack window ---- */
+let PACKUI = null;
+function packOpen() {
+  const e = P.sel; if (!e || e.kind !== 'pet' || e.gone || !isPackBeast(e) || (e.owner && P.charId && e.owner !== P.charId)) return log('Tap one of your pack animals first.', '#ffb070');
+  if (!inReach(e, SF.SK.PACK_REACH)) return; PACKUI = e; packOf(e); openPanel('beastpack');
+}
+function packPanel() {
+  const e = PACKUI; if (!e || e.gone || e.kind !== 'pet') { PACKUI = null; return null; }
+  const c = packOf(e), kg = SF.containerKg(c), cap = SF.SK.packKg(e.type), far = dist(e, P) > SF.SK.PACK_REACH + .3, wt = v => (v * SF.WU).toFixed(1);
+  let h = `<div class="note">${wt(kg)} of ${wt(cap)} wt · you carry ${carriedText()}</div>`;
+  if (far) h += '<p class="note" style="color:#ffb070">Out of reach: move within ' + SF.SK.PACK_REACH + ' m.</p>';
+  h += '<div class="sec">In its pack</div>' + (c.items.map(it => `<div class="row">${rowIcon(it)}<span class="nm">${esc(SF.itemName(it))}${it.qty > 1 ? ' ×' + it.qty : ''}</span><span class="v">${wt(SF.itemKg(it))} wt</span>${far ? '' : btn('beasttake', 'Take', { u: it.uid })}</div>`).join('') || '<p class="note">Empty.</p>');
+  const mine = P.pack.items.filter(it => !SF.SK.packLoadRefusal(it, null));
+  h += '<div class="sec">Your backpack</div>' + (mine.map(it => `<div class="row">${rowIcon(it)}<span class="nm">${esc(SF.itemName(it))}${it.qty > 1 ? ' ×' + it.qty : ''}</span><span class="v">${wt(SF.itemKg(it))} wt</span>${far ? '' : btn('beastput', 'Load', { u: it.uid })}</div>`).join('') || '<p class="note">Nothing to load.</p>');
+  return [cap1(e.name) + '’s pack', h];
+}
+function packMove(d, load) {
+  const e = PACKUI; if (!e || e.gone || !isPackBeast(e)) { closePanel(); return; }
+  if (!inReach(e, SF.SK.PACK_REACH + .3)) return renderPanel();
+  const c = packOf(e), u = +d.u;
+  if (load) { const it = P.pack.items.find(i => i.uid === u), no = SF.SK.packLoadRefusal(it, c.items); if (no) { log(no, '#ffb070'); return renderPanel(); } }
+  const r = load ? SF.transfer(P.pack, c, u, undefined, { cap: packCap(e) }) : SF.transfer(c, P.pack, u, undefined, { cap: cap() });
+  if (!r.ok) log(cap1(load ? r.reason.replace('to carry', 'for it to carry') : r.reason) + '.', '#ffb070'); else { try { snd('ui.page'); } catch (x) { } save(); }
+  renderPanel();
+}
+Object.assign(PANELS, { beastpack: packPanel });
+Object.assign(ACT, { packbuy: packBuy, beastopen: packOpen, beasttake: d => packMove(d, false), beastput: d => packMove(d, true) });
+Object.assign(window.__SF, { PACK_ART, packSpecies, packDrop, packOpen, packBuy, packMove, isPackBeast });
 /* ================= PLAYER SHIPS (UOR-6, step 1: offline) =================
    The rules are shared/ships.js (SF_SHIPS); this file is the offline game's side: the deeds Bram Keelson sells at Kingsway
    Shipwrights in Abeerdoom, placing a ship from its deed on open water beside a pier or the shore, the tillerman who obeys the
    key holder's orders said aloud (or tapped on the helm bar), the two planks (board, leave, lock with the key), the hold, the
    ship carrying everyone aboard, wear and sinking, dry-docking back into a deed, and the ships in the save (P.cx.ships).
-   Design: docs/design/SHIPS.md. Online play (server authority, other players boarding, PvP at sea) is step 2: until then the
-   shipwright does not sell deeds online and nothing here runs while ONW is set.
+   Design: docs/design/SHIPS.md. Online (step 2, docs/server/SHIPS.md) the server owns every ship: the same panels, helm bar and
+   drawing run on the server's ships (SHIPV.list mirrors the ships in view, each a remains with `ship`), and every button becomes
+   a ship, item or counter command (the "online" section at the end of this file).
    Hooks in other files (each one line): game.js canStand (shipStand), render (shipsDraw), worldTick (shipsTick), interact
    (shipInteract), tapWorld (shipTap), chatSay (shipHeard), item actions (shipItemActions), saveData (shipsSave, shipsScan),
    boot (shipsLoad); abeerdoom.js abTalk (shipwrightTalk). */
@@ -22047,9 +22313,12 @@ function shipSea() {
 }
 const shipById = id => SHIPV.list.find(s => s.id === id) || null;
 const shipOf = e => e && e.ship ? shipById(e.ship) : null;
-const shipKey = (s, who) => !!(s && s.keyId && SF_LOCKS.keyIn(((who || P).pack || { items: [] }).items, { keyId: s.keyId }));
+const shipKey = (s, who) => { const items = ((who || P).pack || { items: [] }).items; if (!s) return false;
+  if (s.online) return !!s.keyTag && items.some(i => i && i.id === SF_LOCKS.KEY && i.keyId && SHX.keyTag(i.keyId) === s.keyTag);   // online the server shows only a tag of her key id
+  return !!(s.keyId && SF_LOCKS.keyIn(items, { keyId: s.keyId })); };
 const shipLand = (x, y) => canStand({ kind: 'pc' }, x, y);   // standable ground for someone not aboard
 const shipRect = s => SHX.rect(s.kind, s.x, s.y, s.f);
+const shipCond = s => s.online ? String(s.cond || '') : SHX.condition(s, GT);   // online the server says how worn she is
 const shipNearPlank = (s, x, y) => { let best = null; for (let i = 0; i < 2; i++) { const p = SHX.plankAt(s, i), d = Math.hypot(p[0] - x, p[1] - y); if (!best || d < best.d) best = { i, x: p[0], y: p[1], d }; } return best; };
 
 /* canStand (game.js): null when no ship is involved; a deck is ground only for those aboard, a hull is solid to everyone else,
@@ -22062,10 +22331,11 @@ function shipStand(e, x, y) {
 
 /* ---- the shipwright ---- */
 function shipwrightTalk(n) {
-  if (ONW) { say(n, 'Ships for the realm are on the slip, friend. Soon.'); return true; }
+  if (ONW) { say(n, 'Step up to my counter, friend: deeds for sloops and caravels.'); return true; }   // online the counter is the server's (owOpenCounter)
   P.talkTo = n; uiOpen('shipwright'); return true;
 }
 function shipwrightPanel() {
+  if (ONW) return shipOnWrightPanel();
   const n = P.talkTo; if (!npcAvail(n) || dist(n, P) > 4) return null;
   const gold = SF.count(P.pack, 'gold'), bank = SF.count(P.bank, 'gold');
   let h = `<p class="note">“A hull of Kingswood oak, pitched in Vespar. Place her from the deed on open water beside a pier or the shore. You get two keys: one in your pack, one at the bank. Use her or lose her: a ship left idle ${SHX.DECAY_DAYS} days sinks.”</p><div class="note">${gold} gold in your pack · ${bank} in the bank</div>`;
@@ -22080,29 +22350,32 @@ function shipPay(price) {
   const a = Math.min(inPack, price); SF.removeQty(P.pack, 'gold', a); if (price - a) SF.removeQty(P.bank, 'gold', price - a); return true;
 }
 function shipBuy(id) {
-  const n = P.talkTo, k = SHX.kind(id); if (!k || !npcAvail(n) || dist(n, P) > 4 || n.role !== 'shipwright' || ONW) return;
+  if (ONW) { if (SHX.kind(id)) owCounterAct('buy', { id: SHX.deedId(id) }); return; }
+  const n = P.talkTo, k = SHX.kind(id); if (!k || !npcAvail(n) || dist(n, P) > 4 || n.role !== 'shipwright') return;
   if (!shipPay(k.price)) return log(`A ${k.n.toLowerCase()} deed costs ${k.price} gold (pack and bank together).`, '#ffb070');
   const deed = SF.newItem(SHX.deedId(id), 1); SF.addItem(P.pack, deed);   // one stone: always taken (the coins it cost weighed more)
   say(n, 'May she sail true. Mind the shoals.'); log(`You buy a ${k.n.toLowerCase()} deed for ${k.price} gold.`, '#ffe08a'); snd('loot.coin'); save(); renderPanel();
 }
 function shipSell(u) {
+  if (ONW) return owCounterAct('sell', { u });
   const n = P.talkTo, it = findU(P.pack, u), kid = it && SHX.kindOfDeed(it.id); if (!kid || !npcAvail(n) || dist(n, P) > 4 || n.role !== 'shipwright') return;
   const g = Math.floor(SHX.kind(kid).price * SHX.BUY_BACK); P.pack.items.splice(P.pack.items.indexOf(it), 1); P.pack.ver++; SF.addItem(P.pack, SF.newItem('gold', g));
   log(`Bram buys the deed back for ${g} gold.`, '#ffe08a'); snd('loot.coin'); save(); renderPanel();
 }
 
 /* ---- placing a ship from its deed ---- */
-function shipItemActions(it) { return SHX.kindOfDeed(it.id) && !ONW ? btn('ship', 'Place', { c: 'place', u: it.uid }) : ''; }
+function shipItemActions(it) { return SHX.kindOfDeed(it.id) ? btn('ship', 'Place', { c: 'place', u: it.uid }) : ''; }
 function shipAim(u) {
-  const it = findU(P.pack, u); if (!it || !SHX.kindOfDeed(it.id) || ONW) return;
+  const it = findU(P.pack, u); if (!it || !SHX.kindOfDeed(it.id)) return;
   if (P.dead || P.ghost) return log('The dead cannot launch a ship.', '#ffb070');
   if (P.ship) return log('Go ashore to launch a ship.', '#ffb070');
-  if (SHIPV.list.filter(s => s.owner === P.charId).length >= SHX.MAX_SHIPS) return log('You already own a ship. Dry-dock her before you launch another.', '#ffb070');
+  if (!ONW && SHIPV.list.filter(s => s.owner === P.charId).length >= SHX.MAX_SHIPS) return log('You already own a ship. Dry-dock her before you launch another.', '#ffb070');
   closePanel(); if (typeof closeCharacter === 'function') try { closeCharacter(); } catch (e) { }
   AIM = { kind: 'ship', r: 1.6, range: SHX.PLACE_REACH, ok: true, pt: null, fn: pt => { AIM = null; shipPlace(u, pt); } };
   log('Tap open water beside the pier or shore where she should lie (Escape cancels).', '#9fd0ff');
 }
 function shipPlace(u, pt) {
+  if (ONW) return shipOnPlace(u, pt);
   const it = findU(P.pack, u), kid = it && SHX.kindOfDeed(it.id); if (!kid || ONW || P.ship || P.dead || P.ghost) return;
   if (SHIPV.list.filter(s => s.owner === P.charId).length >= SHX.MAX_SHIPS) return log('You already own a ship.', '#ffb070');
   const r = SHX.place(shipSea(), kid, pt.x, pt.y, P, shipLand, SHIPV.list); if (!r.ok) return log(r.reason, '#ffb070');
@@ -22127,6 +22400,7 @@ function shipOpenPlank(s, i) {
   if (s.locked) s.locked = false; s.planks[i] = true; sndAt('door.open', { x: s.x, y: s.y }); return '';
 }
 function shipBoard(s) {
+  if (ONW) return shipOnSend('board', s);
   if (!s || P.ship || P.dead) return; const p = shipNearPlank(s, P.x, P.y); if (p.d > SHX.BOARD_REACH) return log('Walk up to her plank.', '#ffb070');
   const why = shipOpenPlank(s, p.i); if (why) return log(why, '#ffb070');
   const followers = typeof stairFollowers === 'function' && !P.ghost ? stairFollowers() : [], taken = [];
@@ -22138,6 +22412,7 @@ function shipBoard(s) {
 }
 function shipPut(e, s, at) { e.x = at[0]; e.y = at[1]; if (e._px !== undefined) { e._px = e.x; e._py = e.y; } if (s) e.ship = s.id; else delete e.ship; if (e.nav) e.nav = null; }
 function shipLeave(s) {
+  if (ONW) return shipOnSend('leave', s || shipOf(P));
   s = s || shipOf(P); if (!s || P.ship !== s.id) return; const p = shipNearPlank(s, P.x, P.y); if (p.d > SHX.BOARD_REACH) return log('Walk to a plank to go ashore.', '#ffb070');
   const why = shipOpenPlank(s, p.i); if (why) return log(why, '#ffb070');
   const land = SHX.landNear(p.x, p.y, SHX.LAND_REACH, shipLand); if (!land) return log('There is no land near enough to step onto.', '#ffb070');
@@ -22147,11 +22422,13 @@ function shipLeave(s) {
   log('You step ashore.', '#9fd0ff'); save();
 }
 function shipLockToggle(s) {
+  if (ONW) return shipOnSend('lock', s);
   if (!s || !shipKey(s)) return log('You need her key.', '#ffb070'); const near = P.ship === s.id || shipNearPlank(s, P.x, P.y).d <= SHX.BOARD_REACH; if (!near) return;
   if (s.locked) { s.locked = false; log('You unlock her planks.', '#9fd0ff'); } else { s.locked = true; s.planks = [false, false]; log('You close and lock her planks.', '#9fd0ff'); }
   s.used = GT; sndAt('lock.pick', { x: s.x, y: s.y }); save();
 }
 function shipPlankToggle(s) {
+  if (ONW) return shipOnSend('plank', s);
   if (!s) return; const p = shipNearPlank(s, P.x, P.y); if (p.d > SHX.BOARD_REACH) return log('Walk up to a plank.', '#ffb070');
   if (s.planks[p.i]) { s.planks[p.i] = false; sndAt('door.close', { x: p.x, y: p.y }); } else { const why = shipOpenPlank(s, p.i); if (why) return log(why, '#ffb070'); } save();
 }
@@ -22160,6 +22437,7 @@ function shipPlankToggle(s) {
 function tillerSay(s, t) { if (!t) return; s.say = { t, until: GT + 3.5 }; log(`Tillerman: ${t}`, '#c8e0ff'); }
 /* an order said aloud by you (chatSay, offline) or tapped on the helm bar: the tillerman of the ship you stand on obeys its key holder */
 function shipHeard(t) {
+  if (ONW) return false;   // online the server hears it (gateway say: the tillerman of the ship you stand on)
   const o = SHX.parse(t); if (!o) return false; const s = shipOf(P); if (!s || P.dead) return false;
   if (!shipKey(s)) { tillerSay(s, SHX.LINES.notCaptain); return true; }
   s.used = GT; const r = SHX.order(s, o, shipSea(), SHIPV.list);
@@ -22168,7 +22446,7 @@ function shipHeard(t) {
 }
 const SHIP_SAY = { fwd: 'Forward', back: 'Back', left: 'Left', right: 'Right', fl: 'Forward left', fr: 'Forward right', tl: 'Turn left', tr: 'Turn right', about: 'Come about', stop: 'Stop', one: 'Forward one' };
 function shipCmd(d) {
-  if (ONW) return; const c = d.c;
+  const c = d.c;
   if (c === 'place') return shipAim(+d.u);
   const s = c === 'board' ? shipNear(SHX.BOARD_REACH) : shipOf(P) || shipNear(SHX.BOARD_REACH); if (!s) return log('There is no ship within reach.', '#ffb070');
   if (c === 'board') return shipBoard(s);
@@ -22178,11 +22456,13 @@ function shipCmd(d) {
   if (c === 'hold') return shipHoldOpen(s);
   if (c === 'dock') return shipDryDock(s);
   const words = c === 'anchor' ? (s.anchor ? 'Raise anchor' : 'Drop anchor') : SHIP_SAY[c]; if (!words) return;
+  if (ONW) return shipOnOrder(s, words);
   say(P, words, 2, true); shipHeard(words);
 }
 
 /* ---- the hold: opened on deck by the hatch; anyone aboard may take from it (full loot) ---- */
 function shipHoldOpen(s) {
+  if (ONW) { if (!s || P.ship !== s.id || P.ghost) return log('The hold is opened from her deck.', '#ffb070'); SHIPV.opening = s.nid; owSend('item', { op: 'open', from: s.nid }); return; }
   if (!s || P.ship !== s.id || P.ghost) return log('The hold is opened from her deck.', '#ffb070');
   const h = SHX.holdAt(s); if (Math.hypot(h[0] - P.x, h[1] - P.y) > SHX.HOLD_REACH) return log('Walk to the hatch, forward of the mast.', '#ffb070');
   SHIPV.open = s.id; if (shipKey(s)) s.used = GT; uiOpen('shiphold'); sndAt('loot.rummage', { x: h[0], y: h[1] });
@@ -22190,18 +22470,23 @@ function shipHoldOpen(s) {
 function shipHoldOk() { const s = shipById(SHIPV.open); if (!s || P.ship !== s.id || P.ghost) return null; const h = SHX.holdAt(s); return Math.hypot(h[0] - P.x, h[1] - P.y) <= SHX.HOLD_REACH + .8 ? s : null; }
 function shipHoldPanel() {
   const s = shipHoldOk(); if (!s) return null; const k = SHX.kind(s.kind), c = s.hold;
+  if (ONW && !s.holdSeen) return [esc(s.name) + ' · hold', '<p class="note">Opening the hold…</p>'];
   let h = `<div class="note">${c.items.length} of ${k.hold.slots} stacks · ${Math.round(SF.containerKg(c))} of ${k.hold.kg} stones · carrying ${typeof carriedText === 'function' ? carriedText() : ''}</div>`;
   h += c.items.length ? c.items.map(it => `<div class="row"><span class="nm">${esc(SF.itemName(it))}${it.qty > 1 ? ' ×' + it.qty : ''}</span>${btn('shiptake', 'Take', { u: it.uid })}</div>`).join('') : '<p class="note">The hold is empty.</p>';
   const mine = P.pack.items.filter(it => it.id !== 'gold' || it.qty > 0);
   h += '<p class="note">Stow from your pack:</p>' + mine.map(it => `<div class="row"><span class="nm">${esc(SF.itemName(it))}${it.qty > 1 ? ' ×' + it.qty : ''}</span>${btn('shipstow', 'Stow', { u: it.uid })}</div>`).join('');
   return [esc(s.name) + ' · hold', h];
 }
-function shipTake(u) { const s = shipHoldOk(); if (!s) return renderPanel(); const r = SF.EQ.pickupItem(P, s.hold, { uid: +u }); if (!r.ok) log(r.reason, '#ffb070'); renderPanel(); save(); }
+function shipTake(u) { const s = shipHoldOk(); if (!s) return renderPanel();
+  if (ONW) { const it = s.hold.items.find(i => i.uid === +u); if (it && it.sid) owSend('item', { op: 'take', from: s.nid, item: it.sid }); return; }
+  const r = SF.EQ.pickupItem(P, s.hold, { uid: +u }); if (!r.ok) log(r.reason, '#ffb070'); renderPanel(); save(); }
 function shipStow(u) { const s = shipHoldOk(); if (!s) return renderPanel(); const it = findU(P.pack, u); if (!it) return; if (Object.values(P.equip || {}).includes(it)) return;
+  if (ONW) { if (it.sid) owSend('item', { op: 'stow', item: it.sid, from: s.nid }); try { sndAt('loot.rummage', P); } catch (e) { } return; }
   const r = SF.transfer(P.pack, s.hold, +u, undefined, { cap: SHX.kind(s.kind).hold }); if (!r.ok) log(r.reason === 'too heavy to carry' ? 'The hold cannot take that much weight.' : r.reason, '#ffb070'); renderPanel(); save(); }
 
 /* ---- dry dock: the key holder turns an empty, anchored ship back into its deed from beside a pier or the shore ---- */
 function shipDryDock(s) {
+  if (ONW) return shipOnSend('dock', s);
   if (!s || !shipKey(s)) return log('You need her key.', '#ffb070');
   if (s.hold.items.length) return log('Empty the hold first.', '#ffb070');
   if (ents.some(e => !e.gone && e.ship === s.id && e !== P && e.kind !== 'pet')) return log('Everyone must be ashore first.', '#ffb070');
@@ -22216,7 +22501,7 @@ function shipDryDock(s) {
 
 /* ---- interact / tap ---- */
 function shipInteract() {
-  if (ONW || !SHIPV.list.length) return false;
+  if (!SHIPV.list.length) return false;
   const s = shipOf(P);
   if (s) { const h = SHX.holdAt(s); if (!P.ghost && Math.hypot(h[0] - P.x, h[1] - P.y) <= SHX.HOLD_REACH) { shipHoldOpen(s); return true; }
     if (shipNearPlank(s, P.x, P.y).d <= SHX.BOARD_REACH) { shipLeave(s); return true; }
@@ -22225,15 +22510,16 @@ function shipInteract() {
   return false;
 }
 function shipTap(w) {
-  if (ONW) return false; for (const s of SHIPV.list) if (SHX.inRect(shipRect(s), w.x, w.y)) {
+  for (const s of SHIPV.list) if (SHX.inRect(shipRect(s), w.x, w.y)) {
     const d = Math.hypot(s.x - P.x, s.y - P.y); if (P.ship === s.id || shipNearPlank(s, P.x, P.y).d <= SHX.BOARD_REACH) { shipInteract(); return true; }
-    log(`${s.name} · ${SHX.condition(s, GT)}${d > 12 ? '' : ' · walk to her plank to board'}`, '#c8e0ff'); return true; }
+    log(`${s.name} · ${shipCond(s)}${d > 12 ? '' : ' · walk to her plank to board'}`, '#c8e0ff'); return true; }
   return false;
 }
 
 /* ---- the world step: sail, carry everyone aboard, wear and sinking ---- */
 function shipsTick(dt) {
-  if (ONW || !SHIPV.list.length) { shipBar(null); return; }
+  if (!SHIPV.list.length) { shipBar(null); return; }
+  if (ONW) { shipBar(shipOf(P) || shipNear(SHX.BOARD_REACH)); return; }   // online the server sails them (moves) and wears them
   const sea = shipSea();
   for (const s of SHIPV.list.slice()) {
     const r = shipRect(s);
@@ -22255,14 +22541,14 @@ function shipSink(s) {
    covers the HUD and takes no keys, so WASD and the stick keep working ---- */
 function shipBar(s) {
   if (typeof document === 'undefined') return; let el = document.getElementById('shipbar');
-  const aboard = s && P.ship === s.id, cap = s && shipKey(s), key = !s ? '' : [s.id, aboard ? 1 : 0, cap ? 1 : 0, s.anchor ? 1 : 0, s.locked ? 1 : 0, P.ghost ? 1 : 0].join(':');
+  const aboard = s && P.ship === s.id, cap = s && shipKey(s), key = !s ? '' : [s.id, aboard ? 1 : 0, cap ? 1 : 0, s.anchor ? 1 : 0, s.locked ? 1 : 0, P.ghost ? 1 : 0, shipCond(s)].join(':');
   if (key === SHIPV.bar) return; SHIPV.bar = key;
   if (!s) { if (el) el.hidden = true; return; }
   if (!el) { el = document.createElement('div'); el.id = 'shipbar'; el.className = 'panel'; el.setAttribute('role', 'toolbar'); el.setAttribute('aria-label', 'Ship');
     el.style.cssText = 'position:fixed;left:50%;bottom:calc(10px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:12;display:flex;flex-wrap:wrap;justify-content:center;gap:4px;padding:5px 7px;max-width:min(470px,calc(100vw - 420px));min-width:220px';
     document.body.appendChild(el); }
   const b = (c, l, t) => `<button class="round" data-a="ship" data-c="${c}" title="${t || l}" aria-label="${t || l}" style="width:auto;min-width:40px;height:38px;padding:2px 9px;font-size:12px">${l}</button>`;
-  let h = `<span class="note" style="width:100%;text-align:center;font-size:11.5px;color:#e6cf98">${esc(s.name)} · ${SHX.condition(s, GT)}</span>`;
+  let h = `<span class="note" style="width:100%;text-align:center;font-size:11.5px;color:#e6cf98">${esc(s.name)} · ${esc(shipCond(s))}</span>`;
   if (!aboard) h += b('board', 'Board') + b('plank', 'Plank', 'Open or close the nearest plank') + (cap ? b('lock', s.locked ? 'Unlock' : 'Lock') + b('dock', 'Dry-dock', 'Haul her out into a deed') : '');
   else { if (cap && !P.ghost) h += b('tl', '⟲', 'Turn left') + b('fwd', '▲', 'Forward') + b('tr', '⟳', 'Turn right') + b('left', '◀', 'Left') + b('stop', '■', 'Stop') + b('right', '▶', 'Right') + b('back', '▼', 'Back') + b('anchor', s.anchor ? 'Raise anchor' : 'Drop anchor') + b('lock', s.locked ? 'Unlock' : 'Lock');
     h += (P.ghost ? '' : b('hold', 'Hold')) + b('leave', 'Go ashore') + b('plank', 'Plank'); }
@@ -22271,7 +22557,7 @@ function shipBar(s) {
 
 /* ---- drawing: the hull and deck lie on the water under everyone aboard; the mast, sail and tillerman stand up among them ---- */
 function shipsDraw(g, vis, camX, camY, vw, vh) {
-  if (ONW || !SHIPV.list.length) return;
+  if (!SHIPV.list.length) return;
   for (const s of SHIPV.list) {
     const X = SX(s.x, s.y), Y = SY(s.x, s.y); if (X < camX - 400 || X > camX + vw + 400 || Y < camY - 300 || Y > camY + vh + 300) continue;
     const k = SHX.kind(s.kind), h = k.L / 2, bb = k.B / 2, pt = (a, b, lift) => { const w = SHX.toWorld(s, a, b); return [SX(w[0], w[1]), SY(w[0], w[1]) - (lift || 0)]; };
@@ -22325,6 +22611,73 @@ function shipsUi() {
 }
 shipsUi();
 if (typeof window !== 'undefined') window.__SHIPS = { V: SHIPV, S: SHX, place: (u, pt) => shipPlace(u, pt), heard: t => shipHeard(t), board: s => shipBoard(s), leave: s => shipLeave(s), cmd: c => shipCmd({ c }), tick: dt => shipsTick(dt), sea: () => shipSea(), dock: s => shipDryDock(s) };   // test hook
+
+/* ================= online (UOR-6 step 2, docs/server/SHIPS.md) =================
+   The server owns every ship. Each ship in view arrives as remains with `ship` (actor.enter), moves with the state's moves (sect:
+   her facing), and changes with combat { k: 'ship', nid, ... } (anchor, planks, lock, the tillerman's line); SHIPV.list mirrors
+   them so the drawing, the helm bar and the panels above work unchanged. You are aboard while the server says so (state you.sh):
+   the prediction then walks on her deck only (shipWalkWorld, SF_COLLISION.aboard), as the server does. Hooks in src/online.js
+   (each one line): owRemainsEnter, owRemainsItems, actor.leave, owInterp, owCombat, owCounter, the state and welcome (shipOnSelf),
+   onlineStep (shipsTick and the prediction's world), owInteract, owTap (the placing aim and a tap on a deck). */
+function shipOnEnter(p, now) {
+  const v = p.ship, W = ONW; if (!v || !SHX.kind(v.kind)) return;
+  const old = SHIPV.list.findIndex(o => o.nid === p.nid); if (old >= 0) SHIPV.list.splice(old, 1);
+  const s = { id: 'n' + p.nid, nid: p.nid, online: true, kind: v.kind, x: p.x, y: p.y, f: p.sect | 0, anchor: !!v.anchor, planks: Array.isArray(v.planks) ? v.planks.map(Boolean) : [false, false], locked: !!v.locked,
+    keyId: null, keyTag: typeof v.kt === 'string' ? v.kt : null, name: String(v.name || 'a ship'), owner: v.owner || null, cond: v.cond || '', cmd: v.cmd || null, hold: SF.newContainer('hold'), holdSeen: false, full: !!p.full, used: 0, say: v.say ? { t: v.say, until: GT + 3.5 } : null };
+  SHIPV.list.push(s); SHIPV.bar = '';
+  W.remotes.set(p.nid, { kind: 'ship', online: true, nid: p.nid, id: 7e6 + p.nid, x: p.x, y: p.y, sect: p.sect | 0, speed: 0, buf: [[now, p.x, p.y, p.sect | 0, 0]], s, gone: false });
+}
+function shipOnLeave(e) {
+  const i = SHIPV.list.indexOf(e.s); if (i >= 0) SHIPV.list.splice(i, 1); SHIPV.bar = '';
+  if (SHIPV.open === e.s.id) { SHIPV.open = null; if (PANEL === 'shiphold') closePanel(); }
+}
+/* her place: the newest the server sent, never drawn in the past like other remotes (those aboard ride with her, see owInterp) */
+function shipOnSync(e) { const b = e.buf, l = b[b.length - 1]; if (b.length > 1) e.buf = [l]; e.x = l[1]; e.y = l[2]; e.s.x = l[1]; e.s.y = l[2]; e.s.f = l[3] | 0; }
+const shipOnDeck = (x, y) => SHIPV.list.some(s => SHX.inRect(shipRect(s), x, y, .6));
+/* the server's word on you: aboard which ship (its nid), or ashore */
+function shipOnSelf(sh) { const id = sh ? 'n' + sh : undefined; if (P.ship !== id) { if (id) P.ship = id; else delete P.ship; SHIPV.bar = ''; } }
+/* the prediction's world: aboard, only her deck is ground (the server walks you the same way, World.walkWorld) */
+function shipWalkWorld(w) { const s = P && P.ship ? shipById(P.ship) : null; return s ? SF_COLLISION.aboard(w, (x, y) => SHX.deckOk(s, x, y)) : w; }
+function shipOnNews(p) {
+  const e = typeof p.nid === 'number' ? ONW.remotes.get(p.nid) : null, s = e && e.kind === 'ship' ? e.s : null;
+  if (p.ph === 'note' || p.ph === 'board' || p.ph === 'leave' || p.ph === 'placed' || p.ph === 'docked') { if (p.msg) log(p.msg, p.ph === 'note' ? '#ffb070' : '#9fd0ff'); if (p.ph === 'placed' || p.ph === 'docked') try { snd('ui.page'); } catch (x) { } return; }
+  if (p.ph === 'sunk') { if (p.msg) log(p.msg, '#ff6a5a'); return; }
+  if (!s) { if (p.msg) log(p.msg, '#9fd0ff'); return; }
+  const was = s.planks.join() + s.locked;
+  if (typeof p.anchor === 'boolean') s.anchor = p.anchor; if (Array.isArray(p.planks)) s.planks = p.planks.map(Boolean); if (typeof p.locked === 'boolean') s.locked = p.locked;
+  if (typeof p.name === 'string') s.name = p.name; if (typeof p.cond === 'string') s.cond = p.cond; s.cmd = p.cmd || null;
+  if (was !== s.planks.join() + s.locked) try { sndAt(s.locked ? 'lock.pick' : 'door.open', { x: s.x, y: s.y }); } catch (x) { }
+  if (p.say && !(s.say && s.say.t === p.say && s.say.until > GT)) { s.say = { t: p.say, until: GT + 3.5 }; if (P.ship === s.id) log('Tillerman: ' + p.say, '#c8e0ff'); }
+  if (p.msg) log(p.msg, '#9fd0ff'); SHIPV.bar = '';
+}
+/* the hold's contents (remains { nid, items, open }): to those by her hatch only */
+function shipOnHold(e, p) {
+  const s = e.s; if (p.full !== undefined) s.full = !!p.full;
+  if (Array.isArray(p.items)) { s.hold.items = p.items.map(owItem); s.holdSeen = true; } else if (!s.full) s.hold.items = [];
+  s.hold.ver = (s.hold.ver || 0) + 1;
+  if (p.open && SHIPV.opening === s.nid) { SHIPV.opening = 0; SHIPV.open = s.id; uiOpen('shiphold'); try { sndAt('loot.rummage', P); } catch (x) { } return; }
+  if (PANEL === 'shiphold' && SHIPV.open === s.id) renderPanel();
+}
+function shipOnSend(op, s) {
+  if (!s) return log('There is no ship within reach.', '#ffb070'); if (op === 'board' && P.ship) return;
+  owSend('ship', { op, nid: s.nid });
+}
+/* an order: said aloud, so those near hear it and the server's tillerman obeys (gateway say); the ship op if speech is not online */
+function shipOnOrder(s, words) { if (!(typeof CHAT !== 'undefined' && CHAT.net && CHAT.net(words))) owSend('ship', { op: 'order', nid: s.nid, text: words }); }
+function shipOnPlace(u, pt) {
+  const it = findU(P.pack, u), kid = it && SHX.kindOfDeed(it.id); if (!kid || !it.sid || P.ship || P.dead || P.ghost) return;
+  const r = SHX.place(shipSea(), kid, pt.x, pt.y, P, shipLand, SHIPV.list); if (!r.ok) return log(r.reason, '#ffb070');   // the same rules the server applies: a quick word, no round trip
+  owSend('ship', { op: 'place', item: it.sid, x: Math.round(pt.x * 100) / 100, y: Math.round(pt.y * 100) / 100 });
+}
+/* Bram Keelson's counter online: what the server showed (counter { kind: 'ship', kinds, gold, bank, buyBack, decayDays }) */
+function shipOnWrightPanel() {
+  const c = ONW && ONW.counter, n = P.talkTo, v = c && c.kind === 'ship' && c.ship; if (!v || !n || n.nid !== c.nid) return null;
+  let h = `<p class="note">“A hull of Kingswood oak, pitched in Vespar. Place her from the deed on open water beside a pier or the shore. You get two keys: one in your pack, one at the bank. Use her or lose her: a ship left idle ${v.decayDays} days sinks.”</p><div class="note">${v.gold} gold in your pack · ${v.bank} in the bank</div>`;
+  for (const k of v.kinds || []) { const kid = SHX.kindOfDeed(k.itemDef); if (!kid) continue; h += `<div class="row"><span class="nm">${esc(k.n)} deed<br><span class="note">${k.L} × ${k.B} paces · hold ${k.hold.slots} stacks, ${k.hold.kg} stones</span></span><span class="v">${k.price} g</span>${btn('shipbuy', 'Buy', { k: kid })}</div>`; }
+  const deeds = P.pack.items.filter(it => SHX.kindOfDeed(it.id));
+  if (deeds.length) h += '<p class="note">Deeds you carry (bought back for ' + Math.round(v.buyBack * 100) + ' %):</p>' + deeds.map(it => { const k = SHX.kind(SHX.kindOfDeed(it.id)); return `<div class="row"><span class="nm">${esc(SF.itemName(it))}</span><span class="v">${Math.floor(k.price * v.buyBack)} g</span>${btn('shipsell', 'Sell', { u: it.uid })}</div>`; }).join('');
+  return ['Kingsway Shipwrights', h];
+}
 
 /* ================= EQUIPMENT UI (v0.25): paper doll window, backpack, item tooltips, drag and drop, armor crafting =================
    Every change to items goes through the validated commands in SF.EQ (equipItem, unequipItem, dropItem, pickupItem, splitStack,
@@ -24899,6 +25252,16 @@ if (typeof window !== 'undefined' && window.__GM) Object.assign(window.__GM, { i
    pick / untrap: a short wait standing still). The character hears combat { k: 'lock', op, ok, msg, item, ph?, dur?, sprung? }
    (ph 'begin' with dur, 'stop' when the work ends early; docs/server/LOCKS.md). A crafted lockbox comes with its key (item 'key',
    props keyId and lbl). Refusals: combat { k: 'refused', what: 'lock', reason }.
+   Since build vNEXT (UOR-6 step 2, player ships; no version change; authoritative.ships; docs/server/SHIPS.md): ship { op, nid? }
+   with op 'place' { item: a ship deed, x, y: the water }, 'board' (the nearest plank, or the ship nid), 'leave', 'plank' (open
+   or close the nearest), 'lock' (lock or unlock, key in the pack), 'order' { text: an order said to the tillerman } and 'dock'.
+   place and dock are value commands (combat { k: 'saved' } after commit, as item). A ship is remains with `ship` { kind, f,
+   anchor, planks, locked, name, owner, cond, cmd?, say? } in actor.enter; her moves ride the state rows (sect: her facing);
+   changes come as combat { k: 'ship', nid, ...that, msg? } to everyone in view. you.sh is the ship you stand on: your own
+   steps then stand only on her deck (shared/collision.js aboard). The hold: item { op: 'open' | 'take' | 'takeall', from: her
+   nid } and item { op: 'stow', item, from, qty? } from her deck by the hatch. Bram Keelson's counter (kind 'ship') sells deeds:
+   counter { op: 'buy', at, itemDef: 'shipdeed_<kind>' } and buys an unplaced one back (op 'sell'). Saying an order aloud
+   aboard works too (say). Refusals: combat { k: 'refused', what: 'ship', reason }.
    Since build vNEXT (UOR-1a / UOR-1b, bank notes and rune tomes; no version change; docs/design/BANK_NOTES_AND_RUNE_TOMES.md): at a
    bank counter { op: 'note', at, qty } writes a bank note for qty gold (1,000 to 1,000,000) out of the bank into the backpack, and
    counter { op: 'cash', at, item } cashes a note (backpack or bank) into the bank. item { op: 'tomeadd', item, into } puts a marked
@@ -24947,7 +25310,21 @@ if (typeof window !== 'undefined' && window.__GM) Object.assign(window.__GM, { i
    carries trips: [{ id, kind, name, to, pay, secs }]); the traveller then appears as an actor.enter kind 'folk' that follows you
    (id 'esc:...'); combat { k: 'escort', ph: 'taken' | 'claimed' | 'dropped' | 'ended' | 'nerve', ... } tells the journey; act 'claim'
    at the destination's bank, with the traveller beside you, pays the fee (confirmed after commit; journaled 'escort', a source);
-   act 'drop' sends them away. Refusals: combat { k: 'refused', what: 'counter', reason }. */
+   act 'drop' sends them away. Refusals: combat { k: 'refused', what: 'counter', reason }.
+   Since build vNEXT (UOR-1e, boats, ferries and the public moongates; no version change; the welcome's authoritative.voyages says
+   the server does them): a boat captain or ferry crew is a keeper with counter 'boat' (actor.enter kind 'npc'). Beside one a client
+   sends voyage { at } (the keeper's nid) and is carried to the far end of the captain's route; standing at a public moongate it
+   sends voyage { to } (the id of the gate to step out at). The traveller hears combat { k: 'voyage', kind: 'ferry' | 'boat' | 'gate',
+   to, msg } and the next state carries the new place. Refusals: combat { k: 'refused', what: 'voyage', reason }.
+   Since build vNEXT (UOR-5a, stables; no version change; docs/design/STABLES.md): a stablemaster's counter view (a keeper whose role is
+   'stable') carries stable { max, fee, rows: [{ id, type, name, days, due }], pets: [{ p, type, name, far, loaded }] }; counter
+   { op: 'stable', at, pet } leaves that pet (its nid) there for the fee, counter { op: 'claim', at, row } takes a stabled pet back
+   at any stable for what it owes. The answer is the counter view again with say (the stablemaster's line); refusals as any counter's.
+   The character's pets rows (welcome character.pets) hold the stabled ones too, with st (when they went in, real ms).
+   Since build vNEXT (UOR-5b, pack animals; no version change): the stable view also carries sells [{ t, name, price, wt }]; counter
+   { op: 'beast', at, itemDef } buys that pack animal; pet { op: 'pack', nid } answers combat { k: 'pet', ph: 'pack', t, type, items,
+   kg, cap }, and pet { op: 'load' | 'unload', nid, item, qty? } moves a stack into or out of it (answered the same way). A pack
+   animal's pet row carries pack (its items). */
 (function (root, factory) {
   const P = factory();
   if (typeof module !== 'undefined' && module.exports) module.exports = P; else root.SF_PROTOCOL = P;
@@ -24965,11 +25342,12 @@ if (typeof window !== 'undefined' && window.__GM) Object.assign(window.__GM, { i
   P.CLOSE = { NORMAL: 1000, GOING_AWAY: 1001, POLICY: 1008, TOO_BIG: 1009, TRY_LATER: 1013,
     UNAUTHORIZED: 4001, FORBIDDEN: 4003, TAKEN_OVER: 4004, PROTOCOL: 4005, RATE_LIMIT: 4008, TOO_MANY: 4009, SESSION_ENDED: 4010 };   // TOO_MANY: too many sockets for the account or the address (MP-01-03)
 
-  P.CLIENT = ['hello', 'ping', 'resync', 'move', 'target', 'war', 'resurrect', 'item', 'counter', 'say', 'door', 'gather', 'cast', 'craft', 'chest', 'lever', 'hotbar', 'fixture', 'gate', 'pet', 'hide', 'ignore', 'trade', 'law', 'thief', 'bard', 'lore', 'track', 'help', 'lock', 'party', 'guild', 'house', 'board'];
+  P.CLIENT = ['hello', 'ping', 'resync', 'move', 'target', 'war', 'resurrect', 'item', 'counter', 'say', 'door', 'gather', 'cast', 'craft', 'chest', 'lever', 'hotbar', 'fixture', 'gate', 'pet', 'hide', 'ignore', 'trade', 'law', 'thief', 'bard', 'lore', 'track', 'help', 'lock', 'party', 'guild', 'house', 'board', 'voyage', 'ship'];
   P.TRADE_OPS = ['open', 'add', 'remove', 'gold', 'accept', 'unaccept', 'cancel'];   // MP-06-02: secure two-party trade (docs/server/TRADE.md)
   P.BARD_OPS = ['play', 'peace', 'entice', 'provoke'];   // MP-05-08c: Musicianship, Peacemaking (an area), Enticement { nid }, Provocation { nid, nid2 }
-  P.PET_OPS = ['tame', 'stop', 'follow', 'stay', 'attack', 'release', 'feed', 'vet', 'lore', 'herd'];   // MP-05-07: taming and pet commands; MP-05-07b: feed, vet, lore, herd
+  P.PET_OPS = ['tame', 'stop', 'follow', 'stay', 'attack', 'release', 'feed', 'vet', 'lore', 'herd', 'pack', 'load', 'unload'];   // UOR-5b: pack { nid } shows a pack animal's pack, load / unload { nid, item, qty? } move a stack into or out of it   // MP-05-07: taming and pet commands; MP-05-07b: feed, vet, lore, herd
   P.TRACK_OPS = ['look', 'follow', 'stop']; P.TRACK_KINDS = ['animals', 'monsters', 'people'];   // UOR-1e: Tracking (docs/server/TRACKING.md)
+  P.SHIP_OPS = ['place', 'board', 'leave', 'plank', 'lock', 'order', 'dock'];   // UOR-6 step 2: player ships (docs/server/SHIPS.md); the hold is item { op: 'open' | 'take' | 'takeall' | 'stow', from: the ship's nid }
   P.LOCK_OPS = ['lock', 'unlock', 'pick', 'arm', 'untrap', 'stop'];   // UOR-1e: lockboxes, keys and practice boxes (docs/server/LOCKS.md)
   P.LORE_OPS = ['anatomy', 'evalint', 'forensic', 'spirit', 'beg'];   // MP-05-08d: the knowledge skills on a body (nid), Spirit Speak, Begging from a townsperson (nid)
   P.HIDE_OPS = ['hide', 'stealth', 'stop'];   // MP-05-08a: Hiding (0.7 s standing still), Stealth (quiet steps while hidden), stop a hiding attempt
@@ -24990,7 +25368,7 @@ if (typeof window !== 'undefined' && window.__GM) Object.assign(window.__GM, { i
   P.HELP_STUCK_HOURS = 6;             // MP-08d: one self-help journey per account this often
   P.HOTBAR_SLOTS = 12;   // MP-05-03b: the page keeps 9 (three pages of three); a little room
   P.CAST_OPS = ['prep', 'release', 'cancel', 'meditate'];   // MP-05-06: prepare a spell, release the held one at a target (nid: yourself, a character or a creature; MP-05-06b: rune, or x and y, for the travel spells), let it go
-  P.COUNTER_OPS = ['open', 'buy', 'sell', 'deposit', 'depositgold', 'depositworn', 'withdraw', 'train', 'quest', 'note', 'cash', 'charter', 'escort'];   // note / cash (UOR-1a): write a bank note for qty gold out of the bank; cash the note item (backpack or bank) into the bank; charter: found a guild at a bank (MP-08c)
+  P.COUNTER_OPS = ['open', 'buy', 'sell', 'deposit', 'depositgold', 'depositworn', 'withdraw', 'train', 'quest', 'note', 'cash', 'charter', 'escort', 'stable', 'claim', 'beast'];   // stable / claim (UOR-5a): leave a pet with a stablemaster, take one back; beast (UOR-5b): buy a pack animal   // note / cash (UOR-1a): write a bank note for qty gold out of the bank; cash the note item (backpack or bank) into the bank; charter: found a guild at a bank (MP-08c)
   P.BOARD_OPS = ['read', 'post', 'remove'];   // UOR-9b: the notice board at a town's bank (docs/design/BOARDS_AND_ESCORTS.md)
   P.BOARD_TITLE_MAX = 200; P.BOARD_TEXT_MAX = 1000;   // characters sent; the rules then cut a title to 40 and a notice to 240
   P.ESCORT_ACTS = ['take', 'claim', 'drop'];   // UOR-1d: counter { op: 'escort', at, act, offer? } at a bank
@@ -24998,7 +25376,7 @@ if (typeof window !== 'undefined' && window.__GM) Object.assign(window.__GM, { i
   P.GATHER_OPS = ['start', 'survey', 'stop', 'camp'];   // camp (MP-05-05b): game.js campUse (make camp, light kindling or cut it), no tile
   P.CRAFT_OPS = ['make', 'repair', 'stop'];
   P.BOOK_PAGES = 12; P.BOOK_TEXT_MAX = 2000;   // UOR-9b: SF.BOOK.PAGES, and the longest text one write may send (the server cuts it to SF.BOOK.PAGE_CHARS)
-  P.ITEM_OPS = ['equip', 'unequip', 'drop', 'take', 'takeall', 'split', 'merge', 'mergeall', 'open', 'use', 'poison', 'decode', 'dig', 'learn', 'carve', 'armslore', 'taste', 'appraise', 'tomeadd', 'tomeout', 'tomecharge', 'dyepour', 'dye', 'undye', 'bookwrite', 'booktitle', 'booksign'];   // dyepour / dye / undye / bookwrite / booktitle / booksign (UOR-1c, UOR-9b): a pot of dye into a dye tub (item: the pot, into: the tub), a cloth piece dyed from the tub (item: the piece, into: the tub), the dye washed off (item), text on a book's page (item: the book, page, text), its title (item, text), and its signature (item; locks it)   // tome*   // tome* (UOR-1b): a marked rune into a rune tome (item: the rune, into: the tome), entry out as a rune (item: the tome, entry), Recall scrolls bound in as charges (item: the tome)   // armslore / taste / appraise (MP-05-08d): Arms Lore, Taste Identification, Item Identification on an item (docs/server/LORE.md)   // carve (MP-05-04b): item { op: 'carve', from } carves a creature's remains (docs/server/CAMPING.md)   // decode / dig (MP-05-09f): a treasure map read with Cartography, and digging at its spot (item optional: the first decoded map in reach)   // poison (MP-05-02c): item { op: 'poison', item, into? } applies a poison potion to the weapon in hand (no into) or to food (into)
+  P.ITEM_OPS = ['equip', 'unequip', 'drop', 'take', 'takeall', 'split', 'merge', 'mergeall', 'open', 'use', 'poison', 'decode', 'dig', 'learn', 'carve', 'armslore', 'taste', 'appraise', 'tomeadd', 'tomeout', 'tomecharge', 'dyepour', 'dye', 'undye', 'bookwrite', 'booktitle', 'booksign', 'stow'];   // dyepour / dye / undye / bookwrite / booktitle / booksign (UOR-1c, UOR-9b): a pot of dye into a dye tub (item: the pot, into: the tub), a cloth piece dyed from the tub (item: the piece, into: the tub), the dye washed off (item), text on a book's page (item: the book, page, text), its title (item, text), and its signature (item; locks it)   // tome*   // tome* (UOR-1b): a marked rune into a rune tome (item: the rune, into: the tome), entry out as a rune (item: the tome, entry), Recall scrolls bound in as charges (item: the tome)   // armslore / taste / appraise (MP-05-08d): Arms Lore, Taste Identification, Item Identification on an item (docs/server/LORE.md)   // carve (MP-05-04b): item { op: 'carve', from } carves a creature's remains (docs/server/CAMPING.md)   // decode / dig (MP-05-09f): a treasure map read with Cartography, and digging at its spot (item optional: the first decoded map in reach)   // poison (MP-05-02c): item { op: 'poison', item, into? } applies a poison potion to the weapon in hand (no into) or to food (into)
   P.SERVER = ['welcome', 'snapshot', 'presence.join', 'presence.leave', 'pong', 'error', 'kicked', 'state', 'actor.enter', 'actor.leave', 'combat', 'gain', 'inv', 'remains', 'counter', 'notice', 'say', 'door', 'gather', 'craft', 'chest', 'tiles', 'fixture', 'folk', 'trade'];   // folk: MP-04-02, what a townsperson is doing now   // notice: a Game Master message to everyone online (v0.44)
   P.RESERVED = ['teleport', 'position', 'attack', 'use', 'equip', 'unequip', 'pickup', 'drop', 'gold', 'skill', 'stat', 'inventory', 'damage', 'loot'];
 
@@ -25041,16 +25419,17 @@ if (typeof window !== 'undefined' && window.__GM) Object.assign(window.__GM, { i
       if (p.op === 'decode' || p.op === 'dig') return p.op === 'decode' && !has(p, 'item') ? 'decode needs item' : ['into', 'slot', 'qty', 'from', 'on', 'x', 'y'].some(k => has(p, k)) ? p.op + ' takes item only' : null;
       if (p.op === 'armslore' || p.op === 'taste' || p.op === 'appraise') return !has(p, 'item') ? p.op + ' needs item' : ['into', 'slot', 'qty', 'from', 'on', 'x', 'y'].some(k => has(p, k)) ? p.op + ' takes item only' : null;   // MP-05-08d: combat { k: 'lore', op, ok, msg }
       if (p.op === 'carve' && ['item', 'into', 'slot', 'qty', 'on', 'x', 'y'].some(k => has(p, k))) return 'carve takes from only';
+      if (p.op === 'stow' && (!has(p, 'item') || !has(p, 'from') || ['into', 'slot', 'on', 'x', 'y'].some(k => has(p, k)))) return 'stow takes item, from (the ship) and qty';   // UOR-6: into a ship's hold
       if (has(p, 'from') && !(Number.isSafeInteger(p.from) && p.from > 0)) return 'from must be the remains id';
       if (has(p, 'on') && !(p.op === 'use' && Number.isSafeInteger(p.on) && p.on > 0)) return 'on must be the id of a character, for use';
       if (has(p, 'x') !== has(p, 'y')) return 'x and y go together';
       for (const k of ['x', 'y']) if (has(p, k) && !(p.op === 'use' && !has(p, 'on') && typeof p[k] === 'number' && Number.isFinite(p[k]) && p[k] >= 0 && p[k] < 65536)) return k + ' must be a world point, for a thrown use';
-      const need = { equip: ['item'], unequip: ['slot'], drop: ['item'], take: ['item', 'from'], takeall: ['from'], split: ['item', 'qty'], merge: ['item', 'into'], mergeall: [], open: ['from'], use: ['item'], carve: ['from'] }[p.op];
+      const need = { equip: ['item'], unequip: ['slot'], drop: ['item'], take: ['item', 'from'], takeall: ['from'], split: ['item', 'qty'], merge: ['item', 'into'], mergeall: [], open: ['from'], use: ['item'], carve: ['from'], stow: ['item', 'from'] }[p.op];
       for (const k of need) if (!has(p, k)) return p.op + ' needs ' + k;
       return null;
     },
     counter: p => {
-      if (!onlyKeys(p, ['op', 'at', 'itemDef', 'item', 'slot', 'qty', 'skill', 'upTo', 'quest', 'act', 'name', 'abbr', 'offer']) || !P.COUNTER_OPS.includes(p.op)) return 'op must be one of ' + P.COUNTER_OPS.join(', ');
+      if (!onlyKeys(p, ['op', 'at', 'itemDef', 'item', 'slot', 'qty', 'skill', 'upTo', 'quest', 'act', 'name', 'abbr', 'offer', 'pet', 'row']) || !P.COUNTER_OPS.includes(p.op)) return 'op must be one of ' + P.COUNTER_OPS.join(', ');
       if (p.op === 'charter' ? !(typeof p.name === 'string' && p.name.length <= 64 && typeof p.abbr === 'string' && p.abbr.length <= 8) : has(p, 'name') || has(p, 'abbr')) return p.op === 'charter' ? 'charter needs name (at most 64) and abbr (at most 8)' : 'name and abbr are for charter';   // MP-08c
       if (!(Number.isSafeInteger(p.at) && p.at > 0)) return 'at must be the keeper id';
       if (has(p, 'itemDef') && !(typeof p.itemDef === 'string' && /^[a-z0-9_]{1,40}$/.test(p.itemDef))) return 'itemDef must be an item kind';
@@ -25062,12 +25441,14 @@ if (typeof window !== 'undefined' && window.__GM) Object.assign(window.__GM, { i
       if (p.op === 'escort') {   // UOR-1d: take { offer } | claim | drop, at a bank
         if (!P.ESCORT_ACTS.includes(p.act)) return 'escort needs act (' + P.ESCORT_ACTS.join(', ') + ')';
         if (p.act === 'take' ? !(typeof p.offer === 'string' && /^[a-z]{3,12}\.\d{1,10}\.\d$/.test(p.offer)) : has(p, 'offer')) return p.act === 'take' ? 'take needs offer (a traveller\'s id)' : 'offer is for take';
-        for (const k of ['itemDef', 'item', 'slot', 'qty', 'skill', 'upTo', 'quest', 'name', 'abbr']) if (has(p, k)) return 'escort takes only at, act and offer';
+        for (const k of ['itemDef', 'item', 'slot', 'qty', 'skill', 'upTo', 'quest', 'name', 'abbr', 'pet', 'row']) if (has(p, k)) return 'escort takes only at, act and offer';
         return Number.isSafeInteger(p.at) && p.at > 0 ? null : 'at must be the keeper id';
       }
       if (has(p, 'offer')) return 'offer is for escort';
       if (p.op === 'quest' ? !(typeof p.quest === 'string' && /^[A-Z][A-Z0-9]{1,7}$/.test(p.quest) && P.QUEST_ACTS.includes(p.act)) : has(p, 'quest') || has(p, 'act')) return p.op === 'quest' ? 'quest needs quest (an id) and act (' + P.QUEST_ACTS.join(', ') + ')' : 'quest and act are for quest';
-      const need = { open: [], buy: ['itemDef'], sell: ['item'], deposit: ['item'], depositgold: [], depositworn: ['slot'], withdraw: ['item'], train: ['skill'], quest: ['quest', 'act'], note: ['qty'], cash: ['item'], charter: ['name', 'abbr'] }[p.op];
+      if (has(p, 'pet') && !(p.op === 'stable' && Number.isSafeInteger(p.pet) && p.pet > 0)) return 'pet must be a creature id, for stable';
+      if (has(p, 'row') && !(p.op === 'claim' && typeof p.row === 'string' && /^[A-Za-z0-9:_.-]{1,64}$/.test(p.row))) return 'row must be a stabled pet id, for claim';
+      const need = { open: [], buy: ['itemDef'], sell: ['item'], deposit: ['item'], depositgold: [], depositworn: ['slot'], withdraw: ['item'], train: ['skill'], quest: ['quest', 'act'], note: ['qty'], cash: ['item'], charter: ['name', 'abbr'], stable: ['pet'], claim: ['row'], beast: ['itemDef'] }[p.op];
       for (const k of need) if (!has(p, k)) return p.op + ' needs ' + k;
       return null;
     },
@@ -25096,9 +25477,12 @@ if (typeof window !== 'undefined' && window.__GM) Object.assign(window.__GM, { i
       return null;
     },
     pet: p => {   // MP-05-07: tame { nid } (a creature), stop, follow / stay { nid? } (one pet or all), attack { nid?, at } (the creature), release { nid }
-      if (!onlyKeys(p, ['op', 'nid', 'at', 'x', 'y']) || !P.PET_OPS.includes(p.op)) return 'op must be one of ' + P.PET_OPS.join(', ');
+      if (!onlyKeys(p, ['op', 'nid', 'at', 'x', 'y', 'item', 'qty']) || !P.PET_OPS.includes(p.op)) return 'op must be one of ' + P.PET_OPS.join(', ');
+      const mv = p.op === 'load' || p.op === 'unload';   // UOR-5b
+      if (mv ? !(has(p, 'item') && P.isUuid(p.item)) : has(p, 'item')) return mv ? p.op + ' needs item (an item id)' : 'item is for load and unload';
+      if (has(p, 'qty') && !(mv && Number.isSafeInteger(p.qty) && p.qty >= 1 && p.qty <= 1e9)) return 'qty must be a whole number from 1, for load and unload';
       for (const k of ['nid', 'at']) if (has(p, k) && !(Number.isSafeInteger(p[k]) && p[k] > 0)) return k + ' must be a positive whole number';
-      if (['tame', 'release', 'feed', 'vet', 'lore', 'herd'].includes(p.op) && !has(p, 'nid')) return p.op + ' needs nid';
+      if (['tame', 'release', 'feed', 'vet', 'lore', 'herd', 'pack', 'load', 'unload'].includes(p.op) && !has(p, 'nid')) return p.op + ' needs nid';
       for (const k of ['x', 'y']) if (has(p, k) && !(typeof p[k] === 'number' && Number.isFinite(p[k]) && p[k] >= 0 && p[k] <= 100000)) return k + ' must be a map coordinate';   // MP-05-07b: herd { nid, x, y }
       if (p.op === 'herd' ? !(has(p, 'x') && has(p, 'y')) : has(p, 'x') || has(p, 'y')) return p.op === 'herd' ? 'herd needs x and y' : 'x and y are for herd';
       if (p.op === 'attack' ? !has(p, 'at') : has(p, 'at')) return p.op === 'attack' ? 'attack needs at' : 'at is for attack';
@@ -25200,6 +25584,8 @@ if (typeof window !== 'undefined' && window.__GM) Object.assign(window.__GM, { i
       : has(p, 'kind') || has(p, 'nid') ? 'stop takes nothing' : null,   // UOR-1e
     lock: p => !onlyKeys(p, ['op', 'item']) || !P.LOCK_OPS.includes(p.op) ? 'op must be one of ' + P.LOCK_OPS.join(', ')
       : p.op === 'stop' ? (has(p, 'item') ? 'stop takes nothing' : null) : !P.isUuid(p.item) ? 'item must be an item id' : null,   // UOR-1e
+    voyage: p => !onlyKeys(p, ['at', 'to']) || has(p, 'at') === has(p, 'to') ? 'voyage takes at (a captain) or to (a moongate)'
+      : has(p, 'at') ? (Number.isSafeInteger(p.at) && p.at > 0 ? null : 'at must be the captain id') : (typeof p.to === 'string' && /^[a-z0-9_]{1,24}$/.test(p.to) ? null : 'to must be a moongate id'),   // UOR-1e
     lore: p => !onlyKeys(p, ['op', 'nid']) || !P.LORE_OPS.includes(p.op) ? 'op must be one of ' + P.LORE_OPS.join(', ')
       : has(p, 'nid') && !(Number.isSafeInteger(p.nid) && p.nid > 0) ? 'nid must be a positive whole number' : null,   // MP-05-08d
     thief: p => {   // MP-05-08b
@@ -25252,6 +25638,16 @@ if (typeof window !== 'undefined' && window.__GM) Object.assign(window.__GM, { i
       return null;
     },
     // overhead chat (v0.59): the text is only a line to show; the server cleans, limits and places it (shared/chat.js)
+    ship: p => {   // UOR-6 step 2 (docs/server/SHIPS.md)
+      if (!onlyKeys(p, ['op', 'nid', 'item', 'x', 'y', 'text']) || !P.SHIP_OPS.includes(p.op)) return 'op must be one of ' + P.SHIP_OPS.join(', ');
+      const need = { place: ['item', 'x', 'y'], board: [], leave: [], plank: [], lock: [], order: ['text'], dock: [] }[p.op];
+      for (const k of ['item', 'x', 'y', 'text']) if (need.includes(k) !== has(p, k)) return need.length ? p.op + ' takes ' + need.join(', ') : p.op + ' takes nothing but nid';
+      if (has(p, 'nid') && (p.op === 'place' || !(Number.isSafeInteger(p.nid) && p.nid > 0))) return 'nid must be the ship';
+      if (has(p, 'item') && !P.isUuid(p.item)) return 'item must be an item id';
+      for (const k of ['x', 'y']) if (has(p, k) && !(typeof p[k] === 'number' && Number.isFinite(p[k]) && p[k] >= 0 && p[k] < 65536)) return k + ' must be a place on the map';
+      if (has(p, 'text') && !(typeof p.text === 'string' && p.text.length >= 1 && p.text.length <= 40)) return 'text must be an order of at most 40 characters';
+      return null;
+    },
     say: p => !onlyKeys(p, ['t']) ? 'unexpected field' : typeof p.t !== 'string' ? 't must be text' : p.t.length > 400 ? 't is too long' : null };
 
   /* parseClient(text) → { ok: true, msg } or { ok: false, code, message, id? }. Never throws. */
@@ -25317,7 +25713,11 @@ if (typeof window !== 'undefined' && window.__GM) Object.assign(window.__GM, { i
    They never block anything and are not in the hash.
    Houses (MP-08h-02, docs/design/HOUSING.md): the player houses standing in a realm are live state too (world.hcol: tile key → the
    wall rectangles touching it, as ecol; world.hin: tile key → 1 on every floor tile), set by setHouses from shared/housing.js walls.
-   Their walls block canStand as the town kit's do; the floor keeps out the wild (houseAt, for creatures). Never in the hash. */
+   Their walls block canStand as the town kit's do; the floor keeps out the wild (houseAt, for creatures). Never in the hash.
+   Ships (UOR-6 step 2, docs/design/SHIPS.md §6): a ship's deck is ground only for those aboard. aboard(world, deck) is a view of
+   the world for one body standing on a ship: deck(x, y) (shared/ships.js deckOk on that ship, as it lies now) is the whole of
+   where it may stand, so it walks the deck and never steps off the rails (the plank is the way off). Everyone else is never
+   aboard: a hull lies only on deep water, which no one else may stand on anyway. Live state, never in the hash. */
 (function (root, factory) {
   const C = factory();
   if (typeof module !== 'undefined' && module.exports) module.exports = C; else root.SF_COLLISION = C;
@@ -25408,6 +25808,9 @@ if (typeof window !== 'undefined' && window.__GM) Object.assign(window.__GM, { i
     const m = new Map(); for (const f of list || []) { if (!Array.isArray(f) || !Number.isInteger(f[0]) || !Number.isInteger(f[1])) continue; const k = f[1] * w.W + f[0]; m.set(k, Math.max(m.get(k) || 0, f[2] ? 2 : 1)); }
     w.fld = m; return m.size;
   };
+  /* aboard(world, deck) — UOR-6: the same world for one body aboard a ship: deck(x, y) → may it stand there (the ship's deck as it
+     lies now). A light view (the world's own fields are read through it); made fresh for each step. */
+  C.aboard = function (w, deck) { const v = Object.create(w); v.deck = deck; return v; };
   /* setWades(world, list) — MP-05-09g: the boxes [[x0, y0, x1, y1], …] that slow a wader; replaces the last list. Set on the
      ground before realm views are made (view shares it). wadeAt(world, x, y): does (x, y) stand in one? */
   C.setWades = function (w, list) {
@@ -25448,6 +25851,7 @@ if (typeof window !== 'undefined' && window.__GM) Object.assign(window.__GM, { i
   /* canStand(world, x, y) — may a player's body stand here? (game.js canStand for kind 'player': closed doors block, no fields) */
   C.canStand = function (w, x, y) {
     if (!Number.isFinite(x) || !Number.isFinite(y)) return false;
+    if (w.deck) return !!w.deck(x, y);   // UOR-6: aboard a ship, its deck is all the ground there is
     const r = C.BODY; if (colBlocked(w, x, y, r)) return false;
     if (w.fld && w.fld.size && w.fld.has(Math.floor(y) * w.W + Math.floor(x))) return false;   // a solid field on the centre's tile (game.js fieldBlocks)
     for (let i = 0; i < 4; i++) { const ox = i & 1 ? r : -r, oy = i & 2 ? r : -r; const t = C.tileAt(w, Math.floor(x + ox), Math.floor(y + oy)); if (w.blk[t] && !w.soft[t]) return false; }
@@ -25591,7 +25995,7 @@ if (typeof window !== 'undefined' && window.__GM) Object.assign(window.__GM, { i
   };
   return M;
 });
-const SF_RELEASE = {"build":"0.264","protocol":8,"rules":"eaa2bb8c7beff8c87e7a857b5a948d5775513bc33c1ab30f8f6a8b31c577dee9"};
+const SF_RELEASE = {"build":"0.265","protocol":8,"rules":"c1f3be08d7bba3caf5a92c9dd2b877d8166b925b8beacab7d7bb9426df9f58d1"};
 /* ---------- online play (Server Foundation v1): accounts, the online roster and the alpha presence lobby ----------
    The title screen offers Play Offline (the single-player game, saved in this browser, exactly as before) and Play Online.
    Online talks to the Shardfall server on the same origin (server/; docs/server/). It never reads or writes the offline save
@@ -26291,14 +26695,19 @@ const onGiver = r => GUILDS.some(G => !G.town && !G.later && G.npc === r);
    SF.addDeeds; the server adds the deeds, server/src/world/economy.ts deedStock); offline he stays a townsperson with no shop */
 const ON_SHOP_ONLINE = { architect: () => [SF_HOUSING.SURVEY_ROD] };
 const onShop = r => !!(SHOPS[r] || ON_SHOP_ONLINE[r]);
+/* UOR-1e: the boat captains and ferry crews (anniabreen.js annTalk, abeerdoom.js abTalk) keep a 'boat' post: a tap sails (voyage { at })
+   on the route their role names (ANN.routes by id), to the end farther from where they stand */
+const ON_BOAT_ROUTE = { ferry: 'ferry', boat: 'moon', packet: 'packet', royalboat: 'royal' };
+const onCaptain = r => !!ON_BOAT_ROUTE[r] && !SHOPS[r] && !MERCHANT_ROLES[r] && !SF.SK.TRAINERS[r];
 function onEconomySource() {
   const posts = [], seen = new Set();
   for (const e of ents) {
-    if (e.kind !== 'npc' || !(MERCHANT_ROLES[e.role] || onShop(e.role) || onTeacher(e.role) || onGiver(e.role)) || e.role === 'trader' || e.adv || e.dev) continue;
+    if (e.kind !== 'npc' || !(MERCHANT_ROLES[e.role] || onShop(e.role) || onTeacher(e.role) || onGiver(e.role) || onCaptain(e.role)) || e.role === 'trader' || e.adv || e.dev) continue;
     const h = (e.life && e.life.work) || e.home || e; const x = Math.round(h.x * 100) / 100, y = Math.round(h.y * 100) / 100;
     if (!(x >= 0 && y >= 0 && x < W && y < H)) continue;
     const key = e.role + '|' + e.name; if (seen.has(key)) continue; seen.add(key);
-    posts.push({ key, role: e.role, kind: MERCHANT_ROLES[e.role] ? 'bank' : onShop(e.role) ? 'shop' : onTeacher(e.role) ? 'trainer' : 'quest', name: e.name, x, y, town: e.town || null });
+    const kind = MERCHANT_ROLES[e.role] ? 'bank' : onShop(e.role) ? 'shop' : onTeacher(e.role) ? 'trainer' : onCaptain(e.role) ? 'boat' : 'quest';
+    posts.push(Object.assign({ key, role: e.role, kind, name: e.name, x, y, town: e.town || null }, kind === 'boat' ? { route: ON_BOAT_ROUTE[e.role] } : {}));
   }
   posts.sort((a, b) => a.key < b.key ? -1 : a.key > b.key ? 1 : 0);
   const shops = {}; for (const r of [...Object.keys(SHOPS), ...Object.keys(ON_SHOP_ONLINE)].sort()) shops[r] = (SHOPS[r] || ON_SHOP_ONLINE[r]()).filter(id => SF.ITEMS[id] && SF.PRICES[id] !== undefined);
@@ -26331,7 +26740,7 @@ function onResourceSource() {
   const LKs = typeof LK !== 'undefined' ? LK : { levers: [], falseWalls: {} }, levers = LKs.levers.map(l => [l.x, l.y, l.zone]), walls = [];
   for (const z of Object.keys(LKs.falseWalls).sort()) for (const [x, y] of LKs.falseWalls[z]) walls.push([z, x, y]);
   const pockets = LEVELS.map(L => [L.x0, L.y0, LV, L.zone]);   // MP-05-06b: every dungeon level, where no rune takes a mark (server/src/world/travel.ts)
-  return { W, H, nodes, layer: btoa(b64), levels, forage, water: T.WA, fishing: { x: 92, y: 300, r: 120 }, stations, chests, devices: { CH: T.CH, CF: T.CF, FP: T.FP, TR: T.TR, levers, walls }, fixtures: onFixtureSource(), pockets, summons: onSummonSource(), wades: onWadeSource(), quests: onQuestSource(), inns: onInnSource(), watch: onWatchSource(), housing: onHousingSource() };
+  return { W, H, nodes, layer: btoa(b64), levels, forage, water: T.WA, fishing: { x: 92, y: 300, r: 120 }, stations, chests, devices: { CH: T.CH, CF: T.CF, FP: T.FP, TR: T.TR, levers, walls }, fixtures: onFixtureSource(), pockets, summons: onSummonSource(), wades: onWadeSource(), quests: onQuestSource(), inns: onInnSource(), watch: onWatchSource(), voyages: onVoyageSource(), housing: onHousingSource() };
 }
 /* MP-08h-01 (player housing, docs/design/HOUSING.md section 4.1): where a house may stand, as one reason byte per tile
    (shared/housing.js H.R; 0: a footprint or margin tile may stand there), from the game's own world. The tile itself: dry open ground (grass, dirt, sand) with nothing on it that a player cannot walk through; not a
@@ -26404,6 +26813,15 @@ function onQuestSource() {
    drill's creatures beside the one character on that step (they are never saved), at the drill's spot */
 function onPracticeSpawners() { return Object.keys(TUT_PRACTICE).sort().map(k => { const c = TUT_PRACTICE[k], at = TUT_SPOT[k](); return MON[c.type] ? { key: `tut:${k}`, type: c.type, x: +at.x.toFixed(3), y: +at.y.toFixed(3), r: 1, max: 0 } : null; }).filter(Boolean); }
 /* MP-05-09g: Wyrmhold's blood channels (src/wyrmhold.js WHS.channels) as [x0, y0, x1, y1], where a wader is slowed (shared/movement.js) */
+/* UOR-1e: boats, ferries and the public moongates online (docs/server/VOYAGES.md). The routes (ANN.routes: id, kind 'ferry' | 'boat',
+   ends a and b with the place's name), and every public moongate (ANN.gates) with the point where a traveller steps out (anniabreen.js
+   annArrival, worked out here on the game's own ground with every door open, as the rest of the export is) */
+function onVoyageSource() {
+  const r = v => Math.round(v * 1000) / 1000, end = q => ({ x: r(q.x), y: r(q.y), n: q.n });
+  const routes = ANN.routes.map(t => ({ id: t.id, kind: t.kind, a: end(t.a), b: end(t.b) }));
+  const gates = ANN.gates.map(g => { const l = annArrival(g); return { id: g.id, n: g.n, x: r(g.x), y: r(g.y), land: [r(l.x), r(l.y)] }; });
+  return { routes, gates };
+}
 /* D-05 (the logout rule, owner 2026-12-06: as in the old days): the inns, where a character who logs out out of combat leaves the
    world at once (server/src/world/logout.ts). Every inn of the towns (a kit building whose role ends in _inn, src/abeerdoom.js,
    src/mynoc.js, src/anniabreen.js), its wing (an L shape's second block) and an inn's floor upstairs (src/storeys.js kind 'inn'),
@@ -26571,6 +26989,7 @@ function onPopulationSource() {
   for (const o of onTreasureSpawners()) { spawners.push(o); types.add(o.type); }   // MP-05-09f
   for (const o of onEncounterSpawners()) { spawners.push(o); types.add(o.type); }   // Living World part 2: the encounters' beasts and brigands
   for (const o of onPracticeSpawners()) { spawners.push(o); types.add(o.type); }   // MP-05-10
+  for (const t in SF.SK.PACK_BEASTS) if (MON[t]) types.add(t);   // UOR-5b: pack animals are sold, never spawned (species only)
   const species = {};
   for (const t of [...types].sort()) {
     const d = MON[t], pr = ecoP(t), o = {};
@@ -26637,7 +27056,7 @@ const OW_KEYS_ITEMS = new Set(['c', 'C', 'b', 'B', 'i', 'I']);   // C the paper 
 /* online item UI (Server Items v1): panels and views that only draw are allowed; item changes are sent to the server */
 const OW_UI = new Set(['tfmore', 'bag', 'gear', 'eqwin', 'eqclose', 'eqsel', 'bagfilter', 'bagsort', 'baginspect', 'close', 'tab', 'gearart', 'page', 'assign', 'setslot', 'gqtrack', 'gqrechide']);   // gqtrack / gqrechide: tracking a quest is this page's own (MP-05-10)   // page, assign, setslot: the hotbar (MP-05-03), kept by the server since MP-05-03b (owHotbarSync)
 const OW_ITEM_ACTS = new Set(['equip', 'uneq', 'drop', 'take', 'takeall', 'split', 'mergekind', 'bagmerge', 'useitem', 'bandother', 'slot']);   // useitem / bandother / slot: bandages, potions and food (MP-05-03)
-const OW_COUNTER_ACTS = new Set(['depgold', 'dep', 'depeq', 'wd', 'buy', 'sell', 'train', 'gqacc', 'gqclaim', 'gqmore', 'notewrite', 'notecash']);   // notewrite / notecash: bank notes (UOR-1a)   // gq*: the quest buttons (MP-05-10)   // the game's bank, shop and lesson buttons (Server Economy v1, Server Trainers v1)
+const OW_COUNTER_ACTS = new Set(['depgold', 'dep', 'depeq', 'wd', 'buy', 'sell', 'train', 'gqacc', 'gqclaim', 'gqmore', 'notewrite', 'notecash', 'stablein', 'stableout', 'packbuy']);   // packbuy: a pack animal (UOR-5b)   // stablein / stableout: the stable (UOR-5a)   // notewrite / notecash: bank notes (UOR-1a)   // gq*: the quest buttons (MP-05-10)   // the game's bank, shop and lesson buttons (Server Economy v1, Server Trainers v1)
 const OW_COUNTER_REACH = 4;   // game.js atCounter; the server allows half a tile more for latency   // Space arms on a creature (or stands down); Escape clears the selection
 function owEnter(L, w) {
   if (P) { L.note = 'An offline game is open in this tab. Reload the page to play online.'; return false; }
@@ -26650,7 +27069,7 @@ function owEnter(L, w) {
   P.skills = JSON.parse(JSON.stringify(ch.skills)); P.statLocks = Object.assign({}, ch.statLocks); P.look = Object.assign({}, ch.appearance);
   P.equip = emptyEquip(); P.pack = SF.newContainer('pack', 'p1'); P.bank = SF.newContainer('bank', 'p1');
   for (const it of ch.items || []) { const o = Object.assign(SF.newItem(it.itemDef, it.qty), it.props || {}, { sid: it.id }); if (it.container === 'equip' && it.slot) P.equip[it.slot] = o; else if (it.container === 'bank') P.bank.items.push(o); else P.pack.items.push(o); }
-  P.hp = ch.vitals.hp; P.mana = ch.vitals.mana; P.stam = you.stam; P.x = you.x; P.y = you.y; P.sect = you.sect || 0;
+  P.hp = ch.vitals.hp; P.mana = ch.vitals.mana; P.stam = you.stam; P.x = you.x; P.y = you.y; P.sect = you.sect || 0; SHIPV.list = SHIPV.list.filter(o => !o.online); SHIPV.bar = ''; shipOnSelf(you.sh);   // UOR-6: aboard after a login at sea
   P.charId = ch.id; P.online = true; P.created = { v: SF.CREATION.VERSION, template: ch.template, town: ch.startingTown }; P.bound = ch.boundShrine;
   P.cx = { survey: {}, pins: [], track: null, mark: false, doors: {} }; owQuestState(ch.quests || {}); P.batch = null; owDoors(world, w.doors); owTiles(world, w.tiles); owFixtures(w.fixtures); owGates(w.gates); owFields(world, w.fields); if (Array.isArray(ch.hotbar)) P.hotbar = ch.hotbar.slice(0, 9).map(owSlotNorm); while (P.hotbar.length < 9) P.hotbar.push(null);   // MP-05-03b: the server's hotbar
   WS = SIM.create({ clock: () => GT, onError: e => console.error(e) }); simAdopt(P);
@@ -26660,7 +27079,7 @@ function owEnter(L, w) {
   ecoSpecies();   // the wildlife species the server may send (deer, hare, bear) have their art data
   ents.unshift(P); P.sw = SF.newSwing(); P.movedAt = -99; P.drawn = false;
   P.hp = you.hp ?? P.hp; P.ghost = !!you.ghost; P.armed = false; owGhSelf(you);
-  ONW = { L, ignores: owIgnoreList(ch.ignores), nid: you.nid, combat: !!(w.authoritative && w.authoritative.combat), items: !!(w.authoritative && w.authoritative.items), economy: !!(w.authoritative && w.authoritative.economy), magic: !!(w.authoritative && w.authoritative.magic), gather: !!(w.authoritative && w.authoritative.gathering), craft: !!(w.authoritative && w.authoritative.crafting), chests: !!(w.authoritative && w.authoritative.chests), pets: !!(w.authoritative && w.authoritative.pets), stealth: !!(w.authoritative && w.authoritative.stealth), lore: !!(w.authoritative && w.authoritative.lore), track: !!(w.authoritative && w.authoritative.track), locks: !!(w.authoritative && w.authoritative.locks), bard: !!(w.authoritative && w.authoritative.bard), theft: !!(w.authoritative && w.authoritative.theft), trading: !!(w.authoritative && w.authoritative.trade), partyOn: !!(w.authoritative && w.authoritative.party), guildOn: !!(w.authoritative && w.authoritative.guild), boardOn: !!(w.authoritative && w.authoritative.board), guild: null, ginv: null, gdir: null, party: null, pinv: null, pstat: new Map(), trade: null, counter: null, uidOf: new Map(), charId: ch.id, world, ctx: Object.assign(SF_MOVEMENT.ctxFor(SF, P), { ghost: !!you.ghost }), ps: { x: you.x, y: you.y, stam: you.stam, sect: you.sect || 0, t: you.t || 0, lastDrain: you.ld ?? -99, sc: you.sc || 0, sl: you.sl || 0 }, seq: 0, pending: [], batch: [], wasMoving: false,
+  ONW = { L, ignores: owIgnoreList(ch.ignores), nid: you.nid, combat: !!(w.authoritative && w.authoritative.combat), items: !!(w.authoritative && w.authoritative.items), economy: !!(w.authoritative && w.authoritative.economy), magic: !!(w.authoritative && w.authoritative.magic), gather: !!(w.authoritative && w.authoritative.gathering), craft: !!(w.authoritative && w.authoritative.crafting), chests: !!(w.authoritative && w.authoritative.chests), pets: !!(w.authoritative && w.authoritative.pets), stealth: !!(w.authoritative && w.authoritative.stealth), lore: !!(w.authoritative && w.authoritative.lore), track: !!(w.authoritative && w.authoritative.track), locks: !!(w.authoritative && w.authoritative.locks), bard: !!(w.authoritative && w.authoritative.bard), theft: !!(w.authoritative && w.authoritative.theft), trading: !!(w.authoritative && w.authoritative.trade), voyages: !!(w.authoritative && w.authoritative.voyages), partyOn: !!(w.authoritative && w.authoritative.party), guildOn: !!(w.authoritative && w.authoritative.guild), boardOn: !!(w.authoritative && w.authoritative.board), guild: null, ginv: null, gdir: null, party: null, pinv: null, pstat: new Map(), trade: null, counter: null, uidOf: new Map(), charId: ch.id, world, ctx: Object.assign(SF_MOVEMENT.ctxFor(SF, P), { ghost: !!you.ghost }), ps: { x: you.x, y: you.y, stam: you.stam, sect: you.sect || 0, t: you.t || 0, lastDrain: you.ld ?? -99, sc: you.sc || 0, sl: you.sl || 0 }, seq: 0, pending: [], batch: [], wasMoving: false,
     remotes: new Map(), hbTick: 0, hbSent: '', corrections: 0, lastErr: 0, acked: you.ack, notice: w.notice, viewRadius: w.world.viewRadius };
   ONW.hbSent = JSON.stringify(P.hotbar.slice(0, ONP.HOTBAR_SLOTS || 12).map(owSlotNorm));   // MP-05-03b: what the server holds now
   hsSetAll(w.houses);   // MP-08h-02: the realm's houses, built from the town kit (src/housing-ui.js)
@@ -26680,8 +27099,8 @@ function owEnter(L, w) {
   refreshHud(); return true;
 }
 function owResume(w) {   // a reconnect: the server's position replaces the prediction; others are re-announced
-  const W = ONW; for (const e of W.remotes.values()) { if (e.chestKey !== undefined) owChestShut(e); rmEnt(e); } W.remotes.clear(); W.creatures = 0; W.pending = []; W.batch = []; W.wasMoving = false;
-  const y = w.you; W.ps = { x: y.x, y: y.y, stam: y.stam, sect: y.sect || 0, t: y.t || 0, lastDrain: y.ld ?? -99, sc: y.sc || 0 }; P.x = y.x; P.y = y.y; P.stam = y.stam; W.acked = y.ack;
+  const W = ONW; for (const e of W.remotes.values()) { if (e.chestKey !== undefined) owChestShut(e); rmEnt(e); } W.remotes.clear(); W.creatures = 0; SHIPV.list = SHIPV.list.filter(o => !o.online); SHIPV.bar = ''; SHIPV.open = null;   /* UOR-6: re-announced */ W.pending = []; W.batch = []; W.wasMoving = false;
+  const y = w.you; W.ps = { x: y.x, y: y.y, stam: y.stam, sect: y.sect || 0, t: y.t || 0, lastDrain: y.ld ?? -99, sc: y.sc || 0 }; P.x = y.x; P.y = y.y; P.stam = y.stam; W.acked = y.ack; shipOnSelf(y.sh);
   if (w.character && Array.isArray(w.character.ignores)) W.ignores = owIgnoreList(w.character.ignores);   // MP-08a: the server's list
   W.hbSent = null;   // MP-05-03b: tell the server the hotbar again (the change may not have reached it)
   W.seq = 0;   // a new connection numbers its intents from 0 again, as the server expects (SF-QA-016)
@@ -26697,7 +27116,7 @@ function owResume(w) {   // a reconnect: the server's position replaces the pred
   owBar();
 }
 function owResync(w) {   // a resync on the same connection (SF-QA-022): the server's live self replaces ours; the live inventory ('inv') and every actor in view (actor.enter) follow
-  const W = ONW; for (const e of W.remotes.values()) { if (e.chestKey !== undefined) owChestShut(e); rmEnt(e); } W.remotes.clear(); W.creatures = 0;
+  const W = ONW; for (const e of W.remotes.values()) { if (e.chestKey !== undefined) owChestShut(e); rmEnt(e); } W.remotes.clear(); W.creatures = 0; SHIPV.list = SHIPV.list.filter(o => !o.online); SHIPV.bar = ''; SHIPV.open = null;   /* UOR-6: re-announced */
   if (P.lootOpen || P.talkTo) { closePanel(); P.lootOpen = null; P.talkTo = null; W.counter = null; } if (P.sel && P.sel !== P) P.sel = null;
   if (Array.isArray(w.doors)) owDoors(W.world, w.doors);
   owTiles(W.world, w.tiles); owFixtures(w.fixtures); owGates(w.gates); owFields(W.world, w.fields); hsSetAll(w.houses);
@@ -26705,7 +27124,7 @@ function owResync(w) {   // a resync on the same connection (SF-QA-022): the ser
   const ps = { x: y.x, y: y.y, stam: y.stam, sect: y.sect || 0, t: y.t || 0, lastDrain: y.ld ?? -99, sc: y.sc || 0 };
   for (const i of W.pending) SF_MOVEMENT.step(W.world, ps, { x: i.x, y: i.y, want: i.w, sprint: i.r }, W.ctx, SF_COLLISION);
   W.ps = ps; P.x = ps.x; P.y = ps.y; P.sect = ps.sect; P.stam = ps.stam;
-  owVitals(y); owBar(); refreshHud();
+  shipOnSelf(y.sh); owVitals(y); owBar(); refreshHud();
 }
 /* every message sent is also a probe (MP-03-04): the server answers anything within a second (its state keepalive), so a socket
    that hears nothing ON_DEAD_MS after a step or a command is dead, found without waiting for the next 5 s ping (which put the
@@ -26726,8 +27145,8 @@ function onlineStep(dt) {
   if (moving || (live && W.wasMoving)) {
     const inp = moving ? { s: W.seq++, x: mi.vx, y: mi.vy, w: mi.want, r: !!mi.sprint } : { s: W.seq++, x: 0, y: 0, w: 0, r: false };
     W.pending.push(inp); W.batch.push(inp);
-    r = SF_MOVEMENT.step(W.world, W.ps, { x: inp.x, y: inp.y, want: inp.w, sprint: inp.r }, W.ctx, SF_COLLISION);
-  } else r = SF_MOVEMENT.step(W.world, W.ps, { x: 0, y: 0, want: 0 }, W.ctx, SF_COLLISION);
+    r = SF_MOVEMENT.step(shipWalkWorld(W.world), W.ps, { x: inp.x, y: inp.y, want: inp.w, sprint: inp.r }, W.ctx, SF_COLLISION);   // UOR-6: aboard, her deck is the ground
+  } else r = SF_MOVEMENT.step(shipWalkWorld(W.world), W.ps, { x: 0, y: 0, want: 0 }, W.ctx, SF_COLLISION);
   W.wasMoving = !!moving;
   if (moving && P.task && P.task.online && Math.hypot(W.ps.x - P.task.x0, W.ps.y - P.task.y0) > .5) { log(P.task.label + ' interrupted by movement.'); P.task = null; }   // the server ends it the same way
   if (W.batch.length >= 2 || (W.batch.length && !moving)) { owSend('move', { inputs: W.batch }); W.batch = []; }
@@ -26736,9 +27155,10 @@ function onlineStep(dt) {
   if (r.moved > 0) { P.movedAt = GT; try { stepSound(r.moved); } catch (e) { } }
   const rt = performance.now() - OW_INTERP_MS; for (const e of W.remotes.values()) { owInterp(e, rt); if ((e.folk || e.guard) && e.lunge) { e.lunge += dt / .2; if (e.lunge >= 1) e.lunge = 0; }   /* MP-04-02f: a townsperson's swing (as npcfight.js) */ if (e.recUntil && GT > e.recUntil) { e.state = 'idle'; e.recUntil = 0; e.impactT = null; } }
   if (P.armed || P.sw) try { SF.swingTick(P.sw, GT, P.stam, wDef(), dexOf(P), maxStamOf(P)); } catch (e) { }   // the server's V1.1 timer (MP-05-02b)
-  if (W.counter && P.talkTo && (PANEL === 'bank' || PANEL === 'shop' || PANEL === 'trainer' || PANEL === 'guild' || PANEL === 'board') && dist(P.talkTo, P) > OW_COUNTER_REACH + .5) { closePanel(); W.counter = null; P.talkTo = null; log('You walk away from the counter.'); }
+  if (W.counter && P.talkTo && (PANEL === 'bank' || PANEL === 'shop' || PANEL === 'trainer' || PANEL === 'guild' || PANEL === 'board' || PANEL === 'shipwright') && dist(P.talkTo, P) > OW_COUNTER_REACH + .5) { closePanel(); W.counter = null; P.talkTo = null; log('You walk away from the counter.'); }
   if (W.magic) gateTick();   // MP-05-06b: the realm's Rune Gates (src/magic.js GATES): expiry, and the 'Step through?' prompt in a mouth
   if (FIELDS.length) owFieldsExpire();   // MP-05-06b: walls fall on their own clock (the server drops them at the same moment)
+  if (SHIPV.list.length || SHIPV.bar) shipsTick(dt);   // UOR-6: the helm bar (the server sails them)
   if (P.ghost && Math.floor(GT * 2) !== Math.floor((GT - dt) * 2)) { const n = owNearShrine(); if (n !== W.nearShrine) { W.nearShrine = n; owBar(); } }
 }
 /* doors (MP-05-01b): the realm's doors are the server's. owDoors sets them all from a list of the closed ones (welcome, reconnect,
@@ -26770,11 +27190,13 @@ function owStair(st) {
   log((ZONE_NAME[zoneAt(Math.floor(st[2]), Math.floor(st[3]))] || 'You climb out') + '.', '#ffe08a');
 }
 function owInterp(e, rt) {
+  if (e.kind === 'ship') return shipOnSync(e);   // UOR-6: a ship is where the server last put her
   const b = e.buf; while (b.length > 2 && b[1][0] <= rt) b.shift();
   let a = b[0], c = b[1] || b[0]; if (rt <= a[0] || a === c) c = a;
   let k = c === a ? 1 : Math.min(1, Math.max(0, (rt - a[0]) / (c[0] - a[0])));
   if (k > 0 && k < 1 && Math.hypot(c[1] - a[1], c[2] - a[2]) > 8) k = 1;   // a stair taken (MP-04-02e: townsfolk going to bed upstairs): there, not slid across the map
   e.x = a[1] + (c[1] - a[1]) * k; e.y = a[2] + (c[2] - a[2]) * k; e.sect = c[3]; e.speed = rt - b[b.length - 1][0] > 150 ? 0 : c[4];
+  if (SHIPV.list.length) { const l = b[b.length - 1]; if (shipOnDeck(l[1], l[2])) { e.x = l[1]; e.y = l[2]; e.sect = l[3]; } }   // UOR-6: on a deck, with her (not drawn in the past while she is not)
 }
 function owMessage(m) {
   const W = ONW, p = m.p, now = performance.now();
@@ -26782,7 +27204,10 @@ function owMessage(m) {
     const y = p.you; W.acked = y.ack;
     W.pending = W.pending.filter(i => i.s > y.ack);
     const ps = { x: y.x, y: y.y, stam: y.stam, sect: y.sect, t: y.t, lastDrain: y.ld, sc: y.sc || 0, sl: y.sl || 0 };   // sl: a Hamstring's end on the movement clock (the PvP law, part 3b)
-    for (const i of W.pending) SF_MOVEMENT.step(W.world, ps, { x: i.x, y: i.y, want: i.w, sprint: i.r }, W.ctx, SF_COLLISION);
+    if (y.hp !== undefined) shipOnSelf(y.sh);   // UOR-6: aboard (the ship's nid) or ashore; the moves below put her where the server has her
+    for (const mv of p.moves) { const e = W.remotes.get(mv[0]); if (e && e.kind === 'ship') { e.buf.push([now, mv[1], mv[2], mv[3], mv[4]]); shipOnSync(e); } }
+    const ww = shipWalkWorld(W.world);
+    for (const i of W.pending) SF_MOVEMENT.step(ww, ps, { x: i.x, y: i.y, want: i.w, sprint: i.r }, W.ctx, SF_COLLISION);
     const err = Math.hypot(ps.x - W.ps.x, ps.y - W.ps.y); if (err > 1e-6) { W.corrections++; W.lastErr = err; }
     W.ps = ps; P.x = ps.x; P.y = ps.y; P.stam = ps.stam;
     if (y.hp !== undefined) owVitals(y);
@@ -26821,7 +27246,7 @@ function owMessage(m) {
   else if (m.type === 'fixture') owFixtureMsg(p);
   else if (m.type === 'folk') owFolk(p);
   else if (m.type === 'trade') owTrade(p);   // MP-06-02
-  else if (m.type === 'actor.leave') { const e = W.remotes.get(p.nid); if (e) { W.remotes.delete(p.nid); if (e.kind === 'mon' && !e.ownedBy) W.creatures--; if (P.lootOpen === e) { closePanel(); P.lootOpen = null; } if (P.talkTo === e) { closePanel(); P.talkTo = null; W.counter = null; } if (P.sel === e) P.sel = null; if (e.chestKey !== undefined) owChestShut(e); rmEnt(e); owBar(); } }
+  else if (m.type === 'actor.leave') { const e = W.remotes.get(p.nid); if (e) { W.remotes.delete(p.nid); if (e.kind === 'ship') { shipOnLeave(e); return; } if (e.kind === 'mon' && !e.ownedBy) W.creatures--; if (P.lootOpen === e) { closePanel(); P.lootOpen = null; } if (P.talkTo === e) { closePanel(); P.talkTo = null; W.counter = null; } if (P.sel === e) P.sel = null; if (e.chestKey !== undefined) owChestShut(e); rmEnt(e); owBar(); } }
 }
 /* MP-04-02: the townsfolk online (server/src/world/townsfolk.ts). The server walks them through their day; the page draws them as
    the offline game does: the wardrobe dresses them by their actor id, town and home (src/wardrobe.js), for work or rest by what
@@ -26925,6 +27350,7 @@ function owCombat(p) {
   if (p.k === 'lore') { owLoreNews(p); return; }   // MP-05-08d
   if (p.k === 'track') { owTrackNews(p); return; }   // UOR-1e
   if (p.k === 'lock') { owLockNews(p); return; }   // UOR-1e
+  if (p.k === 'ship') { shipOnNews(p); return; }   // UOR-6 step 2 (src/ships.js)
   if (p.k === 'bard' || p.k === 'song') { owSongNews(p); return; }   // MP-05-08c
   if (p.k === 'theft') { owTheftNews(p, me); return; }   // MP-05-08b
   if (p.k === 'shout') { if (t && typeof p.say === 'string' && p.say) try { say(t, p.say); } catch (e) { } return; }   // MP-05-08b: a creature that caught a thief
@@ -26933,6 +27359,7 @@ function owCombat(p) {
   if (p.k === 'refused' && p.what === 'help') { owHelp().err = p.reason || 'Not now.'; log(owHelp().err, '#ffb070'); if (PANEL === 'helppage') renderPanel(true); return; }   // MP-08d
   if (p.k === 'refused') { if (p.what === 'gather' || p.what === 'craft' || p.what === 'chest' || p.what === 'hide' || p.what === 'thief' || (p.what === 'lock' && P.task && P.task.kind === 'owlock') || (p.what === 'item' && P.task && P.task.kind === 'owappraise')) P.task = null; log(p.reason || 'Not now.', '#ffb070'); return; }
   if (p.k === 'gate') { owGateOpen(p); return; }   // MP-05-06b: a Rune Gate opened in the realm
+  if (p.k === 'voyage') { owVoyaged(p); return; }   // UOR-1e: you sailed, crossed on the ferry or stepped out of a moongate
   if (p.k === 'quest') { owQuest(p); return; }
   if (p.k === 'hearthwake') { if (typeof hwServer === 'function') hwServer(p); log(p.on ? 'Hearthwake has begun: warm hearth till dawn!' : 'Hearthwake is over for this year.', '#ffe08a'); if (PANEL) renderPanel(true); return; }   // MP-05-10: the optional quests
   if (p.k === 'gh') { owGreenhand(p, t, me); return; }   // the Greenhand standing (shared/greenhand.js)
@@ -27376,6 +27803,7 @@ function owInventory(inv) {
 }
 function owRemainsEnter(p, now) {
   if (p.chest) return owChestEnter(p);   // MP-05-09b: an open chest's loot: the chest itself is drawn, not remains
+  if (p.ship) return shipOnEnter(p, now);   // UOR-6 step 2: a player ship (src/ships.js); her hold is these remains' contents
   const W = ONW, cont = SF.newContainer(p.pile ? 'pile' : 'corpse'); cont.items = [];   // MP-03-03: the contents come only when opened
   const e = { kind: 'corpse', online: true, full: !!p.full, opened: false, nid: p.nid, id: 2e6 + p.nid, x: p.x, y: p.y, sect: p.sect || 0, name: p.ownerName ? p.ownerName + "'s body" : p.name, mon: p.mon || null, pile: !!p.pile,
     mine: !!(p.owner && p.owner === W.charId), owner: p.owner || null, cont, expires: GT + (p.left || 600), t0: GT - 1, skinned: !!p.carved || !p.mon, speed: 0, buf: [[now, p.x, p.y, p.sect || 0, 0]] };
@@ -27385,6 +27813,7 @@ function owRemainsEnter(p, now) {
    it (or took from it) while they stay beside it. The loot window opens when the server's answer to 'open' arrives. */
 function owRemainsItems(p) {
   const W = ONW, e = W.remotes.get(p.nid); if (!e && p.open && p.chest) { W.chestOpen = p; return; }   // MP-05-09b: a lid just lifted; its remains are announced next
+  if (e && e.kind === 'ship') return shipOnHold(e, p);   // UOR-6: a ship's hold
   if (!e || e.kind !== 'corpse') return;
   if (p.full !== undefined) e.full = !!p.full;
   if (Array.isArray(p.items)) { e.cont.items = p.items.map(owItem); e.opened = true; } else if (!e.full) e.cont.items = [];
@@ -27905,6 +28334,21 @@ function owPetCmd(c) {
     if (!ok) return log('Select a creature or someone for your pets to attack.'); say(P, 'Attack!'); return owSend('pet', { op: 'attack', at: t.nid }); }
   say(P, c === 'follow' ? 'Heel.' : 'Stay.'); owSend('pet', one ? { op: c, nid: one.nid } : { op: c });
 }
+/* UOR-5b: a pack animal's pack online (server pets.ts / World.packOp). The window is the offline one (src/packbeasts.js packPanel),
+   drawn from what the server last sent (ONW.beastPack); Load / Take name the item by its server id. */
+const OW_PACK_ACTS = new Set(['beastopen', 'beasttake', 'beastput']);
+function owPackAct(a, d) {
+  if (P.ghost) return log('Ghosts cannot do that.', '#ffb070');
+  if (a === 'beastopen') { const e = P.sel; if (!e || e.kind !== 'pet' || !e.online || e.foreign || !isPackBeast(e)) return log('Tap one of your pack animals first.', '#ffb070'); return owSend('pet', { op: 'pack', nid: e.nid }); }
+  const B = ONW.beastPack, e = PACKUI; if (!B || !e || e.nid !== B.nid) { closePanel(); return; }
+  if (a === 'beastput') { const sid = owSidOf(d.u); if (sid) owSend('pet', { op: 'load', nid: B.nid, item: sid }); return; }
+  const it = B.items.find(i => i.uid === +d.u); if (it) owSend('pet', { op: 'unload', nid: B.nid, item: it.sid });
+}
+function owPackNews(p, t) {
+  if (!t) return; ONW.beastPack = { nid: p.t, items: (p.items || []).map(owItem), kg: +p.kg || 0, cap: +p.cap || 0 };
+  t.cont = { kind: 'beast', items: ONW.beastPack.items };   // the offline window reads e.cont
+  PACKUI = t; if (PANEL === 'beastpack') renderPanel(); else openPanel('beastpack');
+}
 function owPetNews(p, t) {
   const W = ONW, nm = t ? t.name : p.type && MON[p.type] ? 'your ' + MON[p.type].n : 'your pet';
   if (p.ph === 'taming') { const d = t && MON[t.type] ? MON[t.type].n : 'creature'; say(P, pick(['I always wanted a ' + d + ' like you.', 'Good ' + d + '.', 'Here ' + d + '.', 'I won\'t hurt you.'])); P.task = { kind: 'tame', online: true, label: 'Taming ' + d, t0: GT, t1: GT + (p.dur || 4), still: true, x0: P.x, y0: P.y }; return; }
@@ -27916,6 +28360,7 @@ function owPetNews(p, t) {
   if (p.ph === 'balked') { log(cap1(nm) + ' looks at you and winces.'); return; }
   if (p.ph === 'released') { if (P.sel === t) P.sel = null; log(cap1(nm) + ' is released into the wild.'); return; }
   if (p.ph === 'died') { if (P.sel === t) P.sel = null; log(cap1(nm) + ' has died.', '#ff6a5a'); return; }
+  if (p.ph === 'pack') { owPackNews(p, t); return; }   // UOR-5b
   /* MP-05-07b: feeding, loyalty, Veterinary, Animal Lore, Herding (the offline lines: feedPet, petLoyaltyTick, TASKS.vet, loreUse, herdUse) */
   if (p.loyal !== undefined && t) t.loyal = p.loyal;
   if (p.ph === 'fed') { if (t) floater(t.x, t.y, 'munch', '#7ee08a'); log(`${cap1(nm)} eats the ${(SF.ITEMS[p.food] ? SF.ITEMS[p.food].n : 'food').toLowerCase()} and looks ${loyaltyWord({ loyal: p.loyal })}.`, '#7ee08a'); return; }
@@ -28094,19 +28539,39 @@ function owTiles(world, set) {
 }
 /* ---------- online counters (Server Economy v1): the server keeps the bank and the shops; the panels are the game's own ---------- */
 function owOpenCounter(e) {
+  if (e.counter === 'boat') return owSail(e);   // UOR-1e: a captain or ferry crew carries you; there is no counter
   if (!ONW || !ONW.economy) return log('Banks and shops are not online on this server.', '#ffb070');
   if (P.ghost) return log('The keeper cannot see you.', '#ffb070');
   if (dist(e, P) > OW_COUNTER_REACH) return log(`Walk up to ${e.name.split(',')[0]} to ${e.counter === 'bank' ? 'bank' : e.counter === 'trainer' ? 'learn' : e.counter === 'quest' ? 'ask about work' : 'trade'}.`);
   P.talkTo = e; PTAB = 'buy'; owSend('counter', { op: 'open', at: e.nid });
 }
+/* UOR-1e (docs/server/VOYAGES.md): boats, ferries and the public moongates are the server's. A tap on a captain within reach sails
+   (anniabreen.js annTalk: the dead are turned away with the captain's own line); the moongate picker's Travel (annGateTo) sends
+   voyage { to }. The server moves you; the next state puts you there, and combat { k: 'voyage' } tells you where. */
+function owSail(e) {
+  if (!ONW || !ONW.voyages) return log('Boats are not online on this server.', '#ffb070');
+  if (P.ghost) { say(e, 'I cannot carry the dead. Find a healer first.'); return; }
+  if (dist(e, P) > OW_COUNTER_REACH) return log(`Walk up to ${String(e.name).split(',')[0]} to sail.`);
+  owSend('voyage', { at: e.nid });
+}
+function owMoongate(g) {
+  if (!ONW || !ONW.voyages) return log('The moongates are not online on this server.', '#ffb070');
+  P.mgDeb = { out: false }; owSend('voyage', { to: g.id });   // step out before the gate asks again, as offline
+}
+function owVoyaged(p) {
+  const gate = p.kind === 'gate'; P.task = null; P.batch = null; P.sel = null; if (PANEL === 'mgpick') { MGPICK = null; closePanel(); }
+  if (gate) P.mgDeb = { out: false };
+  log(String(p.msg || ''), gate ? '#9fc4ff' : '#ffe08a');
+  try { snd(gate ? 'magic.blink' : 'world.surf'); } catch (x) { }
+}
 /* what the server shows at the counter: the bank's contents (into P.bank, which the game's bank panel draws), or a shop's prices */
 function owCounter(p) {
   const W = ONW, e = W.remotes.get(p.nid); if (!e || e.kind !== 'npc') return;
-  W.counter = { nid: p.nid, kind: p.kind, stock: p.stock || null, offers: p.offers || null, lessons: p.lessons || null, gold: p.gold, purse: Number.isFinite(p.purse) ? p.purse : undefined };   // D-03: what the keeper can pay
-  if (typeof p.say === 'string' && p.say) { say(e, p.say); log(p.say, '#ffb070'); }   // D-03: a sale cut short by the purse
+  W.counter = { nid: p.nid, kind: p.kind, ship: p.kind === 'ship' ? p : null, stock: p.stock || null, offers: p.offers || null, lessons: p.lessons || null, gold: p.gold, purse: Number.isFinite(p.purse) ? p.purse : undefined, stable: p.stable || null };   // stable: UOR-5a, a stablemaster's (src/stables.js stableBlock draws it)   // D-03: what the keeper can pay
+  if (typeof p.say === 'string' && p.say) { say(e, p.say); log(p.say, p.stable ? '#e8d8b0' : '#ffb070'); }   // UOR-5a: a stablemaster's line is news, not a refusal   // D-03: a sale cut short by the purse
   if (p.kind === 'bank') { P.bank.items = (p.bank || []).map(owItem); P.bank.ver = (P.bank.ver || 0) + 1; }
   if (p.quests) owQuestState(p.quests);   // MP-05-10: a giver's counter carries the character's quests
-  P.talkTo = e; const want = p.kind === 'bank' ? 'bank' : p.kind === 'trainer' ? 'trainer' : p.kind === 'quest' ? 'guild' : 'shop';   // a teacher's lessons: the game's trainer panel (Server Trainers v1); MP-05-10b: Dena's and Mara's work, the game's guild panel
+  P.talkTo = e; const want = p.kind === 'ship' ? 'shipwright' : p.kind === 'bank' ? 'bank' : p.kind === 'trainer' ? 'trainer' : p.kind === 'quest' ? 'guild' : 'shop';   // a teacher's lessons: the game's trainer panel (Server Trainers v1); MP-05-10b: Dena's and Mara's work, the game's guild panel
   if (PANEL !== want) { openPanel(want); try { snd('ui.open'); } catch (x) { } } else renderPanel();
 }
 /* D-03: online, the shop panel shows the server's numbers (its prices, what it pays for each backpack item, the keeper's purse),
@@ -28119,6 +28584,9 @@ function owCounterAct(a, d) {
   if (a === 'depgold') { send({ op: 'depositgold' }); try { snd('loot.coin'); } catch (x) { } return; }
   if (a === 'depeq') { send({ op: 'depositworn', slot: d.s }); return; }
   if (a === 'notewrite') { const el = document.getElementById('notegold'), n = el ? Math.floor(+el.value) : 0; if (!(n >= SF.NOTE.MIN && n <= SF.NOTE.MAX)) return log(`A note is written for ${SF.goldText(SF.NOTE.MIN)} to ${SF.goldText(SF.NOTE.MAX)} gold.`, '#ffb070'); NOTE_UI.v = n; send({ op: 'note', qty: n }); try { snd('ui.page'); } catch (x) { } return; }   // UOR-1a: the server writes it from the bank
+  if (a === 'stablein') { const nid = +d.p; if (Number.isSafeInteger(nid) && nid > 0) send({ op: 'stable', pet: nid }); return; }   // UOR-5a: the server checks the pet, the slots and the fee
+  if (a === 'stableout') { if (typeof d.id === 'string' && d.id) send({ op: 'claim', row: d.id }); return; }
+  if (a === 'packbuy') { if (SF.SK.PACK_BEASTS[d.t]) send({ op: 'beast', itemDef: d.t }); return; }   // UOR-5b: the server checks the gold and the follower place
   if (a === 'notecash') { const sid = owSidOf(d.u); if (sid) { send({ op: 'cash', item: sid }); try { snd('loot.coin'); } catch (x) { } } return; }
   if (a === 'dep' || a === 'wd' || a === 'sell') {
     const sid = owSidOf(d.u); if (!sid) return;
@@ -28258,6 +28726,7 @@ function owInteract(survey) {
   if (!ONW || P.ghost) return;
   const sel = P.sel;
   if (!survey && sel && sel.kind === 'corpse' && sel.online) return owOpenRemains(sel);
+  if (!survey && !(sel && (sel.kind === 'corpse' || sel.kind === 'npc') && dist(sel, P) <= 2.5) && shipInteract()) return;   // UOR-6: board, the hold, go ashore (src/ships.js)
   if (!survey && sel && sel.kind === 'npc' && (sel.keeper || (sel.stall && sel.life && sel.life.goal && sel.life.goal.act !== 'travel'))) return owOpenCounter(sel);   // MP-04-01d: the merchant's stall too
   if (!survey && ONW.chests && owDevice()) return;   // MP-05-09b: a lever or a chest beside you (game.js interactExtra, src/liarskeep.js lkInteract)
   if (!survey && ONW.craft && !(sel && sel.kind === 'node' && owNodeDist(sel) <= owNodeReach(sel))) { const st = nearestStation(['forge', 'anvil', 'bench', 'still', 'fire']); if (st) return openCraft(st.k); }   // MP-05-05: game.js interact
@@ -28378,7 +28847,7 @@ function owCraft(p) {
   if (PANEL === 'craft') renderPanel();
 }
 const owNearShrine = () => SHRINES.some(z => Math.hypot(z.x + .5 - P.x, z.y + .5 - P.y) <= 2.5);   // the server's reach (world.ts COMBAT.shrineReach)
-function owTap(sx, sy) { if (HSU.on && hsTap(sx, sy)) return true;   /* MP-08h-02: surveying, a tap moves the house's ghost */ if (AIM && (AIM.kind === 'flask' || AIM.kind === 'blink' || AIM.kind === 'herd')) { const w = screenToWorld(sx, sy); if (Math.hypot(w.x - P.x, w.y - P.y) > AIM.range) { log('Out of range.', '#ffb070'); return true; } AIM.fn({ x: w.x, y: w.y }); return true; }   /* MP-05-03b: a flask takes the tap */ const w = screenToWorld(sx, sy), hits = hitEnts(w.wx, w.wy).filter(e => e.kind === 'mon' || e.kind === 'pet' || e.kind === 'remote' || (e.kind === 'corpse' && e.online) || (e.kind === 'npc' && (e.keeper || e.folk || e.guard))); if (P.held && ONW.magic) return owHeldTap(hits, w); /* MP-05-06: a held spell takes the tap */ if (!hits.length) { const hd = hsDoorAtScreen(w.wx, w.wy); if (hd) return hsUseDoor(hd);   /* MP-08h-03: a house's door */ const dr = doorAtScreen(w.wx, w.wy); if (dr) { if (doorDist(dr) <= 2.2) return owUseDoor(dr); log('Walk up to the door.'); return true; } return ONW.gather ? owTapNode(w) : false; } P.sel = hits[0]; if (hits[0].kind === 'corpse') { if (ONW.items) owOpenRemains(hits[0]); return true; } if (hits[0].kind === 'npc') { P.sel.nameUntil = GT + 3; if (hits[0].guard) owGuardTalk(hits[0]); else if (hits[0].folk) owFolkTalk(hits[0]); else owOpenCounter(hits[0]); return true; } P.sel.nameUntil = GT + 3; return true; }
+function owTap(sx, sy) { if (HSU.on && hsTap(sx, sy)) return true;   /* MP-08h-02: surveying, a tap moves the house's ghost */ if (AIM && (AIM.kind === 'flask' || AIM.kind === 'blink' || AIM.kind === 'herd' || AIM.kind === 'ship')) { const w = screenToWorld(sx, sy); if (Math.hypot(w.x - P.x, w.y - P.y) > AIM.range) { log('Out of range.', '#ffb070'); return true; } AIM.fn({ x: w.x, y: w.y }); return true; }   /* MP-05-03b: a flask takes the tap */ const w = screenToWorld(sx, sy), hits = hitEnts(w.wx, w.wy).filter(e => e.kind === 'mon' || e.kind === 'pet' || e.kind === 'remote' || (e.kind === 'corpse' && e.online) || (e.kind === 'npc' && (e.keeper || e.folk || e.guard))); if (P.held && ONW.magic) return owHeldTap(hits, w); /* MP-05-06: a held spell takes the tap */ if (!hits.length) { if (shipTap(w)) return true; /* UOR-6: a tap on a ship */ const hd = hsDoorAtScreen(w.wx, w.wy); if (hd) return hsUseDoor(hd);   /* MP-08h-03: a house's door */ const dr = doorAtScreen(w.wx, w.wy); if (dr) { if (doorDist(dr) <= 2.2) return owUseDoor(dr); log('Walk up to the door.'); return true; } return ONW.gather ? owTapNode(w) : false; } P.sel = hits[0]; if (hits[0].kind === 'corpse') { if (ONW.items) owOpenRemains(hits[0]); return true; } if (hits[0].kind === 'npc') { P.sel.nameUntil = GT + 3; if (hits[0].guard) owGuardTalk(hits[0]); else if (hits[0].folk) owFolkTalk(hits[0]); else owOpenCounter(hits[0]); return true; } P.sel.nameUntil = GT + 3; return true; }
 /* the online bar: where you are, who is near, the connection, and the way out */
 function owBar() {
   if (!ONW) return; let el = $('#owbar');
@@ -28407,6 +28876,7 @@ document.addEventListener('click', e => {
   if (fb && (fb.dataset.a === 'interact' || fb.dataset.a === 'survey')) { e.preventDefault(); e.stopImmediatePropagation(); try { owInteract(fb.dataset.a === 'survey'); } catch (x) { console.error(x); } return; }   // MP-05-04: the target panel's Gather / Open / Talk and Survey
   if (fb && ONW.craft && (fb.dataset.a === 'cmake' || fb.dataset.a === 'repair' || (fb.dataset.a === 'abil' && (fb.dataset.id === 'draw' || fb.dataset.id === 'scribe')))) { e.preventDefault(); e.stopImmediatePropagation(); try { owCraftAct(fb.dataset.a, fb.dataset); } catch (x) { console.error(x); } return; }   // MP-05-05
   if (fb && ONW.pets && (fb.dataset.a === 'petcmd' || (fb.dataset.a === 'abil' && fb.dataset.id === 'tame'))) { e.preventDefault(); e.stopImmediatePropagation(); try { if (fb.dataset.a === 'abil') owTame(); else owPetCmd(fb.dataset.c); } catch (x) { console.error(x); } return; }   // MP-05-07
+  if (fb && ONW.pets && OW_PACK_ACTS.has(fb.dataset.a)) { e.preventDefault(); e.stopImmediatePropagation(); try { owPackAct(fb.dataset.a, fb.dataset); } catch (x) { console.error(x); } return; }   // UOR-5b: a pack animal's pack
   if (fb && ONW.pets && fb.dataset.a === 'abil' && OW_PET_CARE.has(fb.dataset.id)) { e.preventDefault(); e.stopImmediatePropagation(); try { owPetCare(fb.dataset.id); } catch (x) { console.error(x); } return; }   // MP-05-07b
   if (fb && ONW.stealth && ((fb.dataset.a === 'abil' && OW_HIDE_ABIL[fb.dataset.id]) || (fb.dataset.a === 'skuse' && OW_HIDE_SKILL[fb.dataset.k]))) { e.preventDefault(); e.stopImmediatePropagation(); try { if (fb.dataset.a === 'skuse') closePanel(); owHide(fb.dataset.a === 'abil' ? OW_HIDE_ABIL[fb.dataset.id] : OW_HIDE_SKILL[fb.dataset.k]); } catch (x) { console.error(x); } return; }   // MP-05-08a: Hiding and Stealth
   if (fb && ONW.track && ((fb.dataset.a === 'abil' && fb.dataset.id === 'track') || (fb.dataset.a === 'skuse' && fb.dataset.k === 'tracking') || fb.dataset.a === 'trackk' || fb.dataset.a === 'trackf')) { e.preventDefault(); e.stopImmediatePropagation(); try { if (fb.dataset.a === 'trackk') owSend('track', { op: 'look', kind: fb.dataset.k }); else if (fb.dataset.a === 'trackf') owTrackFollow(fb.dataset.i); else owTrackOpen(); } catch (x) { console.error(x); } return; }   // UOR-1e: Tracking

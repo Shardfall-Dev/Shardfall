@@ -199,13 +199,7 @@ Progress saves to the browser's local storage. If a save cannot be read, the sta
 - `tests/gm-smoke/clips.py` — gear graphics beyond idle (Stage 6b) in Chrome: every weapon, armour set, clip, direction and body through the real renderer; art gaps graded against `tests/gm-smoke/clips_baseline.json`: `python3 tests/gm-smoke/clips.py Shardfall_v0.131.html [chrome] [--shots DIR] [--update-baseline]`
 - `tests/los-smoke/run.py` — line of sight in Chrome through real mouse, touch and key events at desktop and phone sizes: a held spell (at a creature and at the ground), a bow shot, the Attack button's aim assist and the Q target cycle are refused behind a wall and work in the open, with the wall both placed by the test and a real building wall found in the world: `python3 tests/los-smoke/run.py Shardfall_v0.120.html`
 
-## vNEXT — The royal packet lands at Vespar; Skara Bryn becomes Brackenwold
-
-- The royal packet from Abeerdoom now lands on Vespar's pier, beside the other boats, instead of in open water about 325 tiles west of the town. Mate Corwin Tidewell waits there and sails it back to the Royal Docks. Offline and online agree (`server/data` re-exported).
-- Skara Bryn, the forest town of rangers across the strait, is renamed **Brackenwold** everywhere players see it (signs, gates, zones, NPC names and speech, the cemetery, character creation, the wiki, docs). Its old name was too close to a classic town's (owner rule: only the game's own names). Internal ids (`skara`, `skaraland`, `skara_*`) stay, so saves and the database keep working; no save format change.
-- Test: `node --import tsx --test tests/server/unit/voyages.test.ts` (the royal packet's Vespar end is on the pier, and the mate sails back).
-
-## vNEXT — Online: boats, ferries and the moongates (UOR-1e)
+## v0.265 — Online: boats, ferries and the moongates (UOR-1e)
 
 The boat captains, the ferry crew and the public moongates now work online, as they do offline (`docs/server/VOYAGES.md`).
 
@@ -214,18 +208,24 @@ The boat captains, the ferry crew and the public moongates now work online, as t
 - The public moongates open the same picker; Travel steps you out beside the gate you chose. Pets that follow you catch up by themselves.
 - New client message `voyage { at }` / `voyage { to }` (no protocol version change); `server/data` re-exported with the captains (`economy.json`, kind `boat`) and the routes and moongates (`resources.json` `voyages`).
 - Test: `node --import tsx --test tests/server/unit/voyages.test.ts`.
-## v0.264 — Weather and deep-sea fishing (UOR-9a, UOR-6d)
+## v0.265 — The royal packet lands at Vespar; Skara Bryn becomes Brackenwold
 
-- **Weather**: rain, storms with lightning and thunder, fog, and now and then snow in the cold north. Regional and seeded from the real
-  clock (`shared/weather.js`), so everyone online sees the same sky; the welcome carries the server's clock. Drawn and heard in code
-  (`src/weather.js`: tint, rain and snow, flashes; rain, wind and thunder on the ambience bus). None in dungeons or upstairs.
-  Options → Weather: Full / Light / Off. Atmosphere only; a storm stirs the deep sea.
-- **Deep-sea fishing**: water with no land within 4 tiles is fished at the third grade (`shared/deepsea.js`, `src/deepsea.js`):
-  grey sea cod, silverjack, blackwater eel, the crownscale, bottled letters that name a wreck (Read pins it), the wreck's treasure chest
-  hauled ashore by fishing near it (the treasure map system's chest), and from Fishing 50 a serpent that takes the line. Online the
-  server decides every cast (`gather.ts deepCatch`, `world.ts deepAfter`), journalled. Sea steaks from any deep fish.
-- Design: `docs/design/WEATHER_AND_DEEP_SEA.md`. Tests: `tests/world-smoke/weather_sea.py`, `tests/server/unit/deepsea.test.ts`.
-## vNEXT — Player ships, step 2: online (UOR-6)
+- The royal packet from Abeerdoom now lands on Vespar's pier, beside the other boats, instead of in open water about 325 tiles west of the town. Mate Corwin Tidewell waits there and sails it back to the Royal Docks. Offline and online agree (`server/data` re-exported).
+- Skara Bryn, the forest town of rangers across the strait, is renamed **Brackenwold** everywhere players see it (signs, gates, zones, NPC names and speech, the cemetery, character creation, the wiki, docs). Its old name was too close to a classic town's (owner rule: only the game's own names). Internal ids (`skara`, `skaraland`, `skara_*`) stay, so saves and the database keep working; no save format change.
+- Test: `node --import tsx --test tests/server/unit/voyages.test.ts` (the royal packet's Vespar end is on the pier, and the mate sails back).
+
+## v0.265 — Stables and pack animals (UOR-5a, UOR-5b)
+
+The era's animal trainer and walking storage, offline and online (`docs/design/STABLES.md`).
+
+- Every town has a stablemaster: Rolf Tanager (Abeerdoom), Wat (Mynoc), Dorn (Skara) and two new ones, Bree Holloway in Vespar and Wystan Selwyn in Moonglen (added after everyone else in the world's population, so no older actor id moves). Their panel opens with the stable, then their lessons.
+- A tamed pet within 8 m goes in for 30 gold, a real week's keep; after the week it owes 5 gold a day, at most 150, paid when it is claimed. Fees come from the bank, then the backpack. Any stable gives it back, fed (wonderfully happy) and following; it needs a free follower place.
+- How many you may stable is the era's rule (RunUO pre-AoS): 2, 3 at Taming + Lore + Veterinary 160, 4 at 200, 5 at 240, plus one for every ten points past 90 of each of the three at 100 or more. Rules: `SF.SK.STABLE`, `stableMax`, `stableDue`, `stablePay`, `stableRefusal` in `src/skills.js`, shared with the server; the game side is `src/stables.js` (saved as `char.stabled`).
+- Online: counter ops `stable { pet }` and `claim { row }` at a stablemaster (`shared/protocol.js`); the stabled pets ride in `game.characters.pets` as rows with `st`, written with the items in the same transaction as the fee; each fee is a `stable` sink in the economy journal. Tests: `tests/server/unit/stables.test.ts`, the stables part of `tests/pet-smoke/run.py`.
+- Pack animals: every stablemaster sells a pack horse (630 gold, carries 1,600 wt) and a pack mule (490 gold, 1,200 wt), tame and following. Tap it and press Pack to load from your backpack or take back within 2.5 m; it will not carry coin. If it dies, goes wild or is dismissed its pack falls where it stood for anyone to take; a loaded one cannot be stabled. Drawn with the horse's art (no new art). Game side `src/packbeasts.js`; rules `SK.PACK_BEASTS`, `packLoadRefusal` in `src/skills.js`.
+- Pack animals online: counter `beast { itemDef }` buys one (a `stable` sink in the journal); `pet { op: 'pack' | 'load' | 'unload' }` shows and moves its pack, which is saved in the pet's row in `game.characters.pets` in the same write as the character's items (no migration). The two species are exported to `server/data/population.json`.
+
+## v0.265 — Player ships, step 2: online (UOR-6)
 
 Ships on the server (`docs/server/SHIPS.md`). Everything from step 1 now works in the online realm, held by the server.
 
@@ -237,6 +237,17 @@ Ships on the server (`docs/server/SHIPS.md`). Everything from step 1 now works i
 - **Security review** done before the PR (key ids from the system's randomness and never sent, login beside a locked hull, hold size, ground-op gate, speech limit); findings and fixes in `docs/server/SHIPS.md`.
 - New `server/src/world/ships.ts`, protocol `ship` message and item op `stow`; tests `tests/server/unit/ships.test.ts`, `tests/server/ships.test.ts`.
 
+## v0.264 — Weather and deep-sea fishing (UOR-9a, UOR-6d)
+
+- **Weather**: rain, storms with lightning and thunder, fog, and now and then snow in the cold north. Regional and seeded from the real
+  clock (`shared/weather.js`), so everyone online sees the same sky; the welcome carries the server's clock. Drawn and heard in code
+  (`src/weather.js`: tint, rain and snow, flashes; rain, wind and thunder on the ambience bus). None in dungeons or upstairs.
+  Options → Weather: Full / Light / Off. Atmosphere only; a storm stirs the deep sea.
+- **Deep-sea fishing**: water with no land within 4 tiles is fished at the third grade (`shared/deepsea.js`, `src/deepsea.js`):
+  grey sea cod, silverjack, blackwater eel, the crownscale, bottled letters that name a wreck (Read pins it), the wreck's treasure chest
+  hauled ashore by fishing near it (the treasure map system's chest), and from Fishing 50 a serpent that takes the line. Online the
+  server decides every cast (`gather.ts deepCatch`, `world.ts deepAfter`), journalled. Sea steaks from any deep fish.
+- Design: `docs/design/WEATHER_AND_DEEP_SEA.md`. Tests: `tests/world-smoke/weather_sea.py`, `tests/server/unit/deepsea.test.ts`.
 ## v0.260 — Pre-launch playtest fixes: online players visible, trade, houses, Abeerdoom start
 
 A full playtest of v0.259, offline and online (findings: `/mnt/project-files/playtest-2026-12-11/FINDINGS.md`, a project file, not in the repo). Fixed:
@@ -301,17 +312,6 @@ Your own ship, the Renaissance way, offline for now (`docs/design/SHIPS.md`).
 - Saved in `char.cx.ships` (no save-format change). Never sails near the sealed dungeon or upper-storey pockets.
 - Online: not yet. The shipwright says the ships are "on the slip"; the server contract for step 2 is in `docs/design/SHIPS.md` §6. The hull, sail and tillerman are drawn in code until the art (UOR-6c).
 - New files `shared/ships.js`, `src/ships.js`; tests `tests/ships.test.js`, `tests/ships-smoke/run.py` (both in CI). Wiki: "Your own ship" on the world page.
-
-## vNEXT — Stables and pack animals (UOR-5a, UOR-5b)
-
-The era's animal trainer and walking storage, offline and online (`docs/design/STABLES.md`).
-
-- Every town has a stablemaster: Rolf Tanager (Abeerdoom), Wat (Mynoc), Dorn (Skara) and two new ones, Bree Holloway in Vespar and Wystan Selwyn in Moonglen (added after everyone else in the world's population, so no older actor id moves). Their panel opens with the stable, then their lessons.
-- A tamed pet within 8 m goes in for 30 gold, a real week's keep; after the week it owes 5 gold a day, at most 150, paid when it is claimed. Fees come from the bank, then the backpack. Any stable gives it back, fed (wonderfully happy) and following; it needs a free follower place.
-- How many you may stable is the era's rule (RunUO pre-AoS): 2, 3 at Taming + Lore + Veterinary 160, 4 at 200, 5 at 240, plus one for every ten points past 90 of each of the three at 100 or more. Rules: `SF.SK.STABLE`, `stableMax`, `stableDue`, `stablePay`, `stableRefusal` in `src/skills.js`, shared with the server; the game side is `src/stables.js` (saved as `char.stabled`).
-- Online: counter ops `stable { pet }` and `claim { row }` at a stablemaster (`shared/protocol.js`); the stabled pets ride in `game.characters.pets` as rows with `st`, written with the items in the same transaction as the fee; each fee is a `stable` sink in the economy journal. Tests: `tests/server/unit/stables.test.ts`, the stables part of `tests/pet-smoke/run.py`.
-- Pack animals: every stablemaster sells a pack horse (630 gold, carries 1,600 wt) and a pack mule (490 gold, 1,200 wt), tame and following. Tap it and press Pack to load from your backpack or take back within 2.5 m; it will not carry coin. If it dies, goes wild or is dismissed its pack falls where it stood for anyone to take; a loaded one cannot be stabled. Drawn with the horse's art (no new art). Game side `src/packbeasts.js`; rules `SK.PACK_BEASTS`, `packLoadRefusal` in `src/skills.js`.
-- Pack animals online: counter `beast { itemDef }` buys one (a `stable` sink in the journal); `pet { op: 'pack' | 'load' | 'unload' }` shows and moves its pack, which is saved in the pet's row in `game.characters.pets` in the same write as the character's items (no migration). The two species are exported to `server/data/population.json`.
 
 ## v0.254 — Online: guilds and guild wars (MP-08c)
 
