@@ -232,7 +232,7 @@ The owner saw too many townsfolk standing still. Measured in the built game (pla
 - Online: `src/online.js` `onTownsfolkSource` gives each standing block up to four stops near its place (the same spots), so the server's townsfolk move between them every 14 to 30 s as a stroll does; `server/data/townsfolk.json` re-exported (standing blocks with one stop: 372 → 40), `release.json` regenerated.
 - Tests: `tests/world-smoke/townsfolk_busy.py` (in `run.py`'s list: at most one in five awake townsfolk per town may stand still for 90 s, five towns, day and evening; fails on the old build with 54 of 89) and a new case in `tests/server/unit/townsfolk.test.ts` (standing blocks have stops close together; Vespar's evening crowd moves under a watching eye). Before/after GIF: project files `living-world-check/`.
 
-## vNEXT — Notice boards and escort journeys (UOR-9b, UOR-1d)
+## v0.263 — Notice boards and escort journeys (UOR-9b, UOR-1d)
 
 Every town bank keeps a notice board: read it, pin a short notice (title and a few lines, kept 7 days, three per board) and take your own down; GMs can remove any notice online. Townsfolk at the Abeerdoom, Mynoc and Vespar banks ask to be escorted to another of those towns: the traveller follows you on foot, loses nerve when hostile creatures come near (the fee shrinks) and pays at the destination bank. One at a time, with a rest afterwards. Offline and online (server decides every notice and fee; fees are an `escort` gold source in the journal). Design: docs/design/BOARDS_AND_ESCORTS.md.
 ## v0.261 — Living world part 2: road encounters, travelling bards and town criers
