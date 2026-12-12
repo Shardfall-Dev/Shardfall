@@ -38,7 +38,7 @@ D.CLOTH_SLOTS = ['shirt', 'trousers', 'robe', 'cloak', 'tunic', 'head', 'hands']
 D.tubHue = t => t && t.id === 'dye_tub' && typeof t.col === 'string' && Object.hasOwn(D.HUE, t.col) ? D.HUE[t.col] : null;
 D.tubUses = t => D.tubHue(t) && Number.isSafeInteger(t.uses) && t.uses > 0 ? Math.min(t.uses, D.TUB_USES) : 0;
 /* may this piece be dyed? (cloth family, in a clothing slot, not issued) */
-D.canDye = it => { const d = it && SF.ITEMS[it.id]; return !!(d && d.fam === 'cloth' && d.fixedMat === 'cloth' && D.CLOTH_SLOTS.includes(d.slot) && !it.nodye && it.id !== 'garment'); };
+D.canDye = it => { const d = it && SF.ITEMS[it.id]; return !!(d && d.fam === 'cloth' && d.fixedMat === 'cloth' && D.CLOTH_SLOTS.includes(d.slot) && !it.nodye && !(it.sworn && it.sworn.until > Date.now()) && it.id !== 'garment'); };   // BW-08: a sworn piece keeps its side's colours
 D.dyeOf = it => it && typeof it.dye === 'string' && /^#[0-9a-f]{6}$/i.test(it.dye) ? it.dye.toLowerCase() : null;
 D.hueNameOf = it => { const h = D.dyeOf(it); const f = h && D.HUES.find(x => x[2] === h); return f ? f[1] : h ? 'dyed' : null; };
 /* pour one pot from the pack into a tub in the pack */

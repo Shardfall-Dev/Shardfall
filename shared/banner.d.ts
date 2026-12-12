@@ -10,7 +10,24 @@ export declare const CFG: {
   atrophyAbove: number; atrophyPerDay: number; giftMin: number; giftOut: number; giftIn: number; giftEveryMs: number; marksPerKp: number; wearyMs: number; wearyFrac: number;
   repeatMs: number; repeatList: number; addressMs: number; realFightMs: number; realFightShare: number; freshMs: number;
   carryMs: number; turnMs: number; graceMs: number; heldMs: number; stealSkill: number; captureMarks: number;
+  termMs: number; standMs: number; voteMs: number; retryMs: number; maxCands: number; voteRank: number; openVoteBelow: number;
+  titheStep: number; titheEveryMs: number; proclaimEveryMs: number; proclaimMax: number;
+  guardHire: number; guardUpkeep: number; guardMax: number; guardRange: number; taxSteps: number[]; taxEveryMs: number;
+  swornMs: number; gearCost: { metal: number; leather: number; cloth: number }; healerReach: number;
 };
+export interface SwornMark { side: Side; by: string; until: number }
+export declare function mayVote(rank: number, high: number): boolean;
+export declare function tally(cands: { id: string }[], votes: Record<string, string>, kpOf?: (id: string) => number): { id: string; votes: number } | null;
+export declare function titheRefusal(pct: number, lastAt: number | null | undefined, now: number): string | null;
+export declare function titheSplit(marks: number, pct: number): { keep: number; tithe: number };
+export declare function taxRefusal(pct: number, lastAt: number | null | undefined, now: number): string | null;
+export declare function taxOn(price: number, pct: number): number;
+export declare function cleanLine(t: unknown): string;
+export declare function gearKind(d: any): 'metal' | 'leather' | 'cloth' | null;
+export declare function gearCostOf(d: any): number;
+export declare function swornOf(it: any, now: number): SwornMark | null;
+export declare function swornKept(it: any, id: string, side: Side | null, now: number): boolean;
+export declare function swornWearRefusal(it: any, side: Side | null, now: number, worn: number, cap: number): string | null;
 export declare const TOWNS: string[];
 export declare function isSide(s: unknown): s is Side;
 export declare function other(s: Side): Side;
@@ -61,4 +78,7 @@ export declare const LINES: {
   given(n: string, g: number): string; gotGift(n: string, g: number): string;
   stolen(t: string, n: string, s: Side): string; toward(t: string, s: Side): string; picked(t: string, n: string): string; plinth(t: string, s: Side): string;
   turned(t: string, s: Side): string; rescued(t: string): string; returned(t: string): string; captured(t: string, s: Side): string; carryOnly: string;
+  stood(s: Side): string; voted(n: string): string; electOpen(s: Side): string; voteOpen(s: Side): string; elected(s: Side, n: string): string; noCands(s: Side): string;
+  appointed(o: string, t: string): string; tithe(p: number): string; tax(t: string, p: number): string; hired(t: string, n: number): string; unpaid(t: string, n: number): string;
+  swornGear(n: string, s: Side, c: number): string; restored(s: Side): string;
 };

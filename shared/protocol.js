@@ -323,7 +323,14 @@
    once a day; { op: 'take', town? } takes up a fallen standard or your side's turned standard beside you; { op: 'place' } sets the
    standard you carry on your side's plinth or its town's pedestal. thief { op: 'steal', standard: town } steals a town's standard
    from its pedestal or an enemy plinth (Stealing 80.0, 1 s still, the theft check; a failure is a caught theft). Everyone in the
-   realm hears combat { k: 'standards', list, msg? } when one moves; actor.enter and gtag carry sc (the town) for a carrier. */
+   realm hears combat { k: 'standards', list, msg? } when one moves; actor.enter and gtag carry sc (the town) for a carrier.
+   Since build vNEXT (BW-07/BW-08), at your side's banner stone or a held town's pedestal: banner { op: 'stand' } and { op: 'vote',
+   id } (the commander's election), { op: 'tithe', pct } and { op: 'proclaim', text } (the commander), { op: 'appoint', town,
+   office: 'sheriff' | 'steward', to? } (nid; without it the office is emptied), { op: 'hire' | 'fire', town } (the sheriff's guards),
+   { op: 'tax', town, pct } (the steward: -25, 0, 25 or 50), { op: 'gear', item } (the quartermaster swears a piece for war marks),
+   { op: 'heal' } (the side's healer restores your ghost at the stone). The view b carries office { commander, me, tithe, elect: {
+   ph, left, cands, voted, may, stood }, towns: [{ town, sheriff, steward, tax, guards, sheriffMe, stewardMe }] }; a counter in a taxed
+   town carries tax (percent); a side's hired guard's actor.enter carries bs. */
 (function (root, factory) {
   const P = factory();
   if (typeof module !== 'undefined' && module.exports) module.exports = P; else root.SF_PROTOCOL = P;
@@ -357,7 +364,7 @@
   P.IGNORE_MAX = 100;                 // MP-08a: names on one character's ignore list
   P.PARTY_OPS = ['invite', 'accept', 'decline', 'leave', 'remove', 'loot'];   // MP-08b: parties (docs/server/SOCIAL.md)
   P.PARTY_MAX = 10;                   // MP-08b: members in one party, the leader included
-  P.BANNER_OPS = ['view', 'swear', 'resign', 'give', 'take', 'place'];   // BW-03; BW-05 give; BW-06 take, place (docs/design/BANNER_WAR.md)
+  P.BANNER_OPS = ['view', 'swear', 'resign', 'give', 'take', 'place', 'stand', 'vote', 'tithe', 'proclaim', 'appoint', 'hire', 'fire', 'tax', 'gear', 'heal'];   // BW-07/08: offices, quartermaster, healer   // BW-03; BW-05 give; BW-06 take, place (docs/design/BANNER_WAR.md)
   P.BANNER_TOWNS = ['mynoc', 'vespar', 'skara', 'moonglen'];   // BW-06: the towns with a standard (shared/banner.js TOWNS)
   P.GUILD_OPS = ['view', 'dir', 'invite', 'accept', 'decline', 'resign', 'remove', 'rank', 'title', 'charter', 'show', 'declare', 'answer', 'withdraw', 'end'];   // MP-08c (docs/server/GUILDS.md)
   P.GUILD_FOUND_COST = 5000;          // MP-08c: gold to found a guild (server/src/world/guilds.ts GUILD.foundCost)
@@ -513,7 +520,22 @@
       return null;
     },
     banner: p => {   // BW-03: the banner war (docs/design/BANNER_WAR.md)
-      if (!isObj(p) || !onlyKeys(p, ['op', 'side', 'confirm', 'to', 'town']) || !P.BANNER_OPS.includes(p.op)) return 'op must be one of ' + P.BANNER_OPS.join(', ');
+      if (!isObj(p) || !onlyKeys(p, ['op', 'side', 'confirm', 'to', 'town', 'id', 'office', 'pct', 'text', 'item']) || !P.BANNER_OPS.includes(p.op)) return 'op must be one of ' + P.BANNER_OPS.join(', ');
+      {   // BW-07/08: each office command takes exactly its own fields
+        const town = () => P.BANNER_TOWNS.includes(p.town) ? null : 'town must be a town with a standard', pct = () => Number.isSafeInteger(p.pct) && p.pct >= -100 && p.pct <= 100 ? null : 'pct must be a whole percent';
+        switch (p.op) {
+          case 'stand': case 'heal': return onlyKeys(p, ['op']) ? null : p.op + ' takes nothing else';
+          case 'vote': return !onlyKeys(p, ['op', 'id']) ? 'vote takes id' : P.isUuid(p.id) ? null : 'id must be a character id';
+          case 'tithe': return !onlyKeys(p, ['op', 'pct']) ? 'tithe takes pct' : pct();
+          case 'proclaim': return !onlyKeys(p, ['op', 'text']) ? 'proclaim takes text' : typeof p.text === 'string' && p.text.length <= 200 ? null : 'text must be at most 200 characters';
+          case 'appoint': if (!onlyKeys(p, ['op', 'town', 'office', 'to'])) return 'appoint takes town, office and to'; if (p.office !== 'sheriff' && p.office !== 'steward') return "office must be 'sheriff' or 'steward'";
+            if (has(p, 'to') && !(Number.isSafeInteger(p.to) && p.to > 0)) return 'to must be the nid of a member of your side'; return town();
+          case 'hire': case 'fire': return !onlyKeys(p, ['op', 'town']) ? p.op + ' takes town' : town();
+          case 'tax': return !onlyKeys(p, ['op', 'town', 'pct']) ? 'tax takes town and pct' : town() || pct();
+          case 'gear': return !onlyKeys(p, ['op', 'item']) ? 'gear takes item' : P.isUuid(p.item) ? null : 'item must be an item id';
+        }
+        if (has(p, 'id') || has(p, 'office') || has(p, 'pct') || has(p, 'text') || has(p, 'item')) return p.op + ' takes no such field';
+      }
       if (p.op === 'take' && has(p, 'town')) return !onlyKeys(p, ['op', 'town']) ? 'take takes town' : P.BANNER_TOWNS.includes(p.town) ? null : 'town must be a town with a standard';   // BW-06: which standard (several may share a plinth)
       if (p.op === 'give') return !onlyKeys(p, ['op', 'to']) ? 'give takes to' : Number.isSafeInteger(p.to) && p.to > 0 ? null : 'to must be the nid of a member of your side';   // BW-05
       if (p.op !== 'swear') return has(p, 'side') || has(p, 'confirm') || has(p, 'to') || has(p, 'town') ? p.op + ' takes nothing else' : null;

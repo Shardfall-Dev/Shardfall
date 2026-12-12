@@ -38,7 +38,20 @@
     realFightMs: 2 * MIN, realFightShare: 0.5, freshMs: 2 * MIN,
     carryMs: HOUR, turnMs: 24 * HOUR, graceMs: 15 * MIN, heldMs: 3 * 24 * HOUR,   // standards (BW-06)
     stealSkill: 800,            // Stealing 80.0, in tenths
-    captureMarks: 10000 };
+    captureMarks: 10000,
+    /* BW-07, offices (§8) */
+    termMs: 7 * DAY,            // a commander's term: the next election opens so that its result falls a week after the last
+    standMs: DAY, voteMs: DAY,  // candidates stand for a day, then the vote runs a day
+    retryMs: DAY,               // an election nobody stood in is tried again a day later
+    maxCands: 10, voteRank: 6, openVoteBelow: 3,   // rank 6 and up stand and vote; while fewer than 3 of a side are rank 6+, every sworn member may (ours: an alpha side has no ranks yet)
+    titheStep: 10, titheEveryMs: DAY,
+    proclaimEveryMs: HOUR, proclaimMax: 120,
+    guardHire: 1000, guardUpkeep: 250, guardMax: 4, guardRange: 12,   // marks from the treasury; per town; metres round the standard the side's guards keep (ours, §8)
+    taxSteps: [-25, 0, 25, 50], taxEveryMs: 12 * HOUR,
+    /* BW-08, sworn gear (§9) */
+    swornMs: 21 * DAY,
+    gearCost: { metal: 1000, leather: 750, cloth: 200 },
+    healerReach: 3 };
   B.TOWNS = ['mynoc', 'vespar', 'skara', 'moonglen'];   // the towns with a standard (never Abeerdoom, never the old starter island)
 
   B.isSide = s => s === 'oath' || s === 'pact';
@@ -229,6 +242,52 @@
     if (s.turned && s.plinth === side) return null;   // the capture
     return 'Turn the standard on your side\'s plinth first.';
   };
+  /* ---- BW-07: offices (§8) ---- */
+  /* may a member of this rank stand and vote, when `high` of its side are rank 6 or above? */
+  B.mayVote = (rank, high) => (rank | 0) >= B.CFG.voteRank || (high | 0) < B.CFG.openVoteBelow;
+  /* who wins: cands [{ id }] in the order they stood, votes { voter: cand } (only the votes that still count), kpOf(id). Most votes;
+     ties (and an election nobody voted in) by kill points, then by who stood first. null with no candidate. */
+  B.tally = (cands, votes, kpOf) => {
+    const n = {}; for (const c of cands || []) n[c.id] = 0;
+    for (const v in votes || {}) { const c = votes[v]; if (Object.prototype.hasOwnProperty.call(n, c)) n[c]++; }
+    let best = null; for (const c of cands || []) { if (!best) { best = c; continue; }
+      const d = n[c.id] - n[best.id] || ((kpOf && kpOf(c.id)) || 0) - ((kpOf && kpOf(best.id)) || 0); if (d > 0) best = c; }
+    return best ? { id: best.id, votes: n[best.id] } : null;
+  };
+  B.titheRefusal = (pct, lastAt, now) => {
+    if (!Number.isSafeInteger(pct) || pct < 0 || pct > 100 || pct % B.CFG.titheStep) return `The tithe is 0 to 100 in steps of ${B.CFG.titheStep}.`;
+    if (Number.isFinite(lastAt) && now - lastAt < B.CFG.titheEveryMs) return 'The tithe was set today already.';
+    return null;
+  };
+  /* marks earned, split between the member and the side's treasury */
+  B.titheSplit = (marks, pct) => { const m = Math.max(0, Math.floor(marks || 0)), t = Math.floor(m * Math.max(0, Math.min(100, pct | 0)) / 100); return { keep: m - t, tithe: t }; };
+  B.taxRefusal = (pct, lastAt, now) => {
+    if (!B.CFG.taxSteps.includes(pct)) return 'The tax is one of ' + B.CFG.taxSteps.map(t => (t > 0 ? '+' : '') + t + ' %').join(', ') + '.';
+    if (Number.isFinite(lastAt) && now - lastAt < B.CFG.taxEveryMs) return `The tax may change once every ${B.CFG.taxEveryMs / HOUR} hours.`;
+    return null;
+  };
+  /* the gold a tax adds to a price (negative: the discount); the shop's own price is unchanged */
+  B.taxOn = (price, pct) => { const p = Math.max(0, Math.floor(price || 0)); return pct > 0 ? Math.ceil(p * pct / 100) : pct < 0 ? -Math.floor(p * -pct / 100) : 0; };
+  /* a proclamation: one line, cleaned (no control or bidirectional characters), cut to proclaimMax */
+  B.cleanLine = t => String(t == null ? '' : t).replace(/[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u202a-\u202e\u2066-\u2069\ufeff]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, B.CFG.proclaimMax);
+
+  /* ---- BW-08: sworn gear (§9) ----
+     A sworn piece carries it.sworn = { side, by (the character it was sworn for), until (epoch ms) } and the side's colour as its dye.
+     While the oath holds it is kept at death by its owner while that owner is sworn to its side, cannot be stolen, and only the
+     side's members may put it on, at most gearCap pieces at once. After `until` it is ordinary again. */
+  B.gearKind = d => !d || !d.slot || !d.trade || d.id === 'garment' ? null : d.cat === 'weapon' || d.prim === 'metal' ? 'metal'
+    : d.cat === 'armor' ? 'leather' : d.fam === 'cloth' || d.fixedMat === 'cloth' ? 'cloth' : null;
+  B.gearCostOf = d => { const k = B.gearKind(d); return k ? B.CFG.gearCost[k] : 0; };
+  B.swornOf = (it, now) => { const s = it && it.sworn; return s && typeof s === 'object' && B.isSide(s.side) && Number.isFinite(s.until) && now < s.until ? s : null; };
+  /* kept at death: the owner's own piece while the owner is sworn to its side */
+  B.swornKept = (it, id, side, now) => { const s = B.swornOf(it, now); return !!s && s.by === id && s.side === side; };
+  /* may this piece be put on? side: the wearer's side now; worn: sworn pieces it wears already; cap: B.gearCap */
+  B.swornWearRefusal = (it, side, now, worn, cap) => {
+    const s = B.swornOf(it, now); if (!s) return null;
+    if (s.side !== side) return `Only the sworn of the ${B.SIDE[s.side].name} may wear that.`;
+    if ((worn | 0) >= cap) return `Your rank lets you wear ${cap} sworn pieces at once.`;
+    return null;
+  };
   B.hours = ms => { const h = Math.max(1, Math.ceil(ms / HOUR)); return h + (h === 1 ? ' hour' : ' hours'); };
   B.TOWN_NAME = { mynoc: 'Mynoc', vespar: 'Vespar', skara: 'Brackenwold', moonglen: 'Moonglen' };
 
@@ -256,6 +315,21 @@
     left: s => `You are no longer sworn to the ${B.SIDE[s].name}.`,
     dropped: (n, why) => `${n} cannot follow the guild to a side (${why}) and is removed from the guild.`,
     weary: 'You are war-weary: your skills are dulled for twenty minutes.',
-    wearyEnd: 'You are no longer war-weary: your skills come back to you.' };
+    wearyEnd: 'You are no longer war-weary: your skills come back to you.',
+    /* BW-07 */
+    stood: s => `You stand for commander of the ${B.SIDE[s].name}.`,
+    voted: n => `You give your vote to ${n}.`,
+    electOpen: s => `The ${B.SIDE[s].name} chooses a commander: those of rank ${B.CFG.voteRank} and up may stand at the banner stone for a day.`,
+    voteOpen: s => `The vote for commander of the ${B.SIDE[s].name} is open for a day.`,
+    elected: (s, n) => `${n} is commander of the ${B.SIDE[s].name}.`,
+    noCands: s => `Nobody stood for commander of the ${B.SIDE[s].name}. The stone will ask again tomorrow.`,
+    appointed: (o, t) => `You are ${o} of ${t}.`,
+    tithe: p => `The tithe is now ${p} % of the war marks the side earns.`,
+    tax: (t, p) => `The tax in ${t} is now ${p > 0 ? '+' : ''}${p} %.`,
+    hired: (t, n) => `${n} guard${n === 1 ? '' : 's'} of your side now keep the standard of ${t}.`,
+    unpaid: (t, n) => `The treasury could not pay the guards of ${t}: ${n} went home.`,
+    /* BW-08 */
+    swornGear: (n, s, c) => `The ${n} is sworn to the ${B.SIDE[s].name} for 21 days (${c} war marks).`,
+    restored: s => `The healer of the ${B.SIDE[s].name} restores you.` };
   return B;
 });

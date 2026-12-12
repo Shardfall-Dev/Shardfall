@@ -484,11 +484,12 @@ SF.RECIPES.push(...R); SF.reindexRecipes();
 EQ.ARMOR_SUBS = ['Cloth', 'Leather', 'Studded leather', 'Bone', 'Ringmail', 'Chainmail', 'Platemail', 'Helmets', 'Shields', 'Dragon scale', 'Accessories'];
 
 /* ---------------- death: the respawn tunic goes in the tunic slot ---------------- */
-SF.deathTransaction = (ch, now, pos) => {
+/* kept(it): an item that stays with the character although it trades (BW-08, online: one's own sworn gear while sworn to its side) */
+SF.deathTransaction = (ch, now, pos, kept) => {
   const corpse = SF.newContainer('corpse', ch.id); corpse.pos = pos; corpse.diedAt = now; corpse.expires = now + SF.CORPSE_LIFE; corpse.name = ch.name;
-  const keep = [];
-  for (const it of ch.pack.items) (SF.ITEMS[it.id].trade && !it.blessed ? corpse.items : keep).push(it);      // future: blessed items stay
-  for (const s of Object.keys(ch.equip)) { const it = ch.equip[s]; if (!it) continue; if (SF.ITEMS[it.id].trade && !it.blessed) { corpse.items.push(it); ch.equip[s] = null; } }
+  const keep = [], stays = it => !SF.ITEMS[it.id].trade || it.blessed || (typeof kept === 'function' && kept(it));
+  for (const it of ch.pack.items) (stays(it) ? keep : corpse.items).push(it);      // future: blessed items stay
+  for (const s of Object.keys(ch.equip)) { const it = ch.equip[s]; if (!it) continue; if (!stays(it)) { corpse.items.push(it); ch.equip[s] = null; } }
   ch.pack.items = keep; ch.pack.ver++;
   if (!keep.some(i => i.id === 'garment') && !(ch.equip.tunic && ch.equip.tunic.id === 'garment')) { if (!ch.equip.tunic) ch.equip.tunic = SF.newItem('garment', 1); else keep.push(SF.newItem('garment', 1)); }
   if (!keep.some(i => i.id === 'journal')) keep.push(SF.newItem('journal', 1));

@@ -80,6 +80,8 @@ const STD_STEAL: [number, number] = [50, 110];
 import BN = require('../../../shared/banner');
 /* BW-03: why a character cannot follow a guild to a side, or join a guild (you: told to the character; they: to the inviter; short:
    in the list the guildmaster sees) */
+/* BW-07 / BW-08: the banner commands of the offices, the quartermaster and the healer (bannerOffice) */
+const BANNER_OFFICE_OPS = new Set(['stand', 'vote', 'tithe', 'proclaim', 'appoint', 'hire', 'fire', 'tax', 'gear', 'heal']);
 const BANNER_WHY = {
   you: { side: 'You are sworn to the other side.', sworn: 'You are sworn to a side: you may join only a guild sworn to the same side.', greenhand: 'A Greenhand cannot join a guild sworn to a side. Renounce your Greenhand standing first.',
     account: 'Another character of your account is sworn to a side. Only one may be.', rejoin: 'You left a side not long ago: you cannot join a sworn guild yet.', balance: 'That side has too many sworn for now.' },
@@ -103,7 +105,7 @@ import { Townsfolk, FOLK, type Folk, type TownsfolkData } from './townsfolk';   
 import { NPC_FIGHT, type Fighter, type Blow, type Merchant, type FightProfile } from './merchant';   // MP-04-01c
 import type { Adv, AdvHost, Adventurers, FoeView, PreyView, BodyView } from './adventurers';   // MP-04-04d; MP-04-04e part 3
 import { Raids, type FightRow } from './raids';   // MP-04-01c
-import { Watch, WATCH, GUARD_FIGHTER, GUARD_CLOSE, townAt, type Guard, type Offender, type Beast } from './watch';   // MP-04-03, the town watch (the PvP law, part 2)
+import { Watch, WATCH, GUARD_FIGHTER, GUARD_CLOSE, townAt, guardPayload, type Guard, type Offender, type Beast, type WatchHost } from './watch';   // MP-04-03, the town watch (the PvP law, part 2)
 import { TRADE, sideOf, otherOf, offerable, fingerprint, offerView, recheck as tradeRecheck, takeOut, putIn, packGold, type Trade as PlayerTrade } from './trade';   // MP-06-02
 import { USE, newUse, idle, useKind, potionRefusal, FA_WORD, slipNote, cap1 as capFirst, regenPerSec, flaskDamage, type UseState, type Flask } from './use';
 const rnd2 = (v: number) => Math.round(v * 100) / 100;
@@ -562,6 +564,7 @@ export class World {
     if (a.ch && this.creatureOpts && o.pets !== undefined) this.petsIn(a, o.pets);   // MP-05-07: the character's pets come back beside it
     this.lawOf(o.realmId).adopt(o.characterId, this.now, cleanLaw(o.law)); a.noto = this.notoOf(a);   // the PvP law: its flag and murder counts, aged only by time in the world
     this.guard('banner', () => this.bannerEnter(a));   // BW-03: a member of a guild that swore while it was away is checked now
+    this.guard('banner', () => this.swornFade(a));   // BW-08: sworn gear whose 21 days are over is ordinary again
     if (a.ch && BN.wearyUntilOf(a.ch)) this.wearyPc.add(a.characterId);   // BW-04: still war-weary (or its time ran out while away: bannerStep gives the skills back)
     return { actor: a, resumed: false };
   }
@@ -596,7 +599,7 @@ export class World {
   }
   setCtx(characterId: string, ctx: MV.MoveCtx) { const a = this.actors.get(characterId); if (a) { a.ctx = ctx; a.s.stam = Math.min(a.s.stam, ctx.stamMax); } }
   /* the public face of an actor for actor.enter */
-  enterPayload(b: Body) { return b.kind === 'creature' ? this.creaturePayload(b) : b.kind === 'remains' ? this.remainsPayload(b) : b.kind === 'npc' ? this.keeperPayload(b) : b.kind === 'folk' ? this.folk.get(b.realmId)!.payload(b) : b.kind === 'guard' ? this.watches.get(b.realmId)!.payload(b) : this.playerPayload(b); }
+  enterPayload(b: Body) { return b.kind === 'creature' ? this.creaturePayload(b) : b.kind === 'remains' ? this.remainsPayload(b) : b.kind === 'npc' ? this.keeperPayload(b) : b.kind === 'folk' ? this.folk.get(b.realmId)!.payload(b) : b.kind === 'guard' ? guardPayload(b as Guard) : this.playerPayload(b); }
   keeperPayload(k: Keeper) { return { kind: 'npc', nid: k.nid, x: r3(k.s.x), y: r3(k.s.y), sect: 0, role: k.post.role, name: k.post.name, counter: k.post.kind, town: k.post.town }; }
   remainsPayload(r: Remains) { return { kind: 'remains', nid: r.nid, x: r3(r.s.x), y: r3(r.s.y), sect: r.s.sect, name: r.name, mon: r.mon, pile: r.pile, owner: r.owner, ownerName: r.ownerName, left: Math.max(0, Math.round(r.expires - this.now)), full: r.cont.items.length > 0, ...(r.chest ? { chest: true } : {}), ...(r.carved ? { carved: true } : {}) }; }   // MP-03-03: never the items
   creaturePayload(c: Creature) { const pt = c.pet, sm = c.summon; return { kind: 'creature', nid: c.nid, type: c.type, name: c.practice ? c.practice.name : c.d.n, x: r3(c.s.x), y: r3(c.s.y), sect: c.s.sect, speed: r3(c.speed), hp: c.hp, max: c.max, ...(pt ? { owner: pt.owner, ownerName: pt.ownerName, order: pt.order, loyal: pt.loyal } : {}), ...(sm ? { summon: sm.sid, wild: sm.wild || undefined, ttl: Math.max(0, Math.round(sm.until - this.now)) } : {}), ...(c.shout ? { say: this.populations.get(c.realmId)?.shoutOf(c) } : {}) }; }   // MP-05-07: a pet says whose; MP-05-06b: a summon which spell; MP-04-04c: an ambusher's shout as it comes out
@@ -680,6 +683,7 @@ export class World {
       if (this.raids.size) for (const R of this.raids.values()) this.guard('raids', () => R.tick());
       // 1b''. the town watch goes for greys and reds in its towns (MP-04-03)
       if (this.watches.size && this.SF) for (const w of this.watches.values()) this.guard('watch', () => w.step(MV.STEP));
+      if (this.bannerGuards.size && this.SF) for (const g of this.bannerGuards.values()) this.guard('banner', () => g.w.step(MV.STEP));   // BW-07: the sides' hired guards
       // 1c. the world pulse: the abstract life of everything nobody is near (each system guarded by Living)
       if (this.tick % GH_TICKS === 0) for (const a of this.actors.values()) if (a.viewing && GH.active(a.gh)) this.guard('greenhand', () => this.greenhandTick(a));   // a second of play for each Greenhand in the world
       if (this.SF && this.tick % 10 === 7) this.guard('law', () => this.lawStep());
@@ -1082,7 +1086,8 @@ export class World {
     this.event(a.realmId, a.s.x, a.s.y, { k: 'death', t: a.nid, name: shownName(a.mg as Guise, a.info.name), by, ...(from || slain ? { bp: 1 } : {}), kept, left: kept ? 0 : Math.round(this.SF.CORPSE_LIFE), ...(gh ? { gh: true } : {}) });
     if (gh) this.greenhandGhost(a);   // kept: belongings stayed (protected ground); else they lie on the body for `left` s
     if (!kept) {
-      const corpse = this.SF.deathTransaction(a.ch, this.now, { x: a.s.x, y: a.s.y });
+      const BBd = this.bannerBooks.get(a.realmId), bs = BBd?.sideOf(a.characterId) ?? null, nowMs = BBd ? BBd.now() : Date.now();   // BW-08: one's own sworn pieces stay with a member of their side
+      const corpse = this.SF.deathTransaction(a.ch, this.now, { x: a.s.x, y: a.s.y }, bs ? (it: any) => BN.swornKept(it, a.characterId, bs, nowMs) : undefined);
       const body = this.addRemains(a.realmId, { name: a.info.name + "'s body", items: corpse.items, x: a.s.x, y: a.s.y, sect: a.s.sect ?? 0, life: this.SF.CORPSE_LIFE, owner: a.characterId, ownerName: a.info.name, killer: killerOf(by) });   // MP-05-08d: Forensic Evaluation names who did it
       body.at = this.now; body.noto = a.noto || 'innocent';   // PvP: an innocent's body is criminal to loot for SF.LOOT_RIGHTS s (SF.lootStatus, as offline)
       this.inTransit(a.characterId, body.cont.items);   // MP-02-03: the character's until its death is written
@@ -1597,6 +1602,7 @@ export class World {
   private dyeOp(a: Actor, op: string, sid?: string, into?: string): string | null {
     const SF = this.SF, D = SF.DYE, ch = a.ch, inPack = (s?: string) => s ? ch.pack.items.find((i: any) => i.sid === s) : null;
     const worn = (s?: string) => s ? Object.values(ch.equip).find((i: any) => i && i.sid === s) : null;
+    if (op !== 'dyepour') { const t: any = inPack(sid) || worn(sid); if (t && BN.swornOf(t, this.bannerOf(a.realmId).now())) return 'A sworn piece keeps its side\'s colours.'; }   // BW-08
     let msg: string, lookChanged = false;
     if (op === 'dyepour') {
       const pot = inPack(sid), r = D.pour(ch.pack, inPack(into), pot); if (!r.ok) return r.reason;
@@ -2535,8 +2541,14 @@ export class World {
      cries, walk at them and swing their glaives; a character they kill is slain by the guard (no murder: the watch has the right). */
   placeWatch(realmId: string) {
     const d = this.res && this.res.watch; if (!d || !d.posts.length || !this.terrain || this.watches.has(realmId)) return;
-    const R2 = (this.viewRadius + FOLK.seenPad) ** 2, walk = (this.SF ? this.SF.WALK : 4.1) * MV.MOVE_SCALE;
-    const w = new Watch(realmId, d, {
+    const walk = (this.SF ? this.SF.WALK : 4.1) * MV.MOVE_SCALE;
+    const w = new Watch(realmId, d, this.watchHostFor(realmId), walk);
+    this.watches.set(realmId, w); this.stats.guards = [...this.watches.values()].reduce((n, x) => n + x.list.length, 0);
+  }
+  /* the world's side of a watch (the town's, or a side's hired guards, BW-07) */
+  private watchHostFor(_realmId: string): WatchHost {
+    const R2 = (this.viewRadius + FOLK.seenPad) ** 2;
+    return {
       now: () => this.now, world: r => this.worldOf(r), nextNid: () => this.nextNid++, place: g => this.place(g),
       seen: (r, x, y) => { for (const a of this.actors.values()) if (a.realmId === r && (a.s.x - x) ** 2 + (a.s.y - y) ** 2 <= R2) return true; return false; },
       los: (r, x0, y0, x1, y1) => { const p = this.populations.get(r); return !p || p.los(x0, y0, x1, y1); },
@@ -2552,8 +2564,7 @@ export class World {
       hour: () => this.creatureOpts ? this.creatureOpts.clock.hour() : null,
       hears: (r, x, y, rad) => { let n = false; this.near(r, x, y, rad, b => { if (b.kind === 'player' && !(b as Actor).ghost) n = true; }); return n; },
       door: (r, i, open, g) => this.folkDoor(r, i, open, g),
-    }, walk);
-    this.watches.set(realmId, w); this.stats.guards = [...this.watches.values()].reduce((n, x) => n + x.list.length, 0);
+    };
   }
   /* MP-04-03b: a creature the watch may keep fighting (npcThreat's first test): alive, wild, not hidden, not calmed by a song, not a
      practice drill (Hale's yard rats are the recruit's drill: the watch stands back) */
@@ -3343,6 +3354,7 @@ export class World {
       case 'appraise': return this.appraiseStart(a, cmd.item);   // MP-05-08d: Item Identification
       case 'equip': {
         const it = own(cmd.item); if (!it) return 'That item is gone.';
+        { const no = this.swornEquipRefusal(a, it, cmd.slot); if (no) return no; }   // BW-08: sworn gear is the side's, within the rank's cap
         const r = EQ.equipItem(ch, { uid: it.uid, slot: cmd.slot }); if (!r.ok) return cap1(r);
         this.inventoryChanged(a, true, true); return null;
       }
@@ -5690,7 +5702,8 @@ export class World {
     const work = this.quests && questsAt(this.quests, k.post).length ? { quests: questsOf(a.ch) } : {};   // MP-05-10: a giver's counter carries the character's quests
     if (k.post.kind === 'trainer' || k.post.kind === 'quest') return Object.assign(base, teach, { gold: SF.count(a.ch.pack, 'gold') }, work);   // MP-05-10b: a 'quest' post gives work only
     const mk = this.marketOf(k.realmId);   // MP-04-01: today's shelf and prices, and what this keeper pays for each good it sells
-    return Object.assign(base, { stock: stockOf(SF, this.eco!, k.post, mk), offers: offersFor(SF, this.eco!, a.ch, mk ? id => mk.sellMul(k.post, id) : undefined), gold: SF.count(a.ch.pack, 'gold'), purse: this.pursesOf(k.realmId)!.gold(k.post.key) }, teach, work);   // D-03: what the keeper can pay
+    const tx = this.bannerTax(k.realmId, k.post.town);   // BW-07: a held town's tax on what the shop sells (the page adds it to the prices)
+    return Object.assign(base, { stock: stockOf(SF, this.eco!, k.post, mk), offers: offersFor(SF, this.eco!, a.ch, mk ? id => mk.sellMul(k.post, id) : undefined), gold: SF.count(a.ch.pack, 'gold'), purse: this.pursesOf(k.realmId)!.gold(k.post.key) }, tx ? { tax: tx.pct } : {}, teach, work);   // D-03: what the keeper can pay
   }
   /* counter(): one counter command — open, buy, sell, deposit, depositgold, depositworn, withdraw, train — at the keeper 'at'.
      The live situation is checked every time (game.js atCounter): alive, the keeper exists in this realm, within reach, and
@@ -5734,10 +5747,13 @@ export class World {
     if (bankOnly.includes(cmd.op) && post.kind !== 'bank') return 'This keeper keeps no bank.';
     if (shopOnly.includes(cmd.op) && post.kind !== 'shop') return 'This keeper does not trade.';
     let r: Result, look = false; const pack = (sid?: string) => sid ? findSid(ch.pack.items, sid) : null;
+    const taxNow = cmd.op === 'buy' && post.kind === 'shop' && !isDeedBuy(post, cmd.itemDef) ? this.bannerTax(k.realmId, post.town) : null;   // BW-07
     switch (cmd.op) {
       case 'open': this.questHappened(a, { type: 'talk', npc: k.post.name }); this.sink(a, 'counter', this.counterView(a, k)); return null;   // Stage 5: The King's Peace sends you to speak to someone
       case 'buy': r = isDeedBuy(post, cmd.itemDef) ? buyDeed(SF, ch, post, cmd.itemDef!, cmd.qty ?? 1)   // MP-08h-02: an architect's deed, at the plan's price, a sink
-        : buy(SF, this.eco, ch, post, cmd.itemDef || '', cmd.qty ?? 1, post.kind === 'shop' ? this.pursesOf(k.realmId)!.of(post.key) : undefined, post.kind === 'shop' ? this.marketOf(k.realmId) : null); break;   // MP-04-01: off the shelf
+        : buy(SF, this.eco, ch, post, cmd.itemDef || '', cmd.qty ?? 1, post.kind === 'shop' ? this.pursesOf(k.realmId)!.of(post.key) : undefined, post.kind === 'shop' ? this.marketOf(k.realmId) : null, taxNow ? { pct: taxNow.pct, canFund: g => this.bannerOf(k.realmId).treasury[taxNow.side] >= g } : undefined);   // MP-04-01: off the shelf; BW-07: a held town's tax
+        if (r.ok && r.tax && taxNow) { const BB = this.bannerOf(k.realmId); BB.taxPaid(taxNow.side, r.tax); this.bannerSave(); if (this.ledger) this.ledger.ground(k.realmId, { op: 'banner.tax', detail: { town: post.town, side: taxNow.side, keeper: post.key, by: characterId, marks: r.tax, treasury: BB.treasury[taxNow.side] } }); }
+        break;
       case 'sell': { const it = pack(cmd.item); r = it ? sell(SF, this.eco, ch, post, it, cmd.qty, post.kind === 'shop' ? this.pursesOf(k.realmId)!.of(post.key) : undefined, post.kind === 'shop' ? this.marketOf(k.realmId) : null) : { ok: false, reason: 'That item is not in your backpack.' }; break; }   // D-03: paid from the shop's purse; MP-04-01: onto the shelf
       case 'deposit': { const it = pack(cmd.item); r = it ? deposit(SF, ch, it) : { ok: false, reason: 'That item is not in your backpack.' }; break; }
       case 'depositgold': r = depositGold(SF, ch); break;
@@ -6230,6 +6246,10 @@ export class World {
       const carriers: string[] = []; for (const st of BB.standards.values()) if (st.state === 'carried' && st.carrier) carriers.push(st.carrier);
       for (const n of BB.standardsStep()) this.stdNews(realmId, n);
       for (const id of carriers) if (!BB.carried(id)) this.bannerRetag(id);
+      /* BW-07: the offices' days (elections, guards' upkeep) and the hired guards in step with the held towns */
+      const news = BB.officesStep(); for (const n of news) this.officeNews(realmId, BB, n);
+      if (news.length) this.bannerSave();
+      this.bannerGuardsSync(realmId);
     }
   }
   /* BW-04 (design §10): a sworn character killed by an enemy (its blow, its pet's or summon's, its spell, field, flask or trap: `from`
@@ -6282,7 +6302,7 @@ export class World {
     }
     const r = BB.kill(kid, a.characterId); if (!r) return;
     this.stats.bannerKills++;
-    if (r.marks && this.ledger) this.ledger.ground(a.realmId, { op: 'banner.marks', detail: { to: kid, marks: r.marks, kp: r.gain, victim: a.characterId, side: k.side } });
+    if ((r.marks || r.tithe) && this.ledger) this.ledger.ground(a.realmId, { op: 'banner.marks', detail: { to: kid, marks: r.marks, tithe: r.tithe, kp: r.gain, victim: a.characterId, side: k.side } });   // BW-07: the tithe went to the treasury
     if (ko && ko.realmId === a.realmId) this.sendBanner(kid, BN.LINES.kill(shownName(a.mg as Guise, a.info.name), r.gain, r.marks));
     this.sendBanner(a.characterId, BN.LINES.killed(kname, r.gain));
   }
@@ -6308,6 +6328,141 @@ export class World {
     if (n.k === 'captured' || n.k === 'plinth' || n.k === 'rescued' || n.k === 'turned') this.bannerSave();   // written at once (design §12)
     if (n.k === 'captured' && this.ledger && side) this.ledger.ground(realmId, { op: 'banner.capture', detail: { town: n.town, side, marks: BN.CFG.captureMarks, treasury: BB.treasury[side] } });
   }
+  /* ---------- BW-07 / BW-08: offices, the quartermaster and the side's healer (design §8, §9) ----------
+     Done at your side's banner stone in its stronghold, or at the pedestal of a town your side holds (the town's offices there):
+       stand / vote { id }: the commander's election (rank 6 and up; banner.ts officesStep runs the days); tithe { pct }: the
+       commander's share of the side's war marks for its treasury; proclaim { text }: the commander's line to every sworn member of
+       the side in the world, once an hour; appoint { town, office, to? }: the commander names (or, without `to`, removes) a held
+       town's sheriff or steward; hire / fire { town }: the sheriff (or commander) hires a guard of the side for that standard from
+       the treasury (upkeep daily) or sends one home; tax { town, pct }: the steward (or commander) sets the town's tax on shop sales;
+       gear { item }: the quartermaster swears one of your pieces to your side for 21 days, for war marks (kept at death, side only,
+       rank caps); heal: the side's healer restores your ghost (stone only). Treasury and marks moves are journaled (gold 0). */
+  private bannerOffice(a: Actor, BB: Banner, p: BannerCmd): string | null {
+    const id = a.characterId, rec = BB.active(id);
+    if (p.op === 'heal') return this.bannerHeal(a, BB);
+    if (!rec) return 'Only a sworn member of a side, not leaving it, may do that.';
+    if (a.ghost) return 'Ghosts cannot do that.';
+    const side = rec.side, sect = a.s.sect ?? 0, atStone = BB.stoneNear(side, a.s.x, a.s.y, sect);
+    const ped = atStone ? null : BB.pedestalNear(a.s.x, a.s.y, sect, BANNER.reach), atTown = !!ped && BB.standard(ped.town)?.holder === side;
+    if (!atStone && !atTown) return `Stand at the banner stone in ${BN.SIDE[side].stronghold}, or at the standard of a town your side holds.`;
+    const realmId = a.realmId, journal = (op: string, detail: Record<string, unknown>) => { if (this.ledger) this.ledger.ground(realmId, { op, detail: Object.assign({ by: id, side }, detail) }); };
+    let why: string | null = null, msg: string | undefined;
+    switch (p.op) {
+      case 'stand': why = BB.stand(id); msg = BN.LINES.stood(side); break;
+      case 'vote': { const c = typeof p.id === 'string' ? p.id : ''; why = BB.vote(id, c); msg = BN.LINES.voted(BB.members.get(c)?.name || 'them'); break; }
+      case 'tithe': why = BB.setTithe(id, p.pct as number); if (!why) { msg = BN.LINES.tithe(p.pct as number); journal('banner.tithe', { pct: p.pct }); this.sideTell(realmId, side, msg); } break;
+      case 'proclaim': {
+        const text = BN.cleanLine(p.text); if (!text) return 'Say something.';
+        why = BB.proclaim(id); if (!why) { this.sideTell(realmId, side, `${BN.SIDE[side].name}, from your commander ${rec.name}: ${text}`); msg = 'The side hears you.'; } break;
+      }
+      case 'appoint': {
+        const town = p.town || '', office = p.office === 'steward' ? 'steward' : 'sheriff';
+        let to: string | null = null;
+        if (p.to !== undefined) { const b = this.byNid.get(p.to); if (!b || b.kind !== 'player' || b.realmId !== realmId || !a.known.has(b)) return 'Choose a member of your side you can see.'; to = (b as Actor).characterId; }
+        why = BB.appoint(id, town, office, to);
+        if (!why) { const T = BN.TOWN_NAME[town] || town; msg = to ? `${BB.members.get(to)?.name || 'They'} is now ${office} of ${T}.` : `${T} has no ${office} now.`; journal('banner.appoint', { town, office, to });
+          if (to && to !== id) this.sendBanner(to, BN.LINES.appointed(office, T)); }
+        break;
+      }
+      case 'hire': case 'fire': {
+        const town = p.town || '', t0 = BB.treasury[side]; why = BB.hire(id, town, p.op === 'hire' ? 1 : -1);
+        if (!why) { const n = BB.heldTown(town, side)!.guards; msg = BN.LINES.hired(BN.TOWN_NAME[town] || town, n); journal('banner.' + p.op, { town, guards: n, marks: BB.treasury[side] - t0, treasury: BB.treasury[side] }); this.bannerGuardsSync(realmId); }
+        break;
+      }
+      case 'tax': why = BB.setTax(id, p.town || '', p.pct as number); if (!why) { msg = BN.LINES.tax(BN.TOWN_NAME[p.town || ''] || '', p.pct as number); journal('banner.taxset', { town: p.town, pct: p.pct }); this.sideTell(realmId, side, msg); } break;
+      case 'gear': return this.bannerGear(a, BB, rec, p.item);
+      default: return 'Unknown banner command.';
+    }
+    if (why) return why;
+    this.sendBanner(id, msg); this.bannerSave(); return null;
+  }
+  private officeNews(realmId: string, BB: Banner, n: { k: string; side: 'oath' | 'pact'; town?: string; who?: string; n?: number }) {
+    const msg = n.k === 'electOpen' ? BN.LINES.electOpen(n.side) : n.k === 'voteOpen' ? BN.LINES.voteOpen(n.side) : n.k === 'noCands' ? BN.LINES.noCands(n.side)
+      : n.k === 'elected' ? BN.LINES.elected(n.side, BB.members.get(n.who || '')?.name || 'Someone') : n.k === 'unpaid' ? BN.LINES.unpaid(BN.TOWN_NAME[n.town || ''] || '', n.n || 0) : '';
+    if (msg) this.sideTell(realmId, n.side, msg);
+    if (this.ledger && (n.k === 'elected' || n.k === 'unpaid')) this.ledger.ground(realmId, { op: 'banner.' + n.k, detail: { side: n.side, town: n.town, who: n.who, n: n.n, treasury: BB.treasury[n.side] } });
+    if (n.k === 'elected' && n.who) this.bannerRetag(n.who);
+  }
+  /* a line to every sworn member of a side in the realm (the journal, never a chat window) */
+  private sideTell(realmId: string, side: 'oath' | 'pact', msg: string) {
+    const BB = this.bannerOf(realmId);
+    for (const v of this.actors.values()) if (v.kind === 'player' && v.realmId === realmId && v.viewing && BB.sideOf(v.characterId) === side) this.sendBanner(v.characterId, msg);
+  }
+  /* BW-08: the side's healer at its banner stone restores a ghost of the side (the Pact's restores murderers too: as any healer
+     online does, the murderer's restoration penalty still applies, PvP law) */
+  private bannerHeal(a: Actor, BB: Banner): string | null {
+    if (!a.ghost) return 'You are alive.';
+    const side = BB.sideOf(a.characterId); if (!side) return 'The healer here restores only the sworn of this side.';
+    const st = BB.stones.find(s => s.side === side && (s.sect ?? 0) === (a.s.sect ?? 0) && Math.hypot(s.x - a.s.x, s.y - a.s.y) <= BN.CFG.healerReach);
+    if (!st) return `Walk to the banner stone in ${BN.SIDE[side].stronghold}: its healer restores the side's dead.`;
+    if (side === 'oath' && this.notoOf(a) === 'murderer') return 'The Crown\'s healer will not restore a murderer.';
+    this.restore(a, BN.SIDE[side].stronghold);
+    this.sendBanner(a.characterId, BN.LINES.restored(side)); return null;
+  }
+  /* BW-08: the quartermaster swears a piece of yours (in the pack or worn) to your side for war marks */
+  private bannerGear(a: Actor, BB: Banner, rec: { side: 'oath' | 'pact'; marks: number; id: string }, sid?: string): string | null {
+    const SF = this.SF; if (!SF || !a.ch) return 'The quartermaster is not here.';
+    const ch = a.ch, it: any = sid ? (ch.pack.items.find((i: any) => i.sid === sid) || Object.values(ch.equip).find((i: any) => i && i.sid === sid)) : null;
+    if (!it) return 'Choose a piece of yours.';
+    const d = SF.ITEMS[it.id], cost = BN.gearCostOf(d); if (!cost) return 'The quartermaster swears weapons, armour and clothing only.';
+    if (it.starter || it.nodye) return 'That piece cannot be sworn.';
+    const now = BB.now(), was = BN.swornOf(it, now); if (was && was.side !== rec.side) return 'That piece is sworn to the other side.';
+    if (rec.marks < cost) return `Swearing that costs ${cost} war marks; you have ${rec.marks}.`;
+    rec.marks -= cost; it.sworn = { side: rec.side, by: a.characterId, until: now + BN.CFG.swornMs }; it.dye = BN.SIDE[rec.side].colors[0];
+    const worn = Object.values(ch.equip).includes(it);
+    this.inventoryChanged(a, true, worn); this.bannerSave();
+    if (this.ledger) this.ledger.ground(a.realmId, { op: 'banner.gear', detail: { by: a.characterId, side: rec.side, item: it.sid, def: it.id, marks: -cost } });
+    this.sendBanner(a.characterId, BN.LINES.swornGear(d.n.toLowerCase(), rec.side, cost)); return null;
+  }
+  /* BW-08: the oath on a piece fades after its days: the mark and the side's colour go (saved with the next inventory write) */
+  private swornFade(a: Actor) {
+    if (!a.ch) return; const now = this.bannerOf(a.realmId).now(); let n = 0;
+    for (const it of [...a.ch.pack.items, ...a.ch.bank.items, ...Object.values(a.ch.equip || {})] as any[]) if (it && it.sworn && !BN.swornOf(it, now)) { delete it.sworn; delete it.dye; n++; }
+    if (n) a.invDirty = true;   // written with the next inventory save; the welcome's inventory already shows it plain
+  }
+  /* BW-08: worn sworn pieces (rules: shared/banner.js swornWearRefusal) */
+  swornWorn(ch: any, except?: string, now = Date.now()): number { let n = 0; for (const s of Object.keys(ch.equip || {})) { const it = ch.equip[s]; if (it && s !== except && BN.swornOf(it, now)) n++; } return n; }
+  private swornEquipRefusal(a: Actor, it: any, slot?: string): string | null {
+    const BB = this.bannerOf(a.realmId), now = BB.now(); if (!BN.swornOf(it, now)) return null;
+    const side = BB.sideOf(a.characterId), d = this.SF.ITEMS[it.id];
+    return BN.swornWearRefusal(it, side, now, this.swornWorn(a.ch, slot || (d && d.slot), now), BN.gearCap(BB.rank(a.characterId), BB.isCommander(a.characterId)));
+  }
+  /* BW-07: the side's hired guards at each held town's standard: one small watch per realm and town (watch.ts, the same guard), whose
+     only foes are the side's enemies within guardRange of the standard. Rebuilt when the number changes; nothing saved but the count. */
+  private bannerGuards = new Map<string, { side: 'oath' | 'pact'; n: number; w: Watch }>();
+  private bannerGuardsSync(realmId: string) {
+    const BB = this.bannerBooks.get(realmId); if (!BB || !this.terrain) return;
+    const want = new Map(BB.guardsWanted().map(g => [g.town, g]));
+    for (const [key, g] of this.bannerGuards) {
+      const [r, town] = key.split('|'); if (r !== realmId) continue; const x = want.get(town);
+      if (!x || x.side !== g.side || x.n !== g.n) { for (const gd of g.w.list) this.unplace(gd); this.bannerGuards.delete(key); }
+    }
+    for (const [town, x] of want) {
+      const key = realmId + '|' + town; if (this.bannerGuards.has(key)) continue;
+      const ped = BB.pedestals.find(q => q.town === town); if (!ped) continue;
+      const w = this.worldOf(realmId), posts: [number, number, string, string][] = [];
+      for (let i = 0; i < x.n; i++) { const ang = i / x.n * Math.PI * 2 + .4, q = COL.nearestStand(w, ped.x + Math.cos(ang) * 2.4, ped.y + Math.sin(ang) * 2.4, 4) || { x: ped.x, y: ped.y + 1.5 };
+        posts.push([q.x, q.y, town, `${x.side === 'oath' ? 'Oath' : 'Pact'} guard, ${BN.SIDE[x.side].name}`]); }
+      const side = x.side, R = BN.CFG.guardRange, data = { posts, jur: { [town]: { c: [ped.x, ped.y] as [number, number], r: R } }, sight: R, call: 0, wide: 0, witness: 0 };
+      const foes = (r: string, px: number, py: number, rad: number) => { const out: Offender[] = []; this.near(r, px, py, rad, b => { const o = b.kind === 'player' ? this.sideFoe(b as Actor, side) : null; if (o) out.push(o); }); return out; };
+      const host = this.watchHostFor(realmId);
+      const wch = new Watch(realmId, data, Object.assign({}, host, {
+        offenders: foes,
+        offender: (r: string, cid: string) => { const v = this.actors.get(cid); return v && v.realmId === r ? this.sideFoe(v, side) : null; },
+        threats: () => [], beast: () => null, hour: () => null,
+      }), (this.SF ? this.SF.WALK : 4.1) * MV.MOVE_SCALE);
+      for (const g of wch.list) (g as Guard & { bs?: string }).bs = BN.SIDE[side].short;
+      this.bannerGuards.set(key, { side, n: x.n, w: wch });
+    }
+  }
+  /* an enemy of the side a hired guard may fight: alive, seen (not hidden), sworn to the other side */
+  private sideFoe(v: Actor, side: 'oath' | 'pact'): Offender | null {
+    if (!v.ch || v.ghost || v.hidden || this.actors.get(v.characterId) !== v) return null;
+    const BB = this.bannerBooks.get(v.realmId); if (!BB || !BN.enemies(side, BB.sideOf(v.characterId, true))) return null;
+    return { id: v.characterId, nid: v.nid, x: v.s.x, y: v.s.y, noto: 'criminal' };
+  }
+  /* BW-07: a shop's sale in a held town carries the town's tax (percent of the price): + goes to the holder's treasury, − comes out of it */
+  private bannerTax(realmId: string, town: string | null): { side: 'oath' | 'pact'; pct: number } | null { const BB = this.bannerBooks.get(realmId); return BB ? BB.taxOf(town) : null; }
   /* the gateway, after the welcome: where the standards are (everyone sees the pedestals and the plinths) */
   welcomeStandards(characterId: string) { const a = this.actors.get(characterId); if (!a || a.kind !== 'player') return; this.sink(a, 'combat', { k: 'standards', list: this.bannerOf(a.realmId).standardsView() }); }
   /* leaving the world (after the logout linger: the bearer's body stays 5 minutes, attackable, the standard with it) gives it back;
@@ -6427,6 +6582,7 @@ export class World {
       this.bannerCds.set(characterId, this.now + BANNER.swearCd);
       BB.resign(characterId); this.sendBanner(characterId, BN.LINES.resign(rec.side, BN.days(BN.CFG.resignMs))); this.bannerSave(); return null;
     }
+    if (BANNER_OFFICE_OPS.has(p.op)) { this.bannerCds.set(characterId, this.now + 1); return this.bannerOffice(a, BB, p); }   // BW-07 / BW-08
     if (p.op !== 'swear') return 'Unknown banner command.';
     const side = p.side; if (!BN.isSide(side)) return 'Choose a side.';
     if (a.ghost) return 'The dead swear no oaths.';

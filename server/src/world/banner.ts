@@ -15,7 +15,9 @@
        was seen on in the last day (ad: the address rule; never the address itself). Ranks are worked out from the points on demand.
      · BW-06: the four town standards (shared/banner.js describes the record) and each side's treasury (capture marks; BW-07 spends
        it). A standard in a carrier's hands when the row is read back (a restart) goes back where it came from.
-     · Offices and gear are later rows (BW-07 onwards). */
+     · BW-07 (version 3 of the row): each side's offices (commander, the election, the tithe, the last proclamation) and each held
+       town's (sheriff, steward, tax, hired guards and when their upkeep is next paid). A town's offices go when it changes hands; a
+       member's offices, candidacy and vote go when it resigns or its oath runs out. The world places the guards (world.ts). */
 import BN = require('../../../shared/banner');
 import type { Side } from '../../../shared/banner';
 
@@ -39,6 +41,15 @@ export type StdState = 'home' | 'carried' | 'ground' | 'plinth';
 export interface Standard { town: string; holder: Side | null; heldUntil: number; state: StdState; carrier: string | null; side: Side | null; carryUntil: number;
   from: 'home' | Side; plinth: Side | null; turnMs: number; turnAt: number | null; turned: boolean; graceUntil: number; graceMs: number; x?: number; y?: number; sect?: number }
 export interface Spot { x: number; y: number; sect?: number }
+/* BW-07: a side's offices and a held town's */
+export interface Election { ph: 'none' | 'stand' | 'vote'; until: number; cands: { id: string; name: string }[]; votes: Record<string, string> }
+export interface SideOffice { cmd: string | null; cmdName: string; since: number; nextAt: number; tithe: number; titheAt: number | null; procAt: number | null; elect: Election }
+export interface TownOffice { sheriff: string | null; steward: string | null; tax: number; taxAt: number | null; guards: number; upkeepAt: number }
+/* what changed in the offices, for the world to tell */
+export interface OfficeNews { k: 'electOpen' | 'voteOpen' | 'elected' | 'noCands' | 'unpaid' | 'guards'; side: Side; town?: string; who?: string; n?: number }
+const newElection = (): Election => ({ ph: 'none', until: 0, cands: [], votes: {} });
+const newSideOffice = (): SideOffice => ({ cmd: null, cmdName: '', since: 0, nextAt: 0, tithe: 0, titheAt: null, procAt: null, elect: newElection() });
+const newTownOffice = (): TownOffice => ({ sheriff: null, steward: null, tax: 0, taxAt: null, guards: 0, upkeepAt: 0 });
 /* what changed in a standard, for the world to tell (k: the journal line's kind) */
 export interface StdNews { k: 'returned' | 'rescued' | 'turned' | 'captured' | 'dropped' | 'picked' | 'plinth' | 'stolen'; town: string; side?: Side | null; who?: string }
 const DAY = 864e5;
@@ -59,12 +70,14 @@ export class Banner {
   pedestals: { town: string; x: number; y: number; sect?: number }[] = [];
   readonly standards = new Map<string, Standard>();
   treasury: Record<Side, number> = { oath: 0, pact: 0 };
+  offices: Record<Side, SideOffice> = { oath: newSideOffice(), pact: newSideOffice() };
+  readonly towns = new Map<string, TownOffice>();
   /* in memory only: when each character came into the world (the fresh-login rule), and the hashed addresses each account was seen
      on (accounts not yet sworn too: an alt seen on the address before it swore still counts). Sworn records keep theirs (ad). */
   readonly entered = new Map<string, number>();
   private seen = new Map<string, Map<string, number>>();
   private rankCache: Partial<Record<Side, Record<string, number>>> = {};
-  constructor(private clock: () => number = Date.now) { for (const t of BN.TOWNS) this.standards.set(t, BN.newStandard(t) as Standard); }
+  constructor(private clock: () => number = Date.now) { for (const t of BN.TOWNS) { this.standards.set(t, BN.newStandard(t) as Standard); this.towns.set(t, newTownOffice()); } }
   now() { return this.clock(); }
 
   /* the character's side now (resign window included); law: also during BANNER.LINGER after it */
@@ -110,7 +123,7 @@ export class Banner {
   /* start the resign window (null: not sworn or already resigning) */
   resign(id: string): Sworn | null {
     const m = this.members.get(id); if (!m || fin(m.resignAt)) return null;
-    m.resignAt = this.clock(); m.guild = null; return m;
+    m.resignAt = this.clock(); m.guild = null; this.vacate(id); return m;
   }
   enlist(g: number, side: Side) { this.guilds.set(g, side); }
   /* the guild leaves its side: every member record of it starts its window */
@@ -120,7 +133,7 @@ export class Banner {
     const now = this.clock(), out: Sworn[] = [];
     for (const m of this.members.values()) if (fin(m.resignAt) && now >= m.resignAt + BN.CFG.resignMs + BANNER.LINGER) out.push(m);
     if (out.length) this.rankCache = {};
-    for (const m of out) { this.members.delete(m.id); if (this.byAcc.get(m.acc) === m.id) this.byAcc.delete(m.acc); this.left.set(m.id, { acc: m.acc, at: m.resignAt! + BN.CFG.resignMs }); }
+    for (const m of out) { this.members.delete(m.id); if (this.byAcc.get(m.acc) === m.id) this.byAcc.delete(m.acc); this.left.set(m.id, { acc: m.acc, at: m.resignAt! + BN.CFG.resignMs }); this.vacate(m.id); }
     for (const [id, l] of this.left) if (BN.rejoinLeft(l.at, now) <= 0) this.left.delete(id);
     return out;
   }
@@ -130,7 +143,7 @@ export class Banner {
     return { side: m ? m.side : null, resigning: m ? BN.resigning(m, now) : false, resignLeft: m ? BN.resignLeft(m, now) : 0, guild: m ? m.guild : null,
       rejoinLeft: this.rejoinLeft(id), counts: this.counts(), open: { oath: !BN.balanceRefusal(this.counts(), 'oath', 1), pact: !BN.balanceRefusal(this.counts(), 'pact', 1) },
       ...(m ? { kp: m.kp, def: m.def, rank, title: BN.title(m.side, rank, female), marks: m.marks, gift: !BN.giftRefusal(m, now, true), treasury: this.treasury[m.side] } : {}),
-      carry: this.carried(id)?.town ?? null, standards: this.standardsView() };
+      carry: this.carried(id)?.town ?? null, standards: this.standardsView(), ...(m ? { office: this.officeView(id) } : {}) };
   }
 
   /* ---- BW-05: kill points, ranks, marks, the anti-farm rules ---- */
@@ -165,13 +178,15 @@ export class Banner {
   /* were the two accounts seen on one address within the last day? */
   sameAddress(a: string, b: string): boolean { if (a === b) return true; const A = this.addrsOf(a); if (!A.size) return false; for (const h of this.addrsOf(b).keys()) if (A.has(h)) return true; return false; }
   /* a sworn character killed an enemy: k is checked by the caller (BN.killCounts); this moves the points. Returns the gain. */
-  kill(killerId: string, victimId: string): { gain: number; marks: number } | null {
+  kill(killerId: string, victimId: string): { gain: number; marks: number; tithe: number } | null {
     const k = this.members.get(killerId), v = this.members.get(victimId); if (!k || !v) return null;
     const now = this.clock(), r = BN.killGain({ kp: v.kp, deficit: v.def });
-    v.kp = r.kp; v.def = r.deficit; k.kp += r.gain; k.marks = Math.min(BANNER.maxMarks, k.marks + r.marks);
+    const t = BN.titheSplit(r.marks, this.offices[k.side].tithe);   // BW-07: the side's tithe goes to its treasury
+    v.kp = r.kp; v.def = r.deficit; k.kp = Math.min(BANNER.maxKp, k.kp + r.gain); k.marks = Math.min(BANNER.maxMarks, k.marks + t.keep);
+    if (t.tithe) this.treasury[k.side] = Math.min(BANNER.maxTreasury, this.treasury[k.side] + t.tithe);
     if (r.gain) v.rec = BN.noteGiver(v.rec, k.acc, now);
     if (r.gain) this.rankCache = {};
-    return { gain: r.gain, marks: r.marks };
+    return { gain: r.gain, marks: t.keep, tithe: t.tithe };
   }
   /* (a kill the anti-farm rules refuse changes nobody: not even the victim's deficit) */
   /* the daily gift of 5 points that arrive as 4 */
@@ -193,6 +208,129 @@ export class Banner {
     if (n) this.rankCache = {};
     this.pruneSeen();
     return n;
+  }
+
+  /* ---- BW-07: offices (§8) ---- */
+  /* the member is out of every office, candidacy and vote (resigned, or its oath ran out) */
+  vacate(id: string) {
+    for (const side of BN.SIDES as Side[]) {
+      const o = this.offices[side]; if (o.cmd === id) { o.cmd = null; o.cmdName = ''; if (o.elect.ph === 'none') o.nextAt = Math.min(o.nextAt, this.clock()); }
+      o.elect.cands = o.elect.cands.filter(c => c.id !== id); delete o.elect.votes[id];
+      for (const v of Object.keys(o.elect.votes)) if (o.elect.votes[v] === id) delete o.elect.votes[v];
+    }
+    for (const t of this.towns.values()) { if (t.sheriff === id) t.sheriff = null; if (t.steward === id) t.steward = null; }
+  }
+  isCommander(id: string): boolean { const m = this.members.get(id); return !!m && this.offices[m.side].cmd === id; }
+  /* how many of a side are rank 6 and up (the open-vote rule) */
+  highCount(side: Side): number { let n = 0; const r = this.ranksOf(side); for (const id in r) if (r[id] >= BN.CFG.voteRank) n++; return n; }
+  /* an active (not resigning) member of `side`, or null */
+  active(id: string): Sworn | null { const m = this.members.get(id), now = this.clock(); return m && BN.sideNow(m, now) && !BN.resigning(m, now) ? m : null; }
+  mayVote(id: string): boolean { const m = this.active(id); return !!m && BN.mayVote(this.rank(id), this.highCount(m.side)); }
+  /* stand for commander (refusal or null) */
+  stand(id: string): string | null {
+    const m = this.active(id); if (!m) return 'Only a sworn member of a side may stand.';
+    const e = this.offices[m.side].elect; if (e.ph !== 'stand') return 'No election is taking candidates now.';
+    if (!this.mayVote(id)) return `Only those of rank ${BN.CFG.voteRank} and up may stand.`;
+    if (e.cands.some(c => c.id === id)) return 'You stand already.';
+    if (e.cands.length >= BN.CFG.maxCands) return `${BN.CFG.maxCands} stand already.`;
+    e.cands.push({ id, name: m.name }); return null;
+  }
+  vote(id: string, cand: string): string | null {
+    const m = this.active(id); if (!m) return 'Only a sworn member of a side may vote.';
+    const e = this.offices[m.side].elect; if (e.ph !== 'vote') return 'No vote is open now.';
+    if (!this.mayVote(id)) return `Only those of rank ${BN.CFG.voteRank} and up may vote.`;
+    if (e.votes[id]) return 'You have voted already.';
+    if (!e.cands.some(c => c.id === cand)) return 'Choose one of those who stand.';
+    e.votes[id] = cand; return null;
+  }
+  setTithe(id: string, pct: number): string | null {
+    const m = this.active(id); if (!m || !this.isCommander(id)) return 'Only the commander sets the tithe.';
+    const o = this.offices[m.side], now = this.clock(), why = BN.titheRefusal(pct, o.titheAt, now); if (why) return why;
+    o.tithe = pct; o.titheAt = now; return null;
+  }
+  /* the commander's line to the side, at most once an hour (the text is cleaned by BN.cleanLine) */
+  proclaim(id: string): string | null {
+    const m = this.active(id); if (!m || !this.isCommander(id)) return 'Only the commander speaks to the whole side.';
+    const o = this.offices[m.side], now = this.clock(); if (o.procAt !== null && now - o.procAt < BN.CFG.proclaimEveryMs) return 'You spoke to the side within the hour.';
+    o.procAt = now; return null;
+  }
+  /* the town's office for a side that holds it (null: not held by `side`) */
+  heldTown(town: string, side: Side): TownOffice | null { const s = this.standards.get(town), t = this.towns.get(town); return s && t && s.holder === side ? t : null; }
+  appoint(id: string, town: string, office: 'sheriff' | 'steward', to: string | null): string | null {
+    const m = this.active(id); if (!m || !this.isCommander(id)) return 'Only the commander appoints.';
+    const t = this.heldTown(town, m.side); if (!t) return 'Your side does not hold that town.';
+    if (to !== null && !this.active(to)) return 'Choose a member of your side.';
+    if (to !== null && this.members.get(to)!.side !== m.side) return 'Choose a member of your side.';
+    t[office] = to; return null;
+  }
+  /* the sheriff (or the commander) hires one more guard, or sends one home */
+  hire(id: string, town: string, n: 1 | -1): string | null {
+    const m = this.active(id); if (!m) return 'Only a sworn member of a side may do that.';
+    const t = this.heldTown(town, m.side); if (!t) return 'Your side does not hold that town.';
+    if (t.sheriff !== id && !this.isCommander(id)) return 'Only the town\'s sheriff or the commander hires its guards.';
+    if (n < 0) { if (!t.guards) return 'No guards keep that standard.'; t.guards--; return null; }
+    if (t.guards >= BN.CFG.guardMax) return `At most ${BN.CFG.guardMax} guards keep one standard.`;
+    if (this.treasury[m.side] < BN.CFG.guardHire) return `The treasury needs ${BN.CFG.guardHire} marks to hire a guard.`;
+    this.treasury[m.side] -= BN.CFG.guardHire; if (!t.guards) t.upkeepAt = this.clock() + DAY; t.guards++; return null;
+  }
+  setTax(id: string, town: string, pct: number): string | null {
+    const m = this.active(id); if (!m) return 'Only a sworn member of a side may do that.';
+    const t = this.heldTown(town, m.side); if (!t) return 'Your side does not hold that town.';
+    if (t.steward !== id && !this.isCommander(id)) return 'Only the town\'s steward or the commander sets its tax.';
+    const why = BN.taxRefusal(pct, t.taxAt, this.clock()); if (why) return why;
+    t.tax = pct; t.taxAt = this.clock(); return null;
+  }
+  /* the tax on a shop's sale in this town now (percent; 0 when the town is not held) */
+  taxOf(town: string | null | undefined): { side: Side; pct: number } | null {
+    if (!town) return null; const s = this.standards.get(town), t = this.towns.get(town); return s && t && s.holder && t.tax ? { side: s.holder, pct: t.tax } : null;
+  }
+  /* settle a tax: positive goes into the treasury, a discount comes out of it (refused when the treasury cannot pay: then no tax) */
+  taxPaid(side: Side, gold: number): boolean {
+    if (gold >= 0) { this.treasury[side] = Math.min(BANNER.maxTreasury, this.treasury[side] + gold); return true; }
+    if (this.treasury[side] < -gold) return false; this.treasury[side] += gold; return true;
+  }
+  /* the held towns' guards: { town, side, n } (the world keeps its guards in step with this) */
+  guardsWanted(): { town: string; side: Side; n: number }[] {
+    const out: { town: string; side: Side; n: number }[] = [];
+    for (const [town, t] of this.towns) { const s = this.standards.get(town); if (s && s.holder && t.guards > 0) out.push({ town, side: s.holder, n: t.guards }); }
+    return out;
+  }
+  /* the offices' timers: elections open, close and are counted; guards' upkeep is paid (or they go home). */
+  officesStep(): OfficeNews[] {
+    const now = this.clock(), out: OfficeNews[] = [];
+    for (const side of BN.SIDES as Side[]) {
+      const o = this.offices[side], e = o.elect;
+      if (e.ph === 'none') {
+        if (now >= o.nextAt && this.counts()[side] > 0) { o.elect = { ph: 'stand', until: now + BN.CFG.standMs, cands: [], votes: {} }; out.push({ k: 'electOpen', side }); }
+      } else if (e.ph === 'stand' && now >= e.until) {
+        if (!e.cands.length) { o.elect = newElection(); o.nextAt = now + BN.CFG.retryMs; out.push({ k: 'noCands', side }); }
+        else { e.ph = 'vote'; e.until = now + BN.CFG.voteMs; out.push({ k: 'voteOpen', side }); }
+      } else if (e.ph === 'vote' && now >= e.until) {
+        const votes: Record<string, string> = {}; for (const v in e.votes) if (this.active(v)?.side === side) votes[v] = e.votes[v];
+        const cands = e.cands.filter(c => this.active(c.id)?.side === side), w = BN.tally(cands, votes, (id: string) => this.members.get(id)?.kp || 0);
+        o.elect = newElection();
+        if (w) { const c = cands.find(x => x.id === w.id)!; o.cmd = c.id; o.cmdName = this.members.get(c.id)?.name || c.name; o.since = now; o.nextAt = now + BN.CFG.termMs - BN.CFG.standMs - BN.CFG.voteMs; out.push({ k: 'elected', side, who: c.id }); }
+        else { o.nextAt = now + BN.CFG.retryMs; out.push({ k: 'noCands', side }); }
+      }
+    }
+    for (const [town, t] of this.towns) {
+      const s = this.standards.get(town); if (!s || !s.holder) { if (t.guards || t.sheriff || t.steward || t.tax) this.towns.set(town, newTownOffice()); continue; }
+      if (!t.guards || now < t.upkeepAt) continue;
+      const side = s.holder; let went = 0;
+      while (t.guards > 0 && this.treasury[side] < t.guards * BN.CFG.guardUpkeep) { t.guards--; went++; }
+      this.treasury[side] -= t.guards * BN.CFG.guardUpkeep; t.upkeepAt = now + DAY;
+      if (went) out.push({ k: 'unpaid', side, town, n: went });
+    }
+    return out;
+  }
+  /* what the member's own page shows of the offices */
+  officeView(id: string) {
+    const m = this.members.get(id); if (!m) return null; const o = this.offices[m.side], e = o.elect, now = this.clock(), mine: string[] = [];
+    const towns = [...this.towns].filter(([town]) => this.standards.get(town)?.holder === m.side).map(([town, t]) => {
+      if (t.sheriff === id) mine.push('sheriff:' + town); if (t.steward === id) mine.push('steward:' + town);
+      return { town, sheriff: t.sheriff ? this.members.get(t.sheriff)?.name || '' : '', steward: t.steward ? this.members.get(t.steward)?.name || '' : '', tax: t.tax, guards: t.guards, sheriffMe: t.sheriff === id, stewardMe: t.steward === id };
+    });
+    return { commander: o.cmdName || '', me: o.cmd === id, tithe: o.tithe, elect: { ph: e.ph, left: e.ph === 'none' ? Math.max(0, o.nextAt - now) : Math.max(0, e.until - now), cands: e.cands.map(c => ({ id: c.id, name: c.name })), voted: !!e.votes[id], may: this.mayVote(id), stood: e.cands.some(c => c.id === id) }, towns };
   }
 
   /* ---- BW-06: the town standards ---- */
@@ -253,7 +391,7 @@ export class Banner {
   toPedestal(s: Standard, side: Side): StdNews {
     const now = this.clock(), capture = s.holder !== side;
     this.home(s);
-    if (capture) { s.holder = side; s.heldUntil = now + BN.CFG.heldMs; this.treasury[side] = Math.min(BANNER.maxTreasury, this.treasury[side] + BN.CFG.captureMarks); }
+    if (capture) { s.holder = side; s.heldUntil = now + BN.CFG.heldMs; this.treasury[side] = Math.min(BANNER.maxTreasury, this.treasury[side] + BN.CFG.captureMarks); this.towns.set(s.town, newTownOffice()); }   // BW-07: the old holder's offices, tax and guards go with the town
     return { k: capture ? 'captured' : 'rescued', town: s.town, side };
   }
   private home(s: Standard) { s.state = 'home'; s.carrier = null; s.side = null; s.carryUntil = 0; s.from = 'home'; s.plinth = null; s.turnMs = 0; s.turnAt = null; s.turned = false; s.graceUntil = 0; s.graceMs = 0; delete s.x; delete s.y; delete s.sect; }
@@ -280,11 +418,36 @@ export class Banner {
   pack() {
     const now = this.clock();
     return { members: [...this.members.values()].map(m => ({ ...m, rec: m.rec.filter(r => now - r.at < BN.CFG.repeatMs).map(r => ({ ...r })), ad: m.ad.filter(a => now - a[1] < BN.CFG.addressMs).map(a => [a[0], a[1]]) })), guilds: [...this.guilds].map(([g, s]) => [g, s]), left: [...this.left].map(([id, l]) => ({ id, acc: l.acc, at: l.at })),
-      standards: [...this.standards.values()].map(s => ({ ...s })), treasury: { ...this.treasury } };
+      standards: [...this.standards.values()].map(s => ({ ...s })), treasury: { ...this.treasury },
+      offices: { oath: JSON.parse(JSON.stringify(this.offices.oath)), pact: JSON.parse(JSON.stringify(this.offices.pact)) }, towns: [...this.towns].map(([town, t]) => ({ town, ...t })) };
   }
   /* back from the row: everything is checked; a malformed record is dropped, never invented. Throws when it is not a banner row.
      A version 1 row (BW-03) has no points, standards or treasury: its members start at 0. A standard that was being carried or lay
      on the ground goes back where it came from (§7.3: a restart returns it). */
+  /* BW-07 (row version 3): offices back from the row; anything malformed is dropped (a version 2 row has none) */
+  private unpackOffices(data: any, now: number) {
+    const id = (v: unknown) => typeof v === 'string' && UUID.test(v) ? v : null;
+    for (const side of BN.SIDES as Side[]) {
+      const r = data.offices && data.offices[side], o = newSideOffice(); this.offices[side] = o; if (!r || typeof r !== 'object') continue;
+      const c = id(r.cmd); if (c && this.members.get(c)?.side === side) { o.cmd = c; o.cmdName = typeof r.cmdName === 'string' ? r.cmdName.slice(0, 40) : ''; }
+      o.since = fin(r.since) ? Math.min(now, r.since) : 0; o.nextAt = fin(r.nextAt) ? Math.min(now + BN.CFG.termMs, r.nextAt) : 0;
+      o.tithe = Number.isSafeInteger(r.tithe) && !BN.titheRefusal(r.tithe, null, now) ? r.tithe : 0;
+      o.titheAt = fin(r.titheAt) ? Math.min(now, r.titheAt) : null; o.procAt = fin(r.procAt) ? Math.min(now, r.procAt) : null;
+      const e = r.elect;
+      if (e && (e.ph === 'stand' || e.ph === 'vote') && fin(e.until)) {
+        const cands = Array.isArray(e.cands) ? e.cands.filter((x: any) => x && id(x.id) && this.members.get(x.id)?.side === side).slice(0, BN.CFG.maxCands).map((x: any) => ({ id: x.id, name: typeof x.name === 'string' ? x.name.slice(0, 40) : '' })) : [];
+        const votes: Record<string, string> = {}; if (e.votes && typeof e.votes === 'object') for (const v of Object.keys(e.votes).slice(0, BANNER.maxMembers)) if (id(v) && this.members.get(v)?.side === side && cands.some((x: any) => x.id === e.votes[v])) votes[v] = e.votes[v];
+        o.elect = { ph: e.ph, until: Math.min(now + (e.ph === 'stand' ? BN.CFG.standMs : BN.CFG.voteMs), e.until), cands, votes };
+      }
+    }
+    for (const t of BN.TOWNS) this.towns.set(t, newTownOffice());
+    for (const r of Array.isArray(data.towns) ? data.towns : []) {
+      const t = r && typeof r.town === 'string' ? this.towns.get(r.town) : undefined, s = t ? this.standards.get(r.town) : undefined; if (!t || !s || !s.holder) continue;
+      const mem = (v: unknown) => { const x = id(v); return x && this.members.get(x)?.side === s.holder ? x : null; };
+      t.sheriff = mem(r.sheriff); t.steward = mem(r.steward); t.tax = BN.CFG.taxSteps.includes(r.tax) ? r.tax : 0; t.taxAt = fin(r.taxAt) ? Math.min(now, r.taxAt) : null;
+      t.guards = Number.isSafeInteger(r.guards) ? Math.max(0, Math.min(BN.CFG.guardMax, r.guards)) : 0; t.upkeepAt = fin(r.upkeepAt) ? Math.min(now + DAY, r.upkeepAt) : now + DAY;
+    }
+  }
   unpack(data: any): { members: number; guilds: number; dropped: number; returned: number } {
     this.members.clear(); this.byAcc.clear(); this.guilds.clear(); this.left.clear(); this.rankCache = {};
     if (!data || typeof data !== 'object' || !Array.isArray(data.members)) throw new Error('banner row: no members');
@@ -317,21 +480,22 @@ export class Banner {
       if (s.state === 'home') { s.plinth = null; s.turnMs = 0; s.turnAt = null; s.turned = false; s.from = 'home'; }
       if (s.state === 'carried' || s.state === 'ground') { this.giveBack(s); returned++; }
     }
+    this.unpackOffices(data, now);
     return { members: this.members.size, guilds: this.guilds.size, dropped, returned };
   }
 }
 
 /* the living system: one row per realm (key 'banner') */
 export function bannerSystem(banner: () => Banner | null, note: (what: string, extra: Record<string, unknown>) => void = () => {}, guildExists?: (g: number) => boolean) {
-  return { key: 'banner', version: 2,
+  return { key: 'banner', version: 3,
     restore(saved: { version: number; data: any } | null) {
       const b = banner(); if (!b) return;
       if (!saved) { b.unpack({ members: [] }); return; }
-      if (saved.version !== 1 && saved.version !== 2) throw new Error('banner row: unknown version ' + saved.version);
+      if (saved.version !== 1 && saved.version !== 2 && saved.version !== 3) throw new Error('banner row: unknown version ' + saved.version);
       const r = b.unpack(saved.data), pruned = guildExists ? b.prune(guildExists) : 0;   // restored after the guilds: a guild id never outlives its guild
       note('banner restored', Object.assign(r, { pruned }));
     },
     snapshot: () => { const b = banner(); return b ? b.pack() : { members: [], guilds: [], left: [], standards: [], treasury: { oath: 0, pact: 0 } }; } };
 }
 
-export type BannerCmd = { op: string; side?: Side; confirm?: boolean; to?: number; town?: string };
+export type BannerCmd = { op: string; side?: Side; confirm?: boolean; to?: number; town?: string; id?: string; office?: 'sheriff' | 'steward'; pct?: number; text?: string; item?: string };

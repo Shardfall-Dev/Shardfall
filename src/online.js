@@ -1228,6 +1228,7 @@ function owFolk(p) { const e = ONW.remotes.get(p.nid); if (!e || !e.folk) return
    (src/wardrobe.js, role 'guard'). Nobody can strike a guard online; a tap gets a word. */
 function owGuardEnter(p, now) {
   const e = { kind: 'npc', online: true, guard: true, id: 5e6 + p.nid, nid: p.nid, role: 'guard', name: p.name, town: p.town || null, x: p.x, y: p.y, sect: p.sect || 0, speed: p.speed || 0, hp: 1, max: 1, buf: [[now, p.x, p.y, p.sect || 0, p.speed || 0]] };
+  if (p.bs === 'o' || p.bs === 'p') { e.bs = OW_BS[p.bs] || ''; e.town = null; }   // BW-07: a side's hired guard at a held town's standard (its name says whose; the wardrobe's plain guard)
   ONW.remotes.set(p.nid, e); ents.push(e);
 }
 function owGuardTalk(e) {
@@ -1890,7 +1891,8 @@ function owBannerNews(p) {
    the window shows your standing, the two sides and which is open, and Swear or Resign. A guildmaster swearing the guild first sees
    who cannot follow (they leave the guild) and swears again to confirm. Carved-wood panel, like every other: it never hides the HUD
    and walking (WASD, the stick) closes nothing. The server decides everything; this page only asks. */
-const OW_BANNER_ACTS = new Set(['bwswear', 'bwconfirm', 'bwresign', 'bwview', 'bwgive', 'bwsteal', 'bwtake', 'bwplace']);
+const OW_BANNER_ACTS = new Set(['bwswear', 'bwconfirm', 'bwresign', 'bwview', 'bwgive', 'bwsteal', 'bwtake', 'bwplace',
+  'bwstand', 'bwvote', 'bwtithe', 'bwproclaim', 'bwappoint', 'bwunappoint', 'bwhire', 'bwfire', 'bwtax', 'bwgear', 'bwheal']);   // BW-07/08
 /* BW-05/06: kill points, ranks, war marks and the four town standards. The server keeps all of it; this page shows it on the banner
    stone and in the standard's own window (stand by a pedestal, a plinth or a fallen standard and press E or Interact): Steal (Stealing
    80.0), Take up, Set down. A bearer's name glows purple and the standard rides over its shoulder; the realm's sworn hear every move. */
@@ -1969,11 +1971,61 @@ function owBannerPanel() {
     h += t ? `<div class="acts">${btn('bwgive', 'Give 5 to ' + esc(String(t.name || 'them')), {}, b.gift ? 'ac' : '')}</div>` : '<p class="note">Choose a member of your side first.</p>';
   }
   if (Array.isArray(W.standards) && W.standards.length) { h += '<div class="sec">Town standards</div>'; for (const s of W.standards) h += owStdLine(s); }   // BW-06
+  if (mine && mine === side) h += owBannerOffices(b, far);   // BW-07/08: the side's offices, the quartermaster and the healer
+  if (P && P.ghost && !far) h += `<div class="sec">The healer</div><p class="note">The healer of the ${esc(S.name)} restores the side's own dead here${side === 'oath' ? ', but no murderer' : ', murderers too'}.</p><div class="acts">${btn('bwheal', 'Be restored', {}, 'ac')}</div>`;
   return ['Banner stone', h];
 }
 PANELS.bannerstone = owBannerPanel;
-function owBannerAct(a) {
-  const W = ONW, st = W.bannerStone, side = st && (st.side === 'oath' || st.side === 'pact') ? st.side : null;
+/* BW-07 / BW-08: the commander's election, the offices of the held towns, the quartermaster (carved-wood rows, big buttons for phones) */
+const OW_TOWNS_N = { mynoc: 'Mynoc', vespar: 'Vespar', skara: 'Brackenwold', moonglen: 'Moonglen' };
+function owBannerOffices(b, far) {
+  const o = b.office; if (!o || typeof o !== 'object') return '';
+  const B = typeof SF_BANNER !== 'undefined' ? SF_BANNER : null, e = o.elect || {}, left = owBannerHours(e.left);
+  let h = '<div class="sec">Commander</div>';
+  h += `<div class="row"><span class="nm">${o.commander ? esc(String(o.commander)) : 'None yet'} <small>tithe ${o.tithe | 0} % of the marks the side earns</small></span></div>`;
+  if (e.ph === 'stand') h += `<p class="note">Candidates stand for ${left} more${e.cands && e.cands.length ? ': ' + e.cands.map(c => esc(String(c.name || '?'))).join(', ') : ''}.</p>` + (!far && e.may && !e.stood ? `<div class="acts">${btn('bwstand', 'Stand for commander', {}, 'ac')}</div>` : e.may ? '' : '<p class="note">Rank 6 and up may stand and vote.</p>');
+  else if (e.ph === 'vote') { h += `<p class="note">The vote is open for ${left} more.${e.voted ? ' You have voted.' : ''}</p>`; if (!far && e.may && !e.voted) h += `<div class="acts">${(e.cands || []).slice(0, 10).map(c => btn('bwvote', 'Vote ' + esc(String(c.name || '?')), { id: c.id })).join('')}</div>`; }
+  else h += `<p class="note">The next election opens in ${left}.</p>`;
+  if (o.me && !far) {
+    h += `<div class="acts">${[0, 10, 20, 30, 50].map(t => btn('bwtithe', 'Tithe ' + t + ' %', { pct: t }, t === (o.tithe | 0) ? 'ac' : '')).join('')}</div>`;
+    h += `<div class="row"><input id="bwproc" type="text" maxlength="120" placeholder="A line for every sworn member of your side" style="flex:1;min-width:0">${btn('bwproclaim', 'Speak', {})}</div>`;
+  }
+  const towns = Array.isArray(o.towns) ? o.towns : [];
+  if (towns.length) h += '<div class="sec">Towns your side holds</div>';
+  const sel = P && P.sel && P.sel.kind === 'remote' && P.sel.bs === b.side ? P.sel : null;
+  for (const t of towns.slice(0, 4)) {
+    const T = OW_TOWNS_N[t.town] || t.town;
+    h += `<div class="row"><span class="nm">${esc(T)} <small>sheriff ${t.sheriff ? esc(String(t.sheriff)) : 'none'} · steward ${t.steward ? esc(String(t.steward)) : 'none'} · tax ${(t.tax > 0 ? '+' : '') + (t.tax | 0)} % · ${t.guards | 0} guards</small></span></div>`;
+    if (far) continue;
+    let acts = '';
+    if (o.me) { acts += sel ? btn('bwappoint', 'Make ' + esc(String(sel.name || 'them')) + ' sheriff', { town: t.town, office: 'sheriff' }) + btn('bwappoint', '… steward', { town: t.town, office: 'steward' }) : '';
+      acts += btn('bwunappoint', 'No sheriff', { town: t.town, office: 'sheriff' }) + btn('bwunappoint', 'No steward', { town: t.town, office: 'steward' }); }
+    if (o.me || t.sheriffMe) acts += btn('bwhire', 'Hire a guard', { town: t.town }) + btn('bwfire', 'Send one home', { town: t.town });
+    if (o.me || t.stewardMe) acts += (B ? B.CFG.taxSteps : [-25, 0, 25, 50]).map(x => btn('bwtax', 'Tax ' + (x > 0 ? '+' : '') + x + ' %', { town: t.town, pct: x }, x === (t.tax | 0) ? 'ac' : '')).join('');
+    if (acts) h += `<div class="acts">${acts}</div>`;
+  }
+  if (o.me && !towns.length) h += '<p class="note">Choose a member of your side to name them sheriff or steward of a town you hold.</p>';
+  /* the quartermaster: swear a piece of yours to the side for war marks */
+  const C = B ? B.CFG.gearCost : { metal: 1000, leather: 750, cloth: 200 }, now = Date.now();
+  const mineItems = (P ? (P.pack.items || []).concat(Object.values(P.equip || {}).filter(Boolean)) : []).filter(it => it && it.sid && SF.ITEMS[it.id] && (B ? B.gearKind(SF.ITEMS[it.id]) : SF.ITEMS[it.id].slot)).slice(0, 30);
+  h += `<div class="sec">The quartermaster</div><p class="note">Swear a piece to the side for 21 days: metal and weapons ${C.metal}, leather ${C.leather}, cloth ${C.cloth} war marks. It takes the side's colours, cannot be stolen, stays with you at death while you are sworn, and only the side may wear it (your rank sets how many at once).</p>`;
+  if (!far) for (const it of mineItems) { const d = SF.ITEMS[it.id], k = B ? B.gearKind(d) : 'cloth', sw = it.sworn && it.sworn.until > now;
+    h += `<div class="row"><span class="nm">${esc(SF.itemName ? SF.itemName(it) : d.n)}${sw ? ` <small>sworn ${owBannerDays(it.sworn.until - now)}</small>` : ''}</span>${btn('bwgear', sw ? 'Renew' : 'Swear', { sid: it.sid })}<span class="v">${C[k] | 0}</span></div>`; }
+  return h;
+}
+function owBannerHours(ms) { const h = Math.max(1, Math.ceil((ms || 0) / 3600000)); return h >= 48 ? owBannerDays(ms) : h + (h === 1 ? ' hour' : ' hours'); }
+function owBannerAct(a, el) {
+  const W = ONW, st = W.bannerStone, side = st && (st.side === 'oath' || st.side === 'pact') ? st.side : null, d = (el && el.dataset) || {};
+  if (a === 'bwstand') { owSend('banner', { op: 'stand' }); return; }   // BW-07
+  if (a === 'bwvote') { if (d.id) owSend('banner', { op: 'vote', id: d.id }); return; }
+  if (a === 'bwtithe') { owSend('banner', { op: 'tithe', pct: parseInt(d.pct, 10) | 0 }); return; }
+  if (a === 'bwproclaim') { const f = document.getElementById('bwproc'), t = f ? String(f.value || '').trim().slice(0, 120) : ''; if (t) { owSend('banner', { op: 'proclaim', text: t }); f.value = ''; } return; }
+  if (a === 'bwappoint') { const t = P.sel; if (t && t.kind === 'remote' && t.nid) owSend('banner', { op: 'appoint', town: d.town, office: d.office, to: t.nid }); return; }
+  if (a === 'bwunappoint') { owSend('banner', { op: 'appoint', town: d.town, office: d.office }); return; }
+  if (a === 'bwhire' || a === 'bwfire') { owSend('banner', { op: a === 'bwhire' ? 'hire' : 'fire', town: d.town }); return; }
+  if (a === 'bwtax') { owSend('banner', { op: 'tax', town: d.town, pct: parseInt(d.pct, 10) | 0 }); return; }
+  if (a === 'bwgear') { if (d.sid) owSend('banner', { op: 'gear', item: d.sid }); return; }   // BW-08
+  if (a === 'bwheal') { owSend('banner', { op: 'heal' }); return; }
   if (a === 'bwview') { W.bannerAsk = null; owSend('banner', { op: 'view' }); return; }
   if (a === 'bwgive') { const t = P.sel; if (t && t.kind === 'remote' && t.nid) owSend('banner', { op: 'give', to: t.nid }); return; }   // BW-05
   if (a === 'bwtake') { const at = W.stdAt, s = at && (at.town ? { town: at.town } : (W.standards || []).find(o => o.state === 'plinth' && o.plinth === at.side && o.turned)); owSend('banner', s && OW_STD_TOWN[s.town] ? { op: 'take', town: s.town } : { op: 'take' }); return; }   // BW-06: by name (several may share a plinth)
@@ -2571,7 +2623,9 @@ function owOpenCounter(e) {
 /* what the server shows at the counter: the bank's contents (into P.bank, which the game's bank panel draws), or a shop's prices */
 function owCounter(p) {
   const W = ONW, e = W.remotes.get(p.nid); if (!e || e.kind !== 'npc') return;
-  W.counter = { nid: p.nid, kind: p.kind, stock: p.stock || null, offers: p.offers || null, lessons: p.lessons || null, gold: p.gold, purse: Number.isFinite(p.purse) ? p.purse : undefined };   // D-03: what the keeper can pay
+  const tax = Number.isSafeInteger(p.tax) && p.tax >= -100 && p.tax <= 100 ? p.tax : 0, taxed = v => v + (tax > 0 ? Math.ceil(v * tax / 100) : -Math.floor(v * -tax / 100));   // BW-07: a held town's tax on what the shop sells
+  W.counter = { nid: p.nid, kind: p.kind, stock: p.stock ? (tax ? p.stock.map(r => Object.assign({}, r, { price: taxed(r.price | 0) })) : p.stock) : null, offers: p.offers || null, lessons: p.lessons || null, gold: p.gold, purse: Number.isFinite(p.purse) ? p.purse : undefined, tax };   // D-03: what the keeper can pay
+  if (tax && !(W.taxSeen === p.nid)) { W.taxSeen = p.nid; log(`This town is held in the banner war: its tax on what shops sell is ${tax > 0 ? '+' : ''}${tax} % (shown in the prices).`, '#e0c070'); }
   if (typeof p.say === 'string' && p.say) { say(e, p.say); log(p.say, '#ffb070'); }   // D-03: a sale cut short by the purse
   if (p.kind === 'bank') { P.bank.items = (p.bank || []).map(owItem); P.bank.ver = (P.bank.ver || 0) + 1; }
   if (p.quests) owQuestState(p.quests);   // MP-05-10: a giver's counter carries the character's quests
@@ -2724,6 +2778,7 @@ function owTapNode(w) {   // game.js tapWorld: a node or fishing water under the
 const owNodeReach = n => n.skill === 'fishing' ? 8 : 2, owNodeDist = n => Math.hypot(n.x + .5 - P.x, n.y + .5 - P.y);
 /* Interact (E, the Gather button): game.js interact for what is online — the selected node in reach, else the nearest one, else water */
 function owInteract(survey) {
+  if (ONW && P.ghost && !survey && typeof bwNearStone === 'function') { const bs = bwNearStone(2.5); if (bs) return owBannerOpen(bs); }   // BW-08: a ghost at its side's stone asks the healer
   if (!ONW || P.ghost) return;
   const sel = P.sel;
   if (!survey && sel && sel.kind === 'corpse' && sel.online) return owOpenRemains(sel);
@@ -2909,7 +2964,7 @@ document.addEventListener('click', e => {
   if (fb && ONW.magic && ((fb.dataset.a === 'abil' && fb.dataset.id === 'meditate') || (fb.dataset.a === 'skuse' && fb.dataset.k === 'meditation'))) { e.preventDefault(); e.stopImmediatePropagation(); try { if (fb.dataset.a === 'skuse') closePanel(); owMeditate(); } catch (x) { console.error(x); } return; }   // MP-05-06b: active meditation
   if (fb && ONW.magic && ONW.items && fb.dataset.a === 'mlearn') { e.preventDefault(); e.stopImmediatePropagation(); try { owLearn(fb.dataset.s); } catch (x) { console.error(x); } return; }   // MP-05-06b: a scroll into the book
   if (fb && ONW.magic && OW_MAGIC_ACTS.has(fb.dataset.a)) return;   // MP-05-06: the book's tabs and details draw; Cast, Read and Cancel reach the server through castSlot / cancelCast
-  if (fb && ONW.bannerOn && OW_BANNER_ACTS.has(fb.dataset.a)) { e.preventDefault(); e.stopImmediatePropagation(); try { owBannerAct(fb.dataset.a); } catch (x) { console.error(x); } return; }   // BW-02: the banner stone
+  if (fb && ONW.bannerOn && OW_BANNER_ACTS.has(fb.dataset.a)) { e.preventDefault(); e.stopImmediatePropagation(); try { owBannerAct(fb.dataset.a, fb); } catch (x) { console.error(x); } return; }   // BW-02: the banner stone
   if (fb && ONW.guildOn && OW_GUILD_ACTS.has(fb.dataset.a)) { e.preventDefault(); e.stopImmediatePropagation(); try { owGuildAct(fb.dataset.a, fb.dataset); } catch (x) { console.error(x); } return; }   // MP-08c
   if (fb && ONW.partyOn && OW_PARTY_ACTS.has(fb.dataset.a)) { e.preventDefault(); e.stopImmediatePropagation(); try { owPartyAct(fb.dataset.a, fb.dataset); } catch (x) { console.error(x); } return; }   // MP-08b
   if (fb && OW_HELP_ACTS.has(fb.dataset.a)) { e.preventDefault(); e.stopImmediatePropagation(); try { owHelpAct(fb.dataset.a, fb.dataset); } catch (x) { console.error(x); } return; }   // MP-08d: the help menu
