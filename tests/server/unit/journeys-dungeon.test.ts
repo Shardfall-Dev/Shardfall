@@ -240,7 +240,7 @@ test('journey: a party delves Liar’s Keep to the False King, loots him, climbs
     const c = cs[0]; c.hp = Math.min(c.hp, 4); const spot = COL.nearestStand(W, c.s.x + 1.1, c.s.y, 4)!; moveTo(w, ann, spot.x, spot.y); full(ann);
     assert.equal(w.setWar(ann.characterId, true), null); assert.equal(w.target(ann.characterId, c.nid), null); let st = 0; while (!c.dead && st++ < 20 * 40) w.step(); w.setWar(ann.characterId, false); assert.ok(c.dead);
     const r = [...w.remains.values()].find(x => x.mon === c.type && Math.hypot(x.s.x - c.s.x, x.s.y - c.s.y) < 3)!; assert.equal(r.kc, ann.characterId);
-    moveTo(w, cy, r.s.x, r.s.y + .5); full(cy); assert.equal(w.openRemains(cy.characterId, r.nid), 'As a Greenhand you may loot another\'s kill only after two minutes.');
+    const cyAt = COL.nearestStand(W, r.s.x, r.s.y + .5, 4)!; moveTo(w, cy, cyAt.x, cyAt.y); full(cy); assert.equal(w.openRemains(cy.characterId, r.nid), 'As a Greenhand you may loot another\'s kill only after two minutes.');
     ticks(w, 125); const before = units([cy]), body = unitsOn(r.cont.items); assert.equal(w.openRemains(cy.characterId, r.nid), null, 'after two minutes');
     if (r.cont.items.length) { assert.equal(w.item(cy.characterId, { op: 'takeall', from: r.nid }), null); assert.deepEqual(sorted(units([cy])), sorted(sum(before, body))); }
     assert.ok(canWalk(w, cy));

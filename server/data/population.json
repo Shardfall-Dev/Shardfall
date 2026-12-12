@@ -1,6 +1,6 @@
 {
  "format": 1,
- "build": "0.275",
+ "build": "0.277",
  "world": "d09a80a0",
  "groundSha256": "99b6064c8d8c15a6bb5dc1960a02c7b8750dafbe2d4280ded4adda3fa00c7e57",
  "sightBlock": [
@@ -4445,6 +4445,56 @@
     "night": true,
     "wait": 40
    }
+  },
+  "wreckcrab": {
+   "n": "wreck crab",
+   "size": 0.9,
+   "hp": 34,
+   "speed": 2.4,
+   "aggro": 6,
+   "leash": 9,
+   "reach": 1.2,
+   "atk": 35,
+   "def": 30,
+   "dmg": [
+    6,
+    12
+   ],
+   "tele": 0.6,
+   "rec": 1.4,
+   "armor": 15,
+   "diff": 30,
+   "loot": {
+    "shelldust": [
+     1,
+     2
+    ],
+    "gold": [
+     2,
+     6
+    ]
+   },
+   "skin": {
+    "meat": [
+     1,
+     1
+    ]
+   },
+   "f": "wildlife",
+   "hours": "always",
+   "temper": "territorial",
+   "hear": 4,
+   "terr": 6,
+   "social": "solo",
+   "grp": [
+    1,
+    1
+   ],
+   "resp": 60,
+   "cour": 0.7,
+   "nv": 0.5,
+   "agg": 0.5,
+   "cls": "animal"
   },
   "wyrm_brood": {
    "n": "wyrm brood",
@@ -20289,6 +20339,14 @@
    "type": "rat",
    "x": 344.5,
    "y": 963,
+   "r": 1,
+   "max": 0
+  },
+  {
+   "key": "tut:crab",
+   "type": "wreckcrab",
+   "x": 138.5,
+   "y": 168.5,
    "r": 1,
    "max": 0
   }
