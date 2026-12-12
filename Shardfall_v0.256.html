@@ -20904,14 +20904,16 @@ function bwNearStd(rr) {
 }
 /* a bearer's standard over the shoulder, and a purple glow at its feet (drawn after the body) */
 function bwCarryDraw(g, x, y, holder) {
-  const c = BW_COL[holder] || BW_COL.town, s = Math.sin(GT * 3.1 + x * .05) * 2.5;
-  g.save(); g.globalAlpha = .55; g.strokeStyle = '#b070ff'; g.lineWidth = 2; g.beginPath(); g.ellipse(x, y, 17, 8, 0, 0, 7); g.stroke(); g.globalAlpha = 1;
-  g.strokeStyle = '#5a3e22'; g.lineWidth = 3; g.beginPath(); g.moveTo(x - 9, y - 18); g.lineTo(x + 7, y - 104); g.stroke();
-  g.fillStyle = '#c9a646'; g.beginPath(); g.arc(x + 7, y - 106, 3, 0, 7); g.fill();
-  annPoly(g, c[0], [[x + 6, y - 98], [x + 30, y - 94 + s], [x + 28, y - 62 + s], [x + 5, y - 66]]); g.fillStyle = c[1]; g.fillRect(x + 10, y - 86 + s * .5, 14, 2); g.fillRect(x + 10, y - 76 + s * .5, 10, 2);
+  const c = BW_COL[holder] || ['#7a4fb0', '#e8d9a0', '#3e2766'], s = Math.sin(GT * 3.1 + x * .05) * 3;   // an unheld town's standard: the purple of a stolen banner
+  g.save(); g.globalAlpha = .6; g.strokeStyle = '#b070ff'; g.lineWidth = 2.5; g.beginPath(); g.ellipse(x, y, 18, 8.5, 0, 0, 7); g.stroke(); g.globalAlpha = 1;
+  g.strokeStyle = '#2a1c10'; g.lineWidth = 5; g.beginPath(); g.moveTo(x - 10, y - 14); g.lineTo(x + 9, y - 128); g.stroke();
+  g.strokeStyle = '#7a5530'; g.lineWidth = 3; g.beginPath(); g.moveTo(x - 10, y - 14); g.lineTo(x + 9, y - 128); g.stroke();
+  g.fillStyle = '#e0bc50'; g.beginPath(); g.arc(x + 9, y - 130, 4, 0, 7); g.fill();
+  const fl = [[x + 8, y - 122], [x + 44, y - 116 + s], [x + 41, y - 70 + s], [x + 26, y - 78 + s * .7], [x + 6, y - 70]];
+  g.strokeStyle = 'rgba(10,6,4,.85)'; g.lineWidth = 2; g.beginPath(); fl.forEach((q, i) => i ? g.lineTo(q[0], q[1]) : g.moveTo(q[0], q[1])); g.closePath(); g.stroke();
+  annPoly(g, c[0], fl); g.fillStyle = c[1]; g.fillRect(x + 12, y - 108 + s * .5, 24, 3); g.fillRect(x + 12, y - 96 + s * .5, 18, 3); g.fillRect(x + 20, y - 104 + s * .5, 6, 10);
   g.restore();
 }
-
 /* the banner stone (or standard) beside you */
 const bwNearStone = rr => P ? BW.stones.find(s => Math.hypot(s.x - P.x, s.y - P.y) <= rr) : null;
 const bwNearPedestal = rr => P ? BW.pedestals.find(s => Math.hypot(s.x - P.x, s.y - P.y) <= rr) || BW.plinths.find(s => Math.hypot(s.x - P.x, s.y - P.y) <= rr) : null;
@@ -26092,6 +26094,7 @@ function owStdPanel() {
   return ['Standard', h];
 }
 PANELS.bwstd = owStdPanel;
+Object.assign(window.__SF, { owStdPanel, owStdNews, owStdCarrier, owStdOnw: o => { ONW = o; } });   // for the browser suites (a page only fools itself: the server decides)
 function owStdOpen(at) { const W = ONW; if (!W || !W.bannerOn) return log('The banner war is not open on this server.', '#ffb070'); W.stdAt = at; openPanel('bwstd'); }
 function owBannerOpen(stone) {
   const W = ONW; if (!W || !W.bannerOn) return log('The banner war is not open on this server.', '#ffb070');

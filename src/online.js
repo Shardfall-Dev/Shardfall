@@ -1933,6 +1933,7 @@ function owStdPanel() {
   return ['Standard', h];
 }
 PANELS.bwstd = owStdPanel;
+Object.assign(window.__SF, { owStdPanel, owStdNews, owStdCarrier, owStdOnw: o => { ONW = o; } });   // for the browser suites (a page only fools itself: the server decides)
 function owStdOpen(at) { const W = ONW; if (!W || !W.bannerOn) return log('The banner war is not open on this server.', '#ffb070'); W.stdAt = at; openPanel('bwstd'); }
 function owBannerOpen(stone) {
   const W = ONW; if (!W || !W.bannerOn) return log('The banner war is not open on this server.', '#ffb070');
