@@ -5,7 +5,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="screen-orientation" content="landscape">
-<title>Shardfall v0.273</title>
+<title>Shardfall v0.275</title>
 
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@400;600;700&family=Alegreya+Sans:wght@400;500;700&family=Cinzel:wght@600;700&display=swap" rel="stylesheet">
@@ -7763,17 +7763,22 @@ const ENV_COL={"wall_saltstone_x": [[0, -0.075, 1, 0.075]], "wall_saltstone_z": 
      a ship's live state: { id, kind, x, y, f, anchor (true: down), cmd: null or an order's move ('fwd', 'back', 'left', 'right',
      'fl', 'fr', 'bl', 'br'), left: tiles still to go for a "one" order (undefined: until stopped) } */
   S.MOVES = { fwd: [1, 0], back: [-1, 0], left: [0, -1], right: [0, 1], fl: [1, -1], fr: [1, 1], bl: [-1, -1], br: [-1, 1] };
-  /* one step of dt seconds: { dx, dy, stop: null | 'blocked' | 'arrived' }; the ship's x, y change only when the new place is clear */
+  const own = (o, k) => typeof k === 'string' && Object.prototype.hasOwnProperty.call(o, k);   // never an inherited name (QA-008: "constructor")
+  S.move = c => own(S.MOVES, c) ? S.MOVES[c] : null;
+  S.SWEEP = 0.5;           // the longest stretch of one step checked as a whole: a long step (a slow frame offline) is checked along its way
+  /* one step of dt seconds: { dx, dy, stop: null | 'blocked' | 'arrived' }; the ship's x, y change only when the new place is clear.
+     dx, dy are always where she ended minus where she began (QA-001: the snap after a "one" order is part of her move, so whoever
+     is carried by them stays on the same spot of her deck) */
   S.step = (s, dt, sea, others) => {
-    if (s.anchor || !s.cmd || !S.MOVES[s.cmd]) return { dx: 0, dy: 0, stop: null };
-    const k = S.kind(s.kind), m = S.MOVES[s.cmd], len = Math.hypot(m[0], m[1]), sp = k.speed * (s.cmd === 'fwd' ? 1 : S.SIDE_SPEED);
+    const m = S.move(s.cmd); if (s.anchor || !m) return { dx: 0, dy: 0, stop: null };
+    const k = S.kind(s.kind), len = Math.hypot(m[0], m[1]), sp = k.speed * (s.cmd === 'fwd' ? 1 : S.SIDE_SPEED);
     let dist = sp * dt; if (s.left !== undefined) dist = Math.min(dist, s.left);
     const d = S.bow(s.f), r = S.star(s.f), ux = (m[0] * d[0] + m[1] * r[0]) / len, uy = (m[0] * d[1] + m[1] * r[1]) / len;
-    const nx = s.x + ux * dist, ny = s.y + uy * dist;
-    if (S.clearRefusal(sea, s.kind, nx, ny, s.f, others, s.id)) { s.cmd = null; delete s.left; return { dx: 0, dy: 0, stop: 'blocked' }; }
-    s.x = nx; s.y = ny;
-    if (s.left !== undefined) { s.left -= dist; if (s.left <= 1e-6) { s.cmd = null; delete s.left; S.snap(s, sea, others); return { dx: ux * dist, dy: uy * dist, stop: 'arrived' }; } }
-    return { dx: ux * dist, dy: uy * dist, stop: null };
+    const x0 = s.x, y0 = s.y, n = Math.max(1, Math.ceil(dist / S.SWEEP));
+    for (let i = 1; i <= n; i++) if (S.clearRefusal(sea, s.kind, x0 + ux * dist * i / n, y0 + uy * dist * i / n, s.f, others, s.id)) { s.cmd = null; delete s.left; return { dx: 0, dy: 0, stop: 'blocked' }; }
+    s.x = x0 + ux * dist; s.y = y0 + uy * dist;
+    if (s.left !== undefined) { s.left -= dist; if (s.left <= 1e-6) { s.cmd = null; delete s.left; S.snap(s, sea, others); return { dx: s.x - x0, dy: s.y - y0, stop: 'arrived' }; } }
+    return { dx: s.x - x0, dy: s.y - y0, stop: null };
   };
   /* to the nearest tile middle (after a "one" order, and before turning) when that place is clear */
   S.snap = (s, sea, others) => { const x = Math.floor(s.x) + 0.5, y = Math.floor(s.y) + 0.5; if (!sea || !S.clearRefusal(sea, s.kind, x, y, s.f, others, s.id)) { s.x = x; s.y = y; } };
@@ -7799,7 +7804,7 @@ const ENV_COL={"wall_saltstone_x": [[0, -0.075, 1, 0.075]], "wall_saltstone_z": 
     if (['come about', 'turn around', 'about'].includes(t)) return { op: 'turn', q: 2 };
     if (['drop anchor', 'lower anchor', 'anchor'].includes(t)) return { op: 'anchor', down: true };
     if (['raise anchor', 'weigh anchor', 'lift anchor'].includes(t)) return { op: 'anchor', down: false };
-    const one = ONE.test(t), base = t.replace(ONE, '').replace(/^one\s+/, ''), mv = MOVE_WORDS[base];
+    const one = ONE.test(t), base = t.replace(ONE, '').replace(/^one\s+/, ''), mv = own(MOVE_WORDS, base) ? MOVE_WORDS[base] : null;
     if (mv) return { op: 'move', move: mv, one: one || /^one\s+/.test(t) };
     return null;
   };
@@ -7816,7 +7821,7 @@ const ENV_COL={"wall_saltstone_x": [[0, -0.075, 1, 0.075]], "wall_saltstone_z": 
     if (s.anchor) return { line: S.LINES.anchorDown };
     if (o.op === 'turn') { const was = { x: s.x, y: s.y }; S.snap(s, sea, others); const fn = S.turn(s, o.q, sea, others); if (!fn) { s.x = was.x; s.y = was.y; return { line: S.LINES.cantTurn }; }
       s.cmd = null; delete s.left; const dx = s.x - was.x, dy = s.y - was.y; return { line: S.LINES.aye, turn: (x, y) => fn(x + dx, y + dy) }; }
-    if (o.op === 'move' && S.MOVES[o.move]) { s.cmd = o.move; if (o.one) s.left = 1; else delete s.left; return { line: S.LINES.aye }; }
+    if (o.op === 'move' && S.move(o.move)) { s.cmd = o.move; if (o.one) s.left = 1; else delete s.left; return { line: S.LINES.aye }; }
     return { line: null };
   };
 
@@ -23248,8 +23253,15 @@ function shipsTick(dt) {
   if (GT > SHIPV.wearAt) { SHIPV.wearAt = GT + 5; for (const s of SHIPV.list.slice()) if (SHX.sinks(s, GT)) shipSink(s); }
   shipBar(shipOf(P) || shipNear(SHX.BOARD_REACH));
 }
+/* standable ground beside the shrine nearest (x, y) (SHRINES, src/game.js) */
+function shipShrineLand(x, y) {
+  let best = null, bd = Infinity; for (const h of SHRINES) { const d = Math.hypot(h.x - x, h.y - y); if (d < bd) { bd = d; best = h; } }
+  return best ? SHX.landNear(best.x + .5, best.y + .5, 8, shipLand) : null;
+}
 function shipSink(s) {
-  for (const e of ents) if (!e.gone && e.ship === s.id) { const land = SHX.landNear(s.x, s.y, 40, shipLand); if (land) shipPut(e, null, land); else delete e.ship; }
+  /* QA-009: everyone aboard goes ashore however far out she lies: the nearest land within 40, else beside the nearest shrine */
+  const land = SHX.landNear(s.x, s.y, 40, shipLand) || shipShrineLand(s.x, s.y);
+  for (const e of ents) if (!e.gone && e.ship === s.id) { if (!land) { delete e.ship; continue; } shipPut(e, null, e === P ? land : SHX.landNear(land[0], land[1], 2.5, shipLand) || land); }
   SHIPV.list.splice(SHIPV.list.indexOf(s), 1);
   log(`${s.name} has sunk from neglect, and her hold with her.`, '#ff6a5a'); save();
 }
@@ -26812,7 +26824,7 @@ if (typeof window !== 'undefined' && window.__GM) Object.assign(window.__GM, { i
   };
   return M;
 });
-const SF_RELEASE = {"build":"0.273","protocol":8,"rules":"5acba39b3918253af98ca47dcb3456cc613795912cc408e3703bad0390b23640"};
+const SF_RELEASE = {"build":"0.275","protocol":8,"rules":"5acba39b3918253af98ca47dcb3456cc613795912cc408e3703bad0390b23640"};
 /* ---------- online play (Server Foundation v1): accounts, the online roster and the alpha presence lobby ----------
    The title screen offers Play Offline (the single-player game, saved in this browser, exactly as before) and Play Online.
    Online talks to the Shardfall server on the same origin (server/; docs/server/). It never reads or writes the offline save
