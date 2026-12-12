@@ -1,6 +1,6 @@
 {
  "format": 1,
- "build": "0.279",
+ "build": "0.281",
  "world": "d09a80a0",
  "W": 2620,
  "H": 1520,
@@ -2323,7 +2323,7 @@
       "id": "dagger",
       "qty": 1,
       "starter": true,
-      "worn": 0.55
+      "worn": 0.85
      },
      {
       "id": "repairkit",
