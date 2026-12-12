@@ -3282,7 +3282,7 @@ function renderLog() { const el = $('#log'); if (!el) return; el.innerHTML = LOG
 let PANEL = null, PTAB = null, ASSIGN = null, lootFar = false;   // lootFar: the open loot window is out of reach (2 m), its note shown
 function resetInput() { PT = null; JOY.on = false; JOY.sprint = false; RMB.on = false; for (const key in KEYS) KEYS[key] = 0; }
 addEventListener('blur', resetInput);
-function openPanel(k, tab) { if (k === 'gear') { openCharacter(); return; } resetInput(); PANEL = k; PTAB = tab || null; renderPanel(true); }   // v0.64: Gear, Equip and the paper doll are one Character window
+function openPanel(k, tab) { if (k === 'gear') { openCharacter(); return; } resetInput(); PANEL = k; PTAB = tab || null; if (k === 'help' && P && P.cx && !(typeof ONW !== 'undefined' && ONW)) questEvent({ type: 'help' }); renderPanel(true); }   // batch 5: Where to Turn (online the server counts the Help page)   // v0.64: Gear, Equip and the paper doll are one Character window
 function closePanel() { PANEL = null; const el = $('#panel'); el.hidden = true; el._h = ''; if (P) P.lootOpen = null; }
 const btn = (a, label, data, cls) => `<button class="btn sm ${cls || ''}" data-a="${a}"${Object.entries(data || {}).map(([k, v]) => ` data-${k}="${esc(v)}"`).join('')}>${label}</button>`;
 const iname = it => (it.qty > 1 ? it.qty + ' × ' : '') + SF.itemName(it) + (it.q ? ` (grade ${it.q + 1})` : '') + (it.quality === 'exceptional' ? ' · exceptional' : '') + (it.maker ? ` · by ${it.maker}` : '') + (SF.WORK_TOOLS[it.id] && !SF.ITEMS[it.id].stack ? ` · ${SF.toolUses(it)} uses` : '') + (it.cond !== undefined && SF.WEARABLE(it.id) ? ` · ${Math.round(it.cond)}/${it.maxc || 100}${it.cond <= 0 ? ' broken' : it.cond < .2 * (it.maxc || 100) ? ' worn' : ''}` : '') + (it.venom ? ` · venom ×${it.venom.charges}` : '') + (SF.weaponOf(it) ? ` · ${SF.weaponSkillName(it)}` : '');
@@ -3712,17 +3712,17 @@ TASKS.survey = t => {
 /* ---------- guild quests (§8): a sibling dictionary beside quest.beacon ---------- */
 const GUILDS = [
   { k: 'abmine', n: 'The King’s Mine', npc: 'miner', town: 'abeerdoom', who: 'Greta Delve, mine foreman', where: 'at the King’s Mine', buys: 'Teaches mining. Her miners work the mountain face by the mine mouth and smelt at the mine forge.', q: ['FI1'] },
-  { k: 'abbarracks', n: 'The Royal Barracks', npc: 'trainer', town: 'abeerdoom', who: 'Sergeant-at-arms Roderic Hale', where: 'in the Royal Barracks, in the castle courtyard', buys: 'Teaches the weapon skills. Drills recruits for the watch in the yard by the barracks.', q: ['BW1', 'CG1', 'WM1', 'LW1'] },
-  { k: 'abforgeyard', n: 'The Mine Forge', npc: 'smith', town: 'abeerdoom', who: 'Tobias Ironhand, mine-forge smith', where: 'at the mine forge, west of the King’s Mine mouth', buys: 'Teaches smithing. Forges blades for Hammer & Mail.', q: ['ED1'] },
-  { k: 'abbank', n: 'The West Bank', npc: 'banker', town: 'abeerdoom', who: 'Aldous Penwright, West Bank banker', where: 'at the West Bank, on the Exchange', buys: 'Keeps your gold and goods safe, at every bank in Anniabreen.', q: ['BK1'] },
-  { k: 'abprov', n: 'Brightwater Provisions', npc: 'provisioner', town: 'abeerdoom', who: 'Hal Brightwater, provisioner', where: 'at Brightwater Provisions, by the Exchange', buys: 'Sells tools and supplies, and buys what you carry in.', q: ['FP1'] },
+  { k: 'abbarracks', n: 'The Royal Barracks', npc: 'trainer', town: 'abeerdoom', who: 'Sergeant-at-arms Roderic Hale', where: 'in the Royal Barracks, in the castle courtyard', buys: 'Teaches the weapon skills. Drills recruits for the watch in the yard by the barracks.', q: ['BW1', 'CG1', 'WM1', 'LW1', 'PT1'] },
+  { k: 'abforgeyard', n: 'The Mine Forge', npc: 'smith', town: 'abeerdoom', who: 'Tobias Ironhand, mine-forge smith', where: 'at the mine forge, west of the King’s Mine mouth', buys: 'Teaches smithing. Forges blades for Hammer & Mail.', q: ['ED1', 'RP1'] },
+  { k: 'abbank', n: 'The West Bank', npc: 'banker', town: 'abeerdoom', who: 'Aldous Penwright, West Bank banker', where: 'at the West Bank, on the Exchange', buys: 'Keeps your gold and goods safe, at every bank in Anniabreen.', q: ['BK1', 'NT1', 'NB1', 'ES1', 'GD1'] },
+  { k: 'abprov', n: 'Brightwater Provisions', npc: 'provisioner', town: 'abeerdoom', who: 'Hal Brightwater, provisioner', where: 'at Brightwater Provisions, by the Exchange', buys: 'Sells tools and supplies, and buys what you carry in.', q: ['FP1', 'VD1'] },
   { k: 'abwhite', n: 'House of the White Hand', npc: 'healer', town: 'abeerdoom', who: 'Brother Cael, healer', where: 'at the House of the White Hand', buys: 'Teaches healing and tends the hurt.', q: ['BD1'] },
   { k: 'abmercy', n: 'Mercy House', npc: 'healer', town: 'abeerdoom', who: 'Sister Ilse, healer', where: 'at Mercy House', buys: 'Teaches healing, and speaks for the dead.', q: ['LS1'] },
-  { k: 'abspire', n: 'The Azure Spire', npc: 'mage', town: 'abeerdoom', who: 'Magister Vell Arrant, mage', where: 'at the Azure Spire', buys: 'Teaches Magery, Evaluating Intelligence and Meditation.', q: ['MG1'] },
-  { k: 'abmews', n: 'The King’s Mews', npc: 'stable', town: 'abeerdoom', who: 'Rolf Tanager, stablemaster', where: 'at the King’s Mews', buys: 'Teaches taming, lore, veterinary and herding.', q: ['TM1'] },
-  { k: 'abjoinery', n: 'Hartwood’s Joinery', npc: 'carpenter', town: 'abeerdoom', who: 'Edwin Hartwood, joiner', where: 'at Hartwood’s Joinery', buys: 'Sells hatchets, boards and shields, and wants good timber.', q: ['TJ1'] },
-  { k: 'abfishhall', n: 'Netmenders’ Fish Hall', npc: 'fishmonger', town: 'abeerdoom', giver: 'Dunstan Reel', who: 'Dunstan Reel, fishmonger', where: 'at the Netmenders’ Fish Hall', buys: 'Buys fresh fish, and sells rods.', q: ['FS1'] },
-  { k: 'aboutfit', n: 'The Exchange Hall outfitters', npc: 'outfitter', town: 'abeerdoom', who: 'Wendel Crane, outfitter', where: 'at the Exchange Hall', buys: 'Sells bedrolls, kindling and travel gear.', q: ['CF1'] },
+  { k: 'abspire', n: 'The Azure Spire', npc: 'mage', town: 'abeerdoom', who: 'Magister Vell Arrant, mage', where: 'at the Azure Spire', buys: 'Teaches Magery, Evaluating Intelligence and Meditation.', q: ['MG1', 'VY1'] },
+  { k: 'abmews', n: 'The King’s Mews', npc: 'stable', town: 'abeerdoom', who: 'Rolf Tanager, stablemaster', where: 'at the King’s Mews', buys: 'Teaches taming, lore, veterinary and herding.', q: ['TM1', 'ST1'] },
+  { k: 'abjoinery', n: 'Hartwood’s Joinery', npc: 'carpenter', town: 'abeerdoom', who: 'Edwin Hartwood, joiner', where: 'at Hartwood’s Joinery', buys: 'Sells hatchets, boards and shields, and wants good timber.', q: ['TJ1', 'CR1', 'HS1'] },
+  { k: 'abfishhall', n: 'Netmenders’ Fish Hall', npc: 'fishmonger', town: 'abeerdoom', giver: 'Dunstan Reel', who: 'Dunstan Reel, fishmonger', where: 'at the Netmenders’ Fish Hall', buys: 'Buys fresh fish, and sells rods.', q: ['FS1', 'CK1'] },
+  { k: 'aboutfit', n: 'The Exchange Hall outfitters', npc: 'outfitter', town: 'abeerdoom', who: 'Wendel Crane, outfitter', where: 'at the Exchange Hall', buys: 'Sells bedrolls, kindling and travel gear.', q: ['CF1', 'HL1'] },
   { k: 'abkingsrest', n: 'The King’s Rest', npc: 'innkeeper', town: 'abeerdoom', giver: 'Maud Ashgrove', season: 'hearthwake', who: 'Maud Ashgrove, innkeeper', where: 'at the King’s Rest inn', buys: 'Keeps the King’s Rest, and its great hearth, which burns till dawn on the longest night.', q: ['HW1', 'HW2', 'HW3'] },   // Hearthwake (winter event, shared/hearthwake.js): shown only while the feast runs
   { k: 'abdock', n: 'The Docks', npc: 'rogue', town: 'abeerdoom', who: 'Nell Cutter, dock fixer', where: 'on the Silver Net quay', buys: 'Teaches hiding, lockpicking and stealing, no questions asked.', q: ['HD1'] },
   { k: 'mining', n: 'Mining', npc: 'assay', who: 'Dena, assaymaster', buys: 'Buys named ore and ingots, and pays for prospecting.', q: ['M1'] },
@@ -3911,6 +3911,68 @@ const GQD = {
       { t: 'Mend the chipped practice dagger at an anvil or forge with a repair kit (use the repair option on it in your pack; gear of your own wears the same way)', short: 'Mend the practice dagger', need: 1, ev: e => e.type === 'repair' ? 1 : 0, at: () => gqNpc(GQD.RP1) }],
     reward: { gold: 15 }, done: '“Good as it will get. Mend early, mend often, and buy new when the maximum falls too low.”',
     next: 'More starter errands open in a later build.' },
+  /* Starter lessons, batch 5 (Stage 8): travel by moongate, boat or ferry, the bank's notice board and escorts, parties, guilds, house
+     land, hired vendors and Help. Steps count questEvent 'voyage' {kind}, 'board' {op: pin}, 'escort' {op: take | done}, 'party' {op: join},
+     'guild' {op: roll | join}, 'house' {op: survey, ok}, 'vendor' {op: buy} and 'help' (server/src/world/quests.ts too). online: the
+     work is given only in the online realm (parties, guilds, houses and hired vendors are not in the offline game). */
+  VY1: { id: 'VY1', guild: 'abspire', npc: 'mage', town: 'abeerdoom', giver: 'Magister Vell Arrant', skill: 'magery', min: 0, plain: true, n: 'Roads of Light and Water',
+    say: '“Walking is honest, but the realm is wide. Three roads save your legs: the public moongates, which shimmer outside every great town (ours stands east of the East Gate); the boats and ferries, whose crews carry you for nothing; and, one day, your own runes. Step through the gate, look about you, and come back the same way. Mind that a gate will not take you in the middle of a fight, nor a ghost.”',
+    grant: [],
+    steps: [
+      { t: 'Travel by moongate, boat or ferry, there and back (walk into the shimmer east of the East Gate and choose a town; or talk to a captain or ferry hand)', short: 'Travel by gate or boat, there and back', need: 2, ev: e => e.type === 'voyage' ? 1 : 0, at: () => gqNpc(GQD.VY1) }],
+    reward: { gold: 15 }, done: '“There and back, and not a blister. The gates go to every great town; learn their names.”',
+    next: 'More starter errands open in a later build.' },
+  NB1: { id: 'NB1', guild: 'abbank', npc: 'banker', town: 'abeerdoom', giver: 'Aldous Penwright', after: 'BK1', skill: 'itemidentification', min: 0, plain: true, n: 'Word on the Board',
+    say: '“Every bank keeps a notice board. Folk pin what they sell, what they seek and who they are looking for; it stays up a week. Open the board here at my counter (Notice board), give your notice a title and a few honest words, and pin it. Mind your words: the whole town reads them.”',
+    grant: [],
+    steps: [
+      { t: 'Pin a notice on the bank’s board (talk to the banker, Notice board, a title and a few words, Pin)', short: 'Pin a notice', need: 1, ev: e => e.type === 'board' && e.op === 'pin' ? 1 : 0, at: () => gqNpc(GQD.NB1) }],
+    reward: { gold: 10 }, done: '“Pinned and read already, I should think. Look at the board when you pass: work is often waiting there.”',
+    next: 'Aldous also knows travellers who need an escort (Safe Passage).' },
+  ES1: { id: 'ES1', guild: 'abbank', npc: 'banker', town: 'abeerdoom', giver: 'Aldous Penwright', after: 'NB1', skill: 'tactics', min: 0, plain: true, n: 'Safe Passage',
+    say: '“The board also lists travellers who will pay to be walked to another town: a merchant, a pilgrim, now and then a noble. Take one on, keep them close and alive, and the banker at the other end pays you their fee. They lose their nerve if beasts come near, and they will not wait for ever. The road to Brackenwold is the gentlest.”',
+    grant: [],
+    steps: [
+      { t: 'Take on a traveller at a bank’s notice board (Notice board, Escort)', short: 'Take on a traveller', need: 1, ev: e => e.type === 'escort' && e.op === 'take' ? 1 : 0, at: () => gqNpc(GQD.ES1) },
+      { t: 'Bring a traveller safely to the bank of the town they asked for, then claim the fee there', short: 'Bring a traveller safely', need: 1, ev: e => e.type === 'escort' && e.op === 'done' ? 1 : 0, at: () => gqNpc(GQD.ES1) }],
+    reward: { gold: 20 }, done: '“Delivered whole, and paid at the far end. Honest work, and the roads are safer for it.”',
+    next: 'More starter errands open in a later build.' },
+  PT1: { id: 'PT1', guild: 'abbarracks', npc: 'trainer', town: 'abeerdoom', giver: 'Sergeant-at-arms Roderic Hale', skill: 'tactics', min: 0, plain: true, online: true, n: 'Shoulder to Shoulder',
+    say: '“Nobody clears a crypt alone. Choose another adventurer, press ⋯ and Invite to party, or say yes when one asks you. A party shares what it sees: members on the map, their health, and loot rights you set yourselves. Find a friend in the yard and stand together. This is work for the online realm, where other folk walk.”',
+    grant: [],
+    steps: [
+      { t: 'Join a party, or have someone join yours (choose a player, ⋯, Invite to party; or accept an invitation)', short: 'Join a party', need: 1, ev: e => e.type === 'party' && e.op === 'join' ? 1 : 0, at: () => gqNpc(GQD.PT1) }],
+    reward: { gold: 15 }, done: '“Two blades, one fight. Keep the habit, and keep each other standing.”',
+    next: 'More starter errands open in a later build.' },
+  GD1: { id: 'GD1', guild: 'abbank', npc: 'banker', town: 'abeerdoom', giver: 'Aldous Penwright', after: 'BK1', skill: 'itemidentification', min: 0, plain: true, online: true, n: 'The Roll of Guilds',
+    say: '“A guild is a sworn company: its name over your head, its fellows at your side, its wars fought lawfully. Every guild’s Charter Stone sits in the bank’s registry, and anyone may read the roll. Open it here at my counter (Guild charter, Read the guild roll). If a guild takes your fancy, ask its master or an officer to invite you. This is work for the online realm.”',
+    grant: [],
+    steps: [
+      { t: 'Read the roll of guilds at a bank (talk to the banker, Guild charter, Read the guild roll), or join a guild', short: 'Read the guild roll', need: 1, ev: e => e.type === 'guild' ? 1 : 0, at: () => gqNpc(GQD.GD1) }],
+    reward: { gold: 10 }, done: '“Choose slowly: a guild at war is a guild whose enemies may strike you anywhere, in town too.”',
+    next: 'More starter errands open in a later build.' },
+  HS1: { id: 'HS1', guild: 'abjoinery', npc: 'carpenter', town: 'abeerdoom', giver: 'Edwin Hartwood', skill: 'carpentry', min: 0, plain: true, online: true, n: 'A Plot of One’s Own',
+    say: '“One day you will want walls of your own. Houses stand on open wild land: never in a town, never on guarded ground nor the starter fields by our gates, and only one to an account. Before you buy a deed, walk the land with a surveyor’s rod: it shows where a house may stand and why not. Here is a rod, if you have none. Use it from your pack, walk past the farms, and find good land. This is work for the online realm.”',
+    grant: [{ id: 'survey_rod', qty: 1, ifNone: true }],
+    steps: [
+      { t: 'Survey the land with a surveyor’s rod (Survey land on the rod in your pack, then walk or tap the ground)', short: 'Survey land with the rod', need: 1, ev: e => e.type === 'house' && e.op === 'survey' ? 1 : 0, at: () => gqNpc(GQD.HS1) },
+      { t: 'Find a spot where the rod shows the land is good for a house (out past the starter fields, on open wild ground)', short: 'Find land good for a house', need: 1, ev: e => e.type === 'house' && e.op === 'survey' && e.ok ? 1 : 0, at: () => gqNpc(GQD.HS1) }],
+    reward: { gold: 15 }, done: '“Good land, and you found it yourself. Deeds come from the architect in Mynoc; the upkeep is weekly, so mind your bank.”',
+    next: 'More starter errands open in a later build.' },
+  VD1: { id: 'VD1', guild: 'abprov', npc: 'provisioner', town: 'abeerdoom', giver: 'Hal Brightwater', after: 'FP1', skill: 'itemidentification', min: 0, plain: true, online: true, n: 'Another’s Stall',
+    say: '“Not every shop is mine. Folk who own a house hire vendors to sell for them while they are away, at whatever price they set. Talk to a hired vendor, look over the goods and buy something, even something small. Prices are the owner’s, not the market’s: compare before you pay. This is work for the online realm.”',
+    grant: [],
+    steps: [
+      { t: 'Buy something from a player’s hired vendor (talk to the vendor, choose an item, Buy)', short: 'Buy from a hired vendor', need: 1, ev: e => e.type === 'vendor' && e.op === 'buy' ? 1 : 0, at: () => gqNpc(GQD.VD1) }],
+    reward: { gold: 10 }, done: '“A fair deal, I hope. Hire your own vendor one day, and you can sell while you sleep.”',
+    next: 'More starter errands open in a later build.' },
+  HL1: { id: 'HL1', guild: 'aboutfit', npc: 'outfitter', town: 'abeerdoom', giver: 'Wendel Crane', skill: 'camping', min: 0, plain: true, n: 'Where to Turn',
+    say: '“Before the road, know where to turn when it goes wrong. The menu holds a How to play page (Options, How to play) with the keys and the rules. In the online realm the Help button on the bar pages a Game Master, reports someone who harasses you, or walks you to the nearest town if you are truly stuck. Open it once, so you know where it is.”',
+    grant: [],
+    steps: [
+      { t: 'Open Help (Options, How to play; in the online realm the Help button on the bar)', short: 'Open Help', need: 1, ev: e => e.type === 'help' ? 1 : 0, at: () => gqNpc(GQD.HL1) }],
+    reward: { gold: 10 }, done: '“Good. Nobody is ever truly lost while someone can hear them call.”',
+    next: 'More starter errands open in a later build.' },
   /* Hearthwake (the winter launch event, shared/hearthwake.js, docs/design/HEARTHWAKE.md): Maud Ashgrove's three errands, in order,
      offered only while the feast runs (season); once taken they can be finished after it. Deliveries leave the pack (a sink), the
      greetings count 'talk', the restless dead count 'kill' by your own weapon (server/src/world/quests.ts too). */
@@ -4002,6 +4064,7 @@ function gqAt(id) { const d = GQD[id], n = P.talkTo; if (d && npcAvail(n) && !P.
 function gqAccept(id) {
   const d = GQD[id]; if (gq(id).s !== 'none') return; if (gqSeasonOff(id)) return log(`${SF_HEARTHWAKE.NAME} is over. ${d.giver || 'The giver'} has that work again from ${SF_HEARTHWAKE.opensText()}.`, '#ffb070'); if (sv(d.skill) < d.min) return log(`Needs ${SF.SKILL[d.skill].n} ${d.min}.`, '#ffb070');
   if (d.after && gq(d.after).s !== 'done') return log(`Finish ${GQD[d.after].n} first.`, '#ffb070');
+  if (gqOnlineOnly(id)) return log(GQ_ONLINE_ONLY, '#ffb070');
   if (!gqGrant(gqGrantList(d))) return log('Your pack is too full to take the practice materials. Make room first.', '#ffb070');
   gqAll()[id] = { s: 'active', p: [], at: GT }; P.cx.track = id; snd('quest.accept');
   log(`Quest accepted: ${d.n}.`, '#ffe08a'); if (id === 'BW1') log(`Hale points out of the door: “The yard, south of the barracks. ${tutMelee(wDef()) ? 'Weapon in hand, war mode, and go.' : 'Take the sword from your pack in hand first.'}”`, '#b6a68a'); if (id === 'CG1') log(tutDay() ? 'The cemetery gate is north of the castle, past the north road. Daylight: a good time to go.' : 'It is night. More of the dead walk in the cemetery now; Hale would wait for day.', '#b6a68a'); if (id === 'ED1') log('Tobias’s anvil stands beside the mine forge. Open crafting there: Weapons, then Dagger, in iron.', '#b6a68a'); if (id === 'FI1') log('Take your own pickaxe to the mountain face by the King’s Mine mouth. Hal Brightwater sells one if you have none.', '#b6a68a'); if (id === 'M1' || id === 'S1') log('You may use the guild pick at the marked Quay faces' + (id === 'S1' ? ', and Mara\'s tongs at her anvil.' : '.'), '#b6a68a');
@@ -4046,7 +4109,7 @@ function gqBlock(id) {
   if (gqSeasonOff(id)) return '';
   const d = GQD[id], q = gq(id); let h = `<div class="sec">${esc(d.n)}${d.plain ? '' : ` <span class="note">· ${SF.SKILL[d.skill].n} ${d.min}</span>`}</div>`;
   if (q.s === 'none' && d.after && gq(d.after).s !== 'done') return h + `<p class="note">After ${esc(GQD[d.after].n)}.</p>`;
-  if (q.s === 'none') { h += `<p>${d.say}</p>`; if (d.town) h += `<p class="note">Steps: ${d.steps.map(s => esc(stepShort(s))).join('; ')}. Reward: ${esc(gqRewardText(d))}.</p>`; h += sv(d.skill) >= d.min ? `<div class="row">${btn('gqacc', 'Accept: ' + d.n, { q: id }, 'ac')}</div>` : `<p class="note">${d.under ? esc(d.under) + ' ' : ''}Come back at ${SF.SKILL[d.skill].n} ${d.min} (you have ${sv(d.skill).toFixed(1)}).</p>`; }
+  if (q.s === 'none') { h += `<p>${d.say}</p>`; if (d.town) h += `<p class="note">Steps: ${d.steps.map(s => esc(stepShort(s))).join('; ')}. Reward: ${esc(gqRewardText(d))}.</p>`; h += gqOnlineOnly(id) ? `<p class="note">${esc(GQ_ONLINE_ONLY)}</p>` : sv(d.skill) >= d.min ? `<div class="row">${btn('gqacc', 'Accept: ' + d.n, { q: id }, 'ac')}</div>` : `<p class="note">${d.under ? esc(d.under) + ' ' : ''}Come back at ${SF.SKILL[d.skill].n} ${d.min} (you have ${sv(d.skill).toFixed(1)}).</p>`; }
   else if (q.s === 'active') { h += stepList(id); h += gqReady(id) ? `<div class="row">${btn('gqclaim', d.steps.some(s => s.deliver) ? 'Hand over and claim' : 'Show and claim', { q: id }, 'ac')}</div>` : `<p class="note">${esc(npcTip(id))}</p>`; if (gqMoreOk(id)) h += `<div class="row">${btn('gqmore', 'Ask for more practice iron', { q: id })}</div>`; }
   else { h += `<p>${d.done}</p>`; if (gqOwed(id)) h += `<div class="row">${btn('gqpay', 'Collect ' + (q.pending ? q.pending + ' gold' : 'your reward') + ((q.pendingItems || []).length ? ' and ' + q.pendingItems.map(i => i.n || SF.ITEMS[i.id].n.toLowerCase()).join(', ') : ''), { q: id }, 'ac')}</div>`; h += `<p class="note">${esc(d.next)}</p>`; }
   return h;
@@ -4060,6 +4123,9 @@ function guildPanel() {
 /* a giver who also teaches or sells (Greta Delve) keeps her lessons; her quest sits under them */
 const gqHere = n => Object.keys(GQD).filter(id => GQD[id].town && gqGiver(GQD[id], n) && !gqSeasonOff(id));
 /* Hearthwake (shared/hearthwake.js): a seasonal quest not yet taken is offered only while its feast runs (src/hearthwake.js hwOn) */
+/* batch 5: parties, guilds, houses and hired vendors live only in the online realm; offline their work is shown, never taken */
+const GQ_ONLINE_ONLY = 'This work is given in the online realm only.';
+function gqOnlineOnly(id) { const d = GQD[id]; return !!(d && d.online && !(typeof ONW !== 'undefined' && ONW)); }
 function gqSeasonOff(id) { const d = GQD[id]; return !!(d && d.season && gq(id).s === 'none' && !(typeof hwOn === 'function' && hwOn())); }
 /* Tobias tops up the practice iron once, when every bar or strap he gave is spent and no dagger came of it */
 const gqMoreOk = id => id === 'ED1' && gq(id).s === 'active' && gqStep(id) === 0 && !gq(id).more && (SF.count(P.pack, 'ironbar') < 1 || SF.count(P.pack, 'strap') < 1);
@@ -4109,7 +4175,7 @@ function guildJournal() {
     for (const id of G.q) { if (gqSeasonOff(id)) continue; const d = GQD[id], q = gq(id), tr = P.cx.track === id;
       const tb = q.s !== 'done' ? btn('gqtrack', tr ? 'Tracking' : 'Track', { q: id }, tr ? 'ac' : '') : '';
       if (q.s === 'none' && d.after && gq(d.after).s !== 'done') h += `<div class="row"><span class="nm" style="opacity:.6"><b>${esc(d.n)}</b> <span class="note">after ${esc(GQD[d.after].n)}</span></span></div>`;
-      else if (q.s === 'none') h += `<div class="row"><span class="nm"><b>${esc(d.n)}</b> <span class="note">${d.plain ? '' : SF.SKILL[d.skill].n + ' ' + d.min + ' · '}speak to ${esc(G.who.split(',')[0])}</span></span>${tb}</div>`;
+      else if (q.s === 'none') h += `<div class="row"><span class="nm"><b>${esc(d.n)}</b> <span class="note">${d.plain ? '' : SF.SKILL[d.skill].n + ' ' + d.min + ' · '}${gqOnlineOnly(id) ? 'online realm only' : 'speak to ' + esc(G.who.split(',')[0])}</span></span>${gqOnlineOnly(id) ? '' : tb}</div>`;
       else if (q.s === 'active') h += `<div class="row"><span class="nm"><b>${esc(d.n)}</b>${gqReady(id) ? ' <span class="note">ready to hand in</span>' : ''}</span>${tb}</div>` + stepList(id);
       else h += `<div class="row"><span class="nm" style="opacity:.6"><b>${esc(d.n)}</b> · complete</span></div><p class="note">${esc(d.next)}</p>`; } }
   if (P.cx.ledger) h += ledgerHtml();

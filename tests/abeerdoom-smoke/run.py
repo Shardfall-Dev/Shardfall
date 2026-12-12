@@ -580,6 +580,21 @@ with sync_playwright() as p:
   check(r['nt1c'] == [1] and r['nt1d'] == 'done', 'A Note for the Road: write then cash a note', r)
   check(r['st1c'] == [1] and r['st1d'] == 'done', 'A Stall for a Friend: board then collect a pet', r)
   check(r['rp1g'] == 3 and r['rp1w'] and r['rp1d'] == 'done', 'Mend What Wears: three kits and a worn practice dagger on Accept, a mended piece pays', r)
+  # 10g. Stage 8 starter lessons, batch 5: a gate there and back, a notice, an escort, Help; the online-only work is shown offline, never taken
+  r = run(pg, """P.pack.items.length = 0; const near = n => { const e = npcNamed(n); tp(e.x, e.y + 1.5); talkTo(n); return e; };
+    const G = (id, p) => { gqAll()[id] = { s: 'done', p: p || [] }; };
+    near('Magister Vell Arrant'); S.ACT.gqacc({ q: 'VY1' }); const g = S.ANN.gates; S.annGateTo(g.indexOf(g.reduce((b, x) => Math.hypot(x.x - P.x, x.y - P.y) < Math.hypot(b.x - P.x, b.y - P.y) ? x : b))); out.vy1z = S.gq('VY1').p.slice();
+    S.questEvent({ type: 'voyage', kind: 'gate' }); S.questEvent({ type: 'voyage', kind: 'boat' }); near('Magister Vell Arrant'); S.ACT.gqclaim({ q: 'VY1' }); out.vy1d = S.gq('VY1').s;
+    near('Aldous Penwright'); G('BK1'); S.ACT.gqacc({ q: 'NB1' }); S.questEvent({ type: 'board', op: 'pin' }); S.ACT.gqclaim({ q: 'NB1' }); out.nb1d = S.gq('NB1').s;
+    S.ACT.gqacc({ q: 'ES1' }); S.questEvent({ type: 'escort', op: 'take' }); out.es1c = S.gq('ES1').p.slice(); S.questEvent({ type: 'escort', op: 'done' }); S.ACT.gqclaim({ q: 'ES1' }); out.es1d = S.gq('ES1').s;
+    S.ACT.gqacc({ q: 'GD1' }); out.gd1 = S.gq('GD1').s;
+    near('Wendel Crane'); S.ACT.gqacc({ q: 'HL1' }); S.openPanel('help'); S.closePanel(); near('Wendel Crane'); S.ACT.gqclaim({ q: 'HL1' }); out.hl1d = S.gq('HL1').s;
+    near('Edwin Hartwood'); S.ACT.gqacc({ q: 'HS1' }); out.hs1 = S.gq('HS1').s; out.hs1rod = SF.count(P.pack, 'survey_rod');""")
+  check(r['vy1z'] == [1] and r['vy1d'] == 'done', 'Roads of Light and Water: a trip only by gate or boat, twice', r)
+  check(r['nb1d'] == 'done', 'Word on the Board: a pinned notice pays', r)
+  check(r['es1c'] == [1] and r['es1d'] == 'done', 'Safe Passage: a traveller taken on, then brought safely', r)
+  check(r['hl1d'] == 'done', 'Where to Turn: the How to play page counts offline', r)
+  check(r['gd1'] == 'none' and r['hs1'] == 'none' and r['hs1rod'] == 0, 'guilds and house land are online-only work: never taken offline', r)
   # 11. drawing cost: Exchange Square against Mynoc's Charter Square (same viewport)
   r = pg.evaluate("""() => { const S = __SF, t = (x, y) => { S.P.x = x; S.P.y = y; S.update(.05); for (let i = 0; i < 5; i++) S.render(); /* best of five bursts: a shared CI runner stalls now and then, and the fastest burst is the real draw cost */ let best = 1e9; for (let k = 0; k < 5; k++) { const t0 = performance.now(); for (let i = 0; i < 20; i++) S.render(); best = Math.min(best, (performance.now() - t0) / 20); } return best; };
     const [mx, my] = S.annWarp(546.5, 306.5); return { square: t(414.5, 1047.5), castle: t(340.5, 990.5), docks: t(400.5, 1116.5), mynoc: t(mx, my) }; }""")
