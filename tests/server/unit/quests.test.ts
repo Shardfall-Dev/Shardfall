@@ -348,7 +348,7 @@ test('starter lessons, batch 3: logs felled, fish landed, a fire lit and a camp 
     questEvent(SF, B, a.ch, { type: 'stable', op: 'in' }); assert.match(ask(w, a, k, 'ST1', 'claim')!, /not finished/);
     questEvent(SF, B, a.ch, { type: 'stable', op: 'out' }); assert.equal(ask(w, a, k, 'ST1', 'claim'), null); assert.equal(q(a, 'ST1').s, 'done'); }
   { const { a, k } = beside(w, 'Wren16', 'Tobias Ironhand'); a.ch.pack.items.length = 0;
-    assert.equal(ask(w, a, k, 'RP1', 'accept'), null); assert.equal(SF.count(a.ch.pack, 'repairkit'), 1, 'a kit to mend with'); assert.match(ask(w, a, k, 'RP1', 'claim')!, /not finished/);
+    assert.equal(ask(w, a, k, 'RP1', 'accept'), null); assert.equal(SF.count(a.ch.pack, 'repairkit'), 3, 'kits to mend with'); { const d = a.ch.pack.items.find((x: any) => x.id === 'dagger'); assert.ok(d && d.starter && d.cond < d.maxc, 'a worn, unsellable practice dagger'); } assert.match(ask(w, a, k, 'RP1', 'claim')!, /not finished/);
     questEvent(SF, B, a.ch, { type: 'repair' }); assert.equal(ask(w, a, k, 'RP1', 'claim'), null); assert.equal(q(a, 'RP1').s, 'done'); }
 });
 

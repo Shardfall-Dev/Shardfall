@@ -17,7 +17,7 @@
 import { weaponOf } from './combat';
 import HEARTHWAKE = require('../../../shared/hearthwake');   // the winter event (season 'hearthwake')
 
-export interface Grant { id: string; qty: number; starter?: boolean; ifNone?: boolean }
+export interface Grant { id: string; qty: number; starter?: boolean; ifNone?: boolean; worn?: number }
 export interface Deliver { id: string; mat?: string; n: number; fresh?: boolean; own?: string }
 export interface StepDef { need?: number; deliver?: Deliver; have?: true; show?: true }
 export interface QuestDef { id: string; n: string; npc: string; town: string; giver: string | null; skill: string; min: number; after: string | null; season?: string | null; grant: Grant[]; reward: { gold: number; items: Grant[] }; steps: StepDef[] }
@@ -175,7 +175,7 @@ function grantAll(SF: any, ch: any, list: Grant[]): { ok: true; added: Grant[] }
   const c0 = ch.pack, snap: [any, number][] = c0.items.map((it: any) => [it, it.qty]), cap = SF.EQ.capFor(ch);
   for (const g of list) {
     const it = SF.ITEMS[g.id].stack ? SF.newItem(g.id, g.qty || 1) : SF.EQ.isGear(g.id) ? SF.EQ.make(g.id, { origin: 'npc' }) : SF.newItem(g.id, 1);
-    if (g.starter) it.starter = true;
+    if (g.starter) it.starter = true; if (g.worn) { it.maxc = it.maxc || 100; it.cond = Math.max(1, Math.round(it.maxc * g.worn)); }
     if (!SF.addItem(c0, it, cap).ok) { c0.items.length = 0; for (const [o, n] of snap) { o.qty = n; c0.items.push(o); } c0.ver++; return { ok: false }; }
   }
   return { ok: true, added: list.slice() };

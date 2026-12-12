@@ -3904,10 +3904,10 @@ const GQD = {
     reward: { gold: 30 }, done: '“Fed and rested. The fee is on me this once: it is a good habit to leave a hurt beast with a stablemaster.”',
     next: 'More starter errands open in a later build.' },
   RP1: { id: 'RP1', guild: 'abforgeyard', npc: 'smith', town: 'abeerdoom', giver: 'Tobias Ironhand', skill: 'blacksmithy', min: 0, plain: true, n: 'Mend What Wears',
-    say: '“Gear wears: every blow you take, every swing you make, takes a little off. See the condition in your pack. A worn piece protects less and breaks in the end, and each mending costs it a little of its best. Metal is mended at a forge or anvil with a repair kit, wood and cloth at a bench. Here is a kit, if you have none. Fight a while, then come back with a worn piece, find an anvil, and mend it. Do not wait until it is nearly gone.”',
-    grant: [{ id: 'repairkit', qty: 1, ifNone: true }],
+    say: '“Gear wears: every blow you take, every swing you make, takes a little off. See the condition in your pack. A worn piece protects less and breaks in the end, and each mending costs it a little of its best. Metal is mended at a forge or anvil with a repair kit, wood and cloth at a bench. Here is a chipped practice dagger, no good to a buyer, and three repair kits (a try can fail and uses up its kit). Take it to the anvil at the mine forge and mend it. Do not wait until your own gear is nearly gone.”',
+    grant: [{ id: 'dagger', qty: 1, starter: true, worn: .55 }, { id: 'repairkit', qty: 3 }],
     steps: [
-      { t: 'Mend a worn piece of gear at a forge, anvil or bench with a repair kit (gear wears as you fight; check its condition in your pack)', short: 'Mend a worn piece', need: 1, ev: e => e.type === 'repair' ? 1 : 0, at: () => gqNpc(GQD.RP1) }],
+      { t: 'Mend the chipped practice dagger at an anvil or forge with a repair kit (use the repair option on it in your pack; gear of your own wears the same way)', short: 'Mend the practice dagger', need: 1, ev: e => e.type === 'repair' ? 1 : 0, at: () => gqNpc(GQD.RP1) }],
     reward: { gold: 15 }, done: '“Good as it will get. Mend early, mend often, and buy new when the maximum falls too low.”',
     next: 'More starter errands open in a later build.' },
   /* Hearthwake (the winter launch event, shared/hearthwake.js, docs/design/HEARTHWAKE.md): Maud Ashgrove's three errands, in order,
@@ -4019,7 +4019,7 @@ function gqClaim(id) {
    All of it goes in or none of it does, so a full pack never half-starts a quest. */
 function gqGrantList(d) { const L = (d.grant || []).filter(g => !(g.ifNone && (findTool(g.id) || SF.count(P.pack, g.id)))); if (d.id === 'BW1' && !tutMelee(wDef()) && !P.pack.items.some(it => SF.ITEMS[it.id].wpn && tutMelee(SF.weaponOf(it)))) L.push({ id: 'sword', qty: 1, starter: true }); return L; }
 function gqGrant(L) { const added = [], c0 = P.pack, snap = c0.items.map(it => [it, it.qty]);   // snapshot: a refused grant puts the pack back exactly (same stacks, same metadata), never by item type
-  for (const g of L) { const it = SF.ITEMS[g.id].stack ? SF.newItem(g.id, g.qty || 1) : SF.EQ.isGear(g.id) ? SF.EQ.make(g.id, { origin: 'npc' }) : SF.newItem(g.id, 1); if (g.starter) it.starter = true;
+  for (const g of L) { const it = SF.ITEMS[g.id].stack ? SF.newItem(g.id, g.qty || 1) : SF.EQ.isGear(g.id) ? SF.EQ.make(g.id, { origin: 'npc' }) : SF.newItem(g.id, 1); if (g.starter) it.starter = true; if (g.worn) { it.maxc = it.maxc || 100; it.cond = Math.max(1, Math.round(it.maxc * g.worn)); }
     if (!SF.addItem(P.pack, it, cap()).ok) { c0.items.length = 0; for (const [o, q] of snap) { o.qty = q; c0.items.push(o); } c0.ver++; return false; } added.push(g); }
   if (added.length) log('You receive ' + added.map(g => (g.qty || 1) + ' ' + SF.ITEMS[g.id].n.toLowerCase()).join(', ') + '.', '#7ee08a');
   return true; }

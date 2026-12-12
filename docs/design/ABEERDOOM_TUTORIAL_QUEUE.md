@@ -151,6 +151,6 @@ Five more errands from keepers already in the capital, offline and online (`GQD`
 - **Fish on the Fire** (`CK1`, Dunstan Reel, after A Line in the Water): 2 fish and 2 kindling; cook a fish at any cooking fire; 10 gold.
 - **A Note for the Road** (`NT1`, Aldous Penwright, after A Safe Place for Gold): write a bank note, then cash one; 10 gold. Teaches that notes are carried value.
 - **A Stall for a Friend** (`ST1`, Rolf Tanager, after A Gentle Hand): board a tamed pet in the stable (30 gold fee), then collect it; 30 gold, which refunds the fee.
-- **Mend What Wears** (`RP1`, Tobias Ironhand): a repair kit if you hold none; mend a worn piece at an anvil, forge or bench. Gear is full when new, so this waits until a fight has worn something; 15 gold.
+- **Mend What Wears** (`RP1`, Tobias Ironhand): a chipped practice dagger (starter, not sellable, condition 55%) and 3 repair kits; mend the dagger at an anvil or forge; 15 gold. Grants take a new `worn` fraction.
 
 Still without a lesson: ferries and boats, notice boards and escorts, parties and guilds, housing deeds, hired vendors and the Help menu. Each needs a new counting event or an online-only quest.

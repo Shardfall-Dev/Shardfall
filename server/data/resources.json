@@ -2320,9 +2320,14 @@
     "season": null,
     "grant": [
      {
-      "id": "repairkit",
+      "id": "dagger",
       "qty": 1,
-      "ifNone": true
+      "starter": true,
+      "worn": 0.55
+     },
+     {
+      "id": "repairkit",
+      "qty": 3
      }
     ],
     "reward": {

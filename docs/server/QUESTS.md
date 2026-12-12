@@ -35,7 +35,7 @@ gateway and PostgreSQL).
 | CK1 Fish on the Fire | Dunstan Reel, fishmonger | after FS1 | cook a fish at a fire (2 fish, 2 kindling) | 10 gold |
 | NT1 A Note for the Road | Aldous Penwright, banker | after BK1 | write a bank note, cash a bank note | 10 gold |
 | ST1 A Stall for a Friend | Rolf Tanager, stablemaster | after TM1 | board a pet in the stable, collect it again (30 gold fee) | 30 gold |
-| RP1 Mend What Wears | Tobias Ironhand, smith | none | mend a worn piece with a repair kit (a kit if none) | 15 gold |
+| RP1 Mend What Wears | Tobias Ironhand, smith | none | mend the worn practice dagger Tobias hands over (3 repair kits) | 15 gold |
 
 The four starter lessons (Stage 4 of the tutorial queue) count what the server did at a counter or at a bandage: `QEvent`
 `{ type: 'trade', op: 'buy' | 'sell' | 'deposit' | 'withdraw' | 'train' }` from `World.counter` (a deposit of gold, an item or a worn piece
