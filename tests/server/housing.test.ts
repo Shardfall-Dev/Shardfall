@@ -102,3 +102,34 @@ test('after a restart the house stands with its lists, name and lock; the door i
   const del = await F.c.post(`/api/characters/${friendId}/delete`, { confirmName: F.name }); assert.equal(del.status, 200, del.text);
   assert.ok(ownerId);
 });
+
+/* MP-08h-04: what a house holds goes into game.house_items in the same write that takes it out of the backpack, and stands again
+   after a restart; a friend opens a container set for friends, a stranger never */
+let lockedId = '', boxId = '', storedId = '';
+test('lock downs and a secure container reach the database with the items, and come back after a restart', async () => {
+  const srv = await boot(dbUrl); const W = srv.app.world, SF = (W as any).SF;
+  const h = W.housesOf('anniabreen').get(houseId)!; assert.ok(h);
+  const wO = await join(srv, O.c, ownerId), a = W.actors.get(ownerId)!;
+  a.s.x = h.x + 2.5; a.s.y = h.y + 3; (W as any).place(a);
+  const dag = SF.newItem('dagger', 1, null), box = SF.newItem('lockbox', 1, null), bd = SF.newItem('bandage', 4, null);
+  for (const it of [dag, box, bd]) a.ch.pack.items.push(it); W.inventoryChanged(a, true); await sleep(400);
+  lockedId = dag.sid; boxId = box.sid; storedId = bd.sid;
+  assert.equal(await house(wO, { op: 'down', id: houseId, item: dag.sid }), null);
+  assert.equal(await house(wO, { op: 'secure', id: houseId, item: box.sid, access: 'friend' }), null);
+  assert.equal(await house(wO, { op: 'put', id: houseId, box: box.sid, item: bd.sid }), null);
+  const rows = (await srv.db.query('select id, state, container, access, x, y, qty from game.house_items where house_id = $1 order by state, id', [houseId])).rows;
+  assert.equal(rows.length, 3);
+  assert.deepEqual(rows.map((r: any) => [r.id, r.state, r.container, r.access]).sort(), [[dag.sid, 'down', null, null], [box.sid, 'secure', null, 'friend'], [bd.sid, 'secure', box.sid, null]].sort());
+  const held = (await srv.db.query('select count(*)::int n from game.items where id = any($1::uuid[])', [[dag.sid, box.sid, bd.sid]])).rows[0].n; assert.equal(held, 0, 'gone from the character in the same write');
+  const j = (await srv.db.query(`select op from game.econ_journal where op like 'house.%' and detail->>'house' = $1`, [houseId])).rows.map((r: any) => r.op);
+  for (const op of ['house.down', 'house.secure', 'house.put']) assert.ok(j.includes(op), op + ' journaled');
+  crash(srv);
+});
+test('after a restart the house holds the same things; release goes back into the backpack in the database', async () => {
+  const srv = await boot(dbUrl); const W = srv.app.world;
+  const h = W.housesOf('anniabreen').get(houseId)!; assert.equal(h.store.size, 3); assert.equal(h.store.get(storedId)!.box, boxId); assert.equal(h.store.get(storedId)!.it.qty, 4);
+  const wO = await join(srv, O.c, ownerId), a = W.actors.get(ownerId)!; a.s.x = h.store.get(lockedId)!.x; a.s.y = h.store.get(lockedId)!.y; (W as any).place(a);
+  assert.equal(await house(wO, { op: 'release', id: houseId, item: lockedId }), null);
+  assert.equal((await srv.db.query('select count(*)::int n from game.house_items where id = $1', [lockedId])).rows[0].n, 0);
+  assert.equal((await srv.db.query('select character_id from game.items where id = $1', [lockedId])).rows[0].character_id, ownerId, 'the dagger is the owner\'s again');
+});

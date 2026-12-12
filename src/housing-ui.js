@@ -161,6 +161,9 @@ function hsNews(p) {
     if (d) try { sndAt(p.open ? 'door.' + d.mat + '.open' : 'door.' + d.mat + '.close', { x: d.x + .1, y: d.y }, { key: 'door' + d.key }); } catch (e) { } return; }
   if (p.op === 'sign') { if (!p.s || typeof p.s.id !== 'string') return; HSU.sign = p.s; HSU.signErr = ''; if (typeof PANEL !== 'undefined' && PANEL === 'hsign') renderPanel(true); return; }
   if (p.op === 'done') { HSU.rekeyArm = false; if (p.msg) log(p.msg, '#7ee08a'); return; }
+  /* MP-08h-04: the house's lock downs and secure containers where they stand (everyone), and the storage window (you) */
+  if (p.op === 'things') { const r = HSU.houses.get(p.id); if (r && Array.isArray(p.t)) r.v.t = p.t; return; }
+  if (p.op === 'storage') { if (!p.s || typeof p.s.id !== 'string') return; HSU.store = p.s; HSU.storeErr = ''; if (typeof PANEL !== 'undefined' && PANEL === 'hstore') renderPanel(true); return; }
   if (p.op === 'listed' || p.op === 'ejected') { log(p.msg || '', p.op === 'listed' && p.list !== 'bans' ? '#7ee08a' : '#ffb070'); if (p.op === 'ejected' && typeof PANEL !== 'undefined' && PANEL === 'hsign') closePanel(); return; }
 }
 
@@ -213,7 +216,7 @@ function hsSignHtml(s, near) {
   let h = HSU.signErr ? `<p class="note" style="color:#ffb070" role="alert">${esc(HSU.signErr)}</p>` : '';
   h += `<div class="row"><span class="nm"><b>${esc(s.name)}</b><br><span class="note">${esc(s.plan)} of ${esc(s.owner)} · ${esc(s.cond)}</span></span></div>`;
   h += `<p class="note">${esc(roleN)} The doors are ${s.doors === 'open' ? 'open to anyone' : 'locked'}${s.key ? '; you carry a key' : ''}.${s.pending ? ' The house is still being saved.' : ''}</p>`;
-  h += `<div class="acts">${btn('hsdoor', s.door ? 'Shut the door' : 'Open the door')}</div>`;
+  h += `<div class="acts">${btn('hsdoor', s.door ? 'Shut the door' : 'Open the door')}${btn('hsstore', 'Storage')}</div>`;   /* MP-08h-04 */
   if (own) {
     h += '<div class="sec">House</div>';
     h += `<div class="row"><input id="hsname" maxlength="${SF_HOUSING.NAME_MAX}" value="${esc(s.name)}" aria-label="House name" style="flex:1;min-width:0;background:#140d08;border:1px solid #6f5631;color:#efe2c4;border-radius:5px;font:inherit;padding:5px">${btn('hsname', 'Rename')}</div>`;
@@ -236,6 +239,84 @@ function hsSignHtml(s, near) {
   return h;
 }
 PANELS.hsign = hsSignPanel;
+
+/* ---- MP-08h-04: what the house holds (docs/design/HOUSING.md section 6) ----
+   The sign window's Storage button opens a carved-wood window that shows what the server sent (house { op: 'storage' }): how many
+   lock downs and secure containers the house uses, and to the owner and co-owners every lock down (Release) and what in their backpack
+   can be locked down where they stand (Lock down; a lockbox can also be secured). A secure container shows its contents and the
+   backpack's goods (Put, Take) to those its access lets in, standing within reach; the owner and co-owners set who opens it. Lock
+   downs and secure containers are drawn where they stand while you are inside the house (the house's own fittings come with the art
+   batch, MP-08h-10). Every button is one house command; the server checks everything. */
+HSU.store = null; HSU.storeFor = null; HSU.storeErr = '';
+let hsIconImg = null;
+const hsStoreCur = () => HSU.store && HSU.store.id === HSU.storeFor ? HSU.store : null;
+function hsOpenStore(id) {
+  if (!ONW) return; HSU.storeFor = id; HSU.storeErr = ''; if (!HSU.store || HSU.store.id !== id) HSU.store = null;
+  if (!hsSend('house', { op: 'storage', id })) setTimeout(() => hsSend('house', { op: 'storage', id }), SF_HOUSING.OP_PACE_MS + 60);
+  uiOpen('hstore');
+}
+const hsReach = (o, r) => Math.hypot((+o.x || 0) - P.x, (+o.y || 0) - P.y) <= (r || SF_HOUSING.STORE.REACH);
+function hsStoreItem(o) { return Object.assign(SF.newItem(o.itemDef, o.qty), o.props || {}); }
+function hsStorePanel() {
+  if (!ONW) return null; const s = hsStoreCur(); if (!s) return ['House storage', '<p class="note">Looking around the house…</p>'];
+  return ['House storage', hsStoreHtml(s)];
+}
+/* the window's body (s: the server's storage view) */
+function hsStoreHtml(s) {
+  const HS = SF_HOUSING, co = s.role === 'owner' || s.role === 'coowner', R = s.reach || HS.STORE.REACH;
+  let h = HSU.storeErr ? `<p class="note" style="color:#ffb070" role="alert">${esc(HSU.storeErr)}</p>` : '';
+  h += `<p class="note">Lock downs ${s.down}/${s.downCap} · secure containers ${s.secure}/${s.secureCap}.${s.neglected ? ' The house owes upkeep: nothing more can be locked down.' : ''}</p>`;
+  if (!s.inside) h += '<p class="note">Step inside to use what the house holds.</p>';
+  for (const b of s.boxes || []) {
+    const it = hsStoreItem(b), near = hsReach(b, R);
+    h += `<div class="sec">${esc(iname(it))} <span class="note">${b.n}/${s.box} · opens for ${esc(HS.ACCESS_N[b.acc] || b.acc)}</span></div>`;
+    if (co) h += `<div class="acts">${HS.ACCESS.filter(x => x !== b.acc && (x !== 'owner' || s.role === 'owner')).map(x => btn('hsacc', 'For ' + HS.ACCESS_N[x], { b: b.id, x })).join('')}</div>`;
+    if (!b.open) { h += '<p class="note">Locked to you.</p>'; continue; }
+    if (!near) h += '<p class="note">Walk up to it to put things in or take them out.</p>';
+    h += (b.in || []).map(o => { const t = hsStoreItem(o); return `<div class="row">${rowIcon(t)}<span class="nm">${esc(iname(t))}</span>${near ? btn('hstake', 'Take', { s: o.id }) : ''}</div>`; }).join('') || '<p class="note">Empty.</p>';
+    if (near) {
+      const goods = P.pack.items.filter(i => i && i.sid && !HS.putRefusal({ role: s.role, access: b.acc, inside: true, n: 0, it: i, def: SF.ITEMS[i.id] }));
+      if (goods.length) h += `<p class="note">Put in from your backpack:</p>` + goods.map(i => `<div class="row">${rowIcon(i)}<span class="nm">${esc(iname(i))}</span>${btn('hsput', 'Put', { b: b.id, s: i.sid })}</div>`).join('');
+    }
+    if (co && near && !b.n) h += `<div class="acts">${btn('hsrelease', 'Release the container', { s: b.id })}</div>`;
+  }
+  if (co) {
+    h += `<div class="sec">Locked down <span class="note">${s.down}/${s.downCap}</span></div>`;
+    h += (s.items || []).map(o => { const t = hsStoreItem(o); return `<div class="row">${rowIcon(t)}<span class="nm">${esc(iname(t))}</span>${hsReach(o, R) ? btn('hsrelease', 'Release', { s: o.id }) : '<span class="note">walk up to it</span>'}</div>`; }).join('') || '<p class="note">Nothing yet.</p>';
+    if (s.inside) {
+      const used = { down: s.down, secure: s.secure };
+      const goods = P.pack.items.filter(i => i && i.sid && !HS.storeItemRefusal(i, SF.ITEMS[i.id]));
+      h += '<div class="sec">From your backpack</div><p class="note">A lock down stays where you stand: nobody picks it up or steals it. A secured lockbox keeps things for the people you choose.</p>';
+      h += goods.map(i => { const d = SF.ITEMS[i.id], dn = !HS.downRefusal({ role: s.role, inside: true, plan: HSU.houses.get(s.id) ? HSU.houses.get(s.id).v.plan : '', used, it: i, def: d });
+        const sc = HS.isBox(i) && !HS.downRefusal({ role: s.role, inside: true, plan: HSU.houses.get(s.id) ? HSU.houses.get(s.id).v.plan : '', used, it: i, def: d, secure: true });
+        return dn || sc ? `<div class="row">${rowIcon(i)}<span class="nm">${esc(iname(i))}</span>${dn ? btn('hsdown', 'Lock down', { s: i.sid }) : ''}${sc ? btn('hssecure', 'Secure', { s: i.sid }) : ''}</div>` : ''; }).join('') || '<p class="note">Nothing in your backpack can be locked down.</p>';
+    }
+  }
+  return h;
+}
+PANELS.hstore = hsStorePanel;
+const hsStoreGo = p => { const s = hsStoreCur(); if (!s) return; HSU.storeErr = ''; if (!hsSend('house', Object.assign({ id: s.id }, p))) { HSU.storeErr = 'A moment…'; renderPanel(true); } };
+ACT.hsstore = () => { const s = hsCur(); if (s) hsOpenStore(s.id); };
+ACT.hsdown = d => hsStoreGo({ op: 'down', item: String(d.s) });
+ACT.hssecure = d => hsStoreGo({ op: 'secure', item: String(d.s) });
+ACT.hsrelease = d => hsStoreGo({ op: 'release', item: String(d.s) });
+ACT.hsacc = d => hsStoreGo({ op: 'access', box: String(d.b), access: String(d.x) });
+ACT.hsput = d => hsStoreGo({ op: 'put', box: String(d.b), item: String(d.s) });
+ACT.hstake = d => hsStoreGo({ op: 'take', item: String(d.s) });
+/* each frame (game.js drawOverlay): the lock downs and secure containers of the house you stand in, drawn where they stand */
+function hsDrawThings(g, S) {
+  if (!ONW || !P || typeof BAG_ICONS === 'undefined') return; const fx = Math.floor(P.x), fy = Math.floor(P.y);
+  let rec = null; for (const r of HSU.houses.values()) if (SF_HOUSING.inside(r.rs, fx, fy)) { rec = r; break; }
+  if (!rec || !Array.isArray(rec.v.t) || !rec.v.t.length) return;
+  if (!hsIconImg) { hsIconImg = new Image(); hsIconImg.src = BAG_ICONS.src; }
+  if (!hsIconImg.complete) return;
+  for (const o of rec.v.t) {
+    const r = BAG_ICONS.rect[o.d] || (SF.ITEMS[o.d] && SF.ITEMS[o.d].icon && BAG_ICONS.rect[SF.ITEMS[o.d].icon]); if (!r) continue;
+    const [x, y] = S(+o.x, +o.y), z = 30 / CAM.f;
+    g.globalAlpha = .95; g.drawImage(hsIconImg, r[0], r[1], r[2], r[3], x - z / 2, y - z * .85, z, z); g.globalAlpha = 1;
+    if (o.s) { g.strokeStyle = '#f0c94a'; g.lineWidth = 1.5; g.strokeRect(x - z / 2 - 1, y - z * .85 - 1, z + 2, z + 2); }
+  }
+}
 const hsCur = () => HSU.sign && HSU.sign.id === HSU.signFor ? HSU.sign : null;
 const hsGo = p => { HSU.signErr = ''; if (!hsSend('house', p)) { HSU.signErr = 'A moment…'; renderPanel(true); } };
 ACT.hsdoor = () => { const s = hsCur(), r = s && HSU.houses.get(s.id); if (!r) return; if (r.door && Math.hypot(hsDoorMid(r.door)[0] - P.x, hsDoorMid(r.door)[1] - P.y) <= 2.2) hsUseDoor(r); else log('Walk up to the door.'); };
@@ -246,7 +327,8 @@ ACT.hslist = d => { const s = hsCur(); if (s) hsGo({ op: 'list', id: s.id, list:
 ACT.hsunlist = d => { const s = hsCur(); if (s) hsGo({ op: 'unlist', id: s.id, list: d.l, ref: String(d.r) }); };
 ACT.hseject = d => { const s = hsCur(); if (s) hsGo({ op: 'eject', id: s.id, nid: +d.n }); };
 /* a refusal from the server (combat { k: 'refused', what: 'house' }): placing may be tried again; the sign shows why */
-function hsRefused(reason) { HSU.placing = false; hsBarRender(); if (typeof PANEL !== 'undefined' && PANEL === 'hsign') { HSU.signErr = String(reason || ''); HSU.rekeyArm = false; renderPanel(true); } }
+function hsRefused(reason) { HSU.placing = false; hsBarRender(); if (typeof PANEL !== 'undefined' && PANEL === 'hsign') { HSU.signErr = String(reason || ''); HSU.rekeyArm = false; renderPanel(true); }
+  if (typeof PANEL !== 'undefined' && PANEL === 'hstore') { HSU.storeErr = String(reason || ''); renderPanel(true); } }   // MP-08h-04
 
 /* ---- the carved-wood bar under the ghost ---- */
 function hsBarRender() {
@@ -276,4 +358,4 @@ ACT.hsuse = d => hsStart(d.u);
 /* for the browser suite (tests/housing-smoke): what a house adds to the world, counted */
 function hsCounts() { let pc = 0, ec = 0, dk = 0, t = 0; for (const a of PIECES.values()) pc += a.length; for (const a of ECOL.values()) ec += a.length; for (const a of DOORK.values()) dk += a.length; for (let i = 0; i < map.length; i += 7) t = (t * 31 + map[i]) >>> 0; return [pc, ec, LIGHTS.length, KBUILD.length, BUILD.length, DOORS.length, dk, t]; }
 const hsFloorAt = (x, y) => map[y * W + x] === T.FL;
-if (window.__SF) Object.assign(window.__SF, { HSU, hsBuild, hsUnbuild, hsSetAll, hsSpot, hsKey, hsTurn, hsPlan, hsStop, hsBarRender, hsBagBtn, hsCounts, hsFloorAt, KBUILD, DOORS, hsNews, hsDoorShow, hsSignPanel, hsSignHtml, hsSignNear, hsNearDoor, hsFrame, hsRecollide });
+if (window.__SF) Object.assign(window.__SF, { HSU, hsBuild, hsUnbuild, hsSetAll, hsSpot, hsKey, hsTurn, hsPlan, hsStop, hsBarRender, hsBagBtn, hsCounts, hsFloorAt, KBUILD, DOORS, hsNews, hsDoorShow, hsSignPanel, hsSignHtml, hsSignNear, hsNearDoor, hsFrame, hsRecollide, hsStoreHtml, hsStorePanel, hsOpenStore, hsDrawThings });

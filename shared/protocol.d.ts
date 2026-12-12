@@ -24,6 +24,7 @@ export declare const LOCK_OPS: string[];
 export declare const SHIP_OPS: string[];
 export declare const THIEF_OPS: string[];
 export declare const HOUSE_OPS: string[];
+export declare const HOUSE_ACCESS: string[];   // MP-08h-04
 export declare const VENDOR_OPS: string[];   // UOR-4a
 export declare const IGNORE_OPS: string[];   // MP-08a
 export declare const IGNORE_MAX: number;

@@ -70,7 +70,7 @@ import { refuseClient, UPDATE_MESSAGE, type Release } from '../release';
 import { lingerLine } from '../world/logout';   // D-05
 import HS = require('../../../shared/housing');   // MP-08h-02
 import WX = require('../../../shared/weather');   // UOR-9a: the welcome carries the server's wall clock (src/weather.js wxSync)
-import { isHouseTaken, type House, type HouseStore } from '../world/housing';
+import { isHouseTaken, type House, type HouseStore, type HouseItemWrite } from '../world/housing';
 import { SHIPS } from '../world/ships';   // UOR-6 step 2
 import { HELP, cleanText, pageRefusal, stuckRefusal, hear, heardFor, pageView, type Heard } from '../world/help';   // MP-08d
 import type { HelpPages, PageWorld } from '../gm/pages';
@@ -239,7 +239,7 @@ export class Gateway implements PageWorld {
        and snapshotted together when its turn in the queue comes, not when it was asked for, so it is one instant of the world
        and a write queued earlier (this character's or anyone's) has committed or failed by then */
     let link: Link | null = null, b: Actor | null = null, journalB: JournalEntry[] = [], withGuild = false, withBanner = false, withVendors = false;
-    let houses: { h: House; insert: boolean }[] = [];   // MP-08h-02: the houses this write carries (copies; the live ones are marked written on commit); MP-08h-03: a new one is inserted, a changed one updated
+    let houses: { h: House; insert: boolean }[] = [], hitems: HouseItemWrite[] = [];   // MP-08h-04: hitems, the house items this write carries   // MP-08h-02: the houses this write carries (copies; the live ones are marked written on commit); MP-08h-03: a new one is inserted, a changed one updated
     return this.queue([id], () => {
       const fence = this.fenceOf(a.realmId);
       if (fence === false) throw new Error('this process does not own the realm');
@@ -264,8 +264,11 @@ export class Gateway implements PageWorld {
          (the deed gone from them): both or neither. Snapshotted with the items, at this write's turn. Fail closed: a house waits
          for a write under the realm's epoch. */
       houses = this.houseStore ? this.world.houseWrites(id).map(h => ({ insert: !!h.pending, h: Object.assign({}, h, { lists: JSON.parse(JSON.stringify(h.lists)), flags: Object.assign({}, h.flags), up: Object.assign({}, h.up), pending: null }) })) : [];
-      if (houses.length && !fence) throw new Error('a house needs a write under the realm epoch: the items are not saved until it can be');
-      const store = this.houseStore, list = houses, also = g || list.length ? async (c: Tx) => { if (g) await g.write(c); for (const x of list) await (x.insert ? store!.insertIn(c, x.h) : store!.updateIn(c, x.h)); } : undefined;
+      /* MP-08h-04: the house items this character moved into or out of a house (or changed) and the database does not hold yet, with
+         the items they left or joined: both or neither. Taken at this write's turn, as the backpack is. */
+      hitems = this.houseStore ? this.world.houseItemWrites(id) : [];
+      if ((houses.length || hitems.length) && !fence) throw new Error('a house needs a write under the realm epoch: the items are not saved until it can be');
+      const store = this.houseStore, list = houses, il = hitems, also = g || list.length || il.length ? async (c: Tx) => { if (g) await g.write(c); for (const x of list) await (x.insert ? store!.insertIn(c, x.h) : store!.updateIn(c, x.h)); if (il.length) await store!.itemsIn(c, il); } : undefined;
       return this.chars.saveInventory(id, rows, progress, fence, also, journal);
     },
       e => {
@@ -288,7 +291,8 @@ export class Gateway implements PageWorld {
         if (withVendors) this.world.vendorsSaved(id);   // UOR-4a: the vendors this write carried are clean (or carry on from what it wrote)
         const w = link && b && ctx.writer !== id ? b : a, wid = w.characterId;
         if (g) { g.done(); this.retryGround(w, false); if (ctx.mark !== undefined) this.world.settledUpTo(wid, ctx.mark); if (this.groundDue.get(wid) === due) this.groundDue.delete(wid); }
-        if (houses.length) { this.world.housesWritten(houses.map(x => ({ id: x.h.id, realmId: x.h.realmId, rev: x.h.rev }))); houses = []; }   // MP-08h-02 / -03: as they were when snapshotted
+        if (houses.length) { this.world.housesWritten(houses.map(x => ({ id: x.h.id, realmId: x.h.realmId, rev: x.h.rev }))); houses = []; }
+        if (hitems.length) { this.world.houseItemsWritten(hitems); hitems = []; }   // MP-08h-04: those rows are the database's now   // MP-08h-02 / -03: as they were when snapshotted
         this.mark(a, 'items', false); this.itemsCommitted(id, stamp);
         if (link && b) {
           this.mark(b, 'items', false); this.itemsCommitted(b.characterId, stamp);
@@ -342,7 +346,7 @@ export class Gateway implements PageWorld {
     for (const x of [a, b]) {
       const id = x.characterId, v = this.values.get(id);
       if (this.links.has(id)) return 'The last trade is still being saved. Accept again in a moment.';
-      if ((v && (v.failed || v.busy)) || (this.groundDue.get(id) ?? 0) > 0 || this.groundRetry.has(id) || this.world.hasPendingHouse(id) || this.world.bannerDue(id) || this.world.vendorDue(id)) return 'Something is still being saved. Accept again in a moment.';   // MP-08h-02: a house not yet written goes with its placer's own write, never a trade's (BW-08: so do held war marks)
+      if ((v && (v.failed || v.busy)) || (this.groundDue.get(id) ?? 0) > 0 || this.groundRetry.has(id) || this.world.hasPendingHouse(id) || this.world.houseItemsDue(id) || this.world.bannerDue(id) || this.world.vendorDue(id)) return 'Something is still being saved. Accept again in a moment.';   // MP-08h-02: a house not yet written goes with its placer's own write, never a trade's (BW-08: so do held war marks)
     }
     if (this.fenced || this.stopping) return 'The server is moving. Try again in a moment.';
     return null;
@@ -688,6 +692,7 @@ export class Gateway implements PageWorld {
       this.houseOps.set(c.characterId, now);
       if (m.p.op === 'survey') { this.world.houseSurvey(c.characterId, m.p as any); return; }   // reads only, changes nothing: answered at once
       if (m.p.op === 'sign') { this.world.houseSign(c.characterId, m.p.id); return; }   // MP-08h-03: reads only
+      if (m.p.op === 'storage') { this.world.houseStorage(c.characterId, m.p.id); return; }   // MP-08h-04: reads only
       if (m.p.op === 'door') {   // MP-08h-03: live state, like the world's doors: nothing is saved
         const why = this.world.houseDoor(c.characterId, m.p.id, m.p.open === true);
         if (why) { this.world.metrics.reject('refused:house'); this.send(c, 'combat', { k: 'refused', what: 'house', reason: why }, m.id, true); }

@@ -1,18 +1,18 @@
-# Player houses on the server (MP-08h-02, MP-08h-03)
+# Player houses on the server (MP-08h-02, MP-08h-03, MP-08h-04)
 
 Design and owner decisions: [`docs/design/HOUSING.md`](../design/HOUSING.md). Rules and numbers: `shared/housing.js` (`SF_HOUSING`,
 the same file in the game and on the server). Backlog rows: `docs/server/MP_BACKLOG.md` (Stage UOR-3, MP-08h-01 to -12).
 
 Step 2 was the first playable slice: deeds are sold, a house is surveyed and placed, it is saved with the deed, everyone in the
 realm sees it and walks against its walls. Step 3 (below, "Doors, keys and the sign") adds the locked door, keys, the lists and the
-sign. Contents (-04), upkeep and the fall (-05), demolish, transfer and buy-back (-06) come next.
+sign. Step 4 ("Contents") adds lock downs and secure containers. Upkeep and the fall (-05), demolish, transfer and buy-back (-06) come next.
 
 ## Data
 
 | Table | What | Notes |
 | --- | --- | --- |
 | `game.houses` | one row per standing house: `id`, `realm_id`, `account_id`, `owner_id` (character, cascade), `plan`, `x`, `y`, `side`, `name`, `lists`, `upkeep`, `flags`, `rev` | unique index `houses_one_per_account` (one house per account, across realms and processes); RLS on, no access for `anon` / `authenticated` |
-| `game.house_items` | reserved for MP-08h-04 (locked-down and secure contents) | empty in this step |
+| `game.house_items` | MP-08h-04: one row per item a house holds: `id` (the item's own id), `house_id` (cascade), `item_def`, `qty`, `props`, `state` (`down`, or `secure` for a secure container and its contents), `container` (the secure container an item lies in), `access` (a secure container's: `owner`, `coowner`, `friend`, `anyone`), `x`, `y` (where it stands; null inside a container) | migration `20261212200000_house_items_place.sql` adds `x`, `y` |
 
 Migration: `supabase/migrations/20261211120000_player_houses.sql`.
 
@@ -117,8 +117,51 @@ taken out of `DOORS` (the server numbers only the world's own doors). The survey
   keys, a friend, a rekey and a rename in the database, a restart, the deletion refusal), `tests/housing-smoke/run.py` (door leaf,
   sign window for owner, co-owner and stranger), `node tests/housing.test.js`.
 
+## Contents (MP-08h-04)
+
+Design section 6. Rules in `shared/housing.js` (`H.STORE`, `storeItemRefusal`, `downRefusal`, `putRefusal`, `storeUsed`), applied by
+`world.ts houseStoreCmd`.
+
+- **Ops** (value commands, answered after commit): `house { op: 'down', id, item }` and `{ op: 'secure', id, item, access? }` (owner
+  or co-owner standing on the floor; the item comes from the top of the backpack and stands where they stand), `{ op: 'release', id,
+  item }` (back into the releaser's backpack; a secure container only when empty), `{ op: 'access', id, box, access }` (owner or
+  co-owner; only the owner sets or changes `owner`), `{ op: 'put', id, box, item }` and `{ op: 'take', id, item }` (as the access lets
+  them in, inside and within `H.STORE.REACH` of the container). `{ op: 'storage', id }` reads (answered at once): the counts, the lock
+  downs and containers for the owner and co-owners, a container's contents only to those its access lets in, standing inside.
+- **Limits**: the plan's lock downs and secures (a secure container counts as a secure, not a lock down); `H.STORE.BOX` (125) stacks
+  in one container; secures are tinker's lockboxes for now (`H.STORE.BOXES`; house fittings come with MP-08h-10); no gold or bank
+  notes (the supply audit counts coin with characters, vendors and banks), only tradeable items, no container with things in it;
+  nothing new while the house owes three weeks (`H.condition noNewLockdowns`, live once MP-08h-05 charges upkeep).
+- **Release goes to the backpack** (not to a loose pile on the floor as the design first said): the item never touches the ground
+  row, so a house's contents and the ground never share an item, and a full backpack refuses the release instead of dropping it.
+  Loose items dropped on a house floor are ordinary ground piles with the ordinary timers (the design's paused decay for loose items is
+  still open).
+- **Saving**: an item moves between the backpack and the house in one step; the actor's item write carries the house rows it changed
+  (`World.houseItemWrites` → `Gateway.saveItems` → `HouseStore.itemsIn`, after the house rows, under the realm epoch), so the
+  database never holds an item both with a character and in a house, nor in neither. Each changed item is the actor's (`h.unsaved`,
+  by item, with the contents revision `irev`) until the write carrying that revision commits: nobody else may release, take or set it
+  meanwhile ("still being saved"), so two writes never race over one row; a failed write keeps it owed and the retry carries it. An
+  upsert into a house that is not in this realm's table throws and rolls the whole write back. A trade cannot complete while a house
+  item is owed (`pairBlocked`), and house commands are refused while a completed trade is unsaved.
+- **Loading**: at boot, with the houses (`World.loadHouseItems`). The query leaves out any row whose id a character also holds in
+  `game.items` (the character's copy is the property); a row of an unknown item, a house not standing, or a container that is not
+  there is skipped and reported, never deleted.
+- **Journal**: `house.down`, `house.secure`, `house.release`, `house.put`, `house.take` (item moves between the character and
+  `house:<id>`, no gold), `house.access` (no items). The conservation invariants (`tests/server/conservation/invariants.ts`) count
+  `game.house_items` as a place of its own.
+- **Seeing**: the house view carries `t: [{ d, x, y, s? }]` (no ids); the realm hears `{ op: 'things', id, t }` when it changes. The
+  client draws them while you stand in that house (item icons; fittings art is MP-08h-10). Nothing in a house can be stolen, snooped,
+  picked or reached by Far Hand: it is in no pack and not on the ground.
+- **Client**: the sign window's **Storage** button (`src/housing-ui.js hsOpenStore`, panel `hstore`).
+- Tests: `tests/server/unit/housing.test.ts` (MP-08h-04 cases: rules, roles, caps, access levels, restart, a failed write, an in-flight
+  write), `tests/server/housing.test.ts` (PostgreSQL: rows written with the items, a restart, release back to the character),
+  `tests/housing-smoke/run.py` (the storage window for owner, friend and stranger).
+
 ## Open
 
+- MP-08h-04: loose items on a house floor still decay on the ground's timers (design 6 wants them paused while the house stands, with
+  `H.looseCap`); a co-owner can release the owner's lock downs (the design's co-owner rights; an owner who wants things to themselves uses a
+  secure container set to the owner).
 - Key copies at a tinker (design 5.2) are not built; a lost key is replaced by changing the locks.
 - The visit clock (`HS.visit`) is kept in memory only until MP-08h-05 saves `upkeep`.
 - From the step-3 security review, left low: the deletion check reads the database only (an in-memory co-owner add not yet

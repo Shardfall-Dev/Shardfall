@@ -36,6 +36,7 @@ import type { Terrain } from './terrain';
 import { Metrics } from '../metrics';
 import { Population, type Creature, type CreatureHost, type PlayerView, type PopulationData, type Clock } from './creatures';
 import type { SimApi, SimIds, SimRng } from '../../../shared/game-rules-adapter';
+import adapter = require('../../../shared/game-rules-adapter');
 import { characterSwing, type PvpResult } from './combat';   // PvP (docs/design/PVP_LAW.md)
 import { newRealmLaw, cleanLaw, notoShort, harmers, LAW as LAWRULE, LAWC, type Noto, type Report, type LawState } from './law';   // the PvP law (shared/law.js)
 import { playerSwing, creatureBlow, weaponOf, swingDelay, dexOf, secondaryOnCreature, secondaryOnCharacter, riposteRoll, monT2A, note, BOSS_WARD_SHARE, type Learned, type SwingResult, type BlowResult } from './combat';
@@ -66,7 +67,7 @@ import { CONTAINERS, CONTAINER_EFFECTS, chestAt, chestSpell, unsealed, runeBurst
 import { FIELDS, FIELD_EFFECTS, fieldPlan, solidList, segAt, fieldPayload, touch, solidKind, type Field } from './fields';   // MP-05-06b, the fields group
 import type { Ignored } from './ignore';   // MP-08a
 import HS = require('../../../shared/housing');   // MP-08h-02, player housing
-import { HOUSING, applyHouses, footDistance, houseFromRow, houseAtPoint, listRef, newHouseKeyId, type House, type HouseStore, type HousingMask } from './housing';
+import { HOUSING, applyHouses, footDistance, houseFromRow, houseAtPoint, listRef, newHouseKeyId, thingFromRow, type House, type HouseStore, type HousingMask, type HouseThing, type HouseItemWrite } from './housing';
 import { ignores as ignoresOf } from './ignore';   // MP-08b: an ignored player's party invitation is dropped silently
 import { Escorts, escortPayload, type Journey } from './escort';   // UOR-1d: escort travellers
 import { Guilds, GUILD, LINES as GUILD_LINES, cleanTitle, cleanCharter, isRank, type Guild, type GuildCmd, type RelKind } from './guilds';   // MP-08c
@@ -218,7 +219,9 @@ const CELL = 16, LEAVE_MARGIN = 4, MAX_CREDIT = 3, SELF_KEEPALIVE_TICKS = 20;
 const DOOR_REACH = 2.6, DOOR_CD = .45;
 /* MP-08h-03: the house commands that change a standing house from its sign (value commands), and what every house command carries */
 const HOUSE_EDITS = new Set(['name', 'doors', 'list', 'unlist', 'eject', 'rekey']);
-export interface HouseCmd { op: string; id?: string; deed?: string; x?: number; y?: number; side?: string; name?: string; open?: boolean; list?: string; nid?: number; ref?: string }
+const hr2 = (n: number) => Math.round(n * 100) / 100;   // MP-08h-04: a place on a house floor, to the centimetre
+const HOUSE_STORE = new Set(['down', 'release', 'secure', 'access', 'put', 'take']);   // MP-08h-04: the house's contents
+export interface HouseCmd { op: string; id?: string; deed?: string; x?: number; y?: number; side?: string; name?: string; open?: boolean; list?: string; nid?: number; ref?: string; item?: string; box?: string; access?: string }
 const GUARD_SPELLS = new Set(['direct', 'delayed_hit', 'conditional_hit', 'shared_damage']);   // BW-07: the spells that harm a side's hired guard (castAtGuard)
 const FRIEND_TGT = new Set(['friend', 'anchor']);   // MP-05-07c: the target kinds that may name a pet (magic.js TGT_TEXT: yourself, a pet or a creature; an area's anchor)
 /* MP-02-02 (rule 7): world rows that must be written in the same transaction as a character's items */
@@ -432,7 +435,7 @@ export class World {
   private devCds = new Map<string, { search: number; untrap: number }>();   // MP-05-09c: Detecting Hidden and Remove Trap cooldowns by character (a reconnect keeps them)   // realm + door → world time before which it cannot be used again (game.js d.cd)
   private sink: Sink = () => {};
   readonly viewRadius: number;
-  stats = { houses: 0, housesPlaced: 0, housesRefused: 0, houseDoors: 0, houseEjects: 0, houseEdits: 0, errors: 0, lastTickAt: 0, ticks: 0, overruns: 0, lastStepMs: 0, maxStepMs: 0, totalStepMs: 0, inputsApplied: 0, inputsDropped: 0, stairs: 0, doors: 0, doorsRefused: 0, travels: 0, gatesOpened: 0, gateSteps: 0, voyages: 0, fieldsRaised: 0, fieldsDispelled: 0, inputsLate: 0, actors: 0, creatures: 0, creaturesActive: 0, creatureMs: 0, townsfolk: 0, guards: 0, guardKills: 0, entersDeferred: 0,
+  stats = { houses: 0, housesPlaced: 0, housesRefused: 0, houseDoors: 0, houseEjects: 0, houseEdits: 0, houseStores: 0, houseItemsLoaded: 0, houseItemsSkipped: 0, errors: 0, lastTickAt: 0, ticks: 0, overruns: 0, lastStepMs: 0, maxStepMs: 0, totalStepMs: 0, inputsApplied: 0, inputsDropped: 0, stairs: 0, doors: 0, doorsRefused: 0, travels: 0, gatesOpened: 0, gateSteps: 0, voyages: 0, fieldsRaised: 0, fieldsDispelled: 0, inputsLate: 0, actors: 0, creatures: 0, creaturesActive: 0, creatureMs: 0, townsfolk: 0, guards: 0, guardKills: 0, entersDeferred: 0,
     groundUnsaved: 0, groundDecayed: 0, groundDecayedItems: 0, groundDecayedGold: 0, commandsUndone: 0, undoFailed: 0, strokes: 0, nodesRefilled: 0, crafts: 0, repairs: 0, picks: 0, searches: 0, creaturesFound: 0, creaturesUnveiled: 0, veils: 0, unveiled: 0, hideTries: 0, loreUses: 0, begged: 0, meditations: 0, hidden: 0, revealed: 0, peopleFound: 0, trapsFound: 0, trapsDisarmed: 0, chestsOpened: 0, mapsDropped: 0, mapsDecoded: 0, treasuresDug: 0, wrecks: 0, serpents: 0, trapsSprung: 0, mimicsWoken: 0, levers: 0, fixturesUsed: 0, fixturesBack: 0, fixturesWoke: 0, summoned: 0, floods: 0, floodBurns: 0, tamed: 0, petsDied: 0, petPvp: 0, petsFed: 0, petsWild: 0, vetTreated: 0, lores: 0, herded: 0, conjured: 0, banished: 0, conjuredFaded: 0, drillsRisen: 0, drillsGone: 0, carved: 0, kindling: 0, firesLit: 0, campsMade: 0, campsCleared: 0, creatureBites: 0, creatureKills: 0, tradesOpened: 0, tradesDone: 0, songs: 0, calmed: 0, enticed: 0, provoked: 0, snoops: 0, snoopsFailed: 0, steals: 0, stolen: 0, stolenFromPeople: 0, thievesCaught: 0, tracks: 0, locksTurned: 0, boxesDisarmed: 0, partiesFormed: 0, partyJoins: 0, guildsFounded: 0, guildJoins: 0, guildsEnded: 0, guildWars: 0, guildWarsEnded: 0, petsStabled: 0, petsClaimed: 0, petsBought: 0, packMoves: 0, packsDropped: 0, shipsSunk: 0, shipsCarryFail: 0, wearied: 0, wearyEnded: 0, bannerKills: 0, bannerKillsVoid: 0, standardSteals: 0, standardMoves: 0, townsTaken: 0, vendorsPlaced: 0, vendorSales: 0, vendorWages: 0, vendorsQuit: 0, vendorsDismissed: 0 };
 
   constructor(public terrain: Terrain | null, opts: { viewRadius?: number; creatures?: CreatureOpts | null; combat?: CombatOpts | null; economy?: EconomyData | null; resources?: ResourceData | null; townsfolk?: TownsfolkData | null } = {}) {
@@ -2019,12 +2022,15 @@ export class World {
     if (!this.houseStore) return { loaded: 0, skipped: [] };
     const rows = await this.houseStore.load(realmId), m = this.housesOf(realmId), skipped: { id: string; why: string }[] = [];
     for (const r of rows) { const o = houseFromRow(r); if (!o.house) { skipped.push({ id: String(r.id), why: o.why || 'unreadable' }); continue; } m.set(o.house.id, o.house); }
+    await this.loadHouseItems(realmId, skipped);   // MP-08h-04
     this.rehouse(realmId); this.stats.houses = [...this.houses.values()].reduce((n, x) => n + x.size, 0);
     this.housesLoaded.add(realmId);   // UOR-4a: a vendor with no house quits only once the houses are known
     return { loaded: m.size, skipped };
   }
   /* what the welcome and a resync carry: every house standing in the realm */
-  housesStanding(realmId: string) { const now = this.houseClock(); return [...this.housesOf(realmId).values()].map(h => HS.view(h, now)); }
+  housesStanding(realmId: string) { const now = this.houseClock(); return [...this.housesOf(realmId).values()].map(h => this.houseView(h, now)); }
+  /* what everyone sees of a house: the sign's view and (MP-08h-04) its lock downs and secure containers where they stand (no ids) */
+  houseView(h: House, now = this.houseClock()) { return Object.assign(HS.view(h, now), { t: this.houseThingsView(h) }); }
   /* the upkeep clock (realm seconds; MP-08h-05 puts it on the living world's clock with the downtime cap) */
   private houseClock() { return Math.floor(Date.now() / 1000); }
   /* the gateway read how many houses the account owns in other realms */
@@ -2064,6 +2070,7 @@ export class World {
     const a = this.actors.get(characterId); if (!a || !a.ch) return 'Houses are not available.';
     if (cmd.op === 'place') return this.housePlace(a, cmd);
     if (HOUSE_EDITS.has(cmd.op)) return this.houseEdit(a, cmd);
+    if (HOUSE_STORE.has(cmd.op)) return this.houseStoreCmd(a, cmd);   // MP-08h-04
     return 'Unknown house command.';
   }
   /* the survey (design section 4.2, step 2): may this plan stand here, and if not why and on which tiles? Answered at once on the
@@ -2133,7 +2140,8 @@ export class World {
     const now = this.houseClock();
     const h: House = { id: crypto.randomUUID(), realmId: a.realmId, plan: planId, x: x!, y: y!, side, name: HS.cleanName(a.info.name + '\'s ' + plan.n.toLowerCase(), plan.n),
       owner: a.characterId, account: a.accountId, ownerName: a.info.name, lists: { coowners: [], friends: [], bans: [], names: {} }, up: HS.fresh(planId, now), createdAt: now, pending: { by: a.characterId, deed },
-      flags: { keyId: newHouseKeyId(), open: false }, rev: 1, saved: 1, dirtyBy: new Set<string>(), doorOpen: false, doorUntil: 0, doorCd: 0 };
+      flags: { keyId: newHouseKeyId(), open: false }, rev: 1, saved: 1, dirtyBy: new Set<string>(), doorOpen: false, doorUntil: 0, doorCd: 0,
+      store: new Map(), unsaved: new Map(), irev: 0 };
     ch.pack.items.splice(i, 1); ch.pack.ver++;
     const keys = this.houseKeys(a, h);   // MP-08h-03: two keys come with the house, one in the pack and one in the bank (design 5.2)
     m.set(h.id, h);
@@ -2144,7 +2152,7 @@ export class World {
       stamp(this.SF, allItems(ch));   // the keys' ids, for the journal row
       if (this.ledger) this.ledger.character(a.characterId, { realm: a.realmId, op: 'house.place', moves: {}, items: [{ sid: deed.sid, def: deed.id, qty: 1, from: a.characterId, to: 'house:' + h.id } as ItemMove]
         .concat(keys.map(k => ({ sid: k.sid, def: LOCKS.KEY, qty: 1, from: 'house:' + h.id, to: a.characterId } as ItemMove))), detail: { house: h.id, plan: planId, x, y, side } });
-      const ev = { k: 'house', op: 'add', h: HS.view(h, now) };   // no placer id: the whole realm hears it
+      const ev = { k: 'house', op: 'add', h: this.houseView(h, now) };   // no placer id: the whole realm hears it
       for (const v of this.actors.values()) if (v.viewing && v.realmId === a.realmId) this.sink(v, 'combat', ev);
       this.sink(a, 'combat', { k: 'house', op: 'placed', id: h.id, msg: 'Your ' + plan.n.toLowerCase() + ' stands. It is saved as soon as the server confirms.', ...(inside || walled ? { moved: [Math.round(a.s.x * 100) / 100, Math.round(a.s.y * 100) / 100] } : {}) });
       this.inventoryChanged(a, true);
@@ -2156,6 +2164,171 @@ export class World {
     }
     return null;
   }
+  /* ---------- MP-08h-04: what a house holds (docs/design/HOUSING.md section 6, docs/server/HOUSING.md "Contents") ----------
+     Lock downs and secure containers. Every item that enters a house comes straight from the actor's backpack and every item that
+     leaves it goes straight into the actor's backpack, in one step, and the actor's item write carries the house's rows for those
+     items (Gateway.saveItems → houseItemWrites → HouseStore.itemsIn), so the item leaves the backpack in the database exactly when
+     its house row arrives, and the other way round: never both, never neither. An item changed by one character stays that
+     character's until the write carrying it commits (h.unsaved): nobody else may touch it meanwhile ('a moment'), so no two writes
+     ever race over one row. Nothing in a house is reachable by stealing, snooping, Far Hand or a pick: it is in nobody's pack and not
+     on the ground. Loose items dropped on a house floor stay ordinary ground piles. */
+  /* at boot, with the houses: every stored item of the realm's houses (one a character also holds is left out by the query: the
+     character's copy is the property). A row that no longer fits (unknown item, a container that is not there) is skipped, not
+     deleted, and reported. */
+  private async loadHouseItems(realmId: string, skipped: { id: string; why: string }[]) {
+    const store = this.houseStore; if (!store || typeof store.loadItems !== 'function') return;
+    const rules = adapter.load(), SF = rules.SF, m = this.housesOf(realmId), seen = new Set<string>(), inside: { sid: string; h: House; t: HouseThing }[] = [];
+    for (const r of await store.loadItems(realmId)) {
+      const o = thingFromRow(r), h = o ? m.get(o.house) : undefined;
+      const ok = !!o && !!h && !seen.has(o.sid) && Object.prototype.hasOwnProperty.call(SF.ITEMS, o.thing.it.id) && Number.isSafeInteger(o.thing.it.qty) && o.thing.it.qty >= 1
+        && rules.checkStoredItem({ item_def: o.thing.it.id, qty: o.thing.it.qty, container: 'pack', slot: null }) === null;
+      if (!ok) { skipped.push({ id: 'item:' + String(r && r.id), why: !o ? 'unreadable house item' : !h ? 'house item of a house not standing' : 'bad house item' }); this.stats.houseItemsSkipped++; continue; }
+      seen.add(o!.sid);
+      if (o!.thing.st === 'in') { inside.push({ sid: o!.sid, h: h!, t: o!.thing }); continue; }
+      h!.store.set(o!.sid, o!.thing); this.stats.houseItemsLoaded++;
+    }
+    for (const x of inside) {   // contents after their containers
+      const b = x.h.store.get(x.t.box!); if (!b || b.st !== 'secure') { skipped.push({ id: 'item:' + x.sid, why: 'house item in a container that is not there' }); this.stats.houseItemsSkipped++; continue; }
+      x.t.x = b.x; x.t.y = b.y; x.h.store.set(x.sid, x.t); this.stats.houseItemsLoaded++;
+    }
+    for (const h of m.values()) stamp(SF, [...h.store.values()].map(t => t.it));
+  }
+  /* what everyone in the realm sees of a house's lock downs and secure containers: the item kind and where it stands, never an id */
+  private houseThingsView(h: House) { const out: { d: string; x: number; y: number; s?: 1 }[] = []; for (const t of h.store.values()) if (t.st !== 'in') out.push(t.st === 'secure' ? { d: t.it.id, x: hr2(t.x), y: hr2(t.y), s: 1 } : { d: t.it.id, x: hr2(t.x), y: hr2(t.y) }); return out; }
+  /* the house items this character changed that the database does not hold yet: every write of the character carries them */
+  houseItemWrites(characterId: string): HouseItemWrite[] {
+    const out: HouseItemWrite[] = [];
+    for (const m of this.houses.values()) for (const h of m.values()) for (const [sid, u] of h.unsaved) {
+      if (u.by !== characterId) continue;
+      const t = h.store.get(sid), p = t ? publicItem(t.it) : null;
+      out.push({ house: h.id, realmId: h.realmId, sid, rev: u.rev, row: t && p ? { def: p.itemDef, qty: p.qty, props: p.props, st: t.st, x: t.x, y: t.y, ...(t.box ? { box: t.box } : {}), ...(t.acc ? { acc: t.acc } : {}) } : null });
+    }
+    return out;
+  }
+  houseItemsDue(characterId: string) { for (const m of this.houses.values()) for (const h of m.values()) for (const u of h.unsaved.values()) if (u.by === characterId) return true; return false; }
+  /* a write carrying these rows (as they were at revision rev) committed: those changes are the database's now */
+  houseItemsWritten(list: HouseItemWrite[]) {
+    for (const w of list) { const h = this.housesOf(w.realmId).get(w.house); if (!h) continue; const u = h.unsaved.get(w.sid); if (u && u.rev === w.rev) h.unsaved.delete(w.sid); }
+  }
+  /* someone else's change to this item is still being written */
+  private houseBusy(h: House, sid: string, a: Actor) { const u = h.unsaved.get(sid); return !!u && u.by !== a.characterId; }
+  private houseTouch(h: House, sid: string, a: Actor) { h.unsaved.set(sid, { by: a.characterId, rev: ++h.irev }); }
+  /* house { op: 'down' | 'release' | 'secure' | 'access' | 'put' | 'take', id, item, box?, access? }: a value command (answered after
+     commit). If anything throws the house's contents are put back (World.command puts the character and the journal back). */
+  private houseStoreCmd(a: Actor, cmd: HouseCmd): string | null {
+    if (!this.housingOn) return 'Houses are not available on this server.';
+    const h = this.houseFor(a, cmd.id); if (!h) return 'That house is gone.';
+    for (const t of this.trades.values()) if (sideOf(t, a.characterId)) return 'Finish or cancel your trade first.';
+    const before = { store: new Map([...h.store].map(([k, t]) => [k, Object.assign({}, t)])), unsaved: new Map(h.unsaved), irev: h.irev };
+    try { return this.houseStoreOp(a, h, cmd); } catch (e) { h.store = before.store; h.unsaved = before.unsaved; h.irev = before.irev; throw e; }
+  }
+  private houseStoreOp(a: Actor, h: House, cmd: HouseCmd): string | null {
+    const SF = this.SF, ch = a.ch, role = this.roleIn(h, a), me = a.characterId, H = 'house:' + h.id;
+    const rs = HS.rects(h.plan, h.x, h.y, h.side), inside = HS.inside(rs, Math.floor(a.s.x), Math.floor(a.s.y));
+    const near = (t: HouseThing) => Math.hypot(t.x - a.s.x, t.y - a.s.y) <= HS.STORE.REACH;
+    const cap = SF.EQ.capFor(ch), packFits = (it: any) => SF.addItem({ items: ch.pack.items.map((i: any) => Object.assign({}, i)), ver: 0 }, Object.assign({}, it), cap).ok;
+    const journal = (op: string, items: ItemMove[], detail: Record<string, unknown>) => { if (this.ledger) this.ledger.character(me, { realm: a.realmId, op: 'house.' + op, moves: {}, items, detail: Object.assign({ house: h.id }, detail) }); };
+    const done = (msg: string) => {
+      this.stats.houseStores++; this.inventoryChanged(a, true);   // the write that carries the house rows with the backpack
+      this.sink(a, 'combat', { k: 'house', op: 'done', id: h.id, msg });
+      this.sink(a, 'combat', { k: 'house', op: 'storage', s: this.storageView(h, a) });
+      if (cmd.op !== 'put' && cmd.op !== 'take' && cmd.op !== 'access') { const ev = { k: 'house', op: 'things', id: h.id, t: this.houseThingsView(h) }; for (const v of this.actors.values()) if (v.viewing && v.realmId === a.realmId) this.sink(v, 'combat', ev); }
+      return null;
+    };
+    if (a.ghost) return 'The dead cannot do that.';
+    if (h.pending) return 'The house is still being saved. Try again in a moment.';
+    switch (cmd.op) {
+      case 'down': case 'secure': {
+        const it = typeof cmd.item === 'string' ? ch.pack.items.find((i: any) => i && i.sid === cmd.item) : null; if (!it) return 'That item is not in your backpack.';
+        const secure = cmd.op === 'secure', spot = { x: hr2(a.s.x), y: hr2(a.s.y) };
+        const why = HS.downRefusal({ role, inside, dead: a.ghost, pending: !!h.pending, neglected: HS.condition(h.up, this.houseClock()).noNewLockdowns, used: HS.storeUsed(h.store.values()), plan: h.plan, it, def: SF.ITEMS[it.id], secure })
+          || (SF.itemShapeOk(it) ? null : 'That item is damaged.'); if (why) return why;
+        const acc = secure ? (HS.ACCESS.includes(cmd.access as HS.Access) ? cmd.access as HS.Access : HS.STORE.ACCESS) : undefined;
+        ch.pack.items.splice(ch.pack.items.indexOf(it), 1); ch.pack.ver++;
+        for (const k of ['equipped', 'slot']) delete it[k];
+        const t: HouseThing = secure ? { it, st: 'secure', x: spot.x, y: spot.y, acc } : { it, st: 'down', x: spot.x, y: spot.y };
+        h.store.set(it.sid, t); this.houseTouch(h, it.sid, a);
+        journal(cmd.op, [{ sid: it.sid, def: it.id, qty: it.qty, from: me, to: H } as ItemMove], secure ? { access: acc } : {});
+        return done(secure ? 'You secure the ' + this.itemName(it) + ': it opens for ' + HS.ACCESS_N[acc!] + '.' : 'You lock down the ' + this.itemName(it) + '.');
+      }
+      case 'release': {
+        const sid = String(cmd.item || ''), t = h.store.get(sid); if (!t || t.st === 'in') return 'That is not locked down here.';
+        if (!HS.may(role, 'release')) return 'Only the owner or a co-owner may release things here.';
+        if (!inside || !near(t)) return 'Walk up to it.';
+        if (this.houseBusy(h, sid, a)) return 'Someone else\'s change to that is still being saved. Try again in a moment.';
+        if (t.st === 'secure') for (const x of h.store.values()) if (x.st === 'in' && x.box === sid) return 'Empty it first.';
+        if (!packFits(t.it)) return 'Your backpack has no room for that.';
+        h.store.delete(sid); this.houseTouch(h, sid, a);
+        const r = SF.addItem(ch.pack, t.it, cap); if (!r.ok) throw new Error('house release: the item did not fit after all');
+        journal('release', [{ sid, def: t.it.id, qty: t.it.qty, from: H, to: me } as ItemMove], {});
+        return done('You release the ' + this.itemName(t.it) + ' into your backpack.');
+      }
+      case 'access': {
+        const sid = String(cmd.box || cmd.item || ''), t = h.store.get(sid); if (!t || t.st !== 'secure') return 'That is not a secure container here.';
+        if (!HS.may(role, 'access')) return 'Only the owner or a co-owner may change who opens it.';
+        if (!HS.ACCESS.includes(cmd.access as HS.Access)) return 'Choose who may open it.';
+        if (cmd.access === 'owner' && role !== 'owner') return 'Only the owner may keep a container to the owner alone.';
+        if (t.acc === 'owner' && role !== 'owner') return 'Only the owner may change that one.';
+        if (this.houseBusy(h, sid, a)) return 'Someone else\'s change to that is still being saved. Try again in a moment.';
+        if (t.acc === cmd.access) return null;
+        t.acc = cmd.access as HS.Access; this.houseTouch(h, sid, a);
+        journal('access', [], { box: sid, access: t.acc });
+        return done('It now opens for ' + HS.ACCESS_N[t.acc] + '.');
+      }
+      case 'put': {
+        const box = String(cmd.box || ''), b = h.store.get(box); if (!b || b.st !== 'secure') return 'That is not a secure container here.';
+        const it = typeof cmd.item === 'string' ? ch.pack.items.find((i: any) => i && i.sid === cmd.item) : null; if (!it) return 'That item is not in your backpack.';
+        let n = 0; for (const x of h.store.values()) if (x.st === 'in' && x.box === box) n++;
+        const why = HS.putRefusal({ role, access: b.acc!, inside, n, it, def: SF.ITEMS[it.id], dead: a.ghost }) || (near(b) ? null : 'Walk up to it.') || (SF.itemShapeOk(it) ? null : 'That item is damaged.'); if (why) return why;
+        if (this.houseBusy(h, box, a)) return 'Someone else\'s change to that container is still being saved. Try again in a moment.';   // its own row first: never contents of a container the database may not hold
+        ch.pack.items.splice(ch.pack.items.indexOf(it), 1); ch.pack.ver++;
+        for (const k of ['equipped', 'slot']) delete it[k];
+        h.store.set(it.sid, { it, st: 'in', x: b.x, y: b.y, box }); this.houseTouch(h, it.sid, a);
+        journal('put', [{ sid: it.sid, def: it.id, qty: it.qty, from: me, to: H } as ItemMove], { box });
+        return done('You put the ' + this.itemName(it) + ' away.');
+      }
+      case 'take': {
+        const sid = String(cmd.item || ''), t = h.store.get(sid); if (!t || t.st !== 'in') return 'That is not in there.';
+        const b = h.store.get(t.box!); if (!b || b.st !== 'secure') return 'That is not in there.';
+        if (!HS.secureOpen(role, b.acc!)) return 'That container is locked to you.';
+        if (!inside || !near(b)) return 'Walk up to it.';
+        if (this.houseBusy(h, sid, a)) return 'Someone else\'s change to that is still being saved. Try again in a moment.';
+        if (!packFits(t.it)) return 'Your backpack has no room for that.';
+        h.store.delete(sid); this.houseTouch(h, sid, a);
+        const r = SF.addItem(ch.pack, t.it, cap); if (!r.ok) throw new Error('house take: the item did not fit after all');
+        journal('take', [{ sid, def: t.it.id, qty: t.it.qty, from: H, to: me } as ItemMove], { box: t.box });
+        return done('You take the ' + this.itemName(t.it) + '.');
+      }
+    }
+    return 'Unknown house command.';
+  }
+  private itemName(it: any) { const d = this.SF.ITEMS[it.id]; return String(d && d.n ? d.n : it.id).toLowerCase(); }
+  /* house { op: 'storage', id }: what this character may see of the house's contents (read only, answered at once). Everyone inside
+     sees the counts; the owner and co-owners see every lock down and secure container (with their ids, to release or set them); a
+     secure container's contents only to those its access lets in, standing inside. */
+  houseStorage(characterId: string, id: unknown): void {
+    const a = this.actors.get(characterId); if (!a || !a.ch) return;
+    const h = this.houseFor(a, id); if (!h) { this.sink(a, 'combat', { k: 'refused', what: 'house', reason: 'That house is gone.' }); return; }
+    if (!this.atSign(a, h)) { this.sink(a, 'combat', { k: 'refused', what: 'house', reason: 'Walk up to the house.' }); return; }
+    this.sink(a, 'combat', { k: 'house', op: 'storage', s: this.storageView(h, a) });
+  }
+  private storageView(h: House, a: Actor) {
+    const role = this.roleIn(h, a), plan = HS.plan(h.plan)!, used = HS.storeUsed(h.store.values()), co = HS.may(role, 'down');
+    const inside = HS.inside(HS.rects(h.plan, h.x, h.y, h.side), Math.floor(a.s.x), Math.floor(a.s.y));
+    const out: any = { id: h.id, role, inside: inside ? 1 : 0, down: used.down, downCap: plan.lockdowns, secure: used.secure, secureCap: plan.secures, box: HS.STORE.BOX, reach: HS.STORE.REACH,
+      neglected: HS.condition(h.up, this.houseClock()).noNewLockdowns ? 1 : 0, items: [] as any[], boxes: [] as any[] };
+    for (const [sid, t] of h.store) {
+      if (t.st === 'down' && co) out.items.push(Object.assign(publicItem(t.it), { x: hr2(t.x), y: hr2(t.y) }));
+      if (t.st !== 'secure') continue;
+      const open = inside && HS.secureOpen(role, t.acc!);
+      if (!co && !open) continue;
+      const b: any = Object.assign(publicItem(t.it), { x: hr2(t.x), y: hr2(t.y), acc: t.acc, open: open ? 1 : 0, n: 0 });
+      if (open) b.in = []; for (const x of h.store.values()) if (x.st === 'in' && x.box === sid) { b.n++; if (open) b.in.push(publicItem(x.it)); }
+      out.boxes.push(b);
+    }
+    return out;
+  }
+
   /* ---------- UOR-4a: player vendors (vendors.ts, docs/server/VENDORS.md, docs/design/VENDORS.md) ----------
      vendor { op, … }: open (look, answered at once), place (a contract from the backpack, inside a house the character owns or
      co-owns), and for the vendor's owner stock, price, take, give, collect, rename, dismiss; for anyone else buy. Every op but
@@ -2516,7 +2689,7 @@ export class World {
     h.rev++; h.dirtyBy.add(a.characterId); this.stats.houseEdits++;   // every editor's next write carries the house until the database has this revision (review M2)
     if (this.ledger) this.ledger.character(a.characterId, journal ? { realm: a.realmId, op: journal.op, category: 'housing', gold: journal.gold || 0, moves: { [a.characterId]: journal.gold || 0 }, items: journal.items || [], detail: journal.detail || {} }
       : { realm: a.realmId, op: 'house.' + cmd.op, moves: {}, items: [], detail: { house: h.id } });   // a list or sign change: a row with no gold, so the write that carries it is journaled too
-    if (cmd.op === 'name') { const ev = { k: 'house', op: 'add', h: HS.view(h, this.houseClock()) }; for (const v of this.actors.values()) if (v.viewing && v.realmId === a.realmId) this.sink(v, 'combat', ev); }
+    if (cmd.op === 'name') { const ev = { k: 'house', op: 'add', h: this.houseView(h) }; for (const v of this.actors.values()) if (v.viewing && v.realmId === a.realmId) this.sink(v, 'combat', ev); }
     this.sink(a, 'combat', { k: 'house', op: 'done', id: h.id, msg: say });
     this.sink(a, 'combat', { k: 'house', op: 'sign', s: this.signView(h, a) });
     this.inventoryChanged(a, true);   // the write that carries the house's new revision (and the fee and keys of a rekey)

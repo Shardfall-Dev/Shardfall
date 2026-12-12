@@ -89,3 +89,11 @@ export declare function vendorFirstName(id: string): string;
 export declare function vendorGoodRefusal(it: any, def: any): string | null;
 export declare function vendorPlaceRefusal(o: { role: Role; inside: boolean; dist?: number; here: number; cap: number; near?: boolean; dead?: boolean; pending?: boolean } | null): string | null;
 export declare function vendorSpotOk(rs: Rect[], x: number, y: number): boolean;
+/* MP-08h-04: contents (lock downs and secure containers) */
+export declare const STORE: { BOX: number; REACH: number; BOXES: string[]; ACCESS: Access };
+export declare const ACCESS_N: Record<Access, string>;
+export declare function isBox(it: unknown): boolean;
+export declare function storeUsed(list: Iterable<{ st: string }> | { st: string }[]): { down: number; secure: number };
+export declare function storeItemRefusal(it: any, def: any): string | null;
+export declare function downRefusal(o: { role: Role; inside?: boolean; dead?: boolean; pending?: boolean; neglected?: boolean; used?: { down: number; secure: number }; plan: string; it: any; def: any; secure?: boolean } | null): string | null;
+export declare function putRefusal(o: { role: Role; access: string; inside?: boolean; n?: number; it: any; def: any; dead?: boolean } | null): string | null;

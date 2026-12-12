@@ -347,3 +347,139 @@ test('MP-08h-03 review fixes: joining inside, a lingering body, two editors, rol
   assert.match(w.houseTravelRefusal(st, s.x + 2.5, s.y + 3)!, /someone else/);
   assert.ok(out.length > 0);
 });
+
+/* ---------- MP-08h-04: lock downs and secure containers ---------- */
+const giveItem = (a: Actor, id: string, qty = 1) => { const it = SF.newItem(id, qty, null); it.sid = uid(); a.ch.pack.items.push(it); a.ch.pack.ver++; return it; };
+/* placed, and its row in the store (the placing write committed) */
+async function stored(skip: number) { const env = placed(skip); await env.store.insertIn(null as any, env.h); return env; }
+const inPack = (a: Actor, sid: string) => a.ch.pack.items.some((i: any) => i.sid === sid);
+/* everything a write of this character carries, then its commit (as the gateway does) */
+async function commit(env: { w: World; store: MemoryHouseStore }, name: string) { const l = env.w.houseItemWrites(name); await env.store.itemsIn(null as any, l); env.w.houseItemsWritten(l); return l; }
+
+test('MP-08h-04 protocol: the contents ops are validated', () => {
+  const ok = (p: any) => P.parseClient(JSON.stringify({ v: P.PROTOCOL_VERSION, type: 'house', p })).ok;
+  const id = '11111111-1111-4111-8111-111111111111', it = '22222222-2222-4222-8222-222222222222';
+  for (const p of [{ op: 'storage', id }, { op: 'down', id, item: it }, { op: 'release', id, item: it }, { op: 'take', id, item: it }, { op: 'secure', id, item: it }, { op: 'secure', id, item: it, access: 'friend' },
+    { op: 'access', id, box: it, access: 'anyone' }, { op: 'put', id, box: it, item: it }]) assert.ok(ok(p), JSON.stringify(p));
+  for (const p of [{ op: 'down', id }, { op: 'down', id, item: 'x' }, { op: 'secure', id, item: it, access: 'king' }, { op: 'access', id, box: it }, { op: 'put', id, item: it }, { op: 'take', id, item: it, qty: 2 }, { op: 'storage', id, item: it }, { op: 'down', item: it }])
+    assert.equal(ok(p), false, JSON.stringify(p));
+});
+
+test('MP-08h-04: the shared rules for lock downs and secures', () => {
+  const def = (id: string) => SF.ITEMS[id], it = (id: string) => ({ id, qty: 1 });
+  const base = { role: 'owner' as const, inside: true, plan: 'cottage_timber', used: { down: 0, secure: 0 } };
+  assert.equal(H.downRefusal({ ...base, it: it('dagger'), def: def('dagger') }), null);
+  assert.match(H.downRefusal({ ...base, role: 'friend', it: it('dagger'), def: def('dagger') })!, /owner or a co-owner/);
+  assert.match(H.downRefusal({ ...base, inside: false, it: it('dagger'), def: def('dagger') })!, /inside/);
+  assert.match(H.downRefusal({ ...base, it: it('gold'), def: def('gold') })!, /bank/);
+  assert.match(H.downRefusal({ ...base, used: { down: 40, secure: 0 }, it: it('dagger'), def: def('dagger') })!, /40 lock downs/);
+  assert.match(H.downRefusal({ ...base, neglected: true, it: it('dagger'), def: def('dagger') })!, /upkeep/);
+  assert.match(H.downRefusal({ ...base, secure: true, it: it('dagger'), def: def('dagger') })!, /container/);
+  assert.equal(H.downRefusal({ ...base, secure: true, it: it('lockbox'), def: def('lockbox') }), null);
+  assert.match(H.downRefusal({ ...base, secure: true, used: { down: 0, secure: 1 }, it: it('lockbox'), def: def('lockbox') })!, /1 secure container\b/);
+  assert.equal(H.putRefusal({ role: 'friend', access: 'friend', inside: true, n: 0, it: it('dagger'), def: def('dagger') }), null);
+  assert.match(H.putRefusal({ role: 'friend', access: 'coowner', inside: true, n: 0, it: it('dagger'), def: def('dagger') })!, /locked to you/);
+  assert.match(H.putRefusal({ role: 'anyone', access: 'anyone', inside: true, n: H.STORE.BOX, it: it('dagger'), def: def('dagger') })!, /full/);
+  assert.match(H.putRefusal({ role: 'banned', access: 'anyone', inside: true, n: 0, it: it('dagger'), def: def('dagger') })!, /locked to you/);
+  assert.match(H.putRefusal({ role: 'owner', access: 'owner', inside: true, n: 0, it: it('lockbox'), def: def('lockbox') })!, /container/);
+  assert.deepEqual(H.storeUsed([{ st: 'down' }, { st: 'secure' }, { st: 'in' }, { st: 'down' }]), { down: 2, secure: 1 });
+});
+
+test('MP-08h-04: lock down and release move the item between the backpack and the house, once; others see where it stands', async () => {
+  const env = await stored(20); const { w, a, h, s, store, out } = env;
+  const dagger = giveItem(a, 'dagger'), gold = giveItem(a, 'gold', 50);
+  assert.match(w.house('Lord', { op: 'down', id: h.id, item: dagger.sid })!, /inside/, 'from outside the door');
+  inside(w, a, s);
+  assert.match(w.house('Lord', { op: 'down', id: h.id, item: gold.sid })!, /bank/);
+  assert.match(w.house('Lord', { op: 'down', id: h.id, item: uid() })!, /not in your backpack/);
+  assert.equal(w.house('Lord', { op: 'down', id: h.id, item: dagger.sid }), null);
+  assert.equal(inPack(a, dagger.sid), false); assert.equal(h.store.get(dagger.sid)!.st, 'down');
+  assert.deepEqual(w.housesStanding('realm')[0].t, [{ d: 'dagger', x: Math.round(a.s.x * 100) / 100, y: Math.round(a.s.y * 100) / 100 }], 'the realm sees what stands where (no ids)');
+  assert.ok(out.some(m => m[2] && m[2].k === 'house' && m[2].op === 'things'), 'everyone in the realm hears it');
+  assert.ok(w.houseItemsDue('Lord'));
+  const l = await commit(env, 'Lord'); assert.equal(l.length, 1); assert.equal(l[0].row!.st, 'down');
+  assert.equal(w.houseItemsDue('Lord'), false); assert.equal(store.items.length, 1); assert.equal(store.items[0].state, 'down');
+  const rows = env.L.takeCharacter('Lord'); assert.ok(rows.some(r => r.op === 'house.down' && r.items.some((m: any) => m.sid === dagger.sid && m.to === 'house:' + h.id)), 'journaled');
+  // release: back into the pack, the row deleted
+  assert.equal(w.house('Lord', { op: 'release', id: h.id, item: dagger.sid }), null);
+  assert.ok(inPack(a, dagger.sid)); assert.equal(h.store.size, 0);
+  const l2 = await commit(env, 'Lord'); assert.equal(l2[0].row, null); assert.equal(store.items.length, 0);
+  assert.match(w.house('Lord', { op: 'release', id: h.id, item: dagger.sid })!, /not locked down/, 'never twice');
+});
+
+test('MP-08h-04: only the owner and co-owners lock down and release; the plan caps lock downs; the dead and the far cannot', async () => {
+  const env = await stored(21); const { w, a, h, s } = env;
+  const f = hjoin(w, 'Pal', s.st.x, s.st.y), c = hjoin(w, 'Coo', s.st.x, s.st.y);
+  h.lists.friends.push('Pal'); h.lists.coowners.push('Coo'); inside(w, a, s); inside(w, f, s); inside(w, c, s);
+  const fd = giveItem(f, 'dagger'); assert.match(w.house('Pal', { op: 'down', id: h.id, item: fd.sid })!, /owner or a co-owner/);
+  const cd = giveItem(c, 'dagger'); assert.equal(w.house('Coo', { op: 'down', id: h.id, item: cd.sid }), null);
+  assert.match(w.house('Lord', { op: 'release', id: h.id, item: cd.sid })!, /still being saved/, 'the co-owner\'s change is theirs until written');
+  await commit(env, 'Coo');
+  assert.match(w.house('Pal', { op: 'release', id: h.id, item: cd.sid })!, /owner or a co-owner/);
+  a.s.x = s.x + .5; a.s.y = s.y + .5; (w as any).place(a); const far = h.store.get(cd.sid)!; far.x = s.x + 4.5; far.y = s.y + 5.5;
+  assert.match(w.house('Lord', { op: 'release', id: h.id, item: cd.sid })!, /Walk up/);
+  inside(w, a, s); far.x = a.s.x; far.y = a.s.y;
+  assert.equal(w.house('Lord', { op: 'release', id: h.id, item: cd.sid }), null, 'the owner may release a co-owner\'s lock down'); assert.ok(inPack(a, cd.sid));
+  for (let n = 0; n < 40; n++) { const it = giveItem(a, 'bandage'); assert.equal(w.house('Lord', { op: 'down', id: h.id, item: it.sid }), null); }
+  const more = giveItem(a, 'bandage'); assert.match(w.house('Lord', { op: 'down', id: h.id, item: more.sid })!, /40 lock downs/);
+  a.ghost = true; assert.match(w.house('Lord', { op: 'release', id: h.id, item: [...h.store.keys()][0] })!, /dead/); a.ghost = false;
+});
+
+test('MP-08h-04: a secure container opens by its access level; contents in and out; it must be empty to release', async () => {
+  const env = await stored(22); const { w, a, h, s, store } = env;
+  const f = hjoin(w, 'Pal', s.st.x, s.st.y), x = hjoin(w, 'Stranger', s.st.x, s.st.y); h.lists.friends.push('Pal');
+  inside(w, a, s); inside(w, f, s); inside(w, x, s);
+  const b0 = SF.count(a.ch.pack, 'bandage'), box = giveItem(a, 'lockbox'), ring = giveItem(a, 'dagger', 1), fpot = giveItem(f, 'bandage', 5);
+  assert.match(w.house('Lord', { op: 'secure', id: h.id, item: ring.sid })!, /container/);
+  assert.equal(w.house('Lord', { op: 'secure', id: h.id, item: box.sid }), null);
+  assert.equal(h.store.get(box.sid)!.acc, 'coowner', 'co-owners by default');
+  const box2 = giveItem(a, 'lockbox'); assert.match(w.house('Lord', { op: 'secure', id: h.id, item: box2.sid })!, /1 secure container/);
+  assert.equal(w.house('Lord', { op: 'put', id: h.id, box: box.sid, item: ring.sid }), null); assert.equal(inPack(a, ring.sid), false);
+  assert.match(w.house('Pal', { op: 'put', id: h.id, box: box.sid, item: fpot.sid })!, /locked to you/);
+  assert.match(w.house('Pal', { op: 'take', id: h.id, item: ring.sid })!, /locked to you/);
+  w.houseStorage('Pal', h.id); let sv = lastHouse(env.out, f, 'storage').s; assert.equal(sv.boxes.length, 0, 'a friend does not even see a co-owners\' box');
+  w.houseStorage('Lord', h.id); sv = lastHouse(env.out, a, 'storage').s; assert.equal(sv.boxes[0].in.length, 1); assert.equal(sv.items.length, 0); assert.equal(sv.secure, 1);
+  await commit(env, 'Lord');
+  assert.equal(w.house('Lord', { op: 'access', id: h.id, box: box.sid, access: 'friend' }), null); await commit(env, 'Lord');
+  assert.equal(w.house('Pal', { op: 'put', id: h.id, box: box.sid, item: fpot.sid }), null);
+  assert.equal(w.house('Pal', { op: 'take', id: h.id, item: ring.sid }), null, 'a friend takes what the owner left'); assert.ok(inPack(f, ring.sid));
+  assert.match(w.house('Stranger', { op: 'take', id: h.id, item: fpot.sid })!, /locked to you|still being saved/);
+  await commit(env, 'Pal');
+  assert.match(w.house('Stranger', { op: 'take', id: h.id, item: fpot.sid })!, /locked to you/);
+  assert.match(w.house('Pal', { op: 'access', id: h.id, box: box.sid, access: 'anyone' })!, /owner or a co-owner/);
+  assert.match(w.house('Lord', { op: 'release', id: h.id, item: box.sid })!, /Empty it/);
+  assert.equal(w.house('Lord', { op: 'take', id: h.id, item: fpot.sid }), null); assert.equal(w.house('Lord', { op: 'release', id: h.id, item: box.sid }), null);
+  await commit(env, 'Lord'); assert.equal(store.items.length, 0, 'nothing left in the house rows');
+  assert.ok(inPack(a, box.sid)); assert.equal(SF.count(a.ch.pack, 'bandage'), b0 + 5, 'the bandages are back (joined to a stack in the pack)');
+});
+
+test('MP-08h-04: what a house holds comes back after a restart; a row a character also holds is the character\'s', async () => {
+  const env = await stored(23); const { w, a, h, s, store } = env; inside(w, a, s);
+  const dag = giveItem(a, 'dagger'), box = giveItem(a, 'lockbox'), bd = giveItem(a, 'bandage', 7);
+  assert.equal(w.house('Lord', { op: 'down', id: h.id, item: dag.sid }), null);
+  assert.equal(w.house('Lord', { op: 'secure', id: h.id, item: box.sid, access: 'owner' }), null);
+  assert.equal(w.house('Lord', { op: 'put', id: h.id, box: box.sid, item: bd.sid }), null);
+  await commit(env, 'Lord'); assert.equal(store.items.length, 3);
+  for (const r of store.rows) { r.owner_id = uid(); r.account_id = uid(); }   // the loader wants real ids (the test's characters are named)
+  const { w: w2 } = hworld(store); await w2.loadHouses('realm');
+  const h2 = w2.housesOf('realm').get(h.id)!; assert.equal(h2.store.size, 3);
+  assert.equal(h2.store.get(bd.sid)!.box, box.sid); assert.equal(h2.store.get(bd.sid)!.it.qty, 7); assert.equal(h2.store.get(box.sid)!.acc, 'owner');
+  store.held.add(dag.sid); store.items.push({ id: uid(), house_id: h.id, item_def: 'bandage', qty: 1, props: {}, state: 'secure', container: uid(), access: null, x: null, y: null });
+  const { w: w3 } = hworld(store); const r = await w3.loadHouses('realm');
+  const h3 = w3.housesOf('realm').get(h.id)!; assert.equal(h3.store.has(dag.sid), false, 'held by a character'); assert.equal(h3.store.size, 2);
+  assert.ok(r.skipped.some(x => /container that is not there/.test(x.why)));
+});
+
+test('MP-08h-04: a failed write keeps the change for the retry; a store refusing an unknown house rolls back', async () => {
+  const env = await stored(24); const { w, a, h, s, store } = env; inside(w, a, s);
+  const dag = giveItem(a, 'dagger'); assert.equal(w.house('Lord', { op: 'down', id: h.id, item: dag.sid }), null);
+  store.fail = true; const l = w.houseItemWrites('Lord'); await assert.rejects(store.itemsIn(null as any, l)); store.fail = false;
+  assert.ok(w.houseItemsDue('Lord'), 'still owed after a failure'); await commit(env, 'Lord'); assert.equal(w.houseItemsDue('Lord'), false);
+  await assert.rejects(store.itemsIn(null as any, [{ house: uid(), realmId: 'realm', sid: uid(), rev: 1, row: { def: 'dagger', qty: 1, props: {}, st: 'down', x: 1, y: 1 } }]), /not in this realm/);
+  await assert.rejects(store.itemsIn(null as any, [{ house: h.id, realmId: 'other', sid: uid(), rev: 1, row: { def: 'dagger', qty: 1, props: {}, st: 'down', x: 1, y: 1 } }]), /not in this realm/);
+  // a newer change while the first is in flight: the first's commit leaves the newer one owed
+  const dag2 = giveItem(a, 'dagger'); assert.equal(w.house('Lord', { op: 'down', id: h.id, item: dag2.sid }), null);
+  const first = w.houseItemWrites('Lord'); assert.equal(w.house('Lord', { op: 'release', id: h.id, item: dag2.sid }), null);
+  await store.itemsIn(null as any, first); w.houseItemsWritten(first); assert.ok(w.houseItemsDue('Lord'), 'the release is still owed');
+  await commit(env, 'Lord'); assert.equal(store.items.some(r => r.id === dag2.sid), false);
+});
