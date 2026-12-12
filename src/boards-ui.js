@@ -15,9 +15,9 @@ function bdModel() {
   if (bdOnline()) return BDS.v;
   const n = P.talkTo, town = bdTown(n); if (!town) return null; const E = SF.ESCORT, now = Date.now(), st = bdOffState(), J = BDS.esc;
   return { town, townName: SF.BOARD.NAMES[town], posts: SF.BOARD.view(st, town, now, 'you'), msg: BDS.msg,
-    trips: E.TOWNS[town] ? E.offers(town, now).map(o => ({ id: o.id, kind: o.kind, name: o.name, to: o.to, toName: E.TOWNS[o.to].n, pay: o.pay, secs: o.secs })) : [],
+    trips: E.TOWNS[town] ? E.offers(town, now).map(o => ({ id: o.id, kind: o.kind, name: o.name, to: o.to, toName: E.TOWNS[o.to].n, pay: o.pay, secs: o.secs, isle: !!E.TOWNS[o.to].isle || !!E.TOWNS[town].isle })) : [],
     rest: Math.max(0, Math.ceil((BDS.rest - now) / 1000)),
-    esc: J ? { name: J.st.name, kind: J.st.kind, to: J.st.to, toName: E.TOWNS[J.st.to].n, pay: E.fee(J.st), nerve: J.st.nerve, left: Math.max(0, Math.round((J.st.deadline - now) / 1000)) } : null };
+    esc: J ? { name: J.st.name, kind: J.st.kind, to: J.st.to, toName: E.TOWNS[J.st.to].n, pay: E.fee(J.st), nerve: J.st.nerve, hp: J.st.hp, max: J.st.max, left: Math.max(0, Math.round((J.st.deadline - now) / 1000)) } : null };
 }
 const bdLeft = ms => { const d = Math.floor(ms / 86400000), h = Math.floor(ms / 3600000); return d >= 1 ? d + ' day' + (d === 1 ? '' : 's') : h >= 1 ? h + ' h' : 'under an hour'; };
 function bdPanel() {
@@ -26,12 +26,12 @@ function bdPanel() {
   if (M.msg) h += `<p class="note" style="color:#ffe08a">${esc(M.msg)}</p>`;
   if (M.esc) {
     const x = M.esc, k = E.KINDS[x.kind];
-    h += `<div class="sec">Your traveller</div><div class="row"><span class="nm"><b>${esc(x.name)}</b>, ${esc(k ? k.n : 'traveller')}, bound for ${esc(x.toName)}<br><small>Fee ${x.pay} gold · nerve ${'♥'.repeat(Math.max(0, x.nerve))}${'♡'.repeat(Math.max(0, E.NERVE - x.nerve))} · ${Math.max(0, Math.round(x.left / 60))} min left</small></span>${btn('bdclaim', 'Claim the fee', {}, 'ac')}${btn('bddrop', 'Send them away', {})}</div>`;
+    h += `<div class="sec">Your traveller</div><div class="row"><span class="nm"><b>${esc(x.name)}</b>, ${esc(k ? k.n : 'traveller')}, bound for ${esc(x.toName)}<br><small>Fee ${x.pay} gold · nerve ${'♥'.repeat(Math.max(0, x.nerve))}${'♡'.repeat(Math.max(0, E.NERVE - x.nerve))}${x.max ? ' · health ' + Math.max(0, Math.round(x.hp)) + '/' + x.max : ''} · ${Math.max(0, Math.round(x.left / 60))} min left</small></span>${btn('bdclaim', 'Claim the fee', {}, 'ac')}${btn('bddrop', 'Send them away', {})}</div>`;
     h += `<p class="note">They follow your steps. Keep them close and out of harm's way; claim the fee at the bank in ${esc(x.toName)} with ${esc(x.name.split(' ')[0])} beside you.</p>`;
   } else if (M.trips && M.trips.length) {
     h += '<div class="sec">Travellers wanting an escort</div>' + (M.rest > 0 ? `<p class="note">The clerks have no one for you just now. Try again in ${Math.ceil(M.rest / 60)} min.</p>` : '');
-    for (const t of M.trips) { const k = E.KINDS[t.kind]; h += `<div class="row"><span class="nm"><b>${esc(t.name)}</b>, ${esc(k ? k.n : 'traveller')}<br><small>to ${esc(t.toName)} · ${t.pay} gold · ${Math.round(t.secs / 60)} min allowed</small></span>${M.rest > 0 ? '' : btn('bdtake', 'Escort', { o: t.id }, 'ac')}</div>`; }
-    h += '<p class="note">One at a time. A traveller follows you on foot, loses nerve when anything hostile comes near, and gives up if you outrun them or take too long.</p>';
+    for (const t of M.trips) { const k = E.KINDS[t.kind]; h += `<div class="row"><span class="nm"><b>${esc(t.name)}</b>, ${esc(k ? k.n : 'traveller')}<br><small>to ${esc(t.toName)} · ${t.pay} gold · ${Math.round(t.secs / 60)} min allowed${t.isle ? ' · over the water' : ''}</small></span>${M.rest > 0 ? '' : btn('bdtake', 'Escort', { o: t.id }, 'ac')}</div>`; }
+    h += '<p class="note">One at a time. A traveller follows you on foot, loses nerve when anything hostile comes near, and can be cut down by beasts and brigands on the road. Brackenwold and Moonglen lie over water: the ferry and the boat carry them along with you. They give up if you outrun them or take too long.</p>';
   }
   h += `<div class="sec">Notices at ${esc(M.townName)} (${M.posts.length})</div>`;
   if (!M.posts.length) h += '<p class="note">Nothing is pinned here yet.</p>';
@@ -57,8 +57,9 @@ function bdOffTake(offerId) {
   const n = P.talkTo, town = bdTown(n), E = SF.ESCORT, now = Date.now(); if (!town || !E.TOWNS[town]) return;
   const why = E.takeRefusal(BDS.esc && BDS.esc.st, now, town, offerId, BDS.rest); if (why) { BDS.msg = why; return renderPanel(true); }
   const o = E.offer(offerId, now), st = E.start(o, now), K = E.KINDS[o.kind];
-  const e = addEnt({ kind: 'npc', role: 'resident', name: st.name + ', ' + K.n, town: st.from, x: P.x + 1.2, y: P.y + 1.2, sect: 0, escort: true, home: { x: P.x, y: P.y }, hp: 1, max: 1,
+  const e = addEnt({ kind: 'npc', role: 'resident', name: st.name + ', ' + K.n, town: st.from, x: P.x + 1.2, y: P.y + 1.2, sect: 0, escort: true, home: { x: P.x, y: P.y }, hp: st.hp, max: st.max,
     life: { prof: 'traveller', town: st.from, doing: 'walk', goal: { act: 'walk' }, needs: SIM.newNeeds(), mem: SIM.newMemory(2), mind: {}, thinkAt: 0 } });
+  npcArm(e); e.max = st.max; e.hp = st.hp;   // a townsperson that creatures may go for (npcUp / ecoTargetable); damageNpc hands every blow to bdHurt
   for (let k = 0; k < 8; k++) { const a = k / 8 * Math.PI * 2 + .7, px = P.x + Math.cos(a) * 1.4, py = P.y + Math.sin(a) * 1.4; if (canStand(e, px, py)) { e.x = px; e.y = py; break; } }   // beside you, on free ground
   BDS.esc = { st, e, trail: [], last: [P.x, P.y], stuck: 0, far: 0, sec: 0 }; say(e, K.say, 4);
   BDS.msg = `${st.name} will pay ${o.pay} gold at the bank in ${E.TOWNS[o.to].n} if you bring them safely. Walk on; they follow.`; snd('ui.page'); renderPanel(true);
@@ -73,12 +74,13 @@ function bdOffDrop() { const J = BDS.esc; if (!J) return; const nm = J.st.name; 
 /* end the journey: the traveller walks off and is gone a few seconds later. why: claimed | dropped | late | nerve | lost */
 function bdOffEnd(why) {
   const J = BDS.esc; if (!J) return; BDS.esc = null; const E = SF.ESCORT;
-  if (why !== 'dropped') BDS.rest = Date.now() + (why === 'claimed' ? E.COOL_MS : E.COOL_MS / 2);
-  setTimeout(() => { if (!J.e.gone) rmEnt(J.e); }, 1500); J.e.speed = 0;
+  BDS.rest = E.rest(why) ? Date.now() + E.rest(why) : 0; if (P.cx) delete P.cx.escort;
+  if (why === 'slain') J.e.downed = true; setTimeout(() => { if (!J.e.gone) rmEnt(J.e); }, why === 'slain' ? 4000 : 1500); J.e.speed = 0;
   if (why !== 'claimed' && why !== 'dropped') log(`${J.st.name} ${E.END[why] || 'has gone.'}`, '#ffb070');
 }
 /* the traveller walks the trail you left (a point every 0.8 m), a little under your walking pace, faster when it has fallen well behind */
 function bdTick(dt) {
+  if (!BDS.esc) bdResume();
   const J = BDS.esc; if (!J) return; const e = J.e, E = SF.ESCORT;
   if (e.gone || !P || ONW) return bdOffEnd('lost');
   if (Math.hypot(P.x - J.last[0], P.y - J.last[1]) >= .8) { J.trail.push([P.x, P.y]); J.last = [P.x, P.y]; if (J.trail.length > 64) J.trail.splice(0, J.trail.length - 64); }
@@ -95,7 +97,7 @@ function bdTick(dt) {
     if (J.stuck >= 40) { const k = J.trail.find(p => Math.hypot(p[0] - e.x, p[1] - e.y) > .5) || [P.x, P.y]; e.x = k[0]; e.y = k[1]; J.stuck = 0; moved = 1; }
   }
   e.speed = moved > 0 ? moved / dt : 0; e.life.doing = 'walk';
-  if ((J.sec += dt) < 1) return; J.sec = 0;
+  if ((J.sec += dt) < 1) return; J.sec = 0; P.cx = P.cx || {}; P.cx.escort = SF.ESCORT.park(J.st, Date.now());   // kept with the save: a reload brings the traveller back
   if (P.ghost) { say(e, E.LINES.bolt, 3); return bdOffEnd('lost'); }
   J.far = away > E.LOST ? J.far + 1 : 0; const now = Date.now();
   const threat = ents.some(m => m.kind === 'mon' && !m.gone && !m.dead && m.hp > 0 && !m.quest && !m.practice && ['hostile', 'territorial'].includes(ecoP(m.type).temper) && Math.hypot(m.x - e.x, m.y - e.y) <= E.NERVE_R);
@@ -104,6 +106,31 @@ function bdTick(dt) {
   if (r.end) { say(e, r.end === 'late' ? E.LINES.late : E.LINES.bolt, 3); bdOffEnd(r.end); }
 }
 
+/* a blow from a beast or a brigand lands on the traveller (npcfight.js damageNpc): health down, a cry now and then, gone at none (the escort
+   fails; no rest to wait out). Nobody else can hurt them: the law and the guards never hear of it. */
+function bdHurt(e, amt, src) {
+  const J = BDS.esc; if (!J || J.e !== e || !(amt > 0) || e.downed) return; const E = SF.ESCORT;
+  const r = E.hurt(J.st, amt); e.hp = J.st.hp; e.lastHit = GT; e.lastCombat = GT; floater(e.x, e.y, '-' + Math.round(amt), '#ff8a6a'); hitSound(e, 'phys', src, null, e.hp <= 0);
+  if (PANEL === 'board') renderPanel(true);
+  if (r.end) { say(e, E.LINES.slain, 3); log(`${J.st.name} ${E.END.slain}`, '#ffb070'); bdOffEnd('slain'); return; }
+  if (GT > (e.helpAt || 0)) { e.helpAt = GT + 6; say(e, 'Help! Help me!', 2); }
+}
+/* the journey kept in the save (P.cx.escort, written each second while it runs): within ten minutes a reloaded page has the traveller back beside you */
+function bdResume() {
+  if (BDS.resumedFor === P || !P || !P.cx || ONW) return; BDS.resumedFor = P; const E = SF.ESCORT, row = P.cx.escort; if (!row) return;
+  const st = E.resume(row, Date.now()); delete P.cx.escort; if (!st || P.ghost) return; const K = E.KINDS[st.kind];
+  const e = addEnt({ kind: 'npc', role: 'resident', name: st.name + ', ' + K.n, town: st.from, x: P.x + 1.2, y: P.y + 1.2, sect: 0, escort: true, home: { x: P.x, y: P.y }, hp: st.hp, max: st.max,
+    life: { prof: 'traveller', town: st.from, doing: 'walk', goal: { act: 'walk' }, needs: SIM.newNeeds(), mem: SIM.newMemory(2), mind: {}, thinkAt: 0 } });
+  npcArm(e); e.max = st.max; e.hp = st.hp;   // a townsperson that creatures may go for (npcUp / ecoTargetable); damageNpc hands every blow to bdHurt
+  for (let k = 0; k < 8; k++) { const a = k / 8 * Math.PI * 2 + .7, px = P.x + Math.cos(a) * 1.4, py = P.y + Math.sin(a) * 1.4; if (canStand(e, px, py)) { e.x = px; e.y = py; break; } }
+  BDS.esc = { st, e, trail: [], last: [P.x, P.y], stuck: 0, far: 0, sec: 0 }; say(e, E.LINES.back, 3); log(`${st.name} is waiting for you, bound for ${E.TOWNS[st.to].n}.`, '#ffe08a');
+}
+/* a ferry or a boat carried you (anniabreen.js annTravel): the traveller sails with you, the old trail forgotten */
+function bdCarry() {
+  const J = BDS.esc; if (!J || J.e.gone || J.e.downed) return; let ok = false;
+  for (let k = 0; k < 8 && !ok; k++) { const a = k / 8 * Math.PI * 2 + .7, px = P.x + Math.cos(a) * 1.4, py = P.y + Math.sin(a) * 1.4; if (canStand(J.e, px, py)) { J.e.x = px; J.e.y = py; ok = true; } }
+  if (!ok) { J.e.x = P.x; J.e.y = P.y; } J.trail = []; J.last = [P.x, P.y]; J.stuck = 0; J.far = 0;
+}
 function bdBankSection() {
   if (typeof ONW !== 'undefined' && ONW && !ONW.boardOn) return '';   // an online server without boards
   const n = P.talkTo, town = bdTown(n); if (!town || (bdOnline() ? false : !npcAvail(n))) return '';
@@ -111,7 +138,7 @@ function bdBankSection() {
   return `<div class="sec">Notice board</div><p class="note">The bank keeps the town's notices${E.TOWNS[town] ? ' and tells of travellers wanting an escort' : ''}.${trips && !J ? ' ' + trips + ' ask for one today.' : ''} ${btn('bdopen', 'Read the board', {})}</p>`;
 }
 function boardsUi() {
-  if (BDS.wrapped) return; BDS.wrapped = true; if (window.__SF) Object.assign(window.__SF, { BDS, bdTown });   // for tests/magery-smoke/boards.js
+  if (BDS.wrapped) return; BDS.wrapped = true; if (window.__SF) Object.assign(window.__SF, { BDS, bdTown, bdHurt, bdCarry });   // for tests/magery-smoke/boards.js
   const bankP = PANELS.bank; PANELS.bank = () => { const r = bankP(); if (!r) return r; return [r[0], r[1] + bdBankSection(), ...r.slice(2)]; };
   PANELS.board = bdPanel;
   Object.assign(ACT, { bdopen: bdOffOpen, bdpin: bdOffPin, bdrm: d => bdOffRemove(d.id), bdtake: d => bdOffTake(d.o), bdclaim: bdOffClaim, bddrop: bdOffDrop });

@@ -5,7 +5,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="screen-orientation" content="landscape">
-<title>Shardfall v0.269</title>
+<title>Shardfall v0.271</title>
 
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@400;600;700&family=Alegreya+Sans:wght@400;500;700&family=Cinzel:wght@600;700&display=swap" rel="stylesheet">
@@ -3700,8 +3700,9 @@ SF.BOARD = BD;
 
 /* ---------------- escort journeys ---------------- */
 const E = { SLOT_MS: 900000, OFFERS: 2, COOL_MS: 480000, NERVE: 3, NERVE_R: 8, NERVE_GAP_S: 12, NEAR: 9, LOST: 45, LOST_S: 12, SPEED: .94, ARRIVE_R: 9 };
-/* the mainland towns known to be joined by land (Brackenwold and Moonglen wait for the ships); (x, y) is the bank the journey ends at (the keeper's post) */
-E.TOWNS = { abeerdoom: { n: 'Abeerdoom', x: 398.5, y: 1023.6 }, mynoc: { n: 'Mynoc', x: 1387.5, y: 386.7 }, vespar: { n: 'Vespar', x: 1868.5, y: 773.4 } };
+/* the towns a traveller may ask for; (x, y) is the bank the journey ends at (the keeper's post). isle: Brackenwold and Moonglen lie over water:
+   the ferry (mainland landing to Brackenwold) and the boat (Vespar to Moonglen) carry the traveller along with the escort */
+E.TOWNS = { abeerdoom: { n: 'Abeerdoom', x: 398.5, y: 1023.6 }, skara: { n: 'Brackenwold', x: 827.5, y: 850.4, isle: true }, mynoc: { n: 'Mynoc', x: 1387.5, y: 386.7 }, vespar: { n: 'Vespar', x: 1868.5, y: 773.4 }, moonglen: { n: 'Moonglen', x: 2325.5, y: 834.6, isle: true } };
 E.IDS = Object.keys(E.TOWNS);
 /* who asks: kind → [label, pay multiplier, first names, family names, what they say on setting out] */
 E.KINDS = {
@@ -3712,7 +3713,10 @@ E.KINDS = {
 E.KIND_IDS = Object.keys(E.KINDS);
 const hash = s => { let h = 2166136261; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; };
 E.dist = (a, b) => Math.hypot(E.TOWNS[a].x - E.TOWNS[b].x, E.TOWNS[a].y - E.TOWNS[b].y);
-E.pay = (kind, from, to) => Math.max(20, Math.round((25 + E.dist(from, to) * .06) * E.KINDS[kind].mult / 5) * 5);
+E.CROSS = 25;   // gold more for each end of the journey that lies over water
+E.pay = (kind, from, to) => Math.max(20, Math.round((25 + E.dist(from, to) * .06 + (E.TOWNS[from].isle ? E.CROSS : 0) + (E.TOWNS[to].isle ? E.CROSS : 0)) * E.KINDS[kind].mult / 5) * 5);
+/* a traveller's health: a blow from a beast or a brigand can cut them down (the escort fails; no penalty beyond that) */
+E.HP = { merchant: 40, noble: 35, pilgrim: 30, seeker: 55 };
 /* seconds a traveller waits: the walk at the traveller's pace, doubled, and two minutes */
 E.timeout = (from, to) => Math.round(120 + 2 * E.dist(from, to) / (SF.WALK * E.SPEED));
 E.slot = now => Math.floor(now / E.SLOT_MS);
@@ -3730,7 +3734,7 @@ E.offers = (town, now) => {
 /* an offer by its id, if it is still on offer (the quarter-hour has not turned); else null */
 E.offer = (id, now) => { const m = /^([a-z]+)\.(\d+)\.(\d)$/.exec(String(id || '')); if (!m) return null; return E.offers(m[1], now).find(o => o.id === id) || null; };
 /* the journey a character is on (kept in memory with the traveller), from an offer taken at `now` */
-E.start = (o, now) => ({ id: o.id, kind: o.kind, name: o.name, from: o.from, to: o.to, pay: o.pay, deadline: now + o.secs * 1000, nerve: E.NERVE, nerveAt: -1e9, startedAt: now });
+E.start = (o, now) => ({ id: o.id, kind: o.kind, name: o.name, from: o.from, to: o.to, pay: o.pay, deadline: now + o.secs * 1000, nerve: E.NERVE, nerveAt: -1e9, startedAt: now, hp: E.HP[o.kind], max: E.HP[o.kind] });
 /* the whole refusal ladder for taking one: not already on a journey, rested, the offer still stands, and the clerk is in its town */
 E.takeRefusal = (st, now, town, offerId, coolUntil) => {
   if (st) return `You are already escorting ${st.name}. Finish that journey first.`;
@@ -3756,8 +3760,21 @@ E.tick = (st, now, threat, far) => {
 };
 /* what the fee is if they arrive shaken: full at 3 nerve, a fifth off for each point lost */
 E.fee = st => Math.max(5, Math.round(st.pay * (1 - .2 * (E.NERVE - st.nerve)) / 5) * 5);
-E.END = { late: 'waited long enough and has gone off on their own.', nerve: 'has lost their nerve and bolted for the nearest town.', lost: 'lost sight of you and turned back.' };
-E.LINES = { bolt: 'I cannot go on!', late: 'We are too late.', thanks: 'Safely there. Thank you.' };
+/* a blow lands on the traveller: health down; { end: 'slain' } when it is gone (the escort fails; there is no rest to wait out) */
+E.hurt = (st, dmg) => { st.hp = Math.max(0, st.hp - Math.max(0, dmg)); return st.hp <= 0 ? { end: 'slain' } : { end: null }; };
+/* the rest before another journey is offered: a success rests a while, a drop or a death not at all, any other failure half as long */
+E.rest = why => why === 'claimed' ? E.COOL_MS : why === 'dropped' || why === 'slain' ? 0 : E.COOL_MS / 2;
+/* kept across a restart or a reload: the journey as plain numbers, and how it comes back (within GRACE of being parked, its time not running meanwhile) */
+E.GRACE_MS = 600000;
+E.park = (st, now) => ({ st: JSON.parse(JSON.stringify(st)), at: now });
+E.resume = (row, now) => {
+  const st = row && row.st; if (!st || !E.KINDS[st.kind] || !E.TOWNS[st.from] || !E.TOWNS[st.to] || typeof st.name !== 'string' || st.name.length > 60) return null;
+  for (const k of ['pay', 'deadline', 'nerve', 'nerveAt', 'startedAt', 'hp', 'max']) if (!Number.isFinite(st[k])) return null;
+  if (!(row.at <= now + 60000) || now - row.at > E.GRACE_MS || st.hp <= 0 || st.hp > st.max || st.max > 200 || st.nerve <= 0 || st.nerve > E.NERVE || st.pay < 0 || st.pay > 5000) return null;
+  const r = JSON.parse(JSON.stringify(st)); r.deadline += Math.max(0, now - row.at); if (r.deadline <= now) return null; return r;
+};
+E.END = { slain: 'was cut down on the road.', late: 'waited long enough and has gone off on their own.', nerve: 'has lost their nerve and bolted for the nearest town.', lost: 'lost sight of you and turned back.' };
+E.LINES = { slain: 'Ahh! No…', back: 'There you are. Let us go on.', bolt: 'I cannot go on!', late: 'We are too late.', thanks: 'Safely there. Thank you.' };
 SF.ESCORT = E;
 })(typeof globalThis !== 'undefined' ? globalThis : this);
 </script>
@@ -9268,9 +9285,9 @@ function bdModel() {
   if (bdOnline()) return BDS.v;
   const n = P.talkTo, town = bdTown(n); if (!town) return null; const E = SF.ESCORT, now = Date.now(), st = bdOffState(), J = BDS.esc;
   return { town, townName: SF.BOARD.NAMES[town], posts: SF.BOARD.view(st, town, now, 'you'), msg: BDS.msg,
-    trips: E.TOWNS[town] ? E.offers(town, now).map(o => ({ id: o.id, kind: o.kind, name: o.name, to: o.to, toName: E.TOWNS[o.to].n, pay: o.pay, secs: o.secs })) : [],
+    trips: E.TOWNS[town] ? E.offers(town, now).map(o => ({ id: o.id, kind: o.kind, name: o.name, to: o.to, toName: E.TOWNS[o.to].n, pay: o.pay, secs: o.secs, isle: !!E.TOWNS[o.to].isle || !!E.TOWNS[town].isle })) : [],
     rest: Math.max(0, Math.ceil((BDS.rest - now) / 1000)),
-    esc: J ? { name: J.st.name, kind: J.st.kind, to: J.st.to, toName: E.TOWNS[J.st.to].n, pay: E.fee(J.st), nerve: J.st.nerve, left: Math.max(0, Math.round((J.st.deadline - now) / 1000)) } : null };
+    esc: J ? { name: J.st.name, kind: J.st.kind, to: J.st.to, toName: E.TOWNS[J.st.to].n, pay: E.fee(J.st), nerve: J.st.nerve, hp: J.st.hp, max: J.st.max, left: Math.max(0, Math.round((J.st.deadline - now) / 1000)) } : null };
 }
 const bdLeft = ms => { const d = Math.floor(ms / 86400000), h = Math.floor(ms / 3600000); return d >= 1 ? d + ' day' + (d === 1 ? '' : 's') : h >= 1 ? h + ' h' : 'under an hour'; };
 function bdPanel() {
@@ -9279,12 +9296,12 @@ function bdPanel() {
   if (M.msg) h += `<p class="note" style="color:#ffe08a">${esc(M.msg)}</p>`;
   if (M.esc) {
     const x = M.esc, k = E.KINDS[x.kind];
-    h += `<div class="sec">Your traveller</div><div class="row"><span class="nm"><b>${esc(x.name)}</b>, ${esc(k ? k.n : 'traveller')}, bound for ${esc(x.toName)}<br><small>Fee ${x.pay} gold · nerve ${'♥'.repeat(Math.max(0, x.nerve))}${'♡'.repeat(Math.max(0, E.NERVE - x.nerve))} · ${Math.max(0, Math.round(x.left / 60))} min left</small></span>${btn('bdclaim', 'Claim the fee', {}, 'ac')}${btn('bddrop', 'Send them away', {})}</div>`;
+    h += `<div class="sec">Your traveller</div><div class="row"><span class="nm"><b>${esc(x.name)}</b>, ${esc(k ? k.n : 'traveller')}, bound for ${esc(x.toName)}<br><small>Fee ${x.pay} gold · nerve ${'♥'.repeat(Math.max(0, x.nerve))}${'♡'.repeat(Math.max(0, E.NERVE - x.nerve))}${x.max ? ' · health ' + Math.max(0, Math.round(x.hp)) + '/' + x.max : ''} · ${Math.max(0, Math.round(x.left / 60))} min left</small></span>${btn('bdclaim', 'Claim the fee', {}, 'ac')}${btn('bddrop', 'Send them away', {})}</div>`;
     h += `<p class="note">They follow your steps. Keep them close and out of harm's way; claim the fee at the bank in ${esc(x.toName)} with ${esc(x.name.split(' ')[0])} beside you.</p>`;
   } else if (M.trips && M.trips.length) {
     h += '<div class="sec">Travellers wanting an escort</div>' + (M.rest > 0 ? `<p class="note">The clerks have no one for you just now. Try again in ${Math.ceil(M.rest / 60)} min.</p>` : '');
-    for (const t of M.trips) { const k = E.KINDS[t.kind]; h += `<div class="row"><span class="nm"><b>${esc(t.name)}</b>, ${esc(k ? k.n : 'traveller')}<br><small>to ${esc(t.toName)} · ${t.pay} gold · ${Math.round(t.secs / 60)} min allowed</small></span>${M.rest > 0 ? '' : btn('bdtake', 'Escort', { o: t.id }, 'ac')}</div>`; }
-    h += '<p class="note">One at a time. A traveller follows you on foot, loses nerve when anything hostile comes near, and gives up if you outrun them or take too long.</p>';
+    for (const t of M.trips) { const k = E.KINDS[t.kind]; h += `<div class="row"><span class="nm"><b>${esc(t.name)}</b>, ${esc(k ? k.n : 'traveller')}<br><small>to ${esc(t.toName)} · ${t.pay} gold · ${Math.round(t.secs / 60)} min allowed${t.isle ? ' · over the water' : ''}</small></span>${M.rest > 0 ? '' : btn('bdtake', 'Escort', { o: t.id }, 'ac')}</div>`; }
+    h += '<p class="note">One at a time. A traveller follows you on foot, loses nerve when anything hostile comes near, and can be cut down by beasts and brigands on the road. Brackenwold and Moonglen lie over water: the ferry and the boat carry them along with you. They give up if you outrun them or take too long.</p>';
   }
   h += `<div class="sec">Notices at ${esc(M.townName)} (${M.posts.length})</div>`;
   if (!M.posts.length) h += '<p class="note">Nothing is pinned here yet.</p>';
@@ -9310,8 +9327,9 @@ function bdOffTake(offerId) {
   const n = P.talkTo, town = bdTown(n), E = SF.ESCORT, now = Date.now(); if (!town || !E.TOWNS[town]) return;
   const why = E.takeRefusal(BDS.esc && BDS.esc.st, now, town, offerId, BDS.rest); if (why) { BDS.msg = why; return renderPanel(true); }
   const o = E.offer(offerId, now), st = E.start(o, now), K = E.KINDS[o.kind];
-  const e = addEnt({ kind: 'npc', role: 'resident', name: st.name + ', ' + K.n, town: st.from, x: P.x + 1.2, y: P.y + 1.2, sect: 0, escort: true, home: { x: P.x, y: P.y }, hp: 1, max: 1,
+  const e = addEnt({ kind: 'npc', role: 'resident', name: st.name + ', ' + K.n, town: st.from, x: P.x + 1.2, y: P.y + 1.2, sect: 0, escort: true, home: { x: P.x, y: P.y }, hp: st.hp, max: st.max,
     life: { prof: 'traveller', town: st.from, doing: 'walk', goal: { act: 'walk' }, needs: SIM.newNeeds(), mem: SIM.newMemory(2), mind: {}, thinkAt: 0 } });
+  npcArm(e); e.max = st.max; e.hp = st.hp;   // a townsperson that creatures may go for (npcUp / ecoTargetable); damageNpc hands every blow to bdHurt
   for (let k = 0; k < 8; k++) { const a = k / 8 * Math.PI * 2 + .7, px = P.x + Math.cos(a) * 1.4, py = P.y + Math.sin(a) * 1.4; if (canStand(e, px, py)) { e.x = px; e.y = py; break; } }   // beside you, on free ground
   BDS.esc = { st, e, trail: [], last: [P.x, P.y], stuck: 0, far: 0, sec: 0 }; say(e, K.say, 4);
   BDS.msg = `${st.name} will pay ${o.pay} gold at the bank in ${E.TOWNS[o.to].n} if you bring them safely. Walk on; they follow.`; snd('ui.page'); renderPanel(true);
@@ -9326,12 +9344,13 @@ function bdOffDrop() { const J = BDS.esc; if (!J) return; const nm = J.st.name; 
 /* end the journey: the traveller walks off and is gone a few seconds later. why: claimed | dropped | late | nerve | lost */
 function bdOffEnd(why) {
   const J = BDS.esc; if (!J) return; BDS.esc = null; const E = SF.ESCORT;
-  if (why !== 'dropped') BDS.rest = Date.now() + (why === 'claimed' ? E.COOL_MS : E.COOL_MS / 2);
-  setTimeout(() => { if (!J.e.gone) rmEnt(J.e); }, 1500); J.e.speed = 0;
+  BDS.rest = E.rest(why) ? Date.now() + E.rest(why) : 0; if (P.cx) delete P.cx.escort;
+  if (why === 'slain') J.e.downed = true; setTimeout(() => { if (!J.e.gone) rmEnt(J.e); }, why === 'slain' ? 4000 : 1500); J.e.speed = 0;
   if (why !== 'claimed' && why !== 'dropped') log(`${J.st.name} ${E.END[why] || 'has gone.'}`, '#ffb070');
 }
 /* the traveller walks the trail you left (a point every 0.8 m), a little under your walking pace, faster when it has fallen well behind */
 function bdTick(dt) {
+  if (!BDS.esc) bdResume();
   const J = BDS.esc; if (!J) return; const e = J.e, E = SF.ESCORT;
   if (e.gone || !P || ONW) return bdOffEnd('lost');
   if (Math.hypot(P.x - J.last[0], P.y - J.last[1]) >= .8) { J.trail.push([P.x, P.y]); J.last = [P.x, P.y]; if (J.trail.length > 64) J.trail.splice(0, J.trail.length - 64); }
@@ -9348,7 +9367,7 @@ function bdTick(dt) {
     if (J.stuck >= 40) { const k = J.trail.find(p => Math.hypot(p[0] - e.x, p[1] - e.y) > .5) || [P.x, P.y]; e.x = k[0]; e.y = k[1]; J.stuck = 0; moved = 1; }
   }
   e.speed = moved > 0 ? moved / dt : 0; e.life.doing = 'walk';
-  if ((J.sec += dt) < 1) return; J.sec = 0;
+  if ((J.sec += dt) < 1) return; J.sec = 0; P.cx = P.cx || {}; P.cx.escort = SF.ESCORT.park(J.st, Date.now());   // kept with the save: a reload brings the traveller back
   if (P.ghost) { say(e, E.LINES.bolt, 3); return bdOffEnd('lost'); }
   J.far = away > E.LOST ? J.far + 1 : 0; const now = Date.now();
   const threat = ents.some(m => m.kind === 'mon' && !m.gone && !m.dead && m.hp > 0 && !m.quest && !m.practice && ['hostile', 'territorial'].includes(ecoP(m.type).temper) && Math.hypot(m.x - e.x, m.y - e.y) <= E.NERVE_R);
@@ -9357,6 +9376,31 @@ function bdTick(dt) {
   if (r.end) { say(e, r.end === 'late' ? E.LINES.late : E.LINES.bolt, 3); bdOffEnd(r.end); }
 }
 
+/* a blow from a beast or a brigand lands on the traveller (npcfight.js damageNpc): health down, a cry now and then, gone at none (the escort
+   fails; no rest to wait out). Nobody else can hurt them: the law and the guards never hear of it. */
+function bdHurt(e, amt, src) {
+  const J = BDS.esc; if (!J || J.e !== e || !(amt > 0) || e.downed) return; const E = SF.ESCORT;
+  const r = E.hurt(J.st, amt); e.hp = J.st.hp; e.lastHit = GT; e.lastCombat = GT; floater(e.x, e.y, '-' + Math.round(amt), '#ff8a6a'); hitSound(e, 'phys', src, null, e.hp <= 0);
+  if (PANEL === 'board') renderPanel(true);
+  if (r.end) { say(e, E.LINES.slain, 3); log(`${J.st.name} ${E.END.slain}`, '#ffb070'); bdOffEnd('slain'); return; }
+  if (GT > (e.helpAt || 0)) { e.helpAt = GT + 6; say(e, 'Help! Help me!', 2); }
+}
+/* the journey kept in the save (P.cx.escort, written each second while it runs): within ten minutes a reloaded page has the traveller back beside you */
+function bdResume() {
+  if (BDS.resumedFor === P || !P || !P.cx || ONW) return; BDS.resumedFor = P; const E = SF.ESCORT, row = P.cx.escort; if (!row) return;
+  const st = E.resume(row, Date.now()); delete P.cx.escort; if (!st || P.ghost) return; const K = E.KINDS[st.kind];
+  const e = addEnt({ kind: 'npc', role: 'resident', name: st.name + ', ' + K.n, town: st.from, x: P.x + 1.2, y: P.y + 1.2, sect: 0, escort: true, home: { x: P.x, y: P.y }, hp: st.hp, max: st.max,
+    life: { prof: 'traveller', town: st.from, doing: 'walk', goal: { act: 'walk' }, needs: SIM.newNeeds(), mem: SIM.newMemory(2), mind: {}, thinkAt: 0 } });
+  npcArm(e); e.max = st.max; e.hp = st.hp;   // a townsperson that creatures may go for (npcUp / ecoTargetable); damageNpc hands every blow to bdHurt
+  for (let k = 0; k < 8; k++) { const a = k / 8 * Math.PI * 2 + .7, px = P.x + Math.cos(a) * 1.4, py = P.y + Math.sin(a) * 1.4; if (canStand(e, px, py)) { e.x = px; e.y = py; break; } }
+  BDS.esc = { st, e, trail: [], last: [P.x, P.y], stuck: 0, far: 0, sec: 0 }; say(e, E.LINES.back, 3); log(`${st.name} is waiting for you, bound for ${E.TOWNS[st.to].n}.`, '#ffe08a');
+}
+/* a ferry or a boat carried you (anniabreen.js annTravel): the traveller sails with you, the old trail forgotten */
+function bdCarry() {
+  const J = BDS.esc; if (!J || J.e.gone || J.e.downed) return; let ok = false;
+  for (let k = 0; k < 8 && !ok; k++) { const a = k / 8 * Math.PI * 2 + .7, px = P.x + Math.cos(a) * 1.4, py = P.y + Math.sin(a) * 1.4; if (canStand(J.e, px, py)) { J.e.x = px; J.e.y = py; ok = true; } }
+  if (!ok) { J.e.x = P.x; J.e.y = P.y; } J.trail = []; J.last = [P.x, P.y]; J.stuck = 0; J.far = 0;
+}
 function bdBankSection() {
   if (typeof ONW !== 'undefined' && ONW && !ONW.boardOn) return '';   // an online server without boards
   const n = P.talkTo, town = bdTown(n); if (!town || (bdOnline() ? false : !npcAvail(n))) return '';
@@ -9364,7 +9408,7 @@ function bdBankSection() {
   return `<div class="sec">Notice board</div><p class="note">The bank keeps the town's notices${E.TOWNS[town] ? ' and tells of travellers wanting an escort' : ''}.${trips && !J ? ' ' + trips + ' ask for one today.' : ''} ${btn('bdopen', 'Read the board', {})}</p>`;
 }
 function boardsUi() {
-  if (BDS.wrapped) return; BDS.wrapped = true; if (window.__SF) Object.assign(window.__SF, { BDS, bdTown });   // for tests/magery-smoke/boards.js
+  if (BDS.wrapped) return; BDS.wrapped = true; if (window.__SF) Object.assign(window.__SF, { BDS, bdTown, bdHurt, bdCarry });   // for tests/magery-smoke/boards.js
   const bankP = PANELS.bank; PANELS.bank = () => { const r = bankP(); if (!r) return r; return [r[0], r[1] + bdBankSection(), ...r.slice(2)]; };
   PANELS.board = bdPanel;
   Object.assign(ACT, { bdopen: bdOffOpen, bdpin: bdOffPin, bdrm: d => bdOffRemove(d.id), bdtake: d => bdOffTake(d.o), bdclaim: bdOffClaim, bddrop: bdOffDrop });
@@ -10865,6 +10909,7 @@ function annTravel(dest, msg) {
   const al = ents.find(e => e.kind === 'ally' && !e.gone && !e.dead && e.order === 'follow' && dist(e, P) <= 8);
   if (typeof moveWithFollowers === 'function') moveWithFollowers({ x: dest.x, y: dest.y }); else { P.x = dest.x; P.y = dest.y; }
   if (al) { al.x = P.x + .6; al.y = P.y + .6; }
+  if (typeof bdCarry === 'function') bdCarry();   // UOR-1d: an escorted traveller sails with you
   P.task = null; P.batch = null; resetInput(); log(msg, '#ffe08a'); sndAt('world.surf', P); save(); return true;
 }
 /* ---------------- public moongates ---------------- */
@@ -14092,6 +14137,7 @@ const npcUp = e => npcCombatant(e) && !e.gone && !e.downed && !e.ghost && !e.npc
 
 /* ---------- taking a blow (damageActor routes every NPC here) ---------- */
 function damageNpc(e, amt, kind, src, hx) {
+  if (e.escort) return bdHurt(e, amt, src);   // an escorted traveller (src/boards-ui.js): only a creature's blow, and no law about it
   if (e.adv) return advDamaged(e, amt, kind, src, hx);   // NPC adventurers take blows, fight back and die by the player's rules (src/adventurers.js)
   if (!npcUp(e) || !(amt > 0)) return;
   if (src && lawSide(src)) lawAggress(src, e);   // the law (src/law.js): the swing already recorded it; this catches every other path
@@ -26730,7 +26776,7 @@ if (typeof window !== 'undefined' && window.__GM) Object.assign(window.__GM, { i
   };
   return M;
 });
-const SF_RELEASE = {"build":"0.269","protocol":8,"rules":"6a8edea526c06e933d3259860d84e34f73df1a5dc4bd37054a17005962dfae18"};
+const SF_RELEASE = {"build":"0.271","protocol":8,"rules":"5acba39b3918253af98ca47dcb3456cc613795912cc408e3703bad0390b23640"};
 /* ---------- online play (Server Foundation v1): accounts, the online roster and the alpha presence lobby ----------
    The title screen offers Play Offline (the single-player game, saved in this browser, exactly as before) and Play Online.
    Online talks to the Shardfall server on the same origin (server/; docs/server/). It never reads or writes the offline save
@@ -28961,7 +29007,7 @@ function owGuildAct(a, d) {
 const OW_BOARD_ACTS = new Set(['bdopen', 'bdpin', 'bdrm', 'bdtake', 'bdclaim', 'bddrop']);
 function owBoardNews(p) {
   const W = ONW; if (!W) return;
-  if (p.k === 'escort') { if (p.msg) log(p.msg, p.ph === 'nerve' ? '#ffb070' : '#ffe08a'); if (PANEL === 'board' && BDS.at) owSend('board', { op: 'read', at: BDS.at }); return; }
+  if (p.k === 'escort') { if (p.msg) log(p.msg, p.ph === 'nerve' || p.ph === 'ended' ? '#ffb070' : '#ffe08a'); if (PANEL === 'board' && BDS.at) owSend('board', { op: 'read', at: BDS.at }); return; }
   if (!p.town || !Array.isArray(p.posts)) return; BDS.v = p; if (p.msg) log(p.msg, '#ffe08a');
   if (PANEL === 'board') { if (p.msg && /pinned/.test(p.msg)) BDS.comp = { title: '', text: '' }; renderPanel(true); } else openPanel('board');
 }
