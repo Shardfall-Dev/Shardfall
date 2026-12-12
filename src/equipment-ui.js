@@ -203,8 +203,15 @@ function readSafe() {
 function placeEqWin() {
   const el = $('#eqwin'); if (!SAFE.ok) readSafe(); const k = uiScale();
   el.style.maxHeight = Math.max(200, (VH - SAFE.t - SAFE.b - 8) / k) + 'px';
-  const p = (SETTINGS.winRemember !== false && SETTINGS.eqPos) || EQW.tmp || eqDefaultPos(); const w = (el.offsetWidth || 300) * k, h = (el.offsetHeight || 300) * k;
-  const x0 = SAFE.l + 4, y0 = SAFE.t + 4, x1 = VW - SAFE.r - w - 4, y1 = VH - SAFE.b - h - 4;
+  const p = (SETTINGS.winRemember !== false && SETTINGS.eqPos) || EQW.tmp || eqDefaultPos(); let w = (el.offsetWidth || 300) * k, h = (el.offsetHeight || 300) * k;
+  /* QA-434 W3: online, the bar sits over the top (wide screens) or bottom (narrow ones): a window under it keeps its title bar clear */
+  let top = SAFE.t, bot = SAFE.b; const ob = document.getElementById('owbar'), obr = ob && !ob.hidden ? ob.getBoundingClientRect() : null;
+  const px = cl(p.x, SAFE.l + 4, Math.max(SAFE.l + 4, VW - SAFE.r - w - 4));
+  if (obr && obr.height && px < obr.right && px + w > obr.left) {
+    if (obr.top < VH / 2) top = Math.max(top, obr.bottom + 2); else bot = Math.max(bot, VH - obr.top + 2);
+    el.style.maxHeight = Math.max(200, (VH - top - bot - 8) / k) + 'px'; w = (el.offsetWidth || 300) * k; h = (el.offsetHeight || 300) * k;
+  }
+  const x0 = SAFE.l + 4, y0 = top + 4, x1 = VW - SAFE.r - w - 4, y1 = VH - bot - h - 4;
   const x = cl(p.x, x0, Math.max(x0, x1)), y = cl(p.y, y0, Math.max(y0, y1));
   el.style.left = Math.round(x) + 'px'; el.style.top = Math.round(y) + 'px';
 }

@@ -199,7 +199,7 @@ Progress saves to the browser's local storage. If a save cannot be read, the sta
 - `tests/gm-smoke/clips.py` — gear graphics beyond idle (Stage 6b) in Chrome: every weapon, armour set, clip, direction and body through the real renderer; art gaps graded against `tests/gm-smoke/clips_baseline.json`: `python3 tests/gm-smoke/clips.py Shardfall_v0.131.html [chrome] [--shots DIR] [--update-baseline]`
 - `tests/los-smoke/run.py` — line of sight in Chrome through real mouse, touch and key events at desktop and phone sizes: a held spell (at a creature and at the ground), a bow shot, the Attack button's aim assist and the Q target cycle are refused behind a wall and work in the open, with the wall both placed by the test and a real building wall found in the world: `python3 tests/los-smoke/run.py Shardfall_v0.120.html`
 
-## vNEXT — Phone UI: windows clear of the action buttons, 40 px targets, compact Backpack chips
+## vNEXT — Phone UI: windows clear of the action buttons, 40 px targets, compact Backpack chips Online (stacked on this): the online bar's buttons are 40 px on touch screens, and the Character window keeps its title clear of the bar.
 
 QA-434 W3. On a phone, windows open to the left of the action buttons and minimap (Spellbook, Skills, Journal, Options), every button is at least 40 px (helm bar included), the Backpack's two chip rows become one row that scrolls sideways, and the Say bar stops short of Sprint and Peace. Findings: issue #434.
 
