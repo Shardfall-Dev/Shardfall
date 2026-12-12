@@ -1,0 +1,96 @@
+# Encrypted off-site backups of the production database (docs/server/BACKUPS.md, docs/server/LAUNCH.md step 6).
+# Off until the repository variable BACKUPS_ENABLED is "true" (Settings → Secrets and variables → Actions → Variables).
+#  - daily 02:17 UTC: npm run db:backup → db:verify → age-encrypted → Cloudflare R2 (8 daily, 5 weekly kept)
+#  - monthly, the 1st at 03:41 UTC: the drill. Downloads the newest copy, decrypts it, restores it into an empty PostgreSQL
+#    and compares it with its manifest (npm run db:restore). A failure here means the backups cannot be trusted.
+# Secrets come from the "production" environment. This workflow has no pull_request trigger, so no fork ever sees them.
+name: Database backups
+
+on:
+  schedule:
+    - cron: '17 2 * * *'
+    - cron: '41 3 1 * *'
+  workflow_dispatch:
+    inputs:
+      job:
+        description: What to run
+        type: choice
+        options: [backup, drill]
+        default: backup
+
+permissions:
+  contents: read
+
+concurrency:
+  group: database-backups
+  cancel-in-progress: false
+
+env:
+  PG_MAJOR: ${{ vars.PG_MAJOR || '17' }}     # the Supabase project's PostgreSQL major version (Database → Settings)
+  BACKUP_S3_BUCKET: ${{ vars.BACKUP_S3_BUCKET }}
+  BACKUP_S3_ENDPOINT: ${{ vars.BACKUP_S3_ENDPOINT }}
+
+jobs:
+  backup:
+    if: vars.BACKUPS_ENABLED == 'true' && (github.event.schedule == '17 2 * * *' || inputs.job == 'backup')
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    environment: production
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci --no-audit --no-fund
+      - name: PostgreSQL client and age
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq postgresql-common age >/dev/null
+          sudo /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y >/dev/null
+          sudo apt-get install -y -qq "postgresql-client-$PG_MAJOR" >/dev/null
+      - name: Back up, verify, encrypt, upload, prune
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          DATABASE_SSL: ${{ vars.DATABASE_SSL || 'verify' }}
+          DATABASE_CA_CERT: ${{ secrets.DATABASE_CA_CERT }}
+          BACKUP_AGE_RECIPIENT: ${{ vars.BACKUP_AGE_RECIPIENT }}
+          AWS_ACCESS_KEY_ID: ${{ secrets.BACKUP_S3_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.BACKUP_S3_SECRET_ACCESS_KEY }}
+        run: |
+          export PG_DUMP=/usr/lib/postgresql/$PG_MAJOR/bin/pg_dump PG_RESTORE=/usr/lib/postgresql/$PG_MAJOR/bin/pg_restore PSQL=/usr/lib/postgresql/$PG_MAJOR/bin/psql
+          server/deploy/backup-offsite.sh backup daily
+
+  drill:
+    if: vars.BACKUPS_ENABLED == 'true' && (github.event.schedule == '41 3 1 * *' || inputs.job == 'drill')
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    environment: production
+    services:
+      scratch:
+        image: postgres:${{ vars.PG_MAJOR || '17' }}
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports: ['5432:5432']
+        options: --health-cmd pg_isready --health-interval 5s --health-retries 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci --no-audit --no-fund
+      - name: PostgreSQL client and age
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq postgresql-common age >/dev/null
+          sudo /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y >/dev/null
+          sudo apt-get install -y -qq "postgresql-client-$PG_MAJOR" >/dev/null
+      - name: Restore the newest off-site copy into an empty database and compare
+        env:
+          BACKUP_AGE_IDENTITY: ${{ secrets.BACKUP_AGE_IDENTITY }}
+          AWS_ACCESS_KEY_ID: ${{ secrets.BACKUP_S3_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.BACKUP_S3_SECRET_ACCESS_KEY }}
+          RESTORE_DATABASE_URL: postgres://postgres:postgres@localhost:5432/postgres
+        run: |
+          export PG_DUMP=/usr/lib/postgresql/$PG_MAJOR/bin/pg_dump PG_RESTORE=/usr/lib/postgresql/$PG_MAJOR/bin/pg_restore PSQL=/usr/lib/postgresql/$PG_MAJOR/bin/psql
+          dir="$(server/deploy/backup-offsite.sh fetch-latest "$RUNNER_TEMP/drill" | tail -1)"
+          start=$(date +%s)
+          npm run -s db:restore -- "$dir"
+          echo "Restore drill: \`$(basename "$dir")\` restored and identical to its manifest in $(( $(date +%s) - start )) s. Add a row to the drill log in docs/server/BACKUPS.md." >> "$GITHUB_STEP_SUMMARY"

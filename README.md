@@ -221,6 +221,14 @@ A performance pass for weaker hardware. The picture is unchanged; nothing about 
 - Tutorial drills scan the actors once per step instead of once per drill.
 - In Abeerdoom at 1280 x 800 with the CPU slowed 3x, about 13 fps before and 30 after; at 6x, 6 and 11. A phone (844 x 390, ratio 3) in the woods at 3x: 13 and 23. One frame's drawing at full speed: 14.6 ms before, 6.3 ms after.
 - New CI suite `tests/perf/fps-smoke.py`: the ground cache draws the same picture as before (still, after walking, after a tile change), a draw-call budget for Abeerdoom, the night still darkens, and the frame rate printed for the record.
+## v0.282 — Server deployment ready for one click (Fly.io + Supabase)
+
+Nothing is deployed or bought: these are the files the owner's launch needs, checked in a sandbox. Step by step: `docs/server/LAUNCH.md`.
+
+- `server/deploy/`: Fly.io configs for staging and production (exactly one Machine, Frankfurt, `/api/health` check, 30 s to save on stop, migrations as the release command), `deploy.sh` (`secrets`, `check`, `deploy`, `status`; refuses a second Machine, smoke-tests health and readiness), a secrets template listing every value and where it comes from, and a checker that runs the server's own config rules on it.
+- **Actions → Deploy server**: manual one-click deploy to staging or production; production takes an encrypted backup first.
+- **Database backups** workflow: daily `age`-encrypted copies to Cloudflare R2 (8 daily, 5 weekly), and a monthly drill that restores the newest copy into an empty database and compares it. Off until switched on.
+- Fixes found on the way: the server image did not contain the 3D player and NPC sheets (online players would have drawn no figures); Supabase's own database CA can now be trusted (`DATABASE_CA_CERT`) instead of turning certificate checks off; `TRUST_PROXY` takes a hop count (`1` on Fly.io), because `true` let a client choose its own address for the per-address limits.
 
 ## v0.280 — Server: road encounters no longer slow the tick over an hour (QA-434 soak)
 
