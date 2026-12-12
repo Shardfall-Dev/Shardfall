@@ -200,7 +200,7 @@ Progress saves to the browser's local storage. If a save cannot be read, the sta
 - `tests/gm-smoke/clips.py` — gear graphics beyond idle (Stage 6b) in Chrome: every weapon, armour set, clip, direction and body through the real renderer; art gaps graded against `tests/gm-smoke/clips_baseline.json`: `python3 tests/gm-smoke/clips.py Shardfall_v0.131.html [chrome] [--shots DIR] [--update-baseline]`
 - `tests/los-smoke/run.py` — line of sight in Chrome through real mouse, touch and key events at desktop and phone sizes: a held spell (at a creature and at the ground), a bow shot, the Attack button's aim assist and the Q target cycle are refused behind a wall and work in the open, with the wall both placed by the test and a real building wall found in the world: `python3 tests/los-smoke/run.py Shardfall_v0.120.html`
 
-## vNEXT — Lighter world simulation for weak devices
+## v0.283 — Lighter world simulation for weak devices
 
 A second performance pass for the Steam Deck and phones, on the offline world simulation. Nothing about gameplay, art, saves or the server changes. Details and the before/after tables: `docs/qa/CLIENT_SIM_PASS.md`.
 
@@ -210,7 +210,7 @@ A second performance pass for the Steam Deck and phones, on the offline world si
 - Online play is unchanged: the client only predicts your walk and interpolates what the server sends.
 - `tests/world-smoke/phase6.py` checks the dozing (who dozes, waking on a fight, poison and your arrival).
 
-## vNEXT — Faster drawing for the Steam Deck and phones
+## v0.283 — Faster drawing for the Steam Deck and phones
 
 A performance pass for weaker hardware. The picture is unchanged; nothing about gameplay, art, saves or the server changes. Details and the full before/after table: `docs/qa/CLIENT_PERF_PASS.md`.
 
