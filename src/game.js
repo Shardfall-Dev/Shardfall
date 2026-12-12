@@ -214,18 +214,24 @@ Object.assign(ZONE_MUSIC, ANN_ZONE_MUSIC); ZONE_MUSIC.cem_quay = '04-the-empty-w
 /* the second score (assets/music/v1.1.0, "s2-" ids): an area asks for a short playlist by place and hour; each cue plays through once,
    then another from the list (never the same one twice running) takes over with the usual crossfade. Missing cues fall back to ZONE_MUSIC. */
 const SCORE_WYRM = ['s2-boss'], SCORE_DUNGEON = ['s2-dungeon', '04-the-empty-watch'];
+const CITY_THEME = { abeerdoom: 's2-city-abeerdoom', mynoc: 's2-city-mynoc', mine: 's2-city-mynoc', vespar: 's2-city-vespar', skara: 's2-city-brackenwold', skaraland: 's2-city-brackenwold', moonglen: 's2-city-moonglen' };
+const uniq = l => l.filter((v, i) => v && l.indexOf(v) === i);
 function scoreList(z, st) {
   const base = ZONE_MUSIC[z] || null;
   if (!st) return base ? [base] : [];
-  const night = st.hour >= 21 || st.hour < 5, ok = l => l.filter(i => typeof MUSIC !== 'undefined' && MUSIC[i]);
+  const night = st.hour >= 21 || st.hour < 5, ok = l => uniq(l).filter(i => typeof MUSIC !== 'undefined' && MUSIC[i]), city = CITY_THEME[z];
+  if (st.fight && !st.inside) {   // a fight in the last few seconds: a combat cue by place
+    if (st.dungeon) return ok(st.dg === 'wyrmhold' ? SCORE_WYRM.concat(['s2-fight-boss']) : st.dg === 'bell' ? ['s2-fight-2'] : ['s2-fight-boss', 's2-fight-2']);
+    return ok(['s2-fight-1', 's2-fight-2']);
+  }
   if (st.dungeon) return st.dg === 'bell' ? ok([base || '04-the-empty-watch']) : st.dg === 'wyrmhold' && st.depth > 1 ? ok(SCORE_WYRM) : ok(SCORE_DUNGEON);
   if (st.inside === 'inn') return ok(['s2-inn']);
-  if (st.inside) return ok(night ? ['s2-town-night'] : [base]);   // houses keep the town's tune, softly
-  if (st.town) return ok(st.water > .25 ? ['s2-sea', base] : night ? ['s2-town-night', base] : z === 'abeerdoom' ? [base, 's2-court', '01-saltmarsh-home'] : [base, '01-saltmarsh-home']);
+  if (st.inside) return ok(night ? ['s2-town-night'] : [city || base]);   // houses keep the town's tune, softly
+  if (st.town) return ok(st.water > .25 ? ['s2-sea', city, base] : night ? ['s2-town-night', city, base] : z === 'abeerdoom' ? [city, 's2-court', 's2-town-day', base] : [city, 's2-town-day', base]);
   if (st.water > .45) return ok(['s2-sea', base]);
   if (night) return ok(['s2-wilds-night', base]);
   const road = z === 'safe' || z === 'roads' || z === 'cross' || z === 'crownlands';
-  return ok(road ? ['s2-road', base, 's2-wilds-day'] : ['s2-wilds-day', base, 's2-road']);
+  return ok(road ? ['s2-travel-1', 's2-road', 's2-travel-2', base] : ['s2-wilds-day', 's2-travel-2', base, 's2-travel-1']);
 }
 function scorePick(list) {
   const key = list.join('|'), cur = SND.scCur;
@@ -238,9 +244,10 @@ function musicTick(z) {
   let want = null;
   if (!P.ghost) {
     if (GT >= SND.scSt) { SND.scSt = GT + 1; try { SND.scState = SFXA.ambState && SFXA.ambState(); } catch (e) { SND.scState = null; } }
+    if (SND.scState) SND.scState.fight = GT - (P.lastCombat || -99) < 10;
     want = scorePick(scoreList(z, SND.scState)) || ZONE_MUSIC[z] || null;
   }
-  if (want !== SND.musWant) { SND.musWant = want; SND.musAt = GT + (SFXA.musicNow || SND.musFirst ? 3 : 0); SND.musFirst = 1; }
+  if (want !== SND.musWant) { SND.musWant = want; SND.musAt = GT + (want && /^s2-fight/.test(want) ? .4 : SFXA.musicNow || SND.musFirst ? 3 : 0); SND.musFirst = 1; }
   if (GT >= SND.musAt) SFXA.music(SND.musWant);
 }
 /* what src/ambience.js needs to know about the place, polled four times a second there (also online); null while no world runs */
