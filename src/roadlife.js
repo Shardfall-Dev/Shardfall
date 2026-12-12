@@ -157,7 +157,7 @@ function rlEncStart(r, cx, cy) {
   if (isPeople) {
     r.people.names.forEach((nm, i) => {
       const p = rlSpotNear(at.x + (i % 2 ? 1.2 : -1.2) * Math.ceil(i / 2), at.y + .9 * i, 3) || at;
-      const e = addEnt({ kind: 'npc', role: r.people.role, name: nm + ', ' + r.people.tag, x: p.x, y: p.y, sect: 0, home: { x: p.x, y: p.y } });
+      const e = addEnt({ roadId: 'road:' + r.seed + ':' + i, kind: 'npc', role: r.people.role, name: nm + ', ' + r.people.tag, x: p.x, y: p.y, sect: 0, home: { x: p.x, y: p.y } });
       e.rl = { enc: E, tag: r.people.tag, said: -1, i }; e.town = E.town; npcArm(e); E.members.push(e); RLG.stats.people++;   // npcArm: a townsperson's body, it can be hurt and dies as one (src/npcfight.js)
     });
     /* pilgrims and the pedlar head for the nearest town's shrine (pilgrims) or market; the lost traveller waits to be found */

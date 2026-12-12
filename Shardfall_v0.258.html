@@ -6620,9 +6620,9 @@ const ENV_COL={"wall_saltstone_x": [[0, -0.075, 1, 0.075]], "wall_saltstone_z": 
       songs: ['The Ballad of the Crown and Stag', 'Lord Scottish and the Long Winter', 'The Miller of the Exchange Bridge', 'Two Ravens on the Castle Wall'] },
     { id: 'elsbet', name: 'Elsbet Larkin, bard', look: 'musician', stops: [['mynoc:inn', 2.5, .05], ['mynoc:market', 1.5, 1], ['vespar:market', 1.5, .06], ['vespar:inn', 2.5, 1.05]],
       songs: ['The Ore Carter\'s Lament', 'Down the Cart Road', 'Twelve Picks and a Lantern', 'The River Bridge at Dawn'] },
-    { id: 'tamsin', name: 'Tamsin Reedpipe, bard', look: 'musician', stops: [['moonglen:market', 2, .09], ['moonglen:inn', 3, .09]],
+    { id: 'tamsin', name: 'Sabeth Reedpipe, bard', look: 'musician', stops: [['moonglen:market', 2, .09], ['moonglen:inn', 3, .09]],
       songs: ['The Crescent Over the Water', 'A Lantern for the Tower', 'The Scholar Who Married the Sea'] },
-    { id: 'odo', name: 'Odo Fennick, bard', look: 'musician', stops: [['southwatch:market', 2.5, 1.45], ['vespar:vespar_fishhall', 2, 1.45]],
+    { id: 'odo', name: 'Quentin Fennick, bard', look: 'musician', stops: [['southwatch:market', 2.5, 1.45], ['vespar:vespar_fishhall', 2, 1.45]],
       songs: ['The Watch on the Southern Road', 'Barley in the Rain', 'The Heath at Midnight'] },
     { id: 'wynn', name: 'Wynn Harrowgate, bard', look: 'musician', stops: [['skara:market', 2, .05], ['skara:inn', 3, .05]],
       songs: ['The Oak and the Arrow', 'The Ferryman\'s Daughter', 'Bowstrings and Barley'] }];
@@ -6668,8 +6668,8 @@ const ENV_COL={"wall_saltstone_x": [[0, -0.075, 1, 0.075]], "wall_saltstone_z": 
   };
 
   /* ---------------- town criers ---------------- */
-  RL.CRIERS = { abeerdoom: 'Bram Holloway, town crier', mynoc: 'Gilda Stonecall, town crier', vespar: 'Piers Ashby, town crier', skara: 'Nell Thatcher, town crier',
-    moonglen: 'Aldous Vane, town crier', quay: 'Hob Saltry, town crier', southwatch: 'Corwin Dale, town crier' };
+  RL.CRIERS = { abeerdoom: 'Rowan Holloway, town crier', mynoc: 'Gilda Stonecall, town crier', vespar: 'Piers Ashby, town crier', skara: 'Wenna Thatcher, town crier',
+    moonglen: 'Halden Vane, town crier', quay: 'Hob Saltry, town crier', southwatch: 'Teodric Dale, town crier' };
   RL.CRY = { every: 40, hear: 18, newsHours: 6, keep: 24 };   // seconds between calls; earshot; news is called for this many game hours; at most this many kept
   const HOURS = ['Midnight', 'One o\'clock', 'Two o\'clock', 'Three o\'clock', 'Four o\'clock', 'Five o\'clock', 'Six o\'clock', 'Seven o\'clock', 'Eight o\'clock', 'Nine o\'clock', 'Ten o\'clock', 'Eleven o\'clock',
     'Noon', 'One o\'clock', 'Two o\'clock', 'Three o\'clock', 'Four o\'clock', 'Five o\'clock', 'Six o\'clock', 'Seven o\'clock', 'Eight o\'clock', 'Nine o\'clock', 'Ten o\'clock', 'Eleven o\'clock'];
@@ -10756,6 +10756,7 @@ const ECO_SPAWN_GAP = 22;   // no spawning within 22 m of the player (out of vie
 
 function factionOf(e) {
   if (!e) return null; if (e === P || e.kind === 'ally' || e.kind === 'pet') return 'adventurers';
+  if (e.kind === 'npc' && e.rl && !e.rl.enc) return null;   // bards and town criers are no one's quarry (as online, where they are not attackable; src/roadlife.js)
   if (e.kind === 'npc') return e.role === 'guard' ? 'guards' : e.role === 'adventurer' ? 'adventurers' : MERCHANT_ROLES[e.role] || SHOPS[e.role] ? 'merchants' : e.role === 'outlaw' ? 'criminals' : 'citizens';
   if (e.kind === 'mon') return ecoP(e.type).f; return null;
 }
@@ -14693,7 +14694,7 @@ function rlEncStart(r, cx, cy) {
   if (isPeople) {
     r.people.names.forEach((nm, i) => {
       const p = rlSpotNear(at.x + (i % 2 ? 1.2 : -1.2) * Math.ceil(i / 2), at.y + .9 * i, 3) || at;
-      const e = addEnt({ kind: 'npc', role: r.people.role, name: nm + ', ' + r.people.tag, x: p.x, y: p.y, sect: 0, home: { x: p.x, y: p.y } });
+      const e = addEnt({ roadId: 'road:' + r.seed + ':' + i, kind: 'npc', role: r.people.role, name: nm + ', ' + r.people.tag, x: p.x, y: p.y, sect: 0, home: { x: p.x, y: p.y } });
       e.rl = { enc: E, tag: r.people.tag, said: -1, i }; e.town = E.town; npcArm(e); E.members.push(e); RLG.stats.people++;   // npcArm: a townsperson's body, it can be hurt and dies as one (src/npcfight.js)
     });
     /* pilgrims and the pedlar head for the nearest town's shrine (pilgrims) or market; the lost traveller waits to be found */
@@ -15036,6 +15037,7 @@ function archetypeOf(e) {
 function idKey(e, a) {
   if (a === 'player') return { id: 'player:' + (e.id || 'p1') };
   if (a === 'hireling') return { prefix: 'npc', name: e.aid || e.name };
+  if (e.roadId) return { id: e.roadId };   // a passer-by on the road (src/roadlife.js): not a named townsperson
   if (e.kind === 'npc') return { prefix: 'npc', name: e.name };
   if (e.restoreId) return { id: e.restoreId, prefix: 'mon:' + (e.type || 'x') };   // a saved creature keeps its id (phase 6)
   const prefix = (e.kind === 'pet' ? (a === 'summon' ? 'summon' : 'pet') : 'mon') + ':' + (e.type || 'x');
@@ -23988,7 +23990,7 @@ if (typeof window !== 'undefined' && window.__GM) Object.assign(window.__GM, { i
   };
   return M;
 });
-const SF_RELEASE = {"build":"0.258","protocol":8,"rules":"29d29aaac73c68f5578dc3ddba92fd5712efdd5ed3e8d58eb86bbed60744cf27"};
+const SF_RELEASE = {"build":"0.258","protocol":8,"rules":"0fea4f789af7ef1fe0b5ae7984d2091d36fd9e520cc78b5b75286a49db63f890"};
 /* ---------- online play (Server Foundation v1): accounts, the online roster and the alpha presence lobby ----------
    The title screen offers Play Offline (the single-player game, saved in this browser, exactly as before) and Play Online.
    Online talks to the Shardfall server on the same origin (server/; docs/server/). It never reads or writes the offline save

@@ -17,8 +17,8 @@ Owner ask (Asmax, 2026-12-11, launch list): "more random encounters, travelling 
 | --- | --- |
 | Merrow Quill | Abeerdoom: Exchange market, King's Rest, the Gull |
 | Elsbet Larkin | Mynoc inn and market, the cart road to Vespar, Vespar market and inn, back |
-| Tamsin Reedpipe | Moonglen market and inn |
-| Odo Fennick | Southwatch market, the long road to the Vespar fish hall, back |
+| Sabeth Reedpipe | Moonglen market and inn |
+| Quentin Fennick | Southwatch market, the long road to the Vespar fish hall, back |
 | Wynn Harrowgate | Skara Bryn market and inn |
 
 ## Town criers

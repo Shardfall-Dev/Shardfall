@@ -65,6 +65,7 @@ function archetypeOf(e) {
 function idKey(e, a) {
   if (a === 'player') return { id: 'player:' + (e.id || 'p1') };
   if (a === 'hireling') return { prefix: 'npc', name: e.aid || e.name };
+  if (e.roadId) return { id: e.roadId };   // a passer-by on the road (src/roadlife.js): not a named townsperson
   if (e.kind === 'npc') return { prefix: 'npc', name: e.name };
   if (e.restoreId) return { id: e.restoreId, prefix: 'mon:' + (e.type || 'x') };   // a saved creature keeps its id (phase 6)
   const prefix = (e.kind === 'pet' ? (a === 'summon' ? 'summon' : 'pet') : 'mon') + ':' + (e.type || 'x');

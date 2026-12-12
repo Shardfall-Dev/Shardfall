@@ -38,9 +38,9 @@
       songs: ['The Ballad of the Crown and Stag', 'Lord Scottish and the Long Winter', 'The Miller of the Exchange Bridge', 'Two Ravens on the Castle Wall'] },
     { id: 'elsbet', name: 'Elsbet Larkin, bard', look: 'musician', stops: [['mynoc:inn', 2.5, .05], ['mynoc:market', 1.5, 1], ['vespar:market', 1.5, .06], ['vespar:inn', 2.5, 1.05]],
       songs: ['The Ore Carter\'s Lament', 'Down the Cart Road', 'Twelve Picks and a Lantern', 'The River Bridge at Dawn'] },
-    { id: 'tamsin', name: 'Tamsin Reedpipe, bard', look: 'musician', stops: [['moonglen:market', 2, .09], ['moonglen:inn', 3, .09]],
+    { id: 'tamsin', name: 'Sabeth Reedpipe, bard', look: 'musician', stops: [['moonglen:market', 2, .09], ['moonglen:inn', 3, .09]],
       songs: ['The Crescent Over the Water', 'A Lantern for the Tower', 'The Scholar Who Married the Sea'] },
-    { id: 'odo', name: 'Odo Fennick, bard', look: 'musician', stops: [['southwatch:market', 2.5, 1.45], ['vespar:vespar_fishhall', 2, 1.45]],
+    { id: 'odo', name: 'Quentin Fennick, bard', look: 'musician', stops: [['southwatch:market', 2.5, 1.45], ['vespar:vespar_fishhall', 2, 1.45]],
       songs: ['The Watch on the Southern Road', 'Barley in the Rain', 'The Heath at Midnight'] },
     { id: 'wynn', name: 'Wynn Harrowgate, bard', look: 'musician', stops: [['skara:market', 2, .05], ['skara:inn', 3, .05]],
       songs: ['The Oak and the Arrow', 'The Ferryman\'s Daughter', 'Bowstrings and Barley'] }];
@@ -86,8 +86,8 @@
   };
 
   /* ---------------- town criers ---------------- */
-  RL.CRIERS = { abeerdoom: 'Bram Holloway, town crier', mynoc: 'Gilda Stonecall, town crier', vespar: 'Piers Ashby, town crier', skara: 'Nell Thatcher, town crier',
-    moonglen: 'Aldous Vane, town crier', quay: 'Hob Saltry, town crier', southwatch: 'Corwin Dale, town crier' };
+  RL.CRIERS = { abeerdoom: 'Rowan Holloway, town crier', mynoc: 'Gilda Stonecall, town crier', vespar: 'Piers Ashby, town crier', skara: 'Wenna Thatcher, town crier',
+    moonglen: 'Halden Vane, town crier', quay: 'Hob Saltry, town crier', southwatch: 'Teodric Dale, town crier' };
   RL.CRY = { every: 40, hear: 18, newsHours: 6, keep: 24 };   // seconds between calls; earshot; news is called for this many game hours; at most this many kept
   const HOURS = ['Midnight', 'One o\'clock', 'Two o\'clock', 'Three o\'clock', 'Four o\'clock', 'Five o\'clock', 'Six o\'clock', 'Seven o\'clock', 'Eight o\'clock', 'Nine o\'clock', 'Ten o\'clock', 'Eleven o\'clock',
     'Noon', 'One o\'clock', 'Two o\'clock', 'Three o\'clock', 'Four o\'clock', 'Five o\'clock', 'Six o\'clock', 'Seven o\'clock', 'Eight o\'clock', 'Nine o\'clock', 'Ten o\'clock', 'Eleven o\'clock'];
