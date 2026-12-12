@@ -1,6 +1,6 @@
 {
  "format": 1,
- "build": "0.266",
+ "build": "0.270",
  "world": "d09a80a0",
  "W": 2620,
  "H": 1520,
@@ -2325,6 +2325,39 @@
       "need": 1
      }
     ]
+   },
+   {
+    "id": "LQ1",
+    "n": "A Light for the Quay",
+    "npc": "quaywarden",
+    "town": null,
+    "giver": null,
+    "skill": null,
+    "min": 0,
+    "after": null,
+    "grant": [
+     {
+      "id": "wick",
+      "qty": 1
+     }
+    ],
+    "reward": {
+     "gold": 40,
+     "items": [
+      {
+       "id": "bandage",
+       "qty": 5
+      }
+     ]
+    },
+    "steps": [
+     {
+      "need": 1
+     },
+     {
+      "need": 1
+     }
+    ]
    }
   ],
   "mine": {
@@ -2380,6 +2413,23 @@
     "every": 6,
     "x": 344.5,
     "y": 963
+   },
+   {
+    "key": "crab",
+    "q": "LQ1",
+    "step": 0,
+    "type": "wreckcrab",
+    "n": 1,
+    "name": "wreck crab",
+    "hp": 34,
+    "soft": [
+     6,
+     12
+    ],
+    "near": 30,
+    "every": 10,
+    "x": 138.5,
+    "y": 168.5
    }
   ],
   "melee": [
@@ -2396,6 +2446,12 @@
     {
      "id": "strap",
      "qty": 2
+    }
+   ],
+   "LQ1": [
+    {
+     "id": "wick",
+     "qty": 1
     }
    ]
   },
@@ -2429,6 +2485,11 @@
    "tongs": [
     "S1"
    ]
+  },
+  "beacon": {
+   "x": 134.5,
+   "y": 164.5,
+   "r": 2.4
   }
  },
  "inns": [
