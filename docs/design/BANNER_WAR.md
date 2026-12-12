@@ -1,6 +1,6 @@
 # The banner war: two sworn sides (design, UOR-8)
 
-Status: **being built** (2026-12-11). Built: BW-01, BW-02, BW-03 and BW-04; see §14. This is the contract the builders follow.
+Status: **being built** (2026-12-12). Built: BW-01 to BW-06; see §14. This is the contract the builders follow.
 
 The banner war is Shardfall's version of the classic faction war that the original game added with Publish 8 (5 December 2000):
 sworn sides, strongholds, ranks and kill points, a war currency, town standards to steal and turn, town offices, sworn gear and war
@@ -154,12 +154,15 @@ The classic town sigil, as a **standard** (a furled banner on a pole).
    the carrier's shoulder and a purple glow on the name. The carrier **cannot**: recall, gate, blink, use a rune, hide, use stealth,
    Veiled Identity, Borrowed Form, ride a ship or a beast, trade it, bank it or drop it. Everyone in view sees "X carries the standard
    of Mynoc!" and the town's townsfolk cry it.
-3. **Time.** The carrier has **1 hour** to bring it to their side's stronghold plinth, or it returns to its pedestal. **Logging out
-   or the server restarting returns it home.**
+3. **Time.** The carrier has **1 hour** to bring it to their side's stronghold plinth, or it goes back where it came from (its
+   pedestal, or the plinth it was taken off). **Leaving the world or the server restarting sends it back** the same way; a dropped
+   connection first lingers 5 minutes with the standard on the body (the logout rule), attackable, and a bearer who left the world
+   may not take a standard for 10 minutes. A bearer cannot go under a roof (a house puts it out) or take the stuck journey.
 4. **Death.** A carrier who dies drops the standard where it falls. Any sworn character may pick it up from the ground (no skill),
    and the 1-hour clock keeps running.
-5. **Turning.** On the plinth the standard turns for **24 hours** of real time. If the other side steals it from the plinth and
-   brings it back within **15 minutes** onto a plinth of its own, the count carries on; otherwise a move starts it again (classic grace).
+5. **Turning.** On the plinth the standard turns for **24 hours** of real time. If it is stolen off the plinth and the side that was
+   turning it gets it back onto its own plinth within **15 minutes**, the count carries on; any other move starts it again (classic
+   grace; BW-06's security review showed the looser reading would hand a thief the whole day, so this is the reading taken).
 6. **Bringing it home.** A turned standard must be carried back to **its own town's pedestal within 1 hour** (same carry rules) or it
    returns to the plinth. On the pedestal the town is **held** by that side.
 7. **Holding.** A held town stays held at least **3 days**; until then its standard cannot be stolen.
@@ -213,13 +216,15 @@ penalty: the larger of the two applies.
 
 - **One sworn character per account** (§3), and the account lock holds through the 7-day resign.
 - **Address rule.** Kills between two characters whose sessions came from the same network address within the last 24 hours give
-  no points and no marks (the admission layer already counts sessions per address, MP-01-03). Such
-  kills are written to the help queue's GM log for review.
+  no points and no marks. Addresses are kept only as an HMAC under `BANNER_ADDR_SECRET` (IPv6 by its /64), never in the clear and
+  never sent to a page; without the secret the key is random per server start. Such kills go in the economy journal as
+  `banner.farm` for a Game Master. Every void kill gets the same line, so nobody learns that two players share a home.
 - **Repeat victims.** A victim gives points to the same killer (by account) at most once every **3 hours** (the classic "silver
   given" list, five entries, three hours).
 - **Deficit cap** (§5) makes a fresh or empty character worthless to farm.
 - **Real fight.** A kill counts only if the killer's side did at least half the victim's damage in the last 2 minutes, and the victim
-  was in the world for 2 minutes before (no kill-on-login trading).
+  was in the world for 2 minutes before (no kill-on-login trading). Harm from the victim's own side or its own hand, and poison (no
+  known hand), count neither way, so a friend cannot spoil the share.
 - **No early hop.** The 7-day resign and 7-day rejoin waits (§3).
 - **Treasury and marks** go in the economy journal (`game.econ_journal`), so a GM sees every source and sink.
 
@@ -265,8 +270,8 @@ One row per PR, in order. Sizes: S about a session, M a few, L a week of session
 | BW-02 ✅ | Strongholds and town pedestals in the world (own seeded stream, kit art, wilds around them, map labels, export, world-smoke test) | M | Opus medium | owner sees sites on the map |
 | BW-03 ✅ | Swearing and leaving online: banner stone, account lock, Greenhand and red rules, guild enlist with removal list, balance, 7-day waits, delete refusal, tags, `banner` row + migration | M | Opus medium | guilds (done) |
 | BW-04 ✅ | Law and penalty: enemies lawful via `atWar`, orange names, guards stay out, war-weary 33 %/20 min saved | M | Opus medium | BW-03 |
-| BW-05 | Kill points, deficit, atrophy, transfer, ranks, titles, marks, anti-farm (address, repeat, real-fight) | M | Opus medium | BW-04 |
-| BW-06 | Standards: steal (Stealing 80), carry rules, 1 h / 24 h / 15 min / 3 days, death drop, restart return, realm journal lines | L | Opus medium | BW-05 |
+| BW-05 ✅ | Kill points, deficit, atrophy, transfer, ranks, titles, marks, anti-farm (address, repeat, real-fight) | M | Opus medium | BW-04 |
+| BW-06 ✅ | Standards: steal (Stealing 80), carry rules, 1 h / 24 h / 15 min / 3 days, death drop, restart return, realm journal lines | L | Opus medium | BW-05 |
 | BW-07 | Offices: commander election, sheriff hires side guards, steward tax, treasury in the economy journal | L | Opus medium | BW-06 |
 | BW-08 | Quartermaster: sworn gear (recolour masks, kept at death 21 days, wear caps), traps | M | Opus medium + Sonnet UI | BW-05 |
 | BW-09 | War horses | S | Sonnet | mounts (riding renders on the owner's PC) |
@@ -280,6 +285,13 @@ The healer, quartermaster and stable hand wait for the rows that give them work 
 value (`wf`) and end (`wu`) in the skill's own record, so the penalty is saved in the same write as the skills; it also falls on a
 character that dies to anything while an enemy harmed it within the law's aggression window (2 minutes), so poison or a creature cannot
 take the last blow to dodge it; skills learned while weary pay for the skill cap first when it ends.
+
+Built in step 3 (vNEXT): kill points, deficit, atrophy, gifts, ranks and titles, war marks (kept in the member's record of the
+`banner` row, version 2: they go when the oath runs out, as the classic silver did, so no `game.characters` migration was needed;
+BW-08 spends them) and the anti-farm rules; the four standards as states in the same row with each side's treasury (capture marks;
+BW-07 spends it). Journal rows (gold 0): `banner.marks`, `banner.gift`, `banner.capture`, `banner.farm`. The Stealing check for a
+standard runs from 50 to 110 (80.0 skill: about half). A failed theft reveals the thief and is told to the realm's sworn; it is no
+crime. Ships and mounts are not on `main` yet: their builders must refuse a bearer with `World.standardBound(id)`.
 
 Step 1 notes:  Two deviations, both one rule: a resign window that
 runs out while the character is in the world ends then (the law still treats it as sworn for 2 minutes), not at its next entry; and the

@@ -1975,7 +1975,7 @@ function owBannerAct(a) {
   const W = ONW, st = W.bannerStone, side = st && (st.side === 'oath' || st.side === 'pact') ? st.side : null;
   if (a === 'bwview') { W.bannerAsk = null; owSend('banner', { op: 'view' }); return; }
   if (a === 'bwgive') { const t = P.sel; if (t && t.kind === 'remote' && t.nid) owSend('banner', { op: 'give', to: t.nid }); return; }   // BW-05
-  if (a === 'bwtake') { owSend('banner', { op: 'take' }); return; }   // BW-06
+  if (a === 'bwtake') { const at = W.stdAt, s = at && (at.town ? { town: at.town } : (W.standards || []).find(o => o.state === 'plinth' && o.plinth === at.side && o.turned)); owSend('banner', s && OW_STD_TOWN[s.town] ? { op: 'take', town: s.town } : { op: 'take' }); return; }   // BW-06: by name (several may share a plinth)
   if (a === 'bwplace') { owSend('banner', { op: 'place' }); return; }
   if (a === 'bwsteal') { const at = W.stdAt, s = at && (at.town ? (W.standards || []).find(o => o.town === at.town) : (W.standards || []).find(o => o.state === 'plinth' && o.plinth === at.side && (o.plinth !== owBannerSide() || o.turned)) || (W.standards || []).find(o => o.state === 'plinth' && o.plinth === at.side));
     if (!s) return log('There is no standard here.', '#ffb070'); owSend('thief', { op: 'steal', standard: s.town }); return; }

@@ -66,8 +66,15 @@ import { HOUSING, applyHouses, footDistance, houseFromRow, houseAtPoint, listRef
 import { ignores as ignoresOf } from './ignore';   // MP-08b: an ignored player's party invitation is dropped silently
 import { Guilds, GUILD, LINES as GUILD_LINES, cleanTitle, cleanCharter, isRank, type Guild, type GuildCmd, type RelKind } from './guilds';   // MP-08c
 import { Banner, BANNER, type BannerCmd, type Stone, type StdNews } from './banner';   // BW-03/04: the banner war
-/* BW-05: the salt of the hashed addresses the anti-farm rule compares (never kept in the clear); a deployment may set its own */
-const BANNER_SALT = process.env.BANNER_ADDR_SALT || 'shardfall-banner-1';
+/* BW-05: the key of the hashed addresses the anti-farm rule compares (never kept in the clear)
+   (security review M6: an HMAC under BANNER_ADDR_SECRET; without it a random key for this process, so the rule then holds only since
+   the last start; IPv6 by its /64, the household's prefix) */
+const BANNER_KEY = process.env.BANNER_ADDR_SECRET || crypto.randomBytes(32).toString('hex');
+function addrKey(ip: string): string {
+  let s = ip.trim().toLowerCase(); if (s.startsWith('::ffff:')) s = s.slice(7);
+  if (s.includes(':')) { const [head, tail] = s.split('::'), h = head ? head.split(':') : [], t = tail !== undefined && tail ? tail.split(':') : []; const full = tail === undefined ? h : h.concat(Array(Math.max(0, 8 - h.length - t.length)).fill('0'), t); s = full.slice(0, 4).map(x => (x || '0').replace(/^0+(?=.)/, '')).join(':') + '::/64'; }
+  return crypto.createHmac('sha256', BANNER_KEY).update(s).digest('hex').slice(0, 16);
+}
 /* BW-06: the Stealing check for a town's standard (whole skill points, as SK.check takes them): 80 has about half, 100 most */
 const STD_STEAL: [number, number] = [50, 110];
 import BN = require('../../../shared/banner');
@@ -152,6 +159,7 @@ export interface Actor {
   /* BW-05: the damage a sworn character took in the last two minutes, by whom ('' for a creature, a trap, poison): the real-fight
      rule and the one who answers for a kill no character struck */
   bwLog?: { id: string; n: number; t: number }[];
+  bwAddr?: string;   // BW-05: the session's hashed address (memory only)
 }
 export interface StealTask { nid: number; std?: string; sid?: string; realm: string; t1: number; x0: number; y0: number; hid: boolean }   // hid: hidden when it began (hiding meanwhile ends it)   // MP-05-08b
 export type Bag = { items: any[]; ver: number };   // MP-05-08b: a creature's rolled pack
@@ -560,7 +568,7 @@ export class World {
   /* reannounce(): forget what this character's client was shown, so the next tick sends every actor in view again (resync) */
   reannounce(characterId: string) { const a = this.actors.get(characterId); if (a) { a.known = new Known(); a.lastSentSelf = ''; } }
   /* detach(): the connection dropped — the character stays where it is (reconnect grace), stops moving and receives nothing */
-  detach(characterId: string) { this.tradeLeft(characterId, 'lost the connection'); const a = this.actors.get(characterId); if (a) this.guard('banner', () => this.stdLeft(a)); if (a) { a.viewing = false; a.inputs = []; a.known = new Known(); a.task = null; a.craft = null; a.pick = null; a.coat = null; a.hiding = null; a.stealing = null; this.tames.delete(characterId); this.vets.delete(characterId); } }
+  detach(characterId: string) { this.tradeLeft(characterId, 'lost the connection'); const a = this.actors.get(characterId); if (a) { a.viewing = false; a.inputs = []; a.known = new Known(); a.task = null; a.craft = null; a.pick = null; a.coat = null; a.hiding = null; a.stealing = null; this.tames.delete(characterId); this.vets.delete(characterId); } }
   /* remove(): the character leaves the world; everyone who could see it is told at the next tick */
   remove(characterId: string): Actor | null {
     const a = this.actors.get(characterId); if (!a) return null;
@@ -568,6 +576,7 @@ export class World {
     this.partyGone(characterId);   // MP-08b: a party is not saved: leaving the world leaves it
     this.guildGone(a);   // MP-08c: its standing invitations lapse (membership is saved with the realm)
     this.guard('banner', () => this.stdLeft(a));   // BW-06: leaving the world gives a carried standard back
+    { const BB = this.bannerBooks.get(a.realmId); if (BB) BB.entered.delete(characterId); } this.bannerCds.delete('s|' + characterId);
     this.bannerNews.delete(characterId); this.bannerAsks.delete(characterId); this.bannerCds.delete(characterId); this.bannerCds.delete('v|' + characterId);   // BW-03
     this.petsOut(a);   // MP-05-07: its pets leave with it (their rows are written with the character)
     { const L = this.lawOf(a.realmId); a.law = L.actorState(characterId, this.now); L.forget(characterId); }   // the PvP law: kept as seconds until it comes back
@@ -1050,9 +1059,10 @@ export class World {
   private damagePlayer(a: Actor, dmg: number, by: string, from?: Actor | null, slain = false) {   // slain: struck down by a person who is no character (a guard)
     if (a.ghost || dmg <= 0) return; a.hp -= dmg; a.lastCombat = this.now; a.dirty = true;
     if (from && from !== a) { (a.harm || (a.harm = new Map())).set(from.characterId, this.now); from.lastCombat = this.now; }   // PvP: who harmed it (the report on death), and both are in combat (the logout rule)
-    { const BB = this.bannerBooks.get(a.realmId); if (BB && BB.members.has(a.characterId)) {   // BW-05: who hurt a sworn character, and how much
-      const t = BB.now(), l = a.bwLog || (a.bwLog = []); l.push({ id: from && from !== a && from.characterId ? from.characterId : '', n: dmg, t });
-      if (l.length > 48 || t - l[0].t > BN.CFG.realFightMs) a.bwLog = l.filter(e => t - e.t <= BN.CFG.realFightMs).slice(-48); } }
+    { const BB = this.bannerBooks.get(a.realmId); if (BB && BB.members.has(a.characterId) && by !== 'poison') {   // BW-05: who hurt a sworn character, and how much (poison has no known hand: it counts neither way)
+      const own = from === a || (!from && /^own /.test(by)), t = BB.now(), l = a.bwLog || (a.bwLog = []);   // its own harm is its own side's: left out of the share (security review M3)
+      l.push({ id: own ? a.characterId : from && from.characterId ? from.characterId : '', n: dmg, t });
+      if (l.length > 96 || t - l[0].t > BN.CFG.realFightMs) a.bwLog = l.filter(e => t - e.t <= BN.CFG.realFightMs).slice(-96); } }
     if (a.veil) this.endVeil(a, VEIL_LINES.blow);   // MP-05-06b: magic.js spellHit / magicTick, a wound breaks the veil
     const md = a.mg as Meditation; md.hitAt = this.now; if (md.med) this.endMeditate(a, MED_LINES.broken);   // MP-05-06b: game.js damagePlayer (P.lastHit, the trance broken)
     if (a.mg.prep) this.interrupt(a, 'Your preparation is interrupted!');   // game.js damagePlayer: a blow breaks a preparation (a held spell stays)
@@ -2168,6 +2178,7 @@ export class World {
     const h = houseAtPoint(this.housesOf(a.realmId).values(), a.s.x, a.s.y); if (!h) return;
     const role = this.roleIn(h, a);
     if (role === 'banned') { this.houseEject(h, a, 'You are banned from this house.'); return; }
+    if (this.stdCarrier(a)) { this.houseEject(h, a, 'No roof hides a town\'s standard.'); return; }   // BW-06 (security review M4): a bearer stays under the sky
     if (HS.may(role, 'refresh')) HS.visit(h.up, this.houseClock());   // kept in memory; written with the house's next change (MP-08h-05 owns the clock)
   }
   /* a character comes into the world on a house floor: unless it is the owner, a co-owner or a friend, it stands outside the door */
@@ -6205,14 +6216,16 @@ export class World {
     for (const [realmId, BB] of this.bannerBooks) for (const m of BB.expire()) { const o = this.actors.get(m.id); if (o && o.realmId === realmId) { this.sendBanner(m.id, BN.LINES.left(m.side)); this.bannerRetag(m.id); } }
     for (const [id, ask] of this.bannerAsks) if (ask.until < this.now) this.bannerAsks.delete(id);
     for (const [realmId, BB] of this.bannerBooks) {
-      if (this.tick % 1200 === 37) BB.atrophy();   // BW-05: once a minute is plenty for a daily decay
+      if (this.tick % 1200 === 37) { BB.atrophy();   // BW-05: once a minute is plenty for a daily decay
+        for (const c of this.actors.values()) if (c.realmId === realmId && c.viewing && c.bwAddr && c.accountId) BB.noteAddress(c.accountId, c.bwAddr);   // a session that stays on keeps its address fresh (review M6)
+        for (const [id, t] of this.stdLock) if (t <= BB.now()) this.stdLock.delete(id); }
       /* BW-06: a carrier who is no longer connected (the logout linger), stands under a roof, or is no longer sworn gives the standard
          back; then the timers (the hour's carry, the day's turning) */
       for (const st of BB.standards.values()) {
         if (st.state !== 'carried') continue;
         const c = st.carrier ? this.actors.get(st.carrier) : undefined;
-        if (!c || c.realmId !== realmId || !c.viewing || c.ghost || !BB.sideOf(c.characterId) || houseAtPoint(this.housesOf(realmId).values(), c.s.x, c.s.y)) {
-          const who = st.carrier; this.stdNews(realmId, BB.giveBack(st)); if (who) this.bannerRetag(who); }
+        if (!c || c.realmId !== realmId || c.ghost || !BB.sideOf(c.characterId)) { const who = st.carrier; this.stdNews(realmId, BB.giveBack(st)); if (who) this.bannerRetag(who); continue; }
+        const h = houseAtPoint(this.housesOf(realmId).values(), c.s.x, c.s.y); if (h) this.houseEject(h, c, 'No roof hides a town\'s standard.');   // a backstop: houseWalk puts a bearer out at once
       }
       const carriers: string[] = []; for (const st of BB.standards.values()) if (st.state === 'carried' && st.carrier) carriers.push(st.carrier);
       for (const n of BB.standardsStep()) this.stdNews(realmId, n);
@@ -6249,7 +6262,7 @@ export class World {
      world 2 minutes. Marks (40 a point, none from a victim in deficit) are written to the economy journal (banner.marks). */
   bannerAddress(characterId: string, ip: string) {
     const a = this.actors.get(characterId); if (!a || !a.accountId || !ip) return;
-    const h = crypto.createHash('sha256').update(BANNER_SALT + '|' + ip).digest('hex').slice(0, 16);
+    const h = addrKey(ip); a.bwAddr = h;   // kept on the actor (in memory) so a long session is noted again (bannerStep)
     this.bannerOf(a.realmId).noteAddress(a.accountId, h);
   }
   private bannerFall(a: Actor, from?: Actor | null) {
@@ -6259,7 +6272,7 @@ export class World {
     const now = BB.now(), sideOf = (id: string) => BB.sideOf(id);
     const kid = from && from !== a && from.characterId && BN.enemies(vs, BB.sideOf(from.characterId)) ? from.characterId : BN.topEnemy(log, vs, sideOf, now);
     const k = kid ? BB.members.get(kid) : undefined, v = BB.members.get(a.characterId); if (!k || !v || !kid) return;
-    const why = BN.killCounts({ sameAddress: BB.sameAddress(k.acc, v.acc), recent: v.rec, killerAcc: k.acc, killerShare: BN.fightShare(log, k.side, sideOf, now), victimIn: now - (BB.entered.get(a.characterId) ?? now) }, now);
+    const why = BN.killCounts({ sameAddress: BB.sameAddress(k.acc, v.acc), recent: v.rec, killerAcc: k.acc, killerShare: BN.fightShare(log, k.side, sideOf, now, vs), victimIn: now - (BB.entered.get(a.characterId) ?? now) }, now);
     const ko = this.actors.get(kid), kname = ko ? shownName(ko.mg as Guise, ko.info.name) : k.name;
     if (why) {
       this.stats.bannerKillsVoid++;
@@ -6297,10 +6310,15 @@ export class World {
   }
   /* the gateway, after the welcome: where the standards are (everyone sees the pedestals and the plinths) */
   welcomeStandards(characterId: string) { const a = this.actors.get(characterId); if (!a || a.kind !== 'player') return; this.sink(a, 'combat', { k: 'standards', list: this.bannerOf(a.realmId).standardsView() }); }
+  /* leaving the world (after the logout linger: the bearer's body stays 5 minutes, attackable, the standard with it) gives it back;
+     that character may not take a standard for 10 minutes (no steal, log out, steal again: review L7) */
+  private stdLock = new Map<string, number>();
   private stdLeft(a: Actor) {
     const BB = this.bannerBooks.get(a.realmId), st = BB && BB.carried(a.characterId); if (!st) return;
+    this.stdLock.set(a.characterId, BB!.now() + BANNER.stealLockMs);
     this.stdNews(a.realmId, BB!.giveBack(st));
   }
+  private stdLocked(a: Actor): string | null { const t = this.stdLock.get(a.characterId), BB = this.bannerBooks.get(a.realmId); return t && BB && BB.now() < t ? 'You gave a standard up by leaving the world. Wait a while before you take one again.' : null; }
   /* taking it up: no hiding, no veil, no borrowed name or face (the bearer is seen by all) */
   private stdBare(a: Actor) {
     if (a.hiding) this.endHide(a, null);
@@ -6311,15 +6329,16 @@ export class World {
   }
   private stdWhere(a: Actor, town: string) {
     const BB = this.bannerOf(a.realmId), st = BB.standard(town), here = BB.standardAt(a.s.x, a.s.y, a.s.sect ?? 0, BANNER.stdReach);
-    return { BB, st, here: !!st && here === st };
+    void here; return { BB, st, here: !!st && BB.standardNear(st, a.s.x, a.s.y, a.s.sect ?? 0, BANNER.stdReach) };   // the named standard's own spot (several may share a plinth: review M2)
   }
   private stdStealStart(a: Actor, town: string): string | null {
     const SF = this.SF; { const no = thiefRefusal(GH, !!a.ghost, GH.active(a.gh)); if (no) return no; }
     const { BB, st, here } = this.stdWhere(a, town); if (!st || !here) return 'Stand beside the standard to take it.';
     const side = BB.sideOf(a.characterId); if (!side) return 'Only the sworn may take a town\'s standard.';
     if (BB.carried(a.characterId)) return 'You carry a standard already.';
+    { const lk = this.stdLocked(a); if (lk) return lk; }
     const why = BN.stealRefusal(st, side, BB.now(), Math.round(SF.SK.value(a.ch, 'stealing') * 10)); if (why) return why;
-    if (!BN.stealNeedsSkill(st, side)) return this.banner(a.characterId, { op: 'take' });
+    if (!BN.stealNeedsSkill(st, side)) return this.banner(a.characterId, { op: 'take', town });
     if (a.stealing) return null;
     const cd = this.thiefCd(a); if (this.now < cd.steal) return `Stealing is not ready (${Math.ceil(cd.steal - this.now)} s).`;
     cd.steal = this.now + SF.SK.STEAL.delay;
@@ -6369,7 +6388,9 @@ export class World {
       const sect = a.s.sect ?? 0;
       if (p.op === 'take') {
         if (BB.carried(characterId)) return 'You carry a standard already.';
-        const st = BB.standardAt(a.s.x, a.s.y, sect, BANNER.stdReach); if (!st) return 'Stand beside a standard to take it up.';
+        { const lk = this.stdLocked(a); if (lk) return lk; }
+        const named = p.town ? BB.standard(p.town) : undefined; if (p.town && !named) return 'There is no such standard.';
+        const st = named ? (BB.standardNear(named, a.s.x, a.s.y, sect, BANNER.stdReach) ? named : null) : BB.standardAt(a.s.x, a.s.y, sect, BANNER.stdReach); if (!st) return 'Stand beside a standard to take it up.';
         const why = BN.stealRefusal(st, side, BB.now(), 1000); if (why) return why;
         if (BN.stealNeedsSkill(st, side)) return 'That standard must be stolen: use Stealing on it.';
         this.stdBare(a); this.stdNews(a.realmId, BB.take(st, characterId, side), a); this.bannerRetag(characterId);

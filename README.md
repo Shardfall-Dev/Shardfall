@@ -207,6 +207,19 @@ Two small Renaissance-era pleasures, offline and online (`docs/design/DYE_TUBS_A
 - **Books**: a blank book (tailors, mage shops, apothecaries) holds 12 pages, a title and, once signed, your name. Write in it, set the title, then sign it: a signed book can never be changed. The text is an item property, saved with the book and carried with it (trade, theft, loot). Online the server cleans and cuts every text. No chat window is added.
 - Left for later: notice boards (the other half of UOR-9b).
 - Online: item ops `dyepour`, `dye`, `undye`, `bookwrite`, `booktitle`, `booksign` (`shared/protocol.js`). New files `src/dyebooks.js` (rules, also run by the server) and `src/dyebooks-ui.js` (panels). Tests: `tests/server/unit/dye-books.test.ts`, `tests/magery-smoke/dyebooks.js`.
+## vNEXT — The banner war, step 3: kill points, war marks and town standards (BW-05, BW-06)
+
+Online only (`server/src/world/banner.ts`, the rules in `shared/banner.js`; design `docs/design/BANNER_WAR.md` §5, §7, §11).
+
+- **Kill points**: killing an enemy takes 10 % of its points (at least 1 from 1 to 19); a victim at 0 falls into deficit (at most 6) and then gives 1 point, at the cap nothing. Points above 10 fall 1 % a day. Once a day a member with 10 points may give 5 to a member of its side (4 arrive). Ranks 1–10 and the side's titles follow from the points.
+- **War marks**: 40 for each point taken (none from a victim in deficit), kept with the oath; written to the economy journal (`banner.marks`). Spent by the quartermaster in BW-08.
+- **Anti-farm**: no points between accounts seen on one network address in the last day (hashed with a server key, never stored in the clear; `BANNER_ADDR_SECRET`), from the same victim to the same account more than once in 3 hours, when the killer's side did under half of the last two minutes' damage (the victim's own side's harm, its own hand and poison count neither way), or on a victim in the world under 2 minutes.
+- **Town standards**: steal a town's standard from its pedestal (Stealing 80.0) and carry it to your side's plinth within the hour; it turns for a day, then carry it home to its pedestal: the side holds the town 3 days and its treasury earns 10,000 marks. A bearer cannot hide, be veiled, wear a borrowed name or form, recall, gate, blink, go under a roof or take the stuck journey; its name glows purple and the standard rides over its shoulder. Death drops it (any sworn character may take it up, the hour still running); leaving the world, the hour running out or a restart sends it back. Every move is told to the realm's sworn.
+- The banner stone shows your points, rank, title, marks and the side's treasury, the four standards, and gives points; each pedestal, plinth or fallen standard has its own window (Steal, Take up, Set down).
+- Fixes the overhead notoriety tag that step 1's tag line had cut off.
+- Left for later rows: offices and the treasury's spending (BW-07), quartermaster, sworn gear and traps (BW-08), war horses (BW-09), review, soak and wiki (BW-10).
+- Tests: `node tests/banner.test.js`, `tests/server/unit/banner-war.test.ts`. Security-reviewed (one high, five medium and three low findings, all fixed).
+
 ## vNEXT — The banner war, step 2: the strongholds, banner stones and war-weary (BW-02, BW-04)
 
 The banner war's places are in the world (`src/banner.js`, placed last of all on its own seeded stream, so nothing older moves), and swearing works online.

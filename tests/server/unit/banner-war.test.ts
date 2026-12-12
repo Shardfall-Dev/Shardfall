@@ -96,7 +96,7 @@ test('BW-05 kill points: 10 % of the victim\'s points to the killer, 40 marks ea
   assert.match(lastB(out, k).msg, /take 5 kill points from Vic and earn 200 war marks/); assert.ok(of(out, v, 'banner').some(m => /Kay takes 5 kill points/.test(m.msg || '')));
   assert.equal(journal(w, 'banner.marks').length, 1); assert.equal(journal(w, 'banner.marks')[0].gold, 0, 'marks are no gold');
   raise(w, v); move(3 * MIN); slay(w, v, k);
-  assert.equal(BB.members.get(k.characterId)!.kp, 5, 'the same account again within 3 hours: nothing'); assert.match(lastB(out, k).msg, /not long ago/);
+  assert.equal(BB.members.get(k.characterId)!.kp, 5, 'the same account again within 3 hours: nothing'); assert.equal(lastB(out, k).msg, 'That kill gives no points.', 'one line for every void kill');
   raise(w, v); move(3 * HOUR); slay(w, v, k);
   assert.equal(BB.members.get(k.characterId)!.kp, 9, 'after 3 hours it counts again (10 % of 45 is 4)');
   assert.equal(lastB(out, k).b.rank > 0, true); assert.equal(typeof lastB(out, k).b.title, 'string');
@@ -194,8 +194,12 @@ test('BW-06 the bearer: death drops it, anyone sworn takes it up with the hour s
   at(k, { x: BB.pedestals[0].x + 1, y: BB.pedestals[0].y }); slay(w, k, v, 'Vic'); assert.equal(S().state, 'ground'); assert.equal(Math.round(S().x!), Math.round(k.s.x));
   at(v, k.s); skip(w, 2); assert.equal(w.banner(v.characterId, { op: 'take' }), null); assert.equal(S().carrier, v.characterId); assert.equal(S().carryUntil, due, 'the hour keeps running');
   move(HOUR); skip(w, 6); for (let i = 0; i < 101; i++) w.step(); assert.equal(S().state, 'home', 'the hour is up: back on its pedestal');
-  // leaving the world (a dropped connection) gives it back at once
-  at(v, BB.pedestals[0]); assert.equal(steal(w, v, 'mynoc'), null); w.detach(v.characterId); assert.equal(S().state, 'home');
+  // a dropped connection keeps it on the lingering body (attackable); leaving the world gives it back, and locks that bearer out a while
+  at(v, BB.pedestals[0]); assert.equal(steal(w, v, 'mynoc'), null); w.detach(v.characterId); skip(w, 6); for (let i = 0; i < 101; i++) w.step(); assert.equal(S().state, 'carried', 'the linger keeps it');
+  w.remove(v.characterId); assert.equal(S().state, 'home');
+  const v2 = w.add({ characterId: v.characterId, accountId: v.accountId, realmId: 'realm', info: v.info, position: { x: BB.pedestals[0].x, y: BB.pedestals[0].y }, stam: 50, ctx: (v as any).ctx, ch: v.ch, bound: 'quay' } as any).actor; w.step();
+  (w as any).thiefCds.delete(v2.characterId); assert.match(w.thief(v2.characterId, { op: 'steal', standard: 'mynoc' })!, /Wait a while/);
+  move(11 * MIN); assert.equal(steal(w, v2, 'mynoc'), null, 'ten minutes later');
 });
 
 test('BW-06 the grace: a standard stolen off a plinth and set on another within 15 minutes keeps its count; a restart sends a carried one home', () => {
@@ -203,13 +207,32 @@ test('BW-06 the grace: a standard stolen off a plinth and set on another within 
   at(k, BB.pedestals[0]); assert.equal(steal(w, k, 'mynoc'), null); at(k, BB.plinths[0]); skip(w, 2); assert.equal(w.banner(k.characterId, { op: 'place' }), null);
   move(10 * HOUR);
   at(v, BB.plinths[0]); assert.equal(steal(w, v, 'mynoc'), null, 'the other side steals it off the plinth'); assert.ok(S().graceMs >= 10 * HOUR - 1000);
-  move(5 * MIN); at(v, BB.plinths[1]); skip(w, 2); assert.equal(w.banner(v.characterId, { op: 'place' }), null);
-  assert.ok(BN.turnedFor(S() as any, BB.now()) >= 10 * HOUR - 1000, 'the count carried on');
+  // the Oath kills the thief and brings it back to its own plinth within 15 minutes: its count carries on
+  slay(w, v, k); at(k, v.s); skip(w, 2); assert.equal(w.banner(k.characterId, { op: 'take' }), null);
+  move(5 * MIN); at(k, BB.plinths[0]); skip(w, 2); assert.equal(w.banner(k.characterId, { op: 'place' }), null);
+  assert.ok(BN.turnedFor(S() as any, BB.now()) >= 10 * HOUR - 1000, 'the count carried on for the side that was turning it');
+  // the thief's own plinth never inherits it (review H1)
+  raise(w, v); for (const sk of Object.values(v.ch.skills) as any[]) { delete sk.wf; delete sk.wu; } v.ch.skills.stealing.v = 1000; move(3 * HOUR); at(v, BB.plinths[0]); assert.equal(steal(w, v, 'mynoc'), null); move(2 * MIN); at(v, BB.plinths[1]); skip(w, 2); assert.equal(w.banner(v.characterId, { op: 'place' }), null);
+  assert.ok(BN.turnedFor(S() as any, BB.now()) < MIN, 'a new count on the thief\'s plinth');
   // a restart: a carried standard goes back where it came from
   at(k, BB.plinths[1]); assert.equal(steal(w, k, 'mynoc'), null);
   const row = JSON.parse(JSON.stringify(BB.pack())), B2 = new Banner(() => BB.now()); const r = B2.unpack(row);
   assert.equal(r.returned, 1); assert.equal(B2.standard('mynoc')!.state, 'plinth'); assert.equal(B2.standard('mynoc')!.plinth, 'pact');
   assert.equal(B2.members.get(k.characterId)!.acc, k.accountId);
+});
+
+test('BW-06 review: two standards on one plinth are each reachable by name; a bearer is put out of a house; own and friendly harm leave the share', () => {
+  const { w, BB, k, v } = field();
+  const M = BB.standard('mynoc')!, G = BB.standard('moonglen')!;
+  for (const s of [M, G]) { s.state = 'plinth'; s.plinth = 'oath'; s.from = 'oath'; s.turnAt = BB.now(); }
+  M.turned = true; M.turnAt = null;
+  at(k, BB.plinths[0]); skip(w, 2); assert.equal(w.banner(k.characterId, { op: 'take', town: 'mynoc' }), null, 'the turned one, by name'); assert.equal(BB.carried(k.characterId)!.town, 'mynoc');
+  at(v, BB.plinths[0]); assert.equal(steal(w, v, 'moonglen'), null); assert.equal(BB.carried(v.characterId)!.town, 'moonglen');
+  // the share: the victim's friend and its own flask do not dilute it
+  const env = pair(); env.BB.members.get(env.v.characterId)!.kp = 50; env.v.hp = 400;
+  const fr = join(env.w, 'Pal', env.v.s.x, env.v.s.y + 1); env.w.step(); env.BB.swear({ id: fr.characterId, acc: fr.accountId, name: 'Pal' }, 'pact', null);
+  (env.w as any).damagePlayer(env.v, 200, 'Pal', fr); (env.w as any).damagePlayer(env.v, 100, 'own flask'); (env.w as any).damagePlayer(env.v, 150, 'Kay', env.k);
+  assert.ok(env.v.ghost); assert.equal(env.BB.members.get(env.k.characterId)!.kp, 5, 'the kill counts');
 });
 
 test('BW-05/06 the row: version 1 rows load with no points; anything malformed is dropped or clamped', () => {
@@ -221,6 +244,11 @@ test('BW-05/06 the row: version 1 rows load with no points; anything malformed i
   const m = B.members.get(id)!; assert.deepEqual([m.kp, m.def, m.marks, m.ad.length, m.rec.length], [0, 6, 0, 1, 0]);
   assert.equal(B.standard('mynoc')!.state, 'home'); assert.equal(B.standard('vespar')!.state, 'home'); assert.equal(B.standard('vespar')!.holder, 'pact');
   assert.deepEqual(B.treasury, { oath: 0, pact: 77 }); assert.equal(B.standards.has('abeerdoom'), false, 'Abeerdoom never has a standard');
+  // a full realm stays under Living's 2 MB row cap (review L8)
+  const F = new Banner(() => 1_800_000_000_000);
+  for (let i = 0; i < BANNER.maxMembers + 10; i++) { const m = F.swear({ id: '00000000-0000-4000-8000-' + String(i).padStart(12, '0'), acc: 'account-' + 'x'.repeat(30) + i, name: 'N'.repeat(40) }, i % 2 ? 'oath' : 'pact', 123456);
+    if (!m) break; m.kp = 999999; m.marks = 9999999; m.giftAt = 1_799_999_999_999; m.rec = Array.from({ length: 5 }, (_, j) => ({ acc: 'account-' + 'y'.repeat(30) + j, at: 1_799_999_999_000 })); m.ad = Array.from({ length: 4 }, (_, j) => ['abcdef012345678' + j, 1_799_999_999_000] as [string, number]); }
+  assert.equal(F.members.size, BANNER.maxMembers); assert.ok(JSON.stringify(F.pack()).length < 2e6, 'under 2 MB: ' + JSON.stringify(F.pack()).length);
   const sys = bannerSystem(() => B); assert.equal(sys.version, 2); sys.restore({ version: 1, data: { members: [] } }); assert.throws(() => sys.restore({ version: 3, data: { members: [] } }));
 });
 

@@ -173,9 +173,11 @@
 
   /* the real-fight share (§11): of the damage the victim took in the last realFightMs, the part dealt by characters of `side`.
      log [{ id (a character id, or '' for a creature, a trap, poison), n, t }], sideOf(id) → the dealer's side now. 0 with no log. */
-  B.fightShare = (log, side, sideOf, now) => {
+  B.fightShare = (log, side, sideOf, now, victimSide) => {
     let all = 0, ours = 0;
-    for (const e of log || []) { if (!e || !(e.n > 0) || now - e.t > B.CFG.realFightMs) continue; all += e.n; if (e.id && sideOf(e.id) === side) ours += e.n; }
+    for (const e of log || []) { if (!e || !(e.n > 0) || now - e.t > B.CFG.realFightMs) continue; const s = e.id ? sideOf(e.id) : null;
+      if (victimSide && s === victimSide) continue;   // the victim's own side's harm (a friend's blows to spoil the share) does not count either way
+      all += e.n; if (s === side) ours += e.n; }
     return all > 0 ? ours / all : 0;
   };
   /* the one who answers for a kill when no character struck the last blow: the enemy of `victimSide` who dealt the most damage in
@@ -233,7 +235,7 @@
   B.LINES = {
     kill: (n, g, m) => `You take ${g} kill point${g === 1 ? '' : 's'} from ${n}${m ? ` and earn ${m} war marks` : ''}.`,
     killed: (n, g) => g ? `${n} takes ${g} kill point${g === 1 ? '' : 's'} from you.` : `${n} has slain you.`,
-    noPoints: { address: 'That kill gives no points.', repeat: 'That one gave you points not long ago.', share: 'That kill counts for nothing: your side did too little of the fighting.', fresh: 'That one had only just come into the world: the kill counts for nothing.' },
+    noPoints: { address: 'That kill gives no points.', repeat: 'That kill gives no points.', share: 'That kill gives no points.', fresh: 'That kill gives no points.' },   // one line for all: never a hint that two players share a home
     given: (n, g) => `You give ${g} of your kill points to ${n}.`, gotGift: (n, g) => `${n} gives you ${g} kill points.`,
     stolen: (t, n, s) => `${n} of the ${B.SIDE[s].name} has taken the standard of ${t}!`,
     toward: (t, s) => `The standard of ${t} is carried toward ${B.SIDE[s].stronghold}.`,

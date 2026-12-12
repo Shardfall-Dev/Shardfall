@@ -320,7 +320,7 @@
    Since build vNEXT (BW-05/BW-06): the view b also carries, for the sworn, kp, def, rank, title, marks, gift (may give today) and
    treasury, and for everyone standards [{ town, holder, state: 'home' | 'carried' | 'ground' | 'plinth', plinth, held, turn,
    turned, carry, x?, y?, sect? }] (ms left). banner { op: 'give', to: nid } gives 5 kill points (4 arrive) to a member of your side
-   once a day; { op: 'take' } takes up a fallen standard or your side's turned standard beside you; { op: 'place' } sets the
+   once a day; { op: 'take', town? } takes up a fallen standard or your side's turned standard beside you; { op: 'place' } sets the
    standard you carry on your side's plinth or its town's pedestal. thief { op: 'steal', standard: town } steals a town's standard
    from its pedestal or an enemy plinth (Stealing 80.0, 1 s still, the theft check; a failure is a caught theft). Everyone in the
    realm hears combat { k: 'standards', list, msg? } when one moves; actor.enter and gtag carry sc (the town) for a carrier. */
@@ -513,10 +513,11 @@
       return null;
     },
     banner: p => {   // BW-03: the banner war (docs/design/BANNER_WAR.md)
-      if (!isObj(p) || !onlyKeys(p, ['op', 'side', 'confirm', 'to']) || !P.BANNER_OPS.includes(p.op)) return 'op must be one of ' + P.BANNER_OPS.join(', ');
+      if (!isObj(p) || !onlyKeys(p, ['op', 'side', 'confirm', 'to', 'town']) || !P.BANNER_OPS.includes(p.op)) return 'op must be one of ' + P.BANNER_OPS.join(', ');
+      if (p.op === 'take' && has(p, 'town')) return !onlyKeys(p, ['op', 'town']) ? 'take takes town' : P.BANNER_TOWNS.includes(p.town) ? null : 'town must be a town with a standard';   // BW-06: which standard (several may share a plinth)
       if (p.op === 'give') return !onlyKeys(p, ['op', 'to']) ? 'give takes to' : Number.isSafeInteger(p.to) && p.to > 0 ? null : 'to must be the nid of a member of your side';   // BW-05
-      if (p.op !== 'swear') return has(p, 'side') || has(p, 'confirm') || has(p, 'to') ? p.op + ' takes nothing else' : null;
-      if (has(p, 'to')) return 'swear takes side and confirm';
+      if (p.op !== 'swear') return has(p, 'side') || has(p, 'confirm') || has(p, 'to') || has(p, 'town') ? p.op + ' takes nothing else' : null;
+      if (has(p, 'to') || has(p, 'town')) return 'swear takes side and confirm';
       if (p.side !== 'oath' && p.side !== 'pact') return "side must be 'oath' or 'pact'";
       if (has(p, 'confirm') && typeof p.confirm !== 'boolean') return 'confirm must be true or false';
       return null;

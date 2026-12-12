@@ -929,6 +929,7 @@ export class Gateway implements PageWorld {
   private async startStuck(c: Conn, e: Entry, reqId?: string) {
     const id = e.characterId, refuse = (reason: string) => { this.world.metrics.reject('refused:help'); this.send(c, 'combat', { k: 'refused', what: 'help', reason }, reqId, true); };
     if (this.stuck.has(id)) return refuse('You are already waiting to be helped to a town.');
+    if (this.world.standardBound(id)) return refuse('You bear a town\'s standard: no one helps you to town with it.');   // BW-06 (security review M5)
     const st = this.world.helpState(id);
     const why = stuckRefusal(st ? Object.assign({ inWorld: true }, st) : { inWorld: false, ghost: false, criminal: false, sinceCombatS: 0, rooted: false }, await this.pages!.lastStuck(e.accountId), Date.now());
     if (why) return refuse(why);
@@ -957,7 +958,7 @@ export class Gateway implements PageWorld {
     if (st.criminal) return this.stopStuck(id, 'You are a criminal now. The journey to town is off.');
     if (Date.now() < w.until) return;
     clearInterval(w.timer); this.stuck.delete(id);
-    const again = stuckRefusal(Object.assign({ inWorld: true }, st), null, Date.now());   // everything but the limit again, at the moment of the move (rooted, too heavy)
+    const again = stuckRefusal(Object.assign({ inWorld: true }, st), null, Date.now()) || (this.world.standardBound(id) ? 'You bear a town\'s standard: no one helps you to town with it.' : null);   // everything but the limit again, at the moment of the move (rooted, too heavy; BW-06: a standard taken up meanwhile)
     if (again) return this.toChar(id, { k: 'help', ph: 'stopped', msg: again });
     const town = this.world.helpTownOf(id); if (!town) return this.toChar(id, { k: 'help', ph: 'stopped', msg: 'No town could be found. Page a Game Master.' });
     /* the record first: it is the 6-hour limit, so no journey is made that could not be counted */

@@ -22,7 +22,7 @@ import type { Side } from '../../../shared/banner';
 export const BANNER = {
   LINGER: 120 * 1000,   // ms the law still sees a member as sworn after its window closed (the law's aggression window)
   reach: 3,             // tiles from a banner stone to use it
-  maxMembers: 5000,     // members in one realm's row (about 200 bytes each: the row stays far below Living's 2 MB)
+  maxMembers: 2500,     // members in one realm's row (at most about 750 bytes each with points, givers and addresses: the row stays below Living's 2 MB)
   maxLeft: 5000,
   viewCd: 1,            // seconds between one character's banner views
   swearCd: 3,           // seconds between one character's oaths and resignations
@@ -31,6 +31,7 @@ export const BANNER = {
   maxMarks: 10_000_000, maxTreasury: 1_000_000_000, maxKp: 1_000_000,
   stdReach: 2,          // tiles from a pedestal, a plinth or a fallen standard to take or set it
   giveCd: 3,
+  stealLockMs: 10 * 60_000,   // after a standard went back because its bearer left the world, that character may not take one for 10 minutes
 };
 export interface Sworn { id: string; acc: string; name: string; side: Side; at: number; resignAt: number | null; guild: number | null;
   kp: number; def: number; giftAt: number | null; rec: { acc: string; at: number }[]; atr: number; marks: number; ad: [string, number][] }
@@ -205,6 +206,15 @@ export class Banner {
       ...(s.state === 'ground' ? { x: s.x, y: s.y, sect: s.sect ?? 0 } : {}) }));
   }
   /* the standard beside a point: on its pedestal, on a plinth, or on the ground (reach in tiles) */
+  /* where a standard stands now (null: carried) */
+  spotOf(s: Standard): Spot | null {
+    if (s.state === 'home') return this.pedestals.find(p => p.town === s.town) || null;
+    if (s.state === 'plinth') return this.plinths.find(p => p.side === s.plinth) || null;
+    if (s.state === 'ground' && Number.isFinite(s.x)) return { x: s.x!, y: s.y!, sect: s.sect };
+    return null;
+  }
+  /* is the named standard within reach? (several may share one plinth: each is asked for by its town) */
+  standardNear(s: Standard, x: number, y: number, sect: number, reach: number): boolean { const p = this.spotOf(s); return !!p && (p.sect ?? 0) === sect && Math.hypot(p.x - x, p.y - y) <= reach; }
   standardAt(x: number, y: number, sect: number, reach: number): Standard | null {
     let best: Standard | null = null, bd = reach;
     const at = (s: Standard, p: Spot | undefined) => { if (!p || (p.sect ?? 0) !== sect) return; const d = Math.hypot(p.x - x, p.y - y); if (d <= bd) { bd = d; best = s; } };
@@ -222,7 +232,7 @@ export class Banner {
     const now = this.clock(), was = s.state;
     if (was === 'plinth') {   // off a plinth: the count it had is kept for the grace (§7.5); its own turned standard keeps 'turned'
       const t = BN.turnedFor(s, now); s.turnMs = t; s.turnAt = null;
-      if (!(s.turned && s.plinth === side)) { s.graceUntil = now + BN.CFG.graceMs; s.graceMs = t; }
+      if (!(s.turned && s.plinth === side)) { s.graceUntil = now + BN.CFG.graceMs; s.graceMs = t; }   // the count is kept only for the plinth's own side (toPlinth)
       s.from = s.plinth!;
     } else if (was === 'home') { s.from = 'home'; s.plinth = null; s.turnMs = 0; s.turnAt = null; s.turned = false; s.graceUntil = 0; s.graceMs = 0; }
     if (was !== 'ground') s.carryUntil = now + BN.CFG.carryMs;   // from the ground the hour keeps running (§7.4)
@@ -233,7 +243,7 @@ export class Banner {
   drop(s: Standard, at: Spot): StdNews { s.state = 'ground'; s.carrier = null; s.x = Math.round(at.x * 10) / 10; s.y = Math.round(at.y * 10) / 10; s.sect = at.sect ?? 0; return { k: 'dropped', town: s.town, side: s.side }; }
   /* set on the carrier's own plinth (checked by BN.placeRefusal) */
   toPlinth(s: Standard, side: Side): StdNews {
-    const now = this.clock(), keep = s.graceUntil > now ? s.graceMs : 0;
+    const now = this.clock(), keep = s.graceUntil > now && s.from === side ? s.graceMs : 0;   // §7.5, the classic reading (security review H1): the grace is for the side that was turning it, never a gift to the thief
     s.state = 'plinth'; s.plinth = side; s.carrier = null; s.side = null; s.carryUntil = 0;
     if (!(s.turned && s.from === side)) { s.turned = false; s.turnMs = keep; }
     s.turnAt = s.turned ? null : now; s.graceUntil = 0; s.graceMs = 0; s.from = side;
@@ -268,7 +278,8 @@ export class Banner {
 
   /* ---- the saved row ---- */
   pack() {
-    return { members: [...this.members.values()].map(m => ({ ...m, rec: m.rec.map(r => ({ ...r })), ad: m.ad.map(a => [a[0], a[1]]) })), guilds: [...this.guilds].map(([g, s]) => [g, s]), left: [...this.left].map(([id, l]) => ({ id, acc: l.acc, at: l.at })),
+    const now = this.clock();
+    return { members: [...this.members.values()].map(m => ({ ...m, rec: m.rec.filter(r => now - r.at < BN.CFG.repeatMs).map(r => ({ ...r })), ad: m.ad.filter(a => now - a[1] < BN.CFG.addressMs).map(a => [a[0], a[1]]) })), guilds: [...this.guilds].map(([g, s]) => [g, s]), left: [...this.left].map(([id, l]) => ({ id, acc: l.acc, at: l.at })),
       standards: [...this.standards.values()].map(s => ({ ...s })), treasury: { ...this.treasury } };
   }
   /* back from the row: everything is checked; a malformed record is dropped, never invented. Throws when it is not a banner row.
@@ -282,10 +293,11 @@ export class Banner {
     for (const r of data.members) {
       if (!r || typeof r.id !== 'string' || !UUID.test(r.id) || typeof r.acc !== 'string' || !r.acc || r.acc.length > 64 || !BN.isSide(r.side) || !fin(r.at) || this.members.has(r.id) || this.byAcc.has(r.acc) || this.members.size >= BANNER.maxMembers
         || (r.resignAt !== null && r.resignAt !== undefined && !fin(r.resignAt)) || (r.guild !== null && r.guild !== undefined && !(Number.isSafeInteger(r.guild) && r.guild > 0))) { dropped++; continue; }
-      const rec = Array.isArray(r.rec) ? r.rec.filter((x: any) => x && typeof x.acc === 'string' && x.acc.length <= 64 && fin(x.at)).slice(-BN.CFG.repeatList).map((x: any) => ({ acc: x.acc, at: x.at })) : [];
-      const ad = Array.isArray(r.ad) ? r.ad.filter((x: any) => Array.isArray(x) && typeof x[0] === 'string' && /^[0-9a-f]{8,64}$/.test(x[0]) && fin(x[1])).slice(-BANNER.maxAddr).map((x: any): [string, number] => [x[0], x[1]]) : [];
+      const past = (v: unknown) => fin(v) ? Math.min(now, v) : null;   // a time in a bad row is never in the future
+      const rec = Array.isArray(r.rec) ? r.rec.filter((x: any) => x && typeof x.acc === 'string' && x.acc.length <= 64 && fin(x.at)).slice(-BN.CFG.repeatList).map((x: any) => ({ acc: x.acc, at: past(x.at)! })) : [];
+      const ad = Array.isArray(r.ad) ? r.ad.filter((x: any) => Array.isArray(x) && typeof x[0] === 'string' && /^[0-9a-f]{8,64}$/.test(x[0]) && fin(x[1])).slice(-BANNER.maxAddr).map((x: any): [string, number] => [x[0], past(x[1])!]) : [];
       const m: Sworn = { id: r.id, acc: r.acc, name: typeof r.name === 'string' ? r.name.slice(0, 40) : '', side: r.side, at: r.at, resignAt: fin(r.resignAt) ? r.resignAt : null, guild: fin(r.resignAt) ? null : r.guild ?? null,
-        kp: int(r.kp, BANNER.maxKp), def: Math.min(BN.CFG.deficitCap, int(r.def, BN.CFG.deficitCap)), giftAt: fin(r.giftAt) ? r.giftAt : null, rec, atr: fin(r.atr) ? r.atr : now, marks: int(r.marks, BANNER.maxMarks), ad };
+        kp: int(r.kp, BANNER.maxKp), def: Math.min(BN.CFG.deficitCap, int(r.def, BN.CFG.deficitCap)), giftAt: past(r.giftAt), rec, atr: past(r.atr) ?? now, marks: int(r.marks, BANNER.maxMarks), ad };
       this.members.set(m.id, m); this.byAcc.set(m.acc, m.id);
     }
     for (const g of Array.isArray(data.guilds) ? data.guilds : []) { if (Array.isArray(g) && Number.isSafeInteger(g[0]) && g[0] > 0 && BN.isSide(g[1])) this.guilds.set(g[0], g[1]); else dropped++; }
@@ -295,11 +307,11 @@ export class Banner {
     for (const r of Array.isArray(data.standards) ? data.standards : []) {
       const s = r && typeof r.town === 'string' ? this.standards.get(r.town) : undefined; if (!s) { dropped++; continue; }
       const side = (v: unknown) => BN.isSide(v) ? v : null;
-      s.holder = side(r.holder); s.heldUntil = s.holder && fin(r.heldUntil) ? r.heldUntil : 0;
+      s.holder = side(r.holder); s.heldUntil = s.holder && fin(r.heldUntil) ? Math.min(now + BN.CFG.heldMs, r.heldUntil) : 0;
       s.state = ['home', 'carried', 'ground', 'plinth'].includes(r.state) ? r.state : 'home';
-      s.carrier = typeof r.carrier === 'string' && UUID.test(r.carrier) ? r.carrier : null; s.side = side(r.side); s.carryUntil = fin(r.carryUntil) ? r.carryUntil : 0;
+      s.carrier = typeof r.carrier === 'string' && UUID.test(r.carrier) ? r.carrier : null; s.side = side(r.side); s.carryUntil = fin(r.carryUntil) ? Math.min(now + BN.CFG.carryMs, r.carryUntil) : 0;
       s.from = side(r.from) || 'home'; s.plinth = side(r.plinth); s.turnMs = fin(r.turnMs) ? Math.max(0, Math.min(BN.CFG.turnMs, r.turnMs)) : 0; s.turnAt = fin(r.turnAt) ? Math.min(now, r.turnAt) : null;
-      s.turned = r.turned === true && !!s.plinth; s.graceUntil = fin(r.graceUntil) ? r.graceUntil : 0; s.graceMs = fin(r.graceMs) ? Math.max(0, Math.min(BN.CFG.turnMs, r.graceMs)) : 0;
+      s.turned = r.turned === true && !!s.plinth; s.graceUntil = fin(r.graceUntil) ? Math.min(now + BN.CFG.graceMs, r.graceUntil) : 0; s.graceMs = fin(r.graceMs) ? Math.max(0, Math.min(BN.CFG.turnMs, r.graceMs)) : 0;
       if (s.state === 'plinth' && !s.plinth) s.state = 'home';
       if (s.state === 'plinth' && !s.turned && s.turnAt === null) s.turnAt = now;
       if (s.state === 'home') { s.plinth = null; s.turnMs = 0; s.turnAt = null; s.turned = false; s.from = 'home'; }

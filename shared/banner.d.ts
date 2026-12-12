@@ -42,7 +42,7 @@ export declare function wearyUntilOf(ch: any): number;
 export declare function wearyRestore(ch: any, now: number, cap?: number, max?: number): { skill: string; value: number }[];
 export declare function wearyScale(ch: any, frac: number): void;
 export type DmgLog = { id: string; n: number; t: number }[] | null | undefined;
-export declare function fightShare(log: DmgLog, side: Side, sideOf: (id: string) => Side | null, now: number): number;
+export declare function fightShare(log: DmgLog, side: Side, sideOf: (id: string) => Side | null, now: number, victimSide?: Side): number;
 export declare function topEnemy(log: DmgLog, victimSide: Side, sideOf: (id: string) => Side | null, now: number): string | null;
 export interface StandardLike { town: string; holder: Side | null; heldUntil: number; state: 'home' | 'carried' | 'ground' | 'plinth'; carrier: string | null; side: Side | null; carryUntil: number;
   from: 'home' | Side; plinth: Side | null; turnMs: number; turnAt: number | null; turned: boolean; graceUntil: number; graceMs: number }

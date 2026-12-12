@@ -6822,9 +6822,11 @@ const ENV_COL={"wall_saltstone_x": [[0, -0.075, 1, 0.075]], "wall_saltstone_z": 
 
   /* the real-fight share (§11): of the damage the victim took in the last realFightMs, the part dealt by characters of `side`.
      log [{ id (a character id, or '' for a creature, a trap, poison), n, t }], sideOf(id) → the dealer's side now. 0 with no log. */
-  B.fightShare = (log, side, sideOf, now) => {
+  B.fightShare = (log, side, sideOf, now, victimSide) => {
     let all = 0, ours = 0;
-    for (const e of log || []) { if (!e || !(e.n > 0) || now - e.t > B.CFG.realFightMs) continue; all += e.n; if (e.id && sideOf(e.id) === side) ours += e.n; }
+    for (const e of log || []) { if (!e || !(e.n > 0) || now - e.t > B.CFG.realFightMs) continue; const s = e.id ? sideOf(e.id) : null;
+      if (victimSide && s === victimSide) continue;   // the victim's own side's harm (a friend's blows to spoil the share) does not count either way
+      all += e.n; if (s === side) ours += e.n; }
     return all > 0 ? ours / all : 0;
   };
   /* the one who answers for a kill when no character struck the last blow: the enemy of `victimSide` who dealt the most damage in
@@ -6882,7 +6884,7 @@ const ENV_COL={"wall_saltstone_x": [[0, -0.075, 1, 0.075]], "wall_saltstone_z": 
   B.LINES = {
     kill: (n, g, m) => `You take ${g} kill point${g === 1 ? '' : 's'} from ${n}${m ? ` and earn ${m} war marks` : ''}.`,
     killed: (n, g) => g ? `${n} takes ${g} kill point${g === 1 ? '' : 's'} from you.` : `${n} has slain you.`,
-    noPoints: { address: 'That kill gives no points.', repeat: 'That one gave you points not long ago.', share: 'That kill counts for nothing: your side did too little of the fighting.', fresh: 'That one had only just come into the world: the kill counts for nothing.' },
+    noPoints: { address: 'That kill gives no points.', repeat: 'That kill gives no points.', share: 'That kill gives no points.', fresh: 'That kill gives no points.' },   // one line for all: never a hint that two players share a home
     given: (n, g) => `You give ${g} of your kill points to ${n}.`, gotGift: (n, g) => `${n} gives you ${g} kill points.`,
     stolen: (t, n, s) => `${n} of the ${B.SIDE[s].name} has taken the standard of ${t}!`,
     toward: (t, s) => `The standard of ${t} is carried toward ${B.SIDE[s].stronghold}.`,
@@ -23514,7 +23516,7 @@ if (typeof window !== 'undefined' && window.__GM) Object.assign(window.__GM, { i
    Since build vNEXT (BW-05/BW-06): the view b also carries, for the sworn, kp, def, rank, title, marks, gift (may give today) and
    treasury, and for everyone standards [{ town, holder, state: 'home' | 'carried' | 'ground' | 'plinth', plinth, held, turn,
    turned, carry, x?, y?, sect? }] (ms left). banner { op: 'give', to: nid } gives 5 kill points (4 arrive) to a member of your side
-   once a day; { op: 'take' } takes up a fallen standard or your side's turned standard beside you; { op: 'place' } sets the
+   once a day; { op: 'take', town? } takes up a fallen standard or your side's turned standard beside you; { op: 'place' } sets the
    standard you carry on your side's plinth or its town's pedestal. thief { op: 'steal', standard: town } steals a town's standard
    from its pedestal or an enemy plinth (Stealing 80.0, 1 s still, the theft check; a failure is a caught theft). Everyone in the
    realm hears combat { k: 'standards', list, msg? } when one moves; actor.enter and gtag carry sc (the town) for a carrier. */
@@ -23707,10 +23709,11 @@ if (typeof window !== 'undefined' && window.__GM) Object.assign(window.__GM, { i
       return null;
     },
     banner: p => {   // BW-03: the banner war (docs/design/BANNER_WAR.md)
-      if (!isObj(p) || !onlyKeys(p, ['op', 'side', 'confirm', 'to']) || !P.BANNER_OPS.includes(p.op)) return 'op must be one of ' + P.BANNER_OPS.join(', ');
+      if (!isObj(p) || !onlyKeys(p, ['op', 'side', 'confirm', 'to', 'town']) || !P.BANNER_OPS.includes(p.op)) return 'op must be one of ' + P.BANNER_OPS.join(', ');
+      if (p.op === 'take' && has(p, 'town')) return !onlyKeys(p, ['op', 'town']) ? 'take takes town' : P.BANNER_TOWNS.includes(p.town) ? null : 'town must be a town with a standard';   // BW-06: which standard (several may share a plinth)
       if (p.op === 'give') return !onlyKeys(p, ['op', 'to']) ? 'give takes to' : Number.isSafeInteger(p.to) && p.to > 0 ? null : 'to must be the nid of a member of your side';   // BW-05
-      if (p.op !== 'swear') return has(p, 'side') || has(p, 'confirm') || has(p, 'to') ? p.op + ' takes nothing else' : null;
-      if (has(p, 'to')) return 'swear takes side and confirm';
+      if (p.op !== 'swear') return has(p, 'side') || has(p, 'confirm') || has(p, 'to') || has(p, 'town') ? p.op + ' takes nothing else' : null;
+      if (has(p, 'to') || has(p, 'town')) return 'swear takes side and confirm';
       if (p.side !== 'oath' && p.side !== 'pact') return "side must be 'oath' or 'pact'";
       if (has(p, 'confirm') && typeof p.confirm !== 'boolean') return 'confirm must be true or false';
       return null;
@@ -24153,7 +24156,7 @@ if (typeof window !== 'undefined' && window.__GM) Object.assign(window.__GM, { i
   };
   return M;
 });
-const SF_RELEASE = {"build":"0.256","protocol":8,"rules":"dde6b0cd4b10d2b2b8f0b9f4cc8793e0afd6eb2fe002aeb9551f7e853ae9e5ab"};
+const SF_RELEASE = {"build":"0.256","protocol":8,"rules":"67207ca4ee93e9c1ff446c1e8bd5bb8b1d48ccddb38e3883845d6cf3382fba20"};
 /* ---------- online play (Server Foundation v1): accounts, the online roster and the alpha presence lobby ----------
    The title screen offers Play Offline (the single-player game, saved in this browser, exactly as before) and Play Online.
    Online talks to the Shardfall server on the same origin (server/; docs/server/). It never reads or writes the offline save
@@ -26131,7 +26134,7 @@ function owBannerAct(a) {
   const W = ONW, st = W.bannerStone, side = st && (st.side === 'oath' || st.side === 'pact') ? st.side : null;
   if (a === 'bwview') { W.bannerAsk = null; owSend('banner', { op: 'view' }); return; }
   if (a === 'bwgive') { const t = P.sel; if (t && t.kind === 'remote' && t.nid) owSend('banner', { op: 'give', to: t.nid }); return; }   // BW-05
-  if (a === 'bwtake') { owSend('banner', { op: 'take' }); return; }   // BW-06
+  if (a === 'bwtake') { const at = W.stdAt, s = at && (at.town ? { town: at.town } : (W.standards || []).find(o => o.state === 'plinth' && o.plinth === at.side && o.turned)); owSend('banner', s && OW_STD_TOWN[s.town] ? { op: 'take', town: s.town } : { op: 'take' }); return; }   // BW-06: by name (several may share a plinth)
   if (a === 'bwplace') { owSend('banner', { op: 'place' }); return; }
   if (a === 'bwsteal') { const at = W.stdAt, s = at && (at.town ? (W.standards || []).find(o => o.town === at.town) : (W.standards || []).find(o => o.state === 'plinth' && o.plinth === at.side && (o.plinth !== owBannerSide() || o.turned)) || (W.standards || []).find(o => o.state === 'plinth' && o.plinth === at.side));
     if (!s) return log('There is no standard here.', '#ffb070'); owSend('thief', { op: 'steal', standard: s.town }); return; }
