@@ -1,0 +1,85 @@
+{
+  "tracks": [
+    {
+      "id": "s2-town-night",
+      "title": "Candle Hours",
+      "scene": "Towns after dark",
+      "instrumentation": "slow harp and strings",
+      "mp3": "MP3/s2-town-night.mp3",
+      "loop_start_seconds": 0,
+      "loop_end_seconds": 119.144
+    },
+    {
+      "id": "s2-wilds-day",
+      "title": "Open Meadow",
+      "scene": "Wilds by day",
+      "instrumentation": "flute and harp",
+      "mp3": "MP3/s2-wilds-day.mp3",
+      "loop_start_seconds": 0,
+      "loop_end_seconds": 120.033
+    },
+    {
+      "id": "s2-wilds-night",
+      "title": "Moon on the Heath",
+      "scene": "Wilds at night",
+      "instrumentation": "sparse harp, viola, recorder",
+      "mp3": "MP3/s2-wilds-night.mp3",
+      "loop_start_seconds": 0,
+      "loop_end_seconds": 120.033
+    },
+    {
+      "id": "s2-road",
+      "title": "The Long Road",
+      "scene": "Roads and the Crownlands",
+      "instrumentation": "lute, frame drum, whistle",
+      "mp3": "MP3/s2-road.mp3",
+      "loop_start_seconds": 0,
+      "loop_end_seconds": 120.033
+    },
+    {
+      "id": "s2-sea",
+      "title": "Harbour Light",
+      "scene": "Docks, shores and the sea",
+      "instrumentation": "harp and whistle in 3/4",
+      "mp3": "MP3/s2-sea.mp3",
+      "loop_start_seconds": 0,
+      "loop_end_seconds": 120.346
+    },
+    {
+      "id": "s2-inn",
+      "title": "Hearth Jig",
+      "scene": "Inns and taverns",
+      "instrumentation": "lute, fiddle, flute, tambourine",
+      "mp3": "MP3/s2-inn.mp3",
+      "loop_start_seconds": 0,
+      "loop_end_seconds": 120.033
+    },
+    {
+      "id": "s2-dungeon",
+      "title": "Below the Stones",
+      "scene": "Dungeons",
+      "instrumentation": "low strings, distant harp",
+      "mp3": "MP3/s2-dungeon.mp3",
+      "loop_start_seconds": 0,
+      "loop_end_seconds": 120.033
+    },
+    {
+      "id": "s2-boss",
+      "title": "The Red Tithe",
+      "scene": "Wyrmhold and its depths",
+      "instrumentation": "low strings, war drum, horn, bell",
+      "mp3": "MP3/s2-boss.mp3",
+      "loop_start_seconds": 0,
+      "loop_end_seconds": 120.033
+    },
+    {
+      "id": "s2-court",
+      "title": "The Crown Hall",
+      "scene": "Abeerdoom by day",
+      "instrumentation": "harp, flute, strings, oboe",
+      "mp3": "MP3/s2-court.mp3",
+      "loop_start_seconds": 0,
+      "loop_end_seconds": 120.712
+    }
+  ]
+}

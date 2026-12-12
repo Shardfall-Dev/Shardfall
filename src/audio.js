@@ -24,7 +24,8 @@ const LARGE = { 'combat.blast': 1, 'boss.bell': 1, 'magic.storm': 1, 'world.beac
 /* priority: UI 5 · danger/strike/door 3 · actions 2 · footsteps 1 · ambience 0 (distance lowers it further) */
 const prioOf = ev => /^(ui|quest|skill|player)\./.test(ev) ? 5 : /^(hit|block|parry|combat|door|chest|gate|boss)\.|\.(alert|attack|death)$/.test(ev) ? 3 : /^step\./.test(ev) ? 1 : /^world\./.test(ev) ? 0 : 2;
 
-let ctx = null, master = null, sfxBus = null, ambBus = null, musicBus = null, muted = false, warmed = false;
+let ctx = null, master = null, sfxBus = null, ambBus = null, musicBus = null, mp3Bus = null, muted = false, warmed = false;
+const VOL = { amb: 1, music: 1 };   // the Options sliders (0..1), kept in the settings by the game; they scale the ambience bus and the music bus
 const bufs = new Map();          // path -> AudioBuffer once decoded, Promise while decoding
 const voices = new Set();        // live voices: { src, prio, amb, end }
 const pending = new Set();       // requests not yet audible: { valid, cancel }
@@ -41,7 +42,9 @@ function create() {
   try { ctx = new AC(); } catch (e) { return null; }
   master = ctx.createGain(); master.gain.value = muted ? 0 : MASTER; master.connect(ctx.destination);
   sfxBus = ctx.createGain(); sfxBus.connect(master); ambBus = ctx.createGain(); ambBus.connect(master);
-  musicBus = ctx.createGain(); musicBus.connect(master);   // the soundtrack, if one is added, runs here on its own
+  musicBus = ctx.createGain(); musicBus.connect(master);   // the soundtrack and the generated moods (src/ambience.js) run here on their own
+  mp3Bus = ctx.createGain(); mp3Bus.connect(musicBus);      // the recorded tracks, so danger can duck them without touching the moods
+  ambBus.gain.value = VOL.amb; musicBus.gain.value = VOL.music;
   return ctx;
 }
 /* unlock or resume from a trusted gesture anywhere on the page, including HUD taps and keys */
@@ -155,7 +158,7 @@ function musicApply() {
     musicLoading = null;
     const src = ctx.createBufferSource(), g = ctx.createGain(), t = ctx.currentTime;
     src.buffer = buf; src.loop = true; src.loopStart = 0; src.loopEnd = Math.min(MUS[id].loopEnd || buf.duration, buf.duration);
-    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(MUSIC_VOL, t + FADE); src.connect(g); g.connect(musicBus); src.start(t);
+    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(MUSIC_VOL, t + FADE); src.connect(g); g.connect(mp3Bus); src.start(t);
     musicCur = { id, src, g };
   }, e => { if (tok === musicTok) musicLoading = null; console.warn('music', id, e); });
 }
@@ -164,7 +167,12 @@ function musicApply() {
    not be heard (out of range, hidden, behind walls, another level) or { d: world distance, pan: -1..1 }. */
 const API = {
   where: null,
-  get ctx() { return ctx; }, get muted() { return muted; }, get musicBus() { return musicBus; }, rand, ensure,
+  get ctx() { return ctx; }, get ambBus() { return ambBus; }, get mixMusic() { return musicBus; }, get muted() { return muted; },
+  /* setVolume('amb' | 'music', 0..1): the Options sliders; safe before the context exists */
+  setVolume(k, v) { v = Math.max(0, Math.min(1, +v || 0)); VOL[k] = v; if (!ctx) return; const b = k === 'amb' ? ambBus : musicBus; b.gain.cancelScheduledValues(ctx.currentTime); b.gain.setTargetAtTime(v, ctx.currentTime, .05); },
+  volume(k) { return VOL[k]; },
+  /* musicDuck(f, secs): the recorded track plays at f × its level (1 = normal); used while danger music plays */
+  musicDuck(f, secs) { if (!ctx) return; mp3Bus.gain.cancelScheduledValues(ctx.currentTime); mp3Bus.gain.setTargetAtTime(f, ctx.currentTime, secs || .8); }, get musicBus() { return musicBus; }, rand, ensure,
   has: ev => !!MAN.events[ev], version: MAN.releaseVersion,
   onUnlock(f) { unlockFns.push(f); if (warmed) f(ctx); },
   warm(evs) { if (!ctx) return; if (!inWorld) { warmWait.push(evs); return; } for (const ev of evs) if (MAN.events[ev]) load(takeFor(ev, 'warm')); },

@@ -46,11 +46,12 @@ const n3Hex = h => typeof h === 'string' && /^#[0-9a-f]{6}$/i.test(h) ? h.toLowe
 function n3Look(e) {
   if (e._n3 !== undefined && GT - (e._n3T || 0) < .5) return e._n3; e._n3T = GT;
   let L = null;
-  if ((e.kind === 'ally' || e.adv || e.advOn) && e.equip) {   // real equipment: exactly what they wear (the hireling, NPC adventurers; MP-04-04d: online too)
-    const id = e.actorId || e.aid || e.name || 'ally', body = e.kind === 'ally' ? 'female' : (SF.WARDROBE ? SF.WARDROBE.identityFor(id, {}).body : 'male');
+  if ((e.kind === 'ally' || e.kind === 'remote' || e.adv || e.advOn) && e.equip) {   // real equipment: exactly what they wear (the hireling, NPC adventurers; MP-04-04d: online too)
+    const id = e.actorId || e.aid || e.name || 'ally', body = e.kind === 'ally' ? 'female' : e.kind === 'remote' ? (e.look && e.look.body === 'female' ? 'female' : 'male') : (SF.WARDROBE ? SF.WARDROBE.identityFor(id, {}).body : 'male');
     const q = e.equip, w = q.weapon, wid = w && ((SF.ITEMS[w.id] && SF.ITEMS[w.id].wpn) || w.id);
     const two = !!(SF.WEAPONS[wid] && SF.WEAPONS[wid].two);
-    L = { body, outfit: n3OutfitOf(q.chest && q.chest.id, !!q.tunic), wj: n3WeaponJob(wid), fam: (SF.WEAPONS[wid] || {}).fam || null, shirt: null, trous: null,
+    const outfit = n3OutfitOf(q.chest && q.chest.id, !!q.tunic), cloth = outfit === 'common' || outfit === 'work', clothHex = e.kind === 'remote' && cloth && SF.GEAR && SF.GEAR.clothHex ? n3Hex(SF.GEAR.clothHex(e.look)) : null;   // another player: the colour their creator chose for the shirt
+    L = { body, outfit, wj: n3WeaponJob(wid), fam: (SF.WEAPONS[wid] || {}).fam || null, shirt: clothHex, trous: null,
       hj: n3HelmJob(q.head && q.head.id), nj: n3NeckJob(q.neck && q.neck.id), bj: n3BeltJob(q.belt && q.belt.id), sj: two ? null : n3ShieldJob(q.shield && q.shield.id), mat: { head: q.head, neck: q.neck, belt: q.belt, shield: q.shield, weapon: w } };
   } else if (SF.WARDROBE && e.actorId && (e.kind === 'npc' || e.kind === 'mon')) {
     const c = wdCtx(e), sig = SF.WARDROBE.outfitState(e, c);
@@ -128,7 +129,7 @@ const N3_SIT = { drop: 14, top: 30, hip: 70, legs: 16 };   // sitting pose: rows
 /* draw a human NPC from the 3D sheets; false → the caller draws the previous sprite */
 function drawNpc3D(g, e, x, y) {
   if (N3.off || H3.off || typeof HERO3D === 'undefined') return false;
-  if (!(e.kind === 'npc' || e.kind === 'ally' || (e.kind === 'mon' && MON[e.type] && MON[e.type].scout))) return false;
+  if (!(e.kind === 'npc' || e.kind === 'ally' || e.kind === 'remote' || (e.kind === 'mon' && MON[e.type] && MON[e.type].scout))) return false;
   const L = n3Look(e); if (!L) return false;
   const pre = L.key + L.wj + L.hj + L.sj + L.nj + L.bj;
   if (e._n3Pre !== pre) { e._n3Pre = pre; for (const c of ['Idle', 'Walk', 'Run', 'WarIdle', 'WarWalk', 'WarRun', 'Hit', 'Death']) for (const j of [L.job, L.wj, L.hj, L.sj, L.nj, L.bj]) if (j) h3Sheet(L.body, j, c, false); }

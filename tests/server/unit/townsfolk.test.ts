@@ -117,19 +117,20 @@ test('a walker nobody can see any more is simply there; a walker shut out by doo
   w2.openRealm('realm'); const rw = w2.worldOf('realm'); for (let i = 0; i < rw.doors.length; i++) COL.setDoor(rw, i, false);
   const people = folkOf(w2).list; let tried = 0, opened = false;
   for (const p of people) {
-    const homeB = p.d.blocks.findIndex(b => b[2] === 'home' && b[3].length === 1), next = p.d.blocks[(homeB + 1) % p.d.blocks.length];
-    if (homeB < 0 || next[3].length !== 1) continue;
+    const homeB = p.d.blocks.findIndex(b => b[2] === 'home'), next = p.d.blocks[(homeB + 1) % p.d.blocks.length];   // 2026-12-11: a standing block has stops a step or two apart (pottering); any of them counts
+    if (homeB < 0 || ['wander', 'stroll', 'haul'].includes(next[2])) continue;
+    const near = (spots: number[][], x: number, y: number, r: number) => spots.some(s => Math.hypot(s[0] - x, s[1] - y) < r);
     const [hx, hy] = p.d.blocks[homeB][3][0], [nx, ny] = next[3][0]; if (Math.hypot(nx - hx, ny - hy) > 40) continue;
     let door = -1; for (let i = 0; i < rw.doors.length; i++) { const [mx, my] = COL.doorMid(rw.doors[i]); if (Math.hypot(mx - hx, my - hy) < 7) door = i; } if (door < 0) continue;
     if (++tried > 6) break;
     const hb = p.d.blocks[homeB]; set2((hb[0] + (((hb[1] - hb[0]) % 24 + 24) % 24) / 2) % 24); steps(w2, FOLK.thinkTicks + 1);
-    if (Math.hypot(p.s.x - hx, p.s.y - hy) > .6) continue;
+    if (!near(p.d.blocks[homeB][3], p.s.x, p.s.y, .6)) continue;
     const spot = COL.nearestStand(rw, hx + 4, hy + 4, 8); if (!spot) continue;
     w2.remove('Wren'); const me2 = join(w2, spot.x, spot.y);
     set2(next[0] + .05); const n0 = w2.stats.doors;
     for (let t = 0; t < 20 * 90 && (p.goal || t < 30); t++) w2.step();
     if (w2.stats.doors > n0 && !p.goal) { opened = true; assert.ok(out2.some(m => m[0] === me2 && m[1] === 'door' && m[2].by === p.nid && m[2].open), 'the realm hears the door open');
-      assert.ok(Math.hypot(p.s.x - nx, p.s.y - ny) < FOLK.there + .1, p.d.id + ' got out');
+      assert.ok(near(next[3], p.s.x, p.s.y, FOLK.there + .1), p.d.id + ' got out');
       steps(w2, 40); assert.ok(out2.some(m => m[0] === me2 && m[1] === 'door' && m[2].by === p.nid && !m[2].open), 'and close behind'); break; }
   }
   assert.ok(opened, 'someone walked out through a shut door (' + tried + ' tried)');
@@ -478,4 +479,24 @@ test('Abeerdoom seen: a docker works along the quay, a stroke now and then is to
   for (const s of said) assert.ok(FD.lines.dock.includes(s), 'a docker\'s line: ' + s);
   const sayT = out.map((m, i) => [m, i] as const).filter(([m]) => m[0] === me && m[1] === 'folk' && m[2].nid === dock.nid && m[2].say);
   assert.ok(sayT.length <= 200 / FOLK.spotSay + 1, 'not more than one in 40 s: ' + sayT.length);
+});
+
+/* 2026-12-11 (owner, 2026-12-11: "a lot were standing"): a standing block (the evening at the hall, a muster, a shift at work, an hour at
+   home) has stops a step or two apart, and a watched townsperson moves between them instead of standing a whole block on one spot */
+test('nobody stands frozen through a block: standing blocks have stops to potter between, and the evening crowd moves under a watching eye', () => {
+  const POTTER = new Set(['social', 'eat', 'home', 'study', 'work', 'muster', 'wash', 'campfire', 'wait', 'tend', 'inspect', 'survey', 'notice', 'lead', 'feed', 'unload', 'receive', 'deliver']);
+  let standing = 0, single = 0;
+  for (const p of FD.people) for (const b of p.blocks) if (POTTER.has(b[2])) { standing++; if (b[3].length < 2) single++; }
+  assert.ok(standing > 200 && single <= standing * .1, single + ' of ' + standing + ' standing blocks have one spot only');
+  for (const p of FD.people) for (const b of p.blocks) for (let i = 0; i < b[3].length; i++) for (let j = 0; j < i; j++)
+    if (POTTER.has(b[2]) && !(p.town === 'abeerdoom' && ['dock', 'tend', 'serve'].includes(b[2]))) assert.ok(Math.hypot(b[3][i][0] - b[3][j][0], b[3][i][1] - b[3][j][1]) < 6, p.id + ' ' + b[2] + ': its stops stay together');
+  const { w, setHour } = world(18.6); w.openRealm('realm'); const F = folkOf(w);
+  const crowd = F.list.filter(f => f.d.town === 'vespar' && f.act === 'social');
+  assert.ok(crowd.length >= 4, crowd.length + ' at the Vespar hall in the evening');
+  const c = crowd[0]; const spot = COL.nearestStand(T.world, c.s.x + 2, c.s.y + 2, 6)!; join(w, spot.x, spot.y);
+  const start = new Map(crowd.map(f => [f, [f.s.x, f.s.y]])), path = new Map(crowd.map(f => [f, 0]));
+  for (let t = 0; t < 20 * 60; t++) { const before = crowd.map(f => [f.s.x, f.s.y]); w.step(); crowd.forEach((f, i) => path.set(f, path.get(f)! + Math.hypot(f.s.x - before[i][0], f.s.y - before[i][1]))); }
+  const still = crowd.filter(f => path.get(f)! < .4 && !f.seated);
+  assert.ok(still.length <= crowd.length * .25, still.map(f => f.d.id).join(', ') + ' stood a whole minute on one spot');
+  assert.ok(start.size === crowd.length); setHour(18.6);
 });
