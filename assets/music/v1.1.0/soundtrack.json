@@ -80,6 +80,95 @@
       "mp3": "MP3/s2-court.mp3",
       "loop_start_seconds": 0,
       "loop_end_seconds": 120.712
+    },
+    {
+      "id": "s2-town-day",
+      "title": "Market Morning",
+      "scene": "Towns by day",
+      "instrumentation": "lute and recorder",
+      "mp3": "MP3/s2-town-day.mp3",
+      "loop_start_seconds": 0,
+      "loop_end_seconds": 118.988
+    },
+    {
+      "id": "s2-city-abeerdoom",
+      "title": "Crown and Harbour",
+      "scene": "Abeerdoom by day",
+      "mp3": "MP3/s2-city-abeerdoom.mp3",
+      "loop_start_seconds": 0,
+      "loop_end_seconds": 120.033
+    },
+    {
+      "id": "s2-city-mynoc",
+      "title": "Forge and Lantern",
+      "scene": "Mynoc by day",
+      "mp3": "MP3/s2-city-mynoc.mp3",
+      "loop_start_seconds": 0,
+      "loop_end_seconds": 120.033
+    },
+    {
+      "id": "s2-city-vespar",
+      "title": "River Market",
+      "scene": "Vespar by day",
+      "mp3": "MP3/s2-city-vespar.mp3",
+      "loop_start_seconds": 0,
+      "loop_end_seconds": 120.007
+    },
+    {
+      "id": "s2-city-brackenwold",
+      "title": "Bracken Path",
+      "scene": "Brackenwold by day",
+      "mp3": "MP3/s2-city-brackenwold.mp3",
+      "loop_start_seconds": 0,
+      "loop_end_seconds": 120.059
+    },
+    {
+      "id": "s2-city-moonglen",
+      "title": "Glass and Tide",
+      "scene": "Moonglen by day",
+      "mp3": "MP3/s2-city-moonglen.mp3",
+      "loop_start_seconds": 0,
+      "loop_end_seconds": 120.033
+    },
+    {
+      "id": "s2-fight-1",
+      "title": "Steel in the Reeds",
+      "scene": "Fights in the open",
+      "mp3": "MP3/s2-fight-1.mp3",
+      "loop_start_seconds": 0,
+      "loop_end_seconds": 120.764
+    },
+    {
+      "id": "s2-fight-2",
+      "title": "Hard Ground",
+      "scene": "Fights in the open",
+      "mp3": "MP3/s2-fight-2.mp3",
+      "loop_start_seconds": 0,
+      "loop_end_seconds": 120.842
+    },
+    {
+      "id": "s2-fight-boss",
+      "title": "Bell and Ash",
+      "scene": "Fights underground and in Wyrmhold",
+      "mp3": "MP3/s2-fight-boss.mp3",
+      "loop_start_seconds": 0,
+      "loop_end_seconds": 120.033
+    },
+    {
+      "id": "s2-travel-1",
+      "title": "Over the Hill",
+      "scene": "Roads and travel",
+      "mp3": "MP3/s2-travel-1.mp3",
+      "loop_start_seconds": 0,
+      "loop_end_seconds": 120.033
+    },
+    {
+      "id": "s2-travel-2",
+      "title": "Wide Sky",
+      "scene": "Roads and open country",
+      "mp3": "MP3/s2-travel-2.mp3",
+      "loop_start_seconds": 0,
+      "loop_end_seconds": 120.869
     }
   ]
 }

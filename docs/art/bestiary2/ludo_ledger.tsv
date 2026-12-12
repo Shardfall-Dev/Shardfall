@@ -144,3 +144,15 @@ time_utc	batch	creature	tool	job_id	credits	status	notes
 2026-12-11T21Z	music-v1.1	s2-boss	createMusic 120s loop	a66c1ab6-ac3c-4f00-a707-ff51df1aa7c9	2.0	succeeded	The Red Tithe; assets/music/v1.1.0
 2026-12-11T21Z	music-v1.1	s2-court	createMusic 120s loop	819a3788-6424-42d2-8d05-75b4a8b87e5d	2.0	succeeded	The Crown Hall; assets/music/v1.1.0
 2026-12-11T21Z	ledger	update					music-v1.1: 9 createMusic jobs, 18.0 credits (owner OK within budget); balance 327.5 before. A tenth (town by day) was refused by the session's approval check and not generated; towns by day use the v1.0.0 cues and The Crown Hall
+2026-12-12T12Z	music-v1.2	s2-city-abeerdoom	createMusic 120s loop	0dbbf765-6cb6-4ddc-a7e0-e76bdbe4f488	2.0	succeeded	Crown and Harbour (Abeerdoom by day); owner OK to spend 25 (12-12)
+2026-12-12T12Z	music-v1.2	s2-city-mynoc	createMusic 120s loop	a9989a20-6309-4d2e-b60a-17fa3a190262	2.0	succeeded	Forge and Lantern (Mynoc by day); owner OK to spend 25 (12-12)
+2026-12-12T12Z	music-v1.2	s2-city-vespar	createMusic 120s loop	9bfc106a-5fa8-4009-90e1-a6c067336774	2.0	succeeded	River Market (Vespar by day); owner OK to spend 25 (12-12)
+2026-12-12T12Z	music-v1.2	s2-city-brackenwold	createMusic 120s loop	7006fb25-022d-4129-8939-075a4bad5cae	2.0	succeeded	Bracken Path (Brackenwold by day); owner OK to spend 25 (12-12)
+2026-12-12T12Z	music-v1.2	s2-city-moonglen	createMusic 120s loop	661691d6-79db-4c1a-8d42-ebee3f910895	2.0	succeeded	Glass and Tide (Moonglen by day); owner OK to spend 25 (12-12)
+2026-12-12T12Z	music-v1.2	s2-fight-1	createMusic 120s loop	722b0722-98a4-4c5a-a334-10d5607d0afd	2.0	succeeded	Steel in the Reeds (Fights in the open); owner OK to spend 25 (12-12)
+2026-12-12T12Z	music-v1.2	s2-fight-2	createMusic 120s loop	59f96b64-1346-4867-ba16-872d5ac6100b	2.0	succeeded	Hard Ground (Fights in the open); owner OK to spend 25 (12-12)
+2026-12-12T12Z	music-v1.2	s2-fight-boss	createMusic 120s loop	17141a63-fc48-4dc1-9687-edf98d69234c	2.0	succeeded	Bell and Ash (Fights underground and in Wyrmhold); owner OK to spend 25 (12-12)
+2026-12-12T12Z	music-v1.2	s2-travel-1	createMusic 120s loop	18e17e52-c7fe-434e-8b06-b38730b3249f	2.0	succeeded	Over the Hill (Roads and travel); owner OK to spend 25 (12-12)
+2026-12-12T12Z	music-v1.2	s2-travel-2	createMusic 120s loop	ed82c9df-919e-405e-84c2-5e696b052b83	2.0	succeeded	Wide Sky (Roads and open country); owner OK to spend 25 (12-12)
+2026-12-12T12Z	ledger	update					music-v1.2: 10 createMusic jobs, 20.0 credits of the owner's 25
+2026-12-12T11Z	music-v1.1	s2-town-day	createMusic 120s loop	82d618aa-1f6e-4fd9-9178-4046c1e332e8	2.0	succeeded	Market Morning (owner yes 12-12); the tenth cue
