@@ -53,7 +53,7 @@ add('index', 'Shardfall Wiki', `
 <p class="lead">Shardfall is a sandbox adventure in the spirit of the classic isometric online worlds: no classes, no levels, only skills you raise by doing. It runs in your browser and on your phone, and its setting is the realm of <b>Anniabreen</b>.</p>
 <div class="cards">
 <a class="card" href="getting-started.html"><b>Getting started</b><span>Make a character, pick a town, take your first steps.</span></a>
-<a class="card" href="controls.html"><b>Controls</b><span>Keyboard on a computer, touch on a phone.</span></a>
+<a class="card" href="controls.html"><b>Controls</b><span>Keyboard on a computer, touch on a phone, a controller or Steam Deck.</span></a>
 <a class="card" href="combat.html"><b>Combat</b><span>Hit chance, damage, armour, healing, spells in battle.</span></a>
 <a class="card" href="skills.html"><b>Skills</b><span>All ${SF.SKILL_DEFS.length} skills, what they do and who trains them.</span></a>
 <a class="card" href="magery.html"><b>Magery</b><span>${MAGERY.SPELLS.length} spells in eight circles, with reagents.</span></a>
@@ -111,9 +111,11 @@ ${table(['Input', 'Action'], [
   ['<kbd>Tab</kbd>', 'War mode / peace mode: you only attack in war mode, with your weapon raised'],
   ['<kbd>Space</kbd>', 'Attack your target (takes war mode first); again to stop'],
   ['<kbd>Q</kbd>', 'Cycle through nearby targets'],
-  ['<kbd>B</kbd>', 'Apply a bandage to yourself'],
+  ['<kbd>F</kbd>', 'Apply a bandage to yourself'],
   ['<kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd>', 'Hotbar slots'],
-  ['<kbd>C</kbd>', 'Open your paper doll and backpack'],
+  ['<kbd>C</kbd> <kbd>B</kbd>', 'Character (paper doll) / backpack'],
+  ['<kbd>L</kbd> <kbd>P</kbd> <kbd>K</kbd> <kbd>M</kbd> <kbd>O</kbd>', 'Journal, spellbook, skills, world map, options'],
+  ['<kbd>Enter</kbd>', 'Say something (the words appear over your head)'],
   ['<kbd>Esc</kbd>', 'Cancel, clear target, close a window'],
 ])}
 <h2>Phone and tablet</h2>
@@ -125,8 +127,32 @@ ${table(['Input', 'Action'], [
   ['Tap the bones of a fallen creature', 'Loot it'],
   ['Menu button', 'Skills, spellbook, backpack, options'],
 ])}
-<h2>Shortcuts being added</h2>
-<p>${soon('Single-key shortcuts for the main windows are built and waiting for the next release. Until then the controls above are what the game uses.')}</p>`);
+<p>Every window and action key can be changed in Options &gt; Key bindings.</p>
+<h2>Controller</h2>
+<p>Any standard controller works in the browser (Xbox, PlayStation, Steam Deck): press a button once the game is open. Each button does what its key does, so a key you rebind moves its button with it. There are no combat ability buttons: you arm your swings and your weapon does the rest.</p>
+${table(['Button', 'Action'], [
+  ['Left stick', 'Walk; hold <b>LT</b> to run'],
+  ['<b>A</b>', 'Interact (talk, gather, loot, open), or press the highlighted window button'],
+  ['<b>B</b>', 'Back: close a window, cancel, clear the target'],
+  ['<b>X</b>', 'Attack your target (arm your swings)'],
+  ['<b>Y</b>', 'War mode / peace mode'],
+  ['<b>RT</b>', 'Next target'],
+  ['<b>LB</b> / <b>RB</b>', 'Backpack / Character (paper doll)'],
+  ['D-pad', 'Hotbar 1, 2, 3 (left, up, right); bandage yourself (down)'],
+  ['Right stick', 'Move the highlight between the buttons of the open window'],
+  ['<b>View</b> / <b>Menu</b>', 'World map / Options'],
+  ['<b>L3</b> / <b>R3</b>', 'Say something / Journal'],
+])}
+<p>Windows never stop you walking: the left stick keeps working with the backpack or your skills open, as the keys do.</p>
+<h2>Playing on Steam Deck</h2>
+<ul>
+<li><b>Desktop Mode:</b> open the game's page in the browser and press F11 (or the browser's full-screen button) for the whole 1280 × 800 screen.</li>
+<li><b>Game Mode:</b> in Desktop Mode, add the browser to Steam as a non-Steam game, set its launch options to open the game's page full screen, then start it from your library. In its controller settings choose the <i>Gamepad with Mouse Trackpad</i> layout, so the sticks and buttons reach the game and the right trackpad stays a mouse.</li>
+<li>The first time the game sees the Deck's controller it switches Options &gt; Window size to <b>Handheld</b>: bigger windows, health bars, log and buttons for the small sharp screen. Pick another size there at any time.</li>
+<li>The touchscreen works like a phone's: drag on the left of the screen to walk, tap to select. The right trackpad works like a mouse.</li>
+<li>To type a line, press <b>L3</b> and then <b>Steam</b> + <b>X</b> for the on-screen keyboard.</li>
+<li>For a longer battery, cap the frame rate at 30 or 40 in the Deck's performance menu: the game plays the same at a lower frame rate.</li>
+</ul>`);
 
 /* ---------------- combat ---------------- */
 const armorRows = Object.entries(SF.ARMOR_AR).filter(([k]) => k !== 'none').map(([k, v]) => [cap(k), v]);

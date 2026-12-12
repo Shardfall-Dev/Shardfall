@@ -5,9 +5,9 @@
    'shardfall.settings'): bagStyle, uiScale, winMove, winRemember, winPos (per window kind), eqPos, charDetails. */
 
 /* ---------- interface scale: windows and the menu are drawn smaller or larger, the world and the HUD are not ---------- */
-const UI_SCALES = [.85, 1, 1.15];
+const UI_SCALES = [.85, 1, 1.15, 1.3];   // 1.3 Handheld (Steam Deck): the HUD grows too (body.hh, src/head.html)
 function uiScale() { const v = +SETTINGS.uiScale; return UI_SCALES.includes(v) ? v : 1; }
-function applyUiScale() { document.documentElement.style.setProperty('--uis', String(uiScale())); }
+function applyUiScale() { document.documentElement.style.setProperty('--uis', String(uiScale())); document.body.classList.toggle('hh', uiScale() === 1.3); }
 applyUiScale();
 
 /* ---------- window order: the Character window and the panel window; the last one touched is on top ---------- */
