@@ -423,7 +423,7 @@ body.portrait #tgt.pop-in{animation:popin .12s ease-out}
 #panel .ph,#eqwin .eqh,#menuScr .mh{display:flex;align-items:center;gap:4px;min-height:40px;padding:0 0 0 12px;background:linear-gradient(#3e2d1f,#2a1d13);border-bottom:1px solid #6f5631;border-radius:6px 6px 0 0;box-shadow:inset 0 1px 0 rgba(255,225,160,.12);cursor:move;touch-action:none;user-select:none;-webkit-user-select:none;flex:none}
 #menuScr .mh{cursor:default}
 #panel .ph b,#eqwin .eqh b,#menuScr .mh b{font:600 15px/1.15 var(--wserif);color:#ecd6a0;letter-spacing:.04em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-shadow:0 1px 0 #000;margin-right:auto}
-#eqwin .eqh b{margin-right:0;flex:0 1 auto}#eqwin .eqh .note{flex:1 1 auto;min-width:0;text-align:left;font:12px var(--wsans);color:#b9a783;overflow:hidden;text-overflow:ellipsis}
+#eqwin .eqh b{margin-right:0;flex:0 0 auto;max-width:58%}   /* QA-434 W3: the character's name keeps its room; the skill title after it is what gets the ellipsis */#eqwin .eqh .note{flex:1 1 auto;min-width:0;text-align:left;font:12px var(--wsans);color:#b9a783;overflow:hidden;text-overflow:ellipsis}
 #panel .x,#eqwin .x,#menuScr .x,#ipop .ipx{width:40px;height:40px;min-width:40px;min-height:40px;flex:none;font-size:23px;line-height:1;color:#dcc79c;border-radius:5px;background:none;border:0;cursor:pointer}
 #panel .x:hover,#eqwin .x:hover,#menuScr .x:hover,#ipop .ipx:hover{background:rgba(255,220,150,.1);color:#fff0cc}
 #eqwin .gtog{margin:0;font:600 11px var(--wsans);padding:3px 7px;border-color:#7d6334;background:rgba(0,0,0,.25);color:#c9b48a}
