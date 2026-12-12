@@ -56,6 +56,11 @@ function panelDefault(kind, w, h) {
     return { x: right - w - 8, y: tr ? tr.bottom + 10 : 110 };
   }
   let x = (VW - w) / 2; const y = Math.max(SAFE.t + 6, (VH - h) / 2);
+  if (phone && !eq) {   // QA-434 W3: no window sits over the action buttons (Sprint, Peace, hotbar, Attack) or the minimap: slide it left of them when there is room
+    let lim = tr ? tr.left - 6 : right; const act = $('#act');
+    if (act) for (const bt of act.querySelectorAll('button')) { const r = bt.getBoundingClientRect(); if (r.width && r.height && r.bottom > y && r.top < y + h && r.left < lim) lim = r.left - 6; }
+    if (x + w > lim) x = Math.max(SAFE.l + 4, lim - w);
+  }
   if (eq && rectsMeet(eq, { left: x, right: x + w, top: y, bottom: y + h }) && eq.right + 10 + w <= right) x = Math.max(eq.right + 10, Math.min(x, right - w));
   return { x, y };
 }

@@ -240,8 +240,15 @@ function shipsTick(dt) {
   if (GT > SHIPV.wearAt) { SHIPV.wearAt = GT + 5; for (const s of SHIPV.list.slice()) if (SHX.sinks(s, GT)) shipSink(s); }
   shipBar(shipOf(P) || shipNear(SHX.BOARD_REACH));
 }
+/* standable ground beside the shrine nearest (x, y) (SHRINES, src/game.js) */
+function shipShrineLand(x, y) {
+  let best = null, bd = Infinity; for (const h of SHRINES) { const d = Math.hypot(h.x - x, h.y - y); if (d < bd) { bd = d; best = h; } }
+  return best ? SHX.landNear(best.x + .5, best.y + .5, 8, shipLand) : null;
+}
 function shipSink(s) {
-  for (const e of ents) if (!e.gone && e.ship === s.id) { const land = SHX.landNear(s.x, s.y, 40, shipLand); if (land) shipPut(e, null, land); else delete e.ship; }
+  /* QA-009: everyone aboard goes ashore however far out she lies: the nearest land within 40, else beside the nearest shrine */
+  const land = SHX.landNear(s.x, s.y, 40, shipLand) || shipShrineLand(s.x, s.y);
+  for (const e of ents) if (!e.gone && e.ship === s.id) { if (!land) { delete e.ship; continue; } shipPut(e, null, e === P ? land : SHX.landNear(land[0], land[1], 2.5, shipLand) || land); }
   SHIPV.list.splice(SHIPV.list.indexOf(s), 1);
   log(`${s.name} has sunk from neglect, and her hold with her.`, '#ff6a5a'); save();
 }
@@ -256,7 +263,7 @@ function shipBar(s) {
   if (!el) { el = document.createElement('div'); el.id = 'shipbar'; el.className = 'panel'; el.setAttribute('role', 'toolbar'); el.setAttribute('aria-label', 'Ship');
     el.style.cssText = 'position:fixed;left:50%;bottom:calc(10px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:12;display:flex;flex-wrap:wrap;justify-content:center;gap:4px;padding:5px 7px;max-width:min(470px,calc(100vw - 420px));min-width:220px';
     document.body.appendChild(el); }
-  const b = (c, l, t) => `<button class="round" data-a="ship" data-c="${c}" title="${t || l}" aria-label="${t || l}" style="width:auto;min-width:40px;height:38px;padding:2px 9px;font-size:12px">${l}</button>`;
+  const b = (c, l, t) => `<button class="round" data-a="ship" data-c="${c}" title="${t || l}" aria-label="${t || l}" style="width:auto;min-width:40px;height:40px;padding:2px 9px;font-size:12px">${l}</button>`;
   let h = `<span class="note" style="width:100%;text-align:center;font-size:11.5px;color:#e6cf98">${esc(s.name)} · ${esc(shipCond(s))}</span>`;
   if (!aboard) h += b('board', 'Board') + b('plank', 'Plank', 'Open or close the nearest plank') + (cap ? b('lock', s.locked ? 'Unlock' : 'Lock') + b('dock', 'Dry-dock', 'Haul her out into a deed') : '');
   else { if (cap && !P.ghost) h += b('tl', '⟲', 'Turn left') + b('fwd', '▲', 'Forward') + b('tr', '⟳', 'Turn right') + b('left', '◀', 'Left') + b('stop', '■', 'Stop') + b('right', '▶', 'Right') + b('back', '▼', 'Back') + b('anchor', s.anchor ? 'Raise anchor' : 'Drop anchor') + b('lock', s.locked ? 'Unlock' : 'Lock');
