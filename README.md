@@ -199,11 +199,18 @@ Progress saves to the browser's local storage. If a save cannot be read, the sta
 - `tests/gm-smoke/clips.py` — gear graphics beyond idle (Stage 6b) in Chrome: every weapon, armour set, clip, direction and body through the real renderer; art gaps graded against `tests/gm-smoke/clips_baseline.json`: `python3 tests/gm-smoke/clips.py Shardfall_v0.131.html [chrome] [--shots DIR] [--update-baseline]`
 - `tests/los-smoke/run.py` — line of sight in Chrome through real mouse, touch and key events at desktop and phone sizes: a held spell (at a creature and at the ground), a bow shot, the Attack button's aim assist and the Q target cycle are refused behind a wall and work in the open, with the wall both placed by the test and a real building wall found in the world: `python3 tests/los-smoke/run.py Shardfall_v0.120.html`
 
-## vNEXT — Online windows clear the online bar (QA-434 W4)
+## vNEXT — Online windows keep off the helm bar and the player frame (QA-434 W4)
 
-- A window's title no longer hides under the online bar on desktop and landscape phones (vendor, hold and every other centred window start below it).
-- The "House sign" button hides while a window is open (it lay over the vendor's Collect button), and the helm bar hides on a landscape phone while a window such as the hold is open.
-- QA-434 W4 checked the online vendor windows (owner and buyer) and the helm bar end to end against the local stack; the rest worked. Findings are on issue #434.
+- The "House sign" button also hides while any window is open (it lay over the vendor's Collect button); on a landscape phone the helm bar hides while a window such as the hold is open.
+- On a landscape phone a window starts right of the player frame (HP, stamina, mana) and narrows to stay left of the action buttons.
+- On a tablet held upright the online bar sits under the player frame instead of over it.
+- QA-434 W4 checked the online vendor windows and the helm bar end to end against the local stack; the rest worked. Findings are on issue #434.
+
+## v0.272 — House sign and hold window fixes
+
+- The floating "House sign" button hides while the sign window is open (it sat over the window, worst on phone).
+- Online, a window under the online bar is placed below it (or above it when the bar is at the bottom), so the bar no longer cuts off its title.
+- The ship hold window's title no longer shows `&#39;` for an apostrophe (it was escaped twice).
 
 ## v0.271 — Music for every city, fights and travel
 
