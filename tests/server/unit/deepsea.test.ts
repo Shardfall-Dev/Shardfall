@@ -32,8 +32,12 @@ function angler() {
     b.items.map(i => Object.assign({ id: '00000000-0000-4000-8000-' + String(++n).padStart(12, '0') }, i)));
 }
 const opts = () => ({ creatures: { data: DATA, sim: SIM, clock: worldClock(SIM, () => CLOCK_EPOCH_MS), seed: 5 }, combat: { SF, seed: 9 }, economy: ECO, resources: RES });
+/* the sky over the deep casts is the wall clock's (world.ts seaOf): a storm there makes serpents likelier, and one can kill the test's
+   angler and take the catch to the body. So these worlds fish under a fixed, calm sky (CALM, found below once SHORE is known). */
+let CALM = 0;
 function world() {
   const w = new World(T, opts()); const out: [Actor, string, any][] = [];
+  if (CALM) w.wallNow = () => CALM;
   w.setSink((a, t, p) => out.push([a, t, p])); w.onInventory = () => {};
   w.ledger = new Ledger(); w.openRealm(REALM, false);
   return { w, out };
@@ -53,6 +57,8 @@ for (let seed = 1; seed < 200 && !SHORE; seed++) {
   WRECK = DS.wreckSpot(seed, { W: T.world.W, H: T.world.H, tileAt, water: RES.water, stand, bad: (x, y) => DS.nearPocket(RES.pockets, x, y) }); if (!WRECK) continue;
   for (let r = 5; r <= 7 && !SHORE; r++) for (let dy = -r; dy <= r && !SHORE; dy++) for (let dx = -r; dx <= r; dx++) { const x = WRECK.x + dx, y = WRECK.y + dy; if (Math.hypot(dx, dy) <= 7.4 && stand(x, y)) { SHORE = { x: x + .5, y: y + .5 }; break; } }
 }
+
+{ let t = Date.UTC(2026, 0, 1); while (SHORE && WX.stormy(WX.at(t, SHORE.x, SHORE.y))) t += 600e3; CALM = t; }   // a calm moment over the test's shore, the same every run
 
 test('weather: the same time and place give the same sky; snow only in the north; lightning only in a storm', () => {
   const ms = 1765000000000; assert.deepEqual(WX.at(ms, 1500, 700), WX.at(ms, 1500, 700));
@@ -121,4 +127,12 @@ test('the serpent takes the line: it comes ashore after the angler; a new letter
   assert.ok(serp, 'a serpent goes for the angler'); assert.notEqual(tileAt(Math.floor(serp!.s.x), Math.floor(serp!.s.y)), RES.water, 'ashore');
   const sea = (w as any).seaOf(a), f = sea.letter(2)!;
   assert.ok(f && Number.isInteger(f.tx) && DS.deep(tileAt, RES.water, f.tx, f.ty) && !DS.nearPocket(RES.pockets, f.tx, f.ty), 'a new letter points at deep water outside the pockets');
+});
+
+test('a deep cast in a storm: the sky over the angler comes from the world\'s wall clock, and a storm can raise a serpent', () => {
+  const { w, out } = world(); let t = CALM; while (!WX.stormy(WX.at(t, SHORE!.x, SHORE!.y))) t += 600e3; w.wallNow = () => t;
+  const a = join(w, 'Finn', SHORE!.x, SHORE!.y); give(a, 'rod'); a.hp = 1e6;   // the test is about the line, not the fight
+  assert.equal(w.gather('Finn', { op: 'start', x: WRECK!.x, y: WRECK!.y }), null);
+  let serpent = false; for (let i = 0; i < 20 && !serpent; i++) { ticks(w, 3); serpent = msgs(out, a, 'gather').some(m => m.k === 'stroke' && m.deep && m.deep.k === 'serpent'); if (!serpent && !msgs(out, a, 'gather').slice(-1)[0]?.k?.startsWith('start')) w.gather('Finn', { op: 'start', x: WRECK!.x, y: WRECK!.y }); }
+  assert.ok(serpent, 'a serpent takes the line in the storm');
 });
