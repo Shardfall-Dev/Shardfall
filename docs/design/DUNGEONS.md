@@ -9,6 +9,7 @@ Owner decisions (Asmax, 2026-11-29): every dungeon has its own theme and difficu
 - A new dungeon generates from its own seeded stream after the rest of the world, so nothing outside its pockets moves (the Hollowdeep smoke test and `tools/export-world.py --check` both see this).
 - Rock faces in a level roll their ore from that level's table (`SF.DUNGEON_ORE[zone]` in `src/rules.js`); mining gates (`SF.METAL[m].mine`) still apply. Levels without a table use their grade's region table (`SF.REGIONS`).
 - Creatures: spawners in rooms, one ecosystem region per level (`dungeon:<zone>`). Bosses use the Bellkeeper's rules (`boss`, `delay`, `aoe`, `ranged2`, `ward`).
+- **Sunken Bell art:** the Blender kit `bell-v1` (`docs/art/ENVKIT_BELL_V1.md`, 0 Ludo credits): barnacle columns, nets, kelp, barrels, anchor, chain, ribs, pews, lamps and the fallen bell, dressed through `dunDress` (stream 7300 plus the level).
 - Online: dungeon levels are offline-only for now, like the Sunken Bell (online spawns skip levels).
 
 ## Hollowdeep (tier 3, v0.91) — built

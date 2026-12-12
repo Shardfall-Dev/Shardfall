@@ -1,5 +1,5 @@
 """The 3D player in Chrome (v0.70): every outfit on both bodies and every game weapon loads its sheets and draws; the chest piece
-picks the outfit, each armour slot picks its piece (per-piece stacking), the body comes from creation, a missing sheet falls back to the Scout sheets, ?hero3d=0 turns it off.
+picks the outfit, each armour slot picks its piece (per-piece stacking), the body comes from creation, a missing sheet draws nothing (no old sprite), ?hero3d=0 turns it off.
     python3 tests/hero3d-smoke/run.py Shardfall_v0.70.html [chrome]   (serves the repo folder; screenshots in $HERO3D_SHOTS, default /tmp/hero3d-shots)"""
 import http.server, os, socketserver, sys, threading
 from playwright.sync_api import sync_playwright
@@ -197,7 +197,7 @@ with sync_playwright() as p:
         missing = pg.evaluate("() => Object.values(__SF.H3.img).filter(i => i.complete && !i.naturalWidth).map(i => i.src)")
         ok(not missing, '%s: no piece sheet failed to load %s' % (body, missing[:3]))
     pg.evaluate("() => { __SF.HERO3D.pieces = null; __SF.HERO3D.have.male.outfit_plate = []; __SF.HERO3D.have.female.outfit_plate = []; __SF.P.equip.chest = { id: 'plate_chest', qty: 1 }; }")
-    ok(not pg.evaluate("() => { const c = document.createElement('canvas'); return __SF.drawPlayer3D(c.getContext('2d'), __SF.P, 100, 150); }"), 'a missing sheet falls back to the Scout sheets')
+    ok(not pg.evaluate("() => { const c = document.createElement('canvas'); return __SF.drawPlayer3D(c.getContext('2d'), __SF.P, 100, 150); }"), 'a missing sheet draws nothing (no old sprite)')
     pg.goto(URL + '?hero3d=0'); pg.wait_for_selector('[data-c=new], [data-c=cont]')
     ok(pg.evaluate('__SF.H3.off'), '?hero3d=0 turns the 3D player off')
     ok(not errs, 'no page errors %s' % errs[:3]); b.close()

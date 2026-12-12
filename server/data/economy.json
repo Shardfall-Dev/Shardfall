@@ -1,7 +1,7 @@
 {
  "format": 1,
- "build": "0.252",
- "world": "6e7c113a",
+ "build": "0.263",
+ "world": "510e908f",
  "posts": [
   {
    "key": "apothecary|Sorrel, apothecary",
@@ -11,6 +11,15 @@
    "x": 81.5,
    "y": 324.5,
    "town": null
+  },
+  {
+   "key": "architect|Oswin Marl, master builder",
+   "role": "architect",
+   "kind": "shop",
+   "name": "Oswin Marl, master builder",
+   "x": 1345.34,
+   "y": 393.48,
+   "town": "mynoc"
   },
   {
    "key": "armourer|Ansel, armourer",
@@ -870,7 +879,11 @@
    "scroll.21",
    "scroll.22",
    "scroll.23",
-   "scroll.24"
+   "scroll.24",
+   "book"
+  ],
+  "architect": [
+   "survey_rod"
   ],
   "armourer": [
    "ringmail_tunic",
@@ -970,7 +983,8 @@
    "scroll.29",
    "scroll.30",
    "scroll.31",
-   "scroll.32"
+   "scroll.32",
+   "book"
   ],
   "miner": [
    "pickaxe",
@@ -1157,7 +1171,25 @@
    "leather_gloves",
    "leather_leggings",
    "studded_tunic",
-   "studded_leggings"
+   "studded_leggings",
+   "dye_tub",
+   "dye_pot_madder",
+   "dye_pot_rose",
+   "dye_pot_rust",
+   "dye_pot_saffron",
+   "dye_pot_weld",
+   "dye_pot_lichen",
+   "dye_pot_fern",
+   "dye_pot_sea",
+   "dye_pot_teal",
+   "dye_pot_woad",
+   "dye_pot_indigo",
+   "dye_pot_heather",
+   "dye_pot_plum",
+   "dye_pot_walnut",
+   "dye_pot_clay",
+   "dye_pot_ash",
+   "book"
   ],
   "tanner": [
    "hide",
@@ -1259,6 +1291,7 @@
   "bone_helm": 34,
   "bone_legs": 54,
   "boneharvester": 80,
+  "book": 35,
   "boots": 18,
   "bracelet": 24,
   "broadsword": 70,
@@ -1286,6 +1319,12 @@
   "crossbow": 95,
   "cutlass": 60,
   "dagger": 30,
+  "deed_cottage_stone": 36000,
+  "deed_cottage_timber": 30000,
+  "deed_cottage_whitewash": 36000,
+  "deed_hall_granite": 84000,
+  "deed_hall_timber": 72000,
+  "deed_longhouse_l": 140000,
   "doubleaxe": 100,
   "doublestaff": 90,
   "dragon_arms": 300,
@@ -1295,6 +1334,23 @@
   "dragon_legs": 360,
   "dragonscale": 120,
   "draught": 25,
+  "dye_pot_ash": 18,
+  "dye_pot_clay": 18,
+  "dye_pot_fern": 18,
+  "dye_pot_heather": 18,
+  "dye_pot_indigo": 18,
+  "dye_pot_lichen": 18,
+  "dye_pot_madder": 18,
+  "dye_pot_plum": 18,
+  "dye_pot_rose": 18,
+  "dye_pot_rust": 18,
+  "dye_pot_saffron": 18,
+  "dye_pot_sea": 18,
+  "dye_pot_teal": 18,
+  "dye_pot_walnut": 18,
+  "dye_pot_weld": 18,
+  "dye_pot_woad": 18,
+  "dye_tub": 120,
   "executionersaxe": 110,
   "feast": 45,
   "fish": 3,
@@ -1482,6 +1538,8 @@
   "sewkit": 6,
   "sextant": 70,
   "shelldust": 2,
+  "shipdeed_caravel": 9500,
+  "shipdeed_sloop": 7500,
   "shirt": 10,
   "shoes": 10,
   "shortbow": 60,
@@ -1501,6 +1559,7 @@
   "studded_sleeves": 38,
   "studded_tunic": 60,
   "sulfurous_ash": 3,
+  "survey_rod": 60,
   "sword": 70,
   "tabard": 16,
   "tetsubo": 110,

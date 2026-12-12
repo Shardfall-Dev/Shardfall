@@ -18,6 +18,8 @@
 # Quay's marked faces and Mara's anvil (resources.json quests.quay). Since MP-04-02 also the townsfolk with a daily routine
 # (server/data/townsfolk.json: who, their home, and where each block of their day takes them, src/online.js onTownsfolkSource;
 # since MP-04-02e the beds upstairs and the upper floors' stairs; since MP-04-02f Mynoc's forge apprentice's fetch round, people[].steps; since MP-04-02g four spots for Abeerdoom's work blocks).
+# Since MP-08h-01 (player housing) also where a house may stand: server/data/housing.bin.gz (one reason byte per tile, shared/housing.js
+# H.R; 0: open to a house; src/online.js onHousingSource) and its hash and counts in resources.json housing.
 # Since MP-04-04e part 2 also the adventurers' towns (townsfolk.json advTowns: hubs, newcomers' homes, ways to the hubs, the roads between them).
 # Since MP-04-04e part 3 also the Ashfen outlaws among the adventurers (crim) and the dungeon expeditions (townsfolk.json expeditions:
 # the Sunken Bell's levels, stairs and power, the way to it from each adventurers' town).
@@ -36,6 +38,7 @@ OUT_ECO = os.path.join(ROOT, 'server', 'data', 'economy.json')
 OUT_RES = os.path.join(ROOT, 'server', 'data', 'resources.json')
 OUT_RES_BIN = os.path.join(ROOT, 'server', 'data', 'resources.bin.gz')
 OUT_FOLK = os.path.join(ROOT, 'server', 'data', 'townsfolk.json')
+OUT_HOUSE_BIN = os.path.join(ROOT, 'server', 'data', 'housing.bin.gz')
 CHROME = os.environ.get('CHROME', '/usr/bin/google-chrome')
 
 def latest_build():
@@ -83,12 +86,15 @@ EXPORT_JS = """async () => {
   const expeditions = s.expeditions ? s.expeditions() : null;   // MP-04-04e part 3: the way from each town to the Sunken Bell, and the Bell's stairs, sampled with every door shut
   if (expeditions) for (const D of expeditions.dungeons) { for (const r of Object.values(D.ways)) for (let i = 1; i < r.length; i++) { const n = Math.max(1, Math.ceil(Math.hypot(r[i][0] - r[i - 1][0], r[i][1] - r[i - 1][1]) * 6)); for (let k = 0; k <= n; k++) if (!C.canStand(w, r[i - 1][0] + (r[i][0] - r[i - 1][0]) * k / n, r[i - 1][1] + (r[i][1] - r[i - 1][1]) * k / n)) { abad++; break; } }
     for (const L of D.levels) for (const p of [L.entry, L.upTo].concat(L.downTo ? [L.downTo] : [])) if (!C.canStand(w, p[0], p[1])) abad++; }
+  const roadlife = s.roadlife();   // Living World part 2: every point of the bards' roads sampled with every door open (they walk through the inns' doors), the venues and posts standable
+  let rbad = 0; if (roadlife) { w.doors.forEach((d, i) => C.setDoor(w, i, true)); for (const p of Object.values(roadlife.venues).concat(Object.values(roadlife.towns).map(t => t.crier).filter(Boolean))) if (!C.canStand(w, p[0], p[1])) rbad++;
+    for (const r of Object.values(roadlife.roads)) for (let i = 1; i < r.length; i++) { const n = Math.max(1, Math.ceil(Math.hypot(r[i][0] - r[i - 1][0], r[i][1] - r[i - 1][1]) * 6)); for (let k = 0; k <= n; k++) if (!C.canStand(w, r[i - 1][0] + (r[i][0] - r[i - 1][0]) * k / n, r[i - 1][1] + (r[i][1] - r[i - 1][1]) * k / n)) { rbad++; break; } } w.doors.forEach((d, i) => C.setDoor(w, i, false)); }
   const advTowns = s.advTowns();   // MP-04-04e part 2: newcomers' homes, the ways to the hubs and the roads between them, sampled with every door shut
   if (advTowns) { for (const t in advTowns.guests) for (const p of advTowns.guests[t]) if (!C.canStand(w, p[0], p[1])) abad++;
     for (const r of Object.values(advTowns.toHub).concat(Object.values(advTowns.roads), Object.keys(advTowns.guests).flatMap(t => advTowns.guests[t].map(p => [advTowns.hubs[t], p])))) for (let i = 1; i < r.length; i++) { const n = Math.max(1, Math.ceil(Math.hypot(r[i][0] - r[i - 1][0], r[i][1] - r[i - 1][1]) * 6)); for (let k = 0; k <= n; k++) if (!C.canStand(w, r[i - 1][0] + (r[i][0] - r[i - 1][0]) * k / n, r[i - 1][1] + (r[i][1] - r[i - 1][1]) * k / n)) { abad++; break; } } }
   w.doors.forEach((d, i) => C.setDoor(w, i, true));
   let b64 = ''; for (let i = 0; i < bin.length; i += 0x8000) b64 += String.fromCharCode.apply(null, bin.subarray(i, i + 0x8000));
-  return { W: s.W, H: s.H, rects: s.rects.length, doors: w.doors.length, hash: C.hash(w), compared: n, diff, ex, spawns, shrines: s.shrines, bin: btoa(b64), species: pop.species, spawners: pop.spawners, camps: pop.camps, sightBlock: pop.sightBlock, ground: pop.ground.mask, mcompared: mn, mdiff, mex, economy, resources, folk, shelters, folkLines, seats, storeys, trader, adventurers, advTowns, expeditions, abad, fbad, wbad, wex };
+  return { W: s.W, H: s.H, rects: s.rects.length, doors: w.doors.length, hash: C.hash(w), compared: n, diff, ex, spawns, shrines: s.shrines, bin: btoa(b64), species: pop.species, spawners: pop.spawners, camps: pop.camps, sightBlock: pop.sightBlock, ground: pop.ground.mask, mcompared: mn, mdiff, mex, economy, resources, folk, shelters, folkLines, seats, storeys, trader, adventurers, advTowns, expeditions, roadlife, rbad, abad, fbad, wbad, wex };
 }"""
 
 async def load(browser, url):
@@ -130,11 +136,17 @@ async def main():
     if a['resources'] != c['resources']: raise SystemExit('FAIL the resource nodes differ between two loads: not deterministic')
     rv = a['resources']; layer = base64.b64decode(rv['layer'])
     if len(layer) != a['W'] * a['H']: raise SystemExit('FAIL the resource layer is not one byte per tile')
+    hraw = base64.b64decode(rv['housing']['mask'])
+    if len(hraw) != a['W'] * a['H']: raise SystemExit('FAIL the housing mask is not one byte per tile')
+    housing = { 'W': rv['housing']['W'], 'H': rv['housing']['H'], 'sha256': hashlib.sha256(hraw).hexdigest(), 'count': rv['housing']['count'], 'spots': rv['housing']['spots'] }
     res = { 'format': 1, 'build': re.sub(r'^Shardfall_v|\.html$', '', name), 'world': a['hash'], 'W': rv['W'], 'H': rv['H'], 'nodes': rv['nodes'], 'sha256': hashlib.sha256(layer).hexdigest(),
-            'levels': rv['levels'], 'forage': rv['forage'], 'water': rv['water'], 'fishing': rv['fishing'], 'stations': rv['stations'], 'chests': rv['chests'], 'devices': rv['devices'], 'fixtures': rv['fixtures'], 'pockets': rv['pockets'], 'summons': rv['summons'], 'wades': rv['wades'], 'quests': rv['quests'], 'inns': rv['inns'], 'watch': rv['watch'], 'voyages': rv['voyages'], 'note': 'Generated by tools/export-world.py from the game build. Do not edit by hand.' }
+            'levels': rv['levels'], 'forage': rv['forage'], 'water': rv['water'], 'fishing': rv['fishing'], 'stations': rv['stations'], 'chests': rv['chests'], 'devices': rv['devices'], 'fixtures': rv['fixtures'], 'pockets': rv['pockets'], 'summons': rv['summons'], 'wades': rv['wades'], 'quests': rv['quests'], 'inns': rv['inns'], 'watch': rv['watch'], 'voyages': rv['voyages'], 'housing': housing, 'note': 'Generated by tools/export-world.py from the game build. Do not edit by hand.' }
     print(f"ok   {rv['nodes']} resource nodes, {len(rv['levels'])} dungeon levels with their own ore, {len(rv['pockets'])} dungeon levels in all (no rune marks there)")
     if len(rv['inns']) < 6 or any(r[2] <= r[0] or r[3] <= r[1] for r in rv['inns']): raise SystemExit(f"FAIL the inns are missing or empty ({len(rv['inns'])}) (D-05 logout rule)")
     print(f"ok   {len(rv['inns'])} inn rooms where a character out of combat logs out at once ({', '.join(sorted({r[4] for r in rv['inns']}))}) (D-05)")
+    hs = housing; hc = hs['count']; land = sum(v for k, v in hc.items() if k not in ('water', 'pocket'))
+    if hs['W'] != a['W'] or hs['H'] != a['H'] or not hc.get('ok') or hc['ok'] < land * .05 or any(hc.get(k, 0) == 0 for k in ('town', 'starter', 'road', 'spawn', 'node', 'site', 'island')): raise SystemExit(f"FAIL the housing mask is missing a rule or leaves almost no land for houses (MP-08h-01): {hc}")
+    print(f"ok   housing mask: {hc['ok']} of {land} land tiles open to a house ({100 * hc['ok'] / land:.1f} %), {hs['spots']} places a cottage fits; kept free: {', '.join(f'{k} {v}' for k, v in sorted(hc.items()) if k != 'ok')} (MP-08h-01)")
     vy = rv['voyages']; caps = [p for p in eco['posts'] if p['kind'] == 'boat']
     if len(vy['routes']) < 4 or len(vy['gates']) < 3 or any(p.get('route') not in {r['id'] for r in vy['routes']} for p in caps) or {r['id'] for r in vy['routes']} - {p.get('route') for p in caps}: raise SystemExit(f"FAIL the boats and moongates are missing ({len(vy['routes'])} routes, {len(vy['gates'])} moongates, {len(caps)} captains) or a route has no captain (UOR-1e)")
     print(f"ok   {len(vy['routes'])} boat and ferry routes ({', '.join(r['id'] for r in vy['routes'])}) with {len(caps)} captains and crews, {len(vy['gates'])} public moongates ({', '.join(g['n'] for g in vy['gates'])}) (UOR-1e)")
@@ -162,7 +174,7 @@ async def main():
     qd = rv['quests']
     if not qd['quests'] or not qd['mine'] or not qd['anvils'] or len(qd['practice']) != 2 or any(not any(s['key'] == f"tut:{p['key']}" for s in a['spawners']) for p in qd['practice']): raise SystemExit(f"FAIL the Abeerdoom tutorial quests, the King's Mine face, its anvils or the practice drills are missing (MP-05-10)")
     print(f"ok   {len(qd['quests'])} optional quests ({', '.join(q['id'] for q in qd['quests'])}), {len(qd['anvils'])} Abeerdoom anvils, {len(qd['practice'])} practice drills (MP-05-10), {len((qd.get('quay') or {}).get('faces') or [])} marked Quay faces (MP-05-10b)")
-    if a['folk'] != c['folk'] or a['shelters'] != c['shelters'] or a['folkLines'] != c['folkLines'] or a['seats'] != c['seats'] or a['storeys'] != c['storeys'] or a['trader'] != c['trader'] or a['adventurers'] != c['adventurers'] or a['advTowns'] != c['advTowns'] or a['expeditions'] != c['expeditions']: raise SystemExit('FAIL the townsfolk differ between two loads: not deterministic')
+    if a['folk'] != c['folk'] or a['shelters'] != c['shelters'] or a['folkLines'] != c['folkLines'] or a['seats'] != c['seats'] or a['storeys'] != c['storeys'] or a['trader'] != c['trader'] or a['adventurers'] != c['adventurers'] or a['advTowns'] != c['advTowns'] or a['expeditions'] != c['expeditions'] or a['roadlife'] != c['roadlife']: raise SystemExit('FAIL the townsfolk differ between two loads: not deterministic')
     if any(not a['shelters'].get(t) for t in {f['town'] for f in a['folk']}) or not a['folkLines'].get('shelter'): raise SystemExit('FAIL a town of the townsfolk has no shelter, or the shelter line is missing (MP-04-02b)')
     if len(a['seats']) < 20: raise SystemExit(f"FAIL the inns' chairs are missing ({len(a['seats'])}) (MP-04-02c)")
     up = [p for f in a['folk'] for b in f['blocks'] for p in b[3] if 2100 <= p[0] <= 2600 and 12 <= p[1] <= 120]
@@ -171,7 +183,7 @@ async def main():
     if not any(f.get('prof') == 'apprentice' and len((f.get('steps') or {}).get('fetch') or []) == 2 for f in a['folk']) or not a['folkLines'].get('mustercall'): raise SystemExit('FAIL Mynoc\'s forge apprentice has no fetch round, or the muster call is missing (MP-04-02f)')
     if a['fbad']: raise SystemExit(f"FAIL {a['fbad']} townsfolk spots are not standable on the server's collision (MP-04-02)")
     if len(a['folk']) < 40 or len({f['id'] for f in a['folk']}) != len(a['folk']): raise SystemExit(f"FAIL the townsfolk are missing or their ids repeat ({len(a['folk'])})")
-    folk = { 'format': 1, 'build': re.sub(r'^Shardfall_v|\.html$', '', name), 'world': a['hash'], 'people': a['folk'], 'shelters': a['shelters'], 'lines': a['folkLines'], 'seats': a['seats'], 'storeys': a['storeys'], 'trader': a['trader'], 'adventurers': a['adventurers'], 'advTowns': a['advTowns'], 'expeditions': a['expeditions'], 'note': 'Generated by tools/export-world.py from the game build. Do not edit by hand.' }
+    folk = { 'format': 1, 'build': re.sub(r'^Shardfall_v|\.html$', '', name), 'world': a['hash'], 'people': a['folk'], 'shelters': a['shelters'], 'lines': a['folkLines'], 'seats': a['seats'], 'storeys': a['storeys'], 'trader': a['trader'], 'adventurers': a['adventurers'], 'advTowns': a['advTowns'], 'expeditions': a['expeditions'], 'roadlife': a['roadlife'], 'note': 'Generated by tools/export-world.py from the game build. Do not edit by hand.' }
     tr = a['trader']
     if not tr or set(tr['roads']) != {f"{x}>{tr['route'][(i + 1) % len(tr['route'])]}" for i, x in enumerate(tr['route'])} or not tr['shop'] or not tr['escort']: raise SystemExit('FAIL the travelling merchant, his escort, his goods or a leg of his cart road is missing (MP-04-01b)')
     rd = tr.get('raid')
@@ -189,6 +201,9 @@ async def main():
     if not at or sorted(at['hubs']) != atowns or any(x['id'] not in at['toHub'] for x in lawful) or any(not at['guests'].get(t) for t in atowns) or 'mynoc>vespar' not in at['roads']: raise SystemExit('FAIL the adventurers\' towns: a hub, a way to a hub, newcomers\' homes or the road between Mynoc and Vespar is missing (MP-04-04e part 2; Moonglen, an island, has none)')
     print(f"ok   roads between the adventurers' towns: {', '.join(f'{k} {sum(((r[i][0] - r[i - 1][0]) ** 2 + (r[i][1] - r[i - 1][1]) ** 2) ** .5 for i in range(1, len(r))):.0f} m' for k, r in sorted(at['roads'].items()))} (MP-04-04e part 2)")
     print(f"ok   {len(av)} wandering adventurers ({', '.join(x['name'].split(',')[0] + ' ' + str(len(x['grounds'])) for x in av)} hunting grounds) (MP-04-04d)")
+    rl = a['roadlife']
+    if a['rbad'] or not rl or len(rl['roads']) < 10 or len(rl['towns']) < 6 or sum(1 for c in rl['grid']['codes'] if c) < 300: raise SystemExit(f"FAIL Living World part 2: a bard's road or venue is missing, a town has no crier's post, the encounter grid is thin, or {a['rbad']} of their points are not standable on the server's collision")
+    print(f"ok   Living World part 2: {len(rl['roads'])} bards' roads ({', '.join(f'{k} {sum(((r[i][0] - r[i - 1][0]) ** 2 + (r[i][1] - r[i - 1][1]) ** 2) ** .5 for i in range(1, len(r))):.0f} m' for k, r in sorted(rl['roads'].items()))}), {len(rl['towns'])} criers, {sum(1 for c in rl['grid']['codes'] if c)} encounter cells")
     print(f"ok   {len(folk['people'])} townsfolk with a daily routine in {len({f['town'] for f in folk['people']})} towns (MP-04-02), {sum(len(v) for v in folk['shelters'].values())} shelters, {len(folk['lines'])} kinds of line (MP-04-02b), {len(folk['seats'])} inn chairs (MP-04-02c), {len(up)} beds upstairs on {len(a['storeys'])} upper floors (MP-04-02e)")
     bad = [k for k, v in a['spawns'].items() if not v.get('ok')]
     if bad: raise SystemExit('FAIL towns without a spawn: ' + ', '.join(bad))
@@ -214,9 +229,13 @@ async def main():
         if any(olde.get(k) != eco[k] for k in ('world', 'posts', 'shops', 'prices', 'trainers', 'train', 'reach')): raise SystemExit(f"FAIL the counters in {name} differ from server/data/economy.json: run python3 tools/export-world.py and commit server/data/")
         try: oldr = json.load(open(OUT_RES))
         except FileNotFoundError: raise SystemExit('FAIL server/data/resources.json is missing: run python3 tools/export-world.py')
-        if any(oldr.get(k) != res[k] for k in ('world', 'sha256', 'levels', 'forage', 'water', 'fishing', 'stations', 'chests', 'devices', 'fixtures', 'pockets', 'summons', 'wades', 'quests', 'inns', 'watch', 'voyages')): raise SystemExit(f"FAIL the resource nodes in {name} differ from server/data/resources.json: run python3 tools/export-world.py and commit server/data/")
+        if any(oldr.get(k) != res[k] for k in ('world', 'sha256', 'levels', 'forage', 'water', 'fishing', 'stations', 'chests', 'devices', 'fixtures', 'pockets', 'summons', 'wades', 'quests', 'inns', 'watch', 'housing', 'voyages')): raise SystemExit(f"FAIL the resource nodes in {name} differ from server/data/resources.json: run python3 tools/export-world.py and commit server/data/")
         with gzip.open(OUT_RES_BIN, 'rb') as f:
             if hashlib.sha256(f.read()).hexdigest() != res['sha256']: raise SystemExit('FAIL server/data/resources.bin.gz does not match server/data/resources.json: re-export')
+        try:
+            with gzip.open(OUT_HOUSE_BIN, 'rb') as f:
+                if hashlib.sha256(f.read()).hexdigest() != housing['sha256']: raise SystemExit('FAIL server/data/housing.bin.gz does not match server/data/resources.json housing: re-export')
+        except FileNotFoundError: raise SystemExit('FAIL server/data/housing.bin.gz is missing: run python3 tools/export-world.py')
         try: oldf = json.load(open(OUT_FOLK))
         except FileNotFoundError: raise SystemExit('FAIL server/data/townsfolk.json is missing: run python3 tools/export-world.py')
         if any(oldf.get(k) != folk[k] for k in ('world', 'people', 'shelters', 'lines', 'seats', 'storeys', 'trader', 'adventurers', 'advTowns')): raise SystemExit(f"FAIL the townsfolk in {name} differ from server/data/townsfolk.json: run python3 tools/export-world.py and commit server/data/")
@@ -229,10 +248,11 @@ async def main():
     json.dump(pop, open(OUT_POP, 'w'), indent=1); open(OUT_POP, 'a').write('\n')
     json.dump(eco, open(OUT_ECO, 'w'), indent=1); open(OUT_ECO, 'a').write('\n')
     with gzip.GzipFile(OUT_RES_BIN, 'wb', compresslevel=9, mtime=0) as f: f.write(layer)
+    with gzip.GzipFile(OUT_HOUSE_BIN, 'wb', compresslevel=9, mtime=0) as f: f.write(hraw)
     json.dump(res, open(OUT_RES, 'w'), indent=1); open(OUT_RES, 'a').write('\n')
     json.dump(folk, open(OUT_FOLK, 'w'), separators=(',', ':')); open(OUT_FOLK, 'a').write('\n')
     print(f"wrote server/data/townsfolk.json ({os.path.getsize(OUT_FOLK)} bytes)")
-    print(f"wrote server/data/resources.json and server/data/resources.bin.gz ({os.path.getsize(OUT_RES_BIN)} bytes)")
+    print(f"wrote server/data/resources.json, server/data/resources.bin.gz ({os.path.getsize(OUT_RES_BIN)} bytes) and server/data/housing.bin.gz ({os.path.getsize(OUT_HOUSE_BIN)} bytes)")
     print(f"wrote server/data/economy.json ({os.path.getsize(OUT_ECO)} bytes)")
     print(f"wrote server/data/world.bin.gz ({os.path.getsize(OUT_BIN)} bytes) and server/data/world.json for {name}")
     print(f"wrote server/data/population.json ({os.path.getsize(OUT_POP)} bytes) and server/data/ground.bin.gz ({os.path.getsize(OUT_GROUND)} bytes)")

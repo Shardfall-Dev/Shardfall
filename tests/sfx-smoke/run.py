@@ -250,11 +250,12 @@ with sync_playwright() as pw:
         far = J(page, """(() => { const S = __SF; for (let y = 120; y < 480; y += 4) for (let x = 380; x < 500; x += 4) if (S.zoneAt(x, y) === 'ashfen' && !S.blockedAt?.(x + .5, y + .5)) return [x + .5, y + .5]; return null; })()""")
         tp(page, far[0], far[1]); page.wait_for_timeout(1500)
         held = J(page, "SFXA.musicNow")
-        page.wait_for_function("SFXA.musicNow === '03-mist-on-the-causeway'", timeout=15000)
-        check('music: the marsh switches to Mist on the Causeway after a short stay', held == '01-saltmarsh-home', held)
+        page.wait_for_function("SFXA.musicNow && SFXA.musicNow !== '01-saltmarsh-home'", timeout=15000)
+        marsh = J(page, "(() => { const P = __SF.P; return [SFXA.musicNow, __SF.scoreList(__SF.zoneAt(Math.floor(P.x), Math.floor(P.y)), SFXA.ambState())]; })()")
+        check('music: the marsh switches to a cue from its playlist after a short stay', held == '01-saltmarsh-home' and marsh[0] in marsh[1], [held, marsh])
         J(page, "__SF.ACT.music()"); page.wait_for_timeout(200)
         check('music: menu toggle turns it off and remembers', J(page, "[SFXA.musicNow, JSON.parse(localStorage.getItem('shardfall.settings')).music]") == [None, False])
-        J(page, "__SF.ACT.music()"); page.wait_for_function("SFXA.musicNow === '03-mist-on-the-causeway'", timeout=15000)
+        J(page, "__SF.ACT.music()"); page.wait_for_function("SFXA.musicNow", timeout=15000)
     check('no page errors on desktop', not errs, errs[:3])
 
     # ---------- older save without door state ----------

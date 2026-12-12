@@ -56,6 +56,9 @@ jobs:
           cp -r assets/music/v1.0.0/MP3 _site/assets/music/v1.0.0/
           mkdir -p _site/assets/art/blender && cp -r assets/art/blender/hero3d _site/assets/art/blender/   # the 3D player sheets the game loads beside it
           echo "Publishing $GAME"; du -sh _site
+      - name: Add the launch page (/launch/)
+        if: steps.pages.outputs.enabled == 'true'
+        run: cp -r site/launch _site/launch
       - uses: actions/setup-node@v5
         if: steps.pages.outputs.enabled == 'true'
         with:

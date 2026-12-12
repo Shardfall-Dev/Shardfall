@@ -46,6 +46,7 @@ The database refuses any `UPDATE`, `DELETE` or `TRUNCATE` on the table (trigger 
 | `scavenge` | sink | a wandering adventurer loots its own kill's gold off the ground (MP-04-04e, [ADVENTURERS.md](ADVENTURERS.md)): an NPC's purse is not money supply; the gold is back as `loot` when its body falls |
 | `note_write` | sink | a bank note written at a bank (UOR-1a, [BANK_NOTES_AND_RUNE_TOMES.md](../design/BANK_NOTES_AND_RUNE_TOMES.md)): its gold leaves the supply into the note |
 | `note_cash` | source | a bank note cashed at a bank: the same gold comes back; `auditSupply` reports notes written, cashed, outstanding and held |
+| `guild_found` | sink | the gold paid at a bank to found a guild (MP-08c, [GUILDS.md](GUILDS.md)): 5,000, from the bank then the pack, in the same transaction as the new guild row |
 | `reconcile` | either | at boot, when the restored ground differs from the journal's ground balance (below) |
 
 Moves between holders change nothing in the supply and have no category: a drop or a take (character ↔ ground), a death
