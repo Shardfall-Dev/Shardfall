@@ -40,10 +40,12 @@ A tap or Interact on a captain sends `voyage { at }` (a ghost gets the captain's
 server). The moongate picker is the game's own; online its Travel button sends `voyage { to }` instead of
 moving the player. The arrival line and sound are the offline ones.
 
-## Known offline quirks kept for parity
+## The royal packet's Vespar end (fixed)
 
-- The royal packet's Vespar end (`src/abeerdoom.js`, pushed after Anniabreen's stretch) lands at
-  (1669.5, 594.6), west of Vespar's piers, and no captain at Vespar sails it back. Both are offline
-  behaviour; fixing them is a game change for both modes, not this step.
+The royal packet's Vespar end used to land at (1669.5, 594.6), in open water west of Vespar's piers, because
+`src/abeerdoom.js` pushes that route after Anniabreen's stretch but gave it Vespar's pre-stretch coordinates; and
+nobody at Vespar sailed it back. Now the end is the north end of Vespar's pier, moved by Vespar's own rigid
+shift (read off the `moon` route), and Mate Corwin Tidewell stands there to sail back to the Royal Docks, offline
+and online alike (he is added last in `populate()`, so no older actor's id moves).
 
 Tests: `tests/server/unit/voyages.test.ts`.

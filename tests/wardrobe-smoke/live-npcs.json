@@ -393,7 +393,7 @@
 "kind": "npc",
 "actorId": "npc:ivo-skara-banker",
 "role": "banker",
-"name": "Ivo, Skara banker",
+"name": "Ivo, Brackenwold banker",
 "town": "skara",
 "zone": "skara",
 "rosterIndex": 0
@@ -468,7 +468,7 @@
 "kind": "npc",
 "actorId": "npc:skara-ranger",
 "role": "guard",
-"name": "Skara ranger",
+"name": "Brackenwold ranger",
 "town": "skara",
 "zone": "skara",
 "rosterIndex": 0,
@@ -481,7 +481,7 @@
 "kind": "npc",
 "actorId": "npc:skara-ranger-2",
 "role": "guard",
-"name": "Skara ranger",
+"name": "Brackenwold ranger",
 "town": "skaraland",
 "zone": "skaraland",
 "rosterIndex": 1

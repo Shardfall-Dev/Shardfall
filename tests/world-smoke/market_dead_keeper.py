@@ -67,8 +67,8 @@ with sync_playwright() as p:
   r = J(pg, """() => { const D = __D, S = __SF, ks = (S.mktKeepers().skara || []).filter(k => D.def(k, 'arrow')); if (ks.length < 2) return { n: ks.length };   // the order the market lists them in, so the old 'first listed' rule would pick the dead one
     D.set(ks[0], 'arrow', 0); D.set(ks[1], 'arrow', 0); D.kill(ks[0]); const q = S.mktDeliver('skara', [S.SF.newItem('arrow', 20)]);
     return { n: ks.length, q, dead: D.shelf(ks[0], 'arrow'), live: D.shelf(ks[1], 'arrow'), quote: S.mktTownPrices('skara').arrow, liveP: S.SIM.mktPrice(S.mktShop(ks[1]), D.def(ks[1], 'arrow'), S.MKT.cfg) }; }""")
-  check(r['n'] == 2 and r['q'] == 20 and r['live'] == 20 and r['dead'] == 0, 'Skara, the first-listed of its two arrow dealers dead: all 20 arrows go to the living one', r)
-  check(r.get('quote') == r.get('liveP'), "and Skara's quote is the living dealer's price", r)
+  check(r['n'] == 2 and r['q'] == 20 and r['live'] == 20 and r['dead'] == 0, 'Brackenwold, the first-listed of its two arrow dealers dead: all 20 arrows go to the living one', r)
+  check(r.get('quote') == r.get('liveP'), "and Brackenwold's quote is the living dealer's price", r)
 
   # 7. a full shelf: the rest goes to the next keeper who deals in it, not lost
   r = J(pg, """() => { const D = __D, S = __SF, ks = D.dealers('skara', 'arrow'); for (const k of ks) if (k.npcDead) D.back(k); const tg = D.tg(ks[1], 'arrow'); const live = [ks[0], ks[1]].map(k => !k.npcDead);

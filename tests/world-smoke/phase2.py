@@ -68,7 +68,7 @@ with sync_playwright() as p:
       return { state: e.nav.state, reason: e.nav.reason || e.nav.why || null, home: !!e.nav.home, t: Math.round(i / 20), d: +Math.hypot(e.x - pl.x, e.y - pl.y).toFixed(1), legs: e.nav.legs.map(l => l.kind === 'travel' ? l.via : 'walk').filter((k, i, a) => k !== 'walk' || a[i - 1] !== 'walk').join(' '), maxStuck, maxSpent, budget: S.NAV.budget,
         lvl: S.levelAt(Math.floor(e.x), Math.floor(e.y)) }; }""" % (json.dumps(dest), budget_s))
     ctx.close(); return r, errs
-  for dest, via in [('Brine Crossroads', None), ('Shore Beacon', None), ('Mynoc', 'packet'), ('Moonglen', 'boat'), ('Skara Bryn', 'moongate')]:
+  for dest, via in [('Brine Crossroads', None), ('Shore Beacon', None), ('Mynoc', 'packet'), ('Moonglen', 'boat'), ('Brackenwold', 'moongate')]:
     r, e = trip(dest)
     check(r['state'] == 'done' and not r['home'] and r['d'] < 2.5 and (via is None or via in r['legs']) and not e, f"traveller from the Quay reaches {dest} in {r['t']} s ({r['legs']})", {'r': r, 'errs': e[:3]})
     check(r['maxSpent'] <= r['budget'], f"  …with path searches inside the per-step budget (max {r['maxSpent']} of {r['budget']} nodes)", r)

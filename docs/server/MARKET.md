@@ -13,7 +13,7 @@ phase 7, `src/market.js`), with the same pure rules (`src/world.js` `SIM.mkt*`) 
 | The keeper's gold | The D-03 purse ([SHOP_PURSES.md](SHOP_PURSES.md)): 1,000, refilling 150 an hour, buyers' gold up to 3,000 | `SIM.MKT_CFG` purse (600, 120 a game hour) |
 | Restock | On the world clock (`SIM.mktTouch`): a quarter of the target a game hour (5 real minutes), at most 48 game hours at once; stock above the target is sold off slowly | the same, on game time |
 | Materials | Metal, wood and fish goods are made from their town's stores, a trickle (a fifth) without them; a town that keeps no store of the material is supplied from afar | the same (`mktInputOf`) |
-| Stores | Filled by the realm's townsfolk: Vespar's fisher, the woodcutters of Skara and Mynoc, and Mynoc's ore runs (miners to the camp, the carter to the weigh house and on to the forge yard, which is what Mynoc's smith works from). Abeerdoom and the Quay are supplied from afar | `LIFE.stock` |
+| Stores | Filled by the realm's townsfolk: Vespar's fisher, the woodcutters of Brackenwold and Mynoc, and Mynoc's ore runs (miners to the camp, the carter to the weigh house and on to the forge yard, which is what Mynoc's smith works from). Abeerdoom and the Quay are supplied from afar | `LIFE.stock` |
 | Deliveries | `Market.deliver` takes cargo into a town's shelves up to twice the target (`SIM.mktDeliver`), the travelling merchant's cargo on arrival ([MERCHANT.md](MERCHANT.md), MP-04-01b) | the merchant's cargo |
 
 The counter shows each stock row as `{ itemDef, price, stack, have, left? }`: the next unit's price, how many are on the shelf, and

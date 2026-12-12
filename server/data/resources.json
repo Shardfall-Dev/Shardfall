@@ -2552,7 +2552,7 @@
     856.5,
     867.5,
     "skara",
-    "Skara ranger"
+    "Brackenwold ranger"
    ],
    [
     2344.5,
@@ -3759,7 +3759,7 @@
     "a": {
      "x": 873.5,
      "y": 864.5,
-     "n": "Skara Bryn"
+     "n": "Brackenwold"
     },
     "b": {
      "x": 884.5,
@@ -3804,8 +3804,8 @@
      "n": "the Royal Docks"
     },
     "b": {
-     "x": 1669.5,
-     "y": 594.6,
+     "x": 1994.5,
+     "y": 788.6,
      "n": "Vespar"
     }
    }
@@ -3823,7 +3823,7 @@
    },
    {
     "id": "skara",
-    "n": "Skara Bryn",
+    "n": "Brackenwold",
     "x": 818.5,
     "y": 828.5,
     "land": [

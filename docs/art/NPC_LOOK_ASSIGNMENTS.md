@@ -24,7 +24,7 @@ The whole cast of 19 roles uses 16 of the bible's 17 master groups plus overlays
 | M09 Surcoat (tabard) | town guard, elite guard, captain |
 | M10 Cloak | ranger, rogue, captain, noble, mercenary and merchant on the road |
 | M11 Gambeson | village militia (once the item exists) |
-| M12 Fitted leather (+ studded, ring patterns) | militia (interim), bandit, rogue, ranger, mercenary, Skara Bryn and Saltmarsh guards |
+| M12 Fitted leather (+ studded, ring patterns) | militia (interim), bandit, rogue, ranger, mercenary, Brackenwold and Saltmarsh guards |
 | M13 Mail | town guard, elite guard, mercenary |
 | M15 Plate | elite guard, captain |
 | M16 Helmets, M17 Shields | military roles, bandit chief |
@@ -44,7 +44,7 @@ M14 Scale is not needed for any default look (it is reserved for bone and dragon
 | 7 | Alchemist | Robe + short apron | stained: olive, muted teal, oatmeal | no | no | vial (prop, *missing*) | none | `reagents` (alias *new*) |
 | 8 | Scribe | Robe, no mantle | ink: stone, cream, muted blue | no | no | book (prop) | none | `scholar` |
 | 9 | Village militia | Padded (interim: leather) over work clothes | village linen + one regional accent | cloth or leather cap | no | spear | none (spear is two-handed) | *new* `militia` |
-| 10 | Town guard | Chainmail or ringmail + regional tabard | regional primary on tabard | regional helm | no (Skara Bryn: yes) | per region | per region | `W.UNIFORMS` patrol |
+| 10 | Town guard | Chainmail or ringmail + regional tabard | regional primary on tabard | regional helm | no (Brackenwold: yes) | per region | per region | `W.UNIFORMS` patrol |
 | 11 | Elite guard | Chainmail + plate arms, or plate; surcoat with trim | regional, trim in accent | closed helm | no | sword | heater shield | *new* rank `elite` |
 | 12 | Captain | Plate + surcoat + regional cloak | regional, trim and crest | plate or closed helm, crest | yes, regional primary | sword | heater or kite shield | `W.UNIFORMS` captain |
 | 13 | Bandit | Bandit mixed set | dirt, charcoal, faded tan + one rust or scarlet scrap | none, headscarf or hood | sometimes | sword | none | `bandit_road` |
@@ -142,13 +142,13 @@ Each sheet gives the pieces in slot order, the overlays, three palettes, and wha
 |---|---|---|---|---|
 | Mynoc | chain tunic and leggings, leather gloves | open helm | mace | metal shield |
 | Vespar | chain tunic, plate arms and gauntlets, chain leggings | bascinet | sword, or spear | heater shield (none with spear) |
-| Skara Bryn | studded leather, leather gloves, green cloak | leather cap | shortbow, or sword | none |
+| Brackenwold | studded leather, leather gloves, green cloak | leather cap | shortbow, or sword | none |
 | Moonglen | chain tunic and leggings | chain coif | glaive | none |
 | Saltmarsh Quay | ringmail tunic and sleeves, leather leggings | bascinet | spear, or sword | none, or wooden shield with sword |
 
 - **Overlays:** `heraldry` on the tabard; sergeants add `trim`.
 - **Colour:** tabard in the regional primary, shirt and trousers in the secondary, accent on trim. Iron metal.
-- **Cloak:** none, except Skara Bryn.
+- **Cloak:** none, except Brackenwold.
 - **Reads as:** knee-length coloured tabard with a device, metal helmet, a real weapon. The tabard is the single strongest "law" cue in the game.
 - **Ranks:** recruit (lighter armour, cloth cap in regional colour) → patrol → sergeant (better helm, trim), as in the data.
 
@@ -162,7 +162,7 @@ Each sheet gives the pieces in slot order, the overlays, three palettes, and wha
 - **Data:** add an `elite` rank to `W.RANKS` (between sergeant and captain): the captain kit without cloak and crest.
 
 ### 12. Captain
-- **Pieces:** the captain rank in `W.UNIFORMS` (plate chest and arms; regional equivalents for Skara Bryn and Saltmarsh), tabard, regional cloak.
+- **Pieces:** the captain rank in `W.UNIFORMS` (plate chest and arms; regional equivalents for Brackenwold and Saltmarsh), tabard, regional cloak.
 - **Overlays:** `heraldry`, `trim`, `crest`.
 - **Colour:** regional primary on cloak and tabard; trim in the accent.
 - **Helmet:** plate_helm or closed_helm with a crest. **Cloak:** yes, regional primary.
@@ -241,7 +241,7 @@ Highest gameplay importance first. Each step lists the **new** masters, patterns
 
 | Order | Role | Why it matters | New work it adds |
 |---|---|---|---|
-| 1 | Town guard | In every town; the law cue; players must spot guards at once | M01 shirt, M02 trousers, M04 boots, M05 glove, M07 belt, M06 cap, M09 tabard, M10 cloak (Skara Bryn), M12 leather with the studded and ring patterns (Skara Bryn, Saltmarsh), M13 mail (tunic, leggings, coif), M15 plate arms and gauntlets (Vespar), helmets (open helm, bascinet), shields (metal, heater, wooden), heraldry decals ×5; weapons mace, sword, spear, glaive, shortbow. Can ship one region at a time, Mynoc first (the mining town work) |
+| 1 | Town guard | In every town; the law cue; players must spot guards at once | M01 shirt, M02 trousers, M04 boots, M05 glove, M07 belt, M06 cap, M09 tabard, M10 cloak (Brackenwold), M12 leather with the studded and ring patterns (Brackenwold, Saltmarsh), M13 mail (tunic, leggings, coif), M15 plate arms and gauntlets (Vespar), helmets (open helm, bascinet), shields (metal, heater, wooden), heraldry decals ×5; weapons mace, sword, spear, glaive, shortbow. Can ship one region at a time, Mynoc first (the mining town work) |
 | 2 | Priest (and healer) | Resurrection and healing; a new player's first need after dying | M03 shoes, M08 robe, stole (`sash`), holy symbol prop |
 | 3 | Blacksmith | Repairs, arms and armour shops, Blacksmithy training; every town | long apron, rolled-sleeve shape key, smith hammer prop |
 | 4 | Merchant | Most shops and the travelling merchant | vest, pouch, goods pouch prop |
@@ -249,7 +249,7 @@ Highest gameplay importance first. Each step lists the **new** masters, patterns
 | 6 | Mage | Magery vendor and trainer; Moonglen | mantle, staff prop |
 | 7 | Innkeeper | Inns are the rest and meeting hubs | dress, short apron, tankard prop |
 | 8 | Captain | One per region; justice and quest figure. Also completes plate for players | rest of M15 plate (chest, leggings, gorget), plate and closed helms, crest, trim, kite shield |
-| 9 | Ranger | Archery trainer; Skara Bryn | bracer (reuses leather and cloak) |
+| 9 | Ranger | Archery trainer; Brackenwold | bracer (reuses leather and cloak) |
 | 10 | Mercenary | Hirelings, deserters, arms trainers | norse helm (ring pattern comes from step 1) |
 | 11 | Rogue | Town thieves and highwaymen | none (dark palette on leather, hood, cloak) |
 | 12 | Elite guard | Banks, keeps and escorts | none (reuses plate pieces, closed helm, heater shield) |

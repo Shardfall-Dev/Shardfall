@@ -28,7 +28,7 @@ const ADV_REAGENTS = Object.keys(SF.MAGERY.REAGENTS);
 const ADV_KEEP = { gold: 1, bandage: 1, draught: 1, arrow: 1, spellbook: 1, garment: 1, journal: 1 };   // never sold
 for (const r of ADV_REAGENTS) ADV_KEEP[r] = 1;
 const ADV_SPELL_COL = { 'magery.05': '#ffd27a', 'magery.18': '#ff7a30', 'magery.42': '#5fe0d0', 'magery.30': '#e0f0ff', 'magery.12': '#c8a0ff' };
-const ADV_TOWN_N = { vespar: 'Vespar', mynoc: 'Mynoc', skara: 'Skara Bryn', moonglen: 'Moonglen', camp: 'the Ashfen camp' };
+const ADV_TOWN_N = { vespar: 'Vespar', mynoc: 'Mynoc', skara: 'Brackenwold', moonglen: 'Moonglen', camp: 'the Ashfen camp' };
 /* where an adventurer calls home: one of the four towns, or (the outlaws, v0.39) the Ashfen outlaw camp, laid out like a small town */
 let ADV_CAMP = null;
 function advGeo(town) {
@@ -372,7 +372,7 @@ function advTravel(e, dt) {
   // hunt
   if (!A.ground) { if (A.grounds >= C.grounds) {
       /* every ground of this outing out of reach (none walked to, only failed paths): twice running, the game here lies where a
-         hunter from this town cannot walk (Skara's quarry beyond its cliffs). Before, it rested five minutes and tried again for
+         hunter from this town cannot walk (Brackenwold's quarry beyond its cliffs). Before, it rested five minutes and tried again for
          ever, standing in the market for game hours (soak: "stands in the same spot"); now it treats the town as having no game */
       if (!A.reached && !A.crim && A.grounds > 0) A.lost = (A.lost || 0) + 1; else A.lost = 0;
       if (A.lost >= 2) { A.lost = 0; A.noGameAt = GT; A.ground = null; } else { advGiveUp(e, 'no luck hunting'); return; } }

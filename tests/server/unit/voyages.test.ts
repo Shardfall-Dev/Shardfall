@@ -43,7 +43,9 @@ test('the export carries every route, its captains and the public moongates', ()
   const caps = ECO.posts.filter(p => p.kind === 'boat');
   assert.deepEqual(V.routes.map(r => r.id).sort(), ['ferry', 'moon', 'packet', 'royal']);
   for (const r of V.routes) { assert.ok(caps.some(p => p.route === r.id), 'a captain sails ' + r.id); for (const e of [r.a, r.b]) assert.ok(COL.canStand(T.world, e.x, e.y), r.id + ' lands on ground: ' + e.n); }
-  assert.equal(caps.length, 7, 'Tam, Wenna, Rhea, Hollis, Ysolde, Bram and Orla');
+  assert.equal(caps.length, 8, 'Tam, Wenna, Rhea, Hollis, Ysolde, Bram, Orla and her mate Corwin at Vespar');
+  const vesp = V.routes.find(r => r.id === 'moon')!.a, royal = V.routes.find(r => r.id === 'royal')!.b;
+  assert.ok(Math.hypot(royal.x - vesp.x, royal.y - vesp.y) < 8, 'the royal packet lands on Vespar\'s pier, beside the other boats');
   assert.ok(V.gates.length >= 4); for (const g of V.gates) assert.ok(COL.canStand(T.world, g.land[0], g.land[1]), 'room beside the ' + g.n + ' moongate');
   assert.ok(caps.every(p => !ECO.shops[p.role] && !ECO.trainers[p.role]), 'captains keep no shop and teach nothing');
 });
@@ -56,12 +58,12 @@ test('Tam the ferryman carries you across to the mainland landing, and Wenna car
   assert.deepEqual([a.s.x, a.s.y], [to.x, to.y]); assert.equal(a.armed, 0); assert.ok(a.changed && a.dirty, 'the position is sent and saved');
   assert.deepEqual(voyaged(out, a).pop(), { k: 'voyage', kind: 'ferry', to: 'the mainland landing', msg: 'The ferry carries you across to the mainland landing.' });
   const wenna = keeper(w, 'Wenna, ferrywoman'); assert.ok(Math.hypot(wenna.s.x - a.s.x, wenna.s.y - a.s.y) <= ECO.reach, 'Wenna waits at the landing');
-  assert.equal(w.voyage('Wynn', { at: wenna.nid }), null); assert.equal(voyaged(out, a).pop().to, 'Skara Bryn');
+  assert.equal(w.voyage('Wynn', { at: wenna.nid }), null); assert.equal(voyaged(out, a).pop().to, 'Brackenwold');
   assert.equal(w.stats.voyages, 2);
 });
 
 test('the boats to Moonglen and the Quay, and the royal packet', () => {
-  for (const [who, dest] of [['Captain Rhea, Moonglen boat', 'Moonglen'], ['Captain Hollis, Vespar boat', 'Vespar'], ['Captain Ysolde, Quay packet', 'Saltmarsh Quay'], ['Captain Bram, Vespar packet', 'Vespar'], ['Captain Orla Wavecrest, royal packet', 'Vespar']]) {
+  for (const [who, dest] of [['Captain Rhea, Moonglen boat', 'Moonglen'], ['Captain Hollis, Vespar boat', 'Vespar'], ['Captain Ysolde, Quay packet', 'Saltmarsh Quay'], ['Captain Bram, Vespar packet', 'Vespar'], ['Captain Orla Wavecrest, royal packet', 'Vespar'], ['Mate Corwin Tidewell, royal packet', 'the Royal Docks']]) {
     const { w, out } = world(); const { a, k } = besideKeeper(w, 'Wynn', who);
     assert.equal(w.voyage('Wynn', { at: k.nid }), null, who);
     const ev = voyaged(out, a).pop(); assert.equal(ev.kind, 'boat'); assert.equal(ev.to, dest, who); assert.equal(ev.msg, 'You sail to ' + dest + '.');

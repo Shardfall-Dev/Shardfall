@@ -1,14 +1,14 @@
-/* ================= ANNIABREEN v1.0: the mainland, Vespar's river islands, Skara Bryn and Moonglen =================
+/* ================= ANNIABREEN v1.0: the mainland, Vespar's river islands, Brackenwold and Moonglen =================
    Design reference: the four classic Britannian towns (mining, river trade, rangers and ferry, mages), redrawn with
    original coastlines, streets and footprints. Anniabreen shares the world grid with the Saltmarsh slice: it starts
    AO tiles east of the origin. Coordinates in this file are local (x − AO) unless a name says global.
    Distances follow the walk speed in game.js (SF.WALK × MOVE_SCALE: 6.15 tiles/s at full stick when it was drawn, 4.1 since v0.82). Since v0.23 the
    wilderness between the towns is stretched ×1.35 (annStretch): forge → first ore face ≈ 19 s (unchanged, inside Mynoc),
-   Mynoc → Vespar by cart road ≈ 104 s, Skara landing → fork ≈ 66 s, fork → Mynoc ≈ 91 s, fork → Vespar ≈ 104 s,
+   Mynoc → Vespar by cart road ≈ 104 s, Brackenwold landing → fork ≈ 66 s, fork → Mynoc ≈ 91 s, fork → Vespar ≈ 104 s,
    Moonglen harbor → college ≈ 24 s (unchanged) — measured in tests/anniabreen-smoke. */
 const AO = 640;
 const ANN_BOUNDS = [AO + 40, 40, AO + 1440, 830];
-const ANN_ZONE_NAME = { mynoc: 'Mynoc · protected', mine: 'Mynoc Mine · protected', vespar: 'Vespar · protected', skara: 'Skara Bryn · protected', skaraland: 'Skara Bryn landing · protected',
+const ANN_ZONE_NAME = { mynoc: 'Mynoc · protected', mine: 'Mynoc Mine · protected', vespar: 'Vespar · protected', skara: 'Brackenwold · protected', skaraland: 'Brackenwold landing · protected',
   moonglen: 'Moonglen · protected', mglen: 'Moonglen downs · wilderness', woods: 'Westwood · wilderness', ridge: 'Northern Ridge · wilderness', vale: 'Mynoc Vale · wilderness', fields: 'Anniabreen · wilderness', sea: 'Open water' };
 const ANN_ZONE_MUSIC = { mynoc: '01-saltmarsh-home', mine: '04-the-empty-watch', vespar: '02-lanterns-on-the-quay', skara: '01-saltmarsh-home', skaraland: '01-saltmarsh-home', moonglen: '02-lanterns-on-the-quay',
   mglen: '03-mist-on-the-causeway', woods: '05-beyond-the-tidegate', ridge: '04-the-empty-watch', vale: '05-beyond-the-tidegate', fields: '05-beyond-the-tidegate' };
@@ -67,7 +67,7 @@ function genAnniabreen(carve, disc) {
   // 1. land and water
   for (let y = 0; y < LH; y++) for (let x = 0; x < LW; x++) {
     const ja = (nA(x, y) - .5), jb = (nB(x, y) - .5), jc = nF2(x, y) - .5; let land = annInPoly(x + ja * 44 + jc * 8, y + jb * 44 - jc * 8, AL.mainland) || ell(AL.skara, x, y, ja * .14) || ell(AL.moon, x, y, ja * .12);
-    if (y >= 596 && y <= 690 && x >= 177 && x <= 189) land = false;                 // Skara channel: narrow, both landings in view
+    if (y >= 596 && y <= 690 && x >= 177 && x <= 189) land = false;                 // Bracken channel: narrow, both landings in view
     if (y >= 600 && y <= 682 && x >= 190 && x <= 206) land = true;
     if (y >= 500 && y <= 664 && x >= 1000 && x < 1100) land = x < 1016;                          // a clean harbour front for Vespar
     S(x, y, land ? T.G : T.WA);
@@ -194,15 +194,15 @@ function genAnniabreen(carve, disc) {
     for (let y = 598; y <= 628; y++) for (let x = 206; x <= 246; x++) { const e = x === 206 || x === 246 || y === 598 || y === 628; if (e && !(y === 628 && (x === 226 || x === 227))) S(x, y, T.FN); else if (!e) S(x, y, y % 2 ? T.CP : T.DI); }
     house(205, 652, 8, 4, 'N', 'timber', 'skara_stable'); house(222, 652, 12, 4, 'N', 'timber', 'skara_rangers');
     for (const [x, y] of [[214, 662], [216, 664]]) place('crate_shipping', x + AO + .5, y + .5, { col: true });
-    shrine('skara', 'Skara Bryn shrine', 133, 646);
+    shrine('skara', 'Brackenwold shrine', 133, 646);
     for (let y = 586; y <= 694; y++) for (let x = 62; x <= 176; x++) { if (Gt(x, y) !== T.G) continue; const inRange = x >= 80 && x <= 114 && y >= 626 && y <= 654, core = Math.hypot(x - 138, y - 640) < 24, orch = y >= 592 && y <= 618 && x >= 94 && x <= 152;
       if (!core && !orch && hash(x, y) % (inRange ? 4 : 9) === 0 && !(inRange && y >= 631 && y <= 649)) S(x, y, T.TR); }
-    town('skara', 'Skara Bryn', 60, 585, 182, 695, 132, 636); town('skaraland', null, 183, 590, 262, 676); prot(60, 585, 262, 695);
+    town('skara', 'Brackenwold', 60, 585, 182, 695, 132, 636); town('skaraland', null, 183, 590, 262, 676); prot(60, 585, 262, 695);
     npc('ferry', 'Tam, ferryman', 179.5, 640.5, 'skara'); npc('ferry', 'Wenna, ferrywoman', 186.5, 640.5, 'skaraland');
-    npc('banker', 'Ivo, Skara banker', 131.5, 626.4, 'skara'); npc('innkeeper', 'Maeve, innkeeper', 151.5, 626.4, 'skara');
+    npc('banker', 'Ivo, Brackenwold banker', 131.5, 626.4, 'skara'); npc('innkeeper', 'Maeve, innkeeper', 151.5, 626.4, 'skara');
     npc('workshop', 'Fen, bowyer', 129.5, 653.6, 'skara'); npc('fletcher', 'Ash, fletcher', 150.5, 653.6, 'skara'); npc('healer', 'Old Rowan, healer', 135.5, 648.5, 'skara');
     npc('ranger', 'Ranger-captain Hale', 228.5, 653.6, 'skaraland'); npc('stable', 'Dorn, stablehand', 209.5, 653.6, 'skaraland');
-    npc('guard', 'Skara ranger', 160.5, 643.5, 'skara'); npc('guard', 'Skara ranger', 199.5, 637.5, 'skaraland');
+    npc('guard', 'Brackenwold ranger', 160.5, 643.5, 'skara'); npc('guard', 'Brackenwold ranger', 199.5, 637.5, 'skaraland');
     label('Archery range', 98, 630, true); label('Orchard', 108, 598, true);
   }
   /* ---------------- MOONGLEN: island of mages ---------------- */
@@ -241,18 +241,18 @@ function genAnniabreen(carve, disc) {
   {
     for (let y = AL.fork[1] - 16; y <= AL.fork[1] + 14; y++) for (let x = AL.fork[0] - 18; x <= AL.fork[0] + 16; x++) if (Gt(x, y) === T.TR && Math.hypot(x - AL.fork[0], y - AL.fork[1]) < 14) S(x, y, T.G);   // a glade at the fork
     lm('tower', AL.tower[0] + .5, AL.tower[1] + .5, { col: .6 }); for (const [x, y] of [[470, 669], [477, 668], [471, 675]]) { if (Gt(x, y) === T.G) S(x, y, T.WL); }
-    lm('sign', AL.forkSign[0] + .5, AL.forkSign[1] + .5, { col: .12 }); ANN.signs.push({ x: AL.forkSign[0] + AO + .5, y: AL.forkSign[1] + .5, lines: ['↑ Mynoc', '→ Vespar', '← Skara Bryn ferry'] });
+    lm('sign', AL.forkSign[0] + .5, AL.forkSign[1] + .5, { col: .12 }); ANN.signs.push({ x: AL.forkSign[0] + AO + .5, y: AL.forkSign[1] + .5, lines: ['↑ Mynoc', '→ Vespar', '← Brackenwold ferry'] });
     lm('wheel', AL.wheel[0] + .5, AL.wheel[1] + .5, { d: AL.wheel[0] + AL.wheel[1] + 1.5 });
     disc(AL.cross[0] + AO + .5, AL.cross[1] + .5, 4.5, (x, y) => tSet(x, y, T.RD)); road([[AL.cross[0] + 3, AL.cross[1] - 2], [AL.crossSign[0] - 1, AL.crossSign[1]]], 2);
     lm('sign', AL.crossSign[0] + .5, AL.crossSign[1] + .5, { col: .12 }); ANN.signs.push({ x: AL.crossSign[0] + AO + .5, y: AL.crossSign[1] + .5, lines: ['↖ Mynoc Mine', 'Vespar Docks ↘'] });
     const gate = (id, n, x, y) => { const g = { id, n, x: x + AO + .5, y: y + .5 }; ANN.gates.push(g); lm('gate', x + .5, y + .5); return g; };
-    gate('cross', 'Miner’s Cross', AL.cross[0], AL.cross[1]); gate('skara', 'Skara Bryn', AL.skGate[0], AL.skGate[1]); gate('moonglen', 'Moonglen', AL.mgGate[0], AL.mgGate[1]);
+    gate('cross', 'Miner’s Cross', AL.cross[0], AL.cross[1]); gate('skara', 'Brackenwold', AL.skGate[0], AL.skGate[1]); gate('moonglen', 'Moonglen', AL.mgGate[0], AL.mgGate[1]);
     label('Forest fork', AL.fork[0], AL.fork[1] + 8, true); label('Waterwheel', AL.wheel[0] + 6, AL.wheel[1] + 6, true); label('Northern Ridge', 640, 120, true); label('Westwood', 330, 560, true);
     ANN.river = annG(AL.river);
   }
   /* ---------------- travel routes over water ---------------- */
   ANN.routes.push(
-    { id: 'ferry', kind: 'ferry', a: { x: 177.5 + AO, y: 640.5, n: 'Skara Bryn' }, b: { x: 188.5 + AO, y: 640.5, n: 'the mainland landing' } },
+    { id: 'ferry', kind: 'ferry', a: { x: 177.5 + AO, y: 640.5, n: 'Brackenwold' }, b: { x: 188.5 + AO, y: 640.5, n: 'the mainland landing' } },
     { id: 'moon', kind: 'boat', a: { x: 1029.5 + AO, y: 596.5, n: 'Vespar' }, b: { x: 1263.5 + AO, y: 777.5, n: 'Moonglen' } },
     { id: 'packet', kind: 'boat', a: { x: 1029.5 + AO, y: 596.6, n: 'Vespar' }, b: { x: 47.5, y: 288.6, n: 'Saltmarsh Quay' } });
   // wilderness: thin the woods to one tree in a 3×3 cell, so every wood is walkable; then creatures

@@ -19,11 +19,11 @@ Owner ask (Asmax, 2026-12-11, launch list): "more random encounters, travelling 
 | Elsbet Larkin | Mynoc inn and market, the cart road to Vespar, Vespar market and inn, back |
 | Sabeth Reedpipe | Moonglen market and inn |
 | Quentin Fennick | Southwatch market, the long road to the Vespar fish hall, back |
-| Wynn Harrowgate | Skara Bryn market and inn |
+| Wynn Harrowgate | Brackenwold market and inn |
 
 ## Town criers
 
-`RL.CRIERS`: one per town (Abeerdoom, Mynoc, Vespar, Skara Bryn, Moonglen, the Quay, Southwatch), standing by the market. Every `CRY.every` seconds, only with someone within `CRY.hear` m, the crier takes turns: the hour ("Oyez! … all's well"), the news, then a ship due or town gossip.
+`RL.CRIERS`: one per town (Abeerdoom, Mynoc, Vespar, Brackenwold, Moonglen, the Quay, Southwatch), standing by the market. Every `CRY.every` seconds, only with someone within `CRY.hear` m, the crier takes turns: the hour ("Oyez! … all's well"), the news, then a ship due or town gossip.
 
 News (`newsLine`, kept 24 game hours, a line is called for 6 hours, duplicates within an hour dropped): a merchant raided, a camp cleared, a boss slain (where), a guild war declared, a murder reported, beasts or brigands on the roads (from encounters), an expedition back. Offline it comes from the world bus (`CampCleared`, `ActorKilled` of a boss, `CombatStarted` ambush, `MurderReported`, `ExpeditionEnded`); online from `World.event` (raid strikes, cleared camps, boss deaths), guild war declarations and counted murder reports. Every crier tells all the realm's news; a line names the town nearest to where it happened.
 
