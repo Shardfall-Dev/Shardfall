@@ -1,6 +1,6 @@
 # The banner war: two sworn sides (design, UOR-8)
 
-Status: **being built** (2026-12-12). Built: BW-01 to BW-06; see §14. This is the contract the builders follow.
+Status: **being built** (2026-12-12). Built: BW-01 to BW-08 (traps excepted) and BW-10; BW-09 waits for riding; see §14. This is the contract the builders follow.
 
 The banner war is Shardfall's version of the classic faction war that the original game added with Publish 8 (5 December 2000):
 sworn sides, strongholds, ranks and kill points, a war currency, town standards to steal and turn, town offices, sworn gear and war
@@ -272,10 +272,10 @@ One row per PR, in order. Sizes: S about a session, M a few, L a week of session
 | BW-04 ✅ | Law and penalty: enemies lawful via `atWar`, orange names, guards stay out, war-weary 33 %/20 min saved | M | Opus medium | BW-03 |
 | BW-05 ✅ | Kill points, deficit, atrophy, transfer, ranks, titles, marks, anti-farm (address, repeat, real-fight) | M | Opus medium | BW-04 |
 | BW-06 ✅ | Standards: steal (Stealing 80), carry rules, 1 h / 24 h / 15 min / 3 days, death drop, restart return, realm journal lines | L | Opus medium | BW-05 |
-| BW-07 | Offices: commander election, sheriff hires side guards, steward tax, treasury in the economy journal | L | Opus medium | BW-06 |
-| BW-08 | Quartermaster: sworn gear (recolour masks, kept at death 21 days, wear caps), traps | M | Opus medium + Sonnet UI | BW-05 |
+| BW-07 ✅ | Offices: commander election, sheriff hires side guards, steward tax, treasury in the economy journal | L | Opus medium | BW-06 |
+| BW-08 ✅ (traps: BW-08b) | Quartermaster: sworn gear (recolour masks, kept at death 21 days, wear caps), traps | M | Opus medium + Sonnet UI | BW-05 |
 | BW-09 | War horses | S | Sonnet | mounts (riding renders on the owner's PC) |
-| BW-10 | Security review, QA soak (two-side bot war), wiki pages, `docs/server/MP_BACKLOG.md` rows | M | security + QA agents, Sonnet docs | BW-01..08 |
+| BW-10 ✅ (registry soak) | Security review, QA soak (two-side bot war), wiki pages, `docs/server/MP_BACKLOG.md` rows | M | security + QA agents, Sonnet docs | BW-01..08 |
 
 Built in step 2 (vNEXT, `src/banner.js`): **Oathwatch** at (1144, 604), between Brackenwold and Mynoc, 642 m from Abeerdoom's nearest
 gate, and **Scarlet Spire** at (1584, 990), by the southern shore south-west of Vespar, 953 m out. Both 27 × 27 m behind castle-stone
@@ -292,6 +292,35 @@ BW-08 spends them) and the anti-farm rules; the four standards as states in the 
 BW-07 spends it). Journal rows (gold 0): `banner.marks`, `banner.gift`, `banner.capture`, `banner.farm`. The Stealing check for a
 standard runs from 50 to 110 (80.0 skill: about half). A failed theft reveals the thief and is told to the realm's sworn; it is no
 crime. Ships and mounts are not on `main` yet: their builders must refuse a bearer with `World.standardBound(id)`.
+
+Built in step 4 (vNEXT): offices, the quartermaster and the healer, row version 3 (`server/src/world/banner.ts`). Choices taken where
+this contract was loose or a review asked (each one constant in `SF_BANNER.CFG`):
+- **Who votes.** Rank 6 and up stand and vote. While fewer than 3 of a side are rank 6+ (every alpha side), every member sworn at least
+  **3 days** may; one vote per household (the address rule); a vote counts at the close only if its voter still may. Ties, and an
+  election nobody voted in, go to the candidate with more kill points. Nobody stood: the stone asks again a day later. The term is a
+  week from one result to the next; the commander stays until a successor wins, and leaves the office on resigning.
+- **Where.** The side's business (election, tithe, proclamation) at its banner stone; a held town's own offices at its stone or at
+  that town's standard; the quartermaster at either.
+- **Hired guards** (sheriff or commander): at most **4** per town (the classic table allowed more, but online guards cannot be harmed,
+  §8 left the number open), 1,000 marks each from the treasury and 250 a day upkeep (unpaid ones go home), one change an hour. They
+  stand round the standard and fight only enemies of the side within 12 m of it (let go about 24 m out), not one fresh into the
+  world, and nothing else; the town watch is unchanged. A capture sends the old holder's guards home and clears the town's offices.
+- **Tax** (steward or commander, every 12 h): the buyer pays the shop's price plus the tax, rounded down; a positive tax goes into the
+  side's treasury as marks (the gold leaves the economy), a discount comes out of the treasury and is not given when it cannot pay. The
+  shop's purse takes only what the buyer paid of the shop's own price. Journal `banner.tax`.
+- **Tithe** (commander, once a day, 0–100 % in tens): that share of every mark a member earns goes into the treasury (`banner.marks`
+  detail `tithe`).
+- **Proclamation**: one line of at most 120 characters, cleaned, once an hour, to every sworn member of the side in the world (the
+  journal, never a chat window); a member who ignores the commander does not hear it; journaled `banner.proclaim`.
+- **Sworn gear**: `it.sworn = { side, by, until }` and the side's first colour as the piece's `dye`. Kept at death only by the character
+  it was sworn for, while sworn to that side; cannot be stolen or dyed; tradable (only the side can wear it); swearing a piece already
+  worn is refused past the rank cap; renewing a sworn piece costs the same. When the 21 days end the mark and the colour go at the
+  owner's next entry. Scrolls are not sworn (the classic 500-mark scroll has no use here yet).
+- **Healer**: the side's healer stands at its banner stone and restores the side's ghosts there (reach 3); the Oath's refuses a
+  murderer, the Pact's restores one (the murderer's restoration penalty still applies). No new NPC art: the stone is the healer's place.
+- **Not yet**: traps (BW-08b), war horses (BW-09, waits for riding), quartermaster and healer as standing figures (art), and a live
+  network bot soak (waits for the bot population, PR #372). Known limit: the sworn piece and the marks are written by two saves, so a
+  crash between them can lose one side of a swearing (never both); an exception rolls it back.
 
 Step 1 notes:  Two deviations, both one rule: a resign window that
 runs out while the character is in the world ends then (the law still treats it as sworn for 2 minutes), not at its next entry; and the

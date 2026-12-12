@@ -2922,11 +2922,12 @@ SF.RECIPES.push(...R); SF.reindexRecipes();
 EQ.ARMOR_SUBS = ['Cloth', 'Leather', 'Studded leather', 'Bone', 'Ringmail', 'Chainmail', 'Platemail', 'Helmets', 'Shields', 'Dragon scale', 'Accessories'];
 
 /* ---------------- death: the respawn tunic goes in the tunic slot ---------------- */
-SF.deathTransaction = (ch, now, pos) => {
+/* kept(it): an item that stays with the character although it trades (BW-08, online: one's own sworn gear while sworn to its side) */
+SF.deathTransaction = (ch, now, pos, kept) => {
   const corpse = SF.newContainer('corpse', ch.id); corpse.pos = pos; corpse.diedAt = now; corpse.expires = now + SF.CORPSE_LIFE; corpse.name = ch.name;
-  const keep = [];
-  for (const it of ch.pack.items) (SF.ITEMS[it.id].trade && !it.blessed ? corpse.items : keep).push(it);      // future: blessed items stay
-  for (const s of Object.keys(ch.equip)) { const it = ch.equip[s]; if (!it) continue; if (SF.ITEMS[it.id].trade && !it.blessed) { corpse.items.push(it); ch.equip[s] = null; } }
+  const keep = [], stays = it => !SF.ITEMS[it.id].trade || it.blessed || (typeof kept === 'function' && kept(it));
+  for (const it of ch.pack.items) (stays(it) ? keep : corpse.items).push(it);      // future: blessed items stay
+  for (const s of Object.keys(ch.equip)) { const it = ch.equip[s]; if (!it) continue; if (!stays(it)) { corpse.items.push(it); ch.equip[s] = null; } }
   ch.pack.items = keep; ch.pack.ver++;
   if (!keep.some(i => i.id === 'garment') && !(ch.equip.tunic && ch.equip.tunic.id === 'garment')) { if (!ch.equip.tunic) ch.equip.tunic = SF.newItem('garment', 1); else keep.push(SF.newItem('garment', 1)); }
   if (!keep.some(i => i.id === 'journal')) keep.push(SF.newItem('journal', 1));
@@ -3455,7 +3456,7 @@ D.CLOTH_SLOTS = ['shirt', 'trousers', 'robe', 'cloak', 'tunic', 'head', 'hands']
 D.tubHue = t => t && t.id === 'dye_tub' && typeof t.col === 'string' && Object.hasOwn(D.HUE, t.col) ? D.HUE[t.col] : null;
 D.tubUses = t => D.tubHue(t) && Number.isSafeInteger(t.uses) && t.uses > 0 ? Math.min(t.uses, D.TUB_USES) : 0;
 /* may this piece be dyed? (cloth family, in a clothing slot, not issued) */
-D.canDye = it => { const d = it && SF.ITEMS[it.id]; return !!(d && d.fam === 'cloth' && d.fixedMat === 'cloth' && D.CLOTH_SLOTS.includes(d.slot) && !it.nodye && it.id !== 'garment'); };
+D.canDye = it => { const d = it && SF.ITEMS[it.id]; return !!(d && d.fam === 'cloth' && d.fixedMat === 'cloth' && D.CLOTH_SLOTS.includes(d.slot) && !it.nodye && !(it.sworn && it.sworn.until > Date.now()) && it.id !== 'garment'); };   // BW-08: a sworn piece keeps its side's colours
 D.dyeOf = it => it && typeof it.dye === 'string' && /^#[0-9a-f]{6}$/i.test(it.dye) ? it.dye.toLowerCase() : null;
 D.hueNameOf = it => { const h = D.dyeOf(it); const f = h && D.HUES.find(x => x[2] === h); return f ? f[1] : h ? 'dyed' : null; };
 /* pour one pot from the pack into a tub in the pack */
@@ -6687,7 +6688,21 @@ const ENV_COL={"wall_saltstone_x": [[0, -0.075, 1, 0.075]], "wall_saltstone_z": 
     realFightMs: 2 * MIN, realFightShare: 0.5, freshMs: 2 * MIN,
     carryMs: HOUR, turnMs: 24 * HOUR, graceMs: 15 * MIN, heldMs: 3 * 24 * HOUR,   // standards (BW-06)
     stealSkill: 800,            // Stealing 80.0, in tenths
-    captureMarks: 10000 };
+    captureMarks: 10000,
+    /* BW-07, offices (§8) */
+    termMs: 7 * DAY,            // a commander's term: the next election opens so that its result falls a week after the last
+    standMs: DAY, voteMs: DAY,  // candidates stand for a day, then the vote runs a day
+    retryMs: DAY,               // an election nobody stood in is tried again a day later
+    maxCands: 10, voteRank: 6, openVoteBelow: 3, voteAgeMs: 3 * DAY,   // under the open rule a member must have been sworn 3 days (security review H1)
+    hireEveryMs: HOUR,          // one change of a town's guards an hour (review M3)   // rank 6 and up stand and vote; while fewer than 3 of a side are rank 6+, every sworn member may (ours: an alpha side has no ranks yet)
+    titheStep: 10, titheEveryMs: DAY,
+    proclaimEveryMs: HOUR, proclaimMax: 120,
+    guardHire: 1000, guardUpkeep: 250, guardMax: 4, guardRange: 12,   // marks from the treasury; per town; metres round the standard the side's guards keep (ours, §8)
+    taxSteps: [-25, 0, 25, 50], taxEveryMs: 12 * HOUR,
+    /* BW-08, sworn gear (§9) */
+    swornMs: 21 * DAY,
+    gearCost: { metal: 1000, leather: 750, cloth: 200 },
+    healerReach: 3 };
   B.TOWNS = ['mynoc', 'vespar', 'skara', 'moonglen'];   // the towns with a standard (never Abeerdoom, never the old starter island)
 
   B.isSide = s => s === 'oath' || s === 'pact';
@@ -6878,6 +6893,52 @@ const ENV_COL={"wall_saltstone_x": [[0, -0.075, 1, 0.075]], "wall_saltstone_z": 
     if (s.turned && s.plinth === side) return null;   // the capture
     return 'Turn the standard on your side\'s plinth first.';
   };
+  /* ---- BW-07: offices (§8) ---- */
+  /* may a member of this rank stand and vote, when `high` of its side are rank 6 or above? */
+  B.mayVote = (rank, high) => (rank | 0) >= B.CFG.voteRank || (high | 0) < B.CFG.openVoteBelow;
+  /* who wins: cands [{ id }] in the order they stood, votes { voter: cand } (only the votes that still count), kpOf(id). Most votes;
+     ties (and an election nobody voted in) by kill points, then by who stood first. null with no candidate. */
+  B.tally = (cands, votes, kpOf) => {
+    const n = {}; for (const c of cands || []) n[c.id] = 0;
+    for (const v in votes || {}) { const c = votes[v]; if (Object.prototype.hasOwnProperty.call(n, c)) n[c]++; }
+    let best = null; for (const c of cands || []) { if (!best) { best = c; continue; }
+      const d = n[c.id] - n[best.id] || ((kpOf && kpOf(c.id)) || 0) - ((kpOf && kpOf(best.id)) || 0); if (d > 0) best = c; }
+    return best ? { id: best.id, votes: n[best.id] } : null;
+  };
+  B.titheRefusal = (pct, lastAt, now) => {
+    if (!Number.isSafeInteger(pct) || pct < 0 || pct > 100 || pct % B.CFG.titheStep) return `The tithe is 0 to 100 in steps of ${B.CFG.titheStep}.`;
+    if (Number.isFinite(lastAt) && now - lastAt < B.CFG.titheEveryMs) return 'The tithe was set today already.';
+    return null;
+  };
+  /* marks earned, split between the member and the side's treasury */
+  B.titheSplit = (marks, pct) => { const m = Math.max(0, Math.floor(marks || 0)), t = Math.floor(m * Math.max(0, Math.min(100, pct | 0)) / 100); return { keep: m - t, tithe: t }; };
+  B.taxRefusal = (pct, lastAt, now) => {
+    if (!B.CFG.taxSteps.includes(pct)) return 'The tax is one of ' + B.CFG.taxSteps.map(t => (t > 0 ? '+' : '') + t + ' %').join(', ') + '.';
+    if (Number.isFinite(lastAt) && now - lastAt < B.CFG.taxEveryMs) return `The tax may change once every ${B.CFG.taxEveryMs / HOUR} hours.`;
+    return null;
+  };
+  /* the gold a tax adds to a price (negative: the discount); the shop's own price is unchanged */
+  B.taxOn = (price, pct) => { const p = Math.max(0, Math.floor(price || 0)); return pct > 0 ? Math.floor(p * pct / 100) : pct < 0 ? -Math.floor(p * -pct / 100) : 0; };
+  /* a proclamation: one line, cleaned (no control or bidirectional characters), cut to proclaimMax */
+  B.cleanLine = t => String(t == null ? '' : t).replace(/[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u202a-\u202e\u2066-\u2069\ufeff]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, B.CFG.proclaimMax);
+
+  /* ---- BW-08: sworn gear (§9) ----
+     A sworn piece carries it.sworn = { side, by (the character it was sworn for), until (epoch ms) } and the side's colour as its dye.
+     While the oath holds it is kept at death by its owner while that owner is sworn to its side, cannot be stolen, and only the
+     side's members may put it on, at most gearCap pieces at once. After `until` it is ordinary again. */
+  B.gearKind = d => !d || !d.slot || !d.trade || d.id === 'garment' ? null : d.cat === 'weapon' || d.prim === 'metal' ? 'metal'
+    : d.cat === 'armor' ? 'leather' : d.fam === 'cloth' || d.fixedMat === 'cloth' ? 'cloth' : null;
+  B.gearCostOf = d => { const k = B.gearKind(d); return k ? B.CFG.gearCost[k] : 0; };
+  B.swornOf = (it, now) => { const s = it && it.sworn; return s && typeof s === 'object' && B.isSide(s.side) && Number.isFinite(s.until) && now < s.until ? s : null; };
+  /* kept at death: the owner's own piece while the owner is sworn to its side */
+  B.swornKept = (it, id, side, now) => { const s = B.swornOf(it, now); return !!s && s.by === id && s.side === side; };
+  /* may this piece be put on? side: the wearer's side now; worn: sworn pieces it wears already; cap: B.gearCap */
+  B.swornWearRefusal = (it, side, now, worn, cap) => {
+    const s = B.swornOf(it, now); if (!s) return null;
+    if (s.side !== side) return `Only the sworn of the ${B.SIDE[s.side].name} may wear that.`;
+    if ((worn | 0) >= cap) return `Your rank lets you wear ${cap} sworn pieces at once.`;
+    return null;
+  };
   B.hours = ms => { const h = Math.max(1, Math.ceil(ms / HOUR)); return h + (h === 1 ? ' hour' : ' hours'); };
   B.TOWN_NAME = { mynoc: 'Mynoc', vespar: 'Vespar', skara: 'Brackenwold', moonglen: 'Moonglen' };
 
@@ -6905,7 +6966,22 @@ const ENV_COL={"wall_saltstone_x": [[0, -0.075, 1, 0.075]], "wall_saltstone_z": 
     left: s => `You are no longer sworn to the ${B.SIDE[s].name}.`,
     dropped: (n, why) => `${n} cannot follow the guild to a side (${why}) and is removed from the guild.`,
     weary: 'You are war-weary: your skills are dulled for twenty minutes.',
-    wearyEnd: 'You are no longer war-weary: your skills come back to you.' };
+    wearyEnd: 'You are no longer war-weary: your skills come back to you.',
+    /* BW-07 */
+    stood: s => `You stand for commander of the ${B.SIDE[s].name}.`,
+    voted: n => `You give your vote to ${n}.`,
+    electOpen: s => `The ${B.SIDE[s].name} chooses a commander: those of rank ${B.CFG.voteRank} and up may stand at the banner stone for a day.`,
+    voteOpen: s => `The vote for commander of the ${B.SIDE[s].name} is open for a day.`,
+    elected: (s, n) => `${n} is commander of the ${B.SIDE[s].name}.`,
+    noCands: s => `Nobody stood for commander of the ${B.SIDE[s].name}. The stone will ask again tomorrow.`,
+    appointed: (o, t) => `You are ${o} of ${t}.`,
+    tithe: p => `The tithe is now ${p} % of the war marks the side earns.`,
+    tax: (t, p) => `The tax in ${t} is now ${p > 0 ? '+' : ''}${p} %.`,
+    hired: (t, n) => `${n} guard${n === 1 ? '' : 's'} of your side now keep the standard of ${t}.`,
+    unpaid: (t, n) => `The treasury could not pay the guards of ${t}: ${n} went home.`,
+    /* BW-08 */
+    swornGear: (n, s, c) => `The ${n} is sworn to the ${B.SIDE[s].name} for 21 days (${c} war marks).`,
+    restored: s => `The healer of the ${B.SIDE[s].name} restores you.` };
   return B;
 });
 /* GENERATED by tools/envkit/kit_pack.py from assets/art/envkit/mining-v1 (do not edit by hand). Environment kit "mining-v1":
@@ -23521,7 +23597,14 @@ if (typeof window !== 'undefined' && window.__GM) Object.assign(window.__GM, { i
    once a day; { op: 'take', town? } takes up a fallen standard or your side's turned standard beside you; { op: 'place' } sets the
    standard you carry on your side's plinth or its town's pedestal. thief { op: 'steal', standard: town } steals a town's standard
    from its pedestal or an enemy plinth (Stealing 80.0, 1 s still, the theft check; a failure is a caught theft). Everyone in the
-   realm hears combat { k: 'standards', list, msg? } when one moves; actor.enter and gtag carry sc (the town) for a carrier. */
+   realm hears combat { k: 'standards', list, msg? } when one moves; actor.enter and gtag carry sc (the town) for a carrier.
+   Since build vNEXT (BW-07/BW-08), at your side's banner stone or a held town's pedestal: banner { op: 'stand' } and { op: 'vote',
+   id } (the commander's election), { op: 'tithe', pct } and { op: 'proclaim', text } (the commander), { op: 'appoint', town,
+   office: 'sheriff' | 'steward', to? } (nid; without it the office is emptied), { op: 'hire' | 'fire', town } (the sheriff's guards),
+   { op: 'tax', town, pct } (the steward: -25, 0, 25 or 50), { op: 'gear', item } (the quartermaster swears a piece for war marks),
+   { op: 'heal' } (the side's healer restores your ghost at the stone). The view b carries office { commander, me, tithe, elect: {
+   ph, left, cands, voted, may, stood }, towns: [{ town, sheriff, steward, tax, guards, sheriffMe, stewardMe }] }; a counter in a taxed
+   town carries tax (percent); a side's hired guard's actor.enter carries bs. */
 (function (root, factory) {
   const P = factory();
   if (typeof module !== 'undefined' && module.exports) module.exports = P; else root.SF_PROTOCOL = P;
@@ -23555,7 +23638,7 @@ if (typeof window !== 'undefined' && window.__GM) Object.assign(window.__GM, { i
   P.IGNORE_MAX = 100;                 // MP-08a: names on one character's ignore list
   P.PARTY_OPS = ['invite', 'accept', 'decline', 'leave', 'remove', 'loot'];   // MP-08b: parties (docs/server/SOCIAL.md)
   P.PARTY_MAX = 10;                   // MP-08b: members in one party, the leader included
-  P.BANNER_OPS = ['view', 'swear', 'resign', 'give', 'take', 'place'];   // BW-03; BW-05 give; BW-06 take, place (docs/design/BANNER_WAR.md)
+  P.BANNER_OPS = ['view', 'swear', 'resign', 'give', 'take', 'place', 'stand', 'vote', 'tithe', 'proclaim', 'appoint', 'hire', 'fire', 'tax', 'gear', 'heal'];   // BW-07/08: offices, quartermaster, healer   // BW-03; BW-05 give; BW-06 take, place (docs/design/BANNER_WAR.md)
   P.BANNER_TOWNS = ['mynoc', 'vespar', 'skara', 'moonglen'];   // BW-06: the towns with a standard (shared/banner.js TOWNS)
   P.GUILD_OPS = ['view', 'dir', 'invite', 'accept', 'decline', 'resign', 'remove', 'rank', 'title', 'charter', 'show', 'declare', 'answer', 'withdraw', 'end'];   // MP-08c (docs/server/GUILDS.md)
   P.GUILD_FOUND_COST = 5000;          // MP-08c: gold to found a guild (server/src/world/guilds.ts GUILD.foundCost)
@@ -23711,7 +23794,22 @@ if (typeof window !== 'undefined' && window.__GM) Object.assign(window.__GM, { i
       return null;
     },
     banner: p => {   // BW-03: the banner war (docs/design/BANNER_WAR.md)
-      if (!isObj(p) || !onlyKeys(p, ['op', 'side', 'confirm', 'to', 'town']) || !P.BANNER_OPS.includes(p.op)) return 'op must be one of ' + P.BANNER_OPS.join(', ');
+      if (!isObj(p) || !onlyKeys(p, ['op', 'side', 'confirm', 'to', 'town', 'id', 'office', 'pct', 'text', 'item']) || !P.BANNER_OPS.includes(p.op)) return 'op must be one of ' + P.BANNER_OPS.join(', ');
+      {   // BW-07/08: each office command takes exactly its own fields
+        const town = () => P.BANNER_TOWNS.includes(p.town) ? null : 'town must be a town with a standard', pct = () => Number.isSafeInteger(p.pct) && p.pct >= -100 && p.pct <= 100 ? null : 'pct must be a whole percent';
+        switch (p.op) {
+          case 'stand': case 'heal': return onlyKeys(p, ['op']) ? null : p.op + ' takes nothing else';
+          case 'vote': return !onlyKeys(p, ['op', 'id']) ? 'vote takes id' : P.isUuid(p.id) ? null : 'id must be a character id';
+          case 'tithe': return !onlyKeys(p, ['op', 'pct']) ? 'tithe takes pct' : pct();
+          case 'proclaim': return !onlyKeys(p, ['op', 'text']) ? 'proclaim takes text' : typeof p.text === 'string' && p.text.length <= 200 ? null : 'text must be at most 200 characters';
+          case 'appoint': if (!onlyKeys(p, ['op', 'town', 'office', 'to'])) return 'appoint takes town, office and to'; if (p.office !== 'sheriff' && p.office !== 'steward') return "office must be 'sheriff' or 'steward'";
+            if (has(p, 'to') && !(Number.isSafeInteger(p.to) && p.to > 0)) return 'to must be the nid of a member of your side'; return town();
+          case 'hire': case 'fire': return !onlyKeys(p, ['op', 'town']) ? p.op + ' takes town' : town();
+          case 'tax': return !onlyKeys(p, ['op', 'town', 'pct']) ? 'tax takes town and pct' : town() || pct();
+          case 'gear': return !onlyKeys(p, ['op', 'item']) ? 'gear takes item' : P.isUuid(p.item) ? null : 'item must be an item id';
+        }
+        if (has(p, 'id') || has(p, 'office') || has(p, 'pct') || has(p, 'text') || has(p, 'item')) return p.op + ' takes no such field';
+      }
       if (p.op === 'take' && has(p, 'town')) return !onlyKeys(p, ['op', 'town']) ? 'take takes town' : P.BANNER_TOWNS.includes(p.town) ? null : 'town must be a town with a standard';   // BW-06: which standard (several may share a plinth)
       if (p.op === 'give') return !onlyKeys(p, ['op', 'to']) ? 'give takes to' : Number.isSafeInteger(p.to) && p.to > 0 ? null : 'to must be the nid of a member of your side';   // BW-05
       if (p.op !== 'swear') return has(p, 'side') || has(p, 'confirm') || has(p, 'to') || has(p, 'town') ? p.op + ' takes nothing else' : null;
@@ -24158,7 +24256,7 @@ if (typeof window !== 'undefined' && window.__GM) Object.assign(window.__GM, { i
   };
   return M;
 });
-const SF_RELEASE = {"build":"0.256","protocol":8,"rules":"67207ca4ee93e9c1ff446c1e8bd5bb8b1d48ccddb38e3883845d6cf3382fba20"};
+const SF_RELEASE = {"build":"0.256","protocol":8,"rules":"dc714b0524b7c6896917fcbe4d11d70ecf1aa59f6a6dbb34328b05bf1c366f01"};
 /* ---------- online play (Server Foundation v1): accounts, the online roster and the alpha presence lobby ----------
    The title screen offers Play Offline (the single-player game, saved in this browser, exactly as before) and Play Online.
    Online talks to the Shardfall server on the same origin (server/; docs/server/). It never reads or writes the offline save
@@ -25389,6 +25487,7 @@ function owFolk(p) { const e = ONW.remotes.get(p.nid); if (!e || !e.folk) return
    (src/wardrobe.js, role 'guard'). Nobody can strike a guard online; a tap gets a word. */
 function owGuardEnter(p, now) {
   const e = { kind: 'npc', online: true, guard: true, id: 5e6 + p.nid, nid: p.nid, role: 'guard', name: p.name, town: p.town || null, x: p.x, y: p.y, sect: p.sect || 0, speed: p.speed || 0, hp: 1, max: 1, buf: [[now, p.x, p.y, p.sect || 0, p.speed || 0]] };
+  if (p.bs === 'o' || p.bs === 'p') { e.bs = OW_BS[p.bs] || ''; e.town = null; }   // BW-07: a side's hired guard at a held town's standard (its name says whose; the wardrobe's plain guard)
   ONW.remotes.set(p.nid, e); ents.push(e);
 }
 function owGuardTalk(e) {
@@ -26051,7 +26150,8 @@ function owBannerNews(p) {
    the window shows your standing, the two sides and which is open, and Swear or Resign. A guildmaster swearing the guild first sees
    who cannot follow (they leave the guild) and swears again to confirm. Carved-wood panel, like every other: it never hides the HUD
    and walking (WASD, the stick) closes nothing. The server decides everything; this page only asks. */
-const OW_BANNER_ACTS = new Set(['bwswear', 'bwconfirm', 'bwresign', 'bwview', 'bwgive', 'bwsteal', 'bwtake', 'bwplace']);
+const OW_BANNER_ACTS = new Set(['bwswear', 'bwconfirm', 'bwresign', 'bwview', 'bwgive', 'bwsteal', 'bwtake', 'bwplace',
+  'bwstand', 'bwvote', 'bwtithe', 'bwproclaim', 'bwappoint', 'bwunappoint', 'bwhire', 'bwfire', 'bwtax', 'bwgear', 'bwheal']);   // BW-07/08
 /* BW-05/06: kill points, ranks, war marks and the four town standards. The server keeps all of it; this page shows it on the banner
    stone and in the standard's own window (stand by a pedestal, a plinth or a fallen standard and press E or Interact): Steal (Stealing
    80.0), Take up, Set down. A bearer's name glows purple and the standard rides over its shoulder; the realm's sworn hear every move. */
@@ -26130,11 +26230,61 @@ function owBannerPanel() {
     h += t ? `<div class="acts">${btn('bwgive', 'Give 5 to ' + esc(String(t.name || 'them')), {}, b.gift ? 'ac' : '')}</div>` : '<p class="note">Choose a member of your side first.</p>';
   }
   if (Array.isArray(W.standards) && W.standards.length) { h += '<div class="sec">Town standards</div>'; for (const s of W.standards) h += owStdLine(s); }   // BW-06
+  if (mine && mine === side) h += owBannerOffices(b, far);   // BW-07/08: the side's offices, the quartermaster and the healer
+  if (P && P.ghost && !far) h += `<div class="sec">The healer</div><p class="note">The healer of the ${esc(S.name)} restores the side's own dead here${side === 'oath' ? ', but no murderer' : ', murderers too'}.</p><div class="acts">${btn('bwheal', 'Be restored', {}, 'ac')}</div>`;
   return ['Banner stone', h];
 }
 PANELS.bannerstone = owBannerPanel;
-function owBannerAct(a) {
-  const W = ONW, st = W.bannerStone, side = st && (st.side === 'oath' || st.side === 'pact') ? st.side : null;
+/* BW-07 / BW-08: the commander's election, the offices of the held towns, the quartermaster (carved-wood rows, big buttons for phones) */
+const OW_TOWNS_N = { mynoc: 'Mynoc', vespar: 'Vespar', skara: 'Brackenwold', moonglen: 'Moonglen' };
+function owBannerOffices(b, far) {
+  const o = b.office; if (!o || typeof o !== 'object') return '';
+  const B = typeof SF_BANNER !== 'undefined' ? SF_BANNER : null, e = o.elect || {}, left = owBannerHours(e.left);
+  let h = '<div class="sec">Commander</div>';
+  h += `<div class="row"><span class="nm">${o.commander ? esc(String(o.commander)) : 'None yet'} <small>tithe ${o.tithe | 0} % of the marks the side earns</small></span></div>`;
+  if (e.ph === 'stand') h += `<p class="note">Candidates stand for ${left} more${e.cands && e.cands.length ? ': ' + e.cands.map(c => esc(String(c.name || '?'))).join(', ') : ''}.</p>` + (!far && e.may && !e.stood ? `<div class="acts">${btn('bwstand', 'Stand for commander', {}, 'ac')}</div>` : e.may ? '' : '<p class="note">Rank 6 and up may stand and vote.</p>');
+  else if (e.ph === 'vote') { h += `<p class="note">The vote is open for ${left} more.${e.voted ? ' You have voted.' : ''}</p>`; if (!far && e.may && !e.voted) h += `<div class="acts">${(e.cands || []).slice(0, 10).map(c => btn('bwvote', 'Vote ' + esc(String(c.name || '?')), { id: c.id })).join('')}</div>`; }
+  else h += `<p class="note">The next election opens in ${left}.</p>`;
+  if (o.me && !far) {
+    h += `<div class="acts">${[0, 10, 20, 30, 50].map(t => btn('bwtithe', 'Tithe ' + t + ' %', { pct: t }, t === (o.tithe | 0) ? 'ac' : '')).join('')}</div>`;
+    h += `<div class="row"><input id="bwproc" type="text" maxlength="120" placeholder="A line for every sworn member of your side" style="flex:1;min-width:0">${btn('bwproclaim', 'Speak', {})}</div>`;
+  }
+  const towns = Array.isArray(o.towns) ? o.towns : [];
+  if (towns.length) h += '<div class="sec">Towns your side holds</div>';
+  const sel = P && P.sel && P.sel.kind === 'remote' && P.sel.bs === b.side ? P.sel : null;
+  for (const t of towns.slice(0, 4)) {
+    const T = OW_TOWNS_N[t.town] || t.town;
+    h += `<div class="row"><span class="nm">${esc(T)} <small>sheriff ${t.sheriff ? esc(String(t.sheriff)) : 'none'} · steward ${t.steward ? esc(String(t.steward)) : 'none'} · tax ${(t.tax > 0 ? '+' : '') + (t.tax | 0)} % · ${t.guards | 0} guards</small></span></div>`;
+    if (far) continue;
+    let acts = '';
+    if (o.me) { acts += sel ? btn('bwappoint', 'Make ' + esc(String(sel.name || 'them')) + ' sheriff', { town: t.town, office: 'sheriff' }) + btn('bwappoint', '… steward', { town: t.town, office: 'steward' }) : '';
+      acts += btn('bwunappoint', 'No sheriff', { town: t.town, office: 'sheriff' }) + btn('bwunappoint', 'No steward', { town: t.town, office: 'steward' }); }
+    if (o.me || t.sheriffMe) acts += btn('bwhire', 'Hire a guard', { town: t.town }) + btn('bwfire', 'Send one home', { town: t.town });
+    if (o.me || t.stewardMe) acts += (B ? B.CFG.taxSteps : [-25, 0, 25, 50]).map(x => btn('bwtax', 'Tax ' + (x > 0 ? '+' : '') + x + ' %', { town: t.town, pct: x }, x === (t.tax | 0) ? 'ac' : '')).join('');
+    if (acts) h += `<div class="acts">${acts}</div>`;
+  }
+  if (o.me && !towns.length) h += '<p class="note">Choose a member of your side to name them sheriff or steward of a town you hold.</p>';
+  /* the quartermaster: swear a piece of yours to the side for war marks */
+  const C = B ? B.CFG.gearCost : { metal: 1000, leather: 750, cloth: 200 }, now = Date.now();
+  const mineItems = (P ? (P.pack.items || []).concat(Object.values(P.equip || {}).filter(Boolean)) : []).filter(it => it && it.sid && SF.ITEMS[it.id] && (B ? B.gearKind(SF.ITEMS[it.id]) : SF.ITEMS[it.id].slot)).slice(0, 30);
+  h += `<div class="sec">The quartermaster</div><p class="note">Swear a piece to the side for 21 days: metal and weapons ${C.metal}, leather ${C.leather}, cloth ${C.cloth} war marks. It takes the side's colours, cannot be stolen, stays with you at death while you are sworn, and only the side may wear it (your rank sets how many at once).</p>`;
+  if (!far) for (const it of mineItems) { const d = SF.ITEMS[it.id], k = B ? B.gearKind(d) : 'cloth', sw = it.sworn && it.sworn.until > now;
+    h += `<div class="row"><span class="nm">${esc(SF.itemName ? SF.itemName(it) : d.n)}${sw ? ` <small>sworn ${owBannerDays(it.sworn.until - now)}</small>` : ''}</span>${btn('bwgear', sw ? 'Renew' : 'Swear', { sid: it.sid })}<span class="v">${C[k] | 0}</span></div>`; }
+  return h;
+}
+function owBannerHours(ms) { const h = Math.max(1, Math.ceil((ms || 0) / 3600000)); return h >= 48 ? owBannerDays(ms) : h + (h === 1 ? ' hour' : ' hours'); }
+function owBannerAct(a, el) {
+  const W = ONW, st = W.bannerStone, side = st && (st.side === 'oath' || st.side === 'pact') ? st.side : null, d = (el && el.dataset) || {};
+  if (a === 'bwstand') { owSend('banner', { op: 'stand' }); return; }   // BW-07
+  if (a === 'bwvote') { if (d.id) owSend('banner', { op: 'vote', id: d.id }); return; }
+  if (a === 'bwtithe') { owSend('banner', { op: 'tithe', pct: parseInt(d.pct, 10) | 0 }); return; }
+  if (a === 'bwproclaim') { const f = document.getElementById('bwproc'), t = f ? String(f.value || '').trim().slice(0, 120) : ''; if (t) { owSend('banner', { op: 'proclaim', text: t }); f.value = ''; } return; }
+  if (a === 'bwappoint') { const t = P.sel; if (t && t.kind === 'remote' && t.nid) owSend('banner', { op: 'appoint', town: d.town, office: d.office, to: t.nid }); return; }
+  if (a === 'bwunappoint') { owSend('banner', { op: 'appoint', town: d.town, office: d.office }); return; }
+  if (a === 'bwhire' || a === 'bwfire') { owSend('banner', { op: a === 'bwhire' ? 'hire' : 'fire', town: d.town }); return; }
+  if (a === 'bwtax') { owSend('banner', { op: 'tax', town: d.town, pct: parseInt(d.pct, 10) | 0 }); return; }
+  if (a === 'bwgear') { if (d.sid) owSend('banner', { op: 'gear', item: d.sid }); return; }   // BW-08
+  if (a === 'bwheal') { owSend('banner', { op: 'heal' }); return; }
   if (a === 'bwview') { W.bannerAsk = null; owSend('banner', { op: 'view' }); return; }
   if (a === 'bwgive') { const t = P.sel; if (t && t.kind === 'remote' && t.nid) owSend('banner', { op: 'give', to: t.nid }); return; }   // BW-05
   if (a === 'bwtake') { const at = W.stdAt, s = at && (at.town ? { town: at.town } : (W.standards || []).find(o => o.state === 'plinth' && o.plinth === at.side && o.turned)); owSend('banner', s && OW_STD_TOWN[s.town] ? { op: 'take', town: s.town } : { op: 'take' }); return; }   // BW-06: by name (several may share a plinth)
@@ -26732,7 +26882,9 @@ function owOpenCounter(e) {
 /* what the server shows at the counter: the bank's contents (into P.bank, which the game's bank panel draws), or a shop's prices */
 function owCounter(p) {
   const W = ONW, e = W.remotes.get(p.nid); if (!e || e.kind !== 'npc') return;
-  W.counter = { nid: p.nid, kind: p.kind, stock: p.stock || null, offers: p.offers || null, lessons: p.lessons || null, gold: p.gold, purse: Number.isFinite(p.purse) ? p.purse : undefined };   // D-03: what the keeper can pay
+  const tax = Number.isSafeInteger(p.tax) && p.tax >= -100 && p.tax <= 100 ? p.tax : 0, taxed = v => v + (tax > 0 ? Math.floor(v * tax / 100) : -Math.floor(v * -tax / 100));   // BW-07: a held town's tax on what the shop sells
+  W.counter = { nid: p.nid, kind: p.kind, stock: p.stock ? (tax ? p.stock.map(r => Object.assign({}, r, { price: taxed(r.price | 0) })) : p.stock) : null, offers: p.offers || null, lessons: p.lessons || null, gold: p.gold, purse: Number.isFinite(p.purse) ? p.purse : undefined, tax };   // D-03: what the keeper can pay
+  if (tax && !(W.taxSeen === p.nid)) { W.taxSeen = p.nid; log(`This town is held in the banner war: its tax on what shops sell is ${tax > 0 ? '+' : ''}${tax} % (shown in the prices).`, '#e0c070'); }
   if (typeof p.say === 'string' && p.say) { say(e, p.say); log(p.say, '#ffb070'); }   // D-03: a sale cut short by the purse
   if (p.kind === 'bank') { P.bank.items = (p.bank || []).map(owItem); P.bank.ver = (P.bank.ver || 0) + 1; }
   if (p.quests) owQuestState(p.quests);   // MP-05-10: a giver's counter carries the character's quests
@@ -26885,6 +27037,7 @@ function owTapNode(w) {   // game.js tapWorld: a node or fishing water under the
 const owNodeReach = n => n.skill === 'fishing' ? 8 : 2, owNodeDist = n => Math.hypot(n.x + .5 - P.x, n.y + .5 - P.y);
 /* Interact (E, the Gather button): game.js interact for what is online — the selected node in reach, else the nearest one, else water */
 function owInteract(survey) {
+  if (ONW && P.ghost && !survey && typeof bwNearStone === 'function') { const bs = bwNearStone(2.5); if (bs) return owBannerOpen(bs); }   // BW-08: a ghost at its side's stone asks the healer
   if (!ONW || P.ghost) return;
   const sel = P.sel;
   if (!survey && sel && sel.kind === 'corpse' && sel.online) return owOpenRemains(sel);
@@ -27070,7 +27223,7 @@ document.addEventListener('click', e => {
   if (fb && ONW.magic && ((fb.dataset.a === 'abil' && fb.dataset.id === 'meditate') || (fb.dataset.a === 'skuse' && fb.dataset.k === 'meditation'))) { e.preventDefault(); e.stopImmediatePropagation(); try { if (fb.dataset.a === 'skuse') closePanel(); owMeditate(); } catch (x) { console.error(x); } return; }   // MP-05-06b: active meditation
   if (fb && ONW.magic && ONW.items && fb.dataset.a === 'mlearn') { e.preventDefault(); e.stopImmediatePropagation(); try { owLearn(fb.dataset.s); } catch (x) { console.error(x); } return; }   // MP-05-06b: a scroll into the book
   if (fb && ONW.magic && OW_MAGIC_ACTS.has(fb.dataset.a)) return;   // MP-05-06: the book's tabs and details draw; Cast, Read and Cancel reach the server through castSlot / cancelCast
-  if (fb && ONW.bannerOn && OW_BANNER_ACTS.has(fb.dataset.a)) { e.preventDefault(); e.stopImmediatePropagation(); try { owBannerAct(fb.dataset.a); } catch (x) { console.error(x); } return; }   // BW-02: the banner stone
+  if (fb && ONW.bannerOn && OW_BANNER_ACTS.has(fb.dataset.a)) { e.preventDefault(); e.stopImmediatePropagation(); try { owBannerAct(fb.dataset.a, fb); } catch (x) { console.error(x); } return; }   // BW-02: the banner stone
   if (fb && ONW.guildOn && OW_GUILD_ACTS.has(fb.dataset.a)) { e.preventDefault(); e.stopImmediatePropagation(); try { owGuildAct(fb.dataset.a, fb.dataset); } catch (x) { console.error(x); } return; }   // MP-08c
   if (fb && ONW.partyOn && OW_PARTY_ACTS.has(fb.dataset.a)) { e.preventDefault(); e.stopImmediatePropagation(); try { owPartyAct(fb.dataset.a, fb.dataset); } catch (x) { console.error(x); } return; }   // MP-08b
   if (fb && OW_HELP_ACTS.has(fb.dataset.a)) { e.preventDefault(); e.stopImmediatePropagation(); try { owHelpAct(fb.dataset.a, fb.dataset); } catch (x) { console.error(x); } return; }   // MP-08d: the help menu

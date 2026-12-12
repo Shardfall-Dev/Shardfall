@@ -10,7 +10,7 @@ export declare const CFG: {
   atrophyAbove: number; atrophyPerDay: number; giftMin: number; giftOut: number; giftIn: number; giftEveryMs: number; marksPerKp: number; wearyMs: number; wearyFrac: number;
   repeatMs: number; repeatList: number; addressMs: number; realFightMs: number; realFightShare: number; freshMs: number;
   carryMs: number; turnMs: number; graceMs: number; heldMs: number; stealSkill: number; captureMarks: number;
-  termMs: number; standMs: number; voteMs: number; retryMs: number; maxCands: number; voteRank: number; openVoteBelow: number;
+  termMs: number; standMs: number; voteMs: number; retryMs: number; maxCands: number; voteRank: number; openVoteBelow: number; voteAgeMs: number; hireEveryMs: number;
   titheStep: number; titheEveryMs: number; proclaimEveryMs: number; proclaimMax: number;
   guardHire: number; guardUpkeep: number; guardMax: number; guardRange: number; taxSteps: number[]; taxEveryMs: number;
   swornMs: number; gearCost: { metal: number; leather: number; cloth: number }; healerReach: number;

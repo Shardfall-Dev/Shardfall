@@ -43,7 +43,8 @@
     termMs: 7 * DAY,            // a commander's term: the next election opens so that its result falls a week after the last
     standMs: DAY, voteMs: DAY,  // candidates stand for a day, then the vote runs a day
     retryMs: DAY,               // an election nobody stood in is tried again a day later
-    maxCands: 10, voteRank: 6, openVoteBelow: 3,   // rank 6 and up stand and vote; while fewer than 3 of a side are rank 6+, every sworn member may (ours: an alpha side has no ranks yet)
+    maxCands: 10, voteRank: 6, openVoteBelow: 3, voteAgeMs: 3 * DAY,   // under the open rule a member must have been sworn 3 days (security review H1)
+    hireEveryMs: HOUR,          // one change of a town's guards an hour (review M3)   // rank 6 and up stand and vote; while fewer than 3 of a side are rank 6+, every sworn member may (ours: an alpha side has no ranks yet)
     titheStep: 10, titheEveryMs: DAY,
     proclaimEveryMs: HOUR, proclaimMax: 120,
     guardHire: 1000, guardUpkeep: 250, guardMax: 4, guardRange: 12,   // marks from the treasury; per town; metres round the standard the side's guards keep (ours, §8)
@@ -267,7 +268,7 @@
     return null;
   };
   /* the gold a tax adds to a price (negative: the discount); the shop's own price is unchanged */
-  B.taxOn = (price, pct) => { const p = Math.max(0, Math.floor(price || 0)); return pct > 0 ? Math.ceil(p * pct / 100) : pct < 0 ? -Math.floor(p * -pct / 100) : 0; };
+  B.taxOn = (price, pct) => { const p = Math.max(0, Math.floor(price || 0)); return pct > 0 ? Math.floor(p * pct / 100) : pct < 0 ? -Math.floor(p * -pct / 100) : 0; };
   /* a proclamation: one line, cleaned (no control or bidirectional characters), cut to proclaimMax */
   B.cleanLine = t => String(t == null ? '' : t).replace(/[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u202a-\u202e\u2066-\u2069\ufeff]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, B.CFG.proclaimMax);
 

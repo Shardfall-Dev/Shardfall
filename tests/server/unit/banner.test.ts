@@ -216,7 +216,7 @@ test('BW-04 war-weary: falling to an enemy dulls every skill by a third for 20 m
   for (const k in b.ch.skills) if (b.ch.skills[k].wu) b.ch.skills[k].wu = Date.now() - 1;
   skip(w, 12); for (let i = 0; i < 101; i++) w.step();
   assert.equal(b.ch.skills.swordsmanship.v, full, 'back to the full value'); assert.equal(b.ch.skills.swordsmanship.wf, undefined);
-  assert.match(lastB(out, b).msg, /no longer war-weary/);
+  assert.ok(of(out, b, 'banner').some(m => /no longer war-weary/.test(m.msg || '')));   // (BW-07: the side may also hear of an election in the same step)
   // the unsworn: no penalty (a sworn character killed by one who is sworn to no side)
   const d = join(w, 'Di', c.s.x + 1, c.s.y); w.step(); assert.equal(swear(w, d, 'oath') === null || true, true); BB.swear({ id: d.characterId, acc: d.accountId, name: 'Di' }, 'oath', null);
   const before = d.ch.skills.swordsmanship.v; d.hp = 3; assert.equal(w.target(c.characterId, d.nid), null); fightTo(w, () => d.ghost); w.target(c.characterId, null);

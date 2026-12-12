@@ -44,12 +44,12 @@ export interface Spot { x: number; y: number; sect?: number }
 /* BW-07: a side's offices and a held town's */
 export interface Election { ph: 'none' | 'stand' | 'vote'; until: number; cands: { id: string; name: string }[]; votes: Record<string, string> }
 export interface SideOffice { cmd: string | null; cmdName: string; since: number; nextAt: number; tithe: number; titheAt: number | null; procAt: number | null; elect: Election }
-export interface TownOffice { sheriff: string | null; steward: string | null; tax: number; taxAt: number | null; guards: number; upkeepAt: number }
+export interface TownOffice { sheriff: string | null; steward: string | null; tax: number; taxAt: number | null; guards: number; upkeepAt: number; hireAt?: number | null }
 /* what changed in the offices, for the world to tell */
 export interface OfficeNews { k: 'electOpen' | 'voteOpen' | 'elected' | 'noCands' | 'unpaid' | 'guards'; side: Side; town?: string; who?: string; n?: number }
 const newElection = (): Election => ({ ph: 'none', until: 0, cands: [], votes: {} });
 const newSideOffice = (): SideOffice => ({ cmd: null, cmdName: '', since: 0, nextAt: 0, tithe: 0, titheAt: null, procAt: null, elect: newElection() });
-const newTownOffice = (): TownOffice => ({ sheriff: null, steward: null, tax: 0, taxAt: null, guards: 0, upkeepAt: 0 });
+const newTownOffice = (): TownOffice => ({ sheriff: null, steward: null, tax: 0, taxAt: null, guards: 0, upkeepAt: 0, hireAt: null });
 /* what changed in a standard, for the world to tell (k: the journal line's kind) */
 export interface StdNews { k: 'returned' | 'rescued' | 'turned' | 'captured' | 'dropped' | 'picked' | 'plinth' | 'stolen'; town: string; side?: Side | null; who?: string }
 const DAY = 864e5;
@@ -225,7 +225,12 @@ export class Banner {
   highCount(side: Side): number { let n = 0; const r = this.ranksOf(side); for (const id in r) if (r[id] >= BN.CFG.voteRank) n++; return n; }
   /* an active (not resigning) member of `side`, or null */
   active(id: string): Sworn | null { const m = this.members.get(id), now = this.clock(); return m && BN.sideNow(m, now) && !BN.resigning(m, now) ? m : null; }
-  mayVote(id: string): boolean { const m = this.active(id); return !!m && BN.mayVote(this.rank(id), this.highCount(m.side)); }
+  /* rank 6 and up; under the open rule (few of rank 6) only a member sworn 3 days (security review H1: no fresh alts) */
+  mayVote(id: string): boolean {
+    const m = this.active(id); if (!m) return false; const r = this.rank(id);
+    if (r >= BN.CFG.voteRank) return true;
+    return BN.mayVote(r, this.highCount(m.side)) && this.clock() - m.at >= BN.CFG.voteAgeMs;
+  }
   /* stand for commander (refusal or null) */
   stand(id: string): string | null {
     const m = this.active(id); if (!m) return 'Only a sworn member of a side may stand.';
@@ -241,6 +246,7 @@ export class Banner {
     if (!this.mayVote(id)) return `Only those of rank ${BN.CFG.voteRank} and up may vote.`;
     if (e.votes[id]) return 'You have voted already.';
     if (!e.cands.some(c => c.id === cand)) return 'Choose one of those who stand.';
+    for (const v of Object.keys(e.votes)) { const o = this.members.get(v); if (o && this.sameAddress(o.acc, m.acc)) return 'Someone from your home has voted already.'; }   // review H1: one vote a household
     e.votes[id] = cand; return null;
   }
   setTithe(id: string, pct: number): string | null {
@@ -268,10 +274,11 @@ export class Banner {
     const m = this.active(id); if (!m) return 'Only a sworn member of a side may do that.';
     const t = this.heldTown(town, m.side); if (!t) return 'Your side does not hold that town.';
     if (t.sheriff !== id && !this.isCommander(id)) return 'Only the town\'s sheriff or the commander hires its guards.';
-    if (n < 0) { if (!t.guards) return 'No guards keep that standard.'; t.guards--; return null; }
+    const now = this.clock(); if (t.hireAt !== undefined && t.hireAt !== null && now - t.hireAt < BN.CFG.hireEveryMs) return 'The guards of that town were changed within the hour.';
+    if (n < 0) { if (!t.guards) return 'No guards keep that standard.'; t.guards--; t.hireAt = now; return null; }
     if (t.guards >= BN.CFG.guardMax) return `At most ${BN.CFG.guardMax} guards keep one standard.`;
     if (this.treasury[m.side] < BN.CFG.guardHire) return `The treasury needs ${BN.CFG.guardHire} marks to hire a guard.`;
-    this.treasury[m.side] -= BN.CFG.guardHire; if (!t.guards) t.upkeepAt = this.clock() + DAY; t.guards++; return null;
+    this.treasury[m.side] -= BN.CFG.guardHire; if (!t.guards) t.upkeepAt = now + DAY; t.guards++; t.hireAt = now; return null;
   }
   setTax(id: string, town: string, pct: number): string | null {
     const m = this.active(id); if (!m) return 'Only a sworn member of a side may do that.';
@@ -306,7 +313,7 @@ export class Banner {
         if (!e.cands.length) { o.elect = newElection(); o.nextAt = now + BN.CFG.retryMs; out.push({ k: 'noCands', side }); }
         else { e.ph = 'vote'; e.until = now + BN.CFG.voteMs; out.push({ k: 'voteOpen', side }); }
       } else if (e.ph === 'vote' && now >= e.until) {
-        const votes: Record<string, string> = {}; for (const v in e.votes) if (this.active(v)?.side === side) votes[v] = e.votes[v];
+        const votes: Record<string, string> = {}; for (const v in e.votes) if (this.active(v)?.side === side && this.mayVote(v)) votes[v] = e.votes[v];   // a vote counts if its voter still may
         const cands = e.cands.filter(c => this.active(c.id)?.side === side), w = BN.tally(cands, votes, (id: string) => this.members.get(id)?.kp || 0);
         o.elect = newElection();
         if (w) { const c = cands.find(x => x.id === w.id)!; o.cmd = c.id; o.cmdName = this.members.get(c.id)?.name || c.name; o.since = now; o.nextAt = now + BN.CFG.termMs - BN.CFG.standMs - BN.CFG.voteMs; out.push({ k: 'elected', side, who: c.id }); }
@@ -445,6 +452,7 @@ export class Banner {
       const t = r && typeof r.town === 'string' ? this.towns.get(r.town) : undefined, s = t ? this.standards.get(r.town) : undefined; if (!t || !s || !s.holder) continue;
       const mem = (v: unknown) => { const x = id(v); return x && this.members.get(x)?.side === s.holder ? x : null; };
       t.sheriff = mem(r.sheriff); t.steward = mem(r.steward); t.tax = BN.CFG.taxSteps.includes(r.tax) ? r.tax : 0; t.taxAt = fin(r.taxAt) ? Math.min(now, r.taxAt) : null;
+      t.hireAt = fin(r.hireAt) ? Math.min(now, r.hireAt) : null;
       t.guards = Number.isSafeInteger(r.guards) ? Math.max(0, Math.min(BN.CFG.guardMax, r.guards)) : 0; t.upkeepAt = fin(r.upkeepAt) ? Math.min(now + DAY, r.upkeepAt) : now + DAY;
     }
   }

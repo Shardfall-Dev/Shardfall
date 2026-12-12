@@ -249,7 +249,7 @@ test('BW-05/06 the row: version 1 rows load with no points; anything malformed i
   for (let i = 0; i < BANNER.maxMembers + 10; i++) { const m = F.swear({ id: '00000000-0000-4000-8000-' + String(i).padStart(12, '0'), acc: 'account-' + 'x'.repeat(30) + i, name: 'N'.repeat(40) }, i % 2 ? 'oath' : 'pact', 123456);
     if (!m) break; m.kp = 999999; m.marks = 9999999; m.giftAt = 1_799_999_999_999; m.rec = Array.from({ length: 5 }, (_, j) => ({ acc: 'account-' + 'y'.repeat(30) + j, at: 1_799_999_999_000 })); m.ad = Array.from({ length: 4 }, (_, j) => ['abcdef012345678' + j, 1_799_999_999_000] as [string, number]); }
   assert.equal(F.members.size, BANNER.maxMembers); assert.ok(JSON.stringify(F.pack()).length < 2e6, 'under 2 MB: ' + JSON.stringify(F.pack()).length);
-  const sys = bannerSystem(() => B); assert.equal(sys.version, 2); sys.restore({ version: 1, data: { members: [] } }); assert.throws(() => sys.restore({ version: 3, data: { members: [] } }));
+  const sys = bannerSystem(() => B); assert.equal(sys.version, 3); sys.restore({ version: 1, data: { members: [] } }); assert.throws(() => sys.restore({ version: 4, data: { members: [] } }));
 });
 
 test('protocol: give, take, place; thief steal with a standard', () => {

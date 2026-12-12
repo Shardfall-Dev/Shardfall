@@ -2623,7 +2623,7 @@ function owOpenCounter(e) {
 /* what the server shows at the counter: the bank's contents (into P.bank, which the game's bank panel draws), or a shop's prices */
 function owCounter(p) {
   const W = ONW, e = W.remotes.get(p.nid); if (!e || e.kind !== 'npc') return;
-  const tax = Number.isSafeInteger(p.tax) && p.tax >= -100 && p.tax <= 100 ? p.tax : 0, taxed = v => v + (tax > 0 ? Math.ceil(v * tax / 100) : -Math.floor(v * -tax / 100));   // BW-07: a held town's tax on what the shop sells
+  const tax = Number.isSafeInteger(p.tax) && p.tax >= -100 && p.tax <= 100 ? p.tax : 0, taxed = v => v + (tax > 0 ? Math.floor(v * tax / 100) : -Math.floor(v * -tax / 100));   // BW-07: a held town's tax on what the shop sells
   W.counter = { nid: p.nid, kind: p.kind, stock: p.stock ? (tax ? p.stock.map(r => Object.assign({}, r, { price: taxed(r.price | 0) })) : p.stock) : null, offers: p.offers || null, lessons: p.lessons || null, gold: p.gold, purse: Number.isFinite(p.purse) ? p.purse : undefined, tax };   // D-03: what the keeper can pay
   if (tax && !(W.taxSeen === p.nid)) { W.taxSeen = p.nid; log(`This town is held in the banner war: its tax on what shops sell is ${tax > 0 ? '+' : ''}${tax} % (shown in the prices).`, '#e0c070'); }
   if (typeof p.say === 'string' && p.say) { say(e, p.say); log(p.say, '#ffb070'); }   // D-03: a sale cut short by the purse

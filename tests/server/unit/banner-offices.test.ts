@@ -96,7 +96,7 @@ const cmd = (w: World, a: Actor, p: any) => { (w as any).bannerCds.delete(a.char
 /* a side of n members (Kay first), the stones where the test stands, a town held by the Oath */
 function side(n = 3) {
   const env = world(), o = spot(env.w), { w } = env, W = war(w, o), list: Actor[] = [];
-  for (let i = 0; i < n; i++) { const a = join(w, 'Oa' + i, o.x, o.y, person(true)); list.push(a); W.BB.swear({ id: a.characterId, acc: a.accountId, name: 'Oa' + i }, 'oath', null); }
+  for (let i = 0; i < n; i++) { const a = join(w, 'Oa' + i, o.x, o.y, person(true)); list.push(a); W.BB.swear({ id: a.characterId, acc: a.accountId, name: 'Oa' + i }, 'oath', null)!.at -= 4 * DAY; }   // sworn long enough to vote under the open rule
   w.step();
   W.BB.pedestals = [{ town: 'mynoc', x: o.x, y: o.y + 4, sect: 0 }];
   const S = W.BB.standard('mynoc')!; S.holder = 'oath'; S.heldUntil = W.at() + 3 * DAY;
@@ -149,6 +149,10 @@ test('BW-07 an election nobody stood in is tried again a day later; ties go to t
   BB.officesStep(); move(DAY + 1); BB.officesStep(); assert.equal(BB.offices.oath.elect.ph, 'none'); assert.equal(BB.offices.oath.cmd, null);
   assert.ok(BB.offices.oath.nextAt > BB.now() + DAY - 10);
   assert.deepEqual(BN.tally([{ id: 'a' }, { id: 'b' }], {}, id => id === 'b' ? 5 : 1), { id: 'b', votes: 0 });
+  { const e = side(3), [x, y, z] = e.list; e.BB.officesStep(); assert.equal(cmd(e.w, x, { op: 'stand' }), null); e.move(DAY + 1); e.BB.officesStep();
+    e.BB.members.get(z.characterId)!.at = e.at(); assert.match(cmd(e.w, z, { op: 'vote', id: x.characterId })!, /rank 6/, 'sworn today: no vote under the open rule');
+    e.w.bannerAddress(x.characterId, '10.1.1.1'); e.w.bannerAddress(y.characterId, '10.1.1.1');
+    assert.equal(cmd(e.w, x, { op: 'vote', id: x.characterId }), null); assert.match(cmd(e.w, y, { op: 'vote', id: x.characterId })!, /from your home/, 'one vote a household'); }
   assert.equal(BN.mayVote(1, 2), true, 'fewer than 3 of rank 6+: everyone'); assert.equal(BN.mayVote(1, 3), false); assert.equal(BN.mayVote(6, 50), true);
   void list;
 });
@@ -164,17 +168,19 @@ test('BW-07 a held town: the commander names a sheriff and a steward; guards hir
   assert.match(cmd(w, s, { op: 'hire', town: 'mynoc' })!, /treasury needs 1000/);
   BB.treasury.oath = 5000;
   assert.match(cmd(w, t, { op: 'hire', town: 'mynoc' })!, /sheriff or the commander/);
-  assert.equal(cmd(w, s, { op: 'hire', town: 'mynoc' }), null); assert.equal(cmd(w, s, { op: 'hire', town: 'mynoc' }), null);
+  assert.equal(cmd(w, s, { op: 'hire', town: 'mynoc' }), null); assert.match(cmd(w, s, { op: 'hire', town: 'mynoc' })!, /within the hour/, 'one change an hour: no burning the treasury');
+  move(HOUR); assert.equal(cmd(w, s, { op: 'hire', town: 'mynoc' }), null);
   assert.equal(BB.treasury.oath, 3000); assert.equal(journal(w, 'banner.hire').length, 2); assert.equal(journal(w, 'banner.hire')[1].detail.marks, -1000);
   const guards = () => [...(w as any).bannerGuards.values()].flatMap((g: any) => g.w.list);
   assert.equal(guards().length, 2, 'two guards stand at the standard'); assert.ok(guards().every((g: any) => g.bs === 'o' && Math.hypot(g.s.x - o.x, g.s.y - o.y - 4) < 5));
   /* an enemy beside the standard is a foe; an unsworn character is not */
   const pa = join(w, 'Pat', o.x, o.y + 5), un = join(w, 'Una', o.x + 1, o.y + 5); w.step(); BB.swear({ id: pa.characterId, acc: pa.accountId, name: 'Pat' }, 'pact', null);
+  assert.equal((w as any).sideFoe(pa, 'oath'), null, 'not the moment it came into the world'); move(3 * MIN);
   assert.ok((w as any).sideFoe(pa, 'oath')); assert.equal((w as any).sideFoe(un, 'oath'), null); assert.equal((w as any).sideFoe(s, 'oath'), null);
   const hp0 = pa.hp; for (let i = 0; i < 400 && pa.hp === hp0 && !pa.ghost; i++) w.step();
   assert.ok(pa.hp < hp0 || pa.ghost, 'the side\'s guards go for the enemy'); assert.equal(un.hp > 0 && !un.ghost, true);
   /* upkeep: 250 a guard a day; unpaid guards go home */
-  move(DAY + 1); BB.officesStep(); assert.equal(BB.treasury.oath, 2500);
+  move(DAY + 1 - HOUR - 3 * MIN); BB.officesStep(); assert.equal(BB.treasury.oath, 2500);
   BB.treasury.oath = 300; move(DAY + 1); const n = BB.officesStep(); assert.equal(BB.heldTown('mynoc', 'oath')!.guards, 1); assert.equal(BB.treasury.oath, 50); assert.ok(n.some(x => x.k === 'unpaid'));
   (w as any).bannerGuardsSync('realm'); assert.equal(guards().length, 1);
   /* the tax: the steward sets it twice a day at most */
@@ -223,6 +229,8 @@ test('BW-08 the quartermaster: a piece sworn for war marks takes the side\'s col
   for (const s of ['head', 'chest', 'hands', 'feet'] as const) { const it = SF.newItem('cloak', 1); it.sworn = { side: 'oath', by: k.characterId, until: BB.now() + DAY }; k.ch.equip[s] = it; }
   const one = SF.EQ.make('plate_leggings', { origin: 'npc' }); one.sworn = { side: 'oath', by: k.characterId, until: BB.now() + DAY }; k.ch.pack.items.push(one); w.inventoryChanged(k, true);
   assert.match(w.item(k.characterId, { op: 'equip', item: one.sid } as any)!, /lets you wear 4 sworn pieces/, 'rank 1: 4 at once (arms + 4 more is past it)');
+  { const worn = SF.EQ.make('plate_leggings', { origin: 'npc' }); k.ch.equip.legs = worn; w.inventoryChanged(k, true); BB.members.get(k.characterId)!.marks = 5000;
+    assert.match(cmd(w, k, { op: 'gear', item: worn.sid })!, /take it off first/, 'no swearing past the cap while worn'); k.ch.equip.legs = null; BB.members.get(k.characterId)!.marks = 0; }
   for (const s of ['head', 'chest', 'hands', 'feet'] as const) k.ch.equip[s] = null;
   /* theft: never a sworn piece */
   const pick: any = stealPick(SF, [plate], undefined, 1000, () => .5); assert.ok('why' in pick);
