@@ -208,7 +208,9 @@ a.ccb{display:flex;align-items:center;justify-content:center;text-decoration:non
 @media (max-width:620px){.onpage{margin:6px;padding:12px}.onlobby{grid-template-columns:1fr}.ontop{gap:6px;padding:6px 8px}.ontop .ccmark{display:none}}
 @media (max-height:500px){.onpage{margin:6px}.oncard{min-height:110px}.onport{width:48px;height:96px}}
 /* ---- the online world (src/online.js): only walking is live; actions that would change the world are hidden ---- */
-body.online:not(.online-fight) #b-atk, body.online .slot, body.online #b-page, body.online #b-int, body.online #b-cancel, body.online #b-menu, body.online #obj { display: none !important; }
+body.online:not(.online-fight) #b-atk, body.online #b-menu, body.online #obj { display: none !important; }
+/* QA-434 W3: the hotbar, bar page, Interact and Cancel come back once the server holds items (online-items, src/online.js): they were still hidden from the walking-only days, so a phone player had no way to use a bandage or press Interact */
+body.online:not(.online-items) .slot, body.online:not(.online-items) #b-page, body.online:not(.online-items) #b-int, body.online:not(.online-items) #b-cancel { display: none !important; }
 #owbar{position:fixed;left:50%;top:max(8px,env(safe-area-inset-top));transform:translateX(-50%);z-index:40;display:flex;align-items:center;gap:10px;padding:6px 10px 6px 12px;border:1px solid var(--brass);border-radius:8px;
   background:linear-gradient(rgba(58,40,24,.94),rgba(23,13,7,.94));color:#f3e6c8;font:13px var(--px);box-shadow:0 4px 14px rgba(0,0,0,.5);white-space:nowrap}
 body.online #tgt,body.online #ghost{top:calc(env(safe-area-inset-top) + 56px)}   /* below the online bar */
@@ -230,7 +232,8 @@ body.online #panel{top:calc(50% + 26px);max-height:min(88vh,calc(100vh - 76px))}
 /* MP-08h-03: the House sign button by a house's door (carved wood, above the bottom bar, never over the HUD's middle) */
 #hssign{position:fixed;left:50%;bottom:max(96px,calc(env(safe-area-inset-bottom) + 96px));transform:translateX(-50%);z-index:40;min-height:36px;max-width:min(320px,calc(100vw - 24px));overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #hsbar[hidden]{display:none}   /* the id rule's display:flex would otherwise keep the bar up after Cancel or Place */
-@media (max-height:520px){#hsbar{top:max(8px,env(safe-area-inset-top));bottom:auto;gap:3px;padding:5px 10px}#hsbar .hsb button{padding:4px 10px;min-height:34px}}   /* phones held sideways: the bar goes to the top so the house preview ahead of you stays in sight */
+@media (pointer:coarse){#hsbar .hsb button,#hsbar .hsh button{min-height:40px;min-width:40px}}
+@media (max-height:520px){#hsbar{top:auto;bottom:max(8px,env(safe-area-inset-bottom));left:calc(env(safe-area-inset-left) + 70px);right:calc(env(safe-area-inset-right) + 214px);transform:none;flex-direction:row;flex-wrap:wrap;justify-content:center;gap:2px 10px;padding:4px 10px}#hsbar .hsb button{padding:4px 10px;min-height:40px}#hsbar .hsh button{min-height:40px;min-width:40px}#hsbar .hsm{max-width:none;flex:1 1 100%}}   /* phones held sideways (QA-434 W3): the bar was at the top, over the online bar; it now sits low, between the Say button and the action buttons, so the house preview ahead of you stays in sight */
 /* attribute lock buttons (Character page and paper doll) */
 .lk{min-width:30px;min-height:30px;padding:0 4px;border-radius:5px;border:1px solid var(--edge);background:#14203a;color:var(--ink);font:12px var(--px);vertical-align:middle;cursor:pointer}
 .lk-hold{color:#f0c040}.lk-lower{color:#ff8a6a}
@@ -241,7 +244,7 @@ body.online #panel{top:calc(50% + 26px);max-height:min(88vh,calc(100vh - 76px))}
 #ccerr{min-height:20px;margin-top:8px}
 body.portrait #tgt{left:8px;top:calc(env(safe-area-inset-top) + 142px);width:calc(100vw - 16px)}
 body.portrait #log{top:auto;bottom:calc(env(safe-area-inset-bottom) + 240px);width:70vw}
-body.portrait #act{transform:scale(.86);transform-origin:bottom right}
+body.portrait #act{transform:scale(.96);transform-origin:bottom right}
 body.portrait.mirror #act{transform-origin:bottom left}
 body.portrait #ghost{left:8px;top:calc(env(safe-area-inset-top) + 112px);width:calc(100vw - 16px)}
 @media(max-width:700px){.ccgrid{grid-template-columns:1fr}}

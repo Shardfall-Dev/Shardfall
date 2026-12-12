@@ -51,11 +51,11 @@ with sync_playwright() as p:
     check('Too near a road.' in r['txt'] and 'Granite hall' in r['txt'], 'the bar names the plan and the reason the ground refused', r)
     check(r['side'] == 'E' and r['plan'] != 'hall_granite' and r['hidden'], 'Turn moves the door, the rod cycles the plans, Cancel hides the bar', r)
     check(pg.evaluate("() => getComputedStyle(document.querySelector('#hsbar')).display") == 'none', 'the hidden bar is really gone from the screen (not kept up by its own display rule)')
-    # a phone held sideways: the bar sits at the top, clear of the preview ahead of the player in the middle of the screen
+    # a phone held sideways: the bar sits low, between the Say button and the action buttons (QA-434 W3: at the top it covered the online bar), clear of the preview ahead of the player in the middle of the screen
     pg.set_viewport_size({'width': 844, 'height': 390}); pg.wait_for_timeout(200)
     r = pg.evaluate("""() => { const { HSU, hsBarRender } = __SF; Object.assign(HSU, { on: true, plan: 'cottage_timber', side: 'S', rod: false, pin: null, ans: null }); hsBarRender();
-      const b = document.querySelector('#hsbar').getBoundingClientRect(); __SF.hsStop(); return { top: b.top, bottom: b.bottom, h: innerHeight }; }""")
-    check(r['bottom'] < r['h'] * 0.4, 'on a phone held sideways the survey bar sits in the top part of the screen', r)
+      const b = document.querySelector('#hsbar').getBoundingClientRect(); __SF.hsStop(); return { top: b.top, bottom: b.bottom, left: b.left, right: b.right, h: innerHeight, w: innerWidth }; }""")
+    check(r['top'] > r['h'] * 0.6 and r['left'] >= 64 and r['right'] <= r['w'] - 200, 'on a phone held sideways the survey bar sits low, between the Say button and the action buttons', r)
     pg.set_viewport_size({'width': 1280, 'height': 800}); pg.wait_for_timeout(200)
     # MP-08h-03: the kit door's leaf follows the server's door state; the sign window's body for an owner, a co-owner and a stranger
     r = pg.evaluate("""() => { const { hsSetAll, HSU, hsNews, DOORS } = __SF; const x0 = Math.round(__SF.P.x) + 8, y0 = Math.round(__SF.P.y) - 4, d0 = DOORS.length;
