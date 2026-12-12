@@ -5,7 +5,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="screen-orientation" content="landscape">
-<title>Shardfall v0.268</title>
+<title>Shardfall v0.270</title>
 
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@400;600;700&family=Alegreya+Sans:wght@400;500;700&family=Cinzel:wght@600;700&display=swap" rel="stylesheet">
@@ -7618,6 +7618,8 @@ const ENV_COL={"wall_saltstone_x": [[0, -0.075, 1, 0.075]], "wall_saltstone_z": 
   S.LAND_REACH = 3.5;      // leaving by a plank puts you on standable ground within this of it
   S.HELM_REACH = 3;        // the tillerman hears an order from anyone aboard (the key holder) within this of the deck
   S.HOLD_REACH = 2.2;      // the hold is opened from within this of its hatch (aboard)
+  S.NAV_R = 6;             // open water: within NAV_R tiles of water at least NAV_R from any land. Moats, town rivers and narrow creeks
+                           // (under about 12 tiles across) are left to boats and ferries; harbours, piers and coasts on the open sea stay
   S.POCKET_GAP = 14;       // tiles kept clear round every sealed pocket (dungeon levels, upper storeys): a ship never sails there
   S.BODY = 0.26;           // a body's radius (shared/collision.js BODY)
   S.SIDE_SPEED = 0.6;      // backing and sliding sideways go at this share of full speed
@@ -7678,6 +7680,29 @@ const ENV_COL={"wall_saltstone_x": [[0, -0.075, 1, 0.075]], "wall_saltstone_z": 
   /* ---- the sea ----
      sea: { W, H, water(tx, ty) → deep water a hull may cover, pockets: [[x0, y0, x1, y1], …] sealed areas (exclusive ends) }.
      The game passes its own tile test; the server (step 2) the exported world's. */
+  /* openSea(W, H, water) → Uint8Array, 1 where a ship may lie: water(tx, ty) tiles of a body wide enough to sail (owner decision
+     2026-12-12 via the coordinator: ships launch and sail in sea and harbour water only, never the castle moat or a town river).
+     Two chessboard distance passes: d = tiles to the nearest non-water; c = tiles to the nearest "core" (d >= NAV_R); open = c <= NAV_R.
+     A core is NAV_R from land, so the reach of a core never crosses land into a moat behind a wall. Game and server call the same. */
+  S.openSea = (W, H, water, R) => {
+    R = R || S.NAV_R; const N = W * H, d = new Int32Array(N), BIG = 1 << 20;
+    const pass = (a, seed) => {
+      for (let i = 0; i < N; i++) a[i] = seed(i);
+      for (let y = 0; y < H; y++) for (let x = 0, i = y * W; x < W; x++, i++) { let m = a[i]; if (!m) continue;
+        if (x > 0 && a[i - 1] + 1 < m) m = a[i - 1] + 1;
+        if (y > 0) { const j = i - W; if (a[j] + 1 < m) m = a[j] + 1; if (x > 0 && a[j - 1] + 1 < m) m = a[j - 1] + 1; if (x < W - 1 && a[j + 1] + 1 < m) m = a[j + 1] + 1; }
+        a[i] = m; }
+      for (let y = H - 1; y >= 0; y--) for (let x = W - 1, i = y * W + x; x >= 0; x--, i--) { let m = a[i]; if (!m) continue;
+        if (x < W - 1 && a[i + 1] + 1 < m) m = a[i + 1] + 1;
+        if (y < H - 1) { const j = i + W; if (a[j] + 1 < m) m = a[j] + 1; if (x < W - 1 && a[j + 1] + 1 < m) m = a[j + 1] + 1; if (x > 0 && a[j - 1] + 1 < m) m = a[j - 1] + 1; }
+        a[i] = m; }
+    };
+    const wet = new Uint8Array(N); for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) wet[y * W + x] = water(x, y) ? 1 : 0;
+    pass(d, i => wet[i] ? BIG : 0);   // the map's edge is not land: the outer seas stay open
+    const c = new Int32Array(N); pass(c, i => wet[i] && d[i] >= R ? 0 : BIG);
+    const out = new Uint8Array(N); for (let i = 0; i < N; i++) out[i] = wet[i] && c[i] <= R ? 1 : 0;
+    return out;
+  };
   S.tileOk = (sea, tx, ty) => {
     if (tx < 0 || ty < 0 || tx >= sea.W || ty >= sea.H) return false;
     for (const p of sea.pockets || []) if (tx >= p[0] - S.POCKET_GAP && tx < p[2] + S.POCKET_GAP && ty >= p[1] - S.POCKET_GAP && ty < p[3] + S.POCKET_GAP) return false;
@@ -22935,12 +22960,20 @@ Object.assign(LMD, {
     g.fillStyle = c[0]; g.globalAlpha = .55; annPoly(g, c[0], [[X - 12, Y], [X, Y - 6], [X + 12, Y], [X, Y + 6]]); g.globalAlpha = 1;
     (p.stds || []).forEach((sd, i) => { const ox = X - 6 + i * 8, oy = Y - 2 - i * 2, k = sd.turned ? c : BW_COL.town; g.fillStyle = '#5a3e22'; g.fillRect(ox - 1.5, oy - 80, 3, 80);   // standards turning on the plinth (BW-06)
       annPoly(g, k[0], [[ox + 1, oy - 76], [ox + 16, oy - 72], [ox + 14, oy - 42], [ox + 1, oy - 46]]); if (!sd.turned) { g.fillStyle = 'rgba(176,112,255,.5)'; g.fillRect(ox + 2, oy - 60, 11, 2); } }); },
-  bw_pedestal(g, p) { const X = SX(p.x, p.y), Y = SY(p.x, p.y), c = BW_COL[p.holder] || BW_COL.town; annShadow(g, X + 4, Y + 2, 16, 6);
-    annPoly(g, '#b2aea4', [[X - 12, Y - 2], [X, Y + 4], [X + 12, Y - 2], [X + 10, Y - 26], [X, Y - 22], [X - 10, Y - 26]]); annPoly(g, '#8c887e', [[X, Y + 4], [X + 12, Y - 2], [X + 10, Y - 26], [X, Y - 22]]);
-    annPoly(g, '#cfcbc0', [[X - 12, Y - 26], [X, Y - 32], [X + 12, Y - 26], [X, Y - 20]]);
-    if (p.empty) return;
-    g.fillStyle = '#5a3e22'; g.fillRect(X - 1.5, Y - 92, 3, 66); g.fillStyle = '#c9a646'; g.beginPath(); g.arc(X, Y - 94, 3, 0, 7); g.fill();
-    annPoly(g, c[0], [[X + 1, Y - 86], [X + 8, Y - 82], [X + 6, Y - 44], [X + 1, Y - 40]]); g.fillStyle = c[1]; g.fillRect(X + 2, Y - 70, 5, 2); g.fillRect(X + 2, Y - 58, 4, 2); },
+  bw_pedestal(g, p) { const X = SX(p.x, p.y), Y = SY(p.x, p.y), c = BW_COL[p.holder] || BW_COL.town; annShadow(g, X + 4, Y + 3, 24, 9);   // playtest 2026-12-12: a town standard in the strongholds' stone, at the banner stone's scale
+    // two worn steps, as the plinths (the strongholds' palette)
+    annPoly(g, '#9a968c', [[X - 22, Y - 1], [X, Y - 12], [X + 22, Y - 1], [X, Y + 10]]); annPoly(g, '#77736a', [[X - 22, Y - 1], [X, Y + 10], [X, Y + 15], [X - 22, Y + 4]]); annPoly(g, '#5f5c55', [[X, Y + 10], [X + 22, Y - 1], [X + 22, Y + 4], [X, Y + 15]]);
+    annPoly(g, '#a6a297', [[X - 14, Y - 6], [X, Y - 13], [X + 14, Y - 6], [X, Y + 1]]); annPoly(g, '#827e74', [[X - 14, Y - 6], [X, Y + 1], [X, Y + 5], [X - 14, Y - 2]]); annPoly(g, '#67645c', [[X, Y + 1], [X + 14, Y - 6], [X + 14, Y - 2], [X, Y + 5]]);
+    // the block, as the banner stone: lit west face, shaded east face, a capstone, the town's mark cut in it
+    annPoly(g, '#8a877e', [[X - 9, Y - 4], [X, Y], [X, Y - 34], [X - 9, Y - 38]]); annPoly(g, '#6d6a62', [[X, Y], [X + 9, Y - 4], [X + 9, Y - 38], [X, Y - 34]]);
+    annPoly(g, '#b2aea4', [[X - 11, Y - 38], [X, Y - 43], [X + 11, Y - 38], [X, Y - 33]]); annPoly(g, '#8c887e', [[X - 11, Y - 38], [X, Y - 33], [X, Y - 31], [X - 11, Y - 36]]); annPoly(g, '#716e66', [[X, Y - 33], [X + 11, Y - 38], [X + 11, Y - 36], [X, Y - 31]]);
+    g.fillStyle = 'rgba(30,26,22,.55)'; g.fillRect(X - 6, Y - 26, 4, 1); g.fillRect(X - 5, Y - 23, 2, 6); g.fillRect(X - 7, Y - 20, 6, 1);   // a carved cross-mark
+    g.fillStyle = c[1]; g.fillRect(X + 3, Y - 26, 3, 3);   // the holder's stud (the town's bronze while it is home)
+    // the iron socket and the pole, the crossbar and the hanging standard (as the banner stone's); bare: an empty socket and a hanging chain
+    g.fillStyle = '#3c3f44'; g.fillRect(X - 3, Y - 47, 6, 6);
+    if (p.empty) { g.fillStyle = '#2c2e32'; g.fillRect(X - 1, Y - 46, 2, 2); g.strokeStyle = '#55585e'; g.lineWidth = 1; g.beginPath(); g.moveTo(X + 3, Y - 44); g.quadraticCurveTo(X + 8, Y - 36, X + 9, Y - 30); g.stroke(); return; }
+    g.fillStyle = '#4a3418'; g.fillRect(X - 1.5, Y - 112, 3, 66); g.fillRect(X - 15, Y - 104, 30, 3); g.fillStyle = '#c9a646'; g.beginPath(); g.arc(X, Y - 114, 3, 0, 7); g.fill(); g.fillRect(X - 16.5, Y - 104.5, 3, 4); g.fillRect(X + 13.5, Y - 104.5, 3, 4);
+    bwBanner(g, X - 12, Y - 101, c, 24, 34, 1.2); g.fillStyle = c[2]; g.fillRect(X - 3, Y - 82, 6, 6); },
   bw_fallen(g, p) { const X = SX(p.x, p.y), Y = SY(p.x, p.y), c = BW_COL.town; annShadow(g, X, Y + 2, 26, 6);   // a standard on the ground (BW-06)
     g.strokeStyle = '#5a3e22'; g.lineWidth = 3; g.beginPath(); g.moveTo(X - 26, Y + 4); g.lineTo(X + 24, Y - 6); g.stroke();
     annPoly(g, c[0], [[X - 4, Y], [X + 18, Y - 5], [X + 20, Y + 6], [X - 2, Y + 10]]); g.fillStyle = '#b070ff'; g.globalAlpha = .35 + .25 * Math.sin(GT * 4); g.beginPath(); g.ellipse(X, Y + 2, 28, 10, 0, 0, 7); g.fill(); g.globalAlpha = 1; },
@@ -22975,7 +23008,8 @@ for (const d of SHX.ITEMS()) { SF.ITEMS[d.id] = { id: d.id, n: d.n, kg: d.kg, ca
 function shipSea() {
   if (SHIPV.sea) return SHIPV.sea;
   const pockets = LEVELS.map(L => [L.x0, L.y0, L.x0 + LV, L.y0 + LV]); if (typeof STOREY_SEA !== 'undefined') pockets.push([STOREY_SEA.x0, STOREY_SEA.y0, STOREY_SEA.x1, STOREY_SEA.y1]);
-  return SHIPV.sea = { W, H, water: (x, y) => tAt(x, y) === T.WA && !VOID[y * W + x], pockets };
+  const open = SHX.openSea(W, H, (x, y) => tAt(x, y) === T.WA && !VOID[y * W + x]);   // sea and harbour water only, never a moat or a town river
+  return SHIPV.sea = { W, H, water: (x, y) => open[y * W + x] === 1, pockets };
 }
 const shipById = id => SHIPV.list.find(s => s.id === id) || null;
 const shipOf = e => e && e.ship ? shipById(e.ship) : null;
@@ -26742,7 +26776,7 @@ if (typeof window !== 'undefined' && window.__GM) Object.assign(window.__GM, { i
   };
   return M;
 });
-const SF_RELEASE = {"build":"0.268","protocol":8,"rules":"5acba39b3918253af98ca47dcb3456cc613795912cc408e3703bad0390b23640"};
+const SF_RELEASE = {"build":"0.270","protocol":8,"rules":"5acba39b3918253af98ca47dcb3456cc613795912cc408e3703bad0390b23640"};
 /* ---------- online play (Server Foundation v1): accounts, the online roster and the alpha presence lobby ----------
    The title screen offers Play Offline (the single-player game, saved in this browser, exactly as before) and Play Online.
    Online talks to the Shardfall server on the same origin (server/; docs/server/). It never reads or writes the offline save
@@ -28808,6 +28842,7 @@ function owBannerPanel() {
     if (a.later) h += `<p class="note">${a.later | 0} away will be asked when they next come into the world.</p>`;
     h += `<div class="acts">${btn('bwconfirm', 'Swear the guild', {}, 'ac')}${btn('bwview', 'Not now', {})}</div>`;
   } else if (far) h += '<p class="note">Stand at the banner stone to swear or resign.</p>';
+  else if (!mine && ghActive()) h += `<div class="acts"><button class="btn sm" disabled aria-disabled="true" title="Greenhands cannot join the war">Swear to the ${esc(S.name)}</button></div><p class="note">Greenhands cannot join the war. Your Greenhand standing ends after 5 hours of play, or say "I renounce my Greenhand standing" twice to give it up now.</p>`;   // playtest 2026-12-12: greyed with its reason (the server refuses a Greenhand's swear)
   else if (!mine) h += `<div class="acts">${btn('bwswear', 'Swear to the ' + esc(S.name), {}, open[side] ? 'ac' : '')}</div><p class="note">Only one character of an account may be sworn. A guildmaster swears the whole guild; a member of a guild cannot swear alone. Leaving takes 7 days, and you may not swear again for 7 days after.</p>`;
   else if (!b.resigning) h += `<div class="acts">${btn('bwresign', b.guild ? 'Resign the guild from the side' : 'Resign from the side', {})}</div><p class="note">You stay sworn, and an enemy, for 7 days after you resign.</p>`;
   if (mine && !b.resigning) {   // BW-05: the daily gift to a member of your side you have chosen
