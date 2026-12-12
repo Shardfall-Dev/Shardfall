@@ -329,6 +329,7 @@ function los(a, b) { const d = Math.hypot(b.x - a.x, b.y - a.y), n = Math.ceil(d
 function moveIntent() {
   let vx = 0, vy = 0, want = 0;
   if (JOY.on && !P.dead) { const jx = JOY.x - JOY.x0, jy = JOY.y - JOY.y0, m = Math.hypot(jx, jy); if (m > 10) { const tx = jx / HW + jy / HH, ty = jy / HH - jx / HW, tm = Math.hypot(tx, ty); vx = tx / tm; vy = ty / tm; want = Math.min(1, m / 56); JOY.sprint = !!P.sprintOn || (SETTINGS.stickSprint && m > 70); } }
+  else if (typeof gpIntent === 'function' && GP.on && (GP.x || GP.y) && !P.dead && !CHAT.open) { const g = gpIntent(); if (g) { vx = g.vx; vy = g.vy; want = g.want; JOY.sprint = g.sprint; } }   // a controller's left stick (src/gamepad.js)
   else if (RMB.on && !P.dead && !CHAT.open) {   /* UO-style mouse walking (v0.82): hold the right button and walk toward the cursor; hold Shift to run */
     const ps = { x: (SX(P.x, P.y) - CAM.x) / CAM.f, y: (SY(P.x, P.y) - CAM.y) / CAM.f }, jx = RMB.x - ps.x, jy = RMB.y - ps.y, m = Math.hypot(jx, jy);
     if (m > RMB_DEAD) { const tx = jx / HW + jy / HH, ty = jy / HH - jx / HW, tm = Math.hypot(tx, ty); vx = tx / tm; vy = ty / tm; want = 1; JOY.sprint = !!KEYS.shift || !!P.sprintOn; } }
@@ -2090,7 +2091,7 @@ const TASKS = {
     if (!SF.count(P.pack, 'repairkit')) return log('You no longer have a repair kit.', '#ffb070');
     const rp = SF.repairPlan(it); if (!rp.ok) return log(cap1(rp.reason), '#ffb070'); if (!SF.removeQty(P.pack, 'repairkit', 1)) return log('You need a repair kit.');
     const rd = SF.SK.repairDiff(it.cond === undefined ? 100 : it.cond, it.maxc || 100);   // a badly worn piece is harder to mend (−25 … 100)
-    if (skillCheck(k, rd - 25, rd + 25)) { const r = SF.EQ.repairItem(P, { uid: it.uid, skill: sv(k), rng: R }); log(r.ok ? `Repaired to ${r.maxc}/${r.maxc}.` + (r.lost ? ` The maximum drops by ${r.lost}.` : ' The maximum holds.') : r.reason, r.ok ? '#7ee08a' : '#ffb070'); } else log('The repair fails and the kit is used up.', '#ffb070'); renderPanel(); } };
+    if (skillCheck(k, rd - 25, rd + 25)) { const r = SF.EQ.repairItem(P, { uid: it.uid, skill: sv(k), rng: R }); if (r.ok) questEvent({ type: 'repair' }); log(r.ok ? `Repaired to ${r.maxc}/${r.maxc}.` + (r.lost ? ` The maximum drops by ${r.lost}.` : ' The maximum holds.') : r.reason, r.ok ? '#7ee08a' : '#ffb070'); } else log('The repair fails and the kit is used up.', '#ffb070'); renderPanel(); } };
 const magicName = it => SF.MAGIC_LOOT.describe(it);   // UOR-7: Shardfall's own tier names (src/equipment.js SF.MAGIC_LOOT.NAMES)
 /* chest traps (dungeon chests of the second and third tier): a poison needle or an explosion when the lid opens untouched */
 function springChestTrap(c) { const p = c.trap; c.trap = 0; c.trapSeen = false; snd('trap.spring', { key: 'P' }); if (R() < .5) { damagePlayer(Math.round(p / 4), null, 'phys', { quiet: 1 }); log('The chest explodes in your face!', '#ff8a6a'); FX.push({ k: 'boom', x: c.x + .5, y: c.y + .5, r: .8, t0: GT, dur: .5 }); } else { applyPoison(P, p >= 70 ? 3 : 2); log('A poison needle pricks your finger!', '#7be07b'); } }
@@ -2332,6 +2333,7 @@ T.CL = 32; T.SBR = 33; T.GV = 34; T.CP = 35; BLK[T.CL] = 1; LOSB[T.CL] = 1;
 /* Abeerdoom (v0.77): castle curtain wall, tall dressed grey stone (src/abeerdoom.js draws it) */
 T.CW = 36; BLK[T.CW] = 1; LOSB[T.CW] = 1; BLK[T.GV] = 1;
 const QUEST_CRAB = { x: LM.beacon.x + 4.5, y: LM.beacon.y + 4.5 };
+const BEACON_REWARD = { bandage: 5, gold: 40 };   // Brann's reward for A Light for the Quay (also the server's, src/online.js onQuestSource)
 
 function genBrine(r, carve, disc) {
   const L = LM;
@@ -2372,7 +2374,6 @@ function genBrine(r, carve, disc) {
 }
 
 /* ---------- starter quest: A Light for the Quay ---------- */
-SF.ITEMS.wick = { n: 'Dry wick', kg: .05, stack: 1, cat: 'quest' };
 MON.wreckcrab = { n: 'wreck crab', col: '#c0502a', size: .9, h: 28, hp: 34, atk: 35, def: 30, dmg: [3, 6], reach: 1.2, tele: .6, rec: 1.4, speed: 2.4, aggro: 6, leash: 9, armor: 15, diff: 30, loot: { shelldust: [1, 2], gold: [2, 6] }, skin: { meat: [1, 1] } };
 MON.skeleton = { n: 'drowned skeleton', col: '#c8b890', size: 1, h: 60, hp: 55, atk: 58, def: 50, dmg: [7, 11], reach: 1.3, tele: .5, rec: 1.1, speed: 3.6, aggro: 7, leash: 18, armor: 12, diff: 55, loot: { gold: [4, 16], bellshard: [0, 1], bone: [2, 5] } };
 SPAWNS.push({ type: 'skeleton', x: 540, y: 330, r: 11, max: 3, n: 0, next: 0 });
@@ -3529,10 +3530,10 @@ const PANELS = {
     h += '<div class="sec">Pack</div>'; for (const it of P.pack.items) if (SF.ITEMS[it.id].trade) h += `<div class="row">${rowIcon(it)}<span class="nm">${esc(iname(it))}</span>${it.id === 'bank_note' ? btn('notecash', 'Cash', { u: it.uid }, 'ac') : ''}${btn('dep', 'Deposit', { u: it.uid })}</div>`;
     for (const s of SF.EQ.SLOT_IDS) { const it = P.equip[s]; if (it && SF.ITEMS[it.id].trade) h += `<div class="row">${rowIcon(it)}<span class="nm">${esc(iname(it))} <span class="note">worn</span></span>${btn('depeq', 'Deposit', { s })}</div>`; }
     return [P.talkTo ? P.talkTo.name : 'Bank', h]; },
-  shop: () => { const n = P.talkTo; if (!npcAvail(n) || dist(n, P) > 4) return null; const stock = SHOPS[n.role] || [], work = gqHere(n), oc = typeof owShopNums === 'function' ? owShopNums(n) : null; const tab = PTAB || (work.some(id => gqReady(id) || (gq(id).s === 'done' && gqOwed(id))) ? 'work' : 'buy'); let h = `<div class="tabs">${btn('tab', 'Buy', { t: 'buy' }, tab === 'buy' ? 'ac' : '')}${btn('tab', 'Sell', { t: 'sell' }, tab === 'sell' ? 'ac' : '')}${SF.SK.TRAINERS[n.role] ? btn('tab', 'Lessons', { t: 'learn' }, tab === 'learn' ? 'ac' : '') : ''}${work.length ? btn('tab', 'Work' + (work.some(id => gq(id).s === 'none') ? ' !' : ''), { t: 'work' }, tab === 'work' ? 'ac' : '') : ''}${n.role === 'armourer' ? btn('tab', 'Repair', { t: 'repair' }, tab === 'repair' ? 'ac' : '') : ''}<span class="note" style="margin-left:auto">${SF.count(P.pack, 'gold')} gold${tab === 'sell' && (oc ? oc.purse !== undefined : mktPurse(n) !== null) ? ' · keeper has ' + (oc ? oc.purse : mktPurse(n)) : ''}</span></div>`;
+  shop: () => { const n = P.talkTo; if (!npcAvail(n) || dist(n, P) > 4) return null; const stock = SHOPS[n.role] || [], work = gqHere(n), oc = typeof owShopNums === 'function' ? owShopNums(n) : null; const tab = PTAB || (work.some(id => gqReady(id) || (gq(id).s === 'done' && gqOwed(id))) ? 'work' : 'buy'); let h = `<div class="tabs">${btn('tab', 'Buy', { t: 'buy' }, tab === 'buy' ? 'ac' : '')}${btn('tab', 'Sell', { t: 'sell' }, tab === 'sell' ? 'ac' : '')}${SF.SK.TRAINERS[n.role] ? btn('tab', 'Lessons', { t: 'learn' }, tab === 'learn' ? 'ac' : '') : ''}${work.length ? btn('tab', 'Work' + (work.some(id => gq(id).s === 'none') ? ' !' : ''), { t: 'work' }, tab === 'work' ? 'ac' : '') : ''}${SF.NPC_REPAIR.roles[n.role] ? btn('tab', 'Repair', { t: 'repair' }, tab === 'repair' ? 'ac' : '') : ''}<span class="note" style="margin-left:auto">${SF.count(P.pack, 'gold')} gold${tab === 'sell' && (oc ? oc.purse !== undefined : mktPurse(n) !== null) ? ' · keeper has ' + (oc ? oc.purse : mktPurse(n)) : ''}</span></div>`;
     if (tab === 'work') h += work.map(gqBlock).join('');
     else if (tab === 'learn') h += trainerRows(n);
-    else if (tab === 'repair') h += mypRepairRows();   // paid repairs at Mynoc's armourer (src/mynoc-people.js)
+    else if (tab === 'repair') h += mypRepairRows();   // paid repairs at a crafting keeper (SF.NPC_REPAIR; src/mynoc-people.js)
     else if (tab === 'buy') for (const id of oc && oc.stock ? oc.stock.map(r => r.itemDef) : stock) { const p = oc && oc.stock ? oc.stock.find(r => r.itemDef === id).price : mktPriceOf(n, id), left = oc && oc.stock ? (oc.stock.find(r => r.itemDef === id).left || '') : mktLeft(n, id), out = left === 'sold out'; const st = SF.ITEMS[id].stack; h += `<div class="row">${rowIcon({ id })}<span class="nm">${esc(SF.itemName({ id, qty: 1 }))}${left ? ` <span class="note">${left}</span>` : ''}</span><span class="v">${p} gp</span>${out ? '' : btn('buy', 'Buy', { id, n: 1 })}${st && !out ? btn('buy', '×10', { id, n: 10 }) : ''}</div>`; }   // v0.92: today's price and what is left (src/market.js); online the server's shelf (MP-04-01)
     else for (const it of P.pack.items) { if (!SF.ITEMS[it.id].trade || it.id === 'gold' || SF.ITEMS[it.id].nosell) continue; const p = oc && oc.offers ? oc.offers[it.sid] : mktSellPrice(n, it); if (p === undefined) continue; h += `<div class="row">${rowIcon(it)}<span class="nm">${esc(iname(it))}</span><span class="v">${p} gp ea</span>${btn('sell', 'Sell 1', { u: it.uid })}${it.qty > 1 ? btn('sell', 'All', { u: it.uid, all: 1 }) : ''}</div>`; }
     return [n.name, h]; },
@@ -3549,7 +3550,7 @@ function optionsPanel() {
   const onoff = (a, on) => btn(a, on ? 'On' : 'Off', {}, on ? 'ac' : '');
   let h = '<div class="sec">Interface</div>';
   h += row('Backpack style', seg('optbag', SETTINGS.bagStyle === 'grid' ? 'grid' : 'classic', [['classic', 'Classic'], ['grid', 'Grid']]), 'Classic: a leather bag where items lie where you put them, as in the old game. Grid: tidy tiles with names. Switching never changes what you carry.');
-  h += row('Window size', seg('optscale', uiScale(), [[.85, 'Small'], [1, 'Normal'], [1.15, 'Large']]));
+  h += row('Window size', seg('optscale', uiScale(), [[.85, 'Small'], [1, 'Normal'], [1.15, 'Large'], [1.3, 'Handheld']]), 'Handheld: bigger windows, health bars, log and buttons for a small sharp screen such as a Steam Deck.');
   h += row('Movable windows', onoff('optmove', SETTINGS.winMove !== false), 'Drag a window by its title bar.');
   h += row('Remember window positions', onoff('optremember', SETTINGS.winRemember !== false));
   h += row('Window layout', btn('optreset', 'Reset layout'), 'Puts every window back in its first place. Classic bag arrangements are kept.');
@@ -3581,7 +3582,7 @@ const ACT = {
   qaccept: () => { if (Q().beacon !== 0) return; if (!atBrann()) return; const r = SF.addItem(P.pack, SF.newItem('wick', 1), cap()); if (!r.ok) return log(`You have no room for the wick (${r.reason}).`, '#ffb070');
     Q().beacon = 1; snd('quest.accept'); log('Quest accepted: A Light for the Quay. You receive a dry wick.', '#ffe08a'); say(P.talkTo || QW(), 'Lantern Road, north. Stick to the road.'); closePanel(); save(); },
   qwick: () => { if (Q().beacon !== 1 || hasWick()) return; if (!atBrann()) return; const r = SF.addItem(P.pack, SF.newItem('wick', 1), cap()); if (!r.ok) return log(`You have no room for the wick (${r.reason}).`, '#ffb070'); log('The Quaywarden hands you another wick.', '#ffe08a'); closePanel(); save(); },
-  qturn: () => { if (Q().beacon !== 2) return; if (!atBrann()) return; const q = Q(); q.beacon = 3; q.owed = { bandage: 5, gold: 40 };   // done before paying: one reward only; what does not fit waits with Brann
+  qturn: () => { if (Q().beacon !== 2) return; if (!atBrann()) return; const q = Q(); q.beacon = 3; q.owed = Object.assign({}, BEACON_REWARD);   // done before paying: one reward only; what does not fit waits with Brann
     snd('quest.complete'); log('Quest complete: A Light for the Quay.', '#7ee08a'); payBeacon(true); log('Brine Road runs east to the gate. Past the gate pillars, full-loot wilderness rules begin.', '#ffb070'); save(); renderPanel(true); },
   qpay: () => { if (!atBrann()) return; payBeacon(); save(); renderPanel(true); },
   atk: toggleArm, war: () => toggleWar(), interact, bandother: () => firstAidOther(), allycmd: d => allyCommand(d.c),
@@ -3607,8 +3608,8 @@ const ACT = {
   depgold: () => { let g = 0; for (const it of P.pack.items.filter(i => i.id === 'gold')) if (SF.transfer(P.pack, P.bank, it.uid, it.qty).ok) g++; if (g) { snd('loot.coin'); questEvent({ type: 'trade', op: 'deposit' }); } save(); renderPanel(); },
   dep: d => { const it = findU(P.pack, d.u); if (it && SF.transfer(P.pack, P.bank, it.uid, it.qty).ok) questEvent({ type: 'trade', op: 'deposit' }); save(); renderPanel(); },
   depeq: d => { const r = SF.EQ.unequipItem(P, { slot: d.s }); if (!r.ok) return; SF.transfer(P.pack, P.bank, r.uid); questEvent({ type: 'trade', op: 'deposit' }); if (d.s === 'weapon') weaponChanged(); save(); renderPanel(); },
-  notewrite: () => { const el = document.getElementById('notegold'), n = el ? Math.floor(+el.value) : 0; const r = SF.writeNote(P.bank, P.pack, n, cap()); if (!r.ok) { log(r.reason, '#ffb070'); return; } NOTE_UI.v = n; log(`The banker writes you a note for ${SF.goldText(n)} gold.`, '#ffe08a'); snd('ui.page'); save(); renderPanel(); },
-  notecash: d => { const from = findU(P.pack, d.u) ? P.pack : P.bank, it = findU(from, d.u); const r = SF.cashNote(from, it, P.bank); if (!r.ok) { log(r.reason, '#ffb070'); return; } log(`The banker cashes your note: ${SF.goldText(r.gold)} gold into your bank.`, '#ffe08a'); snd('loot.coin'); save(); renderPanel(); },
+  notewrite: () => { const el = document.getElementById('notegold'), n = el ? Math.floor(+el.value) : 0; const r = SF.writeNote(P.bank, P.pack, n, cap()); if (!r.ok) { log(r.reason, '#ffb070'); return; } NOTE_UI.v = n; questEvent({ type: 'trade', op: 'note' }); log(`The banker writes you a note for ${SF.goldText(n)} gold.`, '#ffe08a'); snd('ui.page'); save(); renderPanel(); },
+  notecash: d => { const from = findU(P.pack, d.u) ? P.pack : P.bank, it = findU(from, d.u); const r = SF.cashNote(from, it, P.bank); if (!r.ok) { log(r.reason, '#ffb070'); return; } questEvent({ type: 'trade', op: 'cash' }); log(`The banker cashes your note: ${SF.goldText(r.gold)} gold into your bank.`, '#ffe08a'); snd('loot.coin'); save(); renderPanel(); },
   wd: d => { const it = findU(P.bank, d.u); if (!it) return; const r = SF.transfer(P.bank, P.pack, it.uid, it.qty, { cap: cap() }); if (!r.ok) log(r.reason, '#ffb070'); else questEvent({ type: 'trade', op: 'withdraw' }); save(); renderPanel(); },
   tab: d => { PTAB = d.t; renderPanel(true); snd('ui.page'); },
   buy: d => { const q = mktBuy(P.talkTo, d.id, +d.n, SF.count(P.pack, 'gold')); if (!q.ok) { renderPanel(); return log(q.reason, '#ffb070'); } const p = q.cost; const it = SF.EQ.isGear(d.id) || (SF.WEARABLE(d.id) && !SF.ITEMS[d.id].stack) ? SF.EQ.make(d.id, { origin: 'npc' }) : SF.newItem(d.id, +d.n, SF.ITEMS[d.id].stack ? null : { cond: 100 }); // v0.92: from the keeper's real stock at today's price (src/market.js); v0.68.1: pay first, then check the pack as it will really be (the coins weigh too); both happen or neither does
@@ -3924,6 +3925,45 @@ const GQD = {
       { t: 'Hide yourself (use Hiding from the abilities list and stay still until it works)', short: 'Hide successfully', need: 1, ev: e => e.type === 'hide' ? 1 : 0, at: () => gqNpc(GQD.HD1) }],
     reward: { gold: 10 }, done: '“There, and gone. Keep that for the day you need to be somewhere else. Mind the watch: I never saw you.”',
     next: 'More starter errands open in a later build.' },
+  /* Starter lessons, batch 4 (Stage 7): the crafting bench, the cooking fire, the banker's notes, the stable and worn gear. Steps count questEvent
+     'make' (crook, cooked fish), 'trade' {op: note | cash}, 'stable' {op: in | out} and 'repair' (server/src/world/quests.ts too). */
+  CR1: { id: 'CR1', guild: 'abjoinery', npc: 'carpenter', town: 'abeerdoom', giver: 'Edwin Hartwood', after: 'TJ1', skill: 'carpentry', min: 0, plain: true, n: 'A Shepherd’s Crook',
+    say: '“Logs are only the start. A joiner’s work is done at a workbench: stand beside one, open crafting, pick Carpentry and choose what to make. Each try may fail and eat the wood, so go slow. Here are three logs and a knife (if you have none). Make a shepherd’s crook at the bench in my shop; a tamer will thank you for it.”',
+    grant: [{ id: 'pine', qty: 3 }, { id: 'knife', qty: 1, ifNone: true }],
+    steps: [
+      { t: 'Make a shepherd’s crook at a workbench (crafting, Carpentry, Shepherd’s crook; a failed try uses up the logs)', short: 'Make a crook at a bench', need: 1, ev: e => e.type === 'make' && e.out === 'crook' ? e.qty : 0, at: () => gqNpc(GQD.CR1) }],
+    reward: { gold: 12 }, done: '“A fair crook. Keep it, sell it, or hand it to a tamer. Better pieces take more skill and better wood.”',
+    next: 'Dunstan Reel at the Fish Hall shows what a cooking fire is for (Fish on the Fire).' },
+  CK1: { id: 'CK1', guild: 'abfishhall', npc: 'fishmonger', town: 'abeerdoom', giver: 'Dunstan Reel', after: 'FS1', skill: 'cooking', min: 0, plain: true, n: 'Fish on the Fire',
+    say: '“A raw fish is half a meal. Stand beside any cooking fire, such as a kitchen hearth, an inn fire or your own campfire, open crafting, pick Cooking and cook the fish. Cooked food heals a little and sells for more. Here are two fish from the morning’s catch, and kindling in case you want a fire of your own outside the walls. Cook one for me.”',
+    grant: [{ id: 'fish', qty: 2 }, { id: 'kindling', qty: 2 }],
+    steps: [
+      { t: 'Cook a fish at a fire (stand beside a hearth or campfire, open crafting, Cooking, Cooked fish)', short: 'Cook a fish at a fire', need: 1, ev: e => e.type === 'make' && e.out === 'cookedfish' ? e.qty : 0, at: () => gqNpc(GQD.CK1) }],
+    reward: { gold: 10 }, done: '“Hot and good. Eat it when you are hurt, or sell it. Stews and pies come with practice.”',
+    next: 'More starter errands open in a later build.' },
+  NT1: { id: 'NT1', guild: 'abbank', npc: 'banker', town: 'abeerdoom', giver: 'Aldous Penwright', after: 'BK1', skill: 'itemidentification', min: 0, plain: true, n: 'A Note for the Road',
+    say: '“Gold is heavy and a killer may take it from your body. A bank note is a signed paper for a sum of your gold from the bank: write one here at the counter, carry it, hand it to a friend or a shop and whoever holds it may cash it at any banker. Write a note for a small sum, then cash it back. Mind that a note can be lost or stolen, like anything you carry.”',
+    grant: [],
+    steps: [
+      { t: 'Write a bank note at the banker’s counter (Notes, choose a sum)', short: 'Write a bank note', need: 1, ev: e => e.type === 'trade' && e.op === 'note' ? 1 : 0, at: () => gqNpc(GQD.NT1) },
+      { t: 'Cash a bank note at the counter (it can be yours or a friend’s)', short: 'Cash a bank note', need: 1, ev: e => e.type === 'trade' && e.op === 'cash' ? 1 : 0, at: () => gqNpc(GQD.NT1) }],
+    reward: { gold: 10 }, done: '“Signed, sealed and cashed. Pay a large debt with a note and your pack stays light.”',
+    next: 'More starter errands open in a later build.' },
+  ST1: { id: 'ST1', guild: 'abmews', npc: 'stable', town: 'abeerdoom', giver: 'Rolf Tanager', after: 'TM1', skill: 'animaltaming', min: 0, plain: true, n: 'A Stall for a Friend',
+    say: '“A tamed beast cannot go everywhere with you: dungeons and some roads are no place for it. Leave it in my stable for a fee (thirty gold, and a little each day past the first week); it waits for you in the stall and any stablemaster in the realm will hand it back. Bring your tamed hare or rat near me, open the stable here and board it. Then collect it again.”',
+    grant: [],
+    steps: [
+      { t: 'Board a tamed pet in the stable (talk to Rolf, then Stable; the pet must be close by; the fee is 30 gold)', short: 'Stable a pet', need: 1, ev: e => e.type === 'stable' && e.op === 'in' ? 1 : 0, at: () => gqNpc(GQD.ST1) },
+      { t: 'Collect it again from the stable', short: 'Collect your pet', need: 1, ev: e => e.type === 'stable' && e.op === 'out' ? 1 : 0, at: () => gqNpc(GQD.ST1) }],
+    reward: { gold: 30 }, done: '“Fed and rested. The fee is on me this once: it is a good habit to leave a hurt beast with a stablemaster.”',
+    next: 'More starter errands open in a later build.' },
+  RP1: { id: 'RP1', guild: 'abforgeyard', npc: 'smith', town: 'abeerdoom', giver: 'Tobias Ironhand', skill: 'blacksmithy', min: 0, plain: true, n: 'Mend What Wears',
+    say: '“Gear wears: every blow you take, every swing you make, takes a little off. See the condition in your pack. A worn piece protects less and breaks in the end, and each mending costs it a little of its best. Metal is mended at a forge or anvil with a repair kit, wood and cloth at a bench. Here is a chipped practice dagger, no good to a buyer, and three repair kits (a try can fail and uses up its kit). Take it to the anvil at the mine forge and mend it. Do not wait until your own gear is nearly gone.”',
+    grant: [{ id: 'dagger', qty: 1, starter: true, worn: .55 }, { id: 'repairkit', qty: 3 }],
+    steps: [
+      { t: 'Mend the chipped practice dagger at an anvil or forge with a repair kit (use the repair option on it in your pack; gear of your own wears the same way)', short: 'Mend the practice dagger', need: 1, ev: e => e.type === 'repair' ? 1 : 0, at: () => gqNpc(GQD.RP1) }],
+    reward: { gold: 15 }, done: '“Good as it will get. Mend early, mend often, and buy new when the maximum falls too low.”',
+    next: 'More starter errands open in a later build.' },
   /* Hearthwake (the winter launch event, shared/hearthwake.js, docs/design/HEARTHWAKE.md): Maud Ashgrove's three errands, in order,
      offered only while the feast runs (season); once taken they can be finished after it. Deliveries leave the pack (a sink), the
      greetings count 'talk', the restless dead count 'kill' by your own weapon (server/src/world/quests.ts too). */
@@ -4034,7 +4074,7 @@ function gqClaim(id) {
    All of it goes in or none of it does, so a full pack never half-starts a quest. */
 function gqGrantList(d) { const L = (d.grant || []).filter(g => !(g.ifNone && (findTool(g.id) || SF.count(P.pack, g.id)))); if (d.id === 'BW1' && !tutMelee(wDef()) && !P.pack.items.some(it => SF.ITEMS[it.id].wpn && tutMelee(SF.weaponOf(it)))) L.push({ id: 'sword', qty: 1, starter: true }); return L; }
 function gqGrant(L) { const added = [], c0 = P.pack, snap = c0.items.map(it => [it, it.qty]);   // snapshot: a refused grant puts the pack back exactly (same stacks, same metadata), never by item type
-  for (const g of L) { const it = SF.ITEMS[g.id].stack ? SF.newItem(g.id, g.qty || 1) : SF.EQ.isGear(g.id) ? SF.EQ.make(g.id, { origin: 'npc' }) : SF.newItem(g.id, 1); if (g.starter) it.starter = true;
+  for (const g of L) { const it = SF.ITEMS[g.id].stack ? SF.newItem(g.id, g.qty || 1) : SF.EQ.isGear(g.id) ? SF.EQ.make(g.id, { origin: 'npc' }) : SF.newItem(g.id, 1); if (g.starter) it.starter = true; if (g.worn) { it.maxc = it.maxc || 100; it.cond = Math.max(1, Math.round(it.maxc * g.worn)); }
     if (!SF.addItem(P.pack, it, cap()).ok) { c0.items.length = 0; for (const [o, q] of snap) { o.qty = q; c0.items.push(o); } c0.ver++; return false; } added.push(g); }
   if (added.length) log('You receive ' + added.map(g => (g.qty || 1) + ' ' + SF.ITEMS[g.id].n.toLowerCase()).join(', ') + '.', '#7ee08a');
   return true; }

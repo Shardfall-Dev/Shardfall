@@ -62,6 +62,26 @@ with sync_playwright() as p:
   check(not st['packs'], 'out to %d m the hostile packs come one at a time' % st['soft'], st['packs'])
   check(min(st['posts']) >= 4 and {'hare', 'rat', 'deer'} <= set(st['types']), 'critter posts by every gate: %s (%s)' % (st['posts'], ','.join(st['types'])), st)
   check(st['moved'] >= 10 and st['off'] >= st['moved'] and st['hostileOut'] == st['moved'], '%d hostile posts moved past the ring; the old ones keep their keys at cap 0' % st['moved'], st)
+  # spread and ramp (2026-12-12): nothing stronger than diff 65 at a town wall (cemeteries and named camps keep their places), no
+  # empty stretch of wild land, a strong post in every deep wild cell; the moved posts keep their keys at cap 0
+  sp = pg.evaluate("""() => { const S = __SF, X = S.WILDS.spread, td = X.td, on = s => s.max > 0 || (s.nightMax || 0) > 0, k = s => s.type + '@' + Math.round(s.x) + ',' + Math.round(s.y);
+    const hostile = t => { const p = S.ecoP(t); return p.temper !== 'timid' && p.temper !== 'passive'; }, diff = t => S.MON[t].diff || 0;
+    const wall = S.SPAWNS.filter(s => on(s) && !s.camp && !s.cem && !s.boss && s.region && s.region.startsWith('wild:') && hostile(s.type) && diff(s.type) > X.gentleDiff && td(s.x, s.y) < X.gentle - 8).map(k);
+    const posts = S.SPAWNS.filter(s => s.max > 0 && hostile(s.type) && diff(s.type) > X.critter && !S.levelAt(Math.floor(s.x), Math.floor(s.y)));
+    const G = ['gate_east', 'gate_west', 'gate_north'].map(g => S.AB_PLAN.anchors[g]), safe = S.WILDS.starter.safe; let open = 0, far = 0; const worst = [];
+    for (let y = 6; y < S.GH; y += 12) for (let x = 6; x < S.GW; x += 12) { if ((x < 600 && y < 600) || S.levelAt(x, y) || S.protAt(x, y)) continue; const t = S.tAt(x, y); if (t !== S.T.G && t !== S.T.DI) continue;
+      if (Math.min(...G.map(g => Math.hypot(x - g[0], y - g[1]))) < safe || !S.canStand({ kind: 'mon' }, x + .5, y + .5)) continue; open++;
+      let d = 1e9; for (const p of posts) d = Math.min(d, Math.hypot(p.x - x, p.y - y)); if (d > X.gap + 25) { far++; if (worst.length < 8) worst.push([x, y, Math.round(d)]); } }
+    const strong = new Set(S.SPAWNS.filter(s => on(s) && hostile(s.type) && diff(s.type) > X.gentleDiff && s.region).map(s => s.region));
+    const deep = [...S.ECOS.regions.values()].filter(r => r.id.startsWith('wild:') && !(r.x < 600 && r.y < 600) && td(r.x, r.y) >= X.deep + 20);
+    const capped = S.SPAWNS.filter(s => s.ringMoved), keys = new Set(S.SPAWNS.map(s => s.key));
+    return { X: { moved: X.moved, filled: X.filled, deep: X.deepAdded, ms: X.ms }, wall, open, far, worst, deepN: deep.length, deepBare: deep.filter(r => !strong.has(r.id)).map(r => r.id),
+      capped: capped.length, cappedOn: capped.filter(on).length, cappedKeyed: capped.filter(s => keys.has(s.key)).length, from: S.SPAWNS.filter(s => s.ringFrom && on(s)).length } }""")
+  check(not sp['wall'], 'nothing stronger than diff 65 within %d m of town ground (cemeteries and named camps aside)' % 130, sp['wall'])
+  check(sp['capped'] >= 5 and sp['cappedOn'] == 0 and sp['cappedKeyed'] == sp['capped'] and sp['from'] >= sp['capped'] - 2, '%d strong posts moved off the town walls; the old ones keep their keys at cap 0' % sp['capped'], sp)
+  check(sp['far'] <= sp['open'] * .005, 'no empty stretch: %d of %d open wild points lie more than %d m from a hostile post' % (sp['far'], sp['open'], 110), sp['worst'])
+  check(sp['deepN'] >= 5 and not sp['deepBare'], 'every one of %d deep wild cells holds a strong post' % sp['deepN'], sp['deepBare'])
+  check(sp['X']['ms'] < 120, 'the spread pass costs %d ms at boot (%s)' % (sp['X']['ms'], json.dumps(sp['X'])), sp['X'])
   # prey flight: a hare bolts from the player in a burst under a run, then tires below a walk, and does not bolt again at once
   pf = pg.evaluate("""() => { const S = __SF, P = S.P, g = S.AB_PLAN.anchors.gate_east, x = g[0] + 30.5, y = g[1] + .5; P.x = x; P.y = y; S.WS.clock.setHour(S.GT, 10);
     for (const e of S.ents) if (e.kind === 'mon' && Math.hypot(e.x - x, e.y - y) < 40) S.rmEnt(e);

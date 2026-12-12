@@ -61,10 +61,10 @@ DRAW = """async ([items, body]) => { const P = __SF.P, SF = __SF.SF; P.look = Ob
   const C = __SF.HERO3D.cell[0], cv = document.createElement('canvas'); cv.width = C + 40; cv.height = C + 40; const g = cv.getContext('2d', { willReadFrequently: true });
   const sig = async (sects) => { let tot = 0, s = '', clipped = 0; for (const sect of sects) { let ok = false;
       let prev = null, h = 0, n = 0, edge = 0;
-      for (let t = 0; t < 60; t++) { g.clearRect(0, 0, cv.width, cv.height); ok = __SF.drawPlayer3D(g, { sect, speed: 0 }, cv.width / 2, cv.height - 30, true); h = 0; n = 0; edge = 0;
+      for (let t = 0; t < 60; t++) { g.clearRect(0, 0, cv.width, cv.height); const m0 = __SF.H3.miss; ok = __SF.drawPlayer3D(g, { sect, speed: 0 }, cv.width / 2, cv.height - 30, true); const loading = __SF.H3.miss !== m0; h = 0; n = 0; edge = 0;   // QA-434 W1: a sheet still loading (an overlay such as the belt) is not a settled frame
         if (ok) { const a = g.getImageData(0, 0, cv.width, cv.height).data; for (let i = 3; i < a.length; i += 4) { if (a[i]) { n++; h = (h * 31 + a[i - 3] + a[i - 2] * 3 + a[i - 1] * 7) | 0; } }
           for (let x = 0; x < cv.width; x++) { if (a[x * 4 + 3] || a[((cv.height - 1) * cv.width + x) * 4 + 3]) edge++; } for (let y = 0; y < cv.height; y++) { if (a[(y * cv.width) * 4 + 3] || a[(y * cv.width + cv.width - 1) * 4 + 3]) edge++; }
-          if (n >= 50 && prev === h) break; prev = h; }
+          if (n >= 50 && prev === h && !loading) break; prev = loading ? null : h; }
         ok = false; await new Promise(r => setTimeout(r, 25)); }
       if (n >= 50) { ok = true; tot += n; s += h + ','; clipped += edge; }
       if (!ok) return null; }
