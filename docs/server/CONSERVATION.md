@@ -38,7 +38,7 @@ restart, after any exit the harness did not ask for, and after the final clean s
 | `gold` | the money supply by the journal (start + recorded sources − recorded sinks) equals the gold that exists, in total and per holder (`auditSupply`, [ECONOMY_LEDGER.md](ECONOMY_LEDGER.md)) |
 | `acked` | every command the server confirmed as `saved` has its journal row: a confirmation never outlives a crash (MP-02-03) |
 | `once` | no retry key is on two journal rows: a command sent again after a crash or a reconnect is applied once |
-| `goods` | for each tracked kind (bandage, cloth), what is on characters and in piles and bodies equals the start + purchases − sales − decay by the journal: no item is made or lost by a move |
+| `goods` | for each tracked kind (bandage, cloth), what is on characters and in piles and bodies equals the start + purchases + what an NPC adventurer's body brought (its `loot` row, written with the ground row that first holds it) − sales − decay by the journal: no item is made or lost by a move (QA #434: before this, a dead NPC adventurer carrying bandages showed as a false `goods` violation) |
 | `alive` | the server never exits by itself (a disconnect or a failing write must not take the process down) |
 
 Creature corpses are left out of `goods`: world-owned remains not yet saved are lost at a crash by design (MP-02-02), and the

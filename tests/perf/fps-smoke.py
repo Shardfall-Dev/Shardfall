@@ -8,7 +8,7 @@
 #   · no page errors.
 # Frame rates (unthrottled and with the CPU slowed 4x through DevTools) are printed for the record, never checked: they depend
 # on the machine. The full before/after table and how it was taken: docs/qa/CLIENT_PERF_PASS.md.
-# usage: python3 tests/perf/fps-smoke.py Shardfall_v0.277.html [/path/to/chrome]
+# usage: python3 tests/perf/fps-smoke.py Shardfall_v0.278.html [/path/to/chrome]
 import functools, http.server, json, os, sys, threading
 from playwright.sync_api import sync_playwright
 path = os.path.abspath(sys.argv[1]); chrome = sys.argv[2] if len(sys.argv) > 2 else os.environ.get('CHROME', '/usr/bin/google-chrome')
