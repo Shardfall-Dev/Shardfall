@@ -313,6 +313,16 @@ Your own ship, the Renaissance way, offline for now (`docs/design/SHIPS.md`).
 - Online: not yet. The shipwright says the ships are "on the slip"; the server contract for step 2 is in `docs/design/SHIPS.md` §6. The hull, sail and tillerman are drawn in code until the art (UOR-6c).
 - New files `shared/ships.js`, `src/ships.js`; tests `tests/ships.test.js`, `tests/ships-smoke/run.py` (both in CI). Wiki: "Your own ship" on the world page.
 
+## v0.266 — Player vendors (UOR-4a)
+
+Hired vendors in player houses, online (`docs/design/VENDORS.md`, server details `docs/server/VENDORS.md`). Offline the contract exists but houses are online-only, so vendors are too.
+
+- **Hire:** Oswin Marl sells a *Contract of hire: vendor* (1,250 gold, a `housing` sink). Use it inside a house you own or co-own to place a vendor where you stand (a cottage holds one, a hall or corner house two).
+- **Stock:** hand the vendor backpack items, each with a price (1 to 10,000,000 gold) and a short description. Change prices, take goods back, give it gold, collect the takings, rename it, or dismiss it to take everything back (what does not fit goes to the bank). Coin and bank notes cannot be sold.
+- **Buy:** anyone allowed in the house walks up and buys, paying from the backpack first and then the bank. The price you saw is the price you pay: if it changed, the buy is refused.
+- **Wage:** 20 gold a realm day plus 1 gold per 500 gold listed (the day's peak), from the vendor's own gold (journal category `vendor_wage`, a sink). Unpaid, it quits and keeps your goods until you dismiss it. A vendor whose house is gone quits too. A character (or account) with a hired vendor cannot be deleted until it is dismissed.
+- Server: `vendor` client message (`P.VENDOR_OPS`), `server/src/world/vendors.ts`, the realm's `vendors` row written in the character's own item transaction, every move journalled under holder `vendor:<id>`. Security-reviewed. Client `src/vendors-ui.js`. Tests `tests/server/unit/vendors.test.ts`, `tests/server/vendors.test.ts`.
+
 ## v0.254 — Online: guilds and guild wars (MP-08c)
 
 Guilds the old-school way, online (`docs/server/GUILDS.md`).
@@ -330,6 +340,54 @@ Two small Renaissance-era pleasures, offline and online (`docs/design/DYE_TUBS_A
 - **Books**: a blank book (tailors, mage shops, apothecaries) holds 12 pages, a title and, once signed, your name. Write in it, set the title, then sign it: a signed book can never be changed. The text is an item property, saved with the book and carried with it (trade, theft, loot). Online the server cleans and cuts every text. No chat window is added.
 - Left for later: notice boards (the other half of UOR-9b).
 - Online: item ops `dyepour`, `dye`, `undye`, `bookwrite`, `booktitle`, `booksign` (`shared/protocol.js`). New files `src/dyebooks.js` (rules, also run by the server) and `src/dyebooks-ui.js` (panels). Tests: `tests/server/unit/dye-books.test.ts`, `tests/magery-smoke/dyebooks.js`.
+## v0.266 — The banner war, step 4: offices, the quartermaster and the healer (BW-07, BW-08, BW-10)
+
+Online only (`server/src/world/banner.ts`, rules `shared/banner.js`; design `docs/design/BANNER_WAR.md` §8, §9, step 4 notes).
+
+- **Commander**: each side elects one a week at its banner stone (stand a day, vote a day; rank 6 and up, or while a side has fewer than three of rank 6, every member sworn 3 days; one vote a household). The commander sets the side's tithe of war marks for the treasury, speaks to the whole side once an hour, and names a sheriff and a steward for each town the side holds.
+- **Sheriff**: hires up to four of the side's guards to keep the town's standard (1,000 marks each, 250 a day upkeep from the treasury); they fight only the side's enemies near it. The enemy can slay them (no body, points or marks), and a fallen guard must be hired again.
+- **Steward**: sets the town's tax on what its shops sell (−25 %, 0, +25 % or +50 %, every 12 hours): the tax goes into the side's treasury, a discount comes out of it; shown in the shop's prices.
+- **Quartermaster**: swears a weapon, armour or clothing piece to the side for 21 days (1,000 / 750 / 200 marks): side colours, never stolen, kept at death while you are sworn, worn only by the side (4 to 9 pieces by rank); the marks and the piece are saved in one transaction.
+- **Healer**: a ghost of the side is restored at its banner stone (the Pact's healer restores murderers too).
+- Saved row version 3; every treasury and marks move journaled (`banner.tithe`, `banner.hire`, `banner.fire`, `banner.tax`, `banner.gear`, `banner.elected`, `banner.unpaid`, `banner.proclaim`). Wiki: the banner war paragraph (coming soon).
+- Left: side traps (BW-08b) and war horses (BW-09, waits for riding on `main`).
+- Tests: `tests/server/unit/banner-offices.test.ts`, including a two-side soak of 60 bots over three simulated weeks. Security-reviewed (one high, four medium findings fixed; see the PR).
+
+## v0.266 — The banner war, step 3: kill points, war marks and town standards (BW-05, BW-06)
+
+Online only (`server/src/world/banner.ts`, the rules in `shared/banner.js`; design `docs/design/BANNER_WAR.md` §5, §7, §11).
+
+- **Kill points**: killing an enemy takes 10 % of its points (at least 1 from 1 to 19); a victim at 0 falls into deficit (at most 6) and then gives 1 point, at the cap nothing. Points above 10 fall 1 % a day. Once a day a member with 10 points may give 5 to a member of its side (4 arrive). Ranks 1–10 and the side's titles follow from the points.
+- **War marks**: 40 for each point taken (none from a victim in deficit), kept with the oath; written to the economy journal (`banner.marks`). Spent by the quartermaster in BW-08.
+- **Anti-farm**: no points between accounts seen on one network address in the last day (hashed with a server key, never stored in the clear; `BANNER_ADDR_SECRET`), from the same victim to the same account more than once in 3 hours, when the killer's side did under half of the last two minutes' damage (the victim's own side's harm, its own hand and poison count neither way), or on a victim in the world under 2 minutes.
+- **Town standards**: steal a town's standard from its pedestal (Stealing 80.0) and carry it to your side's plinth within the hour; it turns for a day, then carry it home to its pedestal: the side holds the town 3 days and its treasury earns 10,000 marks. A bearer cannot hide, be veiled, wear a borrowed name or form, recall, gate, blink, go under a roof or take the stuck journey; its name glows purple and the standard rides over its shoulder. Death drops it (any sworn character may take it up, the hour still running); leaving the world, the hour running out or a restart sends it back. Every move is told to the realm's sworn.
+- The banner stone shows your points, rank, title, marks and the side's treasury, the four standards, and gives points; each pedestal, plinth or fallen standard has its own window (Steal, Take up, Set down).
+- Fixes the overhead notoriety tag that step 1's tag line had cut off.
+- Left for later rows: offices and the treasury's spending (BW-07), quartermaster, sworn gear and traps (BW-08), war horses (BW-09), review, soak and wiki (BW-10).
+- Tests: `node tests/banner.test.js`, `tests/server/unit/banner-war.test.ts`. Security-reviewed (one high, five medium and three low findings, all fixed).
+
+## v0.266 — The banner war, step 2: the strongholds, banner stones and war-weary (BW-02, BW-04)
+
+The banner war's places are in the world (`src/banner.js`, placed last of all on its own seeded stream, so nothing older moves), and swearing works online.
+
+- **Oathwatch** (the Crown's Oath, stone walls, corner towers and a stone keep) in the wild land between Brackenwold and Mynoc, and **Scarlet Spire** (the Scarlet Pact, a broken-walled fort round a ruined tower) by the southern shore south-west of Vespar. Both are more than 600 m from Abeerdoom's gates, off town ground and unguarded, with a gate on the south side, a dirt track to the nearest road, a sign, and their names on the world map. Each holds its side's **banner stone** and **standard plinth** (where a stolen standard will turn, BW-06).
+- A **town standard** on a stone pedestal by the shrine of Mynoc, Vespar, Brackenwold and Moonglen (never Abeerdoom, never the old starter island).
+- **The banner stone's window** online: use the stone (E or Interact) to see both sides, how many are sworn and which is open, your own standing, and Swear or Resign; a guildmaster sees who cannot follow before swearing the guild. Offline the stone says the war is fought online. No house may be placed in or against a stronghold or on a standard.
+- **War-weary** (BW-04): a sworn character killed by an enemy (its blow, pet, spell, field, flask or trap, or anything while an enemy harmed it in the last two minutes) or by its own hand loses a third of every skill for 20 minutes of real time. The full values are kept in the skill records and saved with the skills; a restart neither clears nor doubles it; skills learned with the freed room are paid back first when it ends, never a skill's own full value.
+- Exported with the world: `server/data/resources.json` `banner` (stones, plinths, pedestals, forts); `tools/export-world.py` re-run.
+- Left for later rows: kill points and marks (BW-05), standards (BW-06), offices (BW-07), sworn gear and the strongholds' healer and quartermaster (BW-08), war horses (BW-09), review, soak and wiki (BW-10).
+- Tests: `node tests/banner.test.js`, `tests/server/unit/banner.test.ts`, `python3 tests/world-smoke/banner.py`. Security-reviewed (no critical or high findings; three medium and two low fixed).
+
+## v0.266 — The banner war, step 1: the two sides, swearing and the law (BW-01, BW-03, BW-04 part)
+
+The first build rows of the banner war (`docs/design/BANNER_WAR.md`): two sworn sides, the **Crown's Oath** (Lord Scottish) and the **Scarlet Pact** (Vharra the Red). Online only. Nobody can swear yet: the banner stones come with the strongholds (BW-02).
+
+- **Rules core:** `shared/banner.js` (`SF_BANNER`): sides and enemies, the 7-day resign and rejoin waits, who may swear (one sworn character per account, no Greenhand, the Oath takes a murderer only with a guild), the balance rule (1.5× once 30 are sworn), kill points and deficit, atrophy, gifts, ranks 1–10 and titles, sworn-gear caps, the anti-farm checks and war-weary. Tests: `node tests/banner.test.js`.
+- **Swearing and leaving online** (`server/src/world/banner.ts`, saved as the realm's `banner` row at once): `banner { op: 'swear' | 'resign' | 'view' }` at a side's banner stone. A guild swears whole by its master, who first sees who cannot follow (Greenhands, a second character of a sworn account, the rejoin wait, the other side) and confirms; members away are checked when they next come into the world. A sworn guild invites only those who may follow, and its invitation says what joining means; a sworn character joins no guild of no side; no alliance across the sides. Resigning keeps a character sworn, and an enemy, for 7 days; then 7 days before it may swear again. A sworn or resigning character cannot be deleted.
+- **The law:** two characters sworn to different sides fight, kill and loot each other anywhere without crime, murder count or guards (`SF_LAW.atWar`), with a 2-minute linger when an oath runs out. Everyone else, a Greenhand and one's own side are judged as always. Sworn players show `[Oath]` or `[Pact]` after their name; enemies are drawn orange, your own side green.
+- Left for later rows (step 1): strongholds and stones (BW-02), war-weary on death (BW-04), kill points and marks (BW-05), standards (BW-06), offices (BW-07), sworn gear (BW-08), war horses (BW-09), review and soak (BW-10).
+- Tests: `tests/server/unit/banner.test.ts`, `tests/server/banner.test.ts` (PostgreSQL). Security-reviewed (no critical or high findings; the medium and low ones are fixed).
+
 ## v0.256 — Player housing, step 3: doors, keys, the sign and who may come in (MP-08h-03)
 
 The house becomes yours to keep shut (`docs/design/HOUSING.md` section 5, server details `docs/server/HOUSING.md`). Online only.

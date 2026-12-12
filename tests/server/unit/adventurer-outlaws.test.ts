@@ -151,6 +151,7 @@ test('an expedition: two of Mynoc set out for the Sunken Bell, go down its stair
   let inside = false;
   for (let k = 0; k < 20 * 900 && !inside; k++) { w.step(); inside = A.X.where(p.lead.f.s.x, p.lead.f.s.y) !== null; }
   assert.ok(inside, 'the leader is in the Bell: ' + JSON.stringify({ phase: p.phase, why: p.why, lead: [p.lead.f.s.x, p.lead.f.s.y], stats: A.X.stats }));
+  for (let k = 0; k < 20 * 10 && (p.phase as string) === 'travel'; k++) w.step();   // the leader notices it is in on its own think beat (a stair hop can land between two)
   assert.equal(A.X.stats.entered >= 1, true);
   assert.equal(A.X.where(p.lead.f.s.x, p.lead.f.s.y)!.i, 0, 'on the first level');
   for (let k = 0; k < 20 * 60; k++) w.step();

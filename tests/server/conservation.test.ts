@@ -155,3 +155,36 @@ test('the conservation harness: a seeded run with kill -9, database disconnects 
   assert.ok(r.commands.takes > 20, 'the bots took from the ground (they open piles to see them, MP-03-03): ' + JSON.stringify(r.commands));
   assert.ok(r.checks >= 6, 'checked at the start, after each kill and restart, and after the clean stop');
 });
+
+/* BW-08 (review M2): swearing a piece at the quartermaster trades war marks (the realm's banner row) for a change to an item (the
+   character's rows). Both are written in the character's own item transaction; until it commits, no other save writes the debit.
+   So a crash before the commit keeps neither (the marks and the plain piece), and after it both. */
+for (const fail of [true, false]) {
+  test(`banner gear: swearing a piece ${fail ? 'whose write failed, then a world save, then a crash, keeps neither the debit nor the oath' : 'commits the debit and the sworn piece together'}`, async () => {
+    const A = await player(srv, fail ? 'Swf' : 'Swo'), wa = await join(srv, A.c, A.ch.id);
+    const w: any = srv.app.world, a = w.actors.get(A.ch.id), BB = w.bannerOf(REALM);
+    BB.swear({ id: a.characterId, acc: a.accountId, name: a.info.name }, 'oath', null);
+    BB.members.get(a.characterId).marks = 1500;
+    BB.stones = [{ side: 'oath', x: a.s.x, y: a.s.y, sect: a.s.sect ?? 0 }, ...BB.stones.filter((s: any) => s.side !== 'oath')];
+    const plate = w.SF.EQ.make('plate_arms', { origin: 'npc' }); a.ch.pack.items.push(plate); w.inventoryChanged(a, true);
+    await settle(srv); await srv.app.living!.save(); await settle(srv);
+    const marksDb = async () => { const r = (await srv.db.query(`select data from game.world_state where realm_id = $1 and key = 'banner'`, [REALM])).rows[0]; return r.data.members.find((m: any) => m.id === A.ch.id).marks; };
+    const swornDb = async () => { const r = (await srv.db.query(`select props from game.items where character_id = $1 and item_def = 'plate_arms'`, [A.ch.id])).rows[0]; return r ? r.props.sworn : 'no piece'; };
+    assert.equal(await marksDb(), 1500); assert.equal(await swornDb(), undefined);
+    if (fail) await failWrites(srv.db, A.ch.id);
+    const g = wa.send('banner', { op: 'gear', item: plate.sid }); assert.equal((await answer(wa, g)).p.k, fail ? 'unsaved' : 'saved');
+    assert.equal(BB.members.get(a.characterId).marks, 500, 'spent in memory');
+    await srv.app.living!.save(); await settle(srv);
+    if (fail) {
+      assert.equal(await marksDb(), 1500, 'the world save does not write the debit ahead of the piece'); assert.equal(await swornDb(), undefined);
+      crash(srv); wa.close(); await healWrites(srv.db);
+      srv = await boot(srv.dbUrl);
+      assert.equal(await marksDb(), 1500, 'after the crash: the marks'); assert.equal(await swornDb(), undefined, 'and the plain piece');
+      const b = (srv.app.world as any).bannerOf(REALM); assert.equal(b.members.get(A.ch.id).marks, 1500);
+    } else {
+      assert.equal(await marksDb(), 500, 'the debit'); assert.equal((await swornDb()).side, 'oath', 'with the sworn piece');
+      assert.equal(w.bannerDue(A.ch.id), false);
+      wa.close(); await sleep(200);
+    }
+  });
+}

@@ -75,3 +75,17 @@ export declare function doorRefusal(o: { role: Role; inside?: boolean; open?: bo
 export declare function ejectRefusal(house: HouseLists, by: Who, target: Who): string | null;
 export declare function unlistRefusal(house: HouseLists, list: string, by: Who, targetId: string): string | null;
 export declare function listName(s: unknown): string;
+/* UOR-4a: player vendors */
+export declare const VENDOR: { CONTRACT: string; PRICE: number; WAGE_BASE: number; WAGE_PER: number; DAY: number; GOODS: number; PRICE_MAX: number; DESC_MAX: number; NAME_MAX: number;
+  REACH: number; PLACE_REACH: number; WALL_GAP: number; SPACING: number; PER_PLAN: Record<string, number>; NAMES: string[]; TITLE: string; RESERVED: RegExp };
+export declare function vendorsFor(planId: string): number;
+export declare function vendorWage(goods: { price: number }[]): number;
+export declare function vendorDays(gold: number, goods: { price: number }[]): number;
+export declare function vendorPriceOk(n: unknown): boolean;
+export declare function vendorDesc(s: unknown): string;
+export declare function vendorName(s: unknown, fallback?: string): string;
+export declare function wellFormed(s: unknown): boolean;
+export declare function vendorFirstName(id: string): string;
+export declare function vendorGoodRefusal(it: any, def: any): string | null;
+export declare function vendorPlaceRefusal(o: { role: Role; inside: boolean; dist?: number; here: number; cap: number; near?: boolean; dead?: boolean; pending?: boolean } | null): string | null;
+export declare function vendorSpotOk(rs: Rect[], x: number, y: number): boolean;

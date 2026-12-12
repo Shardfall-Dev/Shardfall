@@ -22,6 +22,7 @@
        category 'loot'); what is stolen from a character moves between the two, and both characters and the journal row are
        written in ONE transaction (as a trade is, Gateway links).
    Pure: no I/O, no timers; the caller owns time and randomness. */
+import BN = require('../../../shared/banner');
 import { lootItem } from './items';
 
 export const HUMANOID: Record<string, 1> = { smuggler: 1, bandit: 1, captain: 1, orc: 1, lizardman: 1 };   // game.js HUMANOID: creatures that carry a pack worth snooping
@@ -65,7 +66,7 @@ export function rollPack(SF: any, d: { loot?: Record<string, number[]>; purse?: 
 /* the item a steal goes for and how much of it (game.js TASKS.steal): the named one, else one at random of those that can change
    hands; null with the line when there is nothing to take */
 export function stealPick(SF: any, items: any[], sid: string | undefined, skill: number, rng: () => number): { it: any; qty: number; stones: number } | { why: string } {
-  const can = items.filter(i => i && SF.ITEMS[i.id] && SF.ITEMS[i.id].trade);
+  const now = Date.now(), can = items.filter(i => i && SF.ITEMS[i.id] && SF.ITEMS[i.id].trade && !BN.swornOf(i, now));   // BW-08: sworn gear cannot be stolen
   const it = sid ? can.find(i => i.sid === sid) : can[Math.floor(rng() * can.length)];
   if (!it) return { why: sid ? THEFT_LINES.gone : THEFT_LINES.empty };
   const unitW = SF.itemKg({ id: it.id, qty: 1 }) * SF.WU; let qty = 1;

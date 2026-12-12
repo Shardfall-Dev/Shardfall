@@ -389,5 +389,84 @@
     if (c.unpaid) return 'Your ' + name + where + ' owes ' + c.unpaid + ' week' + (c.unpaid > 1 ? 's' : '') + ' of upkeep (' + c.owed.toLocaleString('en-GB') + ' gold).' + days;
     return 'Your ' + name + where + ' has not seen its owner in ' + Math.floor((now - h.visited) / H.DAY) + ' days.' + days;
   };
+
+  /* ---- player vendors (UOR-4a, docs/design/VENDORS.md): a hireling in its owner's house that sells the owner's goods while the
+     owner is away. Bought as a contract from an architect; placed inside a house its owner or a co-owner holds; stocked by the one
+     who placed it (an item from the backpack, a price and a short description each); anyone who may enter the house buys at the
+     price shown; the vendor keeps what it takes and draws its wage from that gold once a realm day; when it cannot be paid it quits
+     and keeps the goods for its owner, who dismisses it to take everything back. ---- */
+  H.VENDOR = {
+    CONTRACT: 'vendor_contract',   // the item that becomes a vendor
+    PRICE: 1250,                   // the architect's price for a contract (a sink, journal category 'housing')
+    WAGE_BASE: 20,                 // gold a realm day, plus
+    WAGE_PER: 500,                 //   1 gold a day for every this many gold of goods on show (a full stall costs more to keep)
+    DAY: 86400,                    // a wage day in seconds of realm time (downtime never counts)
+    GOODS: 60,                     // stacks one vendor shows
+    PRICE_MAX: 10000000,           // the highest price a good may carry
+    DESC_MAX: 60,                  // a good's description
+    NAME_MAX: 24,                  // the vendor's name
+    REACH: 3,                      // metres within which one deals with a vendor
+    PLACE_REACH: 4,                // the placer stands within this of the spot
+    WALL_GAP: 0.6,                 // a vendor stands at least this far inside the walls
+    SPACING: 1,                    // metres between two vendors
+    PER_PLAN: { cottage_timber: 1, cottage_stone: 1, cottage_whitewash: 1, hall_timber: 2, hall_granite: 2, longhouse_l: 2, tower_stone: 3, keep_stone: 5, castle_stone: 10 },
+    NAMES: ['Wenna', 'Cadoc', 'Hesketh', 'Brannoc', 'Ysolde', 'Tamsin', 'Gerent', 'Merryn', 'Jory', 'Lowen', 'Elowen', 'Piran', 'Morwen', 'Kerra', 'Treve', 'Senara', 'Austell', 'Demelza', 'Colan', 'Ia'],
+    TITLE: 'hired vendor'
+  };
+  /* how many vendors a house of this plan holds */
+  H.vendorsFor = planId => { const p = H.plan(planId); if (!p) return 0; const n = H.VENDOR.PER_PLAN[planId]; return Number.isSafeInteger(n) ? n : 1; };
+  /* the wage for one realm day, from the goods on show ([{ price }]) */
+  H.vendorWage = goods => { let t = 0; for (const g of goods || []) if (g && Number.isSafeInteger(g.price) && g.price > 0) t += g.price; return H.VENDOR.WAGE_BASE + Math.floor(t / H.VENDOR.WAGE_PER); };
+  /* whole days the vendor's gold pays for at that wage */
+  H.vendorDays = (gold, goods) => { const w = H.vendorWage(goods); return w > 0 ? Math.floor(Math.max(0, gold || 0) / w) : 0; };
+  H.vendorPriceOk = n => Number.isSafeInteger(n) && n >= 1 && n <= H.VENDOR.PRICE_MAX;
+  /* text a player writes: lone surrogate halves (which PostgreSQL's jsonb refuses), control, bidi and zero-width characters go;
+     the cut counts code points, so it never splits a character in two */
+  const LONE = /[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/g;
+  const clean = (s, max) => Array.from(String(s == null ? '' : s).replace(LONE, '').normalize('NFC')
+    .replace(/[\u0000-\u001f\u007f-\u009f<>\u00ad\u061c\u180e\u200b-\u200f\u2028-\u202e\u2060-\u206f\ufeff\ufff9-\ufffb]/g, '').replace(/\s+/g, ' ').trim())
+    .slice(0, max).join('').trim();
+  H.vendorDesc = s => clean(s, H.VENDOR.DESC_MAX);
+  /* a vendor's name: letters, spaces, apostrophes and hyphens only (no commas, so it cannot pass for another's name and title),
+     and none of the words that would make it read as a guard, a keeper or a Game Master */
+  H.VENDOR.RESERVED = /\b(gm|game ?master|admin|guard|guards|architect|banker|king|lord|lady|scottish|seer|counselor|staff|vendor)\b/i;
+  H.vendorName = (s, fallback) => {
+    const n = clean(s, H.VENDOR.NAME_MAX);
+    if (n && /^\p{L}[\p{L}\p{M}' -]*$/u.test(n) && !H.VENDOR.RESERVED.test(n)) return n;
+    return String(fallback || H.VENDOR.NAMES[0]).slice(0, H.VENDOR.NAME_MAX);
+  };
+  /* is this text well formed (no lone surrogate halves)? the protocol refuses text that is not */
+  H.wellFormed = s => typeof s === 'string' && !new RegExp(LONE.source).test(s);
+  /* a first name for a new vendor, steady for its id */
+  H.vendorFirstName = id => { let h = 0; const s = String(id || ''); for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) >>> 0; return H.VENDOR.NAMES[h % H.VENDOR.NAMES.length]; };
+  /* whether an item (as the game holds it: { id, qty, items? }, and its definition) may be put up for sale: tradeable, not coin
+     (gold is the price; a bank note keeps its own count in the supply audit), not a container with anything in it */
+  H.vendorGoodRefusal = (it, def) => {
+    if (!it || !def) return 'That cannot be sold.';
+    if (it.id === 'gold' || it.id === 'bank_note' || def.cat === 'coin') return 'A vendor sells goods, not coin.';
+    if (!def.trade) return 'That cannot be traded.';
+    if (Array.isArray(it.items) && it.items.length) return 'Empty it first.';
+    return null;
+  };
+  /* placing: o = { role (the placer's in that house), inside (the spot is on the floor, clear of the walls), dist (placer to spot),
+     here (vendors already in that house), cap (H.vendorsFor), near (another vendor within SPACING), dead, pending (the house is not
+     saved yet) }. null when it may. */
+  H.vendorPlaceRefusal = o => {
+    if (!o) return 'You cannot place a vendor here.';
+    if (o.dead) return 'The dead cannot hire.';
+    if (o.role !== 'owner' && o.role !== 'coowner') return 'A vendor may only be placed in a house you own or co-own.';
+    if (o.pending) return 'Your house is still being saved. Try again in a moment.';
+    if (!o.inside) return 'Place the vendor on the floor inside, clear of the walls.';
+    if (o.dist !== undefined && !(o.dist <= H.VENDOR.PLACE_REACH)) return 'Stand closer to where the vendor should stand.';
+    if (o.near) return 'Another vendor already stands there.';
+    if ((o.here || 0) >= (o.cap || 0)) return 'This house has room for ' + (o.cap || 0) + ' vendor' + (o.cap === 1 ? '' : 's') + '.';
+    return null;
+  };
+  /* a spot inside a house's floor and at least WALL_GAP from every edge of it */
+  H.vendorSpotOk = (rs, x, y) => {
+    if (!Number.isFinite(x) || !Number.isFinite(y) || !H.inside(rs, Math.floor(x), Math.floor(y))) return false;
+    const g = H.VENDOR.WALL_GAP; for (const [dx, dy] of [[-g, 0], [g, 0], [0, -g], [0, g], [-g, -g], [g, g], [-g, g], [g, -g]]) if (!H.inside(rs, Math.floor(x + dx), Math.floor(y + dy))) return false;
+    return true;
+  };
   return H;
 });

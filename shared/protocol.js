@@ -258,6 +258,15 @@
    co-owner, someone inside who is neither), { op: 'rekey', id } (owner, H.REKEY_FEE gold from the backpack then the bank: a new
    lock and two new keys). The actor hears { op: 'done', id, msg } and a fresh { op: 'sign' }; whoever was listed hears { op:
    'listed', id, list, msg }; whoever is put out { op: 'ejected', id, msg, to }.
+   Since build vNEXT (UOR-4a, player vendors; no version change; docs/server/VENDORS.md): vendor { op: 'place', item, x, y } hires one
+   from a contract in your backpack inside a house you own or co-own; vendor { op: 'open', at } (at: the vendor's nid) answers at once
+   with combat { k: 'vendor', op: 'view', nid, id, name, owner, mine, quit, goods: [{ ...item, price, desc }], purse, and for the
+   hirer gold, wage, days, left, slots }; buy { at, item, price } (price: the one you were shown; a changed price is refused), and
+   for the hirer stock { at, item, price, desc? }, price { at, item, price, desc? }, take { at, item }, give { at, qty }, collect
+   { at, qty? }, rename { at, name }, dismiss { at }. All but open are value commands confirmed after commit (combat { k: 'saved' |
+   'unsaved' | 'refused', what: 'vendor' }). The hirer hears { k: 'vendor', op: 'sold' | 'quit' | 'gone', id, msg }; everyone in
+   view hears { k: 'vendor', t, quit? | name? } when one quits or is renamed. A vendor is a keeper (actor.enter kind npc, counter
+   'vendor', quit?).
    Since build vNEXT (UOR-1e, Tracking; no version change; the welcome's authoritative.track says the server does it): track { op:
    'look', kind: 'animals' | 'monsters' | 'people' } checks Tracking (once in 10 s) and lists the nearest of that kind in range;
    track { op: 'follow', nid } follows one of the last list; track { op: 'stop' } forgets the trail. The tracker hears combat
@@ -318,6 +327,29 @@
    sees combat { k: 'gtag', t, g?, ga? } when someone's guild changes, and actor.enter for a player carries g (guild id) and ga (the
    abbreviation, when shown). Members of two guilds at war fight without crime (shared/law.js atWar). No guild chat. Refusals:
    combat { k: 'refused', what: 'guild', reason }.
+   Since build vNEXT (BW-03/04, the banner war; docs/design/BANNER_WAR.md; no version change: older clients ignore the new kinds):
+   banner { op: 'view' } (your standing again), { op: 'swear', side: 'oath' | 'pact', confirm? } at that side's banner stone (a
+   guildmaster swears the whole guild: the first swear answers with ask { side, guild, drop: [{ id, name, why }], later, come },
+   a second with confirm: true within 60 s does it), { op: 'resign' } (7 days still sworn; a guildmaster resigns the guild). The
+   character hears combat { k: 'banner', b: { side, resigning, resignLeft, guild, rejoinLeft, counts, open }, ask?, msg? };
+   actor.enter and gtag carry bs ('o' or 'p') for a sworn player. Enemies (sworn to different sides) fight and loot each other
+   without crime (shared/law.js atWar). Refusals: combat { k: 'refused', what: 'banner', reason }.
+   Since build vNEXT (BW-02/BW-04): the banner stones are the world's (resources.json banner); combat { k: 'banner', weary } tells
+   a character it is war-weary (seconds) or no longer (0); its skills' new values come as ever with 'learned'.
+   Since build vNEXT (BW-05/BW-06): the view b also carries, for the sworn, kp, def, rank, title, marks, gift (may give today) and
+   treasury, and for everyone standards [{ town, holder, state: 'home' | 'carried' | 'ground' | 'plinth', plinth, held, turn,
+   turned, carry, x?, y?, sect? }] (ms left). banner { op: 'give', to: nid } gives 5 kill points (4 arrive) to a member of your side
+   once a day; { op: 'take', town? } takes up a fallen standard or your side's turned standard beside you; { op: 'place' } sets the
+   standard you carry on your side's plinth or its town's pedestal. thief { op: 'steal', standard: town } steals a town's standard
+   from its pedestal or an enemy plinth (Stealing 80.0, 1 s still, the theft check; a failure is a caught theft). Everyone in the
+   realm hears combat { k: 'standards', list, msg? } when one moves; actor.enter and gtag carry sc (the town) for a carrier.
+   Since build vNEXT (BW-07/BW-08), at your side's banner stone or a held town's pedestal: banner { op: 'stand' } and { op: 'vote',
+   id } (the commander's election), { op: 'tithe', pct } and { op: 'proclaim', text } (the commander), { op: 'appoint', town,
+   office: 'sheriff' | 'steward', to? } (nid; without it the office is emptied), { op: 'hire' | 'fire', town } (the sheriff's guards),
+   { op: 'tax', town, pct } (the steward: -25, 0, 25 or 50), { op: 'gear', item } (the quartermaster swears a piece for war marks),
+   { op: 'heal' } (the side's healer restores your ghost at the stone). The view b carries office { commander, me, tithe, elect: {
+   ph, left, cands, voted, may, stood }, towns: [{ town, sheriff, steward, tax, guards, sheriffMe, stewardMe }] }; a counter in a taxed
+   town carries tax (percent); a side's hired guard's actor.enter carries bs.
    Since build vNEXT (UOR-9b notice boards, UOR-1d escort journeys; no version change: older clients ignore the new kinds): every
    town's bank keeps a notice board. board { op: 'read', at } (at: the banker's id, within reach) answers combat { k: 'board',
    town, posts: [{ id, title, body, by, left, mine }], msg? }; 'post' { at, title, text } pins one (title cut to 40, text to 240
@@ -359,7 +391,7 @@
   P.CLOSE = { NORMAL: 1000, GOING_AWAY: 1001, POLICY: 1008, TOO_BIG: 1009, TRY_LATER: 1013,
     UNAUTHORIZED: 4001, FORBIDDEN: 4003, TAKEN_OVER: 4004, PROTOCOL: 4005, RATE_LIMIT: 4008, TOO_MANY: 4009, SESSION_ENDED: 4010 };   // TOO_MANY: too many sockets for the account or the address (MP-01-03)
 
-  P.CLIENT = ['hello', 'ping', 'resync', 'move', 'target', 'war', 'resurrect', 'item', 'counter', 'say', 'door', 'gather', 'cast', 'craft', 'chest', 'lever', 'hotbar', 'fixture', 'gate', 'pet', 'hide', 'ignore', 'trade', 'law', 'thief', 'bard', 'lore', 'track', 'help', 'lock', 'party', 'guild', 'house', 'board', 'voyage', 'ship'];
+  P.CLIENT = ['hello', 'ping', 'resync', 'move', 'target', 'war', 'resurrect', 'item', 'counter', 'say', 'door', 'gather', 'cast', 'craft', 'chest', 'lever', 'hotbar', 'fixture', 'gate', 'pet', 'hide', 'ignore', 'trade', 'law', 'thief', 'bard', 'lore', 'track', 'help', 'lock', 'party', 'guild', 'house', 'board', 'voyage', 'ship', 'banner', 'vendor'];
   P.TRADE_OPS = ['open', 'add', 'remove', 'gold', 'accept', 'unaccept', 'cancel'];   // MP-06-02: secure two-party trade (docs/server/TRADE.md)
   P.BARD_OPS = ['play', 'peace', 'entice', 'provoke'];   // MP-05-08c: Musicianship, Peacemaking (an area), Enticement { nid }, Provocation { nid, nid2 }
   P.PET_OPS = ['tame', 'stop', 'follow', 'stay', 'attack', 'release', 'feed', 'vet', 'lore', 'herd', 'pack', 'load', 'unload'];   // UOR-5b: pack { nid } shows a pack animal's pack, load / unload { nid, item, qty? } move a stack into or out of it   // MP-05-07: taming and pet commands; MP-05-07b: feed, vet, lore, herd
@@ -368,6 +400,7 @@
   P.LOCK_OPS = ['lock', 'unlock', 'pick', 'arm', 'untrap', 'stop'];   // UOR-1e: lockboxes, keys and practice boxes (docs/server/LOCKS.md)
   P.LORE_OPS = ['anatomy', 'evalint', 'forensic', 'spirit', 'beg'];   // MP-05-08d: the knowledge skills on a body (nid), Spirit Speak, Begging from a townsperson (nid)
   P.HIDE_OPS = ['hide', 'stealth', 'stop'];   // MP-05-08a: Hiding (0.7 s standing still), Stealth (quiet steps while hidden), stop a hiding attempt
+  P.VENDOR_OPS = ['open', 'place', 'buy', 'stock', 'price', 'take', 'give', 'collect', 'rename', 'dismiss'];   // UOR-4a: player vendors (docs/server/VENDORS.md)
   P.HOUSE_OPS = ['survey', 'place', 'sign', 'door', 'name', 'doors', 'list', 'unlist', 'eject', 'rekey'];   // MP-08h-02: survey, place; MP-08h-03: the sign, the door, the lists, eject, rekey (contents and upkeep ops come with MP-08h-04 to -06)
   P.HOUSE_LISTS = ['coowners', 'friends', 'bans'];
   P.THIEF_OPS = ['snoop', 'steal', 'stop'];   // MP-05-08b: look into someone's pack, steal from it (an item seen, or one at random), stop a steal under way
@@ -376,6 +409,8 @@
   P.IGNORE_MAX = 100;                 // MP-08a: names on one character's ignore list
   P.PARTY_OPS = ['invite', 'accept', 'decline', 'leave', 'remove', 'loot'];   // MP-08b: parties (docs/server/SOCIAL.md)
   P.PARTY_MAX = 10;                   // MP-08b: members in one party, the leader included
+  P.BANNER_OPS = ['view', 'swear', 'resign', 'give', 'take', 'place', 'stand', 'vote', 'tithe', 'proclaim', 'appoint', 'hire', 'fire', 'tax', 'gear', 'heal'];   // BW-07/08: offices, quartermaster, healer   // BW-03; BW-05 give; BW-06 take, place (docs/design/BANNER_WAR.md)
+  P.BANNER_TOWNS = ['mynoc', 'vespar', 'skara', 'moonglen'];   // BW-06: the towns with a standard (shared/banner.js TOWNS)
   P.GUILD_OPS = ['view', 'dir', 'invite', 'accept', 'decline', 'resign', 'remove', 'rank', 'title', 'charter', 'show', 'declare', 'answer', 'withdraw', 'end'];   // MP-08c (docs/server/GUILDS.md)
   P.GUILD_FOUND_COST = 5000;          // MP-08c: gold to found a guild (server/src/world/guilds.ts GUILD.foundCost)
   P.HELP_OPS = ['page', 'cancel', 'status', 'stuck', 'stop'];   // MP-08d: the help menu (docs/server/HELP.md)
@@ -545,6 +580,31 @@
       if (has(p, 'k') && p.k !== 'war' && p.k !== 'ally') return "k must be 'war' or 'ally'";
       return null;
     },
+    banner: p => {   // BW-03: the banner war (docs/design/BANNER_WAR.md)
+      if (!isObj(p) || !onlyKeys(p, ['op', 'side', 'confirm', 'to', 'town', 'id', 'office', 'pct', 'text', 'item']) || !P.BANNER_OPS.includes(p.op)) return 'op must be one of ' + P.BANNER_OPS.join(', ');
+      {   // BW-07/08: each office command takes exactly its own fields
+        const town = () => P.BANNER_TOWNS.includes(p.town) ? null : 'town must be a town with a standard', pct = () => Number.isSafeInteger(p.pct) && p.pct >= -100 && p.pct <= 100 ? null : 'pct must be a whole percent';
+        switch (p.op) {
+          case 'stand': case 'heal': return onlyKeys(p, ['op']) ? null : p.op + ' takes nothing else';
+          case 'vote': return !onlyKeys(p, ['op', 'id']) ? 'vote takes id' : P.isUuid(p.id) ? null : 'id must be a character id';
+          case 'tithe': return !onlyKeys(p, ['op', 'pct']) ? 'tithe takes pct' : pct();
+          case 'proclaim': return !onlyKeys(p, ['op', 'text']) ? 'proclaim takes text' : typeof p.text === 'string' && p.text.length <= 200 ? null : 'text must be at most 200 characters';
+          case 'appoint': if (!onlyKeys(p, ['op', 'town', 'office', 'to'])) return 'appoint takes town, office and to'; if (p.office !== 'sheriff' && p.office !== 'steward') return "office must be 'sheriff' or 'steward'";
+            if (has(p, 'to') && !(Number.isSafeInteger(p.to) && p.to > 0)) return 'to must be the nid of a member of your side'; return town();
+          case 'hire': case 'fire': return !onlyKeys(p, ['op', 'town']) ? p.op + ' takes town' : town();
+          case 'tax': return !onlyKeys(p, ['op', 'town', 'pct']) ? 'tax takes town and pct' : town() || pct();
+          case 'gear': return !onlyKeys(p, ['op', 'item']) ? 'gear takes item' : P.isUuid(p.item) ? null : 'item must be an item id';
+        }
+        if (has(p, 'id') || has(p, 'office') || has(p, 'pct') || has(p, 'text') || has(p, 'item')) return p.op + ' takes no such field';
+      }
+      if (p.op === 'take' && has(p, 'town')) return !onlyKeys(p, ['op', 'town']) ? 'take takes town' : P.BANNER_TOWNS.includes(p.town) ? null : 'town must be a town with a standard';   // BW-06: which standard (several may share a plinth)
+      if (p.op === 'give') return !onlyKeys(p, ['op', 'to']) ? 'give takes to' : Number.isSafeInteger(p.to) && p.to > 0 ? null : 'to must be the nid of a member of your side';   // BW-05
+      if (p.op !== 'swear') return has(p, 'side') || has(p, 'confirm') || has(p, 'to') || has(p, 'town') ? p.op + ' takes nothing else' : null;
+      if (has(p, 'to') || has(p, 'town')) return 'swear takes side and confirm';
+      if (p.side !== 'oath' && p.side !== 'pact') return "side must be 'oath' or 'pact'";
+      if (has(p, 'confirm') && typeof p.confirm !== 'boolean') return 'confirm must be true or false';
+      return null;
+    },
     board: p => {   // UOR-9b: read { at } | post { at, title, text } | remove { at, id }; at is the banker's id
       if (!isObj(p) || !onlyKeys(p, ['op', 'at', 'title', 'text', 'id']) || !P.BOARD_OPS.includes(p.op)) return 'op must be one of ' + P.BOARD_OPS.join(', ');
       if (!(Number.isSafeInteger(p.at) && p.at > 0)) return 'at must be the keeper id';
@@ -595,6 +655,22 @@
       if (!['S', 'E', 'N', 'W'].includes(p.side)) return "side must be 'S', 'E', 'N' or 'W'";
       return null;
     },
+    vendor: p => {   // UOR-4a: a player vendor, named by its nid (place: a contract and a spot inside your house)
+      if (!p || !P.VENDOR_OPS.includes(p.op)) return 'op must be one of ' + P.VENDOR_OPS.join(', ');
+      const need = { open: ['at'], place: ['item', 'x', 'y'], buy: ['at', 'item', 'price'], stock: ['at', 'item', 'price'], price: ['at', 'item', 'price'], take: ['at', 'item'], give: ['at', 'qty'], collect: ['at'], rename: ['at', 'name'], dismiss: ['at'] }[p.op];
+      const may = need.concat(p.op === 'stock' || p.op === 'price' ? ['desc'] : p.op === 'collect' ? ['qty'] : []);
+      if (!onlyKeys(p, ['op'].concat(may))) return p.op + ' takes ' + may.join(', ');
+      for (const k of need) if (!has(p, k)) return p.op + ' needs ' + need.join(', ');
+      if (has(p, 'at') && !(Number.isSafeInteger(p.at) && p.at > 0)) return 'at must be the vendor';
+      if (has(p, 'item') && !P.isUuid(p.item)) return 'item must be an item id';
+      if (has(p, 'price') && !(Number.isSafeInteger(p.price) && p.price >= 1 && p.price <= 1e7)) return 'price must be a whole number of gold from 1 to 10,000,000';
+      if (has(p, 'qty') && !(Number.isSafeInteger(p.qty) && p.qty >= 1 && p.qty <= 1e12)) return 'qty must be a positive whole number';
+      if (has(p, 'desc') && !(typeof p.desc === 'string' && p.desc.length <= 120)) return 'desc must be text up to 120 characters';
+      if (has(p, 'name') && !(typeof p.name === 'string' && p.name.length >= 1 && p.name.length <= 48)) return 'name must be text up to 48 characters';
+      for (const k of ['desc', 'name']) if (has(p, k) && /[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/.test(p[k])) return k + ' must be well-formed text';
+      if (has(p, 'x') && !(typeof p.x === 'number' && Number.isFinite(p.x) && p.x >= 0 && p.x < 1e5 && typeof p.y === 'number' && Number.isFinite(p.y) && p.y >= 0 && p.y < 1e5)) return 'x and y must be a place in the world';
+      return null;
+    },
     track: p => !onlyKeys(p, ['op', 'kind', 'nid']) || !P.TRACK_OPS.includes(p.op) ? 'op must be one of ' + P.TRACK_OPS.join(', ')
       : p.op === 'look' ? (!P.TRACK_KINDS.includes(p.kind) || has(p, 'nid') ? 'look needs kind: ' + P.TRACK_KINDS.join(', ') : null)
       : p.op === 'follow' ? (!(Number.isSafeInteger(p.nid) && p.nid > 0) || has(p, 'kind') ? 'follow needs nid, a positive whole number' : null)
@@ -606,7 +682,8 @@
     lore: p => !onlyKeys(p, ['op', 'nid']) || !P.LORE_OPS.includes(p.op) ? 'op must be one of ' + P.LORE_OPS.join(', ')
       : has(p, 'nid') && !(Number.isSafeInteger(p.nid) && p.nid > 0) ? 'nid must be a positive whole number' : null,   // MP-05-08d
     thief: p => {   // MP-05-08b
-      if (!onlyKeys(p, ['op', 'nid', 'item']) || !P.THIEF_OPS.includes(p.op)) return 'op must be one of ' + P.THIEF_OPS.join(', ');
+      if (!onlyKeys(p, ['op', 'nid', 'item', 'standard']) || !P.THIEF_OPS.includes(p.op)) return 'op must be one of ' + P.THIEF_OPS.join(', ');
+      if (has(p, 'standard')) return p.op !== 'steal' || has(p, 'nid') || has(p, 'item') ? 'standard goes alone, with steal' : P.BANNER_TOWNS.includes(p.standard) ? null : 'standard must be a town with a standard';   // BW-06: a town's standard
       if (p.op !== 'stop' && !(Number.isSafeInteger(p.nid) && p.nid > 0)) return 'nid must be whose pack';
       if (has(p, 'item') && (p.op !== 'steal' || !P.isUuid(p.item))) return 'item must be an item id, with steal';
       return null;

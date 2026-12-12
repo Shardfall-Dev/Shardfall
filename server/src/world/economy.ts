@@ -20,6 +20,7 @@
    Gold is an item like any other (id 'gold', a server id, saved rows): buying removes units, selling adds a new stack. Nothing
    here trusts the client for a price, a quantity it does not hold, a keeper it is not beside or an item it does not own.
    Pure: no I/O, no timers. */
+import BN = require('../../../shared/banner');
 import fs = require('node:fs');
 import path = require('node:path');
 import { PURSES, type Purse } from './purses';
@@ -28,7 +29,7 @@ import HS = require('../../../shared/housing');   // MP-08h-02: the deeds' plans
 import { SHIPWRIGHT } from './ships';   // UOR-6 step 2: Bram Keelson's counter (kind 'ship'), the server's own post
 
 /* kind 'quest' (MP-05-10b): a guild officer who only gives work (the Quay's Dena and Mara, server/src/world/quests.ts) */
-export interface Post { key: string; role: string; kind: 'bank' | 'shop' | 'trainer' | 'quest' | 'ship' | 'boat'; name: string; x: number; y: number; town: string | null; route?: string }   // UOR-1e: 'boat', a captain or ferry crew on route (voyages.ts)
+export interface Post { key: string; role: string; kind: 'bank' | 'shop' | 'trainer' | 'quest' | 'ship' | 'boat' | 'vendor'; name: string; x: number; y: number; town: string | null; route?: string }   // UOR-1e: 'boat', a captain or ferry crew on route (voyages.ts)
 export interface EconomyData { world: string; posts: Post[]; shops: Record<string, string[]>; prices: Record<string, number>; trainers: Record<string, string[]>; reach: number }
 export interface Keeper { kind: 'npc'; nid: number; realmId: string; s: { x: number; y: number; sect: number }; speed: number; changed: boolean; cell: number; slot: number; post: Post }
 
@@ -74,7 +75,7 @@ export function offersFor(SF: any, eco: EconomyData, ch: any, mul?: (id: string)
   const o: Record<string, number> = {}; for (const it of ch.pack.items) { const p = sellPrice(SF, eco, it, mul && it.id !== 'gold' ? mul(it.id) : 1); if (p !== null && typeof it.sid === 'string') o[it.sid] = p; } return o;
 }
 
-export type Result = { ok: true; note?: string; gold?: number; skill?: string; from?: number; to?: number; full?: boolean } | { ok: false; reason: string };
+export type Result = { ok: true; note?: string; gold?: number; tax?: number; skill?: string; from?: number; to?: number; full?: boolean } | { ok: false; reason: string };
 
 /* what a keeper teaches: the skills of its role (SK.TRAINERS, the rules module's own table), or none */
 export function teaches(SF: any, post: Post): string[] { return (SF.SK.TRAINERS[post.role] || []).slice(); }
@@ -95,20 +96,25 @@ export function train(SF: any, ch: any, post: Post, k: string, upTo?: number): R
 
 /* buy n of an item from this shop (game.js ACT.buy, with the counter checks of atCounter / COUNTER_ACT) */
 /* MP-04-01: with the living market, off the shelf at its prices (each unit its own, SIM.mktBuy), refused past the shelf */
-export function buy(SF: any, eco: EconomyData, ch: any, post: Post, id: string, n: number, purse?: Purse, market?: Market | null): Result {
+/* BW-07: tax, a held town's tax in percent (shared/banner.js taxOn) and canFund(g), whether the holder's treasury pays a discount of g:
+   the buyer pays the price plus the tax (r.tax: what goes into the treasury, negative what came out of it); the purse takes only what
+   the buyer paid of the shop's own price */
+export function buy(SF: any, eco: EconomyData, ch: any, post: Post, id: string, n: number, purse?: Purse, market?: Market | null, tax?: { pct: number; canFund: (g: number) => boolean }): Result {
   if (post.kind !== 'shop') return { ok: false, reason: 'This keeper sells nothing.' };
   if (!(eco.shops[post.role] || []).includes(id) || !SF.ITEMS[id] || eco.prices[id] === undefined) return { ok: false, reason: 'That is not for sale here.' };
   if (!SF.validQty(n) || n > ECONOMY.maxBuy) return { ok: false, reason: 'That is not for sale here.' };
   const gear = isGearLike(SF, id); if ((gear || !SF.ITEMS[id].stack) && n !== 1) return { ok: false, reason: 'Buy that one at a time.' };
   const gold = SF.count(ch.pack, 'gold'), m = market ? market.buy(post, id, n, gold) : null;
   if (m && !m.ok) return { ok: false, reason: m.reason };
-  const price = m ? m.cost : eco.prices[id] * n, undo = () => { if (m && m.ok) m.undo(); };
+  const base = m ? m.cost : eco.prices[id] * n, undo = () => { if (m && m.ok) m.undo(); };
+  let t = tax && tax.pct ? BN.taxOn(base, tax.pct) : 0; if (t < 0 && !tax!.canFund(-t)) t = 0;
+  const price = base + t;
   if (gold < price) { undo(); return { ok: false, reason: 'Not enough gold.' }; }
   const it = gear ? SF.EQ.make(id, { origin: 'npc' }) : SF.newItem(id, n, SF.ITEMS[id].stack ? null : { cond: 100 });
   const r = SF.addItem(ch.pack, it, SF.EQ.capFor(ch)); if (!r.ok) { undo(); return { ok: false, reason: cap1(r) }; }   // the shelf keeps what the pack refused
   if (!SF.removeQty(ch.pack, 'gold', price)) { SF.removeQty(ch.pack, id, n); undo(); return { ok: false, reason: 'Not enough gold.' }; }   // cannot happen after the count; never leaves goods unpaid
-  if (purse) purse.g = Math.min(PURSES.cap, purse.g + price);   // D-03: the price goes into the keeper's purse, up to its cap (the rest leaves the economy)
-  return { ok: true, gold: -price };
+  if (purse) purse.g = Math.min(PURSES.cap, purse.g + Math.min(base, price));   // D-03: the price goes into the keeper's purse, up to its cap (the rest leaves the economy); BW-07: never the tax
+  return t ? { ok: true, gold: -price, tax: t } : { ok: true, gold: -price };
 }
 /* ---------- MP-08h-02: the architect's deeds (docs/design/HOUSING.md section 3, docs/server/HOUSING.md) ----------
    An architect is a shop counter (the build's 'architect' role: Oswin Marl of Beam & Measure in Mynoc). Its deeds are sold at the plan's
@@ -119,12 +125,14 @@ export const ARCHITECT = 'architect';
 export function deedStock(SF: any) {
   const out: { itemDef: string; price: number; stack: boolean }[] = [];
   for (const pid of Object.keys(HS.PLANS)) { const p = HS.PLANS[pid], id = HS.deedId(pid); if (!p.later && SF.ITEMS[id]) out.push({ itemDef: id, price: p.price, stack: false }); }
+  if (SF.ITEMS[HS.VENDOR.CONTRACT]) out.push({ itemDef: HS.VENDOR.CONTRACT, price: HS.VENDOR.PRICE, stack: false });   // UOR-4a: a vendor's contract of hire
   return out;
 }
-export const isDeedBuy = (post: Post, id: unknown) => post.role === ARCHITECT && !!HS.planOfDeed(id);
+export const isDeedBuy = (post: Post, id: unknown) => post.role === ARCHITECT && (!!HS.planOfDeed(id) || id === HS.VENDOR.CONTRACT);   // UOR-4a: the vendor contract too (a 'housing' sink)
 export function buyDeed(SF: any, ch: any, post: Post, id: string, n: number): Result {
   if (post.kind !== 'shop' || post.role !== ARCHITECT) return { ok: false, reason: 'That is not for sale here.' };
-  const pid = HS.planOfDeed(id), plan = pid ? HS.plan(pid) : null;
+  const contract = id === HS.VENDOR.CONTRACT && !!SF.ITEMS[id];   // UOR-4a
+  const pid = HS.planOfDeed(id), plan = pid ? HS.plan(pid) : contract ? { n: 'Vendor contract', price: HS.VENDOR.PRICE, later: false } : null;
   if (!plan || plan.later || !SF.ITEMS[id]) return { ok: false, reason: 'That is not for sale here.' };
   if (n !== 1) return { ok: false, reason: 'Buy that one at a time.' };
   const price = plan.price; if (!Number.isSafeInteger(price) || price <= 0) return { ok: false, reason: 'That is not for sale here.' };
@@ -132,7 +140,7 @@ export function buyDeed(SF: any, ch: any, post: Post, id: string, n: number): Re
   const it = SF.newItem(id, 1, null);
   const r = SF.addItem(ch.pack, it, SF.EQ.capFor(ch)); if (!r.ok) return { ok: false, reason: cap1(r) };
   if (!SF.removeQty(ch.pack, 'gold', price)) { SF.removeQty(ch.pack, id, 1); return { ok: false, reason: 'Not enough gold.' }; }   // cannot happen after the count; never a deed unpaid
-  return { ok: true, gold: -price, note: 'Choose your land well: use the deed where the house should stand.' };
+  return { ok: true, gold: -price, note: contract ? 'Use the contract inside your house, where the vendor should stand.' : 'Choose your land well: use the deed where the house should stand.' };
 }
 /* sell qty of one backpack item to any shop (game.js ACT.sell) */
 /* D-03 (docs/server/SHOP_PURSES.md): with a purse, the keeper pays out of it: as many as it covers, none when it covers not one */

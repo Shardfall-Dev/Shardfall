@@ -1,6 +1,6 @@
 # The banner war: two sworn sides (design, UOR-8)
 
-Status: **design only** (2026-12-11). No game code yet; the build rows are in §14. This is the contract the builders follow.
+Status: **being built** (2026-12-12). Built: BW-01 to BW-08 (traps excepted) and BW-10; BW-09 waits for riding; see §14. This is the contract the builders follow.
 
 The banner war is Shardfall's version of the classic faction war that the original game added with Publish 8 (5 December 2000):
 sworn sides, strongholds, ranks and kill points, a war currency, town standards to steal and turn, town offices, sworn gear and war
@@ -154,12 +154,15 @@ The classic town sigil, as a **standard** (a furled banner on a pole).
    the carrier's shoulder and a purple glow on the name. The carrier **cannot**: recall, gate, blink, use a rune, hide, use stealth,
    Veiled Identity, Borrowed Form, ride a ship or a beast, trade it, bank it or drop it. Everyone in view sees "X carries the standard
    of Mynoc!" and the town's townsfolk cry it.
-3. **Time.** The carrier has **1 hour** to bring it to their side's stronghold plinth, or it returns to its pedestal. **Logging out
-   or the server restarting returns it home.**
+3. **Time.** The carrier has **1 hour** to bring it to their side's stronghold plinth, or it goes back where it came from (its
+   pedestal, or the plinth it was taken off). **Leaving the world or the server restarting sends it back** the same way; a dropped
+   connection first lingers 5 minutes with the standard on the body (the logout rule), attackable, and a bearer who left the world
+   may not take a standard for 10 minutes. A bearer cannot go under a roof (a house puts it out) or take the stuck journey.
 4. **Death.** A carrier who dies drops the standard where it falls. Any sworn character may pick it up from the ground (no skill),
    and the 1-hour clock keeps running.
-5. **Turning.** On the plinth the standard turns for **24 hours** of real time. If the other side steals it from the plinth and
-   brings it back within **15 minutes** onto a plinth of its own, the count carries on; otherwise a move starts it again (classic grace).
+5. **Turning.** On the plinth the standard turns for **24 hours** of real time. If it is stolen off the plinth and the side that was
+   turning it gets it back onto its own plinth within **15 minutes**, the count carries on; any other move starts it again (classic
+   grace; BW-06's security review showed the looser reading would hand a thief the whole day, so this is the reading taken).
 6. **Bringing it home.** A turned standard must be carried back to **its own town's pedestal within 1 hour** (same carry rules) or it
    returns to the plinth. On the pedestal the town is **held** by that side.
 7. **Holding.** A held town stays held at least **3 days**; until then its standard cannot be stolen.
@@ -213,13 +216,15 @@ penalty: the larger of the two applies.
 
 - **One sworn character per account** (§3), and the account lock holds through the 7-day resign.
 - **Address rule.** Kills between two characters whose sessions came from the same network address within the last 24 hours give
-  no points and no marks (the admission layer already counts sessions per address, MP-01-03). Such
-  kills are written to the help queue's GM log for review.
+  no points and no marks. Addresses are kept only as an HMAC under `BANNER_ADDR_SECRET` (IPv6 by its /64), never in the clear and
+  never sent to a page; without the secret the key is random per server start. Such kills go in the economy journal as
+  `banner.farm` for a Game Master. Every void kill gets the same line, so nobody learns that two players share a home.
 - **Repeat victims.** A victim gives points to the same killer (by account) at most once every **3 hours** (the classic "silver
   given" list, five entries, three hours).
 - **Deficit cap** (§5) makes a fresh or empty character worthless to farm.
 - **Real fight.** A kill counts only if the killer's side did at least half the victim's damage in the last 2 minutes, and the victim
-  was in the world for 2 minutes before (no kill-on-login trading).
+  was in the world for 2 minutes before (no kill-on-login trading). Harm from the victim's own side or its own hand, and poison (no
+  known hand), count neither way, so a friend cannot spoil the share.
 - **No early hop.** The 7-day resign and 7-day rejoin waits (§3).
 - **Treasury and marks** go in the economy journal (`game.econ_journal`), so a GM sees every source and sink.
 
@@ -261,16 +266,70 @@ One row per PR, in order. Sizes: S about a session, M a few, L a week of session
 
 | Row | What | Size | Model | Needs |
 | --- | --- | --- | --- | --- |
-| BW-01 | `shared/banner.js` core + unit tests (sides, ranks, KP, deficit, balance, caps, timers); this doc as contract | S | Opus medium | — |
-| BW-02 | Strongholds and town pedestals in the world (own seeded stream, kit art, wilds around them, map labels, export, world-smoke test) | M | Opus medium | owner sees sites on the map |
-| BW-03 | Swearing and leaving online: banner stone, account lock, Greenhand and red rules, guild enlist with removal list, balance, 7-day waits, delete refusal, tags, `banner` row + migration | M | Opus medium | guilds (done) |
-| BW-04 | Law and penalty: enemies lawful via `atWar`, orange names, guards stay out, war-weary 33 %/20 min saved | M | Opus medium | BW-03 |
-| BW-05 | Kill points, deficit, atrophy, transfer, ranks, titles, marks, anti-farm (address, repeat, real-fight) | M | Opus medium | BW-04 |
-| BW-06 | Standards: steal (Stealing 80), carry rules, 1 h / 24 h / 15 min / 3 days, death drop, restart return, realm journal lines | L | Opus medium | BW-05 |
-| BW-07 | Offices: commander election, sheriff hires side guards, steward tax, treasury in the economy journal | L | Opus medium | BW-06 |
-| BW-08 | Quartermaster: sworn gear (recolour masks, kept at death 21 days, wear caps), traps | M | Opus medium + Sonnet UI | BW-05 |
+| BW-01 ✅ | `shared/banner.js` core + unit tests (sides, ranks, KP, deficit, balance, caps, timers); this doc as contract | S | Opus medium | — |
+| BW-02 ✅ | Strongholds and town pedestals in the world (own seeded stream, kit art, wilds around them, map labels, export, world-smoke test) | M | Opus medium | owner sees sites on the map |
+| BW-03 ✅ | Swearing and leaving online: banner stone, account lock, Greenhand and red rules, guild enlist with removal list, balance, 7-day waits, delete refusal, tags, `banner` row + migration | M | Opus medium | guilds (done) |
+| BW-04 ✅ | Law and penalty: enemies lawful via `atWar`, orange names, guards stay out, war-weary 33 %/20 min saved | M | Opus medium | BW-03 |
+| BW-05 ✅ | Kill points, deficit, atrophy, transfer, ranks, titles, marks, anti-farm (address, repeat, real-fight) | M | Opus medium | BW-04 |
+| BW-06 ✅ | Standards: steal (Stealing 80), carry rules, 1 h / 24 h / 15 min / 3 days, death drop, restart return, realm journal lines | L | Opus medium | BW-05 |
+| BW-07 ✅ | Offices: commander election, sheriff hires side guards, steward tax, treasury in the economy journal | L | Opus medium | BW-06 |
+| BW-08 ✅ (traps: BW-08b) | Quartermaster: sworn gear (recolour masks, kept at death 21 days, wear caps), traps | M | Opus medium + Sonnet UI | BW-05 |
 | BW-09 | War horses | S | Sonnet | mounts (riding renders on the owner's PC) |
-| BW-10 | Security review, QA soak (two-side bot war), wiki pages, `docs/server/MP_BACKLOG.md` rows | M | security + QA agents, Sonnet docs | BW-01..08 |
+| BW-10 ✅ (registry soak) | Security review, QA soak (two-side bot war), wiki pages, `docs/server/MP_BACKLOG.md` rows | M | security + QA agents, Sonnet docs | BW-01..08 |
+
+Built in step 2 (vNEXT, `src/banner.js`): **Oathwatch** at (1144, 604), between Brackenwold and Mynoc, 642 m from Abeerdoom's nearest
+gate, and **Scarlet Spire** at (1584, 990), by the southern shore south-west of Vespar, 953 m out. Both 27 × 27 m behind castle-stone
+walls with a south gate, placed last of all (after the storeys) so no tile, spawner or prop of the older world moves, where no spawner's
+centre falls inside the walls. Each has its banner stone and standard plinth; the four town pedestals stand 4 to 5 m from their shrines.
+The healer, quartermaster and stable hand wait for the rows that give them work (BW-07, BW-08, BW-09). War-weary keeps each skill's full
+value (`wf`) and end (`wu`) in the skill's own record, so the penalty is saved in the same write as the skills; it also falls on a
+character that dies to anything while an enemy harmed it within the law's aggression window (2 minutes), so poison or a creature cannot
+take the last blow to dodge it; skills learned while weary pay for the skill cap first when it ends.
+
+Built in step 3 (vNEXT): kill points, deficit, atrophy, gifts, ranks and titles, war marks (kept in the member's record of the
+`banner` row, version 2: they go when the oath runs out, as the classic silver did, so no `game.characters` migration was needed;
+BW-08 spends them) and the anti-farm rules; the four standards as states in the same row with each side's treasury (capture marks;
+BW-07 spends it). Journal rows (gold 0): `banner.marks`, `banner.gift`, `banner.capture`, `banner.farm`. The Stealing check for a
+standard runs from 50 to 110 (80.0 skill: about half). A failed theft reveals the thief and is told to the realm's sworn; it is no
+crime. Ships and mounts are not on `main` yet: their builders must refuse a bearer with `World.standardBound(id)`.
+
+Built in step 4 (vNEXT): offices, the quartermaster and the healer, row version 3 (`server/src/world/banner.ts`). Choices taken where
+this contract was loose or a review asked (each one constant in `SF_BANNER.CFG`):
+- **Who votes.** Rank 6 and up stand and vote. While fewer than 3 of a side are rank 6+ (every alpha side), every member sworn at least
+  **3 days** may; one vote per household (the address rule); a vote counts at the close only if its voter still may. Ties, and an
+  election nobody voted in, go to the candidate with more kill points. Nobody stood: the stone asks again a day later. The term is a
+  week from one result to the next; the commander stays until a successor wins, and leaves the office on resigning.
+- **Where.** The side's business (election, tithe, proclamation) at its banner stone; a held town's own offices at its stone or at
+  that town's standard; the quartermaster at either.
+- **Hired guards** (sheriff or commander): at most **4** per town (§8 left the number open), 1,000 marks each from the treasury and
+  250 a day upkeep (unpaid ones go home), one change an hour. They stand round the standard and fight only enemies of the side within
+  12 m of it (let go about 24 m out), not one fresh into the world, and nothing else; the town watch is unchanged. A capture sends the
+  old holder's guards home and clears the town's offices. As the classic sides' guards, they can be slain, but only by the side's
+  sworn enemies (250 hit points, healing 1 a second when not fighting): a slain guard leaves no body and gives no kill points and no
+  marks; the town has one fewer, and the next is a new hire from the treasury (journal `banner.guardSlain`; the side is told).
+- **Tax** (steward or commander, every 12 h): the buyer pays the shop's price plus the tax, rounded down; a positive tax goes into the
+  side's treasury as marks (the gold leaves the economy), a discount comes out of the treasury and is not given when it cannot pay. The
+  shop's purse takes only what the buyer paid of the shop's own price. Journal `banner.tax`.
+- **Tithe** (commander, once a day, 0–100 % in tens): that share of every mark a member earns goes into the treasury (`banner.marks`
+  detail `tithe`).
+- **Proclamation**: one line of at most 120 characters, cleaned, once an hour, to every sworn member of the side in the world (the
+  journal, never a chat window); a member who ignores the commander does not hear it; journaled `banner.proclaim`.
+- **Sworn gear**: `it.sworn = { side, by, until }` and the side's first colour as the piece's `dye`. Kept at death only by the character
+  it was sworn for, while sworn to that side; cannot be stolen or dyed; tradable (only the side can wear it); swearing a piece already
+  worn is refused past the rank cap; renewing a sworn piece costs the same. When the 21 days end the mark and the colour go at the
+  owner's next entry. Scrolls are not sworn (the classic 500-mark scroll has no use here yet).
+- **Healer**: the side's healer stands at its banner stone and restores the side's ghosts there (reach 3); the Oath's refuses a
+  murderer, the Pact's restores one (the murderer's restoration penalty still applies). No new NPC art: the stone is the healer's place.
+- **Not yet**: traps (BW-08b), war horses (BW-09, waits for riding), quartermaster and healer as standing figures (art), and a live
+  network bot soak (waits for the bot population, PR #372).
+- **Swearing is atomic**: the marks it costs are held (`Banner.hold`) until the character's own item write, which carries the banner
+  row with the sworn piece in one transaction (as a guild's founding gold and row); every other save writes the marks as they were.
+  A crash before that commit keeps neither, after it both. A trade waits while marks are held. Conservation case in
+  `tests/server/conservation.test.ts`.
+
+Step 1 notes:  Two deviations, both one rule: a resign window that
+runs out while the character is in the world ends then (the law still treats it as sworn for 2 minutes), not at its next entry; and the
+`banner` row is written at once after an oath or a resignation by an extra world save, not inside the character's own write.
 
 ## 15. Open questions and the answers taken
 

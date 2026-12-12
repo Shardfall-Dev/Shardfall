@@ -106,7 +106,11 @@ export interface Guard {
   foe: string | null; foeSeen: number; scanAt: number; sw: any;
   beast: number;   // MP-04-03b: the creature (nid) he is fighting, 0: none; never both a foe and a beast
   sh?: ShiftState;   // MP-04-03c: an Abeerdoom shift guard
+  bs?: string;       // BW-07: a guard hired by a side of the banner war ('o' or 'p'): its foes are that side's enemies
+  hp?: number; max?: number;   // BW-07: a hired guard's hit points (the side's enemies may slay one; the town watch cannot be harmed)
 }
+/* what everyone in view is told of a guard */
+export function guardPayload(g: Guard) { const r = (v: number) => Math.round(v * 1000) / 1000; return { kind: 'guard', nid: g.nid, x: r(g.s.x), y: r(g.s.y), sect: g.s.sect, speed: r(g.speed), name: g.name, town: g.town, ...(g.bs ? { bs: g.bs, hp: Math.ceil(g.hp ?? 1), max: g.max ?? 1 } : {}) }; }
 /* a creature a guard may fight: where it stands */
 export interface Beast { nid: number; x: number; y: number }
 /* a character a guard may fight now: alive, seen, in the guard's realm, grey or red */
@@ -318,5 +322,5 @@ export class Watch {
     g.speed = mv / Math.max(dt, 1e-6); this.face(g, dx, dy);
   }
   private face(g: Guard, dx: number, dy: number) { const l = Math.hypot(dx, dy) || 1; g.s.sect = MV.facing(g.s.sect, dx / l, dy / l) ?? g.s.sect; }
-  payload(g: Guard) { const r = (v: number) => Math.round(v * 1000) / 1000; return { kind: 'guard', nid: g.nid, x: r(g.s.x), y: r(g.s.y), sect: g.s.sect, speed: r(g.speed), name: g.name, town: g.town }; }
+  payload(g: Guard) { return guardPayload(g); }
 }
