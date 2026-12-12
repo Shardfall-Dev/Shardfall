@@ -7497,6 +7497,31 @@ const ENV_COL={"wall_saltstone_x": [[0, -0.075, 1, 0.075]], "wall_saltstone_z": 
     if ((worn | 0) >= cap) return `Your rank lets you wear ${cap} sworn pieces at once.`;
     return null;
   };
+  /* BW-08b, side traps (§9): set by a sworn tinker for war marks and iron, at most 15 a side; they hurt only the side's enemies.
+     where: 'town' in a town the side holds (within trapTownR of its standard), 'fort' in the side's own stronghold (within trapFortR
+     of its banner stone), 'any' either. Costs, damage and the potions used are ours (the classic table's numbers are not on uo.com). */
+  B.TRAPS = {
+    saw: { n: 'saw trap', where: 'town', marks: 1000, iron: 10, dmg: [20, 35], r: .9 },
+    spike: { n: 'spike trap', where: 'town', marks: 750, iron: 8, dmg: [15, 25], r: .9 },
+    gas: { n: 'gas trap', where: 'fort', marks: 1000, iron: 2, item: 'poison_greater', poison: 2, r: 2 },
+    explosion: { n: 'explosion trap', where: 'any', marks: 1500, iron: 4, item: 'cinder', dmg: [25, 40], r: 2.5 },
+  };
+  Object.assign(B.CFG, { trapMax: 15, trapSkill: 90, trapRemoveSkill: 80, trapTownR: 24, trapFortR: 20, trapSpacing: 3, trapSpotPerDH: 25, trapReach: 1.5 });
+  B.isTrapKind = k => Object.prototype.hasOwnProperty.call(B.TRAPS, k);
+  /* where a trap may stand: at: 'town' | 'fort' | null (what the place is for the side); why not, or null */
+  B.trapPlaceRefusal = (kind, at, count, tinkering) => {
+    const T = B.TRAPS[kind]; if (!T) return 'There is no such trap.';
+    if (tinkering < B.CFG.trapSkill) return `Setting a trap needs Tinkering ${B.CFG.trapSkill}.`;
+    if (count >= B.CFG.trapMax) return `Your side has ${B.CFG.trapMax} traps set already.`;
+    if (!at) return 'Set traps in a town your side holds, near its standard, or in your stronghold.';
+    if (T.where !== 'any' && T.where !== at) return T.where === 'town' ? `A ${T.n} is set in a town your side holds.` : `A ${T.n} is set in your stronghold.`;
+    return null;
+  };
+  /* how far away an enemy sees one: Detecting Hidden / trapSpotPerDH metres (100 sees 4 m), 0 below 50 */
+  B.trapSpotRange = dh => dh >= 50 ? dh / B.CFG.trapSpotPerDH : 0;
+  /* an enemy's Remove Trap: the chance to disarm (below the minimum: none) */
+  B.trapRemoveChance = v => v < B.CFG.trapRemoveSkill ? 0 : Math.min(.95, .5 + (v - B.CFG.trapRemoveSkill) / 40);
+  B.trapDamage = (kind, rng) => { const d = B.TRAPS[kind] && B.TRAPS[kind].dmg; return d ? d[0] + Math.floor(rng() * (d[1] - d[0] + 1)) : 0; };
   B.hours = ms => { const h = Math.max(1, Math.ceil(ms / HOUR)); return h + (h === 1 ? ' hour' : ' hours'); };
   B.TOWN_NAME = { mynoc: 'Mynoc', vespar: 'Vespar', skara: 'Brackenwold', moonglen: 'Moonglen' };
 
@@ -7540,7 +7565,11 @@ const ENV_COL={"wall_saltstone_x": [[0, -0.075, 1, 0.075]], "wall_saltstone_z": 
     guardSlain: (t, n) => `A guard of your side fell at the standard of ${t}. ${n ? n + ' still keep' + (n === 1 ? 's' : '') + ' it' : 'None keep it now'}: the steward may hire another.`,
     /* BW-08 */
     swornGear: (n, s, c) => `The ${n} is sworn to the ${B.SIDE[s].name} for 21 days (${c} war marks).`,
-    restored: s => `The healer of the ${B.SIDE[s].name} restores you.` };
+    restored: s => `The healer of the ${B.SIDE[s].name} restores you.`,
+    /* BW-08b */
+    trapSet: (n, c) => `You set a ${n} (${c} war marks). It harms only your side's enemies.`,
+    trapGone: n => `The ${n} is gone.`, trapDisarmed: n => `You disarm the ${n}.`, trapSprung: n => `You set off a ${n}!`,
+    trapSpent: (n, t) => `A ${n} of your side was sprung${t ? ' at ' + t : ''}.` };
   return B;
 });
 /* Shardfall player ships (SF_SHIPS): the pure rules of docs/design/SHIPS.md (UOR-6, step 1). One file with no DOM, no network,
@@ -22801,6 +22830,16 @@ function bwStandards(list) {
   for (const s of list) if (s && s.state === 'ground' && Number.isFinite(s.x) && Number.isFinite(s.y) && s.x >= 0 && s.y >= 0 && s.x < W && s.y < H) {
     const p = bwLm('bw_fallen', s.x, s.y, { extra: { town: s.town } }); BW.fallen.push({ p, k: Math.floor(s.y) * W + Math.floor(s.x), town: s.town, x: s.x, y: s.y, sect: s.sect | 0 }); }
 }
+/* BW-08b, online: the side traps this character can see (combat { k: 'btraps' }): a small plate on the ground in the side's colour,
+   its kind in the teeth (saw, spikes, a gas pot, a powder keg). Offline nothing calls this. */
+BW.traps = [];
+function bwTraps(list) {
+  if (!Array.isArray(list)) return;
+  for (const f of BW.traps) { const a = PIECES.get(f.k); if (a) { const i = a.indexOf(f.p); if (i >= 0) a.splice(i, 1); } }
+  BW.traps.length = 0;
+  for (const t of list) if (t && Number.isFinite(t.x) && Number.isFinite(t.y) && t.x >= 0 && t.y >= 0 && t.x < W && t.y < H) {
+    const p = bwLm('bw_trap', t.x, t.y, { extra: { kind: t.kind, side: t.side } }); BW.traps.push({ p, k: Math.floor(t.y) * W + Math.floor(t.x) }); }
+}
 /* the place of a standard beside you (online): its pedestal, a plinth, or where it lies; { town?, side?, x, y, kind } */
 function bwNearStd(rr) {
   if (!P) return null; let best = null, bd = rr;
@@ -22857,12 +22896,18 @@ Object.assign(LMD, {
   bw_fallen(g, p) { const X = SX(p.x, p.y), Y = SY(p.x, p.y), c = BW_COL.town; annShadow(g, X, Y + 2, 26, 6);   // a standard on the ground (BW-06)
     g.strokeStyle = '#5a3e22'; g.lineWidth = 3; g.beginPath(); g.moveTo(X - 26, Y + 4); g.lineTo(X + 24, Y - 6); g.stroke();
     annPoly(g, c[0], [[X - 4, Y], [X + 18, Y - 5], [X + 20, Y + 6], [X - 2, Y + 10]]); g.fillStyle = '#b070ff'; g.globalAlpha = .35 + .25 * Math.sin(GT * 4); g.beginPath(); g.ellipse(X, Y + 2, 28, 10, 0, 0, 7); g.fill(); g.globalAlpha = 1; },
+  bw_trap(g, p) { const X = SX(p.x, p.y), Y = SY(p.x, p.y), c = BW_COL[p.side] || BW_COL.town;   // a side trap (BW-08b)
+    annPoly(g, '#3a342c', [[X - 11, Y], [X, Y - 5], [X + 11, Y], [X, Y + 5]]); g.strokeStyle = c[0]; g.lineWidth = 1.5; g.beginPath(); g.moveTo(X - 11, Y); g.lineTo(X, Y - 5); g.lineTo(X + 11, Y); g.lineTo(X, Y + 5); g.closePath(); g.stroke();
+    if (p.kind === 'saw') { g.fillStyle = '#c8ccd0'; g.beginPath(); g.arc(X, Y - 3, 5, Math.PI, 0); g.fill(); g.fillStyle = '#6a6e72'; for (let i = -4; i <= 4; i += 2) g.fillRect(X + i, Y - 8 - Math.abs(i) * .2, 1, 2); }
+    else if (p.kind === 'spike') { g.fillStyle = '#b8bcc0'; for (let i = -6; i <= 6; i += 3) { g.beginPath(); g.moveTo(X + i - 1, Y); g.lineTo(X + i, Y - 7); g.lineTo(X + i + 1, Y); g.fill(); } }
+    else if (p.kind === 'gas') { annPoly(g, '#4e6a3a', [[X - 3, Y - 1], [X + 3, Y - 1], [X + 4, Y - 7], [X - 4, Y - 7]]); g.fillStyle = 'rgba(120,200,90,' + (.25 + .15 * Math.sin(GT * 3)) + ')'; g.beginPath(); g.ellipse(X, Y - 10, 6, 3, 0, 0, 7); g.fill(); }
+    else { annPoly(g, '#6b4a2a', [[X - 4, Y], [X + 4, Y], [X + 4, Y - 8], [X - 4, Y - 8]]); g.fillStyle = '#2a1c10'; g.fillRect(X - 4, Y - 6, 8, 1); g.fillRect(X - 4, Y - 3, 8, 1); g.fillStyle = '#e0a040'; g.fillRect(X - .5, Y - 11, 1, 3); } },
   bw_flag(g, p) { const X = SX(p.x, p.y), Y = SY(p.x, p.y), c = BW_COL[p.side] || BW_COL.town; annShadow(g, X, Y, 6, 2); g.fillStyle = '#4a3418'; g.fillRect(X - 1.5, Y - 112, 3, 112); g.fillStyle = '#c9a646'; g.fillRect(X - 2.5, Y - 115, 5, 3); bwBanner(g, X + 1, Y - 108, c, 26, 40, 3); },
   bw_stump(g, p) { const X = SX(p.x, p.y), Y = SY(p.x, p.y) + 6; annShadow(g, X + 10, Y, 34, 11);   // a broken corner tower of the Spire
     annPoly(g, '#8e8778', [[X - 22, Y - 4], [X, Y + 6], [X, Y - 70], [X - 7, Y - 60], [X - 13, Y - 74], [X - 22, Y - 58]]); annPoly(g, '#66604f', [[X, Y + 6], [X + 22, Y - 4], [X + 22, Y - 52], [X + 13, Y - 62], [X + 6, Y - 54], [X, Y - 70]]);
     g.fillStyle = 'rgba(40,34,28,.35)'; for (let i = 10; i < 50; i += 10) { g.fillRect(X - 22, Y - 4 - i, 22, 1); g.fillRect(X, Y - i, 22, 1); }
     g.fillStyle = '#1a1612'; g.fillRect(X - 12, Y - 40, 4, 10); g.fillStyle = BW_COL.pact[0]; g.fillRect(X + 8, Y - 46, 6, 14); } });
-Object.assign(window.__SF, { BW, BW_SITES, genStrongholds, bwExport, bwNearStone, bwInteract, bwStandards, bwNearStd });   // for the browser suites (tests/world-smoke/banner.py)
+Object.assign(window.__SF, { BW, BW_SITES, genStrongholds, bwExport, bwNearStone, bwInteract, bwStandards, bwNearStd, bwTraps });   // for the browser suites (tests/world-smoke/banner.py)
 /* ================= PLAYER SHIPS (UOR-6, step 1: offline) =================
    The rules are shared/ships.js (SF_SHIPS); this file is the offline game's side: the deeds Bram Keelson sells at Kingsway
    Shipwrights in Abeerdoom, placing a ship from its deed on open water beside a pier or the shore, the tillerman who obeys the
@@ -25966,7 +26011,8 @@ if (typeof window !== 'undefined' && window.__GM) Object.assign(window.__GM, { i
   P.IGNORE_MAX = 100;                 // MP-08a: names on one character's ignore list
   P.PARTY_OPS = ['invite', 'accept', 'decline', 'leave', 'remove', 'loot'];   // MP-08b: parties (docs/server/SOCIAL.md)
   P.PARTY_MAX = 10;                   // MP-08b: members in one party, the leader included
-  P.BANNER_OPS = ['view', 'swear', 'resign', 'give', 'take', 'place', 'stand', 'vote', 'tithe', 'proclaim', 'appoint', 'hire', 'fire', 'tax', 'gear', 'heal'];   // BW-07/08: offices, quartermaster, healer   // BW-03; BW-05 give; BW-06 take, place (docs/design/BANNER_WAR.md)
+  P.BANNER_OPS = ['view', 'swear', 'resign', 'give', 'take', 'place', 'stand', 'vote', 'tithe', 'proclaim', 'appoint', 'hire', 'fire', 'tax', 'gear', 'heal', 'trap', 'disarm'];   // BW-08b: trap { kind } sets a side trap where you stand, disarm { trap } takes one up (yours) or tries Remove Trap (the enemy's)   // BW-07/08: offices, quartermaster, healer   // BW-03; BW-05 give; BW-06 take, place (docs/design/BANNER_WAR.md)
+  P.BANNER_TRAPS = ['saw', 'spike', 'gas', 'explosion'];   // BW-08b: the side trap kinds (shared/banner.js TRAPS)
   P.BANNER_TOWNS = ['mynoc', 'vespar', 'skara', 'moonglen'];   // BW-06: the towns with a standard (shared/banner.js TOWNS)
   P.GUILD_OPS = ['view', 'dir', 'invite', 'accept', 'decline', 'resign', 'remove', 'rank', 'title', 'charter', 'show', 'declare', 'answer', 'withdraw', 'end'];   // MP-08c (docs/server/GUILDS.md)
   P.GUILD_FOUND_COST = 5000;          // MP-08c: gold to found a guild (server/src/world/guilds.ts GUILD.foundCost)
@@ -26138,7 +26184,7 @@ if (typeof window !== 'undefined' && window.__GM) Object.assign(window.__GM, { i
       return null;
     },
     banner: p => {   // BW-03: the banner war (docs/design/BANNER_WAR.md)
-      if (!isObj(p) || !onlyKeys(p, ['op', 'side', 'confirm', 'to', 'town', 'id', 'office', 'pct', 'text', 'item']) || !P.BANNER_OPS.includes(p.op)) return 'op must be one of ' + P.BANNER_OPS.join(', ');
+      if (!isObj(p) || !onlyKeys(p, ['op', 'side', 'confirm', 'to', 'town', 'id', 'office', 'pct', 'text', 'item', 'kind', 'trap']) || !P.BANNER_OPS.includes(p.op)) return 'op must be one of ' + P.BANNER_OPS.join(', ');
       {   // BW-07/08: each office command takes exactly its own fields
         const town = () => P.BANNER_TOWNS.includes(p.town) ? null : 'town must be a town with a standard', pct = () => Number.isSafeInteger(p.pct) && p.pct >= -100 && p.pct <= 100 ? null : 'pct must be a whole percent';
         switch (p.op) {
@@ -26151,8 +26197,10 @@ if (typeof window !== 'undefined' && window.__GM) Object.assign(window.__GM, { i
           case 'hire': case 'fire': return !onlyKeys(p, ['op', 'town']) ? p.op + ' takes town' : town();
           case 'tax': return !onlyKeys(p, ['op', 'town', 'pct']) ? 'tax takes town and pct' : town() || pct();
           case 'gear': return !onlyKeys(p, ['op', 'item']) ? 'gear takes item' : P.isUuid(p.item) ? null : 'item must be an item id';
+          case 'trap': return !onlyKeys(p, ['op', 'kind']) ? 'trap takes kind' : P.BANNER_TRAPS.includes(p.kind) ? null : 'kind must be one of ' + P.BANNER_TRAPS.join(', ');
+          case 'disarm': return !onlyKeys(p, ['op', 'trap']) ? 'disarm takes trap' : Number.isSafeInteger(p.trap) && p.trap > 0 ? null : 'trap must be a trap id';
         }
-        if (has(p, 'id') || has(p, 'office') || has(p, 'pct') || has(p, 'text') || has(p, 'item')) return p.op + ' takes no such field';
+        if (has(p, 'kind') || has(p, 'trap') || has(p, 'id') || has(p, 'office') || has(p, 'pct') || has(p, 'text') || has(p, 'item')) return p.op + ' takes no such field';
       }
       if (p.op === 'take' && has(p, 'town')) return !onlyKeys(p, ['op', 'town']) ? 'take takes town' : P.BANNER_TOWNS.includes(p.town) ? null : 'town must be a town with a standard';   // BW-06: which standard (several may share a plinth)
       if (p.op === 'give') return !onlyKeys(p, ['op', 'to']) ? 'give takes to' : Number.isSafeInteger(p.to) && p.to > 0 ? null : 'to must be the nid of a member of your side';   // BW-05
@@ -26646,7 +26694,7 @@ if (typeof window !== 'undefined' && window.__GM) Object.assign(window.__GM, { i
   };
   return M;
 });
-const SF_RELEASE = {"build":"0.266","protocol":8,"rules":"c80e3d8c4ea6ecef11820689b3850e30f61f9cf859e8deed25ec1240a73a3b75"};
+const SF_RELEASE = {"build":"0.266","protocol":8,"rules":"6a8edea526c06e933d3259860d84e34f73df1a5dc4bd37054a17005962dfae18"};
 /* ---------- online play (Server Foundation v1): accounts, the online roster and the alpha presence lobby ----------
    The title screen offers Play Offline (the single-player game, saved in this browser, exactly as before) and Play Online.
    Online talks to the Shardfall server on the same origin (server/; docs/server/). It never reads or writes the offline save
@@ -28059,6 +28107,7 @@ function owCombat(p) {
   if (p.k === 'guild' || p.k === 'ginvite' || p.k === 'gdir' || p.k === 'gtag') return owGuildNews(p, t);   // MP-08c
   if (p.k === 'banner') return owBannerNews(p);   // BW-03
   if (p.k === 'standards') return owStdNews(p);   // BW-06: where the town standards are
+  if (p.k === 'btraps') return owTrapNews(p);   // BW-08b: the side traps this character can see
   if (p.k === 'board' || p.k === 'escort') return owBoardNews(p);   // UOR-9b / UOR-1d
   if (p.k === 'help') return owHelpNews(p);   // MP-08d: your help page and the journey to town
   if (p.k === 'ignore') { ONW.ignores = owIgnoreList(p.list); if (p.msg) log(p.msg, '#9fd0ff'); if (PANEL === 'menu') renderPanel(true); return; }   // MP-08a
@@ -28600,7 +28649,7 @@ function owBannerNews(p) {
    who cannot follow (they leave the guild) and swears again to confirm. Carved-wood panel, like every other: it never hides the HUD
    and walking (WASD, the stick) closes nothing. The server decides everything; this page only asks. */
 const OW_BANNER_ACTS = new Set(['bwswear', 'bwconfirm', 'bwresign', 'bwview', 'bwgive', 'bwsteal', 'bwtake', 'bwplace',
-  'bwstand', 'bwvote', 'bwtithe', 'bwproclaim', 'bwappoint', 'bwunappoint', 'bwhire', 'bwfire', 'bwtax', 'bwgear', 'bwheal']);   // BW-07/08
+  'bwstand', 'bwvote', 'bwtithe', 'bwproclaim', 'bwappoint', 'bwunappoint', 'bwhire', 'bwfire', 'bwtax', 'bwgear', 'bwheal', 'bwtraps', 'bwtrapset', 'bwdisarm']);   // BW-07/08; BW-08b traps
 /* BW-05/06: kill points, ranks, war marks and the four town standards. The server keeps all of it; this page shows it on the banner
    stone and in the standard's own window (stand by a pedestal, a plinth or a fallen standard and press E or Interact): Steal (Stealing
    80.0), Take up, Set down. A bearer's name glows purple and the standard rides over its shoulder; the realm's sworn hear every move. */
@@ -28637,12 +28686,44 @@ function owStdPanel() {
     if (carry) acts.push(btn('bwplace', 'Set down the standard', {}, 'ac'));
     else if (at && at.kind === 'ground') acts.push(btn('bwtake', 'Take up the standard', {}, 'ac'));
     else if (at) { acts.push(btn('bwsteal', 'Steal the standard', {}, 'ac')); if (at.kind === 'plinth' && at.side === mine) acts.push(btn('bwtake', 'Take up a turned standard', {})); }
+    acts.push(btn('bwtraps', 'Side traps', {}));   // BW-08b
     if (acts.length) h += `<div class="acts">${acts.join('')}</div>`;
     h += `<p class="note">${carry ? `You bear the standard of ${esc(OW_STD_TOWN[carry])}. You cannot hide, travel by magic or ride; leaving the world gives it back.` : 'Stealing a standard needs 80 Stealing. Its bearer has an hour to reach the side\'s plinth.'}</p>`;
   }
   return ['Standard', h];
 }
 PANELS.bwstd = owStdPanel;
+/* BW-08b: side traps. A sworn tinker (Tinkering 90) sets one where it stands, in a town its side holds (near the standard) or in its
+   own stronghold, for war marks, iron and (gas, explosion) a potion; it harms only the side's enemies. The server sends what this
+   character can see (combat { k: 'btraps', list }): its own side's always, an enemy's only within its Detecting Hidden reach. */
+const OW_TRAP_N = { saw: 'Saw trap', spike: 'Spike trap', gas: 'Gas trap', explosion: 'Explosion trap' };
+function owTrapNews(p) {
+  const W = ONW; if (!W || !Array.isArray(p.list)) return;
+  W.traps = p.list.slice(0, 80).filter(t => t && OW_TRAP_N[t.kind] && Number.isSafeInteger(t.id) && Number.isFinite(t.x) && Number.isFinite(t.y));
+  if (typeof bwTraps === 'function') bwTraps(W.traps);
+  if (PANEL === 'bwtraps') renderPanel(true);
+}
+/* a seen trap within reach of you (online), nearest first */
+function owTrapNear(r) { const W = ONW; if (!W || !P || !Array.isArray(W.traps)) return null; let best = null, bd = r; for (const t of W.traps) { const d = Math.hypot(t.x - P.x, t.y - P.y); if (d <= bd && (t.sect | 0) === (P.sect | 0)) { bd = d; best = t; } } return best; }
+function owTrapPanel() {
+  const W = ONW; if (!W || !W.bannerOn) return null;
+  const B = typeof SF_BANNER !== 'undefined' ? SF_BANNER : null, b = W.banner || {}, mine = b.side === 'oath' || b.side === 'pact' ? b.side : null;
+  let h = '<div class="sec">Side traps</div>';
+  const near = (W.traps || []).filter(t => P && Math.hypot(t.x - P.x, t.y - P.y) <= 3 && (t.sect | 0) === (P.sect | 0)).slice(0, 8);
+  for (const t of near) { const own = mine && t.side === mine;
+    h += `<div class="row"><span class="nm">${esc(OW_TRAP_N[t.kind])} <small>${own ? (t.mine ? 'yours' : 'your side\'s') : 'the enemy\'s'}</small></span>${btn('bwdisarm', own ? 'Take up' : 'Disarm', { id: t.id })}</div>`; }
+  if (near.length) h += '<p class="note">Taking up your own costs nothing back. Disarming an enemy\'s needs Remove Trap 80; a slip sets it off.</p>';
+  if (!mine) h += '<p class="note">Only those sworn to a side set its traps.</p>';
+  else {
+    h += `<p class="note">Set one where you stand, near a standard your side holds or in your stronghold. It harms only the side's enemies, and they see it only with Detecting Hidden. Needs Tinkering 90; at most ${B ? B.CFG.trapMax : 15} for the side.</p>`;
+    const T = B ? B.TRAPS : {};
+    for (const k of Object.keys(OW_TRAP_N)) { const t = T[k] || {}, item = t.item && SF.ITEMS[t.item] ? ', ' + SF.ITEMS[t.item].n.toLowerCase() : '';
+      h += `<div class="row"><span class="nm">${esc(OW_TRAP_N[k])} <small>${t.where === 'fort' ? 'stronghold' : t.where === 'town' ? 'held town' : 'town or stronghold'} · ${t.iron | 0} iron${esc(item)}</small></span>${btn('bwtrapset', 'Set', { kind: k })}<span class="v">${t.marks | 0}</span></div>`; }
+  }
+  return ['Side traps', h];
+}
+PANELS.bwtraps = owTrapPanel;
+Object.assign(window.__SF, { owTrapPanel, owTrapNews, owTrapNear });
 Object.assign(window.__SF, { owStdPanel, owStdNews, owStdCarrier, owStdOnw: o => { ONW = o; } });   // for the browser suites (a page only fools itself: the server decides)
 function owStdOpen(at) { const W = ONW; if (!W || !W.bannerOn) return log('The banner war is not open on this server.', '#ffb070'); W.stdAt = at; openPanel('bwstd'); }
 function owBannerOpen(stone) {
@@ -28679,7 +28760,8 @@ function owBannerPanel() {
     h += t ? `<div class="acts">${btn('bwgive', 'Give 5 to ' + esc(String(t.name || 'them')), {}, b.gift ? 'ac' : '')}</div>` : '<p class="note">Choose a member of your side first.</p>';
   }
   if (Array.isArray(W.standards) && W.standards.length) { h += '<div class="sec">Town standards</div>'; for (const s of W.standards) h += owStdLine(s); }   // BW-06
-  if (mine && mine === side) h += owBannerOffices(b, far);   // BW-07/08: the side's offices, the quartermaster and the healer
+  if (mine && mine === side) h += owBannerOffices(b, far);
+  if (mine) h += `<div class="acts">${btn('bwtraps', 'Side traps', {})}</div>`;   // BW-08b   // BW-07/08: the side's offices, the quartermaster and the healer
   if (P && P.ghost && !far) h += `<div class="sec">The healer</div><p class="note">The healer of the ${esc(S.name)} restores the side's own dead here${side === 'oath' ? ', but no murderer' : ', murderers too'}.</p><div class="acts">${btn('bwheal', 'Be restored', {}, 'ac')}</div>`;
   return ['Banner stone', h];
 }
@@ -28734,6 +28816,9 @@ function owBannerAct(a, el) {
   if (a === 'bwtax') { owSend('banner', { op: 'tax', town: d.town, pct: parseInt(d.pct, 10) | 0 }); return; }
   if (a === 'bwgear') { if (d.sid) owSend('banner', { op: 'gear', item: d.sid }); return; }   // BW-08
   if (a === 'bwheal') { owSend('banner', { op: 'heal' }); return; }
+  if (a === 'bwtraps') { openPanel('bwtraps'); return; }   // BW-08b
+  if (a === 'bwtrapset') { if (OW_TRAP_N[d.kind]) owSend('banner', { op: 'trap', kind: d.kind }); return; }
+  if (a === 'bwdisarm') { const id = parseInt(d.id, 10); if (id > 0) owSend('banner', { op: 'disarm', trap: id }); return; }
   if (a === 'bwview') { W.bannerAsk = null; owSend('banner', { op: 'view' }); return; }
   if (a === 'bwgive') { const t = P.sel; if (t && t.kind === 'remote' && t.nid) owSend('banner', { op: 'give', to: t.nid }); return; }   // BW-05
   if (a === 'bwtake') { const at = W.stdAt, s = at && (at.town ? { town: at.town } : (W.standards || []).find(o => o.state === 'plinth' && o.plinth === at.side && o.turned)); owSend('banner', s && OW_STD_TOWN[s.town] ? { op: 'take', town: s.town } : { op: 'take' }); return; }   // BW-06: by name (several may share a plinth)
@@ -29563,6 +29648,7 @@ function owInteract(survey) {
   if (!survey && sel && sel.kind === 'npc' && (sel.keeper || (sel.stall && sel.life && sel.life.goal && sel.life.goal.act !== 'travel'))) return owOpenCounter(sel);   // MP-04-01d: the merchant's stall too
   if (!survey && typeof bwNearStone === 'function') { const bs = bwNearStone(2.5); if (bs) return owBannerOpen(bs); }   // BW-02: a banner stone beside you
   if (!survey && typeof bwNearStd === 'function') { const sd = bwNearStd(2); if (sd) return owStdOpen(sd); }   // BW-06: a standard (pedestal, plinth or ground) beside you
+  if (!survey && ONW.bannerOn && owTrapNear(1.5)) return openPanel('bwtraps');   // BW-08b: a side trap you can see beside you
   if (!survey && ONW.chests && owDevice()) return;   // MP-05-09b: a lever or a chest beside you (game.js interactExtra, src/liarskeep.js lkInteract)
   if (!survey && ONW.craft && !(sel && sel.kind === 'node' && owNodeDist(sel) <= owNodeReach(sel))) { const st = nearestStation(['forge', 'anvil', 'bench', 'still', 'fire']); if (st) return openCraft(st.k); }   // MP-05-05: game.js interact
   if (!ONW.gather) return log('Gathering is not online on this server.', '#ffb070');

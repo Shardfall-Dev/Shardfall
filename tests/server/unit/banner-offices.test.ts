@@ -266,7 +266,7 @@ test('BW-07/08 the saved row, version 3: offices, elections and towns come back;
   /* an older row has no offices */
   const B4 = new Banner(() => BB.now()); B4.unpack({ members: [] }); assert.equal(B4.offices.oath.cmd, null);
   /* the living system takes version 3 */
-  const sys = bannerSystem(() => B4); assert.equal(sys.version, 3); sys.restore({ version: 3, data: row });
+  const sys = bannerSystem(() => B4); assert.equal(sys.version, 4); sys.restore({ version: 3, data: row });   // BW-08b: version 4 adds traps; a version 3 row still loads
   /* a capture by the other side: the town's offices go */
   const st = BB.standard('mynoc')!; st.state = 'carried'; st.turned = true; st.plinth = 'pact'; st.from = 'pact'; st.carrier = k.characterId;
   BB.toPedestal(st, 'pact'); assert.deepEqual([BB.towns.get('mynoc')!.sheriff, BB.towns.get('mynoc')!.guards, BB.towns.get('mynoc')!.tax], [null, 0, 0]);
