@@ -18,6 +18,7 @@ import { Ledger, goldOf } from '../../../server/src/world/ledger';
 import { inPocket } from '../../../server/src/world/travel';
 import { World, type Actor } from '../../../server/src/world/world';
 import { boardsSystem } from '../../../server/src/world/boards';
+import { escortsSystem } from '../../../server/src/world/escort';
 
 const ROOT = path.join(__dirname, '..', '..', '..');
 const T = loadTerrain(ROOT); const DATA = loadPopulation(ROOT, T); const SIM = adapter.loadSim(); const RES = loadResources(ROOT, T.hash); const ECO = loadEconomy(ROOT, T.hash);
@@ -168,4 +169,55 @@ test('online escort: a traveller left far behind turns back, a late one gives up
   advance(E.COOL_MS); j = take(); const wolf = [...w.population('realm')!.creatures].find(c => !c.dead && c.d.temper === 'hostile')!;
   for (let i = 0; i < 4 && w.escorts.journeys.size; i++) { wolf.s.x = j.f.s.x + 1.5; wolf.s.y = j.f.s.y; (w as any).place(wolf); steps(w, 20); advance(13000); }
   assert.equal(w.escorts.journeys.size, 0); assert.match(last(out, 'Ann', 'escort').msg, /lost their nerve/);
+});
+
+test('rules: the isles take travellers, a blow hurts and a death rests no time, and a parked journey comes back only within ten minutes with its time not running', () => {
+  const now = Date.UTC(2026, 11, 12, 12, 0, 0);
+  assert.equal(E.TOWNS.skara.n, 'Brackenwold'); assert.ok(E.TOWNS.skara.isle && E.TOWNS.moonglen.isle && !E.TOWNS.vespar.isle);
+  const dests = new Set<string>(); for (let k = 0; k < 80; k++) for (const t of E.IDS) for (const o of E.offers(t, now + k * E.SLOT_MS)) { assert.notEqual(o.to, t); dests.add(o.to); assert.ok(o.pay >= 20 && o.secs > 120); }
+  assert.deepEqual([...dests].sort(), [...E.IDS].sort(), 'every town, the isles too, is asked for');
+  const o = E.offers('mynoc', now)[0], st = E.start(o, now); assert.equal(st.hp, E.HP[o.kind]); assert.equal(st.max, st.hp);
+  assert.equal(E.hurt(st, 5).end, null); assert.equal(st.hp, st.max - 5); assert.equal(E.hurt(st, 999).end, 'slain'); assert.equal(st.hp, 0); assert.match(E.END.slain, /cut down/);
+  assert.equal(E.rest('slain'), 0); assert.equal(E.rest('dropped'), 0); assert.equal(E.rest('claimed'), E.COOL_MS); assert.equal(E.rest('lost'), E.COOL_MS / 2);
+  const s2 = E.start(o, now); s2.nerve = 2; const row = JSON.parse(JSON.stringify(E.park(s2, now))), r = E.resume(row, now + 120000);
+  assert.ok(r && r !== row.st); assert.equal(r.deadline, s2.deadline + 120000, 'the time away does not count'); assert.equal(r.nerve, 2); assert.equal(r.hp, s2.hp);
+  assert.equal(E.resume(row, now + E.GRACE_MS + 1000), null, 'too long away'); assert.equal(E.resume({ st: s2, at: now + 3600000 }, now), null, 'parked in the future');
+  for (const bad of [{ kind: 'wizard' }, { to: 'nowhere' }, { nerve: 0 }, { nerve: 9 }, { hp: 0 }, { hp: 999, max: 999 }, { name: 'x'.repeat(61) }, { deadline: NaN }, { pay: 99999 }, { name: 7 }]) assert.equal(E.resume({ st: Object.assign({}, s2, bad), at: now }, now), null, JSON.stringify(bad));
+  assert.equal(E.resume(null, now), null); assert.equal(E.resume({ st: s2, at: now - E.GRACE_MS + 1000 }, now + 0)?.deadline, s2.deadline + E.GRACE_MS - 1000);
+});
+
+test('online escort: a hostile creature goes for the traveller, their health runs out and the escort fails with no rest to wait; a boat carries them along', () => {
+  const { w, out, clock } = world(); const from = bankIn('abeerdoom', /West Bank banker/)!; const { a, k } = atBank(w, 'Ann', from);
+  const o = E.offers('abeerdoom', clock())[0]; assert.equal(w.counter('Ann', { op: 'escort', at: k.nid, act: 'take', offer: o.id }), null); const j = w.escorts.journeys.get('Ann')!;
+  assert.equal(j.st.hp, E.HP[o.kind]); assert.equal(w.escorts.byNid.get(j.f.nid), j);
+  const patch = openPatch(30); a.s.x = patch.x; a.s.y = patch.y; (w as any).place(a); j.f.s.x = a.s.x + 1.2; j.f.s.y = a.s.y; (w as any).place(j.f); j.trail.length = 0; j.last = [a.s.x, a.s.y];
+  /* a boat or a ferry: the traveller is set down beside the character, far from where they were */
+  a.s.x += 300; (w as any).escortCarry(a); assert.ok(Math.hypot(j.f.s.x - a.s.x, j.f.s.y - a.s.y) < 3, 'sailed along'); assert.equal(j.trail.length, 0); a.s.x -= 300; a.s.x = patch.x; (w as any).escortCarry(a);
+  const wolf = [...w.population('realm')!.creatures].find(c => !c.dead && c.d.temper === 'hostile' && !c.d.ranged && (c.d.dmg || [0, 0])[1] >= 4)!; assert.ok(wolf);
+  wolf.s.x = j.f.s.x + 2.2; wolf.s.y = j.f.s.y; (w as any).place(wolf); wolf.state = 'idle'; wolf.target = 0; wolf.home = { x: wolf.s.x, y: wolf.s.y }; wolf.anchor = undefined as any;   // it is on its own ground
+  let hurt = false; for (let i = 0; i < 20 * 90 && w.escorts.journeys.size; i++) { steps(w, 1); if (j.st.hp < E.HP[o.kind]) hurt = true; }
+  assert.ok(hurt, 'a creature that comes upon a traveller goes for them, and its blow hurts'); assert.equal(w.escorts.journeys.size, 0, 'cut down'); assert.match(last(out, 'Ann', 'escort').msg, /cut down on the road/);
+  assert.equal(w.escorts.rest.has('Ann'), false, 'no rest after a death'); assert.equal(w.escorts.byNid.size, 0);
+  wolf.s.x = 0; wolf.s.y = 0; (w as any).place(wolf); wolf.target = 0; wolf.state = 'return';
+  const bp = COL.nearestStand(T.world, k.s.x, k.s.y + 1.2, 6)!; a.s.x = bp.x; a.s.y = bp.y; (w as any).place(a);
+  assert.equal(w.counter('Ann', { op: 'escort', at: k.nid, act: 'take', offer: o.id }), null, 'another may be taken at once');
+});
+
+test('online escort: a journey set down when the character leaves comes back within ten minutes (the same world or after a restart), its time not running; later it does not', () => {
+  const A = world(), w = A.w; const from = bankIn('abeerdoom', /West Bank banker/)!; const { k } = atBank(w, 'Ann', from);
+  const o = E.offers('abeerdoom', A.clock())[0]; assert.equal(w.counter('Ann', { op: 'escort', at: k.nid, act: 'take', offer: o.id }), null);
+  const j = w.escorts.journeys.get('Ann')!; j.st.nerve = 2; j.st.hp = 11; const dl = j.st.deadline;
+  const sys = escortsSystem(() => w.rules, () => w.escorts, () => w.escortRows('realm'), 'realm', () => A.clock());
+  const live = JSON.parse(JSON.stringify(sys.snapshot())); assert.equal(live.rows.length, 1, 'a journey on now is in the row'); assert.equal(live.rows[0].c, 'Ann');
+  w.remove('Ann'); assert.equal(w.escorts.journeys.size, 0); assert.ok(w.escorts.parked.has('Ann')); const snap = JSON.parse(JSON.stringify(sys.snapshot())); assert.equal(snap.rows.length, 1, 'parked: in the row');
+  A.advance(120000); const back = atBank(w, 'Ann', from).a; const j2 = w.escorts.journeys.get('Ann')!; assert.ok(j2 && back); assert.equal(j2.st.hp, 11); assert.equal(j2.st.nerve, 2); assert.equal(j2.st.deadline, dl + 120000);
+  assert.equal(w.escorts.parked.has('Ann'), false); assert.match(last(A.out, 'Ann', 'escort').msg, /is waiting for you/);
+  /* a restart: a new world reads the row; the character comes in two minutes later */
+  const B2 = world(), w2 = B2.w, sys2 = escortsSystem(() => w2.rules, () => w2.escorts, () => w2.escortRows('realm'), 'realm', () => B2.clock()); B2.advance(90000);
+  sys2.restore({ version: 1, data: snap }, 0); assert.ok(w2.escorts.parked.has('Ann')); atBank(w2, 'Ann', from); const j3 = w2.escorts.journeys.get('Ann'); assert.ok(j3, 'back after a restart'); assert.equal(j3!.st.name, j.st.name); assert.equal(j3!.st.hp, 11);
+  /* too late: the row is dropped, nothing comes back; a bad row is dropped too */
+  const C = world(), w3 = C.w, sys3 = escortsSystem(() => w3.rules, () => w3.escorts, () => w3.escortRows('realm'), 'realm', () => C.clock()); C.advance(E.GRACE_MS + 120000);
+  sys3.restore({ version: 1, data: snap }, 0); assert.equal(w3.escorts.parked.size, 0); atBank(w3, 'Ann', from); assert.equal(w3.escorts.journeys.size, 0);
+  sys3.restore({ version: 1, data: { rows: [{ c: 'Bob', st: { kind: 'x' }, at: 0 }, 7, null] } }, 0); assert.equal(w3.escorts.parked.size, 0); assert.throws(() => sys3.restore({ version: 2, data: {} }, 0), /unknown version/);
+  assert.deepEqual(sys3.snapshot(), { rows: [] });
 });

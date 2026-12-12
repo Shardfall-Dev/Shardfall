@@ -2227,7 +2227,7 @@ function owGuildAct(a, d) {
 const OW_BOARD_ACTS = new Set(['bdopen', 'bdpin', 'bdrm', 'bdtake', 'bdclaim', 'bddrop']);
 function owBoardNews(p) {
   const W = ONW; if (!W) return;
-  if (p.k === 'escort') { if (p.msg) log(p.msg, p.ph === 'nerve' ? '#ffb070' : '#ffe08a'); if (PANEL === 'board' && BDS.at) owSend('board', { op: 'read', at: BDS.at }); return; }
+  if (p.k === 'escort') { if (p.msg) log(p.msg, p.ph === 'nerve' || p.ph === 'ended' ? '#ffb070' : '#ffe08a'); if (PANEL === 'board' && BDS.at) owSend('board', { op: 'read', at: BDS.at }); return; }
   if (!p.town || !Array.isArray(p.posts)) return; BDS.v = p; if (p.msg) log(p.msg, '#ffe08a');
   if (PANEL === 'board') { if (p.msg && /pinned/.test(p.msg)) BDS.comp = { title: '', text: '' }; renderPanel(true); } else openPanel('board');
 }

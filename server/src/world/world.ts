@@ -68,7 +68,7 @@ import type { Ignored } from './ignore';   // MP-08a
 import HS = require('../../../shared/housing');   // MP-08h-02, player housing
 import { HOUSING, applyHouses, footDistance, houseFromRow, houseAtPoint, listRef, newHouseKeyId, type House, type HouseStore, type HousingMask } from './housing';
 import { ignores as ignoresOf } from './ignore';   // MP-08b: an ignored player's party invitation is dropped silently
-import { Escorts, escortPayload } from './escort';   // UOR-1d: escort travellers
+import { Escorts, escortPayload, type Journey } from './escort';   // UOR-1d: escort travellers
 import { Guilds, GUILD, LINES as GUILD_LINES, cleanTitle, cleanCharter, isRank, type Guild, type GuildCmd, type RelKind } from './guilds';   // MP-08c
 import { Banner, BANNER, type BannerCmd, type Stone, type StdNews } from './banner';   // BW-03/04: the banner war
 /* BW-05: the key of the hashed addresses the anti-farm rule compares (never kept in the clear)
@@ -486,7 +486,7 @@ export class World {
       creatureSlain: (c, by) => { this.event(c.realmId, c.s.x, c.s.y, { k: 'death', t: c.nid, by: by ? by.nid : 0, name: c.d.n }); this.creatureRemains(c.realmId, c.type, c.d, c.s.x, c.s.y, c.s.sect, by ? by.d.n : 'the wild', !!c.practice, undefined, c.bag); },
       blowRules: () => { const SF = this.SF; return SF ? { hit: (a: number, d: number) => SF.hitChance(a, d), mit: (v: number, D: any, rng: () => number) => SF.mitigate(v, { parry: 0, braced: false, shieldAR: 0, armorAR: monT2A(D).ar, player: false, mace: false }, rng).final } : null as any; },
       /* MP-04-01c: the merchant and his guard as quarry, a creature's blow at them, the raiders of Brigand's Rest */
-      folkView: (realm, nid) => { const f = this.folkFighter(realm, nid); return f ? { nid, s: f.fr.f.s, speed: f.fr.f.speed, ghost: false } : null; },
+      folkView: (realm, nid) => { const f = this.creatureFolk(realm, nid); return f ? { nid, s: f.fr.f.s, speed: f.fr.f.speed, ghost: false } : null; },
       creatureHitsFolk: (c, nid) => this.creatureHitsFolk(c, nid),
       raidIdle: c => { const R = this.raidsOf(c.realmId); return !!R && R.idle(c); },
       creatureGone: (c, died) => { const R = this.raids.get(c.realmId); if (R) R.gone(c, died); } };
@@ -591,6 +591,7 @@ export class World {
     this.guard('banner', () => this.bannerEnter(a));   // BW-03: a member of a guild that swore while it was away is checked now
     this.guard('banner', () => this.swornFade(a));   // BW-08: sworn gear whose 21 days are over is ordinary again
     if (a.ch && BN.wearyUntilOf(a.ch)) this.wearyPc.add(a.characterId);   // BW-04: still war-weary (or its time ran out while away: bannerStep gives the skills back)
+    this.guard('escort', () => this.escortResume(a));   // UOR-1d: the traveller they were escorting is waiting
     return { actor: a, resumed: false };
   }
   /* reannounce(): forget what this character's client was shown, so the next tick sends every actor in view again (resync) */
@@ -607,7 +608,7 @@ export class World {
     { const BB = this.bannerBooks.get(a.realmId); if (BB) BB.entered.delete(characterId); } this.bannerCds.delete('s|' + characterId);
     this.bannerNews.delete(characterId); this.bannerAsks.delete(characterId); this.bannerCds.delete(characterId); this.bannerCds.delete('v|' + characterId);   // BW-03
     this.petsOut(a);   // MP-05-07: its pets leave with it (their rows are written with the character)
-    this.escortEnd(characterId, null);   // UOR-1d: a traveller waits for no one who leaves the world
+    this.escortPark(a);   // UOR-1d: a journey waits ten minutes for its character to come back (a lost signal, a restart)
     { const L = this.lawOf(a.realmId); a.law = L.actorState(characterId, this.now); L.forget(characterId); }   // the PvP law: kept as seconds until it comes back
     this.actors.delete(characterId); this.byNid.delete(a.nid); this.tames.delete(characterId); this.vets.delete(characterId); this.careCd.delete(characterId);
     this.unplace(a);
@@ -1873,6 +1874,7 @@ export class World {
     }
     const why = SF ? travelRefusal(SF, a.ch, { ghost: a.ghost, rooted: !!(a.rootUntil && a.rootUntil > this.now) }, w, dest) : null; if (why) return why;
     a.s.x = dest.x; a.s.y = dest.y; a.inputs = []; a.armed = 0; a.changed = true; a.dirty = true; this.place(a); this.stats.voyages++;
+    if (p.at !== undefined) this.escortCarry(a);   // UOR-1d: a ferry or a boat carries the traveller along (a moongate does not)
     this.sink(a, 'combat', { k: 'voyage', kind, to: name, msg });
     return null;
   }
@@ -5899,6 +5901,12 @@ export class World {
     const m = this.merchantOf(realmId), fr = m && m.combatant(nid); if (fr) return { m: m!, fr };
     const A = this.advsOf(realmId), af = A && A.combatant(nid); return af ? { m: A!, fr: af } : null;   // MP-04-04d: an adventurer
   }
+  /* who a creature may go after or strike besides a character: Tobin, Hale, an adventurer (folkFighter), or an escorted traveller (UOR-1d).
+     Characters' swings never read the travellers (folkFighter alone): only creatures can hurt one. */
+  private creatureFolk(realmId: string, nid: number): { m: { hurt(fr: Fighter, dmg: number, by: Blow | null): boolean }; fr: Fighter } | null {
+    const ff = this.folkFighter(realmId, nid); if (ff) return ff;
+    const j = this.escorts.byNid.get(nid); return j && j.f.realmId === realmId ? { m: { hurt: (fr, dmg, by) => this.escortHurt(j, dmg, by) }, fr: j.fr } : null;
+  }
   advsOf(realmId: string): Adventurers | null { const t = this.folk.get(realmId); return t ? t.adventurers : null; }
   /* the NPC's fighting profile: NPC_FIGHT for Tobin and Hale, SIM.ADV_STYLES for an adventurer (advMake) */
   private npcProfile(x: 'trader' | 'guard' | Fighter): FightProfile {
@@ -5922,7 +5930,7 @@ export class World {
   private npcMaxHp(prof: 'trader' | 'guard') { return Math.round(this.SF.maxHp(this.npcCh(prof)) * NPC_FIGHT[prof].hp); }
   /* a creature's blow at Tobin or Hale (game.js strikeOne → damageNpc) */
   private creatureHitsFolk(c: Creature, nid: number) {
-    const ff = this.folkFighter(c.realmId, nid); if (!ff || !this.SF) return;
+    const ff = this.creatureFolk(c.realmId, nid); if (!ff || !this.SF) return;   // UOR-1d: or an escorted traveller
     const { m, fr } = ff, SF = this.SF, wn = SF.MON_WPN && SF.MON_WPN[c.type], cw = wn ? SF.WEAPONS[wn] : undefined;
     const r = creatureBlow(SF, c.d, this.npcCh(fr), this.crng, this.now, 'f' + nid, cw);
     const hpAfter = Math.max(0, Math.ceil(fr.hp - r.dmg));
@@ -6828,9 +6836,9 @@ export class World {
   }
   private boardView(a: Actor, town: string, msg?: string) {
     const SF = this.SF, B = SF.BOARD, E = SF.ESCORT, now = this.wall(), st = this.boardsOf(a.realmId), j = this.escorts.journeys.get(a.characterId);
-    const trips = E.TOWNS[town] ? E.offers(town, now).map((o: any) => ({ id: o.id, kind: o.kind, name: o.name, to: o.to, toName: E.TOWNS[o.to].n, pay: o.pay, secs: o.secs })) : [];
+    const trips = E.TOWNS[town] ? E.offers(town, now).map((o: any) => ({ id: o.id, kind: o.kind, name: o.name, to: o.to, toName: E.TOWNS[o.to].n, pay: o.pay, secs: o.secs, isle: !!E.TOWNS[o.to].isle || !!E.TOWNS[town].isle })) : [];
     const rest = Math.max(0, Math.ceil(((this.escorts.rest.get(a.characterId) || 0) - now) / 1000));
-    const esc = j ? { name: j.st.name, kind: j.st.kind, to: j.st.to, toName: E.TOWNS[j.st.to].n, pay: E.fee(j.st), nerve: j.st.nerve, left: Math.max(0, Math.round((j.st.deadline - now) / 1000)) } : null;
+    const esc = j ? { name: j.st.name, kind: j.st.kind, to: j.st.to, toName: E.TOWNS[j.st.to].n, pay: E.fee(j.st), nerve: j.st.nerve, hp: j.st.hp, max: j.st.max, left: Math.max(0, Math.round((j.st.deadline - now) / 1000)) } : null;
     return { k: 'board', town, townName: B.NAMES[town], posts: B.view(st, town, now, a.accountId), trips, rest, esc, ...(msg ? { msg } : {}) };
   }
   board(characterId: string, cmd: { op: string; at: number; title?: string; text?: string; id?: number }): string | null {
@@ -6874,12 +6882,44 @@ export class World {
   /* end a journey: its traveller leaves the grid. why: 'claimed' | 'dropped' | a SF.ESCORT.END key | null (the character is leaving: nobody to tell) */
   escortEnd(characterId: string, why: string | null): boolean {
     const j = this.escorts.journeys.get(characterId); if (!j) return false;
-    this.escorts.journeys.delete(characterId); this.unplace(j.f);
+    this.escorts.forget(characterId); this.unplace(j.f);
     const E = this.SF && this.SF.ESCORT; if (!E) return true; const a = this.actors.get(characterId);
-    if (why && why !== 'dropped') this.escorts.rest.set(characterId, this.wall() + (why === 'claimed' ? E.COOL_MS : E.COOL_MS / 2));
+    if (why && E.rest(why) > 0) this.escorts.rest.set(characterId, this.wall() + E.rest(why));
     if (a && why && why !== 'claimed' && why !== 'dropped') this.sink(a, 'combat', { k: 'escort', ph: 'ended', msg: `${j.st.name} ${E.END[why] || 'has gone.'}` });
     return true;
   }
+  /* a creature's blow lands on a traveller (creatureHitsFolk): true when they are gone (the creature turns away). A cry for help now and
+     then; at no health left the escort fails ('slain': no rest to wait out). */
+  private escortHurt(j: Journey, dmg: number, by: Blow | null): boolean {
+    const E = this.SF.ESCORT, id = j.cid; if (this.escorts.journeys.get(id) !== j) return true;
+    const r = E.hurt(j.st, dmg); j.fr.hp = j.st.hp; j.fr.lastHit = this.now / 1000;
+    if (r.end) { this.folkSay(j.f, E.LINES.slain); this.escortEnd(id, 'slain'); return true; }
+    if (dmg > 0 && this.tick % 40 < 20) this.folkSay(j.f, 'Help! Help me!');
+    return false;
+  }
+  /* the character leaves the world: the journey is set down, to come back at their next entry (escortsSystem keeps it across a restart). A
+     ghost or a journey that has run out is simply over. */
+  private escortPark(a: Actor) {
+    const j = this.escorts.journeys.get(a.characterId); if (!j) return; const E = this.SF && this.SF.ESCORT;
+    if (E && !a.ghost && j.st.hp > 0 && this.wall() < j.st.deadline) this.escorts.parked.set(a.characterId, { st: JSON.parse(JSON.stringify(j.st)), at: this.wall(), realm: a.realmId });
+    this.escortEnd(a.characterId, null);
+  }
+  /* the character is back: a journey parked within ten minutes steps out beside them, its time not having run meanwhile */
+  private escortResume(a: Actor) {
+    const pk = this.escorts.parked.get(a.characterId); if (!pk) return; this.escorts.parked.delete(a.characterId);
+    const E = this.SF && this.SF.ESCORT; if (!E || pk.realm !== a.realmId || a.ghost || this.escorts.journeys.has(a.characterId)) return;
+    const st = E.resume({ st: pk.st, at: pk.at }, this.wall()); if (!st) return;
+    const j = this.escorts.begin(a.characterId, st, this.nextNid++, a.realmId, a.s.x, a.s.y, E.KINDS[st.kind].n, this.worldOf(a.realmId));
+    this.place(j.f); this.folkSay(j.f, E.LINES.back);
+    this.sink(a, 'combat', { k: 'escort', ph: 'back', msg: `${st.name} is waiting for you, bound for ${E.TOWNS[st.to].n}.` });
+  }
+  /* a ferry or a boat carried the character: the traveller sails with them */
+  private escortCarry(a: Actor) {
+    const j = this.escorts.journeys.get(a.characterId); if (!j) return;
+    this.escorts.carry(j, this.worldOf(a.realmId), a.s.x, a.s.y); this.place(j.f);
+  }
+  /* the journeys on now in a realm, for escortsSystem's snapshot */
+  escortRows(realmId: string): { cid: string; st: any }[] { const out: { cid: string; st: any }[] = []; for (const [cid, j] of this.escorts.journeys) if (j.f.realmId === realmId) out.push({ cid, st: j.st }); return out; }
   private escortStep() {
     const SF = this.SF, E = SF.ESCORT, dt = MV.STEP, pace = SF.WALK * E.SPEED * MV.MOVE_SCALE, now = this.wall(), sec = this.tick % 20 === 9;
     for (const [id, j] of [...this.escorts.journeys]) {
@@ -6888,7 +6928,12 @@ export class World {
       if (!sec) continue;
       if (a.ghost) { this.folkSay(j.f, E.LINES.bolt); this.escortEnd(id, 'lost'); continue; }
       const d = Math.hypot(j.f.s.x - a.s.x, j.f.s.y - a.s.y); j.far = d > E.LOST ? j.far + 1 : 0;
-      let threat = false; this.near(a.realmId, j.f.s.x, j.f.s.y, E.NERVE_R, b => { if (b.kind === 'creature') { const c = b as Creature; if (!c.dead && !c.pet && !c.summon && !c.practice && (c.d.temper === 'hostile' || c.d.temper === 'territorial')) threat = true; } });
+      let threat = false; const pop = this.populations.get(a.realmId), prot = pop ? pop.prot(j.f.s.x, j.f.s.y) : false;
+      this.near(a.realmId, j.f.s.x, j.f.s.y, E.NERVE_R, b => { if (b.kind === 'creature') { const c = b as Creature; if (!c.dead && !c.pet && !c.summon && !c.practice && (c.d.temper === 'hostile' || c.d.temper === 'territorial')) {
+        threat = true;   // UOR-1d: it goes for the traveller when they are the nearer of the two (unless they stand on protected ground)
+        const dt2 = Math.hypot(c.s.x - j.f.s.x, c.s.y - j.f.s.y), dp = Math.hypot(c.s.x - a.s.x, c.s.y - a.s.y);
+        if (pop && !prot && dt2 <= Math.max(2, c.d.aggro || 4) && (dt2 < dp || c.target === j.f.nid) && pop.los(c.s.x, c.s.y, j.f.s.x, j.f.s.y)) pop.lureFolk(c, j.f.nid, 3);
+      } } });
       const r = E.tick(j.st, now, threat, j.far);
       if (r.line) { this.folkSay(j.f, r.line); this.sink(a, 'combat', { k: 'escort', ph: 'nerve', nerve: j.st.nerve, msg: `${j.st.name} is frightened (nerve ${j.st.nerve} of ${E.NERVE}). The fee shrinks.` }); }
       if (r.end) { this.folkSay(j.f, r.end === 'late' ? E.LINES.late : E.LINES.bolt); this.escortEnd(id, r.end); }
