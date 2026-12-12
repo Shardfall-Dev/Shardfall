@@ -71,6 +71,7 @@ import { lingerLine } from '../world/logout';   // D-05
 import HS = require('../../../shared/housing');   // MP-08h-02
 import WX = require('../../../shared/weather');   // UOR-9a: the welcome carries the server's wall clock (src/weather.js wxSync)
 import { isHouseTaken, type House, type HouseStore } from '../world/housing';
+import { SHIPS } from '../world/ships';   // UOR-6 step 2
 import { HELP, cleanText, pageRefusal, stuckRefusal, hear, heardFor, pageView, type Heard } from '../world/help';   // MP-08d
 import type { HelpPages, PageWorld } from '../gm/pages';
 
@@ -202,6 +203,7 @@ export class Gateway implements PageWorld {
      the realm's world save keeps the last committed ground (Living.holdGround), so the ground never runs ahead of a
      character whose items did not move with it. */
   private groundRetry = new Set<string>();
+  private shipOps = new Map<string, number>();   // UOR-6: one ship command per character every SHIPS.opPaceMs
   private groundOps = new Map<string, number>();
   private houseOps = new Map<string, number>();   // MP-08h-02: one house command per character every HS.OP_PACE_MS
   /* MP-08h-02: the houses table (the app attaches it with the living world) */
@@ -380,10 +382,10 @@ export class Gateway implements PageWorld {
   private async recallRequests(characterId: string) {
     const list = await this.chars.recentRequests(characterId); if (!list.length) return;
     const v = this.valueOf(characterId);
-    for (const r of list) if (!v.seen.has(r.req)) this.remember(v, r.req, 'saved', r.op.startsWith('counter.') ? 'counter' : 'item');
+    for (const r of list) if (!v.seen.has(r.req)) this.remember(v, r.req, 'saved', r.op.startsWith('counter.') ? 'counter' : r.op.startsWith('ship.') ? 'ship' : 'item');
   }
   /* item and counter commands. 'open' (looking at a counter) changes nothing and is answered at once. */
-  private valueCmd(c: Conn, type: 'item' | 'counter' | 'house', p: any, reqId?: string) {
+  private valueCmd(c: Conn, type: 'item' | 'counter' | 'house' | 'ship', p: any, reqId?: string) {
     const id = c.characterId!, what = type;
     if (type === 'counter' && p.op === 'open') { const why = this.apply(id, () => this.world.counter(id, p), false); if (why) this.send(c, 'combat', { k: 'refused', what, reason: why }, reqId, true); return; }
     const v = this.valueOf(id);
@@ -405,14 +407,14 @@ export class Gateway implements PageWorld {
     }
     this.runValue(id, type, p, reqId);
   }
-  private runValue(id: string, type: 'item' | 'counter' | 'house', p: any, reqId?: string) {
+  private runValue(id: string, type: 'item' | 'counter' | 'house' | 'ship', p: any, reqId?: string) {
     const v = this.valueOf(id), what = type, t0 = Date.now(), after = this.jobSeq;   // any write snapshotted later holds this command
     if (v.failed || this.fenced || this.stopping) { if (reqId) v.seen.delete(reqId); this.toChar(id, { k: 'refused', what, reason: SAVING }, reqId); return this.nextValue(id); }
     this.counters.valueCmds++;
     const cur = this.cur = { id, writes: [] as Promise<boolean>[] };
     let why: string | null;
     if (this.ledger) this.ledger.context = { req: this.keyOf(reqId) };   // MP-02-04: the retry key goes on the journal row
-    try { why = this.apply(id, () => type === 'item' ? this.world.item(id, p) : type === 'house' ? this.world.house(id, p) : this.world.counter(id, p)); } finally { this.cur = null; if (this.ledger) this.ledger.context = null; }
+    try { why = this.apply(id, () => type === 'item' ? this.world.item(id, p) : type === 'house' ? this.world.house(id, p) : type === 'ship' ? this.world.shipValue(id, p) : this.world.counter(id, p)); } finally { this.cur = null; if (this.ledger) this.ledger.context = null; }
     if (why === COMMAND_UNDONE) { this.counters.valueUndone++; if (reqId) v.seen.delete(reqId); this.toChar(id, { k: 'refused', what, reason: why }, reqId); return this.nextValue(id); }   // MP-01-04: put back; a write it asked for writes the state from before it
     if (why && !cur.writes.length) { if (reqId) v.seen.delete(reqId); this.toChar(id, { k: 'refused', what, reason: why }, reqId); return this.nextValue(id); }
     if (why) this.toChar(id, { k: 'refused', what, reason: why, partial: true }, reqId);   // part of it was done (a takeall that stopped): told, then confirmed like any change
@@ -639,7 +641,7 @@ export class Gateway implements PageWorld {
     if (m.type === 'move') { this.world.input(c.characterId, m.p.inputs as any); return; }
     /* MP-02-02: a drop or a take writes the realm's ground in the character's own transaction, so one character cannot queue
        more than one of them every GROUND_OP_MS (the save queue is shared by everyone) */
-    if (m.type === 'item' && (m.p.op === 'drop' || m.p.op === 'take' || m.p.op === 'takeall')) {
+    if (m.type === 'item' && (m.p.op === 'drop' || m.p.op === 'take' || m.p.op === 'takeall' || m.p.op === 'stow')) {   // UOR-6: stowing into a ship's hold is a drop
       /* MP-06-02: until a completed trade is in the database, its traders' writes carry both of them and no ground: nothing
          passes between them and the ground until then (a few milliseconds) */
       if (this.links.has(c.characterId)) return this.send(c, 'combat', { k: 'refused', what: m.type, reason: 'Your last trade is still being saved. Try again in a moment.' }, m.id, true);
@@ -654,6 +656,18 @@ export class Gateway implements PageWorld {
       return;
     }
     if (m.type === 'item' || m.type === 'counter') return this.valueCmd(c, m.type, m.p, m.id);   // MP-02-03: confirmed after commit
+    if (m.type === 'ship') {   // UOR-6 step 2 (docs/server/SHIPS.md): placing and dry-docking move items (confirmed after commit, as item); the rest is answered here
+      const id = c.characterId, now = Date.now(), last = this.shipOps.get(id) ?? 0;
+      if (now - last < SHIPS.opPaceMs) return this.send(c, 'combat', { k: 'refused', what: 'ship', reason: 'You are doing that too quickly.' }, m.id, true);
+      this.shipOps.set(id, now);
+      if (m.p.op === 'place' || m.p.op === 'dock') {
+        if (this.links.has(id)) return this.send(c, 'combat', { k: 'refused', what: 'ship', reason: 'Your last trade is still being saved. Try again in a moment.' }, m.id, true);
+        return this.valueCmd(c, 'ship', m.p, m.id);
+      }
+      let why: string | null; try { why = this.world.ship(id, m.p as { op: string; nid?: number; text?: string }); } catch (e) { this.world.metrics.reject('error:ship'); this.log.error({ err: (e as Error).message, character: id }, 'a ship command failed'); why = 'That did not work.'; }
+      if (why) { this.world.metrics.reject('refused:ship'); this.send(c, 'combat', { k: 'refused', what: 'ship', reason: why }, m.id, true); }
+      return;
+    }
     if (m.type === 'house') {   // MP-08h-02: placing a house is a value command (the deed and the house are written together, confirmed after commit)
       const now = Date.now(), last = this.houseOps.get(c.characterId) ?? 0;
       if (now - last < HS.OP_PACE_MS) return this.send(c, 'combat', { k: 'refused', what: 'house', reason: 'You are doing that too quickly.' }, m.id, true);
@@ -844,7 +858,7 @@ export class Gateway implements PageWorld {
     delete (ch as any).law;   // the PvP law: counts are the server's; the page hears its notoriety (you.noto), never the numbers
     if (actor.ch) ch.quests = actor.ch.quests || {};   // MP-05-10: the live quest state (back in the world before its last write: memory's)
     if (inWorld && actor.pets) ch.pets = this.world.petRows(actor);   // MP-05-07: the live pets, not the last written rows   // MP-05-03b: back in the world before its last hotbar was written: the live one
-    this.send(c, 'welcome', { protocol: P.PROTOCOL_VERSION, tick: this.world.tick, tickMs: P.TICK_MS, serverAuthoritative: false, release: { build: this.release.build, protocol: this.release.protocol, rules: this.release.rules, world: this.release.world, commit: this.release.commit }, authoritative: { movement: true, creatures: !!this.world.clockInfo(), combat: this.world.combatOn, items: this.world.combatOn, economy: this.world.economyOn, magic: this.world.magicOn, gathering: this.world.gatherOn, crafting: this.world.craftOn, chests: this.world.chestsOn, pets: this.world.petsOn, stealth: this.world.stealthOn, lore: this.world.loreOn, track: this.world.trackOn, locks: this.world.locksOn, bard: this.world.bardOn, theft: this.world.theftOn, trade: this.world.tradeOn, pvp: this.world.combatOn, party: true, guild: true, board: this.world.boardsOn }, clock: this.world.clockInfo(), hearthwake: { on: this.world.hearthwakeOn(), mode: this.world.hearthwakeMode }, weather: { now: Date.now(), v: WX.VERSION },
+    this.send(c, 'welcome', { protocol: P.PROTOCOL_VERSION, tick: this.world.tick, tickMs: P.TICK_MS, serverAuthoritative: false, release: { build: this.release.build, protocol: this.release.protocol, rules: this.release.rules, world: this.release.world, commit: this.release.commit }, authoritative: { movement: true, creatures: !!this.world.clockInfo(), combat: this.world.combatOn, items: this.world.combatOn, economy: this.world.economyOn, magic: this.world.magicOn, gathering: this.world.gatherOn, crafting: this.world.craftOn, chests: this.world.chestsOn, pets: this.world.petsOn, stealth: this.world.stealthOn, lore: this.world.loreOn, track: this.world.trackOn, locks: this.world.locksOn, bard: this.world.bardOn, theft: this.world.theftOn, ships: this.world.shipsOn, voyages: this.world.voyagesOn, trade: this.world.tradeOn, pvp: this.world.combatOn, party: true, guild: true, board: this.world.boardsOn }, clock: this.world.clockInfo(), hearthwake: { on: this.world.hearthwakeOn(), mode: this.world.hearthwakeMode }, weather: { now: Date.now(), v: WX.VERSION },
       notice: NOTICE, resumed: resumed || inWorld, character: ch, presence: this.others(c),
       world: { hash: t.hash, W: t.world.W, H: t.world.H, step: MV.STEP, viewRadius: this.world.viewRadius, wades: this.world.wades }, you: this.world.selfPayload(actor), doors: this.world.doorsShut(ch.realmId), tiles: this.world.tilesOf(ch.realmId), fixtures: this.world.fixturesUsed(ch.realmId), gates: this.world.gatesOpen(ch.realmId), fields: this.world.fieldsStanding(ch.realmId), houses: this.world.housesStanding(ch.realmId) }, reqId, true);
     this.world.sendInventory(characterId);   // after the welcome: the live items (Server Items v1)
@@ -863,7 +877,11 @@ export class Gateway implements PageWorld {
     const e = c.characterId ? this.presence.get(c.characterId) : null; if (!e) return;
     const t = CHAT.clean(raw); if (!t) return this.error(c, 'bad_payload', 'Nothing to say.', reqId);
     if (GH.isRenounce(t) && this.world.actors.has(e.characterId)) { this.world.renounceGreenhand(e.characterId); return; }   // the Greenhand renouncing line: said twice, so heard before the repeat guard; the world answers the speaker alone
-    const r = e.chat.take(Date.now(), t);
+    /* UOR-6: an order said aloud to the tillerman of the ship you stand on is obeyed and heard by those near, and is never held back
+       as a repeat ("Forward one" said twice); the speech rate limit still holds (security review), and ship commands keep their pace */
+    const order = this.world.actors.has(e.characterId) && this.world.shipOrderIn(e.characterId, t);
+    const r = e.chat.take(Date.now(), t, order);
+    if (r.ok && order && Date.now() - (this.shipOps.get(e.characterId) ?? 0) >= SHIPS.opPaceMs) { this.shipOps.set(e.characterId, Date.now()); this.world.shipHears(e.characterId, t); }
     if (!r.ok) { this.counters.refused++; return this.error(c, r.reason === 'repeat' ? 'repeated' : 'rate_limited', r.reason === 'repeat' ? 'You just said that.' : 'You are speaking too fast.', reqId); }
     const sa = this.world.actors.get(e.characterId), line = { characterId: e.characterId, name: sa ? shownName(sa.mg as Guise, e.info.name) : e.info.name, t, ms: Math.round(CHAT.seconds(t) * 1000) };
     this.send(c, 'say', line);

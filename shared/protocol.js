@@ -269,6 +269,16 @@
    pick / untrap: a short wait standing still). The character hears combat { k: 'lock', op, ok, msg, item, ph?, dur?, sprung? }
    (ph 'begin' with dur, 'stop' when the work ends early; docs/server/LOCKS.md). A crafted lockbox comes with its key (item 'key',
    props keyId and lbl). Refusals: combat { k: 'refused', what: 'lock', reason }.
+   Since build vNEXT (UOR-6 step 2, player ships; no version change; authoritative.ships; docs/server/SHIPS.md): ship { op, nid? }
+   with op 'place' { item: a ship deed, x, y: the water }, 'board' (the nearest plank, or the ship nid), 'leave', 'plank' (open
+   or close the nearest), 'lock' (lock or unlock, key in the pack), 'order' { text: an order said to the tillerman } and 'dock'.
+   place and dock are value commands (combat { k: 'saved' } after commit, as item). A ship is remains with `ship` { kind, f,
+   anchor, planks, locked, name, owner, cond, cmd?, say? } in actor.enter; her moves ride the state rows (sect: her facing);
+   changes come as combat { k: 'ship', nid, ...that, msg? } to everyone in view. you.sh is the ship you stand on: your own
+   steps then stand only on her deck (shared/collision.js aboard). The hold: item { op: 'open' | 'take' | 'takeall', from: her
+   nid } and item { op: 'stow', item, from, qty? } from her deck by the hatch. Bram Keelson's counter (kind 'ship') sells deeds:
+   counter { op: 'buy', at, itemDef: 'shipdeed_<kind>' } and buys an unplaced one back (op 'sell'). Saying an order aloud
+   aboard works too (say). Refusals: combat { k: 'refused', what: 'ship', reason }.
    Since build vNEXT (UOR-1a / UOR-1b, bank notes and rune tomes; no version change; docs/design/BANK_NOTES_AND_RUNE_TOMES.md): at a
    bank counter { op: 'note', at, qty } writes a bank note for qty gold (1,000 to 1,000,000) out of the bank into the backpack, and
    counter { op: 'cash', at, item } cashes a note (backpack or bank) into the bank. item { op: 'tomeadd', item, into } puts a marked
@@ -349,11 +359,12 @@
   P.CLOSE = { NORMAL: 1000, GOING_AWAY: 1001, POLICY: 1008, TOO_BIG: 1009, TRY_LATER: 1013,
     UNAUTHORIZED: 4001, FORBIDDEN: 4003, TAKEN_OVER: 4004, PROTOCOL: 4005, RATE_LIMIT: 4008, TOO_MANY: 4009, SESSION_ENDED: 4010 };   // TOO_MANY: too many sockets for the account or the address (MP-01-03)
 
-  P.CLIENT = ['hello', 'ping', 'resync', 'move', 'target', 'war', 'resurrect', 'item', 'counter', 'say', 'door', 'gather', 'cast', 'craft', 'chest', 'lever', 'hotbar', 'fixture', 'gate', 'pet', 'hide', 'ignore', 'trade', 'law', 'thief', 'bard', 'lore', 'track', 'help', 'lock', 'party', 'guild', 'house', 'board', 'voyage'];
+  P.CLIENT = ['hello', 'ping', 'resync', 'move', 'target', 'war', 'resurrect', 'item', 'counter', 'say', 'door', 'gather', 'cast', 'craft', 'chest', 'lever', 'hotbar', 'fixture', 'gate', 'pet', 'hide', 'ignore', 'trade', 'law', 'thief', 'bard', 'lore', 'track', 'help', 'lock', 'party', 'guild', 'house', 'board', 'voyage', 'ship'];
   P.TRADE_OPS = ['open', 'add', 'remove', 'gold', 'accept', 'unaccept', 'cancel'];   // MP-06-02: secure two-party trade (docs/server/TRADE.md)
   P.BARD_OPS = ['play', 'peace', 'entice', 'provoke'];   // MP-05-08c: Musicianship, Peacemaking (an area), Enticement { nid }, Provocation { nid, nid2 }
   P.PET_OPS = ['tame', 'stop', 'follow', 'stay', 'attack', 'release', 'feed', 'vet', 'lore', 'herd', 'pack', 'load', 'unload'];   // UOR-5b: pack { nid } shows a pack animal's pack, load / unload { nid, item, qty? } move a stack into or out of it   // MP-05-07: taming and pet commands; MP-05-07b: feed, vet, lore, herd
   P.TRACK_OPS = ['look', 'follow', 'stop']; P.TRACK_KINDS = ['animals', 'monsters', 'people'];   // UOR-1e: Tracking (docs/server/TRACKING.md)
+  P.SHIP_OPS = ['place', 'board', 'leave', 'plank', 'lock', 'order', 'dock'];   // UOR-6 step 2: player ships (docs/server/SHIPS.md); the hold is item { op: 'open' | 'take' | 'takeall' | 'stow', from: the ship's nid }
   P.LOCK_OPS = ['lock', 'unlock', 'pick', 'arm', 'untrap', 'stop'];   // UOR-1e: lockboxes, keys and practice boxes (docs/server/LOCKS.md)
   P.LORE_OPS = ['anatomy', 'evalint', 'forensic', 'spirit', 'beg'];   // MP-05-08d: the knowledge skills on a body (nid), Spirit Speak, Begging from a townsperson (nid)
   P.HIDE_OPS = ['hide', 'stealth', 'stop'];   // MP-05-08a: Hiding (0.7 s standing still), Stealth (quiet steps while hidden), stop a hiding attempt
@@ -382,7 +393,7 @@
   P.GATHER_OPS = ['start', 'survey', 'stop', 'camp'];   // camp (MP-05-05b): game.js campUse (make camp, light kindling or cut it), no tile
   P.CRAFT_OPS = ['make', 'repair', 'stop'];
   P.BOOK_PAGES = 12; P.BOOK_TEXT_MAX = 2000;   // UOR-9b: SF.BOOK.PAGES, and the longest text one write may send (the server cuts it to SF.BOOK.PAGE_CHARS)
-  P.ITEM_OPS = ['equip', 'unequip', 'drop', 'take', 'takeall', 'split', 'merge', 'mergeall', 'open', 'use', 'poison', 'decode', 'dig', 'learn', 'carve', 'armslore', 'taste', 'appraise', 'tomeadd', 'tomeout', 'tomecharge', 'dyepour', 'dye', 'undye', 'bookwrite', 'booktitle', 'booksign'];   // dyepour / dye / undye / bookwrite / booktitle / booksign (UOR-1c, UOR-9b): a pot of dye into a dye tub (item: the pot, into: the tub), a cloth piece dyed from the tub (item: the piece, into: the tub), the dye washed off (item), text on a book's page (item: the book, page, text), its title (item, text), and its signature (item; locks it)   // tome*   // tome* (UOR-1b): a marked rune into a rune tome (item: the rune, into: the tome), entry out as a rune (item: the tome, entry), Recall scrolls bound in as charges (item: the tome)   // armslore / taste / appraise (MP-05-08d): Arms Lore, Taste Identification, Item Identification on an item (docs/server/LORE.md)   // carve (MP-05-04b): item { op: 'carve', from } carves a creature's remains (docs/server/CAMPING.md)   // decode / dig (MP-05-09f): a treasure map read with Cartography, and digging at its spot (item optional: the first decoded map in reach)   // poison (MP-05-02c): item { op: 'poison', item, into? } applies a poison potion to the weapon in hand (no into) or to food (into)
+  P.ITEM_OPS = ['equip', 'unequip', 'drop', 'take', 'takeall', 'split', 'merge', 'mergeall', 'open', 'use', 'poison', 'decode', 'dig', 'learn', 'carve', 'armslore', 'taste', 'appraise', 'tomeadd', 'tomeout', 'tomecharge', 'dyepour', 'dye', 'undye', 'bookwrite', 'booktitle', 'booksign', 'stow'];   // dyepour / dye / undye / bookwrite / booktitle / booksign (UOR-1c, UOR-9b): a pot of dye into a dye tub (item: the pot, into: the tub), a cloth piece dyed from the tub (item: the piece, into: the tub), the dye washed off (item), text on a book's page (item: the book, page, text), its title (item, text), and its signature (item; locks it)   // tome*   // tome* (UOR-1b): a marked rune into a rune tome (item: the rune, into: the tome), entry out as a rune (item: the tome, entry), Recall scrolls bound in as charges (item: the tome)   // armslore / taste / appraise (MP-05-08d): Arms Lore, Taste Identification, Item Identification on an item (docs/server/LORE.md)   // carve (MP-05-04b): item { op: 'carve', from } carves a creature's remains (docs/server/CAMPING.md)   // decode / dig (MP-05-09f): a treasure map read with Cartography, and digging at its spot (item optional: the first decoded map in reach)   // poison (MP-05-02c): item { op: 'poison', item, into? } applies a poison potion to the weapon in hand (no into) or to food (into)
   P.SERVER = ['welcome', 'snapshot', 'presence.join', 'presence.leave', 'pong', 'error', 'kicked', 'state', 'actor.enter', 'actor.leave', 'combat', 'gain', 'inv', 'remains', 'counter', 'notice', 'say', 'door', 'gather', 'craft', 'chest', 'tiles', 'fixture', 'folk', 'trade'];   // folk: MP-04-02, what a townsperson is doing now   // notice: a Game Master message to everyone online (v0.44)
   P.RESERVED = ['teleport', 'position', 'attack', 'use', 'equip', 'unequip', 'pickup', 'drop', 'gold', 'skill', 'stat', 'inventory', 'damage', 'loot'];
 
@@ -425,11 +436,12 @@
       if (p.op === 'decode' || p.op === 'dig') return p.op === 'decode' && !has(p, 'item') ? 'decode needs item' : ['into', 'slot', 'qty', 'from', 'on', 'x', 'y'].some(k => has(p, k)) ? p.op + ' takes item only' : null;
       if (p.op === 'armslore' || p.op === 'taste' || p.op === 'appraise') return !has(p, 'item') ? p.op + ' needs item' : ['into', 'slot', 'qty', 'from', 'on', 'x', 'y'].some(k => has(p, k)) ? p.op + ' takes item only' : null;   // MP-05-08d: combat { k: 'lore', op, ok, msg }
       if (p.op === 'carve' && ['item', 'into', 'slot', 'qty', 'on', 'x', 'y'].some(k => has(p, k))) return 'carve takes from only';
+      if (p.op === 'stow' && (!has(p, 'item') || !has(p, 'from') || ['into', 'slot', 'on', 'x', 'y'].some(k => has(p, k)))) return 'stow takes item, from (the ship) and qty';   // UOR-6: into a ship's hold
       if (has(p, 'from') && !(Number.isSafeInteger(p.from) && p.from > 0)) return 'from must be the remains id';
       if (has(p, 'on') && !(p.op === 'use' && Number.isSafeInteger(p.on) && p.on > 0)) return 'on must be the id of a character, for use';
       if (has(p, 'x') !== has(p, 'y')) return 'x and y go together';
       for (const k of ['x', 'y']) if (has(p, k) && !(p.op === 'use' && !has(p, 'on') && typeof p[k] === 'number' && Number.isFinite(p[k]) && p[k] >= 0 && p[k] < 65536)) return k + ' must be a world point, for a thrown use';
-      const need = { equip: ['item'], unequip: ['slot'], drop: ['item'], take: ['item', 'from'], takeall: ['from'], split: ['item', 'qty'], merge: ['item', 'into'], mergeall: [], open: ['from'], use: ['item'], carve: ['from'] }[p.op];
+      const need = { equip: ['item'], unequip: ['slot'], drop: ['item'], take: ['item', 'from'], takeall: ['from'], split: ['item', 'qty'], merge: ['item', 'into'], mergeall: [], open: ['from'], use: ['item'], carve: ['from'], stow: ['item', 'from'] }[p.op];
       for (const k of need) if (!has(p, k)) return p.op + ' needs ' + k;
       return null;
     },
@@ -643,6 +655,16 @@
       return null;
     },
     // overhead chat (v0.59): the text is only a line to show; the server cleans, limits and places it (shared/chat.js)
+    ship: p => {   // UOR-6 step 2 (docs/server/SHIPS.md)
+      if (!onlyKeys(p, ['op', 'nid', 'item', 'x', 'y', 'text']) || !P.SHIP_OPS.includes(p.op)) return 'op must be one of ' + P.SHIP_OPS.join(', ');
+      const need = { place: ['item', 'x', 'y'], board: [], leave: [], plank: [], lock: [], order: ['text'], dock: [] }[p.op];
+      for (const k of ['item', 'x', 'y', 'text']) if (need.includes(k) !== has(p, k)) return need.length ? p.op + ' takes ' + need.join(', ') : p.op + ' takes nothing but nid';
+      if (has(p, 'nid') && (p.op === 'place' || !(Number.isSafeInteger(p.nid) && p.nid > 0))) return 'nid must be the ship';
+      if (has(p, 'item') && !P.isUuid(p.item)) return 'item must be an item id';
+      for (const k of ['x', 'y']) if (has(p, k) && !(typeof p[k] === 'number' && Number.isFinite(p[k]) && p[k] >= 0 && p[k] < 65536)) return k + ' must be a place on the map';
+      if (has(p, 'text') && !(typeof p.text === 'string' && p.text.length >= 1 && p.text.length <= 40)) return 'text must be an order of at most 40 characters';
+      return null;
+    },
     say: p => !onlyKeys(p, ['t']) ? 'unexpected field' : typeof p.t !== 'string' ? 't must be text' : p.t.length > 400 ? 't is too long' : null };
 
   /* parseClient(text) → { ok: true, msg } or { ok: false, code, message, id? }. Never throws. */

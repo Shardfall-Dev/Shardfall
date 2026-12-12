@@ -25,9 +25,10 @@ import path = require('node:path');
 import { PURSES, type Purse } from './purses';
 import type { Market } from './market';   // MP-04-01: the living market (shelves, prices that follow them, restock)
 import HS = require('../../../shared/housing');   // MP-08h-02: the deeds' plans and prices
+import { SHIPWRIGHT } from './ships';   // UOR-6 step 2: Bram Keelson's counter (kind 'ship'), the server's own post
 
 /* kind 'quest' (MP-05-10b): a guild officer who only gives work (the Quay's Dena and Mara, server/src/world/quests.ts) */
-export interface Post { key: string; role: string; kind: 'bank' | 'shop' | 'trainer' | 'quest' | 'boat'; name: string; x: number; y: number; town: string | null; route?: string }   // UOR-1e: 'boat', a captain or ferry crew on route (voyages.ts)
+export interface Post { key: string; role: string; kind: 'bank' | 'shop' | 'trainer' | 'quest' | 'ship' | 'boat'; name: string; x: number; y: number; town: string | null; route?: string }   // UOR-1e: 'boat', a captain or ferry crew on route (voyages.ts)
 export interface EconomyData { world: string; posts: Post[]; shops: Record<string, string[]>; prices: Record<string, number>; trainers: Record<string, string[]>; reach: number }
 export interface Keeper { kind: 'npc'; nid: number; realmId: string; s: { x: number; y: number; sect: number }; speed: number; changed: boolean; cell: number; slot: number; post: Post }
 
@@ -39,7 +40,8 @@ export function loadEconomy(repoRoot: string, worldHash?: string): EconomyData {
   const m = JSON.parse(fs.readFileSync(path.join(repoRoot, 'server', 'data', 'economy.json'), 'utf8'));
   if (worldHash && m.world !== worldHash) throw new Error(`economy.json was exported for world ${m.world}, the terrain is ${worldHash} — run python3 tools/export-world.py`);
   if (!Array.isArray(m.posts) || !m.shops || !m.prices) throw new Error('server/data/economy.json is malformed — run python3 tools/export-world.py');
-  return { world: m.world, posts: m.posts, shops: m.shops, prices: m.prices, trainers: m.trainers || {}, reach: m.reach || 4 };
+  const posts: Post[] = m.posts.some((p: Post) => p.key === SHIPWRIGHT.key) ? m.posts : m.posts.concat([Object.assign({}, SHIPWRIGHT)]);   // UOR-6: the shipwright keeps his yard online too
+  return { world: m.world, posts, shops: m.shops, prices: m.prices, trainers: m.trainers || {}, reach: m.reach || 4 };
 }
 
 const cap1 = (r: any) => { const m = String(r && r.reason || 'not possible'); return m.charAt(0).toUpperCase() + m.slice(1) + (/[.!?]$/.test(m) ? '' : '.'); };

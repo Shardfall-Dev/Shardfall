@@ -23,7 +23,11 @@
    They never block anything and are not in the hash.
    Houses (MP-08h-02, docs/design/HOUSING.md): the player houses standing in a realm are live state too (world.hcol: tile key → the
    wall rectangles touching it, as ecol; world.hin: tile key → 1 on every floor tile), set by setHouses from shared/housing.js walls.
-   Their walls block canStand as the town kit's do; the floor keeps out the wild (houseAt, for creatures). Never in the hash. */
+   Their walls block canStand as the town kit's do; the floor keeps out the wild (houseAt, for creatures). Never in the hash.
+   Ships (UOR-6 step 2, docs/design/SHIPS.md §6): a ship's deck is ground only for those aboard. aboard(world, deck) is a view of
+   the world for one body standing on a ship: deck(x, y) (shared/ships.js deckOk on that ship, as it lies now) is the whole of
+   where it may stand, so it walks the deck and never steps off the rails (the plank is the way off). Everyone else is never
+   aboard: a hull lies only on deep water, which no one else may stand on anyway. Live state, never in the hash. */
 (function (root, factory) {
   const C = factory();
   if (typeof module !== 'undefined' && module.exports) module.exports = C; else root.SF_COLLISION = C;
@@ -114,6 +118,9 @@
     const m = new Map(); for (const f of list || []) { if (!Array.isArray(f) || !Number.isInteger(f[0]) || !Number.isInteger(f[1])) continue; const k = f[1] * w.W + f[0]; m.set(k, Math.max(m.get(k) || 0, f[2] ? 2 : 1)); }
     w.fld = m; return m.size;
   };
+  /* aboard(world, deck) — UOR-6: the same world for one body aboard a ship: deck(x, y) → may it stand there (the ship's deck as it
+     lies now). A light view (the world's own fields are read through it); made fresh for each step. */
+  C.aboard = function (w, deck) { const v = Object.create(w); v.deck = deck; return v; };
   /* setWades(world, list) — MP-05-09g: the boxes [[x0, y0, x1, y1], …] that slow a wader; replaces the last list. Set on the
      ground before realm views are made (view shares it). wadeAt(world, x, y): does (x, y) stand in one? */
   C.setWades = function (w, list) {
@@ -154,6 +161,7 @@
   /* canStand(world, x, y) — may a player's body stand here? (game.js canStand for kind 'player': closed doors block, no fields) */
   C.canStand = function (w, x, y) {
     if (!Number.isFinite(x) || !Number.isFinite(y)) return false;
+    if (w.deck) return !!w.deck(x, y);   // UOR-6: aboard a ship, its deck is all the ground there is
     const r = C.BODY; if (colBlocked(w, x, y, r)) return false;
     if (w.fld && w.fld.size && w.fld.has(Math.floor(y) * w.W + Math.floor(x))) return false;   // a solid field on the centre's tile (game.js fieldBlocks)
     for (let i = 0; i < 4; i++) { const ox = i & 1 ? r : -r, oy = i & 2 ? r : -r; const t = C.tileAt(w, Math.floor(x + ox), Math.floor(y + oy)); if (w.blk[t] && !w.soft[t]) return false; }

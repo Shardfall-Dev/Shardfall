@@ -70,7 +70,8 @@ sea on load is dropped with a console warning. Someone saved aboard loads aboard
 
 ## 6. Step 2: online (contract for the next PR)
 
-Not built. What the server work must do, in the house style of `docs/server/`:
+**Built (vNEXT)**: see `docs/server/SHIPS.md`, which records where the build differs from this contract (ships live in the
+ground row instead of `game.ships`; passengers are carried after their own steps) and the security review's findings. What the server work must do, in the house style of `docs/server/`:
 
 1. **State**: `game.ships` rows (realm, id, owner character, kind, x, y, f, anchor, planks, locked, key id, name, used, hold
    items as item rows with the ship as container) in a new migration; ships load with the realm and are written in the same

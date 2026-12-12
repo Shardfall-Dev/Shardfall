@@ -225,6 +225,17 @@ The boat captains, the ferry crew and the public moongates now work online, as t
   hauled ashore by fishing near it (the treasure map system's chest), and from Fishing 50 a serpent that takes the line. Online the
   server decides every cast (`gather.ts deepCatch`, `world.ts deepAfter`), journalled. Sea steaks from any deep fish.
 - Design: `docs/design/WEATHER_AND_DEEP_SEA.md`. Tests: `tests/world-smoke/weather_sea.py`, `tests/server/unit/deepsea.test.ts`.
+## vNEXT — Player ships, step 2: online (UOR-6)
+
+Ships on the server (`docs/server/SHIPS.md`). Everything from step 1 now works in the online realm, held by the server.
+
+- **Bram Keelson** sells and buys back deeds at his online counter (pack gold first, then the bank), journaled as `ship_buy` / `ship_sell`.
+- **Placing** writes the deed out, both keys in (pack and bank) and the ship into the realm in one database transaction; **dry dock** is the reverse. A crash in between never leaves both the deed and the ship, or neither.
+- **The server sails her**: only the key holder's orders are obeyed (said aloud or on the helm bar); everyone aboard, their pets and anything lying on deck ride with her; nobody aboard walks off her rails, on the server or in the page's prediction. Others board by an open plank; a locked one needs the key.
+- **The hold** opens from the hatch on deck; anyone aboard may take (full loot, as offline), but not a Greenhand from another's ship. What a hold holds is bounded in size.
+- **Saved** in the realm's ground row (no migration). Wear counts realm time only. Logged out aboard, you log back in aboard, unless she sailed on, sank, was docked or is locked against you: then on the nearest land.
+- **Security review** done before the PR (key ids from the system's randomness and never sent, login beside a locked hull, hold size, ground-op gate, speech limit); findings and fixes in `docs/server/SHIPS.md`.
+- New `server/src/world/ships.ts`, protocol `ship` message and item op `stow`; tests `tests/server/unit/ships.test.ts`, `tests/server/ships.test.ts`.
 
 ## v0.260 — Pre-launch playtest fixes: online players visible, trade, houses, Abeerdoom start
 

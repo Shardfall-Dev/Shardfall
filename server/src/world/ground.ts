@@ -27,6 +27,7 @@ import type { World, SnapCtx, Taken } from './world';
 import type { WorldSystem } from './living';
 import { CLOCK_EPOCH_MS } from './creatures';
 import { ITEMS, publicItem } from './items';
+import { shipRow, shipFromRow, SHIPS, type ShipRow } from './ships';   // UOR-6 step 2: ships are ground (row kind 's')
 
 export const GROUND = {
   budget: 1_500_000,   // bytes of a saved row (the limit is LIVING.maxRowBytes, 2 MB); over it the newest untouched creature remains wait
@@ -36,13 +37,13 @@ export const GROUND = {
 export type GroundItem = [sid: string, itemDef: string, qty: number, props?: Record<string, unknown>];
 /* k: 'c' a creature's remains, 'b' a character's body, 'p' a pile, 'h' an open chest's loot (MP-05-09b; ch: the chest's
    tile 'x,y'). u: the world-clock second it decays at */
-export interface GroundRow { id: string; k: 'c' | 'b' | 'p' | 'h'; ch?: string; x: number; y: number; s: number; u: number; n: string; m?: string; o?: string; on?: string; by?: string; sk?: 1; it: GroundItem[] }   // sk: a creature's remains already carved (MP-05-04b)
+export interface GroundRow { id: string; k: 'c' | 'b' | 'p' | 'h' | 's'; sh?: ShipRow; ch?: string; x: number; y: number; s: number; u: number; n: string; m?: string; o?: string; on?: string; by?: string; sk?: 1; it: GroundItem[] }   // sk: a creature's remains already carved (MP-05-04b)
 export interface GroundSave { v: 1; rows: GroundRow[] }
 export interface GroundRestore { restored: number; items: number; decayed: number; dropped: number; why: Record<string, number> }
 
 const r3 = (v: number) => Math.round(v * 1000) / 1000;
 export const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
-const ID = /^(corpse|pile):[1-9]\d{0,14}$/;
+const ID = /^(corpse|pile|ship):[1-9]\d{0,14}$/;
 const NO_PROP = new Set(['uid', 'sid', 'id', 'qty', '__proto__', 'constructor', 'prototype']);
 const packItem = (it: any): GroundItem => { const p = publicItem(it); return Object.keys(p.props).length ? [p.id, p.itemDef, p.qty, p.props] : [p.id, p.itemDef, p.qty]; };
 /* the world clock, in whole seconds (the same clock the creatures use) */
@@ -69,8 +70,19 @@ export function packGround(world: World, realmId: string, wt: number, ctx: SnapC
     for (const t of taken) { const i = out.findIndex(x => x.sid === t.item.sid); if (i >= 0) out[i] = Object.assign({}, out[i], { qty: out[i].qty + t.item.qty }); else out.push(t.item); }
     return out;
   };
+  /* UOR-6: a ship (row kind 's', her hold the items). One being placed is in transit like a drop (key 'ship:<id>' in settling):
+     only her placer's write carries her until it commits, as her deed is in its saved pack until then. One dry-docked by a
+     character whose write has not committed is still written by everyone else (World.docking), as her deed is not saved yet. */
+  const shipRowOf = (r: any, list: any[]): GroundRow => ({ id: r.id, k: 's', x: r3(r.s.x), y: r3(r.s.y), s: r.ship.f, u: 0, n: r.name, sh: shipRow(r.ship, world.now), it: list.map(packItem) });
+  for (const r of world.dockingBack(realmId, writer)) { const row = shipRowOf(r, r.cont.items); items += row.it.length; rows.push(row); }
   for (const r of world.remains.values()) {
     if (r.realmId !== realmId) continue;
+    if (r.ship) {
+      const pend = transit.size ? transit.get('ship:' + r.id) : undefined; if (pend && pend.by !== writer) continue;
+      const taken = back.get(r.id); if (taken) back.delete(r.id);
+      let list = transit.size ? r.cont.items.filter(shown) : r.cont.items; if (taken) list = putBack(list, taken);
+      const row = shipRowOf(r, list); items += row.it.length; rows.push(row); continue;
+    }
     const taken = back.get(r.id); if (taken) back.delete(r.id);
     if (r.pile && !r.cont.items.length && !taken) continue;   // an emptied pile is already gone
     let list = transit.size ? r.cont.items.filter(shown) : r.cont.items;
@@ -84,6 +96,7 @@ export function packGround(world: World, realmId: string, wt: number, ctx: SnapC
   }
   for (const [rid, taken] of back) {   // remains no longer in memory: the database still has them, with what was taken
     const h = taken[0].head;
+    if (h.k === 's' && h.sh) { const row = shipRowOf({ id: rid, name: h.n, s: { x: h.x, y: h.y }, ship: h.sh }, putBack([], taken)); items += row.it.length; rows.push(row); continue; }   // UOR-6: a ship gone from memory (never while a take of her hold is unwritten: World.shipBusy)
     const row: GroundRow = { id: rid, k: h.k, x: r3(h.x), y: r3(h.y), s: h.s, u: wt + Math.round(h.expires - world.now), n: h.n, it: putBack([], taken).map(packItem) };
     if (h.ch) row.ch = h.ch; if (h.m) row.m = h.m; if (h.o) row.o = h.o; if (h.on) row.on = h.on; if (h.by) row.by = h.by;
     items += row.it.length; (row.k === 'c' ? creature : rows).push(row);
@@ -105,17 +118,20 @@ export function unpackGround(world: World, realmId: string, data: any, savedAt: 
   const out: GroundRestore = { restored: 0, items: 0, decayed: 0, dropped: 0, why: {} }, drop = (why: string) => { out.dropped++; out.why[why] = (out.why[why] || 0) + 1; };
   const str = (v: unknown, max: number) => typeof v === 'string' && v.length > 0 && v.length <= max;
   const seen = new Set<string>();   // an item id is on the ground once
+  let ships = 0;
   for (const row of data.rows as GroundRow[]) {
-    if (!row || typeof row !== 'object' || !str(row.id, 24) || !ID.test(row.id) || !['c', 'b', 'p', 'h'].includes(row.k) || (row.k === 'p') !== row.id.startsWith('pile:')) { drop('not a remains'); continue; }
+    if (!row || typeof row !== 'object' || !str(row.id, 24) || !ID.test(row.id) || !['c', 'b', 'p', 'h', 's'].includes(row.k) || (row.k === 'p') !== row.id.startsWith('pile:') || (row.k === 's') !== row.id.startsWith('ship:')) { drop('not a remains'); continue; }
     if (!Number.isFinite(row.x) || !Number.isFinite(row.y) || row.x < 0 || row.y < 0 || row.x >= T.W || row.y >= T.H) { drop('off the map'); continue; }
     if (!str(row.n, 80) || !Number.isFinite(row.u) || !Array.isArray(row.it)) { drop('not a remains'); continue; }
     if (row.k === 'b' && !str(row.o, 64)) { drop('a body without an owner'); continue; }
     if (row.k === 'c' && !(str(row.m, 40) && world.knownSpecies(row.m!))) { drop('unknown creature'); continue; }
     if (row.k === 'h' && !(str(row.ch, 16) && world.knownChest(realmId, row.ch!))) { drop('unknown chest'); continue; }   // MP-05-09b: a chest of this world, shut
+    let ship: any = null;   // UOR-6: a ship never decays by the clock; her wear resumes from her saved age (downtime never counts)
+    if (row.k === 's') { if (++ships > SHIPS.maxPerRealm) { drop('too many ships'); continue; } const f = shipFromRow(row.id, row.x, row.y, row.sh, world.now); if (!f.ship) { drop(f.why || 'not a ship'); continue; } ship = f.ship; }
     /* decay resumes where it stopped (bounded by the longest life of its kind); a character's body waits for its owner */
     const most = row.k === 'b' ? SF.CORPSE_LIFE : row.k === 'p' ? ITEMS.pileLife : row.k === 'h' ? CHEST.life : ITEMS.bossCorpseLife;
     const left = Math.min(most, Math.max(row.u - savedAt, row.k === 'b' ? GROUND.bodyGrace : 0));
-    if (!(left > 0)) { out.decayed++; continue; }
+    if (!(left > 0) && !ship) { out.decayed++; continue; }
     const items: any[] = [];
     for (const g of row.it.slice(0, GROUND.maxItems)) {
       const ok = Array.isArray(g) && typeof g[0] === 'string' && UUID.test(g[0]) && typeof g[1] === 'string' && Object.prototype.hasOwnProperty.call(SF.ITEMS, g[1])
@@ -131,7 +147,7 @@ export function unpackGround(world: World, realmId: string, data: any, savedAt: 
     if (row.it.length > GROUND.maxItems) drop('too many items');
     if (row.k === 'p' && !items.length) { drop('empty pile'); continue; }
     const r = world.putRemains(realmId, { id: row.id, name: row.n, items, x: row.x, y: row.y, sect: Number.isInteger(row.s) && row.s >= 0 && row.s < 8 ? row.s : 0, life: left,
-      mon: row.k === 'c' ? row.m : null, owner: row.k === 'b' ? row.o : null, ownerName: row.k === 'b' && str(row.on, 64) ? row.on : null, pile: row.k === 'p', killer: str(row.by, 64) ? row.by : null, chest: row.k === 'h' ? row.ch : undefined });
+      mon: row.k === 'c' ? row.m : null, owner: row.k === 'b' ? row.o : null, ownerName: row.k === 'b' && str(row.on, 64) ? row.on : null, pile: row.k === 'p', killer: str(row.by, 64) ? row.by : null, chest: row.k === 'h' ? row.ch : undefined, ship: ship || undefined });
     if (!r) { drop('id used twice'); continue; }
     if (row.k === 'c' && row.sk === 1) r.carved = true;   // MP-05-04b: carved once, also through a restart
     out.restored++; out.items += items.length;
