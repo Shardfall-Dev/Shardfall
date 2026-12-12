@@ -23,6 +23,22 @@ bad = [f for f in ['src/head.html'] + [os.path.join('src', n) for n in sorted(os
        if re.search(r'^(<<<<<<< |=======$|>>>>>>> )', open(f, encoding='utf8', errors='ignore').read(), re.M)]
 check(not bad and not re.search(r'^(<<<<<<< |>>>>>>> )', html, re.M), 'no merge-conflict markers in the build or src/' + (': ' + ', '.join(bad) if bad else ''))
 
+# 1c. every button action of the game is known to the online click filter (src/online.js), or is listed here as offline-only. The
+# filter holds every action it does not know with "Not available online yet", so a new online feature whose buttons were never
+# added to it silently did nothing online (playtest 2026-12-11: house deeds; 2026-12-12: ships, vendors, books, dye tubs, the phone
+# Say button, the lesson length). A new button: add it to a set in src/online.js (OW_PAGE_ACTS when its handler already knows ONW),
+# or here if it must stay held online.
+OFFLINE_ONLY = {'allycmd', 'bagtidy', 'gqpay', 'hudmenu', 'ipnodrop', 'journal', 'kbclear', 'kbreset', 'optreset', 'mcharm', 'mgcancel', 'mgo', 'mgto',
+                'nrepair', 'pool', 'qaccept', 'qpay', 'qturn', 'qwick', 'saveexport', 'savenow', 'saveretry', 'statlock', 'wipe', 'wipe2'}
+acts = set()
+for n in sorted(os.listdir('src')):
+  if (n.endswith('.js') and n != 'online.js') or n == 'head.html':
+    t = open(os.path.join('src', n), encoding='utf8', errors='ignore').read()
+    acts |= set(re.findall(r"btn\('([a-z0-9]+)'", t)) | set(re.findall(r'data-a=\\?"([a-z0-9]+)', t))
+online = open('src/online.js', encoding='utf8').read()
+unknown = sorted(a for a in acts if a not in OFFLINE_ONLY and "'" + a + "'" not in online)
+check(not unknown, f'every button action ({len(acts)}) is routed by the online click filter or listed as offline-only' + (': ' + ' '.join(unknown) if unknown else ''))
+
 # 2. the committed build is exactly what build.sh makes from src/ (no drift between source and the published file)
 if '--no-rebuild' not in sys.argv:
   v = re.match(r'Shardfall_v([\d.]+)\.html$', os.path.basename(game)).group(1)
