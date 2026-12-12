@@ -171,7 +171,81 @@
   /* the murderer's restoration penalty while war-weary: the full values shrink too, so it still holds once the weariness is over */
   B.wearyScale = (ch, frac) => { if (!ch || !ch.skills || !(frac > 0)) return; for (const k in ch.skills) { const s = ch.skills[k]; if (s && Number.isFinite(s.wf)) s.wf = Math.floor(s.wf * (1 - frac)); } };
 
+  /* the real-fight share (§11): of the damage the victim took in the last realFightMs, the part dealt by characters of `side`.
+     log [{ id (a character id, or '' for a creature, a trap, poison), n, t }], sideOf(id) → the dealer's side now. 0 with no log. */
+  B.fightShare = (log, side, sideOf, now) => {
+    let all = 0, ours = 0;
+    for (const e of log || []) { if (!e || !(e.n > 0) || now - e.t > B.CFG.realFightMs) continue; all += e.n; if (e.id && sideOf(e.id) === side) ours += e.n; }
+    return all > 0 ? ours / all : 0;
+  };
+  /* the one who answers for a kill when no character struck the last blow: the enemy of `victimSide` who dealt the most damage in
+     the last realFightMs (ties: the latest), or null */
+  B.topEnemy = (log, victimSide, sideOf, now) => {
+    const by = new Map(); let best = null, top = 0;
+    for (const e of log || []) { if (!e || !e.id || !(e.n > 0) || now - e.t > B.CFG.realFightMs || !B.enemies(victimSide, sideOf(e.id))) continue; by.set(e.id, (by.get(e.id) || 0) + e.n); }
+    for (const [id, n] of by) if (n >= top) { top = n; best = id; }
+    return best;
+  };
+
+  /* ---- town standards (§7, BW-06) ----
+     A standard: { town, holder (the side that holds the town, or null), heldUntil (no theft before), state: 'home' (on its pedestal)
+     | 'carried' | 'ground' (dropped by a carrier who died) | 'plinth' (on a side's plinth, turning or turned), carrier, side (the
+     carrier's), carryUntil, from ('home' or a side: where it goes back if the carry fails), plinth (the side whose plinth it is on or
+     came from), turnMs (time turned so far), turnAt (when the present turning began, or null), turned (done: ready to be carried
+     home by the plinth's side), graceUntil / graceMs (§7.5: the count kept for 15 minutes after it left a plinth) }.
+     These answer who may do what; the server's registry changes the record. */
+  B.newStandard = town => ({ town, holder: null, heldUntil: 0, state: 'home', carrier: null, side: null, carryUntil: 0, from: 'home', plinth: null, turnMs: 0, turnAt: null, turned: false, graceUntil: 0, graceMs: 0 });
+  /* how long it has turned (ms), counting the present turning */
+  B.turnedFor = (s, now) => Math.max(0, (s.turnMs || 0) + (s.state === 'plinth' && Number.isFinite(s.turnAt) ? now - s.turnAt : 0));
+  B.turnLeft = (s, now) => s.turned ? 0 : Math.max(0, B.CFG.turnMs - B.turnedFor(s, now));
+  /* may a character of `side` steal (or, for its own turned standard, take) the standard where it stands? null, or the reason */
+  B.stealRefusal = (s, side, now, skill) => {
+    if (!s) return 'There is no standard here.';
+    if (!B.isSide(side)) return 'Only the sworn may take a town\'s standard.';
+    if (s.state === 'home') {
+      if (s.holder === side) return 'Your side holds this town: its standard stays.';
+      if (s.heldUntil > now) return `This town was taken lately. Its standard is guarded for ${B.hours(s.heldUntil - now)} more.`;
+    } else if (s.state === 'plinth') {
+      if (s.plinth === side) return s.turned ? null : 'The standard turns on your own plinth. Leave it.';
+    } else return s.state === 'ground' ? null : 'Someone carries that standard.';
+    if ((skill | 0) < B.CFG.stealSkill) return `Taking a town's standard needs ${B.CFG.stealSkill / 10} Stealing.`;
+    return null;
+  };
+  /* does taking it need the Stealing check? (picking it up from the ground, or one's own turned standard from one's plinth, does not) */
+  B.stealNeedsSkill = (s, side) => !(s.state === 'ground' || (s.state === 'plinth' && s.plinth === side && s.turned));
+  /* may the carrier set it down here? where: { plinth: side } or { pedestal: town }. null, or the reason */
+  B.placeRefusal = (s, side, where) => {
+    if (!s || s.state !== 'carried') return 'You carry no standard.';
+    if (where.plinth) {
+      if (where.plinth !== side) return 'That is the plinth of the other side.';
+      if (s.holder === side) return 'Your side holds this town: take its standard home to its pedestal.';
+      if (s.turned && s.plinth === side) return 'This standard has turned already: carry it home to its town.';
+      return null;
+    }
+    if (where.pedestal !== s.town) return 'This standard belongs to another town.';
+    if (s.holder === side) return null;   // a rescue: it goes home, the town still yours
+    if (s.turned && s.plinth === side) return null;   // the capture
+    return 'Turn the standard on your side\'s plinth first.';
+  };
+  B.hours = ms => { const h = Math.max(1, Math.ceil(ms / HOUR)); return h + (h === 1 ? ' hour' : ' hours'); };
+  B.TOWN_NAME = { mynoc: 'Mynoc', vespar: 'Vespar', skara: 'Brackenwold', moonglen: 'Moonglen' };
+
   B.LINES = {
+    kill: (n, g, m) => `You take ${g} kill point${g === 1 ? '' : 's'} from ${n}${m ? ` and earn ${m} war marks` : ''}.`,
+    killed: (n, g) => g ? `${n} takes ${g} kill point${g === 1 ? '' : 's'} from you.` : `${n} has slain you.`,
+    noPoints: { address: 'That kill gives no points.', repeat: 'That one gave you points not long ago.', share: 'That kill counts for nothing: your side did too little of the fighting.', fresh: 'That one had only just come into the world: the kill counts for nothing.' },
+    given: (n, g) => `You give ${g} of your kill points to ${n}.`, gotGift: (n, g) => `${n} gives you ${g} kill points.`,
+    stolen: (t, n, s) => `${n} of the ${B.SIDE[s].name} has taken the standard of ${t}!`,
+    toward: (t, s) => `The standard of ${t} is carried toward ${B.SIDE[s].stronghold}.`,
+    fell: t => `The standard of ${t} has fallen to the ground.`,
+    picked: (t, n) => `${n} takes up the standard of ${t}.`,
+    plinth: (t, s) => `The standard of ${t} is set on the plinth of ${B.SIDE[s].stronghold}. It turns for a day.`,
+    turned: (t, s) => `The standard of ${t} has turned at ${B.SIDE[s].stronghold}. Carry it home to ${t} to hold the town.`,
+    rescued: t => `The standard of ${t} is home again.`,
+    returned: t => `The standard of ${t} is back where it was.`,
+    captured: (t, s) => `The ${B.SIDE[s].name} holds ${t}!`,
+    carryOnly: 'You carry a town\'s standard: you cannot do that.',
+
     sworn: s => `You swear yourself to the ${B.SIDE[s].name}. Its enemies may fight you anywhere, and you them, without crime.`,
     guildSworn: (g, s) => `${g} swears itself to the ${B.SIDE[s].name}.`,
     joinedSide: s => `As a member of your guild you are sworn to the ${B.SIDE[s].name}.`,

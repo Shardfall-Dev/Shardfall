@@ -316,7 +316,14 @@
    actor.enter and gtag carry bs ('o' or 'p') for a sworn player. Enemies (sworn to different sides) fight and loot each other
    without crime (shared/law.js atWar). Refusals: combat { k: 'refused', what: 'banner', reason }.
    Since build vNEXT (BW-02/BW-04): the banner stones are the world's (resources.json banner); combat { k: 'banner', weary } tells
-   a character it is war-weary (seconds) or no longer (0); its skills' new values come as ever with 'learned'. */
+   a character it is war-weary (seconds) or no longer (0); its skills' new values come as ever with 'learned'.
+   Since build vNEXT (BW-05/BW-06): the view b also carries, for the sworn, kp, def, rank, title, marks, gift (may give today) and
+   treasury, and for everyone standards [{ town, holder, state: 'home' | 'carried' | 'ground' | 'plinth', plinth, held, turn,
+   turned, carry, x?, y?, sect? }] (ms left). banner { op: 'give', to: nid } gives 5 kill points (4 arrive) to a member of your side
+   once a day; { op: 'take' } takes up a fallen standard or your side's turned standard beside you; { op: 'place' } sets the
+   standard you carry on your side's plinth or its town's pedestal. thief { op: 'steal', standard: town } steals a town's standard
+   from its pedestal or an enemy plinth (Stealing 80.0, 1 s still, the theft check; a failure is a caught theft). Everyone in the
+   realm hears combat { k: 'standards', list, msg? } when one moves; actor.enter and gtag carry sc (the town) for a carrier. */
 (function (root, factory) {
   const P = factory();
   if (typeof module !== 'undefined' && module.exports) module.exports = P; else root.SF_PROTOCOL = P;
@@ -350,7 +357,8 @@
   P.IGNORE_MAX = 100;                 // MP-08a: names on one character's ignore list
   P.PARTY_OPS = ['invite', 'accept', 'decline', 'leave', 'remove', 'loot'];   // MP-08b: parties (docs/server/SOCIAL.md)
   P.PARTY_MAX = 10;                   // MP-08b: members in one party, the leader included
-  P.BANNER_OPS = ['view', 'swear', 'resign'];   // BW-03 (docs/design/BANNER_WAR.md)
+  P.BANNER_OPS = ['view', 'swear', 'resign', 'give', 'take', 'place'];   // BW-03; BW-05 give; BW-06 take, place (docs/design/BANNER_WAR.md)
+  P.BANNER_TOWNS = ['mynoc', 'vespar', 'skara', 'moonglen'];   // BW-06: the towns with a standard (shared/banner.js TOWNS)
   P.GUILD_OPS = ['view', 'dir', 'invite', 'accept', 'decline', 'resign', 'remove', 'rank', 'title', 'charter', 'show', 'declare', 'answer', 'withdraw', 'end'];   // MP-08c (docs/server/GUILDS.md)
   P.GUILD_FOUND_COST = 5000;          // MP-08c: gold to found a guild (server/src/world/guilds.ts GUILD.foundCost)
   P.HELP_OPS = ['page', 'cancel', 'status', 'stuck', 'stop'];   // MP-08d: the help menu (docs/server/HELP.md)
@@ -505,8 +513,10 @@
       return null;
     },
     banner: p => {   // BW-03: the banner war (docs/design/BANNER_WAR.md)
-      if (!isObj(p) || !onlyKeys(p, ['op', 'side', 'confirm']) || !P.BANNER_OPS.includes(p.op)) return 'op must be one of ' + P.BANNER_OPS.join(', ');
-      if (p.op !== 'swear') return has(p, 'side') || has(p, 'confirm') ? p.op + ' takes nothing else' : null;
+      if (!isObj(p) || !onlyKeys(p, ['op', 'side', 'confirm', 'to']) || !P.BANNER_OPS.includes(p.op)) return 'op must be one of ' + P.BANNER_OPS.join(', ');
+      if (p.op === 'give') return !onlyKeys(p, ['op', 'to']) ? 'give takes to' : Number.isSafeInteger(p.to) && p.to > 0 ? null : 'to must be the nid of a member of your side';   // BW-05
+      if (p.op !== 'swear') return has(p, 'side') || has(p, 'confirm') || has(p, 'to') ? p.op + ' takes nothing else' : null;
+      if (has(p, 'to')) return 'swear takes side and confirm';
       if (p.side !== 'oath' && p.side !== 'pact') return "side must be 'oath' or 'pact'";
       if (has(p, 'confirm') && typeof p.confirm !== 'boolean') return 'confirm must be true or false';
       return null;
@@ -560,7 +570,8 @@
     lore: p => !onlyKeys(p, ['op', 'nid']) || !P.LORE_OPS.includes(p.op) ? 'op must be one of ' + P.LORE_OPS.join(', ')
       : has(p, 'nid') && !(Number.isSafeInteger(p.nid) && p.nid > 0) ? 'nid must be a positive whole number' : null,   // MP-05-08d
     thief: p => {   // MP-05-08b
-      if (!onlyKeys(p, ['op', 'nid', 'item']) || !P.THIEF_OPS.includes(p.op)) return 'op must be one of ' + P.THIEF_OPS.join(', ');
+      if (!onlyKeys(p, ['op', 'nid', 'item', 'standard']) || !P.THIEF_OPS.includes(p.op)) return 'op must be one of ' + P.THIEF_OPS.join(', ');
+      if (has(p, 'standard')) return p.op !== 'steal' || has(p, 'nid') || has(p, 'item') ? 'standard goes alone, with steal' : P.BANNER_TOWNS.includes(p.standard) ? null : 'standard must be a town with a standard';   // BW-06: a town's standard
       if (p.op !== 'stop' && !(Number.isSafeInteger(p.nid) && p.nid > 0)) return 'nid must be whose pack';
       if (has(p, 'item') && (p.op !== 'steal' || !P.isUuid(p.item))) return 'item must be an item id, with steal';
       return null;

@@ -41,7 +41,24 @@ export declare function wearyApply(ch: any, until: number): { skill: string; val
 export declare function wearyUntilOf(ch: any): number;
 export declare function wearyRestore(ch: any, now: number, cap?: number, max?: number): { skill: string; value: number }[];
 export declare function wearyScale(ch: any, frac: number): void;
+export type DmgLog = { id: string; n: number; t: number }[] | null | undefined;
+export declare function fightShare(log: DmgLog, side: Side, sideOf: (id: string) => Side | null, now: number): number;
+export declare function topEnemy(log: DmgLog, victimSide: Side, sideOf: (id: string) => Side | null, now: number): string | null;
+export interface StandardLike { town: string; holder: Side | null; heldUntil: number; state: 'home' | 'carried' | 'ground' | 'plinth'; carrier: string | null; side: Side | null; carryUntil: number;
+  from: 'home' | Side; plinth: Side | null; turnMs: number; turnAt: number | null; turned: boolean; graceUntil: number; graceMs: number }
+export declare function newStandard(town: string): StandardLike;
+export declare function turnedFor(s: StandardLike, now: number): number;
+export declare function turnLeft(s: StandardLike, now: number): number;
+export declare function stealRefusal(s: StandardLike | null | undefined, side: Side | null, now: number, skill: number): string | null;
+export declare function stealNeedsSkill(s: StandardLike, side: Side): boolean;
+export declare function placeRefusal(s: StandardLike | null | undefined, side: Side, where: { plinth?: Side; pedestal?: string }): string | null;
+export declare function hours(ms: number): string;
+export declare const TOWN_NAME: Record<string, string>;
 export declare const LINES: {
   sworn(s: Side): string; guildSworn(g: string, s: Side): string; joinedSide(s: Side): string; resign(s: Side, d: number): string; guildResign(g: string, s: Side, d: number): string;
-  left(s: Side): string; dropped(n: string, why: string): string; weary: string; wearyEnd: string;
+  left(s: Side): string; dropped(n: string, why: string): string; fell(t: string): string; weary: string; wearyEnd: string;
+  kill(n: string, g: number, m: number): string; killed(n: string, g: number): string; noPoints: Record<'address' | 'repeat' | 'share' | 'fresh', string>;
+  given(n: string, g: number): string; gotGift(n: string, g: number): string;
+  stolen(t: string, n: string, s: Side): string; toward(t: string, s: Side): string; picked(t: string, n: string): string; plinth(t: string, s: Side): string;
+  turned(t: string, s: Side): string; rescued(t: string): string; returned(t: string): string; captured(t: string, s: Side): string; carryOnly: string;
 };

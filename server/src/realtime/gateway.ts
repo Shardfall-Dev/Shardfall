@@ -715,7 +715,7 @@ export class Gateway implements PageWorld {
     }
     if (m.type === 'thief') {   // MP-05-08b: a snoop is answered at once; a steal lands in the world tick (a theft from a character is confirmed after commit, as a trade is)
       let why: string | null;
-      try { why = this.world.thief(c.characterId, m.p as { op: string; nid?: number; item?: string }); }
+      try { why = this.world.thief(c.characterId, m.p as { op: string; nid?: number; item?: string; standard?: string }); }
       catch (e) { if (!(e instanceof UndoFailed)) throw e; why = this.undone(c.characterId, e); }
       if (why) { this.world.metrics.reject('refused:thief'); this.send(c, 'combat', { k: 'refused', what: 'thief', reason: why }, m.id, true); }
       return;
@@ -831,6 +831,7 @@ export class Gateway implements PageWorld {
     const { actor, resumed: inWorld } = this.world.add({ characterId, accountId: c.accountId, realmId: ch.realmId, ctx, stam: ch.vitals.stam, greenhand,
       ch: rc, hp: ch.vitals.hp, mana: ch.vitals.mana, ghost: !!ch.ghost, bound: ch.boundShrine, pets: ch.pets, law: (ch as any).law,
       position: ch.position, info: { characterId, name: ch.name, body: ch.body, appearance: ch.appearance, title: ch.title, town: ch.startingTown, equip: wornOf(ch) } });
+    this.world.bannerAddress(characterId, c.ip);   // BW-05: the anti-farm address rule (hashed; never kept in the clear)
     const t = this.world.terrain!;
     if (actor.hotbar) ch.hotbar = actor.hotbar;
     if (!actor.ignores) actor.ignores = cleanIgnores((ch as any).ignores, characterId);   // MP-08a: the saved list; back in the world: the live one
@@ -844,6 +845,7 @@ export class Gateway implements PageWorld {
     this.world.sendInventory(characterId);   // after the welcome: the live items (Server Items v1)
     this.world.sendGuild(characterId);   // MP-08c: your guild (or none)
     this.world.welcomeBanner(characterId);   // BW-03: your standing in the banner war (and what changed while you were away)
+    this.world.welcomeStandards(characterId);   // BW-06: where the four town standards are
     if (this.houseStore && actor.houseAway === undefined) {   // MP-08h-02: the account's houses in other realms (one per account, H-2); placing waits for this
       const store = this.houseStore; store.elsewhere(c.accountId, ch.realmId).then(n => this.world.setHouseAway(characterId, n), e => this.log.warn({ err: (e as Error).message, character: characterId }, 'reading the account\'s houses failed; placing a house waits for the next join'));
     }

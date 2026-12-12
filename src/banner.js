@@ -12,7 +12,7 @@
    stronghold is not guarded). Art: the castle stone wall set (T.CW, abWallTile) and Abeerdoom's towers for Oathwatch, the ruined tower and
    broken walls for the Spire; the stones, plinths, pedestals and flags are drawn here in the side's colours. No Ludo, no new sprites.
    Offline the stone says the war is fought online; online (src/online.js owBannerOpen) it opens the banner stone's window. */
-const BW = { forts: [], stones: [], plinths: [], pedestals: [], flags: [] };
+const BW = { forts: [], stones: [], plinths: [], pedestals: [], flags: [], fallen: [] };
 const BW_SITES = [
   { side: 'oath', n: 'Oathwatch', cx: 1144, cy: 604, half: 13, ruin: false },
   { side: 'pact', n: 'Scarlet Spire', cx: 1584, cy: 990, half: 13, ruin: true } ];
@@ -44,7 +44,7 @@ function bwFort(s) {
   else { for (let y = y0 + 3; y <= y0 + 6; y++) for (let x = cx - 2; x <= cx + 1; x++) tSet(x, y, T.DI); bwLm('tower', cx, y0 + 5, { col: 1.6 }); }
   // the banner stone in the yard, the standard plinth beside it, the side's flags by the gate and over the keep
   const stone = { side: s.side, x: cx + .5, y: cy + 2.5, sect: 0, fort: s.n }, plinth = { side: s.side, x: cx + 6.5, y: cy + 4.5, sect: 0, fort: s.n };
-  bwLm('bw_stone', stone.x, stone.y, { col: .45, extra: { side: s.side } }); bwLm('bw_plinth', plinth.x, plinth.y, { col: .7, extra: { side: s.side } });
+  bwLm('bw_stone', stone.x, stone.y, { col: .45, extra: { side: s.side } }); Object.defineProperty(plinth, 'lm', { value: bwLm('bw_plinth', plinth.x, plinth.y, { col: .7, extra: { side: s.side } }), enumerable: false });
   for (const [fx, fy] of [[cx - 2.5, y1 + 1.5], [cx + 3.5, y1 + 1.5], [cx - 6.5, y0 + 2.5], [cx + 7.5, y0 + 2.5]]) { bwLm('bw_flag', fx, fy, { col: .15, extra: { side: s.side } }); BW.flags.push([fx, fy]); }
   for (const [lx, ly] of [[cx - 4, cy + 2], [cx + 4, cy + 8]]) if (tAt(lx, ly) === T.DI || tAt(lx, ly) === T.G) tSet(lx, ly, T.LP);
   if (s.ruin) { tSet(cx - 6, cy + 6, T.FP); LIGHTS.push({ x: cx - 6, y: cy + 6, r: 6 }); bwLm('bones', cx - 8.5, cy + 3.5); bwLm('totem', cx + 9.5, cy - 4.5); }
@@ -65,7 +65,7 @@ function bwPedestal(id, n) {
     if (insideBuild(x + .5, y + .5)) return false; for (let k = 0; k < 8; k++) { const a = k / 8 * Math.PI * 2; if (!canStand({ kind: 'player' }, x + .5 + Math.cos(a) * 1.6, y + .5 + Math.sin(a) * 1.6)) return false; } return true; };
   for (let d = 4; d <= 16; d++) for (let k = 0; k < 8 * d; k++) { const a = k / (8 * d) * Math.PI * 2, x = Math.round(s.x + Math.cos(a) * d), y = Math.round(s.y + Math.sin(a) * d);
     if (!free(x, y)) continue;
-    const p = { town: id, n, x: x + .5, y: y + .5, sect: 0 }; bwLm('bw_pedestal', p.x, p.y, { col: .4, extra: { town: id } }); BW.pedestals.push(p); return; }
+    const p = { town: id, n, x: x + .5, y: y + .5, sect: 0 }; Object.defineProperty(p, 'lm', { value: bwLm('bw_pedestal', p.x, p.y, { col: .4, extra: { town: id } }), enumerable: false }); BW.pedestals.push(p); return; }
 }
 /* what the server needs (resources.json banner): the stones (swearing), the plinths and the pedestals (BW-06), the forts' walls */
 function bwExport() {
@@ -73,6 +73,36 @@ function bwExport() {
   return { stones: BW.stones.map(s => ({ side: s.side, x: r1(s.x), y: r1(s.y), sect: s.sect })), plinths: BW.plinths.map(s => ({ side: s.side, x: r1(s.x), y: r1(s.y), sect: s.sect })),
     pedestals: BW.pedestals.map(p => ({ town: p.town, x: r1(p.x), y: r1(p.y), sect: p.sect })), forts: BW.forts.map(f => ({ side: f.side, n: f.n, box: [f.x0, f.y0, f.x1, f.y1], gate: f.gate })) };
 }
+/* BW-06, online: where the four standards are (combat { k: 'standards', list } from the server). A pedestal shows its standard in
+   the holder's colours, or stands bare while it is away; a plinth shows the standards turning on it; a fallen standard lies on the
+   ground where its bearer died. Offline nothing calls this: every pedestal keeps its standard. */
+function bwStandards(list) {
+  if (!Array.isArray(list)) return;
+  const at = {}; for (const s of list) if (s && typeof s.town === 'string') at[s.town] = s;
+  for (const p of BW.pedestals) { const s = at[p.town], lm = p.lm; if (!lm) continue; lm.holder = s && (s.holder === 'oath' || s.holder === 'pact') ? s.holder : null; lm.empty = !!s && s.state !== 'home'; }
+  for (const p of BW.plinths) { const lm = p.lm; if (!lm) continue; lm.stds = list.filter(s => s && s.state === 'plinth' && s.plinth === p.side).map(s => ({ town: s.town, turned: !!s.turned })).slice(0, 4); }
+  for (const f of BW.fallen) { const a = PIECES.get(f.k); if (a) { const i = a.indexOf(f.p); if (i >= 0) a.splice(i, 1); } }   // the ones that lay here before
+  BW.fallen.length = 0;
+  for (const s of list) if (s && s.state === 'ground' && Number.isFinite(s.x) && Number.isFinite(s.y) && s.x >= 0 && s.y >= 0 && s.x < W && s.y < H) {
+    const p = bwLm('bw_fallen', s.x, s.y, { extra: { town: s.town } }); BW.fallen.push({ p, k: Math.floor(s.y) * W + Math.floor(s.x), town: s.town, x: s.x, y: s.y, sect: s.sect | 0 }); }
+}
+/* the place of a standard beside you (online): its pedestal, a plinth, or where it lies; { town?, side?, x, y, kind } */
+function bwNearStd(rr) {
+  if (!P) return null; let best = null, bd = rr;
+  const at = (o, kind) => { const d = Math.hypot(o.x - P.x, o.y - P.y); if (d <= bd) { bd = d; best = Object.assign({ kind }, o); } };
+  for (const p of BW.pedestals) at(p, 'pedestal'); for (const p of BW.plinths) at(p, 'plinth'); for (const f of BW.fallen) at(f, 'ground');
+  return best;
+}
+/* a bearer's standard over the shoulder, and a purple glow at its feet (drawn after the body) */
+function bwCarryDraw(g, x, y, holder) {
+  const c = BW_COL[holder] || BW_COL.town, s = Math.sin(GT * 3.1 + x * .05) * 2.5;
+  g.save(); g.globalAlpha = .55; g.strokeStyle = '#b070ff'; g.lineWidth = 2; g.beginPath(); g.ellipse(x, y, 17, 8, 0, 0, 7); g.stroke(); g.globalAlpha = 1;
+  g.strokeStyle = '#5a3e22'; g.lineWidth = 3; g.beginPath(); g.moveTo(x - 9, y - 18); g.lineTo(x + 7, y - 104); g.stroke();
+  g.fillStyle = '#c9a646'; g.beginPath(); g.arc(x + 7, y - 106, 3, 0, 7); g.fill();
+  annPoly(g, c[0], [[x + 6, y - 98], [x + 30, y - 94 + s], [x + 28, y - 62 + s], [x + 5, y - 66]]); g.fillStyle = c[1]; g.fillRect(x + 10, y - 86 + s * .5, 14, 2); g.fillRect(x + 10, y - 76 + s * .5, 10, 2);
+  g.restore();
+}
+
 /* the banner stone (or standard) beside you */
 const bwNearStone = rr => P ? BW.stones.find(s => Math.hypot(s.x - P.x, s.y - P.y) <= rr) : null;
 const bwNearPedestal = rr => P ? BW.pedestals.find(s => Math.hypot(s.x - P.x, s.y - P.y) <= rr) || BW.plinths.find(s => Math.hypot(s.x - P.x, s.y - P.y) <= rr) : null;
@@ -98,16 +128,21 @@ Object.assign(LMD, {
   bw_plinth(g, p) { const X = SX(p.x, p.y), Y = SY(p.x, p.y), c = BW_COL[p.side] || BW_COL.town; annShadow(g, X, Y + 2, 30, 11);
     annPoly(g, '#9a968c', [[X - 30, Y], [X, Y - 15], [X + 30, Y], [X, Y + 15]]); annPoly(g, '#77736a', [[X - 30, Y], [X, Y + 15], [X, Y + 21], [X - 30, Y + 6]]); annPoly(g, '#5f5c55', [[X, Y + 15], [X + 30, Y], [X + 30, Y + 6], [X, Y + 21]]);
     g.fillStyle = '#3c3f44'; for (const [ox, oy] of [[-18, -1], [18, -1], [0, -10], [0, 8]]) { g.fillRect(X + ox - 1.5, Y + oy - 22, 3, 22); g.fillStyle = c[0]; g.fillRect(X + ox - 2.5, Y + oy - 24, 5, 3); g.fillStyle = '#3c3f44'; }
-    g.fillStyle = c[0]; g.globalAlpha = .55; annPoly(g, c[0], [[X - 12, Y], [X, Y - 6], [X + 12, Y], [X, Y + 6]]); g.globalAlpha = 1; },
+    g.fillStyle = c[0]; g.globalAlpha = .55; annPoly(g, c[0], [[X - 12, Y], [X, Y - 6], [X + 12, Y], [X, Y + 6]]); g.globalAlpha = 1;
+    (p.stds || []).forEach((sd, i) => { const ox = X - 6 + i * 8, oy = Y - 2 - i * 2, k = sd.turned ? c : BW_COL.town; g.fillStyle = '#5a3e22'; g.fillRect(ox - 1.5, oy - 80, 3, 80);   // standards turning on the plinth (BW-06)
+      annPoly(g, k[0], [[ox + 1, oy - 76], [ox + 16, oy - 72], [ox + 14, oy - 42], [ox + 1, oy - 46]]); if (!sd.turned) { g.fillStyle = 'rgba(176,112,255,.5)'; g.fillRect(ox + 2, oy - 60, 11, 2); } }); },
   bw_pedestal(g, p) { const X = SX(p.x, p.y), Y = SY(p.x, p.y), c = BW_COL[p.holder] || BW_COL.town; annShadow(g, X + 4, Y + 2, 16, 6);
     annPoly(g, '#b2aea4', [[X - 12, Y - 2], [X, Y + 4], [X + 12, Y - 2], [X + 10, Y - 26], [X, Y - 22], [X - 10, Y - 26]]); annPoly(g, '#8c887e', [[X, Y + 4], [X + 12, Y - 2], [X + 10, Y - 26], [X, Y - 22]]);
     annPoly(g, '#cfcbc0', [[X - 12, Y - 26], [X, Y - 32], [X + 12, Y - 26], [X, Y - 20]]);
     if (p.empty) return;
     g.fillStyle = '#5a3e22'; g.fillRect(X - 1.5, Y - 92, 3, 66); g.fillStyle = '#c9a646'; g.beginPath(); g.arc(X, Y - 94, 3, 0, 7); g.fill();
     annPoly(g, c[0], [[X + 1, Y - 86], [X + 8, Y - 82], [X + 6, Y - 44], [X + 1, Y - 40]]); g.fillStyle = c[1]; g.fillRect(X + 2, Y - 70, 5, 2); g.fillRect(X + 2, Y - 58, 4, 2); },
+  bw_fallen(g, p) { const X = SX(p.x, p.y), Y = SY(p.x, p.y), c = BW_COL.town; annShadow(g, X, Y + 2, 26, 6);   // a standard on the ground (BW-06)
+    g.strokeStyle = '#5a3e22'; g.lineWidth = 3; g.beginPath(); g.moveTo(X - 26, Y + 4); g.lineTo(X + 24, Y - 6); g.stroke();
+    annPoly(g, c[0], [[X - 4, Y], [X + 18, Y - 5], [X + 20, Y + 6], [X - 2, Y + 10]]); g.fillStyle = '#b070ff'; g.globalAlpha = .35 + .25 * Math.sin(GT * 4); g.beginPath(); g.ellipse(X, Y + 2, 28, 10, 0, 0, 7); g.fill(); g.globalAlpha = 1; },
   bw_flag(g, p) { const X = SX(p.x, p.y), Y = SY(p.x, p.y), c = BW_COL[p.side] || BW_COL.town; annShadow(g, X, Y, 6, 2); g.fillStyle = '#4a3418'; g.fillRect(X - 1.5, Y - 112, 3, 112); g.fillStyle = '#c9a646'; g.fillRect(X - 2.5, Y - 115, 5, 3); bwBanner(g, X + 1, Y - 108, c, 26, 40, 3); },
   bw_stump(g, p) { const X = SX(p.x, p.y), Y = SY(p.x, p.y) + 6; annShadow(g, X + 10, Y, 34, 11);   // a broken corner tower of the Spire
     annPoly(g, '#8e8778', [[X - 22, Y - 4], [X, Y + 6], [X, Y - 70], [X - 7, Y - 60], [X - 13, Y - 74], [X - 22, Y - 58]]); annPoly(g, '#66604f', [[X, Y + 6], [X + 22, Y - 4], [X + 22, Y - 52], [X + 13, Y - 62], [X + 6, Y - 54], [X, Y - 70]]);
     g.fillStyle = 'rgba(40,34,28,.35)'; for (let i = 10; i < 50; i += 10) { g.fillRect(X - 22, Y - 4 - i, 22, 1); g.fillRect(X, Y - i, 22, 1); }
     g.fillStyle = '#1a1612'; g.fillRect(X - 12, Y - 40, 4, 10); g.fillStyle = BW_COL.pact[0]; g.fillRect(X + 8, Y - 46, 6, 14); } });
-Object.assign(window.__SF, { BW, BW_SITES, genStrongholds, bwExport, bwNearStone, bwInteract });   // for the browser suites (tests/world-smoke/banner.py)
+Object.assign(window.__SF, { BW, BW_SITES, genStrongholds, bwExport, bwNearStone, bwInteract, bwStandards, bwNearStd });   // for the browser suites (tests/world-smoke/banner.py)

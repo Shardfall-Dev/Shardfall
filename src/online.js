@@ -1181,7 +1181,7 @@ function owMessage(m) {
       if (typeof p.say === 'string' && p.say) { e.state = 'tele'; e.st = GT; e.atkSt = GT; e.atkRow = e.sect || 0; e.mode = 'melee'; e.recUntil = GT + ((MON[p.type] && MON[p.type].tele) || .6) + 2; try { say(e, p.say); monSound(e, 'idle'); } catch (er) { } }   // MP-04-04c: out of hiding with a shout ('Ambush!'), its blow already winding up (game.js aiMon)
       return;
     }
-    const e = { kind: 'remote', id: 'r' + p.nid, nid: p.nid, characterId: p.characterId, name: p.name, form: OW_FORM(p.form), title: p.title, look: CR.normalizeLook(p.appearance || {}), equip: Object.assign(emptyEquip(), p.equip || {}), ghost: !!p.ghost, gh: !!p.gh, g: Number.isSafeInteger(p.g) ? p.g : 0, ga: typeof p.ga === 'string' ? p.ga.slice(0, 4) : '', bs: OW_BS[p.bs] || '', noto: SF_LAW.LONG[p.noto] || 'innocent',   // MP-08c: guild and abbreviation   // the PvP law: grey or red (docs/design/PVP_LAW.md)
+    const e = { kind: 'remote', id: 'r' + p.nid, nid: p.nid, characterId: p.characterId, name: p.name, form: OW_FORM(p.form), title: p.title, look: CR.normalizeLook(p.appearance || {}), equip: Object.assign(emptyEquip(), p.equip || {}), ghost: !!p.ghost, gh: !!p.gh, g: Number.isSafeInteger(p.g) ? p.g : 0, ga: typeof p.ga === 'string' ? p.ga.slice(0, 4) : '', bs: OW_BS[p.bs] || '', sc: OW_STD_TOWN[p.sc] ? p.sc : '', noto: SF_LAW.LONG[p.noto] || 'innocent',   // MP-08c: guild and abbreviation   // the PvP law: grey or red (docs/design/PVP_LAW.md)
       x: p.x, y: p.y, sect: p.sect, speed: p.speed, hp: 1, max: 1, buf: [[now, p.x, p.y, p.sect, p.speed]] };
     W.remotes.set(p.nid, e); ents.push(e); owBar();
   } else if (m.type === 'combat') owCombat(p);
@@ -1352,6 +1352,7 @@ function owCombat(p) {
   if (p.k === 'party' || p.k === 'pinvite' || p.k === 'pstat') return owPartyNews(p);   // MP-08b
   if (p.k === 'guild' || p.k === 'ginvite' || p.k === 'gdir' || p.k === 'gtag') return owGuildNews(p, t);   // MP-08c
   if (p.k === 'banner') return owBannerNews(p);   // BW-03
+  if (p.k === 'standards') return owStdNews(p);   // BW-06: where the town standards are
   if (p.k === 'help') return owHelpNews(p);   // MP-08d: your help page and the journey to town
   if (p.k === 'ignore') { ONW.ignores = owIgnoreList(p.list); if (p.msg) log(p.msg, '#9fd0ff'); if (PANEL === 'menu') renderPanel(true); return; }   // MP-08a
   if (p.k === 'meditate' || p.k === 'learned') return owMedNews(p);   // MP-05-06b: your trance, a scroll learned
@@ -1889,7 +1890,50 @@ function owBannerNews(p) {
    the window shows your standing, the two sides and which is open, and Swear or Resign. A guildmaster swearing the guild first sees
    who cannot follow (they leave the guild) and swears again to confirm. Carved-wood panel, like every other: it never hides the HUD
    and walking (WASD, the stick) closes nothing. The server decides everything; this page only asks. */
-const OW_BANNER_ACTS = new Set(['bwswear', 'bwconfirm', 'bwresign', 'bwview']);
+const OW_BANNER_ACTS = new Set(['bwswear', 'bwconfirm', 'bwresign', 'bwview', 'bwgive', 'bwsteal', 'bwtake', 'bwplace']);
+/* BW-05/06: kill points, ranks, war marks and the four town standards. The server keeps all of it; this page shows it on the banner
+   stone and in the standard's own window (stand by a pedestal, a plinth or a fallen standard and press E or Interact): Steal (Stealing
+   80.0), Take up, Set down. A bearer's name glows purple and the standard rides over its shoulder; the realm's sworn hear every move. */
+const OW_STD_TOWN = { mynoc: 'Mynoc', vespar: 'Vespar', skara: 'Brackenwold', moonglen: 'Moonglen' };
+function owStdNews(p) {
+  const W = ONW; if (!W) return;
+  if (Array.isArray(p.list)) { W.standards = p.list.slice(0, 8).filter(s => s && OW_STD_TOWN[s.town]); W.standardsAt = GT; if (typeof bwStandards === 'function') bwStandards(W.standards); }
+  if (p.msg) log(String(p.msg), '#c9a0ff');
+  if (PANEL === 'bannerstone' || PANEL === 'bwstd') renderPanel(true);
+}
+/* the town whose standard this character bears, or '' */
+function owStdCarrier(e) { if (typeof ONW === 'undefined' || !ONW) return ''; if (e === P) return ONW.banner && OW_STD_TOWN[ONW.banner.carry] ? ONW.banner.carry : ''; return e && e.kind === 'remote' && e.sc ? e.sc : ''; }
+function owStdDraw(g, e, x, y) { const t = owStdCarrier(e); if (!t || typeof bwCarryDraw !== 'function') return; const s = (ONW.standards || []).find(o => o.town === t); bwCarryDraw(g, x, y, s && s.holder); }
+function owStdTime(ms) { ms = Math.max(0, ms | 0); const h = Math.floor(ms / 3600000), m = Math.ceil((ms % 3600000) / 60000); return h ? `${h} h ${m} min` : `${m} min`; }
+/* one standard's line: where it is and what its clock says (ms counts down from when the list came) */
+function owStdLine(s) {
+  const W = ONW, el = Math.max(0, (GT - (W.standardsAt || GT)) * 1000), side = x => x === 'oath' ? "Crown's Oath" : x === 'pact' ? 'Scarlet Pact' : '';
+  const held = s.holder ? `held by the ${side(s.holder)}` + (s.held > el ? ` (safe for ${owStdTime(s.held - el)})` : '') : 'held by nobody';
+  const where = s.state === 'home' ? 'on its pedestal' : s.state === 'carried' ? `carried (${owStdTime(s.carry - el)} left)` : s.state === 'ground' ? `on the ground (${owStdTime(s.carry - el)} left)`
+    : s.turned ? `turned at ${s.plinth === 'oath' ? 'Oathwatch' : 'Scarlet Spire'}` : `turning at ${s.plinth === 'oath' ? 'Oathwatch' : 'Scarlet Spire'} (${owStdTime(s.turn - el)} left)`;
+  return `<div class="row"><span class="nm">${esc(OW_STD_TOWN[s.town])} <small>${esc(held)} · ${esc(where)}</small></span></div>`;
+}
+function owStdPanel() {
+  const W = ONW; if (!W || !W.bannerOn) return null;
+  const at = W.stdAt, b = W.banner || {}, mine = b.side === 'oath' || b.side === 'pact' ? b.side : null, carry = owStdCarrier(P);
+  let h = '<div class="sec">Town standards</div>';
+  if (at && at.kind === 'pedestal') h += `<p class="note">The standard of ${esc(OW_STD_TOWN[at.town] || at.n || '')}. A side holds a town by turning its standard a day on the side's plinth and bringing it home.</p>`;
+  else if (at && at.kind === 'plinth') h += `<p class="note">The standard plinth of the ${at.side === 'oath' ? "Crown's Oath" : 'Scarlet Pact'}. Stolen standards turn here for a day.</p>`;
+  else if (at && at.kind === 'ground') h += `<p class="note">The standard of ${esc(OW_STD_TOWN[at.town] || '')} lies here. Any sworn character may take it up.</p>`;
+  for (const s of W.standards || []) h += owStdLine(s);
+  if (!mine) h += '<p class="note">Only those sworn to a side may take a standard.</p>';
+  else {
+    const acts = [];
+    if (carry) acts.push(btn('bwplace', 'Set down the standard', {}, 'ac'));
+    else if (at && at.kind === 'ground') acts.push(btn('bwtake', 'Take up the standard', {}, 'ac'));
+    else if (at) { acts.push(btn('bwsteal', 'Steal the standard', {}, 'ac')); if (at.kind === 'plinth' && at.side === mine) acts.push(btn('bwtake', 'Take up a turned standard', {})); }
+    if (acts.length) h += `<div class="acts">${acts.join('')}</div>`;
+    h += `<p class="note">${carry ? `You bear the standard of ${esc(OW_STD_TOWN[carry])}. You cannot hide, travel by magic or ride; leaving the world gives it back.` : 'Stealing a standard needs 80 Stealing. Its bearer has an hour to reach the side\'s plinth.'}</p>`;
+  }
+  return ['Standard', h];
+}
+PANELS.bwstd = owStdPanel;
+function owStdOpen(at) { const W = ONW; if (!W || !W.bannerOn) return log('The banner war is not open on this server.', '#ffb070'); W.stdAt = at; openPanel('bwstd'); }
 function owBannerOpen(stone) {
   const W = ONW; if (!W || !W.bannerOn) return log('The banner war is not open on this server.', '#ffb070');
   W.bannerStone = stone; W.bannerAsk = null; owSend('banner', { op: 'view' }); openPanel('bannerstone');
@@ -1905,6 +1949,7 @@ function owBannerPanel() {
   h += `<p class="note">${side === 'oath' ? 'Sworn to Lord Scottish and the King\'s peace.' : 'Sworn to Vharra the Red. The Pact takes murderers.'} Those sworn to one side may fight and loot those sworn to the other anywhere, in town too, without crime, and the town guard stays out of it. Greenhands cannot swear.</p>`;
   h += `<div class="row"><span class="nm">${esc(S.name)} <small>${c[side] | 0} sworn · ${open[side] ? 'open' : 'full for now'}</small></span></div><div class="row"><span class="nm">${esc(O.name)} <small>${c[o] | 0} sworn · ${open[o] ? 'open' : 'full for now'}</small></span></div>`;
   h += '<div class="sec">You</div>';
+  if (mine) h += `<div class="row"><span class="nm">${esc(String(b.title || ''))} <small>rank ${b.rank | 0} · ${b.kp | 0} kill points${b.def ? ` · ${b.def | 0} in deficit` : ''} · ${b.marks | 0} war marks · treasury ${b.treasury | 0}</small></span></div>`;   // BW-05
   if (mine) h += `<p class="note">You are sworn to the ${esc(B ? B.SIDE[mine].name : mine)}${b.guild ? ' with your guild' : ''}.${b.resigning ? ` You are leaving: you stay sworn, and an enemy, for ${owBannerDays(b.resignLeft)} more.` : ''}</p>`;
   else h += `<p class="note">You are sworn to no side.${b.rejoinLeft > 0 ? ` You left a side not long ago: you may swear again in ${owBannerDays(b.rejoinLeft)}.` : ''}</p>`;
   const a = W.bannerAsk;
@@ -1917,12 +1962,23 @@ function owBannerPanel() {
   } else if (far) h += '<p class="note">Stand at the banner stone to swear or resign.</p>';
   else if (!mine) h += `<div class="acts">${btn('bwswear', 'Swear to the ' + esc(S.name), {}, open[side] ? 'ac' : '')}</div><p class="note">Only one character of an account may be sworn. A guildmaster swears the whole guild; a member of a guild cannot swear alone. Leaving takes 7 days, and you may not swear again for 7 days after.</p>`;
   else if (!b.resigning) h += `<div class="acts">${btn('bwresign', b.guild ? 'Resign the guild from the side' : 'Resign from the side', {})}</div><p class="note">You stay sworn, and an enemy, for 7 days after you resign.</p>`;
+  if (mine && !b.resigning) {   // BW-05: the daily gift to a member of your side you have chosen
+    const t = P && P.sel && P.sel.kind === 'remote' && P.sel.bs === mine ? P.sel : null;
+    h += `<div class="sec">Give points</div><p class="note">Once a day you may give 5 kill points to a member of your side (4 arrive). You need 10.</p>`;
+    h += t ? `<div class="acts">${btn('bwgive', 'Give 5 to ' + esc(String(t.name || 'them')), {}, b.gift ? 'ac' : '')}</div>` : '<p class="note">Choose a member of your side first.</p>';
+  }
+  if (Array.isArray(W.standards) && W.standards.length) { h += '<div class="sec">Town standards</div>'; for (const s of W.standards) h += owStdLine(s); }   // BW-06
   return ['Banner stone', h];
 }
 PANELS.bannerstone = owBannerPanel;
 function owBannerAct(a) {
   const W = ONW, st = W.bannerStone, side = st && (st.side === 'oath' || st.side === 'pact') ? st.side : null;
   if (a === 'bwview') { W.bannerAsk = null; owSend('banner', { op: 'view' }); return; }
+  if (a === 'bwgive') { const t = P.sel; if (t && t.kind === 'remote' && t.nid) owSend('banner', { op: 'give', to: t.nid }); return; }   // BW-05
+  if (a === 'bwtake') { owSend('banner', { op: 'take' }); return; }   // BW-06
+  if (a === 'bwplace') { owSend('banner', { op: 'place' }); return; }
+  if (a === 'bwsteal') { const at = W.stdAt, s = at && (at.town ? (W.standards || []).find(o => o.town === at.town) : (W.standards || []).find(o => o.state === 'plinth' && o.plinth === at.side && (o.plinth !== owBannerSide() || o.turned)) || (W.standards || []).find(o => o.state === 'plinth' && o.plinth === at.side));
+    if (!s) return log('There is no standard here.', '#ffb070'); owSend('thief', { op: 'steal', standard: s.town }); return; }
   if (a === 'bwresign') { if (!(P.bwResign && GT < P.bwResign)) { P.bwResign = GT + 4; return log('Press Resign again to leave your side. You stay sworn for 7 days.', '#ffb070'); } P.bwResign = 0; owSend('banner', { op: 'resign' }); return; }
   if (!side) return;
   if (a === 'bwswear') { owSend('banner', { op: 'swear', side }); return; }
@@ -1933,7 +1989,7 @@ function owGuildEnemy(e) { return typeof ONW !== 'undefined' && !!ONW && owGuild
 function owGuildAbbr(e) { if (!ONW) return ''; if (e === P) { const g = owGuild(); return g && g.show ? g.abbr : ''; } return e && e.kind === 'remote' ? e.ga || '' : ''; }
 function owGuildNews(p, t) {
   const W = ONW; if (!W) return;
-  if (p.k === 'gtag') { if (t && t.kind === 'remote') { t.g = Number.isSafeInteger(p.g) ? p.g : 0; t.ga = typeof p.ga === 'string' ? p.ga.slice(0, 4) : ''; t.bs = OW_BS[p.bs] || ''; } return; }   // BW-04: bs, the side
+  if (p.k === 'gtag') { if (t && t.kind === 'remote') { t.g = Number.isSafeInteger(p.g) ? p.g : 0; t.ga = typeof p.ga === 'string' ? p.ga.slice(0, 4) : ''; t.bs = OW_BS[p.bs] || ''; t.sc = OW_STD_TOWN[p.sc] ? p.sc : ''; } return; }   // BW-04: bs, the side; BW-06: sc, the standard it bears
   if (p.k === 'gdir') { W.gdir = Array.isArray(p.list) ? p.list.slice(0, 500) : []; if (PANEL === 'guildhall') renderPanel(); return; }
   if (p.k === 'ginvite') { W.ginv = { name: String(p.name || 'Someone'), guild: String(p.guild || ''), abbr: String(p.abbr || ''), until: GT + (p.until || 30) }; log(p.msg || `${W.ginv.name} invites you to join ${W.ginv.guild}.`, '#a0e0a0'); try { snd('ui.open'); } catch (x) { } if (!PANEL) openPanel('guildhall'); else if (PANEL === 'guildhall') renderPanel(true); else log('Press Guild on your own target frame to answer.', '#a0e0a0'); return; }   // never pulled out of another window
   const had = !!W.guild; W.guild = p.g && typeof p.g === 'object' ? p.g : null; if (W.guild) W.ginv = null;
@@ -2672,6 +2728,7 @@ function owInteract(survey) {
   if (!survey && sel && sel.kind === 'corpse' && sel.online) return owOpenRemains(sel);
   if (!survey && sel && sel.kind === 'npc' && (sel.keeper || (sel.stall && sel.life && sel.life.goal && sel.life.goal.act !== 'travel'))) return owOpenCounter(sel);   // MP-04-01d: the merchant's stall too
   if (!survey && typeof bwNearStone === 'function') { const bs = bwNearStone(2.5); if (bs) return owBannerOpen(bs); }   // BW-02: a banner stone beside you
+  if (!survey && typeof bwNearStd === 'function') { const sd = bwNearStd(2); if (sd) return owStdOpen(sd); }   // BW-06: a standard (pedestal, plinth or ground) beside you
   if (!survey && ONW.chests && owDevice()) return;   // MP-05-09b: a lever or a chest beside you (game.js interactExtra, src/liarskeep.js lkInteract)
   if (!survey && ONW.craft && !(sel && sel.kind === 'node' && owNodeDist(sel) <= owNodeReach(sel))) { const st = nearestStation(['forge', 'anvil', 'bench', 'still', 'fire']); if (st) return openCraft(st.k); }   // MP-05-05: game.js interact
   if (!ONW.gather) return log('Gathering is not online on this server.', '#ffb070');

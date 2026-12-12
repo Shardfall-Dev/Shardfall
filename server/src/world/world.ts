@@ -65,7 +65,11 @@ import HS = require('../../../shared/housing');   // MP-08h-02, player housing
 import { HOUSING, applyHouses, footDistance, houseFromRow, houseAtPoint, listRef, newHouseKeyId, type House, type HouseStore, type HousingMask } from './housing';
 import { ignores as ignoresOf } from './ignore';   // MP-08b: an ignored player's party invitation is dropped silently
 import { Guilds, GUILD, LINES as GUILD_LINES, cleanTitle, cleanCharter, isRank, type Guild, type GuildCmd, type RelKind } from './guilds';   // MP-08c
-import { Banner, BANNER, type BannerCmd, type Stone } from './banner';   // BW-03/04: the banner war
+import { Banner, BANNER, type BannerCmd, type Stone, type StdNews } from './banner';   // BW-03/04: the banner war
+/* BW-05: the salt of the hashed addresses the anti-farm rule compares (never kept in the clear); a deployment may set its own */
+const BANNER_SALT = process.env.BANNER_ADDR_SALT || 'shardfall-banner-1';
+/* BW-06: the Stealing check for a town's standard (whole skill points, as SK.check takes them): 80 has about half, 100 most */
+const STD_STEAL: [number, number] = [50, 110];
 import BN = require('../../../shared/banner');
 /* BW-03: why a character cannot follow a guild to a side, or join a guild (you: told to the character; they: to the inviter; short:
    in the list the guildmaster sees) */
@@ -145,8 +149,11 @@ export interface Actor {
   /* the PvP law (law.ts, docs/design/PVP_LAW.md): its flag and counts as saved (taken in at add, kept here once it left the realm's
      law at remove), its notoriety as last told, who harmed it in the aggression window, and its report on death */
   law?: LawState; noto?: Noto; harm?: Map<string, number>; report?: Report | null;
+  /* BW-05: the damage a sworn character took in the last two minutes, by whom ('' for a creature, a trap, poison): the real-fight
+     rule and the one who answers for a kill no character struck */
+  bwLog?: { id: string; n: number; t: number }[];
 }
-export interface StealTask { nid: number; sid?: string; realm: string; t1: number; x0: number; y0: number; hid: boolean }   // hid: hidden when it began (hiding meanwhile ends it)   // MP-05-08b
+export interface StealTask { nid: number; std?: string; sid?: string; realm: string; t1: number; x0: number; y0: number; hid: boolean }   // hid: hidden when it began (hiding meanwhile ends it)   // MP-05-08b
 export type Bag = { items: any[]; ver: number };   // MP-05-08b: a creature's rolled pack
 export interface PickTask { key: string; realm: string; t1: number; x0: number; y0: number; job?: 'search' | 'disarm' | 'dig' }   // MP-05-09c: job search (Detecting Hidden) or disarm (Remove Trap); MP-05-09f: dig (key: the map's item id); none: a lock
 export interface CraftBatch { op: 'make' | 'repair'; rid: string; mat: string | null; sec: string | null; mark: boolean; item?: string; left: number; made: number; realm: string; t0: number; t1: number; x0: number; y0: number }
@@ -393,7 +400,7 @@ export class World {
   private sink: Sink = () => {};
   readonly viewRadius: number;
   stats = { houses: 0, housesPlaced: 0, housesRefused: 0, houseDoors: 0, houseEjects: 0, houseEdits: 0, errors: 0, lastTickAt: 0, ticks: 0, overruns: 0, lastStepMs: 0, maxStepMs: 0, totalStepMs: 0, inputsApplied: 0, inputsDropped: 0, stairs: 0, doors: 0, doorsRefused: 0, travels: 0, gatesOpened: 0, gateSteps: 0, fieldsRaised: 0, fieldsDispelled: 0, inputsLate: 0, actors: 0, creatures: 0, creaturesActive: 0, creatureMs: 0, townsfolk: 0, guards: 0, guardKills: 0, entersDeferred: 0,
-    groundUnsaved: 0, groundDecayed: 0, groundDecayedItems: 0, groundDecayedGold: 0, commandsUndone: 0, undoFailed: 0, strokes: 0, nodesRefilled: 0, crafts: 0, repairs: 0, picks: 0, searches: 0, creaturesFound: 0, creaturesUnveiled: 0, veils: 0, unveiled: 0, hideTries: 0, loreUses: 0, begged: 0, meditations: 0, hidden: 0, revealed: 0, peopleFound: 0, trapsFound: 0, trapsDisarmed: 0, chestsOpened: 0, mapsDropped: 0, mapsDecoded: 0, treasuresDug: 0, trapsSprung: 0, mimicsWoken: 0, levers: 0, fixturesUsed: 0, fixturesBack: 0, fixturesWoke: 0, summoned: 0, floods: 0, floodBurns: 0, tamed: 0, petsDied: 0, petPvp: 0, petsFed: 0, petsWild: 0, vetTreated: 0, lores: 0, herded: 0, conjured: 0, banished: 0, conjuredFaded: 0, drillsRisen: 0, drillsGone: 0, carved: 0, kindling: 0, firesLit: 0, campsMade: 0, campsCleared: 0, creatureBites: 0, creatureKills: 0, tradesOpened: 0, tradesDone: 0, songs: 0, calmed: 0, enticed: 0, provoked: 0, snoops: 0, snoopsFailed: 0, steals: 0, stolen: 0, stolenFromPeople: 0, thievesCaught: 0, tracks: 0, locksTurned: 0, boxesDisarmed: 0, partiesFormed: 0, partyJoins: 0, guildsFounded: 0, guildJoins: 0, guildsEnded: 0, guildWars: 0, guildWarsEnded: 0, wearied: 0, wearyEnded: 0 };
+    groundUnsaved: 0, groundDecayed: 0, groundDecayedItems: 0, groundDecayedGold: 0, commandsUndone: 0, undoFailed: 0, strokes: 0, nodesRefilled: 0, crafts: 0, repairs: 0, picks: 0, searches: 0, creaturesFound: 0, creaturesUnveiled: 0, veils: 0, unveiled: 0, hideTries: 0, loreUses: 0, begged: 0, meditations: 0, hidden: 0, revealed: 0, peopleFound: 0, trapsFound: 0, trapsDisarmed: 0, chestsOpened: 0, mapsDropped: 0, mapsDecoded: 0, treasuresDug: 0, trapsSprung: 0, mimicsWoken: 0, levers: 0, fixturesUsed: 0, fixturesBack: 0, fixturesWoke: 0, summoned: 0, floods: 0, floodBurns: 0, tamed: 0, petsDied: 0, petPvp: 0, petsFed: 0, petsWild: 0, vetTreated: 0, lores: 0, herded: 0, conjured: 0, banished: 0, conjuredFaded: 0, drillsRisen: 0, drillsGone: 0, carved: 0, kindling: 0, firesLit: 0, campsMade: 0, campsCleared: 0, creatureBites: 0, creatureKills: 0, tradesOpened: 0, tradesDone: 0, songs: 0, calmed: 0, enticed: 0, provoked: 0, snoops: 0, snoopsFailed: 0, steals: 0, stolen: 0, stolenFromPeople: 0, thievesCaught: 0, tracks: 0, locksTurned: 0, boxesDisarmed: 0, partiesFormed: 0, partyJoins: 0, guildsFounded: 0, guildJoins: 0, guildsEnded: 0, guildWars: 0, guildWarsEnded: 0, wearied: 0, wearyEnded: 0, bannerKills: 0, bannerKillsVoid: 0, standardSteals: 0, standardMoves: 0, townsTaken: 0 };
 
   constructor(public terrain: Terrain | null, opts: { viewRadius?: number; creatures?: CreatureOpts | null; combat?: CombatOpts | null; economy?: EconomyData | null; resources?: ResourceData | null; townsfolk?: TownsfolkData | null } = {}) {
     this.viewRadius = opts.viewRadius || P.VIEW_RADIUS; this.creatureOpts = opts.creatures || null;
@@ -553,13 +560,14 @@ export class World {
   /* reannounce(): forget what this character's client was shown, so the next tick sends every actor in view again (resync) */
   reannounce(characterId: string) { const a = this.actors.get(characterId); if (a) { a.known = new Known(); a.lastSentSelf = ''; } }
   /* detach(): the connection dropped — the character stays where it is (reconnect grace), stops moving and receives nothing */
-  detach(characterId: string) { this.tradeLeft(characterId, 'lost the connection'); const a = this.actors.get(characterId); if (a) { a.viewing = false; a.inputs = []; a.known = new Known(); a.task = null; a.craft = null; a.pick = null; a.coat = null; a.hiding = null; a.stealing = null; this.tames.delete(characterId); this.vets.delete(characterId); } }
+  detach(characterId: string) { this.tradeLeft(characterId, 'lost the connection'); const a = this.actors.get(characterId); if (a) this.guard('banner', () => this.stdLeft(a)); if (a) { a.viewing = false; a.inputs = []; a.known = new Known(); a.task = null; a.craft = null; a.pick = null; a.coat = null; a.hiding = null; a.stealing = null; this.tames.delete(characterId); this.vets.delete(characterId); } }
   /* remove(): the character leaves the world; everyone who could see it is told at the next tick */
   remove(characterId: string): Actor | null {
     const a = this.actors.get(characterId); if (!a) return null;
     this.tradeLeft(characterId, 'left');   // MP-06-02: an open trade ends, nothing moves
     this.partyGone(characterId);   // MP-08b: a party is not saved: leaving the world leaves it
     this.guildGone(a);   // MP-08c: its standing invitations lapse (membership is saved with the realm)
+    this.guard('banner', () => this.stdLeft(a));   // BW-06: leaving the world gives a carried standard back
     this.bannerNews.delete(characterId); this.bannerAsks.delete(characterId); this.bannerCds.delete(characterId); this.bannerCds.delete('v|' + characterId);   // BW-03
     this.petsOut(a);   // MP-05-07: its pets leave with it (their rows are written with the character)
     { const L = this.lawOf(a.realmId); a.law = L.actorState(characterId, this.now); L.forget(characterId); }   // the PvP law: kept as seconds until it comes back
@@ -1042,6 +1050,9 @@ export class World {
   private damagePlayer(a: Actor, dmg: number, by: string, from?: Actor | null, slain = false) {   // slain: struck down by a person who is no character (a guard)
     if (a.ghost || dmg <= 0) return; a.hp -= dmg; a.lastCombat = this.now; a.dirty = true;
     if (from && from !== a) { (a.harm || (a.harm = new Map())).set(from.characterId, this.now); from.lastCombat = this.now; }   // PvP: who harmed it (the report on death), and both are in combat (the logout rule)
+    { const BB = this.bannerBooks.get(a.realmId); if (BB && BB.members.has(a.characterId)) {   // BW-05: who hurt a sworn character, and how much
+      const t = BB.now(), l = a.bwLog || (a.bwLog = []); l.push({ id: from && from !== a && from.characterId ? from.characterId : '', n: dmg, t });
+      if (l.length > 48 || t - l[0].t > BN.CFG.realFightMs) a.bwLog = l.filter(e => t - e.t <= BN.CFG.realFightMs).slice(-48); } }
     if (a.veil) this.endVeil(a, VEIL_LINES.blow);   // MP-05-06b: magic.js spellHit / magicTick, a wound breaks the veil
     const md = a.mg as Meditation; md.hitAt = this.now; if (md.med) this.endMeditate(a, MED_LINES.broken);   // MP-05-06b: game.js damagePlayer (P.lastHit, the trance broken)
     if (a.mg.prep) this.interrupt(a, 'Your preparation is interrupted!');   // game.js damagePlayer: a blow breaks a preparation (a held spell stays)
@@ -1051,6 +1062,7 @@ export class World {
   /* death (game.js playerDies): a ghost, once. Online the belongings stay with the character until items are server-owned. */
   private die(a: Actor, by: string, from?: Actor | null, slain = false) {
     if (a.ghost) return;
+    this.guard('banner', () => this.bannerFall(a, from));   // BW-05/06: kill points to the enemy who answers for it; a carried standard falls
     this.guard('banner', () => this.bannerWeary(a, by, from));   // BW-04: a sworn character felled by an enemy (or by its own hand) is war-weary
     this.lawDied(a);   // PvP: the victim may report the characters who murdered it (docs/design/PVP_LAW.md)
     this.tradeLeft(a.characterId, 'died'); a.hp = 0; a.ghost = true; a.ghostAt = this.now; a.hidden = false; a.quiet = null; a.hiding = null; a.stealing = null; a.veil = null; a.armed = 0; a.war = false; a.dirty = true; a.mg.prep = null; a.mg.held = null;
@@ -1147,6 +1159,7 @@ export class World {
     const SF = this.SF, MG = SF.MAGERY, g = a.mg, now = this.now;
     if (a.ghost) return 'Ghosts cannot cast.';
     const sp = MG.SPELL[g.held!.id], nid = cmd.nid;
+    if ((TRAVEL_EFFECTS.has(sp.effect) || GUISE_EFFECTS.has(sp.effect)) && this.stdCarrier(a)) return BN.LINES.carryOnly + ' The spell is still held.';   // BW-06: no recall, gate, blink, rune or borrowed name with a standard
     if (TRAVEL_EFFECTS.has(sp.effect)) return this.travel(a, sp, cmd);   // MP-05-06b: Blink Step, Mark Rune, Rune Recall (a rune or a point, no nid)
     if (CONTAINER_EFFECTS.has(sp.effect)) return this.chestCast(a, sp, cmd);   // MP-05-06b: the chest spells (a point at a chest, no nid)
     if (FIELD_EFFECTS.has(sp.effect)) return this.fieldCast(a, sp, cmd);   // MP-05-06b: the walls and Dispel Field (a point on the ground, no nid)
@@ -1196,7 +1209,7 @@ export class World {
     if (sp.effect === 'area_armor_boon') { this.protectArea(a, sp, M, tx, ty, nid!); return null; }
     if (WARD_EFFECTS.has(sp.effect)) { this.ward(a, sp, M); return null; }   // MP-05-06b: Rebounding Armor, Mirror Ward
     if (sp.effect === 'vision') { this.nightSight(a, sp, M, tp, tx, ty, nid!); return null; }   // MP-05-06b: Night Sight
-    if (sp.effect === 'concealment') { this.veilOn(a, sp, M, tp!); return null; }   // MP-05-06b: Veil of Invisibility
+    if (sp.effect === 'concealment') { if (this.stdCarrier(tp!)) return 'A standard bearer cannot be hidden. The spell is still held.'; this.veilOn(a, sp, M, tp!); return null; }   // BW-06   // MP-05-06b: Veil of Invisibility
     if (tc) a.lastCombat = now;
     if (sp.effect === 'stat_penalty') { this.hex(a, sp, M, tp, tc); return null; }
     if (sp.effect === 'stat_penalty_area') { this.hexArea(a, sp, M, tx, ty, nid!); return null; }
@@ -1727,7 +1740,8 @@ export class World {
     const a = this.actors.get(characterId); if (!a || !this.terrain) return 'Not available.';
     const gt = this.gatesOf(a.realmId).find(x => x.id === id); if (!gt) return 'The gate is no longer there.';
     const m = mouthOf(gt, a.s.x, a.s.y); if (!m) return 'The gate is no longer there.';
-    if (gt.closed && gt.closed[m.from]) return 'That gate mouth is closed.';   // MP-05-06b: Dispel Field closed it to new arrivals
+    if (gt.closed && gt.closed[m.from]) return 'That gate mouth is closed.';
+    if (this.stdCarrier(a)) return BN.LINES.carryOnly;   // BW-06: a standard is carried on foot   // MP-05-06b: Dispel Field closed it to new arrivals
     const w = this.worldOf(a.realmId), SF = this.SF;
     const why = (SF ? travelRefusal(SF, a.ch, { ghost: a.ghost, rooted: !!(a.rootUntil && a.rootUntil > this.now) }, w, m.to) : null) || this.houseTravelRefusal(a, m.to.x, m.to.y); if (why) return why;   // MP-08h-03: each traveller, as the house stands now
     const pop = this.populations.get(a.realmId), pockets = this.res?.pockets || [];
@@ -4056,6 +4070,7 @@ export class World {
     const a = this.actors.get(characterId); if (!a || !a.ch || !this.SF) return 'Hiding is not available.';
     if (op === 'stop') { if (a.hiding) this.endHide(a, null); return null; }
     if (a.ghost) return 'Ghosts cannot do that.';
+    if (this.stdCarrier(a)) return BN.LINES.carryOnly;   // BW-06: a standard bearer cannot hide or move unseen
     if (op === 'stealth') return this.stealthUse(a);
     if (op !== 'hide') return 'Unknown hide command.';
     if (a.hidden) return 'You are already hidden.';
@@ -4428,10 +4443,11 @@ export class World {
      msg, itemDef?, qty?) }; the one robbed or snooped on, when it notices, combat { k: 'theft', ph: 'noticed', t, msg }; a creature
      that catches a thief shouts { k: 'shout', t, say }. */
   get theftOn() { return !!this.SF; }
-  thief(characterId: string, cmd: { op: string; nid?: number; item?: string }): string | null {
+  thief(characterId: string, cmd: { op: string; nid?: number; item?: string; standard?: string }): string | null {
     const a = this.actors.get(characterId); if (!a || !a.ch || !this.SF) return 'Snooping and Stealing are not available.';
     if (cmd.op === 'stop') { if (a.stealing) this.endSteal(a, null); return null; }
     if (a.ghost) return 'Ghosts cannot do that.';
+    if (cmd.op === 'steal' && typeof cmd.standard === 'string') return this.stdStealStart(a, cmd.standard);   // BW-06: a town's standard
     if (!Number.isSafeInteger(cmd.nid)) return 'Choose whose pack.';
     if (cmd.op === 'snoop') return this.snoop(a, cmd.nid!);
     if (cmd.op === 'steal') return this.stealStart(a, cmd.nid!, cmd.item);
@@ -4512,6 +4528,7 @@ export class World {
     if (a.task || a.craft || a.pick || a.coat || a.hiding || this.tames.has(a.characterId) || (!s.hid && a.hidden)) return this.endSteal(a, THEFT_LINES.other);   // one task at a time (game.js P.task): another one, or hiding, gives the steal up (security review)
     if (this.now < s.t1) return;
     a.stealing = null;
+    if (s.std) return this.stdStealLand(a, s.std);   // BW-06
     const SF = this.SF, m = this.markOf(a, s.nid);
     if (!m || this.theftReach(a, m.s, THEFT.slack)) return this.endSteal(a, THEFT_LINES.slips);
     const v = m.v || null;
@@ -5943,8 +5960,14 @@ export class World {
   guildsOf(realmId: string): Guilds { let G = this.guildBooks.get(realmId); if (!G) this.guildBooks.set(realmId, G = new Guilds()); return G; }
   /* what a player's public face carries: g (its guild) and ga (the abbreviation, unless the member hides it); nothing while it
      wears a borrowed name (Veiled Identity hides the guild as the classic incognito did) */
-  private guildTag(a: Actor): { g?: number; ga?: string; bs?: 'o' | 'p' } {
-    if (!a.characterId || (a.mg && ((a.mg as Guise).disguise || (a.mg as Guise).form))) return {};
+  private guildTag(a: Actor): { g?: number; ga?: string; bs?: 'o' | 'p'; sc?: string } {
+    if (!a.characterId) return {};
+    { const BB = this.bannerBooks.get(a.realmId), cs = BB && BB.carried(a.characterId); if (cs) { const side = BB!.sideOf(a.characterId, true);   // BW-06: a carrier is seen by everyone, its side too (it cannot hide)
+      return Object.assign(this.guildTagOf(a), side ? { bs: BN.SIDE[side].short } : {}, { sc: cs.town }); } }
+    if (a.mg && ((a.mg as Guise).disguise || (a.mg as Guise).form)) return {};
+    return this.guildTagOf(a);
+  }
+  private guildTagOf(a: Actor): { g?: number; ga?: string; bs?: 'o' | 'p' } {
     const BB = this.bannerBooks.get(a.realmId), side = BB ? BB.sideOf(a.characterId) : null, bs = side ? { bs: BN.SIDE[side].short } : {};   // BW-04: [Oath] or [Pact]; hidden by a borrowed name as the guild is
     const G = this.guildBooks.get(a.realmId), g = G && G.of(a.characterId); if (!g) return bs;
     const m = G!.member(g, a.characterId); return Object.assign(m && m.show ? { g: g.id, ga: g.abbr } : { g: g.id }, bs);
@@ -6118,6 +6141,9 @@ export class World {
     /* the banner stones, exported with the world (BW-02 places them in the strongholds); none yet: nobody can swear */
     const st = this.res && (this.res as any).banner && Array.isArray((this.res as any).banner.stones) ? (this.res as any).banner.stones : [];
     B.stones = st.filter((x: any) => x && BN.isSide(x.side) && Number.isFinite(x.x) && Number.isFinite(x.y)).map((x: any): Stone => ({ side: x.side, x: x.x, y: x.y, sect: Number.isSafeInteger(x.sect) ? x.sect : 0 }));
+    const bw = this.res && (this.res as any).banner, sect = (x: any) => Number.isSafeInteger(x.sect) ? x.sect : 0;   // BW-06: where standards stand and turn
+    B.plinths = (bw && Array.isArray(bw.plinths) ? bw.plinths : []).filter((x: any) => x && BN.isSide(x.side) && Number.isFinite(x.x) && Number.isFinite(x.y)).map((x: any): Stone => ({ side: x.side, x: x.x, y: x.y, sect: sect(x) }));
+    B.pedestals = (bw && Array.isArray(bw.pedestals) ? bw.pedestals : []).filter((x: any) => x && BN.TOWNS.includes(x.town) && Number.isFinite(x.x) && Number.isFinite(x.y)).map((x: any) => ({ town: x.town, x: x.x, y: x.y, sect: sect(x) }));
     return B;
   }
   /* write the banner row now (a swearing or a resignation): Living writes what changed, in its turn in the save queue */
@@ -6127,7 +6153,7 @@ export class World {
   /* the character's own banner page */
   sendBanner(characterId: string, msg?: string, extra?: Record<string, unknown>) {
     const a = this.actors.get(characterId); if (!a || a.kind !== 'player') return;
-    this.sink(a, 'combat', Object.assign({ k: 'banner', b: this.bannerOf(a.realmId).view(characterId) }, extra || {}, msg ? { msg } : {}));
+    this.sink(a, 'combat', Object.assign({ k: 'banner', b: this.bannerOf(a.realmId).view(characterId, a.info.body === 'female') }, extra || {}, msg ? { msg } : {}));
   }
   private bannerRetag(id: string) { this.guildRetag(id); }
   /* why this character may not be (or become) sworn to `side` as a guild member: null, or a key of BANNER_WHY */
@@ -6165,6 +6191,7 @@ export class World {
   private bannerEnter(a: Actor) {
     if (!a.characterId) return;
     const BB = this.bannerOf(a.realmId), rec = BB.members.get(a.characterId); if (rec) rec.name = a.info.name.slice(0, 40);
+    BB.entered.set(a.characterId, BB.now());   // BW-05: a kill on someone who has only just come in counts for nothing
     const G = this.guildBooks.get(a.realmId), g = G && G.of(a.characterId), side = g ? BB.guildSide(g.id) : null;
     if (!g || !side || (rec && rec.guild === g.id && !rec.resignAt)) return;
     const no = this.bannerCannot(a, side);
@@ -6177,6 +6204,20 @@ export class World {
       const back = BN.wearyRestore(a.ch, Date.now(), this.SF ? this.SF.SKILL_CAP : undefined, this.SF ? this.SF.SKILL_MAX : undefined); a.dirty = true; this.learned(a, back as Learned[]); this.sendBanner(id, BN.LINES.wearyEnd, { weary: 0 }); this.stats.wearyEnded++; }
     for (const [realmId, BB] of this.bannerBooks) for (const m of BB.expire()) { const o = this.actors.get(m.id); if (o && o.realmId === realmId) { this.sendBanner(m.id, BN.LINES.left(m.side)); this.bannerRetag(m.id); } }
     for (const [id, ask] of this.bannerAsks) if (ask.until < this.now) this.bannerAsks.delete(id);
+    for (const [realmId, BB] of this.bannerBooks) {
+      if (this.tick % 1200 === 37) BB.atrophy();   // BW-05: once a minute is plenty for a daily decay
+      /* BW-06: a carrier who is no longer connected (the logout linger), stands under a roof, or is no longer sworn gives the standard
+         back; then the timers (the hour's carry, the day's turning) */
+      for (const st of BB.standards.values()) {
+        if (st.state !== 'carried') continue;
+        const c = st.carrier ? this.actors.get(st.carrier) : undefined;
+        if (!c || c.realmId !== realmId || !c.viewing || c.ghost || !BB.sideOf(c.characterId) || houseAtPoint(this.housesOf(realmId).values(), c.s.x, c.s.y)) {
+          const who = st.carrier; this.stdNews(realmId, BB.giveBack(st)); if (who) this.bannerRetag(who); }
+      }
+      const carriers: string[] = []; for (const st of BB.standards.values()) if (st.state === 'carried' && st.carrier) carriers.push(st.carrier);
+      for (const n of BB.standardsStep()) this.stdNews(realmId, n);
+      for (const id of carriers) if (!BB.carried(id)) this.bannerRetag(id);
+    }
   }
   /* BW-04 (design §10): a sworn character killed by an enemy (its blow, its pet's or summon's, its spell, field, flask or trap: `from`
      answers for all of them) or by its own hand (its own flask or spell) loses a third of every skill for 20 minutes of real time (so
@@ -6199,12 +6240,159 @@ export class World {
     if (out.length) this.learned(a, out as Learned[]);
     this.sendBanner(a.characterId, BN.LINES.weary, { weary: Math.round(BN.CFG.wearyMs / 1000) });
   }
-  /* banner { op: 'view' | 'swear' | 'resign', side?, confirm? } */
+  /* ---------- BW-05: kill points, war marks and the anti-farm rules (design §5, §9, §11) ----------
+     A sworn character's death to an enemy moves points: the enemy who struck it down (its blow, pet, spell, field, flask or trap:
+     `from`), or, when no character did (a creature, poison), the enemy who did it the most harm in the last two minutes. The kill
+     counts only when the two accounts were never seen on one address in the last day (the hashed address, never kept in the clear;
+     such a kill goes in the economy journal as banner.farm for a Game Master), the victim did not give that account points in the
+     last 3 hours, the killer's side did at least half of the victim's damage in those two minutes, and the victim had been in the
+     world 2 minutes. Marks (40 a point, none from a victim in deficit) are written to the economy journal (banner.marks). */
+  bannerAddress(characterId: string, ip: string) {
+    const a = this.actors.get(characterId); if (!a || !a.accountId || !ip) return;
+    const h = crypto.createHash('sha256').update(BANNER_SALT + '|' + ip).digest('hex').slice(0, 16);
+    this.bannerOf(a.realmId).noteAddress(a.accountId, h);
+  }
+  private bannerFall(a: Actor, from?: Actor | null) {
+    const BB = this.bannerBooks.get(a.realmId); if (!BB || !a.characterId) return;
+    { const st = BB.carried(a.characterId); if (st) { this.stdNews(a.realmId, BB.drop(st, a.s), a); this.bannerRetag(a.characterId); } }   // BW-06: the standard falls with its bearer
+    const vs = BB.sideOf(a.characterId), log = a.bwLog; a.bwLog = undefined; if (!vs) return;
+    const now = BB.now(), sideOf = (id: string) => BB.sideOf(id);
+    const kid = from && from !== a && from.characterId && BN.enemies(vs, BB.sideOf(from.characterId)) ? from.characterId : BN.topEnemy(log, vs, sideOf, now);
+    const k = kid ? BB.members.get(kid) : undefined, v = BB.members.get(a.characterId); if (!k || !v || !kid) return;
+    const why = BN.killCounts({ sameAddress: BB.sameAddress(k.acc, v.acc), recent: v.rec, killerAcc: k.acc, killerShare: BN.fightShare(log, k.side, sideOf, now), victimIn: now - (BB.entered.get(a.characterId) ?? now) }, now);
+    const ko = this.actors.get(kid), kname = ko ? shownName(ko.mg as Guise, ko.info.name) : k.name;
+    if (why) {
+      this.stats.bannerKillsVoid++;
+      if (why === 'address' && this.ledger) this.ledger.ground(a.realmId, { op: 'banner.farm', detail: { killer: kid, victim: a.characterId, why } });   // for a Game Master's eye
+      if (ko && ko.realmId === a.realmId) this.sendBanner(kid, BN.LINES.noPoints[why]);
+      return;
+    }
+    const r = BB.kill(kid, a.characterId); if (!r) return;
+    this.stats.bannerKills++;
+    if (r.marks && this.ledger) this.ledger.ground(a.realmId, { op: 'banner.marks', detail: { to: kid, marks: r.marks, kp: r.gain, victim: a.characterId, side: k.side } });
+    if (ko && ko.realmId === a.realmId) this.sendBanner(kid, BN.LINES.kill(shownName(a.mg as Guise, a.info.name), r.gain, r.marks));
+    this.sendBanner(a.characterId, BN.LINES.killed(kname, r.gain));
+  }
+
+  /* ---------- BW-06: the town standards (design §7) ----------
+     A standard is not an item: it is a state in the realm's banner row (banner.ts). Steal it from its pedestal, or from an enemy's
+     plinth, with thief { op: 'steal', standard } (Stealing 80.0, a second standing still, the theft check; a failure reveals the thief
+     and the realm hears of it). Its bearer cannot hide, move unseen, wear a borrowed name or face, be veiled, recall, gate, blink or use
+     a rune, and gives it back by leaving the world (the logout linger included), going under a roof, or letting its hour run out.
+     The bearer's death drops it; any sworn character may take it up (banner { op: 'take' }). banner { op: 'place' } sets it on the
+     bearer's side's plinth (it turns a day) or, once turned, on its town's pedestal: the town is held three days and the side's
+     treasury earns 10,000 marks. Every move is told over the realm (combat { k: 'standards', list, msg }: msg to the sworn). */
+  stdCarrier(a: Actor | null | undefined): string | null { if (!a || !a.characterId) return null; const BB = this.bannerBooks.get(a.realmId), st = BB && BB.carried(a.characterId); return st ? st.town : null; }
+  /* for the systems still to come (ships, mounts): may this character board or mount? */
+  standardBound(characterId: string): boolean { const a = this.actors.get(characterId); return !!this.stdCarrier(a); }
+  private stdNews(realmId: string, n: StdNews, who?: Actor) {
+    const BB = this.bannerOf(realmId), T = BN.TOWN_NAME[n.town] || n.town, side = (n.side ?? null) as 'oath' | 'pact' | null, name = who ? shownName(who.mg as Guise, who.info.name) : 'Someone';
+    const msg = n.k === 'stolen' ? (side ? BN.LINES.stolen(T, name, side) + ' ' + BN.LINES.toward(T, side) : '') : n.k === 'picked' ? BN.LINES.picked(T, name) : n.k === 'dropped' ? BN.LINES.fell(T)
+      : n.k === 'plinth' && side ? BN.LINES.plinth(T, side) : n.k === 'turned' && side ? BN.LINES.turned(T, side) : n.k === 'captured' && side ? BN.LINES.captured(T, side) : n.k === 'rescued' ? BN.LINES.rescued(T) : BN.LINES.returned(T);
+    this.stats.standardMoves++; if (n.k === 'captured') this.stats.townsTaken++;
+    const list = BB.standardsView();
+    for (const v of this.actors.values()) if (v.kind === 'player' && v.realmId === realmId && v.viewing) this.sink(v, 'combat', Object.assign({ k: 'standards', list }, msg && BB.sideOf(v.characterId) ? { msg } : {}));
+    if (n.k === 'captured' || n.k === 'plinth' || n.k === 'rescued' || n.k === 'turned') this.bannerSave();   // written at once (design §12)
+    if (n.k === 'captured' && this.ledger && side) this.ledger.ground(realmId, { op: 'banner.capture', detail: { town: n.town, side, marks: BN.CFG.captureMarks, treasury: BB.treasury[side] } });
+  }
+  /* the gateway, after the welcome: where the standards are (everyone sees the pedestals and the plinths) */
+  welcomeStandards(characterId: string) { const a = this.actors.get(characterId); if (!a || a.kind !== 'player') return; this.sink(a, 'combat', { k: 'standards', list: this.bannerOf(a.realmId).standardsView() }); }
+  private stdLeft(a: Actor) {
+    const BB = this.bannerBooks.get(a.realmId), st = BB && BB.carried(a.characterId); if (!st) return;
+    this.stdNews(a.realmId, BB!.giveBack(st));
+  }
+  /* taking it up: no hiding, no veil, no borrowed name or face (the bearer is seen by all) */
+  private stdBare(a: Actor) {
+    if (a.hiding) this.endHide(a, null);
+    if (a.veil) this.endVeil(a, 'You cannot stay unseen bearing a standard.');
+    if (a.hidden) this.reveal(a, 'You cannot stay hidden bearing a standard.');
+    if (a.quiet) a.quiet = null;
+    if (clearGuise(a.mg as Guise)) { this.lookOut(a); this.restat(a, true); }
+  }
+  private stdWhere(a: Actor, town: string) {
+    const BB = this.bannerOf(a.realmId), st = BB.standard(town), here = BB.standardAt(a.s.x, a.s.y, a.s.sect ?? 0, BANNER.stdReach);
+    return { BB, st, here: !!st && here === st };
+  }
+  private stdStealStart(a: Actor, town: string): string | null {
+    const SF = this.SF; { const no = thiefRefusal(GH, !!a.ghost, GH.active(a.gh)); if (no) return no; }
+    const { BB, st, here } = this.stdWhere(a, town); if (!st || !here) return 'Stand beside the standard to take it.';
+    const side = BB.sideOf(a.characterId); if (!side) return 'Only the sworn may take a town\'s standard.';
+    if (BB.carried(a.characterId)) return 'You carry a standard already.';
+    const why = BN.stealRefusal(st, side, BB.now(), Math.round(SF.SK.value(a.ch, 'stealing') * 10)); if (why) return why;
+    if (!BN.stealNeedsSkill(st, side)) return this.banner(a.characterId, { op: 'take' });
+    if (a.stealing) return null;
+    const cd = this.thiefCd(a); if (this.now < cd.steal) return `Stealing is not ready (${Math.ceil(cd.steal - this.now)} s).`;
+    cd.steal = this.now + SF.SK.STEAL.delay;
+    if (a.task) this.endTask(a, null); if (a.craft) this.endCraft(a, null); if (a.pick) this.endPick(a, null); if (a.coat) this.endCoat(a, null); if (a.hiding) this.endHide(a, null);
+    if ((a.mg as Meditation).med) this.endMeditate(a, MED_LINES.focus);
+    a.stealing = { nid: 0, std: town, realm: a.realmId, t1: this.now + THEFT.wind, x0: a.s.x, y0: a.s.y, hid: !!a.hidden };
+    this.sink(a, 'combat', { k: 'theft', ph: 'begin', dur: THEFT.wind });
+    return null;
+  }
+  private stdStealLand(a: Actor, town: string) {
+    const SF = this.SF, { BB, st, here } = this.stdWhere(a, town), side = BB.sideOf(a.characterId);
+    if (!st || !here || !side || BB.carried(a.characterId)) return this.endSteal(a, THEFT_LINES.slips);
+    { const why = BN.stealRefusal(st, side, BB.now(), Math.round(SF.SK.value(a.ch, 'stealing') * 10)); if (why) return this.endSteal(a, why); }
+    let ok = false;
+    try {
+      const why = this.command(a.characterId, () => {
+        const ch = a.ch, before = { str: ch.str, dex: ch.dex, int: ch.int }, learned: Learned[] = [];
+        const r = SF.SK.check(ch, 'stealing', STD_STEAL[0], STD_STEAL[1], { rng: this.rng, now: this.now, target: 'standard', locks: ch.statLocks }); note(SF, ch, before, 'stealing', r.learn, learned);
+        if (learned.length) this.learned(a, learned);
+        ok = !!r.success; return null;
+      });
+      if (why) return this.endSteal(a, why);
+    } catch (e) { if (!(e instanceof UndoFailed)) throw e; this.onUndoFailed(a.characterId, e); return; }
+    if (!ok) {   // a caught theft: revealed, and the realm's sworn hear of it (no crime: the town guard stays out of the war)
+      this.stats.standardSteals++;
+      this.sink(a, 'combat', { k: 'theft', ph: 'done', ok: false, caught: true, msg: 'You fail to take the standard, and are seen.' });
+      if (a.hidden) this.reveal(a, THEFT_LINES.caught);
+      const T = BN.TOWN_NAME[town] || town, nm = shownName(a.mg as Guise, a.info.name);
+      for (const v of this.actors.values()) if (v.kind === 'player' && v.realmId === a.realmId && v.viewing && BB.sideOf(v.characterId)) this.sink(v, 'combat', { k: 'standards', list: BB.standardsView(), msg: `${nm} was seen trying to take the standard of ${T}.` });
+      return;
+    }
+    this.stats.standardSteals++;
+    this.stdBare(a);
+    this.sink(a, 'combat', { k: 'theft', ph: 'done', ok: true, msg: `You take the standard of ${BN.TOWN_NAME[town] || town}. Carry it to your plinth within the hour.` });
+    this.stdNews(a.realmId, BB.take(st, a.characterId, side), a); this.bannerRetag(a.characterId);
+  }
+
+  /* banner { op: 'view' | 'swear' | 'resign' | 'give' | 'take' | 'place', side?, confirm?, to? } */
   banner(characterId: string, p: BannerCmd): string | null {
     const a = this.actors.get(characterId); if (!a || a.kind !== 'player' || !a.ch) return 'The banner war is not available.';
     const BB = this.bannerOf(a.realmId), now = Date.now();
     if (p.op === 'view') { const cd = this.bannerCds.get('v|' + characterId) ?? -1e9; if (this.now < cd) return 'Wait a moment.'; this.bannerCds.set('v|' + characterId, this.now + BANNER.viewCd); this.sendBanner(characterId); return null; }
+    if (p.op === 'take' || p.op === 'place') {   // BW-06
+      if (a.ghost) return 'Ghosts cannot do that.';
+      const cd = this.bannerCds.get('s|' + characterId) ?? -1e9; if (this.now < cd) return 'Wait a moment.'; this.bannerCds.set('s|' + characterId, this.now + 1);
+      const side = BB.sideOf(characterId); if (!side) return 'Only the sworn may bear a town\'s standard.';
+      const sect = a.s.sect ?? 0;
+      if (p.op === 'take') {
+        if (BB.carried(characterId)) return 'You carry a standard already.';
+        const st = BB.standardAt(a.s.x, a.s.y, sect, BANNER.stdReach); if (!st) return 'Stand beside a standard to take it up.';
+        const why = BN.stealRefusal(st, side, BB.now(), 1000); if (why) return why;
+        if (BN.stealNeedsSkill(st, side)) return 'That standard must be stolen: use Stealing on it.';
+        this.stdBare(a); this.stdNews(a.realmId, BB.take(st, characterId, side), a); this.bannerRetag(characterId);
+        this.sendBanner(characterId, `You take up the standard of ${BN.TOWN_NAME[st.town] || st.town}.`);
+        return null;
+      }
+      const st = BB.carried(characterId); if (!st) return 'You carry no standard.';
+      const pl = BB.plinthNear(a.s.x, a.s.y, sect, BANNER.stdReach), pd = pl ? null : BB.pedestalNear(a.s.x, a.s.y, sect, BANNER.stdReach);
+      if (!pl && !pd) return 'Stand at your side\'s plinth, or at the standard\'s own pedestal in its town.';
+      const where = pl ? { plinth: pl.side } : { pedestal: pd!.town }, why = BN.placeRefusal(st, side, where); if (why) return why;
+      this.stdNews(a.realmId, pl ? BB.toPlinth(st, side) : BB.toPedestal(st, side), a); this.bannerRetag(characterId);
+      return null;
+    }
     const cd = this.bannerCds.get(characterId) ?? -1e9; if (this.now < cd) return 'Wait a moment.';
+    if (p.op === 'give') {   // BW-05: once a day, 5 points of yours become 4 of a member of your side's
+      const b = p.to !== undefined ? this.byNid.get(p.to) : undefined;
+      if (!b || b.kind !== 'player' || b === a || b.realmId !== a.realmId || !a.known.has(b)) return 'Choose a member of your side you can see.';
+      this.bannerCds.set(characterId, this.now + BANNER.giveCd);
+      const why = BB.give(characterId, (b as Actor).characterId); if (why) return why;
+      if (this.ledger) this.ledger.ground(a.realmId, { op: 'banner.gift', detail: { from: characterId, to: (b as Actor).characterId, out: BN.CFG.giftOut, in: BN.CFG.giftIn } });
+      this.sendBanner(characterId, BN.LINES.given(this.tradeName(b as Actor), BN.CFG.giftOut)); this.sendBanner((b as Actor).characterId, BN.LINES.gotGift(this.tradeName(a), BN.CFG.giftIn));
+      return null;
+    }
     if (p.op === 'resign') {
       const rec = BB.members.get(characterId); if (!rec || !BB.sideOf(characterId)) return 'You are not sworn to a side.';
       if (BN.resigning(rec, now)) return `You are already leaving the ${BN.SIDE[rec.side].name}.`;

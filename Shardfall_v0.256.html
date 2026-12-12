@@ -6820,7 +6820,81 @@ const ENV_COL={"wall_saltstone_x": [[0, -0.075, 1, 0.075]], "wall_saltstone_z": 
   /* the murderer's restoration penalty while war-weary: the full values shrink too, so it still holds once the weariness is over */
   B.wearyScale = (ch, frac) => { if (!ch || !ch.skills || !(frac > 0)) return; for (const k in ch.skills) { const s = ch.skills[k]; if (s && Number.isFinite(s.wf)) s.wf = Math.floor(s.wf * (1 - frac)); } };
 
+  /* the real-fight share (§11): of the damage the victim took in the last realFightMs, the part dealt by characters of `side`.
+     log [{ id (a character id, or '' for a creature, a trap, poison), n, t }], sideOf(id) → the dealer's side now. 0 with no log. */
+  B.fightShare = (log, side, sideOf, now) => {
+    let all = 0, ours = 0;
+    for (const e of log || []) { if (!e || !(e.n > 0) || now - e.t > B.CFG.realFightMs) continue; all += e.n; if (e.id && sideOf(e.id) === side) ours += e.n; }
+    return all > 0 ? ours / all : 0;
+  };
+  /* the one who answers for a kill when no character struck the last blow: the enemy of `victimSide` who dealt the most damage in
+     the last realFightMs (ties: the latest), or null */
+  B.topEnemy = (log, victimSide, sideOf, now) => {
+    const by = new Map(); let best = null, top = 0;
+    for (const e of log || []) { if (!e || !e.id || !(e.n > 0) || now - e.t > B.CFG.realFightMs || !B.enemies(victimSide, sideOf(e.id))) continue; by.set(e.id, (by.get(e.id) || 0) + e.n); }
+    for (const [id, n] of by) if (n >= top) { top = n; best = id; }
+    return best;
+  };
+
+  /* ---- town standards (§7, BW-06) ----
+     A standard: { town, holder (the side that holds the town, or null), heldUntil (no theft before), state: 'home' (on its pedestal)
+     | 'carried' | 'ground' (dropped by a carrier who died) | 'plinth' (on a side's plinth, turning or turned), carrier, side (the
+     carrier's), carryUntil, from ('home' or a side: where it goes back if the carry fails), plinth (the side whose plinth it is on or
+     came from), turnMs (time turned so far), turnAt (when the present turning began, or null), turned (done: ready to be carried
+     home by the plinth's side), graceUntil / graceMs (§7.5: the count kept for 15 minutes after it left a plinth) }.
+     These answer who may do what; the server's registry changes the record. */
+  B.newStandard = town => ({ town, holder: null, heldUntil: 0, state: 'home', carrier: null, side: null, carryUntil: 0, from: 'home', plinth: null, turnMs: 0, turnAt: null, turned: false, graceUntil: 0, graceMs: 0 });
+  /* how long it has turned (ms), counting the present turning */
+  B.turnedFor = (s, now) => Math.max(0, (s.turnMs || 0) + (s.state === 'plinth' && Number.isFinite(s.turnAt) ? now - s.turnAt : 0));
+  B.turnLeft = (s, now) => s.turned ? 0 : Math.max(0, B.CFG.turnMs - B.turnedFor(s, now));
+  /* may a character of `side` steal (or, for its own turned standard, take) the standard where it stands? null, or the reason */
+  B.stealRefusal = (s, side, now, skill) => {
+    if (!s) return 'There is no standard here.';
+    if (!B.isSide(side)) return 'Only the sworn may take a town\'s standard.';
+    if (s.state === 'home') {
+      if (s.holder === side) return 'Your side holds this town: its standard stays.';
+      if (s.heldUntil > now) return `This town was taken lately. Its standard is guarded for ${B.hours(s.heldUntil - now)} more.`;
+    } else if (s.state === 'plinth') {
+      if (s.plinth === side) return s.turned ? null : 'The standard turns on your own plinth. Leave it.';
+    } else return s.state === 'ground' ? null : 'Someone carries that standard.';
+    if ((skill | 0) < B.CFG.stealSkill) return `Taking a town's standard needs ${B.CFG.stealSkill / 10} Stealing.`;
+    return null;
+  };
+  /* does taking it need the Stealing check? (picking it up from the ground, or one's own turned standard from one's plinth, does not) */
+  B.stealNeedsSkill = (s, side) => !(s.state === 'ground' || (s.state === 'plinth' && s.plinth === side && s.turned));
+  /* may the carrier set it down here? where: { plinth: side } or { pedestal: town }. null, or the reason */
+  B.placeRefusal = (s, side, where) => {
+    if (!s || s.state !== 'carried') return 'You carry no standard.';
+    if (where.plinth) {
+      if (where.plinth !== side) return 'That is the plinth of the other side.';
+      if (s.holder === side) return 'Your side holds this town: take its standard home to its pedestal.';
+      if (s.turned && s.plinth === side) return 'This standard has turned already: carry it home to its town.';
+      return null;
+    }
+    if (where.pedestal !== s.town) return 'This standard belongs to another town.';
+    if (s.holder === side) return null;   // a rescue: it goes home, the town still yours
+    if (s.turned && s.plinth === side) return null;   // the capture
+    return 'Turn the standard on your side\'s plinth first.';
+  };
+  B.hours = ms => { const h = Math.max(1, Math.ceil(ms / HOUR)); return h + (h === 1 ? ' hour' : ' hours'); };
+  B.TOWN_NAME = { mynoc: 'Mynoc', vespar: 'Vespar', skara: 'Brackenwold', moonglen: 'Moonglen' };
+
   B.LINES = {
+    kill: (n, g, m) => `You take ${g} kill point${g === 1 ? '' : 's'} from ${n}${m ? ` and earn ${m} war marks` : ''}.`,
+    killed: (n, g) => g ? `${n} takes ${g} kill point${g === 1 ? '' : 's'} from you.` : `${n} has slain you.`,
+    noPoints: { address: 'That kill gives no points.', repeat: 'That one gave you points not long ago.', share: 'That kill counts for nothing: your side did too little of the fighting.', fresh: 'That one had only just come into the world: the kill counts for nothing.' },
+    given: (n, g) => `You give ${g} of your kill points to ${n}.`, gotGift: (n, g) => `${n} gives you ${g} kill points.`,
+    stolen: (t, n, s) => `${n} of the ${B.SIDE[s].name} has taken the standard of ${t}!`,
+    toward: (t, s) => `The standard of ${t} is carried toward ${B.SIDE[s].stronghold}.`,
+    fell: t => `The standard of ${t} has fallen to the ground.`,
+    picked: (t, n) => `${n} takes up the standard of ${t}.`,
+    plinth: (t, s) => `The standard of ${t} is set on the plinth of ${B.SIDE[s].stronghold}. It turns for a day.`,
+    turned: (t, s) => `The standard of ${t} has turned at ${B.SIDE[s].stronghold}. Carry it home to ${t} to hold the town.`,
+    rescued: t => `The standard of ${t} is home again.`,
+    returned: t => `The standard of ${t} is back where it was.`,
+    captured: (t, s) => `The ${B.SIDE[s].name} holds ${t}!`,
+    carryOnly: 'You carry a town\'s standard: you cannot do that.',
+
     sworn: s => `You swear yourself to the ${B.SIDE[s].name}. Its enemies may fight you anywhere, and you them, without crime.`,
     guildSworn: (g, s) => `${g} swears itself to the ${B.SIDE[s].name}.`,
     joinedSide: s => `As a member of your guild you are sworn to the ${B.SIDE[s].name}.`,
@@ -17824,6 +17898,7 @@ function drawEnt0(e) {
   else if (e.summon) drawSummon(g, e, x, y);
   else if (e.kind === 'pet') { g.globalAlpha = .85; g.fillStyle = '#7ab060'; g.beginPath(); g.ellipse(x, y - 14, 8, 12, 0, 0, 7); g.fill(); g.fillStyle = '#c8e890'; g.fillRect(x - 4, y - 20, 2, 2); g.fillRect(x + 2, y - 20, 2, 2); g.strokeStyle = '#5a8a40'; g.lineWidth = 2; g.beginPath(); g.moveTo(x - 6, y - 24); g.lineTo(x - 10, y - 36); g.moveTo(x + 5, y - 24); g.lineTo(x + 9, y - 38); g.stroke(); }
   if (ol) { ctx = lbx; olEnd(g0); }
+  if ((e === P || e.kind === 'remote') && typeof owStdDraw === 'function') owStdDraw(g0, e, x, y);   // BW-06: a town's standard over the bearer's shoulder
   g0.restore(); if (e.towing && typeof mynocTow === 'function') mynocTow(e, true);   // a towed cart in front of its puller (src/mynoc.js)
 }
 function drawCorpse(e) {
@@ -17911,9 +17986,9 @@ function npOverlay(g, S) {
     const named = isC || sel || (all ? true : near || e.kind === 'remote'), tele = e.kind === 'mon' && e.state === 'tele', say = !!(e.say && e.say.until > GT);
     const bar = !isC && !self && (e.kind === 'mon' || e.kind === 'pet' || (e.kind === 'ally' && !e.ghost)) && e.max > 0 && (e.hp < e.max || sel);
     if (!named && !bar && !tele && !say) continue;
-    const r = isC ? { color: NPL.COLORS.corpse, tag: null } : npRel(e); let text = named ? npName(e) : ''; if (text && typeof owGuildAbbr === 'function') { const ab = owGuildAbbr(e); if (ab) text += ' [' + NPL.clean(ab, 4) + ']'; } if (text && typeof owBannerTag === 'function') { const bt = owBannerTag(e); if (bt) text += ' [' + bt + ']'; }   // BW-04: [Oath] or [Pact] if (text && r.tag) text += ' ' + r.tag;   // MP-08c: [ABBR]
+    const r = isC ? { color: NPL.COLORS.corpse, tag: null } : npRel(e); let text = named ? npName(e) : ''; if (text && typeof owGuildAbbr === 'function') { const ab = owGuildAbbr(e); if (ab) text += ' [' + NPL.clean(ab, 4) + ']'; } if (text && typeof owBannerTag === 'function') { const bt = owBannerTag(e); if (bt) text += ' [' + bt + ']'; } if (text && r.tag) text += ' ' + r.tag;   // MP-08c: [ABBR]; BW-04: [Oath] or [Pact]
     const lb = L[n] || (L[n] = {}); n++;
-    lb.e = e; lb.x = Math.round(x); lb.y = Math.round(top); lb.text = text; lb.color = r.color; lb.bar = bar; lb.tele = tele; lb.say = say; lb.dim = (self && !!P.hidden) || (!!e.ghost && !self);
+    lb.e = e; lb.x = Math.round(x); lb.y = Math.round(top); lb.text = text; lb.color = r.color; lb.glow = typeof owStdCarrier === 'function' && !!owStdCarrier(e);   // BW-06: a standard bearer's name glows purple lb.bar = bar; lb.tele = tele; lb.say = say; lb.dim = (self && !!P.hidden) || (!!e.ghost && !self);
     lb.w = Math.max(text ? npW(font, text) + 4 : 0, bar ? 36 : 0, tele ? 12 : 0); lb.h = (text ? fs + 2 : 0) + (bar ? 6 : 0) + (tele ? 18 : 0);
     lb.pri = sel ? 0 : self ? 1 : (tele || (e.kind === 'mon' && e.target === P)) ? 2 : isC ? 4 : 3; lb.d = Math.round(Math.hypot(e.x - P.x, e.y - P.y) * 100); lb.key = String(e.actorId || e.aid || e.id || e.name || ''); lb.oy = 0; lb.crowded = false;
   }
@@ -17922,7 +17997,7 @@ function npOverlay(g, S) {
   for (const lb of L) {
     const e = lb.e; let b = lb.y - lb.oy; g.globalAlpha = lb.dim ? .6 : lb.crowded ? .8 : 1;
     if (lb.bar) { const w = 34, f = cl(e.hp / e.max, 0, 1); g.fillStyle = '#000'; g.fillRect(lb.x - w / 2 - 1, b - 5, w + 2, 6); g.fillStyle = f > .5 ? '#5fd068' : f > .25 ? '#f0c040' : '#f04848'; g.fillRect(lb.x - w / 2, b - 4, w * f, 4); b -= 6; }
-    if (lb.text) { g.font = font; g.textBaseline = 'bottom'; g.lineWidth = 3; g.strokeStyle = 'rgba(0,0,10,.92)'; g.strokeText(lb.text, lb.x, b + 1); g.fillStyle = lb.color; g.fillText(lb.text, lb.x, b + 1); b -= fs + 2; }
+    if (lb.text) { g.font = font; g.textBaseline = 'bottom'; g.lineWidth = 3; g.strokeStyle = 'rgba(0,0,10,.92)'; if (lb.glow) { g.save(); g.shadowColor = '#b070ff'; g.shadowBlur = 10; g.strokeText(lb.text, lb.x, b + 1); g.restore(); } else g.strokeText(lb.text, lb.x, b + 1); g.fillStyle = lb.color; g.fillText(lb.text, lb.x, b + 1); b -= fs + 2; }
     if (lb.tele) { g.font = `bold 18px ${PXF}`; g.textBaseline = 'bottom'; g.lineWidth = 3; g.strokeStyle = '#000'; g.strokeText('!', lb.x, b + 2); g.fillStyle = '#ff5040'; g.fillText('!', lb.x, b + 2); b -= 18; }
     g.textBaseline = 'alphabetic';
     if (lb.say) { g.globalAlpha = 1; g.font = `13px ${PXF}`; const sp = !!e.say.spoken; if (e.say._w !== e.say.t) { e.say._w = e.say.t; e.say._l = CHATR.wrap(e.say.t, s => g.measureText(s).width, 190); }
@@ -20744,7 +20819,7 @@ Object.defineProperty(window.__SF, 'VIEW', { get: () => VIEW });
    stronghold is not guarded). Art: the castle stone wall set (T.CW, abWallTile) and Abeerdoom's towers for Oathwatch, the ruined tower and
    broken walls for the Spire; the stones, plinths, pedestals and flags are drawn here in the side's colours. No Ludo, no new sprites.
    Offline the stone says the war is fought online; online (src/online.js owBannerOpen) it opens the banner stone's window. */
-const BW = { forts: [], stones: [], plinths: [], pedestals: [], flags: [] };
+const BW = { forts: [], stones: [], plinths: [], pedestals: [], flags: [], fallen: [] };
 const BW_SITES = [
   { side: 'oath', n: 'Oathwatch', cx: 1144, cy: 604, half: 13, ruin: false },
   { side: 'pact', n: 'Scarlet Spire', cx: 1584, cy: 990, half: 13, ruin: true } ];
@@ -20776,7 +20851,7 @@ function bwFort(s) {
   else { for (let y = y0 + 3; y <= y0 + 6; y++) for (let x = cx - 2; x <= cx + 1; x++) tSet(x, y, T.DI); bwLm('tower', cx, y0 + 5, { col: 1.6 }); }
   // the banner stone in the yard, the standard plinth beside it, the side's flags by the gate and over the keep
   const stone = { side: s.side, x: cx + .5, y: cy + 2.5, sect: 0, fort: s.n }, plinth = { side: s.side, x: cx + 6.5, y: cy + 4.5, sect: 0, fort: s.n };
-  bwLm('bw_stone', stone.x, stone.y, { col: .45, extra: { side: s.side } }); bwLm('bw_plinth', plinth.x, plinth.y, { col: .7, extra: { side: s.side } });
+  bwLm('bw_stone', stone.x, stone.y, { col: .45, extra: { side: s.side } }); Object.defineProperty(plinth, 'lm', { value: bwLm('bw_plinth', plinth.x, plinth.y, { col: .7, extra: { side: s.side } }), enumerable: false });
   for (const [fx, fy] of [[cx - 2.5, y1 + 1.5], [cx + 3.5, y1 + 1.5], [cx - 6.5, y0 + 2.5], [cx + 7.5, y0 + 2.5]]) { bwLm('bw_flag', fx, fy, { col: .15, extra: { side: s.side } }); BW.flags.push([fx, fy]); }
   for (const [lx, ly] of [[cx - 4, cy + 2], [cx + 4, cy + 8]]) if (tAt(lx, ly) === T.DI || tAt(lx, ly) === T.G) tSet(lx, ly, T.LP);
   if (s.ruin) { tSet(cx - 6, cy + 6, T.FP); LIGHTS.push({ x: cx - 6, y: cy + 6, r: 6 }); bwLm('bones', cx - 8.5, cy + 3.5); bwLm('totem', cx + 9.5, cy - 4.5); }
@@ -20797,7 +20872,7 @@ function bwPedestal(id, n) {
     if (insideBuild(x + .5, y + .5)) return false; for (let k = 0; k < 8; k++) { const a = k / 8 * Math.PI * 2; if (!canStand({ kind: 'player' }, x + .5 + Math.cos(a) * 1.6, y + .5 + Math.sin(a) * 1.6)) return false; } return true; };
   for (let d = 4; d <= 16; d++) for (let k = 0; k < 8 * d; k++) { const a = k / (8 * d) * Math.PI * 2, x = Math.round(s.x + Math.cos(a) * d), y = Math.round(s.y + Math.sin(a) * d);
     if (!free(x, y)) continue;
-    const p = { town: id, n, x: x + .5, y: y + .5, sect: 0 }; bwLm('bw_pedestal', p.x, p.y, { col: .4, extra: { town: id } }); BW.pedestals.push(p); return; }
+    const p = { town: id, n, x: x + .5, y: y + .5, sect: 0 }; Object.defineProperty(p, 'lm', { value: bwLm('bw_pedestal', p.x, p.y, { col: .4, extra: { town: id } }), enumerable: false }); BW.pedestals.push(p); return; }
 }
 /* what the server needs (resources.json banner): the stones (swearing), the plinths and the pedestals (BW-06), the forts' walls */
 function bwExport() {
@@ -20805,6 +20880,36 @@ function bwExport() {
   return { stones: BW.stones.map(s => ({ side: s.side, x: r1(s.x), y: r1(s.y), sect: s.sect })), plinths: BW.plinths.map(s => ({ side: s.side, x: r1(s.x), y: r1(s.y), sect: s.sect })),
     pedestals: BW.pedestals.map(p => ({ town: p.town, x: r1(p.x), y: r1(p.y), sect: p.sect })), forts: BW.forts.map(f => ({ side: f.side, n: f.n, box: [f.x0, f.y0, f.x1, f.y1], gate: f.gate })) };
 }
+/* BW-06, online: where the four standards are (combat { k: 'standards', list } from the server). A pedestal shows its standard in
+   the holder's colours, or stands bare while it is away; a plinth shows the standards turning on it; a fallen standard lies on the
+   ground where its bearer died. Offline nothing calls this: every pedestal keeps its standard. */
+function bwStandards(list) {
+  if (!Array.isArray(list)) return;
+  const at = {}; for (const s of list) if (s && typeof s.town === 'string') at[s.town] = s;
+  for (const p of BW.pedestals) { const s = at[p.town], lm = p.lm; if (!lm) continue; lm.holder = s && (s.holder === 'oath' || s.holder === 'pact') ? s.holder : null; lm.empty = !!s && s.state !== 'home'; }
+  for (const p of BW.plinths) { const lm = p.lm; if (!lm) continue; lm.stds = list.filter(s => s && s.state === 'plinth' && s.plinth === p.side).map(s => ({ town: s.town, turned: !!s.turned })).slice(0, 4); }
+  for (const f of BW.fallen) { const a = PIECES.get(f.k); if (a) { const i = a.indexOf(f.p); if (i >= 0) a.splice(i, 1); } }   // the ones that lay here before
+  BW.fallen.length = 0;
+  for (const s of list) if (s && s.state === 'ground' && Number.isFinite(s.x) && Number.isFinite(s.y) && s.x >= 0 && s.y >= 0 && s.x < W && s.y < H) {
+    const p = bwLm('bw_fallen', s.x, s.y, { extra: { town: s.town } }); BW.fallen.push({ p, k: Math.floor(s.y) * W + Math.floor(s.x), town: s.town, x: s.x, y: s.y, sect: s.sect | 0 }); }
+}
+/* the place of a standard beside you (online): its pedestal, a plinth, or where it lies; { town?, side?, x, y, kind } */
+function bwNearStd(rr) {
+  if (!P) return null; let best = null, bd = rr;
+  const at = (o, kind) => { const d = Math.hypot(o.x - P.x, o.y - P.y); if (d <= bd) { bd = d; best = Object.assign({ kind }, o); } };
+  for (const p of BW.pedestals) at(p, 'pedestal'); for (const p of BW.plinths) at(p, 'plinth'); for (const f of BW.fallen) at(f, 'ground');
+  return best;
+}
+/* a bearer's standard over the shoulder, and a purple glow at its feet (drawn after the body) */
+function bwCarryDraw(g, x, y, holder) {
+  const c = BW_COL[holder] || BW_COL.town, s = Math.sin(GT * 3.1 + x * .05) * 2.5;
+  g.save(); g.globalAlpha = .55; g.strokeStyle = '#b070ff'; g.lineWidth = 2; g.beginPath(); g.ellipse(x, y, 17, 8, 0, 0, 7); g.stroke(); g.globalAlpha = 1;
+  g.strokeStyle = '#5a3e22'; g.lineWidth = 3; g.beginPath(); g.moveTo(x - 9, y - 18); g.lineTo(x + 7, y - 104); g.stroke();
+  g.fillStyle = '#c9a646'; g.beginPath(); g.arc(x + 7, y - 106, 3, 0, 7); g.fill();
+  annPoly(g, c[0], [[x + 6, y - 98], [x + 30, y - 94 + s], [x + 28, y - 62 + s], [x + 5, y - 66]]); g.fillStyle = c[1]; g.fillRect(x + 10, y - 86 + s * .5, 14, 2); g.fillRect(x + 10, y - 76 + s * .5, 10, 2);
+  g.restore();
+}
+
 /* the banner stone (or standard) beside you */
 const bwNearStone = rr => P ? BW.stones.find(s => Math.hypot(s.x - P.x, s.y - P.y) <= rr) : null;
 const bwNearPedestal = rr => P ? BW.pedestals.find(s => Math.hypot(s.x - P.x, s.y - P.y) <= rr) || BW.plinths.find(s => Math.hypot(s.x - P.x, s.y - P.y) <= rr) : null;
@@ -20830,19 +20935,24 @@ Object.assign(LMD, {
   bw_plinth(g, p) { const X = SX(p.x, p.y), Y = SY(p.x, p.y), c = BW_COL[p.side] || BW_COL.town; annShadow(g, X, Y + 2, 30, 11);
     annPoly(g, '#9a968c', [[X - 30, Y], [X, Y - 15], [X + 30, Y], [X, Y + 15]]); annPoly(g, '#77736a', [[X - 30, Y], [X, Y + 15], [X, Y + 21], [X - 30, Y + 6]]); annPoly(g, '#5f5c55', [[X, Y + 15], [X + 30, Y], [X + 30, Y + 6], [X, Y + 21]]);
     g.fillStyle = '#3c3f44'; for (const [ox, oy] of [[-18, -1], [18, -1], [0, -10], [0, 8]]) { g.fillRect(X + ox - 1.5, Y + oy - 22, 3, 22); g.fillStyle = c[0]; g.fillRect(X + ox - 2.5, Y + oy - 24, 5, 3); g.fillStyle = '#3c3f44'; }
-    g.fillStyle = c[0]; g.globalAlpha = .55; annPoly(g, c[0], [[X - 12, Y], [X, Y - 6], [X + 12, Y], [X, Y + 6]]); g.globalAlpha = 1; },
+    g.fillStyle = c[0]; g.globalAlpha = .55; annPoly(g, c[0], [[X - 12, Y], [X, Y - 6], [X + 12, Y], [X, Y + 6]]); g.globalAlpha = 1;
+    (p.stds || []).forEach((sd, i) => { const ox = X - 6 + i * 8, oy = Y - 2 - i * 2, k = sd.turned ? c : BW_COL.town; g.fillStyle = '#5a3e22'; g.fillRect(ox - 1.5, oy - 80, 3, 80);   // standards turning on the plinth (BW-06)
+      annPoly(g, k[0], [[ox + 1, oy - 76], [ox + 16, oy - 72], [ox + 14, oy - 42], [ox + 1, oy - 46]]); if (!sd.turned) { g.fillStyle = 'rgba(176,112,255,.5)'; g.fillRect(ox + 2, oy - 60, 11, 2); } }); },
   bw_pedestal(g, p) { const X = SX(p.x, p.y), Y = SY(p.x, p.y), c = BW_COL[p.holder] || BW_COL.town; annShadow(g, X + 4, Y + 2, 16, 6);
     annPoly(g, '#b2aea4', [[X - 12, Y - 2], [X, Y + 4], [X + 12, Y - 2], [X + 10, Y - 26], [X, Y - 22], [X - 10, Y - 26]]); annPoly(g, '#8c887e', [[X, Y + 4], [X + 12, Y - 2], [X + 10, Y - 26], [X, Y - 22]]);
     annPoly(g, '#cfcbc0', [[X - 12, Y - 26], [X, Y - 32], [X + 12, Y - 26], [X, Y - 20]]);
     if (p.empty) return;
     g.fillStyle = '#5a3e22'; g.fillRect(X - 1.5, Y - 92, 3, 66); g.fillStyle = '#c9a646'; g.beginPath(); g.arc(X, Y - 94, 3, 0, 7); g.fill();
     annPoly(g, c[0], [[X + 1, Y - 86], [X + 8, Y - 82], [X + 6, Y - 44], [X + 1, Y - 40]]); g.fillStyle = c[1]; g.fillRect(X + 2, Y - 70, 5, 2); g.fillRect(X + 2, Y - 58, 4, 2); },
+  bw_fallen(g, p) { const X = SX(p.x, p.y), Y = SY(p.x, p.y), c = BW_COL.town; annShadow(g, X, Y + 2, 26, 6);   // a standard on the ground (BW-06)
+    g.strokeStyle = '#5a3e22'; g.lineWidth = 3; g.beginPath(); g.moveTo(X - 26, Y + 4); g.lineTo(X + 24, Y - 6); g.stroke();
+    annPoly(g, c[0], [[X - 4, Y], [X + 18, Y - 5], [X + 20, Y + 6], [X - 2, Y + 10]]); g.fillStyle = '#b070ff'; g.globalAlpha = .35 + .25 * Math.sin(GT * 4); g.beginPath(); g.ellipse(X, Y + 2, 28, 10, 0, 0, 7); g.fill(); g.globalAlpha = 1; },
   bw_flag(g, p) { const X = SX(p.x, p.y), Y = SY(p.x, p.y), c = BW_COL[p.side] || BW_COL.town; annShadow(g, X, Y, 6, 2); g.fillStyle = '#4a3418'; g.fillRect(X - 1.5, Y - 112, 3, 112); g.fillStyle = '#c9a646'; g.fillRect(X - 2.5, Y - 115, 5, 3); bwBanner(g, X + 1, Y - 108, c, 26, 40, 3); },
   bw_stump(g, p) { const X = SX(p.x, p.y), Y = SY(p.x, p.y) + 6; annShadow(g, X + 10, Y, 34, 11);   // a broken corner tower of the Spire
     annPoly(g, '#8e8778', [[X - 22, Y - 4], [X, Y + 6], [X, Y - 70], [X - 7, Y - 60], [X - 13, Y - 74], [X - 22, Y - 58]]); annPoly(g, '#66604f', [[X, Y + 6], [X + 22, Y - 4], [X + 22, Y - 52], [X + 13, Y - 62], [X + 6, Y - 54], [X, Y - 70]]);
     g.fillStyle = 'rgba(40,34,28,.35)'; for (let i = 10; i < 50; i += 10) { g.fillRect(X - 22, Y - 4 - i, 22, 1); g.fillRect(X, Y - i, 22, 1); }
     g.fillStyle = '#1a1612'; g.fillRect(X - 12, Y - 40, 4, 10); g.fillStyle = BW_COL.pact[0]; g.fillRect(X + 8, Y - 46, 6, 14); } });
-Object.assign(window.__SF, { BW, BW_SITES, genStrongholds, bwExport, bwNearStone, bwInteract });   // for the browser suites (tests/world-smoke/banner.py)
+Object.assign(window.__SF, { BW, BW_SITES, genStrongholds, bwExport, bwNearStone, bwInteract, bwStandards, bwNearStd });   // for the browser suites (tests/world-smoke/banner.py)
 
 /* ================= EQUIPMENT UI (v0.25): paper doll window, backpack, item tooltips, drag and drop, armor crafting =================
    Every change to items goes through the validated commands in SF.EQ (equipItem, unequipItem, dropItem, pickupItem, splitStack,
@@ -23400,7 +23510,14 @@ if (typeof window !== 'undefined' && window.__GM) Object.assign(window.__GM, { i
    actor.enter and gtag carry bs ('o' or 'p') for a sworn player. Enemies (sworn to different sides) fight and loot each other
    without crime (shared/law.js atWar). Refusals: combat { k: 'refused', what: 'banner', reason }.
    Since build vNEXT (BW-02/BW-04): the banner stones are the world's (resources.json banner); combat { k: 'banner', weary } tells
-   a character it is war-weary (seconds) or no longer (0); its skills' new values come as ever with 'learned'. */
+   a character it is war-weary (seconds) or no longer (0); its skills' new values come as ever with 'learned'.
+   Since build vNEXT (BW-05/BW-06): the view b also carries, for the sworn, kp, def, rank, title, marks, gift (may give today) and
+   treasury, and for everyone standards [{ town, holder, state: 'home' | 'carried' | 'ground' | 'plinth', plinth, held, turn,
+   turned, carry, x?, y?, sect? }] (ms left). banner { op: 'give', to: nid } gives 5 kill points (4 arrive) to a member of your side
+   once a day; { op: 'take' } takes up a fallen standard or your side's turned standard beside you; { op: 'place' } sets the
+   standard you carry on your side's plinth or its town's pedestal. thief { op: 'steal', standard: town } steals a town's standard
+   from its pedestal or an enemy plinth (Stealing 80.0, 1 s still, the theft check; a failure is a caught theft). Everyone in the
+   realm hears combat { k: 'standards', list, msg? } when one moves; actor.enter and gtag carry sc (the town) for a carrier. */
 (function (root, factory) {
   const P = factory();
   if (typeof module !== 'undefined' && module.exports) module.exports = P; else root.SF_PROTOCOL = P;
@@ -23434,7 +23551,8 @@ if (typeof window !== 'undefined' && window.__GM) Object.assign(window.__GM, { i
   P.IGNORE_MAX = 100;                 // MP-08a: names on one character's ignore list
   P.PARTY_OPS = ['invite', 'accept', 'decline', 'leave', 'remove', 'loot'];   // MP-08b: parties (docs/server/SOCIAL.md)
   P.PARTY_MAX = 10;                   // MP-08b: members in one party, the leader included
-  P.BANNER_OPS = ['view', 'swear', 'resign'];   // BW-03 (docs/design/BANNER_WAR.md)
+  P.BANNER_OPS = ['view', 'swear', 'resign', 'give', 'take', 'place'];   // BW-03; BW-05 give; BW-06 take, place (docs/design/BANNER_WAR.md)
+  P.BANNER_TOWNS = ['mynoc', 'vespar', 'skara', 'moonglen'];   // BW-06: the towns with a standard (shared/banner.js TOWNS)
   P.GUILD_OPS = ['view', 'dir', 'invite', 'accept', 'decline', 'resign', 'remove', 'rank', 'title', 'charter', 'show', 'declare', 'answer', 'withdraw', 'end'];   // MP-08c (docs/server/GUILDS.md)
   P.GUILD_FOUND_COST = 5000;          // MP-08c: gold to found a guild (server/src/world/guilds.ts GUILD.foundCost)
   P.HELP_OPS = ['page', 'cancel', 'status', 'stuck', 'stop'];   // MP-08d: the help menu (docs/server/HELP.md)
@@ -23589,8 +23707,10 @@ if (typeof window !== 'undefined' && window.__GM) Object.assign(window.__GM, { i
       return null;
     },
     banner: p => {   // BW-03: the banner war (docs/design/BANNER_WAR.md)
-      if (!isObj(p) || !onlyKeys(p, ['op', 'side', 'confirm']) || !P.BANNER_OPS.includes(p.op)) return 'op must be one of ' + P.BANNER_OPS.join(', ');
-      if (p.op !== 'swear') return has(p, 'side') || has(p, 'confirm') ? p.op + ' takes nothing else' : null;
+      if (!isObj(p) || !onlyKeys(p, ['op', 'side', 'confirm', 'to']) || !P.BANNER_OPS.includes(p.op)) return 'op must be one of ' + P.BANNER_OPS.join(', ');
+      if (p.op === 'give') return !onlyKeys(p, ['op', 'to']) ? 'give takes to' : Number.isSafeInteger(p.to) && p.to > 0 ? null : 'to must be the nid of a member of your side';   // BW-05
+      if (p.op !== 'swear') return has(p, 'side') || has(p, 'confirm') || has(p, 'to') ? p.op + ' takes nothing else' : null;
+      if (has(p, 'to')) return 'swear takes side and confirm';
       if (p.side !== 'oath' && p.side !== 'pact') return "side must be 'oath' or 'pact'";
       if (has(p, 'confirm') && typeof p.confirm !== 'boolean') return 'confirm must be true or false';
       return null;
@@ -23644,7 +23764,8 @@ if (typeof window !== 'undefined' && window.__GM) Object.assign(window.__GM, { i
     lore: p => !onlyKeys(p, ['op', 'nid']) || !P.LORE_OPS.includes(p.op) ? 'op must be one of ' + P.LORE_OPS.join(', ')
       : has(p, 'nid') && !(Number.isSafeInteger(p.nid) && p.nid > 0) ? 'nid must be a positive whole number' : null,   // MP-05-08d
     thief: p => {   // MP-05-08b
-      if (!onlyKeys(p, ['op', 'nid', 'item']) || !P.THIEF_OPS.includes(p.op)) return 'op must be one of ' + P.THIEF_OPS.join(', ');
+      if (!onlyKeys(p, ['op', 'nid', 'item', 'standard']) || !P.THIEF_OPS.includes(p.op)) return 'op must be one of ' + P.THIEF_OPS.join(', ');
+      if (has(p, 'standard')) return p.op !== 'steal' || has(p, 'nid') || has(p, 'item') ? 'standard goes alone, with steal' : P.BANNER_TOWNS.includes(p.standard) ? null : 'standard must be a town with a standard';   // BW-06: a town's standard
       if (p.op !== 'stop' && !(Number.isSafeInteger(p.nid) && p.nid > 0)) return 'nid must be whose pack';
       if (has(p, 'item') && (p.op !== 'steal' || !P.isUuid(p.item))) return 'item must be an item id, with steal';
       return null;
@@ -24032,7 +24153,7 @@ if (typeof window !== 'undefined' && window.__GM) Object.assign(window.__GM, { i
   };
   return M;
 });
-const SF_RELEASE = {"build":"0.256","protocol":8,"rules":"392a7e6235581632a1c2501f9852d914b0c6dccf27208da213411e9ac0c811bf"};
+const SF_RELEASE = {"build":"0.256","protocol":8,"rules":"dde6b0cd4b10d2b2b8f0b9f4cc8793e0afd6eb2fe002aeb9551f7e853ae9e5ab"};
 /* ---------- online play (Server Foundation v1): accounts, the online roster and the alpha presence lobby ----------
    The title screen offers Play Offline (the single-player game, saved in this browser, exactly as before) and Play Online.
    Online talks to the Shardfall server on the same origin (server/; docs/server/). It never reads or writes the offline save
@@ -25216,7 +25337,7 @@ function owMessage(m) {
       if (typeof p.say === 'string' && p.say) { e.state = 'tele'; e.st = GT; e.atkSt = GT; e.atkRow = e.sect || 0; e.mode = 'melee'; e.recUntil = GT + ((MON[p.type] && MON[p.type].tele) || .6) + 2; try { say(e, p.say); monSound(e, 'idle'); } catch (er) { } }   // MP-04-04c: out of hiding with a shout ('Ambush!'), its blow already winding up (game.js aiMon)
       return;
     }
-    const e = { kind: 'remote', id: 'r' + p.nid, nid: p.nid, characterId: p.characterId, name: p.name, form: OW_FORM(p.form), title: p.title, look: CR.normalizeLook(p.appearance || {}), equip: Object.assign(emptyEquip(), p.equip || {}), ghost: !!p.ghost, gh: !!p.gh, g: Number.isSafeInteger(p.g) ? p.g : 0, ga: typeof p.ga === 'string' ? p.ga.slice(0, 4) : '', bs: OW_BS[p.bs] || '', noto: SF_LAW.LONG[p.noto] || 'innocent',   // MP-08c: guild and abbreviation   // the PvP law: grey or red (docs/design/PVP_LAW.md)
+    const e = { kind: 'remote', id: 'r' + p.nid, nid: p.nid, characterId: p.characterId, name: p.name, form: OW_FORM(p.form), title: p.title, look: CR.normalizeLook(p.appearance || {}), equip: Object.assign(emptyEquip(), p.equip || {}), ghost: !!p.ghost, gh: !!p.gh, g: Number.isSafeInteger(p.g) ? p.g : 0, ga: typeof p.ga === 'string' ? p.ga.slice(0, 4) : '', bs: OW_BS[p.bs] || '', sc: OW_STD_TOWN[p.sc] ? p.sc : '', noto: SF_LAW.LONG[p.noto] || 'innocent',   // MP-08c: guild and abbreviation   // the PvP law: grey or red (docs/design/PVP_LAW.md)
       x: p.x, y: p.y, sect: p.sect, speed: p.speed, hp: 1, max: 1, buf: [[now, p.x, p.y, p.sect, p.speed]] };
     W.remotes.set(p.nid, e); ents.push(e); owBar();
   } else if (m.type === 'combat') owCombat(p);
@@ -25387,6 +25508,7 @@ function owCombat(p) {
   if (p.k === 'party' || p.k === 'pinvite' || p.k === 'pstat') return owPartyNews(p);   // MP-08b
   if (p.k === 'guild' || p.k === 'ginvite' || p.k === 'gdir' || p.k === 'gtag') return owGuildNews(p, t);   // MP-08c
   if (p.k === 'banner') return owBannerNews(p);   // BW-03
+  if (p.k === 'standards') return owStdNews(p);   // BW-06: where the town standards are
   if (p.k === 'help') return owHelpNews(p);   // MP-08d: your help page and the journey to town
   if (p.k === 'ignore') { ONW.ignores = owIgnoreList(p.list); if (p.msg) log(p.msg, '#9fd0ff'); if (PANEL === 'menu') renderPanel(true); return; }   // MP-08a
   if (p.k === 'meditate' || p.k === 'learned') return owMedNews(p);   // MP-05-06b: your trance, a scroll learned
@@ -25924,7 +26046,50 @@ function owBannerNews(p) {
    the window shows your standing, the two sides and which is open, and Swear or Resign. A guildmaster swearing the guild first sees
    who cannot follow (they leave the guild) and swears again to confirm. Carved-wood panel, like every other: it never hides the HUD
    and walking (WASD, the stick) closes nothing. The server decides everything; this page only asks. */
-const OW_BANNER_ACTS = new Set(['bwswear', 'bwconfirm', 'bwresign', 'bwview']);
+const OW_BANNER_ACTS = new Set(['bwswear', 'bwconfirm', 'bwresign', 'bwview', 'bwgive', 'bwsteal', 'bwtake', 'bwplace']);
+/* BW-05/06: kill points, ranks, war marks and the four town standards. The server keeps all of it; this page shows it on the banner
+   stone and in the standard's own window (stand by a pedestal, a plinth or a fallen standard and press E or Interact): Steal (Stealing
+   80.0), Take up, Set down. A bearer's name glows purple and the standard rides over its shoulder; the realm's sworn hear every move. */
+const OW_STD_TOWN = { mynoc: 'Mynoc', vespar: 'Vespar', skara: 'Brackenwold', moonglen: 'Moonglen' };
+function owStdNews(p) {
+  const W = ONW; if (!W) return;
+  if (Array.isArray(p.list)) { W.standards = p.list.slice(0, 8).filter(s => s && OW_STD_TOWN[s.town]); W.standardsAt = GT; if (typeof bwStandards === 'function') bwStandards(W.standards); }
+  if (p.msg) log(String(p.msg), '#c9a0ff');
+  if (PANEL === 'bannerstone' || PANEL === 'bwstd') renderPanel(true);
+}
+/* the town whose standard this character bears, or '' */
+function owStdCarrier(e) { if (typeof ONW === 'undefined' || !ONW) return ''; if (e === P) return ONW.banner && OW_STD_TOWN[ONW.banner.carry] ? ONW.banner.carry : ''; return e && e.kind === 'remote' && e.sc ? e.sc : ''; }
+function owStdDraw(g, e, x, y) { const t = owStdCarrier(e); if (!t || typeof bwCarryDraw !== 'function') return; const s = (ONW.standards || []).find(o => o.town === t); bwCarryDraw(g, x, y, s && s.holder); }
+function owStdTime(ms) { ms = Math.max(0, ms | 0); const h = Math.floor(ms / 3600000), m = Math.ceil((ms % 3600000) / 60000); return h ? `${h} h ${m} min` : `${m} min`; }
+/* one standard's line: where it is and what its clock says (ms counts down from when the list came) */
+function owStdLine(s) {
+  const W = ONW, el = Math.max(0, (GT - (W.standardsAt || GT)) * 1000), side = x => x === 'oath' ? "Crown's Oath" : x === 'pact' ? 'Scarlet Pact' : '';
+  const held = s.holder ? `held by the ${side(s.holder)}` + (s.held > el ? ` (safe for ${owStdTime(s.held - el)})` : '') : 'held by nobody';
+  const where = s.state === 'home' ? 'on its pedestal' : s.state === 'carried' ? `carried (${owStdTime(s.carry - el)} left)` : s.state === 'ground' ? `on the ground (${owStdTime(s.carry - el)} left)`
+    : s.turned ? `turned at ${s.plinth === 'oath' ? 'Oathwatch' : 'Scarlet Spire'}` : `turning at ${s.plinth === 'oath' ? 'Oathwatch' : 'Scarlet Spire'} (${owStdTime(s.turn - el)} left)`;
+  return `<div class="row"><span class="nm">${esc(OW_STD_TOWN[s.town])} <small>${esc(held)} · ${esc(where)}</small></span></div>`;
+}
+function owStdPanel() {
+  const W = ONW; if (!W || !W.bannerOn) return null;
+  const at = W.stdAt, b = W.banner || {}, mine = b.side === 'oath' || b.side === 'pact' ? b.side : null, carry = owStdCarrier(P);
+  let h = '<div class="sec">Town standards</div>';
+  if (at && at.kind === 'pedestal') h += `<p class="note">The standard of ${esc(OW_STD_TOWN[at.town] || at.n || '')}. A side holds a town by turning its standard a day on the side's plinth and bringing it home.</p>`;
+  else if (at && at.kind === 'plinth') h += `<p class="note">The standard plinth of the ${at.side === 'oath' ? "Crown's Oath" : 'Scarlet Pact'}. Stolen standards turn here for a day.</p>`;
+  else if (at && at.kind === 'ground') h += `<p class="note">The standard of ${esc(OW_STD_TOWN[at.town] || '')} lies here. Any sworn character may take it up.</p>`;
+  for (const s of W.standards || []) h += owStdLine(s);
+  if (!mine) h += '<p class="note">Only those sworn to a side may take a standard.</p>';
+  else {
+    const acts = [];
+    if (carry) acts.push(btn('bwplace', 'Set down the standard', {}, 'ac'));
+    else if (at && at.kind === 'ground') acts.push(btn('bwtake', 'Take up the standard', {}, 'ac'));
+    else if (at) { acts.push(btn('bwsteal', 'Steal the standard', {}, 'ac')); if (at.kind === 'plinth' && at.side === mine) acts.push(btn('bwtake', 'Take up a turned standard', {})); }
+    if (acts.length) h += `<div class="acts">${acts.join('')}</div>`;
+    h += `<p class="note">${carry ? `You bear the standard of ${esc(OW_STD_TOWN[carry])}. You cannot hide, travel by magic or ride; leaving the world gives it back.` : 'Stealing a standard needs 80 Stealing. Its bearer has an hour to reach the side\'s plinth.'}</p>`;
+  }
+  return ['Standard', h];
+}
+PANELS.bwstd = owStdPanel;
+function owStdOpen(at) { const W = ONW; if (!W || !W.bannerOn) return log('The banner war is not open on this server.', '#ffb070'); W.stdAt = at; openPanel('bwstd'); }
 function owBannerOpen(stone) {
   const W = ONW; if (!W || !W.bannerOn) return log('The banner war is not open on this server.', '#ffb070');
   W.bannerStone = stone; W.bannerAsk = null; owSend('banner', { op: 'view' }); openPanel('bannerstone');
@@ -25940,6 +26105,7 @@ function owBannerPanel() {
   h += `<p class="note">${side === 'oath' ? 'Sworn to Lord Scottish and the King\'s peace.' : 'Sworn to Vharra the Red. The Pact takes murderers.'} Those sworn to one side may fight and loot those sworn to the other anywhere, in town too, without crime, and the town guard stays out of it. Greenhands cannot swear.</p>`;
   h += `<div class="row"><span class="nm">${esc(S.name)} <small>${c[side] | 0} sworn · ${open[side] ? 'open' : 'full for now'}</small></span></div><div class="row"><span class="nm">${esc(O.name)} <small>${c[o] | 0} sworn · ${open[o] ? 'open' : 'full for now'}</small></span></div>`;
   h += '<div class="sec">You</div>';
+  if (mine) h += `<div class="row"><span class="nm">${esc(String(b.title || ''))} <small>rank ${b.rank | 0} · ${b.kp | 0} kill points${b.def ? ` · ${b.def | 0} in deficit` : ''} · ${b.marks | 0} war marks · treasury ${b.treasury | 0}</small></span></div>`;   // BW-05
   if (mine) h += `<p class="note">You are sworn to the ${esc(B ? B.SIDE[mine].name : mine)}${b.guild ? ' with your guild' : ''}.${b.resigning ? ` You are leaving: you stay sworn, and an enemy, for ${owBannerDays(b.resignLeft)} more.` : ''}</p>`;
   else h += `<p class="note">You are sworn to no side.${b.rejoinLeft > 0 ? ` You left a side not long ago: you may swear again in ${owBannerDays(b.rejoinLeft)}.` : ''}</p>`;
   const a = W.bannerAsk;
@@ -25952,12 +26118,23 @@ function owBannerPanel() {
   } else if (far) h += '<p class="note">Stand at the banner stone to swear or resign.</p>';
   else if (!mine) h += `<div class="acts">${btn('bwswear', 'Swear to the ' + esc(S.name), {}, open[side] ? 'ac' : '')}</div><p class="note">Only one character of an account may be sworn. A guildmaster swears the whole guild; a member of a guild cannot swear alone. Leaving takes 7 days, and you may not swear again for 7 days after.</p>`;
   else if (!b.resigning) h += `<div class="acts">${btn('bwresign', b.guild ? 'Resign the guild from the side' : 'Resign from the side', {})}</div><p class="note">You stay sworn, and an enemy, for 7 days after you resign.</p>`;
+  if (mine && !b.resigning) {   // BW-05: the daily gift to a member of your side you have chosen
+    const t = P && P.sel && P.sel.kind === 'remote' && P.sel.bs === mine ? P.sel : null;
+    h += `<div class="sec">Give points</div><p class="note">Once a day you may give 5 kill points to a member of your side (4 arrive). You need 10.</p>`;
+    h += t ? `<div class="acts">${btn('bwgive', 'Give 5 to ' + esc(String(t.name || 'them')), {}, b.gift ? 'ac' : '')}</div>` : '<p class="note">Choose a member of your side first.</p>';
+  }
+  if (Array.isArray(W.standards) && W.standards.length) { h += '<div class="sec">Town standards</div>'; for (const s of W.standards) h += owStdLine(s); }   // BW-06
   return ['Banner stone', h];
 }
 PANELS.bannerstone = owBannerPanel;
 function owBannerAct(a) {
   const W = ONW, st = W.bannerStone, side = st && (st.side === 'oath' || st.side === 'pact') ? st.side : null;
   if (a === 'bwview') { W.bannerAsk = null; owSend('banner', { op: 'view' }); return; }
+  if (a === 'bwgive') { const t = P.sel; if (t && t.kind === 'remote' && t.nid) owSend('banner', { op: 'give', to: t.nid }); return; }   // BW-05
+  if (a === 'bwtake') { owSend('banner', { op: 'take' }); return; }   // BW-06
+  if (a === 'bwplace') { owSend('banner', { op: 'place' }); return; }
+  if (a === 'bwsteal') { const at = W.stdAt, s = at && (at.town ? (W.standards || []).find(o => o.town === at.town) : (W.standards || []).find(o => o.state === 'plinth' && o.plinth === at.side && (o.plinth !== owBannerSide() || o.turned)) || (W.standards || []).find(o => o.state === 'plinth' && o.plinth === at.side));
+    if (!s) return log('There is no standard here.', '#ffb070'); owSend('thief', { op: 'steal', standard: s.town }); return; }
   if (a === 'bwresign') { if (!(P.bwResign && GT < P.bwResign)) { P.bwResign = GT + 4; return log('Press Resign again to leave your side. You stay sworn for 7 days.', '#ffb070'); } P.bwResign = 0; owSend('banner', { op: 'resign' }); return; }
   if (!side) return;
   if (a === 'bwswear') { owSend('banner', { op: 'swear', side }); return; }
@@ -25968,7 +26145,7 @@ function owGuildEnemy(e) { return typeof ONW !== 'undefined' && !!ONW && owGuild
 function owGuildAbbr(e) { if (!ONW) return ''; if (e === P) { const g = owGuild(); return g && g.show ? g.abbr : ''; } return e && e.kind === 'remote' ? e.ga || '' : ''; }
 function owGuildNews(p, t) {
   const W = ONW; if (!W) return;
-  if (p.k === 'gtag') { if (t && t.kind === 'remote') { t.g = Number.isSafeInteger(p.g) ? p.g : 0; t.ga = typeof p.ga === 'string' ? p.ga.slice(0, 4) : ''; t.bs = OW_BS[p.bs] || ''; } return; }   // BW-04: bs, the side
+  if (p.k === 'gtag') { if (t && t.kind === 'remote') { t.g = Number.isSafeInteger(p.g) ? p.g : 0; t.ga = typeof p.ga === 'string' ? p.ga.slice(0, 4) : ''; t.bs = OW_BS[p.bs] || ''; t.sc = OW_STD_TOWN[p.sc] ? p.sc : ''; } return; }   // BW-04: bs, the side; BW-06: sc, the standard it bears
   if (p.k === 'gdir') { W.gdir = Array.isArray(p.list) ? p.list.slice(0, 500) : []; if (PANEL === 'guildhall') renderPanel(); return; }
   if (p.k === 'ginvite') { W.ginv = { name: String(p.name || 'Someone'), guild: String(p.guild || ''), abbr: String(p.abbr || ''), until: GT + (p.until || 30) }; log(p.msg || `${W.ginv.name} invites you to join ${W.ginv.guild}.`, '#a0e0a0'); try { snd('ui.open'); } catch (x) { } if (!PANEL) openPanel('guildhall'); else if (PANEL === 'guildhall') renderPanel(true); else log('Press Guild on your own target frame to answer.', '#a0e0a0'); return; }   // never pulled out of another window
   const had = !!W.guild; W.guild = p.g && typeof p.g === 'object' ? p.g : null; if (W.guild) W.ginv = null;
@@ -26707,6 +26884,7 @@ function owInteract(survey) {
   if (!survey && sel && sel.kind === 'corpse' && sel.online) return owOpenRemains(sel);
   if (!survey && sel && sel.kind === 'npc' && (sel.keeper || (sel.stall && sel.life && sel.life.goal && sel.life.goal.act !== 'travel'))) return owOpenCounter(sel);   // MP-04-01d: the merchant's stall too
   if (!survey && typeof bwNearStone === 'function') { const bs = bwNearStone(2.5); if (bs) return owBannerOpen(bs); }   // BW-02: a banner stone beside you
+  if (!survey && typeof bwNearStd === 'function') { const sd = bwNearStd(2); if (sd) return owStdOpen(sd); }   // BW-06: a standard (pedestal, plinth or ground) beside you
   if (!survey && ONW.chests && owDevice()) return;   // MP-05-09b: a lever or a chest beside you (game.js interactExtra, src/liarskeep.js lkInteract)
   if (!survey && ONW.craft && !(sel && sel.kind === 'node' && owNodeDist(sel) <= owNodeReach(sel))) { const st = nearestStation(['forge', 'anvil', 'bench', 'still', 'fire']); if (st) return openCraft(st.k); }   // MP-05-05: game.js interact
   if (!ONW.gather) return log('Gathering is not online on this server.', '#ffb070');

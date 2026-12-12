@@ -30,6 +30,7 @@ export declare const BOOK_TEXT_MAX: number;
 export declare const PARTY_OPS: string[];   // MP-08b
 export declare const GUILD_OPS: string[];   // MP-08c
 export declare const BANNER_OPS: string[];   // BW-03
+export declare const BANNER_TOWNS: string[];   // BW-06
 export declare const GUILD_FOUND_COST: number;
 export declare const PARTY_MAX: number;
 export declare const HELP_OPS: string[];   // MP-08d
