@@ -290,6 +290,31 @@
     if ((worn | 0) >= cap) return `Your rank lets you wear ${cap} sworn pieces at once.`;
     return null;
   };
+  /* BW-08b, side traps (§9): set by a sworn tinker for war marks and iron, at most 15 a side; they hurt only the side's enemies.
+     where: 'town' in a town the side holds (within trapTownR of its standard), 'fort' in the side's own stronghold (within trapFortR
+     of its banner stone), 'any' either. Costs, damage and the potions used are ours (the classic table's numbers are not on uo.com). */
+  B.TRAPS = {
+    saw: { n: 'saw trap', where: 'town', marks: 1000, iron: 10, dmg: [20, 35], r: .9 },
+    spike: { n: 'spike trap', where: 'town', marks: 750, iron: 8, dmg: [15, 25], r: .9 },
+    gas: { n: 'gas trap', where: 'fort', marks: 1000, iron: 2, item: 'poison_greater', poison: 2, r: 2 },
+    explosion: { n: 'explosion trap', where: 'any', marks: 1500, iron: 4, item: 'cinder', dmg: [25, 40], r: 2.5 },
+  };
+  Object.assign(B.CFG, { trapMax: 15, trapSkill: 90, trapRemoveSkill: 80, trapTownR: 24, trapFortR: 20, trapSpacing: 3, trapSpotPerDH: 25, trapReach: 1.5 });
+  B.isTrapKind = k => Object.prototype.hasOwnProperty.call(B.TRAPS, k);
+  /* where a trap may stand: at: 'town' | 'fort' | null (what the place is for the side); why not, or null */
+  B.trapPlaceRefusal = (kind, at, count, tinkering) => {
+    const T = B.TRAPS[kind]; if (!T) return 'There is no such trap.';
+    if (tinkering < B.CFG.trapSkill) return `Setting a trap needs Tinkering ${B.CFG.trapSkill}.`;
+    if (count >= B.CFG.trapMax) return `Your side has ${B.CFG.trapMax} traps set already.`;
+    if (!at) return 'Set traps in a town your side holds, near its standard, or in your stronghold.';
+    if (T.where !== 'any' && T.where !== at) return T.where === 'town' ? `A ${T.n} is set in a town your side holds.` : `A ${T.n} is set in your stronghold.`;
+    return null;
+  };
+  /* how far away an enemy sees one: Detecting Hidden / trapSpotPerDH metres (100 sees 4 m), 0 below 50 */
+  B.trapSpotRange = dh => dh >= 50 ? dh / B.CFG.trapSpotPerDH : 0;
+  /* an enemy's Remove Trap: the chance to disarm (below the minimum: none) */
+  B.trapRemoveChance = v => v < B.CFG.trapRemoveSkill ? 0 : Math.min(.95, .5 + (v - B.CFG.trapRemoveSkill) / 40);
+  B.trapDamage = (kind, rng) => { const d = B.TRAPS[kind] && B.TRAPS[kind].dmg; return d ? d[0] + Math.floor(rng() * (d[1] - d[0] + 1)) : 0; };
   B.hours = ms => { const h = Math.max(1, Math.ceil(ms / HOUR)); return h + (h === 1 ? ' hour' : ' hours'); };
   B.TOWN_NAME = { mynoc: 'Mynoc', vespar: 'Vespar', skara: 'Brackenwold', moonglen: 'Moonglen' };
 
@@ -333,6 +358,10 @@
     guardSlain: (t, n) => `A guard of your side fell at the standard of ${t}. ${n ? n + ' still keep' + (n === 1 ? 's' : '') + ' it' : 'None keep it now'}: the steward may hire another.`,
     /* BW-08 */
     swornGear: (n, s, c) => `The ${n} is sworn to the ${B.SIDE[s].name} for 21 days (${c} war marks).`,
-    restored: s => `The healer of the ${B.SIDE[s].name} restores you.` };
+    restored: s => `The healer of the ${B.SIDE[s].name} restores you.`,
+    /* BW-08b */
+    trapSet: (n, c) => `You set a ${n} (${c} war marks). It harms only your side's enemies.`,
+    trapGone: n => `The ${n} is gone.`, trapDisarmed: n => `You disarm the ${n}.`, trapSprung: n => `You set off a ${n}!`,
+    trapSpent: (n, t) => `A ${n} of your side was sprung${t ? ' at ' + t : ''}.` };
   return B;
 });

@@ -14,6 +14,7 @@ export declare const CFG: {
   titheStep: number; titheEveryMs: number; proclaimEveryMs: number; proclaimMax: number;
   guardHire: number; guardUpkeep: number; guardMax: number; guardRange: number; guardHp: number; guardRegen: number; taxSteps: number[]; taxEveryMs: number;
   swornMs: number; gearCost: { metal: number; leather: number; cloth: number }; healerReach: number;
+  trapMax: number; trapSkill: number; trapRemoveSkill: number; trapTownR: number; trapFortR: number; trapSpacing: number; trapSpotPerDH: number; trapReach: number;
 };
 export interface SwornMark { side: Side; by: string; until: number }
 export declare function mayVote(rank: number, high: number): boolean;
@@ -27,6 +28,14 @@ export declare function gearKind(d: any): 'metal' | 'leather' | 'cloth' | null;
 export declare function gearCostOf(d: any): number;
 export declare function swornOf(it: any, now: number): SwornMark | null;
 export declare function swornKept(it: any, id: string, side: Side | null, now: number): boolean;
+export type TrapKind = 'saw' | 'spike' | 'gas' | 'explosion';
+export interface TrapInfo { n: string; where: 'town' | 'fort' | 'any'; marks: number; iron: number; item?: string; dmg?: [number, number]; poison?: number; r: number }
+export declare const TRAPS: Record<TrapKind, TrapInfo>;
+export declare function isTrapKind(k: unknown): k is TrapKind;
+export declare function trapPlaceRefusal(kind: string, at: 'town' | 'fort' | null, count: number, tinkering: number): string | null;
+export declare function trapSpotRange(dh: number): number;
+export declare function trapRemoveChance(v: number): number;
+export declare function trapDamage(kind: string, rng: () => number): number;
 export declare function swornWearRefusal(it: any, side: Side | null, now: number, worn: number, cap: number): string | null;
 export declare const TOWNS: string[];
 export declare function isSide(s: unknown): s is Side;
@@ -81,4 +90,5 @@ export declare const LINES: {
   stood(s: Side): string; voted(n: string): string; electOpen(s: Side): string; voteOpen(s: Side): string; elected(s: Side, n: string): string; noCands(s: Side): string;
   appointed(o: string, t: string): string; tithe(p: number): string; tax(t: string, p: number): string; hired(t: string, n: number): string; unpaid(t: string, n: number): string; guardSlain(t: string, n: number): string;
   swornGear(n: string, s: Side, c: number): string; restored(s: Side): string;
+  trapSet(n: string, c: number): string; trapGone(n: string): string; trapDisarmed(n: string): string; trapSprung(n: string): string; trapSpent(n: string, t?: string): string;
 };

@@ -50,6 +50,13 @@ with sync_playwright() as p:
     return { said, labels: S.ANN.labels.filter(l => l.n === 'Oathwatch' || l.n === 'Scarlet Spire').length }; }""")
   check('fought online' in m['said'], 'offline, the banner stone says the war is fought online', m)
   check(m['labels'] == 2, 'the world map names Oathwatch and Scarlet Spire', m)
+  # BW-08b, online: the traps the server says this character sees are drawn, and the Side traps window offers Set and Disarm
+  t = J("""() => { const S = __SF, st = S.BW.stones[0]; S.P.x = st.x + 4; S.P.y = st.y + 1; const o = { bannerOn: true, banner: { side: st.side } }; S.owStdOnw(o);
+    S.owTrapNews({ k: 'btraps', list: [{ id: 3, kind: 'saw', side: st.side, x: st.x + 4.5, y: st.y + 1, sect: 0, mine: true }, { id: 4, kind: 'gas', side: st.side === 'oath' ? 'pact' : 'oath', x: st.x + 5, y: st.y + 2, sect: 0 }, { id: 'x', kind: 'boulder', x: 1, y: 1 }] });
+    const r = S.owTrapPanel(), h = r ? r[1] : ''; const out = { drawn: S.BW.traps.length, near: !!S.owTrapNear(1.5), title: r && r[0], take: h.includes('Take up'), disarm: h.includes('Disarm'), set: (h.match(/data-a="bwtrapset"/g) || []).length };
+    S.owTrapNews({ k: 'btraps', list: [] }); out.after = S.BW.traps.length; S.owStdOnw(null); return out; }""")
+  check(t['drawn'] == 2 and t['after'] == 0, 'online: the traps it is told of are drawn (a malformed one is not), and go when told', t)
+  check(t['near'] and t['title'] == 'Side traps' and t['take'] and t['disarm'] and t['set'] == 4, "the Side traps window: take up your side's, disarm the enemy's, set any of the four kinds", t)
   for _ in range(20): pg.evaluate("() => __SF.update(.05)")
   check(not errs, 'no page errors', errs[:3])
   b.close()

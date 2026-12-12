@@ -184,7 +184,7 @@ export interface CraftBatch { op: 'make' | 'repair'; rid: string; mat: string | 
 export interface GatherTask { op: 'gather' | 'survey' | 'carve' | 'kindling'; spot: Spot; realm: string; t1: number; x0: number; y0: number; from?: number }   // carve / kindling (MP-05-04b, camping.ts): from, the remains being carved
 /* MP-05-06: a spell on its way (magic.js deliver): a missile, a delayed explosion, a Mindburst; it lands at 'at' on a target that
    is still alive and in the same place (a stair cancels it, as a level change does offline) */
-export interface Impact { a: Actor; sp: any; to: { kind: 'creature' | 'player'; nid: number }; at: number; M: number; E: number; base?: number; mode?: string; back?: boolean; lx: number; ly: number; area?: { x: number; y: number; r: number } }
+export interface Impact { a: Actor; sp: any; to: { kind: 'creature' | 'player' | 'guard'; nid: number }; at: number; M: number; E: number; base?: number; mode?: string; back?: boolean; lx: number; ly: number; area?: { x: number; y: number; r: number } }
 export interface CastCmd { op: 'prep' | 'release' | 'cancel' | 'meditate'; spell?: string; scroll?: boolean; nid?: number; rune?: string; x?: number; y?: number; name?: string; form?: string; entry?: number; tome?: string; wand?: string }   // entry / tome: rune tomes (UOR-1b)   // rune / x, y / name: the travel spells (travel.ts)
 export interface Shot { a: Actor; nid: number; at: number; x0: number; y0: number; reach: number; r: SwingResult | null; pvp?: boolean }   // pvp: an arrow at a character, resolved where it lands (characterSwing)
 export interface CombatOpts { SF: any; seed?: number }
@@ -219,6 +219,7 @@ const DOOR_REACH = 2.6, DOOR_CD = .45;
 /* MP-08h-03: the house commands that change a standing house from its sign (value commands), and what every house command carries */
 const HOUSE_EDITS = new Set(['name', 'doors', 'list', 'unlist', 'eject', 'rekey']);
 export interface HouseCmd { op: string; id?: string; deed?: string; x?: number; y?: number; side?: string; name?: string; open?: boolean; list?: string; nid?: number; ref?: string }
+const GUARD_SPELLS = new Set(['direct', 'delayed_hit', 'conditional_hit', 'shared_damage']);   // BW-07: the spells that harm a side's hired guard (castAtGuard)
 const FRIEND_TGT = new Set(['friend', 'anchor']);   // MP-05-07c: the target kinds that may name a pet (magic.js TGT_TEXT: yourself, a pet or a creature; an area's anchor)
 /* MP-02-02 (rule 7): world rows that must be written in the same transaction as a character's items */
 export interface WorldRows { snap?(): void; write(c: unknown): Promise<void>; done(): void; failed(): void }
@@ -710,6 +711,7 @@ export class World {
       if (this.raids.size) for (const R of this.raids.values()) this.guard('raids', () => R.tick());
       // 1b''. the town watch goes for greys and reds in its towns (MP-04-03)
       if (this.watches.size && this.SF) for (const w of this.watches.values()) this.guard('watch', () => w.step(MV.STEP));
+      if (this.bannerBooks.size && this.SF && this.tick % 2 === 0) this.guard('banner-traps', () => this.trapsStep());   // BW-08b: the sides' traps
       if (this.bannerGuards.size && this.SF) for (const g of this.bannerGuards.values()) this.guard('banner', () => { g.w.step(MV.STEP); for (const gd of g.w.list) if (!gd.foe && gd.hp! < gd.max!) gd.hp = Math.min(gd.max!, gd.hp! + BN.CFG.guardRegen * MV.STEP); });   // BW-07: the sides' hired guards (healing when not fighting)
       // 1b'''. player ships sail and carry everyone aboard by their own delta, after everyone's own steps (UOR-6 step 2)
       if (this.ships.size || this.carriedNow.length) this.guard('ships', () => this.shipStep(), () => { for (const r of this.ships.values()) { const sh = r.ship!; sh.cmd = null; delete sh.left; } });
@@ -1255,6 +1257,7 @@ export class World {
     let tp: Actor | null = null, tc: { p: Population; c: Creature } | null = null;
     if (nid === a.nid) tp = a;
     else { const o = this.byNid.get(nid!); if (o && o.realmId === a.realmId && o.ch && !o.hidden) tp = o; else tc = this.creatureOf(a, nid!) || (FRIEND_TGT.has(sp.tgt) ? this.petOf(a, nid!) : this.foreignPet(a, nid!)); }   // the PvP law, part 3c: someone else's pet takes a harmful spell
+    if (!tp && !tc) { const hg = this.bannerGuardOf(a.realmId, nid!); if (hg) return this.castAtGuard(a, sp, hg); }   // BW-07: a side's hired guard (its sworn enemies only)
     if (!tp && !tc) return (this.petOf(a, nid!) ? `${sp.n} cannot be cast on your own pet.` : `${sp.n} needs a living target.`) + ' The spell is still held.';
     if (tc && tc.c.pet && !FRIEND_TGT.has(sp.tgt)) { const no = this.petShield(a, tc.c); if (no) return no + ' The spell is still held.'; }
     if (sp.effect === 'resurrection') return this.restoreLife(a, sp, tp);   // MP-05-06b: Restore Life names a ghost (provisions.ts)
@@ -1380,9 +1383,11 @@ export class World {
     const cs: Creature[] = [];
     if (p) this.host.creaturesNear(a.realmId, ar.x, ar.y, ar.r, b => { const c = b as Creature; if (!c.dead && !this.petSpared(a, c) && Math.hypot(c.s.x - ar.x, c.s.y - ar.y) <= ar.r + 1e-6 && p.los(ar.x, ar.y, c.s.x, c.s.y)) cs.push(c); });
     const ps = this.othersNear(a, a.realmId, ar.x, ar.y, ar.r, true);   // the PvP law, part 3b
-    const { pool, base } = areaBases(this.SF, sp, i.M, [...cs.map(c => ({ nid: c.nid, dist: Math.hypot(c.s.x - ar.x, c.s.y - ar.y), hp: c.hp })), ...ps.map(o => ({ nid: o.nid, dist: Math.hypot(o.s.x - ar.x, o.s.y - ar.y), hp: o.hp }))], this.crng);
-    this.event(a.realmId, ar.x, ar.y, { k: 'spell', a: a.nid, t: i.to.nid, id: sp.id, x: Math.round(ar.x * 100) / 100, y: Math.round(ar.y * 100) / 100, r: ar.r, area: cs.length + ps.length, pool: pool || undefined });
-    if (!cs.length && !ps.length) return;
+    const gs = this.sideGuardsNear(a, ar.x, ar.y, ar.r);   // BW-07: a side's hired guards, when the caster is sworn to the other side
+    const { pool, base } = areaBases(this.SF, sp, i.M, [...cs.map(c => ({ nid: c.nid, dist: Math.hypot(c.s.x - ar.x, c.s.y - ar.y), hp: c.hp })), ...ps.map(o => ({ nid: o.nid, dist: Math.hypot(o.s.x - ar.x, o.s.y - ar.y), hp: o.hp })), ...gs.map(h => ({ nid: h.g.nid, dist: Math.hypot(h.g.s.x - ar.x, h.g.s.y - ar.y), hp: h.g.hp ?? BN.CFG.guardHp }))], this.crng);
+    this.event(a.realmId, ar.x, ar.y, { k: 'spell', a: a.nid, t: i.to.nid, id: sp.id, x: Math.round(ar.x * 100) / 100, y: Math.round(ar.y * 100) / 100, r: ar.r, area: cs.length + ps.length + gs.length, pool: pool || undefined });
+    if (!cs.length && !ps.length && !gs.length) return;
+    for (const h of gs) if (this.bannerGuardOf(a.realmId, h.g.nid)) this.spellOnGuard(a, sp, h, base.get(h.g.nid) ?? 0, i.M, i.E);
     a.lastCombat = this.now;
     for (const c of cs) if (!c.dead) this.spellOnCreature(a, sp, p!, c, base.get(c.nid) ?? 0, i.M, i.E);
     for (const o of ps) if (!o.ghost && this.actors.get(o.characterId) === o) { this.lawTouch(a, o); this.spellOnCharacter(a, sp, o, base.get(o.nid) ?? 0, i.M, i.E); }
@@ -1403,8 +1408,12 @@ export class World {
   private land(i: Impact) {
     const a = i.a, SF = this.SF, MG = SF.MAGERY, sp = i.sp, now = this.now;
     if (i.area) { this.landArea(i); return; }
-    const victim: { kind: 'creature' | 'player'; nid: number } = i.back ? { kind: 'player', nid: a.nid } : i.to;
+    const victim: { kind: 'creature' | 'player' | 'guard'; nid: number } = i.back ? { kind: 'player', nid: a.nid } : i.to;
     if (!this.actors.has(a.characterId) || a.ghost && !i.back) return;
+    if (victim.kind === 'guard') {   // BW-07: a spell at a side's hired guard (still an enemy of the caster's side when it lands)
+      const hg = this.bannerGuardOf(a.realmId, victim.nid); if (!hg || this.sideGuardRefusal(a, hg.side) || Math.hypot(hg.g.s.x - i.lx, hg.g.s.y - i.ly) > 20) return;
+      this.spellOnGuard(a, sp, hg, i.base ?? MG.rollBase(sp.id, i.M, this.crng), i.M, i.E, i.mode); return;
+    }
     if (victim.kind === 'player') {
       const v = this.byNid.get(victim.nid); if (!v || !v.ch || v.ghost || v.realmId !== a.realmId) return;
       if (!i.back && Math.hypot(v.s.x - i.lx, v.s.y - i.ly) > 20) return;   // took a stair meanwhile
@@ -1960,6 +1969,12 @@ export class World {
         }
         /* the characters at the field: its own caster, and (the PvP law, part 3b) every other one but a Greenhand, for whom the field is
            the caster's attack under the law when it touches (one who left the world blames no one) */
+        if (src && f.kind === 'fire') for (const h of this.sideGuardsNear(src, cx, cy, r)) {   // BW-07: a fire wall burns a side's hired guards, when its caster is sworn against them
+          const key = 'g' + h.g.nid; seen.add(key);
+          const t = touch(f, key, segAt(f, h.g.s.x, h.g.s.y) >= 0, now, false); if (!t || !('fire' in t)) continue;
+          const res = spellHit(SF, MG.SPELL[f.sid], FIELDS.FIRE_BASE, { M: f.M, E: f.E, R: SF.SK.value(this.guardFighter(), 'resistingspells'), mode: 'half_only', circle: FIELDS.FIRE_CIRCLE }, this.crng, null, now);
+          if (this.bannerGuardOf(realmId, h.g.nid)) this.guardHurt(src, h, res.applied, { k: 'fieldhit', f: f.id, kind: f.kind });
+        }
         const ps = this.othersNear(src, realmId, cx, cy, r, false, true); if (src && src.realmId === realmId) ps.push(src);
         for (const o of ps) {
           const key = 'p' + o.nid; seen.add(key);
@@ -4218,6 +4233,7 @@ export class World {
         this.event(o.realmId, o.s.x, o.s.y, { k: 'hit', a: by ? by.nid : undefined, t: o.nid, dmg: f.dmg, hp: Math.max(0, Math.ceil(o.hp - f.dmg)), why: 'flask' });
         this.damagePlayer(o, f.dmg, by ? shownName(by.mg as Guise, by.info.name) : 'a cinder flask', by);
       }
+      if (by) for (const h of this.sideGuardsNear(by, f.x, f.y, f.r)) if (this.bannerGuardOf(by.realmId, h.g.nid)) this.guardHurt(by, h, f.dmg, { k: 'hit', why: 'flask' });   // BW-07: a side's hired guards, from its sworn enemies
       if (by && by.ch && !by.ghost && Math.hypot(by.s.x - f.x, by.s.y - f.y) <= f.r) {
         const own = Math.round(f.dmg / 2);
         this.event(by.realmId, by.s.x, by.s.y, { k: 'hit', a: by.nid, t: by.nid, dmg: own, hp: Math.max(0, Math.ceil(by.hp - own)), why: 'flask' });
@@ -7363,6 +7379,157 @@ export class World {
     }
   }
   /* BW-07 (review: killable, as the classic sides' guards): the hired guard with this nid, its town and its side */
+  /* ---------- BW-08b: side traps (docs/design/BANNER_WAR.md §9; rules shared/banner.js TRAPS) ----------
+     banner { op: 'trap', kind } sets one at your feet: a sworn member (not leaving) with Tinkering 90, in a town the side holds (near its
+     standard) or the side's stronghold (near its stone), at most 15 a side, 3 m apart. It costs war marks, iron and for two kinds a
+     potion; the marks are held and the trap is pending until the setter's own item write (the gateway carries the banner row with
+     it), so a crash keeps neither or both. A trap springs on an enemy of its side who walks onto it (saw, spike: that one; gas and
+     explosion: every enemy within its reach) and is spent; nobody else sets it off. Its side sees every one of its traps; an enemy
+     sees one within Detecting Hidden / 25 m (50 at least). banner { op: 'disarm', trap }: the setter or the commander takes one of
+     the side's up; an enemy who sees it disarms it with Remove Trap 80 (a failure sets it off on them). */
+  private trapPlaceOf(BB: Banner, side: 'oath' | 'pact', a: Actor): 'town' | 'fort' | null {
+    const sect = a.s.sect ?? 0;
+    if (BB.stones.some(s => s.side === side && (s.sect ?? 0) === sect && Math.hypot(s.x - a.s.x, s.y - a.s.y) <= BN.CFG.trapFortR)) return 'fort';
+    if (BB.pedestals.some(p => (p.sect ?? 0) === sect && BB.standard(p.town)?.holder === side && Math.hypot(p.x - a.s.x, p.y - a.s.y) <= BN.CFG.trapTownR)) return 'town';
+    return null;
+  }
+  private bannerTrap(a: Actor, BB: Banner, kind?: string): string | null {
+    const SF = this.SF, id = a.characterId, rec = BB.active(id); if (!SF || !a.ch) return 'The banner war is not available.';
+    if (!rec) return 'Only a sworn member of a side, not leaving it, may set its traps.';
+    if (a.ghost) return 'Ghosts cannot do that.';
+    if (!kind || !BN.isTrapKind(kind)) return 'There is no such trap.';
+    const side = rec.side, T = BN.TRAPS[kind], ch = a.ch, sect = a.s.sect ?? 0;
+    const why = BN.trapPlaceRefusal(kind, this.trapPlaceOf(BB, side, a), BB.trapsOf(side).length, SF.SK.value(ch, 'tinkering')); if (why) return why;
+    if (BB.traps.some(t => (t.sect ?? 0) === sect && Math.hypot(t.x - a.s.x, t.y - a.s.y) < BN.CFG.trapSpacing)) return 'There is a trap too close to here.';
+    if (BB.pedestals.some(q => Math.hypot(q.x - a.s.x, q.y - a.s.y) < 1.5) || BB.stones.some(q => Math.hypot(q.x - a.s.x, q.y - a.s.y) < 1.5)) return 'Not right at the stone or the standard.';
+    if (rec.marks < T.marks) return `A ${T.n} costs ${T.marks} war marks; you have ${rec.marks}.`;
+    if (SF.count(ch.pack, 'ironbar') < T.iron) return `A ${T.n} takes ${T.iron} iron ingots.`;
+    if (T.item && SF.count(ch.pack, T.item) < 1) return `A ${T.n} takes ${SF.ITEMS[T.item] ? 'a ' + SF.ITEMS[T.item].n.toLowerCase() : T.item}.`;
+    if (this.charterBlocked(id)) return 'Finish saving your last trade first, then try again.';
+    if (!SF.removeQty(ch.pack, 'ironbar', T.iron) || (T.item && !SF.removeQty(ch.pack, T.item, 1))) throw new Error('trap: counted goods could not be taken');   // put back by World.command
+    rec.marks -= T.marks; BB.hold(id, T.marks);
+    const t = BB.addTrap({ side, kind, x: Math.round(a.s.x * 100) / 100, y: Math.round(a.s.y * 100) / 100, sect, by: id, at: BB.now(), pending: id });
+    try { this.inventoryChanged(a, true); }
+    catch (e) { rec.marks += T.marks; BB.unhold(id, T.marks); BB.dropTrap(t.id); throw e; }
+    BB.trapsVersion++;
+    if (this.ledger) this.ledger.ground(a.realmId, { op: 'banner.trap', detail: { by: id, side, kind, trap: t.id, x: t.x, y: t.y, marks: -T.marks, iron: -T.iron, item: T.item || undefined } });
+    this.sendBanner(id, BN.LINES.trapSet(T.n, T.marks)); this.trapsTell(a.realmId, true); return null;
+  }
+  private bannerDisarm(a: Actor, BB: Banner, tid?: number): string | null {
+    const SF = this.SF, id = a.characterId; if (!SF || !a.ch) return 'The banner war is not available.';
+    if (a.ghost) return 'Ghosts cannot do that.';
+    const t = BB.traps.find(x => x.id === tid); if (!t || !this.trapSeen(a, BB, t)) return 'There is no trap there that you can see.';
+    if ((t.sect ?? 0) !== (a.s.sect ?? 0) || Math.hypot(t.x - a.s.x, t.y - a.s.y) > BN.CFG.trapReach) return 'Stand beside the trap.';
+    const T = BN.TRAPS[t.kind], mine = BB.sideOf(id, true), journal = (op: string, d: Record<string, unknown>) => { if (this.ledger) this.ledger.ground(a.realmId, { op, detail: Object.assign({ by: id, side: t.side, kind: t.kind, trap: t.id }, d) }); };
+    if (mine === t.side) {
+      if (t.by !== id && !BB.isCommander(id)) return 'Only the one who set it, or the commander, may take it up.';
+      BB.dropTrap(t.id); BB.trapsVersion++; journal('banner.trapGone', {}); this.sendBanner(id, BN.LINES.trapGone(T.n)); this.trapsTell(a.realmId, true); this.bannerSave(); return null;
+    }
+    const chance = BN.trapRemoveChance(SF.SK.value(a.ch, 'removetrap')); if (chance <= 0) return `Disarming it needs Remove Trap ${BN.CFG.trapRemoveSkill}.`;
+    if (this.crng() < chance) { BB.dropTrap(t.id); BB.trapsVersion++; journal('banner.trapDisarmed', {}); this.sendBanner(id, BN.LINES.trapDisarmed(T.n)); this.trapsTell(a.realmId, true); this.bannerSave(); return null; }
+    this.trapSpring(a.realmId, BB, t, a); return null;
+  }
+  /* may this character see that trap? its own side always; an enemy within its Detecting Hidden reach */
+  private trapSeen(a: Actor, BB: Banner, t: { side: 'oath' | 'pact'; x: number; y: number; sect: number }) {
+    const mine = BB.sideOf(a.characterId, true); if (mine === t.side) return true;
+    if ((t.sect ?? 0) !== (a.s.sect ?? 0)) return false;
+    return Math.hypot(t.x - a.s.x, t.y - a.s.y) <= BN.trapSpotRange(this.SF.SK.value(a.ch, 'detectinghidden'));
+  }
+  /* what each sworn character sees: combat { k: 'btraps', list: [{ id, kind, side, x, y, mine }] } when it changes (all: every one now) */
+  private trapSig = new Map<string, string>();
+  private trapsTell(realmId: string, all = false) {
+    const BB = this.bannerBooks.get(realmId); if (!BB) return;
+    for (const v of this.actors.values()) {
+      if (v.realmId !== realmId || !v.viewing || !v.ch) continue;
+      const side = BB.sideOf(v.characterId, true); if (!side && !this.trapSig.has(v.characterId)) continue;
+      const list = side ? BB.traps.filter(t => this.trapSeen(v, BB, t) && (t.side !== side || Math.hypot(t.x - v.s.x, t.y - v.s.y) < 80)).slice(0, 40) : [];
+      const sig = list.map(t => t.id).join(','); if (!all && this.trapSig.get(v.characterId) === sig) continue;
+      if (!all && !list.length && !this.trapSig.has(v.characterId)) continue;
+      this.trapSig.set(v.characterId, sig);
+      this.sink(v, 'combat', { k: 'btraps', list: list.map(t => ({ id: t.id, kind: t.kind, side: t.side, x: t.x, y: t.y, sect: t.sect, mine: t.side === side })) });
+    }
+  }
+  /* the traps' tick: an enemy of its side on it sets it off */
+  private trapsStep() {
+    for (const [realmId, BB] of this.bannerBooks) {
+      if (!BB.traps.length) continue;
+      for (const t of BB.traps.slice()) {
+        let hit: Actor | null = null;
+        this.near(realmId, t.x, t.y, 1, b => { if (hit || b.kind !== 'player') return; const v = b as Actor; if (this.trapFoe(BB, t, v) && Math.hypot(v.s.x - t.x, v.s.y - t.y) <= BN.TRAPS[t.kind].r && (v.s.sect ?? 0) === (t.sect ?? 0) && Math.hypot(v.s.x - t.x, v.s.y - t.y) <= .9) hit = v; });
+        if (hit) this.trapSpring(realmId, BB, t, hit);
+      }
+      if (this.tick % 20 === 3) this.trapsTell(realmId);
+    }
+  }
+  private trapFoe(BB: Banner, t: { side: 'oath' | 'pact' }, v: Actor) {
+    return !!v.ch && !v.ghost && this.actors.get(v.characterId) === v && BN.enemies(t.side, BB.sideOf(v.characterId, true));
+  }
+  /* it goes off: on the one who sprang it (saw, spike) or every enemy within its reach (gas: poison; explosion: a blast); spent */
+  private trapSpring(realmId: string, BB: Banner, t: NonNullable<Banner['traps'][number]>, by: Actor) {
+    if (!BB.dropTrap(t.id)) return; BB.trapsVersion++;
+    const T = BN.TRAPS[t.kind], setter = this.actors.get(t.by), from = setter && setter.realmId === realmId && setter.ch ? setter : null;
+    this.event(realmId, t.x, t.y, { k: 'btrap', kind: t.kind, x: t.x, y: t.y, r: T.r });
+    const hit: Actor[] = [by];
+    if (t.kind === 'gas' || t.kind === 'explosion') this.near(realmId, t.x, t.y, T.r + 1, b => { const v = b as Actor; if (b.kind === 'player' && v !== by && this.trapFoe(BB, t, v) && (v.s.sect ?? 0) === (t.sect ?? 0) && Math.hypot(v.s.x - t.x, v.s.y - t.y) <= T.r) hit.push(v); });
+    for (const v of hit) {
+      this.sendBanner(v.characterId, BN.LINES.trapSprung(T.n));
+      if (t.kind === 'gas') { this.poisonOn(v, T.poison || 2); continue; }
+      const dmg = BN.trapDamage(t.kind, this.crng);
+      this.event(realmId, v.s.x, v.s.y, { k: 'hit', t: v.nid, dmg, hp: Math.max(0, Math.ceil(v.hp - dmg)), why: 'trap' });
+      this.damagePlayer(v, dmg, from ? shownName(from.mg as Guise, from.info.name) : 'a ' + T.n, from);
+    }
+    if (this.ledger) this.ledger.ground(realmId, { op: 'banner.trapSprung', detail: { side: t.side, kind: t.kind, trap: t.id, by: by.characterId, hit: hit.length } });
+    this.sideTell(realmId, t.side, BN.LINES.trapSpent(T.n));
+    this.trapsTell(realmId, true); this.bannerSave();
+  }
+  /* BW-07: spells at a side's hired guard, under the same rule as a blade (sideGuardRefusal): a harmful spell that deals damage (a
+     bolt, Mindburst, an area centred on him) lands as on a character (his Resisting Spells); spells that do something else to a
+     living target (poison, hexes, binds, mana) do nothing to him and stay held. Areas reach him only from his side's sworn enemies. */
+  private castAtGuard(a: Actor, sp: any, hg: NonNullable<ReturnType<World['bannerGuardOf']>>): string | null {
+    const SF = this.SF, MG = SF.MAGERY, g = a.mg, held = ' The spell is still held.';
+    if ((sp.tgt !== 'living' && sp.tgt !== 'anchor') || !GUARD_SPELLS.has(sp.effect)) return `${sp.n} has no hold on a guard.` + held;
+    const no = this.sideGuardRefusal(a, hg.side); if (no) return no + held;
+    const tx = hg.g.s.x, ty = hg.g.s.y, rng = sp.range || SF.SPELL_RANGE;
+    if (Math.hypot(tx - a.s.x, ty - a.s.y) > rng + .5) return `Out of range (${rng} m).` + held;
+    const pop = this.populations.get(a.realmId); if (pop && !pop.los(a.s.x, a.s.y, tx, ty)) return 'No line of sight.' + held;
+    const pow = g.held!.pow; g.held = null; g.readyAt = this.now + MG.RECOVERY; a.lastCombat = this.now;
+    const M = pow !== undefined ? pow : SF.SK.value(a.ch, 'magery'), E = pow !== undefined ? pow : SF.SK.value(a.ch, 'evaluatingintelligence');
+    const to = { kind: 'guard' as const, nid: hg.g.nid };
+    { const dx = tx - a.s.x, dy = ty - a.s.y, l = Math.hypot(dx, dy) || 1; a.s.sect = MV.facing(a.s.sect, dx / l, dy / l) ?? a.s.sect; a.changed = true; }
+    this.sink(a, 'combat', { k: 'spell', ph: 'released', id: sp.id, t: hg.g.nid });
+    if (!hg.g.foe && !hg.g.beast) { hg.g.foe = a.characterId; hg.g.foeSeen = this.now; }   // he turns on the caster
+    if (sp.effect === 'conditional_hit') {
+      const mb = MG.mindburst(a.ch.int, this.guardFighter().int);
+      this.learned(a, evalCheck(SF, a.ch, this.crng, this.now));
+      this.launch(a, sp, to, tx, ty, { M, E, base: mb.amount, mode: 'half_only', back: mb.victim === 'caster', none: mb.victim === 'none' || !mb.amount });
+      return null;
+    }
+    if (sp.effect === 'shared_damage' || sp.effect === 'area_percent_hit') { this.areaSpell(a, sp, to, tx, ty, M, E); return null; }
+    this.launch(a, sp, to, tx, ty, { M, E }); return null;
+  }
+  /* the hired guards inside an area whose side the caster is sworn against */
+  private sideGuardsNear(a: Actor, x: number, y: number, r: number) {
+    const out: NonNullable<ReturnType<World['bannerGuardOf']>>[] = []; if (!this.bannerGuards.size) return out;
+    const pop = this.populations.get(a.realmId);
+    for (const [key, e] of this.bannerGuards) {
+      if (!key.startsWith(a.realmId + '|') || this.sideGuardRefusal(a, e.side)) continue;
+      for (const g of e.w.list) if (Math.hypot(g.s.x - x, g.s.y - y) <= r + 1e-6 && (!pop || pop.los(x, y, g.s.x, g.s.y))) out.push({ key, town: key.slice(a.realmId.length + 1), side: e.side, e, g });
+    }
+    return out;
+  }
+  /* a spell's impact on a hired guard (as spellOnCharacter: the guard's own Resisting Spells); at 0 he falls (sideGuardSlain) */
+  private spellOnGuard(a: Actor, sp: any, hg: NonNullable<ReturnType<World['bannerGuardOf']>>, base: number, M: number, E: number, mode?: string) {
+    const g = hg.g, ch = this.guardFighter(), max = g.max ?? BN.CFG.guardHp, hp = g.hp ?? max;
+    const r = spellHit(this.SF, sp, base, { M, E, R: this.SF.SK.value(ch, 'resistingspells'), mode }, this.crng, null, this.now);
+    this.guardHurt(a, hg, r.applied, { k: 'spell', id: sp.id, resisted: r.resisted || undefined });
+  }
+  /* harm to a hired guard from a spell, a field or a flask (ev: the event's own fields); he turns on the one who did it */
+  private guardHurt(a: Actor, hg: NonNullable<ReturnType<World['bannerGuardOf']>>, dmg: number, ev: Record<string, unknown>) {
+    const g = hg.g, max = g.max ?? BN.CFG.guardHp, left = Math.max(0, (g.hp ?? max) - Math.max(0, dmg)); g.hp = left;
+    this.event(a.realmId, g.s.x, g.s.y, Object.assign({ a: a.nid, t: g.nid, dmg, hp: Math.ceil(left), max }, ev));
+    if (!g.foe && !g.beast) { g.foe = a.characterId; g.foeSeen = this.now; }
+    if (left <= 0) this.sideGuardSlain(a, hg);
+  }
   private bannerGuardOf(realmId: string, nid: number): { key: string; town: string; side: 'oath' | 'pact'; e: { side: 'oath' | 'pact'; n: number; w: Watch }; g: Guard } | null {
     if (!nid || !this.bannerGuards.size) return null;
     for (const [key, e] of this.bannerGuards) { if (!key.startsWith(realmId + '|')) continue; const g = e.w.list.find(x => x.nid === nid); if (g) return { key, town: key.slice(realmId.length + 1), side: e.side, e, g }; }
@@ -7513,6 +7680,10 @@ export class World {
       const where = pl ? { plinth: pl.side } : { pedestal: pd!.town }, why = BN.placeRefusal(st, side, where); if (why) return why;
       this.stdNews(a.realmId, pl ? BB.toPlinth(st, side) : BB.toPedestal(st, side), a); this.bannerRetag(characterId);
       return null;
+    }
+    if (p.op === 'trap' || p.op === 'disarm') {   // BW-08b: side traps
+      const tc = this.bannerCds.get('t|' + characterId) ?? -1e9; if (this.now < tc) return 'Wait a moment.'; this.bannerCds.set('t|' + characterId, this.now + 1);
+      return p.op === 'trap' ? this.bannerTrap(a, BB, p.kind) : this.bannerDisarm(a, BB, p.trap);
     }
     const cd = this.bannerCds.get(characterId) ?? -1e9; if (this.now < cd) return 'Wait a moment.';
     if (p.op === 'give') {   // BW-05: once a day, 5 points of yours become 4 of a member of your side's
