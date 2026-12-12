@@ -177,7 +177,7 @@ export async function buildApp(cfg: Config, opts: { db?: Db } = {}): Promise<App
       const send = async (_: unknown, reply: any) => reply.type('text/html; charset=utf-8').header('cache-control', 'no-cache').send(fs.createReadStream(html));
       app.get('/', send); app.get('/' + build, send);
     }
-    for (const sub of ['audio/web', 'music']) {
+    for (const sub of ['audio/web', 'music', 'art/blender/hero3d']) {   // hero3d: the 3D player and NPC sheets the page loads beside it (as on GitHub Pages)
       const dir = path.join(cfg.repoRoot, 'assets', sub);
       if (fs.existsSync(dir)) await app.register(fastifyStatic, { root: dir, prefix: '/assets/' + sub + '/', decorateReply: false, dotfiles: 'deny', index: false });
     }

@@ -189,6 +189,16 @@ Progress saves to the browser's local storage. If a save cannot be read, the sta
 - `tests/gm-smoke/clips.py` — gear graphics beyond idle (Stage 6b) in Chrome: every weapon, armour set, clip, direction and body through the real renderer; art gaps graded against `tests/gm-smoke/clips_baseline.json`: `python3 tests/gm-smoke/clips.py Shardfall_v0.131.html [chrome] [--shots DIR] [--update-baseline]`
 - `tests/los-smoke/run.py` — line of sight in Chrome through real mouse, touch and key events at desktop and phone sizes: a held spell (at a creature and at the ground), a bow shot, the Attack button's aim assist and the Q target cycle are refused behind a wall and work in the open, with the wall both placed by the test and a real building wall found in the world: `python3 tests/los-smoke/run.py Shardfall_v0.120.html`
 
+## v0.260 — Pre-launch playtest fixes: online players visible, trade, houses, Abeerdoom start
+
+A full playtest of v0.259, offline and online (findings: `/mnt/project-files/playtest-2026-12-11/FINDINGS.md`, a project file, not in the repo). Fixed:
+- Online, every human was invisible: since v0.258 people are drawn only from the 3D sheets, which the page loads from `assets/art/blender/hero3d/`, and the game server served only the sound and music folders. `server/src/app.ts` now serves `assets/art/blender/hero3d` too (GitHub Pages already copied it).
+- Online, the Trade window never opened, and the townsfolk's `folk` messages and the dungeon fixtures' `fixture` messages were lost: the page's WebSocket handler passed only a fixed list of message types on, without `trade`, `folk` and `fixture`. They are on it now (`src/online.js`).
+- Online, a house deed's Place house and the house sign's buttons were held by the online click filter ("Not available online yet"). The housing actions now reach `src/housing-ui.js`, which talks to the server itself.
+- Online character creation now starts in Abeerdoom, like offline (it defaulted to Saltmarsh Quay).
+- Landscape phones: the online bar is compacted and moved clear of the status panel and the minimap.
+- Computers are told W A S D / right mouse, Shift, click, Tab, Space and E at the start instead of "left stick" and "tap"; the online intro no longer says that only a few spells work online.
+
 ## v0.258 — The old character sprites are gone
 
 Every human is drawn from the current 3D sheets (`HERO3D`) and nothing else. Deleted: the Saltmarsh Scout atlas and walk sheets embedded in `src/assets.js` (about 2 MB of the build, the hooded dark figures), the tinting code that recoloured them, `drawScout`, `drawRemote` and the old paper-doll image, the Painted Human Candidates v0.1 experiment (`src/painted*.js`, `assets/humans/`, its tests and tool) and the Stage 1 armour test renders (`assets/art/blender/armor-stage1/`). Other players online and the creator's "in the world" preview now use the 3D sheets too. While a sheet is still loading, a person shows only their shadow, never an old sprite. The clip timing table (`ANIM_CLIPS`) stays, without its images.
