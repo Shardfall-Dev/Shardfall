@@ -220,7 +220,7 @@ function navStep(e, dt) {
          "stands in the same spot"). */
       const nx = n.wp[n.wi + 1]; if (soft || l < .05 || !nx || segFree(e.x, e.y, nx[0], nx[1], n.o.doors)) { n.wi++; return; } } }
   { const d = nearDoorTo(e, 1.2); if (d && (n.doorWait || 0) < 1.2 && doorTaken(e, d)) { n.doorWait = (n.doorWait || 0) + dt; e.speed = 0; return; } if (!d) n.doorWait = 0; }   // one at a time through a doorway (§14 crowding)
-  if (n.o.doors) { const d = nearDoorTo(e, 1.4); if (d && !d.open) { setDoor(d, true); n.opened.push(d); sndAt('door.' + d.mat + '.open', { x: d.x + .1, y: d.y }, { key: 'door' + d.key }); } }
+  if (n.o.doors) { const d = nearDoorTo(e, 1.4); if (d && !d.open && !d.house) {   /* MP-08h-08: never a player's house door */ setDoor(d, true); n.opened.push(d); sndAt('door.' + d.mat + '.open', { x: d.x + .1, y: d.y }, { key: 'door' + d.key }); } }
   const s = Math.min(l, n.o.speed * MOVE_SCALE * dt), mv = moveSplit(e, dx / l * s, dy / l * s);
   if (mv < s * .3) moveSplit(e, (n.stuck % 2 ? 1 : -1) * -dy / l * s, (n.stuck % 2 ? 1 : -1) * dx / l * s);
   e.speed = mv / Math.max(dt, 1e-6); updateFacing(e, dx, dy);

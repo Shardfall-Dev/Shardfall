@@ -224,8 +224,13 @@ about four weeks if the bank runs dry, or three months if not.
 - **Sale through trade** (UOR-3g): a **title deed** (a temporary item naming the house) put in the secure trade window
   ([TRADE.md](../server/TRADE.md)); on the trade's commit ownership moves in the same transaction. Refused at the offer if the
   buyer's account already has a house.
-- **The architect buys deeds back** at 70 % of the price (a deed, not a placed house), paid from the D-03 purse rules
-  ([SHOP_PURSES.md](../server/SHOP_PURSES.md)): the other 30 % stays a sink.
+- **The architect buys deeds back** at 70 % of the price (a deed, not a placed house). Built (MP-08h-06): paid outside the D-03
+  purse, as deeds are sold outside it (a 1,000-gold purse could never buy back a 30,000-gold deed); the other 30 % stays a sink.
+
+Built in MP-08h-06 (online): demolish, transfer and the buy-back, with two choices made while building: demolish also needs no hired
+vendors and nothing owed, and gives the upkeep purse's gold back to the owner; a transfer offer waits 30 s for the other's Accept. The
+title deed in the trade window is built too: a standing house is sold or given furnished, with the items and gold in one write
+([TRADE.md](../server/TRADE.md) "Houses"). [docs/server/HOUSING.md](../server/HOUSING.md) "Demolish, transfer, buy-back".
 
 ## 9. How it fits the rest
 
@@ -259,6 +264,14 @@ The offline game is a single-player sandbox and keeps its own save. Housing offl
 rules and plans: the save gains `houses` (one house; a save-version bump, a migration that adds an empty list, a backup and a
 test, per the save rule). Offline houses never move online (offline saves are never authoritative online). Offline upkeep
 and the visit clock use play time, not real time, so a player who leaves for a month does not come back to a ruin.
+
+**Built (MP-08h-08, `src/housing-offline.js`).** Oswin Marl sells deeds and the rod offline (pack then bank; buy-back 70 %). The
+survey is judged in the game against the exported mask (`onHousingSource`, made once per session), other houses and anyone standing
+there; the placer, pets and companion are moved to the door. Offline the player is the only owner: the door opens for them without a
+key and townsfolk never open it, so there are no keys, lists or rekeying. Lock downs only (no secure containers: nobody else can take
+anything), up to the plan's lock downs, goods only. The sign renames, prepays, pays arrears and takes the house down (deed, purse and
+lock downs back). A fall leaves the lock downs in a ruin pile at the door. Save format 11 (`houses`), migration adds `[]`, backup
+`.prev10`; test `tests/housing-smoke/offline.py`.
 
 ### 9.3 Phone and controls
 

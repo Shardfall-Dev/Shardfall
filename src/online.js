@@ -1077,8 +1077,9 @@ const OW_ACTIONS = new Set(['sprint', 'map', 'mapfit', 'mapall', 'scrclose', 'ro
 const OW_PAGE_ACTS = new Set(['speak', 'trto', 'skview', 'skgrp', 'bagstyle', 'chardetails', 'csub', 'jtab', 'ipclose', 'ipcmp', 'ipmore', 'kbset', 'dsread',
   'dtub', 'bopen', 'bgo',   // UOR-1c / UOR-9b: opening a dye tub or a book, turning its pages (the writes are OW_DYEBOOK_ACTS)
   'ship', 'shipbuy', 'shipsell', 'shiptake', 'shipstow',   // UOR-6 step 2
-  'vnplace', 'vnbuy', 'vnpick', 'vnstock', 'vnprice', 'vntake', 'vngive', 'vncollect', 'vnrename', 'vndismiss']);   // UOR-4a
-const OW_HOUSE_ACTS = new Set(['hsuse', 'hsdoor', 'hsname', 'hsdoors', 'hsrekey', 'hslist', 'hsunlist', 'hseject', 'hsstore', 'hsdown', 'hssecure', 'hsrelease', 'hsacc', 'hsput', 'hstake', 'hspay', 'hsprepay']);   // MP-08h-05: the upkeep   // MP-08h-04: the storage window   // src/housing-ui.js: online-only, sent by hsGo / hsSend
+  'vnplace', 'vnbuy', 'vnpick', 'vnstock', 'vnprice', 'vntake', 'vngive', 'vncollect', 'vnrename', 'vndismiss',   // UOR-4a
+  'ride', 'dismount']);   // UOR-5c: src/mounts.js sends pet { op: 'ride' | 'dismount' } itself
+const OW_HOUSE_ACTS = new Set(['hsuse', 'hsdoor', 'hsname', 'hsdoors', 'hsrekey', 'hslist', 'hsunlist', 'hseject', 'hsstore', 'hsdown', 'hssecure', 'hsrelease', 'hsacc', 'hsput', 'hstake', 'hspay', 'hsprepay', 'hsdemolish', 'hsgive']);   // MP-08h-06: demolish, give away   // MP-08h-05: the upkeep   // MP-08h-04: the storage window   // src/housing-ui.js: online-only, sent by hsGo / hsSend
 /* Options online (MP-05-09): only the settings that stay on this device (Reduced gore among them); saving, the character and keys stay offline */
 const OW_OPTIONS = new Set(['optgore', 'names', 'zoom', 'mute', 'music', 'mirror', 'sprintt', 'optscale', 'close']);
 const OW_KEYS_FIGHT = new Set([' ', 'Escape', 'Tab']);   // Tab: war / peace (v0.67)
@@ -1109,6 +1110,7 @@ function owEnter(L, w) {
   ecoSpecies();   // the wildlife species the server may send (deer, hare, bear) have their art data
   ents.unshift(P); P.sw = SF.newSwing(); P.movedAt = -99; P.drawn = false;
   P.hp = you.hp ?? P.hp; P.ghost = !!you.ghost; P.armed = false; owGhSelf(you);
+  P.mount = typeof you.rd === 'string' && MON[you.rd] ? { type: you.rd } : null; if (typeof rideHud === 'function') rideHud();   // UOR-5c: in the saddle since the last session
   ONW = { L, ignores: owIgnoreList(ch.ignores), nid: you.nid, combat: !!(w.authoritative && w.authoritative.combat), items: !!(w.authoritative && w.authoritative.items), economy: !!(w.authoritative && w.authoritative.economy), magic: !!(w.authoritative && w.authoritative.magic), gather: !!(w.authoritative && w.authoritative.gathering), craft: !!(w.authoritative && w.authoritative.crafting), chests: !!(w.authoritative && w.authoritative.chests), pets: !!(w.authoritative && w.authoritative.pets), stealth: !!(w.authoritative && w.authoritative.stealth), lore: !!(w.authoritative && w.authoritative.lore), track: !!(w.authoritative && w.authoritative.track), locks: !!(w.authoritative && w.authoritative.locks), bard: !!(w.authoritative && w.authoritative.bard), theft: !!(w.authoritative && w.authoritative.theft), trading: !!(w.authoritative && w.authoritative.trade), voyages: !!(w.authoritative && w.authoritative.voyages), partyOn: !!(w.authoritative && w.authoritative.party), guildOn: !!(w.authoritative && w.authoritative.guild), bannerOn: !!(w.authoritative && w.authoritative.banner), boardOn: !!(w.authoritative && w.authoritative.board), guild: null, ginv: null, gdir: null, party: null, pinv: null, pstat: new Map(), trade: null, counter: null, uidOf: new Map(), charId: ch.id, world, ctx: Object.assign(SF_MOVEMENT.ctxFor(SF, P), { ghost: !!you.ghost }), ps: { x: you.x, y: you.y, stam: you.stam, sect: you.sect || 0, t: you.t || 0, lastDrain: you.ld ?? -99, sc: you.sc || 0, sl: you.sl || 0 }, seq: 0, pending: [], batch: [], wasMoving: false,
     remotes: new Map(), hbTick: 0, hbSent: '', corrections: 0, lastErr: 0, acked: you.ack, notice: w.notice, viewRadius: w.world.viewRadius };
   ONW.hbSent = JSON.stringify(P.hotbar.slice(0, ONP.HOTBAR_SLOTS || 12).map(owSlotNorm));   // MP-05-03b: what the server holds now
@@ -1262,7 +1264,7 @@ function owMessage(m) {
       if (typeof p.say === 'string' && p.say) { e.state = 'tele'; e.st = GT; e.atkSt = GT; e.atkRow = e.sect || 0; e.mode = 'melee'; e.recUntil = GT + ((MON[p.type] && MON[p.type].tele) || .6) + 2; try { say(e, p.say); monSound(e, 'idle'); } catch (er) { } }   // MP-04-04c: out of hiding with a shout ('Ambush!'), its blow already winding up (game.js aiMon)
       return;
     }
-    const e = { kind: 'remote', id: 'r' + p.nid, nid: p.nid, characterId: p.characterId, name: p.name, form: OW_FORM(p.form), title: p.title, look: CR.normalizeLook(p.appearance || {}), equip: Object.assign(emptyEquip(), p.equip || {}), ghost: !!p.ghost, gh: !!p.gh, gd: !!p.gd, g: Number.isSafeInteger(p.g) ? p.g : 0, ga: typeof p.ga === 'string' ? p.ga.slice(0, 4) : '', bs: OW_BS[p.bs] || '', sc: OW_STD_TOWN[p.sc] ? p.sc : '', noto: SF_LAW.LONG[p.noto] || 'innocent',   // MP-08c: guild and abbreviation   // the PvP law: grey or red (docs/design/PVP_LAW.md)
+    const e = { kind: 'remote', id: 'r' + p.nid, nid: p.nid, characterId: p.characterId, name: p.name, form: OW_FORM(p.form), title: p.title, look: CR.normalizeLook(p.appearance || {}), equip: Object.assign(emptyEquip(), p.equip || {}), ghost: !!p.ghost, gh: !!p.gh, gd: !!p.gd, mount: typeof p.rd === 'string' && MON[p.rd] ? p.rd : null, g: Number.isSafeInteger(p.g) ? p.g : 0, ga: typeof p.ga === 'string' ? p.ga.slice(0, 4) : '', bs: OW_BS[p.bs] || '', sc: OW_STD_TOWN[p.sc] ? p.sc : '', noto: SF_LAW.LONG[p.noto] || 'innocent',   // MP-08c: guild and abbreviation   // the PvP law: grey or red (docs/design/PVP_LAW.md)
       x: p.x, y: p.y, sect: p.sect, speed: p.speed, hp: 1, max: 1, buf: [[now, p.x, p.y, p.sect, p.speed]] };
     W.remotes.set(p.nid, e); ents.push(e); owBar();
   } else if (m.type === 'combat') owCombat(p);
@@ -1384,6 +1386,7 @@ function owCombat(p) {
   if (p.k === 'track') { owTrackNews(p); return; }   // UOR-1e
   if (p.k === 'lock') { owLockNews(p); return; }   // UOR-1e
   if (p.k === 'ship') { shipOnNews(p); return; }   // UOR-6 step 2 (src/ships.js)
+  if (p.k === 'ride') { if (typeof owRideNews === 'function') owRideNews(p, t); return; }   // UOR-5c (src/mounts.js)
   if (p.k === 'bard' || p.k === 'song') { owSongNews(p); return; }   // MP-05-08c
   if (p.k === 'theft') { owTheftNews(p, me); return; }   // MP-05-08b
   if (p.k === 'shout') { if (t && typeof p.say === 'string' && p.say) try { say(t, p.say); } catch (e) { } return; }   // MP-05-08b: a creature that caught a thief
@@ -2171,7 +2174,7 @@ function owGuildAbbr(e) { if (!ONW) return ''; if (e === P) { const g = owGuild(
 function owGuildNews(p, t) {
   const W = ONW; if (!W) return;
   if (p.k === 'gtag') { if (t && t.kind === 'remote') { t.gd = !!p.gd; t.g = Number.isSafeInteger(p.g) ? p.g : 0; t.ga = typeof p.ga === 'string' ? p.ga.slice(0, 4) : ''; t.bs = OW_BS[p.bs] || ''; t.sc = OW_STD_TOWN[p.sc] ? p.sc : ''; } return; }   // BW-04: bs, the side; BW-06: sc, the standard it bears
-  if (p.k === 'gdir') { W.gdir = Array.isArray(p.list) ? p.list.slice(0, 500) : []; if (PANEL === 'guildhall') renderPanel(); return; }
+  if (p.k === 'gdir') { W.gdir = Array.isArray(p.list) ? p.list.slice(0, 500) : []; if (PANEL === 'guildhall' || PANEL === 'bank') renderPanel(); return; }
   if (p.k === 'ginvite') { W.ginv = { name: String(p.name || 'Someone'), guild: String(p.guild || ''), abbr: String(p.abbr || ''), until: GT + (p.until || 30) }; log(p.msg || `${W.ginv.name} invites you to join ${W.ginv.guild}.`, '#a0e0a0'); try { snd('ui.open'); } catch (x) { } if (!PANEL) openPanel('guildhall'); else if (PANEL === 'guildhall') renderPanel(true); else log('Press Guild on your own target frame to answer.', '#a0e0a0'); return; }   // never pulled out of another window
   const had = !!W.guild; W.guild = p.g && typeof p.g === 'object' ? p.g : null; if (W.guild) W.ginv = null;
   if (p.msg) log(p.msg, '#a0e0a0');
@@ -2217,7 +2220,8 @@ PANELS.guildhall = owGuildPanel;
 { const bankP = PANELS.bank; PANELS.bank = () => { const r = bankP(); if (!r || !ONW || !ONW.guildOn || !ONW.counter || ONW.counter.kind !== 'bank') return r;
   const g = owGuild(), cost = (ONP && ONP.GUILD_FOUND_COST) || 5000;
   const add = g ? `<div class="sec">Guild charter</div><p class="note">You belong to ${esc(g.name)} [${esc(g.abbr)}]. ${btn('gopen', 'Guild', {})}</p>`
-    : `<div class="sec">Guild charter</div><p class="note">Found a guild: its Charter Stone is kept in the bank's registry. The charter costs ${cost} gold, from your bank first, then your pack.</p><div class="row"><input id="gname" type="text" maxlength="32" placeholder="Guild name" style="flex:1;min-width:0"><input id="gabbr" type="text" maxlength="4" placeholder="ABBR" style="width:4.5em"></div><div class="acts">${btn('gfound', 'Found the guild', {}, 'ac')}</div>`;
+    : `<div class="sec">Guild charter</div><p class="note">Found a guild: its Charter Stone is kept in the bank's registry. The charter costs ${cost} gold, from your bank first, then your pack.</p><div class="row"><input id="gname" type="text" maxlength="32" placeholder="Guild name" style="flex:1;min-width:0"><input id="gabbr" type="text" maxlength="4" placeholder="ABBR" style="width:4.5em"></div><div class="acts">${btn('gfound', 'Found the guild', {}, 'ac')}</div>`
+    + `<div class="sec">The guild roll</div>` + (ONW.gdir ? (ONW.gdir.map(x => `<div class="row"><span class="nm">${esc(x.name)} [${esc(x.abbr)}] <small>${x.n | 0} members</small></span></div>`).join('') || '<p class="note">No guild is on the roll yet.</p>') : '<p class="note">Every guild\'s Charter Stone is in the registry. Ask a guildmaster or officer to invite you.</p>') + `<div class="acts">${btn('gdir', ONW.gdir ? 'Read it again' : 'Read the guild roll', {})}</div>`;   // batch 5: anyone may read the roll (The Roll of Guilds)
   return [r[0], r[1] + add, r[2]]; }; }
 function owGuildAct(a, d) {
   const W = ONW, send = p => owSend('guild', p);
@@ -2883,7 +2887,7 @@ function owCounterAct(a, d) {
   if (a === 'notewrite') { const el = document.getElementById('notegold'), n = el ? Math.floor(+el.value) : 0; if (!(n >= SF.NOTE.MIN && n <= SF.NOTE.MAX)) return log(`A note is written for ${SF.goldText(SF.NOTE.MIN)} to ${SF.goldText(SF.NOTE.MAX)} gold.`, '#ffb070'); NOTE_UI.v = n; send({ op: 'note', qty: n }); try { snd('ui.page'); } catch (x) { } return; }   // UOR-1a: the server writes it from the bank
   if (a === 'stablein') { const nid = +d.p; if (Number.isSafeInteger(nid) && nid > 0) send({ op: 'stable', pet: nid }); return; }   // UOR-5a: the server checks the pet, the slots and the fee
   if (a === 'stableout') { if (typeof d.id === 'string' && d.id) send({ op: 'claim', row: d.id }); return; }
-  if (a === 'packbuy') { if (SF.SK.PACK_BEASTS[d.t]) send({ op: 'beast', itemDef: d.t }); return; }   // UOR-5b: the server checks the gold and the follower place
+  if (a === 'packbuy') { if (SF.SK.beastForSale(d.t)) send({ op: 'beast', itemDef: d.t }); return; }   // UOR-5c: the riding horse too   // UOR-5b: the server checks the gold and the follower place
   if (a === 'nrepair') { const sid = owSidOf(d.u); if (sid) { send({ op: 'repair', item: sid }); try { snd('craft.smith'); } catch (x) { } } return; }   // gold sinks: the server checks the keeper, the piece and the price
   if (a === 'notecash') { const sid = owSidOf(d.u); if (sid) { send({ op: 'cash', item: sid }); try { snd('loot.coin'); } catch (x) { } } return; }
   if (a === 'dep' || a === 'wd' || a === 'sell') {
@@ -2901,7 +2905,7 @@ function owCounterAct(a, d) {
    Tap another player and press Trade (within 3 m). Both see one window: what each side offers, the gold, and whether each has
    accepted. The server keeps the offers; nothing leaves a backpack until both accept the same offer, and any change takes both
    acceptances back. The page only names items by their server id and sends the revision it shows with Accept. */
-const OW_TRADE_ACTS = new Set(['tropen', 'tradd', 'trrem', 'trgold', 'tracc', 'trunacc', 'trcan']);
+const OW_TRADE_ACTS = new Set(['tropen', 'tradd', 'trrem', 'trgold', 'tracc', 'trunacc', 'trcan', 'trpet', 'trunpet', 'trhouse', 'trunhouse']);   // MP-08h-06: trhouse / trunhouse, your house's title deed   // UOR-3g: trpet / trunpet, a pet on your side
 function owTradeOpen() {
   const t = P.sel; if (!t || t.kind !== 'remote') return log('Tap another player, then press Trade.', '#ffb070');
   if (P.ghost) return log('Ghosts cannot trade.', '#ffb070'); if (t.ghost) return log('You cannot trade with a ghost.', '#ffb070');
@@ -2918,7 +2922,14 @@ function owTrade(p) {
   if (p.k === 'done') {
     if (W.trade && W.trade.id === p.id) { W.trade = null; if (PANEL === 'trade') closePanel(); }
     const list = l => (l || []).map(i => (i.qty > 1 ? i.qty + ' ' : '') + (SF.ITEMS[i.itemDef] ? SF.ITEMS[i.itemDef].n.toLowerCase() : i.itemDef)).join(', ') || 'nothing';
-    log(`Trade done. You gave ${list(p.gave)} and received ${list(p.got)}.`, '#a0e0a0'); try { snd('loot.coin'); } catch (x) { } return;
+    const pets = l => (l || []).map(x => 'a tame ' + ((MON[x.type] && MON[x.type].n) || x.type).toLowerCase());   // UOR-3g
+    const gave = list(p.gave), got = list(p.got), pg = p.pets ? pets(p.pets.gave) : [], pr = p.pets ? pets(p.pets.got) : [];
+    const join = (s, extra) => extra.length ? (s === 'nothing' ? extra.join(', ') : s + ', ' + extra.join(', ')) : s;
+    const hs = l => (l || []).map(x => 'the house ' + x.name);   // MP-08h-06
+    const hg = p.houses ? hs(p.houses.gave) : [], hr = p.houses ? hs(p.houses.got) : [];
+    log(`Trade done. You gave ${join(gave, pg.concat(hg))} and received ${join(got, pr.concat(hr))}.`, '#a0e0a0');
+    if (hr.length) log('The house is yours, with everything in it. The locks are new: one key is in your backpack (or bank), the other in your bank.', '#9fd0ff');
+    if (pr.length) log('Your new pet follows you now. Feed it to keep it loyal.', '#9fd0ff'); try { snd('loot.coin'); } catch (x) { } return;
   }
   if (p.k === 'closed') { if (W.trade && W.trade.id === p.id) { W.trade = null; if (PANEL === 'trade') closePanel(); } log(p.why || 'The trade is cancelled.', '#ffb070'); }
 }
@@ -2926,8 +2937,13 @@ const owTradeItem = o => Object.assign(SF.newItem(o.itemDef, o.qty), o.props || 
 function owTradePanel() {
   const t = ONW && ONW.trade; if (!t) return null;
   const side = (s, mine) => (s.items.length ? s.items.map(o => { const it = owTradeItem(o); return `<div class="row">${rowIcon(it)}<span class="nm">${esc(iname(it))}</span>${mine ? btn('trrem', 'Take back', { s: o.id }) : ''}</div>`; }).join('') : '<p class="note">Nothing yet.</p>')
+    + (s.pets || []).map(o => `<div class="row"><span class="nm">Pet: a tame ${esc(String(o.name).toLowerCase())}${o.loyal ? ' (' + esc(SF.SK.LOYALTY.labels[o.loyal] || '') + ')' : ''}</span>${mine ? btn('trunpet', 'Take back', { n: o.nid }) : ''}</div>`).join('')   // UOR-3g: the era's pet deed
+    + (s.house ? `<div class="row"><span class="nm">Title deed: ${esc(s.house.name)} (${esc(String(s.house.plan).toLowerCase())} at ${+s.house.x}, ${+s.house.y}; ${esc(s.house.cond)}; ${+s.house.things} thing${s.house.things === 1 ? '' : 's'} inside stay with it; ${+s.house.purse} gold in its upkeep purse, ${+s.house.fee} a week)</span>${mine ? btn('trunhouse', 'Take back', {}) : ''}</div>` : '')   // MP-08h-06: a furnished house
     + `<div class="row"><span class="nm">${s.gold} gold</span></div>` + `<p class="note">${s.ok ? '✔ Accepted' : 'Not accepted yet'}</p>`;
   const offered = new Set(t.mine.items.map(o => o.id)), have = SF.count(P.pack, 'gold');
+  const petsOn = new Set((t.mine.pets || []).map(o => o.nid));   // UOR-3g: your pets beside you can go on your side (the server checks the rest)
+  const pets = ONW.pets ? ents.filter(e => e.kind === 'pet' && e.online && !e.gone && !e.foreign && !e.summon && e.hp > 0 && !petsOn.has(e.nid))
+    .map(e => `<div class="row"><span class="nm">${esc(e.name)}</span>${btn('trpet', 'Offer', { n: e.nid })}</div>`).join('') : '';
   const pack = P.pack.items.filter(i => i.sid && i.id !== 'gold' && SF.ITEMS[i.id] && SF.ITEMS[i.id].trade && !offered.has(i.sid))
     .map(i => `<div class="row">${rowIcon(i)}<span class="nm">${esc(iname(i))}</span>${SF.ITEMS[i.id].stack && i.qty > 1 ? btn('tradd', 'Offer 1', { s: i.sid, one: 1 }) : ''}${btn('tradd', i.qty > 1 ? 'Offer all' : 'Offer', { s: i.sid })}</div>`).join('') || '<p class="note">Nothing else in your backpack can be traded.</p>';
   const h = `<p class="note">Nothing changes hands until you both accept the same offer. Any change takes both acceptances back.</p>`
@@ -2935,7 +2951,9 @@ function owTradePanel() {
     + `<div class="sec">You offer</div>${side(t.mine, true)}`
     + `<div class="row"><span class="nm">Gold to offer (you carry ${have})</span><input id="trgold" type="number" min="0" max="${have}" step="1" value="${t.mine.gold}" style="width:6em">${btn('trgold', 'Set', {})}</div>`
     + `<div class="acts">${t.mine.ok ? btn('trunacc', 'Undo accept', {}) : btn('tracc', 'Accept', {}, 'ac')}${btn('trcan', 'Cancel trade', {})}</div>`
-    + `<div class="sec">Your backpack</div>${pack}`;
+    + `<div class="sec">Your backpack</div>${pack}`
+    + (pets ? `<div class="sec">Your pets</div>${pets}` : '')
+    + (t.myHouse && !t.mine.house ? `<div class="sec">Your house</div><div class="row"><span class="nm">${esc(t.myHouse.name)} (sold furnished: the new owner gets new keys)</span>${btn('trhouse', 'Offer title deed', {})}</div>` : '');   // MP-08h-06
   return ['Trade with ' + t.with.name, h];
 }
 PANELS.trade = owTradePanel;
@@ -2946,6 +2964,9 @@ function owTradeAct(a, d) {
   if (a === 'close' || a === 'trcan') { send({ op: 'cancel' }); return; }
   if (a === 'tradd') { const it = P.pack.items.find(i => i.sid === d.s); if (!it) return; send(d.one ? { op: 'add', item: d.s, qty: 1 } : { op: 'add', item: d.s }); return; }
   if (a === 'trrem') { send({ op: 'remove', item: d.s }); return; }
+  if (a === 'trpet' || a === 'trunpet') { const nid = +d.n; if (Number.isSafeInteger(nid) && nid > 0) send({ op: a === 'trpet' ? 'pet' : 'unpet', pet: nid }); return; }   // UOR-3g
+  if (a === 'trhouse') { if (t.myHouse) send({ op: 'house', house: t.myHouse.id }); return; }   // MP-08h-06
+  if (a === 'trunhouse') { if (t.mine.house) send({ op: 'unhouse', house: t.mine.house.id }); return; }
   if (a === 'trgold') { const el = $('#trgold'), g = Math.floor(+(el && el.value) || 0); if (!(g >= 0)) return; send({ op: 'gold', gold: g }); return; }
   if (a === 'tracc') { send({ op: 'accept', rev: t.rev }); return; }
   if (a === 'trunacc') { send({ op: 'unaccept' }); return; }

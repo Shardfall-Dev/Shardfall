@@ -996,6 +996,9 @@ export class Population {
     c.leader = null; c.pet = pet; c.held = 0; c.state = 'idle'; c.act = 'following'; c.target = 0; c.threat = 0; c.why = ''; c.home = { x: c.s.x, y: c.s.y }; c.fleeDone = false;
     this.host.unplace(c); this.host.place(c); return true;
   }
+  /* UOR-3g: a pet that changed master through a trade: taken out of everyone's view and put back, so every client meets it again
+     as the new owner's (yours, or "Dorna's brown hare") */
+  reown(c: Creature) { if (!this.creatures.has(c) || !c.pet) return false; this.host.unplace(c); this.host.place(c); return true; }
   /* a pet put back into the world (its owner came in): its saved id when free, else a new one; null when it cannot stand there */
   petAt(type: string, x: number, y: number, hp: number, pet: PetState, id?: string): Creature | null {
     if (!this.data.species[type] || !this.petStand(x, y)) return null;

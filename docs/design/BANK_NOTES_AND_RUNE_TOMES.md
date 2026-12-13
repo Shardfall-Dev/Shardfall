@@ -7,7 +7,7 @@ server applies them and journals every change.
 ## Bank notes (UOR-1a)
 
 - **Write**: at any banker (or the camp strongbox), the bank panel's "Write a bank note for N gold" takes N gold out of the
-  bank and puts one note in the backpack. N is a whole number from `SF.NOTE.MIN` (1,000) to `SF.NOTE.MAX` (1,000,000). The
+  bank and puts one note in the backpack. N is a whole number from `SF.NOTE.MIN` (100; 1,000 until the 2026-12-13 playtest, which found a new character could never write one for the starter lesson A Note for the Road) to `SF.NOTE.MAX` (1,000,000). The
   backpack's carrying limits apply (a note weighs 0.01 kg and needs a free slot). Refused, nothing changes.
 - **The note** (`bank_note`) is an ordinary item: it never stacks, carries its value as a property (`value`) and its name
   ("Bank note · 25,000 gold"), can be traded, dropped, banked, stolen and looted like anything else, and lies on the body

@@ -37,11 +37,16 @@ function packBuyBlock(n) {
   const on = typeof ONW !== 'undefined' && ONW; if (on && !(ONW.counter && ONW.counter.stable && ONW.counter.stable.sells && ONW.counter.stable.sells.length)) return '';
   let h = '<div class="sec">Pack animals</div><p class="note">Tame and ready: it follows you and carries a pack of its own. Tap it and press Pack to load or unload. If it dies, its pack lies where it fell for anyone to take.</p>';
   for (const id in SF.SK.PACK_BEASTS) { const B = SF.SK.PACK_BEASTS[id]; h += `<div class="row"><span class="nm">${esc(cap1(B.n))} <span class="note">carries ${B.wt} wt</span></span>${btn('packbuy', 'Buy · ' + B.price + ' g', { t: id }, 'ac')}</div>`; }
+  const sells = on ? ONW.counter.stable.sells.map(o => o.t) : Object.keys(SF.SK.MOUNTS || {});   // UOR-5c: the riding horse (src/mounts.js)
+  const rides = Object.keys(SF.SK.MOUNTS || {}).filter(id => sells.includes(id) && MON[id]);
+  if (rides.length) { h += '<div class="sec">Riding horses</div><p class="note">Tame and saddled. Tap it and press Ride (R): a mounted walk is a run, and a gallop is faster still. A heavy blow may throw you.</p>';
+    for (const id of rides) { const B = SF.SK.MOUNTS[id]; h += `<div class="row"><span class="nm">${esc(cap1(B.n))}</span>${btn('packbuy', 'Buy · ' + B.price + ' g', { t: id }, 'ac')}</div>`; } }
   return h;
 }
 function packBuy(d) {   // offline (online: src/online.js owCounterAct 'packbuy')
-  const n = stableHere(); if (!n) return; const B = SF.SK.PACK_BEASTS[d.t];
-  const why = SF.SK.packBuyRefusal({ type: d.t, pets: tamedPets().length, gold: SF.count(P.pack, 'gold') });
+  const n = stableHere(); if (!n) return; if (SF.SK.MOUNTS && SF.SK.MOUNTS[d.t]) return rideBuy(n, d.t);   // UOR-5c: a riding horse (src/mounts.js)
+  const B = SF.SK.PACK_BEASTS[d.t];
+  const why = SF.SK.packBuyRefusal({ type: d.t, pets: petCount(), gold: SF.count(P.pack, 'gold') });
   if (why) { say(n, why); log(why, '#ffb070'); return; }
   SF.removeQty(P.pack, 'gold', B.price);
   const md = MON[d.t], at = petFreeSpot(P.x + .8, P.y + .8, d.t) || { x: P.x, y: P.y };

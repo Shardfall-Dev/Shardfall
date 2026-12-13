@@ -73,6 +73,7 @@ with sync_playwright() as p:
     o, c, a = r['own'], r['co'], r['any']
     check('Hearth &lt;Rest&gt;' in o and 'data-a="hsrekey"' in o and 'data-a="hsname"' in o and 'Co-owner' in o and 'data-a="hseject"' in o, 'the owner sees rename, doors, change the locks, the lists and people near (names escaped)', o[:300])
     check('data-a="hsrekey"' not in c and 'Leave' in c and 'data-l="coowners"' not in c.split('People near you')[1] and 'data-a="hsunlist"' in c, 'a co-owner keeps friends and bans, leaves the co-owners, cannot add co-owners or change the locks', c[:300])
+    check('data-a="hsdemolish"' in o and 'data-a="hsgive"' in o and 'data-a="hsdemolish"' not in c and 'data-a="hsgive"' not in c, 'only the owner sees turn back into a deed and give house (MP-08h-06)', o[-300:])
     check('data-a="hslist"' not in a and 'data-a="hsdoor"' in a and 'Ann' in a and 'you carry a key' in a, 'a stranger reads the sign and may use the door, nothing else', a[:300])
     # MP-08h-04: the storage window's body for the owner (lock down from the backpack, release, a secure lockbox and its contents),
     # a friend at a box set for friends (put and take, no access buttons) and a stranger (locked)
@@ -95,4 +96,7 @@ with sync_playwright() as p:
     check('Locked to you' in s_ and 'data-a="hstake"' not in s_ and 'data-a="hsput"' not in s_, 'a stranger finds the box locked', s_[:400])
     check(not errs, 'no page errors', errs[:3])
     br.close()
+# MP-08h-08: the offline game's houses run in the same CI job (tests/housing-smoke/offline.py); the page path is read again (f is reused above)
+import subprocess
+if subprocess.call([sys.executable, os.path.join(os.path.dirname(os.path.abspath(__file__)), 'offline.py'), os.path.abspath(sys.argv[1] if len(sys.argv) > 1 else 'Shardfall_v0.242.html'), sys.argv[2] if len(sys.argv) > 2 else os.environ.get('CHROME', '/usr/bin/google-chrome')]): fails.append('offline houses (offline.py)')
 print('ALL PASS' if not fails else f'{len(fails)} FAILED'); sys.exit(1 if fails else 0)
