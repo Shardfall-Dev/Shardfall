@@ -65,6 +65,7 @@ export class Roadlife {
   readonly criers: Crier[] = [];
   readonly enc: Encounter[] = [];
   readonly news: RL.News[] = [];
+  advert: ((town: string, k: number, now: number) => string | null) | null = null;   // SBX-7: a paid advert in place of a flavour call (herald.ts callFor), set by the world
   readonly byNid = new Map<number, Folk>();
   private rolled = new Map<string, number>();
   private tick = 0;
@@ -129,7 +130,7 @@ export class Roadlife {
     }
     for (const C of this.criers) {
       const k = Math.floor(now / RL.CRY.every), f = C.f; if (k === C.said || !this.host.hears(this.realmId, f.s.x, f.s.y, RL.CRY.hear)) continue;
-      C.said = k; this.stats.calls++; this.say(f, RL.crierLine(C.town, this.townName, this.host.hour(), h, now, this.news));
+      C.said = k; this.stats.calls++; this.say(f, (this.advert && this.advert(C.town, k, Date.now())) || RL.crierLine(C.town, this.townName, this.host.hour(), h, now, this.news));
     }
     this.roll(now);
   }

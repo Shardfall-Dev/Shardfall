@@ -200,6 +200,19 @@ Progress saves to the browser's local storage. If a save cannot be read, the sta
 - `tests/gm-smoke/clips.py` — gear graphics beyond idle (Stage 6b) in Chrome: every weapon, armour set, clip, direction and body through the real renderer; art gaps graded against `tests/gm-smoke/clips_baseline.json`: `python3 tests/gm-smoke/clips.py Shardfall_v0.131.html [chrome] [--shots DIR] [--update-baseline]`
 - `tests/los-smoke/run.py` — line of sight in Chrome through real mouse, touch and key events at desktop and phone sizes: a held spell (at a creature and at the ground), a bow shot, the Attack button's aim assist and the Q target cycle are refused behind a wall and work in the open, with the wall both placed by the test and a real building wall found in the world: `python3 tests/los-smoke/run.py Shardfall_v0.120.html`
 
+## vNEXT — Herald adverts: pay the town crier to cry your words
+
+Row SBX-7 of the second sandbox audit. At any town bank the panel offers **Town crier**: 8 to 90 characters of your own, for 1, 6 or
+24 hours (50, 225 or 700 gold, bank first, then pack). The crier cries them, introduced with your name, on every second flavour call
+while someone is in earshot. Online only (a crier has no audience offline).
+
+- Limits: one advert per account per town, three live per account, six per town, five minutes between hirings; murderers refused.
+  Swears, slurs, web addresses and shouting are refused; a Game Master can list every advert with its author's account and remove any
+  (`/api/gm/heralds`, audited). The fee is a journaled sink (`herald`).
+- Files: `server/src/world/herald.ts`, `World.heraldCounter`, `Roadlife.advert`, `server/src/gm/heralds.ts`, the bank panel in `src/online.js`,
+  counter op `herald` in `shared/protocol.js`. Docs: `docs/design/HERALD_ADVERTS.md`, `docs/server/HERALD.md`.
+- Tests: `tests/server/unit/herald.test.ts` (rules, journal, crier call, restart, GM removal, protocol); `living.test.ts` lists the new system.
+
 ## v0.294 — Road quests: mid-level work in Mynoc, Vespar, Brackenwold, Moonglen and the outer fields
 
 Owner approved ("Tak zrób", 2026-12-13): the starter lessons cover Abeerdoom well, so this pack sends characters with some skill out

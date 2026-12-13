@@ -113,6 +113,7 @@ import { castVeil, veilBroken, veilLeft, unveilChance, VEIL_LINES, type Veil } f
 import { MED_LINES, refuseMeditate, medWindow, armourBlocks, medActive, learnRefusal, type Meditation } from './meditation';   // MP-05-06b
 import { Townsfolk, FOLK, type Folk, type TownsfolkData } from './townsfolk';   // MP-04-02
 import { NPC_FIGHT, type Fighter, type Blow, type Merchant, type FightProfile } from './merchant';   // MP-04-01c
+import * as HERALD from './herald';   // SBX-7: herald adverts at the town criers
 import type { RoadHost, RoadChar } from './roadlife';   // Living World part 2
 import type { Adv, AdvHost, Adventurers, FoeView, PreyView, BodyView } from './adventurers';   // MP-04-04d; MP-04-04e part 3
 import { Raids, type FightRow } from './raids';   // MP-04-01c
@@ -200,7 +201,7 @@ export type Sink = (a: Actor, type: string, payload: object) => void;
 /* anything with a place in the interest grid: a character or a creature */
 export type Body = Actor | Creature | Remains | Keeper | Folk | Guard;   // Folk: MP-04-02, the townsfolk; Guard: MP-04-03, the town watch
 export interface VendorCmd { op: string; at?: number; item?: string; price?: number; desc?: string; qty?: number; name?: string; x?: number; y?: number }   // UOR-4a
-export interface CounterCmd { op: string; at: number; itemDef?: string; item?: string; slot?: string; qty?: number; skill?: string; upTo?: number; quest?: string; act?: string; name?: string; abbr?: string; offer?: string; pet?: number; row?: string }   // pet / row: UOR-5a stables   // name / abbr: MP-08c charter; offer: UOR-1d, a traveller's id   // quest / act: MP-05-10
+export interface CounterCmd { op: string; at: number; itemDef?: string; item?: string; slot?: string; qty?: number; skill?: string; upTo?: number; quest?: string; act?: string; name?: string; abbr?: string; offer?: string; pet?: number; row?: string; text?: string; hours?: number; id?: number }   // text / hours / id: SBX-7 herald adverts   // pet / row: UOR-5a stables   // name / abbr: MP-08c charter; offer: UOR-1d, a traveller's id   // quest / act: MP-05-10
 /* one completed counter transaction (the gateway logs it) */
 export interface Trade { characterId: string; op: string; keeper: string; itemDef?: string; qty?: number; gold?: number }
 /* MP-01-04: the answer to a command that threw and was put back, and the error when even that failed */
@@ -306,6 +307,7 @@ export class World {
   private bannerBooks = new Map<string, Banner>();
   private bannerCds = new Map<string, number>();
   private bannerAsks = new Map<string, { side: 'oath' | 'pact'; until: number }>();   // a guildmaster who has seen who cannot follow the guild
+  private heraldBooks = new Map<string, HERALD.HeraldBook>();   // SBX-7: each realm's paid adverts for its town criers (herald.ts, saved by heraldSystem)
   private boardBooks = new Map<string, any>();   // UOR-9b: each realm's notice boards (src/boards.js SF.BOARD, saved by boards.ts)
   readonly escorts = new Escorts();   // UOR-1d: the journeys characters are on (nothing of them is saved)
   wall: () => number = () => Date.now();   // wall-clock ms: notices expire and travellers' offers turn by it (a test sets its own)
@@ -812,6 +814,7 @@ export class World {
   hearthwakeMode: HEARTHWAKE.Mode = 'auto';
   setHearthwake(mode: unknown) { this.hearthwakeMode = HEARTHWAKE.cleanMode(mode); return this.hearthwakeMode; }
   hearthwakeOn(now = Date.now()) { return HEARTHWAKE.on(now, this.hearthwakeMode); }
+  get heraldOn() { return !!this.eco; }   // SBX-7: adverts are hired at a bank's counter; a town without a living crier refuses them itself
   get boardsOn() { return !!(this.SF && this.SF.BOARD && this.eco); }   // UOR-9b: notice boards and escorts need the economy's bankers
   get rules(): any { return this.SF; }   // the shared rules, for the systems that save their own rows (boards.ts)
   get gatherOn() { return !!(this.SF && this.res && this.terrain); }
@@ -7091,6 +7094,7 @@ export class World {
       ...(this.eco && this.SF ? { deliver: (town: string, cargo: { id: string; qty: number }[]) => { const m = this.marketOf(realmId); return m ? m.deliver(this.shopPosts(), town, cargo) : 0; },
         prices: () => this.eco!.prices, validItem: (id: string) => !!this.SF.ITEMS[id], rng: this.creatureOpts.sim.stream((this.creatureOpts.seed ?? 2026) + 23, 'merchant:' + realmId), fight: this.merchantFightHost(realmId) } : {}),
       ...(this.SF ? { adv: this.advHost(realmId), road: this.roadHost(realmId) } : {}) }, walk);   // MP-04-04d: the wandering adventurers; Living World part 2: bards, criers, encounters
+    if (t.roadlife) t.roadlife.advert = (town, k, now) => HERALD.callFor(this.heraldOf(realmId), town, k, now);   // SBX-7: a paid advert in place of a crier's flavour call
     this.folk.set(realmId, t); this.stats.townsfolk = [...this.folk.values()].reduce((n, x) => n + x.list.length, 0);
   }
   /* MP-04-02d (townlife.js lifeGather): a townsperson's stroke at work takes one from the nearest stocked rock face or tree of the
@@ -7138,7 +7142,7 @@ export class World {
   /* what the character sees at a keeper's counter: a shop's stock and what it would pay for each backpack item, or the bank */
   counterView(a: Actor, k: Keeper) {
     const SF = this.SF, base = { nid: k.nid, kind: k.post.kind, role: k.post.role, name: k.post.name };
-    if (k.post.kind === 'bank') return Object.assign(base, { bank: a.ch.bank.items.map(publicItem), gold: SF.count(a.ch.bank, 'gold') });
+    if (k.post.kind === 'bank') return Object.assign(base, { bank: a.ch.bank.items.map(publicItem), gold: SF.count(a.ch.bank, 'gold') }, this.heraldView(a, k));
     const lessons = lessonsFor(SF, k.post, a.ch), teach = lessons.length ? { lessons } : {};   // Server Trainers v1
     const work = this.quests && questsAt(this.quests, k.post).length ? { quests: questsOf(a.ch) } : {};   // MP-05-10: a giver's counter carries the character's quests
     const stable = k.post.role === 'stable' && this.petsOn && a.pets ? { stable: this.stableView(a) } : {};   // UOR-5a: a stablemaster's counter carries the stable
@@ -7161,7 +7165,7 @@ export class World {
     if (!why && this.invSeq !== seq) {
       const d = goldOf(SF, a.ch) - g0, dp = SF.count(a.ch.pack, 'gold') - p0;
       let category: Category | null = cmd.op === 'buy' ? (k && isDeedBuy(k.post, cmd.itemDef) ? 'housing' : 'shop_buy') : cmd.op === 'sell' ? 'shop_sell' : cmd.op === 'train' ? 'training' : cmd.op === 'repair' ? 'repair' : cmd.op === 'quest' ? 'quest'
-        : cmd.op === 'note' ? 'note_write' : cmd.op === 'cash' ? 'note_cash' : cmd.op === 'charter' ? 'guild_found' : cmd.op === 'escort' && cmd.act === 'claim' ? 'escort' : cmd.op === 'stable' || cmd.op === 'claim' || cmd.op === 'beast' ? 'stable' : null;   // UOR-5a/5b: stable fees and pack animals   // UOR-1d: an escort's fee is a source   // MP-08c: founding a guild is a sink; MP-05-10: a quest's purse is a source; UOR-1a: writing a bank note takes its gold out of the supply, cashing puts it back; MP-08h-02: a house deed from an architect is a sink
+        : cmd.op === 'note' ? 'note_write' : cmd.op === 'cash' ? 'note_cash' : cmd.op === 'charter' ? 'guild_found' : cmd.op === 'herald' ? 'herald' : cmd.op === 'escort' && cmd.act === 'claim' ? 'escort' : cmd.op === 'stable' || cmd.op === 'claim' || cmd.op === 'beast' ? 'stable' : null;   // UOR-5a/5b: stable fees and pack animals   // UOR-1d: an escort's fee is a source   // MP-08c: founding a guild is a sink; MP-05-10: a quest's purse is a source; UOR-1a: writing a bank note takes its gold out of the supply, cashing puts it back; MP-08h-02: a house deed from an architect is a sink
       if (k && (k.post.kind as string) === 'ship' && category) category = cmd.op === 'buy' ? 'ship_buy' : 'ship_sell';   // UOR-6: a deed bought from the shipwright (a sink), one sold back (a source)
       const items: ItemMove[] = cmd.op === 'buy' ? [{ def: String(cmd.itemDef), qty: cmd.qty ?? 1, to: characterId }]
         : cmd.op === 'sell' && soldDef ? [{ sid: cmd.item, def: soldDef, qty: cmd.qty ?? 1, from: characterId }] : cmd.op === 'deposit' || cmd.op === 'withdraw' ? this.bankMove(a.ch, cmd) : cmd.op === 'quest' ? this.questMoves
@@ -7188,6 +7192,7 @@ export class World {
     if (cmd.op === 'quest') return this.questCounter(a, k, cmd);   // MP-05-10
     if ((post.kind as string) === 'ship') return this.shipwrightCounter(a, k, cmd);   // UOR-6: Bram Keelson's deeds
     if (cmd.op === 'charter') return this.guildCharter(a, k, cmd);   // MP-08c: founding a guild at a bank
+    if (cmd.op === 'herald') return this.heraldCounter(a, k, cmd);   // SBX-7: an advert for the town's crier, arranged at a bank
     if (cmd.op === 'escort') return this.escortCounter(a, k, cmd);   // UOR-1d: a traveller's request at a bank
     if ((post.kind === 'shop' || post.kind === 'trainer') && this.notoOf(a) === 'murderer') return LAWC.LINES.vendor;   // the PvP law: shopkeepers and trainers will not deal with a murderer (src/law.js lawRefuses); the bank still serves
     if (cmd.op === 'stable' || cmd.op === 'claim' || cmd.op === 'beast') return this.stableCounter(a, k, cmd);   // UOR-5a
@@ -7533,6 +7538,42 @@ export class World {
      Every town's bank keeps a board. board { op: 'read' | 'post' | 'remove', at } is checked against the banker at `at` (alive,
      within reach, a bank with a town); the answer is combat { k: 'board', town, posts, trips, rest, esc }. A journey is taken, paid
      and dropped at a bank counter (op 'escort'); its traveller is a 'folk' body that follows the character's trail. */
+  heraldOf(realmId: string) { let b = this.heraldBooks.get(realmId); if (!b) this.heraldBooks.set(realmId, b = HERALD.create()); return b; }
+  /* the herald's view carried by a bank's counter: the fees, the limits, this account's own adverts (never anybody else's account) */
+  private heraldView(a: Actor, k: Keeper) {
+    const town = this.SF && this.SF.BOARD ? this.SF.BOARD.townOf(k.post) : null, rl = this.folk.get(a.realmId)?.roadlife;
+    const crier = town && rl ? rl.criers.find(c => c.town === town) : null; if (!town || !crier) return {};
+    const now = Date.now(), H = this.heraldOf(a.realmId);
+    return { herald: { town, crier: crier.f.d.name, fees: HERALD.HERALD.fees, hours: HERALD.HERALD.hours, textMin: HERALD.HERALD.textMin, textMax: HERALD.HERALD.textMax, perWho: HERALD.HERALD.perWho, here: HERALD.countIn(H, town, now), cap: HERALD.HERALD.perTown, mine: HERALD.mine(H, a.accountId, now) } };
+  }
+  /* counter { op: 'herald', act: 'hire', text, hours } | { act: 'cancel', id } at a bank: the bank sends word to its town's crier. The fee
+     leaves the bank's gold first, then the pack's (journaled 'herald', a sink); a call-off is free and not refunded. */
+  private heraldCounter(a: Actor, k: Keeper, cmd: CounterCmd): string | null {
+    const town = this.SF && this.SF.BOARD ? this.SF.BOARD.townOf(k.post) : null; if (k.post.kind !== 'bank' || !town) return 'Adverts are arranged at a town bank.';
+    const rl = this.folk.get(a.realmId)?.roadlife, towns = rl ? rl.criers.map(c => c.town) : []; if (!rl || !towns.includes(town)) return 'No crier is crying in this town now.';
+    const H = this.heraldOf(a.realmId), now = Date.now(), refresh = (say: string) => this.sink(a, 'counter', Object.assign(this.counterView(a, k), { say }));
+    if (cmd.act === 'cancel') {
+      const r = HERALD.cancel(H, Number(cmd.id), a.accountId, false); if (!r.ok) return r.reason;
+      refresh('"I will cry it no more," says the clerk.'); return null;
+    }
+    if (cmd.act !== 'hire') return 'Say whether to hire a crier or call one off.';
+    if (this.notoOf(a) === 'murderer') return 'The crier will not cry for a murderer.';
+    const by = shownName(a.mg as Guise, a.info.name), r = HERALD.hireCheck(H, { town, towns, who: a.accountId, by, text: cmd.text, hours: cmd.hours, now }); if (!r.ok) return r.reason;
+    const SF = this.SF, ch = a.ch, bank = ch.bank ? SF.count(ch.bank, 'gold') : 0, pack = SF.count(ch.pack, 'gold');
+    if (bank + pack < r.fee) return `That advert costs ${r.fee} gold, from your bank or your pack.`;
+    const fromBank = Math.min(bank, r.fee), fromPack = r.fee - fromBank;
+    if ((fromBank && !SF.removeQty(ch.bank, 'gold', fromBank)) || (fromPack && !SF.removeQty(ch.pack, 'gold', fromPack))) throw new Error('herald: counted gold could not be taken');   // put back by World.command
+    const ad = HERALD.hire(H, { town, who: a.accountId, by, text: r.text, hours: r.hours, now }), crier = rl.criers.find(c => c.town === town);
+    try {
+      this.inventoryChanged(a, true);
+      refresh(`"Paid," says the clerk. ${crier ? crier.f.d.name.split(',')[0] : 'The crier'} will cry your words for ${r.hours} hour${r.hours === 1 ? '' : 's'}.`);
+      this.onTrade({ characterId: a.characterId, op: 'herald', keeper: k.post.key, itemDef: 'herald:' + town, gold: -r.fee });
+    } catch (e) { HERALD.cancel(H, ad.id, a.accountId, true); throw e; }   // the gold comes back with the snapshot; the advert must not stay
+    return null;
+  }
+  /* a Game Master reads or removes (gm/heralds.ts): every advert of the realm with its author's account, or one taken down */
+  gmHeralds(realmId: string) { return this.heraldOf(realmId).ads.map(p => ({ id: p.id, town: p.town, at: p.at, exp: p.exp, text: p.text, by: p.by, account: p.who })); }
+  gmHeraldRemove(realmId: string, id: number) { const r = HERALD.cancel(this.heraldOf(realmId), id, '', true); return r.ok ? r.ad : null; }
   boardsOf(realmId: string) { if (!this.SF || !this.SF.BOARD) return null; let b = this.boardBooks.get(realmId); if (!b) this.boardBooks.set(realmId, b = this.SF.BOARD.create()); return b; }
   private bankOf(a: Actor, nid: number): { k: Keeper; town: string } | string {
     if (!this.eco || !this.SF || !this.SF.BOARD) return 'The board is not available.';
