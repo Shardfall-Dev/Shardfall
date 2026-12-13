@@ -5,7 +5,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="screen-orientation" content="landscape">
-<title>Shardfall v0.284</title>
+<title>Shardfall v0.285</title>
 
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@400;600;700&family=Alegreya+Sans:wght@400;500;700&family=Cinzel:wght@600;700&display=swap" rel="stylesheet">
@@ -339,7 +339,7 @@ body.pan-open #b-say,body.scr-open #b-say{display:none}
 #mapc{flex:1;width:100%;min-height:0;border-radius:10px;touch-action:none;border:1px solid var(--edge)}
 body.scr-open #act,body.scr-open #topr,body.scr-open #obj,body.scr-open #tgt,body.scr-open #me,body.scr-open #log{display:none}
 body.pan-open #obj{display:none}   /* v0.90: windows no longer hide the action buttons (hotbar, Sprint, Peace...) */
-#b-int[hidden],#b-cancel[hidden]{display:none}
+#b-int[hidden],#b-cancel[hidden],#b-ride[hidden]{display:none}
 
 /* v0.14 crafting and guild panels */
 .crow{display:flex;align-items:center;gap:8px;width:100%;text-align:left;min-height:48px;padding:6px 4px;background:none;border:0;border-bottom:1px solid rgba(184,154,90,.2)}
@@ -640,6 +640,7 @@ body.hh #me,body.hh #obj,body.hh #log,body.hh #act,body.hh #topr,body.hh #tgt,bo
  <button class="round" id="b-int" data-a="interact" style="--x:0px;--y:146px;width:66px">Interact</button>
  <button class="round" id="b-run" data-a="sprint" style="--x:150px;--y:112px">Sprint</button>
  <button class="round" id="b-cancel" data-a="cancel" style="--x:72px;--y:146px;width:56px">Cancel</button>
+ <button class="round" id="b-ride" data-a="dismount" style="--x:150px;--y:166px" title="Dismount (R)" hidden>Dismount</button>
 </div>
 <button class="round" id="b-say" data-a="speak" aria-label="Speak">Say</button>
 <form id="chatbox" autocomplete="off" hidden><input id="chatin" type="text" maxlength="100" enterkeyhint="send" autocomplete="off" autocapitalize="sentences" aria-label="Say something (Enter sends, Escape cancels)" placeholder="Say something…"></form>

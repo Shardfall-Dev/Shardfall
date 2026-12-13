@@ -595,7 +595,7 @@ export class Gateway implements PageWorld {
     /* a character whose items write failed, or is still queued, keeps its progress for that items write (SF-QA-023: never the
        skill without the gold); MP-02-03: taken when the write's turn comes, like the items, so an older capture never lands
        after a newer one */
-    const itemsBehind = (a: Actor) => (this.itemJobs.get(a.characterId) || 0) > 0 || (this.gone(a) ? !!this.unsaved.get(a.characterId)?.items && this.unsaved.get(a.characterId)!.a === a : a.invDirty);
+    const itemsBehind = (a: Actor) => this.links.has(a.characterId) || (this.itemJobs.get(a.characterId) || 0) > 0 ||   /* UOR-3g: a trader whose pair write is still owed: its pet rows go only with that write */ (this.gone(a) ? !!this.unsaved.get(a.characterId)?.items && this.unsaved.get(a.characterId)!.a === a : a.invDirty);
     return this.queue(list.map(a => a.characterId), () => this.fenced ? Promise.reject(new Error('this process stopped saving')) : this.chars.savePositions(JSON.parse(JSON.stringify(list.map(a => ({ id: a.characterId, x: a.s.x, y: a.s.y, sect: a.s.sect ?? 0, town: a.info.town, stam: a.s.stam, hotbar: a.hotbar, ignores: a.ignores, law: a.ch ? this.world.lawRow(a) : undefined, pets: a.ch && itemsBehind(a) ? undefined : this.world.savedPets(a), greenhand: a.gh,   // UOR-5a: while an item write is pending, the pet rows go with it
       combat: a.ch && !itemsBehind(a) ? this.progressOf(a) : undefined })))), fence),
       e => { if (this.refusedWrite(e, realmId)) return; for (const a of list) { if (this.gone(a)) this.mark(a, 'pos', true); else a.dirty = true; } this.log.error({ err: e.message }, 'saving positions failed'); },
@@ -1021,6 +1021,7 @@ export class Gateway implements PageWorld {
     const id = c.characterId!, e = this.presence.get(id);
     const refuse = (reason: string) => { this.world.metrics.reject('refused:help'); this.send(c, 'combat', { k: 'refused', what: 'help', reason }, reqId, true); };
     if (!e || e.conn !== c) return refuse('Not in the world.');
+    if (p.op === 'status') this.world.helpOpened(id);   // Stage 8 starter lesson: Where to Turn (the Help page opened)
     if (!this.pages) return refuse('Game Masters cannot be paged on this server.');
     if (p.op === 'stop') { if (!this.stopStuck(id, 'You stay where you are.')) refuse('You are not waiting to be helped to a town.'); return; }
     if (this.helpBusy.has(id)) return refuse('Your last help request is still being handled.');

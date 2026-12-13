@@ -172,3 +172,15 @@ test('pets leave with their owner and come back beside them; one told to stay wa
   assert.deepEqual(back.map(o => o.id).sort(), rows.map((r: any) => r.id).sort(), 'they keep their ids');
   assert.equal(w.pet(b.characterId, { op: 'release', nid: fol.nid }), null); assert.equal(w.petRows(b)!.length, 1); assert.ok(!p.creatures.has(fol));
 });
+
+test('every Bestiary 2.0 kind that is tameable offline is tameable online with the same minimum', () => {
+  const T = SF.SK.B2_TAME as Record<string, [string, number]>; const ids = Object.keys(T);
+  assert.ok(ids.length >= 11, 'the table is not empty');
+  for (const id of ids) {
+    assert.ok(DATA.species[id], id + ' is a server species');
+    assert.equal(tameMin(SF, id), T[id][1], id + ' minimum');
+    assert.equal(SF.SK.DIET[id], SF.SK.DIET[T[id][0]], id + ' eats what its base kind eats');
+    assert.equal(tameRefusal(SF, { type: id, d: DATA.species[id], owned: false, called: false, dist: 2, los: true, skill: 100, angry: false, pets: 0, cdLeft: 0 } as any), null, id + ' can be tamed');
+  }
+  for (const id of ['hare', 'rat', 'deer', 'hound', 'boar', 'wreckcrab', 'bear', 'spider', 'giant_spider', 'snapper', 'dire_wolf']) assert.equal(tameMin(SF, id), SF.SK.TAME_MIN[id]);
+});

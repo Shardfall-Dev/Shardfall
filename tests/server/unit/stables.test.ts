@@ -128,7 +128,7 @@ test('a pack animal is bought at a stablemaster, carries a pack you load and unl
   assert.ok(DATA.species.pack_horse && DATA.species.pack_mule, 'the species are exported');
   const { a, k } = beside(w, 'Dorna', /Rolf/, []); const ch = a.ch; setGold(ch.pack, 600);
   assert.equal(w.counter('Dorna', { op: 'open', at: k.nid }), null);
-  assert.deepEqual(last(out, a, 'counter').stable.sells.map((s: any) => s.t).sort(), ['pack_horse', 'pack_mule']);
+  assert.deepEqual(last(out, a, 'counter').stable.sells.map((s: any) => s.t).sort(), ['horse', 'pack_horse', 'pack_mule']);   // UOR-5c: and the riding horse
   assert.match(String(w.counter('Dorna', { op: 'beast', at: k.nid, itemDef: 'pack_horse' })), /afford/); assert.equal(SF.count(ch.pack, 'gold'), 600);
   assert.match(String(w.counter('Dorna', { op: 'beast', at: k.nid, itemDef: 'boar' })), /no such animal/);
   assert.equal(w.counter('Dorna', { op: 'beast', at: k.nid, itemDef: 'pack_mule' }), null);
