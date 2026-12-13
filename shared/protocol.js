@@ -276,6 +276,11 @@
    'release', id, item } (back into the backpack), { op: 'access', id, box, access } ('owner' | 'coowner' | 'friend' | 'anyone'),
    { op: 'put', id, box, item } and { op: 'take', id, item } (within H.STORE.REACH of the container, as its access allows). The actor
    hears { op: 'done', id, msg } and a fresh { op: 'storage' }.
+   Since build vNEXT (SBX-1a, furniture; no version change): a lock down that is furniture (src/furniture.js SF.FURN) is shown in
+   things with r, its facing, and drawn as the piece itself. Value commands (owner or co-owner, inside, within H.STORE.REACH of it):
+   house { op: 'turn', id, item } (one facing on) and { op: 'nudge', id, item, dir } (dir 'xm' | 'xp' | 'ym' | 'yp': a quarter pace
+   along the floor's x or y axis, never closer than SF.FURN.WALL to the floor's edge). The actor hears { op: 'done' } and a fresh
+   { op: 'storage' }; everyone inside hears the new things.
    Since build vNEXT (MP-08h-05, upkeep and the fall; no version change): the sign's view carries up (owner and co-owners only):
    { week (the weekly fee), purse, room (gold the purse still takes), weeks (prepay limit), unpaid, owed, due (days to the next
    week), quiet (days since a visit), left (days before it falls, or null), noDown, debt, frozen }. Value commands from the sign
@@ -443,7 +448,8 @@
   P.LORE_OPS = ['anatomy', 'evalint', 'forensic', 'spirit', 'beg'];   // MP-05-08d: the knowledge skills on a body (nid), Spirit Speak, Begging from a townsperson (nid)
   P.HIDE_OPS = ['hide', 'stealth', 'stop'];   // MP-05-08a: Hiding (0.7 s standing still), Stealth (quiet steps while hidden), stop a hiding attempt
   P.VENDOR_OPS = ['open', 'place', 'buy', 'stock', 'price', 'take', 'give', 'collect', 'rename', 'dismiss'];   // UOR-4a: player vendors (docs/server/VENDORS.md)
-  P.HOUSE_OPS = ['survey', 'place', 'sign', 'door', 'name', 'doors', 'list', 'unlist', 'eject', 'rekey', 'storage', 'down', 'release', 'secure', 'access', 'put', 'take', 'prepay', 'pay', 'demolish', 'transfer', 'accept', 'decline'];   // MP-08h-06: demolish, transfer (offer), accept / decline (the offer's answer); MP-08h-02: survey, place; MP-08h-03: the sign, the door, the lists, eject, rekey; MP-08h-04: the contents; MP-08h-05: the upkeep (prepay, pay)
+  P.HOUSE_OPS = ['survey', 'place', 'sign', 'door', 'name', 'doors', 'list', 'unlist', 'eject', 'rekey', 'storage', 'down', 'release', 'secure', 'access', 'put', 'take', 'turn', 'nudge', 'prepay', 'pay', 'demolish', 'transfer', 'accept', 'decline'];   // MP-08h-06: demolish, transfer (offer), accept / decline (the offer's answer); MP-08h-02: survey, place; MP-08h-03: the sign, the door, the lists, eject, rekey; MP-08h-04: the contents; MP-08h-05: the upkeep (prepay, pay); SBX-1a: arranging furniture (turn, nudge)
+  P.HOUSE_NUDGE = ['xm', 'xp', 'ym', 'yp'];   // SBX-1a: the four nudges along the floor's axes (src/furniture.js SF.FURN.DIRS)
   P.HOUSE_LISTS = ['coowners', 'friends', 'bans'];
   P.HOUSE_ACCESS = ['owner', 'coowner', 'friend', 'anyone'];   // MP-08h-04: who opens a secure container (shared/housing.js H.ACCESS)
   P.THIEF_OPS = ['snoop', 'steal', 'stop'];   // MP-05-08b: look into someone's pack, steal from it (an item seen, or one at random), stop a steal under way
@@ -706,6 +712,9 @@
           case 'eject': return onlyKeys(p, ['op', 'id', 'nid']) && nid() ? null : 'eject takes id and nid';
           /* MP-08h-04: the house's contents (item, box: item ids; access: who opens a secure container) */
           case 'storage': return onlyKeys(p, ['op', 'id']) ? null : 'storage takes id';
+          /* SBX-1a: a locked-down piece of furniture turned one facing on, or nudged a quarter pace (dir: SF.FURN.DIRS) */
+          case 'turn': return onlyKeys(p, ['op', 'id', 'item']) && P.isUuid(p.item) ? null : 'turn takes id and item';
+          case 'nudge': return onlyKeys(p, ['op', 'id', 'item', 'dir']) && P.isUuid(p.item) && P.HOUSE_NUDGE.includes(p.dir) ? null : 'nudge takes id, item and dir (' + P.HOUSE_NUDGE.join(', ') + ')';
           case 'down': case 'release': case 'take': return onlyKeys(p, ['op', 'id', 'item']) && P.isUuid(p.item) ? null : p.op + ' takes id and item';
           case 'secure': return onlyKeys(p, ['op', 'id', 'item', 'access']) && P.isUuid(p.item) && (p.access === undefined || P.HOUSE_ACCESS.includes(p.access)) ? null : 'secure takes id, item and access (' + P.HOUSE_ACCESS.join(', ') + ')';
           case 'access': return onlyKeys(p, ['op', 'id', 'box', 'access']) && P.isUuid(p.box) && P.HOUSE_ACCESS.includes(p.access) ? null : 'access takes id, box and access (' + P.HOUSE_ACCESS.join(', ') + ')';

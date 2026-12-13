@@ -151,7 +151,7 @@ function hsTap(sx, sy) {
 /* combat { k: 'house' } from the server */
 function hsNews(p) {
   if (p.op === 'add') { hsAdd(p.h); return; }
-  if (p.op === 'remove') { hsRemove(p.id); if (HSU.offer && HSU.offer.id === p.id) hsOfferHide(); if (HSU.signFor === p.id && typeof PANEL !== 'undefined' && PANEL === 'hsign') closePanel(); return; }
+  if (p.op === 'remove') { hsRemove(p.id); HSU.things.delete(p.id); if (typeof fnClear === 'function') fnClear('on:' + p.id); if (HSU.offer && HSU.offer.id === p.id) hsOfferHide(); if (HSU.signFor === p.id && typeof PANEL !== 'undefined' && PANEL === 'hsign') closePanel(); return; }
   if (p.op === 'survey') { HSU.ans = { key: hsKey(p.plan, p.x, p.y, p.side), ok: !!p.ok, msg: String(p.msg || ''), tiles: hsTiles(p.tiles) }; hsBarRender(); return; }
   if (p.op === 'blocked') { HSU.placing = false; if (HSU.on) HSU.ans = { key: HSU.key, ok: false, msg: String(p.msg || ''), tiles: hsTiles(p.tiles) }; log(p.msg || 'The house cannot stand there.', '#ffb070'); hsBarRender(); return; }
   if (p.op === 'placed') { hsStop(); log(p.msg || 'Your house stands.', '#7ee08a'); try { snd('door.wood.close', { key: 'P' }); } catch (e) { } return; }
@@ -163,7 +163,7 @@ function hsNews(p) {
   if (p.op === 'done') { HSU.rekeyArm = false; HSU.demolishArm = false; HSU.giveArm = null; if (p.msg) log(p.msg, '#7ee08a'); return; }
   if (p.op === 'offer') { if (typeof p.id === 'string') { hsOfferShow(p); log((p.from || 'Someone') + ' offers you ' + (p.name || 'a house') + '.', '#e8d8b0'); } return; }   /* MP-08h-06 */
   /* MP-08h-04: the house's lock downs and secure containers where they stand (everyone), and the storage window (you) */
-  if (p.op === 'things') { if (typeof p.id === 'string' && Array.isArray(p.t)) HSU.things.set(p.id, p.t.slice(0, 600)); return; }   // shown on coming in (may come before the house itself)
+  if (p.op === 'things') { if (typeof p.id === 'string' && Array.isArray(p.t)) { HSU.things.set(p.id, p.t.slice(0, 600)); if (typeof fnShow === 'function') fnShow('on:' + p.id, HSU.things.get(p.id)); } return; }   // SBX-1a: its furniture stands as itself   // shown on coming in (may come before the house itself)
   if (p.op === 'storage') { if (!p.s || typeof p.s.id !== 'string') return; HSU.store = p.s; HSU.storeErr = ''; if (typeof PANEL !== 'undefined' && PANEL === 'hstore') renderPanel(true); return; }
   /* MP-08h-05: a week paid, a week that could not be paid, a warning at login, the fall */
   if (p.op === 'upkeep') { if (p.msg) log(String(p.msg), p.warn || /fallen|owes|could not|not seen/.test(String(p.msg)) ? '#ffb070' : '#e8d8b0'); if (typeof PANEL !== 'undefined' && PANEL === 'hsign' && HSU.signFor === p.id) hsSend('house', { op: 'sign', id: p.id }); return; }
@@ -290,11 +290,11 @@ function hsStoreHtml(s) {
   }
   if (co) {
     h += `<div class="sec">Locked down <span class="note">${s.down}/${s.downCap}</span></div>`;
-    h += (s.items || []).map(o => { const t = hsStoreItem(o); return `<div class="row">${rowIcon(t)}<span class="nm">${esc(iname(t))}</span>${hsReach(o, R) ? btn('hsrelease', 'Release', { s: o.id }) : '<span class="note">walk up to it</span>'}</div>`; }).join('') || '<p class="note">Nothing yet.</p>';
+    h += (s.items || []).map(o => { const t = hsStoreItem(o), near = hsReach(o, R); return `<div class="row">${rowIcon(t)}<span class="nm">${esc(iname(t))}</span>${near ? btn('hsrelease', 'Release', { s: o.id }) : '<span class="note">walk up to it</span>'}</div>` + (near && s.inside && SF.FURN && SF.FURN.is(t) && typeof fnArrangeBtns === 'function' ? `<div class="acts">${fnArrangeBtns(t, 'hsarrange', { s: o.id })}</div>` : ''); }).join('') || '<p class="note">Nothing yet.</p>';
     if (s.inside) {
       const used = { down: s.down, secure: s.secure };
       const goods = P.pack.items.filter(i => i && i.sid && !HS.storeItemRefusal(i, SF.ITEMS[i.id]));
-      h += '<div class="sec">From your backpack</div><p class="note">A lock down stays where you stand: nobody picks it up or steals it. A secured lockbox keeps things for the people you choose.</p>';
+      h += '<div class="sec">From your backpack</div><p class="note">A lock down stays where you stand: nobody picks it up or steals it. Furniture can then be turned and moved a little. A secured lockbox keeps things for the people you choose.</p>';
       h += goods.map(i => { const d = SF.ITEMS[i.id], dn = !HS.downRefusal({ role: s.role, inside: true, plan: HSU.houses.get(s.id) ? HSU.houses.get(s.id).v.plan : '', used, it: i, def: d });
         const sc = HS.isBox(i) && !HS.downRefusal({ role: s.role, inside: true, plan: HSU.houses.get(s.id) ? HSU.houses.get(s.id).v.plan : '', used, it: i, def: d, secure: true });
         return dn || sc ? `<div class="row">${rowIcon(i)}<span class="nm">${esc(iname(i))}</span>${dn ? btn('hsdown', 'Lock down', { s: i.sid }) : ''}${sc ? btn('hssecure', 'Secure', { s: i.sid }) : ''}</div>` : ''; }).join('') || '<p class="note">Nothing in your backpack can be locked down.</p>';
@@ -324,6 +324,7 @@ ACT.hsprepay = d => { const s = hsCur(); if (!s) return; const n = parseInt(d &&
 ACT.hsdown = d => hsStoreGo({ op: 'down', item: String(d.s) });
 ACT.hssecure = d => hsStoreGo({ op: 'secure', item: String(d.s) });
 ACT.hsrelease = d => hsStoreGo({ op: 'release', item: String(d.s) });
+ACT.hsarrange = d => hsStoreGo(d.k === 'turn' ? { op: 'turn', item: String(d.s) } : { op: 'nudge', item: String(d.s), dir: String(d.k) });   // SBX-1a: turn or nudge a piece of furniture
 ACT.hsacc = d => hsStoreGo({ op: 'access', box: String(d.b), access: String(d.x) });
 ACT.hsput = d => hsStoreGo({ op: 'put', box: String(d.b), item: String(d.s) });
 ACT.hstake = d => hsStoreGo({ op: 'take', item: String(d.s) });
@@ -335,6 +336,7 @@ function hsDrawThings(g, S) {
   if (!hsIconImg) { hsIconImg = new Image(); hsIconImg.src = BAG_ICONS.src; }
   if (!hsIconImg.complete) return;
   for (const o of t) {
+    if (SF.FURN && SF.FURN.BY[o.d]) continue;   // SBX-1a: furniture stands in the world as itself (src/furniture-ui.js)
     const r = BAG_ICONS.rect[o.d] || (SF.ITEMS[o.d] && SF.ITEMS[o.d].icon && BAG_ICONS.rect[SF.ITEMS[o.d].icon]); if (!r) continue;
     const [x, y] = S(+o.x, +o.y), z = 30 / CAM.f;
     g.globalAlpha = .95; g.drawImage(hsIconImg, r[0], r[1], r[2], r[3], x - z / 2, y - z * .85, z, z); g.globalAlpha = 1;

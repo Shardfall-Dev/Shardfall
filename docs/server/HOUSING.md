@@ -133,6 +133,12 @@ Design section 6. Rules in `shared/housing.js` (`H.STORE`, `storeItemRefusal`, `
   in one container; secures are tinker's lockboxes for now (`H.STORE.BOXES`; house fittings come with MP-08h-10); no gold or bank
   notes (the supply audit counts coin with characters, vendors and banks), only tradeable items, no container with things in it;
   nothing new while the house owes three weeks (`H.condition noNewLockdowns`).
+- **Furniture (SBX-1a, `src/furniture.js` `SF.FURN`)**: a lock down that is furniture can be arranged by the owner or a co-owner
+  standing inside within `H.STORE.REACH` of it: `house { op: 'turn', id, item }` steps its facing (the item's prop `fr`, saved in the
+  row's props) and `{ op: 'nudge', id, item, dir }` (`dir` `xm` | `xp` | `ym` | `yp`) moves it `SF.FURN.STEP` (a quarter pace) along
+  the floor's x or y axis, refused when the new spot is closer than `SF.FURN.WALL` to the floor's edge (the row's x, y). Both are value
+  commands with the same busy rule as release (another character's unsaved change to it refuses), journaled `house.turn` and
+  `house.nudge` with no item moves. The `things` view carries `r`, a piece's facing, when it is not 0. Furniture never blocks walking.
 - **Release goes to the backpack** (not to a loose pile on the floor as the design first said): the item never touches the ground
   row, so a house's contents and the ground never share an item, and a full backpack refuses the release instead of dropping it.
   Loose items dropped on a house floor are ordinary ground piles, but (MP-08h-05) they do not decay while the house stands, up to

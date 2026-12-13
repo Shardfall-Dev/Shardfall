@@ -33,6 +33,7 @@ Progress saves to the browser's local storage. If a save cannot be read, the sta
 - `src/equipment.js` — the equipment rules module (`SF.EQ`): 18 equipment slots, armor families and pieces, material variants (metals, hides, cloth, bone, dragon scale), body-region armor, weight units and carrying capacity, encumbrance, effective attributes, durability and repair risk, the validated item commands (`equipItem`, `unequipItem`, `moveItem`, `dropItem`, `pickupItem`, `splitStack`, `mergeStacks`, `craftItem`, `repairItem`), appearance data and the v0.24 → v0.25 save conversion. No DOM.
 - `src/magery.js` — the Magery rules module (`SF.MAGERY`): the 64 spells (data from `docs/magery/spells.json`), success, resistance, damage, statuses, save migration. No DOM.
 - `src/dyebooks.js` — dye tubs and writable books (`SF.DYE`, `SF.BOOK`): pure rules, run by the game and the server; `src/dyebooks-ui.js` draws the tub and book panels. Design: `docs/design/DYE_TUBS_AND_BOOKS.md`.
+- `src/furniture.js`, `src/furniture-ui.js` — furniture (SBX-1a): the pieces, their items and recipes, turning and nudging (`SF.FURN`, pure, run by the game and the server); the pieces drawn standing in houses and the Storage window's arrange buttons. Design `docs/design/FURNITURE.md`.
 - `src/housing-offline.js` — player houses in the single-player game (MP-08h-08): Oswin Marl's deeds, the survey judged in the game, the house in the save (`houses`, format 11), lock downs, upkeep on play time and the fall. Rules `shared/housing.js`; building, ghost and bar `src/housing-ui.js`.
 - `shared/weather.js`, `src/weather.js` — weather (UOR-9a): seeded regional rain, storms, fog and northern snow (`SF_WEATHER`, shared with the server), drawn and heard by `src/weather.js`; Options → Weather.
 - `shared/deepsea.js`, `src/deepsea.js` — deep-sea fishing (UOR-6d): deep water, its catch, bottled letters, wrecks and the serpent (`SF_DEEPSEA`, shared with the server's `gather.ts`).
@@ -199,6 +200,29 @@ Progress saves to the browser's local storage. If a save cannot be read, the sta
 - `tests/controls-smoke/run.py` — v0.82 movement and targeting in Chrome: the one world speed constant (walk 4.1, run 5.3 tiles a second, shared with the online step), sprint drain 5 a second, holding the right mouse button walks toward the pointer (Shift runs, the pointer steers, release stops, no browser menu over the world, no drift on your own feet), keyboard walking, left click still selects, and the red outline on the creature you attack (a selected one keeps its ring only; name height still measured): `python3 tests/controls-smoke/run.py Shardfall_v0.113.html`
 - `tests/gm-smoke/clips.py` — gear graphics beyond idle (Stage 6b) in Chrome: every weapon, armour set, clip, direction and body through the real renderer; art gaps graded against `tests/gm-smoke/clips_baseline.json`: `python3 tests/gm-smoke/clips.py Shardfall_v0.131.html [chrome] [--shots DIR] [--update-baseline]`
 - `tests/los-smoke/run.py` — line of sight in Chrome through real mouse, touch and key events at desktop and phone sizes: a held spell (at a creature and at the ground), a bow shot, the Attack button's aim assist and the Q target cycle are refused behind a wall and work in the open, with the wall both placed by the test and a real building wall found in the world: `python3 tests/los-smoke/run.py Shardfall_v0.120.html`
+
+## vNEXT — Furniture: carpenters furnish houses, and pieces can be turned and moved
+
+First step of SBX-1 from the second sandbox audit (`docs/design/SANDBOX_AUDIT_2.md`), under the owner's standing "full blast" go-ahead:
+houses stood empty because Carpentry made no furniture. Now it does, offline and online. Design: `docs/design/FURNITURE.md`.
+
+- **25 pieces** (`src/furniture.js`, `SF.FURN`): Carpentry makes the stool, stacked crates, plain bench, wooden chair, wooden chest,
+  barrels, small table, cabinet, long table, round tavern table, ale keg, bottle rack, cushioned settle, pantry shelf, writing desk,
+  bookcase, curio shelf, bed, folding screen and laid banquet table (skill 0 to 70, at a workbench with a knife, from pine, some with
+  iron shards or cloth); Tailoring makes a woven rug, a bordered red rug and a dress form; Tinkering a candelabra and a standing mirror.
+  Each is an ordinary tradeable item (it can go on a player vendor); merchants do not buy furniture (`nosell`).
+- **In a house** a locked-down piece stands as itself (`src/furniture-ui.js`: a placed, depth-sorted piece, the town kit's and the
+  interiors' own paintings; a rug lies under everything), not as a floating icon. The Storage window turns it (chairs four ways, most
+  pieces two: the second facing is the painting mirrored) and nudges it a quarter pace along the floor, never closer than 0.3 to a
+  wall. A piece counts as one lock down. Furniture does not block walking, like the town's own benches and barrels.
+- **Online**: `house { op: 'turn' | 'nudge' }` (value commands, owner and co-owners, journaled), the facing saved in the item's props,
+  the spot in the row's x, y (`docs/server/HOUSING.md`); the `things` view carries `r`. No protocol version change, no migration.
+- **Offline**: the facing rides the item in the house's save (format 11 unchanged; older saves load as they are).
+- 25 new backpack icons (pack v1.0.8, cut from the same paintings by `tools/furniture/make_icons.py`). No Ludo credits spent.
+- Not in this step: home crafting stations (forge, anvil, loom, oven) as lock downs (SBX-1b); furniture as containers.
+- Tests: `tests/server/unit/housing.test.ts` (SBX-1a: protocol, recipes, turn and nudge, journal, restart),
+  `tests/housing-smoke/furniture.py` (run by `tests/housing-smoke/run.py`: crafted, drawn as itself, turned, nudged, stopped by the
+  wall, released, save and reload, the online view).
 
 ## v0.294 — Road quests: mid-level work in Mynoc, Vespar, Brackenwold, Moonglen and the outer fields
 

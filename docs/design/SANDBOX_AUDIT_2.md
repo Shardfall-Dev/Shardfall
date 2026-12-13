@@ -112,7 +112,7 @@ authority, shared rules in `shared/`). Models per `docs/AI_TEAM_ROUTING.md`.
 
 | Row | Task | Model | Notes |
 | --- | --- | --- | --- |
-| SBX-1a | Furniture items and Carpentry recipes; furniture as house lock downs with turn and nudge | Opus medium | reuse town furniture sprites; conservation test for lock downs |
+| SBX-1a | Furniture items and Carpentry recipes; furniture as house lock downs with turn and nudge | Opus medium | reuse town furniture sprites; conservation test for lock downs. **Built** (`docs/design/FURNITURE.md`) |
 | SBX-1b | Home crafting stations (forge, anvil, loom, oven) as lock downs, usable by owner, co-owners and friends | Opus medium | station checks in `SF.RECIPES` |
 | SBX-2 | Public house setting, visitor recall from a locked-down rune tome | Opus medium + security review | ban list still wins; travel refusals inside other houses stay for marking |
 | SBX-3 | Work orders: keeper hands out orders, filling, points, reward table | Opus medium (system) then Sonnet (reward content) | after the owner's yes |

@@ -59,13 +59,16 @@ const hoOf = d => d && d.house ? hoById(d.house) : null;
 function hoRaise(h) {
   const rec = hsBuild({ id: h.id, plan: h.plan, x: h.x, y: h.y, side: h.side, name: h.name, owner: P.name }, true); if (!rec) return false;
   h.rec = rec; const d = rec.door; if (d) { d.house = h.id; setDoor(d, !!h.door); }
+  hoFurn(h);   // SBX-1a: its furniture stands where it was set
   return true;
 }
 function hoRaze(h) {
   const rec = h.rec; if (!rec) return; const d = rec.door;
   if (d) { const i = DOORS.indexOf(d); if (i >= 0) DOORS.splice(i, 1); for (const [k, a] of DOORK) { const j = a.indexOf(d); if (j >= 0) { a.splice(j, 1); if (!a.length) DOORK.delete(k); } } if (P.cx && P.cx.doors) delete P.cx.doors[d.key]; for (const o of DOORS) delete o._i; }
-  hsUnbuild(rec); h.rec = null;
+  hsUnbuild(rec); h.rec = null; if (typeof fnClear === 'function') fnClear('off:' + h.id);
 }
+/* SBX-1a: the house's locked-down furniture drawn as the pieces themselves (src/furniture-ui.js) */
+function hoFurn(h) { if (typeof fnShow === 'function') fnShow('off:' + h.id, h.things); }
 /* whoever stands on the footprint or against its walls steps out to the door */
 function hoClear(h) {
   const rs = hoRects(h), q = HOX.outside(HOX.doorOf(h.plan, h.x, h.y, h.side)), M = HOX.MARGIN;
@@ -135,6 +138,7 @@ function hoFrame(g, S) {
   if (!P || typeof BAG_ICONS === 'undefined') return; const here = HO.list.find(o => hoInside(o, P.x, P.y)); if (!here || !here.things.length) return;
   if (!HO.icons) { HO.icons = new Image(); HO.icons.src = BAG_ICONS.src; } if (!HO.icons.complete) return;
   for (const t of here.things) {
+    if (SF.FURN && SF.FURN.is(t.it)) continue;   // SBX-1a: furniture stands in the world as itself (src/furniture-ui.js)
     const def = SF.ITEMS[t.it.id], r = BAG_ICONS.rect[t.it.id] || (def && def.icon && BAG_ICONS.rect[def.icon]); if (!r) continue;
     const [x, y] = S(t.x, t.y), z = 30 / CAM.f; g.globalAlpha = .95; g.drawImage(HO.icons, r[0], r[1], r[2], r[3], x - z / 2, y - z * .85, z, z); g.globalAlpha = 1;
   }
@@ -167,9 +171,9 @@ function hoStoreRefusal(it) {
 }
 function hoStorePanel() {
   const h = hoCur(); if (!h) return null; const p = HOX.plan(h.plan), inside = hoInside(h, P.x, P.y), c = HOX.condition(h.up, GT);
-  let s = `<p class="note">Lock downs ${h.things.length}/${p.lockdowns}. A lock down stays where you stood when you set it down.${c.noNewLockdowns ? ' The house owes three weeks of upkeep: nothing more can be locked down until it is paid.' : ''}</p>`;
+  let s = `<p class="note">Lock downs ${h.things.length}/${p.lockdowns}. A lock down stays where you stood when you set it down; furniture can then be turned and moved a little.${c.noNewLockdowns ? ' The house owes three weeks of upkeep: nothing more can be locked down until it is paid.' : ''}</p>`;
   if (!inside) s += '<p class="note">Step inside to set things down or take them up.</p>';
-  s += h.things.map((t, i) => `<div class="row">${rowIcon(t.it)}<span class="nm">${esc(iname(t.it))}</span>${inside ? btn('horelease', 'Release', { i }) : ''}</div>`).join('') || '<p class="note">Nothing is locked down yet.</p>';
+  s += h.things.map((t, i) => `<div class="row">${rowIcon(t.it)}<span class="nm">${esc(iname(t.it))}</span>${inside ? btn('horelease', 'Release', { i }) : ''}</div>` + (inside && SF.FURN && SF.FURN.is(t.it) && typeof fnArrangeBtns === 'function' ? `<div class="acts">${fnArrangeBtns(t.it, 'hoarrange', { i })}</div>` : '')).join('') || '<p class="note">Nothing is locked down yet.</p>';
   if (inside && !c.noNewLockdowns && h.things.length < p.lockdowns) {
     const goods = P.pack.items.filter(it => it && !hoStoreRefusal(it));
     s += '<div class="sec">From your backpack</div>' + (goods.map(it => `<div class="row">${rowIcon(it)}<span class="nm">${esc(iname(it))}</span>${btn('hodown', 'Lock down', { u: it.uid })}</div>`).join('') || '<p class="note">Nothing in your backpack can be locked down.</p>');
@@ -186,12 +190,20 @@ function hoDown(u) {
   if (h.things.length >= p.lockdowns) return log(`This house holds ${p.lockdowns} lock downs.`, '#ffb070');
   const why = hoStoreRefusal(it); if (why) return log(why, '#ffb070');
   P.pack.items.splice(P.pack.items.indexOf(it), 1); P.pack.ver++; h.things.push({ it, x: Math.round(P.x * 100) / 100, y: Math.round(P.y * 100) / 100 });
-  log(`You lock down ${iname(it)}.`, '#e8d8b0'); save(); renderPanel(true);
+  log(`You lock down ${iname(it)}.`, '#e8d8b0'); hoFurn(h); save(); renderPanel(true);
 }
 function hoRelease(i) {
   const h = hoCur(); if (!h || !hoInside(h, P.x, P.y)) return; const t = h.things[+i]; if (!t) return;
   const r = SF.addItem(P.pack, t.it, cap()); if (!r.ok) return log('Your pack is full: ' + r.reason + '.', '#ffb070');
-  h.things.splice(+i, 1); log(`You take up ${iname(t.it)}.`, '#e8d8b0'); save(); renderPanel(true);
+  h.things.splice(+i, 1); log(`You take up ${iname(t.it)}.`, '#e8d8b0'); hoFurn(h); save(); renderPanel(true);
+}
+/* SBX-1a: turn a locked-down piece one facing on, or nudge it a quarter pace (k: 'turn' or a SF.FURN.DIRS key), the realm's rules */
+function hoArrange(i, k) {
+  const h = hoCur(), F = SF.FURN; if (!h || !F) return; const t = h.things[+i]; if (!t) return;
+  const why = F.arrangeRefusal({ role: 'owner', inside: hoInside(h, P.x, P.y), near: Math.hypot(t.x - P.x, t.y - P.y) <= HOX.STORE.REACH, it: t.it }); if (why) return log(why, '#ffb070');
+  if (k === 'turn') { const fr = F.turned(t.it); if (fr === F.facing(t.it)) return log('It looks the same from every side.', '#ffb070'); if (fr) t.it.fr = fr; else delete t.it.fr; }
+  else { const to = F.nudged((tx, ty) => HOX.inside(hoRects(h), tx, ty), t.x, t.y, k); if (!to) return log('It will not go any further that way.', '#ffb070'); t.x = to.x; t.y = to.y; }
+  hoFurn(h); save(); renderPanel(true);
 }
 function hoDemolish() {
   const h = hoCur(); if (!h) return; if (HO.arm !== 'down') { HO.arm = 'down'; return renderPanel(true); } HO.arm = '';
@@ -247,5 +259,5 @@ function hoLoad(rows) {
 
 Object.assign(PANELS, { hoarch: hoArchPanel, hosign: hoSignPanel, hostore: hoStorePanel });
 Object.assign(ACT, { hobuy: d => hoBuy(d.k), hosell: d => hoSell(d.u), honame: hoRename, hopay: hoPay, hoprepay: hoPrepay, hodemolish: hoDemolish,
-  hostore: () => { HO.arm = ''; uiOpen('hostore'); }, hosignback: () => uiOpen('hosign'), hodown: d => hoDown(d.u), horelease: d => hoRelease(d.i) });
-if (window.__SF) Object.assign(window.__SF, { HO, hoMask, hoCheck, hoPlace, hoRaise, hoRaze, hoTick, hoFall, hoSave, hoLoad, hoSignNear, hoSignPanel, hoStorePanel, hoArchPanel, hoBuy, hoSell, hoDown, hoRelease, hoDemolish, hoPay, hoPrepay });
+  hostore: () => { HO.arm = ''; uiOpen('hostore'); }, hosignback: () => uiOpen('hosign'), hodown: d => hoDown(d.u), horelease: d => hoRelease(d.i), hoarrange: d => hoArrange(d.i, d.k) });
+if (window.__SF) Object.assign(window.__SF, { HO, hoMask, hoCheck, hoPlace, hoRaise, hoRaze, hoTick, hoFall, hoSave, hoLoad, hoSignNear, hoSignPanel, hoStorePanel, hoArchPanel, hoBuy, hoSell, hoDown, hoRelease, hoArrange, hoFurn, hoDemolish, hoPay, hoPrepay });

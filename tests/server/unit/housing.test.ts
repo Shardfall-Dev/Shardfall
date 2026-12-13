@@ -917,3 +917,62 @@ test('MP-08h-06 review H1: a refused house trade whose traders\' belongings chan
   giveItem(b, 'dagger');   // something reached the buyer after the commit (a death, a thief...)
   assert.equal(w.houseRefused(h.id, b), true); assert.equal(fenced, 'Lord', 'the process stops serving rather than copy anything');
 });
+
+/* ---------- SBX-1a: furniture (src/furniture.js SF.FURN) ---------- */
+test('SBX-1a protocol: turn and nudge are validated', () => {
+  const ok = (p: any) => P.parseClient(JSON.stringify({ v: P.PROTOCOL_VERSION, type: 'house', p })).ok;
+  const id = '11111111-1111-4111-8111-111111111111', it = '22222222-2222-4222-8222-222222222222';
+  for (const p of [{ op: 'turn', id, item: it }, ...['xm', 'xp', 'ym', 'yp'].map(dir => ({ op: 'nudge', id, item: it, dir }))]) assert.ok(ok(p), JSON.stringify(p));
+  for (const p of [{ op: 'turn', id }, { op: 'turn', id, item: it, dir: 'xm' }, { op: 'nudge', id, item: it }, { op: 'nudge', id, item: it, dir: 'up' }, { op: 'nudge', id, item: 'x', dir: 'xm' }])
+    assert.equal(ok(p), false, JSON.stringify(p));
+});
+
+test('SBX-1a: furniture is crafted by Carpentry (and Tailoring, Tinkering), is tradeable, never sold to a merchant, and is a lock down', () => {
+  const F = SF.FURN; assert.ok(F.LIST.length >= 20);
+  for (const [id] of F.LIST) {
+    const d = SF.ITEMS[id], r = SF.RECIPE[id]; assert.ok(d && d.trade && d.nosell && d.cat === 'furniture', id);
+    assert.ok(r && r.out === id && r.station === 'bench' && ['carpentry', 'tailoring', 'tinkering'].includes(r.skill), id + ' recipe');
+    for (const k of Object.keys(r.inputs)) assert.ok(SF.ITEMS[k], id + ' input ' + k);
+    assert.equal(H.downRefusal({ role: 'owner', inside: true, plan: 'cottage_timber', used: { down: 0, secure: 0 }, it: { id, qty: 1 }, def: d }), null, id + ' locks down');
+  }
+  assert.ok(F.LIST.filter((r: any) => r[3] === 'carpentry').length >= 15, 'mostly Carpentry');
+  const ch = { name: 'Joiner', skills: { carpentry: 900 }, pack: { items: [SF.newItem('pine', 20), SF.newItem('knife', 1)], ver: 0 } } as any;
+  const plan = SF.craftPlan(ch, ch.pack, SF.RECIPE.fn_chair, null, null); assert.ok(plan.ok, plan.reason);
+  const res = SF.craftAttempt(ch, ch.pack, plan, () => 0, null, {}); assert.ok(res.success); assert.equal(SF.count(ch.pack, 'fn_chair'), 1); assert.equal(SF.count(ch.pack, 'pine'), 16);
+  // turning cycles through the facings; nudging keeps clear of the walls
+  const chair = { id: 'fn_chair', qty: 1 } as any; assert.equal(F.facing(chair), 0); assert.equal(F.turned(chair), 1); chair.fr = 3; assert.equal(F.turned(chair), 0);
+  assert.equal(F.turned({ id: 'fn_stool', qty: 1 }), 0, 'a stool looks the same every way');
+  const floor = (x: number, y: number) => x >= 10 && x < 15 && y >= 20 && y < 26;
+  assert.equal(JSON.stringify(F.nudged(floor, 12.5, 22.5, 'xp')), '{"x":12.75,"y":22.5}'); assert.equal(JSON.stringify(F.nudged(floor, 12.5, 22.5, 'ym')), '{"x":12.5,"y":22.25}');
+  assert.equal(F.nudged(floor, 10.3, 22.5, 'xm'), null, 'not into the wall'); assert.equal(F.nudged(floor, 12.5, 22.5, 'up'), null);
+  assert.match(F.arrangeRefusal({ role: 'friend', inside: true, near: true, it: chair })!, /owner or a co-owner/);
+  assert.match(F.arrangeRefusal({ role: 'owner', inside: true, near: true, it: { id: 'dagger', qty: 1 } })!, /furniture/);
+});
+
+test('SBX-1a: the owner turns and nudges a locked-down piece; those inside see its facing; it is saved and comes back after a restart', async () => {
+  const env = await stored(60); const { w, a, h, s, store, out } = env; inside(w, a, s);
+  const f = hjoin(w, 'Pal', s.st.x, s.st.y); h.lists.friends.push('Pal'); inside(w, f, s);
+  const chair = giveItem(a, 'fn_chair'), dagger = giveItem(a, 'dagger');
+  assert.equal(w.house('Lord', { op: 'down', id: h.id, item: chair.sid }), null); assert.equal(w.house('Lord', { op: 'down', id: h.id, item: dagger.sid }), null);
+  await commit(env, 'Lord');
+  assert.match(w.house('Lord', { op: 'turn', id: h.id, item: dagger.sid })!, /furniture/);
+  assert.match(w.house('Pal', { op: 'turn', id: h.id, item: chair.sid })!, /owner or a co-owner/);
+  assert.equal(w.house('Lord', { op: 'turn', id: h.id, item: chair.sid }), null);
+  assert.equal(h.store.get(chair.sid)!.it.fr, 1);
+  const th = lastHouse(out, a, 'things'); assert.ok(th.t.some((o: any) => o.d === 'fn_chair' && o.r === 1), 'those inside see the new facing');
+  const x0 = h.store.get(chair.sid)!.x;
+  await commit(env, 'Lord');
+  const p0 = { x: a.s.x, y: a.s.y }; a.s.x = s.x + .6; a.s.y = s.y + .6; (w as any).place(a);
+  if (Math.hypot(x0 - a.s.x, h.store.get(chair.sid)!.y - a.s.y) > H.STORE.REACH) assert.match(w.house('Lord', { op: 'nudge', id: h.id, item: chair.sid, dir: 'xp' })!, /Walk up/);
+  a.s.x = p0.x; a.s.y = p0.y; (w as any).place(a);
+  assert.match(w.house('Pal', { op: 'turn', id: h.id, item: chair.sid })!, /owner or a co-owner/);
+  assert.equal(w.house('Lord', { op: 'nudge', id: h.id, item: chair.sid, dir: 'xp' }), null); assert.equal(h.store.get(chair.sid)!.x, Math.round((x0 + .25) * 100) / 100);
+  const l = await commit(env, 'Lord'); assert.equal(l[0].row!.x, h.store.get(chair.sid)!.x); assert.equal((l[0].row!.props as any).fr, 1);
+  let n = 0; while (w.house('Lord', { op: 'nudge', id: h.id, item: chair.sid, dir: 'xm' }) === null && n < 40) { n++; await commit(env, 'Lord'); }
+  assert.ok(n < 40, 'the wall stops it'); assert.match(w.house('Lord', { op: 'nudge', id: h.id, item: chair.sid, dir: 'xm' })!, /no further|not go any further|Walk up/);
+  const t = h.store.get(chair.sid)!; assert.ok(H.inside(H.rects(h.plan, h.x, h.y, h.side), Math.floor(t.x - SF.FURN.WALL), Math.floor(t.y)), 'still clear of the wall');
+  const rows = env.L.takeCharacter('Lord'); assert.ok(rows.some(r => r.op === 'house.turn') && rows.some(r => r.op === 'house.nudge'), 'journaled');
+  for (const r of store.rows) { r.owner_id = uid(); r.account_id = uid(); }
+  const { w: w2 } = hworld(store); await w2.loadHouses('realm');
+  const t2 = w2.housesOf('realm').get(h.id)!.store.get(chair.sid)!; assert.equal(t2.it.fr, 1); assert.equal(t2.x, t.x);
+});

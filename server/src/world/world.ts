@@ -224,13 +224,13 @@ const DOOR_REACH = 2.6, DOOR_CD = .45;
 /* MP-08h-03: the house commands that change a standing house from its sign (value commands), and what every house command carries */
 const HOUSE_EDITS = new Set(['name', 'doors', 'list', 'unlist', 'eject', 'rekey', 'prepay', 'pay']);   // MP-08h-05: prepay, pay (the upkeep)
 const hr2 = (n: number) => Math.round(n * 100) / 100;   // MP-08h-04: a place on a house floor, to the centimetre
-const HOUSE_STORE = new Set(['down', 'release', 'secure', 'access', 'put', 'take']);   // MP-08h-04: the house's contents
+const HOUSE_STORE = new Set(['down', 'release', 'secure', 'access', 'put', 'take', 'turn', 'nudge']);   // MP-08h-04: the house's contents; SBX-1a: arranging furniture
 /* MP-08h-05 (review M3): stacks kept on all house floors of a realm together, well under ITEMS.maxPileItems (4000), so kept floors never
    stop drops elsewhere and the ground row stays bounded */
 export const HOUSE_FLOOR_KEEP = 1000;
 /* MP-08h-05: a house that fell and the write that removes it (its ruin piles are in transit by key until that write commits) */
 export interface HouseFall { id: string; realmId: string; key: string; piles: string[]; why: 'unpaid' | 'visit' }
-export interface HouseCmd { op: string; gold?: number; id?: string; deed?: string; x?: number; y?: number; side?: string; name?: string; open?: boolean; list?: string; nid?: number; ref?: string; item?: string; box?: string; access?: string }
+export interface HouseCmd { op: string; gold?: number; id?: string; deed?: string; x?: number; y?: number; side?: string; name?: string; open?: boolean; list?: string; nid?: number; ref?: string; item?: string; box?: string; access?: string; dir?: string }
 const GUARD_SPELLS = new Set(['direct', 'delayed_hit', 'conditional_hit', 'shared_damage']);   // BW-07: the spells that harm a side's hired guard (castAtGuard)
 const FRIEND_TGT = new Set(['friend', 'anchor']);   // MP-05-07c: the target kinds that may name a pet (magic.js TGT_TEXT: yourself, a pet or a creature; an area's anchor)
 /* MP-02-02 (rule 7): world rows that must be written in the same transaction as a character's items */
@@ -2412,7 +2412,7 @@ export class World {
     for (const h of m.values()) stamp(SF, [...h.store.values()].map(t => t.it));
   }
   /* what everyone in the realm sees of a house's lock downs and secure containers: the item kind and where it stands, never an id */
-  private houseThingsView(h: House) { const out: { d: string; x: number; y: number; s?: 1 }[] = []; for (const t of h.store.values()) if (t.st !== 'in') out.push(t.st === 'secure' ? { d: t.it.id, x: hr2(t.x), y: hr2(t.y), s: 1 } : { d: t.it.id, x: hr2(t.x), y: hr2(t.y) }); return out; }
+  private houseThingsView(h: House) { const out: { d: string; x: number; y: number; s?: 1; r?: number }[] = []; const F = this.SF.FURN; for (const t of h.store.values()) if (t.st !== 'in') out.push(t.st === 'secure' ? { d: t.it.id, x: hr2(t.x), y: hr2(t.y), s: 1 } : F && F.is(t.it) && F.facing(t.it) ? { d: t.it.id, x: hr2(t.x), y: hr2(t.y), r: F.facing(t.it) } : { d: t.it.id, x: hr2(t.x), y: hr2(t.y) }); return out; }   // SBX-1a: r, a piece of furniture's facing
   /* the house items this character changed that the database does not hold yet: every write of the character carries them */
   houseItemWrites(characterId: string): HouseItemWrite[] {
     const out: HouseItemWrite[] = [];
@@ -2494,6 +2494,21 @@ export class World {
         t.acc = cmd.access as HS.Access; this.houseTouch(h, sid, a);
         journal('access', [], { box: sid, access: t.acc });
         return done('It now opens for ' + HS.ACCESS_N[t.acc] + '.');
+      }
+      case 'turn': case 'nudge': {   // SBX-1a: a piece of furniture turned one facing on, or nudged a quarter pace (src/furniture.js SF.FURN)
+        const F = SF.FURN, sid = String(cmd.item || ''), t = h.store.get(sid); if (!t || t.st !== 'down') return 'That is not locked down here.';
+        const why = F.arrangeRefusal({ role, inside, near: near(t), it: t.it }); if (why) return why;
+        if (this.houseBusy(h, sid, a)) return 'Someone else\'s change to that is still being saved. Try again in a moment.';
+        if (cmd.op === 'turn') {
+          const fr = F.turned(t.it); if (fr === F.facing(t.it)) return 'It looks the same from every side.';
+          if (fr) t.it.fr = fr; else delete t.it.fr; this.houseTouch(h, sid, a);
+          journal('turn', [], { item: sid, fr });
+          return done('You turn the ' + this.itemName(t.it) + '.');
+        }
+        const to = F.nudged((tx: number, ty: number) => HS.inside(rs, tx, ty), t.x, t.y, String(cmd.dir || '')); if (!to) return 'It will not go any further that way.';
+        t.x = to.x; t.y = to.y; this.houseTouch(h, sid, a);
+        journal('nudge', [], { item: sid, x: to.x, y: to.y });
+        return done('You move the ' + this.itemName(t.it) + '.');
       }
       case 'put': {
         const box = String(cmd.box || ''), b = h.store.get(box); if (!b || b.st !== 'secure') return 'That is not a secure container here.';
