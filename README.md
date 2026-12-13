@@ -200,6 +200,24 @@ Progress saves to the browser's local storage. If a save cannot be read, the sta
 - `tests/gm-smoke/clips.py` — gear graphics beyond idle (Stage 6b) in Chrome: every weapon, armour set, clip, direction and body through the real renderer; art gaps graded against `tests/gm-smoke/clips_baseline.json`: `python3 tests/gm-smoke/clips.py Shardfall_v0.131.html [chrome] [--shots DIR] [--update-baseline]`
 - `tests/los-smoke/run.py` — line of sight in Chrome through real mouse, touch and key events at desktop and phone sizes: a held spell (at a creature and at the ground), a bow shot, the Attack button's aim assist and the Q target cycle are refused behind a wall and work in the open, with the wall both placed by the test and a real building wall found in the world: `python3 tests/los-smoke/run.py Shardfall_v0.120.html`
 
+## vNEXT — Game Master live events online
+
+Sandbox audit 2, row SBX-8 (launch is around Christmas: live events need these). Online Game Masters now run events in the world,
+all audited and all inside the roles of MP-09-02:
+
+- **Moderators** (`event`): start and stop an event; raise a named group of 1-20 creatures of an existing species where they stand
+  (or at a point), despawn it; place heralds (criers) who call the GM's line overhead, once or every N seconds; set out props from
+  the town kit (banners, braziers, stalls…); go unseen (walking and searches keep it, any act shows you). Event creatures act like
+  the wild, are never saved and drop nothing: no loot, no carving, no stealing, no taming, no summons.
+- **Admins** (fresh GM sign-in, a reason): event chests (new items in a pile, an hour on the ground) and groups that carry their
+  loot, both written to the economy journal as `gm_event` sources naming the GM, the reason and the event; one-off rewards are
+  compensations (`/api/gm/grant`) with `event`. A chest's request id is applied once.
+- Stopping an event takes its creatures, heralds and props away; a restart ends every event. Players see props through
+  `welcome.gmdecor` and `combat { k: 'gmdecor' }`.
+- Code: `server/src/gm/events.ts`, `server/src/gm/eventroutes.ts`, `server/src/world/gmevents.ts`; page `src/online.js` (GM menu
+  "Live events"). Tests: `tests/server/gm-events.test.ts`. Docs: `docs/server/GAME_MASTER.md` "Live events",
+  `docs/server/ECONOMY_LEDGER.md` (`gm_event`). Independent security review done; its findings are fixed in this change.
+
 ## v0.294 — Road quests: mid-level work in Mynoc, Vespar, Brackenwold, Moonglen and the outer fields
 
 Owner approved ("Tak zrób", 2026-12-13): the starter lessons cover Abeerdoom well, so this pack sends characters with some skill out

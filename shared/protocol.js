@@ -415,7 +415,11 @@
    Since build vNEXT (UOR-5b, pack animals; no version change): the stable view also carries sells [{ t, name, price, wt }]; counter
    { op: 'beast', at, itemDef } buys that pack animal; pet { op: 'pack', nid } answers combat { k: 'pet', ph: 'pack', t, type, items,
    kg, cap }, and pet { op: 'load' | 'unload', nid, item, qty? } moves a stack into or out of it (answered the same way). A pack
-   animal's pet row carries pack (its items). */
+   animal's pet row carries pack (its items).
+   Since build vNEXT (SBX-8, Game Master live events; no version change, nothing new from the client): the welcome carries gmdecor
+   [[event, id, kind, x, y], …], the props of the live events in the realm (town kit sprites, never colliders), and everyone in the
+   realm hears combat { k: 'gmdecor', list } when they change. An event's heralds are folk (ids gmh:<event>:<n>, role crier) who say
+   their lines with folk { nid, say }; its creatures are ordinary creatures with the name the GM gave them. */
 (function (root, factory) {
   const P = factory();
   if (typeof module !== 'undefined' && module.exports) module.exports = P; else root.SF_PROTOCOL = P;

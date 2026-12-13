@@ -71,6 +71,8 @@ import HS = require('../../../shared/housing');   // MP-08h-02, player housing
 import { HOUSING, applyHouses, footDistance, houseFromRow, houseAtPoint, listRef, newHouseKeyId, thingFromRow, type House, type HouseStore, type HousingMask, type HouseThing, type HouseItemWrite } from './housing';
 import { ignores as ignoresOf } from './ignore';   // MP-08b: an ignored player's party invitation is dropped silently
 import { Escorts, escortPayload, type Journey } from './escort';   // UOR-1d: escort travellers
+import { GmEvents, type GmEvent, type GmEventsHost } from './gmevents';   // SBX-8: Game Master live events
+import { GM_EVENT, chestItems, cleanName, type ChestCmd } from '../gm/events';
 import { Guilds, GUILD, LINES as GUILD_LINES, cleanTitle, cleanCharter, isRank, type Guild, type GuildCmd, type RelKind } from './guilds';   // MP-08c
 import { Banner, BANNER, type BannerCmd, type Stone, type StdNews } from './banner';   // BW-03/04: the banner war
 /* BW-05: the key of the hashed addresses the anti-farm rule compares (never kept in the clear)
@@ -171,6 +173,7 @@ export interface Actor {
   stealing?: StealTask | null; snooped?: number;
   /* MP-05-06b: Veil of Invisibility (veil.ts): hidden by the spell until it ends, moves, arms, is hurt or is revealed */
   veil?: Veil | null;
+  gmHidden?: boolean;   // SBX-8: a Game Master unseen (hidden that walking and searching do not break; any act shows it). Never saved.
   /* the PvP law (law.ts, docs/design/PVP_LAW.md): its flag and counts as saved (taken in at add, kept here once it left the realm's
      law at remove), its notoriety as last told, who harmed it in the aggression window, and its report on death */
   law?: LawState; noto?: Noto; harm?: Map<string, number>; report?: Report | null;
@@ -308,6 +311,7 @@ export class World {
   private bannerAsks = new Map<string, { side: 'oath' | 'pact'; until: number }>();   // a guildmaster who has seen who cannot follow the guild
   private boardBooks = new Map<string, any>();   // UOR-9b: each realm's notice boards (src/boards.js SF.BOARD, saved by boards.ts)
   readonly escorts = new Escorts();   // UOR-1d: the journeys characters are on (nothing of them is saved)
+  readonly gmEvents: GmEvents = new GmEvents(this.gmHost());   // SBX-8: Game Master live events (nothing of them is saved)
   wall: () => number = () => Date.now();   // wall-clock ms: notices expire and travellers' offers turn by it (a test sets its own)
   private guildCds = new Map<string, number>();
   /* MP-08c: a founding is saved only by the living world's write (the gold with the guild row): Living sets this; without it no charter */
@@ -640,7 +644,7 @@ export class World {
   }
   setCtx(characterId: string, ctx: MV.MoveCtx) { const a = this.actors.get(characterId); if (a) { a.ctx = ctx; a.s.stam = Math.min(a.s.stam, ctx.stamMax); } }
   /* the public face of an actor for actor.enter */
-  enterPayload(b: Body) { return b.kind === 'creature' ? this.creaturePayload(b) : b.kind === 'remains' ? this.remainsPayload(b) : b.kind === 'npc' ? this.keeperPayload(b) : b.kind === 'folk' ? ((b as Folk).d.id.startsWith('esc:') ? escortPayload(b as Folk) : this.folk.get(b.realmId)!.payload(b as Folk)) : b.kind === 'guard' ? ((b as Guard).bs ? guardPayload(b as Guard) : this.watches.get(b.realmId)!.payload(b as Guard)) : this.playerPayload(b); }
+  enterPayload(b: Body) { return b.kind === 'creature' ? this.creaturePayload(b) : b.kind === 'remains' ? this.remainsPayload(b) : b.kind === 'npc' ? this.keeperPayload(b) : b.kind === 'folk' ? ((b as Folk).d.id.startsWith('esc:') || (b as Folk).d.id.startsWith('gmh:') ? escortPayload(b as Folk) : this.folk.get(b.realmId)!.payload(b as Folk)) : b.kind === 'guard' ? ((b as Guard).bs ? guardPayload(b as Guard) : this.watches.get(b.realmId)!.payload(b as Guard)) : this.playerPayload(b); }
   keeperPayload(k: Keeper) { const v = k.post.kind === 'vendor' ? this.vendorOfKeeper(k) : null; return { kind: 'npc', nid: k.nid, x: r3(k.s.x), y: r3(k.s.y), sect: 0, role: k.post.role, name: k.post.name, counter: k.post.kind, town: k.post.town, ...(v && v.quit ? { quit: true } : {}) }; }   // UOR-4a: a player vendor that quit
   remainsPayload(r: Remains) { return { kind: 'remains', nid: r.nid, x: r3(r.s.x), y: r3(r.s.y), sect: r.s.sect, name: r.name, mon: r.mon, pile: r.pile, owner: r.owner, ownerName: r.ownerName, left: Math.max(0, Math.round(r.expires - this.now)), full: r.cont.items.length > 0, ...(r.chest ? { chest: true } : {}), ...(r.carved ? { carved: true } : {}), ...(r.ship ? { ship: shipView(r.ship, this.now) } : {}) }; }   // MP-03-03: never the items; UOR-6: a ship's face
   creaturePayload(c: Creature) { const pt = c.pet, sm = c.summon; return { kind: 'creature', nid: c.nid, type: c.type, name: c.practice ? c.practice.name : c.d.n, x: r3(c.s.x), y: r3(c.s.y), sect: c.s.sect, speed: r3(c.speed), hp: c.hp, max: c.max, ...(pt ? { owner: pt.owner, ownerName: pt.ownerName, order: pt.order, loyal: pt.loyal } : {}), ...(sm ? { summon: sm.sid, wild: sm.wild || undefined, ttl: Math.max(0, Math.round(sm.until - this.now)) } : {}), ...(c.shout ? { say: this.populations.get(c.realmId)?.shoutOf(c) } : {}) }; }   // MP-05-07: a pet says whose; MP-05-06b: a summon which spell; MP-04-04c: an ambusher's shout as it comes out
@@ -674,7 +678,7 @@ export class World {
         if (moved || stair) { a.dirty = true; a.movedAt = this.now; this.place(a); if (tw.hin && tw.hin.size) this.houseWalk(a, tw); }   // MP-08h-03: a banned character never stays inside; an owner's visit
         if (a.veil && (moved > 0 || stair)) this.endVeil(a, VEIL_LINES.ends);   // MP-05-06b: magic.js magicTick, moving ends the veil (a skill-hidden character stays hidden and walks on its quiet steps)
         if (moved > 0 && (a.mg as Meditation).med) this.endMeditate(a, MED_LINES.moved);   // MP-05-06b: game.js onPlayerMoved
-        if (a.hidden && moved > 0) { const why = sprint ? REVEAL.sprint : walkQuiet(this.SF, a.quiet || (a.quiet = { left: 0, acc: 0, used: false }), moved); if (why) this.reveal(a, why); }   // MP-05-08a: game.js onPlayerMoved
+        if (a.hidden && !a.gmHidden && moved > 0) { const why = sprint ? REVEAL.sprint : walkQuiet(this.SF, a.quiet || (a.quiet = { left: 0, acc: 0, used: false }), moved); if (why) this.reveal(a, why); }   // MP-05-08a: game.js onPlayerMoved
       }, () => { a.inputs = []; });   // a character whose step failed drops its queued intents rather than failing on them every tick
       // 1a. characters fight; arrows in flight land; remains decay
       if (this.SF) { for (const a of this.actors.values()) this.guard('fight', () => this.fightStep(a)); for (const a of this.actors.values()) this.guard('magic', () => this.magicStep(a), () => { a.mg.prep = null; a.mg.held = null; }); if (this.impacts.length) this.guard('spells', () => this.impactsStep(), () => { this.impacts = this.impacts.filter(i => i.at > this.now); }); this.guard('shots', () => this.shotsStep(), () => { this.shots = this.shots.filter(sh => sh.at > this.now); }); if (this.bleeding.size) this.guard('procs', () => this.procStep(), () => this.bleeding.clear()); if (this.bleedingPc.size) this.guard('procsPc', () => this.procStepPc(), () => { for (const v of this.bleedingPc) { if (v.wfx) v.wfx.bleed = []; if (v.ch) delete v.ch.manaMul; } this.bleedingPc.clear(); }); if (this.venomed.size) this.guard('venom', () => this.venomStep(), () => { for (const c of this.venomed) c.poison = undefined; this.venomed.clear(); }); if (this.flasks.length) this.guard('flasks', () => this.flaskStep(), () => { this.flasks = this.flasks.filter(f => f.at > this.now); }); if (this.fields.size) this.guard('fields', () => this.fieldStep(), () => { for (const r of this.fields.keys()) COL.setFields(this.worldOf(r), []); this.fields.clear(); }); if (this.tick % 20 === 0) this.guard('decay', () => this.decayStep()); }
@@ -711,6 +715,8 @@ export class World {
       if (this.guildBooks.size && this.tick % 100 === 11) this.guard('guilds', () => this.guildStep());
       // 1a'''. banner war: resign windows that are over (BW-03)
       if ((this.bannerBooks.size || this.wearyPc.size) && this.tick % 100 === 37) this.guard('banner', () => this.bannerStep());
+      // 1a'''. Game Master events: heralds with a repeating line say it again (SBX-8)
+      if (this.gmEvents.events.size && this.tick % 20 === 13) this.guard('gmevents', () => this.gmEvents.step());
       // 1a'''. escort travellers follow their characters; once a second the journeys are looked at (UOR-1d)
       if (this.escorts.journeys.size) this.guard('escort', () => this.escortStep());
       // 1a'''. taming attempts finish (MP-05-07)
@@ -1168,7 +1174,7 @@ export class World {
     this.guard('banner', () => this.bannerFall(a, from));   // BW-05/06: kill points to the enemy who answers for it; a carried standard falls
     this.guard('banner', () => this.bannerWeary(a, by, from));   // BW-04: a sworn character felled by an enemy (or by its own hand) is war-weary
     this.lawDied(a);   // PvP: the victim may report the characters who murdered it (docs/design/PVP_LAW.md)
-    this.tradeLeft(a.characterId, 'died'); a.hp = 0; a.ghost = true; a.ghostAt = this.now; a.hidden = false; a.quiet = null; a.hiding = null; a.stealing = null; a.veil = null; a.armed = 0; a.war = false; a.dirty = true; a.mg.prep = null; a.mg.held = null;
+    this.tradeLeft(a.characterId, 'died'); a.hp = 0; a.ghost = true; a.ghostAt = this.now; a.hidden = false; a.gmHidden = false; a.quiet = null; a.hiding = null; a.stealing = null; a.veil = null; a.armed = 0; a.war = false; a.dirty = true; a.mg.prep = null; a.mg.held = null;
     a.ctx = Object.assign({}, a.ctx, { ghost: true });
     // game.js playerDies: away from protected ground the tradeable belongings stay on the body (SF.deathTransaction)
     const pop = this.populations.get(a.realmId), gh = GH.active(a.gh); const kept = gh || !!(pop && pop.prot(a.s.x, a.s.y));   // a Greenhand keeps the belongings (shared/greenhand.js)
@@ -2326,6 +2332,7 @@ export class World {
       let hit = false; const cx = (x0 + x1) / 2, cy = (y0 + y1) / 2, r = Math.hypot(x1 - x0, y1 - y0) / 2 + 1, found: Actor[] = [];
       this.near(a.realmId, cx, cy, r, b => {
         if (b === a || !(b.s.x >= x0 - .3 && b.s.x < x1 + .3 && b.s.y >= y0 - .3 && b.s.y < y1 + .3)) return;
+        if ((b as any).gmHidden) return;   // SBX-8: a Game Master unseen is not in the way, and is not found
         if ((b as any).hidden) { if (survey) return; if ((b as any).kind === 'player') found.push(b as Actor); }
         hit = true;
       });
@@ -3630,6 +3637,54 @@ export class World {
     a.s.x = q.x; a.s.y = q.y; a.s.sect = 0; a.inputs = []; a.armed = 0; a.changed = true; a.dirty = true; this.place(a);
     return true;
   }
+  /* ---------- SBX-8: Game Master live events (gmevents.ts; the rules and limits in gm/events.ts) ---------- */
+  private gmHost(): GmEventsHost {
+    const inMap = (r: string, x: number, y: number) => { const w = this.worldOf(r); return Number.isFinite(x) && Number.isFinite(y) && x >= 0 && y >= 0 && x < w.W && y < w.H; };
+    return {
+      now: () => this.now, nextNid: () => this.nextNid++,
+      stand: (r, x, y) => { const p = this.populations.get(r); return !!p && inMap(r, x, y) && p.petStand(x, y); },
+      standFolk: (r, x, y) => { if (!inMap(r, x, y)) return false; const w = this.worldOf(r); return COL.canStand(w, x, y) && !COL.houseAt(w, x, y); },
+      spawn: (r, type, x, y, o) => { const p = this.populations.get(r); return p ? p.gmAt(type, x, y, o) : null; },
+      banish: (r, c) => { const p = this.populations.get(r); if (p) p.banish(c); },
+      alive: (r, c) => { const p = this.populations.get(r); return !!p && !c.dead && p.creatures.has(c); },
+      place: f => this.place(f), unplace: f => this.unplace(f),
+      told: (f, say) => { const m = { nid: f.nid, act: f.act, doing: f.doing, say }; for (const v of this.actors.values()) if (v.viewing && v.realmId === f.realmId && v.known.has(f)) this.sink(v, 'folk', m); },
+      decorChanged: r => { const list = this.gmEvents.decorOf(r); for (const v of this.actors.values()) if (v.realmId === r) this.sink(v, 'combat', { k: 'gmdecor', list }); },
+    };
+  }
+  /* any command but walking shows a Game Master unseen (security review M3: no stealing, looting, ordering pets or carrying a standard unseen) */
+  gmActs(characterId: string) { const a = this.actors.get(characterId); if (a && a.gmHidden) this.reveal(a, 'You act, and are seen.'); }
+  /* what an event's decor a character entering a realm is shown (the gateway's welcome) */
+  gmDecorOf(realmId: string) { return this.gmEvents.decorOf(realmId); }
+  /* a Game Master's own character goes unseen, or shows itself again. Returns a refusal, or null. */
+  gmHide(characterId: string, on: boolean): string | null {
+    const a = this.actors.get(characterId); if (!a || !a.ch) return 'Enter the world with one of your characters first.';
+    if (!on) { if (!a.gmHidden) return 'You are not unseen.'; this.reveal(a, 'You show yourself.'); return null; }
+    if (a.ghost) return 'A ghost cannot go unseen.';
+    a.hidden = true; a.gmHidden = true; a.hiding = null; a.quiet = { left: 0, acc: 0, used: false }; a.armed = 0; a.dirty = true;
+    const p = this.populations.get(a.realmId);
+    if (p) for (const c of p.creatures.values()) if (c.target === a.nid && !c.pet) { c.state = 'return'; c.target = 0; c.why = 'lost its quarry'; }   // as finishHide
+    this.sink(a, 'combat', { k: 'hide', ph: 'hidden', msg: 'You are unseen (Game Master). Walking keeps you unseen; attacking, casting and skills show you.' });
+    return null;
+  }
+  /* an event chest: the items (made by gm/events.ts chestItems) lie in a pile at the point; its journal row is the realm's ground
+     transaction (op gm.chest, category gm_event: a source) written with the ground row that first holds them, and it keeps the
+     request id. Returns the pile's id and the row's transaction id, or a refusal. */
+  gmChest(e: GmEvent, cmd: ChestCmd, x: number, y: number, gm: { accountId: string; role: string }, req: string, fp: string, reason: string): { ok: true; tx: string; chest: string; gold: number } | { ok: false; why: string; code: string } {
+    if (!this.SF || !this.ledger) return { ok: false, why: 'The economy journal is not running on this server.', code: 'no_journal' };
+    if (this.gmEvents.get(e.id) !== e) return { ok: false, why: 'That event has stopped.', code: 'not_found' };
+    if (e.chests.length >= GM_EVENT.chestsMax) return { ok: false, why: `An event sets out at most ${GM_EVENT.chestsMax} chests.`, code: 'too_many' };
+    const w = this.worldOf(e.realm); if (!(x >= 0 && y >= 0 && x < w.W && y < w.H) || !COL.canStand(w, x, y) || COL.houseAt(w, x, y)) return { ok: false, why: 'There is no room for a chest there.', code: 'no_room' };
+    const items = chestItems(this.SF, cmd.items); if (typeof items === 'string') return { ok: false, why: items, code: 'refused' };
+    const nm = cleanName(cmd.name, GM_EVENT.nameMax) || e.name + ' chest';
+    const r = this.addRemains(e.realm, { name: nm, items, x, y, sect: 0, life: GM_EVENT.chestLife, pile: true });
+    const g = goldIn(items);
+    const en = this.ledger.ground(e.realm, { op: 'gm.chest', category: 'gm_event', gold: g, moves: { [GROUND]: g }, items: itemMoves(items, undefined, r.id),
+      detail: { gm: gm.accountId, role: gm.role, reason, event: e.id, eventName: e.name, remains: r.id, cmd: fp } });
+    en.req = req;   // the request id (gm:<uuid>) is kept on the row: a repeat after a restart is answered from the journal
+    e.chests.push(r.id); this.gmEvents.stats.chests++;
+    return { ok: true, tx: en.tx, chest: r.id, gold: g };
+  }
   /* the self-help journey's end: beside the nearest town shrine (from a dungeon level or another sealed pocket: the capital) */
   helpTownOf(characterId: string): { name: string; x: number; y: number } | null {
     const a = this.actors.get(characterId), t = this.terrain; if (!a || !t || !t.shrines.length) return null;
@@ -3723,7 +3778,7 @@ export class World {
   private tameStart(a: Actor, nid: number): string | null {
     const p = this.populations.get(a.realmId), c = p && p.byNid.get(nid); if (!p || !c || c.dead) return 'No valid target.';
     if (this.tames.has(a.characterId)) return 'You are already taming.';
-    const SF = this.SF, k = c.sp.key, called = k.startsWith('sm:') || k.startsWith('fx:') || k.startsWith('mimic:');
+    const SF = this.SF, k = c.sp.key, called = k.startsWith('sm:') || k.startsWith('fx:') || k.startsWith('mimic:') || k.startsWith('gm:');   // SBX-8: an event creature is never a pet
     const why = tameRefusal(SF, { type: c.type, d: c.d, owned: !!c.pet, called, dist: Math.hypot(c.s.x - a.s.x, c.s.y - a.s.y), los: p.los(a.s.x, a.s.y, c.s.x, c.s.y),
       skill: SF.SK.value(a.ch, 'animaltaming'), angry: c.target === a.nid && c.state !== 'idle' && c.state !== 'return', pets: (a.pets || []).length, cdLeft: (this.tameCd.get(a.characterId) ?? -1e9) - this.now });
     if (why) return why;
@@ -4582,12 +4637,14 @@ export class World {
     this.remains.set(r.nid, r); this.place(r); return r;
   }
   private creatureRemains(realmId: string, type: string, d: any, x: number, y: number, sect: number, killer: string, drill = false, by?: Actor, bag?: Bag): Remains {
+    if (d.gmEv && !d.gmLoot) drill = true;   // SBX-8: an event's creature drops nothing unless an admin raised it with its loot
     const items = drill ? [] : rollLoot(this.SF, d, this.crng, bag ? bag.items : undefined);   // MP-05-08b: a pack that was snooped or robbed is what the body holds (game.js killMon m.pack2): nothing stolen comes back   // MP-05-10: a practice creature leaves an empty body (game.js killMon: kills that give no credit must not farm loot)
     if (!drill) { const pop = this.populations.get(realmId); if (pop && pop.spawners.some(s => s.type === type && s.region?.startsWith('cemetery:') && Math.hypot(s.x - x, s.y - y) <= s.r + 8)) items.push(...cemeteryLoot(this.SF, type, this.crng as () => number)); }   // a town cemetery's first loot (game.js cemLoot): a creature of a cemetery spawner, near it, as offline's m.sp.cem
     const lvl = !drill && this.res && this.terrain ? creatureMap(d, this.crng) : 0; if (lvl) { items.push(this.mapMaker(realmId, this.crng)(lvl)); this.stats.mapsDropped++; }   // MP-05-09f: game.js killMon's treasure maps
     const r = this.addRemains(realmId, { name: d.n + ' remains', items, x, y, sect, life: d.boss ? ITEMS.bossCorpseLife : ITEMS.corpseLife, mon: type, killer });
+    if (d.gmEv && !d.gmLoot) r.carved = true;   // SBX-8: nor hides or meat from an event creature raised without its loot
     if (by) { r.kc = by.characterId; r.kg = GH.active(by.gh); r.at = this.now; }   // the Greenhand loot rules (lootRefusal): whose kill, and when
-    if (this.ledger && items.length) { const g = goldIn(items); this.ledger.ground(realmId, { op: 'loot', category: 'loot', gold: g, moves: { [GROUND]: g }, items: itemMoves(items, undefined, r.id), detail: { remains: r.id, mon: type, killer } }); }   // a source, written with the ground row that first holds it
+    if (this.ledger && items.length) { const g = goldIn(items), ev = d.gmEv ? { event: d.gmEv, gm: d.gmBy } : {}; this.ledger.ground(realmId, { op: 'loot', category: d.gmEv ? 'gm_event' : 'loot', gold: g, moves: { [GROUND]: g }, items: itemMoves(items, undefined, r.id), detail: Object.assign({ remains: r.id, mon: type, killer }, ev) }); }   // SBX-8: an event creature's loot is the event's (gm_event)   // a source, written with the ground row that first holds it
     return r;
   }
   private removeRemains(r: Remains) {
@@ -5914,7 +5971,7 @@ export class World {
   private thiefCd(a: Actor) { let c = this.thiefCds.get(a.characterId); if (!c) this.thiefCds.set(a.characterId, c = { snoop: 0, steal: 0 }); return c; }
   /* whose pack: a living humanoid creature nobody owns, or another living character in view (game.js packOwner) */
   private markOf(a: Actor, nid: number): { c: Creature; p: Population; v?: undefined; s: { x: number; y: number }; name: string } | { v: Actor; c?: undefined; s: { x: number; y: number }; name: string } | null {
-    const t = this.creatureOf(a, nid); if (t) return HUMANOID[t.c.type] && !t.c.practice ? { c: t.c, p: t.p, s: t.c.s, name: t.c.d.n } : null;
+    const t = this.creatureOf(a, nid); if (t) return HUMANOID[t.c.type] && !t.c.practice && !t.c.gm ? { c: t.c, p: t.p, s: t.c.s, name: t.c.d.n } : null;   // SBX-8: no snooping or stealing from a Game Master's event creature (its pack would be new value)
     const v = this.characterOf(a, nid); return v ? { v, s: v.s, name: shownName(v.mg as Guise, v.info.name) } : null;
   }
   /* game.js inReach: within reach and in sight */
@@ -6107,7 +6164,7 @@ export class World {
     a.mg.held = null; a.mg.readyAt = this.now + MG.RECOVERY;
     this.sink(a, 'combat', { k: 'spell', ph: 'released', id: sp.id });
     const M = SF.SK.value(a.ch, 'magery'), det = SF.SK.value(a.ch, 'detectinghidden'), r = sp.radius || 3, near: Actor[] = [];
-    this.near(a.realmId, x, y, r, b => { if (b.kind === 'player' && b !== a && (b as Actor).hidden && Math.hypot(b.s.x - x, b.s.y - y) <= r) near.push(b as Actor); });
+    this.near(a.realmId, x, y, r, b => { if (b.kind === 'player' && b !== a && (b as Actor).hidden && !(b as Actor).gmHidden && Math.hypot(b.s.x - x, b.s.y - y) <= r) near.push(b as Actor); });   // SBX-8: nor Unveil
     let n = 0;
     for (const b of near) {
       let hit = false;
@@ -6192,6 +6249,7 @@ export class World {
   /* game.js reveal: the character is seen again (everyone in view is shown it at the next tick) */
   private reveal(a: Actor, msg: string) {
     a.veil = null;   // MP-05-06b: whatever reveals a character ends its veil
+    a.gmHidden = false;   // SBX-8: a Game Master who acts is seen
     if (!a.hidden) return; a.hidden = false; a.quiet = null; a.dirty = true; this.stats.revealed++;
     this.sink(a, 'combat', { k: 'hide', ph: 'revealed', msg });
   }
@@ -6242,7 +6300,7 @@ export class World {
       /* MP-05-08a: hidden characters within the radius whose Hiding the search beats are revealed (game.js TASKS.search, as for
          hidden creatures) */
       this.near(a.realmId, a.s.x, a.s.y, rad, b => {
-        if (b.kind !== 'player' || b === a || !b.hidden) return;
+        if (b.kind !== 'player' || b === a || !b.hidden || b.gmHidden) return;   // SBX-8: no search finds a Game Master unseen
         if (!SF.SK.detectBeats(det, b.ch ? SF.SK.value(b.ch, 'hiding') : 0, this.rng)) return;
         seen.push(b); people++;
       });
@@ -6493,7 +6551,7 @@ export class World {
     const D = this.res!.summons, set = new Set(SUMMONERS);
     for (const [realm, p] of this.populations) {
       for (const c of p.creatures) {
-        if (c.dead || !set.has(c.type)) continue;
+        if (c.dead || c.gm || !set.has(c.type)) continue;   // SBX-8: an event's boss or priest calls nobody (its brood would carry loot) and floods nothing
         if (c.type === 'tithe_priest' || c.type === 'tithe_high_priest') {   // whTick: a priest fighting a character near calls a bound daemon
           if (c.state === 'idle' || c.state === 'return' || this.now < (this.smNext.get(c) || 0)) continue;
           const t = this.host.playerByNid(c.target) as Actor | null;
