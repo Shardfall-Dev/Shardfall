@@ -28,6 +28,8 @@ function recruit(skills: [string, number][] = [['swordsmanship', 50], ['mining',
   return R.characterFromRows({ name: b.name, str: b.str, dex: b.dex, int: b.int, skills: b.skills, stat_locks: b.statLocks, appearance: b.appearance },
     b.items.map(i => Object.assign({ id: '00000000-0000-4000-8000-' + String(++n).padStart(12, '0') }, i)));
 }
+/* a recruit whose main skill is `main` at 50 (the creation spends exactly 100 points), starting in `town` */
+const rec = (main: string, town = 'abeerdoom') => { const rest = ['swordsmanship', 'healing', 'tactics'].filter(x => x !== main); return recruit([[main, 50], [rest[0], 30], [rest[1], 20]], town); };
 function world() {
   const w = new World(T, { creatures: { data: DATA, sim: SIM, clock: worldClock(SIM, () => CLOCK_EPOCH_MS), seed: 5 }, combat: { SF, seed: 9 }, economy: ECO, resources: RES });
   const out: [Actor, string, any][] = []; const saved: string[] = [];
@@ -51,10 +53,10 @@ const q = (a: Actor, id: string) => a.ch.quests[id];
 const ask = (w: World, a: Actor, k: any, quest: string, act: string) => w.counter(a.characterId, { op: 'quest', at: k.nid, quest, act });
 
 test('the build’s quests are all known here: every step has its rule, every giver keeps a post, the places are in the world', () => {
-  assert.deepEqual(B.D.quests.map(d => d.id), ['BD1', 'BK1', 'BW1', 'CF1', 'CG1', 'CK1', 'CR1', 'ED1', 'ES1', 'FI1', 'FP1', 'FS1', 'GD1', 'HD1', 'HL1', 'HS1', 'HW1', 'HW2', 'HW3', 'LS1', 'LW1', 'M1', 'MG1', 'NB1', 'NT1', 'PT1', 'RP1', 'S1', 'ST1', 'TJ1', 'TM1', 'VD1', 'VY1', 'WM1', 'LQ1']);
+  assert.deepEqual(B.D.quests.map(d => d.id), ['BD1', 'BK1', 'BR1', 'BW1', 'CF1', 'CG1', 'CK1', 'CR1', 'ED1', 'ES1', 'FI1', 'FP1', 'FS1', 'FT1', 'GD1', 'HD1', 'HL1', 'HS1', 'HW1', 'HW2', 'HW3', 'LS1', 'LW1', 'M1', 'MG1', 'ML1', 'MY1', 'MY2', 'MY3', 'NB1', 'NT1', 'PT1', 'RD1', 'RP1', 'S1', 'ST1', 'TJ1', 'TM1', 'TM2', 'VD1', 'VS1', 'VS2', 'VS3', 'VY1', 'WM1', 'LQ1']);
   assert.deepEqual(unknownSteps(B), [], 'a step the server does not know');
   for (const d of B.D.quests) assert.ok(ECO.posts.some(p => p.role === d.npc && p.town === d.town && (!d.giver || p.name.startsWith(d.giver))), d.id + ': its giver keeps a post online');
-  assert.deepEqual(questsAt(B, ECO.posts.find(p => p.name.startsWith('Sergeant-at-arms Roderic Hale'))!), ['BW1', 'CG1', 'LW1', 'PT1', 'WM1']);
+  assert.deepEqual(questsAt(B, ECO.posts.find(p => p.name.startsWith('Sergeant-at-arms Roderic Hale'))!), ['BW1', 'CG1', 'FT1', 'LW1', 'PT1', 'WM1']);
   assert.deepEqual(questsAt(B, ECO.posts.find(p => p.name.startsWith('Ranger-captain Hale'))!), [], 'the ranger-captain is another Hale');
   assert.ok(inMine(B, 591, 845) || inMine(B, 592, 816), 'the King\'s Mine'); assert.equal(inMine(B, 100, 100), false);
   assert.ok(isAnvil(B, 567, 853)); assert.equal(isAnvil(B, 28, 1430), false, 'a Quay anvil is not Abeerdoom\'s');
@@ -368,6 +370,52 @@ test('starter lessons, batch 3: logs felled, fish landed, a fire lit and a camp 
     assert.equal(ask(w, a, k, 'HS1', 'accept'), null); assert.equal(SF.count(a.ch.pack, 'survey_rod'), 1, 'a rod to survey with');
     questEvent(SF, B, a.ch, { type: 'house', op: 'survey', ok: false }); assert.match(ask(w, a, k, 'HS1', 'claim')!, /not finished/, 'refused land is a lesson, not the end');
     questEvent(SF, B, a.ch, { type: 'house', op: 'survey', ok: true }); assert.equal(ask(w, a, k, 'HS1', 'claim'), null); assert.equal(q(a, 'HS1').s, 'done'); }
+  /* Stage 9 road quests, batch 6: mid-level work in Mynoc, Vespar, Brackenwold, Moonglen and the outer fields */
+  { const { a, k } = beside(w, 'Wren30', 'Brega, forgemistress', rec('mining', 'mynoc')); a.ch.pack.items.length = 0;
+    assert.equal(ask(w, a, k, 'MY1', 'accept'), null); assert.ok(SF.count(a.ch.pack, 'pickaxe') >= 1 || a.ch.equip?.weapon?.id === 'pickaxe', 'a pick to dig with');
+    assert.deepEqual(questEvent(SF, B, a.ch, { type: 'harvest', skill: 'mining', mat: 'copper', qty: 6, x: 1, y: 1 }), [], 'only iron counts');
+    questEvent(SF, B, a.ch, { type: 'harvest', skill: 'mining', mat: 'iron', qty: 6, x: 1, y: 1 }); questEvent(SF, B, a.ch, { type: 'smelt', out: 'ironbar', mat: 'iron', qty: 3, anvil: false });
+    assert.match(ask(w, a, k, 'MY1', 'claim')!, /not finished/, 'the bars are still to be handed over');
+    a.ch.pack.items.push(SF.newItem('ironbar', 3)); assert.equal(ask(w, a, k, 'MY1', 'claim'), null); assert.equal(q(a, 'MY1').s, 'done'); assert.equal(SF.count(a.ch.pack, 'ironbar'), 0, 'the bars leave the pack'); }
+  { const { a, k } = beside(w, 'Wren31', 'Tollin, mine stores', rec('tactics', 'mynoc')); a.ch.pack.items.length = 0;
+    assert.equal(ask(w, a, k, 'MY2', 'accept'), null); assert.deepEqual(questEvent(SF, B, a.ch, { type: 'kill', mon: 'rat', practice: null, wskill: 'swordsmanship', ranged: false }), [], 'a rat is not a ratman');
+    for (let i = 0; i < 2; i++) questEvent(SF, B, a.ch, { type: 'kill', mon: 'ratman', practice: null, wskill: 'swordsmanship', ranged: false }); assert.match(ask(w, a, k, 'MY2', 'claim')!, /not finished/);
+    questEvent(SF, B, a.ch, { type: 'kill', mon: 'ratman', practice: null, wskill: 'swordsmanship', ranged: false }); assert.equal(ask(w, a, k, 'MY2', 'claim'), null); assert.equal(q(a, 'MY2').s, 'done'); assert.equal(SF.count(a.ch.pack, 'bandage'), 5, 'the reward'); }
+  { const { a, k } = beside(w, 'Wren32', 'Bess Kettleby', rec('cooking', 'mynoc')); a.ch.pack.items.length = 0;
+    assert.equal(ask(w, a, k, 'MY3', 'accept'), null); questEvent(SF, B, a.ch, { type: 'make', out: 'cookedfish', mat: null, qty: 4, anvil: false }); assert.equal(q(a, 'MY3').p[0] || 0, 0, 'fish is not meat');
+    questEvent(SF, B, a.ch, { type: 'make', out: 'cookedmeat', mat: null, qty: 4, anvil: false }); assert.match(ask(w, a, k, 'MY3', 'claim')!, /not finished/, 'the plates are still to be handed over');
+    a.ch.pack.items.push(SF.newItem('cookedmeat', 4)); assert.equal(ask(w, a, k, 'MY3', 'claim'), null); assert.equal(q(a, 'MY3').s, 'done'); }
+  { const { a, k } = beside(w, 'Wren33', 'Wat, stablehand', rec('animaltaming', 'mynoc')); a.ch.pack.items.length = 0;
+    assert.equal(ask(w, a, k, 'TM2', 'accept'), null); assert.deepEqual(questEvent(SF, B, a.ch, { type: 'tame', mon: 'hare' }), [], 'a hare is not a horse');
+    questEvent(SF, B, a.ch, { type: 'tame', mon: 'horse' }); assert.equal(ask(w, a, k, 'TM2', 'claim'), null); assert.equal(q(a, 'TM2').s, 'done');
+    const v = beside(w, 'Wren34', 'Bree Holloway', rec('animaltaming', 'vespar')); v.a.ch.pack.items.length = 0;
+    assert.match(ask(w, v.a, v.k, 'RD1', 'accept')!, /Finish/, 'after A Horse of Your Own'); (v.a.ch as any).quests.TM2 = { s: 'done', p: [1] };
+    assert.equal(ask(w, v.a, v.k, 'RD1', 'accept'), null); questEvent(SF, B, v.a.ch, { type: 'stable', op: 'in' }); assert.match(ask(w, v.a, v.k, 'RD1', 'claim')!, /not finished/, 'mounted and boarded');
+    questEvent(SF, B, v.a.ch, { type: 'ride', op: 'up' }); assert.equal(ask(w, v.a, v.k, 'RD1', 'claim'), null); assert.equal(q(v.a, 'RD1').s, 'done'); }
+  { const { a, k } = beside(w, 'Wren35', 'Adda, supplies', rec('swordsmanship', 'vespar')); a.ch.pack.items.length = 0;
+    assert.equal(ask(w, a, k, 'VS1', 'accept'), null); questEvent(SF, B, a.ch, { type: 'talk', npc: 'Sela, college bank' }); assert.match(ask(w, a, k, 'VS1', 'claim')!, /not finished/, 'there by water or gate as well');
+    questEvent(SF, B, a.ch, { type: 'voyage', kind: 'boat' }); assert.equal(ask(w, a, k, 'VS1', 'claim'), null); assert.equal(q(a, 'VS1').s, 'done'); }
+  { const { a, k } = beside(w, 'Wren36', 'Merrin, tailor', rec('tailoring', 'vespar')); a.ch.pack.items.length = 0;
+    assert.equal(ask(w, a, k, 'VS2', 'accept'), null); assert.ok(SF.count(a.ch.pack, 'sewkit') >= 1, 'a sewing kit to cut with');
+    questEvent(SF, B, a.ch, { type: 'make', out: 'bandage', mat: null, qty: 10, anvil: false }); a.ch.pack.items.push(SF.newItem('bandage', 10));
+    assert.equal(ask(w, a, k, 'VS2', 'claim'), null); assert.equal(q(a, 'VS2').s, 'done'); assert.equal(SF.count(a.ch.pack, 'bandage'), 5, 'five handed over, five kept'); }
+  { const { a, k } = beside(w, 'Wren37', 'Brother Lune', rec('tactics', 'vespar')); a.ch.pack.items.length = 0;
+    assert.equal(ask(w, a, k, 'VS3', 'accept'), null); for (let i = 0; i < 3; i++) questEvent(SF, B, a.ch, { type: 'kill', mon: 'skeleton', practice: null, wskill: 'macefighting', ranged: false });
+    assert.match(ask(w, a, k, 'VS3', 'claim')!, /not finished/); questEvent(SF, B, a.ch, { type: 'kill', mon: 'skeleton', practice: null, wskill: 'macefighting', ranged: false });
+    assert.equal(ask(w, a, k, 'VS3', 'claim'), null); assert.equal(q(a, 'VS3').s, 'done'); }
+  { const { a, k } = beside(w, 'Wren38', 'Ash, fletcher', rec('bowcraft', 'skara')); a.ch.pack.items.length = 0;
+    assert.equal(ask(w, a, k, 'BR1', 'accept'), null); questEvent(SF, B, a.ch, { type: 'make', out: 'arrow', mat: null, qty: 20, anvil: false }); a.ch.pack.items.push(SF.newItem('arrow', 20));
+    assert.equal(ask(w, a, k, 'BR1', 'claim'), null); assert.equal(q(a, 'BR1').s, 'done'); assert.equal(SF.count(a.ch.pack, 'arrow'), 5, 'fifteen handed over, five kept'); }
+  { const { a, k } = beside(w, 'Wren39', 'Magister Orrin', rec('magery', 'moonglen')); a.ch.pack.items.length = 0;
+    assert.equal(ask(w, a, k, 'ML1', 'accept'), null); for (let i = 0; i < 3; i++) questEvent(SF, B, a.ch, { type: 'cast', spell: 'magery.1' });
+    assert.match(ask(w, a, k, 'ML1', 'claim')!, /not finished/, 'the lamp-keeper is still to be heard'); questEvent(SF, B, a.ch, { type: 'talk', npc: 'Astronomer Iska' });
+    assert.equal(ask(w, a, k, 'ML1', 'claim'), null); assert.equal(q(a, 'ML1').s, 'done'); }
+  { const { a, k } = beside(w, 'Wren40', 'Sergeant-at-arms Roderic Hale', rec('tactics')); a.ch.pack.items.length = 0;
+    assert.match(ask(w, a, k, 'FT1', 'accept')!, /Finish/, 'after The Cemetery Gate'); (a.ch as any).quests.CG1 = { s: 'done', p: [1] };
+    assert.equal(ask(w, a, k, 'FT1', 'accept'), null); assert.deepEqual(questEvent(SF, B, a.ch, { type: 'kill', mon: 'bandit', practice: null, wskill: 'swordsmanship', ranged: false }), [], 'a bandit is not a footpad');
+    for (let i = 0; i < 3; i++) questEvent(SF, B, a.ch, { type: 'kill', mon: 'footpad', practice: null, wskill: 'swordsmanship', ranged: i === 2 });
+    assert.equal(ask(w, a, k, 'FT1', 'claim'), null); assert.equal(q(a, 'FT1').s, 'done'); assert.equal(SF.count(a.ch.pack, 'bandage'), 5); }
+  { const { a, k } = beside(w, 'Wren41', 'Magister Orrin', rec('swordsmanship', 'moonglen')); assert.match(ask(w, a, k, 'ML1', 'accept')!, /Needs Magery 20/, 'mid-level work asks for a skill first'); }
   { const { a, k } = beside(w, 'Wren21', 'Hal Brightwater'); a.ch.pack.items.length = 0; (a.ch as any).quests.FP1 = { s: 'done', p: [1, 1] };
     assert.equal(ask(w, a, k, 'VD1', 'accept'), null); assert.deepEqual(questEvent(SF, B, a.ch, { type: 'trade', op: 'buy' }), [], 'a shop is not a hired vendor');
     questEvent(SF, B, a.ch, { type: 'vendor', op: 'buy' }); assert.equal(ask(w, a, k, 'VD1', 'claim'), null); assert.equal(q(a, 'VD1').s, 'done'); }

@@ -204,6 +204,26 @@ Progress saves to the browser's local storage. If a save cannot be read, the sta
 
 Four hero props made with Ludo (one reference image and one prop model each, 18 credits in all, with Asmax's go-ahead of 2026-12-13) and rendered with the kit camera: a barnacled drowned altar with a verdigris censer for the Sunken Bell (`sb_altar`, in the bell chamber), a gilded coiled-serpent throne for Gilt Maw (`gm_serpent_throne`, levels 2 and 3 and the hoard hall), a tall cracked gilt mirror for Liar's Keep (`kp_gilt_mirror`, all three levels and the court) and an abandoned ore crusher full of blue crystal for Hollowdeep (`hd_crusher`, all three levels and the Hollow Heart). They join the existing kits (`PASS3` in `tools/envkit/kit_blender.py`; `ludo_prop()` imports a GLB from `assets/art/ludo/dungeons/v3/`), are placed through the same `dunDress` lists on the same seeded streams (so no layout, spawner or chest moves) and cost one sprite each, so phone drawing is unchanged. World data re-exported. Before and after shots are in the project files under `dungeons/art-pass-2/pass3/`.
 
+## v0.294 — Road quests: mid-level work in Mynoc, Vespar, Brackenwold, Moonglen and the outer fields
+
+Owner approved ("Tak zrób", 2026-12-13): the starter lessons cover Abeerdoom well, so this pack sends characters with some skill out
+to the other towns and onto the newer systems. Eleven quests, offline and online, each with a skill minimum (so a new character does
+not meet them before the starter lessons), modest rewards (30 to 45 gold, some with bandages) and original names only.
+
+- **Mynoc:** Brega's *Ore for the Forge* (6 iron ore, 3 bars handed over; Mining 10), Tollin's *Ratmen in the Old Workings* (3 ratmen;
+  Tactics 10), Bess Kettleby's *Supper for the Shift* (4 cooked slices; Cooking 10), Wat's *A Horse of Your Own* (tame a horse;
+  Animal Taming 25).
+- **Vespar:** Bree Holloway's *Saddle Up* (after A Horse of Your Own: ride, then stable a pet; Animal Taming 25), Adda's *Word for
+  Moonglen* (any boat, ferry or gate there, then a word with Sela), Merrin's *Cloth for the Wounded* (10 bandages, 5 handed over;
+  Tailoring 10), Brother Lune's *The Drowned Dead* (4 drowned skeletons; Tactics 15).
+- **Brackenwold:** Ash's *Arrows for the Wardens* (20 arrows, 15 handed over; Bowcraft 10).
+- **Moonglen:** Magister Orrin's *The Lamps of Moonglen* (3 spells, then Astronomer Iska; Magery 20).
+- **Abeerdoom:** Hale's *Footpads in the Outer Fields* (after The Cemetery Gate: 3 footpads; Tactics 10).
+- New event `ride { op: 'up' }` (a horse mounted; `src/mounts.js`, `World.rideOp`). Quests with a `town` now export online whatever the
+  town (`onQuestSource`), and the guild journal lists the road quests. Rules `MY1.0`..`FT1.0` in `server/src/world/quests.ts`.
+- Tests: `tests/server/unit/quests.test.ts` (every quest, accept and claim, wrong creatures and wrong items refused),
+  `tests/abeerdoom-smoke/run.py` block 10h (offline, every giver in their town). Docs: `docs/server/QUESTS.md`.
+
 ## v0.293 — The outer fields: footpads, starter leather and a gentler ramp round Abeerdoom
 
 Owner decision 2026-12-13 ("yes" to starter armour drops and mid-level creatures 200–350 m round Abeerdoom). Before, the step

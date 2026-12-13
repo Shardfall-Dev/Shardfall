@@ -5,7 +5,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="screen-orientation" content="landscape">
-<title>Shardfall v0.293</title>
+<title>Shardfall v0.294</title>
 
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@400;600;700&family=Alegreya+Sans:wght@400;500;700&family=Cinzel:wght@600;700&display=swap" rel="stylesheet">
@@ -20807,7 +20807,7 @@ TASKS.survey = t => {
 /* ---------- guild quests (§8): a sibling dictionary beside quest.beacon ---------- */
 const GUILDS = [
   { k: 'abmine', n: 'The King’s Mine', npc: 'miner', town: 'abeerdoom', who: 'Greta Delve, mine foreman', where: 'at the King’s Mine', buys: 'Teaches mining. Her miners work the mountain face by the mine mouth and smelt at the mine forge.', q: ['FI1'] },
-  { k: 'abbarracks', n: 'The Royal Barracks', npc: 'trainer', town: 'abeerdoom', who: 'Sergeant-at-arms Roderic Hale', where: 'in the Royal Barracks, in the castle courtyard', buys: 'Teaches the weapon skills. Drills recruits for the watch in the yard by the barracks.', q: ['BW1', 'CG1', 'WM1', 'LW1', 'PT1'] },
+  { k: 'abbarracks', n: 'The Royal Barracks', npc: 'trainer', town: 'abeerdoom', who: 'Sergeant-at-arms Roderic Hale', where: 'in the Royal Barracks, in the castle courtyard', buys: 'Teaches the weapon skills. Drills recruits for the watch in the yard by the barracks.', q: ['BW1', 'CG1', 'WM1', 'LW1', 'PT1', 'FT1'] },
   { k: 'abforgeyard', n: 'The Mine Forge', npc: 'smith', town: 'abeerdoom', who: 'Tobias Ironhand, mine-forge smith', where: 'at the mine forge, west of the King’s Mine mouth', buys: 'Teaches smithing. Forges blades for Hammer & Mail.', q: ['ED1', 'RP1'] },
   { k: 'abbank', n: 'The West Bank', npc: 'banker', town: 'abeerdoom', who: 'Aldous Penwright, West Bank banker', where: 'at the West Bank, on the Exchange', buys: 'Keeps your gold and goods safe, at every bank in Anniabreen.', q: ['BK1', 'NT1', 'NB1', 'ES1', 'GD1'] },
   { k: 'abprov', n: 'Brightwater Provisions', npc: 'provisioner', town: 'abeerdoom', who: 'Hal Brightwater, provisioner', where: 'at Brightwater Provisions, by the Exchange', buys: 'Sells tools and supplies, and buys what you carry in.', q: ['FP1', 'VD1'] },
@@ -20820,6 +20820,17 @@ const GUILDS = [
   { k: 'aboutfit', n: 'The Exchange Hall outfitters', npc: 'outfitter', town: 'abeerdoom', who: 'Wendel Crane, outfitter', where: 'at the Exchange Hall', buys: 'Sells bedrolls, kindling and travel gear.', q: ['CF1', 'HL1'] },
   { k: 'abkingsrest', n: 'The King’s Rest', npc: 'innkeeper', town: 'abeerdoom', giver: 'Maud Ashgrove', season: 'hearthwake', who: 'Maud Ashgrove, innkeeper', where: 'at the King’s Rest inn', buys: 'Keeps the King’s Rest, and its great hearth, which burns till dawn on the longest night.', q: ['HW1', 'HW2', 'HW3'] },   // Hearthwake (winter event, shared/hearthwake.js): shown only while the feast runs
   { k: 'abdock', n: 'The Docks', npc: 'rogue', town: 'abeerdoom', who: 'Nell Cutter, dock fixer', where: 'on the Silver Net quay', buys: 'Teaches hiding, lockpicking and stealing, no questions asked.', q: ['HD1'] },
+  /* Road quests, batch 6 (mid-level work in the other towns, using the newer systems): Mynoc, Vespar, Brackenwold, Moonglen, and the outer fields round Abeerdoom */
+  { k: 'myforge', n: 'The Mynoc Forge', npc: 'smith', town: 'mynoc', who: 'Brega, forgemistress', where: 'at the Mynoc forge', buys: 'Sells and mends metalwork, and wants iron for the rail-gang.', q: ['MY1'], road: true },
+  { k: 'mystores', n: 'Mine Stores', npc: 'miner', town: 'mynoc', who: 'Tollin, mine stores', where: 'at the Mynoc mine stores', buys: 'Sells picks and lamps, and keeps the old workings in his ledger.', q: ['MY2'], road: true },
+  { k: 'mytable', n: 'The Kettleby Table', npc: 'innkeeper', town: 'mynoc', who: 'Bess Kettleby, publican', where: 'at the Mynoc inn', buys: 'Feeds the shift: meals, ale and a bed.', q: ['MY3'], road: true },
+  { k: 'mystable', n: 'Mynoc Stable Yard', npc: 'stable', town: 'mynoc', who: 'Wat, stablehand', where: 'at the Mynoc stable yard', buys: 'Teaches taming and boards animals.', q: ['TM2'], road: true },
+  { k: 'vsstable', n: 'Vespar Stables', npc: 'stable', town: 'vespar', who: 'Bree Holloway, stablemistress', where: 'at the Vespar stables', buys: 'Teaches taming, sells riding horses and boards pets.', q: ['RD1'], road: true },
+  { k: 'vssupply', n: 'Adda’s Supplies', npc: 'provisioner', town: 'vespar', who: 'Adda, supplies', where: 'at Adda’s supplies in Vespar', buys: 'Sells tools and supplies, and buys what you carry in.', q: ['VS1'], road: true },
+  { k: 'vstailor', n: 'Merrin’s Needle', npc: 'tailor', town: 'vespar', who: 'Merrin, tailor', where: 'at Merrin’s shop in Vespar', buys: 'Sells cloth goods and teaches Tailoring.', q: ['VS2'], road: true },
+  { k: 'vshouse', n: 'Brother Lune’s House', npc: 'healer', town: 'vespar', who: 'Brother Lune, healer', where: 'at the Vespar healing house', buys: 'Teaches healing and tends the hurt.', q: ['VS3'], road: true },
+  { k: 'brfletch', n: 'Ash the Fletcher', npc: 'fletcher', town: 'skara', who: 'Ash, fletcher', where: 'at Ash’s fletchery in Brackenwold', buys: 'Sells bows and arrows, and buys good shafts.', q: ['BR1'], road: true },
+  { k: 'mgorrin', n: 'The Moonglen College', npc: 'mage', town: 'moonglen', who: 'Magister Orrin, mage', where: 'at the Moonglen college', buys: 'Teaches Magery and sells spell scrolls.', q: ['ML1'], road: true },
   { k: 'mining', n: 'Mining', npc: 'assay', who: 'Dena, assaymaster', buys: 'Buys named ore and ingots, and pays for prospecting.', q: ['M1'] },
   { k: 'smithing', n: 'Blacksmithing', npc: 'qsmith', who: 'Mara, quay smith', buys: 'Buys fittings and arms, and orders repairs.', q: ['S1'] },
   { k: 'woodworking', n: 'Woodworking', who: 'Elin, timber scaler', buys: 'Buys boards, handles and seasoned stock.', later: true },
@@ -21068,6 +21079,96 @@ const GQD = {
       { t: 'Open Help (Options, How to play; in the online realm the Help button on the bar)', short: 'Open Help', need: 1, ev: e => e.type === 'help' ? 1 : 0, at: () => gqNpc(GQD.HL1) }],
     reward: { gold: 10 }, done: '“Good. Nobody is ever truly lost while someone can hear them call.”',
     next: 'More starter errands open in a later build.' },
+  /* Road quests, batch 6 (Stage 9): mid-level work outside the starter lessons. Mynoc (iron for the forge, the old workings, the
+     miners' supper, a horse of your own), Vespar (saddle and stable, word for Moonglen, bandage cloth, the drowned dead), Brackenwold
+     (arrows), Moonglen (the college lamps) and Abeerdoom's outer fields (footpads). Each asks for a skill minimum, so a fresh
+     character does not meet them before the starter lessons. They count the events the earlier batches added, plus 'ride'
+     { op: 'up' } (a horse mounted) and a plain 'kill' by your own blade of a creature type (server/src/world/quests.ts too). */
+  MY1: { id: 'MY1', guild: 'myforge', npc: 'smith', town: 'mynoc', giver: 'Brega', skill: 'mining', min: 10, n: 'Ore for the Forge',
+    say: '“The rail-gang eats iron faster than the seams give it up. Dig me six iron ore, smelt three bars from it, and bring the bars here. Mind the vein: a seam gives only so many strokes, then it wants a rest. I pay for iron, not for stories.”',
+    grant: [{ id: 'pickaxe', qty: 1, ifNone: true }],
+    steps: [
+      { t: 'Mine 6 iron ore (any iron vein; Mynoc’s mountain is the nearest)', short: 'Mine 6 iron ore', need: 6, ev: e => e.type === 'harvest' && e.skill === 'mining' && e.mat === 'iron' ? e.qty : 0, at: () => gqNpc(GQD.MY1) },
+      { t: 'Smelt 3 iron bars at a forge', short: 'Smelt 3 iron bars', need: 3, ev: e => e.type === 'smelt' && e.mat === 'iron' ? e.qty : 0, at: () => gqNpc(GQD.MY1) },
+      { t: 'Give Brega 3 iron bars', short: 'Give Brega 3 bars', deliver: { id: 'ironbar', n: 3 }, at: () => gqNpc(GQD.MY1) }],
+    reward: { gold: 40 }, done: '“Sound bars. That is a week of rails, near enough. Come back when you can dig the dull ore too.”',
+    next: 'More road work opens in a later build.' },
+  MY2: { id: 'MY2', guild: 'mystores', npc: 'miner', town: 'mynoc', giver: 'Tollin', skill: 'tactics', min: 10, n: 'Ratmen in the Old Workings',
+    say: '“Something moved into the old workings after the lower gallery fell in: ratmen, a dozen of them, and they steal timber and lamp oil by the barrel. They will not leave on asking. Put three of them down with your own blade or spear and I will stand you a purse. Go armed, go with food, and do not fight in the dark more than you must.”',
+    grant: [],
+    steps: [
+      { t: 'Defeat 3 ratmen with your own weapon (they nest in swamps and ruins, and in the old workings)', short: 'Defeat 3 ratmen', need: 3, ev: e => e.type === 'kill' && e.mon === 'ratman' ? 1 : 0, at: () => gqNpc(GQD.MY2) }],
+    reward: { gold: 35, items: [{ id: 'bandage', qty: 5, n: '5 bandages' }] }, done: '“Quieter already. Here: bandages, for the next gallery. The deeper you go, the better the ore, and the worse the neighbours.”',
+    next: 'More road work opens in a later build.' },
+  MY3: { id: 'MY3', guild: 'mytable', npc: 'innkeeper', town: 'mynoc', giver: 'Bess Kettleby', skill: 'cooking', min: 10, n: 'Supper for the Shift',
+    say: '“Forty miners come off the shift hungry and I have one spit. Cook me four helpings of roast at a fire, and bring them in while they are hot. Meat you hunt yourself: hares, deer, boar, anything that has not got teeth for you first. I pay in coin.”',
+    grant: [],
+    steps: [
+      { t: 'Cook 4 slices of meat at a fire', short: 'Cook 4 slices of meat', need: 4, ev: e => e.type === 'make' && e.out === 'cookedmeat' ? e.qty : 0, at: () => gqNpc(GQD.MY3) },
+      { t: 'Give Bess 4 cooked slices', short: 'Give Bess 4 slices', deliver: { id: 'cookedmeat', n: 4 }, at: () => gqNpc(GQD.MY3) }],
+    reward: { gold: 30 }, done: '“Hot and plain, the way they like it. Sit down, you have earned a bench.”',
+    next: 'More road work opens in a later build.' },
+  TM2: { id: 'TM2', guild: 'mystable', npc: 'stable', town: 'mynoc', giver: 'Wat', skill: 'animaltaming', min: 25, n: 'A Horse of Your Own',
+    say: '“A hare is a lesson, a horse is a trade. The wild horses of the plains are wary and quick, and a horse that will not take to you will bolt. Find one, keep your distance until it settles, and use your Taming on it. Stand still beside it until it accepts you, and be gentle. Then go see Bree Holloway in Vespar about the saddle.”',
+    grant: [],
+    steps: [
+      { t: 'Tame a horse (a plains animal; it takes Animal Taming 29 or more to be sure of it)', short: 'Tame a horse', need: 1, ev: e => e.type === 'tame' && e.mon === 'horse' ? 1 : 0, at: () => gqNpc(GQD.TM2) }],
+    reward: { gold: 40 }, done: '“There is your horse. Feed it, and keep its loyalty up; a neglected beast walks off. Bree in Vespar will show you the saddle.”',
+    next: 'Saddle Up (Bree Holloway, Vespar) follows.' },
+  RD1: { id: 'RD1', guild: 'vsstable', npc: 'stable', town: 'vespar', giver: 'Bree Holloway', after: 'TM2', skill: 'animaltaming', min: 25, n: 'Saddle Up',
+    say: '“A tamed horse is a rider’s horse. Stand beside it and press Ride, or press R near it: you mount, the horse leaves the world and travels with you through stairs and gates, and you walk at a run and gallop faster still. A hard blow can throw you, and a thrown rider walks home. Mount your horse, then board it in my stable for the night, and collect it again whenever you like.”',
+    grant: [],
+    steps: [
+      { t: 'Ride your tamed horse (stand beside it, then press Ride or R)', short: 'Ride a horse', need: 1, ev: e => e.type === 'ride' && e.op === 'up' ? 1 : 0, at: () => gqNpc(GQD.RD1) },
+      { t: 'Board a pet in the stable (the fee is 30 gold; the pet must be close by)', short: 'Stable a pet', need: 1, ev: e => e.type === 'stable' && e.op === 'in' ? 1 : 0, at: () => gqNpc(GQD.RD1) }],
+    reward: { gold: 45 }, done: '“Good seat. That fee is refunded once; after that a stable is a bed like any other. Every stablemaster in the realm will hand your horse back.”',
+    next: 'More road work opens in a later build.' },
+  VS1: { id: 'VS1', guild: 'vssupply', npc: 'provisioner', town: 'vespar', giver: 'Adda', skill: 'itemidentification', min: 0, plain: true, n: 'Word for Moonglen',
+    say: '“The college at Moonglen has not paid its last order, and my carter is down with fever. Go yourself: a boat from the Vespar landing, the Moonglen ferry, or any moongate you know will do. Find Sela at the college bank and tell her Adda’s account is open. Come back with her word.”',
+    grant: [],
+    steps: [
+      { t: 'Travel to Moonglen by boat, ferry or moongate', short: 'Travel to Moonglen', need: 1, ev: e => e.type === 'voyage' ? 1 : 0, at: () => gqNpc(GQD.VS1) },
+      { t: 'Speak to Sela at the Moonglen college bank', short: 'Speak to Sela', need: 1, ev: e => e.type === 'talk' && e.npc.startsWith('Sela') ? 1 : 0, at: () => gqNpc(GQD.VS1) }],
+    reward: { gold: 30 }, done: '“Paid and settled, you say? Then you have saved me a week. Here, for the boat fare.”',
+    next: 'More road work opens in a later build.' },
+  VS2: { id: 'VS2', guild: 'vstailor', npc: 'tailor', town: 'vespar', giver: 'Merrin', skill: 'tailoring', min: 10, n: 'Cloth for the Wounded',
+    say: '“Brother Lune is out of bandages again, and I am out of patience. Cut and roll ten of them at a bench: two cloth makes five, and a try can fail. Bring me five for his shelf and keep the rest for yourself.”',
+    grant: [{ id: 'sewkit', qty: 1, ifNone: true }],
+    steps: [
+      { t: 'Make 10 bandages at a workbench (2 cloth makes 5; a sewing kit is lent if you have none)', short: 'Make 10 bandages', need: 10, ev: e => e.type === 'make' && e.out === 'bandage' ? e.qty : 0, at: () => gqNpc(GQD.VS2) },
+      { t: 'Give Merrin 5 bandages (keep the rest)', short: 'Give Merrin 5 bandages', deliver: { id: 'bandage', n: 5 }, at: () => gqNpc(GQD.VS2) }],
+    reward: { gold: 35 }, done: '“Neat work. Lune will pass them round the infirmary by supper.”',
+    next: 'More road work opens in a later build.' },
+  VS3: { id: 'VS3', guild: 'vshouse', npc: 'healer', town: 'vespar', giver: 'Brother Lune', skill: 'tactics', min: 15, n: 'The Drowned Dead',
+    say: '“The sea gives back what it cannot keep. Drowned skeletons walk out of the cemetery earth and the Sunken Bell’s lower stairs, and they will not lie still for prayers alone. Put four of them to rest with your own weapon: strike in war mode, and bind your wounds between fights. I will not ask what you find on them.”',
+    grant: [],
+    steps: [
+      { t: 'Defeat 4 drowned skeletons with your own weapon (cemeteries and the Sunken Bell)', short: 'Defeat 4 skeletons', need: 4, ev: e => e.type === 'kill' && e.mon === 'skeleton' ? 1 : 0, at: () => gqNpc(GQD.VS3) }],
+    reward: { gold: 40, items: [{ id: 'bandage', qty: 5, n: '5 bandages' }] }, done: '“Rest well, poor souls. Take these; you will bleed more than you think.”',
+    next: 'More road work opens in a later build.' },
+  BR1: { id: 'BR1', guild: 'brfletch', npc: 'fletcher', town: 'skara', giver: 'Ash', skill: 'bowcraft', min: 10, n: 'Arrows for the Wardens',
+    say: '“The wardens of the Brackenwold road shoot faster than I fletch. Twenty arrows to the bundle at a workbench, a knife and shafts and shards, and fifteen of them come to me. The rest are yours to loose at whatever deserves it.”',
+    grant: [{ id: 'knife', qty: 1, ifNone: true }],
+    steps: [
+      { t: 'Make 20 arrows at a workbench (pine and iron shards; a knife is lent if you have none)', short: 'Make 20 arrows', need: 20, ev: e => e.type === 'make' && e.out === 'arrow' ? e.qty : 0, at: () => gqNpc(GQD.BR1) },
+      { t: 'Give Ash 15 arrows (keep the rest)', short: 'Give Ash 15 arrows', deliver: { id: 'arrow', n: 15 }, at: () => gqNpc(GQD.BR1) }],
+    reward: { gold: 40 }, done: '“Straight, and well fletched. The wardens will be glad of them.”',
+    next: 'More road work opens in a later build.' },
+  ML1: { id: 'ML1', guild: 'mgorrin', npc: 'mage', town: 'moonglen', giver: 'Magister Orrin', skill: 'magery', min: 20, n: 'The Lamps of Moonglen',
+    say: '“Moonglen keeps its lamps lit by working, not by habit: every night someone from the college casts a light over the quad, and we are short of hands. Cast three spells of your own choosing, anything you have in your book and the reagents for, and then go and hear Astronomer Iska on why the lamps matter. Tell her I sent you.”',
+    grant: [],
+    steps: [
+      { t: 'Cast 3 spells from your spellbook (prepare, then tap a target)', short: 'Cast 3 spells', need: 3, ev: e => e.type === 'cast' ? 1 : 0, at: () => gqNpc(GQD.ML1) },
+      { t: 'Speak to Astronomer Iska at the Moonglen college', short: 'Speak to Iska', need: 1, ev: e => e.type === 'talk' && e.npc.startsWith('Astronomer Iska') ? 1 : 0, at: () => gqNpc(GQD.ML1) }],
+    reward: { gold: 45 }, done: '“She told you about the long dusk, I expect. Good. The lamps are lit; the college thanks you.”',
+    next: 'More road work opens in a later build.' },
+  FT1: { id: 'FT1', guild: 'abbarracks', npc: 'trainer', town: 'abeerdoom', giver: 'Sergeant-at-arms Roderic Hale', after: 'CG1', skill: 'tactics', min: 10, n: 'Footpads in the Outer Fields',
+    say: '“Past the starter fields, between the gates and the first farms, footpads have taken to waiting by the roads: ragged men in worn leather, no match for a soldier but plenty for a traveller alone. Put three of them down with your own weapon. They carry little, but what they carry is worn starter leather, and a purse. Stay in war mode, mind your health, and fall back to the gates if it goes wrong.”',
+    grant: [],
+    steps: [
+      { t: 'Defeat 3 footpads in the outer fields (230 to 285 m out from Abeerdoom’s gates)', short: 'Defeat 3 footpads', need: 3, ev: e => e.type === 'kill' && e.mon === 'footpad' ? 1 : 0, at: () => gqNpc(GQD.FT1) }],
+    reward: { gold: 45, items: [{ id: 'bandage', qty: 5, n: '5 bandages' }] }, done: '“Roads quieter already. The watch owes you one, and so do the farmers.”',
+    next: 'More road work opens in a later build.' },
   /* Hearthwake (the winter launch event, shared/hearthwake.js, docs/design/HEARTHWAKE.md): Maud Ashgrove's three errands, in order,
      offered only while the feast runs (season); once taken they can be finished after it. Deliveries leave the pack (a sink), the
      greetings count 'talk', the restless dead count 'kill' by your own weapon (server/src/world/quests.ts too). */
@@ -21262,7 +21363,7 @@ function gqRecHtml() {
     return `<p>You chose ${esc(r.skills.join(' and '))}. ${esc(who)} offers <b>${esc(d.n)}</b>: ${esc(gqRewardText(d))}. Walk to ${esc(who)} ${esc(G.where || '')}, read the work and decide.</p><div class="row">${btn('gqtrack', P.cx.track === r.q ? 'Tracking ' + esc(who) : 'Track ' + esc(who), { q: r.q }, P.cx.track === r.q ? 'ac' : '')}</div>`; }).join('') + `<div class="row">${btn('gqrechide', 'Later')}</div>`;
 }
 function guildJournal() {
-  const home = P.created && P.created.town === 'abeerdoom', gl = GUILDS.filter(G => !G.town || G.town === 'abeerdoom').sort((a, b) => (home ? !!b.town - !!a.town : 0));
+  const home = P.created && P.created.town === 'abeerdoom', gl = GUILDS.filter(G => !G.town || G.town === 'abeerdoom' || G.road).sort((a, b) => (home ? !!b.town - !!a.town : 0));
   let h = home ? '<p class="note">Work is on offer in Abeerdoom, and four guilds work by the Saltmarsh Quay bank. Anyone may take any path, in any order, at any time.</p>' : '<p class="note">Four guilds work within a short walk of the Quay bank. Paths run in order; start any of them at any time.</p>';
   h += gqRecHtml();
   for (const G of gl) {
@@ -23474,7 +23575,8 @@ function rideMount(e) {
   P.mount = { id: aidOf(e), type: e.type, name: e.name, hp: Math.max(1, Math.ceil(e.hp)), loyal: e.loyal, fedAgo: Math.max(0, GT - (e.fedAt || GT)), slots: e.slots || 1, vari: bsVariantOf(e) };   // vari: its coat, drawn the same under you
   if (P.sel === e) P.sel = null; rmEnt(e); if (WS && e.actorId) WS.ids.release(e.actorId);   // its id comes back with it (src/stables.js does the same)
   const line = SF.SK.RIDE_LINES.up(MON[e.type].n); log(line, '#e8d8b0'); try { snd('ui.open'); } catch (x) { }
-  simEmit('PetRidden', { actor: aidOf(P), pet: P.mount.id, type: e.type }); rideHud(); save(); renderPanel();
+  simEmit('PetRidden', { actor: aidOf(P), pet: P.mount.id, type: e.type }); questEvent({ type: 'ride', op: 'up' });   // batch 6: Saddle Up
+  rideHud(); save(); renderPanel();
 }
 function rideDismount() { if (!P.mount) return; if (typeof ONW !== 'undefined' && ONW) { owSend('pet', { op: 'dismount' }); return; } rideDown(SF.SK.RIDE_LINES.down); }
 /* offline: the horse steps back into the world beside you (stay: told to stay, as after a fall or a death) */
@@ -27706,7 +27808,7 @@ if (typeof window !== 'undefined' && window.__GM) Object.assign(window.__GM, { i
   };
   return M;
 });
-const SF_RELEASE = {"build":"0.293","protocol":8,"rules":"1c8e924588cb6887def8ec5164e0a3f36c50de078adc53a5e36858babd5fbacf"};
+const SF_RELEASE = {"build":"0.294","protocol":8,"rules":"1c8e924588cb6887def8ec5164e0a3f36c50de078adc53a5e36858babd5fbacf"};
 /* ---------- online play (Server Foundation v1): accounts, the online roster and the alpha presence lobby ----------
    The title screen offers Play Offline (the single-player game, saved in this browser, exactly as before) and Play Online.
    Online talks to the Shardfall server on the same origin (server/; docs/server/). It never reads or writes the offline save
@@ -28516,7 +28618,7 @@ function onHousingSource() {
    Abeerdoom anvils, the ED1 step's e.town / e.stn), the practice creatures (TUT_PRACTICE at TUT_SPOT), the melee families Hale
    drills (TUT_MELEE) and the one top-up of practice iron (GQ_MORE). */
 function onQuestSource() {
-  const r2 = v => Math.round(v * 100) / 100, ids = Object.keys(GQD).filter(id => GQD[id].town === 'abeerdoom' || GUILDS.some(G => G.k === GQD[id].guild && !G.town && !G.later)).sort();
+  const r2 = v => Math.round(v * 100) / 100, ids = Object.keys(GQD).filter(id => GQD[id].town || GUILDS.some(G => G.k === GQD[id].guild && !G.town && !G.later)).sort();
   const quests = ids.map(id => { const d = GQD[id];
     return { id, n: d.n, npc: d.npc, town: d.town || null, giver: d.giver || null, skill: d.skill, min: d.min, after: d.after || null, season: d.season || null,
       grant: (d.grant || []).map(g => Object.assign({ id: g.id, qty: g.qty || 1 }, g.starter ? { starter: true } : {}, g.ifNone ? { ifNone: true } : {}, g.worn ? { worn: g.worn } : {})),

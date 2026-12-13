@@ -45,6 +45,17 @@ gateway and PostgreSQL).
 | HS1 A Plot of One's Own (online only) | Edwin Hartwood, joiner | none | survey land with a surveyor's rod (a rod if none); find land good for a house | 15 gold |
 | VD1 Another's Stall (online only) | Hal Brightwater, provisioner | after FP1 | buy from a player's hired vendor | 10 gold |
 | HL1 Where to Turn | Wendel Crane, outfitter | none | open Help (offline How to play; online the Help page) | 10 gold |
+| MY1 Ore for the Forge | Brega, forgemistress (Mynoc) | Mining 10 | mine 6 iron ore; smelt 3 iron bars; give Brega 3 bars (a pickaxe if none) | 40 gold |
+| MY2 Ratmen in the Old Workings | Tollin, mine stores (Mynoc) | Tactics 10 | put down 3 ratmen with your own weapon | 35 gold and 5 bandages |
+| MY3 Supper for the Shift | Bess Kettleby, publican (Mynoc) | Cooking 10 | cook 4 slices of meat; give Bess 4 | 30 gold |
+| TM2 A Horse of Your Own | Wat, stablehand (Mynoc) | Animal Taming 25 | tame a horse | 40 gold |
+| RD1 Saddle Up | Bree Holloway, stablemistress (Vespar) | after TM2; Animal Taming 25 | ride a tamed horse; board a pet in the stable | 45 gold |
+| VS1 Word for Moonglen | Adda, supplies (Vespar) | none | travel by boat, ferry or moongate; speak to Sela at the college bank | 30 gold |
+| VS2 Cloth for the Wounded | Merrin, tailor (Vespar) | Tailoring 10 | make 10 bandages; give Merrin 5 (a sewing kit if none) | 35 gold |
+| VS3 The Drowned Dead | Brother Lune, healer (Vespar) | Tactics 15 | put down 4 drowned skeletons with your own weapon | 40 gold and 5 bandages |
+| BR1 Arrows for the Wardens | Ash, fletcher (Brackenwold) | Bowcraft 10 | make 20 arrows; give Ash 15 (a knife if none) | 40 gold |
+| ML1 The Lamps of Moonglen | Magister Orrin (Moonglen) | Magery 20 | cast 3 spells; speak to Astronomer Iska | 45 gold |
+| FT1 Footpads in the Outer Fields | Roderic Hale (Abeerdoom) | after CG1; Tactics 10 | put down 3 footpads with your own weapon | 45 gold and 5 bandages |
 
 The four starter lessons (Stage 4 of the tutorial queue) count what the server did at a counter or at a bandage: `QEvent`
 `{ type: 'trade', op: 'buy' | 'sell' | 'deposit' | 'withdraw' | 'train' }` from `World.counter` (a deposit of gold, an item or a worn piece
@@ -131,3 +142,5 @@ Batch 4 (Stage 7) adds `QEvent` `stable { op: 'in' | 'out' }` (a pet boarded by 
 Batch 5 (Stage 8) adds `QEvent` `voyage { kind }` (`World.voyage`: a captain's route kind or `gate`), `board { op: 'pin' }` (`World.board` op `post`), `escort { op: 'take' | 'done' }` (`escortCounter`: a traveller taken on, a fee claimed), `party { op: 'join' }` (an accepted invitation, for the joiner and the inviter), `guild { op: 'roll' | 'join' }` (op `dir`, an accepted invitation, a charter founded), `house { op: 'survey', ok }` (`houseSurvey` once the rod or deed and the plan check out; `ok` is good land), `vendor { op: 'buy' }` (`vendorBuy`) and `help` (`World.helpOpened`, called by the gateway's `help { op: 'status' }`, which the Help page sends when it opens). Rules `VY1.0`, `NB1.0`, `ES1.0`, `ES1.1`, `PT1.0`, `GD1.0`, `HS1.0`, `HS1.1`, `VD1.0`, `HL1.0`. PT1, GD1, HS1 and VD1 carry `online: true` in `GQD`: the offline game shows them but never accepts them, because parties, guilds, houses and hired vendors exist only online. Anyone may now read the guild roll from the bank's Guild charter section.
 
 Hearthwake (the winter event, [../design/HEARTHWAKE.md](../design/HEARTHWAKE.md)) adds Maud Ashgrove's `HW1`–`HW3` with `season: 'hearthwake'`: `accept` refuses them while the realm's feast is not running (`World.hearthwakeOn`, the calendar or a GM's mode); taken ones still count and pay. Rules `HW2.0`–`HW2.2` (`talk`), `HW3.0` (`kill` of the restless dead, `SF_HEARTHWAKE.UNDEAD`); `HW1.0` is a delivery. A kill by the character's own weapon is now a `kill` event for any creature (`practice: null`), not only a drill's.
+
+Batch 6 (Stage 9, road quests) is the first pack for towns other than Abeerdoom and the Quay: quests with a `town` are exported whatever the town, and a giver is matched by role, town and name (`givesAt`). It adds one event, `ride { op: 'up' }` (a horse mounted: `World.rideOp`; offline `src/mounts.js`). The rest count existing events: `kill` of a creature type (`ratman`, `skeleton`, `footpad`; any kill by the character's own weapon, `practice: null`), `harvest`, `smelt`, `make`, `tame`, `stable`, `voyage`, `cast` and `talk`. Rules `MY1.0`, `MY1.1`, `MY2.0`, `MY3.0`, `TM2.0`, `RD1.0`, `RD1.1`, `VS1.0`, `VS1.1`, `VS2.0`, `VS3.0`, `BR1.0`, `ML1.0`, `ML1.1`, `FT1.0`. Every one asks for a skill minimum, so a new character meets them only after the starter lessons; rewards are 30 to 45 gold (one-off payouts; no recurring faucet).
