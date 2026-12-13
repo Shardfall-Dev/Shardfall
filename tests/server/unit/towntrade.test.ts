@@ -43,7 +43,7 @@ test('no shop-to-shop loop: the cheapest any counter ever sells a good for is ab
   for (const p of shops) for (const d of m.defs(p)) {
     if (bestPay[d.id] === undefined) continue;
     const glut = { t: 0, g: 0, s: { [d.id]: SIM.mktTarget(d.price, d.stack) * 50 } };   // the cheapest the curve goes
-    const low = SIM.mktPrice(glut, d, C); checked++;
+    const low = (SIM as any).mktPrice(glut, d, C); checked++;
     assert.ok(low > bestPay[d.id] || low === 1, `${p.name} sells ${d.id} for ${low}, someone pays ${bestPay[d.id]}`);   // a 1-gold good is paid 1 at most: no gain
   }
   assert.ok(checked > 200, 'every good of every shop: ' + checked);

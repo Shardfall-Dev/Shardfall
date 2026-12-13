@@ -127,6 +127,6 @@ test('online: the crier cries the advert, a restart keeps it, and a GM sees the 
   const sys = H.heraldSystem(() => w.heraldOf('realm'), () => ['mynoc'] as readonly string[]); const saved = JSON.parse(JSON.stringify({ version: 1, data: sys.snapshot() }));
   const w2 = world().w; H.heraldSystem(() => w2.heraldOf('realm'), () => ['mynoc'] as readonly string[]).restore!(saved, undefined as any); assert.equal(w2.gmHeralds('realm').length, 1, 'a restart keeps it');
   const g = w.gmHeralds('realm'); assert.equal(g.length, 1); assert.equal(g[0].account, 'acc-ann'); assert.equal(g[0].by, 'Ann');
-  assert.equal(w.gmHeraldRemove('realm', 99), null); assert.equal(w.gmHeraldRemove('realm', g[0].id).by, 'Ann'); assert.equal(rl.advert!('mynoc', 5, Date.now()), null, 'taken down: not cried');
+  assert.equal(w.gmHeraldRemove('realm', 99), null); assert.equal(w.gmHeraldRemove('realm', g[0].id)!.by, 'Ann'); assert.equal(rl.advert!('mynoc', 5, Date.now()), null, 'taken down: not cried');
   void out; void goldOf;
 });
