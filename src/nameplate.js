@@ -31,7 +31,7 @@ NP.COLORS = {
   boss: '#ffa040',       // orange: bosses
   corpse: '#d8d0c0'
 };
-NP.TAGS = { enemy: '(enemy)', greenhand: '(Greenhand)', criminal: '(criminal)', murderer: '(murderer)', tame: '(tame)', summoned: '(summoned)', hireling: '(hireling)', hidden: '(hidden)', ghost: '(ghost)' };
+NP.TAGS = { enemy: '(enemy)', greenhand: '(Greenhand)', criminal: '(criminal)', murderer: '(murderer)', tame: '(tame)', summoned: '(summoned)', hireling: '(hireling)', hidden: '(hidden)', ghost: '(ghost)', guide: '(guide)' };
 
 // eslint-disable-next-line no-control-regex
 const BAD = /[\u0000-\u001f\u007f-\u009f​-‏‪-‮⁠-⁩﻿]/g;
@@ -41,7 +41,7 @@ NP.clean = function (s, max) {
   return t;
 };
 
-/* facts: { self, kind, noto ('innocent'|'criminal'|'murderer'|null), owned, summon, hireling, hostile, boss, hidden, ghost, greenhand, guild ('guild'|'ally'|'enemy'|null, MP-08c) } */
+/* facts: { self, kind, noto ('innocent'|'criminal'|'murderer'|null), owned, summon, hireling, hostile, boss, hidden, ghost, greenhand, guild ('guild'|'ally'|'enemy'|null, MP-08c), guide (UOR-9c: a Greenhand guide) } */
 NP.relation = function (f) {
   f = f || {}; let rel, tag = null;
   if (f.kind === 'corpse') rel = 'corpse';
@@ -49,6 +49,7 @@ NP.relation = function (f) {
   else if (f.noto) { rel = NP.COLORS[f.noto] ? f.noto : 'innocent'; if (rel === 'criminal' || rel === 'murderer') tag = NP.TAGS[rel]; else if (f.guild === 'enemy' && !f.greenhand) { rel = 'enemy'; tag = NP.TAGS.enemy; } else if (f.guild === 'guild' || f.guild === 'ally') rel = 'ally'; else if (f.greenhand && !f.ghost) { rel = 'greenhand'; tag = NP.TAGS.greenhand; } }   // MP-08c: grey and red first, as in the classic order
   else if (f.kind === 'mon') rel = f.boss ? 'boss' : f.hostile ? 'hostile' : 'neutral';
   else rel = 'neutral';
+  if (f.guide && !tag && !f.ghost && (rel === 'innocent' || rel === 'ally')) tag = NP.TAGS.guide;   // UOR-9c: a guide a Greenhand can find in a crowd
   if (f.self && f.hidden) tag = tag ? tag + ' ' + NP.TAGS.hidden : NP.TAGS.hidden;
   if (f.ghost && !tag) tag = NP.TAGS.ghost;
   return { rel, color: NP.COLORS[rel], tag };

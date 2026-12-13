@@ -119,6 +119,7 @@ import { Raids, type FightRow } from './raids';   // MP-04-01c
 import { Watch, WATCH, GUARD_FIGHTER, GUARD_CLOSE, townAt, guardPayload, type Guard, type Offender, type Beast, type WatchHost } from './watch';   // MP-04-03, the town watch (the PvP law, part 2)
 import { TRADE, sideOf, otherOf, offerable, fingerprint, offerView, recheck as tradeRecheck, takeOut, putIn, packGold, type Trade as PlayerTrade, type Side as TradeSide, PET_TRADE_LINES, petOfferRefusal, petsAfter, HOUSE_TRADE_LINES, houseFingerprint, type HouseTradeView } from './trade';   // MP-08h-06: a house through the window   // UOR-3g: pets through the window   // MP-06-02
 import { USE, newUse, idle, useKind, potionRefusal, FA_WORD, slipNote, cap1 as capFirst, regenPerSec, flaskDamage, type UseState, type Flask } from './use';
+import type { GuideFacts } from './guides';   // UOR-9c
 const rnd2 = (v: number) => Math.round(v * 100) / 100;
 
 export interface Input { s: number; x: number; y: number; w: number; r?: boolean }
@@ -128,6 +129,8 @@ export interface Actor {
   /* the account's Greenhand standing (shared/greenhand.js), read at the hello and written with the position; ghArmed: when the
      renouncing line was first said (it must be said again within GH.CONFIRM_S) */
   gh?: GH.Greenhand; ghArmed?: number | null; ghNoted?: number;
+  /* UOR-9c: the account is a Greenhand guide (gm/guides.ts), read at the hello; others see gd: 1 with the guild tag */
+  guide?: boolean;
   s: MV.MoveState; ctx: MV.MoveCtx; speed: number; changed: boolean;
   inputs: Input[]; lastSeq: number; credit: number; acked: number;
   viewing: boolean; known: Known; cell: number; slot: number; dirty: boolean; lastSentSelf: string;
@@ -570,7 +573,7 @@ export class World {
   }
 
   /* add(…) a character to the world (or return it if already there: a reconnect or a takeover) */
-  add(o: { characterId: string; accountId: string; realmId: string; info: ActorInfo; position: any; stam: number; ctx: MV.MoveCtx; ch?: any; hp?: number; mana?: number; ghost?: boolean; bound?: string | null; pets?: unknown; greenhand?: unknown; law?: unknown }): { actor: Actor; resumed: boolean } {
+  add(o: { characterId: string; accountId: string; realmId: string; info: ActorInfo; position: any; stam: number; ctx: MV.MoveCtx; ch?: any; hp?: number; mana?: number; ghost?: boolean; bound?: string | null; pets?: unknown; greenhand?: unknown; law?: unknown; guide?: boolean }): { actor: Actor; resumed: boolean } {
     const had = this.actors.get(o.characterId);
     if (had) {
       // a reconnect or a takeover is a new connection, and every connection numbers its movement intents from 0 (SF-QA-016):
@@ -585,7 +588,7 @@ export class World {
     const a: Actor = { kind: 'player', nid: this.nextNid++, characterId: o.characterId, accountId: o.accountId, realmId: o.realmId, info: o.info,
       s: { x: p.x, y: p.y, sect: p.sect, stam: Math.min(o.stam, o.ctx.stamMax), lastDrain: -99, t: 0 }, ctx: o.ctx, speed: 0, changed: true,
       inputs: [], lastSeq: -1, credit: 0, acked: -1, viewing: true, known: new Known(), cell: -1, slot: -1, dirty: false, lastSentSelf: '',
-      gh: GH.clean(o.greenhand), ghArmed: null, ch: this.SF && o.ch ? o.ch : null, hp: 0, mana: o.mana ?? 0, ghost: !!o.ghost, ghostAt: this.now, bound: o.bound ?? null, sw: { t: -1e9, ready: true }, armed: 0, war: false, lastCombat: -99, movedAt: -99, invDirty: false, mg: newCasting() };
+      gh: GH.clean(o.greenhand), ghArmed: null, guide: !!o.guide, ch: this.SF && o.ch ? o.ch : null, hp: 0, mana: o.mana ?? 0, ghost: !!o.ghost, ghostAt: this.now, bound: o.bound ?? null, sw: { t: -1e9, ready: true }, armed: 0, war: false, lastCombat: -99, movedAt: -99, invDirty: false, mg: newCasting() };
     if (a.ch) stamp(this.SF, allItems(a.ch));
     if (a.ch) { const mx = this.SF.maxHp(a.ch); a.hp = Math.min(mx, Math.max(a.ghost ? 0 : 1, o.hp ?? mx)); if (a.ghost) { a.hp = 0; a.ctx = Object.assign({}, a.ctx, { ghost: true }); } a.mana = Math.max(0, Math.min(this.SF.maxMana(a.ch), Number.isFinite(a.mana) ? a.mana : 0)); }
     if (ab) a.ship = ab.r.nid;
@@ -644,7 +647,7 @@ export class World {
   playerPayload(a: Actor) { return { kind: 'player', nid: a.nid, characterId: a.characterId, name: shownName(a.mg as Guise, a.info.name), form: (a.mg as Guise).form ? (a.mg as Guise).form!.type : undefined, body: a.info.body, appearance: a.info.appearance, title: a.info.title, town: a.info.town, equip: a.info.equip, x: r3(a.s.x), y: r3(a.s.y), sect: a.s.sect ?? 0, speed: r3(a.speed), ghost: a.ghost, ...(GH.active(a.gh) ? { gh: true } : {}), ...(notoShort(a.noto || 'innocent') ? { noto: notoShort(a.noto || 'innocent') } : {}), ...(a.ch && a.ch.mount ? { rd: a.ch.mount } : {}), ...this.guildTag(a) }; }   // UOR-5c: rd, the kind it rides   // MP-08c: g, ga   // gh: a Greenhand's green name; noto: 'c' grey or 'm' red (absent: blue)
   selfPayload(a: Actor) { return { nid: a.nid, x: a.s.x, y: a.s.y, sect: a.s.sect ?? 0, stam: a.s.stam, stamMax: a.ctx.stamMax, ack: a.acked, t: a.s.t, ld: a.s.lastDrain, sc: a.s.sc ?? 0, ...(a.s.sl && a.s.sl > (a.s.t || 0) ? { sl: a.s.sl } : {}),   // sl: a Hamstring's end on the movement clock (the PvP law, part 3b)
    
-    hp: Math.ceil(a.hp), hpMax: a.ch ? this.SF.maxHp(a.ch) : 0, ghost: a.ghost, armed: a.armed, war: a.war, ...(GH.active(a.gh) ? { gh: Math.ceil(GH.left(a.gh) / 60) } : {}),   // gh: the Greenhand's minutes left
+    hp: Math.ceil(a.hp), hpMax: a.ch ? this.SF.maxHp(a.ch) : 0, ghost: a.ghost, armed: a.armed, war: a.war, ...(GH.active(a.gh) ? { gh: Math.ceil(GH.left(a.gh) / 60) } : {}), ...(a.guide ? { gd: 1 } : {}),   // gh: the Greenhand's minutes left; gd: a guide (UOR-9c)
     ...(a.noto && a.noto !== 'innocent' ? { noto: notoShort(a.noto), ...(a.noto === 'criminal' ? { cl: Math.ceil(this.lawOf(a.realmId).flagLeft(a.characterId, this.now)) } : {}) } : {}),   // your notoriety, and a criminal's seconds left
     mana: Math.floor(a.mana), manaMax: a.ch ? this.SF.maxMana(a.ch) : 0, ...(a.ship ? { sh: a.ship } : {}), ...(a.ch && a.ch.mount ? { rd: a.ch.mount } : {}), ...(a.hidden ? { hid: true, qs: a.quiet ? Math.max(0, a.quiet.left) : 0, ...(a.veil ? { iv: veilLeft(a.veil, this.now) } : {}) } : {}) }; }   // MP-05-06b: iv, the veil's seconds left   // MP-05-08a: hid, and qs the quiet steps left   // MP-05-06: mana is the server's
 
@@ -3634,6 +3637,28 @@ export class World {
     let best = pocket ? t.shrines.find(sh => sh.id === 'abeerdoom') || null : null;
     if (!best) { let bd = Infinity; for (const sh of t.shrines) { const d = Math.hypot(sh.x + .5 - a.s.x, sh.y + .5 - a.s.y); if (d < bd) { bd = d; best = sh; } } }
     return best ? { name: TOWN_NAMES[best.id] || best.id, x: best.x + .5, y: best.y + 1.7 } : null;
+  }
+  /* ---------- UOR-9c: Greenhand guides (guides.ts; the gateway runs the calls, gm/guides.ts appoints) ---------- */
+  /* what the guide rules need to know about a character in the world, or null */
+  guideFacts(characterId: string): GuideFacts | null {
+    const a = this.actors.get(characterId), h = this.helpState(characterId); if (!a || !h) return null;
+    return { realmId: h.realmId, x: h.x, y: h.y, ghost: h.ghost, criminal: h.criminal, murderer: a.noto === 'murderer', sinceCombatS: h.sinceCombatS, rooted: h.rooted, heavy: h.heavy,
+      upstairs: h.upstairs, pocket: !!this.res && inPocket(this.res.pockets || [], Math.floor(a.s.x), Math.floor(a.s.y)), aboard: !!a.ship, standard: this.standardBound(characterId),
+      greenhand: GH.active(a.gh), guide: !!a.guide };
+  }
+  /* a guide never steps into a house it may not enter (the travel spells' rule) */
+  guideHouseRefusal(characterId: string, x: number, y: number): string | null { const a = this.actors.get(characterId); return a ? this.houseTravelRefusal(a, x, y) : 'Not in the world.'; }
+  /* a Game Master appointed the account (or took it away): its character in the world is marked (or not) for everyone in view,
+     and told. The number of characters told. */
+  setGuide(accountId: string, on: boolean): number {
+    let n = 0;
+    for (const a of this.actors.values()) {
+      if (a.accountId !== accountId || !!a.guide === on) continue;
+      a.guide = on; a.lastSentSelf = ''; n++;
+      this.guildRetag(a.characterId);
+      this.sink(a, 'combat', { k: 'guide', ph: on ? 'appointed' : 'revoked', msg: on ? 'A Game Master has made you a guide. Greenhands who call for a guide will show in your Help window.' : 'You are no longer a guide.' });
+    }
+    return n;
   }
   helpTown(characterId: string): { town: string } | null {
     const to = this.helpTownOf(characterId); if (!to || !this.helpMove(characterId, to.x, to.y)) return null;
@@ -7632,8 +7657,9 @@ export class World {
     if (a.mg && ((a.mg as Guise).disguise || (a.mg as Guise).form)) return {};
     return this.guildTagOf(a);
   }
-  private guildTagOf(a: Actor): { g?: number; ga?: string; bs?: 'o' | 'p' } {
-    const BB = this.bannerBooks.get(a.realmId), side = BB ? BB.sideOf(a.characterId) : null, bs = side ? { bs: BN.SIDE[side].short } : {};   // BW-04: [Oath] or [Pact]; hidden by a borrowed name as the guild is
+  private guildTagOf(a: Actor): { g?: number; ga?: string; bs?: 'o' | 'p'; gd?: 1 } {
+    const BB = this.bannerBooks.get(a.realmId), side = BB ? BB.sideOf(a.characterId) : null, bs: { bs?: 'o' | 'p'; gd?: 1 } = side ? { bs: BN.SIDE[side].short } : {};   // BW-04: [Oath] or [Pact]; hidden by a borrowed name as the guild is
+    if (a.guide) bs.gd = 1;   // UOR-9c: a Greenhand guide's mark, hidden by a borrowed name as the guild is
     const G = this.guildBooks.get(a.realmId), g = G && G.of(a.characterId); if (!g) return bs;
     const m = G!.member(g, a.characterId); return Object.assign(m && m.show ? { g: g.id, ga: g.abbr } : { g: g.id }, bs);
   }
