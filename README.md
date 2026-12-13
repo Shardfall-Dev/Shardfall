@@ -200,6 +200,31 @@ Progress saves to the browser's local storage. If a save cannot be read, the sta
 - `tests/gm-smoke/clips.py` — gear graphics beyond idle (Stage 6b) in Chrome: every weapon, armour set, clip, direction and body through the real renderer; art gaps graded against `tests/gm-smoke/clips_baseline.json`: `python3 tests/gm-smoke/clips.py Shardfall_v0.131.html [chrome] [--shots DIR] [--update-baseline]`
 - `tests/los-smoke/run.py` — line of sight in Chrome through real mouse, touch and key events at desktop and phone sizes: a held spell (at a creature and at the ground), a bow shot, the Attack button's aim assist and the Q target cycle are refused behind a wall and work in the open, with the wall both placed by the test and a real building wall found in the world: `python3 tests/los-smoke/run.py Shardfall_v0.120.html`
 
+## v0.291 — Online playtest of houses, riding, taming and pet trading: four fixes
+
+Two real browser clients (a desktop and a phone) played tonight's online features end to end against a local server, with server
+restarts in between: house storage (lock downs, a secured lockbox and what is in it), the weekly upkeep (purse, then the bank as a
+promise settled at the next login), selling a furnished house through the trade window, giving it away at the sign, turning it back
+into a deed, the architect's 70 % buy-back, a neglected house falling into ruins, buying and riding a horse, taming a wild Bestiary 2.0
+horse and selling it through the trade window. Gold, items, pets and houses all came through every restart, and `auditSupply` found
+no drift beyond the gold added by hand for the test. Fixed:
+
+- **Accepting a house given at the sign did nothing online**: the offer window's Accept and Decline buttons carried `data-a="1"` /
+  `"0"`, which the online click filter (`src/online.js`, actions it does not know) held back. They use `data-hso` now
+  (`src/housing-ui.js hsOfferShow`).
+- **Keys swallowed online**: the online key filter stopped every key it did not know, so **R** never mounted or dismounted, and while
+  placing a house **R** (Turn) and **Enter** (Place) did nothing (only the buttons worked). The ride key (`act:ride`, R by default) now
+  calls `rideToggle` online, and the placement keys (R, Enter, `[`, `]`) pass to `src/housing-ui.js` while a house is being placed.
+- **The Interact button never opened a door online** (a phone's only button for it): it went straight to `owInteract`, while only the
+  E key checked for a door first. Both now go through `owInteractNear` (the house door or the world door beside you, else as before).
+- **A gallop was about 1.9 × a foot run, not 1.45 ×** as the design (`docs/design/MOUNTS.md`), `SK.RIDE` and the shipped notes say:
+  `shared/movement.js ctxFor` and `src/game.js playerMove` multiplied the mounted walk factor in twice. Now `SF.SPRINT × RIDE.sprint`
+  on both sides (measured online: walk 5.3, gallop 7.5 tiles a second); `tests/server/unit/mounts.test.ts` checks the exact figure.
+  `server/data/release.json` regenerated (the rules hash).
+- The trade window no longer says "Nothing yet." above an offered pet or house.
+
+Report and screenshots: `/mnt/project-files/playtest-online-2026-12-13/` (project files, not the repo).
+
 ## v0.290 — Small leftovers: cemetery loot online, caravel foremast, GM Shift+F5
 
 - **Online cemetery loot.** A creature of a town cemetery's spawner now leaves the same extra first loot online as offline (`server/src/world/cemetery.ts`, mirroring `CEM_LOOT`; a lich always leaves one enchanted weapon). A unit test fails if the two tables drift.
