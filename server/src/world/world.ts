@@ -6942,7 +6942,7 @@ export class World {
     let n = 0, gold = 0;
     for (const p of order) {
       const left = it.qty - n; if (left <= 0) break;
-      const each = sellPrice(this.SF, this.eco, it, S.m.def(p, it.id) ? S.m.sellMul(p, it.id) : 1); if (each === null || each <= 0) continue;
+      const each = sellPrice(this.SF, this.eco, it, S.m.def(p, it.id) ? S.m.sellMul(p, it.id) : 1, S.m.townMul(p, it.id)); if (each === null || each <= 0) continue;
       const purse = S.P.of(p.key), q = Math.min(left, Math.floor(Math.max(0, purse.g) / each)); if (q < 1) continue;
       purse.g = Math.max(0, purse.g - each * q); S.m.sold(p, it.id, q); n += q; gold += each * q;
     }
@@ -7145,7 +7145,7 @@ export class World {
     if (k.post.kind === 'trainer' || k.post.kind === 'quest') return Object.assign(base, teach, { gold: SF.count(a.ch.pack, 'gold') }, work, stable);   // MP-05-10b: a 'quest' post gives work only
     const mk = this.marketOf(k.realmId);   // MP-04-01: today's shelf and prices, and what this keeper pays for each good it sells
     const tx = this.bannerTax(k.realmId, k.post.town);   // BW-07: a held town's tax on what the shop sells (the page adds it to the prices)
-    return Object.assign(base, { stock: stockOf(SF, this.eco!, k.post, mk), offers: offersFor(SF, this.eco!, a.ch, mk ? id => mk.sellMul(k.post, id) : undefined, k.post), gold: SF.count(a.ch.pack, 'gold'), purse: this.pursesOf(k.realmId)!.gold(k.post.key) }, tx ? { tax: tx.pct } : {}, teach, work);   // D-03: what the keeper can pay
+    return Object.assign(base, { stock: stockOf(SF, this.eco!, k.post, mk), offers: offersFor(SF, this.eco!, a.ch, mk ? id => mk.sellMul(k.post, id) : undefined, k.post, mk ? id => mk.townMul(k.post, id) : undefined), gold: SF.count(a.ch.pack, 'gold'), purse: this.pursesOf(k.realmId)!.gold(k.post.key) }, tx ? { tax: tx.pct } : {}, teach, work);   // D-03: what the keeper can pay
   }
   /* counter(): one counter command — open, buy, sell, deposit, depositgold, depositworn, withdraw, train — at the keeper 'at'.
      The live situation is checked every time (game.js atCounter): alive, the keeper exists in this realm, within reach, and

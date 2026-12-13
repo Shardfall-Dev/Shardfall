@@ -7,7 +7,7 @@ phase 7, `src/market.js`), with the same pure rules (`src/world.js` `SIM.mkt*`) 
 | --- | --- | --- |
 | Shelf | Every shop counter of a realm keeps so many of each good it sells (`SIM.mktTarget`: cheap stackables many, costly pieces few), shared by everyone in the realm | the same, per keeper |
 | Buying | Off the shelf, each unit at its own price (`SIM.mktBuy`); "Sold out. Come back later." or "There are only 2 left." | the same |
-| Prices | Follow the shelf within ×0.85 and ×1.5 of the list price (`SIM.mktPrice`) | the same |
+| Prices | Follow the shelf within ×0.85 and ×1.5 of the list price (`SIM.mktPrice`), times the town's factor for that kind of good (SBX-5, `shared/towntrade.js`, [TOWN_TRADE.md](../design/TOWN_TRADE.md)), never past ×1.5; what a keeper pays carries the same factor | the same |
 | Essentials | Bandages, arrows, bolts, reagents, food, vials and the basic tools never run out: below a few, emergency stock at the top price (`SIM.mktHave`) | the same |
 | Selling | A good the keeper sells goes on its shelf and is paid on the same curve, ×0.6 to ×1.1 of the usual buy-back (`SIM.mktSellMul`: a glut pays less, a shortage a little more); anything else at the flat buy-back, untracked | the same |
 | The keeper's gold | The D-03 purse ([SHOP_PURSES.md](SHOP_PURSES.md)): 1,000, refilling 150 an hour, buyers' gold up to 3,000 | `SIM.MKT_CFG` purse (600, 120 a game hour) |
