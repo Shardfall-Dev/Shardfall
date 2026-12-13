@@ -328,7 +328,8 @@ function mypTalk(n) {
       const lines = MYP_DIRS.map(d => mypWhere(...d)).filter(Boolean); log('Counsellor Imre Vane: ' + lines.slice(0, 5).join('; ') + '.', '#ffe08a'); if (lines.length > 5) log(lines.slice(5).join('; ') + '.', '#ffe08a');
       log(sv('mining') < 30 ? '“The shift boss at Deepdelvers\' Hall takes on anyone with a pick. Tollin sells them.”' : '“The Weigh House pays best for ore. Sabine chalks every load.”', '#ffe08a'); return true; }
     case 'clerk': { say(n, atWork ? 'Notices are on the board outside.' : 'Charter Hall business is for the hall.'); const ns = MYP.notices.length ? MYP.notices : [{ t: mypNews() }]; for (const x of ns.slice(0, 3)) log('Notice: ' + x.t, '#d8c89a'); return true; }
-    case 'architect': say(n, pick(['Mynoc stone is slate and granite. Lime mortar, mind, the frost eats anything else.', 'Every roof here carries snow off the ridge. Steep pitch, heavy truss.', 'The old hall on the ore road? Built on bedrock. It will outlast us all.'])); return true;
+    case 'architect': if (typeof hoArchitect === 'function' && hoArchitect(n)) return true; say(n,   // MP-08h-08: deeds offline (src/housing-offline.js)
+       pick(['Mynoc stone is slate and granite. Lime mortar, mind, the frost eats anything else.', 'Every roof here carries snow off the ridge. Steep pitch, heavy truss.', 'The old hall on the ore road? Built on bedrock. It will outlast us all.'])); return true;
     case 'shiftboss': { if (!atWork) return false; const S = LIFE.stock.mynoc || {}, crews = LIFE.npcs.filter(o => !o.gone && o.life.town === 'mynoc' && LIFE_ITEM[o.life.prof] === 'ore');
       const up = crews.filter(o => o.life.doing === 'gather').length; say(n, 'Deepdelvers\' Hall. ' + up + ' of ' + crews.length + ' on the faces right now.');
       log('Shift board: crew A 06:00–14:00, crew B 14:00–21:30. Ore weighed in town: ' + (S.ore || 0) + ', at the camp: ' + (S.camp || 0) + ', at the forge: ' + (S.forge || 0) + '.', '#d8c89a');
