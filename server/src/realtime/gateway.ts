@@ -311,7 +311,7 @@ export class Gateway implements PageWorld {
        and snapshotted together when its turn in the queue comes, not when it was asked for, so it is one instant of the world
        and a write queued earlier (this character's or anyone's) has committed or failed by then */
     let link: Link | null = null, b: Actor | null = null, journalB: JournalEntry[] = [], withGuild = false, withBanner = false, withVendors = false, withDebts = false;
-    let houses: { h: House; insert: boolean }[] = [], hitems: HouseItemWrite[] = [], hjournal: { realm: string; key: string; rows: JournalRow[] }[] = [];   // MP-08h-04: hitems, the house items this write carries   // MP-08h-02: the houses this write carries (copies; the live ones are marked written on commit); MP-08h-03: a new one is inserted, a changed one updated
+    let hgone: { id: string; realmId: string; owner: string }[] = []; let houses: { h: House; insert: boolean }[] = [], hitems: HouseItemWrite[] = [], hjournal: { realm: string; key: string; rows: JournalRow[] }[] = [];   // MP-08h-04: hitems, the house items this write carries   // MP-08h-02: the houses this write carries (copies; the live ones are marked written on commit); MP-08h-03: a new one is inserted, a changed one updated
     return this.queue([id], () => {
       const fence = this.fenceOf(a.realmId);
       if (fence === false) throw new Error('this process does not own the realm');
@@ -340,10 +340,11 @@ export class Gateway implements PageWorld {
       /* MP-08h-04: the house items this character moved into or out of a house (or changed) and the database does not hold yet, with
          the items they left or joined: both or neither. Taken at this write's turn, as the backpack is. */
       hitems = this.houseStore ? this.world.houseItemWrites(id) : [];
+      hgone = this.houseStore ? this.world.houseDeletes(id).slice() : [];   // MP-08h-06: a demolished house's row goes with the deed's arrival
       /* MP-08h-05: the purse's journal rows of a house this write carries go with the row that already reflects them */
       hjournal = []; if (this.ledger) for (const x of houses) if (!x.insert) { const key = 'house:' + x.h.id, rows = this.ledger.takeSys(x.h.realmId, key); if (rows.length) hjournal.push({ realm: x.h.realmId, key, rows }); }
-      if ((houses.length || hitems.length) && !fence) throw new Error('a house needs a write under the realm epoch: the items are not saved until it can be');
-      const store = this.houseStore, list = houses, il = hitems, also = g || list.length || il.length ? async (c: Tx) => { if (g) await g.write(c); for (const x of list) await (x.insert ? store!.insertIn(c, x.h) : store!.updateIn(c, x.h)); if (il.length) await store!.itemsIn(c, il); } : undefined;
+      if ((houses.length || hitems.length || hgone.length) && !fence) throw new Error('a house needs a write under the realm epoch: the items are not saved until it can be');
+      const store = this.houseStore, list = houses, il = hitems, gl = hgone, also = g || list.length || il.length || gl.length ? async (c: Tx) => { if (g) await g.write(c); for (const x of list) await (x.insert ? store!.insertIn(c, x.h) : store!.updateIn(c, x.h)); if (il.length) await store!.itemsIn(c, il); for (const x of gl) await store!.demolishIn(c, x.id, x.realmId, x.owner); } : undefined;
       return this.chars.saveInventory(id, rows, progress, fence, also, hjournal.length ? journal.concat(...hjournal.map(x => x.rows)) : journal);
     },
       e => {
@@ -368,7 +369,8 @@ export class Gateway implements PageWorld {
         const w = link && b && ctx.writer !== id ? b : a, wid = w.characterId;
         if (g) { g.done(); this.retryGround(w, false); if (ctx.mark !== undefined) this.world.settledUpTo(wid, ctx.mark); if (this.groundDue.get(wid) === due) this.groundDue.delete(wid); }
         if (houses.length) { this.world.housesWritten(houses.map(x => ({ id: x.h.id, realmId: x.h.realmId, rev: x.h.rev }))); houses = []; }
-        if (hitems.length) { this.world.houseItemsWritten(hitems); hitems = []; }   // MP-08h-04: those rows are the database's now   // MP-08h-02 / -03: as they were when snapshotted
+        if (hitems.length) { this.world.houseItemsWritten(hitems); hitems = []; }
+        if (hgone.length) { this.world.houseDeletesWritten(id, hgone); hgone = []; }   // MP-08h-06   // MP-08h-04: those rows are the database's now   // MP-08h-02 / -03: as they were when snapshotted
         this.mark(a, 'items', false); this.itemsCommitted(id, stamp);
         if (link && b) {
           this.mark(b, 'items', false); this.itemsCommitted(b.characterId, stamp);
@@ -423,7 +425,7 @@ export class Gateway implements PageWorld {
     for (const x of [a, b]) {
       const id = x.characterId, v = this.values.get(id);
       if (this.links.has(id)) return 'The last trade is still being saved. Accept again in a moment.';
-      if ((v && (v.failed || v.busy)) || (this.groundDue.get(id) ?? 0) > 0 || this.groundRetry.has(id) || this.world.hasPendingHouse(id) || this.world.houseItemsDue(id) || this.world.bannerDue(id) || this.world.vendorDue(id) || this.world.houseDebtDue(id) || this.world.houseWrites(id).length > 0) return 'Something is still being saved. Accept again in a moment.';   // MP-08h-05: an upkeep debt or a house change goes with the character's own write   // MP-08h-02: a house not yet written goes with its placer's own write, never a trade's (BW-08: so do held war marks)
+      if ((v && (v.failed || v.busy)) || (this.groundDue.get(id) ?? 0) > 0 || this.groundRetry.has(id) || this.world.hasPendingHouse(id) || this.world.houseItemsDue(id) || this.world.bannerDue(id) || this.world.vendorDue(id) || this.world.houseDebtDue(id) || this.world.houseWrites(id).length > 0 || this.world.houseDeletes(id).length > 0) return 'Something is still being saved. Accept again in a moment.';   // MP-08h-05: an upkeep debt or a house change goes with the character's own write   // MP-08h-02: a house not yet written goes with its placer's own write, never a trade's (BW-08: so do held war marks)
     }
     if (this.fenced || this.stopping) return 'The server is moving. Try again in a moment.';
     return null;

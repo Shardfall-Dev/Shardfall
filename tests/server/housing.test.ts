@@ -43,11 +43,12 @@ async function house(w: WsClient, p: any) {
   await sleep(H.OP_PACE_MS + 20);
   return m.p.k === 'saved' ? null : m.p.reason || m.p.k;
 }
-function site() {
+function site(skip = 0) {
+  let n = 0;
   for (let y = 820; y < M.H - 30; y += 9) for (let x = 920; x < M.W - 30; x += 11) {
     if (!H.canPlace({ W: M.W, H: M.H, mask: M.mask, houses: [] }, 'cottage_timber', x, y, 'S').ok) continue;
     const q = H.outside(H.doorOf('cottage_timber', x, y, 'S')!), st = { x: q.x, y: q.y + 1.2 }, st2 = { x: q.x + 1, y: q.y + 1.9 };   // the friend just off the margin (nobody but the placer may stand on it)
-    if (COL.canStand(T.world, st.x, st.y) && COL.canStand(T.world, st2.x, st2.y)) return { x, y, st, st2 };
+    if (COL.canStand(T.world, st.x, st.y) && COL.canStand(T.world, st2.x, st2.y) && n++ === skip) return { x, y, st, st2 };
   }
   throw new Error('no open land');
 }
@@ -177,4 +178,33 @@ test('MP-08h-05: the hourly pass pays from the purse in a write of its own; four
   crash(srv);
   const s2 = await boot(dbUrl); assert.equal(s2.app.world.housesOf(R).has(houseId), false, 'still gone after a restart');
   const ruins = [...s2.app.world.remains.values()].filter(x => x.name.startsWith('ruins of')); assert.ok(ruins.some(x => x.cont.items.some((i: any) => i.sid === boxId)), 'the ruins are back on the ground');
+});
+
+/* MP-08h-06: a house given away is written with the new owner's keys; the new owner folds it back into its deed and the row goes in
+   the same write that gives them the deed */
+test('MP-08h-06: give a house away, then turn it back into its deed, in the database', async () => {
+  const srv = await boot(dbUrl); const W = srv.app.world, SF = (W as any).SF, s = site(4);
+  const pop = (W as any).populations.get('anniabreen'); if (pop) for (const c of [...pop.creatures]) if (Math.hypot(c.s.x - s.x - 4, c.s.y - s.y - 4) < 16) pop.banish(c);   // no wandering creature on the plot
+  const A = await player(srv, 'Giver', s.st), B = await player(srv, 'Taker', s.st2);
+  const wA = await join(srv, A.c, A.ch.id), wB = await join(srv, B.c, B.ch.id), a = W.actors.get(A.ch.id)!, b = W.actors.get(B.ch.id)!;
+  a.gh = { s: 0, end: 'veteran' } as any; a.peaceAt = W.now - 30;
+  const deed = SF.newItem('deed_cottage_timber', 1, null); a.ch.pack.items.push(deed); W.inventoryChanged(a, true); await sleep(400);
+  assert.equal(await house(wA, { op: 'place', deed: deed.sid, x: s.x, y: s.y, side: 'S' }), null);
+  const id = (await srv.db.query('select id from game.houses where owner_id = $1', [A.ch.id])).rows[0].id as string;
+  const q = H.outside(H.doorOf('cottage_timber', s.x, s.y, 'S')!); a.s.x = q.x; a.s.y = q.y + .4; b.s.x = q.x + 1; b.s.y = q.y + .8; (W as any).place(a); (W as any).place(b);
+  assert.equal(await house(wA, { op: 'transfer', id, nid: b.nid }), null);
+  await wB.wait(m => m.type === 'combat' && m.p.k === 'house' && m.p.op === 'offer' && m.p.id === id, 4000);
+  assert.equal(await house(wB, { op: 'accept', id }), null, 'accepted and saved');
+  const row = (await srv.db.query('select owner_id, account_id, flags, lists from game.houses where id = $1', [id])).rows[0];
+  assert.equal(row.owner_id, B.ch.id); assert.equal(row.account_id, (await srv.db.query('select account_id from game.characters where id = $1', [B.ch.id])).rows[0].account_id);
+  const keys = (await srv.db.query(`select count(*)::int n from game.items where character_id = $1 and item_def = 'key' and props->>'keyId' = $2`, [B.ch.id, row.flags.keyId])).rows[0].n; assert.equal(keys, 2, 'the new keys with the row');
+  assert.equal((await srv.db.query(`select count(*)::int n from game.econ_journal where op = 'house.transfer' and detail->>'house' = $1`, [id])).rows[0].n, 1);
+  // the new owner turns it back into its deed: the row goes in the write that brings the deed
+  b.s.x = s.x + 2.5; b.s.y = s.y + 3; (W as any).place(b);
+  assert.equal(await house(wB, { op: 'demolish', id }), null);
+  assert.equal((await srv.db.query('select count(*)::int n from game.houses where id = $1', [id])).rows[0].n, 0, 'the row is gone');
+  assert.equal((await srv.db.query(`select count(*)::int n from game.items where character_id = $1 and item_def = 'deed_cottage_timber'`, [B.ch.id])).rows[0].n, 1, 'the deed is theirs in the database');
+  assert.equal((await srv.db.query(`select count(*)::int n from game.econ_journal where op = 'house.demolish' and detail->>'house' = $1`, [id])).rows[0].n, 1);
+  wA.close(); wB.close(); crash(srv);
+  const s2 = await boot(dbUrl); assert.equal(s2.app.world.housesOf('anniabreen').has(id), false, 'still gone after a restart');
 });

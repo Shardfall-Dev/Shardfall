@@ -1,4 +1,4 @@
-# Player houses on the server (MP-08h-02, MP-08h-03, MP-08h-04, MP-08h-05)
+# Player houses on the server (MP-08h-02, MP-08h-03, MP-08h-04, MP-08h-05, MP-08h-06)
 
 Design and owner decisions: [`docs/design/HOUSING.md`](../design/HOUSING.md). Rules and numbers: `shared/housing.js` (`SF_HOUSING`,
 the same file in the game and on the server). Backlog rows: `docs/server/MP_BACKLOG.md` (Stage UOR-3, MP-08h-01 to -12).
@@ -6,7 +6,7 @@ the same file in the game and on the server). Backlog rows: `docs/server/MP_BACK
 Step 2 was the first playable slice: deeds are sold, a house is surveyed and placed, it is saved with the deed, everyone in the
 realm sees it and walks against its walls. Step 3 (below, "Doors, keys and the sign") adds the locked door, keys, the lists and the
 sign. Step 4 ("Contents") adds lock downs and secure containers. Step 5 ("Upkeep and the fall") charges the weekly fee and lets an unpaid or
-abandoned house fall into ruins. Demolish, transfer and buy-back (-06) come next.
+abandoned house fall into ruins. Step 6 ("Demolish, transfer, buy-back") lets a house change hands.
 
 ## Data
 
@@ -216,6 +216,49 @@ purse, visited, debt }`), which every house write now carries (`HouseStore.updat
 - Tests: `tests/server/unit/housing.test.ts` (MP-08h-05: purse then bank, all or nothing, the owner away and back, the fall and its
   transit, the visit clock, the downtime clock, floor piles), `tests/server/housing.test.ts` (PostgreSQL: prepay with the backpack's
   gold, the pass's own write and journal, the fall's rows, ruins on the saved ground, `auditSupply` for the purse, a restart).
+
+## Demolish, transfer, buy-back (MP-08h-06)
+
+Design section 8. Rules in `shared/housing.js` (`demolishRefusal`, `transferRefusal`, `buyBack`, `DEMOLISH_PEACE_S` 60, `TRANSFER`
+{ REACH 3 m, OFFER_S 30 }, `BUYBACK_RATE` 0.7); server `World.houseDemolish`, `houseOffer`, `houseAccept`, `houseDecline`,
+`houseTransferRefused` (`server/src/world/world.ts`); buy-back `economy.ts deedBack`. No migration.
+
+- **Both need a house nobody's write still owes** (`World.houseOwed`): no unsaved edit (`rev > saved`), no unsaved contents, no purse rows
+  waiting for their realm write (`Ledger.hasSys`), no realm write on its way (`House.realmBusy`, set by `houseRealmSnap`, cleared by
+  `houseRealmWritten`) and no earlier transfer not yet written. Also nothing owed (`up.unpaid`, `up.debt`) and no hired vendor in it.
+- **Demolish** (`house { op: 'demolish', id }`, a value command): the owner, standing inside, `DEMOLISH_PEACE_S` out of combat
+  (`lastCombat`, war mode counts as combat), no lock downs or secures, no open trade. The house leaves the world at once (`remove` to
+  the realm); its deed (a fresh `deed_<plan>`) and the purse's gold go to the pack, else the bank. Journal `house.demolish`: the deed and
+  the gold move from `house:<id>` to the owner (no category: nothing made or lost). The owner's next item write deletes the row
+  (`World.houseDeletes` → `HouseStore.demolishIn`, `where owner_id` too) in the same transaction as the deed's arrival; until it commits
+  the owner cannot complete a trade (`pairBlocked`). Old keys stay where they are and open nothing.
+- **Transfer**: `house { op: 'transfer', id, nid }` (the owner at the sign) offers it to someone in view within `TRANSFER.REACH` m of
+  the owner whose account's houses are known (`houseAway`) and who owns none (this realm counted in memory, other realms from the hello);
+  they hear `combat { k: 'house', op: 'offer', id, name, plan, from, s }`. Nothing changes until `house { op: 'accept', id }` (a value
+  command of the new owner, within `OFFER_S`; every check again, neither side in a trade or an unsaved one) or `{ op: 'decline', id }`.
+  On accepting: owner, account and shown name change, the lists are cleared, the doors locked, a new lock (`newHouseKeyId`) and two keys
+  for the new owner (`houseKeys`), a visit; `rev` rises and only the new owner's write carries the row (`dirtyBy`), with the journal row
+  `house.transfer` (the keys, from the old owner in `detail`). `HouseStore.updateIn` now writes `owner_id` and `account_id` too. The
+  purse, clocks and contents stay with the house.
+- **A transfer the database refuses**: `houses_one_per_account` (the new owner's account placed a house in another realm at the same
+  moment) throws `HouseTaken` from `updateIn`; the gateway's existing branch calls `World.houseRefused`, which hands it to
+  `houseTransferRefused`: the house goes back to the old owner as it was (`House.xfer.prev`: lists, lock, revision), the new keys leave
+  the new owner and the journal row is dropped (`Ledger.dropCharacter`); then the character is written again without the house.
+- **Buy-back**: the architect (`counter { op: 'sell' }`) pays `H.buyBack(plan)` for a deed of a placeable plan, outside the keeper's
+  purse and the market, as deeds are sold outside them; the offer list shows it. Journal `counter.sell`, category `shop_sell` (a
+  source; the purchase was a `housing` sink, so 30 % stays sunk). No other shop buys a deed.
+- **Client** (`src/housing-ui.js`): the owner's sign window gains "Turn back into a deed…" and, by each person near, "Give house…"
+  (both ask for a second tap); an offer opens a small Accept / Decline window for its 30 s.
+- Tests: `tests/server/unit/housing.test.ts` (MP-08h-06: the protocol, the shared rules, demolish with the purse and the row deleted,
+  a transfer offered, declined and accepted, a transfer the database refuses, the buy-back).
+- **Security review (MP-08h-06)**: no high findings. Fixed: taking a house down settles the running week's share of the fee
+  (`H.weekSoFar`: purse, then pack, then bank; journal `house.upkeep`, `housing`), so demolishing and placing again never skips a week
+  (M1); a house whose item rows the loader skipped (`House.held`) cannot be demolished, so those rows never go with it (L1); one live
+  offer per house, and a refusal never says whether someone's account owns a house (L2). Left low: a transfer back and forth changes
+  the locks for free (it needs two accounts working together); a transfer the database refuses marks the taker's account as owning a
+  house until their next hello.
+- **Not built here**: the title deed in the trade window (UOR-3g's own sale through trade; it touches `server/src/world/trade.ts`,
+  which the pet trade in #465 changes); key copies; offline houses (#460).
 
 ## Open
 
