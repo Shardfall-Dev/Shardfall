@@ -73,12 +73,15 @@ test('rules: fee, refusals, what a delivery may ask for, the view', () => {
   assert.match(C.postRefusal({ ...ok, kind: 'hunt', mon: 'dragon', n: 10 })!, /creature/);
   assert.match(C.postRefusal({ ...ok, kind: 'bounty', target: null })!, /No murderer/);
   assert.match(C.postRefusal({ ...ok, kind: 'bounty', target: { name: 'Blue', red: false, sameAccount: false } })!, /only be set on a red/);
+  assert.match(C.postRefusal({ ...ok, kind: 'hunt', mon: 'constructor', n: 3 })!, /creature/);
+  assert.equal(okMsg('contract', { op: 'post', at: 1, kind: 'constructor', reward: 100 }), false);
   assert.match(C.postRefusal({ ...ok, kind: 'bounty', target: { name: 'Me', red: true, sameAccount: true } })!, /own head/);
   assert.match(C.postRefusal({ ...ok, kind: 'bounty', reward: 60, target: { name: 'Red', red: true, sameAccount: false } })!, /from 100/);
   assert.equal(C.countIn([{ id: 'ore', qty: 30 }, { id: 'ore', qty: 5 }, { id: 'sword', qty: 1 }], 'ore'), 35);
   assert.equal(C.countIn([{ id: 'sword', qty: 1 }, { id: 'sword', qty: 1 }], 'sword'), 2);
-  assert.equal(C.note('  a‮ note\nmore '), 'a note more'.replace(' note more', ' note more'));
-  for (const id of C.HUNT_IDS) assert.ok(DATA.types ? true : true, id);
+  const nt = C.note('  a\u202e note '.repeat(20)); assert.ok(!/\u202e/.test(nt) && [...nt].length <= C.NOTE);
+  const sp = (DATA as any).species, known = new Set<string>(Array.isArray(sp) ? sp.map((s: any) => s.id || s.type) : Object.keys(sp || {}));
+  for (const id of C.HUNT_IDS) assert.ok(known.has(id), 'a hunt names a creature the world has: ' + id);
 });
 
 test('a delivery: the reward is held, the goods go to the poster, every gold piece accounted for', () => {
@@ -138,7 +141,7 @@ test('a bounty: only on a red in the realm, earned by another account\'s killing
   const { a: poster, k: q } = at(w, 'Poster', 'quay'); bankGold(poster, 2000);
   const shared = uid(); const { a: red } = at(w, 'Redhand', 'mynoc', shared); const { a: friend } = at(w, 'Alt', 'mynoc', shared);
   const reds = new Set<string>(); (w as any).notoOf = (x: Actor) => reds.has(x.characterId) ? 'murderer' : 'innocent';
-  assert.match(w.contract(poster.characterId, { op: 'post', at: q.nid, kind: 'bounty', reward: 500, target: 'Redhand' })!, /no murderer/);
+  assert.match(w.contract(poster.characterId, { op: 'post', at: q.nid, kind: 'bounty', reward: 500, target: 'Redhand' })!, /No murderer by that name/, 'the same answer as for someone not online');
   assert.match(w.contract(poster.characterId, { op: 'post', at: q.nid, kind: 'bounty', reward: 500, target: 'Nobody' })!, /No murderer by that name/);
   reds.add(red.characterId);
   assert.equal(w.contract(poster.characterId, { op: 'post', at: q.nid, kind: 'bounty', reward: 500, target: 'redhand' }), null);
@@ -215,6 +218,21 @@ test('the saved row: round trip, malformed records kept untouched (their gold st
   sys.restore({ version: 2, data: { r: 'x' } }); assert.deepEqual(B2.pack(), { r: 'x' } as any);
   assert.match(w.contract(poster.characterId, { op: 'collect', at: q.nid })!, /closed/);
   assert.ok(new ContractBook('x').roomy());
+});
+
+test('review fixes: a lapsed parcel collected stays in every other write until the collection commits; notes of 80 emoji survive a restart; the bank keeps at most 20 lots a character', () => {
+  const { w, advance } = world();
+  const { a: poster, k: q } = at(w, 'Poster', 'quay'); bankGold(poster, 100_000);
+  assert.equal(w.contract(poster.characterId, { op: 'post', at: q.nid, kind: 'hunt', reward: 400, mon: 'rat', n: 2, note: '🐀'.repeat(90) }), null); saved(w, poster.characterId);
+  const B = w.contractsOf('realm'), row = JSON.parse(JSON.stringify(B.pack())); assert.equal(unpackContracts(row, SF).records.length, 1, 'the emoji note reads back');
+  advance(C.TTL_MS + 1); w.contractPulse('realm'); assert.equal(B.parcels(poster.characterId).length, 1);
+  assert.equal(w.contract(poster.characterId, { op: 'collect', at: q.nid }), null);
+  const other = B.pack('someone-else').r; assert.equal(other.length, 1); assert.equal(other[0].g, 400, 'the gold is in every write but the collector\'s');
+  assert.equal(B.pack(poster.characterId).r.length, 0); w.contractsSaved(poster.characterId); assert.equal(B.pack().r.length, 0);
+  /* parcel cap: twenty lapsed lots, then no more posts until collected */
+  for (let i = 0; i < C.PARCELS_MAX; i++) { (w as any).contractClock.clear(); assert.equal(w.contract(poster.characterId, { op: 'post', at: q.nid, kind: 'hunt', reward: 50, mon: 'rat', n: 1 }), null); saved(w, poster.characterId); advance(C.TTL_MS + 1); w.contractPulse('realm'); }
+  assert.equal(B.parcels(poster.characterId).length, C.PARCELS_MAX);
+  assert.match(w.contract(poster.characterId, { op: 'post', at: q.nid, kind: 'hunt', reward: 50, mon: 'rat', n: 1 })!, /Collect it first/);
 });
 
 test('protocol: contract messages', () => {

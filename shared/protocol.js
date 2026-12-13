@@ -679,7 +679,7 @@
       if (!(Number.isSafeInteger(p.at) && p.at > 0)) return 'at must be the keeper id';
       if (p.op === 'collect') return onlyKeys(p, ['op', 'at']) ? null : 'collect takes at';
       if (p.op !== 'post') return !onlyKeys(p, ['op', 'at', 'id']) || !P.isUuid(p.id) ? p.op + ' takes at and id (a contract id)' : null;
-      const kinds = { deliver: ['item', 'qty', 'to'], hunt: ['mon', 'n'], bounty: ['target'] }, need = kinds[p.kind];
+      const kinds = { deliver: ['item', 'qty', 'to'], hunt: ['mon', 'n'], bounty: ['target'] }, need = typeof p.kind === 'string' && Object.prototype.hasOwnProperty.call(kinds, p.kind) ? kinds[p.kind] : null;
       if (!need) return 'kind must be deliver, hunt or bounty';
       if (!onlyKeys(p, ['op', 'at', 'kind', 'reward', 'note'].concat(need))) return 'a ' + p.kind + ' takes ' + need.join(', ') + ', reward and note';
       for (const k of need) if (!has(p, k)) return 'a ' + p.kind + ' needs ' + need.join(', ');

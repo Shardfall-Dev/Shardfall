@@ -507,7 +507,7 @@ export class Gateway implements PageWorld, GuideWorld {
   private async recallRequests(characterId: string) {
     const list = await this.chars.recentRequests(characterId); if (!list.length) return;
     const v = this.valueOf(characterId);
-    for (const r of list) if (!v.seen.has(r.req)) this.remember(v, r.req, 'saved', r.op.startsWith('counter.') ? 'counter' : r.op.startsWith('ship.') ? 'ship' : 'item');
+    for (const r of list) if (!v.seen.has(r.req)) this.remember(v, r.req, 'saved', r.op.startsWith('counter.') ? 'counter' : r.op.startsWith('contract.') ? 'contract' : r.op.startsWith('ship.') ? 'ship' : 'item');
   }
   /* item and counter commands. 'open' (looking at a counter) changes nothing and is answered at once. */
   private valueCmd(c: Conn, type: 'item' | 'counter' | 'house' | 'banner' | 'ship' | 'vendor' | 'contract', p: any, reqId?: string) {

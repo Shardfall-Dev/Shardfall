@@ -7664,9 +7664,10 @@ export class World {
     if (!this.contractsOn) return 'Contracts are not posted on this server.';
     const r = this.bankOf(a, cmd.at); if (typeof r === 'string') return r;
     const B = this.contractsOf(a.realmId); if (B.frozen) return 'The contracts are closed while their ledger is looked into.';
+    let t = this.contractTaken.get(characterId); const C = this.SF.CONTRACT;
+    if (cmd.op === 'drop' && t && typeof cmd.id === 'string' && t.delete(cmd.id)) { this.sink(a, 'combat', this.boardView(a, r.town, 'You drop the hunt.')); return null; }   // also one that is gone from the board
     const c = this.contractRecord(B, cmd.id, characterId); if (typeof c === 'string') return c;
     if (c.kind !== 'hunt') return 'Only a hunt is taken up; a delivery or a bounty is simply done.';
-    let t = this.contractTaken.get(characterId); const C = this.SF.CONTRACT;
     if (cmd.op === 'take') {
       if (c.acct === a.accountId) return 'You cannot take up your own contract.';
       if (c.town !== r.town) return 'Take up a hunt at the board it was posted on.';
@@ -7704,6 +7705,7 @@ export class World {
         }
         const bank = SF.count(ch.bank, 'gold'), packG = SF.count(ch.pack, 'gold');
         const why = C.postRefusal({ kind, reward, gold: bank + packG, town: r.town, item: cmd.item, qty: cmd.qty, to: cmd.to, mon: cmd.mon, n: cmd.n, target, mine, here }); if (why) return why;
+        if (B.parcels(me).length >= C.PARCELS_MAX) return 'The bank keeps too much for you already. Collect it first.';   // review M3: the ledger never fills with what nobody collects
         if (!B.roomy()) return 'The clerk has no room in the ledger just now.';
         const fee = C.fee(reward), cost = reward + fee, fromBank = Math.min(bank, cost), fromPack = cost - fromBank;
         const c = newContract({ kind: kind as Contract['kind'], town: r.town, owner: me, acct: a.accountId, by: SF.BOOK.clean(a.info.name, C.BY, 1) || 'Someone', at: now, exp: now + C.TTL_MS, reward, fee, note: C.note(cmd.note),
@@ -7730,7 +7732,8 @@ export class World {
         if (got === undefined) return 'You have not taken up that hunt.';
         if (got < c.n!) return `You have ${got} of ${c.n} ${C.HUNT[c.mon!]}.`;
         if (c.exp <= now) return 'That contract has lapsed.';
-        this.contractUndoable(B, c); B.touch(c, me); c.gone = true; pay(c.reward); t!.delete(c.id);
+        this.contractUndoable(B, c); { const prev = this.contractMade, n0 = got; this.contractMade = () => { t!.set(c.id, n0); if (prev) prev(); }; }   // an undone claim keeps the kills counted
+        B.touch(c, me); c.gone = true; pay(c.reward); t!.delete(c.id);
         journal('claim', { moves: { [H]: -c.reward, [me]: c.reward }, detail: { contract: c.id, kind: 'hunt', poster: c.owner } });
         this.stats.contractsDone++; this.contractTell(c, `${a.info.name} has finished your hunt (${C.title(c)}).`);
         return done(`The clerk pays the hunt: ${c.reward.toLocaleString('en-GB')} gold into your bank.`);
@@ -7742,6 +7745,7 @@ export class World {
         if (c.to !== r.town) return `The goods go to the bank in ${SF.BOARD.NAMES[c.to!]}.`;
         if (c.exp <= now) return 'That contract has lapsed.';
         const have = C.countIn(ch.pack.items, c.item); if (have < c.qty!) return `You have ${have} of the ${c.qty} wanted in your backpack.`;
+        if (B.parcels(c.owner).length >= C.PARCELS_MAX) return 'The clerk has no room for more of that poster\'s goods until they collect what waits for them.';
         if (!B.roomy()) return 'The clerk has no room in the ledger just now.';
         stamp(SF, allItems(ch));   // every piece has its id, for the journal and the parcel
         const goods = this.contractTakeGoods(ch.pack, c.item!, c.qty!); if (C.countIn(goods, c.item) !== c.qty) throw new Error('contract deliver: the goods did not count up');
@@ -7758,7 +7762,7 @@ export class World {
         let gold = 0, n = 0; const items: ItemMove[] = [];
         for (const p of mine) {
           this.contractUndoable(B, p); B.touch(p, me); p.gone = true; gold += p.gold; n += p.goods.length;
-          for (const it of p.goods) { items.push({ sid: it.sid, def: it.id, qty: it.qty, from: H, to: me }); SF.addItem(ch.bank, it); }
+          for (const it of p.goods) { items.push({ sid: it.sid, def: it.id, qty: it.qty, from: H, to: me }); SF.addItem(ch.bank, structuredClone(it)); }   // a copy: a stack merged into it must never reach back into the parcel (review: undo)
         }
         pay(gold); this.stats.parcelsCollected += mine.length;
         journal('collect', { moves: { [H]: -gold, [me]: gold }, items, detail: { parcels: mine.map(p => p.id) } });

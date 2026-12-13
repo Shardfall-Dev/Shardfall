@@ -103,7 +103,9 @@ export class ContractBook {
   /* a world change: only a clean record; the old one leaves at once (no write needs it: the next row written has its successor) */
   replace(old: Rec, next: Rec) {
     if (old.dirtyBy) throw new Error('a world change on a record a character is changing');
-    this.byId.delete(old.id); next.inDb = false; this.byId.set(next.id, next);
+    /* inDb: the gold is in the database already (as the old record, or as this one once a save carries it), so a character who
+       touches it next keeps it as the base every other write carries (security review H1: never a window with neither) */
+    this.byId.delete(old.id); next.inDb = true; this.byId.set(next.id, next);
   }
   clear() { this.byId.clear(); this.kept = []; this.frozen = null; this.wins = []; }
 }
@@ -116,7 +118,7 @@ export function unpackContracts(data: any, SF: any) {
   if (!data || typeof data !== 'object' || !Array.isArray(data.r)) throw new Error('contracts row: no records');
   const out: Rec[] = [], kept: unknown[] = [], why: string[] = [], ids = new Set<string>(), seen = new Set<string>();
   const bad = (w: string, r: unknown) => { kept.push(r); if (why.length < 20) why.push(w); };
-  const str = (s: unknown, n: number) => typeof s === 'string' && s.length <= n;
+  const str = (s: unknown, n: number) => typeof s === 'string' && [...s].length <= n;   // code points, as SF.BOOK.clean cuts (review M2)
   const num = (n: unknown) => Number.isFinite(n);
   const gold = (g: unknown) => Number.isSafeInteger(g) && (g as number) >= 0 && (g as number) <= C.REWARD_MAX;
   for (const r of data.r) {
@@ -143,7 +145,7 @@ export function unpackContracts(data: any, SF: any) {
     if (r.k !== 'c' || !C.KINDS.includes(r.ki) || !B.TOWNS.includes(r.tw) || !str(r.by, C.BY) || !num(r.x) || !Number.isSafeInteger(r.f) || r.f < 0 || !str(r.nt, C.NOTE) || r.g < 1) { bad('bad contract', r); continue; }
     const c: Contract = Object.assign({ k: 'c' as const, id: r.id, kind: r.ki, town: r.tw, owner: r.o, acct: r.a, by: r.by, at: r.at, exp: Math.min(r.x, r.at + C.TTL_MS), reward: r.g, fee: r.f, note: r.nt }, fresh(), { inDb: true, rev: 1 });
     if (r.ki === 'deliver') { if (C.goodRefusal(r.it) || !Number.isSafeInteger(r.q) || r.q < 1 || r.q > C.qtyMax(r.it) || !B.TOWNS.includes(r.to)) { bad('bad delivery', r); continue; } Object.assign(c, { item: r.it, qty: r.q, to: r.to }); }
-    else if (r.ki === 'hunt') { if (!C.HUNT[r.m] || !Number.isSafeInteger(r.n) || r.n < 1 || r.n > C.HUNT_MAX) { bad('bad hunt', r); continue; } Object.assign(c, { mon: r.m, n: r.n }); }
+    else if (r.ki === 'hunt') { if (!Object.prototype.hasOwnProperty.call(C.HUNT, r.m) || !Number.isSafeInteger(r.n) || r.n < 1 || r.n > C.HUNT_MAX) { bad('bad hunt', r); continue; } Object.assign(c, { mon: r.m, n: r.n }); }
     else { if (!UUID.test(String(r.t)) || !UUID.test(String(r.ta)) || !str(r.tn, 64)) { bad('bad bounty', r); continue; } Object.assign(c, { target: r.t, tn: r.tn, tacct: r.ta }); }
     ids.add(r.id); out.push(c);
   }

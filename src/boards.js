@@ -166,7 +166,7 @@ SF.ESCORT = E;
    (so does a reward cancelled before anyone did the job). Nothing here touches gold: the server (and the offline page for the
    townsfolk's own contracts) moves it; these are the rules both follow. */
 const C = { DAYS: 7, FEE_PCT: .05, FEE_MIN: 10, REWARD_MIN: 50, BOUNTY_MIN: 100, REWARD_MAX: 1000000, QTY_MAX: 500, PIECES_MAX: 20, HUNT_MAX: 30,
-  PER_WHO: 3, CAP: 30, NOTE: 80, TAKEN_MAX: 3, BY: 30 };
+  PER_WHO: 3, CAP: 30, NOTE: 80, TAKEN_MAX: 3, BY: 30, PARCELS_MAX: 20 };   // PARCELS_MAX: lots the bank keeps for one character before it refuses more (collect first)
 C.TTL_MS = C.DAYS * 86400000;
 C.KINDS = ['deliver', 'hunt', 'bounty'];
 /* creatures a hunt may name (their ids in the bestiary, the name the board shows); kills of any other kind never count */
@@ -205,12 +205,11 @@ C.postRefusal = o => {
     if (!Number.isSafeInteger(o.qty) || o.qty < 1 || o.qty > C.qtyMax(o.item)) return `Ask for 1 to ${C.qtyMax(o.item)}.`;
     if (!BD.TOWNS.includes(o.to)) return 'Name the town the goods go to.';
   } else if (o.kind === 'hunt') {
-    if (!C.HUNT[o.mon]) return 'Name a creature the board knows.';
+    if (!Object.prototype.hasOwnProperty.call(C.HUNT, o.mon)) return 'Name a creature the board knows.';
     if (!Number.isSafeInteger(o.n) || o.n < 1 || o.n > C.HUNT_MAX) return `Ask for 1 to ${C.HUNT_MAX} kills.`;
   } else {
-    const t = o.target; if (!t) return 'No murderer by that name walks the realm now.';
-    if (t.sameAccount) return 'Not on your own head.';
-    if (!t.red) return `${t.name} is no murderer. A bounty may only be set on a red.`;
+    const t = o.target; if (t && t.sameAccount) return 'Not on your own head.';
+    if (!t || !t.red) return 'No murderer by that name walks the realm now. A bounty may only be set on a red.';   // one answer: the board never tells who is online
   }
   if (!(o.gold >= C.cost(o.reward))) return `That costs ${C.cost(o.reward).toLocaleString('en-GB')} gold: the reward and the clerk's fee of ${C.fee(o.reward)}.`;
   return null;
@@ -234,7 +233,7 @@ C.townsfolk = (town, now) => {
   if (!BD.TOWNS.includes(town)) return []; const day = Math.floor(now / 86400000), out = [], hunts = C.HUNT_IDS;
   for (let i = 0; i < 3; i++) {
     const h = hash('tf|' + town + '|' + day + '|' + i), by = C.TF_BY[(h >>> 3) % C.TF_BY.length], id = 'tf.' + town + '.' + day + '.' + i, exp = (day + 1) * 86400000;
-    if (i < 2) { const mon = hunts[(h >>> 7) % (i ? hunts.length : 9)], n = 2 + (h >>> 12) % 4; out.push({ id, kind: 'hunt', town, by, mon, n, reward: Math.max(C.REWARD_MIN, Math.round(C.TF_HUNT[mon] * n / 5) * 5), note: '', at: day * 86400000, exp, acct: 'town' }); }
+    if (i < 2) { let mon = hunts[(h >>> 7) % (i ? hunts.length : 9)]; if (i && out[0].mon === mon) mon = hunts[(hunts.indexOf(mon) + 1) % hunts.length]; const n = 2 + (h >>> 12) % 4; out.push({ id, kind: 'hunt', town, by, mon, n, reward: Math.max(C.REWARD_MIN, Math.round(C.TF_HUNT[mon] * n / 5) * 5), note: '', at: day * 86400000, exp, acct: 'town' }); }
     else { const g = C.TF_GOODS[(h >>> 7) % C.TF_GOODS.length], qty = g[1]; out.push({ id, kind: 'deliver', town, by, item: g[0], qty, to: town, reward: Math.max(C.REWARD_MIN, Math.round(g[2] * qty * 1.3 / 5) * 5), note: '', at: day * 86400000, exp, acct: 'town' }); }
   }
   return out;
