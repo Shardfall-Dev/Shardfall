@@ -5973,9 +5973,12 @@ SIM.mktTouch = (shop, items, now, hourLen, stores, cfg) => {
 SIM.mktHave = (shop, it, cfg) => { cfg = cfg || SIM.MKT_CFG; const n = Math.floor((shop && shop.s[it.id]) ?? SIM.mktTarget(it.price, it.stack)); return it.ess ? Math.max(n, it.stack ? cfg.minStack : cfg.min) : Math.max(0, n); };
 SIM.mktMul = (n, tg, cfg) => { cfg = cfg || SIM.MKT_CFG; const f = tg > 0 ? n / tg : 1; return Math.max(cfg.lo, Math.min(cfg.hi, 1 + cfg.slope * (1 - f))); };
 /* the price of one unit to buy now (whole gold, never below 1) */
+/* it.tf (SBX-5, shared/towntrade.js): the town's factor for this kind of good (below 1 where the town has plenty, above where it
+   lacks it), multiplied into the curve and never past its top (hi). The shelf's target stays the list price's. */
 SIM.mktPrice = (shop, it, cfg) => { cfg = cfg || SIM.MKT_CFG; const tg = SIM.mktTarget(it.price, it.stack), raw = Math.floor((shop && shop.s[it.id]) ?? tg);
-  const m = it.ess && raw <= 0 ? cfg.hi : SIM.mktMul(Math.max(0, raw), tg, cfg); return Math.max(1, Math.round((it.price || 1) * m)); };
-/* what the keeper pays for one unit, as a multiplier on the usual buy-back rate (a glut pays less, a shortage a little more) */
+  const m = it.ess && raw <= 0 ? cfg.hi : SIM.mktMul(Math.max(0, raw), tg, cfg), tf = it.tf > 0 ? it.tf : 1; return Math.max(1, Math.round((it.price || 1) * Math.min(cfg.hi, m * tf))); };
+/* what the keeper pays for one unit, as a multiplier on the usual buy-back rate (a glut pays less, a shortage a little more). The
+   town's factor (it.tf) is not in it: callers put it into the buy-back rate itself (src/market.js mktSellPrice, server economy.ts) */
 SIM.mktSellMul = (shop, it, cfg) => { cfg = cfg || SIM.MKT_CFG; const tg = SIM.mktTarget(it.price, it.stack), n = Math.max(0, (shop && shop.s[it.id]) ?? tg), f = tg > 0 ? n / tg : 1;
   return Math.max(cfg.sellLo, Math.min(cfg.sellHi, 1 - cfg.sellSlope * (f - 1))); };
 /* buying qty from the shop: refused beyond what is on the shelf; the gold goes into the keeper's purse (up to its cap: the rest
@@ -8639,6 +8642,75 @@ const ENV_COL={"wall_saltstone_x": [[0, -0.075, 1, 0.075]], "wall_saltstone_z": 
     wreckLost: 'You feel the wreck\'s chest on the line, but there is no ground beside you to haul it onto.'
   };
   return { VERSION, DEEP_R, TIER, WRECK_R, SHORE_R, SERPENT, BOTTLE, RARE, WRECK, FISH, GUARDS, ITEMS, KEEP_OUT, POCKET_MARGIN, nearPocket, deep, letterLevel, fishOf, roll, mulberry, wreckSpot, newLetter, letterNear, letterIn, levelOf, letterText, LINES };
+});
+/* Shardfall town price gaps (SF_TOWNTRADE, SBX-5, docs/design/TOWN_TRADE.md). Pure, shared by the game (build.sh puts it into
+   the page; src/market.js prices offline) and the server (server/src/world/market.ts and economy.ts price online), so a counter
+   quotes the same in both.
+   Every town has goods it has plenty of and goods it lacks. Vespar lands fish, Mynoc digs and forges ore, Brackenwold fells timber
+   and tans hides, Moonglen's mages keep reagents and scrolls, Abeerdoom is the crossroads where most things cost what they cost.
+   A town's keepers sell what it has plenty of for less and pay less for it; what it lacks costs more and is paid for better. One
+   factor per town and kind of good, the same for buying and selling, multiplied into the living market's own curve (src/world.js
+   SIM.mktPrice / SIM.mktSellMul), so a scarce shelf in a town that lacks the good is dear twice over, and never past the curve's top
+   (×1.5 of the list price).
+   Why no shop-to-shop loop prints gold: a counter never sells below LO × FMIN = 0.85 × 0.8 = 0.68 of the list price, and never pays
+   more than SELL_RATE × SELL_HI × FMAX = 0.4 × 1.1 × 1.25 = 0.55 of it for the plain goods shops sell, so buying anywhere and
+   selling anywhere always loses (checked for every good and town pair by tests/server/unit/towntrade.test.ts). What hauling pays
+   for is what players gather and make themselves: ore from Mynoc's veins, fish from Vespar's water, logs, hides, crafted arms. And
+   every keeper pays only out of its purse (D-03 online: 1,000 gold, 150 an hour), so even that is bounded per counter.
+   UO in spirit (the old towns' local trades and their vendors' differing prices), our own names. */
+(function (root, factory) {
+  const T = factory();
+  if (typeof module !== 'undefined' && module.exports) module.exports = T; else root.SF_TOWNTRADE = T;
+})(typeof globalThis !== 'undefined' ? globalThis : this, function () {
+  'use strict';
+  const T = { VERSION: '1.0.0', FMIN: 0.8, FMAX: 1.25 };
+  /* the kinds of goods, with the words a keeper uses for them */
+  T.KINDS = { fish: 'fish', metal: 'ore and metalwork', wood: 'timber, bows and arrows', hide: 'hides and leather', cloth: 'cloth and clothes',
+    food: 'food', alchemy: 'reagents and potions', magic: 'scrolls and magic' };
+  /* per town: below 1 the town has plenty (cheap to buy, poorly paid), above 1 it lacks it (dear to buy, well paid). A kind not listed is 1.
+     Town ids are the game's (skara is Brackenwold; skaraland its fields). A keeper with no town (the Quay, the camps) trades at 1. */
+  T.TOWNS = {
+    abeerdoom: { fish: 0.95, cloth: 0.9, food: 0.95, metal: 1.05, magic: 1.05 },
+    vespar: { fish: 0.8, cloth: 0.9, metal: 1.2, wood: 1.1, hide: 1.1, alchemy: 1.1, magic: 1.15 },
+    mynoc: { metal: 0.8, hide: 0.9, fish: 1.2, cloth: 1.1, food: 1.1, alchemy: 1.15, magic: 1.2 },
+    skara: { wood: 0.8, hide: 0.9, food: 0.95, metal: 1.15, fish: 1.1, alchemy: 1.05, magic: 1.1 },
+    moonglen: { magic: 0.8, alchemy: 0.85, metal: 1.2, fish: 1.15, wood: 1.1, hide: 1.1, food: 1.1 }
+  };
+  T.ALIAS = { skaraland: 'skara' };
+  T.townOf = town => (town && T.ALIAS[town]) || town || null;
+  const FISH = { fish: 1, cookedfish: 1, seacod: 1, silverjack: 1, blackeel: 1, crownscale: 1, seasteak: 1, fishstew: 1 };
+  const METAL_FAM = { ringmail: 1, chain: 1, plate: 1, helm: 1 };
+  const METAL_SHIELD = { metal_shield: 1, kite_shield: 1, heater_shield: 1 };
+  const HIDE_FAM = { leather: 1, studded: 1, bone: 1 };
+  /* the kind of good: id, its item row (SF.ITEMS[id]) and its weapon row (SF.WEAPONS[id]) if any. null: no town cares (tools,
+     jewellery, maps, keys, deeds…) */
+  T.kindOf = (id, d, w) => {
+    if (!d) return null; const cat = d.cat;
+    if (FISH[id]) return 'fish';
+    if (cat === 'food') return 'food';
+    if (cat === 'ore' || cat === 'metal' || cat === 'fitting' || METAL_FAM[d.fam] || METAL_SHIELD[id]) return 'metal';
+    if (cat === 'timber' || cat === 'ammo' || id === 'wooden_shield' || id === 'buckler') return 'wood';
+    if (w) return w.mat === 'metal' ? (cat === 'weapon' ? 'metal' : null) : (cat === 'weapon' ? 'wood' : null);   // work tools (hatchet, pickaxe, crook…) stay neutral
+    if (cat === 'hide' || HIDE_FAM[d.fam]) return 'hide';
+    if (cat === 'cloth' || d.fam === 'cloth' || d.mat === 'cloth') return 'cloth';
+    if (cat === 'reagent' || cat === 'potion' || cat === 'alch') return 'alchemy';
+    if (cat === 'scroll' && /^scroll\./.test(id)) return 'magic';
+    if (cat === 'magic') return 'magic';
+    return null;
+  };
+  /* the factor for a kind in a town (1 when either is unknown), always inside FMIN..FMAX */
+  T.mul = (town, kind) => { const P = T.TOWNS[T.townOf(town)]; const f = P && kind && P[kind]; return typeof f === 'number' && f > 0 ? Math.max(T.FMIN, Math.min(T.FMAX, f)) : 1; };
+  /* SF-shaped helper: the factor for an item id in a town, reading the item and weapon rows from SF */
+  T.mulOf = (SF, town, id) => T.mul(town, T.kindOf(id, SF && SF.ITEMS && SF.ITEMS[id], SF && SF.WEAPONS && SF.WEAPONS[id]));
+  /* what the keeper says about the town's trade: "Plenty here: fish. Wanted here: ore and metalwork, scrolls and magic." ('' for a
+     town without a profile) */
+  T.note = town => {
+    const P = T.TOWNS[T.townOf(town)]; if (!P) return '';
+    const ks = Object.keys(P), lo = ks.filter(k => P[k] < 1).sort((a, b) => P[a] - P[b]), hi = ks.filter(k => P[k] > 1.05).sort((a, b) => P[b] - P[a]);
+    const say = l => l.slice(0, 3).map(k => T.KINDS[k]).join(', ');
+    return [lo.length ? 'Plenty here: ' + say(lo) + '.' : '', hi.length ? 'Wanted here: ' + say(hi) + '.' : ''].filter(Boolean).join(' ');
+  };
+  return T;
 });
 /* GENERATED by tools/envkit/kit_pack.py from assets/art/envkit/mining-v1 (do not edit by hand). Environment kit "mining-v1":
    200 sprites merged into the Saltmarsh kit tables (ENV_ATLAS / ENV_SPR / ENV_COL) before the atlas loader runs. */
@@ -16510,6 +16582,8 @@ function recDev() { if (!REC.on) return 'recovery: off'; const S = REC.stats, se
        and a purse on his body, while the shelves and the shop's purse stay in the shop. While he is dead the counter is closed (nobody
        buys, sells or is quoted there), but the shop keeps restocking from the town's stores and can take the merchant's cargo that no
        living keeper deals in; the same keeper comes back to the same shop (src/npcdeath.js).
+     · Towns differ (SBX-5, shared/towntrade.js): each town sells what it has plenty of for less and pays less for it, and pays
+       better for what it lacks (Vespar's fish, Mynoc's metal, Brackenwold's timber, Moonglen's scrolls), so hauling goods pays.
    Saved as rows in the save's life.mkt (additive: an older save starts with every shop full; an older build ignores the rows).
    ?mkt=off brings back the fixed prices and endless shelves. */
 
@@ -16526,11 +16600,16 @@ function mktInputOf(id, town) {
   return S[k] !== undefined ? k : null;   // a town without that trade in its ledger is supplied from afar
 }
 const mktTownOf = n => n.town || (n.life && n.life.town) || 'quay';
+/* SBX-5 town price gaps (shared/towntrade.js): the town's factor for a good; 1 with ?mkt=off or ?gaps=off */
+const MKT_GAPS = !/[?&#]gaps=off\b/.test(location.search + location.hash);
+const mktTownMul = (town, id) => MKT_GAPS && typeof SF_TOWNTRADE !== 'undefined' ? SF_TOWNTRADE.mulOf(SF, town, id) : 1;
+/* what the keeper says about the town's trade (the shop panel) */
+const mktTradeNote = n => MKT.on && MKT_GAPS && typeof SF_TOWNTRADE !== 'undefined' ? SF_TOWNTRADE.note(mktTownOf(n)) : '';
 const mktKey = n => n.actorId || ('npc:' + n.id);
 /* the shop's item rows (cached per keeper): { id, price, stack, input, ess } */
 function mktDefs(n) {
   const k = mktKey(n); let d = MKT.defs[k]; if (d) return d; const town = mktTownOf(n), reg = SF.MAGERY && SF.MAGERY.REAGENTS || {};
-  d = MKT.defs[k] = (SHOPS[n.role] || []).filter(id => SF.ITEMS[id] && SF.PRICES[id] > 0).map(id => ({ id, price: SF.PRICES[id], stack: !!SF.ITEMS[id].stack, input: mktInputOf(id, town), ess: SIM.mktEssential(id, !!reg[id]) }));
+  d = MKT.defs[k] = (SHOPS[n.role] || []).filter(id => SF.ITEMS[id] && SF.PRICES[id] > 0).map(id => ({ id, price: SF.PRICES[id], stack: !!SF.ITEMS[id].stack, input: mktInputOf(id, town), ess: SIM.mktEssential(id, !!reg[id]), tf: mktTownMul(town, id) }));
   return d;
 }
 const mktDef = (n, id) => mktDefs(n).find(d => d.id === id) || null;
@@ -16563,8 +16642,9 @@ function mktBuy(n, id, qty, gold) {
   if (!r.ok) { if (r.reason === 'sold out' || /left/.test(r.reason)) MKT.stats.soldOut++; return { ok: false, reason: r.reason === 'not enough gold' ? 'Not enough gold.' : r.reason === 'sold out' ? 'Sold out. Come back later.' : 'There ' + (r.have === 1 ? 'is' : 'are') + ' only ' + r.have + ' left.' }; }
   MKT.stats.bought += qty; return { ok: true, cost: r.cost, undo: () => { s.s[id] = snap.n; s.g = snap.g; MKT.stats.bought -= qty; } };
 }
-/* what the keeper pays for one of it (the usual buy-back rate × the market's curve) */
-function mktSellPrice(n, it) { const base = SF.sellPrice(it, mypSellRate(n.role, it.id)); if (!MKT.on) return base; const d = mktDef(n, it.id); if (!d) return base;
+/* what the keeper pays for one of it (the usual buy-back rate × the town's factor × the market's curve). SBX-5: the town's factor
+   goes into the rate, before SF.sellPrice rounds, so cheap raw goods (ore, fish, logs) still show the gap */
+function mktSellPrice(n, it) { const base = SF.sellPrice(it, mypSellRate(n.role, it.id) * (MKT.on ? mktTownMul(mktTownOf(n), it.id) : 1)); if (!MKT.on) return base; const d = mktDef(n, it.id); if (!d) return base;
   return Math.max(1, Math.floor(base * SIM.mktSellMul(mktShop(n), d, MKT.cfg))); }
 /* selling: how many the keeper takes (its purse limits it) */
 function mktSell(n, it, qty) {
@@ -20807,6 +20887,7 @@ const PANELS = {
     for (const s of SF.EQ.SLOT_IDS) { const it = P.equip[s]; if (it && SF.ITEMS[it.id].trade) h += `<div class="row">${rowIcon(it)}<span class="nm">${esc(iname(it))} <span class="note">worn</span></span>${btn('depeq', 'Deposit', { s })}</div>`; }
     return [P.talkTo ? P.talkTo.name : 'Bank', h]; },
   shop: () => { const n = P.talkTo; if (!npcAvail(n) || dist(n, P) > 4) return null; const stock = SHOPS[n.role] || [], work = gqHere(n), oc = typeof owShopNums === 'function' ? owShopNums(n) : null; const tab = PTAB || (work.some(id => gqReady(id) || (gq(id).s === 'done' && gqOwed(id))) ? 'work' : 'buy'); let h = `<div class="tabs">${btn('tab', 'Buy', { t: 'buy' }, tab === 'buy' ? 'ac' : '')}${btn('tab', 'Sell', { t: 'sell' }, tab === 'sell' ? 'ac' : '')}${SF.SK.TRAINERS[n.role] ? btn('tab', 'Lessons', { t: 'learn' }, tab === 'learn' ? 'ac' : '') : ''}${work.length ? btn('tab', 'Work' + (work.some(id => gq(id).s === 'none') ? ' !' : ''), { t: 'work' }, tab === 'work' ? 'ac' : '') : ''}${SF.NPC_REPAIR.roles[n.role] ? btn('tab', 'Repair', { t: 'repair' }, tab === 'repair' ? 'ac' : '') : ''}${typeof woCraft === 'function' && woCraft(n) ? btn('tab', 'Orders', { t: 'orders' }, tab === 'orders' ? 'ac' : '') : ''}<span class="note" style="margin-left:auto">${SF.count(P.pack, 'gold')} gold${tab === 'sell' && (oc ? oc.purse !== undefined : mktPurse(n) !== null) ? ' · keeper has ' + (oc ? oc.purse : mktPurse(n)) : ''}</span></div>`;
+    { const tn = (tab === 'buy' || tab === 'sell') && typeof mktTradeNote === 'function' ? mktTradeNote(n) : ''; if (tn) h += `<div class="note">${esc(tn)}</div>`; }   // SBX-5: what this town has plenty of and lacks (shared/towntrade.js)
     if (tab === 'work') h += work.map(gqBlock).join('');
     else if (tab === 'learn') h += trainerRows(n);
     else if (tab === 'orders') h += woRows(n);   // crafting work orders (SBX-3, src/workorders-ui.js)
@@ -28057,7 +28138,7 @@ if (typeof window !== 'undefined' && window.__GM) Object.assign(window.__GM, { i
   };
   return M;
 });
-const SF_RELEASE = {"build":"0.294","protocol":8,"rules":"6227586c6178ab95886c9d16c5ed8be5f8435097208f3cded5bc45f3c9e5c021"};
+const SF_RELEASE = {"build":"0.294","protocol":8,"rules":"b39a39b337a9d03a459dcb0fd26965b22ebdb256e7993d7fe53b51ad715b62ed"};
 /* ---------- online play (Server Foundation v1): accounts, the online roster and the alpha presence lobby ----------
    The title screen offers Play Offline (the single-player game, saved in this browser, exactly as before) and Play Online.
    Online talks to the Shardfall server on the same origin (server/; docs/server/). It never reads or writes the offline save

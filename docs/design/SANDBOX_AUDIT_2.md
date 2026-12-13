@@ -117,7 +117,7 @@ authority, shared rules in `shared/`). Models per `docs/AI_TEAM_ROUTING.md`.
 | SBX-2 | Public house setting, visitor recall from a locked-down rune tome | Opus medium + security review | ban list still wins; travel refusals inside other houses stay for marking |
 | SBX-3 | Work orders: keeper hands out orders, filling, points, reward table | Opus medium (system) then Sonnet (reward content) | after the owner's yes |
 | SBX-4 | Board contracts with escrow: delivery, craft, bounty | Opus medium + security review | escrow is a journal row, never new gold; bounties only on reds (recommended) |
-| SBX-5 | Town price gaps in `SIM.mktPrice` / town stores | Opus medium | economy sim must stay at 0 violations; sinks 25–40 % |
+| SBX-5 | Town price gaps in `SIM.mktPrice` / town stores (**built**: `shared/towntrade.js`, `docs/design/TOWN_TRADE.md`) | Opus medium | economy sim must stay at 0 violations; sinks 25–40 % |
 | SBX-6 | Disguise kit only (no guild, no membership rule: owner 2026-12-13) | Opus medium | Greenhand rules unchanged |
 | SBX-7 | Herald adverts | Sonnet medium | text through the chat clean filter |
 | SBX-8 | GM event tools online | Opus medium + security review | audited like compensations (MP-09-02) |

@@ -193,6 +193,7 @@ Progress saves to the browser's local storage. If a save cannot be read, the sta
 - `tests/hearthwake-smoke/run.py` — the Hearthwake winter event in Chrome: forced on, a lit fir and lanterns by every town shrine on free tiles, snow on town ground only, the Options switch, Maud Ashgrove's three errands in order and the keepsake once, forced off, the GM menu's mode kept out of the save, taken work finished after the feast: `python3 tests/hearthwake-smoke/run.py Shardfall_v0.256.html [chrome] [--shots DIR]`
 - `tests/ships.test.js` — player ships' pure rules (`shared/ships.js`): kinds, geometry, the sea and pockets, placement, sailing, "one" orders, turning with people aboard, spoken orders, wear, the saved shape: `node tests/ships.test.js`
 - `tests/ships-smoke/run.py` — player ships in Chrome: the shipwright's deeds, placing by the Abeerdoom quay with two keys, boarding and the deck's edges, the tillerman's orders and carrying you, only the key holder commands, the hold, a save made aboard, going ashore, dry dock, sinking, the helm bar: `python3 tests/ships-smoke/run.py Shardfall_v0.254.html`
+- `tests/server/unit/towntrade.test.ts` — town price gaps (SBX-5, `shared/towntrade.js`): the table's bounds, no shop-to-shop loop for any good of any shop in any town, the gaps at real counters, a hauler bounded by the purse (in `npm run test:unit`)
 - `tests/greenhand.test.js` — the Greenhand standing's pure rules (`shared/greenhand.js`): 5 hours, renouncing twice, damaged records are veterans, the harm and loot rules: `node tests/greenhand.test.js`
 - `tests/greenhand-smoke/run.py` — the Greenhand standing in Chrome: green name, a hostile creature holds back until struck, death keeps the belongings and carries the ghost, another's kill waits two minutes, no attacking the innocent, renouncing, the time running out, reload, old saves are veterans: `python3 tests/greenhand-smoke/run.py Shardfall_v0.253.html`
 - `tests/nameplate-smoke/run.py` — overhead names in Chrome: every drawn actor named with nothing selected, measured heights (rat, person, troll, boss), notoriety, hostility and ownership colours and tags, zoom, six overlapping rats, deterministic layout, selection, hidden / invisible / not drawn, ghost, Menu → Names, phone portrait and landscape, save and reload: `python3 tests/nameplate-smoke/run.py Shardfall_v0.113.html [chrome] [screenshot-dir]`
@@ -215,6 +216,22 @@ SBX-3 from `docs/design/SANDBOX_AUDIT_2.md`, offline and online. Design: `docs/d
 - Rules `src/workorders.js` (`SF.WORK`, also on the server), panel `src/workorders-ui.js`; online `counter { op: 'order', act: 'take' | 'fill' }`,
   journal category `work_order` (a source within the purse). Wiki: Anniabreen page, "Work orders".
 - Tests: `tests/server/unit/work-orders.test.ts`, offline smoke `tests/magery-smoke/workorders.js` (in the magery suite).
+
+## vNEXT — Town price gaps: trade between towns pays
+
+SBX-5 of the second sandbox audit (`docs/design/SANDBOX_AUDIT_2.md`), offline and online. Every town has goods of its own and goods it
+lacks: Vespar lands fish, Mynoc digs and forges metal, Brackenwold fells timber and tans hides, Moonglen keeps reagents and scrolls,
+Abeerdoom is the crossroads. A town's keepers sell what it has plenty of for less and pay less for it, and charge and pay more for what
+it lacks (factors 0.8 to 1.25, never past the market's ×1.5 top), so carrying ore, fish, logs or crafted arms to the right town pays.
+
+- One shared table, `shared/towntrade.js` (`SF_TOWNTRADE`), in the page and on the server (rules hash): `src/market.js` and
+  `server/src/world/market.ts` / `economy.ts` price with it, through the living market's own curve (`SIM.mktPrice` takes the shop
+  item's `tf`).
+- The shop's Buy and Sell tabs say what the town has plenty of and what it wants. The wiki's World page has the table.
+- No loop prints gold: the cheapest any counter sells is 0.68 of the list price, the most any counter pays 0.55
+  (`tests/server/unit/towntrade.test.ts` checks every good of every shop against every town); every keeper still pays only from its
+  purse (D-03 unchanged).
+- `?gaps=off` turns the gaps off offline. Design: `docs/design/TOWN_TRADE.md`.
 
 ## v0.294 — Road quests: mid-level work in Mynoc, Vespar, Brackenwold, Moonglen and the outer fields
 

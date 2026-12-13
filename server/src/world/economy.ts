@@ -62,17 +62,19 @@ export function stockOf(SF: any, eco: EconomyData, post: Post, market?: Market |
 }
 /* what a shop pays for one unit of an item, or null if it buys none (game.js ACT.sell) */
 /* mul (MP-04-01): the market's curve for a good this keeper sells (src/market.js mktSellPrice: a glut pays less, a shortage more) */
-export function sellPrice(SF: any, eco: EconomyData, it: any, mul = 1): number | null {
+/* tf (SBX-5, shared/towntrade.js): the keeper's town's factor for this good, in the rate itself before SF.sellPrice rounds (as the
+   offline src/market.js mktSellPrice), so cheap raw goods still show the gap */
+export function sellPrice(SF: any, eco: EconomyData, it: any, mul = 1, tf = 1): number | null {
   const d = SF.ITEMS[it.id]; if (!d || !d.trade || d.nosell || d.deed || it.id === 'gold' || it.starter) return null;   // nosell: a bank note (UOR-1a) is cashed at a bank, never sold; MP-08h-02: no shop buys a house deed (the architect's buy-back is MP-08h-06)
   /* MP-06-01: SF.sellPrice is the game's own buy-back: 40 % of the price (a work tool by its uses left), and for gear the owner's
      modest premium for material and quality (SF.GEAR_SELL, at most ×2) reduced by wear (src/equipment.js). The server's price
      list is the build's (tested), so the rule reads SF.PRICES. */
-  void eco; const base = SF.sellPrice(it, ECONOMY.sellRate);
+  void eco; const base = SF.sellPrice(it, ECONOMY.sellRate * (tf > 0 ? tf : 1));
   return mul === 1 ? base : Math.max(1, Math.floor(base * mul));
 }
 /* the sale prices of everything in the backpack a shop would buy, by server id */
-export function offersFor(SF: any, eco: EconomyData, ch: any, mul?: (id: string) => number, post?: Post): Record<string, number> {
-  const o: Record<string, number> = {}; for (const it of ch.pack.items) { const p = (post && deedBack(SF, post, it)) ?? sellPrice(SF, eco, it, mul && it.id !== 'gold' ? mul(it.id) : 1); if (p !== null && typeof it.sid === 'string') o[it.sid] = p; } return o;
+export function offersFor(SF: any, eco: EconomyData, ch: any, mul?: (id: string) => number, post?: Post, tf?: (id: string) => number): Record<string, number> {
+  const o: Record<string, number> = {}; for (const it of ch.pack.items) { const p = (post && deedBack(SF, post, it)) ?? sellPrice(SF, eco, it, mul && it.id !== 'gold' ? mul(it.id) : 1, tf && it.id !== 'gold' ? tf(it.id) : 1); if (p !== null && typeof it.sid === 'string') o[it.sid] = p; } return o;
 }
 /* MP-08h-06 (docs/design/HOUSING.md section 8): the architect buys a house deed back at HS.BUYBACK_RATE of its plan's price. Deeds are
    sold outside the keeper's purse and the market (deedStock), so they are bought back outside them too: the other 30 % stays a sink.
@@ -182,7 +184,7 @@ export function sell(SF: any, eco: EconomyData, ch: any, post: Post, it: any, qt
     SF.addItem(ch.pack, SF.newItem('gold', back));
     return { ok: true, gold: back, note: 'The architect buys the deed back for ' + back.toLocaleString('en-GB') + ' gold.' };
   }
-  const each = sellPrice(SF, eco, it, market && it.id !== 'gold' ? market.sellMul(post, it.id) : 1); if (each === null) return { ok: false, reason: 'Merchants will not buy that.' };
+  const each = sellPrice(SF, eco, it, market && it.id !== 'gold' ? market.sellMul(post, it.id) : 1, market && it.id !== 'gold' ? market.townMul(post, it.id) : 1); if (each === null) return { ok: false, reason: 'Merchants will not buy that.' };
   let n = qty === undefined ? 1 : qty; if (!SF.validQty(n) || n > it.qty) return { ok: false, reason: 'You do not have that many.' };
   let note: string | undefined;
   if (purse) { const afford = Math.floor(Math.max(0, purse.g) / each); if (afford < 1) return { ok: false, reason: SHORT_PURSE };
