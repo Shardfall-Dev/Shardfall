@@ -284,6 +284,13 @@
    Since build vNEXT (SBX-1b, home crafting stations; no version change): things carries w: 1 when the hearer may work at the house's
    crafting stations (owner, co-owner or friend). A locked-down station piece (SF.FURN.stationOf: forge, anvil, bench, still, fire) is
    a crafting station for those people while they stand in that house; craft { op: 'make' | 'repair' } accepts it as any other.
+   Since build vNEXT (SBX-2, public houses and rune libraries; no version change): the house view carries pub: 1 while the owner keeps
+   the house open to the public (house { op: 'doors', open: true }; everyone in the realm hears the new view, op 'add'). The storage
+   view carries lib (the rune tomes locked down in the house, { …item, x, y }) for those who may use them (SF_HOUSING.libraryRefusal:
+   anyone not banned in a public house, else its people). Standing inside within SF_HOUSING.LIBRARY.REACH of one: cast { op:
+   'release', rune: tome, entry, house } sends a held Rune Recall or Rune Gate to its place, cast { op: 'prep', spell: 'magery.32',
+   tome, entry, house } spends one of its charges, and house { op: 'bind', id, item: tome } (a value command) binds Recall scrolls from
+   the backpack into it. Travel into houses is unchanged.
    Since build vNEXT (MP-08h-05, upkeep and the fall; no version change): the sign's view carries up (owner and co-owners only):
    { week (the weekly fee), purse, room (gold the purse still takes), weeks (prepay limit), unpaid, owed, due (days to the next
    week), quiet (days since a visit), left (days before it falls, or null), noDown, debt, frozen }. Value commands from the sign
@@ -451,7 +458,7 @@
   P.LORE_OPS = ['anatomy', 'evalint', 'forensic', 'spirit', 'beg'];   // MP-05-08d: the knowledge skills on a body (nid), Spirit Speak, Begging from a townsperson (nid)
   P.HIDE_OPS = ['hide', 'stealth', 'stop'];   // MP-05-08a: Hiding (0.7 s standing still), Stealth (quiet steps while hidden), stop a hiding attempt
   P.VENDOR_OPS = ['open', 'place', 'buy', 'stock', 'price', 'take', 'give', 'collect', 'rename', 'dismiss'];   // UOR-4a: player vendors (docs/server/VENDORS.md)
-  P.HOUSE_OPS = ['survey', 'place', 'sign', 'door', 'name', 'doors', 'list', 'unlist', 'eject', 'rekey', 'storage', 'down', 'release', 'secure', 'access', 'put', 'take', 'turn', 'nudge', 'prepay', 'pay', 'demolish', 'transfer', 'accept', 'decline'];   // MP-08h-06: demolish, transfer (offer), accept / decline (the offer's answer); MP-08h-02: survey, place; MP-08h-03: the sign, the door, the lists, eject, rekey; MP-08h-04: the contents; MP-08h-05: the upkeep (prepay, pay); SBX-1a: arranging furniture (turn, nudge)
+  P.HOUSE_OPS = ['survey', 'place', 'sign', 'door', 'name', 'doors', 'list', 'unlist', 'eject', 'rekey', 'storage', 'down', 'release', 'secure', 'access', 'put', 'take', 'turn', 'nudge', 'bind', 'prepay', 'pay', 'demolish', 'transfer', 'accept', 'decline'];   // SBX-2: bind (Recall scrolls into a rune library)   // MP-08h-06: demolish, transfer (offer), accept / decline (the offer's answer); MP-08h-02: survey, place; MP-08h-03: the sign, the door, the lists, eject, rekey; MP-08h-04: the contents; MP-08h-05: the upkeep (prepay, pay); SBX-1a: arranging furniture (turn, nudge)
   P.HOUSE_NUDGE = ['xm', 'xp', 'ym', 'yp'];   // SBX-1a: the four nudges along the floor's axes (src/furniture.js SF.FURN.DIRS)
   P.HOUSE_LISTS = ['coowners', 'friends', 'bans'];
   P.HOUSE_ACCESS = ['owner', 'coowner', 'friend', 'anyone'];   // MP-08h-04: who opens a secure container (shared/housing.js H.ACCESS)
@@ -718,7 +725,7 @@
           /* SBX-1a: a locked-down piece of furniture turned one facing on, or nudged a quarter pace (dir: SF.FURN.DIRS) */
           case 'turn': return onlyKeys(p, ['op', 'id', 'item']) && P.isUuid(p.item) ? null : 'turn takes id and item';
           case 'nudge': return onlyKeys(p, ['op', 'id', 'item', 'dir']) && P.isUuid(p.item) && P.HOUSE_NUDGE.includes(p.dir) ? null : 'nudge takes id, item and dir (' + P.HOUSE_NUDGE.join(', ') + ')';
-          case 'down': case 'release': case 'take': return onlyKeys(p, ['op', 'id', 'item']) && P.isUuid(p.item) ? null : p.op + ' takes id and item';
+          case 'down': case 'release': case 'take': case 'bind': return onlyKeys(p, ['op', 'id', 'item']) && P.isUuid(p.item) ? null : p.op + ' takes id and item';
           case 'secure': return onlyKeys(p, ['op', 'id', 'item', 'access']) && P.isUuid(p.item) && (p.access === undefined || P.HOUSE_ACCESS.includes(p.access)) ? null : 'secure takes id, item and access (' + P.HOUSE_ACCESS.join(', ') + ')';
           case 'access': return onlyKeys(p, ['op', 'id', 'box', 'access']) && P.isUuid(p.box) && P.HOUSE_ACCESS.includes(p.access) ? null : 'access takes id, box and access (' + P.HOUSE_ACCESS.join(', ') + ')';
           case 'put': return onlyKeys(p, ['op', 'id', 'box', 'item']) && P.isUuid(p.box) && P.isUuid(p.item) ? null : 'put takes id, box and item';
@@ -775,12 +782,14 @@
     gate: p => !onlyKeys(p, ['id']) || !(Number.isSafeInteger(p.id) && p.id > 0) ? 'id must be a gate id' : null,   // MP-05-06b: step through Rune Gate id
     door: p => !onlyKeys(p, ['i', 'open']) || !(Number.isSafeInteger(p.i) && p.i >= 0 && p.i < 100000) ? 'i must be a door index' : typeof p.open !== 'boolean' ? 'open must be true or false' : null,
     cast: p => {
-      if (!onlyKeys(p, ['op', 'spell', 'scroll', 'nid', 'rune', 'x', 'y', 'name', 'form', 'entry', 'tome', 'wand']) || !P.CAST_OPS.includes(p.op)) return 'op must be one of ' + P.CAST_OPS.join(', ');
+      if (!onlyKeys(p, ['op', 'spell', 'scroll', 'nid', 'rune', 'x', 'y', 'name', 'form', 'entry', 'tome', 'wand', 'house']) || !P.CAST_OPS.includes(p.op)) return 'op must be one of ' + P.CAST_OPS.join(', ');
       if (has(p, 'wand') && !(p.op === 'prep' && typeof p.wand === 'string' && /^[0-9a-f-]{36}$/.test(p.wand) && !has(p, 'scroll') && !has(p, 'tome') && !has(p, 'entry'))) return 'wand (an item id) goes with prep alone';   // UOR-7
       /* UOR-1b, rune tomes: entry (with rune: a tome's item id) names one of its marked places for Rune Recall or Rune Gate; prep with
          tome (an item id) and entry spends one of that tome's charges on Rune Recall to that entry (no scroll, reagents or mana) */
       if (has(p, 'entry') && !(Number.isSafeInteger(p.entry) && p.entry >= 0 && p.entry < 64 && (has(p, 'rune') || has(p, 'tome')))) return 'entry must be a tome entry index, with rune or tome';
       if (has(p, 'tome') && !(p.op === 'prep' && typeof p.tome === 'string' && /^[0-9a-f-]{36}$/.test(p.tome) && has(p, 'entry') && !has(p, 'scroll'))) return 'tome (an item id) goes with prep and entry, without scroll';
+      /* SBX-2: house (a house id) names a rune library: the tome (rune on a release, tome on a charge's prep) is locked down in that house */
+      if (has(p, 'house') && !(P.isUuid(p.house) && has(p, 'entry') && (p.op === 'release' ? has(p, 'rune') : p.op === 'prep' && has(p, 'tome')))) return 'house (a house id) goes with entry and rune (release) or tome (prep)';
       if (has(p, 'spell') && !(typeof p.spell === 'string' && /^[a-z0-9_.]{1,24}$/.test(p.spell))) return 'spell must be a spell id';
       if (has(p, 'scroll') && typeof p.scroll !== 'boolean') return 'scroll must be true or false';
       if (has(p, 'nid') && !(Number.isSafeInteger(p.nid) && p.nid > 0)) return 'nid must be a positive whole number';

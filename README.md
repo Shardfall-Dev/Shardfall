@@ -201,6 +201,29 @@ Progress saves to the browser's local storage. If a save cannot be read, the sta
 - `tests/gm-smoke/clips.py` — gear graphics beyond idle (Stage 6b) in Chrome: every weapon, armour set, clip, direction and body through the real renderer; art gaps graded against `tests/gm-smoke/clips_baseline.json`: `python3 tests/gm-smoke/clips.py Shardfall_v0.131.html [chrome] [--shots DIR] [--update-baseline]`
 - `tests/los-smoke/run.py` — line of sight in Chrome through real mouse, touch and key events at desktop and phone sizes: a held spell (at a creature and at the ground), a bow shot, the Attack button's aim assist and the Q target cycle are refused behind a wall and work in the open, with the wall both placed by the test and a real building wall found in the world: `python3 tests/los-smoke/run.py Shardfall_v0.120.html`
 
+## vNEXT — Public houses and rune libraries: open your house to everyone, and let visitors travel from your rune tomes
+
+SBX-2 (`docs/design/SANDBOX_AUDIT_2.md`), on top of the furniture and home stations steps: the era's player-run hubs, offline and
+online. Design: `docs/design/HOUSING.md` section 5.4.
+
+- **Public houses** (online): the owner's "Open it to the public" at the sign lets anyone walk in (the banned never; the ban list
+  still holds). Everyone sees "House sign: … (public)"; the sign window says "A public house". The nearest town's crier calls it for
+  a few game hours: "Hear ye! *name* near *town* stands open to all, with a rune library for travellers! Visitors welcome!"
+  "Make it private" locks the doors again.
+- **Rune libraries**: a rune tome locked down in a house is a rune library. Standing beside it (2.5 m, inside), whoever the house lets
+  use it (anyone in a public house, its people in a private one) casts Rune Recall or Rune Gate to its places as if it were in their
+  pack, spends one of its charges (no reagents, mana or Magery), or binds their own Recall scrolls into it as charges. Its places change
+  only when the owner or a co-owner releases it. Travel into houses is unchanged: a library sends people out. Offline, your own house's
+  locked-down tomes are libraries for you (`src/magic.js libTomes`).
+- **Online** the server decides (`World.libraryTome`, `SF_HOUSING.libraryRefusal`): the storage view carries `lib`; `cast` takes `house`
+  with a tome's `rune`/`tome` and `entry`; `house { op: 'bind' }`. A charge spent or bound rides the character's next write like any
+  house item change and waits while someone else's change to that tome is unsaved. Journal: `spell.charge` (`detail.house`),
+  `house.bind`. No protocol version change, no migration, no save change.
+- Art: none new (the tome lies as the strapped book). No Ludo credits, no Blender.
+- Tests: `tests/server/unit/housing.test.ts` (SBX-2: protocol, rules, the crier's line; a visitor's Recall, Gate, charge and bind in a
+  public house; private houses, bans, Mark Rune), `tests/housing-smoke/library.py` (offline library: storage window, the Rune library
+  window, the rune panel, a charge recall saved with the house, binding; the online storage view and sign).
+
 ## vNEXT — Home crafting stations: a forge, an anvil, a workbench, an alchemy table and a hearth in your own house
 
 Second step of SBX-1 (`docs/design/SANDBOX_AUDIT_2.md`), on top of the furniture step: a house can hold its own crafting stations, as in

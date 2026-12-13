@@ -9,6 +9,8 @@
        way to the door when the house goes up.
      · One house per save (the era's one per account). You are its only owner: its door opens for you without a key, and nobody
        else's ever (townsfolk never open a house door, src/living.js; creatures are walled out). No keys, lists or rekeying offline.
+     · SBX-2: a rune tome locked down here is a rune library: standing by it you Recall or Gate to its places and spend or bind its
+       charges without carrying it (src/magic.js libTomes). Public houses are a realm matter: offline nobody else comes in.
      · Lock downs: what you set down inside stays there across saves (drawn where it was set) up to the plan's lock downs; goods only
        (gold and bank notes belong in the bank). Release takes it back to the pack.
      · Upkeep and the visit clock run on play time (GT, saved with the game), never on the wall clock, so a player who leaves for a
@@ -173,6 +175,7 @@ function hoStorePanel() {
   const h = hoCur(); if (!h) return null; const p = HOX.plan(h.plan), inside = hoInside(h, P.x, P.y), c = HOX.condition(h.up, GT);
   let s = `<p class="note">Lock downs ${h.things.length}/${p.lockdowns}. A lock down stays where you stood when you set it down; furniture can then be turned and moved a little.${c.noNewLockdowns ? ' The house owes three weeks of upkeep: nothing more can be locked down until it is paid.' : ''}</p>`;
   if (!inside) s += '<p class="note">Step inside to set things down or take them up.</p>';
+  if (inside && typeof libTomes === 'function') for (const t of libTomes()) s += `<div class="sec">Rune library <span class="note">${SF.MAGERY.tomeRunes(t).length} places · ${SF.MAGERY.tomeCharges(t)} charges</span></div><div class="acts">${btn('mtome', 'Open', { u: t.uid }, 'ac')}</div>`;   // SBX-2: a locked-down rune tome within reach
   s += h.things.map((t, i) => `<div class="row">${rowIcon(t.it)}<span class="nm">${esc(iname(t.it))}</span>${inside ? btn('horelease', 'Release', { i }) : ''}</div>` + (inside && SF.FURN && SF.FURN.is(t.it) && typeof fnArrangeBtns === 'function' ? `<div class="acts">${fnArrangeBtns(t.it, 'hoarrange', { i })}</div>` : '')).join('') || '<p class="note">Nothing is locked down yet.</p>';
   if (inside && !c.noNewLockdowns && h.things.length < p.lockdowns) {
     const goods = P.pack.items.filter(it => it && !hoStoreRefusal(it));
@@ -260,4 +263,4 @@ function hoLoad(rows) {
 Object.assign(PANELS, { hoarch: hoArchPanel, hosign: hoSignPanel, hostore: hoStorePanel });
 Object.assign(ACT, { hobuy: d => hoBuy(d.k), hosell: d => hoSell(d.u), honame: hoRename, hopay: hoPay, hoprepay: hoPrepay, hodemolish: hoDemolish,
   hostore: () => { HO.arm = ''; uiOpen('hostore'); }, hosignback: () => uiOpen('hosign'), hodown: d => hoDown(d.u), horelease: d => hoRelease(d.i), hoarrange: d => hoArrange(d.i, d.k) });
-if (window.__SF) Object.assign(window.__SF, { HO, hoMask, hoCheck, hoPlace, hoRaise, hoRaze, hoTick, hoFall, hoSave, hoLoad, hoSignNear, hoSignPanel, hoStorePanel, hoArchPanel, hoBuy, hoSell, hoDown, hoRelease, hoArrange, hoFurn, hoDemolish, hoPay, hoPrepay });
+if (window.__SF) Object.assign(window.__SF, { HO, hoMask, hoCheck, hoPlace, hoRaise, hoRaze, hoTick, hoFall, hoSave, hoLoad, hoSignNear, hoSignPanel, hoStorePanel, hoArchPanel, hoBuy, hoSell, hoDown, hoRelease, hoArrange, hoFurn, hoDemolish, hoPay, hoPrepay, LIB, libTomes, tomeOf, isLib, PANELS });   // SBX-2: the rune libraries (src/magic.js)

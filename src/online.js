@@ -1593,10 +1593,11 @@ function owFieldEvent(p, a, t, me) {
 function owRuneAct(a, d) {
   if (!P.held) return; const sp = P.held.sp;
   if (d.e !== undefined) {   // UOR-1b: a place in a rune tome
-    const t = P.pack.items.find(i => i.uid === +d.u && i.id === 'rune_tome'); if (!t || !t.sid) return log('Choose one of your runes.', '#ffb070');
+    const t = tomeOf(d.u); if (!t || !t.sid) return log('Choose one of your runes.', '#ffb070');   // SBX-2: or a house's rune library
     if (sp.effect === 'travel_preparation') return log('Mark a rune, then put it into your tome.', '#ffb070');
     if (!SF.MAGERY.tomeEntry(t, +d.e)) return log('Choose one of the runes in the tome.', '#ffb070');
-    return owSend('cast', { op: 'release', rune: t.sid, entry: +d.e });
+    const lib = isLib(t) ? LIB.at.get(t) : null;
+    return owSend('cast', lib ? { op: 'release', rune: t.sid, entry: +d.e, house: lib.house } : { op: 'release', rune: t.sid, entry: +d.e });
   }
   const it = P.pack.items.find(i => i.uid === +d.u && i.id === 'rune');
   if (!it || !it.sid) return log('Choose one of your runes.', '#ffb070');
@@ -1624,7 +1625,11 @@ function owDyeBookAct(a, d) {
 const OW_TOME_ACTS = new Set(['mtomeadd', 'mtomeout', 'mtomecharge', 'mtomego']);
 function owTomeAct(a, d) {
   if (P.ghost) return log('Ghosts cannot handle items.', '#ffb070');
-  const t = P.pack.items.find(i => i.uid === +d.u && i.id === 'rune_tome'); if (!t || !t.sid) return log('Your rune tome is not in your pack.', '#ffb070');
+  const t = tomeOf(d.u); if (!t || !t.sid) return log('Your rune tome is not in your pack.', '#ffb070');
+  const lib = isLib(t) ? LIB.at.get(t) : null;   // SBX-2: a house's rune library: bind scrolls into it (house op) or spend its charge
+  if (lib && a === 'mtomecharge') return void hsSend('house', { op: 'bind', id: lib.house, item: t.sid });
+  if (lib && a === 'mtomego') { if (!ONW.magic) return log('Magic is not online on this server.', '#ffb070'); closePanel(); return owSend('cast', { op: 'prep', spell: SF.MAGERY.TOME.RECALL, tome: t.sid, entry: +d.e, house: lib.house }); }
+  if (lib) return log('Ask the owner to release the library first.', '#ffb070');
   if (a === 'mtomeadd') { const L = P.pack.items.filter(i => i.id === 'rune' && i.mark && i.sid).slice(0, SF.MAGERY.TOME.RUNES - SF.MAGERY.tomeRunes(t).length); if (!L.length) return log('Only a marked rune goes into the tome.', '#ffb070'); for (const r of L) owItemCmd('tomeadd', { item: r.sid, into: t.sid }); return; }
   if (a === 'mtomeout') return owItemCmd('tomeout', { item: t.sid, entry: +d.e });
   if (a === 'mtomecharge') return owItemCmd('tomecharge', { item: t.sid });

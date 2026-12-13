@@ -2562,8 +2562,8 @@ MG.tomeTake = (pack, tome, i, cap) => {
   tome.runes = MG.tomeRunes(tome).filter((_, k) => k !== i); pack.ver++; return { ok: true, rune, name: e.name };
 };
 /* Recall scrolls from the pack bound in as charges, up to TOME.CHARGES */
-MG.tomeCharge = (pack, tome) => {
-  if (!tome || tome.id !== 'rune_tome' || !pack.items.includes(tome)) return { ok: false, reason: 'Your rune tome is not in your pack.' };
+MG.tomeCharge = (pack, tome, lib) => {   // lib (SBX-2): the tome is a house's rune library, not in the pack
+  if (!tome || tome.id !== 'rune_tome' || (!lib && !pack.items.includes(tome))) return { ok: false, reason: 'Your rune tome is not in your pack.' };
   const sc = MG.SPELL[MG.TOME.RECALL].scroll, room = MG.TOME.CHARGES - MG.tomeCharges(tome), n = Math.min(room, SF.count(pack, sc));
   if (room <= 0) return { ok: false, reason: 'The tome holds all the charges it can.' };
   if (n <= 0) return { ok: false, reason: 'You carry no scroll of ' + MG.SPELL[MG.TOME.RECALL].n + '.' };
@@ -6995,7 +6995,7 @@ const ENV_COL={"wall_saltstone_x": [[0, -0.075, 1, 0.075]], "wall_saltstone_z": 
     return out;
   };
   /* what the server tells everyone of a house (the welcome, combat { k: 'house' }): no owner id, no account, no lists */
-  H.view = (h, now) => ({ id: h.id, plan: h.plan, x: h.x, y: h.y, side: h.side, name: h.name, owner: h.ownerName, cond: h.up ? H.condition(h.up, now).n : H.FEE_STAGES[0].n, door: h.doorOpen ? 1 : 0 });   // door (MP-08h-03): 1 while the door stands open
+  H.view = (h, now) => ({ id: h.id, plan: h.plan, x: h.x, y: h.y, side: h.side, name: h.name, owner: h.ownerName, cond: h.up ? H.condition(h.up, now).n : H.FEE_STAGES[0].n, door: h.doorOpen ? 1 : 0, ...(h.flags && h.flags.open ? { pub: 1 } : {}) });   // SBX-2: pub, a public house (doors open to all)   // door (MP-08h-03): 1 while the door stands open
   /* a house's name on its sign: printable, at most NAME_MAX, never empty (the plan's name with the owner's) */
   H.cleanName = (s, fallback) => { const t = String(s == null ? '' : s).normalize('NFC').replace(/[\u0000-\u001f\u007f<>]/g, '').replace(/\s+/g, ' ').trim().slice(0, H.NAME_MAX); return t || String(fallback || 'A house').slice(0, H.NAME_MAX); };
   /* a house's default name ("Halden's timber cottage", what placing gives it) */
@@ -7351,6 +7351,25 @@ const ENV_COL={"wall_saltstone_x": [[0, -0.075, 1, 0.075]], "wall_saltstone_z": 
     return null;
   };
   H.ACCESS_N = { owner: 'the owner', coowner: 'co-owners', friend: 'friends', anyone: 'anyone' };
+
+  /* ---- SBX-2: public houses and rune libraries (docs/design/HOUSING.md section 5.4). A public house is the owner's "doors open to
+     all" (flags.open): its sign says so and anyone may walk in; the ban list still holds. A rune library is a rune tome locked down in
+     a house: whoever may use it, standing within LIBRARY.REACH of it, may Recall or Gate to its places with their own spell or on one of
+     its charges, and may bind their own Recall scrolls into it as charges (a gift to the house). Its places are put in and taken out
+     only by releasing it first (the owner or a co-owner). Travel INTO a house is unchanged (section 5.3): a library sends you out. ---- */
+  H.LIBRARY = { REACH: 2.5, TOME: 'rune_tome' };
+  H.isLibrary = it => !!it && it.id === H.LIBRARY.TOME;
+  /* may this character use a house's rune library? o: { role, open (a public house), inside (standing on its floor), near (within
+     LIBRARY.REACH of the tome), dead } */
+  H.libraryRefusal = o => {
+    if (!o || o.role === 'banned') return 'You are banned from this house.';
+    if (o.dead) return 'The dead cannot do that.';
+    if (!o.open && !H.may(o.role, 'door')) return 'This rune library is for the house\'s own people.';
+    if (!o.inside || !o.near) return 'Walk up to the rune tome.';
+    return null;
+  };
+  /* what the sign and the crier call a house: public when its doors are open to all */
+  H.isPublic = h => !!(h && h.flags && h.flags.open);
 
   /* ---- player vendors (UOR-4a, docs/design/VENDORS.md): a hireling in its owner's house that sells the owner's goods while the
      owner is away. Bought as a contract from an architect; placed inside a house its owner or a co-owner holds; stocked by the one
@@ -8247,7 +8266,7 @@ const ENV_COL={"wall_saltstone_x": [[0, -0.075, 1, 0.075]], "wall_saltstone_z": 
     return null;
   };
   /* news of the realm: { k, t (absolute game hours), …detail } → what a crier calls. Kinds:
-     raid {road}, camp {camp}, boss {boss, place}, war {a, b}, murder {victim}, enc {what, near}, expedition {party, place} */
+     raid {road}, camp {camp}, boss {boss, place}, war {a, b}, murder {victim}, enc {what, near}, expedition {party, place}, house {name, near, lib} (SBX-2) */
   RL.newsLine = (n, townName) => {
     switch (n.k) {
       case 'raid': return `Hear ye! Brigands fell upon the merchant's cart on the ${n.road || 'cart road'}! Travel armed!`;
@@ -8257,6 +8276,7 @@ const ENV_COL={"wall_saltstone_x": [[0, -0.075, 1, 0.075]], "wall_saltstone_z": 
       case 'murder': return `Murder! ${n.victim || 'An innocent soul'} was slain${n.near ? ' near ' + townName(n.near) : ''}! The guards seek the killer!`;
       case 'enc': return `Travellers report ${n.what} on the road${n.near ? ' near ' + townName(n.near) : ''}! Go in company!`;
       case 'expedition': return `Hear ye! ${n.party || 'A band of adventurers'} is back from ${n.place || 'the deeps'} with tales to tell!`;
+      case 'house': return `Hear ye! ${n.name || 'A house'}${n.near ? ' near ' + townName(n.near) : ''} stands open to all${n.lib ? ', with a rune library for travellers' : ''}! Visitors welcome!`;   // SBX-2: a public house
     }
     return null;
   };
@@ -8903,7 +8923,7 @@ function castSlot(id, opt) {
    which moving or a blow breaks at no cost; the charge is spent only when the recall goes (prepTick) */
 function chargeCast(sp, c) {
   if (sp.id !== MG.TOME.RECALL) return log('A tome charge works Rune Recall only.', '#ffb070');
-  const t = P.pack.items.find(i => i.uid === +c.u && i.id === 'rune_tome'), why = MG.chargeRefusal(P.pack, t, +c.e); if (why) return log(why, '#ffb070');
+  const t = tomeOf(c.u), why = MG.chargeRefusal(packOfTome(t), t, +c.e); if (why) return log(why, '#ffb070');   // SBX-2: or a rune library
   if (P.held) { log('You let ' + P.held.sp.n + ' go.'); P.held = null; AIM = null; closeMagicPanel(); }
   const delay = stowWeapon(); P.meditating = null;
   P.prep = { sp, t0: GT + delay, t1: GT + delay + sp.prep, x0: P.x, y0: P.y, scroll: true, escrow: { mana: 0, items: [] }, rid: ++CASTID, charge: { u: +c.u, e: +c.e } };
@@ -8933,10 +8953,10 @@ function wandEnds(pr) {
   armHeld();
 }
 function chargeEnds(pr) {
-  const t = P.pack.items.find(i => i.uid === pr.charge.u && i.id === 'rune_tome'), why = MG.chargeRefusal(P.pack, t, pr.charge.e);
+  const t = tomeOf(pr.charge.u), why = MG.chargeRefusal(packOfTome(t), t, pr.charge.e);   // SBX-2: or a rune library (still in reach)
   if (why) { log(why, '#ffb070'); P.spellReadyAt = GT + MG.RECOVERY; return; }
   P.held = { sp: pr.sp, t0: GT, until: GT + MG.HOLD, scroll: true, rid: pr.rid };
-  if (releaseHeld({ rune: true }, { rune: t.uid, entry: pr.charge.e })) { t.charges = MG.tomeCharges(t) - 1; P.pack.ver++; save(); }
+  if (releaseHeld({ rune: true }, { rune: t.uid, entry: pr.charge.e })) { t.charges = MG.tomeCharges(t) - 1; P.pack.ver++; save(); if (isLib(t)) log(`The library has ${MG.tomeCharges(t)} charge${MG.tomeCharges(t) === 1 ? '' : 's'} left.`, '#b6a68a'); }
   else { P.held = null; AIM = null; P.spellReadyAt = GT + MG.RECOVERY; closeMagicPanel(); }   // refused (blocked, overweight…): the charge is kept
 }
 function interruptPrep(msg) {
@@ -9231,7 +9251,21 @@ function fieldTick() {
 
 /* ---------- runes: Mark, Recall, Gate ---------- */
 const runes = () => P.pack.items.filter(it => it.id === 'rune');
-const tomes = () => P.pack.items.filter(it => it.id === 'rune_tome');   // UOR-1b
+const tomes = () => P.pack.items.filter(it => it.id === 'rune_tome').concat(libTomes());   // UOR-1b; SBX-2: and the rune libraries in reach
+/* SBX-2, rune libraries (docs/design/HOUSING.md section 5.4): rune tomes locked down in the house you stand in, within
+   SF_HOUSING.LIBRARY.REACH. Online they come from the house's storage view (src/housing-ui.js keeps them in LIB.list, the server
+   decides who may use them); offline from your own house's lock downs. LIB.at: each library tome's { house, sid?, x, y }. */
+const LIB = { list: [], at: new WeakMap() };
+function libTomes() {
+  if (!P || typeof SF_HOUSING === 'undefined') return []; const R = SF_HOUSING.LIBRARY.REACH, near = o => Math.hypot(o.x - P.x, o.y - P.y) <= R;
+  if (typeof ONW !== 'undefined' && ONW) return LIB.list.filter(t => { const o = LIB.at.get(t); return o && near(o); });
+  const h = typeof HO !== 'undefined' && typeof hoInside === 'function' ? HO.list.find(o => hoInside(o, P.x, P.y)) : null; if (!h) return [];
+  const out = []; for (const t of h.things) if (SF_HOUSING.isLibrary(t.it) && near(t)) { if (!LIB.at.has(t.it)) { t.it.uid = SF.newItem('rune_tome').uid; } LIB.at.set(t.it, { house: h.id, x: t.x, y: t.y }); out.push(t.it); }   // a fresh uid: saved lock downs keep the one they had
+  return out;
+}
+const isLib = t => !!t && LIB.at.has(t) && !P.pack.items.includes(t);
+const tomeOf = u => tomes().find(t => t.uid === +u) || null;
+const packOfTome = t => isLib(t) ? { items: [t], ver: 0 } : P.pack;   // MG.chargeRefusal wants the tome in the pack it is given
 function travelCheck(dest) {
   if (P.ghost) return 'Ghosts cannot travel this way.'; if (overweight()) return 'You are carrying too much to travel.'; if (P.rooted > GT) return 'You are rooted in place.';
   if (P.mg && P.mg.travelLock > GT) return `You are locked in combat (${Math.ceil(P.mg.travelLock - GT)} s).`;
@@ -9263,7 +9297,7 @@ function moveWithFollowers(dest, land) {
   P.armed = false; P.sel = null; FX.push({ k: 'ring', x: P.x, y: P.y, c: '#ffe08a', t0: GT, dur: .8 });
 }
 function runeSpell(sp, uid, M, x) {
-  const it = P.pack.items.find(i => i.uid === +uid && (i.id === 'rune' || i.id === 'rune_tome')); if (!it) { log('Choose one of your runes.', '#ffb070'); return false; }
+  const it = P.pack.items.find(i => i.uid === +uid && i.id === 'rune') || tomeOf(uid); if (!it) { log('Choose one of your runes.', '#ffb070'); return false; }   // SBX-2: tomeOf, a tome in the pack or a rune library in reach
   if (sp.effect === 'travel_preparation') {
     if (it.id !== 'rune') { log('Mark a rune, then put it into your tome.', '#ffb070'); return false; }   // UOR-1b
     if (levelAt(Math.floor(P.x), Math.floor(P.y)) || [T.SD, T.SU].includes(tAt(Math.floor(P.x), Math.floor(P.y)))) { log('This place will not hold a mark.', '#ffb070'); return false; }
@@ -9440,7 +9474,7 @@ function runePanel() {
   if (!L.length) h += '<p class="warn">You carry no runes. Buy blank runes from the apothecary.</p>';
   for (const it of L) h += `<div class="row"><span class="nm">Rune · ${it.mark ? esc(it.mark.name) : '<span class="note">blank</span>'}</span>${btn('mrune', sp.effect === 'travel_preparation' ? (it.mark ? 'Overwrite' : 'Mark') : 'Use', { u: it.uid }, 'ac')}</div>`;
   for (const t of tomes()) {   // UOR-1b: the places in each rune tome
-    const E = MG.tomeRunes(t); h += `<div class="sec">Rune tome · ${E.length} / ${MG.TOME.RUNES}</div>`;
+    const E = MG.tomeRunes(t); h += `<div class="sec">${isLib(t) ? 'Rune library' : 'Rune tome'} · ${E.length} / ${MG.TOME.RUNES}</div>`;
     if (sp.effect === 'travel_preparation') { h += '<p class="note">A tome is not marked: mark a rune, then put it into the tome.</p>'; continue; }
     if (!E.length) h += '<p class="note">Empty.</p>';
     E.forEach((e, i) => { h += `<div class="row"><span class="nm">${esc(e.name)}</span>${btn('mrune', 'Use', { u: t.uid, e: i }, 'ac')}</div>`; });
@@ -9452,8 +9486,15 @@ function markPanel() { const it = PANEL_MARK && P.pack.items.find(i => i.uid ===
 function formPanel() { if (!P.held) return null; return ['Borrowed Form', '<p class="note">Choose a shape. Your gear, stats and footprint stay your own.</p>' + MG.FORMS.map(f => btn('mform', cap1(MON[f].n), { f }, 'ac')).join(' ')]; }
 /* UOR-1b: a rune tome's own window (Open on the tome) */
 function tomePanel() {
-  const t = P.pack.items.find(i => i.uid === PANEL_TOME && i.id === 'rune_tome'); if (!t) return null;
+  const t = tomeOf(PANEL_TOME); if (!t) return null;
   const E = MG.tomeRunes(t), c = MG.tomeCharges(t), marked = runes().filter(r => r.mark).length, sc = SF.count(P.pack, MG.SPELL[MG.TOME.RECALL].scroll), u = t.uid;
+  if (isLib(t)) {   // SBX-2: a rune library: travel from it and bind scrolls into it; its places change only once it is released
+    let h = `<p class="note">${E.length} place${E.length === 1 ? '' : 's'} · ${c} / ${MG.TOME.CHARGES} charges. Cast Rune Recall or Rune Gate here and choose a place from the library, or spend one of its charges: Recall with no reagents, mana or Magery. Binding your own Recall scrolls into it is a gift to the house.</p>`;
+    if (sc && c < MG.TOME.CHARGES) h += btn('mtomecharge', `Bind Recall scrolls (${sc})`, { u });
+    if (!E.length) h += '<p class="note">The library holds no places yet.</p>';
+    E.forEach((e, i) => { h += `<div class="row"><span class="nm">${esc(e.name)}</span>${c ? btn('mtomego', 'Recall (charge)', { u, e: i }, 'ac') : ''}</div>`; });
+    return ['Rune library', h];
+  }
   let h = `<p class="note">${E.length} / ${MG.TOME.RUNES} runes · ${c} / ${MG.TOME.CHARGES} charges. Cast Rune Recall or Rune Gate and choose a place from the tome, or spend a charge: Recall with no reagents, mana or Magery.</p>`;
   if (marked) h += btn('mtomeadd', `Put in marked runes (${marked})`, { u }, 'ac') + ' ';
   if (sc && c < MG.TOME.CHARGES) h += btn('mtomecharge', `Bind Recall scrolls (${sc})`, { u });
@@ -9501,7 +9542,7 @@ function mageryUi() {
     mtomeadd: d => { const t = P.pack.items.find(i => i.uid === +d.u); let n = 0; for (const r of runes().filter(r => r.mark)) { const x = MG.tomeAdd(P.pack, t, r); if (!x.ok) { if (!n) log(x.reason, '#ffb070'); break; } n++; }
       if (n) { log(`${n} rune${n === 1 ? '' : 's'} put into the tome.`, '#ffe08a'); snd('ui.page'); save(); } renderPanel(); },
     mtomeout: d => { const t = P.pack.items.find(i => i.uid === +d.u), r = MG.tomeTake(P.pack, t, +d.e, cap()); log(r.ok ? `You take the rune for ${r.name} out of the tome.` : r.reason, r.ok ? '#ffe08a' : '#ffb070'); if (r.ok) save(); renderPanel(); },
-    mtomecharge: d => { const t = P.pack.items.find(i => i.uid === +d.u), r = MG.tomeCharge(P.pack, t); log(r.ok ? `${r.n} scroll${r.n === 1 ? '' : 's'} bound into the tome (${MG.tomeCharges(t)} charges).` : r.reason, r.ok ? '#ffe08a' : '#ffb070'); if (r.ok) save(); renderPanel(); },
+    mtomecharge: d => { const t = tomeOf(d.u), r = MG.tomeCharge(P.pack, t, isLib(t)); log(r.ok ? `${r.n} scroll${r.n === 1 ? '' : 's'} bound into the tome (${MG.tomeCharges(t)} charges).` : r.reason, r.ok ? '#ffe08a' : '#ffb070'); if (r.ok) save(); renderPanel(); },
     mtomego: d => { closePanel(); castSlot(MG.TOME.RECALL, { charge: { u: d.u, e: d.e } }); }, mmarkok: d => { closePanel(); if (P.held) releaseHeld({ rune: true }, { rune: d.u, confirm: true }); },
     mform: d => { if (P.held) releaseHeld(P, { form: d.f }); }, mgate: stepGate, mcancel: cancelCast,
     /* UOR-7: a wand or a worn charm (the item card's Use button); online castSlot sends it to the server (src/online.js owCast) */
@@ -27042,6 +27083,13 @@ if (typeof window !== 'undefined' && window.__GM) Object.assign(window.__GM, { i
    Since build vNEXT (SBX-1b, home crafting stations; no version change): things carries w: 1 when the hearer may work at the house's
    crafting stations (owner, co-owner or friend). A locked-down station piece (SF.FURN.stationOf: forge, anvil, bench, still, fire) is
    a crafting station for those people while they stand in that house; craft { op: 'make' | 'repair' } accepts it as any other.
+   Since build vNEXT (SBX-2, public houses and rune libraries; no version change): the house view carries pub: 1 while the owner keeps
+   the house open to the public (house { op: 'doors', open: true }; everyone in the realm hears the new view, op 'add'). The storage
+   view carries lib (the rune tomes locked down in the house, { …item, x, y }) for those who may use them (SF_HOUSING.libraryRefusal:
+   anyone not banned in a public house, else its people). Standing inside within SF_HOUSING.LIBRARY.REACH of one: cast { op:
+   'release', rune: tome, entry, house } sends a held Rune Recall or Rune Gate to its place, cast { op: 'prep', spell: 'magery.32',
+   tome, entry, house } spends one of its charges, and house { op: 'bind', id, item: tome } (a value command) binds Recall scrolls from
+   the backpack into it. Travel into houses is unchanged.
    Since build vNEXT (MP-08h-05, upkeep and the fall; no version change): the sign's view carries up (owner and co-owners only):
    { week (the weekly fee), purse, room (gold the purse still takes), weeks (prepay limit), unpaid, owed, due (days to the next
    week), quiet (days since a visit), left (days before it falls, or null), noDown, debt, frozen }. Value commands from the sign
@@ -27209,7 +27257,7 @@ if (typeof window !== 'undefined' && window.__GM) Object.assign(window.__GM, { i
   P.LORE_OPS = ['anatomy', 'evalint', 'forensic', 'spirit', 'beg'];   // MP-05-08d: the knowledge skills on a body (nid), Spirit Speak, Begging from a townsperson (nid)
   P.HIDE_OPS = ['hide', 'stealth', 'stop'];   // MP-05-08a: Hiding (0.7 s standing still), Stealth (quiet steps while hidden), stop a hiding attempt
   P.VENDOR_OPS = ['open', 'place', 'buy', 'stock', 'price', 'take', 'give', 'collect', 'rename', 'dismiss'];   // UOR-4a: player vendors (docs/server/VENDORS.md)
-  P.HOUSE_OPS = ['survey', 'place', 'sign', 'door', 'name', 'doors', 'list', 'unlist', 'eject', 'rekey', 'storage', 'down', 'release', 'secure', 'access', 'put', 'take', 'turn', 'nudge', 'prepay', 'pay', 'demolish', 'transfer', 'accept', 'decline'];   // MP-08h-06: demolish, transfer (offer), accept / decline (the offer's answer); MP-08h-02: survey, place; MP-08h-03: the sign, the door, the lists, eject, rekey; MP-08h-04: the contents; MP-08h-05: the upkeep (prepay, pay); SBX-1a: arranging furniture (turn, nudge)
+  P.HOUSE_OPS = ['survey', 'place', 'sign', 'door', 'name', 'doors', 'list', 'unlist', 'eject', 'rekey', 'storage', 'down', 'release', 'secure', 'access', 'put', 'take', 'turn', 'nudge', 'bind', 'prepay', 'pay', 'demolish', 'transfer', 'accept', 'decline'];   // SBX-2: bind (Recall scrolls into a rune library)   // MP-08h-06: demolish, transfer (offer), accept / decline (the offer's answer); MP-08h-02: survey, place; MP-08h-03: the sign, the door, the lists, eject, rekey; MP-08h-04: the contents; MP-08h-05: the upkeep (prepay, pay); SBX-1a: arranging furniture (turn, nudge)
   P.HOUSE_NUDGE = ['xm', 'xp', 'ym', 'yp'];   // SBX-1a: the four nudges along the floor's axes (src/furniture.js SF.FURN.DIRS)
   P.HOUSE_LISTS = ['coowners', 'friends', 'bans'];
   P.HOUSE_ACCESS = ['owner', 'coowner', 'friend', 'anyone'];   // MP-08h-04: who opens a secure container (shared/housing.js H.ACCESS)
@@ -27476,7 +27524,7 @@ if (typeof window !== 'undefined' && window.__GM) Object.assign(window.__GM, { i
           /* SBX-1a: a locked-down piece of furniture turned one facing on, or nudged a quarter pace (dir: SF.FURN.DIRS) */
           case 'turn': return onlyKeys(p, ['op', 'id', 'item']) && P.isUuid(p.item) ? null : 'turn takes id and item';
           case 'nudge': return onlyKeys(p, ['op', 'id', 'item', 'dir']) && P.isUuid(p.item) && P.HOUSE_NUDGE.includes(p.dir) ? null : 'nudge takes id, item and dir (' + P.HOUSE_NUDGE.join(', ') + ')';
-          case 'down': case 'release': case 'take': return onlyKeys(p, ['op', 'id', 'item']) && P.isUuid(p.item) ? null : p.op + ' takes id and item';
+          case 'down': case 'release': case 'take': case 'bind': return onlyKeys(p, ['op', 'id', 'item']) && P.isUuid(p.item) ? null : p.op + ' takes id and item';
           case 'secure': return onlyKeys(p, ['op', 'id', 'item', 'access']) && P.isUuid(p.item) && (p.access === undefined || P.HOUSE_ACCESS.includes(p.access)) ? null : 'secure takes id, item and access (' + P.HOUSE_ACCESS.join(', ') + ')';
           case 'access': return onlyKeys(p, ['op', 'id', 'box', 'access']) && P.isUuid(p.box) && P.HOUSE_ACCESS.includes(p.access) ? null : 'access takes id, box and access (' + P.HOUSE_ACCESS.join(', ') + ')';
           case 'put': return onlyKeys(p, ['op', 'id', 'box', 'item']) && P.isUuid(p.box) && P.isUuid(p.item) ? null : 'put takes id, box and item';
@@ -27533,12 +27581,14 @@ if (typeof window !== 'undefined' && window.__GM) Object.assign(window.__GM, { i
     gate: p => !onlyKeys(p, ['id']) || !(Number.isSafeInteger(p.id) && p.id > 0) ? 'id must be a gate id' : null,   // MP-05-06b: step through Rune Gate id
     door: p => !onlyKeys(p, ['i', 'open']) || !(Number.isSafeInteger(p.i) && p.i >= 0 && p.i < 100000) ? 'i must be a door index' : typeof p.open !== 'boolean' ? 'open must be true or false' : null,
     cast: p => {
-      if (!onlyKeys(p, ['op', 'spell', 'scroll', 'nid', 'rune', 'x', 'y', 'name', 'form', 'entry', 'tome', 'wand']) || !P.CAST_OPS.includes(p.op)) return 'op must be one of ' + P.CAST_OPS.join(', ');
+      if (!onlyKeys(p, ['op', 'spell', 'scroll', 'nid', 'rune', 'x', 'y', 'name', 'form', 'entry', 'tome', 'wand', 'house']) || !P.CAST_OPS.includes(p.op)) return 'op must be one of ' + P.CAST_OPS.join(', ');
       if (has(p, 'wand') && !(p.op === 'prep' && typeof p.wand === 'string' && /^[0-9a-f-]{36}$/.test(p.wand) && !has(p, 'scroll') && !has(p, 'tome') && !has(p, 'entry'))) return 'wand (an item id) goes with prep alone';   // UOR-7
       /* UOR-1b, rune tomes: entry (with rune: a tome's item id) names one of its marked places for Rune Recall or Rune Gate; prep with
          tome (an item id) and entry spends one of that tome's charges on Rune Recall to that entry (no scroll, reagents or mana) */
       if (has(p, 'entry') && !(Number.isSafeInteger(p.entry) && p.entry >= 0 && p.entry < 64 && (has(p, 'rune') || has(p, 'tome')))) return 'entry must be a tome entry index, with rune or tome';
       if (has(p, 'tome') && !(p.op === 'prep' && typeof p.tome === 'string' && /^[0-9a-f-]{36}$/.test(p.tome) && has(p, 'entry') && !has(p, 'scroll'))) return 'tome (an item id) goes with prep and entry, without scroll';
+      /* SBX-2: house (a house id) names a rune library: the tome (rune on a release, tome on a charge's prep) is locked down in that house */
+      if (has(p, 'house') && !(P.isUuid(p.house) && has(p, 'entry') && (p.op === 'release' ? has(p, 'rune') : p.op === 'prep' && has(p, 'tome')))) return 'house (a house id) goes with entry and rune (release) or tome (prep)';
       if (has(p, 'spell') && !(typeof p.spell === 'string' && /^[a-z0-9_.]{1,24}$/.test(p.spell))) return 'spell must be a spell id';
       if (has(p, 'scroll') && typeof p.scroll !== 'boolean') return 'scroll must be true or false';
       if (has(p, 'nid') && !(Number.isSafeInteger(p.nid) && p.nid > 0)) return 'nid must be a positive whole number';
@@ -27928,7 +27978,7 @@ if (typeof window !== 'undefined' && window.__GM) Object.assign(window.__GM, { i
   };
   return M;
 });
-const SF_RELEASE = {"build":"0.294","protocol":8,"rules":"091e1b9fc4faebb32382e8d7fbc1fd06a28086f64f298ed23593ebc6e9a7c115"};
+const SF_RELEASE = {"build":"0.294","protocol":8,"rules":"e38348866db6c439a93fed37d556ab47b2071ed1998634d4efdb48eb6876b9c2"};
 /* ---------- online play (Server Foundation v1): accounts, the online roster and the alpha presence lobby ----------
    The title screen offers Play Offline (the single-player game, saved in this browser, exactly as before) and Play Online.
    Online talks to the Shardfall server on the same origin (server/; docs/server/). It never reads or writes the offline save
@@ -29524,10 +29574,11 @@ function owFieldEvent(p, a, t, me) {
 function owRuneAct(a, d) {
   if (!P.held) return; const sp = P.held.sp;
   if (d.e !== undefined) {   // UOR-1b: a place in a rune tome
-    const t = P.pack.items.find(i => i.uid === +d.u && i.id === 'rune_tome'); if (!t || !t.sid) return log('Choose one of your runes.', '#ffb070');
+    const t = tomeOf(d.u); if (!t || !t.sid) return log('Choose one of your runes.', '#ffb070');   // SBX-2: or a house's rune library
     if (sp.effect === 'travel_preparation') return log('Mark a rune, then put it into your tome.', '#ffb070');
     if (!SF.MAGERY.tomeEntry(t, +d.e)) return log('Choose one of the runes in the tome.', '#ffb070');
-    return owSend('cast', { op: 'release', rune: t.sid, entry: +d.e });
+    const lib = isLib(t) ? LIB.at.get(t) : null;
+    return owSend('cast', lib ? { op: 'release', rune: t.sid, entry: +d.e, house: lib.house } : { op: 'release', rune: t.sid, entry: +d.e });
   }
   const it = P.pack.items.find(i => i.uid === +d.u && i.id === 'rune');
   if (!it || !it.sid) return log('Choose one of your runes.', '#ffb070');
@@ -29555,7 +29606,11 @@ function owDyeBookAct(a, d) {
 const OW_TOME_ACTS = new Set(['mtomeadd', 'mtomeout', 'mtomecharge', 'mtomego']);
 function owTomeAct(a, d) {
   if (P.ghost) return log('Ghosts cannot handle items.', '#ffb070');
-  const t = P.pack.items.find(i => i.uid === +d.u && i.id === 'rune_tome'); if (!t || !t.sid) return log('Your rune tome is not in your pack.', '#ffb070');
+  const t = tomeOf(d.u); if (!t || !t.sid) return log('Your rune tome is not in your pack.', '#ffb070');
+  const lib = isLib(t) ? LIB.at.get(t) : null;   // SBX-2: a house's rune library: bind scrolls into it (house op) or spend its charge
+  if (lib && a === 'mtomecharge') return void hsSend('house', { op: 'bind', id: lib.house, item: t.sid });
+  if (lib && a === 'mtomego') { if (!ONW.magic) return log('Magic is not online on this server.', '#ffb070'); closePanel(); return owSend('cast', { op: 'prep', spell: SF.MAGERY.TOME.RECALL, tome: t.sid, entry: +d.e, house: lib.house }); }
+  if (lib) return log('Ask the owner to release the library first.', '#ffb070');
   if (a === 'mtomeadd') { const L = P.pack.items.filter(i => i.id === 'rune' && i.mark && i.sid).slice(0, SF.MAGERY.TOME.RUNES - SF.MAGERY.tomeRunes(t).length); if (!L.length) return log('Only a marked rune goes into the tome.', '#ffb070'); for (const r of L) owItemCmd('tomeadd', { item: r.sid, into: t.sid }); return; }
   if (a === 'mtomeout') return owItemCmd('tomeout', { item: t.sid, entry: +d.e });
   if (a === 'mtomecharge') return owItemCmd('tomecharge', { item: t.sid });
@@ -31530,7 +31585,7 @@ function hsTap(sx, sy) {
 }
 /* combat { k: 'house' } from the server */
 function hsNews(p) {
-  if (p.op === 'add') { hsAdd(p.h); return; }
+  if (p.op === 'add') { hsAdd(p.h); const th = p.h && HSU.things.get(p.h.id); if (th && th.some(t => t && t.d === SF_HOUSING.LIBRARY.TOME)) hsLibAsk(p.h.id); return; }   // SBX-2: made public or private: who may use its library changed
   if (p.op === 'remove') { hsRemove(p.id); HSU.things.delete(p.id); if (typeof fnClear === 'function') fnClear('on:' + p.id); if (HSU.offer && HSU.offer.id === p.id) hsOfferHide(); if (HSU.signFor === p.id && typeof PANEL !== 'undefined' && PANEL === 'hsign') closePanel(); return; }
   if (p.op === 'survey') { HSU.ans = { key: hsKey(p.plan, p.x, p.y, p.side), ok: !!p.ok, msg: String(p.msg || ''), tiles: hsTiles(p.tiles) }; hsBarRender(); return; }
   if (p.op === 'blocked') { HSU.placing = false; if (HSU.on) HSU.ans = { key: HSU.key, ok: false, msg: String(p.msg || ''), tiles: hsTiles(p.tiles) }; log(p.msg || 'The house cannot stand there.', '#ffb070'); hsBarRender(); return; }
@@ -31543,8 +31598,8 @@ function hsNews(p) {
   if (p.op === 'done') { HSU.rekeyArm = false; HSU.demolishArm = false; HSU.giveArm = null; if (p.msg) log(p.msg, '#7ee08a'); return; }
   if (p.op === 'offer') { if (typeof p.id === 'string') { hsOfferShow(p); log((p.from || 'Someone') + ' offers you ' + (p.name || 'a house') + '.', '#e8d8b0'); } return; }   /* MP-08h-06 */
   /* MP-08h-04: the house's lock downs and secure containers where they stand (everyone), and the storage window (you) */
-  if (p.op === 'things') { if (typeof p.id === 'string' && Array.isArray(p.t)) { HSU.things.set(p.id, p.t.slice(0, 600)); if (typeof fnShow === 'function') fnShow('on:' + p.id, HSU.things.get(p.id), p.w === 1); } return; }   // SBX-1a: its furniture stands as itself   // shown on coming in (may come before the house itself)
-  if (p.op === 'storage') { if (!p.s || typeof p.s.id !== 'string') return; HSU.store = p.s; HSU.storeErr = ''; if (typeof PANEL !== 'undefined' && PANEL === 'hstore') renderPanel(true); return; }
+  if (p.op === 'things') { if (typeof p.id === 'string' && Array.isArray(p.t)) { HSU.things.set(p.id, p.t.slice(0, 600)); if (typeof fnShow === 'function') fnShow('on:' + p.id, HSU.things.get(p.id), p.w === 1); if (p.t.some(t => t && t.d === SF_HOUSING.LIBRARY.TOME)) hsLibAsk(p.id); } return; }   // SBX-2: a rune library stands here: ask what it holds   // SBX-1a: its furniture stands as itself   // shown on coming in (may come before the house itself)
+  if (p.op === 'storage') { if (!p.s || typeof p.s.id !== 'string') return; HSU.store = p.s; HSU.storeErr = ''; hsLibSet(p.s); if (typeof PANEL !== 'undefined' && PANEL === 'mtome') renderPanel(true); if (typeof PANEL !== 'undefined' && PANEL === 'hstore') renderPanel(true); return; }
   /* MP-08h-05: a week paid, a week that could not be paid, a warning at login, the fall */
   if (p.op === 'upkeep') { if (p.msg) log(String(p.msg), p.warn || /fallen|owes|could not|not seen/.test(String(p.msg)) ? '#ffb070' : '#e8d8b0'); if (typeof PANEL !== 'undefined' && PANEL === 'hsign' && HSU.signFor === p.id) hsSend('house', { op: 'sign', id: p.id }); return; }
   if (p.op === 'listed' || p.op === 'ejected') { log(p.msg || '', p.op === 'listed' && p.list !== 'bans' ? '#7ee08a' : '#ffb070'); if (p.op === 'ejected' && typeof PANEL !== 'undefined' && PANEL === 'hsign') closePanel(); return; }
@@ -31578,7 +31633,7 @@ function hsFrame() {
   let el = $('#hssign'); const rec = ONW && P && !P.ghost && !HSU.on && !(typeof PANEL !== 'undefined' && PANEL === 'hsign') ? hsSignNear() : null;   /* hidden while the sign window is open: it sat over the window */
   if (!rec) { if (el && !el.hidden) el.hidden = true; return; }
   if (!el) { el = document.createElement('button'); el.id = 'hssign'; el.type = 'button'; el.className = 'ccb sm'; document.body.appendChild(el); el.addEventListener('click', e => { e.preventDefault(); if (el.dataset.id) hsOpenSign(el.dataset.id); }); }
-  if (el.dataset.id !== rec.v.id) { el.dataset.id = rec.v.id; el.textContent = 'House sign: ' + String(rec.v.name || 'a house'); el.setAttribute('aria-label', 'Read the sign of ' + String(rec.v.name || 'the house')); }
+  if (el.dataset.id !== rec.v.id || el.dataset.pub !== (rec.v.pub ? '1' : '')) { el.dataset.id = rec.v.id; el.dataset.pub = rec.v.pub ? '1' : ''; el.textContent = 'House sign: ' + String(rec.v.name || 'a house') + (rec.v.pub ? ' (public)' : '');   /* SBX-2: a public house says so */ el.setAttribute('aria-label', 'Read the sign of ' + String(rec.v.name || 'the house')); }
   if (el.hidden) el.hidden = false;
 }
 function hsOpenSign(id) {
@@ -31598,12 +31653,13 @@ function hsSignHtml(s, near) {
   const own = s.role === 'owner', co = own || s.role === 'coowner', roleN = { owner: 'You own this house.', coowner: 'You are a co-owner.', friend: 'You are a friend of the house.', banned: 'You are banned from this house.', anyone: '' }[s.role] || '';
   let h = HSU.signErr ? `<p class="note" style="color:#ffb070" role="alert">${esc(HSU.signErr)}</p>` : '';
   h += `<div class="row"><span class="nm"><b>${esc(s.name)}</b><br><span class="note">${esc(s.plan)} of ${esc(s.owner)} · ${esc(s.cond)}</span></span></div>`;
-  h += `<p class="note">${esc(roleN)} The doors are ${s.doors === 'open' ? 'open to anyone' : 'locked'}${s.key ? '; you carry a key' : ''}.${s.pending ? ' The house is still being saved.' : ''}</p>`;
+  h += `<p class="note">${esc(roleN)} ${s.doors === 'open' ? 'A public house: its doors open to anyone' : 'A private house: its doors are locked'}${s.key ? '; you carry a key' : ''}.${s.pending ? ' The house is still being saved.' : ''}</p>`;   /* SBX-2: public or private */
   h += `<div class="acts">${btn('hsdoor', s.door ? 'Shut the door' : 'Open the door')}${btn('hsstore', 'Storage')}</div>`;   /* MP-08h-04 */
   if (own) {
     h += '<div class="sec">House</div>';
     h += `<div class="row"><input id="hsname" maxlength="${SF_HOUSING.NAME_MAX}" value="${esc(s.name)}" aria-label="House name" style="flex:1;min-width:0;background:#140d08;border:1px solid #6f5631;color:#efe2c4;border-radius:5px;font:inherit;padding:5px">${btn('hsname', 'Rename')}</div>`;
-    h += `<div class="acts">${btn('hsdoors', s.doors === 'open' ? 'Lock the doors' : 'Open doors to all', { o: s.doors === 'open' ? '0' : '1' })}${btn('hsrekey', HSU.rekeyArm ? 'Pay ' + s.fee + ' gold: change the locks' : 'Change the locks…', {}, HSU.rekeyArm ? 'ac' : '')}</div>`;
+    h += `<div class="acts">${btn('hsdoors', s.doors === 'open' ? 'Make it private' : 'Open it to the public', { o: s.doors === 'open' ? '0' : '1' })}${btn('hsrekey', HSU.rekeyArm ? 'Pay ' + s.fee + ' gold: change the locks' : 'Change the locks…', {}, HSU.rekeyArm ? 'ac' : '')}</div>`;
+    h += `<p class="note">A public house lets anyone in (never the banned), and the nearest town's crier calls it. A rune tome you lock down becomes a rune library: whoever may come in can travel from it and spend its charges.</p>`;   /* SBX-2 */
     h += `<p class="note">Changing the locks makes every old key useless (${s.fee} gold, backpack then bank) and gives you two new keys.</p>`;
     /* MP-08h-06: fold the house back into its deed (a second tap confirms) */
     h += `<div class="acts">${btn('hsdemolish', HSU.demolishArm ? 'Yes: turn it back into its deed' : 'Turn back into a deed…', {}, HSU.demolishArm ? 'ac' : '')}</div>`;
@@ -31643,6 +31699,22 @@ function hsOpenStore(id) {
   if (!hsSend('house', { op: 'storage', id })) setTimeout(() => hsSend('house', { op: 'storage', id }), SF_HOUSING.OP_PACE_MS + 60);
   uiOpen('hstore');
 }
+/* SBX-2, rune libraries: the storage view's lib (the tomes this character may use) kept as items in src/magic.js LIB, one stable item per
+   tome (its uid stays while the panels are open); asked for on coming into a house where one stands (at most every few seconds) */
+const HS_LIB = { items: new Map(), asked: new Map() };
+function hsLibSet(s) {
+  if (typeof LIB === 'undefined') return; const keep = new Set();
+  for (const o of Array.isArray(s.lib) ? s.lib.slice(0, 100) : []) {
+    if (!o || typeof o.id !== 'string' || o.itemDef !== SF_HOUSING.LIBRARY.TOME) continue;
+    let it = HS_LIB.items.get(o.id); if (!it) { it = SF.newItem(o.itemDef, 1); HS_LIB.items.set(o.id, it); }
+    for (const k of ['runes', 'charges', 'name', 'hue']) delete it[k]; Object.assign(it, o.props || {}, { sid: o.id, id: o.itemDef, qty: 1 });
+    LIB.at.set(it, { house: s.id, sid: o.id, x: +o.x || 0, y: +o.y || 0 }); keep.add(o.id);
+  }
+  for (const [sid, it] of HS_LIB.items) if (!keep.has(sid) && LIB.at.get(it) && LIB.at.get(it).house === s.id) HS_LIB.items.delete(sid);
+  LIB.list = [...HS_LIB.items.values()];
+}
+function hsLibAsk(id) { const r = HSU.houses.get(id), v = r && r.v; if (!v || !P || !SF_HOUSING.inside(SF_HOUSING.rects(v.plan, v.x, v.y, v.side), Math.floor(P.x), Math.floor(P.y))) return;   // only from inside it
+  const t = HS_LIB.asked.get(id) || 0, now = Date.now(); if (now - t < 4000) return; HS_LIB.asked.set(id, now); hsSend('house', { op: 'storage', id }); }
 const hsReach = (o, r) => Math.hypot((+o.x || 0) - P.x, (+o.y || 0) - P.y) <= (r || SF_HOUSING.STORE.REACH);
 function hsStoreItem(o) { return Object.assign(SF.newItem(o.itemDef, o.qty), o.props || {}); }
 function hsStorePanel() {
@@ -31655,6 +31727,11 @@ function hsStoreHtml(s) {
   let h = HSU.storeErr ? `<p class="note" style="color:#ffb070" role="alert">${esc(HSU.storeErr)}</p>` : '';
   h += `<p class="note">Lock downs ${s.down}/${s.downCap} · secure containers ${s.secure}/${s.secureCap}.${s.neglected ? ' The house owes upkeep: nothing more can be locked down.' : ''}</p>`;
   if (!s.inside) h += '<p class="note">Step inside to use what the house holds.</p>';
+  for (const o of s.lib || []) {   // SBX-2: the rune libraries this character may use
+    const it = HS_LIB.items.get(o.id), near = hsReach(o, SF_HOUSING.LIBRARY.REACH), M = SF.MAGERY;
+    h += `<div class="sec">Rune library <span class="note">${M.tomeRunes(o.props || {}).length} places · ${M.tomeCharges(o.props || {})} charges</span></div>`;
+    h += it && near && s.inside ? `<div class="acts">${btn('mtome', 'Open', { u: it.uid }, 'ac')}</div>` : '<p class="note">Walk up to the tome to travel from it.</p>';
+  }
   for (const b of s.boxes || []) {
     const it = hsStoreItem(b), near = hsReach(b, R);
     h += `<div class="sec">${esc(iname(it))} <span class="note">${b.n}/${s.box} · opens for ${esc(HS.ACCESS_N[b.acc] || b.acc)}</span></div>`;
@@ -31776,7 +31853,7 @@ ACT.hsuse = d => hsStart(d.u);
 /* for the browser suite (tests/housing-smoke): what a house adds to the world, counted */
 function hsCounts() { let pc = 0, ec = 0, dk = 0, t = 0; for (const a of PIECES.values()) pc += a.length; for (const a of ECOL.values()) ec += a.length; for (const a of DOORK.values()) dk += a.length; for (let i = 0; i < map.length; i += 7) t = (t * 31 + map[i]) >>> 0; return [pc, ec, LIGHTS.length, KBUILD.length, BUILD.length, DOORS.length, dk, t]; }
 const hsFloorAt = (x, y) => map[y * W + x] === T.FL;
-if (window.__SF) Object.assign(window.__SF, { HSU, hsBuild, hsUnbuild, hsSetAll, hsSpot, hsKey, hsTurn, hsPlan, hsStop, hsBarRender, hsBagBtn, hsCounts, hsFloorAt, KBUILD, DOORS, hsNews, hsDoorShow, hsSignPanel, hsSignHtml, hsSignNear, hsNearDoor, hsFrame, hsRecollide, hsStoreHtml, hsStorePanel, hsOpenStore, hsDrawThings });
+if (window.__SF) Object.assign(window.__SF, { HSU, hsBuild, hsUnbuild, hsSetAll, hsSpot, hsKey, hsTurn, hsPlan, hsStop, hsBarRender, hsBagBtn, hsCounts, hsFloorAt, KBUILD, DOORS, hsNews, hsDoorShow, hsSignPanel, hsSignHtml, hsSignNear, hsNearDoor, hsFrame, hsRecollide, hsStoreHtml, hsStorePanel, hsLibSet, HS_LIB, hsOpenStore, hsDrawThings });
 /* ---------- MP-08h-08: player houses in the offline game (docs/design/HOUSING.md section 9.2) ----------
    The single-player game gets houses on the same rules as the realm (shared/housing.js, SF_HOUSING) and the same building, survey
    ghost and bar (src/housing-ui.js). What differs offline, and why:
@@ -31788,6 +31865,8 @@ if (window.__SF) Object.assign(window.__SF, { HSU, hsBuild, hsUnbuild, hsSetAll,
        way to the door when the house goes up.
      · One house per save (the era's one per account). You are its only owner: its door opens for you without a key, and nobody
        else's ever (townsfolk never open a house door, src/living.js; creatures are walled out). No keys, lists or rekeying offline.
+     · SBX-2: a rune tome locked down here is a rune library: standing by it you Recall or Gate to its places and spend or bind its
+       charges without carrying it (src/magic.js libTomes). Public houses are a realm matter: offline nobody else comes in.
      · Lock downs: what you set down inside stays there across saves (drawn where it was set) up to the plan's lock downs; goods only
        (gold and bank notes belong in the bank). Release takes it back to the pack.
      · Upkeep and the visit clock run on play time (GT, saved with the game), never on the wall clock, so a player who leaves for a
@@ -31952,6 +32031,7 @@ function hoStorePanel() {
   const h = hoCur(); if (!h) return null; const p = HOX.plan(h.plan), inside = hoInside(h, P.x, P.y), c = HOX.condition(h.up, GT);
   let s = `<p class="note">Lock downs ${h.things.length}/${p.lockdowns}. A lock down stays where you stood when you set it down; furniture can then be turned and moved a little.${c.noNewLockdowns ? ' The house owes three weeks of upkeep: nothing more can be locked down until it is paid.' : ''}</p>`;
   if (!inside) s += '<p class="note">Step inside to set things down or take them up.</p>';
+  if (inside && typeof libTomes === 'function') for (const t of libTomes()) s += `<div class="sec">Rune library <span class="note">${SF.MAGERY.tomeRunes(t).length} places · ${SF.MAGERY.tomeCharges(t)} charges</span></div><div class="acts">${btn('mtome', 'Open', { u: t.uid }, 'ac')}</div>`;   // SBX-2: a locked-down rune tome within reach
   s += h.things.map((t, i) => `<div class="row">${rowIcon(t.it)}<span class="nm">${esc(iname(t.it))}</span>${inside ? btn('horelease', 'Release', { i }) : ''}</div>` + (inside && SF.FURN && SF.FURN.is(t.it) && typeof fnArrangeBtns === 'function' ? `<div class="acts">${fnArrangeBtns(t.it, 'hoarrange', { i })}</div>` : '')).join('') || '<p class="note">Nothing is locked down yet.</p>';
   if (inside && !c.noNewLockdowns && h.things.length < p.lockdowns) {
     const goods = P.pack.items.filter(it => it && !hoStoreRefusal(it));
@@ -32039,7 +32119,7 @@ function hoLoad(rows) {
 Object.assign(PANELS, { hoarch: hoArchPanel, hosign: hoSignPanel, hostore: hoStorePanel });
 Object.assign(ACT, { hobuy: d => hoBuy(d.k), hosell: d => hoSell(d.u), honame: hoRename, hopay: hoPay, hoprepay: hoPrepay, hodemolish: hoDemolish,
   hostore: () => { HO.arm = ''; uiOpen('hostore'); }, hosignback: () => uiOpen('hosign'), hodown: d => hoDown(d.u), horelease: d => hoRelease(d.i), hoarrange: d => hoArrange(d.i, d.k) });
-if (window.__SF) Object.assign(window.__SF, { HO, hoMask, hoCheck, hoPlace, hoRaise, hoRaze, hoTick, hoFall, hoSave, hoLoad, hoSignNear, hoSignPanel, hoStorePanel, hoArchPanel, hoBuy, hoSell, hoDown, hoRelease, hoArrange, hoFurn, hoDemolish, hoPay, hoPrepay });
+if (window.__SF) Object.assign(window.__SF, { HO, hoMask, hoCheck, hoPlace, hoRaise, hoRaze, hoTick, hoFall, hoSave, hoLoad, hoSignNear, hoSignPanel, hoStorePanel, hoArchPanel, hoBuy, hoSell, hoDown, hoRelease, hoArrange, hoFurn, hoDemolish, hoPay, hoPrepay, LIB, libTomes, tomeOf, isLib, PANELS });   // SBX-2: the rune libraries (src/magic.js)
 /* ---------------- Furniture in houses (SBX-1a; rules in src/furniture.js SF.FURN, design docs/design/FURNITURE.md) ----------------
    A locked-down piece of furniture is drawn as the piece itself, standing in the world among everything else (a placed piece in
    PIECES, sorted by depth like the town's own props), not as a floating icon. fnShow(key, list) replaces what one house shows:

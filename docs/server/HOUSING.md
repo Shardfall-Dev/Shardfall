@@ -169,6 +169,21 @@ Design section 6. Rules in `shared/housing.js` (`H.STORE`, `storeItemRefusal`, `
   write), `tests/server/housing.test.ts` (PostgreSQL: rows written with the items, a restart, release back to the character),
   `tests/housing-smoke/run.py` (the storage window for owner, friend and stranger).
 
+## Public houses and rune libraries (SBX-2)
+
+- `flags.open` is the public setting (no new column): `HS.view` adds `pub: 1`, and a `doors` change is broadcast as `op: 'add'` with
+  the new view, like a rename. Going public adds crier news `{ k: 'house', name, near, lib? }` (`World.houseNews`, the realm's
+  `Roadlife.nearTown`); so does locking a rune tome down in a public house. News is the session's (never saved).
+- `World.libraryTome(a, house, sid)` resolves a library: a `down` thing whose item is a `rune_tome`, the character inside the
+  footprint within `HS.LIBRARY.REACH`, `HS.libraryRefusal` passing (role and `pub`). It is used by `chargePrep` (prep with
+  `tome` and `house`), the prep's end (re-checked, then `houseBusy` refuses while another character's change to the tome is
+  unsaved; the spent charge is `houseTouch`ed onto the caster's next write), and `travel` (a release with `rune` and `house`).
+- `house { op: 'bind', id, item }` (`houseStoreOp`): `MG.tomeCharge(pack, tome, true)` from the caster's pack into the locked-down
+  tome; journaled `house.bind` with the scrolls in `items` (used up, no gold); the house row rides the write.
+- `storageView` adds `lib` (public items with x, y) for those `HS.libraryRefusal` lets in; the client keeps one item per tome
+  (`src/housing-ui.js hsLibSet`) for `src/magic.js` (`LIB`, `libTomes`) and asks for the view on coming into a house whose things
+  show a rune tome.
+
 ## Upkeep and the fall (MP-08h-05)
 
 Design section 7 (owner, 2026-12-11: a weekly maintenance fee and a long road to collapse). Rules: `shared/housing.js` (`pass`,

@@ -1009,3 +1009,85 @@ test('SBX-1b: a locked-down forge and anvil serve the owner and friends inside t
   assert.match(ww.stationForA(a, w.stationsOf('realm', a), dagger).why, /anvil/);
   assert.equal(w.stationsOf('realm').length, (ww.res ? ww.res.stations.length : 0), 'without a character, only the world\'s own stations');
 });
+
+/* ---------- SBX-2: public houses and rune libraries (docs/design/HOUSING.md section 5.4) ---------- */
+import RL = require('../../../shared/roadlife');
+test('SBX-2 protocol and shared rules: bind, a library named on a cast, who may use a library, the crier\'s line', () => {
+  const ok = (type: string, p: any) => P.parseClient(JSON.stringify({ v: P.PROTOCOL_VERSION, type, p })).ok;
+  const id = '11111111-1111-4111-8111-111111111111', it = '22222222-2222-4222-8222-222222222222';
+  assert.ok(ok('house', { op: 'bind', id, item: it })); assert.equal(ok('house', { op: 'bind', id }), false);
+  assert.ok(ok('cast', { op: 'release', rune: it, entry: 0, house: id }));
+  assert.ok(ok('cast', { op: 'prep', spell: 'magery.32', tome: it, entry: 0, house: id }));
+  assert.equal(ok('cast', { op: 'release', rune: it, house: id }), false, 'a library names its entry');
+  assert.equal(ok('cast', { op: 'prep', spell: 'magery.32', house: id, entry: 0 }), false, 'and its tome');
+  assert.equal(ok('cast', { op: 'release', rune: it, entry: 0, house: 'x' }), false);
+  const L = (o: any) => H.libraryRefusal({ inside: true, near: true, ...o });
+  assert.equal(L({ role: 'anyone', open: true }), null, 'anyone in a public house');
+  assert.match(L({ role: 'anyone', open: false })!, /own people/, 'a private house: its people only (a key lets you in, not into its library)');
+  assert.equal(L({ role: 'friend', open: false }), null);
+  assert.match(L({ role: 'banned', open: true })!, /banned/, 'the ban list always wins');
+  assert.match(L({ role: 'owner', open: true, near: false })!, /Walk up/);
+  assert.match(L({ role: 'owner', open: true, dead: true })!, /dead/);
+  assert.equal(H.isPublic({ flags: { open: true } }), true); assert.equal(H.isPublic({ flags: { open: false } }), false);
+  assert.equal(H.view({ id: 'x', plan: 'cottage_timber', x: 1, y: 1, side: 'S', name: 'N', ownerName: 'O', flags: { open: true } }, 0).pub, 1);
+  assert.equal(H.view({ id: 'x', plan: 'cottage_timber', x: 1, y: 1, side: 'S', name: 'N', ownerName: 'O', flags: { open: false } }, 0).pub, undefined);
+  assert.equal(RL.newsLine({ k: 'house', t: 0, name: 'The Gilded Quill', near: 'mynoc', lib: 1 }, t => t === 'mynoc' ? 'Mynoc' : t), 'Hear ye! The Gilded Quill near Mynoc stands open to all, with a rune library for travellers! Visitors welcome!');
+});
+
+test('SBX-2: a public house\'s rune library: visitors recall and gate from it, spend and bind its charges; private houses and bans refuse', async () => {
+  const env = await stored(70); const { w, a, h, s, out, L: ledger } = env; const ww = w as any; ww.populations.get('realm')?.clear();
+  const far = spot(90).st;   // a marked place well outside any house
+  inside(w, a, s); const tome = giveItem(a, 'rune_tome'); tome.runes = [{ x: far.x, y: far.y, name: 'Far field' }]; tome.charges = 1;
+  assert.equal(w.house('Lord', { op: 'down', id: h.id, item: tome.sid }), null); await commit(env, 'Lord');
+  const tx = h.store.get(tome.sid)!.x, ty = h.store.get(tome.sid)!.y;
+  const v = hjoin(w, 'Visitor', s.st.x, s.st.y); v.ch.skills.magery.v = 1000; v.s.x = tx; v.s.y = ty + .3; ww.place(v);
+  const stand = () => { v.s.x = tx; v.s.y = ty + .3; ww.place(v); v.mg.readyAt = 0; v.mg.prep = null; v.mg.held = null; };
+  const hold = (id: string) => { v.mg.held = { id, scroll: false, until: w.now + 30 }; v.mg.readyAt = 0; };
+  /* private: a visitor (even one let in) may not use it, and is not shown it */
+  w.houseStorage('Visitor', h.id); assert.equal(lastHouse(out, v, 'storage').s.lib, undefined);
+  hold('magery.32'); assert.match(w.cast('Visitor', { op: 'release', rune: tome.sid, entry: 0, house: h.id })!, /own people/);
+  /* the owner opens it to the public: the sign says so for everyone */
+  a.s.x = s.st.x; a.s.y = s.st.y; ww.place(a); out.length = 0;
+  assert.equal(w.house('Lord', { op: 'doors', id: h.id, open: true }), null);
+  assert.ok(out.some(m => m[0] === v && m[2].k === 'house' && m[2].op === 'add' && m[2].h.pub === 1), 'everyone hears the house is public');
+  w.houseStorage('Visitor', h.id); const lib = lastHouse(out, v, 'storage').s.lib; assert.equal(lib.length, 1); assert.equal(lib[0].id, tome.sid); assert.equal(lib[0].props.runes[0].name, 'Far field');
+  /* their own Recall, to the library's place */
+  stand(); hold('magery.32'); assert.equal(w.cast('Visitor', { op: 'release', rune: tome.sid, entry: 0, house: h.id }), null);
+  assert.ok(Math.hypot(v.s.x - far.x, v.s.y - far.y) < 1e-6, 'recalled to the library\'s place');
+  assert.equal(h.store.get(tome.sid)!.st, 'down', 'the library stays in the house');
+  /* a gate */
+  stand(); hold('magery.52'); out.length = 0; assert.equal(w.cast('Visitor', { op: 'release', rune: tome.sid, entry: 0, house: h.id }), null);
+  assert.ok(out.some(m => m[1] === 'combat' && m[2].k === 'gate'), 'a gate opens');
+  /* too far from the tome */
+  stand(); v.s.x = tx + H.LIBRARY.REACH + 1; ww.place(v); hold('magery.32');
+  if (H.inside(H.rects(h.plan, h.x, h.y, h.side), Math.floor(v.s.x), Math.floor(v.s.y))) assert.match(w.cast('Visitor', { op: 'release', rune: tome.sid, entry: 0, house: h.id })!, /Walk up/);
+  /* a charge: no scroll, reagents, mana or Magery; spent on arrival; the library's new count rides the visitor's write */
+  stand(); v.ch.skills.magery.v = 0; v.mana = 0; ledger.takeCharacter('Visitor');
+  assert.equal(w.cast('Visitor', { op: 'prep', spell: 'magery.32', tome: tome.sid, entry: 0, house: h.id }), null);
+  for (let i = 0; i < Math.ceil(SF.MAGERY.SPELL['magery.32'].prep / MV.STEP) + 2; i++) w.step();
+  assert.ok(Math.hypot(v.s.x - far.x, v.s.y - far.y) < 1e-6, 'recalled on the library\'s charge');
+  assert.equal(SF.MAGERY.tomeCharges(h.store.get(tome.sid)!.it), 0);
+  assert.ok(ledger.takeCharacter('Visitor').some(r => r.op === 'spell.charge' && r.detail.house === h.id && r.detail.left === 0));
+  const l = await commit(env, 'Visitor'); assert.equal(l.length, 1); assert.equal((l[0].row!.props as any).charges, 0, 'saved with the visitor\'s write');
+  stand(); assert.match(w.cast('Visitor', { op: 'prep', spell: 'magery.32', tome: tome.sid, entry: 0, house: h.id })!, /no charges/);
+  /* a visitor binds their own Recall scrolls into it: a gift to the house, journaled with the scrolls used up */
+  const sc = SF.MAGERY.SPELL['magery.32'].scroll; giveItem(v, sc, 3); stand();
+  assert.equal(w.house('Visitor', { op: 'bind', id: h.id, item: tome.sid }), null);
+  assert.equal(SF.MAGERY.tomeCharges(h.store.get(tome.sid)!.it), 3); assert.equal(SF.count(v.ch.pack, sc), 0);
+  assert.ok(ledger.takeCharacter('Visitor').some(r => r.op === 'house.bind' && r.items.some((m: any) => m.def === sc && m.qty === 3)));
+  await commit(env, 'Visitor');
+  /* taking runes out or releasing stays the owner's and co-owners' */
+  assert.match(w.house('Visitor', { op: 'release', id: h.id, item: tome.sid })!, /owner or a co-owner/);
+  /* the ban list wins */
+  h.lists.bans.push('Visitor'); stand(); hold('magery.32');
+  assert.match(w.cast('Visitor', { op: 'release', rune: tome.sid, entry: 0, house: h.id })!, /banned/);
+  assert.match(w.house('Visitor', { op: 'bind', id: h.id, item: tome.sid })!, /banned/);
+  h.lists.bans.length = 0;
+  /* back to private: the visitor is refused again; a friend is not */
+  a.s.x = s.st.x; a.s.y = s.st.y; ww.place(a); assert.equal(w.house('Lord', { op: 'doors', id: h.id, open: false }), null);
+  stand(); hold('magery.32'); v.ch.skills.magery.v = 1000; assert.match(w.cast('Visitor', { op: 'release', rune: tome.sid, entry: 0, house: h.id })!, /own people/);
+  h.lists.friends.push('Visitor'); assert.equal(w.cast('Visitor', { op: 'release', rune: tome.sid, entry: 0, house: h.id }), null);
+  /* Mark Rune never marks a library */
+  h.lists.friends.length = 0; h.flags.open = true; stand(); hold('magery.45');
+  assert.match(w.cast('Visitor', { op: 'release', rune: tome.sid, entry: 0, house: h.id, name: 'x' } as any)!, /Mark a rune/);
+});

@@ -150,7 +150,7 @@ function hsTap(sx, sy) {
 }
 /* combat { k: 'house' } from the server */
 function hsNews(p) {
-  if (p.op === 'add') { hsAdd(p.h); return; }
+  if (p.op === 'add') { hsAdd(p.h); const th = p.h && HSU.things.get(p.h.id); if (th && th.some(t => t && t.d === SF_HOUSING.LIBRARY.TOME)) hsLibAsk(p.h.id); return; }   // SBX-2: made public or private: who may use its library changed
   if (p.op === 'remove') { hsRemove(p.id); HSU.things.delete(p.id); if (typeof fnClear === 'function') fnClear('on:' + p.id); if (HSU.offer && HSU.offer.id === p.id) hsOfferHide(); if (HSU.signFor === p.id && typeof PANEL !== 'undefined' && PANEL === 'hsign') closePanel(); return; }
   if (p.op === 'survey') { HSU.ans = { key: hsKey(p.plan, p.x, p.y, p.side), ok: !!p.ok, msg: String(p.msg || ''), tiles: hsTiles(p.tiles) }; hsBarRender(); return; }
   if (p.op === 'blocked') { HSU.placing = false; if (HSU.on) HSU.ans = { key: HSU.key, ok: false, msg: String(p.msg || ''), tiles: hsTiles(p.tiles) }; log(p.msg || 'The house cannot stand there.', '#ffb070'); hsBarRender(); return; }
@@ -163,8 +163,8 @@ function hsNews(p) {
   if (p.op === 'done') { HSU.rekeyArm = false; HSU.demolishArm = false; HSU.giveArm = null; if (p.msg) log(p.msg, '#7ee08a'); return; }
   if (p.op === 'offer') { if (typeof p.id === 'string') { hsOfferShow(p); log((p.from || 'Someone') + ' offers you ' + (p.name || 'a house') + '.', '#e8d8b0'); } return; }   /* MP-08h-06 */
   /* MP-08h-04: the house's lock downs and secure containers where they stand (everyone), and the storage window (you) */
-  if (p.op === 'things') { if (typeof p.id === 'string' && Array.isArray(p.t)) { HSU.things.set(p.id, p.t.slice(0, 600)); if (typeof fnShow === 'function') fnShow('on:' + p.id, HSU.things.get(p.id), p.w === 1); } return; }   // SBX-1a: its furniture stands as itself   // shown on coming in (may come before the house itself)
-  if (p.op === 'storage') { if (!p.s || typeof p.s.id !== 'string') return; HSU.store = p.s; HSU.storeErr = ''; if (typeof PANEL !== 'undefined' && PANEL === 'hstore') renderPanel(true); return; }
+  if (p.op === 'things') { if (typeof p.id === 'string' && Array.isArray(p.t)) { HSU.things.set(p.id, p.t.slice(0, 600)); if (typeof fnShow === 'function') fnShow('on:' + p.id, HSU.things.get(p.id), p.w === 1); if (p.t.some(t => t && t.d === SF_HOUSING.LIBRARY.TOME)) hsLibAsk(p.id); } return; }   // SBX-2: a rune library stands here: ask what it holds   // SBX-1a: its furniture stands as itself   // shown on coming in (may come before the house itself)
+  if (p.op === 'storage') { if (!p.s || typeof p.s.id !== 'string') return; HSU.store = p.s; HSU.storeErr = ''; hsLibSet(p.s); if (typeof PANEL !== 'undefined' && PANEL === 'mtome') renderPanel(true); if (typeof PANEL !== 'undefined' && PANEL === 'hstore') renderPanel(true); return; }
   /* MP-08h-05: a week paid, a week that could not be paid, a warning at login, the fall */
   if (p.op === 'upkeep') { if (p.msg) log(String(p.msg), p.warn || /fallen|owes|could not|not seen/.test(String(p.msg)) ? '#ffb070' : '#e8d8b0'); if (typeof PANEL !== 'undefined' && PANEL === 'hsign' && HSU.signFor === p.id) hsSend('house', { op: 'sign', id: p.id }); return; }
   if (p.op === 'listed' || p.op === 'ejected') { log(p.msg || '', p.op === 'listed' && p.list !== 'bans' ? '#7ee08a' : '#ffb070'); if (p.op === 'ejected' && typeof PANEL !== 'undefined' && PANEL === 'hsign') closePanel(); return; }
@@ -198,7 +198,7 @@ function hsFrame() {
   let el = $('#hssign'); const rec = ONW && P && !P.ghost && !HSU.on && !(typeof PANEL !== 'undefined' && PANEL === 'hsign') ? hsSignNear() : null;   /* hidden while the sign window is open: it sat over the window */
   if (!rec) { if (el && !el.hidden) el.hidden = true; return; }
   if (!el) { el = document.createElement('button'); el.id = 'hssign'; el.type = 'button'; el.className = 'ccb sm'; document.body.appendChild(el); el.addEventListener('click', e => { e.preventDefault(); if (el.dataset.id) hsOpenSign(el.dataset.id); }); }
-  if (el.dataset.id !== rec.v.id) { el.dataset.id = rec.v.id; el.textContent = 'House sign: ' + String(rec.v.name || 'a house'); el.setAttribute('aria-label', 'Read the sign of ' + String(rec.v.name || 'the house')); }
+  if (el.dataset.id !== rec.v.id || el.dataset.pub !== (rec.v.pub ? '1' : '')) { el.dataset.id = rec.v.id; el.dataset.pub = rec.v.pub ? '1' : ''; el.textContent = 'House sign: ' + String(rec.v.name || 'a house') + (rec.v.pub ? ' (public)' : '');   /* SBX-2: a public house says so */ el.setAttribute('aria-label', 'Read the sign of ' + String(rec.v.name || 'the house')); }
   if (el.hidden) el.hidden = false;
 }
 function hsOpenSign(id) {
@@ -218,12 +218,13 @@ function hsSignHtml(s, near) {
   const own = s.role === 'owner', co = own || s.role === 'coowner', roleN = { owner: 'You own this house.', coowner: 'You are a co-owner.', friend: 'You are a friend of the house.', banned: 'You are banned from this house.', anyone: '' }[s.role] || '';
   let h = HSU.signErr ? `<p class="note" style="color:#ffb070" role="alert">${esc(HSU.signErr)}</p>` : '';
   h += `<div class="row"><span class="nm"><b>${esc(s.name)}</b><br><span class="note">${esc(s.plan)} of ${esc(s.owner)} · ${esc(s.cond)}</span></span></div>`;
-  h += `<p class="note">${esc(roleN)} The doors are ${s.doors === 'open' ? 'open to anyone' : 'locked'}${s.key ? '; you carry a key' : ''}.${s.pending ? ' The house is still being saved.' : ''}</p>`;
+  h += `<p class="note">${esc(roleN)} ${s.doors === 'open' ? 'A public house: its doors open to anyone' : 'A private house: its doors are locked'}${s.key ? '; you carry a key' : ''}.${s.pending ? ' The house is still being saved.' : ''}</p>`;   /* SBX-2: public or private */
   h += `<div class="acts">${btn('hsdoor', s.door ? 'Shut the door' : 'Open the door')}${btn('hsstore', 'Storage')}</div>`;   /* MP-08h-04 */
   if (own) {
     h += '<div class="sec">House</div>';
     h += `<div class="row"><input id="hsname" maxlength="${SF_HOUSING.NAME_MAX}" value="${esc(s.name)}" aria-label="House name" style="flex:1;min-width:0;background:#140d08;border:1px solid #6f5631;color:#efe2c4;border-radius:5px;font:inherit;padding:5px">${btn('hsname', 'Rename')}</div>`;
-    h += `<div class="acts">${btn('hsdoors', s.doors === 'open' ? 'Lock the doors' : 'Open doors to all', { o: s.doors === 'open' ? '0' : '1' })}${btn('hsrekey', HSU.rekeyArm ? 'Pay ' + s.fee + ' gold: change the locks' : 'Change the locks…', {}, HSU.rekeyArm ? 'ac' : '')}</div>`;
+    h += `<div class="acts">${btn('hsdoors', s.doors === 'open' ? 'Make it private' : 'Open it to the public', { o: s.doors === 'open' ? '0' : '1' })}${btn('hsrekey', HSU.rekeyArm ? 'Pay ' + s.fee + ' gold: change the locks' : 'Change the locks…', {}, HSU.rekeyArm ? 'ac' : '')}</div>`;
+    h += `<p class="note">A public house lets anyone in (never the banned), and the nearest town's crier calls it. A rune tome you lock down becomes a rune library: whoever may come in can travel from it and spend its charges.</p>`;   /* SBX-2 */
     h += `<p class="note">Changing the locks makes every old key useless (${s.fee} gold, backpack then bank) and gives you two new keys.</p>`;
     /* MP-08h-06: fold the house back into its deed (a second tap confirms) */
     h += `<div class="acts">${btn('hsdemolish', HSU.demolishArm ? 'Yes: turn it back into its deed' : 'Turn back into a deed…', {}, HSU.demolishArm ? 'ac' : '')}</div>`;
@@ -263,6 +264,22 @@ function hsOpenStore(id) {
   if (!hsSend('house', { op: 'storage', id })) setTimeout(() => hsSend('house', { op: 'storage', id }), SF_HOUSING.OP_PACE_MS + 60);
   uiOpen('hstore');
 }
+/* SBX-2, rune libraries: the storage view's lib (the tomes this character may use) kept as items in src/magic.js LIB, one stable item per
+   tome (its uid stays while the panels are open); asked for on coming into a house where one stands (at most every few seconds) */
+const HS_LIB = { items: new Map(), asked: new Map() };
+function hsLibSet(s) {
+  if (typeof LIB === 'undefined') return; const keep = new Set();
+  for (const o of Array.isArray(s.lib) ? s.lib.slice(0, 100) : []) {
+    if (!o || typeof o.id !== 'string' || o.itemDef !== SF_HOUSING.LIBRARY.TOME) continue;
+    let it = HS_LIB.items.get(o.id); if (!it) { it = SF.newItem(o.itemDef, 1); HS_LIB.items.set(o.id, it); }
+    for (const k of ['runes', 'charges', 'name', 'hue']) delete it[k]; Object.assign(it, o.props || {}, { sid: o.id, id: o.itemDef, qty: 1 });
+    LIB.at.set(it, { house: s.id, sid: o.id, x: +o.x || 0, y: +o.y || 0 }); keep.add(o.id);
+  }
+  for (const [sid, it] of HS_LIB.items) if (!keep.has(sid) && LIB.at.get(it) && LIB.at.get(it).house === s.id) HS_LIB.items.delete(sid);
+  LIB.list = [...HS_LIB.items.values()];
+}
+function hsLibAsk(id) { const r = HSU.houses.get(id), v = r && r.v; if (!v || !P || !SF_HOUSING.inside(SF_HOUSING.rects(v.plan, v.x, v.y, v.side), Math.floor(P.x), Math.floor(P.y))) return;   // only from inside it
+  const t = HS_LIB.asked.get(id) || 0, now = Date.now(); if (now - t < 4000) return; HS_LIB.asked.set(id, now); hsSend('house', { op: 'storage', id }); }
 const hsReach = (o, r) => Math.hypot((+o.x || 0) - P.x, (+o.y || 0) - P.y) <= (r || SF_HOUSING.STORE.REACH);
 function hsStoreItem(o) { return Object.assign(SF.newItem(o.itemDef, o.qty), o.props || {}); }
 function hsStorePanel() {
@@ -275,6 +292,11 @@ function hsStoreHtml(s) {
   let h = HSU.storeErr ? `<p class="note" style="color:#ffb070" role="alert">${esc(HSU.storeErr)}</p>` : '';
   h += `<p class="note">Lock downs ${s.down}/${s.downCap} · secure containers ${s.secure}/${s.secureCap}.${s.neglected ? ' The house owes upkeep: nothing more can be locked down.' : ''}</p>`;
   if (!s.inside) h += '<p class="note">Step inside to use what the house holds.</p>';
+  for (const o of s.lib || []) {   // SBX-2: the rune libraries this character may use
+    const it = HS_LIB.items.get(o.id), near = hsReach(o, SF_HOUSING.LIBRARY.REACH), M = SF.MAGERY;
+    h += `<div class="sec">Rune library <span class="note">${M.tomeRunes(o.props || {}).length} places · ${M.tomeCharges(o.props || {})} charges</span></div>`;
+    h += it && near && s.inside ? `<div class="acts">${btn('mtome', 'Open', { u: it.uid }, 'ac')}</div>` : '<p class="note">Walk up to the tome to travel from it.</p>';
+  }
   for (const b of s.boxes || []) {
     const it = hsStoreItem(b), near = hsReach(b, R);
     h += `<div class="sec">${esc(iname(it))} <span class="note">${b.n}/${s.box} · opens for ${esc(HS.ACCESS_N[b.acc] || b.acc)}</span></div>`;
@@ -396,4 +418,4 @@ ACT.hsuse = d => hsStart(d.u);
 /* for the browser suite (tests/housing-smoke): what a house adds to the world, counted */
 function hsCounts() { let pc = 0, ec = 0, dk = 0, t = 0; for (const a of PIECES.values()) pc += a.length; for (const a of ECOL.values()) ec += a.length; for (const a of DOORK.values()) dk += a.length; for (let i = 0; i < map.length; i += 7) t = (t * 31 + map[i]) >>> 0; return [pc, ec, LIGHTS.length, KBUILD.length, BUILD.length, DOORS.length, dk, t]; }
 const hsFloorAt = (x, y) => map[y * W + x] === T.FL;
-if (window.__SF) Object.assign(window.__SF, { HSU, hsBuild, hsUnbuild, hsSetAll, hsSpot, hsKey, hsTurn, hsPlan, hsStop, hsBarRender, hsBagBtn, hsCounts, hsFloorAt, KBUILD, DOORS, hsNews, hsDoorShow, hsSignPanel, hsSignHtml, hsSignNear, hsNearDoor, hsFrame, hsRecollide, hsStoreHtml, hsStorePanel, hsOpenStore, hsDrawThings });
+if (window.__SF) Object.assign(window.__SF, { HSU, hsBuild, hsUnbuild, hsSetAll, hsSpot, hsKey, hsTurn, hsPlan, hsStop, hsBarRender, hsBagBtn, hsCounts, hsFloorAt, KBUILD, DOORS, hsNews, hsDoorShow, hsSignPanel, hsSignHtml, hsSignNear, hsNearDoor, hsFrame, hsRecollide, hsStoreHtml, hsStorePanel, hsLibSet, HS_LIB, hsOpenStore, hsDrawThings });

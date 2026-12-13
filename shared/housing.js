@@ -135,7 +135,7 @@
     return out;
   };
   /* what the server tells everyone of a house (the welcome, combat { k: 'house' }): no owner id, no account, no lists */
-  H.view = (h, now) => ({ id: h.id, plan: h.plan, x: h.x, y: h.y, side: h.side, name: h.name, owner: h.ownerName, cond: h.up ? H.condition(h.up, now).n : H.FEE_STAGES[0].n, door: h.doorOpen ? 1 : 0 });   // door (MP-08h-03): 1 while the door stands open
+  H.view = (h, now) => ({ id: h.id, plan: h.plan, x: h.x, y: h.y, side: h.side, name: h.name, owner: h.ownerName, cond: h.up ? H.condition(h.up, now).n : H.FEE_STAGES[0].n, door: h.doorOpen ? 1 : 0, ...(h.flags && h.flags.open ? { pub: 1 } : {}) });   // SBX-2: pub, a public house (doors open to all)   // door (MP-08h-03): 1 while the door stands open
   /* a house's name on its sign: printable, at most NAME_MAX, never empty (the plan's name with the owner's) */
   H.cleanName = (s, fallback) => { const t = String(s == null ? '' : s).normalize('NFC').replace(/[\u0000-\u001f\u007f<>]/g, '').replace(/\s+/g, ' ').trim().slice(0, H.NAME_MAX); return t || String(fallback || 'A house').slice(0, H.NAME_MAX); };
   /* a house's default name ("Halden's timber cottage", what placing gives it) */
@@ -491,6 +491,25 @@
     return null;
   };
   H.ACCESS_N = { owner: 'the owner', coowner: 'co-owners', friend: 'friends', anyone: 'anyone' };
+
+  /* ---- SBX-2: public houses and rune libraries (docs/design/HOUSING.md section 5.4). A public house is the owner's "doors open to
+     all" (flags.open): its sign says so and anyone may walk in; the ban list still holds. A rune library is a rune tome locked down in
+     a house: whoever may use it, standing within LIBRARY.REACH of it, may Recall or Gate to its places with their own spell or on one of
+     its charges, and may bind their own Recall scrolls into it as charges (a gift to the house). Its places are put in and taken out
+     only by releasing it first (the owner or a co-owner). Travel INTO a house is unchanged (section 5.3): a library sends you out. ---- */
+  H.LIBRARY = { REACH: 2.5, TOME: 'rune_tome' };
+  H.isLibrary = it => !!it && it.id === H.LIBRARY.TOME;
+  /* may this character use a house's rune library? o: { role, open (a public house), inside (standing on its floor), near (within
+     LIBRARY.REACH of the tome), dead } */
+  H.libraryRefusal = o => {
+    if (!o || o.role === 'banned') return 'You are banned from this house.';
+    if (o.dead) return 'The dead cannot do that.';
+    if (!o.open && !H.may(o.role, 'door')) return 'This rune library is for the house\'s own people.';
+    if (!o.inside || !o.near) return 'Walk up to the rune tome.';
+    return null;
+  };
+  /* what the sign and the crier call a house: public when its doors are open to all */
+  H.isPublic = h => !!(h && h.flags && h.flags.open);
 
   /* ---- player vendors (UOR-4a, docs/design/VENDORS.md): a hireling in its owner's house that sells the owner's goods while the
      owner is away. Bought as a contract from an architect; placed inside a house its owner or a co-owner holds; stocked by the one

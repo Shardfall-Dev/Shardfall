@@ -190,7 +190,7 @@ export interface GatherTask { op: 'gather' | 'survey' | 'carve' | 'kindling'; sp
 /* MP-05-06: a spell on its way (magic.js deliver): a missile, a delayed explosion, a Mindburst; it lands at 'at' on a target that
    is still alive and in the same place (a stair cancels it, as a level change does offline) */
 export interface Impact { a: Actor; sp: any; to: { kind: 'creature' | 'player' | 'guard'; nid: number }; at: number; M: number; E: number; base?: number; mode?: string; back?: boolean; lx: number; ly: number; area?: { x: number; y: number; r: number } }
-export interface CastCmd { op: 'prep' | 'release' | 'cancel' | 'meditate'; spell?: string; scroll?: boolean; nid?: number; rune?: string; x?: number; y?: number; name?: string; form?: string; entry?: number; tome?: string; wand?: string }   // entry / tome: rune tomes (UOR-1b)   // rune / x, y / name: the travel spells (travel.ts)
+export interface CastCmd { op: 'prep' | 'release' | 'cancel' | 'meditate'; spell?: string; scroll?: boolean; nid?: number; rune?: string; x?: number; y?: number; name?: string; form?: string; entry?: number; tome?: string; wand?: string; house?: string }   // house (SBX-2): the tome is that house's rune library   // entry / tome: rune tomes (UOR-1b)   // rune / x, y / name: the travel spells (travel.ts)
 export interface Shot { a: Actor; nid: number; at: number; x0: number; y0: number; reach: number; r: SwingResult | null; pvp?: boolean }   // pvp: an arrow at a character, resolved where it lands (characterSwing)
 export interface CombatOpts { SF: any; seed?: number }
 /* MP-08d: the shrines' towns as the help menu names them */
@@ -224,7 +224,7 @@ const DOOR_REACH = 2.6, DOOR_CD = .45;
 /* MP-08h-03: the house commands that change a standing house from its sign (value commands), and what every house command carries */
 const HOUSE_EDITS = new Set(['name', 'doors', 'list', 'unlist', 'eject', 'rekey', 'prepay', 'pay']);   // MP-08h-05: prepay, pay (the upkeep)
 const hr2 = (n: number) => Math.round(n * 100) / 100;   // MP-08h-04: a place on a house floor, to the centimetre
-const HOUSE_STORE = new Set(['down', 'release', 'secure', 'access', 'put', 'take', 'turn', 'nudge']);   // MP-08h-04: the house's contents; SBX-1a: arranging furniture
+const HOUSE_STORE = new Set(['down', 'release', 'secure', 'access', 'put', 'take', 'turn', 'nudge', 'bind']);   // SBX-2: bind, Recall scrolls into a rune library   // MP-08h-04: the house's contents; SBX-1a: arranging furniture
 /* MP-08h-05 (review M3): stacks kept on all house floors of a realm together, well under ITEMS.maxPileItems (4000), so kept floors never
    stop drops elsewhere and the ground row stays bounded */
 export const HOUSE_FLOOR_KEEP = 1000;
@@ -1232,10 +1232,13 @@ export class World {
     if (a.ghost) return 'Ghosts cannot cast.';
     if (g.prep) return 'You are already preparing a spell.';
     if (now < g.readyAt) return 'Your hands are still recovering.';
-    const tome = a.ch.pack.items.find((i: any) => i.sid === cmd.tome && i.id === 'rune_tome'); const why = MG.chargeRefusal(a.ch.pack, tome, cmd.entry); if (why) return why;
+    let tome: any, pack: any = a.ch.pack;
+    if (cmd.house !== undefined) { const L = this.libraryTome(a, cmd.house, cmd.tome); if ('why' in L) return L.why; tome = L.it; pack = { items: [tome] }; }   // SBX-2: a house's rune library
+    else tome = a.ch.pack.items.find((i: any) => i.sid === cmd.tome && i.id === 'rune_tome');
+    const why = MG.chargeRefusal(pack, tome, cmd.entry); if (why) return why;
     if (g.held) { this.sink(a, 'combat', { k: 'spell', ph: 'letgo', id: g.held.id }); g.held = null; }
     if ((g as Meditation).med) this.endMeditate(a, null);
-    g.prep = { id: sp.id, scroll: true, t0: now, t1: now + sp.prep, x0: a.s.x, y0: a.s.y, mp: 0, charge: { tome: cmd.tome!, entry: cmd.entry! } }; g.rid++;
+    g.prep = { id: sp.id, scroll: true, t0: now, t1: now + sp.prep, x0: a.s.x, y0: a.s.y, mp: 0, charge: cmd.house !== undefined ? { tome: cmd.tome!, entry: cmd.entry!, house: cmd.house } : { tome: cmd.tome!, entry: cmd.entry! } }; g.rid++;
     this.sink(a, 'combat', { k: 'spell', ph: 'prep', id: sp.id, dur: sp.prep, charge: true });
     this.event(a.realmId, a.s.x, a.s.y, { k: 'cast', a: a.nid, id: sp.id, dur: sp.prep });
     return null;
@@ -1346,7 +1349,7 @@ export class World {
       const why = blinkRefusal(w, x!, y!, occupied) || this.houseTravelRefusal(a, x!, y!); if (why) return why + held;   // MP-08h-03: never into another's house
       to = { x: x!, y: y! };
     } else {
-      const r = runeOf(a.ch, cmd.rune); if ('why' in r) return r.why + held;
+      const r: { it: any } | { why: string } = cmd.house !== undefined ? this.libraryTome(a, cmd.house, cmd.rune) : runeOf(a.ch, cmd.rune); if ('why' in r) return r.why + held;   // SBX-2: or a house's rune library
       if (sp.effect === 'travel_preparation') {
         if (r.it.id !== 'rune') return 'Mark a rune, then put it into your tome.' + held;   // UOR-1b
         if (!this.res) return 'Runes cannot be marked on this server.' + held;
@@ -1778,14 +1781,19 @@ export class World {
     if (now < pr.t1) return;
     const ch0 = pr.charge;
     if (ch0) {   // UOR-1b: a tome's charge: never fizzles, teaches nothing; spent only when the recall can go
-      g.prep = null; const MG2 = SF.MAGERY, tome = a.ch.pack.items.find((i: any) => i.sid === ch0.tome && i.id === 'rune_tome');
-      const why = MG2.chargeRefusal(a.ch.pack, tome, ch0.entry);
+      g.prep = null; const MG2 = SF.MAGERY; let tome: any = null, pk: any = a.ch.pack, lib: House | null = null, why: string | null = null;
+      if (ch0.house !== undefined) {   // SBX-2: a house's rune library: still there and still open to this character, and nobody else's spend of it unsaved
+        const L = this.libraryTome(a, ch0.house, ch0.tome);
+        if ('why' in L) why = L.why; else if (this.houseBusy(L.h, L.sid, a)) why = 'The rune library is busy. Try again in a moment.'; else { tome = L.it; pk = { items: [tome] }; lib = L.h; }
+      } else tome = a.ch.pack.items.find((i: any) => i.sid === ch0.tome && i.id === 'rune_tome');
+      why = why || MG2.chargeRefusal(pk, tome, ch0.entry);
       if (why) { g.readyAt = now + MG.RECOVERY; this.sink(a, 'combat', { k: 'spell', ph: 'interrupted', id: sp.id, reason: why, cost: 0 }); return; }
       g.held = { id: sp.id, scroll: true, until: now + MG.HOLD };
-      const res = this.release(a, { op: 'release', rune: ch0.tome, entry: ch0.entry });
+      const res = this.release(a, lib ? { op: 'release', rune: ch0.tome, entry: ch0.entry, house: ch0.house } : { op: 'release', rune: ch0.tome, entry: ch0.entry });
       if (res !== null) { g.held = null; g.readyAt = now + MG.RECOVERY; this.sink(a, 'combat', { k: 'spell', ph: 'interrupted', id: sp.id, reason: res.replace(' The spell is still held.', ''), cost: 0 }); return; }
       tome.charges = MG2.tomeCharges(tome) - 1;
-      if (this.ledger) this.ledger.character(a.characterId, { realm: a.realmId, op: 'spell.charge', items: [], detail: { spell: sp.id, tome: ch0.tome, left: tome.charges } });
+      if (lib) this.houseTouch(lib, ch0.tome, a);   // SBX-2: the library's new count goes with this character's next write
+      if (this.ledger) this.ledger.character(a.characterId, { realm: a.realmId, op: 'spell.charge', items: [], detail: lib ? { spell: sp.id, tome: ch0.tome, left: tome.charges, house: lib.id } : { spell: sp.id, tome: ch0.tome, left: tome.charges } });
       this.inventoryChanged(a, true);
       return;
     }
@@ -2452,7 +2460,7 @@ export class World {
       this.stats.houseStores++; this.inventoryChanged(a, true);   // the write that carries the house rows with the backpack
       this.sink(a, 'combat', { k: 'house', op: 'done', id: h.id, msg });
       this.sink(a, 'combat', { k: 'house', op: 'storage', s: this.storageView(h, a) });
-      if (cmd.op !== 'put' && cmd.op !== 'take' && cmd.op !== 'access') { const t = this.houseThingsView(h); for (const v of this.actors.values()) if (v.viewing && v.realmId === a.realmId && v.houseIn === h.id) this.sink(v, 'combat', this.houseThingsEv(h, v, t)); if (a.houseIn !== h.id) { a.houseIn = h.id; this.sink(a, 'combat', this.houseThingsEv(h, a, t)); } }   // review M1: only to those inside
+      if (cmd.op !== 'put' && cmd.op !== 'take' && cmd.op !== 'access' && cmd.op !== 'bind') { const t = this.houseThingsView(h); for (const v of this.actors.values()) if (v.viewing && v.realmId === a.realmId && v.houseIn === h.id) this.sink(v, 'combat', this.houseThingsEv(h, v, t)); if (a.houseIn !== h.id) { a.houseIn = h.id; this.sink(a, 'combat', this.houseThingsEv(h, a, t)); } }   // review M1: only to those inside
       return null;
     };
     if (a.ghost) return 'The dead cannot do that.';
@@ -2470,6 +2478,7 @@ export class World {
         const t: HouseThing = secure ? { it, st: 'secure', x: spot.x, y: spot.y, acc } : { it, st: 'down', x: spot.x, y: spot.y };
         h.store.set(it.sid, t); this.houseTouch(h, it.sid, a);
         journal(cmd.op, [{ sid: it.sid, def: it.id, qty: it.qty, from: me, to: H } as ItemMove], secure ? { access: acc } : {});
+        if (!secure && HS.isLibrary(it) && HS.isPublic(h)) this.houseNews(h);   // SBX-2: a public house's new rune library is news
         return done(secure ? 'You secure the ' + this.itemName(it) + ': it opens for ' + HS.ACCESS_N[acc!] + '.' : 'You lock down the ' + this.itemName(it) + '.');
       }
       case 'release': {
@@ -2511,6 +2520,15 @@ export class World {
         t.x = to.x; t.y = to.y; this.houseTouch(h, sid, a);
         journal('nudge', [], { item: sid, x: to.x, y: to.y });
         return done('You move the ' + this.itemName(t.it) + '.');
+      }
+      case 'bind': {   // SBX-2: Recall scrolls from the backpack bound into a rune library as charges (anyone who may use it: a gift to the house)
+        const MG = SF.MAGERY, sid = String(cmd.item || ''), t = h.store.get(sid); if (!t || t.st !== 'down' || !HS.isLibrary(t.it)) return 'That is not a rune library here.';
+        const why = HS.libraryRefusal({ role, open: HS.isPublic(h), inside, near: near(t), dead: a.ghost }); if (why) return why;
+        if (this.houseBusy(h, sid, a)) return 'Someone else\'s change to that is still being saved. Try again in a moment.';
+        const r = MG.tomeCharge(ch.pack, t.it, true); if (!r.ok) return r.reason;
+        this.houseTouch(h, sid, a);
+        journal('bind', [{ def: r.scroll, qty: r.n, from: me } as ItemMove], { item: sid, scroll: r.scroll, n: r.n, charges: MG.tomeCharges(t.it) });
+        return done(r.n + ' scroll' + (r.n === 1 ? '' : 's') + ' bound into the rune library (' + MG.tomeCharges(t.it) + ' charges).');
       }
       case 'put': {
         const box = String(cmd.box || ''), b = h.store.get(box); if (!b || b.st !== 'secure') return 'That is not a secure container here.';
@@ -2554,8 +2572,11 @@ export class World {
     const inside = HS.inside(HS.rects(h.plan, h.x, h.y, h.side), Math.floor(a.s.x), Math.floor(a.s.y));
     const out: any = { id: h.id, role, inside: inside ? 1 : 0, down: used.down, downCap: plan.lockdowns, secure: used.secure, secureCap: plan.secures, box: HS.STORE.BOX, reach: HS.STORE.REACH,
       neglected: HS.condition(h.up, this.houseClock(h.realmId)).noNewLockdowns ? 1 : 0, items: [] as any[], boxes: [] as any[] };
+    const libOk = HS.libraryRefusal({ role, open: HS.isPublic(h), inside: true, near: true }) === null;   // SBX-2: the rune libraries this character may use
+    if (libOk) out.lib = [];
     for (const [sid, t] of h.store) {
       if (t.st === 'down' && co) out.items.push(Object.assign(publicItem(t.it), { x: hr2(t.x), y: hr2(t.y) }));
+      if (t.st === 'down' && libOk && HS.isLibrary(t.it)) out.lib.push(Object.assign(publicItem(t.it), { x: hr2(t.x), y: hr2(t.y) }));
       if (t.st !== 'secure') continue;
       const open = inside && HS.secureOpen(role, t.acc!);
       if (!co && !open) continue;
@@ -2822,6 +2843,23 @@ export class World {
   }
   /* the house this character means: by id, in its realm, standing */
   private houseFor(a: Actor, id: unknown): House | null { return typeof id === 'string' ? this.housesOf(a.realmId).get(id) ?? null : null; }
+  /* SBX-2: a rune library this character may use now: a rune tome locked down in house hid, the character inside it and within
+     HS.LIBRARY.REACH of the tome, the house public or the character one of its people (HS.libraryRefusal); the ban list always wins */
+  private libraryTome(a: Actor, hid: unknown, sid: unknown): { it: any; h: House; sid: string } | { why: string } {
+    if (!this.housingOn) return { why: 'Houses are not available on this server.' };
+    const h = this.houseFor(a, hid); if (!h) return { why: 'That house is gone.' };
+    const t = typeof sid === 'string' ? h.store.get(sid) : undefined;
+    if (!t || t.st !== 'down' || !HS.isLibrary(t.it)) return { why: 'That rune library is not here any more.' };
+    const inside = HS.inside(HS.rects(h.plan, h.x, h.y, h.side), Math.floor(a.s.x), Math.floor(a.s.y)), near = Math.hypot(t.x - a.s.x, t.y - a.s.y) <= HS.LIBRARY.REACH;
+    const why = HS.libraryRefusal({ role: this.roleIn(h, a), open: HS.isPublic(h), inside, near, dead: a.ghost }); if (why) return { why };
+    return { it: t.it, h, sid: sid as string };
+  }
+  /* SBX-2: the nearest town's crier calls a public house (and its rune library) for a few game hours (roadlife.ts news) */
+  private houseNews(h: House) {
+    const rl = this.folk.get(h.realmId)?.roadlife; if (!rl) return;
+    const c = HS.rects(h.plan, h.x, h.y, h.side)[0], lib = [...h.store.values()].some(t => t.st === 'down' && HS.isLibrary(t.it));
+    rl.addNews({ k: 'house', name: h.name, near: rl.nearTown((c[0] + c[2]) / 2, (c[1] + c[3]) / 2), ...(lib ? { lib: 1 } : {}) });
+  }
   /* within reach of the sign (the point outside the door) or inside the footprint */
   private atSign(a: Actor, h: House) {
     const rs = HS.rects(h.plan, h.x, h.y, h.side); if (HS.inside(rs, Math.floor(a.s.x), Math.floor(a.s.y))) return true;
@@ -2881,7 +2919,8 @@ export class World {
       case 'doors': {
         if (!HS.may(role, 'doors')) return 'Only the owner may change the doors.';
         const open = cmd.open === true; if (h.flags.open === open) return null;
-        h.flags.open = open; say = open ? 'Your doors now open to anyone.' : 'Your doors are locked again: only your people and a key open them.'; break;
+        h.flags.open = open; say = open ? 'Your house is open to the public: anyone may come in (the banned never). The town crier will call it.' : 'Your house is private again: only your people and a key open its doors.';
+        if (open) this.houseNews(h); break;   // SBX-2: a public house is called by the nearest town's crier
       }
       case 'list': {
         const list = String(cmd.list || ''), t = this.houseTarget(a, cmd.nid);
@@ -2962,7 +3001,7 @@ export class World {
     h.rev++; h.dirtyBy.add(a.characterId); this.stats.houseEdits++;   // every editor's next write carries the house until the database has this revision (review M2)
     if (this.ledger) this.ledger.character(a.characterId, journal ? { realm: a.realmId, op: journal.op, category: 'housing', gold: journal.gold || 0, moves: journal.moves || { [a.characterId]: journal.gold || 0 }, items: journal.items || [], detail: journal.detail || {} }
       : { realm: a.realmId, op: 'house.' + cmd.op, moves: {}, items: [], detail: { house: h.id } });   // a list or sign change: a row with no gold, so the write that carries it is journaled too
-    if (cmd.op === 'name') { const ev = { k: 'house', op: 'add', h: this.houseView(h) }; for (const v of this.actors.values()) if (v.viewing && v.realmId === a.realmId) this.sink(v, 'combat', ev); }
+    if (cmd.op === 'name' || cmd.op === 'doors') { const ev = { k: 'house', op: 'add', h: this.houseView(h) }; for (const v of this.actors.values()) if (v.viewing && v.realmId === a.realmId) this.sink(v, 'combat', ev); }
     this.sink(a, 'combat', { k: 'house', op: 'done', id: h.id, msg: say });
     this.sink(a, 'combat', { k: 'house', op: 'sign', s: this.signView(h, a) });
     this.inventoryChanged(a, true);   // the write that carries the house's new revision (and the fee and keys of a rekey)
