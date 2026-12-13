@@ -13,4 +13,4 @@ cog: one reference image (`create3DModelImage`, 0.5 credits) and one 3D model (`
   `work/bpyenv/bin/python tools/ships/render_ships.py --kind sloop --out work/ships/raw` and `--kind caravel --out work/ships/raw`,
   then `work/bpyenv/bin/python tools/ships/pack_ships.py --raw work/ships/raw`, then `./build.sh <current>`.
 - Until a sprite has loaded the old polygon hull is drawn. The hatch, the open planks and the tillerman are still drawn by `src/ships.js`.
-- The caravel has a foremast the rules do not know: `SF_SHIPS.parts` has one mast, at the centre, so nobody collides with the sprite's masts.
+- The caravel's foremast is in the rules (`SF_SHIPS.parts(...).fore`, about 2.2 tiles ahead of the centre, measured on her sprite): nobody walks through it, offline or online.
