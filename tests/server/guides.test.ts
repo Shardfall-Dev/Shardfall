@@ -83,7 +83,9 @@ test('a call: only Greenhands; guides see it, one takes it, steps once to the si
   const b2 = G.send('guide', { op: 'return' }); assert.equal((await guideOf(G, b2)).p.reason, LINES.noReturn);
   const d1 = G.send('guide', { op: 'done' }); assert.equal((await guideOf(G, d1)).p.held, null);
   assert.equal((await told(H, /finished guiding you/)).p.call, null);
-  const steps = (await srv.db.query(`select kind from game.audit_events where kind like 'guide.%' and account_id = $1`, [await accountOf(g.ch.id)])).rows.map((x: any) => x.kind).sort();
+  /* the gateway writes each step's audit row without waiting for it (void guides.note): give the last one a moment to land */
+  const acc = await accountOf(g.ch.id); let steps: string[] = [];
+  for (let i = 0; i < 40; i++) { steps = (await srv.db.query(`select kind from game.audit_events where kind like 'guide.%' and account_id = $1`, [acc])).rows.map((x: any) => x.kind).sort(); if (steps.length >= 2) break; await new Promise(r => setTimeout(r, 50)); }
   assert.deepEqual(steps, ['guide.goto', 'guide.return'], 'the steps are kept for the Game Masters');
   for (const x of [G, G2, H, V]) x.close();
 });
