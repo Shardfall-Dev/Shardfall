@@ -6,6 +6,9 @@ The server snoops and steals by the offline game's rules (`src/game.js` `snoopUs
 Code: `server/src/world/theft.ts` (the pure parts) and `World.thief` / `snoop` / `stealStart` / `stealStep` / `caughtStealing` in
 `server/src/world/world.ts`. Tests: `tests/server/unit/theft.test.ts`.
 
+Open to everyone (owner, 2026-12-13, `docs/STANDING_DECISIONS.md`): any character may steal from any other, with no thieves'
+guild or other membership; only the Greenhand rule and the rules below limit it.
+
 ## Protocol
 
 - `thief { op: 'snoop', nid }` looks into a pack. The snooper hears `combat { k: 'theft', ph: 'pack', nid, name, items }` (the

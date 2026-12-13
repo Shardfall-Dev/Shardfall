@@ -46,7 +46,7 @@ Status words as in the first audit: **No** absent, **Part** some of it.
 | --- | --- | --- | --- |
 | Towers, keeps, castles | **Part**: plans exist in `shared/housing.js` with `later: true` ("cannot be built yet") | two-storey house pockets and art (MP-08h-10/11/12) | **Yes** (Blender) |
 | House fittings: craftable furniture, decorations, crafting stations at home | **No**: Carpentry makes shields, staves and kits, no furniture; lock downs stand where the owner stands, no turning or nudging; secures are tinker's lockboxes | the era's homes were full of crafted chairs, tables, chests, bookcases and a home forge or loom | No (reuse the town furniture art); new pieces optional on the PC |
-| Thieves' guild and disguise kits | **No**: stealing from players is open to anyone online (`docs/server/THEFT.md`); a disguise exists only as a spell | in the era only guild thieves could steal from players; a disguise kit hid the thief's name | No |
+| Thieves' guild and disguise kits | **Owner decision 2026-12-13: no guild.** Stealing from players stays open to every character (`docs/server/THEFT.md`); a disguise exists only as a spell | in the era only guild thieves could steal from players; Shardfall keeps it open on purpose (sandbox). A disguise kit that hid the thief's name is still missing | No |
 | Live GM events ("seer" style) | **Part**: GM pages and go-to online (`server/src/gm/pages.ts`), in-world spawn/hide/announce offline only | GM tools to run an event online: spawn a group, hide, speak as a herald, drop an event chest | No |
 | Dark nights option, rain putting out campfires | **No** (UOR-9a leftovers) | small | No |
 | Riding poses for the hero sheets and NPCs | **Part**: rules built, stand-in art (UOR-5d) | render batch | **Yes** |
@@ -71,7 +71,7 @@ keep the UO spirit)?
 | SBX-3 | **Work orders** from smiths and tailors: a keeper hands out a small order ("10 exceptional iron helms") or a large set; filling it pays gold and points towards rewards (better tools, coloured cloth, rare furniture, dye tubs) | a steady loop for crafters, demand for gathered ore and cloth | **after the era** | M | no |
 | SBX-4 | **Contracts on notice boards**: a player posts a job with gold held by the board's keeper (deliver goods to a town, craft an item, **a bounty on a red's head**); whoever completes it is paid by the keeper; expired posts refund less a fee | player-made quests, an answer to murderers that is not the guards, a new gold sink | bounties are early UO; the rest is ours | M + security review (escrow) | no |
 | SBX-5 | **Town price gaps and trade runs**: each town's shelves pay more for goods it lacks and less for its own (fish cheap in Vespar, ore cheap at Mynoc); keep the band inside the existing ×0.6–×1.5 curve | carrying goods by pack beast or ship pays; roads and seas get traffic and robbers | in spirit | S–M | no |
-| SBX-6 | **Thieves' guild and disguise kits** (era): a hidden guild den; only members may steal from other players; a disguise kit hides the name and guild tag for a while, lost on attacking or being caught | thieves become a role with a home and rules, not a surprise | yes | S–M | no |
+| SBX-6 | **Disguise kits** (era). The thieves' guild membership rule is **dropped by the owner (2026-12-13)**: anyone may steal from players. Left: a disguise kit that hides the name and guild tag for a while, lost on attacking or being caught | thieves get a tool without a gate | yes | S | no |
 | SBX-7 | **Herald adverts**: pay a town crier to call your shop or house ("Fine blades at Halden's hall, north of Mynoc") once an hour for a day | players find vendors without a search window; a small gold sink | ours | S | no |
 | SBX-8 | **GM event tools online**: spawn and despawn a named group, hide, speak as a herald, event chests and one-off rewards, all audited | live events at launch and through the winter | yes | M | no |
 | SBX-9 | **Rares**: rare decorations that appear seldom in ruins, dungeons and on holidays, cannot be bought from keepers | collecting and trading for show, a reason to visit ruins | in spirit | S (after SBX-1) | optional |
@@ -97,7 +97,7 @@ keep the UO spirit)?
 | 5 | SBX-5 town price gaps | makes ships, pack beasts and roads matter, almost free |
 | 6 | SBX-7 herald adverts | helps vendors be found; small |
 | 7 | SBX-8 GM event tools | launch is around Christmas: live events need these |
-| 8 | SBX-6 thieves' guild | era rule, gives thieves structure |
+| 8 | SBX-6 disguise kits | small; no guild gate (owner, 2026-12-13) |
 | 9 | SBX-9 rares | cheap once SBX-1 exists |
 | 10 | SBX-10 blood altars | group fights in the open |
 | 11 | SBX-13 atmosphere leftovers | small, any time |
@@ -118,7 +118,7 @@ authority, shared rules in `shared/`). Models per `docs/AI_TEAM_ROUTING.md`.
 | SBX-3 | Work orders: keeper hands out orders, filling, points, reward table | Opus medium (system) then Sonnet (reward content) | after the owner's yes |
 | SBX-4 | Board contracts with escrow: delivery, craft, bounty | Opus medium + security review | escrow is a journal row, never new gold; bounties only on reds (recommended) |
 | SBX-5 | Town price gaps in `SIM.mktPrice` / town stores | Opus medium | economy sim must stay at 0 violations; sinks 25–40 % |
-| SBX-6 | Thieves' guild den, membership rule for stealing from players, disguise kit | Opus medium | Greenhand rules unchanged |
+| SBX-6 | Disguise kit only (no guild, no membership rule: owner 2026-12-13) | Opus medium | Greenhand rules unchanged |
 | SBX-7 | Herald adverts | Sonnet medium | text through the chat clean filter |
 | SBX-8 | GM event tools online | Opus medium + security review | audited like compensations (MP-09-02) |
 | SBX-9 | Rares | Sonnet medium | after SBX-1 |
@@ -138,7 +138,7 @@ Recommended answer first.
 1. **Ideas from after the era** (work orders, blood altars): **yes, under our own names**, because they deepen crafting
    and group play without breaking full loot or V1.1.
 2. **Bounties**: **only on red murderers**, paid from a player's own escrowed gold; no bounties on blues.
-3. **Stealing from players**: **only thieves' guild members** (the era's rule); today anyone may.
+3. **Stealing from players**: ~~only thieves' guild members~~. **Answered by the owner, 2026-12-13: open to everyone, no guild** ("Kradzież bez żadnych gildii to sandbox", "Stealing without any guilds is sandbox"). This is how the game already works; recorded in `docs/STANDING_DECISIONS.md`.
 4. **Player settlements**: **later**, after SBX-1/2 show houses being used; design only for now.
 
 ## Sources

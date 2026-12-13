@@ -268,6 +268,9 @@ houses stood empty because Carpentry made no furniture. Now it does, offline and
 - Tests: `tests/server/unit/housing.test.ts` (SBX-1a: protocol, recipes, turn and nudge, journal, restart),
   `tests/housing-smoke/furniture.py` (run by `tests/housing-smoke/run.py`: crafted, drawn as itself, turned, nudged, stopped by the
   wall, released, save and reload, the online view).
+## v0.295 — Dungeon art pass 3: four Ludo-made props for the barest dungeons
+
+Four hero props made with Ludo (one reference image and one prop model each, 18 credits in all, with Asmax's go-ahead of 2026-12-13) and rendered with the kit camera: a barnacled drowned altar with a verdigris censer for the Sunken Bell (`sb_altar`, in the bell chamber), a gilded coiled-serpent throne for Gilt Maw (`gm_serpent_throne`, levels 2 and 3 and the hoard hall), a tall cracked gilt mirror for Liar's Keep (`kp_gilt_mirror`, all three levels and the court) and an abandoned ore crusher full of blue crystal for Hollowdeep (`hd_crusher`, all three levels and the Hollow Heart). They join the existing kits (`PASS3` in `tools/envkit/kit_blender.py`; `ludo_prop()` imports a GLB from `assets/art/ludo/dungeons/v3/`), are placed through the same `dunDress` lists on the same seeded streams (so no layout, spawner or chest moves) and cost one sprite each, so phone drawing is unchanged. World data re-exported. Before and after shots are in the project files under `dungeons/art-pass-2/pass3/`.
 
 ## v0.294 — Road quests: mid-level work in Mynoc, Vespar, Brackenwold, Moonglen and the outer fields
 
