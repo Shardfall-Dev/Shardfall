@@ -94,3 +94,5 @@ Render time for all 22 props at 64 samples on CPU: about 18 s; ground about 1 s.
 
 Cave walls and cliff edges, ladders and shaft mouths, a water edge overlay between `hd_floor` and `hd_floor_wet`, the boss
 cavern's set pieces, and runtime light for lamps and fungus.
+
+`hd_crusher` (art pass 3): a Ludo-made abandoned ore crusher with blue crystal, `assets/art/ludo/dungeons/v3/hollow_crusher.glb`, rendered by `ludo_prop()` in `kit_blender.py` (`PASS3`). Placed on all three levels and in the Hollow Heart.

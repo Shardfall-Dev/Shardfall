@@ -200,6 +200,10 @@ Progress saves to the browser's local storage. If a save cannot be read, the sta
 - `tests/gm-smoke/clips.py` — gear graphics beyond idle (Stage 6b) in Chrome: every weapon, armour set, clip, direction and body through the real renderer; art gaps graded against `tests/gm-smoke/clips_baseline.json`: `python3 tests/gm-smoke/clips.py Shardfall_v0.131.html [chrome] [--shots DIR] [--update-baseline]`
 - `tests/los-smoke/run.py` — line of sight in Chrome through real mouse, touch and key events at desktop and phone sizes: a held spell (at a creature and at the ground), a bow shot, the Attack button's aim assist and the Q target cycle are refused behind a wall and work in the open, with the wall both placed by the test and a real building wall found in the world: `python3 tests/los-smoke/run.py Shardfall_v0.120.html`
 
+## v0.295 — Dungeon art pass 3: four Ludo-made props for the barest dungeons
+
+Four hero props made with Ludo (one reference image and one prop model each, 18 credits in all, with Asmax's go-ahead of 2026-12-13) and rendered with the kit camera: a barnacled drowned altar with a verdigris censer for the Sunken Bell (`sb_altar`, in the bell chamber), a gilded coiled-serpent throne for Gilt Maw (`gm_serpent_throne`, levels 2 and 3 and the hoard hall), a tall cracked gilt mirror for Liar's Keep (`kp_gilt_mirror`, all three levels and the court) and an abandoned ore crusher full of blue crystal for Hollowdeep (`hd_crusher`, all three levels and the Hollow Heart). They join the existing kits (`PASS3` in `tools/envkit/kit_blender.py`; `ludo_prop()` imports a GLB from `assets/art/ludo/dungeons/v3/`), are placed through the same `dunDress` lists on the same seeded streams (so no layout, spawner or chest moves) and cost one sprite each, so phone drawing is unchanged. World data re-exported. Before and after shots are in the project files under `dungeons/art-pass-2/pass3/`.
+
 ## v0.294 — Road quests: mid-level work in Mynoc, Vespar, Brackenwold, Moonglen and the outer fields
 
 Owner approved ("Tak zrób", 2026-12-13): the starter lessons cover Abeerdoom well, so this pack sends characters with some skill out

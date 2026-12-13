@@ -2722,6 +2722,30 @@ def wh_cauldron(seed):
     hd_beam((0.3, 0.3, 0.9), (0.7, 0.5, 0.35), 0.03, 0.03, wh_c('woodl'), wh_wood()); blob(0.72, 0.52, 0.32, 0.07, wh_c('ironl'), mat=im, rnd=rnd, sub=1, squash=0.6, jitter=0.03)
     for sx in (-1, 1): hd_beam((sx * 0.42, 0, 0.8), (sx * 0.5, 0, 0.98), 0.05, 0.03, wh_c('ironl'), im)
 
+
+# ---------------------------------------------------------------- Dungeon art pass 3: Ludo-made props (GLB in assets/art/ludo/dungeons/v3) rendered with the kit camera
+LUDO_DG3 = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'assets', 'art', 'ludo', 'dungeons', 'v3')
+def ludo_prop(name, height, rot=0.0, shift=(0.0, 0.0)):
+    """import <name>.glb, stand it on z 0 centred on the origin, scaled to `height` metres, turned `rot` degrees about z"""
+    bpy.ops.import_scene.gltf(filepath=os.path.join(LUDO_DG3, name + '.glb'))
+    ms = [o for o in bpy.context.scene.objects if o.type == 'MESH']
+    for o in ms:
+        mw = o.matrix_world.copy(); o.parent = None; o.matrix_world = mw
+    for o in bpy.context.scene.objects:
+        if o.type == 'EMPTY': bpy.data.objects.remove(o)
+    bpy.ops.object.select_all(action='DESELECT')
+    for o in ms: o.select_set(True)
+    bpy.context.view_layer.objects.active = ms[0]
+    bpy.ops.object.transform_apply(location=True, rotation=True, scale=True)
+    pts = [o.matrix_world @ v.co for o in ms for v in o.data.vertices]
+    mn = Vector((min(p.x for p in pts), min(p.y for p in pts), min(p.z for p in pts))); mx = Vector((max(p.x for p in pts), max(p.y for p in pts), max(p.z for p in pts)))
+    k = height / (mx.z - mn.z); c = (mn + mx) / 2; ca, sa = math.cos(math.radians(rot)), math.sin(math.radians(rot))
+    for o in ms:
+        for v in o.data.vertices:
+            x, y, z = (v.co.x - c.x) * k, (v.co.y - c.y) * k, (v.co.z - mn.z) * k
+            v.co = Vector((x * ca - y * sa + shift[0], x * sa + y * ca + shift[1], z))
+        o.data.update()
+
 PASS2 = {
   'bell-v1': {'sb_anchor': (lambda: sb_anchor_big(909), 140, 190, 70, 160, 'prop'), 'sb_chain': (lambda: sb_chain_heap(910), 96, 64, 44, 44, 'prop')},
   'keep-v1': {'kp_rug': (lambda: kp_rug(1001), 130, 66, 65, 33, 'wall'), 'kp_chess': (lambda: kp_chess(1002), 120, 110, 60, 78, 'prop'),
@@ -2741,6 +2765,12 @@ PASS2 = {
               'wh_cauldron': (lambda: wh_cauldron(1405), 100, 100, 50, 76, 'prop')},
 }
 
+PASS3 = {
+  'bell-v1': {'sb_altar': (lambda: ludo_prop('bell_altar', 1.7, 0), 170, 170, 85, 125, 'prop')},
+  'keep-v1': {'gm_serpent_throne': (lambda: ludo_prop('gilt_throne', 1.9, 0), 130, 190, 65, 140, 'prop'),
+              'kp_gilt_mirror': (lambda: ludo_prop('keep_mirror', 2.1, 0), 120, 200, 60, 150, 'prop')},
+  'hollowdeep-v1': {'hd_crusher': (lambda: ludo_prop('hollow_crusher', 1.3, 0), 140, 140, 70, 100, 'prop')},
+}
 EXTRA_KITS = {'bell-v1': kit_bell_v1, 'hollowdeep-v1': kit_hollowdeep_v1, 'keep-v1': kit_keep_v1, 'crypt-v1': kit_crypt_v1, 'tithe-v1': kit_tithe_v1, 'inn-v1': kit_inn_v1}
 
 # ---------------------------------------------------------------- the kit
@@ -2993,7 +3023,7 @@ def main(argv):
     a = ap.parse_args(argv); os.makedirs(a.out, exist_ok=True)
     # hash() of tuples of str is salted per process; make seeds stable
     import builtins; builtins.hash = lambda o: int.from_bytes(__import__('hashlib').md5(repr(o).encode()).digest()[:4], 'little')
-    K = {**KITS, **EXTRA_KITS}[a.kit](); K.update(PASS2.get(a.kit, {})); only = set(filter(None, a.only.split(',')))
+    K = {**KITS, **EXTRA_KITS}[a.kit](); K.update(PASS2.get(a.kit, {})); K.update(PASS3.get(a.kit, {})); only = set(filter(None, a.only.split(',')))
     meta_p = os.path.join(a.out, 'raw.json'); meta = json.load(open(meta_p)) if os.path.exists(meta_p) else {}
     for pid, (fn, W, H, ax, ay, kind) in K.items():
         if only and pid not in only: continue

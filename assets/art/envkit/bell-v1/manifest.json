@@ -3,6 +3,14 @@
   "bell": "assets/art/envkit/bell-v1/atlas_bell.png"
  },
  "colliders": {
+  "sb_altar": [
+   [
+    -0.75,
+    -0.5,
+    0.75,
+    0.5
+   ]
+  ],
   "sb_anchor": [
    [
     -0.55,
@@ -94,6 +102,7 @@
  },
  "contract": "ENV_SPR [atlas, sx, sy, w, h, pivotX, pivotY]; pivot = the game point (tile corner or prop foot) in sprite pixels",
  "kinds": {
+  "sb_altar": "prop",
   "sb_anchor": "prop",
   "sb_barrel": "prop",
   "sb_barrel_tipped": "prop",
@@ -114,6 +123,15 @@
  },
  "kit": "bell-v1",
  "sprites": {
+  "sb_altar": [
+   "bell",
+   379,
+   2,
+   127,
+   88,
+   43,
+   68
+  ],
   "sb_anchor": [
    "bell",
    2,
@@ -125,7 +143,7 @@
   ],
   "sb_barrel": [
    "bell",
-   767,
+   896,
    2,
    66,
    48,
@@ -134,7 +152,7 @@
   ],
   "sb_barrel_tipped": [
    "bell",
-   2,
+   81,
    138,
    78,
    35,
@@ -143,8 +161,8 @@
   ],
   "sb_bell": [
    "bell",
-   886,
    2,
+   138,
    77,
    45,
    22,
@@ -152,7 +170,7 @@
   ],
   "sb_chain": [
    "bell",
-   82,
+   161,
    138,
    38,
    35,
@@ -161,7 +179,7 @@
   ],
   "sb_kelp_a": [
    "bell",
-   455,
+   584,
    2,
    56,
    72,
@@ -170,7 +188,7 @@
   ],
   "sb_kelp_b": [
    "bell",
-   835,
+   964,
    2,
    49,
    48,
@@ -179,7 +197,7 @@
   ],
   "sb_lantern": [
    "bell",
-   379,
+   508,
    2,
    74,
    73,
@@ -197,7 +215,7 @@
   ],
   "sb_net_heap": [
    "bell",
-   122,
+   201,
    138,
    46,
    28,
@@ -206,7 +224,7 @@
   ],
   "sb_pew": [
    "bell",
-   579,
+   708,
    2,
    92,
    62,
@@ -215,7 +233,7 @@
   ],
   "sb_pew_broken": [
    "bell",
-   673,
+   802,
    2,
    92,
    62,
@@ -233,7 +251,7 @@
   ],
   "sb_pillar_broken": [
    "bell",
-   513,
+   642,
    2,
    64,
    64,
@@ -251,7 +269,7 @@
   ],
   "sb_shells": [
    "bell",
-   170,
+   249,
    138,
    43,
    19,
@@ -260,7 +278,7 @@
   ],
   "sb_weed": [
    "bell",
-   215,
+   294,
    138,
    30,
    15,
