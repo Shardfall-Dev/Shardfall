@@ -36,7 +36,7 @@ export interface Offer { sid: string; qty: number; fp: string }   // fp: what th
 export interface PetOffer { nid: number; row: string; type: string }   // UOR-3g: a live pet of the giver's, by its actor nid and saved row id
 /* MP-08h-06 (UOR-3g, houses): the owner's standing house, furnished, as a title deed on its side, by its id; fp: what the other side
    was shown (its name, plan, condition, purse and contents), so a change to the house while it is offered is a new revision */
-export interface HouseOffer { id: string; fp: string }
+export interface HouseOffer { id: string; fp: string; at?: number }   // at: when offered (the receiver's houses elsewhere are read again after it)
 export interface Side { id: string; items: Offer[]; gold: number; ok: boolean; pets?: PetOffer[]; house?: HouseOffer | null }
 export interface Trade { id: number; realmId: string; a: Side; b: Side; rev: number; at: number }
 

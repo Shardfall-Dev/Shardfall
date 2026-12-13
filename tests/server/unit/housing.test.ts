@@ -793,12 +793,14 @@ const lastTrade = (out: [Actor, string, any][], a: Actor) => [...out].reverse().
 /* Lord's saved cottage with a lock down in it, and a buyer beside him with gold; a trade open between them */
 async function sale(skip: number, buyer = 'Pal', account?: string) {
   TRADE.settle = 0;
-  const env = await kept(skip); const { w, a, h, s, q, L } = env; const pairs: [string, string][] = []; w.onPair = (x, y) => pairs.push([x.characterId, y.characterId]);
+  const env = await kept(skip); const { w, a, h, s, q, L, store } = env; const pairs: [string, string][] = []; w.onPair = (x, y) => pairs.push([x.characterId, y.characterId]);
+  const race = { hide: false };   // hide: the read of the buyer's houses elsewhere misses one placed a moment later (the race the database settles)
+  w.houseAwayCheck = id => { const o = w.actors.get(id)!; w.setHouseAway(id, race.hide ? 0 : store.rows.filter(r => r.account_id === o.accountId && r.realm_id !== 'realm').length); };
   inside(w, a, s); const vase = giveItem(a, 'dagger'); assert.equal(w.house('Lord', { op: 'down', id: h.id, item: vase.sid }), null); await commit(env, 'Lord'); L.takeCharacter('Lord');
   a.s.x = q.x; a.s.y = q.y + .4; (w as any).place(a);
   const b = hjoin(w, buyer, q.x + .8, q.y + .6, account); setPack(b, 50000); a.viewing = true; b.viewing = true; w.step();
   assert.equal(w.trade('Lord', { op: 'open', nid: b.nid }), null); const id = lastTrade(env.out, a).id;
-  return Object.assign(env, { b, id, pairs, vase });
+  return Object.assign(env, { b, id, pairs, vase, race });
 }
 
 test('MP-08h-06 protocol: house and unhouse name an open trade and a house id', () => {
@@ -851,15 +853,16 @@ test('MP-08h-06: a house in the window: a buyer who owns a house is refused; a c
   h.up.unpaid = 1; for (let i = 0; i < 12; i++) w.step();
   assert.equal(lastTrade(out, b).theirs.house, undefined, 'a house owing upkeep leaves the offer'); h.up.unpaid = 0;
   // a buyer whose account owns a house in another realm (as the hello saw it) is refused at the offer
-  b.houseAway = 1; assert.match(w.trade('Lord', { op: 'house', id, house: h.id })!, /cannot take a house/); b.houseAway = 0;
-  assert.equal(w.trade('Lord', { op: 'house', id, house: h.id }), null);
-  b.houseAway = 1; assert.equal(w.trade('Pal', { op: 'gold', id, gold: 10 }), null);
-  w.trade('Lord', { op: 'accept', id, rev: lastTrade(out, a).rev }); assert.match(w.trade('Pal', { op: 'accept', id, rev: lastTrade(out, b).rev })!, /cannot take a house/, 'and again at the accept');
+  b.houseAway = 1; assert.equal(w.trade('Lord', { op: 'house', id, house: h.id }), 'They cannot take a house right now.', 'never says whether their account owns one'); b.houseAway = 0;
+  env.store.rows.push({ id: uid(), realm_id: 'other', account_id: 'acc-Pal', owner_id: 'pal2', plan: 'cottage_timber', x: 1000, y: 1000, side: 'S', name: 'Elsewhere', lists: {}, upkeep: {}, flags: {}, rev: 1 });   // placed in another realm after Pal's hello
+  assert.equal(w.trade('Lord', { op: 'house', id, house: h.id }), null, 'memory does not know yet');
+  assert.equal(w.trade('Pal', { op: 'gold', id, gold: 10 }), null);
+  w.trade('Lord', { op: 'accept', id, rev: lastTrade(out, a).rev }); assert.equal(w.trade('Pal', { op: 'accept', id, rev: lastTrade(out, b).rev }), 'They cannot take a house right now.', 'the read at the offer sees it; refused at the accept');
   assert.equal(h.owner, 'Lord'); assert.equal(SF.count(b.ch.pack, 'gold'), 50000);
 });
 
 test('MP-08h-06: the database refuses the traded house (the buyer\'s account placed one elsewhere): the whole trade goes back', async () => {
-  const env = await sale(68, 'Twin'); const { w, a, b, h, id, out, store, L } = env;
+  const env = await sale(68, 'Twin'); const { w, a, b, h, id, out, store, L } = env; env.race.hide = true;
   store.rows.push({ id: uid(), realm_id: 'other', account_id: 'acc-Twin', owner_id: 'tw', plan: 'cottage_timber', x: 1000, y: 1000, side: 'S', name: 'Old', lists: {}, upkeep: {}, flags: {}, rev: 1 });
   const ga = SF.count(a.ch.pack, 'gold'), key0 = h.flags.keyId, packB = b.ch.pack.items.length;
   assert.equal(w.trade('Lord', { op: 'house', id, house: h.id }), null); assert.equal(w.trade('Twin', { op: 'gold', id, gold: 30000 }), null);
@@ -873,4 +876,14 @@ test('MP-08h-06: the database refuses the traded house (the buyer\'s account pla
   assert.equal(L.takeCharacter('Lord').filter(e => e.op === 'trade').length, 0, 'no journal row for a trade that did not happen');
   assert.equal(w.houseWrites('Twin').length, 0); assert.ok(!w.houseTradeOwed('Lord') && !w.houseTradeOwed('Twin')); assert.equal(b.houseAway, 1);
   assert.match(lastHouse(out, b, 'refused').msg, /already owns a house/);
+});
+
+test('MP-08h-06 review H1: a refused house trade whose traders\' belongings changed since the commit is not put back: memory is not trusted', async () => {
+  const env = await sale(71, 'Tam'); const { w, a, b, h, id, out, store } = env; env.race.hide = true;
+  store.rows.push({ id: uid(), realm_id: 'other', account_id: 'acc-Tam', owner_id: 'tm', plan: 'cottage_timber', x: 1000, y: 1000, side: 'S', name: 'Old', lists: {}, upkeep: {}, flags: {}, rev: 1 });
+  let fenced = ''; w.onUndoFailed = (cid: string) => { fenced = cid; };
+  assert.equal(w.trade('Lord', { op: 'house', id, house: h.id }), null); assert.equal(w.trade('Tam', { op: 'gold', id, gold: 100 }), null);
+  w.trade('Lord', { op: 'accept', id, rev: lastTrade(out, a).rev }); assert.equal(w.trade('Tam', { op: 'accept', id, rev: lastTrade(out, b).rev }), null);
+  giveItem(b, 'dagger');   // something reached the buyer after the commit (a death, a thief...)
+  assert.equal(w.houseRefused(h.id, b), true); assert.equal(fenced, 'Lord', 'the process stops serving rather than copy anything');
 });

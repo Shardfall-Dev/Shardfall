@@ -153,7 +153,7 @@ export interface Actor {
   hotbar?: ({ k: string; id: string } | null)[];
   /* MP-08h-02: when war mode last ended (houses are placed in peace), and how many houses the account owns in other realms (read at
      the hello; undefined until then, and placing waits for it) */
-  peaceAt?: number; houseAway?: number; houseIn?: string;   // houseIn: MP-08h-04, the house whose lock downs this character was last shown (standing on its floor)
+  peaceAt?: number; houseAway?: number; houseAwayAt?: number; houseIn?: string;   // houseAwayAt: MP-08h-06, world time of the last read of the account's houses elsewhere   // houseIn: MP-08h-04, the house whose lock downs this character was last shown (standing on its floor)
   /* MP-08a: the characters whose speech this one does not hear (server/src/world/ignore.ts); written with the position save */
   ignores?: Ignored[];
   /* MP-05-07: the character's pets as saved (server/src/world/pets.ts PetRow), refreshed from the live ones (petRows) */
@@ -2237,14 +2237,16 @@ export class World {
   }
 
   /* the gateway read how many houses the account owns in other realms */
-  setHouseAway(characterId: string, n: number) { const a = this.actors.get(characterId); if (a) a.houseAway = Math.max(0, Math.floor(n) || 0); }
+  setHouseAway(characterId: string, n: number) { const a = this.actors.get(characterId); if (a) { a.houseAway = Math.max(0, Math.floor(n) || 0); a.houseAwayAt = this.now; } }
+  /* MP-08h-06 (review H1): the gateway reads the account's houses in other realms again (setHouseAway when it answers) */
+  houseAwayCheck: (characterId: string) => void = () => {};
   /* the houses this character placed whose rows are not in the database yet, and (MP-08h-03) the standing houses this character
      changed since the database last had them: every write of the character carries them */
   houseWrites(characterId: string): House[] { const out: House[] = []; for (const m of this.houses.values()) for (const h of m.values()) if (h.pending ? h.pending.by === characterId : h.dirtyBy.has(characterId) && h.rev > h.saved) out.push(h); return out; }
   hasPendingHouse(characterId: string) { for (const m of this.houses.values()) for (const h of m.values()) if (h.pending && h.pending.by === characterId) return true; return false; }
   /* a write carrying these houses (as they were at revision rev) committed */
   housesWritten(list: { id: string; realmId: string; rev: number }[]) {
-    for (const w of list) { const h = this.housesOf(w.realmId).get(w.id); if (!h) continue; if (h.pending) h.pending = null; if (w.rev > h.saved) h.saved = w.rev; if (h.saved >= h.rev) h.dirtyBy.clear(); if (h.xfer && h.saved >= h.xfer.at) { const T = (h.xfer as any).trade; if (T) { this.houseTradeLinks.delete(T.A.characterId); this.houseTradeLinks.delete(T.B.characterId); } h.xfer = null; } }   // MP-08h-06: a transfer (or a sale through trade) is the database's now
+    for (const w of list) { const h = this.housesOf(w.realmId).get(w.id); if (!h) { this.houseTradeLinks.delete(w.id); continue; } if (h.pending) h.pending = null; if (w.rev > h.saved) h.saved = w.rev; if (h.saved >= h.rev) h.dirtyBy.clear(); if (h.xfer && h.saved >= h.xfer.at) { this.houseTradeLinks.delete(h.id); h.xfer = null; } }   // MP-08h-06: a transfer (or a sale through trade) is the database's now
   }
   /* the database refused the row (the account already owns a house elsewhere): the house comes down and the deed goes back to its
      placer's pack (or bank if the pack cannot take it), on the very actor the gateway is writing, in the world or already gone from
@@ -7369,7 +7371,8 @@ export class World {
         const B = this.actors.get(otherOf(t, characterId).id) || null;
         const why = this.houseTradeWhy(h, a, B, true); if (why) return why;
         const o = this.houseOffers.get(h.id); if (o && o.until >= this.now) return HOUSE_TRADE_LINES.offerLive;
-        me.house = { id: h.id, fp: this.houseTradeFp(h) };
+        me.house = { id: h.id, fp: this.houseTradeFp(h), at: this.now };
+        if (B) this.houseAwayCheck(B.characterId);   // review H1: the buyer's houses in other realms read again; the commit waits for it
         this.tradeChanged(t); return null;
       }
       case 'unhouse': {
@@ -8576,6 +8579,7 @@ export class World {
         if (!s.house) continue;
         const h = this.housesOf(G.realmId).get(s.house.id); if (!h) return undoAccept(HOUSE_TRADE_LINES.gone);
         const why = this.houseTradeWhy(h, G, R, false); if (why) return undoAccept(why);
+        if (!(R.houseAwayAt !== undefined && R.houseAwayAt >= (s.house.at ?? Infinity))) { this.houseAwayCheck(R.characterId); s.house.at = this.now; return undoAccept('Checking that ' + this.tradeName(R) + ' can take a house. Accept again in a moment.'); }   // review H1
       }
       /* UOR-3g: each keeps at most the follower limit after the trade (a ridden horse is a follower; stabled pets are not) */
       const pa = (t.a.pets || []).length, pb = (t.b.pets || []).length;
@@ -8637,8 +8641,8 @@ export class World {
        placed a house in another realm meanwhile) the whole trade is put back (houseTradeRefused) */
     for (const x of houseMoves) {
       const h = this.housesOf(A.realmId).get(x.house);
-      if (h && h.xfer) { h.xfer.tx = tradeRow ? tradeRow.tx : null; h.xfer.txBy = A.characterId; (h.xfer as any).trade = Object.assign((h.xfer as any).trade || {}, { A, B, snapA, snapB, petsA0, petsB0, petStates, id: t.id }); }
-      this.houseTradeLinks.add(A.characterId); this.houseTradeLinks.add(B.characterId);
+      if (h && h.xfer) { h.xfer.tx = tradeRow ? tradeRow.tx : null; h.xfer.txBy = A.characterId; (h.xfer as any).trade = Object.assign((h.xfer as any).trade || {}, { A, B, snapA, snapB, petsA0, petsB0, petStates, id: t.id, after: this.houseTradeState(A, B) }); }
+      this.houseTradeLinks.set(x.house, [A.characterId, B.characterId]);
       this.houseOffers.delete(x.house); this.stats.housesTraded++; this.stats.housesTransferred++;
     }
     this.onPair(A, B, 'trade');
@@ -8667,10 +8671,15 @@ export class World {
   /* ---------- MP-08h-06 (UOR-3g): a house through the trade window (docs/server/TRADE.md "Houses") ----------
      The owner's standing house goes on its side as a title deed; on the commit it passes as a transfer does (houseAccept): lists
      cleared, a new lock, two keys for the new owner, the contents, purse and clocks kept. */
-  private houseTradeLinks = new Set<string>();
-  /* a trader whose house sale is not in the database yet: no value command until it is (the gateway refuses them), so the trade
-     can be put back exactly if the database refuses the house */
-  houseTradeOwed(characterId: string) { return this.houseTradeLinks.has(characterId); }
+  private houseTradeLinks = new Map<string, string[]>();   // house id → its two traders, until the trade's write commits
+  /* a trader whose house sale is not in the database yet: nothing that can change its belongings until it is (the gateway refuses
+     every such message), so the trade can be put back exactly if the database refuses the house */
+  houseTradeOwed(characterId: string) { for (const l of this.houseTradeLinks.values()) if (l.includes(characterId)) return true; return false; }
+  /* what both traders hold, to see at a refusal that nothing moved through them since the commit (review H1) */
+  private houseTradeState(A: Actor, B: Actor) {
+    const box = (c: any) => c.items.map((i: any) => (i.sid || '') + ':' + i.id + ':' + i.qty).sort().join(',');
+    return [A, B].map(o => [o.ghost ? 1 : 0, o.ch ? box(o.ch.pack) : '', o.ch ? box(o.ch.bank) : '', (o.pets || []).map(r => r.id).sort().join(','), o.ch && o.ch.mount ? 1 : 0].join('|')).join('#');
+  }
   /* why `G` cannot sell or give house `h` to `R` now (offer: at the offer, when an unsaved house is refused too) */
   private houseTradeWhy(h: House, G: Actor, R: Actor | null, offer: boolean): string | null {
     if (h.owner !== G.characterId || this.roleIn(h, G) !== 'owner') return HOUSE_TRADE_LINES.notMine;
@@ -8679,8 +8688,9 @@ export class World {
     if (R) for (const x of this.housesOf(R.realmId).values()) if (x.account === R.accountId && x.id !== h.id) mine++;
     if (R && R.accountId === G.accountId) mine = 0;   // between two characters of one account the house stays the account's one
     void offer;
-    return HS.transferRefusal({ role: this.roleIn(h, G), dead: G.ghost, target: !!R, self: !!R && R.characterId === G.characterId, targetDead: !!R && R.ghost,
+    const why = HS.transferRefusal({ role: this.roleIn(h, G), dead: G.ghost, target: !!R, self: !!R && R.characterId === G.characterId, targetDead: !!R && R.ghost,
       dist: 0, targetHouses: mine, targetKnown: !!R && R.houseAway !== undefined, ...this.handsOf(h) });
+    return why === 'They cannot take a house now.' || why === 'They cannot take a house just now. Try again in a moment.' ? 'They cannot take a house right now.' : why;   // review L4: one line, never whether their account owns one
   }
   private houseTradeShown(h: House): HouseTradeView {
     const now = this.houseClock(h.realmId), plan = HS.plan(h.plan), fee = HS.upkeep(h.plan), purse = Math.max(0, Math.floor(h.up.purse || 0));
@@ -8729,7 +8739,7 @@ export class World {
     HS.visit(h.up, this.houseClock(h.realmId));
     const keys = this.houseKeys(R, h);   // the receiver's snapshot puts them back with the rest
     h.rev++; h.dirtyBy = new Set([R.characterId]); this.upWritten.set(h.id, this.upKey(h.up));
-    h.xfer = { by: R.characterId, at: h.rev, tx: null, keys: [], prev };
+    h.xfer = { by: R.characterId, at: h.rev, tx: null, keys: [], prev, trade: { up: before.up, up0: before.up0 } };
     return [{ house: h.id, plan: h.plan, name: h.name, from: G.characterId, to: R.characterId, keys }];
   }
   /* the database refused a traded house (the receiver's account owns a house elsewhere): the whole trade is put back as it was
@@ -8738,14 +8748,19 @@ export class World {
   private houseTradeRefused(h: House): boolean {
     const x = h.xfer as any; if (!x || !x.trade) return false;
     const T = x.trade, A: Actor = T.A, B: Actor = T.B, p = x.prev;
+    /* review H1: something changed what they hold since the commit (a death, a thief, a message the gateway did not hold back): putting
+       the snapshots back could copy it, so memory is not trusted: the process stops serving and saving, and the database (which holds
+       the state from before the trade) is the truth */
+    if (this.houseTradeState(A, B) !== T.after) { this.houseTradeLinks.delete(h.id); this.stats.undoFailed++; this.onUndoFailed(A.characterId, new UndoFailed(A.characterId, new Error('a refused house trade cannot be put back: a trader\'s belongings changed since the commit'))); return true; }
     for (const [o, s0] of [[A, T.snapA], [B, T.snapB]] as [Actor, any][]) { if (!o.ch) continue; o.ch.pack = s0.pack; o.ch.bank = s0.bank; o.ch.pack.ver = (o.ch.pack.ver || 0) + 1; o.ch.bank.ver = (o.ch.bank.ver || 0) + 1; }
     A.pets = T.petsA0; B.pets = T.petsB0;
     for (const [c, st] of T.petStates as [Creature, PetState][]) { c.pet = st; const pp = this.populations.get(c.realmId); if (pp) pp.reown(c); }
     if (x.tx && this.ledger) this.ledger.dropCharacter(x.txBy || A.characterId, x.tx);
     const R = x.by === A.characterId ? A : B, G = R === A ? B : A;
-    Object.assign(h, { owner: p.owner, account: p.account, ownerName: p.ownerName, lists: p.lists, flags: p.flags, rev: p.rev, xfer: null }); h.saved = Math.max(h.saved, p.rev); h.dirtyBy.clear();
+    Object.assign(h, { owner: p.owner, account: p.account, ownerName: p.ownerName, lists: p.lists, flags: p.flags, rev: p.rev, xfer: null, up: T.up }); h.saved = Math.max(h.saved, p.rev); h.dirtyBy.clear();
+    if (T.up0 === undefined) this.upWritten.delete(h.id); else this.upWritten.set(h.id, T.up0);   // review L2
     R.houseAway = Math.max(1, R.houseAway ?? 0);
-    this.houseTradeLinks.delete(A.characterId); this.houseTradeLinks.delete(B.characterId);
+    this.houseTradeLinks.delete(h.id);
     this.stats.housesRefused++; this.stats.housesTraded = Math.max(0, this.stats.housesTraded - 1);
     try {
       const ev = { k: 'house', op: 'add', h: this.houseView(h) }; for (const v of this.actors.values()) if (v.viewing && v.realmId === h.realmId) this.sink(v, 'combat', ev);

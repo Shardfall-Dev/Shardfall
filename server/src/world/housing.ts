@@ -238,8 +238,10 @@ export class PgHouseStore implements HouseStore {
   }
   async updateIn(c: Tx, h: House) {
     try {
-      await c.query(`update game.houses set name = $3, lists = $4::jsonb, flags = $5::jsonb, upkeep = $7::jsonb, rev = $6, owner_id = $8, account_id = $9, updated_at = now() where id = $1 and realm_id = $2 and rev < $6`,
+      const r = await c.query(`update game.houses set name = $3, lists = $4::jsonb, flags = $5::jsonb, upkeep = $7::jsonb, rev = $6, owner_id = $8, account_id = $9, updated_at = now() where id = $1 and realm_id = $2 and rev < $6`,
         [h.id, h.realmId, h.name, listsRow(h), flagsRow(h), h.rev, upkeepRow(h), h.owner, h.account]);   // MP-08h-05: the upkeep with the rest; MP-08h-06: the owner (a transfer)
+      /* MP-08h-06 (review M1): a change of owner must land, or nothing of the write may (the gold and keys that went with it) */
+      if (h.xfer && !r.rowCount) throw new Error('a house changing hands was not written (no row at an older revision): the write is refused');
     } catch (e) {   // MP-08h-06: a transfer to an account that owns a house elsewhere (houses_one_per_account): refused like a second placing
       if ((e as any)?.code === '23505' && String((e as any)?.constraint || '').includes('one_per_account')) throw new HouseTaken(h.id, h.owner);
       throw e;
@@ -274,7 +276,7 @@ export class MemoryHouseStore implements HouseStore {
   }
   async updateIn(_c: Tx, h: House) {
     if (this.fail) throw new Error('the database is not reachable');
-    const r = this.rows.find(x => x.id === h.id && x.realm_id === h.realmId); if (!r || r.rev >= h.rev) return;
+    const r = this.rows.find(x => x.id === h.id && x.realm_id === h.realmId); if (!r || r.rev >= h.rev) { if (h.xfer) throw new Error('a house changing hands was not written'); return; }   // review M1
     if (r.account_id !== h.account && this.rows.some(x => x !== r && x.account_id === h.account)) throw new HouseTaken(h.id, h.owner);   // MP-08h-06: the unique index
     Object.assign(r, { owner_id: h.owner, account_id: h.account, owner_name: h.ownerName, name: h.name, lists: JSON.parse(listsRow(h)), flags: JSON.parse(flagsRow(h)), upkeep: JSON.parse(upkeepRow(h)), rev: h.rev });
   }

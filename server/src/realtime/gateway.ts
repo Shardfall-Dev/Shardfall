@@ -111,7 +111,7 @@ export const VALUE = { maxWaiting: 8, rememberIds: 64, rememberMs: 10 * 60_000, 
   retryKeyMin: 16 };   // a request id this long (a UUID, a random token) is a retry key, remembered across reconnects; shorter ids are per-connection labels
 const SAVING = 'The server is still saving your last change. Try again in a moment.';
 type Outcome = 'queued' | 'pending' | 'saved' | 'unsaved';
-interface Link { a: Actor; b: Actor }   // MP-06-02: the two traders of a completed trade, until it is in the database
+interface Link { a: Actor; b: Actor; refused?: boolean }   // refused: MP-08h-06, the database refused a house in it and the world put the trade back   // MP-06-02: the two traders of a completed trade, until it is in the database
 interface ValueState { busy: boolean; waiting: Array<() => void>; failed: boolean; awaiting: { id?: string; what: string }[]; seen: Map<string, { o: Outcome; what: string; at: number }> }
 const NOTICE = 'Walking, creatures, combat, items, banks and shops are server-authoritative: the server decides where everyone is, what the wildlife does, every blow, every item and every coin, and trades between players.';
 
@@ -141,6 +141,10 @@ export class Gateway implements PageWorld {
     world.onUndoFailed = (id: string, e: Error) => { this.undone(id, e); };   // MP-05-04: a stroke is a command run by the world tick
     world.onPair = (a: Actor, b: Actor, what: 'trade' | 'steal') => this.tradeDone(a, b, what);   // MP-05-08b: a theft between characters is written the same way   // MP-06-02: a completed trade, both characters as one write
     world.pairBlock = (a: Actor, b: Actor) => this.pairBlocked(a, b);
+    world.houseAwayCheck = id => {   // MP-08h-06 (review H1): a house offered in a trade: the receiver's houses in other realms read again
+      const a = world.actors.get(id), store = this.houseStore; if (!a || !store) return;
+      store.elsewhere(a.accountId, a.realmId).then(n => { if (world.actors.get(id) === a) world.setHouseAway(id, n); }, e => this.log.warn({ err: (e as Error).message, character: id }, 'reading the account\'s houses failed'));
+    };
     world.charBusy = id => this.links.has(id);   // MP-08h-05 (review L1): the upkeep pass leaves an owner with an unsaved trade for the next hour
     world.onTrade = t => this.log.info({ character: t.characterId, op: t.op, keeper: t.keeper, itemDef: t.itemDef, qty: t.qty, gold: t.gold }, 'counter');
   }
@@ -354,6 +358,7 @@ export class Gateway implements PageWorld {
         if (withVendors) this.world.vendorsFailed(id);   // UOR-4a: the vendors keep what the database holds as their base
         if (g) { g.failed(); this.retryGround(w, true); } if (this.refusedWrite(e, a.realmId)) return;
         if (isHouseTaken(e)) {   // MP-08h-02: the deed goes back and the items are written again at once, without the house: not a database failure
+          if (link && b) (link as Link).refused = true;   // MP-08h-06: a house sold through the trade: the world puts the whole trade back
           this.world.houseRefused(e.houseId, a); this.log.warn({ character: id, house: e.houseId }, 'a house was refused: the account already owns one');
           if (!this.gone(a)) { void this.saveItems(a); return; }
         }
@@ -423,6 +428,7 @@ export class Gateway implements PageWorld {
     const link: Link = { a, b }; this.links.set(a.characterId, link); this.links.set(b.characterId, link);
     void this.saveItems(a).then(ok => {
       const told = what === 'steal' ? [a] : [a, b];   // MP-05-08b: an unnoticed theft is never announced to the one robbed (security review)
+      if (link.refused) return;   // MP-08h-06 (review L1): the trade was put back and both were told so: no 'saved' or 'unsaved' for it
       if (ok) { for (const x of told) this.toChar(x.characterId, { k: 'saved', what }); return; }
       if (this.fenced || this.stopping) return;
       for (const x of [a, b]) {
@@ -725,6 +731,9 @@ export class Gateway implements PageWorld {
     if (!c.characterId) return this.error(c, 'hello_first', 'Say hello with a character first.', m.id);
     if (m.type === 'say') return this.say(c, m.p.t, m.id);
     if (m.type === 'ignore') return this.ignore(c, m.p.op as 'add' | 'remove', m.p.id as string, m.id);   // MP-08a
+    /* MP-08h-06 (review H1): until a house sold through the trade window is in the database, its two traders only walk, talk and read:
+       nothing else they send runs, so if the database refuses the house the trade is put back exactly */
+    if (c.characterId && m.type !== 'move' && m.type !== 'help' && m.type !== 'party' && this.world.houseTradeOwed(c.characterId)) return this.send(c, 'combat', { k: 'refused', what: m.type, reason: 'Your house trade is still being saved. Try again in a moment.' }, m.id, true);
     if (m.type === 'guild') {   // MP-08c: members hear the guild from the world; only a refusal is answered here
       const why = this.world.guild(c.characterId, m.p as any);
       if (why) { this.world.metrics.reject('refused:guild'); this.send(c, 'combat', { k: 'refused', what: 'guild', reason: why }, m.id, true); }

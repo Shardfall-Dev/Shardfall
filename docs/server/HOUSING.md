@@ -257,8 +257,12 @@ Design section 8. Rules in `shared/housing.js` (`demolishRefusal`, `transferRefu
   offer per house, and a refusal never says whether someone's account owns a house (L2). Left low: a transfer back and forth changes
   the locks for free (it needs two accounts working together); a transfer the database refuses marks the taker's account as owning a
   house until their next hello.
-- **Not built here**: the title deed in the trade window (UOR-3g's own sale through trade; it touches `server/src/world/trade.ts`,
-  which the pet trade in #465 changes); key copies; offline houses (#460).
+- **Sale through the trade window** (the title deed, UOR-3g): built; rules, durability and the security review in
+  [TRADE.md](TRADE.md) "Houses". Security review (house trade): fixed H1 (a refused trade is put back only if nothing moved through the
+  traders since the commit, every other message is held meanwhile, the receiver's houses elsewhere are read again at the offer), M1
+  (an owner change must hit its row), lows L1 to L4 (no "saved" for a trade put back, the upkeep put back, the hold released if the
+  house is gone, one refusal line).
+- **Not built here**: key copies; offline houses (#460).
 
 ## Open
 

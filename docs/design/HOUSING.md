@@ -229,8 +229,8 @@ about four weeks if the bank runs dry, or three months if not.
 
 Built in MP-08h-06 (online): demolish, transfer and the buy-back, with two choices made while building: demolish also needs no hired
 vendors and nothing owed, and gives the upkeep purse's gold back to the owner; a transfer offer waits 30 s for the other's Accept. The
-title deed in the trade window is not built yet (it waits on the trade changes in line); until then a house is sold by demolishing it
-and trading or selling the deed. [docs/server/HOUSING.md](../server/HOUSING.md) "Demolish, transfer, buy-back".
+title deed in the trade window is built too: a standing house is sold or given furnished, with the items and gold in one write
+([TRADE.md](../server/TRADE.md) "Houses"). [docs/server/HOUSING.md](../server/HOUSING.md) "Demolish, transfer, buy-back".
 
 ## 9. How it fits the rest
 
