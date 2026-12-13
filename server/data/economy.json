@@ -956,7 +956,9 @@
    "wooden_shield",
    "buckler",
    "repairkit",
-   "strap"
+   "strap",
+   "fn_workbench",
+   "fn_hearth"
   ],
   "fishmonger": [
    "fish",
