@@ -201,6 +201,28 @@ Progress saves to the browser's local storage. If a save cannot be read, the sta
 - `tests/gm-smoke/clips.py` — gear graphics beyond idle (Stage 6b) in Chrome: every weapon, armour set, clip, direction and body through the real renderer; art gaps graded against `tests/gm-smoke/clips_baseline.json`: `python3 tests/gm-smoke/clips.py Shardfall_v0.131.html [chrome] [--shots DIR] [--update-baseline]`
 - `tests/los-smoke/run.py` — line of sight in Chrome through real mouse, touch and key events at desktop and phone sizes: a held spell (at a creature and at the ground), a bow shot, the Attack button's aim assist and the Q target cycle are refused behind a wall and work in the open, with the wall both placed by the test and a real building wall found in the world: `python3 tests/los-smoke/run.py Shardfall_v0.120.html`
 
+## vNEXT — Home crafting stations: a forge, an anvil, a workbench, an alchemy table and a hearth in your own house
+
+Second step of SBX-1 (`docs/design/SANDBOX_AUDIT_2.md`), on top of the furniture step: a house can hold its own crafting stations, as in
+the era, offline and online. Design: `docs/design/FURNITURE.md` (SBX-1b).
+
+- **Five stations** (`src/furniture.js`, `SF.FURN.STATIONS`): a small forge and an anvil (Blacksmithy 50 and 40, made at an anvil with
+  tongs from iron bars), a workbench (Carpentry 40), an alchemy table (Tinkering 45) and a stone hearth (Carpentry 60). Or buy them:
+  smiths sell the forge and anvil (miners the anvil), carpenters and bowyers the workbench and hearth, tinkers the workbench,
+  apothecaries the alchemy table (900, 600, 350, 450 and 700 gold: dearer than making one, and a gold sink). Like all furniture they
+  are tradeable, never bought back by merchants, and turn and nudge in the Storage window.
+- **Locked down** in a house, each is that kind of crafting station (forge, anvil, workbench, alchemy still, cooking fire) for the
+  house's owner, co-owners and friends while they stand inside it, never through a wall. An anvil still needs a forge within 2 m, so a
+  home smithy is both. Visitors are told "Only the owner, co-owners and friends of this house may work there." The craft window says
+  "Your forge and anvil", "Your workbench" and so on.
+- **Online** the server is the judge (`World.homeStations`, `stationsOf(realm, actor)`); the `things` view tells each person inside
+  whether they may (`w: 1`). No protocol version change, no migration, no save change. Shops in `server/data/economy.json` re-exported.
+- Art: the game's own paintings (the mine forge, the anvil, the interiors' workbench, the town alchemy table, the inn fireplace).
+  5 backpack icons in pack v1.0.9 (`tools/furniture/make_icons.py`). No Ludo credits, no Blender.
+- Not in this step: a loom (there is no painting of one, and no yarn or weaving to do at it yet).
+- Tests: `tests/server/unit/housing.test.ts` (SBX-1b), `tests/housing-smoke/furniture.py` (a home smithy, through the wall, someone
+  else's house, the shops), `tests/backpack-smoke/icons.py` (pack v1.0.9, 326 icons).
+
 ## vNEXT — Furniture: carpenters furnish houses, and pieces can be turned and moved
 
 First step of SBX-1 from the second sandbox audit (`docs/design/SANDBOX_AUDIT_2.md`), under the owner's standing "full blast" go-ahead:
@@ -219,7 +241,7 @@ houses stood empty because Carpentry made no furniture. Now it does, offline and
   the spot in the row's x, y (`docs/server/HOUSING.md`); the `things` view carries `r`. No protocol version change, no migration.
 - **Offline**: the facing rides the item in the house's save (format 11 unchanged; older saves load as they are).
 - 25 new backpack icons (pack v1.0.8, cut from the same paintings by `tools/furniture/make_icons.py`). No Ludo credits spent.
-- Not in this step: home crafting stations (forge, anvil, loom, oven) as lock downs (SBX-1b); furniture as containers.
+- Not in this step: home crafting stations (SBX-1b, the section above); furniture as containers.
 - Tests: `tests/server/unit/housing.test.ts` (SBX-1a: protocol, recipes, turn and nudge, journal, restart),
   `tests/housing-smoke/furniture.py` (run by `tests/housing-smoke/run.py`: crafted, drawn as itself, turned, nudged, stopped by the
   wall, released, save and reload, the online view).

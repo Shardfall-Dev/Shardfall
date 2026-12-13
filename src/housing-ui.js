@@ -163,7 +163,7 @@ function hsNews(p) {
   if (p.op === 'done') { HSU.rekeyArm = false; HSU.demolishArm = false; HSU.giveArm = null; if (p.msg) log(p.msg, '#7ee08a'); return; }
   if (p.op === 'offer') { if (typeof p.id === 'string') { hsOfferShow(p); log((p.from || 'Someone') + ' offers you ' + (p.name || 'a house') + '.', '#e8d8b0'); } return; }   /* MP-08h-06 */
   /* MP-08h-04: the house's lock downs and secure containers where they stand (everyone), and the storage window (you) */
-  if (p.op === 'things') { if (typeof p.id === 'string' && Array.isArray(p.t)) { HSU.things.set(p.id, p.t.slice(0, 600)); if (typeof fnShow === 'function') fnShow('on:' + p.id, HSU.things.get(p.id)); } return; }   // SBX-1a: its furniture stands as itself   // shown on coming in (may come before the house itself)
+  if (p.op === 'things') { if (typeof p.id === 'string' && Array.isArray(p.t)) { HSU.things.set(p.id, p.t.slice(0, 600)); if (typeof fnShow === 'function') fnShow('on:' + p.id, HSU.things.get(p.id), p.w === 1); } return; }   // SBX-1a: its furniture stands as itself   // shown on coming in (may come before the house itself)
   if (p.op === 'storage') { if (!p.s || typeof p.s.id !== 'string') return; HSU.store = p.s; HSU.storeErr = ''; if (typeof PANEL !== 'undefined' && PANEL === 'hstore') renderPanel(true); return; }
   /* MP-08h-05: a week paid, a week that could not be paid, a warning at login, the fall */
   if (p.op === 'upkeep') { if (p.msg) log(String(p.msg), p.warn || /fallen|owes|could not|not seen/.test(String(p.msg)) ? '#ffb070' : '#e8d8b0'); if (typeof PANEL !== 'undefined' && PANEL === 'hsign' && HSU.signFor === p.id) hsSend('house', { op: 'sign', id: p.id }); return; }

@@ -931,7 +931,7 @@ test('SBX-1a: furniture is crafted by Carpentry (and Tailoring, Tinkering), is t
   const F = SF.FURN; assert.ok(F.LIST.length >= 20);
   for (const [id] of F.LIST) {
     const d = SF.ITEMS[id], r = SF.RECIPE[id]; assert.ok(d && d.trade && d.nosell && d.cat === 'furniture', id);
-    assert.ok(r && r.out === id && r.station === 'bench' && ['carpentry', 'tailoring', 'tinkering'].includes(r.skill), id + ' recipe');
+    assert.ok(r && r.out === id && (r.station === 'bench' || (F.stationOf(id) && r.station === 'anvil' && r.skill === 'blacksmithy')) && ['carpentry', 'tailoring', 'tinkering', 'blacksmithy'].includes(r.skill), id + ' recipe');   // SBX-1b: the smith makes the forge and anvil at an anvil
     for (const k of Object.keys(r.inputs)) assert.ok(SF.ITEMS[k], id + ' input ' + k);
     assert.equal(H.downRefusal({ role: 'owner', inside: true, plan: 'cottage_timber', used: { down: 0, secure: 0 }, it: { id, qty: 1 }, def: d }), null, id + ' locks down');
   }
@@ -975,4 +975,37 @@ test('SBX-1a: the owner turns and nudges a locked-down piece; those inside see i
   for (const r of store.rows) { r.owner_id = uid(); r.account_id = uid(); }
   const { w: w2 } = hworld(store); await w2.loadHouses('realm');
   const t2 = w2.housesOf('realm').get(h.id)!.store.get(chair.sid)!; assert.equal(t2.it.fr, 1); assert.equal(t2.x, t.x);
+});
+
+/* ---------- SBX-1b: home crafting stations (src/furniture.js SF.FURN.stationOf) ---------- */
+test('SBX-1b: five pieces are home stations, sold by keepers, dearer to buy than their materials', () => {
+  const F = SF.FURN; assert.equal(F.STATIONS.map((id: string) => F.stationOf(id)).join(), 'forge,anvil,bench,still,fire');
+  for (const id of F.STATIONS) {
+    const r = SF.RECIPE[id], mats = Object.entries(r.inputs).reduce((t: number, [k, q]: any) => t + (SF.PRICES[k] || 0) * q, 0);
+    assert.ok(SF.PRICES[id] > mats, id + ' costs more to buy than to make'); assert.ok(SF.ITEMS[id].nosell, id + ' is never sold to a merchant');
+    assert.ok(Object.values(ECO.shops).some((l: any) => l.includes(id)), id + ' is sold online');
+  }
+  assert.ok(F.stationUser('owner') && F.stationUser('coowner') && F.stationUser('friend') && !F.stationUser('anyone') && !F.stationUser('banned'));
+  assert.equal(F.stationOf('fn_chair'), null);
+});
+
+test('SBX-1b: a locked-down forge and anvil serve the owner and friends inside the house, never a visitor or anyone outside', async () => {
+  const env = await stored(62); const { w, a, h, s, out } = env; inside(w, a, s);
+  const fo = giveItem(a, 'fn_forge'); a.s.x = s.x + 1.5; (w as any).place(a); assert.equal(w.house('Lord', { op: 'down', id: h.id, item: fo.sid }), null);
+  const an = giveItem(a, 'fn_anvil'); a.s.x = s.x + 2.7; (w as any).place(a); assert.equal(w.house('Lord', { op: 'down', id: h.id, item: an.sid }), null);
+  await commit(env, 'Lord');
+  const dagger = SF.RECIPE.dagger, ww = w as any;
+  a.s.x = s.x + 2.2; a.s.y = s.y + 3.6; ww.place(a);
+  const mine = w.homeStations(a); assert.equal(mine.ok.map(t => t[0]).sort().join(), 'anvil,forge'); assert.equal(mine.no.length, 0);
+  const sn = ww.stationForA(a, w.stationsOf('realm', a), dagger); assert.ok(sn.st && sn.st[0] === 'anvil', 'the owner smiths at home: ' + sn.why);
+  assert.equal(lastHouse(out, a, 'things').w, 1, 'the owner is told the stations are for them');
+  const f = hjoin(w, 'Pal', s.st.x, s.st.y); h.lists.friends.push('Pal'); f.s.x = a.s.x; f.s.y = a.s.y; ww.place(f);
+  assert.ok(ww.stationForA(f, w.stationsOf('realm', f), dagger).st, 'a friend may work there');
+  const v = hjoin(w, 'Visitor', s.st.x, s.st.y); v.s.x = a.s.x; v.s.y = a.s.y + .2; ww.place(v);
+  const nv = ww.stationForA(v, w.stationsOf('realm', v), dagger); assert.equal(nv.st, null); assert.equal(nv.why, SF.FURN.STATION_NO);
+  assert.equal(w.homeStations(v).ok.length, 0); assert.equal(w.homeStations(v).no.length, 2);
+  ww.houseSeeThings(v); assert.equal(lastHouse(out, v, 'things').w, undefined, 'a visitor is not told they may');
+  a.s.x = s.x + 2.2; a.s.y = s.y - .4; ww.place(a); assert.equal(w.homeStations(a).ok.length, 0, 'never through the wall');
+  assert.match(ww.stationForA(a, w.stationsOf('realm', a), dagger).why, /anvil/);
+  assert.equal(w.stationsOf('realm').length, (ww.res ? ww.res.stations.length : 0), 'without a character, only the world\'s own stations');
 });

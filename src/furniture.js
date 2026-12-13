@@ -10,7 +10,9 @@
    icon. Its facing is the item's own prop `fr` (0 when it has none), so it is saved with the item everywhere: the offline save's
    house, the server's game.house_items row. Merchants do not buy furniture (nosell): it is made for homes and for other players.
    The art is the town kit's and the interiors' own paintings (src/envkit-art*.js; src/furniture-ui.js draws them): a facing is a
-   painting, or a painting mirrored (in the 2:1 isometric view a left-right mirror is the same piece turned a quarter). */
+   painting, or a painting mirrored (in the 2:1 isometric view a left-right mirror is the same piece turned a quarter).
+   SBX-1b: five of the pieces are home crafting stations (a small forge, an anvil, a workbench, an alchemy table, a stone hearth):
+   made by crafters or bought from keepers, and once locked down they are stations for the house's owner, co-owners and friends. */
 (function (root) {
 const SF = root.SF; if (!SF || !SF.ITEMS || SF.FURN) return;
 
@@ -44,15 +46,24 @@ F.LIST = [
   ['fn_rug_red', 'Bordered red rug', 4, 'tailoring', 35, 55, { cloth: 8 }, B('td_inn_rug'), { flat: true, anchor: [54, 28] }],
   ['fn_dress_form', 'Dress form', 6, 'tailoring', 45, 65, { cloth: 3, pine: 2 }, [['td_dress_form']]],
   ['fn_candelabra', 'Candelabra', 5, 'tinkering', 40, 60, { ironbar: 2, ironshard: 2 }, [['td_candelabra']]],
-  ['fn_mirror', 'Standing mirror', 8, 'tinkering', 60, 80, { ironbar: 2, pine: 3 }, B('kp_mirror')]];
-const TOOL = { carpentry: 'knife', tailoring: 'sewkit', tinkering: 'tongs' };
+  ['fn_mirror', 'Standing mirror', 8, 'tinkering', 60, 80, { ironbar: 2, pine: 3 }, B('kp_mirror')],
+  /* SBX-1b: home crafting stations. opts.station: the kind of crafting station it is once locked down in a house (game.js STATIONS,
+     server craft.ts stationFor), for the house's owner, co-owners and friends only (F.stationUser); opts.at: where it is made (the
+     forge and anvil at an anvil with a forge alongside, as smiths make everything else); opts.price: what a keeper asks for it (the
+     shops in src/furniture-ui.js F.SHOPS), above what its materials are worth so buying is the dearer road and a gold sink. */
+  ['fn_forge', 'Small forge', 30, 'blacksmithy', 50, 75, { ironbar: 12, pine: 6 }, B('forge_hearth'), { station: 'forge', at: 'anvil', price: 900 }],
+  ['fn_anvil', 'Anvil', 25, 'blacksmithy', 40, 65, { ironbar: 10 }, B('anvil_stump'), { station: 'anvil', at: 'anvil', price: 600 }],
+  ['fn_workbench', 'Workbench', 18, 'carpentry', 40, 60, { pine: 14, ironshard: 4 }, B('int_workbench'), { station: 'bench', price: 350 }],
+  ['fn_alchemy', 'Alchemy table', 10, 'tinkering', 45, 65, { pine: 6, ironbar: 1, vial: 4 }, B('td_alchemy_table'), { station: 'still', price: 450 }],
+  ['fn_hearth', 'Stone hearth', 35, 'carpentry', 60, 80, { pine: 10, ironbar: 4 }, B('td_inn_fireplace'), { station: 'fire', price: 700 }]];
+const TOOL = { carpentry: 'knife', tailoring: 'sewkit', tinkering: 'tongs', blacksmithy: 'tongs' };
 F.BY = {};
 for (const [id, n, kg, skill, min, diff, inputs, facings, o] of F.LIST) {
-  const opts = o || {}, price = Math.round(Object.entries(inputs).reduce((a, [k, q]) => a + (SF.PRICES[k] || 2) * q, 0) * 1.5 + diff);
-  F.BY[id] = { id, n, skill, facings, flat: !!opts.flat, anchor: opts.anchor || null };
+  const opts = o || {}, price = opts.price || Math.round(Object.entries(inputs).reduce((a, [k, q]) => a + (SF.PRICES[k] || 2) * q, 0) * 1.5 + diff);
+  F.BY[id] = { id, n, skill, facings, flat: !!opts.flat, anchor: opts.anchor || null, station: opts.station || null };
   SF.ITEMS[id] = { id, n, kg, cat: 'furniture', furn: true, trade: true, nosell: true };
   SF.PRICES[id] = price;   // what the piece is worth (a vendor's owner sets the real price); merchants never buy it (nosell)
-  SF.RECIPES.push({ id, name: n, out: id, qty: 1, skill, min, diff, station: 'bench', tool: TOOL[skill], cat: F.CAT, inputs: Object.assign({}, inputs) });
+  SF.RECIPES.push({ id, name: n, out: id, qty: 1, skill, min, diff, station: opts.at || 'bench', tool: TOOL[skill], cat: F.CAT, inputs: Object.assign({}, inputs) });
 }
 if (typeof SF.reindexRecipes === 'function') SF.reindexRecipes(); else SF.RECIPE && F.LIST.forEach(r => { SF.RECIPE[r[0]] = SF.RECIPES.find(x => x.id === r[0]); });
 
@@ -83,6 +94,14 @@ F.arrangeRefusal = o => {
   if (!o.inside || !o.near) return 'Walk up to it.';
   return null;
 };
+/* SBX-1b: home crafting stations. The kind of station a piece is (forge, anvil, bench, still, fire), or null; who may work at one:
+   the house's owner, co-owners and friends (H.roleOf), never visitors or the banned (era: a house's tools were its people's). */
+F.stationOf = id => (F.BY[id] && F.BY[id].station) || null;
+F.STATIONS = F.LIST.filter(r => r[8] && r[8].station).map(r => r[0]);
+F.stationUser = role => role === 'owner' || role === 'coowner' || role === 'friend';
+F.STATION_NO = 'Only the owner, co-owners and friends of this house may work there.';
+/* the keepers who sell the stations (shop role → pieces), the same offline (src/furniture-ui.js) and online (economy.json shops) */
+F.SHOPS = { smith: ['fn_forge', 'fn_anvil'], miner: ['fn_anvil'], carpenter: ['fn_workbench', 'fn_hearth'], workshop: ['fn_workbench', 'fn_hearth'], tinker: ['fn_workbench'], apothecary: ['fn_alchemy'] };
 SF.FURN = F;
 })(typeof globalThis !== 'undefined' ? globalThis : this);
 </script>

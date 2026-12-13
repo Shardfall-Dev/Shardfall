@@ -139,6 +139,10 @@ Design section 6. Rules in `shared/housing.js` (`H.STORE`, `storeItemRefusal`, `
   the floor's x or y axis, refused when the new spot is closer than `SF.FURN.WALL` to the floor's edge (the row's x, y). Both are value
   commands with the same busy rule as release (another character's unsaved change to it refuses), journaled `house.turn` and
   `house.nudge` with no item moves. The `things` view carries `r`, a piece's facing, when it is not 0. Furniture never blocks walking.
+- **Home crafting stations (SBX-1b, `SF.FURN.stationOf`)**: a locked-down small forge, anvil, workbench, alchemy table or stone
+  hearth is a forge, anvil, bench, still or fire for crafting and repairs (`World.stationsOf(realm, actor)`, `homeStations`), only for
+  the house's owner, co-owners and friends (`SF.FURN.stationUser`) standing inside that house. Anyone else in reach of one is refused
+  with `SF.FURN.STATION_NO`. The `things` view carries `w: 1` for those who may. Nothing new is stored: the station is the lock down.
 - **Release goes to the backpack** (not to a loose pile on the floor as the design first said): the item never touches the ground
   row, so a house's contents and the ground never share an item, and a full backpack refuses the release instead of dropping it.
   Loose items dropped on a house floor are ordinary ground piles, but (MP-08h-05) they do not decay while the house stands, up to

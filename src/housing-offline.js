@@ -68,7 +68,7 @@ function hoRaze(h) {
   hsUnbuild(rec); h.rec = null; if (typeof fnClear === 'function') fnClear('off:' + h.id);
 }
 /* SBX-1a: the house's locked-down furniture drawn as the pieces themselves (src/furniture-ui.js) */
-function hoFurn(h) { if (typeof fnShow === 'function') fnShow('off:' + h.id, h.things); }
+function hoFurn(h) { if (typeof fnShow === 'function') fnShow('off:' + h.id, h.things, true); }   // SBX-1b: true, your own stations work for you
 /* whoever stands on the footprint or against its walls steps out to the door */
 function hoClear(h) {
   const rs = hoRects(h), q = HOX.outside(HOX.doorOf(h.plan, h.x, h.y, h.side)), M = HOX.MARGIN;

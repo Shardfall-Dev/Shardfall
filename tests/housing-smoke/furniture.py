@@ -4,6 +4,9 @@
 # piece stands in the world as its painting (a placed piece, depth-sorted), not an icon; the storage window turns it (through
 # its facings, a mirrored painting for the turned side) and nudges it a quarter pace, never into the wall; releasing it takes it
 # out of the world; the facing and the spot survive a save and reload; an online house's things draw the same way.
+# SBX-1b: a small forge and an anvil locked down side by side are a smithy for the house's people while they stand inside (an anvil
+# recipe finds them; the craft window is "Your forge and anvil"), never through the wall, and not for someone else's house; keepers
+# sell the stations; a smith makes an anvil at an anvil.
 # Saves /tmp/furniture_room.png (a furnished cottage) for a look.
 import sys, os
 from playwright.sync_api import sync_playwright
@@ -82,6 +85,28 @@ with sync_playwright() as p:
     r2 = pg.evaluate("""() => { const S = __SF, h = S.HO.list[0]; if (!h) return { none: true }; const bed = h.things.find(t => t.it.id === 'fn_bed'), shown = S.FN_SHOWN.get('off:' + h.id) || [];
       return { bed: bed && { fr: bed.it.fr, x: bed.x, y: bed.y }, total: h.things.length, shown: shown.length }; }""")
     check(r2.get('bed') == r['bed'] and r2.get('total') == r['total'] and r2.get('shown') == r['total'], 'after a reload every piece stands again with its facing and spot', [r, r2])
+    # SBX-1b: home crafting stations
+    r = pg.evaluate("""() => { const S = __SF, P = S.P, SF = S.SF, F = SF.FURN, h = S.HO.list[0], out = {};
+      out.shops = S.SHOPS.smith.includes('fn_forge') && S.SHOPS.smith.includes('fn_anvil') && S.SHOPS.apothecary.includes('fn_alchemy') && (S.SHOPS.workshop || []).includes('fn_workbench');
+      out.kinds = F.STATIONS.map(id => F.stationOf(id)).join(',');
+      S.HO.signFor = h.id; P.x = h.x + 1.2; P.y = h.y + 2.6; const fo = SF.newItem('fn_forge', 1); SF.addItem(P.pack, fo); S.hoDown(fo.uid);
+      P.x = h.x + 2.4; P.y = h.y + 2.6; const an = SF.newItem('fn_anvil', 1); SF.addItem(P.pack, an); S.hoDown(an.uid);
+      out.st = S.STATIONS.filter(s => s.home === 'off:' + h.id).map(s => s.k).sort().join(',');
+      P.x = h.x + 2.4; P.y = h.y + 3.4; const dg = SF.RECIPE.dagger, inn = S.STATIONS.filter(s => s.home);
+      out.inside = !!S.nearestStation(['anvil']) && !!S.nearestStation(['forge']);
+      S.interact(); out.title = (document.querySelector('#panel') || {}).innerText || ''; S.closePanel();
+      const rs = SF_HOUSING.rects(h.plan, h.x, h.y, h.side); let o = null;   // just outside the north wall, within reach of the anvil
+      for (const [dx, dy] of [[2.4, -0.6], [2.4, -0.9], [-0.6, 2.6], [-0.9, 2.6]]) if (!SF_HOUSING.inside(rs, Math.floor(h.x + dx), Math.floor(h.y + dy))) { o = [h.x + dx, h.y + dy]; break; }
+      if (o) { P.x = o[0]; P.y = o[1]; out.outside = S.nearestStation(['anvil']); }
+      P.x = h.x + 2.4; P.y = h.y + 3.4; S.fnShow('off:' + h.id, h.things, false); out.theirs = S.nearestStation(['anvil']); out.why = S.fnStationRefused(['anvil'], true); S.hoFurn(h); out.back = !!S.nearestStation(['anvil']);
+      const ch = { name: 'Smith', skills: { blacksmithy: 1000 }, pack: { items: [SF.newItem('ironbar', 10), SF.newItem('tongs', 1)], ver: 0 } };
+      const plan = SF.craftPlan(ch, ch.pack, SF.RECIPE.fn_anvil, null, null), res = SF.craftAttempt(ch, ch.pack, plan, () => 0, null, {}); out.made = SF.count(ch.pack, 'fn_anvil'); out.at = SF.RECIPE.fn_anvil.station;
+      return out; }""")
+    check(r['shops'] and r['kinds'] == 'forge,anvil,bench,still,fire', 'five home stations; smiths, carpenters and apothecaries sell them', r)
+    check(r['st'] == 'anvil,forge' and r['inside'] and 'Your forge and anvil' in r['title'], 'a locked-down forge and anvil are your smithy while you stand inside', r)
+    check(r.get('outside') is None, 'a home station never works through the wall', r)
+    check(r['theirs'] is None and r['why'] == 'Only the owner, co-owners and friends of this house may work there.' and r['back'], "someone else's house station is refused with the reason", r)
+    check(r['made'] == 1 and r['at'] == 'anvil', 'a smith makes an anvil at an anvil', r)
     # online: the server's things draw the same way, and a house that goes away takes them with it
     r = pg.evaluate("""() => { const S = __SF, P = S.P; const n = S.fnShow('on:test', [{ d: 'fn_bed', x: P.x, y: P.y, r: 1 }, { d: 'dagger', x: P.x, y: P.y }]); const sh = S.FN_SHOWN.get('on:test');
       const id = sh && sh[0][1].id; S.fnClear('on:test'); return { n, id, gone: !S.FN_SHOWN.has('on:test') }; }""")

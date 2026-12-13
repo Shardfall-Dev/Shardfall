@@ -1085,7 +1085,7 @@ function slotLabel(s) { if (!s) return ['+', 'empty']; if (s.k === 'spell') retu
 
 /* ---------- world interaction: gather, skin, fish, loot, NPCs, shrines, stations ---------- */
 function nodeAt(x, y) { const t = tAt(x, y); return NODE[t] ? { kind: 'node', x, y, t, skill: NODE[t], name: NODE_NAME[t] } : abMineNode(x, y, t); }   // v0.77: the King's Mine is mined UO-style, mountain and floor (src/abeerdoom.js)
-function nearestStation(kinds) { let best = null, bd = 9; for (const s of STATIONS) if (kinds.includes(s.k)) { const d = Math.hypot(s.x + .5 - P.x, s.y + .5 - P.y); if (d < bd) { bd = d; best = s; } } return bd <= 2.2 ? best : null; }
+function nearestStation(kinds) { let best = null, bd = 9; for (const s of STATIONS) if (kinds.includes(s.k) && (!s.home || fnStationOk(s))) { const d = Math.hypot(s.x + .5 - P.x, s.y + .5 - P.y); if (d < bd) { bd = d; best = s; } } return bd <= 2.2 ? best : null; }
 function interact() {
   if (AIM) { AIM = null; return; }
   if (P.ghost) { const r = nearestRes(); if (r && Math.hypot(r.x - P.x, r.y - P.y) <= 2.5) return resurrect(); return log('Walk to a shrine or healer to be restored. Follow the golden arrow.'); }
@@ -1103,7 +1103,8 @@ function interact() {
   const stn0 = nearestStation(['forge', 'anvil', 'bench', 'still', 'fire']);
   if (near && !(stn0 && near.kind === 'npc' && Math.hypot(stn0.x + .5 - P.x, stn0.y + .5 - P.y) < dist(near, P))) { P.sel = near; return near.kind === 'corpse' ? openCorpse(near) : talk(near); }
   for (const s of SHRINES) if (Math.hypot(s.x + .5 - P.x, s.y + .5 - P.y) <= 2.2) { P.bound = s.id; log('Your soul is bound to the ' + s.n + '.', '#ffe08a'); return; }
-  const st = nearestStation(['forge', 'anvil', 'bench', 'still', 'fire']); if (st) return openCraft(st.k);
+  const st = nearestStation(['forge', 'anvil', 'bench', 'still', 'fire']); if (st) return openCraft(st.k, !!st.home);
+  if (typeof fnStationRefused === 'function' && fnStationRefused()) return;   // SBX-1b: someone else's house station
   for (let r = 1; r <= 2; r++) for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) { const n = nodeAt(Math.floor(P.x) + dx, Math.floor(P.y) + dy); if (n && n.skill !== 'fishing' && Math.hypot(n.x + .5 - P.x, n.y + .5 - P.y) <= 2) { P.sel = n; return startGather(n); } }
   for (let r = 1; r <= 7; r++) for (let k = 0; k < 16; k++) { const a = k / 16 * Math.PI * 2, x = Math.floor(P.x + Math.cos(a) * r), y = Math.floor(P.y + Math.sin(a) * r); if (tAt(x, y) === T.WA && SF.count(P.pack, 'rod')) { const n = { kind: 'node', x, y, t: T.WA, skill: 'fishing', name: 'fishing water' }; P.sel = n; return startGather(n); } }
   if (sel && sel.kind === 'node') return log('Move closer to the ' + (sel.skill === 'mining' || sel.skill === 'lumberjacking' ? nodeLabel(sel) : sel.name) + '.');
@@ -3686,12 +3687,12 @@ function placeQuayNodes() {
   for (const [x, y] of QUAY_TREES) { tSet(x, y, T.TR); QUAY_NODE.add(y * W + x); }
 }
 const isQuayNode = (x, y) => QUAY_NODE.has(y * W + x);
-const anvilHasForge = a => STATIONS.some(s => s.k === 'forge' && Math.hypot(s.x - a.x, s.y - a.y) <= 2.01);
+const anvilHasForge = a => STATIONS.some(s => s.k === 'forge' && (!s.home || fnStationOk(s)) && Math.hypot(s.x - a.x, s.y - a.y) <= 2.01);
 /* the station a recipe needs, in reach; null with a reason otherwise */
 function craftStation(r) {
   if (r.station === 'any') { if (r.insc) { const sp = SF.MAGERY.SPELL[r.insc]; if (!SF.MAGERY.bookSpells(P.pack).has(r.insc)) return { st: null, why: 'That spell is not in your spellbook.', short: 'not in your book' }; if (P.mana < sp.mp) return { st: null, why: `You need ${sp.mp} mana to scribe it.`, short: sp.mp + ' mana' }; } return { st: { k: 'any', x: Math.floor(P.x), y: Math.floor(P.y) } }; }
-  if (r.station === 'anvil') { const a = nearestStation(['anvil']); if (!a) return { st: null, why: 'Move next to an anvil.' }; if (!anvilHasForge(a)) return { st: null, why: 'This anvil needs a forge burning within 2 m.' }; return { st: a }; }
-  const s = nearestStation([r.station]); return s ? { st: s } : { st: null, why: 'Move next to the ' + ({ forge: 'forge', bench: 'workbench', still: 'alchemy still', fire: 'cooking fire' }[r.station] || r.station) + '.' };
+  if (r.station === 'anvil') { const a = nearestStation(['anvil']); if (!a) return { st: null, why: typeof fnStationRefused === 'function' && fnStationRefused(['anvil'], true) || 'Move next to an anvil.' }; if (!anvilHasForge(a)) return { st: null, why: 'This anvil needs a forge burning within 2 m.' }; return { st: a }; }
+  const s = nearestStation([r.station]); return s ? { st: s } : { st: null, why: typeof fnStationRefused === 'function' && fnStationRefused([r.station], true) || 'Move next to the ' + ({ forge: 'forge', bench: 'workbench', still: 'alchemy still', fire: 'cooking fire' }[r.station] || r.station) + '.' };
 }
 const QUAY_ANVIL = () => STATIONS.find(s => s.k === 'anvil');
 const QUAY_FORGE = () => STATIONS.find(s => s.k === 'forge');
@@ -4356,7 +4357,7 @@ const FAMILY_SKILL = { map: 'cartography', scribe: 'inscription' };
 const STATION_N = { forge: 'Public forge and anvil', anvil: 'Public forge and anvil', bench: 'Workbench', still: 'Alchemy still', fire: 'Cooking fire', map: 'Cartography', scribe: 'Inscription' };
 const recipeCat = r => r.cat || SF.SKILL[r.skill].n;
 const recipeName = r => r.name || SF.ITEMS[r.out].n;
-function openCraft(k) { CUI = { st: k, cat: null, rid: null, mat: null, n: 10, x0: P.x, y0: P.y }; openPanel('craft'); }
+function openCraft(k, home) { CUI = { st: k, cat: null, rid: null, mat: null, n: 10, x0: P.x, y0: P.y, home: !!home }; openPanel('craft'); }
 function craftList() { return SF.RECIPES.filter(r => FAMILY[CUI.st].includes(r.station) && (!FAMILY_SKILL[CUI.st] || r.skill === FAMILY_SKILL[CUI.st])); }
 function toolState(r, stn) {
   if (!r.tool) return { ok: true, t: '' };
@@ -4379,7 +4380,7 @@ function craftPanel() {
   let h = `<div class="tabs">${cats.map(c => btn('ccat', c, { c }, c === CUI.cat ? 'ac' : '')).join('')}</div>`;
   for (const r of list.filter(r => recipeCat(r) === CUI.cat)) { const [st, cls] = rowStatus(r); const q = r.qty > 1 ? ` ×${r.qty}` : '';
     h += `<button class="crow ${cls}" data-a="crec" data-r="${r.id}">${rowIcon({ id: r.out })}<span class="nm">${esc(recipeName(r))}${q}<br><span class="note">${SF.SKILL[r.skill].n} ${r.min}${r.prim ? '+ · any metal' : ''}${r.fixedMat && r.fixedMat !== 'iron' ? ' · ' + SF.METAL[r.fixedMat].n : ''}</span></span><span class="v">${esc(st)}</span><span class="chev">›</span></button>`; }
-  return [STATION_N[CUI.st], h + `<p class="note">Failed attempts lose a quarter of each input, rounded up. Skill minimums are hard limits.</p>`];
+  return [(CUI.home && typeof FN_HOME_N !== 'undefined' && FN_HOME_N[CUI.st]) || STATION_N[CUI.st], h + `<p class="note">Failed attempts lose a quarter of each input, rounded up. Skill minimums are hard limits.</p>`];
 }
 function craftDetail(r) {
   const stn = craftStation(r), tool = toolState(r, stn.st), mats = r.prim === 'metal' ? SF.METALS.map(a => a[0]) : null;

@@ -882,6 +882,7 @@
    "cinder",
    "poison_lesser",
    "venom",
+   "fn_alchemy",
    "black_pearl",
    "blood_moss",
    "garlic",
@@ -1031,7 +1032,8 @@
    "ironbar",
    "bandage",
    "cookedmeat",
-   "lanternoil"
+   "lanternoil",
+   "fn_anvil"
   ],
   "musician": [
    "lute"
@@ -1185,7 +1187,9 @@
    "plate_helm",
    "buckler",
    "metal_shield",
-   "kite_shield"
+   "kite_shield",
+   "fn_forge",
+   "fn_anvil"
   ],
   "tailor": [
    "cloth",
@@ -1251,7 +1255,8 @@
    "mappen",
    "scribepen",
    "lockbox",
-   "trapbox"
+   "trapbox",
+   "fn_workbench"
   ],
   "trader": [
    "bandage",
@@ -1300,7 +1305,9 @@
    "wooden_shield",
    "strap",
    "trapkit",
-   "repairkit"
+   "repairkit",
+   "fn_workbench",
+   "fn_hearth"
   ]
  },
  "prices": {
@@ -1394,6 +1401,36 @@
   "feast": 45,
   "fish": 3,
   "fishstew": 12,
+  "fn_alchemy": 450,
+  "fn_anvil": 600,
+  "fn_banquet": 168,
+  "fn_barrels": 79,
+  "fn_bed": 141,
+  "fn_bench": 48,
+  "fn_bookcase": 115,
+  "fn_bottle_rack": 91,
+  "fn_cabinet": 77,
+  "fn_candelabra": 111,
+  "fn_chair": 48,
+  "fn_chest": 65,
+  "fn_crates": 38,
+  "fn_curio": 120,
+  "fn_desk": 101,
+  "fn_dress_form": 83,
+  "fn_forge": 900,
+  "fn_hearth": 700,
+  "fn_keg": 94,
+  "fn_mirror": 142,
+  "fn_pantry": 101,
+  "fn_rug_blue": 63,
+  "fn_rug_red": 79,
+  "fn_screen": 119,
+  "fn_settle": 102,
+  "fn_stool": 29,
+  "fn_table": 67,
+  "fn_table_long": 95,
+  "fn_table_round": 87,
+  "fn_workbench": 350,
   "garlic": 3,
   "ginseng": 3,
   "glaive": 110,

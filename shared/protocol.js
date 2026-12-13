@@ -281,6 +281,9 @@
    house { op: 'turn', id, item } (one facing on) and { op: 'nudge', id, item, dir } (dir 'xm' | 'xp' | 'ym' | 'yp': a quarter pace
    along the floor's x or y axis, never closer than SF.FURN.WALL to the floor's edge). The actor hears { op: 'done' } and a fresh
    { op: 'storage' }; everyone inside hears the new things.
+   Since build vNEXT (SBX-1b, home crafting stations; no version change): things carries w: 1 when the hearer may work at the house's
+   crafting stations (owner, co-owner or friend). A locked-down station piece (SF.FURN.stationOf: forge, anvil, bench, still, fire) is
+   a crafting station for those people while they stand in that house; craft { op: 'make' | 'repair' } accepts it as any other.
    Since build vNEXT (MP-08h-05, upkeep and the fall; no version change): the sign's view carries up (owner and co-owners only):
    { week (the weekly fee), purse, room (gold the purse still takes), weeks (prepay limit), unpaid, owed, due (days to the next
    week), quiet (days since a visit), left (days before it falls, or null), noDown, debt, frozen }. Value commands from the sign

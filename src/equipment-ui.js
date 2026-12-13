@@ -500,7 +500,7 @@ function craftPanel2() {
     h += `<div class="tabs subtabs">${subs.map(s => btn('csub', s, { s }, s === CRAFT_SUB[CUI.st] ? 'ac' : '')).join('')}</div>`; rows = rows.filter(r => r.sub === CRAFT_SUB[CUI.st]).sort((a, b) => a.min - b.min); }
   for (const r of rows) { const [st, cls] = rowStatus(r); const q = r.qty > 1 ? ` ×${r.qty}` : '';
     h += `<button class="crow ${cls}" data-a="crec" data-r="${r.id}">${rowIcon({ id: r.out, material: matFor(r) || undefined })}<span class="nm">${esc(recipeName(r))}${q}<br><span class="note">${SF.SKILL[r.skill].n} ${r.min}${matNote(r)}</span></span><span class="v">${esc(st)}</span><span class="chev">›</span></button>`; }
-  return [STATION_N[CUI.st], h + `<p class="note">Failed attempts lose a quarter of each input, rounded up. Skill minimums are hard limits.</p>`];
+  return [(CUI.home && typeof FN_HOME_N !== 'undefined' && FN_HOME_N[CUI.st]) || STATION_N[CUI.st], h + `<p class="note">Failed attempts lose a quarter of each input, rounded up. Skill minimums are hard limits.</p>`];
 }
 function matButtons(r, list, cur, act, label) {
   return `<div class="note">${label}</div><div class="mats">${list.map(m => {

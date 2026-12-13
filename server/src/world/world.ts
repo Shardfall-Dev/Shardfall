@@ -2050,7 +2050,7 @@ export class World {
   houseSeeThings(a: Actor) {
     const w = this.worldOf(a.realmId); if (!w.hin || !w.hin.size || !COL.houseAt(w, a.s.x, a.s.y)) { a.houseIn = undefined; return; }
     const h = houseAtPoint(this.housesOf(a.realmId).values(), a.s.x, a.s.y); if (!h) return;
-    a.houseIn = h.id; this.sink(a, 'combat', { k: 'house', op: 'things', id: h.id, t: this.houseThingsView(h) });
+    a.houseIn = h.id; this.sink(a, 'combat', this.houseThingsEv(h, a));
   }
   /* MP-08h-05: the upkeep clock, realm seconds: the wall clock less the time the realm was down (housing.ts houseClockSystem) */
   private houseOff = new Map<string, number>();
@@ -2412,6 +2412,8 @@ export class World {
     for (const h of m.values()) stamp(SF, [...h.store.values()].map(t => t.it));
   }
   /* what everyone in the realm sees of a house's lock downs and secure containers: the item kind and where it stands, never an id */
+  /* the things event for one character: SBX-1b w: 1 when it may work at the house's crafting stations (the client's craft window) */
+  private houseThingsEv(h: House, a: Actor, t = this.houseThingsView(h)) { const F = this.SF && this.SF.FURN, ev: any = { k: 'house', op: 'things', id: h.id, t }; if (F && F.stationUser && F.stationUser(this.roleIn(h, a))) ev.w = 1; return ev; }
   private houseThingsView(h: House) { const out: { d: string; x: number; y: number; s?: 1; r?: number }[] = []; const F = this.SF.FURN; for (const t of h.store.values()) if (t.st !== 'in') out.push(t.st === 'secure' ? { d: t.it.id, x: hr2(t.x), y: hr2(t.y), s: 1 } : F && F.is(t.it) && F.facing(t.it) ? { d: t.it.id, x: hr2(t.x), y: hr2(t.y), r: F.facing(t.it) } : { d: t.it.id, x: hr2(t.x), y: hr2(t.y) }); return out; }   // SBX-1a: r, a piece of furniture's facing
   /* the house items this character changed that the database does not hold yet: every write of the character carries them */
   houseItemWrites(characterId: string): HouseItemWrite[] {
@@ -2450,7 +2452,7 @@ export class World {
       this.stats.houseStores++; this.inventoryChanged(a, true);   // the write that carries the house rows with the backpack
       this.sink(a, 'combat', { k: 'house', op: 'done', id: h.id, msg });
       this.sink(a, 'combat', { k: 'house', op: 'storage', s: this.storageView(h, a) });
-      if (cmd.op !== 'put' && cmd.op !== 'take' && cmd.op !== 'access') { const ev = { k: 'house', op: 'things', id: h.id, t: this.houseThingsView(h) }; for (const v of this.actors.values()) if (v.viewing && v.realmId === a.realmId && v.houseIn === h.id) this.sink(v, 'combat', ev); if (a.houseIn !== h.id) { a.houseIn = h.id; this.sink(a, 'combat', ev); } }   // review M1: only to those inside
+      if (cmd.op !== 'put' && cmd.op !== 'take' && cmd.op !== 'access') { const t = this.houseThingsView(h); for (const v of this.actors.values()) if (v.viewing && v.realmId === a.realmId && v.houseIn === h.id) this.sink(v, 'combat', this.houseThingsEv(h, v, t)); if (a.houseIn !== h.id) { a.houseIn = h.id; this.sink(a, 'combat', this.houseThingsEv(h, a, t)); } }   // review M1: only to those inside
       return null;
     };
     if (a.ghost) return 'The dead cannot do that.';
@@ -3127,7 +3129,7 @@ export class World {
   private houseWalk(a: Actor, w: COL.World) {
     if (!COL.houseAt(w, a.s.x, a.s.y)) { a.houseIn = undefined; return; }
     const h = houseAtPoint(this.housesOf(a.realmId).values(), a.s.x, a.s.y); if (!h) { a.houseIn = undefined; return; }
-    if (a.houseIn !== h.id) { a.houseIn = h.id; this.sink(a, 'combat', { k: 'house', op: 'things', id: h.id, t: this.houseThingsView(h) }); }   // MP-08h-04 (review M1): shown on coming in, never realm-wide
+    if (a.houseIn !== h.id) { a.houseIn = h.id; this.sink(a, 'combat', this.houseThingsEv(h, a)); }   // MP-08h-04 (review M1): shown on coming in, never realm-wide
     const role = this.roleIn(h, a);
     if (role === 'banned') { this.houseEject(h, a, 'You are banned from this house.'); return; }
     if (this.stdCarrier(a)) { this.houseEject(h, a, 'No roof hides a town\'s standard.'); return; }   // BW-06 (security review M4): a bearer stays under the sky
@@ -5163,9 +5165,26 @@ export class World {
   readonly fires = new Map<string, CampFire[]>();
   private firesOf(realmId: string) { let l = this.fires.get(realmId); if (!l) this.fires.set(realmId, l = []); return l; }
   /* the realm's crafting stations: the world's own, then its burning campfires (game.js STATIONS.push(c.st)) */
-  stationsOf(realmId: string): [string, number, number][] {
-    const st = this.res ? this.res.stations : [], l = this.fires.get(realmId);
-    return l && l.length ? st.concat(l.map(c => ['fire', c.x, c.y] as [string, number, number])) : st;
+  stationsOf(realmId: string, a?: Actor): [string, number, number][] {
+    const st0 = this.res ? this.res.stations : [], l = this.fires.get(realmId);
+    const st = l && l.length ? st0.concat(l.map(c => ['fire', c.x, c.y] as [string, number, number])) : st0;
+    const home = a ? this.homeStations(a) : null;   // SBX-1b: and the stations locked down in the house this character stands in, if it may use them
+    return home && home.ok.length ? st.concat(home.ok) : st;
+  }
+  /* SBX-1b (src/furniture.js SF.FURN.stationOf): the crafting stations locked down in the house a character stands in, as station
+     tuples (the tile whose middle is the piece's spot, as game.js STATIONS has them): ok for the owner, co-owners and friends, no for
+     anyone else (shown only to say why). Only the house you stand in: a station never works through a wall. */
+  homeStations(a: Actor): { ok: [string, number, number][]; no: [string, number, number][] } {
+    const F = this.SF && this.SF.FURN, out = { ok: [] as [string, number, number][], no: [] as [string, number, number][] }; if (!F || !F.stationOf) return out;
+    const h = houseAtPoint(this.housesOf(a.realmId).values(), a.s.x, a.s.y); if (!h) return out;
+    const l = F.stationUser(this.roleIn(h, a)) ? out.ok : out.no;
+    for (const t of h.store.values()) { const k = t.st === 'down' ? F.stationOf(t.it.id) : null; if (k) l.push([k, t.x - .5, t.y - .5]); }
+    return out;
+  }
+  /* craft.ts stationFor with this character's home stations, and the house's own reason when only someone else's station is in reach */
+  private stationForA(a: Actor, st: [string, number, number][], r: any): { st: [string, number, number] | null; why?: string } {
+    const sn = stationFor(st, r, a.s.x, a.s.y); if (sn.st) return sn;
+    const no = this.homeStations(a).no; return no.length && stationFor(st.concat(no), r, a.s.x, a.s.y).st ? { st: null, why: this.SF.FURN.STATION_NO } : sn;
   }
   private speciesOf(type: string | null) { return type && this.creatureOpts && Object.prototype.hasOwnProperty.call(this.creatureOpts.data.species, type) ? this.creatureOpts.data.species[type] : undefined; }
   /* game.js skin: the remains in reach and sight, a creature's, not yet carved, a blade */
@@ -5324,7 +5343,7 @@ export class World {
     if (cmd.op === 'stop') { if (a.craft) this.endCraft(a, null); return null; }
     if (a.ghost) return 'Ghosts cannot craft.';
     if (this.now - a.lastCombat < CRAFT.combat) return 'Not while you are in combat.';
-    const SF = this.SF, st = this.stationsOf(a.realmId);
+    const SF = this.SF, st = this.stationsOf(a.realmId, a);
     if (cmd.op === 'repair') {
       const it = this.craftItemOf(a.ch, cmd.item), why = refuseRepair(SF, a.ch, it, st, a.s.x, a.s.y); if (why) return why;
       this.beginCraft(a, { op: 'repair', rid: '', mat: null, sec: null, mark: false, item: cmd.item, left: 1, made: 0 }, SF.CRAFT_TIME, 0);
@@ -5332,7 +5351,7 @@ export class World {
     }
     if (cmd.op !== 'make') return 'Unknown craft command.';
     const p = planFor(SF, a.ch, cmd); if (typeof p === 'string') return p;
-    const sn = stationFor(st, p.r, a.s.x, a.s.y), why = refuseCraft(SF, a.ch, p, sn, a.mana, this.tongsLent(a, sn)); if (why) return why;
+    const sn = this.stationForA(a, st, p.r), why = refuseCraft(SF, a.ch, p, sn, a.mana, this.tongsLent(a, sn)); if (why) return why;
     const n = Math.max(1, Math.min(CRAFT.maxBatch, Math.floor(cmd.n ?? 1)));
     this.beginCraft(a, { op: 'make', rid: p.r.id, mat: p.mat, sec: p.sec, mark: !!cmd.mark, left: n, made: 0 }, SF.craftTime(p.r), 0);
     return null;
@@ -5349,7 +5368,7 @@ export class World {
     if (Math.hypot(a.s.x - b.x0, a.s.y - b.y0) > CRAFT.still) return this.endCraft(a, 'You moved, so the work stops.');
     if (a.lastCombat >= b.t0) return this.endCraft(a, 'You are under attack: the work stops.');
     if (this.now < b.t1) return;
-    const SF = this.SF, st = this.stationsOf(a.realmId);
+    const SF = this.SF, st = this.stationsOf(a.realmId, a);
     if (b.op === 'repair') {
       const it = this.craftItemOf(a.ch, b.item), no = refuseRepair(SF, a.ch, it, st, a.s.x, a.s.y); if (no) return this.endCraft(a, no);
       let o: Repaired | null = null, why: string | null;
@@ -5362,7 +5381,7 @@ export class World {
     }
     const p = planFor(SF, a.ch, { op: 'make', rid: b.rid, mat: b.mat ?? undefined, sec: b.sec ?? undefined });
     if (typeof p === 'string') return this.endCraft(a, p);
-    const sn = stationFor(st, p.r, a.s.x, a.s.y), no = refuseCraft(SF, a.ch, p, sn, a.mana, this.tongsLent(a, sn)); if (no) return this.endCraft(a, 'Stopped: ' + no);
+    const sn = this.stationForA(a, st, p.r), no = refuseCraft(SF, a.ch, p, sn, a.mana, this.tongsLent(a, sn)); if (no) return this.endCraft(a, 'Stopped: ' + no);
     let o: Attempt | null = null, why: string | null;
     try { why = this.command(a.characterId, () => { o = this.craftCommand(a, p, b.mark, this.tongsLent(a, sn)); return o.ok ? null : o.why || null; }); }
     catch (e) { if (!(e instanceof UndoFailed)) throw e; a.craft = null; this.onUndoFailed(a.characterId, e); return; }
@@ -5374,7 +5393,7 @@ export class World {
       lost: (r.lost || []).map(l => ({ itemDef: l.id, mat: l.mat, qty: l.n })), broke: r.broke ? r.broke.def : null, left: b.left, made: b.made, mana: r.mana ? Math.round(a.mana) : undefined });
     if (b.left <= 0) return this.endCraft(a, null);
     const p2 = planFor(SF, a.ch, { op: 'make', rid: b.rid, mat: b.mat ?? undefined, sec: b.sec ?? undefined });
-    const sn2 = typeof p2 === 'string' ? null : stationFor(st, p2.r, a.s.x, a.s.y), no2 = typeof p2 === 'string' ? p2 : refuseCraft(SF, a.ch, p2, sn2!, a.mana, this.tongsLent(a, sn2!));
+    const sn2 = typeof p2 === 'string' ? null : this.stationForA(a, st, p2.r), no2 = typeof p2 === 'string' ? p2 : refuseCraft(SF, a.ch, p2, sn2!, a.mana, this.tongsLent(a, sn2!));
     if (no2) return this.endCraft(a, 'Batch stopped: ' + no2);
     this.beginCraft(a, b, SF.craftTime(p.r), CRAFT.again);
   }
@@ -5390,7 +5409,7 @@ export class World {
     /* MP-05-10 (game.js finishCraft questEvent): a piece made counts for a quest step; stamped above, so the piece's id is known, and
        the quest state goes into the write just asked for (it snapshots when its turn comes) */
     const it = o.success && o.items && o.items[0];
-    if (it && this.quests) { const st = stationFor(this.stationsOf(a.realmId), pl.r, a.s.x, a.s.y).st;
+    if (it && this.quests) { const st = stationFor(this.stationsOf(a.realmId, a), pl.r, a.s.x, a.s.y).st;
       this.questHappened(a, { type: pl.r.cat === 'Smelt' ? 'smelt' : 'make', out: pl.r.out, mat: this.SF.matOf(it) || null, qty: it.qty, anvil: !!st && st[0] === 'anvil' && isAnvil(this.quests, st[1], st[2]), sid: it.sid }, true); }
     return o;
   }
