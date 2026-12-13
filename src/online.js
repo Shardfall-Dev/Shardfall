@@ -231,7 +231,7 @@ async function onLoadGm() {
   ON.view = 'gm'; ON.busy = true; ON.gm = ON.gm || { players: null, off: false }; ccRender();
   try { const st = await onApi('GET', '/api/gm/status'); ON.session.gm = st.gm; ON.gm.until = st.until; ON.gm.off = false;
     ON.gm.players = st.gm ? (await onApi('GET', '/api/gm/players')).players : null; ON.gm.can = st.can || [];
-    if (st.gm) { const q = await onApi('GET', '/api/gm/pages'); ON.gm.pages = q.pages; ON.gm.counts = q.counts; try { ON.gm.hw = await onApi('GET', '/api/gm/hearthwake'); } catch (e) { ON.gm.hw = null; } } }   // MP-08d: the help queue; Hearthwake: the realm's winter-event mode
+    if (st.gm) { const q = await onApi('GET', '/api/gm/pages'); ON.gm.pages = q.pages; ON.gm.counts = q.counts; try { ON.gm.guides = (await onApi('GET', '/api/gm/guides')).guides; } catch (e) { ON.gm.guides = null; }   /* UOR-9c */ try { ON.gm.hw = await onApi('GET', '/api/gm/hearthwake'); } catch (e) { ON.gm.hw = null; } } }   // MP-08d: the help queue; Hearthwake: the realm's winter-event mode
   catch (e) { if (e.status === 404) ON.gm.off = true; else if (e.status === 403) { ON.session.gm = false; ON.gm.players = null; } else ON.err = e.message; }
   ON.busy = false; ccRender('#on-gmpw');
 }
@@ -244,8 +244,9 @@ function onGmHtml() {
   return `<p class="onmsg">Game Master tools are unlocked${G.until ? ' until ' + onEsc(new Date(G.until).toLocaleTimeString()) : ''}. ${ccBtn('on-gmout', 'Lock GM tools', {}, 'sm')}</p>
     ${G.hw ? `<div class="ccsec"><div class="cchd"><span>Hearthwake (winter event)</span></div><p class="ccnote">Now ${G.hw.on ? 'running' : 'not running'} (${G.hw.mode === 'auto' ? 'by the calendar, ' + SF_HEARTHWAKE.WINDOW.from[1] + ' December to ' + SF_HEARTHWAKE.WINDOW.to[1] + ' January' : 'forced ' + G.hw.mode}). Everyone online sees the change at once; a restart goes back to the server's setting.</p><div class="ccmenu">${SF_HEARTHWAKE.MODES.map(m => ccBtn('on-gmhw', m === 'auto' ? 'By the calendar' : m === 'on' ? 'Force on' : 'Force off', { m }, 'sm' + (G.hw.mode === m ? ' pri' : ''))).join(' ')}</div></div>` : ''}
     <div class="ccsec"><div class="cchd"><span>Message everyone online</span></div><form class="onform" data-f="gmsay">${onField('on-gmsay', 'Notice', 'text', 'maxlength="240" autocomplete="off"')}<button class="ccb sm" type="submit">Send</button></form></div>
-    <div class="ccsec"><div class="cchd"><span>Online now (${ps.length})</span> ${ccBtn('on-gm', 'Refresh', {}, 'sm')}</div>${ps.length ? ps.map(p => `<div class="ccgi"><b>${onEsc(p.name)}</b> <span class="ccnote">${onEsc(p.title || '')}${p.connected ? '' : ' · reconnecting'}</span> ${ccBtn('on-gmkick', 'Remove from realm', { id: p.characterId }, 'sm')}</div>`).join('') : '<p class="ccnote">Nobody is online.</p>'}</div>
+    <div class="ccsec"><div class="cchd"><span>Online now (${ps.length})</span> ${ccBtn('on-gm', 'Refresh', {}, 'sm')}</div>${ps.length ? ps.map(p => `<div class="ccgi"><b>${onEsc(p.name)}</b> <span class="ccnote">${onEsc(p.title || '')}${p.connected ? '' : ' · reconnecting'}</span> ${ccBtn('on-gmkick', 'Remove from realm', { id: p.characterId }, 'sm')}${(G.can || []).includes('help') && G.guides ? ccBtn('on-gmguide', 'Make guide', { id: p.characterId, on: '1' }, 'sm') : ''}</div>`).join('') : '<p class="ccnote">Nobody is online.</p>'}</div>
     ${onGmPagesHtml(G)}
+    ${onGmGuidesHtml(G)}
     <p class="ccnote">The server does not simulate the world yet, so in-world GM powers (spawning, items, skills) are in the offline GM menu for now; online they arrive with server-side gameplay.</p>`;
 }
 /* MP-08d (server/src/gm/pages.ts): the help queue, oldest first. Claim a page, go to it (your own character in the world, on
@@ -259,6 +260,13 @@ function onGmPagesHtml(G) {
     ${help ? `<div class="ccmenu">${p.status === 'open' ? ccBtn('on-pgclaim', 'Claim', { id: p.id }, 'sm') : ''}${p.at ? ccBtn('on-pggoto', 'Go to', { id: p.id }, 'sm') : ''}${ccBtn('on-pgunstick', 'Send to town', { id: p.id }, 'sm')}</div>
     <form class="onform" data-f="pgclose" data-id="${p.id}">${onField('on-pgnote-' + p.id, 'Note (Game Masters only)', 'text', 'maxlength="1000" autocomplete="off"')}${onField('on-pgreply-' + p.id, 'Reply to the player (optional)', 'text', 'maxlength="240" autocomplete="off"')}<button class="ccb sm" type="submit">Close page</button></form>` : ''}</div>`;
   return `<div class="ccsec"><div class="cchd"><span>Help pages (${c.open} waiting, ${c.claimed} claimed)</span> ${ccBtn('on-gm', 'Refresh', {}, 'sm')}</div>${ps.length ? ps.map(one).join('') : '<p class="ccnote">No pages waiting.</p>'}</div>`;
+}
+/* UOR-9c (server/src/gm/guides.ts): Greenhand guides. Appoint from "Online now" (Make guide); a guide's account answers Greenhands'
+   calls for a hand in the game's Help window. Never a Greenhand, never your own account. */
+function onGmGuidesHtml(G) {
+  if (!G.guides) return '';
+  const help = (G.can || []).includes('help');
+  return `<div class="ccsec"><div class="cchd"><span>Greenhand guides (${G.guides.length})</span></div>${G.guides.length ? G.guides.map(g => { const cs = g.characters || []; return `<div class="ccgi"><b>${onEsc(cs.map(c => c.name).join(', ') || g.accountId)}</b> <span class="ccnote">since ${onEsc(new Date(g.since).toLocaleDateString())}</span> ${help && cs.length ? ccBtn('on-gmguide', 'Remove guide', { id: cs[0].id, on: '0' }, 'sm') : ''}</div>`; }).join('') : '<p class="ccnote">No guides yet. Choose a trusted, experienced player under Online now and press Make guide.</p>'}</div>`;
 }
 function onAccountHtml() {
   const A = ON.account; if (!A) return ON.busy ? '<p class="ccnote">Loading…</p>' : '';
@@ -306,6 +314,7 @@ async function onClick(c, d) {
     if (c === 'on-logoutall') { await onApi('POST', '/api/auth/logout-all', {}); ON.session = null; ON.view = 'signin'; ON.msg = 'Signed out on every device.'; return; }
     if (c === 'on-gmout') { await onApi('POST', '/api/gm/logout', {}); ON.session.gm = false; ON.msg = 'GM tools locked.'; return onLoadGm(); }
     if (c === 'on-gmhw') { const r = await onApi('POST', '/api/gm/hearthwake', { mode: d.m }); ON.msg = `Hearthwake ${r.on ? 'is running' : 'is not running'} (${r.mode}); told ${r.sent} online.`; return onLoadGm(); }
+    if (c === 'on-gmguide') { const r = await onApi('POST', '/api/gm/guides', { characterId: d.id, on: d.on === '1' }); ON.msg = r.changed ? (r.guide ? 'Now a guide.' : 'No longer a guide.') : 'Nothing changed.'; return onLoadGm(); }   // UOR-9c
     if (c === 'on-gmkick') { await onApi('POST', '/api/gm/kick', { characterId: d.id }); ON.msg = 'Removed from the realm.'; return onLoadGm(); }
     if (c === 'on-pgclaim') { await onApi('POST', `/api/gm/pages/${+d.id}/claim`, {}); ON.msg = 'Page claimed. The player is told.'; return onLoadGm(); }   // MP-08d
     if (c === 'on-pggoto') { await onApi('POST', `/api/gm/pages/${+d.id}/goto`, {}); ON.msg = 'Your character is there.'; return onLoadGm(); }
@@ -1255,7 +1264,7 @@ function owMessage(m) {
       if (typeof p.say === 'string' && p.say) { e.state = 'tele'; e.st = GT; e.atkSt = GT; e.atkRow = e.sect || 0; e.mode = 'melee'; e.recUntil = GT + ((MON[p.type] && MON[p.type].tele) || .6) + 2; try { say(e, p.say); monSound(e, 'idle'); } catch (er) { } }   // MP-04-04c: out of hiding with a shout ('Ambush!'), its blow already winding up (game.js aiMon)
       return;
     }
-    const e = { kind: 'remote', id: 'r' + p.nid, nid: p.nid, characterId: p.characterId, name: p.name, form: OW_FORM(p.form), title: p.title, look: CR.normalizeLook(p.appearance || {}), equip: Object.assign(emptyEquip(), p.equip || {}), ghost: !!p.ghost, gh: !!p.gh, g: Number.isSafeInteger(p.g) ? p.g : 0, ga: typeof p.ga === 'string' ? p.ga.slice(0, 4) : '', bs: OW_BS[p.bs] || '', sc: OW_STD_TOWN[p.sc] ? p.sc : '', mount: typeof p.rd === 'string' && MON[p.rd] ? p.rd : null, noto: SF_LAW.LONG[p.noto] || 'innocent',   // MP-08c: guild and abbreviation   // the PvP law: grey or red (docs/design/PVP_LAW.md)
+    const e = { kind: 'remote', id: 'r' + p.nid, nid: p.nid, characterId: p.characterId, name: p.name, form: OW_FORM(p.form), title: p.title, look: CR.normalizeLook(p.appearance || {}), equip: Object.assign(emptyEquip(), p.equip || {}), ghost: !!p.ghost, gh: !!p.gh, gd: !!p.gd, mount: typeof p.rd === 'string' && MON[p.rd] ? p.rd : null, g: Number.isSafeInteger(p.g) ? p.g : 0, ga: typeof p.ga === 'string' ? p.ga.slice(0, 4) : '', bs: OW_BS[p.bs] || '', sc: OW_STD_TOWN[p.sc] ? p.sc : '', noto: SF_LAW.LONG[p.noto] || 'innocent',   // MP-08c: guild and abbreviation   // the PvP law: grey or red (docs/design/PVP_LAW.md)
       x: p.x, y: p.y, sect: p.sect, speed: p.speed, hp: 1, max: 1, buf: [[now, p.x, p.y, p.sect, p.speed]] };
     W.remotes.set(p.nid, e); ents.push(e); owBar();
   } else if (m.type === 'combat') owCombat(p);
@@ -1363,7 +1372,7 @@ function owLaw(p, a) {
   if (p.ph === 'loss') try { snd('player.death'); } catch (e) { }
   owBar(); refreshHud();
 }
-function owGhSelf(y) { const G = SF_GREENHAND; P.greenhand = Number.isFinite(y.gh) && y.gh > 0 ? { s: Math.max(0, G.PLAY_S - y.gh * 60), end: null } : P.greenhand && P.greenhand.end ? P.greenhand : { s: 0, end: 'time' }; }
+function owGhSelf(y) { if (ONW) ONW.guideMe = !!y.gd; const G = SF_GREENHAND; P.greenhand = Number.isFinite(y.gh) && y.gh > 0 ? { s: Math.max(0, G.PLAY_S - y.gh * 60), end: null } : P.greenhand && P.greenhand.end ? P.greenhand : { s: 0, end: 'time' }; }
 function owGreenhand(p, t, me) {
   if (p.off && t && t.kind === 'remote') t.gh = false;
   if (!me) return;
@@ -1384,6 +1393,7 @@ function owCombat(p) {
   if (p.k === 'vendor') { if (typeof vnNews === 'function') vnNews(p); return; }   // UOR-4a: player vendors
   if (p.k === 'house') { hsNews(p); return; }   // MP-08h-02: houses placed and taken down, the survey's answer
   if (p.k === 'refused' && p.what === 'house') hsRefused(p.reason);
+  if (p.k === 'refused' && p.what === 'guide') { owGuide().err = p.reason || 'Not now.'; owGuide().sending = false; log(owGuide().err, '#ffb070'); if (PANEL === 'helppage') renderPanel(true); return; }   // UOR-9c
   if (p.k === 'refused' && p.what === 'help') { owHelp().err = p.reason || 'Not now.'; log(owHelp().err, '#ffb070'); if (PANEL === 'helppage') renderPanel(true); return; }   // MP-08d
   if (p.k === 'refused') { if (p.what === 'gather' || p.what === 'craft' || p.what === 'chest' || p.what === 'hide' || p.what === 'thief' || (p.what === 'lock' && P.task && P.task.kind === 'owlock') || (p.what === 'item' && P.task && P.task.kind === 'owappraise')) P.task = null; log(p.reason || 'Not now.', '#ffb070'); return; }
   if (p.k === 'gate') { owGateOpen(p); return; }   // MP-05-06b: a Rune Gate opened in the realm
@@ -1435,6 +1445,7 @@ function owCombat(p) {
   if (p.k === 'standards') return owStdNews(p);   // BW-06: where the town standards are
   if (p.k === 'btraps') return owTrapNews(p);   // BW-08b: the side traps this character can see
   if (p.k === 'board' || p.k === 'escort') return owBoardNews(p);   // UOR-9b / UOR-1d
+  if (p.k === 'guide') return owGuideNews(p);   // UOR-9c: Greenhand guides
   if (p.k === 'help') return owHelpNews(p);   // MP-08d: your help page and the journey to town
   if (p.k === 'ignore') { ONW.ignores = owIgnoreList(p.list); if (p.msg) log(p.msg, '#9fd0ff'); if (PANEL === 'menu') renderPanel(true); return; }   // MP-08a
   if (p.k === 'meditate' || p.k === 'learned') return owMedNews(p);   // MP-05-06b: your trance, a scroll learned
@@ -2162,7 +2173,7 @@ function owGuildEnemy(e) { return typeof ONW !== 'undefined' && !!ONW && owGuild
 function owGuildAbbr(e) { if (!ONW) return ''; if (e === P) { const g = owGuild(); return g && g.show ? g.abbr : ''; } return e && e.kind === 'remote' ? e.ga || '' : ''; }
 function owGuildNews(p, t) {
   const W = ONW; if (!W) return;
-  if (p.k === 'gtag') { if (t && t.kind === 'remote') { t.g = Number.isSafeInteger(p.g) ? p.g : 0; t.ga = typeof p.ga === 'string' ? p.ga.slice(0, 4) : ''; t.bs = OW_BS[p.bs] || ''; t.sc = OW_STD_TOWN[p.sc] ? p.sc : ''; } return; }   // BW-04: bs, the side; BW-06: sc, the standard it bears
+  if (p.k === 'gtag') { if (t && t.kind === 'remote') { t.gd = !!p.gd; t.g = Number.isSafeInteger(p.g) ? p.g : 0; t.ga = typeof p.ga === 'string' ? p.ga.slice(0, 4) : ''; t.bs = OW_BS[p.bs] || ''; t.sc = OW_STD_TOWN[p.sc] ? p.sc : ''; } return; }   // BW-04: bs, the side; BW-06: sc, the standard it bears
   if (p.k === 'gdir') { W.gdir = Array.isArray(p.list) ? p.list.slice(0, 500) : []; if (PANEL === 'guildhall' || PANEL === 'bank') renderPanel(); return; }
   if (p.k === 'ginvite') { W.ginv = { name: String(p.name || 'Someone'), guild: String(p.guild || ''), abbr: String(p.abbr || ''), until: GT + (p.until || 30) }; log(p.msg || `${W.ginv.name} invites you to join ${W.ginv.guild}.`, '#a0e0a0'); try { snd('ui.open'); } catch (x) { } if (!PANEL) openPanel('guildhall'); else if (PANEL === 'guildhall') renderPanel(true); else log('Press Guild on your own target frame to answer.', '#a0e0a0'); return; }   // never pulled out of another window
   const had = !!W.guild; W.guild = p.g && typeof p.g === 'object' ? p.g : null; if (W.guild) W.ginv = null;
@@ -2272,7 +2283,7 @@ function owIgnore(d) { if (!ONW || !d.id) return; owSend('ignore', { op: d.op ==
    Master has it and when it is closed (with their reply, if they wrote one). "Help me to a town": stand still 30 s out of combat
    and the server moves you to the nearest town, once every 6 hours. Overhead speech stays the only chat: there is no chat window. */
 const OW_HELP_CATS = [['stuck', 'Stuck'], ['harass', 'Report a player'], ['bug', 'Bug'], ['other', 'Other']];
-const OW_HELP_ACTS = new Set(['hpopen', 'hpcat', 'hpabout', 'hpsend', 'hpcancel', 'hpstuck', 'hpstop', 'hpreport']);
+const OW_HELP_ACTS = new Set(['hpopen', 'hpcat', 'hpabout', 'hpsend', 'hpcancel', 'hpstuck', 'hpstop', 'hpreport', 'gdcall', 'gdcancel', 'gdtake', 'gdgoto', 'gdreturn', 'gddone']);
 function owHelp() { return ONW.help || (ONW.help = { page: undefined, cat: 'stuck', about: null, draft: '', err: '', stuckUntil: 0, sending: false }); }
 function owHelpNews(p) {
   const H = owHelp(); H.err = ''; H.sending = false;
@@ -2289,6 +2300,7 @@ function owHelpPanel() {
   if (!ONW) return null;
   const H = owHelp(), stuckLeft = H.stuckUntil ? Math.max(0, Math.ceil((H.stuckUntil - performance.now()) / 1000)) : 0;
   let h = H.err ? `<p class="note" style="color:#ffb070" role="alert">${esc(H.err)}</p>` : '';
+  h += owGuideHtml();   // UOR-9c: ask a guide (Greenhands), or answer a call (guides)
   h += '<div class="sec">I am stuck</div>';
   h += stuckLeft ? `<p class="note">Stand still: you will be helped to the nearest town in ${stuckLeft} s.</p>${btn('hpstop', 'Stay here')}`
     : `<p class="note">Stand still for ${P_HELP().wait} seconds, out of combat and not a criminal, and you will be helped to the nearest town (from a dungeon level: Abeerdoom). Once every ${P_HELP().hours} hours.</p>${btn('hpstuck', 'Help me to a town', {}, 'ac')}`;
@@ -2309,15 +2321,65 @@ function owHelpPanel() {
   }
   return ['Help', h];
 }
+/* UOR-9c (server/src/world/guides.ts, docs/server/GUIDES.md): Greenhand guides, the era's companion programme. A Greenhand asks for
+   a guide in a few words; every guide in the realm sees the call in this window and one takes it. The guide may step once to the
+   Greenhand's side and back within ten minutes. The server sends the whole state each time (combat { k: 'guide', ph: 'state' }). */
+const OW_GUIDE_ACTS = new Set(['gdcall', 'gdcancel', 'gdtake', 'gdgoto', 'gdreturn', 'gddone']);
+function owGuide() { return ONW.guide || (ONW.guide = { me: false, call: null, held: null, calls: [], back: 0, backAt: 0, guides: 0, draft: '', err: '', sending: false }); }
+function owGuideMe() { return !!(ONW && ONW.guideMe); }
+function owGuideNews(p) {
+  const G = owGuide(); G.err = ''; G.sending = false;
+  if (p.ph === 'state') { G.me = !!p.me; G.call = p.call || null; G.held = p.held || null; G.calls = Array.isArray(p.calls) ? p.calls : []; G.back = p.back || 0; G.backAt = performance.now(); G.guides = p.guides || 0; if (p.call) G.draft = ''; }
+  else if (p.ph === 'appointed' || p.ph === 'revoked') { ONW.guideMe = p.ph === 'appointed'; owSend('guide', { op: 'status' }); }
+  if (p.msg) log(p.msg, '#9fe0a8');
+  if (PANEL === 'helppage') renderPanel(true);
+}
+/* "140 m north-east": the way to a point on screen terms (north is up-right on the turned map, so the words follow the world) */
+function owGuideWay(at) {
+  if (!at) return ''; const dx = at[0] - P.x, dy = at[1] - P.y, d = Math.hypot(dx, dy); if (d < 3) return 'beside you';
+  const dirs = ['east', 'south-east', 'south', 'south-west', 'west', 'north-west', 'north', 'north-east'];
+  return Math.round(d) + ' m ' + dirs[(Math.round(Math.atan2(dy, dx) / (Math.PI / 4)) + 8) % 8];
+}
+function owGuideHtml() {
+  const G = owGuide(); let h = G.err ? `<p class="note" style="color:#ffb070" role="alert">${esc(G.err)}</p>` : '';
+  const mins = s => Math.max(1, Math.ceil(s / 60)) + ' min';
+  if (ghActive()) {
+    h += '<div class="sec">Ask a guide</div>';
+    if (G.call) h += `<div class="row"><span class="nm">${G.call.status === 'coming' ? esc(G.call.guide || 'A guide') + ' is on the way.' : 'Waiting for a guide…'}<br><span class="note">Your call ends in ${mins(G.call.left)}.</span></span>${btn('gdcancel', 'Withdraw')}</div>`;
+    else h += `<p class="note">Guides are experienced players a Game Master trusts. Ask one for a hand: where to train, how to earn gold, a way back to town. ${G.guides ? (G.guides === 1 ? 'One guide is' : G.guides + ' guides are') + ' in the realm now.' : 'No guide is in the realm now; your call waits a quarter of an hour.'}</p>
+      <input id="gdtext" maxlength="${ONP.GUIDE_TEXT_MAX || 120}" placeholder="What do you need? (optional)" value="${esc(G.draft)}" style="width:100%;box-sizing:border-box;background:#140d08;border:1px solid #6f5631;color:#efe2c4;border-radius:5px;font:inherit;padding:6px;margin:6px 0">
+      <div class="acts">${btn('gdcall', G.sending ? 'Calling…' : 'Call a guide', {}, 'ac')}</div><p class="note">The guide who answers sees your name and where you stand.</p>`;
+  }
+  if (G.me) {
+    h += '<div class="sec">Guide: Greenhands calling</div>';
+    if (G.held) h += `<div class="row"><span class="nm">You guide <b>${esc(G.held.name)}</b>${G.held.near ? ' near ' + esc(G.held.near) : ''}${G.held.at ? ' · ' + esc(owGuideWay(G.held.at)) : ''}${G.held.text ? '<br><span class="note">“' + esc(G.held.text) + '”</span>' : ''}</span></div><div class="acts">${G.held.went ? '' : btn('gdgoto', 'Step to their side', {}, 'ac')}${btn('gddone', 'Finish')}</div>`;
+    const back = G.back ? Math.max(0, G.back - Math.floor((performance.now() - G.backAt) / 1000)) : 0;
+    if (back) h += `<div class="acts">${btn('gdreturn', 'Step back to where I was')}</div><p class="note">You can step back for ${mins(back)}.</p>`;
+    const list = G.calls.filter(c => !G.held || c.id !== G.held.id);
+    h += list.length ? list.map(c => `<div class="row"><span class="nm">${esc(c.name)}${c.near ? ' <span class="note">near ' + esc(c.near) + '</span>' : ''}${c.text ? '<br><span class="note">“' + esc(c.text) + '”</span>' : ''}</span>${c.taken ? '<span class="v">taken</span>' : G.held ? '' : btn('gdtake', 'Answer', { id: c.id }, 'ac')}</div>`).join('') : '<p class="note">No Greenhand is calling right now. You will be told in your journal when one does.</p>';
+    h += '<p class="note">Step to a Greenhand once per call (out of combat, never into a dungeon level, an upper floor, a deck or someone else\'s house), and back within ten minutes. Your steps are recorded for the Game Masters.</p>';
+  }
+  return h;
+}
+function owGuideAct(a, d) {
+  const G = owGuide(), el = $('#gdtext'); if (el) G.draft = el.value;
+  if (a === 'gdcall') { if (G.sending) return; G.sending = true; owSend('guide', { op: 'call', text: (G.draft || '').trim().slice(0, ONP.GUIDE_TEXT_MAX || 120) }); return renderPanel(true); }
+  if (a === 'gdcancel') return owSend('guide', { op: 'cancel' });
+  if (a === 'gdtake') return owSend('guide', { op: 'take', id: +d.id });
+  if (a === 'gdgoto') return owSend('guide', { op: 'goto' });
+  if (a === 'gdreturn') return owSend('guide', { op: 'return' });
+  if (a === 'gddone') return owSend('guide', { op: 'done' });
+}
 const P_HELP = () => ({ wait: ONP.HELP_STUCK_WAIT || 30, hours: ONP.HELP_STUCK_HOURS || 6 });
 PANELS.helppage = owHelpPanel;
 function owHelpOpen(about) {
   const H = owHelp(); H.err = '';
   if (about) { H.cat = 'harass'; H.about = about; }
-  owSend('help', { op: 'status' });
+  owSend('help', { op: 'status' }); owSend('guide', { op: 'status' });
   uiOpen('helppage');
 }
 function owHelpAct(a, d) {
+  if (OW_GUIDE_ACTS.has(a)) return owGuideAct(a, d);   // UOR-9c
   const H = owHelp(), el = $('#hptext'); if (el) H.draft = el.value;
   if (a === 'hpopen') return owHelpOpen(null);
   if (a === 'hpreport') return owHelpOpen(d.id || null);
@@ -2874,7 +2936,7 @@ function owTrade(p) {
 const owTradeItem = o => Object.assign(SF.newItem(o.itemDef, o.qty), o.props || {});
 function owTradePanel() {
   const t = ONW && ONW.trade; if (!t) return null;
-  const side = (s, mine) => (s.items.length ? s.items.map(o => { const it = owTradeItem(o); return `<div class="row">${rowIcon(it)}<span class="nm">${esc(iname(it))}</span>${mine ? btn('trrem', 'Take back', { s: o.id }) : ''}</div>`; }).join('') : '<p class="note">Nothing yet.</p>')
+  const side = (s, mine) => (s.items.length ? s.items.map(o => { const it = owTradeItem(o); return `<div class="row">${rowIcon(it)}<span class="nm">${esc(iname(it))}</span>${mine ? btn('trrem', 'Take back', { s: o.id }) : ''}</div>`; }).join('') : (s.pets && s.pets.length) || s.house ? '' : '<p class="note">Nothing yet.</p>')   // "Nothing yet" only when no item, pet or house is offered
     + (s.pets || []).map(o => `<div class="row"><span class="nm">Pet: a tame ${esc(String(o.name).toLowerCase())}${o.loyal ? ' (' + esc(SF.SK.LOYALTY.labels[o.loyal] || '') + ')' : ''}</span>${mine ? btn('trunpet', 'Take back', { n: o.nid }) : ''}</div>`).join('')   // UOR-3g: the era's pet deed
     + (s.house ? `<div class="row"><span class="nm">Title deed: ${esc(s.house.name)} (${esc(String(s.house.plan).toLowerCase())} at ${+s.house.x}, ${+s.house.y}; ${esc(s.house.cond)}; ${+s.house.things} thing${s.house.things === 1 ? '' : 's'} inside stay with it; ${+s.house.purse} gold in its upkeep purse, ${+s.house.fee} a week)</span>${mine ? btn('trunhouse', 'Take back', {}) : ''}</div>` : '')   // MP-08h-06: a furnished house
     + `<div class="row"><span class="nm">${s.gold} gold</span></div>` + `<p class="note">${s.ok ? '✔ Accepted' : 'Not accepted yet'}</p>`;
@@ -3005,6 +3067,13 @@ function owTapNode(w) {   // game.js tapWorld: a node or fishing water under the
 }
 const owNodeReach = n => n.skill === 'fishing' ? 8 : 2, owNodeDist = n => Math.hypot(n.x + .5 - P.x, n.y + .5 - P.y);
 /* Interact (E, the Gather button): game.js interact for what is online — the selected node in reach, else the nearest one, else water */
+/* the interact key (E) and the Interact button: the door beside you (a house's or the world's, MP-05-01b), else what game.js interact
+   would do online: the selection in reach, remains, a counter, or gathering (MP-05-04). The button went straight to owInteract,
+   so on a phone no door opened from it. */
+function owInteractNear() {
+  const hd = hsNearDoor(), dr0 = nearDoor(), dr = hd && (!dr0 || Math.hypot(hsDoorMid(hd.door)[0] - P.x, hsDoorMid(hd.door)[1] - P.y) <= doorDist(dr0)) ? null : dr0, sel = P.sel, nearSel = sel && ((sel.kind === 'node' && owNodeDist(sel) <= owNodeReach(sel)) || ((sel.kind === 'corpse' || sel.kind === 'npc') && sel.online !== false && dist(sel, P) <= 2.5));
+  if (hd && !dr && !nearSel) hsUseDoor(hd); else if (dr && !nearSel) owUseDoor(dr); else owInteract();
+}
 function owInteract(survey) {
   if (ONW && P.ghost && !survey && typeof bwNearStone === 'function') { const bs = bwNearStone(2.5); if (bs) return owBannerOpen(bs); }   // BW-08: a ghost at its side's stone asks the healer
   if (!ONW || P.ghost) return;
@@ -3152,8 +3221,11 @@ function owEnded(note) {
 function owLeave() { const L = ONW && ONW.L; if (L) { L.stop = true; try { if (L.ws) L.ws.close(1000, 'leave'); } catch (e) { } } location.assign('/?online=roster'); }
 /* online, only walking is live: other keys and HUD actions are held back here, before the offline handlers see them */
 addEventListener('keydown', e => { if (!ONW || e.target.matches('input,select,textarea')) return; if (ONW.items && OW_KEYS_ITEMS.has(e.key) && !e.ctrlKey && !e.metaKey && !e.altKey) { e.stopImmediatePropagation(); e.preventDefault(); if (e.key === 'c' || e.key === 'C') { try { toggleEqWin(); } catch (x) { } } else uiOpen('bag'); refreshHud(); return; }
+  if (typeof HSU !== 'undefined' && HSU.on && /^(r|R|Enter|\[|\])$/.test(e.key)) return;   // placing a house: Turn (R), Place (Enter), the rod's plans ([ ]) belong to src/housing-ui.js, registered after this
+  const rk = typeof kbKeyOf === 'function' ? kbKeyOf('act:ride', 'r') : 'r';   // UOR-5c: the ride key (R by default) mounts and dismounts online too
+  if (rk && e.key.toLowerCase() === rk.toLowerCase() && !e.ctrlKey && !e.metaKey && !e.altKey) { e.stopImmediatePropagation(); e.preventDefault(); if (!e.repeat && ONW.pets) rideToggle(); return; }
   const ik = typeof kbKeyOf === 'function' ? kbKeyOf('act:interact', 'e') : 'e';
-  if (ik && e.key.toLowerCase() === ik.toLowerCase() && !e.ctrlKey && !e.metaKey && !e.altKey) { e.stopImmediatePropagation(); e.preventDefault(); if (!e.repeat) { const hd = hsNearDoor(), dr0 = nearDoor(), dr = hd && (!dr0 || Math.hypot(hsDoorMid(hd.door)[0] - P.x, hsDoorMid(hd.door)[1] - P.y) <= doorDist(dr0)) ? null : dr0, sel = P.sel, nearSel = sel && ((sel.kind === 'node' && owNodeDist(sel) <= owNodeReach(sel)) || ((sel.kind === 'corpse' || sel.kind === 'npc') && sel.online !== false && dist(sel, P) <= 2.5)); if (hd && !dr && !nearSel) hsUseDoor(hd); else if (dr && !nearSel) owUseDoor(dr); else owInteract(); } return; }   // the interact key (E): the door beside you (MP-05-01b), else what game.js interact would do online: the selection in reach, remains, a counter, or gathering (MP-05-04)
+  if (ik && e.key.toLowerCase() === ik.toLowerCase() && !e.ctrlKey && !e.metaKey && !e.altKey) { e.stopImmediatePropagation(); e.preventDefault(); if (!e.repeat) owInteractNear(); return; }   // the interact key (E)
   if (ONW.items && /^[1-3]$/.test(e.key) && !e.ctrlKey && !e.metaKey && !e.altKey) { e.stopImmediatePropagation(); e.preventDefault(); if (!e.repeat) owUseSlot(+e.key - 1 + (P.hbPage || 0) * 3); return; }   // the hotbar (MP-05-03): bandages, potions, food
   if (ONW.combat && OW_KEYS_FIGHT.has(e.key)) { e.stopImmediatePropagation(); e.preventDefault(); if (e.key === ' ' && !e.repeat) owToggleArm(); else if (e.key === 'Tab' && !e.repeat) owToggleWar(); else if (e.key === 'Escape') { if (P.prep || P.held || P.meditating) owCancelCast(); else P.sel = null; } return; } if (!OW_KEYS.has(e.key)) { e.stopImmediatePropagation(); } }, true);
 document.addEventListener('click', e => {
@@ -3161,7 +3233,7 @@ document.addEventListener('click', e => {
   const fb = e.target.closest('[data-a]'); if (fb && fb.dataset.a === 'atk' && ONW.combat) { e.preventDefault(); e.stopImmediatePropagation(); owToggleArm(); return; }
   if (fb && fb.dataset.a === 'war' && ONW.combat) { e.preventDefault(); e.stopImmediatePropagation(); owToggleWar(); return; }
   if (fb && ONW.items && OW_ITEM_ACTS.has(fb.dataset.a)) { e.preventDefault(); e.stopImmediatePropagation(); try { owItemAct(fb.dataset.a, fb.dataset); } catch (x) { console.error(x); } return; }
-  if (fb && (fb.dataset.a === 'interact' || fb.dataset.a === 'survey')) { e.preventDefault(); e.stopImmediatePropagation(); try { owInteract(fb.dataset.a === 'survey'); } catch (x) { console.error(x); } return; }   // MP-05-04: the target panel's Gather / Open / Talk and Survey
+  if (fb && (fb.dataset.a === 'interact' || fb.dataset.a === 'survey')) { e.preventDefault(); e.stopImmediatePropagation(); try { if (fb.dataset.a === 'survey') owInteract(true); else owInteractNear(); } catch (x) { console.error(x); } return; }   // MP-05-04: the target panel's Gather / Open / Talk and Survey
   if (fb && ONW.craft && (fb.dataset.a === 'cmake' || fb.dataset.a === 'repair' || (fb.dataset.a === 'abil' && (fb.dataset.id === 'draw' || fb.dataset.id === 'scribe')))) { e.preventDefault(); e.stopImmediatePropagation(); try { owCraftAct(fb.dataset.a, fb.dataset); } catch (x) { console.error(x); } return; }   // MP-05-05
   if (fb && ONW.pets && (fb.dataset.a === 'petcmd' || (fb.dataset.a === 'abil' && fb.dataset.id === 'tame'))) { e.preventDefault(); e.stopImmediatePropagation(); try { if (fb.dataset.a === 'abil') owTame(); else owPetCmd(fb.dataset.c); } catch (x) { console.error(x); } return; }   // MP-05-07
   if (fb && ONW.pets && OW_PACK_ACTS.has(fb.dataset.a)) { e.preventDefault(); e.stopImmediatePropagation(); try { owPackAct(fb.dataset.a, fb.dataset); } catch (x) { console.error(x); } return; }   // UOR-5b: a pack animal's pack

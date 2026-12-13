@@ -39,13 +39,15 @@ export declare const PARTY_MAX: number;
 export declare const HELP_OPS: string[];   // MP-08d
 export declare const HELP_CATS: string[];
 export declare const HELP_TEXT_MAX: number;
+export declare const GUIDE_OPS: string[];
+export declare const GUIDE_TEXT_MAX: number;
 export declare const HELP_STUCK_WAIT: number;
 export declare const HELP_STUCK_HOURS: number;
 export declare const BARD_OPS: string[];
 export declare const PET_OPS: string[];
 export declare const TRADE_OPS: string[];
 export declare const RESERVED: string[];
-export interface ClientMessage { type: 'hello' | 'help' | 'board' | 'voyage' | 'ping' | 'resync' | 'move' | 'target' | 'war' | 'resurrect' | 'item' | 'counter' | 'say' | 'door' | 'gather' | 'cast' | 'craft' | 'chest' | 'lever' | 'hotbar' | 'fixture' | 'gate' | 'pet' | 'hide' | 'ignore' | 'trade' | 'law' | 'thief' | 'bard' | 'lore' | 'track' | 'lock' | 'party' | 'guild' | 'house' | 'banner' | 'ship' | 'vendor'; id?: string; p: Record<string, any> }
+export interface ClientMessage { type: 'hello' | 'help' | 'board' | 'voyage' | 'ping' | 'resync' | 'move' | 'target' | 'war' | 'resurrect' | 'item' | 'counter' | 'say' | 'door' | 'gather' | 'cast' | 'craft' | 'chest' | 'lever' | 'hotbar' | 'fixture' | 'gate' | 'pet' | 'hide' | 'ignore' | 'trade' | 'law' | 'thief' | 'bard' | 'lore' | 'track' | 'lock' | 'party' | 'guild' | 'house' | 'banner' | 'ship' | 'vendor' | 'guide'; id?: string; p: Record<string, any> }
 export declare function isUuid(s: unknown): s is string;
 export declare function parseClient(text: unknown): { ok: true; msg: ClientMessage } | { ok: false; code: string; message: string; id?: string };
 export declare function parseServer(text: string): { ok: true; msg: any } | { ok: false; code: string };
