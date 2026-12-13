@@ -341,6 +341,15 @@
    combat { k: 'help', ph, msg?, page?, left? }: ph 'page' (page: your open page { id, cat, status, at } or null), 'stuck' (left:
    seconds to wait), 'sent' (you were moved to a town), 'stopped', 'claimed' (a Game Master took your page), 'closed' (msg, and a
    Game Master's reply if one was written). Refusals: combat { k: 'refused', what: 'help', reason }.
+   Since build vNEXT (UOR-9c, Greenhand guides; no version change: older clients ignore the new kind): guide { op: 'call', text }
+   (a Greenhand asks for a guide; text up to P.GUIDE_TEXT_MAX characters), guide { op: 'cancel' } withdraws it, guide { op: 'status' }
+   asks for your state again; a guide (an account a Game Master appointed) answers with guide { op: 'take', id }, steps once to the
+   Greenhand's side with guide { op: 'goto' }, back within ten minutes with guide { op: 'return' }, and ends the call with guide
+   { op: 'done' }. You hear combat { k: 'guide', ph, msg?, me, call?, held?, calls?, back?, guides }: me (you are a guide), call (a
+   Greenhand's own call { id, status: 'waiting' | 'coming', guide?, left }), held (the call a guide answers { id, name, text, at?,
+   near?, went }), calls (a guide's list of waiting and taken calls in the realm), back (seconds left to step back), guides (how many
+   guides are in the realm now). Refusals: combat { k: 'refused', what: 'guide', reason }. Players and the self-payload carry gd: 1
+   on a guide (hidden by a disguise or a borrowed form, as a guild's abbreviation).
    Since build vNEXT (MP-08b, parties; no version change: older clients ignore the new kinds): party { op: 'invite', nid } invites
    another character in view (you lead a new party, or must lead yours), party { op: 'accept' | 'decline' } answers the invitation
    you hold (it stands 30 s), party { op: 'leave' } leaves, party { op: 'remove', id } (leader only) removes a member, party
@@ -424,7 +433,7 @@
   P.CLOSE = { NORMAL: 1000, GOING_AWAY: 1001, POLICY: 1008, TOO_BIG: 1009, TRY_LATER: 1013,
     UNAUTHORIZED: 4001, FORBIDDEN: 4003, TAKEN_OVER: 4004, PROTOCOL: 4005, RATE_LIMIT: 4008, TOO_MANY: 4009, SESSION_ENDED: 4010 };   // TOO_MANY: too many sockets for the account or the address (MP-01-03)
 
-  P.CLIENT = ['hello', 'ping', 'resync', 'move', 'target', 'war', 'resurrect', 'item', 'counter', 'say', 'door', 'gather', 'cast', 'craft', 'chest', 'lever', 'hotbar', 'fixture', 'gate', 'pet', 'hide', 'ignore', 'trade', 'law', 'thief', 'bard', 'lore', 'track', 'help', 'lock', 'party', 'guild', 'house', 'board', 'voyage', 'ship', 'banner', 'vendor'];
+  P.CLIENT = ['hello', 'ping', 'resync', 'move', 'target', 'war', 'resurrect', 'item', 'counter', 'say', 'door', 'gather', 'cast', 'craft', 'chest', 'lever', 'hotbar', 'fixture', 'gate', 'pet', 'hide', 'ignore', 'trade', 'law', 'thief', 'bard', 'lore', 'track', 'help', 'lock', 'party', 'guild', 'house', 'board', 'voyage', 'ship', 'banner', 'vendor', 'guide'];
   P.TRADE_OPS = ['open', 'add', 'remove', 'gold', 'accept', 'unaccept', 'cancel', 'pet', 'unpet', 'house', 'unhouse'];   // MP-08h-06: house / unhouse { id, house }, your house's title deed on your side   // UOR-3g: pet / unpet { id, pet }, one of your pets on your side   // MP-06-02: secure two-party trade (docs/server/TRADE.md)
   P.BARD_OPS = ['play', 'peace', 'entice', 'provoke'];   // MP-05-08c: Musicianship, Peacemaking (an area), Enticement { nid }, Provocation { nid, nid2 }
   P.PET_OPS = ['tame', 'stop', 'follow', 'stay', 'attack', 'release', 'feed', 'vet', 'lore', 'herd', 'pack', 'load', 'unload', 'ride', 'dismount'];   // UOR-5c: ride { nid } mounts one of your horses, dismount gets down (combat { k: 'ride', t, rd } to everyone in view; rd '' when on foot)   // UOR-5b: pack { nid } shows a pack animal's pack, load / unload { nid, item, qty? } move a stack into or out of it   // MP-05-07: taming and pet commands; MP-05-07b: feed, vet, lore, herd
@@ -449,6 +458,8 @@
   P.GUILD_OPS = ['view', 'dir', 'invite', 'accept', 'decline', 'resign', 'remove', 'rank', 'title', 'charter', 'show', 'declare', 'answer', 'withdraw', 'end'];   // MP-08c (docs/server/GUILDS.md)
   P.GUILD_FOUND_COST = 5000;          // MP-08c: gold to found a guild (server/src/world/guilds.ts GUILD.foundCost)
   P.HELP_OPS = ['page', 'cancel', 'status', 'stuck', 'stop'];   // MP-08d: the help menu (docs/server/HELP.md)
+  P.GUIDE_OPS = ['call', 'cancel', 'status', 'take', 'goto', 'return', 'done'];   // UOR-9c: Greenhand guides (docs/server/GUIDES.md)
+  P.GUIDE_TEXT_MAX = 120;             // UOR-9c: characters in a call for a guide
   P.HELP_CATS = ['stuck', 'harass', 'bug', 'other'];           // MP-08d: what a page is about (harass: report a player)
   P.HELP_TEXT_MAX = 400;              // MP-08d: characters in a page's text
   P.HELP_STUCK_WAIT = 30;             // MP-08d: seconds standing still before the self-help journey to a town
@@ -662,6 +673,12 @@
       if (typeof p.text !== 'string' || p.text.length > P.HELP_TEXT_MAX) return 'text must be up to ' + P.HELP_TEXT_MAX + ' characters';
       if (has(p, 'about') && !P.isUuid(p.about)) return 'about must be a character id';
       return null;
+    },
+    guide: p => {   // UOR-9c: call { text }; take { id }; cancel, status, goto, return, done take nothing else
+      if (!isObj(p) || !P.GUIDE_OPS.includes(p.op)) return 'op must be one of ' + P.GUIDE_OPS.join(', ');
+      if (p.op === 'call') return !onlyKeys(p, ['op', 'text']) ? 'unexpected field' : typeof p.text !== 'string' || p.text.length > P.GUIDE_TEXT_MAX ? 'text must be up to ' + P.GUIDE_TEXT_MAX + ' characters' : null;
+      if (p.op === 'take') return !onlyKeys(p, ['op', 'id']) ? 'unexpected field' : !(Number.isSafeInteger(p.id) && p.id > 0) ? 'id must be a call number' : null;
+      return onlyKeys(p, ['op']) ? null : p.op + ' takes nothing else';
     },
     law: p => !onlyKeys(p, ['op', 'id']) || p.op !== 'report' ? "op must be 'report'"
       : !(typeof p.id === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(p.id)) ? 'id must be a character id' : null,   // the PvP law
