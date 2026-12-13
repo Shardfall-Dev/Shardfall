@@ -27,7 +27,7 @@ fits (unknown or later plan, bad side or place, bad ids) is skipped and logged, 
 - Sold online only by the **architect** (role `architect`: Oswin Marl at Beam & Measure, Mynoc). The world export makes him a
   shop post (`src/online.js ON_SHOP_ONLINE`, `server/data/economy.json`), so he stands at his counter online and is no longer a
   routine townsperson there. The rod is an ordinary shelf good of the living market. The deeds are added by the server
-  (`economy.ts deedStock`) at the plan's price, outside the market and the keeper's purse, one at a time (`buyDeed`).
+  (`economy.ts deedStock`) at the plan's price, outside the market and the keeper's purse, one at a time (`buyDeed`), paid from the backpack, then the bank (owner call 2026-12-13; the journal row's `detail` splits `pack` and `bank`).
 - Journal: the purchase is `counter.buy`, category **`housing`**, gold negative (a sink). No shop buys a deed (`sellPrice`); the
   architect's 70 % buy-back is MP-08h-06.
 
@@ -196,7 +196,7 @@ purse, visited, debt }`), which every house write now carries (`HouseStore.updat
 - **The fall** (4 unpaid weeks, or 90 days without a visit, even if paid): only when nothing of the house is still being written (no
   unsaved contents or edits; else the next pass). The house leaves the world at once (`{ op: 'remove', id }` to everyone); every lock
   down, secure container, its contents and the purse's gold lie in **ruin piles** (`ruins of <name>`, `ITEMS.pileCap` stacks each) at
-  its middle, under their own item ids, for `max(pileLife, corpseLife)` from the fall's commit; anyone may take, no crime (H-6). The piles are in transit by the key `house:<id>` (`settling`) until the fall's
+  its middle, under their own item ids, for `H.RUINS_LIFE_S` (an hour, owner call 2026-12-13; it holds through a restart: `ground.ts` knows a `ruins of ` pile) from the fall's commit; anyone may take, no crime (H-6). The piles are in transit by the key `house:<id>` (`settling`) until the fall's
   own write commits: nobody takes from them ("only just put down") and no other write carries them, and they do not decay meanwhile.
   That write (`houseFallWrite`, in the one save queue) snapshots the ground with that writer key, deletes the house row (its
   `game.house_items` go with it, on delete cascade) and writes the journal (`house.fall`, a move from `house:<id>` to the ground, with
@@ -236,7 +236,7 @@ Design section 8. Rules in `shared/housing.js` (`demolishRefusal`, `transferRefu
   the owner whose account's houses are known (`houseAway`) and who owns none (this realm counted in memory, other realms from the hello);
   they hear `combat { k: 'house', op: 'offer', id, name, plan, from, s }`. Nothing changes until `house { op: 'accept', id }` (a value
   command of the new owner, within `OFFER_S`; every check again, neither side in a trade or an unsaved one) or `{ op: 'decline', id }`.
-  On accepting: owner, account and shown name change, the lists are cleared, the doors locked, a new lock (`newHouseKeyId`) and two keys
+  On accepting: owner, account and shown name change (and the house's name, if it is still the default `H.defaultName` of the old owner: `H.nameAfter`, owner call 2026-12-13; a chosen name stays), the lists are cleared, the doors locked, a new lock (`newHouseKeyId`) and two keys
   for the new owner (`houseKeys`), a visit; `rev` rises and only the new owner's write carries the row (`dirtyBy`), with the journal row
   `house.transfer` (the keys, from the old owner in `detail`). `HouseStore.updateIn` now writes `owner_id` and `account_id` too. The
   purse, clocks and contents stay with the house.

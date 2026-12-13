@@ -13,7 +13,7 @@ export interface Upkeep { plan: string; placed: number; at?: number; due: number
 export interface Condition { id: string; n: string; unpaid: number; owed: number; days: number | null; noNewLockdowns: boolean; warn: boolean }
 export declare const VERSION: string;
 export declare const MARGIN: number, TOWN_GAP: number, NEAR_GAP: number, GROVE: number, HOUSE_GAP: number, PLACE_REACH: number, SIGN_REACH: number, PEACE_S: number, OP_PACE_MS: number,
-  MAX_PER_ACCOUNT: number, KEYS_AT_PLACING: number, REKEY_FEE: number, looseCap: number, DAY: number, WEEK: number, upkeepRate: number, prepayWeeks: number, unpaidFall: number,
+  MAX_PER_ACCOUNT: number, KEYS_AT_PLACING: number, REKEY_FEE: number, looseCap: number, RUINS_LIFE_S: number, RUINS_PREFIX: string, DAY: number, WEEK: number, upkeepRate: number, prepayWeeks: number, unpaidFall: number,
   visitFall: number, retryEvery: number, buyBack: number;
 export declare let decayOn: boolean;
 export declare const CAPS: { coowners: number; friends: number; bans: number };
@@ -72,6 +72,8 @@ export declare function outside(door: Door): { x: number; y: number };
 export declare function walls(plan: string | Plan, x: number, y: number, side: Side | string, shut?: boolean): Rect[];
 export declare function view(h: { id: string; plan: string; x: number; y: number; side: string; name: string; ownerName: string; up?: Upkeep; doorOpen?: boolean }, now: number): { id: string; plan: string; x: number; y: number; side: string; name: string; owner: string; cond: string; door: number };
 export declare function cleanName(s: unknown, fallback?: string): string;
+export declare function defaultName(ownerName: string, planId: string): string | null;
+export declare function nameAfter(name: string, oldOwner: string, newOwner: string, planId: string): string | null;
 /* MP-08h-03 */
 export declare const DOOR_REACH: number, DOOR_OPEN_S: number, KEY_LBL_MAX: number, LIST_NAME_MAX: number;
 export declare function doorLeaf(door: Door): Rect;

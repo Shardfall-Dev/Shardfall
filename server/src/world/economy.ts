@@ -157,10 +157,15 @@ export function buyDeed(SF: any, ch: any, post: Post, id: string, n: number): Re
   if (!plan || plan.later || !SF.ITEMS[id]) return { ok: false, reason: 'That is not for sale here.' };
   if (n !== 1) return { ok: false, reason: 'Buy that one at a time.' };
   const price = plan.price; if (!Number.isSafeInteger(price) || price <= 0) return { ok: false, reason: 'That is not for sale here.' };
-  if (SF.count(ch.pack, 'gold') < price) return { ok: false, reason: 'Not enough gold. A ' + plan.n.toLowerCase() + ' costs ' + price.toLocaleString('en-GB') + ' gold, from your backpack.' };
+  /* owner call 2026-12-13 (playtest): the price comes from the backpack, then the bank, as the lock change does; 30,000 gold carried
+     in coin is 30 kg. counter() journals the pack and bank parts (detail { pack, bank }) */
+  const inPack = SF.count(ch.pack, 'gold'), inBank = ch.bank ? SF.count(ch.bank, 'gold') : 0;
+  if (inPack + inBank < price) return { ok: false, reason: 'Not enough gold. A ' + plan.n.toLowerCase() + ' costs ' + price.toLocaleString('en-GB') + ' gold, from your backpack, then your bank.' };
   const it = SF.newItem(id, 1, null);
   const r = SF.addItem(ch.pack, it, SF.EQ.capFor(ch)); if (!r.ok) return { ok: false, reason: cap1(r) };
-  if (!SF.removeQty(ch.pack, 'gold', price)) { SF.removeQty(ch.pack, id, 1); return { ok: false, reason: 'Not enough gold.' }; }   // cannot happen after the count; never a deed unpaid
+  const fp = Math.min(inPack, price);
+  if (fp && !SF.removeQty(ch.pack, 'gold', fp)) { SF.removeQty(ch.pack, id, 1); return { ok: false, reason: 'Not enough gold.' }; }   // cannot happen after the count; never a deed unpaid
+  if (price - fp && !SF.removeQty(ch.bank, 'gold', price - fp)) { if (fp) SF.addItem(ch.pack, SF.newItem('gold', fp, null)); SF.removeQty(ch.pack, id, 1); return { ok: false, reason: 'Not enough gold.' }; }
   return { ok: true, gold: -price, note: contract ? 'Use the contract inside your house, where the vendor should stand.' : 'Choose your land well: use the deed where the house should stand.' };
 }
 /* sell qty of one backpack item to any shop (game.js ACT.sell) */

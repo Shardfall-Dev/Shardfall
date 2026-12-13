@@ -2146,10 +2146,10 @@ export class World {
     if (h.doorOpen) this.houseDoorsOpen = Math.max(0, this.houseDoorsOpen - 1);
     const rs = HS.rects(h.plan, h.x, h.y, h.side); let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
     for (const q of rs) { x0 = Math.min(x0, q[0]); y0 = Math.min(y0, q[1]); x1 = Math.max(x1, q[2]); y1 = Math.max(y1, q[3]); }
-    const cx = (x0 + x1) / 2, cy = (y0 + y1) / 2, piles: string[] = [], life = Math.max(ITEMS.pileLife, ITEMS.corpseLife);
+    const cx = (x0 + x1) / 2, cy = (y0 + y1) / 2, piles: string[] = [], life = Math.max(ITEMS.pileLife, ITEMS.corpseLife, HS.RUINS_LIFE_S);   // owner call 2026-12-13: ruins lie an hour
     for (let i = 0; i < items.length; i += ITEMS.pileCap) {
       const chunk = items.slice(i, i + ITEMS.pileCap), n = piles.length;
-      const r = this.addRemains(realmId, { name: 'ruins of ' + h.name, items: chunk, x: cx + (n % 3) * .6, y: cy + Math.floor(n / 3) * .6, sect: 0, life, pile: true });
+      const r = this.addRemains(realmId, { name: HS.RUINS_PREFIX + h.name, items: chunk, x: cx + (n % 3) * .6, y: cy + Math.floor(n / 3) * .6, sect: 0, life, pile: true });
       this.inTransit(key, chunk); piles.push(r.id);
       if (this.ledger) { const g = goldIn(chunk); this.ledger.sys(realmId, key, { op: 'house.fall', moves: { [key]: -g, [GROUND]: g }, items: itemMoves(chunk, key, r.id), detail: { house: h.id, why, owner: h.owner, pile: r.id } }); }   // a move, not a sink: the gold is on the ground now
     }
@@ -2180,7 +2180,7 @@ export class World {
   /* the fall's write committed (or, for a retry, is still to come): its piles are the ground's now */
   houseFallWritten(f: HouseFall, mark: number) {
     this.settledUpTo(f.key, mark);
-    const life = Math.max(ITEMS.pileLife, ITEMS.corpseLife); for (const r of this.remains.values()) if (f.piles.includes(r.id) && r.realmId === f.realmId) r.expires = Math.max(r.expires, this.now + life);   // review L3: their time runs from now
+    const life = Math.max(ITEMS.pileLife, ITEMS.corpseLife, HS.RUINS_LIFE_S); for (const r of this.remains.values()) if (f.piles.includes(r.id) && r.realmId === f.realmId) r.expires = Math.max(r.expires, this.now + life);   // review L3: their time runs from now
   }
   /* the gateway says a character's items are tied up in an unsaved trade (its pair write carries no house) */
   charBusy: (characterId: string) => boolean = () => false;
@@ -3054,12 +3054,12 @@ export class World {
     for (const t of this.trades.values()) if (sideOf(t, a.characterId) || sideOf(t, f.characterId)) return 'Finish the trade first.';
     if (this.charBusy(f.characterId)) return 'The owner\'s last trade is still being saved. Try again in a moment.';
     const SF = this.SF, key = 'house:' + h.id;
-    const prev = { owner: h.owner, account: h.account, ownerName: h.ownerName, lists: JSON.parse(JSON.stringify(h.lists)), flags: Object.assign({}, h.flags), rev: h.rev };
+    const prev = { owner: h.owner, account: h.account, ownerName: h.ownerName, name: h.name, lists: JSON.parse(JSON.stringify(h.lists)), flags: Object.assign({}, h.flags), rev: h.rev };
     const before = { dirtyBy: new Set(h.dirtyBy), up: Object.assign({}, h.up) };
     this.houseOffers.delete(h.id);
     let keys: any[] = [];
     try {
-      h.owner = a.characterId; h.account = a.accountId; h.ownerName = a.info.name;
+      h.owner = a.characterId; h.account = a.accountId; h.ownerName = a.info.name; h.name = HS.nameAfter(h.name, prev.ownerName, a.info.name, h.plan) || h.name;   // owner call 2026-12-13: a default name follows the new owner
       h.lists = { coowners: [], friends: [], bans: [], names: {} }; h.flags = { keyId: newHouseKeyId(), open: false };   // the old keys open nothing now
       HS.visit(h.up, this.houseClock(h.realmId));
       keys = this.houseKeys(a, h); stamp(SF, allItems(a.ch));
@@ -3074,7 +3074,7 @@ export class World {
       this.inventoryChanged(a, true);
     } catch (e) {
       for (const k of keys) for (const c of [a.ch.pack, a.ch.bank]) { const j = c.items.indexOf(k); if (j >= 0) { c.items.splice(j, 1); c.ver++; } }
-      Object.assign(h, { owner: prev.owner, account: prev.account, ownerName: prev.ownerName, lists: prev.lists, flags: prev.flags, rev: prev.rev, dirtyBy: before.dirtyBy, up: before.up, xfer: null });
+      Object.assign(h, { owner: prev.owner, account: prev.account, ownerName: prev.ownerName, name: prev.name ?? h.name, lists: prev.lists, flags: prev.flags, rev: prev.rev, dirtyBy: before.dirtyBy, up: before.up, xfer: null });
       throw e;
     }
     return null;
@@ -3087,7 +3087,7 @@ export class World {
       const x = h.xfer, p = x.prev;
       if (a.ch) for (const c of [a.ch.pack, a.ch.bank]) for (let j = c.items.length - 1; j >= 0; j--) if (x.keys.includes(c.items[j].sid)) { c.items.splice(j, 1); c.ver++; }
       if (x.tx && this.ledger) this.ledger.dropCharacter(a.characterId, x.tx);
-      Object.assign(h, { owner: p.owner, account: p.account, ownerName: p.ownerName, lists: p.lists, flags: p.flags, rev: p.rev, xfer: null }); h.saved = Math.max(h.saved, p.rev); h.dirtyBy.clear();
+      Object.assign(h, { owner: p.owner, account: p.account, ownerName: p.ownerName, name: p.name ?? h.name, lists: p.lists, flags: p.flags, rev: p.rev, xfer: null }); h.saved = Math.max(h.saved, p.rev); h.dirtyBy.clear();
       const ev = { k: 'house', op: 'add', h: this.houseView(h) }; for (const v of this.actors.values()) if (v.viewing && v.realmId === h.realmId) this.sink(v, 'combat', ev);
       if (this.actors.get(a.characterId) === a) { this.refreshInventory(a, false); this.sink(a, 'combat', { k: 'house', op: 'refused', id: houseId, msg: 'Your account already owns a house: ' + h.name + ' stays with its owner.' }); }
       const f = this.actors.get(p.owner); if (f) this.sink(f, 'combat', { k: 'house', op: 'done', id: houseId, msg: h.name + ' could not pass on: their account already owns a house. It is still yours.' });
@@ -8728,13 +8728,13 @@ export class World {
     if (!s.house) return [];
     const h = this.housesOf(G.realmId).get(s.house.id);
     if (!h || h.owner !== G.characterId || h.xfer) throw new Error('an offered house is no longer its owner\'s');
-    const prev = { owner: h.owner, account: h.account, ownerName: h.ownerName, lists: JSON.parse(JSON.stringify(h.lists)), flags: Object.assign({}, h.flags), rev: h.rev };
+    const prev = { owner: h.owner, account: h.account, ownerName: h.ownerName, name: h.name, lists: JSON.parse(JSON.stringify(h.lists)), flags: Object.assign({}, h.flags), rev: h.rev };
     const before = { dirtyBy: new Set(h.dirtyBy), up: Object.assign({}, h.up), up0: this.upWritten.get(h.id) };
     undo.push(() => {
-      Object.assign(h, { owner: prev.owner, account: prev.account, ownerName: prev.ownerName, lists: prev.lists, flags: prev.flags, rev: prev.rev, dirtyBy: before.dirtyBy, up: before.up, xfer: null });
+      Object.assign(h, { owner: prev.owner, account: prev.account, ownerName: prev.ownerName, name: prev.name ?? h.name, lists: prev.lists, flags: prev.flags, rev: prev.rev, dirtyBy: before.dirtyBy, up: before.up, xfer: null });
       if (before.up0 === undefined) this.upWritten.delete(h.id); else this.upWritten.set(h.id, before.up0);
     });
-    h.owner = R.characterId; h.account = R.accountId; h.ownerName = R.info.name;
+    h.owner = R.characterId; h.account = R.accountId; h.ownerName = R.info.name; h.name = HS.nameAfter(h.name, prev.ownerName, R.info.name, h.plan) || h.name;   // owner call 2026-12-13
     h.lists = { coowners: [], friends: [], bans: [], names: {} }; h.flags = { keyId: newHouseKeyId(), open: false };   // the old keys open nothing now
     HS.visit(h.up, this.houseClock(h.realmId));
     const keys = this.houseKeys(R, h);   // the receiver's snapshot puts them back with the rest
@@ -8757,7 +8757,7 @@ export class World {
     for (const [c, st] of T.petStates as [Creature, PetState][]) { c.pet = st; const pp = this.populations.get(c.realmId); if (pp) pp.reown(c); }
     if (x.tx && this.ledger) this.ledger.dropCharacter(x.txBy || A.characterId, x.tx);
     const R = x.by === A.characterId ? A : B, G = R === A ? B : A;
-    Object.assign(h, { owner: p.owner, account: p.account, ownerName: p.ownerName, lists: p.lists, flags: p.flags, rev: p.rev, xfer: null, up: T.up }); h.saved = Math.max(h.saved, p.rev); h.dirtyBy.clear();
+    Object.assign(h, { owner: p.owner, account: p.account, ownerName: p.ownerName, name: p.name ?? h.name, lists: p.lists, flags: p.flags, rev: p.rev, xfer: null, up: T.up }); h.saved = Math.max(h.saved, p.rev); h.dirtyBy.clear();
     if (T.up0 === undefined) this.upWritten.delete(h.id); else this.upWritten.set(h.id, T.up0);   // review L2
     R.houseAway = Math.max(1, R.houseAway ?? 0);
     this.houseTradeLinks.delete(h.id);
