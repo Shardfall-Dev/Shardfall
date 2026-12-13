@@ -42,6 +42,11 @@ function quietPatch(): { x: number; y: number } {
 }
 /* everyone else stays put: only the creatures under test live (the rest of the world's own fights would move the dice) */
 const clearAround = (p: Population, x: number, y: number, r: number, keep: Creature[]) => { for (const c of [...p.creatures]) if (!keep.includes(c) && Math.hypot(c.s.x - x, c.s.y - y) < r) p.banish(c); };
+/* Kragmaw's road without the wild creatures that happen to stand by it: the patrol tests watch the patrol walk, not whether a stray
+   ettin or troll of the wilds 40 m off wins a fight with it (which hangs on the creature stream, so on every spawner added anywhere) */
+const quietRoad = (p: Population, id: string) => { const k = camp(id), mine = [...p.creatures].filter(c => c.sp.camp === id), pts: [number, number][] = [[k.x, k.y]];
+  for (const t of Object.values(k.trips || {})) for (const r of t.routes) pts.push(...r);
+  for (const [x, y] of pts) clearAround(p, x, y, 50, mine); };
 
 test('the build exports where each camp travels: road routes both ways, the short sortie, and who raids instead', () => {
   const k = camp('kragmaw'); assert.ok(k.trips && k.trips.patrol, 'Kragmaw patrols'); assert.ok(k.trips!.patrol.routes.length >= 1 && k.trips!.patrol.routes[0].length >= 2, 'down a road, a waypoint every 22 m');
@@ -55,7 +60,7 @@ test('the build exports where each camp travels: road routes both ways, the shor
 });
 
 test('far from everyone, Kragmaw’s patrol walks down its road and back at the game’s pace, then its members are their own again', () => {
-  const { w, p } = world(12); const k = camp('kragmaw'); sendNow(p, 'kragmaw'); run(w, 1.1);
+  const { w, p } = world(12); const k = camp('kragmaw'); quietRoad(p, 'kragmaw'); sendNow(p, 'kragmaw'); run(w, 1.1);
   const tr = p.trips.get('kragmaw'); assert.ok(tr, 'a trip went out'); assert.equal(tr!.kind, 'patrol'); assert.equal(p.stats.patrols, 1);
   const L = tr!.leader, members = [...tr!.was.keys()]; assert.equal(members.length, 2, 'two orcs (ecology.js sortie size)'); assert.ok(members.every(o => o.trip === tr));
   assert.equal(members.find(o => o !== L)!.leader, L, 'the other follows the leader');
@@ -73,7 +78,7 @@ test('far from everyone, Kragmaw’s patrol walks down its road and back at the 
 });
 
 test('beside a character the patrol walks its road step by step, the other orc at its heels', () => {
-  const { w, p } = world(12); const k = camp('kragmaw'); const a = join(w, 'Scout', k.x + 6, k.y + 6); a.hidden = true; run(w, .2);
+  const { w, p } = world(12); const k = camp('kragmaw'); quietRoad(p, 'kragmaw'); const a = join(w, 'Scout', k.x + 6, k.y + 6); a.hidden = true; run(w, .2);
   sendNow(p, 'kragmaw'); run(w, 1.1); const tr = p.trips.get('kragmaw')!; assert.ok(tr); const L = tr.leader, o = [...tr.was.keys()].find(x => x !== L)!;
   assert.equal(L.liveTick, (p as any).ticks, 'stepped: someone is near');
   const x0 = L.s.x, y0 = L.s.y; let far = 0;
@@ -81,7 +86,8 @@ test('beside a character the patrol walks its road step by step, the other orc a
   // happened to start it decides whether it walks at once or only after that wait: allow for the wait, then it must walk
   for (let k = 0; k < Math.ceil((SIM.PATROL_CFG.legTime + 24) / 12) + 1 && far <= 6; k++) { run(w, 12); far = Math.max(far, Math.hypot(L.s.x - x0, L.s.y - y0)); }
   assert.ok(far > 6, 'it walked: ' + far.toFixed(1) + ' m'); assert.match(L.act, /^patrol \((out|home)\)$|looking around/);
-  assert.ok(Math.hypot(o.s.x - L.s.x, o.s.y - L.s.y) < 6, 'the other keeps up');
+  let gap = Math.hypot(o.s.x - L.s.x, o.s.y - L.s.y); for (let t = 0; t < 6 && gap >= 6; t++) { run(w, .5); gap = Math.min(gap, Math.hypot(o.s.x - L.s.x, o.s.y - L.s.y)); }   // a step behind at a bend is still at its heels
+  assert.ok(gap < 6, 'the other keeps up: ' + gap.toFixed(1) + ' m');
 });
 
 test('the dead walk only at night; a raiding camp sends no trips', () => {
@@ -141,7 +147,7 @@ test('a fight with a character in it is never settled at a distance', () => {
 });
 
 test('trips and fights are not saved: a member saved far from home walks back after a restart; the population row keeps its packs', () => {
-  const { w, p } = world(12); sendNow(p, 'kragmaw'); run(w, 1.1); const tr = p.trips.get('kragmaw')!; assert.ok(tr);
+  const { w, p } = world(12); quietRoad(p, 'kragmaw'); sendNow(p, 'kragmaw'); run(w, 1.1); const tr = p.trips.get('kragmaw')!; assert.ok(tr);
   run(w, 60); const saved = p.pack(); const away = [...tr.was.keys()].filter(o => !o.dead && Math.hypot(o.s.x - o.home.x, o.s.y - o.home.y) > 25).map(o => o.id);
   assert.ok(away.length >= 1, 'a member is out on the road'); const { p: p2 } = world(12); p2.clear(); p2.unpack(saved, 0);
   for (const c of p2.creatures) { assert.equal(c.trip, undefined); if (away.includes(c.id)) assert.equal(c.state, 'return', c.id + ' walks home'); }

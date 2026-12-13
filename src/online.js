@@ -588,7 +588,7 @@ function onAdventurersSource() {
     const A = e.adv; if (!A) continue;   // MP-04-04e part 3: the Ashfen outlaws too (town 'camp', advGeo's camp), with their crime ('murderer' or 'thief')
     const G = advGeo(A.town), cap = advPower(e), home = [r2(e.home.x), r2(e.home.y)], cands = [];
     for (const s of SPAWNS) {
-      const d = MON[s.type]; if (s.quest || !d || d.boss || s.boss || ((s.starterMoved || s.ringMoved) && !s.max && !s.nightMax) || ecoP(s.type).temper === 'passive') continue;
+      const d = MON[s.type]; if (s.quest || !d || d.boss || s.boss || ((s.starterMoved || s.ringMoved || s.bandMoved) && !s.max && !s.nightMax) || ecoP(s.type).temper === 'passive') continue;
       if (levelAt(Math.floor(s.x), Math.floor(s.y)) || protAt(s.x, s.y)) continue;
       const dd = Math.hypot(s.x - G.center.x, s.y - G.center.y); if (dd < C.hunt.min || dd > C.hunt.max) continue;
       const diff = d.diff || 30; if (diff > cap + 5) continue;
@@ -995,10 +995,10 @@ function onTreasureSpawners() {
    bit 2 no spawning (ecology.js ecoSpot: blocking tiles, water, bridges, stairs, shallows, camp zones). */
 function onPopulationSource() {
   ecoSpecies(); ecoSpawnKeys();
-  const SPEC_MON = ['n', 'size', 'hp', 'speed', 'aggro', 'leash', 'reach', 'atk', 'def', 'dmg', 'tele', 'rec', 'armor', 'ar', 'str', 'dex', 'diff', 'ward', 'wardEvery', 'ranged', 'ranged2', 'poison', 'keep', 'aoe', 'loot', 'purse', 'rare', 'magic', 'resist', 'int', 'skin', 'hideChance', 'hide'], SPEC_ECO = ['f', 'hours', 'temper', 'hear', 'terr', 'pur', 'flight', 'social', 'grp', 'resp', 'cour', 'nv', 'night', 'flee', 'agg', 'prey', 'sated', 'call', 'sortie'];   // agg … sortie: MP-04-04b
+  const SPEC_MON = ['n', 'size', 'hp', 'speed', 'aggro', 'leash', 'reach', 'atk', 'def', 'dmg', 'tele', 'rec', 'armor', 'ar', 'str', 'dex', 'diff', 'ward', 'wardEvery', 'ranged', 'ranged2', 'poison', 'keep', 'aoe', 'loot', 'purse', 'rare', 'kit', 'magic', 'resist', 'int', 'skin', 'hideChance', 'hide'], SPEC_ECO = ['f', 'hours', 'temper', 'hear', 'terr', 'pur', 'flight', 'social', 'grp', 'resp', 'cour', 'nv', 'night', 'flee', 'agg', 'prey', 'sated', 'call', 'sortie'];   // agg … sortie: MP-04-04b
   const spawners = [], types = new Set();
   for (const s of SPAWNS) {
-    if (s.quest || !MON[s.type] || ((s.starterMoved || s.ringMoved) && !s.max && !s.nightMax)) continue;   // a post the starter grounds or the spread pass emptied (src/wilds.js) spawns nothing
+    if (s.quest || !MON[s.type] || ((s.starterMoved || s.ringMoved || s.bandMoved) && !s.max && !s.nightMax)) continue;   // a post the starter grounds or the spread pass emptied (src/wilds.js) spawns nothing
     const o = { key: s.key, type: s.type, x: +s.x.toFixed(3), y: +s.y.toFixed(3), r: s.r, max: s.max };
     if (s.nightMax) o.nightMax = s.nightMax; if (s.pack > 1) o.pack = s.pack; if (s.region) o.region = s.region; if (s.camp) o.camp = s.camp.id; if (s.boss) o.boss = true; if (s.delay) o.delay = s.delay;
     spawners.push(o); types.add(s.type);

@@ -1337,6 +1337,61 @@
    "call": 12,
    "boss": true
   },
+  "footpad": {
+   "n": "footpad",
+   "size": 1,
+   "hp": 40,
+   "speed": 4,
+   "aggro": 6,
+   "leash": 18,
+   "reach": 1.3,
+   "atk": 42,
+   "def": 40,
+   "dmg": [
+    8,
+    12
+   ],
+   "tele": 0.45,
+   "rec": 1.05,
+   "armor": 12,
+   "diff": 38,
+   "loot": {
+    "gold": [
+     3,
+     10
+    ],
+    "bandage": [
+     0,
+     2
+    ],
+    "lockpick": [
+     0,
+     1
+    ]
+   },
+   "purse": [
+    4,
+    12
+   ],
+   "kit": 0.35,
+   "hideChance": 0,
+   "f": "criminals",
+   "hours": "always",
+   "temper": "hostile",
+   "hear": 7,
+   "terr": 12,
+   "social": "camp",
+   "grp": [
+    1,
+    1
+   ],
+   "resp": 150,
+   "cour": 0.4,
+   "nv": 0.3,
+   "flee": 0.4,
+   "agg": 0.5,
+   "call": 10
+  },
   "gargoyle": {
    "n": "gargoyle",
    "size": 1.2,
@@ -9085,15 +9140,6 @@
    "region": "wild:4,8"
   },
   {
-   "key": "hound@740,1211",
-   "type": "hound",
-   "x": 739.5,
-   "y": 1210.5,
-   "r": 26,
-   "max": 2,
-   "region": "wild:4,8"
-  },
-  {
    "key": "slime@844,1280",
    "type": "slime",
    "x": 843.5,
@@ -14619,24 +14665,6 @@
    "region": "wild:5,7"
   },
   {
-   "key": "bandit@809,1181",
-   "type": "bandit",
-   "x": 808.5,
-   "y": 1180.5,
-   "r": 22,
-   "max": 2,
-   "region": "wild:5,7"
-  },
-  {
-   "key": "hound@813,1165",
-   "type": "hound",
-   "x": 812.5,
-   "y": 1164.5,
-   "r": 22,
-   "max": 2,
-   "region": "wild:5,7"
-  },
-  {
    "key": "hare@797,1231",
    "type": "hare",
    "x": 796.5,
@@ -17710,15 +17738,6 @@
    "region": "wild:crown0,5"
   },
   {
-   "key": "bandit@99,841",
-   "type": "bandit",
-   "x": 98.5,
-   "y": 840.5,
-   "r": 22,
-   "max": 2,
-   "region": "wild:crown0,5"
-  },
-  {
    "key": "hound@83,757",
    "type": "hound",
    "x": 82.5,
@@ -17856,15 +17875,6 @@
    "region": "wild:crown0,7"
   },
   {
-   "key": "bandit@55,1177",
-   "type": "bandit",
-   "x": 54.5,
-   "y": 1176.5,
-   "r": 22,
-   "max": 2,
-   "region": "wild:crown0,7"
-  },
-  {
    "key": "zombie@79,1053",
    "type": "zombie",
    "x": 78.5,
@@ -17931,15 +17941,6 @@
    "r": 22,
    "max": 3,
    "pack": 3,
-   "region": "wild:crown1,4"
-  },
-  {
-   "key": "hound@249,667",
-   "type": "hound",
-   "x": 248.5,
-   "y": 666.5,
-   "r": 22,
-   "max": 2,
    "region": "wild:crown1,4"
   },
   {
@@ -18297,24 +18298,6 @@
    "region": "wild:crown3,4"
   },
   {
-   "key": "bandit@493,647",
-   "type": "bandit",
-   "x": 492.5,
-   "y": 646.5,
-   "r": 7,
-   "max": 2,
-   "region": "wild:crown3,4"
-  },
-  {
-   "key": "smuggler@493,647",
-   "type": "smuggler",
-   "x": 492.5,
-   "y": 646.5,
-   "r": 7,
-   "max": 2,
-   "region": "wild:crown3,4"
-  },
-  {
    "key": "hare@573,781",
    "type": "hare",
    "x": 572.5,
@@ -18371,15 +18354,6 @@
    "r": 22,
    "max": 3,
    "pack": 3,
-   "region": "wild:crown3,5"
-  },
-  {
-   "key": "hound@577,757",
-   "type": "hound",
-   "x": 576.5,
-   "y": 756.5,
-   "r": 22,
-   "max": 2,
    "region": "wild:crown3,5"
   },
   {
@@ -18448,25 +18422,6 @@
    "y": 674.5,
    "r": 22,
    "max": 2,
-   "region": "wild:crown4,4"
-  },
-  {
-   "key": "hound@623,735",
-   "type": "hound",
-   "x": 622.5,
-   "y": 734.5,
-   "r": 22,
-   "max": 2,
-   "region": "wild:crown4,4"
-  },
-  {
-   "key": "skeleton@627,719",
-   "type": "skeleton",
-   "x": 626.5,
-   "y": 718.5,
-   "r": 22,
-   "max": 0,
-   "nightMax": 2,
    "region": "wild:crown4,4"
   },
   {
@@ -18734,52 +18689,6 @@
    "region": "wild:crown0,6"
   },
   {
-   "key": "hound@84,977",
-   "type": "hound",
-   "x": 83.5,
-   "y": 976.5,
-   "r": 22,
-   "max": 2,
-   "region": "wild:crown0,6"
-  },
-  {
-   "key": "skeleton@80,1011",
-   "type": "skeleton",
-   "x": 79.5,
-   "y": 1010.5,
-   "r": 22,
-   "max": 0,
-   "nightMax": 2,
-   "region": "wild:crown0,6"
-  },
-  {
-   "key": "bandit@76,959",
-   "type": "bandit",
-   "x": 75.5,
-   "y": 958.5,
-   "r": 22,
-   "max": 2,
-   "region": "wild:crown0,6"
-  },
-  {
-   "key": "hound@65,1056",
-   "type": "hound",
-   "x": 64.5,
-   "y": 1055.5,
-   "r": 22,
-   "max": 2,
-   "region": "wild:crown0,7"
-  },
-  {
-   "key": "bandit@210,680",
-   "type": "bandit",
-   "x": 209.5,
-   "y": 679.5,
-   "r": 22,
-   "max": 2,
-   "region": "wild:crown1,4"
-  },
-  {
    "key": "bandit@94,763",
    "type": "bandit",
    "x": 93.5,
@@ -18787,88 +18696,6 @@
    "r": 22,
    "max": 2,
    "region": "wild:crown0,5"
-  },
-  {
-   "key": "hound@115,869",
-   "type": "hound",
-   "x": 114.5,
-   "y": 868.5,
-   "r": 22,
-   "max": 2,
-   "region": "wild:crown0,5"
-  },
-  {
-   "key": "bandit@178,711",
-   "type": "bandit",
-   "x": 177.5,
-   "y": 710.5,
-   "r": 7,
-   "max": 2,
-   "region": "wild:crown1,4"
-  },
-  {
-   "key": "smuggler@178,711",
-   "type": "smuggler",
-   "x": 177.5,
-   "y": 710.5,
-   "r": 7,
-   "max": 2,
-   "region": "wild:crown1,4"
-  },
-  {
-   "key": "bandit@88,996",
-   "type": "bandit",
-   "x": 87.5,
-   "y": 995.5,
-   "r": 22,
-   "max": 2,
-   "region": "wild:crown0,6"
-  },
-  {
-   "key": "hound@110,936",
-   "type": "hound",
-   "x": 109.5,
-   "y": 935.5,
-   "r": 22,
-   "max": 2,
-   "region": "wild:crown0,6"
-  },
-  {
-   "key": "bandit@73,1007",
-   "type": "bandit",
-   "x": 72.5,
-   "y": 1006.5,
-   "r": 22,
-   "max": 2,
-   "region": "wild:crown0,6"
-  },
-  {
-   "key": "bandit@53,1085",
-   "type": "bandit",
-   "x": 52.5,
-   "y": 1084.5,
-   "r": 22,
-   "max": 2,
-   "region": "wild:crown0,7"
-  },
-  {
-   "key": "hound@67,1171",
-   "type": "hound",
-   "x": 66.5,
-   "y": 1170.5,
-   "r": 22,
-   "max": 2,
-   "region": "wild:crown0,7"
-  },
-  {
-   "key": "skeleton@118,1271",
-   "type": "skeleton",
-   "x": 117.5,
-   "y": 1270.5,
-   "r": 22,
-   "max": 0,
-   "nightMax": 2,
-   "region": "wild:crown1,7"
   },
   {
    "key": "zombie@120,1279",
@@ -18879,24 +18706,6 @@
    "max": 0,
    "nightMax": 2,
    "region": "wild:crown1,7"
-  },
-  {
-   "key": "bandit@72,1042",
-   "type": "bandit",
-   "x": 71.5,
-   "y": 1041.5,
-   "r": 22,
-   "max": 2,
-   "region": "wild:crown0,6"
-  },
-  {
-   "key": "bandit@479,648",
-   "type": "bandit",
-   "x": 478.5,
-   "y": 647.5,
-   "r": 22,
-   "max": 2,
-   "region": "wild:crown3,4"
   },
   {
    "key": "hound@318,533",
@@ -18918,24 +18727,6 @@
    "region": "wild:2,3"
   },
   {
-   "key": "bandit@87,924",
-   "type": "bandit",
-   "x": 86.5,
-   "y": 923.5,
-   "r": 22,
-   "max": 2,
-   "region": "wild:crown0,6"
-  },
-  {
-   "key": "hound@106,977",
-   "type": "hound",
-   "x": 105.5,
-   "y": 976.5,
-   "r": 22,
-   "max": 2,
-   "region": "wild:crown0,6"
-  },
-  {
    "key": "skeleton@324,535",
    "type": "skeleton",
    "x": 323.5,
@@ -18946,24 +18737,6 @@
    "region": "wild:2,3"
   },
   {
-   "key": "bandit@473,651",
-   "type": "bandit",
-   "x": 472.5,
-   "y": 650.5,
-   "r": 22,
-   "max": 2,
-   "region": "wild:crown3,4"
-  },
-  {
-   "key": "hound@491,662",
-   "type": "hound",
-   "x": 490.5,
-   "y": 661.5,
-   "r": 22,
-   "max": 2,
-   "region": "wild:crown3,4"
-  },
-  {
    "key": "bandit@569,659",
    "type": "bandit",
    "x": 568.5,
@@ -18971,15 +18744,6 @@
    "r": 22,
    "max": 2,
    "region": "wild:crown3,4"
-  },
-  {
-   "key": "hound@733,738",
-   "type": "hound",
-   "x": 732.5,
-   "y": 737.5,
-   "r": 22,
-   "max": 2,
-   "region": "wild:crown4,4"
   },
   {
    "key": "hound@977,956",
@@ -19669,6 +19433,567 @@
    "r": 22,
    "max": 1,
    "region": "wild:9,5"
+  },
+  {
+   "key": "hound@793,1319",
+   "type": "hound",
+   "x": 792.5,
+   "y": 1318.5,
+   "r": 26,
+   "max": 2,
+   "region": "wild:5,8"
+  },
+  {
+   "key": "bandit@838,1212",
+   "type": "bandit",
+   "x": 837.5,
+   "y": 1211.5,
+   "r": 22,
+   "max": 2,
+   "region": "wild:5,8"
+  },
+  {
+   "key": "hound@908,1256",
+   "type": "hound",
+   "x": 907.5,
+   "y": 1255.5,
+   "r": 22,
+   "max": 2,
+   "region": "wild:6,8"
+  },
+  {
+   "key": "bandit@74,926",
+   "type": "bandit",
+   "x": 73.5,
+   "y": 925.5,
+   "r": 22,
+   "max": 2,
+   "region": "wild:crown0,6"
+  },
+  {
+   "key": "bandit@738,681",
+   "type": "bandit",
+   "x": 737.5,
+   "y": 680.5,
+   "r": 22,
+   "max": 2,
+   "region": "wild:crown4,4"
+  },
+  {
+   "key": "hound@585,662",
+   "type": "hound",
+   "x": 584.5,
+   "y": 661.5,
+   "r": 22,
+   "max": 2,
+   "region": "wild:crown3,4"
+  },
+  {
+   "key": "bandit@594,658",
+   "type": "bandit",
+   "x": 593.5,
+   "y": 657.5,
+   "r": 7,
+   "max": 2,
+   "region": "wild:crown3,4"
+  },
+  {
+   "key": "smuggler@594,658",
+   "type": "smuggler",
+   "x": 593.5,
+   "y": 657.5,
+   "r": 7,
+   "max": 2,
+   "region": "wild:crown3,4"
+  },
+  {
+   "key": "hound@551,648",
+   "type": "hound",
+   "x": 550.5,
+   "y": 647.5,
+   "r": 22,
+   "max": 2,
+   "region": "wild:crown3,4"
+  },
+  {
+   "key": "hound@621,673",
+   "type": "hound",
+   "x": 620.5,
+   "y": 672.5,
+   "r": 22,
+   "max": 2,
+   "region": "wild:crown4,4"
+  },
+  {
+   "key": "skeleton@626,689",
+   "type": "skeleton",
+   "x": 625.5,
+   "y": 688.5,
+   "r": 22,
+   "max": 0,
+   "nightMax": 2,
+   "region": "wild:crown4,4"
+  },
+  {
+   "key": "hound@75,918",
+   "type": "hound",
+   "x": 74.5,
+   "y": 917.5,
+   "r": 22,
+   "max": 2,
+   "region": "wild:crown0,6"
+  },
+  {
+   "key": "skeleton@57,952",
+   "type": "skeleton",
+   "x": 56.5,
+   "y": 951.5,
+   "r": 22,
+   "max": 0,
+   "nightMax": 2,
+   "region": "wild:crown0,6"
+  },
+  {
+   "key": "bandit@871,760",
+   "type": "bandit",
+   "x": 870.5,
+   "y": 759.5,
+   "r": 22,
+   "max": 2,
+   "region": "wild:crown5,5"
+  },
+  {
+   "key": "hound@588,676",
+   "type": "hound",
+   "x": 587.5,
+   "y": 675.5,
+   "r": 22,
+   "max": 2,
+   "region": "wild:crown3,4"
+  },
+  {
+   "key": "bandit@85,755",
+   "type": "bandit",
+   "x": 84.5,
+   "y": 754.5,
+   "r": 22,
+   "max": 2,
+   "region": "wild:crown0,5"
+  },
+  {
+   "key": "hound@74,912",
+   "type": "hound",
+   "x": 73.5,
+   "y": 911.5,
+   "r": 22,
+   "max": 2,
+   "region": "wild:crown0,6"
+  },
+  {
+   "key": "bandit@694,693",
+   "type": "bandit",
+   "x": 693.5,
+   "y": 692.5,
+   "r": 7,
+   "max": 2,
+   "region": "wild:crown4,4"
+  },
+  {
+   "key": "smuggler@694,693",
+   "type": "smuggler",
+   "x": 693.5,
+   "y": 692.5,
+   "r": 7,
+   "max": 2,
+   "region": "wild:crown4,4"
+  },
+  {
+   "key": "bandit@68,935",
+   "type": "bandit",
+   "x": 67.5,
+   "y": 934.5,
+   "r": 22,
+   "max": 2,
+   "region": "wild:crown0,6"
+  },
+  {
+   "key": "hound@599,668",
+   "type": "hound",
+   "x": 598.5,
+   "y": 667.5,
+   "r": 22,
+   "max": 2,
+   "region": "wild:crown3,4"
+  },
+  {
+   "key": "bandit@60,953",
+   "type": "bandit",
+   "x": 59.5,
+   "y": 952.5,
+   "r": 22,
+   "max": 2,
+   "region": "wild:crown0,6"
+  },
+  {
+   "key": "bandit@61,944",
+   "type": "bandit",
+   "x": 60.5,
+   "y": 943.5,
+   "r": 22,
+   "max": 2,
+   "region": "wild:crown0,6"
+  },
+  {
+   "key": "hound@76,919",
+   "type": "hound",
+   "x": 75.5,
+   "y": 918.5,
+   "r": 22,
+   "max": 2,
+   "region": "wild:crown0,6"
+  },
+  {
+   "key": "skeleton@74,904",
+   "type": "skeleton",
+   "x": 73.5,
+   "y": 903.5,
+   "r": 22,
+   "max": 0,
+   "nightMax": 2,
+   "region": "wild:crown0,6"
+  },
+  {
+   "key": "bandit@79,793",
+   "type": "bandit",
+   "x": 78.5,
+   "y": 792.5,
+   "r": 22,
+   "max": 2,
+   "region": "wild:crown0,5"
+  },
+  {
+   "key": "bandit@570,661",
+   "type": "bandit",
+   "x": 569.5,
+   "y": 660.5,
+   "r": 22,
+   "max": 2,
+   "region": "wild:crown3,4"
+  },
+  {
+   "key": "bandit@63,929",
+   "type": "bandit",
+   "x": 62.5,
+   "y": 928.5,
+   "r": 22,
+   "max": 2,
+   "region": "wild:crown0,6"
+  },
+  {
+   "key": "hound@60,945",
+   "type": "hound",
+   "x": 59.5,
+   "y": 944.5,
+   "r": 22,
+   "max": 2,
+   "region": "wild:crown0,6"
+  },
+  {
+   "key": "bandit@568,657",
+   "type": "bandit",
+   "x": 567.5,
+   "y": 656.5,
+   "r": 22,
+   "max": 2,
+   "region": "wild:crown3,4"
+  },
+  {
+   "key": "hound@587,674",
+   "type": "hound",
+   "x": 586.5,
+   "y": 673.5,
+   "r": 22,
+   "max": 2,
+   "region": "wild:crown3,4"
+  },
+  {
+   "key": "hound@745,709",
+   "type": "hound",
+   "x": 744.5,
+   "y": 708.5,
+   "r": 22,
+   "max": 2,
+   "region": "wild:crown4,4"
+  },
+  {
+   "key": "footpad@647,690",
+   "type": "footpad",
+   "x": 646.5,
+   "y": 689.5,
+   "r": 8,
+   "max": 2,
+   "region": "wild:crown4,4"
+  },
+  {
+   "key": "footpad@803,1217",
+   "type": "footpad",
+   "x": 802.5,
+   "y": 1216.5,
+   "r": 8,
+   "max": 2,
+   "region": "wild:5,8"
+  },
+  {
+   "key": "footpad@68,1040",
+   "type": "footpad",
+   "x": 67.5,
+   "y": 1039.5,
+   "r": 8,
+   "max": 2,
+   "region": "wild:crown0,6"
+  },
+  {
+   "key": "footpad@117,884",
+   "type": "footpad",
+   "x": 116.5,
+   "y": 883.5,
+   "r": 8,
+   "max": 2,
+   "region": "wild:crown0,5"
+  },
+  {
+   "key": "footpad@527,664",
+   "type": "footpad",
+   "x": 526.5,
+   "y": 663.5,
+   "r": 8,
+   "max": 2,
+   "region": "wild:crown3,4"
+  },
+  {
+   "key": "footpad@212,668",
+   "type": "footpad",
+   "x": 211.5,
+   "y": 667.5,
+   "r": 8,
+   "max": 2,
+   "region": "wild:crown1,4"
+  },
+  {
+   "key": "footpad@849,780",
+   "type": "footpad",
+   "x": 848.5,
+   "y": 779.5,
+   "r": 18,
+   "max": 1,
+   "region": "wild:crown5,5"
+  },
+  {
+   "key": "boar@82,1198",
+   "type": "boar",
+   "x": 81.5,
+   "y": 1197.5,
+   "r": 18,
+   "max": 2,
+   "region": "wild:crown0,7"
+  },
+  {
+   "key": "footpad@82,754",
+   "type": "footpad",
+   "x": 81.5,
+   "y": 753.5,
+   "r": 18,
+   "max": 1,
+   "region": "wild:crown0,5"
+  },
+  {
+   "key": "footpad@772,676",
+   "type": "footpad",
+   "x": 771.5,
+   "y": 675.5,
+   "r": 18,
+   "max": 1,
+   "region": "wild:crown5,4"
+  },
+  {
+   "key": "footpad@736,778",
+   "type": "footpad",
+   "x": 735.5,
+   "y": 777.5,
+   "r": 18,
+   "max": 1,
+   "region": "wild:crown4,5"
+  },
+  {
+   "key": "footpad@958,952",
+   "type": "footpad",
+   "x": 957.5,
+   "y": 951.5,
+   "r": 18,
+   "max": 1,
+   "region": "wild:6,6"
+  },
+  {
+   "key": "boar@568,754",
+   "type": "boar",
+   "x": 567.5,
+   "y": 753.5,
+   "r": 18,
+   "max": 2,
+   "region": "wild:crown3,5"
+  },
+  {
+   "key": "cougar@58,952",
+   "type": "cougar",
+   "x": 57.5,
+   "y": 951.5,
+   "r": 18,
+   "max": 1,
+   "region": "wild:crown0,6"
+  },
+  {
+   "key": "cougar@166,742",
+   "type": "cougar",
+   "x": 165.5,
+   "y": 741.5,
+   "r": 18,
+   "max": 1,
+   "region": "wild:crown1,4"
+  },
+  {
+   "key": "footpad@292,646",
+   "type": "footpad",
+   "x": 291.5,
+   "y": 645.5,
+   "r": 18,
+   "max": 1,
+   "region": "wild:crown1,4"
+  },
+  {
+   "key": "boar@64,1120",
+   "type": "boar",
+   "x": 63.5,
+   "y": 1119.5,
+   "r": 18,
+   "max": 2,
+   "region": "wild:crown0,7"
+  },
+  {
+   "key": "cougar@832,1144",
+   "type": "cougar",
+   "x": 831.5,
+   "y": 1143.5,
+   "r": 18,
+   "max": 1,
+   "region": "wild:5,7"
+  },
+  {
+   "key": "footpad@454,646",
+   "type": "footpad",
+   "x": 453.5,
+   "y": 645.5,
+   "r": 18,
+   "max": 1,
+   "region": "wild:crown3,4"
+  },
+  {
+   "key": "cougar@700,1234",
+   "type": "cougar",
+   "x": 699.5,
+   "y": 1233.5,
+   "r": 18,
+   "max": 1,
+   "region": "wild:4,8"
+  },
+  {
+   "key": "footpad@130,808",
+   "type": "footpad",
+   "x": 129.5,
+   "y": 807.5,
+   "r": 18,
+   "max": 1,
+   "region": "wild:crown0,5"
+  },
+  {
+   "key": "boar@832,712",
+   "type": "boar",
+   "x": 831.5,
+   "y": 711.5,
+   "r": 18,
+   "max": 2,
+   "region": "wild:crown5,4"
+  },
+  {
+   "key": "boar@130,952",
+   "type": "boar",
+   "x": 129.5,
+   "y": 951.5,
+   "r": 18,
+   "max": 2,
+   "region": "wild:crown0,6"
+  },
+  {
+   "key": "cougar@706,1324",
+   "type": "cougar",
+   "x": 705.5,
+   "y": 1323.5,
+   "r": 18,
+   "max": 1,
+   "region": "wild:4,8"
+  },
+  {
+   "key": "boar@712,712",
+   "type": "boar",
+   "x": 711.5,
+   "y": 711.5,
+   "r": 18,
+   "max": 2,
+   "region": "wild:crown4,4"
+  },
+  {
+   "key": "footpad@634,754",
+   "type": "footpad",
+   "x": 633.5,
+   "y": 753.5,
+   "r": 18,
+   "max": 1,
+   "region": "wild:crown4,5"
+  },
+  {
+   "key": "cougar@592,658",
+   "type": "cougar",
+   "x": 591.5,
+   "y": 657.5,
+   "r": 18,
+   "max": 1,
+   "region": "wild:crown3,4"
+  },
+  {
+   "key": "boar@790,754",
+   "type": "boar",
+   "x": 789.5,
+   "y": 753.5,
+   "r": 18,
+   "max": 2,
+   "region": "wild:crown5,5"
+  },
+  {
+   "key": "snapper@862,1210",
+   "type": "snapper",
+   "x": 861.5,
+   "y": 1209.5,
+   "r": 18,
+   "max": 1,
+   "region": "wild:5,8"
+  },
+  {
+   "key": "footpad@694,658",
+   "type": "footpad",
+   "x": 693.5,
+   "y": 657.5,
+   "r": 18,
+   "max": 1,
+   "region": "wild:crown4,4"
   },
   {
    "key": "mimic:441,1485",

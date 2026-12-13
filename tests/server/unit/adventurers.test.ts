@@ -89,7 +89,7 @@ test('someone near: the hunt is stepped blow by blow at its ground, nothing sett
   for (const o of A.list) if (o.d.crim) o.thinkAt = 1e12;   // the outlaws' own fights far away are settled; this is Brenna's
   const v = join(w, a.f.s.x + 4, a.f.s.y + 3); v.hp = 1e6;
   const pop = w.populations.get('realm')!, G = a.d.grounds[g];
-  const prey = [...pop.creatures].find(c => !c.dead && !c.pet && !c.hidden && !c.sp.camp && c.d.temper !== 'passive' && c.d.temper !== 'timid' && !c.d.boss && (c.d.diff ?? 30) < 50);
+  const prey = [...pop.creatures].find(c => !c.dead && !c.pet && !c.hidden && !c.sp.camp && c.d.temper !== 'passive' && c.d.temper !== 'timid' && !c.d.boss && (c.d.diff ?? 30) < 50 && (c.d.diff ?? 30) >= 25 && !c.d.flee);   // a fight that stays put: no pest that bolts and leads her out of sight
   assert.ok(prey, 'game for the ground'); prey!.s.x = a.f.s.x + 3; prey!.s.y = a.f.s.y; (w as any).place(prey);
   for (let k = 0; k < 20 * 60 && !A.stats.swings; k++) w.step();
   for (let k = 0; k < 20 * 30; k++) w.step();

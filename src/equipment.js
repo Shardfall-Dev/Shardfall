@@ -659,6 +659,17 @@ ML.steps = it => { if (!it || it.unid) return 0; let s = 0; const m = it.magic, 
   return s; };
 SF.MAGIC_LOOT = ML;
 
+/* Starter kit (owner, 2026-12-13: "yes" to starter armour drops and mid-level creatures 200–350 m round Abeerdoom): a creature whose
+   species carries `kit` (the footpads of Abeerdoom's outer fields, src/wilds.js wildsBand) leaves one worn piece of plain leather,
+   now and then studded, with that chance, so a new character can kit up after the starter lessons. One table for the game
+   (game.js killMon) and the server (server/src/world/items.ts rollLoot): [item id, weight]. Plain material, no magic, worn. */
+SF.STARTER_KIT = { pieces: [['leather_cap', 4], ['leather_gloves', 4], ['leather_gorget', 3], ['leather_sleeves', 3], ['leather_leggings', 3], ['leather_tunic', 2],
+  ['studded_gloves', 1], ['studded_gorget', 1], ['studded_sleeves', .5], ['studded_leggings', .5], ['studded_tunic', .25]], cond: [35, 80],
+  pick(rng) { const L = SF.STARTER_KIT.pieces; let t = 0; for (const p of L) t += p[1]; let r = rng() * t; for (const p of L) { r -= p[1]; if (r < 0) return p[0]; } return L[0][0]; },
+  /* the piece for one kill, or null: the species' chance, then the piece, then its wear (per cent of new) */
+  roll(d, rng) { const K = SF.STARTER_KIT; if (!d || !(d.kit > 0) || !(rng() < d.kit)) return null; const id = K.pick(rng);
+    return { id, pct: K.cond[0] + Math.floor(rng() * (K.cond[1] - K.cond[0] + 1)) }; } };
+
 SF.EQ = EQ;
 if (typeof module !== 'undefined' && module.exports) module.exports = EQ;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

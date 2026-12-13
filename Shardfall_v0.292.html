@@ -3241,6 +3241,17 @@ ML.steps = it => { if (!it || it.unid) return 0; let s = 0; const m = it.magic, 
   return s; };
 SF.MAGIC_LOOT = ML;
 
+/* Starter kit (owner, 2026-12-13: "yes" to starter armour drops and mid-level creatures 200–350 m round Abeerdoom): a creature whose
+   species carries `kit` (the footpads of Abeerdoom's outer fields, src/wilds.js wildsBand) leaves one worn piece of plain leather,
+   now and then studded, with that chance, so a new character can kit up after the starter lessons. One table for the game
+   (game.js killMon) and the server (server/src/world/items.ts rollLoot): [item id, weight]. Plain material, no magic, worn. */
+SF.STARTER_KIT = { pieces: [['leather_cap', 4], ['leather_gloves', 4], ['leather_gorget', 3], ['leather_sleeves', 3], ['leather_leggings', 3], ['leather_tunic', 2],
+  ['studded_gloves', 1], ['studded_gorget', 1], ['studded_sleeves', .5], ['studded_leggings', .5], ['studded_tunic', .25]], cond: [35, 80],
+  pick(rng) { const L = SF.STARTER_KIT.pieces; let t = 0; for (const p of L) t += p[1]; let r = rng() * t; for (const p of L) { r -= p[1]; if (r < 0) return p[0]; } return L[0][0]; },
+  /* the piece for one kill, or null: the species' chance, then the piece, then its wear (per cent of new) */
+  roll(d, rng) { const K = SF.STARTER_KIT; if (!d || !(d.kit > 0) || !(rng() < d.kit)) return null; const id = K.pick(rng);
+    return { id, pct: K.cond[0] + Math.floor(rng() * (K.cond[1] - K.cond[0] + 1)) }; } };
+
 SF.EQ = EQ;
 if (typeof module !== 'undefined' && module.exports) module.exports = EQ;
 })(typeof globalThis !== 'undefined' ? globalThis : this);
@@ -4014,6 +4025,10 @@ W.HOSTILE = {
       { pieces: [['shirt', 'shirt', null, 's'], ['trousers', 'trousers', null, 'p'], ['chest', 'leather_tunic', 'regular'], ['legs', 'leather_leggings', 'regular'], ['feet', 'boots', 'regular'], ['belt', 'belt', 'regular']], overlays: [['headscarf', 'a'], ['wear']], palette: ['brown', 'fadedtan', 'rust'] },
       { pieces: [['shirt', 'shirt', null, 's'], ['trousers', 'trousers', null, 'p'], ['chest', 'leather_tunic', 'thick'], ['feet', 'boots', 'regular'], ['belt', 'belt', 'regular'], ['cloak', 'cloak', null, 'p']], overlays: [['hood'], ['wear']], palette: ['charcoal', 'brown', 'darkbrown'] },
       { pieces: [['shirt', 'shirt', null, 's'], ['trousers', 'trousers', null, 'p'], ['arms', 'leather_sleeves', 'regular'], ['legs', 'leather_leggings', 'regular'], ['feet', 'boots', 'regular'], ['head', 'leather_cap', 'regular']], overlays: [['vest', 'a'], ['wear']], palette: ['dirt', 'oatmeal', 'rust'] } ] }),
+  footpad: H({ n: 'Footpad (Abeerdoom outer fields)', weapon: 'dagger', variants: [
+      { pieces: [['shirt', 'shirt', null, 's'], ['trousers', 'trousers', null, 'p'], ['head', 'leather_cap', 'regular'], ['feet', 'shoes', 'regular'], ['belt', 'belt', 'regular']], overlays: [['vest', 'a'], ['wear']], palette: ['oatmeal', 'dirt', 'rust'] },
+      { pieces: [['shirt', 'shirt', null, 's'], ['trousers', 'trousers', null, 'p'], ['arms', 'leather_sleeves', 'regular'], ['feet', 'shoes', 'regular']], overlays: [['hood'], ['wear']], palette: ['fadedtan', 'brown', 'darkbrown'] },
+      { pieces: [['shirt', 'shirt', null, 's'], ['trousers', 'trousers', null, 'p'], ['legs', 'leather_leggings', 'regular'], ['feet', 'boots', 'regular']], overlays: [['headscarf', 'a'], ['wear']], palette: ['linen', 'charcoal', 'fadedred'] } ] }),
   smuggler: H({ n: 'Pirate / smuggler', weapon: 'dagger', variants: [
       { pieces: [['shirt', 'shirt', null, 's'], ['trousers', 'trousers', null, 'p'], ['chest', 'leather_tunic', 'regular'], ['feet', 'boots', 'regular']], overlays: [['sash', 'a'], ['headscarf', 'a'], ['wear']], palette: ['fadednavy', 'linen', 'scarlet'] },
       { pieces: [['shirt', 'shirt', null, 's'], ['trousers', 'trousers', null, 'p'], ['feet', 'boots', 'regular'], ['belt', 'belt', 'regular']], overlays: [['vest', 'a'], ['headscarf', 'p'], ['wear']], palette: ['slate', 'cream', 'darkbrown'] },
@@ -4069,7 +4084,7 @@ W.ACTOR_ROLE = { 'npc:lise-weaver': 'tailor', 'npc:mabry-cook': 'cook', 'npc:yso
   'npc:cecily-fairweather': 'merchant', 'npc:dorian-ashlock': 'scholar', 'npc:eglantine-vo': 'tailor', 'npc:garrow-sparrow': 'fletcher', 'npc:gwendal-prosser': 'musician', 'npc:hettie-brook': 'herbalist', 'npc:ulmer-larkspur': 'farmer',
   'npc:jessamy-cole': 'villager', 'npc:kit-wetherby': 'musician', 'npc:thessaly-dray': 'innkeeper', 'npc:nessa-orchard': 'farmer', 'npc:ozias-penn': 'tinker', 'npc:philippa-rowe': 'noble', 'npc:perdita-hargrave': 'elder' };
 // mob type → hostile preset (only ids that exist in the game; everything else keeps its own creature art untouched)
-W.MOB_ROLE = { bandit: 'bandit_road', smuggler: 'smuggler', captain: 'drowned_captain',
+W.MOB_ROLE = { bandit: 'bandit_road', footpad: 'footpad', smuggler: 'smuggler', captain: 'drowned_captain',
   tithe_acolyte: 'tithe_acolyte', tithe_flayer: 'tithe_flayer', tithe_priest: 'tithe_priest', tithe_high_priest: 'tithe_high_priest' };
 // named officers
 W.ACTOR_RANK = { 'npc:quaywarden-brann': 'captain', 'npc:ranger-captain-hale': null };
@@ -11261,6 +11276,12 @@ const FRONT_SITES = [
 function genFrontier(carve, disc) {
   /* a road bandit: the brine smuggler's rules and look in road leathers (provisional; phase 3 gives bandits their own profile) */
   if (!MON.bandit) { MON.bandit = Object.assign({}, MON.smuggler, { n: 'road bandit', scout: '#5a3a26', hideChance: .3 }); SPECIES_CLASS.bandit = 'criminal'; }
+  /* a footpad (2026-12-13, src/wilds.js wildsBand): the bandit's weaker cousin in Abeerdoom's outer fields, the fight between the
+     rats by the gates and the hounds and bandits further out. A lone cutpurse in worn leathers, half a bandit's bite; it carries a
+     piece of starter leather one time in three (SF.STARTER_KIT). It never lies hidden: a new character should see the fight coming.
+     Damage is written already doubled (_x2, game.js). */
+  if (!MON.footpad) { MON.footpad = Object.assign({}, MON.bandit, { n: 'footpad', scout: '#6a5236', hp: 40, atk: 42, def: 40, dmg: [8, 12], tele: .45, rec: 1.05, speed: 4.0, aggro: 6, leash: 18, armor: 12, diff: 38, hideChance: 0,
+    purse: [4, 12], loot: { gold: [3, 10], bandage: [0, 2], lockpick: [0, 1] }, kit: .35, _x2: 1 }); SPECIES_CLASS.footpad = 'criminal'; }
   const r = mulberry(2027), nA = annNoise(r, 40, W, H), nF = annNoise(r, 14, W, H), nF2 = annNoise(r, 5, W, H), nR = annNoise(r, 9, W, H);
   const X0 = 680, X1 = 2320, Y0 = 1100, Y1 = H - 6, ell = (o, x, y) => Math.hypot((x - o.cx) / o.rx, (y - o.cy) / o.ry);
   const inReach = (x, y) => { const j = nA(x, y) - .5, k = nF2(x, y) - .5; return annInPoly(x + j * 46 + k * 8, y - j * 40 + k * 8, REACH); };
@@ -12560,6 +12581,7 @@ const ECO = {
   skeleton:    { f: 'undead', hab: ['graveyard', 'ruins'], hours: 'night', temper: 'hostile', agg: .8, cour: 1, int: .1, nv: 1, hear: 6, terr: 14, social: 'swarm', grp: [1, 2], call: 10, resp: 90, art: 'sheet', snd: 'skeleton', night: true, sortie: { kind: 'haunt', every: [150, 260], size: 2, night: true, wait: 40 } },   // v0.53: the Ashen Barrows dead walk the road at night (src/patrols.js)
   smuggler:    { f: 'criminals', hab: ['camp', 'road'], hours: 'always', temper: 'hostile', agg: .6, cour: .6, int: .6, nv: .3, hear: 8, terr: 12, social: 'camp', grp: [1, 2], call: 12, resp: 120, art: 'scout tint', snd: null, sndNote: 'no humanoid take; weapon sounds only' },
   bandit:      { f: 'criminals', hab: ['camp', 'road'], hours: 'always', temper: 'hostile', agg: .6, cour: .5, int: .6, nv: .3, hear: 8, terr: 14, social: 'camp', grp: [2, 2], call: 14, flee: .3, resp: 120, art: 'scout tint', snd: null, sndNote: 'no humanoid take; weapon sounds only', sortie: { kind: 'scout', every: [140, 240], size: 2, wait: 45 } },
+  footpad:     { f: 'criminals', hab: ['camp', 'road'], hours: 'always', temper: 'hostile', agg: .5, cour: .4, int: .5, nv: .3, hear: 7, terr: 12, social: 'camp', grp: [1, 1], call: 10, flee: .4, resp: 150, art: 'scout tint', snd: null, sndNote: 'no humanoid take; weapon sounds only' },   // src/wilds.js wildsBand: Abeerdoom's outer fields
   orc:         { f: 'orcs', hab: ['camp', 'hills'], hours: 'always', temper: 'hostile', agg: .7, cour: .75, int: .5, nv: .6, hear: 10, terr: 18, prey: ['deer', 'boar', 'hare'], social: 'camp', grp: [2, 2], call: 16, sated: 600, resp: 150, art: 'bestiary v1', snd: null, sndNote: 'no orc take yet (backlog)', sortie: { kind: 'patrol', every: [160, 280], size: 2 } },
   lizardman:   { f: 'lizardfolk', hab: ['swamp', 'camp'], hours: 'always', temper: 'hostile', agg: .65, cour: .7, int: .45, nv: .7, hear: 9, terr: 18, prey: ['hare'], social: 'camp', grp: [2, 2], call: 14, sated: 600, resp: 150, art: 'bestiary v1', snd: null, sndNote: 'no take yet (backlog)', sortie: { kind: 'patrol', every: [180, 300], size: 2 } },   // v0.92: Scalemire's lizardmen patrol the nearest road (src/patrols.js, SIM.ROADTRIP)
   harpy:       { f: 'harpies', hab: ['cliffs'], hours: 'day', temper: 'hostile', agg: .65, cour: .6, int: .3, nv: .4, hear: 10, terr: 22, prey: ['hare', 'deer'], social: 'camp', grp: [2, 2], call: 16, sated: 400, resp: 150, art: 'bestiary v1', snd: null, sndNote: 'no take yet (backlog)' },
@@ -13237,6 +13259,7 @@ function wildsGenerate() {
   }
   wildsStarter();
   wildsBalance();
+  wildsBand();
 }
 
 /* ================= STARTER GROUNDS (owner, 2026-12-03): the fields outside the capital's gates are for new characters =================
@@ -13390,6 +13413,84 @@ function wildsBalance() {
     SPAWNS.push({ type, x: at[0] + .5, y: at[1] + .5, r: 22, max: 1, pack: 1, n: 0, next: 0, region: r.id, eco: 1, biome: kind, wilds: 'far', spread: 1 }); WILDS.added++; S.deepAdded++;
   }
   S.ms = Math.round(performance.now() - t0);
+}
+
+/* ================= THE OUTER FIELDS (owner, 2026-12-13: "yes" to starter armour drops and mid-level creatures 200–350 m round Abeerdoom) =================
+   Past the starter grounds the step was too steep: rats and hares by the gates, then straight to marsh hounds and road bandits
+   (difficulty 15 to 55–60). The ring between the starter grounds' safe and soft distances (WILDS_STARTER: 230 and 350 m from a
+   gate; a post's creatures roam ~25 m, so the first ~210 m stay quiet) becomes the bridge, UO-style:
+     · inner fields (safe to WILDS_BAND.bridge m): only bridge creatures, difficulty WILDS_BAND.lo to WILDS_BAND.hi (reed boars,
+       cougars, bog slimes, mud snappers by biome) and footpads (src/frontier.js: the bandit's weaker cousin, difficulty 38). Any
+       stronger post there (a hound, a bandit, the wandering dead) moves out along its bearing to the outer fields: the old
+       spawner keeps its key at cap 0 (its saved creatures are dropped on load and the new post refills), the same rule as the
+       starter grounds, so no older spawner moves and old saves load. They spread over the outer fields and up to WILDS_BAND.past m
+       beyond, one at a time, so the outer fields do not crowd;
+     · outer fields (bridge to soft): the bridge creatures and the singles that were there (hounds, bandits) side by side;
+     · footpad camps: WILDS_BAND.camps small camps round each gate (two footpads, one at a time), and lone footpads by the roads;
+     · fill: the band land furthest from any bridge post gets one (a footpad one time in three, else the biome's bridge beast)
+       until nowhere in the band is further than WILDS_BAND.gap m from one.
+   Footpads carry starter armour: one piece of worn plain leather (now and then studded) one time in three (SF.STARTER_KIT in
+   src/equipment.js; the server rolls the same table, server/src/world/items.ts). Existing creatures plus the footpad, which wears
+   the wardrobe (no new art). Own seeded stream after the spread pass, so nothing else moves. `?wilds=off` leaves it out. */
+const WILDS_BAND = { bridge: 285, past: 50, lo: 25, hi: 50, gap: 55, camps: 2, maxFill: 60, roadside: 2,
+  beasts: { plains: [['boar', 2, 1], ['cougar', 1, 1]], forest: [['boar', 2, 1], ['cougar', 1, 1]], swamp: [['slime', 2, 1], ['snapper', 1, 1]], mountain: [['cougar', 1, 1], ['boar', 2, 1]] },
+  moved: 0, camped: 0, road: 0, filled: 0 };
+function wildsBand() {
+  const ST = WILDS.starter, G = wildsStarterGates(), B = WILDS_BAND; WILDS.band = B; if (!ST || !G.length) return;
+  const t0 = performance.now(), rng = SIM.stream(2096, 'band'), C = ECO_CELL, diffOf = t => (MON[t] && MON[t].diff) || 0;
+  const hostile = t => { const p = ecoP(t); return p.temper !== 'timid' && p.temper !== 'passive'; }, on = s => s.max > 0 || (s.nightMax || 0) > 0;
+  const gd = (x, y) => { let d = 1e9, g0 = G[0]; for (const g of G) { const q = Math.hypot(x - g[0], y - g[1]); if (q < d) { d = q; g0 = g; } } return { d, g: g0 }; };
+  const regionAt = (x, y) => { const cx = Math.floor(x / C), cy = Math.floor(y / C); return ECOS.regions.get('wild:crown' + cx + ',' + cy) || ECOS.regions.get('wild:' + cx + ',' + cy); };
+  const named = [...ECOS.camps.values()].filter(c => Number.isFinite(c.x) && Number.isFinite(c.y)), campNear = (x, y) => named.some(c => Math.hypot(x - c.x, y - c.y) < 42);
+  const ground = (x, y) => { x = Math.floor(x); y = Math.floor(y); if (x < 1 || y < 1 || x >= W - 1 || y >= H - 1 || (x < SW && y < SW)) return false;
+    if (levelAt(x, y) || VOID[y * W + x] || protAt(x, y)) return false; const t = tAt(x, y); if (t !== T.G && t !== T.DI) return false;
+    const z = zoneAt(x, y); if (z && (z.startsWith('site_') || z === 'camp' || z === 'causeway' || z === 'abgrave')) return false;
+    return canStand({ kind: 'mon' }, x + .5, y + .5) && ecoFarFromProt(x, y, ECO_EDGE_GAP) && !campNear(x, y); };
+  const inBand = (x, y, a, b) => { const d = gd(x, y).d; return d >= a && d <= b; };
+  const kindAt = reg => B.beasts[reg && reg.kind] ? reg.kind : 'plains';
+  const add = (type, max, pack, x, y, extra) => { const reg = regionAt(x, y); if (!reg || !MON[type]) return null;
+    const sp = Object.assign({ type, x: Math.floor(x) + .5, y: Math.floor(y) + .5, r: 18, max, pack, n: 0, next: 0, region: reg.id, eco: 1, biome: reg.kind, wilds: 'near', band: 1 }, extra || {}); SPAWNS.push(sp); WILDS.added++; return sp; };
+  // 1. the inner fields hold only bridge creatures: a stronger post there moves out to the outer fields (a wild camp as one)
+  const out = (x, y) => { const { g } = gd(x, y), a0 = Math.atan2(y - g[1], x - g[0]);
+    for (const da of [0, .15, -.15, .3, -.3, .5, -.5, .8, -.8]) for (let k = 0; k < 14; k++) { const r = B.bridge + 6 + ((Math.floor(rng() * 90) + k * 7) % (ST.soft + B.past - B.bridge - 10));
+      const px = g[0] + Math.cos(a0 + da) * r, py = g[1] + Math.sin(a0 + da) * r; if (inBand(px, py, B.bridge + 4, ST.soft + B.past) && ground(px, py) && regionAt(px, py)) return [Math.floor(px) + .5, Math.floor(py) + .5]; }
+    for (let k = 0; k < 600; k++) { const h = k < 300 ? g : G[k % G.length], a = rng() * 6.283, r = B.bridge + 6 + rng() * (ST.soft + B.past - B.bridge - 6), px = h[0] + Math.cos(a) * r, py = h[1] + Math.sin(a) * r;   // no room on its bearing (the sea): anywhere round the same gate, then round any gate
+      if (inBand(px, py, B.bridge + 4, ST.soft + B.past) && ground(px, py) && regionAt(px, py)) return [Math.floor(px) + .5, Math.floor(py) + .5]; }
+    return null; };
+  const base = SPAWNS.length, camps = new Map();
+  for (let i = 0; i < base; i++) { const s = SPAWNS[i];
+    if (!on(s) || s.camp || s.cem || s.quest || s.boss || !s.region || !s.region.startsWith('wild:') || levelAt(Math.floor(s.x), Math.floor(s.y))) continue;
+    if (!hostile(s.type) || diffOf(s.type) <= B.hi || !inBand(s.x, s.y, ST.safe - 30, B.bridge)) continue;
+    let at = s.wildCamp ? camps.get(s.wildCamp) : undefined; if (at === undefined) { at = out(s.x, s.y); if (s.wildCamp) camps.set(s.wildCamp, at); }
+    const cap = { max: s.max, night: s.nightMax || 0 }; s.max = 0; if (s.nightMax) s.nightMax = 0; s.bandMoved = 1; B.moved++;
+    if (!at) continue; const reg = regionAt(at[0], at[1]);
+    const n = Object.assign({}, s, { x: at[0], y: at[1], max: Math.min(cap.max, 2), pack: 1, n: 0, next: 0, region: reg.id, biome: reg.kind, wilds: s.wilds || 'mid', bandMoved: 0, bandFrom: s.key || (s.type + '@' + Math.round(s.x) + ',' + Math.round(s.y)) });
+    if (cap.night) n.nightMax = Math.min(cap.night, 2); delete n.key; delete n.movedFrom; delete n.ringFrom; SPAWNS.push(n); WILDS.added++;   // its history is the old post's (bandFrom names it)
+  }
+  for (const c of WILDS.camps) { const at = camps.get(c.id); if (at) { c.x = at[0]; c.y = at[1]; c.moved = 1; } }
+  // 2. footpad camps round each gate, spread round the compass, and lone footpads by the roads
+  B.campList = [];
+  for (let gi = 0; gi < G.length; gi++) { const g = G[gi]; let made = 0;
+    for (let k = 0; k < 400 && made < B.camps; k++) { const a = rng() * 6.283, r = ST.safe + 15 + rng() * (ST.soft - ST.safe - 35), x = g[0] + Math.cos(a) * r, y = g[1] + Math.sin(a) * r;
+      if (!inBand(x, y, ST.safe + 10, ST.soft - 15) || !ground(x, y) || B.campList.some(c => Math.hypot(c.x - x, c.y - y) < 120)) continue;
+      const id = 'footpads:' + gi + ':' + made, sp = add('footpad', 2, 1, x, y, { r: 8, bandCamp: id }); if (!sp) continue;
+      B.campList.push({ id, x: sp.x, y: sp.y, gate: gi }); made++; B.camped++; } }
+  for (let gi = 0; gi < G.length; gi++) { const g = G[gi]; let made = 0;
+    for (let k = 0; k < 600 && made < B.roadside; k++) { const a = rng() * 6.283, r = ST.safe + 10 + rng() * (ST.soft - ST.safe - 20), x = Math.floor(g[0] + Math.cos(a) * r), y = Math.floor(g[1] + Math.sin(a) * r);
+      if (!inBand(x, y, ST.safe + 5, ST.soft - 5)) continue; let rd = null; for (const [dx, dy] of [[3, 0], [-3, 0], [0, 3], [0, -3]]) if (tAt(x - dx, y - dy) === T.RD && ground(x, y)) { rd = 1; break; }
+      if (!rd || SPAWNS.some(s => s.band && s.type === 'footpad' && Math.hypot(s.x - x, s.y - y) < 60)) continue;
+      if (add('footpad', 1, 1, x, y, { roadside: 1 })) { made++; B.road++; } } }
+  // 3. fill the band: the land furthest from any bridge post gets one, until nowhere is further than WILDS_BAND.gap m
+  const bridgeOf = s => on(s) && s.max > 0 && hostile(s.type) && diffOf(s.type) >= B.lo && diffOf(s.type) <= B.hi && !levelAt(Math.floor(s.x), Math.floor(s.y));
+  const posts = SPAWNS.filter(s => bridgeOf(s) && inBand(s.x, s.y, ST.safe - 60, ST.soft + 60)), cand = [];
+  for (let y = 3; y < H - 3; y += 6) for (let x = 3; x < W - 3; x += 6) { if (!inBand(x, y, ST.safe + 5, ST.soft - 5) || !ground(x, y) || !regionAt(x, y)) continue;
+    let d = 1e9; for (const p of posts) d = Math.min(d, Math.hypot(p.x - x, p.y - y)); cand.push({ x, y, d }); }
+  for (let k = 0; k < B.maxFill; k++) { let best = null; for (const c of cand) if (!best || c.d > best.d) best = c; if (!best || best.d <= B.gap) break;
+    const reg = regionAt(best.x, best.y), list = B.beasts[kindAt(reg)], inner = gd(best.x, best.y).d < B.bridge;
+    const [type, max, pack] = rng() < (inner ? .4 : .3) ? ['footpad', 1, 1] : list[Math.floor(rng() * list.length)];
+    const sp = add(type, max, pack, best.x, best.y); if (!sp) { best.d = 0; continue; } B.filled++;
+    for (const c of cand) { const q = Math.hypot(c.x - sp.x, c.y - sp.y); if (q < c.d) c.d = q; } }
+  B.ms = Math.round(performance.now() - t0);
 }
 /* ================= TOWN LIFE (Living World phase 4, v0.27; master spec §7, §14) =================
    Named townsfolk with homes, workplaces and daily routines on the world clock, guards on patrol, a travelling merchant on
@@ -17688,6 +17789,7 @@ function killMon(m, src, hx) {
   const cont = SF.newContainer('corpse'); const drill = typeof m.quest === 'string';   // a tutorial's practice creature leaves an empty body: kills that give no credit must not farm loot
   if (drill) { /* no loot, rare drop, map or purse */ } else if (m.pack2) cont.items.push(...m.pack2.items); else for (const k in d.loot) { const q = rnd(d.loot[k][0], d.loot[k][1]); if (q > 0) cont.items.push(lootItem(k, q, 100)); }   // a pack that was snooped or robbed is what the body holds: nothing stolen comes back
   for (const [id, ch] of drill ? [] : d.rare || []) if (R() < ch) cont.items.push(magicLoot(lootItem(id, 1, rnd(60, 100)), d.boss ? 5 : 3, d.boss ? 1 : .35));
+  if (!drill) { const k = SF.STARTER_KIT.roll(d, R); if (k) cont.items.push(lootItem(k.id, 1, k.pct)); }   // a footpad's worn leather (SF.STARTER_KIT, src/wilds.js wildsBand)
   if (!drill && m.kind === 'mon') { const xi = SF.MAGIC_LOOT.tierDrop(d, R); if (xi) cont.items.push(xi); }   // UOR-7: one more magic item now and then, by the creature's tier
   if (m.sp && m.sp.cem && !drill) cemLoot(cont, m);   // a town cemetery's first loot (src/cemeteries.js)
   if (!drill && (d.boss || d.diff >= 75) && R() < (d.boss ? 1 : .15)) cont.items.push(newTreasureMap(d.boss ? 4 + (R() < .5 ? 1 : 0) : 1 + Math.floor(R() * 3)));   // treasure maps from strong foes
@@ -18732,7 +18834,7 @@ const cdLeft = id => Math.max(0, ((P.cdA || {})[id] || 0) - GT);
 function skillDelay(id, s) { P.cdA = P.cdA || {}; P.cdA[id] = GT + s; }
 const hasInstrument = () => SF.count(P.pack, 'lute') > 0;
 const monDiff = m => (MON[m.type] && MON[m.type].diff) || 30;
-const HUMANOID = { smuggler: 1, bandit: 1, captain: 1, orc: 1, lizardman: 1 };          // creatures that carry a pack worth snooping
+const HUMANOID = { smuggler: 1, bandit: 1, footpad: 1, captain: 1, orc: 1, lizardman: 1 };          // creatures that carry a pack worth snooping
 const isAnimal = m => m && m.kind === 'mon' && SPECIES_CLASS[m.type] === 'animal';
 const packOwner = e => e && !e.gone && ((e.kind === 'mon' && alive(e) && HUMANOID[e.type]) || (e.kind === 'npc' && e.role !== 'guard' && !e.dev));
 /* a prompt for a creature or person: uses the current selection when it fits, otherwise waits for the next tap (15 s, Escape cancels) */
@@ -27604,7 +27706,7 @@ if (typeof window !== 'undefined' && window.__GM) Object.assign(window.__GM, { i
   };
   return M;
 });
-const SF_RELEASE = {"build":"0.292","protocol":8,"rules":"bdd5a634c7af09a4940fa74a9bfd82aea7566ba59549e5d973df2237cbb31380"};
+const SF_RELEASE = {"build":"0.292","protocol":8,"rules":"1c8e924588cb6887def8ec5164e0a3f36c50de078adc53a5e36858babd5fbacf"};
 /* ---------- online play (Server Foundation v1): accounts, the online roster and the alpha presence lobby ----------
    The title screen offers Play Offline (the single-player game, saved in this browser, exactly as before) and Play Online.
    Online talks to the Shardfall server on the same origin (server/; docs/server/). It never reads or writes the offline save
@@ -28195,7 +28297,7 @@ function onAdventurersSource() {
     const A = e.adv; if (!A) continue;   // MP-04-04e part 3: the Ashfen outlaws too (town 'camp', advGeo's camp), with their crime ('murderer' or 'thief')
     const G = advGeo(A.town), cap = advPower(e), home = [r2(e.home.x), r2(e.home.y)], cands = [];
     for (const s of SPAWNS) {
-      const d = MON[s.type]; if (s.quest || !d || d.boss || s.boss || ((s.starterMoved || s.ringMoved) && !s.max && !s.nightMax) || ecoP(s.type).temper === 'passive') continue;
+      const d = MON[s.type]; if (s.quest || !d || d.boss || s.boss || ((s.starterMoved || s.ringMoved || s.bandMoved) && !s.max && !s.nightMax) || ecoP(s.type).temper === 'passive') continue;
       if (levelAt(Math.floor(s.x), Math.floor(s.y)) || protAt(s.x, s.y)) continue;
       const dd = Math.hypot(s.x - G.center.x, s.y - G.center.y); if (dd < C.hunt.min || dd > C.hunt.max) continue;
       const diff = d.diff || 30; if (diff > cap + 5) continue;
@@ -28602,10 +28704,10 @@ function onTreasureSpawners() {
    bit 2 no spawning (ecology.js ecoSpot: blocking tiles, water, bridges, stairs, shallows, camp zones). */
 function onPopulationSource() {
   ecoSpecies(); ecoSpawnKeys();
-  const SPEC_MON = ['n', 'size', 'hp', 'speed', 'aggro', 'leash', 'reach', 'atk', 'def', 'dmg', 'tele', 'rec', 'armor', 'ar', 'str', 'dex', 'diff', 'ward', 'wardEvery', 'ranged', 'ranged2', 'poison', 'keep', 'aoe', 'loot', 'purse', 'rare', 'magic', 'resist', 'int', 'skin', 'hideChance', 'hide'], SPEC_ECO = ['f', 'hours', 'temper', 'hear', 'terr', 'pur', 'flight', 'social', 'grp', 'resp', 'cour', 'nv', 'night', 'flee', 'agg', 'prey', 'sated', 'call', 'sortie'];   // agg … sortie: MP-04-04b
+  const SPEC_MON = ['n', 'size', 'hp', 'speed', 'aggro', 'leash', 'reach', 'atk', 'def', 'dmg', 'tele', 'rec', 'armor', 'ar', 'str', 'dex', 'diff', 'ward', 'wardEvery', 'ranged', 'ranged2', 'poison', 'keep', 'aoe', 'loot', 'purse', 'rare', 'kit', 'magic', 'resist', 'int', 'skin', 'hideChance', 'hide'], SPEC_ECO = ['f', 'hours', 'temper', 'hear', 'terr', 'pur', 'flight', 'social', 'grp', 'resp', 'cour', 'nv', 'night', 'flee', 'agg', 'prey', 'sated', 'call', 'sortie'];   // agg … sortie: MP-04-04b
   const spawners = [], types = new Set();
   for (const s of SPAWNS) {
-    if (s.quest || !MON[s.type] || ((s.starterMoved || s.ringMoved) && !s.max && !s.nightMax)) continue;   // a post the starter grounds or the spread pass emptied (src/wilds.js) spawns nothing
+    if (s.quest || !MON[s.type] || ((s.starterMoved || s.ringMoved || s.bandMoved) && !s.max && !s.nightMax)) continue;   // a post the starter grounds or the spread pass emptied (src/wilds.js) spawns nothing
     const o = { key: s.key, type: s.type, x: +s.x.toFixed(3), y: +s.y.toFixed(3), r: s.r, max: s.max };
     if (s.nightMax) o.nightMax = s.nightMax; if (s.pack > 1) o.pack = s.pack; if (s.region) o.region = s.region; if (s.camp) o.camp = s.camp.id; if (s.boss) o.boss = true; if (s.delay) o.delay = s.delay;
     spawners.push(o); types.add(s.type);
