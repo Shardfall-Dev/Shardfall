@@ -33,3 +33,5 @@ work/bpyenv/bin/python tools/envkit/kit_blender.py --kit bell-v1 --out work/envk
 work/bpyenv/bin/python tools/envkit/kit_pack.py --kit bell-v1 --raw work/envkit/bell-v1/raw
 ./build.sh <version>
 ```
+
+`sb_altar` (art pass 3): a Ludo-made drowned altar with a verdigris censer, `assets/art/ludo/dungeons/v3/bell_altar.glb`, rendered by `ludo_prop()` in `kit_blender.py` (`PASS3`). Placed on levels 2 and 3 and in the bell chamber.

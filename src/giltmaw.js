@@ -114,9 +114,9 @@ function gmHoardArt(p) { if (p && p.lm === 'hoard' && ENV_SPR.gm_hoard_small) p.
 /* more dressing for every hall, after the creatures and chests so nothing else moves: gilded columns, spilled coin and coin stacks, broken chests,
    shed skins, serpent bones, the golden idol in the hoard hall */
 const GM_EXTRA = { gm1: [['gm_coinstacks', 3], ['gm_coins', 2], ['gm_chest_broken', 2], ['gm_pillar', 2], ['kp_rubble', 2], ['gm_urn', 2], ['gm_counting', 1], ['gm_shed_skin', 1], ['gm_ingots', 2], ['gm_plates', 3], ['gm_balance', 1]],
-  gm2: [['gm_shed_skin', 3], ['gm_serpent_bones', 2], ['gm_pillar', 3], ['gm_coinstacks', 2], ['gm_chest_broken', 2], ['gm_coins', 2], ['kp_rubble', 2], ['gm_brazier', 2], ['gm_urn', 1], ['gm_hoard_small', 2], ['gm_serpent_statue', 2], ['gm_eggs', 2], ['gm_plates', 2], ['gm_balance', 1], ['gm_ingots', 2]],
-  gm3: [['gm_pillar', 3], ['gm_idol', 2], ['gm_serpent_bones', 2], ['gm_shed_skin', 3], ['gm_chest_broken', 2], ['gm_coinstacks', 2], ['gm_coins', 2], ['gm_brazier', 2], ['gm_hoard_small', 3], ['gm_eggs', 3], ['gm_serpent_statue', 2], ['gm_ingots', 2], ['gm_balance', 1], ['gm_plates', 1]] };
-const GM_COURT = [['gm_pillar', 5], ['gm_idol', 3], ['gm_coinstacks', 3], ['gm_chest_broken', 2], ['gm_shed_skin', 3], ['gm_hoard_small', 3], ['gm_serpent_statue', 3], ['gm_ingots', 2], ['gm_eggs', 2]];
+  gm2: [['gm_shed_skin', 3], ['gm_serpent_bones', 2], ['gm_pillar', 3], ['gm_coinstacks', 2], ['gm_chest_broken', 2], ['gm_coins', 2], ['kp_rubble', 2], ['gm_brazier', 2], ['gm_urn', 1], ['gm_hoard_small', 2], ['gm_serpent_statue', 2], ['gm_eggs', 2], ['gm_plates', 2], ['gm_balance', 1], ['gm_ingots', 2], ['gm_serpent_throne', 1]],
+  gm3: [['gm_pillar', 3], ['gm_idol', 2], ['gm_serpent_bones', 2], ['gm_shed_skin', 3], ['gm_chest_broken', 2], ['gm_coinstacks', 2], ['gm_coins', 2], ['gm_brazier', 2], ['gm_hoard_small', 3], ['gm_eggs', 3], ['gm_serpent_statue', 2], ['gm_ingots', 2], ['gm_balance', 1], ['gm_plates', 1], ['gm_serpent_throne', 2]] };
+const GM_COURT = [['gm_pillar', 5], ['gm_idol', 3], ['gm_coinstacks', 3], ['gm_chest_broken', 2], ['gm_shed_skin', 3], ['gm_hoard_small', 3], ['gm_serpent_statue', 3], ['gm_ingots', 2], ['gm_eggs', 2], ['gm_serpent_throne', 3]];
 
 function genGiltMaw() {   // chest traps roll on the game's R: give them a stream of their own, so the shared stream (and every seeded test) is untouched
   const R0 = R; R = mulberry(6137); try { gmGen(); } finally { R = R0; }
