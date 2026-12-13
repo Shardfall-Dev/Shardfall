@@ -85,7 +85,7 @@ Status words: **Yes** built and tested; **Part** some of it; **No** absent. "Off
 | Bank, bank box capacity | Yes | Yes | |
 | Bank checks | **No** | **No** | small; needed before large trades and vendors |
 | Secure trade | Yes | Yes (MP-06-02) | |
-| Selling pets or houses through trade (temporary deed) | No | No | comes with housing / pets |
+| Selling pets or houses through trade (temporary deed) | No (single player) | **Pets: Yes (vNEXT)**; houses no | pets: `docs/server/TRADE.md` "Pets"; houses: MP-08h-06 |
 
 ### 2.4 Creatures, taming, pets
 
@@ -96,7 +96,7 @@ Status words: **Yes** built and tested; **Part** some of it; **No** absent. "Off
 | Follower limit | 5 pets (Shardfall choice) | same | era used control slots; consider later |
 | Stables (store pets in town, capacity from skills) | Yes (vNEXT, UOR-5a) | Yes (vNEXT) | `docs/design/STABLES.md` |
 | Pack animals (pack horse, pack mule) | Yes (vNEXT, UOR-5b) | Yes (vNEXT) | `docs/design/STABLES.md` |
-| Mounts (horse, desert/forest riding birds…) | **No** (`horse` is wild only; lance "mounted" bonus unused) | **No** | large: art for every human pose ×8 directions |
+| Mounts (horse, desert/forest riding birds…) | Yes (vNEXT, UOR-5c; stand-in art) | Yes (vNEXT) | `docs/design/MOUNTS.md`; riding renders (UOR-5d) wait on the owner's PC |
 | Escort quests | Part (adventurers and merchant escorts are NPC-only) | No | player escorts are a small quest add |
 
 ### 2.5 World, travel, sea
@@ -232,7 +232,7 @@ Design first (architect, Opus high on the open question of where houses may stan
 | --- | --- | --- | --- |
 | UOR-5a | **Stable master**: stable and claim pets for a fee; capacity from Taming + Lore + Veterinary | Opus medium | Built (vNEXT, `docs/design/STABLES.md`): a stablemaster in every town, offline and online |
 | UOR-5b | **Pack animals**: pack horse and pack llama-like beast (original name) with a pack container; they die and drop it (full loot) | Opus medium | |
-| UOR-5c | **Mounts (rules)**: mount and dismount, faster walk and run through `SF.MOVE_SCALE`, no casting penalties beyond the era's, dismount on heavy hits, the lance's mounted bonus | Opus medium | owner rule: pace only through `SF.MOVE_SCALE` |
+| UOR-5c | **Mounts (rules)**: mount and dismount, faster walk and run through `SF.MOVE_SCALE`, no casting penalties beyond the era's, dismount on heavy hits, the lance's mounted bonus | Opus medium | **Built (vNEXT)**, offline and online, stand-in art: [MOUNTS.md](MOUNTS.md) |
 | UOR-5d | **Mounts (art)**: riding poses for HERO3D sheets and NPCs, the horse and one riding beast, 8 directions | art engineer on the owner's PC | large render batch |
 
 ### Stage UOR-6: the sea (L)

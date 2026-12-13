@@ -109,6 +109,7 @@ function shipOpenPlank(s, i) {
   if (s.locked) s.locked = false; s.planks[i] = true; sndAt('door.open', { x: s.x, y: s.y }); return '';
 }
 function shipBoard(s) {
+  if (P.mount) return log(SF.SK.RIDE_LINES.board, '#ffb070');   // UOR-5c: never ride onto a deck (the server refuses it too)
   if (ONW) return shipOnSend('board', s);
   if (!s || P.ship || P.dead) return; const p = shipNearPlank(s, P.x, P.y); if (p.d > SHX.BOARD_REACH) return log('Walk up to her plank.', '#ffb070');
   const why = shipOpenPlank(s, p.i); if (why) return log(why, '#ffb070');

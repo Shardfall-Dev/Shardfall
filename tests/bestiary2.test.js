@@ -40,4 +40,15 @@ const live = cat.archetypes.flatMap(e => e.shardfall);
 const MONsrc = ['rat', 'boar', 'hound', 'snapper', 'spider', 'smuggler', 'wisp', 'sentinel', 'captain', 'bellkeeper', 'slime', 'dire_wolf', 'giant_spider', 'orc', 'lizardman', 'harpy', 'gargoyle', 'troll', 'ettin', 'earth_elemental', 'lich_lord', 'deer', 'hare', 'bear', 'wreckcrab', 'skeleton', 'bandit'];
 for (const id of MONsrc) ok(live.includes(id), `existing creature ${id} is in the catalogue`);
 for (const id of live) ok(MONsrc.includes(id) || B2[id], `catalogue id ${id} exists in the game`);
+// every creature the offline game can tame has the same taming minimum and diet in src/skills.js, which the server loads (it never loads bestiary2)
+{
+  const SKsrc = html.match(/SK\.B2_TAME = (\{[^\n]*\});/); ok(!!SKsrc, 'SK.B2_TAME is in the build');
+  const T = SKsrc ? Function('return ' + SKsrc[1])() : {};
+  const baseTame = Function('return ' + html.match(/SK\.TAME_MIN = (\{[^\n]*\});/)[1])();
+  const want = {}; for (const id in B2) { const b = B2[id].base; if (baseTame[b] !== undefined && REF[id] && REF[id].tame !== undefined) want[id] = [b, REF[id].tame]; }
+  ok(JSON.stringify(Object.keys(want).sort()) === JSON.stringify(Object.keys(T).sort()), 'server taming table lists exactly the offline-tameable Bestiary 2.0 kinds', { want: Object.keys(want), have: Object.keys(T) });
+  ok(Object.keys(want).every(id => T[id] && T[id][0] === want[id][0] && T[id][1] === want[id][1]), 'server taming minimums equal the offline ones (B2_REF)');
+  const pop = JSON.parse(fs.readFileSync(path.join(root, 'server/data/population.json'), 'utf8')).species;
+  ok(Object.keys(T).every(id => pop[id]), 'every tameable kind is a species in the server population data', Object.keys(T).filter(id => !pop[id]));
+}
 console.log(fails ? `\n${fails} FAILED` : '\nall bestiary 2.0 data checks passed'); process.exit(fails ? 1 : 0);
