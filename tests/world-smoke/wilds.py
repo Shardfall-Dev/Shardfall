@@ -56,12 +56,12 @@ with sync_playwright() as p:
     const packs = wild.filter(s => nd(s) < W.soft && !fair.has(s.type) && (s.pack || 1) > 1).map(s => s.type + '@' + Math.round(s.x) + ',' + Math.round(s.y));
     const posts = G.map(g => S.SPAWNS.filter(s => s.starter && on(s) && Math.hypot(s.x - g[0], s.y - g[1]) < 130).length);
     const off = S.SPAWNS.filter(s => s.starterMoved && !on(s)).length, moved = S.SPAWNS.filter(s => s.movedFrom).length;
-    const hostileOut = S.SPAWNS.filter(s => s.movedFrom && on(s) && nd(s) >= W.safe).length;
+    const hostileOut = S.SPAWNS.filter(s => s.movedFrom && (on(s) && nd(s) >= W.safe || s.bandMoved)).length;   // or moved on again to the outer fields (wildsBand)
     return { safe: W.safe, soft: W.soft, unfair, packs, posts, off, moved, hostileOut, types: [...new Set(S.SPAWNS.filter(s => s.starter).map(s => s.type))] } }""")
   check(not st['unfair'], 'within %d m of an Abeerdoom gate only starter-fair creatures have posts' % st['safe'], st['unfair'])
   check(not st['packs'], 'out to %d m the hostile packs come one at a time' % st['soft'], st['packs'])
   check(min(st['posts']) >= 4 and {'hare', 'rat', 'deer'} <= set(st['types']), 'critter posts by every gate: %s (%s)' % (st['posts'], ','.join(st['types'])), st)
-  check(st['moved'] >= 10 and st['off'] >= st['moved'] and st['hostileOut'] == st['moved'], '%d hostile posts moved past the ring; the old ones keep their keys at cap 0' % st['moved'], st)
+  check(st['moved'] >= 10 and st['off'] >= st['moved'] and st['hostileOut'] == st['moved'], '%d hostile posts moved past the ring (some on to the outer fields); the old ones keep their keys at cap 0' % st['moved'], st)
   # spread and ramp (2026-12-12): nothing stronger than diff 65 at a town wall (cemeteries and named camps keep their places), no
   # empty stretch of wild land, a strong post in every deep wild cell; the moved posts keep their keys at cap 0
   sp = pg.evaluate("""() => { const S = __SF, X = S.WILDS.spread, td = X.td, on = s => s.max > 0 || (s.nightMax || 0) > 0, k = s => s.type + '@' + Math.round(s.x) + ',' + Math.round(s.y);
@@ -82,6 +82,36 @@ with sync_playwright() as p:
   check(sp['far'] <= sp['open'] * .005, 'no empty stretch: %d of %d open wild points lie more than %d m from a hostile post' % (sp['far'], sp['open'], 110), sp['worst'])
   check(sp['deepN'] >= 5 and not sp['deepBare'], 'every one of %d deep wild cells holds a strong post' % sp['deepN'], sp['deepBare'])
   check(sp['X']['ms'] < 120, 'the spread pass costs %d ms at boot (%s)' % (sp['X']['ms'], json.dumps(sp['X'])), sp['X'])
+  # the outer fields (owner, 2026-12-13): between the starter grounds' safe ring and WILDS_BAND.bridge only bridge creatures (difficulty
+  # 25-50) and footpads; the hounds and bandits that stood there moved out (old keys at cap 0); footpad camps round every gate; the
+  # band has no stretch far from a bridge post; and a footpad leaves a worn piece of starter leather about one time in three
+  bd = pg.evaluate("""() => { const S = __SF, B = S.WILDS.band, ST = S.WILDS.starter, G = ['gate_east', 'gate_west', 'gate_north'].map(k => S.AB_PLAN.anchors[k]);
+    const nd = (x, y) => Math.min(...G.map(g => Math.hypot(x - g[0], y - g[1]))), on = s => s.max > 0 || (s.nightMax || 0) > 0, k = s => s.type + '@' + Math.round(s.x) + ',' + Math.round(s.y);
+    const hostile = t => { const p = S.ecoP(t); return p.temper !== 'timid' && p.temper !== 'passive'; }, diff = t => S.MON[t].diff || 0;
+    const wild = S.SPAWNS.filter(s => on(s) && !s.cem && !s.camp && s.region && s.region.startsWith('wild:') && !S.levelAt(Math.floor(s.x), Math.floor(s.y)));
+    const strongInner = wild.filter(s => hostile(s.type) && diff(s.type) > B.hi && nd(s.x, s.y) >= ST.safe && nd(s.x, s.y) < B.bridge - 20).map(k);
+    const bridge = wild.filter(s => s.max > 0 && hostile(s.type) && diff(s.type) >= B.lo && diff(s.type) <= B.hi && nd(s.x, s.y) >= ST.safe - 30 && nd(s.x, s.y) <= ST.soft + 30);
+    const types = [...new Set(bridge.filter(s => nd(s.x, s.y) >= ST.safe).map(s => s.type))];
+    const capped = S.SPAWNS.filter(s => s.bandMoved), keys = new Set(S.SPAWNS.map(s => s.key));
+    let open = 0, far = 0; const worst = [];
+    for (let y = 3; y < S.GH; y += 9) for (let x = 3; x < S.GW; x += 9) { const d = nd(x, y); if (d < ST.safe + 10 || d > ST.soft - 10 || (x < 600 && y < 600) || S.levelAt(x, y) || S.protAt(x, y)) continue;
+      const t = S.tAt(x, y); if (t !== S.T.G && t !== S.T.DI || !S.canStand({ kind: 'mon' }, x + .5, y + .5)) continue; open++;
+      let m = 1e9; for (const p of bridge) m = Math.min(m, Math.hypot(p.x - x, p.y - y)); if (m > B.gap + 25) { far++; if (worst.length < 6) worst.push([x, y, Math.round(m)]); } }
+    // the drop, offline: kill footpads where they stand and count the starter pieces on the bodies
+    const P = S.P, d = S.MON.footpad, ids = new Set(S.SF.STARTER_KIT.pieces.map(p => p[0])); let kit = 0, worn = 0, n = 300;
+    for (let i = 0; i < n; i++) { const m = S.addEnt({ kind: 'mon', type: 'footpad', name: d.n, x: P.x + 3, y: P.y, hp: d.hp, max: d.hp, state: 'idle', home: { x: P.x + 3, y: P.y }, sect: 0 });
+      S.killMon(m, P); const c = S.ents.find(e => e.kind === 'corpse' && e.mon === 'footpad' && !e.gone && !e._seen); if (!c) continue; c._seen = 1;
+      const g = c.cont.items.filter(it => ids.has(it.id)); if (g.length) { kit++; if (g.every(it => it.cond < it.omax)) worn++; } S.rmEnt(c); }
+    return { B: { moved: B.moved, camped: B.camped, road: B.road, filled: B.filled, ms: B.ms }, camps: B.campList.map(c => c.gate), strongInner, types, nBridge: bridge.length,
+      capped: capped.length, cappedOn: capped.filter(on).length, cappedKeyed: capped.filter(s => keys.has(s.key)).length, from: S.SPAWNS.filter(s => s.bandFrom && on(s)).length,
+      open, far, worst, kit, worn, n, footpadDiff: d.diff, kitChance: d.kit } }""")
+  check(not bd['strongInner'], 'the inner fields (%d-%d m from a gate) hold no creature stronger than diff 50' % (230, 265), bd['strongInner'])
+  check(bd['capped'] >= 5 and bd['cappedOn'] == 0 and bd['cappedKeyed'] == bd['capped'] and bd['from'] >= bd['capped'] - 1, '%d stronger posts moved to the outer fields; the old ones keep their keys at cap 0' % bd['capped'], bd)
+  check(sorted(set(bd['camps'])) == [0, 1, 2] and 'footpad' in bd['types'] and len(bd['types']) >= 3, 'bridge creatures in the band (%s), footpad camps by every gate (%s)' % (','.join(bd['types']), bd['camps']), bd)
+  check(bd['far'] <= bd['open'] * .02, 'the band has no empty stretch: %d of %d open points lie more than %d m from a bridge post' % (bd['far'], bd['open'], 80), bd['worst'])
+  check(25 < bd['footpadDiff'] < 50 and bd['kitChance'] == .35, 'the footpad is a bridge creature (diff %d) carrying the starter kit' % bd['footpadDiff'], bd)
+  check(bd['n'] * .25 < bd['kit'] < bd['n'] * .45 and bd['worn'] == bd['kit'], 'a footpad leaves a worn starter piece %d times in %d' % (bd['kit'], bd['n']), bd)
+  check(bd['B']['ms'] < 120, 'the outer fields pass costs %d ms at boot (%s)' % (bd['B']['ms'], json.dumps(bd['B'])), bd['B'])
   # prey flight: a hare bolts from the player in a burst under a run, then tires below a walk, and does not bolt again at once
   pf = pg.evaluate("""() => { const S = __SF, P = S.P, g = S.AB_PLAN.anchors.gate_east, x = g[0] + 30.5, y = g[1] + .5; P.x = x; P.y = y; S.WS.clock.setHour(S.GT, 10);
     for (const e of S.ents) if (e.kind === 'mon' && Math.hypot(e.x - x, e.y - y) < 40) S.rmEnt(e);

@@ -25,7 +25,7 @@
 import BN = require('../../../shared/banner');
 import { lootItem } from './items';
 
-export const HUMANOID: Record<string, 1> = { smuggler: 1, bandit: 1, captain: 1, orc: 1, lizardman: 1 };   // game.js HUMANOID: creatures that carry a pack worth snooping
+export const HUMANOID: Record<string, 1> = { smuggler: 1, bandit: 1, footpad: 1, captain: 1, orc: 1, lizardman: 1 };   // game.js HUMANOID: creatures that carry a pack worth snooping
 export const THEFT = {
   wind: 1,         // seconds of standing still before a steal lands (game.js stealStart's task)
   still: .5,       // metres the thief may drift while stealing
