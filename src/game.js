@@ -758,6 +758,7 @@ function killMon(m, src, hx) {
   const cont = SF.newContainer('corpse'); const drill = typeof m.quest === 'string';   // a tutorial's practice creature leaves an empty body: kills that give no credit must not farm loot
   if (drill) { /* no loot, rare drop, map or purse */ } else if (m.pack2) cont.items.push(...m.pack2.items); else for (const k in d.loot) { const q = rnd(d.loot[k][0], d.loot[k][1]); if (q > 0) cont.items.push(lootItem(k, q, 100)); }   // a pack that was snooped or robbed is what the body holds: nothing stolen comes back
   for (const [id, ch] of drill ? [] : d.rare || []) if (R() < ch) cont.items.push(magicLoot(lootItem(id, 1, rnd(60, 100)), d.boss ? 5 : 3, d.boss ? 1 : .35));
+  if (!drill) { const k = SF.STARTER_KIT.roll(d, R); if (k) cont.items.push(lootItem(k.id, 1, k.pct)); }   // a footpad's worn leather (SF.STARTER_KIT, src/wilds.js wildsBand)
   if (!drill && m.kind === 'mon') { const xi = SF.MAGIC_LOOT.tierDrop(d, R); if (xi) cont.items.push(xi); }   // UOR-7: one more magic item now and then, by the creature's tier
   if (m.sp && m.sp.cem && !drill) cemLoot(cont, m);   // a town cemetery's first loot (src/cemeteries.js)
   if (!drill && (d.boss || d.diff >= 75) && R() < (d.boss ? 1 : .15)) cont.items.push(newTreasureMap(d.boss ? 4 + (R() < .5 ? 1 : 0) : 1 + Math.floor(R() * 3)));   // treasure maps from strong foes
@@ -1802,7 +1803,7 @@ const cdLeft = id => Math.max(0, ((P.cdA || {})[id] || 0) - GT);
 function skillDelay(id, s) { P.cdA = P.cdA || {}; P.cdA[id] = GT + s; }
 const hasInstrument = () => SF.count(P.pack, 'lute') > 0;
 const monDiff = m => (MON[m.type] && MON[m.type].diff) || 30;
-const HUMANOID = { smuggler: 1, bandit: 1, captain: 1, orc: 1, lizardman: 1 };          // creatures that carry a pack worth snooping
+const HUMANOID = { smuggler: 1, bandit: 1, footpad: 1, captain: 1, orc: 1, lizardman: 1 };          // creatures that carry a pack worth snooping
 const isAnimal = m => m && m.kind === 'mon' && SPECIES_CLASS[m.type] === 'animal';
 const packOwner = e => e && !e.gone && ((e.kind === 'mon' && alive(e) && HUMANOID[e.type]) || (e.kind === 'npc' && e.role !== 'guard' && !e.dev));
 /* a prompt for a creature or person: uses the current selection when it fits, otherwise waits for the next tap (15 s, Escape cancels) */

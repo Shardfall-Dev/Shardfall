@@ -162,6 +162,10 @@ W.HOSTILE = {
       { pieces: [['shirt', 'shirt', null, 's'], ['trousers', 'trousers', null, 'p'], ['chest', 'leather_tunic', 'regular'], ['legs', 'leather_leggings', 'regular'], ['feet', 'boots', 'regular'], ['belt', 'belt', 'regular']], overlays: [['headscarf', 'a'], ['wear']], palette: ['brown', 'fadedtan', 'rust'] },
       { pieces: [['shirt', 'shirt', null, 's'], ['trousers', 'trousers', null, 'p'], ['chest', 'leather_tunic', 'thick'], ['feet', 'boots', 'regular'], ['belt', 'belt', 'regular'], ['cloak', 'cloak', null, 'p']], overlays: [['hood'], ['wear']], palette: ['charcoal', 'brown', 'darkbrown'] },
       { pieces: [['shirt', 'shirt', null, 's'], ['trousers', 'trousers', null, 'p'], ['arms', 'leather_sleeves', 'regular'], ['legs', 'leather_leggings', 'regular'], ['feet', 'boots', 'regular'], ['head', 'leather_cap', 'regular']], overlays: [['vest', 'a'], ['wear']], palette: ['dirt', 'oatmeal', 'rust'] } ] }),
+  footpad: H({ n: 'Footpad (Abeerdoom outer fields)', weapon: 'dagger', variants: [
+      { pieces: [['shirt', 'shirt', null, 's'], ['trousers', 'trousers', null, 'p'], ['head', 'leather_cap', 'regular'], ['feet', 'shoes', 'regular'], ['belt', 'belt', 'regular']], overlays: [['vest', 'a'], ['wear']], palette: ['oatmeal', 'dirt', 'rust'] },
+      { pieces: [['shirt', 'shirt', null, 's'], ['trousers', 'trousers', null, 'p'], ['arms', 'leather_sleeves', 'regular'], ['feet', 'shoes', 'regular']], overlays: [['hood'], ['wear']], palette: ['fadedtan', 'brown', 'darkbrown'] },
+      { pieces: [['shirt', 'shirt', null, 's'], ['trousers', 'trousers', null, 'p'], ['legs', 'leather_leggings', 'regular'], ['feet', 'boots', 'regular']], overlays: [['headscarf', 'a'], ['wear']], palette: ['linen', 'charcoal', 'fadedred'] } ] }),
   smuggler: H({ n: 'Pirate / smuggler', weapon: 'dagger', variants: [
       { pieces: [['shirt', 'shirt', null, 's'], ['trousers', 'trousers', null, 'p'], ['chest', 'leather_tunic', 'regular'], ['feet', 'boots', 'regular']], overlays: [['sash', 'a'], ['headscarf', 'a'], ['wear']], palette: ['fadednavy', 'linen', 'scarlet'] },
       { pieces: [['shirt', 'shirt', null, 's'], ['trousers', 'trousers', null, 'p'], ['feet', 'boots', 'regular'], ['belt', 'belt', 'regular']], overlays: [['vest', 'a'], ['headscarf', 'p'], ['wear']], palette: ['slate', 'cream', 'darkbrown'] },
@@ -217,7 +221,7 @@ W.ACTOR_ROLE = { 'npc:lise-weaver': 'tailor', 'npc:mabry-cook': 'cook', 'npc:yso
   'npc:cecily-fairweather': 'merchant', 'npc:dorian-ashlock': 'scholar', 'npc:eglantine-vo': 'tailor', 'npc:garrow-sparrow': 'fletcher', 'npc:gwendal-prosser': 'musician', 'npc:hettie-brook': 'herbalist', 'npc:ulmer-larkspur': 'farmer',
   'npc:jessamy-cole': 'villager', 'npc:kit-wetherby': 'musician', 'npc:thessaly-dray': 'innkeeper', 'npc:nessa-orchard': 'farmer', 'npc:ozias-penn': 'tinker', 'npc:philippa-rowe': 'noble', 'npc:perdita-hargrave': 'elder' };
 // mob type → hostile preset (only ids that exist in the game; everything else keeps its own creature art untouched)
-W.MOB_ROLE = { bandit: 'bandit_road', smuggler: 'smuggler', captain: 'drowned_captain',
+W.MOB_ROLE = { bandit: 'bandit_road', footpad: 'footpad', smuggler: 'smuggler', captain: 'drowned_captain',
   tithe_acolyte: 'tithe_acolyte', tithe_flayer: 'tithe_flayer', tithe_priest: 'tithe_priest', tithe_high_priest: 'tithe_high_priest' };
 // named officers
 W.ACTOR_RANK = { 'npc:quaywarden-brann': 'captain', 'npc:ranger-captain-hale': null };

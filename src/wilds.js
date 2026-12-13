@@ -72,6 +72,7 @@ function wildsGenerate() {
   }
   wildsStarter();
   wildsBalance();
+  wildsBand();
 }
 
 /* ================= STARTER GROUNDS (owner, 2026-12-03): the fields outside the capital's gates are for new characters =================
@@ -225,4 +226,82 @@ function wildsBalance() {
     SPAWNS.push({ type, x: at[0] + .5, y: at[1] + .5, r: 22, max: 1, pack: 1, n: 0, next: 0, region: r.id, eco: 1, biome: kind, wilds: 'far', spread: 1 }); WILDS.added++; S.deepAdded++;
   }
   S.ms = Math.round(performance.now() - t0);
+}
+
+/* ================= THE OUTER FIELDS (owner, 2026-12-13: "yes" to starter armour drops and mid-level creatures 200–350 m round Abeerdoom) =================
+   Past the starter grounds the step was too steep: rats and hares by the gates, then straight to marsh hounds and road bandits
+   (difficulty 15 to 55–60). The ring between the starter grounds' safe and soft distances (WILDS_STARTER: 230 and 350 m from a
+   gate; a post's creatures roam ~25 m, so the first ~210 m stay quiet) becomes the bridge, UO-style:
+     · inner fields (safe to WILDS_BAND.bridge m): only bridge creatures, difficulty WILDS_BAND.lo to WILDS_BAND.hi (reed boars,
+       cougars, bog slimes, mud snappers by biome) and footpads (src/frontier.js: the bandit's weaker cousin, difficulty 38). Any
+       stronger post there (a hound, a bandit, the wandering dead) moves out along its bearing to the outer fields: the old
+       spawner keeps its key at cap 0 (its saved creatures are dropped on load and the new post refills), the same rule as the
+       starter grounds, so no older spawner moves and old saves load. They spread over the outer fields and up to WILDS_BAND.past m
+       beyond, one at a time, so the outer fields do not crowd;
+     · outer fields (bridge to soft): the bridge creatures and the singles that were there (hounds, bandits) side by side;
+     · footpad camps: WILDS_BAND.camps small camps round each gate (two footpads, one at a time), and lone footpads by the roads;
+     · fill: the band land furthest from any bridge post gets one (a footpad one time in three, else the biome's bridge beast)
+       until nowhere in the band is further than WILDS_BAND.gap m from one.
+   Footpads carry starter armour: one piece of worn plain leather (now and then studded) one time in three (SF.STARTER_KIT in
+   src/equipment.js; the server rolls the same table, server/src/world/items.ts). Existing creatures plus the footpad, which wears
+   the wardrobe (no new art). Own seeded stream after the spread pass, so nothing else moves. `?wilds=off` leaves it out. */
+const WILDS_BAND = { bridge: 285, past: 50, lo: 25, hi: 50, gap: 55, camps: 2, maxFill: 60, roadside: 2,
+  beasts: { plains: [['boar', 2, 1], ['cougar', 1, 1]], forest: [['boar', 2, 1], ['cougar', 1, 1]], swamp: [['slime', 2, 1], ['snapper', 1, 1]], mountain: [['cougar', 1, 1], ['boar', 2, 1]] },
+  moved: 0, camped: 0, road: 0, filled: 0 };
+function wildsBand() {
+  const ST = WILDS.starter, G = wildsStarterGates(), B = WILDS_BAND; WILDS.band = B; if (!ST || !G.length) return;
+  const t0 = performance.now(), rng = SIM.stream(2096, 'band'), C = ECO_CELL, diffOf = t => (MON[t] && MON[t].diff) || 0;
+  const hostile = t => { const p = ecoP(t); return p.temper !== 'timid' && p.temper !== 'passive'; }, on = s => s.max > 0 || (s.nightMax || 0) > 0;
+  const gd = (x, y) => { let d = 1e9, g0 = G[0]; for (const g of G) { const q = Math.hypot(x - g[0], y - g[1]); if (q < d) { d = q; g0 = g; } } return { d, g: g0 }; };
+  const regionAt = (x, y) => { const cx = Math.floor(x / C), cy = Math.floor(y / C); return ECOS.regions.get('wild:crown' + cx + ',' + cy) || ECOS.regions.get('wild:' + cx + ',' + cy); };
+  const named = [...ECOS.camps.values()].filter(c => Number.isFinite(c.x) && Number.isFinite(c.y)), campNear = (x, y) => named.some(c => Math.hypot(x - c.x, y - c.y) < 42);
+  const ground = (x, y) => { x = Math.floor(x); y = Math.floor(y); if (x < 1 || y < 1 || x >= W - 1 || y >= H - 1 || (x < SW && y < SW)) return false;
+    if (levelAt(x, y) || VOID[y * W + x] || protAt(x, y)) return false; const t = tAt(x, y); if (t !== T.G && t !== T.DI) return false;
+    const z = zoneAt(x, y); if (z && (z.startsWith('site_') || z === 'camp' || z === 'causeway' || z === 'abgrave')) return false;
+    return canStand({ kind: 'mon' }, x + .5, y + .5) && ecoFarFromProt(x, y, ECO_EDGE_GAP) && !campNear(x, y); };
+  const inBand = (x, y, a, b) => { const d = gd(x, y).d; return d >= a && d <= b; };
+  const kindAt = reg => B.beasts[reg && reg.kind] ? reg.kind : 'plains';
+  const add = (type, max, pack, x, y, extra) => { const reg = regionAt(x, y); if (!reg || !MON[type]) return null;
+    const sp = Object.assign({ type, x: Math.floor(x) + .5, y: Math.floor(y) + .5, r: 18, max, pack, n: 0, next: 0, region: reg.id, eco: 1, biome: reg.kind, wilds: 'near', band: 1 }, extra || {}); SPAWNS.push(sp); WILDS.added++; return sp; };
+  // 1. the inner fields hold only bridge creatures: a stronger post there moves out to the outer fields (a wild camp as one)
+  const out = (x, y) => { const { g } = gd(x, y), a0 = Math.atan2(y - g[1], x - g[0]);
+    for (const da of [0, .15, -.15, .3, -.3, .5, -.5, .8, -.8]) for (let k = 0; k < 14; k++) { const r = B.bridge + 6 + ((Math.floor(rng() * 90) + k * 7) % (ST.soft + B.past - B.bridge - 10));
+      const px = g[0] + Math.cos(a0 + da) * r, py = g[1] + Math.sin(a0 + da) * r; if (inBand(px, py, B.bridge + 4, ST.soft + B.past) && ground(px, py) && regionAt(px, py)) return [Math.floor(px) + .5, Math.floor(py) + .5]; }
+    for (let k = 0; k < 600; k++) { const h = k < 300 ? g : G[k % G.length], a = rng() * 6.283, r = B.bridge + 6 + rng() * (ST.soft + B.past - B.bridge - 6), px = h[0] + Math.cos(a) * r, py = h[1] + Math.sin(a) * r;   // no room on its bearing (the sea): anywhere round the same gate, then round any gate
+      if (inBand(px, py, B.bridge + 4, ST.soft + B.past) && ground(px, py) && regionAt(px, py)) return [Math.floor(px) + .5, Math.floor(py) + .5]; }
+    return null; };
+  const base = SPAWNS.length, camps = new Map();
+  for (let i = 0; i < base; i++) { const s = SPAWNS[i];
+    if (!on(s) || s.camp || s.cem || s.quest || s.boss || !s.region || !s.region.startsWith('wild:') || levelAt(Math.floor(s.x), Math.floor(s.y))) continue;
+    if (!hostile(s.type) || diffOf(s.type) <= B.hi || !inBand(s.x, s.y, ST.safe - 30, B.bridge)) continue;
+    let at = s.wildCamp ? camps.get(s.wildCamp) : undefined; if (at === undefined) { at = out(s.x, s.y); if (s.wildCamp) camps.set(s.wildCamp, at); }
+    const cap = { max: s.max, night: s.nightMax || 0 }; s.max = 0; if (s.nightMax) s.nightMax = 0; s.bandMoved = 1; B.moved++;
+    if (!at) continue; const reg = regionAt(at[0], at[1]);
+    const n = Object.assign({}, s, { x: at[0], y: at[1], max: Math.min(cap.max, 2), pack: 1, n: 0, next: 0, region: reg.id, biome: reg.kind, wilds: s.wilds || 'mid', bandMoved: 0, bandFrom: s.key || (s.type + '@' + Math.round(s.x) + ',' + Math.round(s.y)) });
+    if (cap.night) n.nightMax = Math.min(cap.night, 2); delete n.key; delete n.movedFrom; delete n.ringFrom; SPAWNS.push(n); WILDS.added++;   // its history is the old post's (bandFrom names it)
+  }
+  for (const c of WILDS.camps) { const at = camps.get(c.id); if (at) { c.x = at[0]; c.y = at[1]; c.moved = 1; } }
+  // 2. footpad camps round each gate, spread round the compass, and lone footpads by the roads
+  B.campList = [];
+  for (let gi = 0; gi < G.length; gi++) { const g = G[gi]; let made = 0;
+    for (let k = 0; k < 400 && made < B.camps; k++) { const a = rng() * 6.283, r = ST.safe + 15 + rng() * (ST.soft - ST.safe - 35), x = g[0] + Math.cos(a) * r, y = g[1] + Math.sin(a) * r;
+      if (!inBand(x, y, ST.safe + 10, ST.soft - 15) || !ground(x, y) || B.campList.some(c => Math.hypot(c.x - x, c.y - y) < 120)) continue;
+      const id = 'footpads:' + gi + ':' + made, sp = add('footpad', 2, 1, x, y, { r: 8, bandCamp: id }); if (!sp) continue;
+      B.campList.push({ id, x: sp.x, y: sp.y, gate: gi }); made++; B.camped++; } }
+  for (let gi = 0; gi < G.length; gi++) { const g = G[gi]; let made = 0;
+    for (let k = 0; k < 600 && made < B.roadside; k++) { const a = rng() * 6.283, r = ST.safe + 10 + rng() * (ST.soft - ST.safe - 20), x = Math.floor(g[0] + Math.cos(a) * r), y = Math.floor(g[1] + Math.sin(a) * r);
+      if (!inBand(x, y, ST.safe + 5, ST.soft - 5)) continue; let rd = null; for (const [dx, dy] of [[3, 0], [-3, 0], [0, 3], [0, -3]]) if (tAt(x - dx, y - dy) === T.RD && ground(x, y)) { rd = 1; break; }
+      if (!rd || SPAWNS.some(s => s.band && s.type === 'footpad' && Math.hypot(s.x - x, s.y - y) < 60)) continue;
+      if (add('footpad', 1, 1, x, y, { roadside: 1 })) { made++; B.road++; } } }
+  // 3. fill the band: the land furthest from any bridge post gets one, until nowhere is further than WILDS_BAND.gap m
+  const bridgeOf = s => on(s) && s.max > 0 && hostile(s.type) && diffOf(s.type) >= B.lo && diffOf(s.type) <= B.hi && !levelAt(Math.floor(s.x), Math.floor(s.y));
+  const posts = SPAWNS.filter(s => bridgeOf(s) && inBand(s.x, s.y, ST.safe - 60, ST.soft + 60)), cand = [];
+  for (let y = 3; y < H - 3; y += 6) for (let x = 3; x < W - 3; x += 6) { if (!inBand(x, y, ST.safe + 5, ST.soft - 5) || !ground(x, y) || !regionAt(x, y)) continue;
+    let d = 1e9; for (const p of posts) d = Math.min(d, Math.hypot(p.x - x, p.y - y)); cand.push({ x, y, d }); }
+  for (let k = 0; k < B.maxFill; k++) { let best = null; for (const c of cand) if (!best || c.d > best.d) best = c; if (!best || best.d <= B.gap) break;
+    const reg = regionAt(best.x, best.y), list = B.beasts[kindAt(reg)], inner = gd(best.x, best.y).d < B.bridge;
+    const [type, max, pack] = rng() < (inner ? .4 : .3) ? ['footpad', 1, 1] : list[Math.floor(rng() * list.length)];
+    const sp = add(type, max, pack, best.x, best.y); if (!sp) { best.d = 0; continue; } B.filled++;
+    for (const c of cand) { const q = Math.hypot(c.x - sp.x, c.y - sp.y); if (q < c.d) c.d = q; } }
+  B.ms = Math.round(performance.now() - t0);
 }

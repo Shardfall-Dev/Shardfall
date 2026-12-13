@@ -200,6 +200,28 @@ Progress saves to the browser's local storage. If a save cannot be read, the sta
 - `tests/gm-smoke/clips.py` — gear graphics beyond idle (Stage 6b) in Chrome: every weapon, armour set, clip, direction and body through the real renderer; art gaps graded against `tests/gm-smoke/clips_baseline.json`: `python3 tests/gm-smoke/clips.py Shardfall_v0.131.html [chrome] [--shots DIR] [--update-baseline]`
 - `tests/los-smoke/run.py` — line of sight in Chrome through real mouse, touch and key events at desktop and phone sizes: a held spell (at a creature and at the ground), a bow shot, the Attack button's aim assist and the Q target cycle are refused behind a wall and work in the open, with the wall both placed by the test and a real building wall found in the world: `python3 tests/los-smoke/run.py Shardfall_v0.120.html`
 
+## v0.293 — The outer fields: footpads, starter leather and a gentler ramp round Abeerdoom
+
+Owner decision 2026-12-13 ("yes" to starter armour drops and mid-level creatures 200–350 m round Abeerdoom). Before, the step
+outside the starter grounds went straight from rats and hares (difficulty 15) to marsh hounds and road bandits (55–60).
+
+- **Footpads** (`src/frontier.js`, a derived human like the road bandit, drawn from the wardrobe's new `footpad` role, no new art):
+  difficulty 38, 40 hit points, half a bandit's bite, alone, never hidden, criminals (Snoop and Steal work). Six small footpad camps
+  (two to a gate), lone footpads by the roads, more scattered by the fill.
+- **Starter kit** (`SF.STARTER_KIT`, `src/equipment.js`): a footpad leaves one worn (35–80 %) piece of plain leather one time in
+  three; studded now and then. Weights: leather cap 4, gloves 4, gorget 3, sleeves 3, leggings 3, tunic 2; studded gloves 1,
+  gorget 1, sleeves .5, leggings .5, tunic .25. Rolled by `game.js killMon` offline and `server/src/world/items.ts rollLoot`
+  online from the same table; the species' `kit` chance is exported in `population.json`.
+- **The outer fields pass** (`src/wilds.js wildsBand`, own seeded stream after the spread pass): 230–285 m from a gate holds only
+  bridge creatures (difficulty 25–50: reed boars, cougars, bog slimes, mud snappers by biome, and footpads); the 32 stronger posts
+  that stood there (hounds, bandits, the wandering dead) move out to 285–400 m, one at a time, keeping their old keys at cap 0 (old
+  saves load); the band is filled until no point is more than 55 m from a bridge post. Boot cost about 30 ms.
+- Server data re-exported (`tools/export-world.py`, `tools/release-manifest.js`). Player wiki: the new-player tips mention the outer fields.
+- Tests: `tests/world-smoke/wilds.py` (inner fields hold nothing above diff 50, moved posts keep keys, camps at every gate, no gap,
+  ~1 in 3 footpad kills leave worn starter leather), `tests/server/unit/starter-kit.test.ts` (table, online drop rate, export,
+  HUMANOID parity). Population-dice tests made robust to the new spawners: `camp-trips.test.ts` (Kragmaw's road cleared of strays),
+  `adventurers.test.ts` (a prey that does not bolt), `journeys-dungeon.test.ts` (Cy put on the body's level).
+
 ## v0.292 — Houses: deeds paid from the bank too, ruins lie an hour, a default name follows the new owner
 
 Three calls from the online playtest of v0.287 (owner's standing rule: the recommended option), recorded in
