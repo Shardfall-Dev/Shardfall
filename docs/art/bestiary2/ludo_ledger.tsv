@@ -157,3 +157,8 @@ time_utc	batch	creature	tool	job_id	credits	status	notes
 2026-12-12T12Z	ledger	update					music-v1.2: 10 createMusic jobs, 20.0 credits of the owner's 25
 2026-12-12T11Z	music-v1.1	s2-town-day	createMusic 120s loop	82d618aa-1f6e-4fd9-9178-4046c1e332e8	2.0	succeeded	Market Morning (owner yes 12-12); the tenth cue
 2026-12-12T15Z	icons-v1.0.7	49 item icons	createImage item-icon x50	see assets/backpack-icons/v1.0.7/ludo_src	25.0	succeeded	49 missing backpack icons (ores, poisons, food, tools, maps, hides, jewellery, deeds); bracelet redone once; Ludo credits left about 258
+2026-12-13T19Z	dungeon-art-3	bell altar	create3DModelImage + create3DModel prop	dg3-bell-altar	4.5	succeeded	dungeon art pass 3 (owner go-ahead 12-13, up to 20 credits); GLB in assets/art/ludo/dungeons/v3
+2026-12-13T19Z	dungeon-art-3	gilt serpent throne	create3DModelImage + create3DModel prop	dg3-gilt-throne	4.5	succeeded	dungeon art pass 3 (owner go-ahead 12-13, up to 20 credits); GLB in assets/art/ludo/dungeons/v3
+2026-12-13T19Z	dungeon-art-3	keep gilt mirror	create3DModelImage + create3DModel prop	dg3-keep-mirror	4.5	succeeded	dungeon art pass 3 (owner go-ahead 12-13, up to 20 credits); GLB in assets/art/ludo/dungeons/v3
+2026-12-13T19Z	dungeon-art-3	hollowdeep ore crusher	create3DModelImage + create3DModel prop	dg3-hollow-crusher	4.5	succeeded	dungeon art pass 3 (owner go-ahead 12-13, up to 20 credits); GLB in assets/art/ludo/dungeons/v3
+2026-12-13T19Z	ledger	update					dungeon-art-3: 18.0 credits; Ludo credits left about 235

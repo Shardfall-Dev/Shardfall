@@ -41,3 +41,5 @@ central cross (the passages) clear and never puts a prop beside a chest, lamp or
 blender -b -P tools/envkit/kit_blender.py -- --kit keep-v1 --out <repo>/work/envkit/keep-v1/raw --samples 64
 python tools/envkit/kit_pack.py --kit keep-v1 --raw <repo>/work/envkit/keep-v1/raw
 ```
+
+Art pass 3 adds two Ludo-made props, rendered from GLBs in `assets/art/ludo/dungeons/v3/` by `ludo_prop()` (`PASS3` in `kit_blender.py`): `kp_gilt_mirror` (Liar's Keep, all levels and the court) and `gm_serpent_throne` (Gilt Maw levels 2 and 3 and the hoard hall).

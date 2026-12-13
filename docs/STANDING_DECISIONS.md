@@ -99,3 +99,9 @@ The online playtest of v0.287 raised three calls; the owner's standing rule is t
 - An architect's deed (and a vendor contract) is paid from the backpack, then the bank (`economy.ts buyDeed`), as the lock change already was.
 - A fallen house's ruins lie for an hour (`SF_HOUSING.RUINS_LIFE_S` 3600), also through a restart.
 - When a house changes hands (gift, sale), a name that is still the default ("Halden's timber cottage") takes the new owner's; a chosen name stays (`SF_HOUSING.nameAfter`).
+
+## Stealing from players: open to everyone (owner, 2026-12-13)
+Asked (sandbox audit 2, `docs/design/SANDBOX_AUDIT_2.md`, open call 3) whether only thieves' guild members may steal from other players, as in the era, Asmax answered, word for word: "Kradzież bez żadnych gildii to sandbox." ("Stealing without any guilds is sandbox.")
+- Every character may snoop and steal from other characters, offline and online, with no thieves' guild or any other membership. Never add a guild gate to stealing.
+- The rest stays as built (`docs/server/THEFT.md`, `src/game.js` `stealStart`): Greenhands may not steal and nobody steals from a Greenhand; at most 10 stones, only the backpack's top level, never worn items, sub-containers or the bank; a thief caught in the act is revealed and, against a character or townsperson, commits a crime (grey for two minutes, guards and witnesses react: `docs/design/PVP_LAW.md`).
+- A disguise kit (SBX-6) may still come later, as a tool, not a gate.

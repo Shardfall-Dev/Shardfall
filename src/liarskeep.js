@@ -118,10 +118,10 @@ function lkProp(kind, x, y, o) { o = o || {}; const k = LK_KIT[kind];
 /* the lever's sprite follows the false wall (a procedural lever reads LK.open itself) */
 function lkLeverArt(p, open) { if (p && ENV_SPR.kp_lever_on) p.id = open ? 'kp_lever_on' : 'kp_lever_off'; }
 /* more dressing for every hall, after the creatures and chests so nothing else moves: broken columns, statues, armour stands, bookcases, banquet tables, shards */
-const LK_EXTRA = { lk1: [['kp_pillar', 3], ['kp_armour', 2], ['kp_statue', 2], ['kp_rubble', 3], ['kp_shards', 2], ['kp_candelabra', 2], ['kp_bookcase', 1], ['kp_banner', 2], ['kp_rug', 3], ['kp_screen', 1], ['kp_mask_pile', 2]],
-  lk2: [['kp_bookcase', 3], ['kp_pillar', 2], ['kp_pillar_broken', 2], ['kp_statue', 2], ['kp_armour', 2], ['kp_shards', 3], ['kp_banquet', 2], ['kp_candelabra', 2], ['kp_masks', 1], ['kp_curtain', 1], ['kp_chess', 2], ['kp_screen', 2], ['kp_chandelier_fallen', 2], ['kp_rug', 2], ['kp_mask_pile', 2]],
-  lk3: [['kp_pillar', 3], ['kp_statue', 3], ['kp_armour', 3], ['kp_banquet', 2], ['kp_candelabra', 3], ['kp_shards', 2], ['kp_masks', 2], ['kp_banner', 2], ['kp_rubble', 1], ['kp_chandelier_fallen', 2], ['kp_chess', 2], ['kp_rug', 3], ['kp_mask_pile', 2], ['kp_screen', 1]] };
-const LK_COURT = [['kp_pillar', 5], ['kp_statue', 3], ['kp_armour', 4], ['kp_candelabra', 3], ['kp_banner', 2], ['kp_rug', 3], ['kp_chandelier_fallen', 2], ['kp_chess', 1]];
+const LK_EXTRA = { lk1: [['kp_pillar', 3], ['kp_armour', 2], ['kp_statue', 2], ['kp_rubble', 3], ['kp_shards', 2], ['kp_candelabra', 2], ['kp_bookcase', 1], ['kp_banner', 2], ['kp_rug', 3], ['kp_screen', 1], ['kp_mask_pile', 2], ['kp_gilt_mirror', 2]],
+  lk2: [['kp_bookcase', 3], ['kp_pillar', 2], ['kp_pillar_broken', 2], ['kp_statue', 2], ['kp_armour', 2], ['kp_shards', 3], ['kp_banquet', 2], ['kp_candelabra', 2], ['kp_masks', 1], ['kp_curtain', 1], ['kp_chess', 2], ['kp_screen', 2], ['kp_chandelier_fallen', 2], ['kp_rug', 2], ['kp_mask_pile', 2], ['kp_gilt_mirror', 3]],
+  lk3: [['kp_pillar', 3], ['kp_statue', 3], ['kp_armour', 3], ['kp_banquet', 2], ['kp_candelabra', 3], ['kp_shards', 2], ['kp_masks', 2], ['kp_banner', 2], ['kp_rubble', 1], ['kp_chandelier_fallen', 2], ['kp_chess', 2], ['kp_rug', 3], ['kp_mask_pile', 2], ['kp_screen', 1], ['kp_gilt_mirror', 3]] };
+const LK_COURT = [['kp_pillar', 5], ['kp_statue', 3], ['kp_armour', 4], ['kp_candelabra', 3], ['kp_banner', 2], ['kp_rug', 3], ['kp_chandelier_fallen', 2], ['kp_chess', 1], ['kp_gilt_mirror', 3]];
 
 function genLiarsKeep() {   // chest traps roll on the game's R: give them a stream of their own, so the shared stream (and every seeded test) is untouched
   const R0 = R; R = mulberry(5119); try { lkGen(); } finally { R = R0; }
