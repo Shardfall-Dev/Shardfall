@@ -212,7 +212,7 @@ Design first (architect, Opus high on the open question of where houses may stan
 | Row | Task | Model | Notes |
 | --- | --- | --- | --- |
 | UOR-3a | **Housing contract**: plots on open land (rules for distance from towns, roads, dungeons, `STOREY_SEA`), house sizes, prices, per-account limit (era: one), decay timer, what happens to contents | architect | owner decisions listed in section 6 |
-| UOR-3b | **Deeds and placement**: buy a deed from an architect NPC, preview and place, the survey tool; the house is a building from the town kit (`kitBuilding`, both orientations, two storeys later) | Opus medium | online first, world rows per realm |
+| UOR-3b | **Deeds and placement**: buy a deed from an architect NPC, preview and place, the survey tool; the house is a building from the town kit (`kitBuilding`, both orientations, two storeys later) | Opus medium | online first, world rows per realm; **offline built (vNEXT, MP-08h-08)**: `src/housing-offline.js` |
 | UOR-3c | **Ownership**: owner, co-owners, friends, ban list; doors lock to the list; house sign | Opus medium + security review | |
 | UOR-3d | **Lock down and secure containers**; items in a house survive restarts and decay with the house | Opus medium | persistence, conservation harness · **Built (vNEXT, MP-08h-04)**: [HOUSING.md](../server/HOUSING.md) "Contents" |
 | UOR-3e | **Decay and refresh**; a fallen house drops its contents for anyone (full-loot spirit) | Opus medium | **Built (vNEXT, MP-08h-05)**: [HOUSING.md](../server/HOUSING.md) "Upkeep and the fall" |
