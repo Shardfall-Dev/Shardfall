@@ -37,7 +37,8 @@ function rideMount(e) {
   P.mount = { id: aidOf(e), type: e.type, name: e.name, hp: Math.max(1, Math.ceil(e.hp)), loyal: e.loyal, fedAgo: Math.max(0, GT - (e.fedAt || GT)), slots: e.slots || 1, vari: bsVariantOf(e) };   // vari: its coat, drawn the same under you
   if (P.sel === e) P.sel = null; rmEnt(e); if (WS && e.actorId) WS.ids.release(e.actorId);   // its id comes back with it (src/stables.js does the same)
   const line = SF.SK.RIDE_LINES.up(MON[e.type].n); log(line, '#e8d8b0'); try { snd('ui.open'); } catch (x) { }
-  simEmit('PetRidden', { actor: aidOf(P), pet: P.mount.id, type: e.type }); rideHud(); save(); renderPanel();
+  simEmit('PetRidden', { actor: aidOf(P), pet: P.mount.id, type: e.type }); questEvent({ type: 'ride', op: 'up' });   // batch 6: Saddle Up
+  rideHud(); save(); renderPanel();
 }
 function rideDismount() { if (!P.mount) return; if (typeof ONW !== 'undefined' && ONW) { owSend('pet', { op: 'dismount' }); return; } rideDown(SF.SK.RIDE_LINES.down); }
 /* offline: the horse steps back into the world beside you (stay: told to stay, as after a fall or a death) */

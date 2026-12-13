@@ -50,6 +50,8 @@ export type QEvent =
      joined, the guild roll read; land surveyed for a house (ok: good land); a hired vendor's goods bought; the Help page opened */
   | { type: 'voyage'; kind: string } | { type: 'board'; op: 'pin' } | { type: 'escort'; op: 'take' | 'done' } | { type: 'party'; op: 'join' }
   | { type: 'guild'; op: 'roll' | 'join' } | { type: 'house'; op: 'survey'; ok: boolean } | { type: 'vendor'; op: 'buy' } | { type: 'help' }
+  /* Stage 9 road quests, batch 6: a horse mounted (the creature kinds counted are plain 'kill' / 'tame' / 'make' / 'cast' / 'talk' events) */
+  | { type: 'ride'; op: 'up' }
   | { type: 'beacon' };   // MP-05-10c: the Shore Beacon lit with a wick
 
 export const QUESTS = { maxOwn: 20 };
@@ -129,6 +131,22 @@ export const STEP_RULES: Record<string, Rule> = {
   'HS1.1': e => e.type === 'house' && e.op === 'survey' && e.ok ? 1 : 0,
   'VD1.0': e => e.type === 'vendor' && e.op === 'buy' ? 1 : 0,   // Another's Stall (Hal Brightwater)
   'HL1.0': e => e.type === 'help' ? 1 : 0,   // Where to Turn (Wendel Crane)
+  /* Stage 9 road quests, batch 6 (game.js GQD MY1..ML1, FT1): mid-level work in Mynoc, Vespar, Brackenwold, Moonglen and the outer fields */
+  'MY1.0': e => e.type === 'harvest' && e.skill === 'mining' && e.mat === 'iron' ? e.qty : 0,   // Ore for the Forge (Brega)
+  'MY1.1': e => e.type === 'smelt' && e.mat === 'iron' ? e.qty : 0,
+  'MY2.0': e => e.type === 'kill' && e.mon === 'ratman' ? 1 : 0,   // Ratmen in the Old Workings (Tollin)
+  'MY3.0': e => e.type === 'make' && e.out === 'cookedmeat' ? e.qty : 0,   // Supper for the Shift (Bess Kettleby)
+  'TM2.0': e => e.type === 'tame' && e.mon === 'horse' ? 1 : 0,   // A Horse of Your Own (Wat)
+  'RD1.0': e => e.type === 'ride' && e.op === 'up' ? 1 : 0,   // Saddle Up (Bree Holloway)
+  'RD1.1': e => e.type === 'stable' && e.op === 'in' ? 1 : 0,
+  'VS1.0': e => e.type === 'voyage' ? 1 : 0,   // Word for Moonglen (Adda)
+  'VS1.1': e => e.type === 'talk' && e.npc.startsWith('Sela') ? 1 : 0,
+  'VS2.0': e => e.type === 'make' && e.out === 'bandage' ? e.qty : 0,   // Cloth for the Wounded (Merrin)
+  'VS3.0': e => e.type === 'kill' && e.mon === 'skeleton' ? 1 : 0,   // The Drowned Dead (Brother Lune)
+  'BR1.0': e => e.type === 'make' && e.out === 'arrow' ? e.qty : 0,   // Arrows for the Wardens (Ash)
+  'ML1.0': e => e.type === 'cast' ? 1 : 0,   // The Lamps of Moonglen (Magister Orrin)
+  'ML1.1': e => e.type === 'talk' && e.npc.startsWith('Astronomer Iska') ? 1 : 0,
+  'FT1.0': e => e.type === 'kill' && e.mon === 'footpad' ? 1 : 0,   // Footpads in the Outer Fields (Roderic Hale)
   /* MP-05-10c: A Light for the Quay (game.js questCrabKilled: the beacon's crab down by any blow or spell of the character's own;
      useBeacon: the beacon lit) */
   'LQ1.0': e => e.type === 'kill' && e.mon === 'wreckcrab' && e.practice === 'crab' ? 1 : 0,

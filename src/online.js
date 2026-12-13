@@ -807,7 +807,7 @@ function onHousingSource() {
    Abeerdoom anvils, the ED1 step's e.town / e.stn), the practice creatures (TUT_PRACTICE at TUT_SPOT), the melee families Hale
    drills (TUT_MELEE) and the one top-up of practice iron (GQ_MORE). */
 function onQuestSource() {
-  const r2 = v => Math.round(v * 100) / 100, ids = Object.keys(GQD).filter(id => GQD[id].town === 'abeerdoom' || GUILDS.some(G => G.k === GQD[id].guild && !G.town && !G.later)).sort();
+  const r2 = v => Math.round(v * 100) / 100, ids = Object.keys(GQD).filter(id => GQD[id].town || GUILDS.some(G => G.k === GQD[id].guild && !G.town && !G.later)).sort();
   const quests = ids.map(id => { const d = GQD[id];
     return { id, n: d.n, npc: d.npc, town: d.town || null, giver: d.giver || null, skill: d.skill, min: d.min, after: d.after || null, season: d.season || null,
       grant: (d.grant || []).map(g => Object.assign({ id: g.id, qty: g.qty || 1 }, g.starter ? { starter: true } : {}, g.ifNone ? { ifNone: true } : {}, g.worn ? { worn: g.worn } : {})),
