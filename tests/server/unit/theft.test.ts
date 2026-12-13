@@ -172,6 +172,17 @@ test('a Greenhand may not steal, and nobody steals from a Greenhand', () => {
   assert.equal(p.w.thief('Nim', { op: 'steal', nid: p.v.nid }), THEFT_LINES.greenhandVictim);
 });
 
+/* owner decision 2026-12-13 ("Kradzież bez żadnych gildii to sandbox"): stealing from players is open to every character, with no
+   thieves' guild or any other membership; only the Greenhand rule (both ways) and the skill, weight and law rules apply */
+test('stealing from a character needs no guild: a fresh, guildless rogue at 20 Stealing may try', () => {
+  const { w, out, a, v } = pair(); setSkill(a, 'stealing', 20);
+  assert.ok(!(w as any).guildsOf('realm').of(a.characterId), 'the thief belongs to no guild');
+  const dagger = v.ch.pack.items.find((i: any) => i.id === 'dagger');
+  assert.equal(w.thief('Nim', { op: 'steal', nid: v.nid, item: dagger.sid }), null, 'no refusal');
+  ticks(w, THEFT.wind + .1);
+  assert.ok(thefts(out, a).some(p => p.ph === 'done'), 'the attempt is rolled');
+});
+
 test('snooping a character: a success shows the backpack; a failure tells the owner who tried', () => {
   const { w, out, a, v } = pair();
   assert.equal(w.thief('Nim', { op: 'snoop', nid: v.nid }), null);
