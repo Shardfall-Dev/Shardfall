@@ -760,6 +760,7 @@ function killMon(m, src, hx) {
   for (const [id, ch] of drill ? [] : d.rare || []) if (R() < ch) cont.items.push(magicLoot(lootItem(id, 1, rnd(60, 100)), d.boss ? 5 : 3, d.boss ? 1 : .35));
   if (!drill) { const k = SF.STARTER_KIT.roll(d, R); if (k) cont.items.push(lootItem(k.id, 1, k.pct)); }   // a footpad's worn leather (SF.STARTER_KIT, src/wilds.js wildsBand)
   if (!drill && m.kind === 'mon') { const xi = SF.MAGIC_LOOT.tierDrop(d, R); if (xi) cont.items.push(xi); }   // UOR-7: one more magic item now and then, by the creature's tier
+  if (!drill && m.kind === 'mon' && SF.RARES) { const ri = SF.RARES.kill(m.type, d, R, typeof hwOn === 'function' && hwOn()); if (ri) cont.items.push(ri); }   // SBX-9: now and then a rare decoration (src/furniture.js SF.RARES)
   if (m.sp && m.sp.cem && !drill) cemLoot(cont, m);   // a town cemetery's first loot (src/cemeteries.js)
   if (!drill && (d.boss || d.diff >= 75) && R() < (d.boss ? 1 : .15)) cont.items.push(newTreasureMap(d.boss ? 4 + (R() < .5 ? 1 : 0) : 1 + Math.floor(R() * 3)));   // treasure maps from strong foes
   if (m.purse && !drill) cont.items.push(SF.newItem('gold', m.purse));
@@ -2207,7 +2208,9 @@ function treasureUp(it) {
 }
 function treasureLoot(c) { const cont = chestLoot(c.tier), g = SKD.TMAP_GOLD[c.treasure]; cont.items.push(SF.newItem('gold', rnd(g[0], g[1]))); for (let i = 0; i < c.treasure; i++) { const id = pick(['kryss', 'battleaxe', 'spear', 'mace', 'waraxe', 'chain_tunic', 'plate_arms', 'kite_shield', 'closed_helm'].concat(SF.WEAPON_NEW)); const it = lootItem(id, 1, rnd(70, 100)); magicLoot(it, c.treasure, .8); cont.items.push(it); }
   { const xi = SF.MAGIC_LOOT.treasureExtra(c.treasure, R); if (xi) cont.items.push(xi); }   // UOR-7
-  if (R() < .3) cont.items.push(newTreasureMap(Math.min(5, c.treasure + 1))); return cont; }
+  if (R() < .3) cont.items.push(newTreasureMap(Math.min(5, c.treasure + 1)));
+  if (SF.RARES) { const ri = SF.RARES.treasure(c.treasure, R); if (ri) cont.items.push(ri); }   // SBX-9: a rare decoration in the hoard, now and then
+  return cont; }
 /* ---- Forensic Evaluation ---- */
 function forensicUse() {
   if (!cdReady('forensic', 1)) return;
@@ -2263,6 +2266,7 @@ function chestLoot(tier) { const c = SF.newContainer('chest'); const add = (id, 
   if (tier === 1) { add('gold', 40, 90); add('draught', 0, 1); add('ironbar', 1, 2); add('lockpick', 1, 3); add(pick(Object.values(SF.REAGENT)), 3, 6); }
   if (tier === 2) { add('gold', 100, 200); add('bellshard', 1, 2); add('draught', 1, 2); if (R() < .35) add(pick(['chain_tunic', 'glaive', 'crossbow', 'studded_tunic', 'kryss', 'battleaxe', 'spear', 'norse_helm', 'kite_shield', 'ringmail_leggings']), 1, 1); for (const it of c.items) magicLoot(it, 3, .5); if (R() < .2) c.items.push(newTreasureMap(1 + Math.floor(R() * 2))); }
   if (tier >= 1) { const xi = SF.MAGIC_LOOT.chestExtra(tier, R); if (xi) c.items.push(xi); }   // UOR-7: now and then a wand, a charged ring or a magic piece
+  if (SF.RARES) { const ri = SF.RARES.chest(tier, R); if (ri) c.items.push(ri); }   // SBX-9: a deep chest's rare decoration, now and then
   return c; }
 /* v0.61.3: dug treasure chests through a reload. Each chest still in the world is kept by its tile: level, tier, the ground under it,
    its trap and whether the trap was found. An opened chest's contents (their real uids) and relock time travel in the save's

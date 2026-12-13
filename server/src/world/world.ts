@@ -4638,7 +4638,7 @@ export class World {
     this.remains.set(r.nid, r); this.place(r); return r;
   }
   private creatureRemains(realmId: string, type: string, d: any, x: number, y: number, sect: number, killer: string, drill = false, by?: Actor, bag?: Bag): Remains {
-    const items = drill ? [] : rollLoot(this.SF, d, this.crng, bag ? bag.items : undefined);   // MP-05-08b: a pack that was snooped or robbed is what the body holds (game.js killMon m.pack2): nothing stolen comes back   // MP-05-10: a practice creature leaves an empty body (game.js killMon: kills that give no credit must not farm loot)
+    const items = drill ? [] : rollLoot(this.SF, d, this.crng, bag ? bag.items : undefined, { type, winter: this.hearthwakeOn() });   // MP-05-08b: a pack that was snooped or robbed is what the body holds (game.js killMon m.pack2): nothing stolen comes back   // MP-05-10: a practice creature leaves an empty body (game.js killMon: kills that give no credit must not farm loot)
     if (!drill) { const pop = this.populations.get(realmId); if (pop && pop.spawners.some(s => s.type === type && s.region?.startsWith('cemetery:') && Math.hypot(s.x - x, s.y - y) <= s.r + 8)) items.push(...cemeteryLoot(this.SF, type, this.crng as () => number)); }   // a town cemetery's first loot (game.js cemLoot): a creature of a cemetery spawner, near it, as offline's m.sp.cem
     const lvl = !drill && this.res && this.terrain ? creatureMap(d, this.crng) : 0; if (lvl) { items.push(this.mapMaker(realmId, this.crng)(lvl)); this.stats.mapsDropped++; }   // MP-05-09f: game.js killMon's treasure maps
     const r = this.addRemains(realmId, { name: d.n + ' remains', items, x, y, sect, life: d.boss ? ITEMS.bossCorpseLife : ITEMS.corpseLife, mon: type, killer });

@@ -201,6 +201,27 @@ Progress saves to the browser's local storage. If a save cannot be read, the sta
 - `tests/gm-smoke/clips.py` — gear graphics beyond idle (Stage 6b) in Chrome: every weapon, armour set, clip, direction and body through the real renderer; art gaps graded against `tests/gm-smoke/clips_baseline.json`: `python3 tests/gm-smoke/clips.py Shardfall_v0.131.html [chrome] [--shots DIR] [--update-baseline]`
 - `tests/los-smoke/run.py` — line of sight in Chrome through real mouse, touch and key events at desktop and phone sizes: a held spell (at a creature and at the ground), a bow shot, the Attack button's aim assist and the Q target cycle are refused behind a wall and work in the open, with the wall both placed by the test and a real building wall found in the world: `python3 tests/los-smoke/run.py Shardfall_v0.120.html`
 
+## vNEXT — Rares: collectable decorations from the dungeons and the Hearthwake feast
+
+SBX-9 (`docs/design/SANDBOX_AUDIT_2.md`, design `docs/design/RARES.md`), on top of the furniture steps (SBX-1, SBX-2): 19 rare
+decorations that nobody makes and no keeper sells, offline and online.
+
+- Each dungeon's boss carries one of its own dungeon's rares 12 times in 100 (the Bellkeeper a drowned chapel bell, a brine-green
+  lantern or a sea-worn anchor; the False King liars' masks, an unfinished chess game or a nameless herald's statue; and so on for
+  Hollowdeep, Gilt Maw, the crypts and Sorrowstone, and Wyrmhold). Strong creatures anywhere (difficulty 75 up) hold any dungeon
+  rare 4 times in 1,000, deep (tier 2) dungeon chests 2 in 100, dug treasure chests 2 to 10 in 100 by map level.
+- During Hearthwake any wild creature of difficulty 20 up may carry a Hearthwake fir or a wreathed feast lantern (0.8 %), never out of
+  season.
+- A rare is furniture: locked down it stands in the house as its painting, turns and nudges, one lock down. It has no stats and no
+  merchant buys it (nosell), so it is worth only what players pay: no gold is printed. Rare colour and its own lore line in the
+  tooltip.
+- One table, `SF.RARES` in `src/furniture.js`; offline `game.js` killMon / chestLoot / treasureLoot, online `items.ts` rollLoot
+  (creature id + Hearthwake), `chests.ts` chestLoot, `treasure.ts` treasureLoot. No protocol or save change.
+- Art: the dungeon kits' and the winter kit's own paintings; backpack icon pack v1.0.10 (19 icons cut from them,
+  `tools/furniture/make_icons.py`). 0 Ludo credits.
+- Tests: `tests/server/unit/rares.test.ts`, `tests/housing-smoke/rares.py` (in `tests/housing-smoke/run.py`);
+  `tests/backpack-smoke/icons.py` expects v1.0.10 / 345 icons. Player wiki: Rares under Coming soon.
+
 ## vNEXT — Public houses and rune libraries: open your house to everyone, and let visitors travel from your rune tomes
 
 SBX-2 (`docs/design/SANDBOX_AUDIT_2.md`), on top of the furniture and home stations steps: the era's player-run hubs, offline and

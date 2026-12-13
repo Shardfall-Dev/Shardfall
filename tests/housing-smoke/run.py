@@ -103,4 +103,6 @@ if subprocess.call([sys.executable, os.path.join(os.path.dirname(os.path.abspath
 if subprocess.call([sys.executable, os.path.join(os.path.dirname(os.path.abspath(__file__)), 'furniture.py'), os.path.abspath(sys.argv[1] if len(sys.argv) > 1 else 'Shardfall_v0.242.html'), sys.argv[2] if len(sys.argv) > 2 else os.environ.get('CHROME', '/usr/bin/google-chrome')]): fails.append('furniture (furniture.py)')
 # SBX-2: rune libraries in houses run in the same job (tests/housing-smoke/library.py)
 if subprocess.call([sys.executable, os.path.join(os.path.dirname(os.path.abspath(__file__)), 'library.py'), os.path.abspath(sys.argv[1] if len(sys.argv) > 1 else 'Shardfall_v0.242.html'), sys.argv[2] if len(sys.argv) > 2 else os.environ.get('CHROME', '/usr/bin/google-chrome')]): fails.append('rune libraries (library.py)')
+# SBX-9: rares run in the same job (tests/housing-smoke/rares.py)
+if subprocess.call([sys.executable, os.path.join(os.path.dirname(os.path.abspath(__file__)), 'rares.py'), os.path.abspath(sys.argv[1] if len(sys.argv) > 1 else 'Shardfall_v0.242.html'), sys.argv[2] if len(sys.argv) > 2 else os.environ.get('CHROME', '/usr/bin/google-chrome')]): fails.append('rares (rares.py)')
 print('ALL PASS' if not fails else f'{len(fails)} FAILED'); sys.exit(1 if fails else 0)
