@@ -71,8 +71,16 @@ export function sellPrice(SF: any, eco: EconomyData, it: any, mul = 1): number |
   return mul === 1 ? base : Math.max(1, Math.floor(base * mul));
 }
 /* the sale prices of everything in the backpack a shop would buy, by server id */
-export function offersFor(SF: any, eco: EconomyData, ch: any, mul?: (id: string) => number): Record<string, number> {
-  const o: Record<string, number> = {}; for (const it of ch.pack.items) { const p = sellPrice(SF, eco, it, mul && it.id !== 'gold' ? mul(it.id) : 1); if (p !== null && typeof it.sid === 'string') o[it.sid] = p; } return o;
+export function offersFor(SF: any, eco: EconomyData, ch: any, mul?: (id: string) => number, post?: Post): Record<string, number> {
+  const o: Record<string, number> = {}; for (const it of ch.pack.items) { const p = (post && deedBack(SF, post, it)) ?? sellPrice(SF, eco, it, mul && it.id !== 'gold' ? mul(it.id) : 1); if (p !== null && typeof it.sid === 'string') o[it.sid] = p; } return o;
+}
+/* MP-08h-06 (docs/design/HOUSING.md section 8): the architect buys a house deed back at HS.BUYBACK_RATE of its plan's price. Deeds are
+   sold outside the keeper's purse and the market (deedStock), so they are bought back outside them too: the other 30 % stays a sink.
+   null: not a deed this post buys. */
+export function deedBack(SF: any, post: Post, it: any): number | null {
+  if (!post || post.role !== ARCHITECT || !it || it.qty !== 1 || it.starter) return null;
+  const pid = HS.planOfDeed(it.id); if (!pid || !SF.ITEMS[it.id]) return null;
+  return HS.buyBack(pid);
 }
 
 export type Result = { ok: true; note?: string; gold?: number; tax?: number; skill?: string; from?: number; to?: number; full?: boolean } | { ok: false; reason: string };
@@ -162,6 +170,13 @@ export function sell(SF: any, eco: EconomyData, ch: any, post: Post, it: any, qt
   if (post.kind !== 'shop') return { ok: false, reason: 'This keeper buys nothing.' };
   if (!it || !ch.pack.items.includes(it)) return { ok: false, reason: 'That item is not in your backpack.' };
   if (it.starter) return { ok: false, reason: 'Merchants do not buy back starter gear.' };
+  const back = deedBack(SF, post, it);   // MP-08h-06: the architect's buy-back of a deed, outside the purse and the market
+  if (back !== null) {
+    if (qty !== undefined && qty !== 1) return { ok: false, reason: 'Deeds are sold one at a time.' };
+    ch.pack.items.splice(ch.pack.items.indexOf(it), 1); ch.pack.ver++;
+    SF.addItem(ch.pack, SF.newItem('gold', back));
+    return { ok: true, gold: back, note: 'The architect buys the deed back for ' + back.toLocaleString('en-GB') + ' gold.' };
+  }
   const each = sellPrice(SF, eco, it, market && it.id !== 'gold' ? market.sellMul(post, it.id) : 1); if (each === null) return { ok: false, reason: 'Merchants will not buy that.' };
   let n = qty === undefined ? 1 : qty; if (!SF.validQty(n) || n > it.qty) return { ok: false, reason: 'You do not have that many.' };
   let note: string | undefined;
