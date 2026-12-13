@@ -7827,8 +7827,10 @@ const ENV_COL={"wall_saltstone_x": [[0, -0.075, 1, 0.075]], "wall_saltstone_z": 
   S.overlap = (p, q) => p[0] < q[2] && q[0] < p[2] && p[1] < q[3] && q[1] < p[3];
   /* the deck's furniture in local coordinates (a along the bow from the centre, b to starboard): where a body cannot stand */
   S.parts = kind => { const k = typeof kind === 'string' ? S.kind(kind) : kind, h = k.L / 2;
+    const fore = k.L >= 9 ? [1.9, -0.3, 2.5, 0.3] : null;     // the caravel's second mast, forward of the main one (measured on her sprite: about 2.2 tiles ahead of the centre); the sloop has one mast
     return {
       mast: [-0.3, -0.3, 0.3, 0.3],                          // [a0, b0, a1, b1]
+      fore,                                                  // the foremast, or null on a one-masted hull
       hold: [h - 2.1, -0.75, h - 0.6, 0.75],                  // the hatch, forward
       tiller: [-h, -0.5, -h + 0.9, 0.5],                      // the tillerman's post, aft
       planks: [[0, -k.B / 2], [0, k.B / 2]]                   // port (0) and starboard (1), mid-ships on each side
@@ -7836,12 +7838,12 @@ const ENV_COL={"wall_saltstone_x": [[0, -0.075, 1, 0.075]], "wall_saltstone_z": 
   S.plankAt = (s, i) => { const p = S.parts(s.kind).planks[i]; return S.toWorld(s, p[0], p[1]); };
   S.holdAt = s => { const h = S.parts(s.kind).hold; return S.toWorld(s, (h[0] + h[2]) / 2, 0); };
   S.tillerAt = s => { const t = S.parts(s.kind).tiller; return S.toWorld(s, (t[0] + t[2]) / 2, 0); };
-  /* can a body stand at world (x, y) on this ship's deck? (inside the rails, clear of the mast, hatch and tillerman) */
+  /* can a body stand at world (x, y) on this ship's deck? (inside the rails, clear of the mast (and the caravel's foremast), hatch and tillerman) */
   S.deckOk = (s, x, y, r) => {
     r = r === undefined ? S.BODY : r; const k = S.kind(s.kind); if (!k) return false; const [a, b] = S.toLocal(s, x, y);
     if (Math.abs(a) > k.L / 2 - r || Math.abs(b) > k.B / 2 - r) return false;
     const P = S.parts(k), hit = q => a + r > q[0] && a - r < q[2] && b + r > q[1] && b - r < q[3];
-    return !(hit(P.mast) || hit(P.hold) || hit(P.tiller));
+    return !(hit(P.mast) || (P.fore && hit(P.fore)) || hit(P.hold) || hit(P.tiller));
   };
   S.onDeck = (s, x, y) => S.inRect(S.rect(s.kind, s.x, s.y, s.f), x, y);
 
@@ -13027,7 +13029,7 @@ const B2 = {
   ogre:           { own: 1, base: 'troll', baseRef: 'troll', n: 'ogre', size: 1.8, artScale: 1.4, set: { h: 137 }, eco: { f: 'giants', hab: ['forest', 'mountain pass'], hours: 'always', temper: 'territorial', grp: [1, 1], resp: 330 } },
   cyclops:        { own: 1, base: 'ettin', baseRef: 'ettin', n: 'cyclops', size: 2.4, artScale: 1.85, set: { h: 207 }, adjust: { hpK: 1.8 }, eco: { f: 'giants', hab: ['mountain pass'], hours: 'always', temper: 'territorial', grp: [1, 1], resp: 600 }, why: 'the UO ratio against the ettin would give 2.4x hit points (455); capped at 1.8x so it stays under the Lich Lord (520) and the Bellkeeper (450)' },
   cougar:         { own: 1, base: 'dire_wolf', baseRef: 'dire_wolf', n: 'cougar', size: .95, set: { h: 54 }, eco: { f: 'predators', hab: ['forest', 'mountain'], hours: 'dusk', temper: 'hostile', prey: ['deer', 'hare', 'boar'], social: 'solo', grp: [1, 1], call: 0, resp: 240 } },
-  horse:          { own: 1, base: 'deer', baseRef: 'hind', n: 'horse', size: 1.5, artScale: 1.3, set: { h: 102 }, eco: { f: 'wildlife', hab: ['plains'], hours: 'day', temper: 'passive', grp: [2, 3], social: 'herd', resp: 180 }, why: 'not rideable yet: mounts are a separate system (catalogue status gated:mounts); wild and tameable only' },
+  horse:          { own: 1, base: 'deer', baseRef: 'hind', n: 'horse', size: 1.5, artScale: 1.3, set: { h: 102 }, eco: { f: 'wildlife', hab: ['plains'], hours: 'day', temper: 'passive', grp: [2, 3], social: 'herd', resp: 180 }, why: 'wild and tameable; a bought riding horse is ridden through the mounts system (src/mounts.js)' },
   cow:            { own: 1, base: 'deer', baseRef: 'hind', n: 'cow', size: 1.35, artScale: 1.15, set: { h: 68, speed: 2.6 }, eco: { f: 'wildlife', hab: ['plains'], hours: 'day', temper: 'passive', grp: [1, 2], social: 'herd', resp: 180 } },
   sheep:          { own: 1, base: 'deer', baseRef: 'hind', n: 'sheep', size: .9, set: { h: 44, speed: 2.8 }, eco: { f: 'wildlife', hab: ['plains'], hours: 'day', temper: 'passive', grp: [2, 3], social: 'herd', resp: 150 } },
   /* Gilt Maw (vNEXT): the two own-sheet reptiles of pack v1.3.0 get their stat lines (they were art only; the wilds already list them for the swamps) */
@@ -25968,7 +25970,8 @@ function gmButton() {
   const b = document.createElement('button'); b.id = 'gmb'; b.type = 'button'; b.textContent = 'GM'; b.title = 'Game Master menu'; b.setAttribute('aria-label', 'Game Master menu');
   b.onclick = () => { GM.open ? gmClose() : gmOpen(); }; document.body.appendChild(b);
 }
-setInterval(() => { if (GM.on && P) gmButton(); }, 1000);   // appears once a character is in the world
+setInterval(() => { if (GM.on && P) gmButton(); }, 1000);
+addEventListener('keydown', e => { if (e.key !== 'F5' || !e.shiftKey || e.ctrlKey || e.metaKey || e.altKey || !GM.on || !P) return; e.preventDefault(); GM.open ? gmClose() : gmOpen(); });   // Shift+F5 opens or closes the GM menu for a signed-in GM only (no login bypass)   // appears once a character is in the world
 function gmOpen() {
   GM.open = true; let w = document.getElementById('gmw');
   if (!w) {

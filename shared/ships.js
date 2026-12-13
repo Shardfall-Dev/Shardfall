@@ -66,8 +66,10 @@
   S.overlap = (p, q) => p[0] < q[2] && q[0] < p[2] && p[1] < q[3] && q[1] < p[3];
   /* the deck's furniture in local coordinates (a along the bow from the centre, b to starboard): where a body cannot stand */
   S.parts = kind => { const k = typeof kind === 'string' ? S.kind(kind) : kind, h = k.L / 2;
+    const fore = k.L >= 9 ? [1.9, -0.3, 2.5, 0.3] : null;     // the caravel's second mast, forward of the main one (measured on her sprite: about 2.2 tiles ahead of the centre); the sloop has one mast
     return {
       mast: [-0.3, -0.3, 0.3, 0.3],                          // [a0, b0, a1, b1]
+      fore,                                                  // the foremast, or null on a one-masted hull
       hold: [h - 2.1, -0.75, h - 0.6, 0.75],                  // the hatch, forward
       tiller: [-h, -0.5, -h + 0.9, 0.5],                      // the tillerman's post, aft
       planks: [[0, -k.B / 2], [0, k.B / 2]]                   // port (0) and starboard (1), mid-ships on each side
@@ -75,12 +77,12 @@
   S.plankAt = (s, i) => { const p = S.parts(s.kind).planks[i]; return S.toWorld(s, p[0], p[1]); };
   S.holdAt = s => { const h = S.parts(s.kind).hold; return S.toWorld(s, (h[0] + h[2]) / 2, 0); };
   S.tillerAt = s => { const t = S.parts(s.kind).tiller; return S.toWorld(s, (t[0] + t[2]) / 2, 0); };
-  /* can a body stand at world (x, y) on this ship's deck? (inside the rails, clear of the mast, hatch and tillerman) */
+  /* can a body stand at world (x, y) on this ship's deck? (inside the rails, clear of the mast (and the caravel's foremast), hatch and tillerman) */
   S.deckOk = (s, x, y, r) => {
     r = r === undefined ? S.BODY : r; const k = S.kind(s.kind); if (!k) return false; const [a, b] = S.toLocal(s, x, y);
     if (Math.abs(a) > k.L / 2 - r || Math.abs(b) > k.B / 2 - r) return false;
     const P = S.parts(k), hit = q => a + r > q[0] && a - r < q[2] && b + r > q[1] && b - r < q[3];
-    return !(hit(P.mast) || hit(P.hold) || hit(P.tiller));
+    return !(hit(P.mast) || (P.fore && hit(P.fore)) || hit(P.hold) || hit(P.tiller));
   };
   S.onDeck = (s, x, y) => S.inRect(S.rect(s.kind, s.x, s.y, s.f), x, y);
 
