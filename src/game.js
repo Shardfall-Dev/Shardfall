@@ -343,7 +343,7 @@ function playerMove(dt) {
   if (enc.speed <= 0 && want > 0 && GT - (P.immobileMsg || -99) > 4) { P.immobileMsg = GT; log('You carry too much to move. Drop something.', '#ffb070'); }
   if (P.hidden && sprint) reveal('You sprint and are revealed.');
   const RD = P.mount && !P.ghost ? SF.SK.RIDE : null;   // UOR-5c: a rider walks at a foot run and gallops faster (shared/movement.js ctxFor, the same numbers online)
-  let sp = (sprint ? SF.SPRINT * (RD ? RD.walk * RD.sprint : 1) : SF.WALK * (RD ? RD.walk : 1)) * (want > .25 ? 1 : .6) * MOVE_SCALE;
+  let sp = (sprint ? SF.SPRINT * (RD ? RD.sprint : 1) : SF.WALK * (RD ? RD.walk : 1)) * (want > .25 ? 1 : .6) * MOVE_SCALE;
   sp *= (1 - SF.EQ.effective(P).spd) * enc.speed;
   if (tAt(Math.floor(P.x), Math.floor(P.y)) === T.SH) sp *= .8;
   if (P.prep && P.prep.sp.walk) sp = Math.min(sp, SF.WALK * MOVE_SCALE * P.prep.sp.walk);

@@ -51,7 +51,7 @@ test('protocol: ride names a horse (its nid); dismount takes nothing', () => {
 
 test('the rules: a mounted walk is a foot run, a gallop faster for half the stamina; heavy blows throw; the lance charges', () => {
   const ch = rider(), foot = MV.ctxFor(SF, ch), up = MV.ctxFor(SF, Object.assign(Object.create(ch), { mount: 'horse' }));
-  assert.ok(Math.abs(up.walk - SF.SPRINT) < 1e-9, 'a mounted walk is a foot run'); assert.ok(up.sprint > SF.SPRINT * 1.4); assert.equal(up.drain, SF.SPRINT_DRAIN * RD.drain);
+  assert.ok(Math.abs(up.walk - SF.SPRINT) < 1e-9, 'a mounted walk is a foot run'); assert.ok(Math.abs(up.sprint - SF.SPRINT * RD.sprint) < 1e-9, 'a gallop is RIDE.sprint (1.45) times a foot run, as the design says'); assert.equal(up.drain, SF.SPRINT_DRAIN * RD.drain);
   assert.equal(foot.walk, SF.WALK); assert.ok(up.ride && !foot.ride);
   assert.equal(SF.SK.rideThrown(24, 100, 0), false, 'under a quarter never throws'); assert.equal(SF.SK.rideThrown(25, 100, 0), true); assert.equal(SF.SK.rideThrown(40, 100, .99), false);
   assert.equal(SF.SK.rideable('horse'), true); assert.equal(SF.SK.rideable('pack_horse'), false, 'a pack horse carries, it is not ridden');
