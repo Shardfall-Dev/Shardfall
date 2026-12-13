@@ -28,6 +28,7 @@ import type { WorldSystem } from './living';
 import { CLOCK_EPOCH_MS } from './creatures';
 import { ITEMS, publicItem } from './items';
 import { shipRow, shipFromRow, SHIPS, type ShipRow } from './ships';   // UOR-6 step 2: ships are ground (row kind 's')
+import HS = require('../../../shared/housing');   // owner call 2026-12-13: a fallen house's ruins (HS.RUINS_LIFE_S)
 
 export const GROUND = {
   budget: 1_500_000,   // bytes of a saved row (the limit is LIVING.maxRowBytes, 2 MB); over it the newest untouched creature remains wait
@@ -129,7 +130,8 @@ export function unpackGround(world: World, realmId: string, data: any, savedAt: 
     let ship: any = null;   // UOR-6: a ship never decays by the clock; her wear resumes from her saved age (downtime never counts)
     if (row.k === 's') { if (++ships > SHIPS.maxPerRealm) { drop('too many ships'); continue; } const f = shipFromRow(row.id, row.x, row.y, row.sh, world.now); if (!f.ship) { drop(f.why || 'not a ship'); continue; } ship = f.ship; }
     /* decay resumes where it stopped (bounded by the longest life of its kind); a character's body waits for its owner */
-    const most = row.k === 'b' ? SF.CORPSE_LIFE : row.k === 'p' ? ITEMS.pileLife : row.k === 'h' ? CHEST.life : ITEMS.bossCorpseLife;
+    const most = row.k === 'b' ? SF.CORPSE_LIFE : row.k === 'p' ? (row.n.startsWith(HS.RUINS_PREFIX) ? Math.max(ITEMS.pileLife, HS.RUINS_LIFE_S) : ITEMS.pileLife) :   // a fallen house's ruins keep their hour through a restart
+      row.k === 'h' ? CHEST.life : ITEMS.bossCorpseLife;
     const left = Math.min(most, Math.max(row.u - savedAt, row.k === 'b' ? GROUND.bodyGrace : 0));
     if (!(left > 0) && !ship) { out.decayed++; continue; }
     const items: any[] = [];

@@ -92,3 +92,9 @@ Told online sinks took back only about 6.5 % of new gold, Asmax answered, word f
 - Taken as: strengthen the sinks the old-school way with what exists, no new big systems; D-03 purses, `SF.GEAR_SELL`, trainers, loot and shop prices unchanged.
 - Every keeper who works a craft mends kit for gold, offline and online (`SF.NPC_REPAIR`: condition missing × 0.5 % of the shop price a point, at least 2 gold; the `repair` sink).
 - The economy sim plays warriors, archers and mages with wear, repairs and house deeds by default. Target: recurring sinks take back 25–40 % of new gold; measured 25–33 % (34.7 % / 30.4 % with deeds). Details and the next levers: `docs/design/GOLD_SINKS.md`.
+
+## Houses: three playtest calls (2026-12-13)
+The online playtest of v0.287 raised three calls; the owner's standing rule is to take the recommended option, so these stand until he says otherwise:
+- An architect's deed (and a vendor contract) is paid from the backpack, then the bank (`economy.ts buyDeed`), as the lock change already was.
+- A fallen house's ruins lie for an hour (`SF_HOUSING.RUINS_LIFE_S` 3600), also through a restart.
+- When a house changes hands (gift, sale), a name that is still the default ("Halden's timber cottage") takes the new owner's; a chosen name stays (`SF_HOUSING.nameAfter`).
