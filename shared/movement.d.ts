@@ -1,7 +1,7 @@
 import type { World } from './collision';
 export interface MoveInput { x: number; y: number; want: number; sprint?: boolean }
 export interface MoveState { x: number; y: number; stam: number; lastDrain?: number; sect?: number; t?: number; sc?: number; sl?: number }
-export interface MoveCtx { walk: number; sprint: number; drain: number; regen: number; delay: number; stamMax: number; armourSpd: number; enc: { speed: number; stam: number; run: boolean }; ghost: boolean }
+export interface MoveCtx { walk: number; sprint: number; drain: number; regen: number; delay: number; stamMax: number; armourSpd: number; enc: { speed: number; stam: number; run: boolean }; ghost: boolean; ride?: boolean }
 export declare const STEP: number;
 export declare const STAIR_CD: number[];
 export declare const MOVE_SCALE: number;

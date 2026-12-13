@@ -46,7 +46,7 @@ function house(w: World, owner: Actor, coowners: string[] = []): House {
   const s = spot(), id = uid();
   const h: House = { id, realmId: 'realm', plan: 'cottage_timber', x: s.x, y: s.y, side: 'S', name: 'Shop', owner: owner.characterId, account: owner.accountId, ownerName: owner.info.name,
     lists: { coowners, friends: [], bans: [] }, up: H.fresh('cottage_timber', 0), createdAt: 0, pending: null,
-    flags: { keyId: 'k1', open: false }, rev: 1, saved: 1, dirtyBy: new Set(), doorOpen: false, doorUntil: 0, doorCd: 0 };
+    flags: { keyId: 'k1', open: false }, rev: 1, saved: 1, dirtyBy: new Set(), doorOpen: false, doorUntil: 0, doorCd: 0, store: new Map(), unsaved: new Map(), irev: 0 };
   w.housesOf('realm').set(id, h); (w as any).rehouse('realm'); return h;
 }
 const give = (a: Actor, id: string, qty = 1, extra: any = null) => { const it = Object.assign(SF.newItem(id, qty, extra), { sid: uid() }); a.ch.pack.items.push(it); a.ch.pack.ver++; return it; };

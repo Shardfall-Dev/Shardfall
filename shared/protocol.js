@@ -207,7 +207,9 @@
    backpack leaves the offer), trade { k: 'done', id, got, gave } when both accepted the same rev and the offers changed hands
    (then combat { k: 'saved' | 'unsaved', what: 'trade' } once the database holds both sides, written as one transaction), and
    trade { k: 'closed', id, why } when it ends without a trade (a cancel, a death, a disconnect, walking apart, five idle
-   minutes). Refusals: combat { k: 'refused', what: 'trade', reason }.
+   minutes). Refusals: combat { k: 'refused', what: 'trade', reason }. Since build vNEXT (UOR-3g, pets through the window, no
+   version change): trade { op: 'pet' | 'unpet', id, pet } puts one of your live pets (its actor nid) on your side or takes it
+   back; each side's view carries pets: [{ nid, type, name, loyal }] when it holds any, and done carries pets: { got, gave }.
    Since build vNEXT (MP-08a, ignoring another player's speech; no version change): ignore { op: 'add' | 'remove', id } (id: the
    other character's id, as presence and actor.enter carry it) adds that character to your ignore list or takes it off. The list
    is kept by the server with your character (at most P.IGNORE_MAX), comes back as character.ignores in the welcome
@@ -260,6 +262,23 @@
    co-owner, someone inside who is neither), { op: 'rekey', id } (owner, H.REKEY_FEE gold from the backpack then the bank: a new
    lock and two new keys). The actor hears { op: 'done', id, msg } and a fresh { op: 'sign' }; whoever was listed hears { op:
    'listed', id, list, msg }; whoever is put out { op: 'ejected', id, msg, to }.
+   Since build vNEXT (MP-08h-04, lock downs and secure containers; no version change): a character standing on a house's floor hears
+   combat { k: 'house', op: 'things', id, t: [{ d, x, y, s? }] } (its lock downs and secure containers, s: 1, where they stand; no ids)
+   on coming in and whenever they change; nobody else is told. house { op: 'storage', id } reads the house's contents (within H.SIGN_REACH of the sign, or inside):
+   combat { k: 'house', op: 'storage', s: { id, role, inside, down, downCap, secure, secureCap, box, reach, neglected, items, boxes } }
+   (items: the lock downs, for the owner and co-owners; boxes: the secure containers { …item, x, y, acc, open, n, in? }: in, their
+   contents, only to those the access lets in, standing inside). Value commands (confirmed after commit): house { op: 'down', id, item }
+   and { op: 'secure', id, item, access? } (owner or co-owner, inside: the item from the backpack stays where you stand), { op:
+   'release', id, item } (back into the backpack), { op: 'access', id, box, access } ('owner' | 'coowner' | 'friend' | 'anyone'),
+   { op: 'put', id, box, item } and { op: 'take', id, item } (within H.STORE.REACH of the container, as its access allows). The actor
+   hears { op: 'done', id, msg } and a fresh { op: 'storage' }.
+   Since build vNEXT (MP-08h-05, upkeep and the fall; no version change): the sign's view carries up (owner and co-owners only):
+   { week (the weekly fee), purse, room (gold the purse still takes), weeks (prepay limit), unpaid, owed, due (days to the next
+   week), quiet (days since a visit), left (days before it falls, or null), noDown, debt, frozen }. Value commands from the sign
+   (owner or co-owner, confirmed after commit): house { op: 'prepay', id, gold? } (gold from the backpack into the upkeep purse,
+   at most up to room; all that fits when gold is left out) and { op: 'pay', id } (every unpaid week at once, backpack then bank).
+   combat { k: 'house', op: 'upkeep', id, msg, warn? } tells the owner and co-owners of a week paid, a week that could not be paid,
+   a warning at login (warn: 1), and the fall; a fallen house is { op: 'remove', id } for everyone, its contents in ruin piles.
    Since build vNEXT (UOR-4a, player vendors; no version change; docs/server/VENDORS.md): vendor { op: 'place', item, x, y } hires one
    from a contract in your backpack inside a house you own or co-own; vendor { op: 'open', at } (at: the vendor's nid) answers at once
    with combat { k: 'vendor', op: 'view', nid, id, name, owner, mine, quit, goods: [{ ...item, price, desc }], purse, and for the
@@ -394,17 +413,18 @@
     UNAUTHORIZED: 4001, FORBIDDEN: 4003, TAKEN_OVER: 4004, PROTOCOL: 4005, RATE_LIMIT: 4008, TOO_MANY: 4009, SESSION_ENDED: 4010 };   // TOO_MANY: too many sockets for the account or the address (MP-01-03)
 
   P.CLIENT = ['hello', 'ping', 'resync', 'move', 'target', 'war', 'resurrect', 'item', 'counter', 'say', 'door', 'gather', 'cast', 'craft', 'chest', 'lever', 'hotbar', 'fixture', 'gate', 'pet', 'hide', 'ignore', 'trade', 'law', 'thief', 'bard', 'lore', 'track', 'help', 'lock', 'party', 'guild', 'house', 'board', 'voyage', 'ship', 'banner', 'vendor'];
-  P.TRADE_OPS = ['open', 'add', 'remove', 'gold', 'accept', 'unaccept', 'cancel'];   // MP-06-02: secure two-party trade (docs/server/TRADE.md)
+  P.TRADE_OPS = ['open', 'add', 'remove', 'gold', 'accept', 'unaccept', 'cancel', 'pet', 'unpet'];   // UOR-3g: pet / unpet { id, pet }, one of your pets on your side   // MP-06-02: secure two-party trade (docs/server/TRADE.md)
   P.BARD_OPS = ['play', 'peace', 'entice', 'provoke'];   // MP-05-08c: Musicianship, Peacemaking (an area), Enticement { nid }, Provocation { nid, nid2 }
-  P.PET_OPS = ['tame', 'stop', 'follow', 'stay', 'attack', 'release', 'feed', 'vet', 'lore', 'herd', 'pack', 'load', 'unload'];   // UOR-5b: pack { nid } shows a pack animal's pack, load / unload { nid, item, qty? } move a stack into or out of it   // MP-05-07: taming and pet commands; MP-05-07b: feed, vet, lore, herd
+  P.PET_OPS = ['tame', 'stop', 'follow', 'stay', 'attack', 'release', 'feed', 'vet', 'lore', 'herd', 'pack', 'load', 'unload', 'ride', 'dismount'];   // UOR-5c: ride { nid } mounts one of your horses, dismount gets down (combat { k: 'ride', t, rd } to everyone in view; rd '' when on foot)   // UOR-5b: pack { nid } shows a pack animal's pack, load / unload { nid, item, qty? } move a stack into or out of it   // MP-05-07: taming and pet commands; MP-05-07b: feed, vet, lore, herd
   P.TRACK_OPS = ['look', 'follow', 'stop']; P.TRACK_KINDS = ['animals', 'monsters', 'people'];   // UOR-1e: Tracking (docs/server/TRACKING.md)
   P.SHIP_OPS = ['place', 'board', 'leave', 'plank', 'lock', 'order', 'dock'];   // UOR-6 step 2: player ships (docs/server/SHIPS.md); the hold is item { op: 'open' | 'take' | 'takeall' | 'stow', from: the ship's nid }
   P.LOCK_OPS = ['lock', 'unlock', 'pick', 'arm', 'untrap', 'stop'];   // UOR-1e: lockboxes, keys and practice boxes (docs/server/LOCKS.md)
   P.LORE_OPS = ['anatomy', 'evalint', 'forensic', 'spirit', 'beg'];   // MP-05-08d: the knowledge skills on a body (nid), Spirit Speak, Begging from a townsperson (nid)
   P.HIDE_OPS = ['hide', 'stealth', 'stop'];   // MP-05-08a: Hiding (0.7 s standing still), Stealth (quiet steps while hidden), stop a hiding attempt
   P.VENDOR_OPS = ['open', 'place', 'buy', 'stock', 'price', 'take', 'give', 'collect', 'rename', 'dismiss'];   // UOR-4a: player vendors (docs/server/VENDORS.md)
-  P.HOUSE_OPS = ['survey', 'place', 'sign', 'door', 'name', 'doors', 'list', 'unlist', 'eject', 'rekey'];   // MP-08h-02: survey, place; MP-08h-03: the sign, the door, the lists, eject, rekey (contents and upkeep ops come with MP-08h-04 to -06)
+  P.HOUSE_OPS = ['survey', 'place', 'sign', 'door', 'name', 'doors', 'list', 'unlist', 'eject', 'rekey', 'storage', 'down', 'release', 'secure', 'access', 'put', 'take', 'prepay', 'pay'];   // MP-08h-02: survey, place; MP-08h-03: the sign, the door, the lists, eject, rekey; MP-08h-04: the contents; MP-08h-05: the upkeep (prepay, pay)
   P.HOUSE_LISTS = ['coowners', 'friends', 'bans'];
+  P.HOUSE_ACCESS = ['owner', 'coowner', 'friend', 'anyone'];   // MP-08h-04: who opens a secure container (shared/housing.js H.ACCESS)
   P.THIEF_OPS = ['snoop', 'steal', 'stop'];   // MP-05-08b: look into someone's pack, steal from it (an item seen, or one at random), stop a steal under way
   P.CHEST_OPS = ['open', 'stop', 'search', 'untrap'];   // MP-05-09b: a chest beside you (open it, reopen it, or pick its lock), or stop picking; MP-05-09c: search (Detecting Hidden, no tile), untrap (Remove Trap on a chest's tile)
   P.IGNORE_OPS = ['add', 'remove'];   // MP-08a: ignore another character's speech, or stop ignoring it
@@ -537,20 +557,21 @@
       if (mv ? !(has(p, 'item') && P.isUuid(p.item)) : has(p, 'item')) return mv ? p.op + ' needs item (an item id)' : 'item is for load and unload';
       if (has(p, 'qty') && !(mv && Number.isSafeInteger(p.qty) && p.qty >= 1 && p.qty <= 1e9)) return 'qty must be a whole number from 1, for load and unload';
       for (const k of ['nid', 'at']) if (has(p, k) && !(Number.isSafeInteger(p[k]) && p[k] > 0)) return k + ' must be a positive whole number';
-      if (['tame', 'release', 'feed', 'vet', 'lore', 'herd', 'pack', 'load', 'unload'].includes(p.op) && !has(p, 'nid')) return p.op + ' needs nid';
+      if (['tame', 'release', 'feed', 'vet', 'lore', 'herd', 'pack', 'load', 'unload', 'ride'].includes(p.op) && !has(p, 'nid')) return p.op + ' needs nid';
       for (const k of ['x', 'y']) if (has(p, k) && !(typeof p[k] === 'number' && Number.isFinite(p[k]) && p[k] >= 0 && p[k] <= 100000)) return k + ' must be a map coordinate';   // MP-05-07b: herd { nid, x, y }
       if (p.op === 'herd' ? !(has(p, 'x') && has(p, 'y')) : has(p, 'x') || has(p, 'y')) return p.op === 'herd' ? 'herd needs x and y' : 'x and y are for herd';
       if (p.op === 'attack' ? !has(p, 'at') : has(p, 'at')) return p.op === 'attack' ? 'attack needs at' : 'at is for attack';
       if (p.op === 'stop' && has(p, 'nid')) return 'stop takes nothing else';
+      if (p.op === 'dismount' && has(p, 'nid')) return 'dismount takes nothing else';   // UOR-5c
       return null;
     },
     trade: p => {   // MP-06-02: open { nid }; on an open trade (id): add { item, qty? }, remove { item }, gold { gold }, accept { rev }, unaccept, cancel
-      if (!onlyKeys(p, ['op', 'nid', 'id', 'item', 'qty', 'gold', 'rev']) || !P.TRADE_OPS.includes(p.op)) return 'op must be one of ' + P.TRADE_OPS.join(', ');
-      const allowed = { open: ['nid'], add: ['id', 'item', 'qty'], remove: ['id', 'item'], gold: ['id', 'gold'], accept: ['id', 'rev'], unaccept: ['id'], cancel: ['id'] }[p.op];
+      if (!onlyKeys(p, ['op', 'nid', 'id', 'item', 'qty', 'gold', 'rev', 'pet']) || !P.TRADE_OPS.includes(p.op)) return 'op must be one of ' + P.TRADE_OPS.join(', ');
+      const allowed = { open: ['nid'], add: ['id', 'item', 'qty'], remove: ['id', 'item'], gold: ['id', 'gold'], accept: ['id', 'rev'], unaccept: ['id'], cancel: ['id'], pet: ['id', 'pet'], unpet: ['id', 'pet'] }[p.op];
       if (!onlyKeys(p, ['op'].concat(allowed))) return p.op + ' takes ' + allowed.join(', ');
-      const need = { open: ['nid'], add: ['id', 'item'], remove: ['id', 'item'], gold: ['id', 'gold'], accept: ['id', 'rev'], unaccept: ['id'], cancel: ['id'] }[p.op];
+      const need = { open: ['nid'], add: ['id', 'item'], remove: ['id', 'item'], gold: ['id', 'gold'], accept: ['id', 'rev'], unaccept: ['id'], cancel: ['id'], pet: ['id', 'pet'], unpet: ['id', 'pet'] }[p.op];
       for (const k of need) if (!has(p, k)) return p.op + ' needs ' + k;
-      for (const k of ['nid', 'id']) if (has(p, k) && !(Number.isSafeInteger(p[k]) && p[k] > 0)) return k + ' must be a positive whole number';
+      for (const k of ['nid', 'id', 'pet']) if (has(p, k) && !(Number.isSafeInteger(p[k]) && p[k] > 0)) return k + ' must be a positive whole number';
       if (has(p, 'item') && !P.isUuid(p.item)) return 'item must be an item id';
       if (has(p, 'qty') && !(Number.isSafeInteger(p.qty) && p.qty >= 1 && p.qty <= 1e9)) return 'qty must be a whole number from 1';
       if (has(p, 'gold') && !(Number.isSafeInteger(p.gold) && p.gold >= 0 && p.gold <= 1e9)) return 'gold must be a whole number from 0';
@@ -645,12 +666,19 @@
         if (!P.isUuid(p.id)) return 'id must be a house id';
         const nid = () => Number.isSafeInteger(p.nid) && p.nid > 0;
         switch (p.op) {
-          case 'sign': case 'rekey': return onlyKeys(p, ['op', 'id']) ? null : p.op + ' takes id';
+          case 'sign': case 'rekey': case 'pay': return onlyKeys(p, ['op', 'id']) ? null : p.op + ' takes id';
+          case 'prepay': return onlyKeys(p, ['op', 'id', 'gold']) && (p.gold === undefined || (Number.isSafeInteger(p.gold) && p.gold > 0 && p.gold <= 1e9)) ? null : 'prepay takes id and gold (a whole number, optional)';   // MP-08h-05
           case 'door': case 'doors': return onlyKeys(p, ['op', 'id', 'open']) && typeof p.open === 'boolean' ? null : p.op + ' takes id and open (true or false)';
           case 'name': return onlyKeys(p, ['op', 'id', 'name']) && typeof p.name === 'string' && p.name.length <= 64 ? null : 'name takes id and name (text)';
           case 'list': return onlyKeys(p, ['op', 'id', 'list', 'nid']) && P.HOUSE_LISTS.includes(p.list) && nid() ? null : 'list takes id, list (' + P.HOUSE_LISTS.join(', ') + ') and nid';
           case 'unlist': return onlyKeys(p, ['op', 'id', 'list', 'ref']) && P.HOUSE_LISTS.includes(p.list) && typeof p.ref === 'string' && /^[0-9a-f]{16}$/.test(p.ref) ? null : 'unlist takes id, list and ref';
           case 'eject': return onlyKeys(p, ['op', 'id', 'nid']) && nid() ? null : 'eject takes id and nid';
+          /* MP-08h-04: the house's contents (item, box: item ids; access: who opens a secure container) */
+          case 'storage': return onlyKeys(p, ['op', 'id']) ? null : 'storage takes id';
+          case 'down': case 'release': case 'take': return onlyKeys(p, ['op', 'id', 'item']) && P.isUuid(p.item) ? null : p.op + ' takes id and item';
+          case 'secure': return onlyKeys(p, ['op', 'id', 'item', 'access']) && P.isUuid(p.item) && (p.access === undefined || P.HOUSE_ACCESS.includes(p.access)) ? null : 'secure takes id, item and access (' + P.HOUSE_ACCESS.join(', ') + ')';
+          case 'access': return onlyKeys(p, ['op', 'id', 'box', 'access']) && P.isUuid(p.box) && P.HOUSE_ACCESS.includes(p.access) ? null : 'access takes id, box and access (' + P.HOUSE_ACCESS.join(', ') + ')';
+          case 'put': return onlyKeys(p, ['op', 'id', 'box', 'item']) && P.isUuid(p.box) && P.isUuid(p.item) ? null : 'put takes id, box and item';
         }
         return 'unknown house op';
       }

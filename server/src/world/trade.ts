@@ -25,11 +25,16 @@ export const TRADE = {
   openCd: 2,         // seconds between one character's trade openings (no window spam)
   settle: 1.5,       // seconds after any change before an acceptance counts (a swap just before the other's click is seen first)
   snub: 30,          // seconds a character who cancelled a trade someone opened on it is not opened on again by that someone
-  ops: ['open', 'add', 'remove', 'gold', 'accept', 'unaccept', 'cancel'] as const,
+  ops: ['open', 'add', 'remove', 'gold', 'accept', 'unaccept', 'cancel', 'pet', 'unpet'] as const,
+  /* UOR-3g (pets): a pet offered through the window, as in the era's secure pet trading (Feb 2000): the owner's side shows a
+     deed for the pet, and the pet changes master when both accept. */
+  petReach: 8,       // metres between a pet and its owner to offer it and when the trade completes
+  petLoyal: 4,       // the lowest loyalty (SK.LOYALTY: 'somewhat content') at which a pet will go to a new master (the era's loyalty check)
 };
 
 export interface Offer { sid: string; qty: number; fp: string }   // fp: what the item was when offered (its kind and fields)
-export interface Side { id: string; items: Offer[]; gold: number; ok: boolean }
+export interface PetOffer { nid: number; row: string; type: string }   // UOR-3g: a live pet of the giver's, by its actor nid and saved row id
+export interface Side { id: string; items: Offer[]; gold: number; ok: boolean; pets?: PetOffer[] }
 export interface Trade { id: number; realmId: string; a: Side; b: Side; rev: number; at: number }
 
 export const sideOf = (t: Trade, characterId: string) => t.a.id === characterId ? t.a : t.b.id === characterId ? t.b : null;
@@ -103,3 +108,31 @@ export function putIn(SF: any, box: { items: any[]; ver: number }, to: any, from
   }
   return { ok: true, moved };
 }
+
+/* ---------- UOR-3g: pets through the trade window (docs/server/TRADE.md "Pets") ----------
+   What the world knows of a pet when it is offered or the trade completes; the refusal in the order the player meets it, or null. */
+export interface PetFacts { found: boolean; mine: boolean; summon: boolean; dead: boolean; ridden?: boolean; sameRealm: boolean; dist: number; loyal: number; packed: boolean }
+export const PET_TRADE_LINES = {
+  notMine: 'Choose one of your own pets.',
+  summon: 'A summoned creature cannot change master.',
+  dead: 'That pet is gone.',
+  far: `Bring your pet within ${TRADE.petReach} m to trade it.`,
+  unhappy: 'Your pet is too unhappy to go to a new master. Feed it first.',
+  packed: 'Unload your pack animal before you trade it.',
+  many: (n: number) => `At most ${n} pets on one side.`,
+  full: (name: string) => `${name} cannot keep that many pets.`,
+  already: 'That pet is already offered.',
+  notOffered: 'That pet is not on your side.',
+};
+export function petOfferRefusal(f: PetFacts): string | null {
+  if (!f.found || !f.mine) return PET_TRADE_LINES.notMine;
+  if (f.summon) return PET_TRADE_LINES.summon;
+  if (f.dead) return PET_TRADE_LINES.dead;
+  if (f.ridden) return PET_TRADE_LINES.notMine;
+  if (!f.sameRealm || f.dist > TRADE.petReach) return PET_TRADE_LINES.far;
+  if (f.loyal < TRADE.petLoyal) return PET_TRADE_LINES.unhappy;
+  if (f.packed) return PET_TRADE_LINES.packed;
+  return null;
+}
+/* the followers each trader keeps after the trade: its own, less what it gives, plus what it gets (stabled pets do not count) */
+export function petsAfter(have: number, gives: number, gets: number) { return have - gives + gets; }

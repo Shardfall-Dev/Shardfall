@@ -9,7 +9,7 @@ export interface PlaceWorld { W: number; H: number; mask: Uint8Array; houses?: P
 export type PlaceResult = { ok: true; rects: Rect[] } | { ok: false; reason: string; text: string; tiles: [number, number][] };
 export interface HouseLists { owner: string; account?: string; coowners?: string[]; friends?: string[]; bans?: string[] }
 export interface Who { id: string; account?: string }
-export interface Upkeep { plan: string; placed: number; at?: number; due: number; unpaid: number; retry: number | null; purse: number; visited: number }
+export interface Upkeep { plan: string; placed: number; at?: number; due: number; unpaid: number; retry: number | null; purse: number; visited: number; debt?: number }   // debt (MP-08h-05): weeks paid from an absent owner's bank, taken when the owner comes back
 export interface Condition { id: string; n: string; unpaid: number; owed: number; days: number | null; noNewLockdowns: boolean; warn: boolean }
 export declare const VERSION: string;
 export declare const MARGIN: number, TOWN_GAP: number, NEAR_GAP: number, GROVE: number, HOUSE_GAP: number, PLACE_REACH: number, SIGN_REACH: number, PEACE_S: number, OP_PACE_MS: number,
@@ -89,3 +89,11 @@ export declare function vendorFirstName(id: string): string;
 export declare function vendorGoodRefusal(it: any, def: any): string | null;
 export declare function vendorPlaceRefusal(o: { role: Role; inside: boolean; dist?: number; here: number; cap: number; near?: boolean; dead?: boolean; pending?: boolean } | null): string | null;
 export declare function vendorSpotOk(rs: Rect[], x: number, y: number): boolean;
+/* MP-08h-04: contents (lock downs and secure containers) */
+export declare const STORE: { BOX: number; REACH: number; BOXES: string[]; ACCESS: Access };
+export declare const ACCESS_N: Record<Access, string>;
+export declare function isBox(it: unknown): boolean;
+export declare function storeUsed(list: Iterable<{ st: string }> | { st: string }[]): { down: number; secure: number };
+export declare function storeItemRefusal(it: any, def: any): string | null;
+export declare function downRefusal(o: { role: Role; inside?: boolean; dead?: boolean; pending?: boolean; neglected?: boolean; used?: { down: number; secure: number }; plan: string; it: any; def: any; secure?: boolean } | null): string | null;
+export declare function putRefusal(o: { role: Role; access: string; inside?: boolean; n?: number; it: any; def: any; dead?: boolean } | null): string | null;

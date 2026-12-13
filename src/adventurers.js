@@ -514,7 +514,8 @@ function advDies(e, src) {
   if (advNear(e)) log(`${e.name} has fallen${src === P ? ' by your hand' : src && src.kind === 'mon' ? ' to a ' + src.name : src && src.name ? ' to ' + advFirst(src) : ''}. The body holds everything they carried.`, '#ff8a6a');
   sndAt('player.death', e, { gain: .7 });
 }
-const advBodyOf = e => ents.find(c => c.advBody === e.actorId && !c.gone && !c.abandoned) || null;   // abandoned: it gave up on reaching it
+const advBodyOf = e => { let b = e._advB; if (b && !b.gone && !b.abandoned && b.advBody === e.actorId) return b; if (!b && e._advBGen === ADV_BODY.gen) return null;   // abandoned: it gave up on reaching it
+  e._advBGen = ADV_BODY.gen; b = ents.find(c => c.advBody === e.actorId && !c.gone && !c.abandoned) || null; e._advB = b; return b; };   // looked up again only when a body is made or the known one is gone (weak-device pass: was a scan of every actor per adventurer per step)
 function advHealer(e) { let best = null, bd = 1e9; const lv = levelAt(Math.floor(e.x), Math.floor(e.y)) || null; for (const h of ents) if (h.kind === 'npc' && h.role === 'healer' && !h.gone && (levelAt(Math.floor(h.x), Math.floor(h.y)) || null) === lv) { const d = dist(h, e); if (d < bd) { bd = d; best = h; } } return best; }
 function advGhostTick(e, dt) {
   const A = e.adv, pol = SIM.advAfterDeath(ADV.cfg); e.speed = 0;
