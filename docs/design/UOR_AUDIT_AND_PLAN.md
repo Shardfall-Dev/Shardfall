@@ -54,7 +54,7 @@ Status words: **Yes** built and tested; **Part** some of it; **No** absent. "Off
 | Every skill usable | Yes, all 49 live | Part | online gaps: **Tracking**, **lockboxes/keys**, begging from shopkeepers; Camping online |
 | NPC trainers | Yes (cap 33.0, chosen lesson) | Yes | owner rule 2026-12-03 |
 | Guided start, safe new-player help | Yes: Abeerdoom tutorials, starter grounds | Yes: tutorial quests online | Greenhand replaces the era's safe world for 5 h |
-| Volunteer companions | No | No | could be a "Greenhand guide" flag for trusted players (small) |
+| Volunteer companions | No (single player) | **Yes (vNEXT, UOR-9c)** | Greenhand guides appointed by GMs: [GUIDES.md](../server/GUIDES.md) |
 | Discordance (bard) | No | No | added after the era's start; listed as optional |
 
 ### 2.2 Combat and magic
@@ -212,7 +212,7 @@ Design first (architect, Opus high on the open question of where houses may stan
 | Row | Task | Model | Notes |
 | --- | --- | --- | --- |
 | UOR-3a | **Housing contract**: plots on open land (rules for distance from towns, roads, dungeons, `STOREY_SEA`), house sizes, prices, per-account limit (era: one), decay timer, what happens to contents | architect | owner decisions listed in section 6 |
-| UOR-3b | **Deeds and placement**: buy a deed from an architect NPC, preview and place, the survey tool; the house is a building from the town kit (`kitBuilding`, both orientations, two storeys later) | Opus medium | online first, world rows per realm |
+| UOR-3b | **Deeds and placement**: buy a deed from an architect NPC, preview and place, the survey tool; the house is a building from the town kit (`kitBuilding`, both orientations, two storeys later) | Opus medium | online first, world rows per realm; **offline built (vNEXT, MP-08h-08)**: `src/housing-offline.js` |
 | UOR-3c | **Ownership**: owner, co-owners, friends, ban list; doors lock to the list; house sign | Opus medium + security review | |
 | UOR-3d | **Lock down and secure containers**; items in a house survive restarts and decay with the house | Opus medium | persistence, conservation harness · **Built (vNEXT, MP-08h-04)**: [HOUSING.md](../server/HOUSING.md) "Contents" |
 | UOR-3e | **Decay and refresh**; a fallen house drops its contents for anyone (full-loot spirit) | Opus medium | **Built (vNEXT, MP-08h-05)**: [HOUSING.md](../server/HOUSING.md) "Upkeep and the fall" |
@@ -268,7 +268,7 @@ Design and build rows BW-01..BW-10: `docs/design/BANNER_WAR.md`.
 | --- | --- | --- | --- |
 | UOR-9a | **Weather**: rain, snow in the north, storms at sea; dark nights option | Sonnet medium | Done (vNEXT, [WEATHER_AND_DEEP_SEA.md](WEATHER_AND_DEEP_SEA.md)): visual and sound, seeded per region; rain-on-campfires and dark-nights option still open |
 | UOR-9b | **Books players write** (built, vNEXT, [DYE_TUBS_AND_BOOKS.md](DYE_TUBS_AND_BOOKS.md); notice boards built vNEXT, [BOARDS_AND_ESCORTS.md](BOARDS_AND_ESCORTS.md)) **and notice boards** | Sonnet medium | online text goes through the chat clean filter |
-| UOR-9c | **Greenhand guides**: trusted players flagged as guides who can see Greenhands' help requests | Sonnet medium | the era's companion programme |
+| UOR-9c | **Greenhand guides**: trusted players flagged as guides who can see Greenhands' help requests | Sonnet medium | the era's companion programme · **Built (vNEXT, online)**: [GUIDES.md](../server/GUIDES.md) |
 
 ### Suggested order
 

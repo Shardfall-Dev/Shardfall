@@ -265,6 +265,14 @@ rules and plans: the save gains `houses` (one house; a save-version bump, a migr
 test, per the save rule). Offline houses never move online (offline saves are never authoritative online). Offline upkeep
 and the visit clock use play time, not real time, so a player who leaves for a month does not come back to a ruin.
 
+**Built (MP-08h-08, `src/housing-offline.js`).** Oswin Marl sells deeds and the rod offline (pack then bank; buy-back 70 %). The
+survey is judged in the game against the exported mask (`onHousingSource`, made once per session), other houses and anyone standing
+there; the placer, pets and companion are moved to the door. Offline the player is the only owner: the door opens for them without a
+key and townsfolk never open it, so there are no keys, lists or rekeying. Lock downs only (no secure containers: nobody else can take
+anything), up to the plan's lock downs, goods only. The sign renames, prepays, pays arrears and takes the house down (deed, purse and
+lock downs back). A fall leaves the lock downs in a ruin pile at the door. Save format 11 (`houses`), migration adds `[]`, backup
+`.prev10`; test `tests/housing-smoke/offline.py`.
+
 ### 9.3 Phone and controls
 
 - **Placing**: the deed's use button opens placement; the ghost follows the character; on-screen buttons **Turn** (door

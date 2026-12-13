@@ -1,5 +1,5 @@
 /* ---------- MP-08h-02: player houses on the client (docs/design/HOUSING.md sections 4.2 and 10, docs/server/HOUSING.md) ----------
-   Online only. The server's houses (welcome / resync `houses`, then combat { k: 'house', op: 'add' | 'remove' }) are built with the
+   Online (the offline game's houses are src/housing-offline.js, on this file's building, ghost and bar). The server's houses (welcome / resync `houses`, then combat { k: 'house', op: 'add' | 'remove' }) are built with the
    town kit the towns use (game.js kitBuilding / kitBuildingZ / kitBuildingL), so a house looks like the buildings of Mynoc; every
    piece, collider, light and floor tile one adds is remembered so the house can come down again (a refused write, a resync). The
    kit's door is not one of the realm's doors (the server numbers only the world's own doors), so it is taken out of DOORS and kept
@@ -18,7 +18,7 @@ const hsKey = (plan, x, y, side) => plan + '|' + x + '|' + y + '|' + side;
 const hsTiles = l => Array.isArray(l) ? l.filter(t => Array.isArray(t) && Number.isInteger(t[0]) && Number.isInteger(t[1])).slice(0, 400) : [];
 
 /* ---- houses standing in the realm ---- */
-function hsBuild(v) {
+function hsBuild(v, keep) {   // keep (MP-08h-08, offline): the kit door stays one of the world's doors (src/housing-offline.js)
   const HS = SF_HOUSING, p = HS.plan(v.plan); if (!p || p.later || !HS.SIDES.includes(v.side) || !Number.isInteger(v.x) || !Number.isInteger(v.y)) return null;
   const rs = HS.rects(p, v.x, v.y, v.side), b = HS.bounds(rs);
   if (!(b[0] >= 0 && b[1] >= 0 && b[2] <= W && b[3] <= H)) return null;
@@ -35,8 +35,8 @@ function hsBuild(v) {
   } catch (e) { console.error(e); }
   const rec = { v, rs, tiles, pieces: [], ecol: [], lights: LIGHTS.slice(l0), kb: KBUILD.slice(k0), bd: BUILD.slice(b0), door: null };
   for (const k of keys) { const a = PIECES.get(k), n = pc0.get(k); if (a && a.length > n) rec.pieces.push([k, a.slice(n)]); const c = ECOL.get(k), e = ec0.get(k); if (c && c.length > e) rec.ecol.push([k, c.slice(e)]); }
-  for (const d of DOORS.splice(d0)) { if (!rec.door) rec.door = d; for (const [k, a] of DOORK) { const i = a.indexOf(d); if (i >= 0) { a.splice(i, 1); if (!a.length) DOORK.delete(k); } } }
-  hsDoorShow(rec);
+  for (const d of keep ? DOORS.slice(d0) : DOORS.splice(d0)) { if (!rec.door) rec.door = d; if (keep) continue; for (const [k, a] of DOORK) { const i = a.indexOf(d); if (i >= 0) { a.splice(i, 1); if (!a.length) DOORK.delete(k); } } }
+  if (!keep) hsDoorShow(rec);
   for (const o of rec.kb) o.house = v.id;
   try { NAV.epoch++; } catch (e) { }
   return rec;
@@ -73,11 +73,10 @@ function hsSetAll(list) {
 
 /* ---- the survey and placing ---- */
 function hsBagBtn(it) {
-  if (!ONW || !it) return ''; const d = SF.ITEMS[it.id]; if (!d) return '';
+  if (!it) return ''; const d = SF.ITEMS[it.id];   // MP-08h-08: offline too (src/housing-offline.js) if (!d) return '';
   return d.deed ? btn('hsuse', 'Place house', { u: it.uid }) : d.survey ? btn('hsuse', 'Survey land', { u: it.uid }) : '';
 }
 function hsStart(u) {
-  if (!ONW) return log('Houses stand only in the online world.', '#ffb070');
   if (P.ghost) return log('The dead cannot build.', '#ffb070');
   const it = P.pack.items.find(i => i.uid === +u); if (!it) return; const d = SF.ITEMS[it.id];
   const plans = Object.keys(SF_HOUSING.PLANS).filter(k => !SF_HOUSING.PLANS[k].later);
@@ -109,6 +108,7 @@ function hsPlan(step) {
 }
 function hsPlace() {
   if (!HSU.on || HSU.rod) return;
+  if (!ONW) return hoPlace();   // MP-08h-08: the offline game builds it here
   const it = HSU.deed; if (!it || !it.sid || !P.pack.items.includes(it)) { log('The deed is no longer in your backpack.', '#ffb070'); return hsStop(); }
   const s = hsSpot(); if (!s) return;
   if (HSU.placing) return; HSU.placing = true; hsBarRender();   // no survey goes out meanwhile (one house op per pace on the server)
@@ -123,7 +123,7 @@ function hsTick() {
   if (dd > .15) { HSU.fx = dx / dd; HSU.fy = dy / dd; HSU.lx = P.x; HSU.ly = P.y; if (HSU.pin && Math.hypot(P.x - HSU.pin.x, P.y - HSU.pin.y) > SF_HOUSING.PLACE_REACH + 4) HSU.pin = null; }
   const s = hsSpot(); if (!s) return null;
   HSU.key = hsKey(HSU.plan, s.x, s.y, HSU.side);
-  if (!HSU.placing && HSU.key !== HSU.sentKey && hsSend('house', { op: 'survey', plan: HSU.plan, x: s.x, y: s.y, side: HSU.side })) HSU.sentKey = HSU.key;
+  if (!HSU.placing && HSU.key !== HSU.sentKey && (ONW ? hsSend('house', { op: 'survey', plan: HSU.plan, x: s.x, y: s.y, side: HSU.side }) : hoSurvey(s))) HSU.sentKey = HSU.key;   // MP-08h-08: offline the game judges the ground (src/housing-offline.js)
   return s;
 }
 /* game.js drawOverlay: the ghost (tinted tiles and the wall outline), drawn in code */

@@ -97,7 +97,8 @@ function gmButton() {
   const b = document.createElement('button'); b.id = 'gmb'; b.type = 'button'; b.textContent = 'GM'; b.title = 'Game Master menu'; b.setAttribute('aria-label', 'Game Master menu');
   b.onclick = () => { GM.open ? gmClose() : gmOpen(); }; document.body.appendChild(b);
 }
-setInterval(() => { if (GM.on && P) gmButton(); }, 1000);   // appears once a character is in the world
+setInterval(() => { if (GM.on && P) gmButton(); }, 1000);
+addEventListener('keydown', e => { if (e.key !== 'F5' || !e.shiftKey || e.ctrlKey || e.metaKey || e.altKey || !GM.on || !P) return; e.preventDefault(); GM.open ? gmClose() : gmOpen(); });   // Shift+F5 opens or closes the GM menu for a signed-in GM only (no login bypass)   // appears once a character is in the world
 function gmOpen() {
   GM.open = true; let w = document.getElementById('gmw');
   if (!w) {
