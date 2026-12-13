@@ -1,5 +1,5 @@
 export type Spot = [number, number];
-export interface News { k: string; t: number; road?: string; camp?: string; boss?: string; place?: string; a?: string; b?: string; victim?: string; near?: string | null; what?: string; party?: string }
+export interface News { k: string; t: number; road?: string; camp?: string; boss?: string; place?: string; a?: string; b?: string; victim?: string; near?: string | null; what?: string; party?: string; name?: string; lib?: number }
 export interface BardDef { id: string; name: string; look: string; stops: [string, number, number][]; songs: string[] }
 export interface BardAt { i: number; phase: 'play' | 'road'; venue: string; next?: string; f: number; left: number }
 export interface EncRoll { kind: string; ang: number; seed: string; people?: { role: string; names: string[]; tag: string }; beasts?: [string, number][] }

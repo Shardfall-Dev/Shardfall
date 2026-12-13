@@ -133,6 +133,16 @@ Design section 6. Rules in `shared/housing.js` (`H.STORE`, `storeItemRefusal`, `
   in one container; secures are tinker's lockboxes for now (`H.STORE.BOXES`; house fittings come with MP-08h-10); no gold or bank
   notes (the supply audit counts coin with characters, vendors and banks), only tradeable items, no container with things in it;
   nothing new while the house owes three weeks (`H.condition noNewLockdowns`).
+- **Furniture (SBX-1a, `src/furniture.js` `SF.FURN`)**: a lock down that is furniture can be arranged by the owner or a co-owner
+  standing inside within `H.STORE.REACH` of it: `house { op: 'turn', id, item }` steps its facing (the item's prop `fr`, saved in the
+  row's props) and `{ op: 'nudge', id, item, dir }` (`dir` `xm` | `xp` | `ym` | `yp`) moves it `SF.FURN.STEP` (a quarter pace) along
+  the floor's x or y axis, refused when the new spot is closer than `SF.FURN.WALL` to the floor's edge (the row's x, y). Both are value
+  commands with the same busy rule as release (another character's unsaved change to it refuses), journaled `house.turn` and
+  `house.nudge` with no item moves. The `things` view carries `r`, a piece's facing, when it is not 0. Furniture never blocks walking.
+- **Home crafting stations (SBX-1b, `SF.FURN.stationOf`)**: a locked-down small forge, anvil, workbench, alchemy table or stone
+  hearth is a forge, anvil, bench, still or fire for crafting and repairs (`World.stationsOf(realm, actor)`, `homeStations`), only for
+  the house's owner, co-owners and friends (`SF.FURN.stationUser`) standing inside that house. Anyone else in reach of one is refused
+  with `SF.FURN.STATION_NO`. The `things` view carries `w: 1` for those who may. Nothing new is stored: the station is the lock down.
 - **Release goes to the backpack** (not to a loose pile on the floor as the design first said): the item never touches the ground
   row, so a house's contents and the ground never share an item, and a full backpack refuses the release instead of dropping it.
   Loose items dropped on a house floor are ordinary ground piles, but (MP-08h-05) they do not decay while the house stands, up to
@@ -158,6 +168,21 @@ Design section 6. Rules in `shared/housing.js` (`H.STORE`, `storeItemRefusal`, `
 - Tests: `tests/server/unit/housing.test.ts` (MP-08h-04 cases: rules, roles, caps, access levels, restart, a failed write, an in-flight
   write), `tests/server/housing.test.ts` (PostgreSQL: rows written with the items, a restart, release back to the character),
   `tests/housing-smoke/run.py` (the storage window for owner, friend and stranger).
+
+## Public houses and rune libraries (SBX-2)
+
+- `flags.open` is the public setting (no new column): `HS.view` adds `pub: 1`, and a `doors` change is broadcast as `op: 'add'` with
+  the new view, like a rename. Going public adds crier news `{ k: 'house', name, near, lib? }` (`World.houseNews`, the realm's
+  `Roadlife.nearTown`); so does locking a rune tome down in a public house. News is the session's (never saved).
+- `World.libraryTome(a, house, sid)` resolves a library: a `down` thing whose item is a `rune_tome`, the character inside the
+  footprint within `HS.LIBRARY.REACH`, `HS.libraryRefusal` passing (role and `pub`). It is used by `chargePrep` (prep with
+  `tome` and `house`), the prep's end (re-checked, then `houseBusy` refuses while another character's change to the tome is
+  unsaved; the spent charge is `houseTouch`ed onto the caster's next write), and `travel` (a release with `rune` and `house`).
+- `house { op: 'bind', id, item }` (`houseStoreOp`): `MG.tomeCharge(pack, tome, true)` from the caster's pack into the locked-down
+  tome; journaled `house.bind` with the scrolls in `items` (used up, no gold); the house row rides the write.
+- `storageView` adds `lib` (public items with x, y) for those `HS.libraryRefusal` lets in; the client keeps one item per tome
+  (`src/housing-ui.js hsLibSet`) for `src/magic.js` (`LIB`, `libTomes`) and asks for the view on coming into a house whose things
+  show a rune tome.
 
 ## Upkeep and the fall (MP-08h-05)
 

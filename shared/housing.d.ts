@@ -70,7 +70,7 @@ export interface Door { x: number; y: number; axis: 'x' | 'z'; side: Side }
 export declare function doorOf(plan: string | Plan, x: number, y: number, side: Side | string): Door | null;
 export declare function outside(door: Door): { x: number; y: number };
 export declare function walls(plan: string | Plan, x: number, y: number, side: Side | string, shut?: boolean): Rect[];
-export declare function view(h: { id: string; plan: string; x: number; y: number; side: string; name: string; ownerName: string; up?: Upkeep; doorOpen?: boolean }, now: number): { id: string; plan: string; x: number; y: number; side: string; name: string; owner: string; cond: string; door: number };
+export declare function view(h: { id: string; plan: string; x: number; y: number; side: string; name: string; ownerName: string; up?: Upkeep; doorOpen?: boolean; flags?: { open?: boolean } }, now: number): { id: string; plan: string; x: number; y: number; side: string; name: string; owner: string; cond: string; door: number; pub?: number };
 export declare function cleanName(s: unknown, fallback?: string): string;
 export declare function defaultName(ownerName: string, planId: string): string | null;
 export declare function nameAfter(name: string, oldOwner: string, newOwner: string, planId: string): string | null;
@@ -102,6 +102,11 @@ export declare function vendorSpotOk(rs: Rect[], x: number, y: number): boolean;
 /* MP-08h-04: contents (lock downs and secure containers) */
 export declare const STORE: { BOX: number; REACH: number; BOXES: string[]; ACCESS: Access };
 export declare const ACCESS_N: Record<Access, string>;
+/* SBX-2: public houses and rune libraries */
+export declare const LIBRARY: { REACH: number; TOME: string };
+export declare function isLibrary(it: unknown): boolean;
+export declare function libraryRefusal(o: { role: Role; open?: boolean; inside?: boolean; near?: boolean; dead?: boolean } | null): string | null;
+export declare function isPublic(h: { flags?: { open?: boolean } } | null | undefined): boolean;
 export declare function isBox(it: unknown): boolean;
 export declare function storeUsed(list: Iterable<{ st: string }> | { st: string }[]): { down: number; secure: number };
 export declare function storeItemRefusal(it: any, def: any): string | null;

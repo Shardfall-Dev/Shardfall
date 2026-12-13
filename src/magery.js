@@ -203,8 +203,8 @@ MG.tomeTake = (pack, tome, i, cap) => {
   tome.runes = MG.tomeRunes(tome).filter((_, k) => k !== i); pack.ver++; return { ok: true, rune, name: e.name };
 };
 /* Recall scrolls from the pack bound in as charges, up to TOME.CHARGES */
-MG.tomeCharge = (pack, tome) => {
-  if (!tome || tome.id !== 'rune_tome' || !pack.items.includes(tome)) return { ok: false, reason: 'Your rune tome is not in your pack.' };
+MG.tomeCharge = (pack, tome, lib) => {   // lib (SBX-2): the tome is a house's rune library, not in the pack
+  if (!tome || tome.id !== 'rune_tome' || (!lib && !pack.items.includes(tome))) return { ok: false, reason: 'Your rune tome is not in your pack.' };
   const sc = MG.SPELL[MG.TOME.RECALL].scroll, room = MG.TOME.CHARGES - MG.tomeCharges(tome), n = Math.min(room, SF.count(pack, sc));
   if (room <= 0) return { ok: false, reason: 'The tome holds all the charges it can.' };
   if (n <= 0) return { ok: false, reason: 'You carry no scroll of ' + MG.SPELL[MG.TOME.RECALL].n + '.' };

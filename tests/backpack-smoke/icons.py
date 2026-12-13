@@ -21,7 +21,10 @@ def check(ok, msg, got=None):
 NEW = ['heavycrossbow', 'battleaxe', 'mace', 'waraxe', 'kryss', 'spear', 'wick']   # v1.0.1: the seven that had only a category glyph
 N = len(IDS)
 V107 = 'ore_mithril ingot_mithril bank_note poison_lesser poison_greater poison_deadly greater_draught fishstew meatpie feast lockbox trapbox key sextant spyglass clockwork mappen scribepen blankmap map_local map_city map_sea map_world blankscroll kindling bedroll tmap sosnote hide_thick hide_wolf hide_spined hide_horned hide_troll hide_barbed hide_dragon bone dragonscale ring bracelet necklace deed_cottage_timber deed_cottage_stone deed_cottage_whitewash deed_hall_timber deed_hall_granite deed_longhouse_l vendor_contract shipdeed_sloop shipdeed_caravel'.split()
-check(ICONS['version'] == '1.0.7' and N == 296 and all(i in RECT for i in NEW + ['warmace'] + V107), 'embedded pack is v1.0.7 with 296 icons (247 + 49 Ludo-painted: ores, poisons, food, tools, maps, hides, jewellery, deeds)', (ICONS['version'], N))
+V108 = ['fn_stool', 'fn_crates', 'fn_bench', 'fn_chair', 'fn_chest', 'fn_barrels', 'fn_table', 'fn_cabinet', 'fn_table_long', 'fn_table_round', 'fn_keg', 'fn_bottle_rack', 'fn_settle', 'fn_pantry', 'fn_desk',
+  'fn_bookcase', 'fn_curio', 'fn_bed', 'fn_screen', 'fn_banquet', 'fn_rug_blue', 'fn_rug_red', 'fn_dress_form', 'fn_candelabra', 'fn_mirror']   # SBX-1a: the furniture, cut from its own paintings (tools/furniture/make_icons.py)
+V109 = ['fn_forge', 'fn_anvil', 'fn_workbench', 'fn_alchemy', 'fn_hearth']   # SBX-1b: the home crafting stations
+check(ICONS['version'] == '1.0.9' and N == 326 and all(i in RECT for i in NEW + ['warmace'] + V107 + V108 + V109), 'embedded pack is v1.0.9 with 326 icons (247 + 49 Ludo-painted: ores, poisons, food, tools, maps, hides, jewellery, deeds; + 25 furniture + 5 home stations)', (ICONS['version'], N))
 
 FILL = """ids => { const S = __SF, P = S.P, SF = S.SF; P.pack.items.length = 0;
   ids.forEach((id, i) => SF.addItem(P.pack, SF.newItem(id, SF.ITEMS[id].stack ? 1 + (i * 37) % 250 : 1), { slots: 999, kg: 1e9 })); }"""
