@@ -3859,6 +3859,93 @@ E.resume = (row, now) => {
 E.END = { slain: 'was cut down on the road.', late: 'waited long enough and has gone off on their own.', nerve: 'has lost their nerve and bolted for the nearest town.', lost: 'lost sight of you and turned back.' };
 E.LINES = { slain: 'Ahh! No…', back: 'There you are. Let us go on.', bolt: 'I cannot go on!', late: 'We are too late.', thanks: 'Safely there. Thank you.' };
 SF.ESCORT = E;
+
+/* ---------------- contracts and bounties (SBX-4, docs/design/CONTRACTS.md) ----------------
+   A player posts a job on a town's board and the bank keeper holds the reward (escrow): the gold leaves the poster when the job is
+   posted and only ever goes to whoever does the job, or back to the poster. Kinds:
+     deliver  bring qty of an item (bought, gathered or crafted) to the bank in town `to` (the posting town too: a craft or fetch
+              order); the clerk pays the reward and keeps the goods for the poster, who collects them at any bank.
+     hunt     slay n creatures of a kind, counted only after the contract is taken at the board; the reward is claimed back at the
+              board it was posted on.
+     bounty   a price on a murderer's head (owner decision 2026-12-13: only on a red). Paid to the character whose blow kills that
+              character while it is still a murderer (never one of the target's own account); collected at any bank.
+   Posting costs a fee (a gold sink, never refunded). A contract lapses after DAYS; the reward then waits for the poster at any bank
+   (so does a reward cancelled before anyone did the job). Nothing here touches gold: the server (and the offline page for the
+   townsfolk's own contracts) moves it; these are the rules both follow. */
+const C = { DAYS: 7, FEE_PCT: .05, FEE_MIN: 10, REWARD_MIN: 50, BOUNTY_MIN: 100, REWARD_MAX: 1000000, QTY_MAX: 500, PIECES_MAX: 20, HUNT_MAX: 30,
+  PER_WHO: 3, CAP: 30, NOTE: 80, TAKEN_MAX: 3, BY: 30, PARCELS_MAX: 20 };   // PARCELS_MAX: lots the bank keeps for one character before it refuses more (collect first)
+C.TTL_MS = C.DAYS * 86400000;
+C.KINDS = ['deliver', 'hunt', 'bounty'];
+/* creatures a hunt may name (their ids in the bestiary, the name the board shows); kills of any other kind never count */
+C.HUNT = { rat: 'dock rats', slime: 'bog slimes', boar: 'reed boars', snapper: 'mud snappers', spider: 'mire spiders', hound: 'marsh hounds', smuggler: 'brine smugglers',
+  wisp: 'ash wisps', orc: 'orcs', lizardman: 'lizardmen', harpy: 'harpies', dire_wolf: 'dire wolves', giant_spider: 'giant spiders', gargoyle: 'gargoyles', troll: 'trolls',
+  ettin: 'ettins', earth_elemental: 'earth elementals' };
+C.HUNT_IDS = Object.keys(C.HUNT);
+C.fee = reward => Math.max(C.FEE_MIN, Math.ceil(reward * C.FEE_PCT));
+C.cost = reward => reward + C.fee(reward);
+C.note = s => SF.BOOK.clean(typeof s === 'string' ? s : '', C.NOTE, 1);
+/* an item a delivery may ask for: tradeable, not coin (gold and notes are what pays), not a container (its contents would ride along) */
+C.goodRefusal = def => {
+  const d = def && Object.prototype.hasOwnProperty.call(SF.ITEMS, def) ? SF.ITEMS[def] : null;
+  if (!d) return 'There is no such item.';
+  if (d.cat === 'coin' || def === 'gold') return 'Gold is the reward, not the goods.';
+  if (!d.trade) return 'That cannot be traded.';
+  if (d.container || d.cap || d.lockable) return 'Ask for the goods, not a container.';
+  if (d.cat === 'deed' || /^deed_|^shipdeed_|_contract$/.test(def)) return 'Deeds and contracts change hands in a trade, not through the board.';
+  return null;
+};
+/* the most of an item one delivery may ask for: stacks by count, single pieces (arms, armour, tools) fewer */
+C.qtyMax = def => SF.ITEMS[def] && SF.ITEMS[def].stack ? C.QTY_MAX : C.PIECES_MAX;
+/* how much of a delivery's item a container holds (stacks by quantity, pieces one each); containers inside are not looked into */
+C.countIn = (items, def) => { let n = 0; for (const it of items || []) if (it && it.id === def && !(it.items && it.items.length)) n += SF.ITEMS[def] && SF.ITEMS[def].stack ? (it.qty | 0) : 1; return n; };
+/* why a post is refused, or null. o: { kind, reward, gold (what the poster holds in bank and pack), town, item, qty, to, mon, n,
+   target: { name, red, sameAccount } | null, mine (open contracts this account has on this board), here (on this board) } */
+C.postRefusal = o => {
+  if (!BD.TOWNS.includes(o.town)) return 'There is no board here.';
+  if (!C.KINDS.includes(o.kind)) return 'Post a delivery, a hunt or a bounty.';
+  const min = o.kind === 'bounty' ? C.BOUNTY_MIN : C.REWARD_MIN;
+  if (!Number.isSafeInteger(o.reward) || o.reward < min || o.reward > C.REWARD_MAX) return `Offer a reward from ${min} to ${C.REWARD_MAX.toLocaleString('en-GB')} gold.`;
+  if (o.mine >= C.PER_WHO) return `You have ${C.PER_WHO} contracts on this board already.`;
+  if (o.here >= C.CAP) return 'The board has no room for more contracts. Come back when one is done.';
+  if (o.kind === 'deliver') {
+    const why = C.goodRefusal(o.item); if (why) return why;
+    if (!Number.isSafeInteger(o.qty) || o.qty < 1 || o.qty > C.qtyMax(o.item)) return `Ask for 1 to ${C.qtyMax(o.item)}.`;
+    if (!BD.TOWNS.includes(o.to)) return 'Name the town the goods go to.';
+  } else if (o.kind === 'hunt') {
+    if (!Object.prototype.hasOwnProperty.call(C.HUNT, o.mon)) return 'Name a creature the board knows.';
+    if (!Number.isSafeInteger(o.n) || o.n < 1 || o.n > C.HUNT_MAX) return `Ask for 1 to ${C.HUNT_MAX} kills.`;
+  } else {
+    const t = o.target; if (t && t.sameAccount) return 'Not on your own head.';
+    if (!t || !t.red) return 'No murderer by that name walks the realm now. A bounty may only be set on a red.';   // one answer: the board never tells who is online
+  }
+  if (!(o.gold >= C.cost(o.reward))) return `That costs ${C.cost(o.reward).toLocaleString('en-GB')} gold: the reward and the clerk's fee of ${C.fee(o.reward)}.`;
+  return null;
+};
+/* the line a board shows for a contract (the poster's account and character ids never leave the server) */
+C.title = c => c.kind === 'deliver' ? `Wanted: ${c.qty} × ${SF.ITEMS[c.item] ? SF.ITEMS[c.item].n : c.item}, to ${BD.NAMES[c.to] || c.to}`
+  : c.kind === 'hunt' ? `Hunt: ${c.n} ${C.HUNT[c.mon] || c.mon}` : `Bounty: ${c.tn}`;
+C.view = (c, now, me, taken) => ({ id: c.id, kind: c.kind, town: c.town, title: C.title(c), by: c.by, reward: c.reward, note: c.note || '', left: Math.max(0, c.exp - now),
+  mine: !!me && c.acct === me, ...(c.kind === 'deliver' ? { item: c.item, qty: c.qty, to: c.to } : c.kind === 'hunt' ? { mon: c.mon, n: c.n, ...(taken !== undefined ? { got: taken } : {}) } : { target: c.tn }) });
+/* a hunt kill counts toward a taken contract: the creature's kind, a character's own kill */
+C.huntCounts = (c, mon) => !!c && c.kind === 'hunt' && c.mon === mon;
+/* the bounty is earned: the target dies by another account's hand while it is a murderer */
+C.bountyEarned = (c, o) => !!c && c.kind === 'bounty' && c.target === o.target && o.red === true && !!o.killer && o.killerAcct !== c.tacct;
+/* Offline (one player, no one else posts): the townsfolk's own work on each board, three jobs a town a day, the same for every page:
+   two hunts and one delivery to that town's bank, paid by the clerk (offline gold is never authoritative). Kept per character in the
+   save's cx bag: what was done, and the hunts taken with their kills. */
+C.TF_GOODS = [['ore', 20, 5], ['ironbar', 10, 12], ['pine', 30, 3], ['hide', 10, 6], ['fish', 15, 4], ['cloth', 10, 7], ['meat', 12, 4], ['bandage', 20, 3], ['cookedfish', 10, 7], ['arrow', 50, 1]];
+C.TF_HUNT = { rat: 6, slime: 8, boar: 12, snapper: 14, spider: 15, hound: 16, smuggler: 18, wisp: 18, orc: 20, lizardman: 20, harpy: 20, dire_wolf: 22, giant_spider: 22, gargoyle: 30, troll: 35, ettin: 40, earth_elemental: 45 };
+C.TF_BY = ['Wenna the cook', 'Old Garret', 'Ysolt the tanner', 'Bram the smith', 'Mother Hesk', 'Corin the fletcher', 'Dagny the brewer', 'Ottilie the weaver', 'Sergeant Pell', 'Fennick the miller'];
+C.townsfolk = (town, now) => {
+  if (!BD.TOWNS.includes(town)) return []; const day = Math.floor(now / 86400000), out = [], hunts = C.HUNT_IDS;
+  for (let i = 0; i < 3; i++) {
+    const h = hash('tf|' + town + '|' + day + '|' + i), by = C.TF_BY[(h >>> 3) % C.TF_BY.length], id = 'tf.' + town + '.' + day + '.' + i, exp = (day + 1) * 86400000;
+    if (i < 2) { let mon = hunts[(h >>> 7) % (i ? hunts.length : 9)]; if (i && out[0].mon === mon) mon = hunts[(hunts.indexOf(mon) + 1) % hunts.length]; const n = 2 + (h >>> 12) % 4; out.push({ id, kind: 'hunt', town, by, mon, n, reward: Math.max(C.REWARD_MIN, Math.round(C.TF_HUNT[mon] * n / 5) * 5), note: '', at: day * 86400000, exp, acct: 'town' }); }
+    else { const g = C.TF_GOODS[(h >>> 7) % C.TF_GOODS.length], qty = g[1]; out.push({ id, kind: 'deliver', town, by, item: g[0], qty, to: town, reward: Math.max(C.REWARD_MIN, Math.round(g[2] * qty * 1.3 / 5) * 5), note: '', at: day * 86400000, exp, acct: 'town' }); }
+  }
+  return out;
+};
+SF.CONTRACT = C;
 })(typeof globalThis !== 'undefined' ? globalThis : this);
 </script>
 <script>
@@ -9725,7 +9812,7 @@ function dyeBooksUi() {
    Offline the board is yours alone (kept in the save's cx bag) and the traveller is a townsperson-looking body that follows your trail;
    online src/online.js intercepts the same buttons (owBoardAct) and sends board / counter { op: 'escort' } messages, so the server
    decides every notice and every fee. Both are ordinary side panels: the HUD stays, WASD still walks while no field is focused. */
-const BDS = { off: null, offFor: null, v: null, at: 0, comp: { title: '', text: '' }, wrapped: false, esc: null, rest: 0, msg: '' };
+const BDS = { off: null, offFor: null, v: null, at: 0, comp: { title: '', text: '' }, wrapped: false, esc: null, rest: 0, msg: '', ck: 'deliver', cf: { reward: '', item: 'ore', qty: '', to: '', mon: 'orc', n: '', target: '', note: '' } };   // SBX-4: ck, the kind of contract being written; cf, its fields
 /* the board of the banker you are talking to (null: not a banker with a town) */
 function bdTown(n) { return n ? SF.BOARD.townOf({ role: n.role, town: n.town, name: n.name }) : null; }
 const bdOnline = () => typeof ONW !== 'undefined' && !!ONW && !!ONW.boardOn;
@@ -9737,7 +9824,7 @@ function bdModel() {
   const n = P.talkTo, town = bdTown(n); if (!town) return null; const E = SF.ESCORT, now = Date.now(), st = bdOffState(), J = BDS.esc;
   return { town, townName: SF.BOARD.NAMES[town], posts: SF.BOARD.view(st, town, now, 'you'), msg: BDS.msg,
     trips: E.TOWNS[town] ? E.offers(town, now).map(o => ({ id: o.id, kind: o.kind, name: o.name, to: o.to, toName: E.TOWNS[o.to].n, pay: o.pay, secs: o.secs, isle: !!E.TOWNS[o.to].isle || !!E.TOWNS[town].isle })) : [],
-    rest: Math.max(0, Math.ceil((BDS.rest - now) / 1000)),
+    rest: Math.max(0, Math.ceil((BDS.rest - now) / 1000)), contracts: bdTfView(town, now), owed: null, offline: true,
     esc: J ? { name: J.st.name, kind: J.st.kind, to: J.st.to, toName: E.TOWNS[J.st.to].n, pay: E.fee(J.st), nerve: J.st.nerve, hp: J.st.hp, max: J.st.max, left: Math.max(0, Math.round((J.st.deadline - now) / 1000)) } : null };
 }
 const bdLeft = ms => { const d = Math.floor(ms / 86400000), h = Math.floor(ms / 3600000); return d >= 1 ? d + ' day' + (d === 1 ? '' : 's') : h >= 1 ? h + ' h' : 'under an hour'; };
@@ -9754,6 +9841,7 @@ function bdPanel() {
     for (const t of M.trips) { const k = E.KINDS[t.kind]; h += `<div class="row"><span class="nm"><b>${esc(t.name)}</b>, ${esc(k ? k.n : 'traveller')}<br><small>to ${esc(t.toName)} · ${t.pay} gold · ${Math.round(t.secs / 60)} min allowed${t.isle ? ' · over the water' : ''}</small></span>${M.rest > 0 ? '' : btn('bdtake', 'Escort', { o: t.id }, 'ac')}</div>`; }
     h += '<p class="note">One at a time. A traveller follows you on foot, loses nerve when anything hostile comes near, and can be cut down by beasts and brigands on the road. Brackenwold and Moonglen lie over water: the ferry and the boat carry them along with you. They give up if you outrun them or take too long.</p>';
   }
+  if (M.contracts) h += bdContracts(M);   // SBX-4
   h += `<div class="sec">Notices at ${esc(M.townName)} (${M.posts.length})</div>`;
   if (!M.posts.length) h += '<p class="note">Nothing is pinned here yet.</p>';
   for (const p of M.posts) h += `<div class="row" style="align-items:flex-start"><span class="nm"><b>${esc(p.title)}</b><br><small>${esc(p.by)} · ${bdLeft(p.left)} left</small><div style="white-space:pre-wrap;margin-top:.2em">${esc(p.body)}</div></span>${p.mine ? btn('bdrm', 'Take down', { id: p.id }) : ''}</div>`;
@@ -9761,6 +9849,72 @@ function bdPanel() {
     + `<textarea id="bdtext" rows="4" maxlength="${B.BODY}" style="width:100%;box-sizing:border-box" aria-label="Notice text" autocomplete="off" placeholder="A few words: ${B.BODY} characters, ${B.LINES} lines.">${esc(BDS.comp.text)}</textarea>`
     + `<div class="acts">${btn('bdpin', 'Pin it', {}, 'ac')}</div><p class="note">Notices stay ${B.DAYS} days. You may keep ${B.PER_WHO} on a board, one a minute, and take your own down. There is no chat: this is the one place for a longer word.</p>`;
   return ['Notice board · ' + M.townName, h];
+}
+/* ---------------- SBX-4: contracts and bounties (SF.CONTRACT; docs/design/CONTRACTS.md) ---------------- */
+const bdGold = n => Number(n || 0).toLocaleString('en-GB');
+const bdOpts = (list, cur) => list.map(([v, n]) => `<option value="${esc(v)}"${v === cur ? ' selected' : ''}>${esc(n)}</option>`).join('');
+let BD_GOODS = null;   // the items a delivery may ask for, by name (worked out once)
+function bdGoods() { if (!BD_GOODS) BD_GOODS = Object.keys(SF.ITEMS).filter(id => !SF.CONTRACT.goodRefusal(id)).map(id => [id, SF.ITEMS[id].n || id]).sort((a, b) => a[1].localeCompare(b[1])); return BD_GOODS; }
+function bdContracts(M) {
+  const C = SF.CONTRACT, B = SF.BOARD; let h = '<div class="sec">Contracts and bounties</div>';
+  if (M.closed) return h + '<p class="note">The clerk has closed the contracts book for now.</p>';
+  if (M.owed && M.owed.n) h += `<div class="row"><span class="nm">The bank keeps ${M.owed.gold ? bdGold(M.owed.gold) + ' gold' : ''}${M.owed.gold && M.owed.goods ? ' and ' : ''}${M.owed.goods ? M.owed.goods + ' lot' + (M.owed.goods === 1 ? '' : 's') + ' of goods' : ''} for you.</span>${btn('ctcollect', 'Collect', {}, 'ac')}</div>`;
+  if (!M.contracts.length) h += `<p class="note">${M.offline ? 'The townsfolk have no work posted today.' : 'No contracts here. Post one below: the clerk holds the reward until the job is done.'}</p>`;
+  for (const c of M.contracts) {
+    const acts = [];
+    if (c.mine && !M.offline) acts.push(btn('ctcancel', 'Take down', { id: c.id }));
+    else if (c.kind === 'deliver' && c.to === M.town) acts.push(btn('ctdeliver', 'Hand over', { id: c.id }, 'ac'));
+    else if (c.kind === 'hunt' && c.town === M.town) acts.push(c.got === undefined ? btn('cttake', 'Take up', { id: c.id }, 'ac') : c.got >= c.n ? btn('ctclaim', 'Claim', { id: c.id }, 'ac') : btn('ctdrop', 'Drop', { id: c.id }));
+    const where = c.kind === 'hunt' ? (c.got !== undefined ? ` · ${c.got} of ${c.n} slain` : '') + (c.town !== M.town ? ' · at ' + esc(B.NAMES[c.town]) : '') : c.kind === 'deliver' && c.town !== M.town ? ' · posted in ' + esc(B.NAMES[c.town]) : '';
+    h += `<div class="row" style="align-items:flex-start"><span class="nm"><b>${esc(c.title)}</b><br><small>${bdGold(c.reward)} gold · ${esc(c.by)} · ${bdLeft(c.left)} left${where}</small>${c.note ? `<div style="margin-top:.2em"><i>${esc(c.note)}</i></div>` : ''}</span>${acts.join('')}</div>`;
+  }
+  if (M.offline) return h + '<p class="note">On a shard, players post their own deliveries, hunts and bounties on murderers here, with the reward held by the clerk.</p>';
+  const F = BDS.cf, k = BDS.ck, reward = Math.max(0, Math.floor(+F.reward || 0));
+  h += `<div class="sec">Post a contract</div><div class="acts">${['deliver', 'hunt', 'bounty'].map(x => btn('ctkind', x === 'deliver' ? 'Delivery' : x === 'hunt' ? 'Hunt' : 'Bounty', { k: x }, x === k ? 'ac' : '')).join('')}</div>`;
+  if (k === 'deliver') h += `<div class="row"><span class="nm">Wanted <input id="ctqty" type="number" min="1" max="${C.QTY_MAX}" value="${esc(F.qty)}" style="width:4.5em" aria-label="How many" inputmode="numeric"> <select id="ctitem" aria-label="Item">${bdOpts(bdGoods(), F.item)}</select><br>to the bank in <select id="ctto" aria-label="Town">${bdOpts(B.TOWNS.map(t => [t, B.NAMES[t]]), F.to || M.town)}</select></span></div>`;
+  else if (k === 'hunt') h += `<div class="row"><span class="nm">Slay <input id="ctn" type="number" min="1" max="${C.HUNT_MAX}" value="${esc(F.n)}" style="width:4em" aria-label="How many" inputmode="numeric"> <select id="ctmon" aria-label="Creature">${bdOpts(C.HUNT_IDS.map(m => [m, C.HUNT[m]]), F.mon)}</select><br><small>Taken up and claimed at this board.</small></span></div>`;
+  else h += `<div class="row"><span class="nm">On the head of <input id="cttarget" type="text" maxlength="40" value="${esc(F.target)}" style="width:12em" aria-label="Murderer's name" autocomplete="off"><br><small>Only a red (a murderer) walking the realm now. Paid to whoever brings them down.</small></span></div>`;
+  h += `<div class="row"><span class="nm">Reward <input id="ctreward" type="number" min="${k === 'bounty' ? C.BOUNTY_MIN : C.REWARD_MIN}" max="${C.REWARD_MAX}" value="${esc(F.reward)}" style="width:7em" aria-label="Reward in gold" inputmode="numeric"> gold${reward ? ` <small>(+ fee ${C.fee(reward)})</small>` : ''}<br>Note <input id="ctnote" type="text" maxlength="${C.NOTE}" value="${esc(F.note)}" style="width:14em" aria-label="A short note" autocomplete="off"></span></div>`;
+  h += `<div class="acts">${btn('ctpost', 'Post it', {}, 'ac')}</div><p class="note">The reward and a ${Math.round(C.FEE_PCT * 100)} % fee (at least ${C.FEE_MIN}) leave your bank, then your pack. The clerk pays the reward only to whoever does the job. Take it down unfilled and the reward comes back; the fee does not. After ${C.DAYS} days it lapses and the reward waits for you here.</p>`;
+  return h;
+}
+/* the contract form as typed (kept across redraws) */
+function ctVals() {
+  const g = id => document.getElementById(id), F = BDS.cf;
+  for (const [id, k] of [['ctreward', 'reward'], ['ctitem', 'item'], ['ctqty', 'qty'], ['ctto', 'to'], ['ctmon', 'mon'], ['ctn', 'n'], ['cttarget', 'target'], ['ctnote', 'note']]) { const e = g(id); if (e) F[k] = e.value; }
+  const o = { kind: BDS.ck, reward: Math.floor(+F.reward || 0), note: String(F.note || '').slice(0, 200) };
+  if (BDS.ck === 'deliver') Object.assign(o, { item: F.item, qty: Math.floor(+F.qty || 0), to: F.to || (BDS.v && BDS.v.town) || '' });
+  else if (BDS.ck === 'hunt') Object.assign(o, { mon: F.mon, n: Math.floor(+F.n || 0) });
+  else o.target = String(F.target || '').trim().slice(0, 40);
+  return o;
+}
+function ctKind(k) { ctVals(); if (['deliver', 'hunt', 'bounty'].includes(k)) BDS.ck = k; renderPanel(true); }
+/* offline: the townsfolk's work (SF.CONTRACT.townsfolk), what you took and did kept in P.cx.ctr */
+function bdTfState() { P.cx = P.cx || {}; const s = P.cx.ctr && typeof P.cx.ctr === 'object' ? P.cx.ctr : (P.cx.ctr = { done: {}, taken: {} }); s.done = s.done || {}; s.taken = s.taken || {}; return s; }
+function bdTfView(town, now) {
+  const C = SF.CONTRACT, st = bdTfState(), day = Math.floor(now / 86400000);
+  for (const m of [st.done, st.taken]) for (const id of Object.keys(m)) { const d = +String(id).split('.')[2]; if (!(d >= day - 1)) delete m[id]; }   // yesterday's are gone
+  return C.townsfolk(town, now).filter(c => !st.done[c.id]).map(c => C.view(c, now, null, st.taken[c.id]));
+}
+function bdTfAct(a, id) {
+  const n = P.talkTo, town = bdTown(n), C = SF.CONTRACT, now = Date.now(); if (!town) return;
+  const c = C.townsfolk(town, now).find(x => x.id === id), st = bdTfState(); if (!c || st.done[id]) { BDS.msg = 'That job is gone from the board.'; return renderPanel(true); }
+  if (a === 'cttake') { if (Object.keys(st.taken).length >= C.TAKEN_MAX) BDS.msg = `You have ${C.TAKEN_MAX} hunts taken up already. Drop one first.`; else { st.taken[id] = 0; BDS.msg = `You take up the hunt: ${c.n} ${C.HUNT[c.mon]}. Only kills from now on count.`; } save(); return renderPanel(true); }
+  if (a === 'ctdrop') { delete st.taken[id]; BDS.msg = 'You drop the hunt.'; save(); return renderPanel(true); }
+  if (a === 'ctclaim') { const got = st.taken[id]; if (got === undefined) BDS.msg = 'You have not taken up that hunt.'; else if (got < c.n) BDS.msg = `You have ${got} of ${c.n} ${C.HUNT[c.mon]}.`; else return bdTfPay(c, st, () => delete st.taken[id]); return renderPanel(true); }
+  if (a === 'ctdeliver') {
+    const have = C.countIn(P.pack.items, c.item); if (have < c.qty) { BDS.msg = `You have ${have} of the ${c.qty} wanted in your backpack.`; return renderPanel(true); }
+    return bdTfPay(c, st, () => SF.removeQty(P.pack, c.item, c.qty));
+  }
+}
+function bdTfPay(c, st, take) {
+  const r = SF.addItem(P.pack, SF.newItem('gold', c.reward), cap()); if (!r.ok) { BDS.msg = 'Your pack is too full to take the reward. Make room.'; return renderPanel(true); }
+  take(); st.done[c.id] = 1; BDS.msg = `${c.by.split(' ')[0]} is grateful. The clerk counts out ${bdGold(c.reward)} gold.`; snd('loot.coin'); log(`Contract: +${c.reward} gold.`, '#ffe08a'); save(); renderPanel(true);
+}
+/* a creature you killed counts for the hunts you took up (game.js questEvent 'kill') */
+function bdTfKill(mon) {
+  if (typeof ONW !== 'undefined' && ONW) return; const st = P && P.cx && P.cx.ctr; if (!st || !st.taken) return; const C = SF.CONTRACT;
+  for (const id of Object.keys(st.taken)) { const p = id.split('.'), c = C.townsfolk(p[1], +p[2] * 86400000).find(x => x.id === id); if (!c || !C.huntCounts(c, mon) || st.taken[id] >= c.n) continue; st.taken[id]++; log(`Hunt for ${c.by}: ${st.taken[id]} of ${c.n} ${C.HUNT[c.mon]}.${st.taken[id] >= c.n ? ' Claim it at the bank in ' + SF.BOARD.NAMES[c.town] + '.' : ''}`, '#ffe08a'); }
 }
 const bdVals = () => { const a = document.getElementById('bdtitle'), b = document.getElementById('bdtext'); if (a) BDS.comp.title = a.value; if (b) BDS.comp.text = b.value; return { title: BDS.comp.title, text: BDS.comp.text }; };
 const bdFail = r => log(r, '#ffb070');
@@ -9860,10 +10014,12 @@ function bdBankSection() {
   return `<div class="sec">Notice board</div><p class="note">The bank keeps the town's notices${E.TOWNS[town] ? ' and tells of travellers wanting an escort' : ''}.${trips && !J ? ' ' + trips + ' ask for one today.' : ''} ${btn('bdopen', 'Read the board', {})}</p>`;
 }
 function boardsUi() {
-  if (BDS.wrapped) return; BDS.wrapped = true; if (window.__SF) Object.assign(window.__SF, { BDS, bdTown, bdHurt, bdCarry });   // for tests/magery-smoke/boards.js
+  if (BDS.wrapped) return; BDS.wrapped = true; if (window.__SF) Object.assign(window.__SF, { BDS, bdTown, bdHurt, bdCarry, bdTfKill, bdTfState, bdContracts });   // for tests/magery-smoke/boards.js
   const bankP = PANELS.bank; PANELS.bank = () => { const r = bankP(); if (!r) return r; return [r[0], r[1] + bdBankSection(), ...r.slice(2)]; };
   PANELS.board = bdPanel;
-  Object.assign(ACT, { bdopen: bdOffOpen, bdpin: bdOffPin, bdrm: d => bdOffRemove(d.id), bdtake: d => bdOffTake(d.o), bdclaim: bdOffClaim, bddrop: bdOffDrop });
+  Object.assign(ACT, { bdopen: bdOffOpen, bdpin: bdOffPin, bdrm: d => bdOffRemove(d.id), bdtake: d => bdOffTake(d.o), bdclaim: bdOffClaim, bddrop: bdOffDrop,
+    ctkind: d => ctKind(d.k), cttake: d => bdTfAct('cttake', d.id), ctdrop: d => bdTfAct('ctdrop', d.id), ctclaim: d => bdTfAct('ctclaim', d.id), ctdeliver: d => bdTfAct('ctdeliver', d.id),
+    ctcollect: () => {}, ctcancel: () => {}, ctpost: () => {} });   // SBX-4: offline only the townsfolk's work; posting, cancelling and collecting are online (src/online.js)
 }
 /* Shardfall work orders: the Orders tab of a crafting keeper's shop panel (SBX-3; docs/design/WORK_ORDERS.md). The rules are
    src/workorders.js (SF.WORK). Offline the hour's offer is worked out here from the same rules, the hour taken is kept in the save's
@@ -21568,6 +21724,7 @@ function gqStep(id) { const d = GQD[id], q = gq(id); if (q.s !== 'active') retur
 const gqReady = id => gq(id).s === 'active' && gqStep(id) >= GQD[id].steps.length;
 function questEvent(e) {
   P.cx.eid = (P.cx.eid || 0) + 1; e.eid = P.cx.eid;
+  if (e.type === 'kill' && !e.practice && typeof bdTfKill === 'function') bdTfKill(e.mon);   // SBX-4: the townsfolk's hunts taken up at a board
   for (const id in GQD) { const q = gq(id); if (q.s !== 'active') continue; const d = GQD[id]; let moved = false;
     d.steps.forEach((s, i) => { if (!s.ev) return; const add = s.ev(e); if (!add) return; if (s.own && e.uid) (q.own = q.own || []).push(e.uid); const before = q.p[i] || 0; q.p[i] = Math.min(s.need, before + add); if (q.p[i] !== before) { moved = true; if (q.p[i] >= s.need && before < s.need) log(`${d.n}: ${stepShort(s)} — done.`, '#ffe08a'); } });
     if (moved && gqReady(id)) log(`${d.n}: return to ${GUILDS.find(g => g.k === d.guild).who.split(',')[0]}.`, '#ffe08a'); }
@@ -27375,6 +27532,14 @@ if (typeof window !== 'undefined' && window.__GM) Object.assign(window.__GM, { i
    (id 'esc:...'); combat { k: 'escort', ph: 'taken' | 'claimed' | 'dropped' | 'ended' | 'nerve', ... } tells the journey; act 'claim'
    at the destination's bank, with the traveller beside you, pays the fee (confirmed after commit; journaled 'escort', a source);
    act 'drop' sends them away. Refusals: combat { k: 'refused', what: 'counter', reason }.
+   Since build vNEXT (SBX-4 contracts and bounties; no version change: older clients ignore the new kinds): contract { op, at, … }
+   at a bank with a board (at: the banker's id). post { kind: 'deliver' (item, qty, to: a town id) | 'hunt' (mon, n) | 'bounty'
+   (target: a murderer's name, in the realm now), reward, note? } takes the reward and the clerk's fee (bank gold first); cancel
+   { id } (yours), deliver { id } (the goods from your backpack at the destination's bank), claim { id } (a taken hunt, at its own
+   board), collect (everything the bank keeps for you, into your bank box) are value commands (combat { k: 'saved' | 'unsaved' |
+   'refused', what: 'contract' }). take / drop { id } (a hunt) answer at once. Answers are the board again: combat { k: 'board',
+   …, contracts: [{ id, kind, title, by, reward, note, left, mine, item?, qty?, to?, mon?, n?, got?, target? }], owed: { n, gold,
+   goods } }; news combat { k: 'contract', ph, msg }.
    Since build vNEXT (UOR-1e, boats, ferries and the public moongates; no version change; the welcome's authoritative.voyages says
    the server does them): a boat captain or ferry crew is a keeper with counter 'boat' (actor.enter kind 'npc'). Beside one a client
    sends voyage { at } (the keeper's nid) and is carried to the far end of the captain's route; standing at a public moongate it
@@ -27406,7 +27571,7 @@ if (typeof window !== 'undefined' && window.__GM) Object.assign(window.__GM, { i
   P.CLOSE = { NORMAL: 1000, GOING_AWAY: 1001, POLICY: 1008, TOO_BIG: 1009, TRY_LATER: 1013,
     UNAUTHORIZED: 4001, FORBIDDEN: 4003, TAKEN_OVER: 4004, PROTOCOL: 4005, RATE_LIMIT: 4008, TOO_MANY: 4009, SESSION_ENDED: 4010 };   // TOO_MANY: too many sockets for the account or the address (MP-01-03)
 
-  P.CLIENT = ['hello', 'ping', 'resync', 'move', 'target', 'war', 'resurrect', 'item', 'counter', 'say', 'door', 'gather', 'cast', 'craft', 'chest', 'lever', 'hotbar', 'fixture', 'gate', 'pet', 'hide', 'ignore', 'trade', 'law', 'thief', 'bard', 'lore', 'track', 'help', 'lock', 'party', 'guild', 'house', 'board', 'voyage', 'ship', 'banner', 'vendor', 'guide'];
+  P.CLIENT = ['hello', 'ping', 'resync', 'move', 'target', 'war', 'resurrect', 'item', 'counter', 'say', 'door', 'gather', 'cast', 'craft', 'chest', 'lever', 'hotbar', 'fixture', 'gate', 'pet', 'hide', 'ignore', 'trade', 'law', 'thief', 'bard', 'lore', 'track', 'help', 'lock', 'party', 'guild', 'house', 'board', 'voyage', 'ship', 'banner', 'vendor', 'guide', 'contract'];
   P.TRADE_OPS = ['open', 'add', 'remove', 'gold', 'accept', 'unaccept', 'cancel', 'pet', 'unpet', 'house', 'unhouse'];   // MP-08h-06: house / unhouse { id, house }, your house's title deed on your side   // UOR-3g: pet / unpet { id, pet }, one of your pets on your side   // MP-06-02: secure two-party trade (docs/server/TRADE.md)
   P.BARD_OPS = ['play', 'peace', 'entice', 'provoke'];   // MP-05-08c: Musicianship, Peacemaking (an area), Enticement { nid }, Provocation { nid, nid2 }
   P.PET_OPS = ['tame', 'stop', 'follow', 'stay', 'attack', 'release', 'feed', 'vet', 'lore', 'herd', 'pack', 'load', 'unload', 'ride', 'dismount'];   // UOR-5c: ride { nid } mounts one of your horses, dismount gets down (combat { k: 'ride', t, rd } to everyone in view; rd '' when on foot)   // UOR-5b: pack { nid } shows a pack animal's pack, load / unload { nid, item, qty? } move a stack into or out of it   // MP-05-07: taming and pet commands; MP-05-07b: feed, vet, lore, herd
@@ -27440,6 +27605,7 @@ if (typeof window !== 'undefined' && window.__GM) Object.assign(window.__GM, { i
   P.HOTBAR_SLOTS = 12;   // MP-05-03b: the page keeps 9 (three pages of three); a little room
   P.CAST_OPS = ['prep', 'release', 'cancel', 'meditate'];   // MP-05-06: prepare a spell, release the held one at a target (nid: yourself, a character or a creature; MP-05-06b: rune, or x and y, for the travel spells), let it go
   P.COUNTER_OPS = ['open', 'buy', 'sell', 'deposit', 'depositgold', 'depositworn', 'withdraw', 'train', 'quest', 'note', 'cash', 'charter', 'escort', 'stable', 'claim', 'beast', 'repair', 'order'];   // order: crafting work orders (SBX-3)   // repair: a paid repair at a crafting keeper (gold sinks, 2026-12-12)   // stable / claim (UOR-5a): leave a pet with a stablemaster, take one back; beast (UOR-5b): buy a pack animal   // note / cash (UOR-1a): write a bank note for qty gold out of the bank; cash the note item (backpack or bank) into the bank; charter: found a guild at a bank (MP-08c)
+  P.CONTRACT_OPS = ['post', 'cancel', 'take', 'drop', 'claim', 'deliver', 'collect'];   // SBX-4: contracts and bounties on a town's board (docs/server/CONTRACTS.md)
   P.BOARD_OPS = ['read', 'post', 'remove'];   // UOR-9b: the notice board at a town's bank (docs/design/BOARDS_AND_ESCORTS.md)
   P.BOARD_TITLE_MAX = 200; P.BOARD_TEXT_MAX = 1000;   // characters sent; the rules then cut a title to 40 and a notice to 240
   P.ORDER_ACTS = ['take', 'fill'];   // SBX-3: counter { op: 'order', at, act: 'take' } at a crafting keeper; act 'fill' with item (the work order)
@@ -27643,6 +27809,23 @@ if (typeof window !== 'undefined' && window.__GM) Object.assign(window.__GM, { i
       if (has(p, 'title') && !(typeof p.title === 'string' && p.title.length <= P.BOARD_TITLE_MAX)) return 'title must be text of at most ' + P.BOARD_TITLE_MAX;
       if (has(p, 'text') && !(typeof p.text === 'string' && p.text.length <= P.BOARD_TEXT_MAX)) return 'text must be text of at most ' + P.BOARD_TEXT_MAX;
       if (has(p, 'id') && !(Number.isSafeInteger(p.id) && p.id > 0)) return 'id must be a notice number';
+      return null;
+    },
+    contract: p => {   // SBX-4: post { at, kind, reward, note?, item+qty+to | mon+n | target } | cancel/take/drop/claim/deliver { at, id } | collect { at }
+      if (!isObj(p) || !P.CONTRACT_OPS.includes(p.op)) return 'op must be one of ' + P.CONTRACT_OPS.join(', ');
+      if (!(Number.isSafeInteger(p.at) && p.at > 0)) return 'at must be the keeper id';
+      if (p.op === 'collect') return onlyKeys(p, ['op', 'at']) ? null : 'collect takes at';
+      if (p.op !== 'post') return !onlyKeys(p, ['op', 'at', 'id']) || !P.isUuid(p.id) ? p.op + ' takes at and id (a contract id)' : null;
+      const kinds = { deliver: ['item', 'qty', 'to'], hunt: ['mon', 'n'], bounty: ['target'] }, need = typeof p.kind === 'string' && Object.prototype.hasOwnProperty.call(kinds, p.kind) ? kinds[p.kind] : null;
+      if (!need) return 'kind must be deliver, hunt or bounty';
+      if (!onlyKeys(p, ['op', 'at', 'kind', 'reward', 'note'].concat(need))) return 'a ' + p.kind + ' takes ' + need.join(', ') + ', reward and note';
+      for (const k of need) if (!has(p, k)) return 'a ' + p.kind + ' needs ' + need.join(', ');
+      if (!(Number.isSafeInteger(p.reward) && p.reward >= 1 && p.reward <= 1e7)) return 'reward must be a whole number of gold';
+      if (has(p, 'note') && !(typeof p.note === 'string' && p.note.length <= 200)) return 'note must be text up to 200 characters';
+      for (const k of ['item', 'to', 'mon']) if (has(p, k) && !(typeof p[k] === 'string' && /^[a-z0-9_]{1,40}$/.test(p[k]))) return k + ' must be an id';
+      for (const k of ['qty', 'n']) if (has(p, k) && !(Number.isSafeInteger(p[k]) && p[k] >= 1 && p[k] <= 10000)) return k + ' must be a positive whole number';
+      if (has(p, 'target') && !(typeof p.target === 'string' && p.target.length >= 1 && p.target.length <= 40)) return 'target must be a character name';
+      for (const k of ['note', 'target']) if (has(p, k) && /[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/.test(p[k])) return k + ' must be well-formed text';
       return null;
     },
     help: p => {   // MP-08d: page { cat, text, about? }; cancel, status, stuck, stop take nothing else
@@ -28138,7 +28321,7 @@ if (typeof window !== 'undefined' && window.__GM) Object.assign(window.__GM, { i
   };
   return M;
 });
-const SF_RELEASE = {"build":"0.294","protocol":8,"rules":"b39a39b337a9d03a459dcb0fd26965b22ebdb256e7993d7fe53b51ad715b62ed"};
+const SF_RELEASE = {"build":"0.294","protocol":8,"rules":"516c72b7250ef1a49a9e6b8b2a07a16f96a4829417ef5006df4aaa3b70663b2e"};
 /* ---------- online play (Server Foundation v1): accounts, the online roster and the alpha presence lobby ----------
    The title screen offers Play Offline (the single-player game, saved in this browser, exactly as before) and Play Online.
    Online talks to the Shardfall server on the same origin (server/; docs/server/). It never reads or writes the offline save
@@ -29215,7 +29398,7 @@ const OW_ACTIONS = new Set(['sprint', 'map', 'mapfit', 'mapall', 'scrclose', 'ro
    the lesson length) or already speaks to the server itself when online (ships: src/ships.js shipOn*; vendors: src/vendors-ui.js vnSend).
    The click filter below holds every action it does not know, so these never ran online: no ship could be placed, no vendor hired or
    bought from, no book or dye tub opened, and a phone could not speak. A new online-aware button goes here (or into its own set). */
-const OW_PAGE_ACTS = new Set(['speak', 'trto', 'skview', 'skgrp', 'bagstyle', 'chardetails', 'csub', 'jtab', 'ipclose', 'ipcmp', 'ipmore', 'kbset', 'dsread',
+const OW_PAGE_ACTS = new Set(['speak', 'ctkind', 'trto', 'skview', 'skgrp', 'bagstyle', 'chardetails', 'csub', 'jtab', 'ipclose', 'ipcmp', 'ipmore', 'kbset', 'dsread',
   'dtub', 'bopen', 'bgo',   // UOR-1c / UOR-9b: opening a dye tub or a book, turning its pages (the writes are OW_DYEBOOK_ACTS)
   'ship', 'shipbuy', 'shipsell', 'shiptake', 'shipstow',   // UOR-6 step 2
   'vnplace', 'vnbuy', 'vnpick', 'vnstock', 'vnprice', 'vntake', 'vngive', 'vncollect', 'vnrename', 'vndismiss',   // UOR-4a
@@ -29586,6 +29769,7 @@ function owCombat(p) {
   if (p.k === 'standards') return owStdNews(p);   // BW-06: where the town standards are
   if (p.k === 'btraps') return owTrapNews(p);   // BW-08b: the side traps this character can see
   if (p.k === 'board' || p.k === 'escort') return owBoardNews(p);   // UOR-9b / UOR-1d
+  if (p.k === 'contract') { if (p.msg) log(p.msg, '#ffe08a'); if (PANEL === 'board' && BDS.at) owSend('board', { op: 'read', at: BDS.at }); return; }   // SBX-4: a lapse, a bounty earned, a job done, a hunt kill
   if (p.k === 'guide') return owGuideNews(p);   // UOR-9c: Greenhand guides
   if (p.k === 'help') return owHelpNews(p);   // MP-08d: your help page and the journey to town
   if (p.k === 'ignore') { ONW.ignores = owIgnoreList(p.list); if (p.msg) log(p.msg, '#9fd0ff'); if (PANEL === 'menu') renderPanel(true); return; }   // MP-08a
@@ -30393,11 +30577,12 @@ function owGuildAct(a, d) {
    The page asks (board { op, at }) and draws the server's answer, combat { k: 'board', town, posts, trips, rest, esc }; a journey is
    taken, paid and dropped at the bank (counter { op: 'escort', at, act }). The traveller is an ordinary townsperson body that follows
    you (owFolkEnter), and the server holds every notice, every fee and every ounce of nerve. */
-const OW_BOARD_ACTS = new Set(['bdopen', 'bdpin', 'bdrm', 'bdtake', 'bdclaim', 'bddrop']);
+const OW_BOARD_ACTS = new Set(['bdopen', 'bdpin', 'bdrm', 'bdtake', 'bdclaim', 'bddrop', 'ctpost', 'ctcancel', 'cttake', 'ctdrop', 'ctclaim', 'ctdeliver', 'ctcollect']);   // ct*: SBX-4 contracts
 function owBoardNews(p) {
   const W = ONW; if (!W) return;
   if (p.k === 'escort') { if (p.msg) log(p.msg, p.ph === 'nerve' || p.ph === 'ended' ? '#ffb070' : '#ffe08a'); if (PANEL === 'board' && BDS.at) owSend('board', { op: 'read', at: BDS.at }); return; }
   if (!p.town || !Array.isArray(p.posts)) return; BDS.v = p; if (p.msg) log(p.msg, '#ffe08a');
+  if (p.msg && /contract is posted/.test(p.msg)) Object.assign(BDS.cf, { reward: '', qty: '', n: '', target: '', note: '' });   // SBX-4: the form is cleared once the clerk has it
   if (PANEL === 'board') { if (p.msg && /pinned/.test(p.msg)) BDS.comp = { title: '', text: '' }; renderPanel(true); } else openPanel('board');
 }
 function owBoardAct(a, d) {
@@ -30410,6 +30595,10 @@ function owBoardAct(a, d) {
   if (a === 'bdtake') return owSend('counter', { op: 'escort', at, act: 'take', offer: String(d.o) });
   if (a === 'bdclaim') return owSend('counter', { op: 'escort', at, act: 'claim' });
   if (a === 'bddrop') return owSend('counter', { op: 'escort', at, act: 'drop' });
+  /* SBX-4: contracts and bounties; the server answers with the board again (or a refusal) */
+  if (a === 'ctpost') { const o = ctVals(); return owSend('contract', Object.assign({ op: 'post', at }, o)); }
+  if (a === 'ctcollect') return owSend('contract', { op: 'collect', at });
+  if (['ctcancel', 'cttake', 'ctdrop', 'ctclaim', 'ctdeliver'].includes(a)) return owSend('contract', { op: a.slice(2) === 'deliver' ? 'deliver' : a.slice(2), at, id: String(d.id) });
 }
 
 /* MP-08a (server/src/world/ignore.ts): ignoring another player's speech. The list is the server's (welcome character.ignores,

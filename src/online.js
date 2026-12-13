@@ -1074,7 +1074,7 @@ const OW_ACTIONS = new Set(['sprint', 'map', 'mapfit', 'mapall', 'scrclose', 'ro
    the lesson length) or already speaks to the server itself when online (ships: src/ships.js shipOn*; vendors: src/vendors-ui.js vnSend).
    The click filter below holds every action it does not know, so these never ran online: no ship could be placed, no vendor hired or
    bought from, no book or dye tub opened, and a phone could not speak. A new online-aware button goes here (or into its own set). */
-const OW_PAGE_ACTS = new Set(['speak', 'trto', 'skview', 'skgrp', 'bagstyle', 'chardetails', 'csub', 'jtab', 'ipclose', 'ipcmp', 'ipmore', 'kbset', 'dsread',
+const OW_PAGE_ACTS = new Set(['speak', 'ctkind', 'trto', 'skview', 'skgrp', 'bagstyle', 'chardetails', 'csub', 'jtab', 'ipclose', 'ipcmp', 'ipmore', 'kbset', 'dsread',
   'dtub', 'bopen', 'bgo',   // UOR-1c / UOR-9b: opening a dye tub or a book, turning its pages (the writes are OW_DYEBOOK_ACTS)
   'ship', 'shipbuy', 'shipsell', 'shiptake', 'shipstow',   // UOR-6 step 2
   'vnplace', 'vnbuy', 'vnpick', 'vnstock', 'vnprice', 'vntake', 'vngive', 'vncollect', 'vnrename', 'vndismiss',   // UOR-4a
@@ -1445,6 +1445,7 @@ function owCombat(p) {
   if (p.k === 'standards') return owStdNews(p);   // BW-06: where the town standards are
   if (p.k === 'btraps') return owTrapNews(p);   // BW-08b: the side traps this character can see
   if (p.k === 'board' || p.k === 'escort') return owBoardNews(p);   // UOR-9b / UOR-1d
+  if (p.k === 'contract') { if (p.msg) log(p.msg, '#ffe08a'); if (PANEL === 'board' && BDS.at) owSend('board', { op: 'read', at: BDS.at }); return; }   // SBX-4: a lapse, a bounty earned, a job done, a hunt kill
   if (p.k === 'guide') return owGuideNews(p);   // UOR-9c: Greenhand guides
   if (p.k === 'help') return owHelpNews(p);   // MP-08d: your help page and the journey to town
   if (p.k === 'ignore') { ONW.ignores = owIgnoreList(p.list); if (p.msg) log(p.msg, '#9fd0ff'); if (PANEL === 'menu') renderPanel(true); return; }   // MP-08a
@@ -2252,11 +2253,12 @@ function owGuildAct(a, d) {
    The page asks (board { op, at }) and draws the server's answer, combat { k: 'board', town, posts, trips, rest, esc }; a journey is
    taken, paid and dropped at the bank (counter { op: 'escort', at, act }). The traveller is an ordinary townsperson body that follows
    you (owFolkEnter), and the server holds every notice, every fee and every ounce of nerve. */
-const OW_BOARD_ACTS = new Set(['bdopen', 'bdpin', 'bdrm', 'bdtake', 'bdclaim', 'bddrop']);
+const OW_BOARD_ACTS = new Set(['bdopen', 'bdpin', 'bdrm', 'bdtake', 'bdclaim', 'bddrop', 'ctpost', 'ctcancel', 'cttake', 'ctdrop', 'ctclaim', 'ctdeliver', 'ctcollect']);   // ct*: SBX-4 contracts
 function owBoardNews(p) {
   const W = ONW; if (!W) return;
   if (p.k === 'escort') { if (p.msg) log(p.msg, p.ph === 'nerve' || p.ph === 'ended' ? '#ffb070' : '#ffe08a'); if (PANEL === 'board' && BDS.at) owSend('board', { op: 'read', at: BDS.at }); return; }
   if (!p.town || !Array.isArray(p.posts)) return; BDS.v = p; if (p.msg) log(p.msg, '#ffe08a');
+  if (p.msg && /contract is posted/.test(p.msg)) Object.assign(BDS.cf, { reward: '', qty: '', n: '', target: '', note: '' });   // SBX-4: the form is cleared once the clerk has it
   if (PANEL === 'board') { if (p.msg && /pinned/.test(p.msg)) BDS.comp = { title: '', text: '' }; renderPanel(true); } else openPanel('board');
 }
 function owBoardAct(a, d) {
@@ -2269,6 +2271,10 @@ function owBoardAct(a, d) {
   if (a === 'bdtake') return owSend('counter', { op: 'escort', at, act: 'take', offer: String(d.o) });
   if (a === 'bdclaim') return owSend('counter', { op: 'escort', at, act: 'claim' });
   if (a === 'bddrop') return owSend('counter', { op: 'escort', at, act: 'drop' });
+  /* SBX-4: contracts and bounties; the server answers with the board again (or a refusal) */
+  if (a === 'ctpost') { const o = ctVals(); return owSend('contract', Object.assign({ op: 'post', at }, o)); }
+  if (a === 'ctcollect') return owSend('contract', { op: 'collect', at });
+  if (['ctcancel', 'cttake', 'ctdrop', 'ctclaim', 'ctdeliver'].includes(a)) return owSend('contract', { op: a.slice(2) === 'deliver' ? 'deliver' : a.slice(2), at, id: String(d.id) });
 }
 
 /* MP-08a (server/src/world/ignore.ts): ignoring another player's speech. The list is the server's (welcome character.ignores,

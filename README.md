@@ -233,6 +233,20 @@ it lacks (factors 0.8 to 1.25, never past the market's ×1.5 top), so carrying o
   purse (D-03 unchanged).
 - `?gaps=off` turns the gaps off offline. Design: `docs/design/TOWN_TRADE.md`.
 
+## vNEXT — Contracts and bounties on the notice boards (SBX-4)
+
+Every town's notice board now carries contracts. Online, players post a **delivery** (any tradeable goods to any town's bank: a
+craft or fetch order too), a **hunt** (slay N of a creature, taken up and claimed at the board) or a **bounty** on a murderer's head
+(owner decision: only on a red). The bank holds the reward in escrow from the moment it is posted and pays it only to whoever does
+the job, or back to the poster when the contract lapses (7 days) or is taken down; a 5 % posting fee (at least 10 gold) is a gold
+sink. What the bank keeps for you (rewards back, bounties earned, goods delivered) is collected at any bank. Offline, the townsfolk
+post three jobs a town a day. Design `docs/design/CONTRACTS.md`, server `docs/server/CONTRACTS.md`; the escrow had an independent
+security review (one high and three medium findings fixed or documented).
+
+- `tests/server/unit/contracts.test.ts` — the rules, the escrow online (deliveries, hunts, bounties, lapsing, cancelling,
+  collecting), the one-writer rule of the row, the undo of a failed command, the saved row and the protocol.
+- `tests/magery-smoke/contracts.js` — the townsfolk's contracts offline in Chrome (part of `tests/magery-smoke/run.py`).
+
 ## v0.294 — Road quests: mid-level work in Mynoc, Vespar, Brackenwold, Moonglen and the outer fields
 
 Owner approved ("Tak zrób", 2026-12-13): the starter lessons cover Abeerdoom well, so this pack sends characters with some skill out
