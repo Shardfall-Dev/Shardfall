@@ -34,6 +34,8 @@
   H.KEYS_AT_PLACING = 2;   // one in the pack, one in the bank
   H.REKEY_FEE = 500;
   H.looseCap = 125;        // loose stacks inside one house
+  H.RUINS_LIFE_S = 3600;   // how long a fallen house's ruins lie before they crumble (owner call 2026-12-13: 1 hour; the owner is usually away when it falls)
+  H.RUINS_PREFIX = 'ruins of ';
   H.DAY = 86400; H.WEEK = 7 * H.DAY;
   H.upkeepRate = 0.04;     // of the deed price, a week (owner, 2026-12-11: "need maintenance fee")
   H.prepayWeeks = 8;
@@ -136,6 +138,10 @@
   H.view = (h, now) => ({ id: h.id, plan: h.plan, x: h.x, y: h.y, side: h.side, name: h.name, owner: h.ownerName, cond: h.up ? H.condition(h.up, now).n : H.FEE_STAGES[0].n, door: h.doorOpen ? 1 : 0 });   // door (MP-08h-03): 1 while the door stands open
   /* a house's name on its sign: printable, at most NAME_MAX, never empty (the plan's name with the owner's) */
   H.cleanName = (s, fallback) => { const t = String(s == null ? '' : s).normalize('NFC').replace(/[\u0000-\u001f\u007f<>]/g, '').replace(/\s+/g, ' ').trim().slice(0, H.NAME_MAX); return t || String(fallback || 'A house').slice(0, H.NAME_MAX); };
+  /* a house's default name ("Halden's timber cottage", what placing gives it) */
+  H.defaultName = (ownerName, planId) => { const p = H.plan(planId); return p ? H.cleanName(String(ownerName || '') + '\'s ' + p.n.toLowerCase(), p.n) : null; };
+  /* owner call 2026-12-13 (playtest): when a house changes hands, a default name follows the new owner; a name someone chose stays */
+  H.nameAfter = (name, oldOwner, newOwner, planId) => name === H.defaultName(oldOwner, planId) ? H.defaultName(newOwner, planId) : name;
 
   /* ---- the housing mask (section 4.1): one byte per tile, 0 where a footprint tile (or its margin) may stand, else the first
      fixed reason it may not. Exported by tools/export-world.py into resources.json `housing`. ---- */

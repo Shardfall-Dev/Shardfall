@@ -200,6 +200,22 @@ Progress saves to the browser's local storage. If a save cannot be read, the sta
 - `tests/gm-smoke/clips.py` — gear graphics beyond idle (Stage 6b) in Chrome: every weapon, armour set, clip, direction and body through the real renderer; art gaps graded against `tests/gm-smoke/clips_baseline.json`: `python3 tests/gm-smoke/clips.py Shardfall_v0.131.html [chrome] [--shots DIR] [--update-baseline]`
 - `tests/los-smoke/run.py` — line of sight in Chrome through real mouse, touch and key events at desktop and phone sizes: a held spell (at a creature and at the ground), a bow shot, the Attack button's aim assist and the Q target cycle are refused behind a wall and work in the open, with the wall both placed by the test and a real building wall found in the world: `python3 tests/los-smoke/run.py Shardfall_v0.120.html`
 
+## v0.292 — Houses: deeds paid from the bank too, ruins lie an hour, a default name follows the new owner
+
+Three calls from the online playtest of v0.287 (owner's standing rule: the recommended option), recorded in
+`docs/STANDING_DECISIONS.md` "Houses: three playtest calls":
+
+- **Deeds from the bank**: the architect takes a deed's (or a vendor contract's) price from the backpack, then the bank
+  (`server/src/world/economy.ts buyDeed`), as the lock change does; carrying 30,000 gold in coin was 30 kg. The journal row splits the
+  pack and bank parts. Tested live: 26,646 from the pack and 3,354 from the bank.
+- **Ruins lie an hour**: a fallen house's piles last `SF_HOUSING.RUINS_LIFE_S` (3,600 s, was 10 minutes), also through a restart
+  (`server/src/world/ground.ts` knows a `ruins of ` pile; an ordinary pile is still held to its 10 minutes).
+- **House names**: when a house is given or sold, a name that is still the old owner's default ("Halden's timber cottage") becomes the
+  new owner's; a chosen name stays (`SF_HOUSING.defaultName`, `nameAfter`; put back if the database refuses the transfer). Tested live: a
+  gift renamed it "Wrenna's timber cottage".
+- Tests: `tests/server/unit/housing.test.ts` (bank payment, names on gift, sale and a refused transfer, a kept custom name, the ruins'
+  hour), `tests/server/unit/ground.test.ts` (the ruins keep their hour through a restart). Player wiki updated.
+
 ## v0.291 — Online playtest of houses, riding, taming and pet trading: four fixes
 
 Two real browser clients (a desktop and a phone) played tonight's online features end to end against a local server, with server

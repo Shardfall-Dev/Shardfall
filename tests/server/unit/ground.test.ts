@@ -17,6 +17,7 @@ import { MemoryWorldStore, isFenced } from '../../../server/src/world/store';
 import { loadEconomy } from '../../../server/src/world/economy';
 import { GROUND, worldSecond } from '../../../server/src/world/ground';
 import { ITEMS } from '../../../server/src/world/items';
+import HS = require('../../../shared/housing');
 
 const ROOT = path.join(__dirname, '..', '..', '..');
 const T = loadTerrain(ROOT); const DATA = loadPopulation(ROOT, T); const SIM = adapter.loadSim(); const R = adapter.load(); const SF = R.SF; const CR = SF.CREATION;
@@ -65,6 +66,19 @@ test('a pile, a body and creature remains come back after a restart under their 
   // new ids never repeat the restored ones
   const b = join(B.w, 'Ivo'); b.s.x += 5; assert.equal(B.w.item('Ivo', { op: 'drop', item: goldOf(b).sid, qty: 1 }), null);
   const fresh = [...B.w.remains.values()].filter(r => r.pile && r.id !== pile.id); assert.equal(fresh.length, 1); assert.ok(![pile.id, corpse.id].includes(fresh[0].id));
+});
+
+test('owner call 2026-12-13: a fallen house\'s ruins keep their hour through a restart; an ordinary pile is still held to its 10 minutes', async () => {
+  const store = new MemoryWorldStore(), clock = { ms: NOON }; const A = await server(store, clock);
+  const a = join(A.w, 'Tess'); const g = goldOf(a);
+  const ruins = (A.w as any).addRemains(REALM, { name: HS.RUINS_PREFIX + 'Tess\'s timber cottage', items: [Object.assign(SF.newItem('gold', 30, null), { sid: crypto.randomUUID() })], x: spot.x + 2, y: spot.y, sect: 0, life: HS.RUINS_LIFE_S, pile: true });
+  assert.equal(A.w.item('Tess', { op: 'drop', item: g.sid, qty: 40 }), null); const pile = [...A.w.remains.values()].find(r => r.pile && r.id !== ruins.id)!;
+  run(A.w, 20); clock.ms += 20_000; await A.living.save(); clock.ms += 60_000;
+  const B = await server(store, clock);
+  const r2 = [...B.w.remains.values()].find(r => r.id === ruins.id)!, p2 = [...B.w.remains.values()].find(r => r.id === pile.id)!;
+  assert.ok(r2 && p2, 'both back');
+  assert.ok(Math.abs((r2.expires - B.w.now) - (HS.RUINS_LIFE_S - 20)) <= 1, 'the ruins keep what they had left of the hour: ' + (r2.expires - B.w.now));
+  assert.ok(Math.abs((p2.expires - B.w.now) - (ITEMS.pileLife - 20)) <= 1);
 });
 
 test('a body gets at least GROUND.bodyGrace after a restart; remains whose time ran out before the save stay gone', async () => {
