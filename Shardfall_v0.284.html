@@ -5,7 +5,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="screen-orientation" content="landscape">
-<title>Shardfall v0.283</title>
+<title>Shardfall v0.284</title>
 
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@400;600;700&family=Alegreya+Sans:wght@400;500;700&family=Cinzel:wght@600;700&display=swap" rel="stylesheet">
@@ -7083,6 +7083,59 @@ const ENV_COL={"wall_saltstone_x": [[0, -0.075, 1, 0.075]], "wall_saltstone_z": 
     if (c.unpaid) return 'Your ' + name + where + ' owes ' + c.unpaid + ' week' + (c.unpaid > 1 ? 's' : '') + ' of upkeep (' + c.owed.toLocaleString('en-GB') + ' gold).' + days;
     return 'Your ' + name + where + ' has not seen its owner in ' + Math.floor((now - h.visited) / H.DAY) + ' days.' + days;
   };
+
+  /* ---- MP-08h-04: contents (section 6). A house holds lock downs (an item fixed where it was set down: nobody picks it up, moves
+     it or steals it; the owner or a co-owner releases it into their backpack) and secure containers (a container locked down with an
+     access level; what is put in it is opened, put and taken only by those the level lets in, checked by the server every time). A
+     secure container counts against the plan's secures, not its lock downs; its contents count against its own STORE.BOX. Nothing in a
+     house is in anyone's save: the house keeps it (game.house_items). ---- */
+  H.STORE = {
+    BOX: 125,                  // stacks one secure container holds
+    REACH: 2.5,                // metres from a lock down or a secure container to release, open, put or take
+    BOXES: ['lockbox'],        // the containers that may be secured (more with the house fittings, MP-08h-10)
+    ACCESS: 'coowner'          // a new secure container's access level
+  };
+  H.isBox = it => !!it && H.STORE.BOXES.includes(it.id);
+  /* how many lock downs and secures a house's contents use. list: [{ st: 'down' | 'secure' | 'in' }] */
+  H.storeUsed = list => { let down = 0, secure = 0; for (const t of list || []) { if (!t) continue; if (t.st === 'down') down++; else if (t.st === 'secure') secure++; } return { down, secure }; };
+  /* whether an item (as the game holds it, and its definition) may go into a house at all: goods only (gold and bank notes belong in
+     the bank: the supply audit counts coin with characters, vendors and banks), tradeable (a co-owner can take it back out), empty */
+  H.storeItemRefusal = (it, def) => {
+    if (!it || !def) return 'That cannot be stored.';
+    if (it.id === 'gold' || it.id === 'bank_note' || def.cat === 'coin') return 'Gold belongs in the bank.';
+    if (!def.trade) return 'That cannot be left in a house.';
+    if (Array.isArray(it.items) && it.items.length) return 'Empty it first.';
+    return null;
+  };
+  /* locking down (secure: as a secure container). o: { role, inside (standing on the floor), dead, pending (the house is not saved
+     yet), neglected (H.condition noNewLockdowns), used (H.storeUsed), plan (id), it, def, secure } */
+  H.downRefusal = o => {
+    if (!o) return 'You cannot do that here.';
+    if (o.dead) return 'The dead cannot do that.';
+    if (!H.may(o.role, o.secure ? 'secure' : 'down')) return 'Only the owner or a co-owner may ' + (o.secure ? 'secure containers' : 'lock things down') + ' here.';
+    if (o.pending) return 'The house is still being saved. Try again in a moment.';
+    if (!o.inside) return 'Step inside the house first.';
+    if (o.neglected) return 'The house owes three weeks of upkeep: nothing more can be locked down until it is paid.';
+    const p = H.plan(o.plan), u = o.used || { down: 0, secure: 0 }; if (!p) return 'This house has no plan.';
+    const why = H.storeItemRefusal(o.it, o.def); if (why) return why;
+    if (o.secure) {
+      if (!H.isBox(o.it)) return 'Only a container can be secured (a tinker\'s lockbox).';
+      if (u.secure >= p.secures) return 'This house holds ' + p.secures + ' secure container' + (p.secures === 1 ? '' : 's') + '.';
+    } else if (u.down >= p.lockdowns) return 'This house holds ' + p.lockdowns + ' lock downs.';
+    return null;
+  };
+  /* putting into a secure container: o: { role, access, inside, n (stacks in it), it, def, dead } */
+  H.putRefusal = o => {
+    if (!o) return 'You cannot do that here.';
+    if (o.dead) return 'The dead cannot do that.';
+    if (!H.secureOpen(o.role, o.access)) return 'That container is locked to you.';
+    if (!o.inside) return 'Step inside the house first.';
+    const why = H.storeItemRefusal(o.it, o.def); if (why) return why;
+    if (H.isBox(o.it)) return 'A container does not go inside another.';
+    if ((o.n || 0) >= H.STORE.BOX) return 'It is full (' + H.STORE.BOX + ').';
+    return null;
+  };
+  H.ACCESS_N = { owner: 'the owner', coowner: 'co-owners', friend: 'friends', anyone: 'anyone' };
 
   /* ---- player vendors (UOR-4a, docs/design/VENDORS.md): a hireling in its owner's house that sells the owner's goods while the
      owner is away. Bought as a contract from an architect; placed inside a house its owner or a co-owner holds; stocked by the one
@@ -20021,7 +20074,7 @@ function drawOverlay(camX, camY) {
   { const k = GT - (P.stairT ?? -9); if (k >= 0 && k < .55) { g.fillStyle = `rgba(0,0,0,${(1 - k / .55).toFixed(3)})`; g.fillRect(0, 0, VW, VH); } }   // a short fade from black after a stair (same map, no loading)
   for (const f of FX) { if (f.k !== 'txt') continue; const p = (GT - f.t0) / f.dur; const [x, y] = S(f.x, f.y); g.font = `bold 15px ${PXF}`; g.globalAlpha = 1 - p * p; g.lineWidth = 3; g.strokeStyle = '#000'; g.strokeText(f.t, x, y - 80 - p * 26); g.fillStyle = f.c; g.fillText(f.t, x, y - 80 - p * 26); g.globalAlpha = 1; }
   questMarkers(g, S);
-  if (typeof HSU !== 'undefined') { hsFrame(); if (HSU.on) hsDrawGhost(g, S); }   // MP-08h-02: the house's survey ghost; MP-08h-03: the House sign button (src/housing-ui.js)
+  if (typeof HSU !== 'undefined') { hsFrame(); hsDrawThings(g, S); if (HSU.on) hsDrawGhost(g, S); }   // MP-08h-04: lock downs where they stand   // MP-08h-02: the house's survey ghost; MP-08h-03: the House sign button (src/housing-ui.js)
   // ground-aim reticle preview
   if (AIM && AIM.pt) { const [x, y] = S(AIM.pt.x, AIM.pt.y); const ok = AIM.ok; g.strokeStyle = ok ? '#ffe08a' : '#ff5050'; g.lineWidth = 2; g.beginPath(); g.ellipse(x, y, AIM.r * HW * 1.41 / CAM.f, AIM.r * HH * 1.41 / CAM.f, 0, 0, 7); g.stroke(); g.setLineDash([4, 4]); g.beginPath(); g.ellipse(px, py, AIM.range * HW * 1.41 / CAM.f, AIM.range * HH * 1.41 / CAM.f, 0, 0, 7); g.stroke(); g.setLineDash([]); }
   // action bars under the player
@@ -26372,6 +26425,23 @@ if (typeof window !== 'undefined' && window.__GM) Object.assign(window.__GM, { i
    co-owner, someone inside who is neither), { op: 'rekey', id } (owner, H.REKEY_FEE gold from the backpack then the bank: a new
    lock and two new keys). The actor hears { op: 'done', id, msg } and a fresh { op: 'sign' }; whoever was listed hears { op:
    'listed', id, list, msg }; whoever is put out { op: 'ejected', id, msg, to }.
+   Since build vNEXT (MP-08h-04, lock downs and secure containers; no version change): a character standing on a house's floor hears
+   combat { k: 'house', op: 'things', id, t: [{ d, x, y, s? }] } (its lock downs and secure containers, s: 1, where they stand; no ids)
+   on coming in and whenever they change; nobody else is told. house { op: 'storage', id } reads the house's contents (within H.SIGN_REACH of the sign, or inside):
+   combat { k: 'house', op: 'storage', s: { id, role, inside, down, downCap, secure, secureCap, box, reach, neglected, items, boxes } }
+   (items: the lock downs, for the owner and co-owners; boxes: the secure containers { …item, x, y, acc, open, n, in? }: in, their
+   contents, only to those the access lets in, standing inside). Value commands (confirmed after commit): house { op: 'down', id, item }
+   and { op: 'secure', id, item, access? } (owner or co-owner, inside: the item from the backpack stays where you stand), { op:
+   'release', id, item } (back into the backpack), { op: 'access', id, box, access } ('owner' | 'coowner' | 'friend' | 'anyone'),
+   { op: 'put', id, box, item } and { op: 'take', id, item } (within H.STORE.REACH of the container, as its access allows). The actor
+   hears { op: 'done', id, msg } and a fresh { op: 'storage' }.
+   Since build vNEXT (MP-08h-05, upkeep and the fall; no version change): the sign's view carries up (owner and co-owners only):
+   { week (the weekly fee), purse, room (gold the purse still takes), weeks (prepay limit), unpaid, owed, due (days to the next
+   week), quiet (days since a visit), left (days before it falls, or null), noDown, debt, frozen }. Value commands from the sign
+   (owner or co-owner, confirmed after commit): house { op: 'prepay', id, gold? } (gold from the backpack into the upkeep purse,
+   at most up to room; all that fits when gold is left out) and { op: 'pay', id } (every unpaid week at once, backpack then bank).
+   combat { k: 'house', op: 'upkeep', id, msg, warn? } tells the owner and co-owners of a week paid, a week that could not be paid,
+   a warning at login (warn: 1), and the fall; a fallen house is { op: 'remove', id } for everyone, its contents in ruin piles.
    Since build vNEXT (UOR-4a, player vendors; no version change; docs/server/VENDORS.md): vendor { op: 'place', item, x, y } hires one
    from a contract in your backpack inside a house you own or co-own; vendor { op: 'open', at } (at: the vendor's nid) answers at once
    with combat { k: 'vendor', op: 'view', nid, id, name, owner, mine, quit, goods: [{ ...item, price, desc }], purse, and for the
@@ -26515,8 +26585,9 @@ if (typeof window !== 'undefined' && window.__GM) Object.assign(window.__GM, { i
   P.LORE_OPS = ['anatomy', 'evalint', 'forensic', 'spirit', 'beg'];   // MP-05-08d: the knowledge skills on a body (nid), Spirit Speak, Begging from a townsperson (nid)
   P.HIDE_OPS = ['hide', 'stealth', 'stop'];   // MP-05-08a: Hiding (0.7 s standing still), Stealth (quiet steps while hidden), stop a hiding attempt
   P.VENDOR_OPS = ['open', 'place', 'buy', 'stock', 'price', 'take', 'give', 'collect', 'rename', 'dismiss'];   // UOR-4a: player vendors (docs/server/VENDORS.md)
-  P.HOUSE_OPS = ['survey', 'place', 'sign', 'door', 'name', 'doors', 'list', 'unlist', 'eject', 'rekey'];   // MP-08h-02: survey, place; MP-08h-03: the sign, the door, the lists, eject, rekey (contents and upkeep ops come with MP-08h-04 to -06)
+  P.HOUSE_OPS = ['survey', 'place', 'sign', 'door', 'name', 'doors', 'list', 'unlist', 'eject', 'rekey', 'storage', 'down', 'release', 'secure', 'access', 'put', 'take', 'prepay', 'pay'];   // MP-08h-02: survey, place; MP-08h-03: the sign, the door, the lists, eject, rekey; MP-08h-04: the contents; MP-08h-05: the upkeep (prepay, pay)
   P.HOUSE_LISTS = ['coowners', 'friends', 'bans'];
+  P.HOUSE_ACCESS = ['owner', 'coowner', 'friend', 'anyone'];   // MP-08h-04: who opens a secure container (shared/housing.js H.ACCESS)
   P.THIEF_OPS = ['snoop', 'steal', 'stop'];   // MP-05-08b: look into someone's pack, steal from it (an item seen, or one at random), stop a steal under way
   P.CHEST_OPS = ['open', 'stop', 'search', 'untrap'];   // MP-05-09b: a chest beside you (open it, reopen it, or pick its lock), or stop picking; MP-05-09c: search (Detecting Hidden, no tile), untrap (Remove Trap on a chest's tile)
   P.IGNORE_OPS = ['add', 'remove'];   // MP-08a: ignore another character's speech, or stop ignoring it
@@ -26757,12 +26828,19 @@ if (typeof window !== 'undefined' && window.__GM) Object.assign(window.__GM, { i
         if (!P.isUuid(p.id)) return 'id must be a house id';
         const nid = () => Number.isSafeInteger(p.nid) && p.nid > 0;
         switch (p.op) {
-          case 'sign': case 'rekey': return onlyKeys(p, ['op', 'id']) ? null : p.op + ' takes id';
+          case 'sign': case 'rekey': case 'pay': return onlyKeys(p, ['op', 'id']) ? null : p.op + ' takes id';
+          case 'prepay': return onlyKeys(p, ['op', 'id', 'gold']) && (p.gold === undefined || (Number.isSafeInteger(p.gold) && p.gold > 0 && p.gold <= 1e9)) ? null : 'prepay takes id and gold (a whole number, optional)';   // MP-08h-05
           case 'door': case 'doors': return onlyKeys(p, ['op', 'id', 'open']) && typeof p.open === 'boolean' ? null : p.op + ' takes id and open (true or false)';
           case 'name': return onlyKeys(p, ['op', 'id', 'name']) && typeof p.name === 'string' && p.name.length <= 64 ? null : 'name takes id and name (text)';
           case 'list': return onlyKeys(p, ['op', 'id', 'list', 'nid']) && P.HOUSE_LISTS.includes(p.list) && nid() ? null : 'list takes id, list (' + P.HOUSE_LISTS.join(', ') + ') and nid';
           case 'unlist': return onlyKeys(p, ['op', 'id', 'list', 'ref']) && P.HOUSE_LISTS.includes(p.list) && typeof p.ref === 'string' && /^[0-9a-f]{16}$/.test(p.ref) ? null : 'unlist takes id, list and ref';
           case 'eject': return onlyKeys(p, ['op', 'id', 'nid']) && nid() ? null : 'eject takes id and nid';
+          /* MP-08h-04: the house's contents (item, box: item ids; access: who opens a secure container) */
+          case 'storage': return onlyKeys(p, ['op', 'id']) ? null : 'storage takes id';
+          case 'down': case 'release': case 'take': return onlyKeys(p, ['op', 'id', 'item']) && P.isUuid(p.item) ? null : p.op + ' takes id and item';
+          case 'secure': return onlyKeys(p, ['op', 'id', 'item', 'access']) && P.isUuid(p.item) && (p.access === undefined || P.HOUSE_ACCESS.includes(p.access)) ? null : 'secure takes id, item and access (' + P.HOUSE_ACCESS.join(', ') + ')';
+          case 'access': return onlyKeys(p, ['op', 'id', 'box', 'access']) && P.isUuid(p.box) && P.HOUSE_ACCESS.includes(p.access) ? null : 'access takes id, box and access (' + P.HOUSE_ACCESS.join(', ') + ')';
+          case 'put': return onlyKeys(p, ['op', 'id', 'box', 'item']) && P.isUuid(p.box) && P.isUuid(p.item) ? null : 'put takes id, box and item';
         }
         return 'unknown house op';
       }
@@ -27206,7 +27284,7 @@ if (typeof window !== 'undefined' && window.__GM) Object.assign(window.__GM, { i
   };
   return M;
 });
-const SF_RELEASE = {"build":"0.283","protocol":8,"rules":"8f9b3c1d0aadf788afe9338f459dda6bba5ccd7544480e60127db5aa795253f3"};
+const SF_RELEASE = {"build":"0.284","protocol":8,"rules":"4176a5ff7f51f024672ccc69e1e6866eec97ed5adeecd67104fe43dae5a4bb2a"};
 /* ---------- online play (Server Foundation v1): accounts, the online roster and the alpha presence lobby ----------
    The title screen offers Play Offline (the single-player game, saved in this browser, exactly as before) and Play Online.
    Online talks to the Shardfall server on the same origin (server/; docs/server/). It never reads or writes the offline save
@@ -28278,7 +28356,7 @@ const OW_PAGE_ACTS = new Set(['speak', 'trto', 'skview', 'skgrp', 'bagstyle', 'c
   'dtub', 'bopen', 'bgo',   // UOR-1c / UOR-9b: opening a dye tub or a book, turning its pages (the writes are OW_DYEBOOK_ACTS)
   'ship', 'shipbuy', 'shipsell', 'shiptake', 'shipstow',   // UOR-6 step 2
   'vnplace', 'vnbuy', 'vnpick', 'vnstock', 'vnprice', 'vntake', 'vngive', 'vncollect', 'vnrename', 'vndismiss']);   // UOR-4a
-const OW_HOUSE_ACTS = new Set(['hsuse', 'hsdoor', 'hsname', 'hsdoors', 'hsrekey', 'hslist', 'hsunlist', 'hseject']);   // src/housing-ui.js: online-only, sent by hsGo / hsSend
+const OW_HOUSE_ACTS = new Set(['hsuse', 'hsdoor', 'hsname', 'hsdoors', 'hsrekey', 'hslist', 'hsunlist', 'hseject', 'hsstore', 'hsdown', 'hssecure', 'hsrelease', 'hsacc', 'hsput', 'hstake', 'hspay', 'hsprepay']);   // MP-08h-05: the upkeep   // MP-08h-04: the storage window   // src/housing-ui.js: online-only, sent by hsGo / hsSend
 /* Options online (MP-05-09): only the settings that stay on this device (Reduced gore among them); saving, the character and keys stay offline */
 const OW_OPTIONS = new Set(['optgore', 'names', 'zoom', 'mute', 'music', 'mirror', 'sprintt', 'optscale', 'close']);
 const OW_KEYS_FIGHT = new Set([' ', 'Escape', 'Tab']);   // Tab: war / peace (v0.67)
@@ -30726,6 +30804,11 @@ function hsNews(p) {
     if (d) try { sndAt(p.open ? 'door.' + d.mat + '.open' : 'door.' + d.mat + '.close', { x: d.x + .1, y: d.y }, { key: 'door' + d.key }); } catch (e) { } return; }
   if (p.op === 'sign') { if (!p.s || typeof p.s.id !== 'string') return; HSU.sign = p.s; HSU.signErr = ''; if (typeof PANEL !== 'undefined' && PANEL === 'hsign') renderPanel(true); return; }
   if (p.op === 'done') { HSU.rekeyArm = false; if (p.msg) log(p.msg, '#7ee08a'); return; }
+  /* MP-08h-04: the house's lock downs and secure containers where they stand (everyone), and the storage window (you) */
+  if (p.op === 'things') { if (typeof p.id === 'string' && Array.isArray(p.t)) HSU.things.set(p.id, p.t.slice(0, 600)); return; }   // shown on coming in (may come before the house itself)
+  if (p.op === 'storage') { if (!p.s || typeof p.s.id !== 'string') return; HSU.store = p.s; HSU.storeErr = ''; if (typeof PANEL !== 'undefined' && PANEL === 'hstore') renderPanel(true); return; }
+  /* MP-08h-05: a week paid, a week that could not be paid, a warning at login, the fall */
+  if (p.op === 'upkeep') { if (p.msg) log(String(p.msg), p.warn || /fallen|owes|could not|not seen/.test(String(p.msg)) ? '#ffb070' : '#e8d8b0'); if (typeof PANEL !== 'undefined' && PANEL === 'hsign' && HSU.signFor === p.id) hsSend('house', { op: 'sign', id: p.id }); return; }
   if (p.op === 'listed' || p.op === 'ejected') { log(p.msg || '', p.op === 'listed' && p.list !== 'bans' ? '#7ee08a' : '#ffb070'); if (p.op === 'ejected' && typeof PANEL !== 'undefined' && PANEL === 'hsign') closePanel(); return; }
 }
 
@@ -30778,13 +30861,14 @@ function hsSignHtml(s, near) {
   let h = HSU.signErr ? `<p class="note" style="color:#ffb070" role="alert">${esc(HSU.signErr)}</p>` : '';
   h += `<div class="row"><span class="nm"><b>${esc(s.name)}</b><br><span class="note">${esc(s.plan)} of ${esc(s.owner)} · ${esc(s.cond)}</span></span></div>`;
   h += `<p class="note">${esc(roleN)} The doors are ${s.doors === 'open' ? 'open to anyone' : 'locked'}${s.key ? '; you carry a key' : ''}.${s.pending ? ' The house is still being saved.' : ''}</p>`;
-  h += `<div class="acts">${btn('hsdoor', s.door ? 'Shut the door' : 'Open the door')}</div>`;
+  h += `<div class="acts">${btn('hsdoor', s.door ? 'Shut the door' : 'Open the door')}${btn('hsstore', 'Storage')}</div>`;   /* MP-08h-04 */
   if (own) {
     h += '<div class="sec">House</div>';
     h += `<div class="row"><input id="hsname" maxlength="${SF_HOUSING.NAME_MAX}" value="${esc(s.name)}" aria-label="House name" style="flex:1;min-width:0;background:#140d08;border:1px solid #6f5631;color:#efe2c4;border-radius:5px;font:inherit;padding:5px">${btn('hsname', 'Rename')}</div>`;
     h += `<div class="acts">${btn('hsdoors', s.doors === 'open' ? 'Lock the doors' : 'Open doors to all', { o: s.doors === 'open' ? '0' : '1' })}${btn('hsrekey', HSU.rekeyArm ? 'Pay ' + s.fee + ' gold: change the locks' : 'Change the locks…', {}, HSU.rekeyArm ? 'ac' : '')}</div>`;
     h += `<p class="note">Changing the locks makes every old key useless (${s.fee} gold, backpack then bank) and gives you two new keys.</p>`;
   }
+  if (s.up) h += hsUpkeepHtml(s.up);   /* MP-08h-05 */
   if (s.lists) for (const l of ['coowners', 'friends', 'bans']) {
     const arr = s.lists[l] || []; if (!co && !arr.length) continue;
     h += `<div class="sec">${HS_LIST_N[l]} <span class="note">${arr.length}/${(s.caps || {})[l] || ''}</span></div>`;
@@ -30801,6 +30885,100 @@ function hsSignHtml(s, near) {
   return h;
 }
 PANELS.hsign = hsSignPanel;
+
+/* ---- MP-08h-04: what the house holds (docs/design/HOUSING.md section 6) ----
+   The sign window's Storage button opens a carved-wood window that shows what the server sent (house { op: 'storage' }): how many
+   lock downs and secure containers the house uses, and to the owner and co-owners every lock down (Release) and what in their backpack
+   can be locked down where they stand (Lock down; a lockbox can also be secured). A secure container shows its contents and the
+   backpack's goods (Put, Take) to those its access lets in, standing within reach; the owner and co-owners set who opens it. Lock
+   downs and secure containers are drawn where they stand while you are inside the house (the house's own fittings come with the art
+   batch, MP-08h-10). Every button is one house command; the server checks everything. */
+HSU.store = null; HSU.storeFor = null; HSU.storeErr = ''; HSU.things = new Map();   // things: house id → its lock downs where they stand, as last shown
+let hsIconImg = null;
+const hsStoreCur = () => HSU.store && HSU.store.id === HSU.storeFor ? HSU.store : null;
+function hsOpenStore(id) {
+  if (!ONW) return; HSU.storeFor = id; HSU.storeErr = ''; if (!HSU.store || HSU.store.id !== id) HSU.store = null;
+  if (!hsSend('house', { op: 'storage', id })) setTimeout(() => hsSend('house', { op: 'storage', id }), SF_HOUSING.OP_PACE_MS + 60);
+  uiOpen('hstore');
+}
+const hsReach = (o, r) => Math.hypot((+o.x || 0) - P.x, (+o.y || 0) - P.y) <= (r || SF_HOUSING.STORE.REACH);
+function hsStoreItem(o) { return Object.assign(SF.newItem(o.itemDef, o.qty), o.props || {}); }
+function hsStorePanel() {
+  if (!ONW) return null; const s = hsStoreCur(); if (!s) return ['House storage', '<p class="note">Looking around the house…</p>'];
+  return ['House storage', hsStoreHtml(s)];
+}
+/* the window's body (s: the server's storage view) */
+function hsStoreHtml(s) {
+  const HS = SF_HOUSING, co = s.role === 'owner' || s.role === 'coowner', R = s.reach || HS.STORE.REACH;
+  let h = HSU.storeErr ? `<p class="note" style="color:#ffb070" role="alert">${esc(HSU.storeErr)}</p>` : '';
+  h += `<p class="note">Lock downs ${s.down}/${s.downCap} · secure containers ${s.secure}/${s.secureCap}.${s.neglected ? ' The house owes upkeep: nothing more can be locked down.' : ''}</p>`;
+  if (!s.inside) h += '<p class="note">Step inside to use what the house holds.</p>';
+  for (const b of s.boxes || []) {
+    const it = hsStoreItem(b), near = hsReach(b, R);
+    h += `<div class="sec">${esc(iname(it))} <span class="note">${b.n}/${s.box} · opens for ${esc(HS.ACCESS_N[b.acc] || b.acc)}</span></div>`;
+    if (co) h += `<div class="acts">${HS.ACCESS.filter(x => x !== b.acc && (x !== 'owner' || s.role === 'owner')).map(x => btn('hsacc', 'For ' + HS.ACCESS_N[x], { b: b.id, x })).join('')}</div>`;
+    if (!b.open) { h += '<p class="note">Locked to you.</p>'; continue; }
+    if (!near) h += '<p class="note">Walk up to it to put things in or take them out.</p>';
+    h += (b.in || []).map(o => { const t = hsStoreItem(o); return `<div class="row">${rowIcon(t)}<span class="nm">${esc(iname(t))}</span>${near ? btn('hstake', 'Take', { s: o.id }) : ''}</div>`; }).join('') || '<p class="note">Empty.</p>';
+    if (near) {
+      const goods = P.pack.items.filter(i => i && i.sid && !HS.putRefusal({ role: s.role, access: b.acc, inside: true, n: 0, it: i, def: SF.ITEMS[i.id] }));
+      if (goods.length) h += `<p class="note">Put in from your backpack:</p>` + goods.map(i => `<div class="row">${rowIcon(i)}<span class="nm">${esc(iname(i))}</span>${btn('hsput', 'Put', { b: b.id, s: i.sid })}</div>`).join('');
+    }
+    if (co && near && !b.n) h += `<div class="acts">${btn('hsrelease', 'Release the container', { s: b.id })}</div>`;
+  }
+  if (co) {
+    h += `<div class="sec">Locked down <span class="note">${s.down}/${s.downCap}</span></div>`;
+    h += (s.items || []).map(o => { const t = hsStoreItem(o); return `<div class="row">${rowIcon(t)}<span class="nm">${esc(iname(t))}</span>${hsReach(o, R) ? btn('hsrelease', 'Release', { s: o.id }) : '<span class="note">walk up to it</span>'}</div>`; }).join('') || '<p class="note">Nothing yet.</p>';
+    if (s.inside) {
+      const used = { down: s.down, secure: s.secure };
+      const goods = P.pack.items.filter(i => i && i.sid && !HS.storeItemRefusal(i, SF.ITEMS[i.id]));
+      h += '<div class="sec">From your backpack</div><p class="note">A lock down stays where you stand: nobody picks it up or steals it. A secured lockbox keeps things for the people you choose.</p>';
+      h += goods.map(i => { const d = SF.ITEMS[i.id], dn = !HS.downRefusal({ role: s.role, inside: true, plan: HSU.houses.get(s.id) ? HSU.houses.get(s.id).v.plan : '', used, it: i, def: d });
+        const sc = HS.isBox(i) && !HS.downRefusal({ role: s.role, inside: true, plan: HSU.houses.get(s.id) ? HSU.houses.get(s.id).v.plan : '', used, it: i, def: d, secure: true });
+        return dn || sc ? `<div class="row">${rowIcon(i)}<span class="nm">${esc(iname(i))}</span>${dn ? btn('hsdown', 'Lock down', { s: i.sid }) : ''}${sc ? btn('hssecure', 'Secure', { s: i.sid }) : ''}</div>` : ''; }).join('') || '<p class="note">Nothing in your backpack can be locked down.</p>';
+    }
+  }
+  return h;
+}
+PANELS.hstore = hsStorePanel;
+const hsStoreGo = p => { const s = hsStoreCur(); if (!s) return; HSU.storeErr = ''; if (!hsSend('house', Object.assign({ id: s.id }, p))) { HSU.storeErr = 'A moment…'; renderPanel(true); } };
+ACT.hsstore = () => { const s = hsCur(); if (s) hsOpenStore(s.id); };
+/* MP-08h-05: the upkeep (owner and co-owners): the weekly fee, the purse and what it covers, arrears, the visit clock */
+function hsUpkeepHtml(u) {
+  const g = n => Number(n || 0).toLocaleString('en-GB'), wk = Math.max(1, +u.week || 1), cover = Math.floor((+u.purse || 0) / wk);
+  let h = '<div class="sec">Upkeep</div>';
+  if (u.frozen) h += '<p class="note">Upkeep is paused on this server.</p>';
+  h += `<div class="row"><span class="nm">Weekly fee</span><span class="v">${g(u.week)} gold</span></div>`;
+  h += `<div class="row"><span class="nm">Upkeep purse</span><span class="v">${g(u.purse)} gold (${cover} week${cover === 1 ? '' : 's'})</span></div>`;
+  h += `<p class="note">The next week falls due in ${u.due} day${u.due === 1 ? '' : 's'}. It is paid from the purse first, then from your bank${u.debt ? '; ' + g(u.debt) + ' gold is owed from your bank and leaves it when you next come in' : ''}.</p>`;
+  if (u.unpaid) h += `<p class="note" style="color:#ffb070" role="alert">${u.unpaid} week${u.unpaid === 1 ? '' : 's'} unpaid: ${g(u.owed)} gold.${u.noDown ? ' Nothing more can be locked down until it is paid.' : ''}${u.left !== null && u.left !== undefined ? ' The house falls in ' + u.left + ' day' + (u.left === 1 ? '' : 's') + ' unless it is paid.' : ''}</p><div class="acts">${btn('hspay', 'Pay ' + g(u.owed) + ' gold now')}</div>`;
+  if (u.quiet >= 30) h += `<p class="note" style="color:#ffb070">Nobody who keeps the house has come by in ${u.quiet} days. A visit by the owner or a co-owner keeps it standing (it falls after 90).</p>`;
+  if (u.room > 0) h += `<div class="acts">${btn('hsprepay', 'Fill the purse (' + g(Math.min(u.room, typeof SF !== 'undefined' && P && P.pack ? SF.count(P.pack, 'gold') : u.room)) + ' gold)')}${u.room >= wk ? btn('hsprepay', 'Add one week (' + g(wk) + ')', { g: String(wk) }) : ''}</div>`;
+  h += `<p class="note">The purse takes up to ${u.weeks} weeks ahead, from your backpack. A house falls after four unpaid weeks, or ninety days without a visit; what it held then lies in its ruins for anyone to take.</p>`;
+  return h;
+}
+ACT.hspay = () => { const s = hsCur(); if (s) hsGo({ op: 'pay', id: s.id }); };
+ACT.hsprepay = d => { const s = hsCur(); if (!s) return; const n = parseInt(d && d.g, 10); hsGo(Number.isSafeInteger(n) && n > 0 ? { op: 'prepay', id: s.id, gold: n } : { op: 'prepay', id: s.id }); };
+ACT.hsdown = d => hsStoreGo({ op: 'down', item: String(d.s) });
+ACT.hssecure = d => hsStoreGo({ op: 'secure', item: String(d.s) });
+ACT.hsrelease = d => hsStoreGo({ op: 'release', item: String(d.s) });
+ACT.hsacc = d => hsStoreGo({ op: 'access', box: String(d.b), access: String(d.x) });
+ACT.hsput = d => hsStoreGo({ op: 'put', box: String(d.b), item: String(d.s) });
+ACT.hstake = d => hsStoreGo({ op: 'take', item: String(d.s) });
+/* each frame (game.js drawOverlay): the lock downs and secure containers of the house you stand in, drawn where they stand */
+function hsDrawThings(g, S) {
+  if (!ONW || !P || typeof BAG_ICONS === 'undefined') return; const fx = Math.floor(P.x), fy = Math.floor(P.y);
+  let rec = null; for (const r of HSU.houses.values()) if (SF_HOUSING.inside(r.rs, fx, fy)) { rec = r; break; }
+  const t = rec && HSU.things.get(rec.v.id); if (!t || !t.length) return;
+  if (!hsIconImg) { hsIconImg = new Image(); hsIconImg.src = BAG_ICONS.src; }
+  if (!hsIconImg.complete) return;
+  for (const o of t) {
+    const r = BAG_ICONS.rect[o.d] || (SF.ITEMS[o.d] && SF.ITEMS[o.d].icon && BAG_ICONS.rect[SF.ITEMS[o.d].icon]); if (!r) continue;
+    const [x, y] = S(+o.x, +o.y), z = 30 / CAM.f;
+    g.globalAlpha = .95; g.drawImage(hsIconImg, r[0], r[1], r[2], r[3], x - z / 2, y - z * .85, z, z); g.globalAlpha = 1;
+    if (o.s) { g.strokeStyle = '#f0c94a'; g.lineWidth = 1.5; g.strokeRect(x - z / 2 - 1, y - z * .85 - 1, z + 2, z + 2); }
+  }
+}
 const hsCur = () => HSU.sign && HSU.sign.id === HSU.signFor ? HSU.sign : null;
 const hsGo = p => { HSU.signErr = ''; if (!hsSend('house', p)) { HSU.signErr = 'A moment…'; renderPanel(true); } };
 ACT.hsdoor = () => { const s = hsCur(), r = s && HSU.houses.get(s.id); if (!r) return; if (r.door && Math.hypot(hsDoorMid(r.door)[0] - P.x, hsDoorMid(r.door)[1] - P.y) <= 2.2) hsUseDoor(r); else log('Walk up to the door.'); };
@@ -30811,7 +30989,8 @@ ACT.hslist = d => { const s = hsCur(); if (s) hsGo({ op: 'list', id: s.id, list:
 ACT.hsunlist = d => { const s = hsCur(); if (s) hsGo({ op: 'unlist', id: s.id, list: d.l, ref: String(d.r) }); };
 ACT.hseject = d => { const s = hsCur(); if (s) hsGo({ op: 'eject', id: s.id, nid: +d.n }); };
 /* a refusal from the server (combat { k: 'refused', what: 'house' }): placing may be tried again; the sign shows why */
-function hsRefused(reason) { HSU.placing = false; hsBarRender(); if (typeof PANEL !== 'undefined' && PANEL === 'hsign') { HSU.signErr = String(reason || ''); HSU.rekeyArm = false; renderPanel(true); } }
+function hsRefused(reason) { HSU.placing = false; hsBarRender(); if (typeof PANEL !== 'undefined' && PANEL === 'hsign') { HSU.signErr = String(reason || ''); HSU.rekeyArm = false; renderPanel(true); }
+  if (typeof PANEL !== 'undefined' && PANEL === 'hstore') { HSU.storeErr = String(reason || ''); renderPanel(true); } }   // MP-08h-04
 
 /* ---- the carved-wood bar under the ghost ---- */
 function hsBarRender() {
@@ -30841,7 +31020,7 @@ ACT.hsuse = d => hsStart(d.u);
 /* for the browser suite (tests/housing-smoke): what a house adds to the world, counted */
 function hsCounts() { let pc = 0, ec = 0, dk = 0, t = 0; for (const a of PIECES.values()) pc += a.length; for (const a of ECOL.values()) ec += a.length; for (const a of DOORK.values()) dk += a.length; for (let i = 0; i < map.length; i += 7) t = (t * 31 + map[i]) >>> 0; return [pc, ec, LIGHTS.length, KBUILD.length, BUILD.length, DOORS.length, dk, t]; }
 const hsFloorAt = (x, y) => map[y * W + x] === T.FL;
-if (window.__SF) Object.assign(window.__SF, { HSU, hsBuild, hsUnbuild, hsSetAll, hsSpot, hsKey, hsTurn, hsPlan, hsStop, hsBarRender, hsBagBtn, hsCounts, hsFloorAt, KBUILD, DOORS, hsNews, hsDoorShow, hsSignPanel, hsSignHtml, hsSignNear, hsNearDoor, hsFrame, hsRecollide });
+if (window.__SF) Object.assign(window.__SF, { HSU, hsBuild, hsUnbuild, hsSetAll, hsSpot, hsKey, hsTurn, hsPlan, hsStop, hsBarRender, hsBagBtn, hsCounts, hsFloorAt, KBUILD, DOORS, hsNews, hsDoorShow, hsSignPanel, hsSignHtml, hsSignNear, hsNearDoor, hsFrame, hsRecollide, hsStoreHtml, hsStorePanel, hsOpenStore, hsDrawThings });
 /* ---------- UOR-4a: player vendors on the client (docs/design/VENDORS.md, docs/server/VENDORS.md) ----------
    Online only (houses stand only in the online world). A vendor contract's bag button places a vendor where you stand, inside a
    house you own or co-own. A vendor is a keeper (counter 'vendor'): tap it or press the interact key beside it to open its window,

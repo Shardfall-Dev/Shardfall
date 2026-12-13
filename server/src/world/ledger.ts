@@ -12,7 +12,7 @@
    each holder gained or lost (a character id, or 'ground'), so the sum of gold over a realm is the gold that exists there
    and the sum of moves per holder is what that holder has (auditSupply checks both against the database).
    Sources: opening (the gold that existed before the journal), starter, loot, shop_sell (paid from the shop's purse: owner
-   decision D-03, server/src/world/purses.ts), quest (an optional quest's purse, once per character, MP-05-10), escort (the fee of an escort journey, paid at the destination's bank, UOR-1d), begging (a townsperson's purse, MP-05-08d), reconcile (+). Sinks: shop_buy, training, guild_found (founding a guild, MP-08c), housing (a house deed or vendor contract from an architect, MP-08h-02, UOR-4a), vendor_wage (a hired vendor's daily wage, UOR-4a), decay, purge, quarantine (MP-02-05), plunder (raiders of Brigand's Rest carry goods off the ground: back as loot where one falls, MP-04-01c), scavenge (an adventurer loots its own kill: back as loot on its body, MP-04-04e), reconcile (−). UOR-6: ship_buy (a sink) and ship_sell (a source) at the shipwright.
+   decision D-03, server/src/world/purses.ts), quest (an optional quest's purse, once per character, MP-05-10), escort (the fee of an escort journey, paid at the destination's bank, UOR-1d), begging (a townsperson's purse, MP-05-08d), reconcile (+). Sinks: shop_buy, training, guild_found (founding a guild, MP-08c), housing (a house deed or vendor contract from an architect, MP-08h-02, UOR-4a; the weekly upkeep and arrears, MP-08h-05: a house's upkeep purse is the holder 'house:<id>', a prepayment a move into it), vendor_wage (a hired vendor's daily wage, UOR-4a), decay, purge, quarantine (MP-02-05), plunder (raiders of Brigand's Rest carry goods off the ground: back as loot where one falls, MP-04-01c), scavenge (an adventurer loots its own kill: back as loot on its body, MP-04-04e), reconcile (−). UOR-6: ship_buy (a sink) and ship_sell (a source) at the shipwright.
    UOR-1a: a bank note written at a bank is note_write (a sink: its gold leaves the supply into the note) and cashed note_cash (a
    source of the same amount); auditSupply reports the notes written, cashed and held, so no note ever makes gold.
    Gold sinks (2026-12-12): a paid repair at a crafting keeper is repair, a sink.
@@ -126,6 +126,10 @@ export async function heldGold(c: { query(q: string, v: unknown[]): Promise<{ ro
   /* UOR-4a: each player vendor's gold, as its saved row holds it (holder 'vendor:<id>', vendors.ts) */
   const vend = (await c.query(`select v->>'id' as id, (v->>'g')::bigint as g from game.world_state w, jsonb_array_elements(w.data->'v') v where w.realm_id = $1 and w.key = 'vendors'`, [realmId])).rows;
   for (const r of vend) if (Number(r.g)) out['vendor:' + r.id] = Number(r.g);
+  /* MP-08h-05: each house's upkeep purse, as its row holds it (holder 'house:<id>'; prepaid at the sign, spent by the weekly fee) */
+  const purses = (await c.query(`select h.id::text as id, (h.upkeep->>'purse')::numeric::bigint as g from game.houses h
+    where h.realm_id = $1 and jsonb_typeof(h.upkeep->'purse') = 'number'`, [realmId])).rows;
+  for (const r of purses) if (Number(r.g)) out['house:' + r.id] = Number(r.g);
   return out;
 }
 export async function journalGold(c: { query(q: string, v: unknown[]): Promise<{ rows: any[] }> }, realmId: string) {
