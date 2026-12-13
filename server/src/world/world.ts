@@ -61,7 +61,7 @@ import { SUMMON, SUMMONERS, summonSpawner, bossStage, bossCall, inPool, type Cal
 import { FIX, FX_EMPTY, fixtureRefusal, fixtureReward, fixtureWakes, fixtureOmen, fxSpawner, type FixtureState } from './fixtures';
 import { CHEST, chestKey, trapRoll, chestLoot, springTrap, chestRefusal, trapPower, type ChestState } from './chests';
 import { DIG, TRAP as TMAP_TRAP, tmapSpawner, mapSpot, newMap, creatureMap, decodeRefusal, digMap, digStill, levelOf, chestTier, treasureLoot, validSpot, type MapMaker, type TreasureRow } from './treasure';
-import { PET, BITE, tameMin, tameRefusal, beastBlow, cleanRows, cleanStabled, type StabledRow, isPackBeast, packCap, petSpot, petLimit, type PetRow, type PetOrder, CARE, loyaltyAt, petFood, HUNGRY_FOR, loreReport, herdDiff, hasCrook } from './pets';
+import { PET, BITE, tameMin, tameRefusal, beastBlow, cleanRows, cleanStabled, type StabledRow, isPackBeast, packCap, petSpot, petLimit, type PetRow, type PetOrder, type PetState, CARE, loyaltyAt, petFood, HUNGRY_FOR, loreReport, herdDiff, hasCrook } from './pets';
 import { CONJURE, CONJURE_EFFECTS, typeOf as conjType, speciesOf as conjSpecies, stateOf as conjState, slotsUsed, summonRefusal, pickVictim, boltOf, banishChance, type Victim } from './conjure';   // MP-05-06b, the summons
 import { CONTAINERS, CONTAINER_EFFECTS, chestAt, chestSpell, unsealed, runeBurst } from './containers';   // MP-05-06b, the containers group
 import { FIELDS, FIELD_EFFECTS, fieldPlan, solidList, segAt, fieldPayload, touch, solidKind, type Field } from './fields';   // MP-05-06b, the fields group
@@ -116,7 +116,7 @@ import type { RoadHost, RoadChar } from './roadlife';   // Living World part 2
 import type { Adv, AdvHost, Adventurers, FoeView, PreyView, BodyView } from './adventurers';   // MP-04-04d; MP-04-04e part 3
 import { Raids, type FightRow } from './raids';   // MP-04-01c
 import { Watch, WATCH, GUARD_FIGHTER, GUARD_CLOSE, townAt, guardPayload, type Guard, type Offender, type Beast, type WatchHost } from './watch';   // MP-04-03, the town watch (the PvP law, part 2)
-import { TRADE, sideOf, otherOf, offerable, fingerprint, offerView, recheck as tradeRecheck, takeOut, putIn, packGold, type Trade as PlayerTrade } from './trade';   // MP-06-02
+import { TRADE, sideOf, otherOf, offerable, fingerprint, offerView, recheck as tradeRecheck, takeOut, putIn, packGold, type Trade as PlayerTrade, type Side as TradeSide, PET_TRADE_LINES, petOfferRefusal, petsAfter, HOUSE_TRADE_LINES, houseFingerprint, type HouseTradeView } from './trade';   // MP-08h-06: a house through the window   // UOR-3g: pets through the window   // MP-06-02
 import { USE, newUse, idle, useKind, potionRefusal, FA_WORD, slipNote, cap1 as capFirst, regenPerSec, flaskDamage, type UseState, type Flask } from './use';
 const rnd2 = (v: number) => Math.round(v * 100) / 100;
 
@@ -153,7 +153,7 @@ export interface Actor {
   hotbar?: ({ k: string; id: string } | null)[];
   /* MP-08h-02: when war mode last ended (houses are placed in peace), and how many houses the account owns in other realms (read at
      the hello; undefined until then, and placing waits for it) */
-  peaceAt?: number; houseAway?: number; houseIn?: string;   // houseIn: MP-08h-04, the house whose lock downs this character was last shown (standing on its floor)
+  peaceAt?: number; houseAway?: number; houseAwayAt?: number; houseIn?: string;   // houseAwayAt: MP-08h-06, world time of the last read of the account's houses elsewhere   // houseIn: MP-08h-04, the house whose lock downs this character was last shown (standing on its floor)
   /* MP-08a: the characters whose speech this one does not hear (server/src/world/ignore.ts); written with the position save */
   ignores?: Ignored[];
   /* MP-05-07: the character's pets as saved (server/src/world/pets.ts PetRow), refreshed from the live ones (petRows) */
@@ -440,8 +440,8 @@ export class World {
   private devCds = new Map<string, { search: number; untrap: number }>();   // MP-05-09c: Detecting Hidden and Remove Trap cooldowns by character (a reconnect keeps them)   // realm + door → world time before which it cannot be used again (game.js d.cd)
   private sink: Sink = () => {};
   readonly viewRadius: number;
-  stats = { houses: 0, housePasses: 0, housesFallen: 0, houseWeeksPaid: 0, houseUpkeepGold: 0, houseDebtsSettled: 0, housePrepaid: 0, housesPlaced: 0, housesRefused: 0, houseDoors: 0, houseEjects: 0, houseEdits: 0, houseStores: 0, houseItemsLoaded: 0, houseItemsSkipped: 0, errors: 0, lastTickAt: 0, ticks: 0, overruns: 0, lastStepMs: 0, maxStepMs: 0, totalStepMs: 0, inputsApplied: 0, inputsDropped: 0, stairs: 0, doors: 0, doorsRefused: 0, travels: 0, gatesOpened: 0, gateSteps: 0, voyages: 0, fieldsRaised: 0, fieldsDispelled: 0, inputsLate: 0, actors: 0, creatures: 0, creaturesActive: 0, creatureMs: 0, townsfolk: 0, guards: 0, guardKills: 0, entersDeferred: 0,
-    groundUnsaved: 0, groundDecayed: 0, groundDecayedItems: 0, groundDecayedGold: 0, commandsUndone: 0, undoFailed: 0, strokes: 0, nodesRefilled: 0, crafts: 0, repairs: 0, picks: 0, searches: 0, creaturesFound: 0, creaturesUnveiled: 0, veils: 0, unveiled: 0, hideTries: 0, loreUses: 0, begged: 0, meditations: 0, hidden: 0, revealed: 0, peopleFound: 0, trapsFound: 0, trapsDisarmed: 0, chestsOpened: 0, mapsDropped: 0, mapsDecoded: 0, treasuresDug: 0, wrecks: 0, serpents: 0, trapsSprung: 0, mimicsWoken: 0, levers: 0, fixturesUsed: 0, fixturesBack: 0, fixturesWoke: 0, summoned: 0, floods: 0, floodBurns: 0, tamed: 0, petsDied: 0, petPvp: 0, petsFed: 0, petsWild: 0, vetTreated: 0, lores: 0, herded: 0, conjured: 0, banished: 0, conjuredFaded: 0, drillsRisen: 0, drillsGone: 0, carved: 0, kindling: 0, firesLit: 0, campsMade: 0, campsCleared: 0, creatureBites: 0, creatureKills: 0, tradesOpened: 0, tradesDone: 0, songs: 0, calmed: 0, enticed: 0, provoked: 0, snoops: 0, snoopsFailed: 0, steals: 0, stolen: 0, stolenFromPeople: 0, thievesCaught: 0, tracks: 0, locksTurned: 0, boxesDisarmed: 0, partiesFormed: 0, partyJoins: 0, guildsFounded: 0, guildJoins: 0, guildsEnded: 0, guildWars: 0, guildWarsEnded: 0, petsStabled: 0, petsClaimed: 0, petsBought: 0, packMoves: 0, packsDropped: 0, shipsSunk: 0, shipsCarryFail: 0, wearied: 0, wearyEnded: 0, bannerKills: 0, bannerKillsVoid: 0, standardSteals: 0, standardMoves: 0, townsTaken: 0, vendorsPlaced: 0, vendorSales: 0, vendorWages: 0, vendorsQuit: 0, vendorsDismissed: 0 };
+  stats = { houses: 0, housePasses: 0, housesFallen: 0, houseWeeksPaid: 0, houseUpkeepGold: 0, houseDebtsSettled: 0, housePrepaid: 0, housesPlaced: 0, housesRefused: 0, housesDemolished: 0, housesTransferred: 0, houseDoors: 0, houseEjects: 0, houseEdits: 0, houseStores: 0, houseItemsLoaded: 0, houseItemsSkipped: 0, errors: 0, lastTickAt: 0, ticks: 0, overruns: 0, lastStepMs: 0, maxStepMs: 0, totalStepMs: 0, inputsApplied: 0, inputsDropped: 0, stairs: 0, doors: 0, doorsRefused: 0, travels: 0, gatesOpened: 0, gateSteps: 0, voyages: 0, fieldsRaised: 0, fieldsDispelled: 0, inputsLate: 0, actors: 0, creatures: 0, creaturesActive: 0, creatureMs: 0, townsfolk: 0, guards: 0, guardKills: 0, entersDeferred: 0,
+    groundUnsaved: 0, groundDecayed: 0, groundDecayedItems: 0, groundDecayedGold: 0, commandsUndone: 0, undoFailed: 0, strokes: 0, nodesRefilled: 0, crafts: 0, repairs: 0, picks: 0, searches: 0, creaturesFound: 0, creaturesUnveiled: 0, veils: 0, unveiled: 0, hideTries: 0, loreUses: 0, begged: 0, meditations: 0, hidden: 0, revealed: 0, peopleFound: 0, trapsFound: 0, trapsDisarmed: 0, chestsOpened: 0, mapsDropped: 0, mapsDecoded: 0, treasuresDug: 0, wrecks: 0, serpents: 0, trapsSprung: 0, mimicsWoken: 0, levers: 0, fixturesUsed: 0, fixturesBack: 0, fixturesWoke: 0, summoned: 0, floods: 0, floodBurns: 0, tamed: 0, petsDied: 0, petPvp: 0, petsFed: 0, petsWild: 0, vetTreated: 0, lores: 0, herded: 0, conjured: 0, banished: 0, conjuredFaded: 0, drillsRisen: 0, drillsGone: 0, carved: 0, kindling: 0, firesLit: 0, campsMade: 0, campsCleared: 0, creatureBites: 0, creatureKills: 0, tradesOpened: 0, tradesDone: 0, songs: 0, calmed: 0, enticed: 0, provoked: 0, snoops: 0, snoopsFailed: 0, steals: 0, stolen: 0, stolenFromPeople: 0, thievesCaught: 0, tracks: 0, locksTurned: 0, boxesDisarmed: 0, partiesFormed: 0, partyJoins: 0, guildsFounded: 0, guildJoins: 0, guildsEnded: 0, guildWars: 0, guildWarsEnded: 0, petsStabled: 0, petsClaimed: 0, petsBought: 0, packMoves: 0, packsDropped: 0, shipsSunk: 0, shipsCarryFail: 0, wearied: 0, wearyEnded: 0, bannerKills: 0, bannerKillsVoid: 0, standardSteals: 0, standardMoves: 0, townsTaken: 0, vendorsPlaced: 0, vendorSales: 0, vendorWages: 0, vendorsQuit: 0, vendorsDismissed: 0, petsTraded: 0, housesTraded: 0, mountsRidden: 0, ridersThrown: 0 };
 
   constructor(public terrain: Terrain | null, opts: { viewRadius?: number; creatures?: CreatureOpts | null; combat?: CombatOpts | null; economy?: EconomyData | null; resources?: ResourceData | null; townsfolk?: TownsfolkData | null } = {}) {
     this.viewRadius = opts.viewRadius || P.VIEW_RADIUS; this.creatureOpts = opts.creatures || null;
@@ -595,6 +595,7 @@ export class World {
     this.placeFolk(o.realmId);   // MP-04-02: and its townsfolk, where the clock says
     this.placeWatch(o.realmId);   // MP-04-03: and its guards at their posts
     if (a.ch && this.creatureOpts && o.pets !== undefined) this.petsIn(a, o.pets);   // MP-05-07: the character's pets come back beside it
+    if (a.ch && a.ch.mount) { const g = a.ctx.ghost; a.ctx = Object.assign(MV.ctxFor(this.SF, a.ch), { ghost: g }); }   // UOR-5c: back in the saddle: the rider's pace
     this.lawOf(o.realmId).adopt(o.characterId, this.now, cleanLaw(o.law)); a.noto = this.notoOf(a);   // the PvP law: its flag and murder counts, aged only by time in the world
     this.guard('banner', () => this.bannerEnter(a));   // BW-03: a member of a guild that swore while it was away is checked now
     this.guard('banner', () => this.swornFade(a));   // BW-08: sworn gear whose 21 days are over is ordinary again
@@ -639,12 +640,12 @@ export class World {
   keeperPayload(k: Keeper) { const v = k.post.kind === 'vendor' ? this.vendorOfKeeper(k) : null; return { kind: 'npc', nid: k.nid, x: r3(k.s.x), y: r3(k.s.y), sect: 0, role: k.post.role, name: k.post.name, counter: k.post.kind, town: k.post.town, ...(v && v.quit ? { quit: true } : {}) }; }   // UOR-4a: a player vendor that quit
   remainsPayload(r: Remains) { return { kind: 'remains', nid: r.nid, x: r3(r.s.x), y: r3(r.s.y), sect: r.s.sect, name: r.name, mon: r.mon, pile: r.pile, owner: r.owner, ownerName: r.ownerName, left: Math.max(0, Math.round(r.expires - this.now)), full: r.cont.items.length > 0, ...(r.chest ? { chest: true } : {}), ...(r.carved ? { carved: true } : {}), ...(r.ship ? { ship: shipView(r.ship, this.now) } : {}) }; }   // MP-03-03: never the items; UOR-6: a ship's face
   creaturePayload(c: Creature) { const pt = c.pet, sm = c.summon; return { kind: 'creature', nid: c.nid, type: c.type, name: c.practice ? c.practice.name : c.d.n, x: r3(c.s.x), y: r3(c.s.y), sect: c.s.sect, speed: r3(c.speed), hp: c.hp, max: c.max, ...(pt ? { owner: pt.owner, ownerName: pt.ownerName, order: pt.order, loyal: pt.loyal } : {}), ...(sm ? { summon: sm.sid, wild: sm.wild || undefined, ttl: Math.max(0, Math.round(sm.until - this.now)) } : {}), ...(c.shout ? { say: this.populations.get(c.realmId)?.shoutOf(c) } : {}) }; }   // MP-05-07: a pet says whose; MP-05-06b: a summon which spell; MP-04-04c: an ambusher's shout as it comes out
-  playerPayload(a: Actor) { return { kind: 'player', nid: a.nid, characterId: a.characterId, name: shownName(a.mg as Guise, a.info.name), form: (a.mg as Guise).form ? (a.mg as Guise).form!.type : undefined, body: a.info.body, appearance: a.info.appearance, title: a.info.title, town: a.info.town, equip: a.info.equip, x: r3(a.s.x), y: r3(a.s.y), sect: a.s.sect ?? 0, speed: r3(a.speed), ghost: a.ghost, ...(GH.active(a.gh) ? { gh: true } : {}), ...(notoShort(a.noto || 'innocent') ? { noto: notoShort(a.noto || 'innocent') } : {}), ...this.guildTag(a) }; }   // MP-08c: g, ga   // gh: a Greenhand's green name; noto: 'c' grey or 'm' red (absent: blue)
+  playerPayload(a: Actor) { return { kind: 'player', nid: a.nid, characterId: a.characterId, name: shownName(a.mg as Guise, a.info.name), form: (a.mg as Guise).form ? (a.mg as Guise).form!.type : undefined, body: a.info.body, appearance: a.info.appearance, title: a.info.title, town: a.info.town, equip: a.info.equip, x: r3(a.s.x), y: r3(a.s.y), sect: a.s.sect ?? 0, speed: r3(a.speed), ghost: a.ghost, ...(GH.active(a.gh) ? { gh: true } : {}), ...(notoShort(a.noto || 'innocent') ? { noto: notoShort(a.noto || 'innocent') } : {}), ...(a.ch && a.ch.mount ? { rd: a.ch.mount } : {}), ...this.guildTag(a) }; }   // UOR-5c: rd, the kind it rides   // MP-08c: g, ga   // gh: a Greenhand's green name; noto: 'c' grey or 'm' red (absent: blue)
   selfPayload(a: Actor) { return { nid: a.nid, x: a.s.x, y: a.s.y, sect: a.s.sect ?? 0, stam: a.s.stam, stamMax: a.ctx.stamMax, ack: a.acked, t: a.s.t, ld: a.s.lastDrain, sc: a.s.sc ?? 0, ...(a.s.sl && a.s.sl > (a.s.t || 0) ? { sl: a.s.sl } : {}),   // sl: a Hamstring's end on the movement clock (the PvP law, part 3b)
    
     hp: Math.ceil(a.hp), hpMax: a.ch ? this.SF.maxHp(a.ch) : 0, ghost: a.ghost, armed: a.armed, war: a.war, ...(GH.active(a.gh) ? { gh: Math.ceil(GH.left(a.gh) / 60) } : {}),   // gh: the Greenhand's minutes left
     ...(a.noto && a.noto !== 'innocent' ? { noto: notoShort(a.noto), ...(a.noto === 'criminal' ? { cl: Math.ceil(this.lawOf(a.realmId).flagLeft(a.characterId, this.now)) } : {}) } : {}),   // your notoriety, and a criminal's seconds left
-    mana: Math.floor(a.mana), manaMax: a.ch ? this.SF.maxMana(a.ch) : 0, ...(a.ship ? { sh: a.ship } : {}), ...(a.hidden ? { hid: true, qs: a.quiet ? Math.max(0, a.quiet.left) : 0, ...(a.veil ? { iv: veilLeft(a.veil, this.now) } : {}) } : {}) }; }   // MP-05-06b: iv, the veil's seconds left   // MP-05-08a: hid, and qs the quiet steps left   // MP-05-06: mana is the server's
+    mana: Math.floor(a.mana), manaMax: a.ch ? this.SF.maxMana(a.ch) : 0, ...(a.ship ? { sh: a.ship } : {}), ...(a.ch && a.ch.mount ? { rd: a.ch.mount } : {}), ...(a.hidden ? { hid: true, qs: a.quiet ? Math.max(0, a.quiet.left) : 0, ...(a.veil ? { iv: veilLeft(a.veil, this.now) } : {}) } : {}) }; }   // MP-05-06b: iv, the veil's seconds left   // MP-05-08a: hid, and qs the quiet steps left   // MP-05-06: mana is the server's
 
   step() {
     this.tick++; this.stats.ticks++; this.stats.lastTickAt = Date.now();
@@ -1153,11 +1154,13 @@ export class World {
     const md = a.mg as Meditation; md.hitAt = this.now; if (md.med) this.endMeditate(a, MED_LINES.broken);   // MP-05-06b: game.js damagePlayer (P.lastHit, the trance broken)
     if (a.mg.prep) this.interrupt(a, 'Your preparation is interrupted!');   // game.js damagePlayer: a blow breaks a preparation (a held spell stays)
     if (a.coat) this.endCoat(a, 'Applying poison interrupted.');   // MP-05-02c: any blow or poison tick ends the work (game.js damagePlayer, P.task)
+    if (a.hp > 0 && by !== 'poison' && a.ch && a.ch.mount && this.SF.SK.rideThrown(dmg, this.SF.maxHp(a.ch), this.crng())) this.rideDown(a, this.SF.SK.RIDE_LINES.thrown, 'thrown');   // UOR-5c: a heavy blow throws a rider (src/mounts.js rideHit)
     if (a.hp <= 0) this.die(a, by, from, slain);
   }
   /* death (game.js playerDies): a ghost, once. Online the belongings stay with the character until items are server-owned. */
   private die(a: Actor, by: string, from?: Actor | null, slain = false) {
     if (a.ghost) return;
+    if (a.ch && a.ch.mount) this.guard('pets', () => this.rideDown(a, this.SF.SK.RIDE_LINES.died, 'died'));   // UOR-5c: the horse waits by the body (src/mounts.js rideDied)
     this.guard('banner', () => this.bannerFall(a, from));   // BW-05/06: kill points to the enemy who answers for it; a carried standard falls
     this.guard('banner', () => this.bannerWeary(a, by, from));   // BW-04: a sworn character felled by an enemy (or by its own hand) is war-weary
     this.lawDied(a);   // PvP: the victim may report the characters who murdered it (docs/design/PVP_LAW.md)
@@ -1885,6 +1888,7 @@ export class World {
     const why = SF ? travelRefusal(SF, a.ch, { ghost: a.ghost, rooted: !!(a.rootUntil && a.rootUntil > this.now) }, w, dest) : null; if (why) return why;
     a.s.x = dest.x; a.s.y = dest.y; a.inputs = []; a.armed = 0; a.changed = true; a.dirty = true; this.place(a); this.stats.voyages++;
     if (p.at !== undefined) this.escortCarry(a);   // UOR-1d: a ferry or a boat carries the traveller along (a moongate does not)
+    this.questHappened(a, { type: 'voyage', kind });   // Stage 8: Roads of Light and Water
     this.sink(a, 'combat', { k: 'voyage', kind, to: name, msg });
     return null;
   }
@@ -2161,7 +2165,7 @@ export class World {
   /* the gateway wrote these houses on their own (realm write) as they were at rev: the database has them */
   houseRealmWritten(list: { id: string; realmId: string; rev: number; up: string }[], ok: boolean) {
     for (const w of list) {
-      const h = this.housesOf(w.realmId).get(w.id);
+      const h = this.housesOf(w.realmId).get(w.id); if (h) h.realmBusy = false;   // MP-08h-06
       if (ok) { if (h && w.rev > h.saved) h.saved = w.rev; if (h && h.saved >= h.rev) h.dirtyBy.clear(); if (h && this.upWritten.get(w.id) === undefined) this.upWritten.set(w.id, w.up); }
       else if (this.upWritten.get(w.id) === w.up) this.upWritten.delete(w.id);   // written again at the next pass
     }
@@ -2170,7 +2174,7 @@ export class World {
   houseRealmSnap(realmId: string, id: string) {
     const h = this.housesOf(realmId).get(id); if (!h || h.pending) return null;
     if (h.dirtyBy.size > 0 && h.rev > h.saved) return null;   // review M1: a character's write owes it (a prepay, a pay, a debt): that write carries the row and the journal rows
-    const up = this.upKey(h.up); this.upWritten.set(id, up);
+    const up = this.upKey(h.up); this.upWritten.set(id, up); h.realmBusy = true;   // MP-08h-06: not demolished or given away until this write is in
     return { h: Object.assign({}, h, { lists: JSON.parse(JSON.stringify(h.lists)), flags: Object.assign({}, h.flags), up: Object.assign({}, h.up), pending: null }) as House, up };
   }
   /* the fall's write committed (or, for a retry, is still to come): its piles are the ground's now */
@@ -2233,21 +2237,25 @@ export class World {
   }
 
   /* the gateway read how many houses the account owns in other realms */
-  setHouseAway(characterId: string, n: number) { const a = this.actors.get(characterId); if (a) a.houseAway = Math.max(0, Math.floor(n) || 0); }
+  setHouseAway(characterId: string, n: number) { const a = this.actors.get(characterId); if (a) { a.houseAway = Math.max(0, Math.floor(n) || 0); a.houseAwayAt = this.now; } }
+  /* MP-08h-06 (review H1): the gateway reads the account's houses in other realms again (setHouseAway when it answers) */
+  houseAwayCheck: (characterId: string) => void = () => {};
   /* the houses this character placed whose rows are not in the database yet, and (MP-08h-03) the standing houses this character
      changed since the database last had them: every write of the character carries them */
   houseWrites(characterId: string): House[] { const out: House[] = []; for (const m of this.houses.values()) for (const h of m.values()) if (h.pending ? h.pending.by === characterId : h.dirtyBy.has(characterId) && h.rev > h.saved) out.push(h); return out; }
   hasPendingHouse(characterId: string) { for (const m of this.houses.values()) for (const h of m.values()) if (h.pending && h.pending.by === characterId) return true; return false; }
   /* a write carrying these houses (as they were at revision rev) committed */
   housesWritten(list: { id: string; realmId: string; rev: number }[]) {
-    for (const w of list) { const h = this.housesOf(w.realmId).get(w.id); if (!h) continue; if (h.pending) h.pending = null; if (w.rev > h.saved) h.saved = w.rev; if (h.saved >= h.rev) h.dirtyBy.clear(); }
+    for (const w of list) { const h = this.housesOf(w.realmId).get(w.id); if (!h) { this.houseTradeLinks.delete(w.id); continue; } if (h.pending) h.pending = null; if (w.rev > h.saved) h.saved = w.rev; if (h.saved >= h.rev) h.dirtyBy.clear(); if (h.xfer && h.saved >= h.xfer.at) { this.houseTradeLinks.delete(h.id); h.xfer = null; } }   // MP-08h-06: a transfer (or a sale through trade) is the database's now
   }
   /* the database refused the row (the account already owns a house elsewhere): the house comes down and the deed goes back to its
      placer's pack (or bank if the pack cannot take it), on the very actor the gateway is writing, in the world or already gone from
      it: never lost, never doubled. The caller then writes the character again, now without the house. */
   houseRefused(houseId: string, a: Actor): boolean {
     const characterId = a.characterId;
+    for (const m of this.houses.values()) { const h = m.get(houseId); if (h && h.xfer && (h.xfer as any).trade && this.houseTradeRefused(h)) return true; }   // MP-08h-06: a traded house: the whole trade goes back
     a.houseAway = Math.max(1, a.houseAway ?? 0);   // the account owns one elsewhere: no second try until the next hello reads it again
+    if (this.houseTransferRefused(houseId, a)) return true;   // MP-08h-06: a transfer to this account, refused by the database
     for (const [realmId, m] of this.houses) {
       const h = m.get(houseId); if (!h || !h.pending || h.pending.by !== characterId) continue;
       m.delete(houseId); this.rehouse(realmId); this.stats.houses--;
@@ -2268,6 +2276,10 @@ export class World {
   house(characterId: string, cmd: HouseCmd): string | null {
     const a = this.actors.get(characterId); if (!a || !a.ch) return 'Houses are not available.';
     if (cmd.op === 'place') return this.housePlace(a, cmd);
+    if (cmd.op === 'demolish') return this.houseDemolish(a, cmd);   // MP-08h-06
+    if (cmd.op === 'transfer') return this.houseOffer(a, cmd);
+    if (cmd.op === 'accept') return this.houseAccept(a, cmd);
+    if (cmd.op === 'decline') return this.houseDecline(a, cmd);
     if (HOUSE_EDITS.has(cmd.op)) return this.houseEdit(a, cmd);
     if (HOUSE_STORE.has(cmd.op)) return this.houseStoreCmd(a, cmd);   // MP-08h-04
     return 'Unknown house command.';
@@ -2289,6 +2301,7 @@ export class World {
     if (!Number.isSafeInteger(x) || !Number.isSafeInteger(y)) return answer(false, HS.TEXT.edge, 'edge');
     const why = this.houseWho(a, plan, x!, y!, side); if (why) return answer(false, why, 'who');
     const res = this.houseGround(a, planId, x!, y!, side, true);
+    this.questHappened(a, { type: 'house', op: 'survey', ok: !!res.ok });   // Stage 8: A Plot of One's Own (a survey the rules answered; ok: good land)
     if (!res.ok) return answer(false, res.text, res.reason, res.tiles);
     answer(true, 'The land is good for a ' + plan.n.toLowerCase() + '.');
   }
@@ -2378,18 +2391,18 @@ export class World {
     const store = this.houseStore; if (!store || typeof store.loadItems !== 'function') return;
     const rules = adapter.load(), SF = rules.SF, m = this.housesOf(realmId), seen = new Set<string>(), inside: { sid: string; h: House; t: HouseThing }[] = [];
     const rows = await store.loadItems(realmId);
-    if (rows.length >= HOUSING.itemLoadLimit) skipped.push({ id: 'items', why: 'the realm\'s house items reached the load limit (' + HOUSING.itemLoadLimit + '): the rest are not served' });   // review I1
+    if (rows.length >= HOUSING.itemLoadLimit) for (const hh of m.values()) hh.held = true; if (rows.length >= HOUSING.itemLoadLimit) skipped.push({ id: 'items', why: 'the realm\'s house items reached the load limit (' + HOUSING.itemLoadLimit + '): the rest are not served' });   // review I1
     for (const r of rows) {
       const o = thingFromRow(r), h = o ? m.get(o.house) : undefined;
       const ok = !!o && !!h && !seen.has(o.sid) && Object.prototype.hasOwnProperty.call(SF.ITEMS, o.thing.it.id) && Number.isSafeInteger(o.thing.it.qty) && o.thing.it.qty >= 1
         && rules.checkStoredItem({ item_def: o.thing.it.id, qty: o.thing.it.qty, container: 'pack', slot: null }) === null;
-      if (!ok) { skipped.push({ id: 'item:' + String(r && r.id), why: !o ? 'unreadable house item' : !h ? 'house item of a house not standing' : 'bad house item' }); this.stats.houseItemsSkipped++; continue; }
+      if (!ok) { if (h) h.held = true; else if (r && m.get(String(r.house_id))) m.get(String(r.house_id))!.held = true; skipped.push({ id: 'item:' + String(r && r.id), why: !o ? 'unreadable house item' : !h ? 'house item of a house not standing' : 'bad house item' }); this.stats.houseItemsSkipped++; continue; }
       seen.add(o!.sid);
       if (o!.thing.st === 'in') { inside.push({ sid: o!.sid, h: h!, t: o!.thing }); continue; }
       h!.store.set(o!.sid, o!.thing); this.stats.houseItemsLoaded++;
     }
     for (const x of inside) {   // contents after their containers
-      const b = x.h.store.get(x.t.box!); if (!b || b.st !== 'secure') { skipped.push({ id: 'item:' + x.sid, why: 'house item in a container that is not there' }); this.stats.houseItemsSkipped++; continue; }
+      const b = x.h.store.get(x.t.box!); if (!b || b.st !== 'secure') { x.h.held = true; skipped.push({ id: 'item:' + x.sid, why: 'house item in a container that is not there' }); this.stats.houseItemsSkipped++; continue; }
       x.t.x = b.x; x.t.y = b.y; x.h.store.set(x.sid, x.t); this.stats.houseItemsLoaded++;
     }
     for (const h of m.values()) stamp(SF, [...h.store.values()].map(t => t.it));
@@ -2672,6 +2685,7 @@ export class World {
     if (this.ledger) this.ledger.character(a.characterId, { realm: a.realmId, op: 'vendor.buy', moves: { [a.characterId]: -price, [vholder(v.id)]: price }, items: [{ sid: g.it.sid, def: g.it.id, qty: g.it.qty, from: vholder(v.id), to: a.characterId }],
       detail: { vendor: v.id, price, ...(fromBank ? { pack: -fromPack, bank: -fromBank } : {}) } });
     this.stats.vendorSales++;
+    this.questHappened(a, { type: 'vendor', op: 'buy' });   // Stage 8: Another's Stall
     this.inventoryChanged(a, true);
     const what = (g.it.qty > 1 ? g.it.qty + ' ' : '') + (SF.itemName ? SF.itemName(g.it) : g.it.id);
     this.vendorView(a, v, 'You buy ' + what + ' for ' + price.toLocaleString('en-GB') + ' gold' + (fromBank ? ' (' + fromBank.toLocaleString('en-GB') + ' from your bank)' : '') + '.');
@@ -2932,6 +2946,155 @@ export class World {
     this.sink(a, 'combat', { k: 'house', op: 'sign', s: this.signView(h, a) });
     this.inventoryChanged(a, true);   // the write that carries the house's new revision (and the fee and keys of a rekey)
     return null;
+  }
+  /* ---------- MP-08h-06: demolish to a deed, transfer, sale (docs/design/HOUSING.md section 8, docs/server/HOUSING.md) ----------
+     Demolish: the owner, standing inside, a minute out of combat, the house empty of lock downs and secure containers, no vendors and
+     nothing owed. The house comes down now; its deed (and the upkeep purse's gold) go into the owner's pack (else the bank), and the
+     owner's next item write deletes the row in the same transaction (houseDeletes → HouseStore.demolishIn): both or neither.
+     Transfer: the owner offers the house at the sign to someone standing by; they accept within H.TRANSFER.OFFER_S. The house is theirs
+     at once: lists cleared, a new lock, two new keys; their item write carries the row with its new owner (updateIn). If the database
+     refuses it (their account owns a house in another realm, houses_one_per_account) everything goes back (houseTransferRefused).
+     Both need a house nobody's write still owes (no unsaved edit, contents, purse rows, realm write or earlier transfer). */
+  private houseGone = new Map<string, { id: string; realmId: string; owner: string }[]>();
+  private houseOffers = new Map<string, { from: string; to: string; until: number }>();
+  /* the demolished houses whose rows this character's next write deletes */
+  houseDeletes(characterId: string) { return this.houseGone.get(characterId) || []; }
+  houseDeletesWritten(characterId: string, list: { id: string }[]) {
+    const l = this.houseGone.get(characterId); if (!l) return; const done = new Set(list.map(x => x.id));
+    const rest = l.filter(x => !done.has(x.id)); if (rest.length) this.houseGone.set(characterId, rest); else this.houseGone.delete(characterId);
+  }
+  /* something still owes this house to the database */
+  private houseOwed(h: House) {
+    return h.unsaved.size > 0 || h.rev > h.saved || !!h.realmBusy || !!h.xfer || (this.ledger ? this.ledger.hasSys(h.realmId, 'house:' + h.id) : false);
+  }
+  private handsOf(h: House) {
+    const B = this.vendorBooks.get(h.realmId);
+    return { pending: !!h.pending, busy: this.houseOwed(h), unpaid: h.up.unpaid || 0, debt: Math.max(0, h.up.debt || 0), vendors: B ? B.inHouse(h.id).length : 0 };
+  }
+  private houseDemolish(a: Actor, cmd: HouseCmd): string | null {
+    if (!this.housingOn) return 'Houses are not available on this server.';
+    const h = this.houseFor(a, cmd.id); if (!h) return 'That house is gone.';
+    const ch = a.ch, SF = this.SF, rs = HS.rects(h.plan, h.x, h.y, h.side);
+    const why = HS.demolishRefusal({ role: this.roleIn(h, a), dead: a.ghost, inside: HS.inside(rs, Math.floor(a.s.x), Math.floor(a.s.y)),
+      combatAgo: a.war ? 0 : this.now - a.lastCombat, stored: h.store.size, held: !!h.held, ...this.handsOf(h) });
+    if (why) return why;
+    /* review M1: the running week's share is paid now (purse, then pack, then bank: a 'housing' sink), so taking a house down and
+       placing it again never skips a fee */
+    const owe = HS.decayOn ? HS.weekSoFar(h.up, this.houseClock(h.realmId)) : 0, purse0 = Math.max(0, Math.floor(h.up.purse || 0));
+    const fromPurse = Math.min(purse0, owe), rest = owe - fromPurse, inPack = this.SF.count(a.ch.pack, 'gold'), inBank = this.SF.count(a.ch.bank, 'gold');
+    if (rest > inPack + inBank) return 'Taking it down settles this week\'s upkeep so far: ' + owe.toLocaleString('en-GB') + ' gold (purse, then backpack, then bank).';
+    for (const t of this.trades.values()) if (sideOf(t, a.characterId)) return 'Finish or cancel your trade first.';
+    const deed = SF.newItem(HS.deedId(h.plan), 1, null), purse = purse0 - fromPurse, key = 'house:' + h.id;
+    if (!SF.ITEMS[deed.id]) return 'That house has no deed in this build.';
+    const fp = Math.min(inPack, rest);
+    if (fp && !SF.removeQty(ch.pack, 'gold', fp)) return 'Not enough gold.';
+    if (rest - fp && !SF.removeQty(ch.bank, 'gold', rest - fp)) throw new Error('the bank held that gold a moment ago');   // World.command puts the pack back
+    const m = this.housesOf(a.realmId), offers = this.houseOffers.get(h.id), upW = this.upWritten.get(h.id);
+    const put = (it: any) => { if (!SF.addItem(ch.pack, it, SF.EQ.capFor(ch)).ok) SF.addItem(ch.bank, it); };
+    m.delete(h.id); this.houseOffers.delete(h.id);
+    const gone = this.houseGone.get(a.characterId) || [];
+    try {
+      this.rehouse(a.realmId); this.stats.houses = Math.max(0, this.stats.houses - 1); this.stats.housesDemolished++; this.upWritten.delete(h.id);
+      if (h.doorOpen) this.houseDoorsOpen = Math.max(0, this.houseDoorsOpen - 1);
+      put(deed); if (purse) put(SF.newItem('gold', purse, null));
+      stamp(SF, allItems(ch));
+      gone.push({ id: h.id, realmId: h.realmId, owner: h.owner }); this.houseGone.set(a.characterId, gone);
+      if (owe && this.ledger) this.ledger.character(a.characterId, { realm: a.realmId, op: 'house.upkeep', category: 'housing', gold: -owe, moves: { [key]: -fromPurse, [a.characterId]: -rest }, items: [], detail: { house: h.id, part: 1 } });
+      if (owe) { this.stats.houseUpkeepGold += owe; }
+      if (this.ledger) this.ledger.character(a.characterId, { realm: a.realmId, op: 'house.demolish', moves: purse ? { [key]: -purse, [a.characterId]: purse } : {},
+        items: [{ sid: deed.sid, def: deed.id, qty: 1, from: key, to: a.characterId } as ItemMove], detail: { house: h.id, plan: h.plan } });   // a move: the deed and the purse come back, no gold made or lost
+      const ev = { k: 'house', op: 'remove', id: h.id };
+      for (const v of this.actors.values()) if (v.viewing && v.realmId === a.realmId) { this.sink(v, 'combat', ev); if (v.houseIn === h.id) v.houseIn = undefined; }
+      this.sink(a, 'combat', { k: 'house', op: 'done', id: h.id, msg: (owe ? 'This week\'s upkeep so far: ' + owe.toLocaleString('en-GB') + ' gold. ' : '') + 'The house folds back into its deed' + (purse ? ', and the upkeep purse\'s ' + purse.toLocaleString('en-GB') + ' gold is yours again.' : '.') + ' It is in your backpack (or bank).' });
+      this.inventoryChanged(a, true);
+    } catch (e) {   // put the realm back (World.command puts the character and the journal back)
+      m.set(h.id, h); if (offers) this.houseOffers.set(h.id, offers); if (upW !== undefined) this.upWritten.set(h.id, upW);
+      const l = this.houseGone.get(a.characterId); if (l) { const j = l.findIndex(x => x.id === h.id); if (j >= 0) l.splice(j, 1); if (!l.length) this.houseGone.delete(a.characterId); }
+      this.stats.houses = [...this.houses.values()].reduce((n, x) => n + x.size, 0); try { this.rehouse(a.realmId); } catch { /* */ }
+      const ev = { k: 'house', op: 'add', h: this.houseView(h) }; for (const v of this.actors.values()) if (v.viewing && v.realmId === a.realmId) this.sink(v, 'combat', ev);
+      throw e;
+    }
+    return null;
+  }
+  /* the checks a transfer needs, at the offer and again at the accept */
+  private transferWhy(h: House, o: Actor, t: Actor | null): string | null {
+    let mine = t ? (t.houseAway ?? 0) : 0;
+    if (t) for (const x of this.housesOf(t.realmId).values()) if (x.account === t.accountId && x.id !== h.id) mine++;
+    return HS.transferRefusal({ role: this.roleIn(h, o), dead: o.ghost, target: !!t, self: !!t && t.characterId === o.characterId, targetDead: !!t && t.ghost,
+      dist: t ? Math.hypot(t.s.x - o.s.x, t.s.y - o.s.y) : Infinity, targetHouses: mine, targetKnown: !!t && t.houseAway !== undefined, ...this.handsOf(h) });
+  }
+  private houseOffer(a: Actor, cmd: HouseCmd): string | null {
+    if (!this.housingOn) return 'Houses are not available on this server.';
+    const h = this.houseFor(a, cmd.id); if (!h) return 'That house is gone.';
+    if (!this.atSign(a, h)) return 'Walk up to the sign, or step inside.';
+    const t = this.houseTarget(a, cmd.nid);
+    const why = this.transferWhy(h, a, t); if (why) return why;
+    const live = this.houseOffers.get(h.id); if (live && live.until >= this.now) return 'Wait for an answer to your offer (' + Math.ceil(live.until - this.now) + ' s).';   // review L2: no stream of offers
+    for (const tr of this.trades.values()) if (sideOf(tr, a.characterId)) return 'Finish or cancel your trade first.';   // MP-08h-06: the title deed may be in it
+    this.houseOffers.set(h.id, { from: a.characterId, to: t!.characterId, until: this.now + HS.TRANSFER.OFFER_S });
+    const plan = HS.plan(h.plan)!, tn = shownName(t!.mg as Guise, t!.info.name);
+    this.sink(t!, 'combat', { k: 'house', op: 'offer', id: h.id, name: h.name, plan: plan.n, from: shownName(a.mg as Guise, a.info.name), s: HS.TRANSFER.OFFER_S });
+    this.sink(a, 'combat', { k: 'house', op: 'done', id: h.id, msg: 'You offer ' + h.name + ' to ' + tn + '. They have ' + HS.TRANSFER.OFFER_S + ' seconds to accept.' });
+    return null;   // nothing changes until they accept
+  }
+  private houseDecline(a: Actor, cmd: HouseCmd): string | null {
+    const id = typeof cmd.id === 'string' ? cmd.id : '', o = this.houseOffers.get(id);
+    if (!o || o.to !== a.characterId) return 'That offer is gone.';
+    this.houseOffers.delete(id); const f = this.actors.get(o.from);
+    if (f) this.sink(f, 'combat', { k: 'house', op: 'done', id, msg: shownName(a.mg as Guise, a.info.name) + ' declines the house.' });
+    return null;
+  }
+  private houseAccept(a: Actor, cmd: HouseCmd): string | null {
+    if (!this.housingOn) return 'Houses are not available on this server.';
+    const h = this.houseFor(a, cmd.id), o = h ? this.houseOffers.get(h.id) : undefined;
+    if (!h || !o || o.to !== a.characterId || o.until < this.now) { if (h && o && o.to === a.characterId) this.houseOffers.delete(h.id); return 'That offer is gone.'; }
+    const f = this.actors.get(o.from);
+    if (!f || !f.ch || f.realmId !== a.realmId || h.owner !== f.characterId) { this.houseOffers.delete(h.id); return 'That offer is gone.'; }
+    const why = this.transferWhy(h, f, a); if (why) return why;
+    for (const t of this.trades.values()) if (sideOf(t, a.characterId) || sideOf(t, f.characterId)) return 'Finish the trade first.';
+    if (this.charBusy(f.characterId)) return 'The owner\'s last trade is still being saved. Try again in a moment.';
+    const SF = this.SF, key = 'house:' + h.id;
+    const prev = { owner: h.owner, account: h.account, ownerName: h.ownerName, lists: JSON.parse(JSON.stringify(h.lists)), flags: Object.assign({}, h.flags), rev: h.rev };
+    const before = { dirtyBy: new Set(h.dirtyBy), up: Object.assign({}, h.up) };
+    this.houseOffers.delete(h.id);
+    let keys: any[] = [];
+    try {
+      h.owner = a.characterId; h.account = a.accountId; h.ownerName = a.info.name;
+      h.lists = { coowners: [], friends: [], bans: [], names: {} }; h.flags = { keyId: newHouseKeyId(), open: false };   // the old keys open nothing now
+      HS.visit(h.up, this.houseClock(h.realmId));
+      keys = this.houseKeys(a, h); stamp(SF, allItems(a.ch));
+      h.rev++; h.dirtyBy = new Set([a.characterId]); this.upWritten.set(h.id, this.upKey(h.up)); this.stats.housesTransferred++;
+      const e = this.ledger ? this.ledger.character(a.characterId, { realm: a.realmId, op: 'house.transfer', moves: {}, items: keys.map(k => ({ sid: k.sid, def: LOCKS.KEY, qty: 1, from: key, to: a.characterId } as ItemMove)),
+        detail: { house: h.id, from: prev.owner, fromAccount: prev.account } }) : null;
+      h.xfer = { by: a.characterId, at: h.rev, tx: e ? e.tx : null, keys: keys.map(k => k.sid), prev };
+      const ev = { k: 'house', op: 'add', h: this.houseView(h) };
+      for (const v of this.actors.values()) if (v.viewing && v.realmId === a.realmId) this.sink(v, 'combat', ev);
+      this.sink(a, 'combat', { k: 'house', op: 'done', id: h.id, msg: h.name + ' is yours. The locks are new: two keys, one in your backpack (or bank) and one in your bank.' });
+      this.sink(f, 'combat', { k: 'house', op: 'done', id: h.id, msg: h.name + ' now belongs to ' + shownName(a.mg as Guise, a.info.name) + '.' });
+      this.inventoryChanged(a, true);
+    } catch (e) {
+      for (const k of keys) for (const c of [a.ch.pack, a.ch.bank]) { const j = c.items.indexOf(k); if (j >= 0) { c.items.splice(j, 1); c.ver++; } }
+      Object.assign(h, { owner: prev.owner, account: prev.account, ownerName: prev.ownerName, lists: prev.lists, flags: prev.flags, rev: prev.rev, dirtyBy: before.dirtyBy, up: before.up, xfer: null });
+      throw e;
+    }
+    return null;
+  }
+  /* the database refused a transfer (the new owner's account owns a house elsewhere): the house goes back to who had it, as it was;
+     the new owner's keys and the journal row go with it. The caller writes the character again, now without the house. */
+  private houseTransferRefused(houseId: string, a: Actor): boolean {
+    for (const m of this.houses.values()) {
+      const h = m.get(houseId); if (!h || !h.xfer || h.xfer.by !== a.characterId) continue;
+      const x = h.xfer, p = x.prev;
+      if (a.ch) for (const c of [a.ch.pack, a.ch.bank]) for (let j = c.items.length - 1; j >= 0; j--) if (x.keys.includes(c.items[j].sid)) { c.items.splice(j, 1); c.ver++; }
+      if (x.tx && this.ledger) this.ledger.dropCharacter(a.characterId, x.tx);
+      Object.assign(h, { owner: p.owner, account: p.account, ownerName: p.ownerName, lists: p.lists, flags: p.flags, rev: p.rev, xfer: null }); h.saved = Math.max(h.saved, p.rev); h.dirtyBy.clear();
+      const ev = { k: 'house', op: 'add', h: this.houseView(h) }; for (const v of this.actors.values()) if (v.viewing && v.realmId === h.realmId) this.sink(v, 'combat', ev);
+      if (this.actors.get(a.characterId) === a) { this.refreshInventory(a, false); this.sink(a, 'combat', { k: 'house', op: 'refused', id: houseId, msg: 'Your account already owns a house: ' + h.name + ' stays with its owner.' }); }
+      const f = this.actors.get(p.owner); if (f) this.sink(f, 'combat', { k: 'house', op: 'done', id: houseId, msg: h.name + ' could not pass on: their account already owns a house. It is still yours.' });
+      this.stats.housesRefused++;
+      return true;
+    }
+    return false;
   }
   /* someone is put outside the door (an eject, a ban, a banned character walking in): a move like a resurrection's, never an attack */
   private houseEject(h: House, t: Actor, msg: string) {
@@ -3497,6 +3660,7 @@ export class World {
     if (cmd.op === 'herd') return this.herdUse(a, cmd.nid as number, cmd.x, cmd.y);
     if (cmd.op === 'release') return this.releasePet(a, cmd.nid as number);
     if (cmd.op === 'pack' || cmd.op === 'load' || cmd.op === 'unload') return this.packOp(a, cmd);   // UOR-5b
+    if (cmd.op === 'ride' || cmd.op === 'dismount') return this.rideOp(a, cmd);   // UOR-5c
     return this.petCommand(a, cmd.op as PetOrder, cmd.nid, cmd.at);
   }
   /* the character's live pets, and its rows refreshed from them (what the position save writes) */
@@ -3516,7 +3680,10 @@ export class World {
     const rows = cleanRows(this.SF, this.creatureOpts!.data.species, raw); a.pets = [];
     a.stabled = cleanStabled(this.SF, this.creatureOpts!.data.species, raw, rows);   // UOR-5a
     const taken = (x: number, y: number) => { for (const o of this.petLive.values()) if (o.realmId === a.realmId && Math.hypot(o.s.x - x, o.s.y - y) < .45) return true; return false; };
+    a.ch.mount = undefined;
     for (const r of rows) {
+      if (r.rd && a.ghost) { delete r.rd; r.order = 'stay'; }   // UOR-5c: a ghost does not ride: the horse waits beside it
+      if (r.rd) { a.pets.push(r); a.ch.mount = r.type; continue; }   // UOR-5c: in the saddle, out of the world
       const at = petSpot(r, a.s.x, a.s.y, (x, y) => p.petStand(x, y), taken);
       const c = p.petAt(r.type, at.x, at.y, r.hp, { owner: a.characterId, ownerName: a.info.name, row: r.id, order: r.order, tgt: 0, ready: 0, loyal: r.loyal, fedAt: this.now - (r.fedAgo || 0), ...(r.pack ? { pack: r.pack } : {}) }, r.id);
       if (c) { r.id = c.id; c.pet!.row = c.id; this.petLive.set(c.nid, c); if (r.pack) stamp(this.SF, r.pack, new Set(allItems(a.ch).map((i: any) => i.sid))); }   // UOR-5b: a pack's ids never share one with the character's
@@ -3611,6 +3778,47 @@ export class World {
   private packView(c: Creature) {
     const SF = this.SF, items = c.pet!.pack || [];
     return { k: 'pet', ph: 'pack', t: c.nid, type: c.type, items: items.map(publicItem), kg: Math.round(SF.containerKg({ items }) * 100) / 100, cap: SF.SK.packKg(c.type) };
+  }
+  /* ---------- UOR-5c: mounts (docs/design/MOUNTS.md; the rules are src/skills.js SK.RIDE, the offline game's src/mounts.js) ----------
+     pet { op: 'ride', nid } mounts one of your horses within SK.RIDE.reach: it leaves the world and its row stays in the
+     character's pets column with rd: 1 (still a follower, written with the character, no migration); a.ch.mount holds its kind,
+     which shared/movement.js ctxFor reads for the rider's pace and combat.ts for the lance's charge. pet { op: 'dismount' } puts
+     it back beside you, following; a heavy blow (SK.rideThrown) or your death puts it back told to stay. Everyone in view hears
+     combat { k: 'ride', t: nid, rd } (rd: the kind ridden, '' on foot); the rider also gets msg and why. */
+  rideRow(a: Actor): PetRow | undefined { return a.pets ? a.pets.find(r => r.rd === 1) : undefined; }
+  private rideOp(a: Actor, cmd: { op: string; nid?: number }): string | null {
+    const SF = this.SF, RL = SF.SK.RIDE_LINES, sp = this.creatureOpts!.data.species;
+    if (!a.pets) return 'Pets are not online on this server.';
+    if (cmd.op === 'dismount') { if (!this.rideRow(a)) return 'You are not riding.'; this.rideDown(a, RL.down, 'down'); return null; }
+    const c = typeof cmd.nid === 'number' ? this.petLive.get(cmd.nid) : undefined, mine = !!c && c.pet!.owner === a.characterId && !c.summon;
+    const why = SF.SK.rideRefusal({ ghost: a.ghost, mounted: !!this.rideRow(a), pet: mine, type: c && c.type, dead: !!c && (c.dead || c.hp <= 0), ship: !!a.ship,
+      far: mine && (c!.realmId !== a.realmId || Math.hypot(c!.s.x - a.s.x, c!.s.y - a.s.y) > SF.SK.RIDE.reach + .05) });
+    if (why) return why;
+    this.petRows(a); const row = a.pets.find(r => r.id === c!.pet!.row); if (!row) return 'You cannot ride that.';
+    if (this.tames.has(a.characterId)) this.endTame(a, null);
+    row.rd = 1; this.petLive.delete(c!.nid); const cp = this.populations.get(c!.realmId); if (cp) cp.banish(c!);
+    this.stats.mountsRidden++;
+    this.rideSet(a, row.type, RL.up((sp[row.type] && sp[row.type].n) || row.type), 'up');
+    return null;
+  }
+  /* the horse steps back into the world beside its rider: following after a dismount, told to stay after a fall or a death */
+  private rideDown(a: Actor, msg: string, why: 'down' | 'thrown' | 'died') {
+    const row = this.rideRow(a); if (!row) { if (a.ch && a.ch.mount) this.rideSet(a, null, msg, why); return; }
+    delete row.rd; row.order = why === 'down' ? 'follow' : 'stay';
+    const p = this.populations.get(a.realmId), taken = (x: number, y: number) => { for (const o of this.petLive.values()) if (o.realmId === a.realmId && Math.hypot(o.s.x - x, o.s.y - y) < .45) return true; return false; };
+    if (p) {
+      const at = petSpot({ ...row, x: -1, y: -1 }, a.s.x, a.s.y, (x, y) => p.petStand(x, y), taken);
+      const c = p.petAt(row.type, at.x, at.y, row.hp, { owner: a.characterId, ownerName: a.info.name, row: row.id, order: row.order, tgt: 0, ready: 0, loyal: row.loyal, fedAt: this.now - (row.fedAgo || 0) }, row.id);
+      if (c) { row.id = c.id; c.pet!.row = c.id; this.petLive.set(c.nid, c); row.x = rnd2(c.s.x); row.y = rnd2(c.s.y); }   // one that cannot stand anywhere near stays on the character and comes back next time (petsIn)
+    }
+    if (why === 'thrown') this.stats.ridersThrown++;
+    this.rideSet(a, null, msg, why);
+  }
+  private rideSet(a: Actor, type: string | null, msg: string, why: string) {
+    a.ch.mount = type || undefined;
+    const g = a.ctx.ghost; a.ctx = Object.assign(MV.ctxFor(this.SF, a.ch), { ghost: g }); a.dirty = true; a.changed = true;
+    this.event(a.realmId, a.s.x, a.s.y, { k: 'ride', t: a.nid, rd: type || '' });
+    this.sink(a, 'combat', { k: 'ride', t: a.nid, rd: type || '', msg, why, own: 1 });
   }
   private packOp(a: Actor, cmd: { op: string; nid?: number; item?: string; qty?: number }): string | null {
     const SF = this.SF, c = this.nearPet(a, cmd.nid as number);
@@ -4110,6 +4318,7 @@ export class World {
   }
   private shipBoard(a: Actor, nid?: number): string | null {
     if (a.ship) return 'You are already aboard.';
+    if (a.ch && a.ch.mount) return this.SF.SK.RIDE_LINES.board;   // UOR-5c: never ride onto a deck
     if (a.rootUntil && a.rootUntil > this.now) return 'You cannot move.';   // a Paralyzing Blow is not escaped by a plank
     const r = this.shipNear(a, nid); if (!r) return SHIP_LINES.noShip; const sh = r.ship!;
     const pl = nearPlank(sh, a.s.x, a.s.y); if (pl.d > SHX.BOARD_REACH + .5) return SHIP_LINES.plank;
@@ -6908,7 +7117,7 @@ export class World {
     if (k.post.kind === 'trainer' || k.post.kind === 'quest') return Object.assign(base, teach, { gold: SF.count(a.ch.pack, 'gold') }, work, stable);   // MP-05-10b: a 'quest' post gives work only
     const mk = this.marketOf(k.realmId);   // MP-04-01: today's shelf and prices, and what this keeper pays for each good it sells
     const tx = this.bannerTax(k.realmId, k.post.town);   // BW-07: a held town's tax on what the shop sells (the page adds it to the prices)
-    return Object.assign(base, { stock: stockOf(SF, this.eco!, k.post, mk), offers: offersFor(SF, this.eco!, a.ch, mk ? id => mk.sellMul(k.post, id) : undefined), gold: SF.count(a.ch.pack, 'gold'), purse: this.pursesOf(k.realmId)!.gold(k.post.key) }, tx ? { tax: tx.pct } : {}, teach, work);   // D-03: what the keeper can pay
+    return Object.assign(base, { stock: stockOf(SF, this.eco!, k.post, mk), offers: offersFor(SF, this.eco!, a.ch, mk ? id => mk.sellMul(k.post, id) : undefined, k.post), gold: SF.count(a.ch.pack, 'gold'), purse: this.pursesOf(k.realmId)!.gold(k.post.key) }, tx ? { tax: tx.pct } : {}, teach, work);   // D-03: what the keeper can pay
   }
   /* counter(): one counter command — open, buy, sell, deposit, depositgold, depositworn, withdraw, train — at the keeper 'at'.
      The live situation is checked every time (game.js atCounter): alive, the keeper exists in this realm, within reach, and
@@ -6995,7 +7204,7 @@ export class World {
     return { max: SF.SK.stableMaxOf(a.ch), fee: S.fee,
       rows: (a.stabled || []).map(r => ({ id: r.id, type: r.type, name: nm(r.type), days: Math.floor(Math.max(0, now - r.st) / S.DAY), due: SF.SK.stableDue(r.st, now) })),
       pets: this.livePets(a).filter(c => !c.summon).map(c => ({ p: c.nid, type: c.type, name: nm(c.type), far: c.realmId !== a.realmId || Math.hypot(c.s.x - a.s.x, c.s.y - a.s.y) > S.reach, loaded: !!(c.pet!.pack && c.pet!.pack.length) })),
-      sells: Object.keys(SF.SK.PACK_BEASTS || {}).filter(t => sp[t]).map(t => ({ t, name: SF.SK.PACK_BEASTS[t].n, price: SF.SK.PACK_BEASTS[t].price, wt: SF.SK.PACK_BEASTS[t].wt })) };   // UOR-5b: the pack animals for sale
+      sells: Object.keys(SF.SK.PACK_BEASTS || {}).concat(Object.keys(SF.SK.MOUNTS || {})).filter(t => sp[t]).map(t => { const B = SF.SK.beastForSale(t); return { t, name: B.n, price: B.price, ...(B.wt ? { wt: B.wt } : {}) }; }) };   // UOR-5c: and the riding horse   // UOR-5b: the pack animals for sale
   }
   private stableCounter(a: Actor, k: Keeper, cmd: CounterCmd): string | null {
     const SF = this.SF, S = SF.SK.STABLE, L = SF.SK.STABLE_LINES, ch = a.ch; this.stableNote = null;
@@ -7014,17 +7223,17 @@ export class World {
       this.tames.delete(a.characterId); this.stableNote = { pet: row, type: c!.type }; this.stats.petsStabled++;
       line = L.inn(((sp[c!.type] && sp[c!.type].n) || c!.type));
     } else if (cmd.op === 'beast') {   // UOR-5b: a pack animal, tame and following, for its price from the backpack
-      const t = String(cmd.itemDef), B = SF.SK.PACK_BEASTS[t];
+      const t = String(cmd.itemDef), B = SF.SK.beastForSale(t), pk = isPackBeast(SF, t);   // UOR-5c: or a riding horse (no pack)
       const why = sp[t] ? SF.SK.packBuyRefusal({ type: t, pets: a.pets.length, gold: SF.count(ch.pack, 'gold') }) : 'I have no such animal.'; if (why) return why;
       SF.removeQty(ch.pack, 'gold', B.price);
       const taken = (x: number, y: number) => { for (const o of this.petLive.values()) if (o.realmId === a.realmId && Math.hypot(o.s.x - x, o.s.y - y) < .45) return true; return false; };
-      const row: PetRow = { id: '', type: t, hp: sp[t].hp, order: 'follow', x: -1, y: -1, loyal: SF.SK.LOYALTY.max, fedAgo: 0, pack: [] };
+      const row: PetRow = { id: '', type: t, hp: sp[t].hp, order: 'follow', x: -1, y: -1, loyal: SF.SK.LOYALTY.max, fedAgo: 0, ...(pk ? { pack: [] } : {}) };
       const at = petSpot(row, a.s.x, a.s.y, (x, y) => p.petStand(x, y), taken);
-      const c = p.petAt(t, at.x, at.y, sp[t].hp, { owner: a.characterId, ownerName: a.info.name, row: '', order: 'follow', tgt: 0, ready: 0, loyal: SF.SK.LOYALTY.max, fedAt: this.now, pack: row.pack });
+      const c = p.petAt(t, at.x, at.y, sp[t].hp, { owner: a.characterId, ownerName: a.info.name, row: '', order: 'follow', tgt: 0, ready: 0, loyal: SF.SK.LOYALTY.max, fedAt: this.now, ...(pk ? { pack: row.pack } : {}) });
       if (!c) { SF.addItem(ch.pack, SF.newItem('gold', B.price)); return 'There is no room here for the animal.'; }
       row.id = c.id; c.pet!.row = c.id; this.petLive.set(c.nid, c); row.x = rnd2(c.s.x); row.y = rnd2(c.s.y); a.pets.push(row);
       this.stableNote = { pet: row.id, type: t }; this.stats.petsBought++;
-      line = L.sold(B.n);
+      line = pk ? L.sold(B.n) : SF.SK.RIDE_LINES.sold;
     } else {
       const i = st.findIndex(r => r.id === cmd.row); if (i < 0) return L.none;
       const r = st[i]; if (a.pets.length >= petLimit(SF)) return L.full;
@@ -7066,6 +7275,8 @@ export class World {
   }
   /* what the server resolved for this character moved a quest step (game.js questEvent). saved: inside a command whose write
      carries the quest state; else (a kill) the character's next progress save does */
+  /* Stage 8: the Help page was opened (gateway help { op: 'status' }): Where to Turn */
+  helpOpened(characterId: string) { const a = this.actors.get(characterId); if (a && a.kind === 'player') this.questHappened(a, { type: 'help' }); }
   private questHappened(a: Actor, e: QEvent, saved = false) {
     if (!this.quests || !a.ch || !a.ch.quests) return;
     const moved: Moved[] = questEvent(this.SF, this.quests, a.ch, e); if (!moved.length) return;
@@ -7110,7 +7321,7 @@ export class World {
      got, gave } when it completes (then combat { k: 'saved' | 'unsaved', what: 'trade' } from the gateway once the database
      holds it) and trade { k: 'closed', id, why } when it ends without one. Returns a refusal reason or null. */
   get tradeOn() { return !!this.SF; }
-  trade(characterId: string, p: { op: string; nid?: number; id?: number; item?: string; qty?: number; gold?: number; rev?: number }): string | null {
+  trade(characterId: string, p: { op: string; nid?: number; id?: number; item?: string; qty?: number; gold?: number; rev?: number; pet?: number; house?: string }): string | null {
     const a = this.actors.get(characterId); if (!this.SF || !a || !a.ch) return 'Trading is not available.';
     if (p.op === 'open') return this.tradeOpen(a, p.nid);
     const t = this.tradeBy.get(characterId);
@@ -7136,6 +7347,38 @@ export class World {
         const i = me.items.findIndex(o => o.sid === p.item); if (i < 0) return 'That is not on your side.';
         me.items.splice(i, 1); this.tradeChanged(t); return null;
       }
+      case 'pet': {   // UOR-3g: one of your live pets on your side (the era's pet deed in the window)
+        if (a.ghost) return 'Ghosts cannot trade.';
+        if (!this.petsOn || !a.pets) return 'Pets are not online on this server.';
+        const nid = p.pet; if (!Number.isSafeInteger(nid)) return PET_TRADE_LINES.notMine;
+        const list = me.pets || (me.pets = []);
+        if (list.some(o => o.nid === nid)) return PET_TRADE_LINES.already;
+        if (list.length >= petLimit(SF)) return PET_TRADE_LINES.many(petLimit(SF));
+        const c = this.petLive.get(nid as number), why = this.petTradeRefusal(a, c); if (why) return why;
+        list.push({ nid: c!.nid, row: c!.pet!.row, type: c!.type });
+        this.tradeChanged(t); return null;
+      }
+      case 'unpet': {
+        const list = me.pets || [], i = list.findIndex(o => o.nid === p.pet); if (i < 0) return PET_TRADE_LINES.notOffered;
+        list.splice(i, 1); this.tradeChanged(t); return null;
+      }
+      case 'house': {   // MP-08h-06: the title deed of your standing house on your side (the era's sale through trade)
+        if (a.ghost) return 'Ghosts cannot trade.';
+        if (!this.housingOn) return 'Houses are not available on this server.';
+        if (me.house) return me.house.id === p.house ? HOUSE_TRADE_LINES.already : HOUSE_TRADE_LINES.both;
+        if (otherOf(t, characterId).house) return HOUSE_TRADE_LINES.both;
+        const h = this.houseFor(a, p.house); if (!h || h.pending) return HOUSE_TRADE_LINES.gone;
+        const B = this.actors.get(otherOf(t, characterId).id) || null;
+        const why = this.houseTradeWhy(h, a, B, true); if (why) return why;
+        const o = this.houseOffers.get(h.id); if (o && o.until >= this.now) return HOUSE_TRADE_LINES.offerLive;
+        me.house = { id: h.id, fp: this.houseTradeFp(h), at: this.now };
+        if (B) this.houseAwayCheck(B.characterId);   // review H1: the buyer's houses in other realms read again; the commit waits for it
+        this.tradeChanged(t); return null;
+      }
+      case 'unhouse': {
+        if (!me.house || (p.house !== undefined && me.house.id !== p.house)) return HOUSE_TRADE_LINES.notOffered;
+        me.house = null; this.tradeChanged(t); return null;
+      }
       case 'gold': {
         const g = p.gold ?? 0, have = packGold(SF, a.ch);
         if (!(Number.isSafeInteger(g) && g >= 0)) return 'Offer a whole number of gold.';
@@ -7147,7 +7390,8 @@ export class World {
         if (a.ghost) return 'Ghosts cannot trade.';
         if (p.rev !== t.rev) return 'The offer changed. Look again before you accept.';
         if (this.now - t.at < TRADE.settle) return 'The offer just changed. Look again before you accept.';
-        if (!me.items.length && !me.gold && !otherOf(t, characterId).items.length && !otherOf(t, characterId).gold) return 'Nothing is offered yet.';
+        const them = otherOf(t, characterId);
+        if (!me.items.length && !me.gold && !(me.pets && me.pets.length) && !me.house && !them.items.length && !them.gold && !(them.pets && them.pets.length) && !them.house) return 'Nothing is offered yet.';
         me.ok = true;
         if (t.a.ok && t.b.ok) return this.tradeCommit(t);
         this.tradeSend(t, 'state'); return null;
@@ -7190,6 +7434,7 @@ export class World {
         if (pt && pt.members.length >= P.PARTY_MAX) return 'That party is full.';
         if (!pt) { pt = { id: ++this.partySeq, realmId: a.realmId, leader: inv.from, members: [{ id: inv.from, loot: false }] }; this.parties.set(pt.id, pt); this.partyBy.set(inv.from, pt); this.stats.partiesFormed++; }
         pt.members.push({ id: characterId, loot: false }); this.partyBy.set(characterId, pt); this.stats.partyJoins++;
+        this.questHappened(a, { type: 'party', op: 'join' }); this.questHappened(from, { type: 'party', op: 'join' });   // Stage 8: Shoulder to Shoulder (the joiner and the one who asked)
         this.partyTell(pt, PARTY_LINES.joined(this.tradeName(a)), characterId);
         this.sink(a, 'combat', { k: 'party', ...this.partyView(pt), msg: PARTY_LINES.youJoined(inv.fromName) });
         this.partyStatus(pt);
@@ -7282,6 +7527,7 @@ export class World {
     const B = this.SF.BOARD, st = this.boardsOf(a.realmId), now = this.wall(); let msg: string | undefined;
     if (cmd.op === 'post') {
       const p = B.post(st, { town: r.town, title: cmd.title, body: cmd.text, by: a.info.name, who: a.accountId, now }); if (!p.ok) return p.reason;
+      this.questHappened(a, { type: 'board', op: 'pin' });   // Stage 8: Word on the Board
       msg = 'Your notice is pinned. It stays up ' + B.DAYS + ' days.';
     } else if (cmd.op === 'remove') {
       const q = st.posts.find((x: any) => x.id === cmd.id); if (q && q.town !== r.town) return 'That notice is not on this board.';
@@ -7301,7 +7547,7 @@ export class World {
       if (!E.TOWNS[town]) return 'No traveller asks for an escort from here.';
       const why = E.takeRefusal(j ? j.st : null, now, town, cmd.offer, this.escorts.rest.get(a.characterId)); if (why) return why;
       const o = E.offer(cmd.offer, now), st = E.start(o, now), jj = this.escorts.begin(a.characterId, st, this.nextNid++, a.realmId, a.s.x, a.s.y, E.KINDS[o.kind].n, this.worldOf(a.realmId));
-      this.place(jj.f); this.folkSay(jj.f, E.KINDS[o.kind].say);
+      this.place(jj.f); this.folkSay(jj.f, E.KINDS[o.kind].say); this.questHappened(a, { type: 'escort', op: 'take' });   // Stage 8: Safe Passage
       this.sink(a, 'combat', this.boardView(a, town, `${o.name} will pay ${o.pay} gold at the bank in ${E.TOWNS[o.to].n} if you bring them safely. Walk on; they follow.`)); return null;
     }
     if (cmd.act === 'drop') {
@@ -7311,7 +7557,7 @@ export class World {
     const near = !!j && Math.hypot(j.f.s.x - a.s.x, j.f.s.y - a.s.y) <= E.NEAR;
     const why = E.claimRefusal(j ? j.st : null, now, town, near); if (why) return why;
     const fee = E.fee(j!.st), r = SF.addItem(a.ch.pack, SF.newItem('gold', fee), SF.EQ.capFor(a.ch)); if (!r.ok) return 'Your pack is too full to take the fee. Make room.';
-    this.inventoryChanged(a, true); const nm = j!.st.name; this.folkSay(j!.f, E.LINES.thanks); this.escortEnd(a.characterId, 'claimed');
+    this.inventoryChanged(a, true); const nm = j!.st.name; this.folkSay(j!.f, E.LINES.thanks); this.escortEnd(a.characterId, 'claimed'); this.questHappened(a, { type: 'escort', op: 'done' });
     this.sink(a, 'combat', this.boardView(a, town, `${nm} is safely in ${E.TOWNS[town].n}. The clerk counts out ${fee} gold.`)); return null;
   }
   /* end a journey: its traveller leaves the grid. why: 'claimed' | 'dropped' | a SF.ESCORT.END key | null (the character is leaving: nobody to tell) */
@@ -7434,7 +7680,7 @@ export class World {
       this.sendGuild(a.characterId, GUILD_LINES.founded(g.name, g.abbr)); this.guildRetag(a.characterId);
       { const BB = this.bannerOf(a.realmId), rec = BB.members.get(a.characterId); if (rec && !BN.resigning(rec, Date.now())) { BB.enlist(g.id, rec.side); rec.guild = g.id; this.sendBanner(a.characterId); } }   // BW-03: a sworn founder's guild is sworn to its side (saved with the guild's own row write and the next world save)
       this.onTrade({ characterId: a.characterId, op: 'charter', keeper: k.post.key, itemDef: 'guild:' + g.abbr, gold: -cost });
-      this.stats.guildsFounded++;
+      this.stats.guildsFounded++; this.questHappened(a, { type: 'guild', op: 'join' });   // Stage 8: founding counts as joining (The Roll of Guilds)
     } catch (e) { G.unfound(g); this.bannerOf(a.realmId).prune(x => G.byId.has(x)); this.guildMade = null; throw e; }   // the gold comes back with the snapshot; the guild must not stay (nor its oath, BW-03)
     return null;
   }
@@ -7444,7 +7690,7 @@ export class World {
     const master = () => !mine ? 'You are not in a guild.' : G.member(mine, characterId)!.rank !== 'master' ? 'Only the guildmaster can do that.' : null;
     switch (p.op) {
       case 'view': this.sendGuild(characterId); return null;
-      case 'dir': { const cd = this.guildCds.get('dir|' + characterId) ?? -1e9; if (this.now < cd) return 'Wait a moment.'; this.guildCds.set('dir|' + characterId, this.now + 1); this.sink(a, 'combat', { k: 'gdir', list: G.directory() }); return null; }
+      case 'dir': { const cd = this.guildCds.get('dir|' + characterId) ?? -1e9; if (this.now < cd) return 'Wait a moment.'; this.guildCds.set('dir|' + characterId, this.now + 1); this.sink(a, 'combat', { k: 'gdir', list: G.directory() }); this.questHappened(a, { type: 'guild', op: 'roll' }); return null; }   // Stage 8: The Roll of Guilds
       case 'invite': {
         const b = p.nid !== undefined ? this.byNid.get(p.nid) : undefined;
         if (!b || b.kind !== 'player' || b === a || b.realmId !== a.realmId || !a.known.has(b) || !b.ch) return 'Choose another player to invite.';
@@ -7470,7 +7716,7 @@ export class World {
         const inviter = G.member(g, inv.from); if (!inviter || inviter.rank === 'member') return 'That invitation is no longer good.';   // the inviter left the guild or lost the right to invite
         const bw = this.bannerJoinRefusal(a, g); if (bw) return BANNER_WHY.you[bw];   // BW-03
         const why = G.join(g, { id: characterId, name }, now); if (why) return why;
-        this.stats.guildJoins++;
+        this.stats.guildJoins++; this.questHappened(a, { type: 'guild', op: 'join' });   // Stage 8: The Roll of Guilds
         this.bannerJoined(a, g);   // BW-03: joining a sworn guild swears you to its side
         this.guildTell(a.realmId, g, GUILD_LINES.joined(name), characterId);
         this.sendGuild(characterId, GUILD_LINES.youJoined(g.name)); this.guildRetag(characterId);
@@ -8256,9 +8502,9 @@ export class World {
   /* what each trader sees: its own side as mine, the other's as theirs */
   private tradeSend(t: PlayerTrade, k: 'open' | 'state') {
     const A = this.actors.get(t.a.id), B = this.actors.get(t.b.id); if (!A || !B) return;
-    const va = offerView(this.SF, A.ch, t.a), vb = offerView(this.SF, B.ch, t.b);
-    this.sink(A, 'trade', { k, id: t.id, rev: t.rev, with: { nid: B.nid, name: this.tradeName(B) }, mine: va, theirs: vb });
-    this.sink(B, 'trade', { k, id: t.id, rev: t.rev, with: { nid: A.nid, name: this.tradeName(A) }, mine: vb, theirs: va });
+    const va = Object.assign(offerView(this.SF, A.ch, t.a), this.petOfferView(t.a), this.houseOfferView(t.a)), vb = Object.assign(offerView(this.SF, B.ch, t.b), this.petOfferView(t.b), this.houseOfferView(t.b));   // UOR-3g: pets: the deeds on each side; MP-08h-06: a house's title deed
+    this.sink(A, 'trade', Object.assign({ k, id: t.id, rev: t.rev, with: { nid: B.nid, name: this.tradeName(B) }, mine: va, theirs: vb }, this.houseTradeable(A, t.a)));
+    this.sink(B, 'trade', Object.assign({ k, id: t.id, rev: t.rev, with: { nid: A.nid, name: this.tradeName(A) }, mine: vb, theirs: va }, this.houseTradeable(B, t.b)));
   }
   /* any change to either side is a new revision and takes both acceptances back */
   private tradeChanged(t: PlayerTrade) { t.rev++; t.a.ok = false; t.b.ok = false; t.at = this.now; this.tradeSend(t, 'state'); }
@@ -8282,8 +8528,37 @@ export class World {
       const A = this.actors.get(t.a.id), B = this.actors.get(t.b.id);
       if (!A || !B || A.ghost || B.ghost || !A.viewing || !B.viewing || A.realmId !== B.realmId) { this.tradeEnd(t, 'The trade is cancelled.'); continue; }
       if (Math.hypot(A.s.x - B.s.x, A.s.y - B.s.y) > TRADE.keep) { this.tradeEnd(t, 'You moved apart. The trade is cancelled.'); continue; }
-      if (this.now - t.at > TRADE.idle) this.tradeEnd(t, 'The trade window closed: nothing changed for five minutes.');
+      if (this.now - t.at > TRADE.idle) { this.tradeEnd(t, 'The trade window closed: nothing changed for five minutes.'); continue; }
+      if (this.petOffersRecheck(t) || this.houseOffersRecheck(t)) this.tradeChanged(t);   // UOR-3g: a pet that died, wandered off, went hungry or was stabled leaves the offer; MP-08h-06: a house that fell, owes upkeep or changed
     }
+  }
+  /* ---------- UOR-3g: pets through the trade window (docs/server/TRADE.md "Pets") ----------
+     The era's secure pet trading (Feb 2000): a pet of yours, alive, beside you, content enough (TRADE.petLoyal) and not a summon,
+     a ridden horse or a loaded pack animal, goes on your side as a deed; when both accept, it changes master with the items, and
+     both characters' pet rows go into the same one write as the items (gateway progressOf carries savedPets). */
+  private petTradeRefusal(a: Actor, c: Creature | undefined): string | null {
+    const mine = !!c && !!c.pet && c.pet.owner === a.characterId;
+    return petOfferRefusal({ found: !!c, mine, summon: !!(c && c.summon), dead: !!c && (c.dead || c.hp <= 0), sameRealm: !!c && c.realmId === a.realmId,
+      dist: c ? Math.hypot(c.s.x - a.s.x, c.s.y - a.s.y) : Infinity, loyal: c && c.pet ? c.pet.loyal : 0, packed: !!(c && c.pet && c.pet.pack && c.pet.pack.length),
+      ridden: mine && !!a.pets && !a.pets.some(r => r.id === c!.pet!.row) });
+  }
+  private petOfferView(s: TradeSide) {
+    if (!s.pets || !s.pets.length) return {};
+    const sp: Record<string, { n?: string }> = this.creatureOpts ? this.creatureOpts.data.species : {};
+    return { pets: s.pets.map(o => { const c = this.petLive.get(o.nid); return { nid: o.nid, type: o.type, name: (sp[o.type] && sp[o.type].n) || o.type, loyal: c && c.pet ? c.pet.loyal : 0 }; }) };
+  }
+  /* the pets still offerable on both sides; those that are not leave the offer. true when an offer changed */
+  private petOffersRecheck(t: PlayerTrade): boolean {
+    let changed = false;
+    for (const s of [t.a, t.b]) {
+      if (!s.pets || !s.pets.length) continue;
+      const a = this.actors.get(s.id);
+      for (let i = s.pets.length - 1; i >= 0; i--) {
+        const o = s.pets[i], c = this.petLive.get(o.nid);
+        if (!a || !c || c.pet!.row !== o.row || this.petTradeRefusal(a, c)) { s.pets.splice(i, 1); changed = true; }
+      }
+    }
+    return changed;
   }
   /* both accepted this revision: both offers move in one step, all or nothing in memory, then both characters' items are
      written as one transaction (onPair). A refusal (no room, something gone, a write still being saved) puts everything back
@@ -8297,16 +8572,36 @@ export class World {
     let snapA: any = null, snapB: any = null, marks: ReturnType<Ledger['mark']>[] = [];
     try {
       const block = this.pairBlock(A, B); if (block) return undoAccept(block);
-      if (tradeRecheck(SF, A.ch, t.a) || tradeRecheck(SF, B.ch, t.b)) { this.tradeChanged(t); return 'The offer changed. Look again before you accept.'; }
+      if (tradeRecheck(SF, A.ch, t.a) || tradeRecheck(SF, B.ch, t.b) || this.petOffersRecheck(t) || this.houseOffersRecheck(t)) { this.tradeChanged(t); return 'The offer changed. Look again before you accept.'; }
+      /* MP-08h-06: a house on either side: every check of a transfer again (nothing owed or unsaved, no vendors, the receiver's
+         account owns no house), now, with both standing here */
+      for (const [s, G, R] of [[t.a, A, B], [t.b, B, A]] as [TradeSide, Actor, Actor][]) {
+        if (!s.house) continue;
+        const h = this.housesOf(G.realmId).get(s.house.id); if (!h) return undoAccept(HOUSE_TRADE_LINES.gone);
+        const why = this.houseTradeWhy(h, G, R, false); if (why) return undoAccept(why);
+        if (!(R.houseAwayAt !== undefined && R.houseAwayAt >= (s.house.at ?? Infinity))) { this.houseAwayCheck(R.characterId); s.house.at = this.now; return undoAccept('Checking that ' + this.tradeName(R) + ' can take a house. Accept again in a moment.'); }   // review H1
+      }
+      /* UOR-3g: each keeps at most the follower limit after the trade (a ridden horse is a follower; stabled pets are not) */
+      const pa = (t.a.pets || []).length, pb = (t.b.pets || []).length;
+      if (pa || pb) {
+        if (!A.pets || !B.pets) return undoAccept('Pets are not online on this server.');
+        if (petsAfter(B.pets.length, pb, pa) > petLimit(SF)) return undoAccept(PET_TRADE_LINES.full(this.tradeName(B)));
+        if (petsAfter(A.pets.length, pa, pb) > petLimit(SF)) return undoAccept(PET_TRADE_LINES.full(this.tradeName(A)));
+      }
       /* all or nothing in memory: copies of both characters and the journal marks; an exception or a refusal puts them back */
       snapA = structuredClone(A.ch); snapB = structuredClone(B.ch);
       marks = this.ledger ? [this.ledger.mark(A.characterId, A.realmId), this.ledger.mark(B.characterId, B.realmId)] : [];
     } catch (e) { this.fault('trade', e); return undoAccept('The trade could not be completed.'); }
+    const petsA0 = A.pets ? A.pets.slice() : undefined, petsB0 = B.pets ? B.pets.slice() : undefined, petStates: [Creature, PetState][] = [];   // UOR-3g: what a pet move changes, to put back
+    const houseUndo: (() => void)[] = [];   // MP-08h-06: a house moved, to put back
     const putBack = () => {
+      for (const u of houseUndo.splice(0).reverse()) u();
       for (const [x, s0] of [[A, snapA], [B, snapB]] as [Actor, any][]) { for (const k of Object.keys(x.ch)) if (!(k in s0)) delete x.ch[k]; Object.assign(x.ch, s0); }
       for (const m of marks) this.ledger!.rollback(m);
+      A.pets = petsA0; B.pets = petsB0; for (const [c, st] of petStates) c.pet = st;
     };
-    let moved: ItemMove[] = [], why: string | null = null;
+    let moved: ItemMove[] = [], why: string | null = null, petMoves: { pet: string; type: string; from: string; to: string }[] = [];
+    let houseMoves: { house: string; plan: string; name: string; from: string; to: string; keys: any[] }[] = [], tradeRow: { tx: string } | null = null;
     const gA0 = goldOf(SF, A.ch), gB0 = goldOf(SF, B.ch);
     try {
       const outA = takeOut(SF, A.ch, t.a), outB = takeOut(SF, B.ch, t.b);
@@ -8321,13 +8616,16 @@ export class World {
         }
       }
       if (why) { putBack(); return undoAccept(why); }
+      petMoves = this.tradePetsMove(A, B, t.a, petStates).concat(this.tradePetsMove(B, A, t.b, petStates));   // UOR-3g: after the items, which can still refuse
+      houseMoves = this.tradeHouseMove(A, B, t.a, houseUndo).concat(this.tradeHouseMove(B, A, t.b, houseUndo));   // MP-08h-06: the house last: its keys are the receiver's
       /* a split part arrives without an id: it gets one no item of either trader holds */
       const seen = new Set<string>(allItems(A.ch).concat(allItems(B.ch)).map((i: any) => i.sid).filter((x: any) => typeof x === 'string'));
       const fresh = (ch: any) => allItems(ch).filter((i: any) => typeof i.sid !== 'string');
       const used = new Set(seen); stamp(SF, fresh(A.ch), used); stamp(SF, fresh(B.ch), used);
       const dA = goldOf(SF, A.ch) - gA0, dB = goldOf(SF, B.ch) - gB0;
       if (dA + dB !== 0) throw new Error(`a trade did not conserve gold (${dA} + ${dB})`);
-      if (this.ledger) this.ledger.character(A.characterId, { realm: A.realmId, op: 'trade', req: null, moves: { [A.characterId]: dA, [B.characterId]: dB }, items: moved, detail: { trade: t.id, with: B.characterId } });
+      const keyMoves = houseMoves.flatMap(x => x.keys.map(k => ({ sid: k.sid, def: LOCKS.KEY, qty: 1, from: 'house:' + x.house, to: x.to } as ItemMove)));   // MP-08h-06: the new owner's two keys
+      if (this.ledger) tradeRow = this.ledger.character(A.characterId, { realm: A.realmId, op: 'trade', req: null, moves: { [A.characterId]: dA, [B.characterId]: dB }, items: moved.concat(keyMoves), detail: Object.assign({ trade: t.id, with: B.characterId }, petMoves.length ? { pets: petMoves } : {}, houseMoves.length ? { houses: houseMoves.map(x => ({ house: x.house, plan: x.plan, from: x.from, to: x.to })) } : {}) });
     } catch (e) {
       this.fault('trade', e);
       try { putBack(); } catch (e2) { this.fault('trade undo', e2); this.stats.undoFailed++; this.onUndoFailed(A.characterId, new UndoFailed(A.characterId, e2)); return COMMAND_UNDONE; }
@@ -8337,14 +8635,161 @@ export class World {
        then the trade window closes and both see what changed hands and their new backpacks */
     this.trades.delete(t.id); this.tradeBy.delete(A.characterId); this.tradeBy.delete(B.characterId); this.stats.tradesDone++;
     A.invDirty = false; B.invDirty = false;
+    if (petMoves.length) this.stats.petsTraded += petMoves.length;
+    /* MP-08h-06: the house is the new owner's in memory; the pair write carries its row (gateway pairJob → houseWrites). Until that
+       commits, neither trader runs a value command (houseTradeOwed), and if the database refuses the row (the receiver's account
+       placed a house in another realm meanwhile) the whole trade is put back (houseTradeRefused) */
+    for (const x of houseMoves) {
+      const h = this.housesOf(A.realmId).get(x.house);
+      if (h && h.xfer) { h.xfer.tx = tradeRow ? tradeRow.tx : null; h.xfer.txBy = A.characterId; (h.xfer as any).trade = Object.assign((h.xfer as any).trade || {}, { A, B, snapA, snapB, petsA0, petsB0, petStates, id: t.id, after: this.houseTradeState(A, B) }); }
+      this.houseTradeLinks.set(x.house, [A.characterId, B.characterId]);
+      this.houseOffers.delete(x.house); this.stats.housesTraded++; this.stats.housesTransferred++;
+    }
     this.onPair(A, B, 'trade');
     try {
       const list = (m: ItemMove[], to: string) => m.filter(x => x.to === to).map(x => ({ itemDef: x.def, qty: x.qty }));
-      this.sink(A, 'trade', { k: 'done', id: t.id, got: list(moved, A.characterId), gave: list(moved, B.characterId) });
-      this.sink(B, 'trade', { k: 'done', id: t.id, got: list(moved, B.characterId), gave: list(moved, A.characterId) });
+      const pl = (to: string) => petMoves.filter(x => x.to === to).map(x => ({ type: x.type }));   // UOR-3g
+      const pv = (got: string, gave: string) => (petMoves.length ? { pets: { got: pl(got), gave: pl(gave) } } : {});
+      const hl = (to: string) => houseMoves.filter(x => x.to === to).map(x => ({ id: x.house, name: x.name }));   // MP-08h-06
+      const hv = (got: string, gave: string) => (houseMoves.length ? { houses: { got: hl(got), gave: hl(gave) } } : {});
+      this.sink(A, 'trade', Object.assign({ k: 'done', id: t.id, got: list(moved, A.characterId), gave: list(moved, B.characterId) }, pv(A.characterId, B.characterId), hv(A.characterId, B.characterId)));
+      this.sink(B, 'trade', Object.assign({ k: 'done', id: t.id, got: list(moved, B.characterId), gave: list(moved, A.characterId) }, pv(B.characterId, A.characterId), hv(B.characterId, A.characterId)));
+      for (const x of houseMoves) {   // everyone in the realm sees the sign's new owner
+        const h = this.housesOf(A.realmId).get(x.house); if (!h) continue;
+        const ev = { k: 'house', op: 'add', h: this.houseView(h) }; for (const v of this.actors.values()) if (v.viewing && v.realmId === A.realmId) this.sink(v, 'combat', ev);
+      }
+      for (const [c] of petStates) {
+        const pp = this.populations.get(c.realmId); if (pp) pp.reown(c);
+        /* whoever was fighting it under the old master stands down: a swing or a pet's order kept would now be an attack on the new one */
+        for (const x of this.actors.values()) if (x.armed === c.nid) x.armed = 0;
+        for (const o of this.petLive.values()) if (o.pet && o.pet.tgt === c.nid) { o.pet.order = 'follow'; o.pet.tgt = 0; }
+      }   // everyone meets the pet again as the new master's
       this.refreshInventory(A, false); this.refreshInventory(B, false);
     } catch (e) { this.fault('trade notice', e); }
     return null;
+  }
+  /* ---------- MP-08h-06 (UOR-3g): a house through the trade window (docs/server/TRADE.md "Houses") ----------
+     The owner's standing house goes on its side as a title deed; on the commit it passes as a transfer does (houseAccept): lists
+     cleared, a new lock, two keys for the new owner, the contents, purse and clocks kept. */
+  private houseTradeLinks = new Map<string, string[]>();   // house id → its two traders, until the trade's write commits
+  /* a trader whose house sale is not in the database yet: nothing that can change its belongings until it is (the gateway refuses
+     every such message), so the trade can be put back exactly if the database refuses the house */
+  houseTradeOwed(characterId: string) { for (const l of this.houseTradeLinks.values()) if (l.includes(characterId)) return true; return false; }
+  /* what both traders hold, to see at a refusal that nothing moved through them since the commit (review H1) */
+  private houseTradeState(A: Actor, B: Actor) {
+    const box = (c: any) => c.items.map((i: any) => (i.sid || '') + ':' + i.id + ':' + i.qty).sort().join(',');
+    return [A, B].map(o => [o.ghost ? 1 : 0, o.ch ? box(o.ch.pack) : '', o.ch ? box(o.ch.bank) : '', (o.pets || []).map(r => r.id).sort().join(','), o.ch && o.ch.mount ? 1 : 0].join('|')).join('#');
+  }
+  /* why `G` cannot sell or give house `h` to `R` now (offer: at the offer, when an unsaved house is refused too) */
+  private houseTradeWhy(h: House, G: Actor, R: Actor | null, offer: boolean): string | null {
+    if (h.owner !== G.characterId || this.roleIn(h, G) !== 'owner') return HOUSE_TRADE_LINES.notMine;
+    if (h.realmId !== G.realmId) return HOUSE_TRADE_LINES.gone;
+    let mine = R ? (R.houseAway ?? 0) : 0;
+    if (R) for (const x of this.housesOf(R.realmId).values()) if (x.account === R.accountId && x.id !== h.id) mine++;
+    if (R && R.accountId === G.accountId) mine = 0;   // between two characters of one account the house stays the account's one
+    void offer;
+    const why = HS.transferRefusal({ role: this.roleIn(h, G), dead: G.ghost, target: !!R, self: !!R && R.characterId === G.characterId, targetDead: !!R && R.ghost,
+      dist: 0, targetHouses: mine, targetKnown: !!R && R.houseAway !== undefined, ...this.handsOf(h) });
+    return why === 'They cannot take a house now.' || why === 'They cannot take a house just now. Try again in a moment.' ? 'They cannot take a house right now.' : why;   // review L4: one line, never whether their account owns one
+  }
+  private houseTradeShown(h: House): HouseTradeView {
+    const now = this.houseClock(h.realmId), plan = HS.plan(h.plan), fee = HS.upkeep(h.plan), purse = Math.max(0, Math.floor(h.up.purse || 0));
+    return { id: h.id, name: h.name, plan: plan ? plan.n : h.plan, x: Math.round(h.x), y: Math.round(h.y), cond: HS.condition(h.up, now).n, things: h.store.size, purse, fee, weeks: fee > 0 ? Math.floor(purse / fee) : 0 };
+  }
+  private houseTradeFp(h: House) {
+    const c = [...h.store.entries()].map(([sid, x]) => sid + ':' + x.it.id + ':' + x.it.qty + ':' + x.st + ':' + (x.box || '') + ':' + (x.acc || '')).sort().join(',');
+    const v = this.houseTradeShown(h); return houseFingerprint(Object.assign({}, v, { cond: '' }), c + '|' + h.rev);   // the condition word moves with the clock: not a change
+  }
+  private houseOfferView(s: TradeSide) {
+    if (!s.house) return {};
+    const h = this.housesOf(this.actors.get(s.id)?.realmId ?? '').get(s.house.id);
+    return h ? { house: this.houseTradeShown(h) } : {};
+  }
+  /* the house this trader could put on its side (its own, in this realm), told only to itself */
+  private houseTradeable(a: Actor, s: TradeSide) {
+    if (!this.housingOn || s.house) return {};
+    for (const h of this.housesOf(a.realmId).values()) if (h.owner === a.characterId && !h.pending) return { myHouse: { id: h.id, name: h.name } };
+    return {};
+  }
+  /* the offered houses still offerable; one that fell, changed owner, owes upkeep or took a vendor leaves the offer, and one that
+     changed (contents, name, purse) is a new revision with its new fingerprint. true when an offer changed */
+  private houseOffersRecheck(t: PlayerTrade): boolean {
+    let changed = false;
+    for (const s of [t.a, t.b]) {
+      if (!s.house) continue;
+      const G = this.actors.get(s.id), h = G ? this.housesOf(G.realmId).get(s.house.id) : undefined;
+      if (!G || !h || h.pending || h.owner !== G.characterId || (h.up.unpaid || 0) > 0 || Math.max(0, h.up.debt || 0) > 0 || this.handsOf(h).vendors > 0) { s.house = null; changed = true; continue; }
+      const fp = this.houseTradeFp(h); if (fp !== s.house.fp) { s.house.fp = fp; changed = true; }
+    }
+    return changed;
+  }
+  /* the house on `s` passes from `G` to `R` (houseAccept's transfer); `undo` gets how to put it back */
+  private tradeHouseMove(G: Actor, R: Actor, s: TradeSide, undo: (() => void)[]) {
+    if (!s.house) return [];
+    const h = this.housesOf(G.realmId).get(s.house.id);
+    if (!h || h.owner !== G.characterId || h.xfer) throw new Error('an offered house is no longer its owner\'s');
+    const prev = { owner: h.owner, account: h.account, ownerName: h.ownerName, lists: JSON.parse(JSON.stringify(h.lists)), flags: Object.assign({}, h.flags), rev: h.rev };
+    const before = { dirtyBy: new Set(h.dirtyBy), up: Object.assign({}, h.up), up0: this.upWritten.get(h.id) };
+    undo.push(() => {
+      Object.assign(h, { owner: prev.owner, account: prev.account, ownerName: prev.ownerName, lists: prev.lists, flags: prev.flags, rev: prev.rev, dirtyBy: before.dirtyBy, up: before.up, xfer: null });
+      if (before.up0 === undefined) this.upWritten.delete(h.id); else this.upWritten.set(h.id, before.up0);
+    });
+    h.owner = R.characterId; h.account = R.accountId; h.ownerName = R.info.name;
+    h.lists = { coowners: [], friends: [], bans: [], names: {} }; h.flags = { keyId: newHouseKeyId(), open: false };   // the old keys open nothing now
+    HS.visit(h.up, this.houseClock(h.realmId));
+    const keys = this.houseKeys(R, h);   // the receiver's snapshot puts them back with the rest
+    h.rev++; h.dirtyBy = new Set([R.characterId]); this.upWritten.set(h.id, this.upKey(h.up));
+    h.xfer = { by: R.characterId, at: h.rev, tx: null, keys: [], prev, trade: { up: before.up, up0: before.up0 } };
+    return [{ house: h.id, plan: h.plan, name: h.name, from: G.characterId, to: R.characterId, keys }];
+  }
+  /* the database refused a traded house (the receiver's account owns a house elsewhere): the whole trade is put back as it was
+     before it, both characters' packs and banks, the pets, the house and the journal row; the gateway then writes both again. Value
+     commands were refused meanwhile (houseTradeOwed), so nothing else moved through their containers. */
+  private houseTradeRefused(h: House): boolean {
+    const x = h.xfer as any; if (!x || !x.trade) return false;
+    const T = x.trade, A: Actor = T.A, B: Actor = T.B, p = x.prev;
+    /* review H1: something changed what they hold since the commit (a death, a thief, a message the gateway did not hold back): putting
+       the snapshots back could copy it, so memory is not trusted: the process stops serving and saving, and the database (which holds
+       the state from before the trade) is the truth */
+    if (this.houseTradeState(A, B) !== T.after) { this.houseTradeLinks.delete(h.id); this.stats.undoFailed++; this.onUndoFailed(A.characterId, new UndoFailed(A.characterId, new Error('a refused house trade cannot be put back: a trader\'s belongings changed since the commit'))); return true; }
+    for (const [o, s0] of [[A, T.snapA], [B, T.snapB]] as [Actor, any][]) { if (!o.ch) continue; o.ch.pack = s0.pack; o.ch.bank = s0.bank; o.ch.pack.ver = (o.ch.pack.ver || 0) + 1; o.ch.bank.ver = (o.ch.bank.ver || 0) + 1; }
+    A.pets = T.petsA0; B.pets = T.petsB0;
+    for (const [c, st] of T.petStates as [Creature, PetState][]) { c.pet = st; const pp = this.populations.get(c.realmId); if (pp) pp.reown(c); }
+    if (x.tx && this.ledger) this.ledger.dropCharacter(x.txBy || A.characterId, x.tx);
+    const R = x.by === A.characterId ? A : B, G = R === A ? B : A;
+    Object.assign(h, { owner: p.owner, account: p.account, ownerName: p.ownerName, lists: p.lists, flags: p.flags, rev: p.rev, xfer: null, up: T.up }); h.saved = Math.max(h.saved, p.rev); h.dirtyBy.clear();
+    if (T.up0 === undefined) this.upWritten.delete(h.id); else this.upWritten.set(h.id, T.up0);   // review L2
+    R.houseAway = Math.max(1, R.houseAway ?? 0);
+    this.houseTradeLinks.delete(h.id);
+    this.stats.housesRefused++; this.stats.housesTraded = Math.max(0, this.stats.housesTraded - 1);
+    try {
+      const ev = { k: 'house', op: 'add', h: this.houseView(h) }; for (const v of this.actors.values()) if (v.viewing && v.realmId === h.realmId) this.sink(v, 'combat', ev);
+      for (const o of [A, B]) if (this.actors.get(o.characterId) === o) {
+        this.refreshInventory(o, false);
+        this.sink(o, 'combat', { k: 'house', op: 'refused', id: h.id, msg: o === R ? 'Your account already owns a house: the trade for ' + h.name + ' is undone. Everything went back.' : h.name + ' could not pass on: their account already owns a house. The trade is undone and the house is still yours.' });
+      }
+      void G;
+    } catch (e) { this.fault('house trade undo notice', e); }
+    return true;
+  }
+  /* UOR-3g: the offered pets of one side change master: from `G`'s rows to `R`'s, following the new master, loyalty and hunger kept.
+     Records each pet's old state in `undo` (tradeCommit's putBack restores the rows and the states) */
+  private tradePetsMove(G: Actor, R: Actor, s: TradeSide, undo: [Creature, PetState][]) {
+    const out: { pet: string; type: string; from: string; to: string }[] = [];
+    if (!s.pets || !s.pets.length) return out;
+    this.petRows(G);
+    for (const o of s.pets) {
+      const c = this.petLive.get(o.nid);
+      if (!c || !c.pet || c.pet.owner !== G.characterId || c.pet.row !== o.row) throw new Error('an offered pet is no longer its owner\'s');
+      const i = G.pets!.findIndex(r => r.id === o.row); if (i < 0) throw new Error('an offered pet has no row');
+      const row = G.pets![i];
+      undo.push([c, c.pet]);
+      G.pets = G.pets!.filter(r => r !== row);
+      R.pets = R.pets!.concat([Object.assign({}, row, { order: 'follow' as const })]);
+      c.pet = Object.assign({}, c.pet, { owner: R.characterId, ownerName: R.info.name, order: 'follow' as PetOrder, tgt: 0 });
+      out.push({ pet: row.id, type: row.type, from: G.characterId, to: R.characterId });
+    }
+    return out;
   }
   /* ---------- MP-01-04 (R-10): a value command is all or nothing in memory ----------
      An item or counter command changes the character's containers, the ground near it, what is in transit and its drop

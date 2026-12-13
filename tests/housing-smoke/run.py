@@ -73,6 +73,7 @@ with sync_playwright() as p:
     o, c, a = r['own'], r['co'], r['any']
     check('Hearth &lt;Rest&gt;' in o and 'data-a="hsrekey"' in o and 'data-a="hsname"' in o and 'Co-owner' in o and 'data-a="hseject"' in o, 'the owner sees rename, doors, change the locks, the lists and people near (names escaped)', o[:300])
     check('data-a="hsrekey"' not in c and 'Leave' in c and 'data-l="coowners"' not in c.split('People near you')[1] and 'data-a="hsunlist"' in c, 'a co-owner keeps friends and bans, leaves the co-owners, cannot add co-owners or change the locks', c[:300])
+    check('data-a="hsdemolish"' in o and 'data-a="hsgive"' in o and 'data-a="hsdemolish"' not in c and 'data-a="hsgive"' not in c, 'only the owner sees turn back into a deed and give house (MP-08h-06)', o[-300:])
     check('data-a="hslist"' not in a and 'data-a="hsdoor"' in a and 'Ann' in a and 'you carry a key' in a, 'a stranger reads the sign and may use the door, nothing else', a[:300])
     # MP-08h-04: the storage window's body for the owner (lock down from the backpack, release, a secure lockbox and its contents),
     # a friend at a box set for friends (put and take, no access buttons) and a stranger (locked)

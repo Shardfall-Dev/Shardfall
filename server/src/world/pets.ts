@@ -25,7 +25,7 @@ export const PET = {
 export type PetOrder = 'follow' | 'stay' | 'attack';
 export interface PetState { owner: string; ownerName: string; row: string; order: PetOrder; tgt: number; ready: number; loyal: number; fedAt?: number; pack?: any[] }   // UOR-5b: pack, a pack animal's own items   // MP-05-07b: fedAt, world time of its last meal (unset: now)
 /* the saved row (the offline save's pets[] entry, by actor id): kept on the character, at most PET.max */
-export interface PetRow { id: string; type: string; hp: number; order: 'follow' | 'stay'; x: number; y: number; loyal: number; fedAgo?: number; pack?: any[] }   // UOR-5b: pack, a pack animal's items (saved here, in the same write as the character's items)   // MP-05-07b: fedAgo, seconds in the world since its last meal (the offline save's fedAgo)
+export interface PetRow { id: string; type: string; hp: number; order: 'follow' | 'stay'; x: number; y: number; loyal: number; fedAgo?: number; pack?: any[]; rd?: 1 }   // UOR-5c: rd, the horse its owner rides (out of the world, still a follower)   // UOR-5b: pack, a pack animal's items (saved here, in the same write as the character's items)   // MP-05-07b: fedAgo, seconds in the world since its last meal (the offline save's fedAgo)
 
 /* the chance a failed attempt angers the beast (MON.bite: src/game.js for the rat, boar, hound, snapper and spider, src/ecology.js for
    the bear; the others never turn on a tamer). Not in the exported species, so kept here. */
@@ -72,7 +72,8 @@ export function cleanRows(SF: any, species: Record<string, Species>, rows: unkno
     out.push({ id: r.id, type: r.type, hp: Math.min(d.hp, Math.ceil(hp)), order: r.order === 'stay' ? 'stay' : 'follow', x: Number.isFinite(x) ? x : -1, y: Number.isFinite(y) ? y : -1,
       loyal: Number.isFinite(loyal) ? Math.max(0, Math.min(SF.SK.LOYALTY.max, Math.round(loyal))) : SF.SK.LOYALTY.max,
       fedAgo: Number.isFinite(ago) && ago > 0 ? Math.min(Math.round(ago), SF.SK.LOYALTY.max * SF.SK.LOYALTY.step) : 0,
-      ...(isPackBeast(SF, r.type) ? { pack: cleanPack(SF, r.pack) } : {}) });
+      ...(isPackBeast(SF, r.type) ? { pack: cleanPack(SF, r.pack) } : {}),
+      ...(r.rd === 1 && SF.SK.rideable && SF.SK.rideable(r.type) && !out.some(o => o.rd) ? { rd: 1 as const } : {}) });   // UOR-5c: one ridden horse at most
     if (out.length >= petLimit(SF)) break;
   }
   return out;

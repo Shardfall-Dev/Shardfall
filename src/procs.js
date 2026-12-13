@@ -144,6 +144,7 @@ PROC.innateMul = (w, o) => {
   if (i.wounded && o.hpFrac < PROC.WOUNDED) m += i.wounded;
   if (i.opening && o.opening) m += i.opening;
   if (i.beast && o.beast) m += i.beast;
+  if (i.mounted && o.mounted) m += i.mounted;   // UOR-5c: the lance's mounted charge, while its wielder rides
   return m;
 };
 /* armour effectiveness multiplier for one hit: innate penetration + proc penetration + dent, never below half */

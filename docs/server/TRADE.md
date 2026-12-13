@@ -63,7 +63,46 @@ the 1.5 s settle, the link is made before anything else can throw, the hidden/on
 left: if BOTH traders die while their pair write is still unsaved, only one of them is the ground's writer in that write; the
 other's body is written by its own write right after, and a crash between the two can lose that body's contents (never copy them).
 
-## Not here
+## Pets (UOR-3g, the era's secure pet trading)
+
+In the Renaissance era (February 2000) a pet could be sold through the trade window: the owner's side showed a deed for the pet,
+the buyer put gold or items on the other side, and the pet changed master when both accepted. Shardfall does the same, online
+only (offline there is nobody to trade with). Code: `PetOffer`, `petOfferRefusal`, `petsAfter`, `PET_TRADE_LINES` in
+`server/src/world/trade.ts`; `World.trade` ops `pet` / `unpet`, `petTradeRefusal`, `petOffersRecheck`, `tradePetsMove` in
+`server/src/world/world.ts`; `Population.reown`. Tests: `tests/server/unit/pet-trade.test.ts`.
+
+| What | Rule |
+| --- | --- |
+| Offer | `trade { op: 'pet', id, pet }` (the pet's actor nid) puts one of your live pets on your side; `trade { op: 'unpet', id, pet }` takes it back. At most the follower limit (`SK.PET_LIMIT`, 5) on one side. Each is a new revision. |
+| Which pets | Yours, alive, in the world (not stabled, not a ridden horse), within `TRADE.petReach` (8 m) of you, not a summon, at least "somewhat content" (`TRADE.petLoyal`, loyalty 4: the era's loyalty check before a transfer), and a pack animal only when its pack is empty. |
+| While open | Every half second (and again at the commit) an offered pet that no longer passes leaves the offer as a new revision: it died, ran wild, went hungry, was stabled, ridden, released or wandered off. |
+| Views | Each side carries `pets: [{ nid, type, name, loyal }]` when it holds any; `trade { k: 'done' }` carries `pets: { got: [{ type }], gave: [{ type }] }`. |
+| Completing | Before anything moves, each trader must keep at most the follower limit after the trade (own pets, less those given, plus those received; a ridden horse counts, stabled pets do not): otherwise "X cannot keep that many pets." and the acceptances are taken back. The items and gold move first (they can still refuse); then each offered pet's row moves to the receiver's rows and the creature's master becomes the receiver (following, loyalty and hunger kept, its actor id kept). A refusal or an exception puts the rows and the masters back with the items. |
+| Durability | Pets are rows in `game.characters.pets`; both characters' rows already go in the trade's one pair write (`Characters.saveTrade` progress `pets`, gateway `progressOf` → `World.savedPets`), so a pet can never be in both columns or in neither. The journal's `trade` row lists `detail.pets: [{ pet, type, from, to }]`. Counter `petsTraded`. |
+| Others see | The pet leaves and re-enters everyone's view (`Population.reown`), so it is drawn as its new master's. |
+| Fights | Anyone armed at the pet, and any pet ordered to attack it, stands down when it changes master, so a swing meant for the old master's pet never becomes a crime against the new one. |
+| Position saves | While a trader's pair write is owed (`Gateway.links`), its position save leaves the pet rows to that write (`itemsBehind`), so no write carries one side's pets alone. |
+
+No taming skill check on the receiver, as in the era (February 2000: a transfer no longer made a pet harder to control); a hard
+pet obeys its new master by the usual control chance (`SK.controlChance`).
+
+## Houses (MP-08h-06, UOR-3g: the title deed)
+
+A standing house is sold or given through the same window, furnished, as the Renaissance era's trade deed did. Code:
+`HouseOffer`, `HOUSE_TRADE_LINES`, `houseFingerprint` in `server/src/world/trade.ts`; `World.trade` ops `house` / `unhouse`,
+`houseTradeWhy`, `houseOffersRecheck`, `tradeHouseMove`, `houseTradeRefused`, `houseTradeOwed` in `server/src/world/world.ts`; gateway
+`pairJob` (the row in the pair write), the message gate and `houseAwayCheck`. Tests: `tests/server/unit/housing.test.ts` (MP-08h-06
+trade), `tests/server/housing.test.ts` (the sale in PostgreSQL).
+
+| What | Rule |
+| --- | --- |
+| Offer | `trade { op: 'house', id, house }` puts the title deed of your standing house on your side; `{ op: 'unhouse', id, house? }` takes it back. One house in a trade (a swap is refused: the receiver would own two). A trader who owns a house hears `myHouse: { id, name }` with the trade state; a side holding a deed carries `house: { id, name, plan, x, y, cond, things, purse, fee, weeks }`; `done` carries `houses: { got, gave }`. |
+| Who and what | The owner only (not a co-owner), alive; the house nobody's write still owes, nothing unpaid or in debt, no hired vendor (the transfer's checks, `H.transferRefusal`); the receiver's account owns no house (this realm in memory, other realms read again from the database when the deed is offered: the commit waits for that read, `houseAwayAt`). A refusal never says whether their account owns one ("They cannot take a house right now."). While the deed is in a trade the owner cannot demolish, give it at the sign or change its contents. |
+| While open | Every half second (and at the commit): a house that fell, changed owner, owes upkeep or took a vendor leaves the offer; any other change (contents a co-owner moved, the name, the purse, an edit) is a new revision with a new fingerprint, so both accept again. |
+| Completing | After the items and pets: owner, account and shown name change; friend, co-owner and ban lists are cleared; a new lock (`newHouseKeyId`) and two keys for the receiver (pack, else bank; one in the bank); the lock downs, secure containers, purse and clocks stay with the house. `rev` rises with `dirtyBy` the receiver and `xfer` holding how it was. The journal's `trade` row carries the keys in `items` and `detail.houses: [{ house, plan, from, to }]`. The realm hears the sign's new owner. Counters `housesTraded`, `housesTransferred`. |
+| Durability | The pair write (`Characters.saveTrade`) updates the house row (`HouseStore.updateIn`, owner and account) in the same transaction as both characters' items and the journal row; a house needs the realm epoch (fail closed). `updateIn` throws when an owner change finds no row at an older revision, so gold never lands without the house (review M1). Until the write commits both traders can only walk, talk, read help and use the party (`houseTradeOwed`, every other message refused). |
+| Refused by the database | If `houses_one_per_account` refuses the row (the receiver's account placed a house in another realm in the moment between the read and the write), `houseTradeRefused` puts the whole trade back: both packs and banks from the commit's snapshots, the pets, the house (owner, lists, lock, upkeep) and the journal row; both are told; the pair is written again without it. If what either trader holds changed since the commit (a death, a thief), it is not put back: memory is not trusted, the process stops serving and saving (`onUndoFailed`), and the database holds the state from before the trade. |
+
 
 - Trades with a character who is not in view (secure containers, vendors, mail): MP-08.
 - Taxes, trade limits or logs beyond the economy journal: none (the journal's `trade` rows are the record).

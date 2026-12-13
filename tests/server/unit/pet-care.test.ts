@@ -76,7 +76,7 @@ test('the rules are the game’s: loyalty steps, diets, Animal Lore’s figures,
   const bear = DATA.species.bear;
   const lo = loreReport(SF, 'bear', bear, 33.4, bear.hp, 50, 7); assert.equal(lo.exact, false); assert.equal(lo.str % 10, 0); assert.equal(lo.hp, 33); assert.equal(lo.min, 41.1); assert.equal(lo.diet, 'any'); assert.equal(lo.loyal, 7);
   assert.equal(loreReport(SF, 'bear', bear, 10, bear.hp, 80, null).exact, true); assert.equal(loreReport(SF, 'orc', DATA.species.orc, 10, 10, 80, null).min, null);
-  assert.equal(herdDiff(SF, 'hound', DATA.species.hound), 35.1); assert.equal(herdDiff(SF, 'cow', { ...DATA.species.cow, diff: undefined }), 30);
+  assert.equal(herdDiff(SF, 'hound', DATA.species.hound), 35.1); assert.equal(herdDiff(SF, 'cow', { ...DATA.species.cow, diff: undefined }), 11.1);
   assert.equal(hasCrook({ pack: { items: [] }, equip: {} }), false); assert.equal(hasCrook({ pack: { items: [{ id: 'crook' }] }, equip: {} }), true); assert.equal(hasCrook({ pack: { items: [] }, equip: { weapon: { id: 'crook' } } }), true);
   assert.equal(cleanRows(SF, DATA.species, [{ id: 'a', type: 'rat', hp: 3, fedAgo: 1234.4 }])[0].fedAgo, 1234);
   assert.equal(cleanRows(SF, DATA.species, [{ id: 'a', type: 'rat', hp: 3, fedAgo: 1e12 }])[0].fedAgo, L.max * L.step);

@@ -1,6 +1,6 @@
 {
  "format": 1,
- "build": "0.279",
+ "build": "0.287",
  "world": "d09a80a0",
  "W": 2620,
  "H": 1520,
@@ -1966,6 +1966,30 @@
     ]
    },
    {
+    "id": "ES1",
+    "n": "Safe Passage",
+    "npc": "banker",
+    "town": "abeerdoom",
+    "giver": "Aldous Penwright",
+    "skill": "tactics",
+    "min": 0,
+    "after": "NB1",
+    "season": null,
+    "grant": [],
+    "reward": {
+     "gold": 20,
+     "items": []
+    },
+    "steps": [
+     {
+      "need": 1
+     },
+     {
+      "need": 1
+     }
+    ]
+   },
+   {
     "id": "FI1",
     "n": "First Iron",
     "npc": "miner",
@@ -2055,6 +2079,27 @@
     ]
    },
    {
+    "id": "GD1",
+    "n": "The Roll of Guilds",
+    "npc": "banker",
+    "town": "abeerdoom",
+    "giver": "Aldous Penwright",
+    "skill": "itemidentification",
+    "min": 0,
+    "after": "BK1",
+    "season": null,
+    "grant": [],
+    "reward": {
+     "gold": 10,
+     "items": []
+    },
+    "steps": [
+     {
+      "need": 1
+     }
+    ]
+   },
+   {
     "id": "HD1",
     "n": "Out of Sight",
     "npc": "rogue",
@@ -2070,6 +2115,57 @@
      "items": []
     },
     "steps": [
+     {
+      "need": 1
+     }
+    ]
+   },
+   {
+    "id": "HL1",
+    "n": "Where to Turn",
+    "npc": "outfitter",
+    "town": "abeerdoom",
+    "giver": "Wendel Crane",
+    "skill": "camping",
+    "min": 0,
+    "after": null,
+    "season": null,
+    "grant": [],
+    "reward": {
+     "gold": 10,
+     "items": []
+    },
+    "steps": [
+     {
+      "need": 1
+     }
+    ]
+   },
+   {
+    "id": "HS1",
+    "n": "A Plot of One\u2019s Own",
+    "npc": "carpenter",
+    "town": "abeerdoom",
+    "giver": "Edwin Hartwood",
+    "skill": "carpentry",
+    "min": 0,
+    "after": null,
+    "season": null,
+    "grant": [
+     {
+      "id": "survey_rod",
+      "qty": 1,
+      "ifNone": true
+     }
+    ],
+    "reward": {
+     "gold": 15,
+     "items": []
+    },
+    "steps": [
+     {
+      "need": 1
+     },
      {
       "need": 1
      }
@@ -2285,6 +2381,27 @@
     ]
    },
    {
+    "id": "NB1",
+    "n": "Word on the Board",
+    "npc": "banker",
+    "town": "abeerdoom",
+    "giver": "Aldous Penwright",
+    "skill": "itemidentification",
+    "min": 0,
+    "after": "BK1",
+    "season": null,
+    "grant": [],
+    "reward": {
+     "gold": 10,
+     "items": []
+    },
+    "steps": [
+     {
+      "need": 1
+     }
+    ]
+   },
+   {
     "id": "NT1",
     "n": "A Note for the Road",
     "npc": "banker",
@@ -2309,6 +2426,27 @@
     ]
    },
    {
+    "id": "PT1",
+    "n": "Shoulder to Shoulder",
+    "npc": "trainer",
+    "town": "abeerdoom",
+    "giver": "Sergeant-at-arms Roderic Hale",
+    "skill": "tactics",
+    "min": 0,
+    "after": null,
+    "season": null,
+    "grant": [],
+    "reward": {
+     "gold": 15,
+     "items": []
+    },
+    "steps": [
+     {
+      "need": 1
+     }
+    ]
+   },
+   {
     "id": "RP1",
     "n": "Mend What Wears",
     "npc": "smith",
@@ -2323,7 +2461,7 @@
       "id": "dagger",
       "qty": 1,
       "starter": true,
-      "worn": 0.55
+      "worn": 0.85
      },
      {
       "id": "repairkit",
@@ -2440,6 +2578,48 @@
     "steps": [
      {
       "need": 1
+     }
+    ]
+   },
+   {
+    "id": "VD1",
+    "n": "Another\u2019s Stall",
+    "npc": "provisioner",
+    "town": "abeerdoom",
+    "giver": "Hal Brightwater",
+    "skill": "itemidentification",
+    "min": 0,
+    "after": "FP1",
+    "season": null,
+    "grant": [],
+    "reward": {
+     "gold": 10,
+     "items": []
+    },
+    "steps": [
+     {
+      "need": 1
+     }
+    ]
+   },
+   {
+    "id": "VY1",
+    "n": "Roads of Light and Water",
+    "npc": "mage",
+    "town": "abeerdoom",
+    "giver": "Magister Vell Arrant",
+    "skill": "magery",
+    "min": 0,
+    "after": null,
+    "season": null,
+    "grant": [],
+    "reward": {
+     "gold": 15,
+     "items": []
+    },
+    "steps": [
+     {
+      "need": 2
      }
     ]
    },
