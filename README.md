@@ -33,6 +33,7 @@ Progress saves to the browser's local storage. If a save cannot be read, the sta
 - `src/equipment.js` — the equipment rules module (`SF.EQ`): 18 equipment slots, armor families and pieces, material variants (metals, hides, cloth, bone, dragon scale), body-region armor, weight units and carrying capacity, encumbrance, effective attributes, durability and repair risk, the validated item commands (`equipItem`, `unequipItem`, `moveItem`, `dropItem`, `pickupItem`, `splitStack`, `mergeStacks`, `craftItem`, `repairItem`), appearance data and the v0.24 → v0.25 save conversion. No DOM.
 - `src/magery.js` — the Magery rules module (`SF.MAGERY`): the 64 spells (data from `docs/magery/spells.json`), success, resistance, damage, statuses, save migration. No DOM.
 - `src/dyebooks.js` — dye tubs and writable books (`SF.DYE`, `SF.BOOK`): pure rules, run by the game and the server; `src/dyebooks-ui.js` draws the tub and book panels. Design: `docs/design/DYE_TUBS_AND_BOOKS.md`.
+- `src/furniture.js`, `src/furniture-ui.js` — furniture (SBX-1a): the pieces, their items and recipes, turning and nudging (`SF.FURN`, pure, run by the game and the server); the pieces drawn standing in houses and the Storage window's arrange buttons. Design `docs/design/FURNITURE.md`.
 - `src/housing-offline.js` — player houses in the single-player game (MP-08h-08): Oswin Marl's deeds, the survey judged in the game, the house in the save (`houses`, format 11), lock downs, upkeep on play time and the fall. Rules `shared/housing.js`; building, ghost and bar `src/housing-ui.js`.
 - `shared/weather.js`, `src/weather.js` — weather (UOR-9a): seeded regional rain, storms, fog and northern snow (`SF_WEATHER`, shared with the server), drawn and heard by `src/weather.js`; Options → Weather.
 - `shared/deepsea.js`, `src/deepsea.js` — deep-sea fishing (UOR-6d): deep water, its catch, bottled letters, wrecks and the serpent (`SF_DEEPSEA`, shared with the server's `gather.ts`).
@@ -279,6 +280,77 @@ all audited and all inside the roles of MP-09-02:
 - Code: `server/src/gm/events.ts`, `server/src/gm/eventroutes.ts`, `server/src/world/gmevents.ts`; page `src/online.js` (GM menu
   "Live events"). Tests: `tests/server/gm-events.test.ts`. Docs: `docs/server/GAME_MASTER.md` "Live events",
   `docs/server/ECONOMY_LEDGER.md` (`gm_event`). Independent security review done; its findings are fixed in this change.
+
+## v0.296 — Public houses and rune libraries: open your house to everyone, and let visitors travel from your rune tomes
+
+SBX-2 (`docs/design/SANDBOX_AUDIT_2.md`), on top of the furniture and home stations steps: the era's player-run hubs, offline and
+online. Design: `docs/design/HOUSING.md` section 5.4.
+
+- **Public houses** (online): the owner's "Open it to the public" at the sign lets anyone walk in (the banned never; the ban list
+  still holds). Everyone sees "House sign: … (public)"; the sign window says "A public house". The nearest town's crier calls it for
+  a few game hours: "Hear ye! *name* near *town* stands open to all, with a rune library for travellers! Visitors welcome!"
+  "Make it private" locks the doors again.
+- **Rune libraries**: a rune tome locked down in a house is a rune library. Standing beside it (2.5 m, inside), whoever the house lets
+  use it (anyone in a public house, its people in a private one) casts Rune Recall or Rune Gate to its places as if it were in their
+  pack, spends one of its charges (no reagents, mana or Magery), or binds their own Recall scrolls into it as charges. Its places change
+  only when the owner or a co-owner releases it. Travel into houses is unchanged: a library sends people out. Offline, your own house's
+  locked-down tomes are libraries for you (`src/magic.js libTomes`).
+- **Online** the server decides (`World.libraryTome`, `SF_HOUSING.libraryRefusal`): the storage view carries `lib`; `cast` takes `house`
+  with a tome's `rune`/`tome` and `entry`; `house { op: 'bind' }`. A charge spent or bound rides the character's next write like any
+  house item change and waits while someone else's change to that tome is unsaved. Journal: `spell.charge` (`detail.house`),
+  `house.bind`. No protocol version change, no migration, no save change.
+- Art: none new (the tome lies as the strapped book). No Ludo credits, no Blender.
+- Tests: `tests/server/unit/housing.test.ts` (SBX-2: protocol, rules, the crier's line; a visitor's Recall, Gate, charge and bind in a
+  public house; private houses, bans, Mark Rune), `tests/housing-smoke/library.py` (offline library: storage window, the Rune library
+  window, the rune panel, a charge recall saved with the house, binding; the online storage view and sign).
+
+## v0.296 — Home crafting stations: a forge, an anvil, a workbench, an alchemy table and a hearth in your own house
+
+Second step of SBX-1 (`docs/design/SANDBOX_AUDIT_2.md`), on top of the furniture step: a house can hold its own crafting stations, as in
+the era, offline and online. Design: `docs/design/FURNITURE.md` (SBX-1b).
+
+- **Five stations** (`src/furniture.js`, `SF.FURN.STATIONS`): a small forge and an anvil (Blacksmithy 50 and 40, made at an anvil with
+  tongs from iron bars), a workbench (Carpentry 40), an alchemy table (Tinkering 45) and a stone hearth (Carpentry 60). Or buy them:
+  smiths sell the forge and anvil (miners the anvil), carpenters and bowyers the workbench and hearth, tinkers the workbench,
+  apothecaries the alchemy table (900, 600, 350, 450 and 700 gold: dearer than making one, and a gold sink). Like all furniture they
+  are tradeable, never bought back by merchants, and turn and nudge in the Storage window.
+- **Locked down** in a house, each is that kind of crafting station (forge, anvil, workbench, alchemy still, cooking fire) for the
+  house's owner, co-owners and friends while they stand inside it, never through a wall. An anvil still needs a forge within 2 m, so a
+  home smithy is both. Visitors are told "Only the owner, co-owners and friends of this house may work there." The craft window says
+  "Your forge and anvil", "Your workbench" and so on.
+- **Online** the server is the judge (`World.homeStations`, `stationsOf(realm, actor)`); the `things` view tells each person inside
+  whether they may (`w: 1`). No protocol version change, no migration, no save change. Shops in `server/data/economy.json` re-exported.
+- Art: the game's own paintings (the mine forge, the anvil, the interiors' workbench, the town alchemy table, the inn fireplace).
+  5 backpack icons in pack v1.0.9 (`tools/furniture/make_icons.py`). No Ludo credits, no Blender.
+- Not in this step: a loom (there is no painting of one, and no yarn or weaving to do at it yet).
+- Tests: `tests/server/unit/housing.test.ts` (SBX-1b), `tests/housing-smoke/furniture.py` (a home smithy, through the wall, someone
+  else's house, the shops), `tests/backpack-smoke/icons.py` (pack v1.0.9, 326 icons).
+
+## v0.296 — Furniture: carpenters furnish houses, and pieces can be turned and moved
+
+First step of SBX-1 from the second sandbox audit (`docs/design/SANDBOX_AUDIT_2.md`), under the owner's standing "full blast" go-ahead:
+houses stood empty because Carpentry made no furniture. Now it does, offline and online. Design: `docs/design/FURNITURE.md`.
+
+- **25 pieces** (`src/furniture.js`, `SF.FURN`): Carpentry makes the stool, stacked crates, plain bench, wooden chair, wooden chest,
+  barrels, small table, cabinet, long table, round tavern table, ale keg, bottle rack, cushioned settle, pantry shelf, writing desk,
+  bookcase, curio shelf, bed, folding screen and laid banquet table (skill 0 to 70, at a workbench with a knife, from pine, some with
+  iron shards or cloth); Tailoring makes a woven rug, a bordered red rug and a dress form; Tinkering a candelabra and a standing mirror.
+  Each is an ordinary tradeable item (it can go on a player vendor); merchants do not buy furniture (`nosell`).
+- **In a house** a locked-down piece stands as itself (`src/furniture-ui.js`: a placed, depth-sorted piece, the town kit's and the
+  interiors' own paintings; a rug lies under everything), not as a floating icon. The Storage window turns it (chairs four ways, most
+  pieces two: the second facing is the painting mirrored) and nudges it a quarter pace along the floor, never closer than 0.3 to a
+  wall. A piece counts as one lock down. Furniture does not block walking, like the town's own benches and barrels.
+- **Online**: `house { op: 'turn' | 'nudge' }` (value commands, owner and co-owners, journaled), the facing saved in the item's props,
+  the spot in the row's x, y (`docs/server/HOUSING.md`); the `things` view carries `r`. No protocol version change, no migration.
+- **Offline**: the facing rides the item in the house's save (format 11 unchanged; older saves load as they are).
+- 25 new backpack icons (pack v1.0.8, cut from the same paintings by `tools/furniture/make_icons.py`). No Ludo credits spent.
+- Not in this step: home crafting stations (SBX-1b, the section above); furniture as containers.
+- Tests: `tests/server/unit/housing.test.ts` (SBX-1a: protocol, recipes, turn and nudge, journal, restart),
+  `tests/housing-smoke/furniture.py` (run by `tests/housing-smoke/run.py`: crafted, drawn as itself, turned, nudged, stopped by the
+  wall, released, save and reload, the online view).
+## v0.295 — Dungeon art pass 3: four Ludo-made props for the barest dungeons
+
+Four hero props made with Ludo (one reference image and one prop model each, 18 credits in all, with Asmax's go-ahead of 2026-12-13) and rendered with the kit camera: a barnacled drowned altar with a verdigris censer for the Sunken Bell (`sb_altar`, in the bell chamber), a gilded coiled-serpent throne for Gilt Maw (`gm_serpent_throne`, levels 2 and 3 and the hoard hall), a tall cracked gilt mirror for Liar's Keep (`kp_gilt_mirror`, all three levels and the court) and an abandoned ore crusher full of blue crystal for Hollowdeep (`hd_crusher`, all three levels and the Hollow Heart). They join the existing kits (`PASS3` in `tools/envkit/kit_blender.py`; `ludo_prop()` imports a GLB from `assets/art/ludo/dungeons/v3/`), are placed through the same `dunDress` lists on the same seeded streams (so no layout, spawner or chest moves) and cost one sprite each, so phone drawing is unchanged. World data re-exported. Before and after shots are in the project files under `dungeons/art-pass-2/pass3/`.
 
 ## v0.294 — Road quests: mid-level work in Mynoc, Vespar, Brackenwold, Moonglen and the outer fields
 
