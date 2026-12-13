@@ -104,3 +104,9 @@ The online playtest of v0.287 raised three calls; the owner's standing rule is t
 The second sandbox audit (`docs/design/SANDBOX_AUDIT_2.md`, SBX-4) recommended that player bounties may only be placed on red (murderer) characters. Asked to build SBX-4, Asmax answered, word for word: "Lfh" (go-ahead); the coordinator took the audit's recommended answer.
 - A bounty may only be posted on a character who is a murderer and in the realm at that moment, and is paid only for a killing blow while the target is still red, never to a character of the target's own account (`SF.CONTRACT`, `docs/design/CONTRACTS.md`).
 - Contracts and bounties hold their reward in escrow at the bank; the 5 % posting fee (at least 10 gold) is a gold sink.
+
+## Stealing from players: open to everyone (owner, 2026-12-13)
+Asked (sandbox audit 2, `docs/design/SANDBOX_AUDIT_2.md`, open call 3) whether only thieves' guild members may steal from other players, as in the era, Asmax answered, word for word: "Kradzież bez żadnych gildii to sandbox." ("Stealing without any guilds is sandbox.")
+- Every character may snoop and steal from other characters, offline and online, with no thieves' guild or any other membership. Never add a guild gate to stealing.
+- The rest stays as built (`docs/server/THEFT.md`, `src/game.js` `stealStart`): Greenhands may not steal and nobody steals from a Greenhand; at most 10 stones, only the backpack's top level, never worn items, sub-containers or the bank; a thief caught in the act is revealed and, against a character or townsperson, commits a crime (grey for two minutes, guards and witnesses react: `docs/design/PVP_LAW.md`).
+- A disguise kit (SBX-6) may still come later, as a tool, not a gate.

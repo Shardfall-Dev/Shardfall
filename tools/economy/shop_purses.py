@@ -52,10 +52,16 @@ MINER = ore_h / 3 * P['ingot_bronze'] * SELL
 # ---- 2. the purse numbers ----------------------------------------------------------------------------------------------
 shops = [p for p in eco['posts'] if p['kind'] == 'shop']; N = len(shops)
 town = Counter(p['town'] or 'quay' for p in shops); BUSIEST, NB = town.most_common(1)[0]
-max_item = max(v for k, v in P.items() if k != 'gold')
+# Housing and ships (v0.285+) added priced items no shop's purse ever pays for: house deeds and ship deeds are sold and bought back by
+# the architect and the shipwright outside the keeper's purse (server/src/world/economy.ts sellPrice: no shop buys a deed; deedBack),
+# and the vendor contract is no gear, so it gets no material/quality premium. Only the rest is the dearest piece a purse must cover.
+OFF_PURSE = lambda k: k.startswith('deed_') or k.startswith('shipdeed_')
+CONTRACT = 'vendor_contract'
+max_item = max(v for k, v in P.items() if k != 'gold' and not OFF_PURSE(k) and k != CONTRACT)
+contract_back = P.get(CONTRACT, 0) * SELL
 
-# C1 a full purse buys any single piece at its best (GEAR_SELL x2) price, twice over, and a mid hunter's hour of loot sold
-need_b = max(2 * max_item * SELL * GEAR_CAP, ground(*GROUNDS[list(GROUNDS)[1]])[2])
+# C1 a full purse buys any single piece at its best (GEAR_SELL x2) price, twice over (a vendor contract: its plain 40 %, twice over), and a mid hunter's hour of loot sold
+need_b = max(2 * max_item * SELL * GEAR_CAP, 2 * contract_back, ground(*GROUNDS[list(GROUNDS)[1]])[2])
 # C2 the realm's faucet from refills, at the alpha population (ALPHA players online), is at most the share the owner accepted
 #    offline (the open-market fallback: ~35 % of daily gold growth, memory 2026-12-04): F / (F + ALPHA * H_MID) <= 0.35
 ALPHA, SHARE = 10, .35
@@ -71,7 +77,7 @@ r_pick = math.floor(min(r_c2, r_c3) / 2 / 50) * 50
 
 PURSE, CAP, REFILL = 1000, 3000, 150      # the decision: server/src/world/purses.ts PURSES
 print('\n2. The numbers\n')
-print('  shops online: %d (busiest town %s: %d); dearest single piece %d gold, its best buy-back %d' % (N, BUSIEST, NB, max_item, max_item * SELL * GEAR_CAP))
+print('  shops online: %d (busiest town %s: %d); dearest single piece %d gold, its best buy-back %d; vendor contract buy-back %d' % (N, BUSIEST, NB, max_item, max_item * SELL * GEAR_CAP, contract_back))
 print('  C1 purse >= %.0f      -> purse %d' % (need_b, PURSE))
 print('  C2 refill <= %.0f / h  (realm faucet <= %.0f / h at %d online)' % (r_c2, f_max, ALPHA))
 print('  C3 refill <= %.0f / h  (%d shops x refill <= deep hunter %.0f / h)' % (r_c3, NB, H_HIGH))
