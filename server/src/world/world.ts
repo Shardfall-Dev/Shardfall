@@ -3825,6 +3825,7 @@ export class World {
     row.rd = 1; this.petLive.delete(c!.nid); const cp = this.populations.get(c!.realmId); if (cp) cp.banish(c!);
     this.stats.mountsRidden++;
     this.rideSet(a, row.type, RL.up((sp[row.type] && sp[row.type].n) || row.type), 'up');
+    this.questHappened(a, { type: 'ride', op: 'up' });   // batch 6: Saddle Up
     return null;
   }
   /* the horse steps back into the world beside its rider: following after a dismount, told to stay after a fall or a death */

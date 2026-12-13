@@ -595,6 +595,30 @@ with sync_playwright() as p:
   check(r['es1c'] == [1] and r['es1d'] == 'done', 'Safe Passage: a traveller taken on, then brought safely', r)
   check(r['hl1d'] == 'done', 'Where to Turn: the How to play page counts offline', r)
   check(r['gd1'] == 'none' and r['hs1'] == 'none' and r['hs1rod'] == 0, 'guilds and house land are online-only work: never taken offline', r)
+  # 10h. Stage 9 road quests, batch 6: mid-level work in Mynoc, Vespar, Brackenwold, Moonglen and Abeerdoom's outer fields
+  r = run(pg, """P.pack.items.length = 0; for (const k of ['mining', 'tactics', 'cooking', 'animaltaming', 'tailoring', 'bowcraft', 'magery']) P.skills[k].v = Math.max(P.skills[k].v, 600);
+    const near = n => { const e = npcNamed(n); if (!e) { out.missing = (out.missing || []).concat(n); return null; } tp(e.x, e.y + 1.5); P.talkTo = e; return e; };   // by hand: a door beside an innkeeper would take the press of E
+    const Q = S.questEvent, give = (id, n) => S.SF.addItem(P.pack, S.SF.newItem(id, n)), done = id => S.gq(id).s, G = (id, p) => { gqAll()[id] = { s: 'done', p: p || [] }; };
+    const kill = mon => Q({ type: 'kill', mon, practice: null, wskill: 'swordsmanship', ranged: false });
+    out.t = {};
+    near('Brega'); S.ACT.gqacc({ q: 'MY1' }); Q({ type: 'harvest', skill: 'mining', mat: 'iron', qty: 6 }); Q({ type: 'smelt', out: 'ironbar', mat: 'iron', qty: 3 }); S.ACT.gqclaim({ q: 'MY1' }); out.t.my1a = done('MY1'); give('ironbar', 3); S.ACT.gqclaim({ q: 'MY1' }); out.t.my1 = done('MY1');
+    near('Tollin'); S.ACT.gqacc({ q: 'MY2' }); kill('rat'); out.t.my2n = (S.gq('MY2').p || []).slice(); kill('ratman'); kill('ratman'); kill('ratman'); S.ACT.gqclaim({ q: 'MY2' }); out.t.my2 = done('MY2');
+    near('Bess Kettleby'); S.ACT.gqacc({ q: 'MY3' }); Q({ type: 'make', out: 'cookedmeat', mat: null, qty: 4 }); give('cookedmeat', 4); S.ACT.gqclaim({ q: 'MY3' }); out.t.my3 = done('MY3');
+    near('Wat'); S.ACT.gqacc({ q: 'TM2' }); Q({ type: 'tame', mon: 'hare' }); out.t.tm2n = (S.gq('TM2').p || []).slice(); Q({ type: 'tame', mon: 'horse' }); S.ACT.gqclaim({ q: 'TM2' }); out.t.tm2 = done('TM2');
+    near('Bree Holloway'); S.ACT.gqacc({ q: 'RD1' }); Q({ type: 'ride', op: 'up' }); Q({ type: 'stable', op: 'in' }); S.ACT.gqclaim({ q: 'RD1' }); out.t.rd1 = done('RD1');
+    near('Adda'); S.ACT.gqacc({ q: 'VS1' }); Q({ type: 'voyage', kind: 'boat' }); Q({ type: 'talk', npc: 'Sela, college bank' }); S.ACT.gqclaim({ q: 'VS1' }); out.t.vs1 = done('VS1');
+    near('Merrin'); S.ACT.gqacc({ q: 'VS2' }); Q({ type: 'make', out: 'bandage', mat: null, qty: 10 }); give('bandage', 5); S.ACT.gqclaim({ q: 'VS2' }); out.t.vs2 = done('VS2');
+    near('Brother Lune'); S.ACT.gqacc({ q: 'VS3' }); for (let i = 0; i < 4; i++) kill('skeleton'); S.ACT.gqclaim({ q: 'VS3' }); out.t.vs3 = done('VS3');
+    near('Ash'); S.ACT.gqacc({ q: 'BR1' }); Q({ type: 'make', out: 'arrow', mat: null, qty: 20 }); give('arrow', 15); S.ACT.gqclaim({ q: 'BR1' }); out.t.br1 = done('BR1');
+    near('Magister Orrin'); S.ACT.gqacc({ q: 'ML1' }); for (let i = 0; i < 3; i++) Q({ type: 'cast', spell: 'magery.1' }); Q({ type: 'talk', npc: 'Astronomer Iska' }); S.ACT.gqclaim({ q: 'ML1' }); out.t.ml1 = done('ML1');
+    near('Sergeant-at-arms Roderic Hale'); S.ACT.gqacc({ q: 'FT1' }); out.t.ft1a = S.gq('FT1').s; G('BW1'); G('CG1'); S.ACT.gqacc({ q: 'FT1' }); kill('bandit'); out.t.ft1n = (S.gq('FT1').p || []).slice(); for (let i = 0; i < 3; i++) kill('footpad'); S.ACT.gqclaim({ q: 'FT1' }); out.t.ft1 = done('FT1');""")
+  check(not r.get('missing'), 'the road quests\' givers all stand in their towns', r.get('missing'))
+  t = r['t']
+  check(t['my1a'] == 'active' and t['my1'] == 'done', 'Ore for the Forge: the bars must be handed over', t)
+  check(t['my2n'] in ([], [0]) and t['my2'] == 'done', 'Ratmen in the Old Workings: a rat is not a ratman', t)
+  check(t['my3'] == 'done' and t['tm2n'] in ([], [0]) and t['tm2'] == 'done', 'Supper for the Shift and A Horse of Your Own: cooked meat, a horse (not a hare)', t)
+  check(all(t[k] == 'done' for k in ('rd1', 'vs1', 'vs2', 'vs3', 'br1', 'ml1')), 'Saddle Up, Word for Moonglen, Cloth for the Wounded, The Drowned Dead, Arrows for the Wardens, The Lamps of Moonglen', t)
+  check(t['ft1a'] == 'none' and t['ft1n'] in ([], [0]) and t['ft1'] == 'done', 'Footpads in the Outer Fields: after The Cemetery Gate; only footpads count', t)
   # 11. drawing cost: Exchange Square against Mynoc's Charter Square (same viewport)
   r = pg.evaluate("""() => { const S = __SF, t = (x, y) => { S.P.x = x; S.P.y = y; S.update(.05); for (let i = 0; i < 5; i++) S.render(); /* best of five bursts: a shared CI runner stalls now and then, and the fastest burst is the real draw cost */ let best = 1e9; for (let k = 0; k < 5; k++) { const t0 = performance.now(); for (let i = 0; i < 20; i++) S.render(); best = Math.min(best, (performance.now() - t0) / 20); } return best; };
     const [mx, my] = S.annWarp(546.5, 306.5); return { square: t(414.5, 1047.5), castle: t(340.5, 990.5), docks: t(400.5, 1116.5), mynoc: t(mx, my) }; }""")
