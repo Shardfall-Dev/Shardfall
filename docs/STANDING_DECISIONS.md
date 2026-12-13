@@ -109,3 +109,8 @@ recommended answer was taken under the owner's go-ahead ("Lfg", 2026-12-13, with
 - First built: **work orders** (SBX-3, `src/workorders.js` `SF.WORK`, `docs/design/WORK_ORDERS.md`). Pay comes out of the keeper's
   purse (D-03, at most 600 gold an order, so a fresh purse pays it offline and online); rewards are materials, fine tools and rare
   dyes, never a stat or a fighting bonus.
+## Stealing from players: open to everyone (owner, 2026-12-13)
+Asked (sandbox audit 2, `docs/design/SANDBOX_AUDIT_2.md`, open call 3) whether only thieves' guild members may steal from other players, as in the era, Asmax answered, word for word: "Kradzież bez żadnych gildii to sandbox." ("Stealing without any guilds is sandbox.")
+- Every character may snoop and steal from other characters, offline and online, with no thieves' guild or any other membership. Never add a guild gate to stealing.
+- The rest stays as built (`docs/server/THEFT.md`, `src/game.js` `stealStart`): Greenhands may not steal and nobody steals from a Greenhand; at most 10 stones, only the backpack's top level, never worn items, sub-containers or the bank; a thief caught in the act is revealed and, against a character or townsperson, commits a crime (grey for two minutes, guards and witnesses react: `docs/design/PVP_LAW.md`).
+- A disguise kit (SBX-6) may still come later, as a tool, not a gate.
