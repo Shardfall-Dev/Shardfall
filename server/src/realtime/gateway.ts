@@ -224,6 +224,7 @@ export class Gateway implements PageWorld, GuideWorld {
   private shipOps = new Map<string, number>();   // UOR-6: one ship command per character every SHIPS.opPaceMs
   private groundOps = new Map<string, number>();
   private houseOps = new Map<string, number>();
+  private contractOps = new Map<string, number>();   // SBX-4: one contract command per character every 400 ms
   private vendorOps = new Map<string, number>();   // UOR-4a: one vendor command per character every HS.OP_PACE_MS   // MP-08h-02: one house command per character every HS.OP_PACE_MS
   /* MP-08h-02: the houses table (the app attaches it with the living world) */
   private houseStore: HouseStore | null = null;
@@ -325,7 +326,7 @@ export class Gateway implements PageWorld, GuideWorld {
     /* MP-02-03: everything about the write (whether it carries the ground, the character's items, the ground itself) is decided
        and snapshotted together when its turn in the queue comes, not when it was asked for, so it is one instant of the world
        and a write queued earlier (this character's or anyone's) has committed or failed by then */
-    let link: Link | null = null, b: Actor | null = null, journalB: JournalEntry[] = [], withGuild = false, withBanner = false, withVendors = false, withDebts = false;
+    let link: Link | null = null, b: Actor | null = null, journalB: JournalEntry[] = [], withGuild = false, withBanner = false, withVendors = false, withContracts = false, withDebts = false;
     let hgone: { id: string; realmId: string; owner: string }[] = []; let houses: { h: House; insert: boolean }[] = [], hitems: HouseItemWrite[] = [], hjournal: { realm: string; key: string; rows: JournalRow[] }[] = [];   // MP-08h-04: hitems, the house items this write carries   // MP-08h-02: the houses this write carries (copies; the live ones are marked written on commit); MP-08h-03: a new one is inserted, a changed one updated
     return this.queue([id], () => {
       const fence = this.fenceOf(a.realmId);
@@ -340,9 +341,11 @@ export class Gateway implements PageWorld, GuideWorld {
       withBanner = !!fence && !!this.living && this.world.bannerDue(id);   // BW-08: a sworn piece and the war marks it cost, together
       withVendors = this.world.vendorDue(id);   // UOR-4a: what passed between this character and a vendor, with the vendors row
       if (withVendors && (!fence || !this.living)) throw new Error('a vendor needs a write under the realm epoch: the items are not saved until it can be');
+      withContracts = this.world.contractDue(id);   // SBX-4: what passed between this character and a board's escrow, with the contracts row
+      if (withContracts && (!fence || !this.living)) throw new Error('a contract needs a write under the realm epoch: the items are not saved until it can be');
       withDebts = !!fence && !!this.living && this.world.houseDebtDue(id);   // MP-08h-05: a fallen house's debt leaves the row with the bank gold it took
-      if (withGround || withGuild || withBanner || withVendors || withDebts) {   // fail closed: the items never move in the database without the ground they came from or went to
-        g = this.living!.capture(a.realmId, (withGround ? ['core', 'ground'] : []).concat(withGuild ? ['guilds'] : [], withBanner ? ['banner'] : [], withVendors ? ['vendors'] : [], withDebts ? ['housedebts'] : []), ctx);
+      if (withGround || withGuild || withBanner || withVendors || withContracts || withDebts) {   // fail closed: the items never move in the database without the ground they came from or went to
+        g = this.living!.capture(a.realmId, (withGround ? ['core', 'ground'] : []).concat(withGuild ? ['guilds'] : [], withBanner ? ['banner'] : [], withVendors ? ['vendors'] : [], withContracts ? ['contracts'] : [], withDebts ? ['housedebts'] : []), ctx);
         if (!g) throw new Error('the ground could not be captured (the realm is not served here): the items are not saved until it can be');
       }
       const rows = rowsOf(a.ch), progress = JSON.parse(JSON.stringify(this.progressOf(a)));
@@ -367,6 +370,7 @@ export class Gateway implements PageWorld, GuideWorld {
         const w = link && b && ctx.writer !== id ? b : a;   // MP-06-02: the ground went with whichever trader needed it
         if (withBanner) this.world.bannerWritten(id, false);   // still held: the retry carries the row again
         if (withVendors) this.world.vendorsFailed(id);   // UOR-4a: the vendors keep what the database holds as their base
+        if (withContracts) this.world.contractsFailed(id);   // SBX-4: the records keep what the database holds as their base
         if (g) { g.failed(); this.retryGround(w, true); } if (this.refusedWrite(e, a.realmId)) return;
         if (isHouseTaken(e)) {   // MP-08h-02: the deed goes back and the items are written again at once, without the house: not a database failure
           if (link && b) (link as Link).refused = true;   // MP-08h-06: a house sold through the trade: the world puts the whole trade back
@@ -382,6 +386,7 @@ export class Gateway implements PageWorld, GuideWorld {
         if (withBanner) this.world.bannerWritten(id, true);   // BW-08: the marks it carried are in the database with the piece
         if (withDebts) this.world.houseDebtWritten(id);   // MP-08h-05
         if (withVendors) this.world.vendorsSaved(id);   // UOR-4a: the vendors this write carried are clean (or carry on from what it wrote)
+        if (withContracts) this.world.contractsSaved(id);   // SBX-4: the records this write carried are clean (or carry on from what it wrote)
         const w = link && b && ctx.writer !== id ? b : a, wid = w.characterId;
         if (g) { g.done(); this.retryGround(w, false); if (ctx.mark !== undefined) this.world.settledUpTo(wid, ctx.mark); if (this.groundDue.get(wid) === due) this.groundDue.delete(wid); }
         if (houses.length) { this.world.housesWritten(houses.map(x => ({ id: x.h.id, realmId: x.h.realmId, rev: x.h.rev }))); houses = []; }
@@ -454,7 +459,7 @@ export class Gateway implements PageWorld, GuideWorld {
     for (const x of [a, b]) {
       const id = x.characterId, v = this.values.get(id);
       if (this.links.has(id)) return 'The last trade is still being saved. Accept again in a moment.';
-      if ((v && (v.failed || v.busy)) || (this.groundDue.get(id) ?? 0) > 0 || this.groundRetry.has(id) || this.world.hasPendingHouse(id) || this.world.houseItemsDue(id) || this.world.bannerDue(id) || this.world.vendorDue(id) || this.world.houseDebtDue(id) || this.world.houseWrites(id).length > 0 || this.world.houseDeletes(id).length > 0) return 'Something is still being saved. Accept again in a moment.';   // MP-08h-05: an upkeep debt or a house change goes with the character's own write   // MP-08h-02: a house not yet written goes with its placer's own write, never a trade's (BW-08: so do held war marks)
+      if ((v && (v.failed || v.busy)) || (this.groundDue.get(id) ?? 0) > 0 || this.groundRetry.has(id) || this.world.hasPendingHouse(id) || this.world.houseItemsDue(id) || this.world.bannerDue(id) || this.world.vendorDue(id) || this.world.contractDue(id) || this.world.houseDebtDue(id) || this.world.houseWrites(id).length > 0 || this.world.houseDeletes(id).length > 0) return 'Something is still being saved. Accept again in a moment.';   // MP-08h-05: an upkeep debt or a house change goes with the character's own write   // MP-08h-02: a house not yet written goes with its placer's own write, never a trade's (BW-08: so do held war marks)
     }
     if (this.fenced || this.stopping) return 'The server is moving. Try again in a moment.';
     return null;
@@ -505,7 +510,7 @@ export class Gateway implements PageWorld, GuideWorld {
     for (const r of list) if (!v.seen.has(r.req)) this.remember(v, r.req, 'saved', r.op.startsWith('counter.') ? 'counter' : r.op.startsWith('ship.') ? 'ship' : 'item');
   }
   /* item and counter commands. 'open' (looking at a counter) changes nothing and is answered at once. */
-  private valueCmd(c: Conn, type: 'item' | 'counter' | 'house' | 'banner' | 'ship' | 'vendor', p: any, reqId?: string) {
+  private valueCmd(c: Conn, type: 'item' | 'counter' | 'house' | 'banner' | 'ship' | 'vendor' | 'contract', p: any, reqId?: string) {
     const id = c.characterId!, what = type;
     if (type === 'counter' && p.op === 'open') { const why = this.apply(id, () => this.world.counter(id, p), false); if (why) this.send(c, 'combat', { k: 'refused', what, reason: why }, reqId, true); return; }
     const v = this.valueOf(id);
@@ -527,7 +532,7 @@ export class Gateway implements PageWorld, GuideWorld {
     }
     this.runValue(id, type, p, reqId);
   }
-  private runValue(id: string, type: 'item' | 'counter' | 'house' | 'banner' | 'ship' | 'vendor', p: any, reqId?: string) {
+  private runValue(id: string, type: 'item' | 'counter' | 'house' | 'banner' | 'ship' | 'vendor' | 'contract', p: any, reqId?: string) {
     const v = this.valueOf(id), what = type, t0 = Date.now(), after = this.jobSeq;   // any write snapshotted later holds this command
     if (v.failed || this.fenced || this.stopping) { if (reqId) v.seen.delete(reqId); this.toChar(id, { k: 'refused', what, reason: SAVING }, reqId); return this.nextValue(id); }
     if (this.world.houseTradeOwed(id)) { if (reqId) v.seen.delete(reqId); this.toChar(id, { k: 'refused', what, reason: 'Your house trade is still being saved. Try again in a moment.' }, reqId); return this.nextValue(id); }   // MP-08h-06: a refused house puts the whole trade back, so nothing else moves meanwhile
@@ -535,7 +540,7 @@ export class Gateway implements PageWorld, GuideWorld {
     const cur = this.cur = { id, writes: [] as Promise<boolean>[] };
     let why: string | null;
     if (this.ledger) this.ledger.context = { req: this.keyOf(reqId) };   // MP-02-04: the retry key goes on the journal row
-    try { why = this.apply(id, () => type === 'item' ? this.world.item(id, p) : type === 'house' ? this.world.house(id, p) : type === 'banner' ? this.world.banner(id, p) : type === 'ship' ? this.world.shipValue(id, p) : type === 'vendor' ? this.world.vendor(id, p) : this.world.counter(id, p)); } finally { this.cur = null; if (this.ledger) this.ledger.context = null; }
+    try { why = this.apply(id, () => type === 'item' ? this.world.item(id, p) : type === 'house' ? this.world.house(id, p) : type === 'banner' ? this.world.banner(id, p) : type === 'ship' ? this.world.shipValue(id, p) : type === 'vendor' ? this.world.vendor(id, p) : type === 'contract' ? this.world.contract(id, p) : this.world.counter(id, p)); } finally { this.cur = null; if (this.ledger) this.ledger.context = null; }
     if (why === COMMAND_UNDONE) { this.counters.valueUndone++; if (reqId) v.seen.delete(reqId); this.toChar(id, { k: 'refused', what, reason: why }, reqId); return this.nextValue(id); }   // MP-01-04: put back; a write it asked for writes the state from before it
     if (why && !cur.writes.length) { if (reqId) v.seen.delete(reqId); this.toChar(id, { k: 'refused', what, reason: why }, reqId); return this.nextValue(id); }
     if (why) this.toChar(id, { k: 'refused', what, reason: why, partial: true }, reqId);   // part of it was done (a takeall that stopped): told, then confirmed like any change
@@ -813,6 +818,14 @@ export class Gateway implements PageWorld, GuideWorld {
       }
       if (this.links.has(c.characterId)) return this.send(c, 'combat', { k: 'refused', what: 'house', reason: 'Your last trade is still being saved. Try again in a moment.' }, m.id, true);
       return this.valueCmd(c, 'house', m.p, m.id);
+    }
+    if (m.type === 'contract') {   // SBX-4: a contract on a board; taking up or dropping a hunt is answered at once, everything else is a value command (with the 'contracts' row)
+      if (this.links.has(c.characterId)) return this.send(c, 'combat', { k: 'refused', what: 'contract', reason: 'Your last trade is still being saved. Try again in a moment.' }, m.id, true);
+      const now = Date.now(), last = this.contractOps.get(c.characterId!) ?? 0;
+      if (now - last < 400) return this.send(c, 'combat', { k: 'refused', what: 'contract', reason: 'You are doing that too quickly.' }, m.id, true);
+      this.contractOps.set(c.characterId!, now);
+      if (m.p.op === 'take' || m.p.op === 'drop') { const why = this.apply(c.characterId!, () => this.world.contractLook(c.characterId!, m.p as any), false); if (why) this.send(c, 'combat', { k: 'refused', what: 'contract', reason: why }, m.id, true); return; }
+      return this.valueCmd(c, 'contract', m.p, m.id);
     }
     if (m.type === 'vendor') {   // UOR-4a: a player vendor; looking is answered at once, everything else is a value command (with the 'vendors' row)
       if (this.links.has(c.characterId)) return this.send(c, 'combat', { k: 'refused', what: 'vendor', reason: 'Your last trade is still being saved. Try again in a moment.' }, m.id, true);

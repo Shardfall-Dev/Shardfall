@@ -156,6 +156,9 @@ export class Characters {
       /* UOR-4a: nor a character with a hired vendor: dismissing it hands back its goods and gold, so none is left to a deleted owner */
       const vs = await c.query(`select 1 from game.world_state ws, jsonb_array_elements(case when jsonb_typeof(ws.data -> 'v') = 'array' then ws.data -> 'v' else '[]'::jsonb end) e where ws.key = 'vendors' and e ->> 'o' = $1::text limit 1`, [id]);
       if (vs.rowCount) throw fail(409, 'hires_vendor', 'This character has a hired vendor. Dismiss the vendor (its goods and gold come back to you) before deleting the character.');
+      /* SBX-4: nor a character with a contract on a board or gold or goods the bank keeps for it: cancel or collect first */
+      const cs = await c.query(`select 1 from game.world_state ws, jsonb_array_elements(case when jsonb_typeof(ws.data -> 'r') = 'array' then ws.data -> 'r' else '[]'::jsonb end) e where ws.key = 'contracts' and e ->> 'o' = $1::text limit 1`, [id]);
+      if (cs.rowCount) throw fail(409, 'holds_contract', 'This character has a contract on a board, or gold or goods waiting at the bank. Take the contract down or collect at any bank before deleting the character.');
       await c.query(`update game.characters set deleted_at = now(), purge_after = now() + ($3 || ' days')::interval, updated_at = now(), state_version = state_version + 1 where id = $1 and account_id = $2`, [id, accountId, String(this.purgeDays)]);
       await audit(c, accountId, 'character.deleted', { characterId: id });
       return { ok: true, purgeDays: this.purgeDays };

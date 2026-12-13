@@ -402,6 +402,14 @@
    (id 'esc:...'); combat { k: 'escort', ph: 'taken' | 'claimed' | 'dropped' | 'ended' | 'nerve', ... } tells the journey; act 'claim'
    at the destination's bank, with the traveller beside you, pays the fee (confirmed after commit; journaled 'escort', a source);
    act 'drop' sends them away. Refusals: combat { k: 'refused', what: 'counter', reason }.
+   Since build vNEXT (SBX-4 contracts and bounties; no version change: older clients ignore the new kinds): contract { op, at, … }
+   at a bank with a board (at: the banker's id). post { kind: 'deliver' (item, qty, to: a town id) | 'hunt' (mon, n) | 'bounty'
+   (target: a murderer's name, in the realm now), reward, note? } takes the reward and the clerk's fee (bank gold first); cancel
+   { id } (yours), deliver { id } (the goods from your backpack at the destination's bank), claim { id } (a taken hunt, at its own
+   board), collect (everything the bank keeps for you, into your bank box) are value commands (combat { k: 'saved' | 'unsaved' |
+   'refused', what: 'contract' }). take / drop { id } (a hunt) answer at once. Answers are the board again: combat { k: 'board',
+   …, contracts: [{ id, kind, title, by, reward, note, left, mine, item?, qty?, to?, mon?, n?, got?, target? }], owed: { n, gold,
+   goods } }; news combat { k: 'contract', ph, msg }.
    Since build vNEXT (UOR-1e, boats, ferries and the public moongates; no version change; the welcome's authoritative.voyages says
    the server does them): a boat captain or ferry crew is a keeper with counter 'boat' (actor.enter kind 'npc'). Beside one a client
    sends voyage { at } (the keeper's nid) and is carried to the far end of the captain's route; standing at a public moongate it
@@ -433,7 +441,7 @@
   P.CLOSE = { NORMAL: 1000, GOING_AWAY: 1001, POLICY: 1008, TOO_BIG: 1009, TRY_LATER: 1013,
     UNAUTHORIZED: 4001, FORBIDDEN: 4003, TAKEN_OVER: 4004, PROTOCOL: 4005, RATE_LIMIT: 4008, TOO_MANY: 4009, SESSION_ENDED: 4010 };   // TOO_MANY: too many sockets for the account or the address (MP-01-03)
 
-  P.CLIENT = ['hello', 'ping', 'resync', 'move', 'target', 'war', 'resurrect', 'item', 'counter', 'say', 'door', 'gather', 'cast', 'craft', 'chest', 'lever', 'hotbar', 'fixture', 'gate', 'pet', 'hide', 'ignore', 'trade', 'law', 'thief', 'bard', 'lore', 'track', 'help', 'lock', 'party', 'guild', 'house', 'board', 'voyage', 'ship', 'banner', 'vendor', 'guide'];
+  P.CLIENT = ['hello', 'ping', 'resync', 'move', 'target', 'war', 'resurrect', 'item', 'counter', 'say', 'door', 'gather', 'cast', 'craft', 'chest', 'lever', 'hotbar', 'fixture', 'gate', 'pet', 'hide', 'ignore', 'trade', 'law', 'thief', 'bard', 'lore', 'track', 'help', 'lock', 'party', 'guild', 'house', 'board', 'voyage', 'ship', 'banner', 'vendor', 'guide', 'contract'];
   P.TRADE_OPS = ['open', 'add', 'remove', 'gold', 'accept', 'unaccept', 'cancel', 'pet', 'unpet', 'house', 'unhouse'];   // MP-08h-06: house / unhouse { id, house }, your house's title deed on your side   // UOR-3g: pet / unpet { id, pet }, one of your pets on your side   // MP-06-02: secure two-party trade (docs/server/TRADE.md)
   P.BARD_OPS = ['play', 'peace', 'entice', 'provoke'];   // MP-05-08c: Musicianship, Peacemaking (an area), Enticement { nid }, Provocation { nid, nid2 }
   P.PET_OPS = ['tame', 'stop', 'follow', 'stay', 'attack', 'release', 'feed', 'vet', 'lore', 'herd', 'pack', 'load', 'unload', 'ride', 'dismount'];   // UOR-5c: ride { nid } mounts one of your horses, dismount gets down (combat { k: 'ride', t, rd } to everyone in view; rd '' when on foot)   // UOR-5b: pack { nid } shows a pack animal's pack, load / unload { nid, item, qty? } move a stack into or out of it   // MP-05-07: taming and pet commands; MP-05-07b: feed, vet, lore, herd
@@ -467,6 +475,7 @@
   P.HOTBAR_SLOTS = 12;   // MP-05-03b: the page keeps 9 (three pages of three); a little room
   P.CAST_OPS = ['prep', 'release', 'cancel', 'meditate'];   // MP-05-06: prepare a spell, release the held one at a target (nid: yourself, a character or a creature; MP-05-06b: rune, or x and y, for the travel spells), let it go
   P.COUNTER_OPS = ['open', 'buy', 'sell', 'deposit', 'depositgold', 'depositworn', 'withdraw', 'train', 'quest', 'note', 'cash', 'charter', 'escort', 'stable', 'claim', 'beast', 'repair'];   // repair: a paid repair at a crafting keeper (gold sinks, 2026-12-12)   // stable / claim (UOR-5a): leave a pet with a stablemaster, take one back; beast (UOR-5b): buy a pack animal   // note / cash (UOR-1a): write a bank note for qty gold out of the bank; cash the note item (backpack or bank) into the bank; charter: found a guild at a bank (MP-08c)
+  P.CONTRACT_OPS = ['post', 'cancel', 'take', 'drop', 'claim', 'deliver', 'collect'];   // SBX-4: contracts and bounties on a town's board (docs/server/CONTRACTS.md)
   P.BOARD_OPS = ['read', 'post', 'remove'];   // UOR-9b: the notice board at a town's bank (docs/design/BOARDS_AND_ESCORTS.md)
   P.BOARD_TITLE_MAX = 200; P.BOARD_TEXT_MAX = 1000;   // characters sent; the rules then cut a title to 40 and a notice to 240
   P.ESCORT_ACTS = ['take', 'claim', 'drop'];   // UOR-1d: counter { op: 'escort', at, act, offer? } at a bank
@@ -663,6 +672,23 @@
       if (has(p, 'title') && !(typeof p.title === 'string' && p.title.length <= P.BOARD_TITLE_MAX)) return 'title must be text of at most ' + P.BOARD_TITLE_MAX;
       if (has(p, 'text') && !(typeof p.text === 'string' && p.text.length <= P.BOARD_TEXT_MAX)) return 'text must be text of at most ' + P.BOARD_TEXT_MAX;
       if (has(p, 'id') && !(Number.isSafeInteger(p.id) && p.id > 0)) return 'id must be a notice number';
+      return null;
+    },
+    contract: p => {   // SBX-4: post { at, kind, reward, note?, item+qty+to | mon+n | target } | cancel/take/drop/claim/deliver { at, id } | collect { at }
+      if (!isObj(p) || !P.CONTRACT_OPS.includes(p.op)) return 'op must be one of ' + P.CONTRACT_OPS.join(', ');
+      if (!(Number.isSafeInteger(p.at) && p.at > 0)) return 'at must be the keeper id';
+      if (p.op === 'collect') return onlyKeys(p, ['op', 'at']) ? null : 'collect takes at';
+      if (p.op !== 'post') return !onlyKeys(p, ['op', 'at', 'id']) || !P.isUuid(p.id) ? p.op + ' takes at and id (a contract id)' : null;
+      const kinds = { deliver: ['item', 'qty', 'to'], hunt: ['mon', 'n'], bounty: ['target'] }, need = kinds[p.kind];
+      if (!need) return 'kind must be deliver, hunt or bounty';
+      if (!onlyKeys(p, ['op', 'at', 'kind', 'reward', 'note'].concat(need))) return 'a ' + p.kind + ' takes ' + need.join(', ') + ', reward and note';
+      for (const k of need) if (!has(p, k)) return 'a ' + p.kind + ' needs ' + need.join(', ');
+      if (!(Number.isSafeInteger(p.reward) && p.reward >= 1 && p.reward <= 1e7)) return 'reward must be a whole number of gold';
+      if (has(p, 'note') && !(typeof p.note === 'string' && p.note.length <= 200)) return 'note must be text up to 200 characters';
+      for (const k of ['item', 'to', 'mon']) if (has(p, k) && !(typeof p[k] === 'string' && /^[a-z0-9_]{1,40}$/.test(p[k]))) return k + ' must be an id';
+      for (const k of ['qty', 'n']) if (has(p, k) && !(Number.isSafeInteger(p[k]) && p[k] >= 1 && p[k] <= 10000)) return k + ' must be a positive whole number';
+      if (has(p, 'target') && !(typeof p.target === 'string' && p.target.length >= 1 && p.target.length <= 40)) return 'target must be a character name';
+      for (const k of ['note', 'target']) if (has(p, k) && /[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/.test(p[k])) return k + ' must be well-formed text';
       return null;
     },
     help: p => {   // MP-08d: page { cat, text, about? }; cancel, status, stuck, stop take nothing else

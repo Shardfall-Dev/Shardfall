@@ -97,6 +97,7 @@ const BANNER_WHY = {
 } as const;
 import { PARTY, LINES as PARTY_LINES, inviteRefusal, dropMember, partyLoots, type Party, type Invite } from './party';   // MP-08b
 import { questBook, beaconRefusal, accept as questAccept, claim as questClaim, more as questMore, questEvent, questsAt, givesAt, drillOn, isAnvil, pickLoan, tongsLoan, cleanQuests, questsOf, type QuestBook, type QEvent, type QResult, type Moved } from './quests';   // MP-05-10
+import { ContractBook, CONTRACTS, HOLDER as CHOLDER, unpackContracts, newContract, newParcel, rowOf as rowOfRec, type Contract, type Parcel, type Rec } from './contracts';   // SBX-4, contracts and bounties
 import { VendorBook, VENDORS, unpackVendors, freshVendor, goodsView, wageOf, notePeak, rowOf as rowOfVendor, holder as vholder, type Vendor } from './vendors';   // UOR-4a, player vendors
 import { safeRest, type Rest } from './logout';   // D-05: leaving the world as in the old days
 import { CAMPING, carveBlade, NO_BLADE, rollSkin, carvable, nearTree, fireSpot, ownFire, type CampFire } from './camping';   // MP-05-04b / MP-05-05b
@@ -444,7 +445,7 @@ export class World {
   private devCds = new Map<string, { search: number; untrap: number }>();   // MP-05-09c: Detecting Hidden and Remove Trap cooldowns by character (a reconnect keeps them)   // realm + door → world time before which it cannot be used again (game.js d.cd)
   private sink: Sink = () => {};
   readonly viewRadius: number;
-  stats = { houses: 0, housePasses: 0, housesFallen: 0, houseWeeksPaid: 0, houseUpkeepGold: 0, houseDebtsSettled: 0, housePrepaid: 0, housesPlaced: 0, housesRefused: 0, housesDemolished: 0, housesTransferred: 0, houseDoors: 0, houseEjects: 0, houseEdits: 0, houseStores: 0, houseItemsLoaded: 0, houseItemsSkipped: 0, errors: 0, lastTickAt: 0, ticks: 0, overruns: 0, lastStepMs: 0, maxStepMs: 0, totalStepMs: 0, inputsApplied: 0, inputsDropped: 0, stairs: 0, doors: 0, doorsRefused: 0, travels: 0, gatesOpened: 0, gateSteps: 0, voyages: 0, fieldsRaised: 0, fieldsDispelled: 0, inputsLate: 0, actors: 0, creatures: 0, creaturesActive: 0, creatureMs: 0, townsfolk: 0, guards: 0, guardKills: 0, entersDeferred: 0,
+  stats = { contractsPosted: 0, contractsDone: 0, contractsLapsed: 0, bountiesEarned: 0, parcelsCollected: 0, houses: 0, housePasses: 0, housesFallen: 0, houseWeeksPaid: 0, houseUpkeepGold: 0, houseDebtsSettled: 0, housePrepaid: 0, housesPlaced: 0, housesRefused: 0, housesDemolished: 0, housesTransferred: 0, houseDoors: 0, houseEjects: 0, houseEdits: 0, houseStores: 0, houseItemsLoaded: 0, houseItemsSkipped: 0, errors: 0, lastTickAt: 0, ticks: 0, overruns: 0, lastStepMs: 0, maxStepMs: 0, totalStepMs: 0, inputsApplied: 0, inputsDropped: 0, stairs: 0, doors: 0, doorsRefused: 0, travels: 0, gatesOpened: 0, gateSteps: 0, voyages: 0, fieldsRaised: 0, fieldsDispelled: 0, inputsLate: 0, actors: 0, creatures: 0, creaturesActive: 0, creatureMs: 0, townsfolk: 0, guards: 0, guardKills: 0, entersDeferred: 0,
     groundUnsaved: 0, groundDecayed: 0, groundDecayedItems: 0, groundDecayedGold: 0, commandsUndone: 0, undoFailed: 0, strokes: 0, nodesRefilled: 0, crafts: 0, repairs: 0, picks: 0, searches: 0, creaturesFound: 0, creaturesUnveiled: 0, veils: 0, unveiled: 0, hideTries: 0, loreUses: 0, begged: 0, meditations: 0, hidden: 0, revealed: 0, peopleFound: 0, trapsFound: 0, trapsDisarmed: 0, chestsOpened: 0, mapsDropped: 0, mapsDecoded: 0, treasuresDug: 0, wrecks: 0, serpents: 0, trapsSprung: 0, mimicsWoken: 0, levers: 0, fixturesUsed: 0, fixturesBack: 0, fixturesWoke: 0, summoned: 0, floods: 0, floodBurns: 0, tamed: 0, petsDied: 0, petPvp: 0, petsFed: 0, petsWild: 0, vetTreated: 0, lores: 0, herded: 0, conjured: 0, banished: 0, conjuredFaded: 0, drillsRisen: 0, drillsGone: 0, carved: 0, kindling: 0, firesLit: 0, campsMade: 0, campsCleared: 0, creatureBites: 0, creatureKills: 0, tradesOpened: 0, tradesDone: 0, songs: 0, calmed: 0, enticed: 0, provoked: 0, snoops: 0, snoopsFailed: 0, steals: 0, stolen: 0, stolenFromPeople: 0, thievesCaught: 0, tracks: 0, locksTurned: 0, boxesDisarmed: 0, partiesFormed: 0, partyJoins: 0, guildsFounded: 0, guildJoins: 0, guildsEnded: 0, guildWars: 0, guildWarsEnded: 0, petsStabled: 0, petsClaimed: 0, petsBought: 0, packMoves: 0, packsDropped: 0, shipsSunk: 0, shipsCarryFail: 0, wearied: 0, wearyEnded: 0, bannerKills: 0, bannerKillsVoid: 0, standardSteals: 0, standardMoves: 0, townsTaken: 0, vendorsPlaced: 0, vendorSales: 0, vendorWages: 0, vendorsQuit: 0, vendorsDismissed: 0, petsTraded: 0, housesTraded: 0, mountsRidden: 0, ridersThrown: 0 };
 
   constructor(public terrain: Terrain | null, opts: { viewRadius?: number; creatures?: CreatureOpts | null; combat?: CombatOpts | null; economy?: EconomyData | null; resources?: ResourceData | null; townsfolk?: TownsfolkData | null } = {}) {
@@ -617,6 +618,7 @@ export class World {
     const a = this.actors.get(characterId); if (!a) return null;
     this.tradeLeft(characterId, 'left');   // MP-06-02: an open trade ends, nothing moves
     this.partyGone(characterId);   // MP-08b: a party is not saved: leaving the world leaves it
+    this.contractTaken.delete(characterId);   // SBX-4: taken hunts are not saved: leaving the world drops them
     this.guildGone(a);   // MP-08c: its standing invitations lapse (membership is saved with the realm)
     this.guard('banner', () => this.stdLeft(a));   // BW-06: leaving the world gives a carried standard back
     { const BB = this.bannerBooks.get(a.realmId); if (BB) BB.entered.delete(characterId); } this.bannerCds.delete('s|' + characterId);
@@ -1164,6 +1166,7 @@ export class World {
   /* death (game.js playerDies): a ghost, once. Online the belongings stay with the character until items are server-owned. */
   private die(a: Actor, by: string, from?: Actor | null, slain = false) {
     if (a.ghost) return;
+    { const red = this.notoOf(a) === 'murderer'; this.guard('contracts', () => this.contractBounty(a, from, red)); }   // SBX-4: a bounty on a murderer's head
     if (a.ch && a.ch.mount) this.guard('pets', () => this.rideDown(a, this.SF.SK.RIDE_LINES.died, 'died'));   // UOR-5c: the horse waits by the body (src/mounts.js rideDied)
     this.guard('banner', () => this.bannerFall(a, from));   // BW-05/06: kill points to the enemy who answers for it; a carried standard falls
     this.guard('banner', () => this.bannerWeary(a, by, from));   // BW-04: a sworn character felled by an enemy (or by its own hand) is war-weary
@@ -7306,6 +7309,7 @@ export class World {
   /* Stage 8: the Help page was opened (gateway help { op: 'status' }): Where to Turn */
   helpOpened(characterId: string) { const a = this.actors.get(characterId); if (a && a.kind === 'player') this.questHappened(a, { type: 'help' }); }
   private questHappened(a: Actor, e: QEvent, saved = false) {
+    if (e.type === 'kill' && !e.practice && this.contractTaken.size) this.guard('contracts', () => this.contractKill(a, e.mon));   // SBX-4: a taken hunt counts the kill
     if (!this.quests || !a.ch || !a.ch.quests) return;
     const moved: Moved[] = questEvent(this.SF, this.quests, a.ch, e); if (!moved.length) return;
     if (!saved) a.dirty = true;
@@ -7547,7 +7551,7 @@ export class World {
     const trips = E.TOWNS[town] ? E.offers(town, now).map((o: any) => ({ id: o.id, kind: o.kind, name: o.name, to: o.to, toName: E.TOWNS[o.to].n, pay: o.pay, secs: o.secs, isle: !!E.TOWNS[o.to].isle || !!E.TOWNS[town].isle })) : [];
     const rest = Math.max(0, Math.ceil(((this.escorts.rest.get(a.characterId) || 0) - now) / 1000));
     const esc = j ? { name: j.st.name, kind: j.st.kind, to: j.st.to, toName: E.TOWNS[j.st.to].n, pay: E.fee(j.st), nerve: j.st.nerve, hp: j.st.hp, max: j.st.max, left: Math.max(0, Math.round((j.st.deadline - now) / 1000)) } : null;
-    return { k: 'board', town, townName: B.NAMES[town], posts: B.view(st, town, now, a.accountId), trips, rest, esc, ...(msg ? { msg } : {}) };
+    return { k: 'board', town, townName: B.NAMES[town], posts: B.view(st, town, now, a.accountId), trips, rest, esc, ...this.contractView(a, town), ...(msg ? { msg } : {}) };   // SBX-4: the contracts
   }
   board(characterId: string, cmd: { op: string; at: number; title?: string; text?: string; id?: number }): string | null {
     const a = this.actors.get(characterId); if (!a || !a.ch) return 'The board is not available.';
@@ -7566,6 +7570,215 @@ export class World {
   /* a Game Master reads or removes (gm/notices.ts): every notice of the realm with its author's account, or one taken down */
   gmNotices(realmId: string) { const st = this.boardsOf(realmId); return st ? st.posts.map((p: any) => ({ id: p.id, town: p.town, at: p.at, exp: p.exp, title: p.title, body: p.body, by: p.by, account: p.who })) : []; }
   gmNoticeRemove(realmId: string, id: number) { const st = this.boardsOf(realmId); if (!st) return null; const r = this.SF.BOARD.remove(st, id, '', true); return r.ok ? r.post : null; }
+
+  /* ---------- SBX-4: contracts and bounties on the boards (contracts.ts, src/boards.js SF.CONTRACT, docs/server/CONTRACTS.md) ----------
+     contract { op, at, … } at a bank with a board: post, cancel, deliver, claim (a hunt), collect (what the bank keeps for you) are
+     value commands (confirmed after commit): the gold, the goods and the realm's 'contracts' row go in the character's own item write
+     (Gateway.saveItems while contractDue). take and drop (a hunt) change nothing saved and are answered at once. A board's view
+     (combat { k: 'board' }) carries the contracts that concern it and what the bank keeps for the reader. */
+  private contractBooks = new Map<string, ContractBook>();
+  contractsLive = false;
+  private contractMade: (() => void) | null = null;   // a command's record changes, put back if it throws (World.command)
+  private contractTaken = new Map<string, Map<string, number>>();   // hunts a character has taken: contract id → kills counted (not saved)
+  private contractClock = new Map<string, number>();
+  get contractsOn() { return this.contractsLive && this.boardsOn && !!this.ledger; }
+  contractsOf(realmId: string): ContractBook { let B = this.contractBooks.get(realmId); if (!B) this.contractBooks.set(realmId, B = new ContractBook(realmId)); return B; }
+  restoreContracts(realmId: string, data: any) {
+    const B = this.contractsOf(realmId); B.clear();
+    if (!this.SF || !this.SF.CONTRACT) return { contracts: 0, parcels: 0, kept: 0, why: [] as string[] };
+    const r = unpackContracts(data, this.SF); for (const x of r.records) B.add(x); B.kept = r.kept;
+    return { contracts: r.records.filter(x => x.k === 'c').length, parcels: r.records.filter(x => x.k === 'o').length, kept: r.kept.length, why: r.why };
+  }
+  freezeContracts(realmId: string, data: unknown) { const B = this.contractsOf(realmId); B.clear(); B.frozen = data; }
+  contractDue(characterId: string) { for (const B of this.contractBooks.values()) if (B.due(characterId)) return true; return false; }
+  contractsSaved(characterId: string) { for (const B of this.contractBooks.values()) B.written(characterId); }
+  contractsFailed(characterId: string) { for (const B of this.contractBooks.values()) B.failed(characterId); }
+  /* everything about a record a command may change, put back if the command throws */
+  private contractUndoable(B: ContractBook, r: Rec, isNew = false) {
+    const prev = this.contractMade;
+    if (isNew) { this.contractMade = () => { B.byId.delete(r.id); if (prev) prev(); }; return; }
+    const s = { rev: r.rev, dirtyBy: r.dirtyBy, base: r.base, inDb: r.inDb, gone: r.gone, sent: r.sent, goods: r.k === 'o' ? r.goods.slice() : null, gold: r.k === 'o' ? r.gold : 0 };
+    this.contractMade = () => { Object.assign(r, { rev: s.rev, dirtyBy: s.dirtyBy, base: s.base, inDb: s.inDb, gone: s.gone, sent: s.sent }); if (r.k === 'o') { r.goods = s.goods!; r.gold = s.gold; } if (!B.byId.has(r.id)) B.add(r); if (prev) prev(); };
+  }
+  /* the world's own changes, in the living world's pulse: lapsed contracts become parcels for their posters (the reward stays in the
+     row), earned bounties whose contract was busy are paid out once it is clean */
+  contractPulse(realmId: string) {
+    const B = this.contractBooks.get(realmId), now = this.wall(); if (!B || B.frozen || !this.SF || !this.SF.CONTRACT) return;
+    const last = this.contractClock.get(realmId) ?? 0; if (now - last < CONTRACTS.pulseEvery * 1000 && !B.wins.length) return; this.contractClock.set(realmId, now);
+    for (const w of B.wins.splice(0)) {
+      const c = B.byId.get(w.id); if (!c || c.gone || c.k !== 'c') continue;
+      if (c.dirtyBy) { B.wins.push(w); continue; }
+      this.contractWin(B, c, w);
+    }
+    for (const c of B.contracts()) if (!c.dirtyBy && c.exp <= now) {
+      const p = newParcel({ owner: c.owner, acct: c.acct, gold: c.reward, goods: [], why: 'lapsed', title: this.SF.CONTRACT.title(c), at: now });
+      B.replace(c, p); this.stats.contractsLapsed++;
+      const o = this.actors.get(c.owner); if (o && o.realmId === realmId) this.sink(o, 'combat', { k: 'contract', ph: 'lapsed', msg: `Your contract "${this.SF.CONTRACT.title(c)}" has lapsed. The bank keeps its ${c.reward.toLocaleString('en-GB')} gold for you: collect it at any bank.` });
+    }
+  }
+  private contractWin(B: ContractBook, c: Contract, w: { killer: string; acct: string; name: string }) {
+    const p = newParcel({ owner: w.killer, acct: w.acct, gold: c.reward, goods: [], why: 'bounty', title: this.SF.CONTRACT.title(c), at: this.wall() });
+    B.replace(c, p); this.stats.bountiesEarned++;
+    const k = this.actors.get(w.killer); if (k && k.realmId === B.realmId) this.sink(k, 'combat', { k: 'contract', ph: 'bounty', msg: `The bounty on ${c.tn} is yours: ${c.reward.toLocaleString('en-GB')} gold waits for you at any bank.` });
+    const o = this.actors.get(c.owner); if (o && o.realmId === B.realmId && o.characterId !== w.killer) this.sink(o, 'combat', { k: 'contract', ph: 'bounty', msg: `${c.tn} has been brought down. Your bounty is paid to ${w.name}.` });
+  }
+  /* die(): a murderer slain by another account's character earns every bounty on its head (a busy one once it is clean) */
+  private contractBounty(a: Actor, from: Actor | null | undefined, red: boolean) {
+    if (!this.contractsOn || !red || !from || from === a || from.kind !== 'player' || !from.ch) return;
+    const B = this.contractBooks.get(a.realmId); if (!B || B.frozen) return; const C = this.SF.CONTRACT;
+    for (const c of B.contracts()) {
+      if (!C.bountyEarned(c, { target: a.characterId, red, killer: from.characterId, killerAcct: from.accountId })) continue;
+      const w = { id: c.id, killer: from.characterId, acct: from.accountId, name: from.info.name };
+      if (c.dirtyBy) B.wins.push(w); else this.contractWin(B, c, w);
+    }
+  }
+  /* a creature this character killed counts for every hunt it has taken of that kind */
+  private contractKill(a: Actor, mon: string) {
+    const t = this.contractTaken.get(a.characterId); if (!t || !t.size) return; const B = this.contractBooks.get(a.realmId); if (!B) return;
+    for (const [id, got] of t) {
+      const c = B.byId.get(id); if (!c || c.gone || c.k !== 'c') { t.delete(id); continue; }
+      if (!this.SF.CONTRACT.huntCounts(c, mon) || got >= c.n!) continue;
+      t.set(id, got + 1);
+      this.sink(a, 'combat', { k: 'contract', ph: 'kill', id, got: got + 1, n: c.n, msg: `Hunt for ${c.by}: ${got + 1} of ${c.n} ${this.SF.CONTRACT.HUNT[c.mon!]}.${got + 1 >= c.n! ? ' Claim the reward at the board in ' + this.SF.BOARD.NAMES[c.town] + '.' : ''}` });
+    }
+  }
+  /* what a board shows of the contracts: posted here, deliveries bound here, and every bounty in the realm; and what the bank keeps
+     for the reader (parcels), and the hunts it has taken */
+  private contractView(a: Actor, town: string) {
+    if (!this.contractsOn || !this.SF.CONTRACT) return {};
+    const C = this.SF.CONTRACT, B = this.contractsOf(a.realmId), now = this.wall(), t = this.contractTaken.get(a.characterId);
+    if (B.frozen) return { contracts: [], closed: true };
+    const list = B.contracts().filter(c => c.exp > now && (c.town === town || (c.kind === 'deliver' && c.to === town) || c.kind === 'bounty'))
+      .sort((x, y) => y.at - x.at).slice(0, 60).map(c => C.view(c, now, a.accountId, t && t.has(c.id) ? t.get(c.id) : undefined));
+    let gold = 0, goods = 0, n = 0; for (const p of B.parcels(a.characterId)) { gold += p.gold; goods += p.goods.length; n++; }
+    return { contracts: list, owed: { n, gold, goods } };
+  }
+  /* why the clerk will not deal with this record now; else null */
+  private contractRecord(B: ContractBook, id: unknown, me: string): Contract | string {
+    const c = typeof id === 'string' ? B.byId.get(id) : undefined; if (!c || c.gone || c.k !== 'c') return 'That contract is gone from the board.';
+    return B.busy(c, me) || c;
+  }
+  /* look-only ops (no gold moves): take or drop a hunt */
+  contractLook(characterId: string, cmd: { op: string; at: number; id?: string }): string | null {
+    const a = this.actors.get(characterId); if (!a || !a.ch) return 'The board is not available.';
+    if (!this.contractsOn) return 'Contracts are not posted on this server.';
+    const r = this.bankOf(a, cmd.at); if (typeof r === 'string') return r;
+    const B = this.contractsOf(a.realmId); if (B.frozen) return 'The contracts are closed while their ledger is looked into.';
+    const c = this.contractRecord(B, cmd.id, characterId); if (typeof c === 'string') return c;
+    if (c.kind !== 'hunt') return 'Only a hunt is taken up; a delivery or a bounty is simply done.';
+    let t = this.contractTaken.get(characterId); const C = this.SF.CONTRACT;
+    if (cmd.op === 'take') {
+      if (c.acct === a.accountId) return 'You cannot take up your own contract.';
+      if (c.town !== r.town) return 'Take up a hunt at the board it was posted on.';
+      if (t && t.has(c.id)) return 'You have taken that hunt already.';
+      if (t && t.size >= C.TAKEN_MAX) return `You have ${C.TAKEN_MAX} hunts taken up already. Drop one first.`;
+      if (!t) this.contractTaken.set(characterId, t = new Map()); t.set(c.id, 0);
+      this.sink(a, 'combat', this.boardView(a, r.town, `You take up the hunt: ${c.n} ${C.HUNT[c.mon!]}. Only kills from now on count.`)); return null;
+    }
+    if (!t || !t.delete(c.id)) return 'You have not taken that hunt.';
+    this.sink(a, 'combat', this.boardView(a, r.town, 'You drop the hunt.')); return null;
+  }
+  /* the value ops: post, cancel, deliver, claim, collect */
+  contract(characterId: string, cmd: { op: string; at: number; id?: string; kind?: string; reward?: number; item?: string; qty?: number; to?: string; mon?: string; n?: number; target?: string; note?: string }): string | null {
+    const a = this.actors.get(characterId); if (!a || !a.ch) return 'The board is not available.';
+    if (!this.contractsOn) return 'Contracts are not posted on this server.';
+    if (cmd.op === 'take' || cmd.op === 'drop') return this.contractLook(characterId, cmd);
+    const r = this.bankOf(a, cmd.at); if (typeof r === 'string') return r;
+    const B = this.contractsOf(a.realmId); if (B.frozen) return 'The contracts are closed while their ledger is looked into.';
+    if (this.tradeBy.has(characterId)) return 'Finish your trade first.';
+    const SF = this.SF, C = SF.CONTRACT, ch = a.ch, me = characterId, now = this.wall(), H = CHOLDER;
+    const journal = (op: string, o: { category?: Category; gold?: number; moves: Record<string, number>; items?: ItemMove[]; detail?: Record<string, unknown> }) => {
+      if (this.ledger) this.ledger.character(me, { realm: a.realmId, op: 'contract.' + op, category: o.category ?? null, gold: o.gold ?? 0, moves: o.moves, items: o.items || [], detail: o.detail || {} }); };
+    /* gold into the bank box (no cap: a bank takes any gold) */
+    const pay = (n: number) => { if (n > 0) SF.addItem(ch.bank, SF.newItem('gold', n)); };
+    const done = (msg: string) => { this.inventoryChanged(a, true); this.sink(a, 'combat', this.boardView(a, r.town, msg)); return null; };
+    switch (cmd.op) {
+      case 'post': {
+        const kind = String(cmd.kind || ''), reward = cmd.reward as number;
+        const mine = B.contracts().filter(c => c.acct === a.accountId && c.town === r.town).length, here = B.contracts().filter(c => c.town === r.town).length;
+        let target: { name: string; red: boolean; sameAccount: boolean } | null = null, ta: Actor | null = null;
+        if (kind === 'bounty') {
+          const key = String(cmd.target || '').trim().toLowerCase();
+          for (const o of this.actors.values()) if (o.kind === 'player' && o.ch && o.realmId === a.realmId && o.info.name.toLowerCase() === key) { ta = o; break; }
+          if (ta) target = { name: ta.info.name, red: this.notoOf(ta) === 'murderer', sameAccount: ta.accountId === a.accountId };
+        }
+        const bank = SF.count(ch.bank, 'gold'), packG = SF.count(ch.pack, 'gold');
+        const why = C.postRefusal({ kind, reward, gold: bank + packG, town: r.town, item: cmd.item, qty: cmd.qty, to: cmd.to, mon: cmd.mon, n: cmd.n, target, mine, here }); if (why) return why;
+        if (!B.roomy()) return 'The clerk has no room in the ledger just now.';
+        const fee = C.fee(reward), cost = reward + fee, fromBank = Math.min(bank, cost), fromPack = cost - fromBank;
+        const c = newContract({ kind: kind as Contract['kind'], town: r.town, owner: me, acct: a.accountId, by: SF.BOOK.clean(a.info.name, C.BY, 1) || 'Someone', at: now, exp: now + C.TTL_MS, reward, fee, note: C.note(cmd.note),
+          ...(kind === 'deliver' ? { item: cmd.item, qty: cmd.qty, to: cmd.to } : kind === 'hunt' ? { mon: cmd.mon, n: cmd.n } : { target: ta!.characterId, tn: ta!.info.name.slice(0, 64), tacct: ta!.accountId }) });
+        B.touch(c, me); B.add(c); this.contractUndoable(B, c, true);
+        if ((fromBank && !SF.removeQty(ch.bank, 'gold', fromBank)) || (fromPack && !SF.removeQty(ch.pack, 'gold', fromPack))) throw new Error('contract post: counted gold could not be taken');   // put back by World.command
+        journal('post', { category: 'contract_fee', gold: -fee, moves: { [me]: -cost, [H]: reward }, detail: { contract: c.id, kind, town: r.town, reward, fee, ...(fromPack ? { pack: -fromPack, bank: -fromBank } : {}) } });
+        this.stats.contractsPosted++;
+        return done(`Your contract is posted: ${C.title(c)}. The clerk holds the ${reward.toLocaleString('en-GB')} gold reward and keeps a fee of ${fee}.`);
+      }
+      case 'cancel': {
+        const c = this.contractRecord(B, cmd.id, me); if (typeof c === 'string') return c;
+        if (c.owner !== me) return 'Only the one who posted it may take a contract down.';
+        if (c.kind === 'hunt') for (const t of this.contractTaken.values()) if (t.has(c.id)) return 'Someone has taken up that hunt. It stays until it is done or lapses.';
+        this.contractUndoable(B, c); B.touch(c, me); c.gone = true; pay(c.reward);
+        journal('cancel', { moves: { [H]: -c.reward, [me]: c.reward }, detail: { contract: c.id, kind: c.kind } });
+        return done(`You take the contract down. The reward of ${c.reward.toLocaleString('en-GB')} gold is back in your bank; the fee is the clerk's.`);
+      }
+      case 'claim': {
+        const c = this.contractRecord(B, cmd.id, me); if (typeof c === 'string') return c;
+        if (c.kind !== 'hunt') return 'Only a hunt is claimed this way.';
+        if (c.town !== r.town) return `Claim it at the board in ${SF.BOARD.NAMES[c.town]}.`;
+        const t = this.contractTaken.get(me), got = t ? t.get(c.id) : undefined;
+        if (got === undefined) return 'You have not taken up that hunt.';
+        if (got < c.n!) return `You have ${got} of ${c.n} ${C.HUNT[c.mon!]}.`;
+        if (c.exp <= now) return 'That contract has lapsed.';
+        this.contractUndoable(B, c); B.touch(c, me); c.gone = true; pay(c.reward); t!.delete(c.id);
+        journal('claim', { moves: { [H]: -c.reward, [me]: c.reward }, detail: { contract: c.id, kind: 'hunt', poster: c.owner } });
+        this.stats.contractsDone++; this.contractTell(c, `${a.info.name} has finished your hunt (${C.title(c)}).`);
+        return done(`The clerk pays the hunt: ${c.reward.toLocaleString('en-GB')} gold into your bank.`);
+      }
+      case 'deliver': {
+        const c = this.contractRecord(B, cmd.id, me); if (typeof c === 'string') return c;
+        if (c.kind !== 'deliver') return 'That contract wants no goods.';
+        if (c.acct === a.accountId) return 'You cannot fill your own contract.';
+        if (c.to !== r.town) return `The goods go to the bank in ${SF.BOARD.NAMES[c.to!]}.`;
+        if (c.exp <= now) return 'That contract has lapsed.';
+        const have = C.countIn(ch.pack.items, c.item); if (have < c.qty!) return `You have ${have} of the ${c.qty} wanted in your backpack.`;
+        if (!B.roomy()) return 'The clerk has no room in the ledger just now.';
+        stamp(SF, allItems(ch));   // every piece has its id, for the journal and the parcel
+        const goods = this.contractTakeGoods(ch.pack, c.item!, c.qty!); if (C.countIn(goods, c.item) !== c.qty) throw new Error('contract deliver: the goods did not count up');
+        const p = newParcel({ owner: c.owner, acct: c.acct, gold: 0, goods, why: 'goods', title: C.title(c), at: now });
+        this.contractUndoable(B, c); B.touch(c, me); c.gone = true;
+        B.touch(p, me); B.add(p); this.contractUndoable(B, p, true); pay(c.reward);
+        journal('deliver', { moves: { [H]: -c.reward, [me]: c.reward }, items: goods.map(it => ({ sid: it.sid, def: it.id, qty: it.qty, from: me, to: H })), detail: { contract: c.id, kind: 'deliver', poster: c.owner, parcel: p.id } });
+        this.stats.contractsDone++; this.contractTell(c, `${a.info.name} has delivered your ${C.title(c).replace(/^Wanted: /, '')}. The goods wait for you at any bank.`);
+        return done(`You hand over the goods. The clerk pays ${c.reward.toLocaleString('en-GB')} gold into your bank.`);
+      }
+      case 'collect': {
+        const mine = B.parcels(me); if (!mine.length) return 'The bank keeps nothing for you.';
+        for (const p of mine) { const busy = B.busy(p, me); if (busy) return busy; }
+        let gold = 0, n = 0; const items: ItemMove[] = [];
+        for (const p of mine) {
+          this.contractUndoable(B, p); B.touch(p, me); p.gone = true; gold += p.gold; n += p.goods.length;
+          for (const it of p.goods) { items.push({ sid: it.sid, def: it.id, qty: it.qty, from: H, to: me }); SF.addItem(ch.bank, it); }
+        }
+        pay(gold); this.stats.parcelsCollected += mine.length;
+        journal('collect', { moves: { [H]: -gold, [me]: gold }, items, detail: { parcels: mine.map(p => p.id) } });
+        return done(`The clerk puts ${gold ? gold.toLocaleString('en-GB') + ' gold' : ''}${gold && n ? ' and ' : ''}${n ? n + ' lot' + (n === 1 ? '' : 's') + ' of goods' : ''} in your bank box.`);
+      }
+      default: return 'Unknown contract command.';
+    }
+  }
+  /* the goods leave the backpack: whole pieces and stacks keep their ids; a stack split for the last part leaves a new piece */
+  private contractTakeGoods(pack: any, def: string, qty: number): any[] {
+    const SF = this.SF, stack = !!SF.ITEMS[def].stack, out: any[] = []; let left = qty;
+    for (let i = pack.items.length - 1; i >= 0 && left > 0; i--) {
+      const it = pack.items[i]; if (it.id !== def || (it.items && it.items.length)) continue;
+      const n = stack ? it.qty : 1;
+      if (n <= left) { pack.items.splice(i, 1); out.push(it); left -= n; continue; }
+      const part = Object.assign({}, it, { qty: left, uid: SF.newItem('gold', 1).uid, sid: crypto.randomUUID() }); it.qty -= left; out.push(part); left = 0;
+    }
+    pack.ver++; return out;
+  }
+  private contractTell(c: Contract, msg: string) { const o = this.actors.get(c.owner); if (o) this.sink(o, 'combat', { k: 'contract', ph: 'done', msg }); }
   /* a line said overhead by a body that is not a keeper or a townsperson with a routine: those who see it hear it */
   private folkSay(f: any, text: string) { const m = { nid: f.nid, act: f.act, doing: f.doing, say: text }; for (const v of this.actors.values()) if (v.viewing && v.realmId === f.realmId && v.known.has(f)) this.sink(v, 'folk', m); }
   private escortCounter(a: Actor, k: Keeper, cmd: CounterCmd): string | null {
@@ -8832,11 +9045,12 @@ export class World {
     let snap: CommandSnapshot | null = null;
     try { if (changes && a && a.ch) snap = this.snapshotFor(a); }   // changes false: a look (counter 'open'), nothing to put back
     catch (e) { this.fault('command snapshot', e); return COMMAND_UNDONE; }   // nothing ran yet: nothing changed
-    this.guildMade = null; this.vendorMade = null;
-    try { const r = run(); this.vendorMade = null; return r; }
+    this.guildMade = null; this.vendorMade = null; this.contractMade = null;
+    try { const r = run(); this.vendorMade = null; this.contractMade = null; return r; }
     catch (e) {
       this.fault('command', e); this.stats.commandsUndone++;
       if (this.guildMade) { const m = this.guildMade as { realmId: string; g: Guild }; this.guildsOf(m.realmId).unfound(m.g); const G2 = this.guildsOf(m.realmId); this.bannerOf(m.realmId).prune(x => G2.byId.has(x)); this.guildMade = null; }   // MP-08c: a founding put back with its gold
+      const cm = this.contractMade as (() => void) | null; if (cm) { this.contractMade = null; try { cm(); } catch (e4) { this.fault('contract undo', e4); this.stats.undoFailed++; throw new UndoFailed(characterId, e4); } }   // SBX-4
       const vm = this.vendorMade as (() => void) | null; if (vm) { this.vendorMade = null; try { vm(); } catch (e3) { this.fault('vendor undo', e3); this.stats.undoFailed++; throw new UndoFailed(characterId, e3); } }   // UOR-4a
       if (snap) { try { this.restoreFrom(snap); } catch (e2) { this.fault('command undo', e2); this.stats.undoFailed++; throw new UndoFailed(characterId, e2); } }
       return COMMAND_UNDONE;

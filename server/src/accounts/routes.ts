@@ -88,6 +88,9 @@ export function registerAccountRoutes(app: FastifyInstance, cfg: Config, db: Db,
       /* UOR-4a: nor while one of its characters has a hired vendor (its goods and gold would be left with nobody): dismiss it first */
       const vs = await db.query(`select 1 from game.world_state ws, jsonb_array_elements(case when jsonb_typeof(ws.data -> 'v') = 'array' then ws.data -> 'v' else '[]'::jsonb end) e where ws.key = 'vendors' and e ->> 'a' = $1::text limit 1`, [s.account_id]);
       if (vs.rowCount) throw fail(409, 'hires_vendor', 'A character of this account has a hired vendor. Dismiss the vendor first (its goods and gold come back to you). Nothing was deleted.');
+      /* SBX-4: nor while one of its characters has a contract on a board or something waiting at the bank */
+      const cs = await db.query(`select 1 from game.world_state ws, jsonb_array_elements(case when jsonb_typeof(ws.data -> 'r') = 'array' then ws.data -> 'r' else '[]'::jsonb end) e where ws.key = 'contracts' and e ->> 'a' = $1::text limit 1`, [s.account_id]);
+      if (cs.rowCount) throw fail(409, 'holds_contract', 'A character of this account has a contract on a board, or gold or goods waiting at a bank. Take the contract down or collect first. Nothing was deleted.');
       // the identity goes first: if Supabase Auth refuses, nothing in the game is touched
       try { await sessions.auth.adminDeleteUser(s.auth_subject); }
       catch (e) { if ((e as AuthError).status !== 404) throw fail(502, 'deletion_failed', 'The account could not be deleted. Nothing was changed; try again later.'); }
