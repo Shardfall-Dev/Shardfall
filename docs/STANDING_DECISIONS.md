@@ -99,3 +99,13 @@ The online playtest of v0.287 raised three calls; the owner's standing rule is t
 - An architect's deed (and a vendor contract) is paid from the backpack, then the bank (`economy.ts buyDeed`), as the lock change already was.
 - A fallen house's ruins lie for an hour (`SF_HOUSING.RUINS_LIFE_S` 3600), also through a restart.
 - When a house changes hands (gift, sale), a name that is still the default ("Halden's timber cottage") takes the new owner's; a chosen name stays (`SF_HOUSING.nameAfter`).
+
+## Ideas from after the old era, under our own names (2026-12-13)
+The second sandbox audit (`docs/design/SANDBOX_AUDIT_2.md` §6, question 1) asked whether ideas from after the era may be built. The
+recommended answer was taken under the owner's go-ahead ("Lfg", 2026-12-13, with his standing rule to take the recommended option):
+- **Yes, under our own names.** Post-era ideas (crafting work orders, blood altars) may be built when they deepen crafting or group play
+  without breaking full loot or Weapon System V1.1. They never take the other game's names or wording: no "Bulk Order Deed", "BOD",
+  "Champion Spawn" or the like, in code, data, docs or text a player sees.
+- First built: **work orders** (SBX-3, `src/workorders.js` `SF.WORK`, `docs/design/WORK_ORDERS.md`). Pay comes out of the keeper's
+  purse (D-03, at most 600 gold an order, so a fresh purse pays it offline and online); rewards are materials, fine tools and rare
+  dyes, never a stat or a fighting bonus.

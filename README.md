@@ -200,6 +200,22 @@ Progress saves to the browser's local storage. If a save cannot be read, the sta
 - `tests/gm-smoke/clips.py` — gear graphics beyond idle (Stage 6b) in Chrome: every weapon, armour set, clip, direction and body through the real renderer; art gaps graded against `tests/gm-smoke/clips_baseline.json`: `python3 tests/gm-smoke/clips.py Shardfall_v0.131.html [chrome] [--shots DIR] [--update-baseline]`
 - `tests/los-smoke/run.py` — line of sight in Chrome through real mouse, touch and key events at desktop and phone sizes: a held spell (at a creature and at the ground), a bow shot, the Attack button's aim assist and the Q target cycle are refused behind a wall and work in the open, with the wall both placed by the test and a real building wall found in the world: `python3 tests/los-smoke/run.py Shardfall_v0.120.html`
 
+## vNEXT — Work orders: smiths, tailors and carpenters hand out crafting work
+
+Owner call taken under "Lfg" (2026-12-13): ideas from after the old era are fine under our own names (`docs/STANDING_DECISIONS.md`).
+SBX-3 from `docs/design/SANDBOX_AUDIT_2.md`, offline and online. Design: `docs/design/WORK_ORDERS.md`.
+
+- A crafting keeper's shop has an **Orders** tab: once an hour per craft it offers one order sized to your skill. Small orders ask for 5,
+  10 or 15 of one piece; large orders for a set (plate, helms, axes, leather, staves…) with 5 or 10 of each; better crafters get
+  exceptional or coloured-metal / better-wood orders.
+- The order is a tradeable `work_order` item. **Hand in** takes pieces a crafter made (unworn, plain, right quality and material) at any
+  keeper of the craft; a finished order pays half the pieces' shop price (more for exceptional, material, large; at most 600 gold) out
+  of the keeper's purse (D-03: a short purse keeps it waiting) and one reward: coloured ingots, better hides or woods, fine tools
+  (300 uses) or one of five rare dyes no shop sells, sometimes in a dye tub. No stat or fighting bonus; no new gold.
+- Rules `src/workorders.js` (`SF.WORK`, also on the server), panel `src/workorders-ui.js`; online `counter { op: 'order', act: 'take' | 'fill' }`,
+  journal category `work_order` (a source within the purse). Wiki: Anniabreen page, "Work orders".
+- Tests: `tests/server/unit/work-orders.test.ts`, offline smoke `tests/magery-smoke/workorders.js` (in the magery suite).
+
 ## v0.294 — Road quests: mid-level work in Mynoc, Vespar, Brackenwold, Moonglen and the outer fields
 
 Owner approved ("Tak zrób", 2026-12-13): the starter lessons cover Abeerdoom well, so this pack sends characters with some skill out

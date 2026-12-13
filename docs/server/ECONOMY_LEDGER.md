@@ -39,6 +39,7 @@ The database refuses any `UPDATE`, `DELETE` or `TRUNCATE` on the table (trigger 
 | `shop_buy` | sink | a purchase |
 | `training` | sink | a lesson |
 | `repair` | sink | a paid repair at a keeper who works the piece's craft (gold sinks 2026-12-12, [GOLD_SINKS.md](../design/GOLD_SINKS.md)); the price goes into the keeper's purse up to its cap, like a purchase |
+| `work_order` | source | a finished crafting work order paid out of the keeper's purse (SBX-3, [WORK_ORDERS.md](../design/WORK_ORDERS.md)); like `shop_sell`, only what the purse holds, so the purse refill stays the only shop gold made; item moves: the pieces handed in, the order, the reward |
 | `decay` | sink | remains or a pile rot away with gold still in them |
 | `purge` | sink | a deleted character is purged after its recovery window, or its account is deleted, with gold it still held |
 | `quarantine` | sink | gold in a stored row that failed the rules was set aside when its character was loaded (MP-02-05, [ITEM_INTEGRITY.md](ITEM_INTEGRITY.md)) |

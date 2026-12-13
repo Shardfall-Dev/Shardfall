@@ -392,6 +392,11 @@
    { op: 'heal' } (the side's healer restores your ghost at the stone). The view b carries office { commander, me, tithe, elect: {
    ph, left, cands, voted, may, stood }, towns: [{ town, sheriff, steward, tax, guards, sheriffMe, stewardMe }] }; a counter in a taxed
    town carries tax (percent); a side's hired guard's actor.enter carries bs.
+   Since build vNEXT (SBX-3 crafting work orders; no version change: older clients never send it): at a shop keeper who works a
+   craft (SF.WORK.craftOf) the counter view carries orders { craft, offer, why } (the hour's offer, or why there is none);
+   counter { op: 'order', at, act: 'take' } puts that order in the backpack as a work_order item, counter { op: 'order', at,
+   act: 'fill', item } hands in what fits and, once the order is complete, pays it from the keeper's purse with a reward item
+   (journaled 'work_order', a source within the purse). Refusals: combat { k: 'refused', what: 'counter', reason }.
    Since build vNEXT (UOR-9b notice boards, UOR-1d escort journeys; no version change: older clients ignore the new kinds): every
    town's bank keeps a notice board. board { op: 'read', at } (at: the banker's id, within reach) answers combat { k: 'board',
    town, posts: [{ id, title, body, by, left, mine }], msg? }; 'post' { at, title, text } pins one (title cut to 40, text to 240
@@ -466,9 +471,10 @@
   P.HELP_STUCK_HOURS = 6;             // MP-08d: one self-help journey per account this often
   P.HOTBAR_SLOTS = 12;   // MP-05-03b: the page keeps 9 (three pages of three); a little room
   P.CAST_OPS = ['prep', 'release', 'cancel', 'meditate'];   // MP-05-06: prepare a spell, release the held one at a target (nid: yourself, a character or a creature; MP-05-06b: rune, or x and y, for the travel spells), let it go
-  P.COUNTER_OPS = ['open', 'buy', 'sell', 'deposit', 'depositgold', 'depositworn', 'withdraw', 'train', 'quest', 'note', 'cash', 'charter', 'escort', 'stable', 'claim', 'beast', 'repair'];   // repair: a paid repair at a crafting keeper (gold sinks, 2026-12-12)   // stable / claim (UOR-5a): leave a pet with a stablemaster, take one back; beast (UOR-5b): buy a pack animal   // note / cash (UOR-1a): write a bank note for qty gold out of the bank; cash the note item (backpack or bank) into the bank; charter: found a guild at a bank (MP-08c)
+  P.COUNTER_OPS = ['open', 'buy', 'sell', 'deposit', 'depositgold', 'depositworn', 'withdraw', 'train', 'quest', 'note', 'cash', 'charter', 'escort', 'stable', 'claim', 'beast', 'repair', 'order'];   // order: crafting work orders (SBX-3)   // repair: a paid repair at a crafting keeper (gold sinks, 2026-12-12)   // stable / claim (UOR-5a): leave a pet with a stablemaster, take one back; beast (UOR-5b): buy a pack animal   // note / cash (UOR-1a): write a bank note for qty gold out of the bank; cash the note item (backpack or bank) into the bank; charter: found a guild at a bank (MP-08c)
   P.BOARD_OPS = ['read', 'post', 'remove'];   // UOR-9b: the notice board at a town's bank (docs/design/BOARDS_AND_ESCORTS.md)
   P.BOARD_TITLE_MAX = 200; P.BOARD_TEXT_MAX = 1000;   // characters sent; the rules then cut a title to 40 and a notice to 240
+  P.ORDER_ACTS = ['take', 'fill'];   // SBX-3: counter { op: 'order', at, act: 'take' } at a crafting keeper; act 'fill' with item (the work order)
   P.ESCORT_ACTS = ['take', 'claim', 'drop'];   // UOR-1d: counter { op: 'escort', at, act, offer? } at a bank
   P.QUEST_ACTS = ['accept', 'claim', 'more'];   // MP-05-10: counter { op: 'quest', at, quest, act } at the quest's giver
   P.GATHER_OPS = ['start', 'survey', 'stop', 'camp'];   // camp (MP-05-05b): game.js campUse (make camp, light kindling or cut it), no tile
@@ -536,6 +542,12 @@
       if (has(p, 'qty') && !(Number.isSafeInteger(p.qty) && p.qty >= 1 && p.qty <= 1e9)) return 'qty must be a whole number from 1';
       if (has(p, 'skill') && !(typeof p.skill === 'string' && /^[a-z]{1,30}$/.test(p.skill))) return 'skill must be a skill name';
       if (has(p, 'upTo') && !(p.op === 'train' && Number.isSafeInteger(p.upTo) && p.upTo >= 1 && p.upTo <= 1000)) return 'upTo must be a skill value in tenths, for train';
+      if (p.op === 'order') {   // SBX-3: take the hour's work order, or hand in / turn in one (item: the order's id)
+        if (!P.ORDER_ACTS.includes(p.act)) return 'order needs act (' + P.ORDER_ACTS.join(', ') + ')';
+        if (p.act === 'fill' ? !P.isUuid(p.item) : has(p, 'item')) return p.act === 'fill' ? 'fill needs item (the work order)' : 'item is for fill';
+        for (const k of ['itemDef', 'slot', 'qty', 'skill', 'upTo', 'quest', 'name', 'abbr', 'offer', 'pet', 'row']) if (has(p, k)) return 'order takes only at, act and item';
+        return null;
+      }
       if (p.op === 'escort') {   // UOR-1d: take { offer } | claim | drop, at a bank
         if (!P.ESCORT_ACTS.includes(p.act)) return 'escort needs act (' + P.ESCORT_ACTS.join(', ') + ')';
         if (p.act === 'take' ? !(typeof p.offer === 'string' && /^[a-z]{3,12}\.\d{1,10}\.\d$/.test(p.offer)) : has(p, 'offer')) return p.act === 'take' ? 'take needs offer (a traveller\'s id)' : 'offer is for take';

@@ -7145,7 +7145,8 @@ export class World {
     if (k.post.kind === 'trainer' || k.post.kind === 'quest') return Object.assign(base, teach, { gold: SF.count(a.ch.pack, 'gold') }, work, stable);   // MP-05-10b: a 'quest' post gives work only
     const mk = this.marketOf(k.realmId);   // MP-04-01: today's shelf and prices, and what this keeper pays for each good it sells
     const tx = this.bannerTax(k.realmId, k.post.town);   // BW-07: a held town's tax on what the shop sells (the page adds it to the prices)
-    return Object.assign(base, { stock: stockOf(SF, this.eco!, k.post, mk), offers: offersFor(SF, this.eco!, a.ch, mk ? id => mk.sellMul(k.post, id) : undefined, k.post), gold: SF.count(a.ch.pack, 'gold'), purse: this.pursesOf(k.realmId)!.gold(k.post.key) }, tx ? { tax: tx.pct } : {}, teach, work);   // D-03: what the keeper can pay
+    const orders = this.orderView(a, k.post), wo = orders ? { orders } : {};   // SBX-3: a crafting keeper's work orders
+    return Object.assign(base, { stock: stockOf(SF, this.eco!, k.post, mk), offers: offersFor(SF, this.eco!, a.ch, mk ? id => mk.sellMul(k.post, id) : undefined, k.post), gold: SF.count(a.ch.pack, 'gold'), purse: this.pursesOf(k.realmId)!.gold(k.post.key) }, tx ? { tax: tx.pct } : {}, teach, work, wo);   // D-03: what the keeper can pay
   }
   /* counter(): one counter command — open, buy, sell, deposit, depositgold, depositworn, withdraw, train — at the keeper 'at'.
      The live situation is checked every time (game.js atCounter): alive, the keeper exists in this realm, within reach, and
@@ -7161,11 +7162,11 @@ export class World {
     if (!why && this.invSeq !== seq) {
       const d = goldOf(SF, a.ch) - g0, dp = SF.count(a.ch.pack, 'gold') - p0;
       let category: Category | null = cmd.op === 'buy' ? (k && isDeedBuy(k.post, cmd.itemDef) ? 'housing' : 'shop_buy') : cmd.op === 'sell' ? 'shop_sell' : cmd.op === 'train' ? 'training' : cmd.op === 'repair' ? 'repair' : cmd.op === 'quest' ? 'quest'
-        : cmd.op === 'note' ? 'note_write' : cmd.op === 'cash' ? 'note_cash' : cmd.op === 'charter' ? 'guild_found' : cmd.op === 'escort' && cmd.act === 'claim' ? 'escort' : cmd.op === 'stable' || cmd.op === 'claim' || cmd.op === 'beast' ? 'stable' : null;   // UOR-5a/5b: stable fees and pack animals   // UOR-1d: an escort's fee is a source   // MP-08c: founding a guild is a sink; MP-05-10: a quest's purse is a source; UOR-1a: writing a bank note takes its gold out of the supply, cashing puts it back; MP-08h-02: a house deed from an architect is a sink
+        : cmd.op === 'note' ? 'note_write' : cmd.op === 'cash' ? 'note_cash' : cmd.op === 'charter' ? 'guild_found' : cmd.op === 'escort' && cmd.act === 'claim' ? 'escort' : cmd.op === 'stable' || cmd.op === 'claim' || cmd.op === 'beast' ? 'stable' : cmd.op === 'order' ? 'work_order' : null;   // UOR-5a/5b: stable fees and pack animals   // UOR-1d: an escort's fee is a source   // MP-08c: founding a guild is a sink; MP-05-10: a quest's purse is a source; UOR-1a: writing a bank note takes its gold out of the supply, cashing puts it back; MP-08h-02: a house deed from an architect is a sink
       if (k && (k.post.kind as string) === 'ship' && category) category = cmd.op === 'buy' ? 'ship_buy' : 'ship_sell';   // UOR-6: a deed bought from the shipwright (a sink), one sold back (a source)
       const items: ItemMove[] = cmd.op === 'buy' ? [{ def: String(cmd.itemDef), qty: cmd.qty ?? 1, to: characterId }]
         : cmd.op === 'sell' && soldDef ? [{ sid: cmd.item, def: soldDef, qty: cmd.qty ?? 1, from: characterId }] : cmd.op === 'deposit' || cmd.op === 'withdraw' ? this.bankMove(a.ch, cmd) : cmd.op === 'quest' ? this.questMoves
-        : cmd.op === 'repair' && cmd.item ? [] : cmd.op === 'note' ? [{ def: 'bank_note', qty: 1, to: characterId }] : cmd.op === 'cash' && cashed ? [{ sid: cmd.item, def: 'bank_note', qty: 1, from: characterId }] : [];
+        : cmd.op === 'repair' && cmd.item ? [] : cmd.op === 'order' ? this.orderMoves : cmd.op === 'note' ? [{ def: 'bank_note', qty: 1, to: characterId }] : cmd.op === 'cash' && cashed ? [{ sid: cmd.item, def: 'bank_note', qty: 1, from: characterId }] : [];
       this.ledger.character(characterId, { realm: a.realmId, op: 'counter.' + cmd.op, category: category && d ? category : null, gold: category ? d : 0, moves: { [characterId]: d }, items,
         detail: Object.assign({ keeper: k ? k.post.key : null }, cmd.op === 'charter' ? { guild: this.lastCharter } : {}, dp !== d ? { pack: dp, bank: d - dp } : {}, cmd.op === 'train' && cmd.skill ? { skill: cmd.skill } : {}, cmd.op === 'quest' ? { quest: cmd.quest, act: cmd.act } : {}, cmd.op === 'depositworn' && cmd.slot ? { slot: cmd.slot } : {}, cmd.op === 'repair' ? { item: cmd.item } : {}, cmd.op === 'note' || cmd.op === 'cash' ? { note: cmd.op === 'note' ? -d : noteVal } : {}, (cmd.op === 'stable' || cmd.op === 'claim' || cmd.op === 'beast') && this.stableNote ? this.stableNote : {}) });
     }
@@ -7190,6 +7191,7 @@ export class World {
     if (cmd.op === 'charter') return this.guildCharter(a, k, cmd);   // MP-08c: founding a guild at a bank
     if (cmd.op === 'escort') return this.escortCounter(a, k, cmd);   // UOR-1d: a traveller's request at a bank
     if ((post.kind === 'shop' || post.kind === 'trainer') && this.notoOf(a) === 'murderer') return LAWC.LINES.vendor;   // the PvP law: shopkeepers and trainers will not deal with a murderer (src/law.js lawRefuses); the bank still serves
+    if (cmd.op === 'order') return this.orderCounter(a, k, cmd);   // SBX-3: crafting work orders (after the murderer check: a keeper gives a red no work)
     if (cmd.op === 'stable' || cmd.op === 'claim' || cmd.op === 'beast') return this.stableCounter(a, k, cmd);   // UOR-5a
     const bankOnly = ['deposit', 'depositgold', 'depositworn', 'withdraw', 'note', 'cash'], shopOnly = ['buy', 'sell'];
     if (bankOnly.includes(cmd.op) && post.kind !== 'bank') return 'This keeper keeps no bank.';
@@ -7219,6 +7221,44 @@ export class World {
     this.inventoryChanged(a, true, look);
     this.sink(a, 'counter', r.note ? Object.assign(this.counterView(a, k), { say: r.note }) : this.counterView(a, k));   // D-03: 'That is all I can pay for today.'
     this.onTrade({ characterId, op: cmd.op, keeper: post.key, itemDef: cmd.itemDef || r.skill, qty: cmd.qty ?? (r.skill ? (r.to! - r.from!) : undefined), gold: r.gold });
+    return null;
+  }
+  /* ---------- SBX-3: crafting work orders (docs/design/WORK_ORDERS.md; the rules are src/workorders.js SF.WORK) ----------
+     A shop keeper who works a craft offers the hour's order (SF.WORK.offer: the character, the craft, its skill and the hour, so the
+     page shows exactly what the server gives). counter { op: 'order', act: 'take' } puts it in the backpack as a work_order item
+     (once an hour per craft and character: woTaken, kept in memory; a restart may offer an hour's order again, which is harmless);
+     act 'fill' with the order's item id hands in what fits from the backpack and, once complete, pays it from the keeper's purse
+     (D-03: a short purse keeps the order waiting) with one reward item. Confirmed after commit; the pay is journaled 'work_order'. */
+  private orderMoves: ItemMove[] = [];
+  private readonly woTaken = new Map<string, number>();   // characterId|craft → the hour (SF.WORK.slot) last taken
+  private orderView(a: Actor, post: Post) {
+    const W = this.SF.WORK, c = W && post.kind === 'shop' ? W.craftOf(post.role) : null; if (!c || !a.ch) return null;
+    const now = this.wallNow(), o = W.offer(a.characterId, c, this.SF.sv(a.ch, W.CRAFTS[c].skill), now);
+    return { craft: c, offer: o, why: W.takeRefusal(o, this.woTaken.get(a.characterId + '|' + c), now) };
+  }
+  private orderCounter(a: Actor, k: Keeper, cmd: CounterCmd): string | null {
+    this.orderMoves = [];
+    const SF = this.SF, W = SF.WORK, post = k.post, c = W && post.kind === 'shop' ? W.craftOf(post.role) : null;
+    if (!c) return 'This keeper has no work to give.';
+    const ch = a.ch, now = this.wallNow(), key = a.characterId + '|' + c; let line: string, gold = 0;
+    if (cmd.act === 'take') {
+      const o = W.offer(a.characterId, c, SF.sv(ch, W.CRAFTS[c].skill), now), why = W.takeRefusal(o, this.woTaken.get(key), now); if (why) return why;
+      const r = W.take(ch.pack, o, SF.EQ.capFor(ch)); if (!r.ok) return r.reason;
+      this.woTaken.set(key, o.slot); this.orderMoves = [{ def: 'work_order', qty: 1, to: a.characterId }]; line = W.LINES.take;
+    } else if (cmd.act === 'fill') {
+      const it = cmd.item ? findSid(ch.pack.items, cmd.item) : null; if (!it) return 'That order is not in your backpack.';
+      const purse = this.pursesOf(k.realmId)!.of(post.key);
+      const r = W.handIn(ch.pack, it, c, Math.floor(purse.g), this.rng, SF.EQ.capFor(ch)); if (!r.ok) return r.reason;
+      this.orderMoves = r.handed.map((h: any) => ({ sid: h.sid, def: h.id, qty: 1, from: a.characterId } as ItemMove));
+      if (r.paid) {
+        purse.g = Math.max(0, purse.g - r.gold); gold = r.gold;   // D-03: the pay comes out of what the keeper holds; nothing is made here
+        this.orderMoves.push({ sid: cmd.item, def: 'work_order', qty: 1, from: a.characterId }, { def: r.reward.id, qty: r.reward.qty, to: a.characterId });
+        line = `${W.LINES.paid} (${r.gold} gold and ${W.rewardName(r.reward)})`;
+      } else line = r.short ? W.LINES.short : W.LINES.part;
+    } else return 'Unknown order command.';
+    this.inventoryChanged(a, true);
+    this.sink(a, 'counter', Object.assign(this.counterView(a, k), { say: line }));
+    this.onTrade({ characterId: a.characterId, op: 'order.' + cmd.act, keeper: post.key, itemDef: 'work_order', gold: gold || undefined });
     return null;
   }
   /* ---------- UOR-5a: stables (docs/design/STABLES.md; the rules are src/skills.js SK.STABLE, the offline src/stables.js) ----------
