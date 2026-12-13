@@ -54,7 +54,7 @@ Status words: **Yes** built and tested; **Part** some of it; **No** absent. "Off
 | Every skill usable | Yes, all 49 live | Part | online gaps: **Tracking**, **lockboxes/keys**, begging from shopkeepers; Camping online |
 | NPC trainers | Yes (cap 33.0, chosen lesson) | Yes | owner rule 2026-12-03 |
 | Guided start, safe new-player help | Yes: Abeerdoom tutorials, starter grounds | Yes: tutorial quests online | Greenhand replaces the era's safe world for 5 h |
-| Volunteer companions | No | No | could be a "Greenhand guide" flag for trusted players (small) |
+| Volunteer companions | No (single player) | **Yes (vNEXT, UOR-9c)** | Greenhand guides appointed by GMs: [GUIDES.md](../server/GUIDES.md) |
 | Discordance (bard) | No | No | added after the era's start; listed as optional |
 
 ### 2.2 Combat and magic
@@ -268,7 +268,7 @@ Design and build rows BW-01..BW-10: `docs/design/BANNER_WAR.md`.
 | --- | --- | --- | --- |
 | UOR-9a | **Weather**: rain, snow in the north, storms at sea; dark nights option | Sonnet medium | Done (vNEXT, [WEATHER_AND_DEEP_SEA.md](WEATHER_AND_DEEP_SEA.md)): visual and sound, seeded per region; rain-on-campfires and dark-nights option still open |
 | UOR-9b | **Books players write** (built, vNEXT, [DYE_TUBS_AND_BOOKS.md](DYE_TUBS_AND_BOOKS.md); notice boards built vNEXT, [BOARDS_AND_ESCORTS.md](BOARDS_AND_ESCORTS.md)) **and notice boards** | Sonnet medium | online text goes through the chat clean filter |
-| UOR-9c | **Greenhand guides**: trusted players flagged as guides who can see Greenhands' help requests | Sonnet medium | the era's companion programme |
+| UOR-9c | **Greenhand guides**: trusted players flagged as guides who can see Greenhands' help requests | Sonnet medium | the era's companion programme · **Built (vNEXT, online)**: [GUIDES.md](../server/GUIDES.md) |
 
 ### Suggested order
 

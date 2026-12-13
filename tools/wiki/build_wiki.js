@@ -182,6 +182,8 @@ ${table(['Item', 'Effect', 'Repeat delay'], Object.values(SF.CONSUMABLES).map(c 
 <li>Other players cannot harm you, and you cannot harm other players or innocent townsfolk. You cannot steal.</li>
 <li>Nobody else may loot a creature you killed. You may loot a creature someone else killed only two minutes after it fell.</li></ul>
 <p>After 5 hours of play the standing ends and the full-loot rules of Anniabreen apply to you as to everyone. To give it up early, say <i>I renounce my Greenhand standing</i> twice within 30 seconds.</p>
+<h3>Guides</h3>
+<p><i>Online only.</i> <b>Guides</b> are experienced players a Game Master has asked to help newcomers; their names carry the tag (guide). As a Greenhand, open <b>Help</b> and press <b>Call a guide</b>, with a few words on what you need if you like. Every guide in the realm sees your call, and you are told who is coming. A guide may step to your side once per call, and you keep one call at a time; it ends after a quarter of an hour if nobody comes. A guide answers calls from the same Help window: <b>Answer</b>, <b>Step to their side</b> (out of combat, never into a dungeon level, an upper floor, a deck or someone else's house), <b>Step back</b> within ten minutes, and <b>Finish</b>.</p>
 <h2>The law: blue, grey and red</h2>
 <p>Anniabreen keeps the law of the old days, offline and online alike. Your name is <b>blue</b> while you are innocent, <b>grey</b> while you are a criminal and <b>red</b> as a murderer.</p>
 <ul><li>Attacking an innocent person you have no right over, being caught stealing, or taking from an innocent's body in its first 90 seconds makes you a <b>criminal</b> for two minutes. Anyone may attack a criminal or a murderer without becoming one.</li>

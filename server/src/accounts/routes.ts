@@ -66,7 +66,7 @@ export function registerAccountRoutes(app: FastifyInstance, cfg: Config, db: Db,
   /* export: everything the game stores about this account (online data only; offline browser saves are not on the server) */
   app.get('/api/account/export', { preHandler: guards.requireSession() }, async (req, reply) => {
     const id = req.sess!.account_id;
-    const account = (await db.query('select id, display_name, status, character_slots, created_at, updated_at from game.accounts where id = $1', [id])).rows[0];
+    const account = (await db.query('select id, display_name, status, character_slots, created_at, updated_at, guide_since from game.accounts where id = $1', [id])).rows[0];
     const characters = (await db.query('select * from game.characters where account_id = $1 order by created_at', [id])).rows;
     const items = (await db.query('select i.* from game.items i join game.characters c on c.id = i.character_id where c.account_id = $1 order by i.character_id, i.container, i.position', [id])).rows;
     const events = (await db.query('select kind, detail, created_at from game.audit_events where account_id = $1 order by created_at desc limit 500', [id])).rows;
@@ -92,7 +92,7 @@ export function registerAccountRoutes(app: FastifyInstance, cfg: Config, db: Db,
       try { await sessions.auth.adminDeleteUser(s.auth_subject); }
       catch (e) { if ((e as AuthError).status !== 404) throw fail(502, 'deletion_failed', 'The account could not be deleted. Nothing was changed; try again later.'); }
       const ended = await tx(db, async c => {
-        await c.query(`update game.accounts set status = 'deleted', deleted_at = now(), display_name = null, auth_subject = 'deleted:' || id::text, updated_at = now() where id = $1`, [s.account_id]);
+        await c.query(`update game.accounts set status = 'deleted', deleted_at = now(), display_name = null, guide_since = null, guide_by = null, auth_subject = 'deleted:' || id::text, updated_at = now() where id = $1`, [s.account_id]);
         await journalGone(c, 'ch.account_id = $1', [s.account_id]);   // MP-02-04: their gold is a sink
         await c.query('delete from game.characters where account_id = $1', [s.account_id]);   // items cascade
         await c.query('delete from game.help_pages where account_id = $1', [s.account_id]);   // MP-08d: the pages it filed
