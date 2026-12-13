@@ -90,7 +90,7 @@ export function playerSwing(SF: any, ch: any, d: Species, ward: number, rng: () 
   const pre = SF.PROC.pre(p, A.w, false);
   const raw = SF.rawDamage({ range: w.dmg, precision: pre.precision, reliable: inn.reliable, bonus: dmgBonus(SF, A.it), quality: A.it && A.it.quality, cond: A.it && A.it.cond, maxc: A.it && A.it.maxc, tactics: A.tactics, anatomy: A.anatomy, str: A.str }, rng);
   // V1.1 damage types against the struck armour (a creature's hide counts as none, as offline) and the innate bonuses, inside SF.TYPE_MUL_CAP
-  const cap = SF.TYPE_MUL_CAP, tm = w.types ? Math.min(cap[1], Math.max(cap[0], SF.typeMul(w, 'none') * SF.PROC.innateMul(w, { cls: 'none', hpFrac: o.hpFrac ?? 1, opening: !!(o.opening && o.opening()), beast: !!o.beast }))) : 1;
+  const cap = SF.TYPE_MUL_CAP, tm = w.types ? Math.min(cap[1], Math.max(cap[0], SF.typeMul(w, 'none') * SF.PROC.innateMul(w, { cls: 'none', hpFrac: o.hpFrac ?? 1, opening: !!(o.opening && o.opening()), beast: !!o.beast, mounted: !!ch.mount }))) : 1;   // mounted: UOR-5c, the lance's charge (ch.mount, set while riding)
   let v = raw.value * tm * pre.dmgMul * SF.MAGIC_LOOT.slayMul(A.it, d.f, !!d.boss), soaked = 0; const av = v;   // UOR-7: a slayer weapon against its family (game.js applyBlow)
   if (ward > 0) { soaked = Math.min(ward, d.boss ? Math.ceil(v * BOSS_WARD_SHARE) : v); v -= soaked; }   // a boss ward takes at most half of each blow (game.js damageMon, MP-05-09)
   const arMul = SF.PROC.arMul(w, { cls: 'none', procPen: pre.arPen, dent: pc && pc.fx ? SF.PROC.armorMul(pc.fx, pc.fxNow ?? now) : 1 });   // innate armour penetration (pickaxe, hammers, crossbow)
@@ -181,7 +181,7 @@ export function characterSwing(SF: any, ach: any, dch: any, rng: () => number, n
   if (rb) { v = rb.through; if (v <= 0) return Object.assign(none, { proc: null, procPrev, rebound: rb }); }
   const rg = SF.EQ.regionArmor(dch, SF.EQ.pickRegion(rng)), cls = armorClassOf(SF, rg.item);
   const cap = SF.TYPE_MUL_CAP, fx = o.fx, fnow = pc && pc.fxNow !== undefined ? pc.fxNow : now;
-  if (w.types) v *= Math.min(cap[1], Math.max(cap[0], SF.typeMul(w, cls) * SF.PROC.innateMul(w, { cls, hpFrac: o.hpFrac ?? 1, opening: !!(o.opening && o.opening()), beast: false })));
+  if (w.types) v *= Math.min(cap[1], Math.max(cap[0], SF.typeMul(w, cls) * SF.PROC.innateMul(w, { cls, hpFrac: o.hpFrac ?? 1, opening: !!(o.opening && o.opening()), beast: false, mounted: !!ach.mount })));
   v *= pre.dmgMul; const pv = v;
   const m = SF.mitigate(v, { parry: D.parry, braced: false, shieldAR: D.shieldAR, wParry: D.shieldAR > 0 ? 0 : ti.wParry || 0, parryBonus: (D.shieldAR > 0 ? ti.parryShield || 0 : 0) - (inn.shieldPress || 0),
     shieldMul: fx ? SF.PROC.shieldMul(fx, fnow) : 1, armorAR: rg.ar + (o.dAr || 0), arMul: SF.PROC.arMul(w, { cls, procPen: pre.arPen, dent: fx ? SF.PROC.armorMul(fx, fnow) : 1 }), player: true, mace: !!w.mace }, rng);

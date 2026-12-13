@@ -70,7 +70,7 @@ The heavy two-handers took turns being dominant: each nerf moved the lead to the
 - **DEX requirements**: none (the spec lists none).
 - **Recipes**: the 33 new weapons are craftable. Metal ones at the anvil (Blacksmithy), wooden ones at the bench (Carpentry), bows and crossbows by Bowcraft. Minimum skill follows the STR requirement. Existing weapons keep their recipes, or the lack of one.
 - **Shops and loot**: smiths sell the new metal weapons, the workshop the wooden ones and the new bows, the provisioner the cleaver and butcher knife. Treasure chests can hold any new weapon.
-- **Lance**: no mounts yet, so its mounted bonus does nothing until they exist.
+- **Lance**: +25% damage while its wielder rides (mounts, UOR-5c, `docs/design/MOUNTS.md`).
 - **Halberd opening**: +20% on the first hit against a foe you have not struck in 10 s.
 
 ## Honest weak spots

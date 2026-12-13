@@ -1,5 +1,5 @@
 /* UOR-1a bank notes and UOR-1b rune tomes (docs/design/BANK_NOTES_AND_RUNE_TOMES.md), online and in the shared rules.
-   Bank notes: a banker writes a note for 1,000-1,000,000 gold out of the bank and any banker cashes it back; writing is a
+   Bank notes: a banker writes a note for 100-1,000,000 gold out of the bank and any banker cashes it back; writing is a
    note_write sink and cashing a note_cash source of the same amount, so the journal explains every holder's gold and no gold
    is ever made. Rune tomes: marked runes go in (used up), an entry comes out as a marked rune, Recall scrolls become charges;
    Rune Recall and Rune Gate name a tome's entry; a charge recalls with no scroll, reagents, mana or Magery. */
@@ -52,11 +52,11 @@ function atBank(w: World, name: string, ch = hero()) {
 }
 const bankGold = (a: Actor) => SF.count(a.ch.bank, 'gold');
 
-test('rules: a note is written for 1,000 to 1,000,000 gold from the bank, names its value, never stacks, and cashes back exactly', () => {
+test('rules: a note is written for 100 to 1,000,000 gold from the bank, names its value, never stacks, and cashes back exactly', () => {
   const bank = SF.newContainer('bank'), pack = SF.newContainer('pack'); bank.items.push(SF.newItem('gold', 5000));
-  assert.match(SF.writeNote(bank, pack, 999).reason, /1,000 to 1,000,000/);
-  assert.match(SF.writeNote(bank, pack, 1000001).reason, /1,000 to 1,000,000/);
-  assert.match(SF.writeNote(bank, pack, 1500.5).reason, /1,000 to/);
+  assert.match(SF.writeNote(bank, pack, 99).reason, /100 to 1,000,000/);
+  assert.match(SF.writeNote(bank, pack, 1000001).reason, /100 to 1,000,000/);
+  assert.match(SF.writeNote(bank, pack, 1500.5).reason, /100 to/);
   assert.match(SF.writeNote(bank, pack, 6000).reason, /only 5,000 gold/);
   const r = SF.writeNote(bank, pack, 3000); assert.ok(r.ok); assert.equal(SF.count(bank, 'gold'), 2000);
   assert.equal(SF.itemName(r.note), 'Bank note · 3,000 gold'); assert.equal(SF.noteValue(r.note), 3000);
@@ -86,7 +86,7 @@ test('protocol: counter note and cash, the tome item ops and a tome on a cast', 
 
 test('online bank notes: written from the bank and cashed back at any banker, journaled as a note_write sink and a note_cash source', () => {
   const { w, out, ledger } = world(); const { a, k } = atBank(w, 'Bea'); a.ch.bank.items.push(SF.newItem('gold', 12000)); const g0 = goldOf(SF, a.ch);
-  assert.match(w.counter('Bea', { op: 'note', at: k.nid, qty: 500 })!, /1,000 to 1,000,000/);
+  assert.match(w.counter('Bea', { op: 'note', at: k.nid, qty: 50 })!, /100 to 1,000,000/);
   assert.match(w.counter('Bea', { op: 'note', at: k.nid, qty: 50000 })!, /only 12,000/);
   assert.equal(ledger.takeCharacter('Bea').length, 0, 'refusals record nothing');
   assert.equal(w.counter('Bea', { op: 'note', at: k.nid, qty: 10000 }), null);

@@ -37,6 +37,14 @@ gateway and PostgreSQL).
 | NT1 A Note for the Road | Aldous Penwright, banker | after BK1 | write a bank note, cash a bank note | 10 gold |
 | ST1 A Stall for a Friend | Rolf Tanager, stablemaster | after TM1 | board a pet in the stable, collect it again (30 gold fee) | 30 gold |
 | RP1 Mend What Wears | Tobias Ironhand, smith | none | mend the worn practice dagger Tobias hands over (3 repair kits) | 15 gold |
+| VY1 Roads of Light and Water | Magister Vell Arrant, mage | none | travel by moongate, boat or ferry twice (there and back) | 15 gold |
+| NB1 Word on the Board | Aldous Penwright, banker | after BK1 | pin a notice on a bank's board | 10 gold |
+| ES1 Safe Passage | Aldous Penwright, banker | after NB1 | take on a traveller; bring one safely and claim the fee | 20 gold |
+| PT1 Shoulder to Shoulder (online only) | Roderic Hale, sergeant-at-arms | none | join a party, or have someone join yours | 15 gold |
+| GD1 The Roll of Guilds (online only) | Aldous Penwright, banker | after BK1 | read the guild roll at a bank, or join (or found) a guild | 10 gold |
+| HS1 A Plot of One's Own (online only) | Edwin Hartwood, joiner | none | survey land with a surveyor's rod (a rod if none); find land good for a house | 15 gold |
+| VD1 Another's Stall (online only) | Hal Brightwater, provisioner | after FP1 | buy from a player's hired vendor | 10 gold |
+| HL1 Where to Turn | Wendel Crane, outfitter | none | open Help (offline How to play; online the Help page) | 10 gold |
 
 The four starter lessons (Stage 4 of the tutorial queue) count what the server did at a counter or at a bandage: `QEvent`
 `{ type: 'trade', op: 'buy' | 'sell' | 'deposit' | 'withdraw' | 'train' }` from `World.counter` (a deposit of gold, an item or a worn piece
@@ -119,5 +127,7 @@ Batch 2 adds `QEvent` `cast { spell }` (a spell released by `release`), `tame { 
 Batch 3 adds `QEvent` `camp { op }` (`lit` from `lightKindling`, `made` from `campUse`) and `hide` (a successful `hideStep`); lumber and fishing use the existing `harvest`. Rules `TJ1.0`, `FS1.0`, `CF1.0`, `CF1.1`, `HD1.0`.
 
 Batch 4 (Stage 7) adds `QEvent` `stable { op: 'in' | 'out' }` (a pet boarded by `stableIn` / `World.stableCounter` op `stable`, collected by `stableOut` / op `claim`) and `repair` (a successful repair with a kit: the `repair` task offline, `World.repairCommand` online, saved with the write); notes ride on `trade { op: 'note' | 'cash' }` and the crook and cooked fish on `make`. Rules `CR1.0`, `CK1.0`, `NT1.0`, `NT1.1`, `ST1.0`, `ST1.1`, `RP1.0`. Rewards are modest (10 to 15 gold); ST1 pays 30 only to refund the stable fee.
+
+Batch 5 (Stage 8) adds `QEvent` `voyage { kind }` (`World.voyage`: a captain's route kind or `gate`), `board { op: 'pin' }` (`World.board` op `post`), `escort { op: 'take' | 'done' }` (`escortCounter`: a traveller taken on, a fee claimed), `party { op: 'join' }` (an accepted invitation, for the joiner and the inviter), `guild { op: 'roll' | 'join' }` (op `dir`, an accepted invitation, a charter founded), `house { op: 'survey', ok }` (`houseSurvey` once the rod or deed and the plan check out; `ok` is good land), `vendor { op: 'buy' }` (`vendorBuy`) and `help` (`World.helpOpened`, called by the gateway's `help { op: 'status' }`, which the Help page sends when it opens). Rules `VY1.0`, `NB1.0`, `ES1.0`, `ES1.1`, `PT1.0`, `GD1.0`, `HS1.0`, `HS1.1`, `VD1.0`, `HL1.0`. PT1, GD1, HS1 and VD1 carry `online: true` in `GQD`: the offline game shows them but never accepts them, because parties, guilds, houses and hired vendors exist only online. Anyone may now read the guild roll from the bank's Guild charter section.
 
 Hearthwake (the winter event, [../design/HEARTHWAKE.md](../design/HEARTHWAKE.md)) adds Maud Ashgrove's `HW1`–`HW3` with `season: 'hearthwake'`: `accept` refuses them while the realm's feast is not running (`World.hearthwakeOn`, the calendar or a GM's mode); taken ones still count and pay. Rules `HW2.0`–`HW2.2` (`talk`), `HW3.0` (`kill` of the restless dead, `SF_HEARTHWAKE.UNDEAD`); `HW1.0` is a delivery. A kill by the character's own weapon is now a `kill` event for any creature (`practice: null`), not only a drill's.

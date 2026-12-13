@@ -50,6 +50,7 @@ function bdOffPin() {
   const n = P.talkTo, town = bdTown(n), v = bdVals(); if (!town) return;
   const r = SF.BOARD.post(bdOffState(), { town, title: v.title, body: v.text, by: P.name, who: 'you', now: Date.now() });
   if (!r.ok) { BDS.msg = r.reason; return renderPanel(true); }
+  questEvent({ type: 'board', op: 'pin' });   // batch 5: Word on the Board
   BDS.comp = { title: '', text: '' }; BDS.msg = 'Your notice is pinned. It stays up ' + SF.BOARD.DAYS + ' days.'; snd('ui.page'); bdOffSave(); renderPanel(true);
 }
 function bdOffRemove(id) { const r = SF.BOARD.remove(bdOffState(), +id, 'you', false); BDS.msg = r.ok ? 'The notice is taken down.' : r.reason; if (r.ok) bdOffSave(); renderPanel(true); }
@@ -61,14 +62,14 @@ function bdOffTake(offerId) {
     life: { prof: 'traveller', town: st.from, doing: 'walk', goal: { act: 'walk' }, needs: SIM.newNeeds(), mem: SIM.newMemory(2), mind: {}, thinkAt: 0 } });
   npcArm(e); e.max = st.max; e.hp = st.hp;   // a townsperson that creatures may go for (npcUp / ecoTargetable); damageNpc hands every blow to bdHurt
   for (let k = 0; k < 8; k++) { const a = k / 8 * Math.PI * 2 + .7, px = P.x + Math.cos(a) * 1.4, py = P.y + Math.sin(a) * 1.4; if (canStand(e, px, py)) { e.x = px; e.y = py; break; } }   // beside you, on free ground
-  BDS.esc = { st, e, trail: [], last: [P.x, P.y], stuck: 0, far: 0, sec: 0 }; say(e, K.say, 4);
+  BDS.esc = { st, e, trail: [], last: [P.x, P.y], stuck: 0, far: 0, sec: 0 }; say(e, K.say, 4); questEvent({ type: 'escort', op: 'take' });   // batch 5: Safe Passage
   BDS.msg = `${st.name} will pay ${o.pay} gold at the bank in ${E.TOWNS[o.to].n} if you bring them safely. Walk on; they follow.`; snd('ui.page'); renderPanel(true);
 }
 function bdOffClaim() {
   const J = BDS.esc, n = P.talkTo, town = bdTown(n), E = SF.ESCORT; if (!town) return;
   const near = !!J && dist(J.e, P) <= E.NEAR, why = E.claimRefusal(J && J.st, Date.now(), town, near); if (why) { BDS.msg = why; return renderPanel(true); }
   const fee = E.fee(J.st), r = SF.addItem(P.pack, SF.newItem('gold', fee), cap()); if (!r.ok) { BDS.msg = 'Your pack is too full to take the fee. Make room.'; return renderPanel(true); }
-  const nm = J.st.name; say(J.e, E.LINES.thanks, 3); bdOffEnd('claimed'); BDS.msg = `${nm} is safely in ${E.TOWNS[town].n}. The clerk counts out ${fee} gold.`; snd('loot.coin'); log(`Escort fee: +${fee} gold.`, '#ffe08a'); save(); renderPanel(true);
+  const nm = J.st.name; say(J.e, E.LINES.thanks, 3); bdOffEnd('claimed'); questEvent({ type: 'escort', op: 'done' }); BDS.msg = `${nm} is safely in ${E.TOWNS[town].n}. The clerk counts out ${fee} gold.`; snd('loot.coin'); log(`Escort fee: +${fee} gold.`, '#ffe08a'); save(); renderPanel(true);
 }
 function bdOffDrop() { const J = BDS.esc; if (!J) return; const nm = J.st.name; bdOffEnd('dropped'); BDS.msg = `You send ${nm} on their own way.`; renderPanel(true); }
 /* end the journey: the traveller walks off and is gone a few seconds later. why: claimed | dropped | late | nerve | lost */

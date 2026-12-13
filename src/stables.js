@@ -73,7 +73,7 @@ function stableOut(d) {
   const n = stableHere(); if (!n) return; const rows = stableRows(), i = rows.findIndex(r => r.id === d.id);
   if (i < 0) { say(n, SF.SK.STABLE_LINES.none); return renderPanel(); }
   const r = rows[i], md = MON[r.type];
-  if (tamedPets().length >= SF.SK.PET_LIMIT) { say(n, SF.SK.STABLE_LINES.full); log(SF.SK.STABLE_LINES.full, '#ffb070'); return; }
+  if (petCount() >= SF.SK.PET_LIMIT) { say(n, SF.SK.STABLE_LINES.full); log(SF.SK.STABLE_LINES.full, '#ffb070'); return; }
   const due = SF.SK.stableDue(r.since, Date.now());
   if (!SF.SK.stablePay(P, due).ok) { const l = SF.SK.STABLE_LINES.owe(due); say(n, l); log(l, '#ffb070'); return; }
   const at = petFreeSpot(P.x + .8, P.y + .8, r.type) || { x: P.x, y: P.y };
