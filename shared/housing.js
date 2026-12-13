@@ -390,6 +390,59 @@
     return 'Your ' + name + where + ' has not seen its owner in ' + Math.floor((now - h.visited) / H.DAY) + ' days.' + days;
   };
 
+  /* ---- MP-08h-04: contents (section 6). A house holds lock downs (an item fixed where it was set down: nobody picks it up, moves
+     it or steals it; the owner or a co-owner releases it into their backpack) and secure containers (a container locked down with an
+     access level; what is put in it is opened, put and taken only by those the level lets in, checked by the server every time). A
+     secure container counts against the plan's secures, not its lock downs; its contents count against its own STORE.BOX. Nothing in a
+     house is in anyone's save: the house keeps it (game.house_items). ---- */
+  H.STORE = {
+    BOX: 125,                  // stacks one secure container holds
+    REACH: 2.5,                // metres from a lock down or a secure container to release, open, put or take
+    BOXES: ['lockbox'],        // the containers that may be secured (more with the house fittings, MP-08h-10)
+    ACCESS: 'coowner'          // a new secure container's access level
+  };
+  H.isBox = it => !!it && H.STORE.BOXES.includes(it.id);
+  /* how many lock downs and secures a house's contents use. list: [{ st: 'down' | 'secure' | 'in' }] */
+  H.storeUsed = list => { let down = 0, secure = 0; for (const t of list || []) { if (!t) continue; if (t.st === 'down') down++; else if (t.st === 'secure') secure++; } return { down, secure }; };
+  /* whether an item (as the game holds it, and its definition) may go into a house at all: goods only (gold and bank notes belong in
+     the bank: the supply audit counts coin with characters, vendors and banks), tradeable (a co-owner can take it back out), empty */
+  H.storeItemRefusal = (it, def) => {
+    if (!it || !def) return 'That cannot be stored.';
+    if (it.id === 'gold' || it.id === 'bank_note' || def.cat === 'coin') return 'Gold belongs in the bank.';
+    if (!def.trade) return 'That cannot be left in a house.';
+    if (Array.isArray(it.items) && it.items.length) return 'Empty it first.';
+    return null;
+  };
+  /* locking down (secure: as a secure container). o: { role, inside (standing on the floor), dead, pending (the house is not saved
+     yet), neglected (H.condition noNewLockdowns), used (H.storeUsed), plan (id), it, def, secure } */
+  H.downRefusal = o => {
+    if (!o) return 'You cannot do that here.';
+    if (o.dead) return 'The dead cannot do that.';
+    if (!H.may(o.role, o.secure ? 'secure' : 'down')) return 'Only the owner or a co-owner may ' + (o.secure ? 'secure containers' : 'lock things down') + ' here.';
+    if (o.pending) return 'The house is still being saved. Try again in a moment.';
+    if (!o.inside) return 'Step inside the house first.';
+    if (o.neglected) return 'The house owes three weeks of upkeep: nothing more can be locked down until it is paid.';
+    const p = H.plan(o.plan), u = o.used || { down: 0, secure: 0 }; if (!p) return 'This house has no plan.';
+    const why = H.storeItemRefusal(o.it, o.def); if (why) return why;
+    if (o.secure) {
+      if (!H.isBox(o.it)) return 'Only a container can be secured (a tinker\'s lockbox).';
+      if (u.secure >= p.secures) return 'This house holds ' + p.secures + ' secure container' + (p.secures === 1 ? '' : 's') + '.';
+    } else if (u.down >= p.lockdowns) return 'This house holds ' + p.lockdowns + ' lock downs.';
+    return null;
+  };
+  /* putting into a secure container: o: { role, access, inside, n (stacks in it), it, def, dead } */
+  H.putRefusal = o => {
+    if (!o) return 'You cannot do that here.';
+    if (o.dead) return 'The dead cannot do that.';
+    if (!H.secureOpen(o.role, o.access)) return 'That container is locked to you.';
+    if (!o.inside) return 'Step inside the house first.';
+    const why = H.storeItemRefusal(o.it, o.def); if (why) return why;
+    if (H.isBox(o.it)) return 'A container does not go inside another.';
+    if ((o.n || 0) >= H.STORE.BOX) return 'It is full (' + H.STORE.BOX + ').';
+    return null;
+  };
+  H.ACCESS_N = { owner: 'the owner', coowner: 'co-owners', friend: 'friends', anyone: 'anyone' };
+
   /* ---- player vendors (UOR-4a, docs/design/VENDORS.md): a hireling in its owner's house that sells the owner's goods while the
      owner is away. Bought as a contract from an architect; placed inside a house its owner or a co-owner holds; stocked by the one
      who placed it (an item from the backpack, a price and a short description each); anyone who may enter the house buys at the

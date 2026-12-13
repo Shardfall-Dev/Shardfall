@@ -74,6 +74,25 @@ with sync_playwright() as p:
     check('Hearth &lt;Rest&gt;' in o and 'data-a="hsrekey"' in o and 'data-a="hsname"' in o and 'Co-owner' in o and 'data-a="hseject"' in o, 'the owner sees rename, doors, change the locks, the lists and people near (names escaped)', o[:300])
     check('data-a="hsrekey"' not in c and 'Leave' in c and 'data-l="coowners"' not in c.split('People near you')[1] and 'data-a="hsunlist"' in c, 'a co-owner keeps friends and bans, leaves the co-owners, cannot add co-owners or change the locks', c[:300])
     check('data-a="hslist"' not in a and 'data-a="hsdoor"' in a and 'Ann' in a and 'you carry a key' in a, 'a stranger reads the sign and may use the door, nothing else', a[:300])
+    # MP-08h-04: the storage window's body for the owner (lock down from the backpack, release, a secure lockbox and its contents),
+    # a friend at a box set for friends (put and take, no access buttons) and a stranger (locked)
+    r = pg.evaluate("""() => { const { hsSetAll, HSU, hsStoreHtml, P } = __SF; const x0 = Math.round(P.x) + 8, y0 = Math.round(P.y) - 4;
+      hsSetAll([{ id: 'a', plan: 'cottage_timber', x: x0, y: y0, side: 'S', name: 'A', owner: 'A', door: 0 }]); __SF.hsNews({ k: 'house', op: 'things', id: 'a', t: [{ d: 'dagger', x: P.x, y: P.y }] });
+      const box = SF.newItem('lockbox', 1); box.sid = '22222222-2222-4222-8222-222222222222'; P.pack.items.push(box);
+      for (const i of P.pack.items) if (!i.sid) i.sid = '33333333-3333-4333-8333-' + String(i.uid).padStart(12, '0');
+      const it = (id, sid, x) => Object.assign({ id: sid, itemDef: id, qty: 1, props: {} }, x || {});
+      const base = { id: 'a', inside: 1, down: 1, downCap: 40, secure: 1, secureCap: 1, box: 125, reach: 2.5, neglected: 0,
+        items: [it('dagger', '44444444-4444-4444-8444-444444444444', { x: P.x, y: P.y })], boxes: [it('lockbox', '55555555-5555-4555-8555-555555555555', { x: P.x, y: P.y, acc: 'friend', open: 1, n: 1, in: [it('bandage', '66666666-6666-4666-8666-666666666666')] })] };
+      const own = hsStoreHtml(Object.assign({}, base, { role: 'owner', secure: 0 }));
+      const fr = hsStoreHtml(Object.assign({}, base, { role: 'friend', items: [] }));
+      const st = hsStoreHtml(Object.assign({}, base, { role: 'anyone', items: [], boxes: [Object.assign({}, base.boxes[0], { open: 0, in: undefined })] }));
+      P.pack.items.splice(P.pack.items.indexOf(box), 1); hsSetAll([]);
+      return { own, fr, st }; }""")
+    o, f, s_ = r['own'], r['fr'], r['st']
+    check('data-a="hsrelease"' in o and 'data-a="hsdown"' in o and 'data-a="hssecure"' in o and 'data-a="hsacc"' in o and 'data-a="hstake"' in o and 'data-a="hsput"' in o and 'Lock downs 1/40' in o,
+      'the owner sees the counts, release, lock down and secure from the backpack, who opens the box, put and take', o[:400])
+    check('data-a="hstake"' in f and 'data-a="hsput"' in f and 'data-a="hsacc"' not in f and 'data-a="hsdown"' not in f and 'data-a="hsrelease"' not in f, 'a friend at a box for friends puts and takes, nothing else', f[:400])
+    check('Locked to you' in s_ and 'data-a="hstake"' not in s_ and 'data-a="hsput"' not in s_, 'a stranger finds the box locked', s_[:400])
     check(not errs, 'no page errors', errs[:3])
     br.close()
 print('ALL PASS' if not fails else f'{len(fails)} FAILED'); sys.exit(1 if fails else 0)

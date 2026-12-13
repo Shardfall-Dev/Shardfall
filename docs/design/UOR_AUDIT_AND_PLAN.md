@@ -117,8 +117,8 @@ Status words: **Yes** built and tested; **Part** some of it; **No** absent. "Off
 | Era feature | Offline | Online | Notes |
 | --- | --- | --- | --- |
 | Deed houses (small to castle), placement preview, survey tool | **No** | **No** | the biggest gap in the sandbox |
-| Owner, co-owners, friends, ban, lock down, secure containers | **No** | **No** | |
-| House decay (refresh by visiting) | **No** | **No** | |
+| Owner, co-owners, friends, ban, lock down, secure containers | No (houses are online only until MP-08h-08) | **Yes (vNEXT, MP-08h-03 and -04)** | `docs/server/HOUSING.md` |
+| House decay (refresh by visiting) | No (houses are online only until MP-08h-08) | **Yes (vNEXT, MP-08h-05)**: weekly upkeep, 4 unpaid weeks or 90 days unvisited and it falls into ruins | `docs/server/HOUSING.md` |
 | Player vendors (hired NPC in your house, sells your goods) | **No** | **No** | after housing and bank checks |
 | House sign, rune libraries, player towns | **No** | **No** | emerges once houses exist |
 
@@ -214,8 +214,8 @@ Design first (architect, Opus high on the open question of where houses may stan
 | UOR-3a | **Housing contract**: plots on open land (rules for distance from towns, roads, dungeons, `STOREY_SEA`), house sizes, prices, per-account limit (era: one), decay timer, what happens to contents | architect | owner decisions listed in section 6 |
 | UOR-3b | **Deeds and placement**: buy a deed from an architect NPC, preview and place, the survey tool; the house is a building from the town kit (`kitBuilding`, both orientations, two storeys later) | Opus medium | online first, world rows per realm |
 | UOR-3c | **Ownership**: owner, co-owners, friends, ban list; doors lock to the list; house sign | Opus medium + security review | |
-| UOR-3d | **Lock down and secure containers**; items in a house survive restarts and decay with the house | Opus medium | persistence, conservation harness |
-| UOR-3e | **Decay and refresh**; a fallen house drops its contents for anyone (full-loot spirit) | Opus medium | |
+| UOR-3d | **Lock down and secure containers**; items in a house survive restarts and decay with the house | Opus medium | persistence, conservation harness · **Built (vNEXT, MP-08h-04)**: [HOUSING.md](../server/HOUSING.md) "Contents" |
+| UOR-3e | **Decay and refresh**; a fallen house drops its contents for anyone (full-loot spirit) | Opus medium | **Built (vNEXT, MP-08h-05)**: [HOUSING.md](../server/HOUSING.md) "Upkeep and the fall" |
 | UOR-3f | **House art kit**: small stone/plaster/wood houses, tower, keep, castle | art engineer (Blender on the owner's PC) | no Ludo without the owner's yes |
 | UOR-3g | **Selling a house through trade** (temporary deed in the trade window) | Opus medium | after MP-06-02; **pets through the trade window DONE (vNEXT)**: [TRADE.md](../server/TRADE.md) "Pets"; houses wait on MP-08h-06 |
 

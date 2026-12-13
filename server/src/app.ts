@@ -101,6 +101,7 @@ export async function buildApp(cfg: Config, opts: { db?: Db } = {}): Promise<App
         app.log.info({ realm: realmId, houses: r.loaded }, 'houses loaded');
         if (r.skipped.length) app.log.error({ realm: realmId, skipped: r.skipped.slice(0, 20), count: r.skipped.length }, 'houses that no longer fit the rules were not served (left in the database for a GM)');
       }
+      gateway.startHousePass();   // MP-08h-05: the houses' hourly upkeep pass
       gateway.attachLiving(living);   // MP-02-01: character and item writes carry the realm's epoch; a replaced process stops serving
     } catch (e) {
       if (!opts.db) await db.end().catch(() => {});

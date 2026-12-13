@@ -262,6 +262,23 @@
    co-owner, someone inside who is neither), { op: 'rekey', id } (owner, H.REKEY_FEE gold from the backpack then the bank: a new
    lock and two new keys). The actor hears { op: 'done', id, msg } and a fresh { op: 'sign' }; whoever was listed hears { op:
    'listed', id, list, msg }; whoever is put out { op: 'ejected', id, msg, to }.
+   Since build vNEXT (MP-08h-04, lock downs and secure containers; no version change): a character standing on a house's floor hears
+   combat { k: 'house', op: 'things', id, t: [{ d, x, y, s? }] } (its lock downs and secure containers, s: 1, where they stand; no ids)
+   on coming in and whenever they change; nobody else is told. house { op: 'storage', id } reads the house's contents (within H.SIGN_REACH of the sign, or inside):
+   combat { k: 'house', op: 'storage', s: { id, role, inside, down, downCap, secure, secureCap, box, reach, neglected, items, boxes } }
+   (items: the lock downs, for the owner and co-owners; boxes: the secure containers { …item, x, y, acc, open, n, in? }: in, their
+   contents, only to those the access lets in, standing inside). Value commands (confirmed after commit): house { op: 'down', id, item }
+   and { op: 'secure', id, item, access? } (owner or co-owner, inside: the item from the backpack stays where you stand), { op:
+   'release', id, item } (back into the backpack), { op: 'access', id, box, access } ('owner' | 'coowner' | 'friend' | 'anyone'),
+   { op: 'put', id, box, item } and { op: 'take', id, item } (within H.STORE.REACH of the container, as its access allows). The actor
+   hears { op: 'done', id, msg } and a fresh { op: 'storage' }.
+   Since build vNEXT (MP-08h-05, upkeep and the fall; no version change): the sign's view carries up (owner and co-owners only):
+   { week (the weekly fee), purse, room (gold the purse still takes), weeks (prepay limit), unpaid, owed, due (days to the next
+   week), quiet (days since a visit), left (days before it falls, or null), noDown, debt, frozen }. Value commands from the sign
+   (owner or co-owner, confirmed after commit): house { op: 'prepay', id, gold? } (gold from the backpack into the upkeep purse,
+   at most up to room; all that fits when gold is left out) and { op: 'pay', id } (every unpaid week at once, backpack then bank).
+   combat { k: 'house', op: 'upkeep', id, msg, warn? } tells the owner and co-owners of a week paid, a week that could not be paid,
+   a warning at login (warn: 1), and the fall; a fallen house is { op: 'remove', id } for everyone, its contents in ruin piles.
    Since build vNEXT (UOR-4a, player vendors; no version change; docs/server/VENDORS.md): vendor { op: 'place', item, x, y } hires one
    from a contract in your backpack inside a house you own or co-own; vendor { op: 'open', at } (at: the vendor's nid) answers at once
    with combat { k: 'vendor', op: 'view', nid, id, name, owner, mine, quit, goods: [{ ...item, price, desc }], purse, and for the
@@ -405,8 +422,9 @@
   P.LORE_OPS = ['anatomy', 'evalint', 'forensic', 'spirit', 'beg'];   // MP-05-08d: the knowledge skills on a body (nid), Spirit Speak, Begging from a townsperson (nid)
   P.HIDE_OPS = ['hide', 'stealth', 'stop'];   // MP-05-08a: Hiding (0.7 s standing still), Stealth (quiet steps while hidden), stop a hiding attempt
   P.VENDOR_OPS = ['open', 'place', 'buy', 'stock', 'price', 'take', 'give', 'collect', 'rename', 'dismiss'];   // UOR-4a: player vendors (docs/server/VENDORS.md)
-  P.HOUSE_OPS = ['survey', 'place', 'sign', 'door', 'name', 'doors', 'list', 'unlist', 'eject', 'rekey'];   // MP-08h-02: survey, place; MP-08h-03: the sign, the door, the lists, eject, rekey (contents and upkeep ops come with MP-08h-04 to -06)
+  P.HOUSE_OPS = ['survey', 'place', 'sign', 'door', 'name', 'doors', 'list', 'unlist', 'eject', 'rekey', 'storage', 'down', 'release', 'secure', 'access', 'put', 'take', 'prepay', 'pay'];   // MP-08h-02: survey, place; MP-08h-03: the sign, the door, the lists, eject, rekey; MP-08h-04: the contents; MP-08h-05: the upkeep (prepay, pay)
   P.HOUSE_LISTS = ['coowners', 'friends', 'bans'];
+  P.HOUSE_ACCESS = ['owner', 'coowner', 'friend', 'anyone'];   // MP-08h-04: who opens a secure container (shared/housing.js H.ACCESS)
   P.THIEF_OPS = ['snoop', 'steal', 'stop'];   // MP-05-08b: look into someone's pack, steal from it (an item seen, or one at random), stop a steal under way
   P.CHEST_OPS = ['open', 'stop', 'search', 'untrap'];   // MP-05-09b: a chest beside you (open it, reopen it, or pick its lock), or stop picking; MP-05-09c: search (Detecting Hidden, no tile), untrap (Remove Trap on a chest's tile)
   P.IGNORE_OPS = ['add', 'remove'];   // MP-08a: ignore another character's speech, or stop ignoring it
@@ -648,12 +666,19 @@
         if (!P.isUuid(p.id)) return 'id must be a house id';
         const nid = () => Number.isSafeInteger(p.nid) && p.nid > 0;
         switch (p.op) {
-          case 'sign': case 'rekey': return onlyKeys(p, ['op', 'id']) ? null : p.op + ' takes id';
+          case 'sign': case 'rekey': case 'pay': return onlyKeys(p, ['op', 'id']) ? null : p.op + ' takes id';
+          case 'prepay': return onlyKeys(p, ['op', 'id', 'gold']) && (p.gold === undefined || (Number.isSafeInteger(p.gold) && p.gold > 0 && p.gold <= 1e9)) ? null : 'prepay takes id and gold (a whole number, optional)';   // MP-08h-05
           case 'door': case 'doors': return onlyKeys(p, ['op', 'id', 'open']) && typeof p.open === 'boolean' ? null : p.op + ' takes id and open (true or false)';
           case 'name': return onlyKeys(p, ['op', 'id', 'name']) && typeof p.name === 'string' && p.name.length <= 64 ? null : 'name takes id and name (text)';
           case 'list': return onlyKeys(p, ['op', 'id', 'list', 'nid']) && P.HOUSE_LISTS.includes(p.list) && nid() ? null : 'list takes id, list (' + P.HOUSE_LISTS.join(', ') + ') and nid';
           case 'unlist': return onlyKeys(p, ['op', 'id', 'list', 'ref']) && P.HOUSE_LISTS.includes(p.list) && typeof p.ref === 'string' && /^[0-9a-f]{16}$/.test(p.ref) ? null : 'unlist takes id, list and ref';
           case 'eject': return onlyKeys(p, ['op', 'id', 'nid']) && nid() ? null : 'eject takes id and nid';
+          /* MP-08h-04: the house's contents (item, box: item ids; access: who opens a secure container) */
+          case 'storage': return onlyKeys(p, ['op', 'id']) ? null : 'storage takes id';
+          case 'down': case 'release': case 'take': return onlyKeys(p, ['op', 'id', 'item']) && P.isUuid(p.item) ? null : p.op + ' takes id and item';
+          case 'secure': return onlyKeys(p, ['op', 'id', 'item', 'access']) && P.isUuid(p.item) && (p.access === undefined || P.HOUSE_ACCESS.includes(p.access)) ? null : 'secure takes id, item and access (' + P.HOUSE_ACCESS.join(', ') + ')';
+          case 'access': return onlyKeys(p, ['op', 'id', 'box', 'access']) && P.isUuid(p.box) && P.HOUSE_ACCESS.includes(p.access) ? null : 'access takes id, box and access (' + P.HOUSE_ACCESS.join(', ') + ')';
+          case 'put': return onlyKeys(p, ['op', 'id', 'box', 'item']) && P.isUuid(p.box) && P.isUuid(p.item) ? null : 'put takes id, box and item';
         }
         return 'unknown house op';
       }
