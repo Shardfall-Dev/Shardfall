@@ -21,6 +21,7 @@ import { auditSupply } from '../world/ledger';
 import { roleOf, can, permissionsOf, type GmPermission } from './roles';
 import { registerPageRoutes, type HelpPages } from './pages';
 import { registerNoticeRoutes } from './notices';   // UOR-9b
+import { registerHeraldRoutes } from './heralds';   // SBX-7
 import { registerGuideRoutes, type GuideBook } from './guides';   // UOR-9c
 import { GRANT_SCHEMA, REVOKE_SCHEMA, cleanReason, gmKey, normalise, fingerprint, type GmCmd } from './commands';
 
@@ -37,6 +38,7 @@ export function registerGmRoutes(app: FastifyInstance, cfg: Config, db: Db, sess
   };
   const pre = (p: GmPermission) => [guards.requireSession(), requireGm, need(p)];
   registerNoticeRoutes(app, db, gateway, realms, pre);   // UOR-9b: read and remove notices
+  registerHeraldRoutes(app, db, gateway, realms, pre);   // SBX-7: read and remove the criers' adverts
   if (pages) registerPageRoutes(app, db, pages, gateway, pre);   // MP-08d: the help queue (gm/pages.ts)
   if (guides) registerGuideRoutes(app, db, guides, gateway, pre);   // UOR-9c: Greenhand guides (gm/guides.ts)
 

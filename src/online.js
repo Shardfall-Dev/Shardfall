@@ -2249,6 +2249,26 @@ function owGuildAct(a, d) {
   if (a === 'gend') { send({ op: 'end', g: gid, k }); return; }
 }
 
+/* SBX-7 (server/src/world/herald.ts, docs/server/HERALD.md): pay the town's crier, at the bank, to cry a few words of yours. The bank's
+   counter view carries what the server allows (herald: fees, limits, your own adverts); the page only asks (counter { op: 'herald' })
+   and the server cleans the words, takes the fee and keeps every advert. Overhead speech stays the only chat: no window is added. */
+const OW_HERALD_ACTS = new Set(['hdhire', 'hdcancel']);
+{ const bankP = PANELS.bank; PANELS.bank = () => { const r = bankP(); const H = ONW && ONW.counter && ONW.counter.kind === 'bank' ? ONW.counter.herald : null; if (!r || !H) return r;
+  const draft = ONW.hdDraft || { text: '', hours: H.hours[0] }, left = ms => ms >= 3600000 ? Math.round(ms / 3600000) + ' h' : Math.max(1, Math.round(ms / 60000)) + ' min';
+  let h = `<div class="sec">Town crier</div><p class="note">${esc(H.crier)} will cry your words whenever someone is in earshot, for as long as you pay. ${H.here} of ${H.cap} adverts are out in this town. Fees come from your bank first, then your pack. Anything abusive is removed by the Game Masters, with no refund.</p>`;
+  for (const m of H.mine) h += `<div class="row"><span class="nm"><small>${esc(left(m.left))} left</small> “${esc(m.text)}”</span>${btn('hdcancel', 'Call off', { id: m.id })}</div>`;
+  h += `<textarea id="hdtext" rows="2" maxlength="${H.textMax}" style="width:100%;box-sizing:border-box" aria-label="Words for the crier" autocomplete="off" placeholder="${H.textMin} to ${H.textMax} characters, e.g. Fine blades at my hall, north of Mynoc">${esc(draft.text)}</textarea>`
+    + `<div class="row"><select id="hdhours" aria-label="How long">${H.hours.map(x => `<option value="${x}"${x === draft.hours ? ' selected' : ''}>${x} hour${x === 1 ? '' : 's'} · ${H.fees[x]} gold</option>`).join('')}</select>${btn('hdhire', 'Hire the crier', {}, 'ac')}</div>`;
+  return [r[0], r[1] + h, r[2]]; }; }
+function owHeraldAct(a, d) {
+  const c = ONW.counter, e = P.talkTo; if (!c || c.kind !== 'bank' || !c.herald || !e || e.nid !== c.nid) return log('Speak to a banker to hire the crier.', '#ffb070');
+  if (a === 'hdcancel') { if (+d.id > 0) owSend('counter', { at: c.nid, op: 'herald', act: 'cancel', id: +d.id }); return; }
+  const text = (($('#hdtext') || {}).value || '').trim(), hours = +(($('#hdhours') || {}).value || 0);
+  ONW.hdDraft = { text, hours };
+  if (text.length < c.herald.textMin) return log(`Give the crier at least ${c.herald.textMin} characters to cry.`, '#ffb070');
+  owSend('counter', { at: c.nid, op: 'herald', act: 'hire', text: text.slice(0, 300), hours });
+}
+
 /* UOR-9b / UOR-1d (server/src/world/boards.ts, escort.ts, docs/server/BOARDS.md): the notice board at a bank and the escort journeys.
    The page asks (board { op, at }) and draws the server's answer, combat { k: 'board', town, posts, trips, rest, esc }; a journey is
    taken, paid and dropped at the bank (counter { op: 'escort', at, act }). The traveller is an ordinary townsperson body that follows
@@ -2873,7 +2893,8 @@ function owVoyaged(p) {
 function owCounter(p) {
   const W = ONW, e = W.remotes.get(p.nid); if (!e || e.kind !== 'npc') return;
   const tax = Number.isSafeInteger(p.tax) && p.tax >= -100 && p.tax <= 100 ? p.tax : 0, taxed = v => v + (tax > 0 ? Math.floor(v * tax / 100) : -Math.floor(v * -tax / 100));   // BW-07: a held town's tax on what the shop sells
-  W.counter = { nid: p.nid, kind: p.kind, ship: p.kind === 'ship' ? p : null, stock: p.stock ? (tax ? p.stock.map(r => Object.assign({}, r, { price: taxed(r.price | 0) })) : p.stock) : null, offers: p.offers || null, lessons: p.lessons || null, orders: p.orders || null, gold: p.gold, purse: Number.isFinite(p.purse) ? p.purse : undefined, stable: p.stable || null, tax };   // stable: UOR-5a, a stablemaster's (src/stables.js stableBlock draws it)   // D-03: what the keeper can pay
+  W.counter = { nid: p.nid, kind: p.kind, ship: p.kind === 'ship' ? p : null, stock: p.stock ? (tax ? p.stock.map(r => Object.assign({}, r, { price: taxed(r.price | 0) })) : p.stock) : null, offers: p.offers || null, lessons: p.lessons || null, orders: p.orders || null, gold: p.gold, purse: Number.isFinite(p.purse) ? p.purse : undefined, stable: p.stable || null, herald: p.herald || null, tax };   // stable: UOR-5a, a stablemaster's (src/stables.js stableBlock draws it)   // D-03: what the keeper can pay
+  if (p.herald && typeof p.say === 'string' && /^"Paid,/.test(p.say)) W.hdDraft = null;   // SBX-7: the advert is hired: the box is empty again
   if (tax && !(W.taxSeen === p.nid)) { W.taxSeen = p.nid; log(`This town is held in the banner war: its tax on what shops sell is ${tax > 0 ? '+' : ''}${tax} % (shown in the prices).`, '#e0c070'); }
   if (typeof p.say === 'string' && p.say) { say(e, p.say); log(p.say, p.stable ? '#e8d8b0' : '#ffb070'); }   // UOR-5a: a stablemaster's line is news, not a refusal   // D-03: a sale cut short by the purse
   if (p.kind === 'bank') { P.bank.items = (p.bank || []).map(owItem); P.bank.ver = (P.bank.ver || 0) + 1; }
@@ -3271,6 +3292,7 @@ document.addEventListener('click', e => {
   if (fb && ONW.magic && ONW.items && fb.dataset.a === 'mlearn') { e.preventDefault(); e.stopImmediatePropagation(); try { owLearn(fb.dataset.s); } catch (x) { console.error(x); } return; }   // MP-05-06b: a scroll into the book
   if (fb && ONW.magic && OW_MAGIC_ACTS.has(fb.dataset.a)) return;   // MP-05-06: the book's tabs and details draw; Cast, Read and Cancel reach the server through castSlot / cancelCast
   if (fb && ONW.bannerOn && OW_BANNER_ACTS.has(fb.dataset.a)) { e.preventDefault(); e.stopImmediatePropagation(); try { owBannerAct(fb.dataset.a, fb); } catch (x) { console.error(x); } return; }   // BW-02: the banner stone
+  if (fb && ONW.counter && OW_HERALD_ACTS.has(fb.dataset.a)) { e.preventDefault(); e.stopImmediatePropagation(); try { owHeraldAct(fb.dataset.a, fb.dataset); } catch (x) { console.error(x); } return; }   // SBX-7: the town crier's advert
   if (fb && ONW.boardOn && OW_BOARD_ACTS.has(fb.dataset.a)) { e.preventDefault(); e.stopImmediatePropagation(); try { owBoardAct(fb.dataset.a, fb.dataset); } catch (x) { console.error(x); } return; }   // UOR-9b / UOR-1d
   if (fb && ONW.guildOn && OW_GUILD_ACTS.has(fb.dataset.a)) { e.preventDefault(); e.stopImmediatePropagation(); try { owGuildAct(fb.dataset.a, fb.dataset); } catch (x) { console.error(x); } return; }   // MP-08c
   if (fb && ONW.partyOn && OW_PARTY_ACTS.has(fb.dataset.a)) { e.preventDefault(); e.stopImmediatePropagation(); try { owPartyAct(fb.dataset.a, fb.dataset); } catch (x) { console.error(x); } return; }   // MP-08b

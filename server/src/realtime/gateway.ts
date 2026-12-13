@@ -1262,6 +1262,8 @@ export class Gateway implements PageWorld, GuideWorld {
   /* GM side (gm/pages.ts) */
   noticeList(realm: string) { return this.world.gmNotices(realm); }   // UOR-9b: gm/notices.ts
   noticeRemove(realm: string, id: number) { return this.world.gmNoticeRemove(realm, id); }
+  heraldList(realm: string) { return this.world.gmHeralds(realm); }   // SBX-7: gm/heralds.ts
+  heraldRemove(realm: string, id: number) { return this.world.gmHeraldRemove(realm, id); }
   helpNotice(characterId: string, payload: Record<string, unknown>) { const e = this.presence.get(characterId); if (!e || !e.conn) return false; this.send(e.conn, 'combat', payload, undefined, true); return true; }
   /* move the GM's own character in play (an account plays one character at a time) to a point in the same realm */
   gmGoto(accountId: string, realmId: string, x: number, y: number): string | null {

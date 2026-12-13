@@ -27540,6 +27540,13 @@ if (typeof window !== 'undefined' && window.__GM) Object.assign(window.__GM, { i
    'refused', what: 'contract' }). take / drop { id } (a hunt) answer at once. Answers are the board again: combat { k: 'board',
    …, contracts: [{ id, kind, title, by, reward, note, left, mine, item?, qty?, to?, mon?, n?, got?, target? }], owed: { n, gold,
    goods } }; news combat { k: 'contract', ph, msg }.
+
+   Since build vNEXT (SBX-7 herald adverts; no version change: older clients ignore the new fields): a bank's counter view carries
+   herald { town, crier, fees: { '1': 50, '6': 225, '24': 700 }, hours, textMin, textMax, perWho, here, cap, mine: [{ id, town, text,
+   left, hours }] } in a town with a crier. counter { op: 'herald', at, act: 'hire', text, hours } pays the fee (bank gold first, then the
+   pack; journaled 'herald', a sink) and has the town's crier cry the words, introduced with the hirer's name, whenever someone is in
+   earshot, for hours (1, 6 or 24); act 'cancel' { id } calls one of your own off (no refund). Refusals: combat { k: 'refused', what:
+   'counter', reason } (swears, web addresses, shouting, one advert per town, three live, a pause between hirings, murderers refused).
    Since build vNEXT (UOR-1e, boats, ferries and the public moongates; no version change; the welcome's authoritative.voyages says
    the server does them): a boat captain or ferry crew is a keeper with counter 'boat' (actor.enter kind 'npc'). Beside one a client
    sends voyage { at } (the keeper's nid) and is carried to the far end of the captain's route; standing at a public moongate it
@@ -27604,11 +27611,12 @@ if (typeof window !== 'undefined' && window.__GM) Object.assign(window.__GM, { i
   P.HELP_STUCK_HOURS = 6;             // MP-08d: one self-help journey per account this often
   P.HOTBAR_SLOTS = 12;   // MP-05-03b: the page keeps 9 (three pages of three); a little room
   P.CAST_OPS = ['prep', 'release', 'cancel', 'meditate'];   // MP-05-06: prepare a spell, release the held one at a target (nid: yourself, a character or a creature; MP-05-06b: rune, or x and y, for the travel spells), let it go
-  P.COUNTER_OPS = ['open', 'buy', 'sell', 'deposit', 'depositgold', 'depositworn', 'withdraw', 'train', 'quest', 'note', 'cash', 'charter', 'escort', 'stable', 'claim', 'beast', 'repair', 'order'];   // order: crafting work orders (SBX-3)   // repair: a paid repair at a crafting keeper (gold sinks, 2026-12-12)   // stable / claim (UOR-5a): leave a pet with a stablemaster, take one back; beast (UOR-5b): buy a pack animal   // note / cash (UOR-1a): write a bank note for qty gold out of the bank; cash the note item (backpack or bank) into the bank; charter: found a guild at a bank (MP-08c)
+  P.COUNTER_OPS = ['open', 'buy', 'sell', 'deposit', 'depositgold', 'depositworn', 'withdraw', 'train', 'quest', 'note', 'cash', 'charter', 'escort', 'stable', 'claim', 'beast', 'repair', 'order', 'herald'];   // order: crafting work orders (SBX-3)   // repair: a paid repair at a crafting keeper (gold sinks, 2026-12-12)   // stable / claim (UOR-5a): leave a pet with a stablemaster, take one back; beast (UOR-5b): buy a pack animal   // note / cash (UOR-1a): write a bank note for qty gold out of the bank; cash the note item (backpack or bank) into the bank; charter: found a guild at a bank (MP-08c)
   P.CONTRACT_OPS = ['post', 'cancel', 'take', 'drop', 'claim', 'deliver', 'collect'];   // SBX-4: contracts and bounties on a town's board (docs/server/CONTRACTS.md)
   P.BOARD_OPS = ['read', 'post', 'remove'];   // UOR-9b: the notice board at a town's bank (docs/design/BOARDS_AND_ESCORTS.md)
   P.BOARD_TITLE_MAX = 200; P.BOARD_TEXT_MAX = 1000;   // characters sent; the rules then cut a title to 40 and a notice to 240
   P.ORDER_ACTS = ['take', 'fill'];   // SBX-3: counter { op: 'order', at, act: 'take' } at a crafting keeper; act 'fill' with item (the work order)
+  P.HERALD_ACTS = ['hire', 'cancel']; P.HERALD_TEXT_MAX = 300;   // SBX-7: counter { op: 'herald', at, act, text?, hours?, id? } at a bank; the rules cut the text to 90
   P.ESCORT_ACTS = ['take', 'claim', 'drop'];   // UOR-1d: counter { op: 'escort', at, act, offer? } at a bank
   P.QUEST_ACTS = ['accept', 'claim', 'more'];   // MP-05-10: counter { op: 'quest', at, quest, act } at the quest's giver
   P.GATHER_OPS = ['start', 'survey', 'stop', 'camp'];   // camp (MP-05-05b): game.js campUse (make camp, light kindling or cut it), no tile
@@ -27667,7 +27675,7 @@ if (typeof window !== 'undefined' && window.__GM) Object.assign(window.__GM, { i
       return null;
     },
     counter: p => {
-      if (!onlyKeys(p, ['op', 'at', 'itemDef', 'item', 'slot', 'qty', 'skill', 'upTo', 'quest', 'act', 'name', 'abbr', 'offer', 'pet', 'row']) || !P.COUNTER_OPS.includes(p.op)) return 'op must be one of ' + P.COUNTER_OPS.join(', ');
+      if (!onlyKeys(p, ['op', 'at', 'itemDef', 'item', 'slot', 'qty', 'skill', 'upTo', 'quest', 'act', 'name', 'abbr', 'offer', 'pet', 'row', 'text', 'hours', 'id']) || !P.COUNTER_OPS.includes(p.op)) return 'op must be one of ' + P.COUNTER_OPS.join(', ');
       if (p.op === 'charter' ? !(typeof p.name === 'string' && p.name.length <= 64 && typeof p.abbr === 'string' && p.abbr.length <= 8) : has(p, 'name') || has(p, 'abbr')) return p.op === 'charter' ? 'charter needs name (at most 64) and abbr (at most 8)' : 'name and abbr are for charter';   // MP-08c
       if (!(Number.isSafeInteger(p.at) && p.at > 0)) return 'at must be the keeper id';
       if (has(p, 'itemDef') && !(typeof p.itemDef === 'string' && /^[a-z0-9_]{1,40}$/.test(p.itemDef))) return 'itemDef must be an item kind';
@@ -27682,6 +27690,13 @@ if (typeof window !== 'undefined' && window.__GM) Object.assign(window.__GM, { i
         for (const k of ['itemDef', 'slot', 'qty', 'skill', 'upTo', 'quest', 'name', 'abbr', 'offer', 'pet', 'row']) if (has(p, k)) return 'order takes only at, act and item';
         return null;
       }
+      if (p.op === 'herald') {   // SBX-7: hire { text, hours } | cancel { id }, at a bank
+        if (!P.HERALD_ACTS.includes(p.act)) return 'herald needs act (' + P.HERALD_ACTS.join(', ') + ')';
+        if (p.act === 'hire' ? !(typeof p.text === 'string' && p.text.length <= P.HERALD_TEXT_MAX && Number.isSafeInteger(p.hours) && p.hours >= 1 && p.hours <= 24) || has(p, 'id') : has(p, 'text') || has(p, 'hours') || !(Number.isSafeInteger(p.id) && p.id > 0)) return p.act === 'hire' ? 'hire needs text (at most ' + P.HERALD_TEXT_MAX + ') and hours' : 'cancel needs id';
+        for (const k of ['itemDef', 'item', 'slot', 'qty', 'skill', 'upTo', 'quest', 'name', 'abbr', 'offer', 'pet', 'row']) if (has(p, k)) return 'herald takes only at, act, text, hours and id';
+        return Number.isSafeInteger(p.at) && p.at > 0 ? null : 'at must be the keeper id';
+      }
+      if (has(p, 'text') || has(p, 'hours') || has(p, 'id')) return 'text, hours and id are for herald';
       if (p.op === 'escort') {   // UOR-1d: take { offer } | claim | drop, at a bank
         if (!P.ESCORT_ACTS.includes(p.act)) return 'escort needs act (' + P.ESCORT_ACTS.join(', ') + ')';
         if (p.act === 'take' ? !(typeof p.offer === 'string' && /^[a-z]{3,12}\.\d{1,10}\.\d$/.test(p.offer)) : has(p, 'offer')) return p.act === 'take' ? 'take needs offer (a traveller\'s id)' : 'offer is for take';
@@ -28321,7 +28336,7 @@ if (typeof window !== 'undefined' && window.__GM) Object.assign(window.__GM, { i
   };
   return M;
 });
-const SF_RELEASE = {"build":"0.294","protocol":8,"rules":"516c72b7250ef1a49a9e6b8b2a07a16f96a4829417ef5006df4aaa3b70663b2e"};
+const SF_RELEASE = {"build":"0.294","protocol":8,"rules":"a88ca49e43c4a09fb5d121273c861ea03bc5f648299957e4201394cb1be648ac"};
 /* ---------- online play (Server Foundation v1): accounts, the online roster and the alpha presence lobby ----------
    The title screen offers Play Offline (the single-player game, saved in this browser, exactly as before) and Play Online.
    Online talks to the Shardfall server on the same origin (server/; docs/server/). It never reads or writes the offline save
@@ -30573,6 +30588,26 @@ function owGuildAct(a, d) {
   if (a === 'gend') { send({ op: 'end', g: gid, k }); return; }
 }
 
+/* SBX-7 (server/src/world/herald.ts, docs/server/HERALD.md): pay the town's crier, at the bank, to cry a few words of yours. The bank's
+   counter view carries what the server allows (herald: fees, limits, your own adverts); the page only asks (counter { op: 'herald' })
+   and the server cleans the words, takes the fee and keeps every advert. Overhead speech stays the only chat: no window is added. */
+const OW_HERALD_ACTS = new Set(['hdhire', 'hdcancel']);
+{ const bankP = PANELS.bank; PANELS.bank = () => { const r = bankP(); const H = ONW && ONW.counter && ONW.counter.kind === 'bank' ? ONW.counter.herald : null; if (!r || !H) return r;
+  const draft = ONW.hdDraft || { text: '', hours: H.hours[0] }, left = ms => ms >= 3600000 ? Math.round(ms / 3600000) + ' h' : Math.max(1, Math.round(ms / 60000)) + ' min';
+  let h = `<div class="sec">Town crier</div><p class="note">${esc(H.crier)} will cry your words whenever someone is in earshot, for as long as you pay. ${H.here} of ${H.cap} adverts are out in this town. Fees come from your bank first, then your pack. Anything abusive is removed by the Game Masters, with no refund.</p>`;
+  for (const m of H.mine) h += `<div class="row"><span class="nm"><small>${esc(left(m.left))} left</small> “${esc(m.text)}”</span>${btn('hdcancel', 'Call off', { id: m.id })}</div>`;
+  h += `<textarea id="hdtext" rows="2" maxlength="${H.textMax}" style="width:100%;box-sizing:border-box" aria-label="Words for the crier" autocomplete="off" placeholder="${H.textMin} to ${H.textMax} characters, e.g. Fine blades at my hall, north of Mynoc">${esc(draft.text)}</textarea>`
+    + `<div class="row"><select id="hdhours" aria-label="How long">${H.hours.map(x => `<option value="${x}"${x === draft.hours ? ' selected' : ''}>${x} hour${x === 1 ? '' : 's'} · ${H.fees[x]} gold</option>`).join('')}</select>${btn('hdhire', 'Hire the crier', {}, 'ac')}</div>`;
+  return [r[0], r[1] + h, r[2]]; }; }
+function owHeraldAct(a, d) {
+  const c = ONW.counter, e = P.talkTo; if (!c || c.kind !== 'bank' || !c.herald || !e || e.nid !== c.nid) return log('Speak to a banker to hire the crier.', '#ffb070');
+  if (a === 'hdcancel') { if (+d.id > 0) owSend('counter', { at: c.nid, op: 'herald', act: 'cancel', id: +d.id }); return; }
+  const text = (($('#hdtext') || {}).value || '').trim(), hours = +(($('#hdhours') || {}).value || 0);
+  ONW.hdDraft = { text, hours };
+  if (text.length < c.herald.textMin) return log(`Give the crier at least ${c.herald.textMin} characters to cry.`, '#ffb070');
+  owSend('counter', { at: c.nid, op: 'herald', act: 'hire', text: text.slice(0, 300), hours });
+}
+
 /* UOR-9b / UOR-1d (server/src/world/boards.ts, escort.ts, docs/server/BOARDS.md): the notice board at a bank and the escort journeys.
    The page asks (board { op, at }) and draws the server's answer, combat { k: 'board', town, posts, trips, rest, esc }; a journey is
    taken, paid and dropped at the bank (counter { op: 'escort', at, act }). The traveller is an ordinary townsperson body that follows
@@ -31197,7 +31232,8 @@ function owVoyaged(p) {
 function owCounter(p) {
   const W = ONW, e = W.remotes.get(p.nid); if (!e || e.kind !== 'npc') return;
   const tax = Number.isSafeInteger(p.tax) && p.tax >= -100 && p.tax <= 100 ? p.tax : 0, taxed = v => v + (tax > 0 ? Math.floor(v * tax / 100) : -Math.floor(v * -tax / 100));   // BW-07: a held town's tax on what the shop sells
-  W.counter = { nid: p.nid, kind: p.kind, ship: p.kind === 'ship' ? p : null, stock: p.stock ? (tax ? p.stock.map(r => Object.assign({}, r, { price: taxed(r.price | 0) })) : p.stock) : null, offers: p.offers || null, lessons: p.lessons || null, orders: p.orders || null, gold: p.gold, purse: Number.isFinite(p.purse) ? p.purse : undefined, stable: p.stable || null, tax };   // stable: UOR-5a, a stablemaster's (src/stables.js stableBlock draws it)   // D-03: what the keeper can pay
+  W.counter = { nid: p.nid, kind: p.kind, ship: p.kind === 'ship' ? p : null, stock: p.stock ? (tax ? p.stock.map(r => Object.assign({}, r, { price: taxed(r.price | 0) })) : p.stock) : null, offers: p.offers || null, lessons: p.lessons || null, orders: p.orders || null, gold: p.gold, purse: Number.isFinite(p.purse) ? p.purse : undefined, stable: p.stable || null, herald: p.herald || null, tax };   // stable: UOR-5a, a stablemaster's (src/stables.js stableBlock draws it)   // D-03: what the keeper can pay
+  if (p.herald && typeof p.say === 'string' && /^"Paid,/.test(p.say)) W.hdDraft = null;   // SBX-7: the advert is hired: the box is empty again
   if (tax && !(W.taxSeen === p.nid)) { W.taxSeen = p.nid; log(`This town is held in the banner war: its tax on what shops sell is ${tax > 0 ? '+' : ''}${tax} % (shown in the prices).`, '#e0c070'); }
   if (typeof p.say === 'string' && p.say) { say(e, p.say); log(p.say, p.stable ? '#e8d8b0' : '#ffb070'); }   // UOR-5a: a stablemaster's line is news, not a refusal   // D-03: a sale cut short by the purse
   if (p.kind === 'bank') { P.bank.items = (p.bank || []).map(owItem); P.bank.ver = (P.bank.ver || 0) + 1; }
@@ -31595,6 +31631,7 @@ document.addEventListener('click', e => {
   if (fb && ONW.magic && ONW.items && fb.dataset.a === 'mlearn') { e.preventDefault(); e.stopImmediatePropagation(); try { owLearn(fb.dataset.s); } catch (x) { console.error(x); } return; }   // MP-05-06b: a scroll into the book
   if (fb && ONW.magic && OW_MAGIC_ACTS.has(fb.dataset.a)) return;   // MP-05-06: the book's tabs and details draw; Cast, Read and Cancel reach the server through castSlot / cancelCast
   if (fb && ONW.bannerOn && OW_BANNER_ACTS.has(fb.dataset.a)) { e.preventDefault(); e.stopImmediatePropagation(); try { owBannerAct(fb.dataset.a, fb); } catch (x) { console.error(x); } return; }   // BW-02: the banner stone
+  if (fb && ONW.counter && OW_HERALD_ACTS.has(fb.dataset.a)) { e.preventDefault(); e.stopImmediatePropagation(); try { owHeraldAct(fb.dataset.a, fb.dataset); } catch (x) { console.error(x); } return; }   // SBX-7: the town crier's advert
   if (fb && ONW.boardOn && OW_BOARD_ACTS.has(fb.dataset.a)) { e.preventDefault(); e.stopImmediatePropagation(); try { owBoardAct(fb.dataset.a, fb.dataset); } catch (x) { console.error(x); } return; }   // UOR-9b / UOR-1d
   if (fb && ONW.guildOn && OW_GUILD_ACTS.has(fb.dataset.a)) { e.preventDefault(); e.stopImmediatePropagation(); try { owGuildAct(fb.dataset.a, fb.dataset); } catch (x) { console.error(x); } return; }   // MP-08c
   if (fb && ONW.partyOn && OW_PARTY_ACTS.has(fb.dataset.a)) { e.preventDefault(); e.stopImmediatePropagation(); try { owPartyAct(fb.dataset.a, fb.dataset); } catch (x) { console.error(x); } return; }   // MP-08b

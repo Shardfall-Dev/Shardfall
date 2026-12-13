@@ -247,6 +247,19 @@ security review (one high and three medium findings fixed or documented).
   collecting), the one-writer rule of the row, the undo of a failed command, the saved row and the protocol.
 - `tests/magery-smoke/contracts.js` — the townsfolk's contracts offline in Chrome (part of `tests/magery-smoke/run.py`).
 
+## vNEXT — Herald adverts: pay the town crier to cry your words
+
+Row SBX-7 of the second sandbox audit. At any town bank the panel offers **Town crier**: 8 to 90 characters of your own, for 1, 6 or
+24 hours (50, 225 or 700 gold, bank first, then pack). The crier cries them, introduced with your name, on every second flavour call
+while someone is in earshot. Online only (a crier has no audience offline).
+
+- Limits: one advert per account per town, three live per account, six per town, five minutes between hirings; murderers refused.
+  Swears, slurs, web addresses and shouting are refused; a Game Master can list every advert with its author's account and remove any
+  (`/api/gm/heralds`, audited). The fee is a journaled sink (`herald`).
+- Files: `server/src/world/herald.ts`, `World.heraldCounter`, `Roadlife.advert`, `server/src/gm/heralds.ts`, the bank panel in `src/online.js`,
+  counter op `herald` in `shared/protocol.js`. Docs: `docs/design/HERALD_ADVERTS.md`, `docs/server/HERALD.md`.
+- Tests: `tests/server/unit/herald.test.ts` (rules, journal, crier call, restart, GM removal, protocol); `living.test.ts` lists the new system.
+
 ## v0.294 — Road quests: mid-level work in Mynoc, Vespar, Brackenwold, Moonglen and the outer fields
 
 Owner approved ("Tak zrób", 2026-12-13): the starter lessons cover Abeerdoom well, so this pack sends characters with some skill out
