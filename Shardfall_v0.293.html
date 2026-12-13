@@ -18514,7 +18514,7 @@ function genDungeon(r, carve) {
      up top, pews and chains and barnacle columns below, anchors, ribs and lamps round the bell chamber; deeper is bleaker (own stream) */
   const BELL = [['sb_net', 2], ['sb_net_heap', 2], ['sb_kelp_a', 2], ['sb_kelp_b', 3], ['sb_barrel', 2], ['sb_barrel_tipped', 1], ['sb_pew', 2], ['sb_pew_broken', 2], ['sb_lantern', 2], ['sb_shells', 2], ['sb_weed', 4],
     ['kp_rubble', 2], ['hd_bones', 2], ['hd_puddle', 2], ['kp_candelabra', 1]];
-  const BELL2 = BELL.concat([['sb_altar', 1], ['sb_pillar', 2], ['sb_pillar_broken', 2], ['sb_chain', 2], ['sb_ribs', 1]]), BELL3 = BELL.concat([['sb_altar', 2], ['sb_pillar', 3], ['sb_pillar_broken', 1], ['sb_anchor', 2], ['sb_ribs', 2], ['sb_chain', 2], ['kp_statue', 1]]);
+  const BELL2 = BELL.concat([['sb_pillar', 2], ['sb_pillar_broken', 2], ['sb_chain', 2], ['sb_ribs', 1]]), BELL3 = BELL.concat([['sb_pillar', 3], ['sb_pillar_broken', 1], ['sb_anchor', 2], ['sb_ribs', 2], ['sb_chain', 2], ['kp_statue', 1]]);
   const BELLB = [['sb_altar', 3], ['sb_bell', 3], ['sb_pillar', 5], ['sb_anchor', 2], ['sb_ribs', 2], ['sb_lantern', 3], ['sb_chain', 2], ['sb_kelp_a', 2], ['sb_weed', 3], ['kp_candelabra', 2]];
   for (const L of LEVELS) if (L.dg === 'bell') dunDress(rooms[L.id], 'bell' + L.id, 7300 + L.id, L.id === 3 ? BELL3 : L.id === 2 ? BELL2 : BELL, L.id === 1 ? 5 : 7, BELLB);
 }
@@ -22016,7 +22016,7 @@ function hdGen() {
   const HD_EXTRA = { hd1: [['hd_ore_pile', 3], ['hd_crates', 3], ['hd_spoil', 3], ['hd_pick_rack', 2], ['hd_beam_fallen', 2], ['hd_cart', 1], ['hd_timber_set', 1], ['hd_bones', 1], ['hd_support', 3], ['hd_winch', 1], ['hd_stalagmites', 1], ['hd_miner_remains', 1], ['hd_crusher', 1]],
     hd2: [['hd_puddle', 3], ['hd_beam_fallen', 3], ['hd_spoil', 3], ['hd_ore_pile', 2], ['hd_bones', 2], ['hd_fungus_b', 2], ['hd_crates', 1], ['hd_cart_tipped', 1], ['hd_stalagmites', 3], ['hd_support', 2], ['hd_miner_remains', 2], ['hd_winch', 1], ['hd_crystals', 1], ['hd_crusher', 2]],
     hd3: [['hd_fungus_a', 3], ['hd_fungus_b', 3], ['hd_bones', 3], ['hd_cage', 2], ['hd_spoil', 2], ['kp_rubble', 2], ['hd_puddle', 2], ['hd_ore_pile', 1], ['hd_crystals', 3], ['hd_stalagmites', 3], ['hd_miner_remains', 2], ['hd_crusher', 2]] };
-  for (const L of Ls) dunDress(HD.rooms[L.zone], L.zone, 4141 + L.id, HD_EXTRA[L.zone], L.zone === 'hd1' ? 5 : 7, [['hd_fungus_a', 4], ['hd_fungus_b', 3], ['hd_bones', 3], ['hd_cage', 2], ['hd_spoil', 2], ['hd_ore_pile', 2], ['hd_crystals', 3], ['hd_stalagmites', 3], ['hd_support', 2], ['hd_crusher', 2]]);
+  for (const L of Ls) dunDress(HD.rooms[L.zone], L.zone, 4241 + L.id, HD_EXTRA[L.zone], L.zone === 'hd1' ? 5 : 7, [['hd_fungus_a', 4], ['hd_fungus_b', 3], ['hd_bones', 3], ['hd_cage', 2], ['hd_spoil', 2], ['hd_ore_pile', 2], ['hd_crystals', 3], ['hd_stalagmites', 3], ['hd_support', 2], ['hd_crusher', 2]]);
 }
 /* the Hollow Mother's art: the earth elemental's sheet, recoloured once it has decoded (a masked sheet would share the base, like Bestiary 2.0) */
 let hdArtTimer = 0;

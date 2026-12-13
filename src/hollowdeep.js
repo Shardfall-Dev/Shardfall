@@ -146,7 +146,7 @@ function hdGen() {
   const HD_EXTRA = { hd1: [['hd_ore_pile', 3], ['hd_crates', 3], ['hd_spoil', 3], ['hd_pick_rack', 2], ['hd_beam_fallen', 2], ['hd_cart', 1], ['hd_timber_set', 1], ['hd_bones', 1], ['hd_support', 3], ['hd_winch', 1], ['hd_stalagmites', 1], ['hd_miner_remains', 1], ['hd_crusher', 1]],
     hd2: [['hd_puddle', 3], ['hd_beam_fallen', 3], ['hd_spoil', 3], ['hd_ore_pile', 2], ['hd_bones', 2], ['hd_fungus_b', 2], ['hd_crates', 1], ['hd_cart_tipped', 1], ['hd_stalagmites', 3], ['hd_support', 2], ['hd_miner_remains', 2], ['hd_winch', 1], ['hd_crystals', 1], ['hd_crusher', 2]],
     hd3: [['hd_fungus_a', 3], ['hd_fungus_b', 3], ['hd_bones', 3], ['hd_cage', 2], ['hd_spoil', 2], ['kp_rubble', 2], ['hd_puddle', 2], ['hd_ore_pile', 1], ['hd_crystals', 3], ['hd_stalagmites', 3], ['hd_miner_remains', 2], ['hd_crusher', 2]] };
-  for (const L of Ls) dunDress(HD.rooms[L.zone], L.zone, 4141 + L.id, HD_EXTRA[L.zone], L.zone === 'hd1' ? 5 : 7, [['hd_fungus_a', 4], ['hd_fungus_b', 3], ['hd_bones', 3], ['hd_cage', 2], ['hd_spoil', 2], ['hd_ore_pile', 2], ['hd_crystals', 3], ['hd_stalagmites', 3], ['hd_support', 2], ['hd_crusher', 2]]);
+  for (const L of Ls) dunDress(HD.rooms[L.zone], L.zone, 4241 + L.id, HD_EXTRA[L.zone], L.zone === 'hd1' ? 5 : 7, [['hd_fungus_a', 4], ['hd_fungus_b', 3], ['hd_bones', 3], ['hd_cage', 2], ['hd_spoil', 2], ['hd_ore_pile', 2], ['hd_crystals', 3], ['hd_stalagmites', 3], ['hd_support', 2], ['hd_crusher', 2]]);
 }
 /* the Hollow Mother's art: the earth elemental's sheet, recoloured once it has decoded (a masked sheet would share the base, like Bestiary 2.0) */
 let hdArtTimer = 0;
