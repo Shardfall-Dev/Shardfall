@@ -201,7 +201,9 @@ Progress saves to the browser's local storage. If a save cannot be read, the sta
 - `tests/gm-smoke/clips.py` — gear graphics beyond idle (Stage 6b) in Chrome: every weapon, armour set, clip, direction and body through the real renderer; art gaps graded against `tests/gm-smoke/clips_baseline.json`: `python3 tests/gm-smoke/clips.py Shardfall_v0.131.html [chrome] [--shots DIR] [--update-baseline]`
 - `tests/los-smoke/run.py` — line of sight in Chrome through real mouse, touch and key events at desktop and phone sizes: a held spell (at a creature and at the ground), a bow shot, the Attack button's aim assist and the Q target cycle are refused behind a wall and work in the open, with the wall both placed by the test and a real building wall found in the world: `python3 tests/los-smoke/run.py Shardfall_v0.120.html`
 
-## vNEXT — Work orders: smiths, tailors and carpenters hand out crafting work
+## vNEXT — Sandbox batch: work orders, town price gaps, contracts and bounties, herald adverts, GM event tools
+
+### Work orders: smiths, tailors and carpenters hand out crafting work
 
 Owner call taken under "Lfg" (2026-12-13): ideas from after the old era are fine under our own names (`docs/STANDING_DECISIONS.md`).
 SBX-3 from `docs/design/SANDBOX_AUDIT_2.md`, offline and online. Design: `docs/design/WORK_ORDERS.md`.
@@ -217,7 +219,7 @@ SBX-3 from `docs/design/SANDBOX_AUDIT_2.md`, offline and online. Design: `docs/d
   journal category `work_order` (a source within the purse). Wiki: Anniabreen page, "Work orders".
 - Tests: `tests/server/unit/work-orders.test.ts`, offline smoke `tests/magery-smoke/workorders.js` (in the magery suite).
 
-## vNEXT — Town price gaps: trade between towns pays
+### Town price gaps: trade between towns pays
 
 SBX-5 of the second sandbox audit (`docs/design/SANDBOX_AUDIT_2.md`), offline and online. Every town has goods of its own and goods it
 lacks: Vespar lands fish, Mynoc digs and forges metal, Brackenwold fells timber and tans hides, Moonglen keeps reagents and scrolls,
@@ -233,7 +235,7 @@ it lacks (factors 0.8 to 1.25, never past the market's ×1.5 top), so carrying o
   purse (D-03 unchanged).
 - `?gaps=off` turns the gaps off offline. Design: `docs/design/TOWN_TRADE.md`.
 
-## vNEXT — Contracts and bounties on the notice boards (SBX-4)
+### Contracts and bounties on the notice boards (SBX-4)
 
 Every town's notice board now carries contracts. Online, players post a **delivery** (any tradeable goods to any town's bank: a
 craft or fetch order too), a **hunt** (slay N of a creature, taken up and claimed at the board) or a **bounty** on a murderer's head
@@ -247,7 +249,7 @@ security review (one high and three medium findings fixed or documented).
   collecting), the one-writer rule of the row, the undo of a failed command, the saved row and the protocol.
 - `tests/magery-smoke/contracts.js` — the townsfolk's contracts offline in Chrome (part of `tests/magery-smoke/run.py`).
 
-## vNEXT — Herald adverts: pay the town crier to cry your words
+### Herald adverts: pay the town crier to cry your words
 
 Row SBX-7 of the second sandbox audit. At any town bank the panel offers **Town crier**: 8 to 90 characters of your own, for 1, 6 or
 24 hours (50, 225 or 700 gold, bank first, then pack). The crier cries them, introduced with your name, on every second flavour call
@@ -259,6 +261,24 @@ while someone is in earshot. Online only (a crier has no audience offline).
 - Files: `server/src/world/herald.ts`, `World.heraldCounter`, `Roadlife.advert`, `server/src/gm/heralds.ts`, the bank panel in `src/online.js`,
   counter op `herald` in `shared/protocol.js`. Docs: `docs/design/HERALD_ADVERTS.md`, `docs/server/HERALD.md`.
 - Tests: `tests/server/unit/herald.test.ts` (rules, journal, crier call, restart, GM removal, protocol); `living.test.ts` lists the new system.
+
+### Game Master live events online
+
+Sandbox audit 2, row SBX-8 (launch is around Christmas: live events need these). Online Game Masters now run events in the world,
+all audited and all inside the roles of MP-09-02:
+
+- **Moderators** (`event`): start and stop an event; raise a named group of 1-20 creatures of an existing species where they stand
+  (or at a point), despawn it; place heralds (criers) who call the GM's line overhead, once or every N seconds; set out props from
+  the town kit (banners, braziers, stalls…); go unseen (walking and searches keep it, any act shows you). Event creatures act like
+  the wild, are never saved and drop nothing: no loot, no carving, no stealing, no taming, no summons.
+- **Admins** (fresh GM sign-in, a reason): event chests (new items in a pile, an hour on the ground) and groups that carry their
+  loot, both written to the economy journal as `gm_event` sources naming the GM, the reason and the event; one-off rewards are
+  compensations (`/api/gm/grant`) with `event`. A chest's request id is applied once.
+- Stopping an event takes its creatures, heralds and props away; a restart ends every event. Players see props through
+  `welcome.gmdecor` and `combat { k: 'gmdecor' }`.
+- Code: `server/src/gm/events.ts`, `server/src/gm/eventroutes.ts`, `server/src/world/gmevents.ts`; page `src/online.js` (GM menu
+  "Live events"). Tests: `tests/server/gm-events.test.ts`. Docs: `docs/server/GAME_MASTER.md` "Live events",
+  `docs/server/ECONOMY_LEDGER.md` (`gm_event`). Independent security review done; its findings are fixed in this change.
 
 ## v0.294 — Road quests: mid-level work in Mynoc, Vespar, Brackenwold, Moonglen and the outer fields
 

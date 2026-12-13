@@ -9,7 +9,8 @@
    GM tools in this phase are what the server simulates today (the presence lobby): who is online, a server-wide notice, and
    removing a character from the realm. In-world GM powers (teleport, spawn, items) come with server-authoritative gameplay.
    MP-09-02: every route needs a permission of the GM's role (gm/roles.ts: observer reads, moderator also notices and kicks,
-   admin also compensates), refused 403 gm_forbidden otherwise; compensations (gm/commands.ts) also need a fresh GM sign-in. */
+   admin also compensates), refused 403 gm_forbidden otherwise; compensations (gm/commands.ts) also need a fresh GM sign-in.
+   SBX-8: live events in the world (gm/eventroutes.ts): moderators run them ('event'); event chests and loot need an admin. */
 import type { FastifyInstance } from 'fastify';
 import type { Config } from '../config';
 import type { Db } from '../db/pool';
@@ -23,6 +24,7 @@ import { registerPageRoutes, type HelpPages } from './pages';
 import { registerNoticeRoutes } from './notices';   // UOR-9b
 import { registerHeraldRoutes } from './heralds';   // SBX-7
 import { registerGuideRoutes, type GuideBook } from './guides';   // UOR-9c
+import { registerEventRoutes } from './eventroutes';   // SBX-8: live events
 import { GRANT_SCHEMA, REVOKE_SCHEMA, cleanReason, gmKey, normalise, fingerprint, type GmCmd } from './commands';
 
 export function registerGmRoutes(app: FastifyInstance, cfg: Config, db: Db, sessions: Sessions, guards: ReturnType<typeof makeGuards>, gateway: Gateway, realms: () => string[] = () => [], pages?: HelpPages, guides?: GuideBook) {
@@ -68,6 +70,7 @@ export function registerGmRoutes(app: FastifyInstance, cfg: Config, db: Db, sess
   app.post('/api/gm/logout', { preHandler: guards.requireSession() }, async req => {
     if (!enabled()) throw off();
     await sessions.setGm(req.sess!.id, false); await audit(db, req.sess!.account_id, 'gm.logout', {});
+    gateway.gmHide(req.sess!.account_id, false);   // SBX-8: leaving GM shows a character left unseen
     return { gm: false };
   });
 
@@ -166,6 +169,7 @@ export function registerGmRoutes(app: FastifyInstance, cfg: Config, db: Db, sess
     } finally { inflight.delete(key); }
   };
   const cpre = [guards.requireSession(), requireGm, need('compensate'), fresh];
+  registerEventRoutes(app, db, gateway, realms, pre, need, fresh, cfg.gm);   // SBX-8: live events (gm/eventroutes.ts)
   app.post<{ Body: Omit<Extract<GmCmd, { op: 'grant' }>, 'op'> }>('/api/gm/grant', { preHandler: cpre, schema: { body: GRANT_SCHEMA } },
     async req => compensate(req, Object.assign({ op: 'grant' as const }, req.body)));
   app.post<{ Body: Omit<Extract<GmCmd, { op: 'revoke' }>, 'op'> }>('/api/gm/revoke', { preHandler: cpre, schema: { body: REVOKE_SCHEMA } },
@@ -180,6 +184,6 @@ export function registerGmRoutes(app: FastifyInstance, cfg: Config, db: Db, sess
       where op like 'gm.%' and ($1::uuid is null or actor = $1) order by seq desc limit $2`, [who, lim]);
     await audit(db, req.sess!.account_id, 'gm.commands_read', { rows: r.rowCount });
     return { commands: r.rows.map((x: any) => ({ tx: x.tx_id, realm: x.realm_id, at: x.at, op: x.op, characterId: x.actor, category: x.category, gold: Number(x.gold), items: x.items,
-      gm: x.detail.gm, role: x.detail.role, reason: x.detail.reason, compensates: x.detail.compensates ?? null })) };
+      gm: x.detail.gm, role: x.detail.role, reason: x.detail.reason, compensates: x.detail.compensates ?? null, event: x.detail.event ?? null })) };
   });
 }

@@ -24,11 +24,12 @@ const common = {
   compensates: uuid,   // the economy journal transaction (tx_id) this corrects, when there is one
 } as const;
 export const GRANT_SCHEMA = { type: 'object', additionalProperties: false, required: ['characterId', 'requestId', 'reason', 'itemDef', 'qty'],
-  properties: { ...common, itemDef: { type: 'string', pattern: '^[a-z][a-z0-9_]{0,63}$' }, qty: { type: 'integer', minimum: 1, maximum: GM_LIMITS.goldMax }, container: { type: 'string', enum: ['pack', 'bank'] } } } as const;
+  properties: { ...common, itemDef: { type: 'string', pattern: '^[a-z][a-z0-9_]{0,63}$' }, qty: { type: 'integer', minimum: 1, maximum: GM_LIMITS.goldMax }, container: { type: 'string', enum: ['pack', 'bank'] },
+    event: { type: 'string', pattern: '^ev[0-9a-f]{8}$' } } } as const;   // SBX-8: a one-off reward of a live event (gm/events.ts): its row names the event
 export const REVOKE_SCHEMA = { type: 'object', additionalProperties: false, required: ['characterId', 'requestId', 'reason', 'itemId'],
   properties: { ...common, itemId: uuid, qty: { type: 'integer', minimum: 1, maximum: GM_LIMITS.goldMax } } } as const;
 
-export interface GrantCmd { op: 'grant'; characterId: string; requestId: string; reason: string; compensates?: string; itemDef: string; qty: number; container?: 'pack' | 'bank' }
+export interface GrantCmd { op: 'grant'; characterId: string; requestId: string; reason: string; compensates?: string; itemDef: string; qty: number; container?: 'pack' | 'bank'; event?: string }
 export interface RevokeCmd { op: 'revoke'; characterId: string; requestId: string; reason: string; compensates?: string; itemId: string; qty?: number }
 export type GmCmd = GrantCmd | RevokeCmd;
 export interface Applied { items: ItemMove[]; gold: number; look: boolean }
@@ -43,6 +44,7 @@ export function normalise<T extends GmCmd>(cmd: T): T {
 /* what the command does (not its reason): a request id used again for anything else is refused */
 export function fingerprint(cmd: GmCmd): string {
   const c: any = cmd, keys = ['op', 'characterId', 'itemDef', 'qty', 'container', 'itemId', 'compensates'];
+  if (c.event) keys.push('event');   // SBX-8 (only when given: the ids of older commands keep their fingerprint)
   return crypto.createHash('sha256').update(JSON.stringify(keys.map(k => c[k] ?? null))).digest('hex').slice(0, 32);
 }
 /* the reason as it is kept: control characters out, spaces collapsed */
@@ -98,6 +100,6 @@ export function journalOf(cmd: GmCmd, a: Applied, gm: { accountId: string; role:
     op: 'gm.' + cmd.op, req: gmKey(cmd.requestId),
     category: a.gold > 0 ? 'gm_grant' as const : a.gold < 0 ? 'gm_revoke' as const : null,
     gold: a.gold, moves: { [cmd.characterId]: a.gold }, items: a.items,
-    detail: Object.assign({ gm: gm.accountId, role: gm.role, reason: cleanReason(cmd.reason), cmd: fingerprint(cmd) }, cmd.compensates ? { compensates: cmd.compensates } : {}),
+    detail: Object.assign({ gm: gm.accountId, role: gm.role, reason: cleanReason(cmd.reason), cmd: fingerprint(cmd) }, cmd.compensates ? { compensates: cmd.compensates } : {}, cmd.op === 'grant' && cmd.event ? { event: cmd.event } : {}),
   };
 }

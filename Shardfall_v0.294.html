@@ -27560,7 +27560,11 @@ if (typeof window !== 'undefined' && window.__GM) Object.assign(window.__GM, { i
    Since build vNEXT (UOR-5b, pack animals; no version change): the stable view also carries sells [{ t, name, price, wt }]; counter
    { op: 'beast', at, itemDef } buys that pack animal; pet { op: 'pack', nid } answers combat { k: 'pet', ph: 'pack', t, type, items,
    kg, cap }, and pet { op: 'load' | 'unload', nid, item, qty? } moves a stack into or out of it (answered the same way). A pack
-   animal's pet row carries pack (its items). */
+   animal's pet row carries pack (its items).
+   Since build vNEXT (SBX-8, Game Master live events; no version change, nothing new from the client): the welcome carries gmdecor
+   [[event, id, kind, x, y], …], the props of the live events in the realm (town kit sprites, never colliders), and everyone in the
+   realm hears combat { k: 'gmdecor', list } when they change. An event's heralds are folk (ids gmh:<event>:<n>, role crier) who say
+   their lines with folk { nid, say }; its creatures are ordinary creatures with the name the GM gave them. */
 (function (root, factory) {
   const P = factory();
   if (typeof module !== 'undefined' && module.exports) module.exports = P; else root.SF_PROTOCOL = P;
@@ -28336,7 +28340,7 @@ if (typeof window !== 'undefined' && window.__GM) Object.assign(window.__GM, { i
   };
   return M;
 });
-const SF_RELEASE = {"build":"0.294","protocol":8,"rules":"a88ca49e43c4a09fb5d121273c861ea03bc5f648299957e4201394cb1be648ac"};
+const SF_RELEASE = {"build":"0.294","protocol":8,"rules":"b28004d8c9b2fc1a9b86a78b3a6b44b215132ac2bd863d91c873a8ea9a514193"};
 /* ---------- online play (Server Foundation v1): accounts, the online roster and the alpha presence lobby ----------
    The title screen offers Play Offline (the single-player game, saved in this browser, exactly as before) and Play Online.
    Online talks to the Shardfall server on the same origin (server/; docs/server/). It never reads or writes the offline save
@@ -28570,7 +28574,7 @@ async function onLoadGm() {
   ON.view = 'gm'; ON.busy = true; ON.gm = ON.gm || { players: null, off: false }; ccRender();
   try { const st = await onApi('GET', '/api/gm/status'); ON.session.gm = st.gm; ON.gm.until = st.until; ON.gm.off = false;
     ON.gm.players = st.gm ? (await onApi('GET', '/api/gm/players')).players : null; ON.gm.can = st.can || [];
-    if (st.gm) { const q = await onApi('GET', '/api/gm/pages'); ON.gm.pages = q.pages; ON.gm.counts = q.counts; try { ON.gm.guides = (await onApi('GET', '/api/gm/guides')).guides; } catch (e) { ON.gm.guides = null; }   /* UOR-9c */ try { ON.gm.hw = await onApi('GET', '/api/gm/hearthwake'); } catch (e) { ON.gm.hw = null; } } }   // MP-08d: the help queue; Hearthwake: the realm's winter-event mode
+    if (st.gm) { const q = await onApi('GET', '/api/gm/pages'); ON.gm.pages = q.pages; ON.gm.counts = q.counts; try { ON.gm.guides = (await onApi('GET', '/api/gm/guides')).guides; } catch (e) { ON.gm.guides = null; }   /* UOR-9c */ try { ON.gm.hw = await onApi('GET', '/api/gm/hearthwake'); } catch (e) { ON.gm.hw = null; } try { ON.gm.events = (await onApi('GET', '/api/gm/events')).events; } catch (e) { ON.gm.events = null; } } }   // SBX-8: live events   // MP-08d: the help queue; Hearthwake: the realm's winter-event mode
   catch (e) { if (e.status === 404) ON.gm.off = true; else if (e.status === 403) { ON.session.gm = false; ON.gm.players = null; } else ON.err = e.message; }
   ON.busy = false; ccRender('#on-gmpw');
 }
@@ -28586,8 +28590,34 @@ function onGmHtml() {
     <div class="ccsec"><div class="cchd"><span>Online now (${ps.length})</span> ${ccBtn('on-gm', 'Refresh', {}, 'sm')}</div>${ps.length ? ps.map(p => `<div class="ccgi"><b>${onEsc(p.name)}</b> <span class="ccnote">${onEsc(p.title || '')}${p.connected ? '' : ' · reconnecting'}</span> ${ccBtn('on-gmkick', 'Remove from realm', { id: p.characterId }, 'sm')}${(G.can || []).includes('help') && G.guides ? ccBtn('on-gmguide', 'Make guide', { id: p.characterId, on: '1' }, 'sm') : ''}</div>`).join('') : '<p class="ccnote">Nobody is online.</p>'}</div>
     ${onGmPagesHtml(G)}
     ${onGmGuidesHtml(G)}
-    <p class="ccnote">The server does not simulate the world yet, so in-world GM powers (spawning, items, skills) are in the offline GM menu for now; online they arrive with server-side gameplay.</p>`;
+    ${onGmEventsHtml(G)}
+    <p class="ccnote">Skills and stats stay in the offline GM menu; online, items go through compensations (grant, revoke) and event chests, which the economy journal records.</p>`;
 }
+/* SBX-8 (server/src/gm/events.ts, gm/eventroutes.ts): live events. A moderator starts an event and, inside it, raises named groups of
+   existing creatures (they drop nothing), heralds who cry a line and props from the town kit; stopping the event takes them all
+   away. An admin (fresh GM sign-in) may also set out an event chest or raise a group with its loot; both are written to the economy
+   journal with the reason. "At" is x, y in tiles; left blank it is where your own character stands in the world. */
+const ON_GM_DECOR = ['td_banner_blue', 'td_banner_red', 'td_brazier', 'td_torch_post', 'td_lantern', 'td_lantern_double', 'td_candelabra', 'td_bench_wood', 'td_bench_stone', 'td_barrels', 'td_crates', 'td_sacks', 'td_hay_bales', 'td_cask_rack', 'td_firewood', 'td_stall_bread', 'td_stall_cloth', 'td_stall_produce', 'td_stall_pottery', 'td_flower_cart', 'td_flowerpots', 'td_instruments', 'td_notice_board', 'td_signpost', 'td_statue_knight', 'td_tree_small', 'td_handcart', 'td_weapon_rack', 'td_stocks'];
+function onGmEventsHtml(G) {
+  const can = G.can || [], ev = can.includes('event'), admin = can.includes('compensate'), evs = G.events || [];
+  if (!G.events && !ev) return '';
+  const at = id => onField(id, 'At (x, y; blank: where you stand)', 'text', 'maxlength="24" autocomplete="off" placeholder="where you stand"');
+  const one = e => `<div class="ccgi"><b>${onEsc(e.name)}</b> <span class="ccnote">${onEsc(e.realm)} · since ${onEsc(new Date(e.at).toLocaleTimeString())} · ${e.groups.reduce((n, g) => n + g.alive, 0)} creatures, ${e.heralds.length} heralds, ${e.decor.length} props, ${e.chests.length} chests</span> ${ev ? ccBtn('on-evstop', 'Stop the event', { ev: e.id }, 'sm') : ''}
+    ${e.groups.map(g => `<div class="ccnote">${onEsc(g.id)}: ${g.alive}/${g.spawned} ${onEsc(g.name || g.type)}${g.loot ? ' (with loot)' : ''} at ${Math.round(g.x)}, ${Math.round(g.y)} ${ev && g.alive ? ccBtn('on-evdespawn', 'Despawn', { ev: e.id, g: g.id }, 'sm') : ''}</div>`).join('')}
+    ${e.heralds.map(h => `<div class="ccnote">${onEsc(h.id)}: ${onEsc(h.name)}: “${onEsc(h.line)}”${h.every ? ' every ' + h.every + ' s' : ''} ${ev ? ccBtn('on-evhgone', 'Remove', { ev: e.id, h: h.id }, 'sm') : ''}</div>`).join('')}
+    ${e.decor.map(d => `<span class="ccnote">${onEsc(d.kind.replace(/^td_/, '').replace(/_/g, ' '))} ${ev ? ccBtn('on-evdgone', '×', { ev: e.id, d: d.id }, 'sm') : ''}</span>`).join(' ')}
+    ${ev ? `<form class="onform" data-f="evspawn" data-ev="${e.id}">${onField('on-evtype-' + e.id, 'Creature (species id, e.g. orc, skeleton)', 'text', 'maxlength="64" autocomplete="off"')}${onField('on-evn-' + e.id, 'How many (1-20)', 'number', 'min="1" max="20" value="1"')}${onField('on-evname-' + e.id, 'Name shown (optional)', 'text', 'maxlength="48" autocomplete="off"')}${at('on-evat-' + e.id)}${admin ? onField('on-evloot-' + e.id, 'With loot: the reason (admin; blank: no loot)', 'text', 'maxlength="500" autocomplete="off"') : ''}<button class="ccb sm" type="submit">Spawn group</button></form>
+    <form class="onform" data-f="evherald" data-ev="${e.id}"><div class="ccfield"><label class="cclab" for="on-evh-${e.id}">Herald</label><select id="on-evh-${e.id}"><option value="">A new herald</option>${e.heralds.map(h => `<option value="${onEsc(h.id)}">${onEsc(h.id + ' ' + h.name)}</option>`).join('')}</select></div>${onField('on-evhname-' + e.id, 'New herald\'s name', 'text', 'maxlength="48" autocomplete="off"')}${onField('on-evline-' + e.id, 'Line', 'text', 'maxlength="160" autocomplete="off"')}${onField('on-evevery-' + e.id, 'Again every (s; 0 once)', 'number', 'min="0" max="900" value="0"')}${at('on-evhat-' + e.id)}<button class="ccb sm" type="submit">Cry</button></form>
+    <form class="onform" data-f="evdecor" data-ev="${e.id}"><div class="ccfield"><label class="cclab" for="on-evkind-${e.id}">Prop</label><select id="on-evkind-${e.id}">${ON_GM_DECOR.map(k => `<option value="${k}">${k.replace(/^td_/, '').replace(/_/g, ' ')}</option>`).join('')}</select></div>${at('on-evdat-' + e.id)}<button class="ccb sm" type="submit">Set out</button></form>` : ''}
+    ${admin ? `<form class="onform" data-f="evchest" data-ev="${e.id}">${onField('on-evitems-' + e.id, 'Chest items (e.g. gold 500, katana 1)', 'text', 'maxlength="400" autocomplete="off"')}${onField('on-evcname-' + e.id, 'Chest name (optional)', 'text', 'maxlength="48" autocomplete="off"')}${onField('on-evwhy-' + e.id, 'Reason (in the journal)', 'text', 'maxlength="500" autocomplete="off"')}${at('on-evcat-' + e.id)}<button class="ccb sm" type="submit">Set out chest</button></form>` : ''}</div>`;
+  return `<div class="ccsec"><div class="cchd"><span>Live events (${evs.length})</span> ${ccBtn('on-gm', 'Refresh', {}, 'sm')}</div>
+    ${ev ? `<div class="ccmenu">${ccBtn('on-gmhide', 'Go unseen', { on: 1 }, 'sm')} ${ccBtn('on-gmhide', 'Show yourself', { on: 0 }, 'sm')}</div><form class="onform" data-f="evstart">${onField('on-evnew', 'New event name', 'text', 'maxlength="48" autocomplete="off"')}<button class="ccb sm" type="submit">Start event</button></form>` : ''}
+    ${evs.length ? evs.map(one).join('') : '<p class="ccnote">No event is running.</p>'}</div>`;
+}
+/* "x, y" → { x, y }, blank → {} (the server uses your character's place); anything else is refused here */
+function onGmAt(t) { t = String(t || '').trim(); if (!t) return {}; const m = /^(\d+(?:\.\d+)?)\s*[, ]\s*(\d+(?:\.\d+)?)$/.exec(t); if (!m) throw { message: 'Write the place as x, y (or leave it blank).' }; return { x: +m[1], y: +m[2] }; }
+/* "gold 500, katana 1" → [{ itemDef, qty }] */
+function onGmItems(t) { const out = []; for (const part of String(t || '').split(',').map(x => x.trim()).filter(Boolean)) { const m = /^([a-z][a-z0-9_]*)\s+(\d+)$/.exec(part) || /^([a-z][a-z0-9_]*)$/.exec(part); if (!m) throw { message: 'Write items as: gold 500, katana 1' }; out.push({ itemDef: m[1], qty: m[2] ? +m[2] : 1 }); } if (!out.length) throw { message: 'Name at least one item.' }; return out; }
 /* MP-08d (server/src/gm/pages.ts): the help queue, oldest first. Claim a page, go to it (your own character in the world, on
    another tab or device, moves there), send a stuck player to the nearest town, close it with a note (only GMs see it) and an
    optional reply the player is shown. The lines the player saw go with each page; they are evidence, not to be passed on. */
@@ -28654,6 +28684,11 @@ async function onClick(c, d) {
     if (c === 'on-gmout') { await onApi('POST', '/api/gm/logout', {}); ON.session.gm = false; ON.msg = 'GM tools locked.'; return onLoadGm(); }
     if (c === 'on-gmhw') { const r = await onApi('POST', '/api/gm/hearthwake', { mode: d.m }); ON.msg = `Hearthwake ${r.on ? 'is running' : 'is not running'} (${r.mode}); told ${r.sent} online.`; return onLoadGm(); }
     if (c === 'on-gmguide') { const r = await onApi('POST', '/api/gm/guides', { characterId: d.id, on: d.on === '1' }); ON.msg = r.changed ? (r.guide ? 'Now a guide.' : 'No longer a guide.') : 'Nothing changed.'; return onLoadGm(); }   // UOR-9c
+    if (c === 'on-evstop') { const r = await onApi('POST', '/api/gm/events/stop', { eventId: d.ev }); ON.msg = `Event stopped: ${r.creatures} creatures, ${r.heralds} heralds and ${r.decor} props gone.`; return onLoadGm(); }   // SBX-8
+    if (c === 'on-evdespawn') { const r = await onApi('POST', '/api/gm/events/despawn', { eventId: d.ev, group: d.g }); ON.msg = `${r.removed} gone.`; return onLoadGm(); }
+    if (c === 'on-evhgone') { await onApi('POST', '/api/gm/events/herald/remove', { eventId: d.ev, herald: d.h }); ON.msg = 'Herald gone.'; return onLoadGm(); }
+    if (c === 'on-evdgone') { await onApi('POST', '/api/gm/events/decor/remove', { eventId: d.ev, decor: d.d }); ON.msg = 'Prop taken away.'; return onLoadGm(); }
+    if (c === 'on-gmhide') { const r = await onApi('POST', '/api/gm/hide', { on: d.on === '1' }); ON.msg = r.unseen ? 'You are unseen. Any act shows you.' : 'You are seen again.'; return onLoadGm(); }
     if (c === 'on-gmkick') { await onApi('POST', '/api/gm/kick', { characterId: d.id }); ON.msg = 'Removed from the realm.'; return onLoadGm(); }
     if (c === 'on-pgclaim') { await onApi('POST', `/api/gm/pages/${+d.id}/claim`, {}); ON.msg = 'Page claimed. The player is told.'; return onLoadGm(); }   // MP-08d
     if (c === 'on-pggoto') { await onApi('POST', `/api/gm/pages/${+d.id}/goto`, {}); ON.msg = 'Your character is there.'; return onLoadGm(); }
@@ -28685,6 +28720,17 @@ async function onSubmit(form) {
     }
     if (f === 'gmlogin') { if (!v('on-gmpw')) throw { message: 'Enter the Game Master password.' }; await onApi('POST', '/api/gm/login', { password: v('on-gmpw') }); ON.session.gm = true; ON.msg = 'Welcome, Game Master.'; return onLoadGm(); }
     if (f === 'pgclose') { const id = +form.dataset.id, note = v('on-pgnote-' + id).trim(), reply = v('on-pgreply-' + id).trim(); if (note.length < 3) throw { message: 'Write what was done in a few words.' }; await onApi('POST', `/api/gm/pages/${id}/close`, Object.assign({ note }, reply ? { reply } : {})); ON.msg = 'Page closed.'; return onLoadGm(); }   // MP-08d
+    if (f === 'evstart') { const n = v('on-evnew').trim(); if (n.length < 3) throw { message: 'Name the event.' }; await onApi('POST', '/api/gm/events', { name: n }); ON.msg = 'Event started.'; return onLoadGm(); }   // SBX-8
+    if (f === 'evspawn') { const ev = form.dataset.ev, why = v('on-evloot-' + ev).trim(), b = Object.assign({ eventId: ev, type: v('on-evtype-' + ev).trim(), count: Math.max(1, Math.min(20, +v('on-evn-' + ev) || 1)) }, onGmAt(v('on-evat-' + ev)));
+      if (v('on-evname-' + ev).trim()) b.name = v('on-evname-' + ev).trim(); if (why) { b.loot = 'normal'; b.reason = why; }
+      const r = await onApi('POST', '/api/gm/events/spawn', b); ON.msg = `Group ${r.group}: ${r.spawned} raised.`; return onLoadGm(); }
+    if (f === 'evherald') { const ev = form.dataset.ev, h = v('on-evh-' + ev), b = { eventId: ev, line: v('on-evline-' + ev).trim(), every: Math.max(0, +v('on-evevery-' + ev) || 0) };
+      if (!b.line) throw { message: 'Write the line.' }; if (h) b.herald = h; else { Object.assign(b, onGmAt(v('on-evhat-' + ev))); if (v('on-evhname-' + ev).trim()) b.name = v('on-evhname-' + ev).trim(); }
+      await onApi('POST', '/api/gm/events/herald', b); ON.msg = 'The herald cries it.'; return onLoadGm(); }
+    if (f === 'evdecor') { const ev = form.dataset.ev; await onApi('POST', '/api/gm/events/decor', Object.assign({ eventId: ev, kind: v('on-evkind-' + ev) }, onGmAt(v('on-evdat-' + ev)))); ON.msg = 'Set out.'; return onLoadGm(); }
+    if (f === 'evchest') { const ev = form.dataset.ev, why = v('on-evwhy-' + ev).trim(); if (why.length < 8) throw { message: 'Give the reason in a sentence.' };
+      const b = Object.assign({ eventId: ev, requestId: crypto.randomUUID(), reason: why, items: onGmItems(v('on-evitems-' + ev)) }, onGmAt(v('on-evcat-' + ev))); if (v('on-evcname-' + ev).trim()) b.name = v('on-evcname-' + ev).trim();
+      const r = await onApi('POST', '/api/gm/events/chest', b); ON.msg = 'Chest set out (journal ' + String(r.tx).slice(0, 8) + ').'; return onLoadGm(); }
     if (f === 'gmsay') { const t = v('on-gmsay').trim(); if (!t) throw { message: 'Write a message first.' }; const r = await onApi('POST', '/api/gm/broadcast', { text: t }); ON.msg = `Sent to ${r.sent} online.`; return onLoadGm(); }
     if (f === 'reauth') { await onApi('POST', '/api/auth/reauth', { password: v('on-repw') }); return onLoadAccount(); }
     if (f === 'profile') { const n = v('on-dname').trim(); await onApi('PATCH', '/api/account', { displayName: n || null }); ON.msg = 'Saved.'; return onLoadAccount(); }
@@ -29444,6 +29490,7 @@ function owEnter(L, w) {
   P.cx = { survey: {}, pins: [], track: null, mark: false, doors: {} }; owQuestState(ch.quests || {}); P.batch = null; owDoors(world, w.doors); owTiles(world, w.tiles); owFixtures(w.fixtures); owGates(w.gates); owFields(world, w.fields); if (Array.isArray(ch.hotbar)) P.hotbar = ch.hotbar.slice(0, 9).map(owSlotNorm); while (P.hotbar.length < 9) P.hotbar.push(null);   // MP-05-03b: the server's hotbar
   WS = SIM.create({ clock: () => GT, onError: e => console.error(e) }); simAdopt(P);
   if (typeof hwServer === 'function') hwServer(w.hearthwake || null);   // Hearthwake: the realm's mode (the server decides; src/hearthwake.js)
+  owGmDecor(w.gmdecor || null);   // SBX-8: a Game Master event's props in this realm
   if (w.clock && Number.isFinite(w.clock.hour)) { WS.clock.setDayMinutes(GT, w.clock.dayMinutes || SIM.CLOCK.dayMinutes); WS.clock.setHour(GT, w.clock.hour); }   // the server's time of day (Server Creatures v1)
   if (w.weather && typeof wxSync === 'function') wxSync(w.weather.now);   // UOR-9a: the realm's weather follows the server's wall clock (src/weather.js)
   ecoSpecies();   // the wildlife species the server may send (deer, hare, bear) have their art data
@@ -29738,6 +29785,7 @@ function owCombat(p) {
   if (p.k === 'gate') { owGateOpen(p); return; }   // MP-05-06b: a Rune Gate opened in the realm
   if (p.k === 'voyage') { owVoyaged(p); return; }   // UOR-1e: you sailed, crossed on the ferry or stepped out of a moongate
   if (p.k === 'quest') { owQuest(p); return; }
+  if (p.k === 'gmdecor') { owGmDecor(p.list); return; }   // SBX-8: an event's props changed
   if (p.k === 'hearthwake') { if (typeof hwServer === 'function') hwServer(p); log(p.on ? 'Hearthwake has begun: warm hearth till dawn!' : 'Hearthwake is over for this year.', '#ffe08a'); if (PANEL) renderPanel(true); return; }   // MP-05-10: the optional quests
   if (p.k === 'gh') { owGreenhand(p, t, me); return; }   // the Greenhand standing (shared/greenhand.js)
   if (p.k === 'noto') { if (t && t !== P) t.noto = SF_LAW.LONG[p.n] || 'innocent'; return; }   // the PvP law: someone in view turned grey, red or blue
@@ -30182,6 +30230,18 @@ function owInventory(inv) {
   ONW.ctx = Object.assign(SF_MOVEMENT.ctxFor(SF, P), { ghost: P.ghost });
   if ((P.equip.weapon && P.equip.weapon.sid) !== wasWeapon) { try { SF.swingEquip(P.sw, GT, P.stam, wDef()); P.drawn = false; } catch (e) { } }
   try { renderEqWin(true); } catch (e) { } if (PANEL === 'bag' || PANEL === 'gear' || PANEL === 'loot') renderPanel(); refreshHud();
+}
+/* SBX-8 (server/src/world/gmevents.ts): the props of a Game Master's live events in this realm, [event, id, kind, x, y], drawn with the
+   town kit (ENV_SPR td_*). They are pictures only (no collider: the server's collision never knew them) and go when the event stops. */
+const OW_GMD = { pieces: [] };
+function owGmDecor(list) {
+  if (typeof PIECES === 'undefined') return;
+  for (const [k, p] of OW_GMD.pieces) { const a = PIECES.get(k); if (!a) continue; const i = a.indexOf(p); if (i >= 0) a.splice(i, 1); if (!a.length) PIECES.delete(k); }
+  OW_GMD.pieces = []; if (!Array.isArray(list)) return;
+  for (const r of list.slice(0, 200)) {
+    if (!Array.isArray(r) || typeof r[2] !== 'string' || !/^td_[a-z_]+$/.test(r[2]) || typeof ENV_SPR === 'undefined' || !ENV_SPR[r[2]] || !Number.isFinite(r[3]) || !Number.isFinite(r[4]) || r[3] < 0 || r[4] < 0 || r[3] >= W || r[4] >= H) continue;
+    const p = place(r[2], r[3], r[4]); p.gmEv = String(r[0]); OW_GMD.pieces.push([Math.floor(r[4]) * W + Math.floor(r[3]), p]);
+  }
 }
 function owRemainsEnter(p, now) {
   if (p.chest) return owChestEnter(p);   // MP-05-09b: an open chest's loot: the chest itself is drawn, not remains

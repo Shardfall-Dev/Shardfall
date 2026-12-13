@@ -75,6 +75,7 @@ import type { Entry as JournalRow } from '../world/ledger';
 import { SHIPS } from '../world/ships';   // UOR-6 step 2
 import { HELP, cleanText, pageRefusal, stuckRefusal, hear, heardFor, pageView, type Heard } from '../world/help';   // MP-08d
 import type { HelpPages, PageWorld } from '../gm/pages';
+const GM_PASSIVE = new Set(['move', 'ignore', 'help', 'guide']);   // SBX-8: what a Game Master unseen may send and stay unseen
 import { GUIDE, LINES as GUIDE_LINES, GuideDesk, callRefusal, guideRefusal, stepRefusal, callView, listView, type Call as GuideCall } from '../world/guides';   // UOR-9c
 import type { GuideBook, GuideWorld } from '../gm/guides';
 
@@ -745,6 +746,7 @@ export class Gateway implements PageWorld, GuideWorld {
       return this.hello(c, m.p.characterId, m.id);
     }
     if (!c.characterId) return this.error(c, 'hello_first', 'Say hello with a character first.', m.id);
+    if (!GM_PASSIVE.has(m.type)) this.world.gmActs(c.characterId);   // SBX-8 (security review M3): a Game Master unseen who does anything but walk is seen
     if (m.type === 'say') return this.say(c, m.p.t, m.id);
     if (m.type === 'ignore') return this.ignore(c, m.p.op as 'add' | 'remove', m.p.id as string, m.id);   // MP-08a
     /* MP-08h-06 (review H1): until a house sold through the trade window is in the database, its two traders only walk, talk and read:
@@ -1013,7 +1015,7 @@ export class Gateway implements PageWorld, GuideWorld {
     delete (ch as any).law;   // the PvP law: counts are the server's; the page hears its notoriety (you.noto), never the numbers
     if (actor.ch) ch.quests = actor.ch.quests || {};   // MP-05-10: the live quest state (back in the world before its last write: memory's)
     if (inWorld && actor.pets) ch.pets = this.world.petRows(actor);   // MP-05-07: the live pets, not the last written rows   // MP-05-03b: back in the world before its last hotbar was written: the live one
-    this.send(c, 'welcome', { protocol: P.PROTOCOL_VERSION, tick: this.world.tick, tickMs: P.TICK_MS, serverAuthoritative: false, release: { build: this.release.build, protocol: this.release.protocol, rules: this.release.rules, world: this.release.world, commit: this.release.commit }, authoritative: { movement: true, creatures: !!this.world.clockInfo(), combat: this.world.combatOn, items: this.world.combatOn, economy: this.world.economyOn, magic: this.world.magicOn, gathering: this.world.gatherOn, crafting: this.world.craftOn, chests: this.world.chestsOn, pets: this.world.petsOn, stealth: this.world.stealthOn, lore: this.world.loreOn, track: this.world.trackOn, locks: this.world.locksOn, bard: this.world.bardOn, theft: this.world.theftOn, ships: this.world.shipsOn, voyages: this.world.voyagesOn, trade: this.world.tradeOn, pvp: this.world.combatOn, party: true, guild: true, banner: true, board: this.world.boardsOn }, clock: this.world.clockInfo(), hearthwake: { on: this.world.hearthwakeOn(), mode: this.world.hearthwakeMode }, weather: { now: Date.now(), v: WX.VERSION },
+    this.send(c, 'welcome', { protocol: P.PROTOCOL_VERSION, tick: this.world.tick, tickMs: P.TICK_MS, serverAuthoritative: false, release: { build: this.release.build, protocol: this.release.protocol, rules: this.release.rules, world: this.release.world, commit: this.release.commit }, authoritative: { movement: true, creatures: !!this.world.clockInfo(), combat: this.world.combatOn, items: this.world.combatOn, economy: this.world.economyOn, magic: this.world.magicOn, gathering: this.world.gatherOn, crafting: this.world.craftOn, chests: this.world.chestsOn, pets: this.world.petsOn, stealth: this.world.stealthOn, lore: this.world.loreOn, track: this.world.trackOn, locks: this.world.locksOn, bard: this.world.bardOn, theft: this.world.theftOn, ships: this.world.shipsOn, voyages: this.world.voyagesOn, trade: this.world.tradeOn, pvp: this.world.combatOn, party: true, guild: true, banner: true, board: this.world.boardsOn }, clock: this.world.clockInfo(), hearthwake: { on: this.world.hearthwakeOn(), mode: this.world.hearthwakeMode }, gmdecor: this.world.gmDecorOf(actor.realmId), weather: { now: Date.now(), v: WX.VERSION },
       notice: NOTICE, resumed: resumed || inWorld, character: ch, presence: this.others(c),
       world: { hash: t.hash, W: t.world.W, H: t.world.H, step: MV.STEP, viewRadius: this.world.viewRadius, wades: this.world.wades }, you: this.world.selfPayload(actor), doors: this.world.doorsShut(ch.realmId), tiles: this.world.tilesOf(ch.realmId), fixtures: this.world.fixturesUsed(ch.realmId), gates: this.world.gatesOpen(ch.realmId), fields: this.world.fieldsStanding(ch.realmId), houses: this.world.housesStanding(ch.realmId) }, reqId, true);
     this.world.sendInventory(characterId);   // after the welcome: the live items (Server Items v1)
@@ -1272,6 +1274,15 @@ export class Gateway implements PageWorld, GuideWorld {
     if (e.realmId !== realmId) return 'Your character is in another realm.';
     return this.world.helpMove(e.characterId, x, y) ? null : 'There is no place to stand there.';
   }
+  /* SBX-8: the GM's own character in play (an account plays one character at a time): where it stands, for "here" */
+  gmSelf(accountId: string): { characterId: string; realmId: string; x: number; y: number } | null {
+    const e = [...this.presence.values()].find(n => n.accountId === accountId && n.conn); const a = e && this.world.actors.get(e.characterId);
+    return a ? { characterId: a.characterId, realmId: a.realmId, x: a.s.x, y: a.s.y } : null;
+  }
+  get gmEvents() { return this.world.gmEvents; }   // SBX-8: the live events (gm/eventroutes.ts)
+  gmKnownSpecies(type: string) { return this.world.knownSpecies(type); }
+  gmChest(...a: Parameters<World['gmChest']>) { return this.world.gmChest(...a); }
+  gmHide(accountId: string, on: boolean): string | null { const me = this.gmSelf(accountId); return me ? this.world.gmHide(me.characterId, on) : 'Enter the world with one of your characters first.'; }
   helpUnstick(characterId: string): { town: string } | { why: string } {
     if (!this.world.actors.has(characterId)) return { why: 'That character is not in the world now.' };
     this.stopStuck(characterId, null);
