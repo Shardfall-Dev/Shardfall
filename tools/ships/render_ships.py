@@ -12,8 +12,8 @@ from mathutils import Vector, Matrix
 PPM = 45.254834 * 2
 ELEV = math.radians(30.0)
 SHIPS = {  # footprint L x B tiles; scale of the model to fit it; z scale factor; deck: where the rig layer begins (m above the deck); wl: shift that puts the deck at z 0; cut: the waterline
-    'sloop': dict(L=7.0, B=3.0, over=0.9, zs=1.0, deck=0.45, wl=1.8, cut=-1.0),
-    'caravel': dict(L=9.0, B=3.0, over=1.1, zs=0.8, deck=0.45, wl=1.85, cut=-1.1),
+    'sloop': dict(bow='y', L=7.0, B=3.0, over=0.9, zs=1.0, deck=0.45, wl=1.8, cut=-1.0),
+    'caravel': dict(bow='-x', L=9.0, B=3.0, over=1.1, zs=0.8, deck=0.45, wl=1.85, cut=-1.1),
 }
 W, H, AX, AY = 440, 420, 220, 320   # canvas at 1x and the pixel where the ship's centre (0,0,0) lands
 
@@ -48,7 +48,7 @@ def aim_camera(sc):
 def main():
     argv = sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else sys.argv[1:]
     ap = argparse.ArgumentParser(); ap.add_argument('--kind', default='sloop'); ap.add_argument('--out', required=True)
-    ap.add_argument('--samples', type=int, default=48); ap.add_argument('--bow', default='y', help='model axis the bow points along: y, -y, x or -x')
+    ap.add_argument('--samples', type=int, default=48); ap.add_argument('--bow', default=None, help='model axis the bow points along: y, -y, x or -x (use --bow=-x); default: the kind\'s')
     ap.add_argument('--deck', type=float, default=None); ap.add_argument('--glb', default=None); ap.add_argument('--only', default='')
     a = ap.parse_args(argv); cfg = SHIPS[a.kind]
     root = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..'))
@@ -60,7 +60,7 @@ def main():
     # parent chain off, rotate so the bow points along +x of the Blender scene (game east), the deck plane at z 0 (where everyone aboard stands), centred
     bpy.ops.object.select_all(action='DESELECT'); ob.select_set(True); bpy.context.view_layer.objects.active = ob
     mw = ob.matrix_world.copy(); ob.parent = None; ob.matrix_world = mw; bpy.ops.object.transform_apply(location=True, rotation=True, scale=True)
-    ang = {'x': 0, '-x': math.pi, 'y': -math.pi / 2, '-y': math.pi / 2}[a.bow]
+    ang = {'x': 0, '-x': math.pi, 'y': -math.pi / 2, '-y': math.pi / 2}[a.bow or cfg['bow']]
     ob.data.transform(Matrix.Rotation(ang, 4, 'Z')); ob.data.update()
     bb = [v.co.copy() for v in ob.data.vertices]; mn = Vector((min(v.x for v in bb), min(v.y for v in bb), min(v.z for v in bb))); mx = Vector((max(v.x for v in bb), max(v.y for v in bb), max(v.z for v in bb)))
     sx = (cfg['L'] + cfg['over']) / (mx.x - mn.x); sy = cfg['B'] / (mx.y - mn.y); sz = sx * cfg['zs']
