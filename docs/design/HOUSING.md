@@ -135,6 +135,32 @@ Blink Step, Rune Recall, Rune Gate and a pet's or summon's movement may not end 
 is the owner, a co-owner or a friend. Mark Rune inside a house works only for those three. (The classic blink-into-houses
 trick is closed from day one.)
 
+### 5.4 Public houses and rune libraries (SBX-2)
+
+- **Public or private.** The owner's "doors open to all" at the sign is the era's public house: the sign window says "A
+  public house", the sign button reads "House sign: … (public)" for everyone (the house view carries `pub: 1`), and anyone may
+  walk in. The ban list still holds: a banned character never opens the door and is put out at once. "Make it private"
+  locks the doors again (only the house's people and a key open them). Going public is news: the nearest town's crier calls
+  "Hear ye! *name* near *town* stands open to all[, with a rune library for travellers]! Visitors welcome!" for a few game
+  hours (`shared/roadlife.js` news kind `house`); locking a rune tome down in a public house calls it again.
+- **Rune libraries.** A rune tome locked down in a house is a rune library (`H.isLibrary`). Whoever may use it
+  (`H.libraryRefusal`: in a public house anyone not banned, in a private one the owner, co-owners and friends; a key lets
+  you in, not into the library), standing inside within `H.LIBRARY.REACH` (2.5 m) of it, may:
+  - cast Rune Recall or Rune Gate and choose one of its places, exactly as from a tome in the pack (the rune panel lists
+    it as "Rune library");
+  - spend one of its charges on Rune Recall (no scroll, reagents, mana or Magery; spent only on arrival);
+  - bind their own Rune Recall scrolls into it as charges (a gift to the house; the scrolls are used up).
+  Its places are put in and taken out only by releasing it (owner or co-owner), changing it in the pack, and locking it down
+  again. Mark Rune never marks it.
+- **Travel into houses is unchanged** (5.3): a library sends people out; a library place inside someone else's house still
+  refuses anyone who is not one of that house's people.
+- **Offline**: your own house's locked-down tomes are rune libraries for you (`src/magic.js libTomes`); public houses are a
+  realm matter (nobody else comes in offline).
+- **Online**: the storage view carries `lib` for those who may use it; `cast { op: 'release', rune, entry, house }`,
+  `cast { op: 'prep', spell: 'magery.32', tome, entry, house }` and `house { op: 'bind', id, item }`. A library charge spent
+  or bound rides the character's next write like any house item change (`houseTouch`), and is refused while another
+  character's change to that tome is unsaved. Journal: `spell.charge` with `detail.house`, `house.bind` with the scrolls.
+
 ## 6. Contents: lock downs and secures
 
 - Items dropped inside a house are **loose**: anyone inside may pick them up (no crime: it was always the owner's job to lock

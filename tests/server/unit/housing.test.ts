@@ -917,3 +917,177 @@ test('MP-08h-06 review H1: a refused house trade whose traders\' belongings chan
   giveItem(b, 'dagger');   // something reached the buyer after the commit (a death, a thief...)
   assert.equal(w.houseRefused(h.id, b), true); assert.equal(fenced, 'Lord', 'the process stops serving rather than copy anything');
 });
+
+/* ---------- SBX-1a: furniture (src/furniture.js SF.FURN) ---------- */
+test('SBX-1a protocol: turn and nudge are validated', () => {
+  const ok = (p: any) => P.parseClient(JSON.stringify({ v: P.PROTOCOL_VERSION, type: 'house', p })).ok;
+  const id = '11111111-1111-4111-8111-111111111111', it = '22222222-2222-4222-8222-222222222222';
+  for (const p of [{ op: 'turn', id, item: it }, ...['xm', 'xp', 'ym', 'yp'].map(dir => ({ op: 'nudge', id, item: it, dir }))]) assert.ok(ok(p), JSON.stringify(p));
+  for (const p of [{ op: 'turn', id }, { op: 'turn', id, item: it, dir: 'xm' }, { op: 'nudge', id, item: it }, { op: 'nudge', id, item: it, dir: 'up' }, { op: 'nudge', id, item: 'x', dir: 'xm' }])
+    assert.equal(ok(p), false, JSON.stringify(p));
+});
+
+test('SBX-1a: furniture is crafted by Carpentry (and Tailoring, Tinkering), is tradeable, never sold to a merchant, and is a lock down', () => {
+  const F = SF.FURN; assert.ok(F.LIST.length >= 20);
+  for (const [id] of F.LIST) {
+    const d = SF.ITEMS[id], r = SF.RECIPE[id]; assert.ok(d && d.trade && d.nosell && d.cat === 'furniture', id);
+    assert.ok(r && r.out === id && (r.station === 'bench' || (F.stationOf(id) && r.station === 'anvil' && r.skill === 'blacksmithy')) && ['carpentry', 'tailoring', 'tinkering', 'blacksmithy'].includes(r.skill), id + ' recipe');   // SBX-1b: the smith makes the forge and anvil at an anvil
+    for (const k of Object.keys(r.inputs)) assert.ok(SF.ITEMS[k], id + ' input ' + k);
+    assert.equal(H.downRefusal({ role: 'owner', inside: true, plan: 'cottage_timber', used: { down: 0, secure: 0 }, it: { id, qty: 1 }, def: d }), null, id + ' locks down');
+  }
+  assert.ok(F.LIST.filter((r: any) => r[3] === 'carpentry').length >= 15, 'mostly Carpentry');
+  const ch = { name: 'Joiner', skills: { carpentry: 900 }, pack: { items: [SF.newItem('pine', 20), SF.newItem('knife', 1)], ver: 0 } } as any;
+  const plan = SF.craftPlan(ch, ch.pack, SF.RECIPE.fn_chair, null, null); assert.ok(plan.ok, plan.reason);
+  const res = SF.craftAttempt(ch, ch.pack, plan, () => 0, null, {}); assert.ok(res.success); assert.equal(SF.count(ch.pack, 'fn_chair'), 1); assert.equal(SF.count(ch.pack, 'pine'), 16);
+  // turning cycles through the facings; nudging keeps clear of the walls
+  const chair = { id: 'fn_chair', qty: 1 } as any; assert.equal(F.facing(chair), 0); assert.equal(F.turned(chair), 1); chair.fr = 3; assert.equal(F.turned(chair), 0);
+  assert.equal(F.turned({ id: 'fn_stool', qty: 1 }), 0, 'a stool looks the same every way');
+  const floor = (x: number, y: number) => x >= 10 && x < 15 && y >= 20 && y < 26;
+  assert.equal(JSON.stringify(F.nudged(floor, 12.5, 22.5, 'xp')), '{"x":12.75,"y":22.5}'); assert.equal(JSON.stringify(F.nudged(floor, 12.5, 22.5, 'ym')), '{"x":12.5,"y":22.25}');
+  assert.equal(F.nudged(floor, 10.3, 22.5, 'xm'), null, 'not into the wall'); assert.equal(F.nudged(floor, 12.5, 22.5, 'up'), null);
+  assert.match(F.arrangeRefusal({ role: 'friend', inside: true, near: true, it: chair })!, /owner or a co-owner/);
+  assert.match(F.arrangeRefusal({ role: 'owner', inside: true, near: true, it: { id: 'dagger', qty: 1 } })!, /furniture/);
+});
+
+test('SBX-1a: the owner turns and nudges a locked-down piece; those inside see its facing; it is saved and comes back after a restart', async () => {
+  const env = await stored(60); const { w, a, h, s, store, out } = env; inside(w, a, s);
+  const f = hjoin(w, 'Pal', s.st.x, s.st.y); h.lists.friends.push('Pal'); inside(w, f, s);
+  const chair = giveItem(a, 'fn_chair'), dagger = giveItem(a, 'dagger');
+  assert.equal(w.house('Lord', { op: 'down', id: h.id, item: chair.sid }), null); assert.equal(w.house('Lord', { op: 'down', id: h.id, item: dagger.sid }), null);
+  await commit(env, 'Lord');
+  assert.match(w.house('Lord', { op: 'turn', id: h.id, item: dagger.sid })!, /furniture/);
+  assert.match(w.house('Pal', { op: 'turn', id: h.id, item: chair.sid })!, /owner or a co-owner/);
+  assert.equal(w.house('Lord', { op: 'turn', id: h.id, item: chair.sid }), null);
+  assert.equal(h.store.get(chair.sid)!.it.fr, 1);
+  const th = lastHouse(out, a, 'things'); assert.ok(th.t.some((o: any) => o.d === 'fn_chair' && o.r === 1), 'those inside see the new facing');
+  const x0 = h.store.get(chair.sid)!.x;
+  await commit(env, 'Lord');
+  const p0 = { x: a.s.x, y: a.s.y }; a.s.x = s.x + .6; a.s.y = s.y + .6; (w as any).place(a);
+  if (Math.hypot(x0 - a.s.x, h.store.get(chair.sid)!.y - a.s.y) > H.STORE.REACH) assert.match(w.house('Lord', { op: 'nudge', id: h.id, item: chair.sid, dir: 'xp' })!, /Walk up/);
+  a.s.x = p0.x; a.s.y = p0.y; (w as any).place(a);
+  assert.match(w.house('Pal', { op: 'turn', id: h.id, item: chair.sid })!, /owner or a co-owner/);
+  assert.equal(w.house('Lord', { op: 'nudge', id: h.id, item: chair.sid, dir: 'xp' }), null); assert.equal(h.store.get(chair.sid)!.x, Math.round((x0 + .25) * 100) / 100);
+  const l = await commit(env, 'Lord'); assert.equal(l[0].row!.x, h.store.get(chair.sid)!.x); assert.equal((l[0].row!.props as any).fr, 1);
+  let n = 0; while (w.house('Lord', { op: 'nudge', id: h.id, item: chair.sid, dir: 'xm' }) === null && n < 40) { n++; await commit(env, 'Lord'); }
+  assert.ok(n < 40, 'the wall stops it'); assert.match(w.house('Lord', { op: 'nudge', id: h.id, item: chair.sid, dir: 'xm' })!, /no further|not go any further|Walk up/);
+  const t = h.store.get(chair.sid)!; assert.ok(H.inside(H.rects(h.plan, h.x, h.y, h.side), Math.floor(t.x - SF.FURN.WALL), Math.floor(t.y)), 'still clear of the wall');
+  const rows = env.L.takeCharacter('Lord'); assert.ok(rows.some(r => r.op === 'house.turn') && rows.some(r => r.op === 'house.nudge'), 'journaled');
+  for (const r of store.rows) { r.owner_id = uid(); r.account_id = uid(); }
+  const { w: w2 } = hworld(store); await w2.loadHouses('realm');
+  const t2 = w2.housesOf('realm').get(h.id)!.store.get(chair.sid)!; assert.equal(t2.it.fr, 1); assert.equal(t2.x, t.x);
+});
+
+/* ---------- SBX-1b: home crafting stations (src/furniture.js SF.FURN.stationOf) ---------- */
+test('SBX-1b: five pieces are home stations, sold by keepers, dearer to buy than their materials', () => {
+  const F = SF.FURN; assert.equal(F.STATIONS.map((id: string) => F.stationOf(id)).join(), 'forge,anvil,bench,still,fire');
+  for (const id of F.STATIONS) {
+    const r = SF.RECIPE[id], mats = Object.entries(r.inputs).reduce((t: number, [k, q]: any) => t + (SF.PRICES[k] || 0) * q, 0);
+    assert.ok(SF.PRICES[id] > mats, id + ' costs more to buy than to make'); assert.ok(SF.ITEMS[id].nosell, id + ' is never sold to a merchant');
+    assert.ok(Object.values(ECO.shops).some((l: any) => l.includes(id)), id + ' is sold online');
+  }
+  assert.ok(F.stationUser('owner') && F.stationUser('coowner') && F.stationUser('friend') && !F.stationUser('anyone') && !F.stationUser('banned'));
+  assert.equal(F.stationOf('fn_chair'), null);
+});
+
+test('SBX-1b: a locked-down forge and anvil serve the owner and friends inside the house, never a visitor or anyone outside', async () => {
+  const env = await stored(62); const { w, a, h, s, out } = env; inside(w, a, s);
+  const fo = giveItem(a, 'fn_forge'); a.s.x = s.x + 1.5; (w as any).place(a); assert.equal(w.house('Lord', { op: 'down', id: h.id, item: fo.sid }), null);
+  const an = giveItem(a, 'fn_anvil'); a.s.x = s.x + 2.7; (w as any).place(a); assert.equal(w.house('Lord', { op: 'down', id: h.id, item: an.sid }), null);
+  await commit(env, 'Lord');
+  const dagger = SF.RECIPE.dagger, ww = w as any;
+  a.s.x = s.x + 2.2; a.s.y = s.y + 3.6; ww.place(a);
+  const mine = w.homeStations(a); assert.equal(mine.ok.map(t => t[0]).sort().join(), 'anvil,forge'); assert.equal(mine.no.length, 0);
+  const sn = ww.stationForA(a, w.stationsOf('realm', a), dagger); assert.ok(sn.st && sn.st[0] === 'anvil', 'the owner smiths at home: ' + sn.why);
+  assert.equal(lastHouse(out, a, 'things').w, 1, 'the owner is told the stations are for them');
+  const f = hjoin(w, 'Pal', s.st.x, s.st.y); h.lists.friends.push('Pal'); f.s.x = a.s.x; f.s.y = a.s.y; ww.place(f);
+  assert.ok(ww.stationForA(f, w.stationsOf('realm', f), dagger).st, 'a friend may work there');
+  const v = hjoin(w, 'Visitor', s.st.x, s.st.y); v.s.x = a.s.x; v.s.y = a.s.y + .2; ww.place(v);
+  const nv = ww.stationForA(v, w.stationsOf('realm', v), dagger); assert.equal(nv.st, null); assert.equal(nv.why, SF.FURN.STATION_NO);
+  assert.equal(w.homeStations(v).ok.length, 0); assert.equal(w.homeStations(v).no.length, 2);
+  ww.houseSeeThings(v); assert.equal(lastHouse(out, v, 'things').w, undefined, 'a visitor is not told they may');
+  a.s.x = s.x + 2.2; a.s.y = s.y - .4; ww.place(a); assert.equal(w.homeStations(a).ok.length, 0, 'never through the wall');
+  assert.match(ww.stationForA(a, w.stationsOf('realm', a), dagger).why, /anvil/);
+  assert.equal(w.stationsOf('realm').length, (ww.res ? ww.res.stations.length : 0), 'without a character, only the world\'s own stations');
+});
+
+/* ---------- SBX-2: public houses and rune libraries (docs/design/HOUSING.md section 5.4) ---------- */
+import RL = require('../../../shared/roadlife');
+test('SBX-2 protocol and shared rules: bind, a library named on a cast, who may use a library, the crier\'s line', () => {
+  const ok = (type: string, p: any) => P.parseClient(JSON.stringify({ v: P.PROTOCOL_VERSION, type, p })).ok;
+  const id = '11111111-1111-4111-8111-111111111111', it = '22222222-2222-4222-8222-222222222222';
+  assert.ok(ok('house', { op: 'bind', id, item: it })); assert.equal(ok('house', { op: 'bind', id }), false);
+  assert.ok(ok('cast', { op: 'release', rune: it, entry: 0, house: id }));
+  assert.ok(ok('cast', { op: 'prep', spell: 'magery.32', tome: it, entry: 0, house: id }));
+  assert.equal(ok('cast', { op: 'release', rune: it, house: id }), false, 'a library names its entry');
+  assert.equal(ok('cast', { op: 'prep', spell: 'magery.32', house: id, entry: 0 }), false, 'and its tome');
+  assert.equal(ok('cast', { op: 'release', rune: it, entry: 0, house: 'x' }), false);
+  const L = (o: any) => H.libraryRefusal({ inside: true, near: true, ...o });
+  assert.equal(L({ role: 'anyone', open: true }), null, 'anyone in a public house');
+  assert.match(L({ role: 'anyone', open: false })!, /own people/, 'a private house: its people only (a key lets you in, not into its library)');
+  assert.equal(L({ role: 'friend', open: false }), null);
+  assert.match(L({ role: 'banned', open: true })!, /banned/, 'the ban list always wins');
+  assert.match(L({ role: 'owner', open: true, near: false })!, /Walk up/);
+  assert.match(L({ role: 'owner', open: true, dead: true })!, /dead/);
+  assert.equal(H.isPublic({ flags: { open: true } }), true); assert.equal(H.isPublic({ flags: { open: false } }), false);
+  assert.equal(H.view({ id: 'x', plan: 'cottage_timber', x: 1, y: 1, side: 'S', name: 'N', ownerName: 'O', flags: { open: true } }, 0).pub, 1);
+  assert.equal(H.view({ id: 'x', plan: 'cottage_timber', x: 1, y: 1, side: 'S', name: 'N', ownerName: 'O', flags: { open: false } }, 0).pub, undefined);
+  assert.equal(RL.newsLine({ k: 'house', t: 0, name: 'The Gilded Quill', near: 'mynoc', lib: 1 }, t => t === 'mynoc' ? 'Mynoc' : t), 'Hear ye! The Gilded Quill near Mynoc stands open to all, with a rune library for travellers! Visitors welcome!');
+});
+
+test('SBX-2: a public house\'s rune library: visitors recall and gate from it, spend and bind its charges; private houses and bans refuse', async () => {
+  const env = await stored(70); const { w, a, h, s, out, L: ledger } = env; const ww = w as any; ww.populations.get('realm')?.clear();
+  const far = spot(90).st;   // a marked place well outside any house
+  inside(w, a, s); const tome = giveItem(a, 'rune_tome'); tome.runes = [{ x: far.x, y: far.y, name: 'Far field' }]; tome.charges = 1;
+  assert.equal(w.house('Lord', { op: 'down', id: h.id, item: tome.sid }), null); await commit(env, 'Lord');
+  const tx = h.store.get(tome.sid)!.x, ty = h.store.get(tome.sid)!.y;
+  const v = hjoin(w, 'Visitor', s.st.x, s.st.y); v.ch.skills.magery.v = 1000; v.s.x = tx; v.s.y = ty + .3; ww.place(v);
+  const stand = () => { v.s.x = tx; v.s.y = ty + .3; ww.place(v); v.mg.readyAt = 0; v.mg.prep = null; v.mg.held = null; };
+  const hold = (id: string) => { v.mg.held = { id, scroll: false, until: w.now + 30 }; v.mg.readyAt = 0; };
+  /* private: a visitor (even one let in) may not use it, and is not shown it */
+  w.houseStorage('Visitor', h.id); assert.equal(lastHouse(out, v, 'storage').s.lib, undefined);
+  hold('magery.32'); assert.match(w.cast('Visitor', { op: 'release', rune: tome.sid, entry: 0, house: h.id })!, /own people/);
+  /* the owner opens it to the public: the sign says so for everyone */
+  a.s.x = s.st.x; a.s.y = s.st.y; ww.place(a); out.length = 0;
+  assert.equal(w.house('Lord', { op: 'doors', id: h.id, open: true }), null);
+  assert.ok(out.some(m => m[0] === v && m[2].k === 'house' && m[2].op === 'add' && m[2].h.pub === 1), 'everyone hears the house is public');
+  w.houseStorage('Visitor', h.id); const lib = lastHouse(out, v, 'storage').s.lib; assert.equal(lib.length, 1); assert.equal(lib[0].id, tome.sid); assert.equal(lib[0].props.runes[0].name, 'Far field');
+  /* their own Recall, to the library's place */
+  stand(); hold('magery.32'); assert.equal(w.cast('Visitor', { op: 'release', rune: tome.sid, entry: 0, house: h.id }), null);
+  assert.ok(Math.hypot(v.s.x - far.x, v.s.y - far.y) < 1e-6, 'recalled to the library\'s place');
+  assert.equal(h.store.get(tome.sid)!.st, 'down', 'the library stays in the house');
+  /* a gate */
+  stand(); hold('magery.52'); out.length = 0; assert.equal(w.cast('Visitor', { op: 'release', rune: tome.sid, entry: 0, house: h.id }), null);
+  assert.ok(out.some(m => m[1] === 'combat' && m[2].k === 'gate'), 'a gate opens');
+  /* too far from the tome */
+  stand(); v.s.x = tx + H.LIBRARY.REACH + 1; ww.place(v); hold('magery.32');
+  if (H.inside(H.rects(h.plan, h.x, h.y, h.side), Math.floor(v.s.x), Math.floor(v.s.y))) assert.match(w.cast('Visitor', { op: 'release', rune: tome.sid, entry: 0, house: h.id })!, /Walk up/);
+  /* a charge: no scroll, reagents, mana or Magery; spent on arrival; the library's new count rides the visitor's write */
+  stand(); v.ch.skills.magery.v = 0; v.mana = 0; ledger.takeCharacter('Visitor');
+  assert.equal(w.cast('Visitor', { op: 'prep', spell: 'magery.32', tome: tome.sid, entry: 0, house: h.id }), null);
+  for (let i = 0; i < Math.ceil(SF.MAGERY.SPELL['magery.32'].prep / MV.STEP) + 2; i++) w.step();
+  assert.ok(Math.hypot(v.s.x - far.x, v.s.y - far.y) < 1e-6, 'recalled on the library\'s charge');
+  assert.equal(SF.MAGERY.tomeCharges(h.store.get(tome.sid)!.it), 0);
+  assert.ok(ledger.takeCharacter('Visitor').some(r => r.op === 'spell.charge' && r.detail.house === h.id && r.detail.left === 0));
+  const l = await commit(env, 'Visitor'); assert.equal(l.length, 1); assert.equal((l[0].row!.props as any).charges, 0, 'saved with the visitor\'s write');
+  stand(); assert.match(w.cast('Visitor', { op: 'prep', spell: 'magery.32', tome: tome.sid, entry: 0, house: h.id })!, /no charges/);
+  /* a visitor binds their own Recall scrolls into it: a gift to the house, journaled with the scrolls used up */
+  const sc = SF.MAGERY.SPELL['magery.32'].scroll; giveItem(v, sc, 3); stand();
+  assert.equal(w.house('Visitor', { op: 'bind', id: h.id, item: tome.sid }), null);
+  assert.equal(SF.MAGERY.tomeCharges(h.store.get(tome.sid)!.it), 3); assert.equal(SF.count(v.ch.pack, sc), 0);
+  assert.ok(ledger.takeCharacter('Visitor').some(r => r.op === 'house.bind' && r.items.some((m: any) => m.def === sc && m.qty === 3)));
+  await commit(env, 'Visitor');
+  /* taking runes out or releasing stays the owner's and co-owners' */
+  assert.match(w.house('Visitor', { op: 'release', id: h.id, item: tome.sid })!, /owner or a co-owner/);
+  /* the ban list wins */
+  h.lists.bans.push('Visitor'); stand(); hold('magery.32');
+  assert.match(w.cast('Visitor', { op: 'release', rune: tome.sid, entry: 0, house: h.id })!, /banned/);
+  assert.match(w.house('Visitor', { op: 'bind', id: h.id, item: tome.sid })!, /banned/);
+  h.lists.bans.length = 0;
+  /* back to private: the visitor is refused again; a friend is not */
+  a.s.x = s.st.x; a.s.y = s.st.y; ww.place(a); assert.equal(w.house('Lord', { op: 'doors', id: h.id, open: false }), null);
+  stand(); hold('magery.32'); v.ch.skills.magery.v = 1000; assert.match(w.cast('Visitor', { op: 'release', rune: tome.sid, entry: 0, house: h.id })!, /own people/);
+  h.lists.friends.push('Visitor'); assert.equal(w.cast('Visitor', { op: 'release', rune: tome.sid, entry: 0, house: h.id }), null);
+  /* Mark Rune never marks a library */
+  h.lists.friends.length = 0; h.flags.open = true; stand(); hold('magery.45');
+  assert.match(w.cast('Visitor', { op: 'release', rune: tome.sid, entry: 0, house: h.id, name: 'x' } as any)!, /Mark a rune/);
+});

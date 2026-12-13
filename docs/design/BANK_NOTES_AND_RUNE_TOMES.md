@@ -44,6 +44,11 @@ server applies them and journals every change.
   Recall and Gate; `cast { op: 'prep', spell: 'magery.32', tome, entry }` for a charge (journaled `spell.charge`). The page
   hears `combat { k: 'tome', op, msg }` and the inventory.
 
+## Rune libraries (SBX-2)
+
+A rune tome locked down in a house is a rune library: those the house lets use it travel from it, spend its charges and bind
+scrolls into it without carrying it. Rules and protocol in [HOUSING.md](HOUSING.md) section 5.4.
+
 ## Tests
 
 `tests/server/unit/notes-tomes.test.ts` (rules, protocol, counters and journal rows, tome ops, recall and gate to an entry,

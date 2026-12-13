@@ -57,7 +57,7 @@ function castSlot(id, opt) {
    which moving or a blow breaks at no cost; the charge is spent only when the recall goes (prepTick) */
 function chargeCast(sp, c) {
   if (sp.id !== MG.TOME.RECALL) return log('A tome charge works Rune Recall only.', '#ffb070');
-  const t = P.pack.items.find(i => i.uid === +c.u && i.id === 'rune_tome'), why = MG.chargeRefusal(P.pack, t, +c.e); if (why) return log(why, '#ffb070');
+  const t = tomeOf(c.u), why = MG.chargeRefusal(packOfTome(t), t, +c.e); if (why) return log(why, '#ffb070');   // SBX-2: or a rune library
   if (P.held) { log('You let ' + P.held.sp.n + ' go.'); P.held = null; AIM = null; closeMagicPanel(); }
   const delay = stowWeapon(); P.meditating = null;
   P.prep = { sp, t0: GT + delay, t1: GT + delay + sp.prep, x0: P.x, y0: P.y, scroll: true, escrow: { mana: 0, items: [] }, rid: ++CASTID, charge: { u: +c.u, e: +c.e } };
@@ -87,10 +87,10 @@ function wandEnds(pr) {
   armHeld();
 }
 function chargeEnds(pr) {
-  const t = P.pack.items.find(i => i.uid === pr.charge.u && i.id === 'rune_tome'), why = MG.chargeRefusal(P.pack, t, pr.charge.e);
+  const t = tomeOf(pr.charge.u), why = MG.chargeRefusal(packOfTome(t), t, pr.charge.e);   // SBX-2: or a rune library (still in reach)
   if (why) { log(why, '#ffb070'); P.spellReadyAt = GT + MG.RECOVERY; return; }
   P.held = { sp: pr.sp, t0: GT, until: GT + MG.HOLD, scroll: true, rid: pr.rid };
-  if (releaseHeld({ rune: true }, { rune: t.uid, entry: pr.charge.e })) { t.charges = MG.tomeCharges(t) - 1; P.pack.ver++; save(); }
+  if (releaseHeld({ rune: true }, { rune: t.uid, entry: pr.charge.e })) { t.charges = MG.tomeCharges(t) - 1; P.pack.ver++; save(); if (isLib(t)) log(`The library has ${MG.tomeCharges(t)} charge${MG.tomeCharges(t) === 1 ? '' : 's'} left.`, '#b6a68a'); }
   else { P.held = null; AIM = null; P.spellReadyAt = GT + MG.RECOVERY; closeMagicPanel(); }   // refused (blocked, overweight…): the charge is kept
 }
 function interruptPrep(msg) {
@@ -385,7 +385,21 @@ function fieldTick() {
 
 /* ---------- runes: Mark, Recall, Gate ---------- */
 const runes = () => P.pack.items.filter(it => it.id === 'rune');
-const tomes = () => P.pack.items.filter(it => it.id === 'rune_tome');   // UOR-1b
+const tomes = () => P.pack.items.filter(it => it.id === 'rune_tome').concat(libTomes());   // UOR-1b; SBX-2: and the rune libraries in reach
+/* SBX-2, rune libraries (docs/design/HOUSING.md section 5.4): rune tomes locked down in the house you stand in, within
+   SF_HOUSING.LIBRARY.REACH. Online they come from the house's storage view (src/housing-ui.js keeps them in LIB.list, the server
+   decides who may use them); offline from your own house's lock downs. LIB.at: each library tome's { house, sid?, x, y }. */
+const LIB = { list: [], at: new WeakMap() };
+function libTomes() {
+  if (!P || typeof SF_HOUSING === 'undefined') return []; const R = SF_HOUSING.LIBRARY.REACH, near = o => Math.hypot(o.x - P.x, o.y - P.y) <= R;
+  if (typeof ONW !== 'undefined' && ONW) return LIB.list.filter(t => { const o = LIB.at.get(t); return o && near(o); });
+  const h = typeof HO !== 'undefined' && typeof hoInside === 'function' ? HO.list.find(o => hoInside(o, P.x, P.y)) : null; if (!h) return [];
+  const out = []; for (const t of h.things) if (SF_HOUSING.isLibrary(t.it) && near(t)) { if (!LIB.at.has(t.it)) { t.it.uid = SF.newItem('rune_tome').uid; } LIB.at.set(t.it, { house: h.id, x: t.x, y: t.y }); out.push(t.it); }   // a fresh uid: saved lock downs keep the one they had
+  return out;
+}
+const isLib = t => !!t && LIB.at.has(t) && !P.pack.items.includes(t);
+const tomeOf = u => tomes().find(t => t.uid === +u) || null;
+const packOfTome = t => isLib(t) ? { items: [t], ver: 0 } : P.pack;   // MG.chargeRefusal wants the tome in the pack it is given
 function travelCheck(dest) {
   if (P.ghost) return 'Ghosts cannot travel this way.'; if (overweight()) return 'You are carrying too much to travel.'; if (P.rooted > GT) return 'You are rooted in place.';
   if (P.mg && P.mg.travelLock > GT) return `You are locked in combat (${Math.ceil(P.mg.travelLock - GT)} s).`;
@@ -417,7 +431,7 @@ function moveWithFollowers(dest, land) {
   P.armed = false; P.sel = null; FX.push({ k: 'ring', x: P.x, y: P.y, c: '#ffe08a', t0: GT, dur: .8 });
 }
 function runeSpell(sp, uid, M, x) {
-  const it = P.pack.items.find(i => i.uid === +uid && (i.id === 'rune' || i.id === 'rune_tome')); if (!it) { log('Choose one of your runes.', '#ffb070'); return false; }
+  const it = P.pack.items.find(i => i.uid === +uid && i.id === 'rune') || tomeOf(uid); if (!it) { log('Choose one of your runes.', '#ffb070'); return false; }   // SBX-2: tomeOf, a tome in the pack or a rune library in reach
   if (sp.effect === 'travel_preparation') {
     if (it.id !== 'rune') { log('Mark a rune, then put it into your tome.', '#ffb070'); return false; }   // UOR-1b
     if (levelAt(Math.floor(P.x), Math.floor(P.y)) || [T.SD, T.SU].includes(tAt(Math.floor(P.x), Math.floor(P.y)))) { log('This place will not hold a mark.', '#ffb070'); return false; }
@@ -594,7 +608,7 @@ function runePanel() {
   if (!L.length) h += '<p class="warn">You carry no runes. Buy blank runes from the apothecary.</p>';
   for (const it of L) h += `<div class="row"><span class="nm">Rune · ${it.mark ? esc(it.mark.name) : '<span class="note">blank</span>'}</span>${btn('mrune', sp.effect === 'travel_preparation' ? (it.mark ? 'Overwrite' : 'Mark') : 'Use', { u: it.uid }, 'ac')}</div>`;
   for (const t of tomes()) {   // UOR-1b: the places in each rune tome
-    const E = MG.tomeRunes(t); h += `<div class="sec">Rune tome · ${E.length} / ${MG.TOME.RUNES}</div>`;
+    const E = MG.tomeRunes(t); h += `<div class="sec">${isLib(t) ? 'Rune library' : 'Rune tome'} · ${E.length} / ${MG.TOME.RUNES}</div>`;
     if (sp.effect === 'travel_preparation') { h += '<p class="note">A tome is not marked: mark a rune, then put it into the tome.</p>'; continue; }
     if (!E.length) h += '<p class="note">Empty.</p>';
     E.forEach((e, i) => { h += `<div class="row"><span class="nm">${esc(e.name)}</span>${btn('mrune', 'Use', { u: t.uid, e: i }, 'ac')}</div>`; });
@@ -606,8 +620,15 @@ function markPanel() { const it = PANEL_MARK && P.pack.items.find(i => i.uid ===
 function formPanel() { if (!P.held) return null; return ['Borrowed Form', '<p class="note">Choose a shape. Your gear, stats and footprint stay your own.</p>' + MG.FORMS.map(f => btn('mform', cap1(MON[f].n), { f }, 'ac')).join(' ')]; }
 /* UOR-1b: a rune tome's own window (Open on the tome) */
 function tomePanel() {
-  const t = P.pack.items.find(i => i.uid === PANEL_TOME && i.id === 'rune_tome'); if (!t) return null;
+  const t = tomeOf(PANEL_TOME); if (!t) return null;
   const E = MG.tomeRunes(t), c = MG.tomeCharges(t), marked = runes().filter(r => r.mark).length, sc = SF.count(P.pack, MG.SPELL[MG.TOME.RECALL].scroll), u = t.uid;
+  if (isLib(t)) {   // SBX-2: a rune library: travel from it and bind scrolls into it; its places change only once it is released
+    let h = `<p class="note">${E.length} place${E.length === 1 ? '' : 's'} · ${c} / ${MG.TOME.CHARGES} charges. Cast Rune Recall or Rune Gate here and choose a place from the library, or spend one of its charges: Recall with no reagents, mana or Magery. Binding your own Recall scrolls into it is a gift to the house.</p>`;
+    if (sc && c < MG.TOME.CHARGES) h += btn('mtomecharge', `Bind Recall scrolls (${sc})`, { u });
+    if (!E.length) h += '<p class="note">The library holds no places yet.</p>';
+    E.forEach((e, i) => { h += `<div class="row"><span class="nm">${esc(e.name)}</span>${c ? btn('mtomego', 'Recall (charge)', { u, e: i }, 'ac') : ''}</div>`; });
+    return ['Rune library', h];
+  }
   let h = `<p class="note">${E.length} / ${MG.TOME.RUNES} runes · ${c} / ${MG.TOME.CHARGES} charges. Cast Rune Recall or Rune Gate and choose a place from the tome, or spend a charge: Recall with no reagents, mana or Magery.</p>`;
   if (marked) h += btn('mtomeadd', `Put in marked runes (${marked})`, { u }, 'ac') + ' ';
   if (sc && c < MG.TOME.CHARGES) h += btn('mtomecharge', `Bind Recall scrolls (${sc})`, { u });
@@ -655,7 +676,7 @@ function mageryUi() {
     mtomeadd: d => { const t = P.pack.items.find(i => i.uid === +d.u); let n = 0; for (const r of runes().filter(r => r.mark)) { const x = MG.tomeAdd(P.pack, t, r); if (!x.ok) { if (!n) log(x.reason, '#ffb070'); break; } n++; }
       if (n) { log(`${n} rune${n === 1 ? '' : 's'} put into the tome.`, '#ffe08a'); snd('ui.page'); save(); } renderPanel(); },
     mtomeout: d => { const t = P.pack.items.find(i => i.uid === +d.u), r = MG.tomeTake(P.pack, t, +d.e, cap()); log(r.ok ? `You take the rune for ${r.name} out of the tome.` : r.reason, r.ok ? '#ffe08a' : '#ffb070'); if (r.ok) save(); renderPanel(); },
-    mtomecharge: d => { const t = P.pack.items.find(i => i.uid === +d.u), r = MG.tomeCharge(P.pack, t); log(r.ok ? `${r.n} scroll${r.n === 1 ? '' : 's'} bound into the tome (${MG.tomeCharges(t)} charges).` : r.reason, r.ok ? '#ffe08a' : '#ffb070'); if (r.ok) save(); renderPanel(); },
+    mtomecharge: d => { const t = tomeOf(d.u), r = MG.tomeCharge(P.pack, t, isLib(t)); log(r.ok ? `${r.n} scroll${r.n === 1 ? '' : 's'} bound into the tome (${MG.tomeCharges(t)} charges).` : r.reason, r.ok ? '#ffe08a' : '#ffb070'); if (r.ok) save(); renderPanel(); },
     mtomego: d => { closePanel(); castSlot(MG.TOME.RECALL, { charge: { u: d.u, e: d.e } }); }, mmarkok: d => { closePanel(); if (P.held) releaseHeld({ rune: true }, { rune: d.u, confirm: true }); },
     mform: d => { if (P.held) releaseHeld(P, { form: d.f }); }, mgate: stepGate, mcancel: cancelCast,
     /* UOR-7: a wand or a worn charm (the item card's Use button); online castSlot sends it to the server (src/online.js owCast) */

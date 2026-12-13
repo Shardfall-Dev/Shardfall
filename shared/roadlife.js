@@ -113,7 +113,7 @@
     return null;
   };
   /* news of the realm: { k, t (absolute game hours), …detail } → what a crier calls. Kinds:
-     raid {road}, camp {camp}, boss {boss, place}, war {a, b}, murder {victim}, enc {what, near}, expedition {party, place} */
+     raid {road}, camp {camp}, boss {boss, place}, war {a, b}, murder {victim}, enc {what, near}, expedition {party, place}, house {name, near, lib} (SBX-2) */
   RL.newsLine = (n, townName) => {
     switch (n.k) {
       case 'raid': return `Hear ye! Brigands fell upon the merchant's cart on the ${n.road || 'cart road'}! Travel armed!`;
@@ -123,6 +123,7 @@
       case 'murder': return `Murder! ${n.victim || 'An innocent soul'} was slain${n.near ? ' near ' + townName(n.near) : ''}! The guards seek the killer!`;
       case 'enc': return `Travellers report ${n.what} on the road${n.near ? ' near ' + townName(n.near) : ''}! Go in company!`;
       case 'expedition': return `Hear ye! ${n.party || 'A band of adventurers'} is back from ${n.place || 'the deeps'} with tales to tell!`;
+      case 'house': return `Hear ye! ${n.name || 'A house'}${n.near ? ' near ' + townName(n.near) : ''} stands open to all${n.lib ? ', with a rune library for travellers' : ''}! Visitors welcome!`;   // SBX-2: a public house
     }
     return null;
   };
