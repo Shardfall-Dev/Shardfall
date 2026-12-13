@@ -30,6 +30,7 @@ import { auditGround } from './world/ground';
 import { Ledger, openRealm, goldIn } from './world/ledger';
 import { registerGmRoutes } from './gm/routes';
 import { HelpPages } from './gm/pages';   // MP-08d
+import { GuideBook } from './gm/guides';   // UOR-9c
 import { loadRelease, checkSchema } from './release';
 import P = require('../../shared/protocol');
 import adapter = require('../../shared/game-rules-adapter');
@@ -144,7 +145,8 @@ export async function buildApp(cfg: Config, opts: { db?: Db } = {}): Promise<App
   chars.sworn = id => world.bannerHolds(id);   // BW-03: a sworn character is not deleted
   registerCharacterRoutes(app, chars, rules, guards, id => gateway.closeCharacter(id));
   const pages = new HelpPages(db); gateway.attachHelp(pages);   // MP-08d: the help queue
-  registerGmRoutes(app, cfg, db, sessions, guards, gateway, () => living ? [...living.realms.keys()] : [], pages);
+  const guides = new GuideBook(db); gateway.attachGuides(guides);   // UOR-9c: Greenhand guides
+  registerGmRoutes(app, cfg, db, sessions, guards, gateway, () => living ? [...living.realms.keys()] : [], pages, guides);
   gateway.register(app);
 
   /* liveness (v0.81): also false when the world tick has stalled for 5 s, so a host's health check restarts a frozen world.

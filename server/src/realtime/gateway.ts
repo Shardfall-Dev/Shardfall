@@ -75,6 +75,8 @@ import type { Entry as JournalRow } from '../world/ledger';
 import { SHIPS } from '../world/ships';   // UOR-6 step 2
 import { HELP, cleanText, pageRefusal, stuckRefusal, hear, heardFor, pageView, type Heard } from '../world/help';   // MP-08d
 import type { HelpPages, PageWorld } from '../gm/pages';
+import { GUIDE, LINES as GUIDE_LINES, GuideDesk, callRefusal, guideRefusal, stepRefusal, callView, listView, type Call as GuideCall } from '../world/guides';   // UOR-9c
+import type { GuideBook, GuideWorld } from '../gm/guides';
 
 interface Conn {
   id: number; socket: WebSocket; sessionId: string; sessionToken: string; accountId: string; characterId: string | null; realmId: string | null; joining: string | null;
@@ -115,7 +117,7 @@ interface Link { a: Actor; b: Actor; refused?: boolean }   // refused: MP-08h-06
 interface ValueState { busy: boolean; waiting: Array<() => void>; failed: boolean; awaiting: { id?: string; what: string }[]; seen: Map<string, { o: Outcome; what: string; at: number }> }
 const NOTICE = 'Walking, creatures, combat, items, banks and shops are server-authoritative: the server decides where everyone is, what the wildlife does, every blow, every item and every coin, and trades between players.';
 
-export class Gateway implements PageWorld {
+export class Gateway implements PageWorld, GuideWorld {
   private conns = new Set<Conn>();
   private presence = new Map<string, Entry>();
   private nextId = 1;
@@ -129,7 +131,7 @@ export class Gateway implements PageWorld {
   counters = { opened: 0, closed: 0, rejectedUpgrades: 0, takeovers: 0, reconnects: 0, lingered: 0, refused: 0, fencedWrites: 0, releaseRefused: 0,
     refusedFull: 0, refusedAccount: 0, refusedIp: 0, helloTimeouts: 0,
     valueCmds: 0, valueUndone: 0, undoFailed: 0, valueSaved: 0, valueUnsaved: 0, valueLate: 0, valueReplayed: 0, valueRefusedSaving: 0, itemWriteFailures: 0, ackMsTotal: 0, ackMsMax: 0,
-    helpPages: 0, helpStuck: 0 };   // MP-08d: help pages filed, self-help journeys taken
+    helpPages: 0, helpStuck: 0, guideCalls: 0, guideSteps: 0 };   // UOR-9c: calls for a guide, guides' steps to a Greenhand   // MP-08d: help pages filed, self-help journeys taken
 
   constructor(private cfg: Config, private sessions: Sessions, private chars: Characters, private world: World, private log: any, readonly release: Release) {
     world.charterBlocked = id => this.links.has(id);   // MP-08c: a pair write (trade, theft) cannot carry the guilds row
@@ -160,6 +162,15 @@ export class Gateway implements PageWorld {
   attachLedger(ledger: Ledger) { this.ledger = ledger; }
   private pages: HelpPages | null = null;
   attachHelp(pages: HelpPages) { this.pages = pages; }   // MP-08d
+  /* UOR-9c: Greenhand guides. The book says who is a guide (read at the hello) and keeps the steps' audit rows; the desk holds the
+     live calls. A timer ends calls and ways back past their time. */
+  private guides: GuideBook | null = null;
+  readonly guideDesk = new GuideDesk();
+  private guideTimer: NodeJS.Timeout | null = null;
+  attachGuides(book: GuideBook) {
+    this.guides = book;
+    if (!this.guideTimer) { this.guideTimer = setInterval(() => { try { this.guideExpire(); } catch (err) { this.log.error({ err: (err as Error).message }, 'guide desk expiry failed'); } }, 5000); this.guideTimer.unref?.(); }
+  }
   private fenceOf(realmId: string): Fence | null | false { return this.living ? (this.living.fenceFor(realmId) || false) : null; }
   private refusedWrite(e: Error, realmId: string) {
     if (!isFenced(e)) return false;
@@ -755,6 +766,7 @@ export class Gateway implements PageWorld {
       if (why) { this.world.metrics.reject('refused:board'); this.send(c, 'combat', { k: 'refused', what: 'board', reason: why }, m.id, true); }
       return;
     }
+    if (m.type === 'guide') return this.guide(c, m.p as { op: string; text?: string; id?: number }, m.id);   // UOR-9c
     if (m.type === 'help') return this.help(c, m.p as { op: string; cat?: string; text?: string; about?: string }, m.id);   // MP-08d
     if (m.type === 'law') { const why = this.world.report(c.characterId, m.p.id as string); if (why) { this.world.metrics.reject('refused:law'); this.send(c, 'combat', { k: 'refused', what: 'law', reason: why }, m.id, true); } return; }   // the PvP law: a ghost reports a murderer
     if (m.type === 'move') { this.world.input(c.characterId, m.p.inputs as any); return; }
@@ -934,6 +946,7 @@ export class Gateway implements PageWorld {
     c.joining = characterId;
     let ch: Awaited<ReturnType<Characters['snapshot']>> = null, fresh = false;
     let greenhand: unknown;   // the account's Greenhand standing (shared/greenhand.js), read with the character
+    let guide = false;   // UOR-9c: the account is a guide
     try {
       /* SF-QA-018: a character out of the world is read only after its own writes are in; if it leaves the world while it is
          being read (grace over, another character of the account), the read is repeated after that save */
@@ -942,7 +955,7 @@ export class Gateway implements PageWorld {
         if (!this.world.actors.has(characterId) && !(await this.settled(characterId))) break;
         ch = await this.chars.snapshot(c.accountId, characterId, { quarantine: !this.fenced && !this.world.actors.has(characterId) });   // MP-02-05: a load into play sets bad stored items aside (never by a replaced process)
         if (ch && this.ledger && !this.world.actors.has(characterId)) await this.recallRequests(characterId);
-        if (ch && !this.world.actors.has(characterId)) greenhand = await this.chars.greenhandOf(c.accountId);   // the account's Greenhand standing, after the account's other writes (a character still in the world keeps its live one)
+        if (ch && !this.world.actors.has(characterId)) { greenhand = await this.chars.greenhandOf(c.accountId); if (this.guides) guide = await this.guides.isGuide(c.accountId); }   // the account's Greenhand standing, after the account's other writes (a character still in the world keeps its live one)
         fresh = (this.removals.get(characterId) || 0) === gen;
       }
     } finally { c.joining = null; }
@@ -976,7 +989,7 @@ export class Gateway implements PageWorld {
     c.characterId = characterId; c.realmId = ch.realmId;
     const rc = this.chars.rulesCharacter(ch); const ctx = MV.ctxFor(this.chars.SF, rc);
     rc.quests = cleanQuests(this.world.quests, ch.quests);   // MP-05-10: the saved quest state, the build's quests only
-    const { actor, resumed: inWorld } = this.world.add({ characterId, accountId: c.accountId, realmId: ch.realmId, ctx, stam: ch.vitals.stam, greenhand,
+    const { actor, resumed: inWorld } = this.world.add({ characterId, accountId: c.accountId, realmId: ch.realmId, ctx, stam: ch.vitals.stam, greenhand, guide,
       ch: rc, hp: ch.vitals.hp, mana: ch.vitals.mana, ghost: !!ch.ghost, bound: ch.boundShrine, pets: ch.pets, law: (ch as any).law,
       position: ch.position, info: { characterId, name: ch.name, body: ch.body, appearance: ch.appearance, title: ch.title, town: ch.startingTown, equip: wornOf(ch) } });
     this.world.bannerAddress(characterId, c.ip);   // BW-05: the anti-farm address rule (hashed; never kept in the clear)
@@ -1122,6 +1135,117 @@ export class Gateway implements PageWorld {
     this.counters.helpStuck++; this.log.info({ character: id, town: town.name }, 'help: self-help journey to a town');
     this.toChar(id, { k: 'help', ph: 'sent', msg: `You are helped to ${town.name}.` });
   }
+  /* ---------- UOR-9c: Greenhand guides (world/guides.ts, gm/guides.ts, docs/server/GUIDES.md) ----------
+     guide { op: 'call', text } (a Greenhand), 'cancel', 'status'; a guide: 'take' { id }, 'goto', 'return', 'done'. Everyone it
+     concerns hears combat { k: 'guide', ph: 'state', ... } with their whole state; a refusal is combat { k: 'refused', what: 'guide' }. */
+  private guidesIn(realmId: string) { return [...this.presence.values()].filter(n => n.realmId === realmId && n.conn && this.world.actors.get(n.characterId)?.guide); }
+  /* where a Greenhand stands, for a guide: the point and the nearest town's name */
+  private guideWhere(gh: string) { const f = this.world.guideFacts(gh); if (!f) return null; const t = this.world.helpTownOf(gh); return { x: f.x, y: f.y, near: t ? t.name : '' }; }
+  private guideState(id: string, msg?: string, reqId?: string) {
+    const e = this.presence.get(id); if (!e || !e.conn) return;
+    const now = Date.now(), a = this.world.actors.get(id), me = !!(a && a.guide), D = this.guideDesk;
+    const held = D.heldBy(id), back = D.backOf(id, now), w = held ? this.guideWhere(held.gh) : null;
+    const out: Record<string, unknown> = { k: 'guide', ph: 'state', me, call: callView(D.callOf(id), now), guides: this.guidesIn(e.realmId).filter(n => n.accountId !== e.accountId).length };
+    if (me) {
+      out.calls = D.open(e.realmId).filter(c => c.ghAccount !== e.accountId).map(c => listView(c, this.guideWhere(c.gh), now));
+      out.held = held ? { id: held.id, name: held.ghName, text: held.text, went: held.went, ...(w ? { at: [Math.round(w.x * 10) / 10, Math.round(w.y * 10) / 10], near: w.near } : {}) } : null;
+    }
+    if (back) out.back = Math.max(0, Math.ceil((back.until - now) / 1000));
+    if (msg) out.msg = msg;
+    this.send(e.conn, 'combat', out, reqId, true);
+  }
+  /* every guide in the realm sees the list change (a handful of characters: guides are appointed one by one) */
+  private guidesTell(realmId: string, msg?: string, except?: string) { for (const n of this.guidesIn(realmId)) if (n.characterId !== except) this.guideState(n.characterId, msg); }
+  private guide(c: Conn, p: { op: string; text?: string; id?: number }, reqId?: string) {
+    const id = c.characterId!, e = this.presence.get(id), D = this.guideDesk, now = Date.now();
+    const refuse = (reason: string) => { this.world.metrics.reject('refused:guide'); this.send(c, 'combat', { k: 'refused', what: 'guide', reason }, reqId, true); };
+    if (!e || e.conn !== c) return refuse('Not in the world.');
+    if (!this.guides) return refuse('There are no guides on this server.');
+    const f = this.world.guideFacts(id);
+    if (p.op === 'status') return this.guideState(id, undefined, reqId);
+    if (p.op === 'call') {
+      const why = callRefusal(f, !!D.callOf(id), D.recent(id, now), now); if (why) return refuse(why);
+      const text = cleanText(p.text, GUIDE.textMax);
+      const call = D.call({ realmId: e.realmId, gh: id, ghAccount: e.accountId, ghName: e.info.name, text }, now);
+      this.counters.guideCalls++; this.log.info({ character: id, call: call.id }, 'guide: a Greenhand called');
+      const n = this.guidesIn(e.realmId).filter(g => g.accountId !== e.accountId).length;
+      this.guideState(id, n ? `Your call is out: ${n === 1 ? 'one guide is' : n + ' guides are'} in the realm. Keep playing; you will be told who is coming.` : 'No guide is in the realm right now. Your call waits a quarter of an hour; you can also page a Game Master.', reqId);
+      const where = this.guideWhere(id);
+      this.guidesTell(e.realmId, `A Greenhand asks for a guide: ${e.info.name}${where && where.near ? ' near ' + where.near : ''}. Open Help to answer.`, id);
+      return;
+    }
+    if (p.op === 'cancel') {
+      const call = D.callOf(id); if (!call) return refuse(GUIDE_LINES.noCall);
+      D.end(call); this.guideState(id, 'Your call is withdrawn.', reqId);
+      if (call.guide) this.guideState(call.guide, `${call.ghName} no longer needs a guide.`);
+      this.guidesTell(e.realmId, undefined, call.guide || undefined);
+      return;
+    }
+    const gw = guideRefusal(f); if (gw) return refuse(gw);
+    if (p.op === 'take') {
+      const r = D.take(Number(p.id), { id, account: e.accountId, name: e.info.name, realmId: e.realmId });
+      if ('why' in r) return refuse(r.why);
+      this.log.info({ character: id, call: r.id, greenhand: r.gh }, 'guide: a call taken');
+      this.guideState(r.gh, `${e.info.name}, a guide, is on the way. Their name is marked as a guide's.`);
+      this.guideState(id, `You guide ${r.ghName}. Walk to them, or step to their side once.`, reqId);
+      this.guidesTell(e.realmId, undefined, id);
+      return;
+    }
+    if (p.op === 'done') {
+      const held = D.heldBy(id); if (!held) return refuse(GUIDE_LINES.noHeld);
+      D.end(held); this.guideState(id, `Thank you for guiding ${held.ghName}.`, reqId);
+      this.guideState(held.gh, `${e.info.name} has finished guiding you. Call again whenever you need a hand.`);
+      this.guidesTell(e.realmId, undefined, id);
+      return;
+    }
+    if (p.op === 'goto') {
+      const held = D.heldBy(id); if (!held) return refuse(GUIDE_LINES.noHeld);
+      if (held.went) return refuse(GUIDE_LINES.wentAlready);
+      if (D.stepsOf(e.accountId, now) >= GUIDE.stepsPerHour) return refuse(GUIDE_LINES.stepsHour);
+      const to = this.world.guideFacts(held.gh); if (!to) return refuse(GUIDE_LINES.gone);
+      const why = stepRefusal(f!, to) || this.world.guideHouseRefusal(id, to.x, to.y); if (why) return refuse(why);
+      const from = { realmId: e.realmId, x: f!.x, y: f!.y, until: now + GUIDE.returnMs };
+      if (!this.world.helpMove(id, to.x + 0.8, to.y + 0.8)) return refuse(GUIDE_LINES.noPlace);
+      D.stepped(held, from, now); this.counters.guideSteps++;
+      this.log.info({ character: id, call: held.id, greenhand: held.gh }, 'guide: stepped to a Greenhand');
+      void this.guides.note(e.accountId, 'guide.goto', { characterId: id, greenhand: held.gh, call: held.id, from: [Math.round(from.x), Math.round(from.y)], to: [Math.round(to.x), Math.round(to.y)] }).catch(err => this.log.warn({ err: (err as Error).message }, 'guide step audit failed'));
+      this.guideState(id, `You step to ${held.ghName}'s side. You may step back within ${Math.round(GUIDE.returnMs / 60000)} minutes.`, reqId);
+      this.guideState(held.gh, `${e.info.name}, your guide, is beside you.`);
+      return;
+    }
+    if (p.op === 'return') {
+      const back = D.backOf(id, now); if (!back || back.realmId !== e.realmId) return refuse(GUIDE_LINES.noReturn);
+      const why = stepRefusal(f!, null) || this.world.guideHouseRefusal(id, back.x, back.y); if (why) return refuse(why);
+      if (!this.world.helpMove(id, back.x, back.y)) return refuse(GUIDE_LINES.noPlace);
+      D.backs.delete(id); this.counters.guideSteps++;
+      void this.guides.note(e.accountId, 'guide.return', { characterId: id, to: [Math.round(back.x), Math.round(back.y)] }).catch(err => this.log.warn({ err: (err as Error).message }, 'guide step audit failed'));
+      this.guideState(id, 'You step back to where you were.', reqId);
+      return;
+    }
+  }
+  /* a character leaves the world (or its player is gone): its call ends, the call it guides waits again */
+  private guideLeave(id: string) {
+    const e = this.presence.get(id), realm = e ? e.realmId : null;
+    const { ended, released } = this.guideDesk.leave(id);
+    if (ended && ended.guide) this.guideState(ended.guide, `${ended.ghName} has left the world. The call is over.`);
+    if (released) this.guideState(released.gh, 'Your guide has left the world. Your call waits for another guide.');
+    if ((ended || released) && realm) this.guidesTell(realm, undefined, id);
+  }
+  private guideExpire() {
+    const gone: GuideCall[] = this.guideDesk.expire(Date.now()); const realms = new Set<string>();
+    for (const c of gone) { realms.add(c.realmId); this.guideState(c.gh, 'No guide could come in time. Your call has ended; call again or page a Game Master.'); if (c.guide) this.guideState(c.guide, `The call from ${c.ghName} has ended.`); }
+    for (const r of realms) this.guidesTell(r);
+  }
+  /* gm/guides.ts: a Game Master changed an account's standing. A revoked guide lets go of the call it held. */
+  setGuide(accountId: string, on: boolean): number {
+    const n = this.world.setGuide(accountId, on);
+    for (const e of this.presence.values()) if (e.accountId === accountId) {
+      if (!on) { const held = this.guideDesk.heldBy(e.characterId); if (held) { this.guideDesk.release(held); this.guideState(held.gh, 'Your guide was called away. Your call waits for another guide.'); } }
+      this.guideState(e.characterId);
+      this.guidesTell(e.realmId, undefined, e.characterId);
+    }
+    return n;
+  }
   /* GM side (gm/pages.ts) */
   noticeList(realm: string) { return this.world.gmNotices(realm); }   // UOR-9b: gm/notices.ts
   noticeRemove(realm: string, id: number) { return this.world.gmNoticeRemove(realm, id); }
@@ -1152,6 +1276,7 @@ export class Gateway implements PageWorld {
     const e = c.characterId ? this.presence.get(c.characterId) : null;
     if (!e || e.conn !== c) return;                        // taken over, or never joined
     e.conn = null; this.stopStuck(e.characterId, null);   // MP-08d: a journey waiting needs its player
+    this.guideLeave(e.characterId);   // UOR-9c: a call or a guide needs its player
     if (c.noGrace) return this.removeEntry(e);
     /* D-05: resting safely, a sign-out leaves at once and a dropped connection keeps only the reconnect grace; anywhere else the
        character lingers in the world for the linger time, attackable, whether the player left, signed out or lost the line */
@@ -1168,6 +1293,7 @@ export class Gateway implements PageWorld {
   private removeEntry(e: Entry) {
     if (e.graceTimer) clearTimeout(e.graceTimer);
     this.stopStuck(e.characterId, null);   // MP-08d: a journey waiting ends with the character's time in the world
+    this.guideLeave(e.characterId);   // UOR-9c
     if (this.presence.get(e.characterId) !== e) return;
     this.presence.delete(e.characterId);
     const a = this.world.remove(e.characterId);
@@ -1319,6 +1445,7 @@ export class Gateway implements PageWorld {
   stats() { return { connections: this.conns.size, present: this.presence.size, inWorld: this.world.actors.size, tick: this.world.tick, ...this.counters }; }
   /* stop: tell everyone, close every connection, and save where every character stands */
   async shutdown() {
+    if (this.guideTimer) { clearInterval(this.guideTimer); this.guideTimer = null; }   // UOR-9c
     if (this.heartbeat) clearInterval(this.heartbeat); if (this.sessionCheck) clearInterval(this.sessionCheck); if (this.saver) clearInterval(this.saver); this.stopHousePass();
     if (this.retryTimer) { clearTimeout(this.retryTimer); this.retryTimer = null; }
     for (const id of [...this.stuck.keys()]) this.stopStuck(id, null);   // MP-08d

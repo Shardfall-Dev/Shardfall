@@ -101,7 +101,7 @@ function npHostile(m) {
 function npRel(e) {
   const owned = e !== P && (e.kind === 'pet' || e.kind === 'ally' || !!e.summon || e.owner === P), human = e === P || e.kind === 'npc' || e.kind === 'remote', d = e.kind === 'mon' ? MON[e.type] : null;
   return NPL.relation({ self: e === P, kind: e.kind, owned, summon: !!e.summon, hireling: e.kind === 'ally', noto: human && !owned ? (notoOf(e) || 'innocent') : null,
-    hostile: !!d && npHostile(e), boss: !!(d && d.boss), hidden: e === P && !!P.hidden, ghost: !!e.ghost && e !== P, greenhand: e === P ? ghActive() : e.kind === 'remote' && !!e.gh, guild: typeof owGuildStanding === 'function' ? owGuildStanding(e) : null });   // MP-08c: guildmates and allies green, enemies orange
+    hostile: !!d && npHostile(e), boss: !!(d && d.boss), hidden: e === P && !!P.hidden, ghost: !!e.ghost && e !== P, greenhand: e === P ? ghActive() : e.kind === 'remote' && !!e.gh, guide: e === P ? typeof owGuideMe === 'function' && owGuideMe() : e.kind === 'remote' && !!e.gd, guild: typeof owGuildStanding === 'function' ? owGuildStanding(e) : null });   // MP-08c: guildmates and allies green, enemies orange
 }
 
 /* ---------- log ---------- */

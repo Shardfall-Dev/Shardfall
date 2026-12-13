@@ -75,3 +75,4 @@ flow `tests/e2e/online_flow.py` (Report from the target frame on a phone, page s
 ## Open
 
 - Jail / GM teleport of any character to any place, and a GM "invisible" mode, wait for in-world GM powers online.
+- Greenhands can also call a **guide** (a trusted player a GM appointed) from the same window: [GUIDES.md](GUIDES.md).
