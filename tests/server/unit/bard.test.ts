@@ -193,3 +193,24 @@ test('Provocation failing turns both on the bard; playing reveals a hidden bard'
   assert.equal(songs(out, a).at(-1).msg, BARD_LINES.provokeFail);
   for (const o of cs) { assert.equal(o.target, a.nid); assert.equal(o.state, 'stalk'); }
 });
+
+/* SBX-15: Discordance, Enticement's second song (after the era): one creature, a boss too, fights worse for a while */
+test('Discordance: protocol, the numbers, one creature weakened for a while; once at a time; a failure turns it on the bard', () => {
+  const ok = (p: any) => P.parseClient(JSON.stringify({ v: P.PROTOCOL_VERSION, type: 'bard', p })).ok;
+  assert.ok(ok({ op: 'discord', nid: 4 })); assert.ok(!ok({ op: 'discord' })); assert.ok(!ok({ op: 'discord', nid: 4, nid2: 5 }));
+  assert.equal(B.discordPct(0), .04); assert.ok(Math.abs(B.discordPct(100) - .28) < 1e-9); assert.equal(B.discordPct(120), .28); assert.equal(B.discordFor(80), 18);
+  assert.deepEqual(JSON.parse(JSON.stringify(SF.SK.discordStats({ atk: 50, def: 40, dmg: [10, 20] }, .2, 30))), { atk: 40, def: 32, ar: 24, dmg: [8, 16] });
+  const { w, out, a, p, cs } = scene([['orc', 4, 0], ['orc', -5, 0]]);
+  const [orc, other] = cs; const world = w as any; const d0 = world.dv(orc);
+  assert.equal(d0, orc.d, 'no discord: the species itself');
+  rolls([true, true], () => assert.equal(w.bard('Lyra', { op: 'discord', nid: orc.nid }), null));
+  const m = songs(out, a).at(-1); assert.equal(m.msg, BARD_LINES.discorded(orc.d.n)); assert.equal(m.pct, 23); assert.equal(m.dur, 18);
+  assert.ok(orc.discord && Math.abs(orc.discord.until - p.now - 18) < .1);
+  const d1 = world.dv(orc); assert.ok(d1.atk < (orc.d.atk || 40) && d1.def < (orc.d.def || 30) && d1.dmg[1] <= (orc.d.dmg || [4, 7])[1], 'attack, defence and blows fall');
+  const cd = world.bardCds.get('Lyra'); assert.ok(cd.discord > world.now, 'its own cool-down'); cd.discord = 0; cd.busy = 0;   // the orcs would end the bard meanwhile
+  assert.equal(w.bard('Lyra', { op: 'discord', nid: orc.nid }), BARD_LINES.already(orc.d.n), 'once at a time');
+  orc.discord!.until = p.now - .01; assert.equal(world.dv(orc), orc.d, 'it wears off'); assert.equal(orc.discord, undefined);
+  cd.discord = 0; cd.busy = 0; other.state = 'idle'; other.target = 0;
+  rolls([true, false], () => assert.equal(w.bard('Lyra', { op: 'discord', nid: other.nid }), null));
+  assert.equal(songs(out, a).at(-1).msg, BARD_LINES.discordFail); assert.equal(other.target, a.nid); assert.equal(other.discord, undefined);
+});

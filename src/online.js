@@ -2562,22 +2562,24 @@ function owLockNews(p) {
 const OW_HIDE_ABIL = { hide: 'hide', stealth: 'stealth' }, OW_HIDE_SKILL = { hiding: 'hide', stealth: 'stealth' };
 /* ---------- MP-05-08c: the bard's songs (server/src/world/bard.ts). The server checks Musicianship and the bardic skill, calms,
    lures and provokes its creatures; the page picks the creatures and shows what it is told. */
-const OW_BARD_ABIL = { play: 'play', peace: 'peace', entice: 'entice', provoke: 'provoke' }, OW_BARD_SKILL = { musicianship: 'play', peacemaking: 'peace', enticement: 'entice', provocation: 'provoke' };
+const OW_BARD_ABIL = { play: 'play', peace: 'peace', entice: 'entice', provoke: 'provoke', discordance: 'discord' }, OW_BARD_SKILL = { musicianship: 'play', peacemaking: 'peace', enticement: 'entice', provocation: 'provoke' };
 const owWildMon = e => e.kind === 'mon' && e.online && !e.ownedBy && alive(e) && !(MON[e.type] && MON[e.type].boss);
 function owBard(op) {
   if (P.ghost) return log('Ghosts cannot do that.', '#ffb070');
   if (!SF.count(P.pack, 'lute')) return log('You need an instrument (a reed lute from the provisioner).', '#ffb070');
   if (op === 'play' || op === 'peace') return owSend('bard', { op });
   if (op === 'entice') return pickTarget('Tap the creature to lure.', owWildMon, m => owSend('bard', { op, nid: m.nid }));
+  if (op === 'discord') return pickTarget('Tap the creature to unsettle.', e => e.kind === 'mon' && e.online && !e.ownedBy && alive(e), m => owSend('bard', { op, nid: m.nid }));   // SBX-15: a boss too
   pickTarget('Tap the creature to provoke.', owWildMon, a => pickTarget(`Tap the creature to set the ${(MON[a.type] || {}).n || 'creature'} against.`, e => owWildMon(e) && e !== a, b => owSend('bard', { op, nid: a.nid, nid2: b.nid }), false), false);
 }
 function owSongNews(p) {
-  if (p.k === 'bard') { if (p.msg) log(p.msg, !p.ok ? (p.op === 'provoke' ? '#ff8a6a' : '#a8a8a8') : p.op === 'provoke' ? '#ff9a6a' : p.op === 'play' || p.op === 'entice' ? '#c8e0ff' : '#9fd0ff'); return; }
+  if (p.k === 'bard') { if (p.msg) log(p.msg, !p.ok ? (p.op === 'provoke' ? '#ff8a6a' : '#a8a8a8') : p.op === 'provoke' ? '#ff9a6a' : p.op === 'play' || p.op === 'entice' ? '#c8e0ff' : p.op === 'discord' ? '#d8a0ff' : '#9fd0ff'); return; }
   const a = owEnt(p.a); if (!a) return;
-  try { sndAt(p.op === 'provoke' ? 'bard.provoke' : p.op === 'entice' ? 'bard.discord' : 'bard.lullaby', a, { gain: p.op === 'play' ? .6 : 1 }); } catch (e) { }
+  try { sndAt(p.op === 'provoke' ? 'bard.provoke' : p.op === 'entice' || p.op === 'discord' ? 'bard.discord' : 'bard.lullaby', a, { gain: p.op === 'play' ? .6 : 1 }); } catch (e) { }
   if (!p.ok) return;
   if (p.op === 'peace') { FX.push({ k: 'ring', x: a.x, y: a.y, c: '#9fd0ff', t0: GT, dur: 1 }); for (const n of p.mons || []) { const m = owEnt(n); if (m) floater(m.x, m.y, 'calmed', '#9fd0ff'); } if (a === P) P.armed = false; }
   else if (p.op === 'entice') { const m = owEnt(p.t); if (m) floater(m.x, m.y, 'enticed', '#c8e0ff'); }
+  else if (p.op === 'discord') { const m = owEnt(p.t); if (m) floater(m.x, m.y, 'discord', '#d8a0ff'); }
   else if (p.op === 'provoke') { const m = owEnt(p.t); if (m) floater(m.x, m.y, 'provoked!', '#ff9a6a'); }
 }
 function owHide(op) { if (P.ghost) return log('Ghosts cannot do that.', '#ffb070'); owSend('hide', { op }); }
@@ -2657,7 +2659,12 @@ function owPetNews(p, t) {
   if (p.ph === 'unseen') { log(cap1(nm) + ' cannot see you.'); return; }
   if (p.ph === 'balked') { log(cap1(nm) + ' looks at you and winces.'); return; }
   if (p.ph === 'released') { if (P.sel === t) P.sel = null; log(cap1(nm) + ' is released into the wild.'); return; }
-  if (p.ph === 'died') { if (P.sel === t) P.sel = null; log(cap1(nm) + ' has died.', '#ff6a5a'); return; }
+  if (p.ph === 'died') { if (P.sel === t) P.sel = null; log(p.ghost && p.msg ? p.msg : cap1(nm) + ' has died.', p.ghost ? '#c8b0ff' : '#ff6a5a'); return; }
+  /* SBX-14: bonding and a bonded pet's spirit (the offline lines: feedPet, killMon, TASKS.revive, freeSpirit) */
+  if (p.ph === 'bonded') { if (t) floater(t.x, t.y, 'bonded', '#ffe08a'); if (p.msg) log(p.msg, '#ffe08a'); return; }
+  if (p.ph === 'reviving') { P.task = { kind: 'owrevive', online: true, label: 'Calling ' + nm + ' back', t0: GT, t1: GT + (p.dur || SF.SK.BOND.time), still: true, x0: P.x, y0: P.y }; return; }
+  if (p.ph === 'revived') { if (P.task && P.task.kind === 'owrevive') P.task = null; if (p.msg) log(p.msg, p.ok ? '#ffe08a' : '#a8a8a8'); return; }
+  if (p.ph === 'freed') { if (p.msg) log(p.msg, '#c8b0ff'); return; }
   if (p.ph === 'pack') { owPackNews(p, t); return; }   // UOR-5b
   /* MP-05-07b: feeding, loyalty, Veterinary, Animal Lore, Herding (the offline lines: feedPet, petLoyaltyTick, TASKS.vet, loreUse, herdUse) */
   if (p.loyal !== undefined && t) t.loyal = p.loyal;
@@ -2673,10 +2680,11 @@ function owPetNews(p, t) {
 }
 /* MP-05-07b: Treat, Feed, Animal Lore and Herding on the selected creature (the offline abilities pick by tap; online the selection
    is the target, as for Tame). Treat and Feed take your selected pet, else your only one. */
-const OW_PET_CARE = new Set(['vet', 'feed', 'lore', 'herd']);
+const OW_PET_CARE = new Set(['vet', 'feed', 'lore', 'herd', 'callpet', 'freepet']);   // SBX-14: callpet / freepet, a bonded pet's spirit
 function owPetCare(id) {
   if (P.ghost) return log('Ghosts cannot do that.', '#ffb070');
   const t = P.sel;
+  if (id === 'callpet' || id === 'freepet') return owSend('pet', { op: id === 'callpet' ? 'revive' : 'free' });
   if (id === 'vet' || id === 'feed') {
     const mine = ents.filter(e => e.kind === 'pet' && e.online && !e.gone && e.hp > 0 && !e.foreign), p = t && t.kind === 'pet' && !t.foreign ? t : mine.length === 1 ? mine[0] : null;   // MP-05-06b: never someone else's summon
     if (!p) return log(id === 'vet' ? 'Select the pet to treat.' : 'Select the pet to feed.', '#9fd0ff');

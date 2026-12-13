@@ -59,7 +59,7 @@ SF.SKILL_DEFS = [
   ['cartography', 'Cartography', 'misc', 1, 'craft', 0, [], [0, .75, .75], [0, .5, .5], 'live', 'Draw maps with a mapmaker\'s pen, and decode treasure maps.'],
   ['cooking', 'Cooking', 'trade', 0, 'craft', 0, [], [0, 2, 3], [0, .5, .5], 'live', 'Cook meat, fish and meals over a fire.'],
   ['detectinghidden', 'Detecting Hidden', 'thief', 1, 'self', 10, [], [0, .4, .6], [0, 0, 1], 'live', 'Search the area around you for hidden creatures and traps. Range grows with skill.'],
-  ['enticement', 'Enticement', 'bard', 1, 'creature', 10, ['musicianship'], [0, .25, .25], [0, .5, .5], 'live', 'Lure a creature to you with music: it leaves what it was doing and comes to listen.'],
+  ['enticement', 'Enticement', 'bard', 1, 'creature', 10, ['musicianship'], [0, .25, .25], [0, .5, .5], 'live', 'Lure a creature to you with music: it leaves what it was doing and comes to listen. Its second song, Discordance, unsettles one creature (a boss too) so it attacks, defends and hits worse for a while.'],
   ['evaluatingintelligence', 'Evaluating Intelligence', 'magic', 1, 'creature', 1, [], [0, 0, 1], [0, 0, 1], 'live', 'Raises the damage of your spells. Use it on a creature to judge its intelligence and mana.'],
   ['healing', 'Healing', 'misc', 0, 'none', 0, ['anatomy'], [.6, .6, .8], [0, .5, .5], 'live', 'First Aid with bandages: heal wounds; cure poison at 60 Healing and 60 Anatomy; resurrect another player at 80 and 80.'],
   ['fishing', 'Fishing', 'wild', 0, 'ground', 0, [], [.5, .5, 0], [0, .5, .5], 'live', 'Fish open water with a rod. Skilled anglers sometimes pull up more than fish.'],
@@ -873,7 +873,7 @@ SF.itemDamage = (it, o) => { const w = SF.weaponOf(it); if (!w) return null; con
   const lo = Math.max(0, w.dmg[0] + add), hi = Math.max(0, w.dmg[1] + add);
   return { base: [w.dmg[0], w.dmg[1]], quality: q, metal: mb, metalName: m, magic: mg, wear, add, range: [lo, hi], worn: [lo * wear, hi * wear], avg: (lo + hi) / 2 * wear }; };
 SF.weaponSkillName = it => { const w = SF.weaponOf(it); return w ? SF.SKILL[w.skill].n : ''; };
-SF.BARD = { prep: 1.25, cd: 8, shared: 2, range: 8, lullaby: 5, discord: .15, discordFor: 8, provoke: 8 };
+SF.BARD = { prep: 1.25, cd: 8, shared: 2, range: 8, lullaby: 5, provoke: 8 };   // legacy numbers; Discordance is SF.SK.BARD.discordFor / discordPct (SBX-15)
 SF.SEARCH = { wind: .8, cd: 5, radius: s => 4 + 4 * s / 100 };
 SF.SHADOW_STEPS = s => 2 + Math.floor(s / 20);
 SF.APPRAISE_TIME = .75;

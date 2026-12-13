@@ -8,6 +8,10 @@
 # Mounts (UOR-5c, src/mounts.js): a stablemaster sells a riding horse; ridden it leaves the world and is saved on the character, the
 # rider's pace is a foot run, the Dismount button shows, a heavy blow throws the rider and death unseats it (the horse waits, told to
 # stay), a pack horse is not ridden.
+# Pet depth (SBX-14) and Discordance (SBX-15), after the era: a kind fills 1-3 of five control slots and a new pet must fit; a pet
+# two hours with its owner bonds at its next meal; a bonded pet that dies leaves its spirit (saved on the character, still a
+# follower), which a vet with 80 / 80 calls back with a bandage or which can be let go; Discordance (Enticement's second song) lowers a
+# creature's attack, defence, armour and blows for a while; the target frame's Lullaby / Entice / Provoke / Discord buttons work.
 # usage: python3 tests/pet-smoke/run.py Shardfall_vX.Y.html [/path/to/chrome]
 import sys, os
 from playwright.sync_api import sync_playwright
@@ -114,6 +118,41 @@ RIDE = """() => { const S = __SF, P = S.P, out = {}, SK = S.SF.SK, D = S.stableD
   w.x = P.x + .8; w.y = P.y; P.sel = w; S.rideMount(w); out.ghostRefused = !P.mount;
   S.setRng(null);
   return out; }"""
+DEPTH = """() => { const S = __SF, P = S.P, out = {}, SK = S.SF.SK, { addEnt, MON } = S.stableDev;
+  for (const e of S.ents.slice()) if (e.kind === 'pet' || e.kind === 'corpse') S.rmEnt(e); P.mount = null; P.petGhosts = []; P.ghost = false; P.hp = S.SF.maxHp(P);
+  const sk = (k, v) => { P.skills[k] = Object.assign(P.skills[k] || { lock: 'up' }, { v: v * 10 }); };
+  const pet = (type, extra) => addEnt(Object.assign({ kind: 'pet', type, name: 'your ' + MON[type].n, x: P.x + .8, y: P.y, hp: MON[type].hp, max: MON[type].hp, state: '', home: { x: P.x, y: P.y }, sect: P.sect || 0, ward: 0, order: 'follow', slots: 1, target: null, loyal: SK.LOYALTY.max, fedAt: S.GT, bondAt: S.GT, bonded: false }, extra || {}));
+  const orig = SK.check, pass = v => { SK.check = () => ({ success: v, learn: null }); }, back = () => { SK.check = orig; };
+  // control slots
+  pet('dire_wolf'); pet('giant_spider'); out.slots = S.petCount() === 5;
+  sk('animaltaming', 100); sk('animallore', 100); const wild = S.ents.find(e => e.kind === 'mon' && !e.gone && e.hp > 0);
+  const rat = addEnt(Object.assign({}, wild, { type: 'rat', kind: 'mon', x: P.x + 1, y: P.y + .5, hp: MON.rat.hp, max: MON.rat.hp, target: null, state: 'idle', sp: null, id: 98001 }));
+  P.task = null; S.tameStart(rat); out.slotRefused = !P.task && S.LOG.some(l => /too many followers/.test(l.t || l));
+  for (const e of S.ents.slice()) if (e.kind === 'pet') S.rmEnt(e); S.rmEnt(rat);
+  // bonding
+  const b = pet('boar'); S.SF.addItem(P.pack, S.SF.newItem('marshroot', 3)); S.feedPet(b); out.tooSoon = !b.bonded;
+  b.bondAt = S.GT - SK.BOND.secs - 1; const sd0 = S.saveData().pets.find(p => p.type === 'boar'); out.bondSaved = !!sd0 && sd0.bond === SK.BOND.secs;
+  S.feedPet(b); out.bonded = b.bonded === true && S.saveData().pets.find(p => p.type === 'boar').bd === 1;
+  S.killMon(b, null); out.ghost = b.gone !== false && P.petGhosts.length === 1 && P.petGhosts[0].type === 'boar' && S.petCount() === 1;
+  out.ghostSaved = (S.saveData().char.petGhosts || []).length === 1;
+  sk('veterinary', 50); P.task = null; S.reviveStart(); out.reviveNeedsSkill = !P.task;
+  sk('veterinary', 90); sk('animallore', 90); P.pack.items = P.pack.items.filter(i => i.id !== 'bandage'); S.reviveStart(); out.reviveNeedsBandage = !P.task;
+  S.SF.addItem(P.pack, S.SF.newItem('bandage', 2)); S.reviveStart(); out.reviving = !!P.task && P.task.kind === 'revive';
+  S.setRng(() => 0); pass(true); const t = P.task; P.task = null; S.TASKS.revive(t); back(); S.setRng(null);
+  const nb = S.ents.find(e => e.kind === 'pet' && !e.gone && e.type === 'boar'); out.revived = !!nb && nb.bonded && P.petGhosts.length === 0 && nb.hp === Math.max(1, Math.round(MON.boar.hp * SK.BOND.hp)) && S.SF.count(P.pack, 'bandage') === 1;
+  S.killMon(nb, null); S.freeSpirit(); out.freed = P.petGhosts.length === 0 && S.petCount() === 0;
+  const u = pet('boar'); S.killMon(u, null); out.unbondedGone = P.petGhosts.length === 0;
+  // Discordance
+  sk('musicianship', 100); sk('enticement', 100); if (!S.SF.count(P.pack, 'lute')) S.SF.addItem(P.pack, S.SF.newItem('lute', 1));
+  const orc = addEnt(Object.assign({}, wild, { type: 'orc', kind: 'mon', x: P.x + 2, y: P.y, hp: MON.orc.hp, max: MON.orc.hp, target: null, state: 'idle', sp: null, id: 98002, discord: null }));
+  const f0 = S.fighter(orc); P.bardReady = 0; P.cdA = {}; pass(true); S.discordUse(orc); back();
+  const f1 = S.fighter(orc); out.discorded = !!orc.discord && f1.atk < f0.atk && f1.def < f0.def && f1.range[1] <= f0.range[1] && Math.abs(orc.discord.pct - SK.BARD.discordPct(100)) < 1e-9;
+  P.bardReady = 0; P.cdA = {}; const n0 = S.LOG.length; S.discordUse(orc); out.once = S.LOG.slice(n0).some(l => /already in discord/.test(l.t || l));
+  orc.discord.until = S.GT - 1; out.wearsOff = S.fighter(orc).atk === f0.atk;
+  // the target frame's bard buttons name real abilities
+  out.buttons = ['peace', 'entice', 'provoke', 'discordance', 'callpet', 'freepet'].every(i => !!S.ABIL[i]);
+  S.rmEnt(orc);
+  return out; }"""
 errs = []; fails = 0
 with sync_playwright() as p:
   b = p.chromium.launch(executable_path=chrome, args=['--no-sandbox']); pg = b.new_page(viewport={'width': 1280, 'height': 720})
@@ -132,6 +171,9 @@ with sync_playwright() as p:
   out = pg.evaluate(RIDE)
   for k in ['forSale', 'bought', 'packNotRidden', 'far', 'mounted', 'button', 'pace', 'follower', 'saved', 'dismounted', 'lightStays', 'thrown', 'death', 'ghostRefused']:
     ok = out.get(k) is True; fails += not ok; print(('ok   ' if ok else 'FAIL ') + 'mounts: ' + k)
+  out = pg.evaluate(DEPTH)
+  for k in ['slots', 'slotRefused', 'tooSoon', 'bondSaved', 'bonded', 'ghost', 'ghostSaved', 'reviveNeedsSkill', 'reviveNeedsBandage', 'reviving', 'revived', 'freed', 'unbondedGone', 'discorded', 'once', 'wearsOff', 'buttons']:
+    ok = out.get(k) is True; fails += not ok; print(('ok   ' if ok else 'FAIL ') + 'pet depth: ' + k + ('' if ok else ' ' + str(out)))
   for e in errs: fails += 1; print('FAIL page error: ' + e)
   b.close()
 print('ALL PASS' if not fails else f'{fails} FAILED'); sys.exit(1 if fails else 0)

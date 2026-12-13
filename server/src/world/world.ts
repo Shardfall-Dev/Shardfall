@@ -34,7 +34,7 @@ import MV = require('../../../shared/movement');
 import GH = require('../../../shared/greenhand');   // the Greenhand standing (docs/design/GREENHAND.md)
 import type { Terrain } from './terrain';
 import { Metrics } from '../metrics';
-import { Population, type Creature, type CreatureHost, type PlayerView, type PopulationData, type Clock } from './creatures';
+import { Population, type Creature, type Species, type CreatureHost, type PlayerView, type PopulationData, type Clock } from './creatures';
 import type { SimApi, SimIds, SimRng } from '../../../shared/game-rules-adapter';
 import adapter = require('../../../shared/game-rules-adapter');
 import { characterSwing, type PvpResult } from './combat';   // PvP (docs/design/PVP_LAW.md)
@@ -62,7 +62,7 @@ import { SUMMON, SUMMONERS, summonSpawner, bossStage, bossCall, inPool, type Cal
 import { FIX, FX_EMPTY, fixtureRefusal, fixtureReward, fixtureWakes, fixtureOmen, fxSpawner, type FixtureState } from './fixtures';
 import { CHEST, chestKey, trapRoll, chestLoot, springTrap, chestRefusal, trapPower, type ChestState } from './chests';
 import { DIG, TRAP as TMAP_TRAP, tmapSpawner, mapSpot, newMap, creatureMap, decodeRefusal, digMap, digStill, levelOf, chestTier, treasureLoot, validSpot, type MapMaker, type TreasureRow } from './treasure';
-import { PET, BITE, tameMin, tameRefusal, beastBlow, cleanRows, cleanStabled, type StabledRow, isPackBeast, packCap, petSpot, petLimit, type PetRow, type PetOrder, type PetState, CARE, loyaltyAt, petFood, HUNGRY_FOR, loreReport, herdDiff, hasCrook } from './pets';
+import { PET, BITE, tameMin, tameRefusal, beastBlow, cleanRows, cleanStabled, type StabledRow, isPackBeast, packCap, petSpot, petLimit, type PetRow, type PetOrder, type PetState, CARE, loyaltyAt, petFood, HUNGRY_FOR, loreReport, herdDiff, hasCrook, followerSlots } from './pets';
 import { CONJURE, CONJURE_EFFECTS, typeOf as conjType, speciesOf as conjSpecies, stateOf as conjState, slotsUsed, summonRefusal, pickVictim, boltOf, banishChance, type Victim } from './conjure';   // MP-05-06b, the summons
 import { CONTAINERS, CONTAINER_EFFECTS, chestAt, chestSpell, unsealed, runeBurst } from './containers';   // MP-05-06b, the containers group
 import { FIELDS, FIELD_EFFECTS, fieldPlan, solidList, segAt, fieldPayload, touch, solidKind, type Field } from './fields';   // MP-05-06b, the fields group
@@ -102,7 +102,7 @@ import { safeRest, type Rest } from './logout';   // D-05: leaving the world as 
 import { CAMPING, carveBlade, NO_BLADE, rollSkin, carvable, nearTree, fireSpot, ownFire, type CampFire } from './camping';   // MP-05-04b / MP-05-05b
 import { HIDE, REVEAL, stealthRefusal, walkQuiet, type Quiet, type Hiding } from './stealth';   // MP-05-08a
 import { LORE, LORE_NAME, LORE_FAIL, BEG_LINES, SPIRIT_LINE, pickOf, anatomyLine, evalLine, armsLoreRefusal, armsLoreLine, tasteRefusal, tasteLine, magicName, appraiseLine, forensicBodyLine, forensicLockLine, remainsWho, killerOf, purseNow, type Appraisal, type BegPurse } from './lore';   // MP-05-08d
-import { BARD, BARD_LINES, DISPLAY, SKILL_OF, bardDiff, bardRange, bardWindow, freshCd, hasInstrument, type BardCd, type BardOp } from './bard';   // MP-05-08c
+import { BARD, BARD_LINES, DISPLAY, SKILL_OF, bardDiff, bardRange, bardWindow, freshCd, hasInstrument, discordSpecies, type BardCd, type BardOp } from './bard';   // MP-05-08c
 import { HUMANOID, THEFT, THEFT_LINES, rollPack, stealPick, packView, thiefRefusal } from './theft';   // MP-05-08b
 import { TRACK, TRACK_KINDS, TRACK_LINES, creatureKind, nearest, freshTrack, type TrackKind, type TrackState, type Sighting } from './tracking';   // UOR-1e
 import { BOX, BOX_LINES, boxOf, boxRefusal, boxPower, springDamage, type BoxJob } from './locks';   // UOR-1e
@@ -432,6 +432,7 @@ export class World {
   private conjured = new Set<Creature>();
   /* MP-05-07b: a Veterinary treatment under way, and when Animal Lore and Herding may be used again (by character id) */
   private vets = new Map<string, { nid: number; realm: string; t1: number; cure: boolean }>();
+  private revives = new Map<string, { row: string; realm: string; t1: number; x0: number; y0: number }>();   // SBX-14: a pet's spirit being called back
   private careCd = new Map<string, { lore: number; herd: number }>();
   private bardCds = new Map<string, BardCd>();   // MP-05-08c: the bard's songs' cool-downs by character (a reconnect keeps them)
   private thiefCds = new Map<string, { snoop: number; steal: number }>();   // MP-05-08b: Snooping and Stealing cooldowns by character (a reconnect keeps them)
@@ -445,7 +446,7 @@ export class World {
   private sink: Sink = () => {};
   readonly viewRadius: number;
   stats = { houses: 0, housePasses: 0, housesFallen: 0, houseWeeksPaid: 0, houseUpkeepGold: 0, houseDebtsSettled: 0, housePrepaid: 0, housesPlaced: 0, housesRefused: 0, housesDemolished: 0, housesTransferred: 0, houseDoors: 0, houseEjects: 0, houseEdits: 0, houseStores: 0, houseItemsLoaded: 0, houseItemsSkipped: 0, errors: 0, lastTickAt: 0, ticks: 0, overruns: 0, lastStepMs: 0, maxStepMs: 0, totalStepMs: 0, inputsApplied: 0, inputsDropped: 0, stairs: 0, doors: 0, doorsRefused: 0, travels: 0, gatesOpened: 0, gateSteps: 0, voyages: 0, fieldsRaised: 0, fieldsDispelled: 0, inputsLate: 0, actors: 0, creatures: 0, creaturesActive: 0, creatureMs: 0, townsfolk: 0, guards: 0, guardKills: 0, entersDeferred: 0,
-    groundUnsaved: 0, groundDecayed: 0, groundDecayedItems: 0, groundDecayedGold: 0, commandsUndone: 0, undoFailed: 0, strokes: 0, nodesRefilled: 0, crafts: 0, repairs: 0, picks: 0, searches: 0, creaturesFound: 0, creaturesUnveiled: 0, veils: 0, unveiled: 0, hideTries: 0, loreUses: 0, begged: 0, meditations: 0, hidden: 0, revealed: 0, peopleFound: 0, trapsFound: 0, trapsDisarmed: 0, chestsOpened: 0, mapsDropped: 0, mapsDecoded: 0, treasuresDug: 0, wrecks: 0, serpents: 0, trapsSprung: 0, mimicsWoken: 0, levers: 0, fixturesUsed: 0, fixturesBack: 0, fixturesWoke: 0, summoned: 0, floods: 0, floodBurns: 0, tamed: 0, petsDied: 0, petPvp: 0, petsFed: 0, petsWild: 0, vetTreated: 0, lores: 0, herded: 0, conjured: 0, banished: 0, conjuredFaded: 0, drillsRisen: 0, drillsGone: 0, carved: 0, kindling: 0, firesLit: 0, campsMade: 0, campsCleared: 0, creatureBites: 0, creatureKills: 0, tradesOpened: 0, tradesDone: 0, songs: 0, calmed: 0, enticed: 0, provoked: 0, snoops: 0, snoopsFailed: 0, steals: 0, stolen: 0, stolenFromPeople: 0, thievesCaught: 0, tracks: 0, locksTurned: 0, boxesDisarmed: 0, partiesFormed: 0, partyJoins: 0, guildsFounded: 0, guildJoins: 0, guildsEnded: 0, guildWars: 0, guildWarsEnded: 0, petsStabled: 0, petsClaimed: 0, petsBought: 0, packMoves: 0, packsDropped: 0, shipsSunk: 0, shipsCarryFail: 0, wearied: 0, wearyEnded: 0, bannerKills: 0, bannerKillsVoid: 0, standardSteals: 0, standardMoves: 0, townsTaken: 0, vendorsPlaced: 0, vendorSales: 0, vendorWages: 0, vendorsQuit: 0, vendorsDismissed: 0, petsTraded: 0, housesTraded: 0, mountsRidden: 0, ridersThrown: 0 };
+    groundUnsaved: 0, groundDecayed: 0, groundDecayedItems: 0, groundDecayedGold: 0, commandsUndone: 0, undoFailed: 0, strokes: 0, nodesRefilled: 0, crafts: 0, repairs: 0, picks: 0, searches: 0, creaturesFound: 0, creaturesUnveiled: 0, veils: 0, unveiled: 0, hideTries: 0, loreUses: 0, begged: 0, meditations: 0, hidden: 0, revealed: 0, peopleFound: 0, trapsFound: 0, trapsDisarmed: 0, chestsOpened: 0, mapsDropped: 0, mapsDecoded: 0, treasuresDug: 0, wrecks: 0, serpents: 0, trapsSprung: 0, mimicsWoken: 0, levers: 0, fixturesUsed: 0, fixturesBack: 0, fixturesWoke: 0, summoned: 0, floods: 0, floodBurns: 0, tamed: 0, petsDied: 0, petPvp: 0, petsFed: 0, petsWild: 0, vetTreated: 0, lores: 0, herded: 0, conjured: 0, banished: 0, conjuredFaded: 0, drillsRisen: 0, drillsGone: 0, carved: 0, kindling: 0, firesLit: 0, campsMade: 0, campsCleared: 0, creatureBites: 0, creatureKills: 0, tradesOpened: 0, tradesDone: 0, songs: 0, calmed: 0, enticed: 0, provoked: 0, snoops: 0, snoopsFailed: 0, steals: 0, stolen: 0, stolenFromPeople: 0, thievesCaught: 0, tracks: 0, locksTurned: 0, boxesDisarmed: 0, partiesFormed: 0, partyJoins: 0, guildsFounded: 0, guildJoins: 0, guildsEnded: 0, guildWars: 0, guildWarsEnded: 0, petsStabled: 0, petsClaimed: 0, petsBought: 0, packMoves: 0, packsDropped: 0, shipsSunk: 0, shipsCarryFail: 0, wearied: 0, wearyEnded: 0, bannerKills: 0, bannerKillsVoid: 0, standardSteals: 0, standardMoves: 0, townsTaken: 0, vendorsPlaced: 0, vendorSales: 0, vendorWages: 0, vendorsQuit: 0, vendorsDismissed: 0, petsTraded: 0, housesTraded: 0, mountsRidden: 0, ridersThrown: 0, petsBonded: 0, petsGhosted: 0, petsRevived: 0, discorded: 0 };
 
   constructor(public terrain: Terrain | null, opts: { viewRadius?: number; creatures?: CreatureOpts | null; combat?: CombatOpts | null; economy?: EconomyData | null; resources?: ResourceData | null; townsfolk?: TownsfolkData | null } = {}) {
     this.viewRadius = opts.viewRadius || P.VIEW_RADIUS; this.creatureOpts = opts.creatures || null;
@@ -718,6 +719,7 @@ export class World {
       // 1a'''. pet treatments finish, pets grow hungry (MP-05-07b)
       if (this.vets.size) for (const a of this.actors.values()) if (this.vets.has(a.characterId)) this.guard('vet', () => this.vetStep(a), () => { this.vets.delete(a.characterId); });
       if (this.petLive.size && this.tick % 20 === 15) this.guard('loyalty', () => this.loyaltyStep());
+      if (this.revives.size) for (const a of this.actors.values()) if (this.revives.has(a.characterId)) this.guard('revive', () => this.reviveStep(a), () => { this.revives.delete(a.characterId); });   // SBX-14
       // 1b. creatures
       if (this.populations.size) { const c0 = performance.now(); let act = 0; for (const p of this.populations.values()) { this.guard('creatures', () => p.step()); act += p.stats.active; } this.stats.creaturesActive = act; this.stats.creatures = this.creatureCount(); this.stats.creatureMs += performance.now() - c0; }
       // 1b'. townsfolk walk their day (MP-04-02)
@@ -920,7 +922,7 @@ export class World {
     const dx = c.s.x - a.s.x, dy = c.s.y - a.s.y, l = Math.hypot(dx, dy) || 1; a.s.sect = MV.facing(a.s.sect, dx / l, dy / l) ?? a.s.sect; a.changed = true;
     // MP-05-02b: what the weapon's innate numbers read from this swing (game.js swingAt / applyBlow)
     const ix = { dist: dd, moving: c.speed > .5 || p.now - (c.movedAt ?? -99) < 1, hpFrac: c.hp / Math.max(1, c.max), beast: c.d.cls === 'animal', opening: () => SF.PROC.openingHit(a, c, now) };
-    const r = playerSwing(SF, a.ch, c.d, c.ward, this.crng, now, 'c' + c.nid, { cd: this.procCd(a), interval, fx: c, fxNow: p.now }, Object.assign(ix, { ar: wardOf(c.mg, p.now) }));
+    const r = playerSwing(SF, a.ch, this.dv(c), c.ward, this.crng, now, 'c' + c.nid, { cd: this.procCd(a), interval, fx: c, fxNow: p.now }, Object.assign(ix, { ar: wardOf(c.mg, p.now) }));
     if (!r.hit && w.inn && w.inn.missRecover) a.sw.t -= interval * w.inn.missRecover;   // the katana recovers faster from a miss
     this.learned(a, r.learned); this.wornOut(a, r.worn, r.broke);
     if (w.ammo) {   // the arrow lands a second later (SF.ARCHERY.flight)
@@ -1126,7 +1128,7 @@ export class World {
     /* MP-05-06b: Rebounding Armor meets a creature's own melee blow (game.js applyBlow: not a bolt, not a ranged creature's shot) */
     const mx: any = this.blowMods(c, a); if (!dmg && !c.d.ranged) mx.ward = (v: number) => reboundHit(SF, a.mg as Wards, v, this.now);
     const soft = !dmg && c.practice ? c.practice.soft : null;   // MP-05-10: a practice creature hits for less (game.js monStrike m.soft)
-    const r = creatureBlow(SF, dmg || soft ? Object.assign({}, c.d, { dmg: dmg || soft }) : c.d, a.ch, this.crng, this.now, 'c' + c.nid, cw, { cd: c.pcd || (c.pcd = SF.PROC.newCd()), fx: a, mana: a.mana }, mx);   // a boss's bolt: its own damage range (MP-05-09)
+    const r = creatureBlow(SF, dmg || soft ? Object.assign({}, this.dv(c), { dmg: dmg || soft }) : this.dv(c), a.ch, this.crng, this.now, 'c' + c.nid, cw, { cd: c.pcd || (c.pcd = SF.PROC.newCd()), fx: a, mana: a.mana }, mx);   // a boss's bolt: its own damage range (MP-05-09)
     a.lastCombat = this.now;
     const hpAfter = Math.max(0, Math.ceil(a.hp - r.dmg)), rb = r.rebound;
     this.event(a.realmId, a.s.x, a.s.y, { k: !r.hit ? 'miss' : r.parried ? 'parry' : 'hit', a: c.nid, t: a.nid, dmg: r.dmg, hp: hpAfter, region: r.region || undefined, proc: r.proc || undefined, absorbed: rb ? rb.absorbed : undefined });
@@ -1549,6 +1551,12 @@ export class World {
      ward, and for the areas spell { a, t: anchor, id, x, y, r, hexed | warded: [nid], amt | armor, dur }. The character whose stats
      changed hears combat { k: 'status', ... } (magic.ts statusOf). */
   private creatureMg(c: Creature) { return c.mg || (c.mg = {}); }
+  /* SBX-15: a creature's species as its blows read it: under Discordance its attack, defence, armour and damage are lower (bard.ts) */
+  private dv(c: Creature): Species {
+    const g = c.discord; if (!g) return c.d;
+    const p = this.populations.get(c.realmId); if (!p || p.now >= g.until) { c.discord = undefined; return c.d; }
+    return discordSpecies(this.SF, c.d, g.pct);
+  }
   private blowMods(c: Creature, a: Actor) {
     const p = this.populations.get(c.realmId), pn = p ? p.now : 0, SF = this.SF;
     return { acc: monAcc(SF, c.mg, pn), mul: monRawMul(SF, c.mg, pn), ar: wardOf(a.mg, this.now) };
@@ -3527,7 +3535,7 @@ export class World {
     const ch = this.guardFighter(), w = weaponOf(SF, ch).w, mx = SF.maxStam(ch);
     if (!g.sw) g.sw = { t: -1e9, ready: true }; SF.swingTick(g.sw, now, mx, w, ch.dex, mx); if (!g.sw.ready) return;
     SF.swingSpend(g.sw, now);
-    const r = playerSwing(SF, ch, c.d, c.ward, this.crng, now, 'c' + c.nid, undefined, { dist: dd, moving: c.speed > .5, hpFrac: c.hp / Math.max(1, c.max), ar: wardOf(c.mg, p.now) });
+    const r = playerSwing(SF, ch, this.dv(c), c.ward, this.crng, now, 'c' + c.nid, undefined, { dist: dd, moving: c.speed > .5, hpFrac: c.hp / Math.max(1, c.max), ar: wardOf(c.mg, p.now) });
     if (r.ward) c.ward = Math.max(0, c.ward - r.ward);
     const hpAfter = Math.max(0, c.hp - r.dmg), x = c.s.x, y = c.s.y, sect = c.s.sect, d = c.d, type = c.type, bag = c.bag;
     this.event(g.realmId, x, y, { k: r.hit ? 'hit' : 'miss', a: g.nid, t: c.nid, dmg: r.dmg, hp: hpAfter, max: c.max, w: 'Polearm' });
@@ -3677,7 +3685,7 @@ export class World {
   get petsOn() { return !!(this.SF && this.creatureOpts && this.terrain); }
   pet(characterId: string, cmd: { op: string; nid?: number; at?: number; x?: number; y?: number; item?: string; qty?: number }): string | null {
     const a = this.actors.get(characterId); if (!a || !a.ch || !this.petsOn) return 'Pets are not online on this server.';
-    if (cmd.op === 'stop') { if (this.tames.has(characterId)) this.endTame(a, null); if (this.vets.has(characterId)) this.endVet(a, null); return null; }
+    if (cmd.op === 'stop') { if (this.tames.has(characterId)) this.endTame(a, null); if (this.vets.has(characterId)) this.endVet(a, null); if (this.revives.has(characterId)) this.endRevive(a, null); return null; }
     if (a.ghost) return 'You cannot do that now.';
     if (cmd.op === 'tame') return this.tameStart(a, cmd.nid as number);
     if (cmd.op === 'feed') return this.feedPet(a, cmd.nid as number);   // MP-05-07b
@@ -3687,15 +3695,24 @@ export class World {
     if (cmd.op === 'release') return this.releasePet(a, cmd.nid as number);
     if (cmd.op === 'pack' || cmd.op === 'load' || cmd.op === 'unload') return this.packOp(a, cmd);   // UOR-5b
     if (cmd.op === 'ride' || cmd.op === 'dismount') return this.rideOp(a, cmd);   // UOR-5c
+    if (cmd.op === 'revive') return this.reviveStart(a);   // SBX-14: call the first spirit back
+    if (cmd.op === 'free') return this.freeSpirit(a);       // SBX-14: let the first spirit go
     return this.petCommand(a, cmd.op as PetOrder, cmd.nid, cmd.at);
   }
   /* the character's live pets, and its rows refreshed from them (what the position save writes) */
   livePets(a: Actor): Creature[] { const out: Creature[] = []; for (const c of this.petLive.values()) if (c.pet!.owner === a.characterId) out.push(c); return out; }
   petRows(a: Actor): PetRow[] | undefined {
     if (!a.pets) return undefined;
-    for (const c of this.livePets(a)) { const r = a.pets.find(o => o.id === c.pet!.row); if (r) { r.hp = Math.max(1, Math.ceil(c.hp)); r.x = rnd2(c.s.x); r.y = rnd2(c.s.y); r.order = c.pet!.order === 'stay' ? 'stay' : 'follow'; r.loyal = c.pet!.loyal; r.fedAgo = Math.max(0, Math.round(this.now - (c.pet!.fedAt ?? this.now))); if (c.pet!.pack) r.pack = c.pet!.pack; } }   // UOR-5b: the pack is the live one
+    for (const c of this.livePets(a)) { const r = a.pets.find(o => o.id === c.pet!.row); if (r) { r.hp = Math.max(1, Math.ceil(c.hp)); r.x = rnd2(c.s.x); r.y = rnd2(c.s.y); r.order = c.pet!.order === 'stay' ? 'stay' : 'follow'; r.loyal = c.pet!.loyal; r.fedAgo = Math.max(0, Math.round(this.now - (c.pet!.fedAt ?? this.now))); if (c.pet!.pack) r.pack = c.pet!.pack; this.bondRow(c, r); } }   // UOR-5b: the pack is the live one
     return a.pets;
   }
+  /* SBX-14: a live pet's bond written onto its row (seconds in the world with its owner, capped; bonded) and read back as state */
+  private bondRow(c: Creature, r: PetRow) {
+    const pt = c.pet!; if (c.summon) return;
+    if (pt.bonded) { r.bd = 1; delete r.bond; return; }
+    const secs = Math.max(0, Math.round(this.now - (pt.bondAt ?? this.now))); if (secs > 0) r.bond = Math.min(secs, this.SF.SK.BOND.secs);
+  }
+  private bondState(r: { bond?: number; bd?: 1 }) { return { bondAt: this.now - (r.bond || 0), bonded: r.bd === 1 }; }
   /* what the character's pets column holds: the live rows (petRows) and, UOR-5a, the stabled ones (pets.ts StabledRow) */
   savedPets(a: Actor): (PetRow | StabledRow)[] | undefined {
     const live = this.petRows(a); if (!live) return undefined;
@@ -3710,8 +3727,9 @@ export class World {
     for (const r of rows) {
       if (r.rd && a.ghost) { delete r.rd; r.order = 'stay'; }   // UOR-5c: a ghost does not ride: the horse waits beside it
       if (r.rd) { a.pets.push(r); a.ch.mount = r.type; continue; }   // UOR-5c: in the saddle, out of the world
+      if (r.gh) { a.pets.push(r); continue; }   // SBX-14: a spirit stays with its owner, out of the world
       const at = petSpot(r, a.s.x, a.s.y, (x, y) => p.petStand(x, y), taken);
-      const c = p.petAt(r.type, at.x, at.y, r.hp, { owner: a.characterId, ownerName: a.info.name, row: r.id, order: r.order, tgt: 0, ready: 0, loyal: r.loyal, fedAt: this.now - (r.fedAgo || 0), ...(r.pack ? { pack: r.pack } : {}) }, r.id);
+      const c = p.petAt(r.type, at.x, at.y, r.hp, { owner: a.characterId, ownerName: a.info.name, row: r.id, order: r.order, tgt: 0, ready: 0, loyal: r.loyal, fedAt: this.now - (r.fedAgo || 0), ...this.bondState(r), ...(r.pack ? { pack: r.pack } : {}) }, r.id);
       if (c) { r.id = c.id; c.pet!.row = c.id; this.petLive.set(c.nid, c); if (r.pack) stamp(this.SF, r.pack, new Set(allItems(a.ch).map((i: any) => i.sid))); }   // UOR-5b: a pack's ids never share one with the character's
       a.pets.push(r);   // one that cannot stand anywhere near stays on the character and comes back next time
     }
@@ -3725,7 +3743,7 @@ export class World {
     if (this.tames.has(a.characterId)) return 'You are already taming.';
     const SF = this.SF, k = c.sp.key, called = k.startsWith('sm:') || k.startsWith('fx:') || k.startsWith('mimic:');
     const why = tameRefusal(SF, { type: c.type, d: c.d, owned: !!c.pet, called, dist: Math.hypot(c.s.x - a.s.x, c.s.y - a.s.y), los: p.los(a.s.x, a.s.y, c.s.x, c.s.y),
-      skill: SF.SK.value(a.ch, 'animaltaming'), angry: c.target === a.nid && c.state !== 'idle' && c.state !== 'return', pets: (a.pets || []).length, cdLeft: (this.tameCd.get(a.characterId) ?? -1e9) - this.now });
+      skill: SF.SK.value(a.ch, 'animaltaming'), angry: c.target === a.nid && c.state !== 'idle' && c.state !== 'return', pets: followerSlots(SF, a.pets), cdLeft: (this.tameCd.get(a.characterId) ?? -1e9) - this.now });
     if (why) return why;
     if (a.task) this.endTask(a, null); if (a.craft) this.endCraft(a, null); if (a.pick) this.endPick(a, null); if (this.vets.has(a.characterId)) this.endVet(a, null);   // one task at a time (game.js P.task)
     this.tameCd.set(a.characterId, this.now + PET.tameCd);
@@ -3747,7 +3765,7 @@ export class World {
     if (!p || !c || c.dead || c.pet) return this.endTame(a, 'The creature is gone.');
     if (Math.hypot(c.s.x - a.s.x, c.s.y - a.s.y) > SF.TAME.range + .5) return this.endTame(a, 'You are too far away to continue taming.');
     if (c.target === a.nid && c.state !== 'idle' && c.state !== 'return') return this.endTame(a, 'The animal is too angry to continue taming.');
-    if ((a.pets || []).length >= petLimit(SF)) return this.endTame(a, `You already keep ${petLimit(SF)} pets.`);
+    { const full = SF.SK.slotRefusal(followerSlots(SF, a.pets), c.type); if (full) return this.endTame(a, full); }   // SBX-14: control slots
     this.tames.delete(a.characterId); c.held = 0;
     let ok = false;
     try {
@@ -3764,7 +3782,7 @@ export class World {
       this.sink(a, 'combat', { k: 'pet', ph: 'failed', t: c.nid, angry: bit || undefined }); return;
     }
     const row: PetRow = { id: c.id, type: c.type, hp: Math.ceil(c.hp), order: 'follow', x: rnd2(c.s.x), y: rnd2(c.s.y), loyal: SF.SK.LOYALTY.max, fedAgo: 0 };
-    p.adopt(c, { owner: a.characterId, ownerName: a.info.name, row: c.id, order: 'follow', tgt: 0, ready: 0, loyal: row.loyal, fedAt: this.now });
+    p.adopt(c, { owner: a.characterId, ownerName: a.info.name, row: c.id, order: 'follow', tgt: 0, ready: 0, loyal: row.loyal, fedAt: this.now, bondAt: this.now, bonded: false });
     (a.pets || (a.pets = [])).push(row); this.petLive.set(c.nid, c); a.dirty = true; this.stats.tamed++;
     this.questHappened(a, { type: 'tame', mon: c.type });   // Stage 5 (game.js tame): A Gentle Hand
     this.sink(a, 'combat', { k: 'pet', ph: 'tamed', t: c.nid, type: c.type });
@@ -3835,7 +3853,7 @@ export class World {
     const p = this.populations.get(a.realmId), taken = (x: number, y: number) => { for (const o of this.petLive.values()) if (o.realmId === a.realmId && Math.hypot(o.s.x - x, o.s.y - y) < .45) return true; return false; };
     if (p) {
       const at = petSpot({ ...row, x: -1, y: -1 }, a.s.x, a.s.y, (x, y) => p.petStand(x, y), taken);
-      const c = p.petAt(row.type, at.x, at.y, row.hp, { owner: a.characterId, ownerName: a.info.name, row: row.id, order: row.order, tgt: 0, ready: 0, loyal: row.loyal, fedAt: this.now - (row.fedAgo || 0) }, row.id);
+      const c = p.petAt(row.type, at.x, at.y, row.hp, { owner: a.characterId, ownerName: a.info.name, row: row.id, order: row.order, tgt: 0, ready: 0, loyal: row.loyal, fedAt: this.now - (row.fedAgo || 0), ...this.bondState(row) }, row.id);
       if (c) { row.id = c.id; c.pet!.row = c.id; this.petLive.set(c.nid, c); row.x = rnd2(c.s.x); row.y = rnd2(c.s.y); }   // one that cannot stand anywhere near stays on the character and comes back next time (petsIn)
     }
     if (why === 'thrown') this.stats.ridersThrown++;
@@ -3882,6 +3900,70 @@ export class World {
     this.petLive.delete(c.nid); this.conjured.delete(c); c.dead = true; const p = this.populations.get(c.realmId); if (p) p.banish(c);
     if (a && a.pets && !c.summon) { a.pets = a.pets.filter(r => r.id !== c.pet!.row); a.dirty = true; }   // a summon was never saved
   }
+  /* ---------- SBX-14: bonded pets (src/skills.js SK.BOND, docs/server/PETS.md) ----------
+     A bonded pet that dies leaves the world but keeps its row with gh: 1 (its spirit: still a follower, filling its slots, written
+     with the character). pet { op: 'revive' } calls the first spirit back: a bandage, 80 real Veterinary and 80 real Animal Lore,
+     SK.BOND.time seconds standing still, then Veterinary and Animal Lore checked (0-120) and SK.vetChance; it comes back beside its
+     owner with SK.BOND.hp of its health. pet { op: 'free' } lets the first spirit go. The owner hears combat { k: 'pet', ph: 'died',
+     ghost: true } | 'reviving' | 'revived' | 'freed'. */
+  private ghostPet(a: Actor, c: Creature) {
+    this.petRows(a); const row = a.pets!.find(r => r.id === c.pet!.row)!;
+    this.packDrop(a, c);   // UOR-5b: its pack is anyone's, as for any pet that dies
+    this.petLive.delete(c.nid); c.dead = true; const p = this.populations.get(c.realmId); if (p) p.banish(c);
+    row.gh = 1; row.hp = 1; row.order = 'follow'; row.x = -1; row.y = -1; delete row.rd; a.dirty = true; this.stats.petsGhosted++;
+    if (this.revives.size) for (const [id, v] of this.revives) if (v.row === row.id) this.revives.delete(id);
+    this.sink(a, 'combat', { k: 'pet', ph: 'died', t: c.nid, type: c.type, ghost: true, msg: this.SF.SK.BOND_LINES.ghost('your ' + c.d.n.toLowerCase()) });
+  }
+  private reviveStart(a: Actor): string | null {
+    const SF = this.SF, L = SF.SK.BOND_LINES, row = a.pets && a.pets.find(r => r.gh === 1); if (!row) return L.none;
+    if (this.revives.has(a.characterId)) return 'You are already calling a spirit back.';
+    const why = SF.SK.reviveRefusal(SF.SK.base(a.ch, 'veterinary'), SF.SK.base(a.ch, 'animallore'), SF.count(a.ch.pack, 'bandage')); if (why) return why;
+    if (this.tames.has(a.characterId)) this.endTame(a, null); if (this.vets.has(a.characterId)) this.endVet(a, null);
+    this.revives.set(a.characterId, { row: row.id, realm: a.realmId, t1: this.now + SF.SK.BOND.time, x0: a.s.x, y0: a.s.y });
+    this.sink(a, 'combat', { k: 'pet', ph: 'reviving', type: row.type, dur: SF.SK.BOND.time });
+    return null;
+  }
+  private endRevive(a: Actor, why: string | null) { this.revives.delete(a.characterId); this.sink(a, 'combat', why ? { k: 'pet', ph: 'revived', ok: false, msg: why } : { k: 'pet', ph: 'revived', ok: false }); }
+  private reviveStep(a: Actor) {
+    const v = this.revives.get(a.characterId)!; if (a.ghost || !a.ch || a.realmId !== v.realm) return this.endRevive(a, null);
+    if (Math.hypot(a.s.x - v.x0, a.s.y - v.y0) > PET.still) return this.endRevive(a, 'You stop calling the spirit.');
+    if (this.now < v.t1) return;
+    this.revives.delete(a.characterId);
+    const SF = this.SF, L = SF.SK.BOND_LINES, row = a.pets && a.pets.find(r => r.id === v.row && r.gh === 1), p = this.populations.get(a.realmId), sp = this.creatureOpts!.data.species;
+    if (!row || !p || !sp[row.type]) return this.endRevive(a, L.none);
+    const band = a.ch.pack.items.find((i: any) => i && i.id === 'bandage'); if (!band) return this.endRevive(a, 'You have no bandage left.');
+    let ok = false;
+    try {
+      const why = this.command(a.characterId, () => {
+        const ch = a.ch, before = { str: ch.str, dex: ch.dex, int: ch.int }, learned: Learned[] = [];
+        this.moved = []; this.useUp(a, band);
+        let pass = true;
+        for (const k of ['veterinary', 'animallore']) { const r = SF.SK.check(ch, k, 0, 120, { rng: this.rng, now: this.now, target: 'revive', locks: ch.statLocks }); note(SF, ch, before, k, r.learn, learned); if (!r.success) pass = false; }
+        if (learned.length) this.learned(a, learned);
+        ok = pass && this.crng() < SF.SK.vetChance(SF.SK.value(ch, 'veterinary'));
+        if (this.ledger) this.ledger.character(a.characterId, { realm: a.realmId, op: 'pet.vet', moves: {}, items: this.moved, detail: { pet: row.id, revive: ok } });
+        this.moved = []; this.inventoryChanged(a, true);
+        return null;
+      });
+      if (why) return this.endRevive(a, why);
+    } catch (e) { if (!(e instanceof UndoFailed)) throw e; this.onUndoFailed(a.characterId, e); return; }
+    if (!ok) { this.sink(a, 'combat', { k: 'pet', ph: 'revived', ok: false, msg: L.fail }); return; }
+    const taken = (x: number, y: number) => { for (const o of this.petLive.values()) if (o.realmId === a.realmId && Math.hypot(o.s.x - x, o.s.y - y) < .45) return true; return false; };
+    const hp = Math.max(1, Math.round(sp[row.type].hp * SF.SK.BOND.hp)), at = petSpot({ ...row, x: -1, y: -1 }, a.s.x, a.s.y, (x, y) => p.petStand(x, y), taken);
+    const c = p.petAt(row.type, at.x, at.y, hp, { owner: a.characterId, ownerName: a.info.name, row: row.id, order: 'follow', tgt: 0, ready: 0, loyal: row.loyal, fedAt: this.now - (row.fedAgo || 0), bondAt: this.now, bonded: true, ...(isPackBeast(SF, row.type) ? { pack: [] } : {}) }, row.id);
+    if (!c) return this.endRevive(a, 'There is no room here for your pet.');
+    delete row.gh; row.hp = hp; row.id = c.id; c.pet!.row = c.id; this.petLive.set(c.nid, c); row.x = rnd2(c.s.x); row.y = rnd2(c.s.y); if (row.pack) row.pack = [];
+    a.dirty = true; this.stats.petsRevived++;
+    this.sink(a, 'combat', { k: 'pet', ph: 'revived', ok: true, t: c.nid, type: row.type, msg: L.back('your ' + sp[row.type].n.toLowerCase()) });
+  }
+  private freeSpirit(a: Actor): string | null {
+    const SF = this.SF, L = SF.SK.BOND_LINES, row = a.pets && a.pets.find(r => r.gh === 1); if (!row) return L.none;
+    if (this.revives.has(a.characterId)) this.endRevive(a, null);
+    a.pets = a.pets!.filter(r => r !== row); a.dirty = true;
+    const sp = this.creatureOpts!.data.species, n = 'your ' + ((sp[row.type] && sp[row.type].n) || row.type).toLowerCase();
+    this.sink(a, 'combat', { k: 'pet', ph: 'freed', type: row.type, msg: L.freed(n) });
+    return null;
+  }
   /* ---------- MP-05-07b: feeding and loyalty, Veterinary, Animal Lore, Herding (server/src/world/pets.ts CARE) ----------
      pet { op: 'feed', nid } feeds a pet of yours; pet { op: 'vet', nid } bandages one (3 s; pet { op: 'stop' } ends it); pet {
      op: 'lore', nid } studies any creature; pet { op: 'herd', nid, x, y } sends a wild animal to a spot. The owner hears combat
@@ -3915,6 +3997,10 @@ export class World {
     if (why) return why;
     c.pet!.loyal = SF.SK.LOYALTY.max; c.pet!.fedAt = this.now; a.dirty = true; this.stats.petsFed++;
     this.sink(a, 'combat', { k: 'pet', ph: 'fed', t: c.nid, food, loyal: c.pet!.loyal });
+    const pt = c.pet!; if (!c.summon && SF.SK.bondReady(this.now - (pt.bondAt ?? this.now), !!pt.bonded)) {   // SBX-14: the meal that seals the bond
+      pt.bonded = true; const row = a.pets && a.pets.find(r => r.id === pt.row); if (row) { row.bd = 1; delete row.bond; }
+      this.stats.petsBonded++; this.sink(a, 'combat', { k: 'pet', ph: 'bonded', t: c.nid, type: c.type, msg: SF.SK.BOND_LINES.bonded('your ' + c.d.n.toLowerCase()) });
+    }
     return null;
   }
   /* vetStart: a bandage on a hurt or poisoned pet of yours, 3 s. The bandage is used when the treatment lands. */
@@ -4017,7 +4103,7 @@ export class World {
   /* a creature's blow at a pet (game.js strikeOne on a pet): the species against the species; a pet at 0 is gone (killMon: no remains) */
   private creatureHitsPet(c: Creature, pc: Creature, dmg?: number[]) {
     if (pc.dead) return; const p = this.populations.get(pc.realmId); if (!p) return;
-    const r = beastBlow(this.SF, dmg ? Object.assign({}, c.d, { dmg }) : c.d, pc.d, this.crng, { acc: monAcc(this.SF, c.mg, p.now), mul: monRawMul(this.SF, c.mg, p.now), ar: wardOf(pc.mg, p.now) }), hpAfter = Math.max(0, Math.ceil(pc.hp - r.dmg));
+    const r = beastBlow(this.SF, dmg ? Object.assign({}, this.dv(c), { dmg }) : this.dv(c), pc.d, this.crng, { acc: monAcc(this.SF, c.mg, p.now), mul: monRawMul(this.SF, c.mg, p.now), ar: wardOf(pc.mg, p.now) }), hpAfter = Math.max(0, Math.ceil(pc.hp - r.dmg));
     this.event(pc.realmId, pc.s.x, pc.s.y, { k: r.hit ? 'hit' : 'miss', a: c.nid, t: pc.nid, dmg: r.dmg, hp: hpAfter, max: pc.max });
     if (!r.hit || r.dmg <= 0) return;
     if (hpAfter <= 0) this.event(pc.realmId, pc.s.x, pc.s.y, { k: 'death', t: pc.nid, by: c.nid, name: pc.d.n });
@@ -4039,7 +4125,11 @@ export class World {
     }
     pc.lastHurt = p.now;
     if (dmg > 0) pc.hp -= dmg;
-    if (pc.hp <= 0) { pc.hp = 0; this.stats.petsDied++; if (o) this.sink(o, 'combat', { k: 'pet', ph: 'died', t: pc.nid, type: pc.type }); this.dropPet(o, pc); }
+    if (pc.hp <= 0) {
+      pc.hp = 0; this.stats.petsDied++;
+      if (o && o.pets && pc.pet!.bonded && !pc.summon && o.pets.some(r => r.id === pc.pet!.row)) { this.ghostPet(o, pc); return false; }   // SBX-14: a bonded pet's spirit stays
+      if (o) this.sink(o, 'combat', { k: 'pet', ph: 'died', t: pc.nid, type: pc.type }); this.dropPet(o, pc);
+    }
     return false;
   }
   /* who answers for a harm: a character itself, or the owner (in the same realm) of the pet or summon that did it; else no one */
@@ -4078,7 +4168,7 @@ export class World {
      blow; the struck one turns on it (or bolts); one that falls leaves remains and its killer, if it hunts that kind, feeds */
   private creatureBites(c: Creature, t: Creature) {
     const p = this.populations.get(t.realmId); if (!p || t.dead || !this.SF) return;
-    const r = beastBlow(this.SF, c.d, t.d, this.crng, { acc: monAcc(this.SF, c.mg, p.now), mul: monRawMul(this.SF, c.mg, p.now), ar: wardOf(t.mg, p.now) }); let v = r.dmg, ward = 0;
+    const r = beastBlow(this.SF, this.dv(c), this.dv(t), this.crng, { acc: monAcc(this.SF, c.mg, p.now), mul: monRawMul(this.SF, c.mg, p.now), ar: wardOf(t.mg, p.now) }); let v = r.dmg, ward = 0;
     if (r.hit && t.ward > 0) { ward = Math.min(t.ward, t.d.boss ? Math.ceil(v * BOSS_WARD_SHARE) : v); v -= ward; t.ward -= ward; if (t.ward <= 0 && t.d.wardEvery) t.wardAt = p.now + t.d.wardEvery; }
     const hpAfter = Math.max(0, t.hp - (r.hit ? v : 0));
     this.event(t.realmId, t.s.x, t.s.y, { k: r.hit ? 'hit' : 'miss', a: c.nid, t: t.nid, dmg: r.hit ? v : 0, ward: ward || undefined, hp: hpAfter, max: t.max });
@@ -4090,7 +4180,7 @@ export class World {
      roll: a blow or bolt already rolled (a summon's, MP-05-06b); spell: it was a bolt of that circle. Returns what landed. */
   private petHits(pc: Creature, t: Creature, roll?: { hit: boolean; dmg: number; spell?: number; resisted?: boolean }): number {
     const p = this.populations.get(t.realmId); if (!p || t.dead) return 0;
-    const r: { hit: boolean; dmg: number; spell?: number; resisted?: boolean } = roll || beastBlow(this.SF, pc.d, t.d, this.crng, { ar: wardOf(t.mg, p.now) }); let v = r.dmg, ward = 0;
+    const r: { hit: boolean; dmg: number; spell?: number; resisted?: boolean } = roll || beastBlow(this.SF, pc.d, this.dv(t), this.crng, { ar: wardOf(t.mg, p.now) }); let v = r.dmg, ward = 0;
     if (r.hit && t.ward > 0) { ward = Math.min(t.ward, t.d.boss ? Math.ceil(v * BOSS_WARD_SHARE) : v); v -= ward; t.ward -= ward; if (t.ward <= 0 && t.d.wardEvery) t.wardAt = p.now + t.d.wardEvery; }
     const hpAfter = Math.max(0, t.hp - v);
     this.event(t.realmId, t.s.x, t.s.y, { k: r.hit ? 'hit' : 'miss', a: pc.nid, t: t.nid, dmg: v, ward: ward || undefined, hp: hpAfter, max: t.max, spell: r.spell || undefined, resisted: r.resisted || undefined });
@@ -6142,13 +6232,14 @@ export class World {
     const named = (nid: number | undefined): Creature | string => {
       const c = typeof nid === 'number' ? p.byNid.get(nid) : undefined;
       if (!c || c.dead || c.pet || c.practice || c.hidden) return 'No valid target.';
-      if (c.d.boss) return BARD_LINES.boss(c.d.n);
+      if (c.d.boss && op !== 'discord') return BARD_LINES.boss(c.d.n);   // SBX-15: Discordance reaches a boss too
+      if (op === 'discord' && c.discord && p.now < c.discord.until) return BARD_LINES.already(c.d.n);
       if (!inSong(c)) return `Move within ${Math.round((range - BARD.reachLag) * 10) / 10} m.`;
       if (!p.los(a.s.x, a.s.y, c.s.x, c.s.y)) return 'No line of sight.';
       return c;
     };
     let t1: Creature | null = null, t2: Creature | null = null, near: Creature[] = [];
-    if (op === 'entice' || op === 'provoke') { const r = named(cmd.nid); if (typeof r === 'string') return r; t1 = r; }
+    if (op === 'entice' || op === 'provoke' || op === 'discord') { const r = named(cmd.nid); if (typeof r === 'string') return r; t1 = r; }
     if (op === 'provoke') {
       if (cmd.nid2 === cmd.nid) return BARD_LINES.same;
       const r = named(cmd.nid2); if (typeof r === 'string') return r; t2 = r;
@@ -6170,6 +6261,7 @@ export class World {
     if (!r[1]) {
       if (op === 'peace') return failed(BARD_LINES.peaceFail);
       if (op === 'entice') { if (!t1!.target && p.playerFoe(t1!) && !t1!.pet) p.rile(t1!, a.nid); return failed(BARD_LINES.enticeFail); }
+      if (op === 'discord') { if (!t1!.target && p.playerFoe(t1!) && !t1!.pet) p.rile(t1!, a.nid); return failed(BARD_LINES.discordFail); }   // SBX-15: as a failed Enticement
       p.rile(t1!, a.nid); p.rile(t2!, a.nid); return failed(BARD_LINES.provokeFail);
     }
     if (op === 'peace') {
@@ -6178,6 +6270,12 @@ export class World {
       for (const c of this.livePets(a)) if (c.pet!.order === 'attack') { c.pet!.order = 'follow'; c.pet!.tgt = 0; }   // game.js peaceUse: your pets stop fighting
       a.armed = 0; this.stats.calmed += near.length;
       show(true, { mons: near.map(c => c.nid), r: Math.round(range * 10) / 10 }); tell(true, BARD_LINES.calm(near.length), { n: near.length, dur: Math.round(secs * 10) / 10 });
+      return null;
+    }
+    if (op === 'discord') {   // SBX-15: the creature's attack, defence, armour and blows fall for a while (src/skills.js SK.BARD.discordPct)
+      const sk = SF.SK.value(ch, 'enticement'), secs = B.discordFor(sk), pct = B.discordPct(sk);
+      t1!.discord = { until: p.now + secs, pct }; this.stats.discorded++;
+      show(true, { t: t1!.nid }); tell(true, BARD_LINES.discorded(t1!.d.n), { t: t1!.nid, dur: Math.round(secs * 10) / 10, pct: Math.round(pct * 100) });
       return null;
     }
     if (op === 'entice') {
@@ -6602,7 +6700,7 @@ export class World {
   private creatureHitsFolk(c: Creature, nid: number) {
     const ff = this.creatureFolk(c.realmId, nid); if (!ff || !this.SF) return;   // UOR-1d: or an escorted traveller
     const { m, fr } = ff, SF = this.SF, wn = SF.MON_WPN && SF.MON_WPN[c.type], cw = wn ? SF.WEAPONS[wn] : undefined;
-    const r = creatureBlow(SF, c.d, this.npcCh(fr), this.crng, this.now, 'f' + nid, cw);
+    const r = creatureBlow(SF, this.dv(c), this.npcCh(fr), this.crng, this.now, 'f' + nid, cw);
     const hpAfter = Math.max(0, Math.ceil(fr.hp - r.dmg));
     this.event(c.realmId, fr.f.s.x, fr.f.s.y, { k: !r.hit ? 'miss' : r.parried ? 'parry' : 'hit', a: c.nid, t: nid, dmg: r.dmg, hp: hpAfter, max: fr.max });
     const R = this.raids.get(c.realmId), by: Blow = { nid: c.nid, name: c.d.n, creature: true, raider: !!c.raid, raiders: R ? R.onHim(nid) : 0, id: c.id };
@@ -6642,7 +6740,7 @@ export class World {
     const t = this.creatureOf({ realmId: f.realmId } as Actor, nid);
     if (t) {
       const { p, c } = t; if (!p.los(f.s.x, f.s.y, c.s.x, c.s.y)) return;
-      const r = playerSwing(SF, ch, c.d, c.ward, this.crng, now, 'c' + c.nid, undefined, { dist: dd, moving: c.speed > .5, hpFrac: c.hp / Math.max(1, c.max), ar: wardOf(c.mg, p.now) });
+      const r = playerSwing(SF, ch, this.dv(c), c.ward, this.crng, now, 'c' + c.nid, undefined, { dist: dd, moving: c.speed > .5, hpFrac: c.hp / Math.max(1, c.max), ar: wardOf(c.mg, p.now) });
       if (r.ward) c.ward = Math.max(0, c.ward - r.ward);
       const hpAfter = Math.max(0, c.hp - r.dmg), x = c.s.x, y = c.s.y, sect = c.s.sect, d = c.d, type = c.type;
       this.event(f.realmId, x, y, { k: r.hit ? 'hit' : 'miss', a: f.nid, t: c.nid, dmg: r.dmg, hp: hpAfter, max: c.max, w: fam });
@@ -7246,13 +7344,13 @@ export class World {
       if (why) return why;
       this.petRows(a); const row = c!.pet!.row;
       if (!SF.SK.stablePay(ch, S.fee).ok) return L.owe(S.fee);
-      st.push({ id: row, type: c!.type, hp: Math.max(1, Math.ceil(c!.hp)), st: this.wallNow() });
+      { const lr = a.pets.find(r => r.id === row); st.push({ id: row, type: c!.type, hp: Math.max(1, Math.ceil(c!.hp)), st: this.wallNow(), ...(lr && lr.bd ? { bd: 1 as const } : lr && lr.bond ? { bond: lr.bond } : {}) }); }   // SBX-14: the bond goes with it
       a.pets = a.pets.filter(r => r.id !== row); this.petLive.delete(c!.nid); const cp = this.populations.get(c!.realmId); if (cp) cp.banish(c!);
       this.tames.delete(a.characterId); this.stableNote = { pet: row, type: c!.type }; this.stats.petsStabled++;
       line = L.inn(((sp[c!.type] && sp[c!.type].n) || c!.type));
     } else if (cmd.op === 'beast') {   // UOR-5b: a pack animal, tame and following, for its price from the backpack
       const t = String(cmd.itemDef), B = SF.SK.beastForSale(t), pk = isPackBeast(SF, t);   // UOR-5c: or a riding horse (no pack)
-      const why = sp[t] ? SF.SK.packBuyRefusal({ type: t, pets: a.pets.length, gold: SF.count(ch.pack, 'gold') }) : 'I have no such animal.'; if (why) return why;
+      const why = sp[t] ? SF.SK.packBuyRefusal({ type: t, pets: followerSlots(SF, a.pets), gold: SF.count(ch.pack, 'gold') }) : 'I have no such animal.'; if (why) return why;
       SF.removeQty(ch.pack, 'gold', B.price);
       const taken = (x: number, y: number) => { for (const o of this.petLive.values()) if (o.realmId === a.realmId && Math.hypot(o.s.x - x, o.s.y - y) < .45) return true; return false; };
       const row: PetRow = { id: '', type: t, hp: sp[t].hp, order: 'follow', x: -1, y: -1, loyal: SF.SK.LOYALTY.max, fedAgo: 0, ...(pk ? { pack: [] } : {}) };
@@ -7264,12 +7362,12 @@ export class World {
       line = pk ? L.sold(B.n) : SF.SK.RIDE_LINES.sold;
     } else {
       const i = st.findIndex(r => r.id === cmd.row); if (i < 0) return L.none;
-      const r = st[i]; if (a.pets.length >= petLimit(SF)) return L.full;
+      const r = st[i]; if (SF.SK.slotRefusal(followerSlots(SF, a.pets), r.type)) return L.full;   // SBX-14: control slots
       const due = SF.SK.stableDue(r.st, this.wallNow()); if (!SF.SK.stablePay(ch, due).ok) return L.owe(due);
       const taken = (x: number, y: number) => { for (const o of this.petLive.values()) if (o.realmId === a.realmId && Math.hypot(o.s.x - x, o.s.y - y) < .45) return true; return false; };
-      const row: PetRow = { id: r.id, type: r.type, hp: r.hp, order: 'follow', x: -1, y: -1, loyal: SF.SK.LOYALTY.max, fedAgo: 0 };
+      const row: PetRow = { id: r.id, type: r.type, hp: r.hp, order: 'follow', x: -1, y: -1, loyal: SF.SK.LOYALTY.max, fedAgo: 0, ...(r.bd ? { bd: 1 as const } : r.bond ? { bond: r.bond } : {}) };
       const at = petSpot(row, a.s.x, a.s.y, (x, y) => p.petStand(x, y), taken);
-      const c = p.petAt(r.type, at.x, at.y, r.hp, { owner: a.characterId, ownerName: a.info.name, row: r.id, order: 'follow', tgt: 0, ready: 0, loyal: SF.SK.LOYALTY.max, fedAt: this.now, ...(isPackBeast(SF, r.type) ? { pack: [] } : {}) }, r.id);
+      const c = p.petAt(r.type, at.x, at.y, r.hp, { owner: a.characterId, ownerName: a.info.name, row: r.id, order: 'follow', tgt: 0, ready: 0, loyal: SF.SK.LOYALTY.max, fedAt: this.now, ...this.bondState(row), ...(isPackBeast(SF, r.type) ? { pack: [] } : {}) }, r.id);
       if (c) { row.id = c.id; c.pet!.row = c.id; this.petLive.set(c.nid, c); row.x = rnd2(c.s.x); row.y = rnd2(c.s.y); }
       st.splice(i, 1); a.pets.push(row);   // one that cannot stand anywhere near stays on the character and comes back next time (petsIn)
       this.stableNote = { pet: row.id, type: r.type }; this.stats.petsClaimed++;
@@ -8614,8 +8712,10 @@ export class World {
       const pa = (t.a.pets || []).length, pb = (t.b.pets || []).length;
       if (pa || pb) {
         if (!A.pets || !B.pets) return undoAccept('Pets are not online on this server.');
-        if (petsAfter(B.pets.length, pb, pa) > petLimit(SF)) return undoAccept(PET_TRADE_LINES.full(this.tradeName(B)));
-        if (petsAfter(A.pets.length, pa, pb) > petLimit(SF)) return undoAccept(PET_TRADE_LINES.full(this.tradeName(A)));
+        /* SBX-14: counted in control slots, and only for a side that takes a pet in (one kept over the limit from before stays) */
+        const sa = followerSlots(SF, t.a.pets), sb = followerSlots(SF, t.b.pets);
+        if (pa && petsAfter(followerSlots(SF, B.pets), sb, sa) > petLimit(SF)) return undoAccept(PET_TRADE_LINES.full(this.tradeName(B)));
+        if (pb && petsAfter(followerSlots(SF, A.pets), sa, sb) > petLimit(SF)) return undoAccept(PET_TRADE_LINES.full(this.tradeName(A)));
       }
       /* all or nothing in memory: copies of both characters and the journal marks; an exception or a refusal puts them back */
       snapA = structuredClone(A.ch); snapB = structuredClone(B.ch);
@@ -8814,8 +8914,9 @@ export class World {
       const row = G.pets![i];
       undo.push([c, c.pet]);
       G.pets = G.pets!.filter(r => r !== row);
-      R.pets = R.pets!.concat([Object.assign({}, row, { order: 'follow' as const })]);
-      c.pet = Object.assign({}, c.pet, { owner: R.characterId, ownerName: R.info.name, order: 'follow' as PetOrder, tgt: 0 });
+      const moved: PetRow = Object.assign({}, row, { order: 'follow' as const }); delete moved.bond; delete moved.bd;   // SBX-14: a pet that changes hands starts its bond again
+      R.pets = R.pets!.concat([moved]);
+      c.pet = Object.assign({}, c.pet, { owner: R.characterId, ownerName: R.info.name, order: 'follow' as PetOrder, tgt: 0, bondAt: this.now, bonded: false });
       out.push({ pet: row.id, type: row.type, from: G.characterId, to: R.characterId });
     }
     return out;

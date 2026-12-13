@@ -140,6 +140,8 @@ export interface Creature {
   /* the Greenhand standing: when each character (by nid) or its pet last struck this one (the population clock): within a minute it
      may go for a Greenhand, in self-defence */
   ghStruck?: Map<number, number>;
+  /* SBX-15: Discordance on it (the population clock): its attack, defence, armour and blows fall by pct until then (world.ts dv) */
+  discord?: { until: number; pct: number };
   kind: 'creature'; nid: number; id: string; realmId: string; type: string; sp: Spawner; d: Species;
   s: { x: number; y: number; sect: number }; home: { x: number; y: number };
   hp: number; max: number; speed: number; changed: boolean; cell: number; slot: number;

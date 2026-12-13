@@ -298,11 +298,13 @@ ${filterBox('bt')}<div id="bt">${table(['Creature', 'Health', 'Damage', 'Armour'
 /* ---------------- taming ---------------- */
 const tamable = Object.keys(SK.TAME_MIN).filter(k => MON[k]).sort((a, b) => SK.TAME_MIN[a] - SK.TAME_MIN[b]);
 add('taming', 'Taming', `
-<p>With the <a href="skills.html#animaltaming">Animal Taming</a> skill you can befriend wild beasts. A tame creature follows you, fights for you and can be stabled. You can keep up to <b>${SK.PET_LIMIT}</b> pets' worth of followers at a time.</p>
+<p>With the <a href="skills.html#animaltaming">Animal Taming</a> skill you can befriend wild beasts. A tame creature follows you, fights for you and can be stabled. You have <b>${SK.PET_LIMIT}</b> control slots for followers: an easy kind fills one, a harder one two and the hardest three (taming minimum under 50: 1 slot, under 80: 2, from 80: 3), so you can keep five rats but only one dire wolf and a pair of easy pets beside it. The horse you ride fills its slots too.</p>
 <ul><li><b>Loyalty:</b> pets are happy or not (from “${esc(SK.LOYALTY.labels[0])}” to “${esc(SK.LOYALTY.labels[SK.LOYALTY.max])}”). Feed them food they like and they stay; neglect makes them leave.</li>
 <li><b>Skill:</b> each species needs a minimum Animal Taming. <a href="skills.html#animallore">Animal Lore</a> and <a href="skills.html#veterinary">Veterinary</a> help you control and heal them.</li></ul>
-${table(['Creature', 'Minimum Taming', 'Eats', 'Health', 'Damage'], tamable.map(k => [`<b>${esc(cap(MON[k].n))}</b>`, SK.TAME_MIN[k], esc({ veg: 'plants', meat: 'meat', fish: 'fish', any: 'anything' }[SK.DIET[k]] || SK.DIET[k] || '—'), MON[k].hp, range(MON[k].dmg)]))}
+${table(['Creature', 'Minimum Taming', 'Control slots', 'Eats', 'Health', 'Damage'], tamable.map(k => [`<b>${esc(cap(MON[k].n))}</b>`, SK.TAME_MIN[k], SK.petSlots(k), esc({ veg: 'plants', meat: 'meat', fish: 'fish', any: 'anything' }[SK.DIET[k]] || SK.DIET[k] || '—'), MON[k].hp, range(MON[k].dmg)]))}
 <p>${soon('Taming minimums are being adjusted to be easier; this table follows the current game.')}</p>
+<h2>Bonded pets</h2>
+<p>A pet that has spent ${SK.BOND.secs / 3600} hours of play in the world with you bonds with you the next time you feed it (“Your pet has bonded with you!”). When a bonded pet dies it is not lost: its spirit stays with you, out of sight, still filling its control slots, and is saved with your character. With ${SK.BOND.vet} Veterinary, ${SK.BOND.lore} Animal Lore and a bandage, use <b>Call back a pet's spirit</b> (Abilities) and stand still for ${SK.BOND.time} seconds: Veterinary and Animal Lore are checked, and it comes back beside you with a tenth of its health, still bonded. <b>Let a pet's spirit go</b> frees its slots for good. A pet that changes hands through a trade starts its bond again; a stabled pet keeps what it had. An unbonded pet that dies is gone, as before.</p>
 <h2>Stables</h2>
 <p>Every town's stablemaster keeps pets you leave with them: Abeerdoom's King's Mews, Mynoc's Bridle Yard, Skara's stable, Vespar and Moonglen. Talk to one and the stable is at the top of their panel. A pet goes in for <b>${SK.STABLE.fee} gold</b>, which keeps it for a real week; after that it costs ${SK.STABLE.dayFee} gold a day (at most ${SK.STABLE.maxDue}) when you claim it. Fees come from your bank first, then your backpack. Any stablemaster gives your pets back, fed and following.</p>
 <ul><li><b>How many:</b> 2 pets, 3 when Animal Taming, Animal Lore and Veterinary add up to 160, 4 at 200, 5 at 240, and one more for every ten points past 90 in each of the three skills once it reaches 100.</li>
@@ -315,7 +317,7 @@ ${table(['Creature', 'Minimum Taming', 'Eats', 'Health', 'Damage'], tamable.map(
 <p>On a shard with other players, a pet can change master through the trade window. Open a trade with another player, then press <b>Offer</b> beside one of your pets under <b>Your pets</b>: it shows on your side as a pet deed, and the other player can put gold or items on theirs. When you both accept, the pet follows its new master, keeping its loyalty and hunger.</p>
 <ul><li>The pet must be yours, alive, within 8 m of you and at least “${esc(SK.LOYALTY.labels[4])}”: feed a hungry pet first.</li>
 <li>Summoned creatures and a loaded pack animal cannot be traded.</li>
-<li>The new master needs a free follower place, so nobody ends a trade with more than ${SK.PET_LIMIT} pets.</li></ul>`);
+<li>The new master needs free control slots for it, so nobody takes in a pet past ${SK.PET_LIMIT} slots.</li></ul>`);
 
 /* ---------------- world ---------------- */
 const annSrc = fs.readFileSync(path.join(ROOT, 'src/anniabreen.js'), 'utf8');

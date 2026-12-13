@@ -457,8 +457,10 @@ function fighter(a) {
   if (a.summon) { const s = a.summon; return { a, player: false, w: { id: 'summon', reach: (s.melee && s.melee[3]) || 1.3 }, atk: ACC, def: 30, range: s.melee ? [s.melee[0], s.melee[1]] : [1, 2], scale: 1, armorAR: 0, shieldAR: 0, diff: 40 }; }
   const d = MON[a.type] || { def: 30, atk: 50, armor: 10, dmg: [4, 7], reach: 1.1, diff: 30, hp: 30 }, x = monT2A(d);
   return { a, player: false, w: { id: 'natural', reach: d.reach }, cw: MON_WPN[a.type] ? SF.WEAPONS[MON_WPN[a.type]] : null, atk: (d.atk || 40) + (a.kind === 'mon' ? monAcc(a) : 0), def: d.def || 30, range: d.dmg, scale: 1,
-    armorAR: Math.round(x.ar * (a.discordUntil > GT ? 1 - SF.BARD.discord : 1)) + magicArmor(a), shieldAR: 0, diff: d.diff || 30 };
+    armorAR: Math.round(x.ar) + magicArmor(a), shieldAR: 0, diff: d.diff || 30, ...(a.discord && a.discord.until > GT ? discordFighter(d, x, a) : {}) };
 }
+/* SBX-15: Discordance on a creature (discordUse): its attack, defence, armour and blows fall by its share while it lasts */
+function discordFighter(d, x, a) { const g = SKD.discordStats(d, a.discord.pct, x.ar); return { atk: g.atk + (a.kind === 'mon' ? monAcc(a) : 0), def: g.def, range: g.dmg, armorAR: g.ar + magicArmor(a) }; }
 const armorVal = () => fighter(P).armorAR;
 const defRating = () => sv(wDef().skill);
 function stamOf(a) { return a === P || isAlly(a) ? a.stam : a.stam !== undefined ? a.stam : monT2A(MON[a.type] || {}).dex; }
@@ -751,7 +753,9 @@ function killMon(m, src, hx) {
   simEmit('ActorKilled', { actor: aidOf(m), killer: aidOf(src), species: m.type || null, x: m.x, y: m.y });
   if (CRE[m.type] && SFXA.has(CRE[m.type] + '.death')) sndAt(CRE[m.type] + '.death', m, { prio: 4 });
   m.dead = true; rmEnt(m); ecoDied(m, src); if (m.sp) m.sp.n--; const d = MON[m.type]; const mine = src === P || (src && (src.kind === 'pet' || src.kind === 'ally'));
-  if (m.kind === 'pet') { log((m.name || d.n) + ' has died.', '#ff6a5a'); if (typeof packDrop === 'function') packDrop(m, 'Its pack falls to the ground.'); return; }   // UOR-5b: a pack animal's pack is anyone's (full loot)
+  if (m.kind === 'pet') { if (typeof packDrop === 'function') packDrop(m, 'Its pack falls to the ground.');
+    if (m.bonded && m.type && !m.summon) { (P.petGhosts || (P.petGhosts = [])).push(petGhostOf(m)); log(SKD.BOND_LINES.ghost(m.name || d.n), '#c8b0ff'); return; }   // SBX-14: a bonded pet's spirit stays with you
+    log((m.name || d.n) + ' has died.', '#ff6a5a'); return; }   // UOR-5b: a pack animal's pack is anyone's (full loot)   // UOR-5b: a pack animal's pack is anyone's (full loot)
   if (m.quest === true) questCrabKilled();
   const kw = hx && hx.w;   // B03-007: the weapon that dealt the killing blow (a bow whose arrow lands after a swap to a sword is still the bow), never the one in hand now
   if (src === P && m._kind === 'phys' && kw && kw.skill) questEvent({ type: 'kill', mon: m.type, practice: m.quest || null, wskill: kw.skill, ranged: !!(kw.ammo || hx.ranged) });   // your own weapon's blow: a guard's, a pet's or a spell's kill teaches nothing here
@@ -1820,7 +1824,7 @@ const inReach = (e, r) => { if (dist(e, P) > r) { log(`Move within ${Math.round(
 // ---- pets: tamed creatures and summons. Summons keep their Magery control slots; tamed pets have no classic cap (a safety limit here)
 const petSlotsUsed = () => ents.filter(e => e.kind === 'pet' && !e.gone).reduce((a, p) => a + (p.slots || 1), 0);
 const tamedPets = () => ents.filter(e => e.kind === 'pet' && !e.gone && e.type && !e.summon);
-const petCount = () => tamedPets().length + (P && P.mount ? 1 : 0);   // UOR-5c: the horse you ride is still a follower
+const petCount = () => SKD.slotsOf(tamedPets().map(p => p.type).concat(P && P.mount ? [P.mount.type] : [], ((P && P.petGhosts) || []).map(g => g.type)));   // SBX-14: the control slots filled (SK.petSlots by kind); UOR-5c: the horse you ride and (SBX-14) a bonded pet's spirit still fill theirs
 const tameMin = type => SKD.TAME_MIN[type] !== undefined ? SKD.TAME_MIN[type] : null;
 const loyaltyWord = p => SKD.LOYALTY.labels[Math.max(0, Math.min(10, Math.round(p.loyal === undefined ? 10 : p.loyal)))];
 function cdReady(id, cd) { P.cdA = P.cdA || {}; if (GT < (P.cdA[id] || 0)) { log((ABIL[id] ? ABIL[id].n : cap1(id)) + ' is not ready (' + Math.ceil(P.cdA[id] - GT) + ' s).'); return false; } if (cd) P.cdA[id] = GT + cd; return true; }
@@ -1840,6 +1844,9 @@ const ABIL = {
   peace: { n: 'Peacemaking', cd: SKD.BARD.delay, fn: () => peaceUse() },
   entice: { n: 'Enticement', cd: SKD.BARD.delay, fn: () => pickTarget('Tap the creature to lure.', e => e.kind === 'mon' && alive(e), enticeUse) },
   provoke: { n: 'Provocation', cd: SKD.BARD.delay, fn: () => provokeStart() },
+  discordance: { n: 'Discordance', cd: SKD.BARD.delay, fn: () => pickTarget('Tap the creature to unsettle.', e => e.kind === 'mon' && alive(e), discordUse) },   // SBX-15: Enticement's second song
+  callpet: { n: 'Call back a pet', fn: () => reviveStart() },   // SBX-14: a bonded pet's spirit
+  freepet: { n: 'Let a pet\'s spirit go', fn: () => freeSpirit() },
   steal: { n: 'Stealing', cd: SKD.STEAL.delay, fn: () => pickTarget('Tap the person or creature to steal from (or steal from a pack you have snooped).', packOwner, e => stealStart(e, null)) },
   poison: { n: 'Poisoning', fn: () => { P.talkTo = null; openPanel('poison'); } },
   picklock: { n: 'Lockpicking', fn: () => lockUse() },
@@ -1864,7 +1871,7 @@ function tameStart(m) {
   if (!inReach(m, SF.TAME.range)) return;
   if (sv('animaltaming') < min) return log(`You have no chance of taming this creature (${d.n}: ${min.toFixed(1)}).`, '#ffb070');
   if (m.target === P && m.state !== 'idle') return log('The animal is too angry to continue taming.', '#ffb070');
-  if (petCount() >= SKD.PET_LIMIT) return log(`You already keep ${SKD.PET_LIMIT} pets (a limit of this world, not of the old one).`, '#ffb070');
+  { const full = SKD.slotRefusal(petCount(), m.type); if (full) return log(full, '#ffb070'); }   // SBX-14: control slots
   if (!cdReady('tame', 10)) return;
   m.taming = GT + SF.TAME.time + .5; P.task = { kind: 'tame', m, label: 'Taming ' + d.n, t0: GT, t1: GT + SF.TAME.time, still: true, x0: P.x, y0: P.y }; say(P, pick(['I always wanted a ' + d.n + ' like you.', 'Good ' + d.n + '.', 'Here ' + d.n + '.', 'I won\'t hurt you.']));
 }
@@ -1887,6 +1894,19 @@ function feedPet(p) {
   if (!inReach(p, 2.5)) return; const diet = SKD.DIET[p.type]; if (!diet) return log(cap1(p.name) + ' will not eat.', '#ffb070');
   const food = SKD.FOOD[diet].find(id => SF.count(P.pack, id)); if (!food) return log(`${cap1(p.name)} ${{ meat: 'wants meat', fish: 'wants fish', veg: 'wants greens or bread', any: 'is hungry' }[diet]}.`, '#ffb070');
   SF.removeQty(P.pack, food, 1); p.loyal = SKD.LOYALTY.max; p.fedAt = GT; floater(p.x, p.y, 'munch', '#7ee08a'); log(`${cap1(p.name)} eats the ${SF.ITEMS[food].n.toLowerCase()} and looks ${loyaltyWord(p)}.`, '#7ee08a');
+  if (!p.summon && SKD.bondReady(GT - (p.bondAt ?? GT), !!p.bonded)) { p.bonded = true; floater(p.x, p.y, 'bonded', '#ffe08a'); log(SKD.BOND_LINES.bonded(p.name), '#ffe08a'); }   // SBX-14: the meal that seals the bond
+}
+/* ---- SBX-14: a bonded pet's spirit (src/skills.js SK.BOND): kept on you (P.petGhosts, saved with the character), filling its
+   control slots, until you call it back with a bandage (80 real Veterinary and Animal Lore, 10 s standing still) or let it go ---- */
+function petGhostOf(m) { return { type: m.type, name: m.name, aid: aidOf(m), owner: m.owner || P.charId || null, loyal: m.loyal, fedAgo: Math.max(0, GT - (m.fedAt || GT)) }; }
+function reviveStart() {
+  const g = (P.petGhosts || [])[0]; if (!g) return log(SKD.BOND_LINES.none, '#ffb070'); if (P.ghost) return;
+  const why = SKD.reviveRefusal(svReal('veterinary'), svReal('animallore'), SF.count(P.pack, 'bandage')); if (why) return log(why, '#ffb070');
+  P.task = { kind: 'revive', g, label: 'Calling ' + g.name + ' back', t0: GT, t1: GT + SKD.BOND.time, still: true, x0: P.x, y0: P.y };
+}
+function freeSpirit() {
+  const g = (P.petGhosts || [])[0]; if (!g) return log(SKD.BOND_LINES.none, '#ffb070');
+  P.petGhosts.shift(); log(SKD.BOND_LINES.freed(g.name), '#c8b0ff'); save();
 }
 /* ---- the bard ---- */
 function bardReady(id) {
@@ -1921,6 +1941,16 @@ function enticeUse(m) {
   if (!music()) { bardFail('entice'); return log('You play poorly, and there is no effect.', '#a8a8a8'); }
   if (!skillCheck('enticement', ...SKD.bardWindow(monDiff(m)))) { bardFail('entice'); log('Your music fails to attract the creature, and it notices you.', '#ffb070'); if (!m.target && ecoEnemy(m, P)) { m.target = P; m.state = 'chase'; } return; }
   m.lured = { x: P.x, y: P.y, t0: GT, until: GT + SKD.BARD.enticeFor }; m.target = null; m.state = 'idle'; floater(m.x, m.y, 'enticed', '#c8e0ff'); log(`The ${MON[m.type].n} is drawn to your music.`, '#c8e0ff');
+}
+/* SBX-15: Discordance, Enticement's second song (after the era): one creature, a boss too, fights worse for a while */
+function discordUse(m) {
+  if (m.discord && m.discord.until > GT) return log(`The ${MON[m.type].n} is already in discord.`, '#ffb070');
+  if (!bardReady('discordance') || !inReach(m, SKD.BARD.range(sv('enticement'))) || !cdReady('discordance', SKD.BARD.delay)) return; useAbilityReveal('discordance'); P.bardReady = GT + 1;
+  snd('bard.discord', { key: 'P' });
+  if (!music()) { bardFail('discordance'); return log('You play poorly, and there is no effect.', '#a8a8a8'); }
+  if (!skillCheck('enticement', ...SKD.bardWindow(monDiff(m)))) { bardFail('discordance'); log('Your music fails to unsettle the creature, and it notices you.', '#ffb070'); if (!m.target && ecoEnemy(m, P)) { m.target = P; m.state = 'chase'; } return; }
+  const sk = sv('enticement'); m.discord = { until: GT + SKD.BARD.discordFor(sk), pct: SKD.BARD.discordPct(sk) };
+  floater(m.x, m.y, 'discord', '#d8a0ff'); log(`Your jarring music unsettles the ${MON[m.type].n}: it fights worse.`, '#d8a0ff');
 }
 function provokeStart() {
   if (!bardReady('provoke')) return; if (cdLeft('provoke') > 0) return log('Provocation is not ready (' + Math.ceil(cdLeft('provoke')) + ' s).');
@@ -2030,8 +2060,16 @@ const TASKS = {
     log(found ? `You uncover ${found} hidden thing${found > 1 ? 's' : ''}.` : ok ? 'You can see nothing hidden there.' : 'You fail to see anything hidden.', found ? '#ffe08a' : undefined); FX.push({ k: 'ring', x: P.x, y: P.y, c: '#ffe08a', t0: GT, dur: .8, r }); },
   tame: t => { const m = t.m, d = MON[m.type], min = tameMin(m.type); if (!alive(m) || dist(m, P) > SF.TAME.range + .5) return log('You are too far away to continue taming.');
     if (m.target === P && m.state === 'chase') return log('The animal is too angry to continue taming.', '#ffb070');
-    if (skillCheck('animaltaming', ...SKD.tameWindow(min))) { m.kind = 'pet'; if (m.sp) { m.sp.n--; if (m.sp.camp) m.sp.camp.removed(); m.sp = null; } if (m.sortie) ecoSortieEnd(m); m.leader = null; m.order = 'follow'; m.slots = 1; m.loyal = SKD.LOYALTY.max; m.fedAt = GT; m.name = 'your ' + d.n; m.state = ''; m.target = null; m.hidden = false; m.lured = null; for (const e of ents) if (e.target === m) { e.target = null; e.state = 'return'; } P.sel = m; simAdopt(m); log(`It seems to accept you as master.`, '#7ee08a'); questEvent({ type: 'tame', mon: m.type }); }
+    if (skillCheck('animaltaming', ...SKD.tameWindow(min))) { m.kind = 'pet'; if (m.sp) { m.sp.n--; if (m.sp.camp) m.sp.camp.removed(); m.sp = null; } if (m.sortie) ecoSortieEnd(m); m.leader = null; m.order = 'follow'; m.slots = 1; m.loyal = SKD.LOYALTY.max; m.fedAt = GT; m.bondAt = GT; m.bonded = false; m.name = 'your ' + d.n; m.state = ''; m.target = null; m.hidden = false; m.lured = null; for (const e of ents) if (e.target === m) { e.target = null; e.state = 'return'; } P.sel = m; simAdopt(m); log(`It seems to accept you as master.`, '#7ee08a'); questEvent({ type: 'tame', mon: m.type }); }
     else { log('You fail to tame the creature.'); if (R() < d.bite) { m.target = P; m.state = 'chase'; log('You seem to anger the beast!', '#ff8a6a'); } } },
+  revive: t => { const g = t.g, i = (P.petGhosts || []).indexOf(g); if (i < 0) return;   // SBX-14: the spirit comes back beside you
+    if (!SF.count(P.pack, 'bandage')) return log('You have no bandage left.', '#ffb070'); SF.removeQty(P.pack, 'bandage', 1);
+    const a1 = skillCheck('veterinary', 0, 120), a2 = skillCheck('animallore', 0, 120);
+    if (!a1 || !a2 || R() >= SKD.vetChance(sv('veterinary'))) return log(SKD.BOND_LINES.fail, '#a8a8a8');
+    const d = MON[g.type]; if (!d) return; const at = petFreeSpot(P.x + .8, P.y + .8, g.type) || { x: P.x, y: P.y }, hp = Math.max(1, Math.round(d.hp * SKD.BOND.hp));
+    P.petGhosts.splice(i, 1);
+    const e = addEnt({ kind: 'pet', type: g.type, name: g.name, x: at.x, y: at.y, hp, max: d.hp, state: '', home: { x: at.x, y: at.y }, sect: P.sect || 0, ward: 0, order: 'follow', slots: 1, target: null, loyal: g.loyal === undefined ? SKD.LOYALTY.max : g.loyal, fedAt: GT - (g.fedAgo || 0), bondAt: GT, bonded: true, savedAid: typeof g.aid === 'string' ? g.aid : null, owner: g.owner || P.charId || null, ...(d.pack ? { cont: SF.newContainer('beast', null) } : {}) });
+    floater(e.x, e.y, 'revived', '#ffe08a'); log(SKD.BOND_LINES.back(g.name), '#ffe08a'); save(); },
   vet: t => { const p = t.p;   // B02-012: the patient must still be a living pet of yours when the treatment lands (bandage returned, no roll)
     if (p.gone || p.dead || p.kind !== 'pet' || !(p.hp > 0)) { give('bandage', 1); return log(p.gone || p.dead || !(p.hp > 0) ? 'Your patient is beyond help.' : 'That creature is no longer your pet.', '#ffb070'); }
     if (dist(p, P) > SF.VET.range + .3) return log('You did not stay close enough to your patient.');
@@ -3332,7 +3370,7 @@ function renderTarget() {
     btns = btn('bandother', t.ghost ? 'Bandage: resurrect ' + esc(t.name) : t.poison ? 'Bandage: cure ' + esc(t.name) : 'Bandage ' + esc(t.name), {}, 'ac') + (t.ghost ? '' : btn('allycmd', t.order === 'follow' ? 'Hold here' : 'Follow me', { c: t.order === 'follow' ? 'wait' : 'follow' }) + btn('abil', 'Anatomy', { id: 'anatomy' })); }
   else if (t.kind === 'mon') { const f = cl(t.hp / t.max, 0, 1), d = MON[t.type]; const st = { idle: 'calm', chase: 'hostile', tele: 'winding up!', strike: 'striking', rec: 'recovering', return: 'leashing back' }[t.state];
     body = `<span class="badge att" title="attackable">◆</span><b>${esc(t.name)}</b> <span class="note">${st} · ${dist(t, P).toFixed(1)} m</span><div class="bar sm"><i style="width:${f * 100}%;background:${f > .5 ? '#5fd068' : f > .25 ? '#f0c040' : '#f04848'}"></i></div>`;
-    const d2 = MON[t.type]; if (ents.some(e => e.kind === 'pet' && !e.gone)) btns += btn('petcmd', 'Pets attack', { c: 'attack' }, 'on'); if (tameMin(t.type) !== null && !d2.boss) btns += btn('abil', 'Tame', { id: 'tame' }) + btn('abil', 'Lore', { id: 'lore' }); if (isAnimal(t) && (SF.count(P.pack, 'crook') || (P.equip.weapon && P.equip.weapon.id === 'crook'))) btns += btn('abil', 'Herd', { id: 'herd' }); if (SF.count(P.pack, 'lute') && !d2.boss) btns += btn('abil', 'Entice', { id: 'entice' }) + btn('abil', 'Provoke', { id: 'provoke' }); if (packOwner(t) && t.target !== P) btns += btn('abil', 'Snoop', { id: 'snoop' }) + btn('abil', 'Steal', { id: 'steal' }); btns += btn('abil', 'Anatomy', { id: 'anatomy' }); if (t.ward > 0) body += ` <span class="note">ward ${t.ward}</span>`; }
+    const d2 = MON[t.type]; if (ents.some(e => e.kind === 'pet' && !e.gone)) btns += btn('petcmd', 'Pets attack', { c: 'attack' }, 'on'); if (tameMin(t.type) !== null && !d2.boss) btns += btn('abil', 'Tame', { id: 'tame' }) + btn('abil', 'Lore', { id: 'lore' }); if (isAnimal(t) && (SF.count(P.pack, 'crook') || (P.equip.weapon && P.equip.weapon.id === 'crook'))) btns += btn('abil', 'Herd', { id: 'herd' }); if (SF.count(P.pack, 'lute') && !d2.boss) btns += btn('abil', 'Entice', { id: 'entice' }) + btn('abil', 'Provoke', { id: 'provoke' }); if (SF.count(P.pack, 'lute')) btns += btn('abil', 'Discord', { id: 'discordance' }); if (packOwner(t) && t.target !== P) btns += btn('abil', 'Snoop', { id: 'snoop' }) + btn('abil', 'Steal', { id: 'steal' }); btns += btn('abil', 'Anatomy', { id: 'anatomy' }); if (t.ward > 0) body += ` <span class="note">ward ${t.ward}</span>`; }
   else if (t.kind === 'pet') { const f = cl(t.hp / t.max, 0, 1); body = `<span class="badge neu">●</span><b>${esc(t.name)}</b> <span class="note">${t.order}${t.type ? ' · ' + loyaltyWord(t) : ''}</span><div class="bar sm"><i style="width:${f * 100}%;background:#5fd068"></i></div>`; btns = btn('petcmd', 'Follow', { c: 'follow' }) + btn('petcmd', 'Stay', { c: 'stay' }) + (t.type ? btn('abil', 'Treat', { id: 'vet' }) + btn('abil', 'Feed', { id: 'feed' }) : '') + (t.type && MON[t.type] && MON[t.type].pack ? btn('beastopen', 'Pack', {}, 'ac') : '') + (t.type && SF.SK.rideable(t.type) ? btn('ride', 'Ride', {}, 'ac') : '') + btn('petcmd', 'Dismiss', { c: 'dismiss' }); }   // Pack: UOR-5b
   else if (t.kind === 'npc') { body = `<span class="badge neu" title="neutral">●</span><b>${esc(t.name)}</b>`; btns = `<button class="btn sm ac" data-a="interact">Talk</button>` + (packOwner(t) ? btn('abil', 'Beg', { id: 'beg' }) + btn('abil', 'Snoop', { id: 'snoop' }) + btn('abil', 'Steal', { id: 'steal' }) : ''); }
   else if (t.kind === 'corpse') { const ls = t.cont && Number.isFinite(t.cont.diedAt) ? SF.lootStatus(t.cont, P.id, GT) : { label: '' }; body = `<b>${esc(t.name)}</b> <span class="note">${t.mine ? ls.label + ' · ' : ''}${t.cont && !(t.online && !t.opened) ? t.cont.items.length + ' stacks' : t.full ? 'something inside' : ''} · ${dist(t, P).toFixed(1)} m</span>`; btns = `<button class="btn sm ac" data-a="interact">Open</button>${t.mon && !t.skinned ? '<button class="btn sm" data-a="skin">Carve</button>' : ''}${btn('abil', 'Examine', { id: 'forensic' })}`; }
@@ -3424,7 +3462,7 @@ const SKILL_ABIL = { anatomy: 'anatomy', hiding: 'hide', tracking: 'track', medi
   spiritspeak: 'spirit', tasteidentification: 'taste', lockpicking: 'picklock', removetrap: 'untrap', cartography: 'draw', inscription: 'scribe' };
 const ABIL_LIST = [['bandother', 'Bandage other (Healing: an ally or a player ghost)'], ['anatomy', 'Anatomy'], ['evalint', 'Evaluating Intelligence'], ['hide', 'Hiding'], ['stealth', 'Stealth (while hidden, 80 Hiding)'],
   ['detect', 'Detecting Hidden'], ['track', 'Tracking'], ['meditate', 'Meditation'], ['tame', 'Animal Taming'], ['lore', 'Animal Lore'], ['vet', 'Veterinary'], ['feed', 'Feed a pet'], ['herd', 'Herding (crook)'],
-  ['play', 'Musicianship'], ['peace', 'Peacemaking'], ['entice', 'Enticement'], ['provoke', 'Provocation'], ['snoop', 'Snooping'], ['steal', 'Stealing'], ['poison', 'Poisoning'], ['picklock', 'Lockpicking'],
+  ['play', 'Musicianship'], ['peace', 'Peacemaking'], ['entice', 'Enticement'], ['discordance', 'Discordance (Enticement)'], ['provoke', 'Provocation'], ['callpet', 'Call back a pet\'s spirit (Veterinary)'], ['freepet', 'Let a pet\'s spirit go'], ['snoop', 'Snooping'], ['steal', 'Stealing'], ['poison', 'Poisoning'], ['picklock', 'Lockpicking'],
   ['untrap', 'Remove Trap'], ['beg', 'Begging'], ['camp', 'Camping'], ['forensic', 'Forensic Evaluation'], ['spirit', 'Spirit Speak'], ['armslore', 'Arms Lore'], ['itemid', 'Item Identification'], ['taste', 'Taste Identification'],
   ['trap', 'Set a snare (a tinker\'s snare kit)']];
 function useAbility(id) { if (ABIL[id]) return ABIL[id].fn(); const f = { hide, track, meditate }[id]; if (f) return f(); }
@@ -4728,11 +4766,12 @@ function saveData() {
     c.poisonState = P.poison ? { tier: P.poison.tier, ticks: P.poison.ticks, in: Math.max(0, Math.round((P.poison.next - GT) * 10) / 10) } : null;
     if (P.base) Object.assign(c, P.base); if (P.base && P.str > P.base.str) c.strBuffed = P.str;   // statuses are not saved: on load the buff is over (SF-QA-030)
     c.magery = { mig: (P.mg && P.mg.mig) || 0 };
+    c.petGhosts = (P.petGhosts || []).slice(0, SKD.BOND.ghosts);   // SBX-14: bonded pets' spirits
     const corpses = ents.filter(e => e.mine && !e.gone).map(e => ({ x: e.x, y: e.y, items: e.cont.items, left: e.expires - GT, diedAgo: GT - e.cont.diedAt, ...(e.gear ? { gear: e.gear, sect: e.sect || 0 } : {}) }));
     const piles = ents.filter(e => e.kind === 'corpse' && e.pile && !e.gone && e.cont.items.length && e.expires > GT).map(e => ({ x: e.x, y: e.y, items: e.cont.items, left: Math.round((e.expires - GT) * 10) / 10, ...(e.cargo ? { cargo: e.cargo, name: e.name } : {}) }));   // cargo: v0.61.3, the merchant's abandoned goods keep their link to him
     const chests = []; for (const [k, ch] of CHESTS) if (ch.open && ch.refill > GT) chests.push([k, Math.round((ch.refill - GT) * 10) / 10, ch.cont ? ch.cont.items : []]);
     let maxUid = 0; const scan = it => { if (it && it.uid > maxUid) maxUid = it.uid; if (it && Array.isArray(it.items)) it.items.forEach(scan); }; P.pack.items.forEach(scan); P.bank.items.forEach(scan); Object.values(P.equip).forEach(scan); corpses.forEach(c2 => c2.items.forEach(scan)); ents.forEach(e2 => { if (e2.kind === 'pet' && e2.cont) e2.cont.items.forEach(scan); }); piles.forEach(c2 => c2.items.forEach(scan)); chests.forEach(c2 => c2[2].forEach(scan));
-    const pets = ents.filter(e => e.kind === 'pet' && e.type && !e.summon && !e.gone && e.hp > 0).map(e => ({ type: e.type, hp: e.hp, order: e.order === 'stay' ? 'stay' : 'follow', slots: e.slots, name: e.name, dx: e.x - P.x, dy: e.y - P.y, x: e.x, y: e.y, aid: e.actorId || null, owner: e.owner || P.charId || null, loyal: e.loyal, fedAgo: GT - (e.fedAt || GT), ...(e.cont ? { pack: e.cont.items } : {}) }));   // pack: UOR-5b, a pack animal's own pack   // v0.33.1: x/y (where a staying pet waits), aid (its actor id) and owner; dx/dy stay for older builds
+    const pets = ents.filter(e => e.kind === 'pet' && e.type && !e.summon && !e.gone && e.hp > 0).map(e => ({ type: e.type, hp: e.hp, order: e.order === 'stay' ? 'stay' : 'follow', slots: e.slots, name: e.name, dx: e.x - P.x, dy: e.y - P.y, x: e.x, y: e.y, aid: e.actorId || null, owner: e.owner || P.charId || null, loyal: e.loyal, fedAgo: GT - (e.fedAt || GT), ...(e.bonded ? { bd: 1 } : { bond: Math.min(SKD.BOND.secs, Math.max(0, Math.round(GT - (e.bondAt ?? GT)))) }), ...(e.cont ? { pack: e.cont.items } : {}) }));   // SBX-14: bond, bd   // pack: UOR-5b, a pack animal's own pack   // v0.33.1: x/y (where a staying pet waits), aid (its actor id) and owner; dx/dy stay for older builds
     const nodes = []; for (const [k, o] of RES) nodes.push([k, o.gen || 1, o.spec || 0, o.n, o.max || 0, Math.round(o.t * 10) / 10]);
     const ally = allySave(); if (ally) { Object.values(ally.equip || {}).forEach(scan); ally.pack.forEach(scan); if (ally.body) ally.body.items.forEach(scan); }
     npcdScanItems(scan); remainsScan(scan); if (typeof hoScan === 'function') hoScan(scan);   /* MP-08h-08: what is locked down in the house */ if (typeof shipsScan === 'function') shipsScan(scan); lifeScanItems(scan); ecoScanItems(scan); npcPacksScan(scan);   // townsfolk bodies (v0.39), creature remains and the merchant's cargo (v0.43), rolled creature (SF-QA-024) and townsfolk packs: real uids
@@ -4885,7 +4924,8 @@ function boot(saved, fresh) {
   { const al = makeAlly(saved && saved.ally); const bd = saved && saved.ally && saved.ally.body; if (bd && bd.left > 0) { const cont = SF.newContainer('corpse', al.aid); cont.items = bd.items; cont.diedAt = GT - (bd.diedAgo ?? 999); cont.expires = GT + bd.left; addEnt({ kind: 'corpse', allyBody: al.aid, name: al.name + "'s body", x: bd.x, y: bd.y, cont, expires: GT + bd.left }); } }
   P.bandage = null; if (saved) bandageLoad(saved.char.bandage); P.prep = null; P.held = null; if (saved) statusLoad(saved.char);          // an application in flight resumes once, never twice
   if (saved) for (const pt of saved.pets || []) { if (!pt) continue; const d = MON[pt.type]; if (!d) continue; const at = petLoadPos(pt, saved.char);
-    addEnt({ kind: 'pet', type: pt.type, name: pt.name || 'your ' + d.n, x: at.x, y: at.y, hp: Math.min(pt.hp, d.hp), max: d.hp, state: '', home: { x: at.x, y: at.y }, sect: 0, ward: 0, order: pt.order === 'stay' ? 'stay' : 'follow', slots: pt.slots || 1, target: null, loyal: pt.loyal === undefined ? SF.SK.LOYALTY.max : pt.loyal, fedAt: GT - (pt.fedAgo || 0), savedAid: typeof pt.aid === 'string' ? pt.aid : null, owner: pt.owner || P.charId || null, ...(d.pack ? { cont: Object.assign(SF.newContainer('beast', null), { items: Array.isArray(pt.pack) ? pt.pack.filter(SF.itemShapeOk) : [] }) } : {}) }); }   // UOR-5b: a pack animal's pack
+    addEnt({ kind: 'pet', type: pt.type, name: pt.name || 'your ' + d.n, x: at.x, y: at.y, hp: Math.min(pt.hp, d.hp), max: d.hp, state: '', home: { x: at.x, y: at.y }, sect: 0, ward: 0, order: pt.order === 'stay' ? 'stay' : 'follow', slots: pt.slots || 1, target: null, loyal: pt.loyal === undefined ? SF.SK.LOYALTY.max : pt.loyal, fedAt: GT - (pt.fedAgo || 0), bondAt: GT - (+pt.bond > 0 ? Math.min(+pt.bond, SKD.BOND.secs) : 0), bonded: pt.bd === 1, savedAid: typeof pt.aid === 'string' ? pt.aid : null, owner: pt.owner || P.charId || null, ...(d.pack ? { cont: Object.assign(SF.newContainer('beast', null), { items: Array.isArray(pt.pack) ? pt.pack.filter(SF.itemShapeOk) : [] }) } : {}) }); }   // UOR-5b: a pack animal's pack   // SBX-14: bond, bd
+  P.petGhosts = (saved && Array.isArray(saved.char.petGhosts) ? saved.char.petGhosts : []).filter(g => g && MON[g.type] && tameMin(g.type) !== null && typeof g.name === 'string').slice(0, SKD.BOND.ghosts);   // SBX-14
   if (typeof rideLoad === 'function') { if (!saved) P.mount = null; rideLoad(); rideHud(); }   // UOR-5c: the horse you ride (char.mount, src/mounts.js)
   mageryBoot(saved);
   $('#cc').hidden = true; document.body.classList.toggle('mirror', SETTINGS.mirror); try { SFXA.inWorld(); } catch (e) { }
@@ -4937,4 +4977,4 @@ Object.assign(window.__SF, { ACT, dropPile, lootGuard, ghostBody, playerDies, re
 Object.assign(window.__SF, { CEMETERIES, CEM_LOG, CEM_SPAWNS, CEM_LOOT, CEM_LICH_DELAY, cemAt, cemLoot, cemZoneAt, killMon, ecoNight, ENV_SPR }); Object.defineProperty(window.__SF, 'CEMK', { get: () => CEMK });   // town cemeteries (src/cemeteries.js)   // Mynoc's people (src/mynoc-people.js)
 Object.assign(window.__SF, { TIER, TIER_DOZE, tierStep, tierBusy, tierInspect, tierMeasure, ECO_POP, ecoRestore, ecoSpawnKeys, ecoLoad });   // Living World phase 6 (src/tiers.js, src/ecology.js)
 Object.defineProperties(window.__SF, { PICKT: { get: () => PICKT }, TRACKS: { get: () => TRACKS }, TRACKUI: { get: () => TRACKUI } });   // live views (Object.assign would copy a getter's value)
-Object.assign(window.__SF, { skillCheck, skillUse, noteLearn, SKUI, SKLOG, useAbility, ABIL, TASKS, pickTap, tameStart, loreUse, vetStart, feedPet, peaceUse, enticeUse, provokeStart, provokeUse, stealStart, npcPack, npcPacksSave, NPCPACK, poisonApply, lockUse, untrapUse, stealthUse, hide, finishHide, reveal, trackStart, trackFollow, magicStrike, petLoyaltyTick, petCommand, evalUse, meditate, playMusic, tamedPets, chestTrapRoll, itemSkill, eat, CHESTS, cdLeft, onPlayerMoved, begUse, campUse, lightKindling, makeCamp, forensicUse, herdPick, herdUse, snoopUse, spiritUse, digUse, treasureUp, newTreasureMap, magicLoot, CAMPS, ITEM_SKILL, ghostSpeech, killMon, MG: SF.MAGERY });
+Object.assign(window.__SF, { skillCheck, skillUse, noteLearn, SKUI, SKLOG, useAbility, ABIL, TASKS, pickTap, tameStart, loreUse, vetStart, feedPet, peaceUse, enticeUse, discordUse, reviveStart, freeSpirit, fighter, provokeStart, provokeUse, stealStart, npcPack, npcPacksSave, NPCPACK, poisonApply, lockUse, untrapUse, stealthUse, hide, finishHide, reveal, trackStart, trackFollow, magicStrike, petLoyaltyTick, petCommand, evalUse, meditate, playMusic, tamedPets, chestTrapRoll, itemSkill, eat, CHESTS, cdLeft, onPlayerMoved, begUse, campUse, lightKindling, makeCamp, forensicUse, herdPick, herdUse, snoopUse, spiritUse, digUse, treasureUp, newTreasureMap, magicLoot, CAMPS, ITEM_SKILL, ghostSpeech, killMon, MG: SF.MAGERY });

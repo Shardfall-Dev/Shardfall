@@ -126,7 +126,7 @@ authority, shared rules in `shared/`). Models per `docs/AI_TEAM_ROUTING.md`.
 | SBX-11 | Player settlements: design first | architect, then Opus medium | owner decision first |
 | SBX-12 | Tower and keep (MP-08h-10/11), castles (MP-08h-12) | art engineer on the owner's PC, then Opus medium | when the owner is home |
 | SBX-13 | Dark nights option, rain on campfires | Sonnet medium | |
-| SBX-14/15 | Control slots, bonding, Discordance | Opus medium | only on the owner's yes |
+| SBX-14/15 | Control slots, bonding, Discordance | Opus medium | **built** (PR on 2026-12-13, under the owner's yes to later ideas; `docs/server/PETS.md`, `docs/server/BARD.md`) |
 
 **Suggested first wave** (all cloud, four threads): SBX-1a ∥ SBX-2 ∥ SBX-4 ∥ SBX-5. Then SBX-1b, SBX-3, SBX-7, SBX-8.
 PC work (SBX-12, riding and jewellery renders) waits until the owner is home.
