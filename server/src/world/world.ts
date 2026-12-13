@@ -116,7 +116,7 @@ import type { RoadHost, RoadChar } from './roadlife';   // Living World part 2
 import type { Adv, AdvHost, Adventurers, FoeView, PreyView, BodyView } from './adventurers';   // MP-04-04d; MP-04-04e part 3
 import { Raids, type FightRow } from './raids';   // MP-04-01c
 import { Watch, WATCH, GUARD_FIGHTER, GUARD_CLOSE, townAt, guardPayload, type Guard, type Offender, type Beast, type WatchHost } from './watch';   // MP-04-03, the town watch (the PvP law, part 2)
-import { TRADE, sideOf, otherOf, offerable, fingerprint, offerView, recheck as tradeRecheck, takeOut, putIn, packGold, type Trade as PlayerTrade, type Side as TradeSide, PET_TRADE_LINES, petOfferRefusal, petsAfter } from './trade';   // UOR-3g: pets through the window   // MP-06-02
+import { TRADE, sideOf, otherOf, offerable, fingerprint, offerView, recheck as tradeRecheck, takeOut, putIn, packGold, type Trade as PlayerTrade, type Side as TradeSide, PET_TRADE_LINES, petOfferRefusal, petsAfter, HOUSE_TRADE_LINES, houseFingerprint, type HouseTradeView } from './trade';   // MP-08h-06: a house through the window   // UOR-3g: pets through the window   // MP-06-02
 import { USE, newUse, idle, useKind, potionRefusal, FA_WORD, slipNote, cap1 as capFirst, regenPerSec, flaskDamage, type UseState, type Flask } from './use';
 const rnd2 = (v: number) => Math.round(v * 100) / 100;
 
@@ -441,7 +441,7 @@ export class World {
   private sink: Sink = () => {};
   readonly viewRadius: number;
   stats = { houses: 0, housePasses: 0, housesFallen: 0, houseWeeksPaid: 0, houseUpkeepGold: 0, houseDebtsSettled: 0, housePrepaid: 0, housesPlaced: 0, housesRefused: 0, housesDemolished: 0, housesTransferred: 0, houseDoors: 0, houseEjects: 0, houseEdits: 0, houseStores: 0, houseItemsLoaded: 0, houseItemsSkipped: 0, errors: 0, lastTickAt: 0, ticks: 0, overruns: 0, lastStepMs: 0, maxStepMs: 0, totalStepMs: 0, inputsApplied: 0, inputsDropped: 0, stairs: 0, doors: 0, doorsRefused: 0, travels: 0, gatesOpened: 0, gateSteps: 0, voyages: 0, fieldsRaised: 0, fieldsDispelled: 0, inputsLate: 0, actors: 0, creatures: 0, creaturesActive: 0, creatureMs: 0, townsfolk: 0, guards: 0, guardKills: 0, entersDeferred: 0,
-    groundUnsaved: 0, groundDecayed: 0, groundDecayedItems: 0, groundDecayedGold: 0, commandsUndone: 0, undoFailed: 0, strokes: 0, nodesRefilled: 0, crafts: 0, repairs: 0, picks: 0, searches: 0, creaturesFound: 0, creaturesUnveiled: 0, veils: 0, unveiled: 0, hideTries: 0, loreUses: 0, begged: 0, meditations: 0, hidden: 0, revealed: 0, peopleFound: 0, trapsFound: 0, trapsDisarmed: 0, chestsOpened: 0, mapsDropped: 0, mapsDecoded: 0, treasuresDug: 0, wrecks: 0, serpents: 0, trapsSprung: 0, mimicsWoken: 0, levers: 0, fixturesUsed: 0, fixturesBack: 0, fixturesWoke: 0, summoned: 0, floods: 0, floodBurns: 0, tamed: 0, petsDied: 0, petPvp: 0, petsFed: 0, petsWild: 0, vetTreated: 0, lores: 0, herded: 0, conjured: 0, banished: 0, conjuredFaded: 0, drillsRisen: 0, drillsGone: 0, carved: 0, kindling: 0, firesLit: 0, campsMade: 0, campsCleared: 0, creatureBites: 0, creatureKills: 0, tradesOpened: 0, tradesDone: 0, songs: 0, calmed: 0, enticed: 0, provoked: 0, snoops: 0, snoopsFailed: 0, steals: 0, stolen: 0, stolenFromPeople: 0, thievesCaught: 0, tracks: 0, locksTurned: 0, boxesDisarmed: 0, partiesFormed: 0, partyJoins: 0, guildsFounded: 0, guildJoins: 0, guildsEnded: 0, guildWars: 0, guildWarsEnded: 0, petsStabled: 0, petsClaimed: 0, petsBought: 0, packMoves: 0, packsDropped: 0, shipsSunk: 0, shipsCarryFail: 0, wearied: 0, wearyEnded: 0, bannerKills: 0, bannerKillsVoid: 0, standardSteals: 0, standardMoves: 0, townsTaken: 0, vendorsPlaced: 0, vendorSales: 0, vendorWages: 0, vendorsQuit: 0, vendorsDismissed: 0, petsTraded: 0, mountsRidden: 0, ridersThrown: 0 };
+    groundUnsaved: 0, groundDecayed: 0, groundDecayedItems: 0, groundDecayedGold: 0, commandsUndone: 0, undoFailed: 0, strokes: 0, nodesRefilled: 0, crafts: 0, repairs: 0, picks: 0, searches: 0, creaturesFound: 0, creaturesUnveiled: 0, veils: 0, unveiled: 0, hideTries: 0, loreUses: 0, begged: 0, meditations: 0, hidden: 0, revealed: 0, peopleFound: 0, trapsFound: 0, trapsDisarmed: 0, chestsOpened: 0, mapsDropped: 0, mapsDecoded: 0, treasuresDug: 0, wrecks: 0, serpents: 0, trapsSprung: 0, mimicsWoken: 0, levers: 0, fixturesUsed: 0, fixturesBack: 0, fixturesWoke: 0, summoned: 0, floods: 0, floodBurns: 0, tamed: 0, petsDied: 0, petPvp: 0, petsFed: 0, petsWild: 0, vetTreated: 0, lores: 0, herded: 0, conjured: 0, banished: 0, conjuredFaded: 0, drillsRisen: 0, drillsGone: 0, carved: 0, kindling: 0, firesLit: 0, campsMade: 0, campsCleared: 0, creatureBites: 0, creatureKills: 0, tradesOpened: 0, tradesDone: 0, songs: 0, calmed: 0, enticed: 0, provoked: 0, snoops: 0, snoopsFailed: 0, steals: 0, stolen: 0, stolenFromPeople: 0, thievesCaught: 0, tracks: 0, locksTurned: 0, boxesDisarmed: 0, partiesFormed: 0, partyJoins: 0, guildsFounded: 0, guildJoins: 0, guildsEnded: 0, guildWars: 0, guildWarsEnded: 0, petsStabled: 0, petsClaimed: 0, petsBought: 0, packMoves: 0, packsDropped: 0, shipsSunk: 0, shipsCarryFail: 0, wearied: 0, wearyEnded: 0, bannerKills: 0, bannerKillsVoid: 0, standardSteals: 0, standardMoves: 0, townsTaken: 0, vendorsPlaced: 0, vendorSales: 0, vendorWages: 0, vendorsQuit: 0, vendorsDismissed: 0, petsTraded: 0, housesTraded: 0, mountsRidden: 0, ridersThrown: 0 };
 
   constructor(public terrain: Terrain | null, opts: { viewRadius?: number; creatures?: CreatureOpts | null; combat?: CombatOpts | null; economy?: EconomyData | null; resources?: ResourceData | null; townsfolk?: TownsfolkData | null } = {}) {
     this.viewRadius = opts.viewRadius || P.VIEW_RADIUS; this.creatureOpts = opts.creatures || null;
@@ -2244,13 +2244,14 @@ export class World {
   hasPendingHouse(characterId: string) { for (const m of this.houses.values()) for (const h of m.values()) if (h.pending && h.pending.by === characterId) return true; return false; }
   /* a write carrying these houses (as they were at revision rev) committed */
   housesWritten(list: { id: string; realmId: string; rev: number }[]) {
-    for (const w of list) { const h = this.housesOf(w.realmId).get(w.id); if (!h) continue; if (h.pending) h.pending = null; if (w.rev > h.saved) h.saved = w.rev; if (h.saved >= h.rev) h.dirtyBy.clear(); if (h.xfer && h.saved >= h.xfer.at) h.xfer = null; }   // MP-08h-06: a transfer is the database's now
+    for (const w of list) { const h = this.housesOf(w.realmId).get(w.id); if (!h) continue; if (h.pending) h.pending = null; if (w.rev > h.saved) h.saved = w.rev; if (h.saved >= h.rev) h.dirtyBy.clear(); if (h.xfer && h.saved >= h.xfer.at) { const T = (h.xfer as any).trade; if (T) { this.houseTradeLinks.delete(T.A.characterId); this.houseTradeLinks.delete(T.B.characterId); } h.xfer = null; } }   // MP-08h-06: a transfer (or a sale through trade) is the database's now
   }
   /* the database refused the row (the account already owns a house elsewhere): the house comes down and the deed goes back to its
      placer's pack (or bank if the pack cannot take it), on the very actor the gateway is writing, in the world or already gone from
      it: never lost, never doubled. The caller then writes the character again, now without the house. */
   houseRefused(houseId: string, a: Actor): boolean {
     const characterId = a.characterId;
+    for (const m of this.houses.values()) { const h = m.get(houseId); if (h && h.xfer && (h.xfer as any).trade && this.houseTradeRefused(h)) return true; }   // MP-08h-06: a traded house: the whole trade goes back
     a.houseAway = Math.max(1, a.houseAway ?? 0);   // the account owns one elsewhere: no second try until the next hello reads it again
     if (this.houseTransferRefused(houseId, a)) return true;   // MP-08h-06: a transfer to this account, refused by the database
     for (const [realmId, m] of this.houses) {
@@ -3027,6 +3028,7 @@ export class World {
     const t = this.houseTarget(a, cmd.nid);
     const why = this.transferWhy(h, a, t); if (why) return why;
     const live = this.houseOffers.get(h.id); if (live && live.until >= this.now) return 'Wait for an answer to your offer (' + Math.ceil(live.until - this.now) + ' s).';   // review L2: no stream of offers
+    for (const tr of this.trades.values()) if (sideOf(tr, a.characterId)) return 'Finish or cancel your trade first.';   // MP-08h-06: the title deed may be in it
     this.houseOffers.set(h.id, { from: a.characterId, to: t!.characterId, until: this.now + HS.TRANSFER.OFFER_S });
     const plan = HS.plan(h.plan)!, tn = shownName(t!.mg as Guise, t!.info.name);
     this.sink(t!, 'combat', { k: 'house', op: 'offer', id: h.id, name: h.name, plan: plan.n, from: shownName(a.mg as Guise, a.info.name), s: HS.TRANSFER.OFFER_S });
@@ -7317,7 +7319,7 @@ export class World {
      got, gave } when it completes (then combat { k: 'saved' | 'unsaved', what: 'trade' } from the gateway once the database
      holds it) and trade { k: 'closed', id, why } when it ends without one. Returns a refusal reason or null. */
   get tradeOn() { return !!this.SF; }
-  trade(characterId: string, p: { op: string; nid?: number; id?: number; item?: string; qty?: number; gold?: number; rev?: number; pet?: number }): string | null {
+  trade(characterId: string, p: { op: string; nid?: number; id?: number; item?: string; qty?: number; gold?: number; rev?: number; pet?: number; house?: string }): string | null {
     const a = this.actors.get(characterId); if (!this.SF || !a || !a.ch) return 'Trading is not available.';
     if (p.op === 'open') return this.tradeOpen(a, p.nid);
     const t = this.tradeBy.get(characterId);
@@ -7358,6 +7360,22 @@ export class World {
         const list = me.pets || [], i = list.findIndex(o => o.nid === p.pet); if (i < 0) return PET_TRADE_LINES.notOffered;
         list.splice(i, 1); this.tradeChanged(t); return null;
       }
+      case 'house': {   // MP-08h-06: the title deed of your standing house on your side (the era's sale through trade)
+        if (a.ghost) return 'Ghosts cannot trade.';
+        if (!this.housingOn) return 'Houses are not available on this server.';
+        if (me.house) return me.house.id === p.house ? HOUSE_TRADE_LINES.already : HOUSE_TRADE_LINES.both;
+        if (otherOf(t, characterId).house) return HOUSE_TRADE_LINES.both;
+        const h = this.houseFor(a, p.house); if (!h || h.pending) return HOUSE_TRADE_LINES.gone;
+        const B = this.actors.get(otherOf(t, characterId).id) || null;
+        const why = this.houseTradeWhy(h, a, B, true); if (why) return why;
+        const o = this.houseOffers.get(h.id); if (o && o.until >= this.now) return HOUSE_TRADE_LINES.offerLive;
+        me.house = { id: h.id, fp: this.houseTradeFp(h) };
+        this.tradeChanged(t); return null;
+      }
+      case 'unhouse': {
+        if (!me.house || (p.house !== undefined && me.house.id !== p.house)) return HOUSE_TRADE_LINES.notOffered;
+        me.house = null; this.tradeChanged(t); return null;
+      }
       case 'gold': {
         const g = p.gold ?? 0, have = packGold(SF, a.ch);
         if (!(Number.isSafeInteger(g) && g >= 0)) return 'Offer a whole number of gold.';
@@ -7370,7 +7388,7 @@ export class World {
         if (p.rev !== t.rev) return 'The offer changed. Look again before you accept.';
         if (this.now - t.at < TRADE.settle) return 'The offer just changed. Look again before you accept.';
         const them = otherOf(t, characterId);
-        if (!me.items.length && !me.gold && !(me.pets && me.pets.length) && !them.items.length && !them.gold && !(them.pets && them.pets.length)) return 'Nothing is offered yet.';
+        if (!me.items.length && !me.gold && !(me.pets && me.pets.length) && !me.house && !them.items.length && !them.gold && !(them.pets && them.pets.length) && !them.house) return 'Nothing is offered yet.';
         me.ok = true;
         if (t.a.ok && t.b.ok) return this.tradeCommit(t);
         this.tradeSend(t, 'state'); return null;
@@ -8481,9 +8499,9 @@ export class World {
   /* what each trader sees: its own side as mine, the other's as theirs */
   private tradeSend(t: PlayerTrade, k: 'open' | 'state') {
     const A = this.actors.get(t.a.id), B = this.actors.get(t.b.id); if (!A || !B) return;
-    const va = Object.assign(offerView(this.SF, A.ch, t.a), this.petOfferView(t.a)), vb = Object.assign(offerView(this.SF, B.ch, t.b), this.petOfferView(t.b));   // UOR-3g: pets: the deeds on each side
-    this.sink(A, 'trade', { k, id: t.id, rev: t.rev, with: { nid: B.nid, name: this.tradeName(B) }, mine: va, theirs: vb });
-    this.sink(B, 'trade', { k, id: t.id, rev: t.rev, with: { nid: A.nid, name: this.tradeName(A) }, mine: vb, theirs: va });
+    const va = Object.assign(offerView(this.SF, A.ch, t.a), this.petOfferView(t.a), this.houseOfferView(t.a)), vb = Object.assign(offerView(this.SF, B.ch, t.b), this.petOfferView(t.b), this.houseOfferView(t.b));   // UOR-3g: pets: the deeds on each side; MP-08h-06: a house's title deed
+    this.sink(A, 'trade', Object.assign({ k, id: t.id, rev: t.rev, with: { nid: B.nid, name: this.tradeName(B) }, mine: va, theirs: vb }, this.houseTradeable(A, t.a)));
+    this.sink(B, 'trade', Object.assign({ k, id: t.id, rev: t.rev, with: { nid: A.nid, name: this.tradeName(A) }, mine: vb, theirs: va }, this.houseTradeable(B, t.b)));
   }
   /* any change to either side is a new revision and takes both acceptances back */
   private tradeChanged(t: PlayerTrade) { t.rev++; t.a.ok = false; t.b.ok = false; t.at = this.now; this.tradeSend(t, 'state'); }
@@ -8508,7 +8526,7 @@ export class World {
       if (!A || !B || A.ghost || B.ghost || !A.viewing || !B.viewing || A.realmId !== B.realmId) { this.tradeEnd(t, 'The trade is cancelled.'); continue; }
       if (Math.hypot(A.s.x - B.s.x, A.s.y - B.s.y) > TRADE.keep) { this.tradeEnd(t, 'You moved apart. The trade is cancelled.'); continue; }
       if (this.now - t.at > TRADE.idle) { this.tradeEnd(t, 'The trade window closed: nothing changed for five minutes.'); continue; }
-      if (this.petOffersRecheck(t)) this.tradeChanged(t);   // UOR-3g: a pet that died, wandered off, went hungry or was stabled leaves the offer
+      if (this.petOffersRecheck(t) || this.houseOffersRecheck(t)) this.tradeChanged(t);   // UOR-3g: a pet that died, wandered off, went hungry or was stabled leaves the offer; MP-08h-06: a house that fell, owes upkeep or changed
     }
   }
   /* ---------- UOR-3g: pets through the trade window (docs/server/TRADE.md "Pets") ----------
@@ -8551,7 +8569,14 @@ export class World {
     let snapA: any = null, snapB: any = null, marks: ReturnType<Ledger['mark']>[] = [];
     try {
       const block = this.pairBlock(A, B); if (block) return undoAccept(block);
-      if (tradeRecheck(SF, A.ch, t.a) || tradeRecheck(SF, B.ch, t.b) || this.petOffersRecheck(t)) { this.tradeChanged(t); return 'The offer changed. Look again before you accept.'; }
+      if (tradeRecheck(SF, A.ch, t.a) || tradeRecheck(SF, B.ch, t.b) || this.petOffersRecheck(t) || this.houseOffersRecheck(t)) { this.tradeChanged(t); return 'The offer changed. Look again before you accept.'; }
+      /* MP-08h-06: a house on either side: every check of a transfer again (nothing owed or unsaved, no vendors, the receiver's
+         account owns no house), now, with both standing here */
+      for (const [s, G, R] of [[t.a, A, B], [t.b, B, A]] as [TradeSide, Actor, Actor][]) {
+        if (!s.house) continue;
+        const h = this.housesOf(G.realmId).get(s.house.id); if (!h) return undoAccept(HOUSE_TRADE_LINES.gone);
+        const why = this.houseTradeWhy(h, G, R, false); if (why) return undoAccept(why);
+      }
       /* UOR-3g: each keeps at most the follower limit after the trade (a ridden horse is a follower; stabled pets are not) */
       const pa = (t.a.pets || []).length, pb = (t.b.pets || []).length;
       if (pa || pb) {
@@ -8564,12 +8589,15 @@ export class World {
       marks = this.ledger ? [this.ledger.mark(A.characterId, A.realmId), this.ledger.mark(B.characterId, B.realmId)] : [];
     } catch (e) { this.fault('trade', e); return undoAccept('The trade could not be completed.'); }
     const petsA0 = A.pets ? A.pets.slice() : undefined, petsB0 = B.pets ? B.pets.slice() : undefined, petStates: [Creature, PetState][] = [];   // UOR-3g: what a pet move changes, to put back
+    const houseUndo: (() => void)[] = [];   // MP-08h-06: a house moved, to put back
     const putBack = () => {
+      for (const u of houseUndo.splice(0).reverse()) u();
       for (const [x, s0] of [[A, snapA], [B, snapB]] as [Actor, any][]) { for (const k of Object.keys(x.ch)) if (!(k in s0)) delete x.ch[k]; Object.assign(x.ch, s0); }
       for (const m of marks) this.ledger!.rollback(m);
       A.pets = petsA0; B.pets = petsB0; for (const [c, st] of petStates) c.pet = st;
     };
     let moved: ItemMove[] = [], why: string | null = null, petMoves: { pet: string; type: string; from: string; to: string }[] = [];
+    let houseMoves: { house: string; plan: string; name: string; from: string; to: string; keys: any[] }[] = [], tradeRow: { tx: string } | null = null;
     const gA0 = goldOf(SF, A.ch), gB0 = goldOf(SF, B.ch);
     try {
       const outA = takeOut(SF, A.ch, t.a), outB = takeOut(SF, B.ch, t.b);
@@ -8585,13 +8613,15 @@ export class World {
       }
       if (why) { putBack(); return undoAccept(why); }
       petMoves = this.tradePetsMove(A, B, t.a, petStates).concat(this.tradePetsMove(B, A, t.b, petStates));   // UOR-3g: after the items, which can still refuse
+      houseMoves = this.tradeHouseMove(A, B, t.a, houseUndo).concat(this.tradeHouseMove(B, A, t.b, houseUndo));   // MP-08h-06: the house last: its keys are the receiver's
       /* a split part arrives without an id: it gets one no item of either trader holds */
       const seen = new Set<string>(allItems(A.ch).concat(allItems(B.ch)).map((i: any) => i.sid).filter((x: any) => typeof x === 'string'));
       const fresh = (ch: any) => allItems(ch).filter((i: any) => typeof i.sid !== 'string');
       const used = new Set(seen); stamp(SF, fresh(A.ch), used); stamp(SF, fresh(B.ch), used);
       const dA = goldOf(SF, A.ch) - gA0, dB = goldOf(SF, B.ch) - gB0;
       if (dA + dB !== 0) throw new Error(`a trade did not conserve gold (${dA} + ${dB})`);
-      if (this.ledger) this.ledger.character(A.characterId, { realm: A.realmId, op: 'trade', req: null, moves: { [A.characterId]: dA, [B.characterId]: dB }, items: moved, detail: Object.assign({ trade: t.id, with: B.characterId }, petMoves.length ? { pets: petMoves } : {}) });
+      const keyMoves = houseMoves.flatMap(x => x.keys.map(k => ({ sid: k.sid, def: LOCKS.KEY, qty: 1, from: 'house:' + x.house, to: x.to } as ItemMove)));   // MP-08h-06: the new owner's two keys
+      if (this.ledger) tradeRow = this.ledger.character(A.characterId, { realm: A.realmId, op: 'trade', req: null, moves: { [A.characterId]: dA, [B.characterId]: dB }, items: moved.concat(keyMoves), detail: Object.assign({ trade: t.id, with: B.characterId }, petMoves.length ? { pets: petMoves } : {}, houseMoves.length ? { houses: houseMoves.map(x => ({ house: x.house, plan: x.plan, from: x.from, to: x.to })) } : {}) });
     } catch (e) {
       this.fault('trade', e);
       try { putBack(); } catch (e2) { this.fault('trade undo', e2); this.stats.undoFailed++; this.onUndoFailed(A.characterId, new UndoFailed(A.characterId, e2)); return COMMAND_UNDONE; }
@@ -8602,13 +8632,28 @@ export class World {
     this.trades.delete(t.id); this.tradeBy.delete(A.characterId); this.tradeBy.delete(B.characterId); this.stats.tradesDone++;
     A.invDirty = false; B.invDirty = false;
     if (petMoves.length) this.stats.petsTraded += petMoves.length;
+    /* MP-08h-06: the house is the new owner's in memory; the pair write carries its row (gateway pairJob → houseWrites). Until that
+       commits, neither trader runs a value command (houseTradeOwed), and if the database refuses the row (the receiver's account
+       placed a house in another realm meanwhile) the whole trade is put back (houseTradeRefused) */
+    for (const x of houseMoves) {
+      const h = this.housesOf(A.realmId).get(x.house);
+      if (h && h.xfer) { h.xfer.tx = tradeRow ? tradeRow.tx : null; h.xfer.txBy = A.characterId; (h.xfer as any).trade = Object.assign((h.xfer as any).trade || {}, { A, B, snapA, snapB, petsA0, petsB0, petStates, id: t.id }); }
+      this.houseTradeLinks.add(A.characterId); this.houseTradeLinks.add(B.characterId);
+      this.houseOffers.delete(x.house); this.stats.housesTraded++; this.stats.housesTransferred++;
+    }
     this.onPair(A, B, 'trade');
     try {
       const list = (m: ItemMove[], to: string) => m.filter(x => x.to === to).map(x => ({ itemDef: x.def, qty: x.qty }));
       const pl = (to: string) => petMoves.filter(x => x.to === to).map(x => ({ type: x.type }));   // UOR-3g
       const pv = (got: string, gave: string) => (petMoves.length ? { pets: { got: pl(got), gave: pl(gave) } } : {});
-      this.sink(A, 'trade', Object.assign({ k: 'done', id: t.id, got: list(moved, A.characterId), gave: list(moved, B.characterId) }, pv(A.characterId, B.characterId)));
-      this.sink(B, 'trade', Object.assign({ k: 'done', id: t.id, got: list(moved, B.characterId), gave: list(moved, A.characterId) }, pv(B.characterId, A.characterId)));
+      const hl = (to: string) => houseMoves.filter(x => x.to === to).map(x => ({ id: x.house, name: x.name }));   // MP-08h-06
+      const hv = (got: string, gave: string) => (houseMoves.length ? { houses: { got: hl(got), gave: hl(gave) } } : {});
+      this.sink(A, 'trade', Object.assign({ k: 'done', id: t.id, got: list(moved, A.characterId), gave: list(moved, B.characterId) }, pv(A.characterId, B.characterId), hv(A.characterId, B.characterId)));
+      this.sink(B, 'trade', Object.assign({ k: 'done', id: t.id, got: list(moved, B.characterId), gave: list(moved, A.characterId) }, pv(B.characterId, A.characterId), hv(B.characterId, A.characterId)));
+      for (const x of houseMoves) {   // everyone in the realm sees the sign's new owner
+        const h = this.housesOf(A.realmId).get(x.house); if (!h) continue;
+        const ev = { k: 'house', op: 'add', h: this.houseView(h) }; for (const v of this.actors.values()) if (v.viewing && v.realmId === A.realmId) this.sink(v, 'combat', ev);
+      }
       for (const [c] of petStates) {
         const pp = this.populations.get(c.realmId); if (pp) pp.reown(c);
         /* whoever was fighting it under the old master stands down: a swing or a pet's order kept would now be an attack on the new one */
@@ -8618,6 +8663,99 @@ export class World {
       this.refreshInventory(A, false); this.refreshInventory(B, false);
     } catch (e) { this.fault('trade notice', e); }
     return null;
+  }
+  /* ---------- MP-08h-06 (UOR-3g): a house through the trade window (docs/server/TRADE.md "Houses") ----------
+     The owner's standing house goes on its side as a title deed; on the commit it passes as a transfer does (houseAccept): lists
+     cleared, a new lock, two keys for the new owner, the contents, purse and clocks kept. */
+  private houseTradeLinks = new Set<string>();
+  /* a trader whose house sale is not in the database yet: no value command until it is (the gateway refuses them), so the trade
+     can be put back exactly if the database refuses the house */
+  houseTradeOwed(characterId: string) { return this.houseTradeLinks.has(characterId); }
+  /* why `G` cannot sell or give house `h` to `R` now (offer: at the offer, when an unsaved house is refused too) */
+  private houseTradeWhy(h: House, G: Actor, R: Actor | null, offer: boolean): string | null {
+    if (h.owner !== G.characterId || this.roleIn(h, G) !== 'owner') return HOUSE_TRADE_LINES.notMine;
+    if (h.realmId !== G.realmId) return HOUSE_TRADE_LINES.gone;
+    let mine = R ? (R.houseAway ?? 0) : 0;
+    if (R) for (const x of this.housesOf(R.realmId).values()) if (x.account === R.accountId && x.id !== h.id) mine++;
+    if (R && R.accountId === G.accountId) mine = 0;   // between two characters of one account the house stays the account's one
+    void offer;
+    return HS.transferRefusal({ role: this.roleIn(h, G), dead: G.ghost, target: !!R, self: !!R && R.characterId === G.characterId, targetDead: !!R && R.ghost,
+      dist: 0, targetHouses: mine, targetKnown: !!R && R.houseAway !== undefined, ...this.handsOf(h) });
+  }
+  private houseTradeShown(h: House): HouseTradeView {
+    const now = this.houseClock(h.realmId), plan = HS.plan(h.plan), fee = HS.upkeep(h.plan), purse = Math.max(0, Math.floor(h.up.purse || 0));
+    return { id: h.id, name: h.name, plan: plan ? plan.n : h.plan, x: Math.round(h.x), y: Math.round(h.y), cond: HS.condition(h.up, now).n, things: h.store.size, purse, fee, weeks: fee > 0 ? Math.floor(purse / fee) : 0 };
+  }
+  private houseTradeFp(h: House) {
+    const c = [...h.store.entries()].map(([sid, x]) => sid + ':' + x.it.id + ':' + x.it.qty + ':' + x.st + ':' + (x.box || '') + ':' + (x.acc || '')).sort().join(',');
+    const v = this.houseTradeShown(h); return houseFingerprint(Object.assign({}, v, { cond: '' }), c + '|' + h.rev);   // the condition word moves with the clock: not a change
+  }
+  private houseOfferView(s: TradeSide) {
+    if (!s.house) return {};
+    const h = this.housesOf(this.actors.get(s.id)?.realmId ?? '').get(s.house.id);
+    return h ? { house: this.houseTradeShown(h) } : {};
+  }
+  /* the house this trader could put on its side (its own, in this realm), told only to itself */
+  private houseTradeable(a: Actor, s: TradeSide) {
+    if (!this.housingOn || s.house) return {};
+    for (const h of this.housesOf(a.realmId).values()) if (h.owner === a.characterId && !h.pending) return { myHouse: { id: h.id, name: h.name } };
+    return {};
+  }
+  /* the offered houses still offerable; one that fell, changed owner, owes upkeep or took a vendor leaves the offer, and one that
+     changed (contents, name, purse) is a new revision with its new fingerprint. true when an offer changed */
+  private houseOffersRecheck(t: PlayerTrade): boolean {
+    let changed = false;
+    for (const s of [t.a, t.b]) {
+      if (!s.house) continue;
+      const G = this.actors.get(s.id), h = G ? this.housesOf(G.realmId).get(s.house.id) : undefined;
+      if (!G || !h || h.pending || h.owner !== G.characterId || (h.up.unpaid || 0) > 0 || Math.max(0, h.up.debt || 0) > 0 || this.handsOf(h).vendors > 0) { s.house = null; changed = true; continue; }
+      const fp = this.houseTradeFp(h); if (fp !== s.house.fp) { s.house.fp = fp; changed = true; }
+    }
+    return changed;
+  }
+  /* the house on `s` passes from `G` to `R` (houseAccept's transfer); `undo` gets how to put it back */
+  private tradeHouseMove(G: Actor, R: Actor, s: TradeSide, undo: (() => void)[]) {
+    if (!s.house) return [];
+    const h = this.housesOf(G.realmId).get(s.house.id);
+    if (!h || h.owner !== G.characterId || h.xfer) throw new Error('an offered house is no longer its owner\'s');
+    const prev = { owner: h.owner, account: h.account, ownerName: h.ownerName, lists: JSON.parse(JSON.stringify(h.lists)), flags: Object.assign({}, h.flags), rev: h.rev };
+    const before = { dirtyBy: new Set(h.dirtyBy), up: Object.assign({}, h.up), up0: this.upWritten.get(h.id) };
+    undo.push(() => {
+      Object.assign(h, { owner: prev.owner, account: prev.account, ownerName: prev.ownerName, lists: prev.lists, flags: prev.flags, rev: prev.rev, dirtyBy: before.dirtyBy, up: before.up, xfer: null });
+      if (before.up0 === undefined) this.upWritten.delete(h.id); else this.upWritten.set(h.id, before.up0);
+    });
+    h.owner = R.characterId; h.account = R.accountId; h.ownerName = R.info.name;
+    h.lists = { coowners: [], friends: [], bans: [], names: {} }; h.flags = { keyId: newHouseKeyId(), open: false };   // the old keys open nothing now
+    HS.visit(h.up, this.houseClock(h.realmId));
+    const keys = this.houseKeys(R, h);   // the receiver's snapshot puts them back with the rest
+    h.rev++; h.dirtyBy = new Set([R.characterId]); this.upWritten.set(h.id, this.upKey(h.up));
+    h.xfer = { by: R.characterId, at: h.rev, tx: null, keys: [], prev };
+    return [{ house: h.id, plan: h.plan, name: h.name, from: G.characterId, to: R.characterId, keys }];
+  }
+  /* the database refused a traded house (the receiver's account owns a house elsewhere): the whole trade is put back as it was
+     before it, both characters' packs and banks, the pets, the house and the journal row; the gateway then writes both again. Value
+     commands were refused meanwhile (houseTradeOwed), so nothing else moved through their containers. */
+  private houseTradeRefused(h: House): boolean {
+    const x = h.xfer as any; if (!x || !x.trade) return false;
+    const T = x.trade, A: Actor = T.A, B: Actor = T.B, p = x.prev;
+    for (const [o, s0] of [[A, T.snapA], [B, T.snapB]] as [Actor, any][]) { if (!o.ch) continue; o.ch.pack = s0.pack; o.ch.bank = s0.bank; o.ch.pack.ver = (o.ch.pack.ver || 0) + 1; o.ch.bank.ver = (o.ch.bank.ver || 0) + 1; }
+    A.pets = T.petsA0; B.pets = T.petsB0;
+    for (const [c, st] of T.petStates as [Creature, PetState][]) { c.pet = st; const pp = this.populations.get(c.realmId); if (pp) pp.reown(c); }
+    if (x.tx && this.ledger) this.ledger.dropCharacter(x.txBy || A.characterId, x.tx);
+    const R = x.by === A.characterId ? A : B, G = R === A ? B : A;
+    Object.assign(h, { owner: p.owner, account: p.account, ownerName: p.ownerName, lists: p.lists, flags: p.flags, rev: p.rev, xfer: null }); h.saved = Math.max(h.saved, p.rev); h.dirtyBy.clear();
+    R.houseAway = Math.max(1, R.houseAway ?? 0);
+    this.houseTradeLinks.delete(A.characterId); this.houseTradeLinks.delete(B.characterId);
+    this.stats.housesRefused++; this.stats.housesTraded = Math.max(0, this.stats.housesTraded - 1);
+    try {
+      const ev = { k: 'house', op: 'add', h: this.houseView(h) }; for (const v of this.actors.values()) if (v.viewing && v.realmId === h.realmId) this.sink(v, 'combat', ev);
+      for (const o of [A, B]) if (this.actors.get(o.characterId) === o) {
+        this.refreshInventory(o, false);
+        this.sink(o, 'combat', { k: 'house', op: 'refused', id: h.id, msg: o === R ? 'Your account already owns a house: the trade for ' + h.name + ' is undone. Everything went back.' : h.name + ' could not pass on: their account already owns a house. The trade is undone and the house is still yours.' });
+      }
+      void G;
+    } catch (e) { this.fault('house trade undo notice', e); }
+    return true;
   }
   /* UOR-3g: the offered pets of one side change master: from `G`'s rows to `R`'s, following the new master, loyalty and hunger kept.
      Records each pet's old state in `undo` (tradeCommit's putBack restores the rows and the states) */

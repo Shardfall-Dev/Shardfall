@@ -208,3 +208,41 @@ test('MP-08h-06: give a house away, then turn it back into its deed, in the data
   wA.close(); wB.close(); crash(srv);
   const s2 = await boot(dbUrl); assert.equal(s2.app.world.housesOf('anniabreen').has(id), false, 'still gone after a restart');
 });
+
+test('MP-08h-06: a furnished house sold through the trade window: the new owner, the gold and the keys are one transaction', async () => {
+  const srv = await boot(dbUrl); const W = srv.app.world, SF = (W as any).SF, s = site(6);
+  const pop = (W as any).populations.get('anniabreen'); if (pop) for (const c of [...pop.creatures]) if (Math.hypot(c.s.x - s.x - 4, c.s.y - s.y - 4) < 16) pop.banish(c);
+  const A = await player(srv, 'Seller', s.st), B = await player(srv, 'Buyer', s.st2);
+  const wA = await join(srv, A.c, A.ch.id), wB = await join(srv, B.c, B.ch.id), a = W.actors.get(A.ch.id)!, b = W.actors.get(B.ch.id)!;
+  a.gh = { s: 0, end: 'veteran' } as any; a.peaceAt = W.now - 30;
+  const deed = SF.newItem('deed_cottage_timber', 1, null); a.ch.pack.items.push(deed); W.inventoryChanged(a, true);
+  const purse = SF.newItem('gold', 20000, null); b.ch.pack.items.push(purse); W.inventoryChanged(b, true); await sleep(400);
+  assert.equal(await house(wA, { op: 'place', deed: deed.sid, x: s.x, y: s.y, side: 'S' }), null);
+  const id = (await srv.db.query('select id from game.houses where owner_id = $1', [A.ch.id])).rows[0].id as string;
+  /* furnished: a lock down inside */
+  a.s.x = s.x + 2.5; a.s.y = s.y + 3; (W as any).place(a);
+  const vase = SF.newItem('dagger', 1, null); a.ch.pack.items.push(vase); W.inventoryChanged(a, true); await sleep(400);
+  assert.equal(await house(wA, { op: 'down', id, item: vase.sid }), null);
+  const q = H.outside(H.doorOf('cottage_timber', s.x, s.y, 'S')!); a.s.x = q.x; a.s.y = q.y + .4; b.s.x = q.x + 1; b.s.y = q.y + .8; (W as any).place(a); (W as any).place(b);
+  await sleep(600);
+  const m0 = wA.msgs.length; wA.send('trade', { op: 'open', nid: b.nid });
+  const tid = (await wA.wait(m => m.type === 'trade' && m.p.k === 'open' && wA.msgs.indexOf(m) >= m0, 8000)).p.id;
+  wA.send('trade', { op: 'house', id: tid, house: id }); wB.send('trade', { op: 'gold', id: tid, gold: 15000 });
+  await sleep(1800);
+  const lastT = (w: WsClient) => [...w.msgs].reverse().find(m => m.type === 'trade')!.p;
+  assert.equal(lastT(wB).theirs.house.id, id); assert.equal(lastT(wB).theirs.house.things, 1);
+  const rev = lastT(wA).rev, ma = wA.msgs.length;
+  wA.send('trade', { op: 'accept', id: tid, rev }); wB.send('trade', { op: 'accept', id: tid, rev });
+  await wA.wait(m => m.type === 'combat' && m.p.k === 'saved' && m.p.what === 'trade' && wA.msgs.indexOf(m) >= ma, 15000);
+  const row = (await srv.db.query('select owner_id, account_id, flags from game.houses where id = $1', [id])).rows[0];
+  assert.equal(row.owner_id, B.ch.id, 'the buyer owns it in the database');
+  const gold = async (cid: string) => Number((await srv.db.query(`select coalesce(sum(qty), 0) n from game.items where character_id = $1 and item_def = 'gold'`, [cid])).rows[0].n);
+  assert.ok(await gold(A.ch.id) >= 15000, 'the seller has the gold'); assert.ok(await gold(B.ch.id) < 20000);
+  assert.equal((await srv.db.query(`select count(*)::int n from game.items where character_id = $1 and item_def = 'key' and props->>'keyId' = $2`, [B.ch.id, row.flags.keyId])).rows[0].n, 2, 'the new keys with the row');
+  assert.equal((await srv.db.query('select count(*)::int n from game.house_items where house_id = $1', [id])).rows[0].n, 1, 'the lock down stays with the house');
+  const j = (await srv.db.query(`select detail from game.econ_journal where op = 'trade' and detail->'houses'->0->>'house' = $1`, [id])).rows;
+  assert.equal(j.length, 1, 'one journal row names the house');
+  assert.equal(W.houseTradeOwed(A.ch.id), false, 'value commands are open again');
+  wA.close(); wB.close(); crash(srv);
+  const s2 = await boot(dbUrl); assert.equal(s2.app.world.housesOf('anniabreen').get(id)!.owner, B.ch.id, 'still the buyer\'s after a restart');
+});

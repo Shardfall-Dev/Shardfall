@@ -318,7 +318,7 @@ export class Gateway implements PageWorld {
       /* MP-06-02: a completed trade not yet in the database: this write carries both traders (decided when its turn comes, like
          everything else about it), so no write of one of them can land without the other side of the trade */
       link = this.links.get(id) ?? null; b = link ? (link.a.characterId === id ? link.b : link.a) : null;
-      if (link && b) return this.pairJob(a, b, link, fence, ctx, j => { journal = j.a; journalB = j.b; }, (st, d, gg) => { stamp = st; due = d; g = gg; });
+      if (link && b) return this.pairJob(a, b, link, fence, ctx, j => { journal = j.a; journalB = j.b; houses = j.houses; hjournal = j.hjournal; }, (st, d, gg) => { stamp = st; due = d; g = gg; });   // MP-08h-06: a house sold through the trade goes with it
       stamp = ++this.jobSeq; due = this.groundDue.get(id) ?? 0;
       const withGround = (due > 0 || this.groundRetry.has(id) || this.world.hasTransit(id)) && !!fence && !!this.living;
       withGuild = !!fence && !!this.living && this.world.guildDue(id);   // MP-08c: a founding's gold and its guild row, together
@@ -388,7 +388,7 @@ export class Gateway implements PageWorld {
      their drops and takes are refused while linked; only a death meanwhile can owe the ground, and that trader is the
      ground's writer in the pair write. */
   private links = new Map<string, Link>();
-  private pairJob(a: Actor, b: Actor, link: Link, fence: Fence | null, ctx: SnapCtx, took: (j: { a: JournalEntry[]; b: JournalEntry[] }) => void, set: (stamp: number, due: number, g: ReturnType<Living['capture']>) => void) {
+  private pairJob(a: Actor, b: Actor, link: Link, fence: Fence | null, ctx: SnapCtx, took: (j: { a: JournalEntry[]; b: JournalEntry[]; houses: { h: House; insert: boolean }[]; hjournal: { realm: string; key: string; rows: JournalRow[] }[] }) => void, set: (stamp: number, due: number, g: ReturnType<Living['capture']>) => void) {
     if (a.realmId !== b.realmId) throw new Error('the two traders are in different realms');
     if (this.world.houseItemWrites(a.characterId).length || this.world.houseItemWrites(b.characterId).length) throw new Error('a pair write cannot carry house items: the trader\'s own write goes first');   // MP-08h-04 (review L3): never reached (pairBlocked, the link refusal), and fail closed if it ever is
     const st = ++this.jobSeq, needs = (x: Actor) => (this.groundDue.get(x.characterId) ?? 0) > 0 || this.groundRetry.has(x.characterId) || this.world.hasTransit(x.characterId);
@@ -401,9 +401,21 @@ export class Gateway implements PageWorld {
     const sides = [a, b].map(x => ({ id: x.characterId, rows: rowsOf(x.ch), progress: JSON.parse(JSON.stringify(this.progressOf(x))) }));
     if (g) g.snap!();
     const ja = this.ledger ? this.ledger.takeCharacter(a.characterId) : [], jb = this.ledger ? this.ledger.takeCharacter(b.characterId) : [];
-    took({ a: ja, b: jb }); set(st, due, g); void link;
+    /* MP-08h-06: a house sold or given through this trade (its new owner's change, houseWrites) is updated in the same transaction:
+       the owner moves with the gold and items that paid for it, both or neither. Fail closed without the realm's epoch. */
+    const store = this.houseStore, seen = new Set<string>(), houses: { h: House; insert: boolean }[] = [];
+    if (store) for (const x of [a, b]) for (const h of this.world.houseWrites(x.characterId)) {
+      if (h.pending) throw new Error('a pair write cannot place a house: the placer\'s own write goes first');
+      if (seen.has(h.id)) continue; seen.add(h.id);
+      houses.push({ insert: false, h: Object.assign({}, h, { lists: JSON.parse(JSON.stringify(h.lists)), flags: Object.assign({}, h.flags), up: Object.assign({}, h.up), pending: null }) as House });
+    }
+    if (houses.length && !fence) throw new Error('a house needs a write under the realm epoch: the trade is not saved until it can be');
+    const hjournal: { realm: string; key: string; rows: JournalRow[] }[] = [];
+    if (this.ledger) for (const x of houses) { const key = 'house:' + x.h.id, rows = this.ledger.takeSys(x.h.realmId, key); if (rows.length) hjournal.push({ realm: x.h.realmId, key, rows }); }
+    took({ a: ja, b: jb, houses, hjournal }); set(st, due, g); void link;
     const gg = g as ReturnType<Living['capture']>;
-    return this.chars.saveTrade(sides, fence, gg ? c => gg.write(c) : undefined, ja.concat(jb));
+    const also = gg || houses.length ? async (c: Tx) => { if (gg) await gg.write(c); for (const x of houses) await store!.updateIn(c, x.h); } : undefined;
+    return this.chars.saveTrade(sides, fence, also, ja.concat(jb, ...hjournal.map(x => x.rows)));
   }
   /* the world completed a trade: link the two and write them; both hear 'saved' once it commits (or 'unsaved', then a late
      'saved' when the retry commits, as for any value command) */
@@ -501,6 +513,7 @@ export class Gateway implements PageWorld {
   private runValue(id: string, type: 'item' | 'counter' | 'house' | 'banner' | 'ship' | 'vendor', p: any, reqId?: string) {
     const v = this.valueOf(id), what = type, t0 = Date.now(), after = this.jobSeq;   // any write snapshotted later holds this command
     if (v.failed || this.fenced || this.stopping) { if (reqId) v.seen.delete(reqId); this.toChar(id, { k: 'refused', what, reason: SAVING }, reqId); return this.nextValue(id); }
+    if (this.world.houseTradeOwed(id)) { if (reqId) v.seen.delete(reqId); this.toChar(id, { k: 'refused', what, reason: 'Your house trade is still being saved. Try again in a moment.' }, reqId); return this.nextValue(id); }   // MP-08h-06: a refused house puts the whole trade back, so nothing else moves meanwhile
     this.counters.valueCmds++;
     const cur = this.cur = { id, writes: [] as Promise<boolean>[] };
     let why: string | null;

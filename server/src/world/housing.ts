@@ -66,7 +66,7 @@ export interface House {
   held?: boolean;
   /* MP-08h-06: a transfer not yet in the database: the new owner's write carries it; if the database refuses it (their account owns a
      house elsewhere) everything goes back to prev and their new keys and the journal row go with it */
-  xfer?: { by: string; at: number; tx: string | null; keys: string[]; prev: { owner: string; account: string; ownerName: string; lists: House['lists']; flags: House['flags']; rev: number } } | null;
+  xfer?: { by: string; at: number; tx: string | null; keys: string[]; txBy?: string; trade?: unknown; prev: { owner: string; account: string; ownerName: string; lists: House['lists']; flags: House['flags']; rev: number } } | null;
 }
 /* MP-08h-04: an item in a house. st: 'down' a lock down; 'secure' a secure container (acc: who may open it); 'in' inside the secure
    container box. x, y: where it stands on the floor (an item in a container has its container's). */

@@ -2843,7 +2843,7 @@ function owCounterAct(a, d) {
    Tap another player and press Trade (within 3 m). Both see one window: what each side offers, the gold, and whether each has
    accepted. The server keeps the offers; nothing leaves a backpack until both accept the same offer, and any change takes both
    acceptances back. The page only names items by their server id and sends the revision it shows with Accept. */
-const OW_TRADE_ACTS = new Set(['tropen', 'tradd', 'trrem', 'trgold', 'tracc', 'trunacc', 'trcan', 'trpet', 'trunpet']);   // UOR-3g: trpet / trunpet, a pet on your side
+const OW_TRADE_ACTS = new Set(['tropen', 'tradd', 'trrem', 'trgold', 'tracc', 'trunacc', 'trcan', 'trpet', 'trunpet', 'trhouse', 'trunhouse']);   // MP-08h-06: trhouse / trunhouse, your house's title deed   // UOR-3g: trpet / trunpet, a pet on your side
 function owTradeOpen() {
   const t = P.sel; if (!t || t.kind !== 'remote') return log('Tap another player, then press Trade.', '#ffb070');
   if (P.ghost) return log('Ghosts cannot trade.', '#ffb070'); if (t.ghost) return log('You cannot trade with a ghost.', '#ffb070');
@@ -2863,7 +2863,10 @@ function owTrade(p) {
     const pets = l => (l || []).map(x => 'a tame ' + ((MON[x.type] && MON[x.type].n) || x.type).toLowerCase());   // UOR-3g
     const gave = list(p.gave), got = list(p.got), pg = p.pets ? pets(p.pets.gave) : [], pr = p.pets ? pets(p.pets.got) : [];
     const join = (s, extra) => extra.length ? (s === 'nothing' ? extra.join(', ') : s + ', ' + extra.join(', ')) : s;
-    log(`Trade done. You gave ${join(gave, pg)} and received ${join(got, pr)}.`, '#a0e0a0');
+    const hs = l => (l || []).map(x => 'the house ' + x.name);   // MP-08h-06
+    const hg = p.houses ? hs(p.houses.gave) : [], hr = p.houses ? hs(p.houses.got) : [];
+    log(`Trade done. You gave ${join(gave, pg.concat(hg))} and received ${join(got, pr.concat(hr))}.`, '#a0e0a0');
+    if (hr.length) log('The house is yours, with everything in it. The locks are new: one key is in your backpack (or bank), the other in your bank.', '#9fd0ff');
     if (pr.length) log('Your new pet follows you now. Feed it to keep it loyal.', '#9fd0ff'); try { snd('loot.coin'); } catch (x) { } return;
   }
   if (p.k === 'closed') { if (W.trade && W.trade.id === p.id) { W.trade = null; if (PANEL === 'trade') closePanel(); } log(p.why || 'The trade is cancelled.', '#ffb070'); }
@@ -2873,6 +2876,7 @@ function owTradePanel() {
   const t = ONW && ONW.trade; if (!t) return null;
   const side = (s, mine) => (s.items.length ? s.items.map(o => { const it = owTradeItem(o); return `<div class="row">${rowIcon(it)}<span class="nm">${esc(iname(it))}</span>${mine ? btn('trrem', 'Take back', { s: o.id }) : ''}</div>`; }).join('') : '<p class="note">Nothing yet.</p>')
     + (s.pets || []).map(o => `<div class="row"><span class="nm">Pet: a tame ${esc(String(o.name).toLowerCase())}${o.loyal ? ' (' + esc(SF.SK.LOYALTY.labels[o.loyal] || '') + ')' : ''}</span>${mine ? btn('trunpet', 'Take back', { n: o.nid }) : ''}</div>`).join('')   // UOR-3g: the era's pet deed
+    + (s.house ? `<div class="row"><span class="nm">Title deed: ${esc(s.house.name)} (${esc(String(s.house.plan).toLowerCase())} at ${+s.house.x}, ${+s.house.y}; ${esc(s.house.cond)}; ${+s.house.things} thing${s.house.things === 1 ? '' : 's'} inside stay with it; ${+s.house.purse} gold in its upkeep purse, ${+s.house.fee} a week)</span>${mine ? btn('trunhouse', 'Take back', {}) : ''}</div>` : '')   // MP-08h-06: a furnished house
     + `<div class="row"><span class="nm">${s.gold} gold</span></div>` + `<p class="note">${s.ok ? '✔ Accepted' : 'Not accepted yet'}</p>`;
   const offered = new Set(t.mine.items.map(o => o.id)), have = SF.count(P.pack, 'gold');
   const petsOn = new Set((t.mine.pets || []).map(o => o.nid));   // UOR-3g: your pets beside you can go on your side (the server checks the rest)
@@ -2886,7 +2890,8 @@ function owTradePanel() {
     + `<div class="row"><span class="nm">Gold to offer (you carry ${have})</span><input id="trgold" type="number" min="0" max="${have}" step="1" value="${t.mine.gold}" style="width:6em">${btn('trgold', 'Set', {})}</div>`
     + `<div class="acts">${t.mine.ok ? btn('trunacc', 'Undo accept', {}) : btn('tracc', 'Accept', {}, 'ac')}${btn('trcan', 'Cancel trade', {})}</div>`
     + `<div class="sec">Your backpack</div>${pack}`
-    + (pets ? `<div class="sec">Your pets</div>${pets}` : '');
+    + (pets ? `<div class="sec">Your pets</div>${pets}` : '')
+    + (t.myHouse && !t.mine.house ? `<div class="sec">Your house</div><div class="row"><span class="nm">${esc(t.myHouse.name)} (sold furnished: the new owner gets new keys)</span>${btn('trhouse', 'Offer title deed', {})}</div>` : '');   // MP-08h-06
   return ['Trade with ' + t.with.name, h];
 }
 PANELS.trade = owTradePanel;
@@ -2898,6 +2903,8 @@ function owTradeAct(a, d) {
   if (a === 'tradd') { const it = P.pack.items.find(i => i.sid === d.s); if (!it) return; send(d.one ? { op: 'add', item: d.s, qty: 1 } : { op: 'add', item: d.s }); return; }
   if (a === 'trrem') { send({ op: 'remove', item: d.s }); return; }
   if (a === 'trpet' || a === 'trunpet') { const nid = +d.n; if (Number.isSafeInteger(nid) && nid > 0) send({ op: a === 'trpet' ? 'pet' : 'unpet', pet: nid }); return; }   // UOR-3g
+  if (a === 'trhouse') { if (t.myHouse) send({ op: 'house', house: t.myHouse.id }); return; }   // MP-08h-06
+  if (a === 'trunhouse') { if (t.mine.house) send({ op: 'unhouse', house: t.mine.house.id }); return; }
   if (a === 'trgold') { const el = $('#trgold'), g = Math.floor(+(el && el.value) || 0); if (!(g >= 0)) return; send({ op: 'gold', gold: g }); return; }
   if (a === 'tracc') { send({ op: 'accept', rev: t.rev }); return; }
   if (a === 'trunacc') { send({ op: 'unaccept' }); return; }

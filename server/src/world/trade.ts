@@ -25,7 +25,7 @@ export const TRADE = {
   openCd: 2,         // seconds between one character's trade openings (no window spam)
   settle: 1.5,       // seconds after any change before an acceptance counts (a swap just before the other's click is seen first)
   snub: 30,          // seconds a character who cancelled a trade someone opened on it is not opened on again by that someone
-  ops: ['open', 'add', 'remove', 'gold', 'accept', 'unaccept', 'cancel', 'pet', 'unpet'] as const,
+  ops: ['open', 'add', 'remove', 'gold', 'accept', 'unaccept', 'cancel', 'pet', 'unpet', 'house', 'unhouse'] as const,
   /* UOR-3g (pets): a pet offered through the window, as in the era's secure pet trading (Feb 2000): the owner's side shows a
      deed for the pet, and the pet changes master when both accept. */
   petReach: 8,       // metres between a pet and its owner to offer it and when the trade completes
@@ -34,7 +34,10 @@ export const TRADE = {
 
 export interface Offer { sid: string; qty: number; fp: string }   // fp: what the item was when offered (its kind and fields)
 export interface PetOffer { nid: number; row: string; type: string }   // UOR-3g: a live pet of the giver's, by its actor nid and saved row id
-export interface Side { id: string; items: Offer[]; gold: number; ok: boolean; pets?: PetOffer[] }
+/* MP-08h-06 (UOR-3g, houses): the owner's standing house, furnished, as a title deed on its side, by its id; fp: what the other side
+   was shown (its name, plan, condition, purse and contents), so a change to the house while it is offered is a new revision */
+export interface HouseOffer { id: string; fp: string }
+export interface Side { id: string; items: Offer[]; gold: number; ok: boolean; pets?: PetOffer[]; house?: HouseOffer | null }
 export interface Trade { id: number; realmId: string; a: Side; b: Side; rev: number; at: number }
 
 export const sideOf = (t: Trade, characterId: string) => t.a.id === characterId ? t.a : t.b.id === characterId ? t.b : null;
@@ -136,3 +139,19 @@ export function petOfferRefusal(f: PetFacts): string | null {
 }
 /* the followers each trader keeps after the trade: its own, less what it gives, plus what it gets (stabled pets do not count) */
 export function petsAfter(have: number, gives: number, gets: number) { return have - gives + gets; }
+
+/* ---------- MP-08h-06 (UOR-3g): a house through the trade window (docs/server/TRADE.md "Houses") ----------
+   The era's sale through trade: the owner puts a title deed for the standing house on its side; when both accept, the house
+   changes owner with everything in it (lock downs, secure containers and what they hold, the upkeep purse and its clocks), in the
+   same one write as the items and gold. The new owner gets new locks and two keys; the friend, co-owner and ban lists are cleared. */
+export const HOUSE_TRADE_LINES = {
+  notMine: 'Only the owner can sell or give the house.',
+  gone: 'That house is gone.',
+  already: 'The title deed is already on your side.',
+  notOffered: 'No house is on your side.',
+  offerLive: 'You have offered this house to someone at its sign. Wait for their answer first.',
+  both: 'Only one house can change hands in a trade.',
+};
+/* what the other trader is shown of an offered house; its JSON is the offer's fingerprint */
+export interface HouseTradeView { id: string; name: string; plan: string; x: number; y: number; cond: string; things: number; purse: number; fee: number; weeks: number }
+export const houseFingerprint = (v: HouseTradeView, contents: string) => JSON.stringify([v, contents]);

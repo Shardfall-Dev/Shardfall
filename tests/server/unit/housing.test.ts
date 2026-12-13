@@ -786,3 +786,91 @@ test('MP-08h-06: the architect buys a deed back at 70 %; no other shop does', ()
   assert.equal(SF.count(a.ch.pack, 'gold'), g0 + H.buyBack('cottage_timber')!); assert.equal(SF.count(a.ch.pack, 'deed_cottage_timber'), 0);
   const j = L.takeCharacter('Seller').find(e => e.op === 'counter.sell')!; assert.equal(j.category, 'shop_sell'); assert.equal(j.gold, H.buyBack('cottage_timber'));
 });
+
+/* ---------- MP-08h-06 (UOR-3g): a furnished house sold through the secure trade window with its title deed ---------- */
+import { TRADE, HOUSE_TRADE_LINES } from '../../../server/src/world/trade';
+const lastTrade = (out: [Actor, string, any][], a: Actor) => [...out].reverse().find(m => m[0] === a && m[1] === 'trade')?.[2];
+/* Lord's saved cottage with a lock down in it, and a buyer beside him with gold; a trade open between them */
+async function sale(skip: number, buyer = 'Pal', account?: string) {
+  TRADE.settle = 0;
+  const env = await kept(skip); const { w, a, h, s, q, L } = env; const pairs: [string, string][] = []; w.onPair = (x, y) => pairs.push([x.characterId, y.characterId]);
+  inside(w, a, s); const vase = giveItem(a, 'dagger'); assert.equal(w.house('Lord', { op: 'down', id: h.id, item: vase.sid }), null); await commit(env, 'Lord'); L.takeCharacter('Lord');
+  a.s.x = q.x; a.s.y = q.y + .4; (w as any).place(a);
+  const b = hjoin(w, buyer, q.x + .8, q.y + .6, account); setPack(b, 50000); a.viewing = true; b.viewing = true; w.step();
+  assert.equal(w.trade('Lord', { op: 'open', nid: b.nid }), null); const id = lastTrade(env.out, a).id;
+  return Object.assign(env, { b, id, pairs, vase });
+}
+
+test('MP-08h-06 protocol: house and unhouse name an open trade and a house id', () => {
+  const ok = (p: any) => P.parseClient(JSON.stringify({ v: P.PROTOCOL_VERSION, type: 'trade', p })).ok, hid = '11111111-1111-4111-8111-111111111111';
+  assert.ok(ok({ op: 'house', id: 1, house: hid })); assert.ok(ok({ op: 'unhouse', id: 1 })); assert.ok(ok({ op: 'unhouse', id: 1, house: hid }));
+  for (const p of [{ op: 'house', id: 1 }, { op: 'house', house: hid }, { op: 'house', id: 1, house: 'mine' }, { op: 'house', id: 1, house: hid, gold: 5 }, { op: 'gold', id: 1, gold: 5, house: hid }])
+    assert.equal(ok(p), false, JSON.stringify(p));
+});
+
+test('MP-08h-06: a furnished house sold for gold: the deed on the seller\'s side, both accept, the house passes with its contents in the trade\'s one write', async () => {
+  const env = await sale(62); const { w, a, b, h, id, out, L, store, pairs } = env;
+  const things0 = h.store.size; assert.equal(things0, 1);
+  assert.equal(lastTrade(out, a).myHouse.id, h.id, 'the owner is told which house it could offer'); assert.equal(lastTrade(out, b).myHouse, undefined);
+  assert.equal(w.trade('Pal', { op: 'house', id, house: h.id }), HOUSE_TRADE_LINES.notMine);
+  assert.equal(w.trade('Lord', { op: 'house', id, house: h.id }), null);
+  assert.equal(w.trade('Lord', { op: 'house', id, house: h.id }), HOUSE_TRADE_LINES.already);
+  const shown = lastTrade(out, b).theirs.house; assert.equal(shown.id, h.id); assert.equal(shown.name, h.name); assert.equal(shown.things, 1); assert.equal(shown.fee, FEE);
+  assert.match(w.house('Lord', { op: 'demolish', id: h.id })!, /.+/, 'no demolish meanwhile');
+  assert.match(w.house('Lord', { op: 'transfer', id: h.id, nid: b.nid })!, /trade/, 'no giving it away at the sign meanwhile');
+  assert.equal(w.trade('Pal', { op: 'gold', id, gold: 40000 }), null);
+  const g0 = SF.count(a.ch.pack, 'gold'), key0 = h.flags.keyId; L.takeCharacter('Lord'); L.takeCharacter('Pal');
+  assert.equal(w.trade('Lord', { op: 'accept', id, rev: lastTrade(out, a).rev }), null);
+  assert.equal(w.trade('Pal', { op: 'accept', id, rev: lastTrade(out, b).rev }), null);
+  const done = lastTrade(out, b); assert.equal(done.k, 'done'); assert.deepEqual(done.houses, { got: [{ id: h.id, name: h.name }], gave: [] });
+  assert.equal(h.owner, 'Pal'); assert.equal(h.account, 'acc-Pal'); assert.deepEqual(h.lists.coowners, []); assert.notEqual(h.flags.keyId, key0);
+  assert.equal(h.store.size, things0, 'furnished: the lock down stays in the house');
+  assert.equal(keysOf(b.ch, h).length, 2); assert.equal(keysOf(a.ch, h).length, 0);
+  assert.equal(SF.count(a.ch.pack, 'gold'), g0 + 40000); assert.equal(SF.count(b.ch.pack, 'gold'), 10000);
+  assert.deepEqual(pairs, [['Lord', 'Pal']], 'one pair write');
+  assert.deepEqual(w.houseWrites('Pal').map(x => x.id), [h.id], 'the pair write carries the row'); assert.equal(w.houseWrites('Lord').length, 0);
+  assert.ok(w.houseTradeOwed('Lord') && w.houseTradeOwed('Pal'), 'no value command until it is written');
+  const row = L.takeCharacter('Lord').find(e => e.op === 'trade')!; assert.ok(row);
+  assert.deepEqual(row.detail.houses, [{ house: h.id, plan: 'cottage_timber', from: 'Lord', to: 'Pal' }]); assert.equal(row.items.filter(i => i.def === LOCKS.KEY && i.to === 'Pal').length, 2);
+  assert.equal(row.moves.Lord, 40000); assert.equal(row.moves.Pal, -40000);
+  assert.equal(lastHouse(out, a, 'add').h.owner, 'Pal', 'the realm sees the sign\'s new owner');
+  const pw = w.houseWrites('Pal'); await store.updateIn(null as any, pw[0]); w.housesWritten(pw.map(x => ({ id: x.id, realmId: x.realmId, rev: x.rev })));
+  assert.equal(store.rows[0].owner_id, 'Pal'); assert.equal(h.xfer, null); assert.ok(!w.houseTradeOwed('Lord') && !w.houseTradeOwed('Pal'));
+  assert.equal(w.stats.housesTraded, 1);
+});
+
+test('MP-08h-06: a house in the window: a buyer who owns a house is refused; a change in the house is a new revision; one that owes upkeep leaves the offer', async () => {
+  const env = await sale(65); const { w, a, b, h, id, out, s } = env;
+  assert.equal(w.trade('Lord', { op: 'house', id, house: h.id }), null);
+  const rev1 = lastTrade(out, a).rev;
+  const more = giveItem(a, 'dagger'); assert.equal(w.house('Lord', { op: 'down', id: h.id, item: more.sid }), 'Finish or cancel your trade first.', 'the owner cannot change the contents mid-trade'); void s;
+  const th = [...h.store.values()][0]; th.it.qty = 1; h.store.set('extra-' + uid(), { it: Object.assign({}, th.it, { sid: uid() }), st: 'down', x: th.x, y: th.y });   // a co-owner's lock down
+  for (let i = 0; i < 12; i++) w.step();
+  assert.ok(lastTrade(out, b).rev > rev1, 'the buyer is shown the house again'); assert.equal(lastTrade(out, b).theirs.house.things, 2);
+  assert.match(w.trade('Lord', { op: 'accept', id, rev: rev1 })!, /changed/);
+  h.up.unpaid = 1; for (let i = 0; i < 12; i++) w.step();
+  assert.equal(lastTrade(out, b).theirs.house, undefined, 'a house owing upkeep leaves the offer'); h.up.unpaid = 0;
+  // a buyer whose account owns a house in another realm (as the hello saw it) is refused at the offer
+  b.houseAway = 1; assert.match(w.trade('Lord', { op: 'house', id, house: h.id })!, /cannot take a house/); b.houseAway = 0;
+  assert.equal(w.trade('Lord', { op: 'house', id, house: h.id }), null);
+  b.houseAway = 1; assert.equal(w.trade('Pal', { op: 'gold', id, gold: 10 }), null);
+  w.trade('Lord', { op: 'accept', id, rev: lastTrade(out, a).rev }); assert.match(w.trade('Pal', { op: 'accept', id, rev: lastTrade(out, b).rev })!, /cannot take a house/, 'and again at the accept');
+  assert.equal(h.owner, 'Lord'); assert.equal(SF.count(b.ch.pack, 'gold'), 50000);
+});
+
+test('MP-08h-06: the database refuses the traded house (the buyer\'s account placed one elsewhere): the whole trade goes back', async () => {
+  const env = await sale(68, 'Twin'); const { w, a, b, h, id, out, store, L } = env;
+  store.rows.push({ id: uid(), realm_id: 'other', account_id: 'acc-Twin', owner_id: 'tw', plan: 'cottage_timber', x: 1000, y: 1000, side: 'S', name: 'Old', lists: {}, upkeep: {}, flags: {}, rev: 1 });
+  const ga = SF.count(a.ch.pack, 'gold'), key0 = h.flags.keyId, packB = b.ch.pack.items.length;
+  assert.equal(w.trade('Lord', { op: 'house', id, house: h.id }), null); assert.equal(w.trade('Twin', { op: 'gold', id, gold: 30000 }), null);
+  L.takeCharacter('Lord');
+  w.trade('Lord', { op: 'accept', id, rev: lastTrade(out, a).rev }); assert.equal(w.trade('Twin', { op: 'accept', id, rev: lastTrade(out, b).rev }), null);
+  assert.equal(h.owner, 'Twin');
+  const pw = w.houseWrites('Twin'); await assert.rejects(store.updateIn(null as any, pw[0]), (e: any) => isHouseTaken(e));
+  assert.equal(w.houseRefused(h.id, a), true, 'whichever trader\'s write found it');
+  assert.equal(h.owner, 'Lord'); assert.equal(h.flags.keyId, key0); assert.equal(keysOf(a.ch, h).length, 2, 'the old keys work again');
+  assert.equal(SF.count(a.ch.pack, 'gold'), ga); assert.equal(SF.count(b.ch.pack, 'gold'), 50000); assert.equal(b.ch.pack.items.length, packB, 'the new keys are gone');
+  assert.equal(L.takeCharacter('Lord').filter(e => e.op === 'trade').length, 0, 'no journal row for a trade that did not happen');
+  assert.equal(w.houseWrites('Twin').length, 0); assert.ok(!w.houseTradeOwed('Lord') && !w.houseTradeOwed('Twin')); assert.equal(b.houseAway, 1);
+  assert.match(lastHouse(out, b, 'refused').msg, /already owns a house/);
+});
