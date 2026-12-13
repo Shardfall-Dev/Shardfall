@@ -1,0 +1,45 @@
+# Fly.io app for the Shardfall staging realm (docs/server/LAUNCH.md). Deploy only with server/deploy/deploy.sh staging, or the
+# "Deploy server" workflow: it builds from the repository root, runs migrations first and keeps exactly ONE Machine.
+# Change `app` if the name is taken on Fly.io (app names are global); the deploy script and workflow read it from here.
+app = "shardfall-staging"
+primary_region = "fra"          # Frankfurt; keep the Supabase project in the same region (eu-central-1)
+kill_signal = "SIGTERM"
+kill_timeout = "30s"            # the server saves everyone, then the world, and exits within 10 s; give it room
+
+# no [build] section: deploy.sh passes `--dockerfile server/Dockerfile` and the repository root as the build context
+
+[deploy]
+  # runs in a one-off Machine with the new image and the app's secrets, before any Machine is replaced; a failed migration
+  # stops the deploy and the running server is left alone (migrations are additive and run under an advisory lock)
+  release_command = "npm run migrate"
+  # one Machine: rolling replaces it in place (stop = save, then the new image starts and must pass /api/health).
+  # Never bluegreen or canary: they run a second process on the realm (fencing, ADR-0001) and presence lives in memory
+  strategy = "rolling"
+
+[env]
+  NODE_ENV = "production"       # staging too: production rules (https only, GM allow-list required)
+  HOST = "0.0.0.0"
+  PORT = "8787"
+  TRUST_PROXY = "1"             # exactly one hop, Fly's proxy: its appended X-Forwarded-For entry is the player's address
+  # everything else (PUBLIC_URL, DATABASE_URL, keys …) is a secret: server/deploy/secrets.example.env
+
+[http_service]
+  internal_port = 8787
+  force_https = true
+  auto_stop_machines = "off"    # the world lives only while the process runs; stopping it would drop every WebSocket
+  auto_start_machines = true
+  min_machines_running = 1
+  [http_service.concurrency]
+    type = "connections"
+    soft_limit = 1500
+    hard_limit = 2000           # = WS_MAX_CONNECTIONS
+  [[http_service.checks]]       # routing health: 503 while the tick is stalled or the realm is fenced
+    grace_period = "60s"        # boot restores the world and catches up the time it was down
+    interval = "15s"
+    timeout = "5s"
+    method = "GET"
+    path = "/api/health"
+
+[[vm]]
+  size = "shared-cpu-1x"
+  memory = "512mb"

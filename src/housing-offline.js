@@ -159,12 +159,9 @@ function hoSignPanel() {
   s += '<p class="note">You get the deed back, with the purse and everything locked down (what does not fit in your pack is left at the door).</p>';
   return ['House sign', s];
 }
-/* what may go into a house: goods only (gold and bank notes belong in the bank), tradeable, empty */
+/* what may go into a house: the realm's rule (goods only, tradeable, empty), and not something you wear */
 function hoStoreRefusal(it) {
-  const def = it && SF.ITEMS[it.id]; if (!def) return 'That cannot be stored.';
-  if (it.id === 'gold' || it.id === 'bank_note' || def.cat === 'coin') return 'Gold belongs in the bank.';
-  if (!def.trade) return 'That cannot be left in a house.';
-  if (Array.isArray(it.items) && it.items.length) return 'Empty it first.';
+  const why = HOX.storeItemRefusal(it, it && SF.ITEMS[it.id]); if (why) return why;   // the realm's rule (MP-08h-04)
   if (Object.values(P.equip || {}).includes(it)) return 'Take it off first.';
   return null;
 }

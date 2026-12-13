@@ -20,7 +20,7 @@ export interface Config {
   oauth: { google: boolean; apple: boolean };
   characterPurgeDays: number;
   serveGame: boolean; repoRoot: string;
-  trustProxy: boolean | string;
+  trustProxy: boolean | number | string;   // true: every hop; a number: that many proxy hops (Fly.io: 1); a string: trusted proxy addresses
   logLevel: string;
   metricsToken: string | null; metricsLogSeconds: number;   // GET /api/metrics bearer token (public aggregates when unset); seconds between 'server metrics' log lines (0 = off)
   rateLimit: { globalPerMin: number; authPerMin: number };
@@ -95,7 +95,9 @@ export function loadConfig(e: NodeJS.ProcessEnv = process.env): Config {
     oauth: { google: bool(e.OAUTH_GOOGLE_ENABLED, false), apple: bool(e.OAUTH_APPLE_ENABLED, false) },
     characterPurgeDays: num(e.CHARACTER_PURGE_DAYS, 7, 0, 90, 'CHARACTER_PURGE_DAYS'),
     serveGame: bool(e.SERVE_GAME, true), repoRoot: findRepoRoot(),
-    trustProxy: e.TRUST_PROXY ? (/^(1|true)$/i.test(e.TRUST_PROXY) ? true : e.TRUST_PROXY) : false,
+    /* a hop count is the safe setting behind one proxy that appends the client's address (Fly.io): `true` trusts the
+       left-most X-Forwarded-For entry, which the client itself can write, so per-address limits could be dodged */
+    trustProxy: e.TRUST_PROXY ? (/^true$/i.test(e.TRUST_PROXY) ? true : /^\d+$/.test(e.TRUST_PROXY) ? num(e.TRUST_PROXY, 1, 1, 10, 'TRUST_PROXY') : e.TRUST_PROXY) : false,
     logLevel: e.LOG_LEVEL || (env === 'test' ? 'warn' : 'info'),
     metricsToken: e.METRICS_TOKEN || null, metricsLogSeconds: num(e.METRICS_LOG_SECONDS, env === 'test' ? 0 : 60, 0, 3600, 'METRICS_LOG_SECONDS'),
     viewRadius: num(e.WORLD_VIEW_RADIUS, 40, 2, 200, 'WORLD_VIEW_RADIUS'),

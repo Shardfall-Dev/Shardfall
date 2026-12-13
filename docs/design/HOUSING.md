@@ -141,7 +141,9 @@ trick is closed from day one.)
   things down). Loose items in a house follow the ordinary ground pile decay **paused** while the house stands, so a tidy house
   is not needed, but a loose item counts toward the house's loose cap (`HOUSE.looseCap`, 125 stacks).
 - **Lock down** (owner or co-owner, standing inside, the item inside): the item becomes part of the house. Counts against
-  the plan's lock downs. **Release** returns it to loose.
+  the plan's lock downs. **Release** returns it to loose. (Built, MP-08h-04: the item is locked down from the backpack where the
+  owner stands, and release puts it back in the backpack, so house contents and the ground never share an item;
+  [docs/server/HOUSING.md](../server/HOUSING.md) "Contents".)
 - **Secure** (owner or co-owner): a container (chest, crate, armoire, lockbox) locked down with an access level. Its contents
   count against the container's own capacity, not the house's lock downs. Opening one is checked against its level by the
   server every time.
@@ -205,7 +207,10 @@ about four weeks if the bank runs dry, or three months if not.
 - **The fall** (H-6): the house, its sign and its doors vanish; every lock down, secure container (with contents), loose item
   and the upkeep purse's gold become one **ruin pile** on the ground at the footprint (`ground.ts`, the ordinary pile timer, a
   corpse-length minimum), lootable by anyone, no crime. Characters inside are moved to the nearest free tile. The deed is lost.
-  Journal: `house.fall` (items and gold to the ground). The owner's account may place a new house at once.
+  Journal: `house.fall` (items and gold to the ground). The owner's account may place a new house at once. (Built, MP-08h-05: the
+  ruins are one or more piles at the footprint's middle, in transit until the fall's own write deletes the house and writes the
+  ground together; an owner who is away pays from the bank by a promise taken when they come back, since an absent owner's bank
+  cannot change; [docs/server/HOUSING.md](../server/HOUSING.md) "Upkeep and the fall".)
 - Numbers (`HOUSE.upkeepRate` 0.04, `HOUSE.prepayWeeks` 8, `HOUSE.unpaidFall` 4, `HOUSE.visitFall` 90 days) are first values;
   MP-08h-09 runs them through the economy sim. Honest scale: with ten players online the sim mints about 70,000 gold a game
   day, so housing fees alone will not close the sink gap; they add a steady, wanted sink on top of the deeds.
@@ -321,8 +326,8 @@ One fresh thread and one PR per row; builders open the PR, trigger CI once and s
 | MP-08h-01 | `shared/housing.js`: plans, `HOUSE.*` constants, `canPlace`, roles, decay stages; the export's `housing` mask in `tools/export-world.py` | Opus medium | this doc | no gameplay yet; unit tests for every rule |
 | MP-08h-02 ★ | Server houses: migration (`game.houses`, `game.house_items`), `server/src/world/housing.ts`, `COL.setHouses`, welcome `houses`, `house { op: 'place' }`, architect counters selling deeds (journal `housing`), survey rod; client placement ghost and rendering from the kit | Opus medium | 01 | the first playable slice; `docs/server/HOUSING.md` |
 | MP-08h-03 ★ | Ownership: sign window, co-owners/friends/bans, eject, locked doors, keys and rekey, travel refusals, house as safe logout spot | Opus medium | 02 | |
-| MP-08h-04 ★ | Contents: loose / lock down / secure with access levels, caps, theft limits, persistence with the item transaction, conservation bot | Opus medium | 03 | |
-| MP-08h-05 ★ | Upkeep and the fall: weekly fee from the upkeep purse then the bank, prepay, unpaid stages, the 90-day visit clock, downtime cap, hourly pass, ruin pile, login warnings | Opus medium | 04 | gold moves: security review |
+| MP-08h-04 ★ | Contents: loose / lock down / secure with access levels, caps, theft limits, persistence with the item transaction, conservation bot | Opus medium | 03 | built (vNEXT) |
+| MP-08h-05 ★ | Upkeep and the fall: weekly fee from the upkeep purse then the bank, prepay, unpaid stages, the 90-day visit clock, downtime cap, hourly pass, ruin pile, login warnings | Opus medium | 04 | gold moves: security review · built (vNEXT): [docs/server/HOUSING.md](../server/HOUSING.md) "Upkeep and the fall" |
 | MP-08h-06 ★ | Demolish to a deed, transfer, architect buy-back, title deed sale through trade (UOR-3g) | Opus medium | 05, MP-06-02 | |
 | MP-08h-07 | Wiki Housing page, docs polish, e2e case | Sonnet medium | 02–06 | |
 | MP-08h-08 | Offline housing (save bump, migration, backup, test; play-time decay) | Opus medium | 05 | |

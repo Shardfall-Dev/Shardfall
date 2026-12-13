@@ -5,7 +5,7 @@
 /* ---------- fixed simulation step: the loop runs update() in 50 ms steps; the renderer interpolates between the last two ---------- */
 const STEPPER = SIM.newStepper({ step: .05, maxSteps: 5 });
 let SIMPAUSE = false, ALPHA = 0;
-function simStep(dt) { for (const e of ents) { e._px = e.x; e._py = e.y; } update(dt); }
+function simStep(dt) { const ep = TIER_DOZE.ep; for (const e of ents) if (e._dz !== ep) { e._px = e.x; e._py = e.y; } update(dt); }   // a dozing actor does not move (src/tiers.js)
 /* draw the world as it was (1 − alpha) of a step ago: positions blend between the last two steps and the render clock
    trails the simulation by the same amount, so nothing on screen is ever ahead of the simulation */
 function renderInterp() {
@@ -44,11 +44,14 @@ function lightSprite(kind, RR) {
 }
 function drawLight(LW, LH, camX, camY) {
   const L = lightNow(); if (L.dark <= .02) return; const inDun = !!L.dungeon, dk = L.dark, c = L.col;
-  lctx.globalCompositeOperation = 'source-over'; lctx.clearRect(0, 0, LW, LH); lctx.fillStyle = `rgba(${c[0]},${c[1]},${c[2]},${dk})`; lctx.fillRect(0, 0, LW, LH); lctx.globalCompositeOperation = 'destination-out';
+  /* the darkness and its soft holes are drawn at 1/LIGHT_Q of the back buffer's resolution and scaled up smoothly (performance pass:
+     the holes are radial gradients, so a quarter of the pixels looks the same and costs a quarter of the fill) */
+  const LQ = LIGHT_Q, lw = lc.width, lh = lc.height;
+  lctx.globalCompositeOperation = 'source-over'; lctx.clearRect(0, 0, lw, lh); lctx.fillStyle = `rgba(${c[0]},${c[1]},${c[2]},${dk})`; lctx.fillRect(0, 0, lw, lh); lctx.globalCompositeOperation = 'destination-out';
   const lights = frameLights(dk, inDun), vis = [];
-  const hole = (wx, wy, r) => { const q = pxOf(wx, wy), X = q[0] - camX, Y = q[1] - 24 - camY, RR = Math.round(r * HW * 1.25); if (X < -RR || Y < -RR || X > LW + RR || Y > LH + RR) return false; lctx.drawImage(lightSprite('hole', RR), Math.round(X - RR), Math.round(Y - RR)); return true; };
+  const hole = (wx, wy, r) => { const q = pxOf(wx, wy), X = q[0] - camX, Y = q[1] - 24 - camY, RR = Math.round(r * HW * 1.25); if (X < -RR || Y < -RR || X > LW + RR || Y > LH + RR) return false; const Rq = Math.max(1, Math.round(RR / LQ)); lctx.drawImage(lightSprite('hole', Rq), Math.round(X / LQ - Rq), Math.round(Y / LQ - Rq)); return true; };
   hole(P.x, P.y, nightSight() ? 8 : 4.5); for (const l of lights) if (hole(l[0], l[1], l[2])) vis.push(l);
-  ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.drawImage(lc, 0, 0);
+  ctx.setTransform(1, 0, 0, 1, 0, 0); if (LQ === 1) ctx.drawImage(lc, 0, 0); else { const sm = ctx.imageSmoothingEnabled; ctx.imageSmoothingEnabled = true; ctx.drawImage(lc, 0, 0, lw * LQ, lh * LQ); ctx.imageSmoothingEnabled = sm; }
   const k = Math.min(1, dk / .62) * .32; if (k < .02) return;                     // a warm glow around fires and lamps, stronger the darker it is
   ctx.save(); ctx.globalCompositeOperation = 'lighter';
   ctx.globalAlpha = k; for (const [wx, wy, r, kind] of vis) { const q = pxOf(wx, wy), X = q[0] - camX, Y = q[1] - 24 - camY, RR = Math.round(r * HW * .9); ctx.drawImage(lightSprite(kind, RR), Math.round(X - RR), Math.round(Y - RR)); }
@@ -216,7 +219,7 @@ function navStep(e, dt) {
          palisade), slid away along the wall, planned again, walked back and clipped it again, for game hours (the soak's
          "stands in the same spot"). */
       const nx = n.wp[n.wi + 1]; if (soft || l < .05 || !nx || segFree(e.x, e.y, nx[0], nx[1], n.o.doors)) { n.wi++; return; } } }
-  { const d = nearDoorTo(e, 1.2); if (d && ents.some(o => o !== e && !o.gone && o.kind === 'npc' && o.nav && o.nav.state === 'moving' && Math.hypot(o.x - d.x - .5, o.y - d.y) < .7 && o.id < e.id) && (n.doorWait || 0) < 1.2) { n.doorWait = (n.doorWait || 0) + dt; e.speed = 0; return; } if (!d) n.doorWait = 0; }   // one at a time through a doorway (§14 crowding)
+  { const d = nearDoorTo(e, 1.2); if (d && (n.doorWait || 0) < 1.2 && doorTaken(e, d)) { n.doorWait = (n.doorWait || 0) + dt; e.speed = 0; return; } if (!d) n.doorWait = 0; }   // one at a time through a doorway (§14 crowding)
   if (n.o.doors) { const d = nearDoorTo(e, 1.4); if (d && !d.open && !d.house) {   /* MP-08h-08: never a player's house door */ setDoor(d, true); n.opened.push(d); sndAt('door.' + d.mat + '.open', { x: d.x + .1, y: d.y }, { key: 'door' + d.key }); } }
   const s = Math.min(l, n.o.speed * MOVE_SCALE * dt), mv = moveSplit(e, dx / l * s, dy / l * s);
   if (mv < s * .3) moveSplit(e, (n.stuck % 2 ? 1 : -1) * -dy / l * s, (n.stuck % 2 ? 1 : -1) * dx / l * s);
@@ -236,6 +239,10 @@ function navReplanLoop(e, n, leg) {
   if (n.replanD !== undefined && d > n.replanD - 1) n.replans = (n.replans || 0) + 1; else n.replans = 0;
   n.replanD = Math.min(n.replanD ?? Infinity, d); return n.replans >= 3;
 }
+/* is another townsperson (an earlier one) walking through this doorway? Through the spatial index, not every actor (weak-device pass);
+   the index was synced at the start of the step, so the search reaches a metre further than the .7 m rule for anyone who has moved since */
+function doorTaken(e, d) { const cx = d.x + .5, cy = d.y; let hit = false;
+  ECOS.grid.query(cx, cy, 1.7, o => { if (!hit && o !== e && !o.gone && o.kind === 'npc' && o.nav && o.nav.state === 'moving' && Math.hypot(o.x - cx, o.y - cy) < .7 && o.id < e.id) hit = true; }); return hit; }
 /* the nearest door within r: through the door tile index (DOORK) near the actor, not every door in the world (v0.97); the same
    door and distance rule as the full scan (ties go to the earlier door, as before) */
 function nearDoorTo(e, r) { let best = null, bd = r, bi = 1e9; const R = Math.ceil(r) + 2, fx = Math.floor(e.x), fy = Math.floor(e.y);

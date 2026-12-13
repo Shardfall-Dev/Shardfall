@@ -2,7 +2,11 @@
 
 These are steps for the person on call when something goes wrong with an online realm. Each runbook names the signal, what
 the server already does on its own, and what you do, in order. Backups and the restore drill: [BACKUPS.md](BACKUPS.md).
-Hosting is not chosen yet (MP-09-01), so "stop the server" and "set a secret" mean whatever the chosen host calls them.
+On Fly.io (the recommended host, [LAUNCH.md](LAUNCH.md)) "stop the server" is `fly machine stop <id> -a <app>` (it gets
+SIGTERM and 30 s to save everyone), "restart" is `fly machine restart <id> -a <app>`, "set a secret" is `fly secrets set` or
+`server/deploy/deploy.sh secrets`, and "roll back" is `fly releases -a <app>` then `fly deploy --image <previous image>`.
+Fly's health check takes a Machine that answers 503 out of routing but does **not** restart it: a stalled tick needs the
+restart by hand.
 
 **Tools on hand.** Each of these is already in the server:
 

@@ -1,18 +1,19 @@
-# Player houses on the server (MP-08h-02, MP-08h-03)
+# Player houses on the server (MP-08h-02, MP-08h-03, MP-08h-04, MP-08h-05)
 
 Design and owner decisions: [`docs/design/HOUSING.md`](../design/HOUSING.md). Rules and numbers: `shared/housing.js` (`SF_HOUSING`,
 the same file in the game and on the server). Backlog rows: `docs/server/MP_BACKLOG.md` (Stage UOR-3, MP-08h-01 to -12).
 
 Step 2 was the first playable slice: deeds are sold, a house is surveyed and placed, it is saved with the deed, everyone in the
 realm sees it and walks against its walls. Step 3 (below, "Doors, keys and the sign") adds the locked door, keys, the lists and the
-sign. Contents (-04), upkeep and the fall (-05), demolish, transfer and buy-back (-06) come next.
+sign. Step 4 ("Contents") adds lock downs and secure containers. Step 5 ("Upkeep and the fall") charges the weekly fee and lets an unpaid or
+abandoned house fall into ruins. Demolish, transfer and buy-back (-06) come next.
 
 ## Data
 
 | Table | What | Notes |
 | --- | --- | --- |
 | `game.houses` | one row per standing house: `id`, `realm_id`, `account_id`, `owner_id` (character, cascade), `plan`, `x`, `y`, `side`, `name`, `lists`, `upkeep`, `flags`, `rev` | unique index `houses_one_per_account` (one house per account, across realms and processes); RLS on, no access for `anon` / `authenticated` |
-| `game.house_items` | reserved for MP-08h-04 (locked-down and secure contents) | empty in this step |
+| `game.house_items` | MP-08h-04: one row per item a house holds: `id` (the item's own id), `house_id` (cascade), `item_def`, `qty`, `props`, `state` (`down`, or `secure` for a secure container and its contents), `container` (the secure container an item lies in), `access` (a secure container's: `owner`, `coowner`, `friend`, `anyone`), `x`, `y` (where it stands; null inside a container) | migration `20261212200000_house_items_place.sql` adds `x`, `y` |
 
 Migration: `supabase/migrations/20261211120000_player_houses.sql`.
 
@@ -117,10 +118,110 @@ taken out of `DOORS` (the server numbers only the world's own doors). The survey
   keys, a friend, a rekey and a rename in the database, a restart, the deletion refusal), `tests/housing-smoke/run.py` (door leaf,
   sign window for owner, co-owner and stranger), `node tests/housing.test.js`.
 
+## Contents (MP-08h-04)
+
+Design section 6. Rules in `shared/housing.js` (`H.STORE`, `storeItemRefusal`, `downRefusal`, `putRefusal`, `storeUsed`), applied by
+`world.ts houseStoreCmd`.
+
+- **Ops** (value commands, answered after commit): `house { op: 'down', id, item }` and `{ op: 'secure', id, item, access? }` (owner
+  or co-owner standing on the floor; the item comes from the top of the backpack and stands where they stand), `{ op: 'release', id,
+  item }` (back into the releaser's backpack; a secure container only when empty), `{ op: 'access', id, box, access }` (owner or
+  co-owner; only the owner sets or changes `owner`), `{ op: 'put', id, box, item }` and `{ op: 'take', id, item }` (as the access lets
+  them in, inside and within `H.STORE.REACH` of the container). `{ op: 'storage', id }` reads (answered at once): the counts, the lock
+  downs and containers for the owner and co-owners, a container's contents only to those its access lets in, standing inside.
+- **Limits**: the plan's lock downs and secures (a secure container counts as a secure, not a lock down); `H.STORE.BOX` (125) stacks
+  in one container; secures are tinker's lockboxes for now (`H.STORE.BOXES`; house fittings come with MP-08h-10); no gold or bank
+  notes (the supply audit counts coin with characters, vendors and banks), only tradeable items, no container with things in it;
+  nothing new while the house owes three weeks (`H.condition noNewLockdowns`).
+- **Release goes to the backpack** (not to a loose pile on the floor as the design first said): the item never touches the ground
+  row, so a house's contents and the ground never share an item, and a full backpack refuses the release instead of dropping it.
+  Loose items dropped on a house floor are ordinary ground piles, but (MP-08h-05) they do not decay while the house stands, up to
+  `H.looseCap` (125) stacks a house, first come first kept (`World.groundKeeps`: an expired pile on a standing floor gets a fresh
+  `pileLife`); past the cap, and once the house is gone, the ordinary timers run.
+- **Saving**: an item moves between the backpack and the house in one step; the actor's item write carries the house rows it changed
+  (`World.houseItemWrites` → `Gateway.saveItems` → `HouseStore.itemsIn`, after the house rows, under the realm epoch), so the
+  database never holds an item both with a character and in a house, nor in neither. Each changed item is the actor's (`h.unsaved`,
+  by item, with the contents revision `irev`) until the write carrying that revision commits: nobody else may release, take or set it
+  meanwhile ("still being saved"), so two writes never race over one row; a failed write keeps it owed and the retry carries it. An
+  upsert into a house that is not in this realm's table throws and rolls the whole write back. A trade cannot complete while a house
+  item is owed (`pairBlocked`), and house commands are refused while a completed trade is unsaved.
+- **Loading**: at boot, with the houses (`World.loadHouseItems`). The query leaves out any row whose id a character also holds in
+  `game.items` (the character's copy is the property); a row of an unknown item, a house not standing, or a container that is not
+  there is skipped and reported, never deleted.
+- **Journal**: `house.down`, `house.secure`, `house.release`, `house.put`, `house.take` (item moves between the character and
+  `house:<id>`, no gold), `house.access` (no items). The conservation invariants (`tests/server/conservation/invariants.ts`) count
+  `game.house_items` as a place of its own.
+- **Seeing**: a character standing on a house's floor hears `{ op: 'things', id, t: [{ d, x, y, s? }] }` (no ids) on coming in and
+  whenever it changes; nobody outside is told (security review M1: never realm-wide). The client draws them while you stand in that house (item icons; fittings art is MP-08h-10). Nothing in a house can be stolen, snooped,
+  picked or reached by Far Hand: it is in no pack and not on the ground.
+- **Client**: the sign window's **Storage** button (`src/housing-ui.js hsOpenStore`, panel `hstore`).
+- Tests: `tests/server/unit/housing.test.ts` (MP-08h-04 cases: rules, roles, caps, access levels, restart, a failed write, an in-flight
+  write), `tests/server/housing.test.ts` (PostgreSQL: rows written with the items, a restart, release back to the character),
+  `tests/housing-smoke/run.py` (the storage window for owner, friend and stranger).
+
+## Upkeep and the fall (MP-08h-05)
+
+Design section 7 (owner, 2026-12-11: a weekly maintenance fee and a long road to collapse). Rules: `shared/housing.js` (`pass`,
+`charge`, `payArrears`, `visit`, `condition`, `warning`); server: `World.housePass` and friends (`server/src/world/world.ts`), the
+gateway's hourly timer and writes (`Gateway.housePassNow`, `houseRealmWrite`, `houseFallWrite`), the clock `houseClockSystem`
+(`server/src/world/housing.ts`). No migration: the state lives in `game.houses.upkeep` (`{ plan, placed, at, due, unpaid, retry,
+purse, visited, debt }`), which every house write now carries (`HouseStore.updateIn`).
+
+- **The clock**: realm seconds, the wall clock less every second the realm was down (`houseclock`, a living-world row holding the
+  offset; at boot it grows by Living's `away`). So a realm down a day gives every house a day back and charges no fee for it. A crash
+  before the next world save counts again from the same last save.
+- **The hourly pass** (`HOUSE_PASS.everyMs`, first run a minute after boot): per realm, the owners who are not in the world and have a
+  week (or an unpaid week's daily retry) due get their bank gold read in one query (`HouseStore.bankGold`); then every standing house is
+  brought up to the clock by `H.pass`. A house whose absent owner's bank could not be read waits for the next pass (the pass catches up).
+- **Paying a week**: the house's purse first, then the owner's bank, all or nothing per week; a week nobody can pay is unpaid and
+  tried again once a realm day.
+  - Owner in the world: the gold leaves the live bank; the house row rides the owner's next item write (`dirtyBy`), with one journal
+    row `house.upkeep` (category `housing`, a sink; moves from the owner and from `house:<id>`).
+  - Owner away: their bank cannot change while they are away, so the database's figure is what it holds. The bank's part is a promise
+    (`up.debt`, counted against what the bank holds at the next week); it leaves the bank, journaled `house.upkeep`, the moment the
+    owner comes back (`World.houseDebtIn`, in that character's next write with the house). A bank that holds less by then (only a
+    defect gets there) pays nothing and the weeks go back to unpaid. The purse's part leaves at once: journal `house.upkeep` on the
+    house's own key, written with the house row in a realm write of its own (`houseRealmWrite`: one transaction under the realm epoch,
+    `HouseStore.realmTx`). A character write that carries the house first takes those journal rows with it, so a row's gold and its
+    journal always land together.
+- **Prepay and pay at the sign** (owner or co-owner, value commands): `{ op: 'prepay', id, gold? }` moves backpack gold into the purse
+  (up to 8 weeks of fee; journal `house.prepay`, a move into `house:<id>`); `{ op: 'pay', id }` clears every unpaid week at once,
+  backpack then bank (journal `house.upkeep`, a sink). Both count as a visit. The sign shows the owner and co-owners `up` (fee, purse,
+  weeks covered, owed, days to the next week, days since a visit, days left).
+- **The ledger**: `heldGold` counts each purse as the holder `house:<id>` (from `game.houses.upkeep->purse`), so `auditSupply` checks it.
+- **The visit clock**: the owner or a co-owner stepping onto the floor, opening the door from outside, or paying at the sign; friends
+  do not count. It is saved with the next house write (the pass writes a house whose upkeep changed, visits included).
+- **Warnings**: at login to the owner and co-owners (`combat { k: 'house', op: 'upkeep', warn: 1, msg }`) from "Upkeep overdue" or
+  "Quiet" on, naming the house, the town it is nearest and the days left; a week that could not be paid is told to those in the world.
+- **The fall** (4 unpaid weeks, or 90 days without a visit, even if paid): only when nothing of the house is still being written (no
+  unsaved contents or edits; else the next pass). The house leaves the world at once (`{ op: 'remove', id }` to everyone); every lock
+  down, secure container, its contents and the purse's gold lie in **ruin piles** (`ruins of <name>`, `ITEMS.pileCap` stacks each) at
+  its middle, under their own item ids, for `max(pileLife, corpseLife)` from the fall's commit; anyone may take, no crime (H-6). The piles are in transit by the key `house:<id>` (`settling`) until the fall's
+  own write commits: nobody takes from them ("only just put down") and no other write carries them, and they do not decay meanwhile.
+  That write (`houseFallWrite`, in the one save queue) snapshots the ground with that writer key, deletes the house row (its
+  `game.house_items` go with it, on delete cascade) and writes the journal (`house.fall`, a move from `house:<id>` to the ground, with
+  every item), in one transaction under the realm epoch. A failure is tried again at the next pass; a crash before it finds the house
+  standing again, still owing, and it falls again. The account may place a new house at once; vendors in it quit (their own rule).
+  An absent owner's unsettled promise is not forgiven: it moves to the realm's `housedebts` row (see the review note below).
+- **Security review (MP-08h-05)**: no high findings; fixed: a house any character's write still owes (an edit, a prepay, a pay,
+  a debt, contents), or whose present owner has an unsaved trade, is left for the next pass, and a realm write never takes such a
+  house (M1, L1: so a row's gold never lands without its journal or the other way round; trades are also refused while a house change
+  or debt is unsaved); a fallen house's unsettled promise stays owed in the realm row `housedebts` (written with the fall, taken from
+  the bank at the owner's next login and leaving the row only with that owner's write; M2); kept floor piles are bounded realm-wide
+  (`HOUSE_FLOOR_KEEP` 1000 stacks, well under the drop limit `ITEMS.maxPileItems`; M3); the pass's rollback restores the bank and the
+  journal (L2); ruins' time runs from the fall's commit (L3). Open from it: a very large fall (a keep or castle, not yet placeable) on a
+  near-full ground row could fail its write until the ground shrinks.
+- **Not built here**: a GM freeze is the global `H.decayOn` (no command yet); GM-paid weeks (`gm_grant`); the downtime cap of the
+  living world is not applied (every second down is given back).
+- Tests: `tests/server/unit/housing.test.ts` (MP-08h-05: purse then bank, all or nothing, the owner away and back, the fall and its
+  transit, the visit clock, the downtime clock, floor piles), `tests/server/housing.test.ts` (PostgreSQL: prepay with the backpack's
+  gold, the pass's own write and journal, the fall's rows, ruins on the saved ground, `auditSupply` for the purse, a restart).
+
 ## Open
 
+- MP-08h-04: a co-owner can release the owner's lock downs (the design's co-owner rights; an owner who wants things to themselves uses a
+  secure container set to the owner).
 - Key copies at a tinker (design 5.2) are not built; a lost key is replaced by changing the locks.
-- The visit clock (`HS.visit`) is kept in memory only until MP-08h-05 saves `upkeep`.
 - From the step-3 security review, left low: the deletion check reads the database only (an in-memory co-owner add not yet
   written can race a delete); a co-owner is added without asking them (they may leave at the sign); house names keep invisible
   Unicode; list and door journal rows carry only the house id; a ghost cannot open the door from inside (it can return to its

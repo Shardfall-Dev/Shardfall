@@ -1,0 +1,116 @@
+# Launching the online realm: what to click
+
+This is the owner's checklist for putting the Shardfall server online. Buying hosting and opening the realm are the owner's
+decisions. Nothing in the repository buys, creates or deploys anything by itself: every deploy is a button press or a command
+that someone runs.
+
+The background, and the reasons for each setting, are in [DEPLOYMENT.md](DEPLOYMENT.md), [BACKUPS.md](BACKUPS.md) and
+[RUNBOOKS.md](RUNBOOKS.md). The files these steps use:
+
+| File | What it is |
+| --- | --- |
+| `server/deploy/secrets.example.env` | every secret and setting the server needs, with where each value comes from |
+| `server/deploy/deploy.sh` | `secrets` / `check` / `deploy` / `status` for `staging` or `production` |
+| `server/deploy/fly.staging.toml`, `fly.production.toml` | the Fly.io apps: one Machine, Frankfurt, health check, 30 s to save on stop, migrations before each release |
+| `.github/workflows/deploy.yml` | **Actions → Deploy server → Run workflow**: the one-click deploy (production takes a backup first) |
+| `.github/workflows/backup.yml` | a daily encrypted off-site backup and a monthly restore drill, off until you switch them on |
+
+Recommended plan (December 2026 prices, before VAT): Supabase Pro $25, a 1 GB Fly.io Machine in Frankfurt about $9, a
+Cloudflare `.com` domain about $11 a year, Resend email free, Cloudflare R2 backup storage free under 10 GB. That comes to
+about **$36 a month**. Staging adds a Supabase Free project and a 512 MB Machine (about $4), and it can be stopped between tests.
+
+## 1. Sign-ups (you; about 30 minutes)
+
+1. **Fly.io**: sign up, add a card (Billing), and install flyctl on your PC (`pwsh -c "iwr https://fly.io/install.ps1 -useb | iex"`).
+   Then run `fly auth login`.
+2. **Supabase**: sign up and make an organisation. Create **two projects** in region **Central EU (Frankfurt)**:
+   `shardfall-staging` (Free) and `shardfall` (upgrade this one to **Pro**). Save each database password in your password
+   manager.
+3. **Cloudflare**: sign up, then buy the domain (Domain Registration). Turn on **R2** (it asks for a card; the free tier is
+   enough).
+4. **Resend**: sign up, add the domain, and add the DNS records it shows in Cloudflare. Create an API key (Sending access).
+
+## 2. Each Supabase project (you, or Claude with dashboard access)
+
+Do this in staging first, then in production.
+
+1. Authentication → Providers → Email: on, **Confirm email** on, minimum password length 10.
+2. Authentication → URL Configuration: Site URL `https://play.<domain>`. Redirect URLs `https://play.<domain>/api/auth/callback`
+   and `https://play.<domain>/?online=account`. Staging uses `staging.<domain>` in both places.
+3. Authentication → Emails → SMTP: host `smtp.resend.com`, port `465`, user `resend`, password = the Resend API key, sender
+   `noreply@<domain>`.
+4. Copy these into `server/deploy/.env.staging` or `.env.production` (`cp server/deploy/secrets.example.env server/deploy/.env.production`;
+   git never sees these files):
+
+| Secret | Where it is in Supabase |
+| --- | --- |
+| `DATABASE_URL` | **Connect** → Session pooler (port **5432**, never 6543), with your database password |
+| `DATABASE_CA_CERT` | Database → Settings → SSL Configuration → **Download certificate**; paste the whole file |
+| `SUPABASE_AUTH_URL` | Project Settings → API → Project URL, plus `/auth/v1` |
+| `SUPABASE_ANON_KEY` | Project Settings → API keys → publishable / `anon` |
+| `SUPABASE_SERVICE_ROLE_KEY` | Project Settings → API keys → secret / `service_role` |
+| `PUBLIC_URL` | `https://play.<domain>` (staging: `https://staging.<domain>`) |
+| `SESSION_ENCRYPTION_KEY` | run `openssl rand -base64 32` (a different value per realm) |
+| `METRICS_TOKEN` | run `openssl rand -hex 24` |
+
+Also note the **Postgres version** (Database → Settings, for example 17). The backups need it (`PG_MAJOR` below).
+
+## 3. Fly apps and the first deploy (Claude can do all of this with a deploy token; or you run these four commands)
+
+```sh
+fly apps create shardfall-staging          # if a name is taken, pick another and change `app` in server/deploy/fly.staging.toml
+server/deploy/deploy.sh secrets staging    # checks .env.staging the way the server would (names only, never values), then stores it on Fly
+server/deploy/deploy.sh deploy staging     # build, migrations, ONE Machine, health and readiness checks
+fly certs add staging.<domain> -a shardfall-staging
+```
+
+In Cloudflare DNS, add the record that `fly certs add` prints: a CNAME `staging` → `shardfall-staging.fly.dev` with the
+**proxy off** (grey cloud). Fly makes the TLS certificate, and the WebSocket goes straight through. Then open
+`https://staging.<domain>`, make an account, and play.
+
+If you want the Game Master, sign in once, copy your account id into `GM_ACCOUNT_IDS`, put `npm run gm:hash` output in
+`GM_PASSWORD_HASH`, then run `deploy.sh secrets` and `deploy.sh deploy` again.
+
+**Claude then runs the 2-hour soak on staging** and fixes anything it finds before production.
+
+## 4. One-click deploys from GitHub (you; 10 minutes)
+
+Go to the repository's Settings → Environments. Create `staging` and `production`. On `production`, tick **Required reviewers**
+and add yourself, so a production deploy waits for your click. In each environment:
+
+- Secret `FLY_API_TOKEN`: the output of `fly tokens create deploy -a <app>` (the token works only for that one app).
+- Variable `PUBLIC_URL` (optional): `https://staging.<domain>` or `https://play.<domain>`. The deploy checks that address.
+- Variable `FLY_APP` (optional): only if you renamed the app.
+
+From then on: **Actions → Deploy server → Run workflow → staging or production**.
+
+## 5. Production
+
+Do steps 2 and 3 with `production`: `fly apps create shardfall-realm`, `deploy.sh secrets production`, the first deploy,
+`fly certs add play.<domain> -a shardfall-realm`, and the `play` CNAME. After that, use the workflow button for deploys. Before
+you open the realm to players, decide whether alpha characters are wiped. A wipe means a fresh production database, not a
+script.
+
+## 6. Backups (you, 15 minutes; then automatic)
+
+1. On your PC: `winget install FiloSottile.age`, then `age-keygen -o shardfall-backup.key`. The line `# public key: age1…` is
+   the **recipient**. The file holds the **private key** (`AGE-SECRET-KEY-1…`). Keep the file in your password manager, not
+   in the repository and not in R2.
+2. Cloudflare → R2: create bucket `shardfall-backups` (location: EU). Then go to **Manage API tokens** → Create → Object Read &
+   Write, limited to that bucket. Note the Access Key ID, the Secret Access Key, and the S3 endpoint
+   `https://<account-id>.r2.cloudflarestorage.com`.
+3. GitHub → Settings → Secrets and variables → Actions:
+   - **Repository variables:** `BACKUPS_ENABLED` = `true`, `PG_MAJOR` = the Postgres version, `BACKUP_S3_BUCKET` =
+     `shardfall-backups`, `BACKUP_S3_ENDPOINT` = the endpoint, `BACKUP_AGE_RECIPIENT` = the `age1…` key.
+   - **`production` environment secrets:** `DATABASE_URL` and `DATABASE_CA_CERT` (the production values),
+     `BACKUP_S3_ACCESS_KEY_ID`, `BACKUP_S3_SECRET_ACCESS_KEY`, and `BACKUP_AGE_IDENTITY` (the `AGE-SECRET-KEY-1…` line, for
+     the monthly drill).
+4. Actions → Database backups → Run workflow → `backup`, then again with `drill`. Both should pass. After that, a backup runs
+   every night at 02:17 UTC, and a restore of the newest copy is drilled on the 1st of each month. A production deploy takes
+   its own backup first. GitHub emails you when a scheduled run fails.
+
+## What still needs you after launch
+
+- Every 6 months: renew the Apple sign-in secret, if Apple sign-in is on ([DEPLOYMENT.md](DEPLOYMENT.md) §3).
+- After each monthly drill, add a row to the drill log in [BACKUPS.md](BACKUPS.md) (the run's summary has the numbers).
+- When an incident happens: [RUNBOOKS.md](RUNBOOKS.md).
