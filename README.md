@@ -223,6 +223,7 @@ decorations that nobody makes and no keeper sells, offline and online.
   `tests/backpack-smoke/icons.py` expects v1.0.10 / 345 icons. Player wiki: Rares under Coming soon.
 
 ## vNEXT — Public houses and rune libraries: open your house to everyone, and let visitors travel from your rune tomes
+## v0.296 — Public houses and rune libraries: open your house to everyone, and let visitors travel from your rune tomes
 
 SBX-2 (`docs/design/SANDBOX_AUDIT_2.md`), on top of the furniture and home stations steps: the era's player-run hubs, offline and
 online. Design: `docs/design/HOUSING.md` section 5.4.
@@ -245,7 +246,7 @@ online. Design: `docs/design/HOUSING.md` section 5.4.
   public house; private houses, bans, Mark Rune), `tests/housing-smoke/library.py` (offline library: storage window, the Rune library
   window, the rune panel, a charge recall saved with the house, binding; the online storage view and sign).
 
-## vNEXT — Home crafting stations: a forge, an anvil, a workbench, an alchemy table and a hearth in your own house
+## v0.296 — Home crafting stations: a forge, an anvil, a workbench, an alchemy table and a hearth in your own house
 
 Second step of SBX-1 (`docs/design/SANDBOX_AUDIT_2.md`), on top of the furniture step: a house can hold its own crafting stations, as in
 the era, offline and online. Design: `docs/design/FURNITURE.md` (SBX-1b).
@@ -267,7 +268,7 @@ the era, offline and online. Design: `docs/design/FURNITURE.md` (SBX-1b).
 - Tests: `tests/server/unit/housing.test.ts` (SBX-1b), `tests/housing-smoke/furniture.py` (a home smithy, through the wall, someone
   else's house, the shops), `tests/backpack-smoke/icons.py` (pack v1.0.9, 326 icons).
 
-## vNEXT — Furniture: carpenters furnish houses, and pieces can be turned and moved
+## v0.296 — Furniture: carpenters furnish houses, and pieces can be turned and moved
 
 First step of SBX-1 from the second sandbox audit (`docs/design/SANDBOX_AUDIT_2.md`), under the owner's standing "full blast" go-ahead:
 houses stood empty because Carpentry made no furniture. Now it does, offline and online. Design: `docs/design/FURNITURE.md`.
