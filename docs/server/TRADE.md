@@ -86,7 +86,23 @@ only (offline there is nobody to trade with). Code: `PetOffer`, `petOfferRefusal
 No taming skill check on the receiver, as in the era (February 2000: a transfer no longer made a pet harder to control); a hard
 pet obeys its new master by the usual control chance (`SK.controlChance`).
 
-## Not here
+## Houses (MP-08h-06, UOR-3g: the title deed)
+
+A standing house is sold or given through the same window, furnished, as the Renaissance era's trade deed did. Code:
+`HouseOffer`, `HOUSE_TRADE_LINES`, `houseFingerprint` in `server/src/world/trade.ts`; `World.trade` ops `house` / `unhouse`,
+`houseTradeWhy`, `houseOffersRecheck`, `tradeHouseMove`, `houseTradeRefused`, `houseTradeOwed` in `server/src/world/world.ts`; gateway
+`pairJob` (the row in the pair write), the message gate and `houseAwayCheck`. Tests: `tests/server/unit/housing.test.ts` (MP-08h-06
+trade), `tests/server/housing.test.ts` (the sale in PostgreSQL).
+
+| What | Rule |
+| --- | --- |
+| Offer | `trade { op: 'house', id, house }` puts the title deed of your standing house on your side; `{ op: 'unhouse', id, house? }` takes it back. One house in a trade (a swap is refused: the receiver would own two). A trader who owns a house hears `myHouse: { id, name }` with the trade state; a side holding a deed carries `house: { id, name, plan, x, y, cond, things, purse, fee, weeks }`; `done` carries `houses: { got, gave }`. |
+| Who and what | The owner only (not a co-owner), alive; the house nobody's write still owes, nothing unpaid or in debt, no hired vendor (the transfer's checks, `H.transferRefusal`); the receiver's account owns no house (this realm in memory, other realms read again from the database when the deed is offered: the commit waits for that read, `houseAwayAt`). A refusal never says whether their account owns one ("They cannot take a house right now."). While the deed is in a trade the owner cannot demolish, give it at the sign or change its contents. |
+| While open | Every half second (and at the commit): a house that fell, changed owner, owes upkeep or took a vendor leaves the offer; any other change (contents a co-owner moved, the name, the purse, an edit) is a new revision with a new fingerprint, so both accept again. |
+| Completing | After the items and pets: owner, account and shown name change; friend, co-owner and ban lists are cleared; a new lock (`newHouseKeyId`) and two keys for the receiver (pack, else bank; one in the bank); the lock downs, secure containers, purse and clocks stay with the house. `rev` rises with `dirtyBy` the receiver and `xfer` holding how it was. The journal's `trade` row carries the keys in `items` and `detail.houses: [{ house, plan, from, to }]`. The realm hears the sign's new owner. Counters `housesTraded`, `housesTransferred`. |
+| Durability | The pair write (`Characters.saveTrade`) updates the house row (`HouseStore.updateIn`, owner and account) in the same transaction as both characters' items and the journal row; a house needs the realm epoch (fail closed). `updateIn` throws when an owner change finds no row at an older revision, so gold never lands without the house (review M1). Until the write commits both traders can only walk, talk, read help and use the party (`houseTradeOwed`, every other message refused). |
+| Refused by the database | If `houses_one_per_account` refuses the row (the receiver's account placed a house in another realm in the moment between the read and the write), `houseTradeRefused` puts the whole trade back: both packs and banks from the commit's snapshots, the pets, the house (owner, lists, lock, upkeep) and the journal row; both are told; the pair is written again without it. If what either trader holds changed since the commit (a death, a thief), it is not put back: memory is not trusted, the process stops serving and saving (`onUndoFailed`), and the database holds the state from before the trade. |
+
 
 - Trades with a character who is not in view (secure containers, vendors, mail): MP-08.
 - Taxes, trade limits or logs beyond the economy journal: none (the journal's `trade` rows are the record).

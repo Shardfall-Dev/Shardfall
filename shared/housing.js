@@ -250,6 +250,49 @@
     return null;   // a Greenhand may place (the era let new players own houses)
   };
 
+  /* ---- MP-08h-06: demolish, transfer, buy-back (section 8) ---- */
+  H.DEMOLISH_PEACE_S = 60;   // out of combat this long before a house folds back into its deed
+  H.TRANSFER = { REACH: 3, OFFER_S: 30 };   // the new owner stands within REACH m of the owner and accepts within OFFER_S
+  H.BUYBACK_RATE = 0.7;      // the architect buys a deed back at 70 % of its plan's price; the other 30 % stays a sink
+  /* the part of the running week a house has lived when it is taken down (security review M1: demolishing just before a week falls due
+     and placing again must not skip the fee): the fee times the share of the week since the last one was due, rounded up */
+  H.weekSoFar = (u, now) => { const fee = H.upkeep(u.plan), start = u.due - H.WEEK; return fee > 0 ? Math.min(fee, Math.max(0, Math.ceil(fee * (now - start) / H.WEEK))) : 0; };
+  H.buyBack = planId => { const p = H.plan(planId); return p && !p.later ? Math.floor(p.price * H.BUYBACK_RATE) : null; };
+  /* what stops a house changing hands or folding up now (shared by demolish and transfer). o: { pending, busy (a write still
+     owes the house: an edit, contents, a purse row), stored (lock downs and secures), vendors, unpaid (weeks), debt } */
+  const handsRefusal = o => {
+    if (o.pending || o.busy) return 'The house is still being saved. Try again in a moment.';
+    if (o.unpaid > 0) return 'The house owes upkeep. Pay it at the sign first.';
+    if (o.debt > 0) return 'The house\'s upkeep is still being settled with your bank. Try again in a moment.';
+    if (o.vendors > 0) return 'Dismiss the vendors in the house first.';
+    return null;
+  };
+  /* o: { role, dead, inside, combatAgo (s), stored, ...handsRefusal's } */
+  H.demolishRefusal = o => {
+    if (!o) return 'You cannot do that now.';
+    if (!H.may(o.role, 'demolish')) return 'Only the owner may turn the house back into its deed.';
+    if (o.dead) return 'The dead cannot do that.';
+    if (!o.inside) return 'Stand inside the house to take it down.';
+    if (o.combatAgo !== undefined && o.combatAgo < H.DEMOLISH_PEACE_S) return 'You have been fighting. Wait a minute before you take the house down.';
+    if (o.stored > 0) return 'Release every lock down and secure container first (' + o.stored + ' left).';
+    if (o.held) return 'Something in the house is being looked into by a Game Master. It cannot be taken down yet.';
+    return handsRefusal(o);
+  };
+  /* o: { role, dead, target (null: nobody chosen), self, targetDead, dist, targetHouses (houses of the target's account, this one
+     not counted), targetKnown (their account's houses have been looked up), ...handsRefusal's } */
+  H.transferRefusal = o => {
+    if (!o) return 'You cannot do that now.';
+    if (!H.may(o.role, 'transfer')) return 'Only the owner may give the house away.';
+    if (o.dead) return 'The dead cannot do that.';
+    if (!o.target) return 'Choose someone standing by you.';
+    if (o.self) return 'The house is already yours.';
+    if (o.targetDead) return 'The dead cannot take a house.';
+    if (!(o.dist <= H.TRANSFER.REACH)) return 'They must stand within ' + H.TRANSFER.REACH + ' m of you.';
+    if (!o.targetKnown) return 'They cannot take a house just now. Try again in a moment.';
+    if ((o.targetHouses || 0) >= H.MAX_PER_ACCOUNT) return 'They cannot take a house now.';   // review L2: never says whether their account owns one
+    return handsRefusal(o);
+  };
+
   /* ---- roles (section 5). house: { owner, account, coowners: [], friends: [], bans: [], open (doors open to all) };
      who: { id, account }. Lists hold character ids, never names. ---- */
   H.ROLES = ['owner', 'coowner', 'friend', 'anyone', 'banned'];
