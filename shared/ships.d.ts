@@ -40,7 +40,7 @@ export declare function toWorld(s: Ship, a: number, b: number): [number, number]
 export declare function rect(kind: string | Kind, x: number, y: number, f: number): Rect;
 export declare function inRect(r: Rect | number[], x: number, y: number, pad?: number): boolean;
 export declare function overlap(p: Rect | number[], q: Rect | number[]): boolean;
-export declare function parts(kind: string | Kind): { mast: number[]; hold: number[]; tiller: number[]; planks: number[][] };
+export declare function parts(kind: string | Kind): { mast: number[]; fore: number[] | null; hold: number[]; tiller: number[]; planks: number[][] };
 export declare function plankAt(s: Ship, i: number): [number, number];
 export declare function holdAt(s: Ship): [number, number];
 export declare function tillerAt(s: Ship): [number, number];
