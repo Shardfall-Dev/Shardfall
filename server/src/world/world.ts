@@ -73,6 +73,7 @@ import { HOUSING, applyHouses, footDistance, houseFromRow, houseAtPoint, listRef
 import { ignores as ignoresOf } from './ignore';   // MP-08b: an ignored player's party invitation is dropped silently
 import { Escorts, escortPayload, type Journey } from './escort';   // UOR-1d: escort travellers
 import { GmEvents, type GmEvent, type GmEventsHost } from './gmevents';   // SBX-8: Game Master live events
+import { Altars, type AltarHost } from './altars';   // SBX-10: blood altars
 import { GM_EVENT, chestItems, cleanName, type ChestCmd } from '../gm/events';
 import { Guilds, GUILD, LINES as GUILD_LINES, cleanTitle, cleanCharter, isRank, type Guild, type GuildCmd, type RelKind } from './guilds';   // MP-08c
 import { Banner, BANNER, type BannerCmd, type Stone, type StdNews } from './banner';   // BW-03/04: the banner war
@@ -327,6 +328,7 @@ export class World {
   private boardBooks = new Map<string, any>();   // UOR-9b: each realm's notice boards (src/boards.js SF.BOARD, saved by boards.ts)
   readonly escorts = new Escorts();   // UOR-1d: the journeys characters are on (nothing of them is saved)
   readonly gmEvents: GmEvents = new GmEvents(this.gmHost());   // SBX-8: Game Master live events (nothing of them is saved)
+  readonly altars: Altars = new Altars(this.altarHost());   // SBX-10: blood altars (nothing of a rite is saved)
   wall: () => number = () => Date.now();   // wall-clock ms: notices expire and travellers' offers turn by it (a test sets its own)
   private guildCds = new Map<string, number>();
   /* MP-08c: a founding is saved only by the living world's write (the gold with the guild row): Living sets this; without it no charter */
@@ -736,6 +738,7 @@ export class World {
       if ((this.bannerBooks.size || this.wearyPc.size) && this.tick % 100 === 37) this.guard('banner', () => this.bannerStep());
       // 1a'''. Game Master events: heralds with a repeating line say it again (SBX-8)
       if (this.gmEvents.events.size && this.tick % 20 === 13) this.guard('gmevents', () => this.gmEvents.step());
+      if (this.populations.size && this.tick % 20 === 17) this.guard('altars', () => this.altars.step());   // SBX-10: the blood altars' rites, once a second
       // 1a'''. escort travellers follow their characters; once a second the journeys are looked at (UOR-1d)
       if (this.escorts.journeys.size) this.guard('escort', () => this.escortStep());
       // 1a'''. taming attempts finish (MP-05-07)
@@ -3760,6 +3763,18 @@ export class World {
     const fol = this.followers(a, PETS_ALONG);
     a.s.x = q.x; a.s.y = q.y; a.s.sect = 0; a.inputs = []; a.armed = 0; a.changed = true; a.dirty = true; this.place(a); this.petsAlong(a, fol);
     return true;
+  }
+  /* ---------- SBX-10: blood altars (altars.ts; the rules in shared/altars.js) ---------- */
+  private altarHost(): AltarHost {
+    return {
+      now: () => this.now, realms: () => [...this.populations.keys()],
+      chars: r => { const out: { x: number; y: number; ghost: boolean }[] = []; for (const a of this.actors.values()) if (a.realmId === r) out.push({ x: a.s.x, y: a.s.y, ghost: !!a.ghost }); return out; },
+      spawn: (r, type, x, y) => { const p = this.populations.get(r); if (!p || p.prot(x, y) || (this.res && inPocket(this.res.pockets || [], Math.floor(x), Math.floor(y)))) return null; return p.spawnAt('alt:' + type, x, y); },
+      banish: (r, c) => { const p = this.populations.get(r); if (p) p.banish(c); },
+      alive: (r, c) => { const p = this.populations.get(r); return !!p && !c.dead && p.creatures.has(c); },
+      tell: (r, x, y, rad, payload) => { const r2 = rad * rad; for (const v of this.actors.values()) if (v.viewing && v.realmId === r && (v.s.x - x) ** 2 + (v.s.y - y) ** 2 <= r2) this.sink(v, 'combat', payload); },
+      bossName: type => { const sp = this.creatureOpts ? this.creatureOpts.data.species[type] : null; return sp ? sp.n : type; },
+    };
   }
   /* ---------- SBX-8: Game Master live events (gmevents.ts; the rules and limits in gm/events.ts) ---------- */
   private gmHost(): GmEventsHost {

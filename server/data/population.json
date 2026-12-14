@@ -77,6 +77,348 @@
    "sated": 420,
    "cls": "animal"
   },
+  "altar_cairnking": {
+   "n": "the Cairn King",
+   "size": 2.6,
+   "hp": 600,
+   "speed": 3.2,
+   "aggro": 12,
+   "leash": 18,
+   "reach": 2.2,
+   "atk": 86,
+   "def": 78,
+   "dmg": [
+    42,
+    58
+   ],
+   "tele": 1,
+   "rec": 2,
+   "armor": 42,
+   "diff": 94,
+   "aoe": 2.6,
+   "loot": {
+    "gold": [
+     300,
+     480
+    ],
+    "ore_agapite": [
+     2,
+     4
+    ],
+    "ore_verite": [
+     1,
+     3
+    ]
+   },
+   "rare": [
+    [
+     "necklace",
+     0.45
+    ],
+    [
+     "ring",
+     0.35
+    ],
+    [
+     "plate_helm",
+     0.25
+    ],
+    [
+     "ore_valorite",
+     0.08
+    ]
+   ],
+   "skin": {
+    "hide_horned": [
+     2,
+     4
+    ],
+    "bone": [
+     2,
+     4
+    ]
+   },
+   "f": "giants",
+   "hours": "always",
+   "temper": "territorial",
+   "hear": 10,
+   "terr": 8,
+   "social": "solo",
+   "grp": [
+    1,
+    1
+   ],
+   "resp": 0,
+   "cour": 0.95,
+   "nv": 0.6,
+   "agg": 1,
+   "call": 12,
+   "boss": true
+  },
+  "altar_grudmaw": {
+   "n": "Grudmaw the Red",
+   "size": 2.4,
+   "hp": 560,
+   "speed": 3.4,
+   "aggro": 12,
+   "leash": 18,
+   "reach": 2.1,
+   "atk": 88,
+   "def": 78,
+   "dmg": [
+    40,
+    56
+   ],
+   "tele": 0.9,
+   "rec": 1.8,
+   "armor": 36,
+   "diff": 93,
+   "aoe": 2.4,
+   "loot": {
+    "gold": [
+     280,
+     460
+    ],
+    "ore_golden": [
+     2,
+     4
+    ],
+    "ore_verite": [
+     1,
+     2
+    ]
+   },
+   "rare": [
+    [
+     "necklace",
+     0.45
+    ],
+    [
+     "bracelet",
+     0.35
+    ],
+    [
+     "hammer",
+     0.25
+    ],
+    [
+     "ore_valorite",
+     0.06
+    ]
+   ],
+   "resist": 68,
+   "skin": {
+    "hide_troll": [
+     4,
+     5
+    ],
+    "meat": [
+     3,
+     4
+    ],
+    "bone": [
+     2,
+     3
+    ]
+   },
+   "f": "giants",
+   "hours": "always",
+   "temper": "territorial",
+   "hear": 10,
+   "terr": 8,
+   "social": "solo",
+   "grp": [
+    1,
+    1
+   ],
+   "resp": 0,
+   "cour": 0.9,
+   "nv": 0.6,
+   "agg": 1,
+   "prey": [
+    "deer",
+    "boar"
+   ],
+   "sated": 600,
+   "call": 12,
+   "boss": true
+  },
+  "altar_mirewarden": {
+   "n": "the Mire Warden",
+   "size": 1.7,
+   "hp": 480,
+   "speed": 3.9,
+   "aggro": 12,
+   "leash": 18,
+   "reach": 2,
+   "atk": 84,
+   "def": 78,
+   "dmg": [
+    34,
+    48
+   ],
+   "tele": 0.55,
+   "rec": 1.2,
+   "armor": 34,
+   "diff": 90,
+   "poison": [
+    3,
+    0.35
+   ],
+   "loot": {
+    "gold": [
+     240,
+     400
+    ],
+    "hide_horned": [
+     2,
+     4
+    ],
+    "marshroot": [
+     3,
+     6
+    ]
+   },
+   "rare": [
+    [
+     "bracelet",
+     0.45
+    ],
+    [
+     "ring",
+     0.35
+    ],
+    [
+     "spear",
+     0.3
+    ],
+    [
+     "ore_valorite",
+     0.05
+    ]
+   ],
+   "skin": {
+    "hide_spined": [
+     2,
+     3
+    ]
+   },
+   "f": "lizardfolk",
+   "hours": "always",
+   "temper": "hostile",
+   "hear": 10,
+   "terr": 8,
+   "social": "camp",
+   "grp": [
+    1,
+    1
+   ],
+   "resp": 0,
+   "cour": 0.7,
+   "nv": 0.7,
+   "agg": 1,
+   "prey": [
+    "hare"
+   ],
+   "sated": 600,
+   "call": 14,
+   "sortie": {
+    "kind": "patrol",
+    "every": [
+     180,
+     300
+    ],
+    "size": 2
+   },
+   "boss": true
+  },
+  "altar_thornback": {
+   "n": "Thornback, troll of the altar",
+   "size": 2.4,
+   "hp": 520,
+   "speed": 3.4,
+   "aggro": 12,
+   "leash": 18,
+   "reach": 2.1,
+   "atk": 84,
+   "def": 76,
+   "dmg": [
+    40,
+    54
+   ],
+   "tele": 0.9,
+   "rec": 1.8,
+   "armor": 38,
+   "diff": 92,
+   "aoe": 2.4,
+   "loot": {
+    "gold": [
+     260,
+     420
+    ],
+    "hide_spined": [
+     2,
+     5
+    ],
+    "ore_verite": [
+     1,
+     3
+    ]
+   },
+   "rare": [
+    [
+     "ring",
+     0.45
+    ],
+    [
+     "bracelet",
+     0.35
+    ],
+    [
+     "battleaxe",
+     0.3
+    ],
+    [
+     "ore_valorite",
+     0.06
+    ]
+   ],
+   "skin": {
+    "hide_troll": [
+     4,
+     5
+    ],
+    "meat": [
+     3,
+     4
+    ],
+    "bone": [
+     2,
+     3
+    ]
+   },
+   "f": "giants",
+   "hours": "always",
+   "temper": "territorial",
+   "hear": 10,
+   "terr": 8,
+   "social": "solo",
+   "grp": [
+    1,
+    1
+   ],
+   "resp": 0,
+   "cour": 0.9,
+   "nv": 0.6,
+   "agg": 1,
+   "prey": [
+    "deer",
+    "boar"
+   ],
+   "sated": 600,
+   "call": 12,
+   "boss": true
+  },
   "archdaemon": {
    "n": "the Archdaemon",
    "size": 2.7,
@@ -20648,6 +20990,142 @@
    "type": "troll",
    "x": 1080.5,
    "y": 293.5,
+   "r": 1,
+   "max": 0
+  },
+  {
+   "key": "alt:timber_wolf",
+   "type": "timber_wolf",
+   "x": 1032.5,
+   "y": 696.5,
+   "r": 1,
+   "max": 0
+  },
+  {
+   "key": "alt:dire_wolf",
+   "type": "dire_wolf",
+   "x": 1032.5,
+   "y": 696.5,
+   "r": 1,
+   "max": 0
+  },
+  {
+   "key": "alt:orc",
+   "type": "orc",
+   "x": 1032.5,
+   "y": 696.5,
+   "r": 1,
+   "max": 0
+  },
+  {
+   "key": "alt:troll",
+   "type": "troll",
+   "x": 1032.5,
+   "y": 696.5,
+   "r": 1,
+   "max": 0
+  },
+  {
+   "key": "alt:altar_thornback",
+   "type": "altar_thornback",
+   "x": 1032.5,
+   "y": 696.5,
+   "r": 1,
+   "max": 0
+  },
+  {
+   "key": "alt:grey_wolf",
+   "type": "grey_wolf",
+   "x": 1848.5,
+   "y": 312.5,
+   "r": 1,
+   "max": 0
+  },
+  {
+   "key": "alt:harpy",
+   "type": "harpy",
+   "x": 1848.5,
+   "y": 312.5,
+   "r": 1,
+   "max": 0
+  },
+  {
+   "key": "alt:ettin",
+   "type": "ettin",
+   "x": 1848.5,
+   "y": 312.5,
+   "r": 1,
+   "max": 0
+  },
+  {
+   "key": "alt:altar_cairnking",
+   "type": "altar_cairnking",
+   "x": 1848.5,
+   "y": 312.5,
+   "r": 1,
+   "max": 0
+  },
+  {
+   "key": "alt:spider",
+   "type": "spider",
+   "x": 936.5,
+   "y": 1416.5,
+   "r": 1,
+   "max": 0
+  },
+  {
+   "key": "alt:ratman",
+   "type": "ratman",
+   "x": 936.5,
+   "y": 1416.5,
+   "r": 1,
+   "max": 0
+  },
+  {
+   "key": "alt:lizardman",
+   "type": "lizardman",
+   "x": 936.5,
+   "y": 1416.5,
+   "r": 1,
+   "max": 0
+  },
+  {
+   "key": "alt:giant_serpent",
+   "type": "giant_serpent",
+   "x": 936.5,
+   "y": 1416.5,
+   "r": 1,
+   "max": 0
+  },
+  {
+   "key": "alt:altar_mirewarden",
+   "type": "altar_mirewarden",
+   "x": 936.5,
+   "y": 1416.5,
+   "r": 1,
+   "max": 0
+  },
+  {
+   "key": "alt:hound",
+   "type": "hound",
+   "x": 1992.5,
+   "y": 1440.5,
+   "r": 1,
+   "max": 0
+  },
+  {
+   "key": "alt:ogre",
+   "type": "ogre",
+   "x": 1992.5,
+   "y": 1440.5,
+   "r": 1,
+   "max": 0
+  },
+  {
+   "key": "alt:altar_grudmaw",
+   "type": "altar_grudmaw",
+   "x": 1992.5,
+   "y": 1440.5,
    "r": 1,
    "max": 0
   },
