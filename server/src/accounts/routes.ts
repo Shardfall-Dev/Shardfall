@@ -71,7 +71,7 @@ export function registerAccountRoutes(app: FastifyInstance, cfg: Config, db: Db,
     const items = (await db.query('select i.* from game.items i join game.characters c on c.id = i.character_id where c.account_id = $1 order by i.character_id, i.container, i.position', [id])).rows;
     const events = (await db.query('select kind, detail, created_at from game.audit_events where account_id = $1 order by created_at desc limit 500', [id])).rows;
     const helpPages = (await db.query('select id, character_name, category, text, about_name, self_help, status, created_at, closed_at, reply from game.help_pages where account_id = $1 order by created_at desc limit 500', [id])).rows;   // MP-08d: the pages this account filed (not a GM's notes)
-    reply.header('content-disposition', 'attachment; filename="shardfall-account-export.json"');
+    reply.header('content-disposition', 'attachment; filename="anniabreen-account-export.json"');
     return { exportedAt: new Date().toISOString(), account, characters: characters.map(c => { delete c.creation_key; return c; }), items, securityEvents: events, helpPages };
   });
 

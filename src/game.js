@@ -1083,7 +1083,7 @@ function useSlot(i) { const s = P.hotbar[i]; if (!s) { openPanel('bag'); return;
 function useEntry(s) {   // one hotbar-style entry {k, id}: also what a bound key runs (src/keys.js)
   if (s.k === 'spell') return castSlot(s.id);
   if (s.k === 'act' && ABIL[s.id]) return ABIL[s.id].fn();
-  if (s.k === 'act') return ({ hide, track, meditate, brace: () => log('Braced Guard is retired: Shardfall has no pressed combat abilities (Weapon System V1.1). Parries and Riposte happen on their own.', '#ffb070') }[s.id] || (() => { }))();
+  if (s.k === 'act') return ({ hide, track, meditate, brace: () => log('Braced Guard is retired: Anniabreen has no pressed combat abilities (Weapon System V1.1). Parries and Riposte happen on their own.', '#ffb070') }[s.id] || (() => { }))();
   if (s.k === 'item') { if (s.id === 'bandage') return firstAid(P); if (SF.CONSUMABLES[s.id]) return useConsumable(s.id); if (SF.ITEMS[s.id].use === 'eat') return eat(s.id); }
 }
 function slotLabel(s) { if (!s) return ['+', 'empty']; if (s.k === 'spell') return [SF.SPELL[s.id].n, SF.SPELL[s.id].mp + ' mp']; if (s.k === 'act') return [ABIL[s.id] ? ABIL[s.id].n : { hide: 'Hide', track: 'Track', meditate: 'Meditate', brace: 'Brace' }[s.id], ABIL[s.id] && ABIL[s.id].cd && P.cdA && P.cdA[s.id] > GT ? Math.ceil(P.cdA[s.id] - GT) + 's' : '']; return [s.id === 'bandage' ? 'Bandage self' : SF.ITEMS[s.id].n.replace('Healing draught', 'Draught'), '×' + SF.count(P.pack, s.id)]; }
@@ -3694,7 +3694,7 @@ function optionsPanel() {
   h += '<div class="sec">Sound</div><div class="grid2">' + btn('mute', muted ? 'Sound off' : 'Sound on') + btn('music', SFXA.musicOn ? 'Music on' : 'Music off') + '</div>'
     + `<div class="row"><span class="nm">Ambience</span><input type="range" min="0" max="100" step="5" data-vol="amb" value="${SETTINGS.ambVol === undefined ? 100 : SETTINGS.ambVol}" aria-label="Ambience volume"></div><div class="row"><span class="nm">Music</span><input type="range" min="0" max="100" step="5" data-vol="music" value="${SETTINGS.musicVol === undefined ? 100 : SETTINGS.musicVol}" aria-label="Music volume"></div><p class="note">Ambience is the wind, water, crowds and the world around you; music is the score.</p>`;
   h += '<div class="sec">Game</div><div class="grid2">' + btn('savenow', 'Save now') + btn('open', 'How to play', { p: 'help' }) + btn('open', 'Event log', { p: 'log' }) + '</div>';
-  h += `<p class="note" style="margin-top:12px">Shardfall web slice · offline M1. ${btn('wipe', 'Delete character', {}, 'on')}</p>`;
+  h += `<p class="note" style="margin-top:12px">Anniabreen Online web slice · offline M1. ${btn('wipe', 'Delete character', {}, 'on')}</p>`;
   return ['Options', h];
 }
 let PICK = [];
@@ -4831,7 +4831,7 @@ function saveLock(why) {
   if (saveLocked) return; saveLocked = true; saveState(SAVE.unsaved);
   log(why === 'deleted' ? 'This character was deleted in another tab. This tab has stopped saving so it cannot bring it back; reload to continue.'
     : why === 'replaced' ? 'The saved game was replaced in another tab. This tab has stopped saving so it cannot overwrite it; reload to continue.'
-    : 'Shardfall was opened in another tab. This tab has stopped saving; close it or reload it to continue here.', '#ff6a5a');
+    : 'Anniabreen Online was opened in another tab. This tab has stopped saving; close it or reload it to continue here.', '#ff6a5a');
 }
 /* v0.61.3: Delete character removes the stored save only while it is still this tab's character. The check is made when Yes is
    pressed, against the stored value itself, so a tab that missed the storage event (or was already locked) never deletes the
@@ -4843,7 +4843,7 @@ function wipeRefused() {
   saveLock(SAVE.expect === undefined ? 'tab' : 'replaced');
   return 'The saved game now belongs to another tab or character, so nothing was deleted. Reload to continue with it.';
 }
-function saveExportNow() { if (!P) return; try { exportSave(JSON.stringify(saveData()), 'Shardfall_' + String(P.name || 'character').replace(/[^\p{L}\p{N}_-]+/gu, '_') + '_unsaved.json'); } catch (e) { console.warn(e); } }
+function saveExportNow() { if (!P) return; try { exportSave(JSON.stringify(saveData()), 'Anniabreen_' + String(P.name || 'character').replace(/[^\p{L}\p{N}_-]+/gu, '_') + '_unsaved.json'); } catch (e) { console.warn(e); } }
 function saveData() {
   {
     const c = {}; for (const k of ['name', 'x', 'y', 'str', 'dex', 'int', 'hp', 'stam', 'mana', 'skills', 'pack', 'bank', 'equip', 'look', 'bound', 'quest', 'freeLessons', 'hotbar', 'ghost', 'ghostAt', 'gainLog', 'recipeN', 'cx', 'skillPool', 'combatMig', 't2aMig', 'camp', 'eqMig', 'bandSeq', 'bandDone', 'lowerRank', 'statLocks', 'charId', 'created', 'report', 'deathSafe', 'greenhand', 'stabled', 'mount']) c[k] = P[k];   // stabled: UOR-5a, pets kept at the stables (src/stables.js)
@@ -4877,9 +4877,9 @@ addEventListener('storage', e => { if ((e.key !== SAVEKEY && e.key !== null) || 
   if (!o || !o.tab || o.tab !== TAB_ID) saveLock('tab'); });
 /* validateSave: '' when the parsed save is safe to boot, else a plain reason. post: after migration, the full current shape */
 function validateSave(s, post) {
-  if (!s || typeof s !== 'object' || Array.isArray(s)) return 'it is not a Shardfall save';
+  if (!s || typeof s !== 'object' || Array.isArray(s)) return 'it is not an Anniabreen Online save';
   if (!Number.isFinite(s.v) || s.v < 1) return 'it has no save version';
-  if (s.v > SAVE_VERSION) return `it was made by a newer version of Shardfall (save format ${s.v}, this build reads up to ${SAVE_VERSION})`;
+  if (s.v > SAVE_VERSION) return `it was made by a newer version of Anniabreen Online (save format ${s.v}, this build reads up to ${SAVE_VERSION})`;
   const c = s.char; if (!c || typeof c !== 'object' || Array.isArray(c)) return 'the character is missing';
   if (typeof c.name !== 'string' || !c.name.trim()) return 'the character has no name';
   for (const k of ['x', 'y', 'str', 'dex', 'int']) if (!Number.isFinite(c[k])) return `the character's ${k} is not a number`;

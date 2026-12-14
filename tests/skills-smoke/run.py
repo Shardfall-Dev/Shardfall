@@ -118,7 +118,7 @@ with sync_playwright() as p:
   check('Vell Arrant' in hint['mage'] and 'Magery' in hint['mage'], 'a new Abeerdoom mage is pointed at the mage trainer', hint)
   check('Maud Ashgrove' in hint['bard'] or 'Salt Hanna' in hint['bard'], 'a new Abeerdoom bard is pointed at a music teacher', hint)
   check('Roderic Hale' in hint['swordsman'] and 'Tactics' in hint['swordsman'], 'a new swordsman is still pointed at the arms trainer', hint)
-  check(J("() => !/^\\s*(<<<<<<<|>>>>>>>)/m.test(document.body.innerText) && document.title.startsWith('Shardfall v')"), 'no merge-conflict text on the page and a proper title')
+  check(J("() => !/^\\s*(<<<<<<<|>>>>>>>)/m.test(document.body.innerText) && document.title.startsWith('Anniabreen Online v')"), 'no merge-conflict text on the page and a proper title')
   check(not errs, 'no page errors', errs[:5])
   b.close()
 print(f'{fails} FAILED' if fails else 'ALL PASS'); sys.exit(1 if fails else 0)

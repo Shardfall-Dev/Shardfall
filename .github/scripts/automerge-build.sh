@@ -40,7 +40,7 @@ echo "main is v$cur, the pull request carries v${prv:-none}, bump=$bump, buildin
 
 if [ "$bump" = yes ]; then
   git rm -qf --ignore-unmatch -- Shardfall_v*.html
-  sed -i -E "s|<title>Shardfall v[0-9.]+</title>|<title>Shardfall v$new</title>|" src/head.html
+  sed -i -E "s#<title>(Shardfall|Anniabreen Online) v[0-9.]+</title>#<title>Anniabreen Online v$new</title>#" src/head.html
   for v in "$cur" "${prv:-$cur}"; do
     re=$(printf '%s' "$v" | sed 's/\./\\./g')
     { git grep -lE "Shardfall_v$re\.html|build\.sh $re( |\`|$)" -- README.md tests tools || true; } | while read -r f; do
