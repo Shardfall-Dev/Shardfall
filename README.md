@@ -213,6 +213,24 @@ Playing with a pad on v0.308, a loot window could not be used: the highlight onl
 - **Controls hint** (left side, `#gph`, `src/gamepad.js`): a small box of what each button or key does now. Pad glyphs while the pad was your last input, keys after a key press or click; it follows the open window (loot: A Take, X Take all, B Close). It never takes a click, is on by default, hidden on a touch screen with no controller, and Options > Controls > **Controls hint** turns it off (kept on this device, works offline and online).
 - `tests/gamepad-smoke/run.py` now plays a loot window with the pad and checks the hint (pad, keys, loot, off/on, Options row).
 
+## vNEXT — Weapon Balance v2: every weapon has a place, no weapon rules them all
+
+Owner request 2026-12-14 ("do it best way possible to make it like it has never been balanced in any mmo"), from QA III's weapon matrix
+(#506, PR #519). Contract and proof: `docs/combat/WEAPON_BALANCE_V2.md`. Offline and online use the same rules; no save, protocol or
+item id change.
+
+- **Armour leaves a gap.** A player's weapon always passes part of its blow past armour (`SF.WEAPON_GAP` 25 % plus a weapon's own gap,
+  `SF.weaponGap`): daggers, knives, the sai and the fast swords now win 23–45 % of their duels in plate (were 0 %). Creatures' natural
+  attacks are unchanged. Plate and chain resist slashing a little less and maces a little more than before.
+- **Gear in percentages.** Exceptional quality is +8 % (was a flat +4, median +29 %), metals +1 % to +8 % (mithril equals valorite), woods
+  +2 % to +8 % (they did nothing), magic +5 % to +25 %. Exceptional valorite is now about ×1.25 a plain iron weapon (was about ×2).
+- **Every weapon refit** to a damage band (`SF.WEAPON_ROWS`); swing speeds unchanged. New or changed innates give the Crescent Blade and
+  Scythe the best pack damage, the Double Bladed Staff a parry niche, the knife its beast niche, the War Fork its anti-plate niche.
+- **Targets are binding** (B1–B7) and checked by `node tools/combat/weapon_balance.js` (scorecard in `docs/combat/WEAPON_BALANCE_V2_SCORECARD.md`);
+  QA III's matrix now finds no dominant and no inferior weapon; server parity unchanged (no |z| over 3.5).
+- Arms lore, the GM inspector, the equipment card and the wiki show damage bonuses as percentages; the wiki explains the balance.
+- Tests: `tests/procs.test.js` (a reduced scorecard), `tests/combat.test.js`, `tests/combat-smoke/parity.js`, `tests/server/unit/innate.test.ts`.
+## vNEXT — A town's standard is carried on foot (QA-020)
 ## v0.308 — House deeds sell back for their worth offline
 
 Bug found on v0.307: offline, Oswin Marl (Beam & Measure, Mynoc) took a house deed back and paid 1 gold, for every one of the six deeds. The counter read `SF_HOUSING.buyBack` as the 70 % rate, but it is the function the server uses (`buyBack(plan)`), so the price times a function was NaN and a NaN coin pile became 1 gold. The panel showed "NaN %". Online was never affected: the server's architect paid 70 %.
