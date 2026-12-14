@@ -123,7 +123,7 @@ authority, shared rules in `shared/`). Models per `docs/AI_TEAM_ROUTING.md`.
 | SBX-8 | GM event tools online | Opus medium + security review | audited like compensations (MP-09-02). **Built** (vNEXT): `docs/server/GAME_MASTER.md` "Live events" |
 | SBX-9 | Rares (built: `docs/design/RARES.md`) | Sonnet medium | after SBX-1 |
 | SBX-10 | Blood altars | Opus medium | existing creatures only; out of starter grounds |
-| SBX-11 | Player settlements: design first | architect, then Opus medium | owner decision first |
+| SBX-11 | Player settlements: design first | architect, then Opus medium | owner decision first · **designed**: `docs/design/SETTLEMENTS.md` (hamlets) |
 | SBX-12 | Tower and keep (MP-08h-10/11), castles (MP-08h-12) | art engineer on the owner's PC, then Opus medium | when the owner is home |
 | SBX-13 | Dark nights option, rain on campfires | Sonnet medium | |
 | SBX-14/15 | Control slots, bonding, Discordance | Opus medium | **built** (PR on 2026-12-13, under the owner's yes to later ideas; `docs/server/PETS.md`, `docs/server/BARD.md`) |
