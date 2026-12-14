@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import { runEconomySim } from '../economy/sim';
 
 test('half a game day: the journal explains every coin, the shops stay within D-03, and the run is the same for the same seed', async () => {
-  const a = await runEconomySim({ seed: 3, days: .5, bots: 10, online: 5 });
+  const a = await runEconomySim({ seed: 3, days: .5, bots: 10, online: 5, play: 'full' });
   assert.deepEqual(a.checks.violations, [], 'no violations'); assert.equal(a.worldErrors, 0);
   assert.ok(a.checks.hours >= 2, 'audited every hour and at the end');
   const d = a.days[0]; assert.equal(a.days.length, 1);
@@ -19,12 +19,28 @@ test('half a game day: the journal explains every coin, the shops stay within D-
   assert.ok((a.totals.sinks.repair || 0) < 0 && d.acts.repairs > 0, 'paid repairs: ' + JSON.stringify(a.totals.sinks));
   if (a.totals.styles.archer) assert.ok(d.acts.arrows > 0, 'archers shoot arrows'); if (a.totals.styles.mage) assert.ok(d.acts.casts > 0, 'mages burn reagents');
   assert.ok(a.totals.recurringShare > 0 && a.totals.recurringShare <= a.totals.sinkShare);
-  const b = await runEconomySim({ seed: 3, days: .5, bots: 10, online: 5 });
+  const b = await runEconomySim({ seed: 3, days: .5, bots: 10, online: 5, play: 'full' });
   assert.equal(b.digest, a.digest, 'seeded: the same report');
 });
 
+/* QA #492 Stage 4: sandbox play (sandbox.ts) on a short run: crafters at work, the boards' contracts, the traders' route search, and
+   the item audit (no id in two places, the tracked goods against the journal) clean; the 30-day run is `npm run test:economy` */
+test('sandbox play: a game day of crafters, contracts, vendors and traders keeps the books and the items whole', async () => {
+  const r = await runEconomySim({ seed: 5, days: 1, bots: 10, online: 6, play: 'sandbox' });
+  assert.deepEqual(r.checks.violations, [], 'no violations'); assert.equal(r.worldErrors, 0);
+  const t = r.sandbox.totals; assert.ok(r.sandbox && Number(r.options.crafters) >= 3 && r.options.traders === 2 && r.options.outlaws === 1);
+  assert.ok(t.ordersTaken + t.posted > 0, 'the crafters took work or asked the miners for ore: ' + JSON.stringify(t));
+  assert.ok(t.routes > 1000 && t.positiveRoutes === 0, 'no shop-to-shop route pays (SBX-5): ' + t.positiveRoutes + ' of ' + t.routes);
+  assert.equal(r.sandbox.regional.profitableTrips, 0);
+});
+
+test('the item audit is not blind: ore that appears without a journal row is reported', async () => {
+  const r = await runEconomySim({ seed: 4, days: .25, bots: 6, online: 3, leakOre: 7, play: 'sandbox' });
+  assert.ok(r.checks.violations.some(v => /ore exist, the journal says/.test(v)), r.checks.violations.join('\n'));
+});
+
 test('the audit is not blind: gold that appears without a journal row is reported', async () => {
-  const r = await runEconomySim({ seed: 4, days: .25, bots: 6, online: 3, leak: 77 });
+  const r = await runEconomySim({ seed: 4, days: .25, bots: 6, online: 3, leak: 77, play: 'full' });
   assert.ok(r.checks.violations.some(v => /the journal's supply/.test(v)), r.checks.violations.join('\n'));
   assert.ok(r.checks.violations.some(v => /Sim001 holds/.test(v)));
 });
