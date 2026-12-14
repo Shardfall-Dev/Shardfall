@@ -206,7 +206,7 @@ Progress saves to the browser's local storage. If a save cannot be read, the sta
 - `tests/gm-smoke/clips.py` — gear graphics beyond idle (Stage 6b) in Chrome: every weapon, armour set, clip, direction and body through the real renderer; art gaps graded against `tests/gm-smoke/clips_baseline.json`: `python3 tests/gm-smoke/clips.py Shardfall_v0.131.html [chrome] [--shots DIR] [--update-baseline]`
 - `tests/los-smoke/run.py` — line of sight in Chrome through real mouse, touch and key events at desktop and phone sizes: a held spell (at a creature and at the ground), a bow shot, the Attack button's aim assist and the Q target cycle are refused behind a wall and work in the open, with the wall both placed by the test and a real building wall found in the world: `python3 tests/los-smoke/run.py Shardfall_v0.120.html`
 
-## vNEXT — Gamepad windows work, and a controls hint
+## v0.310 — Gamepad windows work, and a controls hint
 
 Playing with a pad on v0.308, a loot window could not be used: the highlight only started after a right-stick nudge nobody knew about, A (with nothing highlighted) was Interact, and every redraw of the window (loot and shops redraw after each take) dropped the highlight again.
 
@@ -215,7 +215,7 @@ Playing with a pad on v0.308, a loot window could not be used: the highlight onl
 - **Controls hint** (left side, `#gph`, `src/gamepad.js`): a small box of what each button or key does now. Pad glyphs while the pad was your last input, keys after a key press or click; it follows the open window (loot: A Take, X Take all, B Close). It never takes a click, is on by default, hidden on a touch screen with no controller, and Options > Controls > **Controls hint** turns it off (kept on this device, works offline and online).
 - `tests/gamepad-smoke/run.py` now plays a loot window with the pad and checks the hint (pad, keys, loot, off/on, Options row).
 
-## vNEXT — Weapon Balance v2: every weapon has a place, no weapon rules them all
+## v0.310 — Weapon Balance v2: every weapon has a place, no weapon rules them all
 
 Owner request 2026-12-14 ("do it best way possible to make it like it has never been balanced in any mmo"), from QA III's weapon matrix
 (#506, PR #519). Contract and proof: `docs/combat/WEAPON_BALANCE_V2.md`. Offline and online use the same rules; no save, protocol or
@@ -232,7 +232,7 @@ item id change.
   QA III's matrix now finds no dominant and no inferior weapon; server parity unchanged (no |z| over 3.5).
 - Arms lore, the GM inspector, the equipment card and the wiki show damage bonuses as percentages; the wiki explains the balance.
 - Tests: `tests/procs.test.js` (a reduced scorecard), `tests/combat.test.js`, `tests/combat-smoke/parity.js`, `tests/server/unit/innate.test.ts`.
-## vNEXT — Formal gardens: a stone gazebo, hedges and a sundial
+## v0.310 — Formal gardens: a stone gazebo, hedges and a sundial
 
 Asmax: the middle of Abeerdoom looked like placeholders. The Lyre Garden's bandstand and the Gazebo Garden's pavilion were flat canvas shapes (a blue pyramid on white sticks), with plain discs of flowers scattered on empty grass.
 
@@ -240,7 +240,7 @@ Asmax: the middle of Abeerdoom looked like placeholders. The Lyre Garden's bands
 - Both gardens are re-laid as formal gardens around it: low box hedges in four corner nooks, each with a flower bed, two stone benches and a shrub, double lanterns on the four axes, and a sundial (`td_sundial`) closing the Lyre Garden's south end. Hedges are walk-through, so townsfolk routes do not change.
 - New kit props (Ludo, 4.5 credits, ledger in `assets/art/envkit/town-v1/ludo/LEDGER.tsv`): `td_gazebo`, `td_sundial`, `td_hedge_x` / `td_hedge_y`, `td_bench_stone_y` (the bench facing the other way).
 - Only Abeerdoom's two garden zones change; every other town's decoration is untouched.
-## vNEXT — Pilgrims find their way round fences and walls (NPC pathfinding, part 1)
+## v0.310 — Pilgrims find their way round fences and walls (NPC pathfinding, part 1)
 
 Owner's report (2026-12-14): pilgrims pinned against the outside of Abeerdoom's cemetery fence, "very bad pathfinding".
 
@@ -249,8 +249,8 @@ Owner's report (2026-12-14): pilgrims pinned against the outside of Abeerdoom's 
 - Online townsfolk (`server/src/world/townsfolk.ts`): a waypoint counts as reached only when the way on is clear, as offline since PR #169 (turning early, a walker clipped a door frame and slid along the wall), and progress to a new waypoint is measured afresh.
 - Tests: `tests/world-smoke/roadwalkers.py` (fails on v0.307: 4 of 6 cemetery cases, Mynoc 3 of 10, Abeerdoom 0 of 6), a new case in `tests/server/unit/roadlife.test.ts`.
 
-## vNEXT — A town's standard is carried on foot (QA-020)
-## vNEXT — Disguise kits (SBX-6)
+## v0.310 — A town's standard is carried on foot (QA-020)
+## v0.310 — Disguise kits (SBX-6)
 
 Every tailor sells a **disguise kit** (240 gold, five uses), offline and online; anyone may use one (no thieves' guild: owner, 2026-12-13). Rules and every choice made: `docs/design/DISGUISE_KITS.md`.
 

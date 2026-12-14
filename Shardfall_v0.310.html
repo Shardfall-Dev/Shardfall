@@ -5,7 +5,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="screen-orientation" content="landscape">
-<title>Anniabreen Online v0.309</title>
+<title>Anniabreen Online v0.310</title>
 
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@400;600;700&family=Alegreya+Sans:wght@400;500;700&family=Cinzel:wght@600;700&display=swap" rel="stylesheet">
@@ -803,57 +803,57 @@ SF.ARCHERY = { range: 10, aim: .5, flight: 1, drift: .3 };   // default range 10
    docs/combat/WEAPON_V1_1_BALANCE.md. Types: S slash, P pierce, C crush, H chop, in tenths. */
 SF.WEAPON_ROWS = [
   // id               name                  sk hd  lo  hi  int  str  kg   gp   proc            ppm  types     fam         rig            mat     hp
-  ['broadsword',      'Broadsword',         'S', 1, 15, 21, 2.8, 35, 3.0,  70, 'precision',    3,   'S8P2',   'Sword',    'broadsword',  'metal', 100, { atk: 5, def: 5 }, 'Balanced attack and defence: +5 attack and +5 defence skill.'],
-  ['sword',           'Longsword',          'S', 1, 16, 23, 3.0, 40, 2.5,  70, 'riposte',      2.5, 'S7P3',   'Sword',    'sword',       'metal',  90, { riposteMul: .65 }, 'Improved counterattack: Riposte deals 65% instead of 50%.'],
-  ['vikingsword',     'Viking Sword',       'S', 1, 19, 27, 3.5, 50, 3.5,  85, 'crushing',     2,   'S8H2',   'Sword',    'broadsword',  'metal', 100, { parryShield: 3 }, 'Shield compatibility: +3% parry chance with a shield.'],
-  ['katana',          'Katana',             'S', 1, 11, 17, 2.2, 25, 2.5,  80, 'doublestrike', 2,   'S9P1',   'Sword',    'katana',      'metal',  90, { missRecover: .15 }, 'Fast recovery: after a miss the next swing is ready 15% sooner.'],
-  ['scimitar',        'Scimitar',           'S', 1, 13, 20, 2.6, 30, 2.5,  70, 'bleeding',     3,   'S10',    'Sword',    'katana',      'metal',  90, { moveHit: .1 }, 'Cuts on the move: +10% hit chance against a target that moved in the last second.'],
-  ['cutlass',         'Cutlass',            'S', 1, 12, 18, 2.4, 25, 2.5,  60, 'riposte',      3,   'S9P1',   'Sword',    'sword',       'metal',  85, { parryShield: 5, wParry: 5 }, 'Improved parrying: +5% parry chance with a shield; parries with the blade alone (AR 5, half chance).'],
-  ['boneharvester',   'Bone Harvester',     'S', 1, 15, 22, 2.9, 35, 3.0,  80, 'deepwound',    2.5, 'S8H2',   'Sword',    'sword',       'metal',  90, { deepBleed: .15 }, 'Increased bleeding: a Deep Wound also bleeds 15% of the hit over 6 s.'],
-  ['crescentblade',   'Crescent Blade',     'S', 2, 18, 27, 3.4, 45, 4.0, 100, 'cleave',       3,   'S8H2',   'Glaive',   'greatsword',  'metal',  90, { arc: .15 }, 'Wide arc: every hit also strikes one adjacent foe for 15%.'],
-  ['axe',             'Axe',                'S', 2, 18, 26, 3.2, 40, 4.0,  70, 'crushing',     2.5, 'H8S2',   'Glaive',   'axe',         'metal', 110, { hpMul: 1.2 }, 'Balanced chopping: 20% more durability.'],
+  ['broadsword',      'Broadsword',         'S', 1, 15, 23, 2.8, 35, 3.0,  70, 'precision',    3,   'S8P2',   'Sword',    'broadsword',  'metal', 100, { atk: 5, def: 5 }, 'Balanced attack and defence: +5 attack and +5 defence skill.'],
+  ['sword',           'Longsword',          'S', 1, 16, 24, 3.0, 40, 2.5,  70, 'riposte',      2.5, 'S7P3',   'Sword',    'sword',       'metal',  90, { riposteMul: .65 }, 'Improved counterattack: Riposte deals 65% instead of 50%.'],
+  ['vikingsword',     'Viking Sword',       'S', 1, 18, 25, 3.5, 50, 3.5,  85, 'crushing',     2,   'S8H2',   'Sword',    'broadsword',  'metal', 100, { parryShield: 3 }, 'Shield compatibility: +3% parry chance with a shield.'],
+  ['katana',          'Katana',             'S', 1, 13, 17, 2.2, 25, 2.5,  80, 'doublestrike', 2,   'S9P1',   'Sword',    'katana',      'metal',  90, { missRecover: .15, gap: .1 }, 'Fast recovery: after a miss the next swing is ready 15% sooner. A keen edge: armour takes at most 65% of a blow.'],
+  ['scimitar',        'Scimitar',           'S', 1, 13, 22, 2.6, 30, 2.5,  70, 'bleeding',     3,   'S10',    'Sword',    'katana',      'metal',  90, { moveHit: .1, gap: .1 }, 'Cuts on the move: +10% hit chance against a target that moved in the last second. A curved edge slips past plates: armour takes at most 65% of a blow.'],
+  ['cutlass',         'Cutlass',            'S', 1, 11, 22, 2.4, 25, 2.5,  60, 'riposte',      3,   'S9P1',   'Sword',    'sword',       'metal',  85, { parryShield: 5, wParry: 5, gap: .1 }, 'Improved parrying: +5% parry chance with a shield; parries with the blade alone (AR 5, half chance). A short heavy blade: armour takes at most 65% of a blow.'],
+  ['boneharvester',   'Bone Harvester',     'S', 1, 15, 25, 2.9, 35, 3.0,  80, 'deepwound',    2.5, 'S8H2',   'Sword',    'sword',       'metal',  90, { deepBleed: .3 }, 'Increased bleeding: a Deep Wound also bleeds 30% of the hit over 6 s.'],
+  ['crescentblade',   'Crescent Blade',     'S', 2, 18, 28, 3.4, 45, 4.0, 100, 'cleave',       3,   'S8H2',   'Glaive',   'greatsword',  'metal',  90, { arc: .3 }, 'Wide arc: every hit also strikes one adjacent foe for 30%.'],
+  ['axe',             'Axe',                'S', 2, 17, 24, 3.2, 40, 4.0,  70, 'crushing',     2.5, 'H8S2',   'Glaive',   'axe',         'metal', 110, { hpMul: 1.2 }, 'Balanced chopping: 20% more durability.'],
   ['battleaxe',       'Battle Axe',         'S', 2, 21, 30, 3.8, 55, 4.0,  85, 'shielddisrupt',3,   'H9S1',   'Glaive',   'battleaxe',   'metal',  80, { shieldPress: 5 }, 'Shield pressure: the target parries 5% less often.'],
-  ['doubleaxe',       'Double Axe',         'S', 2, 22, 32, 4.0, 60, 4.5, 100, 'cleave',       3,   'H10',    'Glaive',   'doubleaxe',   'metal',  90, { cleaveMul: .5 }, 'Improved secondary damage: Cleave carries 50% instead of 35%.'],
-  ['executionersaxe', "Executioner's Axe",  'S', 2, 24, 35, 4.3, 65, 4.5, 110, 'deepwound',    2,   'H10',    'Glaive',   'battleaxe',   'metal',  90, { wounded: .15 }, 'Bonus against the wounded: +15% damage to targets under 35% health.'],
-  ['largebattleaxe',  'Large Battle Axe',   'S', 2, 24, 34, 4.5, 70, 5.0, 115, 'crushing',     2.5, 'H10',    'Glaive',   'doubleaxe',   'metal',  90, {}, 'High individual hit damage (its damage range is the innate).'],
-  ['twohandedaxe',    'Two-Handed Axe',     'S', 2, 23, 33, 4.1, 60, 4.5, 100, 'armourdent',   3,   'H10',    'Glaive',   'battleaxe',   'metal',  90, { armorWear: 2 }, 'Improved armour damage: twice the wear on the armour it strikes.'],
-  ['hatchet',         'Hatchet',            'S', 1, 10, 16, 2.2, 20, 1.5,  20, 'bleeding',     3,   'H8S2',   'Sword',    'hatchet',     'metal',  80, { lowStam: 1 }, 'Low stamina cost. Still a lumberjacking tool.'],
-  ['pickaxe',         'Pickaxe',            'S', 2, 16, 24, 3.3, 40, 2.5,  24, 'armourpierce', 2.5, 'P7C3',   'Hammer',   'pickaxe',     'metal',  60, { arPen: .1 }, 'Innate armour penetration: ignores 10% of armour. Still a mining tool.'],
-  ['bardiche',        'Bardiche',           'S', 2, 24, 34, 4.2, 65, 5.0, 100, 'cleave',       3,   'H8P2',   'Glaive',   'bardiche',    'metal',  90, {}, 'Extended reach: a polearm, strikes from 2 tiles.', { reach: 2 }],
-  ['glaive',          'Halberd',            'S', 2, 25, 37, 4.8, 75, 4.0, 110, 'concussion',   2.5, 'H7P3',   'Glaive',   'halberd',     'metal',  80, { opening: .2 }, 'Strong opening: +20% on the first hit against a foe you have not struck in 10 s. Reach 2 tiles.', { reach: 2 }],
-  ['scythe',          'Scythe',             'S', 2, 20, 29, 3.8, 50, 5.0,  80, 'hamstring',    3,   'S8P2',   'Glaive',   'bardiche',    'metal',  90, { arc: .15 }, 'Wide arc: every hit also strikes one adjacent foe for 15%. Reach 2 tiles.', { reach: 2 }],
-  ['dagger',          'Dagger',             'F', 1,  7, 12, 1.7, 10, 0.8,  30, 'precision',    3.5, 'P8S2',   'Dagger',   'dagger',      'metal',  50, { lowStam: 1, charges: 2 }, 'Poison compatibility (+2 venom charges) and low stamina cost.'],
-  ['kryss',           'Kryss',              'F', 1, 11, 17, 2.2, 20, 1.0,  70, 'armourpierce', 3,   'P10',    'Dagger',   'kryss',       'metal',  90, { pierceMul: 1.05 }, 'Improved piercing damage: +5%.'],
-  ['warfork',         'War Fork',           'F', 1, 13, 20, 2.6, 35, 4.0,  70, 'bleeding',     3,   'P10',    'Glaive',   'shortspear',  'metal',  90, { arPenMetal: .1 }, 'Armour gap attacks: ignores 10% of chain, ring and plate armour.'],
-  ['shortspear',      'Short Spear',        'F', 2, 15, 22, 2.8, 30, 3.0,  60, 'hamstring',    3,   'P10',    'Glaive',   'shortspear',  'metal',  80, {}, 'Fast reach attacks: strikes from 2 tiles.', { reach: 2 }],
-  ['spear',           'Spear',              'F', 2, 19, 28, 3.6, 45, 3.5,  65, 'paralyzing',   2,   'P10',    'Glaive',   'spear',       'metal',  80, {}, 'Reach and spacing: strikes from 2 tiles.', { reach: 2 }],
-  ['pike',            'Pike',               'F', 2, 20, 30, 4.0, 50, 5.0,  90, 'paralyzing',   2.5, 'P10',    'Glaive',   'spear',       'metal',  80, {}, 'Maximum melee reach: strikes from 3 tiles.', { reach: 3 }],
+  ['doubleaxe',       'Double Axe',         'S', 2, 22, 32, 4.0, 60, 4.5, 100, 'cleave',       3,   'H10',    'Glaive',   'doubleaxe',   'metal',  90, { cleaveMul: .6 }, 'Improved secondary damage: Cleave carries 60% instead of 35%.'],
+  ['executionersaxe', "Executioner's Axe",  'S', 2, 24, 32, 4.3, 65, 4.5, 110, 'deepwound',    2,   'H10',    'Glaive',   'battleaxe',   'metal',  90, { wounded: .15 }, 'Bonus against the wounded: +15% damage to targets under 35% health.'],
+  ['largebattleaxe',  'Large Battle Axe',   'S', 2, 23, 34, 4.5, 70, 5.0, 115, 'crushing',     2.5, 'H10',    'Glaive',   'doubleaxe',   'metal',  90, {}, 'High individual hit damage (its damage range is the innate).'],
+  ['twohandedaxe',    'Two-Handed Axe',     'S', 2, 23, 32, 4.1, 60, 4.5, 100, 'armourdent',   3,   'H10',    'Glaive',   'battleaxe',   'metal',  90, { armorWear: 2 }, 'Improved armour damage: twice the wear on the armour it strikes.'],
+  ['hatchet',         'Hatchet',            'S', 1, 10, 17, 2.2, 15, 1.5,  20, 'bleeding',     3,   'H8S2',   'Sword',    'hatchet',     'metal',  80, { lowStam: 1 }, 'Low stamina cost. Still a lumberjacking tool.'],
+  ['pickaxe',         'Pickaxe',            'S', 2, 13, 22, 3.3, 35, 2.5,  24, 'armourpierce', 2.5, 'P7C3',   'Hammer',   'pickaxe',     'metal',  60, { arPen: .2 }, 'Innate armour penetration: its spike ignores 20% of armour. Still a mining tool.'],
+  ['bardiche',        'Bardiche',           'S', 2, 23, 33, 4.2, 65, 5.0, 100, 'cleave',       3,   'H8P2',   'Glaive',   'bardiche',    'metal',  90, {}, 'Extended reach: a polearm, strikes from 2 tiles.', { reach: 2 }],
+  ['glaive',          'Halberd',            'S', 2, 23, 35, 4.8, 75, 4.0, 110, 'concussion',   2.5, 'H7P3',   'Glaive',   'halberd',     'metal',  80, { opening: .2 }, 'Strong opening: +20% on the first hit against a foe you have not struck in 10 s. Reach 2 tiles.', { reach: 2 }],
+  ['scythe',          'Scythe',             'S', 2, 19, 30, 3.8, 50, 5.0,  80, 'hamstring',    3,   'S8P2',   'Glaive',   'bardiche',    'metal',  90, { arc: .3 }, 'Wide arc: every hit also strikes one adjacent foe for 30%. Reach 2 tiles.', { reach: 2 }],
+  ['dagger',          'Dagger',             'F', 1,  7, 15, 1.7, 10, 0.8,  30, 'precision',    3.5, 'P8S2',   'Dagger',   'dagger',      'metal',  50, { lowStam: 1, charges: 2, gap: .2 }, 'Poison compatibility (+2 venom charges), low stamina cost, and it finds the gaps: armour takes at most 60% of a blow.'],
+  ['kryss',           'Kryss',              'F', 1,  9, 19, 2.2, 20, 1.0,  70, 'armourpierce', 3,   'P10',    'Dagger',   'kryss',       'metal',  90, { pierceMul: 1.1 }, 'Improved piercing damage: +10%.'],
+  ['warfork',         'War Fork',           'F', 1, 13, 21, 2.6, 35, 4.0,  70, 'bleeding',     3,   'P10',    'Glaive',   'shortspear',  'metal',  90, { arPenMetal: .3 }, 'Armour gap attacks: ignores 30% of chain, ring and plate armour.'],
+  ['shortspear',      'Short Spear',        'F', 2, 15, 24, 2.8, 30, 3.0,  60, 'hamstring',    3,   'P10',    'Glaive',   'shortspear',  'metal',  80, {}, 'Fast reach attacks: strikes from 2 tiles.', { reach: 2 }],
+  ['spear',           'Spear',              'F', 2, 19, 27, 3.6, 45, 3.5,  65, 'paralyzing',   2,   'P10',    'Glaive',   'spear',       'metal',  80, {}, 'Reach and spacing: strikes from 2 tiles.', { reach: 2 }],
+  ['pike',            'Pike',               'F', 2, 21, 30, 4.0, 50, 5.0,  90, 'paralyzing',   2.5, 'P10',    'Glaive',   'spear',       'metal',  80, {}, 'Maximum melee reach: strikes from 3 tiles.', { reach: 3 }],
   ['lance',           'Lance',              'F', 1, 19, 29, 4.0, 55, 6.0, 100, 'armourpierce', 2.5, 'P10',    'Glaive',   'spear',       'metal', 100, { mounted: .25 }, 'Mounted charge: +25% damage while you ride (UOR-5c).'],
-  ['doublestaff',     'Double Bladed Staff','F', 2, 17, 25, 3.2, 45, 3.5,  90, 'doublestrike', 2.5, 'S5P5',   'Glaive',   'quarterstaff','metal',  90, { lowStam: 1 }, 'Efficient consecutive attacks: low stamina cost.'],
-  ['sai',             'Sai',                'F', 1,  9, 15, 2.0, 15, 1.0,  50, 'riposte',      3,   'P8C2',   'Dagger',   'dagger',      'metal',  60, { parryShield: 5, wParry: 6 }, 'Defensive parrying: +5% parry chance with a shield; parries with the sai alone (AR 6, half chance).'],
-  ['club',            'Club',               'M', 1, 10, 16, 2.3, 15, 3.0,  15, 'staminadrain', 3.5, 'C10',    'Hammer',   'club',        'wood',   60, { lowStam: 1 }, 'Cheap, and a low stamina cost.', { mace: true }],
-  ['mace',            'Mace',               'M', 1, 14, 21, 2.8, 30, 3.0,  60, 'crushing',     2.5, 'C10',    'Hammer',   'mace',        'metal',  70, { reliable: 1 }, 'Reliable against armour: damage is the average of two rolls.', { mace: true }],
-  ['maul',            'Maul',               'M', 1, 17, 25, 3.3, 45, 5.0,  70, 'armourdent',   3,   'C10',    'Hammer',   'maul',        'metal',  80, { armorWear: 1.5 }, 'Heavy armour pressure: 50% more wear on the armour it strikes.', { mace: true }],
-  ['warmace',         'War Mace',           'M', 1, 19, 27, 3.5, 50, 5.5,  85, 'crushing',     3,   'C10',    'Hammer',   'mace',        'metal',  90, { crushMul: .1 }, 'Heavy impact: Crushing Blow adds 60% instead of 50%.', { mace: true }],
-  ['hammer',          'War Hammer',         'M', 2, 23, 33, 4.5, 75, 3.2,  75, 'crushing',     3,   'C10',    'Hammer',   'warhammer',   'metal', 110, { arPen: .15 }, 'Heavy armour penetration: ignores 15% of armour.', { mace: true }],
+  ['doublestaff',     'Double Bladed Staff','F', 2, 17, 25, 3.2, 45, 3.5,  90, 'doublestrike', 2.5, 'S5P5',   'Glaive',   'quarterstaff','metal',  90, { lowStam: 1, wParry: 6 }, 'Efficient consecutive attacks: low stamina cost; parries with the staff alone (AR 6, half chance).'],
+  ['sai',             'Sai',                'F', 1,   9, 18, 2.0, 15, 1.0,  50, 'riposte',      3,   'P8C2',   'Dagger',   'dagger',      'metal',  60, { parryShield: 5, wParry: 6, gap: .1 }, 'Defensive parrying: +5% parry chance with a shield; parries with the sai alone (AR 6, half chance); armour takes at most 70% of a blow.'],
+  ['club',            'Club',               'M', 1, 11, 19, 2.3, 15, 3.0,  15, 'staminadrain', 3.5, 'C10',    'Hammer',   'club',        'wood',   60, { lowStam: 1 }, 'Cheap, and a low stamina cost.', { mace: true }],
+  ['mace',            'Mace',               'M', 1, 14, 22, 2.8, 30, 3.0,  60, 'crushing',     2.5, 'C10',    'Hammer',   'mace',        'metal',  70, { reliable: 1 }, 'Reliable against armour: damage is the average of two rolls.', { mace: true }],
+  ['maul',            'Maul',               'M', 1, 18, 23, 3.3, 45, 5.0,  70, 'armourdent',   3,   'C10',    'Hammer',   'maul',        'metal',  80, { armorWear: 1.5 }, 'Heavy armour pressure: 50% more wear on the armour it strikes.', { mace: true }],
+  ['warmace',         'War Mace',           'M', 1, 16, 25, 3.5, 50, 5.5,  85, 'crushing',     3,   'C10',    'Hammer',   'mace',        'metal',  90, { crushMul: .1 }, 'Heavy impact: Crushing Blow adds 60% instead of 50%.', { mace: true }],
+  ['hammer',          'War Hammer',         'M', 2, 20, 30, 4.5, 75, 3.2,  75, 'crushing',     3,   'C10',    'Hammer',   'warhammer',   'metal', 110, { arPen: .1 }, 'Heavy armour penetration: ignores 10% of armour.', { mace: true }],
   ['waraxe',          'War Axe',            'M', 1, 17, 25, 3.3, 45, 3.3,  75, 'armourpierce', 2.5, 'H5C5',   'Sword',    'axe',         'metal',  80, {}, 'Mixed chopping and crushing: half chop, half crush.'],
-  ['hammerpick',      'Hammer Pick',        'M', 1, 16, 24, 3.2, 40, 4.0,  75, 'armourdent',   3,   'P5C5',   'Hammer',   'warhammer',   'metal',  90, { arPen: .15 }, 'High armour penetration: ignores 15% of armour.'],
-  ['scepter',         'Scepter',            'M', 1, 12, 19, 2.6, 25, 3.0,  75, 'stagger',      2.5, 'C10',    'Hammer',   'mace',        'metal',  90, { def: 5 }, 'Defensive efficiency: +5 defence skill.', { mace: true }],
-  ['blackstaff',      'Black Staff',        'M', 2, 16, 24, 3.1, 35, 3.0,  50, 'doublestrike', 2.5, 'C10',    'Glaive',   'staff',       'wood',   80, { atk: 5 }, 'Offensive staff: +5 attack skill.'],
-  ['gnarledstaff',    'Gnarled Staff',      'M', 2, 12, 19, 2.7, 20, 3.0,  40, 'concussion',   2,   'C10',    'Glaive',   'staff',       'wood',   80, { def: 5 }, 'Defensive caster hybrid: +5 defence skill.'],
-  ['quarterstaff',    'Quarter Staff',      'M', 2, 13, 20, 2.6, 25, 3.0,  30, 'riposte',      3,   'C10',    'Glaive',   'quarterstaff','wood',   80, { wParry: 8 }, 'Parrying without a shield: the staff parries (AR 8, half chance).'],
-  ['crook',           "Shepherd's Crook",   'M', 2,  9, 15, 2.2, 15, 2.0,  15, 'hamstring',    3,   'C10',    'Glaive',   'staff',       'wood',   60, {}, 'Defensive spacing: strikes from 2 tiles. Still the Herding tool.', { reach: 2 }],
-  ['tetsubo',         'Tetsubo',            'M', 2, 24, 35, 4.3, 70, 6.0, 110, 'staminadrain', 3,   'C10',    'Hammer',   'maul',        'metal', 100, { drainMul: 1.5 }, 'Increased stamina damage: its stamina drains are 50% stronger.', { mace: true }],
-  ['shortbow',        'Bow',                'A', 2, 15, 23, 3.0, 25, 1.0,  60, 'precision',    3,   'P10',    'Shortbow', 'bow',         'wood',   60, { aim: .35 }, 'Short movement recovery: aims in 0.35 s instead of 0.5 s.', { ammo: 'arrow', range: 9 }],
-  ['compositebow',    'Composite Bow',      'A', 2, 19, 28, 3.6, 40, 1.5, 100, 'armourpierce', 2.5, 'P10',    'Shortbow', 'longbow',     'wood',   80, {}, 'Increased effective range: 10 tiles.', { ammo: 'arrow', range: 10 }],
-  ['crossbow',        'Crossbow',           'A', 2, 21, 30, 4.0, 35, 3.5,  95, 'armourpierce', 3,   'P10',    'Crossbow', 'crossbow',    'wood',   80, { arPen: .1 }, 'Improved armour penetration: ignores 10% of armour.', { ammo: 'bolt', range: 10 }],
-  ['heavycrossbow',   'Heavy Crossbow',     'A', 2, 26, 39, 5.4, 65, 4.5, 140, 'crushing',     2.5, 'P10',    'Crossbow', 'heavycrossbow','wood', 100, {}, 'Maximum ranged burst (its damage and 12-tile range are the innate).', { ammo: 'bolt', range: 12 }],
-  ['repeatingcrossbow','Repeating Crossbow','A', 2, 11, 16, 1.9, 30, 3.5, 110, 'doublestrike', 2,   'P10',    'Crossbow', 'crossbow',    'wood',   80, {}, 'Fast attack interval (its 1.9 s interval is the innate); 7-tile range.', { ammo: 'bolt', range: 7 }],
-  ['cleaver',         'Cleaver',            'S', 1, 10, 17, 2.4, 20, 1.5,  25, 'bleeding',     3,   'H8S2',   'Sword',    'hatchet',     'metal',  60, { light: .1 }, 'Light armour slashing: +10% against cloth, leather and the unarmoured.'],
-  ['butcherknife',    'Butcher Knife',      'S', 1,  8, 14, 2.0, 15, 0.8,  15, 'bleeding',     3.5, 'S8P2',   'Dagger',   'dagger',      'metal',  50, { charges: 2 }, 'Poison compatibility: +2 venom charges.'],
-  ['knife',           'Skinning Knife',     'S', 1,  7, 12, 1.8, 10, 0.3,   8, 'precision',    3.5, 'S7P3',   'Dagger',   'dagger',      'metal',  40, { beast: .15 }, 'Bonus against beasts: +15% damage to animals. Still the skinning tool.'] ];
+  ['hammerpick',      'Hammer Pick',        'M', 1, 17, 23, 3.2, 40, 4.0,  75, 'armourdent',   3,   'P5C5',   'Hammer',   'warhammer',   'metal',  90, { arPen: .15 }, 'High armour penetration: ignores 15% of armour.'],
+  ['scepter',         'Scepter',            'M', 1, 13, 22, 2.6, 25, 3.0,  75, 'stagger',      2.5, 'C10',    'Hammer',   'mace',        'metal',  90, { def: 5 }, 'Defensive efficiency: +5 defence skill.', { mace: true }],
+  ['blackstaff',      'Black Staff',        'M', 2, 15, 24, 3.1, 35, 3.0,  50, 'doublestrike', 2.5, 'C10',    'Glaive',   'staff',       'wood',   80, { atk: 5 }, 'Offensive staff: +5 attack skill.'],
+  ['gnarledstaff',    'Gnarled Staff',      'M', 2, 14, 21, 2.7, 20, 3.0,  40, 'concussion',   2,   'C10',    'Glaive',   'staff',       'wood',   80, { def: 5 }, 'Defensive caster hybrid: +5 defence skill.'],
+  ['quarterstaff',    'Quarter Staff',      'M', 2, 13, 22, 2.6, 25, 3.0,  30, 'riposte',      3,   'C10',    'Glaive',   'quarterstaff','wood',   80, { wParry: 8 }, 'Parrying without a shield: the staff parries (AR 8, half chance).'],
+  ['crook',           "Shepherd's Crook",   'M', 2,  10, 16, 2.2, 15, 2.0,  15, 'hamstring',    3,   'C10',    'Glaive',   'staff',       'wood',   60, {}, 'Defensive spacing: strikes from 2 tiles. Still the Herding tool.', { reach: 2 }],
+  ['tetsubo',         'Tetsubo',            'M', 2, 22, 31, 4.3, 70, 6.0, 110, 'staminadrain', 3,   'C10',    'Hammer',   'maul',        'metal', 100, { drainMul: 1.5 }, 'Increased stamina damage: its stamina drains are 50% stronger.', { mace: true }],
+  ['shortbow',        'Bow',                'A', 2, 15, 24, 3.0, 25, 1.0,  60, 'precision',    3,   'P10',    'Shortbow', 'bow',         'wood',   60, { aim: .35 }, 'Short movement recovery: aims in 0.35 s instead of 0.5 s.', { ammo: 'arrow', range: 9 }],
+  ['compositebow',    'Composite Bow',      'A', 2, 19, 26, 3.6, 40, 1.5, 100, 'armourpierce', 2.5, 'P10',    'Shortbow', 'longbow',     'wood',   80, {}, 'Increased effective range: 10 tiles.', { ammo: 'arrow', range: 10 }],
+  ['crossbow',        'Crossbow',           'A', 2, 20, 29, 4.0, 35, 3.5,  95, 'armourpierce', 3,   'P10',    'Crossbow', 'crossbow',    'wood',   80, { arPen: .1 }, 'Improved armour penetration: ignores 10% of armour.', { ammo: 'bolt', range: 10 }],
+  ['heavycrossbow',   'Heavy Crossbow',     'A', 2, 24, 38, 5.4, 65, 4.5, 140, 'crushing',     2.5, 'P10',    'Crossbow', 'heavycrossbow','wood', 100, {}, 'Maximum ranged burst (its damage and 12-tile range are the innate).', { ammo: 'bolt', range: 12 }],
+  ['repeatingcrossbow','Repeating Crossbow','A', 2, 11, 17, 1.9, 30, 3.5, 110, 'doublestrike', 2,   'P10',    'Crossbow', 'crossbow',    'wood',   80, { gap: .1 }, 'Fast attack interval (its 1.9 s interval is the innate); close bolts find the gaps: armour takes at most 65% of a bolt. 7-tile range.', { ammo: 'bolt', range: 7 }],
+  ['cleaver',         'Cleaver',            'S', 1,  10, 22, 2.4, 20, 1.5,  25, 'bleeding',     3,   'H8S2',   'Sword',    'hatchet',     'metal',  60, { light: .2 }, 'Light armour slashing: +20% against cloth and leather armour.'],
+  ['butcherknife',    'Butcher Knife',      'S', 1,  9, 17, 2.0, 15, 0.8,  15, 'bleeding',     3.5, 'S8P2',   'Dagger',   'dagger',      'metal',  50, { charges: 2, gap: .15 }, 'Poison compatibility: +2 venom charges. Finds the gaps: armour takes at most 65% of a blow.'],
+  ['knife',           'Skinning Knife',     'S', 1,  9, 12, 1.8, 10, 0.3,   8, 'precision',    3.5, 'S7P3',   'Dagger',   'dagger',      'metal',  40, { beast: .25, gap: .1 }, 'Bonus against beasts: +25% damage to animals; armour takes at most 70% of a blow. Still the skinning tool.'] ];
 SF.INNATE_KEYS = ['atk', 'def', 'parryShield', 'wParry', 'arPen', 'arPenMetal', 'light', 'pierceMul', 'reliable', 'wounded', 'opening', 'arc', 'armorWear', 'shieldPress',
-  'missRecover', 'aim', 'drainMul', 'beast', 'charges', 'crushMul', 'cleaveMul', 'riposteMul', 'deepBleed', 'hpMul', 'lowStam', 'moveHit', 'mounted'];
+  'missRecover', 'aim', 'drainMul', 'beast', 'charges', 'crushMul', 'cleaveMul', 'riposteMul', 'deepBleed', 'hpMul', 'lowStam', 'moveHit', 'mounted', 'gap'];
 SF.WEAPON_SKILL_CODE = { S: 'swordsmanship', F: 'fencing', M: 'macefighting', A: 'archery', W: 'wrestling' };
 SF.DMG_TYPES = { S: 'slash', P: 'pierce', C: 'crush', H: 'chop' };
 SF.parseTypes = s => { const o = { slash: 0, pierce: 0, crush: 0, chop: 0 }; for (const [, k, n] of s.matchAll(/([SPCH])(\d+)/g)) o[SF.DMG_TYPES[k]] += +n / 10; return o; };
@@ -881,14 +881,25 @@ SF.POINT_BLANK = { melee: .9, ranged: 2, mul: .85 };   // long melee weapons clo
 SF.ARMOR_TYPE_MUL = {
   none: { slash: 1, pierce: 1, crush: 1, chop: 1 },
   cloth: { slash: 1.15, pierce: 1.10, crush: 1.00, chop: 1.15 }, leather: { slash: 1.05, pierce: 1.10, crush: .95, chop: 1.05 },
-  studded: { slash: .95, pierce: 1.05, crush: 1.00, chop: 1.00 }, chain: { slash: .80, pierce: 1.10, crush: 1.10, chop: .95 },
-  ring: { slash: .90, pierce: 1.00, crush: 1.10, chop: 1.00 }, plate: { slash: .75, pierce: .95, crush: 1.20, chop: 1.00 } };
+  studded: { slash: .95, pierce: 1.05, crush: 1.00, chop: 1.00 }, chain: { slash: .85, pierce: 1.10, crush: 1.05, chop: .95 },
+  ring: { slash: .90, pierce: 1.00, crush: 1.10, chop: 1.00 }, plate: { slash: .90, pierce: .95, crush: 1.10, chop: 1.00 } };   // v2: slash .75 → .90, crush 1.20 → 1.10 (the flat absorb tripled the gap)
 SF.ARMOR_CLASS_OF = { cloth: 'cloth', leather: 'leather', studded: 'studded', bone: 'studded', chain: 'chain', ringmail: 'ring', ring: 'ring', plate: 'plate', dragon: 'plate', dragonscale: 'plate' };
 SF.METAL_ARMOR = { chain: 1, ring: 1, plate: 1 };
-SF.TYPE_MUL_CAP = [.7, 1.35];                          // all damage-type and innate damage modifiers together stay inside this band
+SF.TYPE_MUL_CAP = [.7, 1.35];
+/* armour gaps (Weapon Balance v2): no suit is perfect, so armour takes at most 75 % of a weapon blow from a player-like fighter (a creature's
+   natural blow is unchanged); a point that finds the joints (inn.gap: the dagger, knives, kryss, sai) adds its own share on top */
+SF.WEAPON_GAP = .25;
+SF.weaponGap = w => SF.WEAPON_GAP + ((w && w.inn && w.inn.gap) || 0);                          // all damage-type and innate damage modifiers together stay inside this band
 SF.typeMul = (w, cls) => { const t = SF.ARMOR_TYPE_MUL[cls] || SF.ARMOR_TYPE_MUL.none; let m = 0; for (const k in w.types) m += w.types[k] * t[k] * (k === 'pierce' && w.inn && w.inn.pierceMul ? w.inn.pierceMul : 1); return m || 1; };
-/* metal damage bonus (spec §Materials): flat points added to the roll; wood has none. Durability keeps the existing SF.METALS multipliers. */
-SF.METAL_DMG = { iron: 0, dull_copper: 0, shadow_iron: 1, copper: 2, bronze: 3, golden: 3, agapite: 5, verite: 7, valorite: 9, mithril: 4 };
+/* material damage (Weapon Balance v2, docs/combat/WEAPON_BALANCE_V2.md §5): a share of the weapon's own roll, so a coloured metal or a rare
+   wood lifts a dagger and a halberd by the same proportion and the full-loot gear gap stays bounded. Metals follow their smithing gate,
+   woods their working gate; the top tier of each (valorite and mithril, heartwood, bloodwood and frostwood) is equal, and they differ in
+   durability and weight (SF.METALS, SF.WOODS). Durability keeps those multipliers. */
+SF.MAT_DMG = { iron: 0, dull_copper: .01, shadow_iron: .02, copper: .02, bronze: .03, golden: .03, agapite: .05, verite: .06, valorite: .08, mithril: .08,
+  pine: 0, oak: .02, ash: .04, yew: .05, heartwood: .08, bloodwood: .08, frostwood: .08 };
+SF.MAGIC_DMG = [0, .05, .10, .15, .20, .25];   // a magic weapon's damage level (Ruin … Doomwrought) → share of the roll (src/skills.js SK.magicDmg)
+/* the gear share an item adds to its roll: its material and its magic damage level (quality is SF.QUALITY_PCT, read by SF.rawDamage) */
+SF.gearPct = (it, o) => !it ? 0 : (SF.MAT_DMG[SF.matOf(it)] || 0) + (o && o.hideMagic ? 0 : it.magic && it.magic.k === 'dmg' ? SF.MAGIC_DMG[it.magic.l] || 0 : 0);
 // armor rating of the one body piece Shardfall has (UO body pieces: leather 13, chainmail 28, platemail 40); buckler AR 7
 SF.ARMOR_AR = { none: 0, cloth: 3, leather: 13, chain: 28, plate: 40 };
 SF.SHIELD_AR = { buckler: 7 };
@@ -913,7 +924,7 @@ SF.swingDelay = (stam, w, dex, maxStam) => {
 SF.rollDice = (d, rng) => { let t = d[2] || 0; for (let i = 0; i < d[0]; i++) t += 1 + Math.floor(rng() * d[1]); return t; };
 /* % of rolled damage dealt: 0.50 + Tactics/100 (Tactics page: Tactics + 50 %) + Anatomy/500 (0–20 %) + STR/500 (0–20 %) */
 SF.damageScale = o => .5 + clamp(0, 100, o.tactics || 0) / 100 + clamp(0, 100, o.anatomy || 0) / 500 + clamp(0, 100, o.str || 0) / 500;
-SF.QUALITY_DMG = { exceptional: 4, low: -4 };                      // Weapons page: exceptional listed+4, below average listed−4
+SF.QUALITY_PCT = { exceptional: .08, low: -.08 };                  // Weapon Balance v2: exceptional +8 % of the roll, poor −8 % (T2A had a flat ±4)
 SF.wearFactor = (cond, maxc) => cond === undefined ? 1 : clamp(0, 1, .5 + .5 * cond / (maxc || 100));   // 100 % condition → 100 %, 1 % → ~50 %
 SF.parryChance = (parry, braced) => clamp(0, 1, parry / 200 + (braced ? SF.BRACE_PARRY : 0));          // Parrying page: skill / 2 %
 SF.absorbRoll = (ar, rng) => ar <= 0 ? 0 : Math.ceil(ar / 2) + Math.floor(rng() * (ar - Math.ceil(ar / 2) + 1));   // 50–100 % of AR
@@ -923,7 +934,8 @@ SF.rollRange = (r, rng, o) => { let lo = r[0]; const hi = r[1]; if (o && o.preci
   return o && o.reliable ? Math.round((one() + one()) / 2) : one(); };
 SF.rawDamage = (o, rng) => {
   const roll = o.roll !== undefined ? o.roll : o.range ? SF.rollRange(o.range, rng, o) : SF.rollDice(o.dice, rng);
-  const base = roll + (SF.QUALITY_DMG[o.quality] || 0) + (o.bonus || 0);   // bonus: a magic weapon's damage level (src/skills.js SK.magicDmg)
+  // gear (v2): quality, material and magic level are shares of the roll (SF.QUALITY_PCT, SF.gearPct); bonus: flat points (tests, scenarios)
+  const base = (roll + (o.bonus || 0)) * (1 + (SF.QUALITY_PCT[o.quality] || 0) + (o.gear || 0));
   const scale = o.scale !== undefined ? o.scale : SF.damageScale(o);
   const wear = SF.wearFactor(o.cond, o.maxc);
   return { roll, base, scale, wear, value: Math.max(0, base) * scale * wear };
@@ -938,7 +950,7 @@ SF.mitigate = (value, d, rng) => {
   let v = value; const wp = !(d.shieldAR > 0) && d.wParry > 0, sar = d.shieldAR > 0 ? d.shieldAR : wp ? d.wParry : 0;
   if (sar > 0) { r.parryChance = clamp(0, 1, SF.parryChance(d.parry || 0, d.braced) * (wp ? .5 : 1) + (d.parryBonus || 0) / 100); if (rng() < r.parryChance) { r.parried = true; r.weaponParry = wp; r.shield = Math.min(v, SF.absorbRoll(sar, rng) * (d.shieldMul === undefined ? 1 : d.shieldMul)); v -= r.shield; } }
   const ar = d.arMul === undefined ? d.armorAR : Math.round(d.armorAR * d.arMul);
-  if (ar > 0 && v > 0) { r.armor = Math.min(v, SF.absorbRoll(ar, rng)); v -= r.armor; if (d.mace) r.armorWear = roundHalfUp(r.armor / 2); }
+  if (ar > 0 && v > 0) { r.armor = Math.min(v * (1 - clamp(0, 1, d.gap || 0)), SF.absorbRoll(ar, rng)); v -= r.armor; if (d.mace) r.armorWear = roundHalfUp(r.armor / 2); }   // gap (v2): a point that finds the joints, armour takes at most 1 − gap of the blow
   if (d.player) { v /= 2; r.halved = true; }
   r.final = Math.max(0, roundHalfUp(v)); return r;
 };
@@ -1544,10 +1556,10 @@ SF.VET = { range: 1.5, time: 3, heal: v => 10 + .35 * v };
 SF.weaponOf = it => SF.WEAPONS[it && SF.ITEMS[it.id] && SF.ITEMS[it.id].wpn] || null;
 /* the damage an item's swing carries before the wielder's skills: base range, plus quality (Poor -4, Exceptional +4) and the metal bonus.
    One helper for the tooltip, the comparison and the tests; the swing itself adds the same terms through SF.rawDamage. */
-SF.MAGIC_DMG = [0, 1, 3, 5, 7, 9];   // a magic weapon's damage level → added damage (src/skills.js SK.magicDmg reads this table)
-SF.itemDamage = (it, o) => { const w = SF.weaponOf(it); if (!w) return null; const q = SF.QUALITY_DMG[it.quality] || 0, m = SF.matOf(it), mb = (m && SF.METAL_DMG[m]) || 0;
+/* quality, material and magic are shares of the roll (v2): quality, metal, magic and add are those shares (0.1 = +10 %) */
+SF.itemDamage = (it, o) => { const w = SF.weaponOf(it); if (!w) return null; const q = SF.QUALITY_PCT[it.quality] || 0, m = SF.matOf(it), mb = (m && SF.MAT_DMG[m]) || 0;
   const mg = !(o && o.hideMagic) && it.magic && it.magic.k === 'dmg' ? SF.MAGIC_DMG[it.magic.l] || 0 : 0, add = q + mb + mg, wear = SF.wearFactor(it.cond, it.maxc);   // wear scales the final blow, exactly as in SF.rawDamage
-  const lo = Math.max(0, w.dmg[0] + add), hi = Math.max(0, w.dmg[1] + add);
+  const lo = Math.max(0, Math.round(w.dmg[0] * (1 + add) * 10) / 10), hi = Math.max(0, Math.round(w.dmg[1] * (1 + add) * 10) / 10);
   return { base: [w.dmg[0], w.dmg[1]], quality: q, metal: mb, metalName: m, magic: mg, wear, add, range: [lo, hi], worn: [lo * wear, hi * wear], avg: (lo + hi) / 2 * wear }; };
 SF.weaponSkillName = it => { const w = SF.weaponOf(it); return w ? SF.SKILL[w.skill].n : ''; };
 SF.BARD = { prep: 1.25, cd: 8, shared: 2, range: 8, lullaby: 5, provoke: 8 };   // legacy numbers; Discordance is SF.SK.BARD.discordFor / discordPct (SBX-15)
@@ -1706,7 +1718,7 @@ PROC.shieldMul = (t, now) => { const d = PROC.active(t, 'shield', now); return d
 /* the innate damage multiplier for one hit, from the weapon's numbers and the target (cls = struck armour class) */
 PROC.innateMul = (w, o) => {
   const i = w.inn || {}; let m = 1;
-  if (i.light && (o.cls === 'none' || o.cls === 'cloth' || o.cls === 'leather')) m += i.light;
+  if (i.light && (o.cls === 'cloth' || o.cls === 'leather')) m += i.light;   // v2: worn light armour only (the cleaver), not a creature's hide
   if (i.wounded && o.hpFrac < PROC.WOUNDED) m += i.wounded;
   if (i.opening && o.opening) m += i.opening;
   if (i.beast && o.beast) m += i.beast;
@@ -1740,11 +1752,11 @@ PROC.duel = (A0, B0, opts) => {
     if (!(rng() < Math.min(1, SF.hitChance(atk, def) + (moving && w.inn && w.inn.moveHit ? w.inn.moveHit : 0)))) { if (w.inn && w.inn.missRecover) a.sw.t -= delay * w.inn.missRecover; return; }
     S.hits[k]++; S.eligible[k]++;
     const p = PROC.roll({ w, event: 'hit', interval: delay, skill: a.skill, now, cd: a.cd, target: { boss: d.boss, mana: d.mana } }, rng); if (p) S.procs[k]++;
-    const pre = PROC.pre(p, w, pvp), tm = Math.min(SF.TYPE_MUL_CAP[1], Math.max(SF.TYPE_MUL_CAP[0], SF.typeMul(w, d.cls) * PROC.innateMul(w, { cls: d.cls, hpFrac: d.hp / d.hpMax, opening: now - (a.t0hit || -1e9) > PROC.OPENING, beast: d.beast })));
-    const raw = SF.rawDamage({ range: w.dmg, precision: pre.precision, reliable: w.inn && w.inn.reliable, bonus: SF.METAL_DMG[a.material] || 0, tactics: a.tactics, anatomy: a.anatomy, str: a.str }, rng);
+    const pre = PROC.pre(p, w, pvp), tm = Math.min(SF.TYPE_MUL_CAP[1], Math.max(SF.TYPE_MUL_CAP[0], SF.typeMul(w, d.cls) * PROC.innateMul(w, { cls: d.cls, hpFrac: d.hp / d.hpMax, opening: now - (a.t0hit || -1e9) > PROC.OPENING, beast: d.beast, mounted: a.mounted })));
+    const raw = SF.rawDamage({ range: w.dmg, precision: pre.precision, reliable: w.inn && w.inn.reliable, gear: SF.MAT_DMG[a.material] || 0, quality: a.quality, tactics: a.tactics, anatomy: a.anatomy, str: a.str }, rng);
     const v = raw.value * pre.dmgMul * tm; a.t0hit = now;
     const m = SF.mitigate(v, { parry: d.parry, shieldAR: d.shieldAR, wParry: d.shieldAR ? 0 : (d.w && d.w.inn && d.w.inn.wParry) || 0, parryBonus: (d.shieldAR ? (d.w && d.w.inn && d.w.inn.parryShield) || 0 : 0) - ((w.inn && w.inn.shieldPress) || 0),
-      shieldMul: PROC.shieldMul(d, now), armorAR: d.armorAR, arMul: PROC.arMul(w, { cls: d.cls, procPen: pre.arPen, dent: PROC.armorMul(d, now) }), player: d.human }, rng);
+      shieldMul: PROC.shieldMul(d, now), armorAR: d.armorAR, arMul: PROC.arMul(w, { cls: d.cls, procPen: pre.arPen, dent: PROC.armorMul(d, now) }), gap: a.human ? SF.weaponGap(w) : 0, player: d.human }, rng);
     if (m.parried) { S.parries[side(d)]++; if (d.wfx.shield) d.wfx.shield.until = 0; }
     deal(a, d, m.final, true);
     const vt = PROC.venomHit(a.venom, w, m.final);   // a loaded blade (Poisoning): through the wound only; an equal tier keeps the running poison
@@ -1762,11 +1774,13 @@ PROC.duel = (A0, B0, opts) => {
     // resolved, and only from a defender still standing at an attacker still standing, so a lethal blow arms no riposte
     if (m.parried && d.hp > 0 && a.hp > 0) {
       const rp = PROC.roll({ w: d.w, event: 'parry', parrySkill: d.parry, parryChance: m.parryChance, now, cd: d.cd }, rng);
-      if (rp) { S.procs[side(d)]++; S.ripostes[side(d)]++; const rr = SF.rawDamage({ range: d.w.dmg, tactics: d.tactics, anatomy: d.anatomy, str: d.str }, rng); const rm = SF.mitigate(rr.value * ((d.w.inn && d.w.inn.riposteMul) || rp.def.mag), { armorAR: a.armorAR, arMul: PROC.armorMul(a, now), player: a.human }, rng); deal(d, a, rm.final, false); } }
+      if (rp) { S.procs[side(d)]++; S.ripostes[side(d)]++; const rr = SF.rawDamage({ range: d.w.dmg, gear: SF.MAT_DMG[d.material] || 0, tactics: d.tactics, anatomy: d.anatomy, str: d.str }, rng); const rm = SF.mitigate(rr.value * ((d.w.inn && d.w.inn.riposteMul) || rp.def.mag), { armorAR: a.armorAR, arMul: PROC.armorMul(a, now), player: a.human }, rng); deal(d, a, rm.final, false); } }
   };
   /* movement: the attacker (A) spends `move` of each 10 s cycle out of reach; a rooted or slowed side closes the distance later.
      Ranged weapons fire from range, so the defender's melee waits until it closes (only modelled for melee vs ranged). */
-  const inReach = (now, x) => { const mv = opts.move || 0, ph = (now % 10) / 10; let out = ph < mv; if (out && x.rootUntil > now) out = true; if (x.slowUntil > now && ph < mv * 1.33) out = true; return !out; };
+  /* v2: a reach weapon (spears, polearms, 2–3 tiles) keeps a foe who breaks away in reach longer: 30 % less time out of reach per extra tile */
+  const reachShare = w => w && !w.ammo && w.reachTiles >= 2 ? Math.max(.4, 1 - .3 * (w.reachTiles - 1)) : 1;
+  const inReach = (now, x, w) => { const mv = (opts.move || 0) * reachShare(w), ph = (now % 10) / 10; let out = ph < mv; if (out && x.rootUntil > now) out = true; if (x.slowUntil > now && ph < mv * 1.33) out = true; return !out; };
   for (let now = 0; now < maxT; now += dt) {
     S.t = now;
     for (const [a, d] of [[A, B], [B, A]]) {
@@ -1776,7 +1790,7 @@ PROC.duel = (A0, B0, opts) => {
       for (const b of PROC.bleedDue(d, now)) { if (d.hp <= 0) break; deal(b.src === 'A' ? A : B, d, b.amount, false); }
       if (d.hp > 0 && d.poisonS && now >= d.poisonS.next) { const ps = d.poisonS; ps.next += SF.POISON_GAP; deal(ps.src === 'A' ? A : B, d, SF.POISON[ps.tier], false); S.poisonDmg = (S.poisonDmg || 0) + SF.POISON[ps.tier]; if (--ps.ticks <= 0) d.poisonS = null; }
       if (A.hp <= 0 || B.hp <= 0) break;                                       // v0.68.1: lethal damage resolves before anyone starts another attack
-      const ranged = !!a.w.ammo, reach = ranged || inReach(now, a === A ? B : A);
+      const ranged = !!a.w.ammo, reach = ranged || inReach(now, a === A ? B : A, a.w);
       if (a.sw.ready && reach && !(a.rootUntil > now && !ranged && !inReach(now, a))) swing(a, d, now);
       if (A.hp <= 0 || B.hp <= 0) break;                                       // a killing blow (or riposte) ends the step: the fallen side never swings back
     }
@@ -3262,7 +3276,7 @@ ML.describe = it => { if (!it) return ''; const m = it.magic, N = ML.NAMES, out 
   const s = out.filter(Boolean).join(', '); return s || (m || it.charm ? 'magic' : ''); };
 /* the item card's lines (identified only) */
 ML.lines = it => { const L = [], m = it.magic, N = ML.NAMES; if (!it || it.unid) return L;
-  if (m) { if (m.k === 'dmg') L.push('Damage +' + SF.MAGIC_DMG[m.l] + ' (' + N.dmg[m.l] + ')');
+  if (m) { if (m.k === 'dmg') L.push('Damage +' + Math.round(SF.MAGIC_DMG[m.l] * 100) + ' % (' + N.dmg[m.l] + ')');
     if (m.k === 'acc' || m.a) { const a = m.k === 'acc' ? m.l : m.a; L.push('Accuracy +' + a * 5 + ' skill (' + N.acc[a] + ')'); }
     if (m.k === 'def') L.push('Defense +' + m.l + ' armor (' + N.def[m.l] + ')');
     if (m.d) L.push('Durability +' + Math.round(ML.DUR_STEP * m.d * 100) + ' % (' + N.dur[m.d] + ')');
@@ -3737,6 +3751,113 @@ const baseName = SF.itemName;
 SF.itemName = it => {
   if (it.id === 'dye_tub') { const h = D.tubHue(it), u = D.tubUses(it); return h && u ? 'Dye tub (' + h.n.toLowerCase() + ', ' + u + ' use' + (u === 1 ? '' : 's') + ')' : 'Dye tub (empty)'; }
   if (it.id === 'book') { const t = B.title(it), n = B.pages(it).length; return B.signed(it) ? '"' + t + '" by ' + B.author(it) : t ? 'Book · ' + t : n ? 'Book (' + n + ' page' + (n === 1 ? '' : 's') + ')' : 'Blank book'; }
+  return baseName(it);
+};
+})(typeof globalThis !== 'undefined' ? globalThis : this);
+</script>
+<script>
+/* Shardfall disguise kits (SBX-6; docs/design/DISGUISE_KITS.md). Pure, renderer-free, network-free.
+   Extends the rules module (SF) with SF.DISGUISE. The same file is evaluated by the server (shared/game-rules-adapter.js),
+   so offline and online follow one set of rules.
+
+   A tailor sells a disguise kit (SF.ITEMS.disguise_kit) with SF.DISGUISE.USES uses; anyone may buy and use one (no guild:
+   owner decision 2026-12-13, stealing is open to everyone). A use gives a borrowed name (one of the kit's ordinary names,
+   never your own and never a name already walking the world online) and a changed face (hair colour and style, beard) for
+   SF.DISGUISE.DUR seconds; using it again while disguised gives a new face and a fresh time. The last use spends the kit.
+   The disguise is the same borrowed face Veiled Identity gives (the character's casting state mg.disguise, marked kit: 1),
+   so everything that already reads a borrowed name reads it too: overhead names, speech, the guild tag and the banner badge
+   are hidden. What a disguise never changes: notoriety (blue, grey, red show through: a disguise changes your face, not what
+   you have done), murder counts, bounties, kill credit, bodies, houses and vendors: all stay the character's own.
+   It is refused to a ghost, a Greenhand (the green name stays honest), a criminal (grey, or a red with a live criminal flag:
+   you cannot change faces while the watch is after you), a standard bearer, a character in Borrowed Form, a hidden one and
+   anyone struck or striking in the last few seconds. The kit's names are kept: no new character may take one.
+   It ends when its time is up, when you take it off, at death, when you attack a person (a character or a townsperson, you
+   or your pet: the face slips as you strike), when a guard's blow lands, and when you take up a standard. It is not saved. */
+(function (root) {
+const SF = root.SF; if (!SF || !SF.ITEMS || !SF.CREATION) return;
+const CR = SF.CREATION;
+const K = { ID: 'disguise_kit', USES: 5, DUR: 1800, PRICE: 240, FIGHT_S: 10 };
+SF.ITEMS.disguise_kit = { id: 'disguise_kit', n: 'Disguise kit', kg: 1, cat: 'tool', trade: true, icon: 'sewkit' };
+SF.PRICES.disguise_kit = K.PRICE;
+
+/* the kit's borrowed names: ordinary Anniabreen folk, first name and family name (24 × 24); none is a townsperson's,
+   an adventurer's or a bard's name (checked against src/ and server/data/ when the lists were made) */
+K.FIRST = ['Alwen', 'Bertil', 'Corra', 'Drogo', 'Eluned', 'Fulke', 'Gisla', 'Hamo', 'Ida', 'Joce', 'Lettice', 'Mabyn',
+  'Noll', 'Rowena', 'Sabin', 'Theo', 'Yeva', 'Ancel', 'Bettrys', 'Colm', 'Dervla', 'Emmot', 'Ferris', 'Gunnor'];
+K.LAST = ['Fernley', 'Applegarth', 'Birchall', 'Cowlam', 'Dimmock', 'Elmhirst', 'Gorsuch', 'Haddow', 'Inchley', 'Jessop', 'Kibble', 'Lomax',
+  'Mossop', 'Ormsby', 'Pursglove', 'Rudd', 'Scarth', 'Tunstall', 'Wadlow', 'Bramwell', 'Coldbrook', 'Dunmere', 'Nettlebed', 'Saltmere'];
+K.isKitName = n => { const p = typeof n === 'string' ? n.trim().toLowerCase().split(/\s+/) : []; return p.length === 2 && K.FIRST.some(f => f.toLowerCase() === p[0]) && K.LAST.some(f => f.toLowerCase() === p[1]); };
+/* the kit's names are kept for disguises: a new character may not take one (so a borrowed name never copies a real one) */
+const baseCheck = CR.checkName;
+CR.checkName = n => baseCheck(n) || (K.isKitName(CR.cleanName(n)) ? 'That name is kept for disguises. Choose another.' : null);
+/* a shopkeeper pays for a kit by the uses left in it (review L1) */
+const baseSell = SF.sellPrice;
+SF.sellPrice = (it, rate) => it && it.id === K.ID ? Math.max(1, Math.floor(baseSell(it, rate) * K.uses(it) / K.USES)) : baseSell(it, rate);
+
+K.LINES = {
+  worn: (name, left) => `You put on a disguise. Others now see you as ${name}.` + (left ? ` (${left} use${left === 1 ? '' : 's'} left in the kit)` : ' The kit is used up.'),
+  time: 'Your disguise wears off.',
+  off: 'You take off your disguise.',
+  attack: 'Your disguise slips as you strike.',
+  guard: 'The watch tears off your disguise!',
+  standard: 'You cannot bear a standard in disguise.',
+  death: 'Your disguise is lost in death.',
+  spell: 'The spell takes the place of your disguise.',
+  none: 'You are not wearing a disguise.'
+};
+/* uses left in a kit (a new kit carries none: all of them), read defensively (a saved row may be anything) */
+K.uses = kit => !kit || kit.id !== K.ID ? 0 : kit.uses === undefined ? K.USES : Number.isSafeInteger(kit.uses) && kit.uses > 0 ? Math.min(kit.uses, K.USES) : 0;
+/* why a character may not put on a face now (null: it may). c: { ghost, greenhand, noto, bearer, form, fighting } */
+K.refusal = c => c.ghost ? 'Ghosts cannot disguise themselves.'
+  : c.greenhand ? 'A Greenhand goes about under their own name. Renounce the standing first.'
+  : c.noto === 'criminal' ? 'You cannot change your face while you are a criminal.'
+  : c.bearer ? K.LINES.standard
+  : c.form ? 'You cannot disguise a borrowed shape.'
+  : c.hidden ? 'You cannot change your face while hidden.'
+  : c.fighting ? 'You cannot put on a disguise in the middle of a fight.' : null;
+/* a borrowed name: never the real one, never one the world already has (taken(name) true) */
+K.pickName = (rng, real, taken) => {
+  const low = String(real || '').toLowerCase();
+  for (let k = 0; k < 40; k++) {
+    const n = K.FIRST[Math.floor(rng() * K.FIRST.length) % K.FIRST.length] + ' ' + K.LAST[Math.floor(rng() * K.LAST.length) % K.LAST.length];
+    if (n.toLowerCase() !== low && !(taken && taken(n))) return n;
+  }
+  return null;
+};
+/* a changed face: the same body, skin and clothes; another hair colour, a hair style for that body, a beard or none */
+K.pickLook = (rng, look) => {
+  const L = CR.normalizeLook(look || {}), pick = (a, not) => { const b = a.filter(x => x.id !== not); return (b.length ? b : a)[Math.floor(rng() * (b.length || a.length)) % (b.length || a.length)].id; };
+  const out = Object.assign({}, L);
+  out.hairColor = pick(CR.HAIR_COLORS, L.hairColor);
+  out.hairStyle = pick(CR.hairFor(L.body), L.hairStyle);
+  out.facialHairStyle = L.body === 'male' ? pick(CR.FACIAL, L.facialHairStyle) : 'none';
+  out.facialHairColor = out.hairColor;
+  return CR.normalizeLook(out);
+};
+/* use the kit: one use spent (the last spends the kit). Returns { ok, reason } or { ok, name, look, dur, left, gone } and the
+   caller sets the casting state's disguise to K.state(r, now). c as in K.refusal, plus real (the name), look (the appearance),
+   taken (a name already in the world). */
+K.wear = (pack, kit, c, rng) => {
+  if (!kit || kit.id !== K.ID || !pack || !pack.items.includes(kit)) return { ok: false, reason: 'Your disguise kit is not in your pack.' };
+  const no = K.refusal(c); if (no) return { ok: false, reason: no };
+  const left = K.uses(kit); if (!left) return { ok: false, reason: 'The kit is used up.' };
+  const name = K.pickName(rng, c.real, c.taken); if (!name) return { ok: false, reason: 'You cannot think of a name nobody else bears. Try again.' };
+  const look = K.pickLook(rng, c.look);
+  let gone = false;
+  if (left <= 1) { pack.items.splice(pack.items.indexOf(kit), 1); gone = true; } else kit.uses = left - 1;
+  pack.ver++;
+  return { ok: true, name, look, dur: K.DUR, left: gone ? 0 : left - 1, gone };
+};
+K.state = (r, now) => ({ name: r.name, until: now + r.dur, look: r.look, kit: 1 });
+/* is this casting state wearing a kit's disguise (the spell's has no kit mark) */
+K.worn = g => !!(g && g.disguise && g.disguise.kit);
+/* the face others see: the kit's look while it is worn, else the character's own */
+K.shownLook = (g, look) => K.worn(g) && g.disguise.look ? g.disguise.look : look;
+SF.DISGUISE = K;
+
+const baseName = SF.itemName;
+SF.itemName = it => {
+  if (it.id === K.ID) { const u = K.uses(it); return 'Disguise kit (' + u + ' use' + (u === 1 ? '' : 's') + ')'; }
   return baseName(it);
 };
 })(typeof globalThis !== 'undefined' ? globalThis : this);
@@ -9554,8 +9675,9 @@ function effectOn(sp, t, x) {
     case 'mana_attack': case 'mana_transfer': return manaSpell(sp, a, ctx);
     case 'control': return bindActor(a, M, ctx, sp);
     case 'concealment': { if (a !== P) { floater(a.x, a.y, 'shimmers', '#c8e0ff'); a.invisUntil = GT + MG.invisibility(M); return true; } const g = mgOf(P), live = g.invis > GT; g.invis = GT + MG.invisibility(M); g.invisAt = { x: P.x, y: P.y, hit: P.lastHit || -1 }; if (!live) g.invisOwn = !P.hidden; P.hidden = true; P.stepBudget = 0; for (const e of ents) if (e.target === P) { e.target = null; if (e.state !== 'idle') e.state = 'return'; } log('You fade from sight. Moving, attacking or casting ends the veil.', '#c8e0ff'); return true; }
-    case 'disguise': { const g = mgOf(P); g.disguise = { name: pick(['Hooded traveller', 'Grey wanderer', 'Marsh pilgrim', 'Salt-stained sailor']), until: GT + MG.incognito(M) }; log('You now appear as a ' + g.disguise.name.toLowerCase() + '.', '#c8e0ff'); return true; }
-    case 'transformation': { const form = x.form || (mgOf(P).lastForm) || 'hound'; const g = mgOf(P); g.form = { type: form, until: GT + MG.polymorph(M) }; g.lastForm = form; FX.push({ k: 'puff', x: P.x, y: P.y, t0: GT, dur: .6 }); log('You take the form of a ' + MON[form].n + '.', '#c8e0ff'); return true; }
+    case 'disguise': { disguiseEnd('spell'); const g = mgOf(P);   // SBX-6: the spell takes the place of a kit's face
+      g.disguise = { name: pick(['Hooded traveller', 'Grey wanderer', 'Marsh pilgrim', 'Salt-stained sailor']), until: GT + MG.incognito(M) }; log('You now appear as a ' + g.disguise.name.toLowerCase() + '.', '#c8e0ff'); return true; }
+    case 'transformation': { disguiseEnd('spell'); const form = x.form || (mgOf(P).lastForm) || 'hound'; const g = mgOf(P); g.form = { type: form, until: GT + MG.polymorph(M) }; g.lastForm = form; FX.push({ k: 'puff', x: P.x, y: P.y, t0: GT, dur: .6 }); log('You take the form of a ' + MON[form].n + '.', '#c8e0ff'); return true; }
     case 'movement': { if (!standable(t.x, t.y) || occupied(t.x, t.y, P)) { log('Blink Step needs open, legal ground.', '#ffb070'); return false; } FX.push({ k: 'puff', x: P.x, y: P.y, t0: GT, dur: .4 }); P.x = t.x; P.y = t.y; FX.push({ k: 'puff', x: P.x, y: P.y, t0: GT, dur: .4 }); return true; }
     case 'shared_damage': { const c = { x: t.x, y: t.y }; EFX.push({ k: 'groundwarn', x: c.x, y: c.y, r: sp.radius, t0: GT, at: GT + sp.delay, fn: () => areaPool(sp, c, ctx) }); skillCheck('evaluatingintelligence', 0, 100); return true; }
     case 'area_percent_hit': { const c = { x: P.x, y: P.y }; EFX.push({ k: 'groundwarn', x: c.x, y: c.y, r: sp.radius, t0: GT, at: GT + sp.delay, fn: () => { for (const v of livingNear(c.x, c.y, sp.radius, e => e !== P && los(c, e))) { const n = MG.earthshaker(v.hp); hurt(v, n, P, 'spell'); aggro(v, P); log(`Earthshaker → ${nameOf(v)}: ${n}`, '#c8a0ff', 'combat'); } FX.push({ k: 'boom', x: c.x, y: c.y, r: 3, t0: GT, dur: .7 }); sndAt('combat.blast', c); } }); return true; }
@@ -9843,7 +9965,7 @@ function magicTick(dt) {
   if (P.ghost) { if (g.mods || g.invis || g.form || g.disguise || g.armor || g.reactive || g.mirror || g.night) { P.mg = { mig: g.mig, travelLock: g.travelLock }; recomputeStats(); } return; }
   if (g.invis && (g.invis <= GT || !P.hidden || Math.hypot(P.x - g.invisAt.x, P.y - g.invisAt.y) > .05 || P.armed || (P.lastHit || -1) > g.invisAt.hit)) { if (P.hidden && g.invisOwn !== false) reveal('Your invisibility ends.'); g.invis = 0; g.invisOwn = undefined; }   // SF-QA-007: the veil ends hiding only if the spell made it (Hiding skill state from before the cast stays)
   if (g.form && g.form.until <= GT) { g.form = null; log('You return to your own shape.'); }
-  if (g.disguise && g.disguise.until <= GT) { g.disguise = null; log('Your borrowed face fades.'); }
+  if (g.disguise && g.disguise.until <= GT) { log(g.disguise.kit ? SF.DISGUISE.LINES.time : 'Your borrowed face fades.'); g.disguise = null; }   // SBX-6: a kit's disguise
   if (g.mods) for (const s in g.mods) for (const k of ['pos', 'neg']) if (g.mods[s][k] && g.mods[s][k].until <= GT) g.mods[s][k] = null;
   // control immunity starts when a bind is removed (expiry or damage)
   const unbind = a => { const m = a.mg; if (m && m.bound && !(a.rooted > GT)) { m.bound = false; m.ctlImmune = GT + MG.CONTROL_IMMUNE; } };
@@ -9973,7 +10095,7 @@ function mageryBoot(saved) {
   if (!SHOPS.apothecary.includes('black_pearl')) { SHOPS.apothecary.push(...Object.keys(MG.REAGENTS), 'spellbook', 'rune', 'rune_tome', ...MG.SPELLS.filter(s => s.circle <= 3).map(s => s.scroll)); SHOPS.outlaw.push('nightshade', 'black_pearl', ...MG.SPELLS.filter(s => s.circle === 4 || s.circle === 5).map(s => s.scroll)); }
   const L = (k, o) => { if (MON[k] && !MON[k].loot.__mg) Object.assign(MON[k].loot, o, { __mg: 0 }); };
   L('spider', { spider_silk: [1, 3] }); L('wisp', { sulfurous_ash: [1, 3] }); L('smuggler', { black_pearl: [0, 2], nightshade: [0, 2] }); L('boar', { mandrake_root: [0, 1] }); L('captain', { black_pearl: [2, 4], blood_moss: [1, 3] }); L('bellkeeper', { [MG.SPELLS[50].scroll]: [1, 1] });
-  mageryUi(); dyeBooksUi(); boardsUi();   // UOR-1c / UOR-9b: the dye tub and book panels (src/dyebooks-ui.js); UOR-9b / UOR-1d: the notice board and escort panel (src/boards-ui.js)
+  mageryUi(); dyeBooksUi(); disguiseUi(); boardsUi();   // UOR-1c / UOR-9b: the dye tub and book panels (src/dyebooks-ui.js); UOR-9b / UOR-1d: the notice board and escort panel (src/boards-ui.js)
 }
 /* the spellbook panels, their actions and the Cancel button (offline at boot; online from owEnter, MP-05-06) */
 function mageryUi() {
@@ -10059,6 +10181,41 @@ function dyeBooksUi() {
     btitle: () => { const b = P.pack.items.find(i => i.uid === BK.uid), el = document.getElementById('booktitle'), r = SF.BOOK.setTitle(P.pack, b, el ? el.value : ''); log(r.ok ? 'The title is set.' : r.reason, r.ok ? '#ffe08a' : '#ffb070'); if (r.ok) save(); renderPanel(); },
     bsign: () => { const b = P.pack.items.find(i => i.uid === BK.uid); bookStash(); if (BK.drafts[BK.page] !== undefined) { const w = SF.BOOK.write(P.pack, b, BK.page, BK.drafts[BK.page]); if (!w.ok) { log(w.reason, '#ffb070'); return renderPanel(); } delete BK.drafts[BK.page]; }
       const r = SF.BOOK.sign(P.pack, b, P.name); log(r.ok ? `You sign the book "${SF.BOOK.title(b)}". It can never be changed now.` : r.reason, r.ok ? '#ffe08a' : '#ffb070'); if (r.ok) { snd('ui.page'); save(); } renderPanel(); } });
+}
+/* Shardfall disguise kits in the game (SBX-6; docs/design/DISGUISE_KITS.md). The rules are src/disguise.js (SF.DISGUISE).
+   A tailor sells the kit; its backpack buttons put a disguise on (one use) and take it off. Offline the game judges it here;
+   online the same buttons are item commands (disguise, undisguise) and the server answers with the status (src/online.js).
+   The face others see: npName (overhead name) and gearOfActor (the body's look) read disguiseShownName / disguiseShownLook.
+   Townsfolk who saw your crime remember the face you wore (src/law.js lawFace), so a new face is not known to them. */
+const DG = { n: 0 };
+const disguiseWorn = () => !!(P && P.mg && P.mg.disguise && P.mg.disguise.until > GT);
+const disguiseShownName = () => disguiseWorn() ? P.mg.disguise.name : P.name;
+const disguiseShownLook = () => disguiseWorn() && P.mg.disguise.look ? P.mg.disguise.look : P.look;
+function disguiseItemActions(it) {
+  if (it.id !== SF.DISGUISE.ID) return '';
+  return btn('dgwear', disguiseWorn() && SF.DISGUISE.worn(P.mg) ? 'New face' : 'Disguise', { u: it.uid }) + (SF.DISGUISE.worn(P.mg) && disguiseWorn() ? btn('dgoff', 'Take off', {}) : '');
+}
+/* what the rules need to know about you now */
+function disguiseCtx() {
+  return { ghost: !!P.ghost, greenhand: typeof ghActive === 'function' && ghActive(), noto: LAW.flagged(aidOf(P), GT) ? 'criminal' : notoOf(P) || 'innocent', bearer: false, hidden: !!P.hidden,
+    form: !!(P.mg && P.mg.form && P.mg.form.until > GT), fighting: GT - (P.lastCombat || -99) < SF.DISGUISE.FIGHT_S, real: P.name, look: P.look, taken: null };
+}
+function disguiseWear(uid) {
+  if (typeof ONW !== 'undefined' && ONW) { const sid = owSidOf(uid); if (!sid) return log('That is not in your pack.', '#ffb070'); return void owItemCmd('disguise', { item: sid }); }
+  const kit = P.pack.items.find(i => i.uid === +uid), r = SF.DISGUISE.wear(P.pack, kit, disguiseCtx(), Math.random);
+  if (!r.ok) return log(r.reason, '#ffb070');
+  const g = mgOf(P); g.disguise = SF.DISGUISE.state(r, GT); DG.n++;
+  FX.push({ k: 'puff', x: P.x, y: P.y, t0: GT, dur: .6 }); log(SF.DISGUISE.LINES.worn(r.name, r.left), '#c8e0ff'); snd('ui.page'); save(); renderPanel();
+}
+/* the disguise ends (why: a SF.DISGUISE.LINES key); only a kit's disguise unless any is true */
+function disguiseEnd(why, any) {
+  if (!P || !P.mg || !P.mg.disguise || (!any && !P.mg.disguise.kit)) return false;
+  if (typeof ONW !== 'undefined' && ONW) { if (why === 'off') owItemCmd('undisguise', {}); return false; }   // online the server ends it and says so
+  P.mg.disguise = null; FX.push({ k: 'puff', x: P.x, y: P.y, t0: GT, dur: .5 }); if (SF.DISGUISE.LINES[why]) log(SF.DISGUISE.LINES[why], why === 'off' || why === 'time' ? '#c8e0ff' : '#ffb070'); return true;
+}
+function disguiseUi() {
+  if (SHOPS.tailor && !SHOPS.tailor.includes(SF.DISGUISE.ID)) SHOPS.tailor.push(SF.DISGUISE.ID);
+  Object.assign(ACT, { dgwear: d => disguiseWear(d.u), dgoff: () => { disguiseEnd('off'); renderPanel(); } });
 }
 /* Shardfall notice board and escort panels (UOR-9b, UOR-1d; docs/design/BOARDS_AND_ESCORTS.md). The rules are src/boards.js
    (SF.BOARD, SF.ESCORT). The bank panel gets a "Notice board" section; its button opens one side panel with the travellers who ask
@@ -15454,6 +15611,7 @@ function lawAggress(a, v) {
   if (!a || !v || a === v || !lawHuman(v)) return null; const who = lawResponsible(a); if (!who || who === v) return null;
   const owner = who !== a ? aidOf(who) : null, before = notoOf(who);
   const r = LAW.aggress(aidOf(a), aidOf(v), GT, { owner, region: lawRegion(v.x, v.y) }); if (!r) return null;
+  if (who === P && typeof disguiseEnd === 'function') disguiseEnd('attack');   // SBX-6: a kit's disguise slips as you strike a person
   if (r.fresh) simEmit('AggressionRecorded', { actor: aidOf(a), target: aidOf(v), x: v.x, y: v.y, detail: { lawful: r.rec.lawful, selfDefence: r.rec.selfDefence, owner, region: r.rec.region } });
   if (r.crime && r.fresh) lawCrimeDone(who, v, 'assault', before);
   return r;
@@ -15482,7 +15640,7 @@ function lawWitness(off, victim, what) {
     if (w !== victim && (d > LAW_WITNESS || !los(w, off))) continue;
     seen.push(w); const L = w.life;
     if (L && !L.mem.knows('saw a crime by', id)) { LAWF.witnessed++; simEmit('CrimeWitnessed', { actor: aidOf(w), target: id, victim: aidOf(victim), crime: what, x: w.x, y: w.y }); }
-    if (L) L.mem.note(GT, 'saw a crime by', id, { x: Math.round(off.x), y: Math.round(off.y) }, 120);
+    if (L) { const m = L.mem.note(GT, 'saw a crime by', id, { x: Math.round(off.x), y: Math.round(off.y) }, 120); if (off === P && m) m.face = lawFace(); }   // SBX-6: the face they saw
     if (w.npcFight.fights) { if ((!w.foe || !fighterAlive(w.foe)) && lawGuardTarget(w, off) && npcInJurisdiction(w, off, 0)) npcEngage(w, off, 'saw ' + (off === P ? 'you' : off.name) + (what === 'theft' ? ' steal' : what === 'looting' ? ' loot a body' : ' attack ' + (w === victim ? 'him' : (victim.name || 'someone').split(',')[0]))); }
     else if (w === victim || d < LAW_WITNESS * .7) npcFlee(w, off, what);
   }
@@ -15522,6 +15680,8 @@ function lawRestoredLoss() {
   const frac = SF_LAW.statLoss(LAW.counts(aidOf(P), GT).short); if (!frac) return 0;
   SF_LAW.applyStatLoss(P, frac); log(SF_LAW.LINES.loss(frac), '#ff6a5a'); return frac;
 }
+/* SBX-6: the face you wear now ('own', or the borrowed name of a disguise or Veiled Identity): a witness knows you again only by it */
+function lawFace() { const d = P && P.mg && P.mg.disguise; return d && d.until > GT ? 'd:' + d.name : 'own'; }
 /* ---------- townsfolk who will not deal with you (talk calls this first) ---------- */
 function lawRefuses(n) {
   if (!n || P.ghost || n.role === 'outlaw') return false;
@@ -15531,7 +15691,7 @@ function lawRefuses(n) {
   const id = aidOf(P), L = n.life;
   let line = null;
   if (notoOf(P) === 'murderer') line = n.life.prof === 'guard' ? 'You will hang for what you have done!' : pick(['I will not deal with a murderer!', 'Stay away from me, killer!', 'Murderer! Guards!']);
-  else if (L.mem.recent().some(r => (r.what === 'saw a crime by' || r.what === 'murdered by') && r.who === id && GT - r.t < LAW_GRUDGE)) line = pick(['I saw what you did. Keep away from me.', 'Not you. Go away.', 'I have nothing to say to a criminal.']);
+  else if (L.mem.recent().some(r => (r.what === 'saw a crime by' || r.what === 'murdered by') && r.who === id && GT - r.t < LAW_GRUDGE && (r.face || 'own') === lawFace())) line = pick(['I saw what you did. Keep away from me.', 'Not you. Go away.', 'I have nothing to say to a criminal.']);   // SBX-6: a new face is not known
   if (!line) return false; LAWF.refusals++; say(n, line); return true;
 }
 
@@ -18165,6 +18325,7 @@ function onPlayerMoved(m) {
 /* ---------- damage & death ---------- */
 function damagePlayer(amt, src, kind, hx) {
   if (P.ghost || amt <= 0 || (typeof gmGod === 'function' && gmGod())) return; P.lastCombat = GT; P.lastHit = GT;   // gmGod: Game Master god mode (src/gm.js)
+  if (src && src !== P && (src.role === 'guard' || (src.life && src.life.prof === 'guard')) && typeof disguiseEnd === 'function') disguiseEnd('guard');   // SBX-6: the watch tears a kit's disguise off
   if (P.veil && P.veil.until > GT && kind === 'phys') { const a = Math.min(P.veil.left, amt.raw || 0); P.veil.left -= a; }
   P.hp -= amt; simEmit('ActorDamaged', { actor: aidOf(P), source: aidOf(src), amount: amt, kind: kind || 'phys', x: P.x, y: P.y }); floater(P.x, P.y, '-' + amt, '#ff6a5a'); hitSound(P, kind, src, hx, P.hp <= 0);
   if (P.prep) interruptPrep(kind === 'poison' ? 'Poison breaks your concentration.' : 'Your preparation is interrupted!');
@@ -18380,7 +18541,7 @@ function applyBlow(A, t, opt) {
   let p = null; const pw = A.player ? w : A.cw;
   if (live && pw && pw.proc) p = SF.PROC.roll({ w: pw, event: 'hit', interval: A.interval || (A.player ? swingDelayOf(a, pw) : 2.5), skill: A.player ? skOf(a, pw.skill) : Math.min(100, A.atk), now: GT, cd: procCdOf(a), target: { boss: isBossT(t), mana: manaOfT(t) > 0 } }, PR);
   const pre = SF.PROC.pre(p, pw || w, pvp);
-  const raw = SF.rawDamage(A.player ? { range: w.dmg, precision: pre.precision, reliable: w.inn && w.inn.reliable, bonus: SF.SK.magicDmg(A.it) + (A.it ? SF.METAL_DMG[SF.matOf(A.it)] || 0 : 0), quality: A.it && A.it.quality, cond: A.it && A.it.cond, maxc: A.it && A.it.maxc, tactics: A.tactics, anatomy: A.anatomy, str: A.str } : { range: A.range, scale: A.scale, precision: pre.precision }, R);
+  const raw = SF.rawDamage(A.player ? { range: w.dmg, precision: pre.precision, reliable: w.inn && w.inn.reliable, gear: SF.gearPct(A.it), quality: A.it && A.it.quality, cond: A.it && A.it.cond, maxc: A.it && A.it.maxc, tactics: A.tactics, anatomy: A.anatomy, str: A.str } : { range: A.range, scale: A.scale, precision: pre.precision }, R);
   let v = raw.value;
   if (A.player && A.it && A.it.magic && A.it.magic.s && t.kind === 'mon') v *= SF.MAGIC_LOOT.slayMul(A.it, ecoP(t.type).f, isBossT(t));   // UOR-7: a slayer weapon against its family
   if (!A.player && a.kind === 'mon') { v = monRaw(a, v); if (a.hexUntil > GT) v *= .88; }   // strength hex/boon and Dampening Hex on the striker
@@ -18395,7 +18556,7 @@ function applyBlow(A, t, opt) {
   v *= pre.dmgMul;
   const tw = D.player ? D.w : null, ti = (tw && tw.inn) || {};
   const m = SF.mitigate(v, { parry: D.parry, braced: false, shieldAR: D.shieldAR, wParry: D.shieldAR > 0 ? 0 : ti.wParry || 0, parryBonus: (D.shieldAR > 0 ? ti.parryShield || 0 : 0) - ((w.inn && w.inn.shieldPress) || 0),
-    shieldMul: SF.PROC.shieldMul(t, GT), armorAR: D.armorAR, arMul: SF.PROC.arMul(A.player ? w : {}, { cls, procPen: pre.arPen, dent: SF.PROC.armorMul(t, GT) }), player: D.player, mace: !!w.mace }, R); m.region = D.region; m.proc = p && p.id;
+    shieldMul: SF.PROC.shieldMul(t, GT), armorAR: D.armorAR, arMul: SF.PROC.arMul(A.player ? w : {}, { cls, procPen: pre.arPen, dent: SF.PROC.armorMul(t, GT) }), gap: A.player ? SF.weaponGap(w) : 0, player: D.player, mace: !!w.mace }, R); m.region = D.region; m.proc = p && p.id;
   // side effects, each once: parry check and shield wear, armor wear (mace: half what it absorbed), weapon wear, stamina drain, gains
   if (D.shieldAR > 0 || m.parryChance !== undefined) { if (t === P) skillUse('parrying', m.parryChance, m.parried); else if (t.adv) advLearn(t, 'parrying', m.parryChance, m.parried); if (m.parried) { if (D.shieldAR > 0) wear(D.shieldItem, .3, t !== P); floater(t.x, t.y, 'parry', '#cfe8ff'); if (t.wfx && t.wfx.shield) t.wfx.shield.until = 0; } }
   const aw = (w.inn && w.inn.armorWear) || 1;
@@ -18410,7 +18571,7 @@ function applyBlow(A, t, opt) {
   const riposte = () => {
     if (!(m.parried && tw && tw.proc === 'riposte' && fighterAlive(t) && fighterAlive(a) && dist(a, t) <= tw.reach + .05)) return;
     const rp = SF.PROC.roll({ w: tw, event: 'parry', parrySkill: D.parry, parryChance: m.parryChance, now: GT, cd: procCdOf(t) }, PR);
-    if (rp) { const rr = SF.rawDamage({ range: tw.dmg, tactics: D.tactics, anatomy: D.anatomy, str: D.str, bonus: D.it ? SF.METAL_DMG[SF.matOf(D.it)] || 0 : 0 }, R); const n = secondaryBlow(t, a, rr.value * (ti.riposteMul || rp.def.mag), 'phys', tw); procFeedback(t, a, rp.def, n ? n + ' damage' : ''); }
+    if (rp) { const rr = SF.rawDamage({ range: tw.dmg, tactics: D.tactics, anatomy: D.anatomy, str: D.str, gear: D.it ? SF.MAT_DMG[SF.matOf(D.it)] || 0 : 0 }, R); const n = secondaryBlow(t, a, rr.value * (ti.riposteMul || rp.def.mag), 'phys', tw); procFeedback(t, a, rp.def, n ? n + ' damage' : ''); }
   };
   if (m.final <= 0) { floater(t.x, t.y, m.parried ? 'parried' : 'absorbed', '#c8c8c8'); noHarmSound(t, m.parried); if (p && p.def.event === 'hit' && !p.def.pre) applyProcEffects(A, t, p, m, v, pvp); else if (p) procFeedback(a, t, p.def, ''); riposte(); return m; }
   const hx = { w, area: !!opt.area, blocked: !!m.parried, ranged: !!opt.ranged };   // hx.w: the weapon that dealt this blow, whatever is in hand when it lands (B03-007)
@@ -20022,7 +20183,7 @@ ITEM_SKILL.armslore = it => {
   const s = sv('armslore'), exact = SKD.readExact(s), max = it.maxc || it.omax || 100;
   let msg = `${SF.itemName(it)} ${SKD.conditionWord(it.cond, max)}${s >= 50 && it.cond !== undefined ? ` (${Math.round(it.cond)}/${max})` : ''}`;
   if (it.quality === 'exceptional') msg += ', and is of exceptional quality';
-  if (w) { const avg = (w.dmg[0] + w.dmg[1]) / 2 + SKD.magicDmg(it); msg += `. It ${SKD.dmgWord(avg)}${exact ? ` (${w.dmg[0]}–${w.dmg[1]}${SKD.magicDmg(it) ? ' +' + SKD.magicDmg(it) : ''})` : ''}`; if (it.venom) msg += `. It is coated with poison (${it.venom.charges} uses)`; }
+  if (w) { const md = SKD.magicDmg(it), avg = (w.dmg[0] + w.dmg[1]) / 2 * (1 + md); msg += `. It ${SKD.dmgWord(avg)}${exact ? ` (${w.dmg[0]}–${w.dmg[1]}${md ? ' +' + Math.round(md * 100) + ' %' : ''})` : ''}`; if (it.venom) msg += `. It is coated with poison (${it.venom.charges} uses)`; }
   else { const ar = SF.EQ.regionAR(it); msg += `. It ${SKD.arWord(ar)}${exact ? ` (AR ${Math.round(ar)})` : ''}`; }
   log(msg + '.', '#e8d8b0');
 };
@@ -21116,7 +21277,7 @@ function render() {
    Hidden and invisible actors get nothing, since only actors the renderer drew can have a label, and a ghost sees only its own name (§4).
    Labels keep a fixed CSS size at every zoom and on phones, sit over the measured sprite top (drawEnt, e._nh) and step upwards
    out of each other's way in a fixed priority order: the selected actor, you, whoever is attacking you, then by distance. */
-function npName(e) { const n = e === P ? P.name : e.name || (e.type && MON[e.type] ? MON[e.type].n : ''); if (e._npN0 !== n) { e._npN0 = n; e._npN = NPL.clean(n); } return e._npN; }
+function npName(e) { const n = e === P ? disguiseShownName() : e.name || (e.type && MON[e.type] ? MON[e.type].n : ''); if (e._npN0 !== n) { e._npN0 = n; e._npN = NPL.clean(n); } return e._npN; }
 function npW(font, t) { const k = font + '|' + t; let w = NPM.w.get(k); if (w === undefined) { if (NPM.w.size > 3000) NPM.w.clear(); w = mctx.measureText(t).width; NPM.w.set(k, w); } return w; }
 function npOverlay(g, S) {
   const L = NPM.pool, all = SETTINGS.names !== false, fs = Math.min(VW, VH) < 600 ? 12 : 13, font = `600 ${fs}px ${PXF}`; let n = 0; g.font = font;
@@ -21217,7 +21378,7 @@ document.addEventListener('input', e => { const t = e.target; if (!t || !t.datas
 function bar(id, v, m, lbl) { const el = $(id); el.querySelector('i').style.width = cl(v / m * 100, 0, 100) + '%'; el.querySelector('span').textContent = lbl + ' ' + Math.floor(v) + '/' + m; }
 function refreshHud() {
   if (!P) return; eqTick(); bar('#hp', P.hp, SF.maxHp(P), 'HP'); bar('#sp', P.stam, SF.maxStam(P), 'ST'); bar('#mp', P.mana, SF.maxMana(P), 'MP');
-  { const pn = $('#pname'), tag = P.name + (P.ghost ? ' · ghost' : lawNameTag()); if (pn.textContent !== tag) pn.textContent = tag; pn.style.color = P.ghost ? '' : notoOf(P) !== 'criminal' && notoOf(P) !== 'murderer' && ghActive() ? SF_GREENHAND.COLOR : notoColor(P); }   // your notoriety: blue, grey (criminal, with the time left) or red
+  { const pn = $('#pname'), tag = P.name + (P.ghost ? ' · ghost' : (disguiseWorn() ? ' · as ' + P.mg.disguise.name : '') + lawNameTag()); if (pn.textContent !== tag) pn.textContent = tag; pn.style.color = P.ghost ? '' : notoOf(P) !== 'criminal' && notoOf(P) !== 'murderer' && ghActive() ? SF_GREENHAND.COLOR : notoColor(P); }   // your notoriety: blue, grey (criminal, with the time left) or red
   const chips = []; if (P.hidden) chips.push(`hidden ${Math.max(0, P.stepBudget)} steps`); if (P.poison) chips.push('poisoned'); if (P.skillPool > 0) chips.push(f1(P.skillPool) + ' skill points to place'); if (P.meditating) chips.push('meditating'); if (P.war) chips.push('war mode'); if (P.veil && P.veil.until > GT && P.veil.left > 0) chips.push('stoneveil ' + Math.round(P.veil.left)); if (P.fed > GT) chips.push('fed'); { const en = encumb(); if (en.stage) chips.push(en.n.toLowerCase()); } if (inCombat() && !P.ghost) chips.push('in combat'); if (!P.ghost) chips.push(...magicChips());
   $('#chips').textContent = chips.join(' · ');
   { const z = zoneAt(Math.floor(P.x), Math.floor(P.y)); $('#zone').textContent = (z === 'abeerdoom' && !protAt(P.x, P.y) ? 'Abeerdoom outskirts · wilderness' : ZONE_NAME[z]) || ''; }   // the city's box reaches past its walls and gates: only guarded ground says protected
@@ -21312,7 +21473,7 @@ function bagActions(it) {
   if (d.use || SF.CONSUMABLES[it.id]) a += btn('assign', 'Slot', { k: 'item', id: it.id });
   if (d.use === 'bandage') a += btn('assign', 'Slot other', { k: 'act', id: 'bandother' });
   if (SF.WEARABLE(it.id) && (it.cond !== undefined && it.cond < (it.maxc || 100))) a += btn('repair', 'Repair', { u: it.uid });
-  a += magicItemActions(it) + dyebooksItemActions(it) + (typeof shipItemActions === 'function' ? shipItemActions(it) : '');   // UOR-1c / UOR-9b; UOR-6 ship deeds
+  a += magicItemActions(it) + dyebooksItemActions(it) + disguiseItemActions(it) + (typeof shipItemActions === 'function' ? shipItemActions(it) : '');   // UOR-1c / UOR-9b; UOR-6 ship deeds
   a += btn('appraise', 'Identify', { u: it.uid });
   if (it.id === 'lockbox') a += it.locked ? (SF_LOCKS.keyIn(P.pack.items, it) ? btn('skitem', 'Unlock', { k: 'unlock', u: it.uid }) : '') + btn('skitem', 'Pick lock', { k: 'picklock', u: it.uid }) : btn('skitem', 'Lock', { k: 'lockup', u: it.uid });   // a key that fits opens it (shared/locks.js)
   if (it.id === 'trapbox') a += it.armed ? btn('skitem', 'Remove trap', { k: 'untrap', u: it.uid }) : btn('skitem', 'Arm', { k: 'arm', u: it.uid });
@@ -22857,7 +23018,7 @@ function spawnMon(type, dx = 3, dy = 0) { const d = MON[type]; if (!d) return nu
   return addEnt({ kind: 'mon', type, name: d.n, x, y, hp: d.hp, max: d.hp, state: 'idle', home: { x, y }, sect: 0, ward: 0 }); }
 /* __SF is a development and test hook (the browser suites drive the game through it). It is not a security boundary: anything
    here is reachable from the console in an offline single-player game, and a multiplayer server must not trust the client. */
-window.__SF = { GCACHE, LIGHT_Q, trainerHint, paintPlayerDoll, WILDS, h3ClothTint, MON_PACE, EXP, LEVELS, MKT, REC, expDev, expEnd, expLoad, expPrey, expRegister, expRegisterBell, expSave, expStart, expTick, mktBuy, mktDefs, mktDeliver, mktDev, mktKeepers, mktLeft, mktLoad, mktPriceOf, mktSave, mktSell, mktSellPrice, mktShop, mktTick, mktTownPrices, patGatherAdv, patSettleAdv, recDev, recHealers, recRegen, recSeek, recTick, bsLoad, drawBestiary, bsVariantOf, BALIAS, BSR, BSM, BMOB, B2, B2_REF, B2_LOG, B2_SITES, MSI, SKD, ARMORED, SPECIES_CLASS, CHAT, chatOpen, chatClose, chatSay, chatHear, NPM, npRel, NPL, MYNOC_PLAN, AB_PLAN, AB, abZone, abAudience, abCourtOpen, abObjective, questObjective, abMineAt, missFx, monCalm, ecoSortieEnd, PATROL, patPlan, patRoute, patGround, patEncTick, patGather, patSettle, patDev, patRoads, AMB, ambTick, ambStart, ambSpot, ambRoad, ambCamp, ambEscort, ambOnDepart, ambSave, ambLoad, ambDev, escortThink, REMAINS, remainsSave, remainsLoad, traderUnload, get DP() { return DP; }, get DPR() { return DPR; }, get ZOOM() { return ZOOM; }, BB_BUDGET, LB, SAVE, saveData, get saveLocked() { return saveLocked; }, NPCD, CRIM, npcDies, npcdReturn, npcdTick, npcdLooted, npcdById, npcdSave, npcdLoad, crimPreyFor, crimBodyFor, lawOutlawSeen, advGeo, ADV, npcUp, advTick, advThink, advDamaged, advDies, advResurrect, advCast, advSave, advLoad, advInspect, advDev, advPickGround, advTalk, advLooted, advById, advChoice: advSpellChoice, get LAW() { return LAW; }, LAWF, LAW_WITNESS, lawAggress, lawCallOut, lawCrime, lawWitness, lawDowned, lawReport, lawRefuses, lawGuardTarget, lawRegion, notoOf, notoColor, lawSave, lawLoad, toggleArm, attackTick, FRAME_ERR, SHRINES, los, NPCF, NPC_FIGHT, NPC_DOWN_TIME, npcArm, damageNpc, npcEngage, npcCombatant, npcUp, npcSave, ecoTargetable, readSave, validateSave, get WS() { return WS; }, dist, closePanel, lifeSave, LIFE, LIFE_SCHED, lifeTick, lifeResume, lifeInspect, lifeTownGeo, lifeTalk, talk, ECO, ECOS, ECO_FACTIONS, factionOf, ecoThink, ecoInspect, ecoRegionCounts, ecoSave, ecoEnemy, ecoSeesPlayer, spawnTick, ecoTick, rmEnt, ecoP, ecoActivity, ecoSenseOf, ecoSenseCtx, get CRE() { return CRE; }, sndAt, beastSprite, FRONT, annWarp, annUnwarp, ANN_RIGID, get ANN_BOUNDS() { return ANN_BOUNDS; }, STAIRS, KBUILD, insideBuild, NAV, navTo, navStep, navStatic, navRequest, navTick, navGraph, navPlaces, devTraveller, lightNow, hourOfDay, STEPPER, simStep, get ALPHA() { return ALPHA; }, DEV, setDoor, SIM, simAdopt, archetypeOf, damageActor, aidOf, CONTROL, inspect: e => SIM.inspect(e, e ? Object.assign({ tick: e === P || !!CONTROL[e.ctrl] }, e === P ? { hp: [Math.round(P.hp), SF.maxHp(P)] } : null) : null), LOG, spawnMon, ANN, annTravel, annGateTo, get miniImg() { return miniImg; }, canStand, drawMap, openScreen, closeScreen, get SCREEN() { return SCREEN; }, get PANEL_K() { return PANEL; }, GW: W, GH: H, BESTIARY, bestiaryPose, get BSI() { return BSI; }, aiMon, setRng: f => { R = f || Math.random; procSeed(f ? 0x9e3779b9 : (Date.now() ^ 0x5bd1e995)); }, RES, gq, GQD, gqStep, gqReady, gqHere, tutTick, TUT_SPOT, TUT_PRACTICE, questEvent, startCraft, startSurvey, finishStroke, migrateSave, save, get CUI() { return CUI; }, isQuayNode, QUAY_ROCKS, QUAY_TREES, guildObjective, moveBy, BUILD, LM, protAt, zoneAt, BLK, levelAt, get Q() { return Q(); }, get P() { return P; }, ents, update, render, tapWorld, interact, useSlot, castSlot, toggleArm, ACT, MON, SF, get GT() { return GT; }, get CAM() { return CAM; }, startGather, nodeAt, CHESTS, TRAPS, openPanel, get PANEL() { return PANEL; }, get AIM() { return AIM; }, releaseHeld, tAt, T, finishGather, nodeStock, SHRINES, STATIONS, damagePlayer, DOORS, useDoor, surfaceStep, damageMon, killMon, addEnt, openCorpse, JOY, firstAid, firstAidOther, finishFirstAid, swingAt, strikeOne, applyBlow, fighter, allyOf, allyDies, damageAlly, allyCommand, anatomyCheck, weaponChanged, findTool, makeAlly, FX, EFX, tSet, refreshHud, SPAWNS, screenOf: e => ({ x: (SX(e.x, e.y) - CAM.x) / CAM.f, y: (SY(e.x, e.y) - CAM.y) / CAM.f }), get W() { return wDef(); }, procSeed, toggleWar, setWar, warOf, armOn, warDefend, stanceClip, playerClip, HERO3D: typeof HERO3D !== 'undefined' ? HERO3D : null, H3, gaitOf, gaitFrame, h3Outfit, h3Pieces, h3Whole, h3Stack, h3Body, h3Weapon, h3Clip, drawPlayer3D, TD, PIECES, MAPROT, MV, mapPt, drawNpc3D, finishCraft, interactExtra, monStrike, pctText, petTick, stairFollowers, worldTick, scoreList, scorePick, skipGT: d => { GT += d; } };
+window.__SF = { GCACHE, LIGHT_Q, trainerHint, paintPlayerDoll, WILDS, h3ClothTint, MON_PACE, EXP, LEVELS, MKT, REC, expDev, expEnd, expLoad, expPrey, expRegister, expRegisterBell, expSave, expStart, expTick, mktBuy, mktDefs, mktDeliver, mktDev, mktKeepers, mktLeft, mktLoad, mktPriceOf, mktSave, mktSell, mktSellPrice, mktShop, mktTick, mktTownPrices, patGatherAdv, patSettleAdv, recDev, recHealers, recRegen, recSeek, recTick, bsLoad, drawBestiary, bsVariantOf, BALIAS, BSR, BSM, BMOB, B2, B2_REF, B2_LOG, B2_SITES, MSI, SKD, ARMORED, SPECIES_CLASS, CHAT, chatOpen, chatClose, chatSay, chatHear, NPM, npRel, NPL, MYNOC_PLAN, AB_PLAN, AB, abZone, abAudience, abCourtOpen, abObjective, questObjective, abMineAt, missFx, monCalm, ecoSortieEnd, PATROL, patPlan, patRoute, patGround, patEncTick, patGather, patSettle, patDev, patRoads, AMB, ambTick, ambStart, ambSpot, ambRoad, ambCamp, ambEscort, ambOnDepart, ambSave, ambLoad, ambDev, escortThink, REMAINS, remainsSave, remainsLoad, traderUnload, get DP() { return DP; }, get DPR() { return DPR; }, get ZOOM() { return ZOOM; }, BB_BUDGET, LB, SAVE, saveData, get saveLocked() { return saveLocked; }, NPCD, CRIM, npcDies, npcdReturn, npcdTick, npcdLooted, npcdById, npcdSave, npcdLoad, crimPreyFor, crimBodyFor, lawOutlawSeen, advGeo, ADV, npcUp, advTick, advThink, advDamaged, advDies, advResurrect, advCast, advSave, advLoad, advInspect, advDev, advPickGround, advTalk, advLooted, advById, advChoice: advSpellChoice, get LAW() { return LAW; }, LAWF, LAW_WITNESS, lawAggress, lawCallOut, lawCrime, lawWitness, lawDowned, lawReport, lawRefuses, lawGuardTarget, lawRegion, notoOf, notoColor, lawSave, lawLoad, toggleArm, attackTick, FRAME_ERR, SHRINES, los, NPCF, NPC_FIGHT, NPC_DOWN_TIME, npcArm, damageNpc, npcEngage, npcCombatant, npcUp, npcSave, ecoTargetable, readSave, validateSave, get WS() { return WS; }, dist, closePanel, lifeSave, LIFE, LIFE_SCHED, lifeTick, lifeResume, lifeInspect, lifeTownGeo, lifeTalk, talk, ECO, ECOS, ECO_FACTIONS, factionOf, ecoThink, ecoInspect, ecoRegionCounts, ecoSave, ecoEnemy, ecoSeesPlayer, spawnTick, ecoTick, rmEnt, ecoP, ecoActivity, ecoSenseOf, ecoSenseCtx, get CRE() { return CRE; }, sndAt, beastSprite, FRONT, annWarp, annUnwarp, ANN_RIGID, get ANN_BOUNDS() { return ANN_BOUNDS; }, STAIRS, KBUILD, insideBuild, NAV, navTo, navStep, navStatic, navRequest, navTick, navGraph, navPlaces, devTraveller, lightNow, hourOfDay, STEPPER, simStep, get ALPHA() { return ALPHA; }, DEV, setDoor, SIM, simAdopt, archetypeOf, damageActor, aidOf, CONTROL, inspect: e => SIM.inspect(e, e ? Object.assign({ tick: e === P || !!CONTROL[e.ctrl] }, e === P ? { hp: [Math.round(P.hp), SF.maxHp(P)] } : null) : null), LOG, spawnMon, ANN, annTravel, annGateTo, get miniImg() { return miniImg; }, canStand, drawMap, openScreen, closeScreen, get SCREEN() { return SCREEN; }, get PANEL_K() { return PANEL; }, GW: W, GH: H, BESTIARY, bestiaryPose, get BSI() { return BSI; }, aiMon, setRng: f => { R = f || Math.random; procSeed(f ? 0x9e3779b9 : (Date.now() ^ 0x5bd1e995)); }, RES, gq, GQD, gqStep, gqReady, gqHere, tutTick, TUT_SPOT, TUT_PRACTICE, questEvent, startCraft, startSurvey, finishStroke, migrateSave, save, get CUI() { return CUI; }, isQuayNode, QUAY_ROCKS, QUAY_TREES, guildObjective, moveBy, BUILD, LM, protAt, zoneAt, BLK, levelAt, get Q() { return Q(); }, get P() { return P; }, ents, update, render, tapWorld, interact, useSlot, castSlot, toggleArm, ACT, MON, SF, get GT() { return GT; }, get CAM() { return CAM; }, startGather, nodeAt, CHESTS, TRAPS, openPanel, get PANEL() { return PANEL; }, get AIM() { return AIM; }, releaseHeld, tAt, T, finishGather, nodeStock, SHRINES, STATIONS, damagePlayer, DOORS, useDoor, surfaceStep, damageMon, killMon, addEnt, openCorpse, JOY, firstAid, firstAidOther, finishFirstAid, swingAt, strikeOne, applyBlow, fighter, allyOf, allyDies, damageAlly, allyCommand, anatomyCheck, weaponChanged, findTool, makeAlly, FX, EFX, tSet, refreshHud, SPAWNS, screenOf: e => ({ x: (SX(e.x, e.y) - CAM.x) / CAM.f, y: (SY(e.x, e.y) - CAM.y) / CAM.f }), get W() { return wDef(); }, procSeed, toggleWar, setWar, warOf, armOn, warDefend, stanceClip, playerClip, HERO3D: typeof HERO3D !== 'undefined' ? HERO3D : null, H3, gaitOf, gaitFrame, h3Outfit, h3Pieces, h3Whole, h3Stack, h3Body, h3Weapon, h3Clip, drawPlayer3D, TD, PIECES, MAPROT, MV, mapPt, drawNpc3D, finishCraft, interactExtra, monStrike, pctText, petTick, stairFollowers, worldTick, scoreList, scorePick, skipGT: d => { GT += d; }, npName, disguiseEnd, disguiseWear, disguiseShownName, disguiseShownLook, lawFace };   // SBX-6: disguise kits (tests/magery-smoke/disguise.js)
 window.__SF.mktPurse = mktPurse;   // tests: the keeper's market purse (SBX-3 work orders smoke)
 Object.assign(window.__SF, { RL, RLG, rlDev, rlTick, rlGrid, rlPlan, rlNews, rlBardPos, rlEncStart, rlTownName });   // Living World part 2 (src/roadlife.js)
 Object.assign(window.__SF, { SHOPS, MYP, ABL, mypSellRate, mypRepair, mypPopulate });
@@ -25167,7 +25328,7 @@ function tipLines(it) {
     if (d.cat === 'shield') L.push(['Shield AR', f1w(EQ.shieldAR(it)) + ' · parry with Parrying']);
     else if (d.cat !== 'jewelry') L.push(['Armor protection', f1w(EQ.protection(it, it.unid)) + (!it.unid && it.magic && it.magic.k === 'def' ? ' (incl. +' + it.magic.l + ' magic)' : '') + (d.slot && EQ.SLOT[d.slot].regions.length ? ' · ' + EQ.SLOT[d.slot].regions.map(g => EQ.REGION_N[g]).join(', ') + ' ' + Math.round(EQ.coverage(d.slot) * 100) + '%' : '')]);
   } else if (w) { L.push(['Weapon', `${SF.SKILL[w.skill].n} · ${w.two ? 'two-handed' : 'one-handed'}`]); const dm = SF.itemDamage(it, { hideMagic: !!it.unid }), [a, b] = dm.base;   // an unidentified magic level stays hidden on the card (the swing still uses it)
-    const parts = [dm.quality ? (dm.quality > 0 ? '+' : '−') + Math.abs(dm.quality) + ' ' + (it.quality === 'exceptional' ? 'exceptional' : 'poor') : '', dm.metal ? `+${dm.metal} ${SF.matName(dm.metalName)}` : '', dm.magic ? `+${dm.magic} magic` : ''].filter(Boolean);
+    const pc = v => Math.round(Math.abs(v) * 100) + ' %', parts = [dm.quality ? (dm.quality > 0 ? '+' : '−') + pc(dm.quality) + ' ' + (it.quality === 'exceptional' ? 'exceptional' : 'poor') : '', dm.metal ? `+${pc(dm.metal)} ${SF.matName(dm.metalName)}` : '', dm.magic ? `+${pc(dm.magic)} magic` : ''].filter(Boolean);   // v2: gear is a share of the roll
     L.push(['Damage', a + '–' + b + (parts.length ? ' (' + parts.join(', ') + ') → ' + dm.range[0] + '–' + dm.range[1] : '') + ' · ' + typeText(w)]);
     if (dm.wear < 1) L.push(['Worn blade', 'blows land at ' + Math.round(dm.wear * 100) + '% of that', 'warn']);
     if (!it.unid && it.magic && (it.magic.k === 'acc' || it.magic.a)) L.push(['Magic', '+' + SF.SK.magicAcc(it) + ' ' + SF.SKILL[w.skill].n + ' to hit']);
@@ -26180,7 +26341,8 @@ function gearOfActor(e) {
   const ghost = !!((e === P && P.ghost) || (e.kind === 'remote' && e.ghost) || (e.kind === 'ally' && e.ghost) || ((e.adv || e.advOn) && e.ghost));
   if (e.kind === 'player' || e.kind === 'remote' || (e.kind === 'ally' && e.equip) || ((e.adv || e.advOn) && e.equip)) {   // NPC adventurers wear their real equipment (v0.36; MP-04-04d: online too)
     if (e.kind === 'ally' && !e._gLook) e._gLook = GEAR.npcLook(e.aid || e.name, { body: 'female', cloth: 'forest' });
-    const look = e.kind === 'player' || e.kind === 'remote' ? e.look : e._gLook, sig = EQ.signature(e) + '|' + (SF.CREATION ? SF.CREATION.lookKey(look) : '');
+    const look = e === P ? disguiseShownLook() : e.kind === 'player' || e.kind === 'remote' ? e.look : e._gLook,   // SBX-6: your disguise's face (src/disguise-ui.js)
+    sig = EQ.signature(e) + '|' + (SF.CREATION ? SF.CREATION.lookKey(look) : '');
     if (e._gSig !== sig) { e._gSig = sig; e._gA = { R: GEAR.resolve(e.equip, look), rl: rigLook(look) }; }
     return Object.assign(e._gA, { ghost });
   }
@@ -27473,9 +27635,9 @@ function gmiRows(f) {
   }
   const w = SF.weaponOf(it);
   if (w) {
-    const bonus = (SF.SK && SF.SK.magicDmg ? SF.SK.magicDmg(it) : 0) + (SF.METAL_DMG[SF.matOf(it)] || 0);
-    const at = roll => SF.rawDamage({ roll, bonus, quality: it.quality, cond: it.cond, maxc: it.maxc, tactics: sk('tactics'), anatomy: sk('anatomy'), str: P.str }).value;
-    const pure = roll => Math.max(0, roll + (SF.QUALITY_DMG[it.quality] || 0) + bonus);
+    const gear = SF.gearPct(it);   // v2: material and magic level, shares of the roll
+    const at = roll => SF.rawDamage({ roll, gear, quality: it.quality, cond: it.cond, maxc: it.maxc, tactics: sk('tactics'), anatomy: sk('anatomy'), str: P.str }).value;
+    const pure = roll => Math.max(0, Math.round(roll * (1 + (SF.QUALITY_PCT[it.quality] || 0) + gear) * 10) / 10);
     rows.push(['Damage', `base ${w.dmg[0]}–${w.dmg[1]} · item ${pure(w.dmg[0])}–${pure(w.dmg[1])} · you ${f1(at(w.dmg[0]))}–${f1(at(w.dmg[1]))} before armour`]);
     rows.push(['Weapon', `${SF.SKILL[w.skill] ? SF.SKILL[w.skill].n : w.skill} · ${w.two ? 'two-handed' : 'one-handed'} · ${w.int.toFixed(1)} s${w.proc && SF.PROC && SF.PROC.DEFS[w.proc] ? ' · automatic: ' + SF.PROC.DEFS[w.proc].n : ''}`]);
   }
@@ -28120,7 +28282,7 @@ if (typeof window !== 'undefined' && window.__GM) Object.assign(window.__GM, { i
   P.GATHER_OPS = ['start', 'survey', 'stop', 'camp'];   // camp (MP-05-05b): game.js campUse (make camp, light kindling or cut it), no tile
   P.CRAFT_OPS = ['make', 'repair', 'stop'];
   P.BOOK_PAGES = 12; P.BOOK_TEXT_MAX = 2000;   // UOR-9b: SF.BOOK.PAGES, and the longest text one write may send (the server cuts it to SF.BOOK.PAGE_CHARS)
-  P.ITEM_OPS = ['equip', 'unequip', 'drop', 'take', 'takeall', 'split', 'merge', 'mergeall', 'open', 'use', 'poison', 'decode', 'dig', 'learn', 'carve', 'armslore', 'taste', 'appraise', 'tomeadd', 'tomeout', 'tomecharge', 'dyepour', 'dye', 'undye', 'bookwrite', 'booktitle', 'booksign', 'stow'];   // dyepour / dye / undye / bookwrite / booktitle / booksign (UOR-1c, UOR-9b): a pot of dye into a dye tub (item: the pot, into: the tub), a cloth piece dyed from the tub (item: the piece, into: the tub), the dye washed off (item), text on a book's page (item: the book, page, text), its title (item, text), and its signature (item; locks it)   // tome*   // tome* (UOR-1b): a marked rune into a rune tome (item: the rune, into: the tome), entry out as a rune (item: the tome, entry), Recall scrolls bound in as charges (item: the tome)   // armslore / taste / appraise (MP-05-08d): Arms Lore, Taste Identification, Item Identification on an item (docs/server/LORE.md)   // carve (MP-05-04b): item { op: 'carve', from } carves a creature's remains (docs/server/CAMPING.md)   // decode / dig (MP-05-09f): a treasure map read with Cartography, and digging at its spot (item optional: the first decoded map in reach)   // poison (MP-05-02c): item { op: 'poison', item, into? } applies a poison potion to the weapon in hand (no into) or to food (into)
+  P.ITEM_OPS = ['equip', 'unequip', 'drop', 'take', 'takeall', 'split', 'merge', 'mergeall', 'open', 'use', 'poison', 'decode', 'dig', 'learn', 'carve', 'armslore', 'taste', 'appraise', 'tomeadd', 'tomeout', 'tomecharge', 'dyepour', 'dye', 'undye', 'bookwrite', 'booktitle', 'booksign', 'stow', 'disguise', 'undisguise'];   // disguise / undisguise (SBX-6): a use of a disguise kit (item: the kit), taking the disguise off (no fields)   // dyepour / dye / undye / bookwrite / booktitle / booksign (UOR-1c, UOR-9b): a pot of dye into a dye tub (item: the pot, into: the tub), a cloth piece dyed from the tub (item: the piece, into: the tub), the dye washed off (item), text on a book's page (item: the book, page, text), its title (item, text), and its signature (item; locks it)   // tome*   // tome* (UOR-1b): a marked rune into a rune tome (item: the rune, into: the tome), entry out as a rune (item: the tome, entry), Recall scrolls bound in as charges (item: the tome)   // armslore / taste / appraise (MP-05-08d): Arms Lore, Taste Identification, Item Identification on an item (docs/server/LORE.md)   // carve (MP-05-04b): item { op: 'carve', from } carves a creature's remains (docs/server/CAMPING.md)   // decode / dig (MP-05-09f): a treasure map read with Cartography, and digging at its spot (item optional: the first decoded map in reach)   // poison (MP-05-02c): item { op: 'poison', item, into? } applies a poison potion to the weapon in hand (no into) or to food (into)
   P.SERVER = ['welcome', 'snapshot', 'presence.join', 'presence.leave', 'pong', 'error', 'kicked', 'state', 'actor.enter', 'actor.leave', 'combat', 'gain', 'inv', 'remains', 'counter', 'notice', 'say', 'door', 'gather', 'craft', 'chest', 'tiles', 'fixture', 'folk', 'trade'];   // folk: MP-04-02, what a townsperson is doing now   // notice: a Game Master message to everyone online (v0.44)
   P.RESERVED = ['teleport', 'position', 'attack', 'use', 'equip', 'unequip', 'pickup', 'drop', 'gold', 'skill', 'stat', 'inventory', 'damage', 'loot'];
 
@@ -28149,6 +28311,8 @@ if (typeof window !== 'undefined' && window.__GM) Object.assign(window.__GM, { i
       if (has(p, 'text') && !(typeof p.text === 'string' && p.text.length <= P.BOOK_TEXT_MAX)) return 'text must be at most ' + P.BOOK_TEXT_MAX + ' characters';
       if (p.op === 'dyepour' || p.op === 'dye') return !has(p, 'item') || !has(p, 'into') ? p.op + ' needs item and into' : ['slot', 'qty', 'from', 'on', 'x', 'y', 'entry'].some(k => has(p, k)) ? p.op + ' takes item and into only' : !P.isUuid(p.item) || !P.isUuid(p.into) ? 'item and into must be item ids' : null;
       if (p.op === 'undye' || p.op === 'bookwrite' || p.op === 'booktitle' || p.op === 'booksign') return !has(p, 'item') ? p.op + ' needs item' : ['into', 'slot', 'qty', 'from', 'on', 'x', 'y', 'entry'].some(k => has(p, k)) ? p.op + ' takes item' + (p.op === 'bookwrite' ? ', page and text' : p.op === 'booktitle' ? ' and text' : '') + ' only' : !P.isUuid(p.item) ? 'item must be an item id' : null;
+      if (p.op === 'disguise') return !has(p, 'item') ? 'disguise needs item' : Object.keys(p).some(k => k !== 'op' && k !== 'item') ? 'disguise takes item only' : !P.isUuid(p.item) ? 'item must be an item id' : null;   // SBX-6
+      if (p.op === 'undisguise') return Object.keys(p).some(k => k !== 'op') ? 'undisguise takes nothing' : null;
       if (p.op === 'tomeadd') return !has(p, 'item') || !has(p, 'into') ? 'tomeadd needs item and into' : ['slot', 'qty', 'from', 'on', 'x', 'y'].some(k => has(p, k)) ? 'tomeadd takes item and into only' : null;   // UOR-1b
       if (p.op === 'tomeout' || p.op === 'tomecharge') return !has(p, 'item') ? p.op + ' needs item' : ['into', 'slot', 'qty', 'from', 'on', 'x', 'y'].some(k => has(p, k)) ? p.op + ' takes item' + (p.op === 'tomeout' ? ' and entry' : '') + ' only' : null;
       for (const k of ['item', 'into']) if (has(p, k) && !P.isUuid(p[k])) return k + ' must be an item id';
@@ -28840,7 +29004,7 @@ if (typeof window !== 'undefined' && window.__GM) Object.assign(window.__GM, { i
   };
   return M;
 });
-const SF_RELEASE = {"build":"0.309","protocol":8,"rules":"079c514b39585a5da68e5f236df970869a180a5c1c3ee4b8766af9b37c19e467"};
+const SF_RELEASE = {"build":"0.310","protocol":8,"rules":"31f6ef3bcf20d85b0f4663e7fcdd3ef89ae21ce9f6b82dcb4bea5e5cf865c850"};
 /* ---------- online play (Server Foundation v1): accounts, the online roster and the alpha presence lobby ----------
    The title screen offers Play Offline (the single-player game, saved in this browser, exactly as before) and Play Online.
    Online talks to the Shardfall server on the same origin (server/; docs/server/). It never reads or writes the offline save
@@ -29960,7 +30124,8 @@ const OW_ACTIONS = new Set(['sprint', 'map', 'mapfit', 'mapall', 'scrclose', 'ro
    The click filter below holds every action it does not know, so these never ran online: no ship could be placed, no vendor hired or
    bought from, no book or dye tub opened, and a phone could not speak. A new online-aware button goes here (or into its own set). */
 const OW_PAGE_ACTS = new Set(['speak', 'ctkind', 'trto', 'skview', 'skgrp', 'bagstyle', 'chardetails', 'csub', 'jtab', 'ipclose', 'ipcmp', 'ipmore', 'kbset', 'dsread',
-  'dtub', 'bopen', 'bgo',   // UOR-1c / UOR-9b: opening a dye tub or a book, turning its pages (the writes are OW_DYEBOOK_ACTS)
+  'dtub', 'bopen', 'bgo', 'dgwear', 'dgoff',   // SBX-6: disguise kits (src/disguise-ui.js sends item { op: 'disguise' | 'undisguise' } itself)
+    // UOR-1c / UOR-9b: opening a dye tub or a book, turning its pages (the writes are OW_DYEBOOK_ACTS)
   'ship', 'shipbuy', 'shipsell', 'shiptake', 'shipstow',   // UOR-6 step 2
   'vnplace', 'vnbuy', 'vnpick', 'vnstock', 'vnprice', 'vntake', 'vngive', 'vncollect', 'vnrename', 'vndismiss',   // UOR-4a
   'ride', 'dismount']);   // UOR-5c: src/mounts.js sends pet { op: 'ride' | 'dismount' } itself
@@ -30010,7 +30175,7 @@ function owEnter(L, w) {
   if (ONW.craft) log('Smelting, crafting and repairs are the server\'s too: stand at a forge, anvil, workbench, still or cooking fire and press Interact (E).', '#b6a68a');
   if (ONW.gather) log('Mining, lumberjacking, foraging and fishing are kept by the server: select a rock face, tree, reeds or water beside you and press Gather (E). Every miner in the realm works the same veins.', '#b6a68a');
   if (ONW.economy) log('Bankers, shopkeepers and teachers keep their posts: tap one beside you to bank, buy, sell or take a lesson. The server keeps every coin.', '#b6a68a');
-  if (ONW.items) dyeBooksUi();   // UOR-1c / UOR-9b: the dye tub and book panels
+  if (ONW.items) { dyeBooksUi(); disguiseUi(); }   // UOR-1c / UOR-9b: the dye tub and book panels
   boardsUi();   // UOR-9b / UOR-1d: the notice board and escort panel (a no-op when the offline boot already added them)
   if (ONW.magic) mageryUi();   // the spellbook panel and the Cancel button (src/magic.js); casting goes to the server (owCast)
   if (ONW.magic) log('Magic is live on the server: Spells on the online bar opens your book.', '#b6a68a');   // playtest 2026-12-11: the old line said only the direct hits and mends worked; far more do now
@@ -30337,6 +30502,7 @@ function owCombat(p) {
   if (p.k === 'help') return owHelpNews(p);   // MP-08d: your help page and the journey to town
   if (p.k === 'ignore') { ONW.ignores = owIgnoreList(p.list); if (p.msg) log(p.msg, '#9fd0ff'); if (PANEL === 'menu') renderPanel(true); return; }   // MP-08a
   if (p.k === 'meditate' || p.k === 'learned') return owMedNews(p);   // MP-05-06b: your trance, a scroll learned
+  if (p.k === 'disguise') { log(String(p.msg || ''), p.ph === 'on' || p.ph === 'off' || p.ph === 'time' ? '#c8e0ff' : '#ffb070'); if (p.ph === 'on' && P) FX.push({ k: 'puff', x: P.x, y: P.y, t0: GT, dur: .6 }); try { if (PANEL) renderPanel(); } catch (e) { } return; }   // SBX-6: a disguise put on or lost (the status carries the face)
   if (p.k === 'dye' || p.k === 'book') { log(String(p.msg || ''), '#ffe08a'); try { snd('ui.page'); if (PANEL) renderPanel(); } catch (e) { } return; }   // UOR-1c / UOR-9b: a dye tub or a book changed
   if (p.k === 'tome') { log(String(p.msg || ''), '#ffe08a'); try { snd('ui.page'); if (PANEL) renderPanel(); } catch (e) { } return; }   // UOR-1b: a rune tome changed
   if (p.k === 'venom' && t) { t.poison = { tier: p.tier }; floater(t.x, t.y, 'poisoned', '#5bd65b'); return; }
@@ -30371,7 +30537,7 @@ function owCombat(p) {
     else if (t) { if (t.kind === 'remote') t.ghost = true; if (P.sel === t) { P.sel = null; P.armed = false; } log(`${p.name || t.name} ${p.bp ? 'has been slain by ' + p.by : 'has died' + (p.by ? ' to a ' + p.by : '')}.`, '#ffb070'); }
     return;
   }
-  if (p.k === 'look' && t && t !== P && t.kind === 'remote') { if (p.equip) t.equip = Object.assign(emptyEquip(), p.equip); if (typeof p.name === 'string') t.name = p.name; if (p.form !== undefined) t.form = OW_FORM(p.form); return; }   // MP-05-06b: a borrowed name or shape (Veiled Identity, Borrowed Form) begins or ends
+  if (p.k === 'look' && t && t !== P && t.kind === 'remote') { if (p.equip) t.equip = Object.assign(emptyEquip(), p.equip); if (typeof p.name === 'string') t.name = p.name; if (p.form !== undefined) t.form = OW_FORM(p.form); if (p.look && typeof p.look === 'object') t.look = SF.CREATION.normalizeLook(p.look); return; }   // MP-05-06b: a borrowed name or shape (Veiled Identity, Borrowed Form) begins or ends
   if (p.k === 'look') return;   // your own: the status carries it
   if (p.k === 'broke' && me) { log((SF.ITEMS[p.itemDef] ? SF.ITEMS[p.itemDef].n : 'An item') + ' breaks!', '#ff6a5a'); return; }
   if (p.k === 'shot' && a) { if (mine) { try { playOnce('Bow_Attack', 0); P.drawn = true; P.lastCombat = GT; SF.swingSpend(P.sw, GT); snd('bow.release', { key: 'P' }); } catch (e) { } } if (t) EFX.push({ k: 'proj', x: a.x, y: a.y, tx: t.x, ty: t.y, t0: GT, t1: GT + (p.flight || 1), col: '#e8dcc0', at: GT + 99, fn: () => { } }); return; }
@@ -30602,7 +30768,8 @@ function owStatus(p) {
   /* MP-05-06b: Night Sight's time left (living.js lifts the darkness while P.mg.night > GT) */
   const hadNight = g.night > GT; g.night = p.night ? GT + p.night : 0; if (hadNight && !g.night) log('Your night sight fades.', '#a8a8a8');
   /* MP-05-06b: Veiled Identity's name and Borrowed Form's shape (magicChips shows them, drawForm draws the shape); magicTick tells their end */
-  g.disguise = p.disguise ? { name: String(p.disguise.name), until: GT + p.disguise.left } : (g.disguise && g.disguise.until > GT + .5 ? null : g.disguise);
+  g.disguise = p.disguise ? Object.assign({ name: String(p.disguise.name), until: GT + p.disguise.left }, p.disguise.kit ? { kit: 1, look: SF.CREATION.normalizeLook(p.disguise.look || P.look) } : {}) :   // SBX-6: a kit's disguise carries its face
+    (g.disguise && g.disguise.until > GT + .5 ? null : g.disguise);
   g.form = p.form && OW_FORM(p.form.type) ? { type: p.form.type, until: GT + p.form.left } : (g.form && g.form.until > GT + .5 ? null : g.form);
   if (p.rose) log(`Your ${STAT_NAME[p.rose]} rises to ${(P.base || P)[p.rose]}.`, '#ffe08a', 'skill');
   ONW.ctx = Object.assign(SF_MOVEMENT.ctxFor(SF, P), { ghost: P.ghost }); refreshHud();
