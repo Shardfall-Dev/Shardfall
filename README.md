@@ -254,6 +254,19 @@ decorations that nobody makes and no keeper sells, offline and online.
 - Tests: `tests/server/unit/rares.test.ts`, `tests/housing-smoke/rares.py` (in `tests/housing-smoke/run.py`);
   `tests/backpack-smoke/icons.py` expects v1.0.10 / 345 icons. Player wiki: Rares under Coming soon.
 
+## vNEXT — Bank: take part of a stack out
+
+Issue #492 (found by the 30-game-day economy sim, PR #508): the bank merged stacks and gave back only a whole stack, so a stack
+heavier than the backpack could carry (three ore deliveries from contracts and work orders) could never be taken out.
+
+- **The bank row** of a stack shows an amount box and **Take** (the box starts at half), beside **Take all**; a single item still says
+  Withdraw. Offline `game.js` ACT.wd, online `counter { op: 'withdraw', item, qty }` (the protocol already allowed `qty`).
+- **Atomic:** `SF.transfer` checks the amount (a whole number from 1 to the stack, stacking goods only) and splits and moves in one step;
+  the remainder keeps its id, the part is stamped a new one, ids stay unique, units are conserved, the journal row carries the amount.
+  A too-big, zero, fractional or non-stacking amount is refused before anything changes.
+- Tests: `tests/server/unit/economy.test.ts` (failing before the fix), `tests/server/economy.test.ts` (saved at once, crash, restart,
+  ids), the conservation harness now withdraws parts too, `tests/abeerdoom-smoke/run.py` step 6b. No save or version change.
+
 ## v0.302 — Public houses and rune libraries: open your house to everyone, and let visitors travel from your rune tomes
 ## v0.298 — Pet depth and Discordance: control slots, bonded pets that come back, a fourth bard song
 

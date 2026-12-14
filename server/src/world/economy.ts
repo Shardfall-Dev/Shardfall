@@ -220,7 +220,9 @@ export function cashNote(SF: any, ch: any, it: any): Result {
   if (!from) return { ok: false, reason: 'That note is not with you.' };
   const r = SF.cashNote(from, it, ch.bank); return r.ok ? { ok: true, gold: r.gold } : { ok: false, reason: r.reason };
 }
-export function withdraw(SF: any, ch: any, it: any): Result {
+/* qty (#492): part of a stack. SF.transfer checks it (a whole number from 1 to the stack, only for stacking goods) before anything
+   changes and does the split and the move in one step: the remainder keeps its id, the part is a new stack that is stamped one */
+export function withdraw(SF: any, ch: any, it: any, qty?: number): Result {
   if (!it || !ch.bank.items.includes(it)) return { ok: false, reason: 'That item is not in your bank.' };
-  const r = SF.transfer(ch.bank, ch.pack, it.uid, it.qty, { cap: SF.EQ.capFor(ch) }); return r.ok ? { ok: true } : { ok: false, reason: cap1(r) };
+  const r = SF.transfer(ch.bank, ch.pack, it.uid, qty === undefined ? it.qty : qty, { cap: SF.EQ.capFor(ch) }); return r.ok ? { ok: true } : { ok: false, reason: cap1(r) };
 }
