@@ -298,7 +298,8 @@ function manaSpell(sp, a, ctx) {
 }
 function bindActor(a, M, ctx, sp) {
   if (a !== P && a.kind === 'mon' && MON[a.type].boss) { floater(a.x, a.y, 'immune', '#c8c8c8'); log('The ' + MON[a.type].n + ' cannot be bound.'); return true; }
-  const g = mgOf(a); if (g.ctlImmune > GT) { floater(a.x, a.y, 'immune', '#c8c8c8'); return true; }
+  const g = mgOf(a); if (g.bound && a.rooted > GT) { floater(a.x, a.y, 'already bound', '#c8c8c8'); return true; }   // QA III #506: no refresh while bound (docs/STANDING_DECISIONS.md)
+  if (g.ctlImmune > GT) { floater(a.x, a.y, 'immune', '#c8c8c8'); return true; }
   const dur = MG.ceilTick(MG.bindDuration(a === P, M, rOf(a))); a.rooted = GT + dur; g.bound = true; floater(a.x, a.y, 'bound', '#5fe0d0'); if (a !== P) aggro(a, ctx && ctx.src); return true;
 }
 function banish(v) { if (v.gone) return; FX.push({ k: 'ring', x: v.x, y: v.y, c: '#e0e0ff', t0: GT, dur: .7 }); log(v.name + ' is banished.', '#e0e0ff'); rmEnt(v); if (P.sel === v) P.sel = null; }
@@ -378,7 +379,7 @@ function fieldTick() {
       const fresh = !st.inside; if (fresh) { st.inside = true; st.enteredAt = GT; st.retried = false; }
       if (f0.kind === 'fire' && GT - st.lastPulse >= 1) { st.lastPulse = GT; const r = MG.resolveHit({ mode: 'half_only', base: 2, circle: 4, M: f0.M, E: f0.E, R: rOf(a) }, R); hurt(a, r.applied, f0.src, 'spell'); aggro(a, f0.src); }
       if (f0.kind === 'venom' && (fresh || (!st.retried && GT - st.enteredAt >= 2 && !a.poison))) { if (!fresh) st.retried = true; const tier = MG.poisonTier(f0.M); const res = R() < MG.resistChance(5, f0.M, rOf(a)); applyPoison(a, res ? MG.poisonOnResist(tier) : tier); aggro(a, f0.src); }
-      if (f0.kind === 'bind' && fresh) { const g = mgOf(a); if (!(g.ctlImmune > GT) && !(a.kind === 'mon' && MON[a.type].boss)) { a.rooted = GT + MG.ceilTick(MG.bindDuration(a === P, f0.M, rOf(a))); g.bound = true; floater(a.x, a.y, 'bound', '#5fe0d0'); aggro(a, f0.src); } }
+      if (f0.kind === 'bind' && fresh) { const g = mgOf(a); if (!(g.ctlImmune > GT) && !(g.bound && a.rooted > GT) && !(a.kind === 'mon' && MON[a.type].boss)) { a.rooted = GT + MG.ceilTick(MG.bindDuration(a === P, f0.M, rOf(a))); g.bound = true; floater(a.x, a.y, 'bound', '#5fe0d0'); aggro(a, f0.src); } }
     }
   }
 }

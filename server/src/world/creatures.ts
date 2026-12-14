@@ -32,6 +32,7 @@ import MV = require('../../../shared/movement');
 import type { SimApi, SimClock, SimFactions, SimRng, SimCamp } from '../../../shared/game-rules-adapter';
 import type { Terrain } from './terrain';
 import { PET, type PetState } from './pets';
+import { bindBreak } from './magic';
 import { CONJURE, type SummonState } from './conjure';
 
 export interface Species {
@@ -119,6 +120,7 @@ export interface CreatureHost {
   petFoe?(c: Creature, nid: number): { x: number; y: number } | null;
   petStrikesFoe?(c: Creature, nid: number): void;
   petHurt?(c: Creature, dmg: number, from: PlayerView): boolean;
+  unbound?(c: Creature): void;   // QA III #506: a wound broke its bind (told to everyone in view as combat { k: 'unbind' })
   /* MP-05-06b, the summons (conjure.ts): a wild summon's next victim (a creature's or its caster's nid, 0: none), whether that victim
      still counts, and a summon's blow ('melee') or bolt ('ranged') at a creature or at its caster (resolved by the world) */
   conjuredPick?(c: Creature): number;
@@ -158,7 +160,7 @@ export interface Creature {
   /* MP-05-02 (weapon procs, SF.PROC): timed statuses and bleeds a character's weapon left on it (wfx), its crowd-control
      diminishing returns (ccr), until when a Paralyzing Blow holds it and a Hamstring slows it (on this population's clock), and
      the cooldowns of the weapon it fights with (SF.MON_WPN). Not saved: all of it lasts seconds. */
-  wfx?: any; ccr?: any; rootUntil?: number; slowUntil?: number; pcd?: any;
+  wfx?: any; ccr?: any; rootUntil?: number; pinUntil?: number; slowUntil?: number; pcd?: any;
   movedAt?: number;   // MP-05-02b: when it last moved (population clock): the scimitar's moving cut (game.js t.movedAt)
   /* MP-05-06b: Inflict Poison (SF.poisonOnto on the population's clock; src: the caster's nid). Not saved: it lasts seconds. */
   poison?: { tier: number; ticks: number; next: number; src: number };
@@ -981,6 +983,7 @@ export class Population {
     if (from && from.nid) { const st = c.ghStruck || (c.ghStruck = new Map()); st.set(from.nid, this.t); const o = (from as unknown as Creature).pet && this.host.petOwner ? this.host.petOwner(from as unknown as Creature) : null; if (o) st.set(o.nid, this.t); }   // the Greenhand's self-defence (held)
     this.reveal(c);   // MP-04-04c (game.js damageMon, provoke): any blow or spell, even one that does nothing, brings it out
     c.pacified = 0;   // MP-05-08c (game.js damageMon): any harm ends Peacemaking
+    if (dmg > 0 && bindBreak(c.mg || (c.mg = {}), c, this.t) && this.host.unbound) this.host.unbound(c);   // QA III #506 (game.js damageMon): a wound breaks a bind, not a Paralyzing Blow's hold
     c.hp -= dmg;
     if (c.hp <= 0) { c.hp = 0; c.dead = true; this.stats.killed++; this.remove(c, true); return true; }   // dies once; the spawner refills at its pace
     const d = c.d;

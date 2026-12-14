@@ -51,13 +51,14 @@ const setSkill = (a: Actor, k: string, v: number) => { a.ch.skills[k] = Object.a
 const fixed = (v: number) => () => v;
 /* the spot a map of seed 7 points at in this world, and where its digger stands */
 const PROBE = new World(T, opts()); const POP = PROBE.openRealm(REALM, false)!;
-const SPOT = mapSpot(7, T.world, RES.pockets, (x, y) => POP.prot(x, y));
+const SPOT = mapSpot(7, T.world, RES.pockets, (x, y) => POP.prot(x, y))!;
 function beside(x: number, y: number) {
   for (const [dx, dy] of [[0, 1.2], [1.2, 0], [0, -1.2], [-1.2, 0], [1, 1], [-1, 1], [1, -1], [-1, -1]]) { const px = x + .5 + dx, py = y + .5 + dy; if (COL.canStand(T.world, px, py)) return { x: px, y: py }; }
   throw new Error('nowhere to stand beside ' + x + ',' + y);
 }
 function atSpot(w: World, lvl = 3) {
   const at = beside(SPOT.x, SPOT.y), a = join(w, 'Nim', at.x, at.y);
+  setSkill(a, 'mining', 110);   // #506: digging is a Mining check by level (SK.digWindow, at most 60-110), as offline
   const map = give(a, 'tmap', 1, { level: lvl, seed: 7, tx: SPOT.x, ty: SPOT.y, decoded: true }); give(a, 'pickaxe');
   return { a, map };
 }
@@ -72,7 +73,7 @@ test('protocol: decode names a map, dig may name one, neither takes anything els
 test('a map points at open, walkable wilderness: decided by its seed, never protected ground, a stair or a dungeon level', () => {
   const prot = (x: number, y: number) => POP.prot(x, y);
   for (let seed = 1; seed < 60; seed++) {
-    const s = mapSpot(seed, T.world, RES.pockets, prot);
+    const s = mapSpot(seed, T.world, RES.pockets, prot)!;
     assert.deepEqual(mapSpot(seed, T.world, RES.pockets, prot), s, 'the same seed, the same spot');
     assert.ok(COL.canStand(T.world, s.x + .5, s.y + .5) && !COL.stairAt(T.world, s.x + .5, s.y + .5) && !prot(s.x + .5, s.y + .5) && !inPocket(RES.pockets, s.x, s.y), JSON.stringify(s));
   }
