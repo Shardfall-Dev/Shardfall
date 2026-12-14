@@ -126,57 +126,57 @@ SF.ARCHERY = { range: 10, aim: .5, flight: 1, drift: .3 };   // default range 10
    docs/combat/WEAPON_V1_1_BALANCE.md. Types: S slash, P pierce, C crush, H chop, in tenths. */
 SF.WEAPON_ROWS = [
   // id               name                  sk hd  lo  hi  int  str  kg   gp   proc            ppm  types     fam         rig            mat     hp
-  ['broadsword',      'Broadsword',         'S', 1, 15, 21, 2.8, 35, 3.0,  70, 'precision',    3,   'S8P2',   'Sword',    'broadsword',  'metal', 100, { atk: 5, def: 5 }, 'Balanced attack and defence: +5 attack and +5 defence skill.'],
-  ['sword',           'Longsword',          'S', 1, 16, 23, 3.0, 40, 2.5,  70, 'riposte',      2.5, 'S7P3',   'Sword',    'sword',       'metal',  90, { riposteMul: .65 }, 'Improved counterattack: Riposte deals 65% instead of 50%.'],
-  ['vikingsword',     'Viking Sword',       'S', 1, 19, 27, 3.5, 50, 3.5,  85, 'crushing',     2,   'S8H2',   'Sword',    'broadsword',  'metal', 100, { parryShield: 3 }, 'Shield compatibility: +3% parry chance with a shield.'],
-  ['katana',          'Katana',             'S', 1, 11, 17, 2.2, 25, 2.5,  80, 'doublestrike', 2,   'S9P1',   'Sword',    'katana',      'metal',  90, { missRecover: .15 }, 'Fast recovery: after a miss the next swing is ready 15% sooner.'],
-  ['scimitar',        'Scimitar',           'S', 1, 13, 20, 2.6, 30, 2.5,  70, 'bleeding',     3,   'S10',    'Sword',    'katana',      'metal',  90, { moveHit: .1 }, 'Cuts on the move: +10% hit chance against a target that moved in the last second.'],
-  ['cutlass',         'Cutlass',            'S', 1, 12, 18, 2.4, 25, 2.5,  60, 'riposte',      3,   'S9P1',   'Sword',    'sword',       'metal',  85, { parryShield: 5, wParry: 5 }, 'Improved parrying: +5% parry chance with a shield; parries with the blade alone (AR 5, half chance).'],
-  ['boneharvester',   'Bone Harvester',     'S', 1, 15, 22, 2.9, 35, 3.0,  80, 'deepwound',    2.5, 'S8H2',   'Sword',    'sword',       'metal',  90, { deepBleed: .15 }, 'Increased bleeding: a Deep Wound also bleeds 15% of the hit over 6 s.'],
-  ['crescentblade',   'Crescent Blade',     'S', 2, 18, 27, 3.4, 45, 4.0, 100, 'cleave',       3,   'S8H2',   'Glaive',   'greatsword',  'metal',  90, { arc: .15 }, 'Wide arc: every hit also strikes one adjacent foe for 15%.'],
-  ['axe',             'Axe',                'S', 2, 18, 26, 3.2, 40, 4.0,  70, 'crushing',     2.5, 'H8S2',   'Glaive',   'axe',         'metal', 110, { hpMul: 1.2 }, 'Balanced chopping: 20% more durability.'],
+  ['broadsword',      'Broadsword',         'S', 1, 15, 23, 2.8, 35, 3.0,  70, 'precision',    3,   'S8P2',   'Sword',    'broadsword',  'metal', 100, { atk: 5, def: 5 }, 'Balanced attack and defence: +5 attack and +5 defence skill.'],
+  ['sword',           'Longsword',          'S', 1, 16, 24, 3.0, 40, 2.5,  70, 'riposte',      2.5, 'S7P3',   'Sword',    'sword',       'metal',  90, { riposteMul: .65 }, 'Improved counterattack: Riposte deals 65% instead of 50%.'],
+  ['vikingsword',     'Viking Sword',       'S', 1, 18, 25, 3.5, 50, 3.5,  85, 'crushing',     2,   'S8H2',   'Sword',    'broadsword',  'metal', 100, { parryShield: 3 }, 'Shield compatibility: +3% parry chance with a shield.'],
+  ['katana',          'Katana',             'S', 1, 13, 17, 2.2, 25, 2.5,  80, 'doublestrike', 2,   'S9P1',   'Sword',    'katana',      'metal',  90, { missRecover: .15, gap: .1 }, 'Fast recovery: after a miss the next swing is ready 15% sooner. A keen edge: armour takes at most 65% of a blow.'],
+  ['scimitar',        'Scimitar',           'S', 1, 13, 22, 2.6, 30, 2.5,  70, 'bleeding',     3,   'S10',    'Sword',    'katana',      'metal',  90, { moveHit: .1, gap: .1 }, 'Cuts on the move: +10% hit chance against a target that moved in the last second. A curved edge slips past plates: armour takes at most 65% of a blow.'],
+  ['cutlass',         'Cutlass',            'S', 1, 11, 22, 2.4, 25, 2.5,  60, 'riposte',      3,   'S9P1',   'Sword',    'sword',       'metal',  85, { parryShield: 5, wParry: 5, gap: .1 }, 'Improved parrying: +5% parry chance with a shield; parries with the blade alone (AR 5, half chance). A short heavy blade: armour takes at most 65% of a blow.'],
+  ['boneharvester',   'Bone Harvester',     'S', 1, 15, 25, 2.9, 35, 3.0,  80, 'deepwound',    2.5, 'S8H2',   'Sword',    'sword',       'metal',  90, { deepBleed: .3 }, 'Increased bleeding: a Deep Wound also bleeds 30% of the hit over 6 s.'],
+  ['crescentblade',   'Crescent Blade',     'S', 2, 18, 28, 3.4, 45, 4.0, 100, 'cleave',       3,   'S8H2',   'Glaive',   'greatsword',  'metal',  90, { arc: .3 }, 'Wide arc: every hit also strikes one adjacent foe for 30%.'],
+  ['axe',             'Axe',                'S', 2, 17, 24, 3.2, 40, 4.0,  70, 'crushing',     2.5, 'H8S2',   'Glaive',   'axe',         'metal', 110, { hpMul: 1.2 }, 'Balanced chopping: 20% more durability.'],
   ['battleaxe',       'Battle Axe',         'S', 2, 21, 30, 3.8, 55, 4.0,  85, 'shielddisrupt',3,   'H9S1',   'Glaive',   'battleaxe',   'metal',  80, { shieldPress: 5 }, 'Shield pressure: the target parries 5% less often.'],
-  ['doubleaxe',       'Double Axe',         'S', 2, 22, 32, 4.0, 60, 4.5, 100, 'cleave',       3,   'H10',    'Glaive',   'doubleaxe',   'metal',  90, { cleaveMul: .5 }, 'Improved secondary damage: Cleave carries 50% instead of 35%.'],
-  ['executionersaxe', "Executioner's Axe",  'S', 2, 24, 35, 4.3, 65, 4.5, 110, 'deepwound',    2,   'H10',    'Glaive',   'battleaxe',   'metal',  90, { wounded: .15 }, 'Bonus against the wounded: +15% damage to targets under 35% health.'],
-  ['largebattleaxe',  'Large Battle Axe',   'S', 2, 24, 34, 4.5, 70, 5.0, 115, 'crushing',     2.5, 'H10',    'Glaive',   'doubleaxe',   'metal',  90, {}, 'High individual hit damage (its damage range is the innate).'],
-  ['twohandedaxe',    'Two-Handed Axe',     'S', 2, 23, 33, 4.1, 60, 4.5, 100, 'armourdent',   3,   'H10',    'Glaive',   'battleaxe',   'metal',  90, { armorWear: 2 }, 'Improved armour damage: twice the wear on the armour it strikes.'],
-  ['hatchet',         'Hatchet',            'S', 1, 10, 16, 2.2, 20, 1.5,  20, 'bleeding',     3,   'H8S2',   'Sword',    'hatchet',     'metal',  80, { lowStam: 1 }, 'Low stamina cost. Still a lumberjacking tool.'],
-  ['pickaxe',         'Pickaxe',            'S', 2, 16, 24, 3.3, 40, 2.5,  24, 'armourpierce', 2.5, 'P7C3',   'Hammer',   'pickaxe',     'metal',  60, { arPen: .1 }, 'Innate armour penetration: ignores 10% of armour. Still a mining tool.'],
-  ['bardiche',        'Bardiche',           'S', 2, 24, 34, 4.2, 65, 5.0, 100, 'cleave',       3,   'H8P2',   'Glaive',   'bardiche',    'metal',  90, {}, 'Extended reach: a polearm, strikes from 2 tiles.', { reach: 2 }],
-  ['glaive',          'Halberd',            'S', 2, 25, 37, 4.8, 75, 4.0, 110, 'concussion',   2.5, 'H7P3',   'Glaive',   'halberd',     'metal',  80, { opening: .2 }, 'Strong opening: +20% on the first hit against a foe you have not struck in 10 s. Reach 2 tiles.', { reach: 2 }],
-  ['scythe',          'Scythe',             'S', 2, 20, 29, 3.8, 50, 5.0,  80, 'hamstring',    3,   'S8P2',   'Glaive',   'bardiche',    'metal',  90, { arc: .15 }, 'Wide arc: every hit also strikes one adjacent foe for 15%. Reach 2 tiles.', { reach: 2 }],
-  ['dagger',          'Dagger',             'F', 1,  7, 12, 1.7, 10, 0.8,  30, 'precision',    3.5, 'P8S2',   'Dagger',   'dagger',      'metal',  50, { lowStam: 1, charges: 2 }, 'Poison compatibility (+2 venom charges) and low stamina cost.'],
-  ['kryss',           'Kryss',              'F', 1, 11, 17, 2.2, 20, 1.0,  70, 'armourpierce', 3,   'P10',    'Dagger',   'kryss',       'metal',  90, { pierceMul: 1.05 }, 'Improved piercing damage: +5%.'],
-  ['warfork',         'War Fork',           'F', 1, 13, 20, 2.6, 35, 4.0,  70, 'bleeding',     3,   'P10',    'Glaive',   'shortspear',  'metal',  90, { arPenMetal: .1 }, 'Armour gap attacks: ignores 10% of chain, ring and plate armour.'],
-  ['shortspear',      'Short Spear',        'F', 2, 15, 22, 2.8, 30, 3.0,  60, 'hamstring',    3,   'P10',    'Glaive',   'shortspear',  'metal',  80, {}, 'Fast reach attacks: strikes from 2 tiles.', { reach: 2 }],
-  ['spear',           'Spear',              'F', 2, 19, 28, 3.6, 45, 3.5,  65, 'paralyzing',   2,   'P10',    'Glaive',   'spear',       'metal',  80, {}, 'Reach and spacing: strikes from 2 tiles.', { reach: 2 }],
-  ['pike',            'Pike',               'F', 2, 20, 30, 4.0, 50, 5.0,  90, 'paralyzing',   2.5, 'P10',    'Glaive',   'spear',       'metal',  80, {}, 'Maximum melee reach: strikes from 3 tiles.', { reach: 3 }],
+  ['doubleaxe',       'Double Axe',         'S', 2, 22, 32, 4.0, 60, 4.5, 100, 'cleave',       3,   'H10',    'Glaive',   'doubleaxe',   'metal',  90, { cleaveMul: .6 }, 'Improved secondary damage: Cleave carries 60% instead of 35%.'],
+  ['executionersaxe', "Executioner's Axe",  'S', 2, 24, 32, 4.3, 65, 4.5, 110, 'deepwound',    2,   'H10',    'Glaive',   'battleaxe',   'metal',  90, { wounded: .15 }, 'Bonus against the wounded: +15% damage to targets under 35% health.'],
+  ['largebattleaxe',  'Large Battle Axe',   'S', 2, 23, 34, 4.5, 70, 5.0, 115, 'crushing',     2.5, 'H10',    'Glaive',   'doubleaxe',   'metal',  90, {}, 'High individual hit damage (its damage range is the innate).'],
+  ['twohandedaxe',    'Two-Handed Axe',     'S', 2, 23, 32, 4.1, 60, 4.5, 100, 'armourdent',   3,   'H10',    'Glaive',   'battleaxe',   'metal',  90, { armorWear: 2 }, 'Improved armour damage: twice the wear on the armour it strikes.'],
+  ['hatchet',         'Hatchet',            'S', 1, 10, 17, 2.2, 15, 1.5,  20, 'bleeding',     3,   'H8S2',   'Sword',    'hatchet',     'metal',  80, { lowStam: 1 }, 'Low stamina cost. Still a lumberjacking tool.'],
+  ['pickaxe',         'Pickaxe',            'S', 2, 13, 22, 3.3, 35, 2.5,  24, 'armourpierce', 2.5, 'P7C3',   'Hammer',   'pickaxe',     'metal',  60, { arPen: .2 }, 'Innate armour penetration: its spike ignores 20% of armour. Still a mining tool.'],
+  ['bardiche',        'Bardiche',           'S', 2, 23, 33, 4.2, 65, 5.0, 100, 'cleave',       3,   'H8P2',   'Glaive',   'bardiche',    'metal',  90, {}, 'Extended reach: a polearm, strikes from 2 tiles.', { reach: 2 }],
+  ['glaive',          'Halberd',            'S', 2, 23, 35, 4.8, 75, 4.0, 110, 'concussion',   2.5, 'H7P3',   'Glaive',   'halberd',     'metal',  80, { opening: .2 }, 'Strong opening: +20% on the first hit against a foe you have not struck in 10 s. Reach 2 tiles.', { reach: 2 }],
+  ['scythe',          'Scythe',             'S', 2, 19, 30, 3.8, 50, 5.0,  80, 'hamstring',    3,   'S8P2',   'Glaive',   'bardiche',    'metal',  90, { arc: .3 }, 'Wide arc: every hit also strikes one adjacent foe for 30%. Reach 2 tiles.', { reach: 2 }],
+  ['dagger',          'Dagger',             'F', 1,  7, 15, 1.7, 10, 0.8,  30, 'precision',    3.5, 'P8S2',   'Dagger',   'dagger',      'metal',  50, { lowStam: 1, charges: 2, gap: .2 }, 'Poison compatibility (+2 venom charges), low stamina cost, and it finds the gaps: armour takes at most 60% of a blow.'],
+  ['kryss',           'Kryss',              'F', 1,  9, 19, 2.2, 20, 1.0,  70, 'armourpierce', 3,   'P10',    'Dagger',   'kryss',       'metal',  90, { pierceMul: 1.1 }, 'Improved piercing damage: +10%.'],
+  ['warfork',         'War Fork',           'F', 1, 13, 21, 2.6, 35, 4.0,  70, 'bleeding',     3,   'P10',    'Glaive',   'shortspear',  'metal',  90, { arPenMetal: .3 }, 'Armour gap attacks: ignores 30% of chain, ring and plate armour.'],
+  ['shortspear',      'Short Spear',        'F', 2, 15, 24, 2.8, 30, 3.0,  60, 'hamstring',    3,   'P10',    'Glaive',   'shortspear',  'metal',  80, {}, 'Fast reach attacks: strikes from 2 tiles.', { reach: 2 }],
+  ['spear',           'Spear',              'F', 2, 19, 27, 3.6, 45, 3.5,  65, 'paralyzing',   2,   'P10',    'Glaive',   'spear',       'metal',  80, {}, 'Reach and spacing: strikes from 2 tiles.', { reach: 2 }],
+  ['pike',            'Pike',               'F', 2, 21, 30, 4.0, 50, 5.0,  90, 'paralyzing',   2.5, 'P10',    'Glaive',   'spear',       'metal',  80, {}, 'Maximum melee reach: strikes from 3 tiles.', { reach: 3 }],
   ['lance',           'Lance',              'F', 1, 19, 29, 4.0, 55, 6.0, 100, 'armourpierce', 2.5, 'P10',    'Glaive',   'spear',       'metal', 100, { mounted: .25 }, 'Mounted charge: +25% damage while you ride (UOR-5c).'],
-  ['doublestaff',     'Double Bladed Staff','F', 2, 17, 25, 3.2, 45, 3.5,  90, 'doublestrike', 2.5, 'S5P5',   'Glaive',   'quarterstaff','metal',  90, { lowStam: 1 }, 'Efficient consecutive attacks: low stamina cost.'],
-  ['sai',             'Sai',                'F', 1,  9, 15, 2.0, 15, 1.0,  50, 'riposte',      3,   'P8C2',   'Dagger',   'dagger',      'metal',  60, { parryShield: 5, wParry: 6 }, 'Defensive parrying: +5% parry chance with a shield; parries with the sai alone (AR 6, half chance).'],
-  ['club',            'Club',               'M', 1, 10, 16, 2.3, 15, 3.0,  15, 'staminadrain', 3.5, 'C10',    'Hammer',   'club',        'wood',   60, { lowStam: 1 }, 'Cheap, and a low stamina cost.', { mace: true }],
-  ['mace',            'Mace',               'M', 1, 14, 21, 2.8, 30, 3.0,  60, 'crushing',     2.5, 'C10',    'Hammer',   'mace',        'metal',  70, { reliable: 1 }, 'Reliable against armour: damage is the average of two rolls.', { mace: true }],
-  ['maul',            'Maul',               'M', 1, 17, 25, 3.3, 45, 5.0,  70, 'armourdent',   3,   'C10',    'Hammer',   'maul',        'metal',  80, { armorWear: 1.5 }, 'Heavy armour pressure: 50% more wear on the armour it strikes.', { mace: true }],
-  ['warmace',         'War Mace',           'M', 1, 19, 27, 3.5, 50, 5.5,  85, 'crushing',     3,   'C10',    'Hammer',   'mace',        'metal',  90, { crushMul: .1 }, 'Heavy impact: Crushing Blow adds 60% instead of 50%.', { mace: true }],
-  ['hammer',          'War Hammer',         'M', 2, 23, 33, 4.5, 75, 3.2,  75, 'crushing',     3,   'C10',    'Hammer',   'warhammer',   'metal', 110, { arPen: .15 }, 'Heavy armour penetration: ignores 15% of armour.', { mace: true }],
+  ['doublestaff',     'Double Bladed Staff','F', 2, 17, 25, 3.2, 45, 3.5,  90, 'doublestrike', 2.5, 'S5P5',   'Glaive',   'quarterstaff','metal',  90, { lowStam: 1, wParry: 6 }, 'Efficient consecutive attacks: low stamina cost; parries with the staff alone (AR 6, half chance).'],
+  ['sai',             'Sai',                'F', 1,   9, 18, 2.0, 15, 1.0,  50, 'riposte',      3,   'P8C2',   'Dagger',   'dagger',      'metal',  60, { parryShield: 5, wParry: 6, gap: .1 }, 'Defensive parrying: +5% parry chance with a shield; parries with the sai alone (AR 6, half chance); armour takes at most 70% of a blow.'],
+  ['club',            'Club',               'M', 1, 11, 19, 2.3, 15, 3.0,  15, 'staminadrain', 3.5, 'C10',    'Hammer',   'club',        'wood',   60, { lowStam: 1 }, 'Cheap, and a low stamina cost.', { mace: true }],
+  ['mace',            'Mace',               'M', 1, 14, 22, 2.8, 30, 3.0,  60, 'crushing',     2.5, 'C10',    'Hammer',   'mace',        'metal',  70, { reliable: 1 }, 'Reliable against armour: damage is the average of two rolls.', { mace: true }],
+  ['maul',            'Maul',               'M', 1, 18, 23, 3.3, 45, 5.0,  70, 'armourdent',   3,   'C10',    'Hammer',   'maul',        'metal',  80, { armorWear: 1.5 }, 'Heavy armour pressure: 50% more wear on the armour it strikes.', { mace: true }],
+  ['warmace',         'War Mace',           'M', 1, 16, 25, 3.5, 50, 5.5,  85, 'crushing',     3,   'C10',    'Hammer',   'mace',        'metal',  90, { crushMul: .1 }, 'Heavy impact: Crushing Blow adds 60% instead of 50%.', { mace: true }],
+  ['hammer',          'War Hammer',         'M', 2, 20, 30, 4.5, 75, 3.2,  75, 'crushing',     3,   'C10',    'Hammer',   'warhammer',   'metal', 110, { arPen: .1 }, 'Heavy armour penetration: ignores 10% of armour.', { mace: true }],
   ['waraxe',          'War Axe',            'M', 1, 17, 25, 3.3, 45, 3.3,  75, 'armourpierce', 2.5, 'H5C5',   'Sword',    'axe',         'metal',  80, {}, 'Mixed chopping and crushing: half chop, half crush.'],
-  ['hammerpick',      'Hammer Pick',        'M', 1, 16, 24, 3.2, 40, 4.0,  75, 'armourdent',   3,   'P5C5',   'Hammer',   'warhammer',   'metal',  90, { arPen: .15 }, 'High armour penetration: ignores 15% of armour.'],
-  ['scepter',         'Scepter',            'M', 1, 12, 19, 2.6, 25, 3.0,  75, 'stagger',      2.5, 'C10',    'Hammer',   'mace',        'metal',  90, { def: 5 }, 'Defensive efficiency: +5 defence skill.', { mace: true }],
-  ['blackstaff',      'Black Staff',        'M', 2, 16, 24, 3.1, 35, 3.0,  50, 'doublestrike', 2.5, 'C10',    'Glaive',   'staff',       'wood',   80, { atk: 5 }, 'Offensive staff: +5 attack skill.'],
-  ['gnarledstaff',    'Gnarled Staff',      'M', 2, 12, 19, 2.7, 20, 3.0,  40, 'concussion',   2,   'C10',    'Glaive',   'staff',       'wood',   80, { def: 5 }, 'Defensive caster hybrid: +5 defence skill.'],
-  ['quarterstaff',    'Quarter Staff',      'M', 2, 13, 20, 2.6, 25, 3.0,  30, 'riposte',      3,   'C10',    'Glaive',   'quarterstaff','wood',   80, { wParry: 8 }, 'Parrying without a shield: the staff parries (AR 8, half chance).'],
-  ['crook',           "Shepherd's Crook",   'M', 2,  9, 15, 2.2, 15, 2.0,  15, 'hamstring',    3,   'C10',    'Glaive',   'staff',       'wood',   60, {}, 'Defensive spacing: strikes from 2 tiles. Still the Herding tool.', { reach: 2 }],
-  ['tetsubo',         'Tetsubo',            'M', 2, 24, 35, 4.3, 70, 6.0, 110, 'staminadrain', 3,   'C10',    'Hammer',   'maul',        'metal', 100, { drainMul: 1.5 }, 'Increased stamina damage: its stamina drains are 50% stronger.', { mace: true }],
-  ['shortbow',        'Bow',                'A', 2, 15, 23, 3.0, 25, 1.0,  60, 'precision',    3,   'P10',    'Shortbow', 'bow',         'wood',   60, { aim: .35 }, 'Short movement recovery: aims in 0.35 s instead of 0.5 s.', { ammo: 'arrow', range: 9 }],
-  ['compositebow',    'Composite Bow',      'A', 2, 19, 28, 3.6, 40, 1.5, 100, 'armourpierce', 2.5, 'P10',    'Shortbow', 'longbow',     'wood',   80, {}, 'Increased effective range: 10 tiles.', { ammo: 'arrow', range: 10 }],
-  ['crossbow',        'Crossbow',           'A', 2, 21, 30, 4.0, 35, 3.5,  95, 'armourpierce', 3,   'P10',    'Crossbow', 'crossbow',    'wood',   80, { arPen: .1 }, 'Improved armour penetration: ignores 10% of armour.', { ammo: 'bolt', range: 10 }],
-  ['heavycrossbow',   'Heavy Crossbow',     'A', 2, 26, 39, 5.4, 65, 4.5, 140, 'crushing',     2.5, 'P10',    'Crossbow', 'heavycrossbow','wood', 100, {}, 'Maximum ranged burst (its damage and 12-tile range are the innate).', { ammo: 'bolt', range: 12 }],
-  ['repeatingcrossbow','Repeating Crossbow','A', 2, 11, 16, 1.9, 30, 3.5, 110, 'doublestrike', 2,   'P10',    'Crossbow', 'crossbow',    'wood',   80, {}, 'Fast attack interval (its 1.9 s interval is the innate); 7-tile range.', { ammo: 'bolt', range: 7 }],
-  ['cleaver',         'Cleaver',            'S', 1, 10, 17, 2.4, 20, 1.5,  25, 'bleeding',     3,   'H8S2',   'Sword',    'hatchet',     'metal',  60, { light: .1 }, 'Light armour slashing: +10% against cloth, leather and the unarmoured.'],
-  ['butcherknife',    'Butcher Knife',      'S', 1,  8, 14, 2.0, 15, 0.8,  15, 'bleeding',     3.5, 'S8P2',   'Dagger',   'dagger',      'metal',  50, { charges: 2 }, 'Poison compatibility: +2 venom charges.'],
-  ['knife',           'Skinning Knife',     'S', 1,  7, 12, 1.8, 10, 0.3,   8, 'precision',    3.5, 'S7P3',   'Dagger',   'dagger',      'metal',  40, { beast: .15 }, 'Bonus against beasts: +15% damage to animals. Still the skinning tool.'] ];
+  ['hammerpick',      'Hammer Pick',        'M', 1, 17, 23, 3.2, 40, 4.0,  75, 'armourdent',   3,   'P5C5',   'Hammer',   'warhammer',   'metal',  90, { arPen: .15 }, 'High armour penetration: ignores 15% of armour.'],
+  ['scepter',         'Scepter',            'M', 1, 13, 22, 2.6, 25, 3.0,  75, 'stagger',      2.5, 'C10',    'Hammer',   'mace',        'metal',  90, { def: 5 }, 'Defensive efficiency: +5 defence skill.', { mace: true }],
+  ['blackstaff',      'Black Staff',        'M', 2, 15, 24, 3.1, 35, 3.0,  50, 'doublestrike', 2.5, 'C10',    'Glaive',   'staff',       'wood',   80, { atk: 5 }, 'Offensive staff: +5 attack skill.'],
+  ['gnarledstaff',    'Gnarled Staff',      'M', 2, 14, 21, 2.7, 20, 3.0,  40, 'concussion',   2,   'C10',    'Glaive',   'staff',       'wood',   80, { def: 5 }, 'Defensive caster hybrid: +5 defence skill.'],
+  ['quarterstaff',    'Quarter Staff',      'M', 2, 13, 22, 2.6, 25, 3.0,  30, 'riposte',      3,   'C10',    'Glaive',   'quarterstaff','wood',   80, { wParry: 8 }, 'Parrying without a shield: the staff parries (AR 8, half chance).'],
+  ['crook',           "Shepherd's Crook",   'M', 2,  10, 16, 2.2, 15, 2.0,  15, 'hamstring',    3,   'C10',    'Glaive',   'staff',       'wood',   60, {}, 'Defensive spacing: strikes from 2 tiles. Still the Herding tool.', { reach: 2 }],
+  ['tetsubo',         'Tetsubo',            'M', 2, 22, 31, 4.3, 70, 6.0, 110, 'staminadrain', 3,   'C10',    'Hammer',   'maul',        'metal', 100, { drainMul: 1.5 }, 'Increased stamina damage: its stamina drains are 50% stronger.', { mace: true }],
+  ['shortbow',        'Bow',                'A', 2, 15, 24, 3.0, 25, 1.0,  60, 'precision',    3,   'P10',    'Shortbow', 'bow',         'wood',   60, { aim: .35 }, 'Short movement recovery: aims in 0.35 s instead of 0.5 s.', { ammo: 'arrow', range: 9 }],
+  ['compositebow',    'Composite Bow',      'A', 2, 19, 26, 3.6, 40, 1.5, 100, 'armourpierce', 2.5, 'P10',    'Shortbow', 'longbow',     'wood',   80, {}, 'Increased effective range: 10 tiles.', { ammo: 'arrow', range: 10 }],
+  ['crossbow',        'Crossbow',           'A', 2, 20, 29, 4.0, 35, 3.5,  95, 'armourpierce', 3,   'P10',    'Crossbow', 'crossbow',    'wood',   80, { arPen: .1 }, 'Improved armour penetration: ignores 10% of armour.', { ammo: 'bolt', range: 10 }],
+  ['heavycrossbow',   'Heavy Crossbow',     'A', 2, 24, 38, 5.4, 65, 4.5, 140, 'crushing',     2.5, 'P10',    'Crossbow', 'heavycrossbow','wood', 100, {}, 'Maximum ranged burst (its damage and 12-tile range are the innate).', { ammo: 'bolt', range: 12 }],
+  ['repeatingcrossbow','Repeating Crossbow','A', 2, 11, 17, 1.9, 30, 3.5, 110, 'doublestrike', 2,   'P10',    'Crossbow', 'crossbow',    'wood',   80, { gap: .1 }, 'Fast attack interval (its 1.9 s interval is the innate); close bolts find the gaps: armour takes at most 65% of a bolt. 7-tile range.', { ammo: 'bolt', range: 7 }],
+  ['cleaver',         'Cleaver',            'S', 1,  10, 22, 2.4, 20, 1.5,  25, 'bleeding',     3,   'H8S2',   'Sword',    'hatchet',     'metal',  60, { light: .2 }, 'Light armour slashing: +20% against cloth and leather armour.'],
+  ['butcherknife',    'Butcher Knife',      'S', 1,  9, 17, 2.0, 15, 0.8,  15, 'bleeding',     3.5, 'S8P2',   'Dagger',   'dagger',      'metal',  50, { charges: 2, gap: .15 }, 'Poison compatibility: +2 venom charges. Finds the gaps: armour takes at most 65% of a blow.'],
+  ['knife',           'Skinning Knife',     'S', 1,  9, 12, 1.8, 10, 0.3,   8, 'precision',    3.5, 'S7P3',   'Dagger',   'dagger',      'metal',  40, { beast: .25, gap: .1 }, 'Bonus against beasts: +25% damage to animals; armour takes at most 70% of a blow. Still the skinning tool.'] ];
 SF.INNATE_KEYS = ['atk', 'def', 'parryShield', 'wParry', 'arPen', 'arPenMetal', 'light', 'pierceMul', 'reliable', 'wounded', 'opening', 'arc', 'armorWear', 'shieldPress',
-  'missRecover', 'aim', 'drainMul', 'beast', 'charges', 'crushMul', 'cleaveMul', 'riposteMul', 'deepBleed', 'hpMul', 'lowStam', 'moveHit', 'mounted'];
+  'missRecover', 'aim', 'drainMul', 'beast', 'charges', 'crushMul', 'cleaveMul', 'riposteMul', 'deepBleed', 'hpMul', 'lowStam', 'moveHit', 'mounted', 'gap'];
 SF.WEAPON_SKILL_CODE = { S: 'swordsmanship', F: 'fencing', M: 'macefighting', A: 'archery', W: 'wrestling' };
 SF.DMG_TYPES = { S: 'slash', P: 'pierce', C: 'crush', H: 'chop' };
 SF.parseTypes = s => { const o = { slash: 0, pierce: 0, crush: 0, chop: 0 }; for (const [, k, n] of s.matchAll(/([SPCH])(\d+)/g)) o[SF.DMG_TYPES[k]] += +n / 10; return o; };
@@ -204,14 +204,25 @@ SF.POINT_BLANK = { melee: .9, ranged: 2, mul: .85 };   // long melee weapons clo
 SF.ARMOR_TYPE_MUL = {
   none: { slash: 1, pierce: 1, crush: 1, chop: 1 },
   cloth: { slash: 1.15, pierce: 1.10, crush: 1.00, chop: 1.15 }, leather: { slash: 1.05, pierce: 1.10, crush: .95, chop: 1.05 },
-  studded: { slash: .95, pierce: 1.05, crush: 1.00, chop: 1.00 }, chain: { slash: .80, pierce: 1.10, crush: 1.10, chop: .95 },
-  ring: { slash: .90, pierce: 1.00, crush: 1.10, chop: 1.00 }, plate: { slash: .75, pierce: .95, crush: 1.20, chop: 1.00 } };
+  studded: { slash: .95, pierce: 1.05, crush: 1.00, chop: 1.00 }, chain: { slash: .85, pierce: 1.10, crush: 1.05, chop: .95 },
+  ring: { slash: .90, pierce: 1.00, crush: 1.10, chop: 1.00 }, plate: { slash: .90, pierce: .95, crush: 1.10, chop: 1.00 } };   // v2: slash .75 → .90, crush 1.20 → 1.10 (the flat absorb tripled the gap)
 SF.ARMOR_CLASS_OF = { cloth: 'cloth', leather: 'leather', studded: 'studded', bone: 'studded', chain: 'chain', ringmail: 'ring', ring: 'ring', plate: 'plate', dragon: 'plate', dragonscale: 'plate' };
 SF.METAL_ARMOR = { chain: 1, ring: 1, plate: 1 };
-SF.TYPE_MUL_CAP = [.7, 1.35];                          // all damage-type and innate damage modifiers together stay inside this band
+SF.TYPE_MUL_CAP = [.7, 1.35];
+/* armour gaps (Weapon Balance v2): no suit is perfect, so armour takes at most 75 % of a weapon blow from a player-like fighter (a creature's
+   natural blow is unchanged); a point that finds the joints (inn.gap: the dagger, knives, kryss, sai) adds its own share on top */
+SF.WEAPON_GAP = .25;
+SF.weaponGap = w => SF.WEAPON_GAP + ((w && w.inn && w.inn.gap) || 0);                          // all damage-type and innate damage modifiers together stay inside this band
 SF.typeMul = (w, cls) => { const t = SF.ARMOR_TYPE_MUL[cls] || SF.ARMOR_TYPE_MUL.none; let m = 0; for (const k in w.types) m += w.types[k] * t[k] * (k === 'pierce' && w.inn && w.inn.pierceMul ? w.inn.pierceMul : 1); return m || 1; };
-/* metal damage bonus (spec §Materials): flat points added to the roll; wood has none. Durability keeps the existing SF.METALS multipliers. */
-SF.METAL_DMG = { iron: 0, dull_copper: 0, shadow_iron: 1, copper: 2, bronze: 3, golden: 3, agapite: 5, verite: 7, valorite: 9, mithril: 4 };
+/* material damage (Weapon Balance v2, docs/combat/WEAPON_BALANCE_V2.md §5): a share of the weapon's own roll, so a coloured metal or a rare
+   wood lifts a dagger and a halberd by the same proportion and the full-loot gear gap stays bounded. Metals follow their smithing gate,
+   woods their working gate; the top tier of each (valorite and mithril, heartwood, bloodwood and frostwood) is equal, and they differ in
+   durability and weight (SF.METALS, SF.WOODS). Durability keeps those multipliers. */
+SF.MAT_DMG = { iron: 0, dull_copper: .01, shadow_iron: .02, copper: .02, bronze: .03, golden: .03, agapite: .05, verite: .06, valorite: .08, mithril: .08,
+  pine: 0, oak: .02, ash: .04, yew: .05, heartwood: .08, bloodwood: .08, frostwood: .08 };
+SF.MAGIC_DMG = [0, .05, .10, .15, .20, .25];   // a magic weapon's damage level (Ruin … Doomwrought) → share of the roll (src/skills.js SK.magicDmg)
+/* the gear share an item adds to its roll: its material and its magic damage level (quality is SF.QUALITY_PCT, read by SF.rawDamage) */
+SF.gearPct = (it, o) => !it ? 0 : (SF.MAT_DMG[SF.matOf(it)] || 0) + (o && o.hideMagic ? 0 : it.magic && it.magic.k === 'dmg' ? SF.MAGIC_DMG[it.magic.l] || 0 : 0);
 // armor rating of the one body piece Shardfall has (UO body pieces: leather 13, chainmail 28, platemail 40); buckler AR 7
 SF.ARMOR_AR = { none: 0, cloth: 3, leather: 13, chain: 28, plate: 40 };
 SF.SHIELD_AR = { buckler: 7 };
@@ -236,7 +247,7 @@ SF.swingDelay = (stam, w, dex, maxStam) => {
 SF.rollDice = (d, rng) => { let t = d[2] || 0; for (let i = 0; i < d[0]; i++) t += 1 + Math.floor(rng() * d[1]); return t; };
 /* % of rolled damage dealt: 0.50 + Tactics/100 (Tactics page: Tactics + 50 %) + Anatomy/500 (0–20 %) + STR/500 (0–20 %) */
 SF.damageScale = o => .5 + clamp(0, 100, o.tactics || 0) / 100 + clamp(0, 100, o.anatomy || 0) / 500 + clamp(0, 100, o.str || 0) / 500;
-SF.QUALITY_DMG = { exceptional: 4, low: -4 };                      // Weapons page: exceptional listed+4, below average listed−4
+SF.QUALITY_PCT = { exceptional: .08, low: -.08 };                  // Weapon Balance v2: exceptional +8 % of the roll, poor −8 % (T2A had a flat ±4)
 SF.wearFactor = (cond, maxc) => cond === undefined ? 1 : clamp(0, 1, .5 + .5 * cond / (maxc || 100));   // 100 % condition → 100 %, 1 % → ~50 %
 SF.parryChance = (parry, braced) => clamp(0, 1, parry / 200 + (braced ? SF.BRACE_PARRY : 0));          // Parrying page: skill / 2 %
 SF.absorbRoll = (ar, rng) => ar <= 0 ? 0 : Math.ceil(ar / 2) + Math.floor(rng() * (ar - Math.ceil(ar / 2) + 1));   // 50–100 % of AR
@@ -246,7 +257,8 @@ SF.rollRange = (r, rng, o) => { let lo = r[0]; const hi = r[1]; if (o && o.preci
   return o && o.reliable ? Math.round((one() + one()) / 2) : one(); };
 SF.rawDamage = (o, rng) => {
   const roll = o.roll !== undefined ? o.roll : o.range ? SF.rollRange(o.range, rng, o) : SF.rollDice(o.dice, rng);
-  const base = roll + (SF.QUALITY_DMG[o.quality] || 0) + (o.bonus || 0);   // bonus: a magic weapon's damage level (src/skills.js SK.magicDmg)
+  // gear (v2): quality, material and magic level are shares of the roll (SF.QUALITY_PCT, SF.gearPct); bonus: flat points (tests, scenarios)
+  const base = (roll + (o.bonus || 0)) * (1 + (SF.QUALITY_PCT[o.quality] || 0) + (o.gear || 0));
   const scale = o.scale !== undefined ? o.scale : SF.damageScale(o);
   const wear = SF.wearFactor(o.cond, o.maxc);
   return { roll, base, scale, wear, value: Math.max(0, base) * scale * wear };
@@ -261,7 +273,7 @@ SF.mitigate = (value, d, rng) => {
   let v = value; const wp = !(d.shieldAR > 0) && d.wParry > 0, sar = d.shieldAR > 0 ? d.shieldAR : wp ? d.wParry : 0;
   if (sar > 0) { r.parryChance = clamp(0, 1, SF.parryChance(d.parry || 0, d.braced) * (wp ? .5 : 1) + (d.parryBonus || 0) / 100); if (rng() < r.parryChance) { r.parried = true; r.weaponParry = wp; r.shield = Math.min(v, SF.absorbRoll(sar, rng) * (d.shieldMul === undefined ? 1 : d.shieldMul)); v -= r.shield; } }
   const ar = d.arMul === undefined ? d.armorAR : Math.round(d.armorAR * d.arMul);
-  if (ar > 0 && v > 0) { r.armor = Math.min(v, SF.absorbRoll(ar, rng)); v -= r.armor; if (d.mace) r.armorWear = roundHalfUp(r.armor / 2); }
+  if (ar > 0 && v > 0) { r.armor = Math.min(v * (1 - clamp(0, 1, d.gap || 0)), SF.absorbRoll(ar, rng)); v -= r.armor; if (d.mace) r.armorWear = roundHalfUp(r.armor / 2); }   // gap (v2): a point that finds the joints, armour takes at most 1 − gap of the blow
   if (d.player) { v /= 2; r.halved = true; }
   r.final = Math.max(0, roundHalfUp(v)); return r;
 };
@@ -876,10 +888,10 @@ SF.VET = { range: 1.5, time: 3, heal: v => 10 + .35 * v };
 SF.weaponOf = it => SF.WEAPONS[it && SF.ITEMS[it.id] && SF.ITEMS[it.id].wpn] || null;
 /* the damage an item's swing carries before the wielder's skills: base range, plus quality (Poor -4, Exceptional +4) and the metal bonus.
    One helper for the tooltip, the comparison and the tests; the swing itself adds the same terms through SF.rawDamage. */
-SF.MAGIC_DMG = [0, 1, 3, 5, 7, 9];   // a magic weapon's damage level → added damage (src/skills.js SK.magicDmg reads this table)
-SF.itemDamage = (it, o) => { const w = SF.weaponOf(it); if (!w) return null; const q = SF.QUALITY_DMG[it.quality] || 0, m = SF.matOf(it), mb = (m && SF.METAL_DMG[m]) || 0;
+/* quality, material and magic are shares of the roll (v2): quality, metal, magic and add are those shares (0.1 = +10 %) */
+SF.itemDamage = (it, o) => { const w = SF.weaponOf(it); if (!w) return null; const q = SF.QUALITY_PCT[it.quality] || 0, m = SF.matOf(it), mb = (m && SF.MAT_DMG[m]) || 0;
   const mg = !(o && o.hideMagic) && it.magic && it.magic.k === 'dmg' ? SF.MAGIC_DMG[it.magic.l] || 0 : 0, add = q + mb + mg, wear = SF.wearFactor(it.cond, it.maxc);   // wear scales the final blow, exactly as in SF.rawDamage
-  const lo = Math.max(0, w.dmg[0] + add), hi = Math.max(0, w.dmg[1] + add);
+  const lo = Math.max(0, Math.round(w.dmg[0] * (1 + add) * 10) / 10), hi = Math.max(0, Math.round(w.dmg[1] * (1 + add) * 10) / 10);
   return { base: [w.dmg[0], w.dmg[1]], quality: q, metal: mb, metalName: m, magic: mg, wear, add, range: [lo, hi], worn: [lo * wear, hi * wear], avg: (lo + hi) / 2 * wear }; };
 SF.weaponSkillName = it => { const w = SF.weaponOf(it); return w ? SF.SKILL[w.skill].n : ''; };
 SF.BARD = { prep: 1.25, cd: 8, shared: 2, range: 8, lullaby: 5, provoke: 8 };   // legacy numbers; Discordance is SF.SK.BARD.discordFor / discordPct (SBX-15)

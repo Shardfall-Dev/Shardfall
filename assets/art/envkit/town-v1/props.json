@@ -82,6 +82,15 @@
   "src": "bench_stone_1",
   "w": 56
  },
+ "td_bench_stone_y": {
+  "col": [
+   0.28,
+   0.42
+  ],
+  "flip": true,
+  "src": "bench_stone_1",
+  "w": 56
+ },
  "td_bench_wood": {
   "col": [
    0.45,
@@ -137,6 +146,40 @@
   ],
   "src": "cask_rack_1",
   "w": 64
+ },
+ "td_chair_ne": {
+  "col": [
+   0.2,
+   0.2
+  ],
+  "src": "chair_ne_1",
+  "w": 30
+ },
+ "td_chair_nw": {
+  "col": [
+   0.2,
+   0.2
+  ],
+  "flip": true,
+  "src": "chair_ne_1",
+  "w": 30
+ },
+ "td_chair_se": {
+  "col": [
+   0.2,
+   0.2
+  ],
+  "flip": true,
+  "src": "chair_sw_1",
+  "w": 30
+ },
+ "td_chair_sw": {
+  "col": [
+   0.2,
+   0.2
+  ],
+  "src": "chair_sw_1",
+  "w": 30
  },
  "td_chicken_coop": {
   "col": [
@@ -217,6 +260,15 @@
   "src": "gallows_1",
   "w": 110
  },
+ "td_gazebo": {
+  "base": 0.2,
+  "col": [
+   0.8,
+   0.8
+  ],
+  "src": "gazebo_1",
+  "w": 160
+ },
  "td_grass_tuft": {
   "col": null,
   "shadow": false,
@@ -255,6 +307,25 @@
   "src": "hedge_box_1",
   "w": 56
  },
+ "td_hedge_x": {
+  "base": 0.22,
+  "col": [
+   0.3,
+   0.3
+  ],
+  "src": "hedge_long_1",
+  "w": 157
+ },
+ "td_hedge_y": {
+  "base": 0.22,
+  "col": [
+   0.3,
+   0.3
+  ],
+  "flip": true,
+  "src": "hedge_long_1",
+  "w": 157
+ },
  "td_herb_rack": {
   "col": [
    0.42,
@@ -278,6 +349,74 @@
   ],
   "src": "hitching_rail_1",
   "w": 64
+ },
+ "td_inn_chandelier": {
+  "col": null,
+  "src": "inn_chandelier_1",
+  "w": 40
+ },
+ "td_inn_fireplace": {
+  "col": [
+   0.8,
+   0.4
+  ],
+  "src": "inn_fireplace_1",
+  "w": 84
+ },
+ "td_inn_keg": {
+  "col": [
+   0.45,
+   0.35
+  ],
+  "src": "inn_keg_stand_1",
+  "w": 52
+ },
+ "td_inn_rug": {
+  "base": 0.5,
+  "col": null,
+  "src": "inn_rug_red_1",
+  "w": 104
+ },
+ "td_inn_settle": {
+  "col": [
+   0.55,
+   0.3
+  ],
+  "src": "inn_settle_1",
+  "w": 62
+ },
+ "td_inn_settle_e": {
+  "col": [
+   0.3,
+   0.55
+  ],
+  "flip": true,
+  "src": "inn_settle_1",
+  "w": 62
+ },
+ "td_inn_shelf_bottles": {
+  "col": [
+   0.4,
+   0.25
+  ],
+  "src": "inn_shelf_bottles_1",
+  "w": 46
+ },
+ "td_inn_table": {
+  "col": [
+   0.4,
+   0.3
+  ],
+  "src": "inn_table_laden_1",
+  "w": 52
+ },
+ "td_inn_table_long": {
+  "col": [
+   1.1,
+   0.4
+  ],
+  "src": "inn_table_long_laden_1",
+  "w": 112
  },
  "td_instruments": {
   "col": [
@@ -517,6 +656,15 @@
   "src": "stocks_1",
   "w": 60
  },
+ "td_sundial": {
+  "base": 0.2,
+  "col": [
+   0.5,
+   0.5
+  ],
+  "src": "sundial_1",
+  "w": 64
+ },
  "td_torch_post": {
   "col": [
    0.1,
@@ -606,107 +754,5 @@
   ],
   "src": "well_roofed_2",
   "w": 64
- },
- "td_chair_sw": {
-  "col": [
-   0.2,
-   0.2
-  ],
-  "src": "chair_sw_1",
-  "w": 30
- },
- "td_chair_se": {
-  "col": [
-   0.2,
-   0.2
-  ],
-  "src": "chair_sw_1",
-  "w": 30,
-  "flip": true
- },
- "td_chair_ne": {
-  "col": [
-   0.2,
-   0.2
-  ],
-  "src": "chair_ne_1",
-  "w": 30
- },
- "td_chair_nw": {
-  "col": [
-   0.2,
-   0.2
-  ],
-  "src": "chair_ne_1",
-  "w": 30,
-  "flip": true
- },
- "td_inn_table": {
-  "col": [
-   0.4,
-   0.3
-  ],
-  "src": "inn_table_laden_1",
-  "w": 52
- },
- "td_inn_table_long": {
-  "col": [
-   1.1,
-   0.4
-  ],
-  "src": "inn_table_long_laden_1",
-  "w": 112
- },
- "td_inn_shelf_bottles": {
-  "col": [
-   0.4,
-   0.25
-  ],
-  "src": "inn_shelf_bottles_1",
-  "w": 46
- },
- "td_inn_fireplace": {
-  "col": [
-   0.8,
-   0.4
-  ],
-  "src": "inn_fireplace_1",
-  "w": 84
- },
- "td_inn_keg": {
-  "col": [
-   0.45,
-   0.35
-  ],
-  "src": "inn_keg_stand_1",
-  "w": 52
- },
- "td_inn_rug": {
-  "col": null,
-  "src": "inn_rug_red_1",
-  "w": 104,
-  "base": 0.5
- },
- "td_inn_settle": {
-  "col": [
-   0.55,
-   0.3
-  ],
-  "src": "inn_settle_1",
-  "w": 62
- },
- "td_inn_chandelier": {
-  "col": null,
-  "src": "inn_chandelier_1",
-  "w": 40
- },
- "td_inn_settle_e": {
-  "col": [
-   0.3,
-   0.55
-  ],
-  "src": "inn_settle_1",
-  "w": 62,
-  "flip": true
  }
 }

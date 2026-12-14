@@ -69,7 +69,7 @@ with sync_playwright() as p:
     pg.fill('#gmq', ''); pg.click('[data-gm=tab][data-v=inspect]')
     kuid = pg.evaluate("__SF.P.pack.items.filter(i => i.id === 'katana').pop().uid"); pg.click(f'[data-gm=ins][data-v="{kuid}"]')
     r = pg.evaluate(ROWS); art = pg.evaluate(ART)
-    check('Damage' in r and 'base 11–17' in r['Damage'] and 'you ' in r['Damage'], f'[{tag}] the katana shows base, item and your damage', r.get('Damage'))
+    check('Damage' in r and 'base 13–17' in r['Damage'] and 'you ' in r['Damage'], f'[{tag}] the katana shows base, item and your damage', r.get('Damage'))
     check(art.get('world') in ('alias', 'own') and 'weapon_' in r.get('World sprite', ''), f'[{tag}] the katana resolves to a weapon sheet (own or stand-in)', [art, r.get('World sprite')])
     pg.click(f'[data-gm=inswear][data-v="{kuid}"]')
     check(pg.evaluate(f'__SF.P.equip.weapon && __SF.P.equip.weapon.uid === {kuid}'), f'[{tag}] Wear puts the katana in the main hand')

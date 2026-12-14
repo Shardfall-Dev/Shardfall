@@ -326,6 +326,9 @@ drawn adds no stow delay online yet.
 
 ## Veiled Identity and Borrowed Form (MP-05-06b)
 
+The disguise kit (SBX-6, `docs/design/DISGUISE_KITS.md`) shares Veiled Identity's state (`mg.disguise`, marked `kit`); casting
+either spell replaces a kit's face.
+
 `server/src/world/guise.ts` (pure) and `World.guise`; offline: `src/magic.js` effectOn `disguise` and `transformation`.
 
 - Both are cast on **yourself** (`cast { op: 'release', nid: yourself }`); naming anyone else keeps the spell held.

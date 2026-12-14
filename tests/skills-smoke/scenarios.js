@@ -112,7 +112,7 @@
   run('item identification: names a hidden magic property', () => { set('itemidentification', 50); const it = SF.newItem('kryss', 1, { cond: 100, magic: { k: 'dmg', l: 1 }, unid: true }); SF.addItem(P.pack, it); rng0(); P.task = { kind: 'appraise', item: it, label: 'Appraising', t0: S.GT, t1: S.GT + .1 }; step(.2);
     return { ok: !it.unid && /honed/.test(lastLog(1)[0]), unid: it.unid, log: lastLog(1) }; });   // UOR-7: Shardfall's own tier names
   run('magic damage reaches the blow', () => { const w = SF.newItem('kryss', 1, { cond: 100, maxc: 100, magic: { k: 'dmg', l: 5 } }); P.equip.weapon = w; const A = S.fighter(P); A.tactics = 50; A.anatomy = 0; A.str = 0;
-    const plain = S.SF.rawDamage({ dice: A.w.dice, roll: 10, tactics: 50 }, () => 0).value, magic = S.SF.rawDamage({ dice: A.w.dice, roll: 10, bonus: S.SF.SK.magicDmg(w), tactics: 50 }, () => 0).value; return { ok: magic > plain, plain, magic }; });
+    const plain = S.SF.rawDamage({ dice: A.w.dice, roll: 10, tactics: 50 }, () => 0).value, magic = S.SF.rawDamage({ dice: A.w.dice, roll: 10, gear: S.SF.SK.magicDmg(w), tactics: 50 }, () => 0).value; return { ok: magic > plain, plain, magic }; });
   run('poisoning food: one unit splits off keeping the stack\'s fields; nothing is lost; a vanished food says so (B03-009)', () => {
     set('poisoning', 100); rng0(); for (const id of ['cookedmeat', 'venom', 'vial']) SF.removeQty(P.pack, id, SF.count(P.pack, id)); const meat = SF.newItem('cookedmeat', 3, { cond: 77 }); SF.addItem(P.pack, meat); SF.addItem(P.pack, SF.newItem('venom', 2));
     const pot = P.pack.items.find(i => i.id === 'venom'), kg0 = SF.containerKg(P.pack), n0 = SF.count(P.pack, 'cookedmeat'); S.poisonApply(pot.uid, String(meat.uid)); step(2.2);

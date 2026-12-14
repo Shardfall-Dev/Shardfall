@@ -40,6 +40,7 @@ An encounter appears 20–30 m from the player, out of the way. People walk towa
 ## Tests
 
 - `tests/server/unit/roadlife.test.ts`: export (roads standable with doors open, walking pace, a crier per town, grid, spawners, bad data refused, old export without roadlife), bards on the clock, criers with listeners and news, encounters (announced, passing, leaving unseen), starter rule and determinism.
+- `tests/world-smoke/roadwalkers.py` (in `run.py`): the passers-by walk on the navigator (offline) or a tile path (online), not straight at the goal (2026-12-14, the owner's report of pilgrims pinned on Abeerdoom's cemetery fence).
 - `tests/world-smoke/roadlife.py` (in `run.py`): the same in the browser, plus talking, a kill, nothing saved, save and reload.
 
 ## Open follow-ups

@@ -73,3 +73,6 @@ date	tool	request_id	credits	result
 2026-11-29	generateWithStyle	town-v1-signpost	1.0	2 variants; signpost_1 used (replaces the canvas signpost)
 		TOTAL	43.0	approved budget 200 (Asmax 2026-11-29 14:19Z); account balance after: 368.51 (includes another thread's 3D jobs)
 2026-12-04	generateWithStyle	inns-v1 (chairs x2 views x2 picks, laden tables x2, bottle shelf, fireplace, keg, rug, settle, chandelier)	6.0	Asmax 2026-12-04 01:32 "dont ask just do it"; chandelier made but not used (floats in a roofless view)
+2026-12-14	generateWithStyle	town-v1-gazebo-stone	2.0	4 variants; gazebo_1 used
+2026-12-14	generateWithStyle	town-v1-sundial	1.0	2 variants; sundial_1 used
+2026-12-14	generateWithStyle	town-v1-hedge-long	1.5	3 variants; hedge_long_1 used (garden hedge rows)

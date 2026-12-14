@@ -53,7 +53,7 @@ import WXR = require('../../../shared/weather');   // UOR-9a: a storm over the a
 import { CRAFT, planFor, stationFor, refuseCraft, attempt, refuseRepair, repairOne, type CraftCmd, type Attempt, type Repaired, type Plan } from './craft';
 import { WARD_EFFECTS, castWard, reboundHit, reflectFor, wardsExpire, clearWards, wardStatus, type Wards } from './wards';
 import { conjureRation, castNightSight, sightExpires, clearSight, sightStatus, restoreRefusal, type Sight } from './provisions';
-import { GUISE_EFFECTS, castDisguise, formOf, castForm, guiseExpires, clearGuise, shownName, guiseLook, guiseStatus, type Guise } from './guise';   // MP-05-06b, Veiled Identity and Borrowed Form
+import { GUISE_EFFECTS, castDisguise, formOf, castForm, guiseExpires, clearGuise, shownName, shownLook, guiseLook, guiseStatus, type Guise } from './guise';   // MP-05-06b, Veiled Identity and Borrowed Form
 import { areaBases } from './magic';   // MP-05-06b, the areas
 import { VOYAGE, VOYAGE_LINES, sailTo, sailLine, gateLine, gateAt } from './voyages';
 import { TRAVEL, TRAVEL_EFFECTS, GATE_SPELL, markRefusal, travelRefusal, blinkRefusal, runeOf, markOf, validMark, mouthOf, landingSpot, inPocket, type Gate } from './travel';
@@ -464,7 +464,7 @@ export class World {
   private devCds = new Map<string, { search: number; untrap: number }>();   // MP-05-09c: Detecting Hidden and Remove Trap cooldowns by character (a reconnect keeps them)   // realm + door → world time before which it cannot be used again (game.js d.cd)
   private sink: Sink = () => {};
   readonly viewRadius: number;
-  stats = { contractsPosted: 0, contractsDone: 0, contractsLapsed: 0, bountiesEarned: 0, parcelsCollected: 0, houses: 0, housePasses: 0, housesFallen: 0, houseWeeksPaid: 0, houseUpkeepGold: 0, houseDebtsSettled: 0, housePrepaid: 0, housesPlaced: 0, housesRefused: 0, housesDemolished: 0, housesTransferred: 0, houseDoors: 0, houseEjects: 0, houseEdits: 0, houseStores: 0, houseItemsLoaded: 0, houseItemsSkipped: 0, errors: 0, lastTickAt: 0, ticks: 0, overruns: 0, lastStepMs: 0, maxStepMs: 0, totalStepMs: 0, inputsApplied: 0, inputsDropped: 0, stairs: 0, doors: 0, doorsRefused: 0, travels: 0, gatesOpened: 0, gateSteps: 0, voyages: 0, fieldsRaised: 0, fieldsDispelled: 0, inputsLate: 0, actors: 0, creatures: 0, creaturesActive: 0, creatureMs: 0, townsfolk: 0, guards: 0, guardKills: 0, entersDeferred: 0,
+  stats = { disguises: 0, disguiseSlips: 0, contractsPosted: 0, contractsDone: 0, contractsLapsed: 0, bountiesEarned: 0, parcelsCollected: 0, houses: 0, housePasses: 0, housesFallen: 0, houseWeeksPaid: 0, houseUpkeepGold: 0, houseDebtsSettled: 0, housePrepaid: 0, housesPlaced: 0, housesRefused: 0, housesDemolished: 0, housesTransferred: 0, houseDoors: 0, houseEjects: 0, houseEdits: 0, houseStores: 0, houseItemsLoaded: 0, houseItemsSkipped: 0, errors: 0, lastTickAt: 0, ticks: 0, overruns: 0, lastStepMs: 0, maxStepMs: 0, totalStepMs: 0, inputsApplied: 0, inputsDropped: 0, stairs: 0, doors: 0, doorsRefused: 0, travels: 0, gatesOpened: 0, gateSteps: 0, voyages: 0, fieldsRaised: 0, fieldsDispelled: 0, inputsLate: 0, actors: 0, creatures: 0, creaturesActive: 0, creatureMs: 0, townsfolk: 0, guards: 0, guardKills: 0, entersDeferred: 0,
     groundUnsaved: 0, groundDecayed: 0, groundDecayedItems: 0, groundDecayedGold: 0, commandsUndone: 0, undoFailed: 0, strokes: 0, nodesRefilled: 0, crafts: 0, repairs: 0, picks: 0, searches: 0, creaturesFound: 0, creaturesUnveiled: 0, veils: 0, unveiled: 0, hideTries: 0, loreUses: 0, begged: 0, meditations: 0, hidden: 0, revealed: 0, peopleFound: 0, trapsFound: 0, trapsDisarmed: 0, chestsOpened: 0, mapsDropped: 0, mapsDecoded: 0, treasuresDug: 0, wrecks: 0, serpents: 0, trapsSprung: 0, mimicsWoken: 0, levers: 0, fixturesUsed: 0, fixturesBack: 0, fixturesWoke: 0, summoned: 0, floods: 0, floodBurns: 0, tamed: 0, petsDied: 0, petPvp: 0, petsFed: 0, petsWild: 0, vetTreated: 0, lores: 0, herded: 0, conjured: 0, banished: 0, conjuredFaded: 0, drillsRisen: 0, drillsGone: 0, carved: 0, kindling: 0, firesLit: 0, campsMade: 0, campsCleared: 0, creatureBites: 0, creatureKills: 0, tradesOpened: 0, tradesDone: 0, songs: 0, calmed: 0, enticed: 0, provoked: 0, snoops: 0, snoopsFailed: 0, steals: 0, stolen: 0, stolenFromPeople: 0, thievesCaught: 0, tracks: 0, locksTurned: 0, boxesDisarmed: 0, partiesFormed: 0, partyJoins: 0, guildsFounded: 0, guildJoins: 0, guildsEnded: 0, guildWars: 0, guildWarsEnded: 0, petsStabled: 0, petsClaimed: 0, petsBought: 0, packMoves: 0, packsDropped: 0, shipsSunk: 0, shipsCarryFail: 0, wearied: 0, wearyEnded: 0, bannerKills: 0, bannerKillsVoid: 0, standardSteals: 0, standardMoves: 0, townsTaken: 0, vendorsPlaced: 0, vendorSales: 0, vendorWages: 0, vendorsQuit: 0, vendorsDismissed: 0, petsTraded: 0, housesTraded: 0, mountsRidden: 0, ridersThrown: 0, petsBonded: 0, petsGhosted: 0, petsRevived: 0, discorded: 0 };
 
   constructor(public terrain: Terrain | null, opts: { viewRadius?: number; creatures?: CreatureOpts | null; combat?: CombatOpts | null; economy?: EconomyData | null; resources?: ResourceData | null; townsfolk?: TownsfolkData | null } = {}) {
@@ -613,6 +613,7 @@ export class World {
     if (a.ch) { const mx = this.SF.maxHp(a.ch); a.hp = Math.min(mx, Math.max(a.ghost ? 0 : 1, o.hp ?? mx)); if (a.ghost) { a.hp = 0; a.ctx = Object.assign({}, a.ctx, { ghost: true }); } a.mana = Math.max(0, Math.min(this.SF.maxMana(a.ch), Number.isFinite(a.mana) ? a.mana : 0)); }
     if (ab) a.ship = ab.r.nid;
     this.actors.set(o.characterId, a); this.byNid.set(a.nid, a); this.place(a); this.stats.actors = this.actors.size;
+    { const l = a.info.name.toLowerCase(); for (const o2 of this.actors.values()) if (o2 !== a && o2.realmId === a.realmId && this.SF && this.SF.DISGUISE && this.SF.DISGUISE.worn(o2.mg) && (o2.mg as Guise).disguise!.name.toLowerCase() === l) this.kitSlip(o2, 'off'); }   // SBX-6: a real character's name is never worn by another (review M1)
     if (this.terrain) { this.houseArrive(a); this.houseSeeThings(a); }   // MP-08h-03 (review H1): nobody enters the world inside a house that is not theirs; MP-08h-04: what it holds, if inside
     this.population(o.realmId);   // the realm's creatures, filled out of this first character's sight
     this.placeKeepers(o.realmId);   // the realm's bankers and shopkeepers at their posts
@@ -665,7 +666,7 @@ export class World {
   keeperPayload(k: Keeper) { const v = k.post.kind === 'vendor' ? this.vendorOfKeeper(k) : null; return { kind: 'npc', nid: k.nid, x: r3(k.s.x), y: r3(k.s.y), sect: 0, role: k.post.role, name: k.post.name, counter: k.post.kind, town: k.post.town, ...(v && v.quit ? { quit: true } : {}) }; }   // UOR-4a: a player vendor that quit
   remainsPayload(r: Remains) { return { kind: 'remains', nid: r.nid, x: r3(r.s.x), y: r3(r.s.y), sect: r.s.sect, name: r.name, mon: r.mon, pile: r.pile, owner: r.owner, ownerName: r.ownerName, left: Math.max(0, Math.round(r.expires - this.now)), full: r.cont.items.length > 0, ...(r.chest ? { chest: true } : {}), ...(r.carved ? { carved: true } : {}), ...(r.ship ? { ship: shipView(r.ship, this.now) } : {}) }; }   // MP-03-03: never the items; UOR-6: a ship's face
   creaturePayload(c: Creature) { const pt = c.pet, sm = c.summon; return { kind: 'creature', nid: c.nid, type: c.type, name: c.practice ? c.practice.name : c.d.n, x: r3(c.s.x), y: r3(c.s.y), sect: c.s.sect, speed: r3(c.speed), hp: c.hp, max: c.max, ...(pt ? { owner: pt.owner, ownerName: pt.ownerName, order: pt.order, loyal: pt.loyal } : {}), ...(sm ? { summon: sm.sid, wild: sm.wild || undefined, ttl: Math.max(0, Math.round(sm.until - this.now)) } : {}), ...(c.shout ? { say: this.populations.get(c.realmId)?.shoutOf(c) } : {}) }; }   // MP-05-07: a pet says whose; MP-05-06b: a summon which spell; MP-04-04c: an ambusher's shout as it comes out
-  playerPayload(a: Actor) { return { kind: 'player', nid: a.nid, characterId: a.characterId, name: shownName(a.mg as Guise, a.info.name), form: (a.mg as Guise).form ? (a.mg as Guise).form!.type : undefined, body: a.info.body, appearance: a.info.appearance, title: a.info.title, town: a.info.town, equip: a.info.equip, x: r3(a.s.x), y: r3(a.s.y), sect: a.s.sect ?? 0, speed: r3(a.speed), ghost: a.ghost, ...(GH.active(a.gh) ? { gh: true } : {}), ...(notoShort(a.noto || 'innocent') ? { noto: notoShort(a.noto || 'innocent') } : {}), ...(a.ch && a.ch.mount ? { rd: a.ch.mount } : {}), ...this.guildTag(a) }; }   // UOR-5c: rd, the kind it rides   // MP-08c: g, ga   // gh: a Greenhand's green name; noto: 'c' grey or 'm' red (absent: blue)
+  playerPayload(a: Actor) { return { kind: 'player', nid: a.nid, characterId: a.characterId, name: shownName(a.mg as Guise, a.info.name), form: (a.mg as Guise).form ? (a.mg as Guise).form!.type : undefined, body: a.info.body, appearance: shownLook(a.mg as Guise, a.info.appearance), title: a.info.title, town: a.info.town, equip: a.info.equip, x: r3(a.s.x), y: r3(a.s.y), sect: a.s.sect ?? 0, speed: r3(a.speed), ghost: a.ghost, ...(GH.active(a.gh) ? { gh: true } : {}), ...(notoShort(a.noto || 'innocent') ? { noto: notoShort(a.noto || 'innocent') } : {}), ...(a.ch && a.ch.mount ? { rd: a.ch.mount } : {}), ...this.guildTag(a) }; }   // UOR-5c: rd, the kind it rides   // MP-08c: g, ga   // gh: a Greenhand's green name; noto: 'c' grey or 'm' red (absent: blue)
   selfPayload(a: Actor) { return { nid: a.nid, x: a.s.x, y: a.s.y, sect: a.s.sect ?? 0, stam: a.s.stam, stamMax: a.ctx.stamMax, ack: a.acked, t: a.s.t, ld: a.s.lastDrain, sc: a.s.sc ?? 0, ...(a.s.sl && a.s.sl > (a.s.t || 0) ? { sl: a.s.sl } : {}),   // sl: a Hamstring's end on the movement clock (the PvP law, part 3b)
    
     hp: Math.ceil(a.hp), hpMax: a.ch ? this.SF.maxHp(a.ch) : 0, ghost: a.ghost, armed: a.armed, war: a.war, ...(GH.active(a.gh) ? { gh: Math.ceil(GH.left(a.gh) / 60) } : {}), ...(a.guide ? { gd: 1 } : {}),   // gh: the Greenhand's minutes left; gd: a guide (UOR-9c)
@@ -1324,7 +1325,7 @@ export class World {
     const pow = g.held!.pow; g.held = null; g.readyAt = now + MG.RECOVERY;
     const M = pow !== undefined ? pow : SF.SK.value(a.ch, 'magery'), E = pow !== undefined ? pow : SF.SK.value(a.ch, 'evaluatingintelligence');   // UOR-7: a charged item's spell works at the item's power
     if (hostile) {   // magic.js effectOn: a Mirror Ward turns a reflectable spell back on its caster (no attack then); otherwise it is an attack on a person
-      if (reflectFor(sp, tp!.mg as Wards)) { this.event(a.realmId, tx, ty, { k: 'spell', a: a.nid, t: tp!.nid, id: sp.id, mirrored: true }); this.restat(tp!, true); tp = a; }
+      if (reflectFor(sp, tp!.mg as Wards)) { this.kitSlip(a, 'attack'); this.event(a.realmId, tx, ty, { k: 'spell', a: a.nid, t: tp!.nid, id: sp.id, mirrored: true }); this.restat(tp!, true); tp = a; }   // SBX-6: a harmful spell turned back still slips the disguise
       else { this.lawAggress(a, tp!); (tp!.harm || (tp!.harm = new Map())).set(a.characterId, now); a.lastCombat = now; }
     }
     const to = tp ? { kind: 'player' as const, nid: tp.nid } : { kind: 'creature' as const, nid: tc!.c.nid };
@@ -1656,13 +1657,44 @@ export class World {
     if (sp.effect === 'transformation') { const f = formOf(SF, g, cmd.form); if (!f) return `Choose a shape: ${MG.FORMS.join(', ')}. The spell is still held.`; type = f; }
     a.mg.held = null; a.mg.readyAt = this.now + MG.RECOVERY;
     this.sink(a, 'combat', { k: 'spell', ph: 'released', id: sp.id, t: a.nid });
+    if (SF.DISGUISE.worn(g)) { g.disguise = undefined; this.sink(a, 'combat', { k: 'disguise', ph: 'spell', msg: SF.DISGUISE.LINES.spell }); }   // SBX-6: either spell takes the place of a kit's face (no shape over a kit's face)
     const dur = sp.effect === 'disguise' ? castDisguise(SF, g, M, this.now, this.crng).dur : castForm(SF, g, M, this.now, type);
     this.restat(a, true); this.lookOut(a);   // the caster's status first: the page names the guise when the spell lands
     this.event(a.realmId, a.s.x, a.s.y, { k: 'spell', a: a.nid, t: a.nid, id: sp.id, guise: 1, dur });
     return null;
   }
+  /* SBX-6, disguise kits (src/disguise.js SF.DISGUISE; docs/design/DISGUISE_KITS.md): a use of a kit in the pack puts on a borrowed
+     name and face for SF.DISGUISE.DUR seconds (the same mg.disguise Veiled Identity sets, marked kit, with the changed look), the last
+     use spends the kit (journaled like a potion used, no gold). Refused to a ghost, a Greenhand, a criminal, a standard bearer, a
+     borrowed shape and anyone in a fight. Notoriety, counts, bounties, kill credit and bodies stay the character's own. Everyone in
+     view sees look { t, name, form, look }; the wearer hears combat { k: 'disguise', ph, msg } and its status carries the face. */
+  private disguiseOp(a: Actor, op: string, sid?: string): string | null {
+    const SF = this.SF, K = SF.DISGUISE, g = a.mg as Guise;
+    if (op === 'undisguise') { if (!K.worn(g)) return K.LINES.none; this.kitSlip(a, 'off'); return null; }
+    const kit = sid ? a.ch.pack.items.find((i: any) => i.sid === sid) : null;
+    const BB = this.bannerBooks.get(a.realmId), real = a.info.name.toLowerCase();
+    const taken = (n: string) => { const l = n.toLowerCase(); for (const o of this.actors.values()) if (o !== a && o.realmId === a.realmId && (o.info.name.toLowerCase() === l || shownName(o.mg as Guise, o.info.name).toLowerCase() === l)) return true; return l === real; };
+    const crim = this.lawOf(a.realmId).flagged(a.characterId, this.now);   // a red with a live criminal flag is a criminal here too (review M3)
+    const r = K.wear(a.ch.pack, kit, { ghost: !!a.ghost, greenhand: GH.active(a.gh), noto: crim ? 'criminal' : this.notoOf(a), bearer: !!(BB && BB.carried(a.characterId)), hidden: !!(a.hidden || a.hiding),
+      form: !!g.form, fighting: this.now - (a.lastCombat ?? -1e9) < K.FIGHT_S, real: a.info.name, look: a.info.appearance, taken }, () => crypto.randomInt(0, 0x100000000) / 0x100000000);   // its own unpredictable stream, never the combat one (review M2)
+    if (!r.ok) return r.reason;
+    if (r.gone) this.moved.push({ sid: kit.sid, def: K.ID, qty: 1, from: a.characterId });
+    g.disguise = K.state(r, this.now); this.stats.disguises++;
+    this.inventoryChanged(a, true);
+    this.restat(a, true); this.lookOut(a);
+    this.event(a.realmId, a.s.x, a.s.y, { k: 'spell', a: a.nid, t: a.nid, id: 'disguise_kit', guise: 1, dur: r.dur });   // the puff others see
+    this.sink(a, 'combat', { k: 'disguise', ph: 'on', msg: K.LINES.worn(r.name, r.left) });
+    return null;
+  }
+  /* SBX-6: a kit's disguise ends early (why: 'off', 'attack', 'guard', 'standard'); the spell's borrowed name is left alone */
+  private kitSlip(a: Actor, why: string) {
+    const K = this.SF.DISGUISE, g = a.mg as Guise; if (!a.ch || !K || !K.worn(g)) return;
+    g.disguise = undefined; this.stats.disguiseSlips++;
+    this.lookOut(a); this.restat(a, true);
+    this.sink(a, 'combat', { k: 'disguise', ph: why, msg: K.LINES[why] || K.LINES.off });
+  }
   /* the name and shape everyone in view now sees (a guise begins or ends) */
-  private lookOut(a: Actor) { this.event(a.realmId, a.s.x, a.s.y, Object.assign({ k: 'look', t: a.nid }, guiseLook(a.mg as Guise, a.info.name))); }
+  private lookOut(a: Actor) { this.event(a.realmId, a.s.x, a.s.y, Object.assign({ k: 'look', t: a.nid }, guiseLook(a.mg as Guise, a.info.name, a.info.appearance))); }
   private restoreLife(a: Actor, sp: any, tp: Actor | null): string | null {
     const MG = this.SF.MAGERY, pop = this.populations.get(a.realmId);
     const d = tp ? Math.hypot(tp.s.x - a.s.x, tp.s.y - a.s.y) : 0, sight = !tp || !pop || pop.los(a.s.x, a.s.y, tp.s.x, tp.s.y);
@@ -3366,6 +3398,7 @@ export class World {
   private lawAggress(a: Actor, v: Actor, how?: { by?: Creature; pet?: Creature }) {
     const L = this.lawOf(a.realmId), before = this.notoOf(a);
     const r = L.aggress(a.characterId, v.characterId, this.now); if (!r) return;
+    this.kitSlip(a, 'attack');   // SBX-6: a kit's disguise slips as you (or your pet) strike a person
     v.lastCombat = this.now;   // being attacked is combat (the logout rule)
     const an = shownName(a.mg as Guise, a.info.name), vn = shownName(v.mg as Guise, v.info.name), bn = how && how.by ? how.by.d.n : '', pn = how && how.pet ? how.pet.d.n : '';
     if (r.fresh) this.sink(v, 'combat', { k: 'law', ph: 'attacked', t: a.nid, msg: pn ? `${an} is attacking your ${pn}!` : bn ? `${an}'s ${bn} is attacking you!` : `${an} is attacking you!` });
@@ -3656,6 +3689,7 @@ export class World {
     const hpAfter = Math.max(0, Math.ceil(v.hp - r.dmg)), rb = r.rebound;
     this.event(g.realmId, v.s.x, v.s.y, { k: !r.hit ? 'miss' : r.parried ? 'parry' : 'hit', a: g.nid, t: v.nid, dmg: r.dmg, hp: hpAfter, region: r.region || undefined, w: r.w.fam || 'Polearm', absorbed: rb ? rb.absorbed : undefined });
     if (rb) this.restat(v, true);   // Rebounding Armor turns part of the blow; the watch takes no harm from it (nobody can harm a guard online)
+    if (r.hit) this.kitSlip(v, 'guard');   // SBX-6: the watch tears a kit's disguise off
     if (r.hit && r.dmg > 0) this.damagePlayer(v, r.dmg, g.name, null, true);
   }
   /* MP-04-04e part 3: the guard's swing at an outlaw (an NPC criminal: guards react to it as to you, src/npcdeath.js) */
@@ -4946,7 +4980,7 @@ export class World {
     const why = this.itemOp(characterId, cmd);
     /* only what crosses the character's edge (a drop, a take) is journaled: equip, split and merge move nothing economic */
     const ground = cmd.op === 'drop' || cmd.op === 'take' || cmd.op === 'takeall' || cmd.op === 'stow';   // UOR-6: into a ship's hold
-    if ((cmd.op === 'use' || cmd.op === 'learn' || cmd.op.startsWith('tome') || cmd.op === 'dyepour') && this.invSeq !== seq && this.moved.length) {   // MP-05-03: what was used up leaves the economy (no gold); MP-05-06b: a scroll learned; UOR-1b: a rune into or out of a tome, scrolls bound in as charges
+    if ((cmd.op === 'use' || cmd.op === 'learn' || cmd.op.startsWith('tome') || cmd.op === 'dyepour' || cmd.op === 'disguise') && this.invSeq !== seq && this.moved.length) {   // MP-05-03: what was used up leaves the economy (no gold); MP-05-06b: a scroll learned; UOR-1b: a rune into or out of a tome, scrolls bound in as charges
       this.ledger.character(characterId, { realm: a.realmId, op: 'item.' + cmd.op, moves: {}, items: this.moved, detail: cmd.on !== undefined ? { on: cmd.on } : {} });
     } else if (ground && this.invSeq !== seq) {
       const d = goldOf(this.SF, a.ch) - g0;
@@ -4978,6 +5012,7 @@ export class World {
       case 'carve': return this.beginCarve(a, cmd.from);   // MP-05-04b: carving a creature's remains
       case 'learn': return this.learnScroll(a, cmd.item);  // MP-05-06b: a spell scroll into the spellbook
       case 'dyepour': case 'dye': case 'undye': return this.dyeOp(a, cmd.op, cmd.item, cmd.into);   // UOR-1c: dye tubs
+      case 'disguise': case 'undisguise': return this.disguiseOp(a, cmd.op, cmd.item);   // SBX-6: disguise kits
       case 'bookwrite': case 'booktitle': case 'booksign': return this.bookOp(a, cmd.op, cmd.item, cmd.page, cmd.text);   // UOR-9b: writable books
       case 'tomeadd': case 'tomeout': case 'tomecharge': return this.tomeOp(a, cmd.op, cmd.item, cmd.into, cmd.entry);   // UOR-1b: rune tomes
       case 'armslore': case 'taste': return this.itemLore(a, cmd.op, cmd.item);   // MP-05-08d: Arms Lore, Taste Identification
@@ -6956,6 +6991,7 @@ export class World {
   /* the aggression record and the crime (shared/law.js: an innocent NPC), the attacker told; guards who see it come (witnessed) */
   private lawAggressNpc(a: Actor, f: Folk) {
     const L = this.lawOf(a.realmId), before = this.notoOf(a), r = L.aggress(a.characterId, f.d.id, this.now); if (!r) return;
+    this.kitSlip(a, 'attack');   // SBX-6: striking a townsperson too
     if (r.crime && r.fresh) { this.sink(a, 'combat', { k: 'law', ph: 'crime', msg: before !== 'innocent' ? LAWC.LINES.renewed : LAWC.LINES.criminal(f.d.name.split(',')[0]) }); this.lawCheck(a); this.witnessed(a); this.lawSaveNow(a); }
   }
   /* Hale's swing at his foe (guardFightTick → swingAt): a creature or a character, on his own swing timer */
@@ -8885,6 +8921,7 @@ export class World {
     if (Math.hypot(tx - a.s.x, ty - a.s.y) > rng + .5) return `Out of range (${rng} m).` + held;
     const pop = this.populations.get(a.realmId); if (pop && !pop.los(a.s.x, a.s.y, tx, ty)) return 'No line of sight.' + held;
     const pow = g.held!.pow; g.held = null; g.readyAt = this.now + MG.RECOVERY; a.lastCombat = this.now;
+    this.kitSlip(a, 'attack');   // SBX-6: a spell at a hired guard is a blow too
     const M = pow !== undefined ? pow : SF.SK.value(a.ch, 'magery'), E = pow !== undefined ? pow : SF.SK.value(a.ch, 'evaluatingintelligence');
     const to = { kind: 'guard' as const, nid: hg.g.nid };
     { const dx = tx - a.s.x, dy = ty - a.s.y, l = Math.hypot(dx, dy) || 1; a.s.sect = MV.facing(a.s.sect, dx / l, dy / l) ?? a.s.sect; a.changed = true; }
@@ -8946,6 +8983,7 @@ export class World {
     const interval = swingDelay(SF, a.ch, a.s.stam, a.ctx.stamMax);
     SF.swingSpend(a.sw, now); a.lastCombat = now;
     if (a.hidden) this.reveal(a, REVEAL.swing);
+    this.kitSlip(a, 'attack');   // SBX-6: striking a hired guard slips a kit's disguise
     if (w.stam) { a.s.stam = Math.max(0, a.s.stam - w.stam); a.changed = true; }
     if (w.ammo) { SF.removeQty(a.ch.pack, w.ammo, 1); this.inventoryChanged(a, false); }
     const dx = g.s.x - a.s.x, dy = g.s.y - a.s.y, l = Math.hypot(dx, dy) || 1; a.s.sect = MV.facing(a.s.sect, dx / l, dy / l) ?? a.s.sect; a.changed = true;
@@ -8996,6 +9034,7 @@ export class World {
     if (a.veil) this.endVeil(a, 'You cannot stay unseen bearing a standard.');
     if (a.hidden) this.reveal(a, 'You cannot stay hidden bearing a standard.');
     if (a.quiet) a.quiet = null;
+    this.kitSlip(a, 'standard');   // SBX-6: a kit's disguise, with its own line
     if (clearGuise(a.mg as Guise)) { this.lookOut(a); this.restat(a, true); }
   }
   private stdWhere(a: Actor, town: string) {
