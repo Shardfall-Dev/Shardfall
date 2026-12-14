@@ -139,7 +139,7 @@ Outside: Captain Orla Wavecrest, royal packet; Herald Wyn Colbert. Guards: 17 (6
 
 ## The court
 
-- **Lord Scottish**, King of Abeerdoom, stands at his throne in the Great Hall in a royal outfit: burgundy robe and
+- **Lord Scottish**, King of Anniabreen, stands at his throne in the Great Hall in a royal outfit: burgundy robe and
   cloak with gold trim and mantle; the crown-and-stag device is on the canopy and the banners.
 - Court hours are 09:00 to 18:00 game time (`AB_COURT`). Speaking to him in court hours opens an audience (three staged
   speeches the first time, then shorter ones that change with what the player has seen); outside them he sends you away.

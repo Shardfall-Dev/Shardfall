@@ -12615,7 +12615,7 @@ function abAudience(n) {
     : [pick(['The cemetery north of the city troubles us. The dead do not rest there. Put them down, and the city sleeps easier.', 'Our smiths on Guild Street work Mynoc iron. Bring them ore, and they will make you a blade fit for the guard.',
       'A crown is a promise kept every day. We keep ours. Keep yours.', kills > 50 ? 'They speak of your deeds in the Drawbridge tavern. The crown is pleased.' : 'Every great name in Anniabreen began as a stranger at our gate.'])];
   lines.forEach((t, i) => at(i * 3.2, () => say(n, t)));
-  if (st.n === 1) log('You have been received at court by Lord Scottish, King of Abeerdoom.', '#ffe08a');
+  if (st.n === 1) log('You have been received at court by Lord Scottish, King of Anniabreen.', '#ffe08a');
 }
 function abTalk(n) {
   if (n.town !== 'abeerdoom') return false;
