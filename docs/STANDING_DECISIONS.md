@@ -132,3 +132,20 @@ spirit"). If Asmax answers the card differently, his answer wins.
   Paralyzing Blow), at any group size.
 - Unchanged: a wound breaks a bind and starts the immunity; a Paralyzing Blow keeps its own diminishing returns; a rooted player can
   still cast, Blink Step included. To undo: restore the refresh in `server/src/world/magic.ts` `bindCast` and `src/magic.js` `bindActor` / `fieldTick`.
+
+## The official website (owner brief, 2026-12-14)
+Asmax's "official website master project" brief (project thread "Build the official Anniabreen Online website"; plan in
+`docs/website/`). Rules it sets for every website and wiki change:
+- Public release message: **Coming December 2026**. No exact day is invented, and the version never becomes 1.0 for it.
+- **No working public Play button** before the owner explicitly approves launch. A Play button, if shown, is visibly disabled and
+  reads "Coming December 2026". The development and QA entry points (the Pages game build, `Shardfall_vX.Y.html`, `?dev` flags,
+  the local server, the test suites) keep working. The release gate defaults to closed.
+- Never advertise unfinished features as playable: mark each claim playable (offline), online and verified, in testing, or coming
+  soon. No fake player counts, reviews, awards, screenshots, server-status indicators, links or dates; no invented pricing,
+  monetisation, capacity or commercial policy.
+- Screenshots are genuine game output. Staged scenes (GM, development fixtures) are labelled where it matters; GM-spawned NPCs are
+  never shown as players. Every published screenshot has a record of build, method, place and whether it is staged.
+- Existing game art is the primary asset library; Ludo only through a priced batch the owner approves.
+- Lore: new canon is flagged for owner review before it is published; story is always optional.
+- The wiki is the definitive player encyclopedia: every gameplay claim traceable to code, a spec or verified behaviour; nothing
+  about GM commands, passwords, private APIs or exploitable weaknesses.
