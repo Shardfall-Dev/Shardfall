@@ -202,6 +202,14 @@ Progress saves to the browser's local storage. If a save cannot be read, the sta
 - `tests/gm-smoke/clips.py` — gear graphics beyond idle (Stage 6b) in Chrome: every weapon, armour set, clip, direction and body through the real renderer; art gaps graded against `tests/gm-smoke/clips_baseline.json`: `python3 tests/gm-smoke/clips.py Shardfall_v0.131.html [chrome] [--shots DIR] [--update-baseline]`
 - `tests/los-smoke/run.py` — line of sight in Chrome through real mouse, touch and key events at desktop and phone sizes: a held spell (at a creature and at the ground), a bow shot, the Attack button's aim assist and the Q target cycle are refused behind a wall and work in the open, with the wall both placed by the test and a real building wall found in the world: `python3 tests/los-smoke/run.py Shardfall_v0.120.html`
 
+## vNEXT — A ghost can climb a dungeon stair offline
+
+Found by the QA III dungeon journeys (issue #506, section H): all six dungeons walked down and back with the real mouse and joystick controls, boss fights, loot, death and body recovery.
+
+- Offline, a ghost standing on a dungeon stair never changed level: the main tick skipped the whole world step for ghosts, and the stairs lived in it. A character who died deep in a dungeon could not walk out as a ghost (the Return-to-shrine button after 12 seconds always worked). The server's movement (`shared/movement.js`) has no ghost check, so online ghosts already climbed. The stair step is now its own function (`stairStep`) that the world step and the ghost branch both call; snares and the rest stay skipped for ghosts.
+- Regression tests: `tests/death-smoke/run.py` (a ghost climbs Hollowdeep level 3, 2, 1 and out, still a ghost) and `tests/server/unit/ghost-stairs.test.ts` (the same on the server in Liar's Keep).
+- No save, protocol or balance change.
+
 ## v0.302 — Spell scrolls can be saved, bought and sold online
 
 Found while playing the public-house rune library campaign for issue #492 (campaign D) on the real server and PostgreSQL.
