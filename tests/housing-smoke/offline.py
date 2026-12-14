@@ -31,14 +31,20 @@ with sync_playwright() as p:
     r = pg.evaluate("""() => { const S = __SF, P = S.P, it = P.pack.items.find(i => i.id === 'deed_cottage_timber'); return { btn: S.hsBagBtn(it).includes('Place house') }; }""")
     check(r['btn'], 'the deed shows "Place house" in the backpack offline')
     spot = pg.evaluate("""() => { const S = __SF, HS = SF_HOUSING, m = S.hoMask(), P = S.P, W = S.GW, H = S.GH;
-      const w = { W, H, mask: m, houses: [] }; const cx = Math.round(P.x), cy = Math.round(P.y);
+      const w = { W, H, mask: m, houses: [] }, out = []; const cx = Math.round(P.x), cy = Math.round(P.y);
       for (let r = 20; r < 600; r += 3) for (let a = 0; a < 32; a++) { const x = Math.round(cx + Math.cos(a / 16 * Math.PI) * r), y = Math.round(cy + Math.sin(a / 16 * Math.PI) * r);
-        if (!HS.canPlace(w, 'cottage_timber', x, y, 'S').ok) continue; const sx = x + 2.5, sy = y + 6 + 3; if (!S.canStand(P, sx, sy) || !S.canStand(P, x + 2.5, y + 2.5)) continue; return { x, y, sx, sy }; }
-      return null; }""")
+        if (!HS.canPlace(w, 'cottage_timber', x, y, 'S').ok) continue; const sx = x + 2.5, sy = y + 6 + 3; if (!S.canStand(P, sx, sy) || !S.canStand(P, x + 2.5, y + 2.5)) continue; out.push({ x, y, sx, sy }); if (out.length >= 6) return out; }
+      return out.length ? out : null; }""")
     check(spot is not None, 'open land for a cottage is found near Mynoc', spot)
-    r = pg.evaluate("""s => { const S = __SF, P = S.P, HSU = S.HSU; P.x = s.sx; P.y = s.sy; const it = P.pack.items.find(i => i.id === 'deed_cottage_timber');
-      S.ACT.hsuse({ u: it.uid }); HSU.pin = { x: s.x + 2.5, y: s.y + 3 }; HSU.side = 'S'; S.render(); S.render();
-      const sp = S.hsSpot(), bar = document.querySelector('#hsbar'); return { on: HSU.on, ans: HSU.ans, sp, bar: bar && !bar.hidden ? bar.textContent : '' }; }""", spot)
+    # the land is judged with everyone standing on it (the world moves on between calls: a wanderer can step onto the plot), so try
+    # each open candidate in turn, as tests/housing-smoke/rares.py does, and report the last refusal
+    cands = spot or []
+    r = None
+    for spot in cands:
+        r = pg.evaluate("""s => { const S = __SF, P = S.P, HSU = S.HSU; P.x = s.sx; P.y = s.sy; const it = P.pack.items.find(i => i.id === 'deed_cottage_timber');
+          S.ACT.hsuse({ u: it.uid }); HSU.pin = { x: s.x + 2.5, y: s.y + 3 }; HSU.side = 'S'; S.render(); S.render();
+          const sp = S.hsSpot(), bar = document.querySelector('#hsbar'); return { on: HSU.on, ans: HSU.ans, sp, bar: bar && !bar.hidden ? bar.textContent : '' }; }""", spot)
+        if r['on'] and r['ans'] and r['ans']['ok']: break
     check(r['on'] and r['ans'] and r['ans']['ok'] and r['sp'] == {'x': spot['x'], 'y': spot['y']}, 'the plans judge the spot here and the bar says the land is good', r)
     # a refusal: the same deed on the road / in town is red with the reason
     r = pg.evaluate("""() => { const S = __SF; const n = S.ents.find(e => e.kind === 'npc' && e.role === 'architect'); const a = S.hoCheck('cottage_timber', Math.round(n.x), Math.round(n.y), 'S', false); return a; }""")
