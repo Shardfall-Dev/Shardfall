@@ -3295,7 +3295,7 @@ function owCraft(p) {
   if (p.k !== 'made') return;
   const r = SF.RECIPE[p.rid]; P.task = null;
   if (r) try { craftSound(r, p.success); } catch (e) { }
-  if (p.success && p.item) { const it = Object.assign(SF.newItem(p.item.itemDef, p.item.qty), p.item.props || {}); log(`You make ${it.qty > 1 ? it.qty + ' × ' : ''}${SF.itemName(it).toLowerCase()}${p.exceptional ? ' — exceptional work!' : ''}.`, p.exceptional ? '#ffe08a' : '#e8e2d2'); }
+  if (p.success && p.item) { const it = Object.assign(SF.newItem(p.item.itemDef, p.item.qty), p.item.props || {}); log(`You make ${it.qty > 1 ? it.qty + ' × ' : ''}${SF.itemName(it).toLowerCase()}${p.exceptional ? ' — exceptional work!' : '.'}`, p.exceptional ? '#ffe08a' : '#e8e2d2'); }
   else if (!p.success) log('You fail and lose ' + (p.lost || []).map(l => l.qty + ' ' + SF.ITEMS[l.itemDef].n.toLowerCase()).join(', ') + '.', '#ffb070');
   if (p.broke) log('Your ' + SF.ITEMS[p.broke].n.toLowerCase() + ' wear out and break.', '#ff6a5a');
   if (typeof p.mana === 'number') P.mana = p.mana;

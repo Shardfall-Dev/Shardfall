@@ -5,7 +5,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="screen-orientation" content="landscape">
-<title>Shardfall v0.299</title>
+<title>Shardfall v0.300</title>
 
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@400;600;700&family=Alegreya+Sans:wght@400;500;700&family=Cinzel:wght@600;700&display=swap" rel="stylesheet">
@@ -10144,7 +10144,7 @@ function bdTfAct(a, id) {
 }
 function bdTfPay(c, st, take) {
   const r = SF.addItem(P.pack, SF.newItem('gold', c.reward), cap()); if (!r.ok) { BDS.msg = 'Your pack is too full to take the reward. Make room.'; return renderPanel(true); }
-  take(); st.done[c.id] = 1; BDS.msg = `${c.by.split(' ')[0]} is grateful. The clerk counts out ${bdGold(c.reward)} gold.`; snd('loot.coin'); log(`Contract: +${c.reward} gold.`, '#ffe08a'); save(); renderPanel(true);
+  take(); st.done[c.id] = 1; BDS.msg = `${c.by} is grateful. The clerk counts out ${bdGold(c.reward)} gold.`; snd('loot.coin'); log(`Contract: +${c.reward} gold.`, '#ffe08a'); save(); renderPanel(true);
 }
 /* a creature you killed counts for the hunts you took up (game.js questEvent 'kill') */
 function bdTfKill(mon) {
@@ -19227,12 +19227,12 @@ function genDungeon(r, carve) {
     ['kp_rubble', 2], ['hd_bones', 2], ['hd_puddle', 2], ['kp_candelabra', 1]];
   const BELL2 = BELL.concat([['sb_pillar', 2], ['sb_pillar_broken', 2], ['sb_chain', 2], ['sb_ribs', 1]]), BELL3 = BELL.concat([['sb_pillar', 3], ['sb_pillar_broken', 1], ['sb_anchor', 2], ['sb_ribs', 2], ['sb_chain', 2], ['kp_statue', 1]]);
   const BELLB = [['sb_altar', 3], ['sb_bell', 3], ['sb_pillar', 5], ['sb_anchor', 2], ['sb_ribs', 2], ['sb_lantern', 3], ['sb_chain', 2], ['sb_kelp_a', 2], ['sb_weed', 3], ['kp_candelabra', 2]];
-  for (const L of LEVELS) if (L.dg === 'bell') dunDress(rooms[L.id], 'bell' + L.id, 7300 + L.id, L.id === 3 ? BELL3 : L.id === 2 ? BELL2 : BELL, L.id === 1 ? 5 : 7, BELLB);
+  for (const L of LEVELS) if (L.dg === 'bell') dunDress(rooms[L.id], 'bell' + L.id, 7300 + L.id, L.id === 3 ? BELL3 : L.id === 2 ? BELL2 : BELL, L.id === 1 ? 5 : 7, BELLB, null, 'sb_altar');   // playtest 12-14: the altar art never came up by chance in the bell chamber
 }
 /* Dungeon dressing from the Blender kits (keep-v1, hollowdeep-v1): a few extra props in every hall, from their own seeded stream and laid after
    the creatures and chests, so no layout, spawner or chest moves. kinds = [[sprite id, weight], ...]; never on the hall's central cross (the passages) or where the optional avoid(x, y) says no (Wyrmhold's blood channels stay clear to wade),
    on a stair, a chest, a lamp or water, and never two props closer than 1.5 tiles. Skips ids whose art is missing (older builds). */
-function dunDress(rooms, zone, seed, kinds, per, bossKinds, avoid) {
+function dunDress(rooms, zone, seed, kinds, per, bossKinds, avoid, centre) {   // centre: the boss hall's first piece is always this one (same draws, so nothing else moves)
   const rr = mulberry(seed), ok = kinds.filter(k => ENV_SPR[k[0]]); if (!ok.length) return 0; const tot = ok.reduce((a, k) => a + k[1], 0), used = [];
   const free = (x, y) => tAt(x, y) === T.CF && !STAIRS.some(o => Math.abs(o.x - x) <= 1 && Math.abs(o.y - y) <= 1);
   const clear = (x, y) => { for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) { const t = tAt(x + dx, y + dy); if (t === T.CH || t === T.LP || t === T.SU || t === T.SD) return false; } return true; };
@@ -19242,7 +19242,7 @@ function dunDress(rooms, zone, seed, kinds, per, bossKinds, avoid) {
     if (!list.length) return;
     for (let k = 0, made = 0; made < want && k < 60; k++) { const x = o.x + 1 + Math.floor(rr() * (o.w - 2)), y = o.y + 1 + Math.floor(rr() * (o.h - 2));
       if (!free(x, y) || !clear(x, y) || Math.abs(x - o.cx) <= 1 || Math.abs(y - o.cy) <= 1 || (avoid && avoid(x, y))) continue; if (used.some(u => Math.hypot(u[0] - x, u[1] - y) < 1.5)) continue;
-      const id = pick(list, lt), px = x + .5, py = y + .5, p = place(id, px, py, { col: !!ENV_COL[id] }); p.dun = 1; used.push([x, y]); made++; n++; } });
+      const id = boss && centre && !made && ENV_SPR[centre] ? (pick(list, lt), centre) : pick(list, lt), px = x + .5, py = y + .5, p = place(id, px, py, { col: !!ENV_COL[id] }); p.dun = 1; used.push([x, y]); made++; n++; } });
   return n;
 }
 /* the Sunken Bell's ruin by Abeerdoom (owner, 2026-12-03: the beginner dungeon belongs near the capital, where every character starts):
@@ -20880,9 +20880,18 @@ function drawCorpse(e) {
     px(-3, -10, 7, 5, B); px(-2, -11, 5, 1, B); px(-2, -5, 5, 2, D); px(-2, -8, 2, 2, K); px(1, -8, 2, 2, K); px(0, -5, 1, 1, K);
     if (e.cont && (e.cont.items.length || e.full)) { const tw = (Math.sin(GT * 5 + e.x) + 1) / 2; g.fillStyle = `rgba(255,224,120,${.4 + .6 * tw})`; g.fillRect(Math.round(x + 7 * s), Math.round(y - 12 * s), 2, 2); g.fillRect(Math.round(x + 7 * s) - 2, Math.round(y - 12 * s), 6, 1 > 0 ? 1 : 0); }
     if (e.skinned && MON[e.mon].skin) px(-1, 1, 3, 2, '#a04030'); return; }
+  if (e.pile) { drawPile(g, e, x, y); return; }   // dropped goods, cargo, ruins, GM prize chests: a heap of things, never a body
   g.fillStyle = 'rgba(120,0,0,.35)'; g.beginPath(); g.ellipse(x + 3, y + 2, 15, 6, 0, 0, 7); g.fill();
   g.save(); g.translate(x, y - 3); g.scale(1, .5); g.rotate(-1.4); g.fillStyle = '#2a4a48'; g.fillRect(-7, -12, 14, 20); g.fillStyle = '#d8a880'; g.beginPath(); g.arc(0, -16, 6, 0, 7); g.fill(); g.fillStyle = '#6a4a2a'; g.fillRect(-6, 8, 5, 10); g.fillRect(1, 8, 5, 10); g.restore();
   if (e.mine) { g.fillStyle = '#f0c94a'; g.fillRect(x - 2, y - 30 + Math.sin(GT * 4) * 3, 4, 10); g.beginPath(); g.moveTo(x - 6, y - 20 + Math.sin(GT * 4) * 3); g.lineTo(x + 6, y - 20 + Math.sin(GT * 4) * 3); g.lineTo(x, y - 13 + Math.sin(GT * 4) * 3); g.fill(); }
+}
+function drawPile(g, e, x, y) {   // a ground pile (kind corpse, pile): a small crate and a sack with a glint while it holds anything
+  const px = (a, b, w, h, c) => { g.fillStyle = c; g.fillRect(Math.round(x + a), Math.round(y + b), w, h); };
+  g.fillStyle = 'rgba(0,0,0,.28)'; g.beginPath(); g.ellipse(x, y + 1, 14, 5, 0, 0, 7); g.fill();
+  px(-11, -10, 12, 10, '#7a5430'); px(-11, -12, 12, 2, '#9a6c3c'); px(-11, -6, 12, 1, '#4e341c'); px(-6, -12, 2, 12, '#4e341c');
+  g.fillStyle = '#b89a68'; g.beginPath(); g.ellipse(x + 5, y - 5, 7, 6, 0, 0, 7); g.fill(); px(3, -13, 4, 3, '#8a7048'); px(2, -11, 6, 1, '#5a4428');
+  const full = (e.cont && e.cont.items && e.cont.items.length) || e.full;
+  if (full) { const tw = (Math.sin(GT * 5 + e.x) + 1) / 2; g.fillStyle = `rgba(255,224,120,${.4 + .6 * tw})`; g.fillRect(Math.round(x - 3), Math.round(y - 15), 2, 2); }
 }
 function drawEffects() {
   const g = ctx; drawMagicFx(g);
@@ -22216,7 +22225,7 @@ function finishCraft(t) {
   skillUse(r.skill, p.chance, res.success, null, SF.SK.CRAFT_WINDOW(p.diff));   // every attempt teaches while the recipe is still a challenge
   if (tool.it && spendTool(tool.it)) log('Your ' + SF.ITEMS[r.tool].n.toLowerCase() + ' wear out and break.', '#ff6a5a');
   if (res.success) { const it = res.items[0]; b.made++; if (it.id === 'lockbox') SF.addItem(P.pack, SF.newItem(SF_LOCKS.KEY, 1, SF_LOCKS.fit(it, sv('tinkering'), R, 'lockbox')), null);   // its own key comes with it (shared/locks.js) if (it.id === 'trapbox') Object.assign(it, { power: Math.max(1, Math.round(sv('tinkering'))), armed: true });   // a tinker's box is as hard as its maker was skilled
-    log(`You make ${it.qty > 1 ? it.qty + ' × ' : ''}${SF.itemName(it).toLowerCase()}${res.exceptional ? ' — exceptional work!' : ''}.`, res.exceptional ? '#ffe08a' : '#e8e2d2');
+    log(`You make ${it.qty > 1 ? it.qty + ' × ' : ''}${SF.itemName(it).toLowerCase()}${res.exceptional ? ' — exceptional work!' : '.'}`, res.exceptional ? '#ffe08a' : '#e8e2d2');
     questEvent({ type: recipeCat(r) === 'Smelt' ? 'smelt' : 'make', rid: r.id, out: r.out, mat: SF.matOf(it), qty: it.qty, exceptional: res.exceptional, uid: it.uid, stn: stn.st.k, town: stn.st.town || null });
     simEmit('ItemCrafted', { actor: aidOf(P), recipe: r.id, item: it.id, qty: it.qty, uid: it.uid, exceptional: !!res.exceptional }); }
   else log('You fail and lose ' + res.lost.map(l => l.n + ' ' + SF.ITEMS[l.id].n.toLowerCase()).join(', ') + '.', '#ffb070');
@@ -28645,7 +28654,7 @@ if (typeof window !== 'undefined' && window.__GM) Object.assign(window.__GM, { i
   };
   return M;
 });
-const SF_RELEASE = {"build":"0.299","protocol":8,"rules":"cedbdd64765f3ef41a6aa85a0911b49f8928dde557493b74a7456e918fc87f68"};
+const SF_RELEASE = {"build":"0.300","protocol":8,"rules":"cedbdd64765f3ef41a6aa85a0911b49f8928dde557493b74a7456e918fc87f68"};
 /* ---------- online play (Server Foundation v1): accounts, the online roster and the alpha presence lobby ----------
    The title screen offers Play Offline (the single-player game, saved in this browser, exactly as before) and Play Online.
    Online talks to the Shardfall server on the same origin (server/; docs/server/). It never reads or writes the offline save
@@ -31943,7 +31952,7 @@ function owCraft(p) {
   if (p.k !== 'made') return;
   const r = SF.RECIPE[p.rid]; P.task = null;
   if (r) try { craftSound(r, p.success); } catch (e) { }
-  if (p.success && p.item) { const it = Object.assign(SF.newItem(p.item.itemDef, p.item.qty), p.item.props || {}); log(`You make ${it.qty > 1 ? it.qty + ' × ' : ''}${SF.itemName(it).toLowerCase()}${p.exceptional ? ' — exceptional work!' : ''}.`, p.exceptional ? '#ffe08a' : '#e8e2d2'); }
+  if (p.success && p.item) { const it = Object.assign(SF.newItem(p.item.itemDef, p.item.qty), p.item.props || {}); log(`You make ${it.qty > 1 ? it.qty + ' × ' : ''}${SF.itemName(it).toLowerCase()}${p.exceptional ? ' — exceptional work!' : '.'}`, p.exceptional ? '#ffe08a' : '#e8e2d2'); }
   else if (!p.success) log('You fail and lose ' + (p.lost || []).map(l => l.qty + ' ' + SF.ITEMS[l.itemDef].n.toLowerCase()).join(', ') + '.', '#ffb070');
   if (p.broke) log('Your ' + SF.ITEMS[p.broke].n.toLowerCase() + ' wear out and break.', '#ff6a5a');
   if (typeof p.mana === 'number') P.mana = p.mana;

@@ -202,6 +202,15 @@ Progress saves to the browser's local storage. If a save cannot be read, the sta
 - `tests/gm-smoke/clips.py` — gear graphics beyond idle (Stage 6b) in Chrome: every weapon, armour set, clip, direction and body through the real renderer; art gaps graded against `tests/gm-smoke/clips_baseline.json`: `python3 tests/gm-smoke/clips.py Shardfall_v0.131.html [chrome] [--shots DIR] [--update-baseline]`
 - `tests/los-smoke/run.py` — line of sight in Chrome through real mouse, touch and key events at desktop and phone sizes: a held spell (at a creature and at the ground), a bow shot, the Attack button's aim assist and the Q target cycle are refused behind a wall and work in the open, with the wall both placed by the test and a real building wall found in the world: `python3 tests/los-smoke/run.py Shardfall_v0.120.html`
 
+## v0.300 — Playtest fixes for the sandbox wave
+
+Found in the full playtest of v0.299 (offline and two online clients; findings in the project files, `playtest-2026-12-14/FINDINGS.md`).
+
+- Ground piles (dropped items, a merchant's lost cargo, house ruins, a pack animal's load, a GM's prize chest online) were drawn as a dead body in a pool of blood. They are now a small crate and sack that glint while they hold anything (`drawPile`, `src/game.js`).
+- The Sunken Bell's bell chamber now always has its altar: the boss hall's first piece is the altar, chosen without changing the dressing's draws, so every other piece keeps its place (`dunDress(…, centre)`). Before, the altar art from the dungeon art pass came up by chance and this seed never placed it. Server data re-exported (`tools/export-world.py`, `tools/release-manifest.js`).
+- Notice board: paying out a townsfolk job names the poster in full ("Old Garret is grateful", was "Old is grateful").
+- Crafting: an exceptional piece no longer logs "exceptional work!." with a stray full stop (game and online).
+
 ## v0.299 — Rares: collectable decorations from the dungeons and the Hearthwake feast
 
 SBX-9 (`docs/design/SANDBOX_AUDIT_2.md`, design `docs/design/RARES.md`), on top of the furniture steps (SBX-1, SBX-2): 19 rare
