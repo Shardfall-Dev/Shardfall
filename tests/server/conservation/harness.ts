@@ -154,7 +154,7 @@ class Bot {
       const x = r.next();
       if (x < .3 && gold) p = { op: 'depositgold', at };
       else if (x < .6 && goods.length) p = { op: 'deposit', at, item: r.pick(goods).id };
-      else if (this.bank.length) { const it = r.pick(this.bank.filter(b => b.itemDef !== 'gold').concat(this.bank)); p = { op: 'withdraw', at, item: it.id }; }
+      else if (this.bank.length) { const it = r.pick(this.bank.filter(b => b.itemDef !== 'gold').concat(this.bank)); p = r.next() < .35 && it.qty > 1 ? { op: 'withdraw', at, item: it.id, qty: r.int(1, it.qty - 1) } : { op: 'withdraw', at, item: it.id }; }   // #492: part of a stack, too
       else { this.send('counter', { op: 'open', at }, 'open-' + crypto.randomBytes(6).toString('hex')); return; }
     } else if (roll < .68) {
       type = 'item';

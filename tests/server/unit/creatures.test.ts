@@ -8,7 +8,8 @@ import adapter = require('../../../shared/game-rules-adapter');
 import { loadTerrain } from '../../../server/src/world/terrain';
 import { loadPopulation, worldClock, CLOCK_EPOCH_MS, ACTIVE_RADIUS, type Creature } from '../../../server/src/world/creatures';
 import { World, type Actor } from '../../../server/src/world/world';
-import { cpuPerCall } from './timing';
+import { cpuMs } from './timing';
+import os = require('node:os');
 
 const ROOT = path.join(__dirname, '..', '..', '..');
 const T = loadTerrain(ROOT); const DATA = loadPopulation(ROOT, T); const SIM = adapter.loadSim();
@@ -161,16 +162,32 @@ test('without creatures configured the world is the movement world: no populatio
   assert.equal(w.populations.size, 0); assert.equal(w.clockInfo(), null); w.step();
 });
 
-test('a creature step is cheap: 120 players spread over the map, one tick under 8 ms of CPU locally, 12 ms on CI (median of batches)', () => {
+test('a creature step is cheap: 120 players spread over the map, a tick costs under 4.4 yardsticks (median of batches, CPU time)', () => {
   const SPX = DATA.spawners.filter(s => !s.key.startsWith('tut:'));   // MP-05-10: the practice drills' spawners (max 0) left out, so the players stand where the budget was measured
   const { w } = world(12); const pts: [number, number][] = []; const p0 = (join(w, 'P0', 330, 300), pop(w));
   for (let i = 1; i < 120; i++) { const sp = SPX[(i * 37) % SPX.length]; const q = COL.nearestStand(T.world, sp.x, sp.y, 12); if (q) pts.push([q.x, q.y]); }
   pts.forEach(([x, y], i) => join(w, 'P' + (i + 1), x, y));
-  // CPU time, median of 10 batches of 20 ticks after 20 warm-up ticks (tests/server/unit/timing.ts): the wall clock read 10 ms
-  // for a 5 ms tick on a 4-core runner while the other unit files ran beside this one
-  // Budget: 8 ms on a developer machine; on CI (CI=true, shared runners with noisy neighbours) 12 ms of headroom. A real
-  // slowdown (2x or more) still fails on both; the 8 ms figure is the design target and is what the local run must meet.
-  const budget = process.env.CI ? 12 : 8;
-  const ms = cpuPerCall(() => w.step(), { warm: 20, batches: 15, per: 20 });
-  assert.ok(ms < budget, 'a tick costs ' + ms.toFixed(2) + ' ms of CPU (budget ' + budget + ' ms) with ' + p0.creatures.size + ' creatures, ' + w.stats.creaturesActive + ' active');
+  /* Measured 2026-12-14 on a 4-core cloud box: 2.4 to 3.5 yardsticks (median 2.8), alone and with four copies running at once (step 8-11.7 ms). Budget 4.4: a step
+     1.6x slower fails, a runner whose CPU favours this stick by a third (as seen in tick-budget.test.ts) passes. CREATURE_STEP_BUDGET overrides.
+     Why a yardstick (2026-12-14, the test hit train #511 and several #492 PRs): a fixed 8 ms / 12 ms ceiling measured the runner as much as
+     the code. CPU time already drops waiting for the other unit files; what is left is that runners differ in speed (a shared CI core can
+     run the same code 1.5x slower, and the speed changes during a run). So every batch of 20 ticks is followed at once by a batch of a fixed
+     synthetic scan (600 objects with positions, a Map lookup and a Set per object, shaped like what a creature step does: distances, lookups,
+     small allocations; independent of server/data), both in CPU time of this process, and the batch's reading is step / yardstick. The median
+     over the batches is judged. A slower or busier machine slows both; a real slowdown of the step (1.5x or more) slows only the step. */
+  const N = 600, objs = Array.from({ length: N }, (_, i) => ({ s: { x: (i * 37) % 170, y: (i * 53) % 160 }, id: i, near: new Set<number>() }));
+  const byId = new Map(objs.map(o => [o.id, o])); let sink = 0;
+  const stick = () => { for (const a of objs) { a.near.clear(); for (const o of objs) { if (o === a) continue; const dx = o.s.x - a.s.x, dy = o.s.y - a.s.y; if (dx * dx + dy * dy < 400) a.near.add(o.id); }
+    for (const id of a.near) { const o = byId.get(id)!; sink += o.s.x > a.s.x ? 1 : 2; } sink += [a.s.x, a.s.y].length; } };
+  const PER = 20, BATCHES = 15; for (let i = 0; i < 30; i++) { w.step(); stick(); }
+  const ratios: number[] = [], steps: number[] = [], sticks: number[] = [];
+  for (let k = 0; k < BATCHES; k++) {
+    let c0 = cpuMs(); for (let i = 0; i < PER; i++) w.step(); const st = (cpuMs() - c0) / PER;
+    c0 = cpuMs(); for (let i = 0; i < PER; i++) stick(); const yd = (cpuMs() - c0) / PER;
+    steps.push(st); sticks.push(yd); ratios.push(st / yd);
+  }
+  const med = (a: number[]) => [...a].sort((x, y) => x - y)[a.length >> 1]; assert.ok(sink > 0);
+  const r = med(ratios), BUDGET = +(process.env.CREATURE_STEP_BUDGET || 0) || 4.4;
+  console.log('creature step:', JSON.stringify({ stepMs: +med(steps).toFixed(3), yardstickMs: +med(sticks).toFixed(3), yardsticks: +r.toFixed(3), budget: BUDGET, cpu: (os.cpus()[0] || { model: '?' }).model.trim() }));
+  assert.ok(r < BUDGET, 'a tick costs ' + r.toFixed(2) + ' yardsticks (' + med(steps).toFixed(2) + ' ms of CPU; budget ' + BUDGET + ') with ' + p0.creatures.size + ' creatures, ' + w.stats.creaturesActive + ' active');
 });
