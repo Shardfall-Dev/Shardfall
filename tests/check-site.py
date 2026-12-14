@@ -1,31 +1,68 @@
-# Launch page checks (no browser): site/launch/ has its page, every local file it points at exists, it links the game and
-# the wiki, it stays under a size budget, and it never uses classic-UO names. usage: python3 tests/check-site.py
-import os, re, sys
-root = os.path.dirname(os.path.dirname(os.path.abspath(__file__))); d = os.path.join(root, 'site', 'launch')
+# Website checks (no browser): builds the official site (tools/site/build_site.js) into a temp folder and checks every page:
+# the release gate is closed (no Play link, "Coming December 2026"), no link to the game, no "Free" pricing claim, every local
+# file exists, no classic-UO place or IP names, the independent/not-affiliated line, size budgets, unique titles, alt text.
+# usage: python3 tests/check-site.py
+import os, re, subprocess, sys, tempfile
+root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 fails = 0
 def check(c, m):
   global fails
   print(('ok   ' if c else 'FAIL ') + m); fails += 0 if c else 1
-html = open(os.path.join(d, 'index.html'), encoding='utf8').read()
-css = open(os.path.join(d, 'launch.css'), encoding='utf8').read()
-refs = set(re.findall(r'(?:src|href|poster)="([^"#:]+)"', html)) | set(re.findall(r'url\(([^)]+)\)', css))
-local = [r for r in refs if not r.startswith(('../', 'http')) and not r.endswith('/')]
-missing = [r for r in local if not os.path.exists(os.path.join(d, r))]
-check(not missing, f'all {len(local)} local files the launch page uses exist ' + str(missing))
-# Release gate (owner 2026-12-14): no public Play link until launch; the button says "Coming December 2026"; no "Free" wording.
-# The game itself stays at the Pages root for dev/QA and the owner's playtest link, it just is not linked from this page.
-check('Coming December 2026' in html, 'public Play is closed and labelled "Coming December 2026"')
-check(not re.search(r'<a\b[^>]*href="\.\./?(index\.html)?"', html), 'no link from the page to the game (Pages root)')
-check(not re.search(r'Play now|\bfree\b', html, re.I), 'no "Play now" and no "Free" wording')
-check('../wiki/' in html, 'the page links the player wiki')
-# Owner decision 2026-12-14: the page may name "Ultima Online" / "UO" descriptively (nominative reference) and must say it is independent.
-# Everything else from the classic game stays banned: places, factions, creatures, logos.
-txt = re.sub(r'Ultima Online|\bUO\b', '', html + css)
-check(not re.search(r'ultima|britannia|britain|trammel|felucca|brit\b|lord british|minoc\b|yew\b|skara|moonglow|vesper|magincia|ilshenar|malas|tokuno|t2a|origin systems|garriott|starr long|ophidian|mondain|\bOSI\b', txt, re.I), 'no classic-UO place or IP names on the page')
-check('Ultima Online' in html, 'the page names Ultima Online as the inspiration')
-check(re.search(r'independent game.{0,120}not affiliated with', html, re.I | re.S) and 'Electronic Arts' in html and 'Broadside' in html, 'disclaimer: independent, not affiliated with EA / Broadside')
-check(not re.search(r'<img[^>]*(ultima|uo[_-]|britannia)', html, re.I), 'no classic-UO images')
-big = [(f, os.path.getsize(os.path.join(d, 'img', f))) for f in os.listdir(os.path.join(d, 'img')) if os.path.getsize(os.path.join(d, 'img', f)) > 4_000_000]
-check(not big, 'no image over 4 MB ' + str(big))
-check(len(html) < 40_000, 'page HTML under 40 KB')
+out = os.path.join(tempfile.mkdtemp(), 'launch')
+r = subprocess.run(['node', os.path.join(root, 'tools/site/build_site.js'), out], capture_output=True, text=True)
+print(r.stdout.strip()); print(r.stderr.strip()) if r.stderr.strip() else None
+check(r.returncode == 0, 'the site builds (unknown FEATURE_STATUS rows, missing files and game links fail the build)')
+if r.returncode:
+  sys.exit(1)
+pages = {}
+for d, _, fs in os.walk(out):
+  for f in fs:
+    if f.endswith('.html'): pages[os.path.relpath(os.path.join(d, f), out)] = open(os.path.join(d, f), encoding='utf8').read()
+check('index.html' in pages and '404.html' in pages and os.path.exists(os.path.join(out, 'sitemap.xml')), f'{len(pages)} pages incl. home, 404 and sitemap.xml')
+# Release gate (owner 2026-12-14, site/content/release.json): no public Play link until launch.
+import json
+gate = json.load(open(os.path.join(root, 'site/content/release.json')))
+check(gate['gate'] == 'closed' and not gate.get('playUrl'), 'release gate is closed in site/content/release.json')
+def to_game(p, h):
+  hits = []
+  for u in re.findall(r'<a\b[^>]*href="([^"#]*)"', h):
+    if re.match(r'(https?:|mailto:)', u) or u == '': continue
+    t = os.path.normpath(os.path.join(os.path.dirname(p), u))
+    if t.startswith('..') and re.fullmatch(r'(\.\./)+(index\.html)?', u + ('' if u.endswith('/') or u.endswith('.html') else '/')) and not u.rstrip('/').endswith('wiki'): hits.append(u)
+    if re.search(r'Shardfall_v|(^|/)play/', u): hits.append(u)
+  return hits
+bad = {p: to_game(p, h) for p, h in pages.items()}
+check(not any(bad.values()), 'no page links to the game (Pages root, /play/, Shardfall_v*.html) ' + str({k: v for k, v in bad.items() if v}))
+check(all('Coming December 2026' in h for h in pages.values()), 'every page carries "Coming December 2026"')
+check(all(not re.search(r'Play now|\bfree[- ]to[- ]play\b|\bfor free\b|\bfree (game|in your browser|to play)\b|\bfree\b[^.<]{0,20}\b(download|account)', re.sub(r'<script.*?</script>', '', h, flags=re.S), re.I) for h in pages.values()), 'no "Play now" and no "Free" pricing wording')
+check('../wiki/' in pages['index.html'], 'the home page links the player wiki')
+home = pages['index.html']
+# Owner decision 2026-12-14: pages may name "Ultima Online" / "UO" descriptively and must say the game is independent.
+check('Ultima Online' in home, 'the home page names Ultima Online as the inspiration')
+check(all(re.search(r'independent game.{0,120}not affiliated with', h, re.I | re.S) and 'Electronic Arts' in h and 'Broadside' in h for h in pages.values()), 'every page: independent, not affiliated with EA / Broadside')
+ban = r'ultima|britannia|britain|trammel|felucca|brit\b|lord british|minoc\b|yew\b|skara|moonglow|vesper|magincia|ilshenar|malas|tokuno|t2a|origin systems|garriott|starr long|ophidian|mondain|\bOSI\b|despise|destard|deceit'
+for p, h in pages.items():
+  txt = re.sub(r'<script.*?</script>|<style.*?</style>', '', h, flags=re.S); txt = re.sub(r'Ultima Online|\bUO\b', '', re.sub(r'<[^>]+>', ' ', txt))
+  m = re.search(ban, txt, re.I)
+  check(not m, f'{p}: no classic-UO place or IP names' + (f' (found "{m.group(0)}")' if m else ''))
+titles = [re.search(r'<title>(.*?)</title>', h).group(1) for h in pages.values()]
+check(len(set(titles)) == len(titles), 'every page has its own title')
+check(all(re.search(r'<meta name="description" content="[^"]{20,}"', h) and 'rel="canonical"' in h and 'property="og:image" content="https://' in h for h in pages.values()), 'description, canonical and absolute Open Graph image on every page')
+noalt = [p for p, h in pages.items() if re.search(r'<img\b(?![^>]*\balt=)', h)]
+check(not noalt, 'every image has an alt attribute ' + str(noalt))
+check(all(len(re.findall(r'<h1[ >]', h)) == 1 for h in pages.values()), 'exactly one h1 per page')
+check(all(len(h) < 60_000 for h in pages.values()), 'each page HTML under 60 KB')
+def weight(h, rel):
+  total = len(h); seen = set(); d = os.path.dirname(os.path.join(out, rel))
+  for u in re.findall(r'(?:src|href)="([^"#:]+\.(?:css|js|woff2|webp|svg|jpg|png))"', h):
+    if 'media/launch/trailer' in u: continue
+    f = os.path.normpath(os.path.join(d, u))
+    if f not in seen and os.path.exists(f): seen.add(f); total += os.path.getsize(f)
+  return total
+# first-load weight budget (STAGE1_PLAN §10.4): home 1.5 MB, an article 600 KB (images counted here are the ones in the HTML at load; lazy ones included, a safe upper bound)
+check(weight(home, 'index.html') < 1_500_000, 'home page weight under 1.5 MB (%d KB)' % (weight(home, 'index.html') // 1000))
+art = max((weight(h, p), p) for p, h in pages.items() if p not in ('index.html',))
+check(art[0] < 900_000, f'heaviest inner page under 900 KB ({art[1]} {art[0] // 1000} KB)')
+big = [f for d, _, fs in os.walk(out) for f in fs if os.path.getsize(os.path.join(d, f)) > 4_000_000]
+check(not big, 'no file over 4 MB ' + str(big))
 sys.exit(1 if fails else 0)

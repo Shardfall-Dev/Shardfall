@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256" role="img" aria-label="Anniabreen emblem">
+<path d="M12 250V112Q12 58 128 6Q244 58 244 112V250Z" fill="#ffbc2f"/>
+<path d="M34 250V114Q34 70 128 28Q222 70 222 114V250Z" fill="#4a4a52"/>
+<path d="M50 250V116Q50 80 128 44Q206 80 206 116V250Z" fill="#0d0c10"/>
+<path d="M128 78L160 142L128 216L96 142Z" fill="#ffbc2f"/>
+<path d="M128 78L128 216L96 142Z" fill="#d9951a"/>
+<path d="M128 78L160 142L128 142Z" fill="#ffd36b"/>
+</svg>

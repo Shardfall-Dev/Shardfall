@@ -1,0 +1,247 @@
+#!/usr/bin/env node
+// Builds the official Anniabreen Online website (STAGE1_PLAN §10.1) from site/content and site/src. No dependencies.
+//   node tools/site/build_site.js <outDir> [--strict]
+// Pages: site/content/pages/**/*.md (front matter + Markdown subset, conventions in site/content/README.md);
+//        site/content/news/*.md (Royal Dispatches); nav.json (the twelve contents entries; an entry without a page becomes a
+//        "chapter in preparation" page); release.json (the release gate); screenshots.json + featured.json.
+// The gate (release.json): while "closed" every Play button is rendered disabled and no page links to the game.
+// Exit code 1 on: unknown FEATURE_STATUS row ids, a page without title, a broken image or asset. Links to pages that do not
+// exist yet are rendered as plain text (class "pending") and listed in the report; --strict turns them into failures.
+'use strict';
+const fs = require('fs'), path = require('path');
+const md = require('./markdown');
+const { esc } = md;
+
+const ROOT = path.resolve(__dirname, '..', '..');
+const OUT = path.resolve(process.argv[2] || path.join(ROOT, '_site', 'launch'));
+const STRICT = process.argv.includes('--strict');
+const SITE_URL = 'https://shardfall-dev.github.io/Shardfall/launch/';
+const read = p => fs.readFileSync(p, 'utf8');
+const readJson = p => JSON.parse(read(p));
+const C = path.join(ROOT, 'site', 'content'), S = path.join(ROOT, 'site', 'src');
+const errors = [], warnings = [];
+const fail = m => errors.push(m);
+
+function walk(dir, ext) {
+  if (!fs.existsSync(dir)) return [];
+  return fs.readdirSync(dir, { withFileTypes: true }).flatMap(e => e.isDirectory() ? walk(path.join(dir, e.name), ext) : e.name.endsWith(ext) ? [path.join(dir, e.name)] : []);
+}
+const copyTree = (from, to) => { fs.mkdirSync(to, { recursive: true }); for (const e of fs.readdirSync(from, { withFileTypes: true })) { const a = path.join(from, e.name), b = path.join(to, e.name); e.isDirectory() ? copyTree(a, b) : fs.copyFileSync(a, b); } };
+const fill = (tpl, vars) => tpl.replace(/\{\{(\w+)\}\}/g, (_, k) => vars[k] === undefined ? '' : vars[k]);
+
+// ---- inputs -------------------------------------------------------------------------------------------------------------
+const release = readJson(path.join(C, 'release.json'));
+const NAV = readJson(path.join(C, 'nav.json'));
+const SHOTS = readJson(path.join(C, 'screenshots.json'));
+const FEATURED = readJson(path.join(C, 'featured.json'));
+const gameFiles = fs.readdirSync(ROOT).filter(f => /^Shardfall_v[\d.]+\.html$/.test(f)).sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
+const VERSION = gameFiles.length ? gameFiles[gameFiles.length - 1].replace(/^Shardfall_|\.html$/g, '') : 'v0';
+const statusFile = path.join(ROOT, 'docs', 'website', 'FEATURE_STATUS.md');
+const ROWS = new Set(fs.existsSync(statusFile) ? [...read(statusFile).matchAll(/^\|\s*([A-Z]\d+)\s*\|/gm)].map(m => m[1]) : []);
+const partial = n => read(path.join(S, 'partials', n + '.html'));
+const LAYOUT = partial('layout'), RAIL = partial('rail'), FOOT = partial('footer');
+if (release.gate !== 'closed' && !release.playUrl) fail('release.json: gate is open but playUrl is empty');
+
+// ---- pages --------------------------------------------------------------------------------------------------------------
+const pages = new Map();   // out path (law/index.html) -> page
+for (const f of walk(path.join(C, 'pages'), '.md')) {
+  const rel = path.relative(path.join(C, 'pages'), f).replace(/\\/g, '/').replace(/\.md$/, '');
+  const { fm, body } = md.parseFrontMatter(read(f));
+  if (!fm.title) fail(`${rel}.md: no title in front matter`);
+  for (const id of [].concat(fm.rows || [])) if (ROWS.size && !ROWS.has(id)) fail(`${rel}.md: unknown FEATURE_STATUS row "${id}"`);
+  if (/^[a-z]+\/index$|^[a-z/-]+$/.test(rel) && rel !== 'home-intro') pages.set(rel + '.html', { rel: rel + '.html', fm, body, file: f });
+  else if (rel === 'home-intro') pages.set('index.html', { rel: 'index.html', fm, body, file: f, home: true });
+}
+const newsList = walk(path.join(C, 'news'), '.md').map(f => {
+  const { fm, body } = md.parseFrontMatter(read(f)); const base = path.basename(f, '.md');
+  return { rel: 'news/' + base + '.html', fm, body, file: f, date: fm.date || base.slice(0, 10), slug: base };
+}).sort((a, b) => b.date.localeCompare(a.date));
+for (const n of newsList) pages.set(n.rel, Object.assign(n, { news: true }));
+// Contents entries with no page become a "chapter in preparation" page (the book has its binding before all its leaves).
+for (const n of NAV) {
+  if (n.id === 'home' || n.id === 'wiki' || !n.stub) continue;
+  if (n.id === 'news' && !pages.has(n.href)) { pages.set(n.href, { rel: n.href, fm: { title: n.stub.title, description: n.stub.blurb }, body: '', newsIndex: true }); continue; }
+  if (!pages.has(n.href)) pages.set(n.href, { rel: n.href, fm: { title: n.stub.title, description: n.stub.blurb }, body: '', stub: n });
+}
+if (!pages.has('index.html')) pages.set('index.html', { rel: 'index.html', fm: { title: 'Anniabreen Online' }, body: '', home: true });
+pages.set('404.html', { rel: '404.html', fm: { title: 'This road is not on any map' }, body: '', notFound: true });
+
+const prefixOf = rel => '../'.repeat(rel.split('/').length - 1);
+const pending = new Set();
+function linker(rel) {
+  return href => {
+    if (/^(https?:|mailto:|#)/.test(href)) return { href };
+    const [pth, hash] = href.split('#');
+    const target = path.posix.normalize(path.posix.join(path.posix.dirname(rel), pth));
+    if (target.startsWith('../')) return { href };                      // out of the site (the wiki)
+    if (release.gate === 'closed' && (pth === '' || pth === '../' || /Shardfall_v/.test(pth) || /^\.\.\/?(index\.html)?$/.test(pth))) { fail(`${rel}: a link to the game while the gate is closed (${href})`); return { pending: true }; }
+    if (!pages.has(target) && !fs.existsSync(path.join(S, 'img', target))) { pending.add(`${rel} -> ${target}`); return { pending: true }; }
+    return { href: pth + (hash ? '#' + hash : '') };
+  };
+}
+const imgMap = rel => src => /^(https?:|\/)/.test(src) ? src : prefixOf(rel) + 'assets/' + src.replace(/^\.\//, '');
+
+// ---- components ---------------------------------------------------------------------------------------------------------
+const NAV_ICON = id => id === 'mark' ? 'logo-mark.svg' : `icon-${id}.webp`;
+function navHtml(rel, pre) {
+  return NAV.map(n => {
+    const here = n.href === rel || (n.id !== 'home' && n.href.includes('/') && rel.startsWith(n.href.split('/')[0] + '/') && !n.href.startsWith('..'));
+    const ic = n.icon === 'q' ? '<span class="qmark" aria-hidden="true">?</span>' : `<img src="${pre}assets/img/${NAV_ICON(n.icon)}" alt="" width="26" height="26">`;
+    return `<li><a href="${pre}${n.href}"${here ? ' aria-current="page"' : ''}>${ic}<span>${esc(n.label)}</span></a></li>`;
+  }).join('');
+}
+const stripHtml = pre => ['news', 'world', 'guide', 'wiki'].map(id => { const n = NAV.find(x => x.id === id); return `<a href="${pre}${n.href}">${esc(n.label.replace('The ', ''))}</a>`; }).join('');
+function playButton(pre) {
+  if (release.gate === 'closed') return `<span class="btn off" role="link" aria-disabled="true">Play: ${esc(release.message)}</span>`;
+  return `<a class="btn" href="${esc(release.playUrl)}">Play now</a>`;
+}
+function masthead(rel, pre, page) {
+  const home = !!page.home;
+  if (!home) return `<header class="masthead slim"><a href="${pre}index.html" class="mast-logo"><img src="${pre}assets/img/logo-horizontal.svg" alt="Anniabreen Online" width="300" height="121"></a></header>`;
+  return `<header class="masthead"><div class="mast-inner"><h1 class="mast-h1"><img class="mast-logo-big" src="${pre}assets/img/logo.svg" alt="Anniabreen Online" width="360" height="145"></h1>` +
+    `<p class="tagline">${esc(page.mast.tagline || 'A world worth living in. A world worth dying for.')}</p><p class="lede">${esc(page.mast.lede || '')}</p>` +
+    `<p class="seal"><img src="${pre}assets/img/seal-1.webp" alt="" width="64" height="64"><span>${esc(page.mast.seal || release.message)}</span></p></div></header>`;
+}
+function shot(id) { return SHOTS.find(s => s.id === id); }
+function featuredHtml(pre) {
+  const s = shot(FEATURED.id); if (!s) return '';
+  return `<section class="panel"><h2>Screenshot of the Week</h2><figure class="fig rail-fig"><img src="${pre}assets/media/${esc(s.file)}" alt="${esc(s.caption)}" width="${s.w}" height="${s.h}" loading="lazy"><figcaption>${esc(s.title)} · ${esc(s.place)}</figcaption></figure><p class="small"><a href="${pre}screenshots/index.html">The gallery</a></p></section>`;
+}
+function dispatchesRail(pre) {
+  const list = newsList.slice(0, 3);
+  return `<section class="panel"><h2>Latest Dispatches</h2>` + (list.length ? `<ul class="plain">${list.map(n => `<li><span class="date">${esc(n.date)}</span> <a href="${pre}${n.rel}">${esc(n.fm.title)}</a></li>`).join('')}</ul>` : `<p class="small">The clerks have not yet sealed the first dispatch.</p>`) + `</section>`;
+}
+function badgeRow(fm) {
+  const list = [].concat(fm.status || []).map(k => md.BADGE_LABEL[k]).filter(Boolean);
+  return list.length ? `<p class="badges" aria-label="Status of the features described">${list.map(([c, l]) => `<span class="badge badge-${c}">${l}</span>`).join('')}</p>` : '';
+}
+function tocHtml(headings) {
+  const h2 = headings.filter(h => h.level === 2);
+  return h2.length >= 4 ? `<nav class="toc" aria-label="On this page"><p>On this page</p><ul>${h2.map(h => `<li><a href="#${h.id}">${esc(h.text)}</a></li>`).join('')}</ul></nav>` : '';
+}
+function crumbs(rel, title, pre) {
+  if (rel === 'index.html' || rel === '404.html') return '';
+  const parts = [`<a href="${pre}index.html">Home</a>`];
+  const n = NAV.find(x => x.href !== 'index.html' && rel.startsWith(x.href.split('/')[0] + '/') && x.href.includes('/'));
+  if (n && n.href !== rel) parts.push(`<a href="${pre}${n.href}">${esc(n.label)}</a>`);
+  parts.push(`<span aria-current="page">${esc(title)}</span>`);
+  return `<nav class="crumbs" aria-label="Breadcrumb">${parts.join(' › ')}</nav>`;
+}
+function chapterFor(rel) { const n = NAV.find(x => x.chapter && (x.href === rel || rel.startsWith(x.href.split('/')[0] + '/') && x.href.includes('/'))); return n && n.chapter; }
+function chapterFig(rel, pre) { const c = chapterFor(rel); return c ? `<figure class="chapter"><img src="${pre}assets/img/chapter-${c}.webp" alt="" width="720" height="540" loading="lazy"></figure>` : ''; }
+function checkedLine(fm) { return fm.checked ? `<p class="checked">Last checked against build ${esc(fm.checked)}. Current build: ${esc(VERSION)}.</p>` : ''; }
+
+// ---- page bodies --------------------------------------------------------------------------------------------------------
+function homeSections(body) {
+  const secs = {}; let cur = null;
+  for (const line of body.replace(/<!--[\s\S]*?-->/g, '').split('\n')) {
+    const m = /^##\s+(.*)$/.exec(line);
+    if (m) { cur = m[1].trim(); secs[cur] = []; } else if (cur) secs[cur].push(line);
+  }
+  const out = {}; for (const k of Object.keys(secs)) out[k] = secs[k].join('\n').trim();
+  return out;
+}
+const stripAuthorNotes = t => t.split('\n').filter(l => !/^\*[^*].*\*\s*$/.test(l.trim()) || /^\*\*/.test(l.trim())).join('\n');
+function homeBody(page, pre) {
+  const secs = homeSections(page.body), opts = { link: linker('index.html'), image: imgMap('index.html') };
+  page.mast = {}; for (const l of (secs['Masthead'] || '').split('\n')) { const m = /^(tagline|lede|seal):\s*(.*)$/.exec(l); if (m) page.mast[m[1]] = m[2]; }
+  let h = '';
+  // Royal Dispatches
+  h += `<section class="block" aria-labelledby="d-h"><h2 id="d-h">Royal Dispatches</h2>`;
+  h += newsList.length ? newsList.slice(0, 4).map(n => `<article class="dispatch"><p class="date">${esc(n.date)}</p><h3><a href="${pre}${n.rel}">${esc(n.fm.title)}</a></h3><p>${esc(n.fm.standfirst || '')}</p></article>`).join('') + `<p><a href="${pre}news/index.html">All dispatches »</a></p>`
+    : `<p class="quiet">The clerks have not yet sealed the first dispatch. Each will carry the date its change reached the game.</p>`;
+  h += `</section><hr class="orn">`;
+  if (secs['In Anniabreen']) h += `<section class="block"><h2>In Anniabreen</h2>${md.render(secs['In Anniabreen'], opts).html}</section><hr class="orn">`;
+  if (secs['Four ways to live']) h += fourWays(secs['Four ways to live'], opts, pre) + `<hr class="orn">`;
+  if (secs['The law in one picture']) h += lawPicture(secs['The law in one picture'], opts, pre) + `<hr class="orn">`;
+  const cap = /A walk through Abeerdoom[^\n]*/.exec(secs['Step into Abeerdoom'] || '');
+  h += `<section class="block trailer"><h2>Step into Abeerdoom</h2><div class="video" data-src="${pre}assets/media/launch/trailer.mp4" data-label="Trailer: a walk through Abeerdoom"><img src="${pre}assets/media/launch/poster.jpg" alt="Poster of the trailer: Abeerdoom from the west road" width="1100" height="619" loading="lazy"><button type="button" class="play-tr" hidden>Watch the trailer</button><noscript><a href="${pre}assets/media/launch/trailer.mp4">Watch the trailer (MP4)</a></noscript></div><p class="caption">${esc(cap ? cap[0].replace(/\*/g, '') : 'A walk through Abeerdoom.')}</p></section>`;
+  return h;
+}
+function tableRows(text) { const lines = text.split('\n').filter(l => /^\s*\|/.test(l)); return lines.slice(2).map(l => { let t = l.trim().replace(/^\|/, '').replace(/\|$/, ''); return t.split('|').map(c => c.trim()); }); }
+function fourWays(text, opts, pre) {
+  const rows = tableRows(stripAuthorNotes(text));
+  const items = rows.map(([way, lines, link, status]) => {
+    const lm = /^(.*?)\s*\(`([^`]+)`\)\s*$/.exec(link || '');
+    const lk = lm ? opts.link(lm[2]) : null;
+    const target = lk && lk.href ? `<a href="${pre}${esc(lk.href)}">${esc(lm[1])} »</a>` : `<span class="pending" title="This chapter is still being written">${esc(lm ? lm[1] : (link || '').replace(/`/g, ''))}</span>`;
+    const bad = [...new Set([...((status || '').matchAll(/Playable|Online · verified|In testing|Coming soon/g))].map(m => m[0]))];
+    return `<article class="way"><h3>${md.inline(way, opts)}</h3><p>${md.inline(lines, opts)}</p><p class="way-foot">${target} ${md.badges(bad.map(b => b).join(' ').replace(/(Playable|Online · verified|In testing|Coming soon)/g, '<strong>$1</strong>'))}</p></article>`;
+  });
+  return `<section class="block"><h2>Four ways to live</h2><div class="ways">${items.join('')}</div></section>`;
+}
+function lawPicture(text, opts, pre) {
+  const rows = tableRows(stripAuthorNotes(text));
+  const lk = /\[([^\]]+)\]\(([^)]+)\)/.exec(text);
+  const l = lk ? opts.link(lk[2]) : null;
+  return `<section class="block"><h2>The law in one picture</h2><div class="noto">${rows.map(([n, s]) => `<div class="noto-${n.toLowerCase()}"><p class="noto-name">${esc(n)}</p><p>${md.inline(s, opts)}</p></div>`).join('')}</div>` + (l && l.href ? `<p><a href="${pre}${esc(l.href)}">The Law of Anniabreen »</a></p>` : '') + `</section>`;
+}
+function newsIndexBody(pre) {
+  return `<h1>Royal Dispatches</h1>` + (newsList.length ? newsList.map(n => `<article class="dispatch"><p class="date">${esc(n.date)}</p><h3><a href="${pre}${n.rel}">${esc(n.fm.title)}</a></h3><p>${esc(n.fm.standfirst || '')}</p></article>`).join('') : `<p class="quiet">The clerks have not yet sealed the first dispatch.</p>`);
+}
+function stubBody(n, pre) {
+  return `<h1>${esc(n.stub.title)}</h1><p class="standfirst">${esc(n.stub.blurb)}</p><p class="prep"><strong>This chapter is in preparation.</strong> The clerks of Abeerdoom are still writing it, and it will be bound into the book before the gates open in December 2026.</p>` +
+    `<p>In the meantime: <a href="${pre}law/index.html">The Law of Anniabreen</a>, <a href="${pre}faq.html">the FAQ</a> and <a href="${pre}../wiki/index.html">the Wiki</a>.</p>`;
+}
+function notFoundBody(pre) {
+  return `<h1>This road is not on any map</h1><figure class="chapter"><img src="${pre}assets/img/chapter-notfound.webp" alt="" width="720" height="540"></figure><p>The clerks have searched every ledger and found no page by that name. Choose a road from the contents, or start again from the <a href="${pre}index.html">gate</a>.</p>`;
+}
+function pageBody(page, pre) {
+  const opts = { link: linker(page.rel), image: imgMap(page.rel) };
+  const r = md.render(page.body, opts);
+  let html = r.html;
+  if (!/<h1[ >]/.test(html)) html = `<h1>${esc(page.fm.title)}</h1>` + html;
+  const first = html.indexOf('</h1>') + 5;
+  const extra = (page.news ? `<p class="date">${esc(page.date)}</p>` : '') + badgeRow(page.fm) + (page.news ? '' : chapterFig(page.rel, pre)) + tocHtml(r.headings);
+  html = html.slice(0, first) + extra + html.slice(first);
+  return html + checkedLine(page.fm);
+}
+
+// ---- render -------------------------------------------------------------------------------------------------------------
+function plainText(h) { return h.replace(/<[^>]+>/g, ' ').replace(/&[a-z]+;/g, ' ').replace(/\s+/g, ' ').trim(); }
+function render(page) {
+  const rel = page.rel, pre = prefixOf(rel);
+  let main;
+  if (page.home) main = homeBody(page, pre);
+  else if (page.newsIndex) main = newsIndexBody(pre);
+  else if (page.stub) main = stubBody(page.stub, pre);
+  else if (page.notFound) main = notFoundBody(pre);
+  else main = pageBody(page, pre);
+  const desc = page.fm.description || page.fm.standfirst || (page.home ? 'Anniabreen Online, the spiritual successor to Ultima Online: an old-school sandbox MMORPG with full loot, open PvP under an old-school law, no classes and a world that keeps moving. Coming December 2026.' : plainText(main).slice(0, 170).replace(/\s\S*$/, '') + '…');
+  const title = page.home ? 'Anniabreen Online: the spiritual successor to Ultima Online' : `${page.fm.title} · Anniabreen Online`;
+  const og = (() => { const m = /^shots\/(.+)$/.exec(page.fm.og_image || ''); const s = m && shot(m[1]); return SITE_URL + (s ? 'assets/media/' + s.file : 'assets/img/og-card.jpg'); })();
+  const jsonld = page.home ? `<script type="application/ld+json">${JSON.stringify({ '@context': 'https://schema.org', '@type': 'VideoGame', name: 'Anniabreen Online', genre: ['MMORPG', 'Sandbox'], gamePlatform: 'Web browser', description: desc, url: SITE_URL, image: SITE_URL + 'assets/img/og-card.jpg' })}</script>\n` : '';
+  const vars = { prefix: pre, version: VERSION, message: esc(release.message) };
+  const rail = fill(RAIL, Object.assign({}, vars, { play: playButton(pre), featured: featuredHtml(pre), dispatches: dispatchesRail(pre) }));
+  const stubOrDead = page.stub || page.notFound || page.newsIndex && !newsList.length;
+  return fill(LAYOUT, {
+    prefix: pre, title: esc(title), description: esc(desc), canonical: SITE_URL + rel.replace(/index\.html$/, ''), og_title: esc(page.home ? 'Anniabreen Online' : page.fm.title),
+    og_image: og, robots: stubOrDead ? '<meta name="robots" content="noindex">\n' : '', jsonld, bodyclass: page.home ? 'home' : 'inner',
+    strip: stripHtml(pre), masthead: masthead(rel, pre, page), nav: navHtml(rel, pre),
+    main: `<div class="page">${crumbs(rel, page.fm.title, pre)}${main}</div>`, rail, footer: fill(FOOT, vars),
+  });
+}
+
+// ---- write --------------------------------------------------------------------------------------------------------------
+fs.rmSync(OUT, { recursive: true, force: true });
+const rendered = new Map();
+for (const page of pages.values()) rendered.set(page.rel, render(page));
+for (const [rel, html] of rendered) { const f = path.join(OUT, rel); fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, html); }
+for (const d of ['css', 'js', 'fonts', 'img']) copyTree(path.join(S, d), path.join(OUT, 'assets', d));
+copyTree(path.join(ROOT, 'site', 'media'), path.join(OUT, 'assets', 'media'));
+const sitemap = [...pages.values()].filter(p => !p.stub && !p.notFound && !p.newsIndex).map(p => `<url><loc>${SITE_URL}${p.rel.replace(/index\.html$/, '')}</loc></url>`).join('\n');
+fs.writeFileSync(path.join(OUT, 'sitemap.xml'), `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${sitemap}\n</urlset>\n`);
+
+// ---- checks: every local reference in every page exists ------------------------------------------------------------------
+for (const [rel, html] of rendered) {
+  for (const m of html.matchAll(/(?:src|href)="([^"#:]+?)(?:#[^"]*)?"/g)) {
+    const u = m[1]; if (/^(https?|mailto)/.test(u) || u === '') continue;
+    const f = path.normalize(path.join(OUT, path.dirname(rel), u.endsWith('/') ? u + 'index.html' : u));
+    if (!f.startsWith(OUT)) continue;   // ../wiki/…: lives beside the site, built by tools/wiki
+    if (!fs.existsSync(f)) fail(`${rel}: missing local file ${u}`);
+  }
+}
+if (pending.size) { (STRICT ? errors : warnings).push(`${pending.size} link(s) to pages not written yet (shown as plain text):\n   ` + [...pending].sort().join('\n   ')); }
+for (const w of warnings) console.log('note: ' + w);
+if (errors.length) { for (const e of errors) console.error('ERROR: ' + e); process.exit(1); }
+console.log(`site: ${rendered.size} pages, gate ${release.gate}, build ${VERSION} -> ${OUT}`);

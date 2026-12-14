@@ -1,0 +1,22 @@
+[
+  { "id": "home", "label": "Home", "href": "index.html", "icon": "mark" },
+  { "id": "news", "label": "News", "href": "news/index.html", "icon": "news", "chapter": "news",
+    "stub": { "title": "Royal Dispatches", "blurb": "The clerks of Abeerdoom write up each milestone of the realm here, with its date and what it means for a traveller." } },
+  { "id": "about", "label": "About the Game", "href": "about/index.html", "icon": "houses", "chapter": "guide",
+    "stub": { "title": "About the Game", "blurb": "What Anniabreen Online is, what it is not, and what can be played today." } },
+  { "id": "world", "label": "The World", "href": "world/index.html", "icon": "world", "chapter": "world",
+    "stub": { "title": "The World", "blurb": "Abeerdoom, its towns, its dungeons and the wilds between them, set down for new adventurers." } },
+  { "id": "guide", "label": "Game Guide", "href": "guide/index.html", "icon": "guide", "chapter": "guide",
+    "stub": { "title": "Game Guide", "blurb": "The handbook: your first week, skills by use, and ten ways to make a life in the realm." } },
+  { "id": "law", "label": "Combat & PvP", "href": "law/index.html", "icon": "law", "chapter": "law",
+    "stub": { "title": "The Law of Anniabreen", "blurb": "Blue, grey and red, full loot, and how the watch treats murderers." } },
+  { "id": "crafting", "label": "Crafting", "href": "crafting/index.html", "icon": "crafting", "chapter": "crafting",
+    "stub": { "title": "Forging a Living", "blurb": "From ore vein to blade to trader to adventurer: the trades of the realm and what they earn." } },
+  { "id": "guilds", "label": "Guilds & Factions", "href": "guilds/index.html", "icon": "guilds", "chapter": "guilds",
+    "stub": { "title": "Guilds and Factions", "blurb": "Guilds, parties, and the banner war between the Crown's Oath and the Scarlet Pact." } },
+  { "id": "screens", "label": "Screenshots", "href": "screenshots/index.html", "icon": "atlas", "chapter": "atlas",
+    "stub": { "title": "Screenshots", "blurb": "Pictures taken in the real game, with the place, the build and whether the scene was staged." } },
+  { "id": "wiki", "label": "Wiki", "href": "../wiki/index.html", "icon": "wiki" },
+  { "id": "community", "label": "Community", "href": "community.html", "icon": "community" },
+  { "id": "faq", "label": "FAQ", "href": "faq.html", "icon": "q" }
+]
