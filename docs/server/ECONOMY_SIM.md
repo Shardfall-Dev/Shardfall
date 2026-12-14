@@ -4,7 +4,7 @@ Backlog task MP-06-03 ([MP_BACKLOG.md](MP_BACKLOG.md)). Code: `tests/server/econ
 `tests/server/unit/economy-sim.test.ts` (a short run in every unit-test run).
 
 ```
-npm run test:economy -- --days 30 --bots 30 --online 10 --seed 1 [--miners 0.15] [--step 10] [--houses 0.4] [--simple] [--report econ.json]
+npm run test:economy -- --days 30 --bots 30 --online 10 --seed 1 [--miners 0.15] [--step 10] [--houses 0.4] [--simple | --sandbox] [--report econ.json]
 ```
 
 It exits 1 if any check below failed. A 30-day run takes about 13 minutes on one cloud core.
@@ -39,6 +39,37 @@ the server's combat.ts numbers. In town every piece under 70 % is mended at a ke
 `repair` sink); a piece too worn to mend is sold and bought new. 40 % of characters (`--houses`) buy the cheapest house deed once they
 hold its price and 10,000 more. Purchases take at most what the shelf holds and 100 at a time, then one at a time from an
 essential's emergency stock. The report adds `sinkShare`, `recurringShare` (without house deeds) and `lastWeekSinkShare`.
+
+### Sandbox play (`--sandbox`, QA #492 Stage 4, 2026-12-14)
+
+`--sandbox` adds the player-to-player economy of the sandbox wave on top of full play (code: `tests/server/economy/sandbox.ts`).
+A fifth of the characters (at least 3) are **crafters** (smiths, tailors and carpenters in turn, at 60.0, 75.0 and 90.0 skill), and
+there are 2 **regional traders**, 2 **collectors** and, from 10 characters, 1 **outlaw**. All of it goes through the server's own commands:
+
+- **Work orders**: a crafter takes the hour's order at a keeper of its craft (`counter order take`), buys the materials a shop sells,
+  makes the pieces with the real timed crafting at the town's anvil, forge or bench (`craft make`), hands the order in (`counter order
+  fill`: the keeper's purse pays, the reward item comes) and sells what is left over. The report gives, per order tier, the pay, the
+  list price of the materials, what was actually spent on them and the value of the reward.
+- **Contracts and escrow**: smiths post ore deliveries (40 ore for 100 gold, one open at a time), miners deliver them and the smith
+  collects the parcel at the bank and smelts it; hunters post hunts (5–12 kills, 40 a kill), take them up and claim them (kills
+  counted as the server counts a weapon kill); hunters worth 15,000 set bounties (1,000–4,000) on the outlaw.
+- **Bounties and full loot**: an online warrior kills the outlaw (the world's own death) while a bounty stands, loots the body and is
+  paid by the clerk; the outlaw is restored at a shrine and goes on.
+- **Player vendors**: each crafter buys the cheapest house deed and a vendor contract from the architect, places the house near a bank,
+  hires a vendor in it, stocks the surplus (90 % of list) and reward items, and collects its takings; hunters buy arms and armour from
+  those vendors, collectors buy dyes, tubs and rares from them.
+- **Regional trade**: a trader reads every shop's live price for every good and every other town's buy-back for it (the SBX-5 town
+  factors), trades a route if one pays and otherwise makes one probe trade a game day on the least bad route. Miners haul their ore to
+  the town that pays best for it.
+- **Rares**: hunters keep the rare decorations they loot and sell them to collectors through the secure trade window; collectors swap
+  rares among themselves once a game day.
+
+Sandbox play adds these hourly checks to the four below: (5) the clerk's escrow and each vendor's gold equal what the journal says
+those holders hold; (6) no item id is in two places at once (packs, banks, worn, remains, vendors, parcels); (7) every rare a player
+ever held is still held by someone; (8) the ore, iron bars and work orders that exist equal the start plus what the journal says was
+made, minus what it says was used up (the unit test feeds the audit ore with no journal row and expects it reported). Its own
+shortcuts: crafters, traders and collectors start as veterans with a stake (the `starter` row); the outlaw's murders happened before
+the run; a vendor's wage clock runs on world time; a command's records are written at once (the gateway's write).
 
 ### Shortcuts (only here; each is marked SHORTCUT in the code)
 

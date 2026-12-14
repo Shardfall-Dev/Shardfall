@@ -202,6 +202,13 @@ Progress saves to the browser's local storage. If a save cannot be read, the sta
 - `tests/gm-smoke/clips.py` — gear graphics beyond idle (Stage 6b) in Chrome: every weapon, armour set, clip, direction and body through the real renderer; art gaps graded against `tests/gm-smoke/clips_baseline.json`: `python3 tests/gm-smoke/clips.py Shardfall_v0.131.html [chrome] [--shots DIR] [--update-baseline]`
 - `tests/los-smoke/run.py` — line of sight in Chrome through real mouse, touch and key events at desktop and phone sizes: a held spell (at a creature and at the ground), a bow shot, the Attack button's aim assist and the Q target cycle are refused behind a wall and work in the open, with the wall both placed by the test and a real building wall found in the world: `python3 tests/los-smoke/run.py Shardfall_v0.120.html`
 
+## vNEXT — Economy journal: a sale a short shop purse cuts short records what was sold
+
+Found by the 30-game-day sandbox economy simulation (QA #492 Stage 4).
+
+- Online, selling a stack to a shop whose purse could pay for only part of it (D-03) gave the right gold and kept the unsold units in the pack, but the economy journal wrote the whole stack as sold. The journal now writes the units the shop actually bought (`World.counter`, test in `tests/server/unit/economy.test.ts`).
+- `npm run test:economy -- --sandbox` plays the sandbox trades on top of full play: crafters taking and filling work orders with the real crafting, ore delivery contracts, hunts and bounties with escrow, an outlaw killed for a bounty, player vendors in placed houses, regional traders on the live town prices and rares sold through the trade window. It also checks escrow, vendor gold, item ids held twice, rares never lost and ore, bar and work-order counts against the journal every hour (`docs/server/ECONOMY_SIM.md`).
+
 ## v0.300 — Playtest fixes for the sandbox wave
 
 Found in the full playtest of v0.299 (offline and two online clients; findings in the project files, `playtest-2026-12-14/FINDINGS.md`).
