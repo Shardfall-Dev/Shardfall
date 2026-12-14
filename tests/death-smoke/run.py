@@ -62,6 +62,12 @@ with sync_playwright() as p:
   # the flag survives a save while a ghost
   r = ev(HELP + """const s = S.SHRINES.find(z => z.id === 'abeerdoom'); die(s, 0, 3); S.save(); out.saved = JSON.parse(localStorage.getItem('shardfall.save.v1')).char.deathSafe""")
   check(r['saved'] is True, 'the protected-death flag is saved while a ghost', r)
+  # 5. a ghost can take a dungeon stair (QA #506 section H): the server's movement (shared/movement.js) lets a ghost walk any stair, so the
+  #    offline game must too. worldTick (stairs, snares) used to be skipped for ghosts, so a ghost stood on a Hollowdeep stair and never left.
+  r = ev(HELP + """const K = S.HD.stairs, zoneOf = () => { const L = S.levelOf(Math.floor(P.x), Math.floor(P.y)); return L ? L.zone : 'surface'; }, out0 = [];
+    P.ghost = false; P.hp = 50; P.x = K.u3[0] + .5; P.y = K.u3[1] + 2.5; S.playerDies(null); out.ghost = P.ghost;
+    for (const [name, st, want] of [['u3', K.u3, 'hd2'], ['u2', K.u2, 'hd1'], ['e1', K.e1, 'surface']]) { P.x = st[0] + .5; P.y = st[1] + .5; P.stairCd = 0; S.update(.05); out[name] = [zoneOf(), want, P.ghost]; }""")
+  check(r['ghost'] and all(r[k][0] == r[k][1] and r[k][2] for k in ('u3', 'u2', 'e1')), 'a ghost takes the stairs out of Hollowdeep (level 3 to 2 to 1 to the surface) and is still a ghost', r)
   check(not errs, 'no page errors', errs[:3])
   b.close()
 print('FAILED: ' + ', '.join(fails) if fails else 'ALL PASS'); sys.exit(1 if fails else 0)

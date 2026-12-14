@@ -20,6 +20,9 @@ with sync_playwright() as p:
     pg.on('pageerror', lambda e: errs.append(str(e)))
     pg.goto('file://' + f + '?dev&hearthwake=off'); pg.wait_for_timeout(500); pg.evaluate('localStorage.clear()'); pg.reload(); pg.wait_for_timeout(500)
     pg.evaluate("o => __CC.quick(o)", {'name': 'Magpie', 'template': 'warrior'}); pg.wait_for_timeout(1200)
+    # no wanderer may step onto a plot between the judging and the placing (smoke (2) flaked on "Someone or something is standing there"): clear the creatures and townsfolk near it in the same call
+    CLR_JS = """window.__CLR = (x, y) => { const S = __SF; for (const e of S.ents.filter(e => !e.gone && e !== S.P && (e.kind === 'mon' || e.kind === 'npc') && e.role !== 'architect' && Math.abs(e.x - x) < 14 && Math.abs(e.y - y) < 14)) S.rmEnt(e); };"""
+    pg.add_init_script(CLR_JS); pg.evaluate("() => { " + CLR_JS + " }")
     r = pg.evaluate("""() => { const S = __SF, SF = S.SF, RA = SF.RARES, F = SF.FURN, bad = [], sold = Object.values(S.SHOPS).flat();
       for (const [id] of RA.LIST) { if (SF.RECIPE[id]) bad.push('recipe ' + id); if (sold.includes(id)) bad.push('shop ' + id); if (!SF.ITEMS[id].nosell || !SF.ITEMS[id].rare) bad.push('flags ' + id);
         for (let fr = 0; fr < F.BY[id].facings.length; fr++) if (!S.fnSprite(id, fr)) bad.push('art ' + id + ' ' + fr); }
@@ -36,20 +39,24 @@ with sync_playwright() as p:
     check(r['kept'] and r['gold'] == 0, 'no merchant buys a rare (it prints no gold)', r)
     # a cottage (as tests/housing-smoke/furniture.py) dressed with rares
     spot = pg.evaluate("""() => { const S = __SF, HS = SF_HOUSING, m = S.hoMask(), P = S.P, W = S.GW, H = S.GH, n = S.ents.find(e => e.kind === 'npc' && e.role === 'architect'); if (n) { P.x = n.x + 1; P.y = n.y; }
-      const w = { W, H, mask: m, houses: [] }; const cx = Math.round(P.x), cy = Math.round(P.y);
+      const out = []; const w = { W, H, mask: m, houses: [] }; const cx = Math.round(P.x), cy = Math.round(P.y);
       for (let r = 20; r < 600; r += 3) for (let a = 0; a < 32; a++) { const x = Math.round(cx + Math.cos(a / 16 * Math.PI) * r), y = Math.round(cy + Math.sin(a / 16 * Math.PI) * r);
-        if (!HS.canPlace(w, 'cottage_timber', x, y, 'S').ok) continue; const sx = x + 2.5, sy = y + 6 + 3; if (!S.canStand(P, sx, sy) || !S.canStand(P, x + 2.5, y + 2.5)) continue; return { x, y, sx, sy }; }
-      return null; }""")
+        if (!HS.canPlace(w, 'cottage_timber', x, y, 'S').ok) continue; const sx = x + 2.5, sy = y + 6 + 3; if (!S.canStand(P, sx, sy) || !S.canStand(P, x + 2.5, y + 2.5)) continue; out.push({ x, y, sx, sy }); if (out.length >= 6) return out; }
+      return out.length ? out : null; }""")
     check(spot is not None, 'open land for a cottage', spot)
-    r = pg.evaluate("""s => { const S = __SF, P = S.P, SF = S.SF; SF.addItem(P.pack, SF.newItem('deed_cottage_timber', 1)); P.x = s.sx; P.y = s.sy;
-      const it = P.pack.items.find(i => i.id === 'deed_cottage_timber'); S.ACT.hsuse({ u: it.uid }); S.HSU.pin = { x: s.x + 2.5, y: s.y + 3 }; S.HSU.side = 'S'; S.render(); S.render(); S.hoPlace();
-      const h = S.HO.list[0]; if (!h) return { none: true }; S.HO.signFor = h.id;
+    cands = spot or []
+    # the placing can be refused for a reason of the moment (a wanderer on the plot): try each open candidate, and report the refusal
+    r = pg.evaluate("""cands => { const S = __SF, P = S.P, SF = S.SF; SF.addItem(P.pack, SF.newItem('deed_cottage_timber', 1)); const msgs = [];
+      for (const s of cands) { P.x = s.sx; P.y = s.sy; __CLR(s.x + 2.5, s.y + 3);
+        const it = P.pack.items.find(i => i.id === 'deed_cottage_timber'); S.ACT.hsuse({ u: it.uid }); S.HSU.pin = { x: s.x + 2.5, y: s.y + 3 }; S.HSU.side = 'S'; S.render(); S.render(); S.hoPlace();
+        if (S.HO.list[0]) break; msgs.push(S.HSU.ans && S.HSU.ans.msg); }
+      const h = S.HO.list[0]; if (!h) return { none: true, msgs }; S.HO.signFor = h.id;
       for (const [id, dx, dy] of [['rare_grave_angel', 0.9, 1.0], ['rare_drowned_bell', 4.2, 1.0], ['rare_chess_game', 2.5, 2.4], ['rare_deepglow', 0.9, 4.6], ['rare_gilt_idol', 4.2, 4.4], ['rare_ghostlight', 3.4, 1.2], ['rare_hw_fir', 1.6, 1.0]]) {
         P.x = h.x + dx; P.y = h.y + dy; const it = SF.newItem(id, 1); SF.addItem(P.pack, it); S.hoDown(it.uid); }
       const shown = (S.FN_SHOWN.get('off:' + h.id) || []).map(e => e[1]), i = h.things.findIndex(t => t.it.id === 'rare_drowned_bell'); P.x = h.things[i].x; P.y = h.things[i].y + .3; S.hoArrange(i, 'turn');
       const bell = (S.FN_SHOWN.get('off:' + h.id) || []).map(e => e[1]).find(pc => pc.furn === 'rare_drowned_bell');
       P.x = h.x + 2.6; P.y = h.y + 4.6; S.closePanel();
-      return { things: h.things.length, shown: shown.length, ids: shown.map(pc => pc.furn).sort(), bell: bell && bell.id }; }""", spot)
+      return { things: h.things.length, shown: shown.length, ids: shown.map(pc => pc.furn).sort(), bell: bell && bell.id }; }""", cands)
     check(r.get('things') == 7 and r.get('shown') == 7, 'seven rares locked down stand in the cottage as their paintings', r)
     check(r.get('bell') == 'fn~sb_bell~m', 'a rare turns like furniture (the bell, mirrored)', r)
     pg.wait_for_timeout(300); pg.evaluate("() => { __SF.render(); __SF.render(); }"); pg.wait_for_timeout(100); pg.screenshot(path='/tmp/rares_room.png')

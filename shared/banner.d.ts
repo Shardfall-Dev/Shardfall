@@ -86,7 +86,7 @@ export declare const LINES: {
   kill(n: string, g: number, m: number): string; killed(n: string, g: number): string; noPoints: Record<'address' | 'repeat' | 'share' | 'fresh', string>;
   given(n: string, g: number): string; gotGift(n: string, g: number): string;
   stolen(t: string, n: string, s: Side): string; toward(t: string, s: Side): string; picked(t: string, n: string): string; plinth(t: string, s: Side): string;
-  turned(t: string, s: Side): string; rescued(t: string): string; returned(t: string): string; captured(t: string, s: Side): string; carryOnly: string;
+  turned(t: string, s: Side): string; rescued(t: string): string; returned(t: string): string; captured(t: string, s: Side): string; carryOnly: string; footMounted: string; footAboard: string;
   stood(s: Side): string; voted(n: string): string; electOpen(s: Side): string; voteOpen(s: Side): string; elected(s: Side, n: string): string; noCands(s: Side): string;
   appointed(o: string, t: string): string; tithe(p: number): string; tax(t: string, p: number): string; hired(t: string, n: number): string; unpaid(t: string, n: number): string; guardSlain(t: string, n: number): string;
   swornGear(n: string, s: Side, c: number): string; restored(s: Side): string;

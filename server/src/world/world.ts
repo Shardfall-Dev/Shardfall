@@ -57,12 +57,13 @@ import { GUISE_EFFECTS, castDisguise, formOf, castForm, guiseExpires, clearGuise
 import { areaBases } from './magic';   // MP-05-06b, the areas
 import { VOYAGE, VOYAGE_LINES, sailTo, sailLine, gateLine, gateAt } from './voyages';
 import { TRAVEL, TRAVEL_EFFECTS, GATE_SPELL, markRefusal, travelRefusal, blinkRefusal, runeOf, markOf, validMark, mouthOf, landingSpot, inPocket, type Gate } from './travel';
-import { MAGIC, newCasting, spellOf, refusePrep, prepEnds, prepItems, spellHit, creatureSpell, creatureResist, creatureInt, evalCheck, manaRegen, cureRoll, poisonCast, manaCast, bindCast, applyStats, armorBoon, boonSecs, hexSecs, wardOf, monAcc, monRawMul, effectiveStats, statusOf, type Casting } from './magic';
+import { MAGIC, newCasting, spellOf, refusePrep, prepEnds, prepItems, spellHit, creatureSpell, creatureResist, creatureInt, evalCheck, manaRegen, cureRoll, poisonCast, manaCast, bindCast, bindBreak, pinRoot, applyStats, armorBoon, boonSecs, hexSecs, wardOf, monAcc, monRawMul, effectiveStats, statusOf, type Casting } from './magic';
 import { SUMMON, SUMMONERS, summonSpawner, bossStage, bossCall, inPool, type Call } from './summons';
 import { FIX, FX_EMPTY, fixtureRefusal, fixtureReward, fixtureWakes, fixtureOmen, fxSpawner, type FixtureState } from './fixtures';
 import { CHEST, chestKey, trapRoll, chestLoot, springTrap, chestRefusal, trapPower, type ChestState } from './chests';
-import { DIG, TRAP as TMAP_TRAP, tmapSpawner, mapSpot, newMap, creatureMap, decodeRefusal, digMap, digStill, levelOf, chestTier, treasureLoot, validSpot, type MapMaker, type TreasureRow } from './treasure';
+import { DIG, TRAP as TMAP_TRAP, tmapSpawner, mapSpot, nearestSpot, spotFault, chestFault, newMap, creatureMap, decodeRefusal, digMap, digStill, levelOf, chestTier, treasureLoot, validSpot, type MapMaker, type TreasureRow } from './treasure';
 import { PET, BITE, tameMin, tameRefusal, beastBlow, cleanRows, cleanStabled, type StabledRow, isPackBeast, packCap, petSpot, petLimit, type PetRow, type PetOrder, type PetState, CARE, loyaltyAt, petFood, HUNGRY_FOR, loreReport, herdDiff, hasCrook, followerSlots } from './pets';
+const PETS_ALONG = 6;   // QA-028: metres; the followers beside a traveller who come along (as a ship's boarding, shipBoard)
 import { CONJURE, CONJURE_EFFECTS, typeOf as conjType, speciesOf as conjSpecies, stateOf as conjState, slotsUsed, summonRefusal, pickVictim, boltOf, banishChance, type Victim } from './conjure';   // MP-05-06b, the summons
 import { CONTAINERS, CONTAINER_EFFECTS, chestAt, chestSpell, unsealed, runeBurst } from './containers';   // MP-05-06b, the containers group
 import { FIELDS, FIELD_EFFECTS, fieldPlan, solidList, segAt, fieldPayload, touch, solidKind, type Field } from './fields';   // MP-05-06b, the fields group
@@ -152,7 +153,7 @@ export interface Actor {
   mg: Casting;
   /* MP-05-02 (weapon procs): timed statuses and crowd-control diminishing returns a creature's weapon left on this character
      (SF.PROC wfx / ccr), how long a Paralyzing Blow holds it, and the weapon object last in hand (a change locks procs) */
-  wfx?: any; ccr?: any; rootUntil?: number; wRef?: any;
+  wfx?: any; ccr?: any; rootUntil?: number; pinUntil?: number; wRef?: any;   // pinUntil: a Paralyzing Blow's hold, which a wound does not break (QA III #506)
   /* MP-05-05: a crafting batch or a repair under way (game.js P.batch / the 'repair' task; still: moving or a blow ends it) */
   craft?: CraftBatch | null;
   /* MP-05-09b: a chest's lock being picked (game.js P.task 'lock', still: moving ends it) */
@@ -210,6 +211,13 @@ export interface CounterCmd { op: string; at: number; itemDef?: string; item?: s
 export interface Trade { characterId: string; op: string; keeper: string; itemDef?: string; qty?: number; gold?: number }
 /* MP-01-04: the answer to a command that threw and was put back, and the error when even that failed */
 export const COMMAND_UNDONE = 'Something went wrong on the server. Nothing was changed.';
+/* QA-013: a character's saved work-order hours read back from the database ({ craft: SF.WORK.slot }): only the known shape, a few
+   crafts (anything else is dropped; an unknown craft is never asked for) */
+export function cleanWorkOrders(raw: unknown): Record<string, number> {
+  const out: Record<string, number> = Object.create(null); if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return out;
+  for (const [c, v] of Object.entries(raw as Record<string, unknown>).slice(0, 8)) if (/^[a-z]{1,16}$/.test(c) && Number.isSafeInteger(v) && (v as number) >= 0) out[c] = v as number;
+  return out;
+}
 export class UndoFailed extends Error { constructor(public characterId: string, public cause: unknown) { super('a command could not be undone for ' + characterId + ': ' + ((cause as Error)?.message || cause)); } }
 /* MP-02-06 — an item taken off the ground by a character whose write has not committed yet (World.taken): where it lay, as the
    saved ground row has it, and the part taken (a copy, with the ground stack's id and the quantity taken) */
@@ -493,7 +501,7 @@ export class World {
       creatureStrikes: (c, nid, dmg, magic) => { const pc = this.petLive.get(nid); if (pc) this.creatureHitsPet(c, pc, dmg); else this.creatureHits(c, nid, dmg, magic); },
       petOwner: c => { const a = c.pet && this.actors.get(c.pet.owner); return a && a.realmId === c.realmId && !a.ghost ? a : null; },
       petStrikes: (c, t) => this.petHits(c, t),
-      petFoe: (c, nid) => this.petFoe(c, nid), petStrikesFoe: (c, nid) => this.petStrikesFoe(c, nid), petHurt: (c, dmg, from) => this.petHurt(c, dmg, from),   // the PvP law, part 3c
+      petFoe: (c, nid) => this.petFoe(c, nid), petStrikesFoe: (c, nid) => this.petStrikesFoe(c, nid), petHurt: (c, dmg, from) => this.petHurt(c, dmg, from), unbound: c => this.event(c.realmId, c.s.x, c.s.y, { k: 'unbind', t: c.nid }),   // the PvP law, part 3c
       conjuredPick: c => this.conjuredPick(c),
       conjuredVictim: (c, nid) => this.conjuredVictim(c, nid),
       conjuredStrikes: (c, nid, how) => this.conjuredHits(c, nid, how),
@@ -619,7 +627,7 @@ export class World {
   /* reannounce(): forget what this character's client was shown, so the next tick sends every actor in view again (resync) */
   reannounce(characterId: string) { const a = this.actors.get(characterId); if (a) { a.known = new Known(); a.lastSentSelf = ''; } }
   /* detach(): the connection dropped — the character stays where it is (reconnect grace), stops moving and receives nothing */
-  detach(characterId: string) { this.tradeLeft(characterId, 'lost the connection'); const a = this.actors.get(characterId); if (a) { a.viewing = false; a.inputs = []; a.known = new Known(); a.task = null; a.craft = null; a.pick = null; a.coat = null; a.hiding = null; a.stealing = null; this.tames.delete(characterId); this.vets.delete(characterId); } }
+  detach(characterId: string) { this.tradeLeft(characterId, 'lost the connection'); const a = this.actors.get(characterId); if (a) { a.viewing = false; a.inputs = []; a.known = new Known(); a.task = null; a.craft = null; a.pick = null; a.coat = null; a.hiding = null; a.stealing = null; this.tames.delete(characterId); this.vets.delete(characterId); this.revives.delete(characterId); } }   // QA-019: and calling a spirit back
   /* remove(): the character leaves the world; everyone who could see it is told at the next tick */
   remove(characterId: string): Actor | null {
     const a = this.actors.get(characterId); if (!a) return null;
@@ -633,7 +641,7 @@ export class World {
     this.petsOut(a);   // MP-05-07: its pets leave with it (their rows are written with the character)
     this.escortPark(a);   // UOR-1d: a journey waits ten minutes for its character to come back (a lost signal, a restart)
     { const L = this.lawOf(a.realmId); a.law = L.actorState(characterId, this.now); L.forget(characterId); }   // the PvP law: kept as seconds until it comes back
-    this.actors.delete(characterId); this.byNid.delete(a.nid); this.tames.delete(characterId); this.vets.delete(characterId); this.careCd.delete(characterId);
+    this.actors.delete(characterId); this.byNid.delete(a.nid); this.tames.delete(characterId); this.vets.delete(characterId); this.revives.delete(characterId); this.careCd.delete(characterId);   // QA-019: a spirit's calling ends with its caller
     this.unplace(a);
     this.stats.actors = this.actors.size;
     return a;
@@ -1044,7 +1052,7 @@ export class World {
         const got = PROC.ccApply(c.ccr || (c.ccr = {}), e.cc, e.dur, now, !!c.d.boss);
         if (!(got > 0)) { if (c.d.boss) ev.immune = true; else ev.resisted = true; continue; }
         ev.dur = Math.round(got * 100) / 100;
-        if (e.cc === 'root') { c.rootUntil = Math.max(c.rootUntil || 0, now + got); c.speed = 0; }
+        if (e.cc === 'root') { pinRoot(this.creatureMg(c), c, now, got); c.speed = 0; }   // QA III #506: a hold a wound does not break
         else if (e.cc === 'slow') c.slowUntil = Math.max(c.slowUntil || 0, now + got);
         else if (e.cc === 'stagger' && (c.state === 'tele' || c.state === 'rec')) c.st += got;   // its wind-up or recovery runs that much longer
       }
@@ -1098,7 +1106,7 @@ export class World {
         const got = PROC.ccApply(a.ccr || (a.ccr = {}), e.cc, e.dur, now, false);
         if (!(got > 0)) { ev.resisted = true; continue; }
         ev.dur = Math.round(got * 100) / 100;
-        if (e.cc === 'root') a.rootUntil = Math.max(a.rootUntil || 0, now + got);
+        if (e.cc === 'root') pinRoot(a.mg, a, now, got);
         else if (e.cc === 'stagger') SF.swingDelayBy(a.sw, now, a.s.stam, weaponOf(SF, a.ch).w, dexOf(a.ch), a.ctx.stamMax, got);   // the V1.1 delay the server's swing timer runs on
       }
       /* no creature weapon bleeds, slows or cleaves (SF.MON_WPN: club, cutlass, spear, maul): those descriptors do not reach a character */
@@ -1110,9 +1118,9 @@ export class World {
     if (!this.shots.length) return; const now = this.now, keep: Shot[] = [];
     for (const sh of this.shots) {
       if (sh.at > now) { keep.push(sh); continue; }
-      const a = sh.a; if (!this.actors.has(a.characterId) || a.ghost) continue;
+      const a = sh.a; if (!this.actors.has(a.characterId)) continue; if (a.ghost) { this.unproc(a, sh.r); continue; }   // QA-506: an archer dead before landing fired nothing (game.js arrowLands rolls only where it lands)
       if (sh.pvp) { this.pvpArrow(a, sh); continue; }   // PvP: an arrow at a character
-      const t = this.foeOf(a, sh.nid); if (!t) continue;   // the PvP law, part 3c: or someone else's pet
+      const t = this.foeOf(a, sh.nid); if (!t) { this.unproc(a, sh.r); continue; }   // the PvP law, part 3c: or someone else's pet; a target that fell in flight takes nothing, so the cooldown comes back
       const { p, c } = t;
       if (Math.hypot(a.s.x - sh.x0, a.s.y - sh.y0) > this.SF.ARCHERY.drift) { this.unproc(a, sh.r); this.event(a.realmId, c.s.x, c.s.y, { k: 'wide', a: a.nid, t: c.nid }); continue; }
       if (Math.hypot(c.s.x - a.s.x, c.s.y - a.s.y) > sh.reach + .5 || !p.los(a.s.x, a.s.y, c.s.x, c.s.y)) { this.unproc(a, sh.r); this.event(a.realmId, c.s.x, c.s.y, { k: 'blocked', a: a.nid, t: c.nid }); continue; }
@@ -1162,6 +1170,7 @@ export class World {
   }
   private damagePlayer(a: Actor, dmg: number, by: string, from?: Actor | null, slain = false) {   // slain: struck down by a person who is no character (a guard)
     if (a.ghost || dmg <= 0) return; a.hp -= dmg; a.lastCombat = this.now; a.dirty = true;
+    if (bindBreak(a.mg, a, this.now)) this.event(a.realmId, a.s.x, a.s.y, { k: 'unbind', t: a.nid });   // QA III #506 (the Magery brief, game.js damagePlayer): any wound, poison too, breaks a bind; a Paralyzing Blow's hold stays
     if (from && from !== a) { (a.harm || (a.harm = new Map())).set(from.characterId, this.now); from.lastCombat = this.now; }   // PvP: who harmed it (the report on death), and both are in combat (the logout rule)
     { const BB = this.bannerBooks.get(a.realmId); if (BB && BB.members.has(a.characterId) && by !== 'poison') {   // BW-05: who hurt a sworn character, and how much (poison has no known hand: it counts neither way)
       const own = from === a || (!from && /^own /.test(by)), t = BB.now(), l = a.bwLog || (a.bwLog = []);   // its own harm is its own side's: left out of the share (security review M3)
@@ -1177,7 +1186,7 @@ export class World {
   /* death (game.js playerDies): a ghost, once. Online the belongings stay with the character until items are server-owned. */
   private die(a: Actor, by: string, from?: Actor | null, slain = false) {
     if (a.ghost) return;
-    { const red = this.notoOf(a) === 'murderer'; this.guard('contracts', () => this.contractBounty(a, from, red)); }   // SBX-4: a bounty on a murderer's head
+    let bounty = false; { const red = this.notoOf(a) === 'murderer'; this.guard('contracts', () => { bounty = this.contractBounty(a, from, red); }); }   // SBX-4: a bounty on a murderer's head
     if (a.ch && a.ch.mount) this.guard('pets', () => this.rideDown(a, this.SF.SK.RIDE_LINES.died, 'died'));   // UOR-5c: the horse waits by the body (src/mounts.js rideDied)
     this.guard('banner', () => this.bannerFall(a, from));   // BW-05/06: kill points to the enemy who answers for it; a carried standard falls
     this.guard('banner', () => this.bannerWeary(a, by, from));   // BW-04: a sworn character felled by an enemy (or by its own hand) is war-weary
@@ -1197,7 +1206,7 @@ export class World {
       if (this.ledger) { const g = goldIn(body.cont.items); this.ledger.character(a.characterId, { realm: a.realmId, op: 'death', req: null, moves: { [a.characterId]: -g, [GROUND]: g },
         items: itemMoves(body.cont.items, a.characterId, body.id), detail: { body: body.id, by } }); }   // written with the death itself (rule 7)
       this.inventoryChanged(a, true, true, true);   // the worn pieces went to the body: others must see the stripped look; the body and what the character still holds are one transaction (rule 7)
-    }
+    } else if (bounty) this.lawSaveNow(a);   // QA-016 (#492): a death that kept its belongings writes too when it earned a bounty (the ghost with the parcel)
   }
   /* ---------- magic (MP-05-06, server/src/world/magic.ts) ----------
      cast(): prep (castSlot), release (releaseHeld) or cancel (cancelCast). The caster hears its own progress as combat
@@ -1393,7 +1402,8 @@ export class World {
     const from = [Math.round(a.s.x * 100) / 100, Math.round(a.s.y * 100) / 100], dest = [Math.round(to.x * 100) / 100, Math.round(to.y * 100) / 100];
     const ev = { k: 'spell', a: a.nid, t: a.nid, id: sp.id, from, to: dest };
     this.event(a.realmId, a.s.x, a.s.y, Object.assign({ end: 0 }, ev));   // seen where the caster leaves …
-    a.s.x = to.x; a.s.y = to.y; a.inputs = []; a.armed = 0; a.changed = true; a.dirty = true; this.place(a); this.stats.travels++;
+    const fol = this.followers(a, PETS_ALONG);
+    a.s.x = to.x; a.s.y = to.y; a.inputs = []; a.armed = 0; a.changed = true; a.dirty = true; this.place(a); this.stats.travels++; this.petsAlong(a, fol);
     this.event(a.realmId, to.x, to.y, Object.assign({ end: 1 }, ev));   // … and where it arrives (end: which of the two the page draws)
     return null;
   }
@@ -1540,12 +1550,12 @@ export class World {
     if (tp) {
       const r = bindCast(SF, M, SF.SK.value(tp.ch, 'resistingspells'), true, false, tp.mg, this.now);
       if (r.dur > 0) tp.rootUntil = Math.max(tp.rootUntil || 0, this.now + r.dur);
-      this.event(a.realmId, tp.s.x, tp.s.y, { k: 'spell', a: a.nid, t: tp.nid, id: sp.id, bound: Math.round(r.dur * 100) / 100, immune: r.immune });
+      this.event(a.realmId, tp.s.x, tp.s.y, { k: 'spell', a: a.nid, t: tp.nid, id: sp.id, bound: Math.round(r.dur * 100) / 100, immune: r.immune, held: r.held });
       return;
     }
     const { p, c } = tc!, r = bindCast(SF, M, creatureResist(c.d), false, !!c.d.boss, this.creatureMg(c), p.now);
     if (r.dur > 0) { c.rootUntil = Math.max(c.rootUntil || 0, p.now + r.dur); c.speed = 0; }
-    this.event(a.realmId, c.s.x, c.s.y, { k: 'spell', a: a.nid, t: c.nid, id: sp.id, bound: Math.round(r.dur * 100) / 100, immune: r.immune });
+    this.event(a.realmId, c.s.x, c.s.y, { k: 'spell', a: a.nid, t: c.nid, id: sp.id, bound: Math.round(r.dur * 100) / 100, immune: r.immune, held: r.held });
     p.hurt(c, 0, a);   // it turns on the caster (magic.js aggro)
   }
   /* poison ticks on creatures (game.js: SF.POISON[tier] every SF.POISON_GAP s, SF.POISON_TICKS times), credited to the caster
@@ -1891,7 +1901,8 @@ export class World {
     const from = [Math.round(a.s.x * 100) / 100, Math.round(a.s.y * 100) / 100], dest = [Math.round(to.x * 100) / 100, Math.round(to.y * 100) / 100];
     const ev = { k: 'spell', a: a.nid, t: a.nid, id: GATE_SPELL, from, to: dest, gate: gt.id };
     this.event(a.realmId, a.s.x, a.s.y, Object.assign({ end: 0 }, ev));
-    a.s.x = to.x; a.s.y = to.y; a.inputs = []; a.armed = 0; a.changed = true; a.dirty = true; this.place(a); this.stats.gateSteps++;
+    const fol = this.followers(a, PETS_ALONG);
+    a.s.x = to.x; a.s.y = to.y; a.inputs = []; a.armed = 0; a.changed = true; a.dirty = true; this.place(a); this.stats.gateSteps++; this.petsAlong(a, fol);
     this.event(a.realmId, to.x, to.y, Object.assign({ end: 1 }, ev));
     return null;
   }
@@ -1917,8 +1928,10 @@ export class World {
       if (g === from) return VOYAGE_LINES.same;
       dest = { x: g.land[0], y: g.land[1] }; kind = 'gate'; name = g.n; msg = gateLine(g);
     }
+    if (this.stdCarrier(a)) return BN.LINES.carryOnly;   // QA-020 (BW-06 §7.2): no ferry, boat or moongate carries a standard
     const why = SF ? travelRefusal(SF, a.ch, { ghost: a.ghost, rooted: !!(a.rootUntil && a.rootUntil > this.now) }, w, dest) : null; if (why) return why;
-    a.s.x = dest.x; a.s.y = dest.y; a.inputs = []; a.armed = 0; a.changed = true; a.dirty = true; this.place(a); this.stats.voyages++;
+    const fol = this.followers(a, PETS_ALONG);
+    a.s.x = dest.x; a.s.y = dest.y; a.inputs = []; a.armed = 0; a.changed = true; a.dirty = true; this.place(a); this.stats.voyages++; this.petsAlong(a, fol);
     if (p.at !== undefined) this.escortCarry(a);   // UOR-1d: a ferry or a boat carries the traveller along (a moongate does not)
     this.questHappened(a, { type: 'voyage', kind });   // Stage 8: Roads of Light and Water
     this.sink(a, 'combat', { k: 'voyage', kind, to: name, msg });
@@ -2009,9 +2022,9 @@ export class World {
             this.event(realmId, c.s.x, c.s.y, { k: 'fieldhit', f: f.id, t: c.nid, kind: f.kind, poison: tier, resisted: resisted || undefined });
             if (src) p!.hurt(c, 0, src);
           } else {
-            const boss = !!c.d.boss, dur = boss ? 0 : MG.ceilTick(MG.bindDuration(false, f.M, creatureResist(c.d)));
-            if (dur > 0) { c.rootUntil = Math.max(c.rootUntil || 0, now + dur); c.speed = 0; }
-            this.event(realmId, c.s.x, c.s.y, { k: 'fieldhit', f: f.id, t: c.nid, kind: f.kind, bound: Math.round(dur * 100) / 100 });
+            const r = bindCast(SF, f.M, creatureResist(c.d), false, !!c.d.boss, this.creatureMg(c), p!.now), dur = r.dur;   // QA III #506 (QA-023): bosses and the freshly freed are immune, and the bind starts the immunity (magic.js fieldTick)
+            if (dur > 0) { c.rootUntil = Math.max(c.rootUntil || 0, p!.now + dur); c.speed = 0; }
+            this.event(realmId, c.s.x, c.s.y, { k: 'fieldhit', f: f.id, t: c.nid, kind: f.kind, bound: Math.round(dur * 100) / 100, immune: r.immune, held: r.held });
             if (src) p!.hurt(c, 0, src);
           }
         }
@@ -2039,9 +2052,9 @@ export class World {
             this.event(realmId, o.s.x, o.s.y, { k: 'fieldhit', f: f.id, t: o.nid, kind: f.kind, poison: tier, resisted: resisted || undefined });
             if (tier) this.poisonOn(o, tier);
           } else {
-            const dur = MG.ceilTick(MG.bindDuration(true, f.M, SF.SK.value(o.ch, 'resistingspells')));
-            o.rootUntil = Math.max(o.rootUntil || 0, now + dur);
-            this.event(realmId, o.s.x, o.s.y, { k: 'fieldhit', f: f.id, t: o.nid, kind: f.kind, bound: Math.round(dur * 100) / 100 });
+            const r = bindCast(SF, f.M, SF.SK.value(o.ch, 'resistingspells'), true, false, o.mg, now), dur = r.dur;   // QA III #506 (QA-023): subject to the control immunity, and starts it
+            if (dur > 0) o.rootUntil = Math.max(o.rootUntil || 0, now + dur);
+            this.event(realmId, o.s.x, o.s.y, { k: 'fieldhit', f: f.id, t: o.nid, kind: f.kind, bound: Math.round(dur * 100) / 100, immune: r.immune, held: r.held });
           }
         }
         for (const k of f.occ.keys()) if (!seen.has(k)) f.occ.delete(k);   // gone from near the wall: a fresh entry next time
@@ -2359,6 +2372,7 @@ export class World {
         hit = true;
       });
       for (const o of found) this.reveal(o, 'Someone laying out a house finds you where you hide.');
+      if (!hit && this.chestsBy.has(a.realmId)) for (const c of this.chestsOf(a.realmId).values()) if (c.treasure && c.x + 1 > x0 && c.x < x1 && c.y + 1 > y0 && c.y < y1) { hit = true; break; }   // QA-026 (#506): a dug treasure chest is in the way
       return hit;
     };
     return HS.canPlace({ W: M.W, H: M.H, mask: M.mask, houses: [...this.housesOf(a.realmId).values()], occupied }, planId, x, y, side);
@@ -3451,7 +3465,7 @@ export class World {
         const got = PROC.ccApply(v.ccr || (v.ccr = {}), e.cc, e.dur, now, false);
         if (!(got > 0)) { ev.resisted = true; continue; }
         ev.dur = Math.round(got * 100) / 100;
-        if (e.cc === 'root') v.rootUntil = Math.max(v.rootUntil || 0, now + got);
+        if (e.cc === 'root') pinRoot(v.mg, v, now, got);
         else if (e.cc === 'slow') { v.s.sl = Math.max(v.s.sl || 0, (v.s.t || 0) + got); v.changed = true; }
         else if (e.cc === 'stagger') SF.swingDelayBy(v.sw, now, v.s.stam, weaponOf(SF, v.ch).w, dexOf(v.ch), v.ctx.stamMax, got);
       }
@@ -3704,7 +3718,8 @@ export class World {
   helpMove(characterId: string, x: number, y: number): boolean {
     const a = this.actors.get(characterId); if (!a || !Number.isFinite(x) || !Number.isFinite(y)) return false;
     const q = COL.nearestStand(this.worldOf(a.realmId), x, y, 12); if (!q) return false;
-    a.s.x = q.x; a.s.y = q.y; a.s.sect = 0; a.inputs = []; a.armed = 0; a.changed = true; a.dirty = true; this.place(a);
+    const fol = this.followers(a, PETS_ALONG);
+    a.s.x = q.x; a.s.y = q.y; a.s.sect = 0; a.inputs = []; a.armed = 0; a.changed = true; a.dirty = true; this.place(a); this.petsAlong(a, fol);
     return true;
   }
   /* ---------- SBX-8: Game Master live events (gmevents.ts; the rules and limits in gm/events.ts) ---------- */
@@ -3951,6 +3966,7 @@ export class World {
     const SF = this.SF, RL = SF.SK.RIDE_LINES, sp = this.creatureOpts!.data.species;
     if (!a.pets) return 'Pets are not online on this server.';
     if (cmd.op === 'dismount') { if (!this.rideRow(a)) return 'You are not riding.'; this.rideDown(a, RL.down, 'down'); return null; }
+    if (this.stdCarrier(a)) return BN.LINES.carryOnly;   // QA-020 (BW-06 §7.2): a standard bearer never rides a beast
     const c = typeof cmd.nid === 'number' ? this.petLive.get(cmd.nid) : undefined, mine = !!c && c.pet!.owner === a.characterId && !c.summon;
     const why = SF.SK.rideRefusal({ ghost: a.ghost, mounted: !!this.rideRow(a), pet: mine, type: c && c.type, dead: !!c && (c.dead || c.hp <= 0), ship: !!a.ship,
       far: mine && (c!.realmId !== a.realmId || Math.hypot(c!.s.x - a.s.x, c!.s.y - a.s.y) > SF.SK.RIDE.reach + .05) });
@@ -4049,6 +4065,11 @@ export class World {
     const SF = this.SF, L = SF.SK.BOND_LINES, row = a.pets && a.pets.find(r => r.id === v.row && r.gh === 1), p = this.populations.get(a.realmId), sp = this.creatureOpts!.data.species;
     if (!row || !p || !sp[row.type]) return this.endRevive(a, L.none);
     const band = a.ch.pack.items.find((i: any) => i && i.id === 'bandage'); if (!band) return this.endRevive(a, 'You have no bandage left.');
+    /* QA-019 (#492): where it will stand is found before the bandage and the rolls are spent, so a spirit that has no room beside
+       its owner costs nothing and stays a spirit (offline it always finds a spot: game.js TASKS.revive) */
+    const taken = (x: number, y: number) => { for (const o of this.petLive.values()) if (o.realmId === a.realmId && Math.hypot(o.s.x - x, o.s.y - y) < .45) return true; return false; };
+    const at = petSpot({ ...row, x: -1, y: -1 }, a.s.x, a.s.y, (x, y) => p.petStand(x, y), taken);
+    if (!p.petStand(at.x, at.y)) return this.endRevive(a, 'There is no room here for your pet.');
     let ok = false;
     try {
       const why = this.command(a.characterId, () => {
@@ -4065,8 +4086,7 @@ export class World {
       if (why) return this.endRevive(a, why);
     } catch (e) { if (!(e instanceof UndoFailed)) throw e; this.onUndoFailed(a.characterId, e); return; }
     if (!ok) { this.sink(a, 'combat', { k: 'pet', ph: 'revived', ok: false, msg: L.fail }); return; }
-    const taken = (x: number, y: number) => { for (const o of this.petLive.values()) if (o.realmId === a.realmId && Math.hypot(o.s.x - x, o.s.y - y) < .45) return true; return false; };
-    const hp = Math.max(1, Math.round(sp[row.type].hp * SF.SK.BOND.hp)), at = petSpot({ ...row, x: -1, y: -1 }, a.s.x, a.s.y, (x, y) => p.petStand(x, y), taken);
+    const hp = Math.max(1, Math.round(sp[row.type].hp * SF.SK.BOND.hp));
     const c = p.petAt(row.type, at.x, at.y, hp, { owner: a.characterId, ownerName: a.info.name, row: row.id, order: 'follow', tgt: 0, ready: 0, loyal: row.loyal, fedAt: this.now - (row.fedAgo || 0), bondAt: this.now, bonded: true, ...(isPackBeast(SF, row.type) ? { pack: [] } : {}) }, row.id);
     if (!c) return this.endRevive(a, 'There is no room here for your pet.');
     delete row.gh; row.hp = hp; row.id = c.id; c.pet!.row = c.id; this.petLive.set(c.nid, c); row.x = rnd2(c.s.x); row.y = rnd2(c.s.y); if (row.pack) row.pack = [];
@@ -4492,6 +4512,19 @@ export class World {
   private followers(a: Actor, reach: number): Creature[] {
     const out: Creature[] = []; for (const c of this.petLive.values()) if (c.pet && c.pet.owner === a.characterId && c.realmId === a.realmId && !c.dead && c.pet.order !== 'stay' && Math.hypot(c.s.x - a.s.x, c.s.y - a.s.y) <= reach) out.push(c); return out;
   }
+  /* QA-028 (issue #506): the pets that followed a traveller arrive with them, as offline (src/magic.js moveWithFollowers). The pet's own
+     catch-up (pets.ts follow.catchUp) only runs for creatures within ACTIVE_RADIUS of a character, so after a moongate, a ferry or a
+     long Recall or Gate a pet left behind stood dormant until its owner logged out and in. fol: followers(a, PETS_ALONG), taken before
+     the move; one that is held (rooted) stays; each lands on the nearest free ground beside the owner. */
+  private petsAlong(a: Actor, fol: Creature[]) {
+    const p = this.populations.get(a.realmId); if (!p || !fol.length) return;
+    const taken = (x: number, y: number) => { for (const o of this.petLive.values()) if (o.realmId === a.realmId && Math.hypot(o.s.x - x, o.s.y - y) < .45) return true; return false; };
+    for (const c of fol) {
+      if (c.dead || (c.rootUntil && c.rootUntil > p.now)) continue;
+      const at = petSpot({ order: 'follow', x: -1, y: -1 } as PetRow, a.s.x, a.s.y, (x, y) => p.petStand(x, y), taken);
+      c.s.x = at.x; c.s.y = at.y; c.changed = true; this.place(c);
+    }
+  }
   /* bodies standing in a ship's hull (characters aboard, her pets, bodies and piles on deck), by kind */
   private onBoard(r: Remains) {
     const sh = r.ship!, rect = SHX.rect(sh.kind, sh.x, sh.y, sh.f);
@@ -4553,6 +4586,7 @@ export class World {
   private shipBoard(a: Actor, nid?: number): string | null {
     if (a.ship) return 'You are already aboard.';
     if (a.ch && a.ch.mount) return this.SF.SK.RIDE_LINES.board;   // UOR-5c: never ride onto a deck
+    if (this.stdCarrier(a)) return BN.LINES.carryOnly;   // QA-020 (BW-06 §7.2): a standard bearer never rides a ship
     if (a.rootUntil && a.rootUntil > this.now) return 'You cannot move.';   // a Paralyzing Blow is not escaped by a plank
     const r = this.shipNear(a, nid); if (!r) return SHIP_LINES.noShip; const sh = r.ship!;
     const pl = nearPlank(sh, a.s.x, a.s.y); if (pl.d > SHX.BOARD_REACH + .5) return SHIP_LINES.plank;
@@ -4792,7 +4826,7 @@ export class World {
     if (d.gmEv && !d.gmLoot) drill = true;   // SBX-8: an event's creature drops nothing unless an admin raised it with its loot
     const items = drill ? [] : rollLoot(this.SF, d, this.crng, bag ? bag.items : undefined, { type, winter: this.hearthwakeOn() });   // MP-05-08b: a pack that was snooped or robbed is what the body holds (game.js killMon m.pack2): nothing stolen comes back   // MP-05-10: a practice creature leaves an empty body (game.js killMon: kills that give no credit must not farm loot)
     if (!drill) { const pop = this.populations.get(realmId); if (pop && pop.spawners.some(s => s.type === type && s.region?.startsWith('cemetery:') && Math.hypot(s.x - x, s.y - y) <= s.r + 8)) items.push(...cemeteryLoot(this.SF, type, this.crng as () => number)); }   // a town cemetery's first loot (game.js cemLoot): a creature of a cemetery spawner, near it, as offline's m.sp.cem
-    const lvl = !drill && this.res && this.terrain ? creatureMap(d, this.crng) : 0; if (lvl) { items.push(this.mapMaker(realmId, this.crng)(lvl)); this.stats.mapsDropped++; }   // MP-05-09f: game.js killMon's treasure maps
+    const lvl = !drill && this.res && this.terrain ? creatureMap(d, this.crng) : 0; if (lvl) { const m = this.mapMaker(realmId, this.crng)(lvl); if (m) { items.push(m); this.stats.mapsDropped++; } }   // MP-05-09f: game.js killMon's treasure maps
     const r = this.addRemains(realmId, { name: d.n + ' remains', items, x, y, sect, life: d.boss ? ITEMS.bossCorpseLife : ITEMS.corpseLife, mon: type, killer });
     if (d.gmEv && !d.gmLoot) r.carved = true;   // SBX-8: nor hides or meat from an event creature raised without its loot
     if (by) { r.kc = by.characterId; r.kg = GH.active(by.gh); r.at = this.now; }   // the Greenhand loot rules (lootRefusal): whose kill, and when
@@ -6542,17 +6576,38 @@ export class World {
      realm's (chestsOf, picked and trapped as any) with c.treasure set; its loot is treasureLoot and it is gone when that decays. The
      'treasure' world system keeps the dug chests through a restart (treasureRows / restoreTreasure). */
   private mapMaker(realmId: string, rng: () => number): MapMaker {
-    const w = this.terrain!.world, pockets = this.res?.pockets || [], pop = this.populations.get(realmId);
-    const prot = (x: number, y: number) => !!pop && pop.prot(x, y);
-    return lvl => newMap(this.SF, lvl, rng, seed => mapSpot(seed, w, pockets, prot));
+    const s = this.spotRules(realmId);
+    return lvl => newMap(this.SF, lvl, rng, seed => mapSpot(seed, s.w, s.pockets, s.prot, s.base));
+  }
+  /* QA-025/026 (#506): the rules a map's spot and a dug chest keep in a realm (treasure.ts spotFault): the realm's view (its houses,
+     its doors), the dungeon levels, its protected ground, the world's own ground for roomy */
+  private spotRules(realmId: string) {
+    const pop = this.populations.get(realmId);
+    return { w: this.worldOf(realmId), base: this.terrain!.world, pockets: this.res?.pockets || [], prot: (x: number, y: number) => !!pop && pop.prot(x, y) };
+  }
+  /* QA-026: a decoded map whose spot no longer keeps the rules (a house built over it, ground that changed) points at the nearest
+     spot that does, and the page pins it; false when it was fine. The caller saves (the map is in the character's items). */
+  private repointMap(a: Actor, it: any): boolean {
+    const s = this.spotRules(a.realmId);
+    const why = spotFault(s.w, s.pockets, s.prot, it.tx, it.ty, s.base); if (!why) return false;
+    const at = nearestSpot(s.w, s.pockets, s.prot, it.tx, it.ty, 40, s.base); if (!at) return false;
+    it.tx = at.x; it.ty = at.y; a.ch.pack.ver = (a.ch.pack.ver || 0) + 1;
+    this.sink(a, 'chest', { k: 'decoded', item: it.sid, x: at.x, y: at.y, lvl: levelOf(it), moved: true, msg: `The ground the map showed has changed. It now shows a spot near ${at.x}, ${at.y}, pinned on your map.` });
+    return true;
   }
   /* game.js ITEM_SKILL.decode: a pen, the level's floor, then Cartography checked and learned; a success marks the map decoded.
      One command (MP-01-04): the decoded map and the skill are written together. */
   private decodeMap(a: Actor, sid: string | undefined): string | null {
     if (!this.terrain || !this.res) return 'Treasure maps are not online on this server.';
     const SF = this.SF, ch = a.ch, it = sid ? findSid(ch.pack.items, sid) : null;
+    if (it && it.id === 'tmap' && it.decoded && !it.dug && validSpot(it, this.terrain.world.W, this.terrain.world.H)) {   // QA-026: an old map whose spot no longer keeps the rules
+      let moved = false; const bad = this.command(a.characterId, () => { moved = this.repointMap(a, it); if (moved) this.inventoryChanged(a, true); return null; });
+      if (bad) return bad; if (moved) return null;
+    }
     const why = decodeRefusal(SF, ch, it); if (why) return why;
     const lvl = levelOf(it), win = SF.SK.tmapWindow(lvl), w = this.terrain.world;
+    const spot = validSpot(it, w.W, w.H) ? null : (() => { const seed = Number.isSafeInteger(it.seed) ? it.seed : Math.floor(this.rng() * 1e9), s = this.spotRules(a.realmId); return { seed, at: mapSpot(seed, s.w, s.pockets, s.prot, s.base) }; })();
+    if (spot && !spot.at) return 'The map shows no place in these lands.';   // QA-025: a map made without a spot, in a world with none
     if (a.hidden) this.reveal(a, REVEAL.skill);   // MP-05-08a: game.js ITEM_SKILL.decode, useAbilityReveal('draw')
     let ok = false;
     try {
@@ -6562,7 +6617,7 @@ export class World {
         if (learned.length) this.learned(a, learned);
         ok = !!r.success;
         if (ok) {
-          if (!validSpot(it, w.W, w.H)) { const seed = Number.isSafeInteger(it.seed) ? it.seed : Math.floor(this.rng() * 1e9), pop = this.populations.get(a.realmId), at = mapSpot(seed, w, this.res!.pockets || [], (x, y) => !!pop && pop.prot(x, y)); it.seed = seed; it.tx = at.x; it.ty = at.y; }   // a map made without a spot (a game master's) gets one now
+          if (spot) { it.seed = spot.seed; it.tx = spot.at!.x; it.ty = spot.at!.y; }   // a map made without a spot (a game master's) gets one now
           it.level = lvl; it.decoded = true; ch.pack.ver = (ch.pack.ver || 0) + 1; this.stats.mapsDecoded++;
         }
         if (ok || learned.length) this.inventoryChanged(a, true);
@@ -6579,6 +6634,8 @@ export class World {
     if (!this.chestsOn) return 'Treasure maps are not online on this server.';
     const m = digMap(a.ch, sid, a.s.x, a.s.y); if ('why' in m) return m.why;
     if (a.pick && a.pick.job === 'dig') return null;   // already at it
+    { let moved = false; const bad = this.command(a.characterId, () => { moved = this.repointMap(a, m.it); if (moved) this.inventoryChanged(a, true); return null; });   // QA-026: a house over the spot, or ground that changed
+      if (bad) return bad; if (moved) return null; }
     if (a.task) this.endTask(a, null); if (a.craft) this.endCraft(a, null); if (a.coat) this.endCoat(a, null); if (a.pick) a.pick = null;   // one task at a time (game.js P.task)
     a.pick = { key: m.it.sid, realm: a.realmId, t1: this.now + DIG.time, x0: a.s.x, y0: a.s.y, job: 'dig' };
     this.sink(a, 'chest', { k: 'pick', job: 'dig', x: m.it.tx, y: m.it.ty, dur: DIG.time });
@@ -6592,10 +6649,26 @@ export class World {
     const m = digStill(a.ch, t.key, a.s.x, a.s.y); if ('why' in m) return this.endPick(a, m.why);
     const it = m.it, lvl = levelOf(it), x = it.tx, y = it.ty, key = chestKey(x, y), chests = this.chestsOf(a.realmId);
     if (chests.has(key)) return this.endPick(a, 'A chest already stands on that spot.');
-    const why = this.command(a.characterId, () => { it.dug = true; a.ch.pack.ver = (a.ch.pack.ver || 0) + 1; this.inventoryChanged(a, true); return null; });
-    if (why) return this.endPick(a, why);
+    { const r = this.spotRules(a.realmId); if (spotFault(r.w, r.pockets, r.prot, x, y, r.base)) return this.endPick(a, 'The ground here has changed. Read the map again.'); }   // QA-026: never a chest where none may stand
+    /* QA-024 (#506): the dug mark and the chest are one write. The chest stands before the save is asked for, and the save carries
+       the ground and with it the 'treasure' row (Living.capture), so the database holds both or neither: a crash before the
+       minute's world save no longer loses the chest, and a failed item write no longer leaves the chest beside an undug map. */
     const c: ChestState = { i: -1, x, y, tier: chestTier(lvl), trap: TMAP_TRAP[lvl], trapMin: 0, mimic: false, open: 0, gone: false, back: 0, mon: 0, treasure: lvl };
-    chests.set(key, c); this.setTiles(a.realmId, [[x, y, this.res!.devices.CH]]); this.stats.treasuresDug++;
+    let found = false;
+    const why = this.command(a.characterId, () => {
+      /* #506 campaign 4 parity: game.js TASKS.dig, a Mining check against the level's window (SK.digWindow); a failure finds nothing
+         yet and leaves the map as it was (what it teaches is saved) */
+      const SF = this.SF, ch = a.ch, before = { str: ch.str, dex: ch.dex, int: ch.int }, learned: Learned[] = [], win = SF.SK.digWindow(lvl);
+      const r = SF.SK.check(ch, 'mining', win[0], win[1], { rng: this.rng, now: this.now, target: 'dig', locks: ch.statLocks }); note(SF, ch, before, 'mining', r.learn, learned);
+      if (learned.length) this.learned(a, learned);
+      found = !!r.success;
+      if (found) { it.dug = true; a.ch.pack.ver = (a.ch.pack.ver || 0) + 1; chests.set(key, c); }
+      if (found || learned.length) this.inventoryChanged(a, true, false, found);
+      return null;
+    });
+    if (why) { if (chests.get(key) === c) chests.delete(key); return this.endPick(a, why); }   // undone: no chest either
+    if (!found) return this.endPick(a, 'You dig, but find nothing yet. Keep digging.');
+    this.setTiles(a.realmId, [[x, y, this.res!.devices.CH]]); this.stats.treasuresDug++;
     const p = this.populations.get(a.realmId), woke: [number, string][] = [];
     if (p) for (const g of this.SF.SK.TMAP_GUARDS[lvl] || []) {
       let mon: Creature | null = null;
@@ -6622,14 +6695,25 @@ export class World {
     return out;
   }
   /* before the ground (an opened chest's loot, ground.ts kind 'h', finds its chest shut and opens it again) */
-  restoreTreasure(realmId: string, rows: TreasureRow[]): { restored: number; dropped: number } {
-    const out = { restored: 0, dropped: 0 };
+  /* QA-026 (#506): a row whose chest can no longer stand where it is (treasure.ts chestFault: the world changed under it to water or
+     a wall, a stair, a doorway) is a legitimate reward in the wrong place: it moves to the nearest spot that keeps a map's rules (moved,
+     within 200 m), never deleted. Town ground, a dungeon level or an islet leave it where it is (a wreck's chest comes ashore beside its
+     angler, wherever that is). A broken row or a second chest on one spot is dropped, as before. An opened one moves too: its loot (ground.ts kind 'h') finds no chest and the treasure step
+     removes it, as before. */
+  restoreTreasure(realmId: string, rows: TreasureRow[]): { restored: number; dropped: number; moved: number } {
+    const out = { restored: 0, dropped: 0, moved: 0 };
     if (!this.chestsOn) { out.dropped = rows.length; return out; }
-    const m = this.chestsOf(realmId), w = this.terrain!.world;
+    const m = this.chestsOf(realmId), w = this.terrain!.world, s = this.spotRules(realmId);
     for (const r of rows) {
       const ok = Array.isArray(r) && r.slice(0, 3).every(Number.isInteger) && r[0] >= 0 && r[1] >= 0 && r[0] < w.W && r[1] < w.H && r[2] >= 1 && r[2] <= 5 && Number.isFinite(r[3]) && r[3] >= 0 && r[3] <= 200;
       if (!ok || m.has(chestKey(r[0], r[1]))) { out.dropped++; continue; }
-      const c: ChestState = { i: -1, x: r[0], y: r[1], tier: chestTier(r[2]), trap: r[3], trapMin: 0, mimic: false, open: 0, gone: false, back: 0, mon: 0, treasure: r[2] };
+      let x = r[0], y = r[1];
+      if (chestFault(s.w, x, y)) {
+        const at = nearestSpot(s.w, s.pockets, s.prot, x, y, 200, s.base);
+        if (!at || m.has(chestKey(at.x, at.y))) { out.dropped++; continue; }
+        x = at.x; y = at.y; out.moved++;
+      }
+      const c: ChestState = { i: -1, x, y, tier: chestTier(r[2]), trap: r[3], trapMin: 0, mimic: false, open: 0, gone: false, back: 0, mon: 0, treasure: r[2] };
       if (r[4]) { c.spent = true; this.spentTreasure++; }
       m.set(chestKey(c.x, c.y), c); this.setTiles(realmId, [[c.x, c.y, this.res!.devices.CH]]); out.restored++;
     }
@@ -7392,7 +7476,7 @@ export class World {
     /* MP-02-04: one journal row per counter transaction, written with the character's items. A purchase or a lesson is a sink,
        a sale a source (paid from the shop's purse: owner decision D-03); the bank moves gold within the character */
     const SF = this.SF, seq = this.invSeq, g0 = goldOf(SF, a.ch), p0 = SF.count(a.ch.pack, 'gold'), sold = cmd.op === 'sell' && cmd.item ? findSid(a.ch.pack.items, cmd.item) : null;
-    const soldDef = sold ? sold.id : null, k = this.keeperAt(a.realmId, cmd.at);
+    const soldDef = sold ? sold.id : null, soldQ0 = sold ? sold.qty : 0, k = this.keeperAt(a.realmId, cmd.at);
     const cashed = cmd.op === 'cash' && cmd.item ? findSid(a.ch.pack.items, cmd.item) || findSid(a.ch.bank.items, cmd.item) : null, noteVal = cashed ? SF.noteValue(cashed) : 0;   // UOR-1a
     const why = this.counterOp(characterId, cmd);
     if (!why && this.invSeq !== seq) {
@@ -7401,7 +7485,8 @@ export class World {
         : cmd.op === 'note' ? 'note_write' : cmd.op === 'cash' ? 'note_cash' : cmd.op === 'charter' ? 'guild_found' : cmd.op === 'herald' ? 'herald' : cmd.op === 'escort' && cmd.act === 'claim' ? 'escort' : cmd.op === 'stable' || cmd.op === 'claim' || cmd.op === 'beast' ? 'stable' : cmd.op === 'order' ? 'work_order' : null;   // UOR-5a/5b: stable fees and pack animals   // UOR-1d: an escort's fee is a source   // MP-08c: founding a guild is a sink; MP-05-10: a quest's purse is a source; UOR-1a: writing a bank note takes its gold out of the supply, cashing puts it back; MP-08h-02: a house deed from an architect is a sink
       if (k && (k.post.kind as string) === 'ship' && category) category = cmd.op === 'buy' ? 'ship_buy' : 'ship_sell';   // UOR-6: a deed bought from the shipwright (a sink), one sold back (a source)
       const items: ItemMove[] = cmd.op === 'buy' ? [{ def: String(cmd.itemDef), qty: cmd.qty ?? 1, to: characterId }]
-        : cmd.op === 'sell' && soldDef ? [{ sid: cmd.item, def: soldDef, qty: cmd.qty ?? 1, from: characterId }] : cmd.op === 'deposit' || cmd.op === 'withdraw' ? this.bankMove(a.ch, cmd) : cmd.op === 'quest' ? this.questMoves
+        : cmd.op === 'sell' && soldDef ? [{ sid: cmd.item, def: soldDef, qty: a.ch.pack.items.includes(sold) ? soldQ0 - sold.qty : soldQ0, from: characterId }]   // QA #492: what was sold (a short purse buys part of a stack: economy.ts sell), not what was asked
+        : cmd.op === 'deposit' || cmd.op === 'withdraw' ? this.bankMove(a.ch, cmd) : cmd.op === 'quest' ? this.questMoves
         : cmd.op === 'repair' && cmd.item ? [] : cmd.op === 'order' ? this.orderMoves : cmd.op === 'note' ? [{ def: 'bank_note', qty: 1, to: characterId }] : cmd.op === 'cash' && cashed ? [{ sid: cmd.item, def: 'bank_note', qty: 1, from: characterId }] : [];
       this.ledger.character(characterId, { realm: a.realmId, op: 'counter.' + cmd.op, category: category && d ? category : null, gold: category ? d : 0, moves: { [characterId]: d }, items,
         detail: Object.assign({ keeper: k ? k.post.key : null }, cmd.op === 'charter' ? { guild: this.lastCharter } : {}, dp !== d ? { pack: dp, bank: d - dp } : {}, cmd.op === 'train' && cmd.skill ? { skill: cmd.skill } : {}, cmd.op === 'quest' ? { quest: cmd.quest, act: cmd.act } : {}, cmd.op === 'depositworn' && cmd.slot ? { slot: cmd.slot } : {}, cmd.op === 'repair' ? { item: cmd.item } : {}, cmd.op === 'note' || cmd.op === 'cash' ? { note: cmd.op === 'note' ? -d : noteVal } : {}, (cmd.op === 'stable' || cmd.op === 'claim' || cmd.op === 'beast') && this.stableNote ? this.stableNote : {}) });
@@ -7411,7 +7496,7 @@ export class World {
   private bankMove(ch: any, cmd: CounterCmd): ItemMove[] {
     if (!cmd.item) return [];
     const it = findSid(ch.bank.items, cmd.item) || findSid(ch.pack.items, cmd.item);
-    return it ? [{ sid: cmd.item, def: it.id, qty: it.qty, from: cmd.op === 'withdraw' ? 'bank' : 'pack', to: cmd.op === 'withdraw' ? 'pack' : 'bank' }] : [];
+    return it ? [{ sid: cmd.item, def: it.id, qty: cmd.op === 'withdraw' && cmd.qty !== undefined ? Math.min(cmd.qty, it.qty) : it.qty, from: cmd.op === 'withdraw' ? 'bank' : 'pack', to: cmd.op === 'withdraw' ? 'pack' : 'bank' }] : [];
   }
   private counterOp(characterId: string, cmd: CounterCmd): string | null {
     const a = this.actors.get(characterId); if (!a || !a.ch || !this.eco) return 'Counters are not available.';
@@ -7445,7 +7530,7 @@ export class World {
       case 'deposit': { const it = pack(cmd.item); r = it ? deposit(SF, ch, it) : { ok: false, reason: 'That item is not in your backpack.' }; break; }
       case 'depositgold': r = depositGold(SF, ch); break;
       case 'depositworn': r = depositWorn(SF, ch, cmd.slot || ''); look = r.ok; break;
-      case 'withdraw': { const it = cmd.item ? findSid(ch.bank.items, cmd.item) : null; r = withdraw(SF, ch, it); break; }
+      case 'withdraw': { const it = cmd.item ? findSid(ch.bank.items, cmd.item) : null; r = withdraw(SF, ch, it, cmd.qty); break; }
       case 'note': r = writeNote(SF, ch, cmd.qty ?? 0); break;   // UOR-1a: qty is the note's value
       case 'cash': { const it = cmd.item ? findSid(ch.pack.items, cmd.item) || findSid(ch.bank.items, cmd.item) : null; r = it ? cashNote(SF, ch, it) : { ok: false, reason: 'That note is not with you.' }; break; }
       case 'train': r = train(SF, ch, post, cmd.skill || '', cmd.upTo); break;   // Server Trainers v1
@@ -7463,25 +7548,26 @@ export class World {
   /* ---------- SBX-3: crafting work orders (docs/design/WORK_ORDERS.md; the rules are src/workorders.js SF.WORK) ----------
      A shop keeper who works a craft offers the hour's order (SF.WORK.offer: the character, the craft, its skill and the hour, so the
      page shows exactly what the server gives). counter { op: 'order', act: 'take' } puts it in the backpack as a work_order item
-     (once an hour per craft and character: woTaken, kept in memory; a restart may offer an hour's order again, which is harmless);
+     (once an hour per craft and character: ch.wo { craft: the hour taken }, saved with the order item in the character's one write
+     (game.characters.work_orders, QA-013), so a restart within the hour does not offer the hour's order again);
      act 'fill' with the order's item id hands in what fits from the backpack and, once complete, pays it from the keeper's purse
      (D-03: a short purse keeps the order waiting) with one reward item. Confirmed after commit; the pay is journaled 'work_order'. */
   private orderMoves: ItemMove[] = [];
-  private readonly woTaken = new Map<string, number>();   // characterId|craft → the hour (SF.WORK.slot) last taken
+  private woTaken(a: Actor, c: string): number | undefined { const t = a.ch && a.ch.wo; return t && Object.prototype.hasOwnProperty.call(t, c) ? t[c] : undefined; }   // the hour (SF.WORK.slot) this craft's order was last taken
   private orderView(a: Actor, post: Post) {
     const W = this.SF.WORK, c = W && post.kind === 'shop' ? W.craftOf(post.role) : null; if (!c || !a.ch) return null;
     const now = this.wallNow(), o = W.offer(a.characterId, c, this.SF.sv(a.ch, W.CRAFTS[c].skill), now);
-    return { craft: c, offer: o, why: W.takeRefusal(o, this.woTaken.get(a.characterId + '|' + c), now) };
+    return { craft: c, offer: o, why: W.takeRefusal(o, this.woTaken(a, c), now) };
   }
   private orderCounter(a: Actor, k: Keeper, cmd: CounterCmd): string | null {
     this.orderMoves = [];
     const SF = this.SF, W = SF.WORK, post = k.post, c = W && post.kind === 'shop' ? W.craftOf(post.role) : null;
     if (!c) return 'This keeper has no work to give.';
-    const ch = a.ch, now = this.wallNow(), key = a.characterId + '|' + c; let line: string, gold = 0;
+    const ch = a.ch, now = this.wallNow(); let line: string, gold = 0;
     if (cmd.act === 'take') {
-      const o = W.offer(a.characterId, c, SF.sv(ch, W.CRAFTS[c].skill), now), why = W.takeRefusal(o, this.woTaken.get(key), now); if (why) return why;
+      const o = W.offer(a.characterId, c, SF.sv(ch, W.CRAFTS[c].skill), now), why = W.takeRefusal(o, this.woTaken(a, c), now); if (why) return why;
       const r = W.take(ch.pack, o, SF.EQ.capFor(ch)); if (!r.ok) return r.reason;
-      this.woTaken.set(key, o.slot); this.orderMoves = [{ def: 'work_order', qty: 1, to: a.characterId }]; line = W.LINES.take;
+      (ch.wo || (ch.wo = {}))[c] = o.slot; this.orderMoves = [{ def: 'work_order', qty: 1, to: a.characterId }]; line = W.LINES.take;
     } else if (cmd.act === 'fill') {
       const it = cmd.item ? findSid(ch.pack.items, cmd.item) : null; if (!it) return 'That order is not in your backpack.';
       const purse = this.pursesOf(k.realmId)!.of(post.key);
@@ -7836,7 +7922,7 @@ export class World {
     if (bank + pack < r.fee) return `That advert costs ${r.fee} gold, from your bank or your pack.`;
     const fromBank = Math.min(bank, r.fee), fromPack = r.fee - fromBank;
     if ((fromBank && !SF.removeQty(ch.bank, 'gold', fromBank)) || (fromPack && !SF.removeQty(ch.pack, 'gold', fromPack))) throw new Error('herald: counted gold could not be taken');   // put back by World.command
-    const ad = HERALD.hire(H, { town, who: a.accountId, by, text: r.text, hours: r.hours, now }), crier = rl.criers.find(c => c.town === town);
+    const ad = HERALD.hire(H, { town, who: a.accountId, by, text: r.text, hours: r.hours, now, pending: a.characterId }), crier = rl.criers.find(c => c.town === town);
     try {
       this.inventoryChanged(a, true);
       refresh(`"Paid," says the clerk. ${crier ? crier.f.d.name.split(',')[0] : 'The crier'} will cry your words for ${r.hours} hour${r.hours === 1 ? '' : 's'}.`);
@@ -7844,6 +7930,10 @@ export class World {
     } catch (e) { HERALD.cancel(H, ad.id, a.accountId, true); throw e; }   // the gold comes back with the snapshot; the advert must not stay
     return null;
   }
+  /* QA-018 (campaign H): does this character's next write carry its realm's herald row (an advert it paid for that the database does
+     not hold yet)? Then the fee and the advert go in one transaction, as a guild charter's gold and guild row do (the gateway). */
+  heraldDue(characterId: string): boolean { for (const H of this.heraldBooks.values()) if (HERALD.pendingFor(H, characterId)) return true; return false; }
+  heraldSaved(characterId: string) { for (const H of this.heraldBooks.values()) HERALD.settled(H, characterId); }
   /* a Game Master reads or removes (gm/heralds.ts): every advert of the realm with its author's account, or one taken down */
   gmHeralds(realmId: string) { return this.heraldOf(realmId).ads.map(p => ({ id: p.id, town: p.town, at: p.at, exp: p.exp, text: p.text, by: p.by, account: p.who })); }
   gmHeraldRemove(realmId: string, id: number) { const r = HERALD.cancel(this.heraldOf(realmId), id, '', true); return r.ok ? r.ad : null; }
@@ -7918,7 +8008,10 @@ export class World {
     for (const w of B.wins.splice(0)) {
       const c = B.byId.get(w.id); if (!c || c.gone || c.k !== 'c') continue;
       if (c.dirtyBy) { B.wins.push(w); continue; }
-      this.contractWin(B, c, w);
+      /* QA-016 (#492): the killer's own write carries the parcel (both or neither); only a killer no longer in this realm leaves it to
+         the world's next save */
+      const k = this.actors.get(w.killer), by = k && k.ch && k.realmId === realmId ? k : null;
+      this.contractWin(B, c, w, by); if (by) this.lawSaveNow(by);
     }
     for (const c of B.contracts()) if (!c.dirtyBy && c.exp <= now) {
       const p = newParcel({ owner: c.owner, acct: c.acct, gold: c.reward, goods: [], why: 'lapsed', title: this.SF.CONTRACT.title(c), at: now });
@@ -7926,21 +8019,30 @@ export class World {
       const o = this.actors.get(c.owner); if (o && o.realmId === realmId) this.sink(o, 'combat', { k: 'contract', ph: 'lapsed', msg: `Your contract "${this.SF.CONTRACT.title(c)}" has lapsed. The bank keeps its ${c.reward.toLocaleString('en-GB')} gold for you: collect it at any bank.` });
     }
   }
-  private contractWin(B: ContractBook, c: Contract, w: { killer: string; acct: string; name: string }) {
+  /* by: the character whose next item write carries the change (QA-016, #492: the target's death write, or the killer's own write
+     for a win that waited on a busy contract), so the bounty is earned in the same transaction as what earned it, both or neither;
+     null: a world change, carried by the world's next save */
+  private contractWin(B: ContractBook, c: Contract, w: { killer: string; acct: string; name: string }, by: Actor | null = null) {
     const p = newParcel({ owner: w.killer, acct: w.acct, gold: c.reward, goods: [], why: 'bounty', title: this.SF.CONTRACT.title(c), at: this.wall() });
-    B.replace(c, p); this.stats.bountiesEarned++;
+    if (by) { B.touch(c, by.characterId); c.gone = true; B.touch(p, by.characterId); B.add(p); }
+    else B.replace(c, p);
+    this.stats.bountiesEarned++;
     const k = this.actors.get(w.killer); if (k && k.realmId === B.realmId) this.sink(k, 'combat', { k: 'contract', ph: 'bounty', msg: `The bounty on ${c.tn} is yours: ${c.reward.toLocaleString('en-GB')} gold waits for you at any bank.` });
     const o = this.actors.get(c.owner); if (o && o.realmId === B.realmId && o.characterId !== w.killer) this.sink(o, 'combat', { k: 'contract', ph: 'bounty', msg: `${c.tn} has been brought down. Your bounty is paid to ${w.name}.` });
   }
-  /* die(): a murderer slain by another account's character earns every bounty on its head (a busy one once it is clean) */
-  private contractBounty(a: Actor, from: Actor | null | undefined, red: boolean) {
-    if (!this.contractsOn || !red || !from || from === a || from.kind !== 'player' || !from.ch) return;
-    const B = this.contractBooks.get(a.realmId); if (!B || B.frozen) return; const C = this.SF.CONTRACT;
+  /* die(): a murderer slain by another account's character earns every bounty on its head (a busy one once it is clean). QA-016
+     (#492): the bounty is earned in the target's own death write (the ghost, the body and the contracts row in one transaction), so a
+     crash either keeps the death and the parcel or neither; never a death with its bounty still open, nor a bounty paid for a death
+     the database never held. Returns whether that write now carries a bounty. */
+  private contractBounty(a: Actor, from: Actor | null | undefined, red: boolean): boolean {
+    if (!this.contractsOn || !red || !from || from === a || from.kind !== 'player' || !from.ch || !a.ch) return false;
+    const B = this.contractBooks.get(a.realmId); if (!B || B.frozen) return false; const C = this.SF.CONTRACT; let carried = false;
     for (const c of B.contracts()) {
       if (!C.bountyEarned(c, { target: a.characterId, red, killer: from.characterId, killerAcct: from.accountId })) continue;
       const w = { id: c.id, killer: from.characterId, acct: from.accountId, name: from.info.name };
-      if (c.dirtyBy) B.wins.push(w); else this.contractWin(B, c, w);
+      if (c.dirtyBy) B.wins.push(w); else { this.contractWin(B, c, w, a); carried = true; }
     }
+    return carried;
   }
   /* a creature this character killed counts for every hunt it has taken of that kind */
   private contractKill(a: Actor, mon: string) {
@@ -8072,7 +8174,12 @@ export class World {
         let gold = 0, n = 0; const items: ItemMove[] = [];
         for (const p of mine) {
           this.contractUndoable(B, p); B.touch(p, me); p.gone = true; gold += p.gold; n += p.goods.length;
-          for (const it of p.goods) { items.push({ sid: it.sid, def: it.id, qty: it.qty, from: H, to: me }); SF.addItem(ch.bank, structuredClone(it)); }   // a copy: a stack merged into it must never reach back into the parcel (review: undo)
+          for (const it of p.goods) {
+            items.push({ sid: it.sid, def: it.id, qty: it.qty, from: H, to: me });
+            /* a copy: a stack merged into it must never reach back into the parcel (review: undo). QA-017 (#492): a bank box takes any
+               piece today (no cap), but if it ever refuses one the whole collection is put back by World.command, never half-done */
+            const r = SF.addItem(ch.bank, structuredClone(it)); if (!r || !r.ok) throw new Error('contract collect: the bank box refused a piece (' + (r && r.reason) + ')');
+          }
         }
         pay(gold); this.stats.parcelsCollected += mine.length;
         journal('collect', { moves: { [H]: -gold, [me]: gold }, items, detail: { parcels: mine.map(p => p.id) } });
@@ -8877,6 +8984,8 @@ export class World {
     this.stdLock.set(a.characterId, BB!.now() + BANNER.stealLockMs);
     this.stdNews(a.realmId, BB!.giveBack(st));
   }
+  /* QA-020 (§7.2): a standard is carried on foot, so it is never taken up from a saddle or a deck */
+  private stdOnFoot(a: Actor): string | null { return this.rideRow(a) || (a.ch && a.ch.mount) ? BN.LINES.footMounted : a.ship ? BN.LINES.footAboard : null; }
   private stdLocked(a: Actor): string | null { const t = this.stdLock.get(a.characterId), BB = this.bannerBooks.get(a.realmId); return t && BB && BB.now() < t ? 'You gave a standard up by leaving the world. Wait a while before you take one again.' : null; }
   /* taking it up: no hiding, no veil, no borrowed name or face (the bearer is seen by all) */
   private stdBare(a: Actor) {
@@ -8895,7 +9004,7 @@ export class World {
     const { BB, st, here } = this.stdWhere(a, town); if (!st || !here) return 'Stand beside the standard to take it.';
     const side = BB.sideOf(a.characterId); if (!side) return 'Only the sworn may take a town\'s standard.';
     if (BB.carried(a.characterId)) return 'You carry a standard already.';
-    { const lk = this.stdLocked(a); if (lk) return lk; }
+    { const lk = this.stdLocked(a) || this.stdOnFoot(a); if (lk) return lk; }
     const why = BN.stealRefusal(st, side, BB.now(), Math.round(SF.SK.value(a.ch, 'stealing') * 10)); if (why) return why;
     if (!BN.stealNeedsSkill(st, side)) return this.banner(a.characterId, { op: 'take', town });
     if (a.stealing) return null;
@@ -8910,6 +9019,7 @@ export class World {
   private stdStealLand(a: Actor, town: string) {
     const SF = this.SF, { BB, st, here } = this.stdWhere(a, town), side = BB.sideOf(a.characterId);
     if (!st || !here || !side || BB.carried(a.characterId)) return this.endSteal(a, THEFT_LINES.slips);
+    { const ft = this.stdOnFoot(a); if (ft) return this.endSteal(a, ft); }   // QA-020: mounted or boarded during the wind-up
     { const why = BN.stealRefusal(st, side, BB.now(), Math.round(SF.SK.value(a.ch, 'stealing') * 10)); if (why) return this.endSteal(a, why); }
     let ok = false;
     try {
@@ -8947,7 +9057,7 @@ export class World {
       const sect = a.s.sect ?? 0;
       if (p.op === 'take') {
         if (BB.carried(characterId)) return 'You carry a standard already.';
-        { const lk = this.stdLocked(a); if (lk) return lk; }
+        { const lk = this.stdLocked(a) || this.stdOnFoot(a); if (lk) return lk; }
         const named = p.town ? BB.standard(p.town) : undefined; if (p.town && !named) return 'There is no such standard.';
         const st = named ? (BB.standardNear(named, a.s.x, a.s.y, sect, BANNER.stdReach) ? named : null) : BB.standardAt(a.s.x, a.s.y, sect, BANNER.stdReach); if (!st) return 'Stand beside a standard to take it up.';
         const why = BN.stealRefusal(st, side, BB.now(), 1000); if (why) return why;

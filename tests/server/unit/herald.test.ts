@@ -124,9 +124,40 @@ test('online: the crier cries the advert, a restart keeps it, and a GM sees the 
   const { w, out } = world(); const { a, k } = atBank(w, 'Ann', 'mynoc', 'acc-ann'); give(a, 800, 0);
   assert.equal(w.counter('Ann', { op: 'herald', at: k.nid, act: 'hire', text: "Fine blades at Halden's hall", hours: 24 }), null);
   const rl = w.folk.get('realm')!.roadlife!; assert.equal(rl.advert!('mynoc', 5, Date.now()), 'Hear ye! Ann bids me cry: "Fine blades at Halden\'s hall"'); assert.equal(rl.advert!('mynoc', 4, Date.now()), null); assert.equal(rl.advert!('vespar', 5, Date.now()), null);
-  const sys = H.heraldSystem(() => w.heraldOf('realm'), () => ['mynoc'] as readonly string[]); const saved = JSON.parse(JSON.stringify({ version: 1, data: sys.snapshot() }));
+  const sys = H.heraldSystem(() => w.heraldOf('realm'), () => ['mynoc'] as readonly string[]);
+  assert.ok(w.heraldDue('Ann'), 'QA-018: the payer\'s write carries the advert'); assert.equal((sys.snapshot() as any).ads.length, 0, 'a world save leaves the unpaid-for advert out');
+  assert.equal((sys.snapshot({ writer: 'Ann' } as any) as any).ads.length, 1, 'the payer\'s own write carries it'); w.heraldSaved('Ann'); assert.ok(!w.heraldDue('Ann'));
+  const saved = JSON.parse(JSON.stringify({ version: 1, data: sys.snapshot() }));
   const w2 = world().w; H.heraldSystem(() => w2.heraldOf('realm'), () => ['mynoc'] as readonly string[]).restore!(saved, undefined as any); assert.equal(w2.gmHeralds('realm').length, 1, 'a restart keeps it');
   const g = w.gmHeralds('realm'); assert.equal(g.length, 1); assert.equal(g[0].account, 'acc-ann'); assert.equal(g[0].by, 'Ann');
   assert.equal(w.gmHeraldRemove('realm', 99), null); assert.equal(w.gmHeraldRemove('realm', g[0].id)!.by, 'Ann'); assert.equal(rl.advert!('mynoc', 5, Date.now()), null, 'taken down: not cried');
   void out; void goldOf;
+});
+
+test('QA-018: a pending advert is saved only with its payer\'s write; the pause is saved and restored (a call-off too, and rows from before)', () => {
+  const b = H.create(); const ad = H.hire(b, { town: 'mynoc', who: 'acc1', by: 'Ilse', text: "Fine blades at Halden's hall", hours: 1, now: NOW, pending: 'ch1' });
+  assert.ok(H.pendingFor(b, 'ch1')); assert.ok(!H.pendingFor(b, 'ch2'));
+  assert.equal(H.pack(b, undefined, NOW).ads.length, 0, 'a world save: not yet'); assert.equal(H.pack(b, 'ch2', NOW).ads.length, 0, 'another character\'s write: not either');
+  const mine = JSON.parse(JSON.stringify(H.pack(b, 'ch1', NOW))); assert.equal(mine.ads.length, 1); assert.ok(!('pending' in mine.ads[0]), 'a saved advert is never pending');
+  assert.equal(H.settled(b, 'ch1'), 1); assert.equal(H.pack(b, undefined, NOW).ads.length, 1, 'settled: every save carries it');
+  // a call-off, then a restart within the pause: still paused
+  H.cancel(b, ad.id, 'acc1', false); const row = JSON.parse(JSON.stringify(H.pack(b, undefined, NOW + 60_000)));
+  assert.deepEqual(row.gap, [['acc1', NOW]]); assert.equal(row.ads.length, 0);
+  const back = H.load(row, TOWNS, NOW + 60_000), o = { town: 'vespar', towns: TOWNS, who: 'acc1', by: 'Ilse', text: 'Honest leather sold at the quay', hours: 1 };
+  assert.match((H.hireCheck(back, Object.assign({ now: NOW + 60_000 }, o)) as any).reason, /min before the next advert/);
+  assert.ok(H.hireCheck(back, Object.assign({ now: NOW + H.HERALD.gapMs }, o)).ok, 'and lifted when it has run');
+  assert.equal(H.pack(back, undefined, NOW + H.HERALD.gapMs).gap.length, 0, 'a pause that has run is not saved');
+  // a row from before QA-018 (no gap): the pause is at least each author's last advert still saved
+  const old = H.load({ seq: 1, ads: [{ id: 1, town: 'mynoc', at: NOW, exp: NOW + HOUR, text: 'A plain honest advert here', by: 'A', who: 'acc2', hours: 1 }] }, TOWNS, NOW + 1000);
+  assert.match((H.hireCheck(old, { town: 'vespar', towns: TOWNS, who: 'acc2', by: 'A', text: 'Another plain honest advert', hours: 1, now: NOW + 1000 }) as any).reason, /min before/);
+  // bad pause entries are dropped
+  assert.equal(H.load({ seq: 0, ads: [], gap: [null, ['x'], [7, NOW], ['ok', 'soon'], ['far', NOW + 9e9], ['ok2', NOW]] }, TOWNS, NOW + 1).gap.size, 1);
+});
+
+test('QA-018: adverts over the caps in a saved row were paid for: kept until they lapse, and the caps refuse any more', () => {
+  const ads = Array.from({ length: 8 }, (_, i) => ({ id: i + 1, town: 'mynoc', at: NOW - HOUR, exp: NOW + HOUR, text: 'A plain honest advert number ' + 'abcdefgh'[i], by: 'A', who: i < 5 ? 'acc1' : 'acc' + i, hours: 6 }));
+  const b = H.load({ seq: 8, ads }, TOWNS, NOW); assert.equal(b.ads.length, 8, 'none silently dropped (six a town, three and one a town an account, were all exceeded)');
+  for (const who of ['acc1', 'acc9']) assert.ok(!H.hireCheck(b, { town: 'mynoc', towns: TOWNS, who, by: 'A', text: 'Yet another honest advert', hours: 1, now: NOW }).ok, who);
+  assert.match((H.hireCheck(b, { town: 'vespar', towns: TOWNS, who: 'acc1', by: 'A', text: 'Yet another honest advert', hours: 1, now: NOW }) as any).reason, /3 adverts out/);
+  assert.equal(H.sweep(b, NOW + HOUR), 8, 'and they lapse as any other');
 });

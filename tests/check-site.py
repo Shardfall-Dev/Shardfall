@@ -13,6 +13,10 @@ local = [r for r in refs if not r.startswith(('../', 'http')) and not r.endswith
 missing = [r for r in local if not os.path.exists(os.path.join(d, r))]
 check(not missing, f'all {len(local)} local files the launch page uses exist ' + str(missing))
 check('href="../"' in html and 'Play now' in html, 'Play now points at the site front page (always the latest build)')
+# pages.yml copies the newest Shardfall_v*.html (not _offline) to the site root as index.html: that is what '../' opens
+import glob
+builds = [f for f in glob.glob(os.path.join(root, 'Shardfall_v*.html')) if '_offline' not in f]
+check(len(builds) >= 1 and all(os.path.getsize(f) > 1_000_000 for f in builds), 'Play now target exists: the site root will serve ' + (os.path.basename(sorted(builds)[-1]) if builds else 'NO BUILD'))
 check('../wiki/' in html, 'the page links the player wiki')
 # Owner decision 2026-12-14: the page may name "Ultima Online" / "UO" descriptively (nominative reference) and must say it is independent.
 # Everything else from the classic game stays banned: places, factions, creatures, logos.

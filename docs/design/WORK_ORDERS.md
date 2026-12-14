@@ -26,8 +26,9 @@ The shop panel of such a keeper has an **Orders** tab.
 - **Exceptional** from skill 50 (chance rising to 60 %). **Material** from skill 65 (35 %): a coloured metal (no mithril, valorite rarely)
   or oak, ash or yew, only one every piece of the order can be worked in at that skill.
 - Taking it puts a **work order** item (`work_order`, the order in its `wo` property) in the backpack. Once an hour per craft:
-  offline the hour taken is kept in the save's `cx` bag (`P.cx.wo`), online in the server's memory (a restart may offer that hour's
-  order again; harmless, the pay still comes out of a purse).
+  offline the hour taken is kept in the save's `cx` bag (`P.cx.wo`), online on the character (`game.characters.work_orders`),
+  written in the same transaction as the order item, so a restart within the hour does not offer that hour's order again
+  (QA-013, issue #492: the pay comes out of a purse, but the reward is new goods, so a second order was not harmless).
 - The item can be carried, banked, traded, stolen and looted like a bank note. A damaged or forged order reads as spoilt
   (`SF.WORK.read` checks everything) and no keeper honours it. It has no shop price and no keeper buys it.
 

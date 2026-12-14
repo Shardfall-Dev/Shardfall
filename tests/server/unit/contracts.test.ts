@@ -18,6 +18,8 @@ import { loadEconomy } from '../../../server/src/world/economy';
 import { Ledger, goldOf } from '../../../server/src/world/ledger';
 import { World, COMMAND_UNDONE, type Actor } from '../../../server/src/world/world';
 import { ContractBook, contractsSystem, unpackContracts, HOLDER } from '../../../server/src/world/contracts';
+import { allItems } from '../../../server/src/world/items';
+import { INTEGRITY } from '../../../server/src/world/integrity';
 
 const ROOT = path.join(__dirname, '..', '..', '..');
 const T = loadTerrain(ROOT); const DATA = loadPopulation(ROOT, T); const SIM = adapter.loadSim(); const RES = loadResources(ROOT, T.hash); const ECO = loadEconomy(ROOT, T.hash);
@@ -154,7 +156,8 @@ test('a bounty: only on a red in the realm, earned by another account\'s killing
   red.ghost = false; red.hp = 50; reds.add(red.characterId);
   (w as any).die(red, 'Hunter', hunter);
   assert.equal(B.contracts().length, 0); const p = B.parcels(hunter.characterId); assert.equal(p.length, 1); assert.equal(p[0].gold, 500); assert.equal(p[0].why, 'bounty'); assert.equal(B.held(), 500);
-  assert.equal(p[0].dirtyBy, null, 'a world change: the next row written carries it'); assert.equal(B.pack().r[0].k, 'o');
+  assert.equal(p[0].dirtyBy, red.characterId, 'QA-016: the target\'s death write carries it'); assert.equal(B.pack().r[0].k, 'c', 'every other write still carries the open contract');
+  assert.equal(B.pack(red.characterId).r[0].k, 'o'); w.contractsSaved(red.characterId); assert.equal(p[0].dirtyBy, null); assert.equal(B.pack().r[0].k, 'o');
   const g0 = goldOf(SF, hunter.ch); assert.equal(w.contract(hunter.characterId, { op: 'collect', at: mk.nid }), null); assert.equal(goldOf(SF, hunter.ch), g0 + 500); assert.equal(B.held(), 0);
   const m = sums(ledger, [poster.characterId, hunter.characterId]); assert.equal(m[HOLDER], 0); assert.equal(m[poster.characterId] + m[hunter.characterId], -25);
 });
@@ -170,6 +173,7 @@ test('a busy bounty is paid once its poster\'s write is in; lapsing and cancelli
   w.contractPulse('realm'); assert.equal(B.contracts().length, 1);
   saved(w, poster.characterId); w.contractPulse('realm');
   assert.equal(B.contracts().length, 0); assert.equal(B.parcels(hunter.characterId)[0].gold, 300);
+  assert.equal(B.parcels(hunter.characterId)[0].dirtyBy, hunter.characterId, 'QA-016: the killer\'s own write carries a win that waited'); saved(w, hunter.characterId);
   /* lapse */
   assert.equal(w.contract(poster.characterId, { op: 'post', at: q.nid, kind: 'deliver', reward: 100, item: 'fish', qty: 10, to: 'quay' }), null); saved(w, poster.characterId);
   advance(C.TTL_MS + 1000); w.contractPulse('realm');
@@ -218,6 +222,118 @@ test('the saved row: round trip, malformed records kept untouched (their gold st
   sys.restore({ version: 2, data: { r: 'x' } }); assert.deepEqual(B2.pack(), { r: 'x' } as any);
   assert.match(w.contract(poster.characterId, { op: 'collect', at: q.nid })!, /closed/);
   assert.ok(new ContractBook('x').roomy());
+});
+
+test('QA-011 (#492): a persistent item id met twice in the saved row (one parcel, two parcels) is kept aside, never collected twice or reissued', () => {
+  const { w } = world();
+  const { a: owner, k: q } = at(w, 'Owner', 'quay'), me = owner.characterId, acct = owner.accountId;
+  const X = uid(), Y = uid(), Z = uid();
+  const parcel = (it: any[], g = 0) => ({ k: 'o', id: uid(), o: me, a: acct, g, it, y: 'goods', s: 'Wanted: swords', at: 1 });
+  const sword = (s: string) => ({ s, d: 'sword', n: 1 });
+  /* one parcel holding the same non-stackable sword id twice; then a second parcel repeating an id an earlier one holds */
+  const one = parcel([sword(X), sword(X)], 30), clean = parcel([sword(Y)], 20), two = parcel([sword(Y), sword(Z)], 40);
+  const row = { r: [one, clean, two] };
+  const u = unpackContracts(JSON.parse(JSON.stringify(row)), SF);
+  assert.deepEqual(u.records.map(r => r.id), [clean.id], 'only the parcel whose ids are all unique is restored');
+  assert.deepEqual(u.kept, [{ ...one, dup: 1 }, { ...two, dup: 1 }], 'both parcels repeating an id are kept aside whole, marked');
+  assert.deepEqual(u.why, ['item id used twice', 'item id used twice']);
+  /* kept parcels are written back with their goods and gold (nothing deleted, the audit still counts the gold) and never handed out */
+  const sys = contractsSystem({ book: () => w.contractsOf('realm'), restore: d => w.restoreContracts('realm', d), freeze: d => w.freezeContracts('realm', d), pulse: () => w.contractPulse('realm') });
+  sys.restore({ version: 1, data: JSON.parse(JSON.stringify(row)) }); const B = w.contractsOf('realm');
+  assert.equal(B.pack().r.reduce((n: number, x: any) => n + x.g, 0), 90, 'all their gold is still in the row');
+  const had = new Set(allItems(owner.ch).map((i: any) => i.sid)), dups0 = INTEGRITY.dupIds;
+  assert.equal(w.contract(me, { op: 'collect', at: q.nid }), null);
+  const swords = allItems(owner.ch).filter((i: any) => i.id === 'sword' && !had.has(i.sid));
+  assert.deepEqual(swords.map((i: any) => i.sid), [Y], 'one sword per stored id: nothing duplicated, nothing reissued');
+  assert.equal(INTEGRITY.dupIds, dups0, 'no duplicate id reached the character');
+  saved(w, me);   // the collector's write commits
+  /* restart after the collection: Y is now only in the character, so the second parcel would look clean; its mark keeps it aside */
+  const after = JSON.parse(JSON.stringify(B.pack())); assert.deepEqual(after.r, [{ ...one, dup: 1 }, { ...two, dup: 1 }]);
+  sys.restore({ version: 1, data: after });
+  assert.equal(w.contractsOf('realm').parcels(me).length, 0, 'a kept parcel stays aside on every later restart');
+  assert.equal(w.contract(me, { op: 'collect', at: q.nid }), 'The bank keeps nothing for you.');
+  assert.equal(allItems(owner.ch).filter((i: any) => i.sid === Y).length, 1, 'Y was handed out once, across restarts');
+});
+
+/* the database, as far as the contracts row goes: what the last committed write held */
+function db(w: World) { let row: any = { r: [] }; return { commit: (id?: string) => { row = JSON.parse(JSON.stringify(w.contractsOf('realm').pack(id))); if (id) w.contractsSaved(id); }, fail: (id: string) => { w.contractsOf('realm').pack(id); w.contractsFailed(id); }, row: () => row }; }
+/* a restart: a new world reads the row the database holds */
+function restart(row: any) { const { w } = world(); w.restoreContracts('realm', row); return w.contractsOf('realm'); }
+
+test('QA-016 (#492): a bounty is earned in the target\'s own death write; a crash at any point keeps both or neither, and pays once', () => {
+  const { w } = world(); const D = db(w);
+  const { a: poster, k: q } = at(w, 'Poster', 'quay'); bankGold(poster, 2000);
+  const { a: red } = at(w, 'Redhand', 'mynoc'); const { a: hunter, k: mk } = at(w, 'Hunter', 'mynoc');
+  (w as any).notoOf = (x: Actor) => x === red ? 'murderer' : 'innocent';
+  const writes: string[] = []; w.onInventory = (a: Actor) => { writes.push(a.characterId); };
+  assert.equal(w.contract(poster.characterId, { op: 'post', at: q.nid, kind: 'bounty', reward: 400, target: 'Redhand' }), null); D.commit(poster.characterId);
+  const B = w.contractsOf('realm'), cid = B.contracts()[0].id;
+  /* the kill on protected ground (the belongings kept): the death still writes, because it carries the bounty */
+  (w as any).populations.get('realm').prot = () => true; writes.length = 0;
+  (w as any).die(red, 'Hunter', hunter); assert.ok(red.ghost); assert.ok(writes.includes(red.characterId), 'the target writes at once');
+  /* crash 1: a world save ran after the kill, the death write did not commit: the database holds the open contract (and no death) */
+  D.commit(); assert.deepEqual(D.row().r.map((x: any) => x.k), ['c'], 'a world save never carries a bounty ahead of its death');
+  assert.deepEqual(restart(D.row()).contracts().map(c => c.id), [cid], 'after the restart the bounty is still open; nothing paid');
+  /* crash 2: the death write failed, then the crash: the same */
+  D.fail(red.characterId); D.commit(); assert.deepEqual(restart(D.row()).contracts().map(c => c.id), [cid]);
+  assert.ok(w.contractDue(red.characterId), 'the failed write is retried with the bounty');
+  /* the death write commits; crash before any world save: the parcel is in the database, the contract gone */
+  D.commit(red.characterId); const R2 = restart(D.row());
+  assert.equal(R2.contracts().length, 0); const ps = R2.parcels(hunter.characterId); assert.equal(ps.length, 1); assert.equal(ps[0].gold, 400); assert.equal(ps[0].why, 'bounty');
+  assert.equal(R2.held(), 400, 'the row holds the reward once');
+  /* collected once: the collection commits, a crash after it shows no parcel; the gold is the hunter's */
+  const g0 = goldOf(SF, hunter.ch); assert.equal(w.contract(hunter.characterId, { op: 'collect', at: mk.nid }), null); assert.equal(goldOf(SF, hunter.ch), g0 + 400);
+  D.commit(); assert.equal(restart(D.row()).parcels(hunter.characterId).length, 1, 'until the collection commits the database keeps the parcel');
+  D.commit(hunter.characterId); assert.equal(restart(D.row()).parcels(hunter.characterId).length, 0, 'once it commits, never twice');
+  assert.match(w.contract(hunter.characterId, { op: 'collect', at: mk.nid })!, /keeps nothing/);
+});
+
+test('QA-016 (#492): a win that waited on a busy contract is carried by the killer\'s write; a killer gone leaves it to the world save', () => {
+  for (const killerGone of [false, true]) {
+    const { w } = world(); const D = db(w);
+    const { a: poster, k: q } = at(w, 'Poster', 'quay'); bankGold(poster, 2000);
+    const { a: red } = at(w, 'Redhand', 'mynoc'); const { a: hunter } = at(w, 'Hunter', 'mynoc');
+    (w as any).notoOf = (x: Actor) => x === red ? 'murderer' : 'innocent';
+    assert.equal(w.contract(poster.characterId, { op: 'post', at: q.nid, kind: 'bounty', reward: 250, target: 'Redhand' }), null);
+    const B = w.contractsOf('realm');
+    (w as any).die(red, 'Hunter', hunter); assert.equal(B.wins.length, 1, 'the post is not written yet: the win waits');
+    /* a crash now: the post never reached the database: no contract, the poster's gold was never taken there; nothing is owed */
+    D.commit(); assert.equal(restart(D.row()).held(), 0);
+    D.commit(poster.characterId);
+    if (killerGone) w.remove(hunter.characterId);
+    w.contractPulse('realm'); assert.equal(B.wins.length, 0);
+    const p = [...B.byId.values()].find(r => r.k === 'o')!; assert.ok(p);
+    if (!killerGone) {
+      assert.equal(p.dirtyBy, hunter.characterId);
+      D.commit(); assert.deepEqual(restart(D.row()).contracts().length, 1, 'other writes carry the contract until the killer\'s write commits');
+      D.commit(hunter.characterId);
+    } else { assert.equal(p.dirtyBy, null, 'no killer here: a world change'); D.commit(); }
+    const R2 = restart(D.row()); assert.equal(R2.contracts().length, 0); assert.equal(R2.parcels(hunter.characterId)[0].gold, 250);
+  }
+});
+
+test('QA-017 (#492): collecting goods: a stack joins the bank\'s, quantities and ids are conserved; a refused piece puts the whole collection back', () => {
+  const { w, ledger } = world(); const D = db(w);
+  const { a: poster, k: q } = at(w, 'Poster', 'quay'); bankGold(poster, 2000);
+  assert.equal(w.contract(poster.characterId, { op: 'post', at: q.nid, kind: 'deliver', reward: 100, item: 'fish', qty: 12, to: 'quay' }), null); D.commit(poster.characterId);
+  const B = w.contractsOf('realm'), c = B.contracts()[0];
+  const { a: carrier } = at(w, 'Carrier', 'quay'); give(carrier, 'fish', 7); give(carrier, 'fish', 5);
+  assert.equal(w.contract(carrier.characterId, { op: 'deliver', at: q.nid, id: c.id }), null); D.commit(carrier.characterId);
+  const parcel = B.parcels(poster.characterId)[0], sids = parcel.goods.map((g: any) => g.sid); assert.equal(C.countIn(parcel.goods, 'fish'), 12);
+  give(poster, 'fish', 1); const own = Object.assign(SF.newItem('fish', 3), { sid: uid() }); SF.addItem(poster.ch.bank, own);   // a stack already in the bank
+  /* fault: the bank refuses the second piece: everything comes back, the parcel included */
+  const g0 = goldOf(SF, poster.ch), f0 = SF.count(poster.ch.bank, 'fish'), n0 = (ledger as any).chars.get(poster.characterId)?.length || 0;
+  const real = SF.addItem; let calls = 0;
+  SF.addItem = (cont: any, it: any, cap?: any) => (cont === poster.ch.bank && it.id === 'fish' && ++calls === 2 ? { ok: false, reason: 'injected' } : real(cont, it, cap));
+  try { assert.equal(w.command(poster.characterId, () => w.contract(poster.characterId, { op: 'collect', at: q.nid })), COMMAND_UNDONE); } finally { SF.addItem = real; }
+  assert.equal(SF.count(poster.ch.bank, 'fish'), f0, 'no fish half-collected'); assert.equal(goldOf(SF, poster.ch), g0);
+  assert.equal(B.parcels(poster.characterId).length, 1); assert.equal(B.parcels(poster.characterId)[0].dirtyBy, null); assert.equal((ledger as any).chars.get(poster.characterId)?.length || 0, n0);
+  /* the real collection: 12 fish join the 3 in the bank; no id is in two places */
+  assert.equal(w.contract(poster.characterId, { op: 'collect', at: q.nid }), null); D.commit(poster.characterId);
+  assert.equal(SF.count(poster.ch.bank, 'fish'), f0 + 12);
+  const bankSids = allItems(poster.ch).map((i: any) => i.sid).filter(Boolean); assert.equal(new Set(bankSids).size, bankSids.length, 'no id twice with the poster');
+  assert.equal(restart(D.row()).held(), 0); assert.ok(!JSON.stringify(D.row()).includes(sids[0]), 'the goods left the row');
+  assert.ok(bankSids.includes(own.sid), 'the stack they joined keeps its id');
 });
 
 test('review fixes: a lapsed parcel collected stays in every other write until the collection commits; notes of 80 emoji survive a restart; the bank keeps at most 20 lots a character', () => {

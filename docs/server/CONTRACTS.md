@@ -7,11 +7,27 @@ Rules and player view: [../design/CONTRACTS.md](../design/CONTRACTS.md).
   `{ k: 'o', id, o (who collects), a, g (gold), it: [{ s, d, n, p? }], y: lapsed|cancelled|bounty|goods, s (title), at }`.
   `unpackContracts` checks every field and every good (`checkStoredItem`, item ids unique); a bad record is kept and written back
   untouched (its gold still counts), an unreadable row is frozen (written back as it was, every contract command refused).
+  QA-011 (#492): an item id must be unique in the whole row, inside one parcel as across parcels. A parcel that repeats an id is
+  kept aside whole with its gold, never reissued (a new id would make one stored piece two), and written back marked `dup: 1`, so it
+  stays aside on every later restart even after the other copy has been collected. A Game Master settles it by hand.
 - **One writer.** `ContractBook` follows the vendors' rule (`vendors.ts`) record by record: `touch` makes a record the character's
   until the item write carrying the row commits (`Gateway.saveItems` while `World.contractDue`; `contractsSaved` / `contractsFailed`);
   meanwhile other writes carry its `base`, and other characters are refused ("busy"). The world changes only clean records and
   never moves gold out of the row: `contractPulse` turns lapsed contracts into parcels (`replace`, base kept as the database row),
   and `contractBounty` (from `die`) turns a bounty earned into a parcel for the killer (a busy one waits in `wins`).
+- **Bounties through a crash (QA-016, #492).** A bounty earned is not a world change: `contractBounty` touches the contract and the
+  new parcel as the target's own (`contractWin(…, by)`), so the target's death write (ghost, body, belongings) carries the contracts
+  row in the same transaction, both or neither; a death that kept its belongings (protected ground) still writes at once
+  (`lawSaveNow`). Before, the parcel waited for the world's 60 s save: a crash after the death committed lost the bounty, and a world
+  save while the death write was failing paid a bounty for a death the database never held. A win that waited on a busy contract
+  (its poster's post still being written) is turned into the parcel at the next pulse as the killer's own change and written with
+  the killer's items at once; only a killer who has left the realm leaves it to the world save (a crash in that window reopens the
+  bounty; the reward never leaves the row, so no gold is lost or made). A crash while the post itself is unwritten leaves no
+  contract at all: nothing is owed. `wins` stay memory-only for that reason. Tests: `tests/server/bounty-restart.test.ts` (real
+  server, kill -9 stand-in, injected write failure) and the QA-016 cases in `tests/server/unit/contracts.test.ts`.
+- **Collecting (QA-017, #492).** `collect` checks every `SF.addItem` into the bank; a refused piece (no bank cap exists today, so it
+  cannot happen now) throws and `World.command` puts the whole collection back. A stack joins the bank's stack of its kind and keeps
+  that stack's id; no id is in two places.
 - **Commands.** `contract { op }` at a bank with a board. `post`, `cancel`, `claim`, `deliver`, `collect` are value commands
   (confirmed after commit; `World.command` puts the records back with `contractMade` if one throws). `take` / `drop` (a hunt) are
   answered at once and kept in memory (`contractTaken`). Answers are the board view (`combat { k: 'board', contracts, owed }`),

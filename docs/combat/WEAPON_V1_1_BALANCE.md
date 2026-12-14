@@ -16,6 +16,8 @@ This is what the game runs. The roster table with every weapon's numbers is in [
 
 `chance = PPM × interval / 60 × min(1, weapon skill / 100)`, capped at 75%. Only eligible events roll (a landed hit; a successful parry for Riposte). Misses never roll and never bank: there is no "owed" proc after a dry spell. A proc arms its internal cooldown; the cooldown belongs to the character, not to the weapon or the target, so swapping weapons, changing target or logging out does not reset it. Swapping weapons also locks procs for 2 s. Cooldowns are saved (seconds left) and validated on load.
 
+A proc is rolled when the blow lands, before Rebounding Armor: a blow the ward soaks whole deals nothing and applies no proc, but the proc's cooldown stays spent (offline `applyBlow` and online `creatureBlow` / `characterSwing` agree; QA #506 QA-027, `tests/server/unit/qa506-ward-procs.test.ts`, `tests/combat-smoke/wardproc.js`). A bow's proc online is rolled as the arrow leaves; an arrow that never lands (moved, blocked, target fell or archer died in flight) gives its cooldown back, as offline rolls only where the arrow lands.
+
 Because of the cooldown, the measured rate sits below the nominal PPM. The expected rate is `60 / (ICD + interval / chance)`, and the simulation checks every weapon against it.
 
 ## Procs as implemented

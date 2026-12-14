@@ -213,6 +213,25 @@ test('UOR-4a: a command that throws puts the vendor back with the character (Wor
   assert.equal(B2.byId.size, before); assert.ok(o2.ch.pack.items.some((i: any) => i.sid === c.sid));
 });
 
+test('QA-011b (#492): a good whose item id repeats stays set aside on every later restart, even once the first copy is sold', () => {
+  const { w, o, B, v, ownerId } = shop(); B.pack(ownerId); w.vendorsSaved(ownerId);
+  const blade = give(o, 'dagger'); assert.equal(w.vendor(ownerId, { op: 'stock', at: v.keeper.nid, item: blade.sid, price: 77, desc: '' }), null); B.pack(ownerId); w.vendorsSaved(ownerId);
+  const row = JSON.parse(JSON.stringify(B.pack())), good = row.v[0].it[0], twin = { ...good, $: 99 };   // a corrupt row: the same item id twice
+  row.v[0].it.push(twin);
+  const first = unpackVendors(JSON.parse(JSON.stringify(row)), SF);
+  assert.deepEqual(first.vendors[0].goods.map(g => g.it.sid), [blade.sid], 'only the first copy is served');
+  assert.deepEqual(first.vendors[0].kept, [{ ...twin, dup: 1 }], 'the repeat is kept aside whole, marked');
+  /* the first copy is sold: the row is written back without it, the marked repeat still in it, untouched */
+  const sys = vendorsSystem({ book: () => w.vendorsOf('realm'), restore: d => w.restoreVendors('realm', d), freeze: d => w.freezeVendors('realm', d), pulse: () => {} });
+  sys.restore({ version: 1, data: JSON.parse(JSON.stringify(row)) });
+  const V = w.vendorsOf('realm').live()[0]; V.goods.length = 0;
+  const after = JSON.parse(JSON.stringify(sys.snapshot())); assert.deepEqual(after.v[0].it, [{ ...twin, dup: 1 }], 'nothing deleted');
+  /* restart: the sid is no longer anywhere else, yet the marked repeat must not be served (it would be a second copy) */
+  const again = unpackVendors(after, SF);
+  assert.equal(again.vendors[0].goods.length, 0, 'a marked repeat is never served');
+  assert.deepEqual(again.vendors[0].kept, [{ ...twin, dup: 1 }]); assert.deepEqual(unpackVendors(JSON.parse(JSON.stringify(after)), SF).vendors[0].kept, again.vendors[0].kept, 'stable across restarts');
+});
+
 test('UOR-4a: the saved row comes back whole; malformed vendors and goods are dropped, never invented; ids never doubled', () => {
   const { w, o, B, v, ownerId } = shop(); B.pack(ownerId); w.vendorsSaved(ownerId);
   const blade = give(o, 'dagger'); assert.equal(w.vendor(ownerId, { op: 'stock', at: v.keeper.nid, item: blade.sid, price: 77, desc: 'keen' }), null); B.pack(ownerId); w.vendorsSaved(ownerId);

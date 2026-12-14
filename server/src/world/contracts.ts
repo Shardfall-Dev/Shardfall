@@ -14,7 +14,8 @@
    is now, and every other write (the world's saves, another character's) carries it as it was before (base; nothing for a record
    the database does not hold yet). The world itself changes only clean records, and never moves gold out of the row when it does:
    a contract that lapses becomes a parcel for its poster, a bounty earned becomes a parcel for its killer (both inside the row,
-   so the holder's gold is unchanged and no journal row is needed).
+   so the holder's gold is unchanged and no journal row is needed). A bounty earned is made the target's own change, written with
+   its death (QA-016, #492; World.contractWin), and a win that waited on a busy contract the killer's own.
    The journal holds the row's gold under the one holder 'contracts' (ledger.ts heldGold sums the row's g), so the supply audit
    balances it as it does a character. */
 import crypto = require('node:crypto');
@@ -126,16 +127,24 @@ export function unpackContracts(data: any, SF: any) {
     if (!r || typeof r !== 'object' || !UUID.test(String(r.id)) || ids.has(r.id) || !UUID.test(String(r.o)) || !UUID.test(String(r.a)) || !gold(r.g) || !num(r.at)) { bad('bad ids or gold', r); continue; }
     if (r.k === 'o') {
       if (!Array.isArray(r.it) || r.it.length > C.QTY_MAX || !['lapsed', 'cancelled', 'bounty', 'goods'].includes(r.y) || !str(r.s, 120)) { bad('bad parcel', r); continue; }
-      const goods: any[] = []; let ok = true;
+      /* QA-011 (#492): a persistent item id must be unique in the whole row, inside one parcel as across parcels (an id joins seen
+         only once its whole parcel passes, so a parcel kept aside claims none). A parcel repeating an id is kept aside with its gold,
+         never reissued (a new id would turn one stored piece into two), and marked dup so it stays aside on every later restart,
+         even once the other copy has been collected and no longer shows in the row. A Game Master settles it by hand. */
+      if (r.dup === 1) { bad('item id used twice', r); continue; }
+      const goods: any[] = [], mine = new Set<string>(); let ok = true, dup = false;
       for (const g of r.it) {
-        const fine = g && typeof g === 'object' && UUID.test(String(g.s)) && !seen.has(g.s) && typeof g.d === 'string' && Object.prototype.hasOwnProperty.call(SF.ITEMS, g.d) && Number.isSafeInteger(g.n) && g.n > 0
+        if (g && typeof g === 'object' && (seen.has(g.s) || mine.has(g.s))) { dup = true; break; }
+        const fine = g && typeof g === 'object' && UUID.test(String(g.s)) && typeof g.d === 'string' && Object.prototype.hasOwnProperty.call(SF.ITEMS, g.d) && Number.isSafeInteger(g.n) && g.n > 0
           && check({ item_def: g.d, qty: g.n }) === null && (g.p === undefined || (g.p && typeof g.p === 'object' && !Array.isArray(g.p)));
         if (!fine) { ok = false; break; }
+        mine.add(g.s);
         const it: any = {}; if (g.p) for (const k of Object.keys(g.p)) if (!NO_PROP.has(k)) it[k] = g.p[k];
         it.id = g.d; it.qty = g.n; it.sid = g.s; it.uid = SF.newItem('gold', 1).uid;
         if (!SF.itemShapeOk(it)) { ok = false; break; }
         goods.push(it);
       }
+      if (dup) { bad('item id used twice', Object.assign({}, r, { dup: 1 })); continue; }
       if (!ok) { bad('bad goods', r); continue; }
       for (const it of goods) seen.add(it.sid);
       ids.add(r.id);
