@@ -18,3 +18,13 @@ Rules every stage follows:
 - The public Play button stays **disabled** ("Coming December 2026") until the owner opens the gate. The game build at the Pages root and every dev/QA route keep working.
 - No classic-UO names, art or logos. Naming Ultima Online descriptively is allowed only as the 2026-12-14 owner decision says.
 - No Ludo spend without the owner's yes to a priced batch (STAGE1_PLAN §8).
+
+## Site generator (S2-2)
+
+`node tools/site/build_site.js <outDir>` builds the website from `site/content/` (pages, news, `nav.json`, `release.json`,
+`screenshots.json`, `featured.json`) and `site/src/` (partials, CSS, JS, self-hosted OFL fonts, optimised art). `pages.yml` publishes it at
+`/launch/`; the game stays at the Pages root. Rules: a Contents entry without a page becomes a "chapter in preparation" page; a link to a
+page not written yet shows as plain text (listed in the build report; `--strict` fails on it); an unknown `rows:` id fails the build;
+the release gate in `release.json` renders every Play button disabled. `tests/check-site.py` builds the site and checks every page.
+Art: `python3 tools/site/optimize_art.py` shrinks `assets/art/website/` into `site/src/img/` (outputs are committed).
+Trailer and screenshots live in `site/media/`. Known gap for S5-2: the wiki's own header still has a "Play the game" link.

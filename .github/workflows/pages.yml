@@ -1,4 +1,5 @@
 # Publish the game on GitHub Pages every time main changes, after every check in ci.yml has passed (browser suites included).
+# The official website (tools/site/build_site.js, from site/content and site/src) is published at /launch/ until launch day.
 # The player wiki (tools/wiki/build_wiki.js, generated from the game's own data) is published beside it at /wiki/.
 # The newest Shardfall_vX.Y.Z.html becomes the site's front page (index.html); the sound and music it loads go beside it.
 # One-time setup by the repository owner: Settings → Pages → Source: "GitHub Actions". On a private repository owned by a
@@ -11,7 +12,7 @@ on:
     branches: [main]
     paths-ignore:   # a docs-only change to main publishes nothing new
       - 'docs/**/*.md'
-      - '**/*.md'
+      - '*.md'   # root Markdown only: the website's pages are site/content/**/*.md and must deploy
       - '.claude/skills/**'
       - '.claude/agents/**'
   workflow_dispatch:
@@ -56,13 +57,13 @@ jobs:
           cp -r assets/music/v1.0.0/MP3 _site/assets/music/v1.0.0/
           mkdir -p _site/assets/art/blender && cp -r assets/art/blender/hero3d _site/assets/art/blender/   # the 3D player sheets the game loads beside it
           echo "Publishing $GAME"; du -sh _site
-      - name: Add the launch page (/launch/)
-        if: steps.pages.outputs.enabled == 'true'
-        run: cp -r site/launch _site/launch
       - uses: actions/setup-node@v5
         if: steps.pages.outputs.enabled == 'true'
         with:
           node-version: 22
+      - name: Build the website (/launch/)
+        if: steps.pages.outputs.enabled == 'true'
+        run: node tools/site/build_site.js _site/launch
       - name: Build the player wiki (/wiki/)
         if: steps.pages.outputs.enabled == 'true'
         run: node tools/wiki/build_wiki.js _site/wiki

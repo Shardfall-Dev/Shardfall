@@ -55,7 +55,7 @@ jobs:
         run: python3 tests/check-build.py "$GAME"
       - name: Player wiki builds (tools/wiki)
         run: node tools/wiki/build_wiki.js "$RUNNER_TEMP/wiki" && test -s "$RUNNER_TEMP/wiki/index.html"
-      - name: Launch page checks (site/launch)
+      - name: Website builds and checks (tools/site, site/)
         run: python3 tests/check-site.py
       - name: Rules suites
         run: |
