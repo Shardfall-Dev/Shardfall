@@ -1117,9 +1117,9 @@ export class World {
     if (!this.shots.length) return; const now = this.now, keep: Shot[] = [];
     for (const sh of this.shots) {
       if (sh.at > now) { keep.push(sh); continue; }
-      const a = sh.a; if (!this.actors.has(a.characterId) || a.ghost) continue;
+      const a = sh.a; if (!this.actors.has(a.characterId)) continue; if (a.ghost) { this.unproc(a, sh.r); continue; }   // QA-506: an archer dead before landing fired nothing (game.js arrowLands rolls only where it lands)
       if (sh.pvp) { this.pvpArrow(a, sh); continue; }   // PvP: an arrow at a character
-      const t = this.foeOf(a, sh.nid); if (!t) continue;   // the PvP law, part 3c: or someone else's pet
+      const t = this.foeOf(a, sh.nid); if (!t) { this.unproc(a, sh.r); continue; }   // the PvP law, part 3c: or someone else's pet; a target that fell in flight takes nothing, so the cooldown comes back
       const { p, c } = t;
       if (Math.hypot(a.s.x - sh.x0, a.s.y - sh.y0) > this.SF.ARCHERY.drift) { this.unproc(a, sh.r); this.event(a.realmId, c.s.x, c.s.y, { k: 'wide', a: a.nid, t: c.nid }); continue; }
       if (Math.hypot(c.s.x - a.s.x, c.s.y - a.s.y) > sh.reach + .5 || !p.los(a.s.x, a.s.y, c.s.x, c.s.y)) { this.unproc(a, sh.r); this.event(a.realmId, c.s.x, c.s.y, { k: 'blocked', a: a.nid, t: c.nid }); continue; }
