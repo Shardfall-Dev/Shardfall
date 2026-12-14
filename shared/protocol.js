@@ -32,6 +32,7 @@
    v6 (Server Economy v1): banks and shops are the server's. The offline game's bankers and shopkeepers arrive as
    actor.enter kind 'npc' ({ nid, x, y, role, name, counter: 'bank' | 'shop', town }). Beside one (4 tiles) a client sends
    counter { op: 'open' | 'buy' | 'sell' | 'deposit' | 'depositgold' | 'depositworn' | 'withdraw', at, itemDef?, item?, slot?, qty? }
+   (withdraw with qty takes that many of a stacking item out of the bank: 1 to the stack, split and moved in one step, #492)
    (at: the keeper's nid; itemDef: what to buy, from that shop's stock; item: a server id from your backpack, or your bank to
    withdraw). Never a price or an amount of gold. The server answers counter { nid, kind, name, role, stock?, offers?, bank?,
    gold } (a shop's stock with prices and what it pays for each backpack item by id, or your bank; MP-04-01: each stock row also { have, left? }, the shelf and its label) and inv; refusals come back as
