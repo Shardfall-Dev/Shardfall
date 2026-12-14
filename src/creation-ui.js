@@ -195,16 +195,16 @@ function ccRecoverHtml() {
 function ccHomeHtml() {
   const sv0 = CC.bootErr ? null : ccSaved();
   // two modes: Offline (the single-player game, saved in this browser, unchanged) and Online (src/online.js, alpha)
-  return `<div class="cchome"><div class="ccbrand"><h1>Shardfall</h1><div class="ccsub">A Second Age sandbox · Anniabreen</div></div>${ccRecoverHtml()}
+  return `<div class="cchome"><div class="ccbrand"><h1>Anniabreen Online</h1><div class="ccsub">A Second Age sandbox · Anniabreen</div></div>${ccRecoverHtml()}
     <div class="ccmodes"><section class="ccmode" aria-labelledby="ccm-off"><h3 id="ccm-off">Play Offline</h3>
     <div class="ccmenu">${sv0 ? ccBtn('cont', `Continue as ${esc(sv0.char.name)}${sv0.char.ghost ? ' (ghost)' : ''}`, {}, 'pri big') : ''}${ccBtn('new', 'New character', {}, (sv0 ? '' : 'pri ') + 'big')}</div>
     ${sv0 ? '<p class="ccnote">Your character saves in this browser. Starting a new one asks before it replaces the old one.</p>' : '<p class="ccnote">Your character saves in this browser.</p>'}</section>
     <section class="ccmode" aria-labelledby="ccm-on"><h3 id="ccm-on">Play Online <span class="ccbadge">Alpha</span></h3><div class="ccmenu">${ccBtn('online', 'Play Online', {}, 'big')}</div>
-    <p class="ccnote">An account and characters kept on the Shardfall server. Separate from your offline save, which is never uploaded.</p></section></div>${typeof gmTitleHtml === 'function' ? gmTitleHtml() : ''}</div>`;
+    <p class="ccnote">An account and characters kept on the Anniabreen Online server. Separate from your offline save, which is never uploaded.</p></section></div>${typeof gmTitleHtml === 'function' ? gmTitleHtml() : ''}</div>`;
 }
 function ccWizHtml() {
   const v = ccValidate();
-  return `<div class="ccwiz"><header class="cctop"><b class="ccmark">Shardfall</b>${CCD.online ? '<span class="ccbadge">Online</span>' : ''}<nav class="ccsteps" aria-label="Creation steps">${CC_STEPS.map((n, i) => `<button type="button" class="${i === CCD.step ? 'on' : ''}${i < CCD.step ? ' done' : ''}" data-c="step" data-s="${i}" aria-current="${i === CCD.step ? 'step' : 'false'}"><i>${i + 1}</i><span>${n}</span></button>`).join('')}</nav></header>
+  return `<div class="ccwiz"><header class="cctop"><b class="ccmark">Anniabreen Online</b>${CCD.online ? '<span class="ccbadge">Online</span>' : ''}<nav class="ccsteps" aria-label="Creation steps">${CC_STEPS.map((n, i) => `<button type="button" class="${i === CCD.step ? 'on' : ''}${i < CCD.step ? ' done' : ''}" data-c="step" data-s="${i}" aria-current="${i === CCD.step ? 'step' : 'false'}"><i>${i + 1}</i><span>${n}</span></button>`).join('')}</nav></header>
     <div class="ccbody"><aside class="ccprev" aria-label="Preview"><div class="ccfig"><canvas id="ccdoll" width="300" height="420" role="img" aria-label="Portrait of your character"></canvas><div class="ccws"><canvas id="ccsprite" width="80" height="104" role="img" aria-label="Your character as seen in the world"></canvas><div class="ccrot">${ccBtn('face', '⟲', { d: 1 }, 'pm', ' aria-label="Turn left"')}${ccBtn('face', '⟳', { d: -1 }, 'pm', ' aria-label="Turn right"')}</div></div></div>
       <div class="ccpinfo"><b id="ccpname"></b><span id="ccptpl" class="ccnote"></span><div id="ccderived" class="ccderived"></div><p id="ccwnote" class="ccnote"></p></div></aside>
       <main class="ccmain" id="ccmain">${ccStepHtml()}</main></div>
@@ -239,7 +239,7 @@ function ccSetSkill(i, v) { const r = CCD.skills[i]; if (!r || !r[0] || !Number.
 function ccGoStep(s) { CCD.step = cl(s, 0, 3); CCD.err = ''; ccRender(); const m = $('#ccmain'); if (m) { m.scrollTop = 0; const h = m.querySelector('h2'); if (h) { h.tabIndex = -1; h.focus({ preventScroll: true }); } } }
 function ccExport() {
   let raw = null; try { raw = localStorage.getItem(SAVEKEY); } catch (e) { } if (!raw) return; const s = ccSaved(); const name = (s && s.char.name || 'character').replace(/[^\p{L}\p{N}_-]+/gu, '_');
-  try { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([raw], { type: 'application/json' })); a.download = `Shardfall_${name}_save.json`; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000); } catch (e) { console.error(e); }
+  try { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([raw], { type: 'application/json' })); a.download = `Anniabreen_${name}_save.json`; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000); } catch (e) { console.error(e); }
 }
 /* commit: the one path from the creator into the game (also __CC.quick for tests). Validates, keeps a copy of a replaced save,
    then boots; boot validates again. A second press while it runs does nothing. */

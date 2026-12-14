@@ -42,7 +42,6 @@
   H.unpaidFall = 4;        // weeks unpaid: the house falls (owner, 2026-12-11: "longer time to collapse")
   H.visitFall = 90;        // days with no visit by the owner or a co-owner: the house falls even if paid
   H.retryEvery = H.DAY;    // an unpaid week is tried again once a realm day
-  H.buyBack = 0.7;         // the architect buys an unplaced deed back for this share of the price (section 8)
   H.decayOn = true;        // a GM may freeze upkeep and decay realm-wide (closed tests)
   H.SURVEY_ROD = 'survey_rod';   // MP-08h-02: the architect's cheap tool that previews any plan anywhere, with no deed
   H.SURVEY_PRICE = 60;
@@ -263,7 +262,11 @@
   /* the part of the running week a house has lived when it is taken down (security review M1: demolishing just before a week falls due
      and placing again must not skip the fee): the fee times the share of the week since the last one was due, rounded up */
   H.weekSoFar = (u, now) => { const fee = H.upkeep(u.plan), start = u.due - H.WEEK; return fee > 0 ? Math.min(fee, Math.max(0, Math.ceil(fee * (now - start) / H.WEEK))) : 0; };
-  H.buyBack = planId => { const p = H.plan(planId); return p && !p.later ? Math.floor(p.price * H.BUYBACK_RATE) : null; };
+  /* the gold the architect pays for a plan's deed, offline (src/housing-offline.js hoSell) and online (server economy.ts deedBack) alike.
+     The rate is taken as whole percent so the sum is exact (84,000 × 0.7 is 58,799.99… in floating point; 84,000 × 70 / 100 is 58,800).
+     This is a function: bug 2026-12-14, the offline counter multiplied a price by it (an older number H.buyBack = 0.7 was replaced by
+     it), got NaN and paid 1 gold for every deed. */
+  H.buyBack = planId => { const p = H.plan(planId); return p && !p.later ? Math.floor(p.price * Math.round(H.BUYBACK_RATE * 100) / 100) : null; };
   /* what stops a house changing hands or folding up now (shared by demolish and transfer). o: { pending, busy (a write still
      owes the house: an edit, contents, a purse row), stored (lock downs and secures), vendors, unpaid (weeks), debt } */
   const handsRefusal = o => {

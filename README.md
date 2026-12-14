@@ -1,4 +1,6 @@
-# Shardfall
+# Anniabreen Online
+
+(Working name until 2026-12-14: Shardfall. The repository, build file names `Shardfall_vX.Y.html`, storage keys and `SF.*` keep the old name on purpose; see `docs/STANDING_DECISIONS.md`.)
 
 A T2A-era Ultima Online-style 2.5D isometric sandbox RPG for phones, built as a single-file web game.
 
@@ -214,7 +216,24 @@ Owner's report (2026-12-14): pilgrims pinned against the outside of Abeerdoom's 
 - A creature's chase (offline `monChaseStep` in `src/game.js`, online `chaseTo` in `server/src/world/creatures.ts`): still straight at its quarry, but once that gets it nowhere for half a second (a fence, a wall, a building, the edge of a town) it follows a short local path round (planned again as the quarry moves, straight again once the line is clear). While it goes round, its sight leash stretches by half and a corner may hide the quarry for 3 s. A quarry it cannot reach (inside a town it may not enter, across water, or the path ends short) is given up after 4 s and it goes home, instead of pressing against the fence for as long as it can see you. Open ground costs no extra line test or search.
 - Tests: `tests/world-smoke/roadwalkers.py` (fails on v0.307: 4 of 6 cemetery cases, Mynoc 3 of 10, Abeerdoom 0 of 6), `tests/world-smoke/chasepath.py` (on v0.307 a skeleton in Mynoc Cemetery stood 23.5 s against the fence and never gave up a quarry inside the town), a new case in `tests/server/unit/roadlife.test.ts` and in `tests/server/unit/creatures.test.ts` (the cemetery chase online; fails on the straight chase).
 
-## vNEXT — A town's standard is carried on foot (QA-020)
+## v0.308 — House deeds sell back for their worth offline
+
+Bug found on v0.307: offline, Oswin Marl (Beam & Measure, Mynoc) took a house deed back and paid 1 gold, for every one of the six deeds. The counter read `SF_HOUSING.buyBack` as the 70 % rate, but it is the function the server uses (`buyBack(plan)`), so the price times a function was NaN and a NaN coin pile became 1 gold. The panel showed "NaN %". Online was never affected: the server's architect paid 70 %.
+
+- Offline the architect now pays `SF_HOUSING.buyBack(plan)`, the server's own number: 21,000 / 25,200 / 25,200 / 50,400 / 58,800 / 98,000 gold for the timber, fieldstone and whitewashed cottages, the timber and granite halls and the corner house. It never comes from the keeper's purse or the market, and a sale that cannot be priced is refused and the deed kept, never paid short.
+- The 70 % is taken as whole percent, so a granite hall pays 58,800 (it was 58,799 online from 84,000 × 0.7 in floating point). The other 30 % stays a sink: buying a deed and selling it back always loses gold.
+- As online, no other keeper buys a house deed offline (a smith used to offer 40 % through its Sell tab).
+- The old number `SF_HOUSING.buyBack = 0.7` that the function replaced is gone from `shared/housing.js`.
+- Regression tests: `tests/housing-smoke/deed-buyback.py` (offline, all six deeds, the panel, buy-then-sell, another keeper; run by the housing job) and the "deed buy-back" test in `tests/server/unit/housing.test.ts` (online, all six deeds through the counter, one `shop_sell` journal row each).
+
+## v0.309 — The game is now called Anniabreen Online
+
+"Shardfall" clashed with a Ultima Online seasonal event and two Steam games (owner decision 2026-12-14, `docs/STANDING_DECISIONS.md`).
+- Player-facing name changed in the page title, title screen, menu, online screens, save/account export file names, player wiki and launch page. Towns keep their names.
+- Kept on purpose so saves, accounts and deploys still work: `shardfall.*` storage keys, `SF.*`, `X-Shardfall`, env vars, build file names `Shardfall_vX.Y.html`, the repository name.
+- `tests/rename-smoke/run.py NEW.html OLD.html` loads a save made by an old-name build in the new one. `tests/check-build.py`, `tests/world-smoke/phase2.py` and `tests/skills-smoke/run.py` expect the new page title; `.github/scripts/automerge-build.sh` writes it.
+
+## v0.309 — A town's standard is carried on foot (QA-020)
 
 Issue #506 QA-020. The banner war's rule (docs/design/BANNER_WAR.md §7.2) is that a standard bearer cannot recall, gate, blink, use a rune, ride a ship or a beast. The Rune Gate, Recall, Blink, runes, hiding, roofs and the stuck journey already refused a bearer online, but the public moongates, the ferries and boats, boarding a player ship and mounting a horse did not, so a stolen standard could be carried across the map in seconds.
 
@@ -222,7 +241,7 @@ Issue #506 QA-020. The banner war's rule (docs/design/BANNER_WAR.md §7.2) is th
 - A standard is no longer taken up, or stolen, from a saddle or a ship's deck ("Dismount first" / "Step ashore first"); a steal begun on foot slips if the thief mounts or boards during the wind-up.
 - Stairs and dungeon levels stay open to a bearer: they are walked. The banner war is online only, so the offline game is unchanged.
 - Regression tests: `tests/server/unit/standard-transport.test.ts` (each way across the world with a bearer beside a traveller who is not one; every ferry and boat route).
-## vNEXT — Binds online follow the control rules (QA III #506)
+## v0.309 — Binds online follow the control rules (QA III #506)
 
 Found by the crowd-control campaign of issue #506 (QA-021, QA-022, QA-023, campaign 1), checked against the Magery brief and the offline game.
 
@@ -231,7 +250,7 @@ Found by the crowd-control campaign of issue #506 (QA-021, QA-022, QA-023, campa
 - No refresh while bound (docs/STANDING_DECISIONS.md, 2026-12-14): a Paralyzing Bind or Wall of Paralysis on someone already bound does nothing ("already bound"), offline and online, so the immunity follows the first bind. Chains of several casters used to hold an unharmed target 15–58 s; now at most 2 s (3 s with a Paralyzing Blow), measured by `tools/combat/control_chain.ts`.
 - Unchanged, by design: Blink Step works while rooted and while overweight (the brief calls it a tactical action, outside the travel rules that refuse Recall and Gate).
 - Tests: `tests/server/unit/crowd-control.test.ts` (online), `tests/magery-smoke/control.js` (offline).
-## vNEXT — Treasure maps always point where you can dig (QA III, issue #506)
+## v0.309 — Treasure maps always point where you can dig (QA III, issue #506)
 
 The treasure-hunt campaign of the combat, dungeons and travel QA sprint (issue #506: QA-025, QA-026 and campaign 4). Stacked on #516 (QA-024, the dig and its chest saved together) and contains it.
 
@@ -239,13 +258,21 @@ The treasure-hunt campaign of the combat, dungeons and travel QA sprint (issue #
 - Houses and changed ground (QA-026). A house can no longer be placed over a dug treasure chest. A map whose spot your house now covers points at the nearest open spot when you dig (and pins it). A dug chest restored where it can no longer stand (water, a wall, a stair, a doorway) moves to the nearest good spot with its level and trap instead of standing in the sea; nothing is deleted.
 - Online digging is now a Mining check by the map's level, as it always was offline (0-50 at level 1 up to 60-110 at level 5); a failed dig keeps the map ("Keep digging").
 - Tools and tests: `tools/qa/treasure_sweep.ts` and `tools/qa/treasure_sweep_offline.py` (the sweep), `tests/server/unit/treasure-spots.test.ts` (QA-025, QA-026, the Mining check; all failed before the fix), `tests/server/unit/treasure-campaign.test.ts` (every level: decode, dig, guardians, trap, lock, loot rolled 10,000 times a level, someone else taking, a full pack, a restart) and `tests/world-smoke/treasure_spots.py` (the same rules in the built game).
-## vNEXT — A ghost can climb a dungeon stair offline
+## v0.309 — A ghost can climb a dungeon stair offline
 
 Found by the QA III dungeon journeys (issue #506, section H): all six dungeons walked down and back with the real mouse and joystick controls, boss fights, loot, death and body recovery.
 
 - Offline, a ghost standing on a dungeon stair never changed level: the main tick skipped the whole world step for ghosts, and the stairs lived in it. A character who died deep in a dungeon could not walk out as a ghost (the Return-to-shrine button after 12 seconds always worked). The server's movement (`shared/movement.js`) has no ghost check, so online ghosts already climbed. The stair step is now its own function (`stairStep`) that the world step and the ghost branch both call; snares and the rest stay skipped for ghosts.
 - Regression tests: `tests/death-smoke/run.py` (a ghost climbs Hollowdeep level 3, 2, 1 and out, still a ghost) and `tests/server/unit/ghost-stairs.test.ts` (the same on the server in Liar's Keep).
 - No save, protocol or balance change.
+
+## v0.309 — The banner war's stones, standards and traps answer whichever way you face (QA III #506 campaign 6)
+
+Found by the standard-chase campaign of issue #506 (a bearer chased by sworn enemies through crowd control, travel, mounts, pets and the logout linger). Online, the banner war compared a character's facing (`s.sect`, the 8-way direction it last walked or cast in) with the floor of each banner spot, so a character could swear at a banner stone, steal or take up a standard, set one on a plinth, use the side's offices and healer, or set, see or disarm a side trap only while facing south, and a side trap sprang only on an enemy facing the way its setter had faced. A chaser who had just cast at the bearer could not pick the fallen standard up from where they stood.
+
+- Every banner spot (stones, plinths, pedestals, side traps, a fallen standard) is on the ground floor: upper storeys and dungeon levels have their own map coordinates. The server now compares them with that one floor and never with a facing (`BW_FLOOR` in `server/src/world/world.ts`); the online client's side-trap panel does the same. Traps saved by the earlier build keep working.
+- Unchanged and pinned by the campaign: whatever mix of Paralyzing Bind and Wall of Paralysis the chasers use, a bearer is held at most one hold (2 s) and walks on; Blink, moongates, horses and ships refuse a bearer, held or not, and a held Blink stays held; a fallen bearer drops the standard where it fell and the hour keeps running; a dropped connection lingers with the standard on the body; leaving gives it back.
+- Tests: `tests/server/unit/standard-chase.test.ts` (`CHASE=1` prints the chase table).
 
 ## v0.302 — Spell scrolls can be saved, bought and sold online
 

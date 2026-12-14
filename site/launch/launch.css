@@ -14,6 +14,7 @@ img,video{max-width:100%;display:block}
 .hero{position:relative;text-align:center;padding:56px 16px 44px;background:linear-gradient(#1a110aaa,#1a110a 98%),url(img/poster.jpg) center/cover}
 .hero h1{margin:0;font-size:clamp(2.8rem,10vw,5.2rem);color:var(--gold);letter-spacing:.08em;font-variant:small-caps;text-shadow:0 3px 0 #5a4020,0 8px 28px #000}
 .hero p.pitch{max-width:700px;margin:14px auto 26px;font-size:clamp(1.05rem,3.4vw,1.35rem)}
+.hero p.kicker{margin:10px 0 0;color:var(--cream);letter-spacing:.2em;text-transform:uppercase;font-size:clamp(.85rem,3vw,1.1rem)}
 .hero .row{display:flex;gap:14px;justify-content:center;flex-wrap:wrap}
 .hero small{display:block;margin-top:14px;color:var(--muted);font-size:.9rem}
 section{padding:34px 0}
@@ -31,6 +32,7 @@ h2{color:var(--gold);font-size:1.8rem;margin:0 0 6px;letter-spacing:.04em;border
 .shots img{width:100%;height:auto}
 .phones{display:flex;gap:12px;flex-wrap:wrap;margin-top:12px}.phones figure{flex:1 1 260px}
 .cta{text-align:center;padding:44px 16px;background:linear-gradient(var(--panel),var(--bg));border-top:2px solid var(--line)}
-footer{padding:22px 16px;color:var(--muted);font-size:.85rem;text-align:center;border-top:1px solid var(--line)}
+footer{line-height:1.5;padding:22px 16px;color:var(--muted);font-size:.85rem;text-align:center;border-top:1px solid var(--line)}
 @media(max-width:600px){body{font-size:16px}.bar nav a:not(.keep){display:none}}
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+.btn.off{background:#3a2e20;color:#c9b99a;border-color:#5a4830;box-shadow:none;cursor:default;font-size:1.1rem}.bar .off{color:#c9b99a;font-size:.85rem;cursor:default}

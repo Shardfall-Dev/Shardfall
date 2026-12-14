@@ -121,6 +121,16 @@ Asked (sandbox audit 2, `docs/design/SANDBOX_AUDIT_2.md`, open call 3) whether o
 - The rest stays as built (`docs/server/THEFT.md`, `src/game.js` `stealStart`): Greenhands may not steal and nobody steals from a Greenhand; at most 10 stones, only the backpack's top level, never worn items, sub-containers or the bank; a thief caught in the act is revealed and, against a character or townsperson, commits a crime (grey for two minutes, guards and witnesses react: `docs/design/PVP_LAW.md`).
 - A disguise kit (SBX-6) may still come later, as a tool, not a gate.
 
+## Game name: Anniabreen Online (owner, 2026-12-14)
+"Shardfall" clashed with an Ultima Online seasonal event (Shardfall, Autumn 2026) and two Steam strategy games launching in December 2026 (research: `/mnt/project-files/naming/shardfall-rename-research.md`). Asmax chose **Anniabreen Online** as the game's name ("Ok anniabren online"; the world is spelled Anniabreen).
+- Every player-facing place says Anniabreen Online (page title, title screen, menus, online screens, wiki, launch page, save and account export file names, server log lines). The realm is still called Anniabreen.
+- Town names Mynoc, Vespar, Moonglen and "Moongate" stay (owner decision 2026-12-14).
+- Internal identifiers keep the old name so saves, accounts, the database and deploys keep working: localStorage keys (`shardfall.*`), the `SF.*` namespaces, the protocol header `X-Shardfall`, env vars, Fly app names, backup formats, and the build file names `Shardfall_vX.Y.html` (CI, `pages.yml`, `shared/release.js`, `server/src/app.ts` and the merge scripts all match that pattern). Rename those only in a separate, tested change with a migration.
+- The GitHub repository and organisation names are the owner's to change. Saves from before the rename must keep loading: `tests/rename-smoke/run.py NEW.html OLD.html` checks it.
+
+## Launch page pitch: spiritual successor to Ultima Online (owner, 2026-12-14)
+Asmax: the website must say much more clearly that the game is the spiritual successor to UO ("FULL LOOT PVP SANDBOX ETC"). The launch page may name Ultima Online and UO as a descriptive, nominative reference, and carries a footer saying the game is independent and not affiliated with EA or Broadside. Still banned everywhere: UO logos, art, screenshots, place, faction and creature names, and any implied endorsement. `tests/check-site.py` allows only the descriptive name and bans the rest. Claims on the page cover only features that are in `main`.
+
 ## No refresh while bound (2026-12-14, taken under the standing rule, easy to change)
 QA III (issue #506, QA-022) measured that a Paralyzing Bind or Wall of Paralysis cast on someone still bound refreshed the hold, so the
 6 s control immunity never started: one GM mage held an unharmed Resisting Spells 0 target 15.65 s, two mages 35 s, four casters 58.5 of
@@ -132,3 +142,20 @@ spirit"). If Asmax answers the card differently, his answer wins.
   Paralyzing Blow), at any group size.
 - Unchanged: a wound breaks a bind and starts the immunity; a Paralyzing Blow keeps its own diminishing returns; a rooted player can
   still cast, Blink Step included. To undo: restore the refresh in `server/src/world/magic.ts` `bindCast` and `src/magic.js` `bindActor` / `fieldTick`.
+
+## The official website (owner brief, 2026-12-14)
+Asmax's "official website master project" brief (project thread "Build the official Anniabreen Online website"; plan in
+`docs/website/`). Rules it sets for every website and wiki change:
+- Public release message: **Coming December 2026**. No exact day is invented, and the version never becomes 1.0 for it.
+- **No working public Play button** before the owner explicitly approves launch. A Play button, if shown, is visibly disabled and
+  reads "Coming December 2026". The development and QA entry points (the Pages game build, `Shardfall_vX.Y.html`, `?dev` flags,
+  the local server, the test suites) keep working. The release gate defaults to closed.
+- Never advertise unfinished features as playable: mark each claim playable (offline), online and verified, in testing, or coming
+  soon. No fake player counts, reviews, awards, screenshots, server-status indicators, links or dates; no invented pricing,
+  monetisation, capacity or commercial policy.
+- Screenshots are genuine game output. Staged scenes (GM, development fixtures) are labelled where it matters; GM-spawned NPCs are
+  never shown as players. Every published screenshot has a record of build, method, place and whether it is staged.
+- Existing game art is the primary asset library; Ludo only through a priced batch the owner approves.
+- Lore: new canon is flagged for owner review before it is published; story is always optional.
+- The wiki is the definitive player encyclopedia: every gameplay claim traceable to code, a spec or verified behaviour; nothing
+  about GM commands, passwords, private APIs or exploitable weaknesses.
