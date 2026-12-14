@@ -330,6 +330,16 @@ Asmax's playtest videos showed a bow that flailed around the head and spells tha
 - Offline and online share it: `spellSnd` (offline `magic.js`, online `owMagicEvent`) calls `VFX.land`, the online `shot` event calls `VFX.shot` and `VFX.track`. The spell ids were added to the records in `magic.js` and `online.js` so each draws its own look.
 - No Ludo art, no Blender: nothing generated, 0 credits.
 
+## vNEXT — The archer's arms are real arms
+
+Follow-up to the spell and arrow visuals (stacked on it): the code-drawn archer's arms were thin lines laid over the body sprite, and the body's own raised war-guard arms showed through behind them.
+
+- `src/spellfx.js` `limb`: each arm is two tapered bones with an outline, a lit and a shaded side, a rounded shoulder and elbow, a cuff and a fist round the grip or the string. The elbows bend the way a real draw does. An arm only reaches so far, so the string hand never floats off its arm.
+- Sleeves take the colour of what is worn: worn arm or chest armour in its own material, else the shirt dye or linen; worn gloves colour the hands, the creator's skin tone shows otherwise. Townsfolk and other archers copy the cloth colour already drawn on their chest, so a brown ranger gets brown sleeves.
+- While an archer nocks, draws or looses, the body is drawn from the arms-down `Idle` frame instead of the war-guard frame whose raised arms covered the face; no line crosses the face, and the string hand rests at the chin.
+- Checked in all eight facings, male and female, in cloth and in plate arms, with bow and crossbow, and on an NPC archer. Presentation only: no rules, saves or server messages change.
+- Known, not fixed here: the thigh-to-shin seam at the knee is in the body sprite itself (see the PR description).
+
 ## v0.302 — Spell scrolls can be saved, bought and sold online
 
 Found while playing the public-house rune library campaign for issue #492 (campaign D) on the real server and PostgreSQL.

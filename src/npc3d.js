@@ -134,7 +134,7 @@ function drawNpc3D(g, e, x, y) {
   const pre = L.key + L.wj + L.hj + L.sj + L.nj + L.bj;
   if (e._n3Pre !== pre) { e._n3Pre = pre; for (const c of ['Idle', 'Walk', 'Run', 'WarIdle', 'WarWalk', 'WarRun', 'Hit', 'Death']) for (const j of [L.job, L.wj, L.hj, L.sj, L.nj, L.bj]) if (j) h3Sheet(L.body, j, c, false); }
   const arch = /^(Shortbow|Crossbow)$/.test(L.fam) && !e.downed && !e.seated && !e.ghost ? VFX.archPose(e, null) : null;   // an archer loosing (src/spellfx.js)
-  const [clip, fr] = arch ? ['WarIdle', 0] : n3Clip(e, L), job = h3Sheet(L.body, L.job, clip, false) || !L.job0 ? L.job : L.job0;   // the helmed sheet still loading: the plain outfit meanwhile
+  const [clip, fr] = arch ? ['Idle', 0] : n3Clip(e, L), job = h3Sheet(L.body, L.job, clip, false) || !L.job0 ? L.job : L.job0;   // the helmed sheet still loading: the plain outfit meanwhile
   const im = h3Sheet(L.body, job, clip, false) || h3Sheet(L.body, job, 'Idle', false); if (!im) return false;
   const useClip = im === h3Sheet(L.body, job, clip, false) ? clip : 'Idle', f = useClip === clip ? fr : 0;
   const C = HERO3D.cell[0], A = HERO3D.anchor, dir = e.sect || 0, X = Math.round(x - A[0]), Y = Math.round(y - A[1]);

@@ -307,6 +307,45 @@ const VFX = (() => {
     if (!e) return; const dx = tx - e.x, dy = ty - e.y, l = Math.hypot(dx, dy) || 1; e._vs = { t0: GT, ax: dx / l, ay: dy / l, bolt: !!bolt };
     return { x: e.x + dx / l * .45, y: e.y + dy / l * .45 };
   }
+  const hex3 = h => { const m = /^#([0-9a-f]{6})$/i.exec(h || ''); return m ? [parseInt(m[1].slice(0, 2), 16), parseInt(m[1].slice(2, 4), 16), parseInt(m[1].slice(4, 6), 16)] : [201, 185, 154]; };
+  const shade = (h, f) => { const c = hex3(h); return '#' + c.map(v => Math.max(0, Math.min(255, Math.round(f < 0 ? v * (1 + f) : v + (255 - v) * f))).toString(16).padStart(2, '0')).join(''); };
+  /* the colours an archer's arms take: worn arm or chest armour in its own material (else the shirt, else linen), worn gloves, the creator's skin */
+  function limbColors(e, shirt, g_, _ax, _ay) {
+    const key = e === P ? 'P' + (P.equip && ((P.equip.arms && P.equip.arms.id) || '') + ((P.equip.chest && P.equip.chest.id) || '') + ((P.equip.hands && P.equip.hands.id) || '') + (P.equip.shirt && P.equip.shirt.dye || '')) + (shirt || '') + (P.look && P.look.skinTone) : 'N' + (shirt || '');
+    if (e._lc && e._lc.key === key && (e === P || !e._lc.t || GT - e._lc.t < 8)) return e._lc;
+    let sleeve = shirt || '#c9b99a', hand = null, skin = '#d0a080';
+    if (e === P) {
+      const q = P.equip || {}, col = it => { if (!it) return null; try { const sp = matTintSpec(it); const d = SF.ITEMS[it.id]; if (sp && (sp.g || sp.w)) return shade(sp.g || sp.w, sp.g ? -.42 : -.3); return d && d.prim === 'metal' ? '#5c5e66' : d && d.prim === 'hide' ? '#5e4126' : d && d.prim === 'cloth' ? '#8a7a68' : null; } catch (_) { return null; } };
+      sleeve = col(q.arms) || col(q.chest) || sleeve; hand = col(q.hands);
+      try { skin = (CR.skinHex && CR.skinHex(P.look)) || skin; } catch (_) {}
+    }
+    let t = 0;
+    if (e !== P) { try {   // anyone else: the colour of the cloth already drawn on the chest (read once in a while from the canvas, whatever they wear)
+      const m = g_.getTransform(), pts = [[-5, 38], [5, 38], [0, 33], [-4, 44], [4, 44]]; let r = 0, gg = 0, b = 0, n = 0;
+      for (const [dx, dy] of pts) { const X = Math.round(m.a * (_ax + dx) + m.e), Y = Math.round(m.d * (_ay - dy) + m.f), d = g_.getImageData(X, Y, 1, 1).data; if (d[3] > 240) { r += d[0]; gg += d[1]; b += d[2]; n++; } }
+      if (n) { sleeve = '#' + [r, gg, b].map(v => Math.round(v / n).toString(16).padStart(2, '0')).join(''); t = GT; }
+    } catch (_) {} }
+    return e._lc = { key, sleeve, hand: hand || skin, skin, glove: !!hand, t };
+  }
+  /* an arm of two bones (shoulder, elbow, hand): tapered, outlined, shaded, with a rounded shoulder and a hand; `bend` +1 puts the elbow below and out, -1 above */
+  function limb(g, sx_, sy_, ex_, ey_, bend, lc, th) {
+    const U = 8, F = 8, dx = ex_ - sx_, dy = ey_ - sy_; let d = Math.hypot(dx, dy) || 1; const dd = Math.min(U + F - .6, Math.max(3, d)), nx = dx / d, ny = dy / d;
+    const a = (U * U - F * F + dd * dd) / (2 * dd), h = Math.sqrt(Math.max(0, U * U - a * a)) * (bend || 1), pp = nx >= 0 ? [-ny, nx] : [ny, -nx];   // pp points down the screen: a positive bend puts the elbow below the line
+    const hx_ = sx_ + nx * dd, hy_ = sy_ + ny * dd, ex2 = sx_ + nx * a + pp[0] * h, ey2 = sy_ + ny * a + pp[1] * h, px = -ny, py = nx;
+    const seg = (x0, y0, x1, y1, w, c) => { g.strokeStyle = c; g.lineWidth = w; g.beginPath(); g.moveTo(x0, y0); g.lineTo(x1, y1); g.stroke(); };
+    const dark = shade(lc.sleeve, -.6), mid = lc.sleeve, lite = shade(lc.sleeve, .28), under = shade(lc.sleeve, -.3);
+    g.lineCap = 'round'; g.lineJoin = 'round';
+    const disc = (x0, y0, r, c) => { g.beginPath(); g.fillStyle = c; g.arc(x0, y0, r, 0, TAU); g.fill(); };
+    seg(sx_, sy_, ex2, ey2, 6.2 * th, dark); seg(ex2, ey2, hx_, hy_, 5.2 * th, dark); disc(sx_, sy_, 3.3 * th, dark); disc(ex2, ey2, 3 * th, dark);   // the outline first, as one shape
+    seg(sx_, sy_, ex2, ey2, 4.4 * th, mid); seg(ex2, ey2, hx_, hy_, 3.5 * th, mid); disc(sx_, sy_, 2.4 * th, mid); disc(ex2, ey2, 2 * th, mid);   // then the sleeve over it: no ring at the joints
+    const ox = -1.1, oy = -1.1; seg(sx_ + ox, sy_ + oy, ex2 + ox, ey2 + oy, 1.2, lite); seg(ex2 + ox * .8, ey2 + oy * .8, hx_ + ox * .6, hy_ + oy * .6, 1, lite);   // light from the upper left
+    seg(sx_ - ox * .7, sy_ - oy * .7, ex2 - ox * .7, ey2 - oy * .7, 1, under); seg(ex2 - ox * .6, ey2 - oy * .6, hx_ - ox * .6, hy_ - oy * .6, .9, under);
+    const cx = hx_ - nx * 1.6, cy = hy_ - ny * 1.6; g.strokeStyle = shade(lc.sleeve, -.45); g.lineWidth = 1; g.beginPath(); g.moveTo(cx - px * 2, cy - py * 2); g.lineTo(cx + px * 2, cy + py * 2); g.stroke();   // the cuff
+    g.beginPath(); g.fillStyle = shade(lc.glove ? lc.hand : lc.skin, -.55); g.arc(hx_ + nx * .6, hy_ + ny * .6, 3.8 * th, 0, TAU); g.fill();   // the hand: outlined, a fist round the grip or the string
+    g.beginPath(); g.fillStyle = lc.glove ? lc.hand : lc.skin; g.arc(hx_ + nx * .6, hy_ + ny * .6, 2.9 * th, 0, TAU); g.fill();
+    g.beginPath(); g.fillStyle = shade(lc.glove ? lc.hand : lc.skin, .3); g.arc(hx_ + nx * .6 - .8, hy_ + ny * .6 - .8, .9, 0, TAU); g.fill();
+    g.lineCap = 'butt'; g.lineJoin = 'miter';
+  }
   function archDraw(g, e, x, y, pose, shirt) {   // x, y: the feet in world px
     const ax = pose.ax, ay = pose.ay, ux0 = (ax - ay) * 32, uy0 = (ax + ay) * 16, ul = Math.hypot(ux0, uy0) || 1, ux = ux0 / ul, uy = uy0 / ul;   // the aim on screen
     const ph = pose.ph, k = pose.k, bolt = pose.bolt;
@@ -314,10 +353,12 @@ const VFX = (() => {
     if (ph === 'ready') { lower = .55; }
     else if (ph === 'draw') { lower = .55 * Math.max(0, 1 - k / .28); draw = Math.max(0, (k - .22) / .78); draw = draw * draw * (3 - 2 * draw); }
     else { const q = k; draw = 0; kick = q < .3 ? 1 - q / .3 : 0; vib = q < .5 ? Math.sin(q * 70) * (1 - q / .5) : 0; lower = q > .62 ? (q - .62) / .38 * (pose.keep ? .55 : 1) : 0; hold = pose.keep || q < .62 ? 1 : 1 - lower; }
-    const sh = 54 - lower * 14, gx = x + ux * (bolt ? 12 : 15) - ux * kick * 3, gy = y - sh + uy * (bolt ? 12 : 15) * .55 - uy * kick * 3 + lower * 6;   // the bow hand
-    const hx = bolt ? gx - ux * 5 : gx - ux * (4 + draw * 14), hy = bolt ? gy - uy * 4 + 1 : gy - uy * (4 + draw * 14) * .55 - draw * 1.5;   // the string hand, pulled back to the cheek
-    const shx = x - uy * 4.5 * 0 + 0, shy = y - 52 + lower * 10;   // the shoulders
-    const arm = (sx_, sy_, ex_, ey_) => { g.strokeStyle = '#2c2218'; g.lineWidth = 4; g.lineCap = 'round'; g.beginPath(); g.moveTo(sx_, sy_); g.lineTo(ex_, ey_); g.stroke(); g.strokeStyle = shirt || '#c9b99a'; g.lineWidth = 2.4; g.beginPath(); g.moveTo(sx_, sy_); g.lineTo(ex_, ey_); g.stroke(); g.lineCap = 'butt'; dot(g, ex_, ey_, 3, '#d9a877', 1); };
+    const sx0 = x, sy0 = y - 50 + lower * 10, side = ux >= 0 ? 1 : -1, off = Math.max(4, Math.abs(ux) * 6.5);   // the shoulders: the chest turned to us, one along the aim (the bow arm) and one behind it (the string arm)
+    const bsx = sx0 + side * off * .9, bsy = sy0 + uy * 2.2 - 1, ssx = sx0 - side * off * .9, ssy = sy0 - uy * 2.2 + 1;
+    const sh = 52 - lower * 12, gx = x + ux * (bolt ? 17 : 20) - ux * kick * 3, gy = y - sh + uy * (bolt ? 17 : 20) * .55 - uy * kick * 3 + lower * 6;   // the bow hand
+    let hx = bolt ? gx - ux * 6 : gx - ux * (7 + draw * 10), hy = bolt ? gy - uy * 4 + 1 : gy - uy * (7 + draw * 10) * .55 - draw * 1.5 + 2;   // the string hand, pulled back to the cheek
+    { const rx = hx - ssx, ry = hy - ssy, rl = Math.hypot(rx, ry); if (rl > 15.5) { hx = ssx + rx / rl * 15.5; hy = ssy + ry / rl * 15.5; } }   // an arm only reaches so far
+    const lc = limbColors(e, shirt, g, x, y), arm = (sx_, sy_, ex_, ey_, bend, thick) => limb(g, sx_, sy_, ex_, ey_, bend, lc, thick || 1);
     g.globalAlpha = hold;
     const back = uy < -.35;   // aiming away from the camera: the bow goes behind the body (drawn before the body is not possible here), so thin it
     if (!bolt) {
@@ -329,7 +370,7 @@ const VFX = (() => {
       g.strokeStyle = '#efe6d0'; g.lineWidth = 1; g.globalAlpha = hold * .95; g.beginPath(); g.moveTo(tp[0], tp[1]);
       if (ph === 'draw') g.lineTo(nx, ny); else g.lineTo((tp[0] + bt[0]) / 2 - ux * vib * 4, (tp[1] + bt[1]) / 2 + vib * 0); g.lineTo(bt[0], bt[1]); g.stroke(); g.globalAlpha = hold;
       if (ph === 'draw') { const ang = Math.atan2(uy * .75, ux), tail = Math.hypot(gx - nx, gy - ny); arrowSprite(g, nx, ny, ang, tail + 12, false); }
-      arm(shx + 3, shy, gx - ux * 2, gy + 2); if (ph === 'draw') arm(shx - 3, shy + 1, hx, hy + 1); else arm(shx - 3, shy + 1, hx - ux * (kick * 8), hy + kick * 3 + lower * 4);
+      arm(ssx, ssy, ph === 'draw' ? hx : hx - ux * (kick * 8), ph === 'draw' ? hy + 2 : hy + kick * 3 + lower * 4 + 2, ph === 'draw' ? (draw > .4 ? -.8 : .8) : .9, 1); arm(bsx, bsy, gx - ux * 2, gy + 2, 1, 1);
       if (ph === 'rel' && kick > .5) { g.globalCompositeOperation = 'screen'; blob(g, tp[0] + (bt[0] - tp[0]) / 2, gy, 10, '#fff4d0', kick * .5); g.globalCompositeOperation = 'source-over'; }
     } else {   // a crossbow: stock along the aim, the prod across it, the bolt on the rail
       const L = 15, ex_ = gx + ux * L, ey_ = gy + uy * L * .6;
@@ -338,7 +379,7 @@ const VFX = (() => {
       g.strokeStyle = '#2a1a0c'; g.lineWidth = 3; g.beginPath(); g.moveTo(px - uy * pw * .2 - pw * .7, py - pw * .45); g.lineTo(px, py); g.lineTo(px + pw * .7 + uy * pw * .2, py + pw * .45); g.stroke(); g.strokeStyle = '#8a8a90'; g.lineWidth = 1.5; g.stroke();
       g.strokeStyle = '#efe6d0'; g.lineWidth = 1; g.beginPath(); g.moveTo(px - pw * .7, py - pw * .45); g.lineTo(ph === 'rel' ? px - ux * 2 * (kick) : hx + ux * 6, ph === 'rel' ? py - uy * kick : hy + uy * 3); g.lineTo(px + pw * .7, py + pw * .45); g.stroke();
       if (ph === 'draw') arrowSprite(g, hx + ux * 6, hy + uy * 4 - 1, Math.atan2(uy * .75, ux), L - 4, true);
-      arm(shx + 3, shy + 1, gx + ux * 2, gy + 3); arm(shx - 3, shy + 2, hx, hy + 2);
+      arm(ssx, ssy, hx, hy + 2, 1, 1); arm(bsx, bsy, gx + ux * 2, gy + 3, 1, 1);
     }
     g.globalAlpha = 1;
     if (dt && ph === 'rel' && kick > .8 && !e._vsFx) { e._vsFx = GT; for (let i = 0; i < N(4); i++) part(e.x + ax * .5, e.y + ay * .5, 54, ax * rr(.5, 1.6) + rr(-.2, .2), ay * rr(.5, 1.6) + rr(-.2, .2), rr(-10, 20), .3, 1, '#f4efe4', { k: 4, d: 3 }); }
