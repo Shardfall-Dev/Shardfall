@@ -202,6 +202,15 @@ Progress saves to the browser's local storage. If a save cannot be read, the sta
 - `tests/gm-smoke/clips.py` — gear graphics beyond idle (Stage 6b) in Chrome: every weapon, armour set, clip, direction and body through the real renderer; art gaps graded against `tests/gm-smoke/clips_baseline.json`: `python3 tests/gm-smoke/clips.py Shardfall_v0.131.html [chrome] [--shots DIR] [--update-baseline]`
 - `tests/los-smoke/run.py` — line of sight in Chrome through real mouse, touch and key events at desktop and phone sizes: a held spell (at a creature and at the ground), a bow shot, the Attack button's aim assist and the Q target cycle are refused behind a wall and work in the open, with the wall both placed by the test and a real building wall found in the world: `python3 tests/los-smoke/run.py Shardfall_v0.120.html`
 
+## vNEXT — Formal gardens: a stone gazebo, hedges and a sundial
+
+Asmax: the middle of Abeerdoom looked like placeholders. The Lyre Garden's bandstand and the Gazebo Garden's pavilion were flat canvas shapes (a blue pyramid on white sticks), with plain discs of flowers scattered on empty grass.
+
+- The pavilion is now a painted stone gazebo (slate roof, carved columns, stepped base) from the town kit, `td_gazebo`; the bandstand uses it too. The old canvas shapes remain only as a fallback if the kit is missing.
+- Both gardens are re-laid as formal gardens around it: low box hedges in four corner nooks, each with a flower bed, two stone benches and a shrub, double lanterns on the four axes, and a sundial (`td_sundial`) closing the Lyre Garden's south end. Hedges are walk-through, so townsfolk routes do not change.
+- New kit props (Ludo, 4.5 credits, ledger in `assets/art/envkit/town-v1/ludo/LEDGER.tsv`): `td_gazebo`, `td_sundial`, `td_hedge_x` / `td_hedge_y`, `td_bench_stone_y` (the bench facing the other way).
+- Only Abeerdoom's two garden zones change; every other town's decoration is untouched.
+
 ## vNEXT — A town's standard is carried on foot (QA-020)
 
 Issue #506 QA-020. The banner war's rule (docs/design/BANNER_WAR.md §7.2) is that a standard bearer cannot recall, gate, blink, use a rune, ride a ship or a beast. The Rune Gate, Recall, Blink, runes, hiding, roofs and the stuck journey already refused a bearer online, but the public moongates, the ferries and boats, boarding a player ship and mounting a horse did not, so a stolen standard could be carried across the map in seconds.

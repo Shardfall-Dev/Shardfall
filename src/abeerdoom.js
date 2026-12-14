@@ -660,7 +660,8 @@ const AB_LMD = {
     g.fillStyle = '#b9ab8a'; g.fillRect(X - 10, Y - 42, 18, 12); g.fillStyle = '#8f8264'; g.fillRect(X - 8, Y - 32, 14, 8); },
   ab_watchtower(g, p) { AB_LMD.ab_tower(g, Object.assign({}, p, { small: 1 })); const X = SX(p.x, p.y), Y = SY(p.x, p.y); g.fillStyle = 'rgba(255,200,90,.85)'; g.fillRect(X - 3, Y - 140, 6, 6); },
   ab_crypt(g, p) { mynBox(g, p.x - 1.6, p.y - 1.4, 3.2, 2.8, 56, '#8e8c86', '#7a7872', '#5e5c58'); const [X, Y] = mynXY(p); g.fillStyle = '#1e1c1a'; g.fillRect(X - 8, Y - 40, 14, 28); g.fillStyle = '#8e8c86'; poly(g, [[X - 30, Y - 70], [X + 4, Y - 96], [X + 40, Y - 76], [X + 4, Y - 52]]); },
-  ab_gazebo(g, p) { const [X, Y] = mynXY(p); annShadow(g, X, Y + 2, 34, 12); g.fillStyle = '#e4dccb'; for (const [dx, dy] of [[-26, -4], [26, -4], [-14, 8], [14, 8], [0, -14]]) g.fillRect(X + dx - 2, Y + dy - 58, 4, 58);
+  ab_gazebo(g, p) { if (typeof ENV_SPR !== 'undefined' && ENV_SPR.td_gazebo) return envDraw(g, 'td_gazebo', p.x, p.y);   // the stone pavilion from the town kit (td_gazebo); the shapes below are the fallback if the kit is missing
+    const [X, Y] = mynXY(p); annShadow(g, X, Y + 2, 34, 12); g.fillStyle = '#e4dccb'; for (const [dx, dy] of [[-26, -4], [26, -4], [-14, 8], [14, 8], [0, -14]]) g.fillRect(X + dx - 2, Y + dy - 58, 4, 58);
     g.fillStyle = '#5a7a8a'; poly(g, [[X - 36, Y - 56], [X, Y - 92], [X + 36, Y - 56], [X, Y - 40]]); g.fillStyle = '#486472'; poly(g, [[X, Y - 92], [X + 36, Y - 56], [X, Y - 40]]); },
-  ab_bandstand(g, p) { mynBox(g, p.x - 1.4, p.y - 1.4, 2.8, 2.8, 10, '#8a6a48', '#6a4c32', '#4a3424'); AB_LMD.ab_gazebo(g, p); } };
+  ab_bandstand(g, p) { if (typeof ENV_SPR !== 'undefined' && ENV_SPR.td_gazebo) return envDraw(g, 'td_gazebo', p.x, p.y); mynBox(g, p.x - 1.4, p.y - 1.4, 2.8, 2.8, 10, '#8a6a48', '#6a4c32', '#4a3424'); AB_LMD.ab_gazebo(g, p); } };
 for (const [k, f] of Object.entries(AB_LMD)) if (!LMD[k]) LMD[k] = f;
