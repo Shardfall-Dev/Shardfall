@@ -3684,6 +3684,7 @@ function optionsPanel() {
   h += row('Remember window positions', onoff('optremember', SETTINGS.winRemember !== false));
   h += row('Window layout', btn('optreset', 'Reset layout'), 'Puts every window back in its first place. Classic bag arrangements are kept.');
   h += '<div class="sec">Controls</div><div class="grid2">' + btn('zoom', 'Zoom ×' + ZOOM) + btn('names', SETTINGS.names === false ? 'Names: off' : 'Names: on') + btn('mirror', SETTINGS.mirror ? 'Right-handed layout' : 'Left-handed layout') + btn('sprintt', SETTINGS.stickSprint ? 'Stick sprint: on (push far)' : 'Stick sprint: off (button only)') + btn('open', 'Key bindings', { p: 'keys' }) + btn('open', 'Abilities', { p: 'abilities' }) + '</div>';
+  h += row('Controls hint', onoff('opthint', SETTINGS.ctrlHint !== false), 'A small box on the left that shows which key or controller button does what, for the window you have open.');
   h += row('Winter snow', onoff('optsnow', SETTINGS.snow !== false), 'During Hearthwake (18 December to 6 January): falling snow, and snow on the ground in towns. Turn it off on a slow phone; the festive lights stay.');
   h += row('Reduced gore', onoff('optgore', SETTINGS.gore === 'reduced'), 'Wyrmhold\'s severed heads become carved wooden effigies, its blood dark water, its carcasses sacks. Nothing else changes.');
   if (typeof wxOptionRow === 'function') h += wxOptionRow(row, seg);   // UOR-9a (src/weather.js)
@@ -3765,6 +3766,7 @@ const ACT = {
   zoom: () => { ZOOM = ZOOMS[(ZOOMS.indexOf(ZOOM) + 1) % ZOOMS.length]; resize(); renderPanel(); }, mirror: () => { SETTINGS.mirror = !SETTINGS.mirror; document.body.classList.toggle('mirror', SETTINGS.mirror); saveSettings(); renderPanel(); },
   speak: () => chatOpen(),
   names: () => { SETTINGS.names = SETTINGS.names === false; saveSettings(); renderPanel(); },
+  opthint: () => { SETTINGS.ctrlHint = SETTINGS.ctrlHint === false; saveSettings(); renderPanel(); },   // src/gamepad.js controls hint
   optsnow: () => { SETTINGS.snow = SETTINGS.snow === false; saveSettings(); renderPanel(); },   // Hearthwake (src/hearthwake.js)
   optgore: () => { SETTINGS.gore = SETTINGS.gore === 'reduced' ? 'full' : 'reduced'; saveSettings(); if (typeof whGoreApply === 'function') whGoreApply(); renderPanel(); },
   sprintt: () => { SETTINGS.stickSprint = !SETTINGS.stickSprint; saveSettings(); renderPanel(); }, sprint: () => { if (P.ghost) return; if (!P.sprintOn && P.stam < 5) return log('Too tired to sprint.', '#ffb070'); P.sprintOn = !P.sprintOn; }, mute: () => { muted = !muted; SETTINGS.muted = muted; saveSettings(); SFXA.setMuted(muted); renderPanel(); }, music: () => { SFXA.musicOn = !SFXA.musicOn; SETTINGS.music = SFXA.musicOn; saveSettings(); renderPanel(); }, savenow: () => { log(save() ? 'Saved.' : 'Save failed. Check browser storage.'); },

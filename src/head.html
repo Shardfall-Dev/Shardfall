@@ -418,6 +418,15 @@ body.portrait #tgt.pop-in{animation:popin .12s ease-out}
   background:linear-gradient(rgba(255,238,200,.035),rgba(0,0,0,.14)),repeating-linear-gradient(96deg,rgba(255,255,255,.012) 0 2px,rgba(0,0,0,.03) 2px 5px),linear-gradient(162deg,#382819,#251a11 55%,#1b130c);
   border:1px solid #8e7040;border-radius:7px;box-shadow:inset 0 0 0 1px #110b06,inset 0 0 0 2px rgba(205,166,96,.2),0 10px 26px rgba(0,0,0,.6)}
 #panel,#eqwin,#menuScr{transform:scale(var(--uis));transform-origin:0 0}
+/* controls hint (src/gamepad.js): left side, below the log, never takes a click */
+#gph{background:linear-gradient(var(--p1),var(--p2));border:1px solid var(--edge);border-radius:8px;box-shadow:0 3px 14px rgba(0,0,0,.55);position:fixed;left:calc(env(safe-area-inset-left) + 8px);bottom:calc(env(safe-area-inset-bottom) + 70px);z-index:9;width:168px;padding:5px 7px 6px;pointer-events:none;opacity:.88;font:12px/1.25 var(--wsans)}
+#gph[hidden]{display:none}
+#gph .gph-t{font:10px var(--px);color:var(--acc);letter-spacing:.06em;text-transform:uppercase;margin-bottom:3px}
+#gph .gph-r{display:flex;align-items:center;gap:6px;margin:2px 0}
+#gph .gph-g{flex:none;min-width:22px;padding:0 5px;height:17px;line-height:17px;text-align:center;border-radius:4px;background:rgba(184,154,90,.28);border:1px solid var(--edge);color:var(--ink);font:11px var(--px);white-space:nowrap}
+#gph .gph-g.pad{border-radius:9px;border-color:rgba(255,255,255,.35)}
+#gph .gph-w{color:var(--dim);white-space:nowrap}
+body.hh #gph{zoom:1.25}
 /* Handheld interface size (Steam Deck, 7-inch 1280 × 800): the HUD grows with the windows; controller highlight (src/gamepad.js) */
 body.hh #me,body.hh #obj,body.hh #log,body.hh #act,body.hh #topr,body.hh #tgt,body.hh #chips,body.hh #owbar{zoom:1.25}
 .gpf{outline:3px solid #ffd060!important;outline-offset:2px;box-shadow:0 0 12px rgba(255,208,96,.6)!important}

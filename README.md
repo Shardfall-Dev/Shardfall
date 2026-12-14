@@ -204,6 +204,15 @@ Progress saves to the browser's local storage. If a save cannot be read, the sta
 - `tests/gm-smoke/clips.py` — gear graphics beyond idle (Stage 6b) in Chrome: every weapon, armour set, clip, direction and body through the real renderer; art gaps graded against `tests/gm-smoke/clips_baseline.json`: `python3 tests/gm-smoke/clips.py Shardfall_v0.131.html [chrome] [--shots DIR] [--update-baseline]`
 - `tests/los-smoke/run.py` — line of sight in Chrome through real mouse, touch and key events at desktop and phone sizes: a held spell (at a creature and at the ground), a bow shot, the Attack button's aim assist and the Q target cycle are refused behind a wall and work in the open, with the wall both placed by the test and a real building wall found in the world: `python3 tests/los-smoke/run.py Shardfall_v0.120.html`
 
+## vNEXT — Gamepad windows work, and a controls hint
+
+Playing with a pad on v0.308, a loot window could not be used: the highlight only started after a right-stick nudge nobody knew about, A (with nothing highlighted) was Interact, and every redraw of the window (loot and shops redraw after each take) dropped the highlight again.
+
+- A window that has buttons to press now takes the pad on its own when you last used the pad: a loot window opens on **Take all**, the others on their first button. The highlight survives a redraw (same button, else the nearest). Readers (backpack, skills, spellbook, journal, log, help, key list) keep the old rule: right stick to start.
+- **X in a loot window is Take all.** A takes the highlighted item, B closes.
+- **Controls hint** (left side, `#gph`, `src/gamepad.js`): a small box of what each button or key does now. Pad glyphs while the pad was your last input, keys after a key press or click; it follows the open window (loot: A Take, X Take all, B Close). It never takes a click, is on by default, hidden on a touch screen with no controller, and Options > Controls > **Controls hint** turns it off (kept on this device, works offline and online).
+- `tests/gamepad-smoke/run.py` now plays a loot window with the pad and checks the hint (pad, keys, loot, off/on, Options row).
+
 ## v0.308 — House deeds sell back for their worth offline
 
 Bug found on v0.307: offline, Oswin Marl (Beam & Measure, Mynoc) took a house deed back and paid 1 gold, for every one of the six deeds. The counter read `SF_HOUSING.buyBack` as the 70 % rate, but it is the function the server uses (`buyBack(plan)`), so the price times a function was NaN and a NaN coin pile became 1 gold. The panel showed "NaN %". Online was never affected: the server's architect paid 70 %.
