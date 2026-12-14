@@ -1022,6 +1022,13 @@ function onEncounterSpawners() {
   const out = []; for (const t of RL.encTypes()) { if (!MON[t]) continue; const s = SPAWNS.find(o => o.type === t && !o.quest) || SPAWNS[0]; out.push({ key: `enc:${t}`, type: t, x: +s.x.toFixed(3), y: +s.y.toFixed(3), r: 1, max: 0 }); }
   return out;
 }
+/* SBX-10: one spawner for each kind a blood altar calls (alt:<type>, its stages' creatures and its boss; never filling by itself, max 0),
+   standing at the first altar that calls it; the server places each one on the altar's ring (server/src/world/altars.ts) */
+function onAltarSpawners() {
+  const out = [], seen = new Set();
+  for (const s of SF_ALTARS.SITES) for (const t of s.stages.map(g => g[0]).concat([s.boss])) { if (seen.has(t) || !MON[t]) continue; seen.add(t); out.push({ key: `alt:${t}`, type: t, x: s.x, y: s.y, r: 1, max: 0 }); }
+  return out;
+}
 /* MP-05-09f: the guardians a dug treasure chest raises (SK.TMAP_GUARDS): one spawner of each kind that never fills by itself (max 0,
    like a summoned kind's), standing at the first post of that kind; the server places each guardian beside its chest */
 function onTreasureSpawners() {
@@ -1052,6 +1059,7 @@ function onPopulationSource() {
   for (const o of onSummonSpawners()) { spawners.push(o); types.add(o.type); }   // MP-05-09e
   for (const o of onTreasureSpawners()) { spawners.push(o); types.add(o.type); }   // MP-05-09f
   for (const o of onEncounterSpawners()) { spawners.push(o); types.add(o.type); }   // Living World part 2: the encounters' beasts and brigands
+  for (const o of onAltarSpawners()) { spawners.push(o); types.add(o.type); }   // SBX-10: the blood altars' creatures and bosses
   for (const o of onPracticeSpawners()) { spawners.push(o); types.add(o.type); }   // MP-05-10
   for (const t in SF.SK.PACK_BEASTS) if (MON[t]) types.add(t);   // UOR-5b: pack animals are sold, never spawned (species only)
   const species = {};
@@ -1442,6 +1450,7 @@ function owCombat(p) {
   if (p.k === 'gate') { owGateOpen(p); return; }   // MP-05-06b: a Rune Gate opened in the realm
   if (p.k === 'voyage') { owVoyaged(p); return; }   // UOR-1e: you sailed, crossed on the ferry or stepped out of a moongate
   if (p.k === 'quest') { owQuest(p); return; }
+  if (p.k === 'altar') { if (typeof altOnNews === 'function') altOnNews(p); return; }   // SBX-10: a blood altar's state and lines (server/src/world/altars.ts)
   if (p.k === 'gmdecor') { owGmDecor(p.list); return; }   // SBX-8: an event's props changed
   if (p.k === 'hearthwake') { if (typeof hwServer === 'function') hwServer(p); log(p.on ? 'Hearthwake has begun: warm hearth till dawn!' : 'Hearthwake is over for this year.', '#ffe08a'); if (PANEL) renderPanel(true); return; }   // MP-05-10: the optional quests
   if (p.k === 'gh') { owGreenhand(p, t, me); return; }   // the Greenhand standing (shared/greenhand.js)
@@ -3183,6 +3192,7 @@ function owInteract(survey) {
   if (!survey && !(sel && (sel.kind === 'corpse' || sel.kind === 'npc') && dist(sel, P) <= 2.5) && shipInteract()) return;   // UOR-6: board, the hold, go ashore (src/ships.js)
   if (!survey && sel && sel.kind === 'npc' && (sel.keeper || (sel.stall && sel.life && sel.life.goal && sel.life.goal.act !== 'travel'))) return owOpenCounter(sel);   // MP-04-01d: the merchant's stall too
   if (!survey && typeof bwNearStone === 'function') { const bs = bwNearStone(2.5); if (bs) return owBannerOpen(bs); }   // BW-02: a banner stone beside you
+  if (!survey && typeof altInteract === 'function' && altInteract()) return;   // SBX-10: a blood altar's slab beside you (what state it is in)
   if (!survey && typeof bwNearStd === 'function') { const sd = bwNearStd(2); if (sd) return owStdOpen(sd); }   // BW-06: a standard (pedestal, plinth or ground) beside you
   if (!survey && ONW.bannerOn && owTrapNear(1.5)) return openPanel('bwtraps');   // BW-08b: a side trap you can see beside you
   if (!survey && nearBeacon()) return owBeacon();   // MP-05-10c: game.js interact → useBeacon
