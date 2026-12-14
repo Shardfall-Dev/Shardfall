@@ -23,27 +23,56 @@ const table = (head, rows, cls) => `<div class="tw"><table class="${cls || ''}">
 const soon = t => `<span class="soon">coming soon</span>${t ? ' ' + t : ''}`;
 const filterBox = id => `<input class="filter" data-for="${id}" type="search" placeholder="Filter this table…" aria-label="Filter this table">`;
 
+// Prose pages written in Markdown (S5-3): site/content/wiki/*.md, rendered with the site's own renderer. Front matter: title,
+// nav (short label), description, rows (FEATURE_STATUS ids the page covers; read by the coverage report).
+const mdr = require('../site/markdown.js');
+const MDDIR = path.join(ROOT, 'site', 'content', 'wiki');
+const MDPAGES = fs.existsSync(MDDIR) ? fs.readdirSync(MDDIR).filter(f => f.endsWith('.md')).map(f => {
+  const { fm, body } = mdr.parseFrontMatter(fs.readFileSync(path.join(MDDIR, f), 'utf8'));
+  return { id: f.replace(/\.md$/, ''), fm, body };
+}) : [];
+const mdNav = id => (MDPAGES.find(p => p.id === id) || { fm: {} }).fm.nav;
 const PAGES = [
-  ['index', 'Home'], ['getting-started', 'Getting started'], ['controls', 'Controls'], ['combat', 'Combat'],
-  ['skills', 'Skills'], ['magery', 'Magery'], ['weapons', 'Weapons'], ['armor', 'Armour & materials'],
-  ['crafting', 'Crafting'], ['housing', 'Housing'], ['bestiary', 'Bestiary'], ['taming', 'Taming'], ['world', 'Anniabreen'], ['coming-soon', 'Coming soon'],
-];
+  ['index', 'Home'], ['getting-started', 'Getting started'], ['controls', 'Controls'], ['combat', 'Combat'], ['law', mdNav('law')],
+  ['factions', mdNav('factions')], ['skills', 'Skills'], ['magery', 'Magery'], ['weapons', 'Weapons'], ['armor', 'Armour & materials'],
+  ['gathering', mdNav('gathering')], ['crafting', 'Crafting'], ['dyes-books', mdNav('dyes-books')], ['economy', mdNav('economy')], ['housing', 'Housing'], ['bestiary', 'Bestiary'],
+  ['taming', 'Taming'], ['world', 'Anniabreen'], ['faq', mdNav('faq')], ['coming-soon', 'Coming soon'],
+].filter(([id, t]) => t);
 
-function layout(id, title, body) {
-  const nav = PAGES.map(([p, t]) => `<a href="${p === 'index' ? './' : p + '.html'}"${p === id ? ' aria-current="page"' : ''}>${esc(t)}</a>`).join('');
-  return `<!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>${esc(title)} · Anniabreen Online Wiki</title>
-<meta name="description" content="Player guide to Anniabreen Online, a 2.5D isometric sandbox adventure set in the realm of Anniabreen.">
-<link rel="stylesheet" href="wiki.css"></head>
-<body><header class="top"><a class="brand" href="./">Anniabreen Online <span>Wiki</span></a></header>
-<nav class="nav" aria-label="Wiki pages">${nav}</nav>
-<main><h1>${esc(title)}</h1>
-${body}
-</main>
-<footer>Generated from Anniabreen Online v${esc(G.version)} game data. Anniabreen is an original realm; this is the official player guide. <a href="coming-soon.html">What is still in the works</a>.</footer>
-<script src="wiki.js"></script></body></html>
-`;
+// The wiki wears the site's shell (S5-3): the same masthead, contents, rail and footer, from site/src/partials, with the site's
+// CSS, fonts and images linked from the site folder beside it (/launch/ now; one constant to flip on launch day).
+const SITE = (process.argv.find(a => a.startsWith('--site=')) || '--site=../launch/').slice(7);
+const SITE_URL = 'https://shardfall-dev.github.io/Shardfall/', WIKI_URL = SITE_URL + 'wiki/';
+const readP = n => fs.readFileSync(path.join(ROOT, 'site', 'src', 'partials', n + '.html'), 'utf8');
+const NAV = JSON.parse(fs.readFileSync(path.join(ROOT, 'site', 'content', 'nav.json'), 'utf8'));
+const RELEASE = JSON.parse(fs.readFileSync(path.join(ROOT, 'site', 'content', 'release.json'), 'utf8'));
+const fill = (tpl, vars) => tpl.replace(/\{\{(\w+)\}\}/g, (_, k) => vars[k] === undefined ? '' : vars[k]);
+// Links written for a page of the site (prefix + "../wiki/x.html") become plain wiki-relative links here.
+const toWiki = h => h.split(SITE + '../wiki/').join('');
+const navItem = n => {
+  const here = n.id === 'wiki', href = n.id === 'wiki' ? 'index.html' : SITE + n.href;
+  const ic = n.icon === 'q' ? '<span class="qmark" aria-hidden="true">?</span>' : `<img src="${SITE}assets/img/${n.icon === 'mark' ? 'logo-mark.svg' : 'icon-' + n.icon + '.webp'}" alt="" width="26" height="26">`;
+  return `<li><a href="${href}"${here ? ' aria-current="page"' : ''}>${ic}<span>${esc(n.label)}</span></a></li>`;
+};
+const stripLinks = ['news', 'world', 'guide', 'wiki'].map(id => { const n = NAV.find(x => x.id === id); return `<a href="${id === 'wiki' ? 'index.html' : SITE + n.href}">${esc(n.label.replace('The ', ''))}</a>`; }).join('');
+
+function layout(id, title, body, desc) {
+  const wikiNav = PAGES.map(([p, t]) => `<a href="${p === 'index' ? './' : p + '.html'}"${p === id ? ' aria-current="page"' : ''}>${esc(t)}</a>`).join('');
+  const crumb = id === 'index' ? '' : `<nav class="crumbs" aria-label="Breadcrumb"><a href="${SITE}index.html">Home</a> › <a href="./">Wiki</a> › <span aria-current="page">${esc(title)}</span></nav>`;
+  const playBtn = RELEASE.gate === 'closed' ? `<span class="btn off" role="link" aria-disabled="true">Play: ${esc(RELEASE.message)}</span>` : `<a class="btn" href="${esc(RELEASE.playUrl)}">Play now</a>`;
+  const vars = { prefix: SITE, version: 'v' + G.version, message: esc(RELEASE.message) };
+  const rail = fill(readP('rail'), Object.assign({}, vars, { play: playBtn, featured: '', dispatches: '' }));
+  const description = desc || `${title}: the Anniabreen Online player wiki, written from the game's own data (build v${G.version}).`;
+  body = body.replace(/<h([23])>([^<]*)<\/h\1>/g, (m, l, t) => `<h${l} id="${slug(t.replace(/&amp;/g, ' '))}">${t}</h${l}>`);
+  const main = `<div class="page wiki">${crumb}<h1>${esc(title)}</h1><nav class="wikinav" aria-label="Wiki pages">${wikiNav}</nav>\n${body}\n<p class="checked">Generated from game build v${esc(G.version)}. <a href="coming-soon.html">What is still in the works</a>.</p></div>`;
+  const html = fill(readP('layout'), {
+    prefix: SITE, title: esc(title + ' · Anniabreen Online Wiki'), description: esc(description), canonical: WIKI_URL + (id === 'index' ? '' : id + '.html'),
+    og_title: esc(title), og_image: SITE_URL + 'launch/assets/img/og-card.jpg', robots: '', jsonld: '', bodyclass: 'inner wikibody',
+    strip: stripLinks, nav: NAV.map(navItem).join(''), rail, footer: fill(readP('footer'), vars),
+    masthead: `<header class="masthead slim"><a href="${SITE}index.html" class="mast-logo"><img src="${SITE}assets/img/logo-horizontal.svg" alt="Anniabreen Online" width="300" height="121"></a></header>`,
+    main,
+  });
+  return toWiki(html).replace('</head>', `<link rel="stylesheet" href="wiki.css">\n</head>`).replace('</body>', '<script src="wiki.js" defer></script>\n</body>');
 }
 /* SBX-5: the town trade table, from the game's own shared/towntrade.js */
 const TT = require('../../shared/towntrade.js');
@@ -56,7 +85,7 @@ function tradeTable() {
   return h + '</tbody></table>';
 }
 const pages = {};
-const add = (id, title, body) => { pages[id] = layout(id, title, body); };
+const add = (id, title, body, desc) => { pages[id] = layout(id, title, body, desc); };
 
 /* ---------------- index ---------------- */
 add('index', 'Anniabreen Online Wiki', `
@@ -70,6 +99,12 @@ add('index', 'Anniabreen Online Wiki', `
 <a class="card" href="weapons.html"><b>Weapons</b><span>Damage, speed and strength for every weapon.</span></a>
 <a class="card" href="armor.html"><b>Armour &amp; materials</b><span>Cloth to dragon scale; metals, hides and woods.</span></a>
 <a class="card" href="crafting.html"><b>Crafting</b><span>Every recipe, its skill and its materials.</span></a>
+<a class="card" href="law.html"><b>The law</b><span>Blue, grey and red, guards, full loot, bounties, leaving the world.</span></a>
+<a class="card" href="factions.html"><b>Guilds &amp; war</b><span>Parties, guilds, guild wars and the banner war.</span></a>
+<a class="card" href="gathering.html"><b>Gathering</b><span>Mining, lumberjacking and fishing.</span></a>
+<a class="card" href="economy.html"><b>Economy</b><span>Shops, price gaps, banks, work orders, trade, vendors.</span></a>
+<a class="card" href="dyes-books.html"><b>Dyes &amp; books</b><span>Colour your cloth; write and sign a book.</span></a>
+<a class="card" href="faq.html"><b>FAQ</b><span>Saves, phones, controllers, online play, gore.</span></a>
 <a class="card" href="housing.html"><b>Housing</b><span>Houses, furniture, rares, rune libraries and hired vendors.</span></a>
 <a class="card" href="bestiary.html"><b>Bestiary</b><span>${Object.keys(MON).length} creatures: strength, loot, taming.</span></a>
 <a class="card" href="taming.html"><b>Taming</b><span>Befriend wild beasts and keep them loyal.</span></a>
@@ -83,10 +118,6 @@ const tpl = CR.TEMPLATES.filter(t => !t.advanced).map(t => [`<b>${esc(t.n)}</b>`
 add('getting-started', 'Getting started', `
 <h2>Playing</h2>
 <p>Open the game and choose <b>Play Offline</b>: your character is saved in this browser. <b>Play Online</b> uses a shared world kept by a server, where players meet, trade and fight. The server and its rules are built and tested, but no public online realm is open yet (see <a href="coming-soon.html">coming soon</a>). On a phone, use Share → Add to Home Screen for an app icon. Keep the game open in one tab at a time.</p>
-<p>Leaving the world online works the old way: when you leave, sign out or lose your connection, your character stays where it stands for five minutes, and monsters can still attack it. Log out inside an inn (after two minutes out of combat) or by your own secure campfire with a bedroll, and you leave at once. Until it is gone, your other characters cannot enter that realm.</p>
-<p>Online you can form a <b>party</b> of up to ten players. Choose another player, press ⋯ and <b>Invite to party</b>; they have 30 seconds to accept. Only the leader invites or removes members, and when the leader leaves the next member leads. Party members see each other's health in the Party window and as green dots on the minimap. Each member may switch on <b>Let my party loot my body</b>: then the others may take from it without becoming criminals. Otherwise a party changes nothing: attacking a member is judged like any other attack, and there is no party chat, so speak aloud as always. A party lasts until its members leave the world.</p>
-<p>Online you can also found or join a <b>guild</b>. Any banker registers a guild charter for 5,000 gold (taken from your bank first, then your pack): give the guild a name and an abbreviation of up to four letters, which then shows over your members' heads, like <i>Asha [IO]</i>. The guildmaster and officers invite players by choosing them, pressing ⋯ and <b>Invite to guild</b>. The Guild window (your own target frame, <b>Guild</b>) lists the members with their ranks and titles, and lets the guildmaster appoint officers, grant titles, hand the guild over and write its charter. Guildmates and allies are drawn green, enemies orange. A guildmaster may declare <b>war</b> on another guild or offer an <b>alliance</b>; the other guildmaster must accept. Members of two guilds at war may fight each other anywhere, even in guarded towns, without becoming criminals, without murder counts and without the guards stepping in, and may loot each other's bodies. Attacking anyone else is judged as always. Either side can end a war or an alliance at any time. There is no guild chat: speak aloud.</p>
-<p><b>The banner war</b> <i>(online only)</i>: two sworn sides, the <b>Crown's Oath</b> of Lord Scottish and the <b>Scarlet Pact</b> of Vharra the Red, swear at the banner stones of their strongholds, <b>Oathwatch</b> and <b>Scarlet Spire</b>. A Greenhand cannot swear, an account has one sworn character, a guild swears whole by its guildmaster, and leaving takes seven days. Sworn enemies may fight and loot each other anywhere without crime, and the guards stay out of it; falling to an enemy leaves you <i>war-weary</i> (a third of every skill for twenty minutes). Killing an enemy takes a tenth of its <b>kill points</b> and earns <b>war marks</b>; points set your rank (1 to 10) and title. Steal the <b>standard</b> of Mynoc, Vespar, Brackenwold or Moonglen from its pedestal (Stealing 80), carry it to your plinth within the hour, let it turn a day and carry it home: your side holds the town three days. Each week the side elects a <b>commander</b> (rank 6 and up vote), who sets the tithe of marks for the treasury, speaks to the whole side once an hour and names a <b>sheriff</b> (hires up to four of the side's guards to keep the standard) and a <b>steward</b> (a tax of −25 % to +50 % on what the town's shops sell) for each held town. The <b>quartermaster</b> at the stone swears your weapons, armour and clothes to the side for 21 days (1,000, 750 or 200 marks): they take the side's colours, cannot be stolen, stay with you at death while you are sworn, and only the side may wear them, more pieces as your rank rises. A ghost of the side is restored by the healer at its stone (the Pact's healer restores murderers too). <b>Side traps</b> are set by a sworn tinker (Tinkering 90) near a held standard or in the stronghold for marks and iron; they harm only the side's enemies, who see them with Detecting Hidden and disarm them with Remove Trap.</p>
 <p><b>Disguise kits</b>: every tailor sells a disguise kit (240 gold, five uses). A use gives you another name and face for 30 minutes (hair, beard and name change; your guild tag and banner badge are hidden), on and offline. Anyone may use one; a Greenhand, a criminal, a standard bearer or someone in a fight cannot. A disguise changes your face, not what you have done: your blue, grey or red still shows, guards still know a criminal, and murder counts and bounties stay yours. It slips when you attack a person or a guard strikes you, and ends at death or when you take it off. Stealing keeps it, so the one you rob learns only the borrowed name. Offline, townsfolk who saw your crime know you again only by the face they saw.</p>
 <p><b>Help</b> (online, on the bottom bar and in Options): page a Game Master when you are stuck, someone is harassing you, or something is broken. Choose what it is about, add a few words and send it; you keep one page at a time and are told when a Game Master has it and when it is closed. To report a player, choose them, press ⋯ and <b>Report</b>: what was said near you in the last few minutes (only lines you saw) goes with the report. Stuck somewhere? <b>Help me to a town</b>: stand still for 30 seconds, out of combat and not a criminal, and you are taken to the nearest town (from a dungeon level, Abeerdoom), once every 6 hours.</p>
 <h2>Making a character</h2>
@@ -200,18 +231,8 @@ ${table(['Item', 'Effect', 'Repeat delay'], Object.values(SF.CONSUMABLES).map(c 
 <p>After 5 hours of play the standing ends and the full-loot rules of Anniabreen apply to you as to everyone. To give it up early, say <i>I renounce my Greenhand standing</i> twice within 30 seconds.</p>
 <h3>Guides</h3>
 <p><i>Online only.</i> <b>Guides</b> are experienced players a Game Master has asked to help newcomers; their names carry the tag (guide). As a Greenhand, open <b>Help</b> and press <b>Call a guide</b>, with a few words on what you need if you like. Every guide in the realm sees your call, and you are told who is coming. A guide may step to your side once per call, and you keep one call at a time; it ends after a quarter of an hour if nobody comes. A guide answers calls from the same Help window: <b>Answer</b>, <b>Step to their side</b> (out of combat, never into a dungeon level, an upper floor, a deck or someone else's house), <b>Step back</b> within ten minutes, and <b>Finish</b>.</p>
-<h2>The law: blue, grey and red</h2>
-<p>Anniabreen keeps the law of the old days, offline and online alike. Your name is <b>blue</b> while you are innocent, <b>grey</b> while you are a criminal and <b>red</b> as a murderer.</p>
-<ul><li>Attacking an innocent person you have no right over, being caught stealing, or taking from an innocent's body in its first 90 seconds makes you a <b>criminal</b> for two minutes. Anyone may attack a criminal or a murderer without becoming one.</li>
-<li>Whoever attacks you may be fought back lawfully. The game asks you to press Attack twice before you attack an innocent.</li>
-<li>Killing an innocent is a <b>murder</b>. Online, the ghost of the murdered may report each murderer once. Every report is a murder count: it stays short-term for 8 hours and long-term for 40 hours of play. Five long-term counts make you a <b>murderer</b>: guards attack you in their towns, and townsfolk, shopkeepers and trainers will not deal with you (the banker still keeps your things).</li>
-<li>Guards stand watch in Abeerdoom, Mynoc, Vespar, Brackenwold and Moonglen. They go for any criminal or murderer they see in their town, and come when a townsperson sees a crime. Say <b>Guards!</b> in town to call them on a criminal or murderer you can see. Nobody can fight the watch online.</li>
-<li>A harmful spell cast at another person (a bolt, a poison, a curse, a bind, a drain) is an attack just like a blow: at an innocent it is a crime, and a murder by spell can be reported. A Mirror Ward turns such a spell back on its caster. Online the game asks twice before you cast one at an innocent.</li>
-<li>Area spells, magic walls, cinder flasks and rune traps hurt other players caught in them, and count as your attack under the law: catch an innocent and you are a criminal. Weapon effects (bleeding, Hamstring, Paralyzing Blow, Concussion and the rest) and Riposte work between players too. Greenhands are never caught.</li>
-<li>Your pets and summons answer to you: when one attacks another person, it is your attack under the law, and a murder by your pet is yours. Attacking someone's pet or summon (a blow, an arrow, a spell, or banishing their summon) is an attack on its owner, who may then fight back. Killing a pet is never a murder. A Greenhand's pets harm nobody and nobody may harm them.</li>
-<li>A murderer who dies with five or more short-term counts loses part of every skill and stat when restored to life: 10% at five counts, up to 20%.</li>
-<li>Bodies are full loot: anyone may take what a dead player carried.</li>
-<li>A player who leaves the world in the open stays there for five minutes and can be attacked under the same rules.</li></ul>`);
+<h2>The law</h2>
+<p>Blue, grey and red, murder counts, guards, full loot and leaving the world have their own page: <a href="law.html">The law of Anniabreen</a>.</p>`);
 
 /* ---------------- skills ---------------- */
 const trainersBy = {};
@@ -390,12 +411,16 @@ add('coming-soon', 'Coming soon', `
 <p>This wiki documents only what is in the current game (version ${esc(G.version)}). These things are planned and are <b>not</b> in it yet; they may change or arrive in a different form.</p>
 <ul>
 <li><b>A public online realm.</b> The server, accounts, saves and rules are built and tested. Where and when a public realm opens is not decided.</li>
-<li><b>A weapon balance pass.</b> Damage and speed numbers on the <a href="weapons.html">Weapons</a> page will change.</li>
-<li><b>Disguise kits for everyone.</b></li>
 <li><b>Keeps, towers and castles</b> as player buildings, and <b>player settlements.</b></li>
 <li><b>Real-hardware checks of Steam Deck play.</b> Controller support is in the game and passes its tests; it has not yet been tried on real handheld hardware.</li>
 </ul>
 <p>Public launch is planned for later. The game is not open to the public yet.</p>`);
+
+/* ---------------- Markdown prose pages ---------------- */
+for (const p of MDPAGES) {
+  const r = mdr.render(p.body, { link: h => ({ href: h }), image: s => s });
+  add(p.id, p.fm.title, r.html, p.fm.description);
+}
 
 /* ---------------- write ---------------- */
 fs.mkdirSync(OUT, { recursive: true });

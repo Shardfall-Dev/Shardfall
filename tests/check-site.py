@@ -77,6 +77,10 @@ try:
   check(wpages and not any(re.search(r'despise|destard|deceit', h, re.I) for h in wpages.values()), 'no classic dungeon names in the wiki')
   m = re.search(r'(\d+) creatures', wpages.get('index.html', ''))
   check(m and int(m.group(1)) >= 70, 'the bestiary lists the full creature set (' + (m.group(1) if m else '?') + ')')
+  check(wpages and all('assets/css/site.css' in h and 'class="masthead' in h and 'id="contents"' in h for h in wpages.values()), "every wiki page wears the site's shell (stylesheet, masthead, contents)")
+  check(wpages and all('Coming December 2026' in h for h in wpages.values()), 'every wiki page carries "Coming December 2026"')
+  c = subprocess.run(['node', os.path.join(root, 'tools', 'wiki', 'coverage.js'), wd], capture_output=True, text=True)
+  check(c.returncode == 0, 'every FEATURE_STATUS row has a wiki entry and every wiki link and anchor resolves ' + (c.stderr or c.stdout).strip()[:400])
 finally:
   shutil.rmtree(wd, ignore_errors=True)
 sys.exit(1 if fails else 0)
