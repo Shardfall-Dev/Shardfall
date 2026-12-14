@@ -53,7 +53,7 @@ skill by `tests/skills-mech.test.js` — `SF.SK.routes` lists the windows, `road
 | Cartography | live | Local/city/sea/world maps (mapmaker's pen, blank maps); treasure maps 1–5 decode to a map pin; a Mining dig raises a locked, trapped chest with guardians, gold, magic gear | treasure map level 5 [70,130] | map grades have no reading use yet (trade goods) |
 | Cooking | live | Meat, fish, fish stew, marsh pie, Saltmarsh feast (new) | feast (88) to 124 | — |
 | Detecting Hidden | live | Range skill/10 (+1); opposed rolls vs hidden creatures, snares, chest traps | [0,100] | creature hiding = its `hide` or diff × 0.8: **Shardfall choice** |
-| Enticement | live | A creature leaves what it was doing and walks to the bard, then lingers | ±25 around the creature | duration 20 s: **Shardfall choice**. Not Discordance (later era) |
+| Enticement | live | A creature leaves what it was doing and walks to the bard, then lingers | ±25 around the creature | duration 20 s: **Shardfall choice**. Its second song, Discordance (later era, SBX-15, `docs/server/BARD.md`), lowers one creature's attack, defence, armour and blows by up to 28% for 10 + skill / 10 s |
 | Evaluating Intelligence | live | Spell damage scaling (as before); active read of a mind (exact from 76) | damage spells and reads [0,100] | — |
 | Healing | live | First Aid as before (15 s self, 5 s other, cure 60/60, res 80/80) | every treatment [0,120] (a sure heal still teaches) | was capped near 90 before |
 | Fishing | live | Rod, water tiers | fish [0,100] | no special fishing treasure yet |

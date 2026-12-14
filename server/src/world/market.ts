@@ -13,7 +13,9 @@
        Brackenwold and Mynoc, the ore Mynoc's carter takes to the forge yard: server/src/world/townsfolk.ts); without them a shelf comes
        back only at a trickle (a fifth). A town that has no store of a material is supplied from afar (as offline: Abeerdoom);
      · stock above its target is sold off to the world slowly (decay);
-     · deliveries (the travelling merchant's cargo, Living World step 7) fill a shelf up to twice its target (SIM.mktDeliver).
+     · deliveries (the travelling merchant's cargo, Living World step 7) fill a shelf up to twice its target (SIM.mktDeliver);
+     · towns differ (SBX-5, shared/towntrade.js, docs/design/TOWN_TRADE.md): a town's factor for each kind of good, below 1 where it
+       has plenty, above where it lacks it, in both what a counter charges and what it pays (townMul).
    The purse is not here: the keeper's gold is owner decision D-03's purse (server/src/world/purses.ts), which pays sellers and
    takes buyers' gold. The offline shop's own purse (`g`) is held at 0 and never used.
    World-owned state (rule 7 of docs/server/LIVING_WORLD.md): the shelves and the towns' stores are the living system 'market',
@@ -23,13 +25,14 @@
    so the towns' stores are drawn on as goods are made even with nobody shopping. Pure apart from the clock it is given. */
 import type { WorldSystem } from './living';
 import type { EconomyData, Post } from './economy';
+import TT = require('../../../shared/towntrade');   // SBX-5: town price gaps (the offline src/market.js mktTownMul)
 
 export const MARKET = { touchEvery: 20, version: 1, maxStore: 1e5 };
 /* the towns' stores and what each keeps (src/townlife.js LIFE.stock; Mynoc's piles: the mining camp, the weigh house's ore, the
    forge yard's, src/mynoc-people.js): a town not listed, or a material it does not keep, is supplied from afar */
 export const TOWN_STORES: Record<string, string[]> = { vespar: ['fish'], mynoc: ['camp', 'ore', 'forge', 'pine'], skara: ['pine'], moonglen: [] };
 export type Stores = Record<string, Record<string, number>>;
-export interface MarketDef { id: string; price: number; stack: boolean; input: string | null; ess: boolean }
+export interface MarketDef { id: string; price: number; stack: boolean; input: string | null; ess: boolean; tf: number }
 export interface Shelf { t: number | null; g: number; s: Record<string, number>; m?: Record<string, number> }
 export type BuyResult = { ok: true; cost: number; undo: () => void } | { ok: false; reason: string };
 
@@ -65,7 +68,7 @@ export class Market {
     let d = this.defsBy.get(post.key); if (d) return d;
     const SF = this.SF, town = this.townOf(post), reg = (SF.MAGERY && SF.MAGERY.REAGENTS) || {};
     d = (this.eco.shops[post.role] || []).filter(id => SF.ITEMS[id] && this.eco.prices[id] > 0)
-      .map(id => ({ id, price: this.eco.prices[id], stack: !!SF.ITEMS[id].stack, input: this.inputOf(id, town), ess: this.SIM.mktEssential(id, !!reg[id]) }));
+      .map(id => ({ id, price: this.eco.prices[id], stack: !!SF.ITEMS[id].stack, input: this.inputOf(id, town), ess: this.SIM.mktEssential(id, !!reg[id]), tf: this.townMul(post, id) }));
     this.defsBy.set(post.key, d); return d;
   }
   def(post: Post, id: string): MarketDef | null { return this.defs(post).find(d => d.id === id) || null; }
@@ -115,6 +118,10 @@ export class Market {
   }
   /* how many one more buyer could have (SIM.mktHave: the shelf, or an essential's emergency stock) */
   have(post: Post, id: string): number { const d = this.def(post, id); return d ? this.SIM.mktHave(this.shelf(post), d, this.cfg) : 0; }
+  /* SBX-5 (shared/towntrade.js): the keeper's town's factor for a good, in what it charges (the def's tf, inside SIM.mktPrice) and in
+     the rate it pays (economy.ts sellPrice), for every good, sold here or not; Market.gaps false turns it off (tests, comparisons) */
+  gaps = true;
+  townMul(post: Post, id: string): number { return this.gaps ? TT.mulOf(this.SF, this.townOf(post), id) : 1; }
   /* what the keeper pays, as a multiplier on the usual buy-back (src/market.js mktSellPrice): 1 for a good it does not sell */
   sellMul(post: Post, id: string): number { const d = this.def(post, id); return d ? this.SIM.mktSellMul(this.shelf(post), d, this.cfg) : 1; }
   /* sold to the keeper: a good it sells goes on its shelf (SIM.mktSell's shelf half; the purse paid already) */

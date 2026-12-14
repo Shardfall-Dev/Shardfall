@@ -116,17 +116,17 @@ authority, shared rules in `shared/`). Models per `docs/AI_TEAM_ROUTING.md`.
 | SBX-1b | Home crafting stations (forge, anvil, loom, oven) as lock downs, usable by owner, co-owners and friends | Opus medium | station checks in `SF.RECIPES` |
 | SBX-2 | Public house setting, visitor recall from a locked-down rune tome | Opus medium + security review | ban list still wins; travel refusals inside other houses stay for marking. **Built** (vNEXT, HOUSING.md 5.4) |
 | SBX-3 | Work orders: keeper hands out orders, filling, points, reward table | Opus medium (system) then Sonnet (reward content) | after the owner's yes |
-| SBX-4 | Board contracts with escrow: delivery, craft, bounty | Opus medium + security review | escrow is a journal row, never new gold; bounties only on reds (recommended) |
-| SBX-5 | Town price gaps in `SIM.mktPrice` / town stores | Opus medium | economy sim must stay at 0 violations; sinks 25–40 % |
+| SBX-4 | Board contracts with escrow: delivery, craft, bounty | Opus medium + security review | escrow is a journal row, never new gold; bounties only on reds (recommended). **Built**: `docs/design/CONTRACTS.md` |
+| SBX-5 | Town price gaps in `SIM.mktPrice` / town stores (**built**: `shared/towntrade.js`, `docs/design/TOWN_TRADE.md`) | Opus medium | economy sim must stay at 0 violations; sinks 25–40 % |
 | SBX-6 | Disguise kit only (no guild, no membership rule: owner 2026-12-13) | Opus medium | Greenhand rules unchanged |
 | SBX-7 | Herald adverts | Sonnet medium | text through the chat clean filter |
-| SBX-8 | GM event tools online | Opus medium + security review | audited like compensations (MP-09-02) |
+| SBX-8 | GM event tools online | Opus medium + security review | audited like compensations (MP-09-02). **Built** (vNEXT): `docs/server/GAME_MASTER.md` "Live events" |
 | SBX-9 | Rares (built: `docs/design/RARES.md`) | Sonnet medium | after SBX-1 |
 | SBX-10 | Blood altars | Opus medium | existing creatures only; out of starter grounds |
 | SBX-11 | Player settlements: design first | architect, then Opus medium | owner decision first |
 | SBX-12 | Tower and keep (MP-08h-10/11), castles (MP-08h-12) | art engineer on the owner's PC, then Opus medium | when the owner is home |
 | SBX-13 | Dark nights option, rain on campfires | Sonnet medium | |
-| SBX-14/15 | Control slots, bonding, Discordance | Opus medium | only on the owner's yes |
+| SBX-14/15 | Control slots, bonding, Discordance | Opus medium | **built** (PR on 2026-12-13, under the owner's yes to later ideas; `docs/server/PETS.md`, `docs/server/BARD.md`) |
 
 **Suggested first wave** (all cloud, four threads): SBX-1a ∥ SBX-2 ∥ SBX-4 ∥ SBX-5. Then SBX-1b, SBX-3, SBX-7, SBX-8.
 PC work (SBX-12, riding and jewellery renders) waits until the owner is home.

@@ -1003,9 +1003,12 @@ SIM.mktTouch = (shop, items, now, hourLen, stores, cfg) => {
 SIM.mktHave = (shop, it, cfg) => { cfg = cfg || SIM.MKT_CFG; const n = Math.floor((shop && shop.s[it.id]) ?? SIM.mktTarget(it.price, it.stack)); return it.ess ? Math.max(n, it.stack ? cfg.minStack : cfg.min) : Math.max(0, n); };
 SIM.mktMul = (n, tg, cfg) => { cfg = cfg || SIM.MKT_CFG; const f = tg > 0 ? n / tg : 1; return Math.max(cfg.lo, Math.min(cfg.hi, 1 + cfg.slope * (1 - f))); };
 /* the price of one unit to buy now (whole gold, never below 1) */
+/* it.tf (SBX-5, shared/towntrade.js): the town's factor for this kind of good (below 1 where the town has plenty, above where it
+   lacks it), multiplied into the curve and never past its top (hi). The shelf's target stays the list price's. */
 SIM.mktPrice = (shop, it, cfg) => { cfg = cfg || SIM.MKT_CFG; const tg = SIM.mktTarget(it.price, it.stack), raw = Math.floor((shop && shop.s[it.id]) ?? tg);
-  const m = it.ess && raw <= 0 ? cfg.hi : SIM.mktMul(Math.max(0, raw), tg, cfg); return Math.max(1, Math.round((it.price || 1) * m)); };
-/* what the keeper pays for one unit, as a multiplier on the usual buy-back rate (a glut pays less, a shortage a little more) */
+  const m = it.ess && raw <= 0 ? cfg.hi : SIM.mktMul(Math.max(0, raw), tg, cfg), tf = it.tf > 0 ? it.tf : 1; return Math.max(1, Math.round((it.price || 1) * Math.min(cfg.hi, m * tf))); };
+/* what the keeper pays for one unit, as a multiplier on the usual buy-back rate (a glut pays less, a shortage a little more). The
+   town's factor (it.tf) is not in it: callers put it into the buy-back rate itself (src/market.js mktSellPrice, server economy.ts) */
 SIM.mktSellMul = (shop, it, cfg) => { cfg = cfg || SIM.MKT_CFG; const tg = SIM.mktTarget(it.price, it.stack), n = Math.max(0, (shop && shop.s[it.id]) ?? tg), f = tg > 0 ? n / tg : 1;
   return Math.max(cfg.sellLo, Math.min(cfg.sellHi, 1 - cfg.sellSlope * (f - 1))); };
 /* buying qty from the shop: refused beyond what is on the shelf; the gold goes into the keeper's purse (up to its cap: the rest

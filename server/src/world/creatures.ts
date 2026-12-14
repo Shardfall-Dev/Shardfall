@@ -57,6 +57,9 @@ export interface Species {
   /* MP-04-04b (src/ecology.js ECO): aggression, what it hunts (species or factions), seconds a meal lasts, how far it calls its
      kind, and the trips its camp sends (orc patrols, the dead's night walk, bandits by the road) */
   agg?: number; prey?: string[]; sated?: number; call?: number; sortie?: { kind: string; every: number[]; size: number; wait?: number; night?: boolean };
+  /* SBX-8 (server/src/world/gmevents.ts): a Game Master's event creature carries its own copy of the species: the event it belongs to,
+     the GM account that raised it, and whether its body holds the species' loot (gm_event rows in the journal) or nothing */
+  gmEv?: string; gmBy?: string; gmLoot?: boolean;
 }
 export interface SpawnerDef { key: string; type: string; x: number; y: number; r: number; max: number; nightMax?: number; pack?: number; region?: string; camp?: string; boss?: boolean; delay?: number }
 /* MP-04-04a: a camp (src/ecology.js ecoGenerate): members when full, seconds a cleared camp stays silent, seconds between returns after */
@@ -140,6 +143,8 @@ export interface Creature {
   /* the Greenhand standing: when each character (by nid) or its pet last struck this one (the population clock): within a minute it
      may go for a Greenhand, in self-defence */
   ghStruck?: Map<number, number>;
+  /* SBX-15: Discordance on it (the population clock): its attack, defence, armour and blows fall by pct until then (world.ts dv) */
+  discord?: { until: number; pct: number };
   kind: 'creature'; nid: number; id: string; realmId: string; type: string; sp: Spawner; d: Species;
   s: { x: number; y: number; sect: number }; home: { x: number; y: number };
   hp: number; max: number; speed: number; changed: boolean; cell: number; slot: number;
@@ -171,6 +176,7 @@ export interface Creature {
      and never saved. Only its owner's own weapon earns the step. */
   practice?: { owner: string; key: string; soft: [number, number]; name: string };
   passing?: boolean;   // Living World part 2 (roadlife.ts): an encounter's beast or brigand, never saved
+  gm?: string;         // SBX-8 (gmevents.ts): the Game Master event it belongs to; never saved
   /* MP-04-04b (src/ecology.js, src/patrols.js): the camp trip it is on; where it fights from out on a trip (its pursuit is counted
      from there, not from home); when it last ate (a predator hunts again once its meal is spent) and until when it feeds at a kill;
      when a fight it was in was last settled at a distance. Not saved. */
@@ -396,6 +402,17 @@ export class Population {
   spawnAt(key: string, x: number, y: number): Creature | null {
     const s = this.spawners.find(o => o.key === key); if (!s || !this.stand(x, y)) return null;
     return this.born(s, x, y, 0, x, y, null);
+  }
+  /* SBX-8 (gmevents.ts): a Game Master event's creature of any species, at a point it can stand on (town ground too, never in a house),
+     with its own copy of the species (its name, its event, whether it drops loot). Its spawner (gm:<type>) never fills by itself
+     (max 0) and the creature is never saved (pack). */
+  gmAt(type: string, x: number, y: number, o: { ev: string; name: string; loot: boolean; gm: string }): Creature | null {
+    const base = Object.prototype.hasOwnProperty.call(this.data.species, type) ? this.data.species[type] : null; if (!base || !this.petStand(x, y)) return null;
+    const key = 'gm:' + type; let s = this.spawners.find(v => v.key === key);
+    if (!s) { s = { key, type, x, y, r: 0, max: 0, n: 0, next: 0 }; this.spawners.push(s); }
+    const d: Species = Object.assign({}, base, { n: o.name || base.n, gmEv: o.ev, gmBy: o.gm, gmLoot: o.loot });
+    const c = this.born(s, x, y, Math.floor(this.rng() * 8), x, y, null, undefined, d);
+    c.gm = o.ev; this.stats.spawned++; return c;
   }
   /* MP-05-10 (game.js tutSpawn): a practice creature of drill `key` for one character, at a point it can stand on (town ground
      too), with the drill's life, name and soft blows. Its spawner never fills by itself (max 0); it is never saved (pack). */
@@ -1120,8 +1137,8 @@ export class Population {
   pack(): PopulationSave {
     const packNo = new Map<Creature, number>(); let n = 0;
     const lead = (c: Creature) => { const l = c.trip ? c.trip.was.get(c) || null : c.leader; return l && this.creatures.has(l) ? l : null; };   // MP-04-04b: out on a trip, its own pack
-    for (const c of this.creatures) { const l = lead(c); if (!c.pet && !c.practice && !c.passing && l && !packNo.has(l)) packNo.set(l, ++n); }
-    const list = [...this.creatures].filter(c => !c.pet && !c.practice && !c.passing).map(c => ({ id: c.id, type: c.type, sp: c.sp.key, x: c.s.x, y: c.s.y, hp: c.hp, hx: c.home.x, hy: c.home.y,
+    for (const c of this.creatures) { const l = lead(c); if (!c.pet && !c.practice && !c.passing && !c.gm && l && !packNo.has(l)) packNo.set(l, ++n); }
+    const list = [...this.creatures].filter(c => !c.pet && !c.practice && !c.passing && !c.gm).map(c => ({ id: c.id, type: c.type, sp: c.sp.key, x: c.s.x, y: c.s.y, hp: c.hp, hx: c.home.x, hy: c.home.y,
       pack: packNo.get(lead(c) || c) || 0, lead: packNo.has(c), hidden: c.hidden, bag: c.bag ? c.bag.items : undefined }));   // MP-04-04c: the save keeps who lies hidden (the game's flag); MP-05-08b: and a rolled pack (SF-QA-024's bag)
     const timers: Record<string, number> = {};
     for (const s of this.spawners) { const left = Math.ceil(s.next - this.t); if (left > 0) timers[s.key] = left; }

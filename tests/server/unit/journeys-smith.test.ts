@@ -3,6 +3,7 @@
    hold), smelt at the forge, forge a piece at the anvil, check what is stamped on it, wear it down and repair it, sell it to an NPC
    merchant (SF.GEAR_SELL premium, never above x2; shop purses pay only what they hold), and balance pack + bank gold exactly, against
    the economy journal, at the end of every step. */
+import TT = require('../../../shared/towntrade');
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import path = require('node:path');
@@ -170,8 +171,8 @@ test('journey 2: a miner becomes a blacksmith and sells his work: ore, bars, a f
 
   /* ---- 7. sell to an NPC merchant: the price is the game's, the purse pays only what it holds ---- */
   const toby = standBeside(w, a, 'Tobias Ironhand, mine-forge smith'); assert.equal(w.counter('Garrick', { op: 'open', at: toby.nid }), null);
-  const offer = lastCounter(out, a).offers[blade.sid]; assert.equal(offer, SF.sellPrice(blade, ECONOMY.sellRate), 'the counter shows what it will pay');
-  const plainOne = SF.sellPrice(SF.newItem('sword', 1, { cond: 100, maxc: 100 }), ECONOMY.sellRate); assert.ok(offer <= 2 * plainOne, 'never above x2 the base price: ' + offer + ' vs ' + plainOne);
+  const offer = lastCounter(out, a).offers[blade.sid]; assert.equal(offer, SF.sellPrice(blade, ECONOMY.sellRate * TT.mulOf(SF, toby.post.town, blade.id)), 'the counter shows what it will pay (SBX-5: at its town\'s rate for metalwork)');
+  const plainOne = SF.sellPrice(SF.newItem('sword', 1, { cond: 100, maxc: 100 }), ECONOMY.sellRate * TT.mulOf(SF, toby.post.town, 'sword')); assert.ok(offer <= 2 * plainOne, 'never above x2 the base price: ' + offer + ' vs ' + plainOne);
   const purse = w.pursesOf('realm')!.of(toby.post.key); const pg0 = Math.floor(purse.g);
   assert.equal(w.counter('Garrick', { op: 'sell', at: toby.nid, item: blade.sid }), null); const g1 = ledgerStep('selling the sword', offer);
   assert.equal(Math.floor(w.pursesOf('realm')!.gold(toby.post.key)), pg0 - offer, 'the purse paid it'); assert.ok(!items(ch).some((i: any) => i.sid === blade.sid), 'the sword left the pack');

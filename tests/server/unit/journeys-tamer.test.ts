@@ -158,7 +158,7 @@ test('journey: the follower limit refuses a sixth pet cleanly, a full stable ref
     assert.equal(w.livePets(a).length, i + 1); petsConsistent(w, a);
   }
   const extra = beast('rat', 2.5); const before = w.petRows(a)!.map(r => r.id);
-  assert.match(String(w.pet('Dorna', { op: 'tame', nid: extra.nid })), /already keep 5 pets/);
+  assert.match(String(w.pet('Dorna', { op: 'tame', nid: extra.nid })), /too many followers/);
   assert.equal(extra.pet, undefined); assert.equal(w.livePets(a).length, 5); assert.deepEqual(w.petRows(a)!.map(r => r.id), before); assert.ok(canMove(w, a));
   /* stable one (the stable slots are 2 at these skills): the follower slot frees, and a claim into a full house is refused */
   setGold(a.ch.pack, 200); setGold(a.ch.bank, 0);

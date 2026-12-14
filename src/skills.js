@@ -271,6 +271,27 @@ SK.B2_TAME = { great_hart: ['deer', 59.1], black_bear: ['bear', 35.1], grizzly_b
 for (const k in SK.B2_TAME) { SK.TAME_MIN[k] = SK.B2_TAME[k][1]; if (SK.DIET[SK.B2_TAME[k][0]]) SK.DIET[k] = SK.DIET[SK.B2_TAME[k][0]]; }
 SK.FOOD = { meat: ['meat', 'cookedmeat'], fish: ['fish', 'cookedfish'], veg: ['marshroot', 'travelloaf'], any: ['meat', 'cookedmeat', 'fish', 'cookedfish', 'marshroot', 'travelloaf', 'softcheese'] };
 SK.PET_LIMIT = 5;   // Shardfall deviation: the Second Age had no follower cap; a single-player simulation keeps at most five tamed pets
+/* Control slots (SBX-14, after the era, under the owner's 2026-12-13 yes to later ideas): PET_LIMIT is the number of follower slots,
+   and a tamed pet fills as many as its kind is hard to tame: 1 below a taming minimum of 50, 2 below 80, 3 from 80 (a dire wolf or a
+   dread spider takes three, a rat or a horse one). The horse you ride still fills its slots. Pets kept from before this rule stay
+   even when they fill more than five; only a new pet (tamed, claimed, bought or traded) has to fit. Summons keep their own
+   Magery count (SF.TAME.slots). */
+SK.petSlots = type => { const m = SK.TAME_MIN[type]; return typeof m !== 'number' ? 1 : m < 50 ? 1 : m < 80 ? 2 : 3; };
+SK.slotsOf = types => (types || []).reduce((n, t) => n + SK.petSlots(t), 0);
+/* null when a pet of this kind fits beside the ones kept (used: the slots they fill), else the refusal */
+SK.slotRefusal = (used, type) => used + SK.petSlots(type) <= SK.PET_LIMIT ? null
+  : 'You have too many followers to control that creature (' + SK.petSlots(type) + ' of ' + SK.PET_LIMIT + ' control slots; ' + Math.max(0, SK.PET_LIMIT - used) + ' free).';
+/* Bonding (SBX-14): a tamed pet that has spent BOND.secs (two hours of play) in the world with its owner bonds at its next meal. A
+   bonded pet that dies is not lost: its spirit stays with its owner (out of the world, still filling its slots) until the owner calls
+   it back with a bandage (BOND.time seconds, BOND.vet real Veterinary and BOND.lore real Animal Lore) or lets it go. It comes back with
+   BOND.hp of its health. A pet that changes hands (a trade) starts its bond again; a stabled pet keeps what it had. */
+SK.BOND = { secs: 7200, vet: 80, lore: 80, time: 10, hp: .1, ghosts: 5 };
+SK.bondReady = (secs, bonded) => !bonded && secs >= SK.BOND.secs;
+SK.reviveRefusal = (vet, lore, bandages) => vet < SK.BOND.vet || lore < SK.BOND.lore ? 'Calling a pet\'s spirit back needs ' + SK.BOND.vet + ' Veterinary and ' + SK.BOND.lore + ' Animal Lore.'
+  : bandages < 1 ? 'You need a bandage.' : null;
+SK.BOND_LINES = { bonded: n => cap1s(n) + ' has bonded with you!', ghost: n => cap1s(n) + ' has died, but its spirit stays with you. A vet can call it back.',
+  back: n => cap1s(n) + ' is called back to life!', fail: 'You fail to call the spirit back.', freed: n => 'The spirit of ' + n + ' fades away.', none: 'You have no pet spirit with you.' };
+function cap1s(t) { return t ? t.charAt(0).toUpperCase() + t.slice(1) : t; }
 /* Stables (UOR-5a, docs/design/STABLES.md): the classic animal trainer. A stablemaster keeps tamed pets you leave with him and
    gives them back at any stable in the realm (stables share one ledger, as in the era). How many he keeps for you is the era's
    rule (RunUO pre-AoS GetMaxStabled): 2, 3 at Taming + Animal Lore + Veterinary 160, 4 at 200, 5 at 240, and one more for every
@@ -328,7 +349,7 @@ SK.packLoadRefusal = (it, items) => {
 SK.packBuyRefusal = o => {
   const B = SK.PACK_BEASTS[o.type] || (SK.MOUNTS && SK.MOUNTS[o.type]);   // UOR-5c: the riding horse too
   if (!B) return 'I have no such animal.';
-  if (o.pets >= SK.PET_LIMIT) return 'You have too many followers to take another animal.';
+  if (SK.slotRefusal(o.pets, o.type)) return 'You have too many followers to take another animal.';   // o.pets: the control slots filled (SBX-14)
   if (o.gold < B.price) return 'Thou canst not afford a ' + B.n + '.';
   return null;
 };
@@ -383,7 +404,13 @@ SK.vetChance = vet => clamp(0, 1, (vet + 10) / 100);
 SK.vetCureChance = (vet, lore) => vet < 60 || lore < 60 ? 0 : clamp(0, 1, .80 + (Math.min(vet, lore) - 60) / 200);
 /* the bard: every song is a Musicianship check (0–120), then the bardic skill against the creature's difficulty (±25).
    Range 8 + skill/15 classic tiles (Shardfall: ×1.5 m). Peacemaking is the Second Age area song (targeted peace came later). */
-SK.BARD = { musicWin: [0, 120], range: s => (8 + s / 15) * 1.5, peaceFor: s => 6 + s / 10, enticeFor: 20, provokeFor: 30, delay: 10, failDelay: 5 };
+SK.BARD = { musicWin: [0, 120], range: s => (8 + s / 15) * 1.5, peaceFor: s => 6 + s / 10, enticeFor: 20, provokeFor: 30, delay: 10, failDelay: 5,
+  /* Discordance (SBX-15, after the era: the later skill that took Enticement's place, played here as Enticement's second song): one
+     creature's attack, defence, armour and blows fall by discordPct of themselves for discordFor seconds. Bosses can be discorded. */
+  discordFor: s => 10 + s / 10, discordPct: s => clamp(.04, .28, .04 + s * .0024) };
+/* a creature's numbers under Discordance (d: its species row; ar: its armour rating): attack, defence, armour and damage range */
+SK.discordStats = (d, pct, ar) => { const k = 1 - pct, dm = d.dmg || [4, 7];
+  return { atk: Math.round((d.atk || 40) * k), def: Math.round((d.def || 30) * k), ar: Math.round(ar * k), dmg: [Math.max(1, Math.round(dm[0] * k)), Math.max(1, Math.round(dm[1] * k))] }; };
 SK.bardWindow = diff => [diff - 25, diff + 25];
 /* Stealing (RunUO pre-AoS): weight up to 10 stones; check window from weight ×10 − 22.5 to +27.5; independently, a thief with
    skill s is noticed with chance (150 − s) / 150. A stack yields up to skill/10 ÷ unit weight. Weights: Shardfall weight units. */

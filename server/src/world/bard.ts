@@ -13,13 +13,17 @@
        for SK.BARD.provokeFor seconds; nothing else draws them off meanwhile. A failed Provocation turns them both on the bard.
      · Peacemaking, Enticement and Provocation are 10 s apart each (5 s after a failed song) and take the bard a second to play, during
        which no other song starts. Every song needs a reed lute in the pack. Playing reveals a hidden bard.
+     · bard { op: 'discord', nid } (SBX-15, Discordance, after the era: played with the Enticement skill, its own 10 s cool-down): a
+       wild creature within reach and in sight, a boss too, fights worse for SK.BARD.discordFor(Enticement) seconds: its attack,
+       defence, armour and blows fall by SK.BARD.discordPct(Enticement) (4% at 0, 28% from 100). Once at a time on one creature. A
+       failed Discordance turns it on the bard as a failed Enticement does.
    Not here: the bard skills at characters or their pets (the game aims them at creatures only). Pure: no I/O, no timers. */
 
-export const BARD_OPS = ['play', 'peace', 'entice', 'provoke'] as const;
+export const BARD_OPS = ['play', 'peace', 'entice', 'provoke', 'discord'] as const;
 export type BardOp = typeof BARD_OPS[number];
 /* the game's numbers that live in game.js rather than in SK.BARD: Musicianship's own cool-down, the second the bard is busy */
 export const BARD = { playCd: 5, busy: 1, reachLag: .5 };
-export const SKILL_OF: Record<BardOp, string> = { play: 'musicianship', peace: 'peacemaking', entice: 'enticement', provoke: 'provocation' };
+export const SKILL_OF: Record<BardOp, string> = { play: 'musicianship', peace: 'peacemaking', entice: 'enticement', provoke: 'provocation', discord: 'enticement' };   // SBX-15: Discordance is Enticement's second song
 
 /* the lines the game logs (src/game.js), the bard hears them in combat { k: 'bard', msg } */
 export const BARD_LINES = {
@@ -33,6 +37,9 @@ export const BARD_LINES = {
   enticed: (n: string) => `The ${n} is drawn to your music.`,
   provokeFail: 'Your music fails to incite enough anger. They turn on you!',
   provoked: (a: string, b: string) => `You play your music and the ${a} turns on the ${b}.`,
+  discordFail: 'Your music fails to unsettle the creature, and it notices you.',
+  discorded: (n: string) => `Your jarring music unsettles the ${n}: it fights worse.`,
+  already: (n: string) => `The ${n} is already in discord.`,
   boss: (n: string) => `${n.charAt(0).toUpperCase() + n.slice(1)} cannot be swayed by music.`,
   apart: 'Those two are too far apart.',
   same: 'Choose two different creatures.',
@@ -50,6 +57,11 @@ export function bardWindow(SF: any, diffs: number[]): [number, number] {
 /* the skill's reach in metres (SK.BARD.range: 8 + skill/15 classic tiles, ×1.5) */
 export const bardRange = (SF: any, skill: number) => SF.SK.BARD.range(skill);
 /* the cool-downs of one character's songs (World clock seconds) */
-export interface BardCd { play: number; peace: number; entice: number; provoke: number; busy: number }
-export const freshCd = (): BardCd => ({ play: -1e9, peace: -1e9, entice: -1e9, provoke: -1e9, busy: -1e9 });
-export const DISPLAY: Record<BardOp, string> = { play: 'Musicianship', peace: 'Peacemaking', entice: 'Enticement', provoke: 'Provocation' };
+export interface BardCd { play: number; peace: number; entice: number; provoke: number; discord: number; busy: number }
+export const freshCd = (): BardCd => ({ play: -1e9, peace: -1e9, entice: -1e9, provoke: -1e9, discord: -1e9, busy: -1e9 });
+export const DISPLAY: Record<BardOp, string> = { play: 'Musicianship', peace: 'Peacemaking', entice: 'Enticement', provoke: 'Provocation', discord: 'Discordance' };
+/* SBX-15: a species row as its blows read it under Discordance (SK.discordStats: attack, defence, armour, damage range) */
+export function discordSpecies<T extends { atk?: number; def?: number; ar?: number; armor?: number; dmg?: number[] }>(SF: any, d: T, pct: number): T {
+  const ar = d.ar !== undefined ? d.ar : Math.round((d.armor || 0) * .4);   // combat.ts monT2A
+  return Object.assign({}, d, SF.SK.discordStats(d, pct, ar));
+}
