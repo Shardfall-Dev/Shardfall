@@ -202,6 +202,13 @@ Progress saves to the browser's local storage. If a save cannot be read, the sta
 - `tests/gm-smoke/clips.py` — gear graphics beyond idle (Stage 6b) in Chrome: every weapon, armour set, clip, direction and body through the real renderer; art gaps graded against `tests/gm-smoke/clips_baseline.json`: `python3 tests/gm-smoke/clips.py Shardfall_v0.131.html [chrome] [--shots DIR] [--update-baseline]`
 - `tests/los-smoke/run.py` — line of sight in Chrome through real mouse, touch and key events at desktop and phone sizes: a held spell (at a creature and at the ground), a bow shot, the Attack button's aim assist and the Q target cycle are refused behind a wall and work in the open, with the wall both placed by the test and a real building wall found in the world: `python3 tests/los-smoke/run.py Shardfall_v0.120.html`
 
+## v0.302 — Spell scrolls can be saved, bought and sold online
+
+Found while playing the public-house rune library campaign for issue #492 (campaign D) on the real server and PostgreSQL.
+
+- The 64 spell scrolls are item kinds named `scroll.01` to `scroll.64`. The online database only accepted item kinds of letters, digits and underscores, so a character who held a scroll could not be saved at all (the server logged "saving items failed" and retried for ever, and whatever else changed in that write stayed unsaved), and a scroll could not be locked down in a house. The protocol also refused to buy or sell any scroll at a shop counter. A migration (`20261214080000_scroll_item_kinds.sql`) now lets an item kind contain a full stop in `game.items` and `game.house_items`, and the protocol's item-kind and contract-item checks accept it. No item is renamed, so old saves and shop stock are unchanged.
+- Regression tests: `tests/server/scroll-persistence.test.ts` (every registered kind passes both database checks and the protocol, and a character holding a scroll is written to `game.items`), `tests/server/library-campaign.test.ts` (public houses and rune libraries: the permission matrix, stale and blocked runes, changes under a visitor mid-cast, containers, ownership, demolition, gates) and `tests/server/library-online.test.ts` (the same on the real server with a restart and a crash).
+
 ## v0.300 — Playtest fixes for the sandbox wave
 
 Found in the full playtest of v0.299 (offline and two online clients; findings in the project files, `playtest-2026-12-14/FINDINGS.md`).
@@ -232,7 +239,7 @@ decorations that nobody makes and no keeper sells, offline and online.
 - Tests: `tests/server/unit/rares.test.ts`, `tests/housing-smoke/rares.py` (in `tests/housing-smoke/run.py`);
   `tests/backpack-smoke/icons.py` expects v1.0.10 / 345 icons. Player wiki: Rares under Coming soon.
 
-## vNEXT — Public houses and rune libraries: open your house to everyone, and let visitors travel from your rune tomes
+## v0.302 — Public houses and rune libraries: open your house to everyone, and let visitors travel from your rune tomes
 ## v0.298 — Pet depth and Discordance: control slots, bonded pets that come back, a fourth bard song
 
 Audit 2 rows SBX-14 and SBX-15 (`docs/design/SANDBOX_AUDIT_2.md`), after the era, under our own names (owner, 2026-12-13: later

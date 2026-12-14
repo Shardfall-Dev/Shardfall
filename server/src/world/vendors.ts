@@ -160,7 +160,9 @@ export function unpackVendors(data: any, SF: any, seen = new Set<string>()) {
       const ok = g && typeof g === 'object' && UUID.test(String(g.s)) && typeof g.d === 'string' && Object.prototype.hasOwnProperty.call(SF.ITEMS, g.d) && Number.isSafeInteger(g.n) && g.n > 0
         && check({ item_def: g.d, qty: g.n }) === null && HS.vendorPriceOk(g.$) && (g.p === undefined || (g.p && typeof g.p === 'object' && !Array.isArray(g.p)));
       if (!ok) { bad('bad good'); keptGoods.push(g); continue; }
-      if (seen.has(g.s)) { bad('item id used twice'); keptGoods.push(g); continue; }   // never reissued: a second copy would be a duplicate
+      /* QA-011b (#492): a good met with an id already in use is kept aside marked dup, so it stays aside on every later restart, even
+         once the other copy was sold and its id no longer shows in the row. Never reissued, never deleted; a Game Master settles it. */
+      if (seen.has(g.s) || g.dup === 1) { bad('item id used twice'); keptGoods.push(g.dup === 1 ? g : Object.assign({}, g, { dup: 1 })); continue; }
       seen.add(g.s);
       const it: any = {}; if (g.p) for (const k of Object.keys(g.p)) if (!NO_PROP.has(k)) it[k] = g.p[k];
       it.id = g.d; it.qty = g.n; it.sid = g.s; it.uid = SF.newItem('gold', 1).uid;   // a session uid, as items.ts stamp gives one

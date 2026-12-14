@@ -115,7 +115,7 @@ quit.
 ## Restore
 
 `unpackVendors`: every vendor and good is checked (ids, place, gold, prices, the rules' stored-item check, item shape); a bad
-good or vendor is not served and is counted, never invented; an item id used twice is never reissued. What fails is **kept**
+good or vendor is not served and is counted, never invented; an item id used twice is never reissued (the repeat is kept marked `dup:1`, so it stays aside on every later restart even after the other copy is sold; QA-011b, #492). What fails is **kept**
 (`Vendor.kept`, `VendorBook.kept`) and written back untouched with every save, for a Game Master: nothing is lost by the save
 after a restore. A row this process cannot read at all (another version after a rollback, a broken shape) is **frozen**
 (`World.freezeVendors`): written back exactly as it was, and every vendor command refused, instead of the realm starting with no
