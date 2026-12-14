@@ -1917,6 +1917,7 @@ export class World {
       if (g === from) return VOYAGE_LINES.same;
       dest = { x: g.land[0], y: g.land[1] }; kind = 'gate'; name = g.n; msg = gateLine(g);
     }
+    if (this.stdCarrier(a)) return BN.LINES.carryOnly;   // QA-020 (BW-06 §7.2): no ferry, boat or moongate carries a standard
     const why = SF ? travelRefusal(SF, a.ch, { ghost: a.ghost, rooted: !!(a.rootUntil && a.rootUntil > this.now) }, w, dest) : null; if (why) return why;
     a.s.x = dest.x; a.s.y = dest.y; a.inputs = []; a.armed = 0; a.changed = true; a.dirty = true; this.place(a); this.stats.voyages++;
     if (p.at !== undefined) this.escortCarry(a);   // UOR-1d: a ferry or a boat carries the traveller along (a moongate does not)
@@ -3951,6 +3952,7 @@ export class World {
     const SF = this.SF, RL = SF.SK.RIDE_LINES, sp = this.creatureOpts!.data.species;
     if (!a.pets) return 'Pets are not online on this server.';
     if (cmd.op === 'dismount') { if (!this.rideRow(a)) return 'You are not riding.'; this.rideDown(a, RL.down, 'down'); return null; }
+    if (this.stdCarrier(a)) return BN.LINES.carryOnly;   // QA-020 (BW-06 §7.2): a standard bearer never rides a beast
     const c = typeof cmd.nid === 'number' ? this.petLive.get(cmd.nid) : undefined, mine = !!c && c.pet!.owner === a.characterId && !c.summon;
     const why = SF.SK.rideRefusal({ ghost: a.ghost, mounted: !!this.rideRow(a), pet: mine, type: c && c.type, dead: !!c && (c.dead || c.hp <= 0), ship: !!a.ship,
       far: mine && (c!.realmId !== a.realmId || Math.hypot(c!.s.x - a.s.x, c!.s.y - a.s.y) > SF.SK.RIDE.reach + .05) });
@@ -4557,6 +4559,7 @@ export class World {
   private shipBoard(a: Actor, nid?: number): string | null {
     if (a.ship) return 'You are already aboard.';
     if (a.ch && a.ch.mount) return this.SF.SK.RIDE_LINES.board;   // UOR-5c: never ride onto a deck
+    if (this.stdCarrier(a)) return BN.LINES.carryOnly;   // QA-020 (BW-06 §7.2): a standard bearer never rides a ship
     if (a.rootUntil && a.rootUntil > this.now) return 'You cannot move.';   // a Paralyzing Blow is not escaped by a plank
     const r = this.shipNear(a, nid); if (!r) return SHIP_LINES.noShip; const sh = r.ship!;
     const pl = nearPlank(sh, a.s.x, a.s.y); if (pl.d > SHX.BOARD_REACH + .5) return SHIP_LINES.plank;
@@ -8881,6 +8884,8 @@ export class World {
     this.stdLock.set(a.characterId, BB!.now() + BANNER.stealLockMs);
     this.stdNews(a.realmId, BB!.giveBack(st));
   }
+  /* QA-020 (§7.2): a standard is carried on foot, so it is never taken up from a saddle or a deck */
+  private stdOnFoot(a: Actor): string | null { return this.rideRow(a) || (a.ch && a.ch.mount) ? BN.LINES.footMounted : a.ship ? BN.LINES.footAboard : null; }
   private stdLocked(a: Actor): string | null { const t = this.stdLock.get(a.characterId), BB = this.bannerBooks.get(a.realmId); return t && BB && BB.now() < t ? 'You gave a standard up by leaving the world. Wait a while before you take one again.' : null; }
   /* taking it up: no hiding, no veil, no borrowed name or face (the bearer is seen by all) */
   private stdBare(a: Actor) {
@@ -8899,7 +8904,7 @@ export class World {
     const { BB, st, here } = this.stdWhere(a, town); if (!st || !here) return 'Stand beside the standard to take it.';
     const side = BB.sideOf(a.characterId); if (!side) return 'Only the sworn may take a town\'s standard.';
     if (BB.carried(a.characterId)) return 'You carry a standard already.';
-    { const lk = this.stdLocked(a); if (lk) return lk; }
+    { const lk = this.stdLocked(a) || this.stdOnFoot(a); if (lk) return lk; }
     const why = BN.stealRefusal(st, side, BB.now(), Math.round(SF.SK.value(a.ch, 'stealing') * 10)); if (why) return why;
     if (!BN.stealNeedsSkill(st, side)) return this.banner(a.characterId, { op: 'take', town });
     if (a.stealing) return null;
@@ -8914,6 +8919,7 @@ export class World {
   private stdStealLand(a: Actor, town: string) {
     const SF = this.SF, { BB, st, here } = this.stdWhere(a, town), side = BB.sideOf(a.characterId);
     if (!st || !here || !side || BB.carried(a.characterId)) return this.endSteal(a, THEFT_LINES.slips);
+    { const ft = this.stdOnFoot(a); if (ft) return this.endSteal(a, ft); }   // QA-020: mounted or boarded during the wind-up
     { const why = BN.stealRefusal(st, side, BB.now(), Math.round(SF.SK.value(a.ch, 'stealing') * 10)); if (why) return this.endSteal(a, why); }
     let ok = false;
     try {
@@ -8951,7 +8957,7 @@ export class World {
       const sect = a.s.sect ?? 0;
       if (p.op === 'take') {
         if (BB.carried(characterId)) return 'You carry a standard already.';
-        { const lk = this.stdLocked(a); if (lk) return lk; }
+        { const lk = this.stdLocked(a) || this.stdOnFoot(a); if (lk) return lk; }
         const named = p.town ? BB.standard(p.town) : undefined; if (p.town && !named) return 'There is no such standard.';
         const st = named ? (BB.standardNear(named, a.s.x, a.s.y, sect, BANNER.stdReach) ? named : null) : BB.standardAt(a.s.x, a.s.y, sect, BANNER.stdReach); if (!st) return 'Stand beside a standard to take it up.';
         const why = BN.stealRefusal(st, side, BB.now(), 1000); if (why) return why;

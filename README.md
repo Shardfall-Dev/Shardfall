@@ -202,6 +202,15 @@ Progress saves to the browser's local storage. If a save cannot be read, the sta
 - `tests/gm-smoke/clips.py` — gear graphics beyond idle (Stage 6b) in Chrome: every weapon, armour set, clip, direction and body through the real renderer; art gaps graded against `tests/gm-smoke/clips_baseline.json`: `python3 tests/gm-smoke/clips.py Shardfall_v0.131.html [chrome] [--shots DIR] [--update-baseline]`
 - `tests/los-smoke/run.py` — line of sight in Chrome through real mouse, touch and key events at desktop and phone sizes: a held spell (at a creature and at the ground), a bow shot, the Attack button's aim assist and the Q target cycle are refused behind a wall and work in the open, with the wall both placed by the test and a real building wall found in the world: `python3 tests/los-smoke/run.py Shardfall_v0.120.html`
 
+## vNEXT — A town's standard is carried on foot (QA-020)
+
+Issue #506 QA-020. The banner war's rule (docs/design/BANNER_WAR.md §7.2) is that a standard bearer cannot recall, gate, blink, use a rune, ride a ship or a beast. The Rune Gate, Recall, Blink, runes, hiding, roofs and the stuck journey already refused a bearer online, but the public moongates, the ferries and boats, boarding a player ship and mounting a horse did not, so a stolen standard could be carried across the map in seconds.
+
+- Online, a bearer is now refused at every captain and ferry crew, at the public moongates, at a ship's plank and when mounting a horse ("You carry a town's standard: you cannot do that."). One check in the world covers both the wire command and the world call.
+- A standard is no longer taken up, or stolen, from a saddle or a ship's deck ("Dismount first" / "Step ashore first"); a steal begun on foot slips if the thief mounts or boards during the wind-up.
+- Stairs and dungeon levels stay open to a bearer: they are walked. The banner war is online only, so the offline game is unchanged.
+- Regression tests: `tests/server/unit/standard-transport.test.ts` (each way across the world with a bearer beside a traveller who is not one; every ferry and boat route).
+
 ## v0.302 — Spell scrolls can be saved, bought and sold online
 
 Found while playing the public-house rune library campaign for issue #492 (campaign D) on the real server and PostgreSQL.
