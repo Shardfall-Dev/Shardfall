@@ -190,6 +190,7 @@ Progress saves to the browser's local storage. If a save cannot be read, the sta
 - `tests/loot-smoke/run.py` — loot and carving guards in Chrome (ghost, stale window, pending open, expired body, reclaim, ghost HUD body), and through `steal_persist.py` stolen creature loot across save and reload (SF-QA-024): `python3 tests/loot-smoke/run.py Shardfall_v0.113.html`
 - `tests/cemetery-smoke/run.py` — the town cemeteries in Chrome (one per starting town, outside and near the guard zone, fence and one gate, graves, kit sprites, the walk back to town, day and night spawns, the rare lich, first loot, the ghoul): `python3 tests/cemetery-smoke/run.py Shardfall_v0.84.html`
 - `tests/world-smoke/roadwalkers.py` — the road's passers-by walk round fences and walls to the shrine (Abeerdoom's cemetery, rings round Mynoc and Abeerdoom) and the navigator's journey rules: `python3 tests/world-smoke/roadwalkers.py Shardfall_vX.html`
+- `tests/world-smoke/chasepath.py` — a creature chases round a fence (a skeleton in Mynoc Cemetery comes out of the gate to you), straight on open ground, and gives up a quarry inside a town it may not enter.
 - `tests/server/unit/roadlife.test.ts`, `tests/world-smoke/roadlife.py` — Living world part 2: exported roads standable, bards on the clock, criers only call with listeners and carry real news, encounters by danger and starter rule, nothing saved, leaving unseen, offline and online the same.
 - `tests/server/unit/chat.test.ts` — the chat rules and the `say` protocol message; `tests/server/realtime.test.ts` covers delivery by range and limits.
 - `tests/server/unit/backup.test.ts`, `tests/server/backup.test.ts` — MP-09-03 backups: a live backup is one snapshot, restored into an empty database identical to its manifest, the server boots on it with a balanced audit; damaged, unfinished, newer-server and non-empty-target cases refused (`docs/server/BACKUPS.md`). Needs `pg_dump` / `pg_restore` at least the server's major version.
@@ -216,6 +217,12 @@ Owner yes (2026-12-14): the #492 final review found that carrying goods from one
 - Plain shop goods keep the SBX-5 rule: no shop-to-shop route pays.
 - The sweep (`node --import tsx tools/economy/trade_routes.ts`): 23 routes pay; the best run one trader keeps up (a load out, another back) about 2,100 gold an hour, one-way runs about 600; 30 bots that teleport and carry anything take about 4,400 an hour for the whole realm, under the rules' bound. A hunter makes about 3,300 an hour.
 - Tests: `tests/server/unit/towntrade.test.ts` (rules, counter, save, sweep, bot farm), `tests/world-smoke/trade_goods.py` (offline in Chrome). The sandbox economy sim's traders now run these routes. The wiki's Trade page lists the goods.
+## vNEXT — Creatures chase round fences and walls (NPC pathfinding, part 2)
+
+Owner's report (2026-12-14): a dock rat and pilgrims pinned against Abeerdoom's cemetery fence, "pathfinding in general must be bugged". Part 1 (v0.310) fixed the road's passers-by; this is the creatures.
+
+- A creature's chase (offline `monChaseStep` in `src/game.js`, online `chaseTo` in `server/src/world/creatures.ts`): still straight at its quarry, but once that gets it nowhere for half a second (a fence, a wall, a building, the edge of a town) it follows a short local path round (planned again as the quarry moves, straight again once the line is clear). While it goes round, its sight leash stretches by half and a corner may hide the quarry for 3 s. A quarry it cannot reach (inside a town it may not enter, across water, or the path ends short) is given up after 4 s and it goes home, instead of pressing against the fence for as long as it can see you. Open ground costs no extra line test or search.
+- Tests: `tests/world-smoke/chasepath.py` (on v0.307 a skeleton in Mynoc Cemetery stood 23.5 s against the fence and never gave up a quarry inside the town) and a new case in `tests/server/unit/creatures.test.ts` (the cemetery chase online; fails on the straight chase).
 
 ## v0.310 — Gamepad windows work, and a controls hint
 
