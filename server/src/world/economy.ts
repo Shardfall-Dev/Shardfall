@@ -21,6 +21,7 @@
    here trusts the client for a price, a quantity it does not hold, a keeper it is not beside or an item it does not own.
    Pure: no I/O, no timers. */
 import BN = require('../../../shared/banner');
+import TT = require('../../../shared/towntrade');   // trade goods: a home keeper sells them, the towns that want them pay by demand
 import fs = require('node:fs');
 import path = require('node:path');
 import { PURSES, type Purse } from './purses';
@@ -73,8 +74,8 @@ export function sellPrice(SF: any, eco: EconomyData, it: any, mul = 1, tf = 1): 
   return mul === 1 ? base : Math.max(1, Math.floor(base * mul));
 }
 /* the sale prices of everything in the backpack a shop would buy, by server id */
-export function offersFor(SF: any, eco: EconomyData, ch: any, mul?: (id: string) => number, post?: Post, tf?: (id: string) => number): Record<string, number> {
-  const o: Record<string, number> = {}; for (const it of ch.pack.items) { const p = (post && deedBack(SF, post, it)) ?? sellPrice(SF, eco, it, mul && it.id !== 'gold' ? mul(it.id) : 1, tf && it.id !== 'gold' ? tf(it.id) : 1); if (p !== null && typeof it.sid === 'string') o[it.sid] = p; } return o;
+export function offersFor(SF: any, eco: EconomyData, ch: any, mul?: (id: string) => number, post?: Post, tf?: (id: string) => number, cargo?: (id: string) => number | null): Record<string, number> {
+  const o: Record<string, number> = {}; for (const it of ch.pack.items) { const p = (post && deedBack(SF, post, it)) ?? (cargo && !it.starter && SF.ITEMS[it.id] && SF.ITEMS[it.id].trade ? cargo(it.id) : null) ?? sellPrice(SF, eco, it, mul && it.id !== 'gold' ? mul(it.id) : 1, tf && it.id !== 'gold' ? tf(it.id) : 1); if (p !== null && typeof it.sid === 'string') o[it.sid] = p; } return o;
 }
 /* MP-08h-06 (docs/design/HOUSING.md section 8): the architect buys a house deed back at HS.BUYBACK_RATE of its plan's price. Deeds are
    sold outside the keeper's purse and the market (deedStock), so they are bought back outside them too: the other 30 % stays a sink.
@@ -124,7 +125,7 @@ export function train(SF: any, ch: any, post: Post, k: string, upTo?: number): R
    the buyer paid of the shop's own price */
 export function buy(SF: any, eco: EconomyData, ch: any, post: Post, id: string, n: number, purse?: Purse, market?: Market | null, tax?: { pct: number; canFund: (g: number) => boolean }): Result {
   if (post.kind !== 'shop') return { ok: false, reason: 'This keeper sells nothing.' };
-  if (!(eco.shops[post.role] || []).includes(id) || !SF.ITEMS[id] || eco.prices[id] === undefined) return { ok: false, reason: 'That is not for sale here.' };
+  if (!((eco.shops[post.role] || []).includes(id) || TT.cargoFor(post.town, post.role).includes(id)) || !SF.ITEMS[id] || eco.prices[id] === undefined) return { ok: false, reason: 'That is not for sale here.' };   // a trade good only at its home keeper
   if (!SF.validQty(n) || n > ECONOMY.maxBuy) return { ok: false, reason: 'That is not for sale here.' };
   const gear = isGearLike(SF, id); if ((gear || !SF.ITEMS[id].stack) && n !== 1) return { ok: false, reason: 'Buy that one at a time.' };
   const gold = SF.count(ch.pack, 'gold'), m = market ? market.buy(post, id, n, gold) : null;
@@ -183,6 +184,16 @@ export function sell(SF: any, eco: EconomyData, ch: any, post: Post, it: any, qt
     ch.pack.items.splice(ch.pack.items.indexOf(it), 1); ch.pack.ver++;
     SF.addItem(ch.pack, SF.newItem('gold', back));
     return { ok: true, gold: back, note: 'The architect buys the deed back for ' + back.toLocaleString('en-GB') + ' gold.' };
+  }
+  /* a trade good in a town that wants it: unit by unit at the town's demand, out of the purse, and the town wants the next one less */
+  if (market && market.want(post, it.id) > 0 && SF.ITEMS[it.id] && SF.ITEMS[it.id].trade) {
+    const n = qty === undefined ? 1 : qty; if (!SF.validQty(n) || n > it.qty) return { ok: false, reason: 'You do not have that many.' };
+    const q = market.cargoQuote(post, it.id, n, purse ? purse.g : undefined); if (q.qty < 1) return { ok: false, reason: SHORT_PURSE };
+    if (purse) purse.g = Math.max(0, purse.g - q.gold);
+    market.cargoSold(post, it.id, q.qty);
+    it.qty -= q.qty; if (it.qty <= 0) ch.pack.items.splice(ch.pack.items.indexOf(it), 1); ch.pack.ver++;
+    SF.addItem(ch.pack, SF.newItem('gold', q.gold));
+    return q.qty < n ? { ok: true, gold: q.gold, note: PART_PURSE } : { ok: true, gold: q.gold };
   }
   const each = sellPrice(SF, eco, it, market && it.id !== 'gold' ? market.sellMul(post, it.id) : 1, market && it.id !== 'gold' ? market.townMul(post, it.id) : 1); if (each === null) return { ok: false, reason: 'Merchants will not buy that.' };
   let n = qty === undefined ? 1 : qty; if (!SF.validQty(n) || n > it.qty) return { ok: false, reason: 'You do not have that many.' };

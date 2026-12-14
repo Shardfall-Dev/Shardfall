@@ -481,7 +481,15 @@ SF.ITEMS = {
   silk:       { n: 'Mire silk', kg: .05, stack: 1, cat: 'cloth' },
   /* Hearthwake (winter launch event, shared/hearthwake.js): the keepsake of its last quest. No price: no counter buys it, so it is never a gold source */
   hearthstar: { n: 'Hearthwake star', kg: .2, cat: 'keepsake', trade: true, flavor: 'A carved and gilded star, hung in a window on the longest night so that the lost find their way home. A keepsake of Hearthwake.' },
-  wick:       { n: 'Dry wick', kg: .05, stack: 1, cat: 'quest', trade: false }   // A Light for the Quay (game.js); here since MP-05-10c, so the server knows it
+  wick:       { n: 'Dry wick', kg: .05, stack: 1, cat: 'quest', trade: false },   // A Light for the Quay (game.js); here since MP-05-10c, so the server knows it
+  /* trade goods (shared/towntrade.js CARGO, docs/design/TOWN_TRADE.md): bought where they are made, carried to the towns that want them.
+     Heavy on purpose: a back carries a few, a pack beast or a ship's hold a load. icon: an existing backpack icon until their own art */
+  tg_saltfish: { n: 'Barrel of salt fish', kg: 20, stack: 1, cat: 'cargo', icon: 'fish' },
+  tg_ironware: { n: 'Crate of ironware', kg: 30, stack: 1, cat: 'cargo', icon: 'ironbar' },
+  tg_furs:     { n: 'Bale of furs', kg: 20, stack: 1, cat: 'cargo', icon: 'hide' },
+  tg_timber:   { n: 'Bundle of seasoned oak', kg: 30, stack: 1, cat: 'cargo', icon: 'pine' },
+  tg_herbs:    { n: 'Chest of dried herbs', kg: 20, stack: 1, cat: 'cargo', icon: 'marshroot' },
+  tg_linen:    { n: 'Bolt of fine linen', kg: 20, stack: 1, cat: 'cargo', icon: 'cloth' }
 };
 /* Weapon System V1.1: the 33 new weapons become items with their registry id (the 15 existing weapon items and the crook keep theirs).
    Until the weapon art batch lands each one borrows the backpack icon of its closest existing weapon (icon) and a rig geometry
@@ -499,7 +507,8 @@ for (const k in SF.ITEMS) { SF.ITEMS[k].id = k; if (SF.ITEMS[k].trade === undefi
 SF.PRICES = { pine: 3, ore: 4, ironbar: 16, ironshard: 1, hide: 4, sinew: 2, strap: 3, cloth: 2, meat: 2, cookedmeat: 6, fish: 3, cookedfish: 7, vial: 3,
   reedash: 2, shelldust: 2, marshroot: 3, lanternoil: 3, blacksalt: 4, bandage: 2, draught: 25, stamtonic: 18, antidote: 15, manatonic: 22, cinder: 30, arrow: 1, bolt: 1,
   hatchet: 20, pickaxe: 24, knife: 8, rod: 12, tongs: 15, sewkit: 6, dagger: 30, sword: 70, hammer: 75, glaive: 110, shortbow: 60, crossbow: 95, heavycrossbow: 140, battleaxe: 85, mace: 60, waraxe: 75, kryss: 70, spear: 65, buckler: 40,
-  clothvest: 30, leather: 90, chain: 220, plate: 420, lockpick: 4, trapkit: 20, repairkit: 30, lute: 40, venom: 22, bellshard: 45, silk: 6 };
+  clothvest: 30, leather: 90, chain: 220, plate: 420, lockpick: 4, trapkit: 20, repairkit: 30, lute: 40, venom: 22, bellshard: 45, silk: 6,
+  tg_saltfish: 60, tg_ironware: 85, tg_furs: 75, tg_timber: 50, tg_herbs: 80, tg_linen: 65 };
 Object.assign(SF.PRICES, SF.PRICES_NEW); delete SF.PRICES_NEW;
 /* MP-08h-02, player housing (docs/design/HOUSING.md): a deed for every plan that can be placed now, and the architect's surveyor's rod,
    from the housing rules (shared/housing.js SF_HOUSING: the plans and prices live there and nowhere else). The browser game calls this
