@@ -164,3 +164,7 @@ legends; ten short in-world texts; a spoiler-free introduction for new adventure
 | F4 | Accept the era outline in §3.1 as canon (the Old Workings stay a mystery)? | Yes, without fixed year numbers. |
 | F5 | The Long Winter as the event that made Lord Scottish loved, tied to Hearthwake? | Yes: it comes from an existing song title and the existing custom. |
 | F6 | Religion: keep it to shrines, healers, the restless dead and the Hearthwake custom, with no gods named for now? | Yes. |
+
+**Stage 3 (2026-12-14):** the lore bible is [`docs/lore/LORE_BIBLE.md`](../lore/LORE_BIBLE.md). It takes F1 (King of
+Anniabreen) and F2 (the Pact as a political cause) as the website lead decided on 12-14, takes F3–F6 as recommended pending the
+owner, and lists its own new decisions as flags L1–L12 (LORE_BIBLE §12). The bible wins over §3 of this file where they differ.
