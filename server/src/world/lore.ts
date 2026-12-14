@@ -57,7 +57,7 @@ export function armsLoreLine(SF: any, skill: number, it: any): string {
   const SK = SF.SK, w = SF.weaponOf(it), exact = SK.readExact(skill), max = it.maxc || it.omax || 100;
   let msg = `${SF.itemName(it)} ${SK.conditionWord(it.cond, max)}${skill >= 50 && it.cond !== undefined ? ` (${Math.round(it.cond)}/${max})` : ''}`;
   if (it.quality === 'exceptional') msg += ', and is of exceptional quality';
-  if (w) { const md = SK.magicDmg(it), avg = (w.dmg[0] + w.dmg[1]) / 2 + md; msg += `. It ${SK.dmgWord(avg)}${exact ? ` (${w.dmg[0]}–${w.dmg[1]}${md ? ' +' + md : ''})` : ''}`; if (it.venom) msg += `. It is coated with poison (${it.venom.charges} uses)`; }
+  if (w) { const md = SK.magicDmg(it), avg = (w.dmg[0] + w.dmg[1]) / 2 * (1 + md); msg += `. It ${SK.dmgWord(avg)}${exact ? ` (${w.dmg[0]}–${w.dmg[1]}${md ? ' +' + Math.round(md * 100) + ' %' : ''})` : ''}`; if (it.venom) msg += `. It is coated with poison (${it.venom.charges} uses)`; }
   else { const ar = SF.EQ.regionAR(it); msg += `. It ${SK.arWord(ar)}${exact ? ` (AR ${Math.round(ar)})` : ''}`; }
   return msg + '.';
 }

@@ -10,7 +10,7 @@
      Right stick  moves the highlight between the buttons of the open window (on the title screen the D-pad does too)
    Windows never take the left stick away: you keep walking with a window open, as with W A S D. Nothing here is saved
    except the one-off Handheld interface size the first time a Steam Deck's own controller is seen on a small screen. */
-var GP = { on: false, id: '', idx: -1, x: 0, y: 0, run: false, prev: [], held: {}, rs: 0, rsT: 0, focus: null, told: false, pads: 0 };
+var GP = { mode: 'kb', lastIn: 0, sig: '', fr: null, skey: '', hintKey: '', on: false, id: '', idx: -1, x: 0, y: 0, run: false, prev: [], held: {}, rs: 0, rsT: 0, focus: null, told: false, pads: 0 };
 const GP_DEAD = .22, GP_RS = .6, GP_REPEAT = 220;
 const GP_NAV_SEL = 'button:not([disabled]),[data-a],a[href],input:not([type=hidden]),select,textarea,[tabindex]:not([tabindex="-1"])';
 const gpDeck = id => /steam deck|28de|valve/i.test(id || '');
@@ -43,8 +43,26 @@ function gpTargets(scope) {
   const out = []; for (const el of scope.querySelectorAll(GP_NAV_SEL)) { if (el.closest('[hidden]')) continue; const r = el.getBoundingClientRect(); if (r.width < 4 || r.height < 4 || r.bottom < 0 || r.top > innerHeight || r.right < 0 || r.left > innerWidth) continue; if (el.parentElement && el.parentElement.closest(GP_NAV_SEL) && el.parentElement.closest(GP_NAV_SEL) !== el && scope.contains(el.parentElement.closest(GP_NAV_SEL))) continue; out.push(el); }
   return out;
 }
+const gpSig = el => el.tagName + '|' + ['a', 'u', 'id', 't', 's', 'v', 'p', 'k'].map(k => el.dataset[k] || '').join('|') + '|' + (el.id || '') + '|' + (el.getAttribute('aria-label') || '');
+/* windows that redraw (loot and shops every few ticks, after each take) replace their buttons: find the same button again, or the nearest one */
+function gpRefind(scope) {
+  const list = gpTargets(scope); if (!list.length) return null;
+  const same = list.filter(el => gpSig(el) === GP.sig); if (same.length) return same[0];
+  if (!GP.fr) return null; let best = null, bd = Infinity;
+  for (const el of list) { const r = el.getBoundingClientRect(), d = Math.hypot(r.left + r.width / 2 - GP.fr[0], r.top + r.height / 2 - GP.fr[1]); if (d < bd) { bd = d; best = el; } }
+  return best;
+}
+/* windows that take the pad on their own when they open (a pad cannot point): everything with buttons to press, except the pure readers */
+const GP_NOAUTO = new Set(['bag', 'skills', 'log', 'help', 'helppage', 'spells', 'keys', 'journal', 'abilities', 'names', 'skview']);
+function gpAuto(scope) {
+  if (scope.id !== 'panel' || GP_NOAUTO.has(scope.dataset.kind) || performance.now() - GP.lastIn > 10000) return null;
+  const list = gpTargets(scope).filter(el => el.dataset.a !== 'close'); if (!list.length) return null;
+  const ac = list.filter(el => el.classList.contains('ac') && !el.closest('.seg,.tabs')); const pool = ac.length && scope.dataset.kind === 'loot' ? ac : list;   // a loot window opens on Take all, the rest on their first button
+  pool.sort((a, b) => { const ra = a.getBoundingClientRect(), rb = b.getBoundingClientRect(); return (ra.top - rb.top) || (ra.left - rb.left); }); return pool[0];
+}
 function gpSetFocus(el) {
   if (GP.focus && GP.focus !== el) GP.focus.classList.remove('gpf'); GP.focus = el || null; if (!el) return;
+  GP.sig = gpSig(el); const fr = el.getBoundingClientRect(); GP.fr = [fr.left + fr.width / 2, fr.top + fr.height / 2]; { const sc = gpScope(); GP.skey = sc ? sc.id + ':' + (sc.dataset.kind || '') : ''; }
   el.classList.add('gpf'); try { el.focus({ preventScroll: true }); } catch (_) { } try { el.scrollIntoView({ block: 'nearest', inline: 'nearest' }); } catch (_) { }
 }
 function gpNav(dx, dy) {   // spatial: the nearest button in that direction, favouring the straight line
@@ -60,6 +78,7 @@ function gpPress(i) {
   if (i === 1 && GP.focus) gpSetFocus(null);
   if (!P && i >= 12 && i <= 15) return gpNav(i === 14 ? -1 : i === 15 ? 1 : 0, i === 12 ? -1 : i === 13 ? 1 : 0);   // title screen and creator: the D-pad moves the highlight
   if (!P && i !== 0 && i !== 1) return;
+  if (i === 2 && P && typeof PANEL !== 'undefined' && PANEL === 'loot') { const ta = document.querySelector('#panel:not([hidden]) [data-a="takeall"]'); if (ta) { ta.click(); return; } }   // X in a loot window: Take all
   if (typeof CHAT !== 'undefined' && CHAT.open && i !== 1) return;   // typing a line: only B (Escape) closes it
   const m = GP_MAP[i]; if (!m) return; const k = m.key(); if (!k) return; GP.held[i] = k; gpSend(k, 'keydown');
 }
@@ -79,10 +98,15 @@ function gpPoll() {
   if (m > GP_DEAD) { const k = Math.min(1, (m - GP_DEAD) / (1 - GP_DEAD - .05)) / m; GP.x = ax * k; GP.y = ay * k; } else { GP.x = 0; GP.y = 0; }
   const bv = j => { const b = pad.buttons[j]; return b ? (typeof b === 'object' ? b.pressed || b.value > .5 : b > .5) : false; };
   GP.run = bv(6);
-  for (let j = 0; j < pad.buttons.length && j < 17; j++) { const now = bv(j), was = !!GP.prev[j]; if (now && !was) gpPress(j); else if (!now && was) gpRelease(j); GP.prev[j] = now; }
+  for (let j = 0; j < pad.buttons.length && j < 17; j++) { const now = bv(j), was = !!GP.prev[j]; if (now && !was) { GP.lastIn = performance.now(); GP.mode = 'pad'; gpPress(j); } else if (!now && was) gpRelease(j); GP.prev[j] = now; }
   const rx = pad.axes[2] || 0, ry = pad.axes[3] || 0, t = performance.now();   // right stick: the window highlight, with a repeat while held
+  if (m > GP_DEAD || Math.hypot(rx, ry) > GP_DEAD) { GP.lastIn = t; GP.mode = 'pad'; }
   if (Math.hypot(rx, ry) > GP_RS) { const dx = Math.abs(rx) >= Math.abs(ry) ? Math.sign(rx) : 0, dy = dx ? 0 : Math.sign(ry); if (!GP.rs || t - GP.rsT > GP_REPEAT) { gpNav(dx, dy); GP.rsT = t; } GP.rs = 1; } else GP.rs = 0;
-  if (GP.focus && (!document.contains(GP.focus) || !gpScope() || !gpScope().contains(GP.focus))) gpSetFocus(null);
+  const sc = gpScope();
+  if (GP.focus && (!document.contains(GP.focus) || !sc || !sc.contains(GP.focus))) {
+    const old = GP.focus, same = sc && GP.skey === sc.id + ':' + (sc.dataset.kind || ''); GP.focus = null; if (old) old.classList.remove('gpf');
+    const back = same ? gpRefind(sc) : null; gpSetFocus(back || null);
+  } else if (!GP.focus && sc) { const a = gpAuto(sc); if (a) gpSetFocus(a); }
 }
 function gpLost() { for (const i of Object.keys(GP.held)) gpRelease(i); GP.on = false; GP.x = GP.y = 0; GP.run = false; GP.prev = []; gpSetFocus(null); document.body.classList.remove('gp'); }
 /* the walk intent from the stick, the same shape as the touch stick's (src/game.js moveIntent) */
@@ -91,8 +115,36 @@ function gpIntent() {
   const jx = GP.x, jy = GP.y, tx = jx / HW + jy / HH, ty = jy / HH - jx / HW, tm = Math.hypot(tx, ty); if (!tm) return null; const m = Math.hypot(jx, jy);
   return { vx: tx / tm, vy: ty / tm, want: Math.min(1, m), sprint: GP.run || !!P.sprintOn || (SETTINGS.stickSprint && m > .95) };
 }
-{ const gpLoop = () => { try { gpPoll(); } catch (e) { console.error(e); } requestAnimationFrame(gpLoop); }; requestAnimationFrame(gpLoop); }
+
+/* ---------- the controls hint (left side of the screen): what each button or key does right now ----------
+   Options > Controls hint turns it off (SETTINGS.ctrlHint, on by default). It shows pad glyphs while the pad was the last thing
+   you used and keys otherwise, follows what is open (a loot window says A takes, X takes all, B closes), never takes a click
+   (pointer-events none) and stays off a touch screen with no controller. */
+for (const t of ['keydown', 'pointerdown']) document.addEventListener(t, e => { if (e.isTrusted && !(t === 'pointerdown' && e.pointerType === 'touch')) GP.mode = 'kb'; }, true);
+const gpEsc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const gpKeyName = k => !k ? '' : k === ' ' ? 'Space' : k.length === 1 ? k.toUpperCase() : k;
+function gpHintRows(pad) {   // [[glyph, what]]
+  const k = (id, def) => gpKeyName(gpKey(id, def)) || '–', kind = typeof PANEL !== 'undefined' ? PANEL : null;
+  const open = document.getElementById('panel') && !document.getElementById('panel').hidden && kind;
+  if (open === 'loot') return pad ? [['A', 'Take'], ['X', 'Take all'], ['R-stick', 'Choose'], ['B', 'Close']] : [['Click', 'Take'], ['Esc', 'Close'], ['W A S D', 'Walk away']];
+  if (open && !GP_NOAUTO.has(open)) return pad ? [['A', 'Press'], ['R-stick', 'Choose'], ['B', 'Close'], ['L-stick', 'Walk']] : [['Click', 'Press'], ['Esc', 'Close'], ['W A S D', 'Walk']];
+  if (open) return pad ? [['R-stick', 'Choose'], ['A', 'Press'], ['B', 'Close'], ['L-stick', 'Walk']] : [['Esc', 'Close'], ['W A S D', 'Walk']];
+  return pad ? [['L-stick', 'Walk'], ['LT', 'Run'], ['A', 'Interact'], ['X', 'Attack'], ['Y', 'War / Peace'], ['RT', 'Next target'], ['LB', 'Backpack'], ['RB', 'Character'], ['Menu', 'Options']]
+    : [['W A S D', 'Walk'], ['Right mouse', 'Walk to'], ['Shift', 'Run'], [k('act:interact', 'e'), 'Interact'], ['Space', 'Attack'], ['Tab', 'War / Peace'], [k('act:cycle', 'q'), 'Next target'], [k('ui:bag', 'b'), 'Backpack'], [k('ui:character', 'c'), 'Character'], [k('ui:menu', 'o'), 'Options']];
+}
+const GP_COL = { A: '#4fb04f', B: '#d4503c', X: '#3f7fd8', Y: '#e0b030' };
+function gpHint() {
+  let el = document.getElementById('gph');
+  const coarse = typeof matchMedia === 'function' && matchMedia('(pointer:coarse)').matches;
+  const show = typeof P !== 'undefined' && !!P && SETTINGS.ctrlHint !== false && !(typeof SCREEN !== 'undefined' && SCREEN) && !(coarse && !GP.on);
+  if (!show) { if (el && !el.hidden) el.hidden = true; return; }
+  const pad = GP.on && GP.mode === 'pad', rows = gpHintRows(pad), key = (pad ? 'p' : 'k') + JSON.stringify(rows);
+  if (!el) { el = document.createElement('div'); el.id = 'gph'; el.setAttribute('aria-hidden', 'true'); document.body.appendChild(el); }
+  if (key !== GP.hintKey) { GP.hintKey = key; el.innerHTML = '<div class="gph-t">' + (pad ? 'Controller' : 'Controls') + '</div>' + rows.map(([g, w]) => `<div class="gph-r"><span class="gph-g${pad ? ' pad' : ''}"${pad && GP_COL[g] ? ` style="background:${GP_COL[g]}"` : ''}>${gpEsc(g)}</span><span class="gph-w">${gpEsc(w)}</span></div>`).join(''); }
+  if (el.hidden) el.hidden = false;
+}
+{ const gpLoop = () => { try { gpPoll(); gpHint(); } catch (e) { console.error(e); } requestAnimationFrame(gpLoop); }; requestAnimationFrame(gpLoop); }
 addEventListener('gamepadconnected', () => { try { gpPoll(); } catch (_) { } });
 addEventListener('gamepaddisconnected', () => { try { gpPoll(); } catch (_) { } });
 { const base = resetInput; resetInput = function () { for (const i of Object.keys(GP.held)) gpRelease(i); GP.x = GP.y = 0; GP.run = false; return base.apply(this, arguments); }; }
-if (window.__SF) Object.assign(window.__SF, { GP, GP_MAP, GP_HELP, gpPoll, gpNav, gpScope, gpIntent, gpDeck });
+if (window.__SF) Object.assign(window.__SF, { gpHint, gpHintRows, GP, GP_MAP, GP_HELP, gpPoll, gpNav, gpScope, gpIntent, gpDeck });

@@ -23,15 +23,15 @@ eq([dmgA0 !== dmgA100, SF.hitChance(80, 60) === SF.hitChance(80, 60)], [true, tr
 near(SF.rawDamage({ roll: 20, tactics: 100, anatomy: 100, str: 100 }, lo).value, 38, 'base 20 at Tactics/Anatomy/STR 100 → 38 before mitigation');
 near(SF.rawDamage({ roll: 20, tactics: 50, anatomy: 0, str: 0 }, lo).value, 20, 'base 20 at Tactics 50, no Anatomy/STR → 20');
 near(SF.rawDamage({ roll: 20, tactics: 0 }, lo).value, 10, 'Tactics 0 deals 50%');
-near(SF.rawDamage({ roll: 20, tactics: 50, quality: 'exceptional' }, lo).value, 24, 'exceptional adds 4 to the roll');
-near(SF.rawDamage({ roll: 20, tactics: 50, quality: 'low' }, lo).value, 16, 'below average takes 4');
+near(SF.rawDamage({ roll: 20, tactics: 50, quality: 'exceptional' }, lo).value, 21.6, 'exceptional adds 8% of the roll (Weapon Balance v2)');
+near(SF.rawDamage({ roll: 20, tactics: 50, quality: 'low' }, lo).value, 18.4, 'below average takes 8% of the roll');
 near(SF.rawDamage({ roll: 20, tactics: 50, cond: 50, maxc: 100 }, lo).value, 15, 'half condition deals 75%');
 eq([SF.rollDice([2, 15, 3], lo), SF.rollDice([2, 15, 3], hi), SF.rollDice([5, 10, 6], lo), SF.rollDice([5, 10, 6], hi)], [5, 33, 11, 56], 'longsword 5–33, heavy crossbow 11–56');
 { // 2d15+3 keeps its triangular distribution: enumerate every pair of die faces
   const c = {}; for (let a = 0; a < 15; a++) for (let b = 0; b < 15; b++) { const v = SF.rollDice([2, 15, 3], seq([(a + .5) / 15, (b + .5) / 15])); c[v] = (c[v] || 0) + 1; }
   eq([c[5], c[18], c[19], c[33], Object.keys(c).length], [1, 14, 15, 1, 29], '2d15+3: one way to 5 or 33, fifteen ways to the peak 19, 29 totals'); }
-const ANCH = { sword: [[16, 23], 3], battleaxe: [[21, 30], 3.8], mace: [[14, 21], 2.8], dagger: [[7, 12], 1.7], shortbow: [[15, 23], 3], crossbow: [[21, 30], 4], heavycrossbow: [[26, 39], 5.4], unarmed: [[1, 8], 2.5] };
-eq(Object.keys(ANCH).map(k => [SF.WEAPONS[k].dmg, SF.WEAPONS[k].int]), Object.values(ANCH), 'V1.1 anchor profiles: longsword, battle axe, mace, dagger, bow, crossbow, heavy crossbow, fists');
+const ANCH = { sword: [[16, 24], 3], battleaxe: [[21, 30], 3.8], mace: [[14, 22], 2.8], dagger: [[7, 15], 1.7], shortbow: [[15, 24], 3], crossbow: [[20, 29], 4], heavycrossbow: [[24, 38], 5.4], unarmed: [[1, 8], 2.5] };   // Weapon Balance v2 (docs/combat/WEAPON_BALANCE_V2.md)
+eq(Object.keys(ANCH).map(k => [SF.WEAPONS[k].dmg, SF.WEAPONS[k].int]), Object.values(ANCH), 'V1.1 anchor profiles (v2 numbers): longsword, battle axe, mace, dagger, bow, crossbow, heavy crossbow, fists');
 eq(Object.fromEntries(['sword', 'glaive', 'battleaxe', 'hatchet', 'knife', 'pickaxe', 'hammer', 'mace', 'waraxe', 'dagger', 'kryss', 'spear', 'shortbow', 'crossbow', 'heavycrossbow'].map(id => [id, SF.weaponOf({ id }).skill])),
   { sword: 'swordsmanship', glaive: 'swordsmanship', battleaxe: 'swordsmanship', hatchet: 'swordsmanship', knife: 'swordsmanship', pickaxe: 'swordsmanship', hammer: 'macefighting', mace: 'macefighting', waraxe: 'macefighting', dagger: 'fencing', kryss: 'fencing', spear: 'fencing', shortbow: 'archery', crossbow: 'archery', heavycrossbow: 'archery' }, 'families by item ID (glaive = halberd; war axe is Mace Fighting)');
 eq([SF.ITEMS.hatchet.tool, SF.ITEMS.hatchet.slot, SF.ITEMS.knife.tool, SF.ITEMS.pickaxe.tool], ['lumberjacking', 'weapon', 'carve', 'mining'], 'hatchet, skinning knife and pickaxe stay work tools and can be wielded');
