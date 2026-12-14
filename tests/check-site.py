@@ -14,7 +14,13 @@ missing = [r for r in local if not os.path.exists(os.path.join(d, r))]
 check(not missing, f'all {len(local)} local files the launch page uses exist ' + str(missing))
 check('href="../"' in html and 'Play now' in html, 'Play now points at the site front page (always the latest build)')
 check('../wiki/' in html, 'the page links the player wiki')
-check(not re.search(r'ultima|\bUO\b|britannia|\bT2A\b', html + css, re.I), 'no classic-UO names on the page')
+# Owner decision 2026-12-14: the page may name "Ultima Online" / "UO" descriptively (nominative reference) and must say it is independent.
+# Everything else from the classic game stays banned: places, factions, creatures, logos.
+txt = re.sub(r'Ultima Online|\bUO\b', '', html + css)
+check(not re.search(r'ultima|britannia|britain|trammel|felucca|brit\b|lord british|minoc\b|yew\b|skara|moonglow|vesper|magincia|ilshenar|malas|tokuno|t2a|origin systems|garriott|starr long|ophidian|mondain|\bOSI\b', txt, re.I), 'no classic-UO place or IP names on the page')
+check('Ultima Online' in html, 'the page names Ultima Online as the inspiration')
+check(re.search(r'independent game.{0,120}not affiliated with', html, re.I | re.S) and 'Electronic Arts' in html and 'Broadside' in html, 'disclaimer: independent, not affiliated with EA / Broadside')
+check(not re.search(r'<img[^>]*(ultima|uo[_-]|britannia)', html, re.I), 'no classic-UO images')
 big = [(f, os.path.getsize(os.path.join(d, 'img', f))) for f in os.listdir(os.path.join(d, 'img')) if os.path.getsize(os.path.join(d, 'img', f)) > 4_000_000]
 check(not big, 'no image over 4 MB ' + str(big))
 check(len(html) < 40_000, 'page HTML under 40 KB')
