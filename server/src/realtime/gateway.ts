@@ -56,7 +56,7 @@ import GH = require('../../../shared/greenhand');   // the Greenhand standing (d
 import { originAllowed, requestOrigin } from '../auth/guard';
 import type { Sessions } from '../auth/sessions';
 import type { Characters } from '../characters/service';
-import { COMMAND_UNDONE, UndoFailed, type World, type Actor, type SnapCtx, type HouseFall } from '../world/world';
+import { COMMAND_UNDONE, UndoFailed, cleanWorkOrders, type World, type Actor, type SnapCtx, type HouseFall } from '../world/world';
 import { rowsOf, ITEMS, stamp, allItems } from '../world/items';
 import { applyCmd, journalOf, type GmCmd } from '../gm/commands';
 import type { Tx } from '../db/pool';
@@ -310,7 +310,7 @@ export class Gateway implements PageWorld, GuideWorld {
     if (u && u.a === a) { u[what] = false; if (!u.items && !u.pos) this.unsaved.delete(a.characterId); }
   }
   /* the progress written with the items (SF-QA-023: a lesson's gold and skill, a death's pack and ghost, in one transaction) */
-  private progressOf(a: Actor) { const b = a.ch.base || a.ch; return { hp: Math.ceil(a.hp), mana: Math.round(a.mana), ghost: a.ghost, skills: a.ch.skills, str: b.str, dex: b.dex, int: b.int, ...(a.ch.quests ? { quests: a.ch.quests } : {}), law: this.world.lawRow(a), pets: this.world.savedPets(a) }; }   // UOR-5a: the pet rows with the items (a stable's fee and the pet it moved are one write)   // MP-07-01: the law row too (a looter's crime with the take, a count as soon as it is reported)   // MP-05-10: the quest state with the items   // MP-05-06b: the natural stats (a boon or hex is not saved)
+  private progressOf(a: Actor) { const b = a.ch.base || a.ch; return { hp: Math.ceil(a.hp), mana: Math.round(a.mana), ghost: a.ghost, skills: a.ch.skills, str: b.str, dex: b.dex, int: b.int, ...(a.ch.quests ? { quests: a.ch.quests } : {}), ...(a.ch.wo ? { wo: a.ch.wo } : {}), law: this.world.lawRow(a), pets: this.world.savedPets(a) }; }   // UOR-5a: the pet rows with the items (a stable's fee and the pet it moved are one write)   // MP-07-01: the law row too (a looter's crime with the take, a count as soon as it is reported)   // MP-05-10: the quest state with the items   // MP-05-06b: the natural stats (a boon or hex is not saved)
   /* ground (MP-02-02, rule 7): something passed between this character and the ground (a drop, a take, a death). The realm's
      ground row (and the id counter it draws on) as it is this instant is written in the same transaction as the items: both
      or neither, so nothing is duplicated or lost. */
@@ -327,7 +327,7 @@ export class Gateway implements PageWorld, GuideWorld {
     /* MP-02-03: everything about the write (whether it carries the ground, the character's items, the ground itself) is decided
        and snapshotted together when its turn in the queue comes, not when it was asked for, so it is one instant of the world
        and a write queued earlier (this character's or anyone's) has committed or failed by then */
-    let link: Link | null = null, b: Actor | null = null, journalB: JournalEntry[] = [], withGuild = false, withBanner = false, withVendors = false, withContracts = false, withDebts = false;
+    let link: Link | null = null, b: Actor | null = null, journalB: JournalEntry[] = [], withGuild = false, withBanner = false, withVendors = false, withContracts = false, withDebts = false, withHerald = false;
     let hgone: { id: string; realmId: string; owner: string }[] = []; let houses: { h: House; insert: boolean }[] = [], hitems: HouseItemWrite[] = [], hjournal: { realm: string; key: string; rows: JournalRow[] }[] = [];   // MP-08h-04: hitems, the house items this write carries   // MP-08h-02: the houses this write carries (copies; the live ones are marked written on commit); MP-08h-03: a new one is inserted, a changed one updated
     return this.queue([id], () => {
       const fence = this.fenceOf(a.realmId);
@@ -340,13 +340,14 @@ export class Gateway implements PageWorld, GuideWorld {
       const withGround = (due > 0 || this.groundRetry.has(id) || this.world.hasTransit(id)) && !!fence && !!this.living;
       withGuild = !!fence && !!this.living && this.world.guildDue(id);   // MP-08c: a founding's gold and its guild row, together
       withBanner = !!fence && !!this.living && this.world.bannerDue(id);   // BW-08: a sworn piece and the war marks it cost, together
+      withHerald = !!fence && !!this.living && this.world.heraldDue(id);   // QA-018: a hired crier's advert and the fee it cost, together
       withVendors = this.world.vendorDue(id);   // UOR-4a: what passed between this character and a vendor, with the vendors row
       if (withVendors && (!fence || !this.living)) throw new Error('a vendor needs a write under the realm epoch: the items are not saved until it can be');
       withContracts = this.world.contractDue(id);   // SBX-4: what passed between this character and a board's escrow, with the contracts row
       if (withContracts && (!fence || !this.living)) throw new Error('a contract needs a write under the realm epoch: the items are not saved until it can be');
       withDebts = !!fence && !!this.living && this.world.houseDebtDue(id);   // MP-08h-05: a fallen house's debt leaves the row with the bank gold it took
-      if (withGround || withGuild || withBanner || withVendors || withContracts || withDebts) {   // fail closed: the items never move in the database without the ground they came from or went to
-        g = this.living!.capture(a.realmId, (withGround ? ['core', 'ground'] : []).concat(withGuild ? ['guilds'] : [], withBanner ? ['banner'] : [], withVendors ? ['vendors'] : [], withContracts ? ['contracts'] : [], withDebts ? ['housedebts'] : []), ctx);
+      if (withGround || withGuild || withBanner || withVendors || withContracts || withDebts || withHerald) {   // fail closed: the items never move in the database without the ground they came from or went to
+        g = this.living!.capture(a.realmId, (withGround ? ['core', 'ground'] : []).concat(withGuild ? ['guilds'] : [], withBanner ? ['banner'] : [], withVendors ? ['vendors'] : [], withContracts ? ['contracts'] : [], withDebts ? ['housedebts'] : [], withHerald ? ['herald'] : []), ctx);
         if (!g) throw new Error('the ground could not be captured (the realm is not served here): the items are not saved until it can be');
       }
       const rows = rowsOf(a.ch), progress = JSON.parse(JSON.stringify(this.progressOf(a)));
@@ -383,7 +384,8 @@ export class Gateway implements PageWorld, GuideWorld {
       },
       () => {
         ok = true; left(); if (this.ledger) this.ledger.written(journal.length + journalB.length + hjournal.reduce((n, x) => n + x.rows.length, 0)); journal = []; journalB = []; hjournal = [];
-        if (withGuild) this.world.guildSaved(id);   // MP-08c: the guild is in the database with its gold
+        if (withGuild) this.world.guildSaved(id);
+        if (withHerald) this.world.heraldSaved(id);   // QA-018: the advert is in the database with its fee   // MP-08c: the guild is in the database with its gold
         if (withBanner) this.world.bannerWritten(id, true);   // BW-08: the marks it carried are in the database with the piece
         if (withDebts) this.world.houseDebtWritten(id);   // MP-08h-05
         if (withVendors) this.world.vendorsSaved(id);   // UOR-4a: the vendors this write carried are clean (or carry on from what it wrote)
@@ -460,7 +462,7 @@ export class Gateway implements PageWorld, GuideWorld {
     for (const x of [a, b]) {
       const id = x.characterId, v = this.values.get(id);
       if (this.links.has(id)) return 'The last trade is still being saved. Accept again in a moment.';
-      if ((v && (v.failed || v.busy)) || (this.groundDue.get(id) ?? 0) > 0 || this.groundRetry.has(id) || this.world.hasPendingHouse(id) || this.world.houseItemsDue(id) || this.world.bannerDue(id) || this.world.vendorDue(id) || this.world.contractDue(id) || this.world.houseDebtDue(id) || this.world.houseWrites(id).length > 0 || this.world.houseDeletes(id).length > 0) return 'Something is still being saved. Accept again in a moment.';   // MP-08h-05: an upkeep debt or a house change goes with the character's own write   // MP-08h-02: a house not yet written goes with its placer's own write, never a trade's (BW-08: so do held war marks)
+      if ((v && (v.failed || v.busy)) || (this.groundDue.get(id) ?? 0) > 0 || this.groundRetry.has(id) || this.world.hasPendingHouse(id) || this.world.houseItemsDue(id) || this.world.bannerDue(id) || this.world.heraldDue(id) || this.world.vendorDue(id) || this.world.contractDue(id) || this.world.houseDebtDue(id) || this.world.houseWrites(id).length > 0 || this.world.houseDeletes(id).length > 0) return 'Something is still being saved. Accept again in a moment.';   // MP-08h-05: an upkeep debt or a house change goes with the character's own write   // MP-08h-02: a house not yet written goes with its placer's own write, never a trade's (BW-08: so do held war marks)
     }
     if (this.fenced || this.stopping) return 'The server is moving. Try again in a moment.';
     return null;
@@ -1003,7 +1005,8 @@ export class Gateway implements PageWorld, GuideWorld {
     }
     c.characterId = characterId; c.realmId = ch.realmId;
     const rc = this.chars.rulesCharacter(ch); const ctx = MV.ctxFor(this.chars.SF, rc);
-    rc.quests = cleanQuests(this.world.quests, ch.quests);   // MP-05-10: the saved quest state, the build's quests only
+    rc.quests = cleanQuests(this.world.quests, ch.quests);
+    rc.wo = cleanWorkOrders((ch as any).workOrders);   // QA-013: the hour each craft's work order was taken (saved with the order item)   // MP-05-10: the saved quest state, the build's quests only
     const { actor, resumed: inWorld } = this.world.add({ characterId, accountId: c.accountId, realmId: ch.realmId, ctx, stam: ch.vitals.stam, greenhand, guide,
       ch: rc, hp: ch.vitals.hp, mana: ch.vitals.mana, ghost: !!ch.ghost, bound: ch.boundShrine, pets: ch.pets, law: (ch as any).law,
       position: ch.position, info: { characterId, name: ch.name, body: ch.body, appearance: ch.appearance, title: ch.title, town: ch.startingTown, equip: wornOf(ch) } });

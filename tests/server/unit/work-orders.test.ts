@@ -13,7 +13,7 @@ import { loadPopulation, worldClock, CLOCK_EPOCH_MS } from '../../../server/src/
 import { loadEconomy } from '../../../server/src/world/economy';
 import { PURSES } from '../../../server/src/world/purses';
 import { Ledger } from '../../../server/src/world/ledger';
-import { World, type Actor } from '../../../server/src/world/world';
+import { World, cleanWorkOrders, type Actor } from '../../../server/src/world/world';
 
 const ROOT = path.join(__dirname, '..', '..', '..');
 const T = loadTerrain(ROOT); const DATA = loadPopulation(ROOT, T); const SIM = adapter.loadSim(); const ECO = loadEconomy(ROOT, T.hash);
@@ -126,4 +126,22 @@ test('online: refusals (no work at a provisioner, a forged order, another craft\
   const purse = w.pursesOf('realm')!.of(k.post.key); purse.g = 5;
   assert.equal(w.counter('Anvil', { op: 'order', at: k.nid, act: 'fill', item: ord.sid }), null); assert.ok(a.ch.pack.items.includes(ord) && W.done(W.read(ord)), 'complete, waiting for the purse');
   assert.equal(SF.count(a.ch.pack, 'gold'), g0); assert.equal(purse.g, 5);
+});
+
+test('QA-013: the hour is the character\'s, per craft: kept on the character (saved with the order), shared by keepers of one craft, not by alts', () => {
+  const { w, a, k } = beside('Edric Mailwright, armourer'); const now = Date.now(); w.wallNow = () => now;
+  assert.equal(w.counter('Anvil', { op: 'order', at: k.nid, act: 'take' }), null);
+  assert.deepEqual({ ...a.ch.wo }, { smith: W.slot(now) }, 'the hour taken is on the character, so it goes with the order item in one write');
+  const other = [...w.keepers.values()].find(x => x !== k && x.post.kind === 'shop' && W.craftOf(x.post.role) === 'smith')!; assert.ok(other, 'a second smithing keeper');
+  const p = COL.nearestStand(T.world, other.s.x, other.s.y + 1.2, 6)!; a.s.x = p.x; a.s.y = p.y;
+  assert.match(w.counter('Anvil', { op: 'order', at: other.nid, act: 'take' })!, /this hour's work/, 'another keeper of the same craft: the same hour');
+  // a restart: the character comes back from its saved row (a JSON round trip, then cleaned), the hour with it
+  const saved = JSON.parse(JSON.stringify(a.ch.wo)); const b = beside('Edric Mailwright, armourer'); b.w.wallNow = () => now; b.a.ch.wo = cleanWorkOrders(saved);
+  assert.match(b.w.counter('Anvil', { op: 'order', at: b.k.nid, act: 'take' })!, /this hour's work/);
+  b.w.wallNow = () => now + W.SLOT_MS; assert.equal(b.w.counter('Anvil', { op: 'order', at: b.k.nid, act: 'take' }), null, 'the next hour');
+  // an alt is its own character (the per-character limit is the design)
+  const alt = beside('Edric Mailwright, armourer'); alt.w.wallNow = () => now; assert.equal(alt.w.counter('Anvil', { op: 'order', at: alt.k.nid, act: 'take' }), null);
+  // what a saved row may hold
+  assert.deepEqual({ ...cleanWorkOrders({ smith: 5, tailor: -1, carpenter: 1.5, Bad: 3, toString: 4, x: '7' }) }, { smith: 5 });
+  assert.equal(cleanWorkOrders({ toString: 4 }).toString, undefined, 'no inherited or odd keys'); assert.deepEqual({ ...cleanWorkOrders([1]) }, {}); assert.deepEqual({ ...cleanWorkOrders('x') }, {});
 });

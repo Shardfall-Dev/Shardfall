@@ -12,19 +12,19 @@ import { quarantined } from '../world/integrity';
 import GH = require('../../../shared/greenhand');   // the Greenhand standing (docs/design/GREENHAND.md)
 
 export const CHAR_COLUMNS = `id, realm_id, name, body, appearance, str, dex, int, stat_locks, skills, skill_pool, template, starting_town, bound_shrine, ghost,
-  hp, stam, mana, position, hotbar, pets, quests, ignores, law, rules_version, state_version, created_at, updated_at, last_played_at, deleted_at, purge_after`;
+  hp, stam, mana, position, hotbar, pets, quests, ignores, law, work_orders, rules_version, state_version, created_at, updated_at, last_played_at, deleted_at, purge_after`;
 
 export function publicCharacter(r: any, rules: RulesApi, items?: any[]) {
   const out: any = { id: r.id, realmId: r.realm_id, name: r.name, body: r.body, appearance: r.appearance, stats: { str: r.str, dex: r.dex, int: r.int },
     statLocks: r.stat_locks, skills: r.skills, skillPool: r.skill_pool, template: r.template, startingTown: r.starting_town, startingTownName: rules.townName(r.starting_town),
-    boundShrine: r.bound_shrine, vitals: { hp: r.hp, stam: r.stam, mana: r.mana }, ghost: !!r.ghost, position: r.position, hotbar: r.hotbar, pets: r.pets ?? [], quests: r.quests ?? {}, ignores: r.ignores ?? [], law: r.law ?? {}, rulesVersion: r.rules_version, stateVersion: r.state_version,
+    boundShrine: r.bound_shrine, vitals: { hp: r.hp, stam: r.stam, mana: r.mana }, ghost: !!r.ghost, position: r.position, hotbar: r.hotbar, pets: r.pets ?? [], quests: r.quests ?? {}, ignores: r.ignores ?? [], law: r.law ?? {}, workOrders: r.work_orders ?? {}, rulesVersion: r.rules_version, stateVersion: r.state_version,
     title: rules.title({ skills: r.skills }), createdAt: r.created_at, lastPlayedAt: r.last_played_at, deletedAt: r.deleted_at, purgeAfter: r.purge_after };
   if (items) out.items = items.map(i => ({ id: i.id, container: i.container, slot: i.slot, position: i.position, itemDef: i.item_def, name: rules.itemName(i.item_def), qty: i.qty, props: i.props, stateVersion: i.state_version }));
   return out;
 }
 
 export type ItemRow = { id: string; container: string; slot: string | null; position: number; item_def: string; qty: number; props: Record<string, unknown> };
-export type Progress = { hp: number; mana: number; ghost: boolean; skills: any; str: number; dex: number; int: number; quests?: unknown; law?: unknown; pets?: unknown };   // pets: UOR-5a, a stable's fee and the pet rows in one write   // law: MP-07-01, the PvP law row with the items
+export type Progress = { hp: number; mana: number; ghost: boolean; skills: any; str: number; dex: number; int: number; quests?: unknown; law?: unknown; pets?: unknown; wo?: unknown };   // wo: QA-013, the work orders' hours taken with the order item   // pets: UOR-5a, a stable's fee and the pet rows in one write   // law: MP-07-01, the PvP law row with the items
 
 export class Characters {
   /* BW-03: the live banner registry (World.bannerHolds), asked before the saved row, which can lag a moment behind an oath */
@@ -277,6 +277,7 @@ export class Characters {
       [characterId, Math.max(0, progress.hp), Math.max(0, progress.mana), progress.ghost, JSON.stringify(progress.skills), progress.str, progress.dex, progress.int]);
     if (progress && progress.quests && typeof progress.quests === 'object') await c.query('update game.characters set quests = $2::jsonb where id = $1 and deleted_at is null', [characterId, JSON.stringify(progress.quests)]);   // MP-05-10: accepted / claimed with the items it gave and took
     if (progress && Array.isArray(progress.pets)) await c.query('update game.characters set pets = $2::jsonb where id = $1 and deleted_at is null', [characterId, JSON.stringify(progress.pets)]);   // UOR-5a: a pet stabled or claimed with the fee it cost
+    if (progress && progress.wo && typeof progress.wo === 'object' && !Array.isArray(progress.wo)) await c.query('update game.characters set work_orders = $2::jsonb where id = $1 and deleted_at is null', [characterId, JSON.stringify(progress.wo)]);   // QA-013: the hour an order was taken, with the order
     if (progress && progress.law && typeof progress.law === 'object') await c.query('update game.characters set law = $2::jsonb where id = $1 and deleted_at is null', [characterId, JSON.stringify(progress.law)]);   // MP-07-01: a crime or a murder count with the death, the take or the theft that brought it
   }
   private async writeItems(c: Tx, characterId: string, rows: ItemRow[]) {

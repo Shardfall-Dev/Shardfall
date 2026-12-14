@@ -210,6 +210,13 @@ export interface CounterCmd { op: string; at: number; itemDef?: string; item?: s
 export interface Trade { characterId: string; op: string; keeper: string; itemDef?: string; qty?: number; gold?: number }
 /* MP-01-04: the answer to a command that threw and was put back, and the error when even that failed */
 export const COMMAND_UNDONE = 'Something went wrong on the server. Nothing was changed.';
+/* QA-013: a character's saved work-order hours read back from the database ({ craft: SF.WORK.slot }): only the known shape, a few
+   crafts (anything else is dropped; an unknown craft is never asked for) */
+export function cleanWorkOrders(raw: unknown): Record<string, number> {
+  const out: Record<string, number> = Object.create(null); if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return out;
+  for (const [c, v] of Object.entries(raw as Record<string, unknown>).slice(0, 8)) if (/^[a-z]{1,16}$/.test(c) && Number.isSafeInteger(v) && (v as number) >= 0) out[c] = v as number;
+  return out;
+}
 export class UndoFailed extends Error { constructor(public characterId: string, public cause: unknown) { super('a command could not be undone for ' + characterId + ': ' + ((cause as Error)?.message || cause)); } }
 /* MP-02-06 — an item taken off the ground by a character whose write has not committed yet (World.taken): where it lay, as the
    saved ground row has it, and the part taken (a copy, with the ground stack's id and the quantity taken) */
@@ -7463,25 +7470,26 @@ export class World {
   /* ---------- SBX-3: crafting work orders (docs/design/WORK_ORDERS.md; the rules are src/workorders.js SF.WORK) ----------
      A shop keeper who works a craft offers the hour's order (SF.WORK.offer: the character, the craft, its skill and the hour, so the
      page shows exactly what the server gives). counter { op: 'order', act: 'take' } puts it in the backpack as a work_order item
-     (once an hour per craft and character: woTaken, kept in memory; a restart may offer an hour's order again, which is harmless);
+     (once an hour per craft and character: ch.wo { craft: the hour taken }, saved with the order item in the character's one write
+     (game.characters.work_orders, QA-013), so a restart within the hour does not offer the hour's order again);
      act 'fill' with the order's item id hands in what fits from the backpack and, once complete, pays it from the keeper's purse
      (D-03: a short purse keeps the order waiting) with one reward item. Confirmed after commit; the pay is journaled 'work_order'. */
   private orderMoves: ItemMove[] = [];
-  private readonly woTaken = new Map<string, number>();   // characterId|craft → the hour (SF.WORK.slot) last taken
+  private woTaken(a: Actor, c: string): number | undefined { const t = a.ch && a.ch.wo; return t && Object.prototype.hasOwnProperty.call(t, c) ? t[c] : undefined; }   // the hour (SF.WORK.slot) this craft's order was last taken
   private orderView(a: Actor, post: Post) {
     const W = this.SF.WORK, c = W && post.kind === 'shop' ? W.craftOf(post.role) : null; if (!c || !a.ch) return null;
     const now = this.wallNow(), o = W.offer(a.characterId, c, this.SF.sv(a.ch, W.CRAFTS[c].skill), now);
-    return { craft: c, offer: o, why: W.takeRefusal(o, this.woTaken.get(a.characterId + '|' + c), now) };
+    return { craft: c, offer: o, why: W.takeRefusal(o, this.woTaken(a, c), now) };
   }
   private orderCounter(a: Actor, k: Keeper, cmd: CounterCmd): string | null {
     this.orderMoves = [];
     const SF = this.SF, W = SF.WORK, post = k.post, c = W && post.kind === 'shop' ? W.craftOf(post.role) : null;
     if (!c) return 'This keeper has no work to give.';
-    const ch = a.ch, now = this.wallNow(), key = a.characterId + '|' + c; let line: string, gold = 0;
+    const ch = a.ch, now = this.wallNow(); let line: string, gold = 0;
     if (cmd.act === 'take') {
-      const o = W.offer(a.characterId, c, SF.sv(ch, W.CRAFTS[c].skill), now), why = W.takeRefusal(o, this.woTaken.get(key), now); if (why) return why;
+      const o = W.offer(a.characterId, c, SF.sv(ch, W.CRAFTS[c].skill), now), why = W.takeRefusal(o, this.woTaken(a, c), now); if (why) return why;
       const r = W.take(ch.pack, o, SF.EQ.capFor(ch)); if (!r.ok) return r.reason;
-      this.woTaken.set(key, o.slot); this.orderMoves = [{ def: 'work_order', qty: 1, to: a.characterId }]; line = W.LINES.take;
+      (ch.wo || (ch.wo = {}))[c] = o.slot; this.orderMoves = [{ def: 'work_order', qty: 1, to: a.characterId }]; line = W.LINES.take;
     } else if (cmd.act === 'fill') {
       const it = cmd.item ? findSid(ch.pack.items, cmd.item) : null; if (!it) return 'That order is not in your backpack.';
       const purse = this.pursesOf(k.realmId)!.of(post.key);
@@ -7836,7 +7844,7 @@ export class World {
     if (bank + pack < r.fee) return `That advert costs ${r.fee} gold, from your bank or your pack.`;
     const fromBank = Math.min(bank, r.fee), fromPack = r.fee - fromBank;
     if ((fromBank && !SF.removeQty(ch.bank, 'gold', fromBank)) || (fromPack && !SF.removeQty(ch.pack, 'gold', fromPack))) throw new Error('herald: counted gold could not be taken');   // put back by World.command
-    const ad = HERALD.hire(H, { town, who: a.accountId, by, text: r.text, hours: r.hours, now }), crier = rl.criers.find(c => c.town === town);
+    const ad = HERALD.hire(H, { town, who: a.accountId, by, text: r.text, hours: r.hours, now, pending: a.characterId }), crier = rl.criers.find(c => c.town === town);
     try {
       this.inventoryChanged(a, true);
       refresh(`"Paid," says the clerk. ${crier ? crier.f.d.name.split(',')[0] : 'The crier'} will cry your words for ${r.hours} hour${r.hours === 1 ? '' : 's'}.`);
@@ -7844,6 +7852,10 @@ export class World {
     } catch (e) { HERALD.cancel(H, ad.id, a.accountId, true); throw e; }   // the gold comes back with the snapshot; the advert must not stay
     return null;
   }
+  /* QA-018 (campaign H): does this character's next write carry its realm's herald row (an advert it paid for that the database does
+     not hold yet)? Then the fee and the advert go in one transaction, as a guild charter's gold and guild row do (the gateway). */
+  heraldDue(characterId: string): boolean { for (const H of this.heraldBooks.values()) if (HERALD.pendingFor(H, characterId)) return true; return false; }
+  heraldSaved(characterId: string) { for (const H of this.heraldBooks.values()) HERALD.settled(H, characterId); }
   /* a Game Master reads or removes (gm/heralds.ts): every advert of the realm with its author's account, or one taken down */
   gmHeralds(realmId: string) { return this.heraldOf(realmId).ads.map(p => ({ id: p.id, town: p.town, at: p.at, exp: p.exp, text: p.text, by: p.by, account: p.who })); }
   gmHeraldRemove(realmId: string, id: number) { const r = HERALD.cancel(this.heraldOf(realmId), id, '', true); return r.ok ? r.ad : null; }
