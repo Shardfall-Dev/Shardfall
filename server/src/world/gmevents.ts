@@ -83,9 +83,10 @@ export class GmEvents {
   herald(e: GmEvent, o: { herald?: string; name?: string; line: string; every?: number; x: number; y: number }): R<GmHerald> {
     const line = cleanLine(o.line, GM_EVENT.lineMax); if (!line) return no('Write the herald\'s line.', 'bad_request');
     const every = o.every ? Math.max(GM_EVENT.everyMin, Math.min(GM_EVENT.everyMax, Math.floor(o.every))) : 0, now = this.host.now();
-    let h = o.herald ? e.heralds.get(o.herald) : undefined;
+    let h = o.herald ? e.heralds.get(o.herald) : undefined, placed = false;
     if (o.herald && !h) return no('That event has no such herald.', 'not_found');
     if (!h) {
+      placed = true;
       if (e.heralds.size >= GM_EVENT.heraldsMax) return no(`An event has at most ${GM_EVENT.heraldsMax} heralds.`, 'too_many');
       if (!this.host.standFolk(e.realm, o.x, o.y)) return no('Nobody can stand there.', 'no_room');
       const n = ++e.seq.h, id = 'h' + n, nm = cleanName(o.name, GM_EVENT.nameMax) || 'the herald';
@@ -93,7 +94,9 @@ export class GmEvents {
       f.act = f.doing = 'cry'; f.sent = 'cry|cry'; f.s.x = o.x; f.s.y = o.y; f.s.sect = 2;
       h = { id, f, line, every, next: Infinity, said: 0 }; e.heralds.set(id, h); this.host.place(f);
     }
-    h.line = line; h.every = every; h.next = now;   // said at the next second's step: a new herald is known to those in view by then
+    /* a herald already standing says it at the next step; a new one a second later (#499 CI: World.step runs this step before the
+       interest pass of the same tick, so the step right after placing could cry the line before anyone had the herald in view) */
+    h.line = line; h.every = every; h.next = placed ? now + 1 : now;
     return { ok: true, v: h };
   }
   heraldGone(e: GmEvent, herald: string): R<true> {

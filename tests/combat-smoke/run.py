@@ -30,6 +30,7 @@ EXPECT = {
                 'riposteAfter': {'parried': True, 'playerHurt': True, 'wrenHurt': True}, 'riposteAfterSim': {'ripostes': 1, 'hurtA': True, 'hurtB': True},
                 'poisonClock': {'liveTicks': 3, 'simTicks': 3, 'charges': 45},
                 'lethalPrimary': {'parried': True, 'defenderDown': True, 'attackerHp': 1, 'riposteArmed': False}, 'lethalPrimarySim': {'winner': 'A', 'ripostes': 0, 'dmgB': 0}},
+  'wardproc.js': {'wardProcs': {'weapons': True, 'bad': []}},
   'flask.js': {'valid': {'aimed': True, 'flasks': 2, 'booms': 1, 'hurt': True, 'cdSet': True, 'gapSet': True, 'aimCleared': True},
                'noItem': {'flasks': 0, 'booms': 0, 'hurt': False, 'cd': 0, 'gap': 0, 'aimCleared': True},
                'cooldown': {'flasks': 2, 'booms': 0, 'hurt': False}, 'gap': {'flasks': 2, 'booms': 0, 'hurt': False}, 'ghost': {'flasks': 2, 'booms': 0, 'hurt': False, 'aimCleared': True},

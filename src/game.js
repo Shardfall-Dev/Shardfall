@@ -766,7 +766,7 @@ function killMon(m, src, hx) {
   if (!drill && m.kind === 'mon') { const xi = SF.MAGIC_LOOT.tierDrop(d, R); if (xi) cont.items.push(xi); }   // UOR-7: one more magic item now and then, by the creature's tier
   if (!drill && m.kind === 'mon' && SF.RARES) { const ri = SF.RARES.kill(m.type, d, R, typeof hwOn === 'function' && hwOn()); if (ri) cont.items.push(ri); }   // SBX-9: now and then a rare decoration (src/furniture.js SF.RARES)
   if (m.sp && m.sp.cem && !drill) cemLoot(cont, m);   // a town cemetery's first loot (src/cemeteries.js)
-  if (!drill && (d.boss || d.diff >= 75) && R() < (d.boss ? 1 : .15)) cont.items.push(newTreasureMap(d.boss ? 4 + (R() < .5 ? 1 : 0) : 1 + Math.floor(R() * 3)));   // treasure maps from strong foes
+  if (!drill && (d.boss || d.diff >= 75) && R() < (d.boss ? 1 : .15)) { const m = newTreasureMap(d.boss ? 4 + (R() < .5 ? 1 : 0) : 1 + Math.floor(R() * 3)); if (m) cont.items.push(m); }   // treasure maps from strong foes
   if (m.purse && !drill) cont.items.push(SF.newItem('gold', m.purse));
   const corpse = addEnt({ kind: 'corpse', mon: m.type, sect: m.sect || 0, t0: GT, killer: src ? (src === P ? P.name : src.name || (MON[src.type] || {}).n || null) : null, killKind: src && src.kind, byP: !!mine, name: d.n + ' remains', x: m.x, y: m.y, cont, expires: GT + (d.boss ? 600 : 240), skinned: !d.skin, gear: d.scout ? gearSnapOf(m) : null, vari: m.vari });
   if (corpse && src && src.adv && !m.pHit) { corpse.advKill = src.actorId; src.adv.rec.kills++; ADV.stats.kills++; }   // its own kill: it may loot it (src/adventurers.js)
@@ -1228,7 +1228,7 @@ function update(dt) {
     // health: slow out-of-combat recovery, faster when fed
     if (!inCombat() && !P.poison) P.hp = Math.min(SF.maxHp(P), P.hp + (P.fed > GT ? 1 : .1) * dt);
     if (P.poison && GT >= P.poison.next) { P.poison.next = GT + SF.POISON_GAP; damagePlayer(SF.POISON[P.poison.tier], null, 'poison'); if (P.poison && --P.poison.ticks <= 0) P.poison = null; }
-  }
+  } else stairStep();   // a ghost still takes stairs (QA #506)
   procTick(); lawTick(); advWorldTick(); npcdTick(); ambTick(); rlTick(dt); navTick(); ecoTick(); bdTick(dt);   /* UOR-1d: an escorted traveller walks your trail (src/boards-ui.js) */ const aiT0 = DEV.on ? performance.now() : 0;
   const dzEp = tierBegin();   // dozing tier C actors are skipped with a few compares (src/tiers.js)
   for (const e of ents.slice()) {                                    // every actor is driven by its controller; corpses are objects that decay
@@ -2146,11 +2146,66 @@ function springBox(b) { snd('trap.spring', { key: 'P' }); damagePlayer(Math.max(
    Herding, Inscription, Snooping, Spirit Speak, Taste Identification; plus magic loot for Item Identification ================= */
 /* magic loot: some rare drops and the best chest finds carry a hidden property (SK.rollMagic); Item Identification names it */
 function magicLoot(it, lvlMax, chance) { if (!it || R() >= chance) return it; SF.MAGIC_LOOT.enchant(it, lvlMax, R); return it; }   // UOR-7: properties, durability, slayers, charges
-/* a treasure map points at open, walkable wilderness away from towns (deterministic from the map's own seed) */
+/* a treasure map points at open, walkable wilderness away from towns (deterministic from the map's own seed). QA-025/026 (#506), as
+   the server's treasure.ts spotFault: never a stair, a doorway, an upper storey or a house, and only ground that joins the walkable
+   world (TMAP_ROOM tiles: the world's sealed cliff plateaus and islets are at most 318, its smallest town ground 8,518; about 1 map in
+   1,000 pointed at a plateau nobody could walk to). When 400 tries fail every tile is scanned in order from a start the same stream
+   picks; null (no map) when the world has no spot at all, never the old unchecked (300, 300). */
+const TMAP_ROOM = 1000; let TMAP_ROOMY = null;   // per tile: 0 unknown, 1 joins the walkable world, 2 sealed
+function tmapRoomy(x, y) {
+  const M = TMAP_ROOMY || (TMAP_ROOMY = new Uint8Array(W * H)), k0 = y * W + x; if (M[k0]) return M[k0] === 1;
+  const st = (tx, ty) => tx >= 0 && ty >= 0 && tx < W && ty < H && canStand({ kind: 'player' }, tx + .5, ty + .5);
+  if (!st(x, y)) return false;
+  const seen = new Set([k0]), q = [k0];
+  while (q.length && seen.size < TMAP_ROOM) { const k = q.pop(), cx = k % W, cy = (k - cx) / W;
+    for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const nx = cx + dx, ny = cy + dy, nk = ny * W + nx; if (seen.has(nk) || !st(nx, ny)) continue;
+      if (M[nk] === 1) { for (const j of seen) M[j] = 1; return true; } seen.add(nk); q.push(nk); } }
+  const v = seen.size >= TMAP_ROOM ? 1 : 2; for (const j of seen) M[j] = v; return v === 1;
+}
+function tmapFault(x, y) {
+  if (!Number.isInteger(x) || !Number.isInteger(y) || x < 0 || y < 0 || x >= W || y >= H) return 'edge';
+  const t = tAt(x, y); if (BLK[t] || t === T.WA || !canStand(P, x + .5, y + .5)) return 'stand';
+  if (STAIRS.some(o => Math.floor(o.x) === x && Math.floor(o.y) === y)) return 'stair';
+  if (levelAt(x, y) || (typeof storeyOf === 'function' && storeyOf(x, y))) return 'pocket';
+  if (protAt(x + .5, y + .5)) return 'prot';
+  if (DOORK.has(y * W + x)) return 'door';
+  if (typeof HO !== 'undefined' && HO.list.some(h => hoRects(h).some(r => x + 1 > r[0] && x < r[2] && y + 1 > r[1] && y < r[3]))) return 'house';
+  if (!tmapRoomy(x, y)) return 'sealed';
+  return '';
+}
+/* QA-026: why a chest standing at (x, y) cannot stay (treasure.ts chestFault): ground no one may stand on, a stair, a doorway. Town
+   ground or an islet leave it be: a wreck's chest comes ashore beside its angler, wherever that is. */
+function tmapChestFault(x, y) {
+  if (!Number.isInteger(x) || !Number.isInteger(y) || x < 0 || y < 0 || x >= W || y >= H) return 'edge';
+  const t = tAt(x, y); if (BLK[t] || t === T.WA || !canStand(P, x + .5, y + .5)) return 'stand';
+  if (STAIRS.some(o => Math.floor(o.x) === x && Math.floor(o.y) === y)) return 'stair';
+  if (DOORK.has(y * W + x)) return 'door';
+  return '';
+}
+function tmapSpot(seed) {
+  const rng = mulberry(seed);
+  for (let k = 0; k < 400; k++) { const x = Math.floor(rng() * W), y = Math.floor(rng() * H); if (!tmapFault(x, y)) return { x, y }; }
+  const N = W * H, start = Math.floor(rng() * N);
+  for (let i = 0; i < N; i++) { const k = (start + i) % N, x = k % W, y = (k - x) / W; if (!tmapFault(x, y)) return { x, y }; }
+  return null;
+}
+/* QA-026: the nearest spot to (x, y) that keeps the rules, ring by ring (treasure.ts nearestSpot) */
+function tmapNearest(x, y, maxR) {
+  for (let r = 0; r <= (maxR || 40); r++) { let best = null, bd = Infinity;
+    for (let ty = y - r; ty <= y + r; ty++) for (let tx = x - r; tx <= x + r; tx++) { if (Math.max(Math.abs(tx - x), Math.abs(ty - y)) !== r) continue; const d = Math.hypot(tx - x, ty - y); if (d >= bd || tmapFault(tx, ty)) continue; best = { x: tx, y: ty }; bd = d; }
+    if (best) return best; }
+  return null;
+}
 function newTreasureMap(lvl) {
-  const it = SF.newItem('tmap', 1, { level: lvl, seed: Math.floor(R() * 1e9) }); const rng = mulberry(it.seed);
-  for (let k = 0; k < 400; k++) { const x = Math.floor(rng() * W), y = Math.floor(rng() * H); if (BLK[tAt(x, y)] || tAt(x, y) === T.WA || protAt(x + .5, y + .5) || levelAt(x, y) || !canStand(P, x + .5, y + .5)) continue; it.tx = x; it.ty = y; break; }
-  if (it.tx === undefined) { it.tx = 300; it.ty = 300; } return it;
+  const seed = Math.floor(R() * 1e9), at = tmapSpot(seed); if (!at) return null;
+  return SF.newItem('tmap', 1, { level: lvl, seed, tx: at.x, ty: at.y });
+}
+/* QA-026: a decoded map whose spot no longer keeps the rules (your house built over it) points at the nearest spot that does */
+function tmapRepoint(it) {
+  if (!it.decoded || it.dug || !tmapFault(it.tx, it.ty)) return false;
+  const at = tmapNearest(it.tx, it.ty, 40); if (!at) return false;
+  it.tx = at.x; it.ty = at.y; P.pack.ver++; P.cx.pins = (P.cx.pins || []).filter(p => p.k !== 'tmap:' + it.uid); P.cx.pins.push({ k: 'tmap:' + it.uid, n: `Treasure (level ${it.level})`, x: it.tx, y: it.ty });
+  log(`The ground the map showed has changed. It now shows a spot near ${it.tx}, ${it.ty}, pinned on your map.`, '#ffe08a'); return true;
 }
 Object.assign(ABIL, {
   armslore: { n: 'Arms Lore', cd: 1, fn: () => { const w = P.equip.weapon || P.equip.chest; if (w) return itemSkill('armslore', w.uid, true); log('Choose a weapon or piece of armor in your backpack (Arms Lore).'); openPanel('bag'); } },
@@ -2224,6 +2279,7 @@ function campTick() {
 }
 /* ---- Cartography: drawing maps is crafting (station: anywhere, a mapmaker's pen); treasure maps decode, then you dig ---- */
 ITEM_SKILL.decode = it => {
+  if (it.decoded && !it.dug && tmapRepoint(it)) return;
   if (it.decoded) return log(`The map shows a spot near ${it.tx}, ${it.ty}. It is pinned on your map.`);
   if (!SF.count(P.pack, 'mappen')) return log('You need a mapmaker\'s pen to decode a map.', '#ffb070');
   const w = SKD.tmapWindow(it.level || 1); if (sv('cartography') < w[0]) return log(`You cannot make anything of this level ${it.level} map yet.`, '#ffb070');
@@ -2234,10 +2290,12 @@ function digUse() {
   const it = P.pack.items.find(i => i.id === 'tmap' && i.decoded && !i.dug && Math.hypot(i.tx + .5 - P.x, i.ty + .5 - P.y) <= 3);
   if (!it) return log('You are not near the spot on any decoded map.', '#ffb070');
   if (!SF.count(P.pack, 'pickaxe') && !(P.equip.weapon && P.equip.weapon.id === 'pickaxe')) return log('You need a pickaxe to dig.', '#ffb070');
+  if (tmapRepoint(it)) return;   // QA-026
   P.task = { kind: 'dig', map: it, label: 'Digging', t0: GT, t1: GT + 3, still: true, x0: P.x, y0: P.y };
 }
 const TMAP_TRAP = [0, 30, 45, 60, 75, 90];   // a dug chest's trap by map level
 function treasureUp(it) {
+  if (tmapFault(it.tx, it.ty) && !CHESTS.has(it.ty * W + it.tx)) return log('The ground here has changed. Read the map again.', '#ffb070');   // QA-026: never a chest where none may stand
   const lvl = it.level || 1, tier = lvl >= 3 ? 2 : 1, x = it.tx, y = it.ty; it.dug = true; P.pack.ver++;
   const under = tAt(x, y); tSet(x, y, T.CH); const c = { x, y, tier, open: false, refill: 0, treasure: lvl, under, trap: TMAP_TRAP[lvl], trapSeen: false };
   CHESTS.set(y * W + x, c);   // saved by treasureSave (v0.61.3: every dug chest, with its trap; was one P.cx.tchest)
@@ -2246,7 +2304,7 @@ function treasureUp(it) {
 }
 function treasureLoot(c) { const cont = chestLoot(c.tier), g = SKD.TMAP_GOLD[c.treasure]; cont.items.push(SF.newItem('gold', rnd(g[0], g[1]))); for (let i = 0; i < c.treasure; i++) { const id = pick(['kryss', 'battleaxe', 'spear', 'mace', 'waraxe', 'chain_tunic', 'plate_arms', 'kite_shield', 'closed_helm'].concat(SF.WEAPON_NEW)); const it = lootItem(id, 1, rnd(70, 100)); magicLoot(it, c.treasure, .8); cont.items.push(it); }
   { const xi = SF.MAGIC_LOOT.treasureExtra(c.treasure, R); if (xi) cont.items.push(xi); }   // UOR-7
-  if (R() < .3) cont.items.push(newTreasureMap(Math.min(5, c.treasure + 1)));
+  if (R() < .3) { const m = newTreasureMap(Math.min(5, c.treasure + 1)); if (m) cont.items.push(m); }
   if (SF.RARES) { const ri = SF.RARES.treasure(c.treasure, R); if (ri) cont.items.push(ri); }   // SBX-9: a rare decoration in the hoard, now and then
   return cont; }
 /* ---- Forensic Evaluation ---- */
@@ -2302,7 +2360,7 @@ function lootItem(id, q, pct) { if (SF.EQ.isGear(id)) { const it = SF.EQ.make(id
 function chestLoot(tier) { const c = SF.newContainer('chest'); const add = (id, a, b) => { const q = rnd(a, b); if (q > 0) c.items.push(lootItem(id, q, rnd(70, 100))); };
   if (tier === 0) { add('gold', 15, 40); add('bandage', 2, 5); add(pick(Object.values(SF.REAGENT)), 2, 5); }
   if (tier === 1) { add('gold', 40, 90); add('draught', 0, 1); add('ironbar', 1, 2); add('lockpick', 1, 3); add(pick(Object.values(SF.REAGENT)), 3, 6); }
-  if (tier === 2) { add('gold', 100, 200); add('bellshard', 1, 2); add('draught', 1, 2); if (R() < .35) add(pick(['chain_tunic', 'glaive', 'crossbow', 'studded_tunic', 'kryss', 'battleaxe', 'spear', 'norse_helm', 'kite_shield', 'ringmail_leggings']), 1, 1); for (const it of c.items) magicLoot(it, 3, .5); if (R() < .2) c.items.push(newTreasureMap(1 + Math.floor(R() * 2))); }
+  if (tier === 2) { add('gold', 100, 200); add('bellshard', 1, 2); add('draught', 1, 2); if (R() < .35) add(pick(['chain_tunic', 'glaive', 'crossbow', 'studded_tunic', 'kryss', 'battleaxe', 'spear', 'norse_helm', 'kite_shield', 'ringmail_leggings']), 1, 1); for (const it of c.items) magicLoot(it, 3, .5); if (R() < .2) { const m = newTreasureMap(1 + Math.floor(R() * 2)); if (m) c.items.push(m); } }
   if (tier >= 1) { const xi = SF.MAGIC_LOOT.chestExtra(tier, R); if (xi) c.items.push(xi); }   // UOR-7: now and then a wand, a charged ring or a magic piece
   if (SF.RARES) { const ri = SF.RARES.chest(tier, R); if (ri) c.items.push(ri); }   // SBX-9: a deep chest's rare decoration, now and then
   return c; }
@@ -2316,7 +2374,10 @@ function treasureLoad(cx, rows) {
   const live = new Set(); for (const r of rows || []) if (Array.isArray(r) && r[1] > 0) live.add(+r[0]);
   for (const t of list) { if (!t || !Number.isInteger(t.x) || !Number.isInteger(t.y) || t.x < 0 || t.y < 0 || t.x >= W || t.y >= H || !(t.lvl >= 1 && t.lvl <= 5)) continue;
     const k = t.y * W + t.x; if (t.opened && !live.has(k)) continue; const was = CHESTS.get(k); if (was && !was.treasure) continue;
-    tSet(t.x, t.y, T.CH); CHESTS.set(k, { x: t.x, y: t.y, tier: t.tier === 2 ? 2 : 1, open: false, refill: 0, treasure: t.lvl, under: Number.isFinite(t.under) ? t.under : T.G, trap: Math.max(0, +t.trap || 0), trapSeen: !!t.trapSeen }); }
+    let x = t.x, y = t.y, under = Number.isFinite(t.under) ? t.under : T.G;
+    if (!t.opened && !was && tAt(x, y) !== T.CH && tmapChestFault(x, y)) {   // QA-026 (#506): the world changed under an unopened chest (water, a wall, a stair, a doorway): it moves to the nearest spot that keeps a map's rules, never lost
+      const at = tmapNearest(x, y, 200); if (!at || CHESTS.has(at.y * W + at.x)) continue; x = at.x; y = at.y; under = tAt(x, y); }
+    tSet(x, y, T.CH); CHESTS.set(y * W + x, { x, y, tier: t.tier === 2 ? 2 : 1, open: false, refill: 0, treasure: t.lvl, under, trap: Math.max(0, +t.trap || 0), trapSeen: !!t.trapSeen }); }
 }
 /* SF-QA-011/013: the one physical opening of a locked chest's lid, whatever undid the lock (a picked lock, or Open Seal and then
    Interact). The loot is rolled once and never again while the chest stays open; an armed ordinary trap fires once, before anything
@@ -2345,14 +2406,17 @@ function interactExtra() {
 /* v0.68.1: who takes the stairs with you, chosen where you stand before you move: your own pets close by (6 m, in sight) that are
    following or fighting for you. A pet told to Stay, a rooted one, or one left further away stays where it is. */
 function stairFollowers() { return ents.filter(p => p.kind === 'pet' && !p.gone && !p.dead && p.order !== 'stay' && !(p.rooted > GT) && dist(p, P) <= 6 && los(P, p)); }
-function worldTick(dt) {
-  if (typeof shipsTick === 'function') shipsTick(dt);   // player ships sail and carry everyone aboard (src/ships.js)
-  if (typeof hoTick === 'function') hoTick();   // MP-08h-08: the offline house's visits, upkeep and fall (src/housing-offline.js)
-  // stairs between the surface and the Sunken Bell levels
+/* stairs between the surface and the dungeon levels (and a house stair). A ghost takes them too, as the server's step does (shared/movement.js), so a ghost can walk out of a dungeon. */
+function stairStep() {
   const tx = Math.floor(P.x), ty = Math.floor(P.y), t = tAt(tx, ty);
   const hs = STOREY_STAIRK.size ? STOREY_STAIRK.get(ty * W + tx) : null;   // a house stair (src/storeys.js): no fade, you keep your target
   if ((t === T.SD || t === T.SU || hs) && GT > (P.stairCd || 0)) { const s = hs || STAIRS.find(o => o.x === tx && o.y === ty); if (s && hs) { P.stairCd = GT + .8; const fol = stairFollowers(); P.x = s.to.x; P.y = s.to.y; const placed = [P]; for (const p of fol) { const sp = landingSpot(P, { x: P.x, y: P.y }, p, placed) || { x: P.x, y: P.y }; p.x = sp.x; p.y = sp.y; placed.push(p); } }
     else if (s) { P.stairCd = GT + 1.5; P.stairT = GT; const fol = stairFollowers(); P.x = s.to.x; P.y = s.to.y; const placed = [P]; for (const p of fol) { const sp = landingSpot(P, { x: P.x - .6, y: P.y + .6 }, p, placed) || { x: P.x, y: P.y }; p.x = sp.x; p.y = sp.y; placed.push(p); } P.armed = false; P.sel = null; FX.push({ k: 'puff', x: P.x, y: P.y, t0: GT, dur: .5 }); log((ZONE_NAME[zoneAt(Math.floor(P.x), Math.floor(P.y))] || 'You climb out') + '.', '#ffe08a'); } }
+}
+function worldTick(dt) {
+  if (typeof shipsTick === 'function') shipsTick(dt);   // player ships sail and carry everyone aboard (src/ships.js)
+  if (typeof hoTick === 'function') hoTick();   // MP-08h-08: the offline house's visits, upkeep and fall (src/housing-offline.js)
+  stairStep();
   // snares
   for (let i = TRAPS.length - 1; i >= 0; i--) { const tr = TRAPS[i]; if (tr.until && GT > tr.until) { TRAPS.splice(i, 1); continue; } if (GT < (tr.armedAt || 0)) continue;
     if (tr.owner !== 'P' && !P.ghost && Math.hypot(tr.x - P.x, tr.y - P.y) < .6) { TRAPS.splice(i, 1); springOnPlayer(); continue; }
@@ -3589,7 +3653,7 @@ const PANELS = {
     return [cap1(c.name), h]; },
   bank: () => { let h = `<div class="note">Bank storage is safe when you die. One account at every bank: the Quay, Mynoc, Vespar, Brackenwold, Moonglen and the camp strongbox.</div>${btn('depgold', 'Deposit all gold', {}, 'ac')}${P.talkTo && npcAvail(P.talkTo) ? gqHere(P.talkTo).map(gqBlock).join('') : ''}<div class="sec">Bank (${SF.count(P.bank, 'gold')} gold)</div>`;
     h += noteRow();   // UOR-1a: write a bank note
-    if (!P.bank.items.length) h += '<p class="note">Empty.</p>'; for (const it of P.bank.items) h += `<div class="row">${rowIcon(it)}<span class="nm">${esc(iname(it))}</span>${it.id === 'bank_note' ? btn('notecash', 'Cash', { u: it.uid }, 'ac') : ''}${btn('wd', 'Withdraw', { u: it.uid })}</div>`;
+    if (!P.bank.items.length) h += '<p class="note">Empty.</p>'; for (const it of P.bank.items) h += `<div class="row">${rowIcon(it)}<span class="nm">${esc(iname(it))}</span>${it.id === 'bank_note' ? btn('notecash', 'Cash', { u: it.uid }, 'ac') : ''}${it.qty > 1 && SF.ITEMS[it.id].stack ? `<input id="bankq-${it.uid}" type="number" inputmode="numeric" min="1" max="${it.qty}" step="1" value="${Math.max(1, Math.floor(it.qty / 2))}" style="width:5em" aria-label="How many to take out">${btn('wd', 'Take', { u: it.uid, part: 1 })}` : ''}${btn('wd', it.qty > 1 ? 'Take all' : 'Withdraw', { u: it.uid })}</div>`;
     h += '<div class="sec">Pack</div>'; for (const it of P.pack.items) if (SF.ITEMS[it.id].trade) h += `<div class="row">${rowIcon(it)}<span class="nm">${esc(iname(it))}</span>${it.id === 'bank_note' ? btn('notecash', 'Cash', { u: it.uid }, 'ac') : ''}${btn('dep', 'Deposit', { u: it.uid })}</div>`;
     for (const s of SF.EQ.SLOT_IDS) { const it = P.equip[s]; if (it && SF.ITEMS[it.id].trade) h += `<div class="row">${rowIcon(it)}<span class="nm">${esc(iname(it))} <span class="note">worn</span></span>${btn('depeq', 'Deposit', { s })}</div>`; }
     return [P.talkTo ? P.talkTo.name : 'Bank', h]; },
@@ -3675,7 +3739,7 @@ const ACT = {
   depeq: d => { const r = SF.EQ.unequipItem(P, { slot: d.s }); if (!r.ok) return; SF.transfer(P.pack, P.bank, r.uid); questEvent({ type: 'trade', op: 'deposit' }); if (d.s === 'weapon') weaponChanged(); save(); renderPanel(); },
   notewrite: () => { const el = document.getElementById('notegold'), n = el ? Math.floor(+el.value) : 0; const r = SF.writeNote(P.bank, P.pack, n, cap()); if (!r.ok) { log(r.reason, '#ffb070'); return; } NOTE_UI.v = n; questEvent({ type: 'trade', op: 'note' }); log(`The banker writes you a note for ${SF.goldText(n)} gold.`, '#ffe08a'); snd('ui.page'); save(); renderPanel(); },
   notecash: d => { const from = findU(P.pack, d.u) ? P.pack : P.bank, it = findU(from, d.u); const r = SF.cashNote(from, it, P.bank); if (!r.ok) { log(r.reason, '#ffb070'); return; } questEvent({ type: 'trade', op: 'cash' }); log(`The banker cashes your note: ${SF.goldText(r.gold)} gold into your bank.`, '#ffe08a'); snd('loot.coin'); save(); renderPanel(); },
-  wd: d => { const it = findU(P.bank, d.u); if (!it) return; const r = SF.transfer(P.bank, P.pack, it.uid, it.qty, { cap: cap() }); if (!r.ok) log(r.reason, '#ffb070'); else questEvent({ type: 'trade', op: 'withdraw' }); save(); renderPanel(); },
+  wd: d => { const it = findU(P.bank, d.u); if (!it) return; const n = bankTakeQty(it, d); if (n === null) return; const r = SF.transfer(P.bank, P.pack, it.uid, n, { cap: cap() }); if (!r.ok) log(r.reason, '#ffb070'); else questEvent({ type: 'trade', op: 'withdraw' }); save(); renderPanel(); },
   tab: d => { PTAB = d.t; renderPanel(true); snd('ui.page'); },
   buy: d => { const q = mktBuy(P.talkTo, d.id, +d.n, SF.count(P.pack, 'gold')); if (!q.ok) { renderPanel(); return log(q.reason, '#ffb070'); } const p = q.cost; const it = SF.EQ.isGear(d.id) || (SF.WEARABLE(d.id) && !SF.ITEMS[d.id].stack) ? SF.EQ.make(d.id, { origin: 'npc' }) : SF.newItem(d.id, +d.n, SF.ITEMS[d.id].stack ? null : { cond: 100 }); // v0.92: from the keeper's real stock at today's price (src/market.js); v0.68.1: pay first, then check the pack as it will really be (the coins weigh too); both happen or neither does
     const pk = P.pack, order = pk.items.slice(), coins = order.filter(i => i.id === 'gold').map(i => [i, i.qty]);
@@ -3712,6 +3776,14 @@ let ROTOK = false;
    keeper still there and within reach, and for a purchase a whole quantity of something this keeper sells. */
 /* UOR-1a: the bank panel's note writer (offline and online: the same row; online the server writes it) */
 const NOTE_UI = { v: 0 };
+/* #492: part of a stack out of the bank (as a stack split in the pack): the amount typed in the row (bankq-<uid>), or 'all'.
+   null (and a word in the log) for a nonsense amount; the whole stack when it is not a part */
+function bankTakeQty(it, d) {
+  if (!d.part) return it.qty;
+  const el = document.getElementById('bankq-' + it.uid), n = el ? Math.floor(+el.value) : NaN;
+  if (!(n >= 1 && n <= it.qty)) { log('Take between 1 and ' + it.qty + '.', '#ffb070'); return null; }
+  return n;
+}
 function noteRow() {
   const have = SF.count(P.bank, 'gold'), mx = Math.min(SF.NOTE.MAX, have);
   if (mx < SF.NOTE.MIN) return `<p class="note">Bank notes: a banker writes a note for ${SF.goldText(SF.NOTE.MIN)} to ${SF.goldText(SF.NOTE.MAX)} gold from your bank; any banker cashes it back. Your bank needs ${SF.goldText(SF.NOTE.MIN)} gold first.</p>`;
@@ -4996,4 +5068,4 @@ Object.assign(window.__SF, { ACT, dropPile, lootGuard, ghostBody, playerDies, re
 Object.assign(window.__SF, { CEMETERIES, CEM_LOG, CEM_SPAWNS, CEM_LOOT, CEM_LICH_DELAY, cemAt, cemLoot, cemZoneAt, killMon, ecoNight, ENV_SPR }); Object.defineProperty(window.__SF, 'CEMK', { get: () => CEMK });   // town cemeteries (src/cemeteries.js)   // Mynoc's people (src/mynoc-people.js)
 Object.assign(window.__SF, { TIER, TIER_DOZE, tierStep, tierBusy, tierInspect, tierMeasure, ECO_POP, ecoRestore, ecoSpawnKeys, ecoLoad });   // Living World phase 6 (src/tiers.js, src/ecology.js)
 Object.defineProperties(window.__SF, { PICKT: { get: () => PICKT }, TRACKS: { get: () => TRACKS }, TRACKUI: { get: () => TRACKUI } });   // live views (Object.assign would copy a getter's value)
-Object.assign(window.__SF, { skillCheck, skillUse, noteLearn, SKUI, SKLOG, useAbility, ABIL, TASKS, pickTap, tameStart, loreUse, vetStart, feedPet, peaceUse, enticeUse, discordUse, reviveStart, freeSpirit, fighter, provokeStart, provokeUse, stealStart, npcPack, npcPacksSave, NPCPACK, poisonApply, lockUse, untrapUse, stealthUse, hide, finishHide, reveal, trackStart, trackFollow, magicStrike, petLoyaltyTick, petCommand, evalUse, meditate, playMusic, tamedPets, chestTrapRoll, itemSkill, eat, CHESTS, cdLeft, onPlayerMoved, begUse, campUse, lightKindling, makeCamp, forensicUse, herdPick, herdUse, snoopUse, spiritUse, digUse, treasureUp, newTreasureMap, magicLoot, CAMPS, ITEM_SKILL, ghostSpeech, killMon, MG: SF.MAGERY });
+Object.assign(window.__SF, { skillCheck, skillUse, noteLearn, SKUI, SKLOG, useAbility, ABIL, TASKS, pickTap, tameStart, loreUse, vetStart, feedPet, peaceUse, enticeUse, discordUse, reviveStart, freeSpirit, fighter, provokeStart, provokeUse, stealStart, npcPack, npcPacksSave, NPCPACK, poisonApply, lockUse, untrapUse, stealthUse, hide, finishHide, reveal, trackStart, trackFollow, magicStrike, petLoyaltyTick, petCommand, evalUse, meditate, playMusic, tamedPets, chestTrapRoll, itemSkill, eat, CHESTS, cdLeft, onPlayerMoved, begUse, campUse, lightKindling, makeCamp, forensicUse, herdPick, herdUse, snoopUse, spiritUse, digUse, treasureUp, newTreasureMap, tmapFault, magicLoot, CAMPS, ITEM_SKILL, ghostSpeech, killMon, MG: SF.MAGERY });

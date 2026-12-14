@@ -18,6 +18,9 @@ with sync_playwright() as p:
     pg.on('pageerror', lambda e: errs.append(str(e)))
     pg.goto('file://' + f); pg.wait_for_timeout(500); pg.evaluate('localStorage.clear()'); pg.reload(); pg.wait_for_timeout(500)
     pg.evaluate("o => __CC.quick(o)", {'name': 'Mason', 'template': 'warrior'}); pg.wait_for_timeout(1200)
+    # no wanderer may step onto a plot between the judging and the placing (smoke (2) flaked on "Someone or something is standing there"): clear the creatures and townsfolk near it in the same call
+    CLR_JS = """window.__CLR = (x, y) => { const S = __SF; for (const e of S.ents.filter(e => !e.gone && e !== S.P && (e.kind === 'mon' || e.kind === 'npc') && e.role !== 'architect' && Math.abs(e.x - x) < 14 && Math.abs(e.y - y) < 14)) S.rmEnt(e); };"""
+    pg.add_init_script(CLR_JS); pg.evaluate("() => { " + CLR_JS + " }")
     # the architect's window offline: buy a timber cottage deed and a rod from pack and bank
     r = pg.evaluate("""() => { const S = __SF, P = S.P, SF = S.SF, n = S.ents.find(e => e.kind === 'npc' && e.role === 'architect');
       if (!n) return { none: true }; const g0 = SF.count(P.pack, 'gold') + SF.count(P.bank, 'gold'); P.x = n.x + 1; P.y = n.y; S.SF.addItem(P.pack, SF.newItem('gold', 20000)); SF.addItem(P.bank, SF.newItem('gold', 40000));
@@ -31,19 +34,25 @@ with sync_playwright() as p:
     r = pg.evaluate("""() => { const S = __SF, P = S.P, it = P.pack.items.find(i => i.id === 'deed_cottage_timber'); return { btn: S.hsBagBtn(it).includes('Place house') }; }""")
     check(r['btn'], 'the deed shows "Place house" in the backpack offline')
     spot = pg.evaluate("""() => { const S = __SF, HS = SF_HOUSING, m = S.hoMask(), P = S.P, W = S.GW, H = S.GH;
-      const w = { W, H, mask: m, houses: [] }; const cx = Math.round(P.x), cy = Math.round(P.y);
+      const w = { W, H, mask: m, houses: [] }, out = []; const cx = Math.round(P.x), cy = Math.round(P.y);
       for (let r = 20; r < 600; r += 3) for (let a = 0; a < 32; a++) { const x = Math.round(cx + Math.cos(a / 16 * Math.PI) * r), y = Math.round(cy + Math.sin(a / 16 * Math.PI) * r);
-        if (!HS.canPlace(w, 'cottage_timber', x, y, 'S').ok) continue; const sx = x + 2.5, sy = y + 6 + 3; if (!S.canStand(P, sx, sy) || !S.canStand(P, x + 2.5, y + 2.5)) continue; return { x, y, sx, sy }; }
-      return null; }""")
+        if (!HS.canPlace(w, 'cottage_timber', x, y, 'S').ok) continue; const sx = x + 2.5, sy = y + 6 + 3; if (!S.canStand(P, sx, sy) || !S.canStand(P, x + 2.5, y + 2.5)) continue; out.push({ x, y, sx, sy }); if (out.length >= 6) return out; }
+      return out.length ? out : null; }""")
     check(spot is not None, 'open land for a cottage is found near Mynoc', spot)
-    r = pg.evaluate("""s => { const S = __SF, P = S.P, HSU = S.HSU; P.x = s.sx; P.y = s.sy; const it = P.pack.items.find(i => i.id === 'deed_cottage_timber');
-      S.ACT.hsuse({ u: it.uid }); HSU.pin = { x: s.x + 2.5, y: s.y + 3 }; HSU.side = 'S'; S.render(); S.render();
-      const sp = S.hsSpot(), bar = document.querySelector('#hsbar'); return { on: HSU.on, ans: HSU.ans, sp, bar: bar && !bar.hidden ? bar.textContent : '' }; }""", spot)
+    # the land is judged with everyone standing on it (the world moves on between calls: a wanderer can step onto the plot), so try
+    # each open candidate in turn, as tests/housing-smoke/rares.py does, and report the last refusal
+    cands = spot or []
+    r = None
+    for spot in cands:
+        r = pg.evaluate("""s => { const S = __SF, P = S.P, HSU = S.HSU; P.x = s.sx; P.y = s.sy; const it = P.pack.items.find(i => i.id === 'deed_cottage_timber');
+          __CLR(s.x + 2.5, s.y + 3); S.ACT.hsuse({ u: it.uid }); HSU.pin = { x: s.x + 2.5, y: s.y + 3 }; HSU.side = 'S'; S.render(); S.render();
+          const sp = S.hsSpot(), bar = document.querySelector('#hsbar'); return { on: HSU.on, ans: HSU.ans, sp, bar: bar && !bar.hidden ? bar.textContent : '' }; }""", spot)
+        if r['on'] and r['ans'] and r['ans']['ok']: break
     check(r['on'] and r['ans'] and r['ans']['ok'] and r['sp'] == {'x': spot['x'], 'y': spot['y']}, 'the plans judge the spot here and the bar says the land is good', r)
     # a refusal: the same deed on the road / in town is red with the reason
     r = pg.evaluate("""() => { const S = __SF; const n = S.ents.find(e => e.kind === 'npc' && e.role === 'architect'); const a = S.hoCheck('cottage_timber', Math.round(n.x), Math.round(n.y), 'S', false); return a; }""")
     check(not r['ok'] and r['msg'], 'a deed in the middle of Mynoc is refused with the reason', r)
-    r = pg.evaluate("""s => { const S = __SF, P = S.P, d0 = S.DOORS.length; S.hoPlace(); const h = S.HO.list[0]; if (!h) return { none: true };
+    r = pg.evaluate("""s => { const S = __SF, P = S.P, d0 = S.DOORS.length; __CLR(s.x + 2.5, s.y + 3); S.hoPlace(); const h = S.HO.list[0]; if (!h) return { none: true };
       const rs = SF_HOUSING.rects(h.plan, h.x, h.y, h.side); let fl = 0, n = 0; for (const q of rs) for (let y = q[1]; y < q[3]; y++) for (let x = q[0]; x < q[2]; x++) { n++; if (S.hsFloorAt(x, y)) fl++; }
       const d = S.DOORS.find(o => o.house === h.id);
       return { n: S.HO.list.length, deed: S.SF.count(P.pack, 'deed_cottage_timber'), floor: fl === n, door: !!d, shut: d && !d.open, doors: S.DOORS.length - d0, on: S.HSU.on, outside: !SF_HOUSING.inside(rs, Math.floor(P.x), Math.floor(P.y)) }; }""", spot)
@@ -88,7 +97,7 @@ with sync_playwright() as p:
     r = pg.evaluate("""s => { const S = __SF, P = S.P, SF = S.SF; for (const e of S.ents.filter(e => e.kind === 'corpse' && e.pile)) S.rmEnt(e);   // the ruins stood in the way (occupied)
       SF.addItem(P.pack, SF.newItem('deed_cottage_timber', 1)); SF.addItem(P.pack, SF.newItem('gold', 5000));
       P.x = s.sx; P.y = s.sy; const it = P.pack.items.find(i => i.id === 'deed_cottage_timber'); S.ACT.hsuse({ u: it.uid }); S.HSU.pin = { x: s.x + 2.5, y: s.y + 3 }; S.HSU.side = 'S'; S.render();
-      S.hoPlace(); const h = S.HO.list[0]; if (!h) return { none: true }; P.x = h.x + 2.5; P.y = h.y + 2.5; S.HO.signFor = h.id; S.hoPrepay(); const g0 = SF.count(P.pack, 'gold');
+      __CLR(s.x + 2.5, s.y + 3); S.hoPlace(); const h = S.HO.list[0]; if (!h) return { none: true }; P.x = h.x + 2.5; P.y = h.y + 2.5; S.HO.signFor = h.id; S.hoPrepay(); const g0 = SF.count(P.pack, 'gold');
       const k = SF.newItem('dagger', 1); SF.addItem(P.pack, k); S.hoDown(k.uid); S.hoDemolish(); S.hoDemolish();
       return { n: S.HO.list.length, deed: SF.count(P.pack, 'deed_cottage_timber'), gold: SF.count(P.pack, 'gold') - g0, dagger: SF.count(P.pack, 'dagger') }; }""", spot)
     check(r.get('n') == 0 and r.get('deed') == 1 and r.get('gold', 0) > 0 and r.get('dagger', 0) >= 1, 'taking the house down (asked twice) gives back the deed, the purse and the lock downs', r)

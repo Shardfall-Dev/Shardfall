@@ -9,6 +9,7 @@ import P = require('../../../shared/protocol');
 import adapter = require('../../../shared/game-rules-adapter');
 import { loadTerrain } from '../../../server/src/world/terrain';
 import { loadPopulation, worldClock, CLOCK_EPOCH_MS } from '../../../server/src/world/creatures';
+import { Ledger } from '../../../server/src/world/ledger';
 import { loadEconomy, sellPrice, stockOf, ECONOMY, SHORT_PURSE, PART_PURSE } from '../../../server/src/world/economy';
 import { PURSES, pursesSystem } from '../../../server/src/world/purses';
 import { defaultSystems } from '../../../server/src/world/living';
@@ -155,6 +156,35 @@ test('the bank: deposit, all gold, a worn piece, withdraw within capacity — on
   assert.match(w.counter('Saver', { op: 'withdraw', at: far.nid, item: heavy.sid })!, /heavy/i);
 });
 
+test('the bank: part of a stack comes out (a stack heavier than the pack can carry is no longer stuck); ids stay unique, units conserved (#492)', () => {
+  const { w, out, saved } = world(); const { a, k } = beside(w, 'Splitter', 'Odile, banker'); const ch = a.ch;
+  assert.equal(w.counter('Splitter', { op: 'open', at: k.nid }), null);
+  const ore = SF.newItem('ore', 5000); ch.bank.items.push(ore); w.inventoryChanged(a, false);
+  const total0 = units(ch); const sid0 = ore.sid; assert.ok(sid0, 'the banked stack has a persistent id');
+  // the whole stack is too heavy for the pack: refused (the old dead end)
+  assert.match(w.counter('Splitter', { op: 'withdraw', at: k.nid, item: sid0 })!, /heav|carry/i);
+  // bad amounts are refused before anything changes
+  for (const qty of [0, -3, 1.5, 5001]) assert.ok(w.counter('Splitter', { op: 'withdraw', at: k.nid, item: sid0, qty } as any), 'qty ' + qty + ' refused');
+  assert.deepEqual(units(ch), total0); assert.equal(ore.qty, 5000);
+  // a part comes out: the rest stays banked under the same id, the part is a new stack with its own id
+  assert.equal(w.counter('Splitter', { op: 'withdraw', at: k.nid, item: sid0, qty: 40 }), null);
+  assert.equal(ore.qty, 4960); assert.equal(ore.sid, sid0); assert.ok(ch.bank.items.includes(ore));
+  const part = ch.pack.items.filter((i: any) => i.id === 'ore'); assert.equal(part.reduce((n: number, i: any) => n + i.qty, 0), 40);
+  assert.deepEqual(units(ch), total0, 'nothing made or lost');
+  const sids = allItems(ch).map((i: any) => i.sid); assert.ok(sids.every((s: any) => typeof s === 'string' && s), 'every item has an id'); assert.equal(new Set(sids).size, sids.length, 'ids unique');
+  // taking more joins the stack in the pack; the saved rows hold exactly the same ore
+  assert.equal(w.counter('Splitter', { op: 'withdraw', at: k.nid, item: sid0, qty: 10 }), null);
+  assert.equal(ch.pack.items.filter((i: any) => i.id === 'ore').reduce((n: number, i: any) => n + i.qty, 0), 50); assert.equal(ore.qty, 4950);
+  const rows = rowsOf(ch).filter((r: any) => r.item_def === 'ore' || r.def === 'ore' || r.id === 'ore'); assert.ok(rows.length >= 1);
+  assert.ok(saved.filter(s => s === 'Splitter').length >= 2, 'saved after every change');
+  // a whole stack that fits still moves whole, with its id; a part of something that does not stack is refused
+  const meat = SF.newItem('cookedmeat', 3); ch.bank.items.push(meat); w.inventoryChanged(a, false); const meat0 = SF.count(ch.pack, 'cookedmeat');
+  assert.equal(w.counter('Splitter', { op: 'withdraw', at: k.nid, item: meat.sid, qty: 3 }), null); assert.equal(SF.count(ch.pack, 'cookedmeat'), meat0 + 3); assert.ok(!ch.bank.items.includes(meat));
+  const sword = SF.EQ.make('sword', { origin: 'npc' }); ch.bank.items.push(sword); w.inventoryChanged(a, false);
+  assert.ok(w.counter('Splitter', { op: 'withdraw', at: k.nid, item: sword.sid, qty: 2 }), 'a sword does not split');
+  assert.ok(out.length > 0);
+});
+
 test('the counter is checked every time: reach, the right kind of keeper, a ghost, another realm, an unknown keeper', () => {
   const { w } = world(); const { a, k } = beside(w, 'Check', 'Gus, provisioner'); const bank = keeper(w, 'Odile, banker');
   assert.match(w.counter('Check', { op: 'depositgold', at: k.nid })!, /no bank/);
@@ -192,6 +222,24 @@ test('D-03: a shop pays out of its purse: part of a sale when short, nothing whe
   const gus = keeper(w, 'Gus, provisioner'); assert.equal(purses.gold(gus.post.key), PURSES.purse, 'each shop has its own purse');
   const there = w.add({ characterId: 'Realm2', accountId: 'acc-r2', realmId: 'realm-2', info: { characterId: 'Realm2', name: 'R', body: 'male', appearance: {}, title: null, town: 'quay', equip: {} }, position: { x: a.s.x, y: a.s.y }, stam: 50, ctx: MV.ctxFor(SF, trader()), ch: trader(), bound: null } as any);
   void there; assert.equal(w.pursesOf('realm-2')!.gold(k.post.key), PURSES.purse, 'and each realm its own');
+});
+
+/* QA #492 Stage 4 (the 30-game-day sandbox sim's item audit): a sale a short purse cuts down is journaled with the quantity that was
+   sold, not the quantity asked for; the economy journal's item trail then adds up to the pieces that exist */
+test('D-03 + MP-02-04: a sale cut short by the purse journals the units actually sold', () => {
+  const { w } = world(); const L = new Ledger(); w.ledger = L; const { a, k } = beside(w, 'Halfsale', 'Harl, smith');
+  const bars = SF.newItem('ironbar', 500); SF.addItem(a.ch.pack, bars, { kg: 1e9 }); w.inventoryChanged(a, false); L.takeCharacter('Halfsale');
+  const each = sellPrice(SF, ECO, bars)!, can = Math.floor(PURSES.purse / each); assert.ok(can > 0 && can < 500);
+  assert.equal(w.counter('Halfsale', { op: 'sell', at: k.nid, item: bars.sid, qty: 500 }), null);
+  assert.equal(bars.qty, 500 - can, 'the purse bought only part of the stack');
+  const row = L.takeCharacter('Halfsale').find(e => e.op === 'counter.sell')!;
+  assert.deepEqual(row.items.map(m => [m.def, m.qty, m.from]), [['ironbar', can, 'Halfsale']], 'the row moves what was sold');
+  assert.equal(row.gold, can * each);
+  /* the rest sold whole to a fresh purse: the row says every unit of it */
+  w.pursesOf('realm')!.of(k.post.key).g = PURSES.cap; const left = bars.qty;
+  assert.equal(w.counter('Halfsale', { op: 'sell', at: k.nid, item: bars.sid, qty: left }), null);
+  const sold = left - (a.ch.pack.items.includes(bars) ? bars.qty : 0), row2 = L.takeCharacter('Halfsale').find(e => e.op === 'counter.sell')!;
+  assert.deepEqual(row2.items.map(m => [m.def, m.qty]), [['ironbar', sold]]);
 });
 
 test('D-03: purchases fill the purse up to its cap; a drained purse refills by the hour toward its baseline, never past it', () => {
