@@ -14,7 +14,7 @@ export interface Condition { id: string; n: string; unpaid: number; owed: number
 export declare const VERSION: string;
 export declare const MARGIN: number, TOWN_GAP: number, NEAR_GAP: number, GROVE: number, HOUSE_GAP: number, PLACE_REACH: number, SIGN_REACH: number, PEACE_S: number, OP_PACE_MS: number,
   MAX_PER_ACCOUNT: number, KEYS_AT_PLACING: number, REKEY_FEE: number, looseCap: number, RUINS_LIFE_S: number, RUINS_PREFIX: string, DAY: number, WEEK: number, upkeepRate: number, prepayWeeks: number, unpaidFall: number,
-  visitFall: number, retryEvery: number, buyBack: number;
+  visitFall: number, retryEvery: number;
 export declare let decayOn: boolean;
 export declare const CAPS: { coowners: number; friends: number; bans: number };
 export declare const PLANS: Record<string, Plan>;

@@ -5,7 +5,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="screen-orientation" content="landscape">
-<title>Shardfall v0.307</title>
+<title>Shardfall v0.308</title>
 
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@400;600;700&family=Alegreya+Sans:wght@400;500;700&family=Cinzel:wght@600;700&display=swap" rel="stylesheet">
@@ -7278,7 +7278,6 @@ const ENV_COL={"wall_saltstone_x": [[0, -0.075, 1, 0.075]], "wall_saltstone_z": 
   H.unpaidFall = 4;        // weeks unpaid: the house falls (owner, 2026-12-11: "longer time to collapse")
   H.visitFall = 90;        // days with no visit by the owner or a co-owner: the house falls even if paid
   H.retryEvery = H.DAY;    // an unpaid week is tried again once a realm day
-  H.buyBack = 0.7;         // the architect buys an unplaced deed back for this share of the price (section 8)
   H.decayOn = true;        // a GM may freeze upkeep and decay realm-wide (closed tests)
   H.SURVEY_ROD = 'survey_rod';   // MP-08h-02: the architect's cheap tool that previews any plan anywhere, with no deed
   H.SURVEY_PRICE = 60;
@@ -7499,7 +7498,11 @@ const ENV_COL={"wall_saltstone_x": [[0, -0.075, 1, 0.075]], "wall_saltstone_z": 
   /* the part of the running week a house has lived when it is taken down (security review M1: demolishing just before a week falls due
      and placing again must not skip the fee): the fee times the share of the week since the last one was due, rounded up */
   H.weekSoFar = (u, now) => { const fee = H.upkeep(u.plan), start = u.due - H.WEEK; return fee > 0 ? Math.min(fee, Math.max(0, Math.ceil(fee * (now - start) / H.WEEK))) : 0; };
-  H.buyBack = planId => { const p = H.plan(planId); return p && !p.later ? Math.floor(p.price * H.BUYBACK_RATE) : null; };
+  /* the gold the architect pays for a plan's deed, offline (src/housing-offline.js hoSell) and online (server economy.ts deedBack) alike.
+     The rate is taken as whole percent so the sum is exact (84,000 × 0.7 is 58,799.99… in floating point; 84,000 × 70 / 100 is 58,800).
+     This is a function: bug 2026-12-14, the offline counter multiplied a price by it (an older number H.buyBack = 0.7 was replaced by
+     it), got NaN and paid 1 gold for every deed. */
+  H.buyBack = planId => { const p = H.plan(planId); return p && !p.later ? Math.floor(p.price * Math.round(H.BUYBACK_RATE * 100) / 100) : null; };
   /* what stops a house changing hands or folding up now (shared by demolish and transfer). o: { pending, busy (a write still
      owes the house: an edit, contents, a purse row), stored (lock downs and secures), vendors, unpaid (weeks), debt } */
   const handsRefusal = o => {
@@ -21421,7 +21424,7 @@ const PANELS = {
     else if (tab === 'orders') h += woRows(n);   // crafting work orders (SBX-3, src/workorders-ui.js)
     else if (tab === 'repair') h += mypRepairRows();   // paid repairs at a crafting keeper (SF.NPC_REPAIR; src/mynoc-people.js)
     else if (tab === 'buy') for (const id of oc && oc.stock ? oc.stock.map(r => r.itemDef) : stock) { const p = oc && oc.stock ? oc.stock.find(r => r.itemDef === id).price : mktPriceOf(n, id), left = oc && oc.stock ? (oc.stock.find(r => r.itemDef === id).left || '') : mktLeft(n, id), out = left === 'sold out'; const st = SF.ITEMS[id].stack; h += `<div class="row">${rowIcon({ id })}<span class="nm">${esc(SF.itemName({ id, qty: 1 }))}${left ? ` <span class="note">${left}</span>` : ''}</span><span class="v">${p} gp</span>${out ? '' : btn('buy', 'Buy', { id, n: 1 })}${st && !out ? btn('buy', '×10', { id, n: 10 }) : ''}</div>`; }   // v0.92: today's price and what is left (src/market.js); online the server's shelf (MP-04-01)
-    else for (const it of P.pack.items) { if (!SF.ITEMS[it.id].trade || it.id === 'gold' || SF.ITEMS[it.id].nosell) continue; const p = oc && oc.offers ? oc.offers[it.sid] : mktSellPrice(n, it); if (p === undefined) continue; h += `<div class="row">${rowIcon(it)}<span class="nm">${esc(iname(it))}</span><span class="v">${p} gp ea</span>${btn('sell', 'Sell 1', { u: it.uid })}${it.qty > 1 ? btn('sell', 'All', { u: it.uid, all: 1 }) : ''}</div>`; }
+    else for (const it of P.pack.items) { if (!SF.ITEMS[it.id].trade || it.id === 'gold' || SF.ITEMS[it.id].nosell || SF.ITEMS[it.id].deed) continue; const p = oc && oc.offers ? oc.offers[it.sid] : mktSellPrice(n, it); if (p === undefined) continue; h += `<div class="row">${rowIcon(it)}<span class="nm">${esc(iname(it))}</span><span class="v">${p} gp ea</span>${btn('sell', 'Sell 1', { u: it.uid })}${it.qty > 1 ? btn('sell', 'All', { u: it.uid, all: 1 }) : ''}</div>`; }
     return [n.name, h]; },
   trainer: () => trainerPanel(),
   log: () => ['Combat and system log', LOG.slice(-150).reverse().map(l => `<div style="color:${l.c};padding:2px 0">${esc(l.t)}</div>`).join('')],
@@ -21506,7 +21509,7 @@ const ACT = {
   statlock: d => { const k = d.k; if (!SF.STATS.KEYS.includes(k)) return; const cur = (P.statLocks || SF.STATS.newLocks())[k]; SF.STATS.setLock(P, k, SF.STATS.cycleLock(cur)); save(); eqChanged(); renderPanel(); },
   nrepair: d => { mypRepair(d); renderPanel(); },
   wotake: () => { woTake(); renderPanel(); }, wofill: d => { woFill(d); renderPanel(); },   // work orders (SBX-3, src/workorders-ui.js)
-  sell: d => { const it = findU(P.pack, d.u); if (!it) return; if (it.starter) return log('Merchants do not buy back starter gear.', '#ffb070'); if (SF.ITEMS[it.id].nosell) return log('Merchants will not buy that. Any banker cashes a bank note.', '#ffb070'); const q = mktSell(P.talkTo, it, d.all ? it.qty : 1); if (!q.ok) { say(P.talkTo, q.reason); return log(q.reason, '#ffb070'); } const n = q.qty, g = q.gold; if (q.short) say(P.talkTo, 'That is all I can pay for today.'); it.qty -= n; if (it.qty <= 0) P.pack.items.splice(P.pack.items.indexOf(it), 1); P.pack.ver++; SF.addItem(P.pack, SF.newItem('gold', g)); snd('loot.coin'); questEvent({ type: 'trade', op: 'sell' }); renderPanel(); },
+  sell: d => { const it = findU(P.pack, d.u); if (!it) return; if (it.starter) return log('Merchants do not buy back starter gear.', '#ffb070'); if (SF.ITEMS[it.id].nosell) return log('Merchants will not buy that. Any banker cashes a bank note.', '#ffb070'); if (SF.ITEMS[it.id].deed) return log('Only the architect buys back a house deed (Oswin Marl, Mynoc).', '#ffb070'); /* as online (economy.ts sellPrice): no keeper buys a deed */ const q = mktSell(P.talkTo, it, d.all ? it.qty : 1); if (!q.ok) { say(P.talkTo, q.reason); return log(q.reason, '#ffb070'); } const n = q.qty, g = q.gold; if (q.short) say(P.talkTo, 'That is all I can pay for today.'); it.qty -= n; if (it.qty <= 0) P.pack.items.splice(P.pack.items.indexOf(it), 1); P.pack.ver++; SF.addItem(P.pack, SF.newItem('gold', g)); snd('loot.coin'); questEvent({ type: 'trade', op: 'sell' }); renderPanel(); },
   train: d => { const n = P.talkTo; if (!n || dist(n, P) > 4 || !(SF.SK.TRAINERS[trainerRole(n)] || []).includes(d.k)) return log('Speak to a teacher of that skill.', '#ffb070');
     if (d.t !== undefined) TRUI[d.k] = +d.t;
     const free = P.freeLessons > 0, q = SF.SK.train(P, d.k, SF.count(P.pack, 'gold'), free, trainTo(d.k)); if (!q.ok) { say(n, q.reason); log(q.reason, '#ffb070'); return renderPanel(); }
@@ -28748,7 +28751,7 @@ if (typeof window !== 'undefined' && window.__GM) Object.assign(window.__GM, { i
   };
   return M;
 });
-const SF_RELEASE = {"build":"0.307","protocol":8,"rules":"3d7acfa05762c495b15d0fbdb3fb9036b5fa295b8611721f1b84f1903b65216f"};
+const SF_RELEASE = {"build":"0.308","protocol":8,"rules":"3d7acfa05762c495b15d0fbdb3fb9036b5fa295b8611721f1b84f1903b65216f"};
 /* ---------- online play (Server Foundation v1): accounts, the online roster and the alpha presence lobby ----------
    The title screen offers Play Offline (the single-player game, saved in this browser, exactly as before) and Play Online.
    Online talks to the Shardfall server on the same origin (server/; docs/server/). It never reads or writes the offline save
@@ -32725,7 +32728,7 @@ if (window.__SF) Object.assign(window.__SF, { HSU, hsBuild, hsUnbuild, hsSetAll,
    The single-player game gets houses on the same rules as the realm (shared/housing.js, SF_HOUSING) and the same building, survey
    ghost and bar (src/housing-ui.js). What differs offline, and why:
      · Oswin Marl, Mynoc's master builder (Beam & Measure), sells the deeds and the surveyor's rod at his own window (online the
-       server's counter does); he buys an unplaced deed back for HOUSE.buyBack of its price. Gold comes from the pack, then the bank.
+       server's counter does); he buys an unplaced deed back for SF_HOUSING.buyBack(plan) (BUYBACK_RATE of its price). Gold comes from the pack, then the bank.
      · The ground is judged here: the housing mask is the one tools/export-world.py exports for the server (src/online.js
        onHousingSource), made once the first time a deed or the rod is unrolled (about two seconds) and kept for the session; other
        houses and anyone standing there are checked live, as the server does. You (and your pets and companion) are moved out of the
@@ -32951,7 +32954,7 @@ function hoArchPanel() {
     s += `<div class="row"><span class="nm">${esc(p.n)} deed<br><span class="note">${w} × ${d} paces · ${p.lockdowns} lock downs · upkeep ${gb(p.upkeep)} a week</span></span><span class="v">${gb(p.price)} g</span>${btn('hobuy', 'Buy', { k })}</div>`; }
   s += `<div class="row"><span class="nm">Surveyor's rod<br><span class="note">shows where any house may stand</span></span><span class="v">${HOX.SURVEY_PRICE} g</span>${btn('hobuy', 'Buy', { k: 'rod' })}</div>`;
   const deeds = P.pack.items.filter(it => HOX.planOfDeed(it.id));
-  if (deeds.length) s += `<p class="note">Deeds you carry (bought back for ${Math.round(HOX.buyBack * 100)} %):</p>` + deeds.map(it => `<div class="row"><span class="nm">${esc(SF.itemName(it))}</span><span class="v">${gb(Math.floor(HOX.plan(HOX.planOfDeed(it.id)).price * HOX.buyBack))} g</span>${btn('hosell', 'Sell', { u: it.uid })}</div>`).join('');
+  if (deeds.length) s += `<p class="note">Deeds you carry (bought back for ${Math.round(HOX.BUYBACK_RATE * 100)} %):</p>` + deeds.map(it => `<div class="row"><span class="nm">${esc(SF.itemName(it))}</span><span class="v">${gb(HOX.buyBack(HOX.planOfDeed(it.id)))} g</span>${btn('hosell', 'Sell', { u: it.uid })}</div>`).join('');
   return ['Beam & Measure', s];
 }
 function hoPayGold(price) { const a = SF.count(P.pack, 'gold'), b = SF.count(P.bank, 'gold'); if (a + b < price) return false; const x = Math.min(a, price); if (x) SF.removeQty(P.pack, 'gold', x); if (price - x) SF.removeQty(P.bank, 'gold', price - x); return true; }
@@ -32965,7 +32968,10 @@ function hoBuy(k) {
 }
 function hoSell(u) {
   const n = P.talkTo, it = P.pack.items.find(i => i.uid === +u), k = it && HOX.planOfDeed(it.id); if (!k || !npcAvail(n) || n.role !== 'architect' || dist(n, P) > 4) return;
-  const g = Math.floor(HOX.plan(k).price * HOX.buyBack); P.pack.items.splice(P.pack.items.indexOf(it), 1); P.pack.ver++; SF.addItem(P.pack, SF.newItem('gold', g));
+  /* the server's number (SF_HOUSING.buyBack, economy.ts deedBack): 70 % of the plan's price, outside the keeper's purse and the market.
+     Never a deed for less than its worth: anything but a whole positive sum refuses the sale and keeps the deed (bug 2026-12-14: 1 gold) */
+  const g = HOX.buyBack(k); if (!Number.isSafeInteger(g) || g <= 0) return log('Oswin cannot price that deed. Keep it.', '#ffb070');
+  P.pack.items.splice(P.pack.items.indexOf(it), 1); P.pack.ver++; SF.addItem(P.pack, SF.newItem('gold', g));
   log(`Oswin buys the deed back for ${gb(g)} gold.`, '#ffe08a'); snd('loot.coin'); save(); renderPanel(true);
 }
 
