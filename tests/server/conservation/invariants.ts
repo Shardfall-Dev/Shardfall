@@ -27,6 +27,11 @@ async function places(db: Q, realm: string) {
   const housed = (await db.query(`select hi.id::text as sid, hi.item_def as def, hi.qty::bigint as qty, ('house:' || hi.house_id::text) as owner from game.house_items hi
     join game.houses h on h.id = hi.house_id where h.realm_id = $1`, [realm])).rows;
   for (const x of housed) items.push(x);
+  /* SBX-4 / #492: the goods a delivery brought for its poster wait in the realm's 'contracts' row (parcels) until collected: a place of
+     their own, a holder ('contracts') like a character, so an id there and with a character at once is a duplicate */
+  const parcels = (await db.query(`select it->>'s' as sid, it->>'d' as def, (it->>'n')::bigint as qty from game.world_state w, jsonb_array_elements(w.data->'r') r, jsonb_array_elements(case when r->>'k' = 'o' then r->'it' else '[]'::jsonb end) it
+    where w.realm_id = $1 and w.key = 'contracts'`, [realm])).rows;
+  for (const x of parcels) items.push({ sid: x.sid, def: x.def, qty: x.qty, owner: 'contracts' });
   return { items, ground };
 }
 
@@ -59,7 +64,7 @@ export async function check(db: Q, realm: string, o: { defs: string[]; goodsAtSt
   /* 1. place */
   const { items, ground } = await places(db, realm);
   const inItems = new Set<string>(); const seen = new Map<string, string>();
-  for (const x of items) { if (inItems.has(x.sid)) v.push({ check: 'place', detail: { sid: x.sid, def: x.def, both: ['game.items', 'game.house_items'] } }); inItems.add(x.sid); }   // MP-08h-04: never with a character and in a house
+  for (const x of items) { if (inItems.has(x.sid)) v.push({ check: 'place', detail: { sid: x.sid, def: x.def, both: ['game.items', 'game.house_items', 'contracts parcel'] } }); inItems.add(x.sid); }   // MP-08h-04: never with a character and in a house
   for (const g of ground) {
     if (inItems.has(g.sid)) v.push({ check: 'place', detail: { sid: g.sid, def: g.def, both: ['game.items', g.rid] } });
     const was = seen.get(g.sid); if (was) v.push({ check: 'place', detail: { sid: g.sid, def: g.def, twiceOnGround: [was, g.rid] } }); else seen.set(g.sid, g.rid);

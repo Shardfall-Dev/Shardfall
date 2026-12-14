@@ -27,6 +27,15 @@ It needs the same services as `npm run test:server` (`server/dev/docker-compose.
 - The seed fixes every bot's choices and the fault schedule. The interleaving still depends on timing, so a failure prints
   the seed, the fault log and the violations; `--keep` keeps the database for a look.
 
+## Contracts in the workload (#492 campaign A)
+
+The bank bots also work the notice board's contracts (`--no-contracts` plays the older workload): they post deliveries for the goods
+they trade, deliver to each other's, take their own down and collect what the bank keeps for them, so the kills, database
+disconnects and write-failure windows land on escrow and parcels too. The checker counts the goods waiting in the realm's `contracts`
+row as a place of their own (an id there and with a character at once is a `place` violation), and the `gold` check already counts
+the row as the holder `contracts`. The run ends with a count of the `contract.*` journal rows. A seeded run (seed 23, 24 bots, 90 s,
+3 kills, 2 disconnects, 3 write-fail windows) kept every invariant with 79 posts, 17 deliveries, 61 cancels and 10 collections.
+
 ## The invariants
 
 Checked from the database when no server writes: at the start, right after each `kill -9` (before the restart), after each
