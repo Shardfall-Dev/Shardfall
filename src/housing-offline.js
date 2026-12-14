@@ -2,7 +2,7 @@
    The single-player game gets houses on the same rules as the realm (shared/housing.js, SF_HOUSING) and the same building, survey
    ghost and bar (src/housing-ui.js). What differs offline, and why:
      · Oswin Marl, Mynoc's master builder (Beam & Measure), sells the deeds and the surveyor's rod at his own window (online the
-       server's counter does); he buys an unplaced deed back for HOUSE.buyBack of its price. Gold comes from the pack, then the bank.
+       server's counter does); he buys an unplaced deed back for SF_HOUSING.buyBack(plan) (BUYBACK_RATE of its price). Gold comes from the pack, then the bank.
      · The ground is judged here: the housing mask is the one tools/export-world.py exports for the server (src/online.js
        onHousingSource), made once the first time a deed or the rod is unrolled (about two seconds) and kept for the session; other
        houses and anyone standing there are checked live, as the server does. You (and your pets and companion) are moved out of the
@@ -228,7 +228,7 @@ function hoArchPanel() {
     s += `<div class="row"><span class="nm">${esc(p.n)} deed<br><span class="note">${w} × ${d} paces · ${p.lockdowns} lock downs · upkeep ${gb(p.upkeep)} a week</span></span><span class="v">${gb(p.price)} g</span>${btn('hobuy', 'Buy', { k })}</div>`; }
   s += `<div class="row"><span class="nm">Surveyor's rod<br><span class="note">shows where any house may stand</span></span><span class="v">${HOX.SURVEY_PRICE} g</span>${btn('hobuy', 'Buy', { k: 'rod' })}</div>`;
   const deeds = P.pack.items.filter(it => HOX.planOfDeed(it.id));
-  if (deeds.length) s += `<p class="note">Deeds you carry (bought back for ${Math.round(HOX.buyBack * 100)} %):</p>` + deeds.map(it => `<div class="row"><span class="nm">${esc(SF.itemName(it))}</span><span class="v">${gb(Math.floor(HOX.plan(HOX.planOfDeed(it.id)).price * HOX.buyBack))} g</span>${btn('hosell', 'Sell', { u: it.uid })}</div>`).join('');
+  if (deeds.length) s += `<p class="note">Deeds you carry (bought back for ${Math.round(HOX.BUYBACK_RATE * 100)} %):</p>` + deeds.map(it => `<div class="row"><span class="nm">${esc(SF.itemName(it))}</span><span class="v">${gb(HOX.buyBack(HOX.planOfDeed(it.id)))} g</span>${btn('hosell', 'Sell', { u: it.uid })}</div>`).join('');
   return ['Beam & Measure', s];
 }
 function hoPayGold(price) { const a = SF.count(P.pack, 'gold'), b = SF.count(P.bank, 'gold'); if (a + b < price) return false; const x = Math.min(a, price); if (x) SF.removeQty(P.pack, 'gold', x); if (price - x) SF.removeQty(P.bank, 'gold', price - x); return true; }
@@ -242,7 +242,10 @@ function hoBuy(k) {
 }
 function hoSell(u) {
   const n = P.talkTo, it = P.pack.items.find(i => i.uid === +u), k = it && HOX.planOfDeed(it.id); if (!k || !npcAvail(n) || n.role !== 'architect' || dist(n, P) > 4) return;
-  const g = Math.floor(HOX.plan(k).price * HOX.buyBack); P.pack.items.splice(P.pack.items.indexOf(it), 1); P.pack.ver++; SF.addItem(P.pack, SF.newItem('gold', g));
+  /* the server's number (SF_HOUSING.buyBack, economy.ts deedBack): 70 % of the plan's price, outside the keeper's purse and the market.
+     Never a deed for less than its worth: anything but a whole positive sum refuses the sale and keeps the deed (bug 2026-12-14: 1 gold) */
+  const g = HOX.buyBack(k); if (!Number.isSafeInteger(g) || g <= 0) return log('Oswin cannot price that deed. Keep it.', '#ffb070');
+  P.pack.items.splice(P.pack.items.indexOf(it), 1); P.pack.ver++; SF.addItem(P.pack, SF.newItem('gold', g));
   log(`Oswin buys the deed back for ${gb(g)} gold.`, '#ffe08a'); snd('loot.coin'); save(); renderPanel(true);
 }
 
