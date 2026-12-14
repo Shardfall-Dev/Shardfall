@@ -1,0 +1,20 @@
+# site/content
+
+Editorial source for the official Anniabreen Online website (STAGE1_PLAN §5). `S3-2` wrote the first set; the generator
+(`tools/site/build_site.js`, task S2-2) and integration (S6-1) wire it.
+
+Format: Markdown with the front matter of STAGE1_PLAN §5.2, plus these conventions the generator must support:
+
+- `rows:` lists the `docs/website/FEATURE_STATUS.md` row ids every claim on the page relies on. A claim uses only the badge its
+  row carries. The builder should fail on an unknown id.
+- `{.dropcap}` on its own line makes the next paragraph start with a drop capital.
+- A block quote beginning `> **Box. Name.**` is a plain "box" (marginal note), rendered out of the in-world voice.
+- A `## What is playable` table closes each rules page; its badge words are the status badges of §5.4.
+- Links are written relative to the page and end in `.html`. `home-intro.md` is data for the home page, in sections
+  (`## Masthead`, `## In Anniabreen`, `## Four ways to live` …); sprite figures and trailer poster are placeholders for S4-2.
+- `og_image` names a screenshot id that S4-2 creates; until then the shell shows the section default.
+- Lore: only `[C]` statements of `docs/lore/LORE_BIBLE.md` are told as fact. Proposed items (L1 to L12) appear only as things a
+  character says in their own voice (the dead naming their killers, the road rules, the Ashfen outlaw's view).
+
+Pages: `home-intro`, `about/index`, `law/index`, `law/notoriety`, `law/death`, `law/roads`, `law/combat`, `faq`, `community`.
+`about/devices` and `news/index` are written by S3-3 and S3-5.
