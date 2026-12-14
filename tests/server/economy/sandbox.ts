@@ -61,7 +61,7 @@ interface Ctx {
 const zero = () => ({ ordersTaken: 0, ordersPaid: 0, ordersShelved: 0, orderGold: 0, rewards: 0, crafts: 0, crafted: 0, smelted: 0, surplusSold: 0, surplusGold: 0, stocked: 0,
   vendorSales: 0, vendorGold: 0, vendorWages: 0, houses: 0, vendors: 0, posted: 0, delivered: 0, oreDelivered: 0, huntsPosted: 0, huntsTaken: 0, huntsClaimed: 0, huntGold: 0,
   lapsed: 0, collected: 0, bounties: 0, bountyKills: 0, bountyGold: 0, outlawDeaths: 0, raresFound: 0, raresTraded: 0, rareGold: 0, raresBought: 0, trades: 0, tradeRefused: 0,
-  routes: 0, positiveRoutes: 0, cargoTrips: 0, traderTrips: 0, traderProbe: 0, traderProfit: 0, oreHauled: 0, refusals: 0 });
+  routes: 0, positiveRoutes: 0, plainPositive: 0, cargoTrips: 0, traderTrips: 0, traderProbe: 0, traderProfit: 0, oreHauled: 0, refusals: 0 });
 type Day = ReturnType<typeof zero>;
 
 export class Sandbox {
@@ -354,7 +354,7 @@ export class Sandbox {
       for (const tb of towns) { if (tb === ta) continue;
         for (const B of c.counters(tb, 'shop')) { if (!cargo && !(c.ECO.shops[B.k.post.role] || []).includes(d)) continue;   // a trade good: any counter of a town that wants it
           const q = (cargo ? M.cargoEach(B.k.post, d) : null) ?? c.sellPrice(SF, c.ECO, SF.newItem(d, 1), M.sellMul(B.k.post, d), M.townMul(B.k.post, d)); if (q === null) continue;
-          this.d.routes++; const m = q - row.price; if (m > 0) this.d.positiveRoutes++;
+          this.d.routes++; const m = q - row.price; if (m > 0) { this.d.positiveRoutes++; if (!cargo) this.d.plainPositive++; }
           if (!best || m > best.m) best = { m, d, A, B, ta, tb, price: row.price, have: row.have };
         } }
     }
@@ -574,7 +574,7 @@ export class Sandbox {
     const surplus: any = {}; for (const [k, v] of Object.entries(this.surplus)) if (v.n) surplus[k] = v;
     const routes = this.routesLog, probes = routes.filter(r => r.realized !== null);
     const vendors = [...W.vendorsOf(R).byId.values()].filter((v: any) => !v.gone).map((v: any) => ({ owner: this.c.bots.find(x => x.id === v.owner)?.name, gold: v.gold, goods: v.goods.length, quit: !!v.quit }));
-    return { totals: t, workOrders: { tiers, openNow: this.orders.size }, surplus, regional: { bestRouteMargin: routes.length ? Math.max(...routes.map(r => r.best)) : null, positiveRoutes: t.positiveRoutes, routesChecked: t.routes,
+    return { totals: t, workOrders: { tiers, openNow: this.orders.size }, surplus, regional: { bestRouteMargin: routes.length ? Math.max(...routes.map(r => r.best)) : null, positiveRoutes: t.positiveRoutes, plainPositive: t.plainPositive, cargoTrips: t.cargoTrips, routesChecked: t.routes,
       trips: probes.length, realized: probes.reduce((g, r) => g + (r.realized || 0), 0), profitableTrips: probes.filter(r => (r.realized || 0) > 0).length, sample: probes.slice(0, 5), oreSoldBy: this.oreTowns },
       vendors, contractsOpen: W.contractsOf(R).contracts().length, escrow: this.heldGold(), raresHeld: this.raresHeld.size, refusals: Object.fromEntries(Object.entries(this.refusals).sort((a, b) => b[1] - a[1]).slice(0, 25)),
       crafters: this.crafters.map(b => ({ name: b.name, craft: b.st.craft, town: b.st.plan.town, worth: goldOf(SF, b.a.ch), house: !!b.st.house, vendor: !!b.st.vendor })) };
