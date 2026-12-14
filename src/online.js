@@ -2105,12 +2105,12 @@ function owTrapNews(p) {
   if (PANEL === 'bwtraps') renderPanel(true);
 }
 /* a seen trap within reach of you (online), nearest first */
-function owTrapNear(r) { const W = ONW; if (!W || !P || !Array.isArray(W.traps)) return null; let best = null, bd = r; for (const t of W.traps) { const d = Math.hypot(t.x - P.x, t.y - P.y); if (d <= bd && (t.sect | 0) === (P.sect | 0)) { bd = d; best = t; } } return best; }
+function owTrapNear(r) { const W = ONW; if (!W || !P || !Array.isArray(W.traps)) return null; let best = null, bd = r; for (const t of W.traps) { const d = Math.hypot(t.x - P.x, t.y - P.y); if (d <= bd) { bd = d; best = t; } } return best; }
 function owTrapPanel() {
   const W = ONW; if (!W || !W.bannerOn) return null;
   const B = typeof SF_BANNER !== 'undefined' ? SF_BANNER : null, b = W.banner || {}, mine = b.side === 'oath' || b.side === 'pact' ? b.side : null;
   let h = '<div class="sec">Side traps</div>';
-  const near = (W.traps || []).filter(t => P && Math.hypot(t.x - P.x, t.y - P.y) <= 3 && (t.sect | 0) === (P.sect | 0)).slice(0, 8);
+  const near = (W.traps || []).filter(t => P && Math.hypot(t.x - P.x, t.y - P.y) <= 3).slice(0, 8);   // QA III #506: P.sect is the facing, not a floor (traps are all on the ground)
   for (const t of near) { const own = mine && t.side === mine;
     h += `<div class="row"><span class="nm">${esc(OW_TRAP_N[t.kind])} <small>${own ? (t.mine ? 'yours' : 'your side\'s') : 'the enemy\'s'}</small></span>${btn('bwdisarm', own ? 'Take up' : 'Disarm', { id: t.id })}</div>`; }
   if (near.length) h += '<p class="note">Taking up your own costs nothing back. Disarming an enemy\'s needs Remove Trap 80; a slip sets it off.</p>';

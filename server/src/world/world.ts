@@ -244,6 +244,10 @@ export const HOUSE_FLOOR_KEEP = 1000;
 /* MP-08h-05: a house that fell and the write that removes it (its ruin piles are in transit by key until that write commits) */
 export interface HouseFall { id: string; realmId: string; key: string; piles: string[]; why: 'unpaid' | 'visit' }
 export interface HouseCmd { op: string; gold?: number; id?: string; deed?: string; x?: number; y?: number; side?: string; name?: string; open?: boolean; list?: string; nid?: number; ref?: string; item?: string; box?: string; access?: string; dir?: string }
+/* QA III #506 campaign 6: the banner war's spots (stones, plinths, pedestals, side traps, a fallen standard) all stand on the ground
+   floor: an upper storey or a dungeon level is its own x, y (STOREY_SEA, the pockets). A character's s.sect is its 8-way facing
+   (shared/movement.js facing), never a floor, so the banner war compares every spot with this one floor and never with a facing. */
+const BW_FLOOR = 0;
 const GUARD_SPELLS = new Set(['direct', 'delayed_hit', 'conditional_hit', 'shared_damage']);   // BW-07: the spells that harm a side's hired guard (castAtGuard)
 const FRIEND_TGT = new Set(['friend', 'anchor']);   // MP-05-07c: the target kinds that may name a pet (magic.js TGT_TEXT: yourself, a pet or a creature; an area's anchor)
 /* MP-02-02 (rule 7): world rows that must be written in the same transaction as a character's items */
@@ -8590,7 +8594,7 @@ export class World {
   }
   private bannerFall(a: Actor, from?: Actor | null) {
     const BB = this.bannerBooks.get(a.realmId); if (!BB || !a.characterId) return;
-    { const st = BB.carried(a.characterId); if (st) { this.stdNews(a.realmId, BB.drop(st, a.s), a); this.bannerRetag(a.characterId); } }   // BW-06: the standard falls with its bearer
+    { const st = BB.carried(a.characterId); if (st) { this.stdNews(a.realmId, BB.drop(st, { x: a.s.x, y: a.s.y, sect: BW_FLOOR }), a); this.bannerRetag(a.characterId); } }   // BW-06: the standard falls with its bearer
     const vs = BB.sideOf(a.characterId), log = a.bwLog; a.bwLog = undefined; if (!vs) return;
     const now = BB.now(), sideOf = (id: string) => BB.sideOf(id);
     const kid = from && from !== a && from.characterId && BN.enemies(vs, BB.sideOf(from.characterId)) ? from.characterId : BN.topEnemy(log, vs, sideOf, now);
@@ -8646,7 +8650,7 @@ export class World {
     if (p.op === 'heal') return this.bannerHeal(a, BB);
     if (!rec) return 'Only a sworn member of a side, not leaving it, may do that.';
     if (a.ghost) return 'Ghosts cannot do that.';
-    const side = rec.side, sect = a.s.sect ?? 0, atStone = BB.stoneNear(side, a.s.x, a.s.y, sect);
+    const side = rec.side, sect = BW_FLOOR, atStone = BB.stoneNear(side, a.s.x, a.s.y, sect);
     const ped = atStone ? null : BB.pedestalNear(a.s.x, a.s.y, sect, BANNER.reach), atTown = !!ped && BB.standard(ped.town)?.holder === side;
     if (!atStone && !atTown) return `Stand at the banner stone in ${BN.SIDE[side].stronghold}, or at the standard of a town your side holds.`;
     /* review: at a held town's standard only that town's own offices and the quartermaster; the side's own business is at its stone */
@@ -8699,7 +8703,7 @@ export class World {
   private bannerHeal(a: Actor, BB: Banner): string | null {
     if (!a.ghost) return 'You are alive.';
     const side = BB.sideOf(a.characterId); if (!side) return 'The healer here restores only the sworn of this side.';
-    const st = BB.stones.find(s => s.side === side && (s.sect ?? 0) === (a.s.sect ?? 0) && Math.hypot(s.x - a.s.x, s.y - a.s.y) <= BN.CFG.healerReach);
+    const st = BB.stones.find(s => s.side === side && (s.sect ?? 0) === BW_FLOOR && Math.hypot(s.x - a.s.x, s.y - a.s.y) <= BN.CFG.healerReach);
     if (!st) return `Walk to the banner stone in ${BN.SIDE[side].stronghold}: its healer restores the side's dead.`;
     if (side === 'oath' && this.notoOf(a) === 'murderer') return 'The Crown\'s healer will not restore a murderer.';
     this.restore(a, BN.SIDE[side].stronghold);
@@ -8777,7 +8781,7 @@ export class World {
      sees one within Detecting Hidden / 25 m (50 at least). banner { op: 'disarm', trap }: the setter or the commander takes one of
      the side's up; an enemy who sees it disarms it with Remove Trap 80 (a failure sets it off on them). */
   private trapPlaceOf(BB: Banner, side: 'oath' | 'pact', a: Actor): 'town' | 'fort' | null {
-    const sect = a.s.sect ?? 0;
+    const sect = BW_FLOOR;
     if (BB.stones.some(s => s.side === side && (s.sect ?? 0) === sect && Math.hypot(s.x - a.s.x, s.y - a.s.y) <= BN.CFG.trapFortR)) return 'fort';
     if (BB.pedestals.some(p => (p.sect ?? 0) === sect && BB.standard(p.town)?.holder === side && Math.hypot(p.x - a.s.x, p.y - a.s.y) <= BN.CFG.trapTownR)) return 'town';
     return null;
@@ -8787,9 +8791,9 @@ export class World {
     if (!rec) return 'Only a sworn member of a side, not leaving it, may set its traps.';
     if (a.ghost) return 'Ghosts cannot do that.';
     if (!kind || !BN.isTrapKind(kind)) return 'There is no such trap.';
-    const side = rec.side, T = BN.TRAPS[kind], ch = a.ch, sect = a.s.sect ?? 0;
+    const side = rec.side, T = BN.TRAPS[kind], ch = a.ch, sect = BW_FLOOR;
     const why = BN.trapPlaceRefusal(kind, this.trapPlaceOf(BB, side, a), BB.trapsOf(side).length, SF.SK.value(ch, 'tinkering')); if (why) return why;
-    if (BB.traps.some(t => (t.sect ?? 0) === sect && Math.hypot(t.x - a.s.x, t.y - a.s.y) < BN.CFG.trapSpacing)) return 'There is a trap too close to here.';
+    if (BB.traps.some(t => Math.hypot(t.x - a.s.x, t.y - a.s.y) < BN.CFG.trapSpacing)) return 'There is a trap too close to here.';
     if (BB.pedestals.some(q => Math.hypot(q.x - a.s.x, q.y - a.s.y) < 1.5) || BB.stones.some(q => Math.hypot(q.x - a.s.x, q.y - a.s.y) < 1.5)) return 'Not right at the stone or the standard.';
     if (rec.marks < T.marks) return `A ${T.n} costs ${T.marks} war marks; you have ${rec.marks}.`;
     if (SF.count(ch.pack, 'ironbar') < T.iron) return `A ${T.n} takes ${T.iron} iron ingots.`;
@@ -8808,7 +8812,7 @@ export class World {
     const SF = this.SF, id = a.characterId; if (!SF || !a.ch) return 'The banner war is not available.';
     if (a.ghost) return 'Ghosts cannot do that.';
     const t = BB.traps.find(x => x.id === tid); if (!t || !this.trapSeen(a, BB, t)) return 'There is no trap there that you can see.';
-    if ((t.sect ?? 0) !== (a.s.sect ?? 0) || Math.hypot(t.x - a.s.x, t.y - a.s.y) > BN.CFG.trapReach) return 'Stand beside the trap.';
+    if (Math.hypot(t.x - a.s.x, t.y - a.s.y) > BN.CFG.trapReach) return 'Stand beside the trap.';
     const T = BN.TRAPS[t.kind], mine = BB.sideOf(id, true), journal = (op: string, d: Record<string, unknown>) => { if (this.ledger) this.ledger.ground(a.realmId, { op, detail: Object.assign({ by: id, side: t.side, kind: t.kind, trap: t.id }, d) }); };
     if (mine === t.side) {
       if (t.by !== id && !BB.isCommander(id)) return 'Only the one who set it, or the commander, may take it up.';
@@ -8821,7 +8825,6 @@ export class World {
   /* may this character see that trap? its own side always; an enemy within its Detecting Hidden reach */
   private trapSeen(a: Actor, BB: Banner, t: { side: 'oath' | 'pact'; x: number; y: number; sect: number }) {
     const mine = BB.sideOf(a.characterId, true); if (mine === t.side) return true;
-    if ((t.sect ?? 0) !== (a.s.sect ?? 0)) return false;
     return Math.hypot(t.x - a.s.x, t.y - a.s.y) <= BN.trapSpotRange(this.SF.SK.value(a.ch, 'detectinghidden'));
   }
   /* what each sworn character sees: combat { k: 'btraps', list: [{ id, kind, side, x, y, mine }] } when it changes (all: every one now) */
@@ -8844,7 +8847,7 @@ export class World {
       if (!BB.traps.length) continue;
       for (const t of BB.traps.slice()) {
         let hit: Actor | null = null;
-        this.near(realmId, t.x, t.y, 1, b => { if (hit || b.kind !== 'player') return; const v = b as Actor; if (this.trapFoe(BB, t, v) && Math.hypot(v.s.x - t.x, v.s.y - t.y) <= BN.TRAPS[t.kind].r && (v.s.sect ?? 0) === (t.sect ?? 0) && Math.hypot(v.s.x - t.x, v.s.y - t.y) <= .9) hit = v; });
+        this.near(realmId, t.x, t.y, 1, b => { if (hit || b.kind !== 'player') return; const v = b as Actor; if (this.trapFoe(BB, t, v) && Math.hypot(v.s.x - t.x, v.s.y - t.y) <= BN.TRAPS[t.kind].r && Math.hypot(v.s.x - t.x, v.s.y - t.y) <= .9) hit = v; });
         if (hit) this.trapSpring(realmId, BB, t, hit);
       }
       if (this.tick % 20 === 3) this.trapsTell(realmId);
@@ -8859,7 +8862,7 @@ export class World {
     const T = BN.TRAPS[t.kind], setter = this.actors.get(t.by), from = setter && setter.realmId === realmId && setter.ch ? setter : null;
     this.event(realmId, t.x, t.y, { k: 'btrap', kind: t.kind, x: t.x, y: t.y, r: T.r });
     const hit: Actor[] = [by];
-    if (t.kind === 'gas' || t.kind === 'explosion') this.near(realmId, t.x, t.y, T.r + 1, b => { const v = b as Actor; if (b.kind === 'player' && v !== by && this.trapFoe(BB, t, v) && (v.s.sect ?? 0) === (t.sect ?? 0) && Math.hypot(v.s.x - t.x, v.s.y - t.y) <= T.r) hit.push(v); });
+    if (t.kind === 'gas' || t.kind === 'explosion') this.near(realmId, t.x, t.y, T.r + 1, b => { const v = b as Actor; if (b.kind === 'player' && v !== by && this.trapFoe(BB, t, v) && Math.hypot(v.s.x - t.x, v.s.y - t.y) <= T.r) hit.push(v); });
     for (const v of hit) {
       this.sendBanner(v.characterId, BN.LINES.trapSprung(T.n));
       if (t.kind === 'gas') { this.poisonOn(v, T.poison || 2); continue; }
@@ -8996,8 +8999,8 @@ export class World {
     if (clearGuise(a.mg as Guise)) { this.lookOut(a); this.restat(a, true); }
   }
   private stdWhere(a: Actor, town: string) {
-    const BB = this.bannerOf(a.realmId), st = BB.standard(town), here = BB.standardAt(a.s.x, a.s.y, a.s.sect ?? 0, BANNER.stdReach);
-    void here; return { BB, st, here: !!st && BB.standardNear(st, a.s.x, a.s.y, a.s.sect ?? 0, BANNER.stdReach) };   // the named standard's own spot (several may share a plinth: review M2)
+    const BB = this.bannerOf(a.realmId), st = BB.standard(town), here = BB.standardAt(a.s.x, a.s.y, BW_FLOOR, BANNER.stdReach);
+    void here; return { BB, st, here: !!st && BB.standardNear(st, a.s.x, a.s.y, BW_FLOOR, BANNER.stdReach) };   // the named standard's own spot (several may share a plinth: review M2)
   }
   private stdStealStart(a: Actor, town: string): string | null {
     const SF = this.SF; { const no = thiefRefusal(GH, !!a.ghost, GH.active(a.gh)); if (no) return no; }
@@ -9054,7 +9057,7 @@ export class World {
       if (a.ghost) return 'Ghosts cannot do that.';
       const cd = this.bannerCds.get('s|' + characterId) ?? -1e9; if (this.now < cd) return 'Wait a moment.'; this.bannerCds.set('s|' + characterId, this.now + 1);
       const side = BB.sideOf(characterId); if (!side) return 'Only the sworn may bear a town\'s standard.';
-      const sect = a.s.sect ?? 0;
+      const sect = BW_FLOOR;
       if (p.op === 'take') {
         if (BB.carried(characterId)) return 'You carry a standard already.';
         { const lk = this.stdLocked(a) || this.stdOnFoot(a); if (lk) return lk; }
@@ -9104,7 +9107,7 @@ export class World {
     if (p.op !== 'swear') return 'Unknown banner command.';
     const side = p.side; if (!BN.isSide(side)) return 'Choose a side.';
     if (a.ghost) return 'The dead swear no oaths.';
-    if (!BB.stoneNear(side, a.s.x, a.s.y, a.s.sect ?? 0)) return `Swear at the ${BN.SIDE[side].name}'s banner stone in ${BN.SIDE[side].stronghold}.`;
+    if (!BB.stoneNear(side, a.s.x, a.s.y, BW_FLOOR)) return `Swear at the ${BN.SIDE[side].name}'s banner stone in ${BN.SIDE[side].stronghold}.`;
     this.bannerCds.set(characterId, this.now + BANNER.swearCd);
     const G = this.guildsOf(a.realmId), g = G.of(characterId), murderer = this.notoOf(a) === 'murderer';
     const base = { side, ghost: !!a.ghost, greenhand: GH.active(a.gh), murderer, accountSworn: BB.accountSworn(a.accountId, characterId), sworn: BB.sideOf(characterId), rejoinLeft: BB.rejoinLeft(characterId) };
