@@ -1,0 +1,42 @@
+{
+ "id": "knight",
+ "name": "Aldric",
+ "template": "swordsman",
+ "look": {
+  "body": "male",
+  "hairStyle": "short"
+ },
+ "items": [
+  {
+   "id": "plate_chest",
+   "material": "iron"
+  },
+  {
+   "id": "plate_arms",
+   "material": "iron"
+  },
+  {
+   "id": "plate_gauntlets",
+   "material": "iron"
+  },
+  {
+   "id": "plate_leggings",
+   "material": "iron"
+  },
+  {
+   "id": "plate_gorget",
+   "material": "iron"
+  },
+  {
+   "id": "great_helm",
+   "material": "iron"
+  },
+  {
+   "id": "sword"
+  }
+ ],
+ "note": "ids are real SF.ITEMS ids; Stage 3 verifies each one renders (clipping, material tint) before a loadout is used for final footage",
+ "stats": {
+  "str": 90
+ }
+}
