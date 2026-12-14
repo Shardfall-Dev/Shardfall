@@ -63,6 +63,7 @@ import { FIX, FX_EMPTY, fixtureRefusal, fixtureReward, fixtureWakes, fixtureOmen
 import { CHEST, chestKey, trapRoll, chestLoot, springTrap, chestRefusal, trapPower, type ChestState } from './chests';
 import { DIG, TRAP as TMAP_TRAP, tmapSpawner, mapSpot, newMap, creatureMap, decodeRefusal, digMap, digStill, levelOf, chestTier, treasureLoot, validSpot, type MapMaker, type TreasureRow } from './treasure';
 import { PET, BITE, tameMin, tameRefusal, beastBlow, cleanRows, cleanStabled, type StabledRow, isPackBeast, packCap, petSpot, petLimit, type PetRow, type PetOrder, type PetState, CARE, loyaltyAt, petFood, HUNGRY_FOR, loreReport, herdDiff, hasCrook, followerSlots } from './pets';
+const PETS_ALONG = 6;   // QA-028: metres; the followers beside a traveller who come along (as a ship's boarding, shipBoard)
 import { CONJURE, CONJURE_EFFECTS, typeOf as conjType, speciesOf as conjSpecies, stateOf as conjState, slotsUsed, summonRefusal, pickVictim, boltOf, banishChance, type Victim } from './conjure';   // MP-05-06b, the summons
 import { CONTAINERS, CONTAINER_EFFECTS, chestAt, chestSpell, unsealed, runeBurst } from './containers';   // MP-05-06b, the containers group
 import { FIELDS, FIELD_EFFECTS, fieldPlan, solidList, segAt, fieldPayload, touch, solidKind, type Field } from './fields';   // MP-05-06b, the fields group
@@ -1393,7 +1394,8 @@ export class World {
     const from = [Math.round(a.s.x * 100) / 100, Math.round(a.s.y * 100) / 100], dest = [Math.round(to.x * 100) / 100, Math.round(to.y * 100) / 100];
     const ev = { k: 'spell', a: a.nid, t: a.nid, id: sp.id, from, to: dest };
     this.event(a.realmId, a.s.x, a.s.y, Object.assign({ end: 0 }, ev));   // seen where the caster leaves …
-    a.s.x = to.x; a.s.y = to.y; a.inputs = []; a.armed = 0; a.changed = true; a.dirty = true; this.place(a); this.stats.travels++;
+    const fol = this.followers(a, PETS_ALONG);
+    a.s.x = to.x; a.s.y = to.y; a.inputs = []; a.armed = 0; a.changed = true; a.dirty = true; this.place(a); this.stats.travels++; this.petsAlong(a, fol);
     this.event(a.realmId, to.x, to.y, Object.assign({ end: 1 }, ev));   // … and where it arrives (end: which of the two the page draws)
     return null;
   }
@@ -1891,7 +1893,8 @@ export class World {
     const from = [Math.round(a.s.x * 100) / 100, Math.round(a.s.y * 100) / 100], dest = [Math.round(to.x * 100) / 100, Math.round(to.y * 100) / 100];
     const ev = { k: 'spell', a: a.nid, t: a.nid, id: GATE_SPELL, from, to: dest, gate: gt.id };
     this.event(a.realmId, a.s.x, a.s.y, Object.assign({ end: 0 }, ev));
-    a.s.x = to.x; a.s.y = to.y; a.inputs = []; a.armed = 0; a.changed = true; a.dirty = true; this.place(a); this.stats.gateSteps++;
+    const fol = this.followers(a, PETS_ALONG);
+    a.s.x = to.x; a.s.y = to.y; a.inputs = []; a.armed = 0; a.changed = true; a.dirty = true; this.place(a); this.stats.gateSteps++; this.petsAlong(a, fol);
     this.event(a.realmId, to.x, to.y, Object.assign({ end: 1 }, ev));
     return null;
   }
@@ -1919,7 +1922,8 @@ export class World {
     }
     if (this.stdCarrier(a)) return BN.LINES.carryOnly;   // QA-020 (BW-06 §7.2): no ferry, boat or moongate carries a standard
     const why = SF ? travelRefusal(SF, a.ch, { ghost: a.ghost, rooted: !!(a.rootUntil && a.rootUntil > this.now) }, w, dest) : null; if (why) return why;
-    a.s.x = dest.x; a.s.y = dest.y; a.inputs = []; a.armed = 0; a.changed = true; a.dirty = true; this.place(a); this.stats.voyages++;
+    const fol = this.followers(a, PETS_ALONG);
+    a.s.x = dest.x; a.s.y = dest.y; a.inputs = []; a.armed = 0; a.changed = true; a.dirty = true; this.place(a); this.stats.voyages++; this.petsAlong(a, fol);
     if (p.at !== undefined) this.escortCarry(a);   // UOR-1d: a ferry or a boat carries the traveller along (a moongate does not)
     this.questHappened(a, { type: 'voyage', kind });   // Stage 8: Roads of Light and Water
     this.sink(a, 'combat', { k: 'voyage', kind, to: name, msg });
@@ -3705,7 +3709,8 @@ export class World {
   helpMove(characterId: string, x: number, y: number): boolean {
     const a = this.actors.get(characterId); if (!a || !Number.isFinite(x) || !Number.isFinite(y)) return false;
     const q = COL.nearestStand(this.worldOf(a.realmId), x, y, 12); if (!q) return false;
-    a.s.x = q.x; a.s.y = q.y; a.s.sect = 0; a.inputs = []; a.armed = 0; a.changed = true; a.dirty = true; this.place(a);
+    const fol = this.followers(a, PETS_ALONG);
+    a.s.x = q.x; a.s.y = q.y; a.s.sect = 0; a.inputs = []; a.armed = 0; a.changed = true; a.dirty = true; this.place(a); this.petsAlong(a, fol);
     return true;
   }
   /* ---------- SBX-8: Game Master live events (gmevents.ts; the rules and limits in gm/events.ts) ---------- */
@@ -4497,6 +4502,19 @@ export class World {
   /* the pets of this character that follow it, within reach */
   private followers(a: Actor, reach: number): Creature[] {
     const out: Creature[] = []; for (const c of this.petLive.values()) if (c.pet && c.pet.owner === a.characterId && c.realmId === a.realmId && !c.dead && c.pet.order !== 'stay' && Math.hypot(c.s.x - a.s.x, c.s.y - a.s.y) <= reach) out.push(c); return out;
+  }
+  /* QA-028 (issue #506): the pets that followed a traveller arrive with them, as offline (src/magic.js moveWithFollowers). The pet's own
+     catch-up (pets.ts follow.catchUp) only runs for creatures within ACTIVE_RADIUS of a character, so after a moongate, a ferry or a
+     long Recall or Gate a pet left behind stood dormant until its owner logged out and in. fol: followers(a, PETS_ALONG), taken before
+     the move; one that is held (rooted) stays; each lands on the nearest free ground beside the owner. */
+  private petsAlong(a: Actor, fol: Creature[]) {
+    const p = this.populations.get(a.realmId); if (!p || !fol.length) return;
+    const taken = (x: number, y: number) => { for (const o of this.petLive.values()) if (o.realmId === a.realmId && Math.hypot(o.s.x - x, o.s.y - y) < .45) return true; return false; };
+    for (const c of fol) {
+      if (c.dead || (c.rootUntil && c.rootUntil > p.now)) continue;
+      const at = petSpot({ order: 'follow', x: -1, y: -1 } as PetRow, a.s.x, a.s.y, (x, y) => p.petStand(x, y), taken);
+      c.s.x = at.x; c.s.y = at.y; c.changed = true; this.place(c);
+    }
   }
   /* bodies standing in a ship's hull (characters aboard, her pets, bodies and piles on deck), by kind */
   private onBoard(r: Remains) {
