@@ -298,7 +298,7 @@ export class Townsfolk {
     }
     if (data.roadlife && host.road) {   // Living World part 2: its bodies come and go (the passers-by), so they join byNid as they are placed
       const R = host.road, by = this.byNid;
-      this.roadlife = new Roadlife(realmId, data.roadlife, Object.assign({}, R, { place: (f: Folk) => { by.set(f.nid, f); R.place(f); }, unplace: (f: Folk) => { by.delete(f.nid); R.unplace(f); } }), walk / FOLK.pace);
+      this.roadlife = new Roadlife(realmId, data.roadlife, Object.assign({}, R, { place: (f: Folk) => { by.set(f.nid, f); R.place(f); }, unplace: (f: Folk) => { by.delete(f.nid); R.unplace(f); } }), walk / FOLK.pace, { G: this.ground, SIM });   // 2026-12-14: the passers-by walk on the townsfolk's ground and search
     }
   }
   private blockAt(f: Folk, hour: number) { const b = this.SIM.scheduleAt(f.d.blocks, hour); return b ? b.i : -1; }
@@ -584,7 +584,12 @@ export class Townsfolk {
     const path = f.path; if (!path) return;
     if (f.wi >= path.length || Math.hypot(g.x - f.s.x, g.y - f.s.y) < (f.wi >= path.length - 1 ? FOLK.arrive : 0)) { this.arrived(f); return; }
     const [tx, ty] = path[f.wi], dx = tx - f.s.x, dy = ty - f.s.y, l = Math.hypot(dx, dy);
-    if (l < FOLK.arrive) { if (f.wi >= path.length - 1) { this.arrived(f); return; } f.wi++; return; }
+    if (l < FOLK.arrive) { if (f.wi >= path.length - 1) { this.arrived(f); return; }
+      /* 2026-12-14 (game.js navStep, PR #169): a waypoint is a corner, often a doorway's. Close enough counts only if the body can go
+         straight on from where it stands; else it takes the last centimetres to the point itself. Turning early it clipped the door
+         frame and slid along the wall; and progress to the next waypoint is measured afresh (against the last one's distance every
+         corner counted as a stuck check) */
+      const nx = path[f.wi + 1]; if (l < .05 || this.ground.free(f.s.x, f.s.y, nx[0], nx[1])) { f.wi++; f.prog = { t: this.host.now(), d: Infinity }; f.stuck = 0; return; } }
     const w = this.host.world(this.realmId), sp = Math.min(l, this.walk * MV.MOVE_SCALE * dt);
     const x0 = f.s.x, y0 = f.s.y;
     let moved = COL.moveBy(w, f.s, dx / l * sp, dy / l * sp);

@@ -19,7 +19,7 @@ def check(ok, msg, got=None):
   print(('ok   ' if ok else 'FAIL ') + msg + ('' if ok or got is None else '  got: ' + json.dumps(got)[:900])); fails += 0 if ok else 1
 
 BFS = """(st) => { const S = __SF, seen = new Set([st + '']), q = [st];
-  while (q.length) { const [x, y] = q.shift(); for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const nx = x + dx, ny = y + dy, k = nx + ',' + ny; if (seen.has(k)) continue; seen.add(k); if (S.BLK[S.tAt(nx, ny)] || !S.canStand(nx + .5, ny + .5, { kind: 'mon' })) continue; q.push([nx, ny]); } }
+  while (q.length) { const [x, y] = q.shift(); for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const nx = x + dx, ny = y + dy, k = nx + ',' + ny; if (seen.has(k)) continue; seen.add(k); if (S.BLK[S.tAt(nx, ny)] || !S.canStand({ kind: 'mon' }, nx + .5, ny + .5)) continue; q.push([nx, ny]); } }
   return seen; }"""
 Z = ['sr1', 'sr2', 'sr3', 'sr4']
 
@@ -55,7 +55,7 @@ with sync_playwright() as p:
   # 2. every hall, the next stair, every rock face, tomb and shrine can be reached on foot
   r = J("""() => { const S = __SF, K = S.SRS, out = {};
     for (const [z, st, goal] of [['sr1', K.stairs.e1, K.stairs.d1], ['sr2', K.stairs.u2, K.stairs.d2], ['sr3', K.stairs.u3, K.stairs.d3], ['sr4', K.stairs.u4, null]]) {
-      const seen = __srBFS(st), R = K.rooms[z], walk = (x, y) => seen.has(x + ',' + y) && !S.BLK[S.tAt(x, y)] && S.canStand(x + .5, y + .5, { kind: 'mon' });
+      const seen = __srBFS(st), R = K.rooms[z], walk = (x, y) => seen.has(x + ',' + y) && !S.BLK[S.tAt(x, y)] && S.canStand({ kind: 'mon' }, x + .5, y + .5);
       const near = (q, d) => { for (let dy = -d; dy <= d; dy++) for (let dx = -d; dx <= d; dx++) if (Math.hypot(dx, dy) <= d && walk(Math.floor(q.x + dx), Math.floor(q.y + dy))) return true; return false; };
       out[z] = { rooms: R.filter(o => walk(o.cx, o.cy) || walk(o.cx + 1, o.cy + 1)).length + '/' + R.length, goal: goal ? walk(goal[0], goal[1] + 1) : true,
         veins: K.veins[z].filter(([x, y]) => [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([dx, dy]) => walk(x + dx, y + dy))).length + '/' + K.veins[z].length,

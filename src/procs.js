@@ -140,7 +140,7 @@ PROC.shieldMul = (t, now) => { const d = PROC.active(t, 'shield', now); return d
 /* the innate damage multiplier for one hit, from the weapon's numbers and the target (cls = struck armour class) */
 PROC.innateMul = (w, o) => {
   const i = w.inn || {}; let m = 1;
-  if (i.light && (o.cls === 'none' || o.cls === 'cloth' || o.cls === 'leather')) m += i.light;
+  if (i.light && (o.cls === 'cloth' || o.cls === 'leather')) m += i.light;   // v2: worn light armour only (the cleaver), not a creature's hide
   if (i.wounded && o.hpFrac < PROC.WOUNDED) m += i.wounded;
   if (i.opening && o.opening) m += i.opening;
   if (i.beast && o.beast) m += i.beast;
@@ -174,11 +174,11 @@ PROC.duel = (A0, B0, opts) => {
     if (!(rng() < Math.min(1, SF.hitChance(atk, def) + (moving && w.inn && w.inn.moveHit ? w.inn.moveHit : 0)))) { if (w.inn && w.inn.missRecover) a.sw.t -= delay * w.inn.missRecover; return; }
     S.hits[k]++; S.eligible[k]++;
     const p = PROC.roll({ w, event: 'hit', interval: delay, skill: a.skill, now, cd: a.cd, target: { boss: d.boss, mana: d.mana } }, rng); if (p) S.procs[k]++;
-    const pre = PROC.pre(p, w, pvp), tm = Math.min(SF.TYPE_MUL_CAP[1], Math.max(SF.TYPE_MUL_CAP[0], SF.typeMul(w, d.cls) * PROC.innateMul(w, { cls: d.cls, hpFrac: d.hp / d.hpMax, opening: now - (a.t0hit || -1e9) > PROC.OPENING, beast: d.beast })));
-    const raw = SF.rawDamage({ range: w.dmg, precision: pre.precision, reliable: w.inn && w.inn.reliable, bonus: SF.METAL_DMG[a.material] || 0, tactics: a.tactics, anatomy: a.anatomy, str: a.str }, rng);
+    const pre = PROC.pre(p, w, pvp), tm = Math.min(SF.TYPE_MUL_CAP[1], Math.max(SF.TYPE_MUL_CAP[0], SF.typeMul(w, d.cls) * PROC.innateMul(w, { cls: d.cls, hpFrac: d.hp / d.hpMax, opening: now - (a.t0hit || -1e9) > PROC.OPENING, beast: d.beast, mounted: a.mounted })));
+    const raw = SF.rawDamage({ range: w.dmg, precision: pre.precision, reliable: w.inn && w.inn.reliable, gear: SF.MAT_DMG[a.material] || 0, quality: a.quality, tactics: a.tactics, anatomy: a.anatomy, str: a.str }, rng);
     const v = raw.value * pre.dmgMul * tm; a.t0hit = now;
     const m = SF.mitigate(v, { parry: d.parry, shieldAR: d.shieldAR, wParry: d.shieldAR ? 0 : (d.w && d.w.inn && d.w.inn.wParry) || 0, parryBonus: (d.shieldAR ? (d.w && d.w.inn && d.w.inn.parryShield) || 0 : 0) - ((w.inn && w.inn.shieldPress) || 0),
-      shieldMul: PROC.shieldMul(d, now), armorAR: d.armorAR, arMul: PROC.arMul(w, { cls: d.cls, procPen: pre.arPen, dent: PROC.armorMul(d, now) }), player: d.human }, rng);
+      shieldMul: PROC.shieldMul(d, now), armorAR: d.armorAR, arMul: PROC.arMul(w, { cls: d.cls, procPen: pre.arPen, dent: PROC.armorMul(d, now) }), gap: a.human ? SF.weaponGap(w) : 0, player: d.human }, rng);
     if (m.parried) { S.parries[side(d)]++; if (d.wfx.shield) d.wfx.shield.until = 0; }
     deal(a, d, m.final, true);
     const vt = PROC.venomHit(a.venom, w, m.final);   // a loaded blade (Poisoning): through the wound only; an equal tier keeps the running poison
@@ -196,11 +196,13 @@ PROC.duel = (A0, B0, opts) => {
     // resolved, and only from a defender still standing at an attacker still standing, so a lethal blow arms no riposte
     if (m.parried && d.hp > 0 && a.hp > 0) {
       const rp = PROC.roll({ w: d.w, event: 'parry', parrySkill: d.parry, parryChance: m.parryChance, now, cd: d.cd }, rng);
-      if (rp) { S.procs[side(d)]++; S.ripostes[side(d)]++; const rr = SF.rawDamage({ range: d.w.dmg, tactics: d.tactics, anatomy: d.anatomy, str: d.str }, rng); const rm = SF.mitigate(rr.value * ((d.w.inn && d.w.inn.riposteMul) || rp.def.mag), { armorAR: a.armorAR, arMul: PROC.armorMul(a, now), player: a.human }, rng); deal(d, a, rm.final, false); } }
+      if (rp) { S.procs[side(d)]++; S.ripostes[side(d)]++; const rr = SF.rawDamage({ range: d.w.dmg, gear: SF.MAT_DMG[d.material] || 0, tactics: d.tactics, anatomy: d.anatomy, str: d.str }, rng); const rm = SF.mitigate(rr.value * ((d.w.inn && d.w.inn.riposteMul) || rp.def.mag), { armorAR: a.armorAR, arMul: PROC.armorMul(a, now), player: a.human }, rng); deal(d, a, rm.final, false); } }
   };
   /* movement: the attacker (A) spends `move` of each 10 s cycle out of reach; a rooted or slowed side closes the distance later.
      Ranged weapons fire from range, so the defender's melee waits until it closes (only modelled for melee vs ranged). */
-  const inReach = (now, x) => { const mv = opts.move || 0, ph = (now % 10) / 10; let out = ph < mv; if (out && x.rootUntil > now) out = true; if (x.slowUntil > now && ph < mv * 1.33) out = true; return !out; };
+  /* v2: a reach weapon (spears, polearms, 2–3 tiles) keeps a foe who breaks away in reach longer: 30 % less time out of reach per extra tile */
+  const reachShare = w => w && !w.ammo && w.reachTiles >= 2 ? Math.max(.4, 1 - .3 * (w.reachTiles - 1)) : 1;
+  const inReach = (now, x, w) => { const mv = (opts.move || 0) * reachShare(w), ph = (now % 10) / 10; let out = ph < mv; if (out && x.rootUntil > now) out = true; if (x.slowUntil > now && ph < mv * 1.33) out = true; return !out; };
   for (let now = 0; now < maxT; now += dt) {
     S.t = now;
     for (const [a, d] of [[A, B], [B, A]]) {
@@ -210,7 +212,7 @@ PROC.duel = (A0, B0, opts) => {
       for (const b of PROC.bleedDue(d, now)) { if (d.hp <= 0) break; deal(b.src === 'A' ? A : B, d, b.amount, false); }
       if (d.hp > 0 && d.poisonS && now >= d.poisonS.next) { const ps = d.poisonS; ps.next += SF.POISON_GAP; deal(ps.src === 'A' ? A : B, d, SF.POISON[ps.tier], false); S.poisonDmg = (S.poisonDmg || 0) + SF.POISON[ps.tier]; if (--ps.ticks <= 0) d.poisonS = null; }
       if (A.hp <= 0 || B.hp <= 0) break;                                       // v0.68.1: lethal damage resolves before anyone starts another attack
-      const ranged = !!a.w.ammo, reach = ranged || inReach(now, a === A ? B : A);
+      const ranged = !!a.w.ammo, reach = ranged || inReach(now, a === A ? B : A, a.w);
       if (a.sw.ready && reach && !(a.rootUntil > now && !ranged && !inReach(now, a))) swing(a, d, now);
       if (A.hp <= 0 || B.hp <= 0) break;                                       // a killing blow (or riposte) ends the step: the fallen side never swings back
     }
