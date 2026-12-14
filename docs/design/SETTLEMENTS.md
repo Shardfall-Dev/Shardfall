@@ -26,12 +26,12 @@ it is **ours, beyond the era**: the classic game never let players found towns. 
 | System on `main` | What the hamlet uses | What it does not change |
 | --- | --- | --- |
 | **Housing** (`shared/housing.js`, [HOUSING.md](HOUSING.md)): one house per account, `H.HOUSE_GAP` 12 m, upkeep purse, the 90-day visit clock, the fall | a **household** is one standing house; the founding count, votes and the levy share are per house, not per character. `canPlace` gains one dynamic reason, `hamlet` (§5.1) | house plans, prices, upkeep, the fall, the ruin pile, lists, keys, bans |
-| **Towers, keeps, castles** (`later: true`, MP-08h-11/12, SBX-12) | a keep or castle inside the bounds counts as one household like any house; when they open, a keep may hold the moot stone in its yard (phase 5) | they stay blocked on the owner's PC art |
+| **Towers, keeps, castles** (`later: true`, MP-08h-11/12, SBX-12) | a keep or castle inside the bounds counts as one household like any house; when they open, a keep may hold the moot stone in its yard (the later village step) | they stay blocked on the owner's PC art |
 | **Public houses and rune libraries** (SBX-2, HOUSING §5.4) | a public house in a hamlet is listed on the moot stone and in the crier's hamlet news; a rune library there is the natural travel point into a hamlet | travel refusals inside others' houses |
 | **Player vendors** (`H.VENDOR`, [VENDORS.md](VENDORS.md)) | the **market stall** is a vendor spot outside any house, with the same hire contract, wages, quitting and dismissal (§6.1) | vendor rules, prices, the hirer-only rule |
 | **Notice boards, contracts, bounties** ([BOARDS_AND_ESCORTS.md](BOARDS_AND_ESCORTS.md), [CONTRACTS.md](CONTRACTS.md)) | the hamlet **board** is one more board; contracts may be posted there | escrow, bounty rules (reds only) |
 | **Town criers, herald adverts** (`shared/roadlife.js`, [HERALD_ADVERTS.md](HERALD_ADVERTS.md)) | criers in the nearest town give hamlet news (founded, fallen, market open); adverts may name a hamlet | the clean filter and its limits |
-| **Guilds** ([GUILDS.md](../server/GUILDS.md)) | none: a hamlet is a place, a guild is a company. A guild founds a hamlet by its members owning houses together. The reeve may name one **patron guild** whose tag shows on the moot stone (phase 4, cosmetic) | guild wars, the law's `atWar` |
+| **Guilds** ([GUILDS.md](../server/GUILDS.md)) | none: a hamlet is a place, a guild is a company. A guild founds a hamlet by its members owning houses together. The reeve may name one **patron guild** whose tag shows on the moot stone (ST-3, cosmetic) | guild wars, the law's `atWar` |
 | **Banner war** ([BANNER_WAR.md](BANNER_WAR.md)) | hired wardens reuse the side guards' code (`guardHp`, regen, killable, no body or marks) | hamlets have **no standard** and cannot be held (§9, question 5) |
 | **PvP law** ([PVP_LAW.md](PVP_LAW.md), `shared/law.js`) | wardens answer greys, reds and anyone who attacks a household member or a warden inside the bounds | **no** guarded ground, no new crime; murder in a hamlet is murder, as anywhere in the wilds |
 | **Living wilds** (`src/wilds.js`) | wardens fight hostile creatures that come into the bounds (as town guards do online, MP-04-03b) | spawners never move (standing rule); a hamlet needs no wilds of its own |
@@ -73,7 +73,7 @@ upkeeps) and a hamlet's powers are small. Owners must be past the first 5 hours 
 - A house inside the bounds that is not a household is just a house: it pays no levy and has no vote.
 - **Joining**: the owner asks at the moot stone; the reeve accepts or refuses. **Leaving**: the owner leaves at once, at any time.
 - A household's house that falls, is demolished, or passes to another account leaves the hamlet; a new owner may ask to join.
-- **Size**: at most **12 households** in phase 2 (the bounds hold about that many houses at 12 m apart). Villages (phase 5) may hold more.
+- **Size**: at most **12 households** at first (the bounds hold about that many houses at 12 m apart). Villages (the later village step) may hold more.
 
 ### 4.2 The reeve
 
@@ -110,7 +110,7 @@ hamlet is raised). Fixtures go only on slots, so there is no placement editor, n
 ## 6. Fixtures (the services)
 
 Every fixture is built from art already in the game (town kit props, the board, a market stall, a watch hut from `kitBuilding`,
-wardens from `SF.WARDROBE`): **0 Ludo credits**, no Blender work before phase 5.
+wardens from `SF.WARDROBE`): **0 Ludo credits**, no Blender work before the village step.
 
 | Fixture | Slots | What it does | Levy a week |
 | --- | ---: | --- | ---: |
@@ -156,7 +156,7 @@ under a cottage's own upkeep (1,200). A bare hamlet (stone only) costs 1,500.
   and a buyer's gold split between a vendor and the purse in one transaction (as vendors and the steward's tax). No gold is created.
   The purse balance joins the supply audit (`tests/server/conservation.test.ts`) like house purses and vendor gold.
 - **Size of the sink.** At 5,400 a week a full hamlet takes back about 770 gold a day; with ten players online the sim brings in about 60,000 new gold a
-  game day (GOLD_SINKS.md), so a few hamlets add 1–5 points to the sink share. The economy sim (phase 6) must stay at 0 violations with
+  game day (GOLD_SINKS.md), so a few hamlets add 1–5 points to the sink share. The economy sim (ST-6) must stay at 0 violations with
   recurring sinks in the 25–40 % band.
 
 ## 8. Upkeep, decline and dissolution
@@ -225,7 +225,7 @@ The reeve may also dissolve the hamlet with a majority vote of households (24 h)
 | Spamming the crier | one news line per event, at most one a day per hamlet |
 | Server load | a 40 m circle test per placement and per warden tick, at most a few hundred hamlets a realm; wardens tick with the interest area |
 
-The server work (phases 2, 3 and 5) moves gold and items and changes placement: **critical systems**, so each gets an independent
+The server work (ST-2, ST-3, ST-4 stall, ST-5) moves gold and items and changes placement: **critical systems**, so each gets an independent
 `shardfall-security` review before merge (CLAUDE.md).
 
 ## 12. Build steps
