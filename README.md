@@ -230,6 +230,15 @@ item id change.
   QA III's matrix now finds no dominant and no inferior weapon; server parity unchanged (no |z| over 3.5).
 - Arms lore, the GM inspector, the equipment card and the wiki show damage bonuses as percentages; the wiki explains the balance.
 - Tests: `tests/procs.test.js` (a reduced scorecard), `tests/combat.test.js`, `tests/combat-smoke/parity.js`, `tests/server/unit/innate.test.ts`.
+## vNEXT — Formal gardens: a stone gazebo, hedges and a sundial
+
+Asmax: the middle of Abeerdoom looked like placeholders. The Lyre Garden's bandstand and the Gazebo Garden's pavilion were flat canvas shapes (a blue pyramid on white sticks), with plain discs of flowers scattered on empty grass.
+
+- The pavilion is now a painted stone gazebo (slate roof, carved columns, stepped base) from the town kit, `td_gazebo`; the bandstand uses it too. The old canvas shapes remain only as a fallback if the kit is missing.
+- Both gardens are re-laid as formal gardens around it: low box hedges in four corner nooks, each with a flower bed, two stone benches and a shrub, double lanterns on the four axes, and a sundial (`td_sundial`) closing the Lyre Garden's south end. Hedges are walk-through, so townsfolk routes do not change.
+- New kit props (Ludo, 4.5 credits, ledger in `assets/art/envkit/town-v1/ludo/LEDGER.tsv`): `td_gazebo`, `td_sundial`, `td_hedge_x` / `td_hedge_y`, `td_bench_stone_y` (the bench facing the other way).
+- Only Abeerdoom's two garden zones change; every other town's decoration is untouched.
+
 ## vNEXT — A town's standard is carried on foot (QA-020)
 ## v0.308 — House deeds sell back for their worth offline
 
