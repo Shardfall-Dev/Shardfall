@@ -210,3 +210,18 @@ export function bindCast(SF: any, M: number, R: number, isPlayer: boolean, boss:
   st.bindEnd = Math.max(st.bindEnd !== undefined && now < st.bindEnd ? st.bindEnd : 0, now + dur);
   return { dur };
 }
+/* QA III (#506) QA-022/023, the control rules of the Magery brief (docs/magery/Magery_Brief.txt) as offline (game.js damagePlayer /
+   damageMon, magic.js magicTick unbind): any positive damage breaks a bind, but not a Paralyzing Blow's hold (pinUntil, offline pinHold),
+   and the 6 s immunity starts when the bind is removed. h is the held body (rootUntil, pinUntil), st its statuses (bindEnd), both on the
+   body's own clock. bindBreak: true when a bind was broken. */
+export function bindBreak(st: { bindEnd?: number }, h: { rootUntil?: number; pinUntil?: number }, now: number): boolean {
+  if (!(h.rootUntil !== undefined && h.rootUntil > now) || (h.pinUntil !== undefined && h.pinUntil > now)) return false;
+  h.rootUntil = now; if (st.bindEnd !== undefined && st.bindEnd > now) st.bindEnd = now;
+  return true;
+}
+/* a Paralyzing Blow's hold of got s (already through PROC.ccApply's diminishing returns): a bind it outlasts frees the body only when the
+   hold lets go, so the immunity starts then (offline unbind waits for a.rooted to lapse) */
+export function pinRoot(st: { bindEnd?: number }, h: { rootUntil?: number; pinUntil?: number }, now: number, got: number) {
+  h.rootUntil = Math.max(h.rootUntil || 0, now + got); h.pinUntil = Math.max(h.pinUntil || 0, now + got);
+  if (st.bindEnd !== undefined && st.bindEnd > now) st.bindEnd = Math.max(st.bindEnd, h.rootUntil);
+}

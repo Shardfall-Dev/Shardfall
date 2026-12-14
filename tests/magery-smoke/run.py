@@ -32,6 +32,11 @@ EXPECT = {
   'boards.js': {'town': True, 'bankHasBoard': True, 'open': True, 'panel': 'board', 'pin': True, 'listed': True, 'mine': True, 'removed': True, 'take': True, 'traveller': True, 'followed': True, 'close': True, 'claim': True, 'over': True, 'feePositive': True, 'isles': True, 'again': True, 'spot': True, 'ferried': True, 'saved': True, 'resumed': True, 'hurt': True, 'slain': True, 'noRest': True, 'cleared': True},
   # SBX-3: crafting work orders at an armourer (the hour's offer, once an hour, hand in crafted pieces, paid from the purse with a reward)
   'workorders.js': {'keeper': True, 'tab': True, 'offerShown': True, 'take': True, 'order': True, 'saved': True, 'onceAnHour': True, 'fill': True, 'paid': True, 'orderGone': True, 'boughtKept': True, 'reward': True, 'purse': True},
+  # QA III (#506): binds break on a wound with the immunity after, walls honour the immunity, Blink Step lands while rooted or overweight
+  'control.js': {'mobDamageBreaks': {'bound': True, 'rootedAfterHit': False, 'immuneAfter': True}, 'mobRefresh': {'refreshed': True},
+                 'selfDamageBreaks': {'bound': True, 'dur': 2, 'rootedAfterHit': False, 'immuneAfter': True}, 'fieldWhileImmune': {'immune': True, 'rooted': False},
+                 'blinkRooted': {'rooted': True, 'released': True, 'moved': 3}, 'heldBlinkRooted': {'held': True, 'rooted': True, 'moved': 3},
+                 'blinkOverweight': {'released': True, 'moved': -3}},
   'targeting.js': {'keptAfterMiss': True, 'releasedOnTap': True, 'scrollInterrupt': {'after': {'scroll': 1, 'manaLost': 3}}, 'scrollHeld': 'magery.12', 'scrollLeft': 0},
 }
 def sub(exp, got, path=''):

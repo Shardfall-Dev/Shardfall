@@ -208,7 +208,8 @@ and dispelField. Wall of Stone, Wall of Flame, Wall of Venom, Wall of Paralysis,
 - **Wall of Flame**: one pulse a second at most per walker per cast, 2 damage, halved when resisted (`half_only` at the fourth circle).
   **Wall of Venom**: a poison attempt on entering (`MG.poisonTier`, one tier lower when resisted at the fifth circle) and one retry
   after 2 s on the wall when it did not take. **Wall of Paralysis**: bound on entering for `MG.bindDuration` (bosses immune), once
-  per entry. What happened is told as `combat { k: 'fieldhit', f, t, kind, dmg?, poison?, bound?, resisted? }` (fire on a creature
+  per entry, through `bindCast` like the spell: the freshly freed are immune and the wall's bind starts the immunity (QA III #506,
+  QA-023). What happened is told as `combat { k: 'fieldhit', f, t, kind, dmg?, poison?, bound?, immune?, resisted? }` (fire on a creature
   is the usual `wound` with `why: 'fire'`).
 - Walls touch creatures (not pets), their own caster, and every other character but a Greenhand: touching another character is the
   caster's attack under the law (PvP law part 3b), the same rule as a rune trap.
@@ -288,7 +289,12 @@ drawn adds no stow delay online yet.
   shortened by 0.3 % per point of resist), rounded up to the tick, held as `rootUntil` (the same hold as a Paralyzing Blow or a Wall
   of Paralysis: the creature stands still, your own steps stop). Bosses are immune, and so is anyone for `MG.CONTROL_IMMUNE` (6 s)
   after a spell bind ends; a bind still running is refreshed. The creature turns on the caster. Everyone in view sees
-  `combat { k: 'spell', a, t, id, bound: s, immune? }`. As offline, a blow does not break the bind.
+  `combat { k: 'spell', a, t, id, bound: s, immune? }`. As offline and the Magery brief (QA III #506, QA-022): any wound, a poison tick
+  too, breaks a bind (`bindBreak`, called from `damagePlayer` and `Population.hurt`) and the 6 s immunity starts then; everyone in view
+  is told `combat { k: 'unbind', t }`. A Paralyzing Blow's hold (`pinRoot`, `pinUntil`) is not broken by a wound, and a bind it
+  outlasts starts the immunity only when the hold lets go. A rooted character can still cast, Blink Step included (the brief: Blink is
+  "a short tactical action", outside the travel rules that refuse Recall and Gate to the rooted); tests
+  `tests/server/unit/crowd-control.test.ts`, chains measured by `tools/combat/control_chain.ts`.
 - Against other characters all three wait for the PvP contract (MP-07-00): "Spells against other people are not online yet".
 - Tests `tests/server/unit/mana-bind.test.ts`.
 - Every spell group is online now (Veil of Invisibility and Unveil were the last).

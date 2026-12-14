@@ -202,6 +202,15 @@ Progress saves to the browser's local storage. If a save cannot be read, the sta
 - `tests/gm-smoke/clips.py` — gear graphics beyond idle (Stage 6b) in Chrome: every weapon, armour set, clip, direction and body through the real renderer; art gaps graded against `tests/gm-smoke/clips_baseline.json`: `python3 tests/gm-smoke/clips.py Shardfall_v0.131.html [chrome] [--shots DIR] [--update-baseline]`
 - `tests/los-smoke/run.py` — line of sight in Chrome through real mouse, touch and key events at desktop and phone sizes: a held spell (at a creature and at the ground), a bow shot, the Attack button's aim assist and the Q target cycle are refused behind a wall and work in the open, with the wall both placed by the test and a real building wall found in the world: `python3 tests/los-smoke/run.py Shardfall_v0.120.html`
 
+## vNEXT — Binds online follow the control rules (QA III #506)
+
+Found by the crowd-control campaign of issue #506 (QA-021, QA-022, QA-023, campaign 1), checked against the Magery brief and the offline game.
+
+- A wound breaks a Paralyzing Bind or a Wall of Paralysis hold online too, a poison tick included, and the 6 s control immunity starts then (it did offline; online a bound character could be beaten while rooted). A Paralyzing Blow's hold is not broken by a wound, as offline. Everyone in view is told `combat { k: 'unbind' }`, so the client lets the feet go.
+- A Wall of Paralysis online honours the control immunity and starts it, as the spell and the offline wall do (it used to root the freshly freed and left no immunity behind).
+- Unchanged, by design: Blink Step works while rooted and while overweight (the brief calls it a tactical action, outside the travel rules that refuse Recall and Gate). A bind cast on someone still bound refreshes it; `tools/combat/control_chain.ts` measures how long that keeps an unharmed target rooted (an owner question on #506).
+- Tests: `tests/server/unit/crowd-control.test.ts` (online), `tests/magery-smoke/control.js` (offline).
+
 ## v0.302 — Spell scrolls can be saved, bought and sold online
 
 Found while playing the public-house rune library campaign for issue #492 (campaign D) on the real server and PostgreSQL.
