@@ -1,5 +1,7 @@
 # Multiplayer capability matrix (Stage 00)
 
+> **Historical: this audit is from v0.154 (2026-12-04) and is out of date.** Most rows have changed since (dungeons, guards, law, housing, vendors and more are now online). For the current status of every feature use [../website/FEATURE_STATUS.md](../website/FEATURE_STATUS.md). Do not copy status words from this table into public text.
+
 `main` `3fd1cb97` (v0.154), 2026-12-04. Status words as in [MP_BASELINE.md](MP_BASELINE.md). "Path" traces client input →
 protocol → server handler → persistence → reply → client. Evidence: file:line, a test that ran in this audit (see the
 baseline's test table), or a probe. A capability is VERIFIED only when a test or probe exercised it here.

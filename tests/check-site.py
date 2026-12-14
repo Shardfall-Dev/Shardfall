@@ -65,4 +65,18 @@ art = max((weight(h, p), p) for p, h in pages.items() if p not in ('index.html',
 check(art[0] < 900_000, f'heaviest inner page under 900 KB ({art[1]} {art[0] // 1000} KB)')
 big = [f for d, _, fs in os.walk(out) for f in fs if os.path.getsize(os.path.join(d, f)) > 4_000_000]
 check(not big, 'no file over 4 MB ' + str(big))
+# Wiki (S5-2/S5-3): built from the game's own data; release gate and branding rules apply to it too.
+import shutil
+wd = tempfile.mkdtemp()
+try:
+  r = subprocess.run(['node', os.path.join(root, 'tools', 'wiki', 'build_wiki.js'), wd], capture_output=True, text=True)
+  check(r.returncode == 0, 'the wiki builds ' + (r.stderr or '')[:200])
+  wpages = {f: open(os.path.join(wd, f), encoding='utf8').read() for f in os.listdir(wd) if f.endswith('.html')} if r.returncode == 0 else {}
+  check(wpages and not any(re.search(r'<a\b[^>]*href="\.\./?(index\.html)?"', h) for h in wpages.values()), 'no wiki page links to the game (release gate)')
+  check(wpages and not any(re.search(r'\bPlay now\b|Play the game|\bfree (to play|in your|forever|download)|free-to-play|unofficial|fan-built', re.sub(r'<table.*?</table>', '', h, flags=re.S), re.I) for h in wpages.values()), 'no "Play now", "Free to play" or "unofficial" wording in the wiki')
+  check(wpages and not any(re.search(r'despise|destard|deceit', h, re.I) for h in wpages.values()), 'no classic dungeon names in the wiki')
+  m = re.search(r'(\d+) creatures', wpages.get('index.html', ''))
+  check(m and int(m.group(1)) >= 70, 'the bestiary lists the full creature set (' + (m.group(1) if m else '?') + ')')
+finally:
+  shutil.rmtree(wd, ignore_errors=True)
 sys.exit(1 if fails else 0)
