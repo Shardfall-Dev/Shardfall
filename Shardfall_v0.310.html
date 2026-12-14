@@ -1170,7 +1170,15 @@ SF.ITEMS = {
   silk:       { n: 'Mire silk', kg: .05, stack: 1, cat: 'cloth' },
   /* Hearthwake (winter launch event, shared/hearthwake.js): the keepsake of its last quest. No price: no counter buys it, so it is never a gold source */
   hearthstar: { n: 'Hearthwake star', kg: .2, cat: 'keepsake', trade: true, flavor: 'A carved and gilded star, hung in a window on the longest night so that the lost find their way home. A keepsake of Hearthwake.' },
-  wick:       { n: 'Dry wick', kg: .05, stack: 1, cat: 'quest', trade: false }   // A Light for the Quay (game.js); here since MP-05-10c, so the server knows it
+  wick:       { n: 'Dry wick', kg: .05, stack: 1, cat: 'quest', trade: false },   // A Light for the Quay (game.js); here since MP-05-10c, so the server knows it
+  /* trade goods (shared/towntrade.js CARGO, docs/design/TOWN_TRADE.md): bought where they are made, carried to the towns that want them.
+     Heavy on purpose: a back carries a few, a pack beast or a ship's hold a load. icon: an existing backpack icon until their own art */
+  tg_saltfish: { n: 'Barrel of salt fish', kg: 20, stack: 1, cat: 'cargo', icon: 'fish' },
+  tg_ironware: { n: 'Crate of ironware', kg: 30, stack: 1, cat: 'cargo', icon: 'ironbar' },
+  tg_furs:     { n: 'Bale of furs', kg: 20, stack: 1, cat: 'cargo', icon: 'hide' },
+  tg_timber:   { n: 'Bundle of seasoned oak', kg: 30, stack: 1, cat: 'cargo', icon: 'pine' },
+  tg_herbs:    { n: 'Chest of dried herbs', kg: 20, stack: 1, cat: 'cargo', icon: 'marshroot' },
+  tg_linen:    { n: 'Bolt of fine linen', kg: 20, stack: 1, cat: 'cargo', icon: 'cloth' }
 };
 /* Weapon System V1.1: the 33 new weapons become items with their registry id (the 15 existing weapon items and the crook keep theirs).
    Until the weapon art batch lands each one borrows the backpack icon of its closest existing weapon (icon) and a rig geometry
@@ -1188,7 +1196,8 @@ for (const k in SF.ITEMS) { SF.ITEMS[k].id = k; if (SF.ITEMS[k].trade === undefi
 SF.PRICES = { pine: 3, ore: 4, ironbar: 16, ironshard: 1, hide: 4, sinew: 2, strap: 3, cloth: 2, meat: 2, cookedmeat: 6, fish: 3, cookedfish: 7, vial: 3,
   reedash: 2, shelldust: 2, marshroot: 3, lanternoil: 3, blacksalt: 4, bandage: 2, draught: 25, stamtonic: 18, antidote: 15, manatonic: 22, cinder: 30, arrow: 1, bolt: 1,
   hatchet: 20, pickaxe: 24, knife: 8, rod: 12, tongs: 15, sewkit: 6, dagger: 30, sword: 70, hammer: 75, glaive: 110, shortbow: 60, crossbow: 95, heavycrossbow: 140, battleaxe: 85, mace: 60, waraxe: 75, kryss: 70, spear: 65, buckler: 40,
-  clothvest: 30, leather: 90, chain: 220, plate: 420, lockpick: 4, trapkit: 20, repairkit: 30, lute: 40, venom: 22, bellshard: 45, silk: 6 };
+  clothvest: 30, leather: 90, chain: 220, plate: 420, lockpick: 4, trapkit: 20, repairkit: 30, lute: 40, venom: 22, bellshard: 45, silk: 6,
+  tg_saltfish: 60, tg_ironware: 85, tg_furs: 75, tg_timber: 50, tg_herbs: 80, tg_linen: 65 };
 Object.assign(SF.PRICES, SF.PRICES_NEW); delete SF.PRICES_NEW;
 /* MP-08h-02, player housing (docs/design/HOUSING.md): a deed for every plan that can be placed now, and the architect's surveyor's rod,
    from the housing rules (shared/housing.js SF_HOUSING: the plans and prices live there and nowhere else). The browser game calls this
@@ -9103,7 +9112,7 @@ const ENV_COL={"wall_saltstone_x": [[0, -0.075, 1, 0.075]], "wall_saltstone_z": 
   if (typeof module !== 'undefined' && module.exports) module.exports = T; else root.SF_TOWNTRADE = T;
 })(typeof globalThis !== 'undefined' ? globalThis : this, function () {
   'use strict';
-  const T = { VERSION: '1.0.0', FMIN: 0.8, FMAX: 1.25 };
+  const T = { VERSION: '1.1.0', FMIN: 0.8, FMAX: 1.25 };
   /* the kinds of goods, with the words a keeper uses for them */
   T.KINDS = { fish: 'fish', metal: 'ore and metalwork', wood: 'timber, bows and arrows', hide: 'hides and leather', cloth: 'cloth and clothes',
     food: 'food', alchemy: 'reagents and potions', magic: 'scrolls and magic' };
@@ -9150,6 +9159,53 @@ const ENV_COL={"wall_saltstone_x": [[0, -0.075, 1, 0.075]], "wall_saltstone_z": 
     const say = l => l.slice(0, 3).map(k => T.KINDS[k]).join(', ');
     return [lo.length ? 'Plenty here: ' + say(lo) + '.' : '', hi.length ? 'Wanted here: ' + say(hi) + '.' : ''].filter(Boolean).join(' ');
   };
+  /* ---------- trade goods (the trader's run, owner yes 2026-12-14, docs/design/TOWN_TRADE.md "Trade goods") ----------
+     Plain shop goods never pay a hauler (above). A few goods are made for the road: each is sold only in the town that makes it, by
+     one keeper there, cheap off a full shelf, and paid well only in the towns that want it, more the farther they are. Every unit sold
+     into a town lowers what that town pays for the next one of the same good (its demand, `n`), and the demand recovers by DRAIN
+     units a game hour; past DEPTH × (1 - BUY_TOP / want) units the run loses. The home shelf restocks a quarter of its target (10)
+     a game hour, and every keeper pays only from its purse (D-03). So a run pays modestly, a flood of one good into one town stops
+     paying within one load, and no number of traders can take more than the realm's bound out of it (TRADE.bound below, checked
+     by tests/server/unit/towntrade.test.ts and tools/economy/trade_routes.ts). Elsewhere (the home town, a town that does not want
+     it, a keeper with no town) a trade good is bought back as any good is, at 40 %: a loss. Item rows and list prices: src/rules.js. */
+  T.CARGO = {
+    tg_saltfish: { home: 'vespar', role: 'fishmonger', want: { skara: 1.55, mynoc: 1.5, abeerdoom: 1.45, moonglen: 1.3 } },
+    tg_ironware: { home: 'mynoc', role: 'smith', want: { moonglen: 1.55, vespar: 1.45, skara: 1.45, abeerdoom: 1.35 } },
+    tg_furs: { home: 'skara', role: 'ranger', want: { moonglen: 1.6, vespar: 1.5, mynoc: 1.3, abeerdoom: 1.2 } },
+    tg_timber: { home: 'skara', role: 'workshop', want: { moonglen: 1.6, vespar: 1.5, mynoc: 1.35 } },
+    tg_herbs: { home: 'moonglen', role: 'reagents', want: { abeerdoom: 1.6, skara: 1.6, mynoc: 1.5, vespar: 1.3 } },
+    tg_linen: { home: 'abeerdoom', role: 'outfitter', want: { moonglen: 1.6, vespar: 1.5, mynoc: 1.45, skara: 1.15 } }
+  };
+  /* BUY: the home keeper's factor on the list price (the market's curve ×0.85..×1.5 on top: 0.55..0.98 of the list). DEPTH, FLOOR,
+     DRAIN: a town's demand for one good (pays want × max(FLOOR, 1 - n / DEPTH), n recovering DRAIN units a game hour). WANT_MAX: no
+     town pays more than this × the list. */
+  T.TRADE = { BUY: 0.65, BUY_LO: 0.65 * 0.85, BUY_TOP: 0.65 * 1.5, DEPTH: 24, FLOOR: 0.25, DRAIN: 2, WANT_MAX: 1.6 };
+  T.isCargo = id => typeof id === 'string' && Object.prototype.hasOwnProperty.call(T.CARGO, id);
+  /* the trade goods a keeper sells: its town makes them and it is that town's keeper of the good */
+  T.cargoFor = (town, role) => { const t = T.townOf(town); if (!t) return []; return Object.keys(T.CARGO).filter(id => T.CARGO[id].home === t && T.CARGO[id].role === role); };
+  /* what a town pays over the list for a trade good (0: it does not want it, so the plain buy-back) */
+  T.want = (town, id) => { if (!T.isCargo(id)) return 0; const t = T.townOf(town), w = t && T.CARGO[id].want[t]; return typeof w === 'number' && w > 0 ? Math.min(T.TRADE.WANT_MAX, w) : 0; };
+  const fin = v => typeof v === 'number' && Number.isFinite(v);
+  /* a town's demand now: rec { n, t } recovered at DRAIN units a game hour of hourLen seconds since t */
+  T.demandNow = (rec, now, hourLen) => { if (!rec || !fin(rec.n) || !(rec.n > 0)) return 0; const h = fin(rec.t) && fin(now) && hourLen > 0 ? Math.max(0, now - rec.t) / hourLen : 0; return Math.max(0, rec.n - T.TRADE.DRAIN * h); };
+  /* one unit's pay with n already sold (whole gold, at least 1) */
+  T.cargoEach = (price, want, n) => Math.max(1, Math.round((price || 0) * want * Math.max(T.TRADE.FLOOR, 1 - Math.max(0, n) / T.TRADE.DEPTH)));
+  /* selling up to qty, unit by unit, each at its own pay, while `gold` (the keeper's purse; undefined: no limit) covers the next one */
+  T.cargoQuote = (price, want, n0, qty, gold) => {
+    const out = { qty: 0, gold: 0 }; qty = Math.floor(qty); if (!(qty > 0) || !(want > 0)) return out;
+    const g = gold === undefined ? Infinity : Math.max(0, +gold || 0);
+    while (out.qty < qty) { const p = T.cargoEach(price, want, n0 + out.qty); if (out.gold + p > g) break; out.gold += p; out.qty++; }
+    return out;
+  };
+  /* the demand book { town: { id: { n, t } } }: get, add, save, load */
+  T.demandOf = (book, town, id, now, hourLen) => { const t = T.townOf(town), B = book && t && book[t]; return T.demandNow(B && B[id], now, hourLen); };
+  T.demandAdd = (book, town, id, q, now, hourLen) => { const t = T.townOf(town); if (!book || !t || !(q > 0)) return; const n = T.demandOf(book, t, id, now, hourLen) + q; (book[t] || (book[t] = {}))[id] = { n: Math.min(1e4, n), t: now }; };
+  T.demandSave = (book, now, hourLen) => { const out = {}; for (const t in book || {}) for (const id in book[t] || {}) { if (!T.isCargo(id)) continue; const n = T.demandNow(book[t][id], now, hourLen); if (n > 1e-3) (out[t] || (out[t] = {}))[id] = { n: Math.round(n * 1e3) / 1e3, t: Math.round(now * 10) / 10 }; } return out; };
+  T.demandLoad = data => { const out = {}; if (!data || typeof data !== 'object') return out; for (const t in data) { const B = data[t]; if (!B || typeof B !== 'object' || !T.TOWNS[t]) continue;
+    for (const id in B) { const r = B[id]; if (T.isCargo(id) && r && fin(r.n) && r.n > 0 && r.n <= 1e4 && fin(r.t)) (out[t] || (out[t] = {}))[id] = { n: r.n, t: r.t }; } } return out; };
+  /* the bound (per game hour, in gold) on what all trade runs together can take out of one town's want for one good once its first
+     DEPTH has been sold: DRAIN units a game hour, each at most (want - BUY_LO) × list over its cost */
+  T.boundPerHour = (price, want) => want > 0 ? T.TRADE.DRAIN * price * Math.max(0, want - T.TRADE.BUY_LO) : 0;
   return T;
 });
 /* GENERATED by tools/envkit/kit_pack.py from assets/art/envkit/mining-v1 (do not edit by hand). Environment kit "mining-v1":
@@ -15146,11 +15202,11 @@ function lifeDev() {
    Positions are not saved: a load places everyone where the clock says (lifeResume). */
 function lifeSave() {
   const npcs = {}; for (const e of LIFE.npcs) { if (!e.actorId || e.gone) continue; const L = e.life; npcs[e.actorId] = { needs: L.needs, mem: L.mem.save(), carry: L.carry || 0, gold: L.gold ?? null }; const f = npcSave(e); if (f) npcs[e.actorId].fight = f; }
-  const t = LIFE.trader && LIFE.trader.life; return { v: 1, npcs, stock: LIFE.stock, trader: t ? { town: t.town, legs: t.legs, gold: t.gold, cargo: t.cargo || [], phase: t.phase, dest: t.dest || null, lost: lifeLostSave(t) } : null, law: lawSave(), npcd: npcdSave(), amb: ambSave(), mkt: mktSave(), exp: expSave() };   // mkt, exp: v0.92 shop stock and purses, the dungeons' expedition records, additive   // amb: v0.46 raids and what the raiders carry, additive   // npcd: v0.39 the dead and their bodies, additive   // law: v0.34, additive
+  const t = LIFE.trader && LIFE.trader.life; return { v: 1, npcs, stock: LIFE.stock, trader: t ? { town: t.town, legs: t.legs, gold: t.gold, cargo: t.cargo || [], phase: t.phase, dest: t.dest || null, lost: lifeLostSave(t) } : null, law: lawSave(), npcd: npcdSave(), amb: ambSave(), mkt: mktSave(), mktd: mktDemandSave(), exp: expSave() };   // mkt, exp: v0.92 shop stock and purses, the dungeons' expedition records, additive   // amb: v0.46 raids and what the raiders carry, additive   // npcd: v0.39 the dead and their bodies, additive   // law: v0.34, additive
 }
 function lifeLoad(saved) {
   lawLoad(saved && saved.law);   // a new character starts with a clean record
-  mktLoad(saved && saved.mkt); expLoad(saved && saved.exp);   // v0.92: shop stock and purses (src/market.js), expedition records (src/expeditions.js); before: every shop full
+  mktLoad(saved && saved.mkt); mktDemandLoad(saved && saved.mktd); expLoad(saved && saved.exp);   // v0.92: shop stock and purses (src/market.js), expedition records (src/expeditions.js); before: every shop full
   ambLoad(saved && saved.amb);   // v0.46: raids, the next raid and what the raiders carry (src/ambush.js); before: no raids
   npcdLoad(saved && saved.npcd);   // v0.39: who is dead, for how long, and their bodies (src/npcdeath.js); a new character: nobody
   if (!saved || !saved.npcs) return;
@@ -17573,10 +17629,21 @@ const mktTownMul = (town, id) => MKT_GAPS && typeof SF_TOWNTRADE !== 'undefined'
 /* what the keeper says about the town's trade (the shop panel) */
 const mktTradeNote = n => MKT.on && MKT_GAPS && typeof SF_TOWNTRADE !== 'undefined' ? SF_TOWNTRADE.note(mktTownOf(n)) : '';
 const mktKey = n => n.actorId || ('npc:' + n.id);
+/* trade goods (shared/towntrade.js CARGO, docs/design/TOWN_TRADE.md): the ones this keeper sells (made in its town, its role), what a
+   town wants them for, and each town's demand for them (MKT.demand, saved as life.mktd: a town paid for a flood pays less until it
+   recovers). Bought at the home keeper's shelf like any good, at the curve × TRADE.BUY; sold anywhere, at the town's want × its
+   demand where it is wanted, else the plain buy-back. */
+const MKT_TT = typeof SF_TOWNTRADE !== 'undefined' ? SF_TOWNTRADE : null;
+const mktCargoIds = n => MKT_TT ? MKT_TT.cargoFor(mktTownOf(n), n.role).filter(id => SF.ITEMS[id] && SF.PRICES[id] > 0) : [];
+const mktShopIds = n => (SHOPS[n.role] || []).concat(mktCargoIds(n));
+const mktHourLen = () => WS ? WS.clock.secondsPerHour() : 300;
+const mktWant = (n, id) => MKT.on && MKT_TT ? MKT_TT.want(mktTownOf(n), id) : 0;
+MKT.demand = {};
 /* the shop's item rows (cached per keeper): { id, price, stack, input, ess } */
 function mktDefs(n) {
   const k = mktKey(n); let d = MKT.defs[k]; if (d) return d; const town = mktTownOf(n), reg = SF.MAGERY && SF.MAGERY.REAGENTS || {};
-  d = MKT.defs[k] = (SHOPS[n.role] || []).filter(id => SF.ITEMS[id] && SF.PRICES[id] > 0).map(id => ({ id, price: SF.PRICES[id], stack: !!SF.ITEMS[id].stack, input: mktInputOf(id, town), ess: SIM.mktEssential(id, !!reg[id]), tf: mktTownMul(town, id) }));
+  d = MKT.defs[k] = (SHOPS[n.role] || []).filter(id => SF.ITEMS[id] && SF.PRICES[id] > 0).map(id => ({ id, price: SF.PRICES[id], stack: !!SF.ITEMS[id].stack, input: mktInputOf(id, town), ess: SIM.mktEssential(id, !!reg[id]), tf: mktTownMul(town, id) }))
+    .concat(mktCargoIds(n).map(id => ({ id, price: SF.PRICES[id], stack: !!SF.ITEMS[id].stack, input: null, ess: false, tf: MKT_TT.TRADE.BUY })));   // the home keeper's trade goods
   return d;
 }
 const mktDef = (n, id) => mktDefs(n).find(d => d.id === id) || null;
@@ -17611,10 +17678,16 @@ function mktBuy(n, id, qty, gold) {
 }
 /* what the keeper pays for one of it (the usual buy-back rate × the town's factor × the market's curve). SBX-5: the town's factor
    goes into the rate, before SF.sellPrice rounds, so cheap raw goods (ore, fish, logs) still show the gap */
-function mktSellPrice(n, it) { const base = SF.sellPrice(it, mypSellRate(n.role, it.id) * (MKT.on ? mktTownMul(mktTownOf(n), it.id) : 1)); if (!MKT.on) return base; const d = mktDef(n, it.id); if (!d) return base;
+function mktSellPrice(n, it) { const w = mktWant(n, it.id); if (w) return MKT_TT.cargoEach(SF.PRICES[it.id], w, MKT_TT.demandOf(MKT.demand, mktTownOf(n), it.id, GT, mktHourLen()));   // a trade good where it is wanted
+  const base = SF.sellPrice(it, mypSellRate(n.role, it.id) * (MKT.on ? mktTownMul(mktTownOf(n), it.id) : 1)); if (!MKT.on) return base; const d = mktDef(n, it.id); if (!d) return base;
   return Math.max(1, Math.floor(base * SIM.mktSellMul(mktShop(n), d, MKT.cfg))); }
 /* selling: how many the keeper takes (its purse limits it) */
 function mktSell(n, it, qty) {
+  const w = mktWant(n, it.id);
+  if (w) { const s = mktShop(n), town = mktTownOf(n), q = MKT_TT.cargoQuote(SF.PRICES[it.id], w, MKT_TT.demandOf(MKT.demand, town, it.id, GT, mktHourLen()), qty, s.g);   // each unit lowers the next one's pay; the purse pays
+    if (q.qty < 1) { MKT.stats.broke++; return { ok: false, reason: 'I cannot afford that. Come back when I have sold some.' }; }
+    s.g = Math.max(0, s.g - q.gold); MKT_TT.demandAdd(MKT.demand, town, it.id, q.qty, GT, mktHourLen()); MKT.stats.sold += q.qty; MKT.stats.cargo = (MKT.stats.cargo || 0) + q.qty;
+    return { ok: true, qty: q.qty, gold: q.gold, short: q.qty < qty }; }
   const each = mktSellPrice(n, it); if (!MKT.on) return { ok: true, qty, gold: each * qty };
   const s = mktShop(n), d = mktDef(n, it.id) || { id: it.id, price: SF.PRICES[it.id] || 1, stack: !!SF.ITEMS[it.id].stack, untracked: true };
   const st = d.untracked ? s.s[it.id] : undefined, r = SIM.mktSell(s, d, qty, each, MKT.cfg); if (d.untracked) { if (st === undefined) delete s.s[it.id]; else s.s[it.id] = st; }   // only what the keeper sells is tracked
@@ -17663,6 +17736,9 @@ function mktDeliver(town, cargo) {
 
 /* ---------- save ---------- */
 function mktSave() { if (!MKT.on) return undefined; for (const t in mktKeepers()) for (const n of MKT.keepers[t]) mktShop(n); return SIM.mktRows(MKT.shops, id => !!SF.ITEMS[id]); }
+/* the towns' demand for trade goods (life.mktd, additive: an older save has none, so every town starts wanting) */
+function mktDemandSave() { return MKT_TT ? MKT_TT.demandSave(MKT.demand, GT, mktHourLen()) : undefined; }
+function mktDemandLoad(d) { MKT.demand = MKT_TT ? MKT_TT.demandLoad(d) : {}; }
 function mktLoad(rows) { MKT.shops = {}; MKT.defs = {}; MKT.keepers = null; if (!rows) return; const r = SIM.mktLoad(rows, id => !!SF.ITEMS[id], MKT.cfg); MKT.shops = r.shops; MKT.dropped = r.dropped; }
 
 function mktDev() {
@@ -21992,7 +22068,7 @@ const PANELS = {
     h += '<div class="sec">Pack</div>'; for (const it of P.pack.items) if (SF.ITEMS[it.id].trade) h += `<div class="row">${rowIcon(it)}<span class="nm">${esc(iname(it))}</span>${it.id === 'bank_note' ? btn('notecash', 'Cash', { u: it.uid }, 'ac') : ''}${btn('dep', 'Deposit', { u: it.uid })}</div>`;
     for (const s of SF.EQ.SLOT_IDS) { const it = P.equip[s]; if (it && SF.ITEMS[it.id].trade) h += `<div class="row">${rowIcon(it)}<span class="nm">${esc(iname(it))} <span class="note">worn</span></span>${btn('depeq', 'Deposit', { s })}</div>`; }
     return [P.talkTo ? P.talkTo.name : 'Bank', h]; },
-  shop: () => { const n = P.talkTo; if (!npcAvail(n) || dist(n, P) > 4) return null; const stock = SHOPS[n.role] || [], work = gqHere(n), oc = typeof owShopNums === 'function' ? owShopNums(n) : null; const tab = PTAB || (work.some(id => gqReady(id) || (gq(id).s === 'done' && gqOwed(id))) ? 'work' : 'buy'); let h = `<div class="tabs">${btn('tab', 'Buy', { t: 'buy' }, tab === 'buy' ? 'ac' : '')}${btn('tab', 'Sell', { t: 'sell' }, tab === 'sell' ? 'ac' : '')}${SF.SK.TRAINERS[n.role] ? btn('tab', 'Lessons', { t: 'learn' }, tab === 'learn' ? 'ac' : '') : ''}${work.length ? btn('tab', 'Work' + (work.some(id => gq(id).s === 'none') ? ' !' : ''), { t: 'work' }, tab === 'work' ? 'ac' : '') : ''}${SF.NPC_REPAIR.roles[n.role] ? btn('tab', 'Repair', { t: 'repair' }, tab === 'repair' ? 'ac' : '') : ''}${typeof woCraft === 'function' && woCraft(n) ? btn('tab', 'Orders', { t: 'orders' }, tab === 'orders' ? 'ac' : '') : ''}<span class="note" style="margin-left:auto">${SF.count(P.pack, 'gold')} gold${tab === 'sell' && (oc ? oc.purse !== undefined : mktPurse(n) !== null) ? ' · keeper has ' + (oc ? oc.purse : mktPurse(n)) : ''}</span></div>`;
+  shop: () => { const n = P.talkTo; if (!npcAvail(n) || dist(n, P) > 4) return null; const stock = mktShopIds(n), work = gqHere(n), oc = typeof owShopNums === 'function' ? owShopNums(n) : null; const tab = PTAB || (work.some(id => gqReady(id) || (gq(id).s === 'done' && gqOwed(id))) ? 'work' : 'buy'); let h = `<div class="tabs">${btn('tab', 'Buy', { t: 'buy' }, tab === 'buy' ? 'ac' : '')}${btn('tab', 'Sell', { t: 'sell' }, tab === 'sell' ? 'ac' : '')}${SF.SK.TRAINERS[n.role] ? btn('tab', 'Lessons', { t: 'learn' }, tab === 'learn' ? 'ac' : '') : ''}${work.length ? btn('tab', 'Work' + (work.some(id => gq(id).s === 'none') ? ' !' : ''), { t: 'work' }, tab === 'work' ? 'ac' : '') : ''}${SF.NPC_REPAIR.roles[n.role] ? btn('tab', 'Repair', { t: 'repair' }, tab === 'repair' ? 'ac' : '') : ''}${typeof woCraft === 'function' && woCraft(n) ? btn('tab', 'Orders', { t: 'orders' }, tab === 'orders' ? 'ac' : '') : ''}<span class="note" style="margin-left:auto">${SF.count(P.pack, 'gold')} gold${tab === 'sell' && (oc ? oc.purse !== undefined : mktPurse(n) !== null) ? ' · keeper has ' + (oc ? oc.purse : mktPurse(n)) : ''}</span></div>`;
     { const tn = (tab === 'buy' || tab === 'sell') && typeof mktTradeNote === 'function' ? mktTradeNote(n) : ''; if (tn) h += `<div class="note">${esc(tn)}</div>`; }   // SBX-5: what this town has plenty of and lacks (shared/towntrade.js)
     if (tab === 'work') h += work.map(gqBlock).join('');
     else if (tab === 'learn') h += trainerRows(n);
@@ -22135,7 +22211,7 @@ function atCounter(kind) { const n = P && P.talkTo; if (!n || !P || P.ghost || !
   return PANEL === kind && (kind === 'bank' ? !!MERCHANT_ROLES[n.role] : !!SHOPS[n.role]); }
 for (const k in COUNTER_ACT) { const fn = ACT[k]; ACT[k] = d => { d = d || {};
   if (!atCounter(COUNTER_ACT[k])) { log('You are no longer at the counter.', '#ffb070'); closePanel(); return; }
-  if (k === 'buy' && (!SF.validQty(+d.n) || !(SHOPS[P.talkTo.role] || []).includes(d.id))) return log('That is not for sale here.', '#ffb070');
+  if (k === 'buy' && (!SF.validQty(+d.n) || !mktShopIds(P.talkTo).includes(d.id))) return log('That is not for sale here.', '#ffb070');
   if (k === 'buy' && !(SF.ITEMS[d.id] && SF.ITEMS[d.id].stack) && +d.n !== 1) return log('That is sold one at a time.', '#ffb070');
   if (k === 'train' && !(SF.SK.TRAINERS[trainerRole(P.talkTo)] || []).includes(d.k)) return log('Speak to a teacher of that skill.', '#ffb070');
   return fn(d); }; }
@@ -23397,7 +23473,7 @@ function spawnMon(type, dx = 3, dy = 0) { const d = MON[type]; if (!d) return nu
   return addEnt({ kind: 'mon', type, name: d.n, x, y, hp: d.hp, max: d.hp, state: 'idle', home: { x, y }, sect: 0, ward: 0 }); }
 /* __SF is a development and test hook (the browser suites drive the game through it). It is not a security boundary: anything
    here is reachable from the console in an offline single-player game, and a multiplayer server must not trust the client. */
-window.__SF = { GCACHE, LIGHT_Q, trainerHint, paintPlayerDoll, WILDS, h3ClothTint, MON_PACE, EXP, LEVELS, MKT, REC, expDev, expEnd, expLoad, expPrey, expRegister, expRegisterBell, expSave, expStart, expTick, mktBuy, mktDefs, mktDeliver, mktDev, mktKeepers, mktLeft, mktLoad, mktPriceOf, mktSave, mktSell, mktSellPrice, mktShop, mktTick, mktTownPrices, patGatherAdv, patSettleAdv, recDev, recHealers, recRegen, recSeek, recTick, bsLoad, drawBestiary, bsVariantOf, BALIAS, BSR, BSM, BMOB, B2, B2_REF, B2_LOG, B2_SITES, MSI, SKD, ARMORED, SPECIES_CLASS, CHAT, chatOpen, chatClose, chatSay, chatHear, NPM, npRel, NPL, MYNOC_PLAN, AB_PLAN, AB, abZone, abAudience, abCourtOpen, abObjective, questObjective, abMineAt, missFx, monCalm, ecoSortieEnd, PATROL, patPlan, patRoute, patGround, patEncTick, patGather, patSettle, patDev, patRoads, AMB, ambTick, ambStart, ambSpot, ambRoad, ambCamp, ambEscort, ambOnDepart, ambSave, ambLoad, ambDev, escortThink, REMAINS, remainsSave, remainsLoad, traderUnload, get DP() { return DP; }, get DPR() { return DPR; }, get ZOOM() { return ZOOM; }, BB_BUDGET, LB, SAVE, saveData, get saveLocked() { return saveLocked; }, NPCD, CRIM, npcDies, npcdReturn, npcdTick, npcdLooted, npcdById, npcdSave, npcdLoad, crimPreyFor, crimBodyFor, lawOutlawSeen, advGeo, ADV, npcUp, advTick, advThink, advDamaged, advDies, advResurrect, advCast, advSave, advLoad, advInspect, advDev, advPickGround, advTalk, advLooted, advById, advChoice: advSpellChoice, get LAW() { return LAW; }, LAWF, LAW_WITNESS, lawAggress, lawCallOut, lawCrime, lawWitness, lawDowned, lawReport, lawRefuses, lawGuardTarget, lawRegion, notoOf, notoColor, lawSave, lawLoad, toggleArm, attackTick, FRAME_ERR, SHRINES, los, NPCF, NPC_FIGHT, NPC_DOWN_TIME, npcArm, damageNpc, npcEngage, npcCombatant, npcUp, npcSave, ecoTargetable, readSave, validateSave, get WS() { return WS; }, dist, closePanel, lifeSave, LIFE, LIFE_SCHED, lifeTick, lifeResume, lifeInspect, lifeTownGeo, lifeTalk, talk, ECO, ECOS, ECO_FACTIONS, factionOf, ecoThink, ecoInspect, ecoRegionCounts, ecoSave, ecoEnemy, ecoSeesPlayer, spawnTick, ecoTick, rmEnt, ecoP, ecoActivity, ecoSenseOf, ecoSenseCtx, get CRE() { return CRE; }, sndAt, beastSprite, FRONT, annWarp, annUnwarp, ANN_RIGID, get ANN_BOUNDS() { return ANN_BOUNDS; }, STAIRS, KBUILD, insideBuild, NAV, navTo, navStep, navStatic, navRequest, navTick, navGraph, navPlaces, devTraveller, lightNow, hourOfDay, STEPPER, simStep, get ALPHA() { return ALPHA; }, DEV, setDoor, SIM, simAdopt, archetypeOf, damageActor, aidOf, CONTROL, inspect: e => SIM.inspect(e, e ? Object.assign({ tick: e === P || !!CONTROL[e.ctrl] }, e === P ? { hp: [Math.round(P.hp), SF.maxHp(P)] } : null) : null), LOG, spawnMon, ANN, annTravel, annGateTo, get miniImg() { return miniImg; }, canStand, drawMap, openScreen, closeScreen, get SCREEN() { return SCREEN; }, get PANEL_K() { return PANEL; }, GW: W, GH: H, BESTIARY, bestiaryPose, get BSI() { return BSI; }, aiMon, setRng: f => { R = f || Math.random; procSeed(f ? 0x9e3779b9 : (Date.now() ^ 0x5bd1e995)); }, RES, gq, GQD, gqStep, gqReady, gqHere, tutTick, TUT_SPOT, TUT_PRACTICE, questEvent, startCraft, startSurvey, finishStroke, migrateSave, save, get CUI() { return CUI; }, isQuayNode, QUAY_ROCKS, QUAY_TREES, guildObjective, moveBy, BUILD, LM, protAt, zoneAt, BLK, levelAt, get Q() { return Q(); }, get P() { return P; }, ents, update, render, tapWorld, interact, useSlot, castSlot, toggleArm, ACT, MON, SF, get GT() { return GT; }, get CAM() { return CAM; }, startGather, nodeAt, CHESTS, TRAPS, openPanel, get PANEL() { return PANEL; }, get AIM() { return AIM; }, releaseHeld, tAt, T, finishGather, nodeStock, SHRINES, STATIONS, damagePlayer, DOORS, useDoor, surfaceStep, damageMon, killMon, addEnt, openCorpse, JOY, firstAid, firstAidOther, finishFirstAid, swingAt, strikeOne, applyBlow, fighter, allyOf, allyDies, damageAlly, allyCommand, anatomyCheck, weaponChanged, findTool, makeAlly, FX, EFX, tSet, refreshHud, SPAWNS, screenOf: e => ({ x: (SX(e.x, e.y) - CAM.x) / CAM.f, y: (SY(e.x, e.y) - CAM.y) / CAM.f }), get W() { return wDef(); }, procSeed, toggleWar, setWar, warOf, armOn, warDefend, stanceClip, playerClip, HERO3D: typeof HERO3D !== 'undefined' ? HERO3D : null, H3, gaitOf, gaitFrame, h3Outfit, h3Pieces, h3Whole, h3Stack, h3Body, h3Weapon, h3Clip, drawPlayer3D, TD, PIECES, MAPROT, MV, mapPt, drawNpc3D, finishCraft, interactExtra, monStrike, pctText, petTick, stairFollowers, worldTick, scoreList, scorePick, skipGT: d => { GT += d; }, npName, disguiseEnd, disguiseWear, disguiseShownName, disguiseShownLook, lawFace };   // SBX-6: disguise kits (tests/magery-smoke/disguise.js)
+window.__SF = { GCACHE, LIGHT_Q, trainerHint, paintPlayerDoll, WILDS, h3ClothTint, MON_PACE, EXP, LEVELS, MKT, REC, expDev, expEnd, expLoad, expPrey, expRegister, expRegisterBell, expSave, expStart, expTick, mktBuy, mktDefs, mktDeliver, mktDev, mktKeepers, mktLeft, mktLoad, mktPriceOf, mktSave, mktSell, mktSellPrice, mktShop, mktTick, mktTownPrices, mktShopIds, mktDemandSave, mktDemandLoad, patGatherAdv, patSettleAdv, recDev, recHealers, recRegen, recSeek, recTick, bsLoad, drawBestiary, bsVariantOf, BALIAS, BSR, BSM, BMOB, B2, B2_REF, B2_LOG, B2_SITES, MSI, SKD, ARMORED, SPECIES_CLASS, CHAT, chatOpen, chatClose, chatSay, chatHear, NPM, npRel, NPL, MYNOC_PLAN, AB_PLAN, AB, abZone, abAudience, abCourtOpen, abObjective, questObjective, abMineAt, missFx, monCalm, ecoSortieEnd, PATROL, patPlan, patRoute, patGround, patEncTick, patGather, patSettle, patDev, patRoads, AMB, ambTick, ambStart, ambSpot, ambRoad, ambCamp, ambEscort, ambOnDepart, ambSave, ambLoad, ambDev, escortThink, REMAINS, remainsSave, remainsLoad, traderUnload, get DP() { return DP; }, get DPR() { return DPR; }, get ZOOM() { return ZOOM; }, BB_BUDGET, LB, SAVE, saveData, get saveLocked() { return saveLocked; }, NPCD, CRIM, npcDies, npcdReturn, npcdTick, npcdLooted, npcdById, npcdSave, npcdLoad, crimPreyFor, crimBodyFor, lawOutlawSeen, advGeo, ADV, npcUp, advTick, advThink, advDamaged, advDies, advResurrect, advCast, advSave, advLoad, advInspect, advDev, advPickGround, advTalk, advLooted, advById, advChoice: advSpellChoice, get LAW() { return LAW; }, LAWF, LAW_WITNESS, lawAggress, lawCallOut, lawCrime, lawWitness, lawDowned, lawReport, lawRefuses, lawGuardTarget, lawRegion, notoOf, notoColor, lawSave, lawLoad, toggleArm, attackTick, FRAME_ERR, SHRINES, los, NPCF, NPC_FIGHT, NPC_DOWN_TIME, npcArm, damageNpc, npcEngage, npcCombatant, npcUp, npcSave, ecoTargetable, readSave, validateSave, get WS() { return WS; }, dist, closePanel, lifeSave, LIFE, LIFE_SCHED, lifeTick, lifeResume, lifeInspect, lifeTownGeo, lifeTalk, talk, ECO, ECOS, ECO_FACTIONS, factionOf, ecoThink, ecoInspect, ecoRegionCounts, ecoSave, ecoEnemy, ecoSeesPlayer, spawnTick, ecoTick, rmEnt, ecoP, ecoActivity, ecoSenseOf, ecoSenseCtx, get CRE() { return CRE; }, sndAt, beastSprite, FRONT, annWarp, annUnwarp, ANN_RIGID, get ANN_BOUNDS() { return ANN_BOUNDS; }, STAIRS, KBUILD, insideBuild, NAV, navTo, navStep, navStatic, navRequest, navTick, navGraph, navPlaces, devTraveller, lightNow, hourOfDay, STEPPER, simStep, get ALPHA() { return ALPHA; }, DEV, setDoor, SIM, simAdopt, archetypeOf, damageActor, aidOf, CONTROL, inspect: e => SIM.inspect(e, e ? Object.assign({ tick: e === P || !!CONTROL[e.ctrl] }, e === P ? { hp: [Math.round(P.hp), SF.maxHp(P)] } : null) : null), LOG, spawnMon, ANN, annTravel, annGateTo, get miniImg() { return miniImg; }, canStand, drawMap, openScreen, closeScreen, get SCREEN() { return SCREEN; }, get PANEL_K() { return PANEL; }, GW: W, GH: H, BESTIARY, bestiaryPose, get BSI() { return BSI; }, aiMon, setRng: f => { R = f || Math.random; procSeed(f ? 0x9e3779b9 : (Date.now() ^ 0x5bd1e995)); }, RES, gq, GQD, gqStep, gqReady, gqHere, tutTick, TUT_SPOT, TUT_PRACTICE, questEvent, startCraft, startSurvey, finishStroke, migrateSave, save, get CUI() { return CUI; }, isQuayNode, QUAY_ROCKS, QUAY_TREES, guildObjective, moveBy, BUILD, LM, protAt, zoneAt, BLK, levelAt, get Q() { return Q(); }, get P() { return P; }, ents, update, render, tapWorld, interact, useSlot, castSlot, toggleArm, ACT, MON, SF, get GT() { return GT; }, get CAM() { return CAM; }, startGather, nodeAt, CHESTS, TRAPS, openPanel, get PANEL() { return PANEL; }, get AIM() { return AIM; }, releaseHeld, tAt, T, finishGather, nodeStock, SHRINES, STATIONS, damagePlayer, DOORS, useDoor, surfaceStep, damageMon, killMon, addEnt, openCorpse, JOY, firstAid, firstAidOther, finishFirstAid, swingAt, strikeOne, applyBlow, fighter, allyOf, allyDies, damageAlly, allyCommand, anatomyCheck, weaponChanged, findTool, makeAlly, FX, EFX, tSet, refreshHud, SPAWNS, screenOf: e => ({ x: (SX(e.x, e.y) - CAM.x) / CAM.f, y: (SY(e.x, e.y) - CAM.y) / CAM.f }), get W() { return wDef(); }, procSeed, toggleWar, setWar, warOf, armOn, warDefend, stanceClip, playerClip, HERO3D: typeof HERO3D !== 'undefined' ? HERO3D : null, H3, gaitOf, gaitFrame, h3Outfit, h3Pieces, h3Whole, h3Stack, h3Body, h3Weapon, h3Clip, drawPlayer3D, TD, PIECES, MAPROT, MV, mapPt, drawNpc3D, finishCraft, interactExtra, monStrike, pctText, petTick, stairFollowers, worldTick, scoreList, scorePick, skipGT: d => { GT += d; }, npName, disguiseEnd, disguiseWear, disguiseShownName, disguiseShownLook, lawFace };   // SBX-6: disguise kits (tests/magery-smoke/disguise.js)
 window.__SF.mktPurse = mktPurse;   // tests: the keeper's market purse (SBX-3 work orders smoke)
 Object.assign(window.__SF, { RL, RLG, rlDev, rlTick, rlGrid, rlPlan, rlNews, rlBardPos, rlEncStart, rlTownName });   // Living World part 2 (src/roadlife.js)
 Object.assign(window.__SF, { SHOPS, MYP, ABL, mypSellRate, mypRepair, mypPopulate, VFX });
@@ -29383,7 +29459,7 @@ if (typeof window !== 'undefined' && window.__GM) Object.assign(window.__GM, { i
   };
   return M;
 });
-const SF_RELEASE = {"build":"0.310","protocol":8,"rules":"31f6ef3bcf20d85b0f4663e7fcdd3ef89ae21ce9f6b82dcb4bea5e5cf865c850"};
+const SF_RELEASE = {"build":"0.310","protocol":8,"rules":"0bc52d9ae2abc18b6c0cd4139781793d275046a9d3143f3ccb11d143d218ff61"};
 /* ---------- online play (Server Foundation v1): accounts, the online roster and the alpha presence lobby ----------
    The title screen offers Play Offline (the single-player game, saved in this browser, exactly as before) and Play Online.
    Online talks to the Shardfall server on the same origin (server/; docs/server/). It never reads or writes the offline save
