@@ -1508,6 +1508,7 @@ function owCombat(p) {
   /* MP-05-02: a weapon proc fired (the game's own small overhead word, journal line and sound, game.js procFeedback), and the
      secondary damage procs deal (Double Strike, Cleave, Riposte, bleeding) */
   if (p.k === 'proc') { owProc(p, a, t, me); return; }
+  if (p.k === 'unbind') { if (t) { t.rooted = 0; t.pinHold = 0; floater(t.x, t.y, 'free', '#5fe0d0'); } return; }   // QA III #506: a wound broke the bind (the server's bindBreak)
   if (p.k === 'wound') { if (!t) return; if (t.kind === 'mon') { if (p.hp !== undefined) t.hp = p.hp; if (p.max) t.max = p.max; t.hitT = GT; if (p.ward) floater(t.x, t.y - .4, 'ward ' + p.ward, '#e8d090'); floater(t.x, t.y, String(p.dmg), p.why === 'bleed' ? '#e06060' : p.why === 'poison' ? '#7be07b' : '#ffd27a'); if (mine) t.nameUntil = GT + 3; } else { t.hitT = GT; floater(t.x, t.y, String(p.dmg), p.why === 'bleed' ? '#e06060' : '#ffd27a'); if (me && p.why === 'bleed') log(`You bleed for ${p.dmg}.`, '#e06060', 'combat'); } return; }   // the PvP law, part 3b: a character bleeding from another's blade
   if (p.k === 'hit' || p.k === 'miss' || p.k === 'parry' || p.k === 'whiff') {
     if (a && (a.kind === 'mon' || a.kind === 'pet')) { a.state = 'rec'; a.st = GT; a.impactT = GT; a.recUntil = GT + ((MON[a.type] && MON[a.type].rec) || 1); }
@@ -1836,6 +1837,7 @@ function owMagicEvent(p, a, t) {   // what everyone in view sees: the chant, a f
   if (p.k === 'spell' && p.bound !== undefined) {
     if (!t) return; try { if (sp) spellSnd(sp, t); } catch (e) { }
     if (t.kind === 'mon' && a === P) t.nameUntil = GT + 3;
+    if (p.held) { floater(t.x, t.y, 'already bound', '#c8c8c8'); return; }   // QA III #506: no refresh while bound
     if (p.immune || !(p.bound > 0)) { floater(t.x, t.y, 'immune', '#c8c8c8'); if (a === P && t !== P) log(`${t.name} cannot be bound right now.`); return; }
     t.rooted = GT + p.bound; t.pinHold = GT + p.bound; floater(t.x, t.y, 'bound', '#5fe0d0'); if (t === P) log('Teal bands pin your feet!', '#5fe0d0');
     return;

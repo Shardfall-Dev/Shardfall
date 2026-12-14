@@ -71,7 +71,7 @@ test('bindCast: the durations, bosses immune, and the control immunity after a b
   const st: { bindEnd?: number } = {};
   const r = bindCast(SF, 100, 0, false, false, st, 10); assert.equal(r.dur, MG.ceilTick(MG.bindDuration(false, 100, 0))); assert.ok(r.dur > 11);
   assert.equal(st.bindEnd, 10 + r.dur);
-  assert.ok(bindCast(SF, 100, 0, false, false, st, 11).dur > 0, 'still bound: a fresh bind refreshes it');
+  assert.deepEqual(bindCast(SF, 100, 0, false, false, st, 11), { dur: 0, held: true }, 'still bound: a second bind does nothing (no refresh while bound, QA III #506)'); assert.equal(st.bindEnd, 10 + r.dur);
   const end = st.bindEnd!;
   assert.deepEqual(bindCast(SF, 100, 0, false, false, st, end + 1), { dur: 0, immune: true }, 'freshly freed: immune');
   assert.ok(bindCast(SF, 100, 0, false, false, st, end + MG.CONTROL_IMMUNE + .1).dur > 0, 'immunity over');

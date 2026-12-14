@@ -57,7 +57,7 @@ import { GUISE_EFFECTS, castDisguise, formOf, castForm, guiseExpires, clearGuise
 import { areaBases } from './magic';   // MP-05-06b, the areas
 import { VOYAGE, VOYAGE_LINES, sailTo, sailLine, gateLine, gateAt } from './voyages';
 import { TRAVEL, TRAVEL_EFFECTS, GATE_SPELL, markRefusal, travelRefusal, blinkRefusal, runeOf, markOf, validMark, mouthOf, landingSpot, inPocket, type Gate } from './travel';
-import { MAGIC, newCasting, spellOf, refusePrep, prepEnds, prepItems, spellHit, creatureSpell, creatureResist, creatureInt, evalCheck, manaRegen, cureRoll, poisonCast, manaCast, bindCast, applyStats, armorBoon, boonSecs, hexSecs, wardOf, monAcc, monRawMul, effectiveStats, statusOf, type Casting } from './magic';
+import { MAGIC, newCasting, spellOf, refusePrep, prepEnds, prepItems, spellHit, creatureSpell, creatureResist, creatureInt, evalCheck, manaRegen, cureRoll, poisonCast, manaCast, bindCast, bindBreak, pinRoot, applyStats, armorBoon, boonSecs, hexSecs, wardOf, monAcc, monRawMul, effectiveStats, statusOf, type Casting } from './magic';
 import { SUMMON, SUMMONERS, summonSpawner, bossStage, bossCall, inPool, type Call } from './summons';
 import { FIX, FX_EMPTY, fixtureRefusal, fixtureReward, fixtureWakes, fixtureOmen, fxSpawner, type FixtureState } from './fixtures';
 import { CHEST, chestKey, trapRoll, chestLoot, springTrap, chestRefusal, trapPower, type ChestState } from './chests';
@@ -153,7 +153,7 @@ export interface Actor {
   mg: Casting;
   /* MP-05-02 (weapon procs): timed statuses and crowd-control diminishing returns a creature's weapon left on this character
      (SF.PROC wfx / ccr), how long a Paralyzing Blow holds it, and the weapon object last in hand (a change locks procs) */
-  wfx?: any; ccr?: any; rootUntil?: number; wRef?: any;
+  wfx?: any; ccr?: any; rootUntil?: number; pinUntil?: number; wRef?: any;   // pinUntil: a Paralyzing Blow's hold, which a wound does not break (QA III #506)
   /* MP-05-05: a crafting batch or a repair under way (game.js P.batch / the 'repair' task; still: moving or a blow ends it) */
   craft?: CraftBatch | null;
   /* MP-05-09b: a chest's lock being picked (game.js P.task 'lock', still: moving ends it) */
@@ -501,7 +501,7 @@ export class World {
       creatureStrikes: (c, nid, dmg, magic) => { const pc = this.petLive.get(nid); if (pc) this.creatureHitsPet(c, pc, dmg); else this.creatureHits(c, nid, dmg, magic); },
       petOwner: c => { const a = c.pet && this.actors.get(c.pet.owner); return a && a.realmId === c.realmId && !a.ghost ? a : null; },
       petStrikes: (c, t) => this.petHits(c, t),
-      petFoe: (c, nid) => this.petFoe(c, nid), petStrikesFoe: (c, nid) => this.petStrikesFoe(c, nid), petHurt: (c, dmg, from) => this.petHurt(c, dmg, from),   // the PvP law, part 3c
+      petFoe: (c, nid) => this.petFoe(c, nid), petStrikesFoe: (c, nid) => this.petStrikesFoe(c, nid), petHurt: (c, dmg, from) => this.petHurt(c, dmg, from), unbound: c => this.event(c.realmId, c.s.x, c.s.y, { k: 'unbind', t: c.nid }),   // the PvP law, part 3c
       conjuredPick: c => this.conjuredPick(c),
       conjuredVictim: (c, nid) => this.conjuredVictim(c, nid),
       conjuredStrikes: (c, nid, how) => this.conjuredHits(c, nid, how),
@@ -1052,7 +1052,7 @@ export class World {
         const got = PROC.ccApply(c.ccr || (c.ccr = {}), e.cc, e.dur, now, !!c.d.boss);
         if (!(got > 0)) { if (c.d.boss) ev.immune = true; else ev.resisted = true; continue; }
         ev.dur = Math.round(got * 100) / 100;
-        if (e.cc === 'root') { c.rootUntil = Math.max(c.rootUntil || 0, now + got); c.speed = 0; }
+        if (e.cc === 'root') { pinRoot(this.creatureMg(c), c, now, got); c.speed = 0; }   // QA III #506: a hold a wound does not break
         else if (e.cc === 'slow') c.slowUntil = Math.max(c.slowUntil || 0, now + got);
         else if (e.cc === 'stagger' && (c.state === 'tele' || c.state === 'rec')) c.st += got;   // its wind-up or recovery runs that much longer
       }
@@ -1106,7 +1106,7 @@ export class World {
         const got = PROC.ccApply(a.ccr || (a.ccr = {}), e.cc, e.dur, now, false);
         if (!(got > 0)) { ev.resisted = true; continue; }
         ev.dur = Math.round(got * 100) / 100;
-        if (e.cc === 'root') a.rootUntil = Math.max(a.rootUntil || 0, now + got);
+        if (e.cc === 'root') pinRoot(a.mg, a, now, got);
         else if (e.cc === 'stagger') SF.swingDelayBy(a.sw, now, a.s.stam, weaponOf(SF, a.ch).w, dexOf(a.ch), a.ctx.stamMax, got);   // the V1.1 delay the server's swing timer runs on
       }
       /* no creature weapon bleeds, slows or cleaves (SF.MON_WPN: club, cutlass, spear, maul): those descriptors do not reach a character */
@@ -1170,6 +1170,7 @@ export class World {
   }
   private damagePlayer(a: Actor, dmg: number, by: string, from?: Actor | null, slain = false) {   // slain: struck down by a person who is no character (a guard)
     if (a.ghost || dmg <= 0) return; a.hp -= dmg; a.lastCombat = this.now; a.dirty = true;
+    if (bindBreak(a.mg, a, this.now)) this.event(a.realmId, a.s.x, a.s.y, { k: 'unbind', t: a.nid });   // QA III #506 (the Magery brief, game.js damagePlayer): any wound, poison too, breaks a bind; a Paralyzing Blow's hold stays
     if (from && from !== a) { (a.harm || (a.harm = new Map())).set(from.characterId, this.now); from.lastCombat = this.now; }   // PvP: who harmed it (the report on death), and both are in combat (the logout rule)
     { const BB = this.bannerBooks.get(a.realmId); if (BB && BB.members.has(a.characterId) && by !== 'poison') {   // BW-05: who hurt a sworn character, and how much (poison has no known hand: it counts neither way)
       const own = from === a || (!from && /^own /.test(by)), t = BB.now(), l = a.bwLog || (a.bwLog = []);   // its own harm is its own side's: left out of the share (security review M3)
@@ -1549,12 +1550,12 @@ export class World {
     if (tp) {
       const r = bindCast(SF, M, SF.SK.value(tp.ch, 'resistingspells'), true, false, tp.mg, this.now);
       if (r.dur > 0) tp.rootUntil = Math.max(tp.rootUntil || 0, this.now + r.dur);
-      this.event(a.realmId, tp.s.x, tp.s.y, { k: 'spell', a: a.nid, t: tp.nid, id: sp.id, bound: Math.round(r.dur * 100) / 100, immune: r.immune });
+      this.event(a.realmId, tp.s.x, tp.s.y, { k: 'spell', a: a.nid, t: tp.nid, id: sp.id, bound: Math.round(r.dur * 100) / 100, immune: r.immune, held: r.held });
       return;
     }
     const { p, c } = tc!, r = bindCast(SF, M, creatureResist(c.d), false, !!c.d.boss, this.creatureMg(c), p.now);
     if (r.dur > 0) { c.rootUntil = Math.max(c.rootUntil || 0, p.now + r.dur); c.speed = 0; }
-    this.event(a.realmId, c.s.x, c.s.y, { k: 'spell', a: a.nid, t: c.nid, id: sp.id, bound: Math.round(r.dur * 100) / 100, immune: r.immune });
+    this.event(a.realmId, c.s.x, c.s.y, { k: 'spell', a: a.nid, t: c.nid, id: sp.id, bound: Math.round(r.dur * 100) / 100, immune: r.immune, held: r.held });
     p.hurt(c, 0, a);   // it turns on the caster (magic.js aggro)
   }
   /* poison ticks on creatures (game.js: SF.POISON[tier] every SF.POISON_GAP s, SF.POISON_TICKS times), credited to the caster
@@ -2021,9 +2022,9 @@ export class World {
             this.event(realmId, c.s.x, c.s.y, { k: 'fieldhit', f: f.id, t: c.nid, kind: f.kind, poison: tier, resisted: resisted || undefined });
             if (src) p!.hurt(c, 0, src);
           } else {
-            const boss = !!c.d.boss, dur = boss ? 0 : MG.ceilTick(MG.bindDuration(false, f.M, creatureResist(c.d)));
-            if (dur > 0) { c.rootUntil = Math.max(c.rootUntil || 0, now + dur); c.speed = 0; }
-            this.event(realmId, c.s.x, c.s.y, { k: 'fieldhit', f: f.id, t: c.nid, kind: f.kind, bound: Math.round(dur * 100) / 100 });
+            const r = bindCast(SF, f.M, creatureResist(c.d), false, !!c.d.boss, this.creatureMg(c), p!.now), dur = r.dur;   // QA III #506 (QA-023): bosses and the freshly freed are immune, and the bind starts the immunity (magic.js fieldTick)
+            if (dur > 0) { c.rootUntil = Math.max(c.rootUntil || 0, p!.now + dur); c.speed = 0; }
+            this.event(realmId, c.s.x, c.s.y, { k: 'fieldhit', f: f.id, t: c.nid, kind: f.kind, bound: Math.round(dur * 100) / 100, immune: r.immune, held: r.held });
             if (src) p!.hurt(c, 0, src);
           }
         }
@@ -2051,9 +2052,9 @@ export class World {
             this.event(realmId, o.s.x, o.s.y, { k: 'fieldhit', f: f.id, t: o.nid, kind: f.kind, poison: tier, resisted: resisted || undefined });
             if (tier) this.poisonOn(o, tier);
           } else {
-            const dur = MG.ceilTick(MG.bindDuration(true, f.M, SF.SK.value(o.ch, 'resistingspells')));
-            o.rootUntil = Math.max(o.rootUntil || 0, now + dur);
-            this.event(realmId, o.s.x, o.s.y, { k: 'fieldhit', f: f.id, t: o.nid, kind: f.kind, bound: Math.round(dur * 100) / 100 });
+            const r = bindCast(SF, f.M, SF.SK.value(o.ch, 'resistingspells'), true, false, o.mg, now), dur = r.dur;   // QA III #506 (QA-023): subject to the control immunity, and starts it
+            if (dur > 0) o.rootUntil = Math.max(o.rootUntil || 0, now + dur);
+            this.event(realmId, o.s.x, o.s.y, { k: 'fieldhit', f: f.id, t: o.nid, kind: f.kind, bound: Math.round(dur * 100) / 100, immune: r.immune, held: r.held });
           }
         }
         for (const k of f.occ.keys()) if (!seen.has(k)) f.occ.delete(k);   // gone from near the wall: a fresh entry next time
@@ -3463,7 +3464,7 @@ export class World {
         const got = PROC.ccApply(v.ccr || (v.ccr = {}), e.cc, e.dur, now, false);
         if (!(got > 0)) { ev.resisted = true; continue; }
         ev.dur = Math.round(got * 100) / 100;
-        if (e.cc === 'root') v.rootUntil = Math.max(v.rootUntil || 0, now + got);
+        if (e.cc === 'root') pinRoot(v.mg, v, now, got);
         else if (e.cc === 'slow') { v.s.sl = Math.max(v.s.sl || 0, (v.s.t || 0) + got); v.changed = true; }
         else if (e.cc === 'stagger') SF.swingDelayBy(v.sw, now, v.s.stam, weaponOf(SF, v.ch).w, dexOf(v.ch), v.ctx.stamMax, got);
       }
