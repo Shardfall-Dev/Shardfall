@@ -1,0 +1,43 @@
+{
+ "id": "leather-smith",
+ "name": "Harl",
+ "template": "blacksmith",
+ "look": {
+  "body": "male",
+  "hairStyle": "short"
+ },
+ "items": [
+  {
+   "id": "shirt",
+   "dye": "#a89878"
+  },
+  {
+   "id": "trousers",
+   "dye": "#4b4036"
+  },
+  {
+   "id": "leather_tunic"
+  },
+  {
+   "id": "leather_sleeves"
+  },
+  {
+   "id": "leather_leggings"
+  },
+  {
+   "id": "leather_gloves"
+  },
+  {
+   "id": "leather_gorget"
+  },
+  {
+   "id": "belt"
+  },
+  {
+   "id": "hammer"
+  }
+ ],
+ "stats": {
+  "str": 90
+ }
+}

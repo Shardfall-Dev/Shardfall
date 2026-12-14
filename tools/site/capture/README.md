@@ -15,6 +15,7 @@ node tools/site/capture/atlas_data.js /tmp/atlas && python3 tools/site/atlas.py 
 - `shots.json`: one recipe per shot (`at`, `hour`, `zoom`, `hero` template and name, `loadout`, `spawn`, `war`, `hud`, `pre`/`post`/`post2` staging
   expressions, `settle`/`after`/`frames` virtual steps, `crop` for sprite figures, `alias` for an id that reuses another shot, `status`
   `retake`/`pending` for shots not captured, with the reason in `note`). `shoot.js` writes `shots/<id>.png` (2560x1440 originals, never deployed) and `records.json`.
+- `loadouts/*.json`: the gear sets (trailer loadout format: real `SF.ITEMS` ids, `material`, hex `dye`, staged `stats.str` so heavy plate can be worn). Every hero shot wears one: iron, golden and mithril plate, bronze ringmail, iron chain with a tabard, studded, leather, bone, shadow-iron chain (the outlaw), dyed robes. Dyes must be hex strings; leather and cloaks take no dye in the renderer, so leather sets differ by cut and weapon, not colour.
 - Presets: `qhd` 2562x1440 (the default; 2 px cropped), `deck` 1280x800 (Steam Deck screen), `phone3` 844x390 at device scale 3 (landscape phone, touch controls).
 - `finalize.py`: WebP 1600/800/400 (figures 480/240) into `site/media/shots/`, merges the records into `site/content/screenshots.json`
   (id, file, title, place, caption, chapter, build, commit, captured_utc, method, staged, staging_note, hud, label, sizes, w, h),

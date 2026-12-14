@@ -1,0 +1,44 @@
+{
+ "id": "studded-ranger",
+ "name": "Aldric",
+ "template": "swordsman",
+ "look": {
+  "body": "male",
+  "hairStyle": "short"
+ },
+ "items": [
+  {
+   "id": "shirt",
+   "dye": "#3d5b35"
+  },
+  {
+   "id": "trousers",
+   "dye": "#4b4036"
+  },
+  {
+   "id": "studded_tunic"
+  },
+  {
+   "id": "studded_sleeves"
+  },
+  {
+   "id": "studded_leggings"
+  },
+  {
+   "id": "studded_gloves"
+  },
+  {
+   "id": "studded_gorget"
+  },
+  {
+   "id": "cloak",
+   "dye": "#4f7a43"
+  },
+  {
+   "id": "spear"
+  }
+ ],
+ "stats": {
+  "str": 90
+ }
+}

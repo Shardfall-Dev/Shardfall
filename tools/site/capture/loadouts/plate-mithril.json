@@ -1,0 +1,49 @@
+{
+ "id": "plate-mithril",
+ "name": "Aldric",
+ "template": "swordsman",
+ "look": {
+  "body": "male",
+  "hairStyle": "short"
+ },
+ "items": [
+  {
+   "id": "shirt",
+   "dye": "#6a3f6a"
+  },
+  {
+   "id": "plate_chest",
+   "material": "mithril"
+  },
+  {
+   "id": "plate_arms",
+   "material": "mithril"
+  },
+  {
+   "id": "plate_gauntlets",
+   "material": "mithril"
+  },
+  {
+   "id": "plate_leggings",
+   "material": "mithril"
+  },
+  {
+   "id": "plate_gorget",
+   "material": "mithril"
+  },
+  {
+   "id": "closed_helm",
+   "material": "mithril"
+  },
+  {
+   "id": "cloak",
+   "dye": "#6a3f6a"
+  },
+  {
+   "id": "warmace"
+  }
+ ],
+ "stats": {
+  "str": 90
+ }
+}

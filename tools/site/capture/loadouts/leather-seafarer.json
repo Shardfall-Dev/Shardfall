@@ -1,0 +1,45 @@
+{
+ "id": "leather-seafarer",
+ "name": "Aldric",
+ "template": "swordsman",
+ "look": {
+  "body": "male",
+  "hairStyle": "short"
+ },
+ "items": [
+  {
+   "id": "shirt",
+   "dye": "#a89878"
+  },
+  {
+   "id": "trousers",
+   "dye": "#4b4036"
+  },
+  {
+   "id": "leather_tunic"
+  },
+  {
+   "id": "leather_sleeves"
+  },
+  {
+   "id": "leather_leggings"
+  },
+  {
+   "id": "leather_gloves"
+  },
+  {
+   "id": "cloth_cap",
+   "dye": "#397b82"
+  },
+  {
+   "id": "cloak",
+   "dye": "#397b82"
+  },
+  {
+   "id": "cutlass"
+  }
+ ],
+ "stats": {
+  "str": 90
+ }
+}

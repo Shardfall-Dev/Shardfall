@@ -1,0 +1,47 @@
+{
+ "id": "chain-tabard",
+ "name": "Aldric",
+ "template": "swordsman",
+ "look": {
+  "body": "male",
+  "hairStyle": "short"
+ },
+ "items": [
+  {
+   "id": "shirt",
+   "dye": "#a89878"
+  },
+  {
+   "id": "chain_tunic",
+   "material": "iron"
+  },
+  {
+   "id": "chain_leggings",
+   "material": "iron"
+  },
+  {
+   "id": "chain_coif",
+   "material": "iron"
+  },
+  {
+   "id": "tabard",
+   "dye": "#6b2531"
+  },
+  {
+   "id": "cloak",
+   "dye": "#2b3b6b"
+  },
+  {
+   "id": "leather_gloves"
+  },
+  {
+   "id": "belt"
+  },
+  {
+   "id": "katana"
+  }
+ ],
+ "stats": {
+  "str": 90
+ }
+}

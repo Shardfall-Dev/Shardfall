@@ -1,0 +1,39 @@
+{
+ "id": "outlaw-dark",
+ "name": "Corin",
+ "template": "rogue",
+ "look": {
+  "body": "male",
+  "hairStyle": "short"
+ },
+ "items": [
+  {
+   "id": "shirt",
+   "dye": "#2e2e34"
+  },
+  {
+   "id": "chain_tunic",
+   "material": "shadow_iron"
+  },
+  {
+   "id": "chain_leggings",
+   "material": "shadow_iron"
+  },
+  {
+   "id": "chain_coif",
+   "material": "shadow_iron"
+  },
+  {
+   "id": "leather_gloves"
+  },
+  {
+   "id": "cloak"
+  },
+  {
+   "id": "kryss"
+  }
+ ],
+ "stats": {
+  "str": 90
+ }
+}

@@ -1,0 +1,45 @@
+{
+ "id": "ringmail-bronze",
+ "name": "Aldric",
+ "template": "swordsman",
+ "look": {
+  "body": "male",
+  "hairStyle": "short"
+ },
+ "items": [
+  {
+   "id": "shirt",
+   "dye": "#a85a66"
+  },
+  {
+   "id": "ringmail_tunic",
+   "material": "bronze"
+  },
+  {
+   "id": "ringmail_sleeves",
+   "material": "bronze"
+  },
+  {
+   "id": "ringmail_leggings",
+   "material": "bronze"
+  },
+  {
+   "id": "ringmail_gloves",
+   "material": "bronze"
+  },
+  {
+   "id": "bascinet",
+   "material": "bronze"
+  },
+  {
+   "id": "buckler",
+   "material": "bronze"
+  },
+  {
+   "id": "scimitar"
+  }
+ ],
+ "stats": {
+  "str": 90
+ }
+}

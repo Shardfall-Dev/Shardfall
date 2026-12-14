@@ -18,9 +18,10 @@ if (arg('list', false)) { for (const s of SHOTS) console.log(s.id.padEnd(34), s.
 async function one(s, cfg) {
   const c = await Cap.open({ preset: s.preset || cfg.preset });
   try {
-    await c.newHero(Object.assign({ name: 'Aldric', template: 'swordsman', town: 'abeerdoom' }, s.hero || {}));
+    const lo = s.loadout ? JSON.parse(fs.readFileSync(path.join(__dirname, 'loadouts', s.loadout + '.json'), 'utf8')) : null;   // gear sets live in tools/site/capture/loadouts (trailer loadout format)
+    await c.newHero(Object.assign({ name: 'Aldric', template: 'swordsman', town: 'abeerdoom' }, lo ? { name: lo.name, template: lo.template, look: lo.look } : {}, s.hero || {}));
     await c.seed(s.seed || 7);
-    if (s.loadout) { const lo = JSON.parse(fs.readFileSync(path.join(__dirname, '../../trailer/loadouts', s.loadout + '.json'), 'utf8')); const r = await c.dress(lo); const bad = r.filter(x => x.error || x.worn === false); if (bad.length) console.warn(s.id, 'loadout problems', JSON.stringify(bad)); }
+    if (lo) { const r = await c.dress(lo); const bad = r.filter(x => x.error || x.worn === false); if (bad.length) console.warn(s.id, 'loadout problems', JSON.stringify(bad)); }
     for (const e of s.pre || []) await c.eval(e);                       // staging expressions, run before moving (page context, __SF available)
     if (s.at) await c.tp(s.at[0], s.at[1]);
     if (s.hour !== undefined) await c.hour(s.hour);
@@ -32,7 +33,7 @@ async function one(s, cfg) {
     await c.settle(s.after || 30, 50);
     for (const e of s.post2 || []) await c.eval(e);                      // second beat (release a held spell, loose an arrow)
     for (let i = 0; i < (s.frames || 0); i++) await c.step();
-    if (s.hud && !s.keeplog) await c.eval(() => { const st = document.createElement('style'); st.textContent = '#log{display:none !important}'; document.head.appendChild(st); });   // the new-character welcome text is not a shot
+    if (s.hud) await c.eval(([log, hint]) => { const st = document.createElement('style'); st.textContent = (log ? '#log{display:none !important}' : '') + (hint ? '' : '#gph{display:none !important}'); document.head.appendChild(st); }, [!s.keeplog, !!s.keephint]);   // the welcome text and the keyboard hint are not part of a shot (the gamepad shot keeps its hint)   // the new-character welcome text is not a shot
     if (s.css) await c.eval(css => { const st = document.createElement('style'); st.textContent = css; document.head.appendChild(st); }, s.css);
     await c.hud(!!s.hud);
     await c.step(); await c.page.waitForTimeout(150);
