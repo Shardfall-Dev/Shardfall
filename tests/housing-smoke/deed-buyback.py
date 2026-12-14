@@ -5,7 +5,7 @@
 # usage: python3 tests/housing-smoke/deed-buyback.py Shardfall_vX.html [/path/to/chrome]
 import sys, os
 from playwright.sync_api import sync_playwright
-f = os.path.abspath(sys.argv[1] if len(sys.argv) > 1 else 'Shardfall_v0.307.html')
+f = os.path.abspath(sys.argv[1] if len(sys.argv) > 1 else 'Shardfall_v0.308.html')
 chrome = sys.argv[2] if len(sys.argv) > 2 else os.environ.get('CHROME', '/usr/bin/google-chrome')
 fails = []
 def check(ok, msg, got=None):
