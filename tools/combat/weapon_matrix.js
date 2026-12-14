@@ -74,7 +74,7 @@ function attackRun(SF, w, cfg, T, seed) {
       if (offCd) R.offCdRolls++;
       if (p) { R.fires++; if (lastFire > -1e8) { const g = t - lastFire; R.gaps.push(g); if (g < R.minGap) R.minGap = g; } lastFire = t; }
       const pre = P.pre(p, w, pvp);
-      const raw = SF.rawDamage({ range: w.dmg, precision: pre.precision, reliable: inn.reliable, bonus: (cfg.mat && SF.METAL_DMG[cfg.mat]) || 0, quality: cfg.quality, cond, maxc,
+      const raw = SF.rawDamage({ range: w.dmg, precision: pre.precision, reliable: inn.reliable, gear: (cfg.mat && SF.MAT_DMG[cfg.mat]) || 0, quality: cfg.quality, cond, maxc,
         tactics: A.tactics, anatomy: A.anatomy, str: A.str }, rng);
       let v = raw.value, full = false;
       if (ward > 0 && !w.ammo) {   // Rebounding Armor: a landed melee blow's raw value meets the pool (magic.js meleeWard, wards.ts reboundHit)
@@ -87,7 +87,7 @@ function attackRun(SF, w, cfg, T, seed) {
         const tm = Math.min(SF.TYPE_MUL_CAP[1], Math.max(SF.TYPE_MUL_CAP[0], SF.typeMul(w, T.cls) * P.innateMul(w, { cls: T.cls, hpFrac: cfg.hpFrac ?? 1, opening, beast: !!T.beast, mounted: !!A.mounted })));
         v = v * tm * pre.dmgMul;
         const m = SF.mitigate(v, { parry: T.parry || 0, shieldAR: T.shieldAR || 0, wParry: T.shieldAR ? 0 : T.wParry || 0, parryBonus: (T.shieldAR ? T.parryShield || 0 : 0) - (inn.shieldPress || 0),
-          shieldMul: P.shieldMul(tgt, t), armorAR: T.armorAR, arMul: P.arMul(w, { cls: T.cls, procPen: pre.arPen, dent: P.armorMul(tgt, t) }), player: !!T.player, mace: !!w.mace }, rng);
+          shieldMul: P.shieldMul(tgt, t), armorAR: T.armorAR, arMul: P.arMul(w, { cls: T.cls, procPen: pre.arPen, dent: P.armorMul(tgt, t) }), gap: SF.weaponGap(w), player: !!T.player, mace: !!w.mace }, rng);
         if (m.parried) { R.parried++; if (tgt.wfx.shield) tgt.wfx.shield.until = 0; }
         R.primary += m.final; dealt += m.final; R.dmg.push(m.final);
         if (T.armorAR > 0) R.armorWear += w.mace ? (m.armorWear || 0) * (inn.armorWear || 1) : .2 * (inn.armorWear || 1);
@@ -242,7 +242,7 @@ function md(SF, R, V) {
   for (const id in R.ripostes) { const r = R.ripostes[id]; s += `| ${nm(id)} | ${r.shield ? 'buckler' : 'its own blade (half chance)'} | ${r.target} | ${pc(r.parryRate, 1)} | ${f(r.perMin, 3)} | ${pc(r.chanceObserved, 2)} | ${f(r.minGap, 2)} |\n`; }
   s += `\n### Speed normalization (procs per minute, ${R.meta.events.toLocaleString('en')} events each)\n\n| Weapon | GM, DEX 100, fresh | DEX 50, stamina pinned at 50 % (interval s) | Weapon skill 50 |\n|---|---:|---:|---:|\n`;
   for (const id in R.normalization) { const n = R.normalization[id]; s += `| ${nm(id)} | ${f(n.gm, 3)} | ${f(n.slow, 3)} (${f(n.slowInterval, 2)}) | ${f(n.skill50, 3)} |\n`; }
-  s += `\n## Materials and qualities (${R.meta.attacks.toLocaleString('en')} attacks per cell)\n\nDPS against the troll (PvE) and the plate fighter (PvP) for every legal material and quality. Metals add flat damage (\`SF.METAL_DMG\`); woods add none; quality adds ±4 to the roll (\`SF.QUALITY_DMG\`). Durability (max condition) = 100 × material × quality (\`EQ.looseFields\`); hits to break = max condition × weapon durability / 25.\n\n`;
+  s += `\n## Materials and qualities (${R.meta.attacks.toLocaleString('en')} attacks per cell)\n\nDPS against the troll (PvE) and the plate fighter (PvP) for every legal material and quality. Metals and woods add a share of the roll (\`SF.MAT_DMG\`); quality adds ±10 % of the roll (\`SF.QUALITY_PCT\`). Durability (max condition) = 100 × material × quality (\`EQ.looseFields\`); hits to break = max condition × weapon durability / 25.\n\n`;
   for (const id of ids) { const m = R.matrix[id], ks = Object.keys(m); s += `**${nm(id)}** (${R.legal[id].materials[0] ? R.legal[id].materials.length + ' materials' : 'tool: no material'}, ${R.legal[id].qualities.join('/')})\n\n| Material/quality | Troll DPS | Plate DPS | Max cond | Hits to break |\n|---|---:|---:|---:|---:|\n`;
     for (const k of ks) s += `| ${k} | ${f(m[k].pve_troll.dps, 2)} ± ${f(m[k].pve_troll.dpsCi, 2)} | ${f(m[k].pvp_plate.dps, 2)} ± ${f(m[k].pvp_plate.dpsCi, 2)} | ${m[k].maxCond} | ${f(m[k].hitsToBreak, 0)} |\n`; s += '\n'; }
   s += `## Durability over a lifetime (troll, wear on until broken)\n\n| Weapon | Config | Max cond | Swings to break | Minutes of fighting | Lifetime DPS vs new |\n|---|---|---:|---:|---:|---:|\n`;

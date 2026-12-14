@@ -1,5 +1,7 @@
 # Weapon System V1.1 — final balance (v0.61)
 
+The numbers here were replaced by **Weapon Balance v2** (owner, 2026-12-14): see [`WEAPON_BALANCE_V2.md`](WEAPON_BALANCE_V2.md) for the current damage ranges, armour gap, gear percentages and the binding targets. The proc, swing and cooldown rules below still apply.
+
 This is what the game runs. The roster table with every weapon's numbers is in [`WEAPON_V1_1_AUDIT.md`](WEAPON_V1_1_AUDIT.md) (generated from the build). The simulation behind the tuning is in [`WEAPON_V1_1_SIMULATION.md`](WEAPON_V1_1_SIMULATION.md). The spec is [`WEAPON_SYSTEM_V1_1.md`](WEAPON_SYSTEM_V1_1.md).
 
 ## Principles kept

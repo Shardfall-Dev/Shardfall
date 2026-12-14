@@ -79,9 +79,9 @@ test('damage: the uniform range, the mace’s reliable roll, the metal’s bonus
   const rolls = () => { const rng = lcg(11), out: number[] = []; for (let i = 0; i < 4000; i++) { const r = playerSwing(SF, armed('mace'), DATA.species.boar, 0, rng, i * 100, 'x'); if (r.hit) out.push(r.av!); } return out; };
   const rel = spread(rolls), plain = without('mace', 'reliable', () => spread(rolls));
   assert.ok(rel < plain * .75, `reliable spread ${rel.toFixed(1)} < plain ${plain.toFixed(1)}`);
-  // a valorite blade adds SF.METAL_DMG.valorite points to every roll (scaled like the roll)
-  const iron = swings(armed('broadsword'), 'boar', 3000, 4), val = swings(armed('broadsword', 1000, { material: 'valorite' }), 'boar', 3000, 4);
-  assert.equal(iron.hits, val.hits); assert.ok(val.av / val.hits - iron.av / iron.hits > SF.METAL_DMG.valorite, 'valorite hits harder: ' + (val.av / val.hits - iron.av / iron.hits).toFixed(2));
+  // a valorite blade adds SF.MAT_DMG.valorite (a share of the roll, Weapon Balance v2) to every roll
+  const iron = swings(armed('broadsword'), 'boar', 3000, 4), val = swings(armed('broadsword', 1000, { material: 'valorite' }), 'boar', 3000, 4), q = (val.av / val.hits) / (iron.av / iron.hits);
+  assert.equal(iron.hits, val.hits); assert.ok(Math.abs(q - (1 + SF.MAT_DMG.valorite)) < .02, 'valorite hits harder by its share: ×' + q.toFixed(3));
   // and the counterattack carries it too
   const rv = riposteRoll(SF, armed('sword', 1000, { material: 'valorite' }), 1, PROC.newCd(), 0, () => 0), ri = riposteRoll(SF, armed('sword'), 1, PROC.newCd(), 0, () => 0);
   assert.ok(rv > ri, 'a valorite riposte is stronger');
@@ -94,9 +94,9 @@ test('the light, wounded, opening and beast bonuses, and innate armour penetrati
   const exe = swings(armed('executionersaxe'), 'troll', 2000, 6, { hpFrac: .2 }).av / swings(armed('executionersaxe'), 'troll', 2000, 6, { hpFrac: .9 }).av;
   assert.ok(Math.abs(exe - 1.15) < 1e-6, 'the executioner’s axe +15 % on the wounded: ' + exe);
   const knife = swings(armed('knife'), 'boar', 2000, 6, { beast: true }).av / swings(armed('knife'), 'boar', 2000, 6, { beast: false }).av;
-  assert.ok(Math.abs(knife - 1.15) < 1e-6, 'the skinning knife +15 % on beasts: ' + knife);
+  assert.ok(Math.abs(knife - 1.25) < 1e-6, 'the skinning knife +25 % on beasts (Weapon Balance v2): ' + knife);
   const cleaver = swings(armed('cleaver'), 'troll', 2000, 6).av / without('cleaver', 'light', () => swings(armed('cleaver'), 'troll', 2000, 6).av);
-  assert.ok(Math.abs(cleaver - 1.1) < 1e-6, 'the cleaver +10 % against a creature’s hide (unarmoured): ' + cleaver);
+  assert.ok(Math.abs(cleaver - 1) < 1e-6, 'the cleaver’s light-armour edge is for worn cloth and leather, not a creature’s hide (Weapon Balance v2): ' + cleaver);
   // armour penetration: the war hammer's blows lose less to a troll's hide
   const pen = swings(armed('hammer'), 'troll', 3000, 8), flat = without('hammer', 'arPen', () => swings(armed('hammer'), 'troll', 3000, 8));
   assert.equal(pen.av, flat.av); assert.ok(pen.dmg > flat.dmg, `penetrating ${pen.dmg} > ${flat.dmg}`);
