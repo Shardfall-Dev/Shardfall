@@ -1232,7 +1232,8 @@
    "dye_pot_walnut",
    "dye_pot_clay",
    "dye_pot_ash",
-   "book"
+   "book",
+   "disguise_kit"
   ],
   "tanner": [
    "hide",
@@ -1373,6 +1374,7 @@
   "deed_hall_granite": 84000,
   "deed_hall_timber": 72000,
   "deed_longhouse_l": 140000,
+  "disguise_kit": 240,
   "doubleaxe": 100,
   "doublestaff": 90,
   "dragon_arms": 300,
