@@ -1533,7 +1533,7 @@ function owCombat(p) {
   if (p.k === 'look' && t && t !== P && t.kind === 'remote') { if (p.equip) t.equip = Object.assign(emptyEquip(), p.equip); if (typeof p.name === 'string') t.name = p.name; if (p.form !== undefined) t.form = OW_FORM(p.form); if (p.look && typeof p.look === 'object') t.look = SF.CREATION.normalizeLook(p.look); return; }   // MP-05-06b: a borrowed name or shape (Veiled Identity, Borrowed Form) begins or ends
   if (p.k === 'look') return;   // your own: the status carries it
   if (p.k === 'broke' && me) { log((SF.ITEMS[p.itemDef] ? SF.ITEMS[p.itemDef].n : 'An item') + ' breaks!', '#ff6a5a'); return; }
-  if (p.k === 'shot' && a) { if (mine) { try { playOnce('Bow_Attack', 0); P.drawn = true; P.lastCombat = GT; SF.swingSpend(P.sw, GT); snd('bow.release', { key: 'P' }); } catch (e) { } } if (t) EFX.push({ k: 'proj', x: a.x, y: a.y, tx: t.x, ty: t.y, t0: GT, t1: GT + (p.flight || 1), col: '#e8dcc0', at: GT + 99, fn: () => { } }); return; }
+  if (p.k === 'shot' && a) { if (mine) { try { playOnce('Bow_Attack', 0); P.drawn = true; P.lastCombat = GT; SF.swingSpend(P.sw, GT); snd('bow.release', { key: 'P' }); } catch (e) { } } if (t) { const o = VFX.shot(a, t.x, t.y, p.ammo === 'bolt' || p.w === 'Crossbow') || a; EFX.push(VFX.track({ k: 'proj', x: o.x, y: o.y, tx: t.x, ty: t.y, t0: GT, t1: GT + (p.flight || 1), col: '#e8dcc0', arrow: p.ammo === 'bolt' || p.w === 'Crossbow' ? 'bolt' : 'arrow', z0: 52, tz: VFX.ctrZ(t), at: GT + 99, fn: () => { } })); } return; }
   if ((p.k === 'wide' || p.k === 'blocked') && t) { floater(t.x, t.y, p.k, '#c8c8c8'); return; }
   if (p.k === 'res' && t && t !== P) { if (t.kind === 'remote') t.ghost = false; log(`${p.name || t.name} is restored to life${p.by ? ' by ' + p.by : ''}.`, '#ffe08a'); }
 }
@@ -1771,8 +1771,8 @@ function owMagicEvent(p, a, t) {   // what everyone in view sees: the chant, a f
   const sp = SF.SPELL[p.id];
   if (p.k === 'cast') { if (a && sp) { say(a, sp.chant); FX.push({ k: 'msign', e: a, id: sp.id, t0: GT, dur: (p.dur || sp.prep) + .2 }); } return; }
   if (p.k === 'fizzle') { if (a) FX.push({ k: 'puff', x: a.x, y: a.y, t0: GT, dur: .6 }); return; }
-  if (p.k === 'missile' && p.r) { if (Number.isFinite(p.x)) EFX.push({ k: 'groundwarn', x: p.x, y: p.y, r: p.r, t0: GT, at: GT + (p.flight || 1) }); return; }   // MP-05-06b: an area spell's warning ring
-  if (p.k === 'missile') { if (a && t && sp) EFX.push({ k: 'mproj', from: a, e: t, x: a.x, y: a.y, t0: GT, t1: GT + (p.flight || 1), col: OW_MCOL[sp.id] || '#c8a0ff', until: GT + (p.flight || 1) + .05 }); return; }
+  if (p.k === 'missile' && p.r) { if (Number.isFinite(p.x)) EFX.push({ k: 'groundwarn', id: p.id, x: p.x, y: p.y, r: p.r, t0: GT, at: GT + (p.flight || 1) }); return; }   // MP-05-06b: an area spell's warning ring
+  if (p.k === 'missile') { if (a && t && sp) EFX.push({ k: 'mproj', id: sp.id, from: a, e: t, x: a.x, y: a.y, t0: GT, t1: GT + (p.flight || 1), col: OW_MCOL[sp.id] || '#c8a0ff', until: GT + (p.flight || 1) + .05 }); return; }
   if (p.mirrored) { if (t) { floater(t.x, t.y, 'mirrored', '#d0f0ff'); FX.push({ k: 'ring', x: t.x, y: t.y, c: '#d0f0ff', t0: GT, dur: .6 }); } if (a === P && sp) log(`${String(t && t.name || 'Your target').split(',')[0]}'s mirror ward turns ${sp.n} back on you!`, '#ffb070'); return; }   // the PvP law, part 3: a Mirror Ward
   if (p.k === 'mend') { if (!t) return; if (t === P) P.hp = p.hp; else if (t.kind === 'mon') t.hp = p.hp; FX.push({ k: 'heal', x: t.x, y: t.y, t0: GT, dur: .8 }); floater(t.x, t.y, '+' + (p.amt || 0), '#7ee08a'); try { if (sp) spellSnd(sp, t); } catch (e) { } if (t === P) refreshHud(); return; }
   /* MP-05-06b: the travel spells: a ring (a rune) or a puff (Blink Step) at the end in view; Mark Rune, told to the caster alone */

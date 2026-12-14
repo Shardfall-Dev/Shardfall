@@ -25,7 +25,7 @@ function lightNow() {
   if (P && levelAt(Math.floor(P.x), Math.floor(P.y))) return { dark: nightSight() ? .3 : .8, col: [6, 8, 24], dungeon: true };
   const l = SIM.lightAt(hourOfDay()); if (nightSight()) l.dark *= .35; return l;
 }
-const GLOW = { fire: '255,170,80', lamp: '255,205,120', magic: '170,140,255', wisp: '255,140,60', window: '255,190,110' };
+const GLOW = { bolt: '190,220,255', fire: '255,170,80', lamp: '255,205,120', magic: '170,140,255', wisp: '255,140,60', window: '255,190,110' };
 /* every light in view this frame: placed lamps, forges and fires (LIGHTS), lit doorways after dusk, glowing creatures, fire in flight, blasts */
 function frameLights(dark, inDun) {
   const out = []; for (const l of LIGHTS) out.push([l.x + .5, l.y + .5, l.r, l.kind || 'lamp']);
@@ -33,6 +33,7 @@ function frameLights(dark, inDun) {
   for (const e of ents) if (!e.gone && e.type === 'wisp') out.push([e.x, e.y, 3, 'wisp']);
   for (const f of EFX) if (f.k === 'proj' && f.col && GT >= f.t0) { const k = Math.min(1, (GT - f.t0) / Math.max(.01, f.t1 - f.t0)); out.push([f.x + (f.tx - f.x) * k, f.y + (f.ty - f.y) * k, 2.2, f.col === '#e8dcc0' ? null : /^#ff[89a-f]/.test(f.col) ? 'fire' : 'magic']); }
   for (const f of FX) if (f.k === 'boom') out.push([f.x, f.y, 3, 'fire']);
+  for (const l of VFX.lights()) out.push(l);   // spells in the air and where they land (src/spellfx.js)
   return out.filter(l => l[3]);
 }
 /* light shapes are drawn once per size and colour and reused every frame (a gradient per light per frame is slow on phones) */

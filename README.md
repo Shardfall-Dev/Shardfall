@@ -320,6 +320,16 @@ Found by the standard-chase campaign of issue #506 (a bearer chased by sworn ene
 - Unchanged and pinned by the campaign: whatever mix of Paralyzing Bind and Wall of Paralysis the chasers use, a bearer is held at most one hold (2 s) and walks on; Blink, moongates, horses and ships refuse a bearer, held or not, and a held Blink stays held; a fallen bearer drops the standard where it fell and the hour keeps running; a dropped connection lingers with the standard on the body; leaving gives it back.
 - Tests: `tests/server/unit/standard-chase.test.ts` (`CHASE=1` prints the chase table).
 
+## vNEXT — Spell and arrow visuals
+
+Asmax's playtest videos showed spells that were a single dot and arrows that were a tiny dot. This is a presentation-only pass; no rules, numbers, saves or server messages change.
+
+- New `src/spellfx.js` (`VFX`, loaded after `src/magic.js`): every one of the 64 spells has its own palette and recipe for cast, travel, impact and lingering effect, all drawn in code with a capped particle pool (about 520 particles, 56 live effects), cached glow sprites and a density that drops when the frame time rises, so the Steam Deck and phones keep their frame rate. It uses its own small random stream and never the sim's.
+- Projectiles: Cinderball with an ember trail and a flame plume, Arcane Arrow, Aether Bolt, Mindburst, crackling spark ball; forked lightning, meteors and cracks for the area spells. Walls are drawn as stone blocks, flame tongues, a bubbling venom sheet, teal binding arcs and an aether rune pane. The Rune Gate is a proper portal. A held spell shows an orb at the hand.
+- Bows and crossbows keep the body's own Bow clip. Arrows and bolts fly on a ballistic arc with a shadow and a streak, a flash and dust at the bow on release, a thud on a hit, and they stick in the ground on a miss. (A code-drawn archer pose was tried and dropped: its arms doubled the sprite's own.)
+- Offline and online share it: `spellSnd` (offline `magic.js`, online `owMagicEvent`) calls `VFX.land`, the online `shot` event calls `VFX.shot` and `VFX.track`. The spell ids were added to the records in `magic.js` and `online.js` so each draws its own look.
+- No Ludo art, no Blender: nothing generated, 0 credits.
+
 ## v0.302 — Spell scrolls can be saved, bought and sold online
 
 Found while playing the public-house rune library campaign for issue #492 (campaign D) on the real server and PostgreSQL.
