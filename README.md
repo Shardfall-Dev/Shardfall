@@ -214,7 +214,6 @@ Found by the 30-game-day sandbox economy simulation (QA #492 Stage 4).
 
 - Online, selling a stack to a shop whose purse could pay for only part of it (D-03) gave the right gold and kept the unsold units in the pack, but the economy journal wrote the whole stack as sold. The journal now writes the units the shop actually bought (`World.counter`, test in `tests/server/unit/economy.test.ts`).
 - `npm run test:economy -- --sandbox` plays the sandbox trades on top of full play: crafters taking and filling work orders with the real crafting, ore delivery contracts, hunts and bounties with escrow, an outlaw killed for a bounty, player vendors in placed houses, regional traders on the live town prices and rares sold through the trade window. It also checks escrow, vendor gold, item ids held twice, rares never lost and ore, bar and work-order counts against the journal every hour (`docs/server/ECONOMY_SIM.md`).
->>>>>>> 643dd76c94b5d96bc7925d5b9efe975329ef6fd2
 
 ## v0.300 — Playtest fixes for the sandbox wave
 
