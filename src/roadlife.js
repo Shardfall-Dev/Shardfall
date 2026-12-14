@@ -113,7 +113,9 @@ function rlBardPos(b, h) {
   if (at.phase === 'play') { const v = RLG.venues[at.venue]; return v ? { x: v[0], y: v[1], at } : null; }
   const road = RLG.roads[RL.roadKey(b, at.i)]; if (!road) return null; const p = RL.along(road, at.f); return p ? Object.assign(p, { at }) : null;
 }
-const rlHears = (e, r) => P && !P.ghost && !e.gone && Math.hypot(P.x - e.x, P.y - e.y) < r && (e.sect || 0) === (P.sect || 0);
+/* QA III #506: in earshot is distance alone (as the server's hears). sect is the 8-way facing, never a floor: an upper storey or a
+   dungeon level is its own x, y, so it is already far away */
+const rlHears = (e, r) => P && !P.ghost && !e.gone && Math.hypot(P.x - e.x, P.y - e.y) < r;
 function rlBardTick(e, h, dt) {
   if (e.gone || e.npcDead || e.downed || e.hp <= 0) return; const b = e.rl.bard, p = rlBardPos(b, h); if (!p) return;
   const dx = p.x - e.x, dy = p.y - e.y, d = Math.hypot(dx, dy);

@@ -534,7 +534,7 @@ with sync_playwright() as p:
   # 10b. SF-QA-034: the capital teaches Carpentry, Lumberjacking (the joiner's Lessons tab) and Hiding, Lockpicking, Stealing (the dock fixer)
   pg.evaluate("localStorage.clear()"); pg.reload(); pg.wait_for_timeout(400); pg.evaluate("() => __CC.quick({ name: 'Wood', template: 'carpenter', town: 'abeerdoom' })"); pg.wait_for_timeout(900)
   r = run(pg, """const j = S.ents.find(e => e.kind === 'npc' && e.role === 'carpenter' && e.town === 'abeerdoom'), f = S.ents.find(e => e.kind === 'npc' && e.role === 'rogue' && e.town === 'abeerdoom');
-    out.j = !!j; out.f = f && [f.name, f.x, f.y]; out.fStand = !!f && S.canStand(f.x, f.y); out.jt = S.SF.SK.TRAINERS.carpenter; out.ft = S.SF.SK.TRAINERS.rogue;
+    out.j = !!j; out.f = f && [f.name, f.x, f.y]; out.fStand = !!f && S.canStand({ kind: 'npc' }, f.x, f.y); out.jt = S.SF.SK.TRAINERS.carpenter; out.ft = S.SF.SK.TRAINERS.rogue;
     out.zone = f && S.zoneAt(Math.floor(f.x), Math.floor(f.y)); P.skills.carpentry.v = 100; P.skills.lumberjacking.v = 100; out.hint = S.trainerHint(true);
      tp(j.x + 1, j.y + 1.5); P.talkTo = j; S.SF.addItem(P.pack, S.SF.newItem('gold', 200)); S.talk(j); out.jp = S.PANEL_K; S.ACT.tab({ t: 'learn' }); out.html = document.body.innerHTML.includes('Lumberjacking') && document.body.innerHTML.includes('Carpentry');
     const g0 = SF.count(P.pack, 'gold'), l0 = P.skills.lumberjacking.v; S.ACT.train({ k: 'lumberjacking' }); out.learned = [P.skills.lumberjacking.v - l0, g0 - SF.count(P.pack, 'gold')];
