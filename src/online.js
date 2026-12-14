@@ -16,7 +16,7 @@ async function onApi(method, path, body, extra) {
   if (ON.session && ON.session.csrfToken && method !== 'GET') h['x-csrf-token'] = ON.session.csrfToken;
   Object.assign(h, extra || {});
   let res; try { res = await fetch(path, { method, headers: h, credentials: 'same-origin', body: body === undefined ? undefined : JSON.stringify(body), cache: 'no-store' }); }
-  catch (e) { throw { status: 0, code: 'offline', message: 'Cannot reach the Shardfall server. Check your connection.' }; }
+  catch (e) { throw { status: 0, code: 'offline', message: 'Cannot reach the Anniabreen Online server. Check your connection.' }; }
   let j = null; try { j = await res.json(); } catch (e) { j = null; }
   if (!res.ok) throw { status: res.status, code: j && j.error && j.error.code || 'http_' + res.status, message: j && j.error && j.error.message || 'The server answered ' + res.status + '.', details: j && j.error && j.error.details };
   if (j && j.csrfToken && ON.session) ON.session.csrfToken = j.csrfToken;
@@ -47,7 +47,7 @@ function onBootFromUrl() {
   const st = q.get('online'); if (!st) return false;
   const err = q.get('auth_error'), notice = q.get('auth_notice'), linked = q.get('linked');
   try { const u = new URL(location.href); ['online', 'auth_error', 'auth_notice', 'linked', 'reauth'].forEach(k => u.searchParams.delete(k)); history.replaceState(null, '', u.pathname + u.search + u.hash); } catch (e) { }
-  const note = err ? '' : notice ? ON_AUTH_MSG[notice] || '' : st === 'verified' ? 'Your email address is confirmed. Welcome to Shardfall.' : linked ? 'Sign-in method linked.' : '';
+  const note = err ? '' : notice ? ON_AUTH_MSG[notice] || '' : st === 'verified' ? 'Your email address is confirmed. Welcome to Anniabreen Online.' : linked ? 'Sign-in method linked.' : '';
   onOpen({ verified: 'roster', roster: 'roster', reset: 'reset', account: 'account', signin: 'signin' }[st] || 'signin', note).then(() => { if (err) { ON.err = ON_AUTH_MSG[err] || ON_AUTH_MSG.failed; ccRender(); } });
   return true;
 }
@@ -185,14 +185,14 @@ function onProvidersHtml() {
 const onBanner = () => `${ON.msg ? `<p class="onmsg" role="status">${onEsc(ON.msg)}</p>` : ''}${ON.err ? `<p class="onerr" role="alert">${onEsc(ON.err)}</p>` : ''}`;
 const onAlpha = () => `<p class="onalpha"><b>Alpha.</b> ${onEsc((ON.cfg && ON.cfg.notice) || 'Online play is an early test.')}</p>`;
 function onFrame(title, body, wide) {
-  return `<div class="onwrap${wide ? ' wide' : ''}"><header class="ontop"><button type="button" class="ccb sm" data-c="on-home">← Title</button><b class="ccmark">Shardfall</b><span class="onmode">Online</span>
+  return `<div class="onwrap${wide ? ' wide' : ''}"><header class="ontop"><button type="button" class="ccb sm" data-c="on-home">← Title</button><b class="ccmark">Anniabreen Online</b><span class="onmode">Online</span>
     ${ON.session && ON.view !== 'reset' ? `<span class="onsp"></span>${ON.view !== 'account' ? ccBtn('on-account', 'Account', {}, 'sm') : ccBtn('on-roster', 'Characters', {}, 'sm')}${ON.view !== 'gm' ? ccBtn('on-gm', ON.session.gm ? 'GM tools' : 'Game Master', {}, 'sm') : ''}${ccBtn('on-logout', 'Sign out', {}, 'sm')}` : ''}</header>
     <main class="onpage" id="onpage"><h2>${title}</h2>${onBanner()}${body}</main></div>`;
 }
 function onHtml() {
   const v = ON.view, busy = ON.busy ? ' disabled' : '';
-  if (v === 'loading') return onFrame('Connecting…', '<p class="ccnote">Reaching the Shardfall server.</p>');
-  if (v === 'unavailable') return onFrame('Online play is not available here', `<p>${ON.err ? onEsc(ON.err) : 'This copy of the game is not connected to a Shardfall server (for example the GitHub Pages build). Online play needs the server.'}</p>
+  if (v === 'loading') return onFrame('Connecting…', '<p class="ccnote">Reaching the Anniabreen Online server.</p>');
+  if (v === 'unavailable') return onFrame('Online play is not available here', `<p>${ON.err ? onEsc(ON.err) : 'This copy of the game is not connected to an Anniabreen Online server (for example the GitHub Pages build). Online play needs the server.'}</p>
     <p class="ccnote">Offline play works exactly as before and your saved character is untouched.</p><div class="ccmenu">${ccBtn('on-home', 'Back to the title', {}, 'pri big')}</div>`);
   if (v === 'signin') return onFrame('Sign in', `${onAlpha()}<form class="onform" data-f="signin" novalidate>${onField('on-email', 'Email', 'email', 'autocomplete="username" inputmode="email" required maxlength="254"')}
     ${onField('on-pw', 'Password', 'password', 'autocomplete="current-password" required maxlength="72"')}<div class="ccmenu"><button class="ccb pri big" type="submit"${busy}>Sign in</button></div></form>

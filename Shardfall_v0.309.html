@@ -5,7 +5,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="screen-orientation" content="landscape">
-<title>Shardfall v0.308</title>
+<title>Anniabreen Online v0.309</title>
 
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@400;600;700&family=Alegreya+Sans:wght@400;500;700&family=Cinzel:wght@600;700&display=swap" rel="stylesheet">
@@ -645,7 +645,7 @@ body.hh #me,body.hh #obj,body.hh #log,body.hh #act,body.hh #topr,body.hh #tgt,bo
 <button class="round" id="b-say" data-a="speak" aria-label="Speak">Say</button>
 <form id="chatbox" autocomplete="off" hidden><input id="chatin" type="text" maxlength="100" enterkeyhint="send" autocomplete="off" autocapitalize="sentences" aria-label="Say something (Enter sends, Escape cancels)" placeholder="Say something…"></form>
 <div id="menuScr" role="dialog" aria-label="Game menu" hidden>
- <div class="mh"><b>Shardfall</b><button class="x" data-a="scrclose" aria-label="Close menu">×</button></div>
+ <div class="mh"><b>Anniabreen Online</b><button class="x" data-a="scrclose" aria-label="Close menu">×</button></div>
  <div class="mgrid">
   <button data-a="mgo" data-p="eqwin" data-icon="plate"><span>Character</span><kbd>C</kbd></button>
   <button data-a="mgo" data-p="bag" data-icon="repairkit"><span>Backpack</span></button>
@@ -664,7 +664,7 @@ body.hh #me,body.hh #obj,body.hh #log,body.hh #act,body.hh #topr,body.hh #tgt,bo
 <div id="ctxm" class="panel" hidden></div>
 <div id="ipop" class="panel" role="dialog" aria-label="Item information" hidden></div>
 <div id="unsaved" role="alert" hidden><b>Not saved</b> <span class="note">Browser storage is full or blocked.</span> <button class="btn" data-a="saveexport">Export</button> <button class="btn" data-a="saveretry">Retry</button></div>
-<div id="rot" hidden><b>Turn your phone sideways</b><div class="note">Shardfall is built for landscape play.</div><button class="btn" data-a="rotok">Play in portrait anyway</button></div>
+<div id="rot" hidden><b>Turn your phone sideways</b><div class="note">Anniabreen Online is built for landscape play.</div><button class="btn" data-a="rotok">Play in portrait anyway</button></div>
 <div id="cc"><div id="ccin"></div></div>
 <script>
 /* Shardfall rules module — pure, renderer-free, network-free. Values from the master spec v1.0.
@@ -18829,7 +18829,7 @@ function useSlot(i) { const s = P.hotbar[i]; if (!s) { openPanel('bag'); return;
 function useEntry(s) {   // one hotbar-style entry {k, id}: also what a bound key runs (src/keys.js)
   if (s.k === 'spell') return castSlot(s.id);
   if (s.k === 'act' && ABIL[s.id]) return ABIL[s.id].fn();
-  if (s.k === 'act') return ({ hide, track, meditate, brace: () => log('Braced Guard is retired: Shardfall has no pressed combat abilities (Weapon System V1.1). Parries and Riposte happen on their own.', '#ffb070') }[s.id] || (() => { }))();
+  if (s.k === 'act') return ({ hide, track, meditate, brace: () => log('Braced Guard is retired: Anniabreen has no pressed combat abilities (Weapon System V1.1). Parries and Riposte happen on their own.', '#ffb070') }[s.id] || (() => { }))();
   if (s.k === 'item') { if (s.id === 'bandage') return firstAid(P); if (SF.CONSUMABLES[s.id]) return useConsumable(s.id); if (SF.ITEMS[s.id].use === 'eat') return eat(s.id); }
 }
 function slotLabel(s) { if (!s) return ['+', 'empty']; if (s.k === 'spell') return [SF.SPELL[s.id].n, SF.SPELL[s.id].mp + ' mp']; if (s.k === 'act') return [ABIL[s.id] ? ABIL[s.id].n : { hide: 'Hide', track: 'Track', meditate: 'Meditate', brace: 'Brace' }[s.id], ABIL[s.id] && ABIL[s.id].cd && P.cdA && P.cdA[s.id] > GT ? Math.ceil(P.cdA[s.id] - GT) + 's' : '']; return [s.id === 'bandage' ? 'Bandage self' : SF.ITEMS[s.id].n.replace('Healing draught', 'Draught'), '×' + SF.count(P.pack, s.id)]; }
@@ -21440,7 +21440,7 @@ function optionsPanel() {
   h += '<div class="sec">Sound</div><div class="grid2">' + btn('mute', muted ? 'Sound off' : 'Sound on') + btn('music', SFXA.musicOn ? 'Music on' : 'Music off') + '</div>'
     + `<div class="row"><span class="nm">Ambience</span><input type="range" min="0" max="100" step="5" data-vol="amb" value="${SETTINGS.ambVol === undefined ? 100 : SETTINGS.ambVol}" aria-label="Ambience volume"></div><div class="row"><span class="nm">Music</span><input type="range" min="0" max="100" step="5" data-vol="music" value="${SETTINGS.musicVol === undefined ? 100 : SETTINGS.musicVol}" aria-label="Music volume"></div><p class="note">Ambience is the wind, water, crowds and the world around you; music is the score.</p>`;
   h += '<div class="sec">Game</div><div class="grid2">' + btn('savenow', 'Save now') + btn('open', 'How to play', { p: 'help' }) + btn('open', 'Event log', { p: 'log' }) + '</div>';
-  h += `<p class="note" style="margin-top:12px">Shardfall web slice · offline M1. ${btn('wipe', 'Delete character', {}, 'on')}</p>`;
+  h += `<p class="note" style="margin-top:12px">Anniabreen Online web slice · offline M1. ${btn('wipe', 'Delete character', {}, 'on')}</p>`;
   return ['Options', h];
 }
 let PICK = [];
@@ -22577,7 +22577,7 @@ function saveLock(why) {
   if (saveLocked) return; saveLocked = true; saveState(SAVE.unsaved);
   log(why === 'deleted' ? 'This character was deleted in another tab. This tab has stopped saving so it cannot bring it back; reload to continue.'
     : why === 'replaced' ? 'The saved game was replaced in another tab. This tab has stopped saving so it cannot overwrite it; reload to continue.'
-    : 'Shardfall was opened in another tab. This tab has stopped saving; close it or reload it to continue here.', '#ff6a5a');
+    : 'Anniabreen Online was opened in another tab. This tab has stopped saving; close it or reload it to continue here.', '#ff6a5a');
 }
 /* v0.61.3: Delete character removes the stored save only while it is still this tab's character. The check is made when Yes is
    pressed, against the stored value itself, so a tab that missed the storage event (or was already locked) never deletes the
@@ -22589,7 +22589,7 @@ function wipeRefused() {
   saveLock(SAVE.expect === undefined ? 'tab' : 'replaced');
   return 'The saved game now belongs to another tab or character, so nothing was deleted. Reload to continue with it.';
 }
-function saveExportNow() { if (!P) return; try { exportSave(JSON.stringify(saveData()), 'Shardfall_' + String(P.name || 'character').replace(/[^\p{L}\p{N}_-]+/gu, '_') + '_unsaved.json'); } catch (e) { console.warn(e); } }
+function saveExportNow() { if (!P) return; try { exportSave(JSON.stringify(saveData()), 'Anniabreen_' + String(P.name || 'character').replace(/[^\p{L}\p{N}_-]+/gu, '_') + '_unsaved.json'); } catch (e) { console.warn(e); } }
 function saveData() {
   {
     const c = {}; for (const k of ['name', 'x', 'y', 'str', 'dex', 'int', 'hp', 'stam', 'mana', 'skills', 'pack', 'bank', 'equip', 'look', 'bound', 'quest', 'freeLessons', 'hotbar', 'ghost', 'ghostAt', 'gainLog', 'recipeN', 'cx', 'skillPool', 'combatMig', 't2aMig', 'camp', 'eqMig', 'bandSeq', 'bandDone', 'lowerRank', 'statLocks', 'charId', 'created', 'report', 'deathSafe', 'greenhand', 'stabled', 'mount']) c[k] = P[k];   // stabled: UOR-5a, pets kept at the stables (src/stables.js)
@@ -22623,9 +22623,9 @@ addEventListener('storage', e => { if ((e.key !== SAVEKEY && e.key !== null) || 
   if (!o || !o.tab || o.tab !== TAB_ID) saveLock('tab'); });
 /* validateSave: '' when the parsed save is safe to boot, else a plain reason. post: after migration, the full current shape */
 function validateSave(s, post) {
-  if (!s || typeof s !== 'object' || Array.isArray(s)) return 'it is not a Shardfall save';
+  if (!s || typeof s !== 'object' || Array.isArray(s)) return 'it is not an Anniabreen Online save';
   if (!Number.isFinite(s.v) || s.v < 1) return 'it has no save version';
-  if (s.v > SAVE_VERSION) return `it was made by a newer version of Shardfall (save format ${s.v}, this build reads up to ${SAVE_VERSION})`;
+  if (s.v > SAVE_VERSION) return `it was made by a newer version of Anniabreen Online (save format ${s.v}, this build reads up to ${SAVE_VERSION})`;
   const c = s.char; if (!c || typeof c !== 'object' || Array.isArray(c)) return 'the character is missing';
   if (typeof c.name !== 'string' || !c.name.trim()) return 'the character has no name';
   for (const k of ['x', 'y', 'str', 'dex', 'int']) if (!Number.isFinite(c[k])) return `the character's ${k} is not a number`;
@@ -28638,7 +28638,7 @@ if (typeof window !== 'undefined' && window.__GM) Object.assign(window.__GM, { i
   };
   C.decode = function (buf) {
     const u = buf instanceof Uint8Array ? buf : new Uint8Array(buf);
-    if (u[0] !== 83 || u[1] !== 70 || u[2] !== 87 || u[3] !== 49) throw new Error('not a Shardfall world file');
+    if (u[0] !== 83 || u[1] !== 70 || u[2] !== 87 || u[3] !== 49) throw new Error('not an Anniabreen world file');
     const dv = new DataView(u.buffer, u.byteOffset, u.byteLength); const hl = dv.getUint32(4, true);
     const h = JSON.parse(new TextDecoder().decode(u.subarray(8, 8 + hl)));
     if (h.format !== C.FORMAT) throw new Error('world file format ' + h.format + ' is not supported');
@@ -28737,7 +28737,7 @@ if (typeof window !== 'undefined' && window.__GM) Object.assign(window.__GM, { i
   };
   return M;
 });
-const SF_RELEASE = {"build":"0.308","protocol":8,"rules":"764ac340e571f94b29419da7c283c2326fd44252dfc06f67cbbd00cfe79422ab"};
+const SF_RELEASE = {"build":"0.309","protocol":8,"rules":"079c514b39585a5da68e5f236df970869a180a5c1c3ee4b8766af9b37c19e467"};
 /* ---------- online play (Server Foundation v1): accounts, the online roster and the alpha presence lobby ----------
    The title screen offers Play Offline (the single-player game, saved in this browser, exactly as before) and Play Online.
    Online talks to the Shardfall server on the same origin (server/; docs/server/). It never reads or writes the offline save
@@ -28756,7 +28756,7 @@ async function onApi(method, path, body, extra) {
   if (ON.session && ON.session.csrfToken && method !== 'GET') h['x-csrf-token'] = ON.session.csrfToken;
   Object.assign(h, extra || {});
   let res; try { res = await fetch(path, { method, headers: h, credentials: 'same-origin', body: body === undefined ? undefined : JSON.stringify(body), cache: 'no-store' }); }
-  catch (e) { throw { status: 0, code: 'offline', message: 'Cannot reach the Shardfall server. Check your connection.' }; }
+  catch (e) { throw { status: 0, code: 'offline', message: 'Cannot reach the Anniabreen Online server. Check your connection.' }; }
   let j = null; try { j = await res.json(); } catch (e) { j = null; }
   if (!res.ok) throw { status: res.status, code: j && j.error && j.error.code || 'http_' + res.status, message: j && j.error && j.error.message || 'The server answered ' + res.status + '.', details: j && j.error && j.error.details };
   if (j && j.csrfToken && ON.session) ON.session.csrfToken = j.csrfToken;
@@ -28787,7 +28787,7 @@ function onBootFromUrl() {
   const st = q.get('online'); if (!st) return false;
   const err = q.get('auth_error'), notice = q.get('auth_notice'), linked = q.get('linked');
   try { const u = new URL(location.href); ['online', 'auth_error', 'auth_notice', 'linked', 'reauth'].forEach(k => u.searchParams.delete(k)); history.replaceState(null, '', u.pathname + u.search + u.hash); } catch (e) { }
-  const note = err ? '' : notice ? ON_AUTH_MSG[notice] || '' : st === 'verified' ? 'Your email address is confirmed. Welcome to Shardfall.' : linked ? 'Sign-in method linked.' : '';
+  const note = err ? '' : notice ? ON_AUTH_MSG[notice] || '' : st === 'verified' ? 'Your email address is confirmed. Welcome to Anniabreen Online.' : linked ? 'Sign-in method linked.' : '';
   onOpen({ verified: 'roster', roster: 'roster', reset: 'reset', account: 'account', signin: 'signin' }[st] || 'signin', note).then(() => { if (err) { ON.err = ON_AUTH_MSG[err] || ON_AUTH_MSG.failed; ccRender(); } });
   return true;
 }
@@ -28925,14 +28925,14 @@ function onProvidersHtml() {
 const onBanner = () => `${ON.msg ? `<p class="onmsg" role="status">${onEsc(ON.msg)}</p>` : ''}${ON.err ? `<p class="onerr" role="alert">${onEsc(ON.err)}</p>` : ''}`;
 const onAlpha = () => `<p class="onalpha"><b>Alpha.</b> ${onEsc((ON.cfg && ON.cfg.notice) || 'Online play is an early test.')}</p>`;
 function onFrame(title, body, wide) {
-  return `<div class="onwrap${wide ? ' wide' : ''}"><header class="ontop"><button type="button" class="ccb sm" data-c="on-home">← Title</button><b class="ccmark">Shardfall</b><span class="onmode">Online</span>
+  return `<div class="onwrap${wide ? ' wide' : ''}"><header class="ontop"><button type="button" class="ccb sm" data-c="on-home">← Title</button><b class="ccmark">Anniabreen Online</b><span class="onmode">Online</span>
     ${ON.session && ON.view !== 'reset' ? `<span class="onsp"></span>${ON.view !== 'account' ? ccBtn('on-account', 'Account', {}, 'sm') : ccBtn('on-roster', 'Characters', {}, 'sm')}${ON.view !== 'gm' ? ccBtn('on-gm', ON.session.gm ? 'GM tools' : 'Game Master', {}, 'sm') : ''}${ccBtn('on-logout', 'Sign out', {}, 'sm')}` : ''}</header>
     <main class="onpage" id="onpage"><h2>${title}</h2>${onBanner()}${body}</main></div>`;
 }
 function onHtml() {
   const v = ON.view, busy = ON.busy ? ' disabled' : '';
-  if (v === 'loading') return onFrame('Connecting…', '<p class="ccnote">Reaching the Shardfall server.</p>');
-  if (v === 'unavailable') return onFrame('Online play is not available here', `<p>${ON.err ? onEsc(ON.err) : 'This copy of the game is not connected to a Shardfall server (for example the GitHub Pages build). Online play needs the server.'}</p>
+  if (v === 'loading') return onFrame('Connecting…', '<p class="ccnote">Reaching the Anniabreen Online server.</p>');
+  if (v === 'unavailable') return onFrame('Online play is not available here', `<p>${ON.err ? onEsc(ON.err) : 'This copy of the game is not connected to an Anniabreen Online server (for example the GitHub Pages build). Online play needs the server.'}</p>
     <p class="ccnote">Offline play works exactly as before and your saved character is untouched.</p><div class="ccmenu">${ccBtn('on-home', 'Back to the title', {}, 'pri big')}</div>`);
   if (v === 'signin') return onFrame('Sign in', `${onAlpha()}<form class="onform" data-f="signin" novalidate>${onField('on-email', 'Email', 'email', 'autocomplete="username" inputmode="email" required maxlength="254"')}
     ${onField('on-pw', 'Password', 'password', 'autocomplete="current-password" required maxlength="72"')}<div class="ccmenu"><button class="ccb pri big" type="submit"${busy}>Sign in</button></div></form>
@@ -33336,16 +33336,16 @@ function ccRecoverHtml() {
 function ccHomeHtml() {
   const sv0 = CC.bootErr ? null : ccSaved();
   // two modes: Offline (the single-player game, saved in this browser, unchanged) and Online (src/online.js, alpha)
-  return `<div class="cchome"><div class="ccbrand"><h1>Shardfall</h1><div class="ccsub">A Second Age sandbox · Anniabreen</div></div>${ccRecoverHtml()}
+  return `<div class="cchome"><div class="ccbrand"><h1>Anniabreen Online</h1><div class="ccsub">A Second Age sandbox · Anniabreen</div></div>${ccRecoverHtml()}
     <div class="ccmodes"><section class="ccmode" aria-labelledby="ccm-off"><h3 id="ccm-off">Play Offline</h3>
     <div class="ccmenu">${sv0 ? ccBtn('cont', `Continue as ${esc(sv0.char.name)}${sv0.char.ghost ? ' (ghost)' : ''}`, {}, 'pri big') : ''}${ccBtn('new', 'New character', {}, (sv0 ? '' : 'pri ') + 'big')}</div>
     ${sv0 ? '<p class="ccnote">Your character saves in this browser. Starting a new one asks before it replaces the old one.</p>' : '<p class="ccnote">Your character saves in this browser.</p>'}</section>
     <section class="ccmode" aria-labelledby="ccm-on"><h3 id="ccm-on">Play Online <span class="ccbadge">Alpha</span></h3><div class="ccmenu">${ccBtn('online', 'Play Online', {}, 'big')}</div>
-    <p class="ccnote">An account and characters kept on the Shardfall server. Separate from your offline save, which is never uploaded.</p></section></div>${typeof gmTitleHtml === 'function' ? gmTitleHtml() : ''}</div>`;
+    <p class="ccnote">An account and characters kept on the Anniabreen Online server. Separate from your offline save, which is never uploaded.</p></section></div>${typeof gmTitleHtml === 'function' ? gmTitleHtml() : ''}</div>`;
 }
 function ccWizHtml() {
   const v = ccValidate();
-  return `<div class="ccwiz"><header class="cctop"><b class="ccmark">Shardfall</b>${CCD.online ? '<span class="ccbadge">Online</span>' : ''}<nav class="ccsteps" aria-label="Creation steps">${CC_STEPS.map((n, i) => `<button type="button" class="${i === CCD.step ? 'on' : ''}${i < CCD.step ? ' done' : ''}" data-c="step" data-s="${i}" aria-current="${i === CCD.step ? 'step' : 'false'}"><i>${i + 1}</i><span>${n}</span></button>`).join('')}</nav></header>
+  return `<div class="ccwiz"><header class="cctop"><b class="ccmark">Anniabreen Online</b>${CCD.online ? '<span class="ccbadge">Online</span>' : ''}<nav class="ccsteps" aria-label="Creation steps">${CC_STEPS.map((n, i) => `<button type="button" class="${i === CCD.step ? 'on' : ''}${i < CCD.step ? ' done' : ''}" data-c="step" data-s="${i}" aria-current="${i === CCD.step ? 'step' : 'false'}"><i>${i + 1}</i><span>${n}</span></button>`).join('')}</nav></header>
     <div class="ccbody"><aside class="ccprev" aria-label="Preview"><div class="ccfig"><canvas id="ccdoll" width="300" height="420" role="img" aria-label="Portrait of your character"></canvas><div class="ccws"><canvas id="ccsprite" width="80" height="104" role="img" aria-label="Your character as seen in the world"></canvas><div class="ccrot">${ccBtn('face', '⟲', { d: 1 }, 'pm', ' aria-label="Turn left"')}${ccBtn('face', '⟳', { d: -1 }, 'pm', ' aria-label="Turn right"')}</div></div></div>
       <div class="ccpinfo"><b id="ccpname"></b><span id="ccptpl" class="ccnote"></span><div id="ccderived" class="ccderived"></div><p id="ccwnote" class="ccnote"></p></div></aside>
       <main class="ccmain" id="ccmain">${ccStepHtml()}</main></div>
@@ -33380,7 +33380,7 @@ function ccSetSkill(i, v) { const r = CCD.skills[i]; if (!r || !r[0] || !Number.
 function ccGoStep(s) { CCD.step = cl(s, 0, 3); CCD.err = ''; ccRender(); const m = $('#ccmain'); if (m) { m.scrollTop = 0; const h = m.querySelector('h2'); if (h) { h.tabIndex = -1; h.focus({ preventScroll: true }); } } }
 function ccExport() {
   let raw = null; try { raw = localStorage.getItem(SAVEKEY); } catch (e) { } if (!raw) return; const s = ccSaved(); const name = (s && s.char.name || 'character').replace(/[^\p{L}\p{N}_-]+/gu, '_');
-  try { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([raw], { type: 'application/json' })); a.download = `Shardfall_${name}_save.json`; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000); } catch (e) { console.error(e); }
+  try { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([raw], { type: 'application/json' })); a.download = `Anniabreen_${name}_save.json`; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000); } catch (e) { console.error(e); }
 }
 /* commit: the one path from the creator into the game (also __CC.quick for tests). Validates, keeps a copy of a replaced save,
    then boots; boot validates again. A second press while it runs does nothing. */
