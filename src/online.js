@@ -2993,6 +2993,7 @@ function owCounterAct(a, d) {
   if (a === 'dep' || a === 'wd' || a === 'sell') {
     const sid = owSidOf(d.u); if (!sid) return;
     if (a === 'sell') { const it = P.pack.items.find(i => i.sid === sid); if (!it) return; send({ op: 'sell', item: sid, qty: d.all ? it.qty : 1 }); try { snd('loot.coin'); } catch (x) { } return; }
+    if (a === 'wd' && d.part) { const it = P.bank.items.find(i => i.sid === sid), el = it && document.getElementById('bankq-' + it.uid), n = el ? Math.floor(+el.value) : NaN; if (!it || !(n >= 1 && n <= it.qty)) return log('Take between 1 and ' + (it ? it.qty : 1) + '.', '#ffb070'); send({ op: 'withdraw', item: sid, qty: n }); return; }   // #492: part of a stack; the server splits and moves in one step
     send({ op: a === 'dep' ? 'deposit' : 'withdraw', item: sid }); return;
   }
   if (a === 'train') { if (!d.k || !P.skills[d.k]) return; if (d.t !== undefined) TRUI[d.k] = +d.t; const q = trainQuoteUI(d.k); if (!q.ok) return log(q.reason, '#ffb070');

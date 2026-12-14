@@ -7424,7 +7424,7 @@ export class World {
   private bankMove(ch: any, cmd: CounterCmd): ItemMove[] {
     if (!cmd.item) return [];
     const it = findSid(ch.bank.items, cmd.item) || findSid(ch.pack.items, cmd.item);
-    return it ? [{ sid: cmd.item, def: it.id, qty: it.qty, from: cmd.op === 'withdraw' ? 'bank' : 'pack', to: cmd.op === 'withdraw' ? 'pack' : 'bank' }] : [];
+    return it ? [{ sid: cmd.item, def: it.id, qty: cmd.op === 'withdraw' && cmd.qty !== undefined ? Math.min(cmd.qty, it.qty) : it.qty, from: cmd.op === 'withdraw' ? 'bank' : 'pack', to: cmd.op === 'withdraw' ? 'pack' : 'bank' }] : [];
   }
   private counterOp(characterId: string, cmd: CounterCmd): string | null {
     const a = this.actors.get(characterId); if (!a || !a.ch || !this.eco) return 'Counters are not available.';
@@ -7458,7 +7458,7 @@ export class World {
       case 'deposit': { const it = pack(cmd.item); r = it ? deposit(SF, ch, it) : { ok: false, reason: 'That item is not in your backpack.' }; break; }
       case 'depositgold': r = depositGold(SF, ch); break;
       case 'depositworn': r = depositWorn(SF, ch, cmd.slot || ''); look = r.ok; break;
-      case 'withdraw': { const it = cmd.item ? findSid(ch.bank.items, cmd.item) : null; r = withdraw(SF, ch, it); break; }
+      case 'withdraw': { const it = cmd.item ? findSid(ch.bank.items, cmd.item) : null; r = withdraw(SF, ch, it, cmd.qty); break; }
       case 'note': r = writeNote(SF, ch, cmd.qty ?? 0); break;   // UOR-1a: qty is the note's value
       case 'cash': { const it = cmd.item ? findSid(ch.pack.items, cmd.item) || findSid(ch.bank.items, cmd.item) : null; r = it ? cashNote(SF, ch, it) : { ok: false, reason: 'That note is not with you.' }; break; }
       case 'train': r = train(SF, ch, post, cmd.skill || '', cmd.upTo); break;   // Server Trainers v1
