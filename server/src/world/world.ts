@@ -61,7 +61,7 @@ import { MAGIC, newCasting, spellOf, refusePrep, prepEnds, prepItems, spellHit, 
 import { SUMMON, SUMMONERS, summonSpawner, bossStage, bossCall, inPool, type Call } from './summons';
 import { FIX, FX_EMPTY, fixtureRefusal, fixtureReward, fixtureWakes, fixtureOmen, fxSpawner, type FixtureState } from './fixtures';
 import { CHEST, chestKey, trapRoll, chestLoot, springTrap, chestRefusal, trapPower, type ChestState } from './chests';
-import { DIG, TRAP as TMAP_TRAP, tmapSpawner, mapSpot, newMap, creatureMap, decodeRefusal, digMap, digStill, levelOf, chestTier, treasureLoot, validSpot, type MapMaker, type TreasureRow } from './treasure';
+import { DIG, TRAP as TMAP_TRAP, tmapSpawner, mapSpot, nearestSpot, spotFault, chestFault, newMap, creatureMap, decodeRefusal, digMap, digStill, levelOf, chestTier, treasureLoot, validSpot, type MapMaker, type TreasureRow } from './treasure';
 import { PET, BITE, tameMin, tameRefusal, beastBlow, cleanRows, cleanStabled, type StabledRow, isPackBeast, packCap, petSpot, petLimit, type PetRow, type PetOrder, type PetState, CARE, loyaltyAt, petFood, HUNGRY_FOR, loreReport, herdDiff, hasCrook, followerSlots } from './pets';
 const PETS_ALONG = 6;   // QA-028: metres; the followers beside a traveller who come along (as a ship's boarding, shipBoard)
 import { CONJURE, CONJURE_EFFECTS, typeOf as conjType, speciesOf as conjSpecies, stateOf as conjState, slotsUsed, summonRefusal, pickVictim, boltOf, banishChance, type Victim } from './conjure';   // MP-05-06b, the summons
@@ -2372,6 +2372,7 @@ export class World {
         hit = true;
       });
       for (const o of found) this.reveal(o, 'Someone laying out a house finds you where you hide.');
+      if (!hit && this.chestsBy.has(a.realmId)) for (const c of this.chestsOf(a.realmId).values()) if (c.treasure && c.x + 1 > x0 && c.x < x1 && c.y + 1 > y0 && c.y < y1) { hit = true; break; }   // QA-026 (#506): a dug treasure chest is in the way
       return hit;
     };
     return HS.canPlace({ W: M.W, H: M.H, mask: M.mask, houses: [...this.housesOf(a.realmId).values()], occupied }, planId, x, y, side);
@@ -4825,7 +4826,7 @@ export class World {
     if (d.gmEv && !d.gmLoot) drill = true;   // SBX-8: an event's creature drops nothing unless an admin raised it with its loot
     const items = drill ? [] : rollLoot(this.SF, d, this.crng, bag ? bag.items : undefined, { type, winter: this.hearthwakeOn() });   // MP-05-08b: a pack that was snooped or robbed is what the body holds (game.js killMon m.pack2): nothing stolen comes back   // MP-05-10: a practice creature leaves an empty body (game.js killMon: kills that give no credit must not farm loot)
     if (!drill) { const pop = this.populations.get(realmId); if (pop && pop.spawners.some(s => s.type === type && s.region?.startsWith('cemetery:') && Math.hypot(s.x - x, s.y - y) <= s.r + 8)) items.push(...cemeteryLoot(this.SF, type, this.crng as () => number)); }   // a town cemetery's first loot (game.js cemLoot): a creature of a cemetery spawner, near it, as offline's m.sp.cem
-    const lvl = !drill && this.res && this.terrain ? creatureMap(d, this.crng) : 0; if (lvl) { items.push(this.mapMaker(realmId, this.crng)(lvl)); this.stats.mapsDropped++; }   // MP-05-09f: game.js killMon's treasure maps
+    const lvl = !drill && this.res && this.terrain ? creatureMap(d, this.crng) : 0; if (lvl) { const m = this.mapMaker(realmId, this.crng)(lvl); if (m) { items.push(m); this.stats.mapsDropped++; } }   // MP-05-09f: game.js killMon's treasure maps
     const r = this.addRemains(realmId, { name: d.n + ' remains', items, x, y, sect, life: d.boss ? ITEMS.bossCorpseLife : ITEMS.corpseLife, mon: type, killer });
     if (d.gmEv && !d.gmLoot) r.carved = true;   // SBX-8: nor hides or meat from an event creature raised without its loot
     if (by) { r.kc = by.characterId; r.kg = GH.active(by.gh); r.at = this.now; }   // the Greenhand loot rules (lootRefusal): whose kill, and when
@@ -6575,17 +6576,38 @@ export class World {
      realm's (chestsOf, picked and trapped as any) with c.treasure set; its loot is treasureLoot and it is gone when that decays. The
      'treasure' world system keeps the dug chests through a restart (treasureRows / restoreTreasure). */
   private mapMaker(realmId: string, rng: () => number): MapMaker {
-    const w = this.terrain!.world, pockets = this.res?.pockets || [], pop = this.populations.get(realmId);
-    const prot = (x: number, y: number) => !!pop && pop.prot(x, y);
-    return lvl => newMap(this.SF, lvl, rng, seed => mapSpot(seed, w, pockets, prot));
+    const s = this.spotRules(realmId);
+    return lvl => newMap(this.SF, lvl, rng, seed => mapSpot(seed, s.w, s.pockets, s.prot, s.base));
+  }
+  /* QA-025/026 (#506): the rules a map's spot and a dug chest keep in a realm (treasure.ts spotFault): the realm's view (its houses,
+     its doors), the dungeon levels, its protected ground, the world's own ground for roomy */
+  private spotRules(realmId: string) {
+    const pop = this.populations.get(realmId);
+    return { w: this.worldOf(realmId), base: this.terrain!.world, pockets: this.res?.pockets || [], prot: (x: number, y: number) => !!pop && pop.prot(x, y) };
+  }
+  /* QA-026: a decoded map whose spot no longer keeps the rules (a house built over it, ground that changed) points at the nearest
+     spot that does, and the page pins it; false when it was fine. The caller saves (the map is in the character's items). */
+  private repointMap(a: Actor, it: any): boolean {
+    const s = this.spotRules(a.realmId);
+    const why = spotFault(s.w, s.pockets, s.prot, it.tx, it.ty, s.base); if (!why) return false;
+    const at = nearestSpot(s.w, s.pockets, s.prot, it.tx, it.ty, 40, s.base); if (!at) return false;
+    it.tx = at.x; it.ty = at.y; a.ch.pack.ver = (a.ch.pack.ver || 0) + 1;
+    this.sink(a, 'chest', { k: 'decoded', item: it.sid, x: at.x, y: at.y, lvl: levelOf(it), moved: true, msg: `The ground the map showed has changed. It now shows a spot near ${at.x}, ${at.y}, pinned on your map.` });
+    return true;
   }
   /* game.js ITEM_SKILL.decode: a pen, the level's floor, then Cartography checked and learned; a success marks the map decoded.
      One command (MP-01-04): the decoded map and the skill are written together. */
   private decodeMap(a: Actor, sid: string | undefined): string | null {
     if (!this.terrain || !this.res) return 'Treasure maps are not online on this server.';
     const SF = this.SF, ch = a.ch, it = sid ? findSid(ch.pack.items, sid) : null;
+    if (it && it.id === 'tmap' && it.decoded && !it.dug && validSpot(it, this.terrain.world.W, this.terrain.world.H)) {   // QA-026: an old map whose spot no longer keeps the rules
+      let moved = false; const bad = this.command(a.characterId, () => { moved = this.repointMap(a, it); if (moved) this.inventoryChanged(a, true); return null; });
+      if (bad) return bad; if (moved) return null;
+    }
     const why = decodeRefusal(SF, ch, it); if (why) return why;
     const lvl = levelOf(it), win = SF.SK.tmapWindow(lvl), w = this.terrain.world;
+    const spot = validSpot(it, w.W, w.H) ? null : (() => { const seed = Number.isSafeInteger(it.seed) ? it.seed : Math.floor(this.rng() * 1e9), s = this.spotRules(a.realmId); return { seed, at: mapSpot(seed, s.w, s.pockets, s.prot, s.base) }; })();
+    if (spot && !spot.at) return 'The map shows no place in these lands.';   // QA-025: a map made without a spot, in a world with none
     if (a.hidden) this.reveal(a, REVEAL.skill);   // MP-05-08a: game.js ITEM_SKILL.decode, useAbilityReveal('draw')
     let ok = false;
     try {
@@ -6595,7 +6617,7 @@ export class World {
         if (learned.length) this.learned(a, learned);
         ok = !!r.success;
         if (ok) {
-          if (!validSpot(it, w.W, w.H)) { const seed = Number.isSafeInteger(it.seed) ? it.seed : Math.floor(this.rng() * 1e9), pop = this.populations.get(a.realmId), at = mapSpot(seed, w, this.res!.pockets || [], (x, y) => !!pop && pop.prot(x, y)); it.seed = seed; it.tx = at.x; it.ty = at.y; }   // a map made without a spot (a game master's) gets one now
+          if (spot) { it.seed = spot.seed; it.tx = spot.at!.x; it.ty = spot.at!.y; }   // a map made without a spot (a game master's) gets one now
           it.level = lvl; it.decoded = true; ch.pack.ver = (ch.pack.ver || 0) + 1; this.stats.mapsDecoded++;
         }
         if (ok || learned.length) this.inventoryChanged(a, true);
@@ -6612,6 +6634,8 @@ export class World {
     if (!this.chestsOn) return 'Treasure maps are not online on this server.';
     const m = digMap(a.ch, sid, a.s.x, a.s.y); if ('why' in m) return m.why;
     if (a.pick && a.pick.job === 'dig') return null;   // already at it
+    { let moved = false; const bad = this.command(a.characterId, () => { moved = this.repointMap(a, m.it); if (moved) this.inventoryChanged(a, true); return null; });   // QA-026: a house over the spot, or ground that changed
+      if (bad) return bad; if (moved) return null; }
     if (a.task) this.endTask(a, null); if (a.craft) this.endCraft(a, null); if (a.coat) this.endCoat(a, null); if (a.pick) a.pick = null;   // one task at a time (game.js P.task)
     a.pick = { key: m.it.sid, realm: a.realmId, t1: this.now + DIG.time, x0: a.s.x, y0: a.s.y, job: 'dig' };
     this.sink(a, 'chest', { k: 'pick', job: 'dig', x: m.it.tx, y: m.it.ty, dur: DIG.time });
@@ -6625,10 +6649,26 @@ export class World {
     const m = digStill(a.ch, t.key, a.s.x, a.s.y); if ('why' in m) return this.endPick(a, m.why);
     const it = m.it, lvl = levelOf(it), x = it.tx, y = it.ty, key = chestKey(x, y), chests = this.chestsOf(a.realmId);
     if (chests.has(key)) return this.endPick(a, 'A chest already stands on that spot.');
-    const why = this.command(a.characterId, () => { it.dug = true; a.ch.pack.ver = (a.ch.pack.ver || 0) + 1; this.inventoryChanged(a, true); return null; });
-    if (why) return this.endPick(a, why);
+    { const r = this.spotRules(a.realmId); if (spotFault(r.w, r.pockets, r.prot, x, y, r.base)) return this.endPick(a, 'The ground here has changed. Read the map again.'); }   // QA-026: never a chest where none may stand
+    /* QA-024 (#506): the dug mark and the chest are one write. The chest stands before the save is asked for, and the save carries
+       the ground and with it the 'treasure' row (Living.capture), so the database holds both or neither: a crash before the
+       minute's world save no longer loses the chest, and a failed item write no longer leaves the chest beside an undug map. */
     const c: ChestState = { i: -1, x, y, tier: chestTier(lvl), trap: TMAP_TRAP[lvl], trapMin: 0, mimic: false, open: 0, gone: false, back: 0, mon: 0, treasure: lvl };
-    chests.set(key, c); this.setTiles(a.realmId, [[x, y, this.res!.devices.CH]]); this.stats.treasuresDug++;
+    let found = false;
+    const why = this.command(a.characterId, () => {
+      /* #506 campaign 4 parity: game.js TASKS.dig, a Mining check against the level's window (SK.digWindow); a failure finds nothing
+         yet and leaves the map as it was (what it teaches is saved) */
+      const SF = this.SF, ch = a.ch, before = { str: ch.str, dex: ch.dex, int: ch.int }, learned: Learned[] = [], win = SF.SK.digWindow(lvl);
+      const r = SF.SK.check(ch, 'mining', win[0], win[1], { rng: this.rng, now: this.now, target: 'dig', locks: ch.statLocks }); note(SF, ch, before, 'mining', r.learn, learned);
+      if (learned.length) this.learned(a, learned);
+      found = !!r.success;
+      if (found) { it.dug = true; a.ch.pack.ver = (a.ch.pack.ver || 0) + 1; chests.set(key, c); }
+      if (found || learned.length) this.inventoryChanged(a, true, false, found);
+      return null;
+    });
+    if (why) { if (chests.get(key) === c) chests.delete(key); return this.endPick(a, why); }   // undone: no chest either
+    if (!found) return this.endPick(a, 'You dig, but find nothing yet. Keep digging.');
+    this.setTiles(a.realmId, [[x, y, this.res!.devices.CH]]); this.stats.treasuresDug++;
     const p = this.populations.get(a.realmId), woke: [number, string][] = [];
     if (p) for (const g of this.SF.SK.TMAP_GUARDS[lvl] || []) {
       let mon: Creature | null = null;
@@ -6655,14 +6695,25 @@ export class World {
     return out;
   }
   /* before the ground (an opened chest's loot, ground.ts kind 'h', finds its chest shut and opens it again) */
-  restoreTreasure(realmId: string, rows: TreasureRow[]): { restored: number; dropped: number } {
-    const out = { restored: 0, dropped: 0 };
+  /* QA-026 (#506): a row whose chest can no longer stand where it is (treasure.ts chestFault: the world changed under it to water or
+     a wall, a stair, a doorway) is a legitimate reward in the wrong place: it moves to the nearest spot that keeps a map's rules (moved,
+     within 200 m), never deleted. Town ground, a dungeon level or an islet leave it where it is (a wreck's chest comes ashore beside its
+     angler, wherever that is). A broken row or a second chest on one spot is dropped, as before. An opened one moves too: its loot (ground.ts kind 'h') finds no chest and the treasure step
+     removes it, as before. */
+  restoreTreasure(realmId: string, rows: TreasureRow[]): { restored: number; dropped: number; moved: number } {
+    const out = { restored: 0, dropped: 0, moved: 0 };
     if (!this.chestsOn) { out.dropped = rows.length; return out; }
-    const m = this.chestsOf(realmId), w = this.terrain!.world;
+    const m = this.chestsOf(realmId), w = this.terrain!.world, s = this.spotRules(realmId);
     for (const r of rows) {
       const ok = Array.isArray(r) && r.slice(0, 3).every(Number.isInteger) && r[0] >= 0 && r[1] >= 0 && r[0] < w.W && r[1] < w.H && r[2] >= 1 && r[2] <= 5 && Number.isFinite(r[3]) && r[3] >= 0 && r[3] <= 200;
       if (!ok || m.has(chestKey(r[0], r[1]))) { out.dropped++; continue; }
-      const c: ChestState = { i: -1, x: r[0], y: r[1], tier: chestTier(r[2]), trap: r[3], trapMin: 0, mimic: false, open: 0, gone: false, back: 0, mon: 0, treasure: r[2] };
+      let x = r[0], y = r[1];
+      if (chestFault(s.w, x, y)) {
+        const at = nearestSpot(s.w, s.pockets, s.prot, x, y, 200, s.base);
+        if (!at || m.has(chestKey(at.x, at.y))) { out.dropped++; continue; }
+        x = at.x; y = at.y; out.moved++;
+      }
+      const c: ChestState = { i: -1, x, y, tier: chestTier(r[2]), trap: r[3], trapMin: 0, mimic: false, open: 0, gone: false, back: 0, mon: 0, treasure: r[2] };
       if (r[4]) { c.spent = true; this.spentTreasure++; }
       m.set(chestKey(c.x, c.y), c); this.setTiles(realmId, [[c.x, c.y, this.res!.devices.CH]]); out.restored++;
     }

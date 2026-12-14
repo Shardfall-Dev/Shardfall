@@ -77,7 +77,7 @@ with sync_playwright() as p:
 
   # ---- 3. dug treasure chests through a reload
   r = J(pg, """() => { const S = __SF, P = S.P, SF = S.SF, out = [];
-    const spots = []; for (let dx = 3; dx < 40 && spots.length < 3; dx++) { const x = Math.floor(P.x) + dx, y = Math.floor(P.y) + 2; if (S.canStand(P, x + .5, y + .5) && !S.CHESTS.has(y * 2620 + x)) { spots.push([x, y]); dx += 2; } }
+    const spots = []; for (let dx = 3; dx < 400 && spots.length < 3; dx++) { const x = Math.floor(P.x) + dx, y = Math.floor(P.y) + 2; if (S.canStand(P, x + .5, y + .5) && !S.CHESTS.has(y * 2620 + x) && !S.tmapFault(x, y)) { spots.push([x, y]); dx += 2; } }   // QA-026: a map never points into town, a doorway or a house
     for (const [i, [x, y]] of spots.entries()) { const m = S.newTreasureMap(i + 1); m.tx = x; m.ty = y; m.decoded = true; S.treasureUp(m); }
     for (const e of S.ents.slice()) if (e.kind === 'mon' && e.target === P) S.rmEnt(e);   // the guardians: not under test
     const ks = spots.map(([x, y]) => y * 2620 + x), [c1, c2, c3] = ks.map(k => S.CHESTS.get(k));

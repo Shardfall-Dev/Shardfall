@@ -219,6 +219,14 @@ Found by the crowd-control campaign of issue #506 (QA-021, QA-022, QA-023, campa
 - No refresh while bound (docs/STANDING_DECISIONS.md, 2026-12-14): a Paralyzing Bind or Wall of Paralysis on someone already bound does nothing ("already bound"), offline and online, so the immunity follows the first bind. Chains of several casters used to hold an unharmed target 15–58 s; now at most 2 s (3 s with a Paralyzing Blow), measured by `tools/combat/control_chain.ts`.
 - Unchanged, by design: Blink Step works while rooted and while overweight (the brief calls it a tactical action, outside the travel rules that refuse Recall and Gate).
 - Tests: `tests/server/unit/crowd-control.test.ts` (online), `tests/magery-smoke/control.js` (offline).
+## vNEXT — Treasure maps always point where you can dig (QA III, issue #506)
+
+The treasure-hunt campaign of the combat, dungeons and travel QA sprint (issue #506: QA-025, QA-026 and campaign 4). Stacked on #516 (QA-024, the dig and its chest saved together) and contains it.
+
+- Where maps point (QA-025). 500,000 seeded maps on the real world, offline and online, found no map using the old fixed fallback point, but about 1 in 1,000 (511 of 500,000) pointed at a sealed cliff plateau or islet nobody can walk to, and one offline map pointed at a stair. A map now points only at ground that keeps every rule (open, walkable, not a stair, a doorway, a dungeon level, town ground or a house) and joins at least 1,000 walkable tiles. When 400 tries miss, the whole map is scanned in the seed's own order; if there is no spot at all, no map is made, never the unchecked (300, 300). After the fix the same sweep finds 0 bad maps of 1,000,000, and the game and the server pick the same spot for all 500,000 seeds. Maps already in packs keep their spots.
+- Houses and changed ground (QA-026). A house can no longer be placed over a dug treasure chest. A map whose spot your house now covers points at the nearest open spot when you dig (and pins it). A dug chest restored where it can no longer stand (water, a wall, a stair, a doorway) moves to the nearest good spot with its level and trap instead of standing in the sea; nothing is deleted.
+- Online digging is now a Mining check by the map's level, as it always was offline (0-50 at level 1 up to 60-110 at level 5); a failed dig keeps the map ("Keep digging").
+- Tools and tests: `tools/qa/treasure_sweep.ts` and `tools/qa/treasure_sweep_offline.py` (the sweep), `tests/server/unit/treasure-spots.test.ts` (QA-025, QA-026, the Mining check; all failed before the fix), `tests/server/unit/treasure-campaign.test.ts` (every level: decode, dig, guardians, trap, lock, loot rolled 10,000 times a level, someone else taking, a full pack, a restart) and `tests/world-smoke/treasure_spots.py` (the same rules in the built game).
 
 ## v0.302 — Spell scrolls can be saved, bought and sold online
 
