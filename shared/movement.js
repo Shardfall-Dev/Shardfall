@@ -74,6 +74,45 @@
     return Math.min(speed, v);
   };
 
+  /* crowd steering (2026-12-14, owner: "can we work on better AI for NPC"): a walker that would walk into someone ahead of it eases
+     round them instead of walking through them. Townsfolk, the road's passers-by and creatures, offline (src/living.js navStep,
+     game.js aiMon) and online (server townsfolk, roadlife, creatures), call this once a step with the bodies within CROWD.look
+     (flat [x, y, x, y, ...] in buf, n of them), the direction they mean to go (a unit vector) and their pace (spd, m/s: they look
+     about CROWD.lookT s of walk ahead, crowdLook); it returns the direction to step.
+     · only someone ahead (within CROWD.look along the way, nearer than the walker's goal `reach`) and across the way (within
+       CROWD.pass of the line) is in the way; the nearest and most central one decides how far to turn, up to CROWD.turn;
+     · the side is the far side from them, or, met head-on, the walker's own left: both of two walkers meeting each keep to their
+       left, so they part instead of dancing; once chosen a side is held CROWD.hold s (no flip-flop as the two draw level);
+     · the turn eases in and out (CROWD.ease s), so the line of walk bends instead of jerking; facing stays on the path;
+     · bodies already overlapping (nearer than CROWD.body) push the walker apart a little (a crowd thins out, never stacks);
+     · the callers step the way round only when it is open (at least CROWD.free of the step made); walled that way (a corridor, a
+       stair head), they step straight on, as before, and never pin themselves against a wall to give someone room.
+     st is the walker's own small record ({ side, until, off; quiet: the callers' next look when nobody was near, CROWD.quiet s on });
+     nothing here draws dice, so offline and online agree. */
+  M.CROWD = { look: 1.4, lookT: 1.1, lookMax: 2.8, pass: .9, body: .5, turn: 1.35, hold: .8, ease: .12, push: 1.2, centre: .12, quiet: .2, free: .8 };
+  M.crowdLook = spd => Math.min(M.CROWD.lookMax, Math.max(M.CROWD.look, (spd || 0) * M.CROWD.lookT));   // how far ahead a walker looks: about a second of its own walk
+  M.crowdSteer = function (st, x, y, dx, dy, buf, n, now, dt, reach, spd) {
+    const C = M.CROWD, L0 = M.crowdLook(spd), look = Math.min(L0, reach === undefined ? L0 : reach);
+    let lat = 0, near = 0, central = false, px = 0, py = 0;
+    for (let i = 0; i < n; i++) {
+      const rx = buf[2 * i] - x, ry = buf[2 * i + 1] - y, d = Math.hypot(rx, ry);
+      if (d < C.body) { if (d > 1e-6) { px -= rx / d * (C.body - d); py -= ry / d * (C.body - d); } }
+      const along = rx * dx + ry * dy; if (along <= 0 || along > look) continue;
+      const l = rx * -dy + ry * dx, al = Math.abs(l); if (al >= C.pass) continue;   // l > 0: on the walker's left
+      const u = (1 - along / (L0 + .01)) * .55 + (1 - al / C.pass) * .45;
+      if (al < C.centre) central = true; else lat += l > 0 ? -u : u;   // away from each one, the nearest and most central counting most
+      if (u > near) near = u;
+    }
+    /* someone dead ahead: the side already chosen (held CROWD.hold s), else the way the others push, else the walker's own left */
+    if (near > 0) { if (!(st.until > now && st.side)) st.side = lat > .05 ? 1 : lat < -.05 ? -1 : 1; st.until = now + C.hold; } else if (!(st.until > now)) st.side = 0;
+    if (central) lat += near * st.side;
+    const target = Math.max(-1, Math.min(1, lat)) * C.turn, k = 1 - Math.exp(-dt / C.ease);
+    st.off = (st.off || 0) + (target - (st.off || 0)) * k; if (Math.abs(st.off) < 1e-3 && !target) st.off = 0;
+    if (!st.off && !px && !py) return [dx, dy];
+    const ox = dx + -dy * st.off + px * C.push, oy = dy + dx * st.off + py * C.push, L = Math.hypot(ox, oy);
+    return L > 1e-6 ? [ox / L, oy / L] : [dx, dy];
+  };
+
   /* ctxFor(SF, ch) — the movement context for a character from the shared rules (src/rules.js, src/equipment.js) */
   /* UOR-5c: a rider (ch.mount set: offline the saved horse row, on the server the horse's kind) walks at SK.RIDE.walk and gallops at
      SK.RIDE.sprint × a foot run, for SK.RIDE.drain of the stamina; the one world constant MOVE_SCALE still applies in step */

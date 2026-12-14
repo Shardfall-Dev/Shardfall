@@ -189,7 +189,10 @@ function navTo(e, gx, gy, o) {
     /* 2026-12-14: a journey on open ground joins the graph at the nearest place that is not a stair (a house stair's foot sent a
        pilgrim north of Abeerdoom indoors and up a floor first); on a dungeon level or an upper floor the stairs are the way */
     const entry = (l, n) => lvl(n) === l && (l !== 0 || n.kind !== 'stair');
-    const a = G.nearest(e.x, e.y, n => entry(ls, n)) || G.nearest(e.x, e.y, n => lvl(n) === ls), b = G.nearest(gx, gy, n => entry(lg, n)) || G.nearest(gx, gy, n => lvl(n) === lg), r = a && b && G.route(a.id, b.id);
+    /* and, once the lands are known (src/roadlife.js RLG.lands), on the walker's own land: the nearest place by the crow's flight
+       from the mainland north of Brackenwold was the island's moongate across the strait, a first leg no search can walk */
+    const LD = typeof RLG !== 'undefined' && RLG.lands && RLG.lands.done ? RLG.lands : null, le = LD ? LD.of(e.x, e.y) : 0, lgd = LD ? LD.of(gx, gy) : 0, onLand = (L, n) => !L || LD.of(n.x, n.y) === L;
+    const a = G.nearest(e.x, e.y, n => entry(ls, n) && onLand(le, n)) || G.nearest(e.x, e.y, n => entry(ls, n)) || G.nearest(e.x, e.y, n => lvl(n) === ls), b = G.nearest(gx, gy, n => entry(lg, n) && onLand(lgd, n)) || G.nearest(gx, gy, n => entry(lg, n)) || G.nearest(gx, gy, n => lvl(n) === lg), r = a && b && G.route(a.id, b.id);
     if (!r) { e.nav = { state: 'failed', reason: 'no route', goal: { x: gx, y: gy, name: o.name }, o }; return e.nav; }
     legs.push({ kind: 'walk', x: a.x, y: a.y }); for (const l of r.legs) { const t = G.node(l.to); legs.push(l.kind === 'travel' ? { kind: 'travel', x: t.x, y: t.y, via: l.via } : { kind: 'walk', x: t.x, y: t.y }); } legs.push({ kind: 'walk', x: gx, y: gy });
   }
@@ -230,9 +233,12 @@ function navStep(e, dt) {
          palisade), slid away along the wall, planned again, walked back and clipped it again, for game hours (the soak's
          "stands in the same spot"). */
       const nx = n.wp[n.wi + 1]; if (soft || l < .05 || !nx || segFree(e.x, e.y, nx[0], nx[1], n.o.doors)) { n.wi++; n.prog = { t: GT, x: e.x, y: e.y, d: Infinity }; n.stuck = 0; return; } } }   // 2026-12-14: progress to the next waypoint is measured afresh (against the last one's distance, every corner counted as a stuck check)
-  { const d = nearDoorTo(e, 1.2); if (d && (n.doorWait || 0) < 1.2 && doorTaken(e, d)) { n.doorWait = (n.doorWait || 0) + dt; e.speed = 0; return; } if (!d) n.doorWait = 0; }   // one at a time through a doorway (§14 crowding)
+  const dr = nearDoorTo(e, 1.2); { const d = dr; if (d && (n.doorWait || 0) < 1.2 && doorTaken(e, d)) { n.doorWait = (n.doorWait || 0) + dt; e.speed = 0; return; } if (!d) n.doorWait = 0; }   // one at a time through a doorway (§14 crowding)
   if (n.o.doors) { const d = nearDoorTo(e, 1.4); if (d && !d.open && !d.house) {   /* MP-08h-08: never a player's house door */ setDoor(d, true); n.opened.push(d); sndAt('door.' + d.mat + '.open', { x: d.x + .1, y: d.y }, { key: 'door' + d.key }); } }
-  const s = Math.min(l, n.o.speed * MOVE_SCALE * dt), mv = moveSplit(e, dx / l * s, dy / l * s);
+  const s = Math.min(l, n.o.speed * MOVE_SCALE * dt);
+  /* 2026-12-14: round whoever is in the way (crowdDir); not in a doorway (one at a time, above) and not on the last stretch to the goal */
+  let mv = 0; if (!dr && !n.o.noCrowd) { const [ux, uy] = crowdDir(e, dx / l, dy / l, dt, Math.hypot(n.goal.x - e.x, n.goal.y - e.y) - .6, n.o.skip, n.o.speed * MOVE_SCALE, e.kind === 'mon' && e.state === 'chase'); if (ux !== dx / l || uy !== dy / l) { const x0 = e.x, y0 = e.y; mv = moveSplit(e, ux * s, uy * s); if (mv < s * SF_MOVEMENT.CROWD.free) { e.x = x0; e.y = y0; mv = -1; } } else mv = -1; } else mv = -1;   // walled that way round (a corridor, a stair head): straight on, as before
+  if (mv < 0) mv = moveSplit(e, dx / l * s, dy / l * s);
   if (mv < s * .3) moveSplit(e, (n.stuck % 2 ? 1 : -1) * -dy / l * s, (n.stuck % 2 ? 1 : -1) * dx / l * s);
   e.speed = mv / Math.max(dt, 1e-6); updateFacing(e, dx, dy);
   /* stuck recovery (§14): progress is distance gained towards the waypoint, so sliding along a wall does not count.
@@ -241,6 +247,17 @@ function navStep(e, dt) {
   if (GT - n.prog.t >= 1.5) {
     if (!(dw < (n.prog.d === undefined ? Infinity : n.prog.d) - .3)) { n.stuck++; if (n.stuck === 2) { n.wp = null; n.retries = 1; if (navReplanLoop(e, n, leg)) return navFail(e, 'stuck'); } if (n.stuck >= 4) return navFail(e, 'stuck'); } else n.stuck = 0;
     n.prog = { t: GT, x: e.x, y: e.y, d: dw }; }
+}
+/* crowd steering (2026-12-14, shared/movement.js crowdSteer): the people and creatures within CROWD.look of a walker (through the
+   spatial index, synced at the start of the step), into one reused buffer, and the way to step round them. `skip`: one body the
+   walker means to reach (a creature's quarry), never stepped round; `beasts`: only creatures and pets (a creature on the hunt minds
+   its packmates, not the people it might go for). A walker's crowd record (e.crowd) is never saved. */
+const CROWD_BUF = new Float64Array(64);
+function crowdDir(e, ux, uy, dt, reach, skip, spd, beasts) {
+  const st = e.crowd; if (st && st.quiet !== undefined && GT < st.quiet && !st.off) return [ux, uy];   // nobody was near a moment ago (CROWD.quiet): a lone walker looks a few times a second, not every step
+  let n = 0; ECOS.grid.query(e.x, e.y, SF_MOVEMENT.crowdLook(spd), o => { if (n >= 32 || o === e || o === skip || o.gone || o.hidden || o.dead || o.ghost || (o.kind !== 'mon' && o.kind !== 'pet' && (beasts || (o.kind !== 'npc' && o.kind !== 'player')))) return; CROWD_BUF[2 * n] = o.x; CROWD_BUF[2 * n + 1] = o.y; n++; });
+  if (!n && !(st && st.off)) { if (st) st.quiet = GT + SF_MOVEMENT.CROWD.quiet; else e.crowd = { quiet: GT + SF_MOVEMENT.CROWD.quiet }; return [ux, uy]; }
+  return SF_MOVEMENT.crowdSteer(e.crowd || (e.crowd = {}), e.x, e.y, ux, uy, CROWD_BUF, n, GT, dt, reach, spd);
 }
 /* a re-plan that has not brought the walker a metre nearer the end of its leg than the last one did is a loop: the new path's
    first stretch counts as progress and clears the stuck count, so a walker that is turned back at the same place every time never

@@ -31,7 +31,7 @@ import COL = require('../../../shared/collision');
 import MV = require('../../../shared/movement');
 import type { SimApi, SimClock, SimFactions, SimRng, SimCamp } from '../../../shared/game-rules-adapter';
 import type { Terrain } from './terrain';
-import { groundOf, smooth } from './townsfolk';
+import { groundOf, smooth, crowdDir, type NearFn } from './townsfolk';
 import { PET, type PetState } from './pets';
 import { bindBreak } from './magic';
 import { CONJURE, type SummonState } from './conjure';
@@ -107,6 +107,7 @@ export interface CreatureHost {
   greenhand?(p: PlayerView): boolean;
   greenhandNote?(c: Creature, p: PlayerView): void;
   creaturesNear(realmId: string, x: number, y: number, r: number, fn: (c: Creature) => void): void;
+  bodiesNear?: NearFn;   // 2026-12-14: anyone near a point (crowd steering, townsfolk.ts crowdDir); without it creatures walk through each other, as before
   activeCreatures(realmId: string, r: number, fn: (c: Creature) => void): void;
   /* combat: a creature's blow lands on a character (resolved by the world with the shared rules); events go to those in view.
      dmg: another damage range than the species' own (a boss's bolt, MP-05-09); magic: the bolt is a spell of that circle (MP-05-06) */
@@ -152,6 +153,7 @@ export interface Creature {
   s: { x: number; y: number; sect: number }; home: { x: number; y: number };
   hp: number; max: number; speed: number; changed: boolean; cell: number; slot: number;
   state: CreatureState; act: string; target: number; threat: number; fleeUntil: number; fleeT0: number; preyTired: number;
+  crowd?: MV.CrowdState;   // crowd steering (townsfolk.ts crowdDir), never saved
   chaseNav?: { clear: boolean; clearAt: number; path: number[][] | null; wi: number; gx: number; gy: number; planAt: number; failT: number; seenAt: number; sp: { t: number; x: number; y: number } | null };   // game.js monChaseStep (never saved)
   wx: number; wy: number; wt: number; wStuck: number; thinkAt: number; leader: Creature | null; seenAt: number; why: string;
   st: number; lastHurt: number; ward: number; fleeDone: boolean; dead: boolean;
@@ -334,7 +336,11 @@ export class Population {
     let dx = tx - c.s.x, dy = ty - c.s.y; if (away) { dx = -dx; dy = -dy; }
     const l = Math.hypot(dx, dy); if (l < .05) return 0;
     const s = Math.min(away ? Infinity : l, spd * MOVE_SCALE * STEP * this.mul);
-    let mv = this.moveBy(c, dx / l * s, dy / l * s); if (mv < s * .3) mv += this.moveBy(c, -dy / l * s, dx / l * s);
+    let mv = -1;
+    if (!away && c.state !== 'idle' && this.host.bodiesNear) { const [ux, uy] = crowdDir(this.host.bodiesNear, this.realmId, c, dx / l, dy / l, STEP * this.mul, this.t, l - .6, spd * MOVE_SCALE, c.target || -1, c.state === 'stalk' ? 'creature' : '');   // 2026-12-14 (game.js aiMon step): round a packmate or a passer-by, never round its quarry (on the hunt, round its packmates alone: never politely round a traveller or a character it might go for); not while it grazes or wanders about home (the push apart, separate, keeps a herd from standing in itself, and the tick stays cheap)
+      if (ux !== dx / l || uy !== dy / l) { const x0 = c.s.x, y0 = c.s.y; mv = this.moveBy(c, ux * s, uy * s); if (mv < s * MV.CROWD.free) { c.s.x = x0; c.s.y = y0; mv = -1; } } }   // walled that way: straight on
+    if (mv < 0) mv = this.moveBy(c, dx / l * s, dy / l * s);
+    if (mv < s * .3) mv += this.moveBy(c, -dy / l * s, dx / l * s);
     c.speed = Math.max(c.speed, mv / (STEP * this.mul)); c.s.sect = MV.facing(c.s.sect, dx / l, dy / l) ?? c.s.sect;
     return mv;
   }

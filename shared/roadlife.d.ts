@@ -43,3 +43,7 @@ export declare function plural(w: string): string;
 export declare function encNews(e: EncRoll, names: Record<string, string>): string | null;
 export declare function personLine(tag: string, k: number, seed: string, o: Record<string, string>): string;
 export declare function stepToward(canStand: (x: number, y: number) => boolean, x: number, y: number, gx: number, gy: number, s: number): [number, number] | null;
+export interface Lands { done: boolean; ids: Record<string, number>; of(x: number, y: number): number; step(budget: number): boolean }
+export declare const LANDS_STEP: number;
+export declare function lands(W: number, H: number, pass: (x: number, y: number) => boolean, seeds: [string, number, number][]): Lands;
+export declare function nearestOnLand<T extends [string, number, number]>(list: T[], x: number, y: number, lands: Lands | null): T | null;

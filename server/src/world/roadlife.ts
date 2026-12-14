@@ -19,7 +19,7 @@
 import COL = require('../../../shared/collision');
 import MV = require('../../../shared/movement');
 import RL = require('../../../shared/roadlife');
-import { newFolk, smooth, type Folk, type FolkData, type Spot, type Ground } from './townsfolk';
+import { newFolk, smooth, crowdDir, type Folk, type FolkData, type Spot, type Ground, type NearFn } from './townsfolk';
 import type { SimApi, SimSearch } from '../../../shared/game-rules-adapter';
 import type { Creature } from './creatures';
 
@@ -39,6 +39,7 @@ export interface RoadHost {
   banish?(realmId: string, c: Creature): void;
   shout?(realmId: string, c: Creature, text: string): void;   // a creature's line overhead (the raids' say)
   names?(): Record<string, string>;   // species' names (the news of a pack)
+  near?: NearFn;                      // 2026-12-14: bodies near a point (crowd steering, townsfolk.ts crowdDir)
 }
 export const ROAD = { budget: 1500, retryS: 8, tries: 3, arrive: .35, there: 1.2, stuckS: 1.5, maxNodes: 120000, bigNodes: 400000, pad: 40, bigPad: 130,   // the passers-by's walk (RoadNav)
   walk: .45, seenR: 30, farR: 90, cap: 3, bardHear: 16, leaveEvery: 10, aroundR: 60 };   // leaveEvery: ticks between an old encounter's leave tests; aroundR: an encounter this near a character is one of its ROAD.cap
@@ -66,6 +67,7 @@ interface Member { f?: Folk; c?: Creature; i: number; said: number; w?: Walk }
 export interface RoadNav { G: Ground; SIM: SimApi }
 interface Encounter { kind: string; seed: string; t0: number; chk?: number; town: string | null; goal: Spot | null; walk: boolean; shout: boolean; members: Member[] }
 
+const LANDS = new WeakMap<Ground, RL.Lands>();   // RL.lands per ground (nearestWild)
 export class Roadlife {
   readonly bards: Bard[] = [];
   readonly criers: Crier[] = [];
@@ -121,6 +123,7 @@ export class Roadlife {
   /* one 50 ms tick: the bards walk, the passers-by walk; once a second the calls, the songs and the encounter rolls */
   step(dt: number) {
     this.tick++; this.left = ROAD.budget; for (const f of this.byNid.values()) f.changed = false;
+    if (this.nav) { const L = this.lands(); if (L && !L.done) L.step(RL.LANDS_STEP); }   // the lands, a slice a tick (once per ground)
     const h = this.absH();
     for (const B of this.bards) this.moveBard(B, h, dt);
     if (this.enc.length) {   // tick cost: the characters are read once a tick for every encounter, not once per encounter and member
@@ -162,7 +165,15 @@ export class Roadlife {
     for (let k = 0; k < 12; k++) { const a = ang + (k % 2 ? 1 : -1) * Math.ceil(k / 2) * .45, rr = r[0] + (r[1] - r[0]) * ((k * 7) % 5) / 4, px = x + Math.cos(a) * rr, py = y + Math.sin(a) * rr; if (this.stand(px, py)) return [px, py] as Spot; }
     return null;
   }
-  private nearestWild(x: number, y: number) { let best: [string, number, number] | null = null, bd = Infinity; for (const t of this.data.wild) { const d = Math.hypot(x - t[1], y - t[2]); if (d < bd) { bd = d; best = t; } } return best; }
+  /* the nearest town a passer-by can walk to (src/roadlife.js rlNearestTown): on its own land once the lands are known (RL.lands on the
+     townsfolk's ground, a slice a tick, shared by the realms on one ground); 2026-12-14: pilgrims on the mainland north of Brackenwold
+     were sent across the strait to its island shrine */
+  private nearestWild(x: number, y: number) { return RL.nearestOnLand(this.data.wild, x, y, this.lands()); }
+  private lands(): RL.Lands | null {
+    if (!this.nav) return null; const G = this.nav.G; let L = LANDS.get(G);
+    if (!L) LANDS.set(G, L = RL.lands(G.w.W, G.w.H, G.passable, this.data.wild.map(t => [t[0], t[1] + .5, t[2] + 2.5] as [string, number, number])));
+    return L;
+  }
   start(r: NonNullable<ReturnType<typeof RL.encRoll>>, c: { x: number; y: number }): Encounter | null {
     const people = !!r.people, at = this.spotNear(c.x, c.y, r.ang, people ? RL.ENC.peopleR as [number, number] : RL.ENC.beastR as [number, number]); if (!at) return null;
     const tw = this.nearestWild(at[0], at[1]), T = tw && this.data.towns[tw[0]];
@@ -245,7 +256,9 @@ export class Roadlife {
     const [tx, ty] = path[W.wi], dx = tx - f.s.x, dy = ty - f.s.y, l = Math.hypot(dx, dy);
     if (l < ROAD.arrive) { const nx = path[W.wi + 1]; if (!nx || l < .05 || this.nav.G.free(f.s.x, f.s.y, nx[0], nx[1])) { W.wi++; W.prog = { t: now, d: Infinity }; W.stuck = 0; return; } }   // a new waypoint once the way on is clear (no clipping the corner), progress measured afresh
     const sp = Math.min(l, this.walk * ROAD.walk * MV.MOVE_SCALE * dt), x0 = f.s.x, y0 = f.s.y;
-    let moved = COL.moveBy(w, f.s, dx / l * sp, dy / l * sp);
+    let moved = -1; { const [ux, uy] = crowdDir(this.host.near, this.realmId, f, dx / l, dy / l, dt, now, Math.hypot(gx - f.s.x, gy - f.s.y) - .6, this.walk * ROAD.walk * MV.MOVE_SCALE);   // round whoever is in the way (townsfolk.ts crowdDir)
+      if (ux !== dx / l || uy !== dy / l) { moved = COL.moveBy(w, f.s, ux * sp, uy * sp); if (moved < sp * MV.CROWD.free) { f.s.x = x0; f.s.y = y0; moved = -1; } } }   // walled that way: straight on
+    if (moved < 0) moved = COL.moveBy(w, f.s, dx / l * sp, dy / l * sp);
     if (moved < sp * .3) { const side = W.stuck % 2 ? 1 : -1; moved += COL.moveBy(w, f.s, -side * dy / l * sp, side * dx / l * sp); }   // slide round whatever stands there
     f.speed = r2(moved / Math.max(dt, 1e-6)); if (f.s.x !== x0 || f.s.y !== y0) { f.s.sect = MV.facing(f.s.sect, dx, dy) ?? f.s.sect; f.changed = true; this.host.place(f); }
     const dw = Math.hypot(tx - f.s.x, ty - f.s.y);

@@ -8733,6 +8733,46 @@ const ENV_COL={"wall_saltstone_x": [[0, -0.075, 1, 0.075]], "wall_saltstone_z": 
     for (const a of [0, .785, -.785, 1.571, -1.571]) { const c = Math.cos(a), sn = Math.sin(a), nx = x + (dx * c - dy * sn) * k, ny = y + (dx * sn + dy * c) * k; if (canStand(nx, ny)) return [nx, ny]; }
     return null;
   };
+  /* the lands a passer-by can walk (2026-12-14): pilgrims who came in on the mainland north of Brackenwold were sent to its shrine,
+     the nearest by the crow's flight, on an island across the strait, and never found a way (offline the travel graph even took
+     them in at the island's moongate). RL.lands floods the walkable tiles from each town's shrine, a slice at a time (step(budget):
+     at most budget tiles, true once done), and labels each tile with the land it is on (0: no town's land, or not known yet); towns
+     on one land share a label. pass(x, y): a tile one can stand on (offline navStatic, online the townsfolk's Ground). */
+  RL.LANDS_STEP = 8000;   // tiles a step, offline and online (the mainland is about four hundred steps, twenty seconds; ~1.5 ms a step offline)
+  RL.lands = (W, H, pass, seeds) => {
+    const lab = new Uint8Array(W * H), Q = new Int32Array(1 << 18), M = Q.length - 1; let si = 0, id = 0, h = 0, t = 0;
+    const at = (x, y) => x < 0 || y < 0 || x >= W || y >= H ? 0 : lab[y * W + x];
+    const L = { done: false, ids: {}, of: (x, y) => {   // the land under (x, y), or of the nearest labelled tile within 2 (a body on the shore's edge, its tile's centre in the water)
+        x = Math.floor(x); y = Math.floor(y); let v = at(x, y); if (v) return v;
+        for (let r = 1; r <= 2; r++) for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) if (Math.max(Math.abs(dx), Math.abs(dy)) === r && (v = at(x + dx, y + dy))) return v;
+        return 0; },
+      step(budget) {
+        while (!L.done && budget > 0) {
+          if (h === t) {   // the next town's land (or the land it shares with an earlier one)
+            if (si >= seeds.length) { L.done = true; break; }
+            const [tid, sx, sy] = seeds[si++], x = Math.floor(sx), y = Math.floor(sy), k = y * W + x;
+            if (x < 0 || y < 0 || x >= W || y >= H) continue;
+            if (lab[k]) { L.ids[tid] = lab[k]; continue; }
+            if (!pass(x, y) || id >= 255) continue;
+            lab[k] = ++id; L.ids[tid] = id; Q[t++ & M] = k; continue;
+          }
+          const k = Q[h++ & M], x = k % W, y = (k - x) / W, v = lab[k]; budget--;
+          if (x > 0 && !lab[k - 1] && pass(x - 1, y)) { lab[k - 1] = v; Q[t++ & M] = k - 1; }
+          if (x < W - 1 && !lab[k + 1] && pass(x + 1, y)) { lab[k + 1] = v; Q[t++ & M] = k + 1; }
+          if (y > 0 && !lab[k - W] && pass(x, y - 1)) { lab[k - W] = v; Q[t++ & M] = k - W; }
+          if (y < H - 1 && !lab[k + W] && pass(x, y + 1)) { lab[k + W] = v; Q[t++ & M] = k + W; }
+        }
+        return L.done;
+      } };
+    return L;
+  };
+  /* the nearest town of list ([id, x, y]) a walker at (x, y) can walk to: on its own land once the lands are known; the nearest by
+     the crow's flight while they are not, or where the walker stands on no town's land at all */
+  RL.nearestOnLand = (list, x, y, lands) => {
+    const here = lands && lands.done ? lands.of(x, y) : 0; let best = null, bd = Infinity, any = null, ad = Infinity;
+    for (const T of list) { const d = Math.hypot(x - T[1], y - T[2]); if (d < ad) { ad = d; any = T; } if (here && lands.ids[T[0]] === here && d < bd) { bd = d; best = T; } }
+    return best || any;
+  };
   return RL;
 });
 /* Shardfall weather (SF_WEATHER, UOR-9a): rain, storms with thunder and lightning, fog, and now and then snow in the cold north.
@@ -13070,7 +13110,10 @@ function navTo(e, gx, gy, o) {
     /* 2026-12-14: a journey on open ground joins the graph at the nearest place that is not a stair (a house stair's foot sent a
        pilgrim north of Abeerdoom indoors and up a floor first); on a dungeon level or an upper floor the stairs are the way */
     const entry = (l, n) => lvl(n) === l && (l !== 0 || n.kind !== 'stair');
-    const a = G.nearest(e.x, e.y, n => entry(ls, n)) || G.nearest(e.x, e.y, n => lvl(n) === ls), b = G.nearest(gx, gy, n => entry(lg, n)) || G.nearest(gx, gy, n => lvl(n) === lg), r = a && b && G.route(a.id, b.id);
+    /* and, once the lands are known (src/roadlife.js RLG.lands), on the walker's own land: the nearest place by the crow's flight
+       from the mainland north of Brackenwold was the island's moongate across the strait, a first leg no search can walk */
+    const LD = typeof RLG !== 'undefined' && RLG.lands && RLG.lands.done ? RLG.lands : null, le = LD ? LD.of(e.x, e.y) : 0, lgd = LD ? LD.of(gx, gy) : 0, onLand = (L, n) => !L || LD.of(n.x, n.y) === L;
+    const a = G.nearest(e.x, e.y, n => entry(ls, n) && onLand(le, n)) || G.nearest(e.x, e.y, n => entry(ls, n)) || G.nearest(e.x, e.y, n => lvl(n) === ls), b = G.nearest(gx, gy, n => entry(lg, n) && onLand(lgd, n)) || G.nearest(gx, gy, n => entry(lg, n)) || G.nearest(gx, gy, n => lvl(n) === lg), r = a && b && G.route(a.id, b.id);
     if (!r) { e.nav = { state: 'failed', reason: 'no route', goal: { x: gx, y: gy, name: o.name }, o }; return e.nav; }
     legs.push({ kind: 'walk', x: a.x, y: a.y }); for (const l of r.legs) { const t = G.node(l.to); legs.push(l.kind === 'travel' ? { kind: 'travel', x: t.x, y: t.y, via: l.via } : { kind: 'walk', x: t.x, y: t.y }); } legs.push({ kind: 'walk', x: gx, y: gy });
   }
@@ -13111,9 +13154,12 @@ function navStep(e, dt) {
          palisade), slid away along the wall, planned again, walked back and clipped it again, for game hours (the soak's
          "stands in the same spot"). */
       const nx = n.wp[n.wi + 1]; if (soft || l < .05 || !nx || segFree(e.x, e.y, nx[0], nx[1], n.o.doors)) { n.wi++; n.prog = { t: GT, x: e.x, y: e.y, d: Infinity }; n.stuck = 0; return; } } }   // 2026-12-14: progress to the next waypoint is measured afresh (against the last one's distance, every corner counted as a stuck check)
-  { const d = nearDoorTo(e, 1.2); if (d && (n.doorWait || 0) < 1.2 && doorTaken(e, d)) { n.doorWait = (n.doorWait || 0) + dt; e.speed = 0; return; } if (!d) n.doorWait = 0; }   // one at a time through a doorway (§14 crowding)
+  const dr = nearDoorTo(e, 1.2); { const d = dr; if (d && (n.doorWait || 0) < 1.2 && doorTaken(e, d)) { n.doorWait = (n.doorWait || 0) + dt; e.speed = 0; return; } if (!d) n.doorWait = 0; }   // one at a time through a doorway (§14 crowding)
   if (n.o.doors) { const d = nearDoorTo(e, 1.4); if (d && !d.open && !d.house) {   /* MP-08h-08: never a player's house door */ setDoor(d, true); n.opened.push(d); sndAt('door.' + d.mat + '.open', { x: d.x + .1, y: d.y }, { key: 'door' + d.key }); } }
-  const s = Math.min(l, n.o.speed * MOVE_SCALE * dt), mv = moveSplit(e, dx / l * s, dy / l * s);
+  const s = Math.min(l, n.o.speed * MOVE_SCALE * dt);
+  /* 2026-12-14: round whoever is in the way (crowdDir); not in a doorway (one at a time, above) and not on the last stretch to the goal */
+  let mv = 0; if (!dr && !n.o.noCrowd) { const [ux, uy] = crowdDir(e, dx / l, dy / l, dt, Math.hypot(n.goal.x - e.x, n.goal.y - e.y) - .6, n.o.skip, n.o.speed * MOVE_SCALE, e.kind === 'mon' && e.state === 'chase'); if (ux !== dx / l || uy !== dy / l) { const x0 = e.x, y0 = e.y; mv = moveSplit(e, ux * s, uy * s); if (mv < s * SF_MOVEMENT.CROWD.free) { e.x = x0; e.y = y0; mv = -1; } } else mv = -1; } else mv = -1;   // walled that way round (a corridor, a stair head): straight on, as before
+  if (mv < 0) mv = moveSplit(e, dx / l * s, dy / l * s);
   if (mv < s * .3) moveSplit(e, (n.stuck % 2 ? 1 : -1) * -dy / l * s, (n.stuck % 2 ? 1 : -1) * dx / l * s);
   e.speed = mv / Math.max(dt, 1e-6); updateFacing(e, dx, dy);
   /* stuck recovery (§14): progress is distance gained towards the waypoint, so sliding along a wall does not count.
@@ -13122,6 +13168,17 @@ function navStep(e, dt) {
   if (GT - n.prog.t >= 1.5) {
     if (!(dw < (n.prog.d === undefined ? Infinity : n.prog.d) - .3)) { n.stuck++; if (n.stuck === 2) { n.wp = null; n.retries = 1; if (navReplanLoop(e, n, leg)) return navFail(e, 'stuck'); } if (n.stuck >= 4) return navFail(e, 'stuck'); } else n.stuck = 0;
     n.prog = { t: GT, x: e.x, y: e.y, d: dw }; }
+}
+/* crowd steering (2026-12-14, shared/movement.js crowdSteer): the people and creatures within CROWD.look of a walker (through the
+   spatial index, synced at the start of the step), into one reused buffer, and the way to step round them. `skip`: one body the
+   walker means to reach (a creature's quarry), never stepped round; `beasts`: only creatures and pets (a creature on the hunt minds
+   its packmates, not the people it might go for). A walker's crowd record (e.crowd) is never saved. */
+const CROWD_BUF = new Float64Array(64);
+function crowdDir(e, ux, uy, dt, reach, skip, spd, beasts) {
+  const st = e.crowd; if (st && st.quiet !== undefined && GT < st.quiet && !st.off) return [ux, uy];   // nobody was near a moment ago (CROWD.quiet): a lone walker looks a few times a second, not every step
+  let n = 0; ECOS.grid.query(e.x, e.y, SF_MOVEMENT.crowdLook(spd), o => { if (n >= 32 || o === e || o === skip || o.gone || o.hidden || o.dead || o.ghost || (o.kind !== 'mon' && o.kind !== 'pet' && (beasts || (o.kind !== 'npc' && o.kind !== 'player')))) return; CROWD_BUF[2 * n] = o.x; CROWD_BUF[2 * n + 1] = o.y; n++; });
+  if (!n && !(st && st.off)) { if (st) st.quiet = GT + SF_MOVEMENT.CROWD.quiet; else e.crowd = { quiet: GT + SF_MOVEMENT.CROWD.quiet }; return [ux, uy]; }
+  return SF_MOVEMENT.crowdSteer(e.crowd || (e.crowd = {}), e.x, e.y, ux, uy, CROWD_BUF, n, GT, dt, reach, spd);
 }
 /* a re-plan that has not brought the walker a metre nearer the end of its leg than the last one did is a loop: the new path's
    first stretch counts as progress and clears the stuck count, so a walker that is turned back at the same place every time never
@@ -17448,7 +17505,11 @@ function rlEncSpot(x, y, ang, r) {
     if (canStand({ kind: 'player' }, px, py)) return { x: px, y: py }; }
   return null;
 }
-function rlNearestTown(x, y) { let best = null, bd = 1e9; for (const s of (typeof wildsTowns === 'function' ? wildsTowns() : SHRINES)) { const d = Math.hypot(x - s.x, y - s.y); if (d < bd) { bd = d; best = s; } } return best; }
+/* the nearest town a passer-by can walk to (RL.nearestOnLand on RLG.lands, flooded a slice a step from rlTick): pilgrims who came in on
+   the mainland north of Brackenwold were sent to its shrine across the strait (2026-12-14) */
+const rlTownList = () => (typeof wildsTowns === 'function' ? wildsTowns() : SHRINES).map(s => [s.id, s.x, s.y, s]);
+function rlLandsTick() { if (!RLG.lands) RLG.lands = RL.lands(W, H, navStatic, rlTownList().map(t => [t[0], t[1] + .5, t[2] + 2.5])); if (!RLG.lands.done) RLG.lands.step(RL.LANDS_STEP); }
+function rlNearestTown(x, y) { const T = RL.nearestOnLand(rlTownList(), x, y, RLG.lands); return T ? T[3] : null; }
 function rlEncStart(r, cx, cy) {
   const isPeople = !!r.people, at = rlEncSpot(P.x, P.y, r.ang, isPeople ? RL.ENC.peopleR : RL.ENC.beastR); if (!at) return null;
   const town = rlNearestTown(at.x, at.y), E = { kind: r.kind, seed: r.seed, cell: [cx, cy], t0: GT, members: [], town: town ? town.id : null, shout: false };
@@ -17516,13 +17577,14 @@ function rlWalk(e, E) {
   if (GT < (r.retryAt || 0)) { e.speed = 0; return; }
   /* within RL_DIRECT m one wide search in the background lane (the travel graph's moongates and ferries are no pilgrim's way into
      the town they can see); further, or if that fails, the travel graph */
-  const far = Math.hypot(gx - e.x, gy - e.y) > RL_DIRECT || r.tries > 0;
+  const LD = RLG.lands && RLG.lands.done ? RLG.lands : null, across = !!(LD && LD.of(e.x, e.y) && LD.of(gx, gy) && LD.of(e.x, e.y) !== LD.of(gx, gy));   // across water: no walk will do (2026-12-14)
+  const far = Math.hypot(gx - e.x, gy - e.y) > RL_DIRECT || r.tries > 0 || across;
   navTo(e, gx, gy, far ? { speed: SF.WALK * .45, name: E.kind === 'pilgrims' ? 'shrine' : 'market' } : { direct: true, pad: 130, maxNodes: 300000, low: true, speed: SF.WALK * .45, name: E.kind === 'pilgrims' ? 'shrine' : 'market' }).rl = true;
 }
 /* one step of the whole: the roads' searches, the bards and criers, once a second the encounter roll and the news */
 function rlTick(dt) {
   if (!RLG.on || !WS) return;
-  rlJobsTick(); const h = rlAbsH();
+  rlJobsTick(); rlLandsTick(); const h = rlAbsH();
   for (const e of RLG.bards) rlBardTick(e, h, dt);
   for (const e of RLG.criers) rlCrierTick(e, h);
   RLG.enc = RLG.enc.filter(E => rlEncTick(E, dt));
@@ -18568,7 +18630,7 @@ function monChaseStep(m, t, spd, step, dt) {
   if (m.rooted > GT) { m.speed = 0; return false; }
   if (m.slowUntil > GT) spd *= .75;
   if (GT >= C.at && (!n || n.state !== 'moving' || Math.hypot(n.goal.x - t.x, n.goal.y - t.y) > MON_CHASE.moved)) {
-    C.at = GT + MON_CHASE.replan; n = navTo(m, t.x, t.y, { direct: true, doors: false, avoidProt: true, noWiden: true, speed: spd, name: 'chase', pad: MON_CHASE.pad, maxNodes: MON_CHASE.nodes }); }
+    C.at = GT + MON_CHASE.replan; n = navTo(m, t.x, t.y, { direct: true, doors: false, avoidProt: true, noWiden: true, speed: spd, name: 'chase', skip: t, pad: MON_CHASE.pad, maxNodes: MON_CHASE.nodes }); }
   if (n && n.state === 'moving') { n.o.speed = spd; navStep(m, dt); if (n.state !== 'failed') { if (n.wp) C.failT = 0; return false; } }   // only a path found clears the give-up clock (a fresh search each second would never let it run)
   if (n && (n.state === 'failed' || n.state === 'done')) { if (!C.failT) C.failT = GT; if (GT - C.failT > MON_CHASE.giveUp) { C.failT = 0; ECOS.chaseGaveUp = (ECOS.chaseGaveUp || 0) + 1; return true; } }   // done but not beside it yet: as near as it can get
   step(t.x, t.y, spd);   // no path (yet), or as near as the path goes: straight on, as before, until it gives up
@@ -18579,7 +18641,9 @@ function aiMon(m, dt) {
   if (t && (t.gone || t.dead || t.ghost || (t === P && (P.ghost || P.hidden)) || (t.kind === 'npc' && !ecoTargetable(m, t)) || (m.provoked && GT > m.provoked && t.kind === 'mon' && !ecoEnemy(m, t)))) { m.target = t = null; m.provoked = 0; if (m.state !== 'idle' && m.state !== 'flee') m.state = 'return'; }
   const seeP = () => !(m.pacified > GT) && ecoSeesPlayer(m);   // perception (Living World phase 3): night, sleep and Hiding count; only enemies and territorial creatures
   let anchor, home, hunting, pursuit; const frame = () => { anchor = m.anchor || m.home; home = Math.hypot(m.x - anchor.x, m.y - anchor.y); hunting = m.chaseKind === 'hunt' || !!(m.raid && m.raid.phase === 'strike'); pursuit = (pr.pur || d.leash) * (hunting ? 2 : 1); }; frame();   // a hunt may run further than a territorial chase
-  const step = (tx, ty, spd, away) => { if (m.rooted > GT) return; let dx = tx - m.x, dy = ty - m.y; if (away) { dx = -dx; dy = -dy; } const l = Math.hypot(dx, dy); if (l < .05) return; const s = Math.min(l, spd * MOVE_SCALE * (m.slowUntil > GT ? .75 : 1) * dt); const mv = moveSplit(m, dx / l * s, dy / l * s); if (mv < s * .3) moveSplit(m, -dy / l * s, dx / l * s); m.speed = mv / dt; updateFacing(m, dx, dy); };
+  const step = (tx, ty, spd, away) => { if (m.rooted > GT) return; let dx = tx - m.x, dy = ty - m.y; if (away) { dx = -dx; dy = -dy; } const l = Math.hypot(dx, dy); if (l < .05) return; const s = Math.min(l, spd * MOVE_SCALE * (m.slowUntil > GT ? .75 : 1) * dt); let mv = -1;
+    if (!away && m.state !== 'idle') { const [ux, uy] = crowdDir(m, dx / l, dy / l, dt, l - .6, t, spd * MOVE_SCALE, m.state === 'chase'); if (ux !== dx / l || uy !== dy / l) { const x0 = m.x, y0 = m.y; mv = moveSplit(m, ux * s, uy * s); if (mv < s * SF_MOVEMENT.CROWD.free) { m.x = x0; m.y = y0; mv = -1; } } }   // 2026-12-14: round a packmate or a passer-by in the way, never round its quarry, and on the hunt round its packmates alone (src/living.js crowdDir); not while grazing or wandering about home (ecoSeparate)
+    if (mv < 0) mv = moveSplit(m, dx / l * s, dy / l * s); if (mv < s * .3) moveSplit(m, -dy / l * s, dx / l * s); m.speed = mv / dt; updateFacing(m, dx, dy); };
   if (d.ward && d.wardEvery && !(m.ward > 0) && GT > (m.wardAt || 0) && m.state === 'chase') { m.wardAt = GT + d.wardEvery; m.ward = d.ward; say(m, '*the bell hums: ward*'); }
   if (m.taming > GT && m.target !== P) { m.state = 'idle'; return; }   // a creature being tamed holds still for the attempt (Shardfall: timid wildlife would otherwise bolt)
   if (m.lured) { if (GT > m.lured.until || m.lastHurt > m.lured.t0) m.lured = null; else { m.target = null; m.state = 'idle'; const dl = Math.hypot(m.lured.x - m.x, m.lured.y - m.y); if (dl > 1.6) step(m.lured.x, m.lured.y, d.speed * .7); else if (!m.lured.arrived) m.lured.arrived = m.lured.until = Math.min(m.lured.until, GT + 5); return; } }   // Enticement: drawn to the bard, then lingers
@@ -22858,7 +22922,7 @@ function spawnMon(type, dx = 3, dy = 0) { const d = MON[type]; if (!d) return nu
    here is reachable from the console in an offline single-player game, and a multiplayer server must not trust the client. */
 window.__SF = { GCACHE, LIGHT_Q, trainerHint, paintPlayerDoll, WILDS, h3ClothTint, MON_PACE, EXP, LEVELS, MKT, REC, expDev, expEnd, expLoad, expPrey, expRegister, expRegisterBell, expSave, expStart, expTick, mktBuy, mktDefs, mktDeliver, mktDev, mktKeepers, mktLeft, mktLoad, mktPriceOf, mktSave, mktSell, mktSellPrice, mktShop, mktTick, mktTownPrices, patGatherAdv, patSettleAdv, recDev, recHealers, recRegen, recSeek, recTick, bsLoad, drawBestiary, bsVariantOf, BALIAS, BSR, BSM, BMOB, B2, B2_REF, B2_LOG, B2_SITES, MSI, SKD, ARMORED, SPECIES_CLASS, CHAT, chatOpen, chatClose, chatSay, chatHear, NPM, npRel, NPL, MYNOC_PLAN, AB_PLAN, AB, abZone, abAudience, abCourtOpen, abObjective, questObjective, abMineAt, missFx, monCalm, ecoSortieEnd, PATROL, patPlan, patRoute, patGround, patEncTick, patGather, patSettle, patDev, patRoads, AMB, ambTick, ambStart, ambSpot, ambRoad, ambCamp, ambEscort, ambOnDepart, ambSave, ambLoad, ambDev, escortThink, REMAINS, remainsSave, remainsLoad, traderUnload, get DP() { return DP; }, get DPR() { return DPR; }, get ZOOM() { return ZOOM; }, BB_BUDGET, LB, SAVE, saveData, get saveLocked() { return saveLocked; }, NPCD, CRIM, npcDies, npcdReturn, npcdTick, npcdLooted, npcdById, npcdSave, npcdLoad, crimPreyFor, crimBodyFor, lawOutlawSeen, advGeo, ADV, npcUp, advTick, advThink, advDamaged, advDies, advResurrect, advCast, advSave, advLoad, advInspect, advDev, advPickGround, advTalk, advLooted, advById, advChoice: advSpellChoice, get LAW() { return LAW; }, LAWF, LAW_WITNESS, lawAggress, lawCallOut, lawCrime, lawWitness, lawDowned, lawReport, lawRefuses, lawGuardTarget, lawRegion, notoOf, notoColor, lawSave, lawLoad, toggleArm, attackTick, FRAME_ERR, SHRINES, los, NPCF, NPC_FIGHT, NPC_DOWN_TIME, npcArm, damageNpc, npcEngage, npcCombatant, npcUp, npcSave, ecoTargetable, readSave, validateSave, get WS() { return WS; }, dist, closePanel, lifeSave, LIFE, LIFE_SCHED, lifeTick, lifeResume, lifeInspect, lifeTownGeo, lifeTalk, talk, ECO, ECOS, ECO_FACTIONS, factionOf, ecoThink, ecoInspect, ecoRegionCounts, ecoSave, ecoEnemy, ecoSeesPlayer, spawnTick, ecoTick, rmEnt, ecoP, ecoActivity, ecoSenseOf, ecoSenseCtx, get CRE() { return CRE; }, sndAt, beastSprite, FRONT, annWarp, annUnwarp, ANN_RIGID, get ANN_BOUNDS() { return ANN_BOUNDS; }, STAIRS, KBUILD, insideBuild, NAV, navTo, navStep, navStatic, navRequest, navTick, navGraph, navPlaces, devTraveller, lightNow, hourOfDay, STEPPER, simStep, get ALPHA() { return ALPHA; }, DEV, setDoor, SIM, simAdopt, archetypeOf, damageActor, aidOf, CONTROL, inspect: e => SIM.inspect(e, e ? Object.assign({ tick: e === P || !!CONTROL[e.ctrl] }, e === P ? { hp: [Math.round(P.hp), SF.maxHp(P)] } : null) : null), LOG, spawnMon, ANN, annTravel, annGateTo, get miniImg() { return miniImg; }, canStand, drawMap, openScreen, closeScreen, get SCREEN() { return SCREEN; }, get PANEL_K() { return PANEL; }, GW: W, GH: H, BESTIARY, bestiaryPose, get BSI() { return BSI; }, aiMon, setRng: f => { R = f || Math.random; procSeed(f ? 0x9e3779b9 : (Date.now() ^ 0x5bd1e995)); }, RES, gq, GQD, gqStep, gqReady, gqHere, tutTick, TUT_SPOT, TUT_PRACTICE, questEvent, startCraft, startSurvey, finishStroke, migrateSave, save, get CUI() { return CUI; }, isQuayNode, QUAY_ROCKS, QUAY_TREES, guildObjective, moveBy, BUILD, LM, protAt, zoneAt, BLK, levelAt, get Q() { return Q(); }, get P() { return P; }, ents, update, render, tapWorld, interact, useSlot, castSlot, toggleArm, ACT, MON, SF, get GT() { return GT; }, get CAM() { return CAM; }, startGather, nodeAt, CHESTS, TRAPS, openPanel, get PANEL() { return PANEL; }, get AIM() { return AIM; }, releaseHeld, tAt, T, finishGather, nodeStock, SHRINES, STATIONS, damagePlayer, DOORS, useDoor, surfaceStep, damageMon, killMon, addEnt, openCorpse, JOY, firstAid, firstAidOther, finishFirstAid, swingAt, strikeOne, applyBlow, fighter, allyOf, allyDies, damageAlly, allyCommand, anatomyCheck, weaponChanged, findTool, makeAlly, FX, EFX, tSet, refreshHud, SPAWNS, screenOf: e => ({ x: (SX(e.x, e.y) - CAM.x) / CAM.f, y: (SY(e.x, e.y) - CAM.y) / CAM.f }), get W() { return wDef(); }, procSeed, toggleWar, setWar, warOf, armOn, warDefend, stanceClip, playerClip, HERO3D: typeof HERO3D !== 'undefined' ? HERO3D : null, H3, gaitOf, gaitFrame, h3Outfit, h3Pieces, h3Whole, h3Stack, h3Body, h3Weapon, h3Clip, drawPlayer3D, TD, PIECES, MAPROT, MV, mapPt, drawNpc3D, finishCraft, interactExtra, monStrike, pctText, petTick, stairFollowers, worldTick, scoreList, scorePick, skipGT: d => { GT += d; } };
 window.__SF.mktPurse = mktPurse;   // tests: the keeper's market purse (SBX-3 work orders smoke)
-Object.assign(window.__SF, { RL, RLG, rlDev, rlTick, rlGrid, rlPlan, rlNews, rlBardPos, rlEncStart, rlTownName });   // Living World part 2 (src/roadlife.js)
+Object.assign(window.__SF, { RL, RLG, rlDev, rlTick, rlGrid, rlPlan, rlNews, rlBardPos, rlEncStart, rlTownName, rlNearestTown });   // Living World part 2 (src/roadlife.js)
 Object.assign(window.__SF, { SHOPS, MYP, ABL, mypSellRate, mypRepair, mypPopulate });
 Object.assign(window.__SF, { ACT, dropPile, lootGuard, ghostBody, playerDies, resurrect, finishSkin, skin, rmEnt, addEnt });   // loot/carve guards (v0.106), for the browser suites   // Mynoc's people (src/mynoc-people.js)
 Object.assign(window.__SF, { CEMETERIES, CEM_LOG, CEM_SPAWNS, CEM_LOOT, CEM_LICH_DELAY, cemAt, cemLoot, cemZoneAt, killMon, ecoNight, ENV_SPR }); Object.defineProperty(window.__SF, 'CEMK', { get: () => CEMK });   // town cemeteries (src/cemeteries.js)   // Mynoc's people (src/mynoc-people.js)
@@ -28775,6 +28839,45 @@ if (typeof window !== 'undefined' && window.__GM) Object.assign(window.__GM, { i
     return Math.min(speed, v);
   };
 
+  /* crowd steering (2026-12-14, owner: "can we work on better AI for NPC"): a walker that would walk into someone ahead of it eases
+     round them instead of walking through them. Townsfolk, the road's passers-by and creatures, offline (src/living.js navStep,
+     game.js aiMon) and online (server townsfolk, roadlife, creatures), call this once a step with the bodies within CROWD.look
+     (flat [x, y, x, y, ...] in buf, n of them), the direction they mean to go (a unit vector) and their pace (spd, m/s: they look
+     about CROWD.lookT s of walk ahead, crowdLook); it returns the direction to step.
+     · only someone ahead (within CROWD.look along the way, nearer than the walker's goal `reach`) and across the way (within
+       CROWD.pass of the line) is in the way; the nearest and most central one decides how far to turn, up to CROWD.turn;
+     · the side is the far side from them, or, met head-on, the walker's own left: both of two walkers meeting each keep to their
+       left, so they part instead of dancing; once chosen a side is held CROWD.hold s (no flip-flop as the two draw level);
+     · the turn eases in and out (CROWD.ease s), so the line of walk bends instead of jerking; facing stays on the path;
+     · bodies already overlapping (nearer than CROWD.body) push the walker apart a little (a crowd thins out, never stacks);
+     · the callers step the way round only when it is open (at least CROWD.free of the step made); walled that way (a corridor, a
+       stair head), they step straight on, as before, and never pin themselves against a wall to give someone room.
+     st is the walker's own small record ({ side, until, off; quiet: the callers' next look when nobody was near, CROWD.quiet s on });
+     nothing here draws dice, so offline and online agree. */
+  M.CROWD = { look: 1.4, lookT: 1.1, lookMax: 2.8, pass: .9, body: .5, turn: 1.35, hold: .8, ease: .12, push: 1.2, centre: .12, quiet: .2, free: .8 };
+  M.crowdLook = spd => Math.min(M.CROWD.lookMax, Math.max(M.CROWD.look, (spd || 0) * M.CROWD.lookT));   // how far ahead a walker looks: about a second of its own walk
+  M.crowdSteer = function (st, x, y, dx, dy, buf, n, now, dt, reach, spd) {
+    const C = M.CROWD, L0 = M.crowdLook(spd), look = Math.min(L0, reach === undefined ? L0 : reach);
+    let lat = 0, near = 0, central = false, px = 0, py = 0;
+    for (let i = 0; i < n; i++) {
+      const rx = buf[2 * i] - x, ry = buf[2 * i + 1] - y, d = Math.hypot(rx, ry);
+      if (d < C.body) { if (d > 1e-6) { px -= rx / d * (C.body - d); py -= ry / d * (C.body - d); } }
+      const along = rx * dx + ry * dy; if (along <= 0 || along > look) continue;
+      const l = rx * -dy + ry * dx, al = Math.abs(l); if (al >= C.pass) continue;   // l > 0: on the walker's left
+      const u = (1 - along / (L0 + .01)) * .55 + (1 - al / C.pass) * .45;
+      if (al < C.centre) central = true; else lat += l > 0 ? -u : u;   // away from each one, the nearest and most central counting most
+      if (u > near) near = u;
+    }
+    /* someone dead ahead: the side already chosen (held CROWD.hold s), else the way the others push, else the walker's own left */
+    if (near > 0) { if (!(st.until > now && st.side)) st.side = lat > .05 ? 1 : lat < -.05 ? -1 : 1; st.until = now + C.hold; } else if (!(st.until > now)) st.side = 0;
+    if (central) lat += near * st.side;
+    const target = Math.max(-1, Math.min(1, lat)) * C.turn, k = 1 - Math.exp(-dt / C.ease);
+    st.off = (st.off || 0) + (target - (st.off || 0)) * k; if (Math.abs(st.off) < 1e-3 && !target) st.off = 0;
+    if (!st.off && !px && !py) return [dx, dy];
+    const ox = dx + -dy * st.off + px * C.push, oy = dy + dx * st.off + py * C.push, L = Math.hypot(ox, oy);
+    return L > 1e-6 ? [ox / L, oy / L] : [dx, dy];
+  };
+
   /* ctxFor(SF, ch) — the movement context for a character from the shared rules (src/rules.js, src/equipment.js) */
   /* UOR-5c: a rider (ch.mount set: offline the saved horse row, on the server the horse's kind) walks at SK.RIDE.walk and gallops at
      SK.RIDE.sprint × a foot run, for SK.RIDE.drain of the stamina; the one world constant MOVE_SCALE still applies in step */
@@ -28787,7 +28890,7 @@ if (typeof window !== 'undefined' && window.__GM) Object.assign(window.__GM, { i
   };
   return M;
 });
-const SF_RELEASE = {"build":"0.309","protocol":8,"rules":"079c514b39585a5da68e5f236df970869a180a5c1c3ee4b8766af9b37c19e467"};
+const SF_RELEASE = {"build":"0.309","protocol":8,"rules":"7e0f31293a702aa052e3c91340b2c38892f3da48b1c7bc9c1a85f5d2a37ac0be"};
 /* ---------- online play (Server Foundation v1): accounts, the online roster and the alpha presence lobby ----------
    The title screen offers Play Offline (the single-player game, saved in this browser, exactly as before) and Play Online.
    Online talks to the Shardfall server on the same origin (server/; docs/server/). It never reads or writes the offline save

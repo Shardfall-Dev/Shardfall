@@ -172,4 +172,32 @@ test('the passers-by walk on a path, not straight: pilgrims in and round Abeerdo
   E.members.forEach((m, i) => { const g = goalOf(i), d = Math.hypot(m.f!.s.x - g[0], m.f!.s.y - g[1]); assert.ok(d < 4, `pilgrim ${i} from ${starts[i]} is ${d.toFixed(1)} m from the shrine (at ${m.f!.s.x.toFixed(1)}, ${m.f!.s.y.toFixed(1)})`); });
   assert.ok(rl.stats.searches > 0, 'they searched for a way');
 });
+test('passers-by go to a town they can walk to: pilgrims on the mainland north of Brackenwold never head for its island shrine (2026-12-14)', () => {
+  /* Brackenwold stands on an island; by the crow's flight its shrine was the nearest from the mainland across the strait, and the
+     pilgrims sent there found no route, three tries, and stood */
+  const W0 = world(11); W0.w.openRealm('realm'); const rl = roadOf(W0.w); join(W0.w, 821, 760);
+  for (let k = 0; k < 600; k++) { W0.w.step(); W0.setMs(W0.c.t + 50); }   // the lands, a slice a tick
+  for (const [x, y] of [[765, 790], [821, 786], [868, 790]]) {
+    const E = rl.start({ kind: 'pilgrims', seed: 'strait' + x, ang: -Math.PI / 2, people: { role: 'pilgrim', tag: 'pilgrim', names: ['Brother Hew'] } } as any, { x, y })!;
+    assert.ok(E, 'an encounter north of the strait'); const f = E.members[0].f!;
+    assert.ok(f.s.y < 800, 'on the mainland: ' + f.s.x.toFixed(0) + ',' + f.s.y.toFixed(0));
+    assert.notEqual(E.town, 'skara', 'not bound for Brackenwold across the water, from ' + x + ',' + y);
+    assert.ok(E.town && RD.towns[E.town], 'bound for a town: ' + E.town);
+  }
+});
+test('crowds online: two parties of pilgrims meeting head on step round each other and both get there (2026-12-14)', () => {
+  const W0 = world(11); W0.w.openRealm('realm'); const rl = roadOf(W0.w), wd = W0.w.worldOf('realm');
+  let o: Spot2 | null = null;   // open ground 16 x 4 away from town (the same search as the creature crowd test, on the realm's ground)
+  for (let y = 420; y < 1400 && !o; y += 9) for (let x = 640; x < 2500 && !o; x += 11) { let ok = true; for (let dy = -3; dy <= 3 && ok; dy += .5) for (let dx = -9; dx <= 9 && ok; dx += .5) ok = COL.canStand(wd, x + dx, y + dy) && rl['host'].wild('realm', x + dx, y + dy); if (ok) o = [x + .5, y + .5]; }
+  assert.ok(o, 'open wild ground'); const me = join(W0.w, o![0], o![1] - 20);
+  const mk = (x: number, y: number, gx: number, seed: string) => { const E = rl.start({ kind: 'pilgrims', seed, ang: 0, people: { role: 'pilgrim', tag: 'pilgrim', names: ['A', 'B', 'C'] } } as any, { x, y })!;
+    E.walk = true; E.goal = [gx, y]; E.members.forEach((m, i) => { m.f!.s.x = x; m.f!.s.y = y + (i - 1) * .9; }); return E; };
+  const A = mk(o![0] - 7, o![1], o![0] + 7, 'ha'), B = mk(o![0] + 7, o![1] + .3, o![0] - 7, 'hb');
+  let closest = 99;
+  for (let k = 0; k < 20 * 20; k++) { A.t0 = B.t0 = W0.c.t; me.s.x = o![0]; me.s.y = o![1] - 20; W0.w.step(); W0.setMs(W0.c.t + 50);
+    for (const a of A.members) for (const b of B.members) closest = Math.min(closest, Math.hypot(a.f!.s.x - b.f!.s.x, a.f!.s.y - b.f!.s.y)); }
+  const there = (E: typeof A) => E.members.filter(m => Math.hypot(m.f!.s.x - (E.goal![0] + (m.i % 2 ? .9 : -.9) * m.i), m.f!.s.y - (E.goal![1] + .7 * m.i)) < 1.5).length;
+  assert.ok(closest > .42, 'nobody walked through anyone: ' + closest.toFixed(2) + ' m at closest');
+  assert.equal(there(A) + there(B), 6, 'all six there');
+});
 type Spot2 = [number, number];

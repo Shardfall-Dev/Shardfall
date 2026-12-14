@@ -131,6 +131,33 @@ test('a chase goes round a fence: a skeleton in Mynoc Cemetery after a player ou
   assert.ok(worst < 4, 'never stood against the fence: ' + worst + ' s');
 });
 
+test('crowds: two files of creatures walking home through each other step round one another, without jitter, and all get home (owner 2026-12-14)', () => {
+  const { w } = world(12); const o = openPatch(w, 14); join(w, 'Far', o.x, o.y - 40); const p = pop(w); p.clear();   // the player well out of their sight (they live within ACTIVE_RADIUS)
+  const A: any[] = [], B: any[] = [];
+  for (let i = 0; i < 3; i++) {
+    const a = p.spawnAt(keyOf('sheep'), o.x - 7, o.y + (i - 1) * .9)!, b = p.spawnAt(keyOf('sheep'), o.x + 7, o.y + (i - 1) * .9 + .2)!;
+    a.home = { x: o.x + 7, y: a.s.y }; b.home = { x: o.x - 7, y: b.s.y }; for (const c of [a, b]) { c.state = 'return'; c.anchor = null; c.trip = undefined; c.thinkAt = 1e12; }
+    A.push(a); B.push(b);
+  }
+  let closest = 9, overlapT = 0; const turn = new Map<number, number>(), lastDir = new Map<number, number>(), path = new Map<number, number>();
+  for (let i = 0; i < 400; i++) {
+    const before = new Map([...A, ...B].map(c => [c.nid, [c.s.x, c.s.y]]));
+    w.step(); let near = 9;
+    for (const a of A) for (const b of B) near = Math.min(near, dist(a, b));
+    closest = Math.min(closest, near); if (near < .4) overlapT += .05;
+    for (const c of [...A, ...B]) { if (Math.hypot(c.s.x - c.home.x, c.s.y - c.home.y) < 1.5 || c.state === 'idle') c.got = true; const [x0, y0] = before.get(c.nid)!, mx = c.s.x - x0, my = c.s.y - y0, l = Math.hypot(mx, my); if (l < 1e-4 || c.got) continue;   // turning counted on the way home
+      const ang = Math.atan2(my, mx), la = lastDir.get(c.nid); if (la !== undefined) { let d = Math.abs(ang - la); if (d > Math.PI) d = 2 * Math.PI - d; turn.set(c.nid, (turn.get(c.nid) || 0) + d); }
+      lastDir.set(c.nid, ang); path.set(c.nid, (path.get(c.nid) || 0) + l); }
+  }
+  const home = [...A, ...B].filter(c => c.got).length;
+  const jitter = Math.max(...[...A, ...B].map(c => (turn.get(c.nid) || 0) / Math.max(1, path.get(c.nid) || 0)));
+  console.log('crowd pass: ' + JSON.stringify({ closest: +closest.toFixed(2), overlapT: +overlapT.toFixed(2), home, jitter: +jitter.toFixed(2) }));
+  assert.ok(closest > .42, 'never walked through one another: ' + closest.toFixed(2) + ' m at closest');
+  assert.ok(overlapT < .3, 'no time inside one another: ' + overlapT.toFixed(2) + ' s');
+  assert.equal(home, 6, 'all six home: ' + home);
+  assert.ok(jitter < .6, 'no jitter: at most ' + jitter.toFixed(2) + ' rad of turning per metre walked');
+});
+
 test('protected ground is safe: a player standing in town is never stalked, and a creature never follows onto it', () => {
   const { w } = world(20); const q = T.spawns.quay; const a = join(w, 'Townie', q.x, q.y); const p = pop(w); p.clear();
   let spot: { x: number; y: number } | null = null;   // the nearest open ground outside the protected area, west-east search from the spawn

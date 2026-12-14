@@ -165,6 +165,7 @@ export function checkTownsfolk(m: any): TownsfolkData {
 
 export interface Folk {
   kind: 'folk'; nid: number; realmId: string; s: { x: number; y: number; sect: number }; speed: number; changed: boolean; cell: number; slot: number;
+  crowd?: MV.CrowdState;                // crowd steering (crowdDir), never saved
   d: FolkData;
   bi: number; si: number;               // the block of the day and the stop within it
   act: string; doing: string;           // what the block is; what they are doing now ('walk' on the way, as game.js L.doing)
@@ -192,6 +193,20 @@ export function newFolk(nid: number, realmId: string, d: FolkData): Folk {
 }
 /* the creature that frightened a townsperson (MP-04-02b) */
 export interface FolkThreat { nid: number; x: number; y: number }
+/* crowd steering (2026-12-14; shared/movement.js crowdSteer, src/living.js crowdDir): the bodies within CROWD.look of a walker (the
+   world's interest grid), into one reused buffer, and the way to step round them. skip: the nid of one body the walker means to reach
+   (a creature's quarry), never stepped round; only: step round that kind of body alone (a creature on the hunt minds its packmates,
+   not the people it might go for). Townsfolk, the road's passers-by and creatures use it; the record (crowd) is never saved. */
+export interface CrowdBody { nid: number; kind: string; s: { x: number; y: number }; ghost?: boolean; hidden?: boolean; dead?: boolean }
+export type NearFn = (realmId: string, x: number, y: number, r: number, fn: (b: CrowdBody) => void) => void;
+const CROWD_BUF = new Float64Array(64);
+export function crowdDir(near: NearFn | undefined, realmId: string, me: { nid: number; s: { x: number; y: number }; crowd?: MV.CrowdState }, ux: number, uy: number, dt: number, now: number, reach: number, spd: number, skip = -1, only = ''): [number, number] {
+  if (!near) return [ux, uy];
+  const st = me.crowd; if (st && st.quiet !== undefined && now < st.quiet && !st.off) return [ux, uy];   // nobody was near a moment ago (MV.CROWD.quiet): a lone walker looks a few times a second, not every tick
+  let n = 0; near(realmId, me.s.x, me.s.y, MV.crowdLook(spd), b => { if (n >= 32 || b.nid === me.nid || b.nid === skip || b.kind === 'remains' || (only && b.kind !== only) || b.ghost || b.hidden || b.dead) return; CROWD_BUF[2 * n] = b.s.x; CROWD_BUF[2 * n + 1] = b.s.y; n++; });
+  if (!n && !(st && st.off)) { if (st) st.quiet = now + MV.CROWD.quiet; else me.crowd = { quiet: now + MV.CROWD.quiet }; return [ux, uy]; }
+  return MV.crowdSteer(me.crowd || (me.crowd = {}), me.s.x, me.s.y, ux, uy, CROWD_BUF, n, now, dt, reach, spd);
+}
 export interface FolkHost {
   now(): number; hour(): number; hourSeconds(): number; day(): number;   // world seconds, game hour, seconds in a game hour, the game day
   world(realmId: string): COL.World;    // the realm's walkable view (its doors, its fields)
@@ -213,6 +228,7 @@ export interface FolkHost {
   fight?: Partial<MerchantHost>;   // MP-04-01c: blows, deaths, the abandoned cargo and the raids (world.ts)
   adv?: AdvHost;                    // MP-04-04d: the wandering adventurers (world.ts); without it there are none
   road?: RoadHost;                  // Living World part 2: bards, criers and encounters (world.ts); without it there are none
+  near?: NearFn;                    // 2026-12-14: bodies near a point (crowd steering); without it walkers walk through each other, as before
 }
 
 /* the tile search's view of the ground: standable tile centres and free steps, cached per tile (game.js navStatic / navCanStep),
@@ -298,7 +314,7 @@ export class Townsfolk {
     }
     if (data.roadlife && host.road) {   // Living World part 2: its bodies come and go (the passers-by), so they join byNid as they are placed
       const R = host.road, by = this.byNid;
-      this.roadlife = new Roadlife(realmId, data.roadlife, Object.assign({}, R, { place: (f: Folk) => { by.set(f.nid, f); R.place(f); }, unplace: (f: Folk) => { by.delete(f.nid); R.unplace(f); } }), walk / FOLK.pace, { G: this.ground, SIM });   // 2026-12-14: the passers-by walk on the townsfolk's ground and search
+      this.roadlife = new Roadlife(realmId, data.roadlife, Object.assign({ near: host.near }, R, { place: (f: Folk) => { by.set(f.nid, f); R.place(f); }, unplace: (f: Folk) => { by.delete(f.nid); R.unplace(f); } }), walk / FOLK.pace, { G: this.ground, SIM });   // 2026-12-14: the passers-by walk on the townsfolk's ground and search
     }
   }
   private blockAt(f: Folk, hour: number) { const b = this.SIM.scheduleAt(f.d.blocks, hour); return b ? b.i : -1; }
@@ -592,7 +608,10 @@ export class Townsfolk {
       const nx = path[f.wi + 1]; if (l < .05 || this.ground.free(f.s.x, f.s.y, nx[0], nx[1])) { f.wi++; f.prog = { t: this.host.now(), d: Infinity }; f.stuck = 0; return; } }
     const w = this.host.world(this.realmId), sp = Math.min(l, this.walk * MV.MOVE_SCALE * dt);
     const x0 = f.s.x, y0 = f.s.y;
-    let moved = COL.moveBy(w, f.s, dx / l * sp, dy / l * sp);
+    /* 2026-12-14: round whoever is in the way (crowdDir, as game.js navStep); not by a shut door, not on the last stretch to the goal */
+    let moved = -1; if (this.host.near && !f.opened.length) { const [ux, uy] = crowdDir(this.host.near, this.realmId, f, dx / l, dy / l, dt, this.host.now(), Math.hypot(g.x - f.s.x, g.y - f.s.y) - .6, this.walk * MV.MOVE_SCALE);
+      if (ux !== dx / l || uy !== dy / l) { moved = COL.moveBy(w, f.s, ux * sp, uy * sp); if (moved < sp * MV.CROWD.free) { f.s.x = x0; f.s.y = y0; moved = -1; } } }   // the way round is walled (a corridor, a stair head): straight on, as before
+    if (moved < 0) moved = COL.moveBy(w, f.s, dx / l * sp, dy / l * sp);
     if (moved < sp * .3) {
       const d = this.shutDoorNear(w, f); if (d >= 0) { if (this.host.door(this.realmId, d, true, f)) { f.opened.push(d); this.stats.doors++; } return; }
       const side = f.stuck % 2 ? 1 : -1; moved += COL.moveBy(w, f.s, -side * dy / l * sp, side * dx / l * sp);   // slide round whatever stands there
