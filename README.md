@@ -210,7 +210,7 @@ Progress saves to the browser's local storage. If a save cannot be read, the sta
 - `tests/gm-smoke/clips.py` — gear graphics beyond idle (Stage 6b) in Chrome: every weapon, armour set, clip, direction and body through the real renderer; art gaps graded against `tests/gm-smoke/clips_baseline.json`: `python3 tests/gm-smoke/clips.py Shardfall_v0.131.html [chrome] [--shots DIR] [--update-baseline]`
 - `tests/los-smoke/run.py` — line of sight in Chrome through real mouse, touch and key events at desktop and phone sizes: a held spell (at a creature and at the ground), a bow shot, the Attack button's aim assist and the Q target cycle are refused behind a wall and work in the open, with the wall both placed by the test and a real building wall found in the world: `python3 tests/los-smoke/run.py Shardfall_v0.120.html`
 
-## vNEXT — Trade between towns pays, modestly
+## v0.311 — Trade between towns pays, modestly
 
 Owner yes (2026-12-14): the #492 final review found that carrying goods from one town to another never paid (0 of 290,245 routes in the 30-day sandbox sim). Now a few **trade goods** carry a real but bounded trader's run, offline and online alike (`shared/towntrade.js` `CARGO`, `docs/design/TOWN_TRADE.md` "Trade goods").
 
@@ -219,7 +219,7 @@ Owner yes (2026-12-14): the #492 final review found that carrying goods from one
 - Plain shop goods keep the SBX-5 rule: no shop-to-shop route pays.
 - The sweep (`node --import tsx tools/economy/trade_routes.ts`): 23 routes pay; the best run one trader keeps up (a load out, another back) about 2,100 gold an hour, one-way runs about 600; 30 bots that teleport and carry anything take about 4,400 an hour for the whole realm, under the rules' bound. A hunter makes about 3,300 an hour.
 - Tests: `tests/server/unit/towntrade.test.ts` (rules, counter, save, sweep, bot farm), `tests/world-smoke/trade_goods.py` (offline in Chrome). The sandbox economy sim's traders now run these routes. The wiki's Trade page lists the goods.
-## vNEXT — Walkers step round each other in crowds, and pilgrims go to a town they can walk to (NPC pathfinding part 3)
+## v0.311 — Walkers step round each other in crowds, and pilgrims go to a town they can walk to (NPC pathfinding part 3)
 
 Stacked on the NPC pathfinding PR above (owner, 2026-12-14: "can we work on better AI for NPC").
 
@@ -228,13 +228,13 @@ Stacked on the NPC pathfinding PR above (owner, 2026-12-14: "can we work on bett
 - Adventurers keep their saved position to a hundredth of a metre (a tenth before), and the load looks a hair either way when the rounded spot falls inside a wall's margin: before, one standing close to a wall could come back at its town market (`phase5_adv.py` caught it once crowd steering moved a healer nearer a wall). Old saves still load.
 - Tests: `tests/world-smoke/crowdwalk.py` (in `run.py`; on the old build 5 checks fail: two parties of pilgrims met head on at 0.23 m and two files of sheep at 0.24 m, the lands unknown, the Brackenwold party never got there), new cases in `tests/server/unit/creatures.test.ts` (two files of creatures walking home through each other: 0.23 m at closest before, 0.5 m now) and `tests/server/unit/roadlife.test.ts` (head-on parties online, and pilgrims north of the strait never bound for Brackenwold; both fail on the old code).
 
-## vNEXT — Creatures chase round fences and walls (NPC pathfinding, part 2)
+## v0.311 — Creatures chase round fences and walls (NPC pathfinding, part 2)
 
 Owner's report (2026-12-14): a dock rat and pilgrims pinned against Abeerdoom's cemetery fence, "pathfinding in general must be bugged". Part 1 (v0.310) fixed the road's passers-by; this is the creatures.
 
 - A creature's chase (offline `monChaseStep` in `src/game.js`, online `chaseTo` in `server/src/world/creatures.ts`): still straight at its quarry, but once that gets it nowhere for half a second (a fence, a wall, a building, the edge of a town) it follows a short local path round (planned again as the quarry moves, straight again once the line is clear). While it goes round, its sight leash stretches by half and a corner may hide the quarry for 3 s. A quarry it cannot reach (inside a town it may not enter, across water, or the path ends short) is given up after 4 s and it goes home, instead of pressing against the fence for as long as it can see you. Open ground costs no extra line test or search.
 - Tests: `tests/world-smoke/chasepath.py` (on v0.307 a skeleton in Mynoc Cemetery stood 23.5 s against the fence and never gave up a quarry inside the town) and a new case in `tests/server/unit/creatures.test.ts` (the cemetery chase online; fails on the straight chase).
-## vNEXT — Weapons sit in the hand again
+## v0.311 — Weapons sit in the hand again
 
 Asmax saw the NPC Aldric's sword floating beside his body. The cause was in the art, not the code: about a quarter of all weapon frames (8,888 of 34,251 for the male body, 8,590 of 34,259 for the female) sat more than 1.5 px from the hand, in most clips and directions. The longsword was rendered right; scimitar, northern sword, maul, pike, tetsubo, sai, scepter and most others were off their hand bone by a few pixels that change with the arm pose. Re-rendering needs Blender on the owner's PC, so the game now shifts the weapon overlay instead: `tools/art-pipeline/fit_weapon_grip.py` fits, for every weapon sheet, clip, direction and frame, the shift that puts the nearest part of the weapon in the hand (never more than 16 px; a weapon already in the hand is not moved), and writes `src/weapon-grip.js` (`WGRIP`); `matOver` in `src/mattint.js` adds it for players and NPCs alike. After the fit 377 male and 212 female frames remain off the hand (hand hidden behind the body). Re-run the fit whenever weapon sheets are re-rendered, then delete or regenerate the table. Before/after lineups of all 49 weapons, both bodies, eight directions: `/mnt/project-files/weapon-grip/`. No save, rule or Ludo change.
 
@@ -293,7 +293,7 @@ Every tailor sells a **disguise kit** (240 gold, five uses), offline and online;
 - Offline, townsfolk who saw a crime know you again only by the face they saw (`src/law.js` `lawFace`).
 - Online: `item { op: 'disguise', item }` / `item { op: 'undisguise' }`; everyone in view sees `look { name, look }`; the name comes from `crypto`, not the combat stream. Your own overhead name and body show the disguise too (also for Veiled Identity).
 - Tests: `tests/server/unit/disguise.test.ts` (8), `tests/magery-smoke/disguise.js` (offline, in the magery smoke job). Security review: no critical; the findings are fixed in this PR.
-## vNEXT — Darker nights, and rain puts out campfires (SBX-13)
+## v0.311 — Darker nights, and rain puts out campfires (SBX-13)
 
 Sandbox audit row SBX-13 (`docs/design/SANDBOX_AUDIT_2.md`), design notes in `docs/design/WEATHER_AND_DEEP_SEA.md`.
 
@@ -360,7 +360,7 @@ Found by the standard-chase campaign of issue #506 (a bearer chased by sworn ene
 - Unchanged and pinned by the campaign: whatever mix of Paralyzing Bind and Wall of Paralysis the chasers use, a bearer is held at most one hold (2 s) and walks on; Blink, moongates, horses and ships refuse a bearer, held or not, and a held Blink stays held; a fallen bearer drops the standard where it fell and the hour keeps running; a dropped connection lingers with the standard on the body; leaving gives it back.
 - Tests: `tests/server/unit/standard-chase.test.ts` (`CHASE=1` prints the chase table).
 
-## vNEXT — Spell and arrow visuals
+## v0.311 — Spell and arrow visuals
 
 Asmax's playtest videos showed spells that were a single dot and arrows that were a tiny dot. This is a presentation-only pass; no rules, numbers, saves or server messages change.
 
@@ -369,7 +369,7 @@ Asmax's playtest videos showed spells that were a single dot and arrows that wer
 - Bows and crossbows keep the body's own Bow clip. Arrows and bolts fly on a ballistic arc with a shadow and a streak, a flash and dust at the bow on release, a thud on a hit, and they stick in the ground on a miss. (A code-drawn archer pose was tried and dropped: its arms doubled the sprite's own.)
 - Offline and online share it: `spellSnd` (offline `magic.js`, online `owMagicEvent`) calls `VFX.land`, the online `shot` event calls `VFX.shot` and `VFX.track`. The spell ids were added to the records in `magic.js` and `online.js` so each draws its own look.
 - No Ludo art, no Blender: nothing generated, 0 credits.
-## vNEXT — Blood altars in the wilds (SBX-10)
+## v0.311 — Blood altars in the wilds (SBX-10)
 
 Four ruined altars in the wild land (sandbox audit 2, row SBX-10; an idea from after the era, under our own names: owner's call 2026-12-13). Design: `docs/design/BLOOD_ALTARS.md`.
 - **Where:** the Thornheart Altar (woods, 1032, 696), the Cairnwatch Altar (hills, 1848, 312), the Drowned Altar (fen, 936, 1416) and the Red Barrow Altar (plains, 1992, 1440): all far from the towns, 497 to 1,433 m from Abeerdoom's gates (never in the starter grounds), off the roads, away from camps, forts and dungeon mouths. Named on the world map.
