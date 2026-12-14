@@ -202,6 +202,16 @@ Progress saves to the browser's local storage. If a save cannot be read, the sta
 - `tests/gm-smoke/clips.py` — gear graphics beyond idle (Stage 6b) in Chrome: every weapon, armour set, clip, direction and body through the real renderer; art gaps graded against `tests/gm-smoke/clips_baseline.json`: `python3 tests/gm-smoke/clips.py Shardfall_v0.131.html [chrome] [--shots DIR] [--update-baseline]`
 - `tests/los-smoke/run.py` — line of sight in Chrome through real mouse, touch and key events at desktop and phone sizes: a held spell (at a creature and at the ground), a bow shot, the Attack button's aim assist and the Q target cycle are refused behind a wall and work in the open, with the wall both placed by the test and a real building wall found in the world: `python3 tests/los-smoke/run.py Shardfall_v0.120.html`
 
+## vNEXT — House deeds sell back for their worth offline
+
+Bug found on v0.307: offline, Oswin Marl (Beam & Measure, Mynoc) took a house deed back and paid 1 gold, for every one of the six deeds. The counter read `SF_HOUSING.buyBack` as the 70 % rate, but it is the function the server uses (`buyBack(plan)`), so the price times a function was NaN and a NaN coin pile became 1 gold. The panel showed "NaN %". Online was never affected: the server's architect paid 70 %.
+
+- Offline the architect now pays `SF_HOUSING.buyBack(plan)`, the server's own number: 21,000 / 25,200 / 25,200 / 50,400 / 58,800 / 98,000 gold for the timber, fieldstone and whitewashed cottages, the timber and granite halls and the corner house. It never comes from the keeper's purse or the market, and a sale that cannot be priced is refused and the deed kept, never paid short.
+- The 70 % is taken as whole percent, so a granite hall pays 58,800 (it was 58,799 online from 84,000 × 0.7 in floating point). The other 30 % stays a sink: buying a deed and selling it back always loses gold.
+- As online, no other keeper buys a house deed offline (a smith used to offer 40 % through its Sell tab).
+- The old number `SF_HOUSING.buyBack = 0.7` that the function replaced is gone from `shared/housing.js`.
+- Regression tests: `tests/housing-smoke/deed-buyback.py` (offline, all six deeds, the panel, buy-then-sell, another keeper; run by the housing job) and the "deed buy-back" test in `tests/server/unit/housing.test.ts` (online, all six deeds through the counter, one `shop_sell` journal row each).
+
 ## vNEXT — A town's standard is carried on foot (QA-020)
 
 Issue #506 QA-020. The banner war's rule (docs/design/BANNER_WAR.md §7.2) is that a standard bearer cannot recall, gate, blink, use a rune, ride a ship or a beast. The Rune Gate, Recall, Blink, runes, hiding, roofs and the stuck journey already refused a bearer online, but the public moongates, the ferries and boats, boarding a player ship and mounting a horse did not, so a stolen standard could be carried across the map in seconds.
