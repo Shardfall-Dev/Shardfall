@@ -8750,7 +8750,8 @@ const ENV_COL={"wall_saltstone_x": [[0, -0.075, 1, 0.075]], "wall_saltstone_z": 
        flash at the same moment and hears its thunder after it.
      · Dungeon levels and upper floors (sealed pockets) have no weather: the caller does not ask there.
    Rules weather touches (small on purpose, owner: atmosphere first, no harsh penalties): a storm raises the deep-sea serpent chance
-   and washes up more bottled letters (shared/deepsea.js). Nothing else changes: no damage, no slowing, no sight limit. */
+   and washes up more bottled letters (shared/deepsea.js), and rain puts out campfires (SBX-13, below). Nothing else changes: no
+   damage, no slowing, no sight limit. */
 (function (root, factory) {
   const W = factory();
   if (typeof module !== 'undefined' && module.exports) module.exports = W; else root.SF_WEATHER = W;
@@ -8820,6 +8821,20 @@ const ENV_COL={"wall_saltstone_x": [[0, -0.075, 1, 0.075]], "wall_saltstone_z": 
   /* the rules weather touches (shared/deepsea.js asks these) */
   const stormy = w => !!w && w.kind === 'storm' && w.i >= .3;
   const wet = w => !!w && (w.kind === 'rain' || w.kind === 'storm') && w.i >= .3;
+  /* SBX-13, rain on campfires (the same rule offline, src/game.js campTick / lightKindling, and online, server World.campStep /
+     lightKindling): kindling will not catch on a tile where it is wet (rain or a storm, wet() above), and a burning campfire that
+     the rain reaches goes out after DOUSE_S seconds of it (a passing shower that fades within that time spares it). Fog, cloud and
+     snow do nothing to a fire. Sealed pockets (dungeon levels, upper floors) have no weather: the caller does not ask there. */
+  const DOUSE_S = 20;
+  const TOO_WET = 'The rain soaks your kindling: it will not catch. Wait for the rain to pass.';
+  const DOUSED = 'The rain puts out your campfire.';
+  /* one step of a fire's rain clock: wetSince is when the rain first reached it (or null), now the time in seconds.
+     → { wetSince, out } with out true once the fire has stood DOUSE_S seconds in the rain */
+  function douseStep(w, wetSince, now) {
+    if (!wet(w)) return { wetSince: null, out: false };
+    const since = wetSince == null ? now : wetSince;
+    return { wetSince: since, out: now - since >= DOUSE_S };
+  }
   /* what a person standing in it would call it */
   function describe(w) {
     if (!w || w.kind === 'clear' || w.i < .15) return 'Clear skies';
@@ -8832,7 +8847,7 @@ const ENV_COL={"wall_saltstone_x": [[0, -0.075, 1, 0.075]], "wall_saltstone_z": 
     for (let n = 0; n < fronts; n++) out[kindOf(3, 2, n, climate)]++;
     return out;
   }
-  return { VERSION, FRONT_MS, FADE_MS, LIGHTNING_MS, CELL, KINDS, CLIMATE, hash3, climateAt, cellOf, at, lightning, stormy, wet, describe, census };
+  return { VERSION, FRONT_MS, FADE_MS, LIGHTNING_MS, CELL, KINDS, CLIMATE, hash3, climateAt, cellOf, at, lightning, stormy, wet, describe, census, DOUSE_S, TOO_WET, DOUSED, douseStep };
 });
 /* Shardfall deep-sea fishing (SF_DEEPSEA, UOR-6d): deep water, its fish, bottled letters that point to a wreck, sunken chests and
    the serpent that sometimes takes the line. One pure file shared by the game (build.sh puts it into the page) and the server (the
@@ -12919,21 +12934,31 @@ function frameLights(dark, inDun) {
 /* light shapes are drawn once per size and colour and reused every frame (a gradient per light per frame is slow on phones) */
 const LSPR = new Map();
 function lightSprite(kind, RR) {
-  const k = kind + ':' + RR; let c = LSPR.get(k); if (c) return c; c = document.createElement('canvas'); c.width = c.height = RR * 2; const g = c.getContext('2d'), gr = g.createRadialGradient(RR, RR, kind === 'hole' ? RR * .15 : 0, RR, RR, RR);
-  if (kind === 'hole') { gr.addColorStop(0, 'rgba(0,0,0,1)'); gr.addColorStop(.6, 'rgba(0,0,0,.6)'); gr.addColorStop(1, 'rgba(0,0,0,0)'); } else { gr.addColorStop(0, `rgba(${GLOW[kind]},1)`); gr.addColorStop(1, `rgba(${GLOW[kind]},0)`); }
+  const k = kind + ':' + RR; let c = LSPR.get(k); if (c) return c; c = document.createElement('canvas'); c.width = c.height = RR * 2; const g = c.getContext('2d'), gr = g.createRadialGradient(RR, RR, 0, RR, RR, RR);
+  /* SBX-13: holes fall off smoothly (no flat disc with a hard rim). 'hole' is a lamp or fire: clear at its heart. 'eye' is the soft
+     patch round your own character (and wider under Night Sight): it only thins the dark, so the ground under you never shows as a
+     flat daylight disc while the night around it is dark */
+  const hole = kind === 'hole' || kind === 'eye';
+  if (hole) for (let i = 0; i <= 8; i++) { const t = i / 8, f = kind === 'eye' ? Math.pow(1 - t * t, 2) : 1 - t * t * (3 - 2 * t); gr.addColorStop(t, `rgba(0,0,0,${f.toFixed(3)})`); }
+  else { gr.addColorStop(0, `rgba(${GLOW[kind]},1)`); gr.addColorStop(1, `rgba(${GLOW[kind]},0)`); }
   g.fillStyle = gr; g.fillRect(0, 0, RR * 2, RR * 2); LSPR.set(k, c); return c;
 }
 function drawLight(LW, LH, camX, camY) {
-  const L = lightNow(); if (L.dark <= .02) return; const inDun = !!L.dungeon, dk = L.dark, c = L.col;
+  /* SBX-13: the night as drawn comes from Options → Nights (src/weather.js nightLook): Classic is the old overlay, Dark (the default)
+     and Darkest deepen it. Only the picture changes: the light the world's rules use (SIM.lightAt, creatures' senses) is untouched */
+  const L0 = lightNow(), L = typeof nightLook === 'function' ? nightLook(L0) : L0; if (L.dark <= .02) return; const inDun = !!L.dungeon, dk = L.dark, c = L.col;
   /* the darkness and its soft holes are drawn at 1/LIGHT_Q of the back buffer's resolution and scaled up smoothly (performance pass:
      the holes are radial gradients, so a quarter of the pixels looks the same and costs a quarter of the fill) */
   const LQ = LIGHT_Q, lw = lc.width, lh = lc.height;
   lctx.globalCompositeOperation = 'source-over'; lctx.clearRect(0, 0, lw, lh); lctx.fillStyle = `rgba(${c[0]},${c[1]},${c[2]},${dk})`; lctx.fillRect(0, 0, lw, lh); lctx.globalCompositeOperation = 'destination-out';
-  const lights = frameLights(dk, inDun), vis = [];
-  const hole = (wx, wy, r) => { const q = pxOf(wx, wy), X = q[0] - camX, Y = q[1] - 24 - camY, RR = Math.round(r * HW * 1.25); if (X < -RR || Y < -RR || X > LW + RR || Y > LH + RR) return false; const Rq = Math.max(1, Math.round(RR / LQ)); lctx.drawImage(lightSprite('hole', Rq), Math.round(X / LQ - Rq), Math.round(Y / LQ - Rq)); return true; };
-  hole(P.x, P.y, nightSight() ? 8 : 4.5); for (const l of lights) if (hole(l[0], l[1], l[2])) vis.push(l);
+  const lights = frameLights(L0.dark, inDun), vis = [];
+  for (const s of STATIONS) if (s.camp) lights.push([s.x + .5, s.y + .5, 5.5, 'fire']);   // SBX-13: a campfire lights the camp round it (offline and online)
+  const hole = (wx, wy, r, kind, a) => { const q = pxOf(wx, wy), X = q[0] - camX, Y = q[1] - 24 - camY, RR = Math.round(r * HW * 1.25); if (X < -RR || Y < -RR || X > LW + RR || Y > LH + RR) return false; const Rq = Math.max(1, Math.round(RR / LQ)); if (a !== undefined) lctx.globalAlpha = a; lctx.drawImage(lightSprite(kind || 'hole', Rq), Math.round(X / LQ - Rq), Math.round(Y / LQ - Rq)); lctx.globalAlpha = 1; return true; };
+  const eye = typeof nightEye === 'function' ? nightEye(nightSight()) : { r: nightSight() ? 8 : 4.5, a: 1 };
+  const lamp = typeof nightLamp === 'function' ? nightLamp() : { hole: 1, glow: 1 };
+  hole(P.x, P.y, eye.r, 'eye', eye.a); for (const l of lights) if (hole(l[0], l[1], l[2], 'hole', lamp.hole < 1 ? lamp.hole : undefined)) vis.push(l);
   ctx.setTransform(1, 0, 0, 1, 0, 0); if (LQ === 1) ctx.drawImage(lc, 0, 0); else { const sm = ctx.imageSmoothingEnabled; ctx.imageSmoothingEnabled = true; ctx.drawImage(lc, 0, 0, lw * LQ, lh * LQ); ctx.imageSmoothingEnabled = sm; }
-  const k = Math.min(1, dk / .62) * .32; if (k < .02) return;                     // a warm glow around fires and lamps, stronger the darker it is
+  const k = Math.min(.6, Math.min(1, dk / .62) * .32 * lamp.glow); if (k < .02) return;                     // a warm glow around fires and lamps, stronger the darker it is
   ctx.save(); ctx.globalCompositeOperation = 'lighter';
   ctx.globalAlpha = k; for (const [wx, wy, r, kind] of vis) { const q = pxOf(wx, wy), X = q[0] - camX, Y = q[1] - 24 - camY, RR = Math.round(r * HW * .9); ctx.drawImage(lightSprite(kind, RR), Math.round(X - RR), Math.round(Y - RR)); }
   ctx.restore();
@@ -20010,6 +20035,7 @@ function lightKindling() {
   if (levelAt(Math.floor(P.x), Math.floor(P.y))) return log('You cannot light a fire here.', '#ffb070');
   const spot = [[1, 0], [0, 1], [-1, 0], [0, -1], [1, 1], [-1, 1], [1, -1], [-1, -1]].map(([dx, dy]) => [Math.floor(P.x) + dx, Math.floor(P.y) + dy]).find(([x, y]) => !BLK[tAt(x, y)] && tAt(x, y) !== T.WA && !STATIONS.some(s => s.x === x && s.y === y) && !CHESTS.has(y * W + x));
   if (!spot) return log('There is no room for a fire here.', '#ffb070'); const [fx, fy] = spot;
+  if (campWet(fx, fy)) return log(SF_WEATHER.TOO_WET, '#a8c4e0');   // SBX-13: kindling will not catch in the rain (no kindling spent)
   useAbilityReveal('camp'); SF.removeQty(P.pack, 'kindling', 1);
   if (!skillCheck('camping', 0, 100)) return log('You fail to ignite the campfire.', '#a8a8a8');
   const c = { x: fx + .5, y: fy + .5, t0: GT, until: GT + SKD.CAMP.life, secureAt: GT + SKD.CAMP.secureAfter, under: tAt(fx, fy), st: { k: 'fire', x: fx, y: fy, camp: true } };
@@ -20017,11 +20043,15 @@ function lightKindling() {
   questEvent({ type: 'camp', op: 'lit' }); log('The kindling catches. You can cook here; stay close and the camp will be secure.', '#ffd090');
 }
 function makeCamp(c) { P.camp = { x: P.x, y: P.y, at: GT }; questEvent({ type: 'camp', op: 'made' }); save(); log('You feel it would be safe to rest here. You make camp; the game is saved and you will wake here.', '#9fd0ff'); }
+/* SBX-13: is it raining on this tile (shared/weather.js wet; src/weather.js wxAt, which has no weather in sealed pockets)? */
+function campWet(x, y) { return typeof wxAt === 'function' && SF_WEATHER.wet(wxAt(x + .5, y + .5)); }
 function campTick() {
   for (let i = CAMPS.length - 1; i >= 0; i--) { const c = CAMPS[i];
+    const dw = SF_WEATHER.douseStep(typeof wxAt === 'function' ? wxAt(c.x, c.y) : null, c.wetSince, GT); c.wetSince = dw.wetSince;   // SBX-13: rain puts the fire out
+    if (dw.out) { c.until = GT - 1; c.doused = true; }
     if (Math.hypot(c.x - P.x, c.y - P.y) > SKD.CAMP.range && c.secureAt > GT) c.secureAt = GT + SKD.CAMP.secureAfter;   // you must stay by it for the camp to become secure
     if (!c.said && c.secureAt <= GT && Math.hypot(c.x - P.x, c.y - P.y) <= SKD.CAMP.range) { c.said = 1; log('Your camp is now secure.', '#9fd0ff'); }
-    if (GT > c.until) { CAMPS.splice(i, 1); const k = STATIONS.indexOf(c.st); if (k >= 0) STATIONS.splice(k, 1); if (tAt(c.st.x, c.st.y) === T.FP) tSet(c.st.x, c.st.y, c.under); log('Your campfire dies down.', '#a8a8a8'); } }
+    if (GT > c.until) { CAMPS.splice(i, 1); const k = STATIONS.indexOf(c.st); if (k >= 0) STATIONS.splice(k, 1); if (tAt(c.st.x, c.st.y) === T.FP) tSet(c.st.x, c.st.y, c.under); log(c.doused ? SF_WEATHER.DOUSED : 'Your campfire dies down.', '#a8a8a8'); } }
 }
 /* ---- Cartography: drawing maps is crafting (station: anywhere, a mapmaker's pen); treasure maps decode, then you dig ---- */
 ITEM_SKILL.decode = it => {
@@ -28737,7 +28767,7 @@ if (typeof window !== 'undefined' && window.__GM) Object.assign(window.__GM, { i
   };
   return M;
 });
-const SF_RELEASE = {"build":"0.309","protocol":8,"rules":"079c514b39585a5da68e5f236df970869a180a5c1c3ee4b8766af9b37c19e467"};
+const SF_RELEASE = {"build":"0.309","protocol":8,"rules":"895f6c808f6570ec31cc5831a287f285cc759b1c454700fadde5427a77582178"};
 /* ---------- online play (Server Foundation v1): accounts, the online roster and the alpha presence lobby ----------
    The title screen offers Play Offline (the single-player game, saved in this browser, exactly as before) and Play Online.
    Online talks to the Shardfall server on the same origin (server/; docs/server/). It never reads or writes the offline save
@@ -31996,7 +32026,7 @@ function owCampNews(p) {
   if (p.k === 'kindling') { P.task = null; log(p.left ? 'You cut some kindling, but your pack is full: it is left on the ground.' : 'You cut some kindling.', p.left ? '#ffb070' : undefined); return; }
   const M = { lit: ['The kindling catches. You can cook here; stay close and the camp will be secure.', '#ffd090'], fail: ['You fail to ignite the campfire.', '#a8a8a8'],
     wait: [`Stay by your fire a little longer (${p.left} s) and the camp will be secure.`], made: ['You feel it would be safe to rest here. You make camp; you will wake here.', '#9fd0ff'],
-    secure: [p.bedroll === false ? 'Your camp is secure. With a bedroll you could make camp here.' : 'Your camp is now secure.', '#9fd0ff'], out: ['Your campfire dies down.', '#a8a8a8'] }[p.ph];
+    secure: [p.bedroll === false ? 'Your camp is secure. With a bedroll you could make camp here.' : 'Your camp is now secure.', '#9fd0ff'], out: ['Your campfire dies down.', '#a8a8a8'], doused: [SF_WEATHER.DOUSED, '#a8a8a8'] }[p.ph];   // SBX-13: rain put it out
   if (M) log(M[0], M[1]);
 }
 /* ---------- Poisoning online (MP-05-02c): the game's own Poisoning panel; the server checks the potion and the target, times the
@@ -32209,11 +32239,33 @@ function wxSound(w, mode) {
   const t0 = t + delay, peak = .9 * w.i * damp; gn.gain.setValueAtTime(0, t0); gn.gain.linearRampToValueAtTime(peak, t0 + .08); gn.gain.setTargetAtTime(peak * .5, t0 + .3, .4); gn.gain.setTargetAtTime(0, t0 + 1.2, .7);
   src.start(t0); src.stop(t0 + 4.5);
 }
+/* ---------- dark nights (SBX-13) ----------
+   How dark the night is drawn, from Options → Nights: Classic (the old overlay, at most .62), Dark (the default: deeper, bluer
+   nights, so lamps, fires, doorways and spells carry the scene) and Darkest. Only the picture: SIM.lightAt (creatures' senses,
+   the server) is untouched. Night Sight still lifts most of it (lightNow scales the dark before this). The soft patch round your
+   own character (src/living.js 'eye') thins the dark without clearing it, so there is no flat daylight disc round you at night.
+   ?nights=classic|dark|darkest forces it on this page; automated browsers get Classic unless they ask (pixel checks). */
+const NIGHTS = { mode: null };
+try { const q = new URLSearchParams(location.search).get('nights'); if (q && ['classic', 'dark', 'darkest'].includes(q)) NIGHTS.mode = q; else if (navigator.webdriver) NIGHTS.mode = 'classic'; } catch (e) { }
+function nightMode() { if (NIGHTS.mode) return NIGHTS.mode; const m = SETTINGS.nights; return m === 'classic' || m === 'darkest' ? m : 'dark'; }
+/* hole: how much of the dark a lamp or fire lifts at its heart (1 would show the ground in daylight colours: a flat green patch on
+   grass), glow: the warm light added over it, so lit ground reads as lamplight rather than as day */
+const NIGHT_LOOK = { dark: { mul: 1.32, cap: .84, dun: .86, deep: .55, eye: [6, .5], hole: .78, glow: 1.5 }, darkest: { mul: 1.48, cap: .9, dun: .9, deep: .7, eye: [5.5, .42], hole: .72, glow: 1.6 } };
+function nightLook(L) {
+  const m = NIGHT_LOOK[nightMode()]; if (!m || !L || L.dark <= .02) return L;
+  if (L.dungeon) return { dark: Math.min(m.dun, L.dark * m.dun / .8), col: L.col, dungeon: true };
+  const dark = Math.min(m.cap, L.dark * m.mul), t = Math.max(0, Math.min(1, (L.dark - .3) / .32)) * m.deep;   // the deep blue only once dusk has gone
+  return { dark, col: L.col.map((v, j) => Math.round(v + ([3, 5, 22][j] - v) * t)), period: L.period };
+}
+/* the patch round your own character: radius in tiles and how much of the dark it lifts at its heart */
+function nightLamp() { const m = NIGHT_LOOK[nightMode()]; return m ? { hole: m.hole, glow: m.glow } : { hole: 1, glow: 1 }; }
+function nightEye(sight) { const m = NIGHT_LOOK[nightMode()]; if (sight) return { r: 8, a: .9 }; return m ? { r: m.eye[0], a: m.eye[1] } : { r: 4.5, a: .85 }; }
 /* Options → Weather */
-function wxOptionRow(row, seg) { return row('Weather', seg('optwx', wxMode(), [['full', 'Full'], ['light', 'Light'], ['off', 'Off']]), 'Rain, storms, fog and northern snow, seen and heard. Light: fewer drops and no lightning flashes (easier on phones and eyes). Off: always clear and quiet. The weather is the same for everyone online.'); }
+function wxOptionRow(row, seg) { return row('Nights', seg('optnight', nightMode(), [['classic', 'Classic'], ['dark', 'Dark'], ['darkest', 'Darkest']]), 'How dark the night is drawn. Dark: lamps, fires, lit windows and spells carry the night. Classic: the old, lighter night (easier on a dim phone screen). Only the picture changes.') + row('Weather', seg('optwx', wxMode(), [['full', 'Full'], ['light', 'Light'], ['off', 'Off']]), 'Rain, storms, fog and northern snow, seen and heard. Light: fewer drops and no lightning flashes (easier on phones and eyes). Off: always clear and quiet. The weather is the same for everyone online.'); }
 ACT.optwx = d => { SETTINGS.weather = d.v === 'off' || d.v === 'light' ? d.v : 'full'; saveSettings(); WX.drops.length = 0; renderPanel(); };
-if (typeof OW_OPTIONS !== 'undefined') OW_OPTIONS.add('optwx');   // online too: it stays on this device
-window.__WX = { WX, wxAt, wxHere, wxSync, wxMode, now: wxNowMs };
+ACT.optnight = d => { SETTINGS.nights = d.v === 'classic' || d.v === 'darkest' ? d.v : 'dark'; NIGHTS.mode = null; saveSettings(); renderPanel(); };
+if (typeof OW_OPTIONS !== 'undefined') { OW_OPTIONS.add('optwx'); OW_OPTIONS.add('optnight'); }   // online too: it stays on this device
+window.__WX = { WX, wxAt, wxHere, wxSync, wxMode, now: wxNowMs, NIGHTS, nightMode, nightLook, nightEye, nightLamp };
 /* ---------- deep-sea fishing (UOR-6d, docs/design/WEATHER_AND_DEEP_SEA.md) ----------
    The offline game's side of shared/deepsea.js (SF_DEEPSEA); online the server decides every cast (server/src/world/gather.ts,
    world.ts deepCatch) and this file only tells the player (dsOnlineNews).

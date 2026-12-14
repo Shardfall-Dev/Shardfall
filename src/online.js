@@ -3256,7 +3256,7 @@ function owCampNews(p) {
   if (p.k === 'kindling') { P.task = null; log(p.left ? 'You cut some kindling, but your pack is full: it is left on the ground.' : 'You cut some kindling.', p.left ? '#ffb070' : undefined); return; }
   const M = { lit: ['The kindling catches. You can cook here; stay close and the camp will be secure.', '#ffd090'], fail: ['You fail to ignite the campfire.', '#a8a8a8'],
     wait: [`Stay by your fire a little longer (${p.left} s) and the camp will be secure.`], made: ['You feel it would be safe to rest here. You make camp; you will wake here.', '#9fd0ff'],
-    secure: [p.bedroll === false ? 'Your camp is secure. With a bedroll you could make camp here.' : 'Your camp is now secure.', '#9fd0ff'], out: ['Your campfire dies down.', '#a8a8a8'] }[p.ph];
+    secure: [p.bedroll === false ? 'Your camp is secure. With a bedroll you could make camp here.' : 'Your camp is now secure.', '#9fd0ff'], out: ['Your campfire dies down.', '#a8a8a8'], doused: [SF_WEATHER.DOUSED, '#a8a8a8'] }[p.ph];   // SBX-13: rain put it out
   if (M) log(M[0], M[1]);
 }
 /* ---------- Poisoning online (MP-05-02c): the game's own Poisoning panel; the server checks the potion and the target, times the

@@ -16,6 +16,7 @@ import { Ledger } from '../../../server/src/world/ledger';
 import { packGround, unpackGround } from '../../../server/src/world/ground';
 import { World, type Actor } from '../../../server/src/world/world';
 import { CAMPING, carveBlade, rollSkin, carvable } from '../../../server/src/world/camping';
+import WX = require('../../../shared/weather');
 
 const ROOT = path.join(__dirname, '..', '..', '..');
 const T = loadTerrain(ROOT); const DATA = loadPopulation(ROOT, T); const SIM = adapter.loadSim(); const ECO = loadEconomy(ROOT, T.hash);
@@ -32,6 +33,7 @@ function camper(skills: [string, number][] = [['camping', 50], ['fencing', 30], 
 }
 function world(ledger = false) {
   const w = new World(T, { creatures: { data: DATA, sim: SIM, clock: worldClock(SIM, () => CLOCK_EPOCH_MS), seed: 5 }, combat: { SF, seed: 9 }, economy: ECO, resources: RES });
+  w.wallNow = () => DRY;   // SBX-13: a dry sky over the Quay for the whole test (rain would put the fires out)
   const out: [Actor, string, any][] = []; const saved: string[] = [];
   w.setSink((a, t, p) => out.push([a, t, p])); w.onInventory = a => saved.push(a.characterId);
   const L = ledger ? new Ledger() : null; if (L) w.ledger = L;
@@ -58,6 +60,9 @@ function openGround() {
   throw new Error('no open ground');
 }
 const deer = () => DATA.species.deer;
+/* SBX-13: two wall-clock times found with shared/weather.js: DRY has no rain over the Quay and the ground south of it for three
+   fronts running; WET is the middle of a heavy rain there (followed by a storm) */
+const DRY = 1764004050000, WET = 1764702450000;
 function remainsBy(w: World, a: Actor, type = 'deer') {
   (w as any).creatureRemains('realm', type, DATA.species[type], a.s.x + 1, a.s.y, 0, 'someone');
   const r = [...w.remains.values()].filter(o => o.mon === type).pop()!; w.step(); return r;
@@ -192,4 +197,33 @@ test('lighting fails at no skill (the kindling is spent) and never inside a dung
   for (let y = L[1] + 1; y < L[1] + L[2] - 1 && !at; y++) for (let x = L[0] + 1; x < L[0] + L[2] - 1 && !at; x++) if (COL.canStand(T.world, x + .5, y + .5)) at = { x: x + .5, y: y + .5 };
   const d = join(w, 'Delver', at!.x, at!.y); give(w, d, 'kindling');
   assert.equal(w.gather('Delver', { op: 'camp' }), 'You cannot light a fire here.'); assert.equal(SF.count(d.ch.pack, 'kindling'), 1);
+});
+
+test('SBX-13: rain puts a campfire out after DOUSE_S seconds, and kindling will not catch in the rain (none spent)', () => {
+  const { w, out } = world(); const o = openGround(); const a = join(w, 'Wren', o.x, o.y); a.ch.skills.camping.v = 1000;
+  assert.ok(!WX.wet(WX.at(DRY, o.x, o.y)) && WX.wet(WX.at(WET, o.x, o.y)), 'the chosen times are dry and wet here');
+  give(w, a, 'kindling', 2); assert.equal(w.gather('Wren', { op: 'camp' }), null);
+  const lit = msgs(out, a, 'gather').find(m => m.ph === 'lit')!; assert.ok(lit, 'lit in the dry');
+  /* a shower shorter than DOUSE_S spares it */
+  w.wallNow = () => WET; ticks(w, WX.DOUSE_S - 6); w.wallNow = () => DRY; ticks(w, 2);
+  assert.equal(w.fires.get('realm')!.length, 1, 'a short shower spares the fire'); assert.equal(w.fires.get('realm')![0].wetSince, null);
+  /* steady rain puts it out: the fire-pit tile goes, the station goes, the lighter hears doused, the realm hears on: false */
+  w.wallNow = () => WET; out.length = 0; ticks(w, WX.DOUSE_S + 1);
+  assert.ok(!(w.fires.get('realm') || []).length, 'the rain put it out');
+  assert.ok(msgs(out, a, 'gather').some(m => m.ph === 'doused'), 'the lighter is told the rain put it out');
+  assert.ok(!msgs(out, a, 'gather').some(m => m.ph === 'out'));
+  assert.equal(COL.tileAt(w.worldOf('realm'), lit.x, lit.y), COL.tileAt(T.world, lit.x, lit.y));
+  assert.ok(!w.stationsOf('realm').some(s => s[1] === lit.x && s[2] === lit.y));
+  /* in the rain the kindling will not catch, and is kept */
+  assert.equal(w.gather('Wren', { op: 'camp' }), WX.TOO_WET); assert.equal(SF.count(a.ch.pack, 'kindling'), 1);
+  w.wallNow = () => DRY; assert.equal(w.gather('Wren', { op: 'camp' }), null); assert.equal(SF.count(a.ch.pack, 'kindling'), 0, 'dry again: it catches');
+});
+
+test('SBX-13: the douse rule is pure and shared (shared/weather.js douseStep)', () => {
+  const rain = { kind: 'rain' as const, i: 1 }, fog = { kind: 'fog' as const, i: 1 }, faint = { kind: 'rain' as const, i: .1 };
+  assert.deepEqual(WX.douseStep(rain, null, 100), { wetSince: 100, out: false });
+  assert.deepEqual(WX.douseStep(rain, 100, 100 + WX.DOUSE_S), { wetSince: 100, out: true });
+  assert.deepEqual(WX.douseStep(fog, 100, 500), { wetSince: null, out: false }, 'fog does nothing to a fire');
+  assert.deepEqual(WX.douseStep(faint, 100, 500), { wetSince: null, out: false }, 'a fading drizzle does nothing');
+  assert.deepEqual(WX.douseStep(null, 100, 500), { wetSince: null, out: false }, 'no weather (a sealed pocket)');
 });

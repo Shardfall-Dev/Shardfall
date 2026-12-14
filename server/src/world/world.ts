@@ -112,7 +112,7 @@ import { TRACK, TRACK_KINDS, TRACK_LINES, creatureKind, nearest, freshTrack, typ
 import { BOX, BOX_LINES, boxOf, boxRefusal, boxPower, springDamage, type BoxJob } from './locks';   // UOR-1e
 import LOCKS = require('../../../shared/locks');   // UOR-1e: the one lock model (docs/server/LOCKS.md)
 import SHX = require('../../../shared/ships');   // UOR-6: player ships (docs/design/SHIPS.md)
-import { SHIPS, LINES as SHIP_LINES, SHIPWRIGHT, seaOf, shipView, holdsKey, nearPlank, type ShipState } from './ships';   // UOR-6 step 2 (docs/server/SHIPS.md)
+import { SHIPS, LINES as SHIP_LINES, SHIPWRIGHT, seaOf, shipView, holdsKey, nearPlank, STOREY_SEA, type ShipState } from './ships';   // UOR-6 step 2 (docs/server/SHIPS.md)
 import { castVeil, veilBroken, veilLeft, unveilChance, VEIL_LINES, type Veil } from './veil';   // MP-05-06b: Veil of Invisibility, Unveil
 import { MED_LINES, refuseMeditate, medWindow, armourBlocks, medActive, learnRefusal, type Meditation } from './meditation';   // MP-05-06b
 import { Townsfolk, FOLK, type Folk, type TownsfolkData } from './townsfolk';   // MP-04-02
@@ -5520,6 +5520,7 @@ export class World {
       return !busy;
     };
     const spot = fireSpot(a.s.x, a.s.y, free); if (!spot) return 'There is no room for a fire here.';
+    if (this.campWet(spot.x, spot.y)) return WXR.TOO_WET;   // SBX-13: game.js lightKindling, kindling will not catch in the rain (none spent)
     if (a.hidden) this.reveal(a, REVEAL.skill);   // MP-05-08a: game.js lightKindling, useAbilityReveal('camp')
     let ok = false;
     const why = this.command(a.characterId, () => {
@@ -5542,17 +5543,25 @@ export class World {
     this.event(a.realmId, c.x + .5, c.y + .5, { k: 'campfire', x: c.x, y: c.y, by: a.nid, on: true });
     return null;
   }
-  /* game.js campTick: the lighter must stay by the fire for it to become secure; a fire dies after its life */
+  /* SBX-13: is it raining on this tile (shared/weather.js from the wall clock, the sky the pages draw)? Upper floors have no weather */
+  private campWet(x: number, y: number): boolean {
+    if (x >= STOREY_SEA.x0 && x <= STOREY_SEA.x1 && y >= STOREY_SEA.y0 && y <= STOREY_SEA.y1) return false;
+    return WXR.wet(WXR.at(this.wallNow(), x + .5, y + .5));
+  }
+  /* game.js campTick: the lighter must stay by the fire for it to become secure; a fire dies after its life, or once the rain has
+     stood on it WXR.DOUSE_S seconds (SBX-13) */
   private campStep() {
     const CAMP = this.SF.SK.CAMP;
     for (const [realm, list] of this.fires) {
       for (let i = list.length - 1; i >= 0; i--) {
         const c = list[i], a = this.actors.get(c.by), by = a && a.realmId === realm && !a.ghost && Math.hypot(c.x + .5 - a.s.x, c.y + .5 - a.s.y) <= CAMP.range ? a : null;
+        const dw = WXR.douseStep(this.campWet(c.x, c.y) ? { kind: 'rain', i: 1 } : null, c.wetSince, this.now); c.wetSince = dw.wetSince;
+        if (dw.out) { c.until = this.now - 1; c.doused = true; }
         if (!by && c.secureAt > this.now) c.secureAt = this.now + CAMP.secureAfter;   // walking off starts the wait again
         if (by && !c.said && c.secureAt <= this.now) { c.said = true; this.sink(by, 'gather', { k: 'camp', ph: 'secure', x: c.x, y: c.y, bedroll: !!this.SF.count(by.ch.pack, 'bedroll') }); }
         if (this.now > c.until) {
           list.splice(i, 1); this.setTiles(realm, [[c.x, c.y, null]]);
-          if (a && a.realmId === realm) this.sink(a, 'gather', { k: 'camp', ph: 'out', x: c.x, y: c.y });
+          if (a && a.realmId === realm) this.sink(a, 'gather', { k: 'camp', ph: c.doused ? 'doused' : 'out', x: c.x, y: c.y });
           this.event(realm, c.x + .5, c.y + .5, { k: 'campfire', x: c.x, y: c.y, on: false });
         }
       }

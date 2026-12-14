@@ -86,8 +86,30 @@ function wxSound(w, mode) {
   const t0 = t + delay, peak = .9 * w.i * damp; gn.gain.setValueAtTime(0, t0); gn.gain.linearRampToValueAtTime(peak, t0 + .08); gn.gain.setTargetAtTime(peak * .5, t0 + .3, .4); gn.gain.setTargetAtTime(0, t0 + 1.2, .7);
   src.start(t0); src.stop(t0 + 4.5);
 }
+/* ---------- dark nights (SBX-13) ----------
+   How dark the night is drawn, from Options → Nights: Classic (the old overlay, at most .62), Dark (the default: deeper, bluer
+   nights, so lamps, fires, doorways and spells carry the scene) and Darkest. Only the picture: SIM.lightAt (creatures' senses,
+   the server) is untouched. Night Sight still lifts most of it (lightNow scales the dark before this). The soft patch round your
+   own character (src/living.js 'eye') thins the dark without clearing it, so there is no flat daylight disc round you at night.
+   ?nights=classic|dark|darkest forces it on this page; automated browsers get Classic unless they ask (pixel checks). */
+const NIGHTS = { mode: null };
+try { const q = new URLSearchParams(location.search).get('nights'); if (q && ['classic', 'dark', 'darkest'].includes(q)) NIGHTS.mode = q; else if (navigator.webdriver) NIGHTS.mode = 'classic'; } catch (e) { }
+function nightMode() { if (NIGHTS.mode) return NIGHTS.mode; const m = SETTINGS.nights; return m === 'classic' || m === 'darkest' ? m : 'dark'; }
+/* hole: how much of the dark a lamp or fire lifts at its heart (1 would show the ground in daylight colours: a flat green patch on
+   grass), glow: the warm light added over it, so lit ground reads as lamplight rather than as day */
+const NIGHT_LOOK = { dark: { mul: 1.32, cap: .84, dun: .86, deep: .55, eye: [6, .5], hole: .78, glow: 1.5 }, darkest: { mul: 1.48, cap: .9, dun: .9, deep: .7, eye: [5.5, .42], hole: .72, glow: 1.6 } };
+function nightLook(L) {
+  const m = NIGHT_LOOK[nightMode()]; if (!m || !L || L.dark <= .02) return L;
+  if (L.dungeon) return { dark: Math.min(m.dun, L.dark * m.dun / .8), col: L.col, dungeon: true };
+  const dark = Math.min(m.cap, L.dark * m.mul), t = Math.max(0, Math.min(1, (L.dark - .3) / .32)) * m.deep;   // the deep blue only once dusk has gone
+  return { dark, col: L.col.map((v, j) => Math.round(v + ([3, 5, 22][j] - v) * t)), period: L.period };
+}
+/* the patch round your own character: radius in tiles and how much of the dark it lifts at its heart */
+function nightLamp() { const m = NIGHT_LOOK[nightMode()]; return m ? { hole: m.hole, glow: m.glow } : { hole: 1, glow: 1 }; }
+function nightEye(sight) { const m = NIGHT_LOOK[nightMode()]; if (sight) return { r: 8, a: .9 }; return m ? { r: m.eye[0], a: m.eye[1] } : { r: 4.5, a: .85 }; }
 /* Options → Weather */
-function wxOptionRow(row, seg) { return row('Weather', seg('optwx', wxMode(), [['full', 'Full'], ['light', 'Light'], ['off', 'Off']]), 'Rain, storms, fog and northern snow, seen and heard. Light: fewer drops and no lightning flashes (easier on phones and eyes). Off: always clear and quiet. The weather is the same for everyone online.'); }
+function wxOptionRow(row, seg) { return row('Nights', seg('optnight', nightMode(), [['classic', 'Classic'], ['dark', 'Dark'], ['darkest', 'Darkest']]), 'How dark the night is drawn. Dark: lamps, fires, lit windows and spells carry the night. Classic: the old, lighter night (easier on a dim phone screen). Only the picture changes.') + row('Weather', seg('optwx', wxMode(), [['full', 'Full'], ['light', 'Light'], ['off', 'Off']]), 'Rain, storms, fog and northern snow, seen and heard. Light: fewer drops and no lightning flashes (easier on phones and eyes). Off: always clear and quiet. The weather is the same for everyone online.'); }
 ACT.optwx = d => { SETTINGS.weather = d.v === 'off' || d.v === 'light' ? d.v : 'full'; saveSettings(); WX.drops.length = 0; renderPanel(); };
-if (typeof OW_OPTIONS !== 'undefined') OW_OPTIONS.add('optwx');   // online too: it stays on this device
-window.__WX = { WX, wxAt, wxHere, wxSync, wxMode, now: wxNowMs };
+ACT.optnight = d => { SETTINGS.nights = d.v === 'classic' || d.v === 'darkest' ? d.v : 'dark'; NIGHTS.mode = null; saveSettings(); renderPanel(); };
+if (typeof OW_OPTIONS !== 'undefined') { OW_OPTIONS.add('optwx'); OW_OPTIONS.add('optnight'); }   // online too: it stays on this device
+window.__WX = { WX, wxAt, wxHere, wxSync, wxMode, now: wxNowMs, NIGHTS, nightMode, nightLook, nightEye, nightLamp };

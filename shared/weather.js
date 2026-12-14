@@ -13,7 +13,8 @@
        flash at the same moment and hears its thunder after it.
      · Dungeon levels and upper floors (sealed pockets) have no weather: the caller does not ask there.
    Rules weather touches (small on purpose, owner: atmosphere first, no harsh penalties): a storm raises the deep-sea serpent chance
-   and washes up more bottled letters (shared/deepsea.js). Nothing else changes: no damage, no slowing, no sight limit. */
+   and washes up more bottled letters (shared/deepsea.js), and rain puts out campfires (SBX-13, below). Nothing else changes: no
+   damage, no slowing, no sight limit. */
 (function (root, factory) {
   const W = factory();
   if (typeof module !== 'undefined' && module.exports) module.exports = W; else root.SF_WEATHER = W;
@@ -83,6 +84,20 @@
   /* the rules weather touches (shared/deepsea.js asks these) */
   const stormy = w => !!w && w.kind === 'storm' && w.i >= .3;
   const wet = w => !!w && (w.kind === 'rain' || w.kind === 'storm') && w.i >= .3;
+  /* SBX-13, rain on campfires (the same rule offline, src/game.js campTick / lightKindling, and online, server World.campStep /
+     lightKindling): kindling will not catch on a tile where it is wet (rain or a storm, wet() above), and a burning campfire that
+     the rain reaches goes out after DOUSE_S seconds of it (a passing shower that fades within that time spares it). Fog, cloud and
+     snow do nothing to a fire. Sealed pockets (dungeon levels, upper floors) have no weather: the caller does not ask there. */
+  const DOUSE_S = 20;
+  const TOO_WET = 'The rain soaks your kindling: it will not catch. Wait for the rain to pass.';
+  const DOUSED = 'The rain puts out your campfire.';
+  /* one step of a fire's rain clock: wetSince is when the rain first reached it (or null), now the time in seconds.
+     → { wetSince, out } with out true once the fire has stood DOUSE_S seconds in the rain */
+  function douseStep(w, wetSince, now) {
+    if (!wet(w)) return { wetSince: null, out: false };
+    const since = wetSince == null ? now : wetSince;
+    return { wetSince: since, out: now - since >= DOUSE_S };
+  }
   /* what a person standing in it would call it */
   function describe(w) {
     if (!w || w.kind === 'clear' || w.i < .15) return 'Clear skies';
@@ -95,5 +110,5 @@
     for (let n = 0; n < fronts; n++) out[kindOf(3, 2, n, climate)]++;
     return out;
   }
-  return { VERSION, FRONT_MS, FADE_MS, LIGHTNING_MS, CELL, KINDS, CLIMATE, hash3, climateAt, cellOf, at, lightning, stormy, wet, describe, census };
+  return { VERSION, FRONT_MS, FADE_MS, LIGHTNING_MS, CELL, KINDS, CLIMATE, hash3, climateAt, cellOf, at, lightning, stormy, wet, describe, census, DOUSE_S, TOO_WET, DOUSED, douseStep };
 });
