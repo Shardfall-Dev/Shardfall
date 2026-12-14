@@ -1,0 +1,18 @@
+# The official website of Anniabreen Online
+
+Owner brief: "Official website master project" (Asmax, 2026-12-14, project thread "Build the official Anniabreen Online website").
+The brief was written under the old name; the public name is **Anniabreen Online** (owner decision 2026-12-14, `docs/STANDING_DECISIONS.md`).
+The repository keeps the name Shardfall.
+
+| File | What it is | Stage |
+| --- | --- | --- |
+| [STAGE1_PLAN.md](STAGE1_PLAN.md) | Audit, design system, sitemap, content architecture, wireframes, asset inventory, screenshot plan, logo and Ludo batch, task breakdown for Stages 2 to 7 | 1 |
+| [LORE_CANON.md](LORE_CANON.md) | Canon register (what the game already establishes, with sources), contradictions, proposed lore direction, owner flags | 1 → 3 |
+
+Rules every stage follows:
+
+- Only what is in `main` is described as playable. Status words: **Playable (offline)**, **Playable online (verified)**, **In testing**, **Coming soon**. See STAGE1_PLAN §5.4.
+- No fabricated dates, numbers, players, reviews, awards, server status or screenshots.
+- The public Play button stays **disabled** ("Coming December 2026") until the owner opens the gate. The game build at the Pages root and every dev/QA route keep working.
+- No classic-UO names, art or logos. Naming Ultima Online descriptively is allowed only as the 2026-12-14 owner decision says.
+- No Ludo spend without the owner's yes to a priced batch (STAGE1_PLAN §8).
