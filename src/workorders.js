@@ -70,7 +70,7 @@ const pick = (rng, a) => a[Math.floor(rng() * a.length) % a.length];
 /* the order a keeper of craft c offers a crafter (who: what tells crafters apart: the character id online, the name offline) with skill
    `sk` (whole points) in the hour of `now`; null when the crafter cannot make any piece of the craft yet */
 W.offer = (who, c, sk, now) => {
-  const C = W.CRAFTS[c]; if (!C || !Number.isFinite(sk)) return null;
+  const C = typeof c === 'string' && Object.hasOwn(W.CRAFTS, c) ? W.CRAFTS[c] : null; if (!C || !Number.isFinite(sk)) return null;
   const slot = W.slot(now), rng = W.stream(hash(String(who) + '|' + c + '|' + slot)), can = [...ITEMS[c]].filter(id => W.recipe(id).min <= sk);
   if (!can.length) return null;
   const x = sk >= W.EXC_FROM && rng() < Math.min(.6, (sk - W.EXC_FROM) / 80) ? 1 : 0;
@@ -98,10 +98,12 @@ W.done = o => o.lines.every(l => l.h >= o.q);
 
 /* an order read back from an item (a saved row or a traded one may hold anything): checked whole, or null */
 W.read = it => {
-  const o = it && it.id === 'work_order' ? it.wo : null; if (!o || typeof o !== 'object' || o.v !== 1 || !W.CRAFTS[o.c] || (o.k !== 's' && o.k !== 'l')) return null;
+  const o = it && it.id === 'work_order' ? it.wo : null; if (!o || typeof o !== 'object' || o.v !== 1 || typeof o.c !== 'string' || !Object.hasOwn(W.CRAFTS, o.c) || (o.k !== 's' && o.k !== 'l')) return null;
   if (!(o.x === 0 || o.x === 1) || !Number.isSafeInteger(o.slot) || !Array.isArray(o.lines) || !o.lines.length || o.lines.length > W.LINES_MAX) return null;
   if (!(o.k === 's' ? W.SMALL_Q : W.LARGE_Q).includes(o.q)) return null;
   if (o.k === 's' ? o.lines.length !== 1 || o.set !== null : !(typeof o.set === 'string' && Object.hasOwn(W.SETS[o.c], o.set))) return null;
+  /* the generator never makes a large order of fewer than min(3, the set's size) pieces */
+  if (o.k === 'l' && o.lines.length < Math.min(3, W.SETS[o.c][o.set].length)) return null;
   const seen = new Set();
   for (const l of o.lines) { if (!l || typeof l.i !== 'string' || !ITEMS[o.c].has(l.i) || seen.has(l.i) || !Number.isSafeInteger(l.h) || l.h < 0 || l.h > o.q) return null; seen.add(l.i);
     if (o.k === 'l' && !W.SETS[o.c][o.set].includes(l.i)) return null; }

@@ -7,6 +7,9 @@ Rules and player view: [../design/CONTRACTS.md](../design/CONTRACTS.md).
   `{ k: 'o', id, o (who collects), a, g (gold), it: [{ s, d, n, p? }], y: lapsed|cancelled|bounty|goods, s (title), at }`.
   `unpackContracts` checks every field and every good (`checkStoredItem`, item ids unique); a bad record is kept and written back
   untouched (its gold still counts), an unreadable row is frozen (written back as it was, every contract command refused).
+  QA-011 (#492): an item id must be unique in the whole row, inside one parcel as across parcels. A parcel that repeats an id is
+  kept aside whole with its gold, never reissued (a new id would make one stored piece two), and written back marked `dup: 1`, so it
+  stays aside on every later restart even after the other copy has been collected. A Game Master settles it by hand.
 - **One writer.** `ContractBook` follows the vendors' rule (`vendors.ts`) record by record: `touch` makes a record the character's
   until the item write carrying the row commits (`Gateway.saveItems` while `World.contractDue`; `contractsSaved` / `contractsFailed`);
   meanwhile other writes carry its `base`, and other characters are refused ("busy"). The world changes only clean records and

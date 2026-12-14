@@ -18,6 +18,8 @@ import { loadEconomy } from '../../../server/src/world/economy';
 import { Ledger, goldOf } from '../../../server/src/world/ledger';
 import { World, COMMAND_UNDONE, type Actor } from '../../../server/src/world/world';
 import { ContractBook, contractsSystem, unpackContracts, HOLDER } from '../../../server/src/world/contracts';
+import { allItems } from '../../../server/src/world/items';
+import { INTEGRITY } from '../../../server/src/world/integrity';
 
 const ROOT = path.join(__dirname, '..', '..', '..');
 const T = loadTerrain(ROOT); const DATA = loadPopulation(ROOT, T); const SIM = adapter.loadSim(); const RES = loadResources(ROOT, T.hash); const ECO = loadEconomy(ROOT, T.hash);
@@ -218,6 +220,37 @@ test('the saved row: round trip, malformed records kept untouched (their gold st
   sys.restore({ version: 2, data: { r: 'x' } }); assert.deepEqual(B2.pack(), { r: 'x' } as any);
   assert.match(w.contract(poster.characterId, { op: 'collect', at: q.nid })!, /closed/);
   assert.ok(new ContractBook('x').roomy());
+});
+
+test('QA-011 (#492): a persistent item id met twice in the saved row (one parcel, two parcels) is kept aside, never collected twice or reissued', () => {
+  const { w } = world();
+  const { a: owner, k: q } = at(w, 'Owner', 'quay'), me = owner.characterId, acct = owner.accountId;
+  const X = uid(), Y = uid(), Z = uid();
+  const parcel = (it: any[], g = 0) => ({ k: 'o', id: uid(), o: me, a: acct, g, it, y: 'goods', s: 'Wanted: swords', at: 1 });
+  const sword = (s: string) => ({ s, d: 'sword', n: 1 });
+  /* one parcel holding the same non-stackable sword id twice; then a second parcel repeating an id an earlier one holds */
+  const one = parcel([sword(X), sword(X)], 30), clean = parcel([sword(Y)], 20), two = parcel([sword(Y), sword(Z)], 40);
+  const row = { r: [one, clean, two] };
+  const u = unpackContracts(JSON.parse(JSON.stringify(row)), SF);
+  assert.deepEqual(u.records.map(r => r.id), [clean.id], 'only the parcel whose ids are all unique is restored');
+  assert.deepEqual(u.kept, [{ ...one, dup: 1 }, { ...two, dup: 1 }], 'both parcels repeating an id are kept aside whole, marked');
+  assert.deepEqual(u.why, ['item id used twice', 'item id used twice']);
+  /* kept parcels are written back with their goods and gold (nothing deleted, the audit still counts the gold) and never handed out */
+  const sys = contractsSystem({ book: () => w.contractsOf('realm'), restore: d => w.restoreContracts('realm', d), freeze: d => w.freezeContracts('realm', d), pulse: () => w.contractPulse('realm') });
+  sys.restore({ version: 1, data: JSON.parse(JSON.stringify(row)) }); const B = w.contractsOf('realm');
+  assert.equal(B.pack().r.reduce((n: number, x: any) => n + x.g, 0), 90, 'all their gold is still in the row');
+  const had = new Set(allItems(owner.ch).map((i: any) => i.sid)), dups0 = INTEGRITY.dupIds;
+  assert.equal(w.contract(me, { op: 'collect', at: q.nid }), null);
+  const swords = allItems(owner.ch).filter((i: any) => i.id === 'sword' && !had.has(i.sid));
+  assert.deepEqual(swords.map((i: any) => i.sid), [Y], 'one sword per stored id: nothing duplicated, nothing reissued');
+  assert.equal(INTEGRITY.dupIds, dups0, 'no duplicate id reached the character');
+  saved(w, me);   // the collector's write commits
+  /* restart after the collection: Y is now only in the character, so the second parcel would look clean; its mark keeps it aside */
+  const after = JSON.parse(JSON.stringify(B.pack())); assert.deepEqual(after.r, [{ ...one, dup: 1 }, { ...two, dup: 1 }]);
+  sys.restore({ version: 1, data: after });
+  assert.equal(w.contractsOf('realm').parcels(me).length, 0, 'a kept parcel stays aside on every later restart');
+  assert.equal(w.contract(me, { op: 'collect', at: q.nid }), 'The bank keeps nothing for you.');
+  assert.equal(allItems(owner.ch).filter((i: any) => i.sid === Y).length, 1, 'Y was handed out once, across restarts');
 });
 
 test('review fixes: a lapsed parcel collected stays in every other write until the collection commits; notes of 80 emoji survive a restart; the bank keeps at most 20 lots a character', () => {
