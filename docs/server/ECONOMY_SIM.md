@@ -152,6 +152,39 @@ Two runs of 30 game days: sinks took back **34.7 %** (seed 434) and **30.4 %** (
 the one-off house deeds, against 6.8 % for the simple run of the same build and seed. Supply growth at the end fell from +4.4 % to
 +3.1 % a day. Full table and reading: [GOLD_SINKS.md](../design/GOLD_SINKS.md). The simple results above stand as the 2026-12-07 record.
 
+## Results with sandbox play (2026-12-14, `main` v0.300 `ce28635` + the journal fix of the same PR)
+
+`npm run test:economy -- --sandbox --days 30 --bots 30 --online 10 --seed N`, and the same with full play as the baseline.
+Each run checked the books every world hour.
+
+| | full play, seed 1 | sandbox, seed 1 | sandbox, seed 492 |
+|---|---|---|---|
+| hourly audits, violations, world errors | 62, 0, 0 | 63, 0, 0 | 63, 0, 0 |
+| supply at the end | 1,589,983 | 1,572,998 | 1,342,765 |
+| sinks' share of new gold (without house deeds) | 31.4 % (26.2 %) | 44.3 % (30.5 %) | 48.8 % (31.7 %) |
+| shops' share of new gold | 14.7 % | 15.6 % | 17.2 % |
+| work orders paid (gold) | | 22 (6,805) | 29 (8,550) |
+| ore delivery contracts / hunts claimed / bounty kills | | 36 / 117 / 14 | 25 / 132 / 16 |
+| contract fees, vendor wages (sinks) | | 4,674, 244 | 5,124, 248 |
+| houses + vendors placed, vendor sales (gold) | | 6 + 6, 15 (4,140) | 6 + 6, 22 (4,278) |
+| rares traded player to player (gold) | | 30 (122,272) | 28 (124,773) |
+| shop-to-shop routes checked, routes that pay | | 290,245, 0 | 313,651, 0 |
+| run time on a shared 4-core container | 1,129 s | 2,840 s | 3,211 s |
+
+What it says:
+
+- **No unintended profitable loop.** No shop-to-shop route paid in any hour of either run (the best margin was 0: goods at the 1-gold
+  floor), and the daily probe trades lost or broke even every time. Work orders do not mint gold either: large orders paid 0.69–0.71
+  of the materials' list price, small ones 0.86–1.01; only exceptional small orders paid about twice the list price, and their
+  crafters spent more than that on the attempts. This agrees with the work-orders campaign (G2): smith and tailor orders lose money
+  on shop-bought materials; their worth is the reward items and skill.
+- **Escrow and ownership held**: the clerk's escrow and every vendor's gold matched the journal at every audit; no item id was ever in
+  two places; every rare that was looted or traded was still owned at the end; ore, bars and work orders matched the journal.
+- **One real bug was found and fixed** (in this PR): a sale that a short shop purse cut short wrote the whole stack to the journal.
+- **Not a bug, a limit**: the bank merges stacks and hands a stack back whole, so a stack heavier than a pack can carry (for example
+  three ore parcels from contracts, 144 kg) cannot be taken out of the bank at all (online and offline; 209–245 refusals a run, the
+  sim posts one ore contract at a time to live with it).
+
 ## Not covered
 
 Deaths and full loot, crafting, player trade, consumables beyond bandages, repairs, pets, quests and the database: the
