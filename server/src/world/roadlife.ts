@@ -9,8 +9,9 @@
        or brigands met on a road), a ship due in port, or a line of the town's own;
      · encounters: once a second every living character on wild ground (the cell's code in the grid, not protected, not in a pocket)
        rolls its cell for the current slot (RL.encRoll: a hash of cell and slot, no dice stream), once per cell and slot in the realm.
-       People (pilgrims, a pedlar, a lost traveller) are folk who walk straight for the nearest town's shrine or market (RL.stepToward
-       on the realm's collision), saying their lines in earshot; herds, packs and brigands are creatures of the enc:<type> spawners
+       People (pilgrims, a pedlar, a lost traveller) are folk who walk to the nearest town's shrine or market on a tile path (the
+       townsfolk's search and ground, RoadNav; 2026-12-14: walking straight with a sidestep, RL.stepToward, they pinned themselves
+       against Abeerdoom's cemetery fence and any wall between them and the goal), saying their lines in earshot; herds, packs and brigands are creatures of the enc:<type> spawners
        (server/data/population.json, never filling by themselves, never saved). An encounter lasts RL.ENC.life seconds and goes once
        nobody can see it (a beast still hunting someone stays until it is done).
    Nothing is saved: the bards follow the clock, the news and the passers-by are the session's (rule 7 of docs/server/LIVING_WORLD.md
@@ -18,7 +19,8 @@
 import COL = require('../../../shared/collision');
 import MV = require('../../../shared/movement');
 import RL = require('../../../shared/roadlife');
-import { newFolk, type Folk, type FolkData, type Spot } from './townsfolk';
+import { newFolk, smooth, type Folk, type FolkData, type Spot, type Ground } from './townsfolk';
+import type { SimApi, SimSearch } from '../../../shared/game-rules-adapter';
 import type { Creature } from './creatures';
 
 export interface RoadTown { n: string; market: Spot; shrine: Spot; crier: Spot | null }
@@ -38,7 +40,8 @@ export interface RoadHost {
   shout?(realmId: string, c: Creature, text: string): void;   // a creature's line overhead (the raids' say)
   names?(): Record<string, string>;   // species' names (the news of a pack)
 }
-export const ROAD = { walk: .45, seenR: 30, farR: 90, cap: 3, bardHear: 16, leaveEvery: 10, aroundR: 60 };   // leaveEvery: ticks between an old encounter's leave tests; aroundR: an encounter this near a character is one of its ROAD.cap
+export const ROAD = { budget: 1500, retryS: 8, tries: 3, arrive: .35, there: 1.2, stuckS: 1.5, maxNodes: 120000, bigNodes: 400000, pad: 40, bigPad: 130,   // the passers-by's walk (RoadNav)
+  walk: .45, seenR: 30, farR: 90, cap: 3, bardHear: 16, leaveEvery: 10, aroundR: 60 };   // leaveEvery: ticks between an old encounter's leave tests; aroundR: an encounter this near a character is one of its ROAD.cap
 const r2 = (v: number) => Math.round(v * 100) / 100;
 
 /* the exported data: ours, but a hand edit or a bad export must stop the boot, not walk a bard into the sea */
@@ -57,7 +60,10 @@ export function checkRoadlife(d: any): RoadlifeData | null {
 
 interface Bard { f: Folk; b: (typeof RL.BARDS)[number]; said: number; phase: string }
 interface Crier { f: Folk; town: string; said: number }
-interface Member { f?: Folk; c?: Creature; i: number; said: number }
+interface Walk { gx: number; gy: number; path: number[][] | null; wi: number; search: SimSearch | null; big: boolean; prog: { t: number; d: number }; stuck: number; replans: number; replanD: number; tries: number; retryAt: number; done: boolean }
+interface Member { f?: Folk; c?: Creature; i: number; said: number; w?: Walk }
+/* the tile search a passer-by walks on: the townsfolk's ground (standable tiles and free steps, every door open) and the game's search */
+export interface RoadNav { G: Ground; SIM: SimApi }
 interface Encounter { kind: string; seed: string; t0: number; chk?: number; town: string | null; goal: Spot | null; walk: boolean; shout: boolean; members: Member[] }
 
 export class Roadlife {
@@ -69,9 +75,10 @@ export class Roadlife {
   readonly byNid = new Map<number, Folk>();
   private rolled = new Map<string, number>();
   private tick = 0;
-  stats = { rolls: 0, encounters: 0, people: 0, beasts: 0, gone: 0, calls: 0, songs: 0, news: 0, lines: 0 };
+  private left = 0;   // this tick's search nodes (ROAD.budget)
+  stats = { rolls: 0, searches: 0, navFailed: 0, encounters: 0, people: 0, beasts: 0, gone: 0, calls: 0, songs: 0, news: 0, lines: 0 };
 
-  constructor(readonly realmId: string, readonly data: RoadlifeData, private host: RoadHost, private walk: number) {
+  constructor(readonly realmId: string, readonly data: RoadlifeData, private host: RoadHost, private walk: number, private nav: RoadNav | null = null) {
     for (const t in data.towns) {
       const T = data.towns[t], name = RL.CRIERS[t as keyof typeof RL.CRIERS]; if (!T.crier || !name) continue;
       const f = this.body({ id: 'crier:' + t, name, role: 'crier', prof: 'crier', town: t, home: T.crier, blocks: [] }, 'cry');
@@ -113,7 +120,7 @@ export class Roadlife {
 
   /* one 50 ms tick: the bards walk, the passers-by walk; once a second the calls, the songs and the encounter rolls */
   step(dt: number) {
-    this.tick++; for (const f of this.byNid.values()) f.changed = false;
+    this.tick++; this.left = ROAD.budget; for (const f of this.byNid.values()) f.changed = false;
     const h = this.absH();
     for (const B of this.bards) this.moveBard(B, h, dt);
     if (this.enc.length) {   // tick cost: the characters are read once a tick for every encounter, not once per encounter and member
@@ -205,13 +212,60 @@ export class Roadlife {
       const k = Math.floor(now / RL.ENC.every) + m.i * 3;
       if (d < RL.ENC.hear && k !== m.said && (m.i === 0 || k % 2)) { m.said = k;
         this.say(f, RL.personLine(f.d.role === 'pilgrim' ? 'pilgrim' : f.d.role === 'pedlar' ? 'pedlar' : 'traveller', Math.floor(now / RL.ENC.every), E.seed + m.i, { town: this.townName(E.town || ''), rumour: news ? RL.newsLine(news, this.townName)!.replace(/^Hear ye! /, '') : 'Wolves are thick this year, they say.' })); }
-      if (E.walk && E.goal) {
-        const q = RL.stepToward((x, y) => COL.canStand(w, x, y), f.s.x, f.s.y, E.goal[0] + (m.i % 2 ? .9 : -.9) * m.i, E.goal[1] + .7 * m.i, this.walk * ROAD.walk * dt);
-        if (q) { f.s.sect = MV.facing(f.s.sect, q[0] - f.s.x, q[1] - f.s.y) ?? f.s.sect; f.speed = r2(Math.hypot(q[0] - f.s.x, q[1] - f.s.y) / Math.max(dt, 1e-6)); f.s.x = q[0]; f.s.y = q[1]; f.changed = true; this.host.place(f); } else f.speed = 0;
-      } else f.speed = 0;
+      if (E.walk && E.goal) this.walkTo(m, E.goal[0] + (m.i % 2 ? .9 : -.9) * m.i, E.goal[1] + .7 * m.i, dt, w);
+      else f.speed = 0;
       if (f.speed !== sp) f.changed = true;
     }
     return true;
   }
+  /* a passer-by's walk (game.js navTo / navStep, as the townsfolk's walkStep): a path from the search, followed waypoint by waypoint;
+     no ground gained for ROAD.stuckS: sidestep, twice: plan again (a fourth re-plan without reaching a waypoint, or four stuck
+     checks, or a failed search: stop, and try again ROAD.retryS later); after ROAD.tries failures they stand where they are (they
+     leave once nobody sees them). Without a RoadNav (a bare test host) they step straight, as before. */
+  private walkTo(m: Member, gx: number, gy: number, dt: number, w: COL.World) {
+    const f = m.f!, now = this.host.now();
+    if (!this.nav) {
+      const q = RL.stepToward((x, y) => COL.canStand(w, x, y), f.s.x, f.s.y, gx, gy, this.walk * ROAD.walk * dt);
+      if (q) { f.s.sect = MV.facing(f.s.sect, q[0] - f.s.x, q[1] - f.s.y) ?? f.s.sect; f.speed = r2(Math.hypot(q[0] - f.s.x, q[1] - f.s.y) / Math.max(dt, 1e-6)); f.s.x = q[0]; f.s.y = q[1]; f.changed = true; this.host.place(f); } else f.speed = 0;
+      return;
+    }
+    let W = m.w; if (!W || W.gx !== gx || W.gy !== gy) W = m.w = { gx, gy, path: null, wi: 1, search: null, big: false, prog: { t: now, d: Infinity }, stuck: 0, replans: 0, replanD: Infinity, tries: 0, retryAt: 0, done: false };
+    f.speed = 0;
+    if (W.done || W.tries >= ROAD.tries || now < W.retryAt) return;
+    if (Math.hypot(gx - f.s.x, gy - f.s.y) < ROAD.there) { W.done = true; return; }
+    if (!W.path && !W.search) this.plan(W, f);
+    if (W.search) {
+      let st = W.search.status;
+      while (st === 'running' && this.left > 0) { const b = W.search.expanded; st = W.search.step(Math.min(200, this.left)); this.left -= Math.max(1, W.search.expanded - b); }
+      if (st === 'running') return;
+      if (st === 'found') { const p = smooth(W.search.path!, this.nav.G.clear).map(([x, y]) => [x + .5, y + .5]); p.unshift([f.s.x, f.s.y]); p.push([gx, gy]); W.path = p; W.wi = 1; W.search = null; W.prog = { t: now, d: Infinity }; }
+      else { W.search = null; if (!W.big) { W.big = true; this.plan(W, f); return; } this.walkFails(W, now); return; }
+    }
+    const path = W.path!; if (W.wi >= path.length) { W.done = true; return; }
+    const [tx, ty] = path[W.wi], dx = tx - f.s.x, dy = ty - f.s.y, l = Math.hypot(dx, dy);
+    if (l < ROAD.arrive) { const nx = path[W.wi + 1]; if (!nx || l < .05 || this.nav.G.free(f.s.x, f.s.y, nx[0], nx[1])) { W.wi++; W.prog = { t: now, d: Infinity }; W.stuck = 0; return; } }   // a new waypoint once the way on is clear (no clipping the corner), progress measured afresh
+    const sp = Math.min(l, this.walk * ROAD.walk * MV.MOVE_SCALE * dt), x0 = f.s.x, y0 = f.s.y;
+    let moved = COL.moveBy(w, f.s, dx / l * sp, dy / l * sp);
+    if (moved < sp * .3) { const side = W.stuck % 2 ? 1 : -1; moved += COL.moveBy(w, f.s, -side * dy / l * sp, side * dx / l * sp); }   // slide round whatever stands there
+    f.speed = r2(moved / Math.max(dt, 1e-6)); if (f.s.x !== x0 || f.s.y !== y0) { f.s.sect = MV.facing(f.s.sect, dx, dy) ?? f.s.sect; f.changed = true; this.host.place(f); }
+    const dw = Math.hypot(tx - f.s.x, ty - f.s.y);
+    if (now - W.prog.t >= ROAD.stuckS) {
+      if (!(dw < W.prog.d - .3)) { W.stuck++; W.prog.t = now;
+        if (W.stuck === 2) {   // game.js navReplanLoop: a re-plan that has not brought them a metre nearer the goal than the last is a loop; the fourth gives up
+          const d = Math.hypot(gx - f.s.x, gy - f.s.y); W.replans = d > W.replanD - 1 ? W.replans + 1 : 0; W.replanD = Math.min(W.replanD, d);
+          if (W.replans > 3) return this.walkFails(W, now); this.plan(W, f); }
+        else if (W.stuck >= 4) return this.walkFails(W, now);
+      } else { W.stuck = 0; W.prog = { t: now, d: dw }; }
+    }
+  }
+  private plan(W: Walk, f: Folk) {
+    const G = this.nav!.G, [sx, sy] = G.snap(f.s.x, f.s.y), [gx, gy] = G.snap(W.gx, W.gy);
+    W.path = null; W.search = null; W.wi = 1; W.prog = { t: this.host.now(), d: Infinity };
+    if (G.free(f.s.x, f.s.y, W.gx, W.gy)) { W.path = [[f.s.x, f.s.y], [W.gx, W.gy]]; return; }
+    const pad = W.big ? ROAD.bigPad : ROAD.pad, Wd = G.w.W, Hd = G.w.H; this.stats.searches++;
+    W.search = this.nav!.SIM.newSearch({ sx, sy, gx, gy, passable: G.passable, canStep: G.canStep, minCost: 1, maxNodes: W.big ? ROAD.bigNodes : ROAD.maxNodes, goalR: 1.5,
+      bounds: [Math.max(0, Math.min(sx, gx) - pad), Math.max(0, Math.min(sy, gy) - pad), Math.min(Wd - 1, Math.max(sx, gx) + pad), Math.min(Hd - 1, Math.max(sy, gy) + pad)] });
+  }
+  private walkFails(W: Walk, now: number) { this.stats.navFailed++; W.tries++; W.retryAt = now + ROAD.retryS; W.path = null; W.search = null; W.big = false; W.stuck = 0; W.replans = 0; W.replanD = Infinity; }
   snapshot() { return { bards: this.bards.map(B => ({ id: B.b.id, x: r2(B.f.s.x), y: r2(B.f.s.y), phase: B.phase })), criers: this.criers.length, enc: this.enc.map(E => ({ kind: E.kind, n: E.members.length })), news: this.news.slice(-5), stats: this.stats }; }
 }

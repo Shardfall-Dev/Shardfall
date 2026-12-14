@@ -18,7 +18,7 @@
    it all out. */
 const RL = SF_ROADLIFE;
 const RLG = { on: !/[?&#]roadlife=off\b/.test(location.search + location.hash), bards: [], criers: [], enc: [], rolled: new Map(), roads: {}, jobs: [], grid: null,
-  news: [], bus: null, unsub: [], thinkAt: 0, stats: { rolls: 0, encounters: 0, people: 0, beasts: 0, gone: 0, calls: 0, songs: 0, news: 0 } };
+  news: [], bus: null, unsub: [], thinkAt: 0, hold: false /* tests: encounters never leave */, stats: { rolls: 0, encounters: 0, people: 0, beasts: 0, gone: 0, calls: 0, songs: 0, news: 0 } };
 const RL_TOWNS = ['abeerdoom', 'mynoc', 'vespar', 'skara', 'moonglen', 'quay', 'southwatch'];
 function rlTownName(id) { if (id === 'quay') return 'the Quay'; const s = SHRINES.find(o => o.id === id); return s ? s.n.replace(/ shrine$/, '') : id; }
 const rlAbsH = () => RL.absHours(WS.clock.dayAt(GT), WS.clock.hourAt(GT));
@@ -186,24 +186,40 @@ const rlSeen = e => P && Math.hypot(P.x - e.x, P.y - e.y) < 30;
 function rlEncTick(E, dt) {
   const alive = E.members.filter(e => !e.gone && !e.dead && !e.npcDead && e.hp > 0); E.members = alive;
   const over = GT - E.t0 > RL.ENC.life, far = alive.every(e => !P || Math.hypot(P.x - e.x, P.y - e.y) > 90);
-  if (!alive.length || ((over || far) && !alive.some(rlSeen) && !alive.some(e => e.target === P || e.state === 'stalk' || e.state === 'tele'))) {
+  if (!alive.length || (!RLG.hold && (over || far) && !alive.some(rlSeen) && !alive.some(e => e.target === P || e.state === 'stalk' || e.state === 'tele'))) {
     for (const e of alive) rmEnt(e); RLG.stats.gone++; return false;
   }
   const lead = alive[0];
   if (E.kind === 'bandits' && !E.shout && P && Math.hypot(P.x - lead.x, P.y - lead.y) < 12) { E.shout = true; say(lead, RL.pickOf(RL.BANDIT_LINES, E.seed), 3); }
   for (const e of alive) {
-    if (e.kind !== 'npc' || e.downed) continue;
+    if (e.kind !== 'npc') continue; if (e.downed) { if (e.nav) { e.nav = null; e.speed = 0; } continue; }   // knocked down: no walking on
     const near = P && !P.ghost && Math.hypot(P.x - e.x, P.y - e.y);
     if (E.kind === 'lost' && !E.walk && near < 6) { E.walk = true; if (E.town) { const G = lifeTownGeo(E.town); E.goal = { x: G.market.x, y: G.market.y }; } }
     const k = Math.floor(GT / RL.ENC.every) + e.rl.i * 3;
     if (near < RL.ENC.hear && k !== e.rl.said && (e.rl.i === 0 || k % 2)) { e.rl.said = k; const n = RLG.news[RLG.news.length - 1];
       say(e, RL.personLine(e.rl.tag, Math.floor(GT / RL.ENC.every), E.seed + e.rl.i, { town: rlTownName(E.town), rumour: n ? RL.newsLine(n, rlTownName).replace(/^Hear ye! /, '') : 'Wolves are thick this year, they say.' }), 4); }
-    if (E.walk && E.goal && !(e.hitT && GT - e.hitT < 6)) {
-      const s = SF.WALK * .45 * MOVE_SCALE * dt, q = RL.stepToward((x, y) => canStand(e, x, y), e.x, e.y, E.goal.x + (e.rl.i % 2 ? .9 : -.9) * e.rl.i, E.goal.y + .7 * e.rl.i, s);
-      if (q) { updateFacing(e, q[0] - e.x, q[1] - e.y); e.speed = Math.hypot(q[0] - e.x, q[1] - e.y) / Math.max(dt, 1e-6); e.x = q[0]; e.y = q[1]; } else e.speed = 0;
-    } else e.speed = 0;
+    rlWalk(e, E);
   }
   return true;
+}
+/* a passer-by's walk to the shrine or market: on the navigator (navTo, its legs stepped by townTick through the civilian controller),
+   not straight at the goal. 2026-12-14 (owner's report): walking straight with a 45° or 90° sidestep, pilgrims bound for Abeerdoom's
+   shrine pressed against the cemetery's iron fence, and any wall, river or building between them and the goal held them for good.
+   Struck, they stop for a moment (6 s); a walk that fails is tried again after RL_RETRY s, and after RL_TRIES failures they stand
+   where they are (they leave once nobody sees them). */
+const RL_RETRY = 8, RL_TRIES = 3, RL_DIRECT = 320;
+function rlWalk(e, E) {
+  const r = e.rl, hit = e.hitT && GT - e.hitT < 6;
+  if (!E.walk || !E.goal || hit || r.tries >= RL_TRIES) { if (e.nav && e.nav.rl) { e.nav = null; e.speed = 0; } if (!e.nav) e.speed = 0; return; }
+  const gx = E.goal.x + (r.i % 2 ? .9 : -.9) * r.i, gy = E.goal.y + .7 * r.i, n = e.nav;
+  if (n && n.rl && n.state === 'moving' && n.goal.x === gx && n.goal.y === gy) return;   // under way (townTick steps it)
+  if (n && n.rl && n.state === 'done' && n.goal.x === gx && n.goal.y === gy) { e.speed = 0; return; }   // there
+  if (n && n.rl && n.state === 'failed') { r.tries = (r.tries || 0) + 1; r.why = n.reason; r.retryAt = GT + RL_RETRY; e.nav = null; RLG.stats.navFailed = (RLG.stats.navFailed || 0) + 1; }
+  if (GT < (r.retryAt || 0)) { e.speed = 0; return; }
+  /* within RL_DIRECT m one wide search in the background lane (the travel graph's moongates and ferries are no pilgrim's way into
+     the town they can see); further, or if that fails, the travel graph */
+  const far = Math.hypot(gx - e.x, gy - e.y) > RL_DIRECT || r.tries > 0;
+  navTo(e, gx, gy, far ? { speed: SF.WALK * .45, name: E.kind === 'pilgrims' ? 'shrine' : 'market' } : { direct: true, pad: 130, maxNodes: 300000, low: true, speed: SF.WALK * .45, name: E.kind === 'pilgrims' ? 'shrine' : 'market' }).rl = true;
 }
 /* one step of the whole: the roads' searches, the bards and criers, once a second the encounter roll and the news */
 function rlTick(dt) {
