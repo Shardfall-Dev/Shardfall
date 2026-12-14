@@ -245,7 +245,7 @@ decorations that nobody makes and no keeper sells, offline and online.
 - Tests: `tests/server/unit/rares.test.ts`, `tests/housing-smoke/rares.py` (in `tests/housing-smoke/run.py`);
   `tests/backpack-smoke/icons.py` expects v1.0.10 / 345 icons. Player wiki: Rares under Coming soon.
 
-## vNEXT — Bank: take part of a stack out
+## v0.306 — Bank: take part of a stack out
 
 Issue #492 (found by the 30-game-day economy sim, PR #508): the bank merged stacks and gave back only a whole stack, so a stack
 heavier than the backpack could carry (three ore deliveries from contracts and work orders) could never be taken out.
