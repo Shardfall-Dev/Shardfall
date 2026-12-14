@@ -95,9 +95,9 @@ function gmiRows(f) {
   }
   const w = SF.weaponOf(it);
   if (w) {
-    const bonus = (SF.SK && SF.SK.magicDmg ? SF.SK.magicDmg(it) : 0) + (SF.METAL_DMG[SF.matOf(it)] || 0);
-    const at = roll => SF.rawDamage({ roll, bonus, quality: it.quality, cond: it.cond, maxc: it.maxc, tactics: sk('tactics'), anatomy: sk('anatomy'), str: P.str }).value;
-    const pure = roll => Math.max(0, roll + (SF.QUALITY_DMG[it.quality] || 0) + bonus);
+    const gear = SF.gearPct(it);   // v2: material and magic level, shares of the roll
+    const at = roll => SF.rawDamage({ roll, gear, quality: it.quality, cond: it.cond, maxc: it.maxc, tactics: sk('tactics'), anatomy: sk('anatomy'), str: P.str }).value;
+    const pure = roll => Math.max(0, Math.round(roll * (1 + (SF.QUALITY_PCT[it.quality] || 0) + gear) * 10) / 10);
     rows.push(['Damage', `base ${w.dmg[0]}–${w.dmg[1]} · item ${pure(w.dmg[0])}–${pure(w.dmg[1])} · you ${f1(at(w.dmg[0]))}–${f1(at(w.dmg[1]))} before armour`]);
     rows.push(['Weapon', `${SF.SKILL[w.skill] ? SF.SKILL[w.skill].n : w.skill} · ${w.two ? 'two-handed' : 'one-handed'} · ${w.int.toFixed(1)} s${w.proc && SF.PROC && SF.PROC.DEFS[w.proc] ? ' · automatic: ' + SF.PROC.DEFS[w.proc].n : ''}`]);
   }

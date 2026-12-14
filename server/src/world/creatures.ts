@@ -154,7 +154,7 @@ export interface Creature {
   hp: number; max: number; speed: number; changed: boolean; cell: number; slot: number;
   state: CreatureState; act: string; target: number; threat: number; fleeUntil: number; fleeT0: number; preyTired: number;
   crowd?: MV.CrowdState;   // crowd steering (townsfolk.ts crowdDir), never saved
-  chaseNav?: { clear: boolean; clearAt: number; path: number[][] | null; wi: number; gx: number; gy: number; planAt: number; failT: number; seenAt: number; sp: { t: number; x: number; y: number } | null };   // game.js monChaseStep (never saved)
+  chaseNav?: { clear: boolean; clearAt: number; path: number[][] | null; wi: number; gx: number; gy: number; planAt: number; failT: number; seenAt: number; sp: { t: number; x: number; y: number } | null; stalls?: number };   // game.js monChaseStep (never saved)
   wx: number; wy: number; wt: number; wStuck: number; thinkAt: number; leader: Creature | null; seenAt: number; why: string;
   st: number; lastHurt: number; ward: number; fleeDone: boolean; dead: boolean;
   /* MP-05-09 (game.js aiMon): the attack being wound up (a blow, a boss's area slam, a boss's bolt), where a bolt is aimed, when a
@@ -347,12 +347,14 @@ export class Population {
   /* a chase (2026-12-14, game.js monChaseStep): straight at the quarry, as before; once that gets it nowhere for half a second (a
      fence, a wall or a building between them), round it on a short tile path (the townsfolk's ground, this creature's footing), planned again as the
      quarry moves; a quarry it cannot reach within the box is given up after CHASE.giveUp s (-1: it goes home) */
-  private chaseTo(c: Creature, tx: number, ty: number, spd: number): number {
+  private chaseTo(c: Creature, tx: number, ty: number, spd: number, wild = false): number {
     const C = c.chaseNav || (c.chaseNav = { clear: true, clearAt: 0, path: null, wi: 1, gx: 0, gy: 0, planAt: 0, failT: 0, seenAt: this.t, sp: null });
     if (!C.clear && this.t >= C.clearAt) { C.clearAt = this.t + CHASE.recheck; C.clear = this.freeFor(c, c.s.x, c.s.y, tx, ty); }   // routing: straight again once the line is clear
     if (C.clear) { C.path = null; C.failT = 0; const mv = this.stepTo(c, tx, ty, spd);
       if (!C.sp) C.sp = { t: this.t, x: c.s.x, y: c.s.y };
-      else if (this.t - C.sp.t >= .5) { if (Math.hypot(c.s.x - C.sp.x, c.s.y - C.sp.y) < spd * MOVE_SCALE * .12) { C.clear = false; C.clearAt = this.t + 2; } C.sp = null; }   // straight but not getting on (a fence, a wall): route, for 2 s at least (open ground costs no line test)
+      else if (this.t - C.sp.t >= .5) { const stuck = Math.hypot(c.s.x - C.sp.x, c.s.y - C.sp.y) < spd * MOVE_SCALE * .12; C.sp = null;
+        if (stuck && wild) { if ((C.stalls = (C.stalls || 0) + 1) >= 4) { C.stalls = 0; return -1; } }   // a hunt of another creature: no search, it gives up after 2 s held (game.js)
+        else if (stuck) { C.clear = false; C.clearAt = this.t + 2; } else C.stalls = 0; }   // straight but not getting on (a fence, a wall): route, for 2 s at least (open ground costs no line test)
       return mv; }
     if (this.t >= C.planAt && (!C.path || Math.hypot(C.gx - tx, C.gy - ty) > CHASE.moved) && this.chasePlans < CHASE.perTick) {
       C.planAt = this.t + CHASE.replan; C.gx = tx; C.gy = ty; C.wi = 1; C.path = this.pathFor(c, tx, ty); this.chasePlans++;
@@ -673,7 +675,7 @@ export class Population {
           c.state = 'tele'; c.st = this.t; c.mode = d.aoe && !wild && !folk ? 'aoe' : 'melee'; c.aim = { x: p.s.x, y: p.s.y }; this.face(c, p.s.x, p.s.y); c.act = 'winding up';
           this.host.event(this.realmId, c.s.x, c.s.y, c.mode === 'aoe' ? { k: 'tele', a: c.nid, t: p.nid, dur: d.tele || .6, mode: 'aoe', r: d.aoe } : { k: 'tele', a: c.nid, t: p.nid, dur: d.tele || .6 }); break;
         }
-        if (this.chaseTo(c, p.s.x, p.s.y, d.speed) < 0) { c.state = 'return'; c.target = 0; c.chaseNav = undefined; c.why = 'no way to its quarry'; break; }
+        if (this.chaseTo(c, p.s.x, p.s.y, d.speed, !!wild) < 0) { c.state = 'return'; c.target = 0; c.chaseNav = undefined; c.why = 'no way to its quarry'; break; }
         c.act = 'chasing'; break;
       }
       case 'tele': {

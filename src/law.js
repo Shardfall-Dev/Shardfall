@@ -61,6 +61,7 @@ function lawAggress(a, v) {
   if (!a || !v || a === v || !lawHuman(v)) return null; const who = lawResponsible(a); if (!who || who === v) return null;
   const owner = who !== a ? aidOf(who) : null, before = notoOf(who);
   const r = LAW.aggress(aidOf(a), aidOf(v), GT, { owner, region: lawRegion(v.x, v.y) }); if (!r) return null;
+  if (who === P && typeof disguiseEnd === 'function') disguiseEnd('attack');   // SBX-6: a kit's disguise slips as you strike a person
   if (r.fresh) simEmit('AggressionRecorded', { actor: aidOf(a), target: aidOf(v), x: v.x, y: v.y, detail: { lawful: r.rec.lawful, selfDefence: r.rec.selfDefence, owner, region: r.rec.region } });
   if (r.crime && r.fresh) lawCrimeDone(who, v, 'assault', before);
   return r;
@@ -89,7 +90,7 @@ function lawWitness(off, victim, what) {
     if (w !== victim && (d > LAW_WITNESS || !los(w, off))) continue;
     seen.push(w); const L = w.life;
     if (L && !L.mem.knows('saw a crime by', id)) { LAWF.witnessed++; simEmit('CrimeWitnessed', { actor: aidOf(w), target: id, victim: aidOf(victim), crime: what, x: w.x, y: w.y }); }
-    if (L) L.mem.note(GT, 'saw a crime by', id, { x: Math.round(off.x), y: Math.round(off.y) }, 120);
+    if (L) { const m = L.mem.note(GT, 'saw a crime by', id, { x: Math.round(off.x), y: Math.round(off.y) }, 120); if (off === P && m) m.face = lawFace(); }   // SBX-6: the face they saw
     if (w.npcFight.fights) { if ((!w.foe || !fighterAlive(w.foe)) && lawGuardTarget(w, off) && npcInJurisdiction(w, off, 0)) npcEngage(w, off, 'saw ' + (off === P ? 'you' : off.name) + (what === 'theft' ? ' steal' : what === 'looting' ? ' loot a body' : ' attack ' + (w === victim ? 'him' : (victim.name || 'someone').split(',')[0]))); }
     else if (w === victim || d < LAW_WITNESS * .7) npcFlee(w, off, what);
   }
@@ -129,6 +130,8 @@ function lawRestoredLoss() {
   const frac = SF_LAW.statLoss(LAW.counts(aidOf(P), GT).short); if (!frac) return 0;
   SF_LAW.applyStatLoss(P, frac); log(SF_LAW.LINES.loss(frac), '#ff6a5a'); return frac;
 }
+/* SBX-6: the face you wear now ('own', or the borrowed name of a disguise or Veiled Identity): a witness knows you again only by it */
+function lawFace() { const d = P && P.mg && P.mg.disguise; return d && d.until > GT ? 'd:' + d.name : 'own'; }
 /* ---------- townsfolk who will not deal with you (talk calls this first) ---------- */
 function lawRefuses(n) {
   if (!n || P.ghost || n.role === 'outlaw') return false;
@@ -138,7 +141,7 @@ function lawRefuses(n) {
   const id = aidOf(P), L = n.life;
   let line = null;
   if (notoOf(P) === 'murderer') line = n.life.prof === 'guard' ? 'You will hang for what you have done!' : pick(['I will not deal with a murderer!', 'Stay away from me, killer!', 'Murderer! Guards!']);
-  else if (L.mem.recent().some(r => (r.what === 'saw a crime by' || r.what === 'murdered by') && r.who === id && GT - r.t < LAW_GRUDGE)) line = pick(['I saw what you did. Keep away from me.', 'Not you. Go away.', 'I have nothing to say to a criminal.']);
+  else if (L.mem.recent().some(r => (r.what === 'saw a crime by' || r.what === 'murdered by') && r.who === id && GT - r.t < LAW_GRUDGE && (r.face || 'own') === lawFace())) line = pick(['I saw what you did. Keep away from me.', 'Not you. Go away.', 'I have nothing to say to a criminal.']);   // SBX-6: a new face is not known
   if (!line) return false; LAWF.refusals++; say(n, line); return true;
 }
 

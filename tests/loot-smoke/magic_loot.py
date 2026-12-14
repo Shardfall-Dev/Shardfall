@@ -58,7 +58,7 @@ with sync_playwright() as p:
   pg.wait_for_timeout(200)
   pg.evaluate("() => __SF.ACT.baginspect({ u: window.__k.uid })"); pg.wait_for_timeout(200)
   card = pg.evaluate("() => { const c = document.querySelector('#ipop'); return c && !c.hidden ? c.innerText : null; }")
-  check(card and 'Damage +5 (rending)' in card and 'Durability +40 % (seasoned)' in card and 'Brutebane' in card, 'the item card shows the properties in Shardfall\'s names', card)
+  check(card and 'Damage +15 % (rending)' in card and 'Durability +40 % (seasoned)' in card and 'Brutebane' in card, 'the item card shows the properties in Shardfall\'s names', card)
   pg.evaluate("() => { const c = document.querySelector('#ipop .ipx'); if (c) c.click(); }"); pg.wait_for_timeout(100)
   pg.evaluate("() => __SF.ACT.baginspect({ u: window.__w.uid })"); pg.wait_for_timeout(200)
   use = pg.evaluate("() => { const b = document.querySelector('#ipop [data-a=mcharm]'); return b && b.textContent; }")

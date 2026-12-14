@@ -55,6 +55,12 @@ with sync_playwright() as p:
   check(any('cleared' in l for l in cr['lines']) and 'camp' in cr['news'], 'and the news of a cleared camp, off the world\'s event bus', cr['lines'])
   check(len(cr['sung']) >= 2, 'Merrow Quill sings in earshot: ' + ' | '.join(cr['sung'][:2]), cr)
   check(bool(cr['talk']), 'talking to the crier gives the latest news: ' + str(cr['talk']))
+  # QA III #506 (J): a facing is not a floor. A listener hears a crier or a bard whichever way either of them faces (as on the server)
+  fc = pg.evaluate("""() => { const S = __SF, P = S.P, e = S.RLG.criers.find(o => o.rl.crier === 'abeerdoom'), out = [];
+    S.WS.clock.setHour(S.GT, 11); for (const [es, ps] of [[0, 4], [2, 6], [5, 1], [3, 3]]) { P.x = e.x + 2.5; P.y = e.y + 2; e.say = null; e.rl.said = -1; e.sect = es; P.sect = ps;
+      S.RLG.criers.forEach(o => { if (o !== e) o.rl.said = Math.floor(S.GT / S.RL.CRY.every); }); S.update(.05); out.push(!!(e.say && e.say.t)); }
+    return out }""")
+  check(all(fc), 'the crier is heard whichever way he and the listener face (%d of %d facings)' % (sum(fc), len(fc)), fc)
   if shots:
     os.makedirs(shots, exist_ok=True)
     pg.evaluate("() => { const S = __SF, P = S.P, e = S.RLG.criers.find(o => o.rl.crier === 'abeerdoom'); S.WS.clock.setHour(S.GT, 11); P.x = e.x + 2.5; P.y = e.y + 2; S.update(.05); e.rl.said = -1; S.RLG.criers.forEach(o => o.rl.said = Math.floor(S.GT / S.RL.CRY.every)); e.rl.said = -1; S.update(.05); S.render && S.render(); }")
