@@ -202,7 +202,7 @@ Progress saves to the browser's local storage. If a save cannot be read, the sta
 - `tests/gm-smoke/clips.py` — gear graphics beyond idle (Stage 6b) in Chrome: every weapon, armour set, clip, direction and body through the real renderer; art gaps graded against `tests/gm-smoke/clips_baseline.json`: `python3 tests/gm-smoke/clips.py Shardfall_v0.131.html [chrome] [--shots DIR] [--update-baseline]`
 - `tests/los-smoke/run.py` — line of sight in Chrome through real mouse, touch and key events at desktop and phone sizes: a held spell (at a creature and at the ground), a bow shot, the Attack button's aim assist and the Q target cycle are refused behind a wall and work in the open, with the wall both placed by the test and a real building wall found in the world: `python3 tests/los-smoke/run.py Shardfall_v0.120.html`
 
-## vNEXT — Spell scrolls can be saved, bought and sold online
+## v0.302 — Spell scrolls can be saved, bought and sold online
 
 Found while playing the public-house rune library campaign for issue #492 (campaign D) on the real server and PostgreSQL.
 
@@ -239,7 +239,7 @@ decorations that nobody makes and no keeper sells, offline and online.
 - Tests: `tests/server/unit/rares.test.ts`, `tests/housing-smoke/rares.py` (in `tests/housing-smoke/run.py`);
   `tests/backpack-smoke/icons.py` expects v1.0.10 / 345 icons. Player wiki: Rares under Coming soon.
 
-## vNEXT — Public houses and rune libraries: open your house to everyone, and let visitors travel from your rune tomes
+## v0.302 — Public houses and rune libraries: open your house to everyone, and let visitors travel from your rune tomes
 ## v0.298 — Pet depth and Discordance: control slots, bonded pets that come back, a fourth bard song
 
 Audit 2 rows SBX-14 and SBX-15 (`docs/design/SANDBOX_AUDIT_2.md`), after the era, under our own names (owner, 2026-12-13: later
