@@ -171,13 +171,13 @@ test('hunt journey: take, wrong board, short count, cancel refused while taken, 
   for (const x of [wP2, wH, wH2]) x.close(); await sleep(100); crash(a);
 });
 
-test('bounty journey: only on reds, never on the poster\'s own account, paid once to another account\'s blow, two bounties on one head both pay, a creature\'s kill pays nobody', async () => {
+test('bounty journey: only on reds (an innocent and an unknown name are refused alike), paid once to the killing blow, two bounties on one head both pay, a creature\'s kill pays nobody', async () => {
   const a = await boot(); forceRed(a); const w = W(a);
   const P = await player(a, 'Post', 'quay'), P2 = await player(a, 'Pst2', 'quay'), NEUTRAL = await player(a, 'Good', 'quay');
   const spot = wildSpot(a, { x: keeper(a, 'quay').s.x, y: keeper(a, 'quay').s.y }), next = COL.nearestStand(w.terrain.world, spot.x + .9, spot.y, .3)!;
-  const V = await player(a, 'Vict', 'quay'), VALT = await player(a, 'Valt', 'quay', V.user), K = await player(a, 'Kill', 'quay'), PALT = await player(a, 'Palt', 'quay', P.user);
+  const V = await player(a, 'Vict', 'quay'), K = await player(a, 'Kill', 'quay');
   await where(a, V, spot.x, spot.y); await where(a, K, next.x, next.y);
-  await give(a.db, P.ch.id, 'gold', 3000, 'bank'); await give(a.db, P2.ch.id, 'gold', 3000, 'bank'); await give(a.db, PALT.ch.id, 'gold', 10, 'bank');
+  await give(a.db, P.ch.id, 'gold', 3000, 'bank'); await give(a.db, P2.ch.id, 'gold', 3000, 'bank');
   await a.db.query(`delete from game.items where character_id = $1 and item_def = 'gold'`, [V.ch.id]);   // a murderer's purse would drop with its body (full loot), outside the books checked here
   const s0 = await supply(a.db);
   const wP = await join(a, P), wP2 = await join(a, P2), wV = await join(a, V), wK = await join(a, K), wN = await join(a, NEUTRAL);
@@ -207,8 +207,6 @@ test('bounty journey: only on reds, never on the poster\'s own account, paid onc
   assert.equal(await gold(a.db, K.ch.id), gK + 1200); assert.match(await ccmd(wK, a, 'quay', { op: 'collect' }), /keeps nothing/);
   const s1 = await supply(a.db); assert.equal(s1.total, s0.total - feeOf(500) - feeOf(700)); assert.equal(s1.held, 0);
 
-  /* the target's own account (an alt) may not collect: a bounty on V, V's alt kills V's... the blow of the target's account is no win */
-  const wV2 = wV; void wV2; void VALT; void wN;
   for (const x of [wP, wP2, wV, wK, wN]) x.close(); await sleep(100); crash(a);
 });
 
@@ -338,7 +336,6 @@ test('herald journey: words refused, fees from the bank first, one per town, thr
   assert.equal(await hcmd(wA, a, 'mynoc', { act: 'cancel', id: mine.id }), 'saved');
   assert.match(await hcmd(wA, a, 'mynoc', { act: 'cancel', id: mine.id }), /lapsed already/, 'a second call-off of the same advert');
   // a lapse: the advert's time runs out, the sweep takes it
-  for (const ad of H.ads) if (ad.who === B.user || true) { /* keep */ }
   const ab = H.ads.find((x: any) => x.by === B.name); ab.exp = Date.now() - 1; HERALD.sweep(H, Date.now());
   assert.ok(!H.ads.some((x: any) => x.id === ab.id), 'a lapsed advert is swept');
   // a Game Master takes one down
