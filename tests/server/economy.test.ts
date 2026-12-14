@@ -9,7 +9,8 @@ import COL = require('../../shared/collision');
 import adapter = require('../../shared/game-rules-adapter');
 import { loadTerrain } from '../../server/src/world/terrain';
 import { loadEconomy } from '../../server/src/world/economy';
-import { startServer, signUp, creation, WsClient, Client, sleep, type TestServer } from './helpers';
+import pg = require('pg');
+import { ADMIN_DB, startServer, signUp, creation, WsClient, Client, sleep, type TestServer } from './helpers';
 
 const ROOT = path.join(__dirname, '..', '..'); const T = loadTerrain(ROOT); const ECO = loadEconomy(ROOT, T.hash); const SF = adapter.load().SF;
 let srv: TestServer;
@@ -94,7 +95,7 @@ test('the bank: part of a stack out of the bank is saved at once, survives a cra
     j.w!.close(); await sleep(200);
   } finally {
     await second?.close().catch(() => { }); await first.close().catch(() => { });
-    const a = new (require('pg').Client)({ connectionString: (await import('./helpers')).ADMIN_DB }); await a.connect(); await a.query(`drop database if exists ${first.dbUrl.replace(/^.*\//, '')} with (force)`); await a.end();
+    const a = new pg.Client({ connectionString: ADMIN_DB }); await a.connect(); await a.query(`drop database if exists ${first.dbUrl.replace(/^.*\//, '')} with (force)`); await a.end();
   }
 });
 
