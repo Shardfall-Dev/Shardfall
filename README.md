@@ -217,6 +217,12 @@ Found while playing the public-house rune library campaign for issue #492 (campa
 
 - The 64 spell scrolls are item kinds named `scroll.01` to `scroll.64`. The online database only accepted item kinds of letters, digits and underscores, so a character who held a scroll could not be saved at all (the server logged "saving items failed" and retried for ever, and whatever else changed in that write stayed unsaved), and a scroll could not be locked down in a house. The protocol also refused to buy or sell any scroll at a shop counter. A migration (`20261214080000_scroll_item_kinds.sql`) now lets an item kind contain a full stop in `game.items` and `game.house_items`, and the protocol's item-kind and contract-item checks accept it. No item is renamed, so old saves and shop stock are unchanged.
 - Regression tests: `tests/server/scroll-persistence.test.ts` (every registered kind passes both database checks and the protocol, and a character holding a scroll is written to `game.items`), `tests/server/library-campaign.test.ts` (public houses and rune libraries: the permission matrix, stale and blocked runes, changes under a visitor mid-cast, containers, ownership, demolition, gates) and `tests/server/library-online.test.ts` (the same on the real server with a restart and a crash).
+## vNEXT — Economy journal: a sale a short shop purse cuts short records what was sold
+
+Found by the 30-game-day sandbox economy simulation (QA #492 Stage 4).
+
+- Online, selling a stack to a shop whose purse could pay for only part of it (D-03) gave the right gold and kept the unsold units in the pack, but the economy journal wrote the whole stack as sold. The journal now writes the units the shop actually bought (`World.counter`, test in `tests/server/unit/economy.test.ts`).
+- `npm run test:economy -- --sandbox` plays the sandbox trades on top of full play: crafters taking and filling work orders with the real crafting, ore delivery contracts, hunts and bounties with escrow, an outlaw killed for a bounty, player vendors in placed houses, regional traders on the live town prices and rares sold through the trade window. It also checks escrow, vendor gold, item ids held twice, rares never lost and ore, bar and work-order counts against the journal every hour (`docs/server/ECONOMY_SIM.md`).
 
 ## v0.300 — Playtest fixes for the sandbox wave
 

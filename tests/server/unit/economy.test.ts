@@ -9,6 +9,7 @@ import P = require('../../../shared/protocol');
 import adapter = require('../../../shared/game-rules-adapter');
 import { loadTerrain } from '../../../server/src/world/terrain';
 import { loadPopulation, worldClock, CLOCK_EPOCH_MS } from '../../../server/src/world/creatures';
+import { Ledger } from '../../../server/src/world/ledger';
 import { loadEconomy, sellPrice, stockOf, ECONOMY, SHORT_PURSE, PART_PURSE } from '../../../server/src/world/economy';
 import { PURSES, pursesSystem } from '../../../server/src/world/purses';
 import { defaultSystems } from '../../../server/src/world/living';
@@ -192,6 +193,24 @@ test('D-03: a shop pays out of its purse: part of a sale when short, nothing whe
   const gus = keeper(w, 'Gus, provisioner'); assert.equal(purses.gold(gus.post.key), PURSES.purse, 'each shop has its own purse');
   const there = w.add({ characterId: 'Realm2', accountId: 'acc-r2', realmId: 'realm-2', info: { characterId: 'Realm2', name: 'R', body: 'male', appearance: {}, title: null, town: 'quay', equip: {} }, position: { x: a.s.x, y: a.s.y }, stam: 50, ctx: MV.ctxFor(SF, trader()), ch: trader(), bound: null } as any);
   void there; assert.equal(w.pursesOf('realm-2')!.gold(k.post.key), PURSES.purse, 'and each realm its own');
+});
+
+/* QA #492 Stage 4 (the 30-game-day sandbox sim's item audit): a sale a short purse cuts down is journaled with the quantity that was
+   sold, not the quantity asked for; the economy journal's item trail then adds up to the pieces that exist */
+test('D-03 + MP-02-04: a sale cut short by the purse journals the units actually sold', () => {
+  const { w } = world(); const L = new Ledger(); w.ledger = L; const { a, k } = beside(w, 'Halfsale', 'Harl, smith');
+  const bars = SF.newItem('ironbar', 500); SF.addItem(a.ch.pack, bars, { kg: 1e9 }); w.inventoryChanged(a, false); L.takeCharacter('Halfsale');
+  const each = sellPrice(SF, ECO, bars)!, can = Math.floor(PURSES.purse / each); assert.ok(can > 0 && can < 500);
+  assert.equal(w.counter('Halfsale', { op: 'sell', at: k.nid, item: bars.sid, qty: 500 }), null);
+  assert.equal(bars.qty, 500 - can, 'the purse bought only part of the stack');
+  const row = L.takeCharacter('Halfsale').find(e => e.op === 'counter.sell')!;
+  assert.deepEqual(row.items.map(m => [m.def, m.qty, m.from]), [['ironbar', can, 'Halfsale']], 'the row moves what was sold');
+  assert.equal(row.gold, can * each);
+  /* the rest sold whole to a fresh purse: the row says every unit of it */
+  w.pursesOf('realm')!.of(k.post.key).g = PURSES.cap; const left = bars.qty;
+  assert.equal(w.counter('Halfsale', { op: 'sell', at: k.nid, item: bars.sid, qty: left }), null);
+  const sold = left - (a.ch.pack.items.includes(bars) ? bars.qty : 0), row2 = L.takeCharacter('Halfsale').find(e => e.op === 'counter.sell')!;
+  assert.deepEqual(row2.items.map(m => [m.def, m.qty]), [['ironbar', sold]]);
 });
 
 test('D-03: purchases fill the purse up to its cap; a drained purse refills by the hour toward its baseline, never past it', () => {
