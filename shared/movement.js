@@ -85,11 +85,13 @@
        left, so they part instead of dancing; once chosen a side is held CROWD.hold s (no flip-flop as the two draw level);
      · the turn eases in and out (CROWD.ease s), so the line of walk bends instead of jerking; facing stays on the path;
      · bodies already overlapping (nearer than CROWD.body) push the walker apart a little (a crowd thins out, never stacks);
+     · the callers leave out whoever stands within CROWD.atGoal of the walker's goal (a guard walking up to his merchant, a
+       customer to a keeper): that one is where it is going, not in its way;
      · the callers step the way round only when it is open (at least CROWD.free of the step made); walled that way (a corridor, a
        stair head), they step straight on, as before, and never pin themselves against a wall to give someone room.
      st is the walker's own small record ({ side, until, off; quiet: the callers' next look when nobody was near, CROWD.quiet s on });
      nothing here draws dice, so offline and online agree. */
-  M.CROWD = { look: 1.4, lookT: 1.1, lookMax: 2.8, pass: .9, body: .5, turn: 1.35, hold: .8, ease: .12, push: 1.2, centre: .12, quiet: .2, free: .8 };
+  M.CROWD = { look: 1.4, lookT: 1.1, lookMax: 2.8, pass: .9, body: .5, turn: 1.35, hold: .8, ease: .12, push: 1.2, centre: .12, quiet: .2, free: .8, atGoal: 1.2 };
   M.crowdLook = spd => Math.min(M.CROWD.lookMax, Math.max(M.CROWD.look, (spd || 0) * M.CROWD.lookT));   // how far ahead a walker looks: about a second of its own walk
   M.crowdSteer = function (st, x, y, dx, dy, buf, n, now, dt, reach, spd) {
     const C = M.CROWD, L0 = M.crowdLook(spd), look = Math.min(L0, reach === undefined ? L0 : reach);

@@ -237,7 +237,7 @@ function navStep(e, dt) {
   if (n.o.doors) { const d = nearDoorTo(e, 1.4); if (d && !d.open && !d.house) {   /* MP-08h-08: never a player's house door */ setDoor(d, true); n.opened.push(d); sndAt('door.' + d.mat + '.open', { x: d.x + .1, y: d.y }, { key: 'door' + d.key }); } }
   const s = Math.min(l, n.o.speed * MOVE_SCALE * dt);
   /* 2026-12-14: round whoever is in the way (crowdDir); not in a doorway (one at a time, above) and not on the last stretch to the goal */
-  let mv = 0; if (!dr && !n.o.noCrowd) { const [ux, uy] = crowdDir(e, dx / l, dy / l, dt, Math.hypot(n.goal.x - e.x, n.goal.y - e.y) - .6, n.o.skip, n.o.speed * MOVE_SCALE, e.kind === 'mon' && e.state === 'chase'); if (ux !== dx / l || uy !== dy / l) { const x0 = e.x, y0 = e.y; mv = moveSplit(e, ux * s, uy * s); if (mv < s * SF_MOVEMENT.CROWD.free) { e.x = x0; e.y = y0; mv = -1; } } else mv = -1; } else mv = -1;   // walled that way round (a corridor, a stair head): straight on, as before
+  let mv = 0; if (!dr && !n.o.noCrowd) { const [ux, uy] = crowdDir(e, dx / l, dy / l, dt, n.goal.x, n.goal.y, n.o.skip, n.o.speed * MOVE_SCALE, e.kind === 'mon' && e.state === 'chase'); if (ux !== dx / l || uy !== dy / l) { const x0 = e.x, y0 = e.y; mv = moveSplit(e, ux * s, uy * s); if (mv < s * SF_MOVEMENT.CROWD.free) { e.x = x0; e.y = y0; mv = -1; } } else mv = -1; } else mv = -1;   // walled that way round (a corridor, a stair head): straight on, as before
   if (mv < 0) mv = moveSplit(e, dx / l * s, dy / l * s);
   if (mv < s * .3) moveSplit(e, (n.stuck % 2 ? 1 : -1) * -dy / l * s, (n.stuck % 2 ? 1 : -1) * dx / l * s);
   e.speed = mv / Math.max(dt, 1e-6); updateFacing(e, dx, dy);
@@ -250,14 +250,14 @@ function navStep(e, dt) {
 }
 /* crowd steering (2026-12-14, shared/movement.js crowdSteer): the people and creatures within CROWD.look of a walker (through the
    spatial index, synced at the start of the step), into one reused buffer, and the way to step round them. `skip`: one body the
-   walker means to reach (a creature's quarry), never stepped round; `beasts`: only creatures and pets (a creature on the hunt minds
+   walker means to reach (a creature's quarry), and whoever stands at the walker's goal (gx, gy; CROWD.atGoal), never stepped round; `beasts`: only creatures and pets (a creature on the hunt minds
    its packmates, not the people it might go for). A walker's crowd record (e.crowd) is never saved. */
 const CROWD_BUF = new Float64Array(64);
-function crowdDir(e, ux, uy, dt, reach, skip, spd, beasts) {
+function crowdDir(e, ux, uy, dt, gx, gy, skip, spd, beasts) {
   const st = e.crowd; if (st && st.quiet !== undefined && GT < st.quiet && !st.off) return [ux, uy];   // nobody was near a moment ago (CROWD.quiet): a lone walker looks a few times a second, not every step
-  let n = 0; ECOS.grid.query(e.x, e.y, SF_MOVEMENT.crowdLook(spd), o => { if (n >= 32 || o === e || o === skip || o.gone || o.hidden || o.dead || o.ghost || (o.kind !== 'mon' && o.kind !== 'pet' && (beasts || (o.kind !== 'npc' && o.kind !== 'player')))) return; CROWD_BUF[2 * n] = o.x; CROWD_BUF[2 * n + 1] = o.y; n++; });
+  let n = 0; ECOS.grid.query(e.x, e.y, SF_MOVEMENT.crowdLook(spd), o => { if (n >= 32 || o === e || o === skip || o.gone || Math.hypot(o.x - gx, o.y - gy) < SF_MOVEMENT.CROWD.atGoal || o.hidden || o.dead || o.ghost || (o.kind !== 'mon' && o.kind !== 'pet' && (beasts || (o.kind !== 'npc' && o.kind !== 'player')))) return; CROWD_BUF[2 * n] = o.x; CROWD_BUF[2 * n + 1] = o.y; n++; });
   if (!n && !(st && st.off)) { if (st) st.quiet = GT + SF_MOVEMENT.CROWD.quiet; else e.crowd = { quiet: GT + SF_MOVEMENT.CROWD.quiet }; return [ux, uy]; }
-  return SF_MOVEMENT.crowdSteer(e.crowd || (e.crowd = {}), e.x, e.y, ux, uy, CROWD_BUF, n, GT, dt, reach, spd);
+  return SF_MOVEMENT.crowdSteer(e.crowd || (e.crowd = {}), e.x, e.y, ux, uy, CROWD_BUF, n, GT, dt, Math.hypot(gx - e.x, gy - e.y) - .6, spd);
 }
 /* a re-plan that has not brought the walker a metre nearer the end of its leg than the last one did is a loop: the new path's
    first stretch counts as progress and clears the stuck count, so a walker that is turned back at the same place every time never

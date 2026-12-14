@@ -256,7 +256,7 @@ export class Roadlife {
     const [tx, ty] = path[W.wi], dx = tx - f.s.x, dy = ty - f.s.y, l = Math.hypot(dx, dy);
     if (l < ROAD.arrive) { const nx = path[W.wi + 1]; if (!nx || l < .05 || this.nav.G.free(f.s.x, f.s.y, nx[0], nx[1])) { W.wi++; W.prog = { t: now, d: Infinity }; W.stuck = 0; return; } }   // a new waypoint once the way on is clear (no clipping the corner), progress measured afresh
     const sp = Math.min(l, this.walk * ROAD.walk * MV.MOVE_SCALE * dt), x0 = f.s.x, y0 = f.s.y;
-    let moved = -1; { const [ux, uy] = crowdDir(this.host.near, this.realmId, f, dx / l, dy / l, dt, now, Math.hypot(gx - f.s.x, gy - f.s.y) - .6, this.walk * ROAD.walk * MV.MOVE_SCALE);   // round whoever is in the way (townsfolk.ts crowdDir)
+    let moved = -1; { const [ux, uy] = crowdDir(this.host.near, this.realmId, f, dx / l, dy / l, dt, now, gx, gy, this.walk * ROAD.walk * MV.MOVE_SCALE);   // round whoever is in the way (townsfolk.ts crowdDir)
       if (ux !== dx / l || uy !== dy / l) { moved = COL.moveBy(w, f.s, ux * sp, uy * sp); if (moved < sp * MV.CROWD.free) { f.s.x = x0; f.s.y = y0; moved = -1; } } }   // walled that way: straight on
     if (moved < 0) moved = COL.moveBy(w, f.s, dx / l * sp, dy / l * sp);
     if (moved < sp * .3) { const side = W.stuck % 2 ? 1 : -1; moved += COL.moveBy(w, f.s, -side * dy / l * sp, side * dx / l * sp); }   // slide round whatever stands there

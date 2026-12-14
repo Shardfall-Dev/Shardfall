@@ -195,17 +195,17 @@ export function newFolk(nid: number, realmId: string, d: FolkData): Folk {
 export interface FolkThreat { nid: number; x: number; y: number }
 /* crowd steering (2026-12-14; shared/movement.js crowdSteer, src/living.js crowdDir): the bodies within CROWD.look of a walker (the
    world's interest grid), into one reused buffer, and the way to step round them. skip: the nid of one body the walker means to reach
-   (a creature's quarry), never stepped round; only: step round that kind of body alone (a creature on the hunt minds its packmates,
+   (a creature's quarry), and whoever stands at the walker's goal (gx, gy; CROWD.atGoal: the one it walks up to), never stepped round; only: step round that kind of body alone (a creature on the hunt minds its packmates,
    not the people it might go for). Townsfolk, the road's passers-by and creatures use it; the record (crowd) is never saved. */
 export interface CrowdBody { nid: number; kind: string; s: { x: number; y: number }; ghost?: boolean; hidden?: boolean; dead?: boolean }
 export type NearFn = (realmId: string, x: number, y: number, r: number, fn: (b: CrowdBody) => void) => void;
 const CROWD_BUF = new Float64Array(64);
-export function crowdDir(near: NearFn | undefined, realmId: string, me: { nid: number; s: { x: number; y: number }; crowd?: MV.CrowdState }, ux: number, uy: number, dt: number, now: number, reach: number, spd: number, skip = -1, only = ''): [number, number] {
+export function crowdDir(near: NearFn | undefined, realmId: string, me: { nid: number; s: { x: number; y: number }; crowd?: MV.CrowdState }, ux: number, uy: number, dt: number, now: number, gx: number, gy: number, spd: number, skip = -1, only = ''): [number, number] {
   if (!near) return [ux, uy];
   const st = me.crowd; if (st && st.quiet !== undefined && now < st.quiet && !st.off) return [ux, uy];   // nobody was near a moment ago (MV.CROWD.quiet): a lone walker looks a few times a second, not every tick
-  let n = 0; near(realmId, me.s.x, me.s.y, MV.crowdLook(spd), b => { if (n >= 32 || b.nid === me.nid || b.nid === skip || b.kind === 'remains' || (only && b.kind !== only) || b.ghost || b.hidden || b.dead) return; CROWD_BUF[2 * n] = b.s.x; CROWD_BUF[2 * n + 1] = b.s.y; n++; });
+  let n = 0; near(realmId, me.s.x, me.s.y, MV.crowdLook(spd), b => { if (n >= 32 || b.nid === me.nid || b.nid === skip || b.kind === 'remains' || Math.hypot(b.s.x - gx, b.s.y - gy) < MV.CROWD.atGoal || (only && b.kind !== only) || b.ghost || b.hidden || b.dead) return; CROWD_BUF[2 * n] = b.s.x; CROWD_BUF[2 * n + 1] = b.s.y; n++; });
   if (!n && !(st && st.off)) { if (st) st.quiet = now + MV.CROWD.quiet; else me.crowd = { quiet: now + MV.CROWD.quiet }; return [ux, uy]; }
-  return MV.crowdSteer(me.crowd || (me.crowd = {}), me.s.x, me.s.y, ux, uy, CROWD_BUF, n, now, dt, reach, spd);
+  return MV.crowdSteer(me.crowd || (me.crowd = {}), me.s.x, me.s.y, ux, uy, CROWD_BUF, n, now, dt, Math.hypot(gx - me.s.x, gy - me.s.y) - .6, spd);
 }
 export interface FolkHost {
   now(): number; hour(): number; hourSeconds(): number; day(): number;   // world seconds, game hour, seconds in a game hour, the game day
@@ -609,7 +609,7 @@ export class Townsfolk {
     const w = this.host.world(this.realmId), sp = Math.min(l, this.walk * MV.MOVE_SCALE * dt);
     const x0 = f.s.x, y0 = f.s.y;
     /* 2026-12-14: round whoever is in the way (crowdDir, as game.js navStep); not by a shut door, not on the last stretch to the goal */
-    let moved = -1; if (this.host.near && !f.opened.length) { const [ux, uy] = crowdDir(this.host.near, this.realmId, f, dx / l, dy / l, dt, this.host.now(), Math.hypot(g.x - f.s.x, g.y - f.s.y) - .6, this.walk * MV.MOVE_SCALE);
+    let moved = -1; if (this.host.near && !f.opened.length) { const [ux, uy] = crowdDir(this.host.near, this.realmId, f, dx / l, dy / l, dt, this.host.now(), g.x, g.y, this.walk * MV.MOVE_SCALE);
       if (ux !== dx / l || uy !== dy / l) { moved = COL.moveBy(w, f.s, ux * sp, uy * sp); if (moved < sp * MV.CROWD.free) { f.s.x = x0; f.s.y = y0; moved = -1; } } }   // the way round is walled (a corridor, a stair head): straight on, as before
     if (moved < 0) moved = COL.moveBy(w, f.s, dx / l * sp, dy / l * sp);
     if (moved < sp * .3) {
