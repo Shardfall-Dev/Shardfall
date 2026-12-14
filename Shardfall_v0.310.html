@@ -18746,7 +18746,9 @@ function monChaseStep(m, t, spd, step, dt) {
   let n = m.nav && m.nav.goal.name === 'chase' ? m.nav : null;
   if (C.clear) { if (n) m.nav = null; C.failT = 0; step(t.x, t.y, spd);
     if (!C.sp || m.rooted > GT) C.sp = { t: GT, x: m.x, y: m.y };
-    else if (GT - C.sp.t >= .5) { if (Math.hypot(m.x - C.sp.x, m.y - C.sp.y) < spd * MOVE_SCALE * .12) { C.clear = false; C.clearAt = GT + 2; } C.sp = null; }   // straight but not getting on (a fence, a wall, a post, the edge of a town): route, for 2 s at least (open ground costs no line test at all)
+    else if (GT - C.sp.t >= .5) { const stuck = Math.hypot(m.x - C.sp.x, m.y - C.sp.y) < spd * MOVE_SCALE * .12; C.sp = null;
+      if (stuck && t.kind === 'mon') { if ((C.stalls = (C.stalls || 0) + 1) >= 4) { C.stalls = 0; ECOS.chaseGaveUp = (ECOS.chaseGaveUp || 0) + 1; return true; } }   // a hunt of another creature: no search (the wilds hold hundreds), it gives up after 2 s held
+      else if (stuck) { C.clear = false; C.clearAt = GT + 2; } else C.stalls = 0; }   // straight but not getting on (a fence, a wall, a post, the edge of a town): route, for 2 s at least (open ground costs no line test at all)
     return false; }
   if (m.rooted > GT) { m.speed = 0; return false; }
   if (m.slowUntil > GT) spd *= .75;
