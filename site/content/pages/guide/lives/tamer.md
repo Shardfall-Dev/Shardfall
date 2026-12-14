@@ -1,0 +1,41 @@
+---
+title: The animal tamer
+voice: A tutor at the Moonglen college
+status: [playable-offline, online-verified]
+rows: [B6, E10, A6]
+sources: [docs/website/FEATURE_STATUS.md, src/creation.js, src/rules.js]
+checked: v0.309
+wiki: [getting-started, skills]
+description: Companions that follow, fight and sometimes come back.
+---
+
+# The animal tamer
+
+*Companions that follow, fight and sometimes come back.*
+
+**The skills.** Animal Taming, Animal Lore and Veterinary: befriend the wild and keep it well.
+
+## Where it starts
+
+The **Animal Tamer** template starts with Animal Taming 50, Animal Lore 30 and Veterinary 20. Rolf Tanager at the King's Mews
+in Abeerdoom teaches the first lessons.
+
+## The first week
+
+Each species has a minimum Animal Taming. Easy kinds are first. You have **five control slots** for followers: a kind whose taming
+minimum is under 50 fills one, under 80 two, and 80 or more three. So you can keep several small pets or one great one. Feed
+them, bandage them with Veterinary and keep their loyalty up. Pets follow, stay, and attack on your command.
+
+## What it risks
+
+A tame creature that dies without a bond is gone. **Bonded pets** come back; the bond has to be made first. A pet is also a target
+and part of the law: its owner answers for what it does. The horse you ride takes up slots too.
+
+## Where it leads
+
+Stables look after pets for a fee, pack animals carry your goods and a horse carries you. Pets can be sold or given through the
+secure trade window online.
+
+:::aside
+**Status.** Everything on this page is **Playable** in single-player and **Online · verified**. No public online realm is open yet. Rows B6, E10, A6.
+:::
