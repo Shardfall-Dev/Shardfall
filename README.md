@@ -227,6 +227,13 @@ The treasure-hunt campaign of the combat, dungeons and travel QA sprint (issue #
 - Houses and changed ground (QA-026). A house can no longer be placed over a dug treasure chest. A map whose spot your house now covers points at the nearest open spot when you dig (and pins it). A dug chest restored where it can no longer stand (water, a wall, a stair, a doorway) moves to the nearest good spot with its level and trap instead of standing in the sea; nothing is deleted.
 - Online digging is now a Mining check by the map's level, as it always was offline (0-50 at level 1 up to 60-110 at level 5); a failed dig keeps the map ("Keep digging").
 - Tools and tests: `tools/qa/treasure_sweep.ts` and `tools/qa/treasure_sweep_offline.py` (the sweep), `tests/server/unit/treasure-spots.test.ts` (QA-025, QA-026, the Mining check; all failed before the fix), `tests/server/unit/treasure-campaign.test.ts` (every level: decode, dig, guardians, trap, lock, loot rolled 10,000 times a level, someone else taking, a full pack, a restart) and `tests/world-smoke/treasure_spots.py` (the same rules in the built game).
+## vNEXT — A ghost can climb a dungeon stair offline
+
+Found by the QA III dungeon journeys (issue #506, section H): all six dungeons walked down and back with the real mouse and joystick controls, boss fights, loot, death and body recovery.
+
+- Offline, a ghost standing on a dungeon stair never changed level: the main tick skipped the whole world step for ghosts, and the stairs lived in it. A character who died deep in a dungeon could not walk out as a ghost (the Return-to-shrine button after 12 seconds always worked). The server's movement (`shared/movement.js`) has no ghost check, so online ghosts already climbed. The stair step is now its own function (`stairStep`) that the world step and the ghost branch both call; snares and the rest stay skipped for ghosts.
+- Regression tests: `tests/death-smoke/run.py` (a ghost climbs Hollowdeep level 3, 2, 1 and out, still a ghost) and `tests/server/unit/ghost-stairs.test.ts` (the same on the server in Liar's Keep).
+- No save, protocol or balance change.
 
 ## v0.302 — Spell scrolls can be saved, bought and sold online
 
