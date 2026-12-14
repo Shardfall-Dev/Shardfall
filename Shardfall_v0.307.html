@@ -13092,7 +13092,7 @@ function navStep(e, dt) {
          The second try searches a wider box (NAV_BIG: round a river bend, a long fence or a town wall the 40-tile box cut off), and
          a journey on the travel graph whose way onto the graph is cut off (its nearest road point across a river or inside a
          fenced yard) walks to the goal on one wide search instead */
-      if (n.job.reason === 'unreachable' && !n.big) { n.big = true; n.retries++; n.job = null; n.prog.t = GT; NAV.widened = (NAV.widened || 0) + 1; return; }
+      if (n.job.reason === 'unreachable' && !n.big && !n.o.noWiden) { n.big = true; n.retries++; n.job = null; n.prog.t = GT; NAV.widened = (NAV.widened || 0) + 1; return; }
       if (n.graph && n.li === 0 && !n.direct) { n.direct = true; n.legs = [{ kind: 'walk', x: n.goal.x, y: n.goal.y }]; n.big = true; n.retries = 1; n.job = null; n.prog.t = GT; NAV.direct = (NAV.direct || 0) + 1; return; }
       if (n.retries++ < 1) { n.job = null; return; } return navFail(e, n.job.reason); }
     n.wp = n.job.path.map(([x, y]) => [x + .5, y + .5]); if (n.li === n.legs.length - 1 && canStand(e, leg.x, leg.y)) n.wp[n.wp.length - 1] = [leg.x, leg.y];   // the exact goal only if one can stand there
@@ -18549,6 +18549,28 @@ function killMon(m, src, hx) {
 }
 
 /* ---------- monsters: telegraph → committed strike → recovery ---------- */
+/* a chase (2026-12-14, owner: "pathfinding in general must be bugged"): straight at the quarry, as before; once that gets it nowhere for
+   half a second (a fence, a wall or a building between them) it follows the navigator round (a short local search, aimed again as
+   the quarry moves) until the line is clear again, so the cemetery dead no longer press against the fence after someone outside it. A quarry it cannot reach within the
+   search box (inside a town it may not enter, across water) is given up after MON_CHASE.giveUp s: true, and it goes home. */
+const MON_CHASE = { recheck: .25, replan: 1, moved: 2, pad: 24, nodes: 12000, giveUp: 4 };
+function monChaseStep(m, t, spd, step, dt) {
+  const C = m.chaseNav || (m.chaseNav = { clearAt: 0, clear: true, at: 0, failT: 0, sp: null });
+  if (!C.clear && GT >= C.clearAt) { C.clearAt = GT + MON_CHASE.recheck; C.clear = segFree(m.x, m.y, t.x, t.y, false) && canStand(m, t.x, t.y); }   // routing: straight again once no wall is between and it may stand where the quarry is (not a town's protected ground, not water)
+  let n = m.nav && m.nav.goal.name === 'chase' ? m.nav : null;
+  if (C.clear) { if (n) m.nav = null; C.failT = 0; step(t.x, t.y, spd);
+    if (!C.sp || m.rooted > GT) C.sp = { t: GT, x: m.x, y: m.y };
+    else if (GT - C.sp.t >= .5) { if (Math.hypot(m.x - C.sp.x, m.y - C.sp.y) < spd * MOVE_SCALE * .12) { C.clear = false; C.clearAt = GT + 2; } C.sp = null; }   // straight but not getting on (a fence, a wall, a post, the edge of a town): route, for 2 s at least (open ground costs no line test at all)
+    return false; }
+  if (m.rooted > GT) { m.speed = 0; return false; }
+  if (m.slowUntil > GT) spd *= .75;
+  if (GT >= C.at && (!n || n.state !== 'moving' || Math.hypot(n.goal.x - t.x, n.goal.y - t.y) > MON_CHASE.moved)) {
+    C.at = GT + MON_CHASE.replan; n = navTo(m, t.x, t.y, { direct: true, doors: false, avoidProt: true, noWiden: true, speed: spd, name: 'chase', pad: MON_CHASE.pad, maxNodes: MON_CHASE.nodes }); }
+  if (n && n.state === 'moving') { n.o.speed = spd; navStep(m, dt); if (n.state !== 'failed') { if (n.wp) C.failT = 0; return false; } }   // only a path found clears the give-up clock (a fresh search each second would never let it run)
+  if (n && (n.state === 'failed' || n.state === 'done')) { if (!C.failT) C.failT = GT; if (GT - C.failT > MON_CHASE.giveUp) { C.failT = 0; ECOS.chaseGaveUp = (ECOS.chaseGaveUp || 0) + 1; return true; } }   // done but not beside it yet: as near as it can get
+  step(t.x, t.y, spd);   // no path (yet), or as near as the path goes: straight on, as before, until it gives up
+  return false;
+}
 function aiMon(m, dt) {
   const d = MON[m.type], pr = ecoP(m.type); m.speed = 0; let t = m.target;
   if (t && (t.gone || t.dead || t.ghost || (t === P && (P.ghost || P.hidden)) || (t.kind === 'npc' && !ecoTargetable(m, t)) || (m.provoked && GT > m.provoked && t.kind === 'mon' && !ecoEnemy(m, t)))) { m.target = t = null; m.provoked = 0; if (m.state !== 'idle' && m.state !== 'flee') m.state = 'return'; }
@@ -18565,12 +18587,13 @@ function aiMon(m, dt) {
     case 'chase': {
       if (m.sortie) ecoSortieEnd(m);
       if (m.pacified > GT) { m.state = 'idle'; m.target = null; break; }
-      if (!t || home > pursuit || (t === P && !(dist(m, P) < d.leash && los(m, P))) || (t !== P && dist(m, t) > Math.max(d.leash, 14) * (hunting ? 1.3 : 1))) { m.state = 'return'; m.target = null; break; }
+      const rt = m.nav && m.nav.goal.name === 'chase' && m.nav.state === 'moving', C = m.chaseNav; if (C && t === P && los(m, P)) C.seenAt = GT;   // going round a fence or a corner: the way is longer than the line, and a corner hides you a moment
+      if (!t || home > pursuit || (t === P && !(dist(m, P) < d.leash * (rt ? 1.5 : 1) && (los(m, P) || rt && C && GT - (C.seenAt || 0) < 3))) || (t !== P && dist(m, t) > Math.max(d.leash, 14) * (hunting ? 1.3 : 1))) { m.state = 'return'; m.target = null; break; }
       const dd = dist(m, t); const far = d.ranged2 && dd > d.reach + .5 && dd <= d.ranged2.range;
       if (d.ranged && dd < (d.keep || 0) - .5) { step(t.x, t.y, d.speed, true); break; }
       if (far && GT > (m.r2At || 0) && los(m, t)) { m.state = 'tele'; m.st = GT; m.mode = 'r2'; m.aim = { x: t.x, y: t.y }; faceToward(m, t.x, t.y); break; }
       if (dd <= d.reach * .92 && (!d.ranged || los(m, t))) { m.state = 'tele'; m.st = GT; m.mode = d.aoe ? 'aoe' : d.ranged ? 'shot' : 'melee'; m.aim = { x: t.x, y: t.y }; faceToward(m, t.x, t.y); }
-      else step(t.x, t.y, d.speed * (hunting ? 1.25 : 1));   // a hunting predator puts on a burst
+      else if (monChaseStep(m, t, d.speed * (hunting ? 1.25 : 1), step, dt)) { m.state = 'return'; m.target = null; m.nav = null; }   // a hunting predator puts on a burst; no way to its quarry: it gives up
     } break;
     case 'tele': { const tt = m.mode === 'r2' ? d.ranged2.tele : d.tele; if (t && m.mode !== 'aoe') faceToward(m, t.x, t.y);
       if (hunting && t && (t.kind === 'mon' || (m.raid && t.kind === 'npc')) && m.mode === 'melee' && dist(m, t) > d.reach * .6) { step(t.x, t.y, d.speed * 1.25); faceToward(m, t.x, t.y); }   /* a pounce: a hunter keeps after fleeing prey through its wind-up (creature prey, and a raider's NPC quarry since v0.46; the player can still sidestep a telegraph) */ if (m.atkSt !== m.st) { m.atkSt = m.st; m.atkRow = m.sect || 0; } if (GT - m.st >= tt) { m.state = 'strike'; m.st = GT; m.impactT = GT; monStrike(m, t); } } break;

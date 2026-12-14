@@ -214,7 +214,7 @@ function navStep(e, dt) {
          The second try searches a wider box (NAV_BIG: round a river bend, a long fence or a town wall the 40-tile box cut off), and
          a journey on the travel graph whose way onto the graph is cut off (its nearest road point across a river or inside a
          fenced yard) walks to the goal on one wide search instead */
-      if (n.job.reason === 'unreachable' && !n.big) { n.big = true; n.retries++; n.job = null; n.prog.t = GT; NAV.widened = (NAV.widened || 0) + 1; return; }
+      if (n.job.reason === 'unreachable' && !n.big && !n.o.noWiden) { n.big = true; n.retries++; n.job = null; n.prog.t = GT; NAV.widened = (NAV.widened || 0) + 1; return; }
       if (n.graph && n.li === 0 && !n.direct) { n.direct = true; n.legs = [{ kind: 'walk', x: n.goal.x, y: n.goal.y }]; n.big = true; n.retries = 1; n.job = null; n.prog.t = GT; NAV.direct = (NAV.direct || 0) + 1; return; }
       if (n.retries++ < 1) { n.job = null; return; } return navFail(e, n.job.reason); }
     n.wp = n.job.path.map(([x, y]) => [x + .5, y + .5]); if (n.li === n.legs.length - 1 && canStand(e, leg.x, leg.y)) n.wp[n.wp.length - 1] = [leg.x, leg.y];   // the exact goal only if one can stand there

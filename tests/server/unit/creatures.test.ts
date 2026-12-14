@@ -120,6 +120,17 @@ test('a hostile hound stalks a player it sees, closes to striking distance, and 
   assert.ok(!['stalk', 'tele', 'rec'].includes(hound.state), 'gave up'); assert.ok(Math.hypot(hound.s.x - o.x, hound.s.y - o.y) <= (d.pur || d.leash) + 1, 'never farther from home than its pursuit limit');
 });
 
+test('a chase goes round a fence: a skeleton in Mynoc Cemetery after a player outside its south fence comes out of the gate to her, never pressing on the fence (owner 2026-12-14)', () => {
+  const { w } = world(20); const a = join(w, 'Prey', 1292.5, 331.5); const p = pop(w); p.clear();
+  assert.equal(COL.tileAt(T.world, 1292, 328), COL.tileAt(T.world, 1270, 328), 'the south fence runs between them');
+  const sk = p.spawnAt(keyOf('skeleton'), 1292.5, 325.5)!; sk.state = 'stalk'; sk.target = a.nid;
+  let best = 1e9, still = 0, worst = 0, lx = sk.s.x, ly = sk.s.y;
+  for (let i = 0; i < 500; i++) { w.step(); best = Math.min(best, dist(sk, a));
+    if (i % 10 === 9) { const mv = Math.hypot(sk.s.x - lx, sk.s.y - ly); lx = sk.s.x; ly = sk.s.y; if (mv < .15 && sk.state === 'stalk' && sk.s.y > 326) { still += .5; worst = Math.max(worst, still); } else still = 0; } }
+  assert.ok(best < 2, 'came round to her: ' + best.toFixed(1) + ' m at closest (' + sk.state + ', ' + sk.why + ')');
+  assert.ok(worst < 4, 'never stood against the fence: ' + worst + ' s');
+});
+
 test('protected ground is safe: a player standing in town is never stalked, and a creature never follows onto it', () => {
   const { w } = world(20); const q = T.spawns.quay; const a = join(w, 'Townie', q.x, q.y); const p = pop(w); p.clear();
   let spot: { x: number; y: number } | null = null;   // the nearest open ground outside the protected area, west-east search from the spawn
