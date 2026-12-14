@@ -6596,10 +6596,13 @@ export class World {
     const m = digStill(a.ch, t.key, a.s.x, a.s.y); if ('why' in m) return this.endPick(a, m.why);
     const it = m.it, lvl = levelOf(it), x = it.tx, y = it.ty, key = chestKey(x, y), chests = this.chestsOf(a.realmId);
     if (chests.has(key)) return this.endPick(a, 'A chest already stands on that spot.');
-    const why = this.command(a.characterId, () => { it.dug = true; a.ch.pack.ver = (a.ch.pack.ver || 0) + 1; this.inventoryChanged(a, true); return null; });
-    if (why) return this.endPick(a, why);
+    /* QA-024 (#506): the dug mark and the chest are one write. The chest stands before the save is asked for, and the save carries
+       the ground and with it the 'treasure' row (Living.capture), so the database holds both or neither: a crash before the
+       minute's world save no longer loses the chest, and a failed item write no longer leaves the chest beside an undug map. */
     const c: ChestState = { i: -1, x, y, tier: chestTier(lvl), trap: TMAP_TRAP[lvl], trapMin: 0, mimic: false, open: 0, gone: false, back: 0, mon: 0, treasure: lvl };
-    chests.set(key, c); this.setTiles(a.realmId, [[x, y, this.res!.devices.CH]]); this.stats.treasuresDug++;
+    const why = this.command(a.characterId, () => { it.dug = true; a.ch.pack.ver = (a.ch.pack.ver || 0) + 1; chests.set(key, c); this.inventoryChanged(a, true, false, true); return null; });
+    if (why) { if (chests.get(key) === c) chests.delete(key); return this.endPick(a, why); }   // undone: no chest either
+    this.setTiles(a.realmId, [[x, y, this.res!.devices.CH]]); this.stats.treasuresDug++;
     const p = this.populations.get(a.realmId), woke: [number, string][] = [];
     if (p) for (const g of this.SF.SK.TMAP_GUARDS[lvl] || []) {
       let mon: Creature | null = null;

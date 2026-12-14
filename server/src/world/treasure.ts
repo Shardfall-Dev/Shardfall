@@ -14,8 +14,8 @@
        trap TRAP[level]) and its guardians rise (SK.TMAP_GUARDS: from skeletons to an earth elemental) and go for the digger. The chest
        is picked, trapped, searched and disarmed as any other chest (chests.ts); its loot is treasureLoot. When its loot decays the
        chest is gone for good, as offline.
-     · A dug chest is the realm's: kept through a restart by the 'treasure' world system (this file, treasureSystem), saved with
-       the world like the remains nobody has touched yet. An opened one comes back only together with its open loot (ground.ts
+     · A dug chest is the realm's: kept through a restart by the 'treasure' world system (this file, treasureSystem), written in
+       the same transaction as the dug map (QA-024: every write that carries the ground carries this row). An opened one comes back only together with its open loot (ground.ts
        kind 'h'); if that loot did not come back, the chest does not either (it would be a second roll of the same treasure).
    Pure apart from the state it is given: no I/O, no timers; the caller owns time and randomness. */
 import COL = require('../../../shared/collision');

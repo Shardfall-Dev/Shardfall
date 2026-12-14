@@ -185,8 +185,10 @@ The offline rules (`src/game.js` `newTreasureMap`, `ITEM_SKILL.decode`, `digUse`
 - **Through a restart**: the realm's dug chests are the world system `treasure` (one row in `game.world_state`, no migration),
   `[x, y, level, trap, opened]`, restored before the ground. A shut chest comes back shut with its trap. An opened one comes back only
   together with its open loot (ground kind `h`); if that loot did not come back, the chest is removed on the first tick, so the same
-  treasure is never rolled twice. Like remains nobody has touched yet, a dug chest is saved with the next world save: a crash in the
-  minute after digging can lose it (the map is already marked dug).
+  treasure is never rolled twice. The dig is one write (QA-024, #506): the map's dug mark, the ground and the `treasure` row go in
+  the same transaction (every write that carries the ground carries the dug chests too, and a held ground holds them as well), so
+  a crash or a failed write leaves either an undug map and no chest or a dug map and its one chest
+  (`tests/server/treasure-crash.test.ts`).
 - What the server never takes from the page: the spot, the level, the chest, the loot.
 
 Counters in `/api/ready`: world `mapsDropped`, `mapsDecoded`, `treasuresDug`.
