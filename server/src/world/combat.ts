@@ -20,7 +20,7 @@
    (parryShield), as game.js applyBlow, so a Riposte weapon can answer a parried blow.
    Innate numbers (MP-05-02b, Weapon System V1.1 SF.WEAPONS[id].inn, game.js fighter / swingAt / applyBlow): +attack and +defence
    skill, point blank and the scimitar's moving cut on the hit chance, the uniform damage range with the mace's reliable roll and the
-   metal's damage bonus (SF.METAL_DMG), the damage types and the light / wounded / opening / beast bonuses (SF.typeMul ×
+   material's damage share (SF.MAT_DMG, SF.gearPct), the damage types and the light / wounded / opening / beast bonuses (SF.typeMul ×
    SF.PROC.innateMul inside SF.TYPE_MUL_CAP), innate armour penetration (SF.PROC.arMul). The katana's miss recovery, the stamina each
    swing costs, the bow's aim time and the wide arc are World's (world.ts fightStep / resolveSwing). */
 import type { Species } from './creatures';
@@ -68,8 +68,8 @@ export const dexOf = (ch: any) => (ch.dex || 0) + (ch.eqDex || 0);
    attack interval (its innate number for the repeating crossbow) scaled by Dexterity and the stamina share. mx: maximum stamina
    (SF.maxStam when left out). The legacy T2A speed formula is no longer used online. */
 export const swingDelay = (SF: any, ch: any, stam: number, mx?: number) => SF.swingDelay(stam, weaponOf(SF, ch).w, dexOf(ch), mx ?? SF.maxStam(ch));
-/* the bonus damage points of the weapon in hand (game.js applyBlow): its magic damage level and its metal (SF.METAL_DMG) */
-export const dmgBonus = (SF: any, it: any) => SF.SK.magicDmg(it) + (it ? SF.METAL_DMG[SF.matOf(it)] || 0 : 0);
+/* the bonus damage points of the weapon in hand (game.js applyBlow): its magic damage level and its material (SF.gearPct) */
+export const dmgBonus = (SF: any, it: any) => SF.gearPct(it);   // v2: a share of the roll (material + magic level), SF.rawDamage's gear
 
 export function note(SF: any, ch: any, before: { str: number; dex: number; int: number }, key: string, r: any, out: Learned[]) {
   if (r && r.gained) out.push({ skill: key, value: ch.skills[key].v });
@@ -88,13 +88,13 @@ export function playerSwing(SF: any, ch: any, d: Species, ward: number, rng: () 
   let p: any = null, procPrev: number | undefined;
   if (pc && A.w.proc) { const def = SF.PROC.DEFS[A.w.proc]; procPrev = def && pc.cd[def.id]; p = SF.PROC.roll({ w: A.w, event: 'hit', interval: pc.interval || 2.5, skill: SF.SK.value(ch, A.w.skill), now, cd: pc.cd, target: { boss: !!d.boss, mana: false } }, rng); }
   const pre = SF.PROC.pre(p, A.w, false);
-  const raw = SF.rawDamage({ range: w.dmg, precision: pre.precision, reliable: inn.reliable, bonus: dmgBonus(SF, A.it), quality: A.it && A.it.quality, cond: A.it && A.it.cond, maxc: A.it && A.it.maxc, tactics: A.tactics, anatomy: A.anatomy, str: A.str }, rng);
+  const raw = SF.rawDamage({ range: w.dmg, precision: pre.precision, reliable: inn.reliable, gear: dmgBonus(SF, A.it), quality: A.it && A.it.quality, cond: A.it && A.it.cond, maxc: A.it && A.it.maxc, tactics: A.tactics, anatomy: A.anatomy, str: A.str }, rng);
   // V1.1 damage types against the struck armour (a creature's hide counts as none, as offline) and the innate bonuses, inside SF.TYPE_MUL_CAP
   const cap = SF.TYPE_MUL_CAP, tm = w.types ? Math.min(cap[1], Math.max(cap[0], SF.typeMul(w, 'none') * SF.PROC.innateMul(w, { cls: 'none', hpFrac: o.hpFrac ?? 1, opening: !!(o.opening && o.opening()), beast: !!o.beast, mounted: !!ch.mount }))) : 1;   // mounted: UOR-5c, the lance's charge (ch.mount, set while riding)
   let v = raw.value * tm * pre.dmgMul * SF.MAGIC_LOOT.slayMul(A.it, d.f, !!d.boss), soaked = 0; const av = v;   // UOR-7: a slayer weapon against its family (game.js applyBlow)
   if (ward > 0) { soaked = Math.min(ward, d.boss ? Math.ceil(v * BOSS_WARD_SHARE) : v); v -= soaked; }   // a boss ward takes at most half of each blow (game.js damageMon, MP-05-09)
   const arMul = SF.PROC.arMul(w, { cls: 'none', procPen: pre.arPen, dent: pc && pc.fx ? SF.PROC.armorMul(pc.fx, pc.fxNow ?? now) : 1 });   // innate armour penetration (pickaxe, hammers, crossbow)
-  const m = SF.mitigate(v, { parry: 0, braced: false, shieldAR: 0, armorAR: monT2A(d).ar + (o.ar || 0), arMul, player: false, mace: !!A.w.mace }, rng);
+  const m = SF.mitigate(v, { parry: 0, braced: false, shieldAR: 0, armorAR: monT2A(d).ar + (o.ar || 0), arMul, gap: SF.weaponGap(w), player: false, mace: !!A.w.mace }, rng);
   for (const k of ['tactics', 'anatomy']) { b = { str: ch.str, dex: ch.dex, int: ch.int }; note(SF, ch, b, k, SF.SK.check(ch, k, 0, 100, ctx).learn, learned); }
   const wr = A.it && A.w.hp ? wear(SF, A.it, 25 / A.w.hp) : { worn: false, broke: false };
   return { hit, chance, dmg: v <= 0 ? 0 : m.final, ward: Math.round(soaked), learned, worn: wr.worn, broke: wr.broke ? [A.it] : [], proc: p ? p.id : null, procPrev, pv: Math.max(0, v), av, w: A.w };
@@ -147,7 +147,7 @@ export function secondaryOnCharacter(SF: any, ch: any, value: number, fx: any, f
 export function riposteRoll(SF: any, ch: any, parryChance: number, cd: any, now: number, rng: () => number): number {
   const D = playerFighter(SF, ch), tw = D.w; if (!tw || tw.proc !== 'riposte') return 0;
   const rp = SF.PROC.roll({ w: tw, event: 'parry', parrySkill: D.parry, parryChance, now, cd }, rng); if (!rp) return 0;
-  const rr = SF.rawDamage({ range: tw.dmg, tactics: D.tactics, anatomy: D.anatomy, str: D.str, bonus: D.it ? SF.METAL_DMG[SF.matOf(D.it)] || 0 : 0 }, rng);   // the blade's metal counts (game.js riposte)
+  const rr = SF.rawDamage({ range: tw.dmg, tactics: D.tactics, anatomy: D.anatomy, str: D.str, gear: D.it ? SF.MAT_DMG[SF.matOf(D.it)] || 0 : 0 }, rng);   // the blade's metal counts (game.js riposte)
   return rr.value * ((tw.inn && tw.inn.riposteMul) || rp.def.mag);
 }
 
@@ -176,7 +176,7 @@ export function characterSwing(SF: any, ach: any, dch: any, rng: () => number, n
   let p: any = null, procPrev: number | undefined;
   if (pc && w.proc) { const def = SF.PROC.DEFS[w.proc]; procPrev = def && pc.cd[def.id]; p = SF.PROC.roll({ w, event: 'hit', interval: pc.interval || 2.5, skill: SF.SK.value(ach, w.skill), now, cd: pc.cd, target: { boss: false, mana: (pc.mana || 0) > 0 } }, rng); }
   const pre = SF.PROC.pre(p, w, true);
-  const raw = SF.rawDamage({ range: w.dmg, precision: pre.precision, reliable: inn.reliable, bonus: dmgBonus(SF, A.it), quality: A.it && A.it.quality, cond: A.it && A.it.cond, maxc: A.it && A.it.maxc, tactics: A.tactics, anatomy: A.anatomy, str: A.str }, rng);
+  const raw = SF.rawDamage({ range: w.dmg, precision: pre.precision, reliable: inn.reliable, gear: dmgBonus(SF, A.it), quality: A.it && A.it.quality, cond: A.it && A.it.cond, maxc: A.it && A.it.maxc, tactics: A.tactics, anatomy: A.anatomy, str: A.str }, rng);
   let v = raw.value; const rb = !o.ranged && o.ward ? o.ward(v) : null;
   if (rb) { v = rb.through; if (v <= 0) return Object.assign(none, { proc: null, procPrev, rebound: rb }); }
   const rg = SF.EQ.regionArmor(dch, SF.EQ.pickRegion(rng)), cls = armorClassOf(SF, rg.item);
@@ -184,7 +184,7 @@ export function characterSwing(SF: any, ach: any, dch: any, rng: () => number, n
   if (w.types) v *= Math.min(cap[1], Math.max(cap[0], SF.typeMul(w, cls) * SF.PROC.innateMul(w, { cls, hpFrac: o.hpFrac ?? 1, opening: !!(o.opening && o.opening()), beast: false, mounted: !!ach.mount })));
   v *= pre.dmgMul; const pv = v;
   const m = SF.mitigate(v, { parry: D.parry, braced: false, shieldAR: D.shieldAR, wParry: D.shieldAR > 0 ? 0 : ti.wParry || 0, parryBonus: (D.shieldAR > 0 ? ti.parryShield || 0 : 0) - (inn.shieldPress || 0),
-    shieldMul: fx ? SF.PROC.shieldMul(fx, fnow) : 1, armorAR: rg.ar + (o.dAr || 0), arMul: SF.PROC.arMul(w, { cls, procPen: pre.arPen, dent: fx ? SF.PROC.armorMul(fx, fnow) : 1 }), player: true, mace: !!w.mace }, rng);
+    shieldMul: fx ? SF.PROC.shieldMul(fx, fnow) : 1, armorAR: rg.ar + (o.dAr || 0), arMul: SF.PROC.arMul(w, { cls, procPen: pre.arPen, dent: fx ? SF.PROC.armorMul(fx, fnow) : 1 }), gap: SF.weaponGap(w), player: true, mace: !!w.mace }, rng);
   if (m.parried && fx && fx.wfx && fx.wfx.shield) fx.wfx.shield.until = 0;
   if (m.parryChance !== undefined) { const bd = { str: dch.str, dex: dch.dex, int: dch.int }; note(SF, dch, bd, 'parrying', SF.SK.use(dch, 'parrying', m.parryChance, m.parried, { rng, now, target, locks: dch.statLocks }), learned); }
   let worn = false; const broke: any[] = [];

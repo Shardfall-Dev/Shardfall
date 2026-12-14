@@ -171,8 +171,8 @@ eq(EQ.DEFS.filter(d => d.rare).every(d => d.fam === 'dragon'), true, 'only drago
         const c = SF.craftOutputs(ch, { r: { out: id }, mat: m, quality: true, sk: 50, lines: [] }, q === 'exceptional', {}, true)[0];
         for (const k of ['material', 'quality', 'omax', 'maxc', 'cond', 'kgMul']) if (c[k] !== it[k]) bad.push([id, m, q, k, c[k], it[k]]);
       }
-      const dmg = SF.rawDamage({ roll: 10, quality: it.quality, bonus: SF.METAL_DMG[SF.matOf(it)] || 0, scale: 1 }, () => .5).base;
-      if (dmg !== 10 + ({ low: -4, normal: 0, exceptional: 4 })[q] + (d.prim === 'metal' ? SF.METAL_DMG[m] : 0)) bad.push([id, m, q, 'damage', dmg]);
+      const dmg = SF.rawDamage({ roll: 10, quality: it.quality, gear: SF.gearPct(it), scale: 1 }, () => .5).base;   // v2: shares of the roll
+      if (Math.abs(dmg - 10 * (1 + ({ low: -.08, normal: 0, exceptional: .08 })[q] + (d.prim === 'metal' || d.prim === 'wood' ? SF.MAT_DMG[m] || 0 : 0))) > 1e-9) bad.push([id, m, q, 'damage', dmg]);
     }
   }
   eq([n > 400, bad.length], [true, 0], 'every weapon × every material of its kind × 3 qualities keeps them, matches a crafted piece, and damage follows (' + n + ' combinations)');
@@ -196,11 +196,11 @@ eq(EQ.DEFS.filter(d => d.rare).every(d => d.fam === 'dragon'), true, 'only drago
 // Batch 02 Stage 4 (B02-009/010): what the item card shows is what a swing and a blow use (SF.rawDamage, EQ.regionAR)
 {
   const sword = EQ.make('waraxe', { material: 'valorite', quality: 'exceptional' }); sword.cond = 40; sword.maxc = 100; sword.magic = { k: 'dmg', l: 3 };
-  const idn = SF.itemDamage(sword), real = SF.rawDamage({ roll: 10, bonus: SF.MAGIC_DMG[sword.magic.l] + (SF.METAL_DMG[SF.matOf(sword)] || 0), quality: sword.quality, cond: sword.cond, maxc: sword.maxc, scale: 1 });
-  eq(idn.magic, 5, 'itemDamage carries the identified magic damage (level 3 = +5)');
+  const idn = SF.itemDamage(sword), real = SF.rawDamage({ roll: 10, gear: SF.gearPct(sword), quality: sword.quality, cond: sword.cond, maxc: sword.maxc, scale: 1 });
+  eq(idn.magic, .15, 'itemDamage carries the identified magic damage (level 3 = +15 % of the roll, v2)');
   near(idn.wear, SF.wearFactor(40, 100), 'itemDamage carries the durability factor');
-  near(Math.max(0, 10 + idn.add) * idn.wear, real.value, 'card damage at a roll of 10 equals the swing value');
-  const hid = SF.itemDamage(sword, { hideMagic: true }); eq([hid.magic, hid.add], [0, idn.add - 5], 'an unidentified weapon card hides the magic bonus');
+  near(10 * (1 + idn.add) * idn.wear, real.value, 'card damage at a roll of 10 equals the swing value');
+  const hid = SF.itemDamage(sword, { hideMagic: true }); near(hid.magic, 0, 'an unidentified weapon card hides the magic bonus'); near(hid.add, idn.add - .15, 'and leaves it out of the total');
   const helm = EQ.make('plate_helm', { material: 'iron', quality: 'exceptional' }); helm.magic = { k: 'def', l: 4 }; helm.cond = 50; helm.maxc = 100;
   near(EQ.regionAR(helm), EQ.baseRegionAR(helm) * SF.condFactor(50, 100) + 4, 'identified armour adds its defence level');
   near(EQ.regionAR(helm, true), EQ.baseRegionAR(helm) * SF.condFactor(50, 100), 'unidentified armour card shows base only');

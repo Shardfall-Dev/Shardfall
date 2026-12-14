@@ -18,3 +18,4 @@ render_out/
 
 __pycache__/
 *.pyc
+!site/src/img/*.png

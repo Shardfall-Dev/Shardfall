@@ -7,7 +7,7 @@ const run = (SF, N, only) => {
   const P = SF.PROC, W = SF.WEAPONS, ids = Object.keys(W).filter(k => k !== 'unarmed' && (!only || only.includes(k)));
   const nat = (lo, hi, int) => ({ id: 'natural', dmg: [lo, hi], int, proc: null, ppm: 0, types: SF.parseTypes('C10'), inn: {}, reach: 1.5, stam: 0 });
   const warrior = (w, o) => Object.assign({ w, skill: 100, tactics: 100, anatomy: 100, str: 100, dex: 100, maxStam: 100, hp: 100, parry: 80, human: true,
-    armorAR: 13, cls: 'leather', shieldAR: !w.two && !w.ammo && !(w.inn && w.inn.wParry) ? 7 : 0 }, o || {});
+    armorAR: 12, cls: 'leather', shieldAR: !w.two && !w.ammo && !(w.inn && w.inn.wParry) ? 7 : 0 }, o || {});
   const SC = {
     pve_orc:     { n: 'PvE: orc (80 HP, AR 9)', foe: () => ({ w: nat(9, 14, 2.2), skill: 60, def: 55, hp: 80, armorAR: 9, human: false, beast: false }) },
     pve_troll:   { n: 'PvE: armoured troll (200 HP, AR 20)', foe: () => ({ w: nat(14, 22, 2.6), skill: 75, def: 70, hp: 200, armorAR: 20, human: false }) },
@@ -15,8 +15,8 @@ const run = (SF, N, only) => {
     pve_group:   { n: 'PvE: orc pack (3 at once, damage to all)', foe: () => ({ w: nat(9, 14, 2.2), skill: 60, def: 55, hp: 80, armorAR: 9, human: false }), opts: { extraFoes: 2 } },
     pve_poison:  { n: 'PvE: orc, greater venom on the blade', foe: () => ({ w: nat(9, 14, 2.2), skill: 60, def: 55, hp: 80, armorAR: 9, human: false }), opts: { venom: 3 } },
     pve_move:    { n: 'PvE: orc, 30% of the time out of reach', foe: () => ({ w: nat(9, 14, 2.2), skill: 60, def: 55, hp: 80, armorAR: 9, human: false }), opts: { move: .3 } },
-    pvp_leather: { n: 'PvP: vs longsword + buckler, leather', foe: () => warrior(W.sword, { armorAR: 13, cls: 'leather', mana: 0 }) },
-    pvp_plate:   { n: 'PvP: vs war mace + buckler, plate (both in plate)', foe: () => warrior(W.warmace, { armorAR: 40, cls: 'plate', mana: 0, str: 100 }), me: { armorAR: 40, cls: 'plate' } },
+    pvp_leather: { n: 'PvP: vs longsword + buckler, leather (AR 12)', foe: () => warrior(W.sword, { armorAR: 12, cls: 'leather', mana: 0 }) },
+    pvp_plate:   { n: 'PvP: vs war mace + buckler, iron plate (AR 30, both in plate)', foe: () => warrior(W.warmace, { armorAR: 30, cls: 'plate', mana: 0, str: 100 }), me: { armorAR: 30, cls: 'plate' } },
     pvp_mage:    { n: 'PvP: vs a mage in cloth (100 mana, wrestling 80)', foe: () => warrior(W.unarmed, { skill: 80, armorAR: 3, cls: 'cloth', mana: 100, maxMana: 100, shieldAR: 0, parry: 0 }) } };
   const ci = (xs) => { const n = xs.length, m = xs.reduce((a, b) => a + b, 0) / n, sd = Math.sqrt(xs.reduce((a, b) => a + (b - m) ** 2, 0) / Math.max(1, n - 1)); return [m, 1.96 * sd / Math.sqrt(n)]; };
   const out = { N, scenarios: {}, ppm: {}, builds: {}, materials: {}, defensive: {}, weapons: {} };
@@ -108,7 +108,7 @@ const md = (SF, R, A) => {
   for (const id in R.builds) for (const lab in R.builds[id]) { const b = R.builds[id][lab]; if (b.interval !== undefined) s += `| ${W[id] ? W[id].n : id} · ${lab} | ${f(b.interval, 2)} | ${f(b.procsPerMin, 2)} |\n`; }
   s += `\n## Skill and stat builds (PvE orc)\n\n| Weapon | Build | DPS | Win |\n|---|---|---:|---:|\n`;
   for (const id in R.builds) for (const lab in R.builds[id]) { const b = R.builds[id][lab]; if (b.dps !== undefined) s += `| ${id} | ${lab} | ${f(b.dps, 2)} | ${pc(b.win)} |\n`; }
-  s += `\n## Materials (armoured troll, damage per second)\n\n| Weapon | Iron | Bronze (+3) | Verite (+7) | Valorite (+9) |\n|---|---:|---:|---:|---:|\n`;
+  s += `\n## Materials (armoured troll, damage per second)\n\n| Weapon | Iron | Bronze (+4 %) | Verite (+8 %) | Valorite (+10 %) |\n|---|---:|---:|---:|---:|\n`;
   for (const id in R.materials) { const m = R.materials[id]; s += `| ${W[id].n} | ${f(m.iron, 2)} | ${f(m.bronze, 2)} | ${f(m.verite, 2)} | ${f(m.valorite, 2)} |\n`; }
   s += `\n## Defensive procs (Riposte) under attack by a 100-skill longsword, Parrying 100\n\n| Weapon | Parries with | Target PPM | Parries/min | Ripostes/min |\n|---|---|---:|---:|---:|\n`;
   for (const id in R.defensive) { const d = R.defensive[id]; s += `| ${W[id].n} | ${d.shield ? 'buckler' : 'the weapon (half chance)'} | ${d.target} | ${f(d.parriesPerMin, 2)} | ${f(d.ripostesPerMin, 2)} |\n`; }

@@ -10,6 +10,8 @@
   const boar = (hp) => { const m = add('boar', 1, 0, hp); m.pacified = S.GT + 1e4; return m; };
 
   // 1. a loaded dagger whose blow is absorbed to 0 (a boar in AR 1000), then a blow that wounds (the same boar at AR 0)
+  //    Balance v2 lets a player's blade always pass part of its blow past armour (SF.weaponGap); it is switched off here so a blow can still be absorbed to 0.
+  const gap0 = SF.weaponGap; SF.weaponGap = () => 0;
   { const it = equip('dagger'); it.venom = { tier: 3, charges: 5 }; const m = boar(1e5), d = S.MON.boar; S.fighter(m); const ar0 = d._t2a.ar;
     S.setRng(() => .01); d._t2a.ar = 1000; const hp0 = m.hp; const r0 = S.applyBlow(S.fighter(P), m);
     const live0 = { final: r0 && r0.final, hpLost: hp0 - m.hp, charges: it.venom && it.venom.charges, poisoned: !!m.poison };
@@ -22,6 +24,7 @@
     out.venomAbsorbed = { live: live0, sim: { hpLost: sim0.dmg.A, swings: sim0.swings.A, poisonDmg: sim0.poisonDmg || 0 } };
     out.venomWound = { live: live1, simDamage: sim1.dmg.A > 0 };
     out.venomStart = W.dagger.poison; }
+  SF.weaponGap = gap0;
 
   // 2. a parried blow the defender survives: it lands first, then the riposte answers it (live: Wren swings at a riposting player)
   PR.parryProcChance = () => 1;
