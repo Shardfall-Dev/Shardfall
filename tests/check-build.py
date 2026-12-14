@@ -56,7 +56,7 @@ check(r.returncode == 0, 'server/data/release.json matches the build' + ('' if r
 
 # 3. the version inside the build matches its file name
 v = re.match(r'Shardfall_v([\d.]+)\.html$', os.path.basename(game)).group(1)
-check(('<title>Shardfall v%s</title>' % v) in html, f'the page title names the build version v{v}')
+check(('<title>Anniabreen Online v%s</title>' % v) in html, f'the page title names the build version v{v}')
 
 # 4. audio: every take in the manifest has its WAV master and its web AAC copy; every music track has both copies
 m = json.load(open('assets/audio/manifest.json')); takes = sorted({f for e in m['events'].values() for f in e['files']})
