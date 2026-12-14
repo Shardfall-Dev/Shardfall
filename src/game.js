@@ -2914,8 +2914,7 @@ function h3Clip(k, f) {
 function h3Loop(c, e) { const C = HERO3D.clips[c] || { n: 1, fps: 4 }; return Math.floor(GT * (C.fps || 4) + gaitSeed(e) * C.n) % C.n; }
 function drawPlayer3D(g, e, x, y, still) {
   if (H3.off || typeof HERO3D === 'undefined') return false;
-  const arch = P.ghost || e.clipAt || still ? null : VFX.archPose(P, wDef());   // an archer nocking, drawing or loosing: the body from a calm frame, the bow and arms drawn in code (src/spellfx.js)
-  const body = h3Body(), [k, f] = P.ghost ? [e.speed > .3 ? 'Walk' : 'Idle', 0] : playerClip(), [clip, fr] = e.clipAt ? e.clipAt : still ? ['Idle', 0] : arch ? ['WarIdle', 0] : h3Clip(k, f);   // e.clipAt = [clip, frame]: the graphics sweep (tests/gm-smoke/clips.py) draws any clip frame
+  const body = h3Body(), [k, f] = P.ghost ? [e.speed > .3 ? 'Walk' : 'Idle', 0] : playerClip(), [clip, fr] = e.clipAt ? e.clipAt : still ? ['Idle', 0] : h3Clip(k, f);   // e.clipAt = [clip, frame]: the graphics sweep (tests/gm-smoke/clips.py) draws any clip frame
   const job = 'outfit_' + h3Outfit(), wj = P.ghost ? null : h3Weapon(), pcs = P.ghost ? null : h3Pieces(), whj = P.ghost ? null : h3Whole(), pk = body + job + wj + pcs + (whj ? whj.job : '');
   const q0 = P.equip || {}, pk2 = pk + (q0.head ? q0.head.id : '') + (q0.shield ? q0.shield.id : '') + (q0.neck ? q0.neck.id : '') + (q0.belt ? q0.belt.id : '');
   if (H3.pre !== pk2) { H3.pre = pk2; for (const j of [job, wj, whj && whj.job, P.ghost ? null : n3HelmJob(q0.head && q0.head.id), P.ghost ? null : n3ShieldJob(q0.shield && q0.shield.id), P.ghost ? null : n3NeckJob(q0.neck && q0.neck.id), P.ghost ? null : n3BeltJob(q0.belt && q0.belt.id)].concat(pcs || [])) for (const c of (j && HERO3D.have[body][j]) || []) h3Sheet(body, j, c, false); }   // load every clip of this look at once: no Scout flicker on the first swing
@@ -2935,8 +2934,7 @@ function drawPlayer3D(g, e, x, y, still) {
   else { const im = h3Sheet(body, job, clip, P.ghost); if (!im) return false; const st = tn && /^outfit_(common|work)$/.test(job) ? n3Strip({ key: 'pl' + body + job + tn.s + tn.t, body, shirt: tn.s, trous: tn.t, force: true }, clip, e.sect || 0, im) : null; if (st) g.drawImage(st, fr * C, 0, C, C, X, Y, C, C); else g.drawImage(im, fr * C, row, C, C, X, Y, C, C); }   // else the whole outfit (ghosts, sets not split yet)
   const q = P.equip || {}, hj = P.ghost ? null : n3HelmJob(q.head && q.head.id), nj = P.ghost ? null : n3NeckJob(q.neck && q.neck.id), bj = P.ghost ? null : n3BeltJob(q.belt && q.belt.id), sj = P.ghost || (q.weapon && EQ.twoHanded(q.weapon)) ? null : n3ShieldJob(q.shield && q.shield.id);
   const over = (j, it) => matOver(g, body, j, clip, fr, e.sect || 0, it, X, Y, true);   // v0.88: shield, weapon, helmet overlays (src/npc3d.js), each in its material (src/mattint.js)
-  over(nj, q.neck); over(bj, q.belt); over(sj, q.shield); if (!arch) over(wj, q.weapon); over(hj, q.head);   // neck and belt first: the helmet, weapon and shield sit over them
-  if (arch) VFX.archDraw(g, P, x, y, arch, tn && tn.s);
+  over(nj, q.neck); over(bj, q.belt); over(sj, q.shield); over(wj, q.weapon); over(hj, q.head);   // neck and belt first: the helmet, weapon and shield sit over them
   return true;
 }
 /* stack one frame of each piece back to front, then outline the whole figure once (piece sheets carry no outline, so no seams

@@ -133,8 +133,7 @@ function drawNpc3D(g, e, x, y) {
   const L = n3Look(e); if (!L) return false;
   const pre = L.key + L.wj + L.hj + L.sj + L.nj + L.bj;
   if (e._n3Pre !== pre) { e._n3Pre = pre; for (const c of ['Idle', 'Walk', 'Run', 'WarIdle', 'WarWalk', 'WarRun', 'Hit', 'Death']) for (const j of [L.job, L.wj, L.hj, L.sj, L.nj, L.bj]) if (j) h3Sheet(L.body, j, c, false); }
-  const arch = /^(Shortbow|Crossbow)$/.test(L.fam) && !e.downed && !e.seated && !e.ghost ? VFX.archPose(e, null) : null;   // an archer loosing (src/spellfx.js)
-  const [clip, fr] = arch ? ['WarIdle', 0] : n3Clip(e, L), job = h3Sheet(L.body, L.job, clip, false) || !L.job0 ? L.job : L.job0;   // the helmed sheet still loading: the plain outfit meanwhile
+  const [clip, fr] = n3Clip(e, L), job = h3Sheet(L.body, L.job, clip, false) || !L.job0 ? L.job : L.job0;   // the helmed sheet still loading: the plain outfit meanwhile
   const im = h3Sheet(L.body, job, clip, false) || h3Sheet(L.body, job, 'Idle', false); if (!im) return false;
   const useClip = im === h3Sheet(L.body, job, clip, false) ? clip : 'Idle', f = useClip === clip ? fr : 0;
   const C = HERO3D.cell[0], A = HERO3D.anchor, dir = e.sect || 0, X = Math.round(x - A[0]), Y = Math.round(y - A[1]);
@@ -148,8 +147,7 @@ function drawNpc3D(g, e, x, y) {
     g.drawImage(src, f * C, sy + T0, C, HP - T0, X, Y + T0 + SD + sip, C, HP - T0);
   } else if (st) g.drawImage(st, f * C, 0, C, C, X, Y, C, C); else g.drawImage(im, f * C, dir * C, C, C, X, Y, C, C);
   const T = L.mat || {}, over = (j, it) => matOver(g, L.body, j, useClip, f, dir, it, X, Y + SD, false);   // overlays in their item's material (src/mattint.js)
-  over(L.nj, T.neck); over(L.bj, T.belt); if (!sit) over(L.sj, T.shield); if (!e.downed && !sit && !arch) over(L.wj, T.weapon); over(L.hj, T.head);
-  if (arch) VFX.archDraw(g, e, x, y, arch, L.shirt);
+  over(L.nj, T.neck); over(L.bj, T.belt); if (!sit) over(L.sj, T.shield); if (!e.downed && !sit) over(L.wj, T.weapon); over(L.hj, T.head);
   return true;
 }
 /* test and developer access */

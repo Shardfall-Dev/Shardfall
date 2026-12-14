@@ -10128,7 +10128,7 @@ function applyLegacy(sp, t) {
   if (sp.unweave) { if (m.ward > 0) { m.ward = 0; floater(m.x, m.y, 'unwoven', '#c8a0ff'); spellSnd(sp, m); } else log('There is no ward on that creature to unweave.'); return; }
   if (sp.hex) { m.hexUntil = GT + sp.hex; floater(m.x, m.y, 'hexed', '#c97bff'); spellSnd(sp, m); return; }
 }
-/* ================= SPELL AND ARROW VISUALS (VFX): particles, per-spell looks, fields, the archer's draw and release =================
+/* ================= SPELL AND ARROW VISUALS (VFX): particles, per-spell looks, fields, arrow flight =================
    Everything here is drawn in code, in the game's pixel style: small hard-edged squares, stepped (not smooth) glows, a few
    chunky shapes. No art files, no Ludo credits. It is presentation only: nothing here reads or moves the simulation's random
    stream (VFX has its own), and nothing changes a hit, a damage number or a timer.
@@ -10139,7 +10139,7 @@ function applyLegacy(sp, t) {
      - travel       : VFX.mproj / VFX.efx 'proj' (fireball, arrow of light, aether bolt, mind pulse, lightning ball, arrows and bolts)
      - impact       : VFX.land   (per spell: 'magery.NN' → palette + recipe table below) and VFX.fx (ring, boom, puff, heal, bolt)
      - fields/walls : VFX.field  (stone, flame, venom, paralysis, aether), gates: VFX.gate
-     - archery      : VFX.archPose / VFX.archDraw (nock, draw, release, follow-through, drawn over the body; the bow sprite flails)
+     - archery      : VFX.shot (a flash and dust at the bow on release), VFX.track and the 'proj' arrow: an arcing arrow with a shadow, a thud on a hit, stuck in the ground on a miss
    Cost: at most MAXP particles and MAXL timed effects at once; density drops on its own when frames run long (phones, Steam Deck),
    and the glow sprites are cached tiny canvases blown up without smoothing. Runs inside the game block, after src/magic.js. */
 const VFX = (() => {
@@ -10414,65 +10414,13 @@ const VFX = (() => {
     g.globalAlpha = 1;
   }
 
-  /* ================= the archer's pose =================
-     The bow in the Bow clip flails round the head and no clip has an archer's stance, so while an archer nocks, draws and
-     releases the body is drawn from a calm frame and the bow, string, arrow and arms are drawn in code, aimed at the target.
-     Player: nock and draw in the last 0.9 s before the shot (the swing timer), release when the shot leaves.
-     Everyone else (allies, townsfolk, remote players, creatures with bows): the release and the follow-through. */
-  const DRAWT = .9, RELT = .55;
-  function archPose(e, wDef_) {   // → { ph, k, ax, ay, bolt } or null; ax, ay = the aim in world metres (a unit vector)
-    if (!e || e.ghost || e.downed || e.dead) return null;
-    const bolt = e === P ? (wDef_ && wDef_.ammo === 'bolt') : e._vs && e._vs.bolt;
-    const keep = e === P && wDef_ && wDef_.ammo && P.war && !P.ghost && !P.prep && GT - (P.movedAt || -99) > .15;   // a player at war with a bow stands in the ready pose between shots, never the bow held over the head
-    if (e._vs && GT - e._vs.t0 < RELT) return { ph: 'rel', k: (GT - e._vs.t0) / RELT, ax: e._vs.ax, ay: e._vs.ay, bolt: e._vs.bolt, keep };
-    if (keep) {
-      let ax = P._aim ? P._aim[0] : 1, ay = P._aim ? P._aim[1] : 0; const t = P.sel && !P.sel.gone ? P.sel : null; if (t) { const tx = t.x - P.x, ty = t.y - P.y, l = Math.hypot(tx, ty) || 1; ax = tx / l; ay = ty / l; P._aim = [ax, ay]; }
-      const left = P.armed && t ? SF.swingLeft(P.sw, GT, P.stam, wDef_, dexOf(P), maxStamOf(P)) : 9;
-      if (left < DRAWT) return { ph: 'draw', k: 1 - Math.max(0, left) / DRAWT, ax, ay, bolt, keep };
-      return { ph: 'ready', k: 0, ax, ay, bolt, keep };
-    }
-    return null;
-  }
-  function shot(e, tx, ty, bolt) {   // a shooter's release (called where an arrow is loosed): remember it for the pose and the arrow's start
-    if (!e) return; const dx = tx - e.x, dy = ty - e.y, l = Math.hypot(dx, dy) || 1; e._vs = { t0: GT, ax: dx / l, ay: dy / l, bolt: !!bolt };
-    return { x: e.x + dx / l * .45, y: e.y + dy / l * .45 };
-  }
-  function archDraw(g, e, x, y, pose, shirt) {   // x, y: the feet in world px
-    const ax = pose.ax, ay = pose.ay, ux0 = (ax - ay) * 32, uy0 = (ax + ay) * 16, ul = Math.hypot(ux0, uy0) || 1, ux = ux0 / ul, uy = uy0 / ul;   // the aim on screen
-    const ph = pose.ph, k = pose.k, bolt = pose.bolt;
-    let draw = 0, kick = 0, vib = 0, lower = 0, hold = 1;
-    if (ph === 'ready') { lower = .55; }
-    else if (ph === 'draw') { lower = .55 * Math.max(0, 1 - k / .28); draw = Math.max(0, (k - .22) / .78); draw = draw * draw * (3 - 2 * draw); }
-    else { const q = k; draw = 0; kick = q < .3 ? 1 - q / .3 : 0; vib = q < .5 ? Math.sin(q * 70) * (1 - q / .5) : 0; lower = q > .62 ? (q - .62) / .38 * (pose.keep ? .55 : 1) : 0; hold = pose.keep || q < .62 ? 1 : 1 - lower; }
-    const sh = 54 - lower * 14, gx = x + ux * (bolt ? 12 : 15) - ux * kick * 3, gy = y - sh + uy * (bolt ? 12 : 15) * .55 - uy * kick * 3 + lower * 6;   // the bow hand
-    const hx = bolt ? gx - ux * 5 : gx - ux * (4 + draw * 14), hy = bolt ? gy - uy * 4 + 1 : gy - uy * (4 + draw * 14) * .55 - draw * 1.5;   // the string hand, pulled back to the cheek
-    const shx = x - uy * 4.5 * 0 + 0, shy = y - 52 + lower * 10;   // the shoulders
-    const arm = (sx_, sy_, ex_, ey_) => { g.strokeStyle = '#2c2218'; g.lineWidth = 4; g.lineCap = 'round'; g.beginPath(); g.moveTo(sx_, sy_); g.lineTo(ex_, ey_); g.stroke(); g.strokeStyle = shirt || '#c9b99a'; g.lineWidth = 2.4; g.beginPath(); g.moveTo(sx_, sy_); g.lineTo(ex_, ey_); g.stroke(); g.lineCap = 'butt'; dot(g, ex_, ey_, 3, '#d9a877', 1); };
-    g.globalAlpha = hold;
-    const back = uy < -.35;   // aiming away from the camera: the bow goes behind the body (drawn before the body is not possible here), so thin it
-    if (!bolt) {
-      const bw = 18, bend = 3 + draw * 3.5 + vib * 1.2, tx0 = gx - ux * bend * .15, topX = gx + 0, topY = gy - bw, botY = gy + bw;
-      // the limbs: a curve bulging toward the target at the grip, tips pulled back by the draw
-      const pull = draw * 3.2, tipOff = -ux * (2.5 + pull), curve = (t_, sgn) => { const yy = gy + sgn * bw * t_, xx = gx + ux * (bend * (1 - t_ * t_)) + tipOff * t_ * t_ + (-uy * 0); return [xx, yy]; };
-      g.lineCap = 'round'; for (const [col, w] of [['#2a1a0c', 4], ['#9a6a34', 2.4], ['#c89a5a', 1]]) { g.strokeStyle = col; g.lineWidth = w; g.beginPath(); for (let i = -10; i <= 10; i++) { const t_ = i / 10, [xx, yy] = curve(Math.abs(t_), Math.sign(t_) || 1); if (i === -10) g.moveTo(xx, yy); else g.lineTo(xx, yy); } g.stroke(); } g.lineCap = 'butt';
-      const tp = curve(1, -1), bt = curve(1, 1), nx = hx, ny = hy;   // the string: tip - nock - tip when drawn; a vibrating line after the release
-      g.strokeStyle = '#efe6d0'; g.lineWidth = 1; g.globalAlpha = hold * .95; g.beginPath(); g.moveTo(tp[0], tp[1]);
-      if (ph === 'draw') g.lineTo(nx, ny); else g.lineTo((tp[0] + bt[0]) / 2 - ux * vib * 4, (tp[1] + bt[1]) / 2 + vib * 0); g.lineTo(bt[0], bt[1]); g.stroke(); g.globalAlpha = hold;
-      if (ph === 'draw') { const ang = Math.atan2(uy * .75, ux), tail = Math.hypot(gx - nx, gy - ny); arrowSprite(g, nx, ny, ang, tail + 12, false); }
-      arm(shx + 3, shy, gx - ux * 2, gy + 2); if (ph === 'draw') arm(shx - 3, shy + 1, hx, hy + 1); else arm(shx - 3, shy + 1, hx - ux * (kick * 8), hy + kick * 3 + lower * 4);
-      if (ph === 'rel' && kick > .5) { g.globalCompositeOperation = 'screen'; blob(g, tp[0] + (bt[0] - tp[0]) / 2, gy, 10, '#fff4d0', kick * .5); g.globalCompositeOperation = 'source-over'; }
-    } else {   // a crossbow: stock along the aim, the prod across it, the bolt on the rail
-      const L = 15, ex_ = gx + ux * L, ey_ = gy + uy * L * .6;
-      g.lineCap = 'round'; for (const [col, w] of [['#2a1a0c', 5], ['#7a5430', 3]]) { g.strokeStyle = col; g.lineWidth = w; g.beginPath(); g.moveTo(hx, hy); g.lineTo(ex_, ey_); g.stroke(); } g.lineCap = 'butt';
-      const px = ex_ - ux * 7, py = ey_ - uy * 4, pw = 13 - kick * 2;   // the prod
-      g.strokeStyle = '#2a1a0c'; g.lineWidth = 3; g.beginPath(); g.moveTo(px - uy * pw * .2 - pw * .7, py - pw * .45); g.lineTo(px, py); g.lineTo(px + pw * .7 + uy * pw * .2, py + pw * .45); g.stroke(); g.strokeStyle = '#8a8a90'; g.lineWidth = 1.5; g.stroke();
-      g.strokeStyle = '#efe6d0'; g.lineWidth = 1; g.beginPath(); g.moveTo(px - pw * .7, py - pw * .45); g.lineTo(ph === 'rel' ? px - ux * 2 * (kick) : hx + ux * 6, ph === 'rel' ? py - uy * kick : hy + uy * 3); g.lineTo(px + pw * .7, py + pw * .45); g.stroke();
-      if (ph === 'draw') arrowSprite(g, hx + ux * 6, hy + uy * 4 - 1, Math.atan2(uy * .75, ux), L - 4, true);
-      arm(shx + 3, shy + 1, gx + ux * 2, gy + 3); arm(shx - 3, shy + 2, hx, hy + 2);
-    }
-    g.globalAlpha = 1;
-    if (dt && ph === 'rel' && kick > .8 && !e._vsFx) { e._vsFx = GT; for (let i = 0; i < N(4); i++) part(e.x + ax * .5, e.y + ay * .5, 54, ax * rr(.5, 1.6) + rr(-.2, .2), ay * rr(.5, 1.6) + rr(-.2, .2), rr(-10, 20), .3, 1, '#f4efe4', { k: 4, d: 3 }); }
-    if (ph === 'draw' && draw > .85 && ev(15.0)) part(e.x + ax * .7, e.y + ay * .7, 50, 0, 0, 6, .35, 1, '#fff4d0', { k: 4 });   // the aimed arrow glints
+  /* ================= a shot's release =================
+     The body is drawn from its own Bow clip; this only remembers the release (for the arrow's start point and where the arrow lands)
+     and puffs a little flash and dust at the bow. */
+  function shot(e, tx, ty, bolt) {   // a shooter's release (called where an arrow is loosed): the arrow's start, a flash at the bow
+    if (!e) return; const dx = tx - e.x, dy = ty - e.y, l = Math.hypot(dx, dy) || 1, ax = dx / l, ay = dy / l;
+    if (dt) { flash(e.x + ax * .5, e.y + ay * .5, 52, bolt ? 7 : 9, .22, '#fff4d0'); for (let i = 0; i < N(4); i++) part(e.x + ax * .5, e.y + ay * .5, 52, ax * rr(.5, 1.6) + rr(-.2, .2), ay * rr(.5, 1.6) + rr(-.2, .2), rr(-10, 20), .3, 1, '#f4efe4', { k: 4, d: 3 }); }
+    return { x: e.x + ax * .45, y: e.y + ay * .45 };
   }
 
   /* ================= fields (walls) ================= */
@@ -10557,7 +10505,7 @@ const VFX = (() => {
     if (GT >= f.t1 - .03 && !f._end) { f._end = 1; if (!f.noImpact) { flash(f.tx, f.ty, 24, 30, .25, fire ? pal[1] : f.col); burst(f.tx, f.ty, 24, 7, fire ? pal : PAL.arcane, { sp: 1.4, up0: 0, up1: 40, g: 80, c0: 0, c1: 1, k: 4 }); } }
   }
   function lights() { const out = []; for (const L of LV) { const p = (GT - L.t0 - (L.delay || 0)) / L.dur; if (p < 0 || p > 1) continue; if (L.t === 'flash' || L.t === 'pillar' || L.t === 'bolt') out.push([L.x !== undefined ? L.x : L.x1, L.y !== undefined ? L.y : L.y1, 2.6 * (1 - p) + .4, (L.t === 'bolt' || (L.c && /^#(cf|ff|e8)/.test(String(L.c)))) ? 'bolt' : (L.t === 'pillar' || (L.c && /^#ff[89a-f]/.test(String(L.c))) ? 'fire' : 'magic')]); } return out.slice(0, 8); }
-  return { land, begin, draw, cast, held, mproj, fx, efx, field, gate, archPose, archDraw, shot, track, drawStuck, lights, PAL, palOf, live, flash, burst, part, ring, N, get dens() { return dens; }, get count() { return PA.length + LV.length; }, get drawn() { return drawn; }, ctrZ };
+  return { land, begin, draw, cast, held, mproj, fx, efx, field, gate, shot, track, drawStuck, lights, PAL, palOf, live, flash, burst, part, ring, N, get dens() { return dens; }, get count() { return PA.length + LV.length; }, get drawn() { return drawn; }, ctrZ };
 })();
 /* Shardfall dye tub and book panels (UOR-1c, UOR-9b; docs/design/DYE_TUBS_AND_BOOKS.md). The rules are src/dyebooks.js (SF.DYE, SF.BOOK).
    Offline these actions change the character; online src/online.js intercepts the same buttons (owDyeBookAct) and sends item ops
@@ -21296,8 +21244,7 @@ function h3Clip(k, f) {
 function h3Loop(c, e) { const C = HERO3D.clips[c] || { n: 1, fps: 4 }; return Math.floor(GT * (C.fps || 4) + gaitSeed(e) * C.n) % C.n; }
 function drawPlayer3D(g, e, x, y, still) {
   if (H3.off || typeof HERO3D === 'undefined') return false;
-  const arch = P.ghost || e.clipAt || still ? null : VFX.archPose(P, wDef());   // an archer nocking, drawing or loosing: the body from a calm frame, the bow and arms drawn in code (src/spellfx.js)
-  const body = h3Body(), [k, f] = P.ghost ? [e.speed > .3 ? 'Walk' : 'Idle', 0] : playerClip(), [clip, fr] = e.clipAt ? e.clipAt : still ? ['Idle', 0] : arch ? ['WarIdle', 0] : h3Clip(k, f);   // e.clipAt = [clip, frame]: the graphics sweep (tests/gm-smoke/clips.py) draws any clip frame
+  const body = h3Body(), [k, f] = P.ghost ? [e.speed > .3 ? 'Walk' : 'Idle', 0] : playerClip(), [clip, fr] = e.clipAt ? e.clipAt : still ? ['Idle', 0] : h3Clip(k, f);   // e.clipAt = [clip, frame]: the graphics sweep (tests/gm-smoke/clips.py) draws any clip frame
   const job = 'outfit_' + h3Outfit(), wj = P.ghost ? null : h3Weapon(), pcs = P.ghost ? null : h3Pieces(), whj = P.ghost ? null : h3Whole(), pk = body + job + wj + pcs + (whj ? whj.job : '');
   const q0 = P.equip || {}, pk2 = pk + (q0.head ? q0.head.id : '') + (q0.shield ? q0.shield.id : '') + (q0.neck ? q0.neck.id : '') + (q0.belt ? q0.belt.id : '');
   if (H3.pre !== pk2) { H3.pre = pk2; for (const j of [job, wj, whj && whj.job, P.ghost ? null : n3HelmJob(q0.head && q0.head.id), P.ghost ? null : n3ShieldJob(q0.shield && q0.shield.id), P.ghost ? null : n3NeckJob(q0.neck && q0.neck.id), P.ghost ? null : n3BeltJob(q0.belt && q0.belt.id)].concat(pcs || [])) for (const c of (j && HERO3D.have[body][j]) || []) h3Sheet(body, j, c, false); }   // load every clip of this look at once: no Scout flicker on the first swing
@@ -21317,8 +21264,7 @@ function drawPlayer3D(g, e, x, y, still) {
   else { const im = h3Sheet(body, job, clip, P.ghost); if (!im) return false; const st = tn && /^outfit_(common|work)$/.test(job) ? n3Strip({ key: 'pl' + body + job + tn.s + tn.t, body, shirt: tn.s, trous: tn.t, force: true }, clip, e.sect || 0, im) : null; if (st) g.drawImage(st, fr * C, 0, C, C, X, Y, C, C); else g.drawImage(im, fr * C, row, C, C, X, Y, C, C); }   // else the whole outfit (ghosts, sets not split yet)
   const q = P.equip || {}, hj = P.ghost ? null : n3HelmJob(q.head && q.head.id), nj = P.ghost ? null : n3NeckJob(q.neck && q.neck.id), bj = P.ghost ? null : n3BeltJob(q.belt && q.belt.id), sj = P.ghost || (q.weapon && EQ.twoHanded(q.weapon)) ? null : n3ShieldJob(q.shield && q.shield.id);
   const over = (j, it) => matOver(g, body, j, clip, fr, e.sect || 0, it, X, Y, true);   // v0.88: shield, weapon, helmet overlays (src/npc3d.js), each in its material (src/mattint.js)
-  over(nj, q.neck); over(bj, q.belt); over(sj, q.shield); if (!arch) over(wj, q.weapon); over(hj, q.head);   // neck and belt first: the helmet, weapon and shield sit over them
-  if (arch) VFX.archDraw(g, P, x, y, arch, tn && tn.s);
+  over(nj, q.neck); over(bj, q.belt); over(sj, q.shield); over(wj, q.weapon); over(hj, q.head);   // neck and belt first: the helmet, weapon and shield sit over them
   return true;
 }
 /* stack one frame of each piece back to front, then outline the whole figure once (piece sheets carry no outline, so no seams
@@ -26972,8 +26918,7 @@ function drawNpc3D(g, e, x, y) {
   const L = n3Look(e); if (!L) return false;
   const pre = L.key + L.wj + L.hj + L.sj + L.nj + L.bj;
   if (e._n3Pre !== pre) { e._n3Pre = pre; for (const c of ['Idle', 'Walk', 'Run', 'WarIdle', 'WarWalk', 'WarRun', 'Hit', 'Death']) for (const j of [L.job, L.wj, L.hj, L.sj, L.nj, L.bj]) if (j) h3Sheet(L.body, j, c, false); }
-  const arch = /^(Shortbow|Crossbow)$/.test(L.fam) && !e.downed && !e.seated && !e.ghost ? VFX.archPose(e, null) : null;   // an archer loosing (src/spellfx.js)
-  const [clip, fr] = arch ? ['WarIdle', 0] : n3Clip(e, L), job = h3Sheet(L.body, L.job, clip, false) || !L.job0 ? L.job : L.job0;   // the helmed sheet still loading: the plain outfit meanwhile
+  const [clip, fr] = n3Clip(e, L), job = h3Sheet(L.body, L.job, clip, false) || !L.job0 ? L.job : L.job0;   // the helmed sheet still loading: the plain outfit meanwhile
   const im = h3Sheet(L.body, job, clip, false) || h3Sheet(L.body, job, 'Idle', false); if (!im) return false;
   const useClip = im === h3Sheet(L.body, job, clip, false) ? clip : 'Idle', f = useClip === clip ? fr : 0;
   const C = HERO3D.cell[0], A = HERO3D.anchor, dir = e.sect || 0, X = Math.round(x - A[0]), Y = Math.round(y - A[1]);
@@ -26987,8 +26932,7 @@ function drawNpc3D(g, e, x, y) {
     g.drawImage(src, f * C, sy + T0, C, HP - T0, X, Y + T0 + SD + sip, C, HP - T0);
   } else if (st) g.drawImage(st, f * C, 0, C, C, X, Y, C, C); else g.drawImage(im, f * C, dir * C, C, C, X, Y, C, C);
   const T = L.mat || {}, over = (j, it) => matOver(g, L.body, j, useClip, f, dir, it, X, Y + SD, false);   // overlays in their item's material (src/mattint.js)
-  over(L.nj, T.neck); over(L.bj, T.belt); if (!sit) over(L.sj, T.shield); if (!e.downed && !sit && !arch) over(L.wj, T.weapon); over(L.hj, T.head);
-  if (arch) VFX.archDraw(g, e, x, y, arch, L.shirt);
+  over(L.nj, T.neck); over(L.bj, T.belt); if (!sit) over(L.sj, T.shield); if (!e.downed && !sit) over(L.wj, T.weapon); over(L.hj, T.head);
   return true;
 }
 /* test and developer access */
