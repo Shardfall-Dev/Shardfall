@@ -1228,7 +1228,7 @@ function update(dt) {
     // health: slow out-of-combat recovery, faster when fed
     if (!inCombat() && !P.poison) P.hp = Math.min(SF.maxHp(P), P.hp + (P.fed > GT ? 1 : .1) * dt);
     if (P.poison && GT >= P.poison.next) { P.poison.next = GT + SF.POISON_GAP; damagePlayer(SF.POISON[P.poison.tier], null, 'poison'); if (P.poison && --P.poison.ticks <= 0) P.poison = null; }
-  }
+  } else stairStep();   // a ghost still takes stairs (QA #506)
   procTick(); lawTick(); advWorldTick(); npcdTick(); ambTick(); rlTick(dt); navTick(); ecoTick(); bdTick(dt);   /* UOR-1d: an escorted traveller walks your trail (src/boards-ui.js) */ const aiT0 = DEV.on ? performance.now() : 0;
   const dzEp = tierBegin();   // dozing tier C actors are skipped with a few compares (src/tiers.js)
   for (const e of ents.slice()) {                                    // every actor is driven by its controller; corpses are objects that decay
@@ -2345,14 +2345,17 @@ function interactExtra() {
 /* v0.68.1: who takes the stairs with you, chosen where you stand before you move: your own pets close by (6 m, in sight) that are
    following or fighting for you. A pet told to Stay, a rooted one, or one left further away stays where it is. */
 function stairFollowers() { return ents.filter(p => p.kind === 'pet' && !p.gone && !p.dead && p.order !== 'stay' && !(p.rooted > GT) && dist(p, P) <= 6 && los(P, p)); }
-function worldTick(dt) {
-  if (typeof shipsTick === 'function') shipsTick(dt);   // player ships sail and carry everyone aboard (src/ships.js)
-  if (typeof hoTick === 'function') hoTick();   // MP-08h-08: the offline house's visits, upkeep and fall (src/housing-offline.js)
-  // stairs between the surface and the Sunken Bell levels
+/* stairs between the surface and the dungeon levels (and a house stair). A ghost takes them too, as the server's step does (shared/movement.js), so a ghost can walk out of a dungeon. */
+function stairStep() {
   const tx = Math.floor(P.x), ty = Math.floor(P.y), t = tAt(tx, ty);
   const hs = STOREY_STAIRK.size ? STOREY_STAIRK.get(ty * W + tx) : null;   // a house stair (src/storeys.js): no fade, you keep your target
   if ((t === T.SD || t === T.SU || hs) && GT > (P.stairCd || 0)) { const s = hs || STAIRS.find(o => o.x === tx && o.y === ty); if (s && hs) { P.stairCd = GT + .8; const fol = stairFollowers(); P.x = s.to.x; P.y = s.to.y; const placed = [P]; for (const p of fol) { const sp = landingSpot(P, { x: P.x, y: P.y }, p, placed) || { x: P.x, y: P.y }; p.x = sp.x; p.y = sp.y; placed.push(p); } }
     else if (s) { P.stairCd = GT + 1.5; P.stairT = GT; const fol = stairFollowers(); P.x = s.to.x; P.y = s.to.y; const placed = [P]; for (const p of fol) { const sp = landingSpot(P, { x: P.x - .6, y: P.y + .6 }, p, placed) || { x: P.x, y: P.y }; p.x = sp.x; p.y = sp.y; placed.push(p); } P.armed = false; P.sel = null; FX.push({ k: 'puff', x: P.x, y: P.y, t0: GT, dur: .5 }); log((ZONE_NAME[zoneAt(Math.floor(P.x), Math.floor(P.y))] || 'You climb out') + '.', '#ffe08a'); } }
+}
+function worldTick(dt) {
+  if (typeof shipsTick === 'function') shipsTick(dt);   // player ships sail and carry everyone aboard (src/ships.js)
+  if (typeof hoTick === 'function') hoTick();   // MP-08h-08: the offline house's visits, upkeep and fall (src/housing-offline.js)
+  stairStep();
   // snares
   for (let i = TRAPS.length - 1; i >= 0; i--) { const tr = TRAPS[i]; if (tr.until && GT > tr.until) { TRAPS.splice(i, 1); continue; } if (GT < (tr.armedAt || 0)) continue;
     if (tr.owner !== 'P' && !P.ghost && Math.hypot(tr.x - P.x, tr.y - P.y) < .6) { TRAPS.splice(i, 1); springOnPlayer(); continue; }
