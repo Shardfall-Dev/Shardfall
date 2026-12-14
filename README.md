@@ -1,4 +1,6 @@
-# Shardfall
+# Anniabreen Online
+
+(Working name until 2026-12-14: Shardfall. The repository, build file names `Shardfall_vX.Y.html`, storage keys and `SF.*` keep the old name on purpose; see `docs/STANDING_DECISIONS.md`.)
 
 A T2A-era Ultima Online-style 2.5D isometric sandbox RPG for phones, built as a single-file web game.
 
@@ -201,6 +203,13 @@ Progress saves to the browser's local storage. If a save cannot be read, the sta
 - `tests/controls-smoke/run.py` — v0.82 movement and targeting in Chrome: the one world speed constant (walk 4.1, run 5.3 tiles a second, shared with the online step), sprint drain 5 a second, holding the right mouse button walks toward the pointer (Shift runs, the pointer steers, release stops, no browser menu over the world, no drift on your own feet), keyboard walking, left click still selects, and the red outline on the creature you attack (a selected one keeps its ring only; name height still measured): `python3 tests/controls-smoke/run.py Shardfall_v0.113.html`
 - `tests/gm-smoke/clips.py` — gear graphics beyond idle (Stage 6b) in Chrome: every weapon, armour set, clip, direction and body through the real renderer; art gaps graded against `tests/gm-smoke/clips_baseline.json`: `python3 tests/gm-smoke/clips.py Shardfall_v0.131.html [chrome] [--shots DIR] [--update-baseline]`
 - `tests/los-smoke/run.py` — line of sight in Chrome through real mouse, touch and key events at desktop and phone sizes: a held spell (at a creature and at the ground), a bow shot, the Attack button's aim assist and the Q target cycle are refused behind a wall and work in the open, with the wall both placed by the test and a real building wall found in the world: `python3 tests/los-smoke/run.py Shardfall_v0.120.html`
+
+## vNEXT — The game is now called Anniabreen Online
+
+"Shardfall" clashed with a Ultima Online seasonal event and two Steam games (owner decision 2026-12-14, `docs/STANDING_DECISIONS.md`).
+- Player-facing name changed in the page title, title screen, menu, online screens, save/account export file names, player wiki and launch page. Towns keep their names.
+- Kept on purpose so saves, accounts and deploys still work: `shardfall.*` storage keys, `SF.*`, `X-Shardfall`, env vars, build file names `Shardfall_vX.Y.html`, the repository name.
+- `tests/rename-smoke/run.py NEW.html OLD.html` loads a save made by an old-name build in the new one. `tests/check-build.py`, `tests/world-smoke/phase2.py` and `tests/skills-smoke/run.py` expect the new page title; `.github/scripts/automerge-build.sh` writes it.
 
 ## v0.300 — Playtest fixes for the sandbox wave
 
