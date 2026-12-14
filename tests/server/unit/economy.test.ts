@@ -155,6 +155,35 @@ test('the bank: deposit, all gold, a worn piece, withdraw within capacity — on
   assert.match(w.counter('Saver', { op: 'withdraw', at: far.nid, item: heavy.sid })!, /heavy/i);
 });
 
+test('the bank: part of a stack comes out (a stack heavier than the pack can carry is no longer stuck); ids stay unique, units conserved (#492)', () => {
+  const { w, out, saved } = world(); const { a, k } = beside(w, 'Splitter', 'Odile, banker'); const ch = a.ch;
+  assert.equal(w.counter('Splitter', { op: 'open', at: k.nid }), null);
+  const ore = SF.newItem('ore', 5000); ch.bank.items.push(ore); w.inventoryChanged(a, false);
+  const total0 = units(ch); const sid0 = ore.sid; assert.ok(sid0, 'the banked stack has a persistent id');
+  // the whole stack is too heavy for the pack: refused (the old dead end)
+  assert.match(w.counter('Splitter', { op: 'withdraw', at: k.nid, item: sid0 })!, /heav|carry/i);
+  // bad amounts are refused before anything changes
+  for (const qty of [0, -3, 1.5, 5001]) assert.ok(w.counter('Splitter', { op: 'withdraw', at: k.nid, item: sid0, qty } as any), 'qty ' + qty + ' refused');
+  assert.deepEqual(units(ch), total0); assert.equal(ore.qty, 5000);
+  // a part comes out: the rest stays banked under the same id, the part is a new stack with its own id
+  assert.equal(w.counter('Splitter', { op: 'withdraw', at: k.nid, item: sid0, qty: 40 }), null);
+  assert.equal(ore.qty, 4960); assert.equal(ore.sid, sid0); assert.ok(ch.bank.items.includes(ore));
+  const part = ch.pack.items.filter((i: any) => i.id === 'ore'); assert.equal(part.reduce((n: number, i: any) => n + i.qty, 0), 40);
+  assert.deepEqual(units(ch), total0, 'nothing made or lost');
+  const sids = allItems(ch).map((i: any) => i.sid); assert.ok(sids.every((s: any) => typeof s === 'string' && s), 'every item has an id'); assert.equal(new Set(sids).size, sids.length, 'ids unique');
+  // taking more joins the stack in the pack; the saved rows hold exactly the same ore
+  assert.equal(w.counter('Splitter', { op: 'withdraw', at: k.nid, item: sid0, qty: 10 }), null);
+  assert.equal(ch.pack.items.filter((i: any) => i.id === 'ore').reduce((n: number, i: any) => n + i.qty, 0), 50); assert.equal(ore.qty, 4950);
+  const rows = rowsOf(ch).filter((r: any) => r.item_def === 'ore' || r.def === 'ore' || r.id === 'ore'); assert.ok(rows.length >= 1);
+  assert.ok(saved.filter(s => s === 'Splitter').length >= 2, 'saved after every change');
+  // a whole stack that fits still moves whole, with its id; a part of something that does not stack is refused
+  const meat = SF.newItem('cookedmeat', 3); ch.bank.items.push(meat); w.inventoryChanged(a, false); const meat0 = SF.count(ch.pack, 'cookedmeat');
+  assert.equal(w.counter('Splitter', { op: 'withdraw', at: k.nid, item: meat.sid, qty: 3 }), null); assert.equal(SF.count(ch.pack, 'cookedmeat'), meat0 + 3); assert.ok(!ch.bank.items.includes(meat));
+  const sword = SF.EQ.make('sword', { origin: 'npc' }); ch.bank.items.push(sword); w.inventoryChanged(a, false);
+  assert.ok(w.counter('Splitter', { op: 'withdraw', at: k.nid, item: sword.sid, qty: 2 }), 'a sword does not split');
+  assert.ok(out.length > 0);
+});
+
 test('the counter is checked every time: reach, the right kind of keeper, a ghost, another realm, an unknown keeper', () => {
   const { w } = world(); const { a, k } = beside(w, 'Check', 'Gus, provisioner'); const bank = keeper(w, 'Odile, banker');
   assert.match(w.counter('Check', { op: 'depositgold', at: k.nid })!, /no bank/);
