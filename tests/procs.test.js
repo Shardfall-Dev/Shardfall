@@ -139,4 +139,14 @@ eq(ids.filter(id => R.ppm[id].measured !== null && !(R.ppm[id].measured <= R.ppm
 eq(Object.values(R.defensive).every(d => d.ripostesPerMin > 0 && d.ripostesPerMin <= d.target * 1.1), true, 'Riposte fires under attack and stays at or under its PPM');
 eq(A.noNiche, [], 'every weapon has a niche (scenario, role, economy, stamina or access)');
 eq(A.dominant, [], 'no weapon is top 3 in most scenarios');
+// QA III (#506): the per-attack weapon matrix (tools/combat/weapon_matrix.js; the full run is 10,000 attacks per configuration, 100,000 proc events)
+{ const MX = require('../tools/combat/weapon_matrix.js'), T = MX.TARGETS(SF);
+  eq([MX.legalMaterials(SF, 'sword').length, MX.legalMaterials(SF, 'club').length, MX.legalMaterials(SF, 'hatchet'), MX.legalQualities(SF, 'knife'), MX.legalQualities(SF, 'kryss')],
+    [SF.METALS.length, SF.WOODS.length, [null], ['normal'], ['low', 'normal', 'exceptional']], 'matrix: metal weapons take every metal, wood weapons every wood, tools none; tools are always normal quality');
+  const run = (id, cfg, tk, seed) => MX.attackRun(SF, W[id], Object.assign({ n: 2000 }, cfg), T[tk], seed);
+  eq(JSON.stringify(run('katana', {}, 'pvp_leather', 9)), JSON.stringify(run('katana', {}, 'pvp_leather', 9)), 'matrix: a seeded attack run is deterministic');
+  for (const id of ['broadsword', 'hammer', 'repeatingcrossbow']) { const x = MX.attackRun(SF, W[id], { events: 20000 }, T.dummy, 77), ch = P.chance(W[id], SF.swingDelay(100, W[id], 100, 100), 100);
+    eq([Math.abs(x.chanceObserved - ch) / Math.sqrt(ch * (1 - ch) / x.offCdRolls) < 4, x.minGap >= P.DEFS[W[id].proc].icd - 1e-9], [true, true], `matrix: ${id} fires at SF.PROC.chance off cooldown and never inside its cooldown`); }
+  const moved = ids.filter(id => run(id, { atk: { mounted: true } }, 'pve_troll', 3).dps !== run(id, {}, 'pve_troll', 3).dps);
+  eq(moved, ['lance'], 'matrix: riding changes the damage of the lance only (its mounted charge)'); }
 console.log(fails ? `\n${fails} FAILED` : '\nALL PASS'); process.exit(fails ? 1 : 0);

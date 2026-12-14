@@ -1185,7 +1185,7 @@ export class World {
   /* death (game.js playerDies): a ghost, once. Online the belongings stay with the character until items are server-owned. */
   private die(a: Actor, by: string, from?: Actor | null, slain = false) {
     if (a.ghost) return;
-    { const red = this.notoOf(a) === 'murderer'; this.guard('contracts', () => this.contractBounty(a, from, red)); }   // SBX-4: a bounty on a murderer's head
+    let bounty = false; { const red = this.notoOf(a) === 'murderer'; this.guard('contracts', () => { bounty = this.contractBounty(a, from, red); }); }   // SBX-4: a bounty on a murderer's head
     if (a.ch && a.ch.mount) this.guard('pets', () => this.rideDown(a, this.SF.SK.RIDE_LINES.died, 'died'));   // UOR-5c: the horse waits by the body (src/mounts.js rideDied)
     this.guard('banner', () => this.bannerFall(a, from));   // BW-05/06: kill points to the enemy who answers for it; a carried standard falls
     this.guard('banner', () => this.bannerWeary(a, by, from));   // BW-04: a sworn character felled by an enemy (or by its own hand) is war-weary
@@ -1205,7 +1205,7 @@ export class World {
       if (this.ledger) { const g = goldIn(body.cont.items); this.ledger.character(a.characterId, { realm: a.realmId, op: 'death', req: null, moves: { [a.characterId]: -g, [GROUND]: g },
         items: itemMoves(body.cont.items, a.characterId, body.id), detail: { body: body.id, by } }); }   // written with the death itself (rule 7)
       this.inventoryChanged(a, true, true, true);   // the worn pieces went to the body: others must see the stripped look; the body and what the character still holds are one transaction (rule 7)
-    }
+    } else if (bounty) this.lawSaveNow(a);   // QA-016 (#492): a death that kept its belongings writes too when it earned a bounty (the ghost with the parcel)
   }
   /* ---------- magic (MP-05-06, server/src/world/magic.ts) ----------
      cast(): prep (castSlot), release (releaseHeld) or cancel (cancelCast). The caster hears its own progress as combat
@@ -7956,7 +7956,10 @@ export class World {
     for (const w of B.wins.splice(0)) {
       const c = B.byId.get(w.id); if (!c || c.gone || c.k !== 'c') continue;
       if (c.dirtyBy) { B.wins.push(w); continue; }
-      this.contractWin(B, c, w);
+      /* QA-016 (#492): the killer's own write carries the parcel (both or neither); only a killer no longer in this realm leaves it to
+         the world's next save */
+      const k = this.actors.get(w.killer), by = k && k.ch && k.realmId === realmId ? k : null;
+      this.contractWin(B, c, w, by); if (by) this.lawSaveNow(by);
     }
     for (const c of B.contracts()) if (!c.dirtyBy && c.exp <= now) {
       const p = newParcel({ owner: c.owner, acct: c.acct, gold: c.reward, goods: [], why: 'lapsed', title: this.SF.CONTRACT.title(c), at: now });
@@ -7964,21 +7967,30 @@ export class World {
       const o = this.actors.get(c.owner); if (o && o.realmId === realmId) this.sink(o, 'combat', { k: 'contract', ph: 'lapsed', msg: `Your contract "${this.SF.CONTRACT.title(c)}" has lapsed. The bank keeps its ${c.reward.toLocaleString('en-GB')} gold for you: collect it at any bank.` });
     }
   }
-  private contractWin(B: ContractBook, c: Contract, w: { killer: string; acct: string; name: string }) {
+  /* by: the character whose next item write carries the change (QA-016, #492: the target's death write, or the killer's own write
+     for a win that waited on a busy contract), so the bounty is earned in the same transaction as what earned it, both or neither;
+     null: a world change, carried by the world's next save */
+  private contractWin(B: ContractBook, c: Contract, w: { killer: string; acct: string; name: string }, by: Actor | null = null) {
     const p = newParcel({ owner: w.killer, acct: w.acct, gold: c.reward, goods: [], why: 'bounty', title: this.SF.CONTRACT.title(c), at: this.wall() });
-    B.replace(c, p); this.stats.bountiesEarned++;
+    if (by) { B.touch(c, by.characterId); c.gone = true; B.touch(p, by.characterId); B.add(p); }
+    else B.replace(c, p);
+    this.stats.bountiesEarned++;
     const k = this.actors.get(w.killer); if (k && k.realmId === B.realmId) this.sink(k, 'combat', { k: 'contract', ph: 'bounty', msg: `The bounty on ${c.tn} is yours: ${c.reward.toLocaleString('en-GB')} gold waits for you at any bank.` });
     const o = this.actors.get(c.owner); if (o && o.realmId === B.realmId && o.characterId !== w.killer) this.sink(o, 'combat', { k: 'contract', ph: 'bounty', msg: `${c.tn} has been brought down. Your bounty is paid to ${w.name}.` });
   }
-  /* die(): a murderer slain by another account's character earns every bounty on its head (a busy one once it is clean) */
-  private contractBounty(a: Actor, from: Actor | null | undefined, red: boolean) {
-    if (!this.contractsOn || !red || !from || from === a || from.kind !== 'player' || !from.ch) return;
-    const B = this.contractBooks.get(a.realmId); if (!B || B.frozen) return; const C = this.SF.CONTRACT;
+  /* die(): a murderer slain by another account's character earns every bounty on its head (a busy one once it is clean). QA-016
+     (#492): the bounty is earned in the target's own death write (the ghost, the body and the contracts row in one transaction), so a
+     crash either keeps the death and the parcel or neither; never a death with its bounty still open, nor a bounty paid for a death
+     the database never held. Returns whether that write now carries a bounty. */
+  private contractBounty(a: Actor, from: Actor | null | undefined, red: boolean): boolean {
+    if (!this.contractsOn || !red || !from || from === a || from.kind !== 'player' || !from.ch || !a.ch) return false;
+    const B = this.contractBooks.get(a.realmId); if (!B || B.frozen) return false; const C = this.SF.CONTRACT; let carried = false;
     for (const c of B.contracts()) {
       if (!C.bountyEarned(c, { target: a.characterId, red, killer: from.characterId, killerAcct: from.accountId })) continue;
       const w = { id: c.id, killer: from.characterId, acct: from.accountId, name: from.info.name };
-      if (c.dirtyBy) B.wins.push(w); else this.contractWin(B, c, w);
+      if (c.dirtyBy) B.wins.push(w); else { this.contractWin(B, c, w, a); carried = true; }
     }
+    return carried;
   }
   /* a creature this character killed counts for every hunt it has taken of that kind */
   private contractKill(a: Actor, mon: string) {
@@ -8110,7 +8122,12 @@ export class World {
         let gold = 0, n = 0; const items: ItemMove[] = [];
         for (const p of mine) {
           this.contractUndoable(B, p); B.touch(p, me); p.gone = true; gold += p.gold; n += p.goods.length;
-          for (const it of p.goods) { items.push({ sid: it.sid, def: it.id, qty: it.qty, from: H, to: me }); SF.addItem(ch.bank, structuredClone(it)); }   // a copy: a stack merged into it must never reach back into the parcel (review: undo)
+          for (const it of p.goods) {
+            items.push({ sid: it.sid, def: it.id, qty: it.qty, from: H, to: me });
+            /* a copy: a stack merged into it must never reach back into the parcel (review: undo). QA-017 (#492): a bank box takes any
+               piece today (no cap), but if it ever refuses one the whole collection is put back by World.command, never half-done */
+            const r = SF.addItem(ch.bank, structuredClone(it)); if (!r || !r.ok) throw new Error('contract collect: the bank box refused a piece (' + (r && r.reason) + ')');
+          }
         }
         pay(gold); this.stats.parcelsCollected += mine.length;
         journal('collect', { moves: { [H]: -gold, [me]: gold }, items, detail: { parcels: mine.map(p => p.id) } });
