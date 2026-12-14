@@ -37,7 +37,8 @@ test('roles: observer reads, moderator notices and kicks, admin compensates; lis
   assert.ok(can('observer', 'read')); assert.ok(!can('observer', 'notice')); assert.ok(!can('observer', 'kick')); assert.ok(!can('observer', 'compensate'));
   assert.ok(can('moderator', 'kick')); assert.ok(!can('moderator', 'compensate'));
   assert.ok(can('admin', 'compensate')); assert.ok(!can(null, 'read'));
-  assert.deepEqual(permissionsOf('admin').sort(), ['compensate', 'help', 'kick', 'notice', 'read']);
+  assert.deepEqual(permissionsOf('admin').sort(), ['compensate', 'event', 'help', 'kick', 'notice', 'read']);
+  assert.ok(can('moderator', 'event')); assert.ok(!can('observer', 'event'));   // SBX-8: live events
 });
 
 test('config: GM_ROLES accounts are allowed; production with only GM_ROLES starts; a bad role stops the server', async () => {

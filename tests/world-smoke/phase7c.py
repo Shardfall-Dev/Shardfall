@@ -67,9 +67,10 @@ with sync_playwright() as p:
     const buys = []; for (let i = 0; i < 8; i++) buys.push(S.mktBuy(n, 'sword', 1, 1e6)); const ok = buys.filter(x => x.ok).length, refused = buys.find(x => !x.ok);
     const p1 = S.mktPriceOf(n, 'sword'), left = S.mktLeft(n, 'sword');
     const pv = T.keeper('provisioner') || T.keeper('innkeeper'); let bOk = 0; for (let i = 0; i < 40; i++) if (S.mktBuy(pv, 'bandage', 10, 1e6).ok) bOk++;
-    return { town: n.town, tg, p0, ok, refused: refused && refused.reason, p1, left, bOk, bp: S.mktPriceOf(pv, 'bandage'), base: S.SF.PRICES.sword, bbase: S.SF.PRICES.bandage, hi: S.SIM.MKT_CFG.hi } }""")
-  check(r['p0'] == r['base'] and r['ok'] == r['tg'] and r['refused'] and 'Sold out' in r['refused'] and r['left'] == 'sold out', f"Mynoc's smith has {r['tg']} swords at {r['p0']} gp; they can be bought out, then 'sold out'", r)
-  check(r['p1'] == round(r['base'] * r['hi']), f"scarce, the price rises to its cap ({r['p1']} gp)", r)
+    return { town: n.town, tg, p0, ok, refused: refused && refused.reason, p1, left, bOk, bp: S.mktPriceOf(pv, 'bandage'), base: S.SF.PRICES.sword, bbase: S.SF.PRICES.bandage, hi: S.SIM.MKT_CFG.hi, tf: S.mktDefs(n).find(d => d.id === 'sword').tf } }""")
+  r['list'] = r['base']; r['base'] = round(r['list'] * r['tf'])   # SBX-5: Mynoc has plenty of metalwork (shared/towntrade.js), so its usual price is the list price × the town's factor
+  check(r['tf'] < 1 and r['p0'] == r['base'] and r['ok'] == r['tg'] and r['refused'] and 'Sold out' in r['refused'] and r['left'] == 'sold out', f"Mynoc's smith has {r['tg']} swords at {r['p0']} gp; they can be bought out, then 'sold out'", r)
+  check(r['p1'] == round(r['list'] * min(r['hi'], r['hi'] * r['tf'])), f"scarce, the price rises to its cap ({r['p1']} gp: ×1.5 × Mynoc's factor)", r)
   check(r['bOk'] == 40 and r['bp'] == round(r['bbase'] * r['hi']), f"bandages never run out (400 bought), at the top price ({r['bp']} gp) once the shelf is bare", r)
   r = J(pg, """() => { const S = __SF, T = __T, n = T.keeper('smith'), sh = S.mktShop(n), st = S.LIFE.stock.mynoc; const forge0 = st.forge = 40; sh.s.sword = 0; sh.t = S.GT; const hl = S.WS.clock.secondsPerHour();
     sh.t = S.GT - hl * 4; S.mktShop(n); const after = sh.s.sword; const used = forge0 - st.forge;
@@ -90,7 +91,7 @@ with sync_playwright() as p:
   check(r['rows'] >= 20 and r2['sword'] == 0 and r2['dagger'] == 1 and r2['left'] == 'sold out', f"saved ({r['rows']} shops) and loaded: the sold-out swords are still sold out", {'save': r, 'load': r2})
   J(pg, """() => { const sv = JSON.parse(localStorage.getItem('shardfall.save.v1')); delete sv.life.mkt; delete sv.life.exp; localStorage.setItem('shardfall.save.v1', JSON.stringify(sv)); }""")
   cont(pg); J(pg, HELP)
-  r = J(pg, """() => { const S = __SF, T = __T, n = T.keeper('smith'); return { sword: S.mktShop(n).s.sword, price: S.mktPriceOf(n, 'sword'), base: S.SF.PRICES.sword } }""")
+  r = J(pg, """() => { const S = __SF, T = __T, n = T.keeper('smith'); return { sword: S.mktShop(n).s.sword, price: S.mktPriceOf(n, 'sword'), base: Math.round(S.SF.PRICES.sword * S.mktDefs(n).find(d => d.id === 'sword').tf) } }""")
   check(r['sword'] >= 1 and r['price'] == r['base'], 'a save from before the market loads with every shop full at the usual prices', r)
   check(not errs, 'no page errors (recovery, market, reloads)', errs[:5])
   ctx.close()

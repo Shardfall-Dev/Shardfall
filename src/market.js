@@ -15,6 +15,8 @@
        and a purse on his body, while the shelves and the shop's purse stay in the shop. While he is dead the counter is closed (nobody
        buys, sells or is quoted there), but the shop keeps restocking from the town's stores and can take the merchant's cargo that no
        living keeper deals in; the same keeper comes back to the same shop (src/npcdeath.js).
+     · Towns differ (SBX-5, shared/towntrade.js): each town sells what it has plenty of for less and pays less for it, and pays
+       better for what it lacks (Vespar's fish, Mynoc's metal, Brackenwold's timber, Moonglen's scrolls), so hauling goods pays.
    Saved as rows in the save's life.mkt (additive: an older save starts with every shop full; an older build ignores the rows).
    ?mkt=off brings back the fixed prices and endless shelves. */
 
@@ -31,11 +33,16 @@ function mktInputOf(id, town) {
   return S[k] !== undefined ? k : null;   // a town without that trade in its ledger is supplied from afar
 }
 const mktTownOf = n => n.town || (n.life && n.life.town) || 'quay';
+/* SBX-5 town price gaps (shared/towntrade.js): the town's factor for a good; 1 with ?mkt=off or ?gaps=off */
+const MKT_GAPS = !/[?&#]gaps=off\b/.test(location.search + location.hash);
+const mktTownMul = (town, id) => MKT_GAPS && typeof SF_TOWNTRADE !== 'undefined' ? SF_TOWNTRADE.mulOf(SF, town, id) : 1;
+/* what the keeper says about the town's trade (the shop panel) */
+const mktTradeNote = n => MKT.on && MKT_GAPS && typeof SF_TOWNTRADE !== 'undefined' ? SF_TOWNTRADE.note(mktTownOf(n)) : '';
 const mktKey = n => n.actorId || ('npc:' + n.id);
 /* the shop's item rows (cached per keeper): { id, price, stack, input, ess } */
 function mktDefs(n) {
   const k = mktKey(n); let d = MKT.defs[k]; if (d) return d; const town = mktTownOf(n), reg = SF.MAGERY && SF.MAGERY.REAGENTS || {};
-  d = MKT.defs[k] = (SHOPS[n.role] || []).filter(id => SF.ITEMS[id] && SF.PRICES[id] > 0).map(id => ({ id, price: SF.PRICES[id], stack: !!SF.ITEMS[id].stack, input: mktInputOf(id, town), ess: SIM.mktEssential(id, !!reg[id]) }));
+  d = MKT.defs[k] = (SHOPS[n.role] || []).filter(id => SF.ITEMS[id] && SF.PRICES[id] > 0).map(id => ({ id, price: SF.PRICES[id], stack: !!SF.ITEMS[id].stack, input: mktInputOf(id, town), ess: SIM.mktEssential(id, !!reg[id]), tf: mktTownMul(town, id) }));
   return d;
 }
 const mktDef = (n, id) => mktDefs(n).find(d => d.id === id) || null;
@@ -68,8 +75,9 @@ function mktBuy(n, id, qty, gold) {
   if (!r.ok) { if (r.reason === 'sold out' || /left/.test(r.reason)) MKT.stats.soldOut++; return { ok: false, reason: r.reason === 'not enough gold' ? 'Not enough gold.' : r.reason === 'sold out' ? 'Sold out. Come back later.' : 'There ' + (r.have === 1 ? 'is' : 'are') + ' only ' + r.have + ' left.' }; }
   MKT.stats.bought += qty; return { ok: true, cost: r.cost, undo: () => { s.s[id] = snap.n; s.g = snap.g; MKT.stats.bought -= qty; } };
 }
-/* what the keeper pays for one of it (the usual buy-back rate × the market's curve) */
-function mktSellPrice(n, it) { const base = SF.sellPrice(it, mypSellRate(n.role, it.id)); if (!MKT.on) return base; const d = mktDef(n, it.id); if (!d) return base;
+/* what the keeper pays for one of it (the usual buy-back rate × the town's factor × the market's curve). SBX-5: the town's factor
+   goes into the rate, before SF.sellPrice rounds, so cheap raw goods (ore, fish, logs) still show the gap */
+function mktSellPrice(n, it) { const base = SF.sellPrice(it, mypSellRate(n.role, it.id) * (MKT.on ? mktTownMul(mktTownOf(n), it.id) : 1)); if (!MKT.on) return base; const d = mktDef(n, it.id); if (!d) return base;
   return Math.max(1, Math.floor(base * SIM.mktSellMul(mktShop(n), d, MKT.cfg))); }
 /* selling: how many the keeper takes (its purse limits it) */
 function mktSell(n, it, qty) {

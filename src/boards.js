@@ -152,5 +152,92 @@ E.resume = (row, now) => {
 E.END = { slain: 'was cut down on the road.', late: 'waited long enough and has gone off on their own.', nerve: 'has lost their nerve and bolted for the nearest town.', lost: 'lost sight of you and turned back.' };
 E.LINES = { slain: 'Ahh! No…', back: 'There you are. Let us go on.', bolt: 'I cannot go on!', late: 'We are too late.', thanks: 'Safely there. Thank you.' };
 SF.ESCORT = E;
+
+/* ---------------- contracts and bounties (SBX-4, docs/design/CONTRACTS.md) ----------------
+   A player posts a job on a town's board and the bank keeper holds the reward (escrow): the gold leaves the poster when the job is
+   posted and only ever goes to whoever does the job, or back to the poster. Kinds:
+     deliver  bring qty of an item (bought, gathered or crafted) to the bank in town `to` (the posting town too: a craft or fetch
+              order); the clerk pays the reward and keeps the goods for the poster, who collects them at any bank.
+     hunt     slay n creatures of a kind, counted only after the contract is taken at the board; the reward is claimed back at the
+              board it was posted on.
+     bounty   a price on a murderer's head (owner decision 2026-12-13: only on a red). Paid to the character whose blow kills that
+              character while it is still a murderer (never one of the target's own account); collected at any bank.
+   Posting costs a fee (a gold sink, never refunded). A contract lapses after DAYS; the reward then waits for the poster at any bank
+   (so does a reward cancelled before anyone did the job). Nothing here touches gold: the server (and the offline page for the
+   townsfolk's own contracts) moves it; these are the rules both follow. */
+const C = { DAYS: 7, FEE_PCT: .05, FEE_MIN: 10, REWARD_MIN: 50, BOUNTY_MIN: 100, REWARD_MAX: 1000000, QTY_MAX: 500, PIECES_MAX: 20, HUNT_MAX: 30,
+  PER_WHO: 3, CAP: 30, NOTE: 80, TAKEN_MAX: 3, BY: 30, PARCELS_MAX: 20 };   // PARCELS_MAX: lots the bank keeps for one character before it refuses more (collect first)
+C.TTL_MS = C.DAYS * 86400000;
+C.KINDS = ['deliver', 'hunt', 'bounty'];
+/* creatures a hunt may name (their ids in the bestiary, the name the board shows); kills of any other kind never count */
+C.HUNT = { rat: 'dock rats', slime: 'bog slimes', boar: 'reed boars', snapper: 'mud snappers', spider: 'mire spiders', hound: 'marsh hounds', smuggler: 'brine smugglers',
+  wisp: 'ash wisps', orc: 'orcs', lizardman: 'lizardmen', harpy: 'harpies', dire_wolf: 'dire wolves', giant_spider: 'giant spiders', gargoyle: 'gargoyles', troll: 'trolls',
+  ettin: 'ettins', earth_elemental: 'earth elementals' };
+C.HUNT_IDS = Object.keys(C.HUNT);
+C.fee = reward => Math.max(C.FEE_MIN, Math.ceil(reward * C.FEE_PCT));
+C.cost = reward => reward + C.fee(reward);
+C.note = s => SF.BOOK.clean(typeof s === 'string' ? s : '', C.NOTE, 1);
+/* an item a delivery may ask for: tradeable, not coin (gold and notes are what pays), not a container (its contents would ride along) */
+C.goodRefusal = def => {
+  const d = def && Object.prototype.hasOwnProperty.call(SF.ITEMS, def) ? SF.ITEMS[def] : null;
+  if (!d) return 'There is no such item.';
+  if (d.cat === 'coin' || def === 'gold') return 'Gold is the reward, not the goods.';
+  if (!d.trade) return 'That cannot be traded.';
+  if (d.container || d.cap || d.lockable) return 'Ask for the goods, not a container.';
+  if (d.cat === 'deed' || /^deed_|^shipdeed_|_contract$/.test(def)) return 'Deeds and contracts change hands in a trade, not through the board.';
+  return null;
+};
+/* the most of an item one delivery may ask for: stacks by count, single pieces (arms, armour, tools) fewer */
+C.qtyMax = def => SF.ITEMS[def] && SF.ITEMS[def].stack ? C.QTY_MAX : C.PIECES_MAX;
+/* how much of a delivery's item a container holds (stacks by quantity, pieces one each); containers inside are not looked into */
+C.countIn = (items, def) => { let n = 0; for (const it of items || []) if (it && it.id === def && !(it.items && it.items.length)) n += SF.ITEMS[def] && SF.ITEMS[def].stack ? (it.qty | 0) : 1; return n; };
+/* why a post is refused, or null. o: { kind, reward, gold (what the poster holds in bank and pack), town, item, qty, to, mon, n,
+   target: { name, red, sameAccount } | null, mine (open contracts this account has on this board), here (on this board) } */
+C.postRefusal = o => {
+  if (!BD.TOWNS.includes(o.town)) return 'There is no board here.';
+  if (!C.KINDS.includes(o.kind)) return 'Post a delivery, a hunt or a bounty.';
+  const min = o.kind === 'bounty' ? C.BOUNTY_MIN : C.REWARD_MIN;
+  if (!Number.isSafeInteger(o.reward) || o.reward < min || o.reward > C.REWARD_MAX) return `Offer a reward from ${min} to ${C.REWARD_MAX.toLocaleString('en-GB')} gold.`;
+  if (o.mine >= C.PER_WHO) return `You have ${C.PER_WHO} contracts on this board already.`;
+  if (o.here >= C.CAP) return 'The board has no room for more contracts. Come back when one is done.';
+  if (o.kind === 'deliver') {
+    const why = C.goodRefusal(o.item); if (why) return why;
+    if (!Number.isSafeInteger(o.qty) || o.qty < 1 || o.qty > C.qtyMax(o.item)) return `Ask for 1 to ${C.qtyMax(o.item)}.`;
+    if (!BD.TOWNS.includes(o.to)) return 'Name the town the goods go to.';
+  } else if (o.kind === 'hunt') {
+    if (!Object.prototype.hasOwnProperty.call(C.HUNT, o.mon)) return 'Name a creature the board knows.';
+    if (!Number.isSafeInteger(o.n) || o.n < 1 || o.n > C.HUNT_MAX) return `Ask for 1 to ${C.HUNT_MAX} kills.`;
+  } else {
+    const t = o.target; if (t && t.sameAccount) return 'Not on your own head.';
+    if (!t || !t.red) return 'No murderer by that name walks the realm now. A bounty may only be set on a red.';   // one answer: the board never tells who is online
+  }
+  if (!(o.gold >= C.cost(o.reward))) return `That costs ${C.cost(o.reward).toLocaleString('en-GB')} gold: the reward and the clerk's fee of ${C.fee(o.reward)}.`;
+  return null;
+};
+/* the line a board shows for a contract (the poster's account and character ids never leave the server) */
+C.title = c => c.kind === 'deliver' ? `Wanted: ${c.qty} × ${SF.ITEMS[c.item] ? SF.ITEMS[c.item].n : c.item}, to ${BD.NAMES[c.to] || c.to}`
+  : c.kind === 'hunt' ? `Hunt: ${c.n} ${C.HUNT[c.mon] || c.mon}` : `Bounty: ${c.tn}`;
+C.view = (c, now, me, taken) => ({ id: c.id, kind: c.kind, town: c.town, title: C.title(c), by: c.by, reward: c.reward, note: c.note || '', left: Math.max(0, c.exp - now),
+  mine: !!me && c.acct === me, ...(c.kind === 'deliver' ? { item: c.item, qty: c.qty, to: c.to } : c.kind === 'hunt' ? { mon: c.mon, n: c.n, ...(taken !== undefined ? { got: taken } : {}) } : { target: c.tn }) });
+/* a hunt kill counts toward a taken contract: the creature's kind, a character's own kill */
+C.huntCounts = (c, mon) => !!c && c.kind === 'hunt' && c.mon === mon;
+/* the bounty is earned: the target dies by another account's hand while it is a murderer */
+C.bountyEarned = (c, o) => !!c && c.kind === 'bounty' && c.target === o.target && o.red === true && !!o.killer && o.killerAcct !== c.tacct;
+/* Offline (one player, no one else posts): the townsfolk's own work on each board, three jobs a town a day, the same for every page:
+   two hunts and one delivery to that town's bank, paid by the clerk (offline gold is never authoritative). Kept per character in the
+   save's cx bag: what was done, and the hunts taken with their kills. */
+C.TF_GOODS = [['ore', 20, 5], ['ironbar', 10, 12], ['pine', 30, 3], ['hide', 10, 6], ['fish', 15, 4], ['cloth', 10, 7], ['meat', 12, 4], ['bandage', 20, 3], ['cookedfish', 10, 7], ['arrow', 50, 1]];
+C.TF_HUNT = { rat: 6, slime: 8, boar: 12, snapper: 14, spider: 15, hound: 16, smuggler: 18, wisp: 18, orc: 20, lizardman: 20, harpy: 20, dire_wolf: 22, giant_spider: 22, gargoyle: 30, troll: 35, ettin: 40, earth_elemental: 45 };
+C.TF_BY = ['Wenna the cook', 'Old Garret', 'Ysolt the tanner', 'Bram the smith', 'Mother Hesk', 'Corin the fletcher', 'Dagny the brewer', 'Ottilie the weaver', 'Sergeant Pell', 'Fennick the miller'];
+C.townsfolk = (town, now) => {
+  if (!BD.TOWNS.includes(town)) return []; const day = Math.floor(now / 86400000), out = [], hunts = C.HUNT_IDS;
+  for (let i = 0; i < 3; i++) {
+    const h = hash('tf|' + town + '|' + day + '|' + i), by = C.TF_BY[(h >>> 3) % C.TF_BY.length], id = 'tf.' + town + '.' + day + '.' + i, exp = (day + 1) * 86400000;
+    if (i < 2) { let mon = hunts[(h >>> 7) % (i ? hunts.length : 9)]; if (i && out[0].mon === mon) mon = hunts[(hunts.indexOf(mon) + 1) % hunts.length]; const n = 2 + (h >>> 12) % 4; out.push({ id, kind: 'hunt', town, by, mon, n, reward: Math.max(C.REWARD_MIN, Math.round(C.TF_HUNT[mon] * n / 5) * 5), note: '', at: day * 86400000, exp, acct: 'town' }); }
+    else { const g = C.TF_GOODS[(h >>> 7) % C.TF_GOODS.length], qty = g[1]; out.push({ id, kind: 'deliver', town, by, item: g[0], qty, to: town, reward: Math.max(C.REWARD_MIN, Math.round(g[2] * qty * 1.3 / 5) * 5), note: '', at: day * 86400000, exp, acct: 'town' }); }
+  }
+  return out;
+};
+SF.CONTRACT = C;
 })(typeof globalThis !== 'undefined' ? globalThis : this);
 </script>

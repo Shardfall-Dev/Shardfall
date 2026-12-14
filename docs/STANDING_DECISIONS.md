@@ -100,6 +100,21 @@ The online playtest of v0.287 raised three calls; the owner's standing rule is t
 - A fallen house's ruins lie for an hour (`SF_HOUSING.RUINS_LIFE_S` 3600), also through a restart.
 - When a house changes hands (gift, sale), a name that is still the default ("Halden's timber cottage") takes the new owner's; a chosen name stays (`SF_HOUSING.nameAfter`).
 
+## Ideas from after the old era, under our own names (2026-12-13)
+The second sandbox audit (`docs/design/SANDBOX_AUDIT_2.md` §6, question 1) asked whether ideas from after the era may be built. The
+recommended answer was taken under the owner's go-ahead ("Lfg", 2026-12-13, with his standing rule to take the recommended option):
+- **Yes, under our own names.** Post-era ideas (crafting work orders, blood altars) may be built when they deepen crafting or group play
+  without breaking full loot or Weapon System V1.1. They never take the other game's names or wording: no "Bulk Order Deed", "BOD",
+  "Champion Spawn" or the like, in code, data, docs or text a player sees.
+- First built: **work orders** (SBX-3, `src/workorders.js` `SF.WORK`, `docs/design/WORK_ORDERS.md`). Pay comes out of the keeper's
+  purse (D-03, at most 600 gold an order, so a fresh purse pays it offline and online); rewards are materials, fine tools and rare
+  dyes, never a stat or a fighting bonus.
+
+## Bounties only on reds (2026-12-13)
+The second sandbox audit (`docs/design/SANDBOX_AUDIT_2.md`, SBX-4) recommended that player bounties may only be placed on red (murderer) characters. Asked to build SBX-4, Asmax answered, word for word: "Lfh" (go-ahead); the coordinator took the audit's recommended answer.
+- A bounty may only be posted on a character who is a murderer and in the realm at that moment, and is paid only for a killing blow while the target is still red, never to a character of the target's own account (`SF.CONTRACT`, `docs/design/CONTRACTS.md`).
+- Contracts and bounties hold their reward in escrow at the bank; the 5 % posting fee (at least 10 gold) is a gold sink.
+
 ## Stealing from players: open to everyone (owner, 2026-12-13)
 Asked (sandbox audit 2, `docs/design/SANDBOX_AUDIT_2.md`, open call 3) whether only thieves' guild members may steal from other players, as in the era, Asmax answered, word for word: "Kradzież bez żadnych gildii to sandbox." ("Stealing without any guilds is sandbox.")
 - Every character may snoop and steal from other characters, offline and online, with no thieves' guild or any other membership. Never add a guild gate to stealing.
