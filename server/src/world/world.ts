@@ -619,7 +619,7 @@ export class World {
   /* reannounce(): forget what this character's client was shown, so the next tick sends every actor in view again (resync) */
   reannounce(characterId: string) { const a = this.actors.get(characterId); if (a) { a.known = new Known(); a.lastSentSelf = ''; } }
   /* detach(): the connection dropped — the character stays where it is (reconnect grace), stops moving and receives nothing */
-  detach(characterId: string) { this.tradeLeft(characterId, 'lost the connection'); const a = this.actors.get(characterId); if (a) { a.viewing = false; a.inputs = []; a.known = new Known(); a.task = null; a.craft = null; a.pick = null; a.coat = null; a.hiding = null; a.stealing = null; this.tames.delete(characterId); this.vets.delete(characterId); } }
+  detach(characterId: string) { this.tradeLeft(characterId, 'lost the connection'); const a = this.actors.get(characterId); if (a) { a.viewing = false; a.inputs = []; a.known = new Known(); a.task = null; a.craft = null; a.pick = null; a.coat = null; a.hiding = null; a.stealing = null; this.tames.delete(characterId); this.vets.delete(characterId); this.revives.delete(characterId); } }   // QA-019: and calling a spirit back
   /* remove(): the character leaves the world; everyone who could see it is told at the next tick */
   remove(characterId: string): Actor | null {
     const a = this.actors.get(characterId); if (!a) return null;
@@ -633,7 +633,7 @@ export class World {
     this.petsOut(a);   // MP-05-07: its pets leave with it (their rows are written with the character)
     this.escortPark(a);   // UOR-1d: a journey waits ten minutes for its character to come back (a lost signal, a restart)
     { const L = this.lawOf(a.realmId); a.law = L.actorState(characterId, this.now); L.forget(characterId); }   // the PvP law: kept as seconds until it comes back
-    this.actors.delete(characterId); this.byNid.delete(a.nid); this.tames.delete(characterId); this.vets.delete(characterId); this.careCd.delete(characterId);
+    this.actors.delete(characterId); this.byNid.delete(a.nid); this.tames.delete(characterId); this.vets.delete(characterId); this.revives.delete(characterId); this.careCd.delete(characterId);   // QA-019: a spirit's calling ends with its caller
     this.unplace(a);
     this.stats.actors = this.actors.size;
     return a;
@@ -4049,6 +4049,11 @@ export class World {
     const SF = this.SF, L = SF.SK.BOND_LINES, row = a.pets && a.pets.find(r => r.id === v.row && r.gh === 1), p = this.populations.get(a.realmId), sp = this.creatureOpts!.data.species;
     if (!row || !p || !sp[row.type]) return this.endRevive(a, L.none);
     const band = a.ch.pack.items.find((i: any) => i && i.id === 'bandage'); if (!band) return this.endRevive(a, 'You have no bandage left.');
+    /* QA-019 (#492): where it will stand is found before the bandage and the rolls are spent, so a spirit that has no room beside
+       its owner costs nothing and stays a spirit (offline it always finds a spot: game.js TASKS.revive) */
+    const taken = (x: number, y: number) => { for (const o of this.petLive.values()) if (o.realmId === a.realmId && Math.hypot(o.s.x - x, o.s.y - y) < .45) return true; return false; };
+    const at = petSpot({ ...row, x: -1, y: -1 }, a.s.x, a.s.y, (x, y) => p.petStand(x, y), taken);
+    if (!p.petStand(at.x, at.y)) return this.endRevive(a, 'There is no room here for your pet.');
     let ok = false;
     try {
       const why = this.command(a.characterId, () => {
@@ -4065,8 +4070,7 @@ export class World {
       if (why) return this.endRevive(a, why);
     } catch (e) { if (!(e instanceof UndoFailed)) throw e; this.onUndoFailed(a.characterId, e); return; }
     if (!ok) { this.sink(a, 'combat', { k: 'pet', ph: 'revived', ok: false, msg: L.fail }); return; }
-    const taken = (x: number, y: number) => { for (const o of this.petLive.values()) if (o.realmId === a.realmId && Math.hypot(o.s.x - x, o.s.y - y) < .45) return true; return false; };
-    const hp = Math.max(1, Math.round(sp[row.type].hp * SF.SK.BOND.hp)), at = petSpot({ ...row, x: -1, y: -1 }, a.s.x, a.s.y, (x, y) => p.petStand(x, y), taken);
+    const hp = Math.max(1, Math.round(sp[row.type].hp * SF.SK.BOND.hp));
     const c = p.petAt(row.type, at.x, at.y, hp, { owner: a.characterId, ownerName: a.info.name, row: row.id, order: 'follow', tgt: 0, ready: 0, loyal: row.loyal, fedAt: this.now - (row.fedAgo || 0), bondAt: this.now, bonded: true, ...(isPackBeast(SF, row.type) ? { pack: [] } : {}) }, row.id);
     if (!c) return this.endRevive(a, 'There is no room here for your pet.');
     delete row.gh; row.hp = hp; row.id = c.id; c.pet!.row = c.id; this.petLive.set(c.nid, c); row.x = rnd2(c.s.x); row.y = rnd2(c.s.y); if (row.pack) row.pack = [];
