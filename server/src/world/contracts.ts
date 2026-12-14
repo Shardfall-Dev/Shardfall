@@ -14,7 +14,8 @@
    is now, and every other write (the world's saves, another character's) carries it as it was before (base; nothing for a record
    the database does not hold yet). The world itself changes only clean records, and never moves gold out of the row when it does:
    a contract that lapses becomes a parcel for its poster, a bounty earned becomes a parcel for its killer (both inside the row,
-   so the holder's gold is unchanged and no journal row is needed).
+   so the holder's gold is unchanged and no journal row is needed). A bounty earned is made the target's own change, written with
+   its death (QA-016, #492; World.contractWin), and a win that waited on a busy contract the killer's own.
    The journal holds the row's gold under the one holder 'contracts' (ledger.ts heldGold sums the row's g), so the supply audit
    balances it as it does a character. */
 import crypto = require('node:crypto');
