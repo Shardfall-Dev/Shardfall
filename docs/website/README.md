@@ -7,6 +7,7 @@ The repository keeps the name Shardfall.
 | File | What it is | Stage |
 | --- | --- | --- |
 | [STAGE1_PLAN.md](STAGE1_PLAN.md) | Audit, design system, sitemap, content architecture, wireframes, asset inventory, screenshot plan, logo and Ludo batch, task breakdown for Stages 2 to 7 | 1 |
+| [FEATURE_STATUS.md](FEATURE_STATUS.md) | The feature status register: one row per public feature with its badge, code and tests. Every page cites it | 5 (S5-1) |
 | [LORE_CANON.md](LORE_CANON.md) | Canon register (what the game already establishes, with sources), contradictions, proposed lore direction, owner flags | 1 → 3 |
 
 Rules every stage follows:
