@@ -3733,6 +3733,113 @@ SF.itemName = it => {
 })(typeof globalThis !== 'undefined' ? globalThis : this);
 </script>
 <script>
+/* Shardfall disguise kits (SBX-6; docs/design/DISGUISE_KITS.md). Pure, renderer-free, network-free.
+   Extends the rules module (SF) with SF.DISGUISE. The same file is evaluated by the server (shared/game-rules-adapter.js),
+   so offline and online follow one set of rules.
+
+   A tailor sells a disguise kit (SF.ITEMS.disguise_kit) with SF.DISGUISE.USES uses; anyone may buy and use one (no guild:
+   owner decision 2026-12-13, stealing is open to everyone). A use gives a borrowed name (one of the kit's ordinary names,
+   never your own and never a name already walking the world online) and a changed face (hair colour and style, beard) for
+   SF.DISGUISE.DUR seconds; using it again while disguised gives a new face and a fresh time. The last use spends the kit.
+   The disguise is the same borrowed face Veiled Identity gives (the character's casting state mg.disguise, marked kit: 1),
+   so everything that already reads a borrowed name reads it too: overhead names, speech, the guild tag and the banner badge
+   are hidden. What a disguise never changes: notoriety (blue, grey, red show through: a disguise changes your face, not what
+   you have done), murder counts, bounties, kill credit, bodies, houses and vendors: all stay the character's own.
+   It is refused to a ghost, a Greenhand (the green name stays honest), a criminal (grey, or a red with a live criminal flag:
+   you cannot change faces while the watch is after you), a standard bearer, a character in Borrowed Form, a hidden one and
+   anyone struck or striking in the last few seconds. The kit's names are kept: no new character may take one.
+   It ends when its time is up, when you take it off, at death, when you attack a person (a character or a townsperson, you
+   or your pet: the face slips as you strike), when a guard's blow lands, and when you take up a standard. It is not saved. */
+(function (root) {
+const SF = root.SF; if (!SF || !SF.ITEMS || !SF.CREATION) return;
+const CR = SF.CREATION;
+const K = { ID: 'disguise_kit', USES: 5, DUR: 1800, PRICE: 240, FIGHT_S: 10 };
+SF.ITEMS.disguise_kit = { id: 'disguise_kit', n: 'Disguise kit', kg: 1, cat: 'tool', trade: true, icon: 'sewkit' };
+SF.PRICES.disguise_kit = K.PRICE;
+
+/* the kit's borrowed names: ordinary Anniabreen folk, first name and family name (24 × 24); none is a townsperson's,
+   an adventurer's or a bard's name (checked against src/ and server/data/ when the lists were made) */
+K.FIRST = ['Alwen', 'Bertil', 'Corra', 'Drogo', 'Eluned', 'Fulke', 'Gisla', 'Hamo', 'Ida', 'Joce', 'Lettice', 'Mabyn',
+  'Noll', 'Rowena', 'Sabin', 'Theo', 'Yeva', 'Ancel', 'Bettrys', 'Colm', 'Dervla', 'Emmot', 'Ferris', 'Gunnor'];
+K.LAST = ['Fernley', 'Applegarth', 'Birchall', 'Cowlam', 'Dimmock', 'Elmhirst', 'Gorsuch', 'Haddow', 'Inchley', 'Jessop', 'Kibble', 'Lomax',
+  'Mossop', 'Ormsby', 'Pursglove', 'Rudd', 'Scarth', 'Tunstall', 'Wadlow', 'Bramwell', 'Coldbrook', 'Dunmere', 'Nettlebed', 'Saltmere'];
+K.isKitName = n => { const p = typeof n === 'string' ? n.trim().toLowerCase().split(/\s+/) : []; return p.length === 2 && K.FIRST.some(f => f.toLowerCase() === p[0]) && K.LAST.some(f => f.toLowerCase() === p[1]); };
+/* the kit's names are kept for disguises: a new character may not take one (so a borrowed name never copies a real one) */
+const baseCheck = CR.checkName;
+CR.checkName = n => baseCheck(n) || (K.isKitName(CR.cleanName(n)) ? 'That name is kept for disguises. Choose another.' : null);
+/* a shopkeeper pays for a kit by the uses left in it (review L1) */
+const baseSell = SF.sellPrice;
+SF.sellPrice = (it, rate) => it && it.id === K.ID ? Math.max(1, Math.floor(baseSell(it, rate) * K.uses(it) / K.USES)) : baseSell(it, rate);
+
+K.LINES = {
+  worn: (name, left) => `You put on a disguise. Others now see you as ${name}.` + (left ? ` (${left} use${left === 1 ? '' : 's'} left in the kit)` : ' The kit is used up.'),
+  time: 'Your disguise wears off.',
+  off: 'You take off your disguise.',
+  attack: 'Your disguise slips as you strike.',
+  guard: 'The watch tears off your disguise!',
+  standard: 'You cannot bear a standard in disguise.',
+  death: 'Your disguise is lost in death.',
+  spell: 'The spell takes the place of your disguise.',
+  none: 'You are not wearing a disguise.'
+};
+/* uses left in a kit (a new kit carries none: all of them), read defensively (a saved row may be anything) */
+K.uses = kit => !kit || kit.id !== K.ID ? 0 : kit.uses === undefined ? K.USES : Number.isSafeInteger(kit.uses) && kit.uses > 0 ? Math.min(kit.uses, K.USES) : 0;
+/* why a character may not put on a face now (null: it may). c: { ghost, greenhand, noto, bearer, form, fighting } */
+K.refusal = c => c.ghost ? 'Ghosts cannot disguise themselves.'
+  : c.greenhand ? 'A Greenhand goes about under their own name. Renounce the standing first.'
+  : c.noto === 'criminal' ? 'You cannot change your face while you are a criminal.'
+  : c.bearer ? K.LINES.standard
+  : c.form ? 'You cannot disguise a borrowed shape.'
+  : c.hidden ? 'You cannot change your face while hidden.'
+  : c.fighting ? 'You cannot put on a disguise in the middle of a fight.' : null;
+/* a borrowed name: never the real one, never one the world already has (taken(name) true) */
+K.pickName = (rng, real, taken) => {
+  const low = String(real || '').toLowerCase();
+  for (let k = 0; k < 40; k++) {
+    const n = K.FIRST[Math.floor(rng() * K.FIRST.length) % K.FIRST.length] + ' ' + K.LAST[Math.floor(rng() * K.LAST.length) % K.LAST.length];
+    if (n.toLowerCase() !== low && !(taken && taken(n))) return n;
+  }
+  return null;
+};
+/* a changed face: the same body, skin and clothes; another hair colour, a hair style for that body, a beard or none */
+K.pickLook = (rng, look) => {
+  const L = CR.normalizeLook(look || {}), pick = (a, not) => { const b = a.filter(x => x.id !== not); return (b.length ? b : a)[Math.floor(rng() * (b.length || a.length)) % (b.length || a.length)].id; };
+  const out = Object.assign({}, L);
+  out.hairColor = pick(CR.HAIR_COLORS, L.hairColor);
+  out.hairStyle = pick(CR.hairFor(L.body), L.hairStyle);
+  out.facialHairStyle = L.body === 'male' ? pick(CR.FACIAL, L.facialHairStyle) : 'none';
+  out.facialHairColor = out.hairColor;
+  return CR.normalizeLook(out);
+};
+/* use the kit: one use spent (the last spends the kit). Returns { ok, reason } or { ok, name, look, dur, left, gone } and the
+   caller sets the casting state's disguise to K.state(r, now). c as in K.refusal, plus real (the name), look (the appearance),
+   taken (a name already in the world). */
+K.wear = (pack, kit, c, rng) => {
+  if (!kit || kit.id !== K.ID || !pack || !pack.items.includes(kit)) return { ok: false, reason: 'Your disguise kit is not in your pack.' };
+  const no = K.refusal(c); if (no) return { ok: false, reason: no };
+  const left = K.uses(kit); if (!left) return { ok: false, reason: 'The kit is used up.' };
+  const name = K.pickName(rng, c.real, c.taken); if (!name) return { ok: false, reason: 'You cannot think of a name nobody else bears. Try again.' };
+  const look = K.pickLook(rng, c.look);
+  let gone = false;
+  if (left <= 1) { pack.items.splice(pack.items.indexOf(kit), 1); gone = true; } else kit.uses = left - 1;
+  pack.ver++;
+  return { ok: true, name, look, dur: K.DUR, left: gone ? 0 : left - 1, gone };
+};
+K.state = (r, now) => ({ name: r.name, until: now + r.dur, look: r.look, kit: 1 });
+/* is this casting state wearing a kit's disguise (the spell's has no kit mark) */
+K.worn = g => !!(g && g.disguise && g.disguise.kit);
+/* the face others see: the kit's look while it is worn, else the character's own */
+K.shownLook = (g, look) => K.worn(g) && g.disguise.look ? g.disguise.look : look;
+SF.DISGUISE = K;
+
+const baseName = SF.itemName;
+SF.itemName = it => {
+  if (it.id === K.ID) { const u = K.uses(it); return 'Disguise kit (' + u + ' use' + (u === 1 ? '' : 's') + ')'; }
+  return baseName(it);
+};
+})(typeof globalThis !== 'undefined' ? globalThis : this);
+</script>
+<script>
 /* Shardfall notice boards and escort journeys (UOR-9b notice boards, UOR-1d escort quests; docs/design/BOARDS_AND_ESCORTS.md).
    Pure, renderer-free, network-free. Extends the rules module (SF) with SF.BOARD and SF.ESCORT. The same file is evaluated by the
    server (shared/game-rules-adapter.js), so offline and online follow one set of rules.
@@ -9545,8 +9652,9 @@ function effectOn(sp, t, x) {
     case 'mana_attack': case 'mana_transfer': return manaSpell(sp, a, ctx);
     case 'control': return bindActor(a, M, ctx, sp);
     case 'concealment': { if (a !== P) { floater(a.x, a.y, 'shimmers', '#c8e0ff'); a.invisUntil = GT + MG.invisibility(M); return true; } const g = mgOf(P), live = g.invis > GT; g.invis = GT + MG.invisibility(M); g.invisAt = { x: P.x, y: P.y, hit: P.lastHit || -1 }; if (!live) g.invisOwn = !P.hidden; P.hidden = true; P.stepBudget = 0; for (const e of ents) if (e.target === P) { e.target = null; if (e.state !== 'idle') e.state = 'return'; } log('You fade from sight. Moving, attacking or casting ends the veil.', '#c8e0ff'); return true; }
-    case 'disguise': { const g = mgOf(P); g.disguise = { name: pick(['Hooded traveller', 'Grey wanderer', 'Marsh pilgrim', 'Salt-stained sailor']), until: GT + MG.incognito(M) }; log('You now appear as a ' + g.disguise.name.toLowerCase() + '.', '#c8e0ff'); return true; }
-    case 'transformation': { const form = x.form || (mgOf(P).lastForm) || 'hound'; const g = mgOf(P); g.form = { type: form, until: GT + MG.polymorph(M) }; g.lastForm = form; FX.push({ k: 'puff', x: P.x, y: P.y, t0: GT, dur: .6 }); log('You take the form of a ' + MON[form].n + '.', '#c8e0ff'); return true; }
+    case 'disguise': { disguiseEnd('spell'); const g = mgOf(P);   // SBX-6: the spell takes the place of a kit's face
+      g.disguise = { name: pick(['Hooded traveller', 'Grey wanderer', 'Marsh pilgrim', 'Salt-stained sailor']), until: GT + MG.incognito(M) }; log('You now appear as a ' + g.disguise.name.toLowerCase() + '.', '#c8e0ff'); return true; }
+    case 'transformation': { disguiseEnd('spell'); const form = x.form || (mgOf(P).lastForm) || 'hound'; const g = mgOf(P); g.form = { type: form, until: GT + MG.polymorph(M) }; g.lastForm = form; FX.push({ k: 'puff', x: P.x, y: P.y, t0: GT, dur: .6 }); log('You take the form of a ' + MON[form].n + '.', '#c8e0ff'); return true; }
     case 'movement': { if (!standable(t.x, t.y) || occupied(t.x, t.y, P)) { log('Blink Step needs open, legal ground.', '#ffb070'); return false; } FX.push({ k: 'puff', x: P.x, y: P.y, t0: GT, dur: .4 }); P.x = t.x; P.y = t.y; FX.push({ k: 'puff', x: P.x, y: P.y, t0: GT, dur: .4 }); return true; }
     case 'shared_damage': { const c = { x: t.x, y: t.y }; EFX.push({ k: 'groundwarn', x: c.x, y: c.y, r: sp.radius, t0: GT, at: GT + sp.delay, fn: () => areaPool(sp, c, ctx) }); skillCheck('evaluatingintelligence', 0, 100); return true; }
     case 'area_percent_hit': { const c = { x: P.x, y: P.y }; EFX.push({ k: 'groundwarn', x: c.x, y: c.y, r: sp.radius, t0: GT, at: GT + sp.delay, fn: () => { for (const v of livingNear(c.x, c.y, sp.radius, e => e !== P && los(c, e))) { const n = MG.earthshaker(v.hp); hurt(v, n, P, 'spell'); aggro(v, P); log(`Earthshaker → ${nameOf(v)}: ${n}`, '#c8a0ff', 'combat'); } FX.push({ k: 'boom', x: c.x, y: c.y, r: 3, t0: GT, dur: .7 }); sndAt('combat.blast', c); } }); return true; }
@@ -9834,7 +9942,7 @@ function magicTick(dt) {
   if (P.ghost) { if (g.mods || g.invis || g.form || g.disguise || g.armor || g.reactive || g.mirror || g.night) { P.mg = { mig: g.mig, travelLock: g.travelLock }; recomputeStats(); } return; }
   if (g.invis && (g.invis <= GT || !P.hidden || Math.hypot(P.x - g.invisAt.x, P.y - g.invisAt.y) > .05 || P.armed || (P.lastHit || -1) > g.invisAt.hit)) { if (P.hidden && g.invisOwn !== false) reveal('Your invisibility ends.'); g.invis = 0; g.invisOwn = undefined; }   // SF-QA-007: the veil ends hiding only if the spell made it (Hiding skill state from before the cast stays)
   if (g.form && g.form.until <= GT) { g.form = null; log('You return to your own shape.'); }
-  if (g.disguise && g.disguise.until <= GT) { g.disguise = null; log('Your borrowed face fades.'); }
+  if (g.disguise && g.disguise.until <= GT) { log(g.disguise.kit ? SF.DISGUISE.LINES.time : 'Your borrowed face fades.'); g.disguise = null; }   // SBX-6: a kit's disguise
   if (g.mods) for (const s in g.mods) for (const k of ['pos', 'neg']) if (g.mods[s][k] && g.mods[s][k].until <= GT) g.mods[s][k] = null;
   // control immunity starts when a bind is removed (expiry or damage)
   const unbind = a => { const m = a.mg; if (m && m.bound && !(a.rooted > GT)) { m.bound = false; m.ctlImmune = GT + MG.CONTROL_IMMUNE; } };
@@ -9964,7 +10072,7 @@ function mageryBoot(saved) {
   if (!SHOPS.apothecary.includes('black_pearl')) { SHOPS.apothecary.push(...Object.keys(MG.REAGENTS), 'spellbook', 'rune', 'rune_tome', ...MG.SPELLS.filter(s => s.circle <= 3).map(s => s.scroll)); SHOPS.outlaw.push('nightshade', 'black_pearl', ...MG.SPELLS.filter(s => s.circle === 4 || s.circle === 5).map(s => s.scroll)); }
   const L = (k, o) => { if (MON[k] && !MON[k].loot.__mg) Object.assign(MON[k].loot, o, { __mg: 0 }); };
   L('spider', { spider_silk: [1, 3] }); L('wisp', { sulfurous_ash: [1, 3] }); L('smuggler', { black_pearl: [0, 2], nightshade: [0, 2] }); L('boar', { mandrake_root: [0, 1] }); L('captain', { black_pearl: [2, 4], blood_moss: [1, 3] }); L('bellkeeper', { [MG.SPELLS[50].scroll]: [1, 1] });
-  mageryUi(); dyeBooksUi(); boardsUi();   // UOR-1c / UOR-9b: the dye tub and book panels (src/dyebooks-ui.js); UOR-9b / UOR-1d: the notice board and escort panel (src/boards-ui.js)
+  mageryUi(); dyeBooksUi(); disguiseUi(); boardsUi();   // UOR-1c / UOR-9b: the dye tub and book panels (src/dyebooks-ui.js); UOR-9b / UOR-1d: the notice board and escort panel (src/boards-ui.js)
 }
 /* the spellbook panels, their actions and the Cancel button (offline at boot; online from owEnter, MP-05-06) */
 function mageryUi() {
@@ -10050,6 +10158,41 @@ function dyeBooksUi() {
     btitle: () => { const b = P.pack.items.find(i => i.uid === BK.uid), el = document.getElementById('booktitle'), r = SF.BOOK.setTitle(P.pack, b, el ? el.value : ''); log(r.ok ? 'The title is set.' : r.reason, r.ok ? '#ffe08a' : '#ffb070'); if (r.ok) save(); renderPanel(); },
     bsign: () => { const b = P.pack.items.find(i => i.uid === BK.uid); bookStash(); if (BK.drafts[BK.page] !== undefined) { const w = SF.BOOK.write(P.pack, b, BK.page, BK.drafts[BK.page]); if (!w.ok) { log(w.reason, '#ffb070'); return renderPanel(); } delete BK.drafts[BK.page]; }
       const r = SF.BOOK.sign(P.pack, b, P.name); log(r.ok ? `You sign the book "${SF.BOOK.title(b)}". It can never be changed now.` : r.reason, r.ok ? '#ffe08a' : '#ffb070'); if (r.ok) { snd('ui.page'); save(); } renderPanel(); } });
+}
+/* Shardfall disguise kits in the game (SBX-6; docs/design/DISGUISE_KITS.md). The rules are src/disguise.js (SF.DISGUISE).
+   A tailor sells the kit; its backpack buttons put a disguise on (one use) and take it off. Offline the game judges it here;
+   online the same buttons are item commands (disguise, undisguise) and the server answers with the status (src/online.js).
+   The face others see: npName (overhead name) and gearOfActor (the body's look) read disguiseShownName / disguiseShownLook.
+   Townsfolk who saw your crime remember the face you wore (src/law.js lawFace), so a new face is not known to them. */
+const DG = { n: 0 };
+const disguiseWorn = () => !!(P && P.mg && P.mg.disguise && P.mg.disguise.until > GT);
+const disguiseShownName = () => disguiseWorn() ? P.mg.disguise.name : P.name;
+const disguiseShownLook = () => disguiseWorn() && P.mg.disguise.look ? P.mg.disguise.look : P.look;
+function disguiseItemActions(it) {
+  if (it.id !== SF.DISGUISE.ID) return '';
+  return btn('dgwear', disguiseWorn() && SF.DISGUISE.worn(P.mg) ? 'New face' : 'Disguise', { u: it.uid }) + (SF.DISGUISE.worn(P.mg) && disguiseWorn() ? btn('dgoff', 'Take off', {}) : '');
+}
+/* what the rules need to know about you now */
+function disguiseCtx() {
+  return { ghost: !!P.ghost, greenhand: typeof ghActive === 'function' && ghActive(), noto: LAW.flagged(aidOf(P), GT) ? 'criminal' : notoOf(P) || 'innocent', bearer: false, hidden: !!P.hidden,
+    form: !!(P.mg && P.mg.form && P.mg.form.until > GT), fighting: GT - (P.lastCombat || -99) < SF.DISGUISE.FIGHT_S, real: P.name, look: P.look, taken: null };
+}
+function disguiseWear(uid) {
+  if (typeof ONW !== 'undefined' && ONW) { const sid = owSidOf(uid); if (!sid) return log('That is not in your pack.', '#ffb070'); return void owItemCmd('disguise', { item: sid }); }
+  const kit = P.pack.items.find(i => i.uid === +uid), r = SF.DISGUISE.wear(P.pack, kit, disguiseCtx(), Math.random);
+  if (!r.ok) return log(r.reason, '#ffb070');
+  const g = mgOf(P); g.disguise = SF.DISGUISE.state(r, GT); DG.n++;
+  FX.push({ k: 'puff', x: P.x, y: P.y, t0: GT, dur: .6 }); log(SF.DISGUISE.LINES.worn(r.name, r.left), '#c8e0ff'); snd('ui.page'); save(); renderPanel();
+}
+/* the disguise ends (why: a SF.DISGUISE.LINES key); only a kit's disguise unless any is true */
+function disguiseEnd(why, any) {
+  if (!P || !P.mg || !P.mg.disguise || (!any && !P.mg.disguise.kit)) return false;
+  if (typeof ONW !== 'undefined' && ONW) { if (why === 'off') owItemCmd('undisguise', {}); return false; }   // online the server ends it and says so
+  P.mg.disguise = null; FX.push({ k: 'puff', x: P.x, y: P.y, t0: GT, dur: .5 }); if (SF.DISGUISE.LINES[why]) log(SF.DISGUISE.LINES[why], why === 'off' || why === 'time' ? '#c8e0ff' : '#ffb070'); return true;
+}
+function disguiseUi() {
+  if (SHOPS.tailor && !SHOPS.tailor.includes(SF.DISGUISE.ID)) SHOPS.tailor.push(SF.DISGUISE.ID);
+  Object.assign(ACT, { dgwear: d => disguiseWear(d.u), dgoff: () => { disguiseEnd('off'); renderPanel(); } });
 }
 /* Shardfall notice board and escort panels (UOR-9b, UOR-1d; docs/design/BOARDS_AND_ESCORTS.md). The rules are src/boards.js
    (SF.BOARD, SF.ESCORT). The bank panel gets a "Notice board" section; its button opens one side panel with the travellers who ask
@@ -15423,6 +15566,7 @@ function lawAggress(a, v) {
   if (!a || !v || a === v || !lawHuman(v)) return null; const who = lawResponsible(a); if (!who || who === v) return null;
   const owner = who !== a ? aidOf(who) : null, before = notoOf(who);
   const r = LAW.aggress(aidOf(a), aidOf(v), GT, { owner, region: lawRegion(v.x, v.y) }); if (!r) return null;
+  if (who === P && typeof disguiseEnd === 'function') disguiseEnd('attack');   // SBX-6: a kit's disguise slips as you strike a person
   if (r.fresh) simEmit('AggressionRecorded', { actor: aidOf(a), target: aidOf(v), x: v.x, y: v.y, detail: { lawful: r.rec.lawful, selfDefence: r.rec.selfDefence, owner, region: r.rec.region } });
   if (r.crime && r.fresh) lawCrimeDone(who, v, 'assault', before);
   return r;
@@ -15451,7 +15595,7 @@ function lawWitness(off, victim, what) {
     if (w !== victim && (d > LAW_WITNESS || !los(w, off))) continue;
     seen.push(w); const L = w.life;
     if (L && !L.mem.knows('saw a crime by', id)) { LAWF.witnessed++; simEmit('CrimeWitnessed', { actor: aidOf(w), target: id, victim: aidOf(victim), crime: what, x: w.x, y: w.y }); }
-    if (L) L.mem.note(GT, 'saw a crime by', id, { x: Math.round(off.x), y: Math.round(off.y) }, 120);
+    if (L) { const m = L.mem.note(GT, 'saw a crime by', id, { x: Math.round(off.x), y: Math.round(off.y) }, 120); if (off === P && m) m.face = lawFace(); }   // SBX-6: the face they saw
     if (w.npcFight.fights) { if ((!w.foe || !fighterAlive(w.foe)) && lawGuardTarget(w, off) && npcInJurisdiction(w, off, 0)) npcEngage(w, off, 'saw ' + (off === P ? 'you' : off.name) + (what === 'theft' ? ' steal' : what === 'looting' ? ' loot a body' : ' attack ' + (w === victim ? 'him' : (victim.name || 'someone').split(',')[0]))); }
     else if (w === victim || d < LAW_WITNESS * .7) npcFlee(w, off, what);
   }
@@ -15491,6 +15635,8 @@ function lawRestoredLoss() {
   const frac = SF_LAW.statLoss(LAW.counts(aidOf(P), GT).short); if (!frac) return 0;
   SF_LAW.applyStatLoss(P, frac); log(SF_LAW.LINES.loss(frac), '#ff6a5a'); return frac;
 }
+/* SBX-6: the face you wear now ('own', or the borrowed name of a disguise or Veiled Identity): a witness knows you again only by it */
+function lawFace() { const d = P && P.mg && P.mg.disguise; return d && d.until > GT ? 'd:' + d.name : 'own'; }
 /* ---------- townsfolk who will not deal with you (talk calls this first) ---------- */
 function lawRefuses(n) {
   if (!n || P.ghost || n.role === 'outlaw') return false;
@@ -15500,7 +15646,7 @@ function lawRefuses(n) {
   const id = aidOf(P), L = n.life;
   let line = null;
   if (notoOf(P) === 'murderer') line = n.life.prof === 'guard' ? 'You will hang for what you have done!' : pick(['I will not deal with a murderer!', 'Stay away from me, killer!', 'Murderer! Guards!']);
-  else if (L.mem.recent().some(r => (r.what === 'saw a crime by' || r.what === 'murdered by') && r.who === id && GT - r.t < LAW_GRUDGE)) line = pick(['I saw what you did. Keep away from me.', 'Not you. Go away.', 'I have nothing to say to a criminal.']);
+  else if (L.mem.recent().some(r => (r.what === 'saw a crime by' || r.what === 'murdered by') && r.who === id && GT - r.t < LAW_GRUDGE && (r.face || 'own') === lawFace())) line = pick(['I saw what you did. Keep away from me.', 'Not you. Go away.', 'I have nothing to say to a criminal.']);   // SBX-6: a new face is not known
   if (!line) return false; LAWF.refusals++; say(n, line); return true;
 }
 
@@ -18116,6 +18262,7 @@ function onPlayerMoved(m) {
 /* ---------- damage & death ---------- */
 function damagePlayer(amt, src, kind, hx) {
   if (P.ghost || amt <= 0 || (typeof gmGod === 'function' && gmGod())) return; P.lastCombat = GT; P.lastHit = GT;   // gmGod: Game Master god mode (src/gm.js)
+  if (src && src !== P && (src.role === 'guard' || (src.life && src.life.prof === 'guard')) && typeof disguiseEnd === 'function') disguiseEnd('guard');   // SBX-6: the watch tears a kit's disguise off
   if (P.veil && P.veil.until > GT && kind === 'phys') { const a = Math.min(P.veil.left, amt.raw || 0); P.veil.left -= a; }
   P.hp -= amt; simEmit('ActorDamaged', { actor: aidOf(P), source: aidOf(src), amount: amt, kind: kind || 'phys', x: P.x, y: P.y }); floater(P.x, P.y, '-' + amt, '#ff6a5a'); hitSound(P, kind, src, hx, P.hp <= 0);
   if (P.prep) interruptPrep(kind === 'poison' ? 'Poison breaks your concentration.' : 'Your preparation is interrupted!');
@@ -21067,7 +21214,7 @@ function render() {
    Hidden and invisible actors get nothing, since only actors the renderer drew can have a label, and a ghost sees only its own name (§4).
    Labels keep a fixed CSS size at every zoom and on phones, sit over the measured sprite top (drawEnt, e._nh) and step upwards
    out of each other's way in a fixed priority order: the selected actor, you, whoever is attacking you, then by distance. */
-function npName(e) { const n = e === P ? P.name : e.name || (e.type && MON[e.type] ? MON[e.type].n : ''); if (e._npN0 !== n) { e._npN0 = n; e._npN = NPL.clean(n); } return e._npN; }
+function npName(e) { const n = e === P ? disguiseShownName() : e.name || (e.type && MON[e.type] ? MON[e.type].n : ''); if (e._npN0 !== n) { e._npN0 = n; e._npN = NPL.clean(n); } return e._npN; }
 function npW(font, t) { const k = font + '|' + t; let w = NPM.w.get(k); if (w === undefined) { if (NPM.w.size > 3000) NPM.w.clear(); w = mctx.measureText(t).width; NPM.w.set(k, w); } return w; }
 function npOverlay(g, S) {
   const L = NPM.pool, all = SETTINGS.names !== false, fs = Math.min(VW, VH) < 600 ? 12 : 13, font = `600 ${fs}px ${PXF}`; let n = 0; g.font = font;
@@ -21168,7 +21315,7 @@ document.addEventListener('input', e => { const t = e.target; if (!t || !t.datas
 function bar(id, v, m, lbl) { const el = $(id); el.querySelector('i').style.width = cl(v / m * 100, 0, 100) + '%'; el.querySelector('span').textContent = lbl + ' ' + Math.floor(v) + '/' + m; }
 function refreshHud() {
   if (!P) return; eqTick(); bar('#hp', P.hp, SF.maxHp(P), 'HP'); bar('#sp', P.stam, SF.maxStam(P), 'ST'); bar('#mp', P.mana, SF.maxMana(P), 'MP');
-  { const pn = $('#pname'), tag = P.name + (P.ghost ? ' · ghost' : lawNameTag()); if (pn.textContent !== tag) pn.textContent = tag; pn.style.color = P.ghost ? '' : notoOf(P) !== 'criminal' && notoOf(P) !== 'murderer' && ghActive() ? SF_GREENHAND.COLOR : notoColor(P); }   // your notoriety: blue, grey (criminal, with the time left) or red
+  { const pn = $('#pname'), tag = P.name + (P.ghost ? ' · ghost' : (disguiseWorn() ? ' · as ' + P.mg.disguise.name : '') + lawNameTag()); if (pn.textContent !== tag) pn.textContent = tag; pn.style.color = P.ghost ? '' : notoOf(P) !== 'criminal' && notoOf(P) !== 'murderer' && ghActive() ? SF_GREENHAND.COLOR : notoColor(P); }   // your notoriety: blue, grey (criminal, with the time left) or red
   const chips = []; if (P.hidden) chips.push(`hidden ${Math.max(0, P.stepBudget)} steps`); if (P.poison) chips.push('poisoned'); if (P.skillPool > 0) chips.push(f1(P.skillPool) + ' skill points to place'); if (P.meditating) chips.push('meditating'); if (P.war) chips.push('war mode'); if (P.veil && P.veil.until > GT && P.veil.left > 0) chips.push('stoneveil ' + Math.round(P.veil.left)); if (P.fed > GT) chips.push('fed'); { const en = encumb(); if (en.stage) chips.push(en.n.toLowerCase()); } if (inCombat() && !P.ghost) chips.push('in combat'); if (!P.ghost) chips.push(...magicChips());
   $('#chips').textContent = chips.join(' · ');
   { const z = zoneAt(Math.floor(P.x), Math.floor(P.y)); $('#zone').textContent = (z === 'abeerdoom' && !protAt(P.x, P.y) ? 'Abeerdoom outskirts · wilderness' : ZONE_NAME[z]) || ''; }   // the city's box reaches past its walls and gates: only guarded ground says protected
@@ -21263,7 +21410,7 @@ function bagActions(it) {
   if (d.use || SF.CONSUMABLES[it.id]) a += btn('assign', 'Slot', { k: 'item', id: it.id });
   if (d.use === 'bandage') a += btn('assign', 'Slot other', { k: 'act', id: 'bandother' });
   if (SF.WEARABLE(it.id) && (it.cond !== undefined && it.cond < (it.maxc || 100))) a += btn('repair', 'Repair', { u: it.uid });
-  a += magicItemActions(it) + dyebooksItemActions(it) + (typeof shipItemActions === 'function' ? shipItemActions(it) : '');   // UOR-1c / UOR-9b; UOR-6 ship deeds
+  a += magicItemActions(it) + dyebooksItemActions(it) + disguiseItemActions(it) + (typeof shipItemActions === 'function' ? shipItemActions(it) : '');   // UOR-1c / UOR-9b; UOR-6 ship deeds
   a += btn('appraise', 'Identify', { u: it.uid });
   if (it.id === 'lockbox') a += it.locked ? (SF_LOCKS.keyIn(P.pack.items, it) ? btn('skitem', 'Unlock', { k: 'unlock', u: it.uid }) : '') + btn('skitem', 'Pick lock', { k: 'picklock', u: it.uid }) : btn('skitem', 'Lock', { k: 'lockup', u: it.uid });   // a key that fits opens it (shared/locks.js)
   if (it.id === 'trapbox') a += it.armed ? btn('skitem', 'Remove trap', { k: 'untrap', u: it.uid }) : btn('skitem', 'Arm', { k: 'arm', u: it.uid });
@@ -22806,7 +22953,7 @@ function spawnMon(type, dx = 3, dy = 0) { const d = MON[type]; if (!d) return nu
   return addEnt({ kind: 'mon', type, name: d.n, x, y, hp: d.hp, max: d.hp, state: 'idle', home: { x, y }, sect: 0, ward: 0 }); }
 /* __SF is a development and test hook (the browser suites drive the game through it). It is not a security boundary: anything
    here is reachable from the console in an offline single-player game, and a multiplayer server must not trust the client. */
-window.__SF = { GCACHE, LIGHT_Q, trainerHint, paintPlayerDoll, WILDS, h3ClothTint, MON_PACE, EXP, LEVELS, MKT, REC, expDev, expEnd, expLoad, expPrey, expRegister, expRegisterBell, expSave, expStart, expTick, mktBuy, mktDefs, mktDeliver, mktDev, mktKeepers, mktLeft, mktLoad, mktPriceOf, mktSave, mktSell, mktSellPrice, mktShop, mktTick, mktTownPrices, patGatherAdv, patSettleAdv, recDev, recHealers, recRegen, recSeek, recTick, bsLoad, drawBestiary, bsVariantOf, BALIAS, BSR, BSM, BMOB, B2, B2_REF, B2_LOG, B2_SITES, MSI, SKD, ARMORED, SPECIES_CLASS, CHAT, chatOpen, chatClose, chatSay, chatHear, NPM, npRel, NPL, MYNOC_PLAN, AB_PLAN, AB, abZone, abAudience, abCourtOpen, abObjective, questObjective, abMineAt, missFx, monCalm, ecoSortieEnd, PATROL, patPlan, patRoute, patGround, patEncTick, patGather, patSettle, patDev, patRoads, AMB, ambTick, ambStart, ambSpot, ambRoad, ambCamp, ambEscort, ambOnDepart, ambSave, ambLoad, ambDev, escortThink, REMAINS, remainsSave, remainsLoad, traderUnload, get DP() { return DP; }, get DPR() { return DPR; }, get ZOOM() { return ZOOM; }, BB_BUDGET, LB, SAVE, saveData, get saveLocked() { return saveLocked; }, NPCD, CRIM, npcDies, npcdReturn, npcdTick, npcdLooted, npcdById, npcdSave, npcdLoad, crimPreyFor, crimBodyFor, lawOutlawSeen, advGeo, ADV, npcUp, advTick, advThink, advDamaged, advDies, advResurrect, advCast, advSave, advLoad, advInspect, advDev, advPickGround, advTalk, advLooted, advById, advChoice: advSpellChoice, get LAW() { return LAW; }, LAWF, LAW_WITNESS, lawAggress, lawCallOut, lawCrime, lawWitness, lawDowned, lawReport, lawRefuses, lawGuardTarget, lawRegion, notoOf, notoColor, lawSave, lawLoad, toggleArm, attackTick, FRAME_ERR, SHRINES, los, NPCF, NPC_FIGHT, NPC_DOWN_TIME, npcArm, damageNpc, npcEngage, npcCombatant, npcUp, npcSave, ecoTargetable, readSave, validateSave, get WS() { return WS; }, dist, closePanel, lifeSave, LIFE, LIFE_SCHED, lifeTick, lifeResume, lifeInspect, lifeTownGeo, lifeTalk, talk, ECO, ECOS, ECO_FACTIONS, factionOf, ecoThink, ecoInspect, ecoRegionCounts, ecoSave, ecoEnemy, ecoSeesPlayer, spawnTick, ecoTick, rmEnt, ecoP, ecoActivity, ecoSenseOf, ecoSenseCtx, get CRE() { return CRE; }, sndAt, beastSprite, FRONT, annWarp, annUnwarp, ANN_RIGID, get ANN_BOUNDS() { return ANN_BOUNDS; }, STAIRS, KBUILD, insideBuild, NAV, navTo, navStep, navStatic, navRequest, navTick, navGraph, navPlaces, devTraveller, lightNow, hourOfDay, STEPPER, simStep, get ALPHA() { return ALPHA; }, DEV, setDoor, SIM, simAdopt, archetypeOf, damageActor, aidOf, CONTROL, inspect: e => SIM.inspect(e, e ? Object.assign({ tick: e === P || !!CONTROL[e.ctrl] }, e === P ? { hp: [Math.round(P.hp), SF.maxHp(P)] } : null) : null), LOG, spawnMon, ANN, annTravel, annGateTo, get miniImg() { return miniImg; }, canStand, drawMap, openScreen, closeScreen, get SCREEN() { return SCREEN; }, get PANEL_K() { return PANEL; }, GW: W, GH: H, BESTIARY, bestiaryPose, get BSI() { return BSI; }, aiMon, setRng: f => { R = f || Math.random; procSeed(f ? 0x9e3779b9 : (Date.now() ^ 0x5bd1e995)); }, RES, gq, GQD, gqStep, gqReady, gqHere, tutTick, TUT_SPOT, TUT_PRACTICE, questEvent, startCraft, startSurvey, finishStroke, migrateSave, save, get CUI() { return CUI; }, isQuayNode, QUAY_ROCKS, QUAY_TREES, guildObjective, moveBy, BUILD, LM, protAt, zoneAt, BLK, levelAt, get Q() { return Q(); }, get P() { return P; }, ents, update, render, tapWorld, interact, useSlot, castSlot, toggleArm, ACT, MON, SF, get GT() { return GT; }, get CAM() { return CAM; }, startGather, nodeAt, CHESTS, TRAPS, openPanel, get PANEL() { return PANEL; }, get AIM() { return AIM; }, releaseHeld, tAt, T, finishGather, nodeStock, SHRINES, STATIONS, damagePlayer, DOORS, useDoor, surfaceStep, damageMon, killMon, addEnt, openCorpse, JOY, firstAid, firstAidOther, finishFirstAid, swingAt, strikeOne, applyBlow, fighter, allyOf, allyDies, damageAlly, allyCommand, anatomyCheck, weaponChanged, findTool, makeAlly, FX, EFX, tSet, refreshHud, SPAWNS, screenOf: e => ({ x: (SX(e.x, e.y) - CAM.x) / CAM.f, y: (SY(e.x, e.y) - CAM.y) / CAM.f }), get W() { return wDef(); }, procSeed, toggleWar, setWar, warOf, armOn, warDefend, stanceClip, playerClip, HERO3D: typeof HERO3D !== 'undefined' ? HERO3D : null, H3, gaitOf, gaitFrame, h3Outfit, h3Pieces, h3Whole, h3Stack, h3Body, h3Weapon, h3Clip, drawPlayer3D, TD, PIECES, MAPROT, MV, mapPt, drawNpc3D, finishCraft, interactExtra, monStrike, pctText, petTick, stairFollowers, worldTick, scoreList, scorePick, skipGT: d => { GT += d; } };
+window.__SF = { GCACHE, LIGHT_Q, trainerHint, paintPlayerDoll, WILDS, h3ClothTint, MON_PACE, EXP, LEVELS, MKT, REC, expDev, expEnd, expLoad, expPrey, expRegister, expRegisterBell, expSave, expStart, expTick, mktBuy, mktDefs, mktDeliver, mktDev, mktKeepers, mktLeft, mktLoad, mktPriceOf, mktSave, mktSell, mktSellPrice, mktShop, mktTick, mktTownPrices, patGatherAdv, patSettleAdv, recDev, recHealers, recRegen, recSeek, recTick, bsLoad, drawBestiary, bsVariantOf, BALIAS, BSR, BSM, BMOB, B2, B2_REF, B2_LOG, B2_SITES, MSI, SKD, ARMORED, SPECIES_CLASS, CHAT, chatOpen, chatClose, chatSay, chatHear, NPM, npRel, NPL, MYNOC_PLAN, AB_PLAN, AB, abZone, abAudience, abCourtOpen, abObjective, questObjective, abMineAt, missFx, monCalm, ecoSortieEnd, PATROL, patPlan, patRoute, patGround, patEncTick, patGather, patSettle, patDev, patRoads, AMB, ambTick, ambStart, ambSpot, ambRoad, ambCamp, ambEscort, ambOnDepart, ambSave, ambLoad, ambDev, escortThink, REMAINS, remainsSave, remainsLoad, traderUnload, get DP() { return DP; }, get DPR() { return DPR; }, get ZOOM() { return ZOOM; }, BB_BUDGET, LB, SAVE, saveData, get saveLocked() { return saveLocked; }, NPCD, CRIM, npcDies, npcdReturn, npcdTick, npcdLooted, npcdById, npcdSave, npcdLoad, crimPreyFor, crimBodyFor, lawOutlawSeen, advGeo, ADV, npcUp, advTick, advThink, advDamaged, advDies, advResurrect, advCast, advSave, advLoad, advInspect, advDev, advPickGround, advTalk, advLooted, advById, advChoice: advSpellChoice, get LAW() { return LAW; }, LAWF, LAW_WITNESS, lawAggress, lawCallOut, lawCrime, lawWitness, lawDowned, lawReport, lawRefuses, lawGuardTarget, lawRegion, notoOf, notoColor, lawSave, lawLoad, toggleArm, attackTick, FRAME_ERR, SHRINES, los, NPCF, NPC_FIGHT, NPC_DOWN_TIME, npcArm, damageNpc, npcEngage, npcCombatant, npcUp, npcSave, ecoTargetable, readSave, validateSave, get WS() { return WS; }, dist, closePanel, lifeSave, LIFE, LIFE_SCHED, lifeTick, lifeResume, lifeInspect, lifeTownGeo, lifeTalk, talk, ECO, ECOS, ECO_FACTIONS, factionOf, ecoThink, ecoInspect, ecoRegionCounts, ecoSave, ecoEnemy, ecoSeesPlayer, spawnTick, ecoTick, rmEnt, ecoP, ecoActivity, ecoSenseOf, ecoSenseCtx, get CRE() { return CRE; }, sndAt, beastSprite, FRONT, annWarp, annUnwarp, ANN_RIGID, get ANN_BOUNDS() { return ANN_BOUNDS; }, STAIRS, KBUILD, insideBuild, NAV, navTo, navStep, navStatic, navRequest, navTick, navGraph, navPlaces, devTraveller, lightNow, hourOfDay, STEPPER, simStep, get ALPHA() { return ALPHA; }, DEV, setDoor, SIM, simAdopt, archetypeOf, damageActor, aidOf, CONTROL, inspect: e => SIM.inspect(e, e ? Object.assign({ tick: e === P || !!CONTROL[e.ctrl] }, e === P ? { hp: [Math.round(P.hp), SF.maxHp(P)] } : null) : null), LOG, spawnMon, ANN, annTravel, annGateTo, get miniImg() { return miniImg; }, canStand, drawMap, openScreen, closeScreen, get SCREEN() { return SCREEN; }, get PANEL_K() { return PANEL; }, GW: W, GH: H, BESTIARY, bestiaryPose, get BSI() { return BSI; }, aiMon, setRng: f => { R = f || Math.random; procSeed(f ? 0x9e3779b9 : (Date.now() ^ 0x5bd1e995)); }, RES, gq, GQD, gqStep, gqReady, gqHere, tutTick, TUT_SPOT, TUT_PRACTICE, questEvent, startCraft, startSurvey, finishStroke, migrateSave, save, get CUI() { return CUI; }, isQuayNode, QUAY_ROCKS, QUAY_TREES, guildObjective, moveBy, BUILD, LM, protAt, zoneAt, BLK, levelAt, get Q() { return Q(); }, get P() { return P; }, ents, update, render, tapWorld, interact, useSlot, castSlot, toggleArm, ACT, MON, SF, get GT() { return GT; }, get CAM() { return CAM; }, startGather, nodeAt, CHESTS, TRAPS, openPanel, get PANEL() { return PANEL; }, get AIM() { return AIM; }, releaseHeld, tAt, T, finishGather, nodeStock, SHRINES, STATIONS, damagePlayer, DOORS, useDoor, surfaceStep, damageMon, killMon, addEnt, openCorpse, JOY, firstAid, firstAidOther, finishFirstAid, swingAt, strikeOne, applyBlow, fighter, allyOf, allyDies, damageAlly, allyCommand, anatomyCheck, weaponChanged, findTool, makeAlly, FX, EFX, tSet, refreshHud, SPAWNS, screenOf: e => ({ x: (SX(e.x, e.y) - CAM.x) / CAM.f, y: (SY(e.x, e.y) - CAM.y) / CAM.f }), get W() { return wDef(); }, procSeed, toggleWar, setWar, warOf, armOn, warDefend, stanceClip, playerClip, HERO3D: typeof HERO3D !== 'undefined' ? HERO3D : null, H3, gaitOf, gaitFrame, h3Outfit, h3Pieces, h3Whole, h3Stack, h3Body, h3Weapon, h3Clip, drawPlayer3D, TD, PIECES, MAPROT, MV, mapPt, drawNpc3D, finishCraft, interactExtra, monStrike, pctText, petTick, stairFollowers, worldTick, scoreList, scorePick, skipGT: d => { GT += d; }, npName, disguiseEnd, disguiseWear, disguiseShownName, disguiseShownLook, lawFace };   // SBX-6: disguise kits (tests/magery-smoke/disguise.js)
 window.__SF.mktPurse = mktPurse;   // tests: the keeper's market purse (SBX-3 work orders smoke)
 Object.assign(window.__SF, { RL, RLG, rlDev, rlTick, rlGrid, rlPlan, rlNews, rlBardPos, rlEncStart, rlTownName });   // Living World part 2 (src/roadlife.js)
 Object.assign(window.__SF, { SHOPS, MYP, ABL, mypSellRate, mypRepair, mypPopulate });
@@ -26129,7 +26276,8 @@ function gearOfActor(e) {
   const ghost = !!((e === P && P.ghost) || (e.kind === 'remote' && e.ghost) || (e.kind === 'ally' && e.ghost) || ((e.adv || e.advOn) && e.ghost));
   if (e.kind === 'player' || e.kind === 'remote' || (e.kind === 'ally' && e.equip) || ((e.adv || e.advOn) && e.equip)) {   // NPC adventurers wear their real equipment (v0.36; MP-04-04d: online too)
     if (e.kind === 'ally' && !e._gLook) e._gLook = GEAR.npcLook(e.aid || e.name, { body: 'female', cloth: 'forest' });
-    const look = e.kind === 'player' || e.kind === 'remote' ? e.look : e._gLook, sig = EQ.signature(e) + '|' + (SF.CREATION ? SF.CREATION.lookKey(look) : '');
+    const look = e === P ? disguiseShownLook() : e.kind === 'player' || e.kind === 'remote' ? e.look : e._gLook,   // SBX-6: your disguise's face (src/disguise-ui.js)
+    sig = EQ.signature(e) + '|' + (SF.CREATION ? SF.CREATION.lookKey(look) : '');
     if (e._gSig !== sig) { e._gSig = sig; e._gA = { R: GEAR.resolve(e.equip, look), rl: rigLook(look) }; }
     return Object.assign(e._gA, { ghost });
   }
@@ -28017,7 +28165,7 @@ if (typeof window !== 'undefined' && window.__GM) Object.assign(window.__GM, { i
   P.GATHER_OPS = ['start', 'survey', 'stop', 'camp'];   // camp (MP-05-05b): game.js campUse (make camp, light kindling or cut it), no tile
   P.CRAFT_OPS = ['make', 'repair', 'stop'];
   P.BOOK_PAGES = 12; P.BOOK_TEXT_MAX = 2000;   // UOR-9b: SF.BOOK.PAGES, and the longest text one write may send (the server cuts it to SF.BOOK.PAGE_CHARS)
-  P.ITEM_OPS = ['equip', 'unequip', 'drop', 'take', 'takeall', 'split', 'merge', 'mergeall', 'open', 'use', 'poison', 'decode', 'dig', 'learn', 'carve', 'armslore', 'taste', 'appraise', 'tomeadd', 'tomeout', 'tomecharge', 'dyepour', 'dye', 'undye', 'bookwrite', 'booktitle', 'booksign', 'stow'];   // dyepour / dye / undye / bookwrite / booktitle / booksign (UOR-1c, UOR-9b): a pot of dye into a dye tub (item: the pot, into: the tub), a cloth piece dyed from the tub (item: the piece, into: the tub), the dye washed off (item), text on a book's page (item: the book, page, text), its title (item, text), and its signature (item; locks it)   // tome*   // tome* (UOR-1b): a marked rune into a rune tome (item: the rune, into: the tome), entry out as a rune (item: the tome, entry), Recall scrolls bound in as charges (item: the tome)   // armslore / taste / appraise (MP-05-08d): Arms Lore, Taste Identification, Item Identification on an item (docs/server/LORE.md)   // carve (MP-05-04b): item { op: 'carve', from } carves a creature's remains (docs/server/CAMPING.md)   // decode / dig (MP-05-09f): a treasure map read with Cartography, and digging at its spot (item optional: the first decoded map in reach)   // poison (MP-05-02c): item { op: 'poison', item, into? } applies a poison potion to the weapon in hand (no into) or to food (into)
+  P.ITEM_OPS = ['equip', 'unequip', 'drop', 'take', 'takeall', 'split', 'merge', 'mergeall', 'open', 'use', 'poison', 'decode', 'dig', 'learn', 'carve', 'armslore', 'taste', 'appraise', 'tomeadd', 'tomeout', 'tomecharge', 'dyepour', 'dye', 'undye', 'bookwrite', 'booktitle', 'booksign', 'stow', 'disguise', 'undisguise'];   // disguise / undisguise (SBX-6): a use of a disguise kit (item: the kit), taking the disguise off (no fields)   // dyepour / dye / undye / bookwrite / booktitle / booksign (UOR-1c, UOR-9b): a pot of dye into a dye tub (item: the pot, into: the tub), a cloth piece dyed from the tub (item: the piece, into: the tub), the dye washed off (item), text on a book's page (item: the book, page, text), its title (item, text), and its signature (item; locks it)   // tome*   // tome* (UOR-1b): a marked rune into a rune tome (item: the rune, into: the tome), entry out as a rune (item: the tome, entry), Recall scrolls bound in as charges (item: the tome)   // armslore / taste / appraise (MP-05-08d): Arms Lore, Taste Identification, Item Identification on an item (docs/server/LORE.md)   // carve (MP-05-04b): item { op: 'carve', from } carves a creature's remains (docs/server/CAMPING.md)   // decode / dig (MP-05-09f): a treasure map read with Cartography, and digging at its spot (item optional: the first decoded map in reach)   // poison (MP-05-02c): item { op: 'poison', item, into? } applies a poison potion to the weapon in hand (no into) or to food (into)
   P.SERVER = ['welcome', 'snapshot', 'presence.join', 'presence.leave', 'pong', 'error', 'kicked', 'state', 'actor.enter', 'actor.leave', 'combat', 'gain', 'inv', 'remains', 'counter', 'notice', 'say', 'door', 'gather', 'craft', 'chest', 'tiles', 'fixture', 'folk', 'trade'];   // folk: MP-04-02, what a townsperson is doing now   // notice: a Game Master message to everyone online (v0.44)
   P.RESERVED = ['teleport', 'position', 'attack', 'use', 'equip', 'unequip', 'pickup', 'drop', 'gold', 'skill', 'stat', 'inventory', 'damage', 'loot'];
 
@@ -28046,6 +28194,8 @@ if (typeof window !== 'undefined' && window.__GM) Object.assign(window.__GM, { i
       if (has(p, 'text') && !(typeof p.text === 'string' && p.text.length <= P.BOOK_TEXT_MAX)) return 'text must be at most ' + P.BOOK_TEXT_MAX + ' characters';
       if (p.op === 'dyepour' || p.op === 'dye') return !has(p, 'item') || !has(p, 'into') ? p.op + ' needs item and into' : ['slot', 'qty', 'from', 'on', 'x', 'y', 'entry'].some(k => has(p, k)) ? p.op + ' takes item and into only' : !P.isUuid(p.item) || !P.isUuid(p.into) ? 'item and into must be item ids' : null;
       if (p.op === 'undye' || p.op === 'bookwrite' || p.op === 'booktitle' || p.op === 'booksign') return !has(p, 'item') ? p.op + ' needs item' : ['into', 'slot', 'qty', 'from', 'on', 'x', 'y', 'entry'].some(k => has(p, k)) ? p.op + ' takes item' + (p.op === 'bookwrite' ? ', page and text' : p.op === 'booktitle' ? ' and text' : '') + ' only' : !P.isUuid(p.item) ? 'item must be an item id' : null;
+      if (p.op === 'disguise') return !has(p, 'item') ? 'disguise needs item' : Object.keys(p).some(k => k !== 'op' && k !== 'item') ? 'disguise takes item only' : !P.isUuid(p.item) ? 'item must be an item id' : null;   // SBX-6
+      if (p.op === 'undisguise') return Object.keys(p).some(k => k !== 'op') ? 'undisguise takes nothing' : null;
       if (p.op === 'tomeadd') return !has(p, 'item') || !has(p, 'into') ? 'tomeadd needs item and into' : ['slot', 'qty', 'from', 'on', 'x', 'y'].some(k => has(p, k)) ? 'tomeadd takes item and into only' : null;   // UOR-1b
       if (p.op === 'tomeout' || p.op === 'tomecharge') return !has(p, 'item') ? p.op + ' needs item' : ['into', 'slot', 'qty', 'from', 'on', 'x', 'y'].some(k => has(p, k)) ? p.op + ' takes item' + (p.op === 'tomeout' ? ' and entry' : '') + ' only' : null;
       for (const k of ['item', 'into']) if (has(p, k) && !P.isUuid(p[k])) return k + ' must be an item id';
@@ -28737,7 +28887,7 @@ if (typeof window !== 'undefined' && window.__GM) Object.assign(window.__GM, { i
   };
   return M;
 });
-const SF_RELEASE = {"build":"0.308","protocol":8,"rules":"764ac340e571f94b29419da7c283c2326fd44252dfc06f67cbbd00cfe79422ab"};
+const SF_RELEASE = {"build":"0.308","protocol":8,"rules":"b3f1b72d4620d773a36104a14e74aa8c0a5a50ae8b077e701b5acec5b4c6c0d7"};
 /* ---------- online play (Server Foundation v1): accounts, the online roster and the alpha presence lobby ----------
    The title screen offers Play Offline (the single-player game, saved in this browser, exactly as before) and Play Online.
    Online talks to the Shardfall server on the same origin (server/; docs/server/). It never reads or writes the offline save
@@ -29857,7 +30007,8 @@ const OW_ACTIONS = new Set(['sprint', 'map', 'mapfit', 'mapall', 'scrclose', 'ro
    The click filter below holds every action it does not know, so these never ran online: no ship could be placed, no vendor hired or
    bought from, no book or dye tub opened, and a phone could not speak. A new online-aware button goes here (or into its own set). */
 const OW_PAGE_ACTS = new Set(['speak', 'ctkind', 'trto', 'skview', 'skgrp', 'bagstyle', 'chardetails', 'csub', 'jtab', 'ipclose', 'ipcmp', 'ipmore', 'kbset', 'dsread',
-  'dtub', 'bopen', 'bgo',   // UOR-1c / UOR-9b: opening a dye tub or a book, turning its pages (the writes are OW_DYEBOOK_ACTS)
+  'dtub', 'bopen', 'bgo', 'dgwear', 'dgoff',   // SBX-6: disguise kits (src/disguise-ui.js sends item { op: 'disguise' | 'undisguise' } itself)
+    // UOR-1c / UOR-9b: opening a dye tub or a book, turning its pages (the writes are OW_DYEBOOK_ACTS)
   'ship', 'shipbuy', 'shipsell', 'shiptake', 'shipstow',   // UOR-6 step 2
   'vnplace', 'vnbuy', 'vnpick', 'vnstock', 'vnprice', 'vntake', 'vngive', 'vncollect', 'vnrename', 'vndismiss',   // UOR-4a
   'ride', 'dismount']);   // UOR-5c: src/mounts.js sends pet { op: 'ride' | 'dismount' } itself
@@ -29907,7 +30058,7 @@ function owEnter(L, w) {
   if (ONW.craft) log('Smelting, crafting and repairs are the server\'s too: stand at a forge, anvil, workbench, still or cooking fire and press Interact (E).', '#b6a68a');
   if (ONW.gather) log('Mining, lumberjacking, foraging and fishing are kept by the server: select a rock face, tree, reeds or water beside you and press Gather (E). Every miner in the realm works the same veins.', '#b6a68a');
   if (ONW.economy) log('Bankers, shopkeepers and teachers keep their posts: tap one beside you to bank, buy, sell or take a lesson. The server keeps every coin.', '#b6a68a');
-  if (ONW.items) dyeBooksUi();   // UOR-1c / UOR-9b: the dye tub and book panels
+  if (ONW.items) { dyeBooksUi(); disguiseUi(); }   // UOR-1c / UOR-9b: the dye tub and book panels
   boardsUi();   // UOR-9b / UOR-1d: the notice board and escort panel (a no-op when the offline boot already added them)
   if (ONW.magic) mageryUi();   // the spellbook panel and the Cancel button (src/magic.js); casting goes to the server (owCast)
   if (ONW.magic) log('Magic is live on the server: Spells on the online bar opens your book.', '#b6a68a');   // playtest 2026-12-11: the old line said only the direct hits and mends worked; far more do now
@@ -30234,6 +30385,7 @@ function owCombat(p) {
   if (p.k === 'help') return owHelpNews(p);   // MP-08d: your help page and the journey to town
   if (p.k === 'ignore') { ONW.ignores = owIgnoreList(p.list); if (p.msg) log(p.msg, '#9fd0ff'); if (PANEL === 'menu') renderPanel(true); return; }   // MP-08a
   if (p.k === 'meditate' || p.k === 'learned') return owMedNews(p);   // MP-05-06b: your trance, a scroll learned
+  if (p.k === 'disguise') { log(String(p.msg || ''), p.ph === 'on' || p.ph === 'off' || p.ph === 'time' ? '#c8e0ff' : '#ffb070'); if (p.ph === 'on' && P) FX.push({ k: 'puff', x: P.x, y: P.y, t0: GT, dur: .6 }); try { if (PANEL) renderPanel(); } catch (e) { } return; }   // SBX-6: a disguise put on or lost (the status carries the face)
   if (p.k === 'dye' || p.k === 'book') { log(String(p.msg || ''), '#ffe08a'); try { snd('ui.page'); if (PANEL) renderPanel(); } catch (e) { } return; }   // UOR-1c / UOR-9b: a dye tub or a book changed
   if (p.k === 'tome') { log(String(p.msg || ''), '#ffe08a'); try { snd('ui.page'); if (PANEL) renderPanel(); } catch (e) { } return; }   // UOR-1b: a rune tome changed
   if (p.k === 'venom' && t) { t.poison = { tier: p.tier }; floater(t.x, t.y, 'poisoned', '#5bd65b'); return; }
@@ -30268,7 +30420,7 @@ function owCombat(p) {
     else if (t) { if (t.kind === 'remote') t.ghost = true; if (P.sel === t) { P.sel = null; P.armed = false; } log(`${p.name || t.name} ${p.bp ? 'has been slain by ' + p.by : 'has died' + (p.by ? ' to a ' + p.by : '')}.`, '#ffb070'); }
     return;
   }
-  if (p.k === 'look' && t && t !== P && t.kind === 'remote') { if (p.equip) t.equip = Object.assign(emptyEquip(), p.equip); if (typeof p.name === 'string') t.name = p.name; if (p.form !== undefined) t.form = OW_FORM(p.form); return; }   // MP-05-06b: a borrowed name or shape (Veiled Identity, Borrowed Form) begins or ends
+  if (p.k === 'look' && t && t !== P && t.kind === 'remote') { if (p.equip) t.equip = Object.assign(emptyEquip(), p.equip); if (typeof p.name === 'string') t.name = p.name; if (p.form !== undefined) t.form = OW_FORM(p.form); if (p.look && typeof p.look === 'object') t.look = SF.CREATION.normalizeLook(p.look); return; }   // MP-05-06b: a borrowed name or shape (Veiled Identity, Borrowed Form) begins or ends
   if (p.k === 'look') return;   // your own: the status carries it
   if (p.k === 'broke' && me) { log((SF.ITEMS[p.itemDef] ? SF.ITEMS[p.itemDef].n : 'An item') + ' breaks!', '#ff6a5a'); return; }
   if (p.k === 'shot' && a) { if (mine) { try { playOnce('Bow_Attack', 0); P.drawn = true; P.lastCombat = GT; SF.swingSpend(P.sw, GT); snd('bow.release', { key: 'P' }); } catch (e) { } } if (t) EFX.push({ k: 'proj', x: a.x, y: a.y, tx: t.x, ty: t.y, t0: GT, t1: GT + (p.flight || 1), col: '#e8dcc0', at: GT + 99, fn: () => { } }); return; }
@@ -30499,7 +30651,8 @@ function owStatus(p) {
   /* MP-05-06b: Night Sight's time left (living.js lifts the darkness while P.mg.night > GT) */
   const hadNight = g.night > GT; g.night = p.night ? GT + p.night : 0; if (hadNight && !g.night) log('Your night sight fades.', '#a8a8a8');
   /* MP-05-06b: Veiled Identity's name and Borrowed Form's shape (magicChips shows them, drawForm draws the shape); magicTick tells their end */
-  g.disguise = p.disguise ? { name: String(p.disguise.name), until: GT + p.disguise.left } : (g.disguise && g.disguise.until > GT + .5 ? null : g.disguise);
+  g.disguise = p.disguise ? Object.assign({ name: String(p.disguise.name), until: GT + p.disguise.left }, p.disguise.kit ? { kit: 1, look: SF.CREATION.normalizeLook(p.disguise.look || P.look) } : {}) :   // SBX-6: a kit's disguise carries its face
+    (g.disguise && g.disguise.until > GT + .5 ? null : g.disguise);
   g.form = p.form && OW_FORM(p.form.type) ? { type: p.form.type, until: GT + p.form.left } : (g.form && g.form.until > GT + .5 ? null : g.form);
   if (p.rose) log(`Your ${STAT_NAME[p.rose]} rises to ${(P.base || P)[p.rose]}.`, '#ffe08a', 'skill');
   ONW.ctx = Object.assign(SF_MOVEMENT.ctxFor(SF, P), { ghost: P.ghost }); refreshHud();

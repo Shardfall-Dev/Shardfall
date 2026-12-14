@@ -33,6 +33,7 @@ Progress saves to the browser's local storage. If a save cannot be read, the sta
 - `src/equipment.js` — the equipment rules module (`SF.EQ`): 18 equipment slots, armor families and pieces, material variants (metals, hides, cloth, bone, dragon scale), body-region armor, weight units and carrying capacity, encumbrance, effective attributes, durability and repair risk, the validated item commands (`equipItem`, `unequipItem`, `moveItem`, `dropItem`, `pickupItem`, `splitStack`, `mergeStacks`, `craftItem`, `repairItem`), appearance data and the v0.24 → v0.25 save conversion. No DOM.
 - `src/magery.js` — the Magery rules module (`SF.MAGERY`): the 64 spells (data from `docs/magery/spells.json`), success, resistance, damage, statuses, save migration. No DOM.
 - `src/dyebooks.js` — dye tubs and writable books (`SF.DYE`, `SF.BOOK`): pure rules, run by the game and the server; `src/dyebooks-ui.js` draws the tub and book panels. Design: `docs/design/DYE_TUBS_AND_BOOKS.md`.
+- `src/disguise.js` — disguise kits (`SF.DISGUISE`, SBX-6): pure rules run by the game and the server; `src/disguise-ui.js` puts them on and takes them off in the game. Design: `docs/design/DISGUISE_KITS.md`.
 - `src/furniture.js`, `src/furniture-ui.js` — furniture (SBX-1a): the pieces, their items and recipes, turning and nudging (`SF.FURN`, pure, run by the game and the server); the pieces drawn standing in houses and the Storage window's arrange buttons. Design `docs/design/FURNITURE.md`.
 - `src/housing-offline.js` — player houses in the single-player game (MP-08h-08): Oswin Marl's deeds, the survey judged in the game, the house in the save (`houses`, format 11), lock downs, upkeep on play time and the fall. Rules `shared/housing.js`; building, ghost and bar `src/housing-ui.js`.
 - `shared/weather.js`, `src/weather.js` — weather (UOR-9a): seeded regional rain, storms, fog and northern snow (`SF_WEATHER`, shared with the server), drawn and heard by `src/weather.js`; Options → Weather.
@@ -201,6 +202,18 @@ Progress saves to the browser's local storage. If a save cannot be read, the sta
 - `tests/controls-smoke/run.py` — v0.82 movement and targeting in Chrome: the one world speed constant (walk 4.1, run 5.3 tiles a second, shared with the online step), sprint drain 5 a second, holding the right mouse button walks toward the pointer (Shift runs, the pointer steers, release stops, no browser menu over the world, no drift on your own feet), keyboard walking, left click still selects, and the red outline on the creature you attack (a selected one keeps its ring only; name height still measured): `python3 tests/controls-smoke/run.py Shardfall_v0.113.html`
 - `tests/gm-smoke/clips.py` — gear graphics beyond idle (Stage 6b) in Chrome: every weapon, armour set, clip, direction and body through the real renderer; art gaps graded against `tests/gm-smoke/clips_baseline.json`: `python3 tests/gm-smoke/clips.py Shardfall_v0.131.html [chrome] [--shots DIR] [--update-baseline]`
 - `tests/los-smoke/run.py` — line of sight in Chrome through real mouse, touch and key events at desktop and phone sizes: a held spell (at a creature and at the ground), a bow shot, the Attack button's aim assist and the Q target cycle are refused behind a wall and work in the open, with the wall both placed by the test and a real building wall found in the world: `python3 tests/los-smoke/run.py Shardfall_v0.120.html`
+
+## vNEXT — Disguise kits (SBX-6)
+
+Every tailor sells a **disguise kit** (240 gold, five uses), offline and online; anyone may use one (no thieves' guild: owner, 2026-12-13). Rules and every choice made: `docs/design/DISGUISE_KITS.md`.
+
+- A use gives a borrowed name (24 × 24 ordinary names, kept from character creation, never one already in the world) and a changed face (hair colour, hair style, beard) for 30 minutes; guild tag and banner badge are hidden. Using it again gives a new face.
+- Notoriety shows through (blue, grey, red), guards act on it as before; murder counts, criminal flags, bounties, kill credit and bodies stay the character's own.
+- Refused to ghosts, Greenhands, criminals (also a red with a live flag), standard bearers, Borrowed Form, hidden characters and anyone in a fight.
+- Ends when its time is up, when taken off, at death, on attacking a person (character, townsperson, hired guard; by blow, arrow or spell, also via a pet), on a guard's blow, on taking up a standard, and when Veiled Identity or Borrowed Form is cast. Stealing and looting keep it (the victim hears the borrowed name).
+- Offline, townsfolk who saw a crime know you again only by the face they saw (`src/law.js` `lawFace`).
+- Online: `item { op: 'disguise', item }` / `item { op: 'undisguise' }`; everyone in view sees `look { name, look }`; the name comes from `crypto`, not the combat stream. Your own overhead name and body show the disguise too (also for Veiled Identity).
+- Tests: `tests/server/unit/disguise.test.ts` (8), `tests/magery-smoke/disguise.js` (offline, in the magery smoke job). Security review: no critical; the findings are fixed in this PR.
 
 ## v0.308 — House deeds sell back for their worth offline
 
