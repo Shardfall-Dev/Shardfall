@@ -1,0 +1,2 @@
+{ "id": "test_knight_brawl", "loadout": "knight", "at": [92.5, 304.5], "hour": 10, "zoom": 0.7, "war": true,
+  "spawn": [ { "type": "orc", "dx": 4, "dy": 1 } ], "seconds": 6, "class": "B", "note": "tooling test, not final footage" }

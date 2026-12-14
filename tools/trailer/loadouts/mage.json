@@ -1,0 +1,2 @@
+{ "id": "mage", "name": "Isolde", "template": "mage", "look": { "body": "female" },
+  "items": [ { "id": "robe", "dye": "plum" } ], "note": "spell effects are being redone elsewhere; do not film final casting yet" }
