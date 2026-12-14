@@ -120,3 +120,10 @@ Asked (sandbox audit 2, `docs/design/SANDBOX_AUDIT_2.md`, open call 3) whether o
 - Every character may snoop and steal from other characters, offline and online, with no thieves' guild or any other membership. Never add a guild gate to stealing.
 - The rest stays as built (`docs/server/THEFT.md`, `src/game.js` `stealStart`): Greenhands may not steal and nobody steals from a Greenhand; at most 10 stones, only the backpack's top level, never worn items, sub-containers or the bank; a thief caught in the act is revealed and, against a character or townsperson, commits a crime (grey for two minutes, guards and witnesses react: `docs/design/PVP_LAW.md`).
 - A disguise kit (SBX-6) may still come later, as a tool, not a gate.
+
+## Game name: Anniabreen Online (owner, 2026-12-14)
+"Shardfall" clashed with an Ultima Online seasonal event (Shardfall, Autumn 2026) and two Steam strategy games launching in December 2026 (research: `/mnt/project-files/naming/shardfall-rename-research.md`). Asmax chose **Anniabreen Online** as the game's name ("Ok anniabren online"; the world is spelled Anniabreen).
+- Every player-facing place says Anniabreen Online (page title, title screen, menus, online screens, wiki, launch page, save and account export file names, server log lines). The realm is still called Anniabreen.
+- Town names Mynoc, Vespar, Moonglen and "Moongate" stay (owner decision 2026-12-14).
+- Internal identifiers keep the old name so saves, accounts, the database and deploys keep working: localStorage keys (`shardfall.*`), the `SF.*` namespaces, the protocol header `X-Shardfall`, env vars, Fly app names, backup formats, and the build file names `Shardfall_vX.Y.html` (CI, `pages.yml`, `shared/release.js`, `server/src/app.ts` and the merge scripts all match that pattern). Rename those only in a separate, tested change with a migration.
+- The GitHub repository and organisation names are the owner's to change. Saves from before the rename must keep loading: `tests/rename-smoke/run.py NEW.html OLD.html` checks it.

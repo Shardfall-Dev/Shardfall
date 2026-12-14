@@ -211,7 +211,7 @@
   };
   C.decode = function (buf) {
     const u = buf instanceof Uint8Array ? buf : new Uint8Array(buf);
-    if (u[0] !== 83 || u[1] !== 70 || u[2] !== 87 || u[3] !== 49) throw new Error('not a Shardfall world file');
+    if (u[0] !== 83 || u[1] !== 70 || u[2] !== 87 || u[3] !== 49) throw new Error('not an Anniabreen world file');
     const dv = new DataView(u.buffer, u.byteOffset, u.byteLength); const hl = dv.getUint32(4, true);
     const h = JSON.parse(new TextDecoder().decode(u.subarray(8, 8 + hl)));
     if (h.format !== C.FORMAT) throw new Error('world file format ' + h.format + ' is not supported');

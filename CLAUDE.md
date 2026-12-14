@@ -1,4 +1,4 @@
-# Shardfall
+# Shardfall (game name: Anniabreen Online)
 
 @AGENTS.md
 
@@ -51,6 +51,7 @@ Session-by-session usage is the cost that matters.
 
 ## Standing decisions (one line each; the full text is in docs/STANDING_DECISIONS.md and binds exactly as written)
 
+- Game name (owner, 2026-12-14): the game is called **Anniabreen Online** ("Shardfall" clashed with a UO event and two Steam games). Use it in everything players see. Towns Mynoc, Vespar, Moonglen and "Moongate" keep their names. Internal ids stay: `shardfall.*` storage keys, `SF.*`, `X-Shardfall`, env vars and the build file names `Shardfall_vX.Y.html`.
 - Shardfall is a T2A-era Ultima Online-style 2.5D isometric sandbox MMORPG: a web game that is also the phone version, App Store later. The realm is Anniabreen; use only the game's own names, never classic-UO names or art. Near-copies count too: Skara Bryn was renamed **Brackenwold** (owner rule, 2026-12-11); its internal ids (`skara`, `skaraland`, `skara_*`) stay so saves and the database keep working.
 - Living World expansion (`docs/WORLD_SIMULATION_MASTER.md`): one phase at a time, stop after each is tested, track in `docs/WORLD_SIMULATION_PROGRESS.md`.
 - Server world tick: every system in `World.step` runs through `World.guard`; new tick systems must be guarded. `/api/health` is 503 when the tick stalls.
