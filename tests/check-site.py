@@ -28,4 +28,19 @@ check(not re.search(r'<img[^>]*(ultima|uo[_-]|britannia)', html, re.I), 'no clas
 big = [(f, os.path.getsize(os.path.join(d, 'img', f))) for f in os.listdir(os.path.join(d, 'img')) if os.path.getsize(os.path.join(d, 'img', f)) > 4_000_000]
 check(not big, 'no image over 4 MB ' + str(big))
 check(len(html) < 40_000, 'page HTML under 40 KB')
+
+# Wiki (S5-2): built from the game's own data; release gate and branding rules apply to it too.
+import subprocess, tempfile, shutil
+wd = tempfile.mkdtemp()
+try:
+  r = subprocess.run(['node', os.path.join(root, 'tools', 'wiki', 'build_wiki.js'), wd], capture_output=True, text=True)
+  check(r.returncode == 0, 'the wiki builds ' + (r.stderr or '')[:200])
+  pages = {f: open(os.path.join(wd, f), encoding='utf8').read() for f in os.listdir(wd) if f.endswith('.html')} if r.returncode == 0 else {}
+  check(pages and not any(re.search(r'<a\b[^>]*href="\.\./?(index\.html)?"', h) for h in pages.values()), 'no wiki page links to the game (release gate)')
+  check(pages and not any(re.search(r'\bPlay now\b|Play the game|\bfree (to play|in your|forever|download)|free-to-play|unofficial|fan-built', re.sub(r'<table.*?</table>', '', h, flags=re.S), re.I) for h in pages.values()), 'no "Play now", "Free to play" or "unofficial" wording in the wiki')
+  check(pages and not any(re.search(r'despise|destard|deceit', h, re.I) for h in pages.values()), 'no classic dungeon names in the wiki')
+  m = re.search(r'(\d+) creatures', pages.get('index.html', ''))
+  check(m and int(m.group(1)) >= 70, 'the bestiary lists the full creature set (' + (m.group(1) if m else '?') + ')')
+finally:
+  shutil.rmtree(wd, ignore_errors=True)
 sys.exit(1 if fails else 0)

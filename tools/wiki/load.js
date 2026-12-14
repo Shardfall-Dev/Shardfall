@@ -23,7 +23,7 @@ function loadGame(file) {
   }
   const SF = g.SF;
   const version = (file.match(/Shardfall_v([\d.]+)\.html/) || [])[1];
-  return { SF, EQ: SF.EQ, MAGERY: SF.MAGERY, SK: SF.SK, CR: SF.CREATION, version, file, MON: loadCreatures() };
+  return { SF, EQ: SF.EQ, MAGERY: SF.MAGERY, SK: SF.SK, CR: SF.CREATION, version, file, MON: loadAllCreatures() };
 }
 
 // Creature table: game.js declares MON as plain data (lines up to the Lich Lord) and ecology.js adds deer, hare and bear.
@@ -38,6 +38,19 @@ function loadCreatures() {
   code += '\nconst x2 = d => d;\n' + eco.join('\n') + '\nreturn MON;';
   const MON = new Function(code)();
   for (const k in MON) { const d = MON[k]; d.dmg = d.dmg.map(v => v * 2); }
+  return MON;
+}
+
+// Full creature set: server/data/population.json is exported from the running game by tools/export-world.py (and checked
+// against it in CI), so it lists every species in the world: dungeon creatures, bosses, the Crimson Tithe, Bestiary 2.0
+// and the later wilds. It already has the game's start-up damage doubling applied. The literal above is kept as a fallback
+// for ids the export does not carry.
+function loadAllCreatures() {
+  const MON = loadCreatures();
+  const file = path.join(ROOT, 'server', 'data', 'population.json');
+  if (!fs.existsSync(file)) return MON;
+  const species = JSON.parse(fs.readFileSync(file, 'utf8')).species || {};
+  for (const k of Object.keys(species)) { if (species[k] && Array.isArray(species[k].dmg)) MON[k] = Object.assign({}, MON[k] || {}, species[k]); }
   return MON;
 }
 
