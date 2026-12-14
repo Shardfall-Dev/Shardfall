@@ -213,5 +213,45 @@
     for (const a of [0, .785, -.785, 1.571, -1.571]) { const c = Math.cos(a), sn = Math.sin(a), nx = x + (dx * c - dy * sn) * k, ny = y + (dx * sn + dy * c) * k; if (canStand(nx, ny)) return [nx, ny]; }
     return null;
   };
+  /* the lands a passer-by can walk (2026-12-14): pilgrims who came in on the mainland north of Brackenwold were sent to its shrine,
+     the nearest by the crow's flight, on an island across the strait, and never found a way (offline the travel graph even took
+     them in at the island's moongate). RL.lands floods the walkable tiles from each town's shrine, a slice at a time (step(budget):
+     at most budget tiles, true once done), and labels each tile with the land it is on (0: no town's land, or not known yet); towns
+     on one land share a label. pass(x, y): a tile one can stand on (offline navStatic, online the townsfolk's Ground). */
+  RL.LANDS_STEP = 8000;   // tiles a step, offline and online (the mainland is about four hundred steps, twenty seconds; ~1.5 ms a step offline)
+  RL.lands = (W, H, pass, seeds) => {
+    const lab = new Uint8Array(W * H), Q = new Int32Array(1 << 18), M = Q.length - 1; let si = 0, id = 0, h = 0, t = 0;
+    const at = (x, y) => x < 0 || y < 0 || x >= W || y >= H ? 0 : lab[y * W + x];
+    const L = { done: false, ids: {}, of: (x, y) => {   // the land under (x, y), or of the nearest labelled tile within 2 (a body on the shore's edge, its tile's centre in the water)
+        x = Math.floor(x); y = Math.floor(y); let v = at(x, y); if (v) return v;
+        for (let r = 1; r <= 2; r++) for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) if (Math.max(Math.abs(dx), Math.abs(dy)) === r && (v = at(x + dx, y + dy))) return v;
+        return 0; },
+      step(budget) {
+        while (!L.done && budget > 0) {
+          if (h === t) {   // the next town's land (or the land it shares with an earlier one)
+            if (si >= seeds.length) { L.done = true; break; }
+            const [tid, sx, sy] = seeds[si++], x = Math.floor(sx), y = Math.floor(sy), k = y * W + x;
+            if (x < 0 || y < 0 || x >= W || y >= H) continue;
+            if (lab[k]) { L.ids[tid] = lab[k]; continue; }
+            if (!pass(x, y) || id >= 255) continue;
+            lab[k] = ++id; L.ids[tid] = id; Q[t++ & M] = k; continue;
+          }
+          const k = Q[h++ & M], x = k % W, y = (k - x) / W, v = lab[k]; budget--;
+          if (x > 0 && !lab[k - 1] && pass(x - 1, y)) { lab[k - 1] = v; Q[t++ & M] = k - 1; }
+          if (x < W - 1 && !lab[k + 1] && pass(x + 1, y)) { lab[k + 1] = v; Q[t++ & M] = k + 1; }
+          if (y > 0 && !lab[k - W] && pass(x, y - 1)) { lab[k - W] = v; Q[t++ & M] = k - W; }
+          if (y < H - 1 && !lab[k + W] && pass(x, y + 1)) { lab[k + W] = v; Q[t++ & M] = k + W; }
+        }
+        return L.done;
+      } };
+    return L;
+  };
+  /* the nearest town of list ([id, x, y]) a walker at (x, y) can walk to: on its own land once the lands are known; the nearest by
+     the crow's flight while they are not, or where the walker stands on no town's land at all */
+  RL.nearestOnLand = (list, x, y, lands) => {
+    const here = lands && lands.done ? lands.of(x, y) : 0; let best = null, bd = Infinity, any = null, ad = Infinity;
+    for (const T of list) { const d = Math.hypot(x - T[1], y - T[2]); if (d < ad) { ad = d; any = T; } if (here && lands.ids[T[0]] === here && d < bd) { bd = d; best = T; } }
+    return best || any;
+  };
   return RL;
 });

@@ -493,6 +493,7 @@ export class World {
       greenhand: p => this.isGreenhand(p), greenhandNote: (c, p) => this.greenhandNote(c, p),   // the Greenhand standing (shared/greenhand.js)
       playerByNid: nid => { const a = this.byNid.get(nid); if (a && a.kind === 'player') return a; const pc = this.petLive.get(nid); return pc && !pc.dead ? pc as unknown as PlayerView : null; },   // MP-05-07: a creature a pet struck goes for the pet
       creaturesNear: (realm, x, y, r, fn) => each(realm, x, y, r, b => { if (b.kind === 'creature') fn(b); }),
+      bodiesNear: (realm, x, y, r, fn) => each(realm, x, y, r, fn as (b: Body) => void),   // 2026-12-14: crowd steering (townsfolk.ts crowdDir)
       activeCreatures: (realm, r, fn) => {   // every creature in a grid cell within r of one of the realm's characters, once
         const span = Math.ceil(r / CELL), cells = new Set<number>();
         for (const a of this.actors.values()) { if (a.realmId !== realm) continue; const cx = Math.floor(a.s.x / CELL), cy = Math.floor(a.s.y / CELL); for (let gy = cy - span; gy <= cy + span; gy++) for (let gx = cx - span; gx <= cx + span; gx++) cells.add(gy * 4096 + gx); }
@@ -7453,6 +7454,7 @@ export class World {
       },
       hears: (r, x, y, rad) => { let n = false; this.near(r, x, y, rad, b => { if (b.kind === 'player' && !(b as Actor).ghost) n = true; }); return n; },
       stroke: (r, x, y, skill, rad) => this.folkStroke(r, x, y, skill, rad),
+      near: (r, x, y, rad, fn) => this.near(r, x, y, rad, fn as (b: Body) => void),   // 2026-12-14: crowd steering (townsfolk.ts crowdDir)
       piles: () => { const m = this.marketOf(realmId); return m ? m.stores.mynoc as any : null; },   // MP-04-01: Mynoc's piles are the market's stores
       sold: (town, item, q) => { const m = this.marketOf(realmId); if (m) m.store(town, item, q); },
       /* MP-04-01b: the travelling merchant (server/src/world/merchant.ts) unloads onto the town's shelves, at the build's prices */
