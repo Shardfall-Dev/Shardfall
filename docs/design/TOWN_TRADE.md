@@ -102,7 +102,29 @@ and with a pack horse, at road distance 1.3 × straight line and walking pace; t
 
 ### Sweep, 2026-12-14
 
-SIMRESULTS
+`node --import tsx tools/economy/trade_routes.ts` on this change: 2,932 town-to-town routes of every good every counter sells;
+**23 pay, all of them trade goods; 0 plain goods**. One trader walking for 3 hours, 98 runs (46 one-way, 52 round trips, on foot and
+with a pack horse): 95 pay. Best round trip **2,134 gold an hour** (pack horse: furs from Brackenwold to Moonglen, herbs back),
+best on foot 1,990 (ironware from Mynoc to Brackenwold, furs back); one-way runs at most 1,008, median 577. Thirty bots that
+teleport and carry anything: **4,443 gold an hour** for the whole realm, under the bound (12,824 an hour after the first loads,
+81,218 over the 6-hour run). Inside every target.
+
+### Economy sim, 2026-12-14
+
+`npm run test:economy -- --sandbox` (30 game days, 30 characters plus the sandbox's crafters, 2 traders, 2 collectors and the outlaw),
+seeds 1 and 492, with the sandbox's traders now running the trade-good routes:
+
+| | seed 1 | seed 492 | before (#492 final review, seed 1) |
+| --- | --- | --- | --- |
+| hourly audits, violations, world errors | 63, **0**, 0 | 63, **0**, 0 | 63, 0, 0 |
+| routes checked, paying (plain goods paying) | 1,690,675, 136,500 (**0**) | 1,336,470, 107,940 (**0**) | 290,245, 0 |
+| trade runs made, of them at a profit | 648, 642 | 481, 461 | 0 |
+| the two traders' profit (an hour of world time each) | 77,576 (646) | 62,772 (523) | 0 |
+| recurring sinks' share of new gold (last week) | **33.0 %** (35.9 %) | **31.6 %** (34.2 %) | 30.5 % |
+| shops' share of new gold (D-03 C2: at most 35 %) | 20.9 % | 20.9 % | about 18 % |
+
+The sim's traders are simple (a run every half hour of world time, one good, the best margin at that moment), so they make about a
+quarter to a third of what the sweep's best run does. Their runs lose only when a short purse sends a load on to another town.
 
 ## Not in this row
 
