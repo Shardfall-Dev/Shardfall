@@ -9,7 +9,8 @@ import COL = require('../../shared/collision');
 import adapter = require('../../shared/game-rules-adapter');
 import { loadTerrain } from '../../server/src/world/terrain';
 import { loadEconomy } from '../../server/src/world/economy';
-import { startServer, signUp, creation, WsClient, Client, sleep, type TestServer } from './helpers';
+import pg = require('pg');
+import { ADMIN_DB, startServer, signUp, creation, WsClient, Client, sleep, type TestServer } from './helpers';
 
 const ROOT = path.join(__dirname, '..', '..'); const T = loadTerrain(ROOT); const ECO = loadEconomy(ROOT, T.hash); const SF = adapter.load().SF;
 let srv: TestServer;
@@ -59,6 +60,43 @@ test('the bank: deposited gold is saved in the bank container and is still there
   assert.equal(await cmd(w, { op: 'withdraw', at: again.p.nid, item: coins.id }), null); await sleep(300);
   assert.equal(await units(a.ch.id, 'gold'), g0); assert.equal(await units(a.ch.id, 'gold', 'bank'), 0);
   w.close(); await sleep(200);
+});
+
+test('the bank: part of a stack out of the bank is saved at once, survives a crash and a restart, and no item is made, lost or given a second id (#492)', async () => {
+  const first = await startServer({}, { keep: true }); let second: TestServer | null = null;
+  try {
+    const sess = await first.app.sessions.create({ user: { id: 'bank-' + crypto.randomUUID() }, access_token: 'x', refresh_token: 'x', expires_at: Math.floor(Date.now() / 1000) + 3600 } as any);   // a sign-in without the auth service (as tests/server/conservation.test.ts)
+    const u = { c: new Client(first.base) }; u.c.cookies.set('sf_session', sess.token); u.c.csrf = sess.csrf; const made = await u.c.post(RT, creation(uniq('Parter'))); assert.equal(made.status, 201, made.text); const ch = made.json.character; const s = spotBy('Odile, banker');
+    await first.db.query('update game.characters set position = $2 where id = $1', [ch.id, JSON.stringify({ map: 'anniabreen', town: 'quay', x: s.x, y: s.y })]);
+    const { w } = await WsClient.open(first, u.c); assert.ok(w); w!.send('hello', { characterId: ch.id }); await w!.wait(m => m.type === 'welcome');
+    const odile = await keeperIn(w!, 'Odile, banker');
+    const rows = async (db: any, def: string, container: string) => Number((await db.query('select coalesce(sum(qty), 0) as n from game.items where character_id = $1 and item_def = $2 and container = $3', [ch.id, def, container])).rows[0].n);
+    const g0 = await rows(first.db, 'gold', 'pack'); assert.ok(g0 > 40);
+    assert.equal(await cmd(w!, { op: 'depositgold', at: odile.p.nid }), null); await sleep(300);
+    const view = (assert.equal(await cmd(w!, { op: 'open', at: odile.p.nid }), null), await w!.wait(m => m.type === 'counter' && m.p.kind === 'bank')); const coins = view.p.bank.find((i: any) => i.itemDef === 'gold');
+    assert.match(await cmd(w!, { op: 'withdraw', at: odile.p.nid, item: coins.id, qty: g0 + 1 }) || '', /invalid quantity/i);   // more than the stack: refused
+    for (const qty of [0, 1.5]) { const id = w!.send('counter', { op: 'withdraw', at: odile.p.nid, item: coins.id, qty }); assert.equal((await w!.wait(m => m.type === 'error' && m.id === id)).p.code, 'bad_payload'); }
+    assert.equal(await rows(first.db, 'gold', 'bank'), g0, 'bad amounts moved nothing'); assert.equal(await rows(first.db, 'gold', 'pack'), 0);
+    assert.equal(await cmd(w!, { op: 'withdraw', at: odile.p.nid, item: coins.id, qty: 40 }), null); await sleep(400);
+    assert.equal(await rows(first.db, 'gold', 'bank'), g0 - 40); assert.equal(await rows(first.db, 'gold', 'pack'), 40);
+    const ids = async (db: any) => (await db.query('select id from game.items where character_id = $1', [ch.id])).rows.map((r: any) => r.id);
+    const i1 = await ids(first.db); assert.equal(new Set(i1).size, i1.length, 'every item row has its own id');
+    assert.ok(i1.includes(coins.id), 'the banked remainder kept its id');
+    /* kill -9: nothing more is saved */
+    first.app.world.stop(); first.app.living!.stop(); (first.app.gateway as any).onFenced(); w!.close();
+    second = await startServer({}, { dbUrl: first.dbUrl, keep: true });
+    assert.equal(await rows(second.db, 'gold', 'bank'), g0 - 40, 'after the restart the bank holds the rest'); assert.equal(await rows(second.db, 'gold', 'pack'), 40, 'and the pack the part');
+    const i2 = await ids(second.db); assert.deepEqual([...i2].sort(), [...i1].sort(), 'the same item ids, none new, none gone');
+    const j = await WsClient.open(second, u.c); j.w!.send('hello', { characterId: ch.id }); await j.w!.wait(m => m.type === 'welcome');
+    const od2 = await keeperIn(j.w!, 'Odile, banker'); assert.equal(await cmd(j.w!, { op: 'open', at: od2.p.nid }), null);
+    const v2 = await j.w!.wait(m => m.type === 'counter' && m.p.kind === 'bank'); assert.equal(v2.p.gold, g0 - 40);
+    assert.equal(await cmd(j.w!, { op: 'withdraw', at: od2.p.nid, item: coins.id, qty: 5 }), null); await sleep(400);
+    assert.equal(await rows(second.db, 'gold', 'bank'), g0 - 45); assert.equal(await rows(second.db, 'gold', 'pack'), 45);
+    j.w!.close(); await sleep(200);
+  } finally {
+    await second?.close().catch(() => { }); await first.close().catch(() => { });
+    const a = new pg.Client({ connectionString: ADMIN_DB }); await a.connect(); await a.query(`drop database if exists ${first.dbUrl.replace(/^.*\//, '')} with (force)`); await a.end();
+  }
 });
 
 test('forged and out-of-reach counter messages are refused and change nothing', async () => {
