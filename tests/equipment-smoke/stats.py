@@ -13,7 +13,7 @@ with sync_playwright() as p:
     pg.on('pageerror', lambda e: errs.append(str(e)))
     pg.goto('file://' + f); pg.wait_for_timeout(500); pg.evaluate('localStorage.clear()'); pg.reload(); pg.wait_for_timeout(500)
     pg.evaluate("o => __CC.quick(o)", {'name': 'Aldric', 'template': 'swordsman'}); pg.wait_for_timeout(1200)
-    # a worn, unidentified magic waraxe (+7 damage) and an unidentified +4 defence helm, both worn
+    # a worn, unidentified magic waraxe (level 4: +20 % of the roll, Weapon Balance v2) and an unidentified +4 defence helm, both worn
     pg.evaluate("""() => { const S = __SF, SF = S.SF, P = S.P, EQ = SF.EQ; P.str = Math.max(P.str, 100);
       const ax = EQ.make('waraxe', { material: 'iron', quality: 'exceptional', origin: 'npc' }); ax.cond = 50; ax.maxc = 100; ax.magic = { k: 'dmg', l: 4 }; ax.unid = true;
       const hm = EQ.make('plate_helm', { material: 'iron', origin: 'npc' }); hm.magic = { k: 'def', l: 4 }; hm.unid = true;
@@ -30,18 +30,18 @@ with sync_playwright() as p:
     pg.click('#eqwin .eqs[data-s=weapon]'); pg.wait_for_timeout(300)
     tip = pg.inner_text('#ipop') if pg.is_visible('#ipop') else ''
     check('Worn blade' in tip and 'exceptional' in tip.lower(), 'axe card shows exceptional quality and its worn blade', tip[:200])
-    check('+7' not in tip and 'magic' not in tip.lower().replace('magic damage', ''), 'unidentified +7 damage is not on the card', tip[:300])
+    check('+20 %' not in tip and 'magic' not in tip.lower().replace('magic damage', ''), 'unidentified +20 % damage is not on the card', tip[:300])
     pg.click('#ipop .ipx'); pg.wait_for_timeout(150)
     # real combat uses the hidden bonus: swing value at a fixed roll
-    real = pg.evaluate("""() => { const SF = __SF.SF, it = __SF.P.equip.weapon; return SF.rawDamage({ roll: 10, bonus: SF.MAGIC_DMG[it.magic.l] + (SF.METAL_DMG[SF.matOf(it)] || 0), quality: it.quality, cond: it.cond, maxc: it.maxc, scale: 1 }).value - SF.rawDamage({ roll: 10, bonus: (SF.METAL_DMG[SF.matOf(it)] || 0), quality: it.quality, cond: it.cond, maxc: it.maxc, scale: 1 }).value; }""")
+    real = pg.evaluate("""() => { const SF = __SF.SF, it = __SF.P.equip.weapon; return SF.rawDamage({ roll: 10, gear: SF.gearPct(it), quality: it.quality, cond: it.cond, maxc: it.maxc, scale: 1 }).value - SF.rawDamage({ roll: 10, gear: SF.MAT_DMG[SF.matOf(it)] || 0, quality: it.quality, cond: it.cond, maxc: it.maxc, scale: 1 }).value; }""")
     check(real > 0, 'the swing still gains the hidden magic damage', real)
     # Identify through the real button: the card now shows the bonus
     pg.evaluate("() => { const it = __SF.P.equip.weapon; delete it.unid; __SF.P.pack.ver++; }")
     pg.keyboard.press('c'); pg.wait_for_timeout(200); pg.keyboard.press('c'); pg.wait_for_timeout(300)
     k2 = pg.inner_text('#eqwin .cstat-dmg b'); h2 = want(False)
-    check(k2 == h2 and k2 != k, 'identified: Character window damage includes the +7 and equals the swing range', [k, k2, h2])
+    check(k2 == h2 and k2 != k, 'identified: Character window damage includes the +20 % and equals the swing range', [k, k2, h2])
     pg.click('#eqwin .eqs[data-s=weapon]'); pg.wait_for_timeout(300)
-    tip = pg.inner_text('#ipop'); check('+7 magic' in tip or 'Damage +7' in tip, 'identified card shows the +7', tip[:300])
+    tip = pg.inner_text('#ipop'); check('+20 % magic' in tip or 'Damage +20 %' in tip, 'identified card shows the +20 %', tip[:300])
     shots = os.environ.get('EQ_SHOTS', '/tmp/eq-shots'); os.makedirs(shots, exist_ok=True); pg.screenshot(path=shots + '/stats.png')
     check(not errs, 'no page errors', errs[:3])
     b.close()

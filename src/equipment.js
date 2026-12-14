@@ -644,7 +644,7 @@ ML.describe = it => { if (!it) return ''; const m = it.magic, N = ML.NAMES, out 
   const s = out.filter(Boolean).join(', '); return s || (m || it.charm ? 'magic' : ''); };
 /* the item card's lines (identified only) */
 ML.lines = it => { const L = [], m = it.magic, N = ML.NAMES; if (!it || it.unid) return L;
-  if (m) { if (m.k === 'dmg') L.push('Damage +' + SF.MAGIC_DMG[m.l] + ' (' + N.dmg[m.l] + ')');
+  if (m) { if (m.k === 'dmg') L.push('Damage +' + Math.round(SF.MAGIC_DMG[m.l] * 100) + ' % (' + N.dmg[m.l] + ')');
     if (m.k === 'acc' || m.a) { const a = m.k === 'acc' ? m.l : m.a; L.push('Accuracy +' + a * 5 + ' skill (' + N.acc[a] + ')'); }
     if (m.k === 'def') L.push('Defense +' + m.l + ' armor (' + N.def[m.l] + ')');
     if (m.d) L.push('Durability +' + Math.round(ML.DUR_STEP * m.d * 100) + ' % (' + N.dur[m.d] + ')');

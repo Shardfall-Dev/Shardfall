@@ -35,6 +35,7 @@ Progress saves to the browser's local storage. If a save cannot be read, the sta
 - `src/equipment.js` — the equipment rules module (`SF.EQ`): 18 equipment slots, armor families and pieces, material variants (metals, hides, cloth, bone, dragon scale), body-region armor, weight units and carrying capacity, encumbrance, effective attributes, durability and repair risk, the validated item commands (`equipItem`, `unequipItem`, `moveItem`, `dropItem`, `pickupItem`, `splitStack`, `mergeStacks`, `craftItem`, `repairItem`), appearance data and the v0.24 → v0.25 save conversion. No DOM.
 - `src/magery.js` — the Magery rules module (`SF.MAGERY`): the 64 spells (data from `docs/magery/spells.json`), success, resistance, damage, statuses, save migration. No DOM.
 - `src/dyebooks.js` — dye tubs and writable books (`SF.DYE`, `SF.BOOK`): pure rules, run by the game and the server; `src/dyebooks-ui.js` draws the tub and book panels. Design: `docs/design/DYE_TUBS_AND_BOOKS.md`.
+- `src/disguise.js` — disguise kits (`SF.DISGUISE`, SBX-6): pure rules run by the game and the server; `src/disguise-ui.js` puts them on and takes them off in the game. Design: `docs/design/DISGUISE_KITS.md`.
 - `src/furniture.js`, `src/furniture-ui.js` — furniture (SBX-1a): the pieces, their items and recipes, turning and nudging (`SF.FURN`, pure, run by the game and the server); the pieces drawn standing in houses and the Storage window's arrange buttons. Design `docs/design/FURNITURE.md`.
 - `src/housing-offline.js` — player houses in the single-player game (MP-08h-08): Oswin Marl's deeds, the survey judged in the game, the house in the save (`houses`, format 11), lock downs, upkeep on play time and the fall. Rules `shared/housing.js`; building, ghost and bar `src/housing-ui.js`.
 - `shared/weather.js`, `src/weather.js` — weather (UOR-9a): seeded regional rain, storms, fog and northern snow (`SF_WEATHER`, shared with the server), drawn and heard by `src/weather.js`; Options → Weather.
@@ -188,6 +189,7 @@ Progress saves to the browser's local storage. If a save cannot be read, the sta
 - `tests/chat-smoke/run.py` — overhead chat in Chrome: Enter opens the one-line input, typing never moves or acts, Enter says it over your head, Escape cancels, expiry, burst limit, 100-character cut, a server line over the right character, the phone Say button: `python3 tests/chat-smoke/run.py Shardfall_v0.113.html`
 - `tests/loot-smoke/run.py` — loot and carving guards in Chrome (ghost, stale window, pending open, expired body, reclaim, ghost HUD body), and through `steal_persist.py` stolen creature loot across save and reload (SF-QA-024): `python3 tests/loot-smoke/run.py Shardfall_v0.113.html`
 - `tests/cemetery-smoke/run.py` — the town cemeteries in Chrome (one per starting town, outside and near the guard zone, fence and one gate, graves, kit sprites, the walk back to town, day and night spawns, the rare lich, first loot, the ghoul): `python3 tests/cemetery-smoke/run.py Shardfall_v0.84.html`
+- `tests/world-smoke/roadwalkers.py` — the road's passers-by walk round fences and walls to the shrine (Abeerdoom's cemetery, rings round Mynoc and Abeerdoom) and the navigator's journey rules: `python3 tests/world-smoke/roadwalkers.py Shardfall_vX.html`
 - `tests/server/unit/roadlife.test.ts`, `tests/world-smoke/roadlife.py` — Living world part 2: exported roads standable, bards on the clock, criers only call with listeners and carry real news, encounters by danger and starter rule, nothing saved, leaving unseen, offline and online the same.
 - `tests/server/unit/chat.test.ts` — the chat rules and the `say` protocol message; `tests/server/realtime.test.ts` covers delivery by range and limits.
 - `tests/server/unit/backup.test.ts`, `tests/server/backup.test.ts` — MP-09-03 backups: a live backup is one snapshot, restored into an empty database identical to its manifest, the server boots on it with a balanced audit; damaged, unfinished, newer-server and non-empty-target cases refused (`docs/server/BACKUPS.md`). Needs `pg_dump` / `pg_restore` at least the server's major version.
@@ -203,6 +205,62 @@ Progress saves to the browser's local storage. If a save cannot be read, the sta
 - `tests/controls-smoke/run.py` — v0.82 movement and targeting in Chrome: the one world speed constant (walk 4.1, run 5.3 tiles a second, shared with the online step), sprint drain 5 a second, holding the right mouse button walks toward the pointer (Shift runs, the pointer steers, release stops, no browser menu over the world, no drift on your own feet), keyboard walking, left click still selects, and the red outline on the creature you attack (a selected one keeps its ring only; name height still measured): `python3 tests/controls-smoke/run.py Shardfall_v0.113.html`
 - `tests/gm-smoke/clips.py` — gear graphics beyond idle (Stage 6b) in Chrome: every weapon, armour set, clip, direction and body through the real renderer; art gaps graded against `tests/gm-smoke/clips_baseline.json`: `python3 tests/gm-smoke/clips.py Shardfall_v0.131.html [chrome] [--shots DIR] [--update-baseline]`
 - `tests/los-smoke/run.py` — line of sight in Chrome through real mouse, touch and key events at desktop and phone sizes: a held spell (at a creature and at the ground), a bow shot, the Attack button's aim assist and the Q target cycle are refused behind a wall and work in the open, with the wall both placed by the test and a real building wall found in the world: `python3 tests/los-smoke/run.py Shardfall_v0.120.html`
+
+## v0.310 — Gamepad windows work, and a controls hint
+
+Playing with a pad on v0.308, a loot window could not be used: the highlight only started after a right-stick nudge nobody knew about, A (with nothing highlighted) was Interact, and every redraw of the window (loot and shops redraw after each take) dropped the highlight again.
+
+- A window that has buttons to press now takes the pad on its own when you last used the pad: a loot window opens on **Take all**, the others on their first button. The highlight survives a redraw (same button, else the nearest). Readers (backpack, skills, spellbook, journal, log, help, key list) keep the old rule: right stick to start.
+- **X in a loot window is Take all.** A takes the highlighted item, B closes.
+- **Controls hint** (left side, `#gph`, `src/gamepad.js`): a small box of what each button or key does now. Pad glyphs while the pad was your last input, keys after a key press or click; it follows the open window (loot: A Take, X Take all, B Close). It never takes a click, is on by default, hidden on a touch screen with no controller, and Options > Controls > **Controls hint** turns it off (kept on this device, works offline and online).
+- `tests/gamepad-smoke/run.py` now plays a loot window with the pad and checks the hint (pad, keys, loot, off/on, Options row).
+
+## v0.310 — Weapon Balance v2: every weapon has a place, no weapon rules them all
+
+Owner request 2026-12-14 ("do it best way possible to make it like it has never been balanced in any mmo"), from QA III's weapon matrix
+(#506, PR #519). Contract and proof: `docs/combat/WEAPON_BALANCE_V2.md`. Offline and online use the same rules; no save, protocol or
+item id change.
+
+- **Armour leaves a gap.** A player's weapon always passes part of its blow past armour (`SF.WEAPON_GAP` 25 % plus a weapon's own gap,
+  `SF.weaponGap`): daggers, knives, the sai and the fast swords now win 23–45 % of their duels in plate (were 0 %). Creatures' natural
+  attacks are unchanged. Plate and chain resist slashing a little less and maces a little more than before.
+- **Gear in percentages.** Exceptional quality is +8 % (was a flat +4, median +29 %), metals +1 % to +8 % (mithril equals valorite), woods
+  +2 % to +8 % (they did nothing), magic +5 % to +25 %. Exceptional valorite is now about ×1.25 a plain iron weapon (was about ×2).
+- **Every weapon refit** to a damage band (`SF.WEAPON_ROWS`); swing speeds unchanged. New or changed innates give the Crescent Blade and
+  Scythe the best pack damage, the Double Bladed Staff a parry niche, the knife its beast niche, the War Fork its anti-plate niche.
+- **Targets are binding** (B1–B7) and checked by `node tools/combat/weapon_balance.js` (scorecard in `docs/combat/WEAPON_BALANCE_V2_SCORECARD.md`);
+  QA III's matrix now finds no dominant and no inferior weapon; server parity unchanged (no |z| over 3.5).
+- Arms lore, the GM inspector, the equipment card and the wiki show damage bonuses as percentages; the wiki explains the balance.
+- Tests: `tests/procs.test.js` (a reduced scorecard), `tests/combat.test.js`, `tests/combat-smoke/parity.js`, `tests/server/unit/innate.test.ts`.
+## v0.310 — Formal gardens: a stone gazebo, hedges and a sundial
+
+Asmax: the middle of Abeerdoom looked like placeholders. The Lyre Garden's bandstand and the Gazebo Garden's pavilion were flat canvas shapes (a blue pyramid on white sticks), with plain discs of flowers scattered on empty grass.
+
+- The pavilion is now a painted stone gazebo (slate roof, carved columns, stepped base) from the town kit, `td_gazebo`; the bandstand uses it too. The old canvas shapes remain only as a fallback if the kit is missing.
+- Both gardens are re-laid as formal gardens around it: low box hedges in four corner nooks, each with a flower bed, two stone benches and a shrub, double lanterns on the four axes, and a sundial (`td_sundial`) closing the Lyre Garden's south end. Hedges are walk-through, so townsfolk routes do not change.
+- New kit props (Ludo, 4.5 credits, ledger in `assets/art/envkit/town-v1/ludo/LEDGER.tsv`): `td_gazebo`, `td_sundial`, `td_hedge_x` / `td_hedge_y`, `td_bench_stone_y` (the bench facing the other way).
+- Only Abeerdoom's two garden zones change; every other town's decoration is untouched.
+## v0.310 — Pilgrims find their way round fences and walls (NPC pathfinding, part 1)
+
+Owner's report (2026-12-14): pilgrims pinned against the outside of Abeerdoom's cemetery fence, "very bad pathfinding".
+
+- The road's passers-by (pilgrims, a pedlar, a lost traveller; living world part 2) walked straight at the shrine or market with a 45° or 90° sidestep, so any fence, wall, river or building in the way held them for good. They now walk on the navigator offline (`navTo`, one wide search within 320 m, the travel graph beyond) and on a tile path online (`server/src/world/roadlife.ts`, the townsfolk's ground and search). Struck, they stop for a moment; a failed walk is tried again after 8 s, three times, then they stand (and leave once nobody sees them). Ring probe of 73 pilgrims round seven towns, 240 s: 21 reached the shrine before, 66 now (the rest start north of Brackenwold, where no walkable way reaches the town).
+- The shared navigator (`src/living.js`): a leg the 40-tile search cannot finish is searched again in a 130-tile box in the background lane; a journey whose way onto the travel graph is cut off (its nearest road point across a river) walks to the goal on one wide search instead; a journey on open ground no longer joins the graph at a house stair; progress to a new waypoint is measured afresh (every corner used to count as a stuck check).
+- Online townsfolk (`server/src/world/townsfolk.ts`): a waypoint counts as reached only when the way on is clear, as offline since PR #169 (turning early, a walker clipped a door frame and slid along the wall), and progress to a new waypoint is measured afresh.
+- Tests: `tests/world-smoke/roadwalkers.py` (fails on v0.307: 4 of 6 cemetery cases, Mynoc 3 of 10, Abeerdoom 0 of 6), a new case in `tests/server/unit/roadlife.test.ts`.
+
+## v0.310 — A town's standard is carried on foot (QA-020)
+## v0.310 — Disguise kits (SBX-6)
+
+Every tailor sells a **disguise kit** (240 gold, five uses), offline and online; anyone may use one (no thieves' guild: owner, 2026-12-13). Rules and every choice made: `docs/design/DISGUISE_KITS.md`.
+
+- A use gives a borrowed name (24 × 24 ordinary names, kept from character creation, never one already in the world) and a changed face (hair colour, hair style, beard) for 30 minutes; guild tag and banner badge are hidden. Using it again gives a new face.
+- Notoriety shows through (blue, grey, red), guards act on it as before; murder counts, criminal flags, bounties, kill credit and bodies stay the character's own.
+- Refused to ghosts, Greenhands, criminals (also a red with a live flag), standard bearers, Borrowed Form, hidden characters and anyone in a fight.
+- Ends when its time is up, when taken off, at death, on attacking a person (character, townsperson, hired guard; by blow, arrow or spell, also via a pet), on a guard's blow, on taking up a standard, and when Veiled Identity or Borrowed Form is cast. Stealing and looting keep it (the victim hears the borrowed name).
+- Offline, townsfolk who saw a crime know you again only by the face they saw (`src/law.js` `lawFace`).
+- Online: `item { op: 'disguise', item }` / `item { op: 'undisguise' }`; everyone in view sees `look { name, look }`; the name comes from `crypto`, not the combat stream. Your own overhead name and body show the disguise too (also for Veiled Identity).
+- Tests: `tests/server/unit/disguise.test.ts` (8), `tests/magery-smoke/disguise.js` (offline, in the magery smoke job). Security review: no critical; the findings are fixed in this PR.
 
 ## v0.308 — House deeds sell back for their worth offline
 
@@ -2547,7 +2605,7 @@ New characters now start in **Abeerdoom**, the royal capital of Anniabreen, buil
 
 - **The world grows west.** About 346,000 tiles of new land, the Crownlands, rise from the sea west of the old mainland, joined to it north of Bracken Sound. The world grid is unchanged, so every old town, road, spawn and saved position stays exactly where it was. No save format change.
 - **The city:** the River Abbe runs north to south between two developed banks. West Bank sits on Exchange Square beside the moated Royal Castle; East Bank is across the water. Both banks share the one bank ledger. Five stone bridges (North, Crown, Exchange, Dock and the West Bridge by the King's Mews, the way out west) and two drawbridges. The Royal Docks have customs, warehouses, a shipwright, taverns and a packet to Vespar; a moongate stands outside the East Gate. Cobblestone streets throughout.
-- **Castle and court:** moat, drawbridge, gatehouse, courtyard, Great Hall, throne. Lord Scottish, King of Abeerdoom, holds court from 9 to 18 with his chamberlain; a herald calls the hours on the square; royal guards and the Abeerdoom watch keep the peace (17 in all).
+- **Castle and court:** moat, drawbridge, gatehouse, courtyard, Great Hall, throne. Lord Scottish, King of Anniabreen, holds court from 9 to 18 with his chamberlain; a herald calls the hours on the square; royal guards and the Abeerdoom watch keep the peace (17 in all).
 - **Services:** 49 establishments and 45 homes: two banks, five inns, two healers, a mage, a temple, the Kingsforge (forge and anvil), a joinery (benches), armourer, jeweller, bowyer, clothier, tailor, tanner, reagents, fishmongers, provisioners, a stable and an arms trainer, with about 40 named keepers.
 - **The King's Mine** (owner's request): a mountain north-east of the city with a timbered adit and a cave inside. As in the classic game, you can mine the mountain face itself and anywhere on the cave floor; the back of the cave gives better ore. Outside are a forge yard with a smelting forge and an anvil, Tobias Ironhand (smith and trainer), Greta Delve (mine foreman, mining trainer), and Hammer & Mail, the armourer Edric Mailwright and the weaponsmith Rosalind Edge.
 - **Stone:** the city's stone buildings use their own weathered grey ashlar (`abgrey`, the Royal Mausoleum a darker mossy cut, `abtomb`; `src/envkit-art-abeerdoom.js`, made by `tools/abeerdoom/buildings_v1.py` from the paid stone texture, 0 credits), and the castle walls, towers, gate towers and bridge parapets draw weathered grey-stone sprites (phase 2 calibration with Ludo textures, 1.5 credits; `docs/art/ABEERDOOM_STONE_V1.md`).
