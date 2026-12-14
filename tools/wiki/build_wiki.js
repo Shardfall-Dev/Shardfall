@@ -33,15 +33,15 @@ function layout(id, title, body) {
   const nav = PAGES.map(([p, t]) => `<a href="${p === 'index' ? './' : p + '.html'}"${p === id ? ' aria-current="page"' : ''}>${esc(t)}</a>`).join('');
   return `<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>${esc(title)} · Shardfall Wiki</title>
-<meta name="description" content="Player guide to Shardfall, a 2.5D isometric sandbox adventure set in the realm of Anniabreen.">
+<title>${esc(title)} · Anniabreen Online Wiki</title>
+<meta name="description" content="Player guide to Anniabreen Online, a 2.5D isometric sandbox adventure set in the realm of Anniabreen.">
 <link rel="stylesheet" href="wiki.css"></head>
-<body><header class="top"><a class="brand" href="./">Shardfall <span>Wiki</span></a><a class="play" href="../">Play the game</a></header>
+<body><header class="top"><a class="brand" href="./">Anniabreen Online <span>Wiki</span></a><a class="play" href="../">Play the game</a></header>
 <nav class="nav" aria-label="Wiki pages">${nav}</nav>
 <main><h1>${esc(title)}</h1>
 ${body}
 </main>
-<footer>Generated from Shardfall v${esc(G.version)} game data. Anniabreen is an original realm; this is a fan-built, unofficial guide for players. <a href="coming-soon.html">What is still in the works</a>.</footer>
+<footer>Generated from Anniabreen Online v${esc(G.version)} game data. Anniabreen is an original realm; this is a fan-built, unofficial guide for players. <a href="coming-soon.html">What is still in the works</a>.</footer>
 <script src="wiki.js"></script></body></html>
 `;
 }
@@ -69,8 +69,8 @@ const pages = {};
 const add = (id, title, body) => { pages[id] = layout(id, title, body); };
 
 /* ---------------- index ---------------- */
-add('index', 'Shardfall Wiki', `
-<p class="lead">Shardfall is a sandbox adventure in the spirit of the classic isometric online worlds: no classes, no levels, only skills you raise by doing. It runs in your browser and on your phone, and its setting is the realm of <b>Anniabreen</b>.</p>
+add('index', 'Anniabreen Online Wiki', `
+<p class="lead">Anniabreen Online is a sandbox adventure in the spirit of the classic isometric online worlds: no classes, no levels, only skills you raise by doing. It runs in your browser and on your phone, and its setting is the realm of <b>Anniabreen</b>.</p>
 <div class="cards">
 <a class="card" href="getting-started.html"><b>Getting started</b><span>Make a character, pick a town, take your first steps.</span></a>
 <a class="card" href="controls.html"><b>Controls</b><span>Keyboard on a computer, touch on a phone, a controller or Steam Deck.</span></a>

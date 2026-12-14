@@ -129,7 +129,7 @@ with sync_playwright() as p:
     check(J(pg, "document.querySelector('[data-c=go]').disabled") and 'Replace' in pg.inner_text('#ccmain'), 'with a save, Begin waits for “Replace”')
     check(pg.locator('[data-c=export]').count() == 1, 'the old save can be downloaded first')
     with pg.expect_download() as dl: pg.click('[data-c=export]')
-    check(dl.value.suggested_filename.startswith('Shardfall_Tess'), 'download names the old hero', dl.value.suggested_filename)
+    check(dl.value.suggested_filename.startswith('Anniabreen_Tess'), 'download names the old hero', dl.value.suggested_filename)
     check(J(pg, "__CC.quick({ name: 'Bad', stats: [50, 10, 5], replace: true })") is False and J(pg, "localStorage.getItem('shardfall.save.v1')") == raw0 and J(pg, "!__SF.P"), 'an invalid creation is refused and the old save is untouched')
     check(J(pg, "__CC.quick({ name: 'Bad', skills: [['spellcraft', 50], ['magery', 50]], replace: true })") is False, 'alias duplicate refused at boot')
     pg.reload(); pg.wait_for_selector('[data-c=new]')

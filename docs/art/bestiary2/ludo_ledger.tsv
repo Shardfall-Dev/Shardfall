@@ -162,3 +162,38 @@ time_utc	batch	creature	tool	job_id	credits	status	notes
 2026-12-13T19Z	dungeon-art-3	keep gilt mirror	create3DModelImage + create3DModel prop	dg3-keep-mirror	4.5	succeeded	dungeon art pass 3 (owner go-ahead 12-13, up to 20 credits); GLB in assets/art/ludo/dungeons/v3
 2026-12-13T19Z	dungeon-art-3	hollowdeep ore crusher	create3DModelImage + create3DModel prop	dg3-hollow-crusher	4.5	succeeded	dungeon art pass 3 (owner go-ahead 12-13, up to 20 credits); GLB in assets/art/ludo/dungeons/v3
 2026-12-13T19Z	ledger	update					dungeon-art-3: 18.0 credits; Ludo credits left about 235
+2026-12-14T19Z	website	logo emblem A gate-tower	createImage x4	9bb9c67a-07af-4b9b-92f7-f0b0ae17013b	2	succeeded	pass A, owner approved up to 110 (12-14); files assets/art/website/passA
+2026-12-14T19Z	website	logo emblem B shield crest	createImage x4	250346f1-b128-4b26-b11e-966e38e0a168	2	succeeded	pass A, owner approved up to 110 (12-14); files assets/art/website/passA
+2026-12-14T19Z	website	logo emblem C arch and shard	createImage x4	4ea8b597-0e6f-4962-a074-46979936430a	2	succeeded	pass A, owner approved up to 110 (12-14); files assets/art/website/passA
+2026-12-14T19Z	website	masthead west road dusk	createImage x4	922d48c2-b122-4ea6-92f9-f3b820d04b9a	2	succeeded	pass A, owner approved up to 110 (12-14); files assets/art/website/passA
+2026-12-14T19Z	website	gold corner ornament	createImage x2	ca280f69-1051-41fe-8bae-2f7b893f900e	1	succeeded	pass A, owner approved up to 110 (12-14); files assets/art/website/passA
+2026-12-14T19Z	website	parchment texture	createTile x2	0d8e1349-b69b-4dfa-80ec-d4297464d12d	1	succeeded	pass A, owner approved up to 110 (12-14); files assets/art/website/passA
+2026-12-14T19Z	ledger	update					website pass A: 10.0 credits; Ludo credits left about 221 (website cap 110, 100 left for pass B)
+2026-12-14T19Z	website	logo emblem C refinement x4	createImage	9d599811-6429-4833-867d-daba7037558d	2	succeeded	pass B (style C picked by owner); files assets/art/website
+2026-12-14T19Z	website	divider	createImage x2	d8c35713-8ba0-4839-8088-d83cb7cae4ca	1	succeeded	pass B (style C picked by owner); files assets/art/website
+2026-12-14T19Z	website	heraldry Crown's Oath	createImage x2	19b56d52-661a-47e7-a039-c38fe6a40357	1	succeeded	pass B (style C picked by owner); files assets/art/website
+2026-12-14T19Z	website	heraldry Scarlet Pact	createImage x2	f1af6325-6fd7-42ee-96ce-85bccdfb445d	1	succeeded	pass B (style C picked by owner); files assets/art/website
+2026-12-14T19Z	website	wax seal	createImage x2	1b38eaea-4f37-44e1-9fbc-eb6667f85970	1	succeeded	pass B (style C picked by owner); files assets/art/website
+2026-12-14T19Z	website	border strip	createImage x2	a529523e-fb0b-4f63-aa46-02907194590f	1	succeeded	pass B (style C picked by owner); files assets/art/website
+2026-12-14T19Z	website	dark stone texture	createTile x2	1953fd60-eb48-4ea5-91b3-87f702e5ef69	1	succeeded	pass B (style C picked by owner); files assets/art/website
+2026-12-14T19Z	website	chapter world	createImage	006f01c2-365e-41fe-b5d4-1c20ce156e01	0.5	succeeded	pass B (style C picked by owner); files assets/art/website
+2026-12-14T19Z	website	chapter law	createImage	85ece319-4c5b-4ad9-addb-e6b1fea1ccfa	0.5	succeeded	pass B (style C picked by owner); files assets/art/website
+2026-12-14T19Z	website	chapter crafting	createImage	67243ae7-0052-49d0-aaea-8e07e8d7c991	0.5	succeeded	pass B (style C picked by owner); files assets/art/website
+2026-12-14T19Z	website	chapter guilds	createImage	b77300ee-4a95-4c13-9488-aa2a16785a21	0.5	succeeded	pass B (style C picked by owner); files assets/art/website
+2026-12-14T19Z	website	chapter guide	createImage	50ed1d13-aa9e-4300-8c7d-e0ba28db91bb	0.5	succeeded	pass B (style C picked by owner); files assets/art/website
+2026-12-14T19Z	website	chapter atlas	createImage	f152ba2a-3fb4-48e7-bc36-8f022da89675	0.5	succeeded	pass B (style C picked by owner); files assets/art/website
+2026-12-14T19Z	website	chapter news	createImage	ae8cc15e-2810-401c-aafb-c23e6514b1af	0.5	succeeded	pass B (style C picked by owner); files assets/art/website
+2026-12-14T19Z	website	chapter 404	createImage	107b73b3-4de2-4760-a6d3-2537ab4bcca3	0.5	succeeded	pass B (style C picked by owner); files assets/art/website
+2026-12-14T19Z	website	nav icon world	createImage	8c8b07df-99ea-454d-8112-b20eac7c74c9	0.5	succeeded	pass B (style C picked by owner); files assets/art/website
+2026-12-14T19Z	website	nav icon law	createImage	3fa679f1-e10e-4774-93b4-1d419f0e33c3	0.5	succeeded	pass B (style C picked by owner); files assets/art/website
+2026-12-14T19Z	website	nav icon crafting	createImage	1c14b619-80a1-4f74-baaa-57e948759bc6	0.5	succeeded	pass B (style C picked by owner); files assets/art/website
+2026-12-14T19Z	website	nav icon guilds	createImage	7a6b7377-201b-4e71-8dd5-278844d07838	0.5	succeeded	pass B (style C picked by owner); files assets/art/website
+2026-12-14T19Z	website	nav icon guide	createImage	7ece82d8-52fd-4dd6-88df-971e26587cc4	0.5	succeeded	pass B (style C picked by owner); files assets/art/website
+2026-12-14T19Z	website	nav icon atlas	createImage	cb34c980-f178-48af-9675-22c49bf5f31b	0.5	succeeded	pass B (style C picked by owner); files assets/art/website
+2026-12-14T19Z	website	nav icon news	createImage	a19a26cc-efda-44fb-a2f8-db86b0e7b206	0.5	succeeded	pass B (style C picked by owner); files assets/art/website
+2026-12-14T19Z	website	nav icon wiki	createImage	41501eb8-90df-40b3-b529-caeadeaf4ef1	0.5	succeeded	pass B (style C picked by owner); files assets/art/website
+2026-12-14T19Z	website	nav icon bestiary	createImage	5128003b-42f4-4a7d-8dca-cdffa8b42e8b	0.5	succeeded	pass B (style C picked by owner); files assets/art/website
+2026-12-14T19Z	website	nav icon community	createImage	96d3f5e2-2f9f-410f-bd52-f61f3231bad1	0.5	succeeded	pass B (style C picked by owner); files assets/art/website
+2026-12-14T19Z	website	nav icon houses	createImage	b6dbee85-4da8-4066-9417-f434d0d47903	0.5	succeeded	pass B (style C picked by owner); files assets/art/website
+2026-12-14T19Z	website	nav icon sea	createImage	dd537882-16bb-4890-94f8-0cebcf747179	0.5	succeeded	pass B (style C picked by owner); files assets/art/website
+2026-12-14T19Z	ledger	update					website pass B: 18.0 credits (website total 28.0 of 110); Ludo credits left about 203
