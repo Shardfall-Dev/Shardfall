@@ -202,7 +202,7 @@ Progress saves to the browser's local storage. If a save cannot be read, the sta
 - `tests/gm-smoke/clips.py` — gear graphics beyond idle (Stage 6b) in Chrome: every weapon, armour set, clip, direction and body through the real renderer; art gaps graded against `tests/gm-smoke/clips_baseline.json`: `python3 tests/gm-smoke/clips.py Shardfall_v0.131.html [chrome] [--shots DIR] [--update-baseline]`
 - `tests/los-smoke/run.py` — line of sight in Chrome through real mouse, touch and key events at desktop and phone sizes: a held spell (at a creature and at the ground), a bow shot, the Attack button's aim assist and the Q target cycle are refused behind a wall and work in the open, with the wall both placed by the test and a real building wall found in the world: `python3 tests/los-smoke/run.py Shardfall_v0.120.html`
 
-## vNEXT — Rares: collectable decorations from the dungeons and the Hearthwake feast
+## v0.299 — Rares: collectable decorations from the dungeons and the Hearthwake feast
 
 SBX-9 (`docs/design/SANDBOX_AUDIT_2.md`, design `docs/design/RARES.md`), on top of the furniture steps (SBX-1, SBX-2): 19 rare
 decorations that nobody makes and no keeper sells, offline and online.
