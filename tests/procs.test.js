@@ -33,7 +33,7 @@ eq([W.dagger.poison, W.kryss.poison, W.butcherknife.poison, W.mace.poison, W.sho
 
 // ---- damage types, materials, innate numbers
 near(SF.typeMul(W.mace, 'plate'), 1.1, 'crush against plate 110% (v2)'); near(SF.typeMul(W.katana, 'plate'), .9 * .9 + .1 * .95, 'mostly slash against plate (v2: slash 90%)'); near(SF.typeMul(W.sword, 'none'), 1, 'no armour: 100%');
-near(SF.typeMul(W.kryss, 'leather'), 1.10 * 1.05, 'the kryss adds 5% to pierce');
+near(SF.typeMul(W.kryss, 'leather'), 1.10 * 1.10, 'the kryss adds 10% to pierce (v2)');
 eq([SF.MAT_DMG.iron, SF.MAT_DMG.verite, SF.MAT_DMG.valorite, SF.MAT_DMG.mithril], [0, .06, .08, .08], 'metal damage share (v2): iron 0, verite +6 %, valorite and mithril +8 %');
 eq([SF.MAT_DMG.pine, SF.MAT_DMG.yew, SF.MAT_DMG.heartwood, SF.MAT_DMG.bloodwood, SF.MAT_DMG.frostwood], [0, .05, .08, .08, .08], 'wood damage share (v2): pine 0, yew +5 %, the three rare woods +8 %');
 { let up = true; for (const L of [SF.METALS, SF.WOODS]) for (let i = 1; i < L.length; i++) if (L[i][3] > L[i - 1][3] && SF.MAT_DMG[L[i][0]] < SF.MAT_DMG[L[i - 1][0]]) up = false; eq(up, true, 'a material that needs more skill to work never hits softer'); }

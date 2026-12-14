@@ -201,12 +201,30 @@ export function manaCast(SF: any, sp: any, M: number, R: number, rng: () => numb
 }
 /* MP-05-06b, Paralyzing Bind (magic.js bindActor + magicTick): bosses cannot be bound; once a bind ends the actor is immune to the
    next one for MG.CONTROL_IMMUNE s; a bind lasts MG.bindDuration (2 s on a character, 4 + 0.08 M on a creature, shortened by the
-   resist), rounded up to the tick. st keeps when the last bind ends (on the actor's own clock). dur 0: immune. */
-export function bindCast(SF: any, M: number, R: number, isPlayer: boolean, boss: boolean, st: { bindEnd?: number }, now: number): { dur: number; immune?: true } {
+   resist), rounded up to the tick. st keeps when the last bind ends (on the actor's own clock). dur 0: immune, or held: already bound.
+   No refresh while bound (QA III #506, QA-022; docs/STANDING_DECISIONS.md 2026-12-14): a bind on someone already bound does nothing,
+   so the immunity always follows the first bind however many casters take part (offline magic.js bindActor / fieldTick alike). */
+export function bindCast(SF: any, M: number, R: number, isPlayer: boolean, boss: boolean, st: { bindEnd?: number }, now: number): { dur: number; immune?: true; held?: true } {
   const MG = SF.MAGERY;
   if (boss) return { dur: 0, immune: true };
-  if (st.bindEnd !== undefined && now >= st.bindEnd && now < st.bindEnd + MG.CONTROL_IMMUNE) return { dur: 0, immune: true };
+  if (st.bindEnd !== undefined && now < st.bindEnd) return { dur: 0, held: true };
+  if (st.bindEnd !== undefined && now < st.bindEnd + MG.CONTROL_IMMUNE) return { dur: 0, immune: true };
   const dur = MG.ceilTick(MG.bindDuration(isPlayer, M, R));
-  st.bindEnd = Math.max(st.bindEnd !== undefined && now < st.bindEnd ? st.bindEnd : 0, now + dur);
+  st.bindEnd = now + dur;
   return { dur };
+}
+/* QA III (#506) QA-022/023, the control rules of the Magery brief (docs/magery/Magery_Brief.txt) as offline (game.js damagePlayer /
+   damageMon, magic.js magicTick unbind): any positive damage breaks a bind, but not a Paralyzing Blow's hold (pinUntil, offline pinHold),
+   and the 6 s immunity starts when the bind is removed. h is the held body (rootUntil, pinUntil), st its statuses (bindEnd), both on the
+   body's own clock. bindBreak: true when a bind was broken. */
+export function bindBreak(st: { bindEnd?: number }, h: { rootUntil?: number; pinUntil?: number }, now: number): boolean {
+  if (!(h.rootUntil !== undefined && h.rootUntil > now) || (h.pinUntil !== undefined && h.pinUntil > now)) return false;
+  h.rootUntil = now; if (st.bindEnd !== undefined && st.bindEnd > now) st.bindEnd = now;
+  return true;
+}
+/* a Paralyzing Blow's hold of got s (already through PROC.ccApply's diminishing returns): a bind it outlasts frees the body only when the
+   hold lets go, so the immunity starts then (offline unbind waits for a.rooted to lapse) */
+export function pinRoot(st: { bindEnd?: number }, h: { rootUntil?: number; pinUntil?: number }, now: number, got: number) {
+  h.rootUntil = Math.max(h.rootUntil || 0, now + got); h.pinUntil = Math.max(h.pinUntil || 0, now + got);
+  if (st.bindEnd !== undefined && st.bindEnd > now) st.bindEnd = Math.max(st.bindEnd, h.rootUntil);
 }

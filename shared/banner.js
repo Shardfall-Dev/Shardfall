@@ -333,6 +333,8 @@
     returned: t => `The standard of ${t} is back where it was.`,
     captured: (t, s) => `The ${B.SIDE[s].name} holds ${t}!`,
     carryOnly: 'You carry a town\'s standard: you cannot do that.',
+    footMounted: 'Dismount first: a town\'s standard is carried on foot.',   // QA-020 (§7.2: no beast, no ship)
+    footAboard: 'Step ashore first: a town\'s standard is carried on foot.',
 
     sworn: s => `You swear yourself to the ${B.SIDE[s].name}. Its enemies may fight you anywhere, and you them, without crime.`,
     guildSworn: (g, s) => `${g} swears itself to the ${B.SIDE[s].name}.`,

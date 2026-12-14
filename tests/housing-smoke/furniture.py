@@ -22,6 +22,9 @@ with sync_playwright() as p:
     pg.on('pageerror', lambda e: errs.append(str(e)))
     pg.goto('file://' + f); pg.wait_for_timeout(500); pg.evaluate('localStorage.clear()'); pg.reload(); pg.wait_for_timeout(500)
     pg.evaluate("o => __CC.quick(o)", {'name': 'Joiner', 'template': 'warrior'}); pg.wait_for_timeout(1200)
+    # no wanderer may step onto a plot between the judging and the placing (smoke (2) flaked on "Someone or something is standing there"): clear the creatures and townsfolk near it in the same call
+    CLR_JS = """window.__CLR = (x, y) => { const S = __SF; for (const e of S.ents.filter(e => !e.gone && e !== S.P && (e.kind === 'mon' || e.kind === 'npc') && e.role !== 'architect' && Math.abs(e.x - x) < 14 && Math.abs(e.y - y) < 14)) S.rmEnt(e); };"""
+    pg.add_init_script(CLR_JS); pg.evaluate("() => { " + CLR_JS + " }")
     # the pieces: items, recipes, icons, and the art each facing draws
     r = pg.evaluate("""() => { const S = __SF, SF = S.SF, F = SF.FURN, bad = [];
       for (const [id] of F.LIST) { if (!SF.RECIPE[id]) bad.push('recipe ' + id);
@@ -42,7 +45,7 @@ with sync_playwright() as p:
       return null; }""")
     check(spot is not None, 'open land for a cottage', spot)
     r = pg.evaluate("""s => { const S = __SF, P = S.P, SF = S.SF; SF.addItem(P.pack, SF.newItem('deed_cottage_timber', 1)); P.x = s.sx; P.y = s.sy;
-      const it = P.pack.items.find(i => i.id === 'deed_cottage_timber'); S.ACT.hsuse({ u: it.uid }); S.HSU.pin = { x: s.x + 2.5, y: s.y + 3 }; S.HSU.side = 'S'; S.render(); S.render(); S.hoPlace();
+      const it = P.pack.items.find(i => i.id === 'deed_cottage_timber'); S.ACT.hsuse({ u: it.uid }); S.HSU.pin = { x: s.x + 2.5, y: s.y + 3 }; S.HSU.side = 'S'; S.render(); S.render(); __CLR(s.x + 2.5, s.y + 3); S.hoPlace();
       const h = S.HO.list[0]; return { n: S.HO.list.length, id: h && h.id }; }""", spot)
     check(r['n'] == 1, 'a cottage stands', r)
     # lock down a chair: it stands as itself

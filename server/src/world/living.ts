@@ -165,7 +165,7 @@ export class Living {
         const pend = life.pending.splice(0, life.pending.length), rows: SaveRow[] = pend.slice(), mine = new Map<string, string>();
         let journal: Entry[] = [], vjournal: Entry[] = [];
         for (const s of life.systems) {
-          if (s.key === 'ground' && life.held.size) continue;   // holdGround: the last committed ground stays (and its journal rows wait with it)
+          if ((s.key === 'ground' || s.key === 'treasure') && life.held.size) continue;   // holdGround: the last committed ground stays (and its journal rows wait with it); QA-024: the dug chests stay with it
           const json = this.take(life, s);
           if (json !== null && s.key === 'ground' && this.ledger) journal = this.ledger.takeGround(life.realmId);   // what this ground row holds
           if (json === null || life.last.get(s.key) === json) continue;
@@ -189,6 +189,7 @@ export class Living {
      null: there is nothing to write with (no such realm, fenced, or a snapshot failed), and the caller saves the items alone. */
   capture(realmId: string, keys: string[], ctx?: SnapCtx): WorldRows | null {
     const life = this.realms.get(realmId); if (!life || this.stats.fenced) return null;
+    if (keys.includes('ground') && !keys.includes('treasure')) keys = keys.concat('treasure');   // QA-024 (#506): the dug chests go with the ground (a dug map's chest, an opened one's loot: kind 'h')
     const systems = keys.map(k => life.systems.find(x => x.key === k)).filter((s): s is WorldSystem => !!s);
     if (!systems.length) return null;
     /* MP-02-03: the rows are snapshotted when the write's turn comes (snap, called by the gateway at the same instant as the

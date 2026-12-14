@@ -219,6 +219,38 @@ item id change.
   QA III's matrix now finds no dominant and no inferior weapon; server parity unchanged (no |z| over 3.5).
 - Arms lore, the GM inspector, the equipment card and the wiki show damage bonuses as percentages; the wiki explains the balance.
 - Tests: `tests/procs.test.js` (a reduced scorecard), `tests/combat.test.js`, `tests/combat-smoke/parity.js`, `tests/server/unit/innate.test.ts`.
+## vNEXT — A town's standard is carried on foot (QA-020)
+
+Issue #506 QA-020. The banner war's rule (docs/design/BANNER_WAR.md §7.2) is that a standard bearer cannot recall, gate, blink, use a rune, ride a ship or a beast. The Rune Gate, Recall, Blink, runes, hiding, roofs and the stuck journey already refused a bearer online, but the public moongates, the ferries and boats, boarding a player ship and mounting a horse did not, so a stolen standard could be carried across the map in seconds.
+
+- Online, a bearer is now refused at every captain and ferry crew, at the public moongates, at a ship's plank and when mounting a horse ("You carry a town's standard: you cannot do that."). One check in the world covers both the wire command and the world call.
+- A standard is no longer taken up, or stolen, from a saddle or a ship's deck ("Dismount first" / "Step ashore first"); a steal begun on foot slips if the thief mounts or boards during the wind-up.
+- Stairs and dungeon levels stay open to a bearer: they are walked. The banner war is online only, so the offline game is unchanged.
+- Regression tests: `tests/server/unit/standard-transport.test.ts` (each way across the world with a bearer beside a traveller who is not one; every ferry and boat route).
+## vNEXT — Binds online follow the control rules (QA III #506)
+
+Found by the crowd-control campaign of issue #506 (QA-021, QA-022, QA-023, campaign 1), checked against the Magery brief and the offline game.
+
+- A wound breaks a Paralyzing Bind or a Wall of Paralysis hold online too, a poison tick included, and the 6 s control immunity starts then (it did offline; online a bound character could be beaten while rooted). A Paralyzing Blow's hold is not broken by a wound, as offline. Everyone in view is told `combat { k: 'unbind' }`, so the client lets the feet go.
+- A Wall of Paralysis online honours the control immunity and starts it, as the spell and the offline wall do (it used to root the freshly freed and left no immunity behind).
+- No refresh while bound (docs/STANDING_DECISIONS.md, 2026-12-14): a Paralyzing Bind or Wall of Paralysis on someone already bound does nothing ("already bound"), offline and online, so the immunity follows the first bind. Chains of several casters used to hold an unharmed target 15–58 s; now at most 2 s (3 s with a Paralyzing Blow), measured by `tools/combat/control_chain.ts`.
+- Unchanged, by design: Blink Step works while rooted and while overweight (the brief calls it a tactical action, outside the travel rules that refuse Recall and Gate).
+- Tests: `tests/server/unit/crowd-control.test.ts` (online), `tests/magery-smoke/control.js` (offline).
+## vNEXT — Treasure maps always point where you can dig (QA III, issue #506)
+
+The treasure-hunt campaign of the combat, dungeons and travel QA sprint (issue #506: QA-025, QA-026 and campaign 4). Stacked on #516 (QA-024, the dig and its chest saved together) and contains it.
+
+- Where maps point (QA-025). 500,000 seeded maps on the real world, offline and online, found no map using the old fixed fallback point, but about 1 in 1,000 (511 of 500,000) pointed at a sealed cliff plateau or islet nobody can walk to, and one offline map pointed at a stair. A map now points only at ground that keeps every rule (open, walkable, not a stair, a doorway, a dungeon level, town ground or a house) and joins at least 1,000 walkable tiles. When 400 tries miss, the whole map is scanned in the seed's own order; if there is no spot at all, no map is made, never the unchecked (300, 300). After the fix the same sweep finds 0 bad maps of 1,000,000, and the game and the server pick the same spot for all 500,000 seeds. Maps already in packs keep their spots.
+- Houses and changed ground (QA-026). A house can no longer be placed over a dug treasure chest. A map whose spot your house now covers points at the nearest open spot when you dig (and pins it). A dug chest restored where it can no longer stand (water, a wall, a stair, a doorway) moves to the nearest good spot with its level and trap instead of standing in the sea; nothing is deleted.
+- Online digging is now a Mining check by the map's level, as it always was offline (0-50 at level 1 up to 60-110 at level 5); a failed dig keeps the map ("Keep digging").
+- Tools and tests: `tools/qa/treasure_sweep.ts` and `tools/qa/treasure_sweep_offline.py` (the sweep), `tests/server/unit/treasure-spots.test.ts` (QA-025, QA-026, the Mining check; all failed before the fix), `tests/server/unit/treasure-campaign.test.ts` (every level: decode, dig, guardians, trap, lock, loot rolled 10,000 times a level, someone else taking, a full pack, a restart) and `tests/world-smoke/treasure_spots.py` (the same rules in the built game).
+## vNEXT — A ghost can climb a dungeon stair offline
+
+Found by the QA III dungeon journeys (issue #506, section H): all six dungeons walked down and back with the real mouse and joystick controls, boss fights, loot, death and body recovery.
+
+- Offline, a ghost standing on a dungeon stair never changed level: the main tick skipped the whole world step for ghosts, and the stairs lived in it. A character who died deep in a dungeon could not walk out as a ghost (the Return-to-shrine button after 12 seconds always worked). The server's movement (`shared/movement.js`) has no ghost check, so online ghosts already climbed. The stair step is now its own function (`stairStep`) that the world step and the ghost branch both call; snares and the rest stay skipped for ghosts.
+- Regression tests: `tests/death-smoke/run.py` (a ghost climbs Hollowdeep level 3, 2, 1 and out, still a ghost) and `tests/server/unit/ghost-stairs.test.ts` (the same on the server in Liar's Keep).
+- No save, protocol or balance change.
 
 ## v0.302 — Spell scrolls can be saved, bought and sold online
 
