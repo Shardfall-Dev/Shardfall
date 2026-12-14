@@ -173,7 +173,9 @@ add('combat', 'Combat', `
 <h2>Hit chance</h2>
 <p>The attacker's weapon skill is compared with the defender's: <b>chance = (attack + 50) ÷ (2 × (defence + 50))</b>, kept between 0 and 100%. Equal skills hit about half the time. A higher skill than your target's hits more often, and raising your skill by fighting is how you improve.</p>
 <h2>Damage</h2>
-<p>Each weapon rolls its damage dice (see <a href="weapons.html">Weapons</a>), then the roll is scaled by <b>50% + Tactics% + Anatomy ÷ 5% + Strength ÷ 5%</b>. At 100 Tactics, 100 Anatomy and 100 Strength a blow lands at 190% of the roll. Exceptional weapons hit slightly harder than listed and poor ones softer.</p>
+<p>Each weapon rolls its damage dice (see <a href="weapons.html">Weapons</a>), then the roll is scaled by <b>50% + Tactics% + Anatomy ÷ 5% + Strength ÷ 5%</b>. At 100 Tactics, 100 Anatomy and 100 Strength a blow lands at 190% of the roll. An exceptional weapon adds 8% to its roll (a poor one loses 8%), and a better metal or wood adds up to 8% more (see <a href="weapons.html">Weapons</a>).</p>
+<h2>Armour</h2>
+<p>Armour soaks a random part of every blow, between half and all of its rating, so it stops small hits better than big ones. No suit is perfect: armour never takes more than ${Math.round((1 - SF.WEAPON_GAP) * 100)}% of a weapon blow, and daggers, knives, the kryss, the sai and a few keen blades find the gaps and get even more through. Each kind of blow meets each armour differently: maces and hammers do best against plate, blades against cloth and leather. A blow on another player is halved after armour.</p>
 <h2>Swing speed</h2>
 <p>Every weapon has a speed rating. Swing time shrinks with a higher rating and with more stamina, and is kept between ${SF.SWING_MIN} and ${SF.SWING_MAX} seconds. Running out of stamina slows you down, and some armour makes it worse.</p>
 <h2>Reach and archery</h2>
@@ -242,7 +244,7 @@ add('magery', 'Magery', mg);
 /* ---------------- magic items (UOR-7, src/equipment.js SF.MAGIC_LOOT) ---------------- */
 { const ML = SF.MAGIC_LOOT, N = ML.NAMES, lv = [1, 2, 3, 4, 5], sp = l => l.map(e => esc(MAGERY.SPELL[e[0]].n) + (e[1] > 1 ? ' (level ' + e[1] + '+)' : '')).join(', ');
   let mi = `<p>Strong creatures, dungeon chests and dug treasure sometimes hold <b>magic items</b>. A found magic item is <b>unidentified</b>: it works, but you do not know what it does until <a href="skills.html#itemidentification">Item Identification</a> names it, and a merchant pays only the plain price for it. Identified magic sells for more, never more than twice the plain price together with the material and quality premium.</p>
-<h2>Weapons</h2>` + table(['Level', 'Damage', 'Accuracy', 'Durability'], lv.map(l => [l, `${esc(N.dmg[l])} (+${SF.MAGIC_DMG[l]})`, `${esc(N.acc[l])} (+${l * 5} skill)`, `${esc(N.dur[l])} (+${Math.round(ML.DUR_STEP * l * 100)} % condition)`])) + `<p>A weapon has damage or accuracy, sometimes accuracy beside damage, sometimes a durability level, and now and then a <b>slayer</b> property: it deals double damage to one family of creatures (half again against a boss of them).</p>` +
+<h2>Weapons</h2>` + table(['Level', 'Damage', 'Accuracy', 'Durability'], lv.map(l => [l, `${esc(N.dmg[l])} (+${Math.round(SF.MAGIC_DMG[l] * 100)} %)`, `${esc(N.acc[l])} (+${l * 5} skill)`, `${esc(N.dur[l])} (+${Math.round(ML.DUR_STEP * l * 100)} % condition)`])) + `<p>A weapon has damage or accuracy, sometimes accuracy beside damage, sometimes a durability level, and now and then a <b>slayer</b> property: it deals double damage to one family of creatures (half again against a boss of them).</p>` +
   table(['Slayer', 'Bane of'], ML.SLAY_IDS.map(k => [esc(ML.SLAY[k].n), esc(ML.SLAY[k].foe)])) +
   `<h2>Armour</h2>` + table(['Level', 'Defense', 'Durability'], lv.map(l => [l, `${esc(N.def[l])} (+${l} armor)`, `${esc(N.dur[l])} (+${Math.round(ML.DUR_STEP * l * 100)} % condition)`])) +
   `<h2>Wands</h2><p>A wand holds one spell and ${ML.charges(1, () => 0)}–${ML.MAX_CHARGES} charges. Use it from your backpack: the spell takes its usual preparation, then is held and released at a target like any spell, at the wand's own power (no reagents, mana, scroll or Magery, and it never fizzles). The charge is spent when the preparation ends; a broken preparation costs nothing. Wand spells: ${sp(ML.WAND_SPELLS)}.</p>
@@ -256,14 +258,17 @@ const wlist = Object.values(SF.WEAPONS).filter(w => w.id !== 'unarmed');
 const madeBy = {};
 for (const r of SF.RECIPES) { const it = SF.ITEMS[r.out]; if (it && it.wpn) (madeBy[it.wpn] = madeBy[it.wpn] || []).push(skName(r.skill) + ' ' + (r.diff || r.min || 0)); }
 // Optional columns appear on their own when the weapon table carries the data (the planned 49-weapon rework adds them).
-const OPT = [['hands', 'Hands'], ['dmgType', 'Damage type'], ['innate', 'Innate property'], ['proc', 'Automatic proc'], ['ppm', 'Procs / min']];
+const OPT = [['innText', 'Innate property'], ['procName', 'Automatic effect'], ['ppm', 'Procs / min']];
+for (const w of wlist) w.procName = w.proc && SF.PROC && SF.PROC.DEFS[w.proc] ? SF.PROC.DEFS[w.proc].n : null;
 const optCols = OPT.filter(([k]) => wlist.some(w => w[k] != null));
-const wrow = w => [`<b>${esc(w.n)}</b>`, esc(skName(w.skill)), `${w.dmg[0]}–${w.dmg[1]}`, `${SF.swingDelay(100, w.speed).toFixed(2)} s`, w.str, w.two ? '2' : '1', esc(w.ammo ? 'ranged (' + w.ammo + 's)' : w.reach + ' tiles'), ...optCols.map(([k]) => esc(w[k] == null ? '—' : w[k])), esc((madeBy[w.id] || ['found / bought']).join(' or '))];
+const wrow = w => [`<b>${esc(w.n)}</b>`, esc(skName(w.skill)), `${w.dmg[0]}–${w.dmg[1]}`, `${SF.swingDelay(100, w, 100, 100).toFixed(2)} s`, w.str, w.two ? '2' : '1', esc(w.ammo ? 'ranged (' + w.ammo + 's)' : w.reach + ' tiles'), ...optCols.map(([k]) => esc(w[k] == null ? '—' : w[k])), esc((madeBy[w.id] || ['found / bought']).join(' or '))];
 add('weapons', 'Weapons', `
-<p>Weapons use one of four skills: Swordsmanship, Fencing, Mace Fighting or Archery. Unarmed fighters use Wrestling. Damage is the range of one hit before skill bonuses and armour (see <a href="combat.html">Combat</a>). Swing time is shown at 100 stamina. Strength is the minimum to wield it without penalty.</p>
+<p>Weapons use one of four skills: Swordsmanship, Fencing, Mace Fighting or Archery. Unarmed fighters use Wrestling. Damage is the range of one hit before skill bonuses and armour (see <a href="combat.html">Combat</a>). Swing time is shown at 100 Dexterity and full stamina. Strength is the minimum to wield it without penalty.</p>
 ${filterBox('wt')}
 <div id="wt">${table(['Weapon', 'Skill', 'Damage', 'Swing', 'STR', 'Hands', 'Reach', ...optCols.map(c => c[1]), 'Made with'], wlist.sort((a, b) => a.skill.localeCompare(b.skill) || a.dmg[1] - b.dmg[1]).map(wrow))}</div>
-<p>${soon('A weapon rework with 49 weapons, an innate property for each and an automatic special effect (no clickable abilities) is being designed. This page will pick up the new columns automatically when it lands.')}</p>`);
+<h2>How weapons are balanced</h2>
+<p>No weapon is best everywhere and none is useless. Each one leads in some situation: big two-handers hit hardest and slowest and are the answer to plate; maces and hammers crush armour; swords and fast blades cut cloth and leather; daggers are cheap, quick and carry poison through the gaps in any armour; spears and polearms reach further; wide blades hit a second foe; staves and parrying blades guard their wielder; bows and crossbows fight from range. Two-handed weapons cannot take a shield.</p>
+<p>Gear matters, but skill matters more. The best exceptional weapon of the best metal or wood rolls 16% higher than a plain one (about a quarter more damage after armour), so a fighter who loses a fine weapon to full loot is set back, not ruined. Magic damage levels add 5% to 25%.</p>`);
 
 /* ---------------- armour ---------------- */
 const fam = EQ.FAMILIES;
@@ -273,10 +278,10 @@ let ar = `<p>Armour comes in families, from cloth to dragon scale. Heavier famil
 <p>A piece needs the Strength listed below to put on, counting spells that raise it. If your Strength later falls under it (a strength spell wears off, a curse or hex lands, or you give up a point at the stat cap), the piece goes back into your backpack and you are told why. Nothing is dropped.</p>
 <h2>Families</h2>${table(['Family', 'Armour', 'Spell penalty', 'Swing penalty', 'Durability', 'Repaired with'], armorFam.map(([k, f]) => [`<b>${esc(f.n)}</b>`, f.ar, Math.round(f.med * 100) + '%', Math.round(f.spd * 100) + '%', f.dur, esc(f.repair ? skName(f.repair) : '—')]))}
 <h2>Pieces</h2>${filterBox('pt')}<div id="pt">${table(['Piece', 'Family', 'Slot', 'Strength', 'Weight'], defs.filter(d => d.fam !== 'jewelry').map(d => [`<b>${esc(d.n)}</b>`, esc((fam[d.fam] || {}).n || d.fam), esc((EQ.SLOT[d.slot] || {}).n || d.slot), d.str, d.kg + ' kg']))}</div>
-<h2>Metals</h2><p>Mine ore, smelt it into ingots, then forge. Each metal needs a higher Mining skill to dig and a higher Blacksmithy skill to work. Armour and weapons made of a metal gain its durability, and heavier or lighter weight.</p>
-${table(['Metal', 'Mining to dig', 'Blacksmithy to work', 'Durability ×', 'Weight ×', 'Armour ×'], SF.METALS.map(m => [`<b style="color:${esc(m[4])}">${esc(m[1])}</b>`, m[2], m[3], m[5], m[6], (EQ.METAL_ARMOR[m[0]] || {}).prot || '—']))}
+<h2>Metals</h2><p>Mine ore, smelt it into ingots, then forge. Each metal needs a higher Mining skill to dig and a higher Blacksmithy skill to work. Armour and weapons made of a metal gain its durability, and heavier or lighter weight. A weapon also hits harder by a share of its own damage; valorite and mithril are the two top metals, one tougher, one lighter. An exceptional weapon adds 8 % more.</p>
+${table(['Metal', 'Mining to dig', 'Blacksmithy to work', 'Durability ×', 'Weight ×', 'Armour ×', 'Weapon damage'], SF.METALS.map(m => [`<b style="color:${esc(m[4])}">${esc(m[1])}</b>`, m[2], m[3], m[5], m[6], (EQ.METAL_ARMOR[m[0]] || {}).prot || '—', '+' + Math.round((SF.MAT_DMG[m[0]] || 0) * 100) + ' %']))}
 <h2>Hides</h2>${table(['Hide', 'Skill to work', 'Armour ×', 'Durability ×', 'Resists'], Object.values(EQ.HIDES).map(h => [`<b>${esc(h.n)}</b>`, h.gate, h.prot, h.dur, esc(h.res ? Object.keys(h.res).join(', ') : '—')]))}
-<h2>Woods</h2>${table(['Wood', 'Skill to fell', 'Skill to work', 'Durability ×'], SF.WOODS.map(w => [`<b style="color:${esc(w[4])}">${esc(w[1])}</b>`, w[2], w[3], w[5]]))}`;
+<h2>Woods</h2><p>Bows, crossbows and staves gain damage from their wood the same way weapons gain it from metal.</p>${table(['Wood', 'Skill to fell', 'Skill to work', 'Durability ×', 'Weapon damage'], SF.WOODS.map(w => [`<b style="color:${esc(w[4])}">${esc(w[1])}</b>`, w[2], w[3], w[5], '+' + Math.round((SF.MAT_DMG[w[0]] || 0) * 100) + ' %']))}`;
 add('armor', 'Armour & materials', ar);
 
 /* ---------------- crafting ---------------- */

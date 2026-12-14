@@ -32,14 +32,21 @@ eq([W.glaive.reachTiles, W.pike.reachTiles, W.sword.reachTiles, W.shortbow.reach
 eq([W.dagger.poison, W.kryss.poison, W.butcherknife.poison, W.mace.poison, W.shortbow.poison, W.glaive.poison], [true, true, true, false, false, false], 'poison only on blades and points (not maces, bows or the chopping halberd)');
 
 // ---- damage types, materials, innate numbers
-near(SF.typeMul(W.mace, 'plate'), 1.2, 'crush against plate 120%'); near(SF.typeMul(W.katana, 'plate'), .9 * .75 + .1 * .95, 'mostly slash against plate'); near(SF.typeMul(W.sword, 'none'), 1, 'no armour: 100%');
+near(SF.typeMul(W.mace, 'plate'), 1.1, 'crush against plate 110% (v2)'); near(SF.typeMul(W.katana, 'plate'), .9 * .9 + .1 * .95, 'mostly slash against plate (v2: slash 90%)'); near(SF.typeMul(W.sword, 'none'), 1, 'no armour: 100%');
 near(SF.typeMul(W.kryss, 'leather'), 1.10 * 1.05, 'the kryss adds 5% to pierce');
-eq([SF.METAL_DMG.iron, SF.METAL_DMG.valorite, SF.METAL_DMG.verite], [0, 9, 7], 'metal damage bonus: iron 0, verite +7, valorite +9');
+eq([SF.MAT_DMG.iron, SF.MAT_DMG.verite, SF.MAT_DMG.valorite, SF.MAT_DMG.mithril], [0, .06, .08, .08], 'metal damage share (v2): iron 0, verite +6 %, valorite and mithril +8 %');
+eq([SF.MAT_DMG.pine, SF.MAT_DMG.yew, SF.MAT_DMG.heartwood, SF.MAT_DMG.bloodwood, SF.MAT_DMG.frostwood], [0, .05, .08, .08, .08], 'wood damage share (v2): pine 0, yew +5 %, the three rare woods +8 %');
+{ let up = true; for (const L of [SF.METALS, SF.WOODS]) for (let i = 1; i < L.length; i++) if (L[i][3] > L[i - 1][3] && SF.MAT_DMG[L[i][0]] < SF.MAT_DMG[L[i - 1][0]]) up = false; eq(up, true, 'a material that needs more skill to work never hits softer'); }
+near(SF.rawDamage({ roll: 20, gear: SF.MAT_DMG.valorite, quality: 'exceptional', scale: 1 }).value, 20 * 1.16, 'gear stacks on the roll: exceptional valorite +16 %');
+// armour gaps (v2): armour takes at most 1 − SF.weaponGap(w) of a player's weapon blow; daggers find more
+eq(SF.mitigate(20, { armorAR: 40, gap: .25 }, () => .99).final, 5, 'a blow of 20 into AR 40 keeps 25 % through the gap');
+eq(SF.mitigate(20, { armorAR: 40 }, () => .99).final, 0, 'without a gap (a creature\'s blow) the same armour stops it');
+near(SF.weaponGap(W.dagger), SF.WEAPON_GAP + W.dagger.inn.gap, 'the dagger adds its own gap to the base');
 eq(SF.rawDamage({ range: [10, 20], precision: true, roll: undefined, scale: 1 }, () => 0).roll, 18, 'Precision Hit rolls in the top 25% (10–20 → 18–20)');
 eq(SF.rawDamage({ range: [10, 20], reliable: true, scale: 1 }, seq([0, .999])).roll, 15, 'the mace averages two rolls');
-near(P.arMul(W.hammer, { cls: 'plate' }), .85, 'war hammer ignores 15% of armour'); near(P.arMul(W.warfork, { cls: 'chain' }), .9, 'the war fork finds gaps in chain'); near(P.arMul(W.warfork, { cls: 'leather' }), 1, '…not in leather');
-near(P.arMul(W.hammer, { cls: 'plate', procPen: .3, dent: .9 }), Math.max(.5, (1 - .45) * .9), 'penetration and dent combine, capped');
-near(P.innateMul(W.executionersaxe, { hpFrac: .3 }), 1.15, 'executioner\'s axe +15% under 35% health'); near(P.innateMul(W.knife, { beast: true }), 1.15, 'skinning knife +15% on beasts'); near(P.innateMul(W.cleaver, { cls: 'cloth' }), 1.1, 'cleaver +10% on cloth');
+near(P.arMul(W.hammer, { cls: 'plate' }), .9, 'war hammer ignores 10% of armour (v2)'); near(P.arMul(W.warfork, { cls: 'chain' }), .7, 'the war fork finds gaps in chain (v2: 30%)'); near(P.arMul(W.warfork, { cls: 'leather' }), 1, '…not in leather');
+near(P.arMul(W.hammer, { cls: 'plate', procPen: .3, dent: .9 }), Math.max(.5, (1 - .4) * .9), 'penetration and dent combine, capped');
+near(P.innateMul(W.executionersaxe, { hpFrac: .3 }), 1.15, 'executioner\'s axe +15% under 35% health'); near(P.innateMul(W.knife, { beast: true }), 1.25, 'skinning knife +25% on beasts (v2)'); near(P.innateMul(W.cleaver, { cls: 'cloth' }), 1.2, 'cleaver +20% on cloth (v2)'); near(P.innateMul(W.cleaver, { cls: 'none' }), 1, '…but not on a creature\'s hide (v2)');
 let r = SF.mitigate(30, { parry: 100, wParry: 8, armorAR: 0, player: false }, seq([.24, 0])); eq([r.parryChance, r.parried, r.weaponParry, r.shield], [.25, true, true, 4], 'a quarterstaff parries at half the chance (25% at Parrying 100) with its own AR');
 r = SF.mitigate(30, { parry: 100, shieldAR: 8, shieldMul: .75, armorAR: 0, player: false }, seq([0, .999])); eq(r.shield, 6, 'Shield Disruption: the next block absorbs 25% less (8 → 6)');
 r = SF.mitigate(30, { parry: 100, shieldAR: 7, parryBonus: -5, armorAR: 0, player: false }, seq([.46])); eq([r.parryChance, r.parried], [.45, false], 'shield pressure lowers the parry chance by 5 points');
@@ -84,7 +91,7 @@ eq([P.chance(W.mace, 2.5, 100), P.chance(W.mace, 2.5, 100)], [P.chance(W.mace, 2
 { const post = P.post({ id: 'doublestrike', def: P.DEFS.doublestrike }, W.katana, false, { final: 20, raw: 40 }); eq(post, [{ k: 'extra', amount: 8 }], 'Double Strike: 40% of the resolved hit');
   eq(P.post({ id: 'doublestrike', def: P.DEFS.doublestrike }, W.katana, true, { final: 20, raw: 40 }), [{ k: 'extra', amount: 6 }], 'PvP: 30%');
   eq(P.post({ id: 'bleeding', def: P.DEFS.bleeding }, W.scimitar, false, { final: 20, raw: 40 })[0].total, 6, 'Bleeding Wound: 30% of the resolved hit over 6 s');
-  eq(P.post({ id: 'cleave', def: P.DEFS.cleave }, W.doubleaxe, false, { final: 20, raw: 40 }), [{ k: 'cleave', raw: 20, n: 3 }], 'Cleave carries pre-mitigation damage (double axe 50%) to up to 3 foes, each through its own armour');
+  eq(P.post({ id: 'cleave', def: P.DEFS.cleave }, W.doubleaxe, false, { final: 20, raw: 40 }), [{ k: 'cleave', raw: 24, n: 3 }], 'Cleave carries pre-mitigation damage (double axe 60%, v2) to up to 3 foes, each through its own armour');
   eq(P.pre({ id: 'crushing', def: P.DEFS.crushing }, W.warmace, false).dmgMul, 1.6, 'Crushing Blow +50%, war mace +60%'); eq(P.pre({ id: 'crushing', def: P.DEFS.crushing }, W.mace, true).dmgMul, 1.35, 'PvP +35%');
   eq(P.post({ id: 'stagger', def: P.DEFS.stagger }, W.scepter, false, { final: 5, raw: 9 }), [{ k: 'cc', cc: 'stagger', dur: .4 }], 'Stagger delays the next attack by 0.4 s');
   eq(P.post({ id: 'precision', def: P.DEFS.precision }, W.dagger, false, { final: 5, raw: 9 }), [], 'secondary descriptors never contain another proc roll');
@@ -123,7 +130,7 @@ eq([P.chance(W.mace, 2.5, 100), P.chance(W.mace, 2.5, 100)], [P.chance(W.mace, 2
   const g = SF.POISON_GAP, a = SF.poisonOnto(null, 2, 10);
   eq([a, SF.poisonOnto(a, 2, 11), SF.poisonOnto(a, 1, 11), SF.poisonOnto(a, 3, 11), SF.poisonOnto(null, 0, 1)], [{ tier: 2, ticks: SF.POISON_TICKS, next: 10 + g }, null, null, { tier: 3, ticks: SF.POISON_TICKS, next: 10 + g }, null], 'poison: new starts its clock, equal or weaker changes nothing, stronger replaces and keeps the pending tick');
   const bare = o => Object.assign({ w: W.sword, hp: 1, parry: 0, shieldAR: 0, armorAR: 0 }, o), dummy = { w: { dmg: [0, 0], int: 9, inn: {}, types: SF.parseTypes('C10') }, skill: 0, def: 0, hp: 1e6, human: false };
-  let S = P.duel(bare({ w: W.dagger, hp: 1e6 }), Object.assign({}, dummy, { armorAR: 1000 }), { rng: () => .01, maxT: 6, venom: 3 });
+  let S = P.duel(bare({ w: W.dagger, hp: 1e6, human: false }), Object.assign({}, dummy, { armorAR: 1000 }), { rng: () => .01, maxT: 6, venom: 3 });   // human: false, so no armour gap (v2): every blow is absorbed whole
   eq([S.hits.A > 2, S.dmg.A, S.poisonDmg || 0], [true, 0, 0], 'simulator: blows absorbed to 0 by armour never poison');
   S = P.duel(bare({ w: Object.assign({}, W.dagger, { proc: null }), hp: 1e6 }), dummy, { rng: () => .01, maxT: 8, venom: 1 });
   eq([S.swings.A > 4, (S.poisonDmg || 0) / SF.POISON[1]], [true, 3], 'simulator: a dagger hitting faster than the poison gap does not restart the poison: it ticks at 2, 4 and 6 s as in the game');
@@ -149,4 +156,12 @@ eq(A.dominant, [], 'no weapon is top 3 in most scenarios');
     eq([Math.abs(x.chanceObserved - ch) / Math.sqrt(ch * (1 - ch) / x.offCdRolls) < 4, x.minGap >= P.DEFS[W[id].proc].icd - 1e-9], [true, true], `matrix: ${id} fires at SF.PROC.chance off cooldown and never inside its cooldown`); }
   const moved = ids.filter(id => run(id, { atk: { mounted: true } }, 'pve_troll', 3).dps !== run(id, {}, 'pve_troll', 3).dps);
   eq(moved, ['lance'], 'matrix: riding changes the damage of the lance only (its mounted charge)'); }
+// Weapon Balance v2 (docs/combat/WEAPON_BALANCE_V2.md): a reduced scorecard pass of tools/combat/weapon_balance.js. The full run (80 runs,
+// 300-duel panel) is in docs/combat/WEAPON_BALANCE_V2_SCORECARD.md; here the targets that do not need the duel panel, on 8 runs each.
+{ const B = require('../tools/combat/weapon_balance.js'), R = B.run(SF, { n: 8, duels: 0, gear: ['broadsword', 'dagger', 'shortbow'] }), V = B.targets(SF, R, B.TARGETS);
+  for (const t of V.filter(x => ['B1', 'B2', 'B4', 'B7'].includes(x.id))) eq([t.id, t.ok, t.rows], [t.id, true, []], 'balance target ' + t.id + ': ' + t.text);
+  const med = k => { const v = ids.filter(id => !B.TOOLS.includes(id)).map(id => R.w[id][k]).sort((a, b) => a - b); return v[v.length >> 1]; };
+  eq(['dagger', 'butcherknife', 'knife', 'katana', 'cutlass'].filter(id => R.w[id].pvp_plate < .35 * med('pvp_plate')), [], 'light blades get through plate (QA III: 0 % of duels before v2)');
+  const G = B.run(SF, { n: 40, duels: 0, only: ['axe', 'crescentblade', 'scythe'], sits: ['pve_soft', 'pve_group'] }), pack = id => G.w[id].pve_group / G.w[id].pve_soft;   // what a pack adds over one foe
+  eq(['crescentblade', 'scythe'].map(id => pack(id) > pack('axe') + .07), [true, true], 'the wide-arc blades gain far more than the axe against a pack (QA III: Pareto-inferior before v2)'); }
 console.log(fails ? `\n${fails} FAILED` : '\nALL PASS'); process.exit(fails ? 1 : 0);

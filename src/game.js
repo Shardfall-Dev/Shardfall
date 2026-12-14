@@ -585,7 +585,7 @@ function applyBlow(A, t, opt) {
   let p = null; const pw = A.player ? w : A.cw;
   if (live && pw && pw.proc) p = SF.PROC.roll({ w: pw, event: 'hit', interval: A.interval || (A.player ? swingDelayOf(a, pw) : 2.5), skill: A.player ? skOf(a, pw.skill) : Math.min(100, A.atk), now: GT, cd: procCdOf(a), target: { boss: isBossT(t), mana: manaOfT(t) > 0 } }, PR);
   const pre = SF.PROC.pre(p, pw || w, pvp);
-  const raw = SF.rawDamage(A.player ? { range: w.dmg, precision: pre.precision, reliable: w.inn && w.inn.reliable, bonus: SF.SK.magicDmg(A.it) + (A.it ? SF.METAL_DMG[SF.matOf(A.it)] || 0 : 0), quality: A.it && A.it.quality, cond: A.it && A.it.cond, maxc: A.it && A.it.maxc, tactics: A.tactics, anatomy: A.anatomy, str: A.str } : { range: A.range, scale: A.scale, precision: pre.precision }, R);
+  const raw = SF.rawDamage(A.player ? { range: w.dmg, precision: pre.precision, reliable: w.inn && w.inn.reliable, gear: SF.gearPct(A.it), quality: A.it && A.it.quality, cond: A.it && A.it.cond, maxc: A.it && A.it.maxc, tactics: A.tactics, anatomy: A.anatomy, str: A.str } : { range: A.range, scale: A.scale, precision: pre.precision }, R);
   let v = raw.value;
   if (A.player && A.it && A.it.magic && A.it.magic.s && t.kind === 'mon') v *= SF.MAGIC_LOOT.slayMul(A.it, ecoP(t.type).f, isBossT(t));   // UOR-7: a slayer weapon against its family
   if (!A.player && a.kind === 'mon') { v = monRaw(a, v); if (a.hexUntil > GT) v *= .88; }   // strength hex/boon and Dampening Hex on the striker
@@ -600,7 +600,7 @@ function applyBlow(A, t, opt) {
   v *= pre.dmgMul;
   const tw = D.player ? D.w : null, ti = (tw && tw.inn) || {};
   const m = SF.mitigate(v, { parry: D.parry, braced: false, shieldAR: D.shieldAR, wParry: D.shieldAR > 0 ? 0 : ti.wParry || 0, parryBonus: (D.shieldAR > 0 ? ti.parryShield || 0 : 0) - ((w.inn && w.inn.shieldPress) || 0),
-    shieldMul: SF.PROC.shieldMul(t, GT), armorAR: D.armorAR, arMul: SF.PROC.arMul(A.player ? w : {}, { cls, procPen: pre.arPen, dent: SF.PROC.armorMul(t, GT) }), player: D.player, mace: !!w.mace }, R); m.region = D.region; m.proc = p && p.id;
+    shieldMul: SF.PROC.shieldMul(t, GT), armorAR: D.armorAR, arMul: SF.PROC.arMul(A.player ? w : {}, { cls, procPen: pre.arPen, dent: SF.PROC.armorMul(t, GT) }), gap: A.player ? SF.weaponGap(w) : 0, player: D.player, mace: !!w.mace }, R); m.region = D.region; m.proc = p && p.id;
   // side effects, each once: parry check and shield wear, armor wear (mace: half what it absorbed), weapon wear, stamina drain, gains
   if (D.shieldAR > 0 || m.parryChance !== undefined) { if (t === P) skillUse('parrying', m.parryChance, m.parried); else if (t.adv) advLearn(t, 'parrying', m.parryChance, m.parried); if (m.parried) { if (D.shieldAR > 0) wear(D.shieldItem, .3, t !== P); floater(t.x, t.y, 'parry', '#cfe8ff'); if (t.wfx && t.wfx.shield) t.wfx.shield.until = 0; } }
   const aw = (w.inn && w.inn.armorWear) || 1;
@@ -615,7 +615,7 @@ function applyBlow(A, t, opt) {
   const riposte = () => {
     if (!(m.parried && tw && tw.proc === 'riposte' && fighterAlive(t) && fighterAlive(a) && dist(a, t) <= tw.reach + .05)) return;
     const rp = SF.PROC.roll({ w: tw, event: 'parry', parrySkill: D.parry, parryChance: m.parryChance, now: GT, cd: procCdOf(t) }, PR);
-    if (rp) { const rr = SF.rawDamage({ range: tw.dmg, tactics: D.tactics, anatomy: D.anatomy, str: D.str, bonus: D.it ? SF.METAL_DMG[SF.matOf(D.it)] || 0 : 0 }, R); const n = secondaryBlow(t, a, rr.value * (ti.riposteMul || rp.def.mag), 'phys', tw); procFeedback(t, a, rp.def, n ? n + ' damage' : ''); }
+    if (rp) { const rr = SF.rawDamage({ range: tw.dmg, tactics: D.tactics, anatomy: D.anatomy, str: D.str, gear: D.it ? SF.MAT_DMG[SF.matOf(D.it)] || 0 : 0 }, R); const n = secondaryBlow(t, a, rr.value * (ti.riposteMul || rp.def.mag), 'phys', tw); procFeedback(t, a, rp.def, n ? n + ' damage' : ''); }
   };
   if (m.final <= 0) { floater(t.x, t.y, m.parried ? 'parried' : 'absorbed', '#c8c8c8'); noHarmSound(t, m.parried); if (p && p.def.event === 'hit' && !p.def.pre) applyProcEffects(A, t, p, m, v, pvp); else if (p) procFeedback(a, t, p.def, ''); riposte(); return m; }
   const hx = { w, area: !!opt.area, blocked: !!m.parried, ranged: !!opt.ranged };   // hx.w: the weapon that dealt this blow, whatever is in hand when it lands (B03-007)
@@ -2172,7 +2172,7 @@ ITEM_SKILL.armslore = it => {
   const s = sv('armslore'), exact = SKD.readExact(s), max = it.maxc || it.omax || 100;
   let msg = `${SF.itemName(it)} ${SKD.conditionWord(it.cond, max)}${s >= 50 && it.cond !== undefined ? ` (${Math.round(it.cond)}/${max})` : ''}`;
   if (it.quality === 'exceptional') msg += ', and is of exceptional quality';
-  if (w) { const avg = (w.dmg[0] + w.dmg[1]) / 2 + SKD.magicDmg(it); msg += `. It ${SKD.dmgWord(avg)}${exact ? ` (${w.dmg[0]}–${w.dmg[1]}${SKD.magicDmg(it) ? ' +' + SKD.magicDmg(it) : ''})` : ''}`; if (it.venom) msg += `. It is coated with poison (${it.venom.charges} uses)`; }
+  if (w) { const md = SKD.magicDmg(it), avg = (w.dmg[0] + w.dmg[1]) / 2 * (1 + md); msg += `. It ${SKD.dmgWord(avg)}${exact ? ` (${w.dmg[0]}–${w.dmg[1]}${md ? ' +' + Math.round(md * 100) + ' %' : ''})` : ''}`; if (it.venom) msg += `. It is coated with poison (${it.venom.charges} uses)`; }
   else { const ar = SF.EQ.regionAR(it); msg += `. It ${SKD.arWord(ar)}${exact ? ` (AR ${Math.round(ar)})` : ''}`; }
   log(msg + '.', '#e8d8b0');
 };

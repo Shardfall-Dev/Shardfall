@@ -202,6 +202,24 @@ Progress saves to the browser's local storage. If a save cannot be read, the sta
 - `tests/gm-smoke/clips.py` — gear graphics beyond idle (Stage 6b) in Chrome: every weapon, armour set, clip, direction and body through the real renderer; art gaps graded against `tests/gm-smoke/clips_baseline.json`: `python3 tests/gm-smoke/clips.py Shardfall_v0.131.html [chrome] [--shots DIR] [--update-baseline]`
 - `tests/los-smoke/run.py` — line of sight in Chrome through real mouse, touch and key events at desktop and phone sizes: a held spell (at a creature and at the ground), a bow shot, the Attack button's aim assist and the Q target cycle are refused behind a wall and work in the open, with the wall both placed by the test and a real building wall found in the world: `python3 tests/los-smoke/run.py Shardfall_v0.120.html`
 
+## vNEXT — Weapon Balance v2: every weapon has a place, no weapon rules them all
+
+Owner request 2026-12-14 ("do it best way possible to make it like it has never been balanced in any mmo"), from QA III's weapon matrix
+(#506, PR #519). Contract and proof: `docs/combat/WEAPON_BALANCE_V2.md`. Offline and online use the same rules; no save, protocol or
+item id change.
+
+- **Armour leaves a gap.** A player's weapon always passes part of its blow past armour (`SF.WEAPON_GAP` 25 % plus a weapon's own gap,
+  `SF.weaponGap`): daggers, knives, the sai and the fast swords now win 23–45 % of their duels in plate (were 0 %). Creatures' natural
+  attacks are unchanged. Plate and chain resist slashing a little less and maces a little more than before.
+- **Gear in percentages.** Exceptional quality is +8 % (was a flat +4, median +29 %), metals +1 % to +8 % (mithril equals valorite), woods
+  +2 % to +8 % (they did nothing), magic +5 % to +25 %. Exceptional valorite is now about ×1.25 a plain iron weapon (was about ×2).
+- **Every weapon refit** to a damage band (`SF.WEAPON_ROWS`); swing speeds unchanged. New or changed innates give the Crescent Blade and
+  Scythe the best pack damage, the Double Bladed Staff a parry niche, the knife its beast niche, the War Fork its anti-plate niche.
+- **Targets are binding** (B1–B7) and checked by `node tools/combat/weapon_balance.js` (scorecard in `docs/combat/WEAPON_BALANCE_V2_SCORECARD.md`);
+  QA III's matrix now finds no dominant and no inferior weapon; server parity unchanged (no |z| over 3.5).
+- Arms lore, the GM inspector, the equipment card and the wiki show damage bonuses as percentages; the wiki explains the balance.
+- Tests: `tests/procs.test.js` (a reduced scorecard), `tests/combat.test.js`, `tests/combat-smoke/parity.js`, `tests/server/unit/innate.test.ts`.
+
 ## v0.302 — Spell scrolls can be saved, bought and sold online
 
 Found while playing the public-house rune library campaign for issue #492 (campaign D) on the real server and PostgreSQL.

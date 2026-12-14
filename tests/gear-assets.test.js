@@ -14,8 +14,10 @@ const scripts = [...fs.readFileSync(html, 'utf8').matchAll(/<script>([\s\S]*?)<\
 new Function('module', 'globalThis', scripts.find(t => t.includes('SF.METALS')))(m, g); g.SF = m.exports;
 new Function('module', 'globalThis', scripts.find(t => t.includes('SF.MAGERY = MG')))({}, g); new Function('module', 'globalThis', scripts.find(t => t.includes('SF.EQ = EQ')))({}, g);
 const SF = g.SF, base = SF.WEAPONS[SF.ITEMS.waraxe.wpn].dmg;
-for (const [mat, mb] of [['iron', 0], ['agapite', 5], ['valorite', 9]]) for (const [q, qb] of [['low', -4], ['normal', 0], ['exceptional', 4]]) {
-  const d = SF.itemDamage({ id: 'waraxe', material: mat, quality: q }); ok(d.range[0] === base[0] + mb + qb && d.range[1] === base[1] + mb + qb && d.quality === qb && d.metal === mb, `waraxe ${mat} ${q}: ${d.range}`); }
+// Weapon Balance v2: quality, metal and magic are shares of the roll (SF.QUALITY_PCT, SF.MAT_DMG), shown to a tenth
+const r1 = v => Math.round(v * 10) / 10;
+for (const [mat, mb] of [['iron', 0], ['agapite', .05], ['valorite', .08]]) for (const [q, qb] of [['low', -.08], ['normal', 0], ['exceptional', .08]]) {
+  const d = SF.itemDamage({ id: 'waraxe', material: mat, quality: q }); ok(d.range[0] === r1(base[0] * (1 + mb + qb)) && d.range[1] === r1(base[1] * (1 + mb + qb)) && d.quality === qb && d.metal === mb, `waraxe ${mat} ${q}: ${d.range}`); }
 const a = SF.itemDamage({ id: 'waraxe', material: 'iron' }), b = SF.itemDamage({ id: 'waraxe', material: 'valorite', quality: 'exceptional' });
-ok(b.avg - a.avg === 13, 'iron normal vs exceptional valorite differs by 13 average damage (was 0 in the comparison)');
+ok(Math.abs(b.avg / a.avg - 1.16) < .01, 'exceptional valorite rolls 16 % over plain iron (v2; was a flat +13)');
 process.exit(fails ? 1 : 0);
