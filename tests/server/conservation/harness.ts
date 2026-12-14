@@ -38,6 +38,7 @@ export const TRACKED = ['bandage', 'cloth'];   // what the bots buy and sell: co
 export interface Options {
   seed: number; bots: number; seconds: number; kills: number; disconnects: number; failWindows: number;
   keep?: boolean; log?: (line: string) => void;
+  contracts?: boolean;   // the bank bots also work the notice board's contracts (#492 campaign A); default on, `--no-contracts` to play the older workload
 }
 export interface Report {
   seed: number; ok: boolean; violations: (Violation & { at: string })[]; faults: string[]; checks: number;
@@ -83,9 +84,9 @@ class ServerProc {
 
 /* ---------- a bot ---------- */
 interface Item { id: string; itemDef: string; qty: number; props?: any }
-interface Cmd { key: string; type: 'item' | 'counter'; p: any; journaled: boolean; sent: number; unsaved?: boolean }
+interface Cmd { key: string; type: 'item' | 'counter' | 'contract'; p: any; journaled: boolean; sent: number; unsaved?: boolean }
 class Bot {
-  ws: WebSocket | null = null; ready = false; keeper = 0; pack: Item[] = []; bank: Item[] = []; offers: Record<string, number> = {};
+  ws: WebSocket | null = null; ready = false; keeper = 0; pack: Item[] = []; bank: Item[] = []; offers: Record<string, number> = {}; board: any[] = []; owed = 0;
   piles = new Map<number, Item[]>(); pending: Cmd | null = null; n = 0; journaledKeys = new Set<string>(); seq = 0;
   constructor(public i: number, public group: 'shop' | 'bank', public characterId: string, public cookie: string, public r: ReturnType<typeof rng>, public h: Harness) {}
   get keeperName() { return this.group === 'shop' ? SHOP : BANK; }
@@ -125,6 +126,7 @@ class Bot {
       case 'inv': this.pack = p.pack || []; this.seq++; break;
       case 'counter': if (p.offers) this.offers = p.offers; if (Array.isArray(p.bank)) this.bank = p.bank; break;
       case 'combat': {
+        if (p.k === 'board') { this.board = Array.isArray(p.contracts) ? p.contracts : []; this.owed = p.owed ? p.owed.n : 0; }   // SBX-4: the contracts on this board and what the bank keeps for this bot
         if (!m.id) break;
         const c = this.pending && this.pending.key === m.id ? this.pending : null;
         if (p.k === 'saved') {
@@ -145,7 +147,7 @@ class Bot {
     const r = this.r, at = this.keeper, gold = this.packOf(['gold'])[0], goods = this.packOf(TRACKED);
     const piles = [...this.piles.entries()].filter(([, l]) => l.length);
     const roll = r.next();
-    let type: 'item' | 'counter' = 'counter', p: any = null;
+    let type: 'item' | 'counter' | 'contract' = 'counter', p: any = null;
     if (roll < .08) { this.send('counter', { op: 'open', at }, 'open-' + crypto.randomBytes(6).toString('hex')); return; }   // fresh offers and bank list; not journaled
     if (this.group === 'shop' && roll < .38) {
       if (r.next() < .55 || !goods.length) p = { op: 'buy', at, itemDef: r.pick(TRACKED), qty: r.int(1, 4) };
@@ -156,6 +158,17 @@ class Bot {
       else if (x < .6 && goods.length) p = { op: 'deposit', at, item: r.pick(goods).id };
       else if (this.bank.length) { const it = r.pick(this.bank.filter(b => b.itemDef !== 'gold').concat(this.bank)); p = r.next() < .35 && it.qty > 1 ? { op: 'withdraw', at, item: it.id, qty: r.int(1, it.qty - 1) } : { op: 'withdraw', at, item: it.id }; }   // #492: part of a stack, too
       else { this.send('counter', { op: 'open', at }, 'open-' + crypto.randomBytes(6).toString('hex')); return; }
+    } else if (this.group === 'bank' && roll < .58 && this.h.o.contracts !== false) {
+      /* SBX-4 (#492): the bank bots also post deliveries for the goods they trade, deliver to each other's, take their own down and collect
+         what the bank keeps for them (escrow, parcels), so the crash and write-failure windows land on them too */
+      type = 'contract';
+      const mine = this.board.filter(c => c.mine), open = this.board.filter(c => !c.mine && c.kind === 'deliver' && c.to === 'quay' && this.packOf([c.item]).reduce((n, it) => n + it.qty, 0) >= c.qty);
+      const x = r.next();
+      if (x < .3) p = { op: 'post', at, kind: 'deliver', item: r.pick(TRACKED), qty: r.int(1, 3), to: 'quay', reward: r.int(50, 70) };
+      else if (x < .55 && open.length) p = { op: 'deliver', at, id: r.pick(open).id };
+      else if (x < .7 && mine.length) p = { op: 'cancel', at, id: r.pick(mine).id };
+      else if (x < .85 && this.owed > 0) p = { op: 'collect', at };
+      else { this.send('board', { op: 'open', at }, 'look-' + crypto.randomBytes(6).toString('hex')); return; }
     } else if (roll < .68) {
       type = 'item';
       const from = r.next() < .6 && gold ? gold : goods.length ? r.pick(goods) : gold; if (!from) return;
@@ -318,6 +331,7 @@ export class Harness {
       const a = k(pack.map(x => ({ id: x.id, def: x.itemDef, qty: x.qty }))), d = k(rows.map(x => ({ id: x.id, def: x.item_def, qty: Number(x.qty) })));
       if (a !== d) this.violations.push({ at: 'after clean stop', check: 'place', detail: { mirror: b.characterId, told: a.slice(0, 400), saved: d.slice(0, 400) } });
     }
+    { const ops = (await this.admin.query(`select op, count(*)::int as n from game.econ_journal where op like 'contract.%' group by 1 order by 1`)).rows; this.log('contract journal rows: ' + (ops.map(x => x.op + ' ' + x.n).join(', ') || 'none')); }
     const ok = !this.violations.length;
     return { seed: o.seed, ok, violations: this.violations, faults: this.faults, checks: this.checks, commands: this.stats, start, end: { supply: snap.supply, items: snap.items, journal: snap.journal }, db: this.dbName, seconds: Math.round((Date.now() - this.t0) / 1000) };
   }
@@ -338,7 +352,7 @@ export async function runConservation(o: Options): Promise<Report> {
 if (require.main === module) {
   const arg = (k: string, d: number) => { const i = process.argv.indexOf('--' + k); return i > 0 ? Number(process.argv[i + 1]) : d; };
   const o: Options = { seed: arg('seed', Date.now() % 100000), bots: arg('bots', 24), seconds: arg('seconds', 120), kills: arg('kills', 4), disconnects: arg('disconnects', 4),
-    failWindows: arg('fail-windows', 3), keep: process.argv.includes('--keep'), log: s => console.log(s) };
+    failWindows: arg('fail-windows', 3), contracts: !process.argv.includes('--no-contracts'), keep: process.argv.includes('--keep'), log: s => console.log(s) };
   console.log('conservation harness', JSON.stringify(o, (k, v) => k === 'log' ? undefined : v));
   runConservation(o).then(r => {
     console.log(JSON.stringify(Object.assign({}, r, { violations: r.violations.slice(0, 20) }), null, 1));
