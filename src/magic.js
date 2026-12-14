@@ -204,9 +204,9 @@ function deliver(sp, a, ctx, fn) {
   const lvl = levelAt(Math.floor(a.x), Math.floor(a.y)) || null;
   const go = () => { if (!isLiving(a)) return; if ((levelAt(Math.floor(a.x), Math.floor(a.y)) || null) !== lvl) return; spellSnd(sp, a); fn(); };
   if (!sp.delay) return go();
-  if (sp.id === 'magery.43') EFX.push({ k: 'mark', e: a, col: '#ff6a20', until: GT + sp.delay });
-  else if (sp.id === 'magery.51') EFX.push({ k: 'mring', e: a, col: '#ffb040', until: GT + sp.delay });
-  else EFX.push({ k: 'mproj', from: ctx.src === P ? P : ctx.src, e: a, x: P.x, y: P.y, t0: GT, t1: GT + sp.delay, col: { 'magery.05': '#ffd27a', 'magery.18': '#ff7a30', 'magery.42': '#5fe0d0', 'magery.30': '#e0f0ff', 'magery.37': '#c080ff' }[sp.id] || '#c8a0ff', until: GT + sp.delay + .05 });
+  if (sp.id === 'magery.43') EFX.push({ k: 'mark', id: sp.id, e: a, col: '#ff6a20', until: GT + sp.delay });
+  else if (sp.id === 'magery.51') EFX.push({ k: 'mring', id: sp.id, e: a, col: '#ffb040', t0: GT, until: GT + sp.delay });
+  else EFX.push({ k: 'mproj', id: sp.id, from: ctx.src === P ? P : ctx.src, e: a, x: P.x, y: P.y, t0: GT, t1: GT + sp.delay, col: { 'magery.05': '#ffd27a', 'magery.18': '#ff7a30', 'magery.42': '#5fe0d0', 'magery.30': '#e0f0ff', 'magery.37': '#c080ff' }[sp.id] || '#c8a0ff', until: GT + sp.delay + .05 });
   at(sp.delay, go);
 }
 // reflection: checked on release for reflectable single-target spells; one bounce
@@ -246,8 +246,8 @@ function effectOn(sp, t, x) {
     case 'disguise': { const g = mgOf(P); g.disguise = { name: pick(['Hooded traveller', 'Grey wanderer', 'Marsh pilgrim', 'Salt-stained sailor']), until: GT + MG.incognito(M) }; log('You now appear as a ' + g.disguise.name.toLowerCase() + '.', '#c8e0ff'); return true; }
     case 'transformation': { const form = x.form || (mgOf(P).lastForm) || 'hound'; const g = mgOf(P); g.form = { type: form, until: GT + MG.polymorph(M) }; g.lastForm = form; FX.push({ k: 'puff', x: P.x, y: P.y, t0: GT, dur: .6 }); log('You take the form of a ' + MON[form].n + '.', '#c8e0ff'); return true; }
     case 'movement': { if (!standable(t.x, t.y) || occupied(t.x, t.y, P)) { log('Blink Step needs open, legal ground.', '#ffb070'); return false; } FX.push({ k: 'puff', x: P.x, y: P.y, t0: GT, dur: .4 }); P.x = t.x; P.y = t.y; FX.push({ k: 'puff', x: P.x, y: P.y, t0: GT, dur: .4 }); return true; }
-    case 'shared_damage': { const c = { x: t.x, y: t.y }; EFX.push({ k: 'groundwarn', x: c.x, y: c.y, r: sp.radius, t0: GT, at: GT + sp.delay, fn: () => areaPool(sp, c, ctx) }); skillCheck('evaluatingintelligence', 0, 100); return true; }
-    case 'area_percent_hit': { const c = { x: P.x, y: P.y }; EFX.push({ k: 'groundwarn', x: c.x, y: c.y, r: sp.radius, t0: GT, at: GT + sp.delay, fn: () => { for (const v of livingNear(c.x, c.y, sp.radius, e => e !== P && los(c, e))) { const n = MG.earthshaker(v.hp); hurt(v, n, P, 'spell'); aggro(v, P); log(`Earthshaker → ${nameOf(v)}: ${n}`, '#c8a0ff', 'combat'); } FX.push({ k: 'boom', x: c.x, y: c.y, r: 3, t0: GT, dur: .7 }); sndAt('combat.blast', c); } }); return true; }
+    case 'shared_damage': { const c = { x: t.x, y: t.y }; EFX.push({ k: 'groundwarn', id: sp.id, x: c.x, y: c.y, r: sp.radius, t0: GT, at: GT + sp.delay, fn: () => areaPool(sp, c, ctx) }); skillCheck('evaluatingintelligence', 0, 100); return true; }
+    case 'area_percent_hit': { const c = { x: P.x, y: P.y }; EFX.push({ k: 'groundwarn', id: sp.id, x: c.x, y: c.y, r: sp.radius, t0: GT, at: GT + sp.delay, fn: () => { for (const v of livingNear(c.x, c.y, sp.radius, e => e !== P && los(c, e))) { const n = MG.earthshaker(v.hp); hurt(v, n, P, 'spell'); aggro(v, P); log(`Earthshaker → ${nameOf(v)}: ${n}`, '#c8a0ff', 'combat'); } FX.push({ k: 'boom', x: c.x, y: c.y, r: 3, t0: GT, dur: .7 }); sndAt('combat.blast', c); } }); return true; }
     case 'barrier': case 'damage_field': case 'poison_field': case 'control_field': return placeField(sp, t, M, E, ctx);
     case 'field_removal': return dispelField(t);
     case 'summon': return summonAt(sp, t, M);
@@ -548,15 +548,10 @@ function signRect(id) { const sp = MG.SPELL[id]; if (!sp || !MSIGN.img) return n
 function signURL(id) { if (MSIGN.url[id]) return MSIGN.url[id]; const r = signRect(id); if (!r) return ''; const c = document.createElement('canvas'); c.width = c.height = 64; c.getContext('2d').drawImage(MSIGN.img, r[0], r[1], r[2], r[3], 0, 0, 64, 64); return (MSIGN.url[id] = c.toDataURL('image/jpeg', .9)); }
 const FIELD_COL = { stone: ['#8a8378', '#5c564c'], fire: ['rgba(255,120,40,.75)', 'rgba(255,200,80,.9)'], venom: ['rgba(90,210,90,.55)', 'rgba(150,240,120,.8)'], bind: ['rgba(80,220,210,.45)', 'rgba(140,255,240,.9)'], aether: ['rgba(120,200,255,.45)', 'rgba(200,240,255,.95)'] };
 function drawMagicFx(g) {
-  for (const f of FIELDS) { const X = SX(f.x + .5, f.y + .5), Y = SY(f.x + .5, f.y + .5), c = FIELD_COL[f.kind]; const h = f.kind === 'stone' ? 26 : f.kind === 'aether' ? 40 : 14 + Math.sin(GT * 8 + f.i) * 4;
-    g.fillStyle = c[0]; g.beginPath(); g.moveTo(X, Y - HH); g.lineTo(X + HW * .9, Y); g.lineTo(X, Y + HH); g.lineTo(X - HW * .9, Y); g.closePath(); g.fill();
-    g.fillStyle = c[0]; g.fillRect(X - HW * .55, Y - h, HW * 1.1, h); g.strokeStyle = c[1]; g.lineWidth = 1.5; g.strokeRect(X - HW * .55, Y - h, HW * 1.1, h); }
-  for (const G of GATES) for (const k of ['a', 'b']) { const m = G[k], X = SX(m.x, m.y), Y = SY(m.x, m.y); g.strokeStyle = m.closed ? 'rgba(140,140,160,.6)' : `rgba(120,${180 + Math.sin(GT * 4) * 40 | 0},255,.9)`; g.lineWidth = 3; g.beginPath(); g.ellipse(X, Y - 26, 14, 26, 0, 0, 7); g.stroke(); if (!m.closed) { g.fillStyle = 'rgba(90,140,255,.25)'; g.fill(); } }
-  for (const f of EFX) {
-    if (f.k === 'mproj' && f.e) { const p = cl((GT - f.t0) / (f.t1 - f.t0), 0, 1); const ax = SX(f.x, f.y), ay = SY(f.x, f.y) - 30, bx = SX(f.e.x, f.e.y), by = SY(f.e.x, f.e.y) - 30; g.fillStyle = f.col; g.beginPath(); g.arc(ax + (bx - ax) * p, ay + (by - ay) * p, 4, 0, 7); g.fill(); }
-    if (f.k === 'mring' && f.e && !f.e.gone) { const X = SX(f.e.x, f.e.y), Y = SY(f.e.x, f.e.y); g.strokeStyle = f.col; g.lineWidth = 2; g.beginPath(); g.ellipse(X, Y, 20, 10, 0, 0, 7); g.stroke(); }
-  }
-  for (const f of FX) if (f.k === 'msign' && MSIGN.img && f.e && !f.e.gone) { const r = signRect(f.id); if (!r) continue; const p = (GT - f.t0) / f.dur, X = SX(f.e.x, f.e.y), Y = SY(f.e.x, f.e.y) - 96 - p * 6; g.globalAlpha = Math.min(1, (1 - p) * 3); g.drawImage(MSIGN.img, r[0], r[1], r[2], r[3], X - 16, Y - 16, 32, 32); g.globalAlpha = 1; }
+  for (const f of FIELDS) VFX.field(g, f);   // walls and fields (src/spellfx.js)
+  for (const G of GATES) for (const k of ['a', 'b']) VFX.gate(g, G[k], !!G[k].closed);
+  for (const f of FX) if (f.k === 'msign' && f.e && !f.e.gone) { VFX.cast(g, f); if (!MSIGN.img) continue; const r = signRect(f.id); if (!r) continue; const p = (GT - f.t0) / f.dur, X = SX(f.e.x, f.e.y), Y = SY(f.e.x, f.e.y) - 96 - p * 6; g.globalAlpha = Math.min(1, (1 - p) * 3); g.drawImage(MSIGN.img, r[0], r[1], r[2], r[3], X - 16, Y - 16, 32, 32); g.globalAlpha = 1; }
+  if (P.held && !P.ghost) VFX.held(g, P, P.held.sp);   // a prepared spell waits as a charged orb at the hand
 }
 function drawSummon(g, e, x, y) {
   const c = e.summon.col || '#e0e0ff', t = GT * 3 + e.id; g.globalAlpha = .9;
