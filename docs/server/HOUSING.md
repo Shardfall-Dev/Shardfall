@@ -287,7 +287,7 @@ Design section 8. Rules in `shared/housing.js` (`demolishRefusal`, `transferRefu
   traders since the commit, every other message is held meanwhile, the receiver's houses elsewhere are read again at the offer), M1
   (an owner change must hit its row), lows L1 to L4 (no "saved" for a trade put back, the upkeep put back, the hold released if the
   house is gone, one refusal line).
-- **Not built here**: key copies; offline houses (#460).
+- **Not built here**: key copies. (Offline houses were built later: `src/housing-offline.js`, `tests/housing-smoke/offline.py`; see `docs/website/FEATURE_STATUS.md` row F7.)
 
 ## Open
 

@@ -72,14 +72,18 @@ function linker(rel) {
   return href => {
     if (/^(https?:|mailto:|#)/.test(href)) return { href };
     const [pth, hash] = href.split('#');
+    // The wiki lives beside the site (/wiki/ next to /launch/), so any "../wiki/…" link means it, whatever the page depth.
+    const wk = /^(?:\.\.\/)+wiki\/(.*)$/.exec(pth);
+    if (wk) return { href: prefixOf(rel) + '../wiki/' + (wk[1] || 'index.html') + (hash ? '#' + hash : '') };
     const target = path.posix.normalize(path.posix.join(path.posix.dirname(rel), pth));
-    if (target.startsWith('../')) return { href };                      // out of the site (the wiki)
-    if (release.gate === 'closed' && (pth === '' || pth === '../' || /Shardfall_v/.test(pth) || /^\.\.\/?(index\.html)?$/.test(pth))) { fail(`${rel}: a link to the game while the gate is closed (${href})`); return { pending: true }; }
+    // The gate: a link that leaves the site root (the game sits one level up) or names a game build is refused while closed.
+    if (release.gate === 'closed' && (/Shardfall_v/.test(pth) || /^(\.\.\/?)+(index\.html)?$/.test(target))) { fail(`${rel}: a link to the game while the gate is closed (${href})`); return { pending: true }; }
+    if (target.startsWith('../')) return { href };                      // out of the site
     if (!pages.has(target) && !fs.existsSync(path.join(S, 'img', target))) { pending.add(`${rel} -> ${target}`); return { pending: true }; }
     return { href: pth + (hash ? '#' + hash : '') };
   };
 }
-const imgMap = rel => src => /^(https?:|\/)/.test(src) ? src : prefixOf(rel) + 'assets/' + src.replace(/^\.\//, '');
+const imgMap = rel => src => /^(https?:|\/)/.test(src) ? src : prefixOf(rel) + 'assets/' + src.replace(/^(\.\.?\/)+/, '');
 
 // ---- components ---------------------------------------------------------------------------------------------------------
 const NAV_ICON = id => id === 'mark' ? 'logo-mark.svg' : `icon-${id}.webp`;
