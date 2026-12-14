@@ -245,6 +245,14 @@ Found by the QA III dungeon journeys (issue #506, section H): all six dungeons w
 - Regression tests: `tests/death-smoke/run.py` (a ghost climbs Hollowdeep level 3, 2, 1 and out, still a ghost) and `tests/server/unit/ghost-stairs.test.ts` (the same on the server in Liar's Keep).
 - No save, protocol or balance change.
 
+## vNEXT — The banner war's stones, standards and traps answer whichever way you face (QA III #506 campaign 6)
+
+Found by the standard-chase campaign of issue #506 (a bearer chased by sworn enemies through crowd control, travel, mounts, pets and the logout linger). Online, the banner war compared a character's facing (`s.sect`, the 8-way direction it last walked or cast in) with the floor of each banner spot, so a character could swear at a banner stone, steal or take up a standard, set one on a plinth, use the side's offices and healer, or set, see or disarm a side trap only while facing south, and a side trap sprang only on an enemy facing the way its setter had faced. A chaser who had just cast at the bearer could not pick the fallen standard up from where they stood.
+
+- Every banner spot (stones, plinths, pedestals, side traps, a fallen standard) is on the ground floor: upper storeys and dungeon levels have their own map coordinates. The server now compares them with that one floor and never with a facing (`BW_FLOOR` in `server/src/world/world.ts`); the online client's side-trap panel does the same. Traps saved by the earlier build keep working.
+- Unchanged and pinned by the campaign: whatever mix of Paralyzing Bind and Wall of Paralysis the chasers use, a bearer is held at most one hold (2 s) and walks on; Blink, moongates, horses and ships refuse a bearer, held or not, and a held Blink stays held; a fallen bearer drops the standard where it fell and the hour keeps running; a dropped connection lingers with the standard on the body; leaving gives it back.
+- Tests: `tests/server/unit/standard-chase.test.ts` (`CHASE=1` prints the chase table).
+
 ## v0.302 — Spell scrolls can be saved, bought and sold online
 
 Found while playing the public-house rune library campaign for issue #492 (campaign D) on the real server and PostgreSQL.
