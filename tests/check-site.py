@@ -12,11 +12,11 @@ refs = set(re.findall(r'(?:src|href|poster)="([^"#:]+)"', html)) | set(re.findal
 local = [r for r in refs if not r.startswith(('../', 'http')) and not r.endswith('/')]
 missing = [r for r in local if not os.path.exists(os.path.join(d, r))]
 check(not missing, f'all {len(local)} local files the launch page uses exist ' + str(missing))
-check('href="../"' in html and 'Play now' in html, 'Play now points at the site front page (always the latest build)')
-# pages.yml copies the newest Shardfall_v*.html (not _offline) to the site root as index.html: that is what '../' opens
-import glob
-builds = [f for f in glob.glob(os.path.join(root, 'Shardfall_v*.html')) if '_offline' not in f]
-check(len(builds) >= 1 and all(os.path.getsize(f) > 1_000_000 for f in builds), 'Play now target exists: the site root will serve ' + (os.path.basename(sorted(builds)[-1]) if builds else 'NO BUILD'))
+# Release gate (owner 2026-12-14): no public Play link until launch; the button says "Coming December 2026"; no "Free" wording.
+# The game itself stays at the Pages root for dev/QA and the owner's playtest link, it just is not linked from this page.
+check('Coming December 2026' in html, 'public Play is closed and labelled "Coming December 2026"')
+check(not re.search(r'<a\b[^>]*href="\.\./?(index\.html)?"', html), 'no link from the page to the game (Pages root)')
+check(not re.search(r'Play now|\bfree\b', html, re.I), 'no "Play now" and no "Free" wording')
 check('../wiki/' in html, 'the page links the player wiki')
 # Owner decision 2026-12-14: the page may name "Ultima Online" / "UO" descriptively (nominative reference) and must say it is independent.
 # Everything else from the classic game stays banned: places, factions, creatures, logos.
