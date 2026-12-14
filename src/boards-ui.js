@@ -101,7 +101,7 @@ function bdTfAct(a, id) {
 }
 function bdTfPay(c, st, take) {
   const r = SF.addItem(P.pack, SF.newItem('gold', c.reward), cap()); if (!r.ok) { BDS.msg = 'Your pack is too full to take the reward. Make room.'; return renderPanel(true); }
-  take(); st.done[c.id] = 1; BDS.msg = `${c.by.split(' ')[0]} is grateful. The clerk counts out ${bdGold(c.reward)} gold.`; snd('loot.coin'); log(`Contract: +${c.reward} gold.`, '#ffe08a'); save(); renderPanel(true);
+  take(); st.done[c.id] = 1; BDS.msg = `${c.by} is grateful. The clerk counts out ${bdGold(c.reward)} gold.`; snd('loot.coin'); log(`Contract: +${c.reward} gold.`, '#ffe08a'); save(); renderPanel(true);
 }
 /* a creature you killed counts for the hunts you took up (game.js questEvent 'kill') */
 function bdTfKill(mon) {
