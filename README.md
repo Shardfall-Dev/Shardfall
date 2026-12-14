@@ -202,6 +202,24 @@ Progress saves to the browser's local storage. If a save cannot be read, the sta
 - `tests/gm-smoke/clips.py` — gear graphics beyond idle (Stage 6b) in Chrome: every weapon, armour set, clip, direction and body through the real renderer; art gaps graded against `tests/gm-smoke/clips_baseline.json`: `python3 tests/gm-smoke/clips.py Shardfall_v0.131.html [chrome] [--shots DIR] [--update-baseline]`
 - `tests/los-smoke/run.py` — line of sight in Chrome through real mouse, touch and key events at desktop and phone sizes: a held spell (at a creature and at the ground), a bow shot, the Attack button's aim assist and the Q target cycle are refused behind a wall and work in the open, with the wall both placed by the test and a real building wall found in the world: `python3 tests/los-smoke/run.py Shardfall_v0.120.html`
 
+## v0.298 — Pet depth and Discordance: control slots, bonded pets that come back, a fourth bard song
+
+Audit 2 rows SBX-14 and SBX-15 (`docs/design/SANDBOX_AUDIT_2.md`), after the era, under our own names (owner, 2026-12-13: later
+ideas are welcome when they keep the UO spirit). Offline and online, no save migration.
+
+- **Control slots:** five follower slots; a kind fills 1 below a taming minimum of 50, 2 below 80 and 3 from 80 (`SK.petSlots`), so
+  five rats, or a dire wolf beside two easy pets. Taming, stable claims, bought animals and trades must fit; pets kept from before
+  stay. The wiki's taming table shows the slots.
+- **Bonding:** a pet two hours in the world with its owner bonds at its next meal. A bonded pet that dies leaves its spirit with its
+  owner (saved, still filling its slots): Abilities → *Call back a pet's spirit* (80 Veterinary, 80 Animal Lore, a bandage, 10 s
+  standing still) brings it back with a tenth of its health; *Let a pet's spirit go* frees the slots. A traded pet starts its bond
+  again; a stabled or ridden one keeps it. Online `pet { op: 'revive' | 'free' }`, rows `bond` / `bd` / `gh` (`docs/server/PETS.md`).
+- **Discordance:** Enticement's second song. One creature, a boss too, attacks, defends and hits worse by 4% to 28% (from 100
+  Enticement) for 10 + skill / 10 seconds; a failure turns it on the bard. Online `bard { op: 'discord', nid }` (`docs/server/BARD.md`).
+- The target frame's Lullaby and Discord buttons named abilities that did not exist and did nothing; they are now Lullaby
+  (Peacemaking), Entice, Provoke and Discord (Discordance), the last on bosses too.
+- Tests: `tests/server/unit/pet-depth.test.ts`, a Discordance test in `tests/server/unit/bard.test.ts`, and a pet depth block in
+  `tests/pet-smoke/run.py`.
 ## v0.297 — Sandbox batch: work orders, town price gaps, contracts and bounties, herald adverts, GM event tools
 
 ### Work orders: smiths, tailors and carpenters hand out crafting work

@@ -23,15 +23,17 @@ export const PET = {
   max: 5,                                                // SF.SK.PET_LIMIT (read from the rules when they have it)
 };
 export type PetOrder = 'follow' | 'stay' | 'attack';
-export interface PetState { owner: string; ownerName: string; row: string; order: PetOrder; tgt: number; ready: number; loyal: number; fedAt?: number; pack?: any[] }   // UOR-5b: pack, a pack animal's own items   // MP-05-07b: fedAt, world time of its last meal (unset: now)
+export interface PetState { owner: string; ownerName: string; row: string; order: PetOrder; tgt: number; ready: number; loyal: number; fedAt?: number; pack?: any[]; bondAt?: number; bonded?: boolean }   // SBX-14: bondAt, the world time its bond began (now − the row's bond); bonded   // UOR-5b: pack, a pack animal's own items   // MP-05-07b: fedAt, world time of its last meal (unset: now)
 /* the saved row (the offline save's pets[] entry, by actor id): kept on the character, at most PET.max */
-export interface PetRow { id: string; type: string; hp: number; order: 'follow' | 'stay'; x: number; y: number; loyal: number; fedAgo?: number; pack?: any[]; rd?: 1 }   // UOR-5c: rd, the horse its owner rides (out of the world, still a follower)   // UOR-5b: pack, a pack animal's items (saved here, in the same write as the character's items)   // MP-05-07b: fedAgo, seconds in the world since its last meal (the offline save's fedAgo)
+export interface PetRow { id: string; type: string; hp: number; order: 'follow' | 'stay'; x: number; y: number; loyal: number; fedAgo?: number; pack?: any[]; rd?: 1; bond?: number; bd?: 1; gh?: 1 }   // SBX-14: bond, seconds in the world with its owner; bd, bonded; gh, its spirit (dead, out of the world, still a follower)   // UOR-5c: rd, the horse its owner rides (out of the world, still a follower)   // UOR-5b: pack, a pack animal's items (saved here, in the same write as the character's items)   // MP-05-07b: fedAgo, seconds in the world since its last meal (the offline save's fedAgo)
 
 /* the chance a failed attempt angers the beast (MON.bite: src/game.js for the rat, boar, hound, snapper and spider, src/ecology.js for
    the bear; the others never turn on a tamer). Not in the exported species, so kept here. */
 export const BITE: Record<string, number> = { rat: .2, boar: .5, hound: .45, snapper: .6, spider: .5, bear: .5 };
 export const tameMin =(SF: any, type: string): number | null => { const m = SF.SK.TAME_MIN[type]; return typeof m === 'number' ? m : null; };
 export const petLimit = (SF: any) => (Number.isSafeInteger(SF.SK.PET_LIMIT) ? SF.SK.PET_LIMIT : PET.max);
+/* SBX-14: the control slots a list of pets fills (SK.petSlots by kind; a ghost and a ridden horse count) */
+export const followerSlots = (SF: any, rows: { type: string }[] | undefined) => SF.SK.slotsOf((rows || []).map(r => r.type));
 
 /* tameStart's refusals, in its order (null: the attempt may begin) */
 export function tameRefusal(SF: any, o: { type: string; d: Species; owned: boolean; called: boolean; dist: number; los: boolean; skill: number; angry: boolean; pets: number; cdLeft: number }): string | null {
@@ -42,7 +44,7 @@ export function tameRefusal(SF: any, o: { type: string; d: Species; owned: boole
   if (!o.los) return 'No line of sight.';
   if (o.skill < min) return `You have no chance of taming this creature (${o.d.n}: ${min.toFixed(1)}).`;
   if (o.angry) return 'The animal is too angry to continue taming.';
-  if (o.pets >= petLimit(SF)) return `You already keep ${petLimit(SF)} pets.`;
+  const full = SF.SK.slotRefusal(o.pets, o.type); if (full) return full;   // SBX-14: o.pets, the control slots already filled
   if (o.cdLeft > 0) return 'Animal Taming is not ready (' + Math.ceil(o.cdLeft) + ' s).';
   return null;
 }
@@ -67,16 +69,25 @@ export function cleanRows(SF: any, species: Record<string, Species>, rows: unkno
     if (!r || typeof r !== 'object' || typeof r.id !== 'string' || r.id.length > 64 || seen.has(r.id) || r.st !== undefined) continue;   // st: a stabled row (cleanStabled)
     const d = species[r.type]; if (!d || tameMin(SF, r.type) === null) continue;
     const hp = Number(r.hp); if (!(hp > 0)) continue;
-    const x = Number(r.x), y = Number(r.y), loyal = Number(r.loyal), ago = Number(r.fedAgo);
+    const x = Number(r.x), y = Number(r.y), loyal = Number(r.loyal), ago = Number(r.fedAgo), bond = Number(r.bond);
     seen.add(r.id);
     out.push({ id: r.id, type: r.type, hp: Math.min(d.hp, Math.ceil(hp)), order: r.order === 'stay' ? 'stay' : 'follow', x: Number.isFinite(x) ? x : -1, y: Number.isFinite(y) ? y : -1,
       loyal: Number.isFinite(loyal) ? Math.max(0, Math.min(SF.SK.LOYALTY.max, Math.round(loyal))) : SF.SK.LOYALTY.max,
       fedAgo: Number.isFinite(ago) && ago > 0 ? Math.min(Math.round(ago), SF.SK.LOYALTY.max * SF.SK.LOYALTY.step) : 0,
       ...(isPackBeast(SF, r.type) ? { pack: cleanPack(SF, r.pack) } : {}),
-      ...(r.rd === 1 && SF.SK.rideable && SF.SK.rideable(r.type) && !out.some(o => o.rd) ? { rd: 1 as const } : {}) });   // UOR-5c: one ridden horse at most
+      ...(r.rd === 1 && r.gh !== 1 && SF.SK.rideable && SF.SK.rideable(r.type) && !out.some(o => o.rd) ? { rd: 1 as const } : {}),   // UOR-5c: one ridden horse at most
+      ...bondOf(SF, bond, r.bd, r.gh) });
     if (out.length >= petLimit(SF)) break;
   }
   return out;
+}
+
+/* SBX-14: a row's bond read back (seconds, capped at the bond time; bonded; a spirit only when bonded) */
+function bondOf(SF: any, bond: number, bd: unknown, gh: unknown): { bond?: number; bd?: 1; gh?: 1 } {
+  const o: { bond?: number; bd?: 1; gh?: 1 } = {};
+  if (Number.isFinite(bond) && bond > 0) o.bond = Math.min(Math.round(bond), SF.SK.BOND.secs);
+  if (bd === 1) { o.bd = 1; if (gh === 1) o.gh = 1; }
+  return o;
 }
 
 /* ---------- UOR-5b: pack animals (src/skills.js SK.PACK_BEASTS, src/packbeasts.js, docs/design/STABLES.md) ---------- */
@@ -148,14 +159,15 @@ export const hasCrook = (ch: any) => !!((ch.equip && ch.equip.weapon && ch.equip
 /* ---------- UOR-5a: stables (docs/design/STABLES.md; the rules are src/skills.js SK.STABLE, the offline game's src/stables.js) ----------
    A stabled pet is a row of the same column (game.characters.pets) with st: the real time (ms) it went in. It is not in the world
    and not a follower; any stablemaster (a keeper whose role is 'stable') gives it back. */
-export interface StabledRow { id: string; type: string; hp: number; st: number; name?: string }
+export interface StabledRow { id: string; type: string; hp: number; st: number; name?: string; bond?: number; bd?: 1 }   // SBX-14: a stabled pet keeps its bond
 export function cleanStabled(SF: any, species: Record<string, Species>, rows: unknown, live: { id: string }[] = []): StabledRow[] {
   const out: StabledRow[] = []; if (!Array.isArray(rows)) return out; const seen = new Set<string>(live.map(r => r.id));
   for (const r of rows as any[]) {
     if (!r || typeof r !== 'object' || typeof r.id !== 'string' || r.id.length > 64 || seen.has(r.id) || r.st === undefined) continue;
     const d = species[r.type]; if (!d || tameMin(SF, r.type) === null) continue;
     const hp = Number(r.hp), st = Number(r.st); if (!(hp > 0) || !Number.isFinite(st) || st < 0) continue;
-    seen.add(r.id); out.push({ id: r.id, type: r.type, hp: Math.min(d.hp, Math.ceil(hp)), st: Math.round(st) });
+    seen.add(r.id); const b = bondOf(SF, Number(r.bond), r.bd, undefined);
+    out.push({ id: r.id, type: r.type, hp: Math.min(d.hp, Math.ceil(hp)), st: Math.round(st), ...(b.bond ? { bond: b.bond } : {}), ...(b.bd ? { bd: 1 as const } : {}) });
     if (out.length >= SF.SK.STABLE.cap) break;
   }
   return out;

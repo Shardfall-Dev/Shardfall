@@ -148,6 +148,8 @@
    | 'unseen' | 'balked' | 'released' | 'died', t?, dur?, type?, order?, at?, angry?, msg? }. A pet is a creature (actor.enter kind
    'creature' with owner, ownerName, order, loyal); its blows and death reach everyone in view as any creature's. The welcome's
    character.pets lists the saved pets. Refusals: combat { k: 'refused', what: 'pet', reason }.
+   SBX-14: pet { op: 'revive' } calls back the first spirit of a bonded pet (ph 'reviving' then 'revived' { ok }), pet { op: 'free' }
+   lets it go (ph 'freed'); a pet that bonds is told ph 'bonded', a bonded one that dies ph 'died' { ghost: true }.
    Since build vNEXT (MP-05-07b, pet care; no version change): pet { op: 'feed', nid } feeds a pet of yours from the pack, pet { op:
    'vet', nid } bandages one (3 s; pet { op: 'stop' } ends it), pet { op: 'lore', nid } studies any creature, pet { op: 'herd', nid,
    x, y } sends a wild animal to a spot (a crook needed). The owner hears combat { k: 'pet', ph: 'fed' | 'treating' | 'treated' |
@@ -474,8 +476,9 @@
 
   P.CLIENT = ['hello', 'ping', 'resync', 'move', 'target', 'war', 'resurrect', 'item', 'counter', 'say', 'door', 'gather', 'cast', 'craft', 'chest', 'lever', 'hotbar', 'fixture', 'gate', 'pet', 'hide', 'ignore', 'trade', 'law', 'thief', 'bard', 'lore', 'track', 'help', 'lock', 'party', 'guild', 'house', 'board', 'voyage', 'ship', 'banner', 'vendor', 'guide', 'contract'];
   P.TRADE_OPS = ['open', 'add', 'remove', 'gold', 'accept', 'unaccept', 'cancel', 'pet', 'unpet', 'house', 'unhouse'];   // MP-08h-06: house / unhouse { id, house }, your house's title deed on your side   // UOR-3g: pet / unpet { id, pet }, one of your pets on your side   // MP-06-02: secure two-party trade (docs/server/TRADE.md)
-  P.BARD_OPS = ['play', 'peace', 'entice', 'provoke'];   // MP-05-08c: Musicianship, Peacemaking (an area), Enticement { nid }, Provocation { nid, nid2 }
-  P.PET_OPS = ['tame', 'stop', 'follow', 'stay', 'attack', 'release', 'feed', 'vet', 'lore', 'herd', 'pack', 'load', 'unload', 'ride', 'dismount'];   // UOR-5c: ride { nid } mounts one of your horses, dismount gets down (combat { k: 'ride', t, rd } to everyone in view; rd '' when on foot)   // UOR-5b: pack { nid } shows a pack animal's pack, load / unload { nid, item, qty? } move a stack into or out of it   // MP-05-07: taming and pet commands; MP-05-07b: feed, vet, lore, herd
+  P.BARD_OPS = ['play', 'peace', 'entice', 'provoke', 'discord'];   // SBX-15: Discordance { nid }, Enticement's second song (docs/server/BARD.md)
+    // MP-05-08c: Musicianship, Peacemaking (an area), Enticement { nid }, Provocation { nid, nid2 }
+  P.PET_OPS = ['tame', 'stop', 'follow', 'stay', 'attack', 'release', 'feed', 'vet', 'lore', 'herd', 'pack', 'load', 'unload', 'ride', 'dismount', 'revive', 'free'];   // SBX-14: revive / free (nothing else) call back or let go the first spirit of a bonded pet   // UOR-5c: ride { nid } mounts one of your horses, dismount gets down (combat { k: 'ride', t, rd } to everyone in view; rd '' when on foot)   // UOR-5b: pack { nid } shows a pack animal's pack, load / unload { nid, item, qty? } move a stack into or out of it   // MP-05-07: taming and pet commands; MP-05-07b: feed, vet, lore, herd
   P.TRACK_OPS = ['look', 'follow', 'stop']; P.TRACK_KINDS = ['animals', 'monsters', 'people'];   // UOR-1e: Tracking (docs/server/TRACKING.md)
   P.SHIP_OPS = ['place', 'board', 'leave', 'plank', 'lock', 'order', 'dock'];   // UOR-6 step 2: player ships (docs/server/SHIPS.md); the hold is item { op: 'open' | 'take' | 'takeall' | 'stow', from: the ship's nid }
   P.LOCK_OPS = ['lock', 'unlock', 'pick', 'arm', 'untrap', 'stop'];   // UOR-1e: lockboxes, keys and practice boxes (docs/server/LOCKS.md)
@@ -642,6 +645,7 @@
       if (p.op === 'attack' ? !has(p, 'at') : has(p, 'at')) return p.op === 'attack' ? 'attack needs at' : 'at is for attack';
       if (p.op === 'stop' && has(p, 'nid')) return 'stop takes nothing else';
       if (p.op === 'dismount' && has(p, 'nid')) return 'dismount takes nothing else';   // UOR-5c
+      if ((p.op === 'revive' || p.op === 'free') && has(p, 'nid')) return p.op + ' takes nothing else';   // SBX-14
       return null;
     },
     trade: p => {   // MP-06-02: open { nid }; on an open trade (id): add { item, qty? }, remove { item }, gold { gold }, accept { rev }, unaccept, cancel
@@ -758,7 +762,7 @@
     bard: p => {   // MP-05-08c: play, peace; entice { nid }; provoke { nid, nid2 } (two creatures)
       if (!onlyKeys(p, ['op', 'nid', 'nid2']) || !P.BARD_OPS.includes(p.op)) return 'op must be one of ' + P.BARD_OPS.join(', ');
       for (const k of ['nid', 'nid2']) if (has(p, k) && !(Number.isSafeInteger(p[k]) && p[k] > 0)) return k + ' must be a positive whole number';
-      const need = { play: [], peace: [], entice: ['nid'], provoke: ['nid', 'nid2'] }[p.op];
+      const need = { play: [], peace: [], entice: ['nid'], provoke: ['nid', 'nid2'], discord: ['nid'] }[p.op];   // SBX-15: discord { nid }
       for (const k of ['nid', 'nid2']) if (need.includes(k) !== has(p, k)) return need.length ? p.op + ' takes ' + need.join(' and ') : p.op + ' takes nothing else';
       return null;
     },
