@@ -163,16 +163,23 @@ The offline rules (`src/game.js` `newTreasureMap`, `ITEM_SKILL.decode`, `digUse`
 | a third-tier chest | 20 in 100 | 1-2 |
 | a dug treasure chest | 30 in 100 | one up, at most 5 |
 
-- A map is the item `tmap` with `{ level, seed, tx, ty }`. The server picks the spot when it makes the map, from the map's own seed:
-  ground a character may stand on, not protected town ground, not a stair, not inside a dungeon level (`resources.json` `pockets`);
-  after 400 misses it points at 300, 300, as offline.
+- A map is the item `tmap` with `{ level, seed, tx, ty }`. The server picks the spot when it makes the map, from the map's own seed
+  (`treasure.ts` `mapSpot` / `spotFault`, the same rules as offline `game.js` `tmapSpot` / `tmapFault`): ground a character may stand
+  on, not protected town ground, not a stair, not a doorway, not inside a dungeon level (`resources.json` `pockets`), not on a
+  house's floor, and ground that joins at least `ROOM` (1,000) walkable tiles. That last rule (QA-025, #506) keeps maps off the
+  world's sealed cliff plateaus and islets (the largest is 318 tiles; the smallest town ground 8,518): before it, about 1 map in 1,000
+  pointed where nobody could walk. When 400 tries miss, every tile is scanned from a start the same stream picks, so a spot is found
+  whenever one exists; if none does, no map is made (no longer the unchecked 300, 300). Swept with `tools/qa/treasure_sweep.ts`
+  (server) and `tools/qa/treasure_sweep_offline.py` (the built game): 500,000 maps each, every one good, both sides the same spot.
 - **Decode**: `item { op: 'decode', item }`. Needs a mapmaker's pen in the backpack and Cartography at least the level's floor
   (`SK.tmapWindow`: -3, 41, 51, 61, 70, each a 60-point window). Cartography is checked and learned. A success marks the map
   `decoded` (saved at once) and the decoder hears `chest { k: 'decoded', item, x, y, lvl, msg }`; the page pins the spot. A failure
   is `chest { k: 'decoded', item, fail: true, msg }` and leaves the map as it was.
 - **Dig**: `item { op: 'dig', item? }` within 3 m of a decoded, undug map's spot (the one named, else the first), with a pickaxe in
   the backpack or in hand. The digging is `chest { k: 'pick', job: 'dig', dur: 3 }`, 3 s standing still (moving or another task ends
-  it: `chest { k: 'stop' }`). Then the map is `dug` (saved at once), a locked chest stands on the spot (tier 2 from level 3, tier 1
+  it: `chest { k: 'stop' }`). Then, as offline (`game.js` `TASKS.dig`), Mining is checked against the level's window
+  (`SK.digWindow`: 0-50 at level 1 up to 60-110 at level 5; #506): a failure finds nothing yet, leaves the map undug and says
+  "Keep digging" (`chest { k: 'stop', reason }`). On a success the map is `dug` (saved at once), a locked chest stands on the spot (tier 2 from level 3, tier 1
   below; trap 30 / 45 / 60 / 75 / 90 by level) and the level's guardians (`SK.TMAP_GUARDS`, skeletons up to an earth elemental) rise
   beside it and go for the digger. The digger hears `chest { k: 'dug', item, x, y, lvl }`; everyone near sees
   `combat { k: 'treasure', x, y, lvl, by, woke: [[nid, type], …] }`; the chest tile reaches the whole realm as `tiles`.
@@ -189,6 +196,12 @@ The offline rules (`src/game.js` `newTreasureMap`, `ITEM_SKILL.decode`, `digUse`
   the same transaction (every write that carries the ground carries the dug chests too, and a held ground holds them as well), so
   a crash or a failed write leaves either an undug map and no chest or a dug map and its one chest
   (`tests/server/treasure-crash.test.ts`).
+- **When the ground changes** (QA-026, #506): a decoded map whose spot no longer keeps the rules (a house built over it since) points
+  at the nearest spot that does when its holder digs or reads it again (`chest { k: 'decoded', moved: true, x, y, msg }`; the page
+  pins the new spot); nothing is dug in a house. A house is not placed over a dug chest (`occupied`). A restored chest that can no
+  longer stand where it was (`chestFault`: water, a wall, a stair, a doorway) moves to the nearest good spot within 200 m with its
+  level and trap, and is counted as `moved` in the restore note; town ground, a dungeon level or an islet leave a chest where it is
+  (a wreck's chest comes ashore beside its angler, wherever that is). Offline `treasureLoad` does the same.
 - What the server never takes from the page: the spot, the level, the chest, the loot.
 
 Counters in `/api/ready`: world `mapsDropped`, `mapsDecoded`, `treasuresDug`.

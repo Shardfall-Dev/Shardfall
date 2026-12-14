@@ -57,6 +57,7 @@ function wildSpot(s: TestServer, from = { x: 1000, y: 1000 }) {
 /* a decoded level-1 map of this spot and a pickaxe, written to the database before the dig */
 async function kit(srv: TestServer, id: string, at: { x: number; y: number }) {
   const W = srv.app.world as any, SF = W.SF, a = W.actors.get(id)!;
+  a.ch.skills.mining = Object.assign(a.ch.skills.mining || { lock: 'up' }, { v: 600 });   // #506: digging is a Mining check (level 1: 0-50); a miner never fails it
   const map = SF.newItem('tmap', 1, { level: 1, seed: 7, tx: Math.floor(at.x), ty: Math.floor(at.y), decoded: true });
   a.ch.pack.items.push(map, SF.newItem('pickaxe', 1, null)); W.inventoryChanged(a, true); await settle(srv);
   return map.sid as string;

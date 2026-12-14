@@ -14,6 +14,10 @@
        trap TRAP[level]) and its guardians rise (SK.TMAP_GUARDS: from skeletons to an earth elemental) and go for the digger. The chest
        is picked, trapped, searched and disarmed as any other chest (chests.ts); its loot is treasureLoot. When its loot decays the
        chest is gone for good, as offline.
+     · Where a map may point and a chest may stand (QA-025/026, #506): spotFault. A map is never made pointing nowhere (mapSpot scans
+       when its tries fail, and gives no map when the world has no spot); a dug chest restored where the ground no longer keeps the
+       rules moves to the nearest spot that does (chestFault, nearestSpot), never deleted; a map whose spot a house now covers points at the
+       nearest open spot when its owner comes to dig; a house is not placed over a dug chest.
      · A dug chest is the realm's: kept through a restart by the 'treasure' world system (this file, treasureSystem), written in
        the same transaction as the dug map (QA-024: every write that carries the ground carries this row). An opened one comes back only together with its open loot (ground.ts
        kind 'h'); if that loot did not come back, the chest does not either (it would be a second roll of the same treasure).
@@ -27,26 +31,90 @@ export const DIG = { time: 3, reach: 3 };   // game.js digUse / TASKS.dig (stand
 export const TRAP = [0, 30, 45, 60, 75, 90];   // game.js TMAP_TRAP: a dug chest's trap by map level
 export const DROP = { strong: .15, again: .3, diff: 75 };   // game.js killMon / treasureLoot (a chest's 20 in 100 is chests.ts chestLoot)
 export const tmapSpawner = (type: string) => `tm:${type}`;   // the guardians' spawners (never fill by themselves, like a mimic's)
-export const FALLBACK = { x: 300, y: 300 };   // game.js newTreasureMap: where a map points when no spot is found in 400 tries
+/* QA-025 (#506): a spot's ground must join at least this many walkable tiles (4 neighbours, tile centres). The real world's sealed
+   cliff plateaus and islets are at most 318 tiles, its smallest town ground 8,518 (tools/qa/treasure_sweep.ts); before this rule
+   about 1 map in 1,000 pointed at a plateau nobody can walk to. */
+export const ROOM = 1000;
 
 /* game.js mulberry: a map's own stream, so its spot is decided by its seed */
 export function mulberry(s: number) { return () => { s |= 0; s = s + 0x6D2B79F5 | 0; let t = Math.imul(s ^ s >>> 15, 1 | s); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
 
-/* game.js newTreasureMap: open, walkable wilderness away from towns, outside the dungeon levels */
-export function mapSpot(seed: number, w: COL.World, pockets: Pocket[], prot: (x: number, y: number) => boolean): { x: number; y: number } {
+/* whether the walkable ground at (x, y) joins at least ROOM tiles. The ground is the world's own (no houses, doors open), so the
+   answer never changes for a world: kept per world's tiles, every tile a flood touched marked with it. */
+const ROOMY = new WeakMap<object, Uint8Array>();   // 0 unknown, 1 roomy, 2 sealed
+export function roomy(w: COL.World, x: number, y: number): boolean {
+  let m = ROOMY.get(w.tiles); if (!m) ROOMY.set(w.tiles, m = new Uint8Array(w.W * w.H));
+  const k0 = y * w.W + x; if (m[k0]) return m[k0] === 1;
+  if (!COL.canStand(w, x + .5, y + .5)) return false;
+  const seen = new Set<number>([k0]), q = [k0];
+  while (q.length && seen.size < ROOM) {
+    const k = q.pop()!, cx = k % w.W, cy = (k - cx) / w.W;
+    for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+      const nx = cx + dx, ny = cy + dy, nk = ny * w.W + nx;
+      if (nx < 0 || ny < 0 || nx >= w.W || ny >= w.H || seen.has(nk) || !COL.canStand(w, nx + .5, ny + .5)) continue;
+      if (m[nk] === 1) { for (const j of seen) m[j] = 1; return true; }   // joins ground already known to be roomy
+      seen.add(nk); q.push(nk);
+    }
+  }
+  const v = seen.size >= ROOM ? 1 : 2; for (const j of seen) m[j] = v; return v === 1;
+}
+/* why (x, y) is no place for a map's spot or a dug chest, '' when it is: on the map, ground a character may stand on (w: the realm's
+   view, so a house's walls count), not a stair, not inside a dungeon level, not protected town ground, not in a doorway, not on a house's floor (live),
+   and ground that joins the walkable world (base: the world's own ground, for roomy) */
+export function spotFault(w: COL.World, pockets: Pocket[], prot: (x: number, y: number) => boolean, x: number, y: number, base: COL.World = w): string {
+  if (!Number.isInteger(x) || !Number.isInteger(y) || x < 0 || y < 0 || x >= w.W || y >= w.H) return 'edge';
+  if (!COL.canStand(w, x + .5, y + .5)) return 'stand';
+  if (COL.stairAt(w, x + .5, y + .5)) return 'stair';
+  if (inPocket(pockets, x, y)) return 'pocket';
+  if (prot(x + .5, y + .5)) return 'prot';
+  if (w.doorK && w.doorK.has(y * w.W + x)) return 'door';
+  if (w.hin && w.hin.size && COL.houseAt(w, x + .5, y + .5)) return 'house';
+  if (!roomy(base, x, y)) return 'sealed';
+  return '';
+}
+
+/* QA-026: why a chest already standing at (x, y) cannot stay there ('' when it can): off the map, on ground no one may stand on (the
+   world changed under it: water, a wall), on a stair or in a doorway (it would block the way). Town ground, a dungeon level, a small
+   patch of ground do not move a chest: a wreck's chest is hauled ashore beside its angler wherever that is, docks and islets too. */
+export function chestFault(w: COL.World, x: number, y: number): string {
+  if (!Number.isInteger(x) || !Number.isInteger(y) || x < 0 || y < 0 || x >= w.W || y >= w.H) return 'edge';
+  if (!COL.canStand(w, x + .5, y + .5)) return 'stand';
+  if (COL.stairAt(w, x + .5, y + .5)) return 'stair';
+  if (w.doorK && w.doorK.has(y * w.W + x)) return 'door';
+  return '';
+}
+/* game.js newTreasureMap: open, walkable wilderness away from towns, outside the dungeon levels. 400 tries from the map's own
+   stream; when they all fail (sparse land: QA-025 found it never happens on the real world in 500,000 maps, but a smaller or changed
+   world could), every tile is scanned in order from a start the same stream picks, so a spot is found whenever one exists. null
+   when none does: no map is made rather than one that points nowhere. */
+export function mapSpot(seed: number, w: COL.World, pockets: Pocket[], prot: (x: number, y: number) => boolean, base: COL.World = w): { x: number; y: number } | null {
   const rng = mulberry(seed);
   for (let k = 0; k < 400; k++) {
     const x = Math.floor(rng() * w.W), y = Math.floor(rng() * w.H);
-    if (!COL.canStand(w, x + .5, y + .5) || COL.stairAt(w, x + .5, y + .5) || inPocket(pockets, x, y) || prot(x + .5, y + .5)) continue;
-    return { x, y };
+    if (!spotFault(w, pockets, prot, x, y, base)) return { x, y };
   }
-  return { ...FALLBACK };
+  const N = w.W * w.H, start = Math.floor(rng() * N);
+  for (let i = 0; i < N; i++) { const k = (start + i) % N, x = k % w.W, y = (k - x) / w.W; if (!spotFault(w, pockets, prot, x, y, base)) return { x, y }; }
+  return null;
+}
+/* QA-026: the nearest spot to (x, y) that keeps the rules, ring by ring (square rings, then the closest on a ring), up to maxR */
+export function nearestSpot(w: COL.World, pockets: Pocket[], prot: (x: number, y: number) => boolean, x: number, y: number, maxR = 40, base: COL.World = w): { x: number; y: number } | null {
+  for (let r = 0; r <= maxR; r++) {
+    let best: { x: number; y: number } | null = null, bd = Infinity;
+    for (let ty = y - r; ty <= y + r; ty++) for (let tx = x - r; tx <= x + r; tx++) {
+      if (Math.max(Math.abs(tx - x), Math.abs(ty - y)) !== r) continue;
+      const d = Math.hypot(tx - x, ty - y); if (d >= bd || spotFault(w, pockets, prot, tx, ty, base)) continue;
+      best = { x: tx, y: ty }; bd = d;
+    }
+    if (best) return best;
+  }
+  return null;
 }
 export type MapMaker = (lvl: number) => any;
-/* a new map of a level, its spot found by spot(seed) */
-export function newMap(SF: any, lvl: number, rng: () => number, spot: (seed: number) => { x: number; y: number }): any {
+/* a new map of a level, its spot found by spot(seed); null when the world has no spot for it (QA-025: no map rather than a bad one) */
+export function newMap(SF: any, lvl: number, rng: () => number, spot: (seed: number) => { x: number; y: number } | null): any {
   const seed = Math.floor(rng() * 1e9), at = spot(seed);
-  return SF.newItem('tmap', 1, { level: lvl, seed, tx: at.x, ty: at.y });
+  return at ? SF.newItem('tmap', 1, { level: lvl, seed, tx: at.x, ty: at.y }) : null;
 }
 /* game.js killMon: the level of the map a dead creature leaves, 0 for none (a boss always: 4 or 5; one of difficulty 75 up 15 in 100: 1-3) */
 export function creatureMap(d: { boss?: boolean; diff?: number }, rng: () => number): number {
@@ -101,7 +169,7 @@ export function treasureLoot(SF: any, lvl: number, rng: () => number, map: MapMa
     items.push(it);
   }
   { const xi = SF.MAGIC_LOOT.treasureExtra(lvl, rng); if (xi) items.push(xi); }   // UOR-7 (game.js treasureLoot)
-  if (rng() < DROP.again) items.push(map(Math.min(5, lvl + 1)));
+  if (rng() < DROP.again) { const m = map(Math.min(5, lvl + 1)); if (m) items.push(m); }
   if (SF.RARES) { const ri = SF.RARES.treasure(lvl, rng); if (ri) items.push(ri); }   // SBX-9 (game.js treasureLoot): a rare decoration in the hoard
   return items;
 }
@@ -110,7 +178,7 @@ export function treasureLoot(SF: any, lvl: number, rng: () => number, map: MapMa
 export type TreasureRow = [number, number, number, number, number];
 export interface TreasureHost {
   treasureRows(realmId: string): TreasureRow[];
-  restoreTreasure(realmId: string, rows: TreasureRow[]): { restored: number; dropped: number };
+  restoreTreasure(realmId: string, rows: TreasureRow[]): { restored: number; dropped: number; moved: number };
 }
 export function treasureSystem(world: TreasureHost, realmId: string, note: (what: string, extra: Record<string, unknown>) => void = () => {}): WorldSystem {
   return { key: 'treasure', version: 1,
@@ -118,7 +186,7 @@ export function treasureSystem(world: TreasureHost, realmId: string, note: (what
       if (!saved) return;
       if (saved.version !== 1 || !saved.data || !Array.isArray(saved.data.rows)) throw new Error('treasure row: not a list of dug chests');
       const r = world.restoreTreasure(realmId, saved.data.rows);
-      if (r.restored || r.dropped) note('dug treasure chests restored', { realm: realmId, restored: r.restored, dropped: r.dropped });
+      if (r.restored || r.dropped) note('dug treasure chests restored', { realm: realmId, restored: r.restored, dropped: r.dropped, moved: r.moved });
     },
     snapshot: () => ({ rows: world.treasureRows(realmId) }) };
 }

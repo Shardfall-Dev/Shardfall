@@ -36,7 +36,8 @@ function hoMask() {
 const hoRects = h => HOX.rects(h.plan, h.x, h.y, h.side);
 function hoWorld() {
   return { W, H, mask: hoMask(), houses: HO.list,
-    occupied: (x0, y0, x1, y1) => ents.some(e => !e.gone && e !== P && (e.kind === 'mon' || e.kind === 'npc' || (e.kind === 'corpse' && !e.ship)) && e.x >= x0 && e.x < x1 && e.y >= y0 && e.y < y1) };
+    occupied: (x0, y0, x1, y1) => ents.some(e => !e.gone && e !== P && (e.kind === 'mon' || e.kind === 'npc' || (e.kind === 'corpse' && !e.ship)) && e.x >= x0 && e.x < x1 && e.y >= y0 && e.y < y1)
+      || [...CHESTS.values()].some(c => c.treasure && c.x + 1 > x0 && c.x < x1 && c.y + 1 > y0 && c.y < y1) };   // QA-026 (#506): a dug treasure chest is in the way
 }
 /* the whole check, as the server makes it: who may place (skipped for the rod, which only reads the land), then the ground */
 function hoCheck(plan, x, y, side, rod) {
