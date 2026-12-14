@@ -263,6 +263,15 @@ with sync_playwright() as p:
   r = run(pg, """const eb = npcNamed('Ambrose'); tp(eb.x, eb.y + 1.4); talkTo('Ambrose'); out.panel = S.PANEL_K; const it = P.bank.items.find(i => i.mark === 'abeerdoom-test'); if (it) S.ACT.wd({ u: it.uid }); S.closePanel();
     out.inBank = P.bank.items.filter(i => i.mark === 'abeerdoom-test').length; out.inPack = P.pack.items.filter(i => i.mark === 'abeerdoom-test').length; out.where = S.zoneAt(Math.floor(P.x), Math.floor(P.y));""")
   check(r['panel'] == 'bank' and r['inBank'] == 0 and r['inPack'] == 1, 'after a reload, East Bank pays out the same ring: exactly one copy, now in the pack', r)
+  # 6b. #492: part of a stack out of the bank. A stack too heavy for the pack was stuck for good; now the row has an amount box and
+  # Take: only that many come out, the rest stays banked, and a whole-stack Take all that is too heavy is still refused
+  r = run(pg, """const eb = npcNamed('Ambrose'); tp(eb.x, eb.y + 1.4); const ore = S.SF.newItem('ore', 6000); P.bank.items.push(ore); const total0 = S.SF.count(P.bank, 'ore') + S.SF.count(P.pack, 'ore');
+    talkTo('Ambrose'); out.panel = S.PANEL_K; const box = document.getElementById('bankq-' + ore.uid); out.hasBox = !!box; out.boxMax = box && +box.max;
+    S.ACT.wd({ u: ore.uid }); out.whole = S.SF.count(P.pack, 'ore');   // the whole stack: too heavy, refused, nothing moves
+    box.value = '25'; document.querySelector('[data-a=wd][data-part]').click();
+    out.part = S.SF.count(P.pack, 'ore'); out.rest = ore.qty; out.total = S.SF.count(P.bank, 'ore') + S.SF.count(P.pack, 'ore') - total0;
+    box.value = '0'; S.ACT.wd({ u: ore.uid, part: 1 }); out.zero = S.SF.count(P.pack, 'ore'); S.closePanel();""")
+  check(r['panel'] == 'bank' and r['hasBox'] and r['boxMax'] == 6000 and r['whole'] == 0 and r['part'] == 25 and r['rest'] == 5975 and r['total'] == 0 and r['zero'] == 25, 'the bank takes part of a stack out: 25 of 6000 ore, the rest stays, a whole heavy stack and a zero are refused, nothing made or lost', r)
   # 7. the court: Lord Scottish on his throne in the Great Hall, an audience by day, closed at night; the chamberlain and herald know the hours
   r = run(pg, """const k = npcNamed('Lord Scottish'); out.king = k && { x: k.x, y: k.y, inside: (S.insideBuild(k.x, k.y) || {}).id, role: k.role }; const said = [];
     const orig = k && k.say; S.setHour && 0; out.open = S.abCourtOpen(); tp(S.AB.anchors.audience.x, S.AB.anchors.audience.y); P.sel = k; S.interact(); step(8); out.aud = (P.cx.abAud || {}).n || 0; out.objAfter = S.questObjective();
