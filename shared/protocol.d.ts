@@ -48,7 +48,7 @@ export declare const BARD_OPS: string[];
 export declare const PET_OPS: string[];
 export declare const TRADE_OPS: string[];
 export declare const RESERVED: string[];
-export interface ClientMessage { type: 'hello' | 'help' | 'board' | 'voyage' | 'ping' | 'resync' | 'move' | 'target' | 'war' | 'resurrect' | 'item' | 'counter' | 'say' | 'door' | 'gather' | 'cast' | 'craft' | 'chest' | 'lever' | 'hotbar' | 'fixture' | 'gate' | 'pet' | 'hide' | 'ignore' | 'trade' | 'law' | 'thief' | 'bard' | 'lore' | 'track' | 'lock' | 'party' | 'guild' | 'house' | 'banner' | 'ship' | 'vendor' | 'guide'; id?: string; p: Record<string, any> }
+export interface ClientMessage { type: 'hello' | 'help' | 'board' | 'voyage' | 'ping' | 'resync' | 'move' | 'target' | 'war' | 'resurrect' | 'item' | 'counter' | 'say' | 'door' | 'gather' | 'cast' | 'craft' | 'chest' | 'lever' | 'hotbar' | 'fixture' | 'gate' | 'pet' | 'hide' | 'ignore' | 'trade' | 'law' | 'thief' | 'bard' | 'lore' | 'track' | 'lock' | 'party' | 'guild' | 'house' | 'banner' | 'ship' | 'vendor' | 'guide' | 'contract'; id?: string; p: Record<string, any> }
 export declare function isUuid(s: unknown): s is string;
 export declare function parseClient(text: unknown): { ok: true; msg: ClientMessage } | { ok: false; code: string; message: string; id?: string };
 export declare function parseServer(text: string): { ok: true; msg: any } | { ok: false; code: string };

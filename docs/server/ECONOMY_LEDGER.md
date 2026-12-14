@@ -39,10 +39,12 @@ The database refuses any `UPDATE`, `DELETE` or `TRUNCATE` on the table (trigger 
 | `shop_buy` | sink | a purchase |
 | `training` | sink | a lesson |
 | `repair` | sink | a paid repair at a keeper who works the piece's craft (gold sinks 2026-12-12, [GOLD_SINKS.md](../design/GOLD_SINKS.md)); the price goes into the keeper's purse up to its cap, like a purchase |
+| `work_order` | source | a finished crafting work order paid out of the keeper's purse (SBX-3, [WORK_ORDERS.md](../design/WORK_ORDERS.md)); like `shop_sell`, only what the purse holds, so the purse refill stays the only shop gold made; item moves: the pieces handed in, the order, the reward |
 | `decay` | sink | remains or a pile rot away with gold still in them |
 | `purge` | sink | a deleted character is purged after its recovery window, or its account is deleted, with gold it still held |
 | `quarantine` | sink | gold in a stored row that failed the rules was set aside when its character was loaded (MP-02-05, [ITEM_INTEGRITY.md](ITEM_INTEGRITY.md)) |
 | `gm_grant` | source | a Game Master's compensation gave gold (MP-09-02, [GAME_MASTER.md](GAME_MASTER.md) "Compensations"); the row names the GM, the role, the reason and the transaction it corrects |
+| `gm_event` | source | a Game Master's live event brought it into the world (SBX-8, [GAME_MASTER.md](GAME_MASTER.md) "Live events"): an event chest (op `gm.chest`, naming the GM, the role, the reason and the event, with the request id) or the loot of event creatures an admin raised with their loot (op `loot`, the event and the GM in its detail) |
 | `gm_revoke` | sink | a Game Master's compensation took gold back (MP-09-02) |
 | `scavenge` | sink | a wandering adventurer loots its own kill's gold off the ground (MP-04-04e, [ADVENTURERS.md](ADVENTURERS.md)): an NPC's purse is not money supply; the gold is back as `loot` when its body falls |
 | `note_write` | sink | a bank note written at a bank (UOR-1a, [BANK_NOTES_AND_RUNE_TOMES.md](../design/BANK_NOTES_AND_RUNE_TOMES.md)): its gold leaves the supply into the note |

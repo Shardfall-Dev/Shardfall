@@ -194,6 +194,7 @@ Progress saves to the browser's local storage. If a save cannot be read, the sta
 - `tests/hearthwake-smoke/run.py` — the Hearthwake winter event in Chrome: forced on, a lit fir and lanterns by every town shrine on free tiles, snow on town ground only, the Options switch, Maud Ashgrove's three errands in order and the keepsake once, forced off, the GM menu's mode kept out of the save, taken work finished after the feast: `python3 tests/hearthwake-smoke/run.py Shardfall_v0.256.html [chrome] [--shots DIR]`
 - `tests/ships.test.js` — player ships' pure rules (`shared/ships.js`): kinds, geometry, the sea and pockets, placement, sailing, "one" orders, turning with people aboard, spoken orders, wear, the saved shape: `node tests/ships.test.js`
 - `tests/ships-smoke/run.py` — player ships in Chrome: the shipwright's deeds, placing by the Abeerdoom quay with two keys, boarding and the deck's edges, the tillerman's orders and carrying you, only the key holder commands, the hold, a save made aboard, going ashore, dry dock, sinking, the helm bar: `python3 tests/ships-smoke/run.py Shardfall_v0.254.html`
+- `tests/server/unit/towntrade.test.ts` — town price gaps (SBX-5, `shared/towntrade.js`): the table's bounds, no shop-to-shop loop for any good of any shop in any town, the gaps at real counters, a hauler bounded by the purse (in `npm run test:unit`)
 - `tests/greenhand.test.js` — the Greenhand standing's pure rules (`shared/greenhand.js`): 5 hours, renouncing twice, damaged records are veterans, the harm and loot rules: `node tests/greenhand.test.js`
 - `tests/greenhand-smoke/run.py` — the Greenhand standing in Chrome: green name, a hostile creature holds back until struck, death keeps the belongings and carries the ghost, another's kill waits two minutes, no attacking the innocent, renouncing, the time running out, reload, old saves are veterans: `python3 tests/greenhand-smoke/run.py Shardfall_v0.253.html`
 - `tests/nameplate-smoke/run.py` — overhead names in Chrome: every drawn actor named with nothing selected, measured heights (rat, person, troll, boss), notoriety, hostility and ownership colours and tags, zoom, six overlapping rats, deterministic layout, selection, hidden / invisible / not drawn, ghost, Menu → Names, phone portrait and landscape, save and reload: `python3 tests/nameplate-smoke/run.py Shardfall_v0.113.html [chrome] [screenshot-dir]`
@@ -219,6 +220,85 @@ ideas are welcome when they keep the UO spirit). Offline and online, no save mig
   (Peacemaking), Entice, Provoke and Discord (Discordance), the last on bosses too.
 - Tests: `tests/server/unit/pet-depth.test.ts`, a Discordance test in `tests/server/unit/bard.test.ts`, and a pet depth block in
   `tests/pet-smoke/run.py`.
+## v0.297 — Sandbox batch: work orders, town price gaps, contracts and bounties, herald adverts, GM event tools
+
+### Work orders: smiths, tailors and carpenters hand out crafting work
+
+Owner call taken under "Lfg" (2026-12-13): ideas from after the old era are fine under our own names (`docs/STANDING_DECISIONS.md`).
+SBX-3 from `docs/design/SANDBOX_AUDIT_2.md`, offline and online. Design: `docs/design/WORK_ORDERS.md`.
+
+- A crafting keeper's shop has an **Orders** tab: once an hour per craft it offers one order sized to your skill. Small orders ask for 5,
+  10 or 15 of one piece; large orders for a set (plate, helms, axes, leather, staves…) with 5 or 10 of each; better crafters get
+  exceptional or coloured-metal / better-wood orders.
+- The order is a tradeable `work_order` item. **Hand in** takes pieces a crafter made (unworn, plain, right quality and material) at any
+  keeper of the craft; a finished order pays half the pieces' shop price (more for exceptional, material, large; at most 600 gold) out
+  of the keeper's purse (D-03: a short purse keeps it waiting) and one reward: coloured ingots, better hides or woods, fine tools
+  (300 uses) or one of five rare dyes no shop sells, sometimes in a dye tub. No stat or fighting bonus; no new gold.
+- Rules `src/workorders.js` (`SF.WORK`, also on the server), panel `src/workorders-ui.js`; online `counter { op: 'order', act: 'take' | 'fill' }`,
+  journal category `work_order` (a source within the purse). Wiki: Anniabreen page, "Work orders".
+- Tests: `tests/server/unit/work-orders.test.ts`, offline smoke `tests/magery-smoke/workorders.js` (in the magery suite).
+
+### Town price gaps: trade between towns pays
+
+SBX-5 of the second sandbox audit (`docs/design/SANDBOX_AUDIT_2.md`), offline and online. Every town has goods of its own and goods it
+lacks: Vespar lands fish, Mynoc digs and forges metal, Brackenwold fells timber and tans hides, Moonglen keeps reagents and scrolls,
+Abeerdoom is the crossroads. A town's keepers sell what it has plenty of for less and pay less for it, and charge and pay more for what
+it lacks (factors 0.8 to 1.25, never past the market's ×1.5 top), so carrying ore, fish, logs or crafted arms to the right town pays.
+
+- One shared table, `shared/towntrade.js` (`SF_TOWNTRADE`), in the page and on the server (rules hash): `src/market.js` and
+  `server/src/world/market.ts` / `economy.ts` price with it, through the living market's own curve (`SIM.mktPrice` takes the shop
+  item's `tf`).
+- The shop's Buy and Sell tabs say what the town has plenty of and what it wants. The wiki's World page has the table.
+- No loop prints gold: the cheapest any counter sells is 0.68 of the list price, the most any counter pays 0.55
+  (`tests/server/unit/towntrade.test.ts` checks every good of every shop against every town); every keeper still pays only from its
+  purse (D-03 unchanged).
+- `?gaps=off` turns the gaps off offline. Design: `docs/design/TOWN_TRADE.md`.
+
+### Contracts and bounties on the notice boards (SBX-4)
+
+Every town's notice board now carries contracts. Online, players post a **delivery** (any tradeable goods to any town's bank: a
+craft or fetch order too), a **hunt** (slay N of a creature, taken up and claimed at the board) or a **bounty** on a murderer's head
+(owner decision: only on a red). The bank holds the reward in escrow from the moment it is posted and pays it only to whoever does
+the job, or back to the poster when the contract lapses (7 days) or is taken down; a 5 % posting fee (at least 10 gold) is a gold
+sink. What the bank keeps for you (rewards back, bounties earned, goods delivered) is collected at any bank. Offline, the townsfolk
+post three jobs a town a day. Design `docs/design/CONTRACTS.md`, server `docs/server/CONTRACTS.md`; the escrow had an independent
+security review (one high and three medium findings fixed or documented).
+
+- `tests/server/unit/contracts.test.ts` — the rules, the escrow online (deliveries, hunts, bounties, lapsing, cancelling,
+  collecting), the one-writer rule of the row, the undo of a failed command, the saved row and the protocol.
+- `tests/magery-smoke/contracts.js` — the townsfolk's contracts offline in Chrome (part of `tests/magery-smoke/run.py`).
+
+### Herald adverts: pay the town crier to cry your words
+
+Row SBX-7 of the second sandbox audit. At any town bank the panel offers **Town crier**: 8 to 90 characters of your own, for 1, 6 or
+24 hours (50, 225 or 700 gold, bank first, then pack). The crier cries them, introduced with your name, on every second flavour call
+while someone is in earshot. Online only (a crier has no audience offline).
+
+- Limits: one advert per account per town, three live per account, six per town, five minutes between hirings; murderers refused.
+  Swears, slurs, web addresses and shouting are refused; a Game Master can list every advert with its author's account and remove any
+  (`/api/gm/heralds`, audited). The fee is a journaled sink (`herald`).
+- Files: `server/src/world/herald.ts`, `World.heraldCounter`, `Roadlife.advert`, `server/src/gm/heralds.ts`, the bank panel in `src/online.js`,
+  counter op `herald` in `shared/protocol.js`. Docs: `docs/design/HERALD_ADVERTS.md`, `docs/server/HERALD.md`.
+- Tests: `tests/server/unit/herald.test.ts` (rules, journal, crier call, restart, GM removal, protocol); `living.test.ts` lists the new system.
+
+### Game Master live events online
+
+Sandbox audit 2, row SBX-8 (launch is around Christmas: live events need these). Online Game Masters now run events in the world,
+all audited and all inside the roles of MP-09-02:
+
+- **Moderators** (`event`): start and stop an event; raise a named group of 1-20 creatures of an existing species where they stand
+  (or at a point), despawn it; place heralds (criers) who call the GM's line overhead, once or every N seconds; set out props from
+  the town kit (banners, braziers, stalls…); go unseen (walking and searches keep it, any act shows you). Event creatures act like
+  the wild, are never saved and drop nothing: no loot, no carving, no stealing, no taming, no summons.
+- **Admins** (fresh GM sign-in, a reason): event chests (new items in a pile, an hour on the ground) and groups that carry their
+  loot, both written to the economy journal as `gm_event` sources naming the GM, the reason and the event; one-off rewards are
+  compensations (`/api/gm/grant`) with `event`. A chest's request id is applied once.
+- Stopping an event takes its creatures, heralds and props away; a restart ends every event. Players see props through
+  `welcome.gmdecor` and `combat { k: 'gmdecor' }`.
+- Code: `server/src/gm/events.ts`, `server/src/gm/eventroutes.ts`, `server/src/world/gmevents.ts`; page `src/online.js` (GM menu
+  "Live events"). Tests: `tests/server/gm-events.test.ts`. Docs: `docs/server/GAME_MASTER.md` "Live events",
+  `docs/server/ECONOMY_LEDGER.md` (`gm_event`). Independent security review done; its findings are fixed in this change.
+
 ## v0.296 — Public houses and rune libraries: open your house to everyone, and let visitors travel from your rune tomes
 
 SBX-2 (`docs/design/SANDBOX_AUDIT_2.md`), on top of the furniture and home stations steps: the era's player-run hubs, offline and

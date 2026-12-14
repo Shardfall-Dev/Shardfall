@@ -15,9 +15,14 @@
    decision D-03, server/src/world/purses.ts), quest (an optional quest's purse, once per character, MP-05-10), escort (the fee of an escort journey, paid at the destination's bank, UOR-1d), begging (a townsperson's purse, MP-05-08d), reconcile (+). Sinks: shop_buy, training, guild_found (founding a guild, MP-08c), housing (a house deed or vendor contract from an architect, MP-08h-02, UOR-4a; the weekly upkeep and arrears, MP-08h-05: a house's upkeep purse is the holder 'house:<id>', a prepayment a move into it), vendor_wage (a hired vendor's daily wage, UOR-4a), decay, purge, quarantine (MP-02-05), plunder (raiders of Brigand's Rest carry goods off the ground: back as loot where one falls, MP-04-01c), scavenge (an adventurer loots its own kill: back as loot on its body, MP-04-04e), reconcile (−). UOR-6: ship_buy (a sink) and ship_sell (a source) at the shipwright.
    UOR-1a: a bank note written at a bank is note_write (a sink: its gold leaves the supply into the note) and cashed note_cash (a
    source of the same amount); auditSupply reports the notes written, cashed and held, so no note ever makes gold.
+   SBX-7: an advert hired for a town crier at a bank is herald, a sink.
    Gold sinks (2026-12-12): a paid repair at a crafting keeper is repair, a sink.
+   SBX-4: a contract's reward is held in escrow under the holder 'contracts' (the realm's 'contracts' row: a move, not a sink); the
+   clerk's posting fee is contract_fee, a sink. Paying a reward out, a refund and a collection are moves back to a character.
    UOR-5a: a stable fee (a pet stabled, or the days past its paid week at its claim) is stable, a sink.
    MP-09-02: a Game Master's compensation is gm_grant (a source) or gm_revoke (a sink), its row naming the GM and the reason.
+   SBX-8: a Game Master's live event is gm_event (a source): an event chest (op gm.chest, the GM, the reason and the event) and the loot
+   of event creatures an admin raised with their loot (op loot, the event and the GM in its detail).
    Command identity: a value command's retry key (a request id of 16-64 characters) is kept on its row; after a restart the
    gateway reads a character's recent keys back (recentRequests) so a retry is answered, never applied twice.
    Pure apart from the database helpers at the bottom; no timers. */
@@ -28,7 +33,7 @@ import { assertOwner, type Fence } from './store';
 
 export const GROUND = 'ground';
 export const LEDGER = { requestMin: 16, requestMax: 64, maxItems: 200, recentMs: 10 * 60_000 };
-export type Category = 'opening' | 'starter' | 'loot' | 'shop_sell' | 'quest' | 'reconcile' | 'shop_buy' | 'training' | 'decay' | 'purge' | 'quarantine' | 'gm_grant' | 'gm_revoke' | 'plunder' | 'begging' | 'scavenge' | 'note_write' | 'note_cash' | 'guild_found' | 'housing' | 'escort' | 'stable' | 'ship_buy' | 'ship_sell' | 'vendor_wage' | 'repair';   // repair: a paid repair at a crafting keeper (gold sinks 2026-12-12, economy.ts repairAt)   // vendor_wage: a player vendor's daily wage out of the gold it holds (UOR-4a, vendors.ts)   // stable: stable fees and pack animals (UOR-5a/5b)   // ship_*: a ship deed bought from the shipwright (a sink) or sold back (a source), UOR-6   // guild_found: the gold paid to found a guild (MP-08c, guilds.ts)   // note_*: a bank note written (its gold leaves the supply) and cashed (it comes back), UOR-1a   // scavenge: an NPC adventurer takes its kill's gold off the ground (MP-04-04e, adventurers.ts); plunder: raiders carry goods off the ground (MP-04-01c, raids.ts); gm_*: a Game Master's compensation (MP-09-02, gm/commands.ts); quest: an optional quest's purse (MP-05-10)
+export type Category = 'opening' | 'starter' | 'loot' | 'shop_sell' | 'quest' | 'reconcile' | 'shop_buy' | 'training' | 'decay' | 'purge' | 'quarantine' | 'gm_grant' | 'gm_revoke' | 'plunder' | 'begging' | 'scavenge' | 'note_write' | 'note_cash' | 'guild_found' | 'housing' | 'escort' | 'stable' | 'ship_buy' | 'ship_sell' | 'vendor_wage' | 'repair' | 'work_order' | 'contract_fee' | 'herald' | 'gm_event';   // herald: an advert hired for a town crier (SBX-7, herald.ts), a sink   // work_order: a finished crafting work order paid from a keeper's purse (SBX-3, a source like shop_sell)   // repair: a paid repair at a crafting keeper (gold sinks 2026-12-12, economy.ts repairAt)   // vendor_wage: a player vendor's daily wage out of the gold it holds (UOR-4a, vendors.ts)   // stable: stable fees and pack animals (UOR-5a/5b)   // ship_*: a ship deed bought from the shipwright (a sink) or sold back (a source), UOR-6   // guild_found: the gold paid to found a guild (MP-08c, guilds.ts)   // note_*: a bank note written (its gold leaves the supply) and cashed (it comes back), UOR-1a   // scavenge: an NPC adventurer takes its kill's gold off the ground (MP-04-04e, adventurers.ts); plunder: raiders carry goods off the ground (MP-04-01c, raids.ts); gm_*: a Game Master's compensation (MP-09-02, gm/commands.ts); quest: an optional quest's purse (MP-05-10)
 export interface ItemMove { sid?: string; def: string; qty: number; from?: string; to?: string }
 export interface Entry {
   tx: string; realm: string; at: number; op: string; actor: string | null; req: string | null;
@@ -130,6 +135,10 @@ export async function heldGold(c: { query(q: string, v: unknown[]): Promise<{ ro
   /* UOR-4a: each player vendor's gold, as its saved row holds it (holder 'vendor:<id>', vendors.ts) */
   const vend = (await c.query(`select v->>'id' as id, (v->>'g')::bigint as g from game.world_state w, jsonb_array_elements(w.data->'v') v where w.realm_id = $1 and w.key = 'vendors'`, [realmId])).rows;
   for (const r of vend) if (Number(r.g)) out['vendor:' + r.id] = Number(r.g);
+  /* SBX-4: the gold the realm's contracts row holds in escrow (rewards and what the bank keeps for characters: holder 'contracts') */
+  const esc = (await c.query(`select coalesce(sum(case when jsonb_typeof(r->'g') = 'number' then (r->>'g')::numeric else 0 end), 0)::bigint as g from game.world_state w, jsonb_array_elements(case when jsonb_typeof(w.data->'r') = 'array' then w.data->'r' else '[]'::jsonb end) r
+    where w.realm_id = $1 and w.key = 'contracts'`, [realmId])).rows[0];
+  if (esc && Number(esc.g)) out['contracts'] = Number(esc.g);
   /* MP-08h-05: each house's upkeep purse, as its row holds it (holder 'house:<id>'; prepaid at the sign, spent by the weekly fee) */
   const purses = (await c.query(`select h.id::text as id, (h.upkeep->>'purse')::numeric::bigint as g from game.houses h
     where h.realm_id = $1 and jsonb_typeof(h.upkeep->'purse') = 'number'`, [realmId])).rows;

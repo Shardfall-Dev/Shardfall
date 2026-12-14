@@ -23,8 +23,9 @@ Sign in with your account → **Game Master** in the online header → the GM pa
 `GM_PASSWORD_HASH`, a salted scrypt hash (N = 2^17, r = 8, p = 1) kept as a host secret: it is not in the repository, the
 database or any page.
 
-GM tools online (what the server simulates today): who is online, a notice to everyone in the lobby, and removing a character
-from the realm. In-world powers (spawn, items, skills) arrive with server-authoritative gameplay.
+GM tools online: who is online, a notice to everyone, removing a character from the realm, the help queue, compensations
+(grant, revoke) and live events in the world (SBX-8: groups of creatures, heralds, props, event chests, going unseen; see
+"Live events" below). Skills and stats stay in the offline GM menu.
 
 ### Set it up
 
@@ -65,8 +66,8 @@ Every GM acts with one role, set by the host in `GM_ROLES` (never by the databas
 | Role | May |
 | --- | --- |
 | `observer` | read: who is online, a character's items, the economy audit, the quarantine, the compensation log |
-| `moderator` | an observer's reads, a notice to everyone, removing a character from the realm (the v0.44 tools) |
-| `admin` | a moderator's tools and compensations (grant, revoke) |
+| `moderator` | an observer's reads, a notice to everyone, removing a character from the realm (the v0.44 tools), the help queue, live events (`event`: start and stop, groups that drop nothing, heralds, props, going unseen) |
+| `admin` | a moderator's tools, compensations (grant, revoke) and an event's value (event chests, groups with their loot, rewards) |
 
 An account in `GM_ACCOUNT_IDS` without a `GM_ROLES` entry is a moderator, which is what every GM could do before roles. In local
 development with neither list, anyone who knows the password is a moderator: `admin` is only ever given by name. A route the role
@@ -105,6 +106,43 @@ same database transaction as the character's items.
   a repeat is `gm.command.replayed`.
 - `GET /api/gm/characters/:id/items` (any role): a character's items with their ids, the live ones when it is in play.
   `GET /api/gm/commands?characterId=&limit=` (any role): the compensations made, newest first.
-- Not yet: a second factor for admins, restoring a quarantined row as it was (grant a replacement instead), spawning or teleporting
-  online.
+- Not yet: a second factor for admins, restoring a quarantined row as it was (grant a replacement instead), teleporting anywhere
+  online (a GM goes to a help page's place only).
+
+## Live events (SBX-8)
+
+The GM menu online (**Live events**) runs events in the world, for launch and holidays: an orc raid on a town gate, a herald
+calling a race, a fair with stalls and braziers, a prize chest at the finish. Code: `server/src/gm/events.ts` (rules, limits,
+schemas, the prop list), `server/src/gm/eventroutes.ts` (routes), `server/src/world/gmevents.ts` (the realm's events), page
+`src/online.js` (`onGmEventsHtml`, `owGmDecor`). Tests: `tests/server/gm-events.test.ts`.
+
+A point is `x`, `y` in tiles, or left out: where the GM's own character stands (it must be in play, in the event's realm).
+Nothing of an event is saved: a restart ends every event, with its creatures, heralds and props (an event chest is ordinary
+ground and stays).
+
+| Route | Role | What |
+| --- | --- | --- |
+| `GET /api/gm/events` | any | the running events: groups (alive / raised), heralds, props, chests, and the limits |
+| `POST /api/gm/events {name, realm?}` | moderator | start an event (at most 3 at once in a realm); the realm is your character's, or `realm` |
+| `POST /api/gm/events/stop {eventId}` | moderator | everything of the event leaves the world; its chests stay and decay |
+| `POST /api/gm/events/spawn {eventId, type, count, name?, x?, y?, loot?, reason?}` | moderator; with `loot: 'normal'` an admin with a fresh sign-in and a reason | a group of 1-20 creatures of one **existing** species round the point (town ground too, never inside a house), named as you like; at most 60 alive per event. They act like the wild and **drop nothing** unless raised with their loot |
+| `POST /api/gm/events/despawn {eventId, group}` | moderator | the group's living creatures leave without dying |
+| `POST /api/gm/events/herald {eventId, herald?, name?, line, every?, x?, y?}` | moderator | a new herald (a crier, "Name, herald of Event") at the point, or `herald` (h1…) given a new line; it cries the line overhead to those in view, again every `every` seconds (20-900; 0 once). At most 6 |
+| `POST /api/gm/events/herald/remove {eventId, herald}` | moderator | the herald goes |
+| `POST /api/gm/events/decor {eventId, kind, x?, y?}` | moderator | a prop from the town kit (`GM_DECOR`: banners, braziers, torches, stalls, benches, barrels…), drawn by every client in the realm; never a collider. At most 40 |
+| `POST /api/gm/events/decor/remove {eventId, decor}` | moderator | the prop goes |
+| `POST /api/gm/events/chest {eventId, requestId, reason, items: [{itemDef, qty}], name?, x?, y?}` | admin, fresh sign-in | an event chest: new items in a pile at the point (an hour before it decays), one line per kind, the compensations' limits per line (1,000,000 gold, 10,000 of a stack, 20 pieces). At most 10 |
+| `POST /api/gm/hide {on}` | moderator | your own character goes unseen: hidden from players and creatures; walking keeps it, searches (Detecting Hidden, Unveil) do not find it, any act (a blow, a spell, a skill) shows it. Not saved |
+| `POST /api/gm/grant {…, event}` | admin, fresh sign-in | a one-off reward: a compensation (above) whose journal row names the event |
+
+- **The journal.** Whatever an event brings into the world is category `gm_event` (a source): the chest's row (op `gm.chest`)
+  names the GM, the role, the reason and the event, keeps the request id (`gm:<uuid>`) and is written with the realm's ground
+  row that first holds the items; the loot of a group raised with its loot is an ordinary `loot` row with category `gm_event` and
+  the event and the GM in its detail. A chest's request id is applied once (in flight, done in this process, or in the journal);
+  the same id for another chest is 409 `request_id_used`. Event creatures without loot leave empty bodies.
+- **Audit.** Every request is written to `game.audit_events`: `gm.event.start`, `.stop`, `.spawn`, `.despawn`, `.herald`,
+  `.herald_remove`, `.decor`, `.decor_remove`, `.hide`, `.chest_requested`, `.chest`, `.chest_replayed`, and `gm.event.refused`
+  with the code and reason for every refusal; a role without the permission is `gm.forbidden` (403).
+- **Players see** creatures with the name the GM gave them, heralds as criers (folk ids `gmh:<event>:<n>`, lines as `folk {say}`),
+  and props (`welcome.gmdecor`, `combat { k: 'gmdecor', list }`; `shared/protocol.js`).
 
