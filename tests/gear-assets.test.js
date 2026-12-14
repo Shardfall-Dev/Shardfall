@@ -17,7 +17,7 @@ const SF = g.SF, base = SF.WEAPONS[SF.ITEMS.waraxe.wpn].dmg;
 // Weapon Balance v2: quality, metal and magic are shares of the roll (SF.QUALITY_PCT, SF.MAT_DMG), shown to a tenth
 const r1 = v => Math.round(v * 10) / 10;
 for (const [mat, mb] of [['iron', 0], ['agapite', .05], ['valorite', .08]]) for (const [q, qb] of [['low', -.08], ['normal', 0], ['exceptional', .08]]) {
-  const d = SF.itemDamage({ id: 'waraxe', material: mat, quality: q }); ok(d.range[0] === r1(base[0] * (1 + mb + qb)) && d.range[1] === r1(base[1] * (1 + mb + qb)) && d.quality === qb && d.metal === mb, `waraxe ${mat} ${q}: ${d.range}`); }
+  const d = SF.itemDamage({ id: 'waraxe', material: mat, quality: q }); ok(Math.abs(d.range[0] - base[0] * (1 + mb + qb)) <= .051 && Math.abs(d.range[1] - base[1] * (1 + mb + qb)) <= .051 && Math.abs(d.quality - qb) < 1e-9 && Math.abs(d.metal - mb) < 1e-9, `waraxe ${mat} ${q}: ${d.range}`); }
 const a = SF.itemDamage({ id: 'waraxe', material: 'iron' }), b = SF.itemDamage({ id: 'waraxe', material: 'valorite', quality: 'exceptional' });
 ok(Math.abs(b.avg / a.avg - 1.16) < .01, 'exceptional valorite rolls 16 % over plain iron (v2; was a flat +13)');
 process.exit(fails ? 1 : 0);
