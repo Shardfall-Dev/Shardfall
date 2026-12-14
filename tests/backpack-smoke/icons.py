@@ -24,7 +24,8 @@ V107 = 'ore_mithril ingot_mithril bank_note poison_lesser poison_greater poison_
 V108 = ['fn_stool', 'fn_crates', 'fn_bench', 'fn_chair', 'fn_chest', 'fn_barrels', 'fn_table', 'fn_cabinet', 'fn_table_long', 'fn_table_round', 'fn_keg', 'fn_bottle_rack', 'fn_settle', 'fn_pantry', 'fn_desk',
   'fn_bookcase', 'fn_curio', 'fn_bed', 'fn_screen', 'fn_banquet', 'fn_rug_blue', 'fn_rug_red', 'fn_dress_form', 'fn_candelabra', 'fn_mirror']   # SBX-1a: the furniture, cut from its own paintings (tools/furniture/make_icons.py)
 V109 = ['fn_forge', 'fn_anvil', 'fn_workbench', 'fn_alchemy', 'fn_hearth']   # SBX-1b: the home crafting stations
-check(ICONS['version'] == '1.0.9' and N == 326 and all(i in RECT for i in NEW + ['warmace'] + V107 + V108 + V109), 'embedded pack is v1.0.9 with 326 icons (247 + 49 Ludo-painted: ores, poisons, food, tools, maps, hides, jewellery, deeds; + 25 furniture + 5 home stations)', (ICONS['version'], N))
+V110 = re.findall(r"\['(rare_[a-z_]+)'", open(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'src', 'furniture.js'), encoding='utf8').read())   # SBX-9: the rares (SF.RARES.LIST)
+check(len(V110) == 19 and ICONS['version'] == '1.0.10' and N == 345 and all(i in RECT for i in NEW + ['warmace'] + V107 + V108 + V109 + V110), 'embedded pack is v1.0.10 with 345 icons (247 + 49 Ludo-painted: ores, poisons, food, tools, maps, hides, jewellery, deeds; + 25 furniture + 5 home stations + 19 rares)', (ICONS['version'], N, len(V110)))
 
 FILL = """ids => { const S = __SF, P = S.P, SF = S.SF; P.pack.items.length = 0;
   ids.forEach((id, i) => SF.addItem(P.pack, SF.newItem(id, SF.ITEMS[id].stack ? 1 + (i * 37) % 250 : 1), { slots: 999, kg: 1e9 })); }"""

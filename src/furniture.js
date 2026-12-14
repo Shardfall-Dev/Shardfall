@@ -102,6 +102,66 @@ F.stationUser = role => role === 'owner' || role === 'coowner' || role === 'frie
 F.STATION_NO = 'Only the owner, co-owners and friends of this house may work there.';
 /* the keepers who sell the stations (shop role → pieces), the same offline (src/furniture-ui.js) and online (economy.json shops) */
 F.SHOPS = { smith: ['fn_forge', 'fn_anvil'], miner: ['fn_anvil'], carpenter: ['fn_workbench', 'fn_hearth'], workshop: ['fn_workbench', 'fn_hearth'], tinker: ['fn_workbench'], apothecary: ['fn_alchemy'] };
+/* SBX-9: rares (docs/design/RARES.md). Decorations that are never made and never sold by a keeper: they turn up seldom, on a
+   dungeon's boss, on strong creatures anywhere, in a deep dungeon chest, in a dug treasure chest, and in the Hearthwake season on
+   the creatures of the wilds. A rare is a piece of furniture in every other way (F.BY: drawn as itself, turned and nudged, one lock
+   down) and an ordinary item (traded, carried, lost on death, sold on a player vendor at its owner's price), but it has no recipe
+   and no merchant buys it (nosell): it is worth only what another player will give, so it prints no gold. It has no stats and no
+   use in a fight. Its art is a dungeon kit's or the winter kit's own painting (src/envkit-art-*.js). The same rolls run offline
+   (game.js killMon, chestLoot, treasureLoot) and online (server items.ts rollLoot, chests.ts chestLoot, treasure.ts treasureLoot).
+   [id, name, kg, source, facings, flavour]. source: the dungeon whose boss drops it (bell, keep, deep, maw, crypt, wyrm) or winter. */
+const RARE = { VERSION: '1.0.0',
+  /* chances: a boss's kill (one of its own dungeon's rares), a strong creature's (diff 75 up, any dungeon rare), a tier 2 chest, a dug
+     treasure chest by its map's level, a creature of the wilds (diff 20 up) while Hearthwake runs (a winter rare) */
+  CH: { boss: .12, strong: .004, strongDiff: 75, chest: .02, tmap: [0, .02, .03, .05, .07, .1], winter: .008, winterDiff: 20 },
+  BOSS: { bellkeeper: 'bell', false_king: 'keep', hollow_mother: 'deep', gilded_wyrm: 'maw', lich_lord: 'crypt', sorrow_lich: 'crypt', archdaemon: 'wyrm' },
+  LIST: [
+    ['rare_drowned_bell', 'Drowned chapel bell', 30, 'bell', B('sb_bell'), 'Green with the sea. It has not rung since the chapel went under.'],
+    ['rare_brine_lantern', 'Brine-green lantern', 4, 'bell', B('sb_lantern'), 'Its glass is crusted with salt; the light inside never quite goes out.'],
+    ['rare_sea_anchor', 'Sea-worn anchor', 40, 'bell', B('sb_anchor'), 'From a ship nobody remembers the name of.'],
+    ['rare_liar_masks', "Heap of liars' masks", 6, 'keep', B('kp_masks'), "Every face the False King's court ever wore."],
+    ['rare_chess_game', 'Unfinished chess game', 12, 'keep', B('kp_chess'), 'White to move. White has been thinking for a hundred years.'],
+    ['rare_herald_statue', 'Statue of a nameless herald', 45, 'keep', B('kp_statue'), 'The plaque was chiselled off. Someone wanted him forgotten.'],
+    ['rare_deepglow', 'Deepglow crystals', 15, 'deep', B('hd_crystals'), 'Cut from the walls far below Hollowdeep. They glow faintly in the dark.'],
+    ['rare_glowcap', 'Glowcap cluster', 3, 'deep', B('hd_fungus_a'), 'It keeps growing, slowly, wherever it is set down.'],
+    ['rare_last_lantern', "The last miner's lantern", 4, 'deep', B('hd_lantern'), 'Found beside the Hollow Mother. Its owner was not.'],
+    ['rare_gilt_idol', 'Gilded idol', 20, 'maw', B('gm_idol'), 'Gold leaf over cheap stone, as everything in the Maw.'],
+    ['rare_moneylender_scale', "Moneylender's balance", 8, 'maw', B('gm_balance'), 'One pan is always a little heavier than the other.'],
+    ['rare_coiled_serpent', 'Coiled serpent statue', 40, 'maw', B('gm_serpent_statue'), 'Carved by the wyrm-worshippers. Its eyes follow you.'],
+    ['rare_ghostlight', 'Ghostlight lamp', 5, 'crypt', B('sr_ghostlamp'), 'It burns cold and pale, and never needs oil.'],
+    ['rare_grave_angel', 'Weeping grave angel', 50, 'crypt', B('sr_angel'), 'Damp under the eyes, whatever the weather.'],
+    ['rare_mourning_bell', 'Mourning bell', 10, 'crypt', B('sr_funeral_bell'), 'Rung once for every burial at Sorrowstone. It has rung a great deal.'],
+    ['rare_tithe_bowl', 'Empty tithe bowl', 8, 'wyrm', B('wh_tithe_bowl'), 'The Crimson Tithe has no more use for it.'],
+    ['rare_cult_obelisk', 'Toppled cult obelisk', 60, 'wyrm', B('wh_obelisk'), 'Its carvings are best not read aloud.'],
+    ['rare_hw_fir', 'Hearthwake fir', 25, 'winter', [['hw_tree_1'], ['hw_tree_2']], 'A fir dressed for the Hearthwake feast. Its needles never drop.'],
+    ['rare_hw_lantern', 'Wreathed feast lantern', 6, 'winter', [['hw_lantern_1'], ['hw_lantern_2']], 'Hung at the Hearthwake feast, then kept, as the best ones are.']] };
+RARE.BY = {}; RARE.POOL = {};
+for (const [id, n, kg, src, facings, flavor] of RARE.LIST) {
+  RARE.BY[id] = { id, n, src };
+  (RARE.POOL[src] = RARE.POOL[src] || []).push(id);
+  F.BY[id] = { id, n, skill: null, facings, flat: false, anchor: null, station: null, rare: true };
+  SF.ITEMS[id] = { id, n, kg, cat: 'furniture', furn: true, trade: true, nosell: true, rare: true, flavor: flavor + ' (A rare: never made, never sold by a keeper.)' };
+  SF.PRICES[id] = 0;   // no keeper sells it and none buys it (nosell): its worth is whatever a player pays
+}
+RARE.DUNGEON = RARE.LIST.filter(r => r[3] !== 'winter').map(r => r[0]);
+RARE.is = it => !!(it && RARE.BY[typeof it === 'string' ? it : it.id]);
+const pickOf = (l, rng) => l[Math.min(l.length - 1, Math.floor(rng() * l.length))];
+const make = id => SF.newItem(id, 1);
+/* a creature's kill (d: its MON entry, type: its id; winter: Hearthwake runs): a rare item, or null. A boss rolls once for one of its
+   own dungeon's rares; any other creature of diff 75 up rolls for any dungeon rare; while Hearthwake runs a creature of diff 20 up
+   rolls for a winter rare as well. Not for pets, allies, practice creatures or the dead of a robbed pack (the callers' rules). */
+RARE.kill = (type, d, rng, winter) => {
+  if (!d) return null; const C = RARE.CH; let out = null;
+  if (d.boss) { if (rng() < C.boss) out = make(pickOf(RARE.POOL[RARE.BOSS[type]] || RARE.DUNGEON, rng)); }
+  else if ((d.diff || 0) >= C.strongDiff && rng() < C.strong) out = make(pickOf(RARE.DUNGEON, rng));
+  if (!out && winter && (d.diff || 0) >= C.winterDiff && rng() < C.winter) out = make(pickOf(RARE.POOL.winter, rng));
+  return out;
+};
+/* a dungeon chest's lid lifted: tier 2 chests (the deep levels) only */
+RARE.chest = (tier, rng) => (tier >= 2 && rng() < RARE.CH.chest ? make(pickOf(RARE.DUNGEON, rng)) : null);
+/* a dug treasure chest, by its map's level (1-5) */
+RARE.treasure = (lvl, rng) => { const c = RARE.CH.tmap[lvl] || 0; return c > 0 && rng() < c ? make(pickOf(RARE.DUNGEON, rng)) : null; };
+SF.RARES = RARE;
 SF.FURN = F;
 })(typeof globalThis !== 'undefined' ? globalThis : this);
 </script>

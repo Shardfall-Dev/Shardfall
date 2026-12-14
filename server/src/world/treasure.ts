@@ -102,6 +102,7 @@ export function treasureLoot(SF: any, lvl: number, rng: () => number, map: MapMa
   }
   { const xi = SF.MAGIC_LOOT.treasureExtra(lvl, rng); if (xi) items.push(xi); }   // UOR-7 (game.js treasureLoot)
   if (rng() < DROP.again) items.push(map(Math.min(5, lvl + 1)));
+  if (SF.RARES) { const ri = SF.RARES.treasure(lvl, rng); if (ri) items.push(ri); }   // SBX-9 (game.js treasureLoot): a rare decoration in the hoard
   return items;
 }
 

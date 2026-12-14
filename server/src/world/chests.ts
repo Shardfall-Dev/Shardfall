@@ -60,6 +60,7 @@ export function chestLoot(SF: any, tier: number, rng: () => number, map?: (lvl: 
     if (map && rng() < .2) items.push(map(1 + Math.floor(rng() * 2)));   // game.js: newTreasureMap(1 + floor(R() * 2)), 20 in 100
   }
   if (tier >= 1) { const xi = SF.MAGIC_LOOT.chestExtra(tier, rng); if (xi) items.push(xi); }   // UOR-7 (game.js chestLoot): now and then a wand, a charged ring or a magic piece
+  if (SF.RARES) { const ri = SF.RARES.chest(tier, rng); if (ri) items.push(ri); }   // SBX-9 (game.js chestLoot): a deep chest's rare decoration
   return items;
 }
 
