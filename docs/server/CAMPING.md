@@ -33,6 +33,8 @@ Tests: `tests/server/unit/camping.test.ts`.
 3. By your own fire not yet secure: `ph: 'wait', left` (seconds).
 4. With kindling: light a fire. Never inside a dungeon level (`resources.json` `pockets`). The fire takes the first of the
    eight tiles around you that does not block, is not water, holds no station, chest or stair and has nobody standing on it.
+   Where it is raining (SBX-13, `shared/weather.js` `wet` at the wall clock) the kindling will not catch: the answer is
+   `SF_WEATHER.TOO_WET` and nothing is spent.
    One kindling is spent (journaled `camp.light`, a sink), then a Camping check (0-100, it may raise the skill). On a failure
    `ph: 'fail'`; on a success `ph: 'lit', x, y, life, secure`.
 5. With a blade by a tree (within 2 tiles): cut kindling, 1.5 s standing still, one kindling (journaled `kindling`;
@@ -42,7 +44,8 @@ Tests: `tests/server/unit/camping.test.ts`.
 A fire is the realm's: its fire-pit tile (`resources.json` `devices.FP`) reaches everyone as `tiles`, everyone in view hears
 `combat { k: 'campfire', x, y, on, by? }`, and while it burns it is a cooking fire for anyone (`World.stationsOf`, used by
 crafting). Its lighter who stays within `SK.CAMP.range` (4) for `SK.CAMP.secureAfter` (30 s) makes it secure (walking off
-starts the wait again; `ph: 'secure'` once). After `SK.CAMP.life` (120 s) it dies (`ph: 'out'` to the lighter) and the tile
+starts the wait again; `ph: 'secure'` once). After `SK.CAMP.life` (120 s) it dies (`ph: 'out'` to the lighter; after
+`DOUSE_S` (20 s) of rain on it, SBX-13, it goes out early with `ph: 'doused'`) and the tile
 is the ground's own again. Someone else's fire is only a cooking fire to you: with kindling you light your own. Fires are not
 saved: a restart puts them out, as a reload does offline. A realm holds at most 400 burning fires (a bound, not a rule).
 

@@ -261,6 +261,14 @@ Every tailor sells a **disguise kit** (240 gold, five uses), offline and online;
 - Offline, townsfolk who saw a crime know you again only by the face they saw (`src/law.js` `lawFace`).
 - Online: `item { op: 'disguise', item }` / `item { op: 'undisguise' }`; everyone in view sees `look { name, look }`; the name comes from `crypto`, not the combat stream. Your own overhead name and body show the disguise too (also for Veiled Identity).
 - Tests: `tests/server/unit/disguise.test.ts` (8), `tests/magery-smoke/disguise.js` (offline, in the magery smoke job). Security review: no critical; the findings are fixed in this PR.
+## vNEXT — Darker nights, and rain puts out campfires (SBX-13)
+
+Sandbox audit row SBX-13 (`docs/design/SANDBOX_AUDIT_2.md`), design notes in `docs/design/WEATHER_AND_DEEP_SEA.md`.
+
+- **Options → Nights**: Dark (new default), Darkest, or Classic (the old, lighter night). Nights are deeper and bluer; lamps, braziers, torches, lit windows, campfires and spells carry the scene. Only the picture changes: `SIM.lightAt` (creatures' senses, the server) is untouched. `?nights=` forces it; automated browsers keep Classic unless they ask.
+- **No more flat green disc round your character at night or dusk**: the patch round you is a smooth falloff that only thins the dark (Night Sight widens it). Lamp and fire light falls off smoothly and lifts the dark only partly, with a warmer glow, so lit grass reads as lamplight, not daylight. A burning campfire is now a light (offline and online). No per-frame gradients: one more cached sprite.
+- **Rain on campfires**, offline and online with one rule (`SF_WEATHER.douseStep`, `DOUSE_S` 20 s): kindling will not catch where it is raining (none spent), and a burning campfire goes out after 20 s of rain or storm (a shorter shower spares it). Online the lighter hears `gather { k: 'camp', ph: 'doused' }`.
+- Tests: `tests/world-smoke/night_rain.py` (in the world-smoke list) and the SBX-13 cases in `tests/server/unit/camping.test.ts` (which now pins a dry wall clock, so real weather cannot flake it).
 
 ## v0.308 — House deeds sell back for their worth offline
 

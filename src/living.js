@@ -39,21 +39,31 @@ function frameLights(dark, inDun) {
 /* light shapes are drawn once per size and colour and reused every frame (a gradient per light per frame is slow on phones) */
 const LSPR = new Map();
 function lightSprite(kind, RR) {
-  const k = kind + ':' + RR; let c = LSPR.get(k); if (c) return c; c = document.createElement('canvas'); c.width = c.height = RR * 2; const g = c.getContext('2d'), gr = g.createRadialGradient(RR, RR, kind === 'hole' ? RR * .15 : 0, RR, RR, RR);
-  if (kind === 'hole') { gr.addColorStop(0, 'rgba(0,0,0,1)'); gr.addColorStop(.6, 'rgba(0,0,0,.6)'); gr.addColorStop(1, 'rgba(0,0,0,0)'); } else { gr.addColorStop(0, `rgba(${GLOW[kind]},1)`); gr.addColorStop(1, `rgba(${GLOW[kind]},0)`); }
+  const k = kind + ':' + RR; let c = LSPR.get(k); if (c) return c; c = document.createElement('canvas'); c.width = c.height = RR * 2; const g = c.getContext('2d'), gr = g.createRadialGradient(RR, RR, 0, RR, RR, RR);
+  /* SBX-13: holes fall off smoothly (no flat disc with a hard rim). 'hole' is a lamp or fire: clear at its heart. 'eye' is the soft
+     patch round your own character (and wider under Night Sight): it only thins the dark, so the ground under you never shows as a
+     flat daylight disc while the night around it is dark */
+  const hole = kind === 'hole' || kind === 'eye';
+  if (hole) for (let i = 0; i <= 8; i++) { const t = i / 8, f = kind === 'eye' ? Math.pow(1 - t * t, 2) : 1 - t * t * (3 - 2 * t); gr.addColorStop(t, `rgba(0,0,0,${f.toFixed(3)})`); }
+  else { gr.addColorStop(0, `rgba(${GLOW[kind]},1)`); gr.addColorStop(1, `rgba(${GLOW[kind]},0)`); }
   g.fillStyle = gr; g.fillRect(0, 0, RR * 2, RR * 2); LSPR.set(k, c); return c;
 }
 function drawLight(LW, LH, camX, camY) {
-  const L = lightNow(); if (L.dark <= .02) return; const inDun = !!L.dungeon, dk = L.dark, c = L.col;
+  /* SBX-13: the night as drawn comes from Options → Nights (src/weather.js nightLook): Classic is the old overlay, Dark (the default)
+     and Darkest deepen it. Only the picture changes: the light the world's rules use (SIM.lightAt, creatures' senses) is untouched */
+  const L0 = lightNow(), L = typeof nightLook === 'function' ? nightLook(L0) : L0; if (L.dark <= .02) return; const inDun = !!L.dungeon, dk = L.dark, c = L.col;
   /* the darkness and its soft holes are drawn at 1/LIGHT_Q of the back buffer's resolution and scaled up smoothly (performance pass:
      the holes are radial gradients, so a quarter of the pixels looks the same and costs a quarter of the fill) */
   const LQ = LIGHT_Q, lw = lc.width, lh = lc.height;
   lctx.globalCompositeOperation = 'source-over'; lctx.clearRect(0, 0, lw, lh); lctx.fillStyle = `rgba(${c[0]},${c[1]},${c[2]},${dk})`; lctx.fillRect(0, 0, lw, lh); lctx.globalCompositeOperation = 'destination-out';
-  const lights = frameLights(dk, inDun), vis = [];
-  const hole = (wx, wy, r) => { const q = pxOf(wx, wy), X = q[0] - camX, Y = q[1] - 24 - camY, RR = Math.round(r * HW * 1.25); if (X < -RR || Y < -RR || X > LW + RR || Y > LH + RR) return false; const Rq = Math.max(1, Math.round(RR / LQ)); lctx.drawImage(lightSprite('hole', Rq), Math.round(X / LQ - Rq), Math.round(Y / LQ - Rq)); return true; };
-  hole(P.x, P.y, nightSight() ? 8 : 4.5); for (const l of lights) if (hole(l[0], l[1], l[2])) vis.push(l);
+  const lights = frameLights(L0.dark, inDun), vis = [];
+  for (const s of STATIONS) if (s.camp) lights.push([s.x + .5, s.y + .5, 5.5, 'fire']);   // SBX-13: a campfire lights the camp round it (offline and online)
+  const hole = (wx, wy, r, kind, a) => { const q = pxOf(wx, wy), X = q[0] - camX, Y = q[1] - 24 - camY, RR = Math.round(r * HW * 1.25); if (X < -RR || Y < -RR || X > LW + RR || Y > LH + RR) return false; const Rq = Math.max(1, Math.round(RR / LQ)); if (a !== undefined) lctx.globalAlpha = a; lctx.drawImage(lightSprite(kind || 'hole', Rq), Math.round(X / LQ - Rq), Math.round(Y / LQ - Rq)); lctx.globalAlpha = 1; return true; };
+  const eye = typeof nightEye === 'function' ? nightEye(nightSight()) : { r: nightSight() ? 8 : 4.5, a: 1 };
+  const lamp = typeof nightLamp === 'function' ? nightLamp() : { hole: 1, glow: 1 };
+  hole(P.x, P.y, eye.r, 'eye', eye.a); for (const l of lights) if (hole(l[0], l[1], l[2], 'hole', lamp.hole < 1 ? lamp.hole : undefined)) vis.push(l);
   ctx.setTransform(1, 0, 0, 1, 0, 0); if (LQ === 1) ctx.drawImage(lc, 0, 0); else { const sm = ctx.imageSmoothingEnabled; ctx.imageSmoothingEnabled = true; ctx.drawImage(lc, 0, 0, lw * LQ, lh * LQ); ctx.imageSmoothingEnabled = sm; }
-  const k = Math.min(1, dk / .62) * .32; if (k < .02) return;                     // a warm glow around fires and lamps, stronger the darker it is
+  const k = Math.min(.6, Math.min(1, dk / .62) * .32 * lamp.glow); if (k < .02) return;                     // a warm glow around fires and lamps, stronger the darker it is
   ctx.save(); ctx.globalCompositeOperation = 'lighter';
   ctx.globalAlpha = k; for (const [wx, wy, r, kind] of vis) { const q = pxOf(wx, wy), X = q[0] - camX, Y = q[1] - 24 - camY, RR = Math.round(r * HW * .9); ctx.drawImage(lightSprite(kind, RR), Math.round(X - RR), Math.round(Y - RR)); }
   ctx.restore();

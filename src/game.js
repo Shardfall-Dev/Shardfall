@@ -2266,6 +2266,7 @@ function lightKindling() {
   if (levelAt(Math.floor(P.x), Math.floor(P.y))) return log('You cannot light a fire here.', '#ffb070');
   const spot = [[1, 0], [0, 1], [-1, 0], [0, -1], [1, 1], [-1, 1], [1, -1], [-1, -1]].map(([dx, dy]) => [Math.floor(P.x) + dx, Math.floor(P.y) + dy]).find(([x, y]) => !BLK[tAt(x, y)] && tAt(x, y) !== T.WA && !STATIONS.some(s => s.x === x && s.y === y) && !CHESTS.has(y * W + x));
   if (!spot) return log('There is no room for a fire here.', '#ffb070'); const [fx, fy] = spot;
+  if (campWet(fx, fy)) return log(SF_WEATHER.TOO_WET, '#a8c4e0');   // SBX-13: kindling will not catch in the rain (no kindling spent)
   useAbilityReveal('camp'); SF.removeQty(P.pack, 'kindling', 1);
   if (!skillCheck('camping', 0, 100)) return log('You fail to ignite the campfire.', '#a8a8a8');
   const c = { x: fx + .5, y: fy + .5, t0: GT, until: GT + SKD.CAMP.life, secureAt: GT + SKD.CAMP.secureAfter, under: tAt(fx, fy), st: { k: 'fire', x: fx, y: fy, camp: true } };
@@ -2273,11 +2274,15 @@ function lightKindling() {
   questEvent({ type: 'camp', op: 'lit' }); log('The kindling catches. You can cook here; stay close and the camp will be secure.', '#ffd090');
 }
 function makeCamp(c) { P.camp = { x: P.x, y: P.y, at: GT }; questEvent({ type: 'camp', op: 'made' }); save(); log('You feel it would be safe to rest here. You make camp; the game is saved and you will wake here.', '#9fd0ff'); }
+/* SBX-13: is it raining on this tile (shared/weather.js wet; src/weather.js wxAt, which has no weather in sealed pockets)? */
+function campWet(x, y) { return typeof wxAt === 'function' && SF_WEATHER.wet(wxAt(x + .5, y + .5)); }
 function campTick() {
   for (let i = CAMPS.length - 1; i >= 0; i--) { const c = CAMPS[i];
+    const dw = SF_WEATHER.douseStep(typeof wxAt === 'function' ? wxAt(c.x, c.y) : null, c.wetSince, GT); c.wetSince = dw.wetSince;   // SBX-13: rain puts the fire out
+    if (dw.out) { c.until = GT - 1; c.doused = true; }
     if (Math.hypot(c.x - P.x, c.y - P.y) > SKD.CAMP.range && c.secureAt > GT) c.secureAt = GT + SKD.CAMP.secureAfter;   // you must stay by it for the camp to become secure
     if (!c.said && c.secureAt <= GT && Math.hypot(c.x - P.x, c.y - P.y) <= SKD.CAMP.range) { c.said = 1; log('Your camp is now secure.', '#9fd0ff'); }
-    if (GT > c.until) { CAMPS.splice(i, 1); const k = STATIONS.indexOf(c.st); if (k >= 0) STATIONS.splice(k, 1); if (tAt(c.st.x, c.st.y) === T.FP) tSet(c.st.x, c.st.y, c.under); log('Your campfire dies down.', '#a8a8a8'); } }
+    if (GT > c.until) { CAMPS.splice(i, 1); const k = STATIONS.indexOf(c.st); if (k >= 0) STATIONS.splice(k, 1); if (tAt(c.st.x, c.st.y) === T.FP) tSet(c.st.x, c.st.y, c.under); log(c.doused ? SF_WEATHER.DOUSED : 'Your campfire dies down.', '#a8a8a8'); } }
 }
 /* ---- Cartography: drawing maps is crafting (station: anywhere, a mapmaker's pen); treasure maps decode, then you dig ---- */
 ITEM_SKILL.decode = it => {
