@@ -12962,6 +12962,7 @@ function drawLight(LW, LH, camX, camY) {
 /* ---------- navigation (§14): walkable tiles, A* in budgeted slices, a travel graph for long journeys ---------- */
 const NAV = { walk: null, graph: null, jobs: [], low: [], lowBudget: 800, cache: SIM.newLRU(256), epoch: 0, budget: 3000, spent: 0, searches: 0, failed: 0, hits: 0 };
 const NAV_R = .26;   // the same body radius canStand uses
+const NAV_BIG = { pad: 130, maxNodes: 200000, low: true };   // a leg's second, wider search (navStep), in the background lane
 function staticCol(x, y, r) { const a = ECOL.get(Math.floor(y) * W + Math.floor(x)); if (a) for (const c of a) if (x + r > c[0] && x - r < c[2] && y + r > c[1] && y - r < c[3]) return true; return false; }
 /* can an actor stand at this tile's centre, ignoring doors (they change) — cached per tile */
 function navStatic(x, y) {
@@ -13086,11 +13087,14 @@ function navTo(e, gx, gy, o) {
   else {
     const G = navGraph();   // built on first long journey only: short trips (creatures going home, packs) never pay for it
     const lvl = n => navLevel(n.x, n.y), ls = navLevel(e.x, e.y), lg = navLevel(gx, gy);
-    const a = G.nearest(e.x, e.y, n => lvl(n) === ls), b = G.nearest(gx, gy, n => lvl(n) === lg), r = a && b && G.route(a.id, b.id);
+    /* 2026-12-14: a journey on open ground joins the graph at the nearest place that is not a stair (a house stair's foot sent a
+       pilgrim north of Abeerdoom indoors and up a floor first); on a dungeon level or an upper floor the stairs are the way */
+    const entry = (l, n) => lvl(n) === l && (l !== 0 || n.kind !== 'stair');
+    const a = G.nearest(e.x, e.y, n => entry(ls, n)) || G.nearest(e.x, e.y, n => lvl(n) === ls), b = G.nearest(gx, gy, n => entry(lg, n)) || G.nearest(gx, gy, n => lvl(n) === lg), r = a && b && G.route(a.id, b.id);
     if (!r) { e.nav = { state: 'failed', reason: 'no route', goal: { x: gx, y: gy, name: o.name }, o }; return e.nav; }
     legs.push({ kind: 'walk', x: a.x, y: a.y }); for (const l of r.legs) { const t = G.node(l.to); legs.push(l.kind === 'travel' ? { kind: 'travel', x: t.x, y: t.y, via: l.via } : { kind: 'walk', x: t.x, y: t.y }); } legs.push({ kind: 'walk', x: gx, y: gy });
   }
-  e.nav = { state: 'moving', goal: { x: gx, y: gy, name: o.name }, o, legs, li: 0, wp: null, wi: 0, job: null, prog: { t: GT, x: e.x, y: e.y, d: Infinity }, stuck: 0, retries: 0, opened: [], t0: GT };
+  e.nav = { state: 'moving', goal: { x: gx, y: gy, name: o.name }, o, legs, li: 0, graph: !near, wp: null, wi: 0, job: null, prog: { t: GT, x: e.x, y: e.y, d: Infinity }, stuck: 0, retries: 0, opened: [], t0: GT };
   return e.nav;
 }
 function navFail(e, reason) { const n = e.nav; n.state = 'failed'; n.reason = reason; e.speed = 0; navCloseDoors(e, 1); }
@@ -13104,13 +13108,20 @@ function navStep(e, dt) {
   const leg = n.legs[n.li]; if (!leg) { n.state = 'done'; e.speed = 0; navCloseDoors(e, 1); return; }
   if (leg.kind === 'travel') { e.x = leg.x; e.y = leg.y; if (leg.via !== 'stairs') { for (const [ox, oy] of [[0, 2.7], [2.7, 0], [-2.7, 0], [0, -2.7]]) if (canStand(e, leg.x + ox, leg.y + oy)) { e.x = leg.x + ox; e.y = leg.y + oy; break; } } n.li++; n.wp = null; n.prog = { t: GT, x: e.x, y: e.y, d: Infinity }; return; }
   if (!n.wp) {
-    if (!n.job) { n.job = navRequest(Math.floor(e.x), Math.floor(e.y), Math.floor(leg.x), Math.floor(leg.y), n.o, n.retries > 0); n.job.e = e; n.job.nav = n; }   // its owner: dropped from the queue once nobody waits for it (navTick)
-    if (n.job.status === 'running') { e.speed = 0; if (GT - n.prog.t > (n.o.low ? 30 : 8)) return navFail(e, 'timeout'); return; }
-    if (n.job.status === 'failed') { if (n.retries++ < 1) { n.job = null; return; } return navFail(e, n.job.reason); }
+    if (!n.job) { n.job = navRequest(Math.floor(e.x), Math.floor(e.y), Math.floor(leg.x), Math.floor(leg.y), n.big ? Object.assign({}, n.o, NAV_BIG, { pad: Math.max(NAV_BIG.pad, n.o.pad || 0), maxNodes: Math.max(NAV_BIG.maxNodes, n.o.maxNodes || 0) }) : n.o, n.retries > 0); n.job.e = e; n.job.nav = n; }   // its owner: dropped from the queue once nobody waits for it (navTick)
+    if (n.job.status === 'running') { e.speed = 0; if (GT - n.prog.t > (n.o.low || n.big ? 30 : 8)) return navFail(e, 'timeout'); return; }
+    if (n.job.status === 'failed') {
+      /* 2026-12-14 (owner: "pathfinding in general must be bugged"): a leg the local search cannot finish is not given up at once.
+         The second try searches a wider box (NAV_BIG: round a river bend, a long fence or a town wall the 40-tile box cut off), and
+         a journey on the travel graph whose way onto the graph is cut off (its nearest road point across a river or inside a
+         fenced yard) walks to the goal on one wide search instead */
+      if (n.job.reason === 'unreachable' && !n.big) { n.big = true; n.retries++; n.job = null; n.prog.t = GT; NAV.widened = (NAV.widened || 0) + 1; return; }
+      if (n.graph && n.li === 0 && !n.direct) { n.direct = true; n.legs = [{ kind: 'walk', x: n.goal.x, y: n.goal.y }]; n.big = true; n.retries = 1; n.job = null; n.prog.t = GT; NAV.direct = (NAV.direct || 0) + 1; return; }
+      if (n.retries++ < 1) { n.job = null; return; } return navFail(e, n.job.reason); }
     n.wp = n.job.path.map(([x, y]) => [x + .5, y + .5]); if (n.li === n.legs.length - 1 && canStand(e, leg.x, leg.y)) n.wp[n.wp.length - 1] = [leg.x, leg.y];   // the exact goal only if one can stand there
     n.wi = 1; n.job = null; n.prog = { t: GT, x: e.x, y: e.y, d: Infinity };
   }
-  if (n.wi >= n.wp.length) { n.li++; n.wp = null; n.stuck = 0; n.retries = 0; n.replans = 0; n.replanD = undefined; if (n.li >= n.legs.length) { n.state = 'done'; e.speed = 0; navCloseDoors(e, 1); } return; }
+  if (n.wi >= n.wp.length) { n.li++; n.wp = null; n.stuck = 0; n.retries = 0; n.big = false; n.replans = 0; n.replanD = undefined; if (n.li >= n.legs.length) { n.state = 'done'; e.speed = 0; navCloseDoors(e, 1); } return; }
   const [tx, ty] = n.wp[n.wi], dx = tx - e.x, dy = ty - e.y, l = Math.hypot(dx, dy);
   { const soft = SOFT[tAt(Math.floor(tx), Math.floor(ty))];
     if (l < (soft ? soft + NAV_R + .1 : .35)) {   // v0.53: a path may run through a tree's tile, but its trunk keeps a body .46 m from the centre: close enough counts
@@ -13119,7 +13130,7 @@ function navStep(e, dt) {
          clipped the corner it was meant to round (the east wall of Mynoc's drill yard, a fence gap north of it, the outlaw camp's
          palisade), slid away along the wall, planned again, walked back and clipped it again, for game hours (the soak's
          "stands in the same spot"). */
-      const nx = n.wp[n.wi + 1]; if (soft || l < .05 || !nx || segFree(e.x, e.y, nx[0], nx[1], n.o.doors)) { n.wi++; return; } } }
+      const nx = n.wp[n.wi + 1]; if (soft || l < .05 || !nx || segFree(e.x, e.y, nx[0], nx[1], n.o.doors)) { n.wi++; n.prog = { t: GT, x: e.x, y: e.y, d: Infinity }; n.stuck = 0; return; } } }   // 2026-12-14: progress to the next waypoint is measured afresh (against the last one's distance, every corner counted as a stuck check)
   { const d = nearDoorTo(e, 1.2); if (d && (n.doorWait || 0) < 1.2 && doorTaken(e, d)) { n.doorWait = (n.doorWait || 0) + dt; e.speed = 0; return; } if (!d) n.doorWait = 0; }   // one at a time through a doorway (§14 crowding)
   if (n.o.doors) { const d = nearDoorTo(e, 1.4); if (d && !d.open && !d.house) {   /* MP-08h-08: never a player's house door */ setDoor(d, true); n.opened.push(d); sndAt('door.' + d.mat + '.open', { x: d.x + .1, y: d.y }, { key: 'door' + d.key }); } }
   const s = Math.min(l, n.o.speed * MOVE_SCALE * dt), mv = moveSplit(e, dx / l * s, dy / l * s);
@@ -17325,7 +17336,7 @@ function expDev() {
    it all out. */
 const RL = SF_ROADLIFE;
 const RLG = { on: !/[?&#]roadlife=off\b/.test(location.search + location.hash), bards: [], criers: [], enc: [], rolled: new Map(), roads: {}, jobs: [], grid: null,
-  news: [], bus: null, unsub: [], thinkAt: 0, stats: { rolls: 0, encounters: 0, people: 0, beasts: 0, gone: 0, calls: 0, songs: 0, news: 0 } };
+  news: [], bus: null, unsub: [], thinkAt: 0, hold: false /* tests: encounters never leave */, stats: { rolls: 0, encounters: 0, people: 0, beasts: 0, gone: 0, calls: 0, songs: 0, news: 0 } };
 const RL_TOWNS = ['abeerdoom', 'mynoc', 'vespar', 'skara', 'moonglen', 'quay', 'southwatch'];
 function rlTownName(id) { if (id === 'quay') return 'the Quay'; const s = SHRINES.find(o => o.id === id); return s ? s.n.replace(/ shrine$/, '') : id; }
 const rlAbsH = () => RL.absHours(WS.clock.dayAt(GT), WS.clock.hourAt(GT));
@@ -17495,24 +17506,40 @@ const rlSeen = e => P && Math.hypot(P.x - e.x, P.y - e.y) < 30;
 function rlEncTick(E, dt) {
   const alive = E.members.filter(e => !e.gone && !e.dead && !e.npcDead && e.hp > 0); E.members = alive;
   const over = GT - E.t0 > RL.ENC.life, far = alive.every(e => !P || Math.hypot(P.x - e.x, P.y - e.y) > 90);
-  if (!alive.length || ((over || far) && !alive.some(rlSeen) && !alive.some(e => e.target === P || e.state === 'stalk' || e.state === 'tele'))) {
+  if (!alive.length || (!RLG.hold && (over || far) && !alive.some(rlSeen) && !alive.some(e => e.target === P || e.state === 'stalk' || e.state === 'tele'))) {
     for (const e of alive) rmEnt(e); RLG.stats.gone++; return false;
   }
   const lead = alive[0];
   if (E.kind === 'bandits' && !E.shout && P && Math.hypot(P.x - lead.x, P.y - lead.y) < 12) { E.shout = true; say(lead, RL.pickOf(RL.BANDIT_LINES, E.seed), 3); }
   for (const e of alive) {
-    if (e.kind !== 'npc' || e.downed) continue;
+    if (e.kind !== 'npc') continue; if (e.downed) { if (e.nav) { e.nav = null; e.speed = 0; } continue; }   // knocked down: no walking on
     const near = P && !P.ghost && Math.hypot(P.x - e.x, P.y - e.y);
     if (E.kind === 'lost' && !E.walk && near < 6) { E.walk = true; if (E.town) { const G = lifeTownGeo(E.town); E.goal = { x: G.market.x, y: G.market.y }; } }
     const k = Math.floor(GT / RL.ENC.every) + e.rl.i * 3;
     if (near < RL.ENC.hear && k !== e.rl.said && (e.rl.i === 0 || k % 2)) { e.rl.said = k; const n = RLG.news[RLG.news.length - 1];
       say(e, RL.personLine(e.rl.tag, Math.floor(GT / RL.ENC.every), E.seed + e.rl.i, { town: rlTownName(E.town), rumour: n ? RL.newsLine(n, rlTownName).replace(/^Hear ye! /, '') : 'Wolves are thick this year, they say.' }), 4); }
-    if (E.walk && E.goal && !(e.hitT && GT - e.hitT < 6)) {
-      const s = SF.WALK * .45 * MOVE_SCALE * dt, q = RL.stepToward((x, y) => canStand(e, x, y), e.x, e.y, E.goal.x + (e.rl.i % 2 ? .9 : -.9) * e.rl.i, E.goal.y + .7 * e.rl.i, s);
-      if (q) { updateFacing(e, q[0] - e.x, q[1] - e.y); e.speed = Math.hypot(q[0] - e.x, q[1] - e.y) / Math.max(dt, 1e-6); e.x = q[0]; e.y = q[1]; } else e.speed = 0;
-    } else e.speed = 0;
+    rlWalk(e, E);
   }
   return true;
+}
+/* a passer-by's walk to the shrine or market: on the navigator (navTo, its legs stepped by townTick through the civilian controller),
+   not straight at the goal. 2026-12-14 (owner's report): walking straight with a 45° or 90° sidestep, pilgrims bound for Abeerdoom's
+   shrine pressed against the cemetery's iron fence, and any wall, river or building between them and the goal held them for good.
+   Struck, they stop for a moment (6 s); a walk that fails is tried again after RL_RETRY s, and after RL_TRIES failures they stand
+   where they are (they leave once nobody sees them). */
+const RL_RETRY = 8, RL_TRIES = 3, RL_DIRECT = 320;
+function rlWalk(e, E) {
+  const r = e.rl, hit = e.hitT && GT - e.hitT < 6;
+  if (!E.walk || !E.goal || hit || r.tries >= RL_TRIES) { if (e.nav && e.nav.rl) { e.nav = null; e.speed = 0; } if (!e.nav) e.speed = 0; return; }
+  const gx = E.goal.x + (r.i % 2 ? .9 : -.9) * r.i, gy = E.goal.y + .7 * r.i, n = e.nav;
+  if (n && n.rl && n.state === 'moving' && n.goal.x === gx && n.goal.y === gy) return;   // under way (townTick steps it)
+  if (n && n.rl && n.state === 'done' && n.goal.x === gx && n.goal.y === gy) { e.speed = 0; return; }   // there
+  if (n && n.rl && n.state === 'failed') { r.tries = (r.tries || 0) + 1; r.why = n.reason; r.retryAt = GT + RL_RETRY; e.nav = null; RLG.stats.navFailed = (RLG.stats.navFailed || 0) + 1; }
+  if (GT < (r.retryAt || 0)) { e.speed = 0; return; }
+  /* within RL_DIRECT m one wide search in the background lane (the travel graph's moongates and ferries are no pilgrim's way into
+     the town they can see); further, or if that fails, the travel graph */
+  const far = Math.hypot(gx - e.x, gy - e.y) > RL_DIRECT || r.tries > 0;
+  navTo(e, gx, gy, far ? { speed: SF.WALK * .45, name: E.kind === 'pilgrims' ? 'shrine' : 'market' } : { direct: true, pad: 130, maxNodes: 300000, low: true, speed: SF.WALK * .45, name: E.kind === 'pilgrims' ? 'shrine' : 'market' }).rl = true;
 }
 /* one step of the whole: the roads' searches, the bards and criers, once a second the encounter roll and the news */
 function rlTick(dt) {

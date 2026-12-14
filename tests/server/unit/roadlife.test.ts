@@ -159,3 +159,17 @@ test('a character who stands still has at most ROAD.cap encounters about them, a
   assert.ok(rl.stats.encounters >= ROAD.cap, 'encounters came: ' + rl.stats.encounters);
   assert.ok(most <= ROAD.cap && rl.enc.length <= ROAD.cap, `at most ${ROAD.cap} about them (most ${most}, ${rl.enc.length} in the realm)`);
 });
+
+test('the passers-by walk on a path, not straight: pilgrims in and round Abeerdoom\'s cemetery reach the shrine (owner\'s report 2026-12-14)', () => {
+  /* walking straight with a sidestep (RL.stepToward) they pressed against the cemetery's iron fence for good */
+  const W0 = world(11); W0.w.openRealm('realm'); const rl = roadOf(W0.w), shrine = RD.towns.abeerdoom.shrine, me = join(W0.w, 320, 840);
+  const starts: Spot2[] = [[298, 814], [330, 860], [324, 800], [286, 840]], wd = W0.w.worldOf('realm');
+  const E = rl.start({ kind: 'pilgrims', seed: 'fence', ang: 0, people: { role: 'pilgrim', tag: 'pilgrim', names: starts.map((_, i) => 'Brother ' + i) } } as any, { x: 320, y: 840 })!;
+  assert.ok(E && E.members.length === starts.length); E.town = 'abeerdoom'; E.goal = shrine; E.walk = true;
+  E.members.forEach((m, i) => { assert.ok(COL.canStand(wd, starts[i][0], starts[i][1]), 'start ' + starts[i]); m.f!.s.x = starts[i][0]; m.f!.s.y = starts[i][1]; });
+  const goalOf = (i: number) => [shrine[0] + (i % 2 ? .9 : -.9) * i, shrine[1] + .7 * i];
+  for (let k = 0; k < 20 * 300; k++) { E.t0 = W0.c.t; const f = E.members[0].f!; me.s.x = f.s.x + 2; me.s.y = f.s.y; W0.w.step(); W0.setMs(W0.c.t + 50); }
+  E.members.forEach((m, i) => { const g = goalOf(i), d = Math.hypot(m.f!.s.x - g[0], m.f!.s.y - g[1]); assert.ok(d < 4, `pilgrim ${i} from ${starts[i]} is ${d.toFixed(1)} m from the shrine (at ${m.f!.s.x.toFixed(1)}, ${m.f!.s.y.toFixed(1)})`); });
+  assert.ok(rl.stats.searches > 0, 'they searched for a way');
+});
+type Spot2 = [number, number];
