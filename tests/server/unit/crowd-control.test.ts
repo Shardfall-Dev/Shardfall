@@ -1,6 +1,7 @@
 /* QA III (issue #506) QA-021, QA-022, QA-023: crowd control online, held to the Magery brief (docs/magery/Magery_Brief.txt, "Bind
    duration ..."): a bind breaks on any positive damage, shared control immunity (MG.CONTROL_IMMUNE) begins when a bind is removed, a
-   Wall of Paralysis binds subject to that immunity, and a player can still act while rooted. A Paralyzing Blow is a weapon hold
+   Wall of Paralysis binds subject to that immunity, and a player can still act while rooted. No refresh while bound (2026-12-14,
+   docs/STANDING_DECISIONS.md): a bind or wall on someone already bound does nothing. A Paralyzing Blow is a weapon hold
    (src/procs.js, shared diminishing returns) that a wound does not break, as offline (game.js damagePlayer / damageMon pinHold).
    Offline parity was measured in the browser build with tests/magery-smoke/control.js. */
 import test from 'node:test';
@@ -123,12 +124,13 @@ test('QA-022: a wound breaks a bind on a creature (offline damageMon)', () => {
   bindOn(w, a, c.nid); assert.ok(!(c.rootUntil! > p.now), 'immune after the break');
 });
 
-test('QA-022: an unharmed target can be kept bound by refreshing before it expires (documented: "a bind still running is refreshed")', () => {
-  const { w, a, b } = scene(); let free = 0;
-  bindOn(w, a, b.nid);
-  for (let k = 0; k < 10; k++) { steps(w, 30); if (!rooted(w, b)) free++; bindOn(w, a, b.nid); }   // 1.5 s apart, as fast as the cast + recovery allows
-  assert.equal(free, 0, 'held throughout while nobody harms him');
-  (w as any).damagePlayer(b, 1, 'Ilse', a); assert.equal(rooted(w, b), false, 'the first wound ends the chain');
+test('QA-022: no refresh while bound: a second bind does nothing, so the immunity follows the first bind however many casters take part', () => {
+  const { w, out, a, b } = scene(); const c = join(w, 'Cato', a.s.x, a.s.y - 2); w.lawOf('realm').crime('Brann', w.now, 'test');
+  bindOn(w, a, b.nid); const end = b.rootUntil!; steps(w, 20);
+  bindOn(w, c, b.nid); const ev = binds(out, b.nid).pop(); assert.equal(ev.held, true, 'already bound'); assert.equal(ev.bound, 0); assert.equal(b.rootUntil, end, 'not extended');
+  wallAt(w, c, b.s.x, b.s.y); steps(w, 2); assert.equal(fieldhits(out, b.nid).pop().held, true, 'a wall does not extend it either');
+  untilFree(w, b); w.step(); bindOn(w, a, b.nid); assert.equal(binds(out, b.nid).pop().immune, true, 'then the immunity');
+  let held = 0; for (let k = 0; k < 40; k++) { if (rooted(w, b)) held++; w.step(); } assert.equal(held, 0, 'free for the immunity');
 });
 
 test('QA-021: Blink Step is a tactical action, not travel: allowed while rooted by any source and while overweight, refused to a ghost', () => {

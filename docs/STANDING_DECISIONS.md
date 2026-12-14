@@ -120,3 +120,15 @@ Asked (sandbox audit 2, `docs/design/SANDBOX_AUDIT_2.md`, open call 3) whether o
 - Every character may snoop and steal from other characters, offline and online, with no thieves' guild or any other membership. Never add a guild gate to stealing.
 - The rest stays as built (`docs/server/THEFT.md`, `src/game.js` `stealStart`): Greenhands may not steal and nobody steals from a Greenhand; at most 10 stones, only the backpack's top level, never worn items, sub-containers or the bank; a thief caught in the act is revealed and, against a character or townsperson, commits a crime (grey for two minutes, guards and witnesses react: `docs/design/PVP_LAW.md`).
 - A disguise kit (SBX-6) may still come later, as a tool, not a gate.
+
+## No refresh while bound (2026-12-14, taken under the standing rule, easy to change)
+QA III (issue #506, QA-022) measured that a Paralyzing Bind or Wall of Paralysis cast on someone still bound refreshed the hold, so the
+6 s control immunity never started: one GM mage held an unharmed Resisting Spells 0 target 15.65 s, two mages 35 s, four casters 58.5 of
+60 s (`tools/combat/control_chain.ts`, 2,000 seeded fights per row). The thread asked Asmax on a decision card and recommended "Yes, no
+refresh while bound"; the coordinator took that recommendation under Asmax's standing rule to take recommended options ("keep the UO
+spirit"). If Asmax answers the card differently, his answer wins.
+- A bind (spell or wall) on someone already bound does nothing (`bindCast` answers `held`, offline `bindActor` / the wall show
+  "already bound"); the 6 s immunity follows the first bind however many casters take part. Longest hold now 2.0 s (3.0 s with a
+  Paralyzing Blow), at any group size.
+- Unchanged: a wound breaks a bind and starts the immunity; a Paralyzing Blow keeps its own diminishing returns; a rooted player can
+  still cast, Blink Step included. To undo: restore the refresh in `server/src/world/magic.ts` `bindCast` and `src/magic.js` `bindActor` / `fieldTick`.

@@ -1,4 +1,4 @@
-// QA III (#506) QA-021/022/023 offline: a wound breaks a bind and the 6 s control immunity follows; a refreshed bind extends; a Wall of
+// QA III (#506) QA-021/022/023 offline: a wound breaks a bind and the 6 s control immunity follows; a second bind on the bound does nothing; a Wall of
 // Paralysis honours the immunity; Blink Step lands while rooted (spell bind, a held Blink) and while overweight (docs/magery/Magery_Brief.txt:
 // "Blink is a short tactical action", outside the travel rules); Recall's travel check refuses a rooted caster. The online twin is
 // tests/server/unit/crowd-control.test.ts.
@@ -20,8 +20,8 @@
   // 1. a blow breaks a spell bind on a creature, and immunity follows
   { const b = add('boar', 3, 0, 300); cast('magery.38', b); const bound = b.rooted > S.GT; S.damageMon(b, 5, P, 'phys'); const after = b.rooted > S.GT; step(.1);
     out.mobDamageBreaks = { bound, rootedAfterHit: after, immuneAfter: !!(b.mg && b.mg.ctlImmune > S.GT) }; rm(b); }
-  // 2. a bind cast on a creature still bound replaces the end (refresh)
-  { const b = add('boar', 3, 0, 300); cast('magery.38', b); const end1 = b.rooted; step(1); cast('magery.38', b); out.mobRefresh = { end1: r2(end1 - S.GT), end2: r2(b.rooted - S.GT), refreshed: b.rooted > end1 }; rm(b); }
+  // 2. no refresh while bound: a bind cast on a creature still bound does not extend it (docs/STANDING_DECISIONS.md 2026-12-14)
+  { const b = add('boar', 3, 0, 300); cast('magery.38', b); const end1 = b.rooted; step(1); cast('magery.38', b); out.mobSecondBind = { end1: r2(end1 - S.GT), end2: r2(b.rooted - S.GT), extended: b.rooted > end1 + 1e-9 }; rm(b); }
   // 3. self bind, then a blow on the player
   { P.mg && (P.mg.ctlImmune = 0); cast('magery.38', P); const bound = P.rooted > S.GT, dur = r2(P.rooted - S.GT); S.damagePlayer(3, null, 'phys'); const after = P.rooted > S.GT; step(.1);
     out.selfDamageBreaks = { bound, dur, rootedAfterHit: after, immuneAfter: !!(P.mg && P.mg.ctlImmune > S.GT) }; P.hp = SF.maxHp(P); step(6.2); }

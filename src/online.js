@@ -1837,6 +1837,7 @@ function owMagicEvent(p, a, t) {   // what everyone in view sees: the chant, a f
   if (p.k === 'spell' && p.bound !== undefined) {
     if (!t) return; try { if (sp) spellSnd(sp, t); } catch (e) { }
     if (t.kind === 'mon' && a === P) t.nameUntil = GT + 3;
+    if (p.held) { floater(t.x, t.y, 'already bound', '#c8c8c8'); return; }   // QA III #506: no refresh while bound
     if (p.immune || !(p.bound > 0)) { floater(t.x, t.y, 'immune', '#c8c8c8'); if (a === P && t !== P) log(`${t.name} cannot be bound right now.`); return; }
     t.rooted = GT + p.bound; t.pinHold = GT + p.bound; floater(t.x, t.y, 'bound', '#5fe0d0'); if (t === P) log('Teal bands pin your feet!', '#5fe0d0');
     return;

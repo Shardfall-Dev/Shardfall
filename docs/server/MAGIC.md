@@ -288,7 +288,8 @@ drawn adds no stow delay online yet.
 - **Paralyzing Bind** (`control`, yourself or a creature): `MG.bindDuration` (2 s on a character, 4 + 0.08 M on a creature, both
   shortened by 0.3 % per point of resist), rounded up to the tick, held as `rootUntil` (the same hold as a Paralyzing Blow or a Wall
   of Paralysis: the creature stands still, your own steps stop). Bosses are immune, and so is anyone for `MG.CONTROL_IMMUNE` (6 s)
-  after a spell bind ends; a bind still running is refreshed. The creature turns on the caster. Everyone in view sees
+  after a bind ends; a bind on someone already bound does nothing (`held`: no refresh while bound, docs/STANDING_DECISIONS.md
+  2026-12-14). The creature turns on the caster. Everyone in view sees
   `combat { k: 'spell', a, t, id, bound: s, immune? }`. As offline and the Magery brief (QA III #506, QA-022): any wound, a poison tick
   too, breaks a bind (`bindBreak`, called from `damagePlayer` and `Population.hurt`) and the 6 s immunity starts then; everyone in view
   is told `combat { k: 'unbind', t }`. A Paralyzing Blow's hold (`pinRoot`, `pinUntil`) is not broken by a wound, and a bind it

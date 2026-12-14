@@ -1541,12 +1541,12 @@ export class World {
     if (tp) {
       const r = bindCast(SF, M, SF.SK.value(tp.ch, 'resistingspells'), true, false, tp.mg, this.now);
       if (r.dur > 0) tp.rootUntil = Math.max(tp.rootUntil || 0, this.now + r.dur);
-      this.event(a.realmId, tp.s.x, tp.s.y, { k: 'spell', a: a.nid, t: tp.nid, id: sp.id, bound: Math.round(r.dur * 100) / 100, immune: r.immune });
+      this.event(a.realmId, tp.s.x, tp.s.y, { k: 'spell', a: a.nid, t: tp.nid, id: sp.id, bound: Math.round(r.dur * 100) / 100, immune: r.immune, held: r.held });
       return;
     }
     const { p, c } = tc!, r = bindCast(SF, M, creatureResist(c.d), false, !!c.d.boss, this.creatureMg(c), p.now);
     if (r.dur > 0) { c.rootUntil = Math.max(c.rootUntil || 0, p.now + r.dur); c.speed = 0; }
-    this.event(a.realmId, c.s.x, c.s.y, { k: 'spell', a: a.nid, t: c.nid, id: sp.id, bound: Math.round(r.dur * 100) / 100, immune: r.immune });
+    this.event(a.realmId, c.s.x, c.s.y, { k: 'spell', a: a.nid, t: c.nid, id: sp.id, bound: Math.round(r.dur * 100) / 100, immune: r.immune, held: r.held });
     p.hurt(c, 0, a);   // it turns on the caster (magic.js aggro)
   }
   /* poison ticks on creatures (game.js: SF.POISON[tier] every SF.POISON_GAP s, SF.POISON_TICKS times), credited to the caster
@@ -2012,7 +2012,7 @@ export class World {
           } else {
             const r = bindCast(SF, f.M, creatureResist(c.d), false, !!c.d.boss, this.creatureMg(c), p!.now), dur = r.dur;   // QA III #506 (QA-023): bosses and the freshly freed are immune, and the bind starts the immunity (magic.js fieldTick)
             if (dur > 0) { c.rootUntil = Math.max(c.rootUntil || 0, p!.now + dur); c.speed = 0; }
-            this.event(realmId, c.s.x, c.s.y, { k: 'fieldhit', f: f.id, t: c.nid, kind: f.kind, bound: Math.round(dur * 100) / 100, immune: r.immune });
+            this.event(realmId, c.s.x, c.s.y, { k: 'fieldhit', f: f.id, t: c.nid, kind: f.kind, bound: Math.round(dur * 100) / 100, immune: r.immune, held: r.held });
             if (src) p!.hurt(c, 0, src);
           }
         }
@@ -2042,7 +2042,7 @@ export class World {
           } else {
             const r = bindCast(SF, f.M, SF.SK.value(o.ch, 'resistingspells'), true, false, o.mg, now), dur = r.dur;   // QA III #506 (QA-023): subject to the control immunity, and starts it
             if (dur > 0) o.rootUntil = Math.max(o.rootUntil || 0, now + dur);
-            this.event(realmId, o.s.x, o.s.y, { k: 'fieldhit', f: f.id, t: o.nid, kind: f.kind, bound: Math.round(dur * 100) / 100, immune: r.immune });
+            this.event(realmId, o.s.x, o.s.y, { k: 'fieldhit', f: f.id, t: o.nid, kind: f.kind, bound: Math.round(dur * 100) / 100, immune: r.immune, held: r.held });
           }
         }
         for (const k of f.occ.keys()) if (!seen.has(k)) f.occ.delete(k);   // gone from near the wall: a fresh entry next time

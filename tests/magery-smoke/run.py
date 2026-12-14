@@ -33,7 +33,7 @@ EXPECT = {
   # SBX-3: crafting work orders at an armourer (the hour's offer, once an hour, hand in crafted pieces, paid from the purse with a reward)
   'workorders.js': {'keeper': True, 'tab': True, 'offerShown': True, 'take': True, 'order': True, 'saved': True, 'onceAnHour': True, 'fill': True, 'paid': True, 'orderGone': True, 'boughtKept': True, 'reward': True, 'purse': True},
   # QA III (#506): binds break on a wound with the immunity after, walls honour the immunity, Blink Step lands while rooted or overweight
-  'control.js': {'mobDamageBreaks': {'bound': True, 'rootedAfterHit': False, 'immuneAfter': True}, 'mobRefresh': {'refreshed': True},
+  'control.js': {'mobDamageBreaks': {'bound': True, 'rootedAfterHit': False, 'immuneAfter': True}, 'mobSecondBind': {'extended': False},
                  'selfDamageBreaks': {'bound': True, 'dur': 2, 'rootedAfterHit': False, 'immuneAfter': True}, 'fieldWhileImmune': {'immune': True, 'rooted': False},
                  'blinkRooted': {'rooted': True, 'released': True, 'moved': 3}, 'heldBlinkRooted': {'held': True, 'rooted': True, 'moved': 3},
                  'blinkOverweight': {'released': True, 'moved': -3}},
