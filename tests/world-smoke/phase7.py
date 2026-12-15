@@ -67,7 +67,7 @@ with sync_playwright() as p:
   # 2. Tobin waits for his escort; Hale keeps beside him all the way
   r = J(pg, """() => { const S = __SF, T = __T, t = T.t(), h = T.hale(), L = t.life; T.reset(); T.calm(true); T.depart(); S.AMB.at = S.GT + 1e9;   // no raid on this leg
     h.x = t.x + 25; h.y = t.y; if (!S.canStand(h, h.x, h.y)) h.x = t.x - 25; h._px = h.x; h._py = h.y; h.nav = null; h.life.goal = null;
-    const waited = T.run(60, () => L.phase === 'travel'); const gapAtStart = Math.round(S.dist(h, t));
+    const waited = T.run(60, () => L.phase === 'travel'); const gapAtStart = Math.round(S.dist(h, t) * 10) / 10;   /* to the decimetre (2026-12-14: crowd steering left Tobin 0.2 m further from the guard as he set out, 9.55 m, which rounded to 10) */
     let worst = 0, sum = 0, n = 0; const end = T.run(260 * 1.5 / S.SF.MOVE_SCALE, () => {   /* a leg timed at MOVE_SCALE 1.5; the world walks slower since v0.82 */ const d = S.dist(h, t); worst = Math.max(worst, d); sum += d; n++; return L.phase === 'selling'; });
     return { waited, gapAtStart, why0: L.mind.why, worst: Math.round(worst * 10) / 10, mean: Math.round(sum / n * 10) / 10, end, town: L.town } }""")
   check(r['waited'] > 1 and r['gapAtStart'] < 10, f"Tobin waits for Hale ({r['waited']} s) and sets out with him beside him", r)

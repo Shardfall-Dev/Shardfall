@@ -160,3 +160,17 @@ Asmax's "official website master project" brief (project thread "Build the offic
 - Lore: new canon is flagged for owner review before it is published; story is always optional.
 - The wiki is the definitive player encyclopedia: every gameplay claim traceable to code, a spec or verified behaviour; nothing
   about GM commands, passwords, private APIs or exploitable weaknesses.
+
+## Trade between towns pays, modestly (owner, 2026-12-14)
+The #492 final review found that buying goods in one town and selling them in another never made a profit (0 of 290,245 routes in
+the 30-day sandbox sim). The coordinator recommended tuning it so a few routes pay a modest profit, like the classic trader's life;
+Asmax answered, word for word: "Yes make town trades t?profitable".
+- A few **trade goods** (`SF_TOWNTRADE.CARGO`, `shared/towntrade.js`; `docs/design/TOWN_TRADE.md` "Trade goods") are sold only by one
+  keeper of the town that makes them and paid well only in the towns that want them; each crate sold lowers what that town pays for
+  the next, and the want recovers slowly. Plain shop goods keep the SBX-5 rule: no shop-to-shop route pays.
+- Targets: some routes pay (23 now); the best run one trader can keep up pays about as much as an ordinary hour of other gold-making
+  and stays under 3,000 gold an hour (a hunter makes about 3,300); the whole realm's trade profit is bounded however many trade (the
+  towns' recovering want and the home shelves' restock, about 12,800 gold an hour at most) and every keeper pays only from its purse
+  (D-03); recurring gold sinks stay inside 25–40 % of new gold. Offline and online identical.
+- Proof on every change to the numbers: `node --import tsx tools/economy/trade_routes.ts` (exit 0) and the 30-day
+  `npm run test:economy -- --sandbox`. Raising what a town pays, the shelf, or the recovery beyond these targets needs the owner.

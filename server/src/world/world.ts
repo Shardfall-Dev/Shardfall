@@ -73,6 +73,7 @@ import { HOUSING, applyHouses, footDistance, houseFromRow, houseAtPoint, listRef
 import { ignores as ignoresOf } from './ignore';   // MP-08b: an ignored player's party invitation is dropped silently
 import { Escorts, escortPayload, type Journey } from './escort';   // UOR-1d: escort travellers
 import { GmEvents, type GmEvent, type GmEventsHost } from './gmevents';   // SBX-8: Game Master live events
+import { Altars, type AltarHost } from './altars';   // SBX-10: blood altars
 import { GM_EVENT, chestItems, cleanName, type ChestCmd } from '../gm/events';
 import { Guilds, GUILD, LINES as GUILD_LINES, cleanTitle, cleanCharter, isRank, type Guild, type GuildCmd, type RelKind } from './guilds';   // MP-08c
 import { Banner, BANNER, type BannerCmd, type Stone, type StdNews } from './banner';   // BW-03/04: the banner war
@@ -112,7 +113,7 @@ import { TRACK, TRACK_KINDS, TRACK_LINES, creatureKind, nearest, freshTrack, typ
 import { BOX, BOX_LINES, boxOf, boxRefusal, boxPower, springDamage, type BoxJob } from './locks';   // UOR-1e
 import LOCKS = require('../../../shared/locks');   // UOR-1e: the one lock model (docs/server/LOCKS.md)
 import SHX = require('../../../shared/ships');   // UOR-6: player ships (docs/design/SHIPS.md)
-import { SHIPS, LINES as SHIP_LINES, SHIPWRIGHT, seaOf, shipView, holdsKey, nearPlank, type ShipState } from './ships';   // UOR-6 step 2 (docs/server/SHIPS.md)
+import { SHIPS, LINES as SHIP_LINES, SHIPWRIGHT, seaOf, shipView, holdsKey, nearPlank, STOREY_SEA, type ShipState } from './ships';   // UOR-6 step 2 (docs/server/SHIPS.md)
 import { castVeil, veilBroken, veilLeft, unveilChance, VEIL_LINES, type Veil } from './veil';   // MP-05-06b: Veil of Invisibility, Unveil
 import { MED_LINES, refuseMeditate, medWindow, armourBlocks, medActive, learnRefusal, type Meditation } from './meditation';   // MP-05-06b
 import { Townsfolk, FOLK, type Folk, type TownsfolkData } from './townsfolk';   // MP-04-02
@@ -327,6 +328,7 @@ export class World {
   private boardBooks = new Map<string, any>();   // UOR-9b: each realm's notice boards (src/boards.js SF.BOARD, saved by boards.ts)
   readonly escorts = new Escorts();   // UOR-1d: the journeys characters are on (nothing of them is saved)
   readonly gmEvents: GmEvents = new GmEvents(this.gmHost());   // SBX-8: Game Master live events (nothing of them is saved)
+  readonly altars: Altars = new Altars(this.altarHost());   // SBX-10: blood altars (nothing of a rite is saved)
   wall: () => number = () => Date.now();   // wall-clock ms: notices expire and travellers' offers turn by it (a test sets its own)
   private guildCds = new Map<string, number>();
   /* MP-08c: a founding is saved only by the living world's write (the gold with the guild row): Living sets this; without it no charter */
@@ -493,6 +495,7 @@ export class World {
       greenhand: p => this.isGreenhand(p), greenhandNote: (c, p) => this.greenhandNote(c, p),   // the Greenhand standing (shared/greenhand.js)
       playerByNid: nid => { const a = this.byNid.get(nid); if (a && a.kind === 'player') return a; const pc = this.petLive.get(nid); return pc && !pc.dead ? pc as unknown as PlayerView : null; },   // MP-05-07: a creature a pet struck goes for the pet
       creaturesNear: (realm, x, y, r, fn) => each(realm, x, y, r, b => { if (b.kind === 'creature') fn(b); }),
+      bodiesNear: (realm, x, y, r, fn) => each(realm, x, y, r, fn as (b: Body) => void),   // 2026-12-14: crowd steering (townsfolk.ts crowdDir)
       activeCreatures: (realm, r, fn) => {   // every creature in a grid cell within r of one of the realm's characters, once
         const span = Math.ceil(r / CELL), cells = new Set<number>();
         for (const a of this.actors.values()) { if (a.realmId !== realm) continue; const cx = Math.floor(a.s.x / CELL), cy = Math.floor(a.s.y / CELL); for (let gy = cy - span; gy <= cy + span; gy++) for (let gx = cx - span; gx <= cx + span; gx++) cells.add(gy * 4096 + gx); }
@@ -735,6 +738,7 @@ export class World {
       if ((this.bannerBooks.size || this.wearyPc.size) && this.tick % 100 === 37) this.guard('banner', () => this.bannerStep());
       // 1a'''. Game Master events: heralds with a repeating line say it again (SBX-8)
       if (this.gmEvents.events.size && this.tick % 20 === 13) this.guard('gmevents', () => this.gmEvents.step());
+      if (this.populations.size && this.tick % 20 === 17) this.guard('altars', () => this.altars.step());   // SBX-10: the blood altars' rites, once a second
       // 1a'''. escort travellers follow their characters; once a second the journeys are looked at (UOR-1d)
       if (this.escorts.journeys.size) this.guard('escort', () => this.escortStep());
       // 1a'''. taming attempts finish (MP-05-07)
@@ -3760,6 +3764,18 @@ export class World {
     a.s.x = q.x; a.s.y = q.y; a.s.sect = 0; a.inputs = []; a.armed = 0; a.changed = true; a.dirty = true; this.place(a); this.petsAlong(a, fol);
     return true;
   }
+  /* ---------- SBX-10: blood altars (altars.ts; the rules in shared/altars.js) ---------- */
+  private altarHost(): AltarHost {
+    return {
+      now: () => this.now, realms: () => [...this.populations.keys()],
+      chars: r => { const out: { x: number; y: number; ghost: boolean }[] = []; for (const a of this.actors.values()) if (a.realmId === r) out.push({ x: a.s.x, y: a.s.y, ghost: !!a.ghost }); return out; },
+      spawn: (r, type, x, y) => { const p = this.populations.get(r); if (!p || p.prot(x, y) || (this.res && inPocket(this.res.pockets || [], Math.floor(x), Math.floor(y)))) return null; return p.spawnAt('alt:' + type, x, y); },
+      banish: (r, c) => { const p = this.populations.get(r); if (p) p.banish(c); },
+      alive: (r, c) => { const p = this.populations.get(r); return !!p && !c.dead && p.creatures.has(c); },
+      tell: (r, x, y, rad, payload) => { const r2 = rad * rad; for (const v of this.actors.values()) if (v.viewing && v.realmId === r && (v.s.x - x) ** 2 + (v.s.y - y) ** 2 <= r2) this.sink(v, 'combat', payload); },
+      bossName: type => { const sp = this.creatureOpts ? this.creatureOpts.data.species[type] : null; return sp ? sp.n : type; },
+    };
+  }
   /* ---------- SBX-8: Game Master live events (gmevents.ts; the rules and limits in gm/events.ts) ---------- */
   private gmHost(): GmEventsHost {
     const inMap = (r: string, x: number, y: number) => { const w = this.worldOf(r); return Number.isFinite(x) && Number.isFinite(y) && x >= 0 && y >= 0 && x < w.W && y < w.H; };
@@ -5555,6 +5571,7 @@ export class World {
       return !busy;
     };
     const spot = fireSpot(a.s.x, a.s.y, free); if (!spot) return 'There is no room for a fire here.';
+    if (this.campWet(spot.x, spot.y)) return WXR.TOO_WET;   // SBX-13: game.js lightKindling, kindling will not catch in the rain (none spent)
     if (a.hidden) this.reveal(a, REVEAL.skill);   // MP-05-08a: game.js lightKindling, useAbilityReveal('camp')
     let ok = false;
     const why = this.command(a.characterId, () => {
@@ -5577,17 +5594,25 @@ export class World {
     this.event(a.realmId, c.x + .5, c.y + .5, { k: 'campfire', x: c.x, y: c.y, by: a.nid, on: true });
     return null;
   }
-  /* game.js campTick: the lighter must stay by the fire for it to become secure; a fire dies after its life */
+  /* SBX-13: is it raining on this tile (shared/weather.js from the wall clock, the sky the pages draw)? Upper floors have no weather */
+  private campWet(x: number, y: number): boolean {
+    if (x >= STOREY_SEA.x0 && x <= STOREY_SEA.x1 && y >= STOREY_SEA.y0 && y <= STOREY_SEA.y1) return false;
+    return WXR.wet(WXR.at(this.wallNow(), x + .5, y + .5));
+  }
+  /* game.js campTick: the lighter must stay by the fire for it to become secure; a fire dies after its life, or once the rain has
+     stood on it WXR.DOUSE_S seconds (SBX-13) */
   private campStep() {
     const CAMP = this.SF.SK.CAMP;
     for (const [realm, list] of this.fires) {
       for (let i = list.length - 1; i >= 0; i--) {
         const c = list[i], a = this.actors.get(c.by), by = a && a.realmId === realm && !a.ghost && Math.hypot(c.x + .5 - a.s.x, c.y + .5 - a.s.y) <= CAMP.range ? a : null;
+        const dw = WXR.douseStep(this.campWet(c.x, c.y) ? { kind: 'rain', i: 1 } : null, c.wetSince, this.now); c.wetSince = dw.wetSince;
+        if (dw.out) { c.until = this.now - 1; c.doused = true; }
         if (!by && c.secureAt > this.now) c.secureAt = this.now + CAMP.secureAfter;   // walking off starts the wait again
         if (by && !c.said && c.secureAt <= this.now) { c.said = true; this.sink(by, 'gather', { k: 'camp', ph: 'secure', x: c.x, y: c.y, bedroll: !!this.SF.count(by.ch.pack, 'bedroll') }); }
         if (this.now > c.until) {
           list.splice(i, 1); this.setTiles(realm, [[c.x, c.y, null]]);
-          if (a && a.realmId === realm) this.sink(a, 'gather', { k: 'camp', ph: 'out', x: c.x, y: c.y });
+          if (a && a.realmId === realm) this.sink(a, 'gather', { k: 'camp', ph: c.doused ? 'doused' : 'out', x: c.x, y: c.y });
           this.event(realm, c.x + .5, c.y + .5, { k: 'campfire', x: c.x, y: c.y, on: false });
         }
       }
@@ -7444,6 +7469,7 @@ export class World {
       },
       hears: (r, x, y, rad) => { let n = false; this.near(r, x, y, rad, b => { if (b.kind === 'player' && !(b as Actor).ghost) n = true; }); return n; },
       stroke: (r, x, y, skill, rad) => this.folkStroke(r, x, y, skill, rad),
+      near: (r, x, y, rad, fn) => this.near(r, x, y, rad, fn as (b: Body) => void),   // 2026-12-14: crowd steering (townsfolk.ts crowdDir)
       piles: () => { const m = this.marketOf(realmId); return m ? m.stores.mynoc as any : null; },   // MP-04-01: Mynoc's piles are the market's stores
       sold: (town, item, q) => { const m = this.marketOf(realmId); if (m) m.store(town, item, q); },
       /* MP-04-01b: the travelling merchant (server/src/world/merchant.ts) unloads onto the town's shelves, at the build's prices */
@@ -7506,7 +7532,7 @@ export class World {
     const mk = this.marketOf(k.realmId);   // MP-04-01: today's shelf and prices, and what this keeper pays for each good it sells
     const tx = this.bannerTax(k.realmId, k.post.town);   // BW-07: a held town's tax on what the shop sells (the page adds it to the prices)
     const orders = this.orderView(a, k.post), wo = orders ? { orders } : {};   // SBX-3: a crafting keeper's work orders
-    return Object.assign(base, { stock: stockOf(SF, this.eco!, k.post, mk), offers: offersFor(SF, this.eco!, a.ch, mk ? id => mk.sellMul(k.post, id) : undefined, k.post, mk ? id => mk.townMul(k.post, id) : undefined), gold: SF.count(a.ch.pack, 'gold'), purse: this.pursesOf(k.realmId)!.gold(k.post.key) }, tx ? { tax: tx.pct } : {}, teach, work, wo);   // D-03: what the keeper can pay
+    return Object.assign(base, { stock: stockOf(SF, this.eco!, k.post, mk), offers: offersFor(SF, this.eco!, a.ch, mk ? id => mk.sellMul(k.post, id) : undefined, k.post, mk ? id => mk.townMul(k.post, id) : undefined, mk ? id => mk.cargoEach(k.post, id) : undefined), gold: SF.count(a.ch.pack, 'gold'), purse: this.pursesOf(k.realmId)!.gold(k.post.key) }, tx ? { tax: tx.pct } : {}, teach, work, wo);   // D-03: what the keeper can pay
   }
   /* counter(): one counter command — open, buy, sell, deposit, depositgold, depositworn, withdraw, train — at the keeper 'at'.
      The live situation is checked every time (game.js atCounter): alive, the keeper exists in this realm, within reach, and

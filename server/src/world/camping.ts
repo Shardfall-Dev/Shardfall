@@ -14,7 +14,7 @@
 import type { Species } from './creatures';
 
 export const CAMPING = { kindlingTime: 1.5, treeRange: 2, carveReach: 2.2, carveSlack: .3, still: .5, maxFires: 400 };
-export interface CampFire { x: number; y: number; by: string; until: number; secureAt: number; said: boolean }
+export interface CampFire { x: number; y: number; by: string; until: number; secureAt: number; said: boolean; wetSince?: number | null; doused?: boolean }   // SBX-13: wetSince, when the rain first reached it
 export type SkinTable = Record<string, [number, number]>;
 
 /* game.js carveBlade */

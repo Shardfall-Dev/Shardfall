@@ -31,6 +31,7 @@ import COL = require('../../../shared/collision');
 import MV = require('../../../shared/movement');
 import type { SimApi, SimClock, SimFactions, SimRng, SimCamp } from '../../../shared/game-rules-adapter';
 import type { Terrain } from './terrain';
+import { groundOf, smooth, crowdDir, type NearFn } from './townsfolk';
 import { PET, type PetState } from './pets';
 import { bindBreak } from './magic';
 import { CONJURE, type SummonState } from './conjure';
@@ -106,6 +107,7 @@ export interface CreatureHost {
   greenhand?(p: PlayerView): boolean;
   greenhandNote?(c: Creature, p: PlayerView): void;
   creaturesNear(realmId: string, x: number, y: number, r: number, fn: (c: Creature) => void): void;
+  bodiesNear?: NearFn;   // 2026-12-14: anyone near a point (crowd steering, townsfolk.ts crowdDir); without it creatures walk through each other, as before
   activeCreatures(realmId: string, r: number, fn: (c: Creature) => void): void;
   /* combat: a creature's blow lands on a character (resolved by the world with the shared rules); events go to those in view.
      dmg: another damage range than the species' own (a boss's bolt, MP-05-09); magic: the bolt is a spell of that circle (MP-05-06) */
@@ -151,6 +153,8 @@ export interface Creature {
   s: { x: number; y: number; sect: number }; home: { x: number; y: number };
   hp: number; max: number; speed: number; changed: boolean; cell: number; slot: number;
   state: CreatureState; act: string; target: number; threat: number; fleeUntil: number; fleeT0: number; preyTired: number;
+  crowd?: MV.CrowdState;   // crowd steering (townsfolk.ts crowdDir), never saved
+  chaseNav?: { clear: boolean; clearAt: number; path: number[][] | null; wi: number; gx: number; gy: number; planAt: number; failT: number; seenAt: number; sp: { t: number; x: number; y: number } | null; stalls?: number };   // game.js monChaseStep (never saved)
   wx: number; wy: number; wt: number; wStuck: number; thinkAt: number; leader: Creature | null; seenAt: number; why: string;
   st: number; lastHurt: number; ward: number; fleeDone: boolean; dead: boolean;
   /* MP-05-09 (game.js aiMon): the attack being wound up (a blow, a boss's area slam, a boss's bolt), where a bolt is aimed, when a
@@ -212,6 +216,7 @@ const STEP = MV.STEP, MOVE_SCALE = MV.MOVE_SCALE;
 export const ACTIVE_RADIUS = 56;          // tiles: creatures this close to a player live; farther ones wait (src/tiers.js A/B tiers, simplified)
 const SPAWN_GAP = 22, BOOT_GAP = 12;      // no spawning within this distance of a player (ecology.js ECO_SPAWN_GAP)
 const SINK_GAP = 18;                      // extra night dead sink only this far from everyone
+const CHASE = { recheck: .25, replan: 1, moved: 2, pad: 24, nodes: 12000, giveUp: 4, perTick: 8 };   // a chase round a fence or a wall (chaseTo; game.js MON_CHASE)
 const THINK_TICKS = 9;                    // ~0.45 s between looks (ecoThink)
 const SPAWN_EVERY = 20;                   // spawners are checked once a second
 const PLAYER_FACTION = 'adventurers';
@@ -268,6 +273,7 @@ export class Population {
   private grounds = new Map<string, { x: number; y: number; n: number; key: string }[]>();
   private prng: SimRng;
   private hrng: SimRng;   // MP-04-04c: whether one hides draws from its own stream ('hiding'), so no other dice move
+  private chasePlans = 0;   // chase searches this tick (CHASE.perTick)
   private mul = 1;   // MP-04-04b: steps taken at once by the creature being stepped (2 out of everyone's sight, every other tick)
   get now() { return this.t; }
 
@@ -330,9 +336,43 @@ export class Population {
     let dx = tx - c.s.x, dy = ty - c.s.y; if (away) { dx = -dx; dy = -dy; }
     const l = Math.hypot(dx, dy); if (l < .05) return 0;
     const s = Math.min(away ? Infinity : l, spd * MOVE_SCALE * STEP * this.mul);
-    let mv = this.moveBy(c, dx / l * s, dy / l * s); if (mv < s * .3) mv += this.moveBy(c, -dy / l * s, dx / l * s);
+    let mv = -1;
+    if (!away && c.state !== 'idle' && this.host.bodiesNear) { const [ux, uy] = crowdDir(this.host.bodiesNear, this.realmId, c, dx / l, dy / l, STEP * this.mul, this.t, tx, ty, spd * MOVE_SCALE, c.target || -1, c.state === 'stalk' ? 'creature' : '');   // 2026-12-14 (game.js aiMon step): round a packmate or a passer-by, never round its quarry (on the hunt, round its packmates alone: never politely round a traveller or a character it might go for); not while it grazes or wanders about home (the push apart, separate, keeps a herd from standing in itself, and the tick stays cheap)
+      if (ux !== dx / l || uy !== dy / l) { const x0 = c.s.x, y0 = c.s.y; mv = this.moveBy(c, ux * s, uy * s); if (mv < s * MV.CROWD.free) { c.s.x = x0; c.s.y = y0; mv = -1; } } }   // walled that way: straight on
+    if (mv < 0) mv = this.moveBy(c, dx / l * s, dy / l * s);
+    if (mv < s * .3) mv += this.moveBy(c, -dy / l * s, dx / l * s);
     c.speed = Math.max(c.speed, mv / (STEP * this.mul)); c.s.sect = MV.facing(c.s.sect, dx / l, dy / l) ?? c.s.sect;
     return mv;
+  }
+  /* a chase (2026-12-14, game.js monChaseStep): straight at the quarry, as before; once that gets it nowhere for half a second (a
+     fence, a wall or a building between them), round it on a short tile path (the townsfolk's ground, this creature's footing), planned again as the
+     quarry moves; a quarry it cannot reach within the box is given up after CHASE.giveUp s (-1: it goes home) */
+  private chaseTo(c: Creature, tx: number, ty: number, spd: number, wild = false): number {
+    const C = c.chaseNav || (c.chaseNav = { clear: true, clearAt: 0, path: null, wi: 1, gx: 0, gy: 0, planAt: 0, failT: 0, seenAt: this.t, sp: null });
+    if (!C.clear && this.t >= C.clearAt) { C.clearAt = this.t + CHASE.recheck; C.clear = this.freeFor(c, c.s.x, c.s.y, tx, ty); }   // routing: straight again once the line is clear
+    if (C.clear) { C.path = null; C.failT = 0; const mv = this.stepTo(c, tx, ty, spd);
+      if (!C.sp) C.sp = { t: this.t, x: c.s.x, y: c.s.y };
+      else if (this.t - C.sp.t >= .5) { const stuck = Math.hypot(c.s.x - C.sp.x, c.s.y - C.sp.y) < spd * MOVE_SCALE * .12; C.sp = null;
+        if (stuck && wild) { if ((C.stalls = (C.stalls || 0) + 1) >= 4) { C.stalls = 0; return -1; } }   // a hunt of another creature: no search, it gives up after 2 s held (game.js)
+        else if (stuck) { C.clear = false; C.clearAt = this.t + 2; } else C.stalls = 0; }   // straight but not getting on (a fence, a wall): route, for 2 s at least (open ground costs no line test)
+      return mv; }
+    if (this.t >= C.planAt && (!C.path || Math.hypot(C.gx - tx, C.gy - ty) > CHASE.moved) && this.chasePlans < CHASE.perTick) {
+      C.planAt = this.t + CHASE.replan; C.gx = tx; C.gy = ty; C.wi = 1; C.path = this.pathFor(c, tx, ty); this.chasePlans++;
+      if (C.path) C.failT = 0; else if (!C.failT) C.failT = this.t;
+    }
+    if (!C.path || (C.wi >= C.path.length - 1 && Math.hypot(C.path[C.path.length - 1][0] - c.s.x, C.path[C.path.length - 1][1] - c.s.y) < .35)) {   // no path, or at its end and still not beside the quarry: as near as it gets
+      if (!C.failT) C.failT = this.t; if (this.t - C.failT > CHASE.giveUp) return -1; return this.stepTo(c, tx, ty, spd); }
+    const P = C.path;
+    while (C.wi < P.length - 1) { const l = Math.hypot(P[C.wi][0] - c.s.x, P[C.wi][1] - c.s.y); if (l < .05 || (l < .35 && this.freeFor(c, c.s.x, c.s.y, P[C.wi + 1][0], P[C.wi + 1][1]))) C.wi++; else break; }   // no turning early round a corner (game.js navStep)
+    const [wx, wy] = P[Math.min(C.wi, P.length - 1)]; return this.stepTo(c, wx, wy, spd);
+  }
+  private freeFor(c: Creature, ax: number, ay: number, bx: number, by: number) { const n = Math.max(1, Math.ceil(Math.hypot(bx - ax, by - ay) * 6)); for (let i = 1; i <= n; i++) if (!this.foot(c, ax + (bx - ax) * i / n, ay + (by - ay) * i / n)) return false; return true; }
+  private pathFor(c: Creature, tx: number, ty: number): number[][] | null {
+    const G = groundOf(this.terrain.world), [sx, sy] = G.snap(c.s.x, c.s.y), [gx, gy] = G.snap(tx, ty), pad = CHASE.pad, W = G.w.W, H = G.w.H;
+    const S = this.SIM.newSearch({ sx, sy, gx, gy, passable: (x, y) => G.passable(x, y) && this.foot(c, x + .5, y + .5), canStep: G.canStep, minCost: 1, maxNodes: CHASE.nodes, goalR: 1.5,
+      bounds: [Math.max(0, Math.min(sx, gx) - pad), Math.max(0, Math.min(sy, gy) - pad), Math.min(W - 1, Math.max(sx, gx) + pad), Math.min(H - 1, Math.max(sy, gy) + pad)] });
+    if (S.step(CHASE.nodes) !== 'found' || !S.path) return null;
+    const p = smooth(S.path, (ax, ay, bx, by) => this.freeFor(c, ax + .5, ay + .5, bx + .5, by + .5)).map(([x, y]) => [x + .5, y + .5]); p.push([tx, ty]); return p;
   }
   private face(c: Creature, tx: number, ty: number) { const dx = tx - c.s.x, dy = ty - c.s.y, l = Math.hypot(dx, dy); if (l > .05) c.s.sect = MV.facing(c.s.sect, dx / l, dy / l) ?? c.s.sect; }
 
@@ -455,7 +495,7 @@ export class Population {
 
   /* ---------- one 50 ms tick ---------- */
   step() {
-    this.t += STEP; this.ticks++;
+    this.t += STEP; this.ticks++; this.chasePlans = 0;
     if (this.ticks % SPAWN_EVERY === 0) { this.spawnTick(false); this.sinkTick(); }
     const period = this.clock.period(), dark = this.clock.dark();
     if (this.ticks % SEEN_EVERY === 1) this.host.activeCreatures(this.realmId, SEEN_RADIUS, c => { c.inView = this.ticks; });   // MP-04-04b: who could be seen
@@ -618,7 +658,9 @@ export class Population {
         const pursuit = d.pur || d.leash;
         if (!p || p.ghost || p.hidden || homeD > pursuit || this.prot(p.s.x, p.s.y)) { c.state = 'return'; c.target = 0; c.why = !p || p.hidden ? 'lost its quarry' : p.ghost ? 'its quarry died' : homeD > pursuit ? 'too far from home' : 'its quarry reached safe ground'; break; }
         const dd = Math.hypot(p.s.x - c.s.x, p.s.y - c.s.y), reach = d.reach || 1.2;
-        if (!(dd < d.leash) || ((!wild || (this.ticks + c.nid) % THINK_TICKS === 0) && !this.los(c.s.x, c.s.y, p.s.x, p.s.y))) { c.state = 'return'; c.target = 0; c.why = 'lost sight'; break; }   // a creature after a creature looks as often as it thinks (MP-04-04b)
+        const rt = !!(c.chaseNav && !c.chaseNav.clear && c.chaseNav.path), look = !wild || (this.ticks + c.nid) % THINK_TICKS === 0, seen = !look || this.los(c.s.x, c.s.y, p.s.x, p.s.y);   // going round a fence or a corner: a longer way, and a corner hides the quarry a moment
+        if (seen && look && c.chaseNav) c.chaseNav.seenAt = this.t;
+        if (!(dd < d.leash * (rt ? 1.5 : 1)) || (!seen && !(rt && this.t - (c.chaseNav?.seenAt ?? 0) < 3))) { c.state = 'return'; c.target = 0; c.chaseNav = undefined; c.why = 'lost sight'; break; }   // a creature after a creature looks as often as it thinks (MP-04-04b)
         if (d.ward && d.wardEvery && !(c.ward > 0) && this.t > c.wardAt) {   // aiMon: a boss's broken ward re-forms while it fights
           c.wardAt = this.t + d.wardEvery; c.ward = d.ward; this.host.event(this.realmId, c.s.x, c.s.y, { k: 'ward', a: c.nid, ward: c.ward });
         }
@@ -633,7 +675,8 @@ export class Population {
           c.state = 'tele'; c.st = this.t; c.mode = d.aoe && !wild && !folk ? 'aoe' : 'melee'; c.aim = { x: p.s.x, y: p.s.y }; this.face(c, p.s.x, p.s.y); c.act = 'winding up';
           this.host.event(this.realmId, c.s.x, c.s.y, c.mode === 'aoe' ? { k: 'tele', a: c.nid, t: p.nid, dur: d.tele || .6, mode: 'aoe', r: d.aoe } : { k: 'tele', a: c.nid, t: p.nid, dur: d.tele || .6 }); break;
         }
-        this.stepTo(c, p.s.x, p.s.y, d.speed); c.act = 'chasing'; break;
+        if (this.chaseTo(c, p.s.x, p.s.y, d.speed, !!wild) < 0) { c.state = 'return'; c.target = 0; c.chaseNav = undefined; c.why = 'no way to its quarry'; break; }
+        c.act = 'chasing'; break;
       }
       case 'tele': {
         const p = this.quarry(c.target); if (p && c.mode !== 'aoe') this.face(c, p.s.x, p.s.y);

@@ -26,6 +26,7 @@ function ecoSpecies() {
   lkSpecies();   // Liar's Keep's False King, his reflections and the mimic (src/liarskeep.js): derived from the mummy
   gmSpecies();   // Gilt Maw's Gilded Wyrm and its brood (src/giltmaw.js): derived from the giant serpent
   srSpecies();   // Sorrowstone's Lich, pale wraiths, grave knights and elder liches (src/sorrowstone.js): derived from the Lich Lord, wraith and skeletal knight
+  altSpecies();   // SBX-10: the blood altars' four bosses (src/altars.js): derived from the troll, ettin, lizardman and ogre
   whSpecies();   // Wyrmhold's Crimson Tithe (humans), the bound daemon and the Archdaemon (src/wyrmhold.js): derived from the smuggler and the daemon
 }
 

@@ -23,6 +23,7 @@
    gateway's write is immediate (a record a command touched is written at once: contractsSaved / vendorsSaved / housesWritten). */
 import COL = require('../../../shared/collision');
 import HS = require('../../../shared/housing');
+import TT = require('../../../shared/towntrade');   // trade goods: the trader's routes
 import { goldOf, goldIn, type Entry } from '../../../server/src/world/ledger';
 import { HOLDER as CHOLDER } from '../../../server/src/world/contracts';
 import { holder as vholder } from '../../../server/src/world/vendors';
@@ -60,7 +61,7 @@ interface Ctx {
 const zero = () => ({ ordersTaken: 0, ordersPaid: 0, ordersShelved: 0, orderGold: 0, rewards: 0, crafts: 0, crafted: 0, smelted: 0, surplusSold: 0, surplusGold: 0, stocked: 0,
   vendorSales: 0, vendorGold: 0, vendorWages: 0, houses: 0, vendors: 0, posted: 0, delivered: 0, oreDelivered: 0, huntsPosted: 0, huntsTaken: 0, huntsClaimed: 0, huntGold: 0,
   lapsed: 0, collected: 0, bounties: 0, bountyKills: 0, bountyGold: 0, outlawDeaths: 0, raresFound: 0, raresTraded: 0, rareGold: 0, raresBought: 0, trades: 0, tradeRefused: 0,
-  routes: 0, positiveRoutes: 0, traderTrips: 0, traderProbe: 0, traderProfit: 0, oreHauled: 0, refusals: 0 });
+  routes: 0, positiveRoutes: 0, plainPositive: 0, cargoTrips: 0, unloaded: 0, traderTrips: 0, traderProbe: 0, traderProfit: 0, oreHauled: 0, refusals: 0 });
 type Day = ReturnType<typeof zero>;
 
 export class Sandbox {
@@ -345,30 +346,52 @@ export class Sandbox {
   /* ---------- the regional trader: a shop-to-shop route on the live prices ---------- */
   private trader(b: Bot, day: number) {
     const c = this.c, SF = this.SF, W = this.W, st = b.st, M = c.market; b.busy = W.now + SANDBOX.trader.every;
+    this.unload(b);   // trade goods a short purse left in the pack: to the town that pays best for them now
     let best: any = null;
     const towns = [...c.byTown.keys()].filter(t => t !== 'quay' && c.counters(t, 'shop').length);
     for (const ta of towns) for (const A of c.counters(ta, 'shop')) for (const row of M.view(A.k.post) as any[]) {
       if (!((row.have ?? 0) > 0)) continue; const d = row.itemDef; if (!SF.ITEMS[d]) continue;
+      const cargo = TT.isCargo(d);
       for (const tb of towns) { if (tb === ta) continue;
-        for (const B of c.counters(tb, 'shop')) { if (!(c.ECO.shops[B.k.post.role] || []).includes(d)) continue;
-          const q = c.sellPrice(SF, c.ECO, SF.newItem(d, 1), M.sellMul(B.k.post, d), M.townMul(B.k.post, d)); if (q === null) continue;
-          this.d.routes++; const m = q - row.price; if (m > 0) this.d.positiveRoutes++;
+        for (const B of c.counters(tb, 'shop')) { if (!cargo && !(c.ECO.shops[B.k.post.role] || []).includes(d)) continue;   // a trade good: any counter of a town that wants it
+          const q = (cargo ? M.cargoEach(B.k.post, d) : null) ?? c.sellPrice(SF, c.ECO, SF.newItem(d, 1), M.sellMul(B.k.post, d), M.townMul(B.k.post, d)); if (q === null) continue;
+          this.d.routes++; const m = q - row.price; if (m > 0) { this.d.positiveRoutes++; if (!cargo) this.d.plainPositive++; }
           if (!best || m > best.m) best = { m, d, A, B, ta, tb, price: row.price, have: row.have };
         } }
     }
     if (!best) return;
     const trade = best.m > 0, probe = !trade && st.probeDay !== day; if (!trade && !probe) { this.routesLog.push({ day, best: best.m, def: best.d, from: best.ta, to: best.tb, realized: null }); return; }
     if (probe) st.probeDay = day;
-    const stack = !!SF.ITEMS[best.d].stack, n = trade ? (stack ? Math.min(best.have, 20) : 1) : 1;
+    const stack = !!SF.ITEMS[best.d].stack, cargo = TT.isCargo(best.d);
+    let n = trade ? (stack ? Math.min(best.have, 20) : 1) : 1;
+    if (cargo && trade) {   // a trade good: what the pack can lift, and no more than still pays at the demand the load will meet
+      const room = Math.floor((SF.EQ.capFor(b.a.ch).kg - SF.containerKg(b.a.ch.pack)) / SF.ITEMS[best.d].kg); if (room < 1) return; n = Math.min(n, room);
+      while (n > 1 && M.cargoQuote(best.B.k.post, best.d, n).gold - M.cargoQuote(best.B.k.post, best.d, n - 1).gold <= best.price * 1.2) n--;
+    }
     if (c.gold(b) < best.price * n) this.withdrawAll(b);
     const g0 = goldOf(SF, b.a.ch); c.teleport(b.a, best.A.x, best.A.y);
     if (this.cmd(b, 'trader buy', () => c.w.counter(b.id, { op: 'buy', at: best.A.k.nid, itemDef: best.d, qty: n }))) return;
     b.busy = W.now + SANDBOX.trader.travel; c.teleport(b.a, best.B.x, best.B.y);
     for (const it of b.a.ch.pack.items.filter((i: any) => i.id === best.d && !i.starter)) this.why('trader sell', c.w.counter(b.id, { op: 'sell', at: best.B.k.nid, item: it.sid, qty: it.qty }));
+    if (cargo) for (const B of c.counters(best.tb, 'shop')) { const it = b.a.ch.pack.items.find((i: any) => i.id === best.d && !i.starter); if (!it) break;   // a short purse: on to the next keeper of the town
+      if (B !== best.B) { c.teleport(b.a, B.x, B.y); this.why('trader sell', c.w.counter(b.id, { op: 'sell', at: B.k.nid, item: it.sid, qty: it.qty })); } }
+    if (cargo) this.d.cargoTrips++;
     const realized = goldOf(SF, b.a.ch) - g0; this.d.traderTrips++; if (probe) this.d.traderProbe++; this.d.traderProfit += realized;
     this.routesLog.push({ day, best: best.m, def: best.d, from: best.ta, to: best.tb, realized });
     /* what was not sold (a short purse) stays in the pack; the next trip sells it with its own good */
     const bk = this.bankOf('abeerdoom'); c.teleport(b.a, bk.x, bk.y);
+  }
+
+  /* trade goods still in the pack (a short purse at the last town): sold across the counters of the town that pays most for them now */
+  private unload(b: Bot) {
+    const c = this.c, M = c.market, SF = this.SF;
+    for (const it of b.a.ch.pack.items.filter((i: any) => TT.isCargo(i.id) && !i.starter)) {
+      let bt: string | null = null, bp = 0;
+      for (const t of [...c.byTown.keys()]) { const k = c.counters(t, 'shop')[0]; const p = k ? M.cargoEach(k.k.post, it.id) : null; if (p !== null && p > bp) { bp = p; bt = t; } }
+      if (!bt) continue; const g0 = goldOf(SF, b.a.ch);
+      for (const B of c.counters(bt, 'shop')) { if (!b.a.ch.pack.items.includes(it) || !(it.qty > 0)) break; c.teleport(b.a, B.x, B.y); this.why('trader unload', c.w.counter(b.id, { op: 'sell', at: B.k.nid, item: it.sid, qty: it.qty })); }
+      const g = goldOf(SF, b.a.ch) - g0; this.d.traderProfit += g; this.d.unloaded += g;
+    }
   }
 
   /* ---------- the collector: rares and rare dyes from vendors; a rare traded on to another collector now and then ---------- */
@@ -564,7 +587,7 @@ export class Sandbox {
     const surplus: any = {}; for (const [k, v] of Object.entries(this.surplus)) if (v.n) surplus[k] = v;
     const routes = this.routesLog, probes = routes.filter(r => r.realized !== null);
     const vendors = [...W.vendorsOf(R).byId.values()].filter((v: any) => !v.gone).map((v: any) => ({ owner: this.c.bots.find(x => x.id === v.owner)?.name, gold: v.gold, goods: v.goods.length, quit: !!v.quit }));
-    return { totals: t, workOrders: { tiers, openNow: this.orders.size }, surplus, regional: { bestRouteMargin: routes.length ? Math.max(...routes.map(r => r.best)) : null, positiveRoutes: t.positiveRoutes, routesChecked: t.routes,
+    return { totals: t, workOrders: { tiers, openNow: this.orders.size }, surplus, regional: { bestRouteMargin: routes.length ? Math.max(...routes.map(r => r.best)) : null, positiveRoutes: t.positiveRoutes, plainPositive: t.plainPositive, cargoTrips: t.cargoTrips, routesChecked: t.routes,
       trips: probes.length, realized: probes.reduce((g, r) => g + (r.realized || 0), 0), profitableTrips: probes.filter(r => (r.realized || 0) > 0).length, sample: probes.slice(0, 5), oreSoldBy: this.oreTowns },
       vendors, contractsOpen: W.contractsOf(R).contracts().length, escrow: this.heldGold(), raresHeld: this.raresHeld.size, refusals: Object.fromEntries(Object.entries(this.refusals).sort((a, b) => b[1] - a[1]).slice(0, 25)),
       crafters: this.crafters.map(b => ({ name: b.name, craft: b.st.craft, town: b.st.plan.town, worth: goldOf(SF, b.a.ch), house: !!b.st.house, vendor: !!b.st.vendor })) };

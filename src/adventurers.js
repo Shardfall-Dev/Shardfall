@@ -584,12 +584,17 @@ function advSave() {
   if (!ADV.on) return null;
   const bodyRow = b => ({ x: b.x, y: b.y, items: b.cont.items, left: Math.round(b.expires - GT), diedAgo: Math.round(GT - b.cont.diedAt), gear: b.gear || null, sect: b.sect || 0 });
   const list = ADV.list.filter(e => !e.gone).map(e => { const A = e.adv, bodies = ents.filter(c => c.advBody === e.actorId && !c.gone && c.expires > GT).map(bodyRow);   // v0.61.3: every unexpired body, not just the first
-    return { id: e.actorId, row: A.row, town: A.town, x: Math.round(e.x * 10) / 10, y: Math.round(e.y * 10) / 10, hp: Math.round(e.hp), mana: Math.round(e.mana), stam: Math.round(e.stam), str: e.str, dex: e.dex, int: e.int,
+    return { id: e.actorId, row: A.row, town: A.town, x: Math.round(e.x * 100) / 100, y: Math.round(e.y * 100) / 100, hp: Math.round(e.hp), mana: Math.round(e.mana), stam: Math.round(e.stam), str: e.str, dex: e.dex, int: e.int,
       skills: e.skills, equip: e.equip, pack: e.pack.items, bank: A.bank, rec: A.rec, poison: e.poison ? { tier: e.poison.tier, ticks: e.poison.ticks } : null,
       ghost: !!e.ghost, ghostAgo: e.ghost ? Math.round(GT - A.ghostAt) : 0, mode: A.mode, movedTrip: A.movedTrip || 0,
       bodies, body: bodies[0] || null }; });   // body: the first one, for builds before v0.61.3
   return { v: SIM.ADV_VERSION, next: ADV.next, gone: ADV.gone.slice(), waiting: ADV.waiting.map(w => ({ row: w.row, left: Math.max(0, Math.round(w.at - GT)) })), list };
 }
+/* the save keeps positions to a hundredth of a metre (a tenth before): one standing a hair off a wall can round into
+   the wall's margin, so the load tries the spots a little either way before sending the adventurer to market */
+function advStandNear(e, x, y) { if (canStand(e, x, y)) return [x, y];
+  for (const d of [.02, .05, .1, .2]) for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) if ((i || j) && canStand(e, x + i * d, y + j * d)) return [x + i * d, y + j * d];
+  return null; }
 function advLoad(s) {
   if (!ADV.on || !s || s.v !== SIM.ADV_VERSION || !Array.isArray(s.list)) return;
   ADV.next = s.next | 0; ADV.gone = Array.isArray(s.gone) ? s.gone.slice() : []; ADV.waiting = (s.waiting || []).filter(w => w && Array.isArray(w.row)).map(w => ({ row: w.row, at: GT + (w.left || 0) }));
@@ -604,7 +609,8 @@ function advLoad(s) {
     if (r.equip && typeof r.equip === 'object') { e.equip = emptyEquip(); for (const sl in e.equip) { const it = r.equip[sl]; if (it && SF.ITEMS[it.id]) e.equip[sl] = it; } }
     if (Array.isArray(r.pack)) { e.pack.items = r.pack.filter(it => it && SF.ITEMS[it.id] && it.qty > 0); e.pack.ver++; }
     e.max = SF.maxHp(e); A.bank = Math.max(0, r.bank | 0); if (r.rec) Object.assign(A.rec, r.rec); A.movedTrip = r.movedTrip || 0;
-    if (Number.isFinite(r.x) && Number.isFinite(r.y) && canStand(e, r.x, r.y)) { e.x = r.x; e.y = r.y; e._px = e.x; e._py = e.y; } else { const p = lifeSpot(e, advTownGeo(e).market, 7); lifeTeleport(e, p); }
+    const at = Number.isFinite(r.x) && Number.isFinite(r.y) ? advStandNear(e, r.x, r.y) : null;
+    if (at) { e.x = at[0]; e.y = at[1]; e._px = e.x; e._py = e.y; } else { const p = lifeSpot(e, advTownGeo(e).market, 7); lifeTeleport(e, p); }
     e.hp = cl(Number.isFinite(r.hp) ? r.hp : e.max, 0, e.max); e.mana = cl(Number.isFinite(r.mana) ? r.mana : e.int, 0, e.int); e.stam = cl(Number.isFinite(r.stam) ? r.stam : SF.maxStam(e), 0, SF.maxStam(e));
     e.poison = r.poison && SF.POISON[r.poison.tier] ? { tier: r.poison.tier, ticks: Math.max(1, r.poison.ticks | 0), next: GT + SF.POISON_GAP } : null;
     if (r.ghost) { e.ghost = true; e.hp = 0; A.ghostAt = GT - Math.max(0, r.ghostAgo || 0); advSet(e, 'ghost', ['dead: looking for a healer']); }

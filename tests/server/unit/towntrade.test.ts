@@ -81,3 +81,70 @@ test('a hauler is bounded by the purse: a thousand ingots carried to the port fe
   assert.ok(got <= PURSES.purse, 'paid ' + got + ' of a ' + PURSES.purse + ' purse');
   assert.ok(got > PURSES.purse * .9, 'the purse is spent: ' + got); assert.ok(bars.qty > 0, 'the rest stays with the hauler: ' + bars.qty);
 });
+
+/* ---------- trade goods (owner yes 2026-12-14: a real but bounded trader's run; docs/design/TOWN_TRADE.md "Trade goods") ---------- */
+import { buy } from '../../../server/src/world/economy';
+import { setup as routeSetup, sweepRoutes, solo, botFarm } from '../../../tools/economy/trade_routes';
+
+test('trade goods: real items with a list price, each sold by exactly one keeper of its home town, wanted elsewhere, never at home', () => {
+  const ids = Object.keys(TT.CARGO); assert.ok(ids.length >= 5, 'a few goods: ' + ids.length);
+  for (const id of ids) {
+    const c = TT.CARGO[id], d = SF.ITEMS[id]; assert.ok(d && d.trade && d.stack && d.cat === 'cargo', id + ' is a tradeable stacking item');
+    assert.equal(ECO.prices[id], SF.PRICES[id], id + ': the exported price is the build\'s'); assert.ok(SF.PRICES[id] > 0);
+    assert.ok(d.kg >= 15, id + ' is heavy: a back carries a few'); assert.equal(TT.kindOf(id, d), null, id + ' has no plain-goods kind');
+    const sellers = shops.filter(p => TT.cargoFor(p.town, p.role).includes(id)); assert.equal(sellers.length, 1, id + ' has one home keeper: ' + sellers.map(p => p.name));
+    assert.equal(TT.townOf(sellers[0].town), c.home); assert.equal(TT.want(c.home, id), 0, id + ' is not wanted at home');
+    assert.ok(Object.keys(c.want).length >= 3, id + ' is wanted in several towns');
+    for (const [t, w] of Object.entries(c.want)) { assert.ok(towns.has(t) && t !== c.home, t); assert.ok(w > TT.TRADE.BUY_TOP && w <= TT.TRADE.WANT_MAX, id + ' ' + t + ' ' + w); }
+  }
+  assert.equal(TT.want(null, 'tg_saltfish'), 0, 'a keeper with no town pays the plain buy-back');
+  assert.equal(TT.want('skaraland', 'tg_saltfish'), TT.want('skara', 'tg_saltfish'));
+});
+
+test('trade goods: no loop at one counter, a flood stops paying within one load, the demand recovers, the purse pays', () => {
+  const m = market(), home = shops.find(p => p.town === 'vespar' && p.role === 'fishmonger')!, myn = shops.filter(p => p.town === 'mynoc');
+  const L = ECO.prices.tg_saltfish, w = TT.want('mynoc', 'tg_saltfish');
+  /* the home keeper sells at the curve × BUY, and pays only the plain buy-back for it: buying and selling back always loses */
+  const low = m.price(home, 'tg_saltfish')!; assert.equal(low, Math.round(L * TT.TRADE.BUY));
+  const back = sellPrice(SF, ECO, SF.newItem('tg_saltfish', 1, null), 1, m.townMul(home, 'tg_saltfish'))!;
+  assert.equal(m.cargoEach(home, 'tg_saltfish'), null); assert.ok(back < Math.round(L * TT.TRADE.BUY_LO), 'home pays ' + back + ' < the lowest it sells for');
+  /* a town that wants it pays want × list for the first, less for each one after; past the break-even it loses */
+  const B = myn[0]; assert.equal(m.cargoEach(B, 'tg_saltfish'), Math.round(L * w));
+  const even = Math.ceil(TT.TRADE.DEPTH * (1 - TT.TRADE.BUY_TOP / w));
+  const q = m.cargoQuote(B, 'tg_saltfish', 200); assert.equal(q.qty, 200);
+  m.cargoSold(B, 'tg_saltfish', even); assert.ok(m.cargoEach(B, 'tg_saltfish')! <= Math.round(L * TT.TRADE.BUY_TOP), 'after ' + even + ' even a dear buy loses');
+  m.cargoSold(B, 'tg_saltfish', 100); assert.equal(m.cargoEach(myn[1], 'tg_saltfish'), Math.round(L * w * TT.TRADE.FLOOR), 'the whole town is flooded, not one keeper');
+  assert.ok(m.cargoEach(B, 'tg_saltfish')! < back * 1.2, 'a flooded town pays about the plain buy-back');
+  /* recovery: DRAIN units a game hour (the market's hour, 300 s here) */
+  let t = 1000; const m2 = new Market(SF, SIM, ECO, () => t, () => 300);
+  m2.cargoSold(B, 'tg_saltfish', 10); const p0 = m2.cargoEach(B, 'tg_saltfish')!; t += 300 * 5; assert.ok(m2.cargoEach(B, 'tg_saltfish')! > p0, 'it recovers');
+  t += 300 * 100; assert.equal(m2.cargoEach(B, 'tg_saltfish'), Math.round(L * w), 'fully');
+  /* save and restore keep the demand; a bad row is dropped */
+  m2.cargoSold(B, 'tg_saltfish', 12); const saved = JSON.parse(JSON.stringify(m2.pack(ECO.posts)));
+  const m3 = new Market(SF, SIM, ECO, () => t, () => 300); m3.unpack(saved, ECO.posts); assert.equal(m3.cargoEach(B, 'tg_saltfish'), m2.cargoEach(B, 'tg_saltfish'));
+  m3.unpack({ rows: saved.rows, stores: saved.stores }, ECO.posts); assert.equal(m3.cargoEach(B, 'tg_saltfish'), Math.round(L * w), 'an older row without demand: every town wants');
+  assert.deepEqual(TT.demandLoad({ mynoc: { tg_saltfish: { n: -1, t: 0 }, bread: { n: 3, t: 0 } }, nowhere: { tg_furs: { n: 3, t: 0 } } }), {});
+});
+
+test('trade goods at the counter: bought only at the home keeper, sold unit by unit out of the purse, a short purse sells part', () => {
+  const m = market(), home = shops.find(p => p.town === 'mynoc' && p.role === 'smith')!, other = shops.find(p => p.town === 'abeerdoom' && p.role === 'smith')!;
+  const ch: any = { str: 60, pack: { items: [SF.newItem('gold', 5000, null)], ver: 0 }, equip: {}, skills: {} };
+  assert.equal((buy(SF, ECO, ch, other, 'tg_ironware', 1, undefined, m) as any).reason, 'That is not for sale here.', 'not at another town\'s smith');
+  const purseH = { g: 0, t: 0 } as any, r = buy(SF, ECO, ch, home, 'tg_ironware', 2, purseH, m); assert.ok(r.ok, JSON.stringify(r));
+  assert.equal(purseH.g, -(r as any).gold, 'the price goes into the home keeper\'s purse');
+  const crates = ch.pack.items.find((i: any) => i.id === 'tg_ironware'); crates.sid = 'c'; assert.equal(crates.qty, 2);
+  const mg = shops.find(p => p.town === 'moonglen')!, purse = { g: Math.round(ECO.prices.tg_ironware * TT.want('moonglen', 'tg_ironware') * 1.5), t: 0 } as any, g0 = SF.count(ch.pack, 'gold');
+  const s = sell(SF, ECO, ch, mg, crates, 2, purse, m); assert.ok(s.ok); assert.equal((s as any).note, 'That is all I can pay for today.');
+  assert.equal(crates.qty, 1, 'one sold, one kept'); assert.equal(SF.count(ch.pack, 'gold') - g0, Math.round(ECO.prices.tg_ironware * TT.want('moonglen', 'tg_ironware')));
+  assert.ok(purse.g >= 0 && purse.g < ECO.prices.tg_ironware * TT.want('moonglen', 'tg_ironware'));
+});
+
+test('the route sweep: some trade runs pay, modestly; plain shop goods never; a bot farm stays inside the bound', () => {
+  const s = routeSetup(), sw = sweepRoutes(s);
+  assert.equal(sw.plainPaying, 0, 'no plain shop good pays between towns');
+  assert.ok(sw.paying >= 10 && sw.rows.every(r => r.cargo), 'trade goods pay on ' + sw.paying + ' routes');
+  const runs = solo(s), best = runs[0];
+  assert.ok(runs.filter(r => r.perHour > 0).length >= 20, 'many runs pay');
+  assert.ok(best.perHour >= 1000 && best.perHour <= 3000, 'the best run pays modestly: ' + best.perHour + ' gold an hour (' + best.legs + ')');
+  const f = botFarm(s, 30, 6); assert.ok(f.total <= f.bound, f.total + ' <= ' + f.bound); assert.ok(f.perHour <= 8000, 'the whole realm\'s trade an hour: ' + f.perHour);
+});
