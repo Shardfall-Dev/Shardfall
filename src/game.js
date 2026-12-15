@@ -204,7 +204,7 @@ const SPELL_SND = { mend: 'magic.heal', gmend: 'magic.heal', cleanse: 'magic.hea
   'magery.18': 'magic.fire', 'magery.28': 'magic.fire', 'magery.51': 'magic.fire', 'magery.30': 'magic.storm', 'magery.49': 'magic.storm', 'magery.55': 'magic.storm', 'magery.43': 'combat.blast', 'magery.37': 'magic.hex', 'magery.23': 'door.unlock', 'magery.14': 'magic.dispel', 'magery.24': 'magic.ward', 'magery.50': 'magic.ward' };
 const EFFECT_SND = { heal: 'magic.heal', armor_boon: 'magic.ward', area_armor_boon: 'magic.ward', melee_ward: 'magic.ward', spell_ward: 'magic.ward', movement: 'magic.blink', travel: 'magic.blink', control: 'magic.root', control_field: 'magic.root', poison: 'magic.poison', poison_field: 'magic.poison', stat_penalty: 'magic.hex', stat_penalty_area: 'magic.hex', dispel: 'magic.dispel', area_dispel: 'magic.dispel', field_removal: 'magic.dispel', summon: 'magic.summon' };
 const DELIVERED = { direct: 1, delayed_hit: 1, conditional_hit: 1, poison: 1, shared_damage: 1, area_percent_hit: 1, cleanse: 1, area_cleanse: 1 };   // these sound where and when they land
-const spellSnd = (sp, at) => sndAt(SPELL_SND[sp.id] || EFFECT_SND[sp.effect] || 'magic.release', at, { key: 'spell' });
+const spellSnd = (sp, at) => { sndAt(SPELL_SND[sp.id] || EFFECT_SND[sp.effect] || 'magic.release', at, { key: 'spell' }); try { VFX.land(sp, at); } catch (e) { } };   // the sound, and the spell's own look where it lands (src/spellfx.js)
 /* soundtrack by area (assets/music/v1.0.0): the town, the shore, the open road, the marsh, the ruins.
    A new area's track starts after a few seconds there, so walking along a border does not flip it back and forth. */
 const ZONE_MUSIC = { quay: '01-saltmarsh-home', homes: '01-saltmarsh-home', beacon: '02-lanterns-on-the-quay', safe: '05-beyond-the-tidegate', roads: '05-beyond-the-tidegate', cross: '05-beyond-the-tidegate', pine: '05-beyond-the-tidegate',
@@ -658,7 +658,8 @@ function swingAt(a, t) {
   if (a === P) { playOnce((w.fam || 'Unarmed') + '_Attack', 0); P.lunge = .001; } else a.lunge = .001;
   provoke(t, a); swingSound(a, w);
   if (w.ammo) { const s = { id: ++SHOTID, a, t, w, A, hit, x0: a.x, y0: a.y, at: GT + SF.ARCHERY.flight }; a.shots = (a.shots || 0) + 1;
-    EFX.push({ k: 'proj', x: a.x, y: a.y, tx: t.x, ty: t.y, t0: GT, t1: s.at, col: '#e8dcc0', at: s.at, fn: () => arrowLands(s) }); return true; }
+    const bolt = w.ammo === 'bolt', o = VFX.shot(a, t.x, t.y, bolt) || a;   // the archer's release pose and where the arrow leaves the bow (src/spellfx.js)
+    EFX.push(VFX.track({ k: 'proj', x: o.x, y: o.y, tx: t.x, ty: t.y, t0: GT, t1: s.at, col: '#e8dcc0', arrow: bolt ? 'bolt' : 'arrow', z0: 52, tz: VFX.ctrZ(t), hit, at: s.at, fn: () => arrowLands(s) })); return true; }
   FX.push({ k: 'slash', x: t.x, y: t.y, t0: GT, dur: .2 });
   if (hit) applyBlow(A, t); else missFx(t, a);
   return true;
@@ -780,12 +781,38 @@ function killMon(m, src, hx) {
 }
 
 /* ---------- monsters: telegraph → committed strike → recovery ---------- */
+/* a chase (2026-12-14, owner: "pathfinding in general must be bugged"): straight at the quarry, as before; once that gets it nowhere for
+   half a second (a fence, a wall or a building between them) it follows the navigator round (a short local search, aimed again as
+   the quarry moves) until the line is clear again, so the cemetery dead no longer press against the fence after someone outside it. A quarry it cannot reach within the
+   search box (inside a town it may not enter, across water) is given up after MON_CHASE.giveUp s: true, and it goes home. */
+const MON_CHASE = { recheck: .25, replan: 1, moved: 2, pad: 24, nodes: 12000, giveUp: 4 };
+function monChaseStep(m, t, spd, step, dt) {
+  const C = m.chaseNav || (m.chaseNav = { clearAt: 0, clear: true, at: 0, failT: 0, sp: null });
+  if (!C.clear && GT >= C.clearAt) { C.clearAt = GT + MON_CHASE.recheck; C.clear = segFree(m.x, m.y, t.x, t.y, false) && canStand(m, t.x, t.y); }   // routing: straight again once no wall is between and it may stand where the quarry is (not a town's protected ground, not water)
+  let n = m.nav && m.nav.goal.name === 'chase' ? m.nav : null;
+  if (C.clear) { if (n) m.nav = null; C.failT = 0; step(t.x, t.y, spd);
+    if (!C.sp || m.rooted > GT) C.sp = { t: GT, x: m.x, y: m.y };
+    else if (GT - C.sp.t >= .5) { const stuck = Math.hypot(m.x - C.sp.x, m.y - C.sp.y) < spd * MOVE_SCALE * .12; C.sp = null;
+      if (stuck && t.kind === 'mon') { if ((C.stalls = (C.stalls || 0) + 1) >= 4) { C.stalls = 0; ECOS.chaseGaveUp = (ECOS.chaseGaveUp || 0) + 1; return true; } }   // a hunt of another creature: no search (the wilds hold hundreds), it gives up after 2 s held
+      else if (stuck) { C.clear = false; C.clearAt = GT + 2; } else C.stalls = 0; }   // straight but not getting on (a fence, a wall, a post, the edge of a town): route, for 2 s at least (open ground costs no line test at all)
+    return false; }
+  if (m.rooted > GT) { m.speed = 0; return false; }
+  if (m.slowUntil > GT) spd *= .75;
+  if (GT >= C.at && (!n || n.state !== 'moving' || Math.hypot(n.goal.x - t.x, n.goal.y - t.y) > MON_CHASE.moved)) {
+    C.at = GT + MON_CHASE.replan; n = navTo(m, t.x, t.y, { direct: true, doors: false, avoidProt: true, noWiden: true, speed: spd, name: 'chase', skip: t, pad: MON_CHASE.pad, maxNodes: MON_CHASE.nodes }); }
+  if (n && n.state === 'moving') { n.o.speed = spd; navStep(m, dt); if (n.state !== 'failed') { if (n.wp) C.failT = 0; return false; } }   // only a path found clears the give-up clock (a fresh search each second would never let it run)
+  if (n && (n.state === 'failed' || n.state === 'done')) { if (!C.failT) C.failT = GT; if (GT - C.failT > MON_CHASE.giveUp) { C.failT = 0; ECOS.chaseGaveUp = (ECOS.chaseGaveUp || 0) + 1; return true; } }   // done but not beside it yet: as near as it can get
+  step(t.x, t.y, spd);   // no path (yet), or as near as the path goes: straight on, as before, until it gives up
+  return false;
+}
 function aiMon(m, dt) {
   const d = MON[m.type], pr = ecoP(m.type); m.speed = 0; let t = m.target;
   if (t && (t.gone || t.dead || t.ghost || (t === P && (P.ghost || P.hidden)) || (t.kind === 'npc' && !ecoTargetable(m, t)) || (m.provoked && GT > m.provoked && t.kind === 'mon' && !ecoEnemy(m, t)))) { m.target = t = null; m.provoked = 0; if (m.state !== 'idle' && m.state !== 'flee') m.state = 'return'; }
   const seeP = () => !(m.pacified > GT) && ecoSeesPlayer(m);   // perception (Living World phase 3): night, sleep and Hiding count; only enemies and territorial creatures
   let anchor, home, hunting, pursuit; const frame = () => { anchor = m.anchor || m.home; home = Math.hypot(m.x - anchor.x, m.y - anchor.y); hunting = m.chaseKind === 'hunt' || !!(m.raid && m.raid.phase === 'strike'); pursuit = (pr.pur || d.leash) * (hunting ? 2 : 1); }; frame();   // a hunt may run further than a territorial chase
-  const step = (tx, ty, spd, away) => { if (m.rooted > GT) return; let dx = tx - m.x, dy = ty - m.y; if (away) { dx = -dx; dy = -dy; } const l = Math.hypot(dx, dy); if (l < .05) return; const s = Math.min(l, spd * MOVE_SCALE * (m.slowUntil > GT ? .75 : 1) * dt); const mv = moveSplit(m, dx / l * s, dy / l * s); if (mv < s * .3) moveSplit(m, -dy / l * s, dx / l * s); m.speed = mv / dt; updateFacing(m, dx, dy); };
+  const step = (tx, ty, spd, away) => { if (m.rooted > GT) return; let dx = tx - m.x, dy = ty - m.y; if (away) { dx = -dx; dy = -dy; } const l = Math.hypot(dx, dy); if (l < .05) return; const s = Math.min(l, spd * MOVE_SCALE * (m.slowUntil > GT ? .75 : 1) * dt); let mv = -1;
+    if (!away && m.state !== 'idle') { const [ux, uy] = crowdDir(m, dx / l, dy / l, dt, tx, ty, t, spd * MOVE_SCALE, m.state === 'chase'); if (ux !== dx / l || uy !== dy / l) { const x0 = m.x, y0 = m.y; mv = moveSplit(m, ux * s, uy * s); if (mv < s * SF_MOVEMENT.CROWD.free) { m.x = x0; m.y = y0; mv = -1; } } }   // 2026-12-14: round a packmate or a passer-by in the way, never round its quarry, and on the hunt round its packmates alone (src/living.js crowdDir); not while grazing or wandering about home (ecoSeparate)
+    if (mv < 0) mv = moveSplit(m, dx / l * s, dy / l * s); if (mv < s * .3) moveSplit(m, -dy / l * s, dx / l * s); m.speed = mv / dt; updateFacing(m, dx, dy); };
   if (d.ward && d.wardEvery && !(m.ward > 0) && GT > (m.wardAt || 0) && m.state === 'chase') { m.wardAt = GT + d.wardEvery; m.ward = d.ward; say(m, '*the bell hums: ward*'); }
   if (m.taming > GT && m.target !== P) { m.state = 'idle'; return; }   // a creature being tamed holds still for the attempt (Shardfall: timid wildlife would otherwise bolt)
   if (m.lured) { if (GT > m.lured.until || m.lastHurt > m.lured.t0) m.lured = null; else { m.target = null; m.state = 'idle'; const dl = Math.hypot(m.lured.x - m.x, m.lured.y - m.y); if (dl > 1.6) step(m.lured.x, m.lured.y, d.speed * .7); else if (!m.lured.arrived) m.lured.arrived = m.lured.until = Math.min(m.lured.until, GT + 5); return; } }   // Enticement: drawn to the bard, then lingers
@@ -796,12 +823,13 @@ function aiMon(m, dt) {
     case 'chase': {
       if (m.sortie) ecoSortieEnd(m);
       if (m.pacified > GT) { m.state = 'idle'; m.target = null; break; }
-      if (!t || home > pursuit || (t === P && !(dist(m, P) < d.leash && los(m, P))) || (t !== P && dist(m, t) > Math.max(d.leash, 14) * (hunting ? 1.3 : 1))) { m.state = 'return'; m.target = null; break; }
+      const rt = m.nav && m.nav.goal.name === 'chase' && m.nav.state === 'moving', C = m.chaseNav; if (C && t === P && los(m, P)) C.seenAt = GT;   // going round a fence or a corner: the way is longer than the line, and a corner hides you a moment
+      if (!t || home > pursuit || (t === P && !(dist(m, P) < d.leash * (rt ? 1.5 : 1) && (los(m, P) || rt && C && GT - (C.seenAt || 0) < 3))) || (t !== P && dist(m, t) > Math.max(d.leash, 14) * (hunting ? 1.3 : 1))) { m.state = 'return'; m.target = null; break; }
       const dd = dist(m, t); const far = d.ranged2 && dd > d.reach + .5 && dd <= d.ranged2.range;
       if (d.ranged && dd < (d.keep || 0) - .5) { step(t.x, t.y, d.speed, true); break; }
       if (far && GT > (m.r2At || 0) && los(m, t)) { m.state = 'tele'; m.st = GT; m.mode = 'r2'; m.aim = { x: t.x, y: t.y }; faceToward(m, t.x, t.y); break; }
       if (dd <= d.reach * .92 && (!d.ranged || los(m, t))) { m.state = 'tele'; m.st = GT; m.mode = d.aoe ? 'aoe' : d.ranged ? 'shot' : 'melee'; m.aim = { x: t.x, y: t.y }; faceToward(m, t.x, t.y); }
-      else step(t.x, t.y, d.speed * (hunting ? 1.25 : 1));   // a hunting predator puts on a burst
+      else if (monChaseStep(m, t, d.speed * (hunting ? 1.25 : 1), step, dt)) { m.state = 'return'; m.target = null; m.nav = null; }   // a hunting predator puts on a burst; no way to its quarry: it gives up
     } break;
     case 'tele': { const tt = m.mode === 'r2' ? d.ranged2.tele : d.tele; if (t && m.mode !== 'aoe') faceToward(m, t.x, t.y);
       if (hunting && t && (t.kind === 'mon' || (m.raid && t.kind === 'npc')) && m.mode === 'melee' && dist(m, t) > d.reach * .6) { step(t.x, t.y, d.speed * 1.25); faceToward(m, t.x, t.y); }   /* a pounce: a hunter keeps after fleeing prey through its wind-up (creature prey, and a raider's NPC quarry since v0.46; the player can still sidestep a telegraph) */ if (m.atkSt !== m.st) { m.atkSt = m.st; m.atkRow = m.sect || 0; } if (GT - m.st >= tt) { m.state = 'strike'; m.st = GT; m.impactT = GT; monStrike(m, t); } } break;
@@ -1194,7 +1222,8 @@ function populate() {
   storeyLodgers(npc);   // the King's Rest's guests, who sleep upstairs (src/storeys.js); last, so no older actor's id moves
   rlPopulate(npc);   // Living World part 2: the town criers and travelling bards (src/roadlife.js), after every older actor
   abVesparMate(npc);   // the royal packet's mate at Vespar, who sails it back to the Royal Docks (src/abeerdoom.js); after the lodgers and the road folk, so no older actor's id moves
-  if (typeof stablePopulate === 'function') stablePopulate(npc);   // UOR-5a: Vespar's and Moonglen's stablemasters (src/stables.js), after everyone older (the town criers and bards too)
+  if (typeof stablePopulate === 'function') stablePopulate(npc);
+  if (typeof altReset === 'function') altReset();   // SBX-10: every blood altar idle (a rite is never saved; no actor is made here)   // UOR-5a: Vespar's and Moonglen's stablemasters (src/stables.js), after everyone older (the town criers and bards too)
 }
 const SHOPS = { provisioner: ['hatchet', 'pickaxe', 'knife', 'rod', 'tongs', 'sewkit', 'cloth', 'vial', 'bandage', 'lanternoil', 'cookedmeat', 'shirt', 'trousers', 'shoes', 'cloak', 'lute', 'lockpick', 'repairkit'], smith: ['dagger', 'kryss', 'spear', 'sword', 'battleaxe', 'glaive', 'mace', 'waraxe', 'hammer', 'ironbar', 'ringmail_tunic', 'ringmail_sleeves', 'ringmail_gloves', 'ringmail_leggings', 'chain_coif', 'chain_tunic', 'chain_leggings', 'plate_gorget', 'plate_chest', 'plate_arms', 'plate_gauntlets', 'plate_leggings', 'bascinet', 'open_helm', 'closed_helm', 'plate_helm', 'buckler', 'metal_shield', 'kite_shield'], workshop: ['shortbow', 'crossbow', 'heavycrossbow', 'arrow', 'bolt', 'pine', 'buckler', 'wooden_shield', 'strap', 'trapkit', 'repairkit'], apothecary: ['reedash', 'shelldust', 'marshroot', 'lanternoil', 'blacksalt', 'vial', 'draught', 'antidote', 'manatonic', 'stamtonic', 'cinder'], outlaw: ['bandage', 'draught', 'arrow', 'cookedmeat', 'cloth', 'vial', 'reedash', 'marshroot', 'knife', 'dagger', 'lockpick', 'venom', 'trapkit'] };
 /* Weapon System V1.1: the 33 new weapons are sold where their trade is (smith: metal, workshop: wood and ammo weapons, provisioner: kitchen blades) */
@@ -1230,7 +1259,7 @@ function update(dt) {
     if (!inCombat() && !P.poison) P.hp = Math.min(SF.maxHp(P), P.hp + (P.fed > GT ? 1 : .1) * dt);
     if (P.poison && GT >= P.poison.next) { P.poison.next = GT + SF.POISON_GAP; damagePlayer(SF.POISON[P.poison.tier], null, 'poison'); if (P.poison && --P.poison.ticks <= 0) P.poison = null; }
   } else stairStep();   // a ghost still takes stairs (QA #506)
-  procTick(); lawTick(); advWorldTick(); npcdTick(); ambTick(); rlTick(dt); navTick(); ecoTick(); bdTick(dt);   /* UOR-1d: an escorted traveller walks your trail (src/boards-ui.js) */ const aiT0 = DEV.on ? performance.now() : 0;
+  procTick(); lawTick(); advWorldTick(); npcdTick(); ambTick(); rlTick(dt); altTick(); navTick(); ecoTick(); bdTick(dt);   /* UOR-1d: an escorted traveller walks your trail (src/boards-ui.js) */ const aiT0 = DEV.on ? performance.now() : 0;
   const dzEp = tierBegin();   // dozing tier C actors are skipped with a few compares (src/tiers.js)
   for (const e of ents.slice()) {                                    // every actor is driven by its controller; corpses are objects that decay
     if (e._dz === dzEp && tierDozes(e)) continue;
@@ -1451,6 +1480,7 @@ function genWorld() {
   genBellSite();   // the Sunken Bell's entrance by Abeerdoom: after every population, on its own stream, so no spawner moves
   genStoreys();   // two-storey buildings: upper floors in sealed sea pockets, stairs, lifted roofs (src/storeys.js; fixed data, no dice, after everything else)
   genStrongholds();   // BW-02: the banner war's two strongholds and the four town standards (src/banner.js; last of all, nothing else moves)
+  genAltars();   // SBX-10: the four blood altars' stones (src/altars.js; props only, nothing blocks, no tile changes, after everything else)
   for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const t = map[y * W + x]; if (t === T.LP) LIGHTS.push({ x, y, r: 5 }); if (t === T.FG) LIGHTS.push({ x, y, r: 4 }); if (t === T.AK) LIGHTS.push({ x, y, r: 4 }); }
 }
 const RES = new Map();
@@ -2265,6 +2295,7 @@ function lightKindling() {
   if (levelAt(Math.floor(P.x), Math.floor(P.y))) return log('You cannot light a fire here.', '#ffb070');
   const spot = [[1, 0], [0, 1], [-1, 0], [0, -1], [1, 1], [-1, 1], [1, -1], [-1, -1]].map(([dx, dy]) => [Math.floor(P.x) + dx, Math.floor(P.y) + dy]).find(([x, y]) => !BLK[tAt(x, y)] && tAt(x, y) !== T.WA && !STATIONS.some(s => s.x === x && s.y === y) && !CHESTS.has(y * W + x));
   if (!spot) return log('There is no room for a fire here.', '#ffb070'); const [fx, fy] = spot;
+  if (campWet(fx, fy)) return log(SF_WEATHER.TOO_WET, '#a8c4e0');   // SBX-13: kindling will not catch in the rain (no kindling spent)
   useAbilityReveal('camp'); SF.removeQty(P.pack, 'kindling', 1);
   if (!skillCheck('camping', 0, 100)) return log('You fail to ignite the campfire.', '#a8a8a8');
   const c = { x: fx + .5, y: fy + .5, t0: GT, until: GT + SKD.CAMP.life, secureAt: GT + SKD.CAMP.secureAfter, under: tAt(fx, fy), st: { k: 'fire', x: fx, y: fy, camp: true } };
@@ -2272,11 +2303,15 @@ function lightKindling() {
   questEvent({ type: 'camp', op: 'lit' }); log('The kindling catches. You can cook here; stay close and the camp will be secure.', '#ffd090');
 }
 function makeCamp(c) { P.camp = { x: P.x, y: P.y, at: GT }; questEvent({ type: 'camp', op: 'made' }); save(); log('You feel it would be safe to rest here. You make camp; the game is saved and you will wake here.', '#9fd0ff'); }
+/* SBX-13: is it raining on this tile (shared/weather.js wet; src/weather.js wxAt, which has no weather in sealed pockets)? */
+function campWet(x, y) { return typeof wxAt === 'function' && SF_WEATHER.wet(wxAt(x + .5, y + .5)); }
 function campTick() {
   for (let i = CAMPS.length - 1; i >= 0; i--) { const c = CAMPS[i];
+    const dw = SF_WEATHER.douseStep(typeof wxAt === 'function' ? wxAt(c.x, c.y) : null, c.wetSince, GT); c.wetSince = dw.wetSince;   // SBX-13: rain puts the fire out
+    if (dw.out) { c.until = GT - 1; c.doused = true; }
     if (Math.hypot(c.x - P.x, c.y - P.y) > SKD.CAMP.range && c.secureAt > GT) c.secureAt = GT + SKD.CAMP.secureAfter;   // you must stay by it for the camp to become secure
     if (!c.said && c.secureAt <= GT && Math.hypot(c.x - P.x, c.y - P.y) <= SKD.CAMP.range) { c.said = 1; log('Your camp is now secure.', '#9fd0ff'); }
-    if (GT > c.until) { CAMPS.splice(i, 1); const k = STATIONS.indexOf(c.st); if (k >= 0) STATIONS.splice(k, 1); if (tAt(c.st.x, c.st.y) === T.FP) tSet(c.st.x, c.st.y, c.under); log('Your campfire dies down.', '#a8a8a8'); } }
+    if (GT > c.until) { CAMPS.splice(i, 1); const k = STATIONS.indexOf(c.st); if (k >= 0) STATIONS.splice(k, 1); if (tAt(c.st.x, c.st.y) === T.FP) tSet(c.st.x, c.st.y, c.under); log(c.doused ? SF_WEATHER.DOUSED : 'Your campfire dies down.', '#a8a8a8'); } }
 }
 /* ---- Cartography: drawing maps is crafting (station: anywhere, a mapmaker's pen); treasure maps decode, then you dig ---- */
 ITEM_SKILL.decode = it => {
@@ -3223,10 +3258,11 @@ function drawPile(g, e, x, y) {   // a ground pile (kind corpse, pile): a small 
   if (full) { const tw = (Math.sin(GT * 5 + e.x) + 1) / 2; g.fillStyle = `rgba(255,224,120,${.4 + .6 * tw})`; g.fillRect(Math.round(x - 3), Math.round(y - 15), 2, 2); }
 }
 function drawEffects() {
-  const g = ctx; drawMagicFx(g);
+  const g = ctx; VFX.begin(); drawMagicFx(g);
   for (const tr of TRAPS) { if (tr.hidden) continue; const X = SX(tr.x, tr.y), Y = SY(tr.x, tr.y); g.strokeStyle = tr.owner === 'P' ? '#8ac0ff' : '#c8c8c8'; g.lineWidth = 2; g.beginPath(); g.ellipse(X, Y, 9, 4.5, 0, 0, 7); g.stroke(); g.fillStyle = '#9a9a9a'; for (let i = -2; i <= 2; i++) g.fillRect(X + i * 3 - 1, Y - 4, 2, 4); }
   for (const f of EFX) {
     const X = SX(f.x, f.y), Y = SY(f.x, f.y);
+    if (VFX.efx(g, f, X, Y)) continue;
     if (f.k === 'groundwarn') { const p = cl((GT - f.t0) / (f.at - f.t0), 0, 1); g.strokeStyle = 'rgba(255,220,120,.9)'; g.lineWidth = 2; g.beginPath(); g.ellipse(X, Y, f.r * HW * 1.41, f.r * HH * 1.41, 0, 0, 7); g.stroke(); g.fillStyle = `rgba(255,200,80,${.15 + p * .3})`; g.fill(); }
     if (f.k === 'cloud') { g.fillStyle = 'rgba(20,16,30,.7)'; for (let i = 0; i < 7; i++) { g.beginPath(); g.ellipse(X + Math.cos(i + GT) * f.r * 18, Y - 10 + Math.sin(i * 2 + GT) * f.r * 6, f.r * 14, f.r * 9, 0, 0, 7); g.fill(); } }
     if (f.k === 'root') { g.strokeStyle = 'rgba(140,110,60,.8)'; g.lineWidth = 2; g.beginPath(); g.ellipse(X, Y, f.r * HW * 1.41, f.r * HH * 1.41, 0, 0, 7); g.stroke(); }
@@ -3236,6 +3272,7 @@ function drawEffects() {
   }
   for (const f of FX) {
     const p = (GT - f.t0) / f.dur, X = SX(f.x, f.y), Y = SY(f.x, f.y);
+    if (VFX.fx(g, f, X, Y)) continue;
     if (f.k === 'ring') { g.strokeStyle = f.c; g.globalAlpha = 1 - p; g.lineWidth = 2; g.beginPath(); g.ellipse(X, Y, 8 + p * 28, 4 + p * 14, 0, 0, 7); g.stroke(); g.globalAlpha = 1; }
     if (f.k === 'boom') { g.fillStyle = `rgba(255,${150 - p * 100 | 0},40,${1 - p})`; g.beginPath(); g.ellipse(X, Y - 8, (f.r || 1.5) * 30 * (.4 + p), (f.r || 1.5) * 15 * (.4 + p), 0, 0, 7); g.fill(); }
     if (f.k === 'puff') { g.fillStyle = `rgba(210,210,230,${(1 - p) * .6})`; for (let i = 0; i < 5; i++) { g.beginPath(); g.arc(X + Math.cos(i * 1.3) * p * 16, Y - 24 - p * 18, 5 + p * 5, 0, 7); g.fill(); } }
@@ -3243,6 +3280,7 @@ function drawEffects() {
     if (f.k === 'heal') { g.fillStyle = `rgba(120,240,140,${1 - p})`; for (let i = 0; i < 4; i++) g.fillRect(X - 10 + i * 6, Y - 30 - p * 24 - i * 3, 3, 3); }
     if (f.k === 'bolt') { g.strokeStyle = `rgba(200,230,255,${1 - p})`; g.lineWidth = 2; g.beginPath(); let x = X, y = Y - 160; g.moveTo(x, y); while (y < Y - 8) { x += rnd(-8, 8); y += 18; g.lineTo(x, y); } g.stroke(); }
   }
+  VFX.drawStuck(g); VFX.draw(g);   // timed effects and particles, over everything above (src/spellfx.js)
 }
 function hourOfDay() { return WS ? WS.clock.hourAt(GT) : (GT / 60 + 9) % 24; }   // the world clock (src/world.js, src/living.js)
 function darkness() { return lightNow().dark; }   // kept for callers; the light model is lightNow() in src/living.js
@@ -3658,7 +3696,7 @@ const PANELS = {
     h += '<div class="sec">Pack</div>'; for (const it of P.pack.items) if (SF.ITEMS[it.id].trade) h += `<div class="row">${rowIcon(it)}<span class="nm">${esc(iname(it))}</span>${it.id === 'bank_note' ? btn('notecash', 'Cash', { u: it.uid }, 'ac') : ''}${btn('dep', 'Deposit', { u: it.uid })}</div>`;
     for (const s of SF.EQ.SLOT_IDS) { const it = P.equip[s]; if (it && SF.ITEMS[it.id].trade) h += `<div class="row">${rowIcon(it)}<span class="nm">${esc(iname(it))} <span class="note">worn</span></span>${btn('depeq', 'Deposit', { s })}</div>`; }
     return [P.talkTo ? P.talkTo.name : 'Bank', h]; },
-  shop: () => { const n = P.talkTo; if (!npcAvail(n) || dist(n, P) > 4) return null; const stock = SHOPS[n.role] || [], work = gqHere(n), oc = typeof owShopNums === 'function' ? owShopNums(n) : null; const tab = PTAB || (work.some(id => gqReady(id) || (gq(id).s === 'done' && gqOwed(id))) ? 'work' : 'buy'); let h = `<div class="tabs">${btn('tab', 'Buy', { t: 'buy' }, tab === 'buy' ? 'ac' : '')}${btn('tab', 'Sell', { t: 'sell' }, tab === 'sell' ? 'ac' : '')}${SF.SK.TRAINERS[n.role] ? btn('tab', 'Lessons', { t: 'learn' }, tab === 'learn' ? 'ac' : '') : ''}${work.length ? btn('tab', 'Work' + (work.some(id => gq(id).s === 'none') ? ' !' : ''), { t: 'work' }, tab === 'work' ? 'ac' : '') : ''}${SF.NPC_REPAIR.roles[n.role] ? btn('tab', 'Repair', { t: 'repair' }, tab === 'repair' ? 'ac' : '') : ''}${typeof woCraft === 'function' && woCraft(n) ? btn('tab', 'Orders', { t: 'orders' }, tab === 'orders' ? 'ac' : '') : ''}<span class="note" style="margin-left:auto">${SF.count(P.pack, 'gold')} gold${tab === 'sell' && (oc ? oc.purse !== undefined : mktPurse(n) !== null) ? ' · keeper has ' + (oc ? oc.purse : mktPurse(n)) : ''}</span></div>`;
+  shop: () => { const n = P.talkTo; if (!npcAvail(n) || dist(n, P) > 4) return null; const stock = mktShopIds(n), work = gqHere(n), oc = typeof owShopNums === 'function' ? owShopNums(n) : null; const tab = PTAB || (work.some(id => gqReady(id) || (gq(id).s === 'done' && gqOwed(id))) ? 'work' : 'buy'); let h = `<div class="tabs">${btn('tab', 'Buy', { t: 'buy' }, tab === 'buy' ? 'ac' : '')}${btn('tab', 'Sell', { t: 'sell' }, tab === 'sell' ? 'ac' : '')}${SF.SK.TRAINERS[n.role] ? btn('tab', 'Lessons', { t: 'learn' }, tab === 'learn' ? 'ac' : '') : ''}${work.length ? btn('tab', 'Work' + (work.some(id => gq(id).s === 'none') ? ' !' : ''), { t: 'work' }, tab === 'work' ? 'ac' : '') : ''}${SF.NPC_REPAIR.roles[n.role] ? btn('tab', 'Repair', { t: 'repair' }, tab === 'repair' ? 'ac' : '') : ''}${typeof woCraft === 'function' && woCraft(n) ? btn('tab', 'Orders', { t: 'orders' }, tab === 'orders' ? 'ac' : '') : ''}<span class="note" style="margin-left:auto">${SF.count(P.pack, 'gold')} gold${tab === 'sell' && (oc ? oc.purse !== undefined : mktPurse(n) !== null) ? ' · keeper has ' + (oc ? oc.purse : mktPurse(n)) : ''}</span></div>`;
     { const tn = (tab === 'buy' || tab === 'sell') && typeof mktTradeNote === 'function' ? mktTradeNote(n) : ''; if (tn) h += `<div class="note">${esc(tn)}</div>`; }   // SBX-5: what this town has plenty of and lacks (shared/towntrade.js)
     if (tab === 'work') h += work.map(gqBlock).join('');
     else if (tab === 'learn') h += trainerRows(n);
@@ -3801,7 +3839,7 @@ function atCounter(kind) { const n = P && P.talkTo; if (!n || !P || P.ghost || !
   return PANEL === kind && (kind === 'bank' ? !!MERCHANT_ROLES[n.role] : !!SHOPS[n.role]); }
 for (const k in COUNTER_ACT) { const fn = ACT[k]; ACT[k] = d => { d = d || {};
   if (!atCounter(COUNTER_ACT[k])) { log('You are no longer at the counter.', '#ffb070'); closePanel(); return; }
-  if (k === 'buy' && (!SF.validQty(+d.n) || !(SHOPS[P.talkTo.role] || []).includes(d.id))) return log('That is not for sale here.', '#ffb070');
+  if (k === 'buy' && (!SF.validQty(+d.n) || !mktShopIds(P.talkTo).includes(d.id))) return log('That is not for sale here.', '#ffb070');
   if (k === 'buy' && !(SF.ITEMS[d.id] && SF.ITEMS[d.id].stack) && +d.n !== 1) return log('That is sold one at a time.', '#ffb070');
   if (k === 'train' && !(SF.SK.TRAINERS[trainerRole(P.talkTo)] || []).includes(d.k)) return log('Speak to a teacher of that skill.', '#ffb070');
   return fn(d); }; }
@@ -5063,10 +5101,10 @@ function spawnMon(type, dx = 3, dy = 0) { const d = MON[type]; if (!d) return nu
   return addEnt({ kind: 'mon', type, name: d.n, x, y, hp: d.hp, max: d.hp, state: 'idle', home: { x, y }, sect: 0, ward: 0 }); }
 /* __SF is a development and test hook (the browser suites drive the game through it). It is not a security boundary: anything
    here is reachable from the console in an offline single-player game, and a multiplayer server must not trust the client. */
-window.__SF = { GCACHE, LIGHT_Q, trainerHint, paintPlayerDoll, WILDS, h3ClothTint, MON_PACE, EXP, LEVELS, MKT, REC, expDev, expEnd, expLoad, expPrey, expRegister, expRegisterBell, expSave, expStart, expTick, mktBuy, mktDefs, mktDeliver, mktDev, mktKeepers, mktLeft, mktLoad, mktPriceOf, mktSave, mktSell, mktSellPrice, mktShop, mktTick, mktTownPrices, patGatherAdv, patSettleAdv, recDev, recHealers, recRegen, recSeek, recTick, bsLoad, drawBestiary, bsVariantOf, BALIAS, BSR, BSM, BMOB, B2, B2_REF, B2_LOG, B2_SITES, MSI, SKD, ARMORED, SPECIES_CLASS, CHAT, chatOpen, chatClose, chatSay, chatHear, NPM, npRel, NPL, MYNOC_PLAN, AB_PLAN, AB, abZone, abAudience, abCourtOpen, abObjective, questObjective, abMineAt, missFx, monCalm, ecoSortieEnd, PATROL, patPlan, patRoute, patGround, patEncTick, patGather, patSettle, patDev, patRoads, AMB, ambTick, ambStart, ambSpot, ambRoad, ambCamp, ambEscort, ambOnDepart, ambSave, ambLoad, ambDev, escortThink, REMAINS, remainsSave, remainsLoad, traderUnload, get DP() { return DP; }, get DPR() { return DPR; }, get ZOOM() { return ZOOM; }, BB_BUDGET, LB, SAVE, saveData, get saveLocked() { return saveLocked; }, NPCD, CRIM, npcDies, npcdReturn, npcdTick, npcdLooted, npcdById, npcdSave, npcdLoad, crimPreyFor, crimBodyFor, lawOutlawSeen, advGeo, ADV, npcUp, advTick, advThink, advDamaged, advDies, advResurrect, advCast, advSave, advLoad, advInspect, advDev, advPickGround, advTalk, advLooted, advById, advChoice: advSpellChoice, get LAW() { return LAW; }, LAWF, LAW_WITNESS, lawAggress, lawCallOut, lawCrime, lawWitness, lawDowned, lawReport, lawRefuses, lawGuardTarget, lawRegion, notoOf, notoColor, lawSave, lawLoad, toggleArm, attackTick, FRAME_ERR, SHRINES, los, NPCF, NPC_FIGHT, NPC_DOWN_TIME, npcArm, damageNpc, npcEngage, npcCombatant, npcUp, npcSave, ecoTargetable, readSave, validateSave, get WS() { return WS; }, dist, closePanel, lifeSave, LIFE, LIFE_SCHED, lifeTick, lifeResume, lifeInspect, lifeTownGeo, lifeTalk, talk, ECO, ECOS, ECO_FACTIONS, factionOf, ecoThink, ecoInspect, ecoRegionCounts, ecoSave, ecoEnemy, ecoSeesPlayer, spawnTick, ecoTick, rmEnt, ecoP, ecoActivity, ecoSenseOf, ecoSenseCtx, get CRE() { return CRE; }, sndAt, beastSprite, FRONT, annWarp, annUnwarp, ANN_RIGID, get ANN_BOUNDS() { return ANN_BOUNDS; }, STAIRS, KBUILD, insideBuild, NAV, navTo, navStep, navStatic, navRequest, navTick, navGraph, navPlaces, devTraveller, lightNow, hourOfDay, STEPPER, simStep, get ALPHA() { return ALPHA; }, DEV, setDoor, SIM, simAdopt, archetypeOf, damageActor, aidOf, CONTROL, inspect: e => SIM.inspect(e, e ? Object.assign({ tick: e === P || !!CONTROL[e.ctrl] }, e === P ? { hp: [Math.round(P.hp), SF.maxHp(P)] } : null) : null), LOG, spawnMon, ANN, annTravel, annGateTo, get miniImg() { return miniImg; }, canStand, drawMap, openScreen, closeScreen, get SCREEN() { return SCREEN; }, get PANEL_K() { return PANEL; }, GW: W, GH: H, BESTIARY, bestiaryPose, get BSI() { return BSI; }, aiMon, setRng: f => { R = f || Math.random; procSeed(f ? 0x9e3779b9 : (Date.now() ^ 0x5bd1e995)); }, RES, gq, GQD, gqStep, gqReady, gqHere, tutTick, TUT_SPOT, TUT_PRACTICE, questEvent, startCraft, startSurvey, finishStroke, migrateSave, save, get CUI() { return CUI; }, isQuayNode, QUAY_ROCKS, QUAY_TREES, guildObjective, moveBy, BUILD, LM, protAt, zoneAt, BLK, levelAt, get Q() { return Q(); }, get P() { return P; }, ents, update, render, tapWorld, interact, useSlot, castSlot, toggleArm, ACT, MON, SF, get GT() { return GT; }, get CAM() { return CAM; }, startGather, nodeAt, CHESTS, TRAPS, openPanel, get PANEL() { return PANEL; }, get AIM() { return AIM; }, releaseHeld, tAt, T, finishGather, nodeStock, SHRINES, STATIONS, damagePlayer, DOORS, useDoor, surfaceStep, damageMon, killMon, addEnt, openCorpse, JOY, firstAid, firstAidOther, finishFirstAid, swingAt, strikeOne, applyBlow, fighter, allyOf, allyDies, damageAlly, allyCommand, anatomyCheck, weaponChanged, findTool, makeAlly, FX, EFX, tSet, refreshHud, SPAWNS, screenOf: e => ({ x: (SX(e.x, e.y) - CAM.x) / CAM.f, y: (SY(e.x, e.y) - CAM.y) / CAM.f }), get W() { return wDef(); }, procSeed, toggleWar, setWar, warOf, armOn, warDefend, stanceClip, playerClip, HERO3D: typeof HERO3D !== 'undefined' ? HERO3D : null, H3, gaitOf, gaitFrame, h3Outfit, h3Pieces, h3Whole, h3Stack, h3Body, h3Weapon, h3Clip, drawPlayer3D, TD, PIECES, MAPROT, MV, mapPt, drawNpc3D, finishCraft, interactExtra, monStrike, pctText, petTick, stairFollowers, worldTick, scoreList, scorePick, skipGT: d => { GT += d; }, npName, disguiseEnd, disguiseWear, disguiseShownName, disguiseShownLook, lawFace };   // SBX-6: disguise kits (tests/magery-smoke/disguise.js)
+window.__SF = { GCACHE, LIGHT_Q, trainerHint, paintPlayerDoll, WILDS, h3ClothTint, MON_PACE, EXP, LEVELS, MKT, REC, expDev, expEnd, expLoad, expPrey, expRegister, expRegisterBell, expSave, expStart, expTick, mktBuy, mktDefs, mktDeliver, mktDev, mktKeepers, mktLeft, mktLoad, mktPriceOf, mktSave, mktSell, mktSellPrice, mktShop, mktTick, mktTownPrices, mktShopIds, mktDemandSave, mktDemandLoad, patGatherAdv, patSettleAdv, recDev, recHealers, recRegen, recSeek, recTick, bsLoad, drawBestiary, bsVariantOf, BALIAS, BSR, BSM, BMOB, B2, B2_REF, B2_LOG, B2_SITES, MSI, SKD, ARMORED, SPECIES_CLASS, CHAT, chatOpen, chatClose, chatSay, chatHear, NPM, npRel, NPL, MYNOC_PLAN, AB_PLAN, AB, abZone, abAudience, abCourtOpen, abObjective, questObjective, abMineAt, missFx, monCalm, ecoSortieEnd, PATROL, patPlan, patRoute, patGround, patEncTick, patGather, patSettle, patDev, patRoads, AMB, ambTick, ambStart, ambSpot, ambRoad, ambCamp, ambEscort, ambOnDepart, ambSave, ambLoad, ambDev, escortThink, REMAINS, remainsSave, remainsLoad, traderUnload, get DP() { return DP; }, get DPR() { return DPR; }, get ZOOM() { return ZOOM; }, BB_BUDGET, LB, SAVE, saveData, get saveLocked() { return saveLocked; }, NPCD, CRIM, npcDies, npcdReturn, npcdTick, npcdLooted, npcdById, npcdSave, npcdLoad, crimPreyFor, crimBodyFor, lawOutlawSeen, advGeo, ADV, npcUp, advTick, advThink, advDamaged, advDies, advResurrect, advCast, advSave, advLoad, advInspect, advDev, advPickGround, advTalk, advLooted, advById, advChoice: advSpellChoice, get LAW() { return LAW; }, LAWF, LAW_WITNESS, lawAggress, lawCallOut, lawCrime, lawWitness, lawDowned, lawReport, lawRefuses, lawGuardTarget, lawRegion, notoOf, notoColor, lawSave, lawLoad, toggleArm, attackTick, FRAME_ERR, SHRINES, los, NPCF, NPC_FIGHT, NPC_DOWN_TIME, npcArm, damageNpc, npcEngage, npcCombatant, npcUp, npcSave, ecoTargetable, readSave, validateSave, get WS() { return WS; }, dist, closePanel, lifeSave, LIFE, LIFE_SCHED, lifeTick, lifeResume, lifeInspect, lifeTownGeo, lifeTalk, talk, ECO, ECOS, ECO_FACTIONS, factionOf, ecoThink, ecoInspect, ecoRegionCounts, ecoSave, ecoEnemy, ecoSeesPlayer, spawnTick, ecoTick, rmEnt, ecoP, ecoActivity, ecoSenseOf, ecoSenseCtx, get CRE() { return CRE; }, sndAt, beastSprite, FRONT, annWarp, annUnwarp, ANN_RIGID, get ANN_BOUNDS() { return ANN_BOUNDS; }, STAIRS, KBUILD, insideBuild, NAV, navTo, navStep, navStatic, navRequest, navTick, navGraph, navPlaces, devTraveller, lightNow, hourOfDay, STEPPER, simStep, get ALPHA() { return ALPHA; }, DEV, setDoor, SIM, simAdopt, archetypeOf, damageActor, aidOf, CONTROL, inspect: e => SIM.inspect(e, e ? Object.assign({ tick: e === P || !!CONTROL[e.ctrl] }, e === P ? { hp: [Math.round(P.hp), SF.maxHp(P)] } : null) : null), LOG, spawnMon, ANN, annTravel, annGateTo, get miniImg() { return miniImg; }, canStand, drawMap, openScreen, closeScreen, get SCREEN() { return SCREEN; }, get PANEL_K() { return PANEL; }, GW: W, GH: H, BESTIARY, bestiaryPose, get BSI() { return BSI; }, aiMon, setRng: f => { R = f || Math.random; procSeed(f ? 0x9e3779b9 : (Date.now() ^ 0x5bd1e995)); }, RES, gq, GQD, gqStep, gqReady, gqHere, tutTick, TUT_SPOT, TUT_PRACTICE, questEvent, startCraft, startSurvey, finishStroke, migrateSave, save, get CUI() { return CUI; }, isQuayNode, QUAY_ROCKS, QUAY_TREES, guildObjective, moveBy, BUILD, LM, protAt, zoneAt, BLK, levelAt, get Q() { return Q(); }, get P() { return P; }, ents, update, render, tapWorld, interact, useSlot, castSlot, toggleArm, ACT, MON, SF, get GT() { return GT; }, get CAM() { return CAM; }, startGather, nodeAt, CHESTS, TRAPS, openPanel, get PANEL() { return PANEL; }, get AIM() { return AIM; }, releaseHeld, tAt, T, finishGather, nodeStock, SHRINES, STATIONS, damagePlayer, DOORS, useDoor, surfaceStep, damageMon, killMon, addEnt, openCorpse, JOY, firstAid, firstAidOther, finishFirstAid, swingAt, strikeOne, applyBlow, fighter, allyOf, allyDies, damageAlly, allyCommand, anatomyCheck, weaponChanged, findTool, makeAlly, FX, EFX, tSet, refreshHud, SPAWNS, screenOf: e => ({ x: (SX(e.x, e.y) - CAM.x) / CAM.f, y: (SY(e.x, e.y) - CAM.y) / CAM.f }), get W() { return wDef(); }, procSeed, toggleWar, setWar, warOf, armOn, warDefend, stanceClip, playerClip, HERO3D: typeof HERO3D !== 'undefined' ? HERO3D : null, H3, gaitOf, gaitFrame, h3Outfit, h3Pieces, h3Whole, h3Stack, h3Body, h3Weapon, h3Clip, drawPlayer3D, TD, PIECES, MAPROT, MV, mapPt, drawNpc3D, finishCraft, interactExtra, monStrike, pctText, petTick, stairFollowers, worldTick, scoreList, scorePick, skipGT: d => { GT += d; }, npName, disguiseEnd, disguiseWear, disguiseShownName, disguiseShownLook, lawFace };   // SBX-6: disguise kits (tests/magery-smoke/disguise.js)
 window.__SF.mktPurse = mktPurse;   // tests: the keeper's market purse (SBX-3 work orders smoke)
-Object.assign(window.__SF, { RL, RLG, rlDev, rlTick, rlGrid, rlPlan, rlNews, rlBardPos, rlEncStart, rlTownName });   // Living World part 2 (src/roadlife.js)
-Object.assign(window.__SF, { SHOPS, MYP, ABL, mypSellRate, mypRepair, mypPopulate });
+Object.assign(window.__SF, { RL, RLG, rlDev, rlTick, rlGrid, rlPlan, rlNews, rlBardPos, rlEncStart, rlTownName, rlNearestTown });   // Living World part 2 (src/roadlife.js)
+Object.assign(window.__SF, { SHOPS, MYP, ABL, mypSellRate, mypRepair, mypPopulate, VFX });   
 Object.assign(window.__SF, { ACT, dropPile, lootGuard, ghostBody, playerDies, resurrect, finishSkin, skin, rmEnt, addEnt });   // loot/carve guards (v0.106), for the browser suites   // Mynoc's people (src/mynoc-people.js)
 Object.assign(window.__SF, { CEMETERIES, CEM_LOG, CEM_SPAWNS, CEM_LOOT, CEM_LICH_DELAY, cemAt, cemLoot, cemZoneAt, killMon, ecoNight, ENV_SPR }); Object.defineProperty(window.__SF, 'CEMK', { get: () => CEMK });   // town cemeteries (src/cemeteries.js)   // Mynoc's people (src/mynoc-people.js)
 Object.assign(window.__SF, { TIER, TIER_DOZE, tierStep, tierBusy, tierInspect, tierMeasure, ECO_POP, ecoRestore, ecoSpawnKeys, ecoLoad });   // Living World phase 6 (src/tiers.js, src/ecology.js)

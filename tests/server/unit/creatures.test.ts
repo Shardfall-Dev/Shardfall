@@ -41,7 +41,7 @@ const keyOf = (type: string) => { const s = DATA.spawners.find(o => o.type === t
 test('the exported population matches the world: species, spawners, ground mask and sight-blocking tiles', () => {
   assert.equal(DATA.world, T.hash); assert.equal(DATA.ground.length, T.world.W * T.world.H);
   assert.ok(DATA.spawners.length > 300, 'spawners: ' + DATA.spawners.length);
-  for (const s of DATA.spawners) { const d = DATA.species[s.type]; assert.ok(d && d.speed > 0 && d.hp > 0 && d.aggro > 0 && d.leash > 0, s.key); assert.ok((Math.max(s.max, s.nightMax || 0) >= 1 || s.key.startsWith('mimic:') || s.key.startsWith('fx:') || s.key.startsWith('sm:') || s.key.startsWith('tm:') || s.key.startsWith('tut:') || s.key.startsWith('enc:')) && s.r > 0, s.key); }   // night-only spawners (v0.78 cemetery knights and liches) have max 0; a mimic's (MP-05-09b), a dungeon fixture's (MP-05-09d) a practice drill's (MP-05-10) and an encounter's (Living World part 2) never fill by themselves
+  for (const s of DATA.spawners) { const d = DATA.species[s.type]; assert.ok(d && d.speed > 0 && d.hp > 0 && d.aggro > 0 && d.leash > 0, s.key); assert.ok((Math.max(s.max, s.nightMax || 0) >= 1 || s.key.startsWith('mimic:') || s.key.startsWith('fx:') || s.key.startsWith('sm:') || s.key.startsWith('tm:') || s.key.startsWith('tut:') || s.key.startsWith('enc:') || s.key.startsWith('alt:')) && s.r > 0, s.key); }   // night-only spawners (v0.78 cemetery knights and liches) have max 0; a mimic's (MP-05-09b), a dungeon fixture's (MP-05-09d) a practice drill's (MP-05-10), an encounter's (Living World part 2) and a blood altar's (SBX-10) never fill by themselves
   for (const t of ['hare', 'deer', 'boar', 'hound', 'dire_wolf', 'rat', 'skeleton']) assert.ok(DATA.species[t], t);
   assert.equal(DATA.species.hare.temper, 'timid'); assert.equal(DATA.species.hound.temper, 'hostile'); assert.equal(DATA.species.boar.temper, 'territorial');
   assert.ok(new Set(DATA.spawners.map(s => s.key)).size === DATA.spawners.length, 'spawner keys are unique');
@@ -118,6 +118,44 @@ test('a hostile hound stalks a player it sees, closes to striking distance, and 
   // the player walks away: past the leash the hound turns back for home
   let s = 0; for (let i = 0; i < 1600 && ['stalk', 'tele', 'rec'].includes(hound.state); i++) { if (i % 1 === 0) w.input('Prey', [{ s: s++, x: 1, y: 0, w: 1, r: true }]); w.step(); }
   assert.ok(!['stalk', 'tele', 'rec'].includes(hound.state), 'gave up'); assert.ok(Math.hypot(hound.s.x - o.x, hound.s.y - o.y) <= (d.pur || d.leash) + 1, 'never farther from home than its pursuit limit');
+});
+
+test('a chase goes round a fence: a skeleton in Mynoc Cemetery after a player outside its south fence comes out of the gate to her, never pressing on the fence (owner 2026-12-14)', () => {
+  const { w } = world(20); const a = join(w, 'Prey', 1292.5, 331.5); const p = pop(w); p.clear();
+  assert.equal(COL.tileAt(T.world, 1292, 328), COL.tileAt(T.world, 1270, 328), 'the south fence runs between them');
+  const sk = p.spawnAt(keyOf('skeleton'), 1292.5, 325.5)!; sk.state = 'stalk'; sk.target = a.nid;
+  let best = 1e9, still = 0, worst = 0, lx = sk.s.x, ly = sk.s.y;
+  for (let i = 0; i < 500; i++) { w.step(); best = Math.min(best, dist(sk, a));
+    if (i % 10 === 9) { const mv = Math.hypot(sk.s.x - lx, sk.s.y - ly); lx = sk.s.x; ly = sk.s.y; if (mv < .15 && sk.state === 'stalk' && sk.s.y > 326) { still += .5; worst = Math.max(worst, still); } else still = 0; } }
+  assert.ok(best < 2, 'came round to her: ' + best.toFixed(1) + ' m at closest (' + sk.state + ', ' + sk.why + ')');
+  assert.ok(worst < 4, 'never stood against the fence: ' + worst + ' s');
+});
+
+test('crowds: two files of creatures walking home through each other step round one another, without jitter, and all get home (owner 2026-12-14)', () => {
+  const { w } = world(12); const o = openPatch(w, 14); join(w, 'Far', o.x, o.y - 40); const p = pop(w); p.clear();   // the player well out of their sight (they live within ACTIVE_RADIUS)
+  const A: any[] = [], B: any[] = [];
+  for (let i = 0; i < 3; i++) {
+    const a = p.spawnAt(keyOf('sheep'), o.x - 7, o.y + (i - 1) * .9)!, b = p.spawnAt(keyOf('sheep'), o.x + 7, o.y + (i - 1) * .9 + .2)!;
+    a.home = { x: o.x + 7, y: a.s.y }; b.home = { x: o.x - 7, y: b.s.y }; for (const c of [a, b]) { c.state = 'return'; c.anchor = null; c.trip = undefined; c.thinkAt = 1e12; }
+    A.push(a); B.push(b);
+  }
+  let closest = 9, overlapT = 0; const turn = new Map<number, number>(), lastDir = new Map<number, number>(), path = new Map<number, number>();
+  for (let i = 0; i < 400; i++) {
+    const before = new Map([...A, ...B].map(c => [c.nid, [c.s.x, c.s.y]]));
+    w.step(); let near = 9;
+    for (const a of A) for (const b of B) near = Math.min(near, dist(a, b));
+    closest = Math.min(closest, near); if (near < .4) overlapT += .05;
+    for (const c of [...A, ...B]) { if (Math.hypot(c.s.x - c.home.x, c.s.y - c.home.y) < 1.5 || c.state === 'idle') c.got = true; const [x0, y0] = before.get(c.nid)!, mx = c.s.x - x0, my = c.s.y - y0, l = Math.hypot(mx, my); if (l < 1e-4 || c.got) continue;   // turning counted on the way home
+      const ang = Math.atan2(my, mx), la = lastDir.get(c.nid); if (la !== undefined) { let d = Math.abs(ang - la); if (d > Math.PI) d = 2 * Math.PI - d; turn.set(c.nid, (turn.get(c.nid) || 0) + d); }
+      lastDir.set(c.nid, ang); path.set(c.nid, (path.get(c.nid) || 0) + l); }
+  }
+  const home = [...A, ...B].filter(c => c.got).length;
+  const jitter = Math.max(...[...A, ...B].map(c => (turn.get(c.nid) || 0) / Math.max(1, path.get(c.nid) || 0)));
+  console.log('crowd pass: ' + JSON.stringify({ closest: +closest.toFixed(2), overlapT: +overlapT.toFixed(2), home, jitter: +jitter.toFixed(2) }));
+  assert.ok(closest > .42, 'never walked through one another: ' + closest.toFixed(2) + ' m at closest');
+  assert.ok(overlapT < .3, 'no time inside one another: ' + overlapT.toFixed(2) + ' s');
+  assert.equal(home, 6, 'all six home: ' + home);
+  assert.ok(jitter < .6, 'no jitter: at most ' + jitter.toFixed(2) + ' rad of turning per metre walked');
 });
 
 test('protected ground is safe: a player standing in town is never stalked, and a creature never follows onto it', () => {

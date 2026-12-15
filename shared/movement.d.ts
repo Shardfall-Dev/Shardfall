@@ -14,3 +14,8 @@ export declare function step(world: World, s: MoveState, input: MoveInput, ctx: 
 export declare function ctxFor(SF: any, ch: any): MoveCtx;
 export declare const PREY: { burst: number; burstT: number; run: number; rest: number; limp: number };
 export declare function preyFlee(speed: number, since: number, fresh: boolean, hurt: boolean): number;
+export declare const CROWD: { look: number; lookT: number; lookMax: number; pass: number; body: number; turn: number; hold: number; ease: number; push: number; centre: number; quiet: number; free: number; atGoal: number };
+export interface CrowdState { side?: number; until?: number; off?: number; quiet?: number }
+export declare function crowdSteer(st: CrowdState, x: number, y: number, dx: number, dy: number, buf: ArrayLike<number>, n: number, now: number, dt: number, reach?: number, spd?: number): [number, number];
+export declare function crowdLook(spd?: number): number;
+export declare function crowdSeek(spd?: number): number;

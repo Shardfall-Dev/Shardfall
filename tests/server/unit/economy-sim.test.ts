@@ -30,8 +30,9 @@ test('sandbox play: a game day of crafters, contracts, vendors and traders keeps
   assert.deepEqual(r.checks.violations, [], 'no violations'); assert.equal(r.worldErrors, 0);
   const t = r.sandbox.totals; assert.ok(r.sandbox && Number(r.options.crafters) >= 3 && r.options.traders === 2 && r.options.outlaws === 1);
   assert.ok(t.ordersTaken + t.posted > 0, 'the crafters took work or asked the miners for ore: ' + JSON.stringify(t));
-  assert.ok(t.routes > 1000 && t.positiveRoutes === 0, 'no shop-to-shop route pays (SBX-5): ' + t.positiveRoutes + ' of ' + t.routes);
-  assert.equal(r.sandbox.regional.profitableTrips, 0);
+  assert.ok(t.routes > 1000 && t.plainPositive === 0, 'no shop-to-shop route of plain goods pays (SBX-5): ' + t.plainPositive + ' of ' + t.routes);
+  assert.ok(t.positiveRoutes > 0 && t.cargoTrips > 0, 'trade goods pay (owner yes 2026-12-14): ' + t.positiveRoutes + ' routes, ' + t.cargoTrips + ' trips');
+  assert.ok(r.sandbox.regional.profitableTrips > 0, 'a trader made money: ' + JSON.stringify(r.sandbox.regional.sample));
 });
 
 test('the item audit is not blind: ore that appears without a journal row is reported', async () => {
