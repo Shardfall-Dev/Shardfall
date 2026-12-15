@@ -56,13 +56,17 @@ with sync_playwright() as p:
   check(st['ph'] == 'boss', 'four stages of kills later the altar gathers itself for its champion', st)
   r = pg.evaluate("""() => { const S = __SF, P = S.P; for (let t = 0; t < 20 * 8; t++) { S.update(.05); P.hp = S.SF.maxHp(P); } const b = S.ents.find(e => e.altar === 'thorn' && e.altarBoss && !e.dead);
     const log = [...document.querySelectorAll('#log div, .log div')].map(d => d.textContent).slice(-12);
-    if (!b) return { b: null, log }; const at = { x: b.x, y: b.y, type: b.type }; S.killMon(b, P); for (let t = 0; t < 30; t++) S.update(.05);
+    if (!b) return { b: null, log }; const at = { x: b.x, y: b.y, type: b.type }; S.killMon(b, P); for (let t = 0; t < 30; t++) { S.update(.05); P.hp = S.SF.maxHp(P); }
     const body = S.ents.find(e => e.kind === 'corpse' && e.mon === at.type); return { b: at, st: S.altDev().st.thorn, body: body ? body.cont.items.map(i => i.id) : null, log } }""")
   check(r['b'] and r['b']['type'] == 'altar_thornback', 'Thornback rises on the altar after the fourth stage', r)
   check(r.get('body') and 'gold' in r['body'], 'it falls and leaves its remains with its loot: ' + ', '.join((r.get('body') or [])[:6]), r)
   check(r.get('st') and r['st']['ph'] == 'cool' and r['st']['until'] > 3000, 'its death cools the altar for an hour', r.get('st'))
-  r = pg.evaluate("""() => { const S = __SF, s = S.ALR.SITES[0], P = S.P; P.x = s.x; P.y = s.y; for (let t = 0; t < 20 * 5; t++) S.update(.05); const ph = S.altDev().st.thorn.ph; const n = S.ents.filter(e => e.altar === 'thorn' && !e.dead && !e.gone).length; const v = S.altView('thorn'); return { ph, n, fires: v.ph } }""")
+  r = pg.evaluate("""() => { const S = __SF, s = S.ALR.SITES[0], P = S.P; P.x = s.x; P.y = s.y; for (let t = 0; t < 20 * 5; t++) { S.update(.05); P.hp = S.SF.maxHp(P); } const ph = S.altDev().st.thorn.ph; const n = S.ents.filter(e => e.altar === 'thorn' && !e.dead && !e.gone).length; const v = S.altView('thorn'); return { ph, n, fires: v.ph } }""")
   check(r['ph'] == 'cool' and r['n'] == 0, 'a cold altar does not wake again', r)
+  # the altars stand in live wilds (an orc pack roams 40 m from the Thornheart Altar): the player is healed every step above, and must still
+  # be alive here, or every check below fails for a dead player rather than for the altars
+  r = pg.evaluate("() => { const P = __SF.P; return { ghost: !!P.ghost, hp: P.hp } }")
+  check(not r['ghost'] and r['hp'] > 0, 'the player is still alive after the boss fight (wild creatures roam near the altars)', r)
   # 4. a rite nobody holds fails; its creatures go
   r = pg.evaluate("""() => { const S = __SF, s = S.ALR.SITES[1], P = S.P; P.x = s.x; P.y = s.y; for (let t = 0; t < 20 * 10; t++) { S.update(.05); P.hp = S.SF.maxHp(P); }
     const woke = S.altDev().st.cairn.ph, n = S.ents.filter(e => e.altar === 'cairn' && !e.dead && !e.gone).length;
