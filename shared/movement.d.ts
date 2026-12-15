@@ -18,3 +18,4 @@ export declare const CROWD: { look: number; lookT: number; lookMax: number; pass
 export interface CrowdState { side?: number; until?: number; off?: number; quiet?: number }
 export declare function crowdSteer(st: CrowdState, x: number, y: number, dx: number, dy: number, buf: ArrayLike<number>, n: number, now: number, dt: number, reach?: number, spd?: number): [number, number];
 export declare function crowdLook(spd?: number): number;
+export declare function crowdSeek(spd?: number): number;

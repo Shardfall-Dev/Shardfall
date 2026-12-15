@@ -203,7 +203,7 @@ const CROWD_BUF = new Float64Array(64);
 export function crowdDir(near: NearFn | undefined, realmId: string, me: { nid: number; s: { x: number; y: number }; crowd?: MV.CrowdState }, ux: number, uy: number, dt: number, now: number, gx: number, gy: number, spd: number, skip = -1, only = ''): [number, number] {
   if (!near) return [ux, uy];
   const st = me.crowd; if (st && st.quiet !== undefined && now < st.quiet && !st.off) return [ux, uy];   // nobody was near a moment ago (MV.CROWD.quiet): a lone walker looks a few times a second, not every tick
-  let n = 0; near(realmId, me.s.x, me.s.y, MV.crowdLook(spd), b => { if (n >= 32 || b.nid === me.nid || b.nid === skip || b.kind === 'remains' || Math.hypot(b.s.x - gx, b.s.y - gy) < MV.CROWD.atGoal || (only && b.kind !== only) || b.ghost || b.hidden || b.dead) return; CROWD_BUF[2 * n] = b.s.x; CROWD_BUF[2 * n + 1] = b.s.y; n++; });
+  let n = 0; near(realmId, me.s.x, me.s.y, MV.crowdSeek(spd), b => { if (n >= 32 || b.nid === me.nid || b.nid === skip || b.kind === 'remains' || Math.hypot(b.s.x - gx, b.s.y - gy) < MV.CROWD.atGoal || (only && b.kind !== only) || b.ghost || b.hidden || b.dead) return; CROWD_BUF[2 * n] = b.s.x; CROWD_BUF[2 * n + 1] = b.s.y; n++; });
   if (!n && !(st && st.off)) { if (st) st.quiet = now + MV.CROWD.quiet; else me.crowd = { quiet: now + MV.CROWD.quiet }; return [ux, uy]; }
   return MV.crowdSteer(me.crowd || (me.crowd = {}), me.s.x, me.s.y, ux, uy, CROWD_BUF, n, now, dt, Math.hypot(gx - me.s.x, gy - me.s.y) - .6, spd);
 }

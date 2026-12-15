@@ -266,7 +266,7 @@ function navStep(e, dt) {
 const CROWD_BUF = new Float64Array(64);
 function crowdDir(e, ux, uy, dt, gx, gy, skip, spd, beasts) {
   const st = e.crowd; if (st && st.quiet !== undefined && GT < st.quiet && !st.off) return [ux, uy];   // nobody was near a moment ago (CROWD.quiet): a lone walker looks a few times a second, not every step
-  let n = 0; ECOS.grid.query(e.x, e.y, SF_MOVEMENT.crowdLook(spd), o => { if (n >= 32 || o === e || o === skip || o.gone || Math.hypot(o.x - gx, o.y - gy) < SF_MOVEMENT.CROWD.atGoal || o.hidden || o.dead || o.ghost || (o.kind !== 'mon' && o.kind !== 'pet' && (beasts || (o.kind !== 'npc' && o.kind !== 'player')))) return; CROWD_BUF[2 * n] = o.x; CROWD_BUF[2 * n + 1] = o.y; n++; });
+  let n = 0; ECOS.grid.query(e.x, e.y, SF_MOVEMENT.crowdSeek(spd), o => { if (n >= 32 || o === e || o === skip || o.gone || Math.hypot(o.x - gx, o.y - gy) < SF_MOVEMENT.CROWD.atGoal || o.hidden || o.dead || o.ghost || (o.kind !== 'mon' && o.kind !== 'pet' && (beasts || (o.kind !== 'npc' && o.kind !== 'player')))) return; CROWD_BUF[2 * n] = o.x; CROWD_BUF[2 * n + 1] = o.y; n++; });
   if (!n && !(st && st.off)) { if (st) st.quiet = GT + SF_MOVEMENT.CROWD.quiet; else e.crowd = { quiet: GT + SF_MOVEMENT.CROWD.quiet }; return [ux, uy]; }
   return SF_MOVEMENT.crowdSteer(e.crowd || (e.crowd = {}), e.x, e.y, ux, uy, CROWD_BUF, n, GT, dt, Math.hypot(gx - e.x, gy - e.y) - .6, spd);
 }

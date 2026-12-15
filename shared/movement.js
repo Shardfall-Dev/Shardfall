@@ -93,6 +93,10 @@
      nothing here draws dice, so offline and online agree. */
   M.CROWD = { look: 1.4, lookT: 1.1, lookMax: 2.8, pass: .9, body: .5, turn: 1.35, hold: .8, ease: .12, push: 1.2, centre: .12, quiet: .2, free: .8, atGoal: 1.2 };
   M.crowdLook = spd => Math.min(M.CROWD.lookMax, Math.max(M.CROWD.look, (spd || 0) * M.CROWD.lookT));   // how far ahead a walker looks: about a second of its own walk
+  /* how far a walker searches for others: its look, plus what it and someone coming the other way (up to a run, ~6 m/s) can close
+     while it rests a quiet spell (CROWD.quiet). Searching only the look let two files meet inside it unseen when a quiet spell
+     happened to start just before (a sheep files check: 0.5 m or 0.15 m at closest by the phase of the clock, 2026-12-15) */
+  M.crowdSeek = spd => M.crowdLook(spd) + ((spd || 0) + 6) * M.CROWD.quiet;
   M.crowdSteer = function (st, x, y, dx, dy, buf, n, now, dt, reach, spd) {
     const C = M.CROWD, L0 = M.crowdLook(spd), look = Math.min(L0, reach === undefined ? L0 : reach);
     let lat = 0, near = 0, central = false, px = 0, py = 0;

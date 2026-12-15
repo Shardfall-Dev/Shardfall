@@ -13942,7 +13942,7 @@ function navStep(e, dt) {
 const CROWD_BUF = new Float64Array(64);
 function crowdDir(e, ux, uy, dt, gx, gy, skip, spd, beasts) {
   const st = e.crowd; if (st && st.quiet !== undefined && GT < st.quiet && !st.off) return [ux, uy];   // nobody was near a moment ago (CROWD.quiet): a lone walker looks a few times a second, not every step
-  let n = 0; ECOS.grid.query(e.x, e.y, SF_MOVEMENT.crowdLook(spd), o => { if (n >= 32 || o === e || o === skip || o.gone || Math.hypot(o.x - gx, o.y - gy) < SF_MOVEMENT.CROWD.atGoal || o.hidden || o.dead || o.ghost || (o.kind !== 'mon' && o.kind !== 'pet' && (beasts || (o.kind !== 'npc' && o.kind !== 'player')))) return; CROWD_BUF[2 * n] = o.x; CROWD_BUF[2 * n + 1] = o.y; n++; });
+  let n = 0; ECOS.grid.query(e.x, e.y, SF_MOVEMENT.crowdSeek(spd), o => { if (n >= 32 || o === e || o === skip || o.gone || Math.hypot(o.x - gx, o.y - gy) < SF_MOVEMENT.CROWD.atGoal || o.hidden || o.dead || o.ghost || (o.kind !== 'mon' && o.kind !== 'pet' && (beasts || (o.kind !== 'npc' && o.kind !== 'player')))) return; CROWD_BUF[2 * n] = o.x; CROWD_BUF[2 * n + 1] = o.y; n++; });
   if (!n && !(st && st.off)) { if (st) st.quiet = GT + SF_MOVEMENT.CROWD.quiet; else e.crowd = { quiet: GT + SF_MOVEMENT.CROWD.quiet }; return [ux, uy]; }
   return SF_MOVEMENT.crowdSteer(e.crowd || (e.crowd = {}), e.x, e.y, ux, uy, CROWD_BUF, n, GT, dt, Math.hypot(gx - e.x, gy - e.y) - .6, spd);
 }
@@ -29898,6 +29898,10 @@ if (typeof window !== 'undefined' && window.__GM) Object.assign(window.__GM, { i
      nothing here draws dice, so offline and online agree. */
   M.CROWD = { look: 1.4, lookT: 1.1, lookMax: 2.8, pass: .9, body: .5, turn: 1.35, hold: .8, ease: .12, push: 1.2, centre: .12, quiet: .2, free: .8, atGoal: 1.2 };
   M.crowdLook = spd => Math.min(M.CROWD.lookMax, Math.max(M.CROWD.look, (spd || 0) * M.CROWD.lookT));   // how far ahead a walker looks: about a second of its own walk
+  /* how far a walker searches for others: its look, plus what it and someone coming the other way (up to a run, ~6 m/s) can close
+     while it rests a quiet spell (CROWD.quiet). Searching only the look let two files meet inside it unseen when a quiet spell
+     happened to start just before (a sheep files check: 0.5 m or 0.15 m at closest by the phase of the clock, 2026-12-15) */
+  M.crowdSeek = spd => M.crowdLook(spd) + ((spd || 0) + 6) * M.CROWD.quiet;
   M.crowdSteer = function (st, x, y, dx, dy, buf, n, now, dt, reach, spd) {
     const C = M.CROWD, L0 = M.crowdLook(spd), look = Math.min(L0, reach === undefined ? L0 : reach);
     let lat = 0, near = 0, central = false, px = 0, py = 0;
@@ -29932,7 +29936,7 @@ if (typeof window !== 'undefined' && window.__GM) Object.assign(window.__GM, { i
   };
   return M;
 });
-const SF_RELEASE = {"build":"0.311","protocol":8,"rules":"ed6634dd27cd18b6bf2e97f85c5ddcae20dd8ff59a47bcc9cb470333af9cbec8"};
+const SF_RELEASE = {"build":"0.311","protocol":8,"rules":"a997fde290b4652adcb5df9e176b480557b843e5e5b85bcae331879c21346c34"};
 /* ---------- online play (Server Foundation v1): accounts, the online roster and the alpha presence lobby ----------
    The title screen offers Play Offline (the single-player game, saved in this browser, exactly as before) and Play Online.
    Online talks to the Shardfall server on the same origin (server/; docs/server/). It never reads or writes the offline save

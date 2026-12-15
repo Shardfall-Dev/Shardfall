@@ -42,14 +42,15 @@ with sync_playwright() as p:
 
   # 2. controller dispatch drives the same behaviour as before; townsfolk stay put; taming re-derives the controller and keeps the id
   r = J(pg, """() => { const S = __SF, P = S.P; const far = e => { const d = Math.hypot(e.x - P.x, e.y - P.y); return d > 40 && d < S.TIER.radii.b; };   // away from the player, but not in distant tier C, where creatures hold (phase 6)
-    const m = S.ents.find(e => e.kind === 'mon' && e.type === 'boar' && far(e)); const n = S.ents.find(e => e.role === 'smith');
+    const m = ['boar', 'deer', 'hare'].map(t => S.ents.find(e => e.kind === 'mon' && e.type === t && far(e))).find(Boolean); const n = S.ents.find(e => e.role === 'smith');
+    /* boars spawn at random: some loads have none in the band (CI, 2026-12-15), so a deer or a hare stands in */
     const m0 = [m.x, m.y], n0 = [n.x, n.y]; m.state = 'idle'; m.wt = 0; for (let i = 0; i < 200; i++) S.update(.05);
     const moved = Math.hypot(m.x - m0[0], m.y - m0[1]) > .2, npcStill = n.x === n0[0] && n.y === n0[1];
     const r2 = S.ents.find(e => e.kind === 'mon' && e.type === 'rat'); const id = r2.actorId; r2.x = P.x + 3; r2.y = P.y; r2.kind = 'pet'; r2.order = 'follow'; if (r2.sp) { r2.sp.n--; r2.sp = null; } r2.target = null;
     const d0 = Math.hypot(r2.x - P.x, r2.y - P.y); for (let i = 0; i < 40; i++) S.update(.05);
     const out = { moved, npcStill, monCtl: m.ctrl, npcCtl: n.ctrl, npcTick: !!S.CONTROL[n.ctrl], tamed: [r2.actorId === id, r2.archetype, r2.ctrl], followed: Math.hypot(r2.x - P.x, r2.y - P.y) < d0 };
     S.ents.splice(S.ents.indexOf(r2), 1); r2.gone = true; return out; }""")
-  check(r['moved'] and r['monCtl'] == 'AnimalAI', 'an idle boar wanders under its controller', r)
+  check(r['moved'] and r['monCtl'] == 'AnimalAI', 'an idle wild animal (a boar, else a deer or hare) wanders under its controller', r)
   check(r['npcStill'] and r['npcCtl'] == 'MerchantAI', 'merchants with no travel goal stay at their posts', r)
   check(r['tamed'] == [True, 'pet', 'PetAI'] and r['followed'], 'a tamed creature keeps its id, becomes a pet and follows', r)
 
