@@ -47,9 +47,10 @@ with sync_playwright() as p:
   # 3. a whole rite at the Thornheart Altar
   r = pg.evaluate("""() => { const S = __SF, A = S.ALR, s = A.SITES[0], P = S.P; S.WS.clock.setHour(S.GT, 13);
     P.x = s.x + 6; P.y = s.y + 6; for (let t = 0; t < 40; t++) S.update(.05); const idle = S.altDev().st.thorn.ph;
-    P.x = s.x; P.y = s.y; for (let t = 0; t < 20 * 12; t++) { S.update(.05); P.hp = S.SF.maxHp(P); }
+    P.x = s.x; P.y = s.y; const born = new Map();   // where each creature first stands, one tick after the altar calls it: they move after that
+    for (let t = 0; t < 20 * 12; t++) { S.update(.05); P.hp = S.SF.maxHp(P); for (const e of S.ents) if (e.altar === 'thorn' && !born.has(e)) born.set(e, Math.hypot(e.x - s.x, e.y - s.y)); }
     const st = S.altDev().st.thorn, near = S.ents.filter(e => e.altar === 'thorn' && !e.dead && !e.gone);
-    return { idle, ph: st.ph, alive: near.length, types: [...new Set(near.map(e => e.type))], ring: Math.max(...near.map(e => Math.hypot(e.x - s.x, e.y - s.y))), home: near.every(e => e.home.x === s.x && !e.sp), cap: s.stages[0][2] } }""")
+    return { idle, ph: st.ph, alive: near.length, types: [...new Set(near.map(e => e.type))], ring: Math.max(...born.values()), home: near.every(e => e.home.x === s.x && !e.sp), cap: s.stages[0][2] } }""")
   check(r['idle'] == 'idle' and r['ph'] == 'rite', 'an altar sleeps until someone steps onto its stones, then the rite wakes', r)
   check(0 < r['alive'] <= r['cap'] and r['types'] == ['timber_wolf'] and r['ring'] < 14 and r['home'], 'its first creatures (%d %s) come out of the ring, no more than the stage allows, bound to the altar, no spawner' % (r['alive'], ','.join(r['types'])), r)
   st = pg.evaluate(KILL_ROUND, ['thorn', 60])
