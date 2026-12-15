@@ -152,7 +152,14 @@ function rlEncSpot(x, y, ang, r) {
     if (canStand({ kind: 'player' }, px, py)) return { x: px, y: py }; }
   return null;
 }
-function rlNearestTown(x, y) { let best = null, bd = 1e9; for (const s of (typeof wildsTowns === 'function' ? wildsTowns() : SHRINES)) { const d = Math.hypot(x - s.x, y - s.y); if (d < bd) { bd = d; best = s; } } return best; }
+/* the nearest town a passer-by can walk to (RL.nearestOnLand on RLG.lands, flooded a slice a step from rlTick): pilgrims who came in on
+   the mainland north of Brackenwold were sent to its shrine across the strait (2026-12-14) */
+const rlTownList = () => (typeof wildsTowns === 'function' ? wildsTowns() : SHRINES).map(s => [s.id, s.x, s.y, s]);
+/* the game floods a quarter of the server's slice a step: a fresh tile costs a collision lookup here (navStatic), so 8,000 a step
+   added ~1.5 ms to every step for the first twenty seconds (the v0.311 storeys smoke caught it); 2,000 is ~0.35 ms, done in about a minute */
+const RL_LANDS_STEP_GAME = 2000;
+function rlLandsTick() { if (!RLG.lands) RLG.lands = RL.lands(W, H, navStatic, rlTownList().map(t => [t[0], t[1] + .5, t[2] + 2.5])); if (!RLG.lands.done) RLG.lands.step(RL_LANDS_STEP_GAME); }
+function rlNearestTown(x, y) { const T = RL.nearestOnLand(rlTownList(), x, y, RLG.lands); return T ? T[3] : null; }
 function rlEncStart(r, cx, cy) {
   const isPeople = !!r.people, at = rlEncSpot(P.x, P.y, r.ang, isPeople ? RL.ENC.peopleR : RL.ENC.beastR); if (!at) return null;
   const town = rlNearestTown(at.x, at.y), E = { kind: r.kind, seed: r.seed, cell: [cx, cy], t0: GT, members: [], town: town ? town.id : null, shout: false };
@@ -220,13 +227,14 @@ function rlWalk(e, E) {
   if (GT < (r.retryAt || 0)) { e.speed = 0; return; }
   /* within RL_DIRECT m one wide search in the background lane (the travel graph's moongates and ferries are no pilgrim's way into
      the town they can see); further, or if that fails, the travel graph */
-  const far = Math.hypot(gx - e.x, gy - e.y) > RL_DIRECT || r.tries > 0;
+  const LD = RLG.lands && RLG.lands.done ? RLG.lands : null, across = !!(LD && LD.of(e.x, e.y) && LD.of(gx, gy) && LD.of(e.x, e.y) !== LD.of(gx, gy));   // across water: no walk will do (2026-12-14)
+  const far = Math.hypot(gx - e.x, gy - e.y) > RL_DIRECT || r.tries > 0 || across;
   navTo(e, gx, gy, far ? { speed: SF.WALK * .45, name: E.kind === 'pilgrims' ? 'shrine' : 'market' } : { direct: true, pad: 130, maxNodes: 300000, low: true, speed: SF.WALK * .45, name: E.kind === 'pilgrims' ? 'shrine' : 'market' }).rl = true;
 }
 /* one step of the whole: the roads' searches, the bards and criers, once a second the encounter roll and the news */
 function rlTick(dt) {
   if (!RLG.on || !WS) return;
-  rlJobsTick(); const h = rlAbsH();
+  rlJobsTick(); rlLandsTick(); const h = rlAbsH();
   for (const e of RLG.bards) rlBardTick(e, h, dt);
   for (const e of RLG.criers) rlCrierTick(e, h);
   RLG.enc = RLG.enc.filter(E => rlEncTick(E, dt));

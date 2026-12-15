@@ -46,6 +46,8 @@ export function newStores(): Stores { const o: Stores = {}; for (const t of Obje
 export class Market {
   readonly shops = new Map<string, Shelf>();
   readonly stores: Stores = newStores();
+  /* trade goods (shared/towntrade.js CARGO, docs/design/TOWN_TRADE.md): each town's demand for them (src/market.js MKT.demand) */
+  demand: TT.DemandBook = {};
   private defsBy = new Map<string, MarketDef[]>();
   private nextTouch = -Infinity;
   readonly cfg: any;
@@ -68,7 +70,8 @@ export class Market {
     let d = this.defsBy.get(post.key); if (d) return d;
     const SF = this.SF, town = this.townOf(post), reg = (SF.MAGERY && SF.MAGERY.REAGENTS) || {};
     d = (this.eco.shops[post.role] || []).filter(id => SF.ITEMS[id] && this.eco.prices[id] > 0)
-      .map(id => ({ id, price: this.eco.prices[id], stack: !!SF.ITEMS[id].stack, input: this.inputOf(id, town), ess: this.SIM.mktEssential(id, !!reg[id]), tf: this.townMul(post, id) }));
+      .map(id => ({ id, price: this.eco.prices[id], stack: !!SF.ITEMS[id].stack, input: this.inputOf(id, town), ess: this.SIM.mktEssential(id, !!reg[id]), tf: this.townMul(post, id) }))
+      .concat(this.cargoIds(post).map(id => ({ id, price: this.eco.prices[id], stack: !!SF.ITEMS[id].stack, input: null, ess: false, tf: TT.TRADE.BUY })));   // the home keeper's trade goods
     this.defsBy.set(post.key, d); return d;
   }
   def(post: Post, id: string): MarketDef | null { return this.defs(post).find(d => d.id === id) || null; }
@@ -122,6 +125,14 @@ export class Market {
      the rate it pays (economy.ts sellPrice), for every good, sold here or not; Market.gaps false turns it off (tests, comparisons) */
   gaps = true;
   townMul(post: Post, id: string): number { return this.gaps ? TT.mulOf(this.SF, this.townOf(post), id) : 1; }
+  /* trade goods (src/market.js mktCargoIds, mktWant, mktSell): what this keeper sells of them, what its town wants one for (0: not
+     wanted, the plain buy-back), the next unit's pay at today's demand, a sale of up to qty out of `gold`, and the demand it leaves */
+  cargoIds(post: Post): string[] { return TT.cargoFor(this.townOf(post), post.role).filter(id => this.SF.ITEMS[id] && this.eco.prices[id] > 0); }
+  want(post: Post, id: string): number { return TT.want(this.townOf(post), id); }
+  private demandNow(post: Post, id: string) { return TT.demandOf(this.demand, this.townOf(post), id, this.now(), Math.max(1, this.hourLen())); }
+  cargoEach(post: Post, id: string): number | null { const w = this.want(post, id); return w ? TT.cargoEach(this.eco.prices[id], w, this.demandNow(post, id)) : null; }
+  cargoQuote(post: Post, id: string, qty: number, gold?: number) { const w = this.want(post, id); return w ? TT.cargoQuote(this.eco.prices[id], w, this.demandNow(post, id), qty, gold) : { qty: 0, gold: 0 }; }
+  cargoSold(post: Post, id: string, q: number) { this.stats.sold += q; TT.demandAdd(this.demand, this.townOf(post), id, q, this.now(), Math.max(1, this.hourLen())); }
   /* what the keeper pays, as a multiplier on the usual buy-back (src/market.js mktSellPrice): 1 for a good it does not sell */
   sellMul(post: Post, id: string): number { const d = this.def(post, id); return d ? this.SIM.mktSellMul(this.shelf(post), d, this.cfg) : 1; }
   /* sold to the keeper: a good it sells goes on its shelf (SIM.mktSell's shelf half; the purse paid already) */
@@ -146,13 +157,13 @@ export class Market {
     for (const p of posts) if (p.kind === 'shop') this.shelf(p);
     const rows = this.SIM.mktRows(Object.fromEntries(this.shops), (id: string) => !!this.SF.ITEMS[id]).map((r: any) => { delete r.g; return r; });
     const stores: Stores = {}; for (const t of Object.keys(this.stores)) { stores[t] = {}; for (const k of Object.keys(this.stores[t])) stores[t][k] = Math.round(this.stores[t][k] * 100) / 100; }
-    return { rows, stores };
+    return { rows, stores, demand: TT.demandSave(this.demand, this.now(), Math.max(1, this.hourLen())) };   // demand: additive (an older row has none)
   }
   /* back from the save (SIM.mktLoad): shops that no longer exist and bad rows are dropped (a missing shop starts full), stores
      outside the towns' lists and bad values are dropped. Nothing else to catch up: the shelves' clocks are world time. */
   unpack(data: any, posts: Post[]): { shops: number; dropped: number; stores: number } {
     if (!data || typeof data !== 'object' || !Array.isArray(data.rows)) throw new Error('market row: no shelves');
-    this.shops.clear(); this.nextTouch = -Infinity;
+    this.shops.clear(); this.nextTouch = -Infinity; this.demand = TT.demandLoad(data.demand);
     const known = new Set(posts.filter(p => p.kind === 'shop').map(p => p.key));
     const r = this.SIM.mktLoad(data.rows, (id: string) => !!this.SF.ITEMS[id], this.cfg); let dropped = r.dropped, stores = 0;
     for (const k of Object.keys(r.shops)) { if (!known.has(k)) { dropped++; continue; } const s = r.shops[k]; s.g = 0; this.shops.set(k, s); }
@@ -171,10 +182,10 @@ export function marketSystem(market: () => Market | null, posts: () => Post[], n
   return { key: 'market', version: MARKET.version,
     restore(saved, away) {
       const m = market(); if (!m) return;
-      if (!saved) { m.shops.clear(); m.resetStores(); return; }
+      if (!saved) { m.shops.clear(); m.resetStores(); m.demand = {}; return; }
       if (saved.version !== MARKET.version) throw new Error('market row: unknown version ' + saved.version);
       note('market restored', Object.assign(m.unpack(saved.data, posts()), { awayS: Math.round(away) }));
     },
     pulse() { const m = market(); if (m) m.pulse(posts()); },
-    snapshot: () => { const m = market(); return m ? m.pack(posts()) : { rows: [], stores: {} }; } };
+    snapshot: () => { const m = market(); return m ? m.pack(posts()) : { rows: [], stores: {}, demand: {} }; } };
 }

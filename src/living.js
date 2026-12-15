@@ -25,7 +25,7 @@ function lightNow() {
   if (P && levelAt(Math.floor(P.x), Math.floor(P.y))) return { dark: nightSight() ? .3 : .8, col: [6, 8, 24], dungeon: true };
   const l = SIM.lightAt(hourOfDay()); if (nightSight()) l.dark *= .35; return l;
 }
-const GLOW = { fire: '255,170,80', lamp: '255,205,120', magic: '170,140,255', wisp: '255,140,60', window: '255,190,110' };
+const GLOW = { bolt: '190,220,255', fire: '255,170,80', lamp: '255,205,120', magic: '170,140,255', wisp: '255,140,60', window: '255,190,110' };
 /* every light in view this frame: placed lamps, forges and fires (LIGHTS), lit doorways after dusk, glowing creatures, fire in flight, blasts */
 function frameLights(dark, inDun) {
   const out = []; for (const l of LIGHTS) out.push([l.x + .5, l.y + .5, l.r, l.kind || 'lamp']);
@@ -33,26 +33,37 @@ function frameLights(dark, inDun) {
   for (const e of ents) if (!e.gone && e.type === 'wisp') out.push([e.x, e.y, 3, 'wisp']);
   for (const f of EFX) if (f.k === 'proj' && f.col && GT >= f.t0) { const k = Math.min(1, (GT - f.t0) / Math.max(.01, f.t1 - f.t0)); out.push([f.x + (f.tx - f.x) * k, f.y + (f.ty - f.y) * k, 2.2, f.col === '#e8dcc0' ? null : /^#ff[89a-f]/.test(f.col) ? 'fire' : 'magic']); }
   for (const f of FX) if (f.k === 'boom') out.push([f.x, f.y, 3, 'fire']);
+  for (const l of VFX.lights()) out.push(l);   // spells in the air and where they land (src/spellfx.js)
   return out.filter(l => l[3]);
 }
 /* light shapes are drawn once per size and colour and reused every frame (a gradient per light per frame is slow on phones) */
 const LSPR = new Map();
 function lightSprite(kind, RR) {
-  const k = kind + ':' + RR; let c = LSPR.get(k); if (c) return c; c = document.createElement('canvas'); c.width = c.height = RR * 2; const g = c.getContext('2d'), gr = g.createRadialGradient(RR, RR, kind === 'hole' ? RR * .15 : 0, RR, RR, RR);
-  if (kind === 'hole') { gr.addColorStop(0, 'rgba(0,0,0,1)'); gr.addColorStop(.6, 'rgba(0,0,0,.6)'); gr.addColorStop(1, 'rgba(0,0,0,0)'); } else { gr.addColorStop(0, `rgba(${GLOW[kind]},1)`); gr.addColorStop(1, `rgba(${GLOW[kind]},0)`); }
+  const k = kind + ':' + RR; let c = LSPR.get(k); if (c) return c; c = document.createElement('canvas'); c.width = c.height = RR * 2; const g = c.getContext('2d'), gr = g.createRadialGradient(RR, RR, 0, RR, RR, RR);
+  /* SBX-13: holes fall off smoothly (no flat disc with a hard rim). 'hole' is a lamp or fire: clear at its heart. 'eye' is the soft
+     patch round your own character (and wider under Night Sight): it only thins the dark, so the ground under you never shows as a
+     flat daylight disc while the night around it is dark */
+  const hole = kind === 'hole' || kind === 'eye';
+  if (hole) for (let i = 0; i <= 8; i++) { const t = i / 8, f = kind === 'eye' ? Math.pow(1 - t * t, 2) : 1 - t * t * (3 - 2 * t); gr.addColorStop(t, `rgba(0,0,0,${f.toFixed(3)})`); }
+  else { gr.addColorStop(0, `rgba(${GLOW[kind]},1)`); gr.addColorStop(1, `rgba(${GLOW[kind]},0)`); }
   g.fillStyle = gr; g.fillRect(0, 0, RR * 2, RR * 2); LSPR.set(k, c); return c;
 }
 function drawLight(LW, LH, camX, camY) {
-  const L = lightNow(); if (L.dark <= .02) return; const inDun = !!L.dungeon, dk = L.dark, c = L.col;
+  /* SBX-13: the night as drawn comes from Options → Nights (src/weather.js nightLook): Classic is the old overlay, Dark (the default)
+     and Darkest deepen it. Only the picture changes: the light the world's rules use (SIM.lightAt, creatures' senses) is untouched */
+  const L0 = lightNow(), L = typeof nightLook === 'function' ? nightLook(L0) : L0; if (L.dark <= .02) return; const inDun = !!L.dungeon, dk = L.dark, c = L.col;
   /* the darkness and its soft holes are drawn at 1/LIGHT_Q of the back buffer's resolution and scaled up smoothly (performance pass:
      the holes are radial gradients, so a quarter of the pixels looks the same and costs a quarter of the fill) */
   const LQ = LIGHT_Q, lw = lc.width, lh = lc.height;
   lctx.globalCompositeOperation = 'source-over'; lctx.clearRect(0, 0, lw, lh); lctx.fillStyle = `rgba(${c[0]},${c[1]},${c[2]},${dk})`; lctx.fillRect(0, 0, lw, lh); lctx.globalCompositeOperation = 'destination-out';
-  const lights = frameLights(dk, inDun), vis = [];
-  const hole = (wx, wy, r) => { const q = pxOf(wx, wy), X = q[0] - camX, Y = q[1] - 24 - camY, RR = Math.round(r * HW * 1.25); if (X < -RR || Y < -RR || X > LW + RR || Y > LH + RR) return false; const Rq = Math.max(1, Math.round(RR / LQ)); lctx.drawImage(lightSprite('hole', Rq), Math.round(X / LQ - Rq), Math.round(Y / LQ - Rq)); return true; };
-  hole(P.x, P.y, nightSight() ? 8 : 4.5); for (const l of lights) if (hole(l[0], l[1], l[2])) vis.push(l);
+  const lights = frameLights(L0.dark, inDun), vis = [];
+  for (const s of STATIONS) if (s.camp) lights.push([s.x + .5, s.y + .5, 5.5, 'fire']);   // SBX-13: a campfire lights the camp round it (offline and online)
+  const hole = (wx, wy, r, kind, a) => { const q = pxOf(wx, wy), X = q[0] - camX, Y = q[1] - 24 - camY, RR = Math.round(r * HW * 1.25); if (X < -RR || Y < -RR || X > LW + RR || Y > LH + RR) return false; const Rq = Math.max(1, Math.round(RR / LQ)); if (a !== undefined) lctx.globalAlpha = a; lctx.drawImage(lightSprite(kind || 'hole', Rq), Math.round(X / LQ - Rq), Math.round(Y / LQ - Rq)); lctx.globalAlpha = 1; return true; };
+  const eye = typeof nightEye === 'function' ? nightEye(nightSight()) : { r: nightSight() ? 8 : 4.5, a: 1 };
+  const lamp = typeof nightLamp === 'function' ? nightLamp() : { hole: 1, glow: 1 };
+  hole(P.x, P.y, eye.r, 'eye', eye.a); for (const l of lights) if (hole(l[0], l[1], l[2], 'hole', lamp.hole < 1 ? lamp.hole : undefined)) vis.push(l);
   ctx.setTransform(1, 0, 0, 1, 0, 0); if (LQ === 1) ctx.drawImage(lc, 0, 0); else { const sm = ctx.imageSmoothingEnabled; ctx.imageSmoothingEnabled = true; ctx.drawImage(lc, 0, 0, lw * LQ, lh * LQ); ctx.imageSmoothingEnabled = sm; }
-  const k = Math.min(1, dk / .62) * .32; if (k < .02) return;                     // a warm glow around fires and lamps, stronger the darker it is
+  const k = Math.min(.6, Math.min(1, dk / .62) * .32 * lamp.glow); if (k < .02) return;                     // a warm glow around fires and lamps, stronger the darker it is
   ctx.save(); ctx.globalCompositeOperation = 'lighter';
   ctx.globalAlpha = k; for (const [wx, wy, r, kind] of vis) { const q = pxOf(wx, wy), X = q[0] - camX, Y = q[1] - 24 - camY, RR = Math.round(r * HW * .9); ctx.drawImage(lightSprite(kind, RR), Math.round(X - RR), Math.round(Y - RR)); }
   ctx.restore();
@@ -66,7 +77,7 @@ function staticCol(x, y, r) { const a = ECOL.get(Math.floor(y) * W + Math.floor(
 /* can an actor stand at this tile's centre, ignoring doors (they change) — cached per tile */
 function navStatic(x, y) {
   if (x < 0 || y < 0 || x >= W || y >= H) return false; if (!NAV.walk) NAV.walk = new Uint8Array(W * H); const k = y * W + x, v = NAV.walk[k]; if (v) return v === 1;
-  const t = tAt(x, y), cx = x + .5, cy = y + .5; let ok = !(t === T.WA || (BLK[t] && !SOFT[t])) && !(levelAt(x, y) && VOID[k]) && !staticCol(cx, cy, NAV_R);
+  const t = tAt(x, y), cx = x + .5, cy = y + .5; let ok = !(t === T.WA || (BLK[t] && !SOFT[t])) && !(VOID[k] && levelAt(x, y)) && !staticCol(cx, cy, NAV_R);
   if (ok) for (const [ox, oy] of [[-NAV_R, -NAV_R], [NAV_R, -NAV_R], [-NAV_R, NAV_R], [NAV_R, NAV_R]]) { const tt = tAt(Math.floor(cx + ox), Math.floor(cy + oy)); if (BLK[tt] && !SOFT[tt]) { ok = false; break; } }
   NAV.walk[k] = ok ? 1 : 2; return ok;
 }
@@ -189,7 +200,10 @@ function navTo(e, gx, gy, o) {
     /* 2026-12-14: a journey on open ground joins the graph at the nearest place that is not a stair (a house stair's foot sent a
        pilgrim north of Abeerdoom indoors and up a floor first); on a dungeon level or an upper floor the stairs are the way */
     const entry = (l, n) => lvl(n) === l && (l !== 0 || n.kind !== 'stair');
-    const a = G.nearest(e.x, e.y, n => entry(ls, n)) || G.nearest(e.x, e.y, n => lvl(n) === ls), b = G.nearest(gx, gy, n => entry(lg, n)) || G.nearest(gx, gy, n => lvl(n) === lg), r = a && b && G.route(a.id, b.id);
+    /* and, once the lands are known (src/roadlife.js RLG.lands), on the walker's own land: the nearest place by the crow's flight
+       from the mainland north of Brackenwold was the island's moongate across the strait, a first leg no search can walk */
+    const LD = typeof RLG !== 'undefined' && RLG.lands && RLG.lands.done ? RLG.lands : null, le = LD ? LD.of(e.x, e.y) : 0, lgd = LD ? LD.of(gx, gy) : 0, onLand = (L, n) => !L || LD.of(n.x, n.y) === L;
+    const a = G.nearest(e.x, e.y, n => entry(ls, n) && onLand(le, n)) || G.nearest(e.x, e.y, n => entry(ls, n)) || G.nearest(e.x, e.y, n => lvl(n) === ls), b = G.nearest(gx, gy, n => entry(lg, n) && onLand(lgd, n)) || G.nearest(gx, gy, n => entry(lg, n)) || G.nearest(gx, gy, n => lvl(n) === lg), r = a && b && G.route(a.id, b.id);
     if (!r) { e.nav = { state: 'failed', reason: 'no route', goal: { x: gx, y: gy, name: o.name }, o }; return e.nav; }
     legs.push({ kind: 'walk', x: a.x, y: a.y }); for (const l of r.legs) { const t = G.node(l.to); legs.push(l.kind === 'travel' ? { kind: 'travel', x: t.x, y: t.y, via: l.via } : { kind: 'walk', x: t.x, y: t.y }); } legs.push({ kind: 'walk', x: gx, y: gy });
   }
@@ -214,7 +228,7 @@ function navStep(e, dt) {
          The second try searches a wider box (NAV_BIG: round a river bend, a long fence or a town wall the 40-tile box cut off), and
          a journey on the travel graph whose way onto the graph is cut off (its nearest road point across a river or inside a
          fenced yard) walks to the goal on one wide search instead */
-      if (n.job.reason === 'unreachable' && !n.big) { n.big = true; n.retries++; n.job = null; n.prog.t = GT; NAV.widened = (NAV.widened || 0) + 1; return; }
+      if (n.job.reason === 'unreachable' && !n.big && !n.o.noWiden) { n.big = true; n.retries++; n.job = null; n.prog.t = GT; NAV.widened = (NAV.widened || 0) + 1; return; }
       if (n.graph && n.li === 0 && !n.direct) { n.direct = true; n.legs = [{ kind: 'walk', x: n.goal.x, y: n.goal.y }]; n.big = true; n.retries = 1; n.job = null; n.prog.t = GT; NAV.direct = (NAV.direct || 0) + 1; return; }
       if (n.retries++ < 1) { n.job = null; return; } return navFail(e, n.job.reason); }
     n.wp = n.job.path.map(([x, y]) => [x + .5, y + .5]); if (n.li === n.legs.length - 1 && canStand(e, leg.x, leg.y)) n.wp[n.wp.length - 1] = [leg.x, leg.y];   // the exact goal only if one can stand there
@@ -230,9 +244,12 @@ function navStep(e, dt) {
          palisade), slid away along the wall, planned again, walked back and clipped it again, for game hours (the soak's
          "stands in the same spot"). */
       const nx = n.wp[n.wi + 1]; if (soft || l < .05 || !nx || segFree(e.x, e.y, nx[0], nx[1], n.o.doors)) { n.wi++; n.prog = { t: GT, x: e.x, y: e.y, d: Infinity }; n.stuck = 0; return; } } }   // 2026-12-14: progress to the next waypoint is measured afresh (against the last one's distance, every corner counted as a stuck check)
-  { const d = nearDoorTo(e, 1.2); if (d && (n.doorWait || 0) < 1.2 && doorTaken(e, d)) { n.doorWait = (n.doorWait || 0) + dt; e.speed = 0; return; } if (!d) n.doorWait = 0; }   // one at a time through a doorway (§14 crowding)
+  const dr = nearDoorTo(e, 1.2); { const d = dr; if (d && (n.doorWait || 0) < 1.2 && doorTaken(e, d)) { n.doorWait = (n.doorWait || 0) + dt; e.speed = 0; return; } if (!d) n.doorWait = 0; }   // one at a time through a doorway (§14 crowding)
   if (n.o.doors) { const d = nearDoorTo(e, 1.4); if (d && !d.open && !d.house) {   /* MP-08h-08: never a player's house door */ setDoor(d, true); n.opened.push(d); sndAt('door.' + d.mat + '.open', { x: d.x + .1, y: d.y }, { key: 'door' + d.key }); } }
-  const s = Math.min(l, n.o.speed * MOVE_SCALE * dt), mv = moveSplit(e, dx / l * s, dy / l * s);
+  const s = Math.min(l, n.o.speed * MOVE_SCALE * dt);
+  /* 2026-12-14: round whoever is in the way (crowdDir); not in a doorway (one at a time, above) and not on the last stretch to the goal */
+  let mv = 0; if (!dr && !n.o.noCrowd) { const [ux, uy] = crowdDir(e, dx / l, dy / l, dt, n.goal.x, n.goal.y, n.o.skip, n.o.speed * MOVE_SCALE, e.kind === 'mon' && e.state === 'chase'); if (ux !== dx / l || uy !== dy / l) { const x0 = e.x, y0 = e.y; mv = moveSplit(e, ux * s, uy * s); if (mv < s * SF_MOVEMENT.CROWD.free) { e.x = x0; e.y = y0; mv = -1; } } else mv = -1; } else mv = -1;   // walled that way round (a corridor, a stair head): straight on, as before
+  if (mv < 0) mv = moveSplit(e, dx / l * s, dy / l * s);
   if (mv < s * .3) moveSplit(e, (n.stuck % 2 ? 1 : -1) * -dy / l * s, (n.stuck % 2 ? 1 : -1) * dx / l * s);
   e.speed = mv / Math.max(dt, 1e-6); updateFacing(e, dx, dy);
   /* stuck recovery (§14): progress is distance gained towards the waypoint, so sliding along a wall does not count.
@@ -241,6 +258,17 @@ function navStep(e, dt) {
   if (GT - n.prog.t >= 1.5) {
     if (!(dw < (n.prog.d === undefined ? Infinity : n.prog.d) - .3)) { n.stuck++; if (n.stuck === 2) { n.wp = null; n.retries = 1; if (navReplanLoop(e, n, leg)) return navFail(e, 'stuck'); } if (n.stuck >= 4) return navFail(e, 'stuck'); } else n.stuck = 0;
     n.prog = { t: GT, x: e.x, y: e.y, d: dw }; }
+}
+/* crowd steering (2026-12-14, shared/movement.js crowdSteer): the people and creatures within CROWD.look of a walker (through the
+   spatial index, synced at the start of the step), into one reused buffer, and the way to step round them. `skip`: one body the
+   walker means to reach (a creature's quarry), and whoever stands at the walker's goal (gx, gy; CROWD.atGoal), never stepped round; `beasts`: only creatures and pets (a creature on the hunt minds
+   its packmates, not the people it might go for). A walker's crowd record (e.crowd) is never saved. */
+const CROWD_BUF = new Float64Array(64);
+function crowdDir(e, ux, uy, dt, gx, gy, skip, spd, beasts) {
+  const st = e.crowd; if (st && st.quiet !== undefined && GT < st.quiet && !st.off) return [ux, uy];   // nobody was near a moment ago (CROWD.quiet): a lone walker looks a few times a second, not every step
+  let n = 0; ECOS.grid.query(e.x, e.y, SF_MOVEMENT.crowdSeek(spd), o => { if (n >= 32 || o === e || o === skip || o.gone || Math.hypot(o.x - gx, o.y - gy) < SF_MOVEMENT.CROWD.atGoal || o.hidden || o.dead || o.ghost || (o.kind !== 'mon' && o.kind !== 'pet' && (beasts || (o.kind !== 'npc' && o.kind !== 'player')))) return; CROWD_BUF[2 * n] = o.x; CROWD_BUF[2 * n + 1] = o.y; n++; });
+  if (!n && !(st && st.off)) { if (st) st.quiet = GT + SF_MOVEMENT.CROWD.quiet; else e.crowd = { quiet: GT + SF_MOVEMENT.CROWD.quiet }; return [ux, uy]; }
+  return SF_MOVEMENT.crowdSteer(e.crowd || (e.crowd = {}), e.x, e.y, ux, uy, CROWD_BUF, n, GT, dt, Math.hypot(gx - e.x, gy - e.y) - .6, spd);
 }
 /* a re-plan that has not brought the walker a metre nearer the end of its leg than the last one did is a loop: the new path's
    first stretch counts as progress and clears the stuck count, so a walker that is turned back at the same place every time never

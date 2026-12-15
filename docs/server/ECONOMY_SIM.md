@@ -178,6 +178,9 @@ What it says:
   of the materials' list price, small ones 0.86–1.01; only exceptional small orders paid about twice the list price, and their
   crafters spent more than that on the attempts. This agrees with the work-orders campaign (G2): smith and tailor orders lose money
   on shop-bought materials; their worth is the reward items and skill.
+- **Since 2026-12-14 a few trade goods pay** (owner yes; `docs/design/TOWN_TRADE.md` "Trade goods"). The sandbox's traders run those
+  routes; plain shop goods still never pay (the sandbox counts them apart, `plainPositive`, and the unit test holds it at 0). 30 days,
+  seeds 1 and 492: 0 violations, 642 of 648 and 461 of 481 runs at a profit, recurring sinks 33.0 % and 31.6 %, shops' share 20.9 %.
 - **Escrow and ownership held**: the clerk's escrow and every vendor's gold matched the journal at every audit; no item id was ever in
   two places; every rare that was looted or traded was still owned at the end; ore, bars and work orders matched the journal.
 - **One real bug was found and fixed** (in this PR): a sale that a short shop purse cut short wrote the whole stack to the journal.

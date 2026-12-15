@@ -65,7 +65,10 @@ function matStrip(sheetKey, im, dir, spec, force) {
    straight from the sheet image, every frame paid for the browser decoding the whole sheet again once many sheets were loaded. */
 const MT_PLAIN = { key: 'plain', plain: true };
 function matOver(g, body, job, clip, f, dir, it, X, Y, force) {
-  const s = job && h3Sheet(body, job, clip, false); if (!s) return; const C = HERO3D.cell[0], st = matStrip(body + '/' + job + '/' + clip, s, dir, matTintSpec(it) || (MT.off ? null : MT_PLAIN), force);
+  const s = job && h3Sheet(body, job, clip, false); if (!s) return;
+  const gr = typeof WGRIP !== 'undefined' && WGRIP[body] && WGRIP[body][job] && WGRIP[body][job][clip];   // weapon sheets rendered off the hand: the fitted shift per direction and frame (src/weapon-grip.js)
+  if (gr) { const k = (dir * ((HERO3D.clips[clip] || { n: 1 }).n) + f) * 2; X += gr.charCodeAt(k) - 60; Y += gr.charCodeAt(k + 1) - 60; }
+  const C = HERO3D.cell[0], st = matStrip(body + '/' + job + '/' + clip, s, dir, matTintSpec(it) || (MT.off ? null : MT_PLAIN), force);
   if (st) g.drawImage(st, f * C, 0, C, C, X, Y, C, C); else g.drawImage(s, f * C, dir * C, C, C, X, Y, C, C);
 }
 /* backpack and paper-doll icons: the painted tile recoloured; null until the atlas is decoded (the caller keeps the plain tile) */

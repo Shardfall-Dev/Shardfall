@@ -93,7 +93,9 @@ with sync_playwright() as p:
     T.run(25, () => { if (!m.gone) { m.x = m._px = hx; m.y = m._py = hy; m.hp = m.max; } if (!e.adv.prep && e.mana < 30) e.mana = e.int; if (!m.gone && e.foe !== m) { e.foe = m; e.adv.mode = 'fight'; }   /* a run of fizzles is the world's dice too (v0.86: four in a row, then she broke off): she keeps her mana and her foe so she keeps casting; fizzles still spend reagents */ return T.ev('ActorDamaged', s0, x => x.source === e.actorId && x.kind === 'spell').length >= 2; });
     const casts = T.ev('SpellCast', s0, x => x.actor === e.actorId), hits = T.ev('ActorDamaged', s0, x => x.source === e.actorId && x.kind === 'spell');
     if (!m.gone) S.rmEnt(m); e.foe = null; e.adv.prep = null; T.run(2);
-    const m2 = T.mon('hound', e, 6); e.mana = e.int; e.adv.castReady = 0; const before = { mana: e.mana, regs: regs() };
+    const m2 = T.mon('hound', e, 6); e.mana = e.int; e.adv.castReady = 0;
+    for (const k of Object.keys(MG.REAGENTS)) if (!SF.count(e.pack, k)) advGive(e, k, 2);   // a run of fizzles can use up one reagent (the world's dice); this check is about the reservation, not the supply
+    const before = { mana: e.mana, regs: regs() };
     const ok = advCast(e, 'magery.18', m2); const reserved = { mana: e.mana, regs: regs() }; S.damageActor(e, 1, 'phys', m2); const after = { mana: e.mana, regs: regs(), prep: !!e.adv.prep };
     S.rmEnt(m2); e.foe = null;
     return { casts: casts.map(c => c.spell), hits: hits.length, used: r0 - regs(), manaUsed: e.int - 0, ok, before, reserved, after, cost: MG.interruptCost(MG.SPELL['magery.18'].mp) } }""")

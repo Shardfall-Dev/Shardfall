@@ -24,8 +24,21 @@ Rules: `shared/weather.js` (`SF_WEATHER`), pure, shared by the page and the serv
   audio files, no Ludo credits. The ambience system (PR #409) can read `WX.here` (`{ kind, i }` or null) for its own beds.
 - **Options → Weather**: Full / Light (fewer drops, no flashes: easier on phones and on eyes) / Off (clear and quiet). Stored with
   the other device settings, online too. `?weather=rain|storm|fog|snow|cloud|clear` forces it for screenshots and tests.
-- **Rules it touches:** only deep-sea fishing (a storm doubles the serpent chance and washes up more letters). No damage, slowing
-  or sight limit. Rain putting out campfires (the plan's "small rules") is left for later if the owner wants it.
+- **Rules it touches:** deep-sea fishing (a storm doubles the serpent chance and washes up more letters) and campfires (SBX-13,
+  below). No damage, slowing or sight limit.
+- **Rain on campfires (SBX-13, 2026-12-14):** `SF_WEATHER.douseStep` / `DOUSE_S` (20 s) / `TOO_WET` / `DOUSED`. Where it is wet
+  (`wet()`: rain or a storm at strength .3 or more) kindling will not catch, and none is spent. A burning campfire that the rain
+  reaches goes out after 20 s of it; a shower that passes sooner spares it. Fog, cloud and snow do nothing. Offline: `campWet` and
+  `campTick` in `src/game.js`; online: `World.campWet` / `campStep` / `lightKindling` (the wall clock, as for fishing), the lighter
+  hears `gather { k: 'camp', ph: 'doused' }`. No roof check either side: the rule is about the open sky, and upper floors and
+  dungeon levels have no weather.
+- **Dark nights (SBX-13):** Options → Nights, Classic / Dark (default) / Darkest (`nightLook`, `nightEye` in `src/weather.js`,
+  used by `drawLight` in `src/living.js`). Only the drawn overlay deepens (Dark: night at most .84 and bluer; Darkest .9;
+  dungeons .86 / .9); `SIM.lightAt`, which creatures and the server use, is unchanged. The patch round your own character is a
+  smooth falloff that only thins the dark (it used to clear it fully inside a hard rim, which showed as a flat bright-green disc
+  of grass at night and dusk); Night Sight widens it. Lamp and fire holes fall off smoothly too, and a burning campfire (a
+  `camp` station, offline and online) is a light. `?nights=classic|dark|darkest` forces it; automated browsers get Classic unless
+  they ask, so pixel checks keep their numbers. Cost: one more cached sprite, no per-frame gradients.
 - **Hearthwake** (PR #411) draws its own town snow in its window; weather snow is separate and only in the cold north.
 
 ## 2. Deep-sea fishing
@@ -65,3 +78,5 @@ Rules: `shared/deepsea.js` (`SF_DEEPSEA`). Game: `src/deepsea.js` and two hooks 
 ## 4. Tests
 
 `tests/world-smoke/weather_sea.py` (browser, in the world-smoke list) and `tests/server/unit/deepsea.test.ts` (server).
+SBX-13: `tests/world-smoke/night_rain.py` (browser: nights, the soft patch, rain on campfires) and the SBX-13 cases in
+`tests/server/unit/camping.test.ts` (server: douse, short shower, refused kindling, the pure rule).
