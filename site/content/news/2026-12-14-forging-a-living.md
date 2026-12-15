@@ -1,5 +1,5 @@
 ---
-title: Forging a Living
+title: Forging a living: orders, prices and where the gold goes
 slug: forging-a-living
 date: 2026-12-14
 voice: Clerk of the Royal Dispatches
