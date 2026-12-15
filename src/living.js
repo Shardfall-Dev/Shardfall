@@ -77,7 +77,7 @@ function staticCol(x, y, r) { const a = ECOL.get(Math.floor(y) * W + Math.floor(
 /* can an actor stand at this tile's centre, ignoring doors (they change) — cached per tile */
 function navStatic(x, y) {
   if (x < 0 || y < 0 || x >= W || y >= H) return false; if (!NAV.walk) NAV.walk = new Uint8Array(W * H); const k = y * W + x, v = NAV.walk[k]; if (v) return v === 1;
-  const t = tAt(x, y), cx = x + .5, cy = y + .5; let ok = !(t === T.WA || (BLK[t] && !SOFT[t])) && !(levelAt(x, y) && VOID[k]) && !staticCol(cx, cy, NAV_R);
+  const t = tAt(x, y), cx = x + .5, cy = y + .5; let ok = !(t === T.WA || (BLK[t] && !SOFT[t])) && !(VOID[k] && levelAt(x, y)) && !staticCol(cx, cy, NAV_R);
   if (ok) for (const [ox, oy] of [[-NAV_R, -NAV_R], [NAV_R, -NAV_R], [-NAV_R, NAV_R], [NAV_R, NAV_R]]) { const tt = tAt(Math.floor(cx + ox), Math.floor(cy + oy)); if (BLK[tt] && !SOFT[tt]) { ok = false; break; } }
   NAV.walk[k] = ok ? 1 : 2; return ok;
 }

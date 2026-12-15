@@ -218,7 +218,7 @@
      them in at the island's moongate). RL.lands floods the walkable tiles from each town's shrine, a slice at a time (step(budget):
      at most budget tiles, true once done), and labels each tile with the land it is on (0: no town's land, or not known yet); towns
      on one land share a label. pass(x, y): a tile one can stand on (offline navStatic, online the townsfolk's Ground). */
-  RL.LANDS_STEP = 8000;   // tiles a step, offline and online (the mainland is about four hundred steps, twenty seconds; ~1.5 ms a step offline)
+  RL.LANDS_STEP = 8000;   // tiles a tick online (Ground.passable is cached and cheap); the game takes 2,000 a step (src/roadlife.js RL_LANDS_STEP_GAME)
   RL.lands = (W, H, pass, seeds) => {
     const lab = new Uint8Array(W * H), Q = new Int32Array(1 << 18), M = Q.length - 1; let si = 0, id = 0, h = 0, t = 0;
     const at = (x, y) => x < 0 || y < 0 || x >= W || y >= H ? 0 : lab[y * W + x];

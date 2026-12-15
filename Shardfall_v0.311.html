@@ -8877,7 +8877,7 @@ const ENV_COL={"wall_saltstone_x": [[0, -0.075, 1, 0.075]], "wall_saltstone_z": 
      them in at the island's moongate). RL.lands floods the walkable tiles from each town's shrine, a slice at a time (step(budget):
      at most budget tiles, true once done), and labels each tile with the land it is on (0: no town's land, or not known yet); towns
      on one land share a label. pass(x, y): a tile one can stand on (offline navStatic, online the townsfolk's Ground). */
-  RL.LANDS_STEP = 8000;   // tiles a step, offline and online (the mainland is about four hundred steps, twenty seconds; ~1.5 ms a step offline)
+  RL.LANDS_STEP = 8000;   // tiles a tick online (Ground.passable is cached and cheap); the game takes 2,000 a step (src/roadlife.js RL_LANDS_STEP_GAME)
   RL.lands = (W, H, pass, seeds) => {
     const lab = new Uint8Array(W * H), Q = new Int32Array(1 << 18), M = Q.length - 1; let si = 0, id = 0, h = 0, t = 0;
     const at = (x, y) => x < 0 || y < 0 || x >= W || y >= H ? 0 : lab[y * W + x];
@@ -13753,7 +13753,7 @@ function staticCol(x, y, r) { const a = ECOL.get(Math.floor(y) * W + Math.floor(
 /* can an actor stand at this tile's centre, ignoring doors (they change) — cached per tile */
 function navStatic(x, y) {
   if (x < 0 || y < 0 || x >= W || y >= H) return false; if (!NAV.walk) NAV.walk = new Uint8Array(W * H); const k = y * W + x, v = NAV.walk[k]; if (v) return v === 1;
-  const t = tAt(x, y), cx = x + .5, cy = y + .5; let ok = !(t === T.WA || (BLK[t] && !SOFT[t])) && !(levelAt(x, y) && VOID[k]) && !staticCol(cx, cy, NAV_R);
+  const t = tAt(x, y), cx = x + .5, cy = y + .5; let ok = !(t === T.WA || (BLK[t] && !SOFT[t])) && !(VOID[k] && levelAt(x, y)) && !staticCol(cx, cy, NAV_R);
   if (ok) for (const [ox, oy] of [[-NAV_R, -NAV_R], [NAV_R, -NAV_R], [-NAV_R, NAV_R], [NAV_R, NAV_R]]) { const tt = tAt(Math.floor(cx + ox), Math.floor(cy + oy)); if (BLK[tt] && !SOFT[tt]) { ok = false; break; } }
   NAV.walk[k] = ok ? 1 : 2; return ok;
 }
@@ -18306,7 +18306,10 @@ function rlEncSpot(x, y, ang, r) {
 /* the nearest town a passer-by can walk to (RL.nearestOnLand on RLG.lands, flooded a slice a step from rlTick): pilgrims who came in on
    the mainland north of Brackenwold were sent to its shrine across the strait (2026-12-14) */
 const rlTownList = () => (typeof wildsTowns === 'function' ? wildsTowns() : SHRINES).map(s => [s.id, s.x, s.y, s]);
-function rlLandsTick() { if (!RLG.lands) RLG.lands = RL.lands(W, H, navStatic, rlTownList().map(t => [t[0], t[1] + .5, t[2] + 2.5])); if (!RLG.lands.done) RLG.lands.step(RL.LANDS_STEP); }
+/* the game floods a quarter of the server's slice a step: a fresh tile costs a collision lookup here (navStatic), so 8,000 a step
+   added ~1.5 ms to every step for the first twenty seconds (the v0.311 storeys smoke caught it); 2,000 is ~0.35 ms, done in about a minute */
+const RL_LANDS_STEP_GAME = 2000;
+function rlLandsTick() { if (!RLG.lands) RLG.lands = RL.lands(W, H, navStatic, rlTownList().map(t => [t[0], t[1] + .5, t[2] + 2.5])); if (!RLG.lands.done) RLG.lands.step(RL_LANDS_STEP_GAME); }
 function rlNearestTown(x, y) { const T = RL.nearestOnLand(rlTownList(), x, y, RLG.lands); return T ? T[3] : null; }
 function rlEncStart(r, cx, cy) {
   const isPeople = !!r.people, at = rlEncSpot(P.x, P.y, r.ang, isPeople ? RL.ENC.peopleR : RL.ENC.beastR); if (!at) return null;
@@ -29929,7 +29932,7 @@ if (typeof window !== 'undefined' && window.__GM) Object.assign(window.__GM, { i
   };
   return M;
 });
-const SF_RELEASE = {"build":"0.311","protocol":8,"rules":"f6c091b25f9d881323755a432da311362dec238345683aa01bfa453026d7803c"};
+const SF_RELEASE = {"build":"0.311","protocol":8,"rules":"ed6634dd27cd18b6bf2e97f85c5ddcae20dd8ff59a47bcc9cb470333af9cbec8"};
 /* ---------- online play (Server Foundation v1): accounts, the online roster and the alpha presence lobby ----------
    The title screen offers Play Offline (the single-player game, saved in this browser, exactly as before) and Play Online.
    Online talks to the Shardfall server on the same origin (server/; docs/server/). It never reads or writes the offline save

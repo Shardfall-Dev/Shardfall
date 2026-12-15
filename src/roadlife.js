@@ -155,7 +155,10 @@ function rlEncSpot(x, y, ang, r) {
 /* the nearest town a passer-by can walk to (RL.nearestOnLand on RLG.lands, flooded a slice a step from rlTick): pilgrims who came in on
    the mainland north of Brackenwold were sent to its shrine across the strait (2026-12-14) */
 const rlTownList = () => (typeof wildsTowns === 'function' ? wildsTowns() : SHRINES).map(s => [s.id, s.x, s.y, s]);
-function rlLandsTick() { if (!RLG.lands) RLG.lands = RL.lands(W, H, navStatic, rlTownList().map(t => [t[0], t[1] + .5, t[2] + 2.5])); if (!RLG.lands.done) RLG.lands.step(RL.LANDS_STEP); }
+/* the game floods a quarter of the server's slice a step: a fresh tile costs a collision lookup here (navStatic), so 8,000 a step
+   added ~1.5 ms to every step for the first twenty seconds (the v0.311 storeys smoke caught it); 2,000 is ~0.35 ms, done in about a minute */
+const RL_LANDS_STEP_GAME = 2000;
+function rlLandsTick() { if (!RLG.lands) RLG.lands = RL.lands(W, H, navStatic, rlTownList().map(t => [t[0], t[1] + .5, t[2] + 2.5])); if (!RLG.lands.done) RLG.lands.step(RL_LANDS_STEP_GAME); }
 function rlNearestTown(x, y) { const T = RL.nearestOnLand(rlTownList(), x, y, RLG.lands); return T ? T[3] : null; }
 function rlEncStart(r, cx, cy) {
   const isPeople = !!r.people, at = rlEncSpot(P.x, P.y, r.ang, isPeople ? RL.ENC.peopleR : RL.ENC.beastR); if (!at) return null;
