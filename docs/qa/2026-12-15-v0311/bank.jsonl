@@ -1,0 +1,17 @@
+{"op":"deposit","def":"bandage","amount":10,"before":{"pack":10},"after":{"bank":10},"recorded":10,"entries":1,"detail":{"keeper":"banker|Odile, banker"},"delta":0}
+{"op":"withdraw","def":"bandage","amount":9,"before":{"bank":10},"after":{"bank":1,"pack":9},"recorded":1,"entries":1,"detail":{"keeper":"banker|Odile, banker"},"delta":0}
+{"op":"withdraw","def":"bandage","amount":1,"before":{"bank":1,"pack":9},"after":{"pack":10},"recorded":0,"entries":0,"detail":{"keeper":"banker|Odile, banker"},"delta":0}
+{"op":"deposit","def":"bandage","amount":10,"before":{"pack":10},"after":{"bank":10},"recorded":10,"entries":1,"detail":{"keeper":"banker|Odile, banker"},"delta":0}
+{"op":"withdraw","def":"bandage","amount":1,"before":{"bank":10},"after":{"bank":9,"pack":1},"recorded":1,"entries":1,"detail":{"keeper":"banker|Odile, banker"},"delta":0}
+{"op":"deposit","def":"bandage","amount":1,"before":{"bank":9,"pack":1},"after":{"bank":10},"recorded":0,"entries":0,"detail":{"keeper":"banker|Odile, banker"},"delta":0}
+{"op":"withdraw","def":"bandage","amount":1,"before":{"bank":10},"after":{"bank":9,"pack":1},"recorded":1,"entries":1,"detail":{"keeper":"banker|Odile, banker"},"delta":0}
+{"op":"withdraw","def":"bandage","amount":1,"before":{"bank":9,"pack":1},"after":{"bank":8,"pack":2},"recorded":1,"entries":1,"detail":{"keeper":"banker|Odile, banker"},"delta":0}
+{"op":"deposit","def":"gold","amount":100,"before":{"pack":100},"after":{"bank":100},"recorded":100,"entries":1,"detail":{"bank":100,"pack":-100,"keeper":"banker|Odile, banker"},"delta":0}
+{"op":"withdraw","def":"gold","amount":90,"before":{"bank":100},"after":{"bank":10,"pack":90},"recorded":10,"entries":1,"detail":{"bank":-90,"pack":90,"keeper":"banker|Odile, banker"},"delta":0}
+{"op":"withdraw","def":"gold","amount":10,"before":{"bank":10,"pack":90},"after":{"pack":100},"recorded":0,"entries":0,"detail":{"bank":-10,"pack":10,"keeper":"banker|Odile, banker"},"delta":0}
+{"op":"deposit","def":"gold","amount":100,"before":{"pack":100},"after":{"bank":100},"recorded":100,"entries":1,"detail":{"bank":100,"pack":-100,"keeper":"banker|Odile, banker"},"delta":0}
+{"op":"withdraw","def":"gold","amount":1,"before":{"bank":100},"after":{"bank":99,"pack":1},"recorded":1,"entries":1,"detail":{"bank":-1,"pack":1,"keeper":"banker|Odile, banker"},"delta":0}
+{"op":"deposit","def":"gold","amount":1,"before":{"bank":99,"pack":1},"after":{"bank":100},"recorded":0,"entries":0,"detail":{"bank":1,"pack":-1,"keeper":"banker|Odile, banker"},"delta":0}
+{"op":"withdraw","def":"gold","amount":1,"before":{"bank":100},"after":{"bank":99,"pack":1},"recorded":1,"entries":1,"detail":{"bank":-1,"pack":1,"keeper":"banker|Odile, banker"},"delta":0}
+{"op":"withdraw","def":"gold","amount":1,"before":{"bank":99,"pack":1},"after":{"bank":98,"pack":2},"recorded":1,"entries":1,"detail":{"bank":-1,"pack":1,"keeper":"banker|Odile, banker"},"delta":0}
+{"drift":0,"holdersOffCount":0}

@@ -1,0 +1,67 @@
+{
+  gold: 79000,
+  bank: 0,
+  weight: {
+    wt: 197.5,
+    cap: 197.5,
+    ratio: 1,
+    stage: 1,
+    upTo: 1,
+    n: 'Burdened',
+    stam: 1.5,
+    speed: 1,
+    run: true
+  }
+} { ok: false, reason: 'Too heavy to carry.' } {
+  gold: 79000,
+  bank: 0,
+  weight: {
+    wt: 197.5,
+    cap: 197.5,
+    ratio: 1,
+    stage: 1,
+    upTo: 1,
+    n: 'Burdened',
+    stam: 1.5,
+    speed: 1,
+    run: true
+  }
+}
+projected {
+  gold: 49000,
+  bank: 0,
+  weight: {
+    wt: 122.75,
+    cap: 197.5,
+    ratio: 0.6215189873417721,
+    stage: 0,
+    upTo: 0.75,
+    n: 'Unburdened',
+    stam: 1,
+    speed: 1,
+    run: true
+  }
+}
+{
+  ok: true,
+  gold: -140000,
+  note: 'Choose your land well: use the deed where the house should stand.'
+} {
+  ok: true,
+  gold: 98000,
+  note: 'The architect buys the deed back for 98,000 gold.'
+} {
+  gold: 98000,
+  bank: 0,
+  weight: {
+    wt: 245,
+    cap: 180,
+    ratio: 1.3611111111111112,
+    stage: 3,
+    upTo: Infinity,
+    n: 'Immobile',
+    stam: 1.5,
+    speed: 0,
+    run: false
+  }
+}

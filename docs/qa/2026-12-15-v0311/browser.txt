@@ -1,0 +1,8 @@
+1280 deeds [["cottage_timber", 30000, 21000, 21000, 0], ["cottage_stone", 36000, 25200, 25200, 0], ["cottage_whitewash", 36000, 25200, 25200, 0], ["hall_timber", 72000, 50400, 50400, 0], ["hall_granite", 84000, 58800, 58800, 0], ["longhouse_l", 140000, 98000, 98000, 0]]
+1280 horse {"loads": [60, 120, 180, 240], "stacks": 1, "cap": 197.5, "weight": 480, "left": 240, "last": "Too heavy to carry.", "save": true}
+1280 sloop {"loads": [45, 90, 135, 180, 225], "stacks": 1, "cap": 197.5, "weight": 450, "left": 225, "last": "too heavy to carry", "save": true}
+1280 reload {"take": "too heavy to carry", "dock": "Empty the hold first.", "left": 225, "pack": 0, "ships": 1}
+844 deeds [["cottage_timber", 30000, 21000, 21000, 0], ["cottage_stone", 36000, 25200, 25200, 0], ["cottage_whitewash", 36000, 25200, 25200, 0], ["hall_timber", 72000, 50400, 50400, 0], ["hall_granite", 84000, 58800, 58800, 0], ["longhouse_l", 140000, 98000, 98000, 0]]
+844 horse {"loads": [60, 120, 180, 240], "stacks": 1, "cap": 197.5, "weight": 480, "left": 240, "last": "Too heavy to carry.", "save": true}
+844 sloop {"loads": [45, 90, 135, 180, 225], "stacks": 1, "cap": 197.5, "weight": 450, "left": 225, "last": "too heavy to carry", "save": true}
+844 reload {"take": "too heavy to carry", "dock": "Empty the hold first.", "left": 225, "pack": 0, "ships": 1}

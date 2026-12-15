@@ -1,0 +1,450 @@
+{
+  "scenario": "crowd",
+  "bots": 200,
+  "piles": 600,
+  "welcomed": 200,
+  "welcomedBeforeRun": 200,
+  "setupSeconds": 13.9,
+  "seconds": 30.5,
+  "ticks": 490,
+  "ticksPerSecond": 16.1,
+  "avgStepMs": 45.646,
+  "maxStepMs": 235.9,
+  "overruns": 152,
+  "inputsApplied": 96400,
+  "inputsDropped": 17600,
+  "statesPerBotPerSecond": 14.3,
+  "kBPerBotPerSecond": 53.8,
+  "avgVisibleEnters": 875,
+  "minFirstView": 809,
+  "maxFirstView": 814,
+  "minPlayersSeen": 199,
+  "entersDeferred": 3996,
+  "creatures": 3252,
+  "creaturesActive": 28,
+  "avgCreatureMs": 2.147,
+  "fighters": 67,
+  "arms": 533,
+  "combatEvents": 1269,
+  "closedDuringRun": 0,
+  "closeReasons": [],
+  "protocolErrors": 0,
+  "worldErrors": 0,
+  "memoryMB": 344,
+  "loadGenerator": {
+    "process": "child",
+    "pid": 138,
+    "cpuShare": 0.368,
+    "userMs": 8841,
+    "systemMs": 2190,
+    "memoryMB": 122
+  }
+}
+server health metrics (MP-03-02):
+{
+  "uptimeS": 45,
+  "tick": {
+    "budgetMs": 50,
+    "ticks": 718,
+    "overruns": 178,
+    "overrunShare": 0.248,
+    "maxMs": 235.903,
+    "windowOverrunShare": 0.248,
+    "window": {
+      "n": 718,
+      "avg": 38.905,
+      "p50": 35.695,
+      "p95": 92.447,
+      "p99": 158.685,
+      "max": 235.903
+    },
+    "lateness": {
+      "n": 718,
+      "avg": 6.508,
+      "p50": 1,
+      "p95": 25,
+      "p99": 78,
+      "max": 163
+    },
+    "systems": {
+      "shots": {
+        "calls": 718,
+        "totalMs": 17.126,
+        "avgMs": 0.024,
+        "maxMs": 1.939,
+        "msPerTick": 0.024
+      },
+      "creatures": {
+        "calls": 718,
+        "totalMs": 1130.772,
+        "avgMs": 1.575,
+        "maxMs": 32.506,
+        "msPerTick": 1.575
+      },
+      "townsfolk": {
+        "calls": 718,
+        "totalMs": 3831.576,
+        "avgMs": 5.336,
+        "maxMs": 87.665,
+        "msPerTick": 5.336
+      },
+      "raids": {
+        "calls": 718,
+        "totalMs": 21.427,
+        "avgMs": 0.03,
+        "maxMs": 6.066,
+        "msPerTick": 0.03
+      },
+      "watch": {
+        "calls": 718,
+        "totalMs": 151.77,
+        "avgMs": 0.211,
+        "maxMs": 5.991,
+        "msPerTick": 0.211
+      },
+      "banner-traps": {
+        "calls": 359,
+        "totalMs": 6.664,
+        "avgMs": 0.019,
+        "maxMs": 3.593,
+        "msPerTick": 0.009
+      },
+      "drills": {
+        "calls": 36,
+        "totalMs": 13.334,
+        "avgMs": 0.37,
+        "maxMs": 2.478,
+        "msPerTick": 0.019
+      },
+      "law": {
+        "calls": 72,
+        "totalMs": 18.433,
+        "avgMs": 0.256,
+        "maxMs": 2.127,
+        "msPerTick": 0.026
+      },
+      "summons": {
+        "calls": 36,
+        "totalMs": 116.17,
+        "avgMs": 3.227,
+        "maxMs": 41.333,
+        "msPerTick": 0.162
+      },
+      "guilds": {
+        "calls": 8,
+        "totalMs": 0.666,
+        "avgMs": 0.083,
+        "maxMs": 0.349,
+        "msPerTick": 0.001
+      },
+      "altars": {
+        "calls": 36,
+        "totalMs": 17.712,
+        "avgMs": 0.492,
+        "maxMs": 3.193,
+        "msPerTick": 0.025
+      },
+      "decay": {
+        "calls": 35,
+        "totalMs": 7.66,
+        "avgMs": 0.219,
+        "maxMs": 1.915,
+        "msPerTick": 0.011
+      },
+      "banner": {
+        "calls": 407,
+        "totalMs": 12.416,
+        "avgMs": 0.031,
+        "maxMs": 2.257,
+        "msPerTick": 0.017
+      },
+      "nodes": {
+        "calls": 7,
+        "totalMs": 2.162,
+        "avgMs": 0.309,
+        "maxMs": 1.835,
+        "msPerTick": 0.003
+      },
+      "pulse:population": {
+        "calls": 7,
+        "totalMs": 39.229,
+        "avgMs": 5.604,
+        "maxMs": 30.89,
+        "msPerTick": 0.055
+      },
+      "pulse:market": {
+        "calls": 7,
+        "totalMs": 15.653,
+        "avgMs": 2.236,
+        "maxMs": 8.271,
+        "msPerTick": 0.022
+      },
+      "pulse:boards": {
+        "calls": 7,
+        "totalMs": 0.103,
+        "avgMs": 0.015,
+        "maxMs": 0.065,
+        "msPerTick": 0
+      },
+      "pulse:contracts": {
+        "calls": 7,
+        "totalMs": 2.233,
+        "avgMs": 0.319,
+        "maxMs": 1.243,
+        "msPerTick": 0.003
+      },
+      "pulse:herald": {
+        "calls": 7,
+        "totalMs": 0.044,
+        "avgMs": 0.006,
+        "maxMs": 0.025,
+        "msPerTick": 0
+      },
+      "pulse:escorts": {
+        "calls": 7,
+        "totalMs": 0.101,
+        "avgMs": 0.014,
+        "maxMs": 0.054,
+        "msPerTick": 0
+      },
+      "pulse:vendors": {
+        "calls": 7,
+        "totalMs": 0.151,
+        "avgMs": 0.022,
+        "maxMs": 0.104,
+        "msPerTick": 0
+      },
+      "pulse": {
+        "calls": 7,
+        "totalMs": 59.028,
+        "avgMs": 8.433,
+        "maxMs": 32.714,
+        "msPerTick": 0.082
+      },
+      "escort": {
+        "calls": 200,
+        "totalMs": 2.49,
+        "avgMs": 0.012,
+        "maxMs": 1.671,
+        "msPerTick": 0.003
+      },
+      "houseDebt": {
+        "calls": 200,
+        "totalMs": 1.394,
+        "avgMs": 0.007,
+        "maxMs": 0.706,
+        "msPerTick": 0.002
+      },
+      "houseWarn": {
+        "calls": 200,
+        "totalMs": 1.192,
+        "avgMs": 0.006,
+        "maxMs": 0.396,
+        "msPerTick": 0.002
+      },
+      "move": {
+        "calls": 101091,
+        "totalMs": 1037.126,
+        "avgMs": 0.01,
+        "maxMs": 9.053,
+        "msPerTick": 1.444
+      },
+      "fight": {
+        "calls": 101091,
+        "totalMs": 629.81,
+        "avgMs": 0.006,
+        "maxMs": 16.052,
+        "msPerTick": 0.877
+      },
+      "magic": {
+        "calls": 101091,
+        "totalMs": 71.564,
+        "avgMs": 0.001,
+        "maxMs": 6.701,
+        "msPerTick": 0.1
+      },
+      "interest": {
+        "calls": 101091,
+        "totalMs": 14396.288,
+        "avgMs": 0.142,
+        "maxMs": 73.383,
+        "msPerTick": 20.051
+      },
+      "greenhand": {
+        "calls": 4970,
+        "totalMs": 4.571,
+        "avgMs": 0.001,
+        "maxMs": 2.152,
+        "msPerTick": 0.006
+      }
+    },
+    "windowTicks": 718
+  },
+  "eventLoop": {
+    "p50Ms": 1.354,
+    "p95Ms": 80.505,
+    "p99Ms": 148.073,
+    "maxMs": 291.99,
+    "meanMs": 18.806
+  },
+  "gc": {
+    "count": 56,
+    "major": 2,
+    "totalMs": 689.097,
+    "maxMs": 94.432
+  },
+  "memory": {
+    "rssMB": 344,
+    "heapUsedMB": 106,
+    "heapTotalMB": 207,
+    "externalMB": 50
+  },
+  "cpu": {
+    "share": 0.998
+  },
+  "commands": {
+    "window": {
+      "n": 2400,
+      "avg": 0.082,
+      "p50": 0.007,
+      "p95": 0.047,
+      "p99": 3.002,
+      "max": 14.181
+    },
+    "byType": {
+      "hello": {
+        "calls": 200,
+        "totalMs": 432502.332,
+        "avgMs": 2162.512,
+        "maxMs": 4039.607
+      },
+      "move": {
+        "calls": 58000,
+        "totalMs": 1449.399,
+        "avgMs": 0.025,
+        "maxMs": 14.976
+      },
+      "war": {
+        "calls": 533,
+        "totalMs": 28.614,
+        "avgMs": 0.054,
+        "maxMs": 3.651
+      },
+      "target": {
+        "calls": 533,
+        "totalMs": 14.331,
+        "avgMs": 0.027,
+        "maxMs": 2.853
+      }
+    },
+    "rejects": {}
+  },
+  "saveQueue": {
+    "depth": 0,
+    "oldestAgeMs": 0,
+    "completed": 2,
+    "failed": 0,
+    "waitMs": {
+      "n": 2,
+      "avg": 385.627,
+      "p50": 768.363,
+      "p95": 768.363,
+      "p99": 768.363,
+      "max": 768.363
+    },
+    "runMs": {
+      "n": 2,
+      "avg": 1032.874,
+      "p50": 1302.827,
+      "p95": 1302.827,
+      "p99": 1302.827,
+      "max": 1302.827
+    }
+  },
+  "net": {
+    "bytesIn": 10721719,
+    "bytesOut": 336721628,
+    "msgsIn": 59266,
+    "msgsOut": 387298,
+    "slowConsumers": 0
+  },
+  "db": {
+    "queries": 2833,
+    "errors": 0,
+    "slow": 831,
+    "slowOverMs": 250,
+    "latency": {
+      "n": 2400,
+      "avg": 697.399,
+      "p50": 144.967,
+      "p95": 3265.454,
+      "p99": 3424.649,
+      "max": 3493.921
+    },
+    "pool": {
+      "total": 10,
+      "idle": 10,
+      "waiting": 0
+    },
+    "commits": {
+      "lost": 0,
+      "recovered": 0,
+      "aborted": 0,
+      "unknown": 0
+    }
+  },
+  "integrity": {
+    "quarantined": 0,
+    "byReason": {},
+    "dupIds": 0
+  },
+  "realtime": {
+    "connections": 200,
+    "present": 200,
+    "inWorld": 200,
+    "outbox": 0,
+    "outboxKB": 0,
+    "outboxMaxKB": 0,
+    "outboxLimitKB": 1024,
+    "socketBufferedBytes": 0,
+    "socketBufferedMax": 0,
+    "intentsQueued": 2000,
+    "intentsQueuedMax": 10,
+    "bytesOutPerConnectionPerS": {
+      "avg": 48121,
+      "p95": 52693,
+      "max": 58071
+    },
+    "counters": {
+      "opened": 200,
+      "closed": 0,
+      "rejectedUpgrades": 0,
+      "takeovers": 0,
+      "reconnects": 0,
+      "lingered": 0,
+      "refused": 0,
+      "fencedWrites": 0,
+      "releaseRefused": 0,
+      "refusedFull": 0,
+      "refusedAccount": 0,
+      "refusedIp": 0,
+      "helloTimeouts": 0,
+      "valueCmds": 0,
+      "valueUndone": 0,
+      "undoFailed": 0,
+      "valueSaved": 0,
+      "valueUnsaved": 0,
+      "valueLate": 0,
+      "valueReplayed": 0,
+      "valueRefusedSaving": 0,
+      "itemWriteFailures": 0,
+      "ackMsTotal": 0,
+      "ackMsMax": 0,
+      "helpPages": 0,
+      "helpStuck": 0,
+      "guideCalls": 0,
+      "guideSteps": 0
+    }
+  }
+}
+FAIL average tick 45.646 ms > 15 ms; 152 of 490 ticks overran 50 ms; only 96400 of about 122036 intents applied
