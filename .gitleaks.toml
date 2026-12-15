@@ -1,0 +1,8 @@
+# gitleaks settings for .github/workflows/secrets.yml: the default rules, plus the dummy keys of the local dev stack.
+# Never allow-list a real key: rotate it instead (docs/server/RUNBOOKS.md, leaked secret).
+[extend]
+useDefault = true
+
+[allowlist]
+description = "public dummy keys of the local dev / trailer stack"
+regexes = ['''MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY=''']
