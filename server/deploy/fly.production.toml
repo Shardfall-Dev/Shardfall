@@ -20,7 +20,7 @@ kill_timeout = "30s"            # the server saves everyone, then the world, and
   NODE_ENV = "production"       # staging too: production rules (https only, GM allow-list required)
   HOST = "0.0.0.0"
   PORT = "8787"
-  TRUST_PROXY = "1"             # exactly one hop, Fly's proxy: its appended X-Forwarded-For entry is the player's address
+  TRUST_PROXY = "1"             # Fly's proxy: its appended X-Forwarded-For entry is the player's address. With CF_ORIGIN_SECRET set (Cloudflare in front) the server counts Cloudflare as a second hop by itself
   # everything else (PUBLIC_URL, DATABASE_URL, keys …) is a secret: server/deploy/secrets.example.env
 
 [http_service]

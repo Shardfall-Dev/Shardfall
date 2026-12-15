@@ -6,9 +6,12 @@
 #   server/deploy/deploy.sh deploy  <staging|production>          preflight → build → migrations (release_command) → replace the
 #                                                                  one Machine → refuse a second Machine → health + readiness smoke
 #   server/deploy/deploy.sh status  <staging|production>          Machines, releases and /api/ready
+#   server/deploy/deploy.sh sync    <staging|production>          (the workflow) create the Fly app if it is missing and store
+#                                                                  the secrets of the GitHub environment on it (env-from-ci.ts)
 #
 # The "Deploy server" GitHub workflow runs the same `deploy` (with a database backup first for production).
-# It never creates paid resources: the Fly app must already exist (fly apps create <name>, see LAUNCH.md).
+# Only `sync` creates anything: an empty Fly app (free; the Machine that costs money starts with `deploy`), when the owner runs
+# the workflow. Locally, create it yourself: fly apps create <name> (LAUNCH.md).
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 cmd="${1:-}"; envname="${2:-}"
@@ -43,7 +46,9 @@ smoke() {
   curl -fsS --max-time 10 "$url/api/health"; echo
   curl -fsS --max-time 10 "$url/api/ready" -o /tmp/shardfall-ready.json || { echo "/api/ready is not 200 (database or Auth unreachable):"; cat /tmp/shardfall-ready.json 2>/dev/null; exit 1; }
   node -e 'const r=require("/tmp/shardfall-ready.json");console.log("ready: database",r.db,"auth",r.auth)'
-  curl -fsS --max-time 10 -o /dev/null -w "game page: HTTP %{http_code}, %{size_download} bytes\n" "$url/"
+  # behind Cloudflare (CF_ORIGIN_SECRET) the page itself answers only with the origin header; health and readiness stay open
+  local hdr=(); [ -n "${CF_ORIGIN_SECRET:-}" ] && hdr=(-H "x-origin-secret: $CF_ORIGIN_SECRET")
+  curl -fsS --max-time 10 "${hdr[@]}" -o /dev/null -w "game page: HTTP %{http_code}, %{size_download} bytes\n" "$url/"
 }
 
 case "$cmd" in
@@ -54,6 +59,18 @@ case "$cmd" in
     node --import tsx server/deploy/check-env.ts "$file" --fly-import > "$tmp"
     "$FLY" secrets import -a "$APP" --stage < "$tmp"
     echo "secrets staged on $APP; they take effect at the next deploy" ;;
+  sync)
+    [ -n "${DATABASE_URL:-}" ] || { echo "sync: no DATABASE_URL in this GitHub environment; leaving the app's secrets as they are"; exit 0; }
+    "$FLY" auth whoami >/dev/null || { echo "not signed in to Fly.io (FLY_API_TOKEN)"; exit 1; }
+    if ! "$FLY" status -a "$APP" >/dev/null 2>&1; then
+      echo "creating the Fly app $APP (org ${FLY_ORG:-personal})"; "$FLY" apps create "$APP" --org "${FLY_ORG:-personal}"
+    fi
+    have="$("$FLY" secrets list -a "$APP" --json | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>console.log(JSON.parse(s||"[]").map(x=>x.Name||x.name).join(" ")))')"
+    work="$(mktemp -d)"; trap 'rm -rf "$work"' EXIT
+    node --import tsx server/deploy/env-from-ci.ts "$work/check.env" --have "$have" > "$work/import.txt"
+    node --import tsx server/deploy/check-env.ts "$work/check.env"
+    "$FLY" secrets import -a "$APP" --stage < "$work/import.txt"
+    echo "secrets staged on $APP; they take effect with this deploy" ;;
   check) preflight ;;
   deploy)
     preflight
