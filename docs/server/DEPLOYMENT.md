@@ -55,7 +55,7 @@ order is in [LAUNCH.md](LAUNCH.md):
 fly apps create shardfall-realm                 # the name in server/deploy/fly.production.toml
 server/deploy/deploy.sh secrets production      # server/deploy/.env.production (template: secrets.example.env), checked first
 server/deploy/deploy.sh deploy production       # or Actions → Deploy server
-fly certs add play.your-domain -a shardfall-realm   # then the CNAME in DNS, proxy off
+fly certs add play.your-domain -a shardfall-realm   # then the _fly-ownership TXT and the CNAME, proxy on + CF_ORIGIN_SECRET (LAUNCH.md)
 ```
 
 `fly.production.toml` sets `NODE_ENV=production`, `TRUST_PROXY=1` (one hop: Fly's proxy appends the player's address to

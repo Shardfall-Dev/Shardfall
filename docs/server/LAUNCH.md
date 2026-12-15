@@ -15,9 +15,18 @@ The background, and the reasons for each setting, are in [DEPLOYMENT.md](DEPLOYM
 | `.github/workflows/deploy.yml` | **Actions → Deploy server → Run workflow**: the one-click deploy (production takes a backup first) |
 | `.github/workflows/backup.yml` | a daily encrypted off-site backup and a monthly restore drill, off until you switch them on |
 
-Recommended plan (December 2026 prices, before VAT): Supabase Pro $25, a 1 GB Fly.io Machine in Frankfurt about $9, a
-Cloudflare `.com` domain about $11 a year, Resend email free, Cloudflare R2 backup storage free under 10 GB. That comes to
-about **$36 a month**. Staging adds a Supabase Free project and a 512 MB Machine (about $4), and it can be stopped between tests.
+Recommended plan (owner approved 2026-12-15; prices checked 2026-12-15, before VAT): Supabase Pro $25, a 1 GB Fly.io Machine
+in Frankfurt $6.70, the domain `anniabreen.com` at Cloudflare $10.46 a year, Cloudflare Free in front of the site **and** the
+realm (DDoS shield, WebSockets included), Brevo free email (300 a day), Cloudflare R2 backup storage free under 10 GB. That is
+about **$33 a month**. Staging adds a Supabase Free project in a separate Free organisation (a second project in the Pro
+organisation costs $10 more) and a 512 MB Machine ($3.69) that can be stopped between tests. The owner's phone walkthrough is
+the "Launch hosting plan" page; the steps below are the same, for a PC.
+
+**No PC?** Every step works from a browser: put the values in the GitHub environment (secrets `FLY_API_TOKEN`, `DATABASE_URL`,
+`SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY`, optional `DATABASE_CA_CERT`, later `CF_ORIGIN_SECRET`; variables
+`PUBLIC_URL`, `SUPABASE_AUTH_URL`) and run **Actions → Deploy server**. Its first step (`deploy.sh sync`) creates the Fly app if
+it is missing, makes `SESSION_ENCRYPTION_KEY` and `METRICS_TOKEN` once, and stores everything on Fly. `FLY_API_TOKEN` must then
+be an organisation token (Fly dashboard → Tokens), because an app token cannot create the app.
 
 ## 1. Sign-ups (you; about 30 minutes)
 
@@ -28,7 +37,8 @@ about **$36 a month**. Staging adds a Supabase Free project and a 512 MB Machine
    manager.
 3. **Cloudflare**: sign up, then buy the domain (Domain Registration). Turn on **R2** (it asks for a card; the free tier is
    enough).
-4. **Resend**: sign up, add the domain, and add the DNS records it shows in Cloudflare. Create an API key (Sending access).
+4. **Brevo**: sign up (Free), Settings → Senders, domains → Domains → add the domain, add the DNS records it shows in
+   Cloudflare (proxy off), Authenticate. Then SMTP & API → SMTP → generate an SMTP key.
 
 ## 2. Each Supabase project (you, or Claude with dashboard access)
 
@@ -37,8 +47,8 @@ Do this in staging first, then in production.
 1. Authentication → Providers → Email: on, **Confirm email** on, minimum password length 10.
 2. Authentication → URL Configuration: Site URL `https://play.<domain>`. Redirect URLs `https://play.<domain>/api/auth/callback`
    and `https://play.<domain>/?online=account`. Staging uses `staging.<domain>` in both places.
-3. Authentication → Emails → SMTP: host `smtp.resend.com`, port `465`, user `resend`, password = the Resend API key, sender
-   `noreply@<domain>`.
+3. Authentication → Emails → SMTP: host `smtp-relay.brevo.com`, port `587`, user = the Brevo SMTP login, password = the Brevo
+   SMTP key, sender `noreply@<domain>`, name `Anniabreen Online`. Authentication → Rate Limits: emails per hour 100.
 4. Copy these into `server/deploy/.env.staging` or `.env.production` (`cp server/deploy/secrets.example.env server/deploy/.env.production`;
    git never sees these files):
 
@@ -64,9 +74,23 @@ server/deploy/deploy.sh deploy staging     # build, migrations, ONE Machine, hea
 fly certs add staging.<domain> -a shardfall-staging
 ```
 
-In Cloudflare DNS, add the record that `fly certs add` prints: a CNAME `staging` → `shardfall-staging.fly.dev` with the
-**proxy off** (grey cloud). Fly makes the TLS certificate, and the WebSocket goes straight through. Then open
-`https://staging.<domain>`, make an account, and play.
+In Cloudflare DNS, add the `_fly-ownership.staging` TXT record that `fly certs setup staging.<domain> -a shardfall-staging`
+prints, and a CNAME `staging` → `shardfall-staging.fly.dev` with the **proxy on** (orange cloud): Cloudflare's shield carries
+the WebSocket, and Fly still issues its certificate through the proxy once the TXT record is there (`fly certs check`). Set
+Cloudflare SSL/TLS to **Full (strict)** and **Always Use HTTPS** on. Then lock the back door, in this order:
+
+1. Make a random string of 32+ characters (a password manager's generator).
+2. Cloudflare → Rules → Transform Rules → **Modify Request Header** → create: when Hostname is in `staging.<domain>`,
+   `play.<domain>` → **Set static** header `x-origin-secret` = the string. Deploy.
+3. GitHub environment secret `CF_ORIGIN_SECRET` = the same string, then run the deploy workflow.
+
+From then on the server refuses requests that did not come through Cloudflare (403, except `/api/health` and `/api/ready`
+for Fly's checks) and takes the player's address from Cloudflare's X-Forwarded-For entry (TRUST_PROXY's hop count plus one),
+so per-address limits keep working. Without the secret, behind the orange cloud, every player would share a few Cloudflare
+addresses and hit `WS_MAX_PER_IP`; so never turn the orange cloud on for the realm without step 3. Removing the secret from
+GitHub does not remove it from Fly: `fly secrets unset CF_ORIGIN_SECRET -a <app>`.
+
+Then open `https://staging.<domain>`, make an account, and play.
 
 If you want the Game Master, sign in once, copy your account id into `GM_ACCOUNT_IDS`, put `npm run gm:hash` output in
 `GM_PASSWORD_HASH`, then run `deploy.sh secrets` and `deploy.sh deploy` again.
