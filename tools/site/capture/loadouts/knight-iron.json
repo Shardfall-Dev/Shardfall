@@ -1,0 +1,53 @@
+{
+ "id": "knight-iron",
+ "name": "Aldric",
+ "template": "swordsman",
+ "look": {
+  "body": "male",
+  "hairStyle": "short"
+ },
+ "items": [
+  {
+   "id": "shirt",
+   "dye": "#2b3b6b"
+  },
+  {
+   "id": "plate_chest",
+   "material": "iron"
+  },
+  {
+   "id": "plate_arms",
+   "material": "iron"
+  },
+  {
+   "id": "plate_gauntlets",
+   "material": "iron"
+  },
+  {
+   "id": "plate_leggings",
+   "material": "iron"
+  },
+  {
+   "id": "plate_gorget",
+   "material": "iron"
+  },
+  {
+   "id": "plate_helm",
+   "material": "iron"
+  },
+  {
+   "id": "cloak",
+   "dye": "#6b2531"
+  },
+  {
+   "id": "kite_shield",
+   "material": "iron"
+  },
+  {
+   "id": "broadsword"
+  }
+ ],
+ "stats": {
+  "str": 90
+ }
+}

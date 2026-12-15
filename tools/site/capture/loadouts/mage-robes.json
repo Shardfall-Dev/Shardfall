@@ -1,0 +1,33 @@
+{
+ "id": "mage-robes",
+ "name": "Isolde",
+ "template": "mage",
+ "look": {
+  "body": "female"
+ },
+ "items": [
+  {
+   "id": "robe",
+   "dye": "#6a3f6a"
+  },
+  {
+   "id": "cloak",
+   "dye": "#2f3f7a"
+  },
+  {
+   "id": "cloth_gloves"
+  },
+  {
+   "id": "belt"
+  },
+  {
+   "id": "necklace"
+  },
+  {
+   "id": "gnarledstaff"
+  }
+ ],
+ "stats": {
+  "str": 90
+ }
+}

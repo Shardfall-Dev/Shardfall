@@ -1,0 +1,34 @@
+{
+ "id": "noble",
+ "name": "Aldric",
+ "template": "swordsman",
+ "look": {
+  "body": "male",
+  "hairStyle": "short"
+ },
+ "items": [
+  {
+   "id": "robe",
+   "dye": "#6b2531"
+  },
+  {
+   "id": "cloak",
+   "dye": "#2b3b6b"
+  },
+  {
+   "id": "belt"
+  },
+  {
+   "id": "necklace"
+  },
+  {
+   "id": "ring"
+  },
+  {
+   "id": "scepter"
+  }
+ ],
+ "stats": {
+  "str": 90
+ }
+}

@@ -1,0 +1,40 @@
+{
+ "id": "tamer-green",
+ "name": "Maren",
+ "template": "tamer",
+ "look": {
+  "body": "female"
+ },
+ "items": [
+  {
+   "id": "shirt",
+   "dye": "#a89878"
+  },
+  {
+   "id": "trousers",
+   "dye": "#4b4036"
+  },
+  {
+   "id": "studded_tunic"
+  },
+  {
+   "id": "studded_sleeves"
+  },
+  {
+   "id": "studded_leggings"
+  },
+  {
+   "id": "leather_gloves"
+  },
+  {
+   "id": "cloak",
+   "dye": "#4f7a43"
+  },
+  {
+   "id": "crook"
+  }
+ ],
+ "stats": {
+  "str": 90
+ }
+}

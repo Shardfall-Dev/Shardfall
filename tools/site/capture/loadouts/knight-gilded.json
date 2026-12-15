@@ -1,0 +1,53 @@
+{
+ "id": "knight-gilded",
+ "name": "Aldric",
+ "template": "swordsman",
+ "look": {
+  "body": "male",
+  "hairStyle": "short"
+ },
+ "items": [
+  {
+   "id": "shirt",
+   "dye": "#6b2531"
+  },
+  {
+   "id": "plate_chest",
+   "material": "golden"
+  },
+  {
+   "id": "plate_arms",
+   "material": "golden"
+  },
+  {
+   "id": "plate_gauntlets",
+   "material": "golden"
+  },
+  {
+   "id": "plate_leggings",
+   "material": "golden"
+  },
+  {
+   "id": "plate_gorget",
+   "material": "golden"
+  },
+  {
+   "id": "great_helm",
+   "material": "golden"
+  },
+  {
+   "id": "cloak",
+   "dye": "#2b3b6b"
+  },
+  {
+   "id": "heater_shield",
+   "material": "golden"
+  },
+  {
+   "id": "vikingsword"
+  }
+ ],
+ "stats": {
+  "str": 90
+ }
+}

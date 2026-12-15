@@ -1,0 +1,738 @@
+[
+ {
+  "id": "abeerdoom-exchange-market",
+  "n": 1,
+  "chapter": "civilization",
+  "title": "The Exchange market",
+  "place": "Abeerdoom",
+  "caption": "Midday on the Exchange, the market of Abeerdoom.",
+  "at": [
+   428,
+   1040
+  ],
+  "hour": 12,
+  "zoom": 1,
+  "settle": 120,
+  "loadout": "ringmail-bronze"
+ },
+ {
+  "id": "abeerdoom-exchange-bridge",
+  "n": 2,
+  "chapter": "civilization",
+  "title": "Exchange Bridge at dusk",
+  "place": "Abeerdoom",
+  "caption": "The Exchange Bridge over the River Abbe at dusk.",
+  "at": [
+   480,
+   1052.4
+  ],
+  "hour": 18.6,
+  "zoom": 1,
+  "loadout": "plate-mithril"
+ },
+ {
+  "id": "royal-docks",
+  "n": 3,
+  "chapter": "civilization",
+  "title": "The Royal Docks",
+  "place": "Abeerdoom",
+  "caption": "The Royal Docks of Abeerdoom.",
+  "at": [
+   393.5,
+   1121
+  ],
+  "hour": 14,
+  "zoom": 1,
+  "loadout": "leather-seafarer"
+ },
+ {
+  "id": "great-hall",
+  "n": 4,
+  "chapter": "civilization",
+  "title": "The Great Hall",
+  "place": "Abeerdoom",
+  "caption": "The court of Lord Scottish, King of Anniabreen.",
+  "at": [
+   313.5,
+   958
+  ],
+  "hour": 12,
+  "zoom": 0.7,
+  "loadout": "knight-gilded"
+ },
+ {
+  "id": "inn-interior",
+  "n": 5,
+  "chapter": "civilization",
+  "title": "An inn at night",
+  "place": "Abeerdoom",
+  "caption": "Lamplight at an inn of Abeerdoom.",
+  "at": [
+   426.5,
+   882
+  ],
+  "hour": 20,
+  "zoom": 1,
+  "loadout": "noble"
+ },
+ {
+  "id": "mynoc-forge",
+  "n": 6,
+  "chapter": "civilization",
+  "title": "Mynoc forge yard",
+  "place": "Mynoc",
+  "caption": "The forge yard of Mynoc, the mining town.",
+  "at": [
+   1404,
+   388
+  ],
+  "hour": 11,
+  "zoom": 1,
+  "loadout": "leather-smith"
+ },
+ {
+  "id": "vespar-street",
+  "n": 7,
+  "chapter": "civilization",
+  "title": "Vespar",
+  "place": "Vespar",
+  "caption": "A street in Vespar.",
+  "at": [
+   1875,
+   812
+  ],
+  "hour": 13,
+  "zoom": 1,
+  "loadout": "chain-tabard"
+ },
+ {
+  "id": "moonglen-street",
+  "n": 7,
+  "chapter": "civilization",
+  "title": "Moonglen",
+  "place": "Moonglen",
+  "caption": "A street in Moonglen.",
+  "at": [
+   2342,
+   862
+  ],
+  "hour": 13,
+  "zoom": 1,
+  "loadout": "mage-robes"
+ },
+ {
+  "id": "abeerdoom-night-lamps",
+  "n": 8,
+  "chapter": "civilization",
+  "title": "Lamplight on the street",
+  "place": "Abeerdoom",
+  "caption": "A town street at night, lamps lit.",
+  "at": [
+   405,
+   1000
+  ],
+  "hour": 22,
+  "zoom": 1,
+  "loadout": "outlaw-dark"
+ },
+ {
+  "id": "about-abeerdoom-dusk",
+  "n": 8,
+  "chapter": "civilization",
+  "title": "Abeerdoom at dusk",
+  "place": "Abeerdoom",
+  "caption": "Abeerdoom at dusk.",
+  "at": [
+   426.5,
+   1058
+  ],
+  "hour": 18.3,
+  "zoom": 0.5,
+  "loadout": "knight-iron"
+ },
+ {
+  "id": "wild-forest",
+  "n": 9,
+  "chapter": "wilderness",
+  "title": "The forest",
+  "place": "The wilds",
+  "caption": "The forest road.",
+  "at": [
+   320,
+   200
+  ],
+  "hour": 10,
+  "zoom": 0.7,
+  "settle": 20,
+  "loadout": "studded-ranger"
+ },
+ {
+  "id": "wild-mountain-road",
+  "n": 10,
+  "chapter": "wilderness",
+  "title": "The mountain ridge",
+  "place": "The wilds",
+  "caption": "A ridge of grey stone above the Crownlands.",
+  "at": [
+   1498,
+   505
+  ],
+  "hour": 11,
+  "zoom": 0.6,
+  "settle": 20,
+  "loadout": "ringmail-bronze"
+ },
+ {
+  "id": "wild-camp",
+  "n": 11,
+  "chapter": "wilderness",
+  "title": "A camp in the wilds",
+  "place": "The wilds",
+  "caption": "A camp fire and bedroll far from any town.",
+  "at": [
+   472,
+   288
+  ],
+  "hour": 21,
+  "zoom": 0.7,
+  "loadout": "studded-guard"
+ },
+ {
+  "id": "wild-deer",
+  "n": 12,
+  "chapter": "wilderness",
+  "title": "Wildlife",
+  "place": "The wilds",
+  "caption": "Deer grazing on the downs.",
+  "at": [
+   700,
+   830
+  ],
+  "hour": 9,
+  "zoom": 1,
+  "spawn": [
+   {
+    "type": "deer",
+    "dx": 4,
+    "dy": 2,
+    "hostile": false
+   },
+   {
+    "type": "deer",
+    "dx": 6,
+    "dy": -1,
+    "hostile": false
+   },
+   {
+    "type": "hare",
+    "dx": -3,
+    "dy": 3,
+    "hostile": false
+   }
+  ],
+  "loadout": "tamer-green"
+ },
+ {
+  "id": "wild-ruin-liarskeep",
+  "n": 13,
+  "chapter": "wilderness",
+  "title": "A ruin in the wilds",
+  "place": "Liar's Keep",
+  "caption": "The mouth of Liar's Keep.",
+  "at": [
+   2348,
+   604
+  ],
+  "hour": 16,
+  "zoom": 0.7,
+  "loadout": "bone-warrior"
+ },
+ {
+  "id": "combat-war-mode",
+  "n": 14,
+  "chapter": "combat",
+  "title": "Melee against an orc pack",
+  "place": "The wilds",
+  "caption": "An armoured fighter in war stance.",
+  "at": [
+   1820,
+   1352
+  ],
+  "hour": 10,
+  "zoom": 1,
+  "war": true,
+  "loadout": "knight-iron",
+  "hud": true,
+  "staged": true,
+  "staging": "Orcs placed beside the character in a test build.",
+  "spawn": [
+   {
+    "type": "orc",
+    "dx": 4,
+    "dy": 1
+   },
+   {
+    "type": "orc",
+    "dx": 3,
+    "dy": -3
+   }
+  ],
+  "keeplog": true
+ },
+ {
+  "id": "combat-mage-cast",
+  "n": 15,
+  "chapter": "combat",
+  "title": "A mage casts",
+  "note": "retake after spells PR (#547): recipe kept; the staged cast did not show the new effects on the #547 build in this pass",
+  "place": "The wilds",
+  "caption": "A mage releases a prepared spell.",
+  "at": [
+   700,
+   830
+  ],
+  "hour": 11,
+  "zoom": 1,
+  "hud": true,
+  "staged": true,
+  "staging": "Orc placed, skill and reagents granted in a test build.",
+  "hero": {
+   "template": "mage"
+  },
+  "spawn": [
+   {
+    "type": "orc",
+    "dx": 5,
+    "dy": 0,
+    "hostile": false,
+    "hp": 999
+   }
+  ],
+  "post": [
+   "(()=>{const S=__SF,P=S.P,k=P.sk||P.skills;if(k.magery)k.magery.v=1000;P.mana=P.maxMana=200;for(const r of ['bloodmoss','blackpearl','garlic','ginseng','mandrake','nightshade','spidersilk','sulfurash'])try{S.SF.addItem(P.pack,S.SF.EQ.make(r,{origin:'npc'}))}catch(e){}S.castSlot('magery.18')})()"
+  ],
+  "after": 70,
+  "post2": [
+   "(()=>{const S=__SF;const m=S.ents.find(e=>e.kind==='mon'&&e.type==='orc');S.P.sel=m;S.releaseHeld()})()"
+  ],
+  "frames": 4,
+  "status": "retake",
+  "loadout": "mage-robes"
+ },
+ {
+  "id": "combat-archery",
+  "n": 16,
+  "chapter": "combat",
+  "title": "Archery at range",
+  "note": "retake after spells PR (#547): recipe kept; the new draw pose was not on screen in this pass",
+  "place": "The wilds",
+  "caption": "An archer draws and looses.",
+  "at": [
+   700,
+   830
+  ],
+  "hour": 11,
+  "zoom": 1,
+  "hud": true,
+  "staged": true,
+  "staging": "Orc placed in a test build.",
+  "hero": {
+   "template": "archer"
+  },
+  "war": true,
+  "spawn": [
+   {
+    "type": "orc",
+    "dx": 6,
+    "dy": 0,
+    "hostile": false
+   }
+  ],
+  "post": [
+   "(()=>{const S=__SF;const m=S.ents.find(e=>e.kind==='mon'&&e.type==='orc');S.P.sel=m;S.toggleArm&&S.toggleArm()})()"
+  ],
+  "after": 40,
+  "frames": 6,
+  "status": "retake",
+  "loadout": "studded-ranger"
+ },
+ {
+  "id": "dungeon-hollowdeep",
+  "n": 17,
+  "chapter": "combat",
+  "title": "Hollowdeep",
+  "place": "Hollowdeep",
+  "caption": "Down in Hollowdeep.",
+  "at": [
+   34,
+   1440
+  ],
+  "hour": 12,
+  "zoom": 1,
+  "hud": true,
+  "staged": true,
+  "staging": "A creature placed in the passage in a test build.",
+  "spawn": [
+   {
+    "type": "skeleton",
+    "dx": 5,
+    "dy": 1
+   }
+  ],
+  "loadout": "chain-tabard"
+ },
+ {
+  "id": "boss-bellkeeper",
+  "n": 18,
+  "chapter": "combat",
+  "title": "The Bellkeeper",
+  "place": "Sunken Bell",
+  "caption": "The Bellkeeper, boss of the Sunken Bell.",
+  "at": [
+   40,
+   552
+  ],
+  "hour": 12,
+  "zoom": 1,
+  "hud": true,
+  "staged": true,
+  "staging": "Boss placed in a test build.",
+  "spawn": [
+   {
+    "type": "bellkeeper",
+    "dx": 6,
+    "dy": 0
+   }
+  ],
+  "loadout": "plate-mithril"
+ },
+ {
+  "id": "law-red-encounter",
+  "n": 19,
+  "chapter": "combat",
+  "title": "A red name on the road",
+  "status": "pending",
+  "note": "needs two real online clients and a red name earned by real kills (docker stack, tools/trailer/online); not captured in this pass"
+ },
+ {
+  "id": "banner-war-standard",
+  "n": 20,
+  "chapter": "combat",
+  "title": "Banner war",
+  "status": "pending",
+  "note": "needs two sworn online clients at a standard (docker stack); not captured in this pass"
+ },
+ {
+  "id": "craft-mining",
+  "n": 21,
+  "chapter": "professions",
+  "title": "Mining a vein",
+  "place": "Abeerdoom mine",
+  "caption": "Mining ore at the Abeerdoom mine.",
+  "at": [
+   576.5,
+   822.5
+  ],
+  "hour": 11,
+  "zoom": 1,
+  "hud": true,
+  "post": [
+   "(()=>{const S=__SF;const k=S.P.sk||S.P.skills;if(k.mining)k.mining.v=300;S.interact()})()"
+  ],
+  "loadout": "miner",
+  "pre": []
+ },
+ {
+  "id": "craft-smithing",
+  "n": 22,
+  "chapter": "professions",
+  "title": "At the forge",
+  "place": "Mynoc",
+  "caption": "Smithing at the Mynoc forge.",
+  "at": [
+   1403,
+   387
+  ],
+  "hour": 11,
+  "zoom": 1,
+  "hud": true,
+  "post": [
+   "__SF.interact()"
+  ],
+  "loadout": "leather-smith"
+ },
+ {
+  "id": "craft-taming",
+  "n": 23,
+  "chapter": "professions",
+  "title": "Taming a beast",
+  "place": "The wilds",
+  "caption": "A tamer works with a beast.",
+  "at": [
+   700,
+   830
+  ],
+  "hour": 10,
+  "zoom": 1,
+  "hud": true,
+  "staged": true,
+  "staging": "Skill raised and creature placed in a test build.",
+  "spawn": [
+   {
+    "type": "horse",
+    "dx": 1.2,
+    "dy": 0,
+    "hostile": false
+   }
+  ],
+  "post": [
+   "(()=>{const S=__SF;const k=S.P.sk||S.P.skills;k.animaltaming.v=1000;const m=S.ents.find(e=>e.kind==='mon'&&e.type==='horse');S.tameStart(m)})()"
+  ],
+  "loadout": "tamer-green"
+ },
+ {
+  "id": "house-furnished",
+  "n": 24,
+  "chapter": "professions",
+  "title": "A player house",
+  "status": "pending",
+  "note": "needs a placed player house; offline housing has no one-call staging hook yet (see README)"
+ },
+ {
+  "id": "device-desktop-ui",
+  "n": 25,
+  "chapter": "devices",
+  "title": "The game on a computer",
+  "place": "Abeerdoom",
+  "caption": "The full interface on a computer.",
+  "at": [
+   428,
+   1040
+  ],
+  "hour": 12,
+  "zoom": 1,
+  "hud": true,
+  "settle": 120,
+  "loadout": "chain-tabard"
+ },
+ {
+  "id": "device-phone",
+  "n": 26,
+  "chapter": "devices",
+  "title": "The game on a phone",
+  "place": "Abeerdoom",
+  "caption": "Landscape on a phone with touch controls.",
+  "preset": "phone3",
+  "at": [
+   428,
+   1040
+  ],
+  "hour": 12,
+  "hud": true,
+  "settle": 120,
+  "loadout": "knight-iron"
+ },
+ {
+  "id": "device-gamepad",
+  "n": 27,
+  "chapter": "devices",
+  "title": "With a controller",
+  "note": "",
+  "place": "Abeerdoom",
+  "caption": "Playing with a controller.",
+  "at": [
+   428,
+   1040
+  ],
+  "hour": 12,
+  "zoom": 1,
+  "hud": true,
+  "settle": 60,
+  "pre": [
+   "(()=>{const pad={id:'Xbox 360 Controller (STANDARD GAMEPAD Vendor: 045e Product: 028e)',index:0,connected:true,mapping:'standard',timestamp:0,axes:[0,0,0,0],buttons:Array.from({length:17},()=>({pressed:false,touched:false,value:0}))};window.__pad=pad;Object.defineProperty(Navigator.prototype,'getGamepads',{configurable:true,value:()=>[pad,null,null,null]});})()"
+  ],
+  "label": "Simulated controller (a stand-in gamepad drives the real controller code)",
+  "staged": true,
+  "staging": "A simulated standard gamepad stands in for hardware.",
+  "post": [],
+  "keeplog": true,
+  "css": "#log>div:not(:nth-last-child(-n+2)){display:none !important}",
+  "loadout": "studded-ranger",
+  "keephint": true
+ },
+ {
+  "id": "device-steamdeck",
+  "n": 28,
+  "chapter": "devices",
+  "title": "Steam Deck screen",
+  "place": "Abeerdoom",
+  "caption": "A representative view at Steam Deck resolution.",
+  "preset": "deck",
+  "at": [
+   428,
+   1040
+  ],
+  "hour": 12,
+  "hud": true,
+  "label": "Representative view at Steam Deck resolution",
+  "settle": 120,
+  "loadout": "plate-mithril"
+ },
+ {
+  "id": "figure-smith",
+  "chapter": "figures",
+  "title": "Harl",
+  "place": "Anniabreen",
+  "caption": "A blacksmith of Anniabreen.",
+  "at": [
+   700,
+   830
+  ],
+  "hour": 12,
+  "zoom": 1.3,
+  "settle": 20,
+  "crop": [
+   300,
+   400
+  ],
+  "figure": true,
+  "loadout": "leather-smith"
+ },
+ {
+  "id": "figure-mage",
+  "chapter": "figures",
+  "title": "Isolde",
+  "place": "Anniabreen",
+  "caption": "A mage of Anniabreen.",
+  "at": [
+   700,
+   830
+  ],
+  "hour": 12,
+  "zoom": 1.3,
+  "settle": 20,
+  "crop": [
+   300,
+   400
+  ],
+  "figure": true,
+  "loadout": "mage-robes"
+ },
+ {
+  "id": "figure-tamer",
+  "chapter": "figures",
+  "title": "Maren",
+  "place": "Anniabreen",
+  "caption": "A tamer of Anniabreen.",
+  "at": [
+   700,
+   830
+  ],
+  "hour": 12,
+  "zoom": 1.3,
+  "settle": 20,
+  "crop": [
+   300,
+   400
+  ],
+  "figure": true,
+  "loadout": "tamer-green"
+ },
+ {
+  "id": "figure-outlaw",
+  "chapter": "figures",
+  "title": "Corin",
+  "place": "Anniabreen",
+  "caption": "A rogue of Anniabreen.",
+  "at": [
+   700,
+   830
+  ],
+  "hour": 12,
+  "zoom": 1.3,
+  "settle": 20,
+  "crop": [
+   300,
+   400
+  ],
+  "figure": true,
+  "loadout": "outlaw-dark"
+ },
+ {
+  "id": "death-ghost-corpse",
+  "chapter": "law",
+  "title": "A ghost beside its body",
+  "place": "The wilds",
+  "caption": "Killed on the road, a ghost walks back to its body.",
+  "at": [
+   700,
+   830
+  ],
+  "hour": 11,
+  "zoom": 1,
+  "staged": true,
+  "staging": "Character brought down by a test command.",
+  "hud": true,
+  "post": [
+   "__SF.damagePlayer(9999)"
+  ],
+  "after": 60,
+  "loadout": "studded-guard"
+ },
+ {
+  "id": "road-ambush-night",
+  "chapter": "law",
+  "title": "Ambush on the road at night",
+  "place": "The wilds",
+  "caption": "Bandits on the road after dark.",
+  "at": [
+   700,
+   830
+  ],
+  "hour": 23,
+  "zoom": 1,
+  "staged": true,
+  "staging": "Bandits placed in a test build.",
+  "spawn": [
+   {
+    "type": "bandit",
+    "dx": 4,
+    "dy": 1
+   },
+   {
+    "type": "bandit",
+    "dx": 4,
+    "dy": -2
+   },
+   {
+    "type": "bandit",
+    "dx": 6,
+    "dy": 0
+   }
+  ],
+  "war": true,
+  "hud": true,
+  "loadout": "chain-tabard"
+ },
+ {
+  "id": "law-guard-and-red",
+  "alias": "abeerdoom-exchange-market",
+  "chapter": "law",
+  "title": "Guards in Abeerdoom",
+  "caption": "Guards watch the Exchange."
+ },
+ {
+  "id": "community",
+  "alias": "inn-interior",
+  "chapter": "world",
+  "title": "An inn at night",
+  "caption": "An inn of Abeerdoom."
+ },
+ {
+  "id": "faq",
+  "alias": "abeerdoom-night-lamps",
+  "chapter": "world",
+  "title": "A town street at night",
+  "caption": "A town street at night."
+ }
+]

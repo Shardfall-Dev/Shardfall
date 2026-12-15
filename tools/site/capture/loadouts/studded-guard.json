@@ -1,0 +1,48 @@
+{
+ "id": "studded-guard",
+ "name": "Aldric",
+ "template": "swordsman",
+ "look": {
+  "body": "male",
+  "hairStyle": "short"
+ },
+ "items": [
+  {
+   "id": "shirt",
+   "dye": "#2b3b6b"
+  },
+  {
+   "id": "trousers",
+   "dye": "#4b4036"
+  },
+  {
+   "id": "studded_tunic"
+  },
+  {
+   "id": "studded_sleeves"
+  },
+  {
+   "id": "studded_leggings"
+  },
+  {
+   "id": "studded_gloves"
+  },
+  {
+   "id": "leather_cap"
+  },
+  {
+   "id": "cloak",
+   "dye": "#3f5f94"
+  },
+  {
+   "id": "metal_shield",
+   "material": "iron"
+  },
+  {
+   "id": "mace"
+  }
+ ],
+ "stats": {
+  "str": 90
+ }
+}

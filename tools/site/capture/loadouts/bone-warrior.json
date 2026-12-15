@@ -1,0 +1,44 @@
+{
+ "id": "bone-warrior",
+ "name": "Aldric",
+ "template": "swordsman",
+ "look": {
+  "body": "male",
+  "hairStyle": "short"
+ },
+ "items": [
+  {
+   "id": "shirt",
+   "dye": "#6b2531"
+  },
+  {
+   "id": "trousers",
+   "dye": "#4b4036"
+  },
+  {
+   "id": "bone_chest"
+  },
+  {
+   "id": "bone_arms"
+  },
+  {
+   "id": "bone_legs"
+  },
+  {
+   "id": "bone_gloves"
+  },
+  {
+   "id": "bone_helm"
+  },
+  {
+   "id": "cloak",
+   "dye": "#8a3530"
+  },
+  {
+   "id": "battleaxe"
+  }
+ ],
+ "stats": {
+  "str": 90
+ }
+}

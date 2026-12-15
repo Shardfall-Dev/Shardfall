@@ -18,3 +18,5 @@ Format: Markdown with the front matter of STAGE1_PLAN §5.2, plus these conventi
 
 Pages: `home-intro`, `about/index`, `law/index`, `law/notoriety`, `law/death`, `law/roads`, `law/combat`, `faq`, `community`.
 `about/devices` and `news/index` are written by S3-3 and S3-5.
+
+World (`S3-4`): `world/index`, `world/history`, `world/abeerdoom`, `world/atlas`, `world/wilds`, `world/banners`, `world/writings`, `world/towns/index` and one page per town (`abeerdoom`, `vespar`, `mynoc`, `brackenwold`, `moonglen`, `saltmarsh-quay`, `southwatch`), `world/dungeons/index` and one per dungeon (`sunken-bell`, `liars-keep`, `hollowdeep`, `gilt-maw`, `sorrowstone`, `wyrmhold`). Screenshots are set in the page body as `![caption](media/shots/<id>-800.webp)` with the staging note in the figure caption; the atlas page shows `media/atlas/atlas-1600.webp` and lists the hotspots of `atlas-hotspots.json` in plain text so S6-1 can lay the clickable overlay over it.

@@ -1,0 +1,164 @@
+{
+ "image": "atlas-1600.webp",
+ "w": 3000,
+ "h": 2963,
+ "rotated_deg": 45,
+ "quay_shown": false,
+ "source_build": "v0.309",
+ "hotspots": [
+  {
+   "id": "southwatch",
+   "kind": "outpost",
+   "name": "Southwatch",
+   "x": 0.4314,
+   "y": 0.5555
+  },
+  {
+   "id": "cutpurse",
+   "kind": "camp",
+   "name": "Cutpurse Hollow",
+   "x": 0.4845,
+   "y": 0.3621
+  },
+  {
+   "id": "greywolf",
+   "kind": "camp",
+   "name": "Greywolf Den",
+   "x": 0.6579,
+   "y": 0.2645
+  },
+  {
+   "id": "silkwood",
+   "kind": "camp",
+   "name": "Silkwood",
+   "x": 0.8641,
+   "y": 0.4828
+  },
+  {
+   "id": "trollgate",
+   "kind": "camp",
+   "name": "Trollgate",
+   "x": 0.6448,
+   "y": 0.206
+  },
+  {
+   "id": "harpyroost",
+   "kind": "camp",
+   "name": "Harpy Roost",
+   "x": 0.9421,
+   "y": 0.7902
+  },
+  {
+   "id": "kragmaw",
+   "kind": "camp",
+   "name": "Kragmaw Camp",
+   "x": 0.5426,
+   "y": 0.7751
+  },
+  {
+   "id": "scalemire",
+   "kind": "camp",
+   "name": "Scalemire",
+   "x": 0.272,
+   "y": 0.4734
+  },
+  {
+   "id": "barrows",
+   "kind": "camp",
+   "name": "Ashen Barrows",
+   "x": 0.3801,
+   "y": 0.6439
+  },
+  {
+   "id": "hollowdeep",
+   "kind": "dungeon",
+   "name": "Hollowdeep",
+   "x": 0.8474,
+   "y": 0.3904
+  },
+  {
+   "id": "wyrmhold",
+   "kind": "dungeon",
+   "name": "Wyrmhold",
+   "x": 0.6423,
+   "y": 0.7779
+  },
+  {
+   "id": "liarskeep",
+   "kind": "dungeon",
+   "name": "Liar's Keep",
+   "x": 0.9443,
+   "y": 0.7005
+  },
+  {
+   "id": "sorrowstone",
+   "kind": "dungeon",
+   "name": "Sorrowstone",
+   "x": 0.2182,
+   "y": 0.4882
+  },
+  {
+   "id": "giltmaw",
+   "kind": "dungeon",
+   "name": "Gilt Maw",
+   "x": 0.8095,
+   "y": 0.5697
+  },
+  {
+   "id": "brigands",
+   "kind": "camp",
+   "name": "Brigand's Rest",
+   "x": 0.738,
+   "y": 0.4778
+  },
+  {
+   "id": "mynoc",
+   "kind": "town",
+   "name": "Mynoc",
+   "x": 0.7079,
+   "y": 0.3359
+  },
+  {
+   "id": "vespar",
+   "kind": "town",
+   "name": "Vespar",
+   "x": 0.7371,
+   "y": 0.6096
+  },
+  {
+   "id": "skara",
+   "kind": "town",
+   "name": "Brackenwold",
+   "x": 0.3904,
+   "y": 0.3051
+  },
+  {
+   "id": "moonglen",
+   "kind": "town",
+   "name": "Moonglen",
+   "x": 0.8772,
+   "y": 0.7685
+  },
+  {
+   "id": "abeerdoom",
+   "kind": "town",
+   "name": "Abeerdoom",
+   "x": 0.2027,
+   "y": 0.2347
+  },
+  {
+   "id": "oathwatch",
+   "kind": "stronghold",
+   "name": "Oathwatch",
+   "x": 0.573,
+   "y": 0.319
+  },
+  {
+   "id": "scarlet-spire",
+   "kind": "stronghold",
+   "name": "Scarlet Spire",
+   "x": 0.5898,
+   "y": 0.5788
+  }
+ ]
+}
