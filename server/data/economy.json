@@ -1215,6 +1215,8 @@
    "leather_leggings",
    "studded_tunic",
    "studded_leggings",
+   "fn_spinwheel",
+   "fn_loom",
    "dye_tub",
    "dye_pot_madder",
    "dye_pot_rose",
@@ -1414,6 +1416,7 @@
   "feast": 45,
   "fish": 3,
   "fishstew": 12,
+  "flax": 1,
   "fn_alchemy": 450,
   "fn_anvil": 600,
   "fn_apothecary_shelf": 110,
@@ -1461,6 +1464,7 @@
   "fn_lantern_double": 135,
   "fn_lantern_stand": 95,
   "fn_linen_press": 104,
+  "fn_loom": 500,
   "fn_mirror": 142,
   "fn_notice_board": 83,
   "fn_pantry": 101,
@@ -1473,6 +1477,7 @@
   "fn_settle": 102,
   "fn_shield_display": 93,
   "fn_signpost": 41,
+  "fn_spinwheel": 300,
   "fn_stall_bread": 131,
   "fn_stall_cloth": 142,
   "fn_stall_fish": 131,
@@ -1732,6 +1737,7 @@
   "tg_linen": 65,
   "tg_saltfish": 60,
   "tg_timber": 50,
+  "thread": 1,
   "tmap": 30,
   "tongs": 15,
   "trapbox": 45,
@@ -1747,7 +1753,9 @@
   "waraxe": 75,
   "warfork": 70,
   "warmace": 85,
-  "wooden_shield": 35
+  "wooden_shield": 35,
+  "wool": 1,
+  "yarn": 1
  },
  "trainers": {
   "apothecary": [

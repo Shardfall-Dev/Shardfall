@@ -39,6 +39,7 @@ import { Ledger } from '../../../server/src/world/ledger';
 import { MemoryHouseStore, HouseTaken, isHouseTaken } from '../../../server/src/world/housing';
 import { World, type Actor } from '../../../server/src/world/world';
 import { loadPopulation, worldClock, CLOCK_EPOCH_MS } from '../../../server/src/world/creatures';
+import { loadResources } from '../../../server/src/world/gather';
 
 const TT = loadTerrain(ROOT), MASK = loadHousingMask(ROOT, TT.hash), ECO = loadEconomy(ROOT, TT.hash);
 const R = adapter.load(); const SF = R.SF; const CR = SF.CREATION; const DATA = loadPopulation(ROOT, TT); const SIM = adapter.loadSim();
@@ -996,8 +997,8 @@ test('SBX-1a: the owner turns and nudges a locked-down piece; those inside see i
 });
 
 /* ---------- SBX-1b: home crafting stations (src/furniture.js SF.FURN.stationOf) ---------- */
-test('SBX-1b: five pieces are home stations, sold by keepers, dearer to buy than their materials', () => {
-  const F = SF.FURN; assert.equal(F.STATIONS.map((id: string) => F.stationOf(id)).join(), 'forge,anvil,bench,still,fire');
+test('SBX-1b: the pieces that are home stations (CRAFT-06: and the spinning wheel and loom), sold by keepers, dearer to buy than their materials', () => {
+  const F = SF.FURN; assert.equal(F.STATIONS.map((id: string) => F.stationOf(id)).join(), 'forge,anvil,bench,still,fire,spin,loom');
   for (const id of F.STATIONS) {
     const r = SF.RECIPE[id], mats = SF.recipeLines(r).reduce((t: number, l: any) => t + (SF.PRICES[l.item || 'pine'] || 0) * l.qty, 0);   // CRAFT-07: a log line is pine at the plain price
     assert.ok(SF.PRICES[id] > mats, id + ' costs more to buy than to make'); assert.ok(SF.ITEMS[id].nosell, id + ' is never sold to a merchant');
@@ -1026,6 +1027,32 @@ test('SBX-1b: a locked-down forge and anvil serve the owner and friends inside t
   a.s.x = s.x + 2.2; a.s.y = s.y - .4; ww.place(a); assert.equal(w.homeStations(a).ok.length, 0, 'never through the wall');
   assert.match(ww.stationForA(a, w.stationsOf('realm', a), dagger).why, /anvil/);
   assert.equal(w.stationsOf('realm').length, (ww.res ? ww.res.stations.length : 0), 'without a character, only the world\'s own stations');
+});
+
+/* ---------- CRAFT-06: the spinning wheel and the loom (src/textiles.js), home stations online ---------- */
+test('CRAFT-06: at a locked-down spinning wheel and loom the owner spins wool and weaves cloth online; a visitor may not', async () => {
+  const env = await stored(63); const { w, a, h, s, out } = env; inside(w, a, s); const ww = w as any;
+  ww.res = loadResources(ROOT, TT.hash);   // crafting runs only with the game build's resources (World.craftOn); the house worlds here have none
+  const wh = giveItem(a, 'fn_spinwheel'); a.s.x = s.x + 1.5; ww.place(a); assert.equal(w.house('Lord', { op: 'down', id: h.id, item: wh.sid }), null);
+  const lo = giveItem(a, 'fn_loom'); a.s.x = s.x + 2.7; ww.place(a); assert.equal(w.house('Lord', { op: 'down', id: h.id, item: lo.sid }), null);
+  await commit(env, 'Lord');
+  a.s.x = s.x + 2.2; a.s.y = s.y + 3.6; ww.place(a);
+  assert.equal(w.homeStations(a).ok.map(t => t[0]).sort().join(), 'loom,spin');
+  for (const rid of ['spin_yarn', 'spin_thread', 'weave_wool', 'weave_linen']) assert.ok(ww.stationForA(a, w.stationsOf('realm', a), SF.RECIPE[rid]).st, rid + ' at home');
+  assert.match(ww.stationForA(a, w.stationsOf('realm', a), SF.RECIPE.dagger).why, /anvil/, 'a loom is no anvil');
+  const v = hjoin(w, 'Visitor', s.st.x, s.st.y); v.s.x = a.s.x; v.s.y = a.s.y + .2; ww.place(v);
+  assert.equal(ww.stationForA(v, w.stationsOf('realm', v), SF.RECIPE.spin_yarn).why, SF.FURN.STATION_NO);
+  /* the whole chain, one attempt each, on the server's own crafting command */
+  a.ch.skills.tailoring.v = 600; giveItem(a, 'wool', 2); ww.crng = () => .01;
+  const step = (n: number) => { for (let i = 0; i < n; i++) w.step(); };
+  const made = () => [...out].reverse().find(m => m[0] === a && m[1] === 'craft' && m[2].k === 'made')?.[2];
+  assert.equal(w.craft('Lord', { op: 'make', rid: 'spin_yarn', n: 2 }), null);
+  step(Math.ceil((SF.craftTime(SF.RECIPE.spin_yarn) * 2 + 1) / MV.STEP) + 4);
+  assert.equal(SF.count(a.ch.pack, 'wool'), 0); assert.equal(SF.count(a.ch.pack, 'yarn'), 6); assert.ok(made() && made().success);
+  assert.equal(w.craft('Lord', { op: 'make', rid: 'weave_wool' }), null);
+  step(Math.ceil((SF.craftTime(SF.RECIPE.weave_wool) + .5) / MV.STEP) + 4);
+  assert.equal(SF.count(a.ch.pack, 'yarn'), 2); assert.ok(SF.count(a.ch.pack, 'cloth') >= 6, 'six cloth woven');
+  assert.equal(w.craft('Visitor', { op: 'make', rid: 'spin_yarn' }), SF.FURN.STATION_NO);
 });
 
 /* ---------- SBX-2: public houses and rune libraries (docs/design/HOUSING.md section 5.4) ---------- */
