@@ -169,6 +169,7 @@ ${table(['Input', 'Action'], [
   ['<kbd>F</kbd>', 'Apply a bandage to yourself'],
   ['<kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd>', 'Hotbar slots'],
   ['<kbd>C</kbd> <kbd>B</kbd>', 'Character (paper doll) / backpack'],
+  ['Double-click a person', 'In peace mode, open their paper doll: what they are wearing'],
   ['<kbd>L</kbd> <kbd>P</kbd> <kbd>K</kbd> <kbd>M</kbd> <kbd>O</kbd>', 'Journal, spellbook, skills, world map, options'],
   ['<kbd>Enter</kbd>', 'Say something (the words appear over your head)'],
   ['<kbd>Esc</kbd>', 'Cancel, clear target, close a window'],
@@ -177,6 +178,7 @@ ${table(['Input', 'Action'], [
 ${table(['Input', 'Action'], [
   ['Drag on the ground', 'A virtual joystick: walk in that direction'],
   ['Tap a person, creature or object', 'Select, talk or use it; in war mode, tap a selected creature again to attack it'],
+  ['Double-tap a person', 'In peace mode, open their paper doll'],
   ['<b>Peace / War</b> button', 'Switch between peace mode and war mode (also on the paper doll)'],
   ['<b>Attack</b> button', 'Attack your target (takes war mode first)'],
   ['Tap the bones of a fallen creature', 'Loot it'],

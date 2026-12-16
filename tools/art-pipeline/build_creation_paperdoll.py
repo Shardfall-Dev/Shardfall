@@ -136,4 +136,5 @@ def main():
         print('src/creation-art.js', len(js) // 1024, 'KB')
 
 
-main()
+if __name__ == '__main__':
+    main()

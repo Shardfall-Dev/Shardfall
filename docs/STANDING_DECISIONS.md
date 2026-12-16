@@ -196,3 +196,7 @@ every ordinary tool has a player route; properties survive every transfer; the s
 daily profession quests, profession classes, soulbinding or buff stacking; no recursive quality; original art only; depth over
 catalogue size. Recipe, item and price changes regenerate `docs/crafting/manifests/` with `node tools/crafting/registry.js`.
 
+
+## Paper dolls: the painted figure, for everyone (owner, 2026-12-16)
+
+Owner, on the creator's painted paperdoll: "paperdoll here is perfect but we dont have this paperdoll in game with all armors", and with a classic paperdoll as a layout reference only: "we should dbl click other characters or npc and same thing should be visible". So the Character window shows the painted creation figure wearing the worn gear (`src/paperdoll.js`, layers in `src/paperdoll-art.js`), and double-clicking another player or an NPC in peace opens the same painted paper doll with their worn gear, offline and online. Weapons are shown too (owner: "i accept anyway we need that"). Layout reference only: never another game's art or names.

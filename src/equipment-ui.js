@@ -170,7 +170,15 @@ function eqStatsHtml() {
 /* the 3D paper doll (Stage 4): a canvas the world's own figure is drawn into; repainted while sheets are still loading */
 const paperdollOk = () => typeof paintPlayerDoll === 'function' && !(typeof H3 !== 'undefined' && H3.off) && typeof HERO3D !== 'undefined';
 const dollSig = () => JSON.stringify([SF.CREATION.lookKey(P.look), !!P.ghost, Object.keys(P.equip || {}).sort().map(k => { const i = P.equip[k]; return i ? [k, i.id, i.material, i.sec, i.dye] : null; })]);
+/* the painted paper doll (src/paperdoll.js): the creation portrait wearing the gear; the 3D figure stays beside it, small, as the world view */
+const paintedOk = () => typeof pdPaint === 'function' && !!SF.PAPERDOLL_ART && !!SF.CREATION_ART;
+function paintEqPainted() {
+  const cv = $('#eqpaint'); if (!cv) return; const look = typeof disguiseShownLook === 'function' ? disguiseShownLook() : P.look;   // a disguise kit's face shows here too
+  let ok = false; try { ok = pdPaint(cv, { look, equip: P.equip, ghost: !!P.ghost }, paintEqPainted); } catch (e) { ok = false; }
+  cv.title = ok && cv.dataset.missing ? 'Not painted yet: ' + cv.dataset.missing : '';
+}
 function paintEqDoll(tries) {
+  if (!tries) paintEqPainted();
   clearTimeout(EQW.pdT); const cv = $('#eqpd'); if (!cv) return; let r = 0; try { r = paintPlayerDoll(cv); } catch (e) { r = 0; }
   if (r === 1 && (tries || 0) < 40) EQW.pdT = setTimeout(() => paintEqDoll((tries || 0) + 1), 150);
 }
@@ -180,7 +188,7 @@ function renderEqWin(force) {
   if (!open) { if (!el.hidden) { el.hidden = true; EQW.html = ''; if (typeof winClosed === 'function') winClosed('eqwin'); } return; }
   const fine = typeof FINE !== 'undefined' && FINE.matches, det = !!SETTINGS.charDetails;
   let h = `<div class="eqh sfh" data-eqmove><b>${esc(P.name)}</b><span class="note">${esc(SF.CREATION.title(P))}</span><button class="gtog war${P.war ? ' on' : ''}" data-a="war" aria-pressed="${!!P.war}" title="War / peace mode (Tab)">${P.war ? 'War' : 'Peace'}</button><button class="gtog${gearOn() ? ' on' : ''}" data-a="gearart" aria-pressed="${gearOn()}" title="Medieval equipment art (preview): layered paper doll and world sprites">New art</button><button class="x" data-a="eqclose" aria-label="Close character">×</button></div><div class="eqb">`;
-  h += `<div class="eqdoll"><div class="eqcol eqcol-l" role="group" aria-label="Armour">${EQ_LEFT.map(eqSlotHtml).join('')}</div><div class="eqfig" data-drop="eq:auto">${(gearOn() && gearDollSrc(P)) ? `<img class="gdoll" src="${gearDollSrc(P)}" alt="${esc(P.name)} in the equipment worn" draggable="false">` : paperdollOk() ? `<canvas class="pdoll" id="eqpd" width="64" height="96" role="img" aria-label="${esc(P.name)} wearing the equipment shown" data-sig="${esc(dollSig())}"></canvas>` : `<i class="doll"></i>`}${P.ghost ? '<span class="note">ghost</span>' : ''}</div><div class="eqcol eqcol-r" role="group" aria-label="Clothing and neck">${EQ_RIGHT.map(eqSlotHtml).join('')}</div>`;
+  h += `<div class="eqdoll"><div class="eqcol eqcol-l" role="group" aria-label="Armour">${EQ_LEFT.map(eqSlotHtml).join('')}</div><div class="eqfig" data-drop="eq:auto">${(gearOn() && gearDollSrc(P)) ? `<img class="gdoll" src="${gearDollSrc(P)}" alt="${esc(P.name)} in the equipment worn" draggable="false">` : paintedOk() ? `<canvas class="pdpaint" id="eqpaint" width="300" height="420" role="img" aria-label="${esc(P.name)} wearing the equipment shown" data-sig="${esc(dollSig())}"></canvas>${paperdollOk() ? `<canvas class="pdoll pdmini" id="eqpd" width="64" height="96" role="img" aria-label="${esc(P.name)} as seen in the world"></canvas>` : ''}` : paperdollOk() ? `<canvas class="pdoll" id="eqpd" width="64" height="96" role="img" aria-label="${esc(P.name)} wearing the equipment shown" data-sig="${esc(dollSig())}"></canvas>` : `<i class="doll"></i>`}${P.ghost ? '<span class="note">ghost</span>' : ''}</div><div class="eqcol eqcol-r" role="group" aria-label="Clothing and neck">${EQ_RIGHT.map(eqSlotHtml).join('')}</div>`;
   h += `<div class="eqside"><div class="eqrow" role="group" aria-label="Hands and jewellery">${EQ_BOTTOM.map(eqSlotHtml).join('')}</div>${eqKeyStats()}</div></div>`;
   h += `<button class="eqdetb" data-a="chardetails" aria-expanded="${det}">${det ? '▾' : '▸'} Details</button>`;
   if (det) h += `<div class="eqdet">${eqStatsHtml()}</div>`;
@@ -228,6 +236,7 @@ addEventListener('orientationchange', () => setTimeout(() => { SAFE.ok = false; 
 /* called after every equipment change and from the HUD refresh: transient effective stats, the appearance-change hook, the window */
 function eqChanged() { renderEqWin(true); if (PANEL === 'bag' || PANEL === 'gear') renderPanel(); }
 function eqTick() {
+  if (typeof pdTick === 'function') pdTick();
   EQ.refresh(P); const sig = EQ.signature(P);
   if (sig !== EQW.sig) { const first = !EQW.sig; EQW.sig = sig; if (!first) { const look = EQ.appearance(P); simEmit('AppearanceChanged', { actor: aidOf(P), layers: look.map(l => l.asset) }); try { dispatchEvent(new CustomEvent('sf:appearance', { detail: { actor: aidOf(P), layers: look } })); } catch (_) { } } }
   renderEqWin();
