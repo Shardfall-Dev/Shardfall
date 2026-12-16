@@ -217,6 +217,17 @@ Server and deploy only; the browser build is unchanged.
 - Every Supabase Auth call leaves from the realm's one address, so Supabase's per-address limits (sign-ins 30 per 5 minutes, token refreshes 150) were shared by the whole realm. With the new optional secret `SUPABASE_SECRET_KEY` (an `sb_secret_` key) and "Enable IP address forwarding" switched on in the Supabase project, calls made while serving a player carry that player's address in `Sb-Forwarded-For` (`server/src/auth/supabase.ts`, `authClientIp`). Without the key nothing changes. Admin calls (account deletion) still use the service key.
 - The phone deploy carries the new secret to Fly (`env-from-ci.ts`, `deploy.yml`); `check-env` warns while it is missing. `docs/server/LAUNCH.md` says where to make it. `tests/server/unit/supabase-forward.test.ts` (in `npm run test:unit`).
 
+## vNEXT — Crafting Master Plan V2.0 step 1, and the lockbox key fix
+
+- **Crafting audit and plan** (docs and a read-only tool): `tools/crafting/registry.js` writes the runtime recipe and item
+  registry to `docs/crafting/manifests/`; audits in `docs/audits/CRAFTING_*.md`; designs, plan and stage tracker in
+  `docs/design/CRAFTING_*.md` and `docs/design/PLAYER_ECONOMY_ARCHITECTURE.md`.
+- **Fix (CR-QA-001)**: a tinker's lockbox and its key now pass one capacity check, online (`server/src/world/craft.ts`
+  `byproductRoom`) and offline; a pack with room for the box but not the key refuses the attempt and keeps everything, instead of
+  ending over its limit. Test in `tests/server/unit/craft.test.ts`.
+- **Fix (CR-QA-004)**: offline, a crafted trapped practice box is armed with its maker's Tinkering power again, as online (the line
+  had slipped into a comment).
+
 ## vNEXT — Realm behind Cloudflare, and a deploy you can start from a phone
 
 Server and deploy only; the browser build is unchanged. For the launch hosting the owner approved on 2026-12-15 (`docs/server/LAUNCH.md`).
