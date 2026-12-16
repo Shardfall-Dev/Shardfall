@@ -824,10 +824,11 @@ test('deed buy-back: all six deeds pay 70 % of the price online, journalled, nev
   const k = [...w.keepers.values()].find(k => k.post.role === 'architect')!; const p = COL.nearestStand(TT.world, k.s.x, k.s.y + 1.2, 6)!; const a = hjoin(w, 'Estate', p.x, p.y);
   const plans = Object.keys(H.PLANS).filter(id => !H.PLANS[id].later); assert.equal(plans.length, 6);
   for (const pid of plans) {
-    const d = giveDeed(a, pid), g0 = SF.count(a.ch.pack, 'gold'), want = H.PLANS[pid].price * 7 / 10;
+    const gg = () => SF.count(a.ch.pack, 'gold') + SF.count(a.ch.bank, 'gold');   // QA v0.311: coins the seller cannot carry go into the bank
+    const d = giveDeed(a, pid), g0 = gg(), want = H.PLANS[pid].price * 7 / 10;
     assert.ok(Number.isSafeInteger(want)); assert.equal(H.buyBack(pid), want, pid); assert.equal(deedBack(SF, k.post, d), want, pid);
     assert.equal(w.counter('Estate', { op: 'sell', at: k.nid, item: d.sid }), null, pid);
-    assert.equal(SF.count(a.ch.pack, 'gold') - g0, want, pid + ' paid'); assert.equal(SF.count(a.ch.pack, 'deed_' + pid), 0);
+    assert.equal(gg() - g0, want, pid + ' paid'); assert.ok(SF.EQ.encumbrance(a.ch).wt <= SF.EQ.encumbrance(a.ch).cap + 1e-9, pid + ': never left overloaded by the coins'); assert.equal(SF.count(a.ch.pack, 'deed_' + pid), 0);
     assert.ok(H.PLANS[pid].price - want > 0, pid + ': buying then selling loses gold');
     const j = L.takeCharacter('Estate').filter(e => e.op === 'counter.sell'); assert.equal(j.length, 1); assert.equal(j[0].category, 'shop_sell'); assert.equal(j[0].gold, want);
   }
