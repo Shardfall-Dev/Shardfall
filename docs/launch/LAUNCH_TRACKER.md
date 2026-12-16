@@ -4,7 +4,7 @@ Maintained by the launch-lead thread; every change to a row names its evidence. 
 Status words as defined there (verified / merged / deployed / tested / certified / unverified / blocked). Priority: P0 blocks the
 closed beta, P1 blocks public launch, P2 after launch. Owner "lead" = the launch-lead thread; "owner" = Asmax by hand.
 
-Last update: 2026-12-16 23:20 UTC (baseline).
+Last update: 2026-12-16 23:55 UTC.
 
 ## PL-01 Production infrastructure
 
@@ -31,17 +31,17 @@ Last update: 2026-12-16 23:20 UTC (baseline).
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | PL-02-01 | Hosted restore drill (staging DB → empty PostgreSQL 17 on a runner, compare) | lead | — | P0 | identical | run 49925560784 (#598): 254 rows / 14 tables, backup 15.8 s, restore 93 ms, identical | **verified** (empty realm only) |
 | PL-02-02 | Off-site encrypted backups on (R2 bucket, age key pair, `BACKUPS_ENABLED`) | owner (PC/R2 steps) + lead | — | P0 | daily run green; object in R2; monthly drill green | `backup.yml` skipped daily | blocked: owner R2 + age key |
-| PL-02-03 | Production deploy refuses to run without a pre-deploy backup once the realm has players | lead | 02-02 | P0 | deploy fails closed when backups are off and characters > 0 | — | open |
-| PL-02-04 | Property drill: populated realm (inventories, gold, bank, skills, equipment, pets, houses, vendor goods) restored, server booted, per-character and ledger comparison | worker (Opus med) | — | P0 | every table identical; per-character diff empty; supply audit balanced | — | open (worker requested) |
+| PL-02-03 | Production deploy refuses to run without a pre-deploy backup once the realm has players | lead | — | P0 | deploy fails closed when backups are off and characters > 0 | #598 (also fixes backup TLS default that would have failed the first real backup) | in PR |
+| PL-02-04 | Property drill: populated realm (inventories, gold, bank, skills, equipment, pets, houses, vendor goods) restored, server booted, per-character and ledger comparison | worker (Opus med) | — | P0 | every table identical; per-character diff empty; supply audit balanced | #602: `tests/server/property-restore.test.ts` — live backup, restore into an empty DB, fresh server boot; characters, items, bonded pet, pack-horse cargo, house storage, vendor goods + gold match field for field; supply audit balanced; tamper check catches each change. 5,000 chars / 200k items: backup 2.2 s, restore+compare 3.1 s, boot 0.31 s | tested (CI stack); hosted copy waits PL-02-02 |
 | PL-02-05 | Auth identity recovery (Supabase Auth users): Pro daily backups, restore path, test project restore | lead + owner | — | P1 | documented and tried once on the test project | — | open |
-| PL-02-06 | RPO / RTO written and agreed | lead → owner | 02-02 | P0 | numbers in RUNBOOKS.md | — | open |
+| PL-02-06 | RPO / RTO written and agreed | lead → owner | 02-02 | P0 | numbers in RUNBOOKS.md | #602: RPO up to 24 h with daily backups (pre-deploy copies narrow it); restore of 200k items about 3 s + boot; point-in-time recovery is a paid Supabase add-on (owner call) | proposed |
 | PL-02-07 | Backup failure alert | lead | 03-01 | P0 | a failed run alerts | — | open |
 
 ## PL-03 Monitoring and live operations
 
 | Id | Task | Owner | Depends | Pri | Acceptance | Evidence / PR | Status |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| PL-03-01 | Free scheduled health/metrics watch (GitHub workflow every 10–15 min via Fly) with alerts (issue + Discord webhook) | lead | 01-02 | P0 | alert fires on a stopped staging realm | — | open |
+| PL-03-01 | Free scheduled health/metrics watch (GitHub workflow every 10–15 min via Fly) with alerts (issue + Discord webhook) | lead | 01-02 | P0 | alert fires on a stopped staging realm | #598 `realm-watch.yml`: run 49930497918 green (health 200, ready 200, 0 errors); unwell path tested locally; owner adds `FLY_WATCH_TOKEN` (read-only) + `OPS_ALERT_WEBHOOK` | in PR |
 | PL-03-02 | Stalled-tick watchdog restart | worker (Opus med) | — | P0 | stalled tick → process exits/restarts, saves intact | — | open |
 | PL-03-03 | Alert thresholds: tick, players, CPU quota balance, memory, DB latency, save queue, WS errors, auth failures, currency creation, integrity violations | lead | 03-01 | P0 | each metric mapped to a threshold | `/api/metrics` keys verified | open |
 | PL-03-04 | Runbooks: crash, DB outage, dupe, economy corruption, leaked credentials, DDoS, failed deploy, emergency maintenance | lead | — | P0 | 8 runbooks | 4 exist (`docs/server/RUNBOOKS.md`) | partly |
