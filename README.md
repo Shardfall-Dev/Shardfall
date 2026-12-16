@@ -217,6 +217,15 @@ Progress saves to the browser's local storage. If a save cannot be read, the sta
 - Effects: gear as before; exceptional food keeps you well fed 25 % longer (offline and online); an exceptional work tool has 150 uses. Everything else is prestige, and shopkeepers pay the plain price for it.
 - Online: the stored-item check knows the shape of quality, maker's mark and tool uses. Test: `tests/server/unit/craft-quality.test.ts`.
 
+## vNEXT — Online crafting confirmed after commit (CRAFT-19a)
+
+- **Fix (CRAFT-19a)**: an online crafting attempt or repair is now held to the same rule as an item command (MP-02-03). It is
+  confirmed (`combat { k: 'saved', what: 'craft' }`) only once its write has committed; a failed write is told at once
+  (`'unsaved'`, then a late `'saved'`); while the write is in flight the character's item and counter commands wait, so a piece
+  just made cannot be dropped, traded or banked before the database holds it; an attempt never starts while an earlier change is
+  still being written. A crash between the tell and the commit loses that one attempt only (inputs, tool and skill back; no
+  piece, no lockbox key). Gateway `taskValue`, `World.valueTask`. Kill tests in `tests/server/craft-crash.test.ts`.
+
 ## vNEXT — Crafting Master Plan V2.0 step 1, and the lockbox key fix
 
 - **Crafting audit and plan** (docs and a read-only tool): `tools/crafting/registry.js` writes the runtime recipe and item
