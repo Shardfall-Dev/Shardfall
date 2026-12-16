@@ -67,3 +67,30 @@ Era rule: a house could hold its own forge, anvil and the like, and its people w
 - **Prices** are above the materials' worth, so buying is the dearer road and the gold goes out of the game; merchants never buy them
   back. No loom yet: no painting of one, and nothing to weave.
 
+
+## CRAFT-07: the housing-goods catalogue and wood choice
+
+Crafting Master Plan V2.0 stage CRAFT-07 (docs/design/CRAFTING_TRACKER.md). Builds on SBX-1a/1b; nothing is replaced.
+
+- **46 new pieces** in `SF.FURN.LIST` (75 in all). Seating and tables (garden bench, fireside armchair, trestle table, high-backed seat);
+  storage (tall wardrobe, linen press, apothecary shelf, chest of drawers, strongbox, cask rack, firewood, fish crates, handcart, grain
+  sacks); display and shop furniture (weapon, polearm and bow racks, shield display, armour stand, jeweller's table, instrument stand,
+  butcher's block, six market stalls that work as shop counters for a player vendor); signs (signpost, hanging shop sign, notice board);
+  decorative wood and garden (planter, flower pots, trough, herb rack, hide frame, hitching rail, cart wheel, training dummy); light and
+  cloth (Tinkering lanterns, torch post, brazier; Tailoring curtain and house banners). Each is an ordinary tradeable item (`nosell`,
+  one lock down) and takes the same turn and nudge as the first 30.
+- **Wood choice.** Every Carpentry piece made of logs is wood-primary like a bow: its recipe has `prim: 'wood'` and a `form: 'log'` line,
+  so the craft window offers every wood the carpenter can work (oak needs Carpentry 65, yew 85 ... via `SF.workGate`), the server
+  validates the choice (`craft.ts`) and the result carries `material`. The name follows the wood ("Oak bookcase"; an old piece with no
+  wood keeps its name). `checkStoredItem` refuses a furniture `material` that is not a wood. Metal and cloth pieces take no choice.
+  Exceptional quality comes from CRAFT-03's `placeable` profile, unchanged.
+- **Drawing.** Online and offline a piece draws its stand-in painting (the town kit's) until its own wood painting exists:
+  `SF.FURN.woodArt(id, wood, facing)` names `fw_<painting>_<wood>`; `fnSprite` uses it when `ENV_SPR` has it, else the stand-in. The
+  online `things` view carries `m` (the wood) for pieces that have a wood painting.
+- **Art stand-ins.** The 46 pieces reuse existing paintings (listed beside each in `src/furniture.js`); icons are cut from them
+  (pack v1.0.11, `tools/furniture/make_icons.py`). Blender kit `furniture-v1` (`tools/envkit/kit_blender.py`) has 13 paintings in
+  all seven woods (91 sprites, ids `fw_<painting>_<wood>`): render and pack with
+  `blender -b -P tools/envkit/kit_blender.py -- --kit furniture-v1 --out work/envkit/furniture-v1/raw --samples 48` then
+  `python3 tools/envkit/kit_pack.py --kit furniture-v1 --raw work/envkit/furniture-v1/raw`, then `./build.sh <current>`.
+- **Not in this stage.** Doors, instruments, tools and the lumberjacking yield changes (CRAFT-04/07 follow-ups); the wardrobe does not
+  hold clothes (a lock-down container is a separate system); no price change for rare woods (players price them).

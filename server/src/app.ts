@@ -9,7 +9,7 @@ import fastifyStatic from '@fastify/static';
 import websocket from '@fastify/websocket';
 import type { Config } from './config';
 import { createPool, type Db } from './db/pool';
-import { SupabaseAuth } from './auth/supabase';
+import { SupabaseAuth, authClientIp } from './auth/supabase';
 import { Sessions } from './auth/sessions';
 import { makeGuards, HttpError } from './auth/guard';
 import { registerAuthRoutes } from './auth/routes';
@@ -63,7 +63,7 @@ export async function buildApp(cfg: Config, opts: { db?: Db } = {}): Promise<App
     if (cfg.env === 'production') { if (!opts.db) await db.end().catch(() => {}); throw new Error('release manifest: ' + release.problems.join('; ')); }
     app.log.warn({ problems: release.problems }, 'release manifest is stale');
   }
-  const auth = new SupabaseAuth(cfg.authUrl, cfg.authAnonKey, cfg.authServiceKey);
+  const auth = new SupabaseAuth(cfg.authUrl, cfg.authAnonKey, cfg.authServiceKey, 10_000, cfg.authSecretKey);
   const sessions = new Sessions(db, cfg, auth);
   const guards = makeGuards(cfg, sessions);
   const chars = new Characters(db, rules, cfg.characterPurgeDays);
@@ -112,6 +112,8 @@ export async function buildApp(cfg: Config, opts: { db?: Db } = {}): Promise<App
   }
 
   installOriginLock(app, cfg.originSecret);   // before the rate limit: requests that skipped Cloudflare cost nothing
+  // the player's address for Supabase Auth calls made while serving this request (Sb-Forwarded-For, auth/supabase.ts)
+  if (cfg.authSecretKey) app.addHook('onRequest', (req, _reply, done) => authClientIp.run({ ip: req.ip }, done));
   await app.register(cookie);
   // the API and the WebSocket upgrade are rate limited; the game page and its ~250 audio files are not (one page load would
   // otherwise use up a player's budget)

@@ -82,8 +82,9 @@ with sync_playwright() as p:
     r = pg.evaluate("""() => { const S = __SF, P = S.P; P.hp = S.SF.maxHp(P);
       for (const e of S.ents.slice()) if (e !== P && (e.kind === 'mon' || e.kind === 'corpse') && Math.hypot(e.x - P.x, e.y - P.y) < 12) S.rmEnt(e);
       const m = S.spawnMon('rat', 1.2, 0); m.sp = null; P.sel = m; window.__RAT = m; return {}; }""")
-    pg.click('#b-atk'); pg.wait_for_timeout(50)
-    r = pg.evaluate("""() => { const S = __SF, P = S.P, m = window.__RAT, armed = P.armed && P.sel === m;
+    # click and read `armed` in the same task: the live loop must not get a frame in between (a loaded runner can
+    # fight the rat to death and disarm during a wait, which made this check flaky)
+    r = pg.evaluate("""() => { const S = __SF, P = S.P, m = window.__RAT; document.querySelector('#b-atk').click(); const armed = P.armed && P.sel === m;
       for (let i = 0; i < 1200 && !m.gone && m.hp > 0; i++) S.update(.05);
       const c = S.ents.filter(e => e.kind === 'corpse' && e.mon === 'rat').pop(); if (!c) return { err: 'no corpse', hp: m.hp };
       if (!c.cont.items.some(i => i.id === 'gold')) c.cont.items.push(S.SF.newItem('gold', 7));

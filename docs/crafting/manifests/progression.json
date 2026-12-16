@@ -1,0 +1,605 @@
+{
+ "note": "Greedy choice of the recipe with the best expected gain per gold inside the gain window; inputs at NPC list price; mana, travel, gathering and tool wear excluded. Same gross measure as the independent audit.",
+ "bySkill": {
+  "blacksmithy": {
+   "runs": [
+    {
+     "seed": 1,
+     "attempts": 5240,
+     "gold": 245864,
+     "reached": 100,
+     "top": [
+      "largebattleaxe",
+      "ironbar",
+      "executionersaxe"
+     ]
+    },
+    {
+     "seed": 2,
+     "attempts": 4670,
+     "gold": 207512,
+     "reached": 100,
+     "top": [
+      "largebattleaxe",
+      "ironbar",
+      "ring"
+     ]
+    },
+    {
+     "seed": 3,
+     "attempts": 5037,
+     "gold": 241151,
+     "reached": 100,
+     "top": [
+      "largebattleaxe",
+      "ironbar",
+      "ring"
+     ]
+    },
+    {
+     "seed": 4,
+     "attempts": 4929,
+     "gold": 213390,
+     "reached": 100,
+     "top": [
+      "largebattleaxe",
+      "ironbar",
+      "ring"
+     ]
+    },
+    {
+     "seed": 5,
+     "attempts": 5097,
+     "gold": 225332,
+     "reached": 100,
+     "top": [
+      "largebattleaxe",
+      "ironbar",
+      "necklace"
+     ]
+    }
+   ],
+   "avgAttempts": 4995,
+   "avgGold": 226650,
+   "allReachedGM": true
+  },
+  "tailoring": {
+   "runs": [
+    {
+     "seed": 1,
+     "attempts": 5458,
+     "gold": 55661,
+     "reached": 100,
+     "top": [
+      "fn_dress_form",
+      "cloth_gloves",
+      "bone_gloves"
+     ]
+    },
+    {
+     "seed": 2,
+     "attempts": 5214,
+     "gold": 53053,
+     "reached": 100,
+     "top": [
+      "fn_dress_form",
+      "cloth_gloves",
+      "bone_gloves"
+     ]
+    },
+    {
+     "seed": 3,
+     "attempts": 5393,
+     "gold": 55028,
+     "reached": 100,
+     "top": [
+      "fn_dress_form",
+      "cloth_gloves",
+      "bone_gloves"
+     ]
+    },
+    {
+     "seed": 4,
+     "attempts": 4956,
+     "gold": 49155,
+     "reached": 100,
+     "top": [
+      "fn_dress_form",
+      "cloth_gloves",
+      "bone_gloves"
+     ]
+    },
+    {
+     "seed": 5,
+     "attempts": 5156,
+     "gold": 51738,
+     "reached": 100,
+     "top": [
+      "fn_dress_form",
+      "cloth_gloves",
+      "bone_gloves"
+     ]
+    }
+   ],
+   "avgAttempts": 5235,
+   "avgGold": 52927,
+   "allReachedGM": true
+  },
+  "bowcraft": {
+   "runs": [
+    {
+     "seed": 1,
+     "attempts": 3956,
+     "gold": 59676,
+     "reached": 100,
+     "top": [
+      "heavycrossbow",
+      "arrows",
+      "crossbow"
+     ]
+    },
+    {
+     "seed": 2,
+     "attempts": 4162,
+     "gold": 64454,
+     "reached": 100,
+     "top": [
+      "heavycrossbow",
+      "arrows",
+      "crossbow"
+     ]
+    },
+    {
+     "seed": 3,
+     "attempts": 4197,
+     "gold": 65203,
+     "reached": 100,
+     "top": [
+      "heavycrossbow",
+      "arrows",
+      "crossbow"
+     ]
+    },
+    {
+     "seed": 4,
+     "attempts": 4097,
+     "gold": 60120,
+     "reached": 100,
+     "top": [
+      "heavycrossbow",
+      "arrows",
+      "crossbow"
+     ]
+    },
+    {
+     "seed": 5,
+     "attempts": 4113,
+     "gold": 60224,
+     "reached": 100,
+     "top": [
+      "heavycrossbow",
+      "arrows",
+      "crossbow"
+     ]
+    }
+   ],
+   "avgAttempts": 4105,
+   "avgGold": 61935,
+   "allReachedGM": true
+  },
+  "carpentry": {
+   "runs": [
+    {
+     "seed": 1,
+     "attempts": 4309,
+     "gold": 67922,
+     "reached": 100,
+     "top": [
+      "fn_screen",
+      "crook",
+      "buckler"
+     ]
+    },
+    {
+     "seed": 2,
+     "attempts": 4424,
+     "gold": 70082,
+     "reached": 100,
+     "top": [
+      "fn_screen",
+      "crook",
+      "buckler"
+     ]
+    },
+    {
+     "seed": 3,
+     "attempts": 4535,
+     "gold": 72106,
+     "reached": 100,
+     "top": [
+      "fn_screen",
+      "crook",
+      "buckler"
+     ]
+    },
+    {
+     "seed": 4,
+     "attempts": 4252,
+     "gold": 64676,
+     "reached": 100,
+     "top": [
+      "fn_screen",
+      "crook",
+      "buckler"
+     ]
+    },
+    {
+     "seed": 5,
+     "attempts": 4244,
+     "gold": 64469,
+     "reached": 100,
+     "top": [
+      "fn_screen",
+      "crook",
+      "buckler"
+     ]
+    }
+   ],
+   "avgAttempts": 4353,
+   "avgGold": 67851,
+   "allReachedGM": true
+  },
+  "alchemy": {
+   "runs": [
+    {
+     "seed": 1,
+     "attempts": 4132,
+     "gold": 44156,
+     "reached": 100,
+     "top": [
+      "draught",
+      "poison_deadly",
+      "cinder"
+     ]
+    },
+    {
+     "seed": 2,
+     "attempts": 4320,
+     "gold": 46734,
+     "reached": 100,
+     "top": [
+      "poison_deadly",
+      "draught",
+      "cinder"
+     ]
+    },
+    {
+     "seed": 3,
+     "attempts": 4283,
+     "gold": 46648,
+     "reached": 100,
+     "top": [
+      "poison_deadly",
+      "cinder",
+      "draught"
+     ]
+    },
+    {
+     "seed": 4,
+     "attempts": 4171,
+     "gold": 44469,
+     "reached": 100,
+     "top": [
+      "cinder",
+      "poison_deadly",
+      "draught"
+     ]
+    },
+    {
+     "seed": 5,
+     "attempts": 4102,
+     "gold": 43192,
+     "reached": 100,
+     "top": [
+      "cinder",
+      "draught",
+      "poison_deadly"
+     ]
+    }
+   ],
+   "avgAttempts": 4202,
+   "avgGold": 45040,
+   "allReachedGM": true
+  },
+  "cooking": {
+   "runs": [
+    {
+     "seed": 1,
+     "attempts": 4141,
+     "gold": 35773,
+     "reached": 100,
+     "top": [
+      "meatpie",
+      "feast",
+      "cookedmeat"
+     ]
+    },
+    {
+     "seed": 2,
+     "attempts": 4262,
+     "gold": 37690,
+     "reached": 100,
+     "top": [
+      "meatpie",
+      "feast",
+      "cookedmeat"
+     ]
+    },
+    {
+     "seed": 3,
+     "attempts": 4420,
+     "gold": 39950,
+     "reached": 100,
+     "top": [
+      "meatpie",
+      "feast",
+      "cookedmeat"
+     ]
+    },
+    {
+     "seed": 4,
+     "attempts": 4182,
+     "gold": 35959,
+     "reached": 100,
+     "top": [
+      "meatpie",
+      "feast",
+      "cookedmeat"
+     ]
+    },
+    {
+     "seed": 5,
+     "attempts": 4230,
+     "gold": 36419,
+     "reached": 100,
+     "top": [
+      "meatpie",
+      "feast",
+      "cookedmeat"
+     ]
+    }
+   ],
+   "avgAttempts": 4247,
+   "avgGold": 37158,
+   "allReachedGM": true
+  },
+  "tinkering": {
+   "runs": [
+    {
+     "seed": 1,
+     "attempts": 4804,
+     "gold": 78315,
+     "reached": 100,
+     "top": [
+      "tink_spring",
+      "mappen",
+      "clockwork"
+     ]
+    },
+    {
+     "seed": 2,
+     "attempts": 4573,
+     "gold": 72338,
+     "reached": 100,
+     "top": [
+      "tink_spring",
+      "mappen",
+      "clockwork"
+     ]
+    },
+    {
+     "seed": 3,
+     "attempts": 4860,
+     "gold": 80437,
+     "reached": 100,
+     "top": [
+      "tink_spring",
+      "mappen",
+      "clockwork"
+     ]
+    },
+    {
+     "seed": 4,
+     "attempts": 4518,
+     "gold": 71544,
+     "reached": 100,
+     "top": [
+      "tink_spring",
+      "mappen",
+      "clockwork"
+     ]
+    },
+    {
+     "seed": 5,
+     "attempts": 4552,
+     "gold": 72347,
+     "reached": 100,
+     "top": [
+      "tink_spring",
+      "mappen",
+      "clockwork"
+     ]
+    }
+   ],
+   "avgAttempts": 4661,
+   "avgGold": 74996,
+   "allReachedGM": true
+  },
+  "mining": {
+   "runs": [
+    {
+     "seed": 1,
+     "attempts": 0,
+     "gold": 0,
+     "reached": 5,
+     "top": []
+    },
+    {
+     "seed": 2,
+     "attempts": 0,
+     "gold": 0,
+     "reached": 5,
+     "top": []
+    },
+    {
+     "seed": 3,
+     "attempts": 0,
+     "gold": 0,
+     "reached": 5,
+     "top": []
+    },
+    {
+     "seed": 4,
+     "attempts": 0,
+     "gold": 0,
+     "reached": 5,
+     "top": []
+    },
+    {
+     "seed": 5,
+     "attempts": 0,
+     "gold": 0,
+     "reached": 5,
+     "top": []
+    }
+   ],
+   "avgAttempts": 0,
+   "avgGold": 0,
+   "allReachedGM": false
+  },
+  "cartography": {
+   "runs": [
+    {
+     "seed": 1,
+     "attempts": 4883,
+     "gold": 23880,
+     "reached": 100,
+     "top": [
+      "map_sea",
+      "map_world",
+      "map_city"
+     ]
+    },
+    {
+     "seed": 2,
+     "attempts": 4972,
+     "gold": 24412,
+     "reached": 100,
+     "top": [
+      "map_sea",
+      "map_world",
+      "map_city"
+     ]
+    },
+    {
+     "seed": 3,
+     "attempts": 5206,
+     "gold": 25936,
+     "reached": 100,
+     "top": [
+      "map_sea",
+      "map_world",
+      "map_city"
+     ]
+    },
+    {
+     "seed": 4,
+     "attempts": 4699,
+     "gold": 22564,
+     "reached": 100,
+     "top": [
+      "map_sea",
+      "map_world",
+      "map_city"
+     ]
+    },
+    {
+     "seed": 5,
+     "attempts": 4831,
+     "gold": 23112,
+     "reached": 100,
+     "top": [
+      "map_sea",
+      "map_world",
+      "map_city"
+     ]
+    }
+   ],
+   "avgAttempts": 4918,
+   "avgGold": 23981,
+   "allReachedGM": true
+  },
+  "inscription": {
+   "runs": [
+    {
+     "seed": 1,
+     "attempts": 4205,
+     "gold": 33063,
+     "reached": 100,
+     "top": [
+      "insc_magery_51",
+      "insc_magery_20",
+      "insc_magery_03"
+     ]
+    },
+    {
+     "seed": 2,
+     "attempts": 4338,
+     "gold": 34218,
+     "reached": 100,
+     "top": [
+      "insc_magery_51",
+      "insc_magery_20",
+      "insc_magery_03"
+     ]
+    },
+    {
+     "seed": 3,
+     "attempts": 4466,
+     "gold": 35463,
+     "reached": 100,
+     "top": [
+      "insc_magery_51",
+      "insc_magery_20",
+      "insc_magery_03"
+     ]
+    },
+    {
+     "seed": 4,
+     "attempts": 4195,
+     "gold": 32838,
+     "reached": 100,
+     "top": [
+      "insc_magery_51",
+      "insc_magery_20",
+      "insc_magery_03"
+     ]
+    },
+    {
+     "seed": 5,
+     "attempts": 4230,
+     "gold": 33258,
+     "reached": 100,
+     "top": [
+      "insc_magery_51",
+      "insc_magery_20",
+      "insc_magery_03"
+     ]
+    }
+   ],
+   "avgAttempts": 4287,
+   "avgGold": 33768,
+   "allReachedGM": true
+  }
+ }
+}

@@ -32,9 +32,10 @@ function fnStationsClear(key) { const l = FN_ST.get(key); if (!l) return; FN_ST.
 /* the keepers sell the stations (SF.FURN.SHOPS); online the server's economy.json shops are exported from these (tools/export-world.py) */
 if (SF.FURN && SF.FURN.SHOPS && typeof SHOPS !== 'undefined') for (const [role, ids] of Object.entries(SF.FURN.SHOPS)) if (SHOPS[role]) for (const id of ids) if (!SHOPS[role].includes(id)) SHOPS[role].push(id);
 /* the ENV_SPR id that draws one facing of a piece (made on first use), or null when the art is not in this build */
-function fnSprite(id, fr) {
-  const F = SF.FURN, a = F && F.art(id, fr); if (!a || typeof ENV_SPR === 'undefined' || !ENV_SPR[a[0]]) return null;
-  const p = F.BY[id], an = p.anchor, sid = a[1] || an ? 'fn~' + a[0] + (a[1] ? '~m' : '') + (an ? '~a' : '') : a[0];
+function fnSprite(id, fr, mat) {
+  const F = SF.FURN, wa = F && mat && typeof ENV_SPR !== 'undefined' ? F.woodArt(id, mat, fr) : null;   // CRAFT-07: the piece in its own wood, once rendered
+  const a = wa && ENV_SPR[wa[0]] ? wa : F && F.art(id, fr); if (!a || typeof ENV_SPR === 'undefined' || !ENV_SPR[a[0]]) return null;
+  const p = F.BY[id], an = wa && ENV_SPR[wa[0]] ? null : p.anchor, sid = a[1] || an ? 'fn~' + a[0] + (a[1] ? '~m' : '') + (an ? '~a' : '') : a[0];
   if (!ENV_SPR[sid]) { const s = ENV_SPR[a[0]], px = an ? an[0] : s[5], py = an ? an[1] : s[6]; ENV_SPR[sid] = [s[0], s[1], s[2], s[3], s[4], a[1] ? s[3] - px : px, py].concat(a[1] ? [1] : []); }
   return sid;
 }
@@ -48,7 +49,7 @@ function fnShow(key, list, w) {
   for (const o of list) {
     const id = o && (o.d || (o.it && o.it.id)); if (!id || !F.BY[id]) continue; const x = +o.x, y = +o.y; if (!Number.isFinite(x) || !Number.isFinite(y)) continue;
     if (F.stationOf(id)) { const s = { k: F.stationOf(id), x: x - .5, y: y - .5, home: key, w: !!w, furn: id }; st.push(s); STATIONS.push(s); }   // SBX-1b
-    const fr = o.it ? F.facing(o.it) : (Number.isSafeInteger(o.r) ? o.r : 0), sid = fnSprite(id, fr); if (!sid) continue;
+    const fr = o.it ? F.facing(o.it) : (Number.isSafeInteger(o.r) ? o.r : 0), sid = fnSprite(id, fr, o.it ? F.woodOf(o.it) : (typeof o.m === 'string' ? o.m : null)); if (!sid) continue;
     const pc = place(sid, x, y, { d: F.BY[id].flat ? x + y - 1.5 : x + y }); pc.furn = id;   // a rug lies under the feet of whatever stands on it
     mine.push([Math.floor(y) * W + Math.floor(x), pc]);
   }

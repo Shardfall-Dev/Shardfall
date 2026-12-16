@@ -186,3 +186,13 @@ Asmax answered, word for word: "Yes make town trades t?profitable".
   Machine; Supabase Pro in Frankfurt (staging in a separate Free organisation); Brevo free SMTP; the website, wiki and
   offline game stay on GitHub Pages under the domain. The owner does every sign-up and payment himself; Claude never buys,
   signs up or enters payment details. Steps: `docs/server/LAUNCH.md`.
+
+## Crafting is a main pillar: Crafting Master Plan V2.0 (owner, 2026-12-16)
+Asmax's brief "Annia Breen Online — Crafting, Production & Player Economy — Master Plan V2.0" (project thread, 2026-12-16) binds
+as written. Its home in the repository is `docs/design/CRAFTING_MASTERPLAN_V2.md` (principles, documents, stages CRAFT-01..23,
+dependency graph) with live status in `docs/design/CRAFTING_TRACKER.md`. In short: a non-combat career must pay; NPC merchants
+are a safety net, not the competitor; every manufactured product supports Exceptional quality and every appropriate one a material;
+every ordinary tool has a player route; properties survive every transfer; the server is authoritative; no minigames, energy,
+daily profession quests, profession classes, soulbinding or buff stacking; no recursive quality; original art only; depth over
+catalogue size. Recipe, item and price changes regenerate `docs/crafting/manifests/` with `node tools/crafting/registry.js`.
+

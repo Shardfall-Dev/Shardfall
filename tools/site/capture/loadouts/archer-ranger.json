@@ -1,0 +1,41 @@
+{
+ "id": "archer-ranger",
+ "name": "Wren",
+ "template": "archer",
+ "look": {
+  "body": "female"
+ },
+ "items": [
+  {
+   "id": "shirt",
+   "dye": "#3d5b35"
+  },
+  {
+   "id": "studded_tunic"
+  },
+  {
+   "id": "studded_sleeves"
+  },
+  {
+   "id": "studded_leggings"
+  },
+  {
+   "id": "studded_gloves"
+  },
+  {
+   "id": "studded_gorget"
+  },
+  {
+   "id": "leather_cap"
+  },
+  {
+   "id": "cloak"
+  },
+  {
+   "id": "compositebow"
+  }
+ ],
+ "stats": {
+  "str": 90
+ }
+}

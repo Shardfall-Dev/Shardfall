@@ -77,7 +77,7 @@ function slotPopHtml(s) {
   if (list.length) {
     h += `<div class="ipcands"><div class="ipcl">${cur ? 'Swap with' : 'From your backpack'}</div>`;
     for (const it of list.slice(0, SLOT_POP_MAX)) { const cmp = compareLines(it).replace(/<span class="note">vs [^<]*<\/span>/, '');
-      h += `<div class="ipcand">${bagIcon(it, 32)}<span class="ipcn"><b data-tip="pack:${it.uid}">${esc((it.qty > 1 ? it.qty + ' × ' : '') + (SF.ITEMS[it.id].fam ? EQ.fullName(it) : SF.itemName(it)))}</b>${cmp || '<span class="note">no change</span>'}</span>${btn('equip', 'Equip', { u: it.uid, slot: s }, 'ac')}</div>`; }
+      h += `<div class="ipcand">${bagIcon(it, 32)}<span class="ipcn"><b data-tip="pack:${it.uid}">${esc((it.qty > 1 ? it.qty + ' × ' : '') + (SF.ITEMS[it.id].fam || it.quality === 'exceptional' ? EQ.fullName(it) : SF.itemName(it)))}</b>${cmp || '<span class="note">no change</span>'}</span>${btn('equip', 'Equip', { u: it.uid, slot: s }, 'ac')}</div>`; }
     if (list.length > SLOT_POP_MAX) h += `<p class="note">${list.length - SLOT_POP_MAX} more in the backpack.</p>`;
     h += '</div>';
   } else if (!cur) h += `<p class="note">Nothing in your backpack fits here.</p>`;
