@@ -42,7 +42,7 @@ jobs:
         if: inputs.target == 'production' && !inputs.skip_backup && vars.BACKUPS_ENABLED == 'true'
         env:
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
-          DATABASE_SSL: ${{ vars.DATABASE_SSL || 'verify' }}
+          DATABASE_SSL: ${{ vars.DATABASE_SSL || (secrets.DATABASE_CA_CERT != '' && 'verify' || 'no-verify') }}   # like the server (env-from-ci.ts)
           DATABASE_CA_CERT: ${{ secrets.DATABASE_CA_CERT }}
           BACKUP_AGE_RECIPIENT: ${{ vars.BACKUP_AGE_RECIPIENT }}
           BACKUP_S3_BUCKET: ${{ vars.BACKUP_S3_BUCKET }}
@@ -56,6 +56,22 @@ jobs:
           sudo apt-get install -y -qq "postgresql-client-$PG_MAJOR" >/dev/null
           export PG_DUMP=/usr/lib/postgresql/$PG_MAJOR/bin/pg_dump PG_RESTORE=/usr/lib/postgresql/$PG_MAJOR/bin/pg_restore PSQL=/usr/lib/postgresql/$PG_MAJOR/bin/psql
           server/deploy/backup-offsite.sh backup predeploy
+      - name: No production deploy over players without a backup (launch PL-02-03)
+        # With backups off (or skipped), a deploy whose migrations went wrong could not be undone. Allowed while the realm
+        # holds no characters (the first deploys); once it does, only with backups on, or with skip_backup ticked by hand.
+        if: inputs.target == 'production' && !inputs.skip_backup && vars.BACKUPS_ENABLED != 'true'
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          DATABASE_CA_CERT: ${{ secrets.DATABASE_CA_CERT }}
+          DATABASE_SSL: ${{ vars.DATABASE_SSL || (secrets.DATABASE_CA_CERT != '' && 'verify' || 'no-verify') }}
+        run: |
+          if [ -n "$DATABASE_CA_CERT" ]; then printf '%s\n' "$DATABASE_CA_CERT" > "$RUNNER_TEMP/db-ca.pem"; export NODE_EXTRA_CA_CERTS="$RUNNER_TEMP/db-ca.pem"; fi
+          chars=$(npm run -s db:status | jq '[.realms[]? | .characters] | add // 0')
+          echo "characters in the realm: $chars"
+          if [ "$chars" -gt 0 ]; then
+            echo "::error::Backups are off (repository variable BACKUPS_ENABLED) and the realm holds $chars characters. Switch backups on (docs/server/LAUNCH.md step 6), or run again with skip_backup ticked if you accept deploying without one."
+            exit 1
+          fi
       - name: Fly app and secrets from this GitHub environment
         # From a phone (LAUNCH.md "From a phone"): creates the Fly app if it is missing and stores the environment's secrets on it.
         # Skipped (left as is) when the environment has no DATABASE_URL, i.e. the secrets were set with deploy.sh secrets.

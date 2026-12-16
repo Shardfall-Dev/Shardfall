@@ -64,17 +64,21 @@ jobs:
         if: env.JOB != 'drill'
         env:
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
-          DATABASE_SSL: ${{ vars.DATABASE_SSL || 'no-verify' }}
+          DATABASE_SSL: ${{ vars.DATABASE_SSL || (secrets.DATABASE_CA_CERT != '' && 'verify' || 'no-verify') }}
+          DATABASE_CA_CERT: ${{ secrets.DATABASE_CA_CERT }}
         run: |
+          if [ -n "$DATABASE_CA_CERT" ]; then printf '%s\n' "$DATABASE_CA_CERT" > "$RUNNER_TEMP/db-ca.pem"; export NODE_EXTRA_CA_CERTS="$RUNNER_TEMP/db-ca.pem" PGSSLROOTCERT="$RUNNER_TEMP/db-ca.pem"; fi
           export PG_DUMP=/usr/lib/postgresql/$PG_MAJOR/bin/pg_dump PG_RESTORE=/usr/lib/postgresql/$PG_MAJOR/bin/pg_restore PSQL=/usr/lib/postgresql/$PG_MAJOR/bin/psql
           npm run -s db:status | tee reports/db-status.txt
       - name: Restore drill into an empty database on the runner
         if: env.JOB != 'probe'
         env:
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
-          DATABASE_SSL: ${{ vars.DATABASE_SSL || 'no-verify' }}
+          DATABASE_SSL: ${{ vars.DATABASE_SSL || (secrets.DATABASE_CA_CERT != '' && 'verify' || 'no-verify') }}
+          DATABASE_CA_CERT: ${{ secrets.DATABASE_CA_CERT }}
           RESTORE_DATABASE_URL: postgres://postgres:postgres@localhost:5432/postgres
         run: |
+          if [ -n "$DATABASE_CA_CERT" ]; then printf '%s\n' "$DATABASE_CA_CERT" > "$RUNNER_TEMP/db-ca.pem"; export NODE_EXTRA_CA_CERTS="$RUNNER_TEMP/db-ca.pem" PGSSLROOTCERT="$RUNNER_TEMP/db-ca.pem"; fi
           export PG_DUMP=/usr/lib/postgresql/$PG_MAJOR/bin/pg_dump PG_RESTORE=/usr/lib/postgresql/$PG_MAJOR/bin/pg_restore PSQL=/usr/lib/postgresql/$PG_MAJOR/bin/psql
           mkdir -p reports
           npm run -s db:drill -- --out "$RUNNER_TEMP/drill" 2>&1 | tee reports/drill.txt
