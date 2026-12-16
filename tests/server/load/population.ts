@@ -73,6 +73,7 @@ export interface Target {
   reuse?: boolean;              // hosted: bot accounts are stable (one per role and index), so their characters are played again, not made anew
   headers?: Record<string, string>;   // sent with every request and WebSocket upgrade (a staging realm behind Cloudflare: x-origin-secret)
   release?: { build?: string; rules: string };   // the release the server's page was built from (else this checkout's)
+  cookie?: string;              // the session cookie's name: sf_session, or __Host-sf_session on an https realm (server/src/config cookiePrefix)
 }
 
 /* ---------- seeded randomness (the same generator as the conservation harness) ---------- */
@@ -422,7 +423,7 @@ export class Population {
      then (before it logs in) its place and its tools */
   private async make(i: number): Promise<Bot> {
     const role = roleOf(i, this.o.mix), r = rng(this.o.seed * 7919 + i), tg = this.target, P = this.P, H = tg.headers || {};
-    const s = await tg.newSession(i, role); const cookie = `sf_session=${s.token}`;
+    const s = await tg.newSession(i, role); const cookie = `${tg.cookie || 'sf_session'}=${s.token}`;
     let id: string | null = null;
     if (tg.reuse && s.accountId) { const q = await tg.db.query(`select id from game.characters where account_id = $1 and realm_id = $2 and deleted_at is null order by created_at limit 1`, [s.accountId, REALM]); id = q.rows[0]?.id || null; }
     if (!id) {

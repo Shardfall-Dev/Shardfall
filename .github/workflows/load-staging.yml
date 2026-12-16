@@ -13,7 +13,7 @@ name: Load test staging (PL-04)
 on:
   push:   # TEMPORARY (first runs before merge; removed before the PR is merged)
     branches: [claude/project-thread-86r2xq]
-    paths: ['.github/workflows/load-staging.yml']
+    paths: ['.github/workflows/load-staging.yml', 'tests/server/load/**']
   workflow_dispatch:
     inputs:
       mode:
