@@ -1045,7 +1045,9 @@
   "shortbow": {
    "glb": "assets/art/ludo/items-batch2/v1.0.0/model/shortbow.glb",
    "slot": "weapon",
-   "bone": "R_Wrist",
+   "bone": "L_Wrist",
+   "hand": "L",
+   "aim": {"action": "Bow", "frame": 12, "dir": [0.0, 0.0, 1.0]},
    "fit": "sword",
    "grip_y": 0.0,
    "length_m": 1.2,

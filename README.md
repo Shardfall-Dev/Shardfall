@@ -210,6 +210,14 @@ Progress saves to the browser's local storage. If a save cannot be read, the sta
 - `tests/gm-smoke/clips.py` — gear graphics beyond idle (Stage 6b) in Chrome: every weapon, armour set, clip, direction and body through the real renderer; art gaps graded against `tests/gm-smoke/clips_baseline.json`: `python3 tests/gm-smoke/clips.py Shardfall_v0.131.html [chrome] [--shots DIR] [--update-baseline]`
 - `tests/los-smoke/run.py` — line of sight in Chrome through real mouse, touch and key events at desktop and phone sizes: a held spell (at a creature and at the ground), a bow shot, the Attack button's aim assist and the Q target cycle are refused behind a wall and work in the open, with the wall both placed by the test and a real building wall found in the world: `python3 tests/los-smoke/run.py Shardfall_v0.120.html`
 
+## vNEXT — A real bow draw and release
+
+Art only. The archer now plays a proper Ludo-animated draw instead of the old single-pose Bow clip, on both bodies: notch, draw, hold, release, return, with the bow in the left hand (`hand: "L"` in `armor_sets_v1.json`, new `hand` key in `make_armor_set.py`). No limb is drawn in code.
+
+- Clip: three Ludo presets (`bow_notch_quaternius`, `bow_aim_neutral_quaternius`, `bow_shoot_quaternius`, 1.5 credits) in `assets/art/ludo/hero-male-clips/v1.3.0`, played in order by `import_ludo_base.py` (`+` joins files, `file@a:b` keeps seconds a to b). The female body reuses them (same skeleton).
+- Re-rendered with `build_hero3d.py --clips Bow --force` on the owner's PC: every outfit, helmet, shield, piece and the bow weapons, both bodies. Before/after: `docs/art/bow/`.
+
+
 ## vNEXT — Realm behind Cloudflare, and a deploy you can start from a phone
 
 Server and deploy only; the browser build is unchanged. For the launch hosting the owner approved on 2026-12-15 (`docs/server/LAUNCH.md`).
