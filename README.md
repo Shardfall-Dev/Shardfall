@@ -212,6 +212,11 @@ Progress saves to the browser's local storage. If a save cannot be read, the sta
 - `tests/craft-ui-smoke/run.py` — the crafting window (CRAFT-14a) in Chrome: desktop two panes, outcome and odds equal to the rules, tool uses, maker's mark, search over the whole catalogue, favourites, Ready, last made, HUD clear, WASD; landscape and upright phones (one pane, Back); Steam Deck with its controller at Handheld and Normal sizes: `python3 tests/craft-ui-smoke/run.py Shardfall_v0.311.html [chrome] [--shots DIR]`
 - `tests/los-smoke/run.py` — line of sight in Chrome through real mouse, touch and key events at desktop and phone sizes: a held spell (at a creature and at the ground), a bow shot, the Attack button's aim assist and the Q target cycle are refused behind a wall and work in the open, with the wall both placed by the test and a real building wall found in the world: `python3 tests/los-smoke/run.py Shardfall_v0.120.html`
 
+## vNEXT — Server security updates: web framework and WebSocket library (launch PL-05-01)
+
+- `fastify` 5.8.5 → 5.12.10, `ws` 8.21.3 → 8.23.3, `@fastify/static` 8.2.0 → 11.0.0: clears all 3 high and 2 moderate `npm audit --omit=dev` advisories (one is a memory-exhaustion attack on WebSocket servers). Nothing changes for players.
+- Fastify 5.12 stopped honouring a bare proxy hop count (`TRUST_PROXY=1`): every player would have shared the proxy's address, so the per-address connection and rate limits would have become realm-wide. `server/src/config/trust-proxy.ts` keeps the hop count but believes forwarded addresses only when the direct peer is a private address (Fly.io's proxy); a client that reaches the server directly is never believed. Tests: `tests/server/unit/trust-proxy.test.ts`, `origin-lock.test.ts`.
+
 ## vNEXT — One crafting window with search, favourites and the outcome side by side (CRAFT-14a)
 
 - The station window is one window: on a computer the recipes sit on the left and the chosen recipe on the right; on a phone and on the Steam Deck at Handheld size it is one pane with Back. It never covers the player frame, minimap or action buttons when there is room beside them.
