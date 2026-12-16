@@ -38,7 +38,7 @@ interdependence of the classic era, modern usability, our own names and art.
 | [CRAFTING_TOOL_SYSTEM.md](CRAFTING_TOOL_SYSTEM.md) | 04 | design |
 | [PLAYER_ECONOMY_ARCHITECTURE.md](PLAYER_ECONOMY_ARCHITECTURE.md) | 16 | design, 3 owner calls |
 | CRAFTING_PRODUCTION_CHAINS.md | 05–13 | each profession stage adds its chain |
-| CRAFTING_UI_SPEC.md | 14 | to write |
+| [CRAFTING_UI_SPEC.md](CRAFTING_UI_SPEC.md) | 14 | 14a written and built |
 | PLAYER_VENDOR_SPEC.md | 17 | to write (extends VENDORS.md, no second source of truth) |
 | CRAFTING_COMMISSIONS_SPEC.md | 18 | to write (extends CONTRACTS.md) |
 | docs/qa/CRAFTING_TEST_MATRIX.md, CRAFTING_MULTIPLAYER_QA.md | 20, 19 | to write |

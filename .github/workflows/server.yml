@@ -51,6 +51,11 @@ jobs:
           python -m playwright install --with-deps webkit
       - name: The server's world matches the game build (tools/export-world.py --check)
         run: python3 tools/export-world.py --check
+      - name: Pull images through Google's Docker Hub mirror (anonymous Docker Hub pulls from the runners fail with 401/429)
+        run: |
+          sudo mkdir -p /etc/docker
+          echo '{"registry-mirrors":["https://mirror.gcr.io"]}' | sudo tee /etc/docker/daemon.json
+          sudo systemctl restart docker
       - name: Start PostgreSQL, Supabase Auth and Mailpit
         run: docker compose -f server/dev/docker-compose.yml up -d --wait
       - name: Migrations on a fresh database, twice (the second run must be a no-op)

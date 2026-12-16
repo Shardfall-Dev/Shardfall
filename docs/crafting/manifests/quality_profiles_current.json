@@ -32,9 +32,13 @@
   "makersMark": "exceptional + mark asked + skill >= 100 (SF.craftOutputs); creatorId/creatorName on every quality item",
   "stacking": "SF.canStack: same id, same q, no maker on either, same material, same poison",
   "byCategory": {
+   "alch": {
+    "recipes": 2,
+    "quality": 2
+   },
    "ammo": {
     "recipes": 2,
-    "quality": 0
+    "quality": 2
    },
    "armor": {
     "recipes": 41,
@@ -45,56 +49,56 @@
     "quality": 8
    },
    "fitting": {
-    "recipes": 3,
-    "quality": 0
+    "recipes": 8,
+    "quality": 8
    },
    "food": {
     "recipes": 8,
-    "quality": 0
+    "quality": 8
    },
    "furniture": {
-    "recipes": 30,
-    "quality": 0
+    "recipes": 76,
+    "quality": 76
    },
    "hide": {
     "recipes": 1,
-    "quality": 0
+    "quality": 1
    },
    "jewelry": {
     "recipes": 3,
-    "quality": 0
+    "quality": 3
    },
    "magic": {
     "recipes": 1,
-    "quality": 0
+    "quality": 1
    },
    "medic": {
     "recipes": 2,
-    "quality": 0
+    "quality": 2
    },
    "metal": {
     "recipes": 11,
-    "quality": 0
+    "quality": 11
    },
    "potion": {
-    "recipes": 8,
-    "quality": 0
+    "recipes": 19,
+    "quality": 19
    },
    "scroll": {
     "recipes": 68,
-    "quality": 0
+    "quality": 68
    },
    "shield": {
     "recipes": 5,
     "quality": 5
    },
    "tool": {
-    "recipes": 11,
-    "quality": 0
+    "recipes": 17,
+    "quality": 17
    },
    "weapon": {
-    "recipes": 38,
-    "quality": 38
+    "recipes": 45,
+    "quality": 45
    }
   }
  }

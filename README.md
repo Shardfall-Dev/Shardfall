@@ -37,6 +37,7 @@ Progress saves to the browser's local storage. If a save cannot be read, the sta
 - `src/dyebooks.js` — dye tubs and writable books (`SF.DYE`, `SF.BOOK`): pure rules, run by the game and the server; `src/dyebooks-ui.js` draws the tub and book panels. Design: `docs/design/DYE_TUBS_AND_BOOKS.md`.
 - `src/disguise.js` — disguise kits (`SF.DISGUISE`, SBX-6): pure rules run by the game and the server; `src/disguise-ui.js` puts them on and takes them off in the game. Design: `docs/design/DISGUISE_KITS.md`.
 - `src/furniture.js`, `src/furniture-ui.js` — furniture (SBX-1a): the pieces, their items and recipes, turning and nudging (`SF.FURN`, pure, run by the game and the server); the pieces drawn standing in houses and the Storage window's arrange buttons. Design `docs/design/FURNITURE.md`.
+- `src/craft-ui.js` — the crafting window (CRAFT-14a, `docs/design/CRAFTING_UI_SPEC.md`): one window per station (two panes on a wide screen, one on a phone or the Deck at Handheld size), search over the whole catalogue, Ready and ★ filters, last made, the Normal / Exceptional outcome from `SF.craftOutputs`, tool uses; presentation only, Make is the game's own `cmake`. Test: `python3 tests/craft-ui-smoke/run.py Shardfall_vX.html`.
 - `src/housing-offline.js` — player houses in the single-player game (MP-08h-08): Oswin Marl's deeds, the survey judged in the game, the house in the save (`houses`, format 11), lock downs, upkeep on play time and the fall. Rules `shared/housing.js`; building, ghost and bar `src/housing-ui.js`.
 - `shared/weather.js`, `src/weather.js` — weather (UOR-9a): seeded regional rain, storms, fog and northern snow (`SF_WEATHER`, shared with the server), drawn and heard by `src/weather.js`; Options → Weather.
 - `shared/deepsea.js`, `src/deepsea.js` — deep-sea fishing (UOR-6d): deep water, its catch, bottled letters, wrecks and the serpent (`SF_DEEPSEA`, shared with the server's `gather.ts`).
@@ -208,7 +209,55 @@ Progress saves to the browser's local storage. If a save cannot be read, the sta
 - `tests/nameplate-smoke/run.py` — overhead names in Chrome: every drawn actor named with nothing selected, measured heights (rat, person, troll, boss), notoriety, hostility and ownership colours and tags, zoom, six overlapping rats, deterministic layout, selection, hidden / invisible / not drawn, ghost, Menu → Names, phone portrait and landscape, save and reload: `python3 tests/nameplate-smoke/run.py Shardfall_v0.113.html [chrome] [screenshot-dir]`
 - `tests/controls-smoke/run.py` — v0.82 movement and targeting in Chrome: the one world speed constant (walk 4.1, run 5.3 tiles a second, shared with the online step), sprint drain 5 a second, holding the right mouse button walks toward the pointer (Shift runs, the pointer steers, release stops, no browser menu over the world, no drift on your own feet), keyboard walking, left click still selects, and the red outline on the creature you attack (a selected one keeps its ring only; name height still measured): `python3 tests/controls-smoke/run.py Shardfall_v0.113.html`
 - `tests/gm-smoke/clips.py` — gear graphics beyond idle (Stage 6b) in Chrome: every weapon, armour set, clip, direction and body through the real renderer; art gaps graded against `tests/gm-smoke/clips_baseline.json`: `python3 tests/gm-smoke/clips.py Shardfall_v0.131.html [chrome] [--shots DIR] [--update-baseline]`
+- `tests/craft-ui-smoke/run.py` — the crafting window (CRAFT-14a) in Chrome: desktop two panes, outcome and odds equal to the rules, tool uses, maker's mark, search over the whole catalogue, favourites, Ready, last made, HUD clear, WASD; landscape and upright phones (one pane, Back); Steam Deck with its controller at Handheld and Normal sizes: `python3 tests/craft-ui-smoke/run.py Shardfall_v0.311.html [chrome] [--shots DIR]`
 - `tests/los-smoke/run.py` — line of sight in Chrome through real mouse, touch and key events at desktop and phone sizes: a held spell (at a creature and at the ground), a bow shot, the Attack button's aim assist and the Q target cycle are refused behind a wall and work in the open, with the wall both placed by the test and a real building wall found in the world: `python3 tests/los-smoke/run.py Shardfall_v0.120.html`
+
+## vNEXT — One crafting window with search, favourites and the outcome side by side (CRAFT-14a)
+
+- The station window is one window: on a computer the recipes sit on the left and the chosen recipe on the right; on a phone and on the Steam Deck at Handheld size it is one pane with Back. It never covers the player frame, minimap or action buttons when there is room beside them.
+- Search looks through every recipe in the game, not only this station's (a recipe made elsewhere says where). Filters: All, Ready (what you can make here now) and ★ favourites. The last recipe made at a station is one press away. Favourites are kept on this device, not in the save.
+- "One success makes" shows the Normal and the Exceptional piece side by side (name, maker's mark, weight, protection or damage, durability, tool uses, well-fed time), straight from the crafting rules; the tool line shows its metal and uses left of its maximum. Making is unchanged offline and online.
+- `src/craft-ui.js`, spec `docs/design/CRAFTING_UI_SPEC.md`, test `tests/craft-ui-smoke/run.py`.
+
+## vNEXT — Tools of any metal, with lasting uses (CRAFT-04)
+
+- The six work tools can be made: pickaxe, hatchet, smith tongs and skinning knife by Tinkering (any metal head), the sewing kit by Tailoring, the fishing rod by Bowcraft (any wood).
+- A tool's material and quality set its maximum uses (iron 100, valorite 200, exceptional ×1.5, mithril exceptional 338) and its weight; nothing else. Crafted tools show their maker.
+- Old tools keep the uses they have (never refilled); work-order fine tools count 300 and now sell in proportion to the uses left (CR-QA-005).
+
+## vNEXT — Carpentry: 46 new housing goods and a choice of wood (CRAFT-07)
+
+Carpenters, tailors and tinkerers can make 46 more pieces for a home: wardrobes, a linen press, chest of drawers, weapon and bow racks, six market stalls, signposts and a notice board, planters and troughs, lanterns, banners and more (75 pieces in all). Every Carpentry piece made of logs takes any wood you can work, keeps it ("Oak bookcase"), can come out Exceptional, and turns and nudges in a house like the rest. They draw with the town's existing paintings for now; the dedicated wood paintings are a Blender kit waiting to be rendered. Rules: `src/furniture.js`; notes: `docs/design/FURNITURE.md` (CRAFT-07).
+
+## vNEXT — Alchemy as a trade: potion families, vials, kegs (CRAFT-09)
+
+- Crafting Master Plan V2.0 stage CRAFT-09 (`docs/design/ALCHEMY.md`, rules `src/alchemy.js` `SF.ALCH`, keg panel `src/alchemy-ui.js`). Potion families in strengths: healing (lesser, regular, greater), cure (lesser, regular), refresh (regular, greater), mana, strength and agility elixirs (regular, greater), night sight, explosion (regular, greater cinder flask); poison keeps its four strengths. Stamina and mana tonics are now brewable. 12 new alchemy recipes and one carpentry recipe; every new potion is player-made only.
+- Empty vials are blown at a forge from gathered reed ash and shell dust (Alchemy 20, four a batch). The potion keg (Carpentry 45) holds 100 potions of one kind, one quality and one maker: pouring in gives the vials back, drawing needs an empty vial, it weighs what it holds, and it never mixes, so pouring cannot upgrade a potion. Offline and online (item ops `kegfill`, `kegdraw`).
+- PvP review: an exceptional healing, stamina or mana potion restores 5 % more; cures, elixirs, night sight, flasks, poisons and bandages are prestige only. Cooldowns and the shared gap are unchanged; elixirs follow the spells' one-strongest-boon rule, so a potion never stacks on a spell. A lesser antidote refuses greater and deadly poison and is kept.
+- No new buy-back arbitrage (40 % of each new list price is under its ingredient cost); manifests regenerated. Test: `tests/server/unit/alchemy.test.ts`.
+
+## vNEXT — Every crafted product can be Exceptional (CRAFT-03)
+
+- Crafting Master Plan V2.0 stage CRAFT-03 (`docs/design/CRAFTING_QUALITY_ARCHITECTURE.md`): one quality profile per product (`SF.QPROFILE`, `SF.qualityOf` in `src/rules.js`). All 240 recipes can now come out exceptional at GM skill, capped per profile (gear and garments 45 %, heal/combat consumables and scrolls 30 %, refined goods 15 %); raw resources have no quality.
+- Exceptional and plain goods never share a stack; marked stacks merge only with the same maker; old items read as normal and keep stacking. No save format change.
+- Effects: gear as before; exceptional food keeps you well fed 25 % longer (offline and online); an exceptional work tool has 150 uses. Everything else is prestige, and shopkeepers pay the plain price for it.
+- Online: the stored-item check knows the shape of quality, maker's mark and tool uses. Test: `tests/server/unit/craft-quality.test.ts`.
+
+## vNEXT — Online crafting confirmed after commit (CRAFT-19a)
+
+- **Fix (CRAFT-19a)**: an online crafting attempt or repair is now held to the same rule as an item command (MP-02-03). It is
+  confirmed (`combat { k: 'saved', what: 'craft' }`) only once its write has committed; a failed write is told at once
+  (`'unsaved'`, then a late `'saved'`); while the write is in flight the character's item and counter commands wait, so a piece
+  just made cannot be dropped, traded or banked before the database holds it; an attempt never starts while an earlier change is
+  still being written. A crash between the tell and the commit loses that one attempt only (inputs, tool and skill back; no
+  piece, no lockbox key). Gateway `taskValue`, `World.valueTask`. Kill tests in `tests/server/craft-crash.test.ts`.
+
+## vNEXT — Supabase sees each player's address, not the server's
+
+Server and deploy only; the browser build is unchanged.
+
+- Every Supabase Auth call leaves from the realm's one address, so Supabase's per-address limits (sign-ins 30 per 5 minutes, token refreshes 150) were shared by the whole realm. With the new optional secret `SUPABASE_SECRET_KEY` (an `sb_secret_` key) and "Enable IP address forwarding" switched on in the Supabase project, calls made while serving a player carry that player's address in `Sb-Forwarded-For` (`server/src/auth/supabase.ts`, `authClientIp`). Without the key nothing changes. Admin calls (account deletion) still use the service key.
+- The phone deploy carries the new secret to Fly (`env-from-ci.ts`, `deploy.yml`); `check-env` warns while it is missing. `docs/server/LAUNCH.md` says where to make it. `tests/server/unit/supabase-forward.test.ts` (in `npm run test:unit`).
 
 ## vNEXT — Crafting Master Plan V2.0 step 1, and the lockbox key fix
 
@@ -220,6 +269,10 @@ Progress saves to the browser's local storage. If a save cannot be read, the sta
   ending over its limit. Test in `tests/server/unit/craft.test.ts`.
 - **Fix (CR-QA-004)**: offline, a crafted trapped practice box is armed with its maker's Tinkering power again, as online (the line
   had slipped into a comment).
+
+## vNEXT — Every shop weapon can be crafted (CRAFT-05a)
+
+- Battle axe, glaive, kryss, spear, mace, war axe and war hammer now have Blacksmithy recipes (any metal, the same weight-based rule as the other weapons). New cheap high-skill smithing products: clasps (skill 50) and buckles (skill 65). Offline and online share the rules; `server/data` re-exported by hand for the two prices, manifests regenerated. No save change.
 
 ## vNEXT — Realm behind Cloudflare, and a deploy you can start from a phone
 
