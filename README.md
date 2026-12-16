@@ -210,6 +210,13 @@ Progress saves to the browser's local storage. If a save cannot be read, the sta
 - `tests/gm-smoke/clips.py` — gear graphics beyond idle (Stage 6b) in Chrome: every weapon, armour set, clip, direction and body through the real renderer; art gaps graded against `tests/gm-smoke/clips_baseline.json`: `python3 tests/gm-smoke/clips.py Shardfall_v0.131.html [chrome] [--shots DIR] [--update-baseline]`
 - `tests/los-smoke/run.py` — line of sight in Chrome through real mouse, touch and key events at desktop and phone sizes: a held spell (at a creature and at the ground), a bow shot, the Attack button's aim assist and the Q target cycle are refused behind a wall and work in the open, with the wall both placed by the test and a real building wall found in the world: `python3 tests/los-smoke/run.py Shardfall_v0.120.html`
 
+## vNEXT — Supabase sees each player's address, not the server's
+
+Server and deploy only; the browser build is unchanged.
+
+- Every Supabase Auth call leaves from the realm's one address, so Supabase's per-address limits (sign-ins 30 per 5 minutes, token refreshes 150) were shared by the whole realm. With the new optional secret `SUPABASE_SECRET_KEY` (an `sb_secret_` key) and "Enable IP address forwarding" switched on in the Supabase project, calls made while serving a player carry that player's address in `Sb-Forwarded-For` (`server/src/auth/supabase.ts`, `authClientIp`). Without the key nothing changes. Admin calls (account deletion) still use the service key.
+- The phone deploy carries the new secret to Fly (`env-from-ci.ts`, `deploy.yml`); `check-env` warns while it is missing. `docs/server/LAUNCH.md` says where to make it. `tests/server/unit/supabase-forward.test.ts` (in `npm run test:unit`).
+
 ## vNEXT — Realm behind Cloudflare, and a deploy you can start from a phone
 
 Server and deploy only; the browser build is unchanged. For the launch hosting the owner approved on 2026-12-15 (`docs/server/LAUNCH.md`).
