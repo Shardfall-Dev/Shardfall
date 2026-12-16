@@ -52,11 +52,12 @@ for (const f of walk(path.join(C, 'pages'), '.md')) {
   if (/^[a-z]+\/index$|^[a-z/-]+$/.test(rel) && rel !== 'home-intro') pages.set(rel + '.html', { rel: rel + '.html', fm, body, file: f });
   else if (rel === 'home-intro') pages.set('index.html', { rel: 'index.html', fm, body, file: f, home: true });
 }
-const newsList = walk(path.join(C, 'news'), '.md').map(f => {
+const newsList = walk(path.join(C, 'news'), '.md').filter(f => path.basename(f) !== 'index.md').map(f => {   // news/index.md is the archive's introduction, not a dispatch
   const { fm, body } = md.parseFrontMatter(read(f)); const base = path.basename(f, '.md');
   return { rel: 'news/' + base + '.html', fm, body, file: f, date: fm.date || base.slice(0, 10), slug: base };
 }).sort((a, b) => b.date.localeCompare(a.date));
 for (const n of newsList) pages.set(n.rel, Object.assign(n, { news: true }));
+{ const f = path.join(C, 'news', 'index.md'); if (fs.existsSync(f)) { const { fm, body } = md.parseFrontMatter(read(f)); pages.set('news/index.html', { rel: 'news/index.html', fm, body, file: f, newsArchive: true }); } }
 // Contents entries with no page become a "chapter in preparation" page (the book has its binding before all its leaves).
 for (const n of NAV) {
   if (n.id === 'home' || n.id === 'wiki' || !n.stub) continue;
@@ -180,9 +181,13 @@ function lawPicture(text, opts, pre) {
   const l = lk ? opts.link(lk[2]) : null;
   return `<section class="block"><h2>The law in one picture</h2><div class="noto">${rows.map(([n, s]) => `<div class="noto-${n.toLowerCase()}"><p class="noto-name">${esc(n)}</p><p>${md.inline(s, opts)}</p></div>`).join('')}</div>` + (l && l.href ? `<p><a href="${pre}${esc(l.href)}">The Law of Anniabreen »</a></p>` : '') + `</section>`;
 }
-function newsIndexBody(pre) {
-  return `<h1>Royal Dispatches</h1>` + (newsList.length ? newsList.map(n => `<article class="dispatch"><p class="date">${esc(n.date)}</p><h3><a href="${pre}${n.rel}">${esc(n.fm.title)}</a></h3><p>${esc(n.fm.standfirst || '')}</p></article>`).join('') : `<p class="quiet">The clerks have not yet sealed the first dispatch.</p>`);
+function newsListHtml(pre) {
+  return (newsList.length ? newsList.map(n => `<article class="dispatch"><p class="date">${esc(n.date)}</p><h3><a href="${pre}${n.rel}">${esc(n.fm.title)}</a></h3><p>${esc(n.fm.standfirst || '')}</p></article>`).join('') : `<p class="quiet">The clerks have not yet sealed the first dispatch.</p>`);
 }
+function newsIndexBody(pre) {
+  return `<h1>Royal Dispatches</h1>` + newsListHtml(pre);
+}
+
 function stubBody(n, pre) {
   return `<h1>${esc(n.stub.title)}</h1><p class="standfirst">${esc(n.stub.blurb)}</p><p class="prep"><strong>This chapter is in preparation.</strong> The clerks of Abeerdoom are still writing it, and it will be bound into the book before the gates open in December 2026.</p>` +
     `<p>In the meantime: <a href="${pre}law/index.html">The Law of Anniabreen</a>, <a href="${pre}faq.html">the FAQ</a> and <a href="${pre}../wiki/index.html">the Wiki</a>.</p>`;
@@ -210,7 +215,7 @@ function render(page) {
   else if (page.newsIndex) main = newsIndexBody(pre);
   else if (page.stub) main = stubBody(page.stub, pre);
   else if (page.notFound) main = notFoundBody(pre);
-  else main = pageBody(page, pre);
+  else main = pageBody(page, pre) + (page.newsArchive ? newsListHtml(pre) : '');
   const desc = page.fm.description || page.fm.standfirst || (page.home ? 'Anniabreen Online, the spiritual successor to Ultima Online: an old-school sandbox MMORPG with full loot, open PvP under an old-school law, no classes and a world that keeps moving. Coming December 2026.' : plainText(main).slice(0, 170).replace(/\s\S*$/, '') + '…');
   const title = page.home ? 'Anniabreen Online: the spiritual successor to Ultima Online' : `${page.fm.title} · Anniabreen Online`;
   const og = (() => { const m = /^shots\/(.+)$/.exec(page.fm.og_image || ''); const s = m && shot(m[1]); return SITE_URL + (s ? 'assets/media/' + s.file : 'assets/img/og-card.jpg'); })();
