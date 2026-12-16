@@ -1788,6 +1788,18 @@ export class World {
     this.sink(a, 'combat', { k: 'dye', op, msg });
     return null;
   }
+  /* CRAFT-09, potion kegs (src/alchemy.js SF.ALCH): a potion stack poured into a keg of one kind, one quality and one maker (the vials
+     come back), and potions drawn out one empty vial each. The potions stay the character's (inside the keg's properties), so
+     nothing is journaled as used up; the page hears combat { k: 'keg', op, msg } and the inventory. */
+  private kegOp(a: Actor, op: string, sid?: string, into?: string, qty?: number): string | null {
+    const SF = this.SF, K = SF.ALCH, ch = a.ch, inPack = (s?: string) => s ? ch.pack.items.find((i: any) => i.sid === s) : null, cap = SF.EQ.capFor(ch);
+    let msg: string;
+    if (op === 'kegfill') { const r = K.kegFill(ch.pack, inPack(into), inPack(sid), cap); if (!r.ok) return r.reason; msg = `You pour ${r.moved} into the keg (${r.n} of ${K.KEG_CAP}).`; }
+    else { const r = K.kegDraw(ch.pack, inPack(sid), qty, cap); if (!r.ok) return r.reason; msg = `You draw ${r.moved} ${SF.ITEMS[r.pot].n.toLowerCase()} from the keg (${r.n} left).`; }
+    this.inventoryChanged(a, true);
+    this.sink(a, 'combat', { k: 'keg', op, msg });
+    return null;
+  }
   /* UOR-9b, writable books (src/dyebooks.js SF.BOOK): write a page, set the title, sign. The rules clean and cut every text (control
      and bidirectional characters out, at most 14 lines and 400 characters a page); a signed book is locked for good. The page hears
      combat { k: 'book', op, msg } and the inventory (the text is an item property, saved with the book). */
@@ -5028,6 +5040,7 @@ export class World {
       case 'carve': return this.beginCarve(a, cmd.from);   // MP-05-04b: carving a creature's remains
       case 'learn': return this.learnScroll(a, cmd.item);  // MP-05-06b: a spell scroll into the spellbook
       case 'dyepour': case 'dye': case 'undye': return this.dyeOp(a, cmd.op, cmd.item, cmd.into);   // UOR-1c: dye tubs
+      case 'kegfill': case 'kegdraw': return this.kegOp(a, cmd.op, cmd.item, cmd.into, cmd.qty);   // CRAFT-09: potion kegs
       case 'disguise': case 'undisguise': return this.disguiseOp(a, cmd.op, cmd.item);   // SBX-6: disguise kits
       case 'bookwrite': case 'booktitle': case 'booksign': return this.bookOp(a, cmd.op, cmd.item, cmd.page, cmd.text);   // UOR-9b: writable books
       case 'tomeadd': case 'tomeout': case 'tomecharge': return this.tomeOp(a, cmd.op, cmd.item, cmd.into, cmd.entry);   // UOR-1b: rune tomes
@@ -5158,12 +5171,15 @@ export class World {
         this.sink(a, 'combat', { k: 'use', id: it.id, ph: 'done', cd: c.cd, msg: 'You throw the ' + String(c.n).toLowerCase() + '.' });
         this.event(a.realmId, a.s.x, a.s.y, { k: 'flask', a: a.nid, x: rnd2(at.x), y: rnd2(at.y), r: c.radius, fuse: c.fuse });
       } else if (kind === 'potion') {
-        const c = SF.CONSUMABLES[it.id], why = potionRefusal(SF, it.id, u, now); if (why) { if (!had) this.uses.delete(a.characterId); return why; }
+        const c = SF.CONSUMABLES[it.id], why = potionRefusal(SF, it.id, u, now) || (c.cure && SF.ALCH.cureOf(c, u.poison) === 'weak' ? SF.ALCH.WEAK : null); if (why) { if (!had) this.uses.delete(a.characterId); return why; }
+        const mul = SF.ALCH.mult(it, c);   // CRAFT-09 (src/alchemy.js): an exceptional heal, refresh or mana potion restores +5 %, read before it is spent
         this.useUp(a, it); u.gap = now + SF.CONSUME_GAP; u.cd[c.fam] = now + c.cd;
         let amt = 0, msg = 'You drink the ' + String(c.n).toLowerCase() + '.';
-        if (c.heal) { const b = a.hp; a.hp = Math.min(SF.maxHp(ch), a.hp + c.heal * SF.PROC.healMul(a, now)); amt = Math.round(a.hp - b); }   // a Deep Wound (MP-05-02) halves healing, as offline
-        if (c.stam) a.s.stam = Math.min(a.ctx.stamMax, a.s.stam + c.stam);
-        if (c.mana) a.mana = Math.min(SF.maxMana(ch), a.mana + c.mana);
+        if (c.heal) { const b = a.hp; a.hp = Math.min(SF.maxHp(ch), a.hp + c.heal * mul * SF.PROC.healMul(a, now)); amt = Math.round(a.hp - b); }   // a Deep Wound (MP-05-02) halves healing, as offline
+        if (c.stam) a.s.stam = Math.min(a.ctx.stamMax, a.s.stam + c.stam * mul);
+        if (c.mana) a.mana = Math.min(SF.maxMana(ch), a.mana + c.mana * mul);
+        if (c.stat) { applyStats(SF, a.mg, [c.stat], c.amt, now + c.dur); this.restat(a, true); }   // CRAFT-09 elixirs: one strongest boon per stat (MG.applyStatMod), so never on top of a spell
+        if (c.night) { const g = a.mg as Sight; g.night = Math.max(g.night || 0, now + c.night); this.restat(a, true); }   // CRAFT-09 night sight potion (provisions.ts Sight)
         if (c.cure && u.poison) { u.poison = null; u.immune = now + 1; msg = 'The antidote clears the poison.'; this.event(a.realmId, a.s.x, a.s.y, { k: 'cured', a: a.nid, t: a.nid }); }
         a.dirty = true;
         this.sink(a, 'combat', { k: 'use', id: it.id, ph: 'done', amt: amt || undefined, cd: c.cd, msg });

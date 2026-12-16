@@ -32,6 +32,10 @@
   "makersMark": "exceptional + mark asked + skill >= 100 (SF.craftOutputs); creatorId/creatorName on every quality item",
   "stacking": "SF.canStack: same id, same q, no maker on either, same material, same poison",
   "byCategory": {
+   "alch": {
+    "recipes": 2,
+    "quality": 2
+   },
    "ammo": {
     "recipes": 2,
     "quality": 2
@@ -77,8 +81,8 @@
     "quality": 11
    },
    "potion": {
-    "recipes": 8,
-    "quality": 8
+    "recipes": 19,
+    "quality": 19
    },
    "scroll": {
     "recipes": 68,

@@ -807,7 +807,7 @@ SF.QPROFILE = {
   gear: { cap: .45, mark: true, value: 1.5 },                 // weapon, shield, armour: as before (EQ.QUALITY, SF.QUALITY_PCT)
   garment: { cap: .45, mark: true, value: 1.5 },              // clothes, jewellery: durability ×1.10 (EQ.QUALITY)
   tool: { cap: .45, mark: true, value: 1.5, uses: 1.5 },      // work tools with uses: maximum uses ×1.5; other tool numbers wait for CRAFT-04
-  consumable_heal: { cap: .30, mark: false, value: 1.5 },     // prestige only until the CRAFT-09 PvP review (heal +5 % proposed)
+  consumable_heal: { cap: .30, mark: false, value: 1.5 },     // CRAFT-09 PvP review: heal, refresh and mana potions +5 % (SF.ALCH.EXC); cures, elixirs, night sight, bandages prestige only
   consumable_combat: { cap: .30, mark: true, value: 1.5 },    // prestige only at launch: no stronger poison, no harder arrows
   consumable_food: { cap: .45, mark: false, value: 1.5, fed: 1.25 },   // the well-fed spell lasts ×1.25 (out of combat regen only)
   scroll: { cap: .30, mark: true, value: 1.5 },               // prestige only: Magery's rules do not read it

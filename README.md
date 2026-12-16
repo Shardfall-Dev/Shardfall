@@ -210,6 +210,13 @@ Progress saves to the browser's local storage. If a save cannot be read, the sta
 - `tests/gm-smoke/clips.py` — gear graphics beyond idle (Stage 6b) in Chrome: every weapon, armour set, clip, direction and body through the real renderer; art gaps graded against `tests/gm-smoke/clips_baseline.json`: `python3 tests/gm-smoke/clips.py Shardfall_v0.131.html [chrome] [--shots DIR] [--update-baseline]`
 - `tests/los-smoke/run.py` — line of sight in Chrome through real mouse, touch and key events at desktop and phone sizes: a held spell (at a creature and at the ground), a bow shot, the Attack button's aim assist and the Q target cycle are refused behind a wall and work in the open, with the wall both placed by the test and a real building wall found in the world: `python3 tests/los-smoke/run.py Shardfall_v0.120.html`
 
+## vNEXT — Alchemy as a trade: potion families, vials, kegs (CRAFT-09)
+
+- Crafting Master Plan V2.0 stage CRAFT-09 (`docs/design/ALCHEMY.md`, rules `src/alchemy.js` `SF.ALCH`, keg panel `src/alchemy-ui.js`). Potion families in strengths: healing (lesser, regular, greater), cure (lesser, regular), refresh (regular, greater), mana, strength and agility elixirs (regular, greater), night sight, explosion (regular, greater cinder flask); poison keeps its four strengths. Stamina and mana tonics are now brewable. 12 new alchemy recipes and one carpentry recipe; every new potion is player-made only.
+- Empty vials are blown at a forge from gathered reed ash and shell dust (Alchemy 20, four a batch). The potion keg (Carpentry 45) holds 100 potions of one kind, one quality and one maker: pouring in gives the vials back, drawing needs an empty vial, it weighs what it holds, and it never mixes, so pouring cannot upgrade a potion. Offline and online (item ops `kegfill`, `kegdraw`).
+- PvP review: an exceptional healing, stamina or mana potion restores 5 % more; cures, elixirs, night sight, flasks, poisons and bandages are prestige only. Cooldowns and the shared gap are unchanged; elixirs follow the spells' one-strongest-boon rule, so a potion never stacks on a spell. A lesser antidote refuses greater and deadly poison and is kept.
+- No new buy-back arbitrage (40 % of each new list price is under its ingredient cost); manifests regenerated. Test: `tests/server/unit/alchemy.test.ts`.
+
 ## vNEXT — Every crafted product can be Exceptional (CRAFT-03)
 
 - Crafting Master Plan V2.0 stage CRAFT-03 (`docs/design/CRAFTING_QUALITY_ARCHITECTURE.md`): one quality profile per product (`SF.QPROFILE`, `SF.qualityOf` in `src/rules.js`). All 240 recipes can now come out exceptional at GM skill, capped per profile (gear and garments 45 %, heal/combat consumables and scrolls 30 %, refined goods 15 %); raw resources have no quality.

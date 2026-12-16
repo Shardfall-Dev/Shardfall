@@ -13,8 +13,8 @@ const path = require('path');
 const vm = require('vm');
 
 const SRC = path.join(__dirname, '..', 'src');
-// load order is build.sh's: rules → procs → skills → magery → equipment → stats → creation → dyebooks → disguise → boards → workorders → furniture
-const MODULES = ['rules.js', 'procs.js', 'skills.js', 'magery.js', 'equipment.js', 'stats.js', 'creation.js', 'dyebooks.js', 'disguise.js', 'boards.js', 'workorders.js', 'furniture.js'];
+// load order is build.sh's: rules → procs → skills → magery → equipment → stats → creation → dyebooks → disguise → boards → workorders → furniture → alchemy
+const MODULES = ['rules.js', 'procs.js', 'skills.js', 'magery.js', 'equipment.js', 'stats.js', 'creation.js', 'dyebooks.js', 'disguise.js', 'boards.js', 'workorders.js', 'furniture.js', 'alchemy.js'];
 
 let cached = null;
 function load(srcDir) {
@@ -106,6 +106,7 @@ function makeApi(SF) {
       if (p.quality !== undefined && !Object.prototype.hasOwnProperty.call(SF.QUALITY_SET, p.quality)) return 'bad quality';
       if (p.maker !== undefined && (typeof p.maker !== 'string' || !p.maker || p.maker.length > 40)) return 'bad maker';
       if (p.maxu !== undefined && !(Number.isFinite(p.maxu) && p.maxu >= 1 && p.maxu <= 1000)) return 'bad uses';
+      if (row.item_def === SF.ALCH.KEG) { const k = SF.ALCH.kegShape(p); if (k) return k; }   // CRAFT-09: a keg holds one kind, 1-100
       if (SF.WORK_TOOLS[row.item_def] && p.uses !== undefined && !(Number.isFinite(p.uses) && p.uses >= 0 && p.uses <= (p.maxu || SF.TOOL_USES))) return 'bad uses';
     }
     return null;
