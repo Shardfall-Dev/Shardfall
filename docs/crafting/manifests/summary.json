@@ -18,9 +18,9 @@
   },
   "combos": 1849,
   "qualityRecipes": 317,
-  "costOverList": 73,
-  "positiveBuyback": 75,
-  "untested": 124,
+  "costOverList": 2,
+  "positiveBuyback": 1,
+  "untested": 126,
   "noRouteItems": [
    "journal",
    "garment",
@@ -66,6 +66,13 @@
    "vendor_contract",
    "shipdeed_sloop",
    "shipdeed_caravel"
+  ],
+  "priceGate": 0,
+  "raisedToReference": 105,
+  "npcPlayerOnly": 31,
+  "noShopBuys": [
+   "arrow",
+   "bolt"
   ]
  }
 }

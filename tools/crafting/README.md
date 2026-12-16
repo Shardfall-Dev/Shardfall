@@ -16,6 +16,7 @@ does (`shared/game-rules-adapter.js`) plus the Inscription recipes, and writes `
 node tools/crafting/registry.js              # write the manifests (about 2 s)
 node tools/crafting/registry.js --progress   # also the progression runs (about 10 s)
 node tools/crafting/registry.js --check      # exit 1 if the committed manifests are stale (progression.json is not checked)
+node tools/crafting/registry.js --gate       # exit 1 if a crafted good breaks the CRAFT-16a price rules (a shop pays over its GM input cost, or an NPC sells it under that)
 ```
 
 Run it in every PR that changes recipes, items, prices or shop lists, and commit the result.

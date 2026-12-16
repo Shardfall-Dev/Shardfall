@@ -212,6 +212,12 @@ Progress saves to the browser's local storage. If a save cannot be read, the sta
 - `tests/craft-ui-smoke/run.py` — the crafting window (CRAFT-14a) in Chrome: desktop two panes, outcome and odds equal to the rules, tool uses, maker's mark, search over the whole catalogue, favourites, Ready, last made, HUD clear, WASD; landscape and upright phones (one pane, Back); Steam Deck with its controller at Handheld and Normal sizes: `python3 tests/craft-ui-smoke/run.py Shardfall_v0.311.html [chrome] [--shots DIR]`
 - `tests/los-smoke/run.py` — line of sight in Chrome through real mouse, touch and key events at desktop and phone sizes: a held spell (at a creature and at the ground), a bow shot, the Attack button's aim assist and the Q target cycle are refused behind a wall and work in the open, with the wall both placed by the test and a real building wall found in the world: `python3 tests/los-smoke/run.py Shardfall_v0.120.html`
 
+## vNEXT — Player crafting pays over NPC shops (CRAFT-16a)
+
+- Owner calls, 2026-12-16: weapons, armour, clothes and work tools bought from a shop are **Poor, shop-made** (a Poor work tool has 75 uses); plate, chainmail tunics and leggings, helms beyond the bascinet and the great two-handed weapons are no longer sold by any shop.
+- A crafted good's list price now follows its materials (`SF.applyRefPrices`, never below the old price): a ringmail tunic 362, a bascinet 302, a knife 24. Shops still pay from the old price and never more than 70 % of what the materials cost a grandmaster, so maps, high-circle scrolls and cooked food no longer make gold at a shop; arrows and bolts are not bought.
+- Nothing a player already owns changes. Offline and online use the same rules (`src/pricing.js`); `node tools/crafting/registry.js --gate`; test `tests/server/unit/pricing.test.ts`; design `docs/design/PLAYER_ECONOMY_ARCHITECTURE.md` section 8.
+
 ## vNEXT — One crafting window with search, favourites and the outcome side by side (CRAFT-14a)
 
 - The station window is one window: on a computer the recipes sit on the left and the chosen recipe on the right; on a phone and on the Steam Deck at Handheld size it is one pane with Back. It never covers the player frame, minimap or action buttons when there is room beside them.

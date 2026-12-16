@@ -558,6 +558,7 @@ SK.addInscription = () => {
     SF.RECIPES.push({ id: 'insc_' + sp.id.replace('.', '_'), name: 'Scroll: ' + sp.n, out: sp.scroll, qty: 1, skill: 'inscription', min: SK.inscMin(sp.circle), diff: SK.inscDiff(sp.circle), station: 'any', tool: 'scribepen', cat: 'Circle ' + sp.circle, insc: sp.id, inputs }); }
   if (SF.RECIPES_TOME && !SF.RECIPE.insc_rune_tome) SF.RECIPES.push(Object.assign({}, SF.RECIPES_TOME));   // UOR-1b: the rune tome (src/magery.js)
   SF.reindexRecipes();
+  if (SF.applyRefPrices) SF.applyRefPrices();   // CRAFT-16a: the scrolls' reference prices and buy-back caps (src/pricing.js)
 };
 /* cartography recipes */
 SF.RECIPES.push(

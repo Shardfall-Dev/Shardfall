@@ -1460,7 +1460,9 @@ SF.toolMaxUses = it => it.maxu || Math.max(it.fine ? SF.TOOL_LEGACY_FINE : SF.TO
 SF.toolUses = it => it.uses === undefined ? SF.toolMaxUses(it) : it.uses;
 /* what a shopkeeper pays for one of an item (the one figure both the Sell tab shows and the sale pays): `rate` of its price (40% unless the keeper pays more, src/mynoc-people.js mypSellRate),
    a worn work tool in proportion to the uses it has left, never under 1 gold */
-SF.sellPrice = (it, rate = .4) => Math.max(1, Math.floor((SF.PRICES[it.id] || 1) * rate * (SF.WORK_TOOLS[it.id] && !SF.ITEMS[it.id].stack ? Math.min(1, SF.toolUses(it) / SF.toolMaxUses(it)) : 1)));
+/* CRAFT-16a: a shop pays from the old hand price (SF.BASE_PRICES, src/pricing.js), never from a derived reference price */
+SF.basePrice = id => (SF.BASE_PRICES && SF.BASE_PRICES[id] !== undefined ? SF.BASE_PRICES[id] : SF.PRICES[id]);
+SF.sellPrice = (it, rate = .4) => Math.max(1, Math.floor((SF.basePrice(it.id) || 1) * rate * (SF.WORK_TOOLS[it.id] && !SF.ITEMS[it.id].stack ? Math.min(1, SF.toolUses(it) / SF.toolMaxUses(it)) : 1)));
 SF.findTool = (c, id) => c.items.find(it => it.id === id && SF.toolUses(it) > 0) || null;
 SF.spendTool = (c, it) => { if (!it) return false; it.uses = SF.toolUses(it) - 1; if (it.uses <= 0) { const i = c.items.indexOf(it); if (i >= 0) c.items.splice(i, 1); c.ver++; return true; } return false; };
 
@@ -2458,6 +2460,7 @@ SK.addInscription = () => {
     SF.RECIPES.push({ id: 'insc_' + sp.id.replace('.', '_'), name: 'Scroll: ' + sp.n, out: sp.scroll, qty: 1, skill: 'inscription', min: SK.inscMin(sp.circle), diff: SK.inscDiff(sp.circle), station: 'any', tool: 'scribepen', cat: 'Circle ' + sp.circle, insc: sp.id, inputs }); }
   if (SF.RECIPES_TOME && !SF.RECIPE.insc_rune_tome) SF.RECIPES.push(Object.assign({}, SF.RECIPES_TOME));   // UOR-1b: the rune tome (src/magery.js)
   SF.reindexRecipes();
+  if (SF.applyRefPrices) SF.applyRefPrices();   // CRAFT-16a: the scrolls' reference prices and buy-back caps (src/pricing.js)
 };
 /* cartography recipes */
 SF.RECIPES.push(
@@ -3035,7 +3038,7 @@ SF.NPC_REPAIR = { skill: 95, perPoint: 1 / 200, minPerPoint: .1, min: 2,
     fletcher: ['bowcraft'], ranger: ['bowcraft'], workshop: ['bowcraft', 'carpentry'], carpenter: ['carpentry'] } };
 SF.npcRepairs = (role, it) => !!(it && SF.ITEMS[it.id] && SF.WEARABLE(it.id) && (SF.NPC_REPAIR.roles[role] || []).includes(SF.repairSkill(it.id)));
 SF.npcRepairCost = it => { const R = SF.NPC_REPAIR, mx = it.maxc === undefined ? 100 : it.maxc, lost = Math.max(0, mx - (it.cond === undefined ? mx : it.cond));
-  return Math.max(R.min, Math.ceil(lost * Math.max(R.minPerPoint, (SF.PRICES[it.id] || 20) * R.perPoint))); };
+  return Math.max(R.min, Math.ceil(lost * Math.max(R.minPerPoint, ((SF.basePrice ? SF.basePrice(it.id) : SF.PRICES[it.id]) || 20) * R.perPoint))); };   // CRAFT-16a: from the hand price, so the gold sinks keep their owner-set size
 
 /* ---------------- character totals ---------------- */
 EQ.equipKg = ch => { let k = 0; for (const s in ch.equip || {}) if (ch.equip[s]) k += SF.itemKg(ch.equip[s]) + (ch.equip[s].items ? SF.containerKg(ch.equip[s]) : 0); return k; };
@@ -4307,7 +4310,7 @@ W.offer = (who, c, sk, now) => {
   return Object.assign(o, { pay: W.pay(o), name: W.title(o) });
 };
 /* the gold a complete order pays */
-W.pay = o => { let g = 0; for (const l of o.lines) g += o.q * (SF.PRICES[l.i] || 1) * .5;
+W.pay = o => { let g = 0; for (const l of o.lines) g += o.q * ((SF.basePrice ? SF.basePrice(l.i) : SF.PRICES[l.i]) || 1) * .5;   // CRAFT-16a: from the hand price (pay unchanged)
   g *= (o.x ? 1.5 : 1) * (o.m ? 1 + .15 * rank(o.m) : 1) * (o.k === 'l' ? 1.25 : 1);
   return Math.max(W.PAY_MIN, Math.min(W.PAY_MAX, Math.round(g / 5) * 5)); };
 const pieceName = (id, m) => { const d = SF.ITEMS[id]; return ((m ? SF.matName(m) + ' ' : '') + (d.base || d.n)).toLowerCase(); };
@@ -4783,6 +4786,79 @@ A.kegShape = p => {
 { const base = SF.itemName; SF.itemName = it => it && it.id === A.KEG ? 'Potion keg (' + (A.kegPot(it) ? A.kegLabel(it) : 'empty') + ')' : base(it); }
 
 SF.ALCH = A;
+})(typeof globalThis !== 'undefined' ? globalThis : this);
+</script>
+<script>
+/* Player economy, CRAFT-16a (Crafting Master Plan V2.0; docs/design/PLAYER_ECONOMY_ARCHITECTURE.md). Owner calls, 2026-12-16
+   ("Yes, all three"): (1) gear and tools that NPCs sell are Poor iron; (2) plate armour and great weapons leave NPC shops;
+   (3) reference prices come from recipe inputs, with a cap on what a shop pays back. Pure rules, loaded last of the rules modules
+   (build.sh after src/alchemy.js; shared/game-rules-adapter.js MODULES; shared/release.js RULES_FILES), so the game and the server
+   price every good the same way.
+     · SF.PRICES stays the one list price. For a crafted good it is raised to its reference price, max(old price, round(expected input
+       cost per success at the reference skill × markup)); the old hand price is the floor, so nothing gets cheaper. Inputs are priced
+       at their own (derived) list price, so it is solved to a fixed point. SF.BASE_PRICES keeps the hand prices.
+     · Buy-back: a shop pays from the old hand price (SF.BASE_PRICES), as before, so loot and gathering pay exactly what they did; and
+       for a crafted good never more than SF.REF.capShare of its expected input cost at GM (SF.BUYBACK_CAP), after every premium,
+       curve and town factor, so no recipe makes gold by selling to shops.
+     · SF.npcPlayerOnly(id): goods no NPC shop sells; SF.shopItem(id, n): the item an NPC shop hands over (Poor, iron, shop-made).
+   SF.applyRefPrices() is idempotent; SF.SK.addInscription calls it again once the scroll recipes exist. */
+(function (G) {
+const SF = G.SF;
+const R = SF.REF = { skill: 80, over: 20, markup: 1.25, capShare: .7, coinFloor: .5, iterations: 12 };
+SF.BASE_PRICES = SF.BASE_PRICES || {};
+SF.BUYBACK_CAP = {};
+SF.REF_COST = {};   // id -> { ref, gm }: expected input cost per unit at the reference skill and at GM (cheapest recipe)
+const charAt = (skill, v) => { const s = SF.newSkills(); s[skill].v = Math.round(v * 10); return { name: 'Reference', id: 'ref', str: 100, dex: 50, int: 100, skills: s, statLocks: {} }; };
+const EMPTY = { items: [], ver: 0 };
+/* expected input cost of one unit at skill v, inputs at the prices in P (failed attempts lose SF.CRAFT_FAIL_LOSS of each line) */
+const unitCost = (r, v, P) => { const p = SF.craftPlan(charAt(r.skill, v), EMPTY, r, r.defMat, r.defSec); if (!(p.chance > 0)) return Infinity;
+  let all = 0, lost = 0; for (const l of p.lines) { const c = P[l.id] || 0; all += c * l.qty; lost += c * l.fail; }
+  return (all + lost * (1 - p.chance) / p.chance) / (r.qty || 1); };
+/* the reference skill of a recipe: 80, or 20 over its effective minimum when that is higher (a master's recipe), never over 100 */
+const refSkill = r => Math.min(100, Math.max(R.skill, SF.craftPlan(charAt(r.skill, 100), EMPTY, r, r.defMat, r.defSec).effMin + R.over));
+SF.applyRefPrices = () => {
+  for (const id in SF.PRICES) if (!(id in SF.BASE_PRICES)) SF.BASE_PRICES[id] = SF.PRICES[id];
+  const B = SF.BASE_PRICES, P = Object.assign({}, SF.PRICES);
+  for (const id in B) P[id] = B[id];
+  const rs = SF.RECIPES.filter(r => B[r.out] > 0 && SF.ITEMS[r.out]).map(r => ({ r, v: refSkill(r) }));
+  let ref = {}, gm = {};
+  for (let i = 0; i < R.iterations; i++) {
+    ref = {}; gm = {}; let moved = 0;
+    for (const { r, v } of rs) { const a = unitCost(r, v, P), g = unitCost(r, 100, P); if (!(ref[r.out] <= a)) ref[r.out] = a; if (!(gm[r.out] <= g)) gm[r.out] = g; }
+    for (const id in ref) { const n = Number.isFinite(ref[id]) ? Math.max(B[id], Math.round(ref[id] * R.markup)) : B[id]; if (n !== P[id]) { P[id] = n; moved++; } }
+    if (!moved) break;
+  }
+  SF.REF_COST = {}; SF.BUYBACK_CAP = {};
+  for (const id in ref) { SF.PRICES[id] = P[id]; if (!Number.isFinite(gm[id])) continue;
+    SF.REF_COST[id] = { ref: Math.round(ref[id] * 100) / 100, gm: Math.round(gm[id] * 100) / 100 };
+    const c = Math.floor(gm[id] * R.capShare); SF.BUYBACK_CAP[id] = c >= 1 ? c : gm[id] >= R.coinFloor ? 1 : 0; }   // a shop pays at least a coin; 0: under half a coin to make, so no shop buys it (arrows, bolts)
+};
+/* what a shop pays for one unit, capped (callers apply it after their curve and town factor too) */
+SF.capBuyback = (id, each, it) => { const c = it ? SF.capFor(it) : SF.BUYBACK_CAP[id]; return c !== null && c !== undefined && each > c ? c : each; };
+SF.npcBuys = id => SF.BUYBACK_CAP[id] !== 0;
+/* magic (UOR-7) is loot, never crafted: its premium is outside the cap */
+SF.capFor = it => it && (it.magic || it.charm) ? null : SF.BUYBACK_CAP[it.id];
+{ const prev = SF.sellPrice; SF.sellPrice = (it, rate) => { const p = prev(it, rate), c = SF.capFor(it); return c !== null && c !== undefined && p > c ? c : p; }; }
+
+/* ---- NPC shops: a transparent safety net (economy doc section 3) ---- */
+/* plate armour, chain tunic and leggings, helms beyond the bascinet, and great weapons (two-handed metal, strength 55 or more) come from
+   players only; NPCs keep leather, studded, ringmail, the chain coif, the bascinet, shields and the simple weapons */
+const KEEP = { chain_coif: 1, bascinet: 1 };
+SF.npcPlayerOnly = id => { const d = SF.ITEMS[id]; if (!d || KEEP[id]) return false;
+  if (d.fam === 'plate' || d.fam === 'chain' || d.fam === 'helm' || d.fam === 'dragon' || d.fam === 'bone') return true;
+  const w = d.wpn && SF.WEAPONS[d.wpn]; return !!(w && w.two && w.mat === 'metal' && (w.str || 0) >= 55 && !SF.WORK_TOOLS[id]); };
+SF.npcStock = ids => (ids || []).filter(id => !SF.npcPlayerOnly(id));
+/* the item a shop hands over: gear with a quality grade and work tools are Poor and shop-made (origin 'npc'), metal ones iron; a Poor
+   work tool has SF.toolMaxFor(id, material, 'low') uses. Everything else is as it always was. */
+SF.shopItem = (id, n) => { const d = SF.ITEMS[id];
+  const T = SF.TOOL_DEF && SF.TOOL_DEF[id];
+  if (T && !d.stack) { const mat = T.kind === 'metal' ? 'iron' : T.kind === 'wood' ? 'pine' : null, mx = SF.toolMaxFor(id, mat, 'low');
+    const o = { cond: 100, origin: 'npc', quality: 'low', maxu: mx, uses: mx }; if (mat) o.material = mat; return SF.newItem(id, 1, o); }
+  if (SF.EQ.isGear(id) || (SF.WEARABLE(id) && !d.stack)) return SF.EQ.make(id, SF.QUALITY_CATS[d.cat] ? { origin: 'npc', quality: 'low', material: d.prim === 'metal' ? 'iron' : undefined } : { origin: 'npc' });
+  return SF.newItem(id, n, d.stack ? null : { cond: 100 }); };
+SF.shopPoor = id => { const d = SF.ITEMS[id]; return !!(d && !d.stack && ((SF.TOOL_DEF && SF.TOOL_DEF[id]) || ((SF.EQ.isGear(id) || SF.WEARABLE(id)) && SF.QUALITY_CATS[d.cat]))); };
+
+SF.applyRefPrices();
 })(typeof globalThis !== 'undefined' ? globalThis : this);
 </script>
 <script>
@@ -18248,7 +18324,7 @@ function mktBuy(n, id, qty, gold) {
    goes into the rate, before SF.sellPrice rounds, so cheap raw goods (ore, fish, logs) still show the gap */
 function mktSellPrice(n, it) { const w = mktWant(n, it.id); if (w) return MKT_TT.cargoEach(SF.PRICES[it.id], w, MKT_TT.demandOf(MKT.demand, mktTownOf(n), it.id, GT, mktHourLen()));   // a trade good where it is wanted
   const base = SF.sellPrice(it, mypSellRate(n.role, it.id) * (MKT.on ? mktTownMul(mktTownOf(n), it.id) : 1)); if (!MKT.on) return base; const d = mktDef(n, it.id); if (!d) return base;
-  return Math.max(1, Math.floor(base * SIM.mktSellMul(mktShop(n), d, MKT.cfg))); }
+  return SF.capBuyback(it.id, Math.max(1, Math.floor(base * SIM.mktSellMul(mktShop(n), d, MKT.cfg))), it); }   // CRAFT-16a: never over the buy-back cap (src/pricing.js)
 /* selling: how many the keeper takes (its purse limits it) */
 function mktSell(n, it, qty) {
   const w = mktWant(n, it.id);
@@ -20219,6 +20295,7 @@ Object.assign(SHOPS, ANN_SHOPS);
 /* v0.30 skill supplies: kindling and bedrolls, blank maps and scrolls, pens, crooks, poisons and the practice boxes */
 for (const [role, ids] of [['provisioner', ['kindling', 'bedroll', 'crook', 'blankmap']], ['scholar', ['blankmap', 'mappen', 'blankscroll', 'scribepen']], ['mage', ['blankscroll', 'scribepen']], ['reagents', ['blankscroll']],
   ['tinker', ['mappen', 'scribepen', 'lockbox', 'trapbox', 'lockpick']], ['apothecary', ['poison_lesser', 'venom']], ['outlaw', ['lockpick', 'poison_lesser', 'venom']]]) if (SHOPS[role]) for (const id of ids) if (!SHOPS[role].includes(id)) SHOPS[role].push(id);
+for (const role in SHOPS) SHOPS[role] = SF.npcStock(SHOPS[role]);   // CRAFT-16a (owner 2026-12-16): plate, chain tunics and leggings, closed helms and great weapons come from players only
 SF.SK.addInscription();   // one Inscription recipe per Magery spell (needs src/magery.js, loaded before the game)
 
 /* ---------- main tick ---------- */
@@ -22689,8 +22766,8 @@ const PANELS = {
     else if (tab === 'learn') h += trainerRows(n);
     else if (tab === 'orders') h += woRows(n);   // crafting work orders (SBX-3, src/workorders-ui.js)
     else if (tab === 'repair') h += mypRepairRows();   // paid repairs at a crafting keeper (SF.NPC_REPAIR; src/mynoc-people.js)
-    else if (tab === 'buy') for (const id of oc && oc.stock ? oc.stock.map(r => r.itemDef) : stock) { const p = oc && oc.stock ? oc.stock.find(r => r.itemDef === id).price : mktPriceOf(n, id), left = oc && oc.stock ? (oc.stock.find(r => r.itemDef === id).left || '') : mktLeft(n, id), out = left === 'sold out'; const st = SF.ITEMS[id].stack; h += `<div class="row">${rowIcon({ id })}<span class="nm">${esc(SF.itemName({ id, qty: 1 }))}${left ? ` <span class="note">${left}</span>` : ''}</span><span class="v">${p} gp</span>${out ? '' : btn('buy', 'Buy', { id, n: 1 })}${st && !out ? btn('buy', '×10', { id, n: 10 }) : ''}</div>`; }   // v0.92: today's price and what is left (src/market.js); online the server's shelf (MP-04-01)
-    else for (const it of P.pack.items) { if (!SF.ITEMS[it.id].trade || it.id === 'gold' || SF.ITEMS[it.id].nosell || SF.ITEMS[it.id].deed) continue; const p = oc && oc.offers ? oc.offers[it.sid] : mktSellPrice(n, it); if (p === undefined) continue; h += `<div class="row">${rowIcon(it)}<span class="nm">${esc(iname(it))}</span><span class="v">${p} gp ea</span>${btn('sell', 'Sell 1', { u: it.uid })}${it.qty > 1 ? btn('sell', 'All', { u: it.uid, all: 1 }) : ''}</div>`; }
+    else if (tab === 'buy') for (const id of oc && oc.stock ? oc.stock.map(r => r.itemDef) : stock) { const p = oc && oc.stock ? oc.stock.find(r => r.itemDef === id).price : mktPriceOf(n, id), left = oc && oc.stock ? (oc.stock.find(r => r.itemDef === id).left || '') : mktLeft(n, id), out = left === 'sold out'; const st = SF.ITEMS[id].stack; h += `<div class="row">${rowIcon({ id })}<span class="nm">${esc(SF.itemName({ id, qty: 1 }))}${SF.shopPoor(id) ? ' <span class="note">Poor, shop-made</span>' : ''}${left ? ` <span class="note">${left}</span>` : ''}</span><span class="v">${p} gp</span>${out ? '' : btn('buy', 'Buy', { id, n: 1 })}${st && !out ? btn('buy', '×10', { id, n: 10 }) : ''}</div>`; }   // v0.92: today's price and what is left (src/market.js); online the server's shelf (MP-04-01)
+    else for (const it of P.pack.items) { if (!SF.ITEMS[it.id].trade || it.id === 'gold' || SF.ITEMS[it.id].nosell || SF.ITEMS[it.id].deed || !SF.npcBuys(it.id)) continue; const p = oc && oc.offers ? oc.offers[it.sid] : mktSellPrice(n, it); if (p === undefined) continue; h += `<div class="row">${rowIcon(it)}<span class="nm">${esc(iname(it))}</span><span class="v">${p} gp ea</span>${btn('sell', 'Sell 1', { u: it.uid })}${it.qty > 1 ? btn('sell', 'All', { u: it.uid, all: 1 }) : ''}</div>`; }
     return [n.name, h]; },
   trainer: () => trainerPanel(),
   log: () => ['Combat and system log', LOG.slice(-150).reverse().map(l => `<div style="color:${l.c};padding:2px 0">${esc(l.t)}</div>`).join('')],
@@ -22768,7 +22845,7 @@ const ACT = {
   notecash: d => { const from = findU(P.pack, d.u) ? P.pack : P.bank, it = findU(from, d.u); const r = SF.cashNote(from, it, P.bank); if (!r.ok) { log(r.reason, '#ffb070'); return; } questEvent({ type: 'trade', op: 'cash' }); log(`The banker cashes your note: ${SF.goldText(r.gold)} gold into your bank.`, '#ffe08a'); snd('loot.coin'); save(); renderPanel(); },
   wd: d => { const it = findU(P.bank, d.u); if (!it) return; const n = bankTakeQty(it, d); if (n === null) return; const r = SF.transfer(P.bank, P.pack, it.uid, n, { cap: cap() }); if (!r.ok) log(r.reason, '#ffb070'); else questEvent({ type: 'trade', op: 'withdraw' }); save(); renderPanel(); },
   tab: d => { PTAB = d.t; renderPanel(true); snd('ui.page'); },
-  buy: d => { const q = mktBuy(P.talkTo, d.id, +d.n, SF.count(P.pack, 'gold')); if (!q.ok) { renderPanel(); return log(q.reason, '#ffb070'); } const p = q.cost; const it = SF.EQ.isGear(d.id) || (SF.WEARABLE(d.id) && !SF.ITEMS[d.id].stack) ? SF.EQ.make(d.id, { origin: 'npc' }) : SF.newItem(d.id, +d.n, SF.ITEMS[d.id].stack ? null : { cond: 100 }); // v0.92: from the keeper's real stock at today's price (src/market.js); v0.68.1: pay first, then check the pack as it will really be (the coins weigh too); both happen or neither does
+  buy: d => { const q = mktBuy(P.talkTo, d.id, +d.n, SF.count(P.pack, 'gold')); if (!q.ok) { renderPanel(); return log(q.reason, '#ffb070'); } const p = q.cost; const it = SF.shopItem(d.id, +d.n); // CRAFT-16a: shop gear and work tools are Poor and shop-made (src/pricing.js); v0.92: from the keeper's real stock at today's price (src/market.js); v0.68.1: pay first, then check the pack as it will really be (the coins weigh too); both happen or neither does
     const pk = P.pack, order = pk.items.slice(), coins = order.filter(i => i.id === 'gold').map(i => [i, i.qty]);
     if (!SF.removeQty(pk, 'gold', p)) { if (q.undo) q.undo(); return log('Not enough gold.', '#ffb070'); }
     const r = SF.addItem(pk, it, cap()); if (!r.ok) { for (const [i, n] of coins) i.qty = n; pk.items.length = 0; pk.items.push(...order); pk.ver++; if (q.undo) q.undo(); return log(r.reason, '#ffb070'); }
@@ -22776,7 +22853,7 @@ const ACT = {
   statlock: d => { const k = d.k; if (!SF.STATS.KEYS.includes(k)) return; const cur = (P.statLocks || SF.STATS.newLocks())[k]; SF.STATS.setLock(P, k, SF.STATS.cycleLock(cur)); save(); eqChanged(); renderPanel(); },
   nrepair: d => { mypRepair(d); renderPanel(); },
   wotake: () => { woTake(); renderPanel(); }, wofill: d => { woFill(d); renderPanel(); },   // work orders (SBX-3, src/workorders-ui.js)
-  sell: d => { const it = findU(P.pack, d.u); if (!it) return; if (it.starter) return log('Merchants do not buy back starter gear.', '#ffb070'); if (SF.ITEMS[it.id].nosell) return log('Merchants will not buy that. Any banker cashes a bank note.', '#ffb070'); if (SF.ITEMS[it.id].deed) return log('Only the architect buys back a house deed (Oswin Marl, Mynoc).', '#ffb070'); /* as online (economy.ts sellPrice): no keeper buys a deed */ const q = mktSell(P.talkTo, it, d.all ? it.qty : 1); if (!q.ok) { say(P.talkTo, q.reason); return log(q.reason, '#ffb070'); } const n = q.qty, g = q.gold; if (q.short) say(P.talkTo, 'That is all I can pay for today.'); it.qty -= n; if (it.qty <= 0) P.pack.items.splice(P.pack.items.indexOf(it), 1); P.pack.ver++; SF.addItem(P.pack, SF.newItem('gold', g)); snd('loot.coin'); questEvent({ type: 'trade', op: 'sell' }); renderPanel(); },
+  sell: d => { const it = findU(P.pack, d.u); if (!it) return; if (it.starter) return log('Merchants do not buy back starter gear.', '#ffb070'); if (SF.ITEMS[it.id].nosell) return log('Merchants will not buy that. Any banker cashes a bank note.', '#ffb070'); if (SF.ITEMS[it.id].deed) return log('Only the architect buys back a house deed (Oswin Marl, Mynoc).', '#ffb070'); if (!SF.npcBuys(it.id)) return log('Merchants will not buy that.', '#ffb070');   /* CRAFT-16a, as online */ /* as online (economy.ts sellPrice): no keeper buys a deed */ const q = mktSell(P.talkTo, it, d.all ? it.qty : 1); if (!q.ok) { say(P.talkTo, q.reason); return log(q.reason, '#ffb070'); } const n = q.qty, g = q.gold; if (q.short) say(P.talkTo, 'That is all I can pay for today.'); it.qty -= n; if (it.qty <= 0) P.pack.items.splice(P.pack.items.indexOf(it), 1); P.pack.ver++; SF.addItem(P.pack, SF.newItem('gold', g)); snd('loot.coin'); questEvent({ type: 'trade', op: 'sell' }); renderPanel(); },
   train: d => { const n = P.talkTo; if (!n || dist(n, P) > 4 || !(SF.SK.TRAINERS[trainerRole(n)] || []).includes(d.k)) return log('Speak to a teacher of that skill.', '#ffb070');
     if (d.t !== undefined) TRUI[d.k] = +d.t;
     const free = P.freeLessons > 0, q = SF.SK.train(P, d.k, SF.count(P.pack, 'gold'), free, trainTo(d.k)); if (!q.ok) { say(n, q.reason); log(q.reason, '#ffb070'); return renderPanel(); }
@@ -30291,7 +30368,7 @@ if (typeof window !== 'undefined' && window.__GM) Object.assign(window.__GM, { i
   };
   return M;
 });
-const SF_RELEASE = {"build":"0.311","protocol":8,"rules":"bf462bda800710c4b42cec377fa73af92aa2293e447caa31fc8ffe22cd96a689"};
+const SF_RELEASE = {"build":"0.311","protocol":8,"rules":"c3523f42abe241366d52fecb951b0ddc8ef8f76a0ccad8e79c7a0378d4576b76"};
 /* ---------- online play (Server Foundation v1): accounts, the online roster and the alpha presence lobby ----------
    The title screen offers Play Offline (the single-player game, saved in this browser, exactly as before) and Play Online.
    Online talks to the Shardfall server on the same origin (server/; docs/server/). It never reads or writes the offline save

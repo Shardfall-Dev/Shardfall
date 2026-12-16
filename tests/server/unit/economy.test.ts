@@ -103,10 +103,11 @@ test('buying is refused for what the shop does not sell, without the gold, beyon
   assert.equal(JSON.stringify(units(a.ch)), before, 'refusals change nothing');
   SF.removeQty(a.ch.pack, 'gold', gold(a.ch.pack));
   assert.match(w.counter('Poor', { op: 'buy', at: k.nid, itemDef: 'bandage' })!, /Not enough gold/);
-  const h = beside(w, 'Laden', 'Harl, smith', trader({ str: 10, dex: 25, int: 45 })); SF.addItem(h.a.ch.pack, SF.newItem('gold', 3000));
-  w.marketOf('realm')!.shelf(h.k.post).s.plate_chest = 40;   // MP-04-01: a smith with plate enough to reach the weight limit
-  let why: string | null = null; for (let i = 0; i < 40 && !why; i++) why = w.counter('Laden', { op: 'buy', at: h.k.nid, itemDef: 'plate_chest' });
-  assert.match(why!, /too heavy/i, 'plate until the weight limit stops it'); assert.ok(SF.containerKg(h.a.ch.pack) <= SF.EQ.capFor(h.a.ch).kg + 1e-9);
+  const h = beside(w, 'Laden', 'Harl, smith', trader({ str: 10, dex: 25, int: 45 })); SF.addItem(h.a.ch.pack, SF.newItem('gold', 8000));
+  w.marketOf('realm')!.shelf(h.k.post).s.ringmail_tunic = 40;   // MP-04-01: a smith with mail enough to reach the weight limit (CRAFT-16a: no shop sells plate)
+  let why: string | null = null; for (let i = 0; i < 40 && !why; i++) why = w.counter('Laden', { op: 'buy', at: h.k.nid, itemDef: 'ringmail_tunic' });
+  assert.match(why!, /too heavy/i, 'mail until the weight limit stops it');
+  assert.match(w.counter('Laden', { op: 'buy', at: h.k.nid, itemDef: 'plate_chest' })!, /not for sale/, 'CRAFT-16a: plate is player-made only'); assert.ok(SF.containerKg(h.a.ch.pack) <= SF.EQ.capFor(h.a.ch).kg + 1e-9);
   assert.ok(!saved.includes('Poor'), 'a refused purchase changes and saves nothing');
 });
 
@@ -123,9 +124,9 @@ test('selling: anything tradeable at 40 % (a worn tool by its uses), never gold 
   const journal = a.ch.pack.items.find((i: any) => i.starter); assert.match(w.counter('Seller', { op: 'sell', at: k.nid, item: journal.sid })!, /starter/);
   const meat = a.ch.pack.items.find((i: any) => i.id === 'cookedmeat'); assert.match(w.counter('Seller', { op: 'sell', at: k.nid, item: meat.sid, qty: meat.qty + 1 })!, /that many/);
   assert.match(w.counter('Seller', { op: 'sell', at: k.nid, item: '99999999-9999-4999-8999-999999999999' })!, /not in your backpack/);
-  const tool = SF.newItem('pickaxe', 1, { cond: 100 }); tool.uses = 25; assert.equal(sellPrice(SF, ECO, tool), Math.max(1, Math.floor(SF.PRICES.pickaxe * .4 * .25)));
+  const tool = SF.newItem('pickaxe', 1, { cond: 100 }); tool.uses = 25; assert.equal(sellPrice(SF, ECO, tool), Math.max(1, Math.floor(SF.basePrice('pickaxe') * .4 * .25)));
   assert.equal(w.counter('Seller', { op: 'open', at: k.nid }), null); const offers = last(out, a, 'counter').offers;
-  assert.equal(offers[meat.sid], Math.max(1, Math.floor(SF.PRICES.cookedmeat * .4))); assert.equal(offers[journal.sid], undefined); assert.equal(offers[coins.sid], undefined);
+  assert.equal(offers[meat.sid], SF.capBuyback('cookedmeat', Math.max(1, Math.floor(SF.basePrice('cookedmeat') * .4))));   // CRAFT-16a: never over the cap assert.equal(offers[journal.sid], undefined); assert.equal(offers[coins.sid], undefined);
 });
 
 test('the bank: deposit, all gold, a worn piece, withdraw within capacity — one account, saved, units conserved', () => {
@@ -203,7 +204,7 @@ test('gold is conserved through the bank and only buying and selling change it, 
   w.counter('Ledger', { op: 'buy', at: s.k.nid, itemDef: 'bandage', qty: 3 }); w.counter('Ledger', { op: 'buy', at: s.k.nid, itemDef: 'cloth', qty: 2 });
   const spent = SF.PRICES.bandage * 3 + SF.PRICES.cloth * 2;
   const band = s.a.ch.pack.items.find((i: any) => i.id === 'bandage'); w.counter('Ledger', { op: 'sell', at: s.k.nid, item: band.sid, qty: 1 });
-  const got = Math.max(1, Math.floor(SF.PRICES.bandage * .4));
+  const got = SF.capBuyback('bandage', Math.max(1, Math.floor(SF.basePrice('bandage') * .4)));
   assert.equal(gold(s.a.ch.pack) + gold(s.a.ch.bank), g0 - spent + got);
 });
 
