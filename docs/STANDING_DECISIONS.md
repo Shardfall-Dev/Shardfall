@@ -175,6 +175,15 @@ Asmax answered, word for word: "Yes make town trades t?profitable".
 - Proof on every change to the numbers: `node --import tsx tools/economy/trade_routes.ts` (exit 0) and the 30-day
   `npm run test:economy -- --sandbox`. Raising what a town pays, the shelf, or the recovery beyond these targets needs the owner.
 
+## Online only from launch, and easy sign-up (owner, 2026-12-16)
+
+- 2026-12-16 22:25 UTC: "Ok, can we implement google login etc? for easy account making. And from now on, once public server is
+  up - no more singeplayer." **From launch the public realm is the only way to play.** The production realm runs with
+  `ONLINE_ONLY=true` (`server/deploy/fly.production.toml`), so the page it serves offers Play Online only; the launch-day site
+  change sends every Play link to the realm and stops publishing the offline game on GitHub Pages. The offline build stays in
+  the repository for tests, CI and trailer capture. Sign-up: email, Google and Discord (Apple needs a paid developer account;
+  off unless the owner asks).
+
 ## Hosting and repository (owner, 2026-12-14 and 2026-12-15)
 
 - 2026-12-14 21:31 UTC, after seeing the private-repository cost (about €200 a month of CI minutes): "Wtf why so expensive
