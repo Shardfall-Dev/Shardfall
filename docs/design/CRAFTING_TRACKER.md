@@ -33,7 +33,7 @@ medium), 22 wiki (Sonnet, low), 23 gate (Opus, medium).
 | CRAFT-05 | Blacksmithing and mining | P0 | 03, 16 | 05a ready | Sonnet | — | 7 weapons without recipes; iron vs coloured smelting skill (CR-QA-006); no cheap high-skill items | every metal weapon/armour craftable; every metal has a job |
 | CRAFT-06 | Tailoring and textiles | P0 | 03, 16 | blocked by 03 | Sonnet | — | no cloth chain | cloth made by players; bags, bedrolls, dye tub |
 | CRAFT-07 | Carpentry, lumber, housing goods | P0 | 03 | blocked by 03 | Sonnet | — | furniture without wood/quality; instruments, doors, signs missing | placeables work in houses online and offline |
-| CRAFT-08 | Tinkering | P0 | 04 | blocked by 04 | Sonnet | — | no tools; bell-shard wall | tools, keys, components; GM without loot-only inputs |
+| CRAFT-08 | Tinkering | P0 | 04 | built (PR on #572, hold) | Sonnet | — | no tools; bell-shard wall | tools, keys, components; GM without loot-only inputs |
 | CRAFT-09 | Alchemy | P0 | 03, 16 | blocked by 03 | Opus balance, Sonnet impl | — | 8 recipes, no families | families in strengths; PvP review signed off |
 | CRAFT-10 | Bowcraft and fletching | P1 | 03 | blocked by 03 | Sonnet | — | no shafts/feathers chain | ammunition affordable; exceptional ammo prestige-only unless reviewed |
 | CRAFT-11 | Inscription and cartography | P1 | 03, 16 | blocked by 03 | Sonnet | — | buy-back arbitrage (CR-EC-02); paper chain missing | scrolls and maps have player uses; no NPC faucet |

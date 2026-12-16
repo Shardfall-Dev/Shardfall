@@ -8219,9 +8219,15 @@
    "inputs": [
     {
      "id": "ironbar",
-     "qty": 3,
+     "qty": 2,
      "failLoss": 1,
      "price": 16
+    },
+    {
+     "id": "gear",
+     "qty": 2,
+     "failLoss": 1,
+     "price": 2
     },
     {
      "id": "ironshard",
@@ -8262,12 +8268,12 @@
    "online": true,
    "offline": true,
    "costs": {
-    "inputsAtList": 50,
-    "expectedPerSuccessGM": 51.38,
+    "inputsAtList": 38,
+    "expectedPerSuccessGM": 39.54,
     "listValueOfOutput": 70,
     "buybackOfOutput": 28,
-    "costOverList": 0.73,
-    "buybackMargin": -23.38
+    "costOverList": 0.56,
+    "buybackMargin": -11.54
    },
    "tested": false
   },
@@ -8292,10 +8298,16 @@
      "price": 16
     },
     {
-     "id": "bellshard",
+     "id": "gear",
+     "qty": 3,
+     "failLoss": 1,
+     "price": 2
+    },
+    {
+     "id": "spring",
      "qty": 1,
      "failLoss": 1,
-     "price": 45
+     "price": 3
     },
     {
      "id": "ironshard",
@@ -8336,12 +8348,12 @@
    "online": true,
    "offline": true,
    "costs": {
-    "inputsAtList": 79,
-    "expectedPerSuccessGM": 97,
+    "inputsAtList": 43,
+    "expectedPerSuccessGM": 49.39,
     "listValueOfOutput": 90,
     "buybackOfOutput": 36,
-    "costOverList": 1.08,
-    "buybackMargin": -61
+    "costOverList": 0.55,
+    "buybackMargin": -13.39
    },
    "tested": false
   },
@@ -8361,19 +8373,25 @@
    "inputs": [
     {
      "id": "ironbar",
-     "qty": 4,
+     "qty": 2,
      "failLoss": 1,
      "price": 16
     },
     {
-     "id": "bellshard",
-     "qty": 2,
+     "id": "gear",
+     "qty": 6,
+     "failLoss": 2,
+     "price": 2
+    },
+    {
+     "id": "spring",
+     "qty": 4,
      "failLoss": 1,
-     "price": 45
+     "price": 3
     },
     {
      "id": "ironshard",
-     "qty": 4,
+     "qty": 2,
      "failLoss": 1,
      "price": 1
     }
@@ -8410,12 +8428,12 @@
    "online": true,
    "offline": true,
    "costs": {
-    "inputsAtList": 158,
-    "expectedPerSuccessGM": 197.22,
+    "inputsAtList": 58,
+    "expectedPerSuccessGM": 73.18,
     "listValueOfOutput": 140,
     "buybackOfOutput": 56,
-    "costOverList": 1.41,
-    "buybackMargin": -141.22
+    "costOverList": 0.52,
+    "buybackMargin": -17.18
    },
    "tested": false
   },
@@ -9250,6 +9268,405 @@
     "buybackOfOutput": 6,
     "costOverList": 0.6,
     "buybackMargin": -3.06
+   },
+   "tested": true
+  },
+  {
+   "id": "tink_gear",
+   "out": "gear",
+   "name": "Gears",
+   "item": "Gear",
+   "skill": "tinkering",
+   "cat": "Components",
+   "itemCat": "fitting",
+   "min": 20,
+   "diff": 45,
+   "station": "bench",
+   "tool": "tongs",
+   "qty": 4,
+   "inputs": [
+    {
+     "id": "ironbar",
+     "qty": 1,
+     "failLoss": 1,
+     "price": 16
+    }
+   ],
+   "prim": "metal",
+   "defMat": "iron",
+   "fixedMat": null,
+   "sec": null,
+   "defSec": null,
+   "materials": [
+    {
+     "mat": "iron",
+     "gate": 0,
+     "diff": 45,
+     "chanceGM": 0.98,
+     "excGM": 0.15
+    },
+    {
+     "mat": "dull_copper",
+     "gate": 40,
+     "diff": 55,
+     "chanceGM": 0.98,
+     "excGM": 0.15
+    },
+    {
+     "mat": "shadow_iron",
+     "gate": 45,
+     "diff": 60,
+     "chanceGM": 0.98,
+     "excGM": 0.15
+    },
+    {
+     "mat": "copper",
+     "gate": 50,
+     "diff": 65,
+     "chanceGM": 0.98,
+     "excGM": 0.15
+    },
+    {
+     "mat": "bronze",
+     "gate": 60,
+     "diff": 75,
+     "chanceGM": 0.86,
+     "excGM": 0.15
+    },
+    {
+     "mat": "golden",
+     "gate": 65,
+     "diff": 80,
+     "chanceGM": 0.8,
+     "excGM": 0.15
+    },
+    {
+     "mat": "agapite",
+     "gate": 75,
+     "diff": 90,
+     "chanceGM": 0.68,
+     "excGM": 0.15
+    },
+    {
+     "mat": "verite",
+     "gate": 85,
+     "diff": 100,
+     "chanceGM": 0.55,
+     "excGM": 0.15
+    },
+    {
+     "mat": "valorite",
+     "gate": 95,
+     "diff": 100,
+     "chanceGM": 0.55,
+     "excGM": 0.15
+    },
+    {
+     "mat": "mithril",
+     "gate": 98,
+     "diff": 100,
+     "chanceGM": 0.55,
+     "excGM": 0.12
+    }
+   ],
+   "secondary": [],
+   "chanceAtMin": 0.28,
+   "chanceGM": 0.98,
+   "quality": true,
+   "excGM": 0.15,
+   "failLossShare": 0.25,
+   "seconds": 1.5,
+   "toolWear": 1,
+   "kg": 0.8,
+   "qualityEffects": {
+    "durMul": 1.1,
+    "protMul": 1.08,
+    "valMul": 1.5
+   },
+   "makersMark": false,
+   "creatorRecorded": false,
+   "stack": true,
+   "npcSoldBy": [],
+   "npcPrice": 2,
+   "npcBuyback": 4,
+   "trade": true,
+   "nosell": false,
+   "insc": null,
+   "online": true,
+   "offline": true,
+   "costs": {
+    "inputsAtList": 16,
+    "expectedPerSuccessGM": 16.33,
+    "listValueOfOutput": 8,
+    "buybackOfOutput": 4,
+    "costOverList": 2.04,
+    "buybackMargin": -12.33
+   },
+   "tested": true
+  },
+  {
+   "id": "tink_spring",
+   "out": "spring",
+   "name": "Springs",
+   "item": "Spring",
+   "skill": "tinkering",
+   "cat": "Components",
+   "itemCat": "fitting",
+   "min": 35,
+   "diff": 60,
+   "station": "bench",
+   "tool": "tongs",
+   "qty": 4,
+   "inputs": [
+    {
+     "id": "ironbar",
+     "qty": 1,
+     "failLoss": 1,
+     "price": 16
+    }
+   ],
+   "prim": "metal",
+   "defMat": "iron",
+   "fixedMat": null,
+   "sec": null,
+   "defSec": null,
+   "materials": [
+    {
+     "mat": "iron",
+     "gate": 0,
+     "diff": 60,
+     "chanceGM": 0.98,
+     "excGM": 0.15
+    },
+    {
+     "mat": "dull_copper",
+     "gate": 40,
+     "diff": 60,
+     "chanceGM": 0.98,
+     "excGM": 0.15
+    },
+    {
+     "mat": "shadow_iron",
+     "gate": 45,
+     "diff": 60,
+     "chanceGM": 0.98,
+     "excGM": 0.15
+    },
+    {
+     "mat": "copper",
+     "gate": 50,
+     "diff": 65,
+     "chanceGM": 0.98,
+     "excGM": 0.15
+    },
+    {
+     "mat": "bronze",
+     "gate": 60,
+     "diff": 75,
+     "chanceGM": 0.86,
+     "excGM": 0.15
+    },
+    {
+     "mat": "golden",
+     "gate": 65,
+     "diff": 80,
+     "chanceGM": 0.8,
+     "excGM": 0.15
+    },
+    {
+     "mat": "agapite",
+     "gate": 75,
+     "diff": 90,
+     "chanceGM": 0.68,
+     "excGM": 0.15
+    },
+    {
+     "mat": "verite",
+     "gate": 85,
+     "diff": 100,
+     "chanceGM": 0.55,
+     "excGM": 0.15
+    },
+    {
+     "mat": "valorite",
+     "gate": 95,
+     "diff": 100,
+     "chanceGM": 0.55,
+     "excGM": 0.15
+    },
+    {
+     "mat": "mithril",
+     "gate": 98,
+     "diff": 100,
+     "chanceGM": 0.55,
+     "excGM": 0.12
+    }
+   ],
+   "secondary": [],
+   "chanceAtMin": 0.27,
+   "chanceGM": 0.98,
+   "quality": true,
+   "excGM": 0.15,
+   "failLossShare": 0.25,
+   "seconds": 1.5,
+   "toolWear": 1,
+   "kg": 0.4,
+   "qualityEffects": {
+    "durMul": 1.1,
+    "protMul": 1.08,
+    "valMul": 1.5
+   },
+   "makersMark": false,
+   "creatorRecorded": false,
+   "stack": true,
+   "npcSoldBy": [],
+   "npcPrice": 3,
+   "npcBuyback": 4,
+   "trade": true,
+   "nosell": false,
+   "insc": null,
+   "online": true,
+   "offline": true,
+   "costs": {
+    "inputsAtList": 16,
+    "expectedPerSuccessGM": 16.33,
+    "listValueOfOutput": 12,
+    "buybackOfOutput": 4,
+    "costOverList": 1.36,
+    "buybackMargin": -12.33
+   },
+   "tested": false
+  },
+  {
+   "id": "tink_hinges",
+   "out": "hinge",
+   "name": "Hinges",
+   "item": "Hinge",
+   "skill": "tinkering",
+   "cat": "Components",
+   "itemCat": "fitting",
+   "min": 10,
+   "diff": 35,
+   "station": "bench",
+   "tool": "tongs",
+   "qty": 4,
+   "inputs": [
+    {
+     "id": "ironbar",
+     "qty": 1,
+     "failLoss": 1,
+     "price": 16
+    }
+   ],
+   "prim": "metal",
+   "defMat": "iron",
+   "fixedMat": null,
+   "sec": null,
+   "defSec": null,
+   "materials": [
+    {
+     "mat": "iron",
+     "gate": 0,
+     "diff": 35,
+     "chanceGM": 0.98,
+     "excGM": 0.15
+    },
+    {
+     "mat": "dull_copper",
+     "gate": 40,
+     "diff": 55,
+     "chanceGM": 0.98,
+     "excGM": 0.15
+    },
+    {
+     "mat": "shadow_iron",
+     "gate": 45,
+     "diff": 60,
+     "chanceGM": 0.98,
+     "excGM": 0.15
+    },
+    {
+     "mat": "copper",
+     "gate": 50,
+     "diff": 65,
+     "chanceGM": 0.98,
+     "excGM": 0.15
+    },
+    {
+     "mat": "bronze",
+     "gate": 60,
+     "diff": 75,
+     "chanceGM": 0.86,
+     "excGM": 0.15
+    },
+    {
+     "mat": "golden",
+     "gate": 65,
+     "diff": 80,
+     "chanceGM": 0.8,
+     "excGM": 0.15
+    },
+    {
+     "mat": "agapite",
+     "gate": 75,
+     "diff": 90,
+     "chanceGM": 0.68,
+     "excGM": 0.15
+    },
+    {
+     "mat": "verite",
+     "gate": 85,
+     "diff": 100,
+     "chanceGM": 0.55,
+     "excGM": 0.15
+    },
+    {
+     "mat": "valorite",
+     "gate": 95,
+     "diff": 100,
+     "chanceGM": 0.55,
+     "excGM": 0.15
+    },
+    {
+     "mat": "mithril",
+     "gate": 98,
+     "diff": 100,
+     "chanceGM": 0.55,
+     "excGM": 0.12
+    }
+   ],
+   "secondary": [],
+   "chanceAtMin": 0.28,
+   "chanceGM": 0.98,
+   "quality": true,
+   "excGM": 0.15,
+   "failLossShare": 0.25,
+   "seconds": 1.5,
+   "toolWear": 1,
+   "kg": 1.2,
+   "qualityEffects": {
+    "durMul": 1.1,
+    "protMul": 1.08,
+    "valMul": 1.5
+   },
+   "makersMark": false,
+   "creatorRecorded": false,
+   "stack": true,
+   "npcSoldBy": [],
+   "npcPrice": 4,
+   "npcBuyback": 4,
+   "trade": true,
+   "nosell": false,
+   "insc": null,
+   "online": true,
+   "offline": true,
+   "costs": {
+    "inputsAtList": 16,
+    "expectedPerSuccessGM": 16.33,
+    "listValueOfOutput": 16,
+    "buybackOfOutput": 4,
+    "costOverList": 1.02,
+    "buybackMargin": -12.33
    },
    "tested": true
   },
