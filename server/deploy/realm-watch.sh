@@ -10,11 +10,12 @@ notify() {  # text
   jq -nc --arg c "$1" '{content:$c}' | curl -sS -m 10 -H 'content-type: application/json' -d @- "$OPS_ALERT_WEBHOOK" >/dev/null || true
 }
 
-get() {  # url → body to stdout, status in $code; 3 tries
+code=000; body=''
+get() {  # url → $body and $code (not in a subshell, so both survive); 3 tries
   local i; for i in 1 2 3; do
-    code=$(curl -sS -m 10 -o /tmp/body -w '%{http_code}' "$1" 2>/dev/null) || code=000
+    : > /tmp/body; code=$(curl -sS -m 10 -o /tmp/body -w '%{http_code}' "$1" 2>/dev/null) || code=000
     [ "$code" = 200 ] && break; sleep 5
-  done; cat /tmp/body 2>/dev/null || true
+  done; body="$(cat /tmp/body 2>/dev/null || true)"
 }
 
 prom() {  # promql → last value of the first series (empty if none)
@@ -26,9 +27,9 @@ prom() {  # promql → last value of the first series (empty if none)
 IFS=',' read -ra realms <<< "$WATCH_REALMS"
 for entry in "${realms[@]}"; do
   name="${entry%%=*}"; url="${entry#*=}"; problems=()
-  health="$(get "$url/api/health")"; hcode=$code
+  get "$url/api/health"; health="$body"; hcode=$code
   if [ "$hcode" != 200 ]; then problems+=("/api/health answered $hcode: $(echo "$health" | head -c 200)"); fi
-  ready="$(get "$url/api/ready")"; rcode=$code
+  get "$url/api/ready"; ready="$body"; rcode=$code
   if [ "$rcode" != 200 ]; then problems+=("/api/ready answered $rcode: $(echo "$ready" | jq -c '{db,auth,saving}' 2>/dev/null | head -c 200)"); fi
   errs=$(echo "$health" | jq -r '.errors // 0' 2>/dev/null || echo 0)
   players=$(echo "$ready" | jq -r '.realtime.inWorld // "?"' 2>/dev/null || echo '?')
