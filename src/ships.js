@@ -48,7 +48,7 @@ function shipwrightPanel() {
   const n = P.talkTo; if (!npcAvail(n) || dist(n, P) > 4) return null;
   const gold = SF.count(P.pack, 'gold'), bank = SF.count(P.bank, 'gold');
   let h = `<p class="note">“A hull of Kingswood oak, pitched in Vespar. Place her from the deed on open water beside a pier or the shore. You get two keys: one in your pack, one at the bank. Use her or lose her: a ship left idle ${SHX.DECAY_DAYS} days sinks.”</p><div class="note">${gold} gold in your pack · ${bank} in the bank</div>`;
-  for (const [id, k] of Object.entries(SHX.KINDS)) h += `<div class="row"><span class="nm">${esc(k.n)} deed<br><span class="note">${k.L} × ${k.B} paces · hold ${k.hold.slots} stacks, ${k.hold.kg} stones</span></span><span class="v">${k.price} g</span>${btn('shipbuy', 'Buy', { k: id })}</div>`;
+  for (const [id, k] of Object.entries(SHX.KINDS)) h += `<div class="row"><span class="nm">${esc(k.n)} deed<br><span class="note">${k.L} × ${k.B} paces · hold ${k.hold.slots} stacks, ${k.hold.kg * SF.WU} wt</span></span><span class="v">${k.price} g</span>${btn('shipbuy', 'Buy', { k: id })}</div>`;
   const deeds = P.pack.items.filter(it => SHX.kindOfDeed(it.id));
   if (deeds.length) h += '<p class="note">Deeds you carry (bought back for ' + Math.round(SHX.BUY_BACK * 100) + ' %):</p>' + deeds.map(it => { const k = SHX.kind(SHX.kindOfDeed(it.id)); return `<div class="row"><span class="nm">${esc(SF.itemName(it))}</span><span class="v">${Math.floor(k.price * SHX.BUY_BACK)} g</span>${btn('shipsell', 'Sell', { u: it.uid })}</div>`; }).join('');
   return ['Kingsway Shipwrights', h];
@@ -181,18 +181,24 @@ function shipHoldOk() { const s = shipById(SHIPV.open); if (!s || P.ship !== s.i
 function shipHoldPanel() {
   const s = shipHoldOk(); if (!s) return null; const k = SHX.kind(s.kind), c = s.hold;
   if (ONW && !s.holdSeen) return [s.name + ' · hold', '<p class="note">Opening the hold…</p>'];
-  let h = `<div class="note">${c.items.length} of ${k.hold.slots} stacks · ${Math.round(SF.containerKg(c))} of ${k.hold.kg} stones · carrying ${typeof carriedText === 'function' ? carriedText() : ''}</div>`;
-  h += c.items.length ? c.items.map(it => `<div class="row"><span class="nm">${esc(SF.itemName(it))}${it.qty > 1 ? ' ×' + it.qty : ''}</span>${btn('shiptake', 'Take', { u: it.uid })}</div>`).join('') : '<p class="note">The hold is empty.</p>';
+  /* QA v0.311: the hold in the same weight units as the backpack (stones × SF.WU), and Take / Stow a part (what fits, by default) as
+     well as the whole stack, so a merged cargo comes ashore in legal trips and the ship can be dry-docked (old saves too) */
+  const wt = v => (v * SF.WU).toFixed(1), hc = k.hold;
+  let h = `<div class="note">${c.items.length} of ${hc.slots} stacks · ${wt(SF.containerKg(c))} of ${wt(hc.kg)} wt · you carry ${typeof carriedText === 'function' ? carriedText() : ''}</div>`;
+  const row = (it, act, verb, fit, label) => `<div class="row"><span class="nm">${esc(SF.itemName(it))}${it.qty > 1 ? ' ×' + it.qty : ''}</span><span class="v">${wt(SF.itemKg(it))} wt</span>${partField(act, it, fit, label) ? partField(act, it, fit, label) + btn(act, verb, { u: it.uid, part: 1 }) + btn(act, verb + ' all', { u: it.uid }) : btn(act, verb, { u: it.uid })}</div>`;
+  h += c.items.length ? c.items.map(it => row(it, 'shiptake', 'Take', SF.fitQty(P.pack, it, SF.EQ.capFor(P)), 'How many to take')).join('') : '<p class="note">The hold is empty.</p>';
   const mine = P.pack.items.filter(it => it.id !== 'gold' || it.qty > 0);
-  h += '<p class="note">Stow from your pack:</p>' + mine.map(it => `<div class="row"><span class="nm">${esc(SF.itemName(it))}${it.qty > 1 ? ' ×' + it.qty : ''}</span>${btn('shipstow', 'Stow', { u: it.uid })}</div>`).join('');
+  h += '<p class="note">Stow from your pack:</p>' + mine.map(it => row(it, 'shipstow', 'Stow', SF.fitQty(c, it, hc), 'How many to stow')).join('');
   return [s.name + ' · hold', h];
 }
-function shipTake(u) { const s = shipHoldOk(); if (!s) return renderPanel();
-  if (ONW) { const it = s.hold.items.find(i => i.uid === +u); if (it && it.sid) owSend('item', { op: 'take', from: s.nid, item: it.sid }); return; }
-  const r = SF.EQ.pickupItem(P, s.hold, { uid: +u }); if (!r.ok) log(r.reason, '#ffb070'); renderPanel(); save(); }
-function shipStow(u) { const s = shipHoldOk(); if (!s) return renderPanel(); const it = findU(P.pack, u); if (!it) return; if (Object.values(P.equip || {}).includes(it)) return;
-  if (ONW) { if (it.sid) owSend('item', { op: 'stow', item: it.sid, from: s.nid }); try { sndAt('loot.rummage', P); } catch (e) { } return; }
-  const r = SF.transfer(P.pack, s.hold, +u, undefined, { cap: SHX.kind(s.kind).hold }); if (!r.ok) log(r.reason === 'too heavy to carry' ? 'The hold cannot take that much weight.' : r.reason, '#ffb070'); renderPanel(); save(); }
+function shipTake(u, d) { const s = shipHoldOk(); if (!s) return renderPanel(); const it = s.hold.items.find(i => i.uid === +u); if (!it) { log('That is gone.', '#ffb070'); return renderPanel(); }
+  const q = partQty('shiptake', it, d); if (q === null) return renderPanel();
+  if (ONW) { if (it.sid) owSend('item', Object.assign({ op: 'take', from: s.nid, item: it.sid }, q === undefined ? {} : { qty: q })); return; }
+  const r = SF.EQ.pickupItem(P, s.hold, { uid: +u, qty: q }); if (!r.ok) log(cap1(r.reason) + '.', '#ffb070'); renderPanel(); save(); }
+function shipStow(u, d) { const s = shipHoldOk(); if (!s) return renderPanel(); const it = findU(P.pack, u); if (!it) return; if (Object.values(P.equip || {}).includes(it)) return;
+  const q = partQty('shipstow', it, d); if (q === null) return renderPanel();
+  if (ONW) { if (it.sid) owSend('item', Object.assign({ op: 'stow', item: it.sid, from: s.nid }, q === undefined ? {} : { qty: q })); try { sndAt('loot.rummage', P); } catch (e) { } return; }
+  const r = SF.transfer(P.pack, s.hold, +u, q, { cap: SHX.kind(s.kind).hold }); if (!r.ok) log(r.reason === 'too heavy to carry' ? 'The hold cannot take that much weight.' : cap1(r.reason) + '.', '#ffb070'); renderPanel(); save(); }
 
 /* ---- dry dock: the key holder turns an empty, anchored ship back into its deed from beside a pier or the shore ---- */
 function shipDryDock(s) {
@@ -340,7 +346,7 @@ function shipsLoad(rows) {
 /* ---- panels and buttons ---- */
 function shipsUi() {
   Object.assign(PANELS, { shipwright: shipwrightPanel, shiphold: shipHoldPanel });
-  Object.assign(ACT, { ship: d => shipCmd(d), shipbuy: d => shipBuy(d.k), shipsell: d => shipSell(+d.u), shiptake: d => shipTake(d.u), shipstow: d => shipStow(d.u) });
+  Object.assign(ACT, { ship: d => shipCmd(d), shipbuy: d => shipBuy(d.k), shipsell: d => shipSell(+d.u), shiptake: d => shipTake(d.u, d), shipstow: d => shipStow(d.u, d) });
 }
 shipsUi();
 if (typeof window !== 'undefined') window.__SHIPS = { V: SHIPV, S: SHX, place: (u, pt) => shipPlace(u, pt), heard: t => shipHeard(t), board: s => shipBoard(s), leave: s => shipLeave(s), cmd: c => shipCmd({ c }), tick: dt => shipsTick(dt), sea: () => shipSea(), dock: s => shipDryDock(s) };   // test hook
@@ -406,7 +412,7 @@ function shipOnPlace(u, pt) {
 function shipOnWrightPanel() {
   const c = ONW && ONW.counter, n = P.talkTo, v = c && c.kind === 'ship' && c.ship; if (!v || !n || n.nid !== c.nid) return null;
   let h = `<p class="note">“A hull of Kingswood oak, pitched in Vespar. Place her from the deed on open water beside a pier or the shore. You get two keys: one in your pack, one at the bank. Use her or lose her: a ship left idle ${v.decayDays} days sinks.”</p><div class="note">${v.gold} gold in your pack · ${v.bank} in the bank</div>`;
-  for (const k of v.kinds || []) { const kid = SHX.kindOfDeed(k.itemDef); if (!kid) continue; h += `<div class="row"><span class="nm">${esc(k.n)} deed<br><span class="note">${k.L} × ${k.B} paces · hold ${k.hold.slots} stacks, ${k.hold.kg} stones</span></span><span class="v">${k.price} g</span>${btn('shipbuy', 'Buy', { k: kid })}</div>`; }
+  for (const k of v.kinds || []) { const kid = SHX.kindOfDeed(k.itemDef); if (!kid) continue; h += `<div class="row"><span class="nm">${esc(k.n)} deed<br><span class="note">${k.L} × ${k.B} paces · hold ${k.hold.slots} stacks, ${k.hold.kg * SF.WU} wt</span></span><span class="v">${k.price} g</span>${btn('shipbuy', 'Buy', { k: kid })}</div>`; }
   const deeds = P.pack.items.filter(it => SHX.kindOfDeed(it.id));
   if (deeds.length) h += '<p class="note">Deeds you carry (bought back for ' + Math.round(v.buyBack * 100) + ' %):</p>' + deeds.map(it => { const k = SHX.kind(SHX.kindOfDeed(it.id)); return `<div class="row"><span class="nm">${esc(SF.itemName(it))}</span><span class="v">${Math.floor(k.price * v.buyBack)} g</span>${btn('shipsell', 'Sell', { u: it.uid })}</div>`; }).join('');
   return ['Kingsway Shipwrights', h];

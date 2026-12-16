@@ -233,7 +233,7 @@ body.online #panel{top:calc(50% + 26px);max-height:min(88vh,calc(100vh - 76px))}
 /* MP-08h-03: the House sign button by a house's door (carved wood, above the bottom bar, never over the HUD's middle) */
 #hssign,#hosign{position:fixed;left:50%;bottom:max(96px,calc(env(safe-area-inset-bottom) + 96px));transform:translateX(-50%);z-index:40;min-height:36px;max-width:min(320px,calc(100vw - 24px));overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 body:has(#panel:not([hidden])) #hssign,body:has(#panel:not([hidden])) #hosign{display:none}   /* QA-434 W4: the House sign button sat over an open window (the vendor's Collect button) */
-@media (max-height:520px){body:has(#panel:not([hidden])) #shipbar{display:none}}   /* QA-434 W4: on a landscape phone the helm bar lay over the open hold window; it returns when the window closes */
+@media (max-height:520px){body:has(#panel:not([hidden])) #shipbar{display:none!important}}   /* QA-434 W4: on a landscape phone the helm bar lay over the open hold window; it returns when the window closes. QA v0.311: !important, since the bar sets display:flex inline */
 #hsbar[hidden]{display:none}   /* the id rule's display:flex would otherwise keep the bar up after Cancel or Place */
 @media (pointer:coarse){#hsbar .hsb button,#hsbar .hsh button{min-height:40px;min-width:40px}}
 @media (max-height:520px){#hsbar{top:auto;bottom:max(8px,env(safe-area-inset-bottom));left:calc(env(safe-area-inset-left) + 70px);right:calc(env(safe-area-inset-right) + 214px);transform:none;flex-direction:row;flex-wrap:wrap;justify-content:center;gap:2px 10px;padding:4px 10px}#hsbar .hsb button{padding:4px 10px;min-height:40px}#hsbar .hsh button{min-height:40px;min-width:40px}#hsbar .hsm{max-width:none;flex:1 1 100%}}   /* phones held sideways (QA-434 W3): the bar was at the top, over the online bar; it now sits low, between the Say button and the action buttons, so the house preview ahead of you stays in sight */
@@ -1288,6 +1288,20 @@ SF.transfer = (from, to, uid, qty, opt) => {
   if (!r.ok) return r;
   if (moving === it) { from.items.splice(idx, 1); } else { it.qty -= qty; }
   from.ver++; return { ok: true, qty };
+};
+
+/* QA v0.311 P1: how many units of stack `it` addItem would take into `to` under `cap` (no cap: the whole stack). The pack window,
+   the ship's hold and the bank offer this as the default part to move, so a merged load too heavy to lift at once comes out in
+   legal trips. 0 when nothing fits: no free slot for a new stack, or not even one unit's weight. */
+SF.fitQty = (to, it, cap) => {
+  if (!it || !SF.ITEMS[it.id] || !SF.validQty(it.qty)) return 0;
+  if (!cap) return it.qty;
+  const ex = to.items.find(o => o !== it && SF.canStack(o, it));
+  if (!ex && to.items.length >= cap.slots) return 0;
+  const unit = SF.ITEMS[it.id].kg, nest = it.items ? SF.containerKg(it) : 0, room = cap.kg - SF.containerKg(to) - nest + 1e-9;
+  if (!SF.ITEMS[it.id].stack) return room >= unit * it.qty ? it.qty : 0;
+  if (!(unit > 0)) return room >= 0 ? it.qty : 0;
+  return Math.max(0, Math.min(it.qty, Math.floor(room / unit)));
 };
 
 /* death transaction (§4): all tradeable carried items + equipment move into one corpse; protected stays. */
@@ -22812,6 +22826,19 @@ function bankTakeQty(it, d) {
   if (!(n >= 1 && n <= it.qty)) { log('Take between 1 and ' + it.qty + '.', '#ffb070'); return null; }
   return n;
 }
+/* QA v0.311 P1: the same part-of-a-stack control for a pack animal's pack and a ship's hold: a number field (<pfx>-<uid>) set to what
+   fits where it goes, a button that moves that many (data-part) and one for the whole stack. A merged load too heavy to lift at once
+   then comes out in legal trips, on old saves too. partQty: undefined = the whole stack, null (and a word in the log) = nonsense */
+function partField(pfx, it, fit, label) {
+  if (!(it.qty > 1 && SF.ITEMS[it.id].stack)) return '';
+  return `<input id="${pfx}-${it.uid}" type="number" inputmode="numeric" min="1" max="${it.qty}" step="1" value="${Math.max(1, Math.min(it.qty, fit))}" style="width:4.6em" aria-label="${esc(label)}">`;
+}
+function partQty(pfx, it, d) {
+  if (!d || !d.part) return undefined;
+  const el = document.getElementById(pfx + '-' + it.uid), n = el ? Math.floor(+el.value) : NaN;
+  if (!(n >= 1 && n <= it.qty)) { log('Choose between 1 and ' + it.qty + '.', '#ffb070'); return null; }
+  return n;
+}
 function noteRow() {
   const have = SF.count(P.bank, 'gold'), mx = Math.min(SF.NOTE.MAX, have);
   if (mx < SF.NOTE.MIN) return `<p class="note">Bank notes: a banker writes a note for ${SF.goldText(SF.NOTE.MIN)} to ${SF.goldText(SF.NOTE.MAX)} gold from your bank; any banker cashes it back. Your bank needs ${SF.goldText(SF.NOTE.MIN)} gold first.</p>`;
@@ -25649,17 +25676,20 @@ function packPanel() {
   const c = packOf(e), kg = SF.containerKg(c), cap = SF.SK.packKg(e.type), far = dist(e, P) > SF.SK.PACK_REACH + .3, wt = v => (v * SF.WU).toFixed(1);
   let h = `<div class="note">${wt(kg)} of ${wt(cap)} wt · you carry ${carriedText()}</div>`;
   if (far) h += '<p class="note" style="color:#ffb070">Out of reach: move within ' + SF.SK.PACK_REACH + ' m.</p>';
-  h += '<div class="sec">In its pack</div>' + (c.items.map(it => `<div class="row">${rowIcon(it)}<span class="nm">${esc(SF.itemName(it))}${it.qty > 1 ? ' ×' + it.qty : ''}</span><span class="v">${wt(SF.itemKg(it))} wt</span>${far ? '' : btn('beasttake', 'Take', { u: it.uid })}</div>`).join('') || '<p class="note">Empty.</p>');
+  /* QA v0.311 P1: Take / Load a part (what fits, by default) as well as the whole stack, so a merged load comes off in trips */
+  const row = (it, act, verb, fit, label) => `<div class="row">${rowIcon(it)}<span class="nm">${esc(SF.itemName(it))}${it.qty > 1 ? ' ×' + it.qty : ''}</span><span class="v">${wt(SF.itemKg(it))} wt</span>${far ? '' : (partField(act, it, fit, label) ? partField(act, it, fit, label) + btn(act, verb, { u: it.uid, part: 1 }) + btn(act, verb + ' all', { u: it.uid }) : btn(act, verb, { u: it.uid }))}</div>`;
+  h += '<div class="sec">In its pack</div>' + (c.items.map(it => row(it, 'beasttake', 'Take', SF.fitQty(P.pack, it, SF.EQ.capFor(P)), 'How many to take')).join('') || '<p class="note">Empty.</p>');
   const mine = P.pack.items.filter(it => !SF.SK.packLoadRefusal(it, null));
-  h += '<div class="sec">Your backpack</div>' + (mine.map(it => `<div class="row">${rowIcon(it)}<span class="nm">${esc(SF.itemName(it))}${it.qty > 1 ? ' ×' + it.qty : ''}</span><span class="v">${wt(SF.itemKg(it))} wt</span>${far ? '' : btn('beastput', 'Load', { u: it.uid })}</div>`).join('') || '<p class="note">Nothing to load.</p>');
+  h += '<div class="sec">Your backpack</div>' + (mine.map(it => row(it, 'beastput', 'Load', SF.fitQty(c, it, packCap(e)), 'How many to load')).join('') || '<p class="note">Nothing to load.</p>');
   return [cap1(e.name) + '’s pack', h];
 }
 function packMove(d, load) {
   const e = PACKUI; if (!e || e.gone || !isPackBeast(e)) { closePanel(); return; }
   if (!inReach(e, SF.SK.PACK_REACH + .3)) return renderPanel();
-  const c = packOf(e), u = +d.u;
-  if (load) { const it = P.pack.items.find(i => i.uid === u), no = SF.SK.packLoadRefusal(it, c.items); if (no) { log(no, '#ffb070'); return renderPanel(); } }
-  const r = load ? SF.transfer(P.pack, c, u, undefined, { cap: packCap(e) }) : SF.transfer(c, P.pack, u, undefined, { cap: cap() });
+  const c = packOf(e), u = +d.u, it = (load ? P.pack : c).items.find(i => i.uid === u); if (!it) { log('That item is gone.', '#ffb070'); return renderPanel(); }
+  const q = partQty(load ? 'beastput' : 'beasttake', it, d); if (q === null) return renderPanel();
+  if (load) { const no = SF.SK.packLoadRefusal(it, c.items); if (no) { log(no, '#ffb070'); return renderPanel(); } }
+  const r = load ? SF.transfer(P.pack, c, u, q, { cap: packCap(e) }) : SF.transfer(c, P.pack, u, q, { cap: cap() });
   if (!r.ok) log(cap1(load ? r.reason.replace('to carry', 'for it to carry') : r.reason) + '.', '#ffb070'); else { try { snd('ui.page'); } catch (x) { } save(); }
   renderPanel();
 }
@@ -26148,7 +26178,7 @@ function shipwrightPanel() {
   const n = P.talkTo; if (!npcAvail(n) || dist(n, P) > 4) return null;
   const gold = SF.count(P.pack, 'gold'), bank = SF.count(P.bank, 'gold');
   let h = `<p class="note">“A hull of Kingswood oak, pitched in Vespar. Place her from the deed on open water beside a pier or the shore. You get two keys: one in your pack, one at the bank. Use her or lose her: a ship left idle ${SHX.DECAY_DAYS} days sinks.”</p><div class="note">${gold} gold in your pack · ${bank} in the bank</div>`;
-  for (const [id, k] of Object.entries(SHX.KINDS)) h += `<div class="row"><span class="nm">${esc(k.n)} deed<br><span class="note">${k.L} × ${k.B} paces · hold ${k.hold.slots} stacks, ${k.hold.kg} stones</span></span><span class="v">${k.price} g</span>${btn('shipbuy', 'Buy', { k: id })}</div>`;
+  for (const [id, k] of Object.entries(SHX.KINDS)) h += `<div class="row"><span class="nm">${esc(k.n)} deed<br><span class="note">${k.L} × ${k.B} paces · hold ${k.hold.slots} stacks, ${k.hold.kg * SF.WU} wt</span></span><span class="v">${k.price} g</span>${btn('shipbuy', 'Buy', { k: id })}</div>`;
   const deeds = P.pack.items.filter(it => SHX.kindOfDeed(it.id));
   if (deeds.length) h += '<p class="note">Deeds you carry (bought back for ' + Math.round(SHX.BUY_BACK * 100) + ' %):</p>' + deeds.map(it => { const k = SHX.kind(SHX.kindOfDeed(it.id)); return `<div class="row"><span class="nm">${esc(SF.itemName(it))}</span><span class="v">${Math.floor(k.price * SHX.BUY_BACK)} g</span>${btn('shipsell', 'Sell', { u: it.uid })}</div>`; }).join('');
   return ['Kingsway Shipwrights', h];
@@ -26281,18 +26311,24 @@ function shipHoldOk() { const s = shipById(SHIPV.open); if (!s || P.ship !== s.i
 function shipHoldPanel() {
   const s = shipHoldOk(); if (!s) return null; const k = SHX.kind(s.kind), c = s.hold;
   if (ONW && !s.holdSeen) return [s.name + ' · hold', '<p class="note">Opening the hold…</p>'];
-  let h = `<div class="note">${c.items.length} of ${k.hold.slots} stacks · ${Math.round(SF.containerKg(c))} of ${k.hold.kg} stones · carrying ${typeof carriedText === 'function' ? carriedText() : ''}</div>`;
-  h += c.items.length ? c.items.map(it => `<div class="row"><span class="nm">${esc(SF.itemName(it))}${it.qty > 1 ? ' ×' + it.qty : ''}</span>${btn('shiptake', 'Take', { u: it.uid })}</div>`).join('') : '<p class="note">The hold is empty.</p>';
+  /* QA v0.311: the hold in the same weight units as the backpack (stones × SF.WU), and Take / Stow a part (what fits, by default) as
+     well as the whole stack, so a merged cargo comes ashore in legal trips and the ship can be dry-docked (old saves too) */
+  const wt = v => (v * SF.WU).toFixed(1), hc = k.hold;
+  let h = `<div class="note">${c.items.length} of ${hc.slots} stacks · ${wt(SF.containerKg(c))} of ${wt(hc.kg)} wt · you carry ${typeof carriedText === 'function' ? carriedText() : ''}</div>`;
+  const row = (it, act, verb, fit, label) => `<div class="row"><span class="nm">${esc(SF.itemName(it))}${it.qty > 1 ? ' ×' + it.qty : ''}</span><span class="v">${wt(SF.itemKg(it))} wt</span>${partField(act, it, fit, label) ? partField(act, it, fit, label) + btn(act, verb, { u: it.uid, part: 1 }) + btn(act, verb + ' all', { u: it.uid }) : btn(act, verb, { u: it.uid })}</div>`;
+  h += c.items.length ? c.items.map(it => row(it, 'shiptake', 'Take', SF.fitQty(P.pack, it, SF.EQ.capFor(P)), 'How many to take')).join('') : '<p class="note">The hold is empty.</p>';
   const mine = P.pack.items.filter(it => it.id !== 'gold' || it.qty > 0);
-  h += '<p class="note">Stow from your pack:</p>' + mine.map(it => `<div class="row"><span class="nm">${esc(SF.itemName(it))}${it.qty > 1 ? ' ×' + it.qty : ''}</span>${btn('shipstow', 'Stow', { u: it.uid })}</div>`).join('');
+  h += '<p class="note">Stow from your pack:</p>' + mine.map(it => row(it, 'shipstow', 'Stow', SF.fitQty(c, it, hc), 'How many to stow')).join('');
   return [s.name + ' · hold', h];
 }
-function shipTake(u) { const s = shipHoldOk(); if (!s) return renderPanel();
-  if (ONW) { const it = s.hold.items.find(i => i.uid === +u); if (it && it.sid) owSend('item', { op: 'take', from: s.nid, item: it.sid }); return; }
-  const r = SF.EQ.pickupItem(P, s.hold, { uid: +u }); if (!r.ok) log(r.reason, '#ffb070'); renderPanel(); save(); }
-function shipStow(u) { const s = shipHoldOk(); if (!s) return renderPanel(); const it = findU(P.pack, u); if (!it) return; if (Object.values(P.equip || {}).includes(it)) return;
-  if (ONW) { if (it.sid) owSend('item', { op: 'stow', item: it.sid, from: s.nid }); try { sndAt('loot.rummage', P); } catch (e) { } return; }
-  const r = SF.transfer(P.pack, s.hold, +u, undefined, { cap: SHX.kind(s.kind).hold }); if (!r.ok) log(r.reason === 'too heavy to carry' ? 'The hold cannot take that much weight.' : r.reason, '#ffb070'); renderPanel(); save(); }
+function shipTake(u, d) { const s = shipHoldOk(); if (!s) return renderPanel(); const it = s.hold.items.find(i => i.uid === +u); if (!it) { log('That is gone.', '#ffb070'); return renderPanel(); }
+  const q = partQty('shiptake', it, d); if (q === null) return renderPanel();
+  if (ONW) { if (it.sid) owSend('item', Object.assign({ op: 'take', from: s.nid, item: it.sid }, q === undefined ? {} : { qty: q })); return; }
+  const r = SF.EQ.pickupItem(P, s.hold, { uid: +u, qty: q }); if (!r.ok) log(cap1(r.reason) + '.', '#ffb070'); renderPanel(); save(); }
+function shipStow(u, d) { const s = shipHoldOk(); if (!s) return renderPanel(); const it = findU(P.pack, u); if (!it) return; if (Object.values(P.equip || {}).includes(it)) return;
+  const q = partQty('shipstow', it, d); if (q === null) return renderPanel();
+  if (ONW) { if (it.sid) owSend('item', Object.assign({ op: 'stow', item: it.sid, from: s.nid }, q === undefined ? {} : { qty: q })); try { sndAt('loot.rummage', P); } catch (e) { } return; }
+  const r = SF.transfer(P.pack, s.hold, +u, q, { cap: SHX.kind(s.kind).hold }); if (!r.ok) log(r.reason === 'too heavy to carry' ? 'The hold cannot take that much weight.' : cap1(r.reason) + '.', '#ffb070'); renderPanel(); save(); }
 
 /* ---- dry dock: the key holder turns an empty, anchored ship back into its deed from beside a pier or the shore ---- */
 function shipDryDock(s) {
@@ -26440,7 +26476,7 @@ function shipsLoad(rows) {
 /* ---- panels and buttons ---- */
 function shipsUi() {
   Object.assign(PANELS, { shipwright: shipwrightPanel, shiphold: shipHoldPanel });
-  Object.assign(ACT, { ship: d => shipCmd(d), shipbuy: d => shipBuy(d.k), shipsell: d => shipSell(+d.u), shiptake: d => shipTake(d.u), shipstow: d => shipStow(d.u) });
+  Object.assign(ACT, { ship: d => shipCmd(d), shipbuy: d => shipBuy(d.k), shipsell: d => shipSell(+d.u), shiptake: d => shipTake(d.u, d), shipstow: d => shipStow(d.u, d) });
 }
 shipsUi();
 if (typeof window !== 'undefined') window.__SHIPS = { V: SHIPV, S: SHX, place: (u, pt) => shipPlace(u, pt), heard: t => shipHeard(t), board: s => shipBoard(s), leave: s => shipLeave(s), cmd: c => shipCmd({ c }), tick: dt => shipsTick(dt), sea: () => shipSea(), dock: s => shipDryDock(s) };   // test hook
@@ -26506,7 +26542,7 @@ function shipOnPlace(u, pt) {
 function shipOnWrightPanel() {
   const c = ONW && ONW.counter, n = P.talkTo, v = c && c.kind === 'ship' && c.ship; if (!v || !n || n.nid !== c.nid) return null;
   let h = `<p class="note">“A hull of Kingswood oak, pitched in Vespar. Place her from the deed on open water beside a pier or the shore. You get two keys: one in your pack, one at the bank. Use her or lose her: a ship left idle ${v.decayDays} days sinks.”</p><div class="note">${v.gold} gold in your pack · ${v.bank} in the bank</div>`;
-  for (const k of v.kinds || []) { const kid = SHX.kindOfDeed(k.itemDef); if (!kid) continue; h += `<div class="row"><span class="nm">${esc(k.n)} deed<br><span class="note">${k.L} × ${k.B} paces · hold ${k.hold.slots} stacks, ${k.hold.kg} stones</span></span><span class="v">${k.price} g</span>${btn('shipbuy', 'Buy', { k: kid })}</div>`; }
+  for (const k of v.kinds || []) { const kid = SHX.kindOfDeed(k.itemDef); if (!kid) continue; h += `<div class="row"><span class="nm">${esc(k.n)} deed<br><span class="note">${k.L} × ${k.B} paces · hold ${k.hold.slots} stacks, ${k.hold.kg * SF.WU} wt</span></span><span class="v">${k.price} g</span>${btn('shipbuy', 'Buy', { k: kid })}</div>`; }
   const deeds = P.pack.items.filter(it => SHX.kindOfDeed(it.id));
   if (deeds.length) h += '<p class="note">Deeds you carry (bought back for ' + Math.round(v.buyBack * 100) + ' %):</p>' + deeds.map(it => { const k = SHX.kind(SHX.kindOfDeed(it.id)); return `<div class="row"><span class="nm">${esc(SF.itemName(it))}</span><span class="v">${Math.floor(k.price * v.buyBack)} g</span>${btn('shipsell', 'Sell', { u: it.uid })}</div>`; }).join('');
   return ['Kingsway Shipwrights', h];
@@ -30291,7 +30327,7 @@ if (typeof window !== 'undefined' && window.__GM) Object.assign(window.__GM, { i
   };
   return M;
 });
-const SF_RELEASE = {"build":"0.311","protocol":8,"rules":"bf462bda800710c4b42cec377fa73af92aa2293e447caa31fc8ffe22cd96a689"};
+const SF_RELEASE = {"build":"0.311","protocol":8,"rules":"e0a2d2b85ff7c8e65a545f0b25e7f16a0f68448274c59080174983aa71f507d2"};
 /* ---------- online play (Server Foundation v1): accounts, the online roster and the alpha presence lobby ----------
    The title screen offers Play Offline (the single-player game, saved in this browser, exactly as before) and Play Online.
    Online talks to the Shardfall server on the same origin (server/; docs/server/). It never reads or writes the offline save
@@ -33044,8 +33080,10 @@ function owPackAct(a, d) {
   if (P.ghost) return log('Ghosts cannot do that.', '#ffb070');
   if (a === 'beastopen') { const e = P.sel; if (!e || e.kind !== 'pet' || !e.online || e.foreign || !isPackBeast(e)) return log('Tap one of your pack animals first.', '#ffb070'); return owSend('pet', { op: 'pack', nid: e.nid }); }
   const B = ONW.beastPack, e = PACKUI; if (!B || !e || e.nid !== B.nid) { closePanel(); return; }
-  if (a === 'beastput') { const sid = owSidOf(d.u); if (sid) owSend('pet', { op: 'load', nid: B.nid, item: sid }); return; }
-  const it = B.items.find(i => i.uid === +d.u); if (it) owSend('pet', { op: 'unload', nid: B.nid, item: it.sid });
+  /* QA v0.311 P1: a part (the window's number field) goes as qty; the server's World.packOp moves exactly that many or nothing */
+  const it = a === 'beastput' ? P.pack.items.find(i => i.uid === +d.u) : B.items.find(i => i.uid === +d.u); if (!it || !it.sid) return;
+  const q = partQty(a, it, d); if (q === null) return;
+  owSend('pet', Object.assign({ op: a === 'beastput' ? 'load' : 'unload', nid: B.nid, item: it.sid }, q === undefined ? {} : { qty: q }));
 }
 function owPackNews(p, t) {
   if (!t) return; ONW.beastPack = { nid: p.t, items: (p.items || []).map(owItem), kg: +p.kg || 0, cap: +p.cap || 0 };

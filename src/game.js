@@ -3830,6 +3830,19 @@ function bankTakeQty(it, d) {
   if (!(n >= 1 && n <= it.qty)) { log('Take between 1 and ' + it.qty + '.', '#ffb070'); return null; }
   return n;
 }
+/* QA v0.311 P1: the same part-of-a-stack control for a pack animal's pack and a ship's hold: a number field (<pfx>-<uid>) set to what
+   fits where it goes, a button that moves that many (data-part) and one for the whole stack. A merged load too heavy to lift at once
+   then comes out in legal trips, on old saves too. partQty: undefined = the whole stack, null (and a word in the log) = nonsense */
+function partField(pfx, it, fit, label) {
+  if (!(it.qty > 1 && SF.ITEMS[it.id].stack)) return '';
+  return `<input id="${pfx}-${it.uid}" type="number" inputmode="numeric" min="1" max="${it.qty}" step="1" value="${Math.max(1, Math.min(it.qty, fit))}" style="width:4.6em" aria-label="${esc(label)}">`;
+}
+function partQty(pfx, it, d) {
+  if (!d || !d.part) return undefined;
+  const el = document.getElementById(pfx + '-' + it.uid), n = el ? Math.floor(+el.value) : NaN;
+  if (!(n >= 1 && n <= it.qty)) { log('Choose between 1 and ' + it.qty + '.', '#ffb070'); return null; }
+  return n;
+}
 function noteRow() {
   const have = SF.count(P.bank, 'gold'), mx = Math.min(SF.NOTE.MAX, have);
   if (mx < SF.NOTE.MIN) return `<p class="note">Bank notes: a banker writes a note for ${SF.goldText(SF.NOTE.MIN)} to ${SF.goldText(SF.NOTE.MAX)} gold from your bank; any banker cashes it back. Your bank needs ${SF.goldText(SF.NOTE.MIN)} gold first.</p>`;
