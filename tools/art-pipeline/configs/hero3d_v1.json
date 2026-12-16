@@ -18,7 +18,7 @@
              "Polearm": "assets/art/ludo/hero-male-clips/v1.1.0/clips/polearm.glb", "Bow": "assets/art/ludo/hero-male-clips/v1.1.0/clips/bow.glb",
              "Crossbow": "assets/art/ludo/hero-male-clips/v1.1.0/clips/crossbow.glb", "Block": "assets/art/ludo/hero-male-clips/v1.1.0/clips/block.glb",
              "Cast1h": "assets/art/ludo/hero-male-clips/v1.0.0/clips/cast1h_cast_projectile.glb", "Hit": "assets/art/ludo/hero-male-clips/v1.0.0/clips/hit_hit_front_heavy.glb",
-             "Death": "assets/art/ludo/hero-male-clips/v1.0.0/clips/death_death_backward.glb"},
+             "Death": "assets/art/ludo/hero-male-clips/v1.0.0/clips/death_death_backward.glb", "Ride": "assets/art/ludo/hero-male-clips/v1.4.0/clips/ride_mount.glb#nocycle"},
    "outfits": "assets/art/ludo/outfits/v1.0.0/model/%s_rigged.glb"
   },
   "female": {
@@ -31,7 +31,7 @@
              "Polearm": "assets/art/ludo/hero-female-clips/v1.1.0/clips/polearm.glb", "Bow": "assets/art/ludo/hero-female-clips/v1.1.0/clips/bow.glb",
              "Crossbow": "assets/art/ludo/hero-female-clips/v1.1.0/clips/crossbow.glb", "Block": "assets/art/ludo/hero-female-clips/v1.1.0/clips/block.glb",
              "Cast1h": "assets/art/ludo/hero-female-clips/v1.0.0/clips/cast1h_cast_projectile.glb", "Hit": "assets/art/ludo/hero-female-clips/v1.0.0/clips/hit_hit_front_heavy.glb",
-             "Death": "assets/art/ludo/hero-female-clips/v1.0.0/clips/death_death_backward.glb"},
+             "Death": "assets/art/ludo/hero-female-clips/v1.0.0/clips/death_death_backward.glb", "Ride": "assets/art/ludo/hero-male-clips/v1.4.0/clips/ride_mount.glb#nocycle"},
    "outfits": "assets/art/ludo/outfits-female/v1.0.0/model/f_%s_rigged.glb"
   }
  },
@@ -54,7 +54,8 @@
   "Bash1h": {"n": 8, "fps": 12, "loop": false}, "Slash1h": {"n": 8, "fps": 12, "loop": false}, "Thrust1h": {"n": 8, "fps": 12, "loop": false},
   "Polearm": {"n": 8, "fps": 12, "loop": false}, "Bow": {"n": 8, "fps": 10, "loop": false, "turn_deg": -80},
   "Crossbow": {"n": 8, "fps": 10, "loop": false, "turn_deg": 70}, "Cast1h": {"n": 8, "fps": 10, "loop": false},
-  "Hit": {"n": 4, "fps": 10, "loop": false}, "Death": {"n": 8, "fps": 10, "loop": false}
+  "Hit": {"n": 4, "fps": 10, "loop": false}, "Death": {"n": 8, "fps": 10, "loop": false},
+  "Ride": {"n": 8, "fps": 4, "loop": true}
  },
  "families": {
   "about": "game weapon family (src/rules.js fam) -> the attack clip; Ready and Walk use WarIdle and WarWalk",

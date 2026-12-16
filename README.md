@@ -210,6 +210,11 @@ Progress saves to the browser's local storage. If a save cannot be read, the sta
 - `tests/gm-smoke/clips.py` — gear graphics beyond idle (Stage 6b) in Chrome: every weapon, armour set, clip, direction and body through the real renderer; art gaps graded against `tests/gm-smoke/clips_baseline.json`: `python3 tests/gm-smoke/clips.py Shardfall_v0.131.html [chrome] [--shots DIR] [--update-baseline]`
 - `tests/los-smoke/run.py` — line of sight in Chrome through real mouse, touch and key events at desktop and phone sizes: a held spell (at a creature and at the ground), a bow shot, the Attack button's aim assist and the Q target cycle are refused behind a wall and work in the open, with the wall both placed by the test and a real building wall found in the world: `python3 tests/los-smoke/run.py Shardfall_v0.120.html`
 
+## vNEXT — Seated riders on the horse (UOR-5d)
+
+A mounted player or NPC now draws as a seated rider in the saddle instead of the standing figure clipped at the hips. New `Ride` clip on both bodies (Ludo preset `ride_mount`, 0.5 credits, `assets/art/ludo/hero-male-clips/v1.4.0`; the female body reuses it), rendered for every outfit, helmet, shield, neck, belt and piece (`build_hero3d.py --clips Ride`, 136 sheets). `rideSeat` (`src/mounts.js`) draws the horse, then the rider in the Ride clip lifted by `RIDE_ART.sit`; NPC and remote riders pick the clip through `n3Clip` (`e._rideOn`). Held weapons are not drawn while mounted (no Ride weapon sheets yet). Before the sheets exist (or with `?hero3d=0`) the old clipped figure is unchanged. Picture: `docs/art/riding/riders_on_horse.png`.
+
+
 ## vNEXT — Supabase sees each player's address, not the server's
 
 Server and deploy only; the browser build is unchanged.
