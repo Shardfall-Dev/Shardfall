@@ -218,6 +218,13 @@ Website and wiki only (no game change). The owner saw Magery's spell rows hundre
 
 - `site/src/js/site.js` fits every table to its column: a table too wide (or with a squeezed column) first tries a compact setting, then becomes one card per row with each cell under its column's name (`site.css` `t-compact`, `t-stack`). Without scripts the old sideways scroll stays. The wiki's two bare trade tables get their wrapper.
 - `tests/site-smoke/tables.py` (in the CI browser suites) builds the site and wiki and opens all 44 pages with tables at 1280 and 390 px: no table wider than its box, no page wider than the screen, no squeezed cell. Before the fix: 53 problems; after: 0.
+## vNEXT — A news panel for the website (anniabreen.com/admin)
+
+Website only (no game change). Owner, 2026-12-16: edit the website news himself, from a phone.
+
+- `site/admin/`: Sveltia CMS (free, git-based). Publish commits the dispatch to `site/content/news/` on `main` and Pages rebuilds the site. Sign-in with a GitHub token (no setup) or a free Cloudflare Worker later (`site/admin/README.md`). Published at `/admin/` by `pages.yml`.
+- `.github/workflows/news-discord.yml` + `tools/site/news_discord.js`: a new dispatch is announced on Discord once the secret `DISCORD_NEWS_WEBHOOK` is set.
+- The site's front matter reader takes the YAML the panel writes (quoted text, block lists, folded lines); `check-site.py` checks it. Fixed on the way: `news/index.md` was listed as a dispatch called "index" on the home page, and a quoted title showed its quotes (Greenhand guide).
 
 ## vNEXT — One crafting window with search, favourites and the outcome side by side (CRAFT-14a)
 

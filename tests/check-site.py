@@ -83,4 +83,13 @@ try:
   check(c.returncode == 0, 'every FEATURE_STATUS row has a wiki entry and every wiki link and anchor resolves ' + (c.stderr or c.stdout).strip()[:400])
 finally:
   shutil.rmtree(wd, ignore_errors=True)
+# The news panel (site/admin, Sveltia CMS) writes YAML the hand-made files never used: the front matter reader must take it.
+js = r"""const md = require(process.argv[1]);
+const t = '---\ntitle: "Gold: where it goes"\ndate: 2026-12-17\nstandfirst: >-\n  Smiths have orders,\n  and gold goes somewhere.\nrows:\n  - A4\n  - D1\nvoice: \'Clerk\'\'s hand\'\nlong: a plain value\n  folded onto two lines\nstatus: [playable-offline, online-verified]\n---\nBody';
+console.log(JSON.stringify(md.parseFrontMatter(t).fm));"""
+fmr = subprocess.run(['node', '-e', js, os.path.join(root, 'tools/site/markdown.js')], capture_output=True, text=True)
+want = {'title': 'Gold: where it goes', 'date': '2026-12-17', 'standfirst': 'Smiths have orders, and gold goes somewhere.', 'rows': ['A4', 'D1'], 'voice': "Clerk's hand", 'long': 'a plain value folded onto two lines', 'status': ['playable-offline', 'online-verified']}
+check(fmr.returncode == 0 and json.loads(fmr.stdout or '{}') == want, 'front matter reads the news panel\'s YAML (quotes, block lists, folded text) ' + (fmr.stderr or fmr.stdout).strip()[:300])
+adm = open(os.path.join(root, 'site/admin/config.yml'), encoding='utf8').read()
+check('folder: site/content/news' in adm and 'repo: Shardfall-Dev/Shardfall' in adm and "@sveltia/cms@" in open(os.path.join(root, 'site/admin/index.html'), encoding='utf8').read(), 'the news panel (site/admin) points at site/content/news in this repository')
 sys.exit(1 if fails else 0)
