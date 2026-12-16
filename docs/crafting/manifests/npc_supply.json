@@ -681,6 +681,97 @@
     "expectedCostGM": 19.39
    },
    {
+    "out": "battleaxe",
+    "skill": "blacksmithy",
+    "posts": 5,
+    "shelfTarget": 1,
+    "unitsPerRealHourMax": 15,
+    "npcPrice": 85,
+    "priceBand": [
+     72,
+     128
+    ],
+    "expectedCostGM": 83.71
+   },
+   {
+    "out": "glaive",
+    "skill": "blacksmithy",
+    "posts": 5,
+    "shelfTarget": 1,
+    "unitsPerRealHourMax": 15,
+    "npcPrice": 110,
+    "priceBand": [
+     93,
+     165
+    ],
+    "expectedCostGM": 93.9
+   },
+   {
+    "out": "kryss",
+    "skill": "blacksmithy",
+    "posts": 5,
+    "shelfTarget": 1,
+    "unitsPerRealHourMax": 15,
+    "npcPrice": 70,
+    "priceBand": [
+     59,
+     105
+    ],
+    "expectedCostGM": 19.39
+   },
+   {
+    "out": "spear",
+    "skill": "blacksmithy",
+    "posts": 5,
+    "shelfTarget": 1,
+    "unitsPerRealHourMax": 15,
+    "npcPrice": 65,
+    "priceBand": [
+     55,
+     98
+    ],
+    "expectedCostGM": 67.39
+   },
+   {
+    "out": "mace",
+    "skill": "blacksmithy",
+    "posts": 5,
+    "shelfTarget": 1,
+    "unitsPerRealHourMax": 15,
+    "npcPrice": 60,
+    "priceBand": [
+     51,
+     90
+    ],
+    "expectedCostGM": 67.39
+   },
+   {
+    "out": "waraxe",
+    "skill": "blacksmithy",
+    "posts": 5,
+    "shelfTarget": 1,
+    "unitsPerRealHourMax": 15,
+    "npcPrice": 75,
+    "priceBand": [
+     63,
+     113
+    ],
+    "expectedCostGM": 67.39
+   },
+   {
+    "out": "hammer",
+    "skill": "blacksmithy",
+    "posts": 7,
+    "shelfTarget": 1,
+    "unitsPerRealHourMax": 21,
+    "npcPrice": 75,
+    "priceBand": [
+     63,
+     113
+    ],
+    "expectedCostGM": 72.92
+   },
+   {
     "out": "poison_lesser",
     "skill": "alchemy",
     "posts": 2,
@@ -783,6 +874,84 @@
      15
     ],
     "expectedCostGM": 2.02
+   },
+   {
+    "out": "pickaxe",
+    "skill": "tinkering",
+    "posts": 9,
+    "shelfTarget": 3,
+    "unitsPerRealHourMax": 81,
+    "npcPrice": 24,
+    "priceBand": [
+     20,
+     36
+    ],
+    "expectedCostGM": 19.39
+   },
+   {
+    "out": "hatchet",
+    "skill": "tinkering",
+    "posts": 10,
+    "shelfTarget": 3,
+    "unitsPerRealHourMax": 90,
+    "npcPrice": 20,
+    "priceBand": [
+     17,
+     30
+    ],
+    "expectedCostGM": 19.39
+   },
+   {
+    "out": "tongs",
+    "skill": "tinkering",
+    "posts": 10,
+    "shelfTarget": 4,
+    "unitsPerRealHourMax": 120,
+    "npcPrice": 15,
+    "priceBand": [
+     12,
+     23
+    ],
+    "expectedCostGM": 16.33
+   },
+   {
+    "out": "knife",
+    "skill": "tinkering",
+    "posts": 16,
+    "shelfTarget": 6,
+    "unitsPerRealHourMax": 288,
+    "npcPrice": 8,
+    "priceBand": [
+     6,
+     12
+    ],
+    "expectedCostGM": 19.39
+   },
+   {
+    "out": "sewkit",
+    "skill": "tailoring",
+    "posts": 8,
+    "shelfTarget": 6,
+    "unitsPerRealHourMax": 144,
+    "npcPrice": 6,
+    "priceBand": [
+     5,
+     9
+    ],
+    "expectedCostGM": 6.06
+   },
+   {
+    "out": "rod",
+    "skill": "bowcraft",
+    "posts": 12,
+    "shelfTarget": 5,
+    "unitsPerRealHourMax": 180,
+    "npcPrice": 12,
+    "priceBand": [
+     10,
+     18
+    ],
+    "expectedCostGM": 11.1
    },
    {
     "out": "crook",
@@ -1383,6 +1552,45 @@
     "expectedCostGM": 100.25
    },
    {
+    "out": "vial",
+    "skill": "alchemy",
+    "posts": 11,
+    "shelfTarget": 80,
+    "unitsPerRealHourMax": 2640,
+    "npcPrice": 3,
+    "priceBand": [
+     2,
+     5
+    ],
+    "expectedCostGM": 6.08
+   },
+   {
+    "out": "stamtonic",
+    "skill": "alchemy",
+    "posts": 1,
+    "shelfTarget": 13,
+    "unitsPerRealHourMax": 39,
+    "npcPrice": 18,
+    "priceBand": [
+     15,
+     27
+    ],
+    "expectedCostGM": 10.16
+   },
+   {
+    "out": "manatonic",
+    "skill": "alchemy",
+    "posts": 3,
+    "shelfTarget": 11,
+    "unitsPerRealHourMax": 99,
+    "npcPrice": 22,
+    "priceBand": [
+     18,
+     33
+    ],
+    "expectedCostGM": 11.22
+   },
+   {
     "out": "scroll.01",
     "skill": "inscription",
     "posts": 3,
@@ -1920,7 +2128,7 @@
    "apothecary": {
     "posts": 1,
     "items": 50,
-    "crafted": 31,
+    "crafted": 34,
     "ids": [
      "reedash",
      "shelldust",
@@ -2012,7 +2220,7 @@
    "butcher": {
     "posts": 1,
     "items": 3,
-    "crafted": 1,
+    "crafted": 2,
     "ids": [
      "meat",
      "cookedmeat",
@@ -2022,7 +2230,7 @@
    "carpenter": {
     "posts": 1,
     "items": 8,
-    "crafted": 6,
+    "crafted": 7,
     "ids": [
      "hatchet",
      "pine",
@@ -2037,7 +2245,7 @@
    "fishmonger": {
     "posts": 3,
     "items": 3,
-    "crafted": 1,
+    "crafted": 2,
     "ids": [
      "fish",
      "cookedmeat",
@@ -2047,7 +2255,7 @@
    "fletcher": {
     "posts": 2,
     "items": 5,
-    "crafted": 3,
+    "crafted": 4,
     "ids": [
      "arrow",
      "bolt",
@@ -2081,7 +2289,7 @@
    "mage": {
     "posts": 2,
     "items": 40,
-    "crafted": 34,
+    "crafted": 36,
     "ids": [
      "vial",
      "manatonic",
@@ -2128,7 +2336,7 @@
    "miner": {
     "posts": 2,
     "items": 9,
-    "crafted": 5,
+    "crafted": 8,
     "ids": [
      "pickaxe",
      "tongs",
@@ -2152,7 +2360,7 @@
    "outfitter": {
     "posts": 2,
     "items": 14,
-    "crafted": 6,
+    "crafted": 10,
     "ids": [
      "bedroll",
      "kindling",
@@ -2173,7 +2381,7 @@
    "outlaw": {
     "posts": 1,
     "items": 32,
-    "crafted": 25,
+    "crafted": 27,
     "ids": [
      "bandage",
      "draught",
@@ -2212,7 +2420,7 @@
    "provisioner": {
     "posts": 5,
     "items": 24,
-    "crafted": 11,
+    "crafted": 18,
     "ids": [
      "hatchet",
      "pickaxe",
@@ -2243,7 +2451,7 @@
    "ranger": {
     "posts": 1,
     "items": 7,
-    "crafted": 6,
+    "crafted": 7,
     "ids": [
      "shortbow",
      "crossbow",
@@ -2272,7 +2480,7 @@
    "smith": {
     "posts": 4,
     "items": 56,
-    "crafted": 49,
+    "crafted": 56,
     "ids": [
      "dagger",
      "kryss",
@@ -2335,7 +2543,7 @@
    "tailor": {
     "posts": 3,
     "items": 40,
-    "crafted": 19,
+    "crafted": 20,
     "ids": [
      "cloth",
      "sewkit",
@@ -2382,7 +2590,7 @@
    "tanner": {
     "posts": 2,
     "items": 9,
-    "crafted": 7,
+    "crafted": 8,
     "ids": [
      "hide",
      "strap",
@@ -2398,7 +2606,7 @@
    "tinker": {
     "posts": 2,
     "items": 13,
-    "crafted": 8,
+    "crafted": 13,
     "ids": [
      "tongs",
      "pickaxe",
@@ -2418,7 +2626,7 @@
    "trader": {
     "posts": 0,
     "items": 12,
-    "crafted": 5,
+    "crafted": 9,
     "ids": [
      "bandage",
      "cookedmeat",
@@ -2437,7 +2645,7 @@
    "weaponsmith": {
     "posts": 1,
     "items": 10,
-    "crafted": 3,
+    "crafted": 10,
     "ids": [
      "dagger",
      "kryss",
@@ -2454,7 +2662,7 @@
    "weighmaster": {
     "posts": 1,
     "items": 2,
-    "crafted": 1,
+    "crafted": 2,
     "ids": [
      "ironbar",
      "tongs"

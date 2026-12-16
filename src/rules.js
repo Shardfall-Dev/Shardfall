@@ -674,8 +674,10 @@ for (const Wd of SF.WOODS.slice(1).map(a => SF.WOOD[a[0]])) { SF.ITEMS[SF.logId(
 Object.assign(SF.ITEMS, {
   rivet: { id: 'rivet', n: 'Rivet', base: 'rivet', kg: .1, stack: 1, cat: 'fitting', matItem: 'metal', trade: true },
   nail:  { id: 'nail', n: 'Nail', base: 'nail', kg: .06, stack: 1, cat: 'fitting', matItem: 'metal', trade: true },
-  hinge: { id: 'hinge', n: 'Hinge', base: 'hinge', kg: .3, stack: 1, cat: 'fitting', matItem: 'metal', trade: true } });
-Object.assign(SF.PRICES, { rivet: 1, nail: 1, hinge: 4 });
+  hinge: { id: 'hinge', n: 'Hinge', base: 'hinge', kg: .3, stack: 1, cat: 'fitting', matItem: 'metal', trade: true },
+  clasp: { id: 'clasp', n: 'Clasp', base: 'clasp', kg: .1, stack: 1, cat: 'fitting', matItem: 'metal', trade: true },
+  buckle: { id: 'buckle', n: 'Buckle', base: 'buckle', kg: .15, stack: 1, cat: 'fitting', matItem: 'metal', trade: true } });
+Object.assign(SF.PRICES, { rivet: 1, nail: 1, hinge: 4, clasp: 3, buckle: 4 });
 // metal-primary equipment: a neutral base name; legacy pieces with no recorded metal are iron
 for (const [id, base] of [['dagger', 'dagger'], ['sword', 'longsword'], ['hammer', 'war hammer'], ['glaive', 'glaive'], ['battleaxe', 'battle axe'], ['mace', 'mace'], ['waraxe', 'war axe'], ['kryss', 'kryss'], ['spear', 'spear'], ['chain', 'chain armor'], ['plate', 'plate armor']]) Object.assign(SF.ITEMS[id], { base, prim: 'metal' });
 for (const id of SF.WEAPON_NEW) { const w = SF.WEAPONS[id]; if (w.mat === 'metal') Object.assign(SF.ITEMS[id], { base: w.n.toLowerCase().replace(/^executioner's/, "executioner's"), prim: 'metal' }); else SF.ITEMS[id].prim = 'wood'; }
@@ -683,7 +685,7 @@ for (const id of SF.WEAPON_NEW) { const w = SF.WEAPONS[id]; if (w.mat === 'metal
 for (const id of ['shortbow', 'crossbow', 'heavycrossbow']) SF.ITEMS[id].prim = 'wood';
 SF.matOf = it => { if (!it) return null; const d = SF.ITEMS[it.id]; return it.material || d.mat || (d.prim === 'metal' ? 'iron' : null); };
 SF.matName = m => SF.METAL[m] ? SF.METAL[m].n : SF.WOOD[m] ? SF.WOOD[m].short : '';
-SF.itemName = it => { const d = SF.ITEMS[it.id]; if (it.id === 'bank_note') return 'Bank note · ' + SF.goldText(SF.noteValue(it)) + ' gold'; if (!d.base) return d.n; const m = SF.matOf(it); const s = (m ? SF.matName(m) + ' ' : '') + d.base; return s[0].toUpperCase() + s.slice(1); };
+SF.itemName = it => { const d = SF.ITEMS[it.id]; if (it.id === 'bank_note') return 'Bank note · ' + SF.goldText(SF.noteValue(it)) + ' gold'; if (!d.base) return SF.WORK_TOOLS[it.id] && it.material && SF.MAT[it.material] && it.material !== 'iron' && it.material !== 'pine' ? SF.matName(it.material) + ' ' + d.n.toLowerCase() : d.n; const m = SF.matOf(it); const s = (m ? SF.matName(m) + ' ' : '') + d.base; return s[0].toUpperCase() + s.slice(1); };
 /* ---------------- bank notes (UOR-1a, docs/design/BANK_NOTES_AND_RUNE_TOMES.md) ----------------
    A banker writes a note for MIN to MAX gold out of the bank; the note is a plain, tradeable item that names its value. Any banker
    cashes it back into the bank. Writing takes the gold out of existence and cashing puts the same amount back (online each is
@@ -712,7 +714,8 @@ SF.removeMat = (c, id, mat, qty) => {
   for (let i = c.items.length - 1; i >= 0 && qty > 0; i--) { const it = c.items[i]; if (it.id !== id || (mat && SF.matOf(it) !== mat)) continue; const t = Math.min(qty, it.qty); it.qty -= t; qty -= t; if (it.qty <= 0) c.items.splice(i, 1); }
   c.ver++; return true;
 };
-SF.canStack = (a, b) => SF.ITEMS[a.id].stack && a.id === b.id && (a.q || 0) === (b.q || 0) && !a.maker && !b.maker && (a.material || null) === (b.material || null) && (a.poison || 0) === (b.poison || 0);   // poisoned food stays apart (Poisoning)
+SF.canStack = (a, b) => SF.ITEMS[a.id].stack && a.id === b.id && (a.q || 0) === (b.q || 0) && (a.maker || null) === (b.maker || null) && (a.material || null) === (b.material || null) && (a.poison || 0) === (b.poison || 0)
+  && (a.quality || 'normal') === (b.quality || 'normal');   // CRAFT-03: normal and exceptional never merge; marked stacks merge only with the same maker   // poisoned food stays apart (Poisoning)
 SF.itemKg = it => SF.ITEMS[it.id].kg * (it.kgMul || 1) * it.qty;
 
 /* ---------------- condition and repair (crafting guide §4.6, §5) ---------------- */
@@ -735,10 +738,23 @@ SF.repair = (it, opt) => { opt = opt || {}; const p = SF.repairPlan(it); if (!p.
 /* ---------------- work tools: 100 uses, one per resolved attempt that needs the tool ---------------- */
 SF.WORK_TOOLS = { hatchet: 1, pickaxe: 1, rod: 1, tongs: 1, sewkit: 1, knife: 1 };
 SF.TOOL_USES = 100;
-SF.toolUses = it => it.uses === undefined ? SF.TOOL_USES : it.uses;
+/* CRAFT-04 (docs/design/CRAFTING_TOOL_SYSTEM.md): each work tool's head (or shaft) is of one material; the material and the quality
+   multiply its maximum uses (`maxu`) and nothing else: never yield, rare-ore chance, crafting success or exceptional chance.
+   kind: what the tool is made of (null: a fixed tool). Absent material reads as iron / pine. */
+SF.TOOL_DEF = { pickaxe: { base: 100, kind: 'metal' }, hatchet: { base: 100, kind: 'metal' }, tongs: { base: 100, kind: 'metal' },
+  knife: { base: 100, kind: 'metal' }, sewkit: { base: 100, kind: null }, rod: { base: 100, kind: 'wood' } };
+SF.TOOL_MAT_MUL = { iron: 1, dull_copper: 1.10, shadow_iron: 1.25, copper: 1.15, bronze: 1.35, golden: 1, agapite: 1.50, verite: 1.70, valorite: 2, mithril: 2.25,
+  pine: 1, oak: 1.15, ash: 1.20, yew: 1.30, heartwood: 1.60, bloodwood: 1.50, frostwood: 1.40 };
+SF.TOOL_Q_MUL = { normal: 1, exceptional: 1.5, low: .75 };
+SF.TOOL_LEGACY_FINE = 300;   // a work-order "fine" tool from before CRAFT-04 (uses 300, no maxu)
+SF.toolMaxFor = (id, mat, quality) => { const T = SF.TOOL_DEF[id]; return Math.round((T ? T.base : SF.TOOL_USES) * (SF.TOOL_MAT_MUL[mat] || 1) * (SF.TOOL_Q_MUL[quality] || 1)); };
+/* maximum uses of one tool: its own maxu; an old tool without one reads 300 if fine, else 100, and never under what it has left
+   (so no load, trade, bank move or migration ever raises `uses`: a worn tool stays worn) */
+SF.toolMaxUses = it => it.maxu || Math.max(it.fine ? SF.TOOL_LEGACY_FINE : SF.TOOL_USES, it.uses || 0);
+SF.toolUses = it => it.uses === undefined ? SF.toolMaxUses(it) : it.uses;
 /* what a shopkeeper pays for one of an item (the one figure both the Sell tab shows and the sale pays): `rate` of its price (40% unless the keeper pays more, src/mynoc-people.js mypSellRate),
    a worn work tool in proportion to the uses it has left, never under 1 gold */
-SF.sellPrice = (it, rate = .4) => Math.max(1, Math.floor((SF.PRICES[it.id] || 1) * rate * (SF.WORK_TOOLS[it.id] && !SF.ITEMS[it.id].stack ? SF.toolUses(it) / SF.TOOL_USES : 1)));
+SF.sellPrice = (it, rate = .4) => Math.max(1, Math.floor((SF.PRICES[it.id] || 1) * rate * (SF.WORK_TOOLS[it.id] && !SF.ITEMS[it.id].stack ? Math.min(1, SF.toolUses(it) / SF.toolMaxUses(it)) : 1)));
 SF.findTool = (c, id) => c.items.find(it => it.id === id && SF.toolUses(it) > 0) || null;
 SF.spendTool = (c, it) => { if (!it) return false; it.uses = SF.toolUses(it) - 1; if (it.uses <= 0) { const i = c.items.indexOf(it); if (i >= 0) c.items.splice(i, 1); c.ver++; return true; } return false; };
 
@@ -797,20 +813,45 @@ SF.recipeLines = r => r.lines || Object.entries(r.inputs).map(([item, qty]) => (
 SF.lineItem = (ln, m) => ln.form === 'ingot' ? { id: SF.ingotId(m), mat: null } : ln.form === 'ore' ? { id: SF.oreId(m), mat: null } : ln.match ? { id: ln.item, mat: m } : { id: ln.item, mat: null };
 SF.recipeMat = (r, m) => r.prim ? (m || r.defMat) : (r.fixedMat || null);
 SF.QUALITY_CATS = { weapon: 1, shield: 1, armor: 1 };
+/* CRAFT-03 universal quality (docs/design/CRAFTING_QUALITY_ARCHITECTURE.md). Every crafted product has a quality profile that says
+   whether it can come out exceptional, the highest exceptional chance (cap on the unchanged skill formula) and the only things that
+   change. SF.QUALITY_CATS stays: it names the wearables whose quality is stored on every piece (durability, protection, damage).
+   The profile comes from the item category, SF.QPROFILE_ITEM, or SF.ITEMS[id].qp. Absent quality on an item reads as normal. */
+SF.QPROFILE = {
+  gear: { cap: .45, mark: true, value: 1.5 },                 // weapon, shield, armour: as before (EQ.QUALITY, SF.QUALITY_PCT)
+  garment: { cap: .45, mark: true, value: 1.5 },              // clothes, jewellery: durability ×1.10 (EQ.QUALITY)
+  tool: { cap: .45, mark: true, value: 1.5, uses: 1.5 },      // work tools with uses: maximum uses ×1.5; other tool numbers wait for CRAFT-04
+  consumable_heal: { cap: .30, mark: false, value: 1.5 },     // CRAFT-09 PvP review: heal, refresh and mana potions +5 % (SF.ALCH.EXC); cures, elixirs, night sight, bandages prestige only
+  consumable_combat: { cap: .30, mark: true, value: 1.5 },    // prestige only at launch: no stronger poison, no harder arrows
+  consumable_food: { cap: .45, mark: false, value: 1.5, fed: 1.25 },   // the well-fed spell lasts ×1.25 (out of combat regen only)
+  scroll: { cap: .30, mark: true, value: 1.5 },               // prestige only: Magery's rules do not read it
+  placeable: { cap: .45, mark: true, value: 1.5 },            // furniture, stations, containers: prestige and mark
+  commodity: { cap: .15, mark: false, value: 1 },             // ingots, straps, fittings: prestige only, never changes a product made from it
+  none: { cap: 0, mark: false, value: 1 },                    // raw resources, deeds, rares, keys, quest items
+  legacy: { cap: 0, mark: false, value: 1 } };                // the old one-piece suits: as they are
+SF.QPROFILE_CAT = { weapon: 'gear', shield: 'gear', armor: 'gear', clothing: 'garment', jewelry: 'garment', tool: 'tool', medic: 'consumable_heal',
+  potion: 'consumable_heal', ammo: 'consumable_combat', food: 'consumable_food', scroll: 'scroll', magic: 'scroll', furniture: 'placeable',
+  metal: 'commodity', fitting: 'commodity' };
+SF.QPROFILE_ITEM = { cinder: 'consumable_combat', venom: 'consumable_combat', poison_lesser: 'consumable_combat', poison_greater: 'consumable_combat',
+  poison_deadly: 'consumable_combat', strap: 'commodity' };
+SF.qualityOf = id => { const d = SF.ITEMS[id]; if (!d) return 'none'; if (d.qp && SF.QPROFILE[d.qp]) return d.qp; if (d.legacy) return 'legacy'; return SF.QPROFILE_ITEM[id] || SF.QPROFILE_CAT[d.cat] || 'none'; };
+SF.QUALITY_SET = { normal: 1, exceptional: 1, low: 1 };
+SF.FED_FOR = 300;   // seconds of well-fed regen from one meal
+SF.fedFor = it => Math.round(SF.FED_FOR * (it && it.quality === 'exceptional' ? (SF.QPROFILE[SF.qualityOf(it.id)].fed || 1) : 1));
 SF.craftTime = r => r.time || ({ weapon: 2, shield: 2, armor: 3 }[SF.ITEMS[r.out].cat] || SF.CRAFT_TIME);
 /* plan: everything the preview shows, computed without touching the pack */
 SF.craftPlan = (ch, pack, r, mat, sec) => {
   const sk = SF.sv(ch, r.skill), m = SF.recipeMat(r, mat), s2 = r.sec ? (sec || r.defSec) : null, gate = SF.workGate(r, m), effMin = Math.max(r.min, gate);
   const diff = r.diff !== undefined ? (!r.prim || m === r.defMat ? r.diff : Math.max(r.diff, Math.min(100, gate + 15))) : Math.min(100, effMin + 15);
   const chance = clamp(.10, .98, .55 + (sk - diff) / 80);
-  const quality = !!SF.QUALITY_CATS[SF.ITEMS[r.out].cat];
-  const exc = quality ? clamp(0, .45, (sk - effMin - 10) / 100 + (sk >= 100 ? .20 : 0)) : 0;
+  const qp = SF.qualityOf(r.out), QP = SF.QPROFILE[qp], quality = QP.cap > 0, worn = !!SF.QUALITY_CATS[SF.ITEMS[r.out].cat];
+  const exc = quality ? clamp(0, QP.cap, (sk - effMin - 10) / 100 + (sk >= 100 ? .20 : 0)) : 0;
   const lines = SF.recipeLines(r).map(ln => { const li = SF.lineItem(ln, m, s2); const have = li.mat ? SF.countMat(pack, li.id, li.mat) : SF.count(pack, li.id); return { id: li.id, mat: li.mat, qty: ln.qty, have, fail: Math.ceil(ln.qty * SF.CRAFT_FAIL_LOSS) }; });
   const missing = lines.filter(l => l.have < l.qty);
   let reason = '';
   if (sk < effMin) reason = gate > r.min ? `${SF.matName(m)} needs ${SF.SKILL[r.skill].n} ${gate}` : `needs ${SF.SKILL[r.skill].n} ${r.min}`;
   else if (missing.length) reason = 'missing ' + missing.map(l => (l.qty - l.have) + ' ' + SF.ITEMS[l.id].n.toLowerCase()).join(', ');
-  return { r, mat: m, sec: s2, sk, gate, effMin, diff, chance, quality, exc, perExc: chance * exc, lines, missing, ok: !reason, reason };
+  return { r, mat: m, sec: s2, sk, gate, effMin, diff, chance, quality, qp, worn, exc, perExc: chance * exc, lines, missing, ok: !reason, reason };
 };
 SF.removeLine = (c, l, n) => l.mat ? SF.removeMat(c, l.id, l.mat, n) : SF.removeQty(c, l.id, n);
 SF.ingotBasis = plan => plan.lines.filter(l => SF.ITEMS[l.id].cat === 'metal' && SF.ITEMS[l.id].mat && l.id !== 'ironshard').reduce((a, l) => a + l.qty, 0);
@@ -818,13 +859,26 @@ SF.ingotBasis = plan => plan.lines.filter(l => SF.ITEMS[l.id].cat === 'metal' &&
 SF.craftOutputs = (ch, plan, exceptional, opt, sim) => {
   opt = opt || {}; const r = plan.r, d = SF.ITEMS[r.out], m = plan.mat;
   const mk = (id, qty, extra) => sim ? Object.assign({ uid: 0, id, qty }, extra || {}) : SF.newItem(id, qty, extra);
-  if (d.stack) return [mk(r.out, r.qty, d.matItem && m ? { material: m } : null)];
-  if (!plan.quality) return [mk(r.out, r.qty, null)];
+  const QP = SF.QPROFILE[plan.qp || SF.qualityOf(r.out)] || SF.QPROFILE.none, marked = exceptional && opt.mark && plan.sk >= 100 && QP.mark;
+  if (d.stack) {   // CRAFT-03: a stack records no creator; exceptional (and a maker's mark) keep it apart from other stacks (SF.canStack)
+    const x = {}; if (d.matItem && m) x.material = m; if (exceptional) x.quality = 'exceptional'; if (marked) x.maker = ch.name;
+    return [mk(r.out, r.qty, Object.keys(x).length ? x : null)];
+  }
+  if (!SF.QUALITY_CATS[d.cat]) {   // tools, furniture, books: creator, quality, mark; work tools: uses
+    if (!plan.quality) return [mk(r.out, r.qty, null)];
+    const x = { creatorId: ch.id || ch.pid || ch.name, creatorName: ch.name, origin: 'crafted' };
+    if (exceptional) x.quality = 'exceptional'; if (marked) x.maker = ch.name;
+    if (d.furn && r.prim === 'wood' && m) x.material = m;   // CRAFT-07: a piece of furniture keeps the wood it was made of
+    if (SF.WORK_TOOLS && SF.WORK_TOOLS[r.out]) {   // CRAFT-04: material head, uses from material × quality, weight from the material
+      const T = SF.TOOL_DEF[r.out]; if (T && T.kind && m) { x.material = m; const M = SF.MAT[m]; if (M && M.mass !== 1) x.kgMul = M.mass; }
+      x.maxu = SF.toolMaxFor(r.out, x.material, exceptional ? 'exceptional' : 'normal'); x.uses = x.maxu; }
+    return [mk(r.out, r.qty, x)];
+  }
   const M = SF.MAT[m]; const om = roundHalfUp(100 * (M ? M.dur : 1) * (exceptional ? 1.10 : 1));
   const extra = { quality: exceptional ? 'exceptional' : 'normal', creatorId: ch.id || ch.pid || ch.name, creatorName: ch.name, origin: 'crafted', omax: om, maxc: om, cond: om };
   if (m) extra.material = m;
   if (M && M.mass !== 1) extra.kgMul = M.mass;
-  if (exceptional && opt.mark && plan.sk >= 100) extra.maker = ch.name;
+  if (marked) extra.maker = ch.name;
   if (M && M.kind === 'metal') { const b = SF.ingotBasis(plan); if (b) extra.salvage = { metal: m, num: b, den: 1 }; }
   return [mk(r.out, r.qty, extra)];
 };
@@ -836,7 +890,7 @@ SF.craftAttempt = (ch, pack, plan, rng, cap, opt) => {
   for (const o of SF.craftOutputs(ch, plan, false, opt, true)) { const a = SF.addItem(sim, o, cap); if (!a.ok) return { ok: false, reason: a.reason, free: true }; }
   rng = rng || Math.random;
   if (rng() >= plan.chance) { const lost = plan.lines.map(l => ({ id: l.id, mat: l.mat, n: l.fail })); for (const l of plan.lines) SF.removeLine(pack, l, l.fail); return { ok: true, success: false, lost }; }
-  const exceptional = plan.quality ? rng() < plan.exc : false;
+  const exceptional = plan.quality && (plan.worn || plan.exc > 0) ? rng() < plan.exc : false;   // CRAFT-03: new profiles roll only when they can win
   for (const l of plan.lines) SF.removeLine(pack, l, l.qty);
   const items = SF.craftOutputs(ch, plan, exceptional, opt, false); for (const o of items) SF.addItem(pack, o, null);
   return { ok: true, success: true, exceptional, items };
@@ -851,18 +905,22 @@ for (const [id, n, nm] of [['dagger', 1, 'Dagger'], ['sword', 3, 'longsword']]) 
 SF.RECIPES.push(
   { id: 'rivets', name: 'Mooring rivets', out: 'rivet', qty: 8, skill: 'blacksmithy', min: 0, station: 'anvil', tool: 'tongs', prim: 'metal', defMat: 'iron', cat: 'Fittings', lines: [{ form: 'ingot', qty: 1 }] },
   { id: 'nails', name: 'Nail strip', out: 'nail', qty: 12, skill: 'blacksmithy', min: 0, station: 'anvil', tool: 'tongs', prim: 'metal', defMat: 'iron', cat: 'Fittings', lines: [{ form: 'ingot', qty: 1 }] },
+  { id: 'clasps', name: 'Clasps', out: 'clasp', qty: 4, skill: 'blacksmithy', min: 50, diff: 70, station: 'anvil', tool: 'tongs', prim: 'metal', defMat: 'iron', cat: 'Fittings', lines: [{ form: 'ingot', qty: 1 }] },
+  { id: 'buckles', name: 'Buckles', out: 'buckle', qty: 4, skill: 'blacksmithy', min: 65, diff: 85, station: 'anvil', tool: 'tongs', prim: 'metal', defMat: 'iron', cat: 'Fittings', lines: [{ form: 'ingot', qty: 1 }] },
   { id: 'hinges', name: 'Hinge pair', out: 'hinge', qty: 2, skill: 'blacksmithy', min: 10, station: 'anvil', tool: 'tongs', prim: 'metal', defMat: 'iron', cat: 'Fittings', lines: [{ form: 'ingot', qty: 1 }, { item: 'rivet', qty: 4, match: true }] });
 for (const M of SF.METALS.slice(1).map(a => SF.METAL[a[0]])) SF.RECIPES.push({ id: 'smelt_' + M.id, name: 'Smelt ' + M.n.toLowerCase(), out: SF.ingotId(M.id), qty: 1, skill: 'mining', min: M.mine, diff: M.mine, station: 'forge', fixedMat: M.id, cat: 'Smelt', inputs: { [SF.oreId(M.id)]: 3 } });
 SF.reindexRecipes = () => { for (const k in SF.RECIPE) delete SF.RECIPE[k]; for (const r of SF.RECIPES) SF.RECIPE[r.id] = r; };
 SF.reindexRecipes();
-/* V1.1: each of the 33 new weapons can be made. Existing weapons keep their recipes, or the lack of one (the battle axe, kryss, spear, mace
-   and war axe stay shop and loot weapons, as since v0.30). Metal weapons at the anvil (Blacksmithy, any metal),
+/* V1.1: each of the 33 new weapons can be made. Existing weapons keep their recipes; the seven that were shop and loot only since v0.30 (battle axe, glaive, kryss, spear, mace,
+   war axe, war hammer) were given recipes by CRAFT-05a. Metal weapons at the anvil (Blacksmithy, any metal),
    staves and clubs at the bench (Carpentry, any wood), bows and crossbows by Bowcraft. The minimum skill follows the STR requirement;
    inputs follow the weight. The bow, crossbows and crook keep their recipes in src/skills.js. Shardfall choice, tuned by tests. */
 SF.WEAPON_RECIPE_ELSEWHERE = ['shortbow', 'crossbow', 'heavycrossbow', 'crook'];
-for (const id of SF.WEAPON_NEW) {
+/* CRAFT-05a: the seven shop and loot weapons get recipes too (every ordinary tool and weapon has a player route, master plan principle 6) */
+SF.WEAPON_LEGACY_SHOP = ['battleaxe', 'glaive', 'kryss', 'spear', 'mace', 'waraxe', 'hammer'];
+for (const id of SF.WEAPON_NEW.concat(SF.WEAPON_LEGACY_SHOP)) {
   const w = SF.WEAPONS[id]; if (SF.RECIPE[id] || SF.WEAPON_RECIPE_ELSEWHERE.includes(id) || !SF.ITEMS[id]) continue;
-  const kg = SF.ITEMS[id].kg, min = Math.max(0, Math.min(90, Math.round(w.str * 1.1 - 15))), base = { id, name: w.n, out: id, qty: 1, min, diff: Math.min(100, min + 15), cat: 'Weapons', gen: 'v1.1' };
+  const kg = SF.ITEMS[id].kg, min = Math.max(0, Math.min(90, Math.round(w.str * 1.1 - 15))), base = { id, name: w.n, out: id, qty: 1, min, diff: Math.min(100, min + 15), cat: 'Weapons', gen: SF.WEAPON_LEGACY_SHOP.includes(id) ? 'craft05a' : 'v1.1' };
   if (w.ammo) SF.RECIPES.push(Object.assign(base, { skill: 'bowcraft', station: 'bench', tool: 'knife', prim: 'wood', defMat: 'pine', lines: [{ form: 'log', qty: Math.max(4, Math.round(kg * 2)) }, { item: 'sinew', qty: 2 }] }));
   else if (w.mat === 'wood') SF.RECIPES.push(Object.assign(base, { skill: 'carpentry', station: 'bench', tool: 'knife', prim: 'wood', defMat: 'pine', lines: [{ form: 'log', qty: Math.max(2, Math.round(kg * 1.5)) }] }));
   else SF.RECIPES.push(Object.assign(base, { skill: 'blacksmithy', station: 'anvil', tool: 'tongs', prim: 'metal', defMat: 'iron', lines: [{ form: 'ingot', qty: Math.max(1, Math.round(kg * 1.2)) }, { item: 'strap', qty: 1 }] }));

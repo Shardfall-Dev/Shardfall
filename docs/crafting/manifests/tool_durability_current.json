@@ -1,5 +1,5 @@
 {
- "note": "Generated. Tools as the rules have them today (before CRAFT-04).",
+ "note": "Generated. Work tools with CRAFT-04 material and quality maximum uses.",
  "tools": {
   "WORK_TOOLS": {
    "hatchet": 1,
@@ -24,7 +24,9 @@
      "tinker",
      "trader"
     ],
-    "recipe": [],
+    "recipe": [
+     "tool_hatchet"
+    ],
     "usedBy": []
    },
    {
@@ -38,7 +40,9 @@
      "tinker",
      "trader"
     ],
-    "recipe": [],
+    "recipe": [
+     "tool_pickaxe"
+    ],
     "usedBy": []
    },
    {
@@ -56,7 +60,9 @@
      "tanner",
      "tinker"
     ],
-    "recipe": [],
+    "recipe": [
+     "tool_knife"
+    ],
     "usedBy": [
      "bowcraft",
      "carpentry",
@@ -75,7 +81,9 @@
      "tinker",
      "trader"
     ],
-    "recipe": [],
+    "recipe": [
+     "tool_rod"
+    ],
     "usedBy": []
    },
    {
@@ -89,7 +97,9 @@
      "tinker",
      "weighmaster"
     ],
-    "recipe": [],
+    "recipe": [
+     "tool_tongs"
+    ],
     "usedBy": [
      "blacksmithy",
      "tinkering"
@@ -104,7 +114,9 @@
      "provisioner",
      "tailor"
     ],
-    "recipe": [],
+    "recipe": [
+     "tool_sewkit"
+    ],
     "usedBy": [
      "tailoring"
     ]
@@ -327,6 +339,289 @@
     "recipe": [],
     "usedBy": []
    }
-  ]
+  ],
+  "maxUses": {
+   "pickaxe": {
+    "base": 100,
+    "kind": "metal",
+    "byMaterial": {
+     "iron": {
+      "low": 75,
+      "normal": 100,
+      "exceptional": 150
+     },
+     "dull_copper": {
+      "low": 83,
+      "normal": 110,
+      "exceptional": 165
+     },
+     "shadow_iron": {
+      "low": 94,
+      "normal": 125,
+      "exceptional": 188
+     },
+     "copper": {
+      "low": 86,
+      "normal": 115,
+      "exceptional": 172
+     },
+     "bronze": {
+      "low": 101,
+      "normal": 135,
+      "exceptional": 203
+     },
+     "golden": {
+      "low": 75,
+      "normal": 100,
+      "exceptional": 150
+     },
+     "agapite": {
+      "low": 113,
+      "normal": 150,
+      "exceptional": 225
+     },
+     "verite": {
+      "low": 128,
+      "normal": 170,
+      "exceptional": 255
+     },
+     "valorite": {
+      "low": 150,
+      "normal": 200,
+      "exceptional": 300
+     },
+     "mithril": {
+      "low": 169,
+      "normal": 225,
+      "exceptional": 338
+     }
+    }
+   },
+   "hatchet": {
+    "base": 100,
+    "kind": "metal",
+    "byMaterial": {
+     "iron": {
+      "low": 75,
+      "normal": 100,
+      "exceptional": 150
+     },
+     "dull_copper": {
+      "low": 83,
+      "normal": 110,
+      "exceptional": 165
+     },
+     "shadow_iron": {
+      "low": 94,
+      "normal": 125,
+      "exceptional": 188
+     },
+     "copper": {
+      "low": 86,
+      "normal": 115,
+      "exceptional": 172
+     },
+     "bronze": {
+      "low": 101,
+      "normal": 135,
+      "exceptional": 203
+     },
+     "golden": {
+      "low": 75,
+      "normal": 100,
+      "exceptional": 150
+     },
+     "agapite": {
+      "low": 113,
+      "normal": 150,
+      "exceptional": 225
+     },
+     "verite": {
+      "low": 128,
+      "normal": 170,
+      "exceptional": 255
+     },
+     "valorite": {
+      "low": 150,
+      "normal": 200,
+      "exceptional": 300
+     },
+     "mithril": {
+      "low": 169,
+      "normal": 225,
+      "exceptional": 338
+     }
+    }
+   },
+   "tongs": {
+    "base": 100,
+    "kind": "metal",
+    "byMaterial": {
+     "iron": {
+      "low": 75,
+      "normal": 100,
+      "exceptional": 150
+     },
+     "dull_copper": {
+      "low": 83,
+      "normal": 110,
+      "exceptional": 165
+     },
+     "shadow_iron": {
+      "low": 94,
+      "normal": 125,
+      "exceptional": 188
+     },
+     "copper": {
+      "low": 86,
+      "normal": 115,
+      "exceptional": 172
+     },
+     "bronze": {
+      "low": 101,
+      "normal": 135,
+      "exceptional": 203
+     },
+     "golden": {
+      "low": 75,
+      "normal": 100,
+      "exceptional": 150
+     },
+     "agapite": {
+      "low": 113,
+      "normal": 150,
+      "exceptional": 225
+     },
+     "verite": {
+      "low": 128,
+      "normal": 170,
+      "exceptional": 255
+     },
+     "valorite": {
+      "low": 150,
+      "normal": 200,
+      "exceptional": 300
+     },
+     "mithril": {
+      "low": 169,
+      "normal": 225,
+      "exceptional": 338
+     }
+    }
+   },
+   "knife": {
+    "base": 100,
+    "kind": "metal",
+    "byMaterial": {
+     "iron": {
+      "low": 75,
+      "normal": 100,
+      "exceptional": 150
+     },
+     "dull_copper": {
+      "low": 83,
+      "normal": 110,
+      "exceptional": 165
+     },
+     "shadow_iron": {
+      "low": 94,
+      "normal": 125,
+      "exceptional": 188
+     },
+     "copper": {
+      "low": 86,
+      "normal": 115,
+      "exceptional": 172
+     },
+     "bronze": {
+      "low": 101,
+      "normal": 135,
+      "exceptional": 203
+     },
+     "golden": {
+      "low": 75,
+      "normal": 100,
+      "exceptional": 150
+     },
+     "agapite": {
+      "low": 113,
+      "normal": 150,
+      "exceptional": 225
+     },
+     "verite": {
+      "low": 128,
+      "normal": 170,
+      "exceptional": 255
+     },
+     "valorite": {
+      "low": 150,
+      "normal": 200,
+      "exceptional": 300
+     },
+     "mithril": {
+      "low": 169,
+      "normal": 225,
+      "exceptional": 338
+     }
+    }
+   },
+   "sewkit": {
+    "base": 100,
+    "kind": null,
+    "byMaterial": {
+     "fixed": {
+      "low": 75,
+      "normal": 100,
+      "exceptional": 150
+     }
+    }
+   },
+   "rod": {
+    "base": 100,
+    "kind": "wood",
+    "byMaterial": {
+     "pine": {
+      "low": 75,
+      "normal": 100,
+      "exceptional": 150
+     },
+     "oak": {
+      "low": 86,
+      "normal": 115,
+      "exceptional": 172
+     },
+     "ash": {
+      "low": 90,
+      "normal": 120,
+      "exceptional": 180
+     },
+     "yew": {
+      "low": 98,
+      "normal": 130,
+      "exceptional": 195
+     },
+     "heartwood": {
+      "low": 120,
+      "normal": 160,
+      "exceptional": 240
+     },
+     "bloodwood": {
+      "low": 113,
+      "normal": 150,
+      "exceptional": 225
+     },
+     "frostwood": {
+      "low": 105,
+      "normal": 140,
+      "exceptional": 210
+     }
+    }
+   }
+  },
+  "legacy": {
+   "noMaxu": 100,
+   "fine": 300,
+   "rule": "SF.toolMaxUses: an old tool never gains uses"
+  }
  }
 }

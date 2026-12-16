@@ -1,6 +1,6 @@
 # Crafting quality architecture and item provenance (CRAFT-03 design)
 
-Status: **design, not built.** Owner brief: Crafting Master Plan V2.0 (2026-12-16), principles 4, 7, 8 and section 9/11.
+Status: **built in CRAFT-03** (see section 9 for what the build chose). Owner brief: Crafting Master Plan V2.0 (2026-12-16), principles 4, 7, 8 and section 9/11.
 Builds on the current rules, it does not replace them: `SF.craftPlan`, `SF.craftOutputs`, `SF.canStack`, `EQ.QUALITY`
 (`src/rules.js`, `src/equipment.js`). Measured baseline: `docs/crafting/manifests/quality_profiles_current.json`.
 
@@ -102,3 +102,26 @@ must keep the Weapon Balance v2 targets (`node tools/combat/weapon_balance.js`) 
 changes, item-shape checks on the server, effects for `gear`, `garment`, `tool` (uses ×1.5, with CRAFT-04), `consumable_food`
 and `placeable`; **effects for `consumable_heal` only after the CRAFT-09 PvP review**. Tests: every recipe can come out
 exceptional at GM except profile `none`; split/merge never mixes qualities; old saves load unchanged; weapon balance green.
+
+## 9. As built (CRAFT-03)
+
+- `SF.QPROFILE`, `SF.QPROFILE_CAT`, `SF.QPROFILE_ITEM`, `SF.qualityOf` in `src/rules.js`. Caps as in section 2; every value is `1.5`
+  except commodity, none and legacy (`1`). `SF.QUALITY_CATS` stays and now means only "wearables whose quality is stored on every piece".
+- Category map: weapon/shield/armor `gear`; clothing and **jewellery** `garment` (jewellery was not in the table; taken as worn goods);
+  tool `tool`; medic and the heal/cure potions `consumable_heal`; poisons, venom, cinder and ammunition `consumable_combat`; food
+  `consumable_food`; scrolls, maps and the **rune tome** (`magic`) `scroll`; furniture `placeable`; ingots, shards, fittings and straps
+  `commodity`. Every one of the 240 recipes has a profile other than `none` (test).
+- Stackables: `quality: 'exceptional'` only when exceptional (a normal stack carries no field, so old stacks keep merging); no
+  creator; a mark only where the profile has `mark: true` (gear, garment, tool, combat consumables, scrolls, placeables; not heal,
+  food or commodities, which in UO spirit are sold by the barrel rather than signed). `SF.canStack` compares quality and maker.
+- Non-stack non-wearables (furniture, lockbox, trap box, pens, crook, rune tome) record `creatorId`, `creatorName`, `origin`.
+- The exceptional roll is only taken when it can succeed (`exc > 0`) for the new profiles; gear rolls exactly as before, so the old
+  random streams of gear crafting are unchanged.
+- Effects built: gear/garment as before; work tools (`SF.WORK_TOOLS`) get `maxu` = 150 and `uses` 150 when exceptional, and the NPC
+  pays in proportion to `uses / maxu` (no recipe makes a work tool yet: CRAFT-04/07); food: `SF.fedFor` (300 s, ×1.25), offline
+  `eat` and online `world.ts` use it. Heal effect not built (CRAFT-09); lockpick and repair-kit numbers wait for CRAFT-04.
+- NPC buy-back unchanged: `SF.sellPrice` never reads quality for non-gear, gear keeps `SF.GEAR_SELL`.
+- Server: `checkStoredItem` reads `props` when given: `quality` must be normal/exceptional/low, `maker` a 1–40 character string,
+  a work tool's `uses` within `[0, maxu or 100]`, `maxu` within 1–1000. It does not demand `quality === 'exceptional'` for a maker:
+  GM reforging can change quality and keep the mark, and quarantining a player's item for that would be worse than the mark.
+- Names and tooltips: any exceptional item is titled "Exceptional …", shows Quality and "Crafted by"; work tools show "Uses n / max".

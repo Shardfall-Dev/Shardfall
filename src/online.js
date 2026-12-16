@@ -1125,7 +1125,8 @@ const OW_ACTIONS = new Set(['sprint', 'map', 'mapfit', 'mapall', 'scrclose', 'ro
    The click filter below holds every action it does not know, so these never ran online: no ship could be placed, no vendor hired or
    bought from, no book or dye tub opened, and a phone could not speak. A new online-aware button goes here (or into its own set). */
 const OW_PAGE_ACTS = new Set(['speak', 'ctkind', 'trto', 'skview', 'skgrp', 'bagstyle', 'chardetails', 'csub', 'jtab', 'ipclose', 'ipcmp', 'ipmore', 'kbset', 'dsread',
-  'dtub', 'bopen', 'bgo', 'dgwear', 'dgoff',   // SBX-6: disguise kits (src/disguise-ui.js sends item { op: 'disguise' | 'undisguise' } itself)
+  'dtub', 'bopen', 'bgo', 'dgwear', 'dgoff', 'kopen',   // CRAFT-09: opening a potion keg (the pours and draws are OW_KEG_ACTS)
+    // SBX-6: disguise kits (src/disguise-ui.js sends item { op: 'disguise' | 'undisguise' } itself)
     // UOR-1c / UOR-9b: opening a dye tub or a book, turning its pages (the writes are OW_DYEBOOK_ACTS)
   'ship', 'shipbuy', 'shipsell', 'shiptake', 'shipstow',   // UOR-6 step 2
   'vnplace', 'vnbuy', 'vnpick', 'vnstock', 'vnprice', 'vntake', 'vngive', 'vncollect', 'vnrename', 'vndismiss',   // UOR-4a
@@ -1176,7 +1177,7 @@ function owEnter(L, w) {
   if (ONW.craft) log('Smelting, crafting and repairs are the server\'s too: stand at a forge, anvil, workbench, still or cooking fire and press Interact (E).', '#b6a68a');
   if (ONW.gather) log('Mining, lumberjacking, foraging and fishing are kept by the server: select a rock face, tree, reeds or water beside you and press Gather (E). Every miner in the realm works the same veins.', '#b6a68a');
   if (ONW.economy) log('Bankers, shopkeepers and teachers keep their posts: tap one beside you to bank, buy, sell or take a lesson. The server keeps every coin.', '#b6a68a');
-  if (ONW.items) { dyeBooksUi(); disguiseUi(); }   // UOR-1c / UOR-9b: the dye tub and book panels
+  if (ONW.items) { dyeBooksUi(); kegUi(); disguiseUi(); }   // UOR-1c / UOR-9b: the dye tub and book panels
   boardsUi();   // UOR-9b / UOR-1d: the notice board and escort panel (a no-op when the offline boot already added them)
   if (ONW.magic) mageryUi();   // the spellbook panel and the Cancel button (src/magic.js); casting goes to the server (owCast)
   if (ONW.magic) log('Magic is live on the server: Spells on the online bar opens your book.', '#b6a68a');   // playtest 2026-12-11: the old line said only the direct hits and mends worked; far more do now
@@ -1505,7 +1506,7 @@ function owCombat(p) {
   if (p.k === 'ignore') { ONW.ignores = owIgnoreList(p.list); if (p.msg) log(p.msg, '#9fd0ff'); if (PANEL === 'menu') renderPanel(true); return; }   // MP-08a
   if (p.k === 'meditate' || p.k === 'learned') return owMedNews(p);   // MP-05-06b: your trance, a scroll learned
   if (p.k === 'disguise') { log(String(p.msg || ''), p.ph === 'on' || p.ph === 'off' || p.ph === 'time' ? '#c8e0ff' : '#ffb070'); if (p.ph === 'on' && P) FX.push({ k: 'puff', x: P.x, y: P.y, t0: GT, dur: .6 }); try { if (PANEL) renderPanel(); } catch (e) { } return; }   // SBX-6: a disguise put on or lost (the status carries the face)
-  if (p.k === 'dye' || p.k === 'book') { log(String(p.msg || ''), '#ffe08a'); try { snd('ui.page'); if (PANEL) renderPanel(); } catch (e) { } return; }   // UOR-1c / UOR-9b: a dye tub or a book changed
+  if (p.k === 'dye' || p.k === 'book' || p.k === 'keg') { log(String(p.msg || ''), '#ffe08a'); try { snd('ui.page'); if (PANEL) renderPanel(); } catch (e) { } return; }   // UOR-1c / UOR-9b: a dye tub or a book changed
   if (p.k === 'tome') { log(String(p.msg || ''), '#ffe08a'); try { snd('ui.page'); if (PANEL) renderPanel(); } catch (e) { } return; }   // UOR-1b: a rune tome changed
   if (p.k === 'venom' && t) { t.poison = { tier: p.tier }; floater(t.x, t.y, 'poisoned', '#5bd65b'); return; }
   /* MP-05-03: bandages, potions, food and poison */
@@ -1667,6 +1668,13 @@ function owRuneAct(a, d) {
 }
 /* UOR-1c / UOR-9b, dye tubs and books (src/dyebooks-ui.js): the same buttons, sent to the server as item ops; it cleans the text, decides
    every dye and signature and answers with the inventory and combat { k: 'dye' | 'book', op, msg } */
+/* CRAFT-09, potion kegs (src/alchemy-ui.js): pouring and drawing are item ops; the server answers with the inventory and combat { k: 'keg' } */
+const OW_KEG_ACTS = new Set(['kfill', 'kdraw']);
+function owKegAct(a, d) {
+  const keg = owSidOf(d.u); if (!keg) return log('Your potion keg is not in your pack.', '#ffb070');
+  if (a === 'kfill') { const it = owSidOf(d.p); return void (it ? owItemCmd('kegfill', { item: it, into: keg }) : log('That is not in your pack.', '#ffb070')); }
+  owItemCmd('kegdraw', { item: keg, qty: Math.max(1, Math.min(100, +d.q || 1)) });
+}
 const OW_DYEBOOK_ACTS = new Set(['dpour', 'ddye', 'dwash', 'bsave', 'btitle', 'bsign']);
 function owDyeBookAct(a, d) {
   const val = id => { const el = document.getElementById(id); return el ? String(el.value).slice(0, 2000) : ''; };
@@ -3291,7 +3299,7 @@ function owCoatNews(p) {
 }
 /* ---------- crafting online (MP-05-05): the game's own crafting panel and repair button; the server checks, rolls and keeps
    everything (craft { k: 'start' | 'made' | 'repaired' | 'stop' }), the page shows the task bar, the log lines and the sounds ---------- */
-const OW_CRAFT_UI = new Set(['ccat', 'crec', 'cback', 'cmat', 'cn', 'cmark']);
+const OW_CRAFT_UI = new Set(['ccat', 'crec', 'cback', 'cmat', 'csec', 'cn', 'cmark', 'cwf', 'cwfav']);   // the crafting window's own pages (CRAFT-14a: src/craft-ui.js)
 function owCraftAct(a, d) {
   if (P.ghost) return log('Ghosts cannot craft.', '#ffb070');
   if (a === 'cmake') { const r = CUI && SF.RECIPE[CUI.rid]; if (!r) return; const o = { op: 'make', rid: r.id, n: Math.max(1, Math.min(20, +d.n || 1)), mark: !!P.cx.mark }; if (r.prim && CUI.mat) o.mat = CUI.mat; if (r.sec && CUI.sec) o.sec = CUI.sec; owSend('craft', o); return; }
@@ -3369,6 +3377,7 @@ document.addEventListener('click', e => {
   if (fb && ONW.items && OW_UI.has(fb.dataset.a)) return;   // drawing only: the game's own handler runs
   if (fb && ONW.magic && fb.dataset.a === 'mgate') { e.preventDefault(); e.stopImmediatePropagation(); try { owStepGate(); } catch (x) { console.error(x); } return; }   // MP-05-06b: Rune Gate's 'Step through'
   if (fb && ONW.items && fb.dataset.a === 'mtome') return;   // UOR-1b: opening a rune tome draws (the game's own handler)
+  if (fb && ONW.items && OW_KEG_ACTS.has(fb.dataset.a)) { e.preventDefault(); e.stopImmediatePropagation(); try { owKegAct(fb.dataset.a, fb.dataset); } catch (x) { console.error(x); } return; }   // CRAFT-09
   if (fb && ONW.items && OW_DYEBOOK_ACTS.has(fb.dataset.a)) { e.preventDefault(); e.stopImmediatePropagation(); try { owDyeBookAct(fb.dataset.a, fb.dataset); } catch (x) { console.error(x); } return; }   // UOR-1c / UOR-9b
   if (fb && ONW.items && OW_TOME_ACTS.has(fb.dataset.a)) { e.preventDefault(); e.stopImmediatePropagation(); try { owTomeAct(fb.dataset.a, fb.dataset); } catch (x) { console.error(x); } return; }   // UOR-1b
   if (fb && ONW.magic && (fb.dataset.a === 'mrune' || fb.dataset.a === 'mmarkok')) { e.preventDefault(); e.stopImmediatePropagation(); try { owRuneAct(fb.dataset.a, fb.dataset); } catch (x) { console.error(x); } return; }   // MP-05-06b: a rune for Mark Rune / Rune Recall
