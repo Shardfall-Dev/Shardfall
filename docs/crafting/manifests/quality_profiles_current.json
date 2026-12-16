@@ -92,6 +92,10 @@
     "recipes": 5,
     "quality": 5
    },
+   "timber": {
+    "recipes": 1,
+    "quality": 1
+   },
    "tool": {
     "recipes": 17,
     "quality": 17

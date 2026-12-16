@@ -2404,6 +2404,19 @@ RX({ id: 'tool_rod', name: 'Fishing rod', out: 'rod', qty: 1, skill: 'bowcraft',
 RX({ id: 'crook', name: 'Shepherd\'s crook', out: 'crook', qty: 1, skill: 'carpentry', min: 0, diff: 20, station: 'bench', tool: 'knife', inputs: { pine: 3 } });
 // the shortbow becomes a wood-primary recipe like the crossbows, so rarer woods make harder, better bows
 { const sb = SF.RECIPES.find(r => r.id === 'shortbow'); Object.assign(sb, { name: 'Bow', prim: 'wood', defMat: 'pine', lines: [{ form: 'log', qty: 4 }, { item: 'sinew', qty: 1 }] }); delete sb.inputs; }
+/* CRAFT-10 (docs/design/CRAFTING_BOWCRAFT.md): fletching becomes a chain. A log of any wood is cut into a bundle of forty shafts; a bundle,
+   ten feathers (each split into the vanes of four arrows) and an iron shard for the heads make 40 arrows or bolts. Feathers come from
+   carving harpies, and fletchers keep them on the shelf as the safety net for crafters who never fight. The bundle takes no material (any
+   log does; the wood gate still applies, so pine is the sensible log) and is a commodity: an exceptional bundle is prestige only, never a
+   better arrow. Ammunition stays prestige only when exceptional (SF.QPROFILE consumable_combat). Shafts come in bundles because a price
+   is whole gold: one shaft at a gold would make an arrow cost two. At GM forty arrows cost under twenty gold of inputs, so no shop buys
+   them back (src/pricing.js coinFloor) and the list price stays 1. Icons are stand-ins until the owner's art. */
+SF.FLETCH = { OUT: 40, BUNDLES: 1, FEATHERS: 10, HEADS: 1 };
+ITEM('shaft', { n: 'Bundle of shafts', kg: .4, stack: 1, cat: 'timber', icon: 'kindling', qp: 'commodity' });
+ITEM('feather', { n: 'Feather', kg: .01, stack: 1, cat: 'hide', icon: 'scribepen' });
+PRICE({ shaft: 3, feather: 1 });
+RX({ id: 'shafts', name: 'Bundle of shafts', out: 'shaft', qty: 1, skill: 'bowcraft', min: 0, diff: 10, station: 'bench', tool: 'knife', cat: 'Fletching', prim: 'wood', defMat: 'pine', lines: [{ form: 'log', qty: 1 }] });
+for (const id of ['arrows', 'bolts']) { const r = SF.RECIPES.find(x => x.id === id); Object.assign(r, { name: id === 'arrows' ? 'Arrows' : 'Bolts', cat: 'Fletching', qty: SF.FLETCH.OUT, inputs: { shaft: SF.FLETCH.BUNDLES, feather: SF.FLETCH.FEATHERS, ironshard: SF.FLETCH.HEADS } }); }
 /* CRAFT-08 (docs/design/CRAFTING_TINKERING.md): the industrial backbone. Gears and springs (any metal) and a tinker's own hinges feed the
    instruments; the top of the skill (spyglass, clockwork) no longer needs loot-only bell-bronze shards, so Tinkering trains to 100 on ordinary iron. */
 RX({ id: 'tink_gear', name: 'Gears', out: 'gear', qty: 4, skill: 'tinkering', min: 20, diff: 45, station: 'bench', tool: 'tongs', cat: 'Components', prim: 'metal', defMat: 'iron', lines: [{ form: 'ingot', qty: 1 }] });
@@ -6754,7 +6767,7 @@ SIM.tendPick = (cands, range, cfg) => {
 SIM.MKT_VERSION = 1;
 SIM.MKT_CFG = { restock: .25, decay: .1, lo: .85, hi: 1.5, slope: .5, sellLo: .6, sellHi: 1.1, sellSlope: .4, min: 3, minStack: 10, trickle: .2,
   purse: 600, purseCap: 1500, purseRefill: .2, perInput: 4 };
-SIM.MKT_ESSENTIAL = { bandage: 1, arrow: 1, bolt: 1, cookedmeat: 1, fish: 1, vial: 1, draught: 1, pickaxe: 1, hatchet: 1, knife: 1, rod: 1, tongs: 1, sewkit: 1, blankscroll: 1, reagent: 1 };
+SIM.MKT_ESSENTIAL = { bandage: 1, arrow: 1, bolt: 1, cookedmeat: 1, fish: 1, vial: 1, draught: 1, pickaxe: 1, hatchet: 1, knife: 1, rod: 1, tongs: 1, sewkit: 1, blankscroll: 1, reagent: 1, feather: 1 };
 /* raw material each kind of good is made from (the town's stores, LIFE.stock): ore → metal goods, pine → wood goods, fish → fish */
 SIM.mktInput = (it) => { if (!it) return null; if (it.id === 'fish' || it.id === 'cookedfish') return 'fish'; if (it.mat === 'metal' || it.metal || it.id === 'ironbar') return 'ore'; if (it.mat === 'wood' || it.ammo || it.id === 'pine' || it.id === 'arrow' || it.id === 'bolt') return 'pine'; return null; };
 SIM.mktTarget = (price, stack) => { const p = Math.max(1, price || 1); return stack ? Math.max(10, Math.min(120, Math.round(240 / p))) : Math.max(1, Math.min(6, Math.round(60 / p))); };
@@ -12646,7 +12659,7 @@ const ANN_SHOPS = {
   tinker: ['tongs', 'pickaxe', 'hatchet', 'knife', 'rod', 'repairkit', 'lockpick', 'trapkit'],
   fishmonger: ['fish', 'cookedmeat', 'rod'],
   innkeeper: ['cookedmeat', 'fish', 'bandage', 'draught', 'lanternoil'],
-  fletcher: ['arrow', 'bolt', 'pine', 'knife', 'strap'],
+  fletcher: ['arrow', 'bolt', 'feather', 'pine', 'knife', 'strap'],   // CRAFT-10: feathers are the fletcher's safety net for crafters who never fight
   ranger: ['shortbow', 'crossbow', 'arrow', 'bolt', 'knife', 'bandage', 'trapkit'],
   reagents: [], mage: ['vial', 'manatonic', 'draught'] };          // reagents and scrolls are filled in at boot from the Magery tables
 /* filled by genAnniabreen, global coordinates */
@@ -19077,7 +19090,7 @@ Object.assign(MON, {
   giant_spider:    { n: 'giant spider',    size: 1.2, h: 66,  hp: 75,  atk: 62, def: 55, dmg: [8, 12],  reach: 1.3, tele: .55, rec: 1.2, speed: 4.2, aggro: 7,  leash: 20, armor: 12, diff: 65, poison: [2, .35], loot: { silk: [3, 6] }, skin: { sinew: [1, 2] } },
   orc:             { n: 'orc',             size: 1.05, h: 82, hp: 80,  atk: 60, def: 55, dmg: [9, 14],  reach: 1.4, tele: .6,  rec: 1.3, speed: 4.0, aggro: 8,  leash: 22, armor: 22, diff: 60, loot: { gold: [10, 30], bandage: [0, 2] } },
   lizardman:       { n: 'lizardman',       size: 1,   h: 92,  hp: 75,  atk: 62, def: 60, dmg: [8, 13],  reach: 1.6, tele: .55, rec: 1.2, speed: 4.3, aggro: 8,  leash: 22, armor: 18, diff: 60, loot: { gold: [8, 24] }, skin: { hide_spined: [2, 3] } },
-  harpy:           { n: 'harpy',           size: 1.05, h: 84, hp: 65,  atk: 60, def: 62, dmg: [7, 11],  reach: 1.3, tele: .5,  rec: 1.1, speed: 4.8, aggro: 9,  leash: 24, armor: 8,  diff: 60, loot: { gold: [5, 20] }, skin: { meat: [1, 2] } },
+  harpy:           { n: 'harpy',           size: 1.05, h: 84, hp: 65,  atk: 60, def: 62, dmg: [7, 11],  reach: 1.3, tele: .5,  rec: 1.1, speed: 4.8, aggro: 9,  leash: 24, armor: 8,  diff: 60, loot: { gold: [5, 20] }, skin: { meat: [1, 2], feather: [10, 20] } },
   gargoyle:        { n: 'gargoyle',        size: 1.2, h: 78,  hp: 110, atk: 68, def: 68, dmg: [11, 16], reach: 1.4, tele: .75, rec: 1.6, speed: 3.8, aggro: 8,  leash: 18, armor: 36, diff: 72, loot: { gold: [20, 50], ironbar: [0, 2] }, skin: { hide_barbed: [1, 3] } },
   troll:           { n: 'troll',           size: 1.8, h: 125, artScale: 1.3,  hp: 160, atk: 70, def: 60, dmg: [14, 20], reach: 1.6, tele: .9,  rec: 1.8, speed: 3.6, aggro: 7,  leash: 18, armor: 24, diff: 78, loot: { gold: [25, 60] }, skin: { hide_troll: [4, 5], meat: [3, 4], bone: [2, 3] } },
   ettin:           { n: 'ettin',           size: 2, h: 141, artScale: 1.5,  hp: 190, atk: 72, def: 62, dmg: [15, 22], reach: 1.7, tele: 1.0, rec: 2.0, speed: 3.4, aggro: 7,  leash: 18, armor: 26, diff: 80, loot: { gold: [30, 70] }, skin: { hide_horned: [2, 4], bone: [2, 4] } },
@@ -23030,7 +23043,7 @@ const GUILDS = [
   { k: 'vssupply', n: 'Adda’s Supplies', npc: 'provisioner', town: 'vespar', who: 'Adda, supplies', where: 'at Adda’s supplies in Vespar', buys: 'Sells tools and supplies, and buys what you carry in.', q: ['VS1'], road: true },
   { k: 'vstailor', n: 'Merrin’s Needle', npc: 'tailor', town: 'vespar', who: 'Merrin, tailor', where: 'at Merrin’s shop in Vespar', buys: 'Sells cloth goods and teaches Tailoring.', q: ['VS2'], road: true },
   { k: 'vshouse', n: 'Brother Lune’s House', npc: 'healer', town: 'vespar', who: 'Brother Lune, healer', where: 'at the Vespar healing house', buys: 'Teaches healing and tends the hurt.', q: ['VS3'], road: true },
-  { k: 'brfletch', n: 'Ash the Fletcher', npc: 'fletcher', town: 'skara', who: 'Ash, fletcher', where: 'at Ash’s fletchery in Brackenwold', buys: 'Sells bows and arrows, and buys good shafts.', q: ['BR1'], road: true },
+  { k: 'brfletch', n: 'Ash the Fletcher', npc: 'fletcher', town: 'skara', who: 'Ash, fletcher', where: 'at Ash’s fletchery in Brackenwold', buys: 'Sells bows, arrows and feathers for fletching.', q: ['BR1'], road: true },
   { k: 'mgorrin', n: 'The Moonglen College', npc: 'mage', town: 'moonglen', who: 'Magister Orrin, mage', where: 'at the Moonglen college', buys: 'Teaches Magery and sells spell scrolls.', q: ['ML1'], road: true },
   { k: 'mining', n: 'Mining', npc: 'assay', who: 'Dena, assaymaster', buys: 'Buys named ore and ingots, and pays for prospecting.', q: ['M1'] },
   { k: 'smithing', n: 'Blacksmithing', npc: 'qsmith', who: 'Mara, quay smith', buys: 'Buys fittings and arms, and orders repairs.', q: ['S1'] },
@@ -23348,10 +23361,10 @@ const GQD = {
     reward: { gold: 40, items: [{ id: 'bandage', qty: 5, n: '5 bandages' }] }, done: '“Rest well, poor souls. Take these; you will bleed more than you think.”',
     next: 'More road work opens in a later build.' },
   BR1: { id: 'BR1', guild: 'brfletch', npc: 'fletcher', town: 'skara', giver: 'Ash', skill: 'bowcraft', min: 10, n: 'Arrows for the Wardens',
-    say: '“The wardens of the Brackenwold road shoot faster than I fletch. Twenty arrows to the bundle at a workbench, a knife and shafts and shards, and fifteen of them come to me. The rest are yours to loose at whatever deserves it.”',
-    grant: [{ id: 'knife', qty: 1, ifNone: true }],
+    say: '“The wardens of the Brackenwold road shoot faster than I fletch. Forty arrows to the batch at a workbench: a knife, a bundle of shafts cut from a log, ten feathers and a shard for the heads, and fifteen of them come to me. The rest are yours to loose at whatever deserves it.”',
+    grant: [{ id: 'knife', qty: 1, ifNone: true }, { id: 'feather', qty: 10, ifNone: true }],
     steps: [
-      { t: 'Make 20 arrows at a workbench (pine and iron shards; a knife is lent if you have none)', short: 'Make 20 arrows', need: 20, ev: e => e.type === 'make' && e.out === 'arrow' ? e.qty : 0, at: () => gqNpc(GQD.BR1) },
+      { t: 'Make 20 arrows at a workbench (cut a bundle of shafts from a pine log, then 10 feathers and an iron shard; a knife and feathers are lent if you have none)', short: 'Make 20 arrows', need: 20, ev: e => e.type === 'make' && e.out === 'arrow' ? e.qty : 0, at: () => gqNpc(GQD.BR1) },
       { t: 'Give Ash 15 arrows (keep the rest)', short: 'Give Ash 15 arrows', deliver: { id: 'arrow', n: 15 }, at: () => gqNpc(GQD.BR1) }],
     reward: { gold: 40 }, done: '“Straight, and well fletched. The wardens will be glad of them.”',
     next: 'More road work opens in a later build.' },
@@ -30368,7 +30381,7 @@ if (typeof window !== 'undefined' && window.__GM) Object.assign(window.__GM, { i
   };
   return M;
 });
-const SF_RELEASE = {"build":"0.311","protocol":8,"rules":"c3523f42abe241366d52fecb951b0ddc8ef8f76a0ccad8e79c7a0378d4576b76"};
+const SF_RELEASE = {"build":"0.311","protocol":8,"rules":"7b0eef3413528afbd4e507c3e1f39133255e647d6cd2b806a52c70ccfa29e9ab"};
 /* ---------- online play (Server Foundation v1): accounts, the online roster and the alpha presence lobby ----------
    The title screen offers Play Offline (the single-player game, saved in this browser, exactly as before) and Play Online.
    Online talks to the Shardfall server on the same origin (server/; docs/server/). It never reads or writes the offline save
