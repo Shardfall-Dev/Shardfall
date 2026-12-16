@@ -22,12 +22,69 @@ it (or tells Claude to send that one from an account the owner owns).
 
 ## Database
 
-Filled in by the research step (PR 2). Columns:
+Researched 2026-12-16 from public pages (sources linked per row). "Business contact" is only what the creator or outlet
+publishes for business. Where a YouTube channel lists its business email only behind the "View email address" button on its
+About page (sign-in and a captcha), the route is written as **YouTube About page** and the owner reads it there; we never
+guess an address. Audience sizes are what the source said on the date checked.
 
-| Creator | Platform and link | Audience size (date checked) | Why relevant (recent videos) | Public business contact | Suggested angle | Offer | Priority | Status |
+Priority: **A** = invite first (perfect fit), **B** = invite in Phase C, **C** = press release or later.
+
+### Creators
+
+| Creator | Platform and link | Audience (date checked) | Why relevant | Public business contact | Suggested angle | Offer | Pri | Status |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Majuular | YouTube (Ultima documentary series; see [PC Gamer, 26 Sep 2026](https://pcgamer.com/games/rpg/drop-everything-and-grab-the-popcorn-majuulars-4-5-hour-documentary-on-ultima-online-is-here-to-devour-your-weekend)) | 200,000+ (PC Gamer, Sep 2026) | Made a 4.5-hour documentary on the classic game this autumn, covering crafting, economy and player killing: exactly our pillars. His audience is the one we want | YouTube About page | "You showed what made that world special; we tried to build one that keeps it. Would you look?" Respectful, no ask for coverage | Early access, developer interview | A | researched |
+| Josh Strife Hayes | YouTube, MMO reviews ([SponsorRadar](https://sponsorradar.com/channels/joshstrifehayes)) | about 1,010,000 (Dec 2026) | MMO-focused reviewer, known for frank first-hours reviews of MMOs; big, but genre-exact | YouTube About page | "An honest new-player first hour" fits his format; we accept a harsh review | Early access when the realm is open | B (large; only once realm is open and first hour is polished) | researched |
+| Th3Ruthless | YouTube, "upcoming MMORPGs" lists ([video, 10 Sep 2026](https://www.youtube.com/watch?v=cSJOtqCkJEo)) | Not on the page | Covers upcoming MMOs including small indies (Monsters & Memories, Corepunk) | Community Discord linked in descriptions; YouTube About page | Inclusion in his next upcoming-MMO list | Footage pack, early access | A | researched |
+| TC Lee13 / The Tank Club | Website + YouTube ([thetankclub.com](https://thetankclub.com/mmorpg-2026/)) | Not stated | "Every upcoming MMORPG 2026" list covers indie and sandbox MMOs (Project Gorgon, Profane, Stars Reach) | No press email; Discord, X and YouTube linked from the site | Add Anniabreen Online to the upcoming list with an honest status | Fact sheet, screenshots, trailer | A | researched |
+| Kiwi Talkz | Podcast + YouTube, MMO interviews ([Apple Podcasts](https://podcasts.apple.com/podcast/id1743072868)) | Not stated | Long-form interviews with MMO developers | YouTube About page / podcast page | Developer interview: building a classic sandbox in the browser | Interview | B | researched |
+| Andrew Tsai | YouTube, Mac gaming ([SponsorRadar](https://sponsorradar.com/channels/andytizer)) | about 120,000 (Dec 2026) | Mac players have very few MMOs; ours runs in a Mac browser with no install | andrewtsai@intheblackmedia.com (listed as business enquiries) | "A full sandbox MMO that runs in Safari on a Mac" | Early access | B | researched |
+| Retro Game Corps (Russ) | YouTube + site, retro and handheld ([media kit, June 2026](https://retrogamecorps.com/wp-content/uploads/2026/06/rgc-media-kit.pdf)) | 25–44 is 74 % of the audience (June 2026) | Handheld focus; retro look fits | russ@retrogamecorps.com (media kit) | Only after a real Steam Deck test: "a 1990s-style MMO on your handheld" | Early access | C (needs Deck test) | researched |
+| Small classic-game channels (e.g. "Ultima Revival", "My adventures in MMO") | YouTube ([Ultima Revival](https://www.youtube.com/@UltimaRevival), [My adventures in MMO](https://www.youtube.com/channel/UCSB_atFZSRPcH6JmNrqkg7Q)) | Not measured (YouTube rate-limited our reads) | Classic MMO audiences | YouTube About page | Personal note referencing a recent video | Early access | B (check recent uploads first) | to verify |
 
-Status: `researched` → `drafted` → `approved` → `sent` (date) → `replied` / `no reply` / `declined` → `covered` (link).
+### Press and outlets
+
+| Outlet | Link | Why | Public route | Pri | Status |
+| --- | --- | --- | --- | --- | --- |
+| MassivelyOP | https://massivelyop.com/tips/ | Most-read news site for veteran MMO players | Tips form, category "Dev Contact" (no guest or sponsored posts) | A | researched |
+| MMORPG.com | https://www.mmorpg.com/contact-us | Large MMO news site and forums | Contact form | A | researched |
+| SandboxMMORPGs.com | https://sandboxmmorpgs.com/ | Database of persistent sandbox MMOs | Contact page in footer | A | researched |
+| SteamDeckHQ | https://steamdeckhq.com/work-with-us/ | Steam Deck news and reviews | "Request a review" form, or n.kupetsky@steamdeckhq.com titled "Review Request or Press Inquiry" (they ask for a Steam page and keys: we have neither, so later) | C | researched |
+| MMOBomb | https://www.mmobomb.com/contact | Free and browser MMO coverage | Contact page | B | researched |
+| MMOGames.com | https://www.mmogames.com/articles/specials/contact | "Undiscovered indie MMOs" features | Contact page | B | researched |
+| Ten Ton Hammer | https://www.tentonhammer.com/pages/news-tips | MMO news | News tips page | B | researched |
+| The Ultima Codex | https://ultimacodex.com/ | Fan news site for the series; covers spiritual successors | Site contact | B | researched |
+| Gamespress | https://www.gamespress.com/How-to-submit-news | Press-release distribution read by journalists | Submission page | B | researched |
+
+Status words: `researched` → `drafted` → `approved` → `sent` (date) → `replied` / `no reply` / `declined` → `covered` (link).
+
+Not researched yet (next pass, when YouTube reads are not rate-limited): browser and mobile game channels, more small
+sandbox and full-loot PvP channels (UO-era veterans who now cover Albion-style games), Twitch streamers of classic MMOs,
+Polish creators (the owner's home market).
+
+### Draft for the first A-priority creator (to approve)
+
+> **To:** Majuular (via the business email on his YouTube About page)
+> **Subject:** From the developers of Anniabreen Online, after your documentary
+>
+> Hi Majuular,
+>
+> Your documentary on the classic sandbox, the crafting, the economy and the danger of a world where anyone could take
+> everything you carried, is the clearest account of why so many of us never got over it.
+>
+> We're a small independent team that spent this year building **Anniabreen Online**, an isometric sandbox MMORPG in that
+> spirit: no classes, skills that grow by use, full loot with protection for a new player's first five hours, a criminal and
+> murderer law with town guards, crafted gear that carries its maker's name, houses and vendors, ships. It runs in a browser.
+>
+> The offline world is playable today; the online realm opens when it is ready, which we are aiming for this December. If you'd
+> like to see it, we'd be glad to give you early access or walk you round it ourselves. There's nothing we'd ask in return.
+>
+> Website: [link] · 30-second trailer: [link] · Press kit: [link]
+>
+> With thanks,
+> [name], Anniabreen Online
+>
+> *Anniabreen Online is an independent game and is not affiliated with or endorsed by Electronic Arts or Broadside.*
 
 ## Invitation templates
 
