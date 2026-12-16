@@ -11,7 +11,7 @@ Last update: 2026-12-16 23:20 UTC (baseline).
 | Id | Task | Owner | Depends | Pri | Acceptance | Evidence / PR | Status |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | PL-01-01 | Staging realm healthy | lead | — | P0 | health ok, ready db+auth, no pending migrations | ops-probe run 49925560784 | **verified** |
-| PL-01-02 | Ops probe workflow (Fly status, endpoints inside the Machine, Fly metrics, db:status) | lead | — | P0 | runs from GitHub without secrets in logs | `ops-probe.yml` PR (this programme) | tested |
+| PL-01-02 | Ops probe workflow (Fly status, endpoints inside the Machine, Fly metrics, db:status) | lead | — | P0 | runs from GitHub without secrets in logs | #598 | tested |
 | PL-01-03 | Website HTTPS enforced | owner | — | P0 | GitHub Pages "Enforce HTTPS" ticked | handoff step 1 | open |
 | PL-01-04 | `test.anniabreen.com`: Fly certificate + DNS (grey) | owner | — | P0 | cert issued; health answers on the name | handoff steps 2–3 | open |
 | PL-01-05 | Orange cloud + SSL Full (strict); WSS through Cloudflare | owner, lead checks | 01-04 | P0 | game connects and plays over `wss://test.anniabreen.com` | handoff step 4 | open |
@@ -29,7 +29,7 @@ Last update: 2026-12-16 23:20 UTC (baseline).
 
 | Id | Task | Owner | Depends | Pri | Acceptance | Evidence / PR | Status |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| PL-02-01 | Hosted restore drill (staging DB → empty PostgreSQL 17 on a runner, compare) | lead | — | P0 | identical | run 49925560784: 254 rows / 14 tables, backup 15.8 s, restore 93 ms, identical | **verified** (empty realm only) |
+| PL-02-01 | Hosted restore drill (staging DB → empty PostgreSQL 17 on a runner, compare) | lead | — | P0 | identical | run 49925560784 (#598): 254 rows / 14 tables, backup 15.8 s, restore 93 ms, identical | **verified** (empty realm only) |
 | PL-02-02 | Off-site encrypted backups on (R2 bucket, age key pair, `BACKUPS_ENABLED`) | owner (PC/R2 steps) + lead | — | P0 | daily run green; object in R2; monthly drill green | `backup.yml` skipped daily | blocked: owner R2 + age key |
 | PL-02-03 | Production deploy refuses to run without a pre-deploy backup once the realm has players | lead | 02-02 | P0 | deploy fails closed when backups are off and characters > 0 | — | open |
 | PL-02-04 | Property drill: populated realm (inventories, gold, bank, skills, equipment, pets, houses, vendor goods) restored, server booted, per-character and ledger comparison | worker (Opus med) | — | P0 | every table identical; per-character diff empty; supply audit balanced | — | open (worker requested) |
@@ -63,7 +63,7 @@ Last update: 2026-12-16 23:20 UTC (baseline).
 
 | Id | Task | Owner | Depends | Pri | Acceptance | Evidence / PR | Status |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| PL-05-01 | Dependency vulnerabilities: fastify, ws (non-major fixes), @fastify/static (major) | lead | — | P0 | `npm audit --omit=dev` 0 high | audit 2026-12-16: 3 high, 2 moderate | in progress |
+| PL-05-01 | Dependency vulnerabilities: fastify, ws (non-major fixes), @fastify/static (major) | lead | — | P0 | `npm audit --omit=dev` 0 high | audit 2026-12-16: 3 high, 2 moderate → 0 in #599 (also keeps player IPs right: Fastify 5.12 ignores bare hop counts) | in PR #599 |
 | PL-05-02 | Independent adversarial audit of the trust boundary (brief list) | worker (Opus high, security agent) | — | P0 | findings by severity; confirmed ones with regression tests | earlier QA programmes #434/#492/#506 | open (worker requested) |
 | PL-05-03 | History secret scan (full history, gitleaks) | lead | — | P0 | 0 findings or rotated | gitleaks on PRs since #557 | open |
 | PL-05-04 | Stored content (books, names, adverts, help pages) escaping | worker | 05-02 | P0 | tests | — | open |
