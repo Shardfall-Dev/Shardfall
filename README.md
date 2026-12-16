@@ -210,6 +210,11 @@ Progress saves to the browser's local storage. If a save cannot be read, the sta
 - `tests/gm-smoke/clips.py` — gear graphics beyond idle (Stage 6b) in Chrome: every weapon, armour set, clip, direction and body through the real renderer; art gaps graded against `tests/gm-smoke/clips_baseline.json`: `python3 tests/gm-smoke/clips.py Shardfall_v0.131.html [chrome] [--shots DIR] [--update-baseline]`
 - `tests/los-smoke/run.py` — line of sight in Chrome through real mouse, touch and key events at desktop and phone sizes: a held spell (at a creature and at the ground), a bow shot, the Attack button's aim assist and the Q target cycle are refused behind a wall and work in the open, with the wall both placed by the test and a real building wall found in the world: `python3 tests/los-smoke/run.py Shardfall_v0.120.html`
 
+## vNEXT — Male trousers close at the knee
+
+Art only. A bare band showed at the knee of the male trousers: the hidden body core used for layer stacking has a wide band at the knee that stuck out through the trouser leg and cut a hole in it. The `legs` piece slot no longer uses the core as a holdout (`pieces.no_core_slots` in `hero3d_v1.json`, read by `build_hero3d.py`); every male leg piece was re-rendered. Before/after: `docs/art/knee/`.
+
+
 ## vNEXT — Lunge clips stay inside the sprite cell
 
 Art only. `Thrust1h` and `Polearm` carried the body out of its 128 px cell in every outfit (mostly on the female body). The importer has a new `#stay` flag on a clip (`import_ludo_base.py`): the root keeps its first-frame ground position, the arms still lunge. Both clips use it on both bodies, and every outfit, helmet, shield and piece sheet was re-rendered (`build_hero3d.py --clips Thrust1h,Polearm --force`). Long polearm weapon sheets (spear, pike, lance, staves) still touch the cell edge because the weapon itself is longer than the cell; that needs a bigger cell and is left alone.
