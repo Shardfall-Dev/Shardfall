@@ -24,6 +24,20 @@ and CI's quick load step.
 | churner | 8 % | walks, then leaves and comes back every 60-120 s | hello, character loads, logout, first views |
 | banker | 5 % | at Odile the banker: deposits and withdraws | bank rows and their saves |
 
+Launch roles (PL-04, `--mix launch`: every role, shares below; the default mix above keeps only the classic seven):
+
+| Role | Launch share | What it does | What it exercises |
+| --- | --- | --- | --- |
+| hunter / walker / miner / trader / banker / talker / churner | 20 / 12 / 9 / 7 / 5 / 7 / 6 % | as above | as above |
+| crafter | 7 % | at the bench nearest the Quay with tongs, iron bars, pine and straps: makes lockboxes, three at a time (Tinkering 50) | crafting, station checks, inputs used up, exceptional rolls, craft saves |
+| mage | 8 % | hunts with spells: Arcane Arrow at the nearest creature from 7 m, Lesser Mend on itself when hurt, meditates when low | casting, reagents, mana, spell damage, meditation |
+| tamer | 5 % | at the rat and hare grounds nearest the Quay: tames the nearest wild one from 2 m, lets each tamed pet go 2 s later | Animal Taming, pets made and released |
+| thief | 6 % | renounces its Greenhand standing, works the thieves' corner by the PvP field: snoops on another thief or a fighter, steals 1.2 s later | Snooping, Stealing, theft saves, crimes |
+| pvp | 8 % | renounces its Greenhand standing, fights in groups of four (two a side) east of the Quay: war mode on the nearest bot of the other side, a bandage when hurt; a ghost walks to the shrine nearest its home | PvP blows, deaths, full loot, the PvP law (criminals, murderers), resurrection |
+
+New characters are Greenhands (no stealing, no PvP), so thieves and PvP fighters say the renouncing line twice on their first
+login, as a player would. `LOAD_DEBUG_ROLE=<role>` prints what that role's bots are told (not states or views).
+
 The roles are assigned in a fixed interleaved order (largest remainder), so bots 0..24 already hold every role in its share and
 the mix is the same at 25, 100 and 250. `--mix hunter=1` (or `MIX=…`) changes it. Bots are seeded (`--seed`); timing still varies.
 
@@ -59,6 +73,36 @@ be anywhere local:
   The runner refuses anything but localhost. This is how a server in its own process (MP-03-02's child-process runner, or
   `npm run dev`) is measured with clean event-loop and CPU numbers. A `Target` in `population.ts` is just a base URL, the
   database pool and a way to make a session.
+
+## Login storm
+
+`--mode storm --bots N`: every character is made at once (`POST /api/realms/anniabreen/characters`), then every bot connects at
+once. The report's `storm` block has the creation and login (hello to welcome) p50 / p95 / max; a character that could not be
+made or a bot never welcomed fails the run. The population is then held `--stage-seconds` and judged like a ramp stage.
+
+## Hosted staging (PL-04)
+
+`.github/workflows/load-staging.yml` (manual, `staging` environment) runs the population against the hosted staging realm
+(https://anniabreen-test.fly.dev, a Fly shared-cpu-1x with 512 MB). Production is never played:
+`tests/server/load/hosted-guard.ts` lets the runner play only a host on its staging list, refuses the production Fly app and any
+`play.` / `www.` / `prod` / `live` host by name, and needs `LOAD_TARGET=staging`; at run time it also refuses a realm with more
+than `LOAD_MAX_PLAYER_CHARACTERS` (20) characters that are not bots (read before any write) and a database whose sessions the
+server does not accept (SERVER_URL and DATABASE_URL must be the same realm).
+
+- Sessions are written to the realm's database (the `staging` environment's `DATABASE_URL` secret) with the realm's own
+  `SESSION_ENCRYPTION_KEY`, read from the Machine over `flyctl ssh` and masked at once (never printed or stored). A bot has no
+  Supabase user, so its session's provider check is put three days ahead.
+- Bot accounts are stable (auth subject `loadbot:<role>:<i>`): a later run plays the same characters again (missing tools topped
+  up) instead of filling the realm with new ones. A realm keeps at most one character per role and index ever used.
+- Every bot comes from the runner's one address, so the job raises `WS_MAX_PER_IP` and `RATE_LIMIT_PER_MINUTE` on the staging
+  Machine for the run when the population needs it (one restart) and puts them back afterwards (another restart).
+- The bots say the release of the page the realm serves (`SF_RELEASE` in its HTML) in their hello, as a player's page would.
+- Each sample also reads Fly's Prometheus: CPU busy share, the shared-CPU quota balance (`fly_instance_cpu_balance`) and
+  throttling. A shared CPU runs on a 6.25 % baseline plus burst credit, so a load that fits in a short ramp can be throttled
+  hours into a soak: each window reports `fly.balanceStart` / `balanceEnd` / `throttleMax`.
+- `--stop-on-fail`: the ramp stops at the first failing stage. More than 100 bots or a soak over 2 hours needs `large: true`
+  (the launch lead's go: CPU credit and cost).
+- The job prints the whole report (aggregates only) in its log and step summary. Raw reports are kept in `docs/launch/load/`.
 
 ## Ceilings
 
