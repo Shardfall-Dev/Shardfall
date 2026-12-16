@@ -554,6 +554,35 @@ body.hh #me,body.hh #obj,body.hh #log,body.hh #act,body.hh #topr,body.hh #tgt,bo
 /* options */
 #panel .optrow{display:flex;align-items:center;gap:8px;padding:6px 0;border-bottom:1px solid rgba(176,141,74,.18)}#panel .optrow .nm{flex:1;min-width:0}#panel .optrow .note{font-size:12px}
 #panel .seg{display:inline-flex;flex:none}#panel .seg .btn{border-radius:0;margin-left:-1px}#panel .seg .btn:first-child{border-radius:5px 0 0 5px;margin-left:0}#panel .seg .btn:last-child{border-radius:0 5px 5px 0}
+/* CRAFT-14a crafting window (src/craft-ui.js): two panes on a wide screen, one on a phone; carved-wood gump, parchment outcome card */
+#panel[data-kind=craft]{width:min(480px,calc((100vw - 16px) / var(--uis)))}
+#panel[data-kind=craft].cwide{width:min(780px,calc((100vw - 16px) / var(--uis)))}
+#panel[data-kind=craft].cwide .pb{overflow:hidden;display:flex;flex-direction:column;flex:1 1 auto;min-height:0;padding:6px 8px 8px}
+#panel .cw2{display:grid;grid-template-columns:minmax(260px,330px) 1fr;gap:0;flex:1 1 auto;min-height:0}
+#panel .cwl,#panel .cwd{overflow:auto;min-height:0;-webkit-overflow-scrolling:touch;touch-action:pan-y;overscroll-behavior:contain}
+#panel .cwl{padding:0 8px 4px 2px;border-right:1px solid #5c4628;box-shadow:1px 0 0 rgba(255,225,160,.06)}
+#panel .cwd{padding:0 4px 4px 12px}
+#panel .cwbar{display:flex;gap:6px;align-items:center;margin:0 0 6px;position:sticky;top:0;z-index:1;padding:2px 0 4px;background:linear-gradient(#2e2015,#2a1d13)}
+#panel .cwbar input{flex:1 1 auto;min-width:0;height:36px;padding:0 10px;font:13px var(--wsans)}
+#panel .cwbar .btn{min-height:36px;min-width:40px}
+#panel .cwcount{margin:2px 0 6px}
+#panel .crow.sel{background:linear-gradient(90deg,rgba(214,180,108,.2),rgba(214,180,108,.04));box-shadow:inset 3px 0 0 #d6b46c}
+#panel .cwstar,#panel .cwfav{color:#f0c860;font-style:normal}
+#panel .cwfav{min-width:40px;min-height:36px;font-size:17px;margin-left:6px}
+#panel .cwlast{margin:2px 0 6px;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#panel .cwhd{flex-wrap:nowrap}#panel .cwhd .dt{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}#panel .cwhd .note{white-space:nowrap}
+#panel .cwwhere{margin:0 0 6px;padding:5px 8px;border:1px dashed #7a5f34;border-radius:5px}
+#panel .cwpick{margin:30px 18px;text-align:center;font-style:italic}
+#panel .cwout{display:grid;grid-template-columns:auto 1fr 1fr;gap:0;margin:4px 0 6px;color:#3a2a17;font:13px var(--wsans);border:1px solid #7a5f34;border-radius:5px;overflow:hidden;
+  background:linear-gradient(rgba(255,255,255,.18),rgba(120,80,30,.12)),linear-gradient(170deg,#e9d7ae,#d8c08e 60%,#ccb07a);box-shadow:inset 0 0 10px rgba(90,60,20,.35)}
+#panel .cwout.one{grid-template-columns:auto 1fr}
+#panel .cwout>span{padding:4px 8px;border-bottom:1px solid rgba(90,60,20,.18);min-width:0;overflow-wrap:anywhere}
+#panel .cwout>[role=columnheader]{font:600 12px var(--wserif);letter-spacing:.04em;color:#5a3f1c;background:rgba(90,60,20,.12)}
+#panel .cwout>[role=columnheader] small{display:block;font:11px var(--wsans);color:#6b5230;letter-spacing:0}
+#panel .cwout>[role=rowheader]{color:#6b5230;font-size:12px}
+#panel .cwout>.ex{background:rgba(255,236,170,.25)}#panel .cwout>.up{color:#1f5a1a;font-weight:600}
+@media (max-height:520px),(max-width:600px){#panel .cwout{font-size:12px}#panel .cwout>span{padding:3px 6px}}
+@media (max-width:600px){#panel .cwhd{flex-wrap:wrap}#panel .cwhd .dt{flex:1 1 auto}#panel .cwhd .note{order:3;flex:1 1 100%;margin-left:0!important;white-space:normal}}
 @media (pointer:coarse){#menuScr kbd{display:none}#panel .x,#eqwin .x,#menuScr .x,#ipop .ipx{width:44px;height:44px;min-width:44px;min-height:44px}#panel .vt{width:40px;height:40px}#panel .bagchips .btn{min-height:32px}}
 @media (max-height:500px){#panel .ph,#eqwin .eqh,#menuScr .mh{min-height:36px}#menuScr .mgrid button{min-height:44px}#menuScr .mgrid{padding:6px;gap:4px}}
 /* phone menu (v0.64): a small pop-out under the button, three tiles across, icon over label; the world stays visible */

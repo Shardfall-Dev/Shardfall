@@ -367,6 +367,10 @@ export class World {
   onInventory: (a: Actor, ground?: boolean) => void = () => {};
   /* MP-06-02: a trade completed between a and b: both characters' items must be written in ONE transaction (the gateway links
      them until that write commits). Without a gateway each is saved on its own. */
+  /* CRAFT-19a: a value change the world tick makes for a character (a crafting attempt or repair) runs through here, so the gateway
+     confirms it after commit as it does a client's item command (MP-02-03): undefined = not now (the character's last change is
+     still being written: try again next tick); otherwise the command's answer */
+  valueTask: (characterId: string, what: string, run: () => string | null) => string | null | undefined = (_id, _what, run) => run();
   onPair: (a: Actor, b: Actor, what: 'trade' | 'steal') => void = (a, b) => { this.onInventory(a); this.onInventory(b); };   // MP-05-08b: a theft between characters is written as a trade is
   /* MP-06-02: why the two characters cannot complete a trade right now (the gateway: a write still being saved), or null */
   pairBlock: (a: Actor, b: Actor) => string | null = () => null;
@@ -1788,6 +1792,18 @@ export class World {
     this.sink(a, 'combat', { k: 'dye', op, msg });
     return null;
   }
+  /* CRAFT-09, potion kegs (src/alchemy.js SF.ALCH): a potion stack poured into a keg of one kind, one quality and one maker (the vials
+     come back), and potions drawn out one empty vial each. The potions stay the character's (inside the keg's properties), so
+     nothing is journaled as used up; the page hears combat { k: 'keg', op, msg } and the inventory. */
+  private kegOp(a: Actor, op: string, sid?: string, into?: string, qty?: number): string | null {
+    const SF = this.SF, K = SF.ALCH, ch = a.ch, inPack = (s?: string) => s ? ch.pack.items.find((i: any) => i.sid === s) : null, cap = SF.EQ.capFor(ch);
+    let msg: string;
+    if (op === 'kegfill') { const r = K.kegFill(ch.pack, inPack(into), inPack(sid), cap); if (!r.ok) return r.reason; msg = `You pour ${r.moved} into the keg (${r.n} of ${K.KEG_CAP}).`; }
+    else { const r = K.kegDraw(ch.pack, inPack(sid), qty, cap); if (!r.ok) return r.reason; msg = `You draw ${r.moved} ${SF.ITEMS[r.pot].n.toLowerCase()} from the keg (${r.n} left).`; }
+    this.inventoryChanged(a, true);
+    this.sink(a, 'combat', { k: 'keg', op, msg });
+    return null;
+  }
   /* UOR-9b, writable books (src/dyebooks.js SF.BOOK): write a page, set the title, sign. The rules clean and cut every text (control
      and bidirectional characters out, at most 14 lines and 400 characters a page); a signed book is locked for good. The page hears
      combat { k: 'book', op, msg } and the inventory (the text is an item property, saved with the book). */
@@ -2497,7 +2513,12 @@ export class World {
   /* what everyone in the realm sees of a house's lock downs and secure containers: the item kind and where it stands, never an id */
   /* the things event for one character: SBX-1b w: 1 when it may work at the house's crafting stations (the client's craft window) */
   private houseThingsEv(h: House, a: Actor, t = this.houseThingsView(h)) { const F = this.SF && this.SF.FURN, ev: any = { k: 'house', op: 'things', id: h.id, t }; if (F && F.stationUser && F.stationUser(this.roleIn(h, a))) ev.w = 1; return ev; }
-  private houseThingsView(h: House) { const out: { d: string; x: number; y: number; s?: 1; r?: number }[] = []; const F = this.SF.FURN; for (const t of h.store.values()) if (t.st !== 'in') out.push(t.st === 'secure' ? { d: t.it.id, x: hr2(t.x), y: hr2(t.y), s: 1 } : F && F.is(t.it) && F.facing(t.it) ? { d: t.it.id, x: hr2(t.x), y: hr2(t.y), r: F.facing(t.it) } : { d: t.it.id, x: hr2(t.x), y: hr2(t.y) }); return out; }   // SBX-1a: r, a piece of furniture's facing
+  private houseThingsView(h: House) { const out: { d: string; x: number; y: number; s?: 1; r?: number; m?: string }[] = []; const F = this.SF.FURN; for (const t of h.store.values()) if (t.st !== 'in') {
+    if (t.st === 'secure') { out.push({ d: t.it.id, x: hr2(t.x), y: hr2(t.y), s: 1 }); continue; }
+    const o: { d: string; x: number; y: number; r?: number; m?: string } = { d: t.it.id, x: hr2(t.x), y: hr2(t.y) };
+    if (F && F.is(t.it)) { if (F.facing(t.it)) o.r = F.facing(t.it); const m = F.woodOf(t.it); if (m && F.WOODART[t.it.id]) o.m = m; }   // SBX-1a: r, a piece of furniture's facing; CRAFT-07: m, the wood it is drawn in
+    out.push(o);
+  } return out; }
   /* the house items this character changed that the database does not hold yet: every write of the character carries them */
   houseItemWrites(characterId: string): HouseItemWrite[] {
     const out: HouseItemWrite[] = [];
@@ -5028,6 +5049,7 @@ export class World {
       case 'carve': return this.beginCarve(a, cmd.from);   // MP-05-04b: carving a creature's remains
       case 'learn': return this.learnScroll(a, cmd.item);  // MP-05-06b: a spell scroll into the spellbook
       case 'dyepour': case 'dye': case 'undye': return this.dyeOp(a, cmd.op, cmd.item, cmd.into);   // UOR-1c: dye tubs
+      case 'kegfill': case 'kegdraw': return this.kegOp(a, cmd.op, cmd.item, cmd.into, cmd.qty);   // CRAFT-09: potion kegs
       case 'disguise': case 'undisguise': return this.disguiseOp(a, cmd.op, cmd.item);   // SBX-6: disguise kits
       case 'bookwrite': case 'booktitle': case 'booksign': return this.bookOp(a, cmd.op, cmd.item, cmd.page, cmd.text);   // UOR-9b: writable books
       case 'tomeadd': case 'tomeout': case 'tomecharge': return this.tomeOp(a, cmd.op, cmd.item, cmd.into, cmd.entry);   // UOR-1b: rune tomes
@@ -5158,20 +5180,24 @@ export class World {
         this.sink(a, 'combat', { k: 'use', id: it.id, ph: 'done', cd: c.cd, msg: 'You throw the ' + String(c.n).toLowerCase() + '.' });
         this.event(a.realmId, a.s.x, a.s.y, { k: 'flask', a: a.nid, x: rnd2(at.x), y: rnd2(at.y), r: c.radius, fuse: c.fuse });
       } else if (kind === 'potion') {
-        const c = SF.CONSUMABLES[it.id], why = potionRefusal(SF, it.id, u, now); if (why) { if (!had) this.uses.delete(a.characterId); return why; }
+        const c = SF.CONSUMABLES[it.id], why = potionRefusal(SF, it.id, u, now) || (c.cure && SF.ALCH.cureOf(c, u.poison) === 'weak' ? SF.ALCH.WEAK : null); if (why) { if (!had) this.uses.delete(a.characterId); return why; }
+        const mul = SF.ALCH.mult(it, c);   // CRAFT-09 (src/alchemy.js): an exceptional heal, refresh or mana potion restores +5 %, read before it is spent
         this.useUp(a, it); u.gap = now + SF.CONSUME_GAP; u.cd[c.fam] = now + c.cd;
         let amt = 0, msg = 'You drink the ' + String(c.n).toLowerCase() + '.';
-        if (c.heal) { const b = a.hp; a.hp = Math.min(SF.maxHp(ch), a.hp + c.heal * SF.PROC.healMul(a, now)); amt = Math.round(a.hp - b); }   // a Deep Wound (MP-05-02) halves healing, as offline
-        if (c.stam) a.s.stam = Math.min(a.ctx.stamMax, a.s.stam + c.stam);
-        if (c.mana) a.mana = Math.min(SF.maxMana(ch), a.mana + c.mana);
+        if (c.heal) { const b = a.hp; a.hp = Math.min(SF.maxHp(ch), a.hp + c.heal * mul * SF.PROC.healMul(a, now)); amt = Math.round(a.hp - b); }   // a Deep Wound (MP-05-02) halves healing, as offline
+        if (c.stam) a.s.stam = Math.min(a.ctx.stamMax, a.s.stam + c.stam * mul);
+        if (c.mana) a.mana = Math.min(SF.maxMana(ch), a.mana + c.mana * mul);
+        if (c.stat) { applyStats(SF, a.mg, [c.stat], c.amt, now + c.dur); this.restat(a, true); }   // CRAFT-09 elixirs: one strongest boon per stat (MG.applyStatMod), so never on top of a spell
+        if (c.night) { const g = a.mg as Sight; g.night = Math.max(g.night || 0, now + c.night); this.restat(a, true); }   // CRAFT-09 night sight potion (provisions.ts Sight)
         if (c.cure && u.poison) { u.poison = null; u.immune = now + 1; msg = 'The antidote clears the poison.'; this.event(a.realmId, a.s.x, a.s.y, { k: 'cured', a: a.nid, t: a.nid }); }
         a.dirty = true;
         this.sink(a, 'combat', { k: 'use', id: it.id, ph: 'done', amt: amt || undefined, cd: c.cd, msg });
         if (amt) this.event(a.realmId, a.s.x, a.s.y, { k: 'heal', a: a.nid, t: a.nid, amt, hp: Math.ceil(a.hp) });
       } else {
         const lvl = Math.min(4, Math.max(0, Math.floor(+it.poison || 0)));
-        this.useUp(a, it); u.fed = now + USE.fedFor;
-        this.sink(a, 'combat', { k: 'use', id: it.id, ph: 'done', fed: USE.fedFor, msg: 'You eat. Out of combat you recover health faster for 5 minutes.' });
+        const fedFor = USE.fedFor * (SF.fedFor(it) / SF.FED_FOR);   // CRAFT-03: exceptional food lasts longer (SF.QPROFILE)
+        this.useUp(a, it); u.fed = now + fedFor;
+        this.sink(a, 'combat', { k: 'use', id: it.id, ph: 'done', fed: fedFor, msg: 'You eat. Out of combat you recover health faster for 5 minutes.' });
         if (lvl) { this.poisonOn(a, lvl); this.sink(a, 'combat', { k: 'use', id: it.id, ph: 'note', msg: 'The food tastes strange…' }); }
       }
       this.inventoryChanged(a, true);
@@ -5662,8 +5688,11 @@ export class World {
     if (b.op === 'repair') {
       const it = this.craftItemOf(a.ch, b.item), no = refuseRepair(SF, a.ch, it, st, a.s.x, a.s.y); if (no) return this.endCraft(a, no);
       let o: Repaired | null = null, why: string | null;
-      try { why = this.command(a.characterId, () => { o = this.repairCommand(a, it); return o.ok ? null : o.why || null; }); }
+      let w: string | null | undefined;
+      try { w = this.valueTask(a.characterId, 'craft', () => this.command(a.characterId, () => { o = this.repairCommand(a, it); return o.ok ? null : o.why || null; })); }
       catch (e) { if (!(e instanceof UndoFailed)) throw e; a.craft = null; this.onUndoFailed(a.characterId, e); return; }
+      if (w === undefined) return;   // CRAFT-19a: the last change is still being written; the repair waits a tick
+      why = w;
       const r = o as Repaired | null; if (!r || !r.ok) return this.endCraft(a, why || null);
       this.stats.repairs++;
       this.sink(a, 'craft', { k: 'repaired', item: b.item, itemDef: it.id, success: r.success, maxc: r.maxc ?? null, lost: r.lost ?? 0 });
@@ -5673,8 +5702,11 @@ export class World {
     if (typeof p === 'string') return this.endCraft(a, p);
     const sn = this.stationForA(a, st, p.r), no = refuseCraft(SF, a.ch, p, sn, a.mana, this.tongsLent(a, sn)); if (no) return this.endCraft(a, 'Stopped: ' + no);
     let o: Attempt | null = null, why: string | null;
-    try { why = this.command(a.characterId, () => { o = this.craftCommand(a, p, b.mark, this.tongsLent(a, sn)); return o.ok ? null : o.why || null; }); }
+    let w: string | null | undefined;
+    try { w = this.valueTask(a.characterId, 'craft', () => this.command(a.characterId, () => { o = this.craftCommand(a, p, b.mark, this.tongsLent(a, sn)); return o.ok ? null : o.why || null; })); }
     catch (e) { if (!(e instanceof UndoFailed)) throw e; a.craft = null; this.onUndoFailed(a.characterId, e); return; }
+    if (w === undefined) return;   // CRAFT-19a: the character's last change is still being written; the attempt waits a tick (nothing ran)
+    why = w;
     const r = o as Attempt | null; if (!r || !r.ok) return this.endCraft(a, why ? 'Stopped: ' + why : null);
     if (r.mana) { a.mana = Math.max(0, a.mana - r.mana); a.dirty = true; }   // v0.68.1: once per real attempt, after every check passed
     this.stats.crafts++; b.left--; if (r.success) b.made++;

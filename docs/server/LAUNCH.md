@@ -23,7 +23,7 @@ organisation costs $10 more) and a 512 MB Machine ($3.69) that can be stopped be
 the "Launch hosting plan" page; the steps below are the same, for a PC.
 
 **No PC?** Every step works from a browser: put the values in the GitHub environment (secrets `FLY_API_TOKEN`, `DATABASE_URL`,
-`SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY`, optional `DATABASE_CA_CERT`, later `CF_ORIGIN_SECRET`; variables
+`SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY`, `SUPABASE_SECRET_KEY`, optional `DATABASE_CA_CERT`, later `CF_ORIGIN_SECRET`; variables
 `PUBLIC_URL`, `SUPABASE_AUTH_URL`) and run **Actions → Deploy server**. Its first step (`deploy.sh sync`) creates the Fly app if
 it is missing, makes `SESSION_ENCRYPTION_KEY` and `METRICS_TOKEN` once, and stores everything on Fly. `FLY_API_TOKEN` must then
 be an organisation token (Fly dashboard → Tokens), because an app token cannot create the app.
@@ -59,6 +59,7 @@ Do this in staging first, then in production.
 | `SUPABASE_AUTH_URL` | Project Settings → API → Project URL, plus `/auth/v1` |
 | `SUPABASE_ANON_KEY` | Project Settings → API keys → publishable / `anon` |
 | `SUPABASE_SERVICE_ROLE_KEY` | Project Settings → API keys → secret / `service_role` |
+| `SUPABASE_SECRET_KEY` | Project Settings → API keys → Secret keys → **New secret key** (`sb_secret_…`); then Authentication → Rate Limits → switch on **Enable IP address forwarding**. Without both, Supabase counts all players as the server's one address |
 | `PUBLIC_URL` | `https://play.<domain>` (staging: `https://staging.<domain>`) |
 | `SESSION_ENCRYPTION_KEY` | run `openssl rand -base64 32` (a different value per realm) |
 | `METRICS_TOKEN` | run `openssl rand -hex 24` |

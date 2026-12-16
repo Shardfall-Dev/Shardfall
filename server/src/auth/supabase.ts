@@ -3,7 +3,18 @@
    through Supabase Auth's OAuth/OIDC flow with PKCE. Tokens it issues stay on the server (encrypted in game.sessions).
    Endpoints used (Supabase Auth REST API, same for supabase.co projects, the Supabase CLI and the self-hosted image):
      POST /signup, POST /token?grant_type=password|refresh_token|pkce, POST /recover, POST /logout, GET|PUT /user,
-     GET /authorize, GET /user/identities/authorize, DELETE /user/identities/:id, DELETE /admin/users/:id, GET /settings, GET /health */
+     GET /authorize, GET /user/identities/authorize, DELETE /user/identities/:id, DELETE /admin/users/:id, GET /settings, GET /health
+
+   The player's address (2026-12-16): every call leaves from this server's one address, so Supabase's per-address limits
+   (sign-ins 30 per 5 min, token 150 per 5 min) would count the whole realm as one visitor. With SUPABASE_SECRET_KEY set (a new
+   sb_secret_ key; legacy anon/service_role keys are not accepted for this) and "Enable IP address forwarding" on in the
+   project (Authentication → Rate Limits), a call made while serving a player's request carries that player's address in
+   Sb-Forwarded-For and the secret key as its apikey. The address comes from authClientIp, which app.ts fills per request
+   from request.ip (TRUST_PROXY). Without the key, or outside a request, calls go out as before. */
+import { AsyncLocalStorage } from 'node:async_hooks';
+
+/* the address of the player whose request is being served (set in app.ts onRequest) */
+export const authClientIp = new AsyncLocalStorage<{ ip: string }>();
 
 export interface AuthUser {
   id: string; email?: string | null; email_confirmed_at?: string | null; created_at?: string;
@@ -21,7 +32,7 @@ export class AuthError extends Error {
 type Opts = { method?: string; body?: unknown; bearer?: string; query?: Record<string, string | undefined>; service?: boolean };
 
 export class SupabaseAuth {
-  constructor(private base: string, private anonKey: string, private serviceKey: string | null, private timeoutMs = 10_000) {}
+  constructor(private base: string, private anonKey: string, private serviceKey: string | null, private timeoutMs = 10_000, private secretKey: string | null = null) {}
 
   url(p: string, query?: Record<string, string | undefined>) {
     const u = new URL(this.base + p);
@@ -33,6 +44,8 @@ export class SupabaseAuth {
     const key = o.service ? this.serviceKey : this.anonKey;
     if (o.service && !key) throw new AuthError(503, 'service_key_missing', 'SUPABASE_SERVICE_ROLE_KEY is not configured');
     const headers: Record<string, string> = { apikey: key as string, 'content-type': 'application/json', accept: 'application/json' };
+    const ip = this.secretKey && !o.service ? authClientIp.getStore()?.ip : undefined;
+    if (ip) { headers.apikey = this.secretKey as string; headers['sb-forwarded-for'] = ip; }
     const bearer = o.service ? key : o.bearer; if (bearer) headers.authorization = 'Bearer ' + bearer;
     let res: Response;
     try { res = await fetch(this.url(p, o.query), { method: o.method || 'GET', headers, body: o.body === undefined ? undefined : JSON.stringify(o.body), redirect: 'manual', signal: AbortSignal.timeout(this.timeoutMs) }); }

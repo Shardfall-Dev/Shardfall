@@ -71,11 +71,18 @@ export interface Attempt {
   ok: boolean; why?: string; success?: boolean; exceptional?: boolean; items?: any[]; lost?: { id: string; mat: string | null; n: number }[];
   used: { def: string; qty: number }[]; learned: Learned[]; broke?: { sid: string; def: string } | null; lookChanged?: boolean; mana: number;
 }
+/* the room a recipe's by-products need besides its piece (the lockbox's key: shared/locks.js), or null */
+export function byproductRoom(SF: any, r: any): { slots: number; kg: number } | null {
+  return r && r.out === 'lockbox' ? { slots: 1, kg: SF.ITEMS[LOCKS.KEY].kg } : null;
+}
 /* one attempt (game.js finishCraft): checks already passed. Precondition failures (no room) cost nothing */
 export function attempt(SF: any, ch: any, p: Plan, rng: () => number, now: number, mark: boolean, loan = false): Attempt {
   const r = p.r, out: Attempt = { ok: false, used: [], learned: [], mana: 0 };
   const tool = toolOf(SF, ch, r, loan).it, wasHeld = !!tool && ch.equip && ch.equip.weapon === tool;
-  const res = SF.craftAttempt(ch, ch.pack, p.plan, rng, SF.EQ.capFor(ch), { mark });
+  /* CR-QA-001 (docs/audits/CRAFTING_CURRENT_STATE.md): a by-product (the lockbox's key) is part of the one capacity check, so a full
+     pack refuses the attempt (costing nothing) instead of ending over its limit */
+  const cap = SF.EQ.capFor(ch), by = byproductRoom(SF, r);
+  const res = SF.craftAttempt(ch, ch.pack, p.plan, rng, by ? { slots: cap.slots - by.slots, kg: cap.kg - by.kg } : cap, { mark });
   if (!res.ok) return Object.assign(out, { why: cap1(String(res.reason || 'not possible')) });
   out.ok = true; out.success = !!res.success; out.exceptional = !!res.exceptional;
   if (r.insc) out.mana = SF.MAGERY.SPELL[r.insc].mp;

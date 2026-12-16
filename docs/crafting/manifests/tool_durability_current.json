@@ -1,0 +1,627 @@
+{
+ "note": "Generated. Work tools with CRAFT-04 material and quality maximum uses.",
+ "tools": {
+  "WORK_TOOLS": {
+   "hatchet": 1,
+   "pickaxe": 1,
+   "rod": 1,
+   "tongs": 1,
+   "sewkit": 1,
+   "knife": 1
+  },
+  "TOOL_USES": 100,
+  "rule": "one use per resolved attempt that needs the tool, at 0 the tool is removed (SF.spendTool); a worn tool sells in proportion to uses left (SF.sellPrice)",
+  "tools": [
+   {
+    "id": "hatchet",
+    "n": "Hatchet",
+    "worksAsCounted": true,
+    "price": 20,
+    "soldBy": [
+     "carpenter",
+     "outfitter",
+     "provisioner",
+     "tinker",
+     "trader"
+    ],
+    "recipe": [
+     "tool_hatchet"
+    ],
+    "usedBy": []
+   },
+   {
+    "id": "pickaxe",
+    "n": "Pickaxe",
+    "worksAsCounted": true,
+    "price": 24,
+    "soldBy": [
+     "miner",
+     "provisioner",
+     "tinker",
+     "trader"
+    ],
+    "recipe": [
+     "tool_pickaxe"
+    ],
+    "usedBy": []
+   },
+   {
+    "id": "knife",
+    "n": "Skinning knife",
+    "worksAsCounted": true,
+    "price": 8,
+    "soldBy": [
+     "butcher",
+     "fletcher",
+     "outfitter",
+     "outlaw",
+     "provisioner",
+     "ranger",
+     "tanner",
+     "tinker"
+    ],
+    "recipe": [
+     "tool_knife"
+    ],
+    "usedBy": [
+     "bowcraft",
+     "carpentry",
+     "tinkering"
+    ]
+   },
+   {
+    "id": "rod",
+    "n": "Fishing rod",
+    "worksAsCounted": true,
+    "price": 12,
+    "soldBy": [
+     "fishmonger",
+     "outfitter",
+     "provisioner",
+     "tinker",
+     "trader"
+    ],
+    "recipe": [
+     "tool_rod"
+    ],
+    "usedBy": []
+   },
+   {
+    "id": "tongs",
+    "n": "Smith tongs",
+    "worksAsCounted": true,
+    "price": 15,
+    "soldBy": [
+     "miner",
+     "provisioner",
+     "tinker",
+     "weighmaster"
+    ],
+    "recipe": [
+     "tool_tongs"
+    ],
+    "usedBy": [
+     "blacksmithy",
+     "tinkering"
+    ]
+   },
+   {
+    "id": "sewkit",
+    "n": "Sewing kit",
+    "worksAsCounted": true,
+    "price": 6,
+    "soldBy": [
+     "provisioner",
+     "tailor"
+    ],
+    "recipe": [
+     "tool_sewkit"
+    ],
+    "usedBy": [
+     "tailoring"
+    ]
+   },
+   {
+    "id": "lockpick",
+    "n": "Lockpick",
+    "worksAsCounted": false,
+    "price": 4,
+    "soldBy": [
+     "outlaw",
+     "provisioner",
+     "tinker"
+    ],
+    "recipe": [
+     "lockpick"
+    ],
+    "usedBy": []
+   },
+   {
+    "id": "trapkit",
+    "n": "Snare kit",
+    "worksAsCounted": false,
+    "price": 20,
+    "soldBy": [
+     "outlaw",
+     "ranger",
+     "tinker",
+     "workshop"
+    ],
+    "recipe": [
+     "trapkit"
+    ],
+    "usedBy": []
+   },
+   {
+    "id": "repairkit",
+    "n": "Repair kit",
+    "worksAsCounted": false,
+    "price": 30,
+    "soldBy": [
+     "armourer",
+     "carpenter",
+     "miner",
+     "provisioner",
+     "tinker",
+     "workshop"
+    ],
+    "recipe": [
+     "repairkit"
+    ],
+    "usedBy": []
+   },
+   {
+    "id": "lute",
+    "n": "Reed lute",
+    "worksAsCounted": false,
+    "price": 40,
+    "soldBy": [
+     "musician",
+     "provisioner"
+    ],
+    "recipe": [],
+    "usedBy": []
+   },
+   {
+    "id": "lockbox",
+    "n": "Tinker's lockbox",
+    "worksAsCounted": false,
+    "price": 40,
+    "soldBy": [
+     "tinker"
+    ],
+    "recipe": [
+     "lockbox"
+    ],
+    "usedBy": []
+   },
+   {
+    "id": "trapbox",
+    "n": "Trapped practice box",
+    "worksAsCounted": false,
+    "price": 45,
+    "soldBy": [
+     "tinker"
+    ],
+    "recipe": [
+     "trapbox"
+    ],
+    "usedBy": []
+   },
+   {
+    "id": "key",
+    "n": "Key",
+    "worksAsCounted": false,
+    "price": 2,
+    "soldBy": [],
+    "recipe": [],
+    "usedBy": []
+   },
+   {
+    "id": "sextant",
+    "n": "Sextant",
+    "worksAsCounted": false,
+    "price": 70,
+    "soldBy": [],
+    "recipe": [
+     "sextant"
+    ],
+    "usedBy": []
+   },
+   {
+    "id": "spyglass",
+    "n": "Spyglass",
+    "worksAsCounted": false,
+    "price": 90,
+    "soldBy": [],
+    "recipe": [
+     "spyglass"
+    ],
+    "usedBy": []
+   },
+   {
+    "id": "clockwork",
+    "n": "Clockwork movement",
+    "worksAsCounted": false,
+    "price": 140,
+    "soldBy": [],
+    "recipe": [
+     "clockwork"
+    ],
+    "usedBy": []
+   },
+   {
+    "id": "mappen",
+    "n": "Mapmaker's pen",
+    "worksAsCounted": false,
+    "price": 10,
+    "soldBy": [
+     "tinker"
+    ],
+    "recipe": [
+     "mappen"
+    ],
+    "usedBy": [
+     "cartography"
+    ]
+   },
+   {
+    "id": "scribepen",
+    "n": "Scribe's pen",
+    "worksAsCounted": false,
+    "price": 10,
+    "soldBy": [
+     "mage",
+     "tinker"
+    ],
+    "recipe": [
+     "scribepen"
+    ],
+    "usedBy": [
+     "inscription"
+    ]
+   },
+   {
+    "id": "crook",
+    "n": "Shepherd's crook",
+    "worksAsCounted": false,
+    "price": 15,
+    "soldBy": [
+     "provisioner"
+    ],
+    "recipe": [
+     "crook"
+    ],
+    "usedBy": []
+   },
+   {
+    "id": "bedroll",
+    "n": "Bedroll",
+    "worksAsCounted": false,
+    "price": 25,
+    "soldBy": [
+     "outfitter",
+     "provisioner"
+    ],
+    "recipe": [],
+    "usedBy": []
+   },
+   {
+    "id": "dye_tub",
+    "n": "Dye tub",
+    "worksAsCounted": false,
+    "price": 120,
+    "soldBy": [
+     "tailor"
+    ],
+    "recipe": [],
+    "usedBy": []
+   },
+   {
+    "id": "disguise_kit",
+    "n": "Disguise kit",
+    "worksAsCounted": false,
+    "price": 240,
+    "soldBy": [
+     "tailor"
+    ],
+    "recipe": [],
+    "usedBy": []
+   },
+   {
+    "id": "survey_rod",
+    "n": "Surveyor's rod",
+    "worksAsCounted": false,
+    "price": 60,
+    "soldBy": [
+     "architect"
+    ],
+    "recipe": [],
+    "usedBy": []
+   }
+  ],
+  "maxUses": {
+   "pickaxe": {
+    "base": 100,
+    "kind": "metal",
+    "byMaterial": {
+     "iron": {
+      "low": 75,
+      "normal": 100,
+      "exceptional": 150
+     },
+     "dull_copper": {
+      "low": 83,
+      "normal": 110,
+      "exceptional": 165
+     },
+     "shadow_iron": {
+      "low": 94,
+      "normal": 125,
+      "exceptional": 188
+     },
+     "copper": {
+      "low": 86,
+      "normal": 115,
+      "exceptional": 172
+     },
+     "bronze": {
+      "low": 101,
+      "normal": 135,
+      "exceptional": 203
+     },
+     "golden": {
+      "low": 75,
+      "normal": 100,
+      "exceptional": 150
+     },
+     "agapite": {
+      "low": 113,
+      "normal": 150,
+      "exceptional": 225
+     },
+     "verite": {
+      "low": 128,
+      "normal": 170,
+      "exceptional": 255
+     },
+     "valorite": {
+      "low": 150,
+      "normal": 200,
+      "exceptional": 300
+     },
+     "mithril": {
+      "low": 169,
+      "normal": 225,
+      "exceptional": 338
+     }
+    }
+   },
+   "hatchet": {
+    "base": 100,
+    "kind": "metal",
+    "byMaterial": {
+     "iron": {
+      "low": 75,
+      "normal": 100,
+      "exceptional": 150
+     },
+     "dull_copper": {
+      "low": 83,
+      "normal": 110,
+      "exceptional": 165
+     },
+     "shadow_iron": {
+      "low": 94,
+      "normal": 125,
+      "exceptional": 188
+     },
+     "copper": {
+      "low": 86,
+      "normal": 115,
+      "exceptional": 172
+     },
+     "bronze": {
+      "low": 101,
+      "normal": 135,
+      "exceptional": 203
+     },
+     "golden": {
+      "low": 75,
+      "normal": 100,
+      "exceptional": 150
+     },
+     "agapite": {
+      "low": 113,
+      "normal": 150,
+      "exceptional": 225
+     },
+     "verite": {
+      "low": 128,
+      "normal": 170,
+      "exceptional": 255
+     },
+     "valorite": {
+      "low": 150,
+      "normal": 200,
+      "exceptional": 300
+     },
+     "mithril": {
+      "low": 169,
+      "normal": 225,
+      "exceptional": 338
+     }
+    }
+   },
+   "tongs": {
+    "base": 100,
+    "kind": "metal",
+    "byMaterial": {
+     "iron": {
+      "low": 75,
+      "normal": 100,
+      "exceptional": 150
+     },
+     "dull_copper": {
+      "low": 83,
+      "normal": 110,
+      "exceptional": 165
+     },
+     "shadow_iron": {
+      "low": 94,
+      "normal": 125,
+      "exceptional": 188
+     },
+     "copper": {
+      "low": 86,
+      "normal": 115,
+      "exceptional": 172
+     },
+     "bronze": {
+      "low": 101,
+      "normal": 135,
+      "exceptional": 203
+     },
+     "golden": {
+      "low": 75,
+      "normal": 100,
+      "exceptional": 150
+     },
+     "agapite": {
+      "low": 113,
+      "normal": 150,
+      "exceptional": 225
+     },
+     "verite": {
+      "low": 128,
+      "normal": 170,
+      "exceptional": 255
+     },
+     "valorite": {
+      "low": 150,
+      "normal": 200,
+      "exceptional": 300
+     },
+     "mithril": {
+      "low": 169,
+      "normal": 225,
+      "exceptional": 338
+     }
+    }
+   },
+   "knife": {
+    "base": 100,
+    "kind": "metal",
+    "byMaterial": {
+     "iron": {
+      "low": 75,
+      "normal": 100,
+      "exceptional": 150
+     },
+     "dull_copper": {
+      "low": 83,
+      "normal": 110,
+      "exceptional": 165
+     },
+     "shadow_iron": {
+      "low": 94,
+      "normal": 125,
+      "exceptional": 188
+     },
+     "copper": {
+      "low": 86,
+      "normal": 115,
+      "exceptional": 172
+     },
+     "bronze": {
+      "low": 101,
+      "normal": 135,
+      "exceptional": 203
+     },
+     "golden": {
+      "low": 75,
+      "normal": 100,
+      "exceptional": 150
+     },
+     "agapite": {
+      "low": 113,
+      "normal": 150,
+      "exceptional": 225
+     },
+     "verite": {
+      "low": 128,
+      "normal": 170,
+      "exceptional": 255
+     },
+     "valorite": {
+      "low": 150,
+      "normal": 200,
+      "exceptional": 300
+     },
+     "mithril": {
+      "low": 169,
+      "normal": 225,
+      "exceptional": 338
+     }
+    }
+   },
+   "sewkit": {
+    "base": 100,
+    "kind": null,
+    "byMaterial": {
+     "fixed": {
+      "low": 75,
+      "normal": 100,
+      "exceptional": 150
+     }
+    }
+   },
+   "rod": {
+    "base": 100,
+    "kind": "wood",
+    "byMaterial": {
+     "pine": {
+      "low": 75,
+      "normal": 100,
+      "exceptional": 150
+     },
+     "oak": {
+      "low": 86,
+      "normal": 115,
+      "exceptional": 172
+     },
+     "ash": {
+      "low": 90,
+      "normal": 120,
+      "exceptional": 180
+     },
+     "yew": {
+      "low": 98,
+      "normal": 130,
+      "exceptional": 195
+     },
+     "heartwood": {
+      "low": 120,
+      "normal": 160,
+      "exceptional": 240
+     },
+     "bloodwood": {
+      "low": 113,
+      "normal": 150,
+      "exceptional": 225
+     },
+     "frostwood": {
+      "low": 105,
+      "normal": 140,
+      "exceptional": 210
+     }
+    }
+   }
+  },
+  "legacy": {
+   "noMaxu": 100,
+   "fine": 300,
+   "rule": "SF.toolMaxUses: an old tool never gains uses"
+  }
+ }
+}

@@ -284,7 +284,6 @@
   "n": 15,
   "chapter": "combat",
   "title": "A mage casts",
-  "note": "retake after spells PR (#547): recipe kept; the staged cast did not show the new effects on the #547 build in this pass",
   "place": "The wilds",
   "caption": "A mage releases a prepared spell.",
   "at": [
@@ -295,38 +294,36 @@
   "zoom": 1,
   "hud": true,
   "staged": true,
-  "staging": "Orc placed, skill and reagents granted in a test build.",
+  "staging": "Skill, spellbook and reagents granted and a creature placed in a test build.",
   "hero": {
    "template": "mage"
   },
   "spawn": [
    {
-    "type": "orc",
+    "type": "zombie",
     "dx": 5,
     "dy": 0,
-    "hostile": false,
-    "hp": 999
+    "hostile": false
    }
   ],
   "post": [
-   "(()=>{const S=__SF,P=S.P,k=P.sk||P.skills;if(k.magery)k.magery.v=1000;P.mana=P.maxMana=200;for(const r of ['bloodmoss','blackpearl','garlic','ginseng','mandrake','nightshade','spidersilk','sulfurash'])try{S.SF.addItem(P.pack,S.SF.EQ.make(r,{origin:'npc'}))}catch(e){}S.castSlot('magery.18')})()"
+   "(()=>{const S=__SF,P=S.P,k=P.sk||P.skills;k.magery.v=1000;P.mana=P.maxMana=200;let bk=P.pack.items.find(i=>i.id==='spellbook');if(!bk){bk=S.SF.EQ.make('spellbook',{origin:'npc'});S.SF.addItem(P.pack,bk)}bk.spells=S.SF.SPELLS.map(s=>s.id);for(const r of Object.keys(S.SF.ITEMS).filter(k=>S.SF.ITEMS[k].cat==='reagent')){try{const m=S.SF.EQ.make(r,{origin:'npc'});m.qty=20;S.SF.addItem(P.pack,m)}catch(e){}}S.castSlot('magery.18')})()"
   ],
-  "after": 70,
+  "after": 0,
   "post2": [
-   "(()=>{const S=__SF;const m=S.ents.find(e=>e.kind==='mon'&&e.type==='orc');S.P.sel=m;S.releaseHeld()})()"
+   "(()=>{const S=__SF;const m=S.ents.find(e=>e.id===window.__sp[0]);S.P.sel=m;S.releaseHeld(m)})()"
   ],
-  "frames": 4,
-  "status": "retake",
-  "loadout": "mage-robes"
+  "frames": 1,
+  "loadout": "mage-robes",
+  "waitFor": "!!__SF.P.held"
  },
  {
   "id": "combat-archery",
   "n": 16,
   "chapter": "combat",
   "title": "Archery at range",
-  "note": "retake after spells PR (#547): recipe kept; the new draw pose was not on screen in this pass",
   "place": "The wilds",
-  "caption": "An archer draws and looses.",
+  "caption": "An archer looses an arrow.",
   "at": [
    700,
    830
@@ -335,7 +332,7 @@
   "zoom": 1,
   "hud": true,
   "staged": true,
-  "staging": "Orc placed in a test build.",
+  "staging": "Skill and arrows granted and a creature placed in a test build.",
   "hero": {
    "template": "archer"
   },
@@ -343,18 +340,17 @@
   "spawn": [
    {
     "type": "orc",
-    "dx": 6,
+    "dx": 8,
     "dy": 0,
     "hostile": false
    }
   ],
   "post": [
-   "(()=>{const S=__SF;const m=S.ents.find(e=>e.kind==='mon'&&e.type==='orc');S.P.sel=m;S.toggleArm&&S.toggleArm()})()"
+   "(()=>{const S=__SF,P=S.P,k=P.sk||P.skills;k.archery.v=900;const ar=S.SF.EQ.make('arrow',{origin:'npc'});ar.qty=50;S.SF.addItem(P.pack,ar);const m=S.ents.find(e=>e.id===window.__sp[0]);m.hp=m.maxHp=9999;P.sel=m;S.toggleArm&&S.toggleArm()})()"
   ],
-  "after": 40,
-  "frames": 6,
-  "status": "retake",
-  "loadout": "studded-ranger"
+  "after": 0,
+  "frames": 4,
+  "loadout": "archer-ranger"
  },
  {
   "id": "dungeon-hollowdeep",
@@ -411,16 +407,16 @@
   "n": 19,
   "chapter": "combat",
   "title": "A red name on the road",
-  "status": "pending",
-  "note": "needs two real online clients and a red name earned by real kills (docker stack, tools/trailer/online); not captured in this pass"
+  "status": "online",
+  "note": "shot by tools/site/capture/online_shots.py (two real clients on the docker stack), not by shoot.js"
  },
  {
   "id": "banner-war-standard",
   "n": 20,
   "chapter": "combat",
   "title": "Banner war",
-  "status": "pending",
-  "note": "needs two sworn online clients at a standard (docker stack); not captured in this pass"
+  "status": "online",
+  "note": "shot by tools/site/capture/online_shots.py (two real clients on the docker stack), not by shoot.js"
  },
  {
   "id": "craft-mining",
@@ -495,8 +491,76 @@
   "n": 24,
   "chapter": "professions",
   "title": "A player house",
-  "status": "pending",
-  "note": "needs a placed player house; offline housing has no one-call staging hook yet (see README)"
+  "place": "Open land near Abeerdoom",
+  "caption": "A fieldstone cottage, raised from a deed, furnished with pieces a carpenter made.",
+  "at": [
+   700,
+   830
+  ],
+  "hour": 11,
+  "zoom": 1.4,
+  "hud": false,
+  "loadout": "noble",
+  "hero": {
+   "template": "swordsman"
+  },
+  "staged": true,
+  "staging": "A deed and the furniture were granted in a test build; the house was raised by the game's own housing code.",
+  "pieces": [
+   [
+    "fn_rug_red",
+    2.5,
+    3.2,
+    0
+   ],
+   [
+    "fn_table",
+    2.6,
+    2.2,
+    0
+   ],
+   [
+    "fn_stool",
+    3.4,
+    2.4,
+    0
+   ],
+   [
+    "fn_bookcase",
+    4.4,
+    1.0,
+    1
+   ],
+   [
+    "fn_chest",
+    0.8,
+    1.0,
+    0
+   ],
+   [
+    "fn_bed",
+    1.5,
+    4.6,
+    1
+   ],
+   [
+    "fn_candelabra",
+    4.3,
+    4.2,
+    0
+   ],
+   [
+    "fn_barrels",
+    0.8,
+    5.2,
+    0
+   ]
+  ],
+  "postFile": "house.js",
+  "post": [
+   "(()=>{const S=__SF,h=S.HO.list[0];S.P.x=h.x+3.2;S.P.y=h.y+4.6;S.closePanel();})()"
+  ],
+  "after": 30
  },
  {
   "id": "device-desktop-ui",
