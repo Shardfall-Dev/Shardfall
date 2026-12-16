@@ -1,6 +1,6 @@
 # Crafting tool system (CRAFT-04 design: material tools, uses, provenance)
 
-Status: **design, not built.** Owner brief: Crafting Master Plan V2.0 section 10. Today: `SF.WORK_TOOLS` (hatchet, pickaxe, rod,
+Status: **built in CRAFT-04** (sections 1–3, 6, 7; the NPC "Poor" tools of section 5 wait for the owner's economy call). Lute uses are not built. Owner brief: Crafting Master Plan V2.0 section 10. Today: `SF.WORK_TOOLS` (hatchet, pickaxe, rod,
 tongs, sewing kit, knife) with `SF.TOOL_USES = 100`; one use per resolved attempt (`SF.spendTool`, server `gather.ts spendTool`);
 a tool at 0 uses is removed; a worn tool sells pro rata (`SF.sellPrice`); work orders hand out "fine" tools with 300 uses
 (`src/workorders.js`). **None of the six work tools can be crafted** (`docs/audits/CRAFTING_RECIPE_GAPS.md`).

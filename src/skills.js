@@ -488,6 +488,14 @@ RX({ id: 'scribepen', name: 'Scribe\'s pen', out: 'scribepen', qty: 1, skill: 't
 RX({ id: 'sextant', name: 'Sextant', out: 'sextant', qty: 1, skill: 'tinkering', min: 50, diff: 70, station: 'bench', tool: 'tongs', inputs: { ironbar: 3, ironshard: 2 } });
 RX({ id: 'spyglass', name: 'Spyglass', out: 'spyglass', qty: 1, skill: 'tinkering', min: 65, diff: 82, station: 'bench', tool: 'tongs', inputs: { ironbar: 2, bellshard: 1, ironshard: 2 } });
 RX({ id: 'clockwork', name: 'Clockwork movement', out: 'clockwork', qty: 1, skill: 'tinkering', min: 80, diff: 95, station: 'bench', tool: 'tongs', inputs: { ironbar: 4, bellshard: 2, ironshard: 4 } });
+/* CRAFT-04 (docs/design/CRAFTING_TOOL_SYSTEM.md section 3): the six work tools are player-made. Metal tools take any metal for the
+   head (the handle is plain pine), the rod any wood; the material only sets maximum uses and weight (SF.TOOL_DEF, SF.toolMaxFor). */
+RX({ id: 'tool_pickaxe', name: 'Pickaxe', out: 'pickaxe', qty: 1, skill: 'tinkering', min: 20, diff: 40, station: 'bench', tool: 'tongs', cat: 'Tools', prim: 'metal', defMat: 'iron', lines: [{ form: 'ingot', qty: 1 }, { item: 'pine', qty: 1 }] });
+RX({ id: 'tool_hatchet', name: 'Hatchet', out: 'hatchet', qty: 1, skill: 'tinkering', min: 20, diff: 40, station: 'bench', tool: 'tongs', cat: 'Tools', prim: 'metal', defMat: 'iron', lines: [{ form: 'ingot', qty: 1 }, { item: 'pine', qty: 1 }] });
+RX({ id: 'tool_tongs', name: 'Smith tongs', out: 'tongs', qty: 1, skill: 'tinkering', min: 30, diff: 50, station: 'bench', tool: 'tongs', cat: 'Tools', prim: 'metal', defMat: 'iron', lines: [{ form: 'ingot', qty: 1 }] });
+RX({ id: 'tool_knife', name: 'Skinning knife', out: 'knife', qty: 1, skill: 'tinkering', min: 10, diff: 30, station: 'bench', tool: 'tongs', cat: 'Tools', prim: 'metal', defMat: 'iron', lines: [{ form: 'ingot', qty: 1 }, { item: 'strap', qty: 1 }] });
+RX({ id: 'tool_sewkit', name: 'Sewing kit', out: 'sewkit', qty: 1, skill: 'tailoring', min: 10, diff: 25, station: 'bench', tool: 'sewkit', cat: 'Tools', inputs: { ironshard: 2, cloth: 2 } });
+RX({ id: 'tool_rod', name: 'Fishing rod', out: 'rod', qty: 1, skill: 'bowcraft', min: 15, diff: 35, station: 'bench', tool: 'knife', cat: 'Tools', prim: 'wood', defMat: 'pine', lines: [{ form: 'log', qty: 3 }, { item: 'sinew', qty: 1 }] });
 RX({ id: 'crook', name: 'Shepherd\'s crook', out: 'crook', qty: 1, skill: 'carpentry', min: 0, diff: 20, station: 'bench', tool: 'knife', inputs: { pine: 3 } });
 // the shortbow becomes a wood-primary recipe like the crossbows, so rarer woods make harder, better bows
 { const sb = SF.RECIPES.find(r => r.id === 'shortbow'); Object.assign(sb, { name: 'Bow', prim: 'wood', defMat: 'pine', lines: [{ form: 'log', qty: 4 }, { item: 'sinew', qty: 1 }] }); delete sb.inputs; }

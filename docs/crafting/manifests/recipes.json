@@ -2713,7 +2713,7 @@
     "costOverList": 0.94,
     "buybackMargin": -9.11
    },
-   "tested": false
+   "tested": true
   },
   {
    "id": "smelt_mithril",
@@ -9685,6 +9685,776 @@
     "buybackMargin": -141.22
    },
    "tested": false
+  },
+  {
+   "id": "tool_pickaxe",
+   "out": "pickaxe",
+   "name": "Pickaxe",
+   "item": "Pickaxe",
+   "skill": "tinkering",
+   "cat": "Tools",
+   "itemCat": "tool",
+   "min": 20,
+   "diff": 40,
+   "station": "bench",
+   "tool": "tongs",
+   "qty": 1,
+   "inputs": [
+    {
+     "id": "ironbar",
+     "qty": 1,
+     "failLoss": 1,
+     "price": 16
+    },
+    {
+     "id": "pine",
+     "qty": 1,
+     "failLoss": 1,
+     "price": 3
+    }
+   ],
+   "prim": "metal",
+   "defMat": "iron",
+   "fixedMat": null,
+   "sec": null,
+   "defSec": null,
+   "materials": [
+    {
+     "mat": "iron",
+     "gate": 0,
+     "diff": 40,
+     "chanceGM": 0.98,
+     "excGM": 0.45
+    },
+    {
+     "mat": "dull_copper",
+     "gate": 40,
+     "diff": 55,
+     "chanceGM": 0.98,
+     "excGM": 0.45
+    },
+    {
+     "mat": "shadow_iron",
+     "gate": 45,
+     "diff": 60,
+     "chanceGM": 0.98,
+     "excGM": 0.45
+    },
+    {
+     "mat": "copper",
+     "gate": 50,
+     "diff": 65,
+     "chanceGM": 0.98,
+     "excGM": 0.45
+    },
+    {
+     "mat": "bronze",
+     "gate": 60,
+     "diff": 75,
+     "chanceGM": 0.86,
+     "excGM": 0.45
+    },
+    {
+     "mat": "golden",
+     "gate": 65,
+     "diff": 80,
+     "chanceGM": 0.8,
+     "excGM": 0.45
+    },
+    {
+     "mat": "agapite",
+     "gate": 75,
+     "diff": 90,
+     "chanceGM": 0.68,
+     "excGM": 0.35
+    },
+    {
+     "mat": "verite",
+     "gate": 85,
+     "diff": 100,
+     "chanceGM": 0.55,
+     "excGM": 0.25
+    },
+    {
+     "mat": "valorite",
+     "gate": 95,
+     "diff": 100,
+     "chanceGM": 0.55,
+     "excGM": 0.15
+    },
+    {
+     "mat": "mithril",
+     "gate": 98,
+     "diff": 100,
+     "chanceGM": 0.55,
+     "excGM": 0.12
+    }
+   ],
+   "secondary": [],
+   "chanceAtMin": 0.34,
+   "chanceGM": 0.98,
+   "quality": true,
+   "excGM": 0.45,
+   "failLossShare": 0.25,
+   "seconds": 1.5,
+   "toolWear": 1,
+   "kg": 2.5,
+   "qualityEffects": {
+    "durMul": 1.1,
+    "protMul": 1.08,
+    "valMul": 1.5
+   },
+   "makersMark": true,
+   "creatorRecorded": true,
+   "stack": false,
+   "npcSoldBy": [
+    "miner",
+    "provisioner",
+    "tinker",
+    "trader"
+   ],
+   "npcPrice": 24,
+   "npcBuyback": 9,
+   "trade": true,
+   "nosell": false,
+   "insc": null,
+   "online": true,
+   "offline": true,
+   "costs": {
+    "inputsAtList": 19,
+    "expectedPerSuccessGM": 19.39,
+    "listValueOfOutput": 24,
+    "buybackOfOutput": 9,
+    "costOverList": 0.81,
+    "buybackMargin": -10.39
+   },
+   "tested": true
+  },
+  {
+   "id": "tool_hatchet",
+   "out": "hatchet",
+   "name": "Hatchet",
+   "item": "Hatchet",
+   "skill": "tinkering",
+   "cat": "Tools",
+   "itemCat": "tool",
+   "min": 20,
+   "diff": 40,
+   "station": "bench",
+   "tool": "tongs",
+   "qty": 1,
+   "inputs": [
+    {
+     "id": "ironbar",
+     "qty": 1,
+     "failLoss": 1,
+     "price": 16
+    },
+    {
+     "id": "pine",
+     "qty": 1,
+     "failLoss": 1,
+     "price": 3
+    }
+   ],
+   "prim": "metal",
+   "defMat": "iron",
+   "fixedMat": null,
+   "sec": null,
+   "defSec": null,
+   "materials": [
+    {
+     "mat": "iron",
+     "gate": 0,
+     "diff": 40,
+     "chanceGM": 0.98,
+     "excGM": 0.45
+    },
+    {
+     "mat": "dull_copper",
+     "gate": 40,
+     "diff": 55,
+     "chanceGM": 0.98,
+     "excGM": 0.45
+    },
+    {
+     "mat": "shadow_iron",
+     "gate": 45,
+     "diff": 60,
+     "chanceGM": 0.98,
+     "excGM": 0.45
+    },
+    {
+     "mat": "copper",
+     "gate": 50,
+     "diff": 65,
+     "chanceGM": 0.98,
+     "excGM": 0.45
+    },
+    {
+     "mat": "bronze",
+     "gate": 60,
+     "diff": 75,
+     "chanceGM": 0.86,
+     "excGM": 0.45
+    },
+    {
+     "mat": "golden",
+     "gate": 65,
+     "diff": 80,
+     "chanceGM": 0.8,
+     "excGM": 0.45
+    },
+    {
+     "mat": "agapite",
+     "gate": 75,
+     "diff": 90,
+     "chanceGM": 0.68,
+     "excGM": 0.35
+    },
+    {
+     "mat": "verite",
+     "gate": 85,
+     "diff": 100,
+     "chanceGM": 0.55,
+     "excGM": 0.25
+    },
+    {
+     "mat": "valorite",
+     "gate": 95,
+     "diff": 100,
+     "chanceGM": 0.55,
+     "excGM": 0.15
+    },
+    {
+     "mat": "mithril",
+     "gate": 98,
+     "diff": 100,
+     "chanceGM": 0.55,
+     "excGM": 0.12
+    }
+   ],
+   "secondary": [],
+   "chanceAtMin": 0.34,
+   "chanceGM": 0.98,
+   "quality": true,
+   "excGM": 0.45,
+   "failLossShare": 0.25,
+   "seconds": 1.5,
+   "toolWear": 1,
+   "kg": 1.5,
+   "qualityEffects": {
+    "durMul": 1.1,
+    "protMul": 1.08,
+    "valMul": 1.5
+   },
+   "makersMark": true,
+   "creatorRecorded": true,
+   "stack": false,
+   "npcSoldBy": [
+    "carpenter",
+    "outfitter",
+    "provisioner",
+    "tinker",
+    "trader"
+   ],
+   "npcPrice": 20,
+   "npcBuyback": 8,
+   "trade": true,
+   "nosell": false,
+   "insc": null,
+   "online": true,
+   "offline": true,
+   "costs": {
+    "inputsAtList": 19,
+    "expectedPerSuccessGM": 19.39,
+    "listValueOfOutput": 20,
+    "buybackOfOutput": 8,
+    "costOverList": 0.97,
+    "buybackMargin": -11.39
+   },
+   "tested": true
+  },
+  {
+   "id": "tool_tongs",
+   "out": "tongs",
+   "name": "Smith tongs",
+   "item": "Smith tongs",
+   "skill": "tinkering",
+   "cat": "Tools",
+   "itemCat": "tool",
+   "min": 30,
+   "diff": 50,
+   "station": "bench",
+   "tool": "tongs",
+   "qty": 1,
+   "inputs": [
+    {
+     "id": "ironbar",
+     "qty": 1,
+     "failLoss": 1,
+     "price": 16
+    }
+   ],
+   "prim": "metal",
+   "defMat": "iron",
+   "fixedMat": null,
+   "sec": null,
+   "defSec": null,
+   "materials": [
+    {
+     "mat": "iron",
+     "gate": 0,
+     "diff": 50,
+     "chanceGM": 0.98,
+     "excGM": 0.45
+    },
+    {
+     "mat": "dull_copper",
+     "gate": 40,
+     "diff": 55,
+     "chanceGM": 0.98,
+     "excGM": 0.45
+    },
+    {
+     "mat": "shadow_iron",
+     "gate": 45,
+     "diff": 60,
+     "chanceGM": 0.98,
+     "excGM": 0.45
+    },
+    {
+     "mat": "copper",
+     "gate": 50,
+     "diff": 65,
+     "chanceGM": 0.98,
+     "excGM": 0.45
+    },
+    {
+     "mat": "bronze",
+     "gate": 60,
+     "diff": 75,
+     "chanceGM": 0.86,
+     "excGM": 0.45
+    },
+    {
+     "mat": "golden",
+     "gate": 65,
+     "diff": 80,
+     "chanceGM": 0.8,
+     "excGM": 0.45
+    },
+    {
+     "mat": "agapite",
+     "gate": 75,
+     "diff": 90,
+     "chanceGM": 0.68,
+     "excGM": 0.35
+    },
+    {
+     "mat": "verite",
+     "gate": 85,
+     "diff": 100,
+     "chanceGM": 0.55,
+     "excGM": 0.25
+    },
+    {
+     "mat": "valorite",
+     "gate": 95,
+     "diff": 100,
+     "chanceGM": 0.55,
+     "excGM": 0.15
+    },
+    {
+     "mat": "mithril",
+     "gate": 98,
+     "diff": 100,
+     "chanceGM": 0.55,
+     "excGM": 0.12
+    }
+   ],
+   "secondary": [],
+   "chanceAtMin": 0.33,
+   "chanceGM": 0.98,
+   "quality": true,
+   "excGM": 0.45,
+   "failLossShare": 0.25,
+   "seconds": 1.5,
+   "toolWear": 1,
+   "kg": 1,
+   "qualityEffects": {
+    "durMul": 1.1,
+    "protMul": 1.08,
+    "valMul": 1.5
+   },
+   "makersMark": true,
+   "creatorRecorded": true,
+   "stack": false,
+   "npcSoldBy": [
+    "miner",
+    "provisioner",
+    "tinker",
+    "weighmaster"
+   ],
+   "npcPrice": 15,
+   "npcBuyback": 6,
+   "trade": true,
+   "nosell": false,
+   "insc": null,
+   "online": true,
+   "offline": true,
+   "costs": {
+    "inputsAtList": 16,
+    "expectedPerSuccessGM": 16.33,
+    "listValueOfOutput": 15,
+    "buybackOfOutput": 6,
+    "costOverList": 1.09,
+    "buybackMargin": -10.33
+   },
+   "tested": true
+  },
+  {
+   "id": "tool_knife",
+   "out": "knife",
+   "name": "Skinning knife",
+   "item": "Skinning knife",
+   "skill": "tinkering",
+   "cat": "Tools",
+   "itemCat": "tool",
+   "min": 10,
+   "diff": 30,
+   "station": "bench",
+   "tool": "tongs",
+   "qty": 1,
+   "inputs": [
+    {
+     "id": "ironbar",
+     "qty": 1,
+     "failLoss": 1,
+     "price": 16
+    },
+    {
+     "id": "strap",
+     "qty": 1,
+     "failLoss": 1,
+     "price": 3
+    }
+   ],
+   "prim": "metal",
+   "defMat": "iron",
+   "fixedMat": null,
+   "sec": null,
+   "defSec": null,
+   "materials": [
+    {
+     "mat": "iron",
+     "gate": 0,
+     "diff": 30,
+     "chanceGM": 0.98,
+     "excGM": 0.45
+    },
+    {
+     "mat": "dull_copper",
+     "gate": 40,
+     "diff": 55,
+     "chanceGM": 0.98,
+     "excGM": 0.45
+    },
+    {
+     "mat": "shadow_iron",
+     "gate": 45,
+     "diff": 60,
+     "chanceGM": 0.98,
+     "excGM": 0.45
+    },
+    {
+     "mat": "copper",
+     "gate": 50,
+     "diff": 65,
+     "chanceGM": 0.98,
+     "excGM": 0.45
+    },
+    {
+     "mat": "bronze",
+     "gate": 60,
+     "diff": 75,
+     "chanceGM": 0.86,
+     "excGM": 0.45
+    },
+    {
+     "mat": "golden",
+     "gate": 65,
+     "diff": 80,
+     "chanceGM": 0.8,
+     "excGM": 0.45
+    },
+    {
+     "mat": "agapite",
+     "gate": 75,
+     "diff": 90,
+     "chanceGM": 0.68,
+     "excGM": 0.35
+    },
+    {
+     "mat": "verite",
+     "gate": 85,
+     "diff": 100,
+     "chanceGM": 0.55,
+     "excGM": 0.25
+    },
+    {
+     "mat": "valorite",
+     "gate": 95,
+     "diff": 100,
+     "chanceGM": 0.55,
+     "excGM": 0.15
+    },
+    {
+     "mat": "mithril",
+     "gate": 98,
+     "diff": 100,
+     "chanceGM": 0.55,
+     "excGM": 0.12
+    }
+   ],
+   "secondary": [],
+   "chanceAtMin": 0.34,
+   "chanceGM": 0.98,
+   "quality": true,
+   "excGM": 0.45,
+   "failLossShare": 0.25,
+   "seconds": 1.5,
+   "toolWear": 1,
+   "kg": 0.3,
+   "qualityEffects": {
+    "durMul": 1.1,
+    "protMul": 1.08,
+    "valMul": 1.5
+   },
+   "makersMark": true,
+   "creatorRecorded": true,
+   "stack": false,
+   "npcSoldBy": [
+    "butcher",
+    "fletcher",
+    "outfitter",
+    "outlaw",
+    "provisioner",
+    "ranger",
+    "tanner",
+    "tinker"
+   ],
+   "npcPrice": 8,
+   "npcBuyback": 3,
+   "trade": true,
+   "nosell": false,
+   "insc": null,
+   "online": true,
+   "offline": true,
+   "costs": {
+    "inputsAtList": 19,
+    "expectedPerSuccessGM": 19.39,
+    "listValueOfOutput": 8,
+    "buybackOfOutput": 3,
+    "costOverList": 2.42,
+    "buybackMargin": -16.39
+   },
+   "tested": true
+  },
+  {
+   "id": "tool_sewkit",
+   "out": "sewkit",
+   "name": "Sewing kit",
+   "item": "Sewing kit",
+   "skill": "tailoring",
+   "cat": "Tools",
+   "itemCat": "tool",
+   "min": 10,
+   "diff": 25,
+   "station": "bench",
+   "tool": "sewkit",
+   "qty": 1,
+   "inputs": [
+    {
+     "id": "ironshard",
+     "qty": 2,
+     "failLoss": 1,
+     "price": 1
+    },
+    {
+     "id": "cloth",
+     "qty": 2,
+     "failLoss": 1,
+     "price": 2
+    }
+   ],
+   "prim": null,
+   "defMat": null,
+   "fixedMat": null,
+   "sec": null,
+   "defSec": null,
+   "materials": [],
+   "secondary": [],
+   "chanceAtMin": 0.39,
+   "chanceGM": 0.98,
+   "quality": true,
+   "excGM": 0.45,
+   "failLossShare": 0.25,
+   "seconds": 1.5,
+   "toolWear": 1,
+   "kg": 0.3,
+   "qualityEffects": {
+    "durMul": 1.1,
+    "protMul": 1.08,
+    "valMul": 1.5
+   },
+   "makersMark": true,
+   "creatorRecorded": true,
+   "stack": false,
+   "npcSoldBy": [
+    "provisioner",
+    "tailor"
+   ],
+   "npcPrice": 6,
+   "npcBuyback": 2,
+   "trade": true,
+   "nosell": false,
+   "insc": null,
+   "online": true,
+   "offline": true,
+   "costs": {
+    "inputsAtList": 6,
+    "expectedPerSuccessGM": 6.06,
+    "listValueOfOutput": 6,
+    "buybackOfOutput": 2,
+    "costOverList": 1.01,
+    "buybackMargin": -4.06
+   },
+   "tested": true
+  },
+  {
+   "id": "tool_rod",
+   "out": "rod",
+   "name": "Fishing rod",
+   "item": "Fishing rod",
+   "skill": "bowcraft",
+   "cat": "Tools",
+   "itemCat": "tool",
+   "min": 15,
+   "diff": 35,
+   "station": "bench",
+   "tool": "knife",
+   "qty": 1,
+   "inputs": [
+    {
+     "id": "pine",
+     "qty": 3,
+     "failLoss": 1,
+     "price": 3
+    },
+    {
+     "id": "sinew",
+     "qty": 1,
+     "failLoss": 1,
+     "price": 2
+    }
+   ],
+   "prim": "wood",
+   "defMat": "pine",
+   "fixedMat": null,
+   "sec": null,
+   "defSec": null,
+   "materials": [
+    {
+     "mat": "pine",
+     "gate": 0,
+     "diff": 35,
+     "chanceGM": 0.98,
+     "excGM": 0.45
+    },
+    {
+     "mat": "oak",
+     "gate": 65,
+     "diff": 80,
+     "chanceGM": 0.8,
+     "excGM": 0.45
+    },
+    {
+     "mat": "ash",
+     "gate": 75,
+     "diff": 90,
+     "chanceGM": 0.68,
+     "excGM": 0.35
+    },
+    {
+     "mat": "yew",
+     "gate": 85,
+     "diff": 100,
+     "chanceGM": 0.55,
+     "excGM": 0.25
+    },
+    {
+     "mat": "heartwood",
+     "gate": 95,
+     "diff": 100,
+     "chanceGM": 0.55,
+     "excGM": 0.15
+    },
+    {
+     "mat": "bloodwood",
+     "gate": 95,
+     "diff": 100,
+     "chanceGM": 0.55,
+     "excGM": 0.15
+    },
+    {
+     "mat": "frostwood",
+     "gate": 95,
+     "diff": 100,
+     "chanceGM": 0.55,
+     "excGM": 0.15
+    }
+   ],
+   "secondary": [],
+   "chanceAtMin": 0.33,
+   "chanceGM": 0.98,
+   "quality": true,
+   "excGM": 0.45,
+   "failLossShare": 0.25,
+   "seconds": 1.5,
+   "toolWear": 1,
+   "kg": 1,
+   "qualityEffects": {
+    "durMul": 1.1,
+    "protMul": 1.08,
+    "valMul": 1.5
+   },
+   "makersMark": true,
+   "creatorRecorded": true,
+   "stack": false,
+   "npcSoldBy": [
+    "fishmonger",
+    "outfitter",
+    "provisioner",
+    "tinker",
+    "trader"
+   ],
+   "npcPrice": 12,
+   "npcBuyback": 4,
+   "trade": true,
+   "nosell": false,
+   "insc": null,
+   "online": true,
+   "offline": true,
+   "costs": {
+    "inputsAtList": 11,
+    "expectedPerSuccessGM": 11.1,
+    "listValueOfOutput": 12,
+    "buybackOfOutput": 4,
+    "costOverList": 0.93,
+    "buybackMargin": -7.1
+   },
+   "tested": true
   },
   {
    "id": "crook",
