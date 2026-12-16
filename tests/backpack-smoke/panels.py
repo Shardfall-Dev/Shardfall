@@ -113,7 +113,7 @@ def run(pg, tag, phone):
 
     # ---------- crafting: recipe rows and inputs show their outputs' and inputs' tiles; none of the seven is craftable ----------
     makes = pg.evaluate("ids => __SF.SF.RECIPES.filter(r => ids.includes(r.out)).map(r => r.id)", NEW)
-    check(makes in ([], ['heavycrossbow']), f'{tag} crafting: no recipe makes the seven except the heavy crossbow (Bowcraft & Fletching makes it since v0.30)', makes)
+    check(sorted(makes) == sorted(['battleaxe', 'kryss', 'spear', 'mace', 'waraxe', 'heavycrossbow']), f'{tag} crafting: every one of the seven has a player recipe (the heavy crossbow since v0.30, the other six since CRAFT-05a)', makes)
     for st in ['anvil', 'bench']:
         pg.evaluate("st => { const S = __SF; const b = S.STATIONS.find(s => s.k === st); S.P.x = b.x + .5; S.P.y = b.y + 1.5; S.interact(); }", st)
         pg.wait_for_timeout(120)
