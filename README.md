@@ -218,6 +218,7 @@ Website and wiki only (no game change). The owner saw Magery's spell rows hundre
 
 - `site/src/js/site.js` fits every table to its column: a table too wide (or with a squeezed column) first tries a compact setting, then becomes one card per row with each cell under its column's name (`site.css` `t-compact`, `t-stack`). Without scripts the old sideways scroll stays. The wiki's two bare trade tables get their wrapper.
 - `tests/site-smoke/tables.py` (in the CI browser suites) builds the site and wiki and opens all 44 pages with tables at 1280 and 390 px: no table wider than its box, no page wider than the screen, no squeezed cell. Before the fix: 53 problems; after: 0.
+
 ## vNEXT — A news panel for the website (anniabreen.com/admin)
 
 Website only (no game change). Owner, 2026-12-16: edit the website news himself, from a phone.
