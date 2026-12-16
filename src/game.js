@@ -4726,7 +4726,7 @@ function migrateV2(s, raw) {
   walk(it => {
     const d = SF.ITEMS[it.id]; if (!d) return;
     if (SF.WEARABLE(it.id) && it.cond !== undefined && it.omax === undefined) { it.omax = Math.max(100, it.maxc || 100); if (it.maxc === undefined) it.maxc = 100; if (!it.origin) it.origin = 'unknown'; }
-    if (SF.WORK_TOOLS[it.id] && !d.stack && it.uses === undefined) it.uses = SF.TOOL_USES;
+    if (SF.WORK_TOOLS[it.id] && !d.stack && it.uses === undefined) it.uses = SF.toolMaxUses(it);   // CRAFT-04: never a refill: only a tool with no count gets its maximum
   });
   s.char.quest = s.char.quest || { beacon: 0 }; s.char.quest.guild = s.char.quest.guild || {};
   s.char.cx = s.char.cx || {}; s.v = 2;

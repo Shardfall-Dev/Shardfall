@@ -210,6 +210,12 @@ Progress saves to the browser's local storage. If a save cannot be read, the sta
 - `tests/gm-smoke/clips.py` — gear graphics beyond idle (Stage 6b) in Chrome: every weapon, armour set, clip, direction and body through the real renderer; art gaps graded against `tests/gm-smoke/clips_baseline.json`: `python3 tests/gm-smoke/clips.py Shardfall_v0.131.html [chrome] [--shots DIR] [--update-baseline]`
 - `tests/los-smoke/run.py` — line of sight in Chrome through real mouse, touch and key events at desktop and phone sizes: a held spell (at a creature and at the ground), a bow shot, the Attack button's aim assist and the Q target cycle are refused behind a wall and work in the open, with the wall both placed by the test and a real building wall found in the world: `python3 tests/los-smoke/run.py Shardfall_v0.120.html`
 
+## vNEXT — Tools of any metal, with lasting uses (CRAFT-04)
+
+- The six work tools can be made: pickaxe, hatchet, smith tongs and skinning knife by Tinkering (any metal head), the sewing kit by Tailoring, the fishing rod by Bowcraft (any wood).
+- A tool's material and quality set its maximum uses (iron 100, valorite 200, exceptional ×1.5, mithril exceptional 338) and its weight; nothing else. Crafted tools show their maker.
+- Old tools keep the uses they have (never refilled); work-order fine tools count 300 and now sell in proportion to the uses left (CR-QA-005).
+
 ## vNEXT — Every crafted product can be Exceptional (CRAFT-03)
 
 - Crafting Master Plan V2.0 stage CRAFT-03 (`docs/design/CRAFTING_QUALITY_ARCHITECTURE.md`): one quality profile per product (`SF.QPROFILE`, `SF.qualityOf` in `src/rules.js`). All 240 recipes can now come out exceptional at GM skill, capped per profile (gear and garments 45 %, heal/combat consumables and scrolls 30 %, refined goods 15 %); raw resources have no quality.

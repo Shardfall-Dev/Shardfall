@@ -683,7 +683,7 @@ for (const id of SF.WEAPON_NEW) { const w = SF.WEAPONS[id]; if (w.mat === 'metal
 for (const id of ['shortbow', 'crossbow', 'heavycrossbow']) SF.ITEMS[id].prim = 'wood';
 SF.matOf = it => { if (!it) return null; const d = SF.ITEMS[it.id]; return it.material || d.mat || (d.prim === 'metal' ? 'iron' : null); };
 SF.matName = m => SF.METAL[m] ? SF.METAL[m].n : SF.WOOD[m] ? SF.WOOD[m].short : '';
-SF.itemName = it => { const d = SF.ITEMS[it.id]; if (it.id === 'bank_note') return 'Bank note · ' + SF.goldText(SF.noteValue(it)) + ' gold'; if (!d.base) return d.n; const m = SF.matOf(it); const s = (m ? SF.matName(m) + ' ' : '') + d.base; return s[0].toUpperCase() + s.slice(1); };
+SF.itemName = it => { const d = SF.ITEMS[it.id]; if (it.id === 'bank_note') return 'Bank note · ' + SF.goldText(SF.noteValue(it)) + ' gold'; if (!d.base) return SF.WORK_TOOLS[it.id] && it.material && SF.MAT[it.material] && it.material !== 'iron' && it.material !== 'pine' ? SF.matName(it.material) + ' ' + d.n.toLowerCase() : d.n; const m = SF.matOf(it); const s = (m ? SF.matName(m) + ' ' : '') + d.base; return s[0].toUpperCase() + s.slice(1); };
 /* ---------------- bank notes (UOR-1a, docs/design/BANK_NOTES_AND_RUNE_TOMES.md) ----------------
    A banker writes a note for MIN to MAX gold out of the bank; the note is a plain, tradeable item that names its value. Any banker
    cashes it back into the bank. Writing takes the gold out of existence and cashing puts the same amount back (online each is
@@ -736,8 +736,20 @@ SF.repair = (it, opt) => { opt = opt || {}; const p = SF.repairPlan(it); if (!p.
 /* ---------------- work tools: 100 uses, one per resolved attempt that needs the tool ---------------- */
 SF.WORK_TOOLS = { hatchet: 1, pickaxe: 1, rod: 1, tongs: 1, sewkit: 1, knife: 1 };
 SF.TOOL_USES = 100;
-SF.toolUses = it => it.uses === undefined ? (it.maxu || SF.TOOL_USES) : it.uses;
-SF.toolMaxUses = it => it.maxu || SF.TOOL_USES;   // CRAFT-03: an exceptional work tool has maxu (×1.5)
+/* CRAFT-04 (docs/design/CRAFTING_TOOL_SYSTEM.md): each work tool's head (or shaft) is of one material; the material and the quality
+   multiply its maximum uses (`maxu`) and nothing else: never yield, rare-ore chance, crafting success or exceptional chance.
+   kind: what the tool is made of (null: a fixed tool). Absent material reads as iron / pine. */
+SF.TOOL_DEF = { pickaxe: { base: 100, kind: 'metal' }, hatchet: { base: 100, kind: 'metal' }, tongs: { base: 100, kind: 'metal' },
+  knife: { base: 100, kind: 'metal' }, sewkit: { base: 100, kind: null }, rod: { base: 100, kind: 'wood' } };
+SF.TOOL_MAT_MUL = { iron: 1, dull_copper: 1.10, shadow_iron: 1.25, copper: 1.15, bronze: 1.35, golden: 1, agapite: 1.50, verite: 1.70, valorite: 2, mithril: 2.25,
+  pine: 1, oak: 1.15, ash: 1.20, yew: 1.30, heartwood: 1.60, bloodwood: 1.50, frostwood: 1.40 };
+SF.TOOL_Q_MUL = { normal: 1, exceptional: 1.5, low: .75 };
+SF.TOOL_LEGACY_FINE = 300;   // a work-order "fine" tool from before CRAFT-04 (uses 300, no maxu)
+SF.toolMaxFor = (id, mat, quality) => { const T = SF.TOOL_DEF[id]; return Math.round((T ? T.base : SF.TOOL_USES) * (SF.TOOL_MAT_MUL[mat] || 1) * (SF.TOOL_Q_MUL[quality] || 1)); };
+/* maximum uses of one tool: its own maxu; an old tool without one reads 300 if fine, else 100, and never under what it has left
+   (so no load, trade, bank move or migration ever raises `uses`: a worn tool stays worn) */
+SF.toolMaxUses = it => it.maxu || Math.max(it.fine ? SF.TOOL_LEGACY_FINE : SF.TOOL_USES, it.uses || 0);
+SF.toolUses = it => it.uses === undefined ? SF.toolMaxUses(it) : it.uses;
 /* what a shopkeeper pays for one of an item (the one figure both the Sell tab shows and the sale pays): `rate` of its price (40% unless the keeper pays more, src/mynoc-people.js mypSellRate),
    a worn work tool in proportion to the uses it has left, never under 1 gold */
 SF.sellPrice = (it, rate = .4) => Math.max(1, Math.floor((SF.PRICES[it.id] || 1) * rate * (SF.WORK_TOOLS[it.id] && !SF.ITEMS[it.id].stack ? Math.min(1, SF.toolUses(it) / SF.toolMaxUses(it)) : 1)));
@@ -854,7 +866,9 @@ SF.craftOutputs = (ch, plan, exceptional, opt, sim) => {
     if (!plan.quality) return [mk(r.out, r.qty, null)];
     const x = { creatorId: ch.id || ch.pid || ch.name, creatorName: ch.name, origin: 'crafted' };
     if (exceptional) x.quality = 'exceptional'; if (marked) x.maker = ch.name;
-    if (exceptional && QP.uses && SF.WORK_TOOLS && SF.WORK_TOOLS[r.out]) { x.maxu = Math.round(SF.TOOL_USES * QP.uses); x.uses = x.maxu; }
+    if (SF.WORK_TOOLS && SF.WORK_TOOLS[r.out]) {   // CRAFT-04: material head, uses from material × quality, weight from the material
+      const T = SF.TOOL_DEF[r.out]; if (T && T.kind && m) { x.material = m; const M = SF.MAT[m]; if (M && M.mass !== 1) x.kgMul = M.mass; }
+      x.maxu = SF.toolMaxFor(r.out, x.material, exceptional ? 'exceptional' : 'normal'); x.uses = x.maxu; }
     return [mk(r.out, r.qty, x)];
   }
   const M = SF.MAT[m]; const om = roundHalfUp(100 * (M ? M.dur : 1) * (exceptional ? 1.10 : 1));

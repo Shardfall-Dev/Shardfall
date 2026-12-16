@@ -885,8 +885,11 @@
    "trade": true,
    "nosell": false,
    "price": 20,
-   "recipes": [],
+   "recipes": [
+    "tool_hatchet"
+   ],
    "routes": [
+    "craftable",
     "gatherable",
     "npc",
     "quest",
@@ -903,9 +906,10 @@
     "gather",
     "quest"
    ],
-   "noProductionRoute": true,
+   "noProductionRoute": false,
    "note": null,
    "acquisition": [
+    "craftable",
     "gatherable",
     "npc",
     "quest"
@@ -920,8 +924,11 @@
    "trade": true,
    "nosell": false,
    "price": 24,
-   "recipes": [],
+   "recipes": [
+    "tool_pickaxe"
+   ],
    "routes": [
+    "craftable",
     "gatherable",
     "npc",
     "loot",
@@ -939,9 +946,10 @@
     "loot",
     "quest"
    ],
-   "noProductionRoute": true,
+   "noProductionRoute": false,
    "note": null,
    "acquisition": [
+    "craftable",
     "gatherable",
     "npc",
     "loot",
@@ -957,8 +965,11 @@
    "trade": true,
    "nosell": false,
    "price": 8,
-   "recipes": [],
+   "recipes": [
+    "tool_knife"
+   ],
    "routes": [
+    "craftable",
     "npc",
     "quest",
     "player-trade"
@@ -976,9 +987,10 @@
    "mentions": [
     "quest"
    ],
-   "noProductionRoute": true,
+   "noProductionRoute": false,
    "note": null,
    "acquisition": [
+    "craftable",
     "npc",
     "quest"
    ]
@@ -992,8 +1004,11 @@
    "trade": true,
    "nosell": false,
    "price": 12,
-   "recipes": [],
+   "recipes": [
+    "tool_rod"
+   ],
    "routes": [
+    "craftable",
     "gatherable",
     "npc",
     "quest",
@@ -1010,9 +1025,10 @@
     "gather",
     "quest"
    ],
-   "noProductionRoute": true,
+   "noProductionRoute": false,
    "note": null,
    "acquisition": [
+    "craftable",
     "gatherable",
     "npc",
     "quest"
@@ -1027,8 +1043,11 @@
    "trade": true,
    "nosell": false,
    "price": 15,
-   "recipes": [],
+   "recipes": [
+    "tool_tongs"
+   ],
    "routes": [
+    "craftable",
     "npc",
     "quest",
     "player-trade"
@@ -1042,9 +1061,10 @@
    "mentions": [
     "quest"
    ],
-   "noProductionRoute": true,
+   "noProductionRoute": false,
    "note": null,
    "acquisition": [
+    "craftable",
     "npc",
     "quest"
    ]
@@ -1058,8 +1078,11 @@
    "trade": true,
    "nosell": false,
    "price": 6,
-   "recipes": [],
+   "recipes": [
+    "tool_sewkit"
+   ],
    "routes": [
+    "craftable",
     "npc",
     "quest",
     "player-trade"
@@ -1071,9 +1094,10 @@
    "mentions": [
     "quest"
    ],
-   "noProductionRoute": true,
+   "noProductionRoute": false,
    "note": null,
    "acquisition": [
+    "craftable",
     "npc",
     "quest"
    ]
