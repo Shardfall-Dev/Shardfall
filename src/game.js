@@ -1041,24 +1041,29 @@ function anatomyCheck() {
   const r = SF.anatomyRead(ana, tv);
   log(`${t === P ? 'You look' : cap1(t.name || 'it') + ' looks'} ${r.strWord} (STR ${r.str[0]}–${r.str[1]}) and ${r.dexWord} (DEX ${r.dex[0]}–${r.dex[1]})${r.stam ? `, stamina ${r.stam[0]}/${r.stam[1]}` : ''}.`, '#e8d8b0');
 }
-function useConsumable(id) {
+function useConsumable(id, uid) {
   const c = SF.CONSUMABLES[id]; if (P.ghost) return; if (!SF.count(P.pack, id)) return log('You have no ' + SF.ITEMS[id].n.toLowerCase() + '.', '#ffb070');
   P.cd = P.cd || {}; if (GT < (P.consumeGap || 0)) return log('Too soon after your last consumable.');
   if (GT < (P.cd[c.fam] || 0)) return log(c.n + ' is on cooldown (' + Math.ceil(P.cd[c.fam] - GT) + ' s).');
-  if (id === 'cinder') { AIM = { kind: 'flask', r: c.radius, range: 9, fn: pt => throwFlask(pt) }; log('Tap the ground to throw the cinder flask.'); return; }
-  SF.removeQty(P.pack, id, 1); P.consumeGap = GT + SF.CONSUME_GAP; P.cd[c.fam] = GT + c.cd; snd('item.drink', { key: 'P' });
-  if (c.heal) { const b = P.hp; P.hp = Math.min(SF.maxHp(P), P.hp + c.heal * SF.PROC.healMul(P, GT)); floater(P.x, P.y, '+' + Math.round(P.hp - b), '#7ee08a'); }
-  if (c.stam) P.stam = Math.min(SF.maxStam(P), P.stam + c.stam); if (c.mana) P.mana = Math.min(SF.maxMana(P), P.mana + c.mana); if (c.cure && P.poison) { P.poison = null; log('The antidote clears the poison.'); }
+  if (c.blast) { AIM = { kind: 'flask', r: c.radius, range: 9, fn: pt => throwFlask(pt, id) }; log('Tap the ground to throw the ' + c.n.toLowerCase() + '.'); return; }
+  /* CRAFT-09 (src/alchemy.js): the drink comes from one stack (the one chosen, else the last), and its quality is read from it */
+  const it = SF.ALCH.pickDose(P.pack, id, uid), mul = SF.ALCH.mult(it, c);
+  if (c.cure && SF.ALCH.cureOf(c, P.poison) === 'weak') return log(SF.ALCH.WEAK, '#ffb070');
+  SF.ALCH.spendDose(P.pack, it); P.consumeGap = GT + SF.CONSUME_GAP; P.cd[c.fam] = GT + c.cd; snd('item.drink', { key: 'P' });
+  if (c.heal) { const b = P.hp; P.hp = Math.min(SF.maxHp(P), P.hp + c.heal * mul * SF.PROC.healMul(P, GT)); floater(P.x, P.y, '+' + Math.round(P.hp - b), '#7ee08a'); }
+  if (c.stam) P.stam = Math.min(SF.maxStam(P), P.stam + c.stam * mul); if (c.mana) P.mana = Math.min(SF.maxMana(P), P.mana + c.mana * mul); if (c.cure && P.poison) { P.poison = null; log('The antidote clears the poison.'); }
+  if (c.stat) { applyStats(P, [c.stat], c.amt, GT + c.dur); log('You feel ' + (c.stat === 'str' ? 'stronger' : 'quicker') + ' (+' + c.amt + ' for ' + c.dur + ' s).', '#9fe8ff'); }   // one strongest boon per stat (MG.applyStatMod): never stacks with a spell
+  if (c.night) { const g = mgOf(P); g.night = Math.max(g.night || 0, GT + c.night); floater(P.x, P.y, 'night sight', '#fff0a0'); }
 }
-function throwFlask(pt) {
-  const c = SF.CONSUMABLES.cinder; P.cd = P.cd || {};
+function throwFlask(pt, id) {
+  id = id || 'cinder'; const c = SF.CONSUMABLES[id]; P.cd = P.cd || {};
   if (P.ghost) { AIM = null; return; }
   if (Math.hypot(pt.x - P.x, pt.y - P.y) > 9) return log('Too far to throw.');
   /* the flask is committed on release (SF-QA-008): the pack, the gap and the cooldown are checked again, and the item must really leave the pack before anything is scheduled */
   AIM = null;
   if (GT < (P.consumeGap || 0)) return log('Too soon after your last consumable.');
   if (GT < (P.cd.flask || 0)) return log(c.n + ' is on cooldown (' + Math.ceil(P.cd.flask - GT) + ' s).');
-  if (!SF.count(P.pack, 'cinder') || !SF.removeQty(P.pack, 'cinder', 1)) return log('You no longer have the cinder flask.', '#ffb070');
+  if (!SF.count(P.pack, id) || !SF.removeQty(P.pack, id, 1)) return log('You no longer have the ' + c.n.toLowerCase() + '.', '#ffb070');
   P.consumeGap = GT + SF.CONSUME_GAP; P.cd.flask = GT + c.cd;
   const f = { k: 'flask', sx: P.x, sy: P.y, x: pt.x, y: pt.y, r: c.radius, t0: GT, until: GT + c.fuse + .5 }; EFX.push(f);
   at(c.fuse, () => { FX.push({ k: 'boom', x: pt.x, y: pt.y, r: c.radius, t0: GT, dur: .5 }); sndAt('combat.blast', pt); const dmg = c.blast + Math.round(5 * sv('alchemy') / 100); for (const m of ents.slice()) if (m.kind === 'mon' && alive(m) && Math.hypot(m.x - pt.x, m.y - pt.y) <= c.radius) damageMon(m, dmg, 'phys', P, { area: 1 }); if (Math.hypot(P.x - pt.x, P.y - pt.y) <= c.radius) damagePlayer(Math.round(dmg / 2), null, 'phys', { area: 1 }); });
@@ -3556,7 +3561,7 @@ function bagActions(it) {
   if (d.use || SF.CONSUMABLES[it.id]) a += btn('assign', 'Slot', { k: 'item', id: it.id });
   if (d.use === 'bandage') a += btn('assign', 'Slot other', { k: 'act', id: 'bandother' });
   if (SF.WEARABLE(it.id) && (it.cond !== undefined && it.cond < (it.maxc || 100))) a += btn('repair', 'Repair', { u: it.uid });
-  a += magicItemActions(it) + dyebooksItemActions(it) + disguiseItemActions(it) + (typeof shipItemActions === 'function' ? shipItemActions(it) : '');   // UOR-1c / UOR-9b; UOR-6 ship deeds
+  a += magicItemActions(it) + dyebooksItemActions(it) + kegItemActions(it) + disguiseItemActions(it) + (typeof shipItemActions === 'function' ? shipItemActions(it) : '');   // UOR-1c / UOR-9b; UOR-6 ship deeds
   a += btn('appraise', 'Identify', { u: it.uid });
   if (it.id === 'lockbox') a += it.locked ? (SF_LOCKS.keyIn(P.pack.items, it) ? btn('skitem', 'Unlock', { k: 'unlock', u: it.uid }) : '') + btn('skitem', 'Pick lock', { k: 'picklock', u: it.uid }) : btn('skitem', 'Lock', { k: 'lockup', u: it.uid });   // a key that fits opens it (shared/locks.js)
   if (it.id === 'trapbox') a += it.armed ? btn('skitem', 'Remove trap', { k: 'untrap', u: it.uid }) : btn('skitem', 'Arm', { k: 'arm', u: it.uid });
@@ -3766,7 +3771,7 @@ const ACT = {
   repair: d => { const it = findU(P.pack, d.u) || Object.values(P.equip).find(e => e && e.uid === +d.u); if (!it) return; const k = SF.repairSkill(it.id); const st = nearestStation(k === 'blacksmithy' ? ['anvil', 'forge'] : ['bench']); if (!st) return log(k === 'blacksmithy' ? 'Repair metal at the smithy anvil.' : 'Repair this at a workbench.', '#ffb070'); if (!SF.count(P.pack, 'repairkit')) return log('You need a repair kit.', '#ffb070'); const rp = SF.repairPlan(it); if (!rp.ok) return log(cap1(rp.reason), '#ffb070'); P.task = { kind: 'repair', item: it, label: 'Repairing', t0: GT, t1: GT + SF.CRAFT_TIME, still: true, x0: P.x, y0: P.y }; }, self: () => { P.sel = P; if (P.held && SF.SPELL[P.held.sp.id].t === 'ally') releaseHeld(P); },
   desel: () => { if (P.armed) P.calmOn = P.sel; P.sel = null; P.armed = false; }, report: () => { lawReport(); refreshHud(); }, ghostret: () => { if (GT - P.ghostAt >= 12) { const s = SHRINES.find(z => z.id === P.bound); resurrect({ x: s.x + .5, y: s.y + .5 }); } },
   equip: d => { equipUid(d.u, d.slot); renderPanel(); },
-  uneq: d => { unequipTo(d.s); renderPanel(); }, useitem: d => { const def = SF.ITEMS[d.id]; if (!def) return; if (d.id === 'bandage') firstAid(P); else if (def.use === 'eat') eat(d.id, d.u ? +d.u : undefined); else useConsumable(d.id); renderPanel(); },   // u: the backpack stack chosen (v0.61.3)
+  uneq: d => { unequipTo(d.s); renderPanel(); }, useitem: d => { const def = SF.ITEMS[d.id]; if (!def) return; if (d.id === 'bandage') firstAid(P); else if (def.use === 'eat') eat(d.id, d.u ? +d.u : undefined); else useConsumable(d.id, d.u ? +d.u : undefined); renderPanel(); },   // u: the backpack stack chosen (v0.61.3)
   drop: d => { const r = SF.EQ.dropItem(P, { uid: d.u, qty: d.q ? +d.q : undefined }, it => { dropPile(it); return true; }); if (!r.ok) log(cap1(r.reason) + '.', '#ffb070'); else { if (r.from !== 'pack' && r.from === 'weapon') weaponChanged(); snd('loot.rummage'); bagUid = null; eqChanged(); } renderPanel(); },
   assign: d => { ASSIGN = { k: d.k, id: d.id }; openPanel('assign'); }, setslot: d => { P.hotbar[+d.i] = ASSIGN; closePanel(); },
   lock: d => { const s = P.skills[d.k]; s.lock = s.lock === 'raise' ? 'hold' : s.lock === 'hold' ? 'lower' : 'raise'; renderPanel(); },

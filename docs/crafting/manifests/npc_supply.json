@@ -1474,6 +1474,45 @@
     "expectedCostGM": 100.25
    },
    {
+    "out": "vial",
+    "skill": "alchemy",
+    "posts": 11,
+    "shelfTarget": 80,
+    "unitsPerRealHourMax": 2640,
+    "npcPrice": 3,
+    "priceBand": [
+     2,
+     5
+    ],
+    "expectedCostGM": 6.08
+   },
+   {
+    "out": "stamtonic",
+    "skill": "alchemy",
+    "posts": 1,
+    "shelfTarget": 13,
+    "unitsPerRealHourMax": 39,
+    "npcPrice": 18,
+    "priceBand": [
+     15,
+     27
+    ],
+    "expectedCostGM": 10.16
+   },
+   {
+    "out": "manatonic",
+    "skill": "alchemy",
+    "posts": 3,
+    "shelfTarget": 11,
+    "unitsPerRealHourMax": 99,
+    "npcPrice": 22,
+    "priceBand": [
+     18,
+     33
+    ],
+    "expectedCostGM": 11.22
+   },
+   {
     "out": "scroll.01",
     "skill": "inscription",
     "posts": 3,
@@ -2011,7 +2050,7 @@
    "apothecary": {
     "posts": 1,
     "items": 50,
-    "crafted": 31,
+    "crafted": 34,
     "ids": [
      "reedash",
      "shelldust",
@@ -2172,7 +2211,7 @@
    "mage": {
     "posts": 2,
     "items": 40,
-    "crafted": 34,
+    "crafted": 36,
     "ids": [
      "vial",
      "manatonic",
@@ -2243,7 +2282,7 @@
    "outfitter": {
     "posts": 2,
     "items": 14,
-    "crafted": 6,
+    "crafted": 7,
     "ids": [
      "bedroll",
      "kindling",
@@ -2264,7 +2303,7 @@
    "outlaw": {
     "posts": 1,
     "items": 32,
-    "crafted": 25,
+    "crafted": 26,
     "ids": [
      "bandage",
      "draught",
@@ -2303,7 +2342,7 @@
    "provisioner": {
     "posts": 5,
     "items": 24,
-    "crafted": 11,
+    "crafted": 12,
     "ids": [
      "hatchet",
      "pickaxe",
@@ -2509,7 +2548,7 @@
    "trader": {
     "posts": 0,
     "items": 12,
-    "crafted": 5,
+    "crafted": 6,
     "ids": [
      "bandage",
      "cookedmeat",

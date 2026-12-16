@@ -445,8 +445,11 @@
    "trade": true,
    "nosell": false,
    "price": 3,
-   "recipes": [],
+   "recipes": [
+    "vial"
+   ],
    "routes": [
+    "craftable",
     "npc",
     "player-trade"
    ],
@@ -459,9 +462,10 @@
     "trader"
    ],
    "mentions": [],
-   "noProductionRoute": true,
+   "noProductionRoute": false,
    "note": null,
    "acquisition": [
+    "craftable",
     "npc"
    ]
   },
@@ -710,8 +714,11 @@
    "trade": true,
    "nosell": false,
    "price": 18,
-   "recipes": [],
+   "recipes": [
+    "stamtonic"
+   ],
    "routes": [
+    "craftable",
     "npc",
     "player-trade"
    ],
@@ -719,9 +726,10 @@
     "apothecary"
    ],
    "mentions": [],
-   "noProductionRoute": true,
+   "noProductionRoute": false,
    "note": null,
    "acquisition": [
+    "craftable",
     "npc"
    ]
   },
@@ -762,8 +770,11 @@
    "trade": true,
    "nosell": false,
    "price": 22,
-   "recipes": [],
+   "recipes": [
+    "manatonic"
+   ],
    "routes": [
+    "craftable",
     "npc",
     "player-trade"
    ],
@@ -772,9 +783,10 @@
     "mage"
    ],
    "mentions": [],
-   "noProductionRoute": true,
+   "noProductionRoute": false,
    "note": null,
    "acquisition": [
+    "craftable",
     "npc"
    ]
   },
@@ -10059,6 +10071,246 @@
    "note": null,
    "acquisition": [
     "unobtainable-or-unlisted"
+   ]
+  },
+  {
+   "id": "draught_lesser",
+   "n": "Lesser healing draught",
+   "cat": "potion",
+   "stack": true,
+   "kg": 0.3,
+   "trade": true,
+   "nosell": false,
+   "price": 12,
+   "recipes": [
+    "draught_lesser"
+   ],
+   "routes": [
+    "craftable",
+    "player-trade"
+   ],
+   "soldBy": [],
+   "mentions": [],
+   "noProductionRoute": false,
+   "note": null,
+   "acquisition": [
+    "craftable"
+   ]
+  },
+  {
+   "id": "antidote_lesser",
+   "n": "Lesser antidote",
+   "cat": "potion",
+   "stack": true,
+   "kg": 0.3,
+   "trade": true,
+   "nosell": false,
+   "price": 8,
+   "recipes": [
+    "antidote_lesser"
+   ],
+   "routes": [
+    "craftable",
+    "player-trade"
+   ],
+   "soldBy": [],
+   "mentions": [],
+   "noProductionRoute": false,
+   "note": null,
+   "acquisition": [
+    "craftable"
+   ]
+  },
+  {
+   "id": "stamtonic_greater",
+   "n": "Greater stamina tonic",
+   "cat": "potion",
+   "stack": true,
+   "kg": 0.3,
+   "trade": true,
+   "nosell": false,
+   "price": 32,
+   "recipes": [
+    "stamtonic_greater"
+   ],
+   "routes": [
+    "craftable",
+    "player-trade"
+   ],
+   "soldBy": [],
+   "mentions": [],
+   "noProductionRoute": false,
+   "note": null,
+   "acquisition": [
+    "craftable"
+   ]
+  },
+  {
+   "id": "elixir_str",
+   "n": "Strength elixir",
+   "cat": "potion",
+   "stack": true,
+   "kg": 0.3,
+   "trade": true,
+   "nosell": false,
+   "price": 22,
+   "recipes": [
+    "elixir_str"
+   ],
+   "routes": [
+    "craftable",
+    "player-trade"
+   ],
+   "soldBy": [],
+   "mentions": [],
+   "noProductionRoute": false,
+   "note": null,
+   "acquisition": [
+    "craftable"
+   ]
+  },
+  {
+   "id": "elixir_str_greater",
+   "n": "Greater strength elixir",
+   "cat": "potion",
+   "stack": true,
+   "kg": 0.3,
+   "trade": true,
+   "nosell": false,
+   "price": 40,
+   "recipes": [
+    "elixir_str_greater"
+   ],
+   "routes": [
+    "craftable",
+    "player-trade"
+   ],
+   "soldBy": [],
+   "mentions": [],
+   "noProductionRoute": false,
+   "note": null,
+   "acquisition": [
+    "craftable"
+   ]
+  },
+  {
+   "id": "elixir_agi",
+   "n": "Agility elixir",
+   "cat": "potion",
+   "stack": true,
+   "kg": 0.3,
+   "trade": true,
+   "nosell": false,
+   "price": 22,
+   "recipes": [
+    "elixir_agi"
+   ],
+   "routes": [
+    "craftable",
+    "player-trade"
+   ],
+   "soldBy": [],
+   "mentions": [],
+   "noProductionRoute": false,
+   "note": null,
+   "acquisition": [
+    "craftable"
+   ]
+  },
+  {
+   "id": "elixir_agi_greater",
+   "n": "Greater agility elixir",
+   "cat": "potion",
+   "stack": true,
+   "kg": 0.3,
+   "trade": true,
+   "nosell": false,
+   "price": 40,
+   "recipes": [
+    "elixir_agi_greater"
+   ],
+   "routes": [
+    "craftable",
+    "player-trade"
+   ],
+   "soldBy": [],
+   "mentions": [],
+   "noProductionRoute": false,
+   "note": null,
+   "acquisition": [
+    "craftable"
+   ]
+  },
+  {
+   "id": "nightsight",
+   "n": "Night sight potion",
+   "cat": "potion",
+   "stack": true,
+   "kg": 0.3,
+   "trade": true,
+   "nosell": false,
+   "price": 18,
+   "recipes": [
+    "nightsight"
+   ],
+   "routes": [
+    "craftable",
+    "player-trade"
+   ],
+   "soldBy": [],
+   "mentions": [],
+   "noProductionRoute": false,
+   "note": null,
+   "acquisition": [
+    "craftable"
+   ]
+  },
+  {
+   "id": "cinder_greater",
+   "n": "Greater cinder flask",
+   "cat": "potion",
+   "stack": true,
+   "kg": 0.4,
+   "trade": true,
+   "nosell": false,
+   "price": 40,
+   "recipes": [
+    "cinder_greater"
+   ],
+   "routes": [
+    "craftable",
+    "player-trade"
+   ],
+   "soldBy": [],
+   "mentions": [],
+   "noProductionRoute": false,
+   "note": null,
+   "acquisition": [
+    "craftable"
+   ]
+  },
+  {
+   "id": "potion_keg",
+   "n": "Potion keg",
+   "cat": "alch",
+   "stack": false,
+   "kg": 4,
+   "trade": true,
+   "nosell": false,
+   "price": 60,
+   "recipes": [
+    "potion_keg"
+   ],
+   "routes": [
+    "craftable",
+    "player-trade"
+   ],
+   "soldBy": [],
+   "mentions": [],
+   "noProductionRoute": false,
+   "note": null,
+   "acquisition": [
+    "craftable"
    ]
   },
   {
