@@ -252,6 +252,13 @@ Carpenters, tailors and tinkerers can make 46 more pieces for a home: wardrobes,
   still being written. A crash between the tell and the commit loses that one attempt only (inputs, tool and skill back; no
   piece, no lockbox key). Gateway `taskValue`, `World.valueTask`. Kill tests in `tests/server/craft-crash.test.ts`.
 
+## vNEXT — Supabase sees each player's address, not the server's
+
+Server and deploy only; the browser build is unchanged.
+
+- Every Supabase Auth call leaves from the realm's one address, so Supabase's per-address limits (sign-ins 30 per 5 minutes, token refreshes 150) were shared by the whole realm. With the new optional secret `SUPABASE_SECRET_KEY` (an `sb_secret_` key) and "Enable IP address forwarding" switched on in the Supabase project, calls made while serving a player carry that player's address in `Sb-Forwarded-For` (`server/src/auth/supabase.ts`, `authClientIp`). Without the key nothing changes. Admin calls (account deletion) still use the service key.
+- The phone deploy carries the new secret to Fly (`env-from-ci.ts`, `deploy.yml`); `check-env` warns while it is missing. `docs/server/LAUNCH.md` says where to make it. `tests/server/unit/supabase-forward.test.ts` (in `npm run test:unit`).
+
 ## vNEXT — Crafting Master Plan V2.0 step 1, and the lockbox key fix
 
 - **Crafting audit and plan** (docs and a read-only tool): `tools/crafting/registry.js` writes the runtime recipe and item

@@ -69,6 +69,7 @@ jobs:
           DATABASE_CA_CERT: ${{ secrets.DATABASE_CA_CERT }}
           SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
           CF_ORIGIN_SECRET: ${{ secrets.CF_ORIGIN_SECRET }}
           ALLOWED_ORIGINS: ${{ vars.ALLOWED_ORIGINS }}
           GM_PASSWORD_HASH: ${{ secrets.GM_PASSWORD_HASH }}
