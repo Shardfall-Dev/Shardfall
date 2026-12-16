@@ -212,6 +212,13 @@ Progress saves to the browser's local storage. If a save cannot be read, the sta
 - `tests/craft-ui-smoke/run.py` — the crafting window (CRAFT-14a) in Chrome: desktop two panes, outcome and odds equal to the rules, tool uses, maker's mark, search over the whole catalogue, favourites, Ready, last made, HUD clear, WASD; landscape and upright phones (one pane, Back); Steam Deck with its controller at Handheld and Normal sizes: `python3 tests/craft-ui-smoke/run.py Shardfall_v0.311.html [chrome] [--shots DIR]`
 - `tests/los-smoke/run.py` — line of sight in Chrome through real mouse, touch and key events at desktop and phone sizes: a held spell (at a creature and at the ground), a bow shot, the Attack button's aim assist and the Q target cycle are refused behind a wall and work in the open, with the wall both placed by the test and a real building wall found in the world: `python3 tests/los-smoke/run.py Shardfall_v0.120.html`
 
+## vNEXT — Website and wiki tables fit the page
+
+Website and wiki only (no game change). The owner saw Magery's spell rows hundreds of pixels tall and other tables scrolling sideways.
+
+- `site/src/js/site.js` fits every table to its column: a table too wide (or with a squeezed column) first tries a compact setting, then becomes one card per row with each cell under its column's name (`site.css` `t-compact`, `t-stack`). Without scripts the old sideways scroll stays. The wiki's two bare trade tables get their wrapper.
+- `tests/site-smoke/tables.py` (in the CI browser suites) builds the site and wiki and opens all 44 pages with tables at 1280 and 390 px: no table wider than its box, no page wider than the screen, no squeezed cell. Before the fix: 53 problems; after: 0.
+
 ## vNEXT — One crafting window with search, favourites and the outcome side by side (CRAFT-14a)
 
 - The station window is one window: on a computer the recipes sit on the left and the chosen recipe on the right; on a phone and on the Steam Deck at Handheld size it is one pane with Back. It never covers the player frame, minimap or action buttons when there is room beside them.
