@@ -1,0 +1,101 @@
+{
+ "note": "Generated. Quality as the rules have it today (before CRAFT-03).",
+ "quality": {
+  "QUALITY_CATS": {
+   "weapon": 1,
+   "shield": 1,
+   "armor": 1,
+   "clothing": 1
+  },
+  "EQ_QUALITY": {
+   "low": {
+    "n": "Poor",
+    "prot": 0.92,
+    "dur": 0.85,
+    "val": 0.7
+   },
+   "normal": {
+    "n": "Normal",
+    "prot": 1,
+    "dur": 1,
+    "val": 1
+   },
+   "exceptional": {
+    "n": "Exceptional",
+    "prot": 1.08,
+    "dur": 1.1,
+    "val": 1.5
+   }
+  },
+  "excFormula": "clamp(0, .45, (skill - effMin - 10)/100 + (skill >= 100 ? .20 : 0)), only for item cats in QUALITY_CATS (src/rules.js SF.craftPlan)",
+  "exceptionalDurability": "omax = 100 x material dur x 1.10 (SF.craftOutputs)",
+  "makersMark": "exceptional + mark asked + skill >= 100 (SF.craftOutputs); creatorId/creatorName on every quality item",
+  "stacking": "SF.canStack: same id, same q, no maker on either, same material, same poison",
+  "byCategory": {
+   "ammo": {
+    "recipes": 2,
+    "quality": 0
+   },
+   "armor": {
+    "recipes": 41,
+    "quality": 41
+   },
+   "clothing": {
+    "recipes": 8,
+    "quality": 8
+   },
+   "fitting": {
+    "recipes": 3,
+    "quality": 0
+   },
+   "food": {
+    "recipes": 8,
+    "quality": 0
+   },
+   "furniture": {
+    "recipes": 30,
+    "quality": 0
+   },
+   "hide": {
+    "recipes": 1,
+    "quality": 0
+   },
+   "jewelry": {
+    "recipes": 3,
+    "quality": 0
+   },
+   "magic": {
+    "recipes": 1,
+    "quality": 0
+   },
+   "medic": {
+    "recipes": 2,
+    "quality": 0
+   },
+   "metal": {
+    "recipes": 11,
+    "quality": 0
+   },
+   "potion": {
+    "recipes": 8,
+    "quality": 0
+   },
+   "scroll": {
+    "recipes": 68,
+    "quality": 0
+   },
+   "shield": {
+    "recipes": 5,
+    "quality": 5
+   },
+   "tool": {
+    "recipes": 11,
+    "quality": 0
+   },
+   "weapon": {
+    "recipes": 38,
+    "quality": 38
+   }
+  }
+ }
+}

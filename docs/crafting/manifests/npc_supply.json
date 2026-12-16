@@ -1,0 +1,2491 @@
+{
+ "note": "Generated from server/data/economy.json (exported from the game build).",
+ "npc": {
+  "shopPosts": 53,
+  "roles": 25,
+  "sellRate": 0.4,
+  "purse": {
+   "start": 1000,
+   "refillPerHour": 150,
+   "cap": 3000,
+   "note": "D-03, server/src/world/purses.ts; any shop buys any tradeable non-nosell item online, only as far as its purse pays"
+  },
+  "realmBuybackCeilingPerHour": 7950,
+  "restock": {
+   "perGameHour": 0.25,
+   "realMinutesPerGameHour": 5,
+   "note": "SIM.mktTouch: a quarter of the shelf target a game hour (a fifth of that without a town store); upper bound below assumes full restock"
+  },
+  "craftedSupply": [
+   {
+    "out": "ironbar",
+    "skill": "blacksmithy",
+    "posts": 7,
+    "shelfTarget": 15,
+    "unitsPerRealHourMax": 315,
+    "npcPrice": 16,
+    "priceBand": [
+     13,
+     24
+    ],
+    "expectedCostGM": 12.08
+   },
+   {
+    "out": "dagger",
+    "skill": "blacksmithy",
+    "posts": 6,
+    "shelfTarget": 2,
+    "unitsPerRealHourMax": 36,
+    "npcPrice": 30,
+    "priceBand": [
+     25,
+     45
+    ],
+    "expectedCostGM": 19.39
+   },
+   {
+    "out": "sword",
+    "skill": "blacksmithy",
+    "posts": 5,
+    "shelfTarget": 1,
+    "unitsPerRealHourMax": 15,
+    "npcPrice": 70,
+    "priceBand": [
+     59,
+     105
+    ],
+    "expectedCostGM": 51.39
+   },
+   {
+    "out": "strap",
+    "skill": "tailoring",
+    "posts": 10,
+    "shelfTarget": 80,
+    "unitsPerRealHourMax": 2400,
+    "npcPrice": 3,
+    "priceBand": [
+     2,
+     5
+    ],
+    "expectedCostGM": 4.08
+   },
+   {
+    "out": "bandage",
+    "skill": "tailoring",
+    "posts": 19,
+    "shelfTarget": 120,
+    "unitsPerRealHourMax": 6840,
+    "npcPrice": 2,
+    "priceBand": [
+     1,
+     3
+    ],
+    "expectedCostGM": 4.04
+   },
+   {
+    "out": "shortbow",
+    "skill": "bowcraft",
+    "posts": 3,
+    "shelfTarget": 1,
+    "unitsPerRealHourMax": 9,
+    "npcPrice": 60,
+    "priceBand": [
+     51,
+     90
+    ],
+    "expectedCostGM": 14.1
+   },
+   {
+    "out": "buckler",
+    "skill": "carpentry",
+    "posts": 10,
+    "shelfTarget": 2,
+    "unitsPerRealHourMax": 60,
+    "npcPrice": 40,
+    "priceBand": [
+     34,
+     60
+    ],
+    "expectedCostGM": 12.12
+   },
+   {
+    "out": "arrow",
+    "skill": "bowcraft",
+    "posts": 6,
+    "shelfTarget": 120,
+    "unitsPerRealHourMax": 2160,
+    "npcPrice": 1,
+    "priceBand": [
+     0,
+     2
+    ],
+    "expectedCostGM": 4.08
+   },
+   {
+    "out": "draught",
+    "skill": "alchemy",
+    "posts": 12,
+    "shelfTarget": 10,
+    "unitsPerRealHourMax": 360,
+    "npcPrice": 25,
+    "priceBand": [
+     21,
+     38
+    ],
+    "expectedCostGM": 8.16
+   },
+   {
+    "out": "antidote",
+    "skill": "alchemy",
+    "posts": 1,
+    "shelfTarget": 16,
+    "unitsPerRealHourMax": 48,
+    "npcPrice": 15,
+    "priceBand": [
+     12,
+     23
+    ],
+    "expectedCostGM": 9.12
+   },
+   {
+    "out": "cinder",
+    "skill": "alchemy",
+    "posts": 1,
+    "shelfTarget": 10,
+    "unitsPerRealHourMax": 30,
+    "npcPrice": 30,
+    "priceBand": [
+     25,
+     45
+    ],
+    "expectedCostGM": 10.16
+   },
+   {
+    "out": "cookedmeat",
+    "skill": "cooking",
+    "posts": 22,
+    "shelfTarget": 40,
+    "unitsPerRealHourMax": 2640,
+    "npcPrice": 6,
+    "priceBand": [
+     5,
+     9
+    ],
+    "expectedCostGM": 2.04
+   },
+   {
+    "out": "cookedfish",
+    "skill": "cooking",
+    "posts": 2,
+    "shelfTarget": 34,
+    "unitsPerRealHourMax": 204,
+    "npcPrice": 7,
+    "priceBand": [
+     5,
+     11
+    ],
+    "expectedCostGM": 3.06
+   },
+   {
+    "out": "lockpick",
+    "skill": "tinkering",
+    "posts": 8,
+    "shelfTarget": 60,
+    "unitsPerRealHourMax": 1440,
+    "npcPrice": 4,
+    "priceBand": [
+     3,
+     6
+    ],
+    "expectedCostGM": 2.02
+   },
+   {
+    "out": "trapkit",
+    "skill": "tinkering",
+    "posts": 6,
+    "shelfTarget": 12,
+    "unitsPerRealHourMax": 216,
+    "npcPrice": 20,
+    "priceBand": [
+     17,
+     30
+    ],
+    "expectedCostGM": 5.06
+   },
+   {
+    "out": "repairkit",
+    "skill": "tinkering",
+    "posts": 15,
+    "shelfTarget": 10,
+    "unitsPerRealHourMax": 450,
+    "npcPrice": 30,
+    "priceBand": [
+     25,
+     45
+    ],
+    "expectedCostGM": 22.45
+   },
+   {
+    "out": "venom",
+    "skill": "alchemy",
+    "posts": 2,
+    "shelfTarget": 11,
+    "unitsPerRealHourMax": 66,
+    "npcPrice": 22,
+    "priceBand": [
+     18,
+     33
+    ],
+    "expectedCostGM": 10.2
+   },
+   {
+    "out": "bandage",
+    "skill": "tailoring",
+    "posts": 19,
+    "shelfTarget": 120,
+    "unitsPerRealHourMax": 6840,
+    "npcPrice": 2,
+    "priceBand": [
+     1,
+     3
+    ],
+    "expectedCostGM": 18.12
+   },
+   {
+    "out": "broadsword",
+    "skill": "blacksmithy",
+    "posts": 4,
+    "shelfTarget": 1,
+    "unitsPerRealHourMax": 12,
+    "npcPrice": 70,
+    "priceBand": [
+     59,
+     105
+    ],
+    "expectedCostGM": 67.39
+   },
+   {
+    "out": "vikingsword",
+    "skill": "blacksmithy",
+    "posts": 4,
+    "shelfTarget": 1,
+    "unitsPerRealHourMax": 12,
+    "npcPrice": 85,
+    "priceBand": [
+     72,
+     128
+    ],
+    "expectedCostGM": 67.39
+   },
+   {
+    "out": "katana",
+    "skill": "blacksmithy",
+    "posts": 4,
+    "shelfTarget": 1,
+    "unitsPerRealHourMax": 12,
+    "npcPrice": 80,
+    "priceBand": [
+     68,
+     120
+    ],
+    "expectedCostGM": 51.39
+   },
+   {
+    "out": "scimitar",
+    "skill": "blacksmithy",
+    "posts": 4,
+    "shelfTarget": 1,
+    "unitsPerRealHourMax": 12,
+    "npcPrice": 70,
+    "priceBand": [
+     59,
+     105
+    ],
+    "expectedCostGM": 51.39
+   },
+   {
+    "out": "cutlass",
+    "skill": "blacksmithy",
+    "posts": 4,
+    "shelfTarget": 1,
+    "unitsPerRealHourMax": 12,
+    "npcPrice": 60,
+    "priceBand": [
+     51,
+     90
+    ],
+    "expectedCostGM": 51.39
+   },
+   {
+    "out": "boneharvester",
+    "skill": "blacksmithy",
+    "posts": 4,
+    "shelfTarget": 1,
+    "unitsPerRealHourMax": 12,
+    "npcPrice": 80,
+    "priceBand": [
+     68,
+     120
+    ],
+    "expectedCostGM": 67.39
+   },
+   {
+    "out": "crescentblade",
+    "skill": "blacksmithy",
+    "posts": 4,
+    "shelfTarget": 1,
+    "unitsPerRealHourMax": 12,
+    "npcPrice": 100,
+    "priceBand": [
+     85,
+     150
+    ],
+    "expectedCostGM": 83.71
+   },
+   {
+    "out": "axe",
+    "skill": "blacksmithy",
+    "posts": 4,
+    "shelfTarget": 1,
+    "unitsPerRealHourMax": 12,
+    "npcPrice": 70,
+    "priceBand": [
+     59,
+     105
+    ],
+    "expectedCostGM": 83.71
+   },
+   {
+    "out": "doubleaxe",
+    "skill": "blacksmithy",
+    "posts": 4,
+    "shelfTarget": 1,
+    "unitsPerRealHourMax": 12,
+    "npcPrice": 100,
+    "priceBand": [
+     85,
+     150
+    ],
+    "expectedCostGM": 83.9
+   },
+   {
+    "out": "executionersaxe",
+    "skill": "blacksmithy",
+    "posts": 4,
+    "shelfTarget": 1,
+    "unitsPerRealHourMax": 12,
+    "npcPrice": 110,
+    "priceBand": [
+     93,
+     165
+    ],
+    "expectedCostGM": 86.89
+   },
+   {
+    "out": "largebattleaxe",
+    "skill": "blacksmithy",
+    "posts": 4,
+    "shelfTarget": 1,
+    "unitsPerRealHourMax": 12,
+    "npcPrice": 115,
+    "priceBand": [
+     97,
+     173
+    ],
+    "expectedCostGM": 105.79
+   },
+   {
+    "out": "twohandedaxe",
+    "skill": "blacksmithy",
+    "posts": 4,
+    "shelfTarget": 1,
+    "unitsPerRealHourMax": 12,
+    "npcPrice": 100,
+    "priceBand": [
+     85,
+     150
+    ],
+    "expectedCostGM": 83.9
+   },
+   {
+    "out": "bardiche",
+    "skill": "blacksmithy",
+    "posts": 5,
+    "shelfTarget": 1,
+    "unitsPerRealHourMax": 15,
+    "npcPrice": 100,
+    "priceBand": [
+     85,
+     150
+    ],
+    "expectedCostGM": 102.89
+   },
+   {
+    "out": "scythe",
+    "skill": "blacksmithy",
+    "posts": 4,
+    "shelfTarget": 1,
+    "unitsPerRealHourMax": 12,
+    "npcPrice": 80,
+    "priceBand": [
+     68,
+     120
+    ],
+    "expectedCostGM": 99.71
+   },
+   {
+    "out": "warfork",
+    "skill": "blacksmithy",
+    "posts": 4,
+    "shelfTarget": 1,
+    "unitsPerRealHourMax": 12,
+    "npcPrice": 70,
+    "priceBand": [
+     59,
+     105
+    ],
+    "expectedCostGM": 83.71
+   },
+   {
+    "out": "shortspear",
+    "skill": "blacksmithy",
+    "posts": 4,
+    "shelfTarget": 1,
+    "unitsPerRealHourMax": 12,
+    "npcPrice": 60,
+    "priceBand": [
+     51,
+     90
+    ],
+    "expectedCostGM": 67.39
+   },
+   {
+    "out": "pike",
+    "skill": "blacksmithy",
+    "posts": 4,
+    "shelfTarget": 1,
+    "unitsPerRealHourMax": 12,
+    "npcPrice": 90,
+    "priceBand": [
+     76,
+     135
+    ],
+    "expectedCostGM": 99.71
+   },
+   {
+    "out": "lance",
+    "skill": "blacksmithy",
+    "posts": 4,
+    "shelfTarget": 1,
+    "unitsPerRealHourMax": 12,
+    "npcPrice": 100,
+    "priceBand": [
+     85,
+     150
+    ],
+    "expectedCostGM": 115.71
+   },
+   {
+    "out": "doublestaff",
+    "skill": "blacksmithy",
+    "posts": 4,
+    "shelfTarget": 1,
+    "unitsPerRealHourMax": 12,
+    "npcPrice": 90,
+    "priceBand": [
+     76,
+     135
+    ],
+    "expectedCostGM": 67.39
+   },
+   {
+    "out": "sai",
+    "skill": "blacksmithy",
+    "posts": 4,
+    "shelfTarget": 1,
+    "unitsPerRealHourMax": 12,
+    "npcPrice": 50,
+    "priceBand": [
+     42,
+     75
+    ],
+    "expectedCostGM": 19.39
+   },
+   {
+    "out": "club",
+    "skill": "carpentry",
+    "posts": 2,
+    "shelfTarget": 4,
+    "unitsPerRealHourMax": 24,
+    "npcPrice": 15,
+    "priceBand": [
+     12,
+     23
+    ],
+    "expectedCostGM": 15.12
+   },
+   {
+    "out": "maul",
+    "skill": "blacksmithy",
+    "posts": 4,
+    "shelfTarget": 1,
+    "unitsPerRealHourMax": 12,
+    "npcPrice": 70,
+    "priceBand": [
+     59,
+     105
+    ],
+    "expectedCostGM": 99.71
+   },
+   {
+    "out": "warmace",
+    "skill": "blacksmithy",
+    "posts": 4,
+    "shelfTarget": 1,
+    "unitsPerRealHourMax": 12,
+    "npcPrice": 85,
+    "priceBand": [
+     72,
+     128
+    ],
+    "expectedCostGM": 115.71
+   },
+   {
+    "out": "hammerpick",
+    "skill": "blacksmithy",
+    "posts": 4,
+    "shelfTarget": 1,
+    "unitsPerRealHourMax": 12,
+    "npcPrice": 75,
+    "priceBand": [
+     63,
+     113
+    ],
+    "expectedCostGM": 83.71
+   },
+   {
+    "out": "scepter",
+    "skill": "blacksmithy",
+    "posts": 4,
+    "shelfTarget": 1,
+    "unitsPerRealHourMax": 12,
+    "npcPrice": 75,
+    "priceBand": [
+     63,
+     113
+    ],
+    "expectedCostGM": 67.39
+   },
+   {
+    "out": "blackstaff",
+    "skill": "carpentry",
+    "posts": 2,
+    "shelfTarget": 1,
+    "unitsPerRealHourMax": 6,
+    "npcPrice": 50,
+    "priceBand": [
+     42,
+     75
+    ],
+    "expectedCostGM": 15.12
+   },
+   {
+    "out": "gnarledstaff",
+    "skill": "carpentry",
+    "posts": 2,
+    "shelfTarget": 2,
+    "unitsPerRealHourMax": 12,
+    "npcPrice": 40,
+    "priceBand": [
+     34,
+     60
+    ],
+    "expectedCostGM": 15.12
+   },
+   {
+    "out": "quarterstaff",
+    "skill": "carpentry",
+    "posts": 2,
+    "shelfTarget": 2,
+    "unitsPerRealHourMax": 12,
+    "npcPrice": 30,
+    "priceBand": [
+     25,
+     45
+    ],
+    "expectedCostGM": 15.12
+   },
+   {
+    "out": "tetsubo",
+    "skill": "blacksmithy",
+    "posts": 4,
+    "shelfTarget": 1,
+    "unitsPerRealHourMax": 12,
+    "npcPrice": 110,
+    "priceBand": [
+     93,
+     165
+    ],
+    "expectedCostGM": 121.79
+   },
+   {
+    "out": "compositebow",
+    "skill": "bowcraft",
+    "posts": 2,
+    "shelfTarget": 1,
+    "unitsPerRealHourMax": 6,
+    "npcPrice": 100,
+    "priceBand": [
+     85,
+     150
+    ],
+    "expectedCostGM": 16.1
+   },
+   {
+    "out": "repeatingcrossbow",
+    "skill": "bowcraft",
+    "posts": 2,
+    "shelfTarget": 1,
+    "unitsPerRealHourMax": 6,
+    "npcPrice": 110,
+    "priceBand": [
+     93,
+     165
+    ],
+    "expectedCostGM": 25.16
+   },
+   {
+    "out": "cleaver",
+    "skill": "blacksmithy",
+    "posts": 5,
+    "shelfTarget": 2,
+    "unitsPerRealHourMax": 30,
+    "npcPrice": 25,
+    "priceBand": [
+     21,
+     38
+    ],
+    "expectedCostGM": 35.39
+   },
+   {
+    "out": "butcherknife",
+    "skill": "blacksmithy",
+    "posts": 5,
+    "shelfTarget": 4,
+    "unitsPerRealHourMax": 60,
+    "npcPrice": 15,
+    "priceBand": [
+     12,
+     23
+    ],
+    "expectedCostGM": 19.39
+   },
+   {
+    "out": "poison_lesser",
+    "skill": "alchemy",
+    "posts": 2,
+    "shelfTarget": 20,
+    "unitsPerRealHourMax": 120,
+    "npcPrice": 12,
+    "priceBand": [
+     10,
+     18
+    ],
+    "expectedCostGM": 7.14
+   },
+   {
+    "out": "bolt",
+    "skill": "bowcraft",
+    "posts": 5,
+    "shelfTarget": 120,
+    "unitsPerRealHourMax": 1800,
+    "npcPrice": 1,
+    "priceBand": [
+     0,
+     2
+    ],
+    "expectedCostGM": 4.08
+   },
+   {
+    "out": "crossbow",
+    "skill": "bowcraft",
+    "posts": 3,
+    "shelfTarget": 1,
+    "unitsPerRealHourMax": 9,
+    "npcPrice": 95,
+    "priceBand": [
+     80,
+     143
+    ],
+    "expectedCostGM": 26.28
+   },
+   {
+    "out": "heavycrossbow",
+    "skill": "bowcraft",
+    "posts": 2,
+    "shelfTarget": 1,
+    "unitsPerRealHourMax": 6,
+    "npcPrice": 140,
+    "priceBand": [
+     119,
+     210
+    ],
+    "expectedCostGM": 41.92
+   },
+   {
+    "out": "lockbox",
+    "skill": "tinkering",
+    "posts": 2,
+    "shelfTarget": 2,
+    "unitsPerRealHourMax": 12,
+    "npcPrice": 40,
+    "priceBand": [
+     34,
+     60
+    ],
+    "expectedCostGM": 38.39
+   },
+   {
+    "out": "trapbox",
+    "skill": "tinkering",
+    "posts": 2,
+    "shelfTarget": 1,
+    "unitsPerRealHourMax": 6,
+    "npcPrice": 45,
+    "priceBand": [
+     38,
+     68
+    ],
+    "expectedCostGM": 41.41
+   },
+   {
+    "out": "mappen",
+    "skill": "tinkering",
+    "posts": 2,
+    "shelfTarget": 6,
+    "unitsPerRealHourMax": 36,
+    "npcPrice": 10,
+    "priceBand": [
+     8,
+     15
+    ],
+    "expectedCostGM": 2.02
+   },
+   {
+    "out": "scribepen",
+    "skill": "tinkering",
+    "posts": 4,
+    "shelfTarget": 6,
+    "unitsPerRealHourMax": 72,
+    "npcPrice": 10,
+    "priceBand": [
+     8,
+     15
+    ],
+    "expectedCostGM": 2.02
+   },
+   {
+    "out": "crook",
+    "skill": "carpentry",
+    "posts": 5,
+    "shelfTarget": 4,
+    "unitsPerRealHourMax": 60,
+    "npcPrice": 15,
+    "priceBand": [
+     12,
+     23
+    ],
+    "expectedCostGM": 9.06
+   },
+   {
+    "out": "cloth_cap",
+    "skill": "tailoring",
+    "posts": 3,
+    "shelfTarget": 6,
+    "unitsPerRealHourMax": 54,
+    "npcPrice": 8,
+    "priceBand": [
+     6,
+     12
+    ],
+    "expectedCostGM": 4.04
+   },
+   {
+    "out": "shirt",
+    "skill": "tailoring",
+    "posts": 8,
+    "shelfTarget": 6,
+    "unitsPerRealHourMax": 144,
+    "npcPrice": 10,
+    "priceBand": [
+     8,
+     15
+    ],
+    "expectedCostGM": 8.04
+   },
+   {
+    "out": "trousers",
+    "skill": "tailoring",
+    "posts": 8,
+    "shelfTarget": 6,
+    "unitsPerRealHourMax": 144,
+    "npcPrice": 10,
+    "priceBand": [
+     8,
+     15
+    ],
+    "expectedCostGM": 8.04
+   },
+   {
+    "out": "cloth_gloves",
+    "skill": "tailoring",
+    "posts": 3,
+    "shelfTarget": 6,
+    "unitsPerRealHourMax": 54,
+    "npcPrice": 8,
+    "priceBand": [
+     6,
+     12
+    ],
+    "expectedCostGM": 4.04
+   },
+   {
+    "out": "tabard",
+    "skill": "tailoring",
+    "posts": 3,
+    "shelfTarget": 4,
+    "unitsPerRealHourMax": 36,
+    "npcPrice": 16,
+    "priceBand": [
+     13,
+     24
+    ],
+    "expectedCostGM": 10.08
+   },
+   {
+    "out": "cloak",
+    "skill": "tailoring",
+    "posts": 10,
+    "shelfTarget": 3,
+    "unitsPerRealHourMax": 90,
+    "npcPrice": 22,
+    "priceBand": [
+     18,
+     33
+    ],
+    "expectedCostGM": 14.08
+   },
+   {
+    "out": "robe",
+    "skill": "tailoring",
+    "posts": 3,
+    "shelfTarget": 3,
+    "unitsPerRealHourMax": 27,
+    "npcPrice": 24,
+    "priceBand": [
+     20,
+     36
+    ],
+    "expectedCostGM": 16.08
+   },
+   {
+    "out": "leather_cap",
+    "skill": "tailoring",
+    "posts": 5,
+    "shelfTarget": 4,
+    "unitsPerRealHourMax": 60,
+    "npcPrice": 14,
+    "priceBand": [
+     11,
+     21
+    ],
+    "expectedCostGM": 8.08
+   },
+   {
+    "out": "leather_gloves",
+    "skill": "tailoring",
+    "posts": 5,
+    "shelfTarget": 4,
+    "unitsPerRealHourMax": 60,
+    "npcPrice": 16,
+    "priceBand": [
+     13,
+     24
+    ],
+    "expectedCostGM": 12.08
+   },
+   {
+    "out": "leather_gorget",
+    "skill": "tailoring",
+    "posts": 5,
+    "shelfTarget": 4,
+    "unitsPerRealHourMax": 60,
+    "npcPrice": 14,
+    "priceBand": [
+     11,
+     21
+    ],
+    "expectedCostGM": 16.08
+   },
+   {
+    "out": "leather_sleeves",
+    "skill": "tailoring",
+    "posts": 5,
+    "shelfTarget": 2,
+    "unitsPerRealHourMax": 30,
+    "npcPrice": 26,
+    "priceBand": [
+     22,
+     39
+    ],
+    "expectedCostGM": 32.16
+   },
+   {
+    "out": "leather_leggings",
+    "skill": "tailoring",
+    "posts": 5,
+    "shelfTarget": 2,
+    "unitsPerRealHourMax": 30,
+    "npcPrice": 30,
+    "priceBand": [
+     25,
+     45
+    ],
+    "expectedCostGM": 40.24
+   },
+   {
+    "out": "leather_tunic",
+    "skill": "tailoring",
+    "posts": 5,
+    "shelfTarget": 2,
+    "unitsPerRealHourMax": 30,
+    "npcPrice": 40,
+    "priceBand": [
+     34,
+     60
+    ],
+    "expectedCostGM": 48.24
+   },
+   {
+    "out": "shoes",
+    "skill": "tailoring",
+    "posts": 10,
+    "shelfTarget": 6,
+    "unitsPerRealHourMax": 180,
+    "npcPrice": 10,
+    "priceBand": [
+     8,
+     15
+    ],
+    "expectedCostGM": 8.08
+   },
+   {
+    "out": "boots",
+    "skill": "tailoring",
+    "posts": 5,
+    "shelfTarget": 3,
+    "unitsPerRealHourMax": 45,
+    "npcPrice": 18,
+    "priceBand": [
+     15,
+     27
+    ],
+    "expectedCostGM": 16.08
+   },
+   {
+    "out": "belt",
+    "skill": "tailoring",
+    "posts": 3,
+    "shelfTarget": 6,
+    "unitsPerRealHourMax": 54,
+    "npcPrice": 8,
+    "priceBand": [
+     6,
+     12
+    ],
+    "expectedCostGM": 8.08
+   },
+   {
+    "out": "studded_leggings",
+    "skill": "tailoring",
+    "posts": 3,
+    "shelfTarget": 1,
+    "unitsPerRealHourMax": 9,
+    "npcPrice": 44,
+    "priceBand": [
+     37,
+     66
+    ],
+    "expectedCostGM": 52.51
+   },
+   {
+    "out": "studded_tunic",
+    "skill": "tailoring",
+    "posts": 3,
+    "shelfTarget": 1,
+    "unitsPerRealHourMax": 9,
+    "npcPrice": 60,
+    "priceBand": [
+     51,
+     90
+    ],
+    "expectedCostGM": 63.46
+   },
+   {
+    "out": "ringmail_gloves",
+    "skill": "blacksmithy",
+    "posts": 7,
+    "shelfTarget": 3,
+    "unitsPerRealHourMax": 63,
+    "npcPrice": 22,
+    "priceBand": [
+     18,
+     33
+    ],
+    "expectedCostGM": 160.98
+   },
+   {
+    "out": "ringmail_sleeves",
+    "skill": "blacksmithy",
+    "posts": 7,
+    "shelfTarget": 2,
+    "unitsPerRealHourMax": 42,
+    "npcPrice": 35,
+    "priceBand": [
+     29,
+     53
+    ],
+    "expectedCostGM": 225.31
+   },
+   {
+    "out": "ringmail_leggings",
+    "skill": "blacksmithy",
+    "posts": 7,
+    "shelfTarget": 2,
+    "unitsPerRealHourMax": 42,
+    "npcPrice": 40,
+    "priceBand": [
+     34,
+     60
+    ],
+    "expectedCostGM": 257.31
+   },
+   {
+    "out": "ringmail_tunic",
+    "skill": "blacksmithy",
+    "posts": 7,
+    "shelfTarget": 1,
+    "unitsPerRealHourMax": 21,
+    "npcPrice": 55,
+    "priceBand": [
+     46,
+     83
+    ],
+    "expectedCostGM": 289.63
+   },
+   {
+    "out": "chain_coif",
+    "skill": "blacksmithy",
+    "posts": 7,
+    "shelfTarget": 2,
+    "unitsPerRealHourMax": 42,
+    "npcPrice": 30,
+    "priceBand": [
+     25,
+     45
+    ],
+    "expectedCostGM": 160.98
+   },
+   {
+    "out": "chain_leggings",
+    "skill": "blacksmithy",
+    "posts": 7,
+    "shelfTarget": 1,
+    "unitsPerRealHourMax": 21,
+    "npcPrice": 60,
+    "priceBand": [
+     51,
+     90
+    ],
+    "expectedCostGM": 289.63
+   },
+   {
+    "out": "chain_tunic",
+    "skill": "blacksmithy",
+    "posts": 7,
+    "shelfTarget": 1,
+    "unitsPerRealHourMax": 21,
+    "npcPrice": 80,
+    "priceBand": [
+     68,
+     120
+    ],
+    "expectedCostGM": 321.63
+   },
+   {
+    "out": "plate_gorget",
+    "skill": "blacksmithy",
+    "posts": 7,
+    "shelfTarget": 2,
+    "unitsPerRealHourMax": 42,
+    "npcPrice": 35,
+    "priceBand": [
+     29,
+     53
+    ],
+    "expectedCostGM": 163.89
+   },
+   {
+    "out": "plate_gauntlets",
+    "skill": "blacksmithy",
+    "posts": 7,
+    "shelfTarget": 2,
+    "unitsPerRealHourMax": 42,
+    "npcPrice": 40,
+    "priceBand": [
+     34,
+     60
+    ],
+    "expectedCostGM": 198.08
+   },
+   {
+    "out": "plate_arms",
+    "skill": "blacksmithy",
+    "posts": 7,
+    "shelfTarget": 1,
+    "unitsPerRealHourMax": 21,
+    "npcPrice": 60,
+    "priceBand": [
+     51,
+     90
+    ],
+    "expectedCostGM": 309.59
+   },
+   {
+    "out": "plate_leggings",
+    "skill": "blacksmithy",
+    "posts": 7,
+    "shelfTarget": 1,
+    "unitsPerRealHourMax": 21,
+    "npcPrice": 70,
+    "priceBand": [
+     59,
+     105
+    ],
+    "expectedCostGM": 344.92
+   },
+   {
+    "out": "plate_chest",
+    "skill": "blacksmithy",
+    "posts": 7,
+    "shelfTarget": 1,
+    "unitsPerRealHourMax": 21,
+    "npcPrice": 95,
+    "priceBand": [
+     80,
+     143
+    ],
+    "expectedCostGM": 453.93
+   },
+   {
+    "out": "bascinet",
+    "skill": "blacksmithy",
+    "posts": 7,
+    "shelfTarget": 2,
+    "unitsPerRealHourMax": 42,
+    "npcPrice": 30,
+    "priceBand": [
+     25,
+     45
+    ],
+    "expectedCostGM": 241.31
+   },
+   {
+    "out": "open_helm",
+    "skill": "blacksmithy",
+    "posts": 7,
+    "shelfTarget": 2,
+    "unitsPerRealHourMax": 42,
+    "npcPrice": 38,
+    "priceBand": [
+     32,
+     57
+    ],
+    "expectedCostGM": 241.31
+   },
+   {
+    "out": "closed_helm",
+    "skill": "blacksmithy",
+    "posts": 7,
+    "shelfTarget": 1,
+    "unitsPerRealHourMax": 21,
+    "npcPrice": 48,
+    "priceBand": [
+     40,
+     72
+    ],
+    "expectedCostGM": 241.31
+   },
+   {
+    "out": "plate_helm",
+    "skill": "blacksmithy",
+    "posts": 7,
+    "shelfTarget": 1,
+    "unitsPerRealHourMax": 21,
+    "npcPrice": 50,
+    "priceBand": [
+     42,
+     75
+    ],
+    "expectedCostGM": 253.58
+   },
+   {
+    "out": "metal_shield",
+    "skill": "blacksmithy",
+    "posts": 7,
+    "shelfTarget": 1,
+    "unitsPerRealHourMax": 21,
+    "npcPrice": 60,
+    "priceBand": [
+     51,
+     90
+    ],
+    "expectedCostGM": 228.37
+   },
+   {
+    "out": "kite_shield",
+    "skill": "blacksmithy",
+    "posts": 7,
+    "shelfTarget": 1,
+    "unitsPerRealHourMax": 21,
+    "npcPrice": 90,
+    "priceBand": [
+     76,
+     135
+    ],
+    "expectedCostGM": 260.37
+   },
+   {
+    "out": "wooden_shield",
+    "skill": "carpentry",
+    "posts": 3,
+    "shelfTarget": 2,
+    "unitsPerRealHourMax": 18,
+    "npcPrice": 35,
+    "priceBand": [
+     29,
+     53
+    ],
+    "expectedCostGM": 21.18
+   },
+   {
+    "out": "ring",
+    "skill": "blacksmithy",
+    "posts": 1,
+    "shelfTarget": 3,
+    "unitsPerRealHourMax": 9,
+    "npcPrice": 20,
+    "priceBand": [
+     17,
+     30
+    ],
+    "expectedCostGM": 16.33
+   },
+   {
+    "out": "bracelet",
+    "skill": "blacksmithy",
+    "posts": 1,
+    "shelfTarget": 3,
+    "unitsPerRealHourMax": 9,
+    "npcPrice": 24,
+    "priceBand": [
+     20,
+     36
+    ],
+    "expectedCostGM": 32.33
+   },
+   {
+    "out": "necklace",
+    "skill": "blacksmithy",
+    "posts": 1,
+    "shelfTarget": 2,
+    "unitsPerRealHourMax": 6,
+    "npcPrice": 26,
+    "priceBand": [
+     22,
+     39
+    ],
+    "expectedCostGM": 32.33
+   },
+   {
+    "out": "fn_forge",
+    "skill": "blacksmithy",
+    "posts": 4,
+    "shelfTarget": 1,
+    "unitsPerRealHourMax": 12,
+    "npcPrice": 900,
+    "priceBand": [
+     765,
+     1350
+    ],
+    "expectedCostGM": 218.61
+   },
+   {
+    "out": "fn_anvil",
+    "skill": "blacksmithy",
+    "posts": 6,
+    "shelfTarget": 1,
+    "unitsPerRealHourMax": 18,
+    "npcPrice": 600,
+    "priceBand": [
+     510,
+     900
+    ],
+    "expectedCostGM": 160.98
+   },
+   {
+    "out": "fn_workbench",
+    "skill": "carpentry",
+    "posts": 5,
+    "shelfTarget": 1,
+    "unitsPerRealHourMax": 15,
+    "npcPrice": 350,
+    "priceBand": [
+     297,
+     525
+    ],
+    "expectedCostGM": 46.27
+   },
+   {
+    "out": "fn_alchemy",
+    "skill": "tinkering",
+    "posts": 1,
+    "shelfTarget": 1,
+    "unitsPerRealHourMax": 3,
+    "npcPrice": 450,
+    "priceBand": [
+     382,
+     675
+    ],
+    "expectedCostGM": 46.51
+   },
+   {
+    "out": "fn_hearth",
+    "skill": "carpentry",
+    "posts": 3,
+    "shelfTarget": 1,
+    "unitsPerRealHourMax": 9,
+    "npcPrice": 700,
+    "priceBand": [
+     595,
+     1050
+    ],
+    "expectedCostGM": 100.25
+   },
+   {
+    "out": "scroll.01",
+    "skill": "inscription",
+    "posts": 3,
+    "shelfTarget": 24,
+    "unitsPerRealHourMax": 216,
+    "npcPrice": 10,
+    "priceBand": [
+     8,
+     15
+    ],
+    "expectedCostGM": 11.22
+   },
+   {
+    "out": "scroll.02",
+    "skill": "inscription",
+    "posts": 3,
+    "shelfTarget": 24,
+    "unitsPerRealHourMax": 216,
+    "npcPrice": 10,
+    "priceBand": [
+     8,
+     15
+    ],
+    "expectedCostGM": 12.24
+   },
+   {
+    "out": "scroll.03",
+    "skill": "inscription",
+    "posts": 3,
+    "shelfTarget": 24,
+    "unitsPerRealHourMax": 216,
+    "npcPrice": 10,
+    "priceBand": [
+     8,
+     15
+    ],
+    "expectedCostGM": 9.18
+   },
+   {
+    "out": "scroll.04",
+    "skill": "inscription",
+    "posts": 3,
+    "shelfTarget": 24,
+    "unitsPerRealHourMax": 216,
+    "npcPrice": 10,
+    "priceBand": [
+     8,
+     15
+    ],
+    "expectedCostGM": 12.24
+   },
+   {
+    "out": "scroll.05",
+    "skill": "inscription",
+    "posts": 3,
+    "shelfTarget": 24,
+    "unitsPerRealHourMax": 216,
+    "npcPrice": 10,
+    "priceBand": [
+     8,
+     15
+    ],
+    "expectedCostGM": 11.22
+   },
+   {
+    "out": "scroll.06",
+    "skill": "inscription",
+    "posts": 3,
+    "shelfTarget": 24,
+    "unitsPerRealHourMax": 216,
+    "npcPrice": 10,
+    "priceBand": [
+     8,
+     15
+    ],
+    "expectedCostGM": 9.18
+   },
+   {
+    "out": "scroll.07",
+    "skill": "inscription",
+    "posts": 3,
+    "shelfTarget": 24,
+    "unitsPerRealHourMax": 216,
+    "npcPrice": 10,
+    "priceBand": [
+     8,
+     15
+    ],
+    "expectedCostGM": 12.24
+   },
+   {
+    "out": "scroll.08",
+    "skill": "inscription",
+    "posts": 3,
+    "shelfTarget": 24,
+    "unitsPerRealHourMax": 216,
+    "npcPrice": 10,
+    "priceBand": [
+     8,
+     15
+    ],
+    "expectedCostGM": 9.18
+   },
+   {
+    "out": "scroll.09",
+    "skill": "inscription",
+    "posts": 3,
+    "shelfTarget": 11,
+    "unitsPerRealHourMax": 99,
+    "npcPrice": 22,
+    "priceBand": [
+     18,
+     33
+    ],
+    "expectedCostGM": 11.22
+   },
+   {
+    "out": "scroll.10",
+    "skill": "inscription",
+    "posts": 3,
+    "shelfTarget": 11,
+    "unitsPerRealHourMax": 99,
+    "npcPrice": 22,
+    "priceBand": [
+     18,
+     33
+    ],
+    "expectedCostGM": 9.18
+   },
+   {
+    "out": "scroll.11",
+    "skill": "inscription",
+    "posts": 3,
+    "shelfTarget": 11,
+    "unitsPerRealHourMax": 99,
+    "npcPrice": 22,
+    "priceBand": [
+     18,
+     33
+    ],
+    "expectedCostGM": 9.18
+   },
+   {
+    "out": "scroll.12",
+    "skill": "inscription",
+    "posts": 3,
+    "shelfTarget": 11,
+    "unitsPerRealHourMax": 99,
+    "npcPrice": 22,
+    "priceBand": [
+     18,
+     33
+    ],
+    "expectedCostGM": 9.18
+   },
+   {
+    "out": "scroll.13",
+    "skill": "inscription",
+    "posts": 3,
+    "shelfTarget": 11,
+    "unitsPerRealHourMax": 99,
+    "npcPrice": 22,
+    "priceBand": [
+     18,
+     33
+    ],
+    "expectedCostGM": 12.24
+   },
+   {
+    "out": "scroll.14",
+    "skill": "inscription",
+    "posts": 3,
+    "shelfTarget": 11,
+    "unitsPerRealHourMax": 99,
+    "npcPrice": 22,
+    "priceBand": [
+     18,
+     33
+    ],
+    "expectedCostGM": 11.22
+   },
+   {
+    "out": "scroll.15",
+    "skill": "inscription",
+    "posts": 3,
+    "shelfTarget": 11,
+    "unitsPerRealHourMax": 99,
+    "npcPrice": 22,
+    "priceBand": [
+     18,
+     33
+    ],
+    "expectedCostGM": 12.24
+   },
+   {
+    "out": "scroll.16",
+    "skill": "inscription",
+    "posts": 3,
+    "shelfTarget": 11,
+    "unitsPerRealHourMax": 99,
+    "npcPrice": 22,
+    "priceBand": [
+     18,
+     33
+    ],
+    "expectedCostGM": 9.18
+   },
+   {
+    "out": "scroll.17",
+    "skill": "inscription",
+    "posts": 3,
+    "shelfTarget": 10,
+    "unitsPerRealHourMax": 90,
+    "npcPrice": 42,
+    "priceBand": [
+     35,
+     63
+    ],
+    "expectedCostGM": 9.18
+   },
+   {
+    "out": "scroll.18",
+    "skill": "inscription",
+    "posts": 3,
+    "shelfTarget": 10,
+    "unitsPerRealHourMax": 90,
+    "npcPrice": 42,
+    "priceBand": [
+     35,
+     63
+    ],
+    "expectedCostGM": 11.22
+   },
+   {
+    "out": "scroll.19",
+    "skill": "inscription",
+    "posts": 3,
+    "shelfTarget": 10,
+    "unitsPerRealHourMax": 90,
+    "npcPrice": 42,
+    "priceBand": [
+     35,
+     63
+    ],
+    "expectedCostGM": 14.29
+   },
+   {
+    "out": "scroll.20",
+    "skill": "inscription",
+    "posts": 3,
+    "shelfTarget": 10,
+    "unitsPerRealHourMax": 90,
+    "npcPrice": 42,
+    "priceBand": [
+     35,
+     63
+    ],
+    "expectedCostGM": 6.12
+   },
+   {
+    "out": "scroll.21",
+    "skill": "inscription",
+    "posts": 3,
+    "shelfTarget": 10,
+    "unitsPerRealHourMax": 90,
+    "npcPrice": 42,
+    "priceBand": [
+     35,
+     63
+    ],
+    "expectedCostGM": 11.22
+   },
+   {
+    "out": "scroll.22",
+    "skill": "inscription",
+    "posts": 3,
+    "shelfTarget": 10,
+    "unitsPerRealHourMax": 90,
+    "npcPrice": 42,
+    "priceBand": [
+     35,
+     63
+    ],
+    "expectedCostGM": 11.22
+   },
+   {
+    "out": "scroll.23",
+    "skill": "inscription",
+    "posts": 3,
+    "shelfTarget": 10,
+    "unitsPerRealHourMax": 90,
+    "npcPrice": 42,
+    "priceBand": [
+     35,
+     63
+    ],
+    "expectedCostGM": 11.22
+   },
+   {
+    "out": "scroll.24",
+    "skill": "inscription",
+    "posts": 3,
+    "shelfTarget": 10,
+    "unitsPerRealHourMax": 90,
+    "npcPrice": 42,
+    "priceBand": [
+     35,
+     63
+    ],
+    "expectedCostGM": 11.22
+   },
+   {
+    "out": "scroll.25",
+    "skill": "inscription",
+    "posts": 3,
+    "shelfTarget": 10,
+    "unitsPerRealHourMax": 90,
+    "npcPrice": 70,
+    "priceBand": [
+     59,
+     105
+    ],
+    "expectedCostGM": 12.24
+   },
+   {
+    "out": "scroll.26",
+    "skill": "inscription",
+    "posts": 3,
+    "shelfTarget": 10,
+    "unitsPerRealHourMax": 90,
+    "npcPrice": 70,
+    "priceBand": [
+     59,
+     105
+    ],
+    "expectedCostGM": 15.31
+   },
+   {
+    "out": "scroll.27",
+    "skill": "inscription",
+    "posts": 3,
+    "shelfTarget": 10,
+    "unitsPerRealHourMax": 90,
+    "npcPrice": 70,
+    "priceBand": [
+     59,
+     105
+    ],
+    "expectedCostGM": 12.24
+   },
+   {
+    "out": "scroll.28",
+    "skill": "inscription",
+    "posts": 3,
+    "shelfTarget": 10,
+    "unitsPerRealHourMax": 90,
+    "npcPrice": 70,
+    "priceBand": [
+     59,
+     105
+    ],
+    "expectedCostGM": 14.29
+   },
+   {
+    "out": "scroll.29",
+    "skill": "inscription",
+    "posts": 3,
+    "shelfTarget": 10,
+    "unitsPerRealHourMax": 90,
+    "npcPrice": 70,
+    "priceBand": [
+     59,
+     105
+    ],
+    "expectedCostGM": 15.31
+   },
+   {
+    "out": "scroll.30",
+    "skill": "inscription",
+    "posts": 3,
+    "shelfTarget": 10,
+    "unitsPerRealHourMax": 90,
+    "npcPrice": 70,
+    "priceBand": [
+     59,
+     105
+    ],
+    "expectedCostGM": 14.29
+   },
+   {
+    "out": "scroll.31",
+    "skill": "inscription",
+    "posts": 3,
+    "shelfTarget": 10,
+    "unitsPerRealHourMax": 90,
+    "npcPrice": 70,
+    "priceBand": [
+     59,
+     105
+    ],
+    "expectedCostGM": 14.29
+   },
+   {
+    "out": "scroll.32",
+    "skill": "inscription",
+    "posts": 3,
+    "shelfTarget": 10,
+    "unitsPerRealHourMax": 90,
+    "npcPrice": 70,
+    "priceBand": [
+     59,
+     105
+    ],
+    "expectedCostGM": 16.33
+   },
+   {
+    "out": "scroll.33",
+    "skill": "inscription",
+    "posts": 1,
+    "shelfTarget": 10,
+    "unitsPerRealHourMax": 30,
+    "npcPrice": 106,
+    "priceBand": [
+     90,
+     159
+    ],
+    "expectedCostGM": 14.29
+   },
+   {
+    "out": "scroll.34",
+    "skill": "inscription",
+    "posts": 1,
+    "shelfTarget": 10,
+    "unitsPerRealHourMax": 30,
+    "npcPrice": 106,
+    "priceBand": [
+     90,
+     159
+    ],
+    "expectedCostGM": 17.35
+   },
+   {
+    "out": "scroll.35",
+    "skill": "inscription",
+    "posts": 1,
+    "shelfTarget": 10,
+    "unitsPerRealHourMax": 30,
+    "npcPrice": 106,
+    "priceBand": [
+     90,
+     159
+    ],
+    "expectedCostGM": 14.29
+   },
+   {
+    "out": "scroll.36",
+    "skill": "inscription",
+    "posts": 1,
+    "shelfTarget": 10,
+    "unitsPerRealHourMax": 30,
+    "npcPrice": 106,
+    "priceBand": [
+     90,
+     159
+    ],
+    "expectedCostGM": 12.24
+   },
+   {
+    "out": "scroll.37",
+    "skill": "inscription",
+    "posts": 1,
+    "shelfTarget": 10,
+    "unitsPerRealHourMax": 30,
+    "npcPrice": 106,
+    "priceBand": [
+     90,
+     159
+    ],
+    "expectedCostGM": 17.35
+   },
+   {
+    "out": "scroll.38",
+    "skill": "inscription",
+    "posts": 1,
+    "shelfTarget": 10,
+    "unitsPerRealHourMax": 30,
+    "npcPrice": 106,
+    "priceBand": [
+     90,
+     159
+    ],
+    "expectedCostGM": 12.24
+   },
+   {
+    "out": "scroll.39",
+    "skill": "inscription",
+    "posts": 1,
+    "shelfTarget": 10,
+    "unitsPerRealHourMax": 30,
+    "npcPrice": 106,
+    "priceBand": [
+     90,
+     159
+    ],
+    "expectedCostGM": 14.29
+   },
+   {
+    "out": "scroll.40",
+    "skill": "inscription",
+    "posts": 1,
+    "shelfTarget": 10,
+    "unitsPerRealHourMax": 30,
+    "npcPrice": 106,
+    "priceBand": [
+     90,
+     159
+    ],
+    "expectedCostGM": 14.29
+   },
+   {
+    "out": "rune_tome",
+    "skill": "inscription",
+    "posts": 1,
+    "shelfTarget": 1,
+    "unitsPerRealHourMax": 3,
+    "npcPrice": 250,
+    "priceBand": [
+     212,
+     375
+    ],
+    "expectedCostGM": 301.67
+   }
+  ],
+  "shops": {
+   "apothecary": {
+    "posts": 1,
+    "items": 50,
+    "crafted": 31,
+    "ids": [
+     "reedash",
+     "shelldust",
+     "marshroot",
+     "lanternoil",
+     "blacksalt",
+     "vial",
+     "draught",
+     "antidote",
+     "manatonic",
+     "stamtonic",
+     "cinder",
+     "poison_lesser",
+     "venom",
+     "fn_alchemy",
+     "black_pearl",
+     "blood_moss",
+     "garlic",
+     "ginseng",
+     "mandrake_root",
+     "nightshade",
+     "spider_silk",
+     "sulfurous_ash",
+     "spellbook",
+     "rune",
+     "rune_tome",
+     "scroll.01",
+     "scroll.02",
+     "scroll.03",
+     "scroll.04",
+     "scroll.05",
+     "scroll.06",
+     "scroll.07",
+     "scroll.08",
+     "scroll.09",
+     "scroll.10",
+     "scroll.11",
+     "scroll.12",
+     "scroll.13",
+     "scroll.14",
+     "scroll.15",
+     "scroll.16",
+     "scroll.17",
+     "scroll.18",
+     "scroll.19",
+     "scroll.20",
+     "scroll.21",
+     "scroll.22",
+     "scroll.23",
+     "scroll.24",
+     "book"
+    ]
+   },
+   "architect": {
+    "posts": 1,
+    "items": 1,
+    "crafted": 0,
+    "ids": [
+     "survey_rod"
+    ]
+   },
+   "armourer": {
+    "posts": 3,
+    "items": 20,
+    "crafted": 20,
+    "ids": [
+     "ringmail_tunic",
+     "ringmail_sleeves",
+     "ringmail_gloves",
+     "ringmail_leggings",
+     "chain_coif",
+     "chain_tunic",
+     "chain_leggings",
+     "plate_gorget",
+     "plate_chest",
+     "plate_arms",
+     "plate_gauntlets",
+     "plate_leggings",
+     "bascinet",
+     "open_helm",
+     "closed_helm",
+     "plate_helm",
+     "buckler",
+     "metal_shield",
+     "kite_shield",
+     "repairkit"
+    ]
+   },
+   "butcher": {
+    "posts": 1,
+    "items": 3,
+    "crafted": 1,
+    "ids": [
+     "meat",
+     "cookedmeat",
+     "knife"
+    ]
+   },
+   "carpenter": {
+    "posts": 1,
+    "items": 8,
+    "crafted": 6,
+    "ids": [
+     "hatchet",
+     "pine",
+     "wooden_shield",
+     "buckler",
+     "repairkit",
+     "strap",
+     "fn_workbench",
+     "fn_hearth"
+    ]
+   },
+   "fishmonger": {
+    "posts": 3,
+    "items": 3,
+    "crafted": 1,
+    "ids": [
+     "fish",
+     "cookedmeat",
+     "rod"
+    ]
+   },
+   "fletcher": {
+    "posts": 2,
+    "items": 5,
+    "crafted": 3,
+    "ids": [
+     "arrow",
+     "bolt",
+     "pine",
+     "knife",
+     "strap"
+    ]
+   },
+   "innkeeper": {
+    "posts": 8,
+    "items": 5,
+    "crafted": 3,
+    "ids": [
+     "cookedmeat",
+     "fish",
+     "bandage",
+     "draught",
+     "lanternoil"
+    ]
+   },
+   "jeweller": {
+    "posts": 1,
+    "items": 3,
+    "crafted": 3,
+    "ids": [
+     "ring",
+     "bracelet",
+     "necklace"
+    ]
+   },
+   "mage": {
+    "posts": 2,
+    "items": 40,
+    "crafted": 34,
+    "ids": [
+     "vial",
+     "manatonic",
+     "draught",
+     "blankscroll",
+     "scribepen",
+     "spellbook",
+     "rune",
+     "scroll.01",
+     "scroll.02",
+     "scroll.03",
+     "scroll.04",
+     "scroll.05",
+     "scroll.06",
+     "scroll.07",
+     "scroll.08",
+     "scroll.09",
+     "scroll.10",
+     "scroll.11",
+     "scroll.12",
+     "scroll.13",
+     "scroll.14",
+     "scroll.15",
+     "scroll.16",
+     "scroll.17",
+     "scroll.18",
+     "scroll.19",
+     "scroll.20",
+     "scroll.21",
+     "scroll.22",
+     "scroll.23",
+     "scroll.24",
+     "scroll.25",
+     "scroll.26",
+     "scroll.27",
+     "scroll.28",
+     "scroll.29",
+     "scroll.30",
+     "scroll.31",
+     "scroll.32",
+     "book"
+    ]
+   },
+   "miner": {
+    "posts": 2,
+    "items": 9,
+    "crafted": 5,
+    "ids": [
+     "pickaxe",
+     "tongs",
+     "hammer",
+     "repairkit",
+     "ironbar",
+     "bandage",
+     "cookedmeat",
+     "lanternoil",
+     "fn_anvil"
+    ]
+   },
+   "musician": {
+    "posts": 2,
+    "items": 1,
+    "crafted": 0,
+    "ids": [
+     "lute"
+    ]
+   },
+   "outfitter": {
+    "posts": 2,
+    "items": 14,
+    "crafted": 6,
+    "ids": [
+     "bedroll",
+     "kindling",
+     "blankmap",
+     "cloak",
+     "boots",
+     "shoes",
+     "knife",
+     "rod",
+     "hatchet",
+     "bandage",
+     "cookedmeat",
+     "cookedfish",
+     "lanternoil",
+     "vial"
+    ]
+   },
+   "outlaw": {
+    "posts": 1,
+    "items": 32,
+    "crafted": 25,
+    "ids": [
+     "bandage",
+     "draught",
+     "arrow",
+     "cookedmeat",
+     "cloth",
+     "vial",
+     "reedash",
+     "marshroot",
+     "knife",
+     "dagger",
+     "lockpick",
+     "venom",
+     "trapkit",
+     "poison_lesser",
+     "nightshade",
+     "black_pearl",
+     "scroll.25",
+     "scroll.26",
+     "scroll.27",
+     "scroll.28",
+     "scroll.29",
+     "scroll.30",
+     "scroll.31",
+     "scroll.32",
+     "scroll.33",
+     "scroll.34",
+     "scroll.35",
+     "scroll.36",
+     "scroll.37",
+     "scroll.38",
+     "scroll.39",
+     "scroll.40"
+    ]
+   },
+   "provisioner": {
+    "posts": 5,
+    "items": 24,
+    "crafted": 11,
+    "ids": [
+     "hatchet",
+     "pickaxe",
+     "knife",
+     "cleaver",
+     "butcherknife",
+     "rod",
+     "tongs",
+     "sewkit",
+     "cloth",
+     "vial",
+     "bandage",
+     "lanternoil",
+     "cookedmeat",
+     "shirt",
+     "trousers",
+     "shoes",
+     "cloak",
+     "lute",
+     "lockpick",
+     "repairkit",
+     "kindling",
+     "bedroll",
+     "crook",
+     "blankmap"
+    ]
+   },
+   "ranger": {
+    "posts": 1,
+    "items": 7,
+    "crafted": 6,
+    "ids": [
+     "shortbow",
+     "crossbow",
+     "arrow",
+     "bolt",
+     "knife",
+     "bandage",
+     "trapkit"
+    ]
+   },
+   "reagents": {
+    "posts": 2,
+    "items": 8,
+    "crafted": 0,
+    "ids": [
+     "black_pearl",
+     "blood_moss",
+     "garlic",
+     "ginseng",
+     "mandrake_root",
+     "nightshade",
+     "spider_silk",
+     "sulfurous_ash"
+    ]
+   },
+   "smith": {
+    "posts": 4,
+    "items": 56,
+    "crafted": 49,
+    "ids": [
+     "dagger",
+     "kryss",
+     "spear",
+     "sword",
+     "battleaxe",
+     "glaive",
+     "mace",
+     "waraxe",
+     "hammer",
+     "broadsword",
+     "vikingsword",
+     "katana",
+     "scimitar",
+     "cutlass",
+     "boneharvester",
+     "crescentblade",
+     "axe",
+     "doubleaxe",
+     "executionersaxe",
+     "largebattleaxe",
+     "twohandedaxe",
+     "bardiche",
+     "scythe",
+     "warfork",
+     "shortspear",
+     "pike",
+     "lance",
+     "doublestaff",
+     "sai",
+     "maul",
+     "warmace",
+     "hammerpick",
+     "scepter",
+     "tetsubo",
+     "ironbar",
+     "ringmail_tunic",
+     "ringmail_sleeves",
+     "ringmail_gloves",
+     "ringmail_leggings",
+     "chain_coif",
+     "chain_tunic",
+     "chain_leggings",
+     "plate_gorget",
+     "plate_chest",
+     "plate_arms",
+     "plate_gauntlets",
+     "plate_leggings",
+     "bascinet",
+     "open_helm",
+     "closed_helm",
+     "plate_helm",
+     "buckler",
+     "metal_shield",
+     "kite_shield",
+     "fn_forge",
+     "fn_anvil"
+    ]
+   },
+   "tailor": {
+    "posts": 3,
+    "items": 40,
+    "crafted": 19,
+    "ids": [
+     "cloth",
+     "sewkit",
+     "strap",
+     "shirt",
+     "trousers",
+     "robe",
+     "cloak",
+     "tabard",
+     "cloth_cap",
+     "cloth_gloves",
+     "shoes",
+     "boots",
+     "belt",
+     "leather_cap",
+     "leather_gorget",
+     "leather_tunic",
+     "leather_sleeves",
+     "leather_gloves",
+     "leather_leggings",
+     "studded_tunic",
+     "studded_leggings",
+     "dye_tub",
+     "dye_pot_madder",
+     "dye_pot_rose",
+     "dye_pot_rust",
+     "dye_pot_saffron",
+     "dye_pot_weld",
+     "dye_pot_lichen",
+     "dye_pot_fern",
+     "dye_pot_sea",
+     "dye_pot_teal",
+     "dye_pot_woad",
+     "dye_pot_indigo",
+     "dye_pot_heather",
+     "dye_pot_plum",
+     "dye_pot_walnut",
+     "dye_pot_clay",
+     "dye_pot_ash",
+     "book",
+     "disguise_kit"
+    ]
+   },
+   "tanner": {
+    "posts": 2,
+    "items": 9,
+    "crafted": 7,
+    "ids": [
+     "hide",
+     "strap",
+     "leather_cap",
+     "leather_gorget",
+     "leather_tunic",
+     "leather_sleeves",
+     "leather_gloves",
+     "leather_leggings",
+     "knife"
+    ]
+   },
+   "tinker": {
+    "posts": 2,
+    "items": 13,
+    "crafted": 8,
+    "ids": [
+     "tongs",
+     "pickaxe",
+     "hatchet",
+     "knife",
+     "rod",
+     "repairkit",
+     "lockpick",
+     "trapkit",
+     "mappen",
+     "scribepen",
+     "lockbox",
+     "trapbox",
+     "fn_workbench"
+    ]
+   },
+   "trader": {
+    "posts": 0,
+    "items": 12,
+    "crafted": 5,
+    "ids": [
+     "bandage",
+     "cookedmeat",
+     "lanternoil",
+     "arrow",
+     "bolt",
+     "cloth",
+     "vial",
+     "pine",
+     "ironbar",
+     "hatchet",
+     "pickaxe",
+     "rod"
+    ]
+   },
+   "weaponsmith": {
+    "posts": 1,
+    "items": 10,
+    "crafted": 3,
+    "ids": [
+     "dagger",
+     "kryss",
+     "spear",
+     "sword",
+     "battleaxe",
+     "glaive",
+     "mace",
+     "waraxe",
+     "hammer",
+     "bardiche"
+    ]
+   },
+   "weighmaster": {
+    "posts": 1,
+    "items": 2,
+    "crafted": 1,
+    "ids": [
+     "ironbar",
+     "tongs"
+    ]
+   },
+   "workshop": {
+    "posts": 2,
+    "items": 19,
+    "crafted": 18,
+    "ids": [
+     "shortbow",
+     "crossbow",
+     "heavycrossbow",
+     "club",
+     "blackstaff",
+     "gnarledstaff",
+     "quarterstaff",
+     "compositebow",
+     "repeatingcrossbow",
+     "arrow",
+     "bolt",
+     "pine",
+     "buckler",
+     "wooden_shield",
+     "strap",
+     "trapkit",
+     "repairkit",
+     "fn_workbench",
+     "fn_hearth"
+    ]
+   }
+  }
+ }
+}
