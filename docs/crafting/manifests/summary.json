@@ -17,10 +17,10 @@
    "inscription": 65
   },
   "combos": 1262,
-  "qualityRecipes": 92,
+  "qualityRecipes": 240,
   "costOverList": 65,
   "positiveBuyback": 74,
-  "untested": 81,
+  "untested": 80,
   "noRouteItems": [
    "journal",
    "garment",

@@ -101,6 +101,13 @@ function makeApi(SF) {
     if (!d.stack && row.qty !== 1) return 'stacked non-stackable';
     if (row.container === 'equip' && !EQ.SLOT[row.slot]) return 'bad slot';
     if (row.container === 'equip' && d.slot !== row.slot) return 'wrong slot';
+    const p = row.props && typeof row.props === 'object' ? row.props : null;   // CRAFT-03: the shape of quality, mark and uses
+    if (p) {
+      if (p.quality !== undefined && !Object.prototype.hasOwnProperty.call(SF.QUALITY_SET, p.quality)) return 'bad quality';
+      if (p.maker !== undefined && (typeof p.maker !== 'string' || !p.maker || p.maker.length > 40)) return 'bad maker';
+      if (p.maxu !== undefined && !(Number.isFinite(p.maxu) && p.maxu >= 1 && p.maxu <= 1000)) return 'bad uses';
+      if (SF.WORK_TOOLS[row.item_def] && p.uses !== undefined && !(Number.isFinite(p.uses) && p.uses >= 0 && p.uses <= (p.maxu || SF.TOOL_USES))) return 'bad uses';
+    }
     return null;
   }
 

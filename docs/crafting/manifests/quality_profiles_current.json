@@ -34,7 +34,7 @@
   "byCategory": {
    "ammo": {
     "recipes": 2,
-    "quality": 0
+    "quality": 2
    },
    "armor": {
     "recipes": 41,
@@ -46,43 +46,43 @@
    },
    "fitting": {
     "recipes": 3,
-    "quality": 0
+    "quality": 3
    },
    "food": {
     "recipes": 8,
-    "quality": 0
+    "quality": 8
    },
    "furniture": {
     "recipes": 30,
-    "quality": 0
+    "quality": 30
    },
    "hide": {
     "recipes": 1,
-    "quality": 0
+    "quality": 1
    },
    "jewelry": {
     "recipes": 3,
-    "quality": 0
+    "quality": 3
    },
    "magic": {
     "recipes": 1,
-    "quality": 0
+    "quality": 1
    },
    "medic": {
     "recipes": 2,
-    "quality": 0
+    "quality": 2
    },
    "metal": {
     "recipes": 11,
-    "quality": 0
+    "quality": 11
    },
    "potion": {
     "recipes": 8,
-    "quality": 0
+    "quality": 8
    },
    "scroll": {
     "recipes": 68,
-    "quality": 0
+    "quality": 68
    },
    "shield": {
     "recipes": 5,
@@ -90,7 +90,7 @@
    },
    "tool": {
     "recipes": 11,
-    "quality": 0
+    "quality": 11
    },
    "weapon": {
     "recipes": 38,
