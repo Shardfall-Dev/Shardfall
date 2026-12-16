@@ -83,7 +83,7 @@
   "gear": {"about": "single-slot worn clothing modelled from the body (armor_sets_v1.json outfits gear_*; make_armor_set.py on the master, then piece_core.py): shoes and boots draw the feet slot over any legs, cloth gloves the hands slot. The game picks them from the worn item (src/game.js h3Pieces).", "shoes": {"outfit": "gear_shoes", "slot": "feet"}, "boots": {"outfit": "gear_boots", "slot": "feet"}, "cloth": {"outfit": "gear_gloves", "slot": "hands"}},
   "derived": {"about": "sets with no Ludo outfit of their own: plates modelled in Blender over the base set's fitted outfit (armor bible M14 scale; dragon is the bone geometry in red scale until it gets its own art)",
    "bone": {"base": "leather", "script": "make_scale_set.py", "pattern": "bone"}, "dragon": {"base": "leather", "script": "make_scale_set.py", "pattern": "dragon"}}, "slots": ["legs", "feet", "chest", "arms", "hands"], "head_slot": "hair", "head_from": "common",
-  "order": ["legs", "feet", "chest", "arms", "hands", "hair"], "inset": 0.025,
+  "order": ["legs", "feet", "chest", "arms", "hands", "hair"], "inset": 0.025, "no_core_slots": ["legs"],
   "render": {"engine": "cycles", "cycles_samples": 16}},
  "helmets": {"about": "game item id -> armor_sets_v1.json ludo_items key: an overlay sheet over the outfit (v0.88, NPCs first). Every clip, since the head moves in all of them.",
   "open_helm": "open_helm", "closed_helm": "closed_helm", "norse_helm": "norse_helm", "bascinet": "bascinet", "plate_helm": "plate_helm", "great_helm": "plate_helm",
