@@ -47,7 +47,7 @@ test('shops: what they sell is Poor and shop-made; plate and great weapons are p
   for (const id of ['plate_chest', 'plate_helm', 'chain_tunic', 'closed_helm', 'glaive', 'battleaxe', 'bardiche', 'hammer']) assert.ok(SF.npcPlayerOnly(id), id);
   for (const id of ['chain_coif', 'bascinet', 'ringmail_tunic', 'studded_tunic', 'kite_shield', 'sword', 'spear', 'kryss', 'pickaxe', 'hatchet']) assert.ok(!SF.npcPlayerOnly(id), id);
   const ch = buyer();
-  assert.match(buy(SF, { ...ECO, shops: { ...ECO.shops, smith: ECO.shops.smith.concat(['plate_chest']) } }, ch, shop('smith'), 'plate_chest', 1)!.reason!, /not for sale/);
+  assert.match((buy(SF, { ...ECO, shops: { ...ECO.shops, smith: ECO.shops.smith.concat(['plate_chest']) } }, ch, shop('smith'), 'plate_chest', 1) as { reason: string }).reason, /not for sale/);
   assert.equal(buy(SF, ECO, ch, shop('smith'), 'ringmail_tunic', 1).ok, true);
   assert.equal(buy(SF, ECO, ch, shop('provisioner'), 'pickaxe', 1).ok, true);
   assert.equal(buy(SF, ECO, ch, shop('provisioner'), 'bandage', 5).ok, true);
