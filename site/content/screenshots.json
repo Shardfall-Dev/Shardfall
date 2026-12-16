@@ -857,5 +857,120 @@
   "w": 1600,
   "h": 900,
   "alias_of": "abeerdoom-night-lamps"
+ },
+ {
+  "id": "combat-mage-cast",
+  "file": "shots/combat-mage-cast-1600.webp",
+  "title": "A mage casts",
+  "place": "The wilds",
+  "caption": "A mage releases a prepared spell.",
+  "chapter": "combat",
+  "build": "Shardfall_v0.311.html",
+  "commit": "e0ad184599",
+  "captured_utc": "2026-12-16T17:27:30Z",
+  "method": "playwright-offline",
+  "staged": true,
+  "staging_note": "Skill, spellbook and reagents granted and a creature placed in a test build.",
+  "hud": true,
+  "label": "",
+  "sizes": [
+   1600,
+   800,
+   400
+  ],
+  "w": 1600,
+  "h": 900
+ },
+ {
+  "id": "combat-archery",
+  "file": "shots/combat-archery-1600.webp",
+  "title": "Archery at range",
+  "place": "The wilds",
+  "caption": "An archer looses an arrow.",
+  "chapter": "combat",
+  "build": "Shardfall_v0.311.html",
+  "commit": "e0ad184599",
+  "captured_utc": "2026-12-16T17:27:45Z",
+  "method": "playwright-offline",
+  "staged": true,
+  "staging_note": "Skill and arrows granted and a creature placed in a test build.",
+  "hud": true,
+  "label": "",
+  "sizes": [
+   1600,
+   800,
+   400
+  ],
+  "w": 1600,
+  "h": 900
+ },
+ {
+  "id": "house-furnished",
+  "file": "shots/house-furnished-1600.webp",
+  "title": "A player house",
+  "place": "Open land near Abeerdoom",
+  "caption": "A fieldstone cottage, raised from a deed, furnished with pieces a carpenter made.",
+  "chapter": "professions",
+  "build": "Shardfall_v0.311.html",
+  "commit": "e0ad184599",
+  "captured_utc": "2026-12-16T17:28:02Z",
+  "method": "playwright-offline",
+  "staged": true,
+  "staging_note": "A deed and the furniture were granted in a test build; the house was raised by the game's own housing code.",
+  "hud": false,
+  "label": "",
+  "sizes": [
+   1600,
+   800,
+   400
+  ],
+  "w": 1600,
+  "h": 900
+ },
+ {
+  "id": "law-red-encounter",
+  "file": "shots/law-red-encounter-1600.webp",
+  "title": "A red name on the road",
+  "place": "The crown road near Abeerdoom",
+  "caption": "A murderer, named in red, on the road; an innocent walks the same road.",
+  "chapter": "combat",
+  "build": "Shardfall_v0.311.html",
+  "commit": "e0ad184599",
+  "captured_utc": "2026-12-16T17:28:09Z",
+  "method": "playwright-online-2-clients",
+  "staged": true,
+  "staging_note": "Two real accounts on a local server. Staged: the accounts' Greenhand standing was ended in the database and five murder counts were written to the character rows before they entered; the server and the client drew everything else. New online characters wear the starter kit.",
+  "hud": false,
+  "label": "",
+  "sizes": [
+   1600,
+   800,
+   400
+  ],
+  "w": 1600,
+  "h": 900
+ },
+ {
+  "id": "banner-war-standard",
+  "file": "shots/banner-war-standard-1600.webp",
+  "title": "Banner war",
+  "place": "Oathwatch",
+  "caption": "A sworn Oath and a sworn Pact character meet at Oathwatch, the Oath fort: the enemy is named and tagged.",
+  "chapter": "combat",
+  "build": "Shardfall_v0.311.html",
+  "commit": "e0ad184599",
+  "captured_utc": "2026-12-16T17:28:09Z",
+  "method": "playwright-online-2-clients",
+  "staged": true,
+  "staging_note": "Two real accounts on a local server. Staged: the accounts' Greenhand standing was ended in the database and a start position at the fort (both swore at their banner stones through the real window) were written to the character rows before they entered; the server and the client drew everything else. New online characters wear the starter kit.",
+  "hud": false,
+  "label": "",
+  "sizes": [
+   1600,
+   800,
+   400
+  ],
+  "w": 1600,
+  "h": 900
  }
 ]
