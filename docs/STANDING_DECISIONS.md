@@ -161,6 +161,21 @@ Asmax's "official website master project" brief (project thread "Build the offic
 - The wiki is the definitive player encyclopedia: every gameplay claim traceable to code, a spec or verified behaviour; nothing
   about GM commands, passwords, private APIs or exploitable weaknesses.
 
+## Marketing (owner brief, 2026-12-16)
+Asmax's "Anniabreen Online — Marketing Masterplan" brief (project thread "Build the pre-launch marketing machine"; plans in
+`marketing/`). Rules it sets for every video, post, press text and outreach message:
+- Central message: **"Remember when MMORPGs were worlds, not theme parks?"** Release message stays *Coming December 2026*.
+- Verify every advertised feature against the repository and mark it implemented, experimental or planned
+  (`marketing/FEATURE_TRUTH.md`).
+- No fake gameplay; no AI-generated cinematic footage presented as gameplay; no invented player populations; no footage of
+  features that do not exist; no generic AI marketing language; no art or branding copied from other games; no misleading
+  release promises. The game itself is the main marketing asset.
+- GM tools may stage scenes, but staged footage is never presented as a real player encounter.
+- Show variety: characters, armour types, material colours, weapons, cities, forests, dungeons, boats; avoid repetitive
+  footage and heavy camera effects.
+- No spam, no fake accounts, no automated promotional comments; we take part as the developers. Nothing is posted or sent to a
+  community or creator without the owner's approval.
+
 ## Trade between towns pays, modestly (owner, 2026-12-14)
 The #492 final review found that buying goods in one town and selling them in another never made a profit (0 of 290,245 routes in
 the 30-day sandbox sim). The coordinator recommended tuning it so a few routes pay a modest profit, like the classic trader's life;
