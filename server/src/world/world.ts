@@ -5170,8 +5170,9 @@ export class World {
         if (amt) this.event(a.realmId, a.s.x, a.s.y, { k: 'heal', a: a.nid, t: a.nid, amt, hp: Math.ceil(a.hp) });
       } else {
         const lvl = Math.min(4, Math.max(0, Math.floor(+it.poison || 0)));
-        this.useUp(a, it); u.fed = now + USE.fedFor;
-        this.sink(a, 'combat', { k: 'use', id: it.id, ph: 'done', fed: USE.fedFor, msg: 'You eat. Out of combat you recover health faster for 5 minutes.' });
+        const fedFor = USE.fedFor * (SF.fedFor(it) / SF.FED_FOR);   // CRAFT-03: exceptional food lasts longer (SF.QPROFILE)
+        this.useUp(a, it); u.fed = now + fedFor;
+        this.sink(a, 'combat', { k: 'use', id: it.id, ph: 'done', fed: fedFor, msg: 'You eat. Out of combat you recover health faster for 5 minutes.' });
         if (lvl) { this.poisonOn(a, lvl); this.sink(a, 'combat', { k: 'use', id: it.id, ph: 'note', msg: 'The food tastes strange…' }); }
       }
       this.inventoryChanged(a, true);

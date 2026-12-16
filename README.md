@@ -210,6 +210,13 @@ Progress saves to the browser's local storage. If a save cannot be read, the sta
 - `tests/gm-smoke/clips.py` — gear graphics beyond idle (Stage 6b) in Chrome: every weapon, armour set, clip, direction and body through the real renderer; art gaps graded against `tests/gm-smoke/clips_baseline.json`: `python3 tests/gm-smoke/clips.py Shardfall_v0.131.html [chrome] [--shots DIR] [--update-baseline]`
 - `tests/los-smoke/run.py` — line of sight in Chrome through real mouse, touch and key events at desktop and phone sizes: a held spell (at a creature and at the ground), a bow shot, the Attack button's aim assist and the Q target cycle are refused behind a wall and work in the open, with the wall both placed by the test and a real building wall found in the world: `python3 tests/los-smoke/run.py Shardfall_v0.120.html`
 
+## vNEXT — Every crafted product can be Exceptional (CRAFT-03)
+
+- Crafting Master Plan V2.0 stage CRAFT-03 (`docs/design/CRAFTING_QUALITY_ARCHITECTURE.md`): one quality profile per product (`SF.QPROFILE`, `SF.qualityOf` in `src/rules.js`). All 240 recipes can now come out exceptional at GM skill, capped per profile (gear and garments 45 %, heal/combat consumables and scrolls 30 %, refined goods 15 %); raw resources have no quality.
+- Exceptional and plain goods never share a stack; marked stacks merge only with the same maker; old items read as normal and keep stacking. No save format change.
+- Effects: gear as before; exceptional food keeps you well fed 25 % longer (offline and online); an exceptional work tool has 150 uses. Everything else is prestige, and shopkeepers pay the plain price for it.
+- Online: the stored-item check knows the shape of quality, maker's mark and tool uses. Test: `tests/server/unit/craft-quality.test.ts`.
+
 ## vNEXT — Crafting Master Plan V2.0 step 1, and the lockbox key fix
 
 - **Crafting audit and plan** (docs and a read-only tool): `tools/crafting/registry.js` writes the runtime recipe and item

@@ -712,7 +712,8 @@ SF.removeMat = (c, id, mat, qty) => {
   for (let i = c.items.length - 1; i >= 0 && qty > 0; i--) { const it = c.items[i]; if (it.id !== id || (mat && SF.matOf(it) !== mat)) continue; const t = Math.min(qty, it.qty); it.qty -= t; qty -= t; if (it.qty <= 0) c.items.splice(i, 1); }
   c.ver++; return true;
 };
-SF.canStack = (a, b) => SF.ITEMS[a.id].stack && a.id === b.id && (a.q || 0) === (b.q || 0) && !a.maker && !b.maker && (a.material || null) === (b.material || null) && (a.poison || 0) === (b.poison || 0);   // poisoned food stays apart (Poisoning)
+SF.canStack = (a, b) => SF.ITEMS[a.id].stack && a.id === b.id && (a.q || 0) === (b.q || 0) && (a.maker || null) === (b.maker || null) && (a.material || null) === (b.material || null) && (a.poison || 0) === (b.poison || 0)
+  && (a.quality || 'normal') === (b.quality || 'normal');   // CRAFT-03: normal and exceptional never merge; marked stacks merge only with the same maker   // poisoned food stays apart (Poisoning)
 SF.itemKg = it => SF.ITEMS[it.id].kg * (it.kgMul || 1) * it.qty;
 
 /* ---------------- condition and repair (crafting guide §4.6, §5) ---------------- */
@@ -735,10 +736,11 @@ SF.repair = (it, opt) => { opt = opt || {}; const p = SF.repairPlan(it); if (!p.
 /* ---------------- work tools: 100 uses, one per resolved attempt that needs the tool ---------------- */
 SF.WORK_TOOLS = { hatchet: 1, pickaxe: 1, rod: 1, tongs: 1, sewkit: 1, knife: 1 };
 SF.TOOL_USES = 100;
-SF.toolUses = it => it.uses === undefined ? SF.TOOL_USES : it.uses;
+SF.toolUses = it => it.uses === undefined ? (it.maxu || SF.TOOL_USES) : it.uses;
+SF.toolMaxUses = it => it.maxu || SF.TOOL_USES;   // CRAFT-03: an exceptional work tool has maxu (×1.5)
 /* what a shopkeeper pays for one of an item (the one figure both the Sell tab shows and the sale pays): `rate` of its price (40% unless the keeper pays more, src/mynoc-people.js mypSellRate),
    a worn work tool in proportion to the uses it has left, never under 1 gold */
-SF.sellPrice = (it, rate = .4) => Math.max(1, Math.floor((SF.PRICES[it.id] || 1) * rate * (SF.WORK_TOOLS[it.id] && !SF.ITEMS[it.id].stack ? SF.toolUses(it) / SF.TOOL_USES : 1)));
+SF.sellPrice = (it, rate = .4) => Math.max(1, Math.floor((SF.PRICES[it.id] || 1) * rate * (SF.WORK_TOOLS[it.id] && !SF.ITEMS[it.id].stack ? Math.min(1, SF.toolUses(it) / SF.toolMaxUses(it)) : 1)));
 SF.findTool = (c, id) => c.items.find(it => it.id === id && SF.toolUses(it) > 0) || null;
 SF.spendTool = (c, it) => { if (!it) return false; it.uses = SF.toolUses(it) - 1; if (it.uses <= 0) { const i = c.items.indexOf(it); if (i >= 0) c.items.splice(i, 1); c.ver++; return true; } return false; };
 
@@ -797,20 +799,45 @@ SF.recipeLines = r => r.lines || Object.entries(r.inputs).map(([item, qty]) => (
 SF.lineItem = (ln, m) => ln.form === 'ingot' ? { id: SF.ingotId(m), mat: null } : ln.form === 'ore' ? { id: SF.oreId(m), mat: null } : ln.match ? { id: ln.item, mat: m } : { id: ln.item, mat: null };
 SF.recipeMat = (r, m) => r.prim ? (m || r.defMat) : (r.fixedMat || null);
 SF.QUALITY_CATS = { weapon: 1, shield: 1, armor: 1 };
+/* CRAFT-03 universal quality (docs/design/CRAFTING_QUALITY_ARCHITECTURE.md). Every crafted product has a quality profile that says
+   whether it can come out exceptional, the highest exceptional chance (cap on the unchanged skill formula) and the only things that
+   change. SF.QUALITY_CATS stays: it names the wearables whose quality is stored on every piece (durability, protection, damage).
+   The profile comes from the item category, SF.QPROFILE_ITEM, or SF.ITEMS[id].qp. Absent quality on an item reads as normal. */
+SF.QPROFILE = {
+  gear: { cap: .45, mark: true, value: 1.5 },                 // weapon, shield, armour: as before (EQ.QUALITY, SF.QUALITY_PCT)
+  garment: { cap: .45, mark: true, value: 1.5 },              // clothes, jewellery: durability ×1.10 (EQ.QUALITY)
+  tool: { cap: .45, mark: true, value: 1.5, uses: 1.5 },      // work tools with uses: maximum uses ×1.5; other tool numbers wait for CRAFT-04
+  consumable_heal: { cap: .30, mark: false, value: 1.5 },     // prestige only until the CRAFT-09 PvP review (heal +5 % proposed)
+  consumable_combat: { cap: .30, mark: true, value: 1.5 },    // prestige only at launch: no stronger poison, no harder arrows
+  consumable_food: { cap: .45, mark: false, value: 1.5, fed: 1.25 },   // the well-fed spell lasts ×1.25 (out of combat regen only)
+  scroll: { cap: .30, mark: true, value: 1.5 },               // prestige only: Magery's rules do not read it
+  placeable: { cap: .45, mark: true, value: 1.5 },            // furniture, stations, containers: prestige and mark
+  commodity: { cap: .15, mark: false, value: 1 },             // ingots, straps, fittings: prestige only, never changes a product made from it
+  none: { cap: 0, mark: false, value: 1 },                    // raw resources, deeds, rares, keys, quest items
+  legacy: { cap: 0, mark: false, value: 1 } };                // the old one-piece suits: as they are
+SF.QPROFILE_CAT = { weapon: 'gear', shield: 'gear', armor: 'gear', clothing: 'garment', jewelry: 'garment', tool: 'tool', medic: 'consumable_heal',
+  potion: 'consumable_heal', ammo: 'consumable_combat', food: 'consumable_food', scroll: 'scroll', magic: 'scroll', furniture: 'placeable',
+  metal: 'commodity', fitting: 'commodity' };
+SF.QPROFILE_ITEM = { cinder: 'consumable_combat', venom: 'consumable_combat', poison_lesser: 'consumable_combat', poison_greater: 'consumable_combat',
+  poison_deadly: 'consumable_combat', strap: 'commodity' };
+SF.qualityOf = id => { const d = SF.ITEMS[id]; if (!d) return 'none'; if (d.qp && SF.QPROFILE[d.qp]) return d.qp; if (d.legacy) return 'legacy'; return SF.QPROFILE_ITEM[id] || SF.QPROFILE_CAT[d.cat] || 'none'; };
+SF.QUALITY_SET = { normal: 1, exceptional: 1, low: 1 };
+SF.FED_FOR = 300;   // seconds of well-fed regen from one meal
+SF.fedFor = it => Math.round(SF.FED_FOR * (it && it.quality === 'exceptional' ? (SF.QPROFILE[SF.qualityOf(it.id)].fed || 1) : 1));
 SF.craftTime = r => r.time || ({ weapon: 2, shield: 2, armor: 3 }[SF.ITEMS[r.out].cat] || SF.CRAFT_TIME);
 /* plan: everything the preview shows, computed without touching the pack */
 SF.craftPlan = (ch, pack, r, mat, sec) => {
   const sk = SF.sv(ch, r.skill), m = SF.recipeMat(r, mat), s2 = r.sec ? (sec || r.defSec) : null, gate = SF.workGate(r, m), effMin = Math.max(r.min, gate);
   const diff = r.diff !== undefined ? (!r.prim || m === r.defMat ? r.diff : Math.max(r.diff, Math.min(100, gate + 15))) : Math.min(100, effMin + 15);
   const chance = clamp(.10, .98, .55 + (sk - diff) / 80);
-  const quality = !!SF.QUALITY_CATS[SF.ITEMS[r.out].cat];
-  const exc = quality ? clamp(0, .45, (sk - effMin - 10) / 100 + (sk >= 100 ? .20 : 0)) : 0;
+  const qp = SF.qualityOf(r.out), QP = SF.QPROFILE[qp], quality = QP.cap > 0, worn = !!SF.QUALITY_CATS[SF.ITEMS[r.out].cat];
+  const exc = quality ? clamp(0, QP.cap, (sk - effMin - 10) / 100 + (sk >= 100 ? .20 : 0)) : 0;
   const lines = SF.recipeLines(r).map(ln => { const li = SF.lineItem(ln, m, s2); const have = li.mat ? SF.countMat(pack, li.id, li.mat) : SF.count(pack, li.id); return { id: li.id, mat: li.mat, qty: ln.qty, have, fail: Math.ceil(ln.qty * SF.CRAFT_FAIL_LOSS) }; });
   const missing = lines.filter(l => l.have < l.qty);
   let reason = '';
   if (sk < effMin) reason = gate > r.min ? `${SF.matName(m)} needs ${SF.SKILL[r.skill].n} ${gate}` : `needs ${SF.SKILL[r.skill].n} ${r.min}`;
   else if (missing.length) reason = 'missing ' + missing.map(l => (l.qty - l.have) + ' ' + SF.ITEMS[l.id].n.toLowerCase()).join(', ');
-  return { r, mat: m, sec: s2, sk, gate, effMin, diff, chance, quality, exc, perExc: chance * exc, lines, missing, ok: !reason, reason };
+  return { r, mat: m, sec: s2, sk, gate, effMin, diff, chance, quality, qp, worn, exc, perExc: chance * exc, lines, missing, ok: !reason, reason };
 };
 SF.removeLine = (c, l, n) => l.mat ? SF.removeMat(c, l.id, l.mat, n) : SF.removeQty(c, l.id, n);
 SF.ingotBasis = plan => plan.lines.filter(l => SF.ITEMS[l.id].cat === 'metal' && SF.ITEMS[l.id].mat && l.id !== 'ironshard').reduce((a, l) => a + l.qty, 0);
@@ -818,13 +845,23 @@ SF.ingotBasis = plan => plan.lines.filter(l => SF.ITEMS[l.id].cat === 'metal' &&
 SF.craftOutputs = (ch, plan, exceptional, opt, sim) => {
   opt = opt || {}; const r = plan.r, d = SF.ITEMS[r.out], m = plan.mat;
   const mk = (id, qty, extra) => sim ? Object.assign({ uid: 0, id, qty }, extra || {}) : SF.newItem(id, qty, extra);
-  if (d.stack) return [mk(r.out, r.qty, d.matItem && m ? { material: m } : null)];
-  if (!plan.quality) return [mk(r.out, r.qty, null)];
+  const QP = SF.QPROFILE[plan.qp || SF.qualityOf(r.out)] || SF.QPROFILE.none, marked = exceptional && opt.mark && plan.sk >= 100 && QP.mark;
+  if (d.stack) {   // CRAFT-03: a stack records no creator; exceptional (and a maker's mark) keep it apart from other stacks (SF.canStack)
+    const x = {}; if (d.matItem && m) x.material = m; if (exceptional) x.quality = 'exceptional'; if (marked) x.maker = ch.name;
+    return [mk(r.out, r.qty, Object.keys(x).length ? x : null)];
+  }
+  if (!SF.QUALITY_CATS[d.cat]) {   // tools, furniture, books: creator, quality, mark; work tools: uses
+    if (!plan.quality) return [mk(r.out, r.qty, null)];
+    const x = { creatorId: ch.id || ch.pid || ch.name, creatorName: ch.name, origin: 'crafted' };
+    if (exceptional) x.quality = 'exceptional'; if (marked) x.maker = ch.name;
+    if (exceptional && QP.uses && SF.WORK_TOOLS && SF.WORK_TOOLS[r.out]) { x.maxu = Math.round(SF.TOOL_USES * QP.uses); x.uses = x.maxu; }
+    return [mk(r.out, r.qty, x)];
+  }
   const M = SF.MAT[m]; const om = roundHalfUp(100 * (M ? M.dur : 1) * (exceptional ? 1.10 : 1));
   const extra = { quality: exceptional ? 'exceptional' : 'normal', creatorId: ch.id || ch.pid || ch.name, creatorName: ch.name, origin: 'crafted', omax: om, maxc: om, cond: om };
   if (m) extra.material = m;
   if (M && M.mass !== 1) extra.kgMul = M.mass;
-  if (exceptional && opt.mark && plan.sk >= 100) extra.maker = ch.name;
+  if (marked) extra.maker = ch.name;
   if (M && M.kind === 'metal') { const b = SF.ingotBasis(plan); if (b) extra.salvage = { metal: m, num: b, den: 1 }; }
   return [mk(r.out, r.qty, extra)];
 };
@@ -836,7 +873,7 @@ SF.craftAttempt = (ch, pack, plan, rng, cap, opt) => {
   for (const o of SF.craftOutputs(ch, plan, false, opt, true)) { const a = SF.addItem(sim, o, cap); if (!a.ok) return { ok: false, reason: a.reason, free: true }; }
   rng = rng || Math.random;
   if (rng() >= plan.chance) { const lost = plan.lines.map(l => ({ id: l.id, mat: l.mat, n: l.fail })); for (const l of plan.lines) SF.removeLine(pack, l, l.fail); return { ok: true, success: false, lost }; }
-  const exceptional = plan.quality ? rng() < plan.exc : false;
+  const exceptional = plan.quality && (plan.worn || plan.exc > 0) ? rng() < plan.exc : false;   // CRAFT-03: new profiles roll only when they can win
   for (const l of plan.lines) SF.removeLine(pack, l, l.qty);
   const items = SF.craftOutputs(ch, plan, exceptional, opt, false); for (const o of items) SF.addItem(pack, o, null);
   return { ok: true, success: true, exceptional, items };

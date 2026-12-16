@@ -1064,7 +1064,7 @@ function throwFlask(pt) {
   at(c.fuse, () => { FX.push({ k: 'boom', x: pt.x, y: pt.y, r: c.radius, t0: GT, dur: .5 }); sndAt('combat.blast', pt); const dmg = c.blast + Math.round(5 * sv('alchemy') / 100); for (const m of ents.slice()) if (m.kind === 'mon' && alive(m) && Math.hypot(m.x - pt.x, m.y - pt.y) <= c.radius) damageMon(m, dmg, 'phys', P, { area: 1 }); if (Math.hypot(P.x - pt.x, P.y - pt.y) <= c.radius) damagePlayer(Math.round(dmg / 2), null, 'phys', { area: 1 }); });
 }
 function eat(id, uid) { const pz = uid ? findU(P.pack, uid) : P.pack.items.find(i => i.id === id && !i.poison) || P.pack.items.find(i => i.id === id); if (!pz || pz.id !== id) return;   /* uid: the very stack chosen in the backpack (v0.61.3); none (the hotbar): clean food first */ const lvl = pz.poison || 0; if (pz.qty > 1) { pz.qty--; P.pack.ver++; } else { P.pack.items.splice(P.pack.items.indexOf(pz), 1); P.pack.ver++; }
-  if (lvl) { applyPoison(P, Math.min(4, lvl)); log('The food tastes strange…', '#7be07b'); } snd('item.eat', { key: 'P' }); P.fed = GT + 300; log('You eat. Out of combat you recover health faster for 5 minutes.', '#7ee08a'); }
+  if (lvl) { applyPoison(P, Math.min(4, lvl)); log('The food tastes strange…', '#7be07b'); } snd('item.eat', { key: 'P' }); P.fed = GT + SF.fedFor(pz); log('You eat. Out of combat you recover health faster for 5 minutes.', '#7ee08a'); }
 function hide() {
   if (P.ghost || P.hidden) return; if (cdLeft('hide') > 0) return log('You must wait to perform another action (' + Math.ceil(cdLeft('hide')) + ' s).');
   if (ents.some(e => e.kind === 'mon' && alive(e) && e.target === P && dist(e, P) <= 2 && los(e, P))) return log('You can\'t seem to hide right now.', '#ffb070');
@@ -4567,9 +4567,9 @@ function craftDetail(r) {
   if (p.quality) h += `<span>Exceptional</span><span>${p.sk < p.effMin ? '—' : pct(p.perExc) + ' per attempt (' + pct(p.exc) + ' of successes)'}</span>`;
   h += `<span>On failure</span><span>lose ${p.lines.map(l => l.fail + ' ' + SF.ITEMS[l.id].n.toLowerCase()).join(', ')}${r.tool && tool.it ? ', 1 tool use' : ''}</span>`;
   const outs = SF.craftOutputs(P, p, false, {}, true), o = outs[0], kg = SF.itemKg(o);
-  let ot = `${o.qty > 1 ? o.qty + ' × ' : ''}${SF.itemName(o)} · ${kg.toFixed(2)} kg`; if (p.quality) ot += ` · condition ${o.omax}${p.exc > 0 ? ' (' + SF.craftOutputs(P, p, true, {}, true)[0].omax + ' if exceptional)' : ''}`;
+  let ot = `${o.qty > 1 ? o.qty + ' × ' : ''}${SF.itemName(o)} · ${kg.toFixed(2)} kg`; if (p.quality && o.omax) ot += ` · condition ${o.omax}${p.exc > 0 ? ' (' + SF.craftOutputs(P, p, true, {}, true)[0].omax + ' if exceptional)' : ''}`;
   h += `<span>You make</span><span>${esc(ot)}</span><span>Time</span><span>${SF.craftTime(r)} s each</span></div>`;
-  if (p.quality && p.sk >= 100) h += `<div class="row"><span class="nm">Maker's mark on exceptional pieces</span>${btn('cmark', P.cx.mark ? 'On' : 'Off', {}, P.cx.mark ? 'ac' : '')}</div>`;
+  if (p.quality && p.sk >= 100 && SF.QPROFILE[p.qp].mark) h += `<div class="row"><span class="nm">Maker's mark on exceptional pieces</span>${btn('cmark', P.cx.mark ? 'On' : 'Off', {}, P.cx.mark ? 'ac' : '')}</div>`;
   h += '<p class="note">A batch stops if you move, take damage, cancel or run short. Up to 20 attempts.</p>';
   return ['Crafting', h];
 }
