@@ -29,6 +29,7 @@ import { PgHouseStore, loadHousingMask } from './world/housing';   // MP-08h-02
 import { auditGround } from './world/ground';
 import { Ledger, openRealm, goldIn } from './world/ledger';
 import { registerGmRoutes } from './gm/routes';
+import { installOriginLock } from './ops/origin';
 import { HelpPages } from './gm/pages';   // MP-08d
 import { GuideBook } from './gm/guides';   // UOR-9c
 import { loadRelease, checkSchema } from './release';
@@ -47,7 +48,7 @@ export function latestBuild(root: string): string | null {
 
 export async function buildApp(cfg: Config, opts: { db?: Db } = {}): Promise<App> {
   const app = Fastify({
-    logger: { level: cfg.logLevel, redact: { paths: ['req.headers.cookie', 'req.headers.authorization', 'req.headers["x-csrf-token"]', 'res.headers["set-cookie"]', '*.password', '*.access_token', '*.refresh_token'], censor: '[redacted]' } },
+    logger: { level: cfg.logLevel, redact: { paths: ['req.headers.cookie', 'req.headers.authorization', 'req.headers["x-csrf-token"]', 'req.headers["x-origin-secret"]', 'res.headers["set-cookie"]', '*.password', '*.access_token', '*.refresh_token'], censor: '[redacted]' } },
     trustProxy: cfg.trustProxy, bodyLimit: 32 * 1024, disableRequestLogging: false,
     ajv: { customOptions: { removeAdditional: false, coerceTypes: false, useDefaults: false, allErrors: false } },
   });
@@ -110,6 +111,7 @@ export async function buildApp(cfg: Config, opts: { db?: Db } = {}): Promise<App
     }
   }
 
+  installOriginLock(app, cfg.originSecret);   // before the rate limit: requests that skipped Cloudflare cost nothing
   await app.register(cookie);
   // the API and the WebSocket upgrade are rate limited; the game page and its ~250 audio files are not (one page load would
   // otherwise use up a player's budget)

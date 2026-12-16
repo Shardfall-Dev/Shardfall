@@ -21,6 +21,7 @@ export interface Config {
   characterPurgeDays: number;
   serveGame: boolean; repoRoot: string;
   trustProxy: boolean | number | string;   // true: every hop; a number: that many proxy hops (Fly.io: 1); a string: trusted proxy addresses
+  originSecret: string | null;   // CF_ORIGIN_SECRET: behind Cloudflare, only requests carrying it are served (ops/origin.ts); adds Cloudflare's hop to a TRUST_PROXY count
   logLevel: string;
   metricsToken: string | null; metricsLogSeconds: number;   // GET /api/metrics bearer token (public aggregates when unset); seconds between 'server metrics' log lines (0 = off)
   rateLimit: { globalPerMin: number; authPerMin: number };
@@ -69,6 +70,9 @@ export function loadConfig(e: NodeJS.ProcessEnv = process.env): Config {
   const sslMode = (e.DATABASE_SSL || (local ? 'off' : 'verify')).toLowerCase();
   const databaseSsl = sslMode === 'off' ? false : { rejectUnauthorized: sslMode !== 'no-verify' };
   const H = 3600_000;
+  const originSecret = (e.CF_ORIGIN_SECRET || '').trim() || null;
+  if (originSecret && originSecret.length < 24) throw new Error('CF_ORIGIN_SECRET must be at least 24 characters (a password-manager generated string)');
+  if (originSecret && e.TRUST_PROXY && !/^\d+$/.test(e.TRUST_PROXY)) throw new Error('CF_ORIGIN_SECRET needs TRUST_PROXY as a hop count (Fly.io: 1)');
   // Game Master: only a salted scrypt hash is ever configured (npm run gm:hash); a malformed one stops the server rather than
   // silently disabling or weakening the check. GM_ACCOUNT_IDS (optional) limits who may use it to those account UUIDs.
   const gmRaw = (e.GM_PASSWORD_HASH || '').trim(); const gmHash = gmRaw ? parseGmHash(gmRaw) : null;
@@ -97,7 +101,12 @@ export function loadConfig(e: NodeJS.ProcessEnv = process.env): Config {
     serveGame: bool(e.SERVE_GAME, true), repoRoot: findRepoRoot(),
     /* a hop count is the safe setting behind one proxy that appends the client's address (Fly.io): `true` trusts the
        left-most X-Forwarded-For entry, which the client itself can write, so per-address limits could be dodged */
-    trustProxy: e.TRUST_PROXY ? (/^true$/i.test(e.TRUST_PROXY) ? true : /^\d+$/.test(e.TRUST_PROXY) ? num(e.TRUST_PROXY, 1, 1, 10, 'TRUST_PROXY') : e.TRUST_PROXY) : false,
+    /* Behind Cloudflare (CF_ORIGIN_SECRET set) there is one more proxy in front of Fly's: Cloudflare appends the player's address
+       to X-Forwarded-For and Fly appends Cloudflare's, so a hop count grows by one. Without it every player would share a few
+       Cloudflare addresses and hit WS_MAX_PER_IP. The secret proves the request came through Cloudflare, so its entry is real. */
+    trustProxy: (() => { const t = e.TRUST_PROXY ? (/^true$/i.test(e.TRUST_PROXY) ? true : /^\d+$/.test(e.TRUST_PROXY) ? num(e.TRUST_PROXY, 1, 1, 10, 'TRUST_PROXY') : e.TRUST_PROXY) : false;
+      return originSecret && typeof t === 'number' ? t + 1 : t; })(),
+    originSecret,
     logLevel: e.LOG_LEVEL || (env === 'test' ? 'warn' : 'info'),
     metricsToken: e.METRICS_TOKEN || null, metricsLogSeconds: num(e.METRICS_LOG_SECONDS, env === 'test' ? 0 : 60, 0, 3600, 'METRICS_LOG_SECONDS'),
     viewRadius: num(e.WORLD_VIEW_RADIUS, 40, 2, 200, 'WORLD_VIEW_RADIUS'),

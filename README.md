@@ -210,6 +210,15 @@ Progress saves to the browser's local storage. If a save cannot be read, the sta
 - `tests/gm-smoke/clips.py` — gear graphics beyond idle (Stage 6b) in Chrome: every weapon, armour set, clip, direction and body through the real renderer; art gaps graded against `tests/gm-smoke/clips_baseline.json`: `python3 tests/gm-smoke/clips.py Shardfall_v0.131.html [chrome] [--shots DIR] [--update-baseline]`
 - `tests/los-smoke/run.py` — line of sight in Chrome through real mouse, touch and key events at desktop and phone sizes: a held spell (at a creature and at the ground), a bow shot, the Attack button's aim assist and the Q target cycle are refused behind a wall and work in the open, with the wall both placed by the test and a real building wall found in the world: `python3 tests/los-smoke/run.py Shardfall_v0.120.html`
 
+## vNEXT — Realm behind Cloudflare, and a deploy you can start from a phone
+
+Server and deploy only; the browser build is unchanged. For the launch hosting the owner approved on 2026-12-15 (`docs/server/LAUNCH.md`).
+
+- **Origin lock** (`server/src/ops/origin.ts`): with `CF_ORIGIN_SECRET` set, the realm serves only requests that came through Cloudflare (a Transform Rule adds the header `x-origin-secret`); everything else gets 403, except `/api/health` and `/api/ready` for Fly's checks. Attackers can no longer go round the shield through `<app>.fly.dev`.
+- **Real player addresses behind Cloudflare**: with the secret set, a `TRUST_PROXY` hop count grows by one (Cloudflare, then Fly), so per-address limits (`WS_MAX_PER_IP`, rate limits) see players, not Cloudflare.
+- **Deploy from a phone**: Actions → Deploy server now runs `deploy.sh sync` first. It creates the Fly app if it is missing, makes `SESSION_ENCRYPTION_KEY` and `METRICS_TOKEN` once, and stores the GitHub environment's secrets on Fly (`server/deploy/env-from-ci.ts`). Without a `DATABASE_CA_CERT` the database link is encrypted without the certificate check (`no-verify`). The smoke test runs against `<app>.fly.dev` unless `SMOKE_URL` is set.
+- `docs/server/LAUNCH.md`: Brevo instead of Resend, the orange cloud with the origin lock (in that order), the phone route. `tests/server/unit/origin-lock.test.ts` (in `npm run test:unit`).
+
 ## v0.311 — Trade between towns pays, modestly
 
 Owner yes (2026-12-14): the #492 final review found that carrying goods from one town to another never paid (0 of 290,245 routes in the 30-day sandbox sim). Now a few **trade goods** carry a real but bounded trader's run, offline and online alike (`shared/towntrade.js` `CARGO`, `docs/design/TOWN_TRADE.md` "Trade goods").

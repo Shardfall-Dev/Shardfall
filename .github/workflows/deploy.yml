@@ -56,9 +56,31 @@ jobs:
           sudo apt-get install -y -qq "postgresql-client-$PG_MAJOR" >/dev/null
           export PG_DUMP=/usr/lib/postgresql/$PG_MAJOR/bin/pg_dump PG_RESTORE=/usr/lib/postgresql/$PG_MAJOR/bin/pg_restore PSQL=/usr/lib/postgresql/$PG_MAJOR/bin/psql
           server/deploy/backup-offsite.sh backup predeploy
+      - name: Fly app and secrets from this GitHub environment
+        # From a phone (LAUNCH.md "From a phone"): creates the Fly app if it is missing and stores the environment's secrets on it.
+        # Skipped (left as is) when the environment has no DATABASE_URL, i.e. the secrets were set with deploy.sh secrets.
+        env:
+          FLY_API_TOKEN: ${{ secrets.FLY_API_TOKEN }}
+          FLY_APP: ${{ vars.FLY_APP }}
+          FLY_ORG: ${{ vars.FLY_ORG }}
+          PUBLIC_URL: ${{ vars.PUBLIC_URL }}
+          SUPABASE_AUTH_URL: ${{ vars.SUPABASE_AUTH_URL || secrets.SUPABASE_AUTH_URL }}
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          DATABASE_CA_CERT: ${{ secrets.DATABASE_CA_CERT }}
+          SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          CF_ORIGIN_SECRET: ${{ secrets.CF_ORIGIN_SECRET }}
+          ALLOWED_ORIGINS: ${{ vars.ALLOWED_ORIGINS }}
+          GM_PASSWORD_HASH: ${{ secrets.GM_PASSWORD_HASH }}
+          GM_ACCOUNT_IDS: ${{ secrets.GM_ACCOUNT_IDS }}
+          GM_ROLES: ${{ secrets.GM_ROLES }}
+          OAUTH_GOOGLE_ENABLED: ${{ vars.OAUTH_GOOGLE_ENABLED }}
+          OAUTH_APPLE_ENABLED: ${{ vars.OAUTH_APPLE_ENABLED }}
+        run: server/deploy/deploy.sh sync "${{ inputs.target }}"
       - name: Deploy
         env:
-          FLY_API_TOKEN: ${{ secrets.FLY_API_TOKEN }}   # environment secret: fly tokens create deploy -a <app>
+          FLY_API_TOKEN: ${{ secrets.FLY_API_TOKEN }}   # environment secret: an org token (Fly dashboard → Tokens), or fly tokens create deploy -a <app>
           FLY_APP: ${{ vars.FLY_APP }}                  # environment variable, optional: overrides `app` in fly.<target>.toml
-          SMOKE_URL: ${{ vars.PUBLIC_URL }}             # environment variable, optional: the realm's https address
+          SMOKE_URL: ${{ vars.SMOKE_URL }}              # environment variable, optional: the realm's https address once DNS points at it (default <app>.fly.dev)
+          CF_ORIGIN_SECRET: ${{ secrets.CF_ORIGIN_SECRET }}   # lets the smoke test open the game page past the origin lock
         run: server/deploy/deploy.sh deploy "${{ inputs.target }}"

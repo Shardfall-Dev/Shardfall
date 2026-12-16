@@ -174,3 +174,15 @@ Asmax answered, word for word: "Yes make town trades t?profitable".
   (D-03); recurring gold sinks stay inside 25–40 % of new gold. Offline and online identical.
 - Proof on every change to the numbers: `node --import tsx tools/economy/trade_routes.ts` (exit 0) and the 30-day
   `npm run test:economy -- --sandbox`. Raising what a town pays, the shelf, or the recovery beyond these targets needs the owner.
+
+## Hosting and repository (owner, 2026-12-14 and 2026-12-15)
+
+- 2026-12-14 21:31 UTC, after seeing the private-repository cost (about €200 a month of CI minutes): "Wtf why so expensive
+  private. I think we stay like that." **The repository stays public.** A full-history secret scan found no real secrets;
+  every pull request is scanned for them (`.github/workflows/secrets.yml`).
+- 2026-12-15 03:11 UTC: "60 is ok. Now step by step instruction." He approved the public setup at about €60 a month with VAT,
+  then the double-check lowered it to about €39 by using Brevo's free email plan: domain `anniabreen.com` at Cloudflare;
+  Cloudflare Free in front of the site and the realm (orange cloud, with `CF_ORIGIN_SECRET`); Fly.io Frankfurt, one 1 GB
+  Machine; Supabase Pro in Frankfurt (staging in a separate Free organisation); Brevo free SMTP; the website, wiki and
+  offline game stay on GitHub Pages under the domain. The owner does every sign-up and payment himself; Claude never buys,
+  signs up or enters payment details. Steps: `docs/server/LAUNCH.md`.
