@@ -122,7 +122,7 @@ def run(pg, tag, phone):
         check(rows and not bad, f'{tag} crafting at the {st}: each recipe row shows its output\'s tile', (len(rows), bad[:3]))
         if rows:
             pg.click(f'#panel .crow[data-r="{rows[0]["r"]}"]'); pg.wait_for_timeout(100)
-            ins = pg.evaluate("() => [...document.querySelectorAll('#panel .pb > .row > .bagico, #panel .pb > .row > .bagglyph')].length")
+            ins = pg.evaluate("() => [...document.querySelectorAll('#panel .pb > .row > .bagico, #panel .pb > .row > .bagglyph, #panel .cwd > .row > .bagico, #panel .cwd > .row > .bagglyph')].length")
             check(ins > 0, f'{tag} crafting detail at the {st}: input lines carry icons', ins)
             pg.screenshot(path=f'{shots}/{tag}-crafting-{st}.png')
         pg.evaluate("() => __SF.ACT.close && __SF.ACT.close()")

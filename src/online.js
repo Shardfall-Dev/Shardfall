@@ -3291,7 +3291,7 @@ function owCoatNews(p) {
 }
 /* ---------- crafting online (MP-05-05): the game's own crafting panel and repair button; the server checks, rolls and keeps
    everything (craft { k: 'start' | 'made' | 'repaired' | 'stop' }), the page shows the task bar, the log lines and the sounds ---------- */
-const OW_CRAFT_UI = new Set(['ccat', 'crec', 'cback', 'cmat', 'cn', 'cmark']);
+const OW_CRAFT_UI = new Set(['ccat', 'crec', 'cback', 'cmat', 'csec', 'cn', 'cmark', 'cwf', 'cwfav']);   // the crafting window's own pages (CRAFT-14a: src/craft-ui.js)
 function owCraftAct(a, d) {
   if (P.ghost) return log('Ghosts cannot craft.', '#ffb070');
   if (a === 'cmake') { const r = CUI && SF.RECIPE[CUI.rid]; if (!r) return; const o = { op: 'make', rid: r.id, n: Math.max(1, Math.min(20, +d.n || 1)), mark: !!P.cx.mark }; if (r.prim && CUI.mat) o.mat = CUI.mat; if (r.sec && CUI.sec) o.sec = CUI.sec; owSend('craft', o); return; }
