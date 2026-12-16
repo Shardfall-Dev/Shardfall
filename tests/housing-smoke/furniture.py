@@ -31,7 +31,7 @@ with sync_playwright() as p:
         for (let fr = 0; fr < F.BY[id].facings.length; fr++) if (!S.fnSprite(id, fr)) bad.push('art ' + id + ' ' + fr); }
       const ch = { name: 'Joiner', skills: { carpentry: 900 }, pack: { items: [SF.newItem('pine', 10), SF.newItem('knife', 1)], ver: 0 } };
       const plan = SF.craftPlan(ch, ch.pack, SF.RECIPE.fn_chair, null, null), res = SF.craftAttempt(ch, ch.pack, plan, () => 0, null, {});
-      return { n: F.LIST.length, ids: F.LIST.map(r => r[0]), bad, made: SF.count(ch.pack, 'fn_chair'), nosell: SF.ITEMS.fn_bed.nosell }; }""")
+      return { n: F.LIST.length, ids: F.LIST.map(r => SF.ITEMS[r[0]].icon || r[0]), bad, made: SF.count(ch.pack, 'fn_chair'), nosell: SF.ITEMS.fn_bed.nosell }; }""")
     import re, json
     rects = json.loads(re.search(r'const BAG_ICONS = (\{.*?\});\n', open(f, encoding='utf-8').read()).group(1))['rect']
     r['bad'] += ['icon ' + i for i in r['ids'] if i not in rects]; del r['ids']
@@ -90,7 +90,7 @@ with sync_playwright() as p:
     check(r2.get('bed') == r['bed'] and r2.get('total') == r['total'] and r2.get('shown') == r['total'], 'after a reload every piece stands again with its facing and spot', [r, r2])
     # SBX-1b: home crafting stations
     r = pg.evaluate("""() => { const S = __SF, P = S.P, SF = S.SF, F = SF.FURN, h = S.HO.list[0], out = {};
-      out.shops = S.SHOPS.smith.includes('fn_forge') && S.SHOPS.smith.includes('fn_anvil') && S.SHOPS.apothecary.includes('fn_alchemy') && (S.SHOPS.workshop || []).includes('fn_workbench');
+      out.shops = S.SHOPS.smith.includes('fn_forge') && S.SHOPS.smith.includes('fn_anvil') && S.SHOPS.apothecary.includes('fn_alchemy') && (S.SHOPS.workshop || []).includes('fn_workbench') && (S.SHOPS.tailor || []).includes('fn_spinwheel') && (S.SHOPS.tailor || []).includes('fn_loom');
       out.kinds = F.STATIONS.map(id => F.stationOf(id)).join(',');
       S.HO.signFor = h.id; P.x = h.x + 1.2; P.y = h.y + 2.6; const fo = SF.newItem('fn_forge', 1); SF.addItem(P.pack, fo); S.hoDown(fo.uid);
       P.x = h.x + 2.4; P.y = h.y + 2.6; const an = SF.newItem('fn_anvil', 1); SF.addItem(P.pack, an); S.hoDown(an.uid);
@@ -105,7 +105,7 @@ with sync_playwright() as p:
       const ch = { name: 'Smith', skills: { blacksmithy: 1000 }, pack: { items: [SF.newItem('ironbar', 10), SF.newItem('tongs', 1)], ver: 0 } };
       const plan = SF.craftPlan(ch, ch.pack, SF.RECIPE.fn_anvil, null, null), res = SF.craftAttempt(ch, ch.pack, plan, () => 0, null, {}); out.made = SF.count(ch.pack, 'fn_anvil'); out.at = SF.RECIPE.fn_anvil.station;
       return out; }""")
-    check(r['shops'] and r['kinds'] == 'forge,anvil,bench,still,fire', 'five home stations; smiths, carpenters and apothecaries sell them', r)
+    check(r['shops'] and r['kinds'] == 'forge,anvil,bench,still,fire,spin,loom', 'seven home stations (CRAFT-06: spinning wheel and loom); smiths, carpenters, apothecaries and tailors sell them', r)
     check(r['st'] == 'anvil,forge' and r['inside'] and 'Your forge and anvil' in r['title'], 'a locked-down forge and anvil are your smithy while you stand inside', r)
     check(r.get('outside') is None, 'a home station never works through the wall', r)
     check(r['theirs'] is None and r['why'] == 'Only the owner, co-owners and friends of this house may work there.' and r['back'], "someone else's house station is refused with the reason", r)

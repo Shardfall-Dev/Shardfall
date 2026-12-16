@@ -303,7 +303,9 @@
      "outfitter",
      "provisioner"
     ],
-    "recipe": [],
+    "recipe": [
+     "bedroll"
+    ],
     "usedBy": []
    },
    {
@@ -314,7 +316,9 @@
     "soldBy": [
      "tailor"
     ],
-    "recipe": [],
+    "recipe": [
+     "dye_tub"
+    ],
     "usedBy": []
    },
    {
