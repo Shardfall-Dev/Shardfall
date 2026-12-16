@@ -34888,6 +34888,8 @@ craftDetail = r => ['Crafting', cwDetail(r)]; PANELS.craft = cwPanel;
        (a Steam Deck at Handheld size gets the one-pane window here, cwIsWide) */
     if (VH < 520 || winSaved('craft')) return;   // a window the player moved stays where they put it; a landscape phone: ui-shell's own phone placement already keeps the HUD clear
     const r = el.getBoundingClientRect(), rm = cwRoom();
+    const pf = $('#me') && $('#me').getBoundingClientRect();   // upright phone: a tall window, centred, must not reach up over the player frame
+    if (pf && pf.width && r.width > rm.lim - rm.x && r.left < pf.right && r.top < pf.bottom + 4) { const t = Math.round(pf.bottom + 6), room = VH - SAFE.b - 4 - t; if (r.height <= room) el.style.top = t + 'px'; else { el.style.top = t + 'px'; el.style.maxHeight = Math.max(180, room / uiScale()) + 'px'; } return; }
     if (r.width <= rm.lim - rm.x && (r.left < rm.x || r.right > rm.lim)) el.style.left = Math.round(Math.max(rm.x, Math.min(r.left, rm.lim - r.width))) + 'px';
   }; }
 PANEL_MAXH.craft = 620;

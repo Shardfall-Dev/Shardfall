@@ -64,7 +64,7 @@ test('legacy tools: no refill, fine tools read 300, buy-back by uses / maxu (CR-
 });
 
 test('stored-item check: legacy fine tools pass, over-full or bad material fail', () => {
-  const ok = (props: any) => R.checkStoredItem({ item_def: 'tongs', qty: 1, container: 'pack', props });
+  const ok = (props: any) => R.checkStoredItem({ item_def: 'tongs', qty: 1, container: 'pack', slot: null, props });
   assert.equal(ok({ uses: 300, fine: 1 }), null);
   assert.equal(ok({ uses: 250, maxu: 300, fine: 1 }), null);
   assert.equal(ok({ uses: 120 }), 'bad uses');
