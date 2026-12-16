@@ -9,9 +9,6 @@
 name: Ops probe and restore drill
 
 on:
-  push:   # TEMPORARY: first run from the launch-lead branch; removed before the PR
-    branches: [claude/project-thread-f9skyd]
-    paths: ['.github/workflows/ops-probe.yml', 'server/deploy/ops-probe.sh']
   workflow_dispatch:
     inputs:
       target:
@@ -82,6 +79,8 @@ jobs:
           mkdir -p reports
           npm run -s db:drill -- --out "$RUNNER_TEMP/drill" 2>&1 | tee reports/drill.txt
           for d in "$RUNNER_TEMP"/drill/*/; do cp "$d/manifest.json" "reports/drill-manifest-$(basename "$d").json"; done
+          # the log keeps the evidence too (artifacts expire): row counts per table and the realm audit, no row data
+          jq -c '.fingerprint | {tables: (.tables // {} | map_values(.rows? // .)), realms}' reports/drill-manifest-*.json | cut -c1-6000
           echo "Restore drill ($TARGET): $(tail -1 reports/drill.txt)" >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v4
         if: always()
