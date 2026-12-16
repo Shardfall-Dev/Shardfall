@@ -950,13 +950,13 @@ test('SBX-1a: furniture is crafted by Carpentry (and Tailoring, Tinkering), is t
   for (const [id] of F.LIST) {
     const d = SF.ITEMS[id], r = SF.RECIPE[id]; assert.ok(d && d.trade && d.nosell && d.cat === 'furniture', id);
     assert.ok(r && r.out === id && (r.station === 'bench' || (F.stationOf(id) && r.station === 'anvil' && r.skill === 'blacksmithy')) && ['carpentry', 'tailoring', 'tinkering', 'blacksmithy'].includes(r.skill), id + ' recipe');   // SBX-1b: the smith makes the forge and anvil at an anvil
-    for (const k of Object.keys(r.inputs)) assert.ok(SF.ITEMS[k], id + ' input ' + k);
+    for (const ln of SF.recipeLines(r)) assert.ok(ln.form === 'log' || SF.ITEMS[ln.item], id + ' input ' + (ln.item || ln.form));
     assert.equal(H.downRefusal({ role: 'owner', inside: true, plan: 'cottage_timber', used: { down: 0, secure: 0 }, it: { id, qty: 1 }, def: d }), null, id + ' locks down');
   }
   assert.ok(F.LIST.filter((r: any) => r[3] === 'carpentry').length >= 15, 'mostly Carpentry');
   const ch = { name: 'Joiner', skills: { carpentry: 900 }, pack: { items: [SF.newItem('pine', 20), SF.newItem('knife', 1)], ver: 0 } } as any;
   const plan = SF.craftPlan(ch, ch.pack, SF.RECIPE.fn_chair, null, null); assert.ok(plan.ok, plan.reason);
-  const res = SF.craftAttempt(ch, ch.pack, plan, () => 0, null, {}); assert.ok(res.success); assert.equal(SF.count(ch.pack, 'fn_chair'), 1); assert.equal(SF.count(ch.pack, 'pine'), 16);
+  const res = SF.craftAttempt(ch, ch.pack, plan, () => 0, null, {}); assert.ok(res.success); assert.equal(SF.count(ch.pack, 'fn_chair'), 1); assert.equal(SF.count(ch.pack, 'pine'), 16);   // CRAFT-07: the chair is wood-primary, pine by default
   // turning cycles through the facings; nudging keeps clear of the walls
   const chair = { id: 'fn_chair', qty: 1 } as any; assert.equal(F.facing(chair), 0); assert.equal(F.turned(chair), 1); chair.fr = 3; assert.equal(F.turned(chair), 0);
   assert.equal(F.turned({ id: 'fn_stool', qty: 1 }), 0, 'a stool looks the same every way');
@@ -999,7 +999,7 @@ test('SBX-1a: the owner turns and nudges a locked-down piece; those inside see i
 test('SBX-1b: five pieces are home stations, sold by keepers, dearer to buy than their materials', () => {
   const F = SF.FURN; assert.equal(F.STATIONS.map((id: string) => F.stationOf(id)).join(), 'forge,anvil,bench,still,fire');
   for (const id of F.STATIONS) {
-    const r = SF.RECIPE[id], mats = Object.entries(r.inputs).reduce((t: number, [k, q]: any) => t + (SF.PRICES[k] || 0) * q, 0);
+    const r = SF.RECIPE[id], mats = SF.recipeLines(r).reduce((t: number, l: any) => t + (SF.PRICES[l.item || 'pine'] || 0) * l.qty, 0);   // CRAFT-07: a log line is pine at the plain price
     assert.ok(SF.PRICES[id] > mats, id + ' costs more to buy than to make'); assert.ok(SF.ITEMS[id].nosell, id + ' is never sold to a merchant');
     assert.ok(Object.values(ECO.shops).some((l: any) => l.includes(id)), id + ' is sold online');
   }

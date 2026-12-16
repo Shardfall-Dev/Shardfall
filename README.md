@@ -210,6 +210,10 @@ Progress saves to the browser's local storage. If a save cannot be read, the sta
 - `tests/gm-smoke/clips.py` — gear graphics beyond idle (Stage 6b) in Chrome: every weapon, armour set, clip, direction and body through the real renderer; art gaps graded against `tests/gm-smoke/clips_baseline.json`: `python3 tests/gm-smoke/clips.py Shardfall_v0.131.html [chrome] [--shots DIR] [--update-baseline]`
 - `tests/los-smoke/run.py` — line of sight in Chrome through real mouse, touch and key events at desktop and phone sizes: a held spell (at a creature and at the ground), a bow shot, the Attack button's aim assist and the Q target cycle are refused behind a wall and work in the open, with the wall both placed by the test and a real building wall found in the world: `python3 tests/los-smoke/run.py Shardfall_v0.120.html`
 
+## vNEXT — Carpentry: 46 new housing goods and a choice of wood (CRAFT-07)
+
+Carpenters, tailors and tinkerers can make 46 more pieces for a home: wardrobes, a linen press, chest of drawers, weapon and bow racks, six market stalls, signposts and a notice board, planters and troughs, lanterns, banners and more (75 pieces in all). Every Carpentry piece made of logs takes any wood you can work, keeps it ("Oak bookcase"), can come out Exceptional, and turns and nudges in a house like the rest. They draw with the town's existing paintings for now; the dedicated wood paintings are a Blender kit waiting to be rendered. Rules: `src/furniture.js`; notes: `docs/design/FURNITURE.md` (CRAFT-07).
+
 ## vNEXT — Every crafted product can be Exceptional (CRAFT-03)
 
 - Crafting Master Plan V2.0 stage CRAFT-03 (`docs/design/CRAFTING_QUALITY_ARCHITECTURE.md`): one quality profile per product (`SF.QPROFILE`, `SF.qualityOf` in `src/rules.js`). All 240 recipes can now come out exceptional at GM skill, capped per profile (gear and garments 45 %, heal/combat consumables and scrolls 30 %, refined goods 15 %); raw resources have no quality.

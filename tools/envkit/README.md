@@ -55,6 +55,11 @@ Same commands with `--kit inn-v1` (a few seconds); the hanging chandeliers and l
 The embed is `src/envkit-art-inn.js`. Pieces of kind `hang` are outlined like props but cast no ground shadow (they hang from the ceiling;
 the anchor is the floor point under them).
 
+## Furniture kit (furniture-v1)
+
+`--kit furniture-v1` (about 1 min at 32 samples): 13 wooden housing-goods paintings in all seven woods, ids `fw_<painting>_<wood>` (CRAFT-07, `docs/design/FURNITURE.md`).
+The embed is `src/envkit-art-furniture.js`; `SF.FURN.woodArt` picks the painting for a piece's wood.
+
 ## Camera and scale contract
 
 Yaw 45°, elevation 30°, orthographic. One tile = 1 m. Screen X = (x − y)·32, screen Y = (x + y)·16 − z·39.19, so 1 m across

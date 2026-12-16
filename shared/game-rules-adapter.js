@@ -104,6 +104,7 @@ function makeApi(SF) {
     const p = row.props && typeof row.props === 'object' ? row.props : null;   // CRAFT-03: the shape of quality, mark and uses
     if (p) {
       if (p.quality !== undefined && !Object.prototype.hasOwnProperty.call(SF.QUALITY_SET, p.quality)) return 'bad quality';
+      if (p.material !== undefined && d.furn && !(typeof p.material === 'string' && Object.prototype.hasOwnProperty.call(SF.WOOD, p.material))) return 'bad material';   // CRAFT-07: furniture is made of a wood
       if (p.maker !== undefined && (typeof p.maker !== 'string' || !p.maker || p.maker.length > 40)) return 'bad maker';
       if (p.maxu !== undefined && !(Number.isFinite(p.maxu) && p.maxu >= 1 && p.maxu <= 1000)) return 'bad uses';
       if (SF.WORK_TOOLS[row.item_def] && p.uses !== undefined && !(Number.isFinite(p.uses) && p.uses >= 0 && p.uses <= (p.maxu || SF.TOOL_USES))) return 'bad uses';
