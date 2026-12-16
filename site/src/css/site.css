@@ -98,6 +98,20 @@ td{padding:.55em .8em;border-bottom:1px solid #c9b88b;vertical-align:top}
 tbody tr:nth-child(even) td{background:#00000008}
 td.num{text-align:right;font-variant-numeric:tabular-nums}
 @media (max-width:760px){.tablewrap{box-shadow:inset -14px 0 10px -12px #0006}}
+/* site.js fits wide tables: compact first, then one card per row with each cell under its column's name */
+table.t-compact{font-size:14.5px;line-height:1.35}
+table.t-compact th{white-space:normal;letter-spacing:.05em;padding:.5em .45em}
+table.t-compact td{padding:.45em .45em}
+table.t-stack,table.t-stack tbody,table.t-stack tr,table.t-stack td{display:block;width:auto}
+table.t-stack thead{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+table.t-stack tr{border-bottom:2px solid #c9b88b;padding:.45em 0}
+table.t-stack tbody tr:nth-child(even) td{background:none}
+table.t-stack tbody tr:nth-child(even){background:#00000008}
+table.t-stack td{border:0;padding:.15em .8em .15em calc(min(38%,11em) + 1.2em);position:relative;text-align:left;min-height:1.4em}
+table.t-stack td::before{content:attr(data-label);position:absolute;left:.8em;width:min(38%,11em);font:700 11.5px/1.9 var(--display);letter-spacing:.08em;text-transform:uppercase;color:var(--ink-soft,#5a4a2e)}
+table.t-stack td:first-child{padding-left:.8em;font-size:1.08em}
+table.t-stack td:first-child::before{display:none}
+table.t-stack td:empty{display:none}
 
 /* status badges: shape plus word, never colour alone */
 .badges{display:flex;flex-wrap:wrap;gap:6px;margin:.2em 0 1em}
