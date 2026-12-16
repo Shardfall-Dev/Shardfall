@@ -30322,13 +30322,12 @@ const ON_AUTH_MSG = { cancelled: 'Sign-in was cancelled.', link_expired: 'That l
   open_in_same_browser: 'If you were confirming your email, it is confirmed — sign in below. Password reset links must be opened in the browser where you asked for them.', link_invalid: 'That link is not valid any more.' };
 
 /* online only (owner, 2026-12-16: "once public server is up - no more singleplayer"): a realm started with ONLINE_ONLY=true
-   (production, fly.production.toml) says so in /api/config, and the title then offers Play Online only. GitHub Pages, file://
-   and realms without the flag keep both modes (tests, trailer capture, staging). */
+   (production, fly.production.toml) serves this page with the header `Server-Timing: sf-online-only` (and says so in
+   /api/config), and the title then offers Play Online only. Read from the page's own response, so nothing is fetched and
+   the offline buttons never flash. GitHub Pages, file:// and realms without the flag keep both modes (tests, trailer, staging). */
 let ON_ONLY = false;
 function onProbeMode() {
-  if (!/^https?:$/.test(location.protocol) || /\.github\.io$/.test(location.hostname)) return;
-  fetch('/api/config', { credentials: 'same-origin', headers: { accept: 'application/json' } }).then(r => r.ok ? r.json() : null)
-    .then(j => { if (j && j.onlineOnly === true && !ON_ONLY) { ON_ONLY = true; if (CCD.screen === 'home') ccRender(); } }).catch(() => { });
+  try { const n = performance.getEntriesByType('navigation')[0]; ON_ONLY = !!(n && n.serverTiming && n.serverTiming.some(t => t.name === 'sf-online-only')); } catch (e) { }
 }
 
 /* ---- entering online play ---- */

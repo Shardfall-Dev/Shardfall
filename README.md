@@ -217,7 +217,7 @@ Progress saves to the browser's local storage. If a save cannot be read, the sta
 Owner, 2026-12-16: easy sign-up, and no single-player once the public realm is up (`docs/STANDING_DECISIONS.md`).
 
 - **Discord sign-in** beside Google (and Apple): `OAUTH_DISCORD_ENABLED` plus the Discord provider in Supabase Auth; the button shows only when both are on. Linking, unlinking and re-authentication work as for Google. Setup in `docs/server/DEPLOYMENT.md` §2b.
-- **Online only**: a realm with `ONLINE_ONLY=true` says so in `/api/config`, and the title then offers Play Online only (no offline game, no offline note). Production sets it in `fly.production.toml`, so it starts with the public launch; staging, GitHub Pages and local runs keep both modes. Test `tests/server/unit/online-only.test.ts`.
+- **Online only**: a realm with `ONLINE_ONLY=true` serves the page with `Server-Timing: sf-online-only` (and says so in `/api/config`), and the title then offers Play Online only (no offline game, no offline note). Production sets it in `fly.production.toml`, so it starts with the public launch; staging, GitHub Pages and local runs keep both modes. Test `tests/server/unit/online-only.test.ts`.
 
 ## vNEXT — One crafting window with search, favourites and the outcome side by side (CRAFT-14a)
 
