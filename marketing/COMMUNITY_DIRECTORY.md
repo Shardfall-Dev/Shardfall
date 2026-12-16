@@ -16,6 +16,9 @@ Ground rules for every community, ours or theirs:
 
 ## Part 1: The official Discord (to create, owner decision M1)
 
+The full plan, bots, costs and the owner's setup guide are in [DISCORD.md](DISCORD.md); the server itself is data in
+`tools/discord/server.json`. This part is the short version.
+
 ### Channels
 
 | Category | Channel | Who can post | Purpose |

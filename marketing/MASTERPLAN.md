@@ -15,6 +15,7 @@ store, no player numbers (see [FEATURE_TRUTH.md](FEATURE_TRUTH.md)).
 | [FEATURE_TRUTH.md](FEATURE_TRUTH.md) | Every claim we may make: implemented, experimental or planned, with proof. Read first. |
 | [BRAND_GUIDELINES.md](BRAND_GUIDELINES.md) | Name, logo, colours, type, voice, words to use and avoid, legal lines. |
 | [CONTENT_CALENDAR.md](CONTENT_CALENDAR.md) | The Christmas launch window, day by day, per platform. |
+| [DISCORD.md](DISCORD.md) | The official Discord: channels, roles, rules, bots (€0), launch plan, and the owner's setup guide (script-built). |
 | [COMMUNITY_DIRECTORY.md](COMMUNITY_DIRECTORY.md) | Our own Discord plan and the outside communities (subreddits, Discords, forums) with their rules. |
 | [CREATOR_OUTREACH.md](CREATOR_OUTREACH.md) | Creators to approach, public business contacts, draft invitations. Nothing sent without approval. |
 | [PRESS_KIT.md](PRESS_KIT.md) | Descriptions, facts sheet, screenshots, trailers, logos, contact. |
