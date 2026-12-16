@@ -1,0 +1,40 @@
+# Launch PL-03-01: a free watch on the hosted realms (docs/launch/LAUNCH_TRACKER.md). Every 10 minutes from GitHub:
+#  - https://<realm>/api/health and /api/ready, public and token-free (3 tries, 10 s each)
+#  - with the repository secret FLY_WATCH_TOKEN (a read-only Fly token: fly tokens create readonly), Fly's own metrics:
+#    shared-CPU quota balance draining while throttled, and memory nearly full
+# A failure opens one issue labelled realm-alert per realm (and posts to the Discord webhook OPS_ALERT_WEBHOOK if set); the
+# issue is commented and closed when the realm is well again. No environment: production's approval click would block a
+# schedule, and nothing here needs a production secret.
+# Realms: repository variable WATCH_REALMS = "name=https://host,name=https://host" (default: the test realm on fly.dev).
+name: Realm watch
+
+on:
+  push:   # TEMPORARY: first run from the launch-lead branch; removed before merge
+    branches: [claude/project-thread-f9skyd-ops]
+    paths: ['.github/workflows/realm-watch.yml', 'server/deploy/realm-watch.sh']
+  schedule:
+    - cron: '*/10 * * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+concurrency:
+  group: realm-watch
+  cancel-in-progress: false
+
+jobs:
+  watch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    env:
+      WATCH_REALMS: ${{ vars.WATCH_REALMS || 'anniabreen-test=https://anniabreen-test.fly.dev' }}
+      FLY_WATCH_TOKEN: ${{ secrets.FLY_WATCH_TOKEN }}
+      FLY_ORG: ${{ vars.FLY_ORG || 'personal' }}
+      OPS_ALERT_WEBHOOK: ${{ secrets.OPS_ALERT_WEBHOOK }}
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/checkout@v4
+      - run: server/deploy/realm-watch.sh
