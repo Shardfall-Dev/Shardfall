@@ -2501,7 +2501,12 @@ export class World {
   /* what everyone in the realm sees of a house's lock downs and secure containers: the item kind and where it stands, never an id */
   /* the things event for one character: SBX-1b w: 1 when it may work at the house's crafting stations (the client's craft window) */
   private houseThingsEv(h: House, a: Actor, t = this.houseThingsView(h)) { const F = this.SF && this.SF.FURN, ev: any = { k: 'house', op: 'things', id: h.id, t }; if (F && F.stationUser && F.stationUser(this.roleIn(h, a))) ev.w = 1; return ev; }
-  private houseThingsView(h: House) { const out: { d: string; x: number; y: number; s?: 1; r?: number }[] = []; const F = this.SF.FURN; for (const t of h.store.values()) if (t.st !== 'in') out.push(t.st === 'secure' ? { d: t.it.id, x: hr2(t.x), y: hr2(t.y), s: 1 } : F && F.is(t.it) && F.facing(t.it) ? { d: t.it.id, x: hr2(t.x), y: hr2(t.y), r: F.facing(t.it) } : { d: t.it.id, x: hr2(t.x), y: hr2(t.y) }); return out; }   // SBX-1a: r, a piece of furniture's facing
+  private houseThingsView(h: House) { const out: { d: string; x: number; y: number; s?: 1; r?: number; m?: string }[] = []; const F = this.SF.FURN; for (const t of h.store.values()) if (t.st !== 'in') {
+    if (t.st === 'secure') { out.push({ d: t.it.id, x: hr2(t.x), y: hr2(t.y), s: 1 }); continue; }
+    const o: { d: string; x: number; y: number; r?: number; m?: string } = { d: t.it.id, x: hr2(t.x), y: hr2(t.y) };
+    if (F && F.is(t.it)) { if (F.facing(t.it)) o.r = F.facing(t.it); const m = F.woodOf(t.it); if (m && F.WOODART[t.it.id]) o.m = m; }   // SBX-1a: r, a piece of furniture's facing; CRAFT-07: m, the wood it is drawn in
+    out.push(o);
+  } return out; }
   /* the house items this character changed that the database does not hold yet: every write of the character carries them */
   houseItemWrites(characterId: string): HouseItemWrite[] {
     const out: HouseItemWrite[] = [];

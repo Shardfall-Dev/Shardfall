@@ -216,6 +216,10 @@ Progress saves to the browser's local storage. If a save cannot be read, the sta
 - A tool's material and quality set its maximum uses (iron 100, valorite 200, exceptional ×1.5, mithril exceptional 338) and its weight; nothing else. Crafted tools show their maker.
 - Old tools keep the uses they have (never refilled); work-order fine tools count 300 and now sell in proportion to the uses left (CR-QA-005).
 
+## vNEXT — Carpentry: 46 new housing goods and a choice of wood (CRAFT-07)
+
+Carpenters, tailors and tinkerers can make 46 more pieces for a home: wardrobes, a linen press, chest of drawers, weapon and bow racks, six market stalls, signposts and a notice board, planters and troughs, lanterns, banners and more (75 pieces in all). Every Carpentry piece made of logs takes any wood you can work, keeps it ("Oak bookcase"), can come out Exceptional, and turns and nudges in a house like the rest. They draw with the town's existing paintings for now; the dedicated wood paintings are a Blender kit waiting to be rendered. Rules: `src/furniture.js`; notes: `docs/design/FURNITURE.md` (CRAFT-07).
+
 ## vNEXT — Every crafted product can be Exceptional (CRAFT-03)
 
 - Crafting Master Plan V2.0 stage CRAFT-03 (`docs/design/CRAFTING_QUALITY_ARCHITECTURE.md`): one quality profile per product (`SF.QPROFILE`, `SF.qualityOf` in `src/rules.js`). All 240 recipes can now come out exceptional at GM skill, capped per profile (gear and garments 45 %, heal/combat consumables and scrolls 30 %, refined goods 15 %); raw resources have no quality.

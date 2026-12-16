@@ -868,6 +868,7 @@ SF.craftOutputs = (ch, plan, exceptional, opt, sim) => {
     if (!plan.quality) return [mk(r.out, r.qty, null)];
     const x = { creatorId: ch.id || ch.pid || ch.name, creatorName: ch.name, origin: 'crafted' };
     if (exceptional) x.quality = 'exceptional'; if (marked) x.maker = ch.name;
+    if (d.furn && r.prim === 'wood' && m) x.material = m;   // CRAFT-07: a piece of furniture keeps the wood it was made of
     if (SF.WORK_TOOLS && SF.WORK_TOOLS[r.out]) {   // CRAFT-04: material head, uses from material × quality, weight from the material
       const T = SF.TOOL_DEF[r.out]; if (T && T.kind && m) { x.material = m; const M = SF.MAT[m]; if (M && M.mass !== 1) x.kgMul = M.mass; }
       x.maxu = SF.toolMaxFor(r.out, x.material, exceptional ? 'exceptional' : 'normal'); x.uses = x.maxu; }

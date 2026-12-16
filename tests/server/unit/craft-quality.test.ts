@@ -78,3 +78,31 @@ test('the stored-item check knows the quality shape, old rows pass', () => {
   assert.equal(R.checkStoredItem({ item_def: 'pickaxe', qty: 1, container: 'pack', slot: null, props: { uses: 140 } }), 'bad uses');
   assert.equal(R.checkStoredItem({ item_def: 'pickaxe', qty: 1, container: 'pack', slot: null, props: { uses: 50 } }), null);
 });
+
+/* CRAFT-07: the housing-goods catalogue. Wooden pieces are wood-primary: any wood, kept on the item, named for it, checked at load. */
+test('CRAFT-07: a carpenter picks the wood of a piece of furniture; it is kept, named, gated and checked', () => {
+  const F = SF.FURN; assert.ok(F.LIST.length >= 70, 'the catalogue has grown: ' + F.LIST.length);
+  const wooden = F.LIST.filter((r: any[]) => F.BY[r[0]].wood); assert.ok(wooden.length >= 50, 'many pieces are wood-primary: ' + wooden.length);
+  for (const [id] of F.LIST) { const r = SF.RECIPE[id], d = SF.ITEMS[id]; assert.ok(r && d && d.cat === 'furniture' && d.nosell, id);
+    for (const ln of SF.recipeLines(r)) assert.ok(ln.form === 'log' || SF.ITEMS[ln.item], id + ' line ' + (ln.item || ln.form)); }
+  const bookcase = SF.RECIPE.fn_bookcase; assert.equal(bookcase.prim, 'wood');
+  const pack = () => ({ items: [SF.newItem('log_oak', 20), SF.newItem('pine', 20), SF.newItem('knife', 1)], ver: 0 });
+  // oak is worked from Carpentry 65: a 50 carpenter makes the pine bookcase, not the oak one
+  const mid = gm('carpentry'); mid.skills.carpentry.v = 600;
+  assert.ok(SF.craftPlan(mid, pack(), bookcase, 'pine').ok); assert.match(SF.craftPlan(mid, pack(), bookcase, 'oak').reason, /needs Carpentry 65/);
+  const ch = gm('carpentry'), pk = pack(), plan = SF.craftPlan(ch, pk, bookcase, 'oak'); assert.ok(plan.ok, plan.reason);
+  assert.equal(plan.lines.map((l: any) => l.id).join(), 'log_oak');
+  const res = SF.craftAttempt(ch, pk, plan, () => 0, null, {}); assert.ok(res.success);
+  const it = pk.items.find((i: any) => i.id === 'fn_bookcase'); assert.equal(it.material, 'oak'); assert.equal(SF.itemName(it), 'Oak bookcase');
+  assert.equal(SF.count(pk, 'log_oak'), 20 - bookcase.lines[0].qty);
+  assert.equal(SF.itemName({ id: 'fn_bookcase', qty: 1 }), 'Bookcase', 'an old piece with no wood keeps its name');
+  const row = (props: any) => ({ item_def: 'fn_bookcase', qty: 1, container: 'house', slot: null, props });
+  assert.equal(R.checkStoredItem(row({ material: 'oak', quality: 'exceptional', fr: 1 })), null);
+  assert.equal(R.checkStoredItem(row({ material: 'iron' })), 'bad material'); assert.equal(R.checkStoredItem(row({ material: 7 })), 'bad material');
+  // the wood a piece is drawn in: its painting is fw_<painting>_<wood>; no wood, or a piece with no painting, draws the stand-in
+  assert.equal(F.woodArt('fn_wardrobe', 'oak', 0).join(), 'fw_wardrobe_oak,0'); assert.equal(F.woodArt('fn_wardrobe', 'oak', 1).join(), 'fw_wardrobe_oak,1');
+  assert.equal(F.woodArt('fn_wardrobe', null, 0), null); assert.equal(F.woodArt('fn_wardrobe', 'iron', 0), null); assert.equal(F.woodArt('fn_bed', 'oak', 0), null);
+  assert.equal(F.woodOf({ id: 'fn_wardrobe', material: 'yew' }), 'yew'); assert.equal(F.woodOf({ id: 'fn_wardrobe', material: 'iron' }), null);
+  // metal and cloth pieces take no wood
+  assert.equal(SF.RECIPE.fn_brazier.prim, undefined); assert.equal(SF.RECIPE.fn_curtain.prim, undefined);
+});
