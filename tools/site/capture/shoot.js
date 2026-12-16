@@ -27,10 +27,13 @@ async function one(s, cfg) {
     if (s.hour !== undefined) await c.hour(s.hour);
     if (s.zoom) await c.zoom(s.zoom);
     await c.settle(s.settle || 40, 50);                                  // lets crowds, lights and sprites reach a natural state
-    for (const m of s.spawn || []) await c.spawn(m.type, m.dx, m.dy, m);
+    for (const m of s.spawn || []) { const r = await c.spawn(m.type, m.dx, m.dy, m); await c.eval(id => { (window.__sp = window.__sp || []).push(id); }, r && r.id); }   // window.__sp[i]: ids of the creatures placed, for staging expressions
     if (s.war) await c.war(true);
+    if (s.pieces) await c.eval(v => { window.__HOUSE_PIECES = v; }, s.pieces);   // furniture list for stage/house.js: [id, dx, dy, turns]
+    if (s.postFile) { const r = await c.eval(fs.readFileSync(path.join(__dirname, 'stage', s.postFile), 'utf8')); if (!r || r.error) throw new Error(s.id + ' staging: ' + JSON.stringify(r)); }
     for (const e of s.post || []) await c.eval(e);                       // after spawns (open a window, set a pose)
-    await c.settle(s.after || 30, 50);
+    if (s.waitFor) for (let i = 0; i < 300 && !(await c.eval(s.waitFor)); i++) await c.step();   // e.g. a spell is held and ready
+    await c.settle(s.after === undefined ? 30 : s.after, 50);
     for (const e of s.post2 || []) await c.eval(e);                      // second beat (release a held spell, loose an arrow)
     for (let i = 0; i < (s.frames || 0); i++) await c.step();
     if (s.hud) await c.eval(([log, hint]) => { const st = document.createElement('style'); st.textContent = (log ? '#log{display:none !important}' : '') + (hint ? '' : '#gph{display:none !important}'); document.head.appendChild(st); }, [!s.keeplog, !!s.keephint]);   // the welcome text and the keyboard hint are not part of a shot (the gamepad shot keeps its hint)   // the new-character welcome text is not a shot

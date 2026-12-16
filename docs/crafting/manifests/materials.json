@@ -1,0 +1,373 @@
+{
+ "note": "Generated. Current material tables (src/rules.js SF.METALS/SF.WOODS, src/equipment.js EQ.HIDES/EQ.FIXED).",
+ "materials": {
+  "metals": [
+   {
+    "id": "iron",
+    "n": "Iron",
+    "mineGate": 0,
+    "smithGate": 0,
+    "dur": 1,
+    "mass": 1,
+    "armor": {
+     "wt": 1,
+     "prot": 1,
+     "dur": 1,
+     "val": 1
+    },
+    "orePrice": 4,
+    "ingotPrice": 16
+   },
+   {
+    "id": "dull_copper",
+    "n": "Dull Copper",
+    "mineGate": 65,
+    "smithGate": 40,
+    "dur": 1.15,
+    "mass": 1,
+    "armor": {
+     "wt": 1,
+     "prot": 1.02,
+     "dur": 1.1,
+     "val": 1.2
+    },
+    "orePrice": 4,
+    "ingotPrice": 16
+   },
+   {
+    "id": "shadow_iron",
+    "n": "Shadow Iron",
+    "mineGate": 70,
+    "smithGate": 45,
+    "dur": 1.25,
+    "mass": 1.08,
+    "armor": {
+     "wt": 1.05,
+     "prot": 1.05,
+     "dur": 1.25,
+     "val": 1.4
+    },
+    "orePrice": 4,
+    "ingotPrice": 16
+   },
+   {
+    "id": "copper",
+    "n": "Copper",
+    "mineGate": 75,
+    "smithGate": 50,
+    "dur": 1.1,
+    "mass": 0.9,
+    "armor": {
+     "wt": 0.95,
+     "prot": 1.08,
+     "dur": 1.05,
+     "val": 1.5
+    },
+    "orePrice": 4,
+    "ingotPrice": 16
+   },
+   {
+    "id": "bronze",
+    "n": "Bronze",
+    "mineGate": 80,
+    "smithGate": 60,
+    "dur": 1.3,
+    "mass": 1.05,
+    "armor": {
+     "wt": 0.98,
+     "prot": 1.12,
+     "dur": 1.2,
+     "val": 1.8
+    },
+    "orePrice": 4,
+    "ingotPrice": 16
+   },
+   {
+    "id": "golden",
+    "n": "Golden",
+    "mineGate": 85,
+    "smithGate": 65,
+    "dur": 1.05,
+    "mass": 0.8,
+    "armor": {
+     "wt": 1.3,
+     "prot": 1.1,
+     "dur": 0.9,
+     "val": 2.5
+    },
+    "orePrice": 4,
+    "ingotPrice": 16
+   },
+   {
+    "id": "agapite",
+    "n": "Agapite",
+    "mineGate": 90,
+    "smithGate": 75,
+    "dur": 1.35,
+    "mass": 1,
+    "armor": {
+     "wt": 0.9,
+     "prot": 1.18,
+     "dur": 1.25,
+     "val": 3
+    },
+    "orePrice": 4,
+    "ingotPrice": 16
+   },
+   {
+    "id": "verite",
+    "n": "Verite",
+    "mineGate": 95,
+    "smithGate": 85,
+    "dur": 1.2,
+    "mass": 0.82,
+    "armor": {
+     "wt": 0.88,
+     "prot": 1.24,
+     "dur": 1.35,
+     "val": 3.5
+    },
+    "orePrice": 4,
+    "ingotPrice": 16
+   },
+   {
+    "id": "valorite",
+    "n": "Valorite",
+    "mineGate": 99,
+    "smithGate": 95,
+    "dur": 1.45,
+    "mass": 0.95,
+    "armor": {
+     "wt": 1.1,
+     "prot": 1.32,
+     "dur": 1.5,
+     "val": 4.5
+    },
+    "orePrice": 4,
+    "ingotPrice": 16
+   },
+   {
+    "id": "mithril",
+    "n": "Mithril",
+    "mineGate": 100,
+    "smithGate": 98,
+    "dur": 1.3,
+    "mass": 0.45,
+    "armor": {
+     "wt": 0.45,
+     "prot": 1.22,
+     "dur": 1.3,
+     "val": 6
+    },
+    "orePrice": 4,
+    "ingotPrice": 16
+   }
+  ],
+  "woods": [
+   {
+    "id": "pine",
+    "n": "Common Wood (Pine)",
+    "fellGate": 0,
+    "workGate": 0,
+    "dur": 1,
+    "mass": 1,
+    "logPrice": 3
+   },
+   {
+    "id": "oak",
+    "n": "Oak",
+    "fellGate": 65,
+    "workGate": 65,
+    "dur": 1.25,
+    "mass": 1.08,
+    "logPrice": 3
+   },
+   {
+    "id": "ash",
+    "n": "Ash",
+    "fellGate": 80,
+    "workGate": 75,
+    "dur": 1.1,
+    "mass": 0.88,
+    "logPrice": 3
+   },
+   {
+    "id": "yew",
+    "n": "Yew",
+    "fellGate": 95,
+    "workGate": 85,
+    "dur": 1.3,
+    "mass": 0.98,
+    "logPrice": 3
+   },
+   {
+    "id": "heartwood",
+    "n": "Heartwood",
+    "fellGate": 100,
+    "workGate": 95,
+    "dur": 1.45,
+    "mass": 1.08,
+    "logPrice": 3
+   },
+   {
+    "id": "bloodwood",
+    "n": "Bloodwood",
+    "fellGate": 100,
+    "workGate": 95,
+    "dur": 1.35,
+    "mass": 0.95,
+    "logPrice": 3
+   },
+   {
+    "id": "frostwood",
+    "n": "Frostwood",
+    "fellGate": 100,
+    "workGate": 95,
+    "dur": 1.15,
+    "mass": 0.78,
+    "logPrice": 3
+   }
+  ],
+  "hides": [
+   {
+    "id": "regular",
+    "n": "Regular",
+    "item": "hide",
+    "gate": 0,
+    "wt": 1,
+    "prot": 1,
+    "dur": 1,
+    "val": 1,
+    "col": "#9a6a40",
+    "price": 4
+   },
+   {
+    "id": "thick",
+    "n": "Thick",
+    "item": "hide_thick",
+    "gate": 30,
+    "wt": 1.1,
+    "prot": 1.06,
+    "dur": 1.15,
+    "val": 1.3,
+    "col": "#6e4a2c",
+    "price": 5
+   },
+   {
+    "id": "wolf",
+    "n": "Wolf",
+    "item": "hide_wolf",
+    "gate": 40,
+    "wt": 0.92,
+    "prot": 1.05,
+    "dur": 1.05,
+    "val": 1.4,
+    "col": "#8c8a80",
+    "res": {
+     "cold": 0.05
+    },
+    "price": 6
+   },
+   {
+    "id": "spined",
+    "n": "Spined",
+    "item": "hide_spined",
+    "gate": 55,
+    "wt": 0.95,
+    "prot": 1.12,
+    "dur": 1.1,
+    "val": 1.8,
+    "col": "#5a7a4a",
+    "res": {
+     "poison": 0.05
+    },
+    "price": 7
+   },
+   {
+    "id": "horned",
+    "n": "Horned",
+    "item": "hide_horned",
+    "gate": 65,
+    "wt": 1,
+    "prot": 1.18,
+    "dur": 1.2,
+    "val": 2.3,
+    "col": "#a0603a",
+    "res": {
+     "fire": 0.05
+    },
+    "price": 9
+   },
+   {
+    "id": "troll",
+    "n": "Troll",
+    "item": "hide_troll",
+    "gate": 70,
+    "wt": 1.15,
+    "prot": 1.2,
+    "dur": 1.35,
+    "val": 2.6,
+    "col": "#5e6e52",
+    "price": 10
+   },
+   {
+    "id": "barbed",
+    "n": "Barbed",
+    "item": "hide_barbed",
+    "gate": 80,
+    "wt": 1,
+    "prot": 1.24,
+    "dur": 1.25,
+    "val": 3.2,
+    "col": "#6a3a5a",
+    "res": {
+     "energy": 0.05
+    },
+    "price": 13
+   },
+   {
+    "id": "dragon",
+    "n": "Dragon",
+    "item": "hide_dragon",
+    "gate": 95,
+    "wt": 0.85,
+    "prot": 1.35,
+    "dur": 1.5,
+    "val": 6,
+    "col": "#8a2a22",
+    "res": {
+     "fire": 0.1
+    },
+    "rare": true,
+    "price": 24
+   }
+  ],
+  "fixed": {
+   "cloth": {
+    "n": "Cloth",
+    "wt": 1,
+    "prot": 1,
+    "dur": 1,
+    "val": 1,
+    "col": "#c8bca0"
+   },
+   "bone": {
+    "n": "Bone",
+    "wt": 1,
+    "prot": 1,
+    "dur": 1,
+    "val": 1,
+    "col": "#e0d6bc"
+   },
+   "dragonscale": {
+    "n": "Dragon scale",
+    "wt": 1,
+    "prot": 1,
+    "dur": 1,
+    "val": 1,
+    "col": "#9a2c24",
+    "rare": true
+   }
+  }
+ }
+}

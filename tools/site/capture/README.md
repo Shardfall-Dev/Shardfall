@@ -26,11 +26,14 @@ node tools/site/capture/atlas_data.js /tmp/atlas && python3 tools/site/atlas.py 
   the training island hidden unless `--with-quay`, lettering and cartouche layered on top, `atlas-hotspots.json` for the clickable page.
   No geography is invented or moved.
 
-## Not captured in this pass (STATUS.json)
+## Round 2 (v0.311): the shots that waited
 
-- Spell and archery shots (`combat-mage-cast`, `combat-archery`): **retake after the spells PR (#547) lands.** The recipes are kept; on #547's
-  build the staged cast and draw did not show the new effects, so nothing was shot. Re-shoot from main once #547 is in.
-- Red murderer and banner war (`law-red-encounter`, `banner-war-standard`): need two real online clients (docker stack in `tools/trailer/online/`);
-  never GM-spawned stand-ins presented as players.
-- Player house (`house-furnished`): no one-call staging hook for a placed house yet.
-- Gardens: the Gazebo and Lyre gardens are kept out of frame until the v0.310 train (#544 with #532) lands.
+- `combat-mage-cast`, `combat-archery`: retaken on v0.311 (the new spell effects and bow draw). Staging that matters: the spell must be in the
+  spellbook with its reagents, the release must target the spawned creature (`window.__sp[0]`), and `waitFor` holds until the spell is prepared.
+- `house-furnished`: `stage/house.js` (a `postFile` page expression) buys nothing and spends nothing: it grants a deed and furniture, then raises
+  the house with the game's own housing code (`hoPlace`, `hoDown`), as `tests/housing-smoke/furniture.py` does.
+- `law-red-encounter`, `banner-war-standard`: `online_shots.py`, two real accounts on the docker stack (`tools/trailer/online/srv.sh up`; it needs
+  `dockerd &` first and `npm ci`). Staged and recorded as such: Greenhand ended in the database, five murder counts written to the character row,
+  start positions written before entry; both banner characters really swore at their stones (the Pact one then waits out the 5-minute linger).
+  Online characters wear the starter kit and the server clock sets the hour (these were shot at night).
+- Gardens: the Gazebo and Lyre gardens are in the v0.310 train; none is in frame.

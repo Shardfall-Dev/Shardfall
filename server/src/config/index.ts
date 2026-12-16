@@ -12,6 +12,7 @@ export interface Config {
   allowedOrigins: Set<string>;          // exact origins allowed to call the API and open the WebSocket
   databaseUrl: string; databaseSsl: false | { rejectUnauthorized: boolean };
   authUrl: string;                      // Supabase Auth base, e.g. https://<ref>.supabase.co/auth/v1 (local: http://127.0.0.1:54321/auth/v1)
+  authSecretKey: string | null;   // sb_secret_ key: lets the server forward the player's address (Sb-Forwarded-For)
   authAnonKey: string;                  // Supabase publishable / anon key (public by design; sent as the apikey header)
   authServiceKey: string | null;        // Supabase secret / service_role key — account deletion only; server side only
   sessionKey: Buffer;                   // 32 bytes: AES-256-GCM key for provider tokens and PKCE verifiers at rest
@@ -70,6 +71,8 @@ export function loadConfig(e: NodeJS.ProcessEnv = process.env): Config {
   const sslMode = (e.DATABASE_SSL || (local ? 'off' : 'verify')).toLowerCase();
   const databaseSsl = sslMode === 'off' ? false : { rejectUnauthorized: sslMode !== 'no-verify' };
   const H = 3600_000;
+  const authSecretKey = (e.SUPABASE_SECRET_KEY || '').trim() || null;
+  if (authSecretKey && !authSecretKey.startsWith('sb_secret_')) throw new Error('SUPABASE_SECRET_KEY must be a new secret key (sb_secret_…, Project Settings → API Keys); the legacy service_role key cannot forward addresses');
   const originSecret = (e.CF_ORIGIN_SECRET || '').trim() || null;
   if (originSecret && originSecret.length < 24) throw new Error('CF_ORIGIN_SECRET must be at least 24 characters (a password-manager generated string)');
   if (originSecret && e.TRUST_PROXY && !/^\d+$/.test(e.TRUST_PROXY)) throw new Error('CF_ORIGIN_SECRET needs TRUST_PROXY as a hop count (Fly.io: 1)');
@@ -89,6 +92,7 @@ export function loadConfig(e: NodeJS.ProcessEnv = process.env): Config {
     env, host: e.HOST || (env === 'production' ? '0.0.0.0' : '127.0.0.1'), port: num(e.PORT, 8787, 1, 65535, 'PORT'),
     publicUrl, allowedOrigins: origins, databaseUrl, databaseSsl,
     authUrl: authUrl.replace(/\/+$/, ''), authAnonKey, authServiceKey: e.SUPABASE_SERVICE_ROLE_KEY || null, sessionKey,
+    authSecretKey,   // SUPABASE_SECRET_KEY (optional): forwards each player's address to Supabase Auth (auth/supabase.ts)
     cookieSecure, cookiePrefix: cookieSecure ? '__Host-' : '',
     sessionTtlMs: num(e.SESSION_TTL_HOURS, 720, 1, 24 * 90, 'SESSION_TTL_HOURS') * H,
     sessionIdleMs: num(e.SESSION_IDLE_HOURS, 168, 1, 24 * 90, 'SESSION_IDLE_HOURS') * H,

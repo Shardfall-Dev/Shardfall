@@ -82,7 +82,7 @@ export class Characters {
             built.template, built.startingTown, built.boundShrine, built.hp, built.stam, built.mana, JSON.stringify(built.position), JSON.stringify(built.hotbar), JSON.stringify(built.rulesVersion), creationKey]);
         const id = ins.rows[0].id;
         for (const it of built.items) {
-          const bad = this.rules.checkStoredItem({ item_def: it.item_def, qty: it.qty, container: it.container, slot: it.slot });
+          const bad = this.rules.checkStoredItem({ item_def: it.item_def, qty: it.qty, container: it.container, slot: it.slot, props: it.props });
           if (bad) throw new Error(`starter item ${it.item_def} failed its check: ${bad}`);
           await c.query('insert into game.items (character_id, container, slot, position, item_def, qty, props) values ($1,$2,$3,$4,$5,$6,$7)', [id, it.container, it.slot, it.position, it.item_def, it.qty, JSON.stringify(it.props)]);
         }

@@ -127,7 +127,7 @@ W.fitting = (o, c) => { const out = [], left = new Map(o.lines.map(l => [l.i, o.
 /* the reward tables: one item per complete order, from the order's tier (0 small plain … 4 large, exceptional and of a material);
    a slice of orders steps one tier up. [item id, quantity, extra properties] */
 const tub = col => ['dye_tub', 1, { col, uses: SF.DYE.TUB_USES }], pot = (h, n) => [SF.DYE.POT + h, n || 1];
-const fine = t => [t, 1, { uses: W.TOOL_USES, fine: 1 }];
+const fine = t => [t, 1, { uses: W.TOOL_USES, maxu: W.TOOL_USES, fine: 1 }];   // CRAFT-04: a fine tool knows its maximum (sells pro rata of 300, not 100)
 W.REWARDS = {
   smith: [[fine('tongs'), ['repairkit', 1], ['ingot_dull_copper', 10]],
     [['ingot_dull_copper', 15], ['ingot_shadow_iron', 15], ['ingot_copper', 15], fine('tongs')],
