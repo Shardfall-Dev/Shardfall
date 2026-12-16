@@ -15,6 +15,7 @@ test('config and health', async () => {
   assert.equal(cfg.online, true); assert.equal(cfg.serverAuthoritative, false);
   assert.equal(cfg.providers.google, true, 'google enabled in this server and in the local Supabase Auth fixture');
   assert.equal(cfg.providers.apple, false, 'apple enabled here but not configured in Supabase Auth: hidden');
+  assert.equal(cfg.providers.discord, false, 'discord enabled here but not configured in Supabase Auth: hidden');
   assert.deepEqual((await c.get('/api/session')).json, { authenticated: false });
 });
 
@@ -153,6 +154,7 @@ test('Google / Apple plumbing: start redirects to Supabase Auth with PKCE; callb
   // Supabase Auth itself sends the browser on to Google (nothing is sent to Google with the placeholder fixture credentials)
   const sb = await fetch(loc, { redirect: 'manual' }); assert.equal(sb.status, 302); assert.match(sb.headers.get('location') || '', /^https:\/\/accounts\.google\.com\//);
   assert.equal((await c.get('/api/auth/oauth/apple')).status, 404, 'apple not configured in Supabase Auth → not offered');
+  assert.equal((await c.get('/api/auth/oauth/discord')).status, 404, 'discord not configured in Supabase Auth → not offered');
   assert.equal((await c.get('/api/auth/oauth/github')).status, 404);
   const cancelled = await c.get('/api/auth/callback?error=access_denied&error_description=User+cancelled'); assert.match(cancelled.headers.get('location')!, /auth_error=cancelled/);
   assert.equal(c.cookies.has('sf_flow'), false, 'the flow is spent');

@@ -183,7 +183,10 @@ export async function buildApp(cfg: Config, opts: { db?: Db } = {}): Promise<App
     const build = latestBuild(cfg.repoRoot);
     if (build) {
       const html = path.join(cfg.repoRoot, build);
-      const send = async (_: unknown, reply: any) => reply.type('text/html; charset=utf-8').header('cache-control', 'no-cache').send(fs.createReadStream(html));
+      const send = async (_: unknown, reply: any) => {
+        if (cfg.onlineOnly) reply.header('server-timing', 'sf-online-only');   // ONLINE_ONLY: the title offers Play Online only (src/online.js onProbeMode)
+        return reply.type('text/html; charset=utf-8').header('cache-control', 'no-cache').send(fs.createReadStream(html));
+      };
       app.get('/', send); app.get('/' + build, send);
     }
     for (const sub of ['audio/web', 'music', 'art/blender/hero3d']) {   // hero3d: the 3D player and NPC sheets the page loads beside it (as on GitHub Pages)
