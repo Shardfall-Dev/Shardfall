@@ -113,7 +113,7 @@ def run(pg, tag, phone):
 
     # ---------- crafting: recipe rows and inputs show their outputs' and inputs' tiles; none of the seven is craftable ----------
     makes = pg.evaluate("ids => __SF.SF.RECIPES.filter(r => ids.includes(r.out)).map(r => r.id)", NEW)
-    check(makes in ([], ['heavycrossbow']), f'{tag} crafting: no recipe makes the seven except the heavy crossbow (Bowcraft & Fletching makes it since v0.30)', makes)
+    check(sorted(makes) == sorted(['battleaxe', 'kryss', 'spear', 'mace', 'waraxe', 'heavycrossbow']), f'{tag} crafting: every one of the seven has a player recipe (the heavy crossbow since v0.30, the other six since CRAFT-05a)', makes)
     for st in ['anvil', 'bench']:
         pg.evaluate("st => { const S = __SF; const b = S.STATIONS.find(s => s.k === st); S.P.x = b.x + .5; S.P.y = b.y + 1.5; S.interact(); }", st)
         pg.wait_for_timeout(120)
@@ -122,7 +122,7 @@ def run(pg, tag, phone):
         check(rows and not bad, f'{tag} crafting at the {st}: each recipe row shows its output\'s tile', (len(rows), bad[:3]))
         if rows:
             pg.click(f'#panel .crow[data-r="{rows[0]["r"]}"]'); pg.wait_for_timeout(100)
-            ins = pg.evaluate("() => [...document.querySelectorAll('#panel .pb > .row > .bagico, #panel .pb > .row > .bagglyph')].length")
+            ins = pg.evaluate("() => [...document.querySelectorAll('#panel .pb > .row > .bagico, #panel .pb > .row > .bagglyph, #panel .cwd > .row > .bagico, #panel .cwd > .row > .bagglyph')].length")
             check(ins > 0, f'{tag} crafting detail at the {st}: input lines carry icons', ins)
             pg.screenshot(path=f'{shots}/{tag}-crafting-{st}.png')
         pg.evaluate("() => __SF.ACT.close && __SF.ACT.close()")

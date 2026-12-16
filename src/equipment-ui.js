@@ -69,9 +69,9 @@ function tipLines(it) {
   if (d.dex) L.push(['Dexterity modifier', String(d.dex)]);
   if (d.med) L.push(['Meditation', '−' + Math.round(d.med * 100) + '% mana regeneration']);
   if (it.cond !== undefined && SF.WEARABLE(it.id)) L.push(['Durability', Math.max(0, Math.round(it.cond)) + ' / ' + (it.maxc || 100) + (it.cond <= 0 ? ' · broken' : it.cond < .2 * (it.maxc || 100) ? ' · badly worn' : ''), it.cond <= 0 ? 'bad' : it.cond < .2 * (it.maxc || 100) ? 'warn' : '']);
-  if (d.fam || w) L.push(['Quality', (EQ.QUALITY[it.quality] || EQ.QUALITY.normal).n]);
+  if (d.fam || w || it.quality === 'exceptional') L.push(['Quality', (EQ.QUALITY[it.quality] || EQ.QUALITY.normal).n]);   // CRAFT-03: any product can be exceptional
   if (it.creatorName && (it.quality === 'exceptional' || it.maker)) L.push(['Crafted by', it.creatorName]);
-  if (SF.WORK_TOOLS[it.id] && !d.stack) L.push(['Uses', String(SF.toolUses(it))]);
+  if (SF.WORK_TOOLS[it.id] && !d.stack) L.push(['Uses', SF.toolUses(it) + ' / ' + SF.toolMaxUses(it)]);
   if (it.venom) L.push(['Venom', '×' + it.venom.charges]);
   const v = d.fam ? EQ.value(it) : (SF.PRICES[it.id] || 0) * (it.qty || 1); if (v) L.push(['Estimated value', v + ' gold']);
   if (!d.trade) L.push(['Protected', 'stays with you when you die']);
@@ -93,7 +93,7 @@ function compareLines(it) {
   return h ? `<div class="cmp"><span class="note">vs ${cur ? esc(SF.itemName(cur)) : 'empty ' + EQ.SLOT[d.slot].n.toLowerCase()}:</span>${h}</div>` : '';
 }
 function itemTip(it, o) {
-  o = o || {}; const d = SF.ITEMS[it.id]; const title = (it.qty > 1 ? it.qty + ' × ' : '') + (d && d.fam ? EQ.fullName(it) : SF.itemName(it));
+  o = o || {}; const d = SF.ITEMS[it.id]; const title = (it.qty > 1 ? it.qty + ' × ' : '') + (d && (d.fam || it.quality === 'exceptional') ? EQ.fullName(it) : SF.itemName(it));
   const cls = it.quality === 'exceptional' ? 'q-exc' : d && d.rare ? 'q-rare' : '';
   let h = `<div class="baghead">${bagIcon(it, o.icon || 48)}<span class="tiptitle ${cls}">${esc(title)}</span></div><div class="tipkv">`;
   for (const [k, v, c] of tipLines(it)) h += `<span>${esc(k)}</span><span class="${c || ''}">${esc(v)}</span>`;
@@ -535,7 +535,7 @@ function craftDetail2(r) {
   if (o.omax) h += `<span>Durability</span><span>${o.omax}${ox && ox.omax !== o.omax ? ' (' + ox.omax + ' exceptional)' : ''}</span>`;
   if (d.str) h += `<span>Required Strength</span><span>${d.str}</span>`; if (d.dex) h += `<span>Dexterity</span><span>${d.dex}</span>`; if (d.med) h += `<span>Meditation</span><span>−${Math.round(d.med * 100)}%</span>`;
   h += `<span>Time</span><span>${SF.craftTime(r)} s each</span></div>`;
-  if (p.quality && p.sk >= 100) h += `<div class="row"><span class="nm">Maker's mark on exceptional pieces</span>${btn('cmark', P.cx.mark ? 'On' : 'Off', {}, P.cx.mark ? 'ac' : '')}</div>`;
+  if (p.quality && p.sk >= 100 && SF.QPROFILE[p.qp].mark) h += `<div class="row"><span class="nm">Maker's mark on exceptional pieces</span>${btn('cmark', P.cx.mark ? 'On' : 'Off', {}, P.cx.mark ? 'ac' : '')}</div>`;
   h += '<p class="note">A batch stops if you move, take damage, cancel or run short. Up to 20 attempts.</p>';
   return ['Crafting', h];
 }

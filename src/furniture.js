@@ -47,6 +47,60 @@ F.LIST = [
   ['fn_dress_form', 'Dress form', 6, 'tailoring', 45, 65, { cloth: 3, pine: 2 }, [['td_dress_form']]],
   ['fn_candelabra', 'Candelabra', 5, 'tinkering', 40, 60, { ironbar: 2, ironshard: 2 }, [['td_candelabra']]],
   ['fn_mirror', 'Standing mirror', 8, 'tinkering', 60, 80, { ironbar: 2, pine: 3 }, B('kp_mirror')],
+  /* CRAFT-07: the housing-goods catalogue. Art: stand-ins from the town kit's own paintings until the dedicated pieces are rendered
+     (tools/envkit/furniture_pack.py, docs/design/FURNITURE.md "CRAFT-07"); each piece below says the painting it borrows. */
+  // seating and tables
+  ['fn_bench_garden', 'Garden bench', 7, 'carpentry', 12, 27, { pine: 5 }, B('td_bench_wood')],
+  ['fn_armchair', 'Fireside armchair', 10, 'carpentry', 42, 62, { pine: 6, cloth: 3 }, [['td_inn_settle_e'], ['td_inn_settle_e', 1]]],
+  ['fn_table_trestle', 'Trestle table', 12, 'carpentry', 28, 48, { pine: 8 }, B('td_inn_table_long')],
+  ['fn_high_seat', 'High-backed seat', 18, 'carpentry', 75, 92, { pine: 14, cloth: 4, ironshard: 4 }, B('kp_throne')],
+  // storage
+  ['fn_wardrobe', 'Tall wardrobe', 18, 'carpentry', 48, 68, { pine: 11 }, B('kp_bookcase')],
+  ['fn_linen_press', 'Linen press', 14, 'carpentry', 42, 62, { pine: 8, cloth: 2 }, B('td_shelf_cloth')],
+  ['fn_apothecary_shelf', 'Apothecary shelf', 12, 'carpentry', 45, 65, { pine: 8, vial: 2 }, B('td_shelf_potions')],
+  ['fn_dresser', 'Chest of drawers', 12, 'carpentry', 32, 52, { pine: 7 }, B('int_counter')],
+  ['fn_strongbox', 'Iron-bound strongbox', 12, 'carpentry', 40, 60, { pine: 6, ironbar: 2 }, B('int_strongbox')],
+  ['fn_cask_rack', 'Cask rack', 16, 'carpentry', 38, 58, { pine: 10, ironshard: 2 }, B('td_cask_rack')],
+  ['fn_firewood', 'Firewood stack', 8, 'carpentry', 0, 12, { pine: 4 }, [['td_firewood']]],
+  ['fn_fish_crates', 'Fish crates', 8, 'carpentry', 8, 23, { pine: 5 }, [['td_fish_crates']]],
+  ['fn_handcart', 'Handcart', 20, 'carpentry', 55, 75, { pine: 12, ironshard: 4 }, B('td_handcart')],
+  ['fn_sacks', 'Grain sacks', 6, 'tailoring', 10, 28, { cloth: 5 }, [['td_sacks']]],
+  // display furniture and shop counters
+  ['fn_weapon_rack', 'Weapon rack', 14, 'carpentry', 35, 55, { pine: 8, ironshard: 2 }, B('td_weapon_rack')],
+  ['fn_polearm_rack', 'Polearm rack', 14, 'carpentry', 40, 60, { pine: 9, ironshard: 2 }, B('td_polearm_rack')],
+  ['fn_bow_rack', 'Bow rack', 10, 'carpentry', 35, 55, { pine: 7 }, B('td_bow_rack')],
+  ['fn_shield_display', 'Shield display', 10, 'carpentry', 38, 58, { pine: 7, ironshard: 2 }, B('td_shield_display')],
+  ['fn_armour_stand', 'Armour stand', 12, 'carpentry', 45, 65, { pine: 7, cloth: 2 }, B('td_armor_leather')],
+  ['fn_jewel_table', "Jeweller's display table", 12, 'carpentry', 55, 75, { pine: 9, cloth: 2 }, B('td_jewel_table')],
+  ['fn_instrument_stand', 'Instrument stand', 8, 'carpentry', 40, 60, { pine: 6 }, B('td_instruments')],
+  ['fn_butcher_block', "Butcher's block", 20, 'carpentry', 25, 45, { pine: 10, ironshard: 2 }, B('td_butcher_block')],
+  ['fn_stall_bread', 'Bread stall', 24, 'carpentry', 45, 65, { pine: 12, cloth: 4 }, B('td_stall_bread')],
+  ['fn_stall_produce', 'Produce stall', 24, 'carpentry', 45, 65, { pine: 12, cloth: 4 }, B('td_stall_produce')],
+  ['fn_stall_fish', 'Fishmonger stall', 24, 'carpentry', 45, 65, { pine: 12, cloth: 4 }, B('td_stall_fish')],
+  ['fn_stall_meat', 'Butcher stall', 24, 'carpentry', 48, 68, { pine: 12, cloth: 4 }, B('td_stall_meat')],
+  ['fn_stall_cloth', 'Cloth stall', 24, 'carpentry', 50, 70, { pine: 12, cloth: 6 }, B('td_stall_cloth')],
+  ['fn_stall_pottery', 'Pottery stall', 24, 'carpentry', 50, 70, { pine: 12, cloth: 4 }, B('td_stall_pottery')],
+  // signs
+  ['fn_signpost', 'Signpost', 8, 'carpentry', 8, 23, { pine: 4 }, B('td_signpost')],
+  ['fn_hanging_sign', 'Hanging shop sign', 6, 'carpentry', 30, 50, { pine: 4, ironshard: 2 }, B('int_signpost')],
+  ['fn_notice_board', 'Notice board', 12, 'carpentry', 25, 45, { pine: 8, ironshard: 1 }, B('td_notice_board')],
+  // decorative wood and garden
+  ['fn_planter', 'Planter box', 10, 'carpentry', 10, 25, { pine: 5 }, B('td_planter_box')],
+  ['fn_flowerpots', 'Flower pots', 6, 'carpentry', 5, 20, { pine: 3 }, [['td_flowerpots']]],
+  ['fn_trough', 'Water trough', 14, 'carpentry', 12, 27, { pine: 7 }, B('td_trough')],
+  ['fn_herb_rack', 'Herb drying rack', 8, 'carpentry', 20, 40, { pine: 5 }, B('td_herb_rack')],
+  ['fn_hide_frame', 'Hide stretching frame', 10, 'carpentry', 22, 42, { pine: 6 }, B('td_hide_rack')],
+  ['fn_hitching_rail', 'Hitching rail', 10, 'carpentry', 12, 27, { pine: 6 }, B('td_hitching_rail')],
+  ['fn_cart_wheel', 'Cart wheel', 8, 'carpentry', 30, 50, { pine: 4, ironshard: 2 }, [['td_cart_wheel']]],
+  ['fn_dummy', 'Training dummy', 14, 'carpentry', 20, 40, { pine: 8, cloth: 2 }, [['int_dummy']]],
+  // light and cloth hangings (tinkering and tailoring)
+  ['fn_lantern_stand', 'Standing lantern', 6, 'tinkering', 25, 45, { ironbar: 2, ironshard: 1 }, [['td_lantern']]],
+  ['fn_lantern_double', 'Double lantern post', 9, 'tinkering', 40, 60, { ironbar: 3, ironshard: 2 }, [['td_lantern_double']]],
+  ['fn_torch_post', 'Torch post', 8, 'tinkering', 20, 40, { ironbar: 2, pine: 2 }, [['td_torch_post']]],
+  ['fn_brazier', 'Iron brazier', 12, 'tinkering', 35, 55, { ironbar: 3 }, [['td_brazier']]],
+  ['fn_curtain', 'Heavy curtain', 5, 'tailoring', 35, 55, { cloth: 8 }, B('kp_curtain')],
+  ['fn_banner_blue', 'Blue house banner', 4, 'tailoring', 30, 50, { cloth: 6, pine: 1 }, [['td_banner_blue']]],
+  ['fn_banner_red', 'Red house banner', 4, 'tailoring', 30, 50, { cloth: 6, pine: 1 }, [['td_banner_red']]],
   /* SBX-1b: home crafting stations. opts.station: the kind of crafting station it is once locked down in a house (game.js STATIONS,
      server craft.ts stationFor), for the house's owner, co-owners and friends only (F.stationUser); opts.at: where it is made (the
      forge and anvil at an anvil with a forge alongside, as smiths make everything else); opts.price: what a keeper asks for it (the
@@ -60,12 +114,32 @@ const TOOL = { carpentry: 'knife', tailoring: 'sewkit', tinkering: 'tongs', blac
 F.BY = {};
 for (const [id, n, kg, skill, min, diff, inputs, facings, o] of F.LIST) {
   const opts = o || {}, price = opts.price || Math.round(Object.entries(inputs).reduce((a, [k, q]) => a + (SF.PRICES[k] || 2) * q, 0) * 1.5 + diff);
-  F.BY[id] = { id, n, skill, facings, flat: !!opts.flat, anchor: opts.anchor || null, station: opts.station || null };
+  F.BY[id] = { id, n, skill, facings, flat: !!opts.flat, anchor: opts.anchor || null, station: opts.station || null, wood: false };
   SF.ITEMS[id] = { id, n, kg, cat: 'furniture', furn: true, trade: true, nosell: true };
   SF.PRICES[id] = price;   // what the piece is worth (a vendor's owner sets the real price); merchants never buy it (nosell)
-  SF.RECIPES.push({ id, name: n, out: id, qty: 1, skill, min, diff, station: opts.at || 'bench', tool: TOOL[skill], cat: F.CAT, inputs: Object.assign({}, inputs) });
+  const r = { id, name: n, out: id, qty: 1, skill, min, diff, station: opts.at || 'bench', tool: TOOL[skill], cat: F.CAT, inputs: Object.assign({}, inputs) };
+  /* CRAFT-07: a piece a carpenter makes of logs is wood-primary like a bow or a shield: any wood the carpenter can work (its working
+     gate raises the skill the piece needs), kept on the item as its material, named for it ("Oak bookcase"). The other lines stay items. */
+  if (skill === 'carpentry' && inputs.pine) {
+    r.prim = 'wood'; r.defMat = 'pine'; delete r.inputs;
+    r.lines = [{ form: 'log', qty: inputs.pine }].concat(Object.entries(inputs).filter(([k]) => k !== 'pine').map(([item, qty]) => ({ item, qty })));
+    Object.assign(SF.ITEMS[id], { prim: 'wood', base: n.toLowerCase() });
+    F.BY[id].wood = true;
+  }
+  SF.RECIPES.push(r);
 }
 if (typeof SF.reindexRecipes === 'function') SF.reindexRecipes(); else SF.RECIPE && F.LIST.forEach(r => { SF.RECIPE[r[0]] = SF.RECIPES.find(x => x.id === r[0]); });
+
+/* CRAFT-07: the wood a piece is made of draws in that wood once its painting is rendered (tools/envkit/kit_blender.py --kit furniture-v1:
+   fw_<painting>_<wood>); until then, or for a wood or piece with no painting, the stand-in's own painting is drawn. A piece's wood is
+   the item's own prop `material`. WOODART: piece id → the fw_ painting it takes; a market stall takes the stall for all six. */
+F.WOODART = { fn_wardrobe: 'wardrobe', fn_linen_press: 'linen_press', fn_dresser: 'dresser', fn_table_trestle: 'trestle', fn_armchair: 'armchair',
+  fn_weapon_rack: 'weapon_rack', fn_notice_board: 'notice_board', fn_signpost: 'signpost', fn_planter: 'planter', fn_trough: 'trough',
+  fn_firewood: 'firewood', fn_bookcase: 'bookcase_tall', fn_stall_bread: 'stall', fn_stall_produce: 'stall', fn_stall_fish: 'stall',
+  fn_stall_meat: 'stall', fn_stall_cloth: 'stall', fn_stall_pottery: 'stall' };
+F.woodOf = it => { const m = it && it.material; return typeof m === 'string' && Object.prototype.hasOwnProperty.call(SF.WOOD, m) ? m : null; };
+/* the wood painting for a piece made of a wood and a facing: [art id, mirrored], or null (the stand-in is drawn) */
+F.woodArt = (id, mat, fr) => { const w = F.WOODART[id]; if (!w || !mat || !Object.prototype.hasOwnProperty.call(SF.WOOD, mat)) return null; const a = F.art(id, fr); return ['fw_' + w + '_' + mat, a ? a[1] : 0]; };
 
 F.is = it => !!(it && F.BY[it.id]);
 /* a piece's facing: its prop fr, a whole number below its facings' count, else 0 */

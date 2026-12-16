@@ -12,7 +12,7 @@ export interface RulesApi {
   nameKey(name: string): string;
   validateCreation(payload: unknown): CreationResult;
   buildCharacter(value: any): BuiltCharacter;
-  checkStoredItem(row: { item_def: string; qty: number; container: string; slot: string | null }): string | null;
+  checkStoredItem(row: { item_def: string; qty: number; container: string; slot: string | null; props?: Record<string, unknown> | null }): string | null;
   creationOptions(): Record<string, unknown>;
   characterFromRows(row: any, items: any[]): any;
   itemName(id: string): string; townName(id: string): string; title(ch: any): string;

@@ -2771,7 +2771,130 @@ PASS3 = {
               'kp_gilt_mirror': (lambda: ludo_prop('keep_mirror', 2.1, 0), 120, 200, 60, 150, 'prop')},
   'hollowdeep-v1': {'hd_crusher': (lambda: ludo_prop('hollow_crusher', 1.3, 0), 140, 140, 70, 100, 'prop')},
 }
-EXTRA_KITS = {'bell-v1': kit_bell_v1, 'hollowdeep-v1': kit_hollowdeep_v1, 'keep-v1': kit_keep_v1, 'crypt-v1': kit_crypt_v1, 'tithe-v1': kit_tithe_v1, 'inn-v1': kit_inn_v1}
+# ---------------------------------------------------------------- Furniture kit (furniture-v1): CRAFT-07 housing goods in every wood
+# Twelve wooden pieces, each rendered in the seven woods of SF.WOODS (pine, oak, ash, yew, heartwood, bloodwood, frostwood): ids
+# fw_<piece>_<wood>. One facing each; the game mirrors it for the second (src/furniture.js B()). Helpers prefixed fw_; no Ludo, no masks.
+# docs/design/FURNITURE.md "CRAFT-07" says which SF.FURN pieces take which painting.
+FW_WOODS = {'pine': '#e2c486', 'oak': '#8c5c32', 'ash': '#bcb69c', 'yew': '#9c4c2c', 'heartwood': '#8c5cbc', 'bloodwood': '#7c2024', 'frostwood': '#9cd2f2'}
+def fw_shade(h, k):
+    h = h.lstrip('#'); c = [min(255, max(0, int(int(h[i:i + 2], 16) * k))) for i in (0, 2, 4)]; return '#%02x%02x%02x' % tuple(c)
+def fw_mat(): return mat_color('fw_wood', rough=0.82, noise=0.35)
+def fw_iron(): return mat_color('fw_iron', rough=0.55, noise=0.25)
+def fw_cloth(): return mat_color('fw_cloth', rough=0.95, noise=0.3)
+class FW:
+    def __init__(s, wood, seed):
+        s.rnd = random.Random(seed); s.m = fw_mat(); s.base = FW_WOODS[wood]
+    def w(s, x0, y0, z0, x1, y1, z1, k=1.0, bevel=0.012): return box(x0, y0, z0, x1, y1, z1, hexcol(fw_shade(s.base, k), 0.05, s.rnd), mat=s.m, bevel=bevel)
+    def iron(s, x0, y0, z0, x1, y1, z1): return box(x0, y0, z0, x1, y1, z1, hexcol('#2c2a2a'), mat=fw_iron())
+    def cloth(s, x0, y0, z0, x1, y1, z1, col): return box(x0, y0, z0, x1, y1, z1, hexcol(col, 0.05, s.rnd), mat=fw_cloth(), bevel=0.02)
+    def post(s, x, y, z0, z1, r=0.035, k=0.85): return cyl(x, y, z0, z1, r, hexcol(fw_shade(s.base, k), 0.05, s.rnd), mat=s.m, seg=8)
+
+def fw_cabinet(wood, seed, w, d, h, doors, press=False):
+    """a tall carcase on feet with a cornice and a plinth; doors with iron pulls (a wardrobe), or open linen shelves (a press)"""
+    f = FW(wood, seed); hx, hy = w / 2, d / 2
+    for sx in (-1, 1):
+        for sy in (-1, 1): f.w(sx * (hx - .05) - .04, sy * (hy - .05) - .04, 0, sx * (hx - .05) + .04, sy * (hy - .05) + .04, .1, .75)
+    f.w(-hx, -hy, .1, hx, hy, h - .08, .95, 0.01); f.w(-hx - .03, -hy - .03, h - .08, hx + .03, hy + .03, h, 1.1); f.w(-hx - .02, -hy - .02, .1, hx + .02, hy + .02, .16, .8)
+    if press:
+        for i in range(3):
+            z = .26 + i * (h - .5) / 3; f.w(-hx + .04, hy - .02, z, hx - .04, hy + .005, z + .03, 1.12)
+            f.cloth(-hx + .08, hy - .17, z + .03, hx - .08, hy - .03, z + .14 + f.rnd.random() * .05, ['#d8d0b8', '#b9c4d8', '#c8b9a0'][i])
+    else:
+        step = w / doors
+        for i in range(doors):
+            x0 = -hx + i * step + .02; f.w(x0, hy, .22, x0 + step - .04, hy + .025, h - .14, 1.08)
+            f.w(x0 + .06, hy + .025, .3, x0 + step - .1, hy + .035, h - .22, .9, 0)
+            px = x0 + (step - .04 if i % 2 == 0 else 0) + (-.05 if i % 2 == 0 else .05); f.iron(px - .012, hy + .03, h * .5 - .04, px + .012, hy + .05, h * .5 + .04)
+    return f
+
+def fw_wardrobe(wood): fw_cabinet(wood, 71, .92, .52, 1.92, 2)
+def fw_linen_press(wood): fw_cabinet(wood, 72, .84, .5, 1.5, 2, press=True)
+def fw_dresser(wood):
+    f = FW(wood, 73)
+    for sx in (-1, 1):
+        for sy in (-1, 1): f.w(sx * .4 - .04, sy * .2 - .04, 0, sx * .4 + .04, sy * .2 + .04, .12, .75)
+    f.w(-.46, -.25, .12, .46, .25, .92, .95, .01); f.w(-.5, -.28, .92, .5, .28, .98, 1.1)
+    for i in range(3):
+        z = .16 + i * .25; f.w(-.42, .25, z, .42, .27, z + .22, 1.06, 0); f.iron(-.04, .27, z + .09, .04, .295, z + .13)
+    return f
+def fw_trestle(wood):
+    f = FW(wood, 74); f.w(-.9, -.36, .72, .9, .36, .78, 1.1)
+    for sx in (-.62, .62):
+        f.w(sx - .04, -.3, 0, sx + .04, .3, .06, .8); f.w(sx - .035, -.035, .06, sx + .035, .035, .72, .85)
+    f.w(-.62, -.02, .3, .62, .02, .34, .8)
+    return f
+def fw_armchair(wood):
+    f = FW(wood, 75)
+    for sx in (-1, 1):
+        for sy in (-1, 1): f.w(sx * .26 - .035, sy * .26 - .035, 0, sx * .26 + .035, sy * .26 + .035, .26, .8)
+    f.w(-.3, -.3, .26, .3, .3, .32, 1.0); f.cloth(-.27, -.27, .32, .27, .27, .42, '#8a2f2a')
+    f.w(-.3, -.32, .32, .3, -.26, .96, 1.0); f.cloth(-.25, -.26, .46, .25, -.18, .9, '#8a2f2a')
+    for sx in (-1, 1): f.w(sx * .3 - .03 - (0 if sx > 0 else .0), -.3, .32, sx * .3 + .03, .3, .56, .95); f.w(sx * .3 - .04, -.3, .56, sx * .3 + .04, .3, .6, 1.1)
+    return f
+def fw_weapon_rack(wood):
+    f = FW(wood, 76)
+    for sx in (-1, 1): f.w(sx * .52 - .04, -.12, 0, sx * .52 + .04, .12, 1.5, .85); f.w(sx * .52 - .04, -.2, 0, sx * .52 + .04, .2, .05, .8)
+    f.w(-.5, -.03, .5, .5, .03, .56, 1.0); f.w(-.5, -.03, 1.1, .5, .03, 1.16, 1.0)
+    for i, x in enumerate((-.32, -.05, .22)):
+        f.iron(x - .015, -.015, .56, x + .015, .015, 1.28); f.iron(x - .07, -.02, 1.28, x + .07, .02, 1.3); f.w(x - .02, -.02, 1.3, x + .02, .02, 1.42, .7)
+    return f
+def fw_notice_board(wood):
+    f = FW(wood, 77)
+    for sx in (-1, 1): f.w(sx * .55 - .04, -.04, 0, sx * .55 + .04, .04, 1.7, .85)
+    f.w(-.6, -.05, 1.0, .6, .05, 1.62, 1.0); f.w(-.54, .05, 1.06, .54, .06, 1.56, .78, 0)
+    for i, (x, z) in enumerate(((-.36, 1.3), (-.04, 1.18), (.3, 1.34), (.22, 1.14))):
+        f.cloth(x - .1, .06, z - .08, x + .1, .075, z + .1, ['#e8dcc0', '#d9ca9e', '#cfd8c0', '#e0c8b0'][i])
+    f.w(-.64, -.06, 1.62, .64, .06, 1.68, 1.12)
+    return f
+def fw_signpost(wood):
+    f = FW(wood, 78); f.w(-.05, -.05, 0, .05, .05, 1.9, .85); f.w(.05, -.03, 1.35, .85, .03, 1.75, 1.05); f.w(.05, -.035, 1.7, .85, .035, 1.75, 1.18)
+    f.iron(.06, -.045, 1.5, .1, .045, 1.56); f.iron(.78, -.045, 1.5, .82, .045, 1.56)
+    return f
+def fw_planter(wood):
+    f = FW(wood, 79); f.w(-.5, -.25, .02, .5, .25, .4, 1.0); f.w(-.46, -.21, .36, .46, .21, .42, .45, 0)
+    for i in range(7):
+        x = -.4 + i * .135; blob(x, f.rnd.uniform(-.1, .1), .5, .1, hexcol(['#5d8c58', '#7ba05a', '#c8745a', '#e0b84a'][i % 4], .08, f.rnd), rnd=f.rnd, sub=1, squash=1.0, jitter=.2)
+    return f
+def fw_trough(wood):
+    f = FW(wood, 80)
+    for sx in (-1, 1): f.w(sx * .75 - .05, -.2, 0, sx * .75 + .05, .2, .42, .8)
+    f.w(-.8, -.25, .26, .8, .25, .32, .9); f.w(-.8, -.26, .3, .8, -.2, .5, 1.0); f.w(-.8, .2, .3, .8, .26, .5, 1.0); f.w(-.8, -.25, .3, -.74, .25, .5, 1.0); f.w(.74, -.25, .3, .8, .25, .5, 1.0)
+    box(-.74, -.2, .44, .74, .2, .45, hexcol('#4a7f92'), mat=mat_color('fw_water', rough=0.2))
+    return f
+def fw_firewood(wood):
+    f = FW(wood, 81)
+    for row in range(4):
+        n = 5 - row
+        for i in range(n):
+            x = (i - (n - 1) / 2) * .17; cyl(x, 0, .09 + row * .15, .09 + row * .15 + .8, .075, hexcol(fw_shade(f.base, .7 + .1 * f.rnd.random()), .05, f.rnd), mat=f.m, seg=8, axis='y')   # logs along y, .8 m long
+    f.w(-.55, -.45, 0, -.5, .45, .55, .8); f.w(.5, -.45, 0, .55, .45, .55, .8)
+    return f
+def fw_stall(wood):
+    f = FW(wood, 82); f.w(-.8, -.35, .62, .8, .35, .72, 1.05); f.w(-.76, -.3, 0, .76, .3, .62, .9, .01)
+    for sx in (-1, 1): f.post(sx * .78, -.32, .72, 2.0)
+    f.cloth(-.84, -.4, 1.9, .84, .45, 1.98, '#b8433a'); f.cloth(-.84, .42, 1.78, .84, .5, 1.92, '#e8dcc0')
+    return f
+def fw_bookcase_tall(wood):
+    f = FW(wood, 83); f.w(-.45, -.18, 0, .45, .18, 1.7, .95, .01)
+    for i in range(5):
+        z = .12 + i * .33; f.w(-.4, -.16, z, .4, .2, z + .03, 1.1)
+        x = -.38
+        while x < .34:
+            w = .05 + f.rnd.random() * .05; h = .17 + f.rnd.random() * .1
+            f.cloth(x, -.12, z + .03, x + w, .12, z + .03 + h, ['#6a2f2a', '#2f4a6a', '#3f5a34', '#7a5a2a', '#4a3a5a'][f.rnd.randrange(5)]); x += w + .005
+    return f
+FW_PIECES = {'wardrobe': (fw_wardrobe, 70, 150, 35, 128), 'linen_press': (fw_linen_press, 70, 130, 35, 110), 'dresser': (fw_dresser, 80, 100, 40, 85),
+             'trestle': (fw_trestle, 110, 90, 55, 70), 'armchair': (fw_armchair, 70, 90, 35, 72), 'weapon_rack': (fw_weapon_rack, 80, 120, 40, 100),
+             'notice_board': (fw_notice_board, 90, 130, 45, 108), 'signpost': (fw_signpost, 100, 150, 25, 128), 'planter': (fw_planter, 90, 70, 45, 52),
+             'trough': (fw_trough, 120, 70, 60, 52), 'firewood': (fw_firewood, 80, 70, 40, 52), 'stall': (fw_stall, 130, 160, 65, 130),
+             'bookcase_tall': (fw_bookcase_tall, 80, 150, 40, 128)}
+def kit_furniture_v1():
+    K = {}
+    for piece, (fn, W, H, ax, ay) in FW_PIECES.items():
+        for wood in FW_WOODS: K[f'fw_{piece}_{wood}'] = ((lambda fn=fn, wood=wood: fn(wood)), W, H, ax, ay, 'prop')
+    return K
+
+EXTRA_KITS = {'bell-v1': kit_bell_v1, 'hollowdeep-v1': kit_hollowdeep_v1, 'keep-v1': kit_keep_v1, 'crypt-v1': kit_crypt_v1, 'tithe-v1': kit_tithe_v1, 'inn-v1': kit_inn_v1, 'furniture-v1': kit_furniture_v1}
 
 # ---------------------------------------------------------------- the kit
 # id: (builder, canvas W, H at 1x, anchor x, y at 1x, kind)    kind: wall (no outline, no ground shadow) | prop | tree | hang (outlined, no ground shadow)

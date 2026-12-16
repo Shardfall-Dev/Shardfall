@@ -54,8 +54,16 @@ sounds follow what the server says.
 
 - Quest hooks: the Quay tutorial's loaned tongs (Mara's anvil) and the smelt / make quest steps; quests are not online.
 - Campfires as cooking stations (Camping is not online).
-- An attempt is told to the page before its write commits (it is not a client request, so MP-02-03's confirmation does not
-  apply); a crash in that moment loses at most that attempt, never anything else.
+
+## Confirmed after commit (CRAFT-19a)
+
+An attempt (or repair) is a change the world tick makes, not a client request, but it is held to MP-02-03 all the same
+(Gateway `taskValue` through `World.valueTask`): it runs only when the character has no change in flight (otherwise it waits a
+tick); while its write is in flight the character's item and counter commands wait; it is confirmed with
+`combat { k: 'saved', what: 'craft' }` once the write commits, or told `'unsaved'` at once and confirmed late after the retry. A
+crash before the commit loses that one attempt: the database still holds the inputs, the tool's use and the skill as they were,
+and neither the piece nor a lockbox's key. Every recipe's outputs (the piece, a lockbox's key, a stack of ammunition or ingots)
+are one write with one journal row. Kill tests: `tests/server/craft-crash.test.ts`.
 
 ## Tests
 

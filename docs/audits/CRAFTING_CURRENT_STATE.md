@@ -95,7 +95,9 @@ core modules only; the extra 30 are furniture and home stations (SBX-1, 30) and 
 Online, a crafting attempt is told to the page before its write commits (`docs/server/CRAFTING.md` line 57: it is a world-tick
 task, not a client request, so MP-02-03's confirm-after-commit does not cover it). By design a crash in that moment loses that one
 attempt (inputs and piece roll back together) and cannot duplicate, because later value commands for the same character wait in
-its write queue. **Not tested here.** CRAFT-19 must prove it with a kill between tell and commit (the conservation harness,
+its write queue. **Not tested here.** (CRAFT-19a has since tested it, `tests/server/craft-crash.test.ts`: no duplicate, no lost
+property; it also found the attempt was never confirmed, a failed write was silent and the piece could be moved before its write
+committed, all fixed there.) CRAFT-19 must prove it with a kill between tell and commit (the conservation harness,
 `npm run test:conservation`, already kills the server with SIGKILL and can be pointed at crafting).
 
 ## 8. Unverified (needs a later stage)
