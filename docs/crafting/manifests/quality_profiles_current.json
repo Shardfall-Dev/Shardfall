@@ -49,16 +49,16 @@
     "quality": 8
    },
    "fitting": {
-    "recipes": 6,
-    "quality": 6
+    "recipes": 8,
+    "quality": 8
    },
    "food": {
     "recipes": 8,
     "quality": 8
    },
    "furniture": {
-    "recipes": 30,
-    "quality": 30
+    "recipes": 76,
+    "quality": 76
    },
    "hide": {
     "recipes": 1,
@@ -97,8 +97,8 @@
     "quality": 17
    },
    "weapon": {
-    "recipes": 38,
-    "quality": 38
+    "recipes": 45,
+    "quality": 45
    }
   }
  }

@@ -1854,82 +1854,86 @@
      "gate": 0,
      "diff": 70,
      "chanceGM": 0.93,
-     "excGM": 0
+     "excGM": 0.15
     },
     {
      "mat": "dull_copper",
      "gate": 40,
      "diff": 70,
      "chanceGM": 0.93,
-     "excGM": 0
+     "excGM": 0.15
     },
     {
      "mat": "shadow_iron",
      "gate": 45,
      "diff": 70,
      "chanceGM": 0.93,
-     "excGM": 0
+     "excGM": 0.15
     },
     {
      "mat": "copper",
      "gate": 50,
      "diff": 70,
      "chanceGM": 0.93,
-     "excGM": 0
+     "excGM": 0.15
     },
     {
      "mat": "bronze",
      "gate": 60,
      "diff": 75,
      "chanceGM": 0.86,
-     "excGM": 0
+     "excGM": 0.15
     },
     {
      "mat": "golden",
      "gate": 65,
      "diff": 80,
      "chanceGM": 0.8,
-     "excGM": 0
+     "excGM": 0.15
     },
     {
      "mat": "agapite",
      "gate": 75,
      "diff": 90,
      "chanceGM": 0.68,
-     "excGM": 0
+     "excGM": 0.15
     },
     {
      "mat": "verite",
      "gate": 85,
      "diff": 100,
      "chanceGM": 0.55,
-     "excGM": 0
+     "excGM": 0.15
     },
     {
      "mat": "valorite",
      "gate": 95,
      "diff": 100,
      "chanceGM": 0.55,
-     "excGM": 0
+     "excGM": 0.15
     },
     {
      "mat": "mithril",
      "gate": 98,
      "diff": 100,
      "chanceGM": 0.55,
-     "excGM": 0
+     "excGM": 0.12
     }
    ],
    "secondary": [],
    "chanceAtMin": 0.32,
    "chanceGM": 0.93,
-   "quality": false,
-   "excGM": 0,
+   "quality": true,
+   "excGM": 0.15,
    "failLossShare": 0.25,
    "seconds": 1.5,
    "toolWear": 1,
    "kg": 0.4,
-   "qualityEffects": null,
+   "qualityEffects": {
+    "durMul": 1.1,
+    "protMul": 1.08,
+    "valMul": 1.5
+   },
    "makersMark": false,
    "creatorRecorded": false,
    "stack": true,
@@ -1983,82 +1987,86 @@
      "gate": 0,
      "diff": 85,
      "chanceGM": 0.74,
-     "excGM": 0
+     "excGM": 0.15
     },
     {
      "mat": "dull_copper",
      "gate": 40,
      "diff": 85,
      "chanceGM": 0.74,
-     "excGM": 0
+     "excGM": 0.15
     },
     {
      "mat": "shadow_iron",
      "gate": 45,
      "diff": 85,
      "chanceGM": 0.74,
-     "excGM": 0
+     "excGM": 0.15
     },
     {
      "mat": "copper",
      "gate": 50,
      "diff": 85,
      "chanceGM": 0.74,
-     "excGM": 0
+     "excGM": 0.15
     },
     {
      "mat": "bronze",
      "gate": 60,
      "diff": 85,
      "chanceGM": 0.74,
-     "excGM": 0
+     "excGM": 0.15
     },
     {
      "mat": "golden",
      "gate": 65,
      "diff": 85,
      "chanceGM": 0.74,
-     "excGM": 0
+     "excGM": 0.15
     },
     {
      "mat": "agapite",
      "gate": 75,
      "diff": 90,
      "chanceGM": 0.68,
-     "excGM": 0
+     "excGM": 0.15
     },
     {
      "mat": "verite",
      "gate": 85,
      "diff": 100,
      "chanceGM": 0.55,
-     "excGM": 0
+     "excGM": 0.15
     },
     {
      "mat": "valorite",
      "gate": 95,
      "diff": 100,
      "chanceGM": 0.55,
-     "excGM": 0
+     "excGM": 0.15
     },
     {
      "mat": "mithril",
      "gate": 98,
      "diff": 100,
      "chanceGM": 0.55,
-     "excGM": 0
+     "excGM": 0.12
     }
    ],
    "secondary": [],
    "chanceAtMin": 0.32,
    "chanceGM": 0.74,
-   "quality": false,
-   "excGM": 0,
+   "quality": true,
+   "excGM": 0.15,
    "failLossShare": 0.25,
    "seconds": 1.5,
    "toolWear": 1,
    "kg": 0.6,
-   "qualityEffects": null,
+   "qualityEffects": {
+    "durMul": 1.1,
+    "protMul": 1.08,
+    "valMul": 1.5
+   },
    "makersMark": false,
    "creatorRecorded": false,
    "stack": true,
@@ -9622,7 +9630,7 @@
     "costOverList": 0.55,
     "buybackMargin": -13.39
    },
-   "tested": false
+   "tested": true
   },
   {
    "id": "clockwork",
@@ -9702,7 +9710,7 @@
     "costOverList": 0.52,
     "buybackMargin": -17.18
    },
-   "tested": false
+   "tested": true
   },
   {
    "id": "tool_pickaxe",
@@ -10802,7 +10810,7 @@
     "costOverList": 1.36,
     "buybackMargin": -12.33
    },
-   "tested": false
+   "tested": true
   },
   {
    "id": "tink_hinges",
@@ -17803,12 +17811,62 @@
      "price": 3
     }
    ],
-   "prim": null,
-   "defMat": null,
+   "prim": "wood",
+   "defMat": "pine",
    "fixedMat": null,
    "sec": null,
    "defSec": null,
-   "materials": [],
+   "materials": [
+    {
+     "mat": "pine",
+     "gate": 0,
+     "diff": 15,
+     "chanceGM": 0.98,
+     "excGM": 0.45
+    },
+    {
+     "mat": "oak",
+     "gate": 65,
+     "diff": 80,
+     "chanceGM": 0.8,
+     "excGM": 0.45
+    },
+    {
+     "mat": "ash",
+     "gate": 75,
+     "diff": 90,
+     "chanceGM": 0.68,
+     "excGM": 0.35
+    },
+    {
+     "mat": "yew",
+     "gate": 85,
+     "diff": 100,
+     "chanceGM": 0.55,
+     "excGM": 0.25
+    },
+    {
+     "mat": "heartwood",
+     "gate": 95,
+     "diff": 100,
+     "chanceGM": 0.55,
+     "excGM": 0.15
+    },
+    {
+     "mat": "bloodwood",
+     "gate": 95,
+     "diff": 100,
+     "chanceGM": 0.55,
+     "excGM": 0.15
+    },
+    {
+     "mat": "frostwood",
+     "gate": 95,
+     "diff": 100,
+     "chanceGM": 0.55,
+     "excGM": 0.15
+    }
+   ],
    "secondary": [],
    "chanceAtMin": 0.41,
    "chanceGM": 0.98,
@@ -17865,12 +17923,62 @@
      "price": 3
     }
    ],
-   "prim": null,
-   "defMat": null,
+   "prim": "wood",
+   "defMat": "pine",
    "fixedMat": null,
    "sec": null,
    "defSec": null,
-   "materials": [],
+   "materials": [
+    {
+     "mat": "pine",
+     "gate": 0,
+     "diff": 20,
+     "chanceGM": 0.98,
+     "excGM": 0.45
+    },
+    {
+     "mat": "oak",
+     "gate": 65,
+     "diff": 80,
+     "chanceGM": 0.8,
+     "excGM": 0.45
+    },
+    {
+     "mat": "ash",
+     "gate": 75,
+     "diff": 90,
+     "chanceGM": 0.68,
+     "excGM": 0.35
+    },
+    {
+     "mat": "yew",
+     "gate": 85,
+     "diff": 100,
+     "chanceGM": 0.55,
+     "excGM": 0.25
+    },
+    {
+     "mat": "heartwood",
+     "gate": 95,
+     "diff": 100,
+     "chanceGM": 0.55,
+     "excGM": 0.15
+    },
+    {
+     "mat": "bloodwood",
+     "gate": 95,
+     "diff": 100,
+     "chanceGM": 0.55,
+     "excGM": 0.15
+    },
+    {
+     "mat": "frostwood",
+     "gate": 95,
+     "diff": 100,
+     "chanceGM": 0.55,
+     "excGM": 0.15
+    }
+   ],
    "secondary": [],
    "chanceAtMin": 0.41,
    "chanceGM": 0.98,
@@ -17927,12 +18035,62 @@
      "price": 3
     }
    ],
-   "prim": null,
-   "defMat": null,
+   "prim": "wood",
+   "defMat": "pine",
    "fixedMat": null,
    "sec": null,
    "defSec": null,
-   "materials": [],
+   "materials": [
+    {
+     "mat": "pine",
+     "gate": 0,
+     "diff": 25,
+     "chanceGM": 0.98,
+     "excGM": 0.45
+    },
+    {
+     "mat": "oak",
+     "gate": 65,
+     "diff": 80,
+     "chanceGM": 0.8,
+     "excGM": 0.45
+    },
+    {
+     "mat": "ash",
+     "gate": 75,
+     "diff": 90,
+     "chanceGM": 0.68,
+     "excGM": 0.35
+    },
+    {
+     "mat": "yew",
+     "gate": 85,
+     "diff": 100,
+     "chanceGM": 0.55,
+     "excGM": 0.25
+    },
+    {
+     "mat": "heartwood",
+     "gate": 95,
+     "diff": 100,
+     "chanceGM": 0.55,
+     "excGM": 0.15
+    },
+    {
+     "mat": "bloodwood",
+     "gate": 95,
+     "diff": 100,
+     "chanceGM": 0.55,
+     "excGM": 0.15
+    },
+    {
+     "mat": "frostwood",
+     "gate": 95,
+     "diff": 100,
+     "chanceGM": 0.55,
+     "excGM": 0.15
+    }
+   ],
    "secondary": [],
    "chanceAtMin": 0.4,
    "chanceGM": 0.98,
@@ -17989,12 +18147,62 @@
      "price": 3
     }
    ],
-   "prim": null,
-   "defMat": null,
+   "prim": "wood",
+   "defMat": "pine",
    "fixedMat": null,
    "sec": null,
    "defSec": null,
-   "materials": [],
+   "materials": [
+    {
+     "mat": "pine",
+     "gate": 0,
+     "diff": 30,
+     "chanceGM": 0.98,
+     "excGM": 0.45
+    },
+    {
+     "mat": "oak",
+     "gate": 65,
+     "diff": 80,
+     "chanceGM": 0.8,
+     "excGM": 0.45
+    },
+    {
+     "mat": "ash",
+     "gate": 75,
+     "diff": 90,
+     "chanceGM": 0.68,
+     "excGM": 0.35
+    },
+    {
+     "mat": "yew",
+     "gate": 85,
+     "diff": 100,
+     "chanceGM": 0.55,
+     "excGM": 0.25
+    },
+    {
+     "mat": "heartwood",
+     "gate": 95,
+     "diff": 100,
+     "chanceGM": 0.55,
+     "excGM": 0.15
+    },
+    {
+     "mat": "bloodwood",
+     "gate": 95,
+     "diff": 100,
+     "chanceGM": 0.55,
+     "excGM": 0.15
+    },
+    {
+     "mat": "frostwood",
+     "gate": 95,
+     "diff": 100,
+     "chanceGM": 0.55,
+     "excGM": 0.15
+    }
+   ],
    "secondary": [],
    "chanceAtMin": 0.34,
    "chanceGM": 0.98,
@@ -18057,12 +18265,62 @@
      "price": 1
     }
    ],
-   "prim": null,
-   "defMat": null,
+   "prim": "wood",
+   "defMat": "pine",
    "fixedMat": null,
    "sec": null,
    "defSec": null,
-   "materials": [],
+   "materials": [
+    {
+     "mat": "pine",
+     "gate": 0,
+     "diff": 35,
+     "chanceGM": 0.98,
+     "excGM": 0.45
+    },
+    {
+     "mat": "oak",
+     "gate": 65,
+     "diff": 80,
+     "chanceGM": 0.8,
+     "excGM": 0.45
+    },
+    {
+     "mat": "ash",
+     "gate": 75,
+     "diff": 90,
+     "chanceGM": 0.68,
+     "excGM": 0.35
+    },
+    {
+     "mat": "yew",
+     "gate": 85,
+     "diff": 100,
+     "chanceGM": 0.55,
+     "excGM": 0.25
+    },
+    {
+     "mat": "heartwood",
+     "gate": 95,
+     "diff": 100,
+     "chanceGM": 0.55,
+     "excGM": 0.15
+    },
+    {
+     "mat": "bloodwood",
+     "gate": 95,
+     "diff": 100,
+     "chanceGM": 0.55,
+     "excGM": 0.15
+    },
+    {
+     "mat": "frostwood",
+     "gate": 95,
+     "diff": 100,
+     "chanceGM": 0.55,
+     "excGM": 0.15
+    }
+   ],
    "secondary": [],
    "chanceAtMin": 0.34,
    "chanceGM": 0.98,
@@ -18125,12 +18383,62 @@
      "price": 1
     }
    ],
-   "prim": null,
-   "defMat": null,
+   "prim": "wood",
+   "defMat": "pine",
    "fixedMat": null,
    "sec": null,
    "defSec": null,
-   "materials": [],
+   "materials": [
+    {
+     "mat": "pine",
+     "gate": 0,
+     "diff": 40,
+     "chanceGM": 0.98,
+     "excGM": 0.45
+    },
+    {
+     "mat": "oak",
+     "gate": 65,
+     "diff": 80,
+     "chanceGM": 0.8,
+     "excGM": 0.45
+    },
+    {
+     "mat": "ash",
+     "gate": 75,
+     "diff": 90,
+     "chanceGM": 0.68,
+     "excGM": 0.35
+    },
+    {
+     "mat": "yew",
+     "gate": 85,
+     "diff": 100,
+     "chanceGM": 0.55,
+     "excGM": 0.25
+    },
+    {
+     "mat": "heartwood",
+     "gate": 95,
+     "diff": 100,
+     "chanceGM": 0.55,
+     "excGM": 0.15
+    },
+    {
+     "mat": "bloodwood",
+     "gate": 95,
+     "diff": 100,
+     "chanceGM": 0.55,
+     "excGM": 0.15
+    },
+    {
+     "mat": "frostwood",
+     "gate": 95,
+     "diff": 100,
+     "chanceGM": 0.55,
+     "excGM": 0.15
+    }
+   ],
    "secondary": [],
    "chanceAtMin": 0.34,
    "chanceGM": 0.98,
@@ -18187,12 +18495,62 @@
      "price": 3
     }
    ],
-   "prim": null,
-   "defMat": null,
+   "prim": "wood",
+   "defMat": "pine",
    "fixedMat": null,
    "sec": null,
    "defSec": null,
-   "materials": [],
+   "materials": [
+    {
+     "mat": "pine",
+     "gate": 0,
+     "diff": 40,
+     "chanceGM": 0.98,
+     "excGM": 0.45
+    },
+    {
+     "mat": "oak",
+     "gate": 65,
+     "diff": 80,
+     "chanceGM": 0.8,
+     "excGM": 0.45
+    },
+    {
+     "mat": "ash",
+     "gate": 75,
+     "diff": 90,
+     "chanceGM": 0.68,
+     "excGM": 0.35
+    },
+    {
+     "mat": "yew",
+     "gate": 85,
+     "diff": 100,
+     "chanceGM": 0.55,
+     "excGM": 0.25
+    },
+    {
+     "mat": "heartwood",
+     "gate": 95,
+     "diff": 100,
+     "chanceGM": 0.55,
+     "excGM": 0.15
+    },
+    {
+     "mat": "bloodwood",
+     "gate": 95,
+     "diff": 100,
+     "chanceGM": 0.55,
+     "excGM": 0.15
+    },
+    {
+     "mat": "frostwood",
+     "gate": 95,
+     "diff": 100,
+     "chanceGM": 0.55,
+     "excGM": 0.15
+    }
+   ],
    "secondary": [],
    "chanceAtMin": 0.34,
    "chanceGM": 0.98,
@@ -18249,12 +18607,62 @@
      "price": 3
     }
    ],
-   "prim": null,
-   "defMat": null,
+   "prim": "wood",
+   "defMat": "pine",
    "fixedMat": null,
    "sec": null,
    "defSec": null,
-   "materials": [],
+   "materials": [
+    {
+     "mat": "pine",
+     "gate": 0,
+     "diff": 45,
+     "chanceGM": 0.98,
+     "excGM": 0.45
+    },
+    {
+     "mat": "oak",
+     "gate": 65,
+     "diff": 80,
+     "chanceGM": 0.8,
+     "excGM": 0.45
+    },
+    {
+     "mat": "ash",
+     "gate": 75,
+     "diff": 90,
+     "chanceGM": 0.68,
+     "excGM": 0.35
+    },
+    {
+     "mat": "yew",
+     "gate": 85,
+     "diff": 100,
+     "chanceGM": 0.55,
+     "excGM": 0.25
+    },
+    {
+     "mat": "heartwood",
+     "gate": 95,
+     "diff": 100,
+     "chanceGM": 0.55,
+     "excGM": 0.15
+    },
+    {
+     "mat": "bloodwood",
+     "gate": 95,
+     "diff": 100,
+     "chanceGM": 0.55,
+     "excGM": 0.15
+    },
+    {
+     "mat": "frostwood",
+     "gate": 95,
+     "diff": 100,
+     "chanceGM": 0.55,
+     "excGM": 0.15
+    }
+   ],
    "secondary": [],
    "chanceAtMin": 0.34,
    "chanceGM": 0.98,
@@ -18311,12 +18719,62 @@
      "price": 3
     }
    ],
-   "prim": null,
-   "defMat": null,
+   "prim": "wood",
+   "defMat": "pine",
    "fixedMat": null,
    "sec": null,
    "defSec": null,
-   "materials": [],
+   "materials": [
+    {
+     "mat": "pine",
+     "gate": 0,
+     "diff": 50,
+     "chanceGM": 0.98,
+     "excGM": 0.45
+    },
+    {
+     "mat": "oak",
+     "gate": 65,
+     "diff": 80,
+     "chanceGM": 0.8,
+     "excGM": 0.45
+    },
+    {
+     "mat": "ash",
+     "gate": 75,
+     "diff": 90,
+     "chanceGM": 0.68,
+     "excGM": 0.35
+    },
+    {
+     "mat": "yew",
+     "gate": 85,
+     "diff": 100,
+     "chanceGM": 0.55,
+     "excGM": 0.25
+    },
+    {
+     "mat": "heartwood",
+     "gate": 95,
+     "diff": 100,
+     "chanceGM": 0.55,
+     "excGM": 0.15
+    },
+    {
+     "mat": "bloodwood",
+     "gate": 95,
+     "diff": 100,
+     "chanceGM": 0.55,
+     "excGM": 0.15
+    },
+    {
+     "mat": "frostwood",
+     "gate": 95,
+     "diff": 100,
+     "chanceGM": 0.55,
+     "excGM": 0.15
+    }
+   ],
    "secondary": [],
    "chanceAtMin": 0.33,
    "chanceGM": 0.98,
@@ -18373,12 +18831,62 @@
      "price": 3
     }
    ],
-   "prim": null,
-   "defMat": null,
+   "prim": "wood",
+   "defMat": "pine",
    "fixedMat": null,
    "sec": null,
    "defSec": null,
-   "materials": [],
+   "materials": [
+    {
+     "mat": "pine",
+     "gate": 0,
+     "diff": 55,
+     "chanceGM": 0.98,
+     "excGM": 0.45
+    },
+    {
+     "mat": "oak",
+     "gate": 65,
+     "diff": 80,
+     "chanceGM": 0.8,
+     "excGM": 0.45
+    },
+    {
+     "mat": "ash",
+     "gate": 75,
+     "diff": 90,
+     "chanceGM": 0.68,
+     "excGM": 0.35
+    },
+    {
+     "mat": "yew",
+     "gate": 85,
+     "diff": 100,
+     "chanceGM": 0.55,
+     "excGM": 0.25
+    },
+    {
+     "mat": "heartwood",
+     "gate": 95,
+     "diff": 100,
+     "chanceGM": 0.55,
+     "excGM": 0.15
+    },
+    {
+     "mat": "bloodwood",
+     "gate": 95,
+     "diff": 100,
+     "chanceGM": 0.55,
+     "excGM": 0.15
+    },
+    {
+     "mat": "frostwood",
+     "gate": 95,
+     "diff": 100,
+     "chanceGM": 0.55,
+     "excGM": 0.15
+    }
+   ],
    "secondary": [],
    "chanceAtMin": 0.33,
    "chanceGM": 0.98,
@@ -18441,12 +18949,62 @@
      "price": 1
     }
    ],
-   "prim": null,
-   "defMat": null,
+   "prim": "wood",
+   "defMat": "pine",
    "fixedMat": null,
    "sec": null,
    "defSec": null,
-   "materials": [],
+   "materials": [
+    {
+     "mat": "pine",
+     "gate": 0,
+     "diff": 55,
+     "chanceGM": 0.98,
+     "excGM": 0.45
+    },
+    {
+     "mat": "oak",
+     "gate": 65,
+     "diff": 80,
+     "chanceGM": 0.8,
+     "excGM": 0.45
+    },
+    {
+     "mat": "ash",
+     "gate": 75,
+     "diff": 90,
+     "chanceGM": 0.68,
+     "excGM": 0.35
+    },
+    {
+     "mat": "yew",
+     "gate": 85,
+     "diff": 100,
+     "chanceGM": 0.55,
+     "excGM": 0.25
+    },
+    {
+     "mat": "heartwood",
+     "gate": 95,
+     "diff": 100,
+     "chanceGM": 0.55,
+     "excGM": 0.15
+    },
+    {
+     "mat": "bloodwood",
+     "gate": 95,
+     "diff": 100,
+     "chanceGM": 0.55,
+     "excGM": 0.15
+    },
+    {
+     "mat": "frostwood",
+     "gate": 95,
+     "diff": 100,
+     "chanceGM": 0.55,
+     "excGM": 0.15
+    }
+   ],
    "secondary": [],
    "chanceAtMin": 0.33,
    "chanceGM": 0.98,
@@ -18503,12 +19061,62 @@
      "price": 3
     }
    ],
-   "prim": null,
-   "defMat": null,
+   "prim": "wood",
+   "defMat": "pine",
    "fixedMat": null,
    "sec": null,
    "defSec": null,
-   "materials": [],
+   "materials": [
+    {
+     "mat": "pine",
+     "gate": 0,
+     "diff": 55,
+     "chanceGM": 0.98,
+     "excGM": 0.45
+    },
+    {
+     "mat": "oak",
+     "gate": 65,
+     "diff": 80,
+     "chanceGM": 0.8,
+     "excGM": 0.45
+    },
+    {
+     "mat": "ash",
+     "gate": 75,
+     "diff": 90,
+     "chanceGM": 0.68,
+     "excGM": 0.35
+    },
+    {
+     "mat": "yew",
+     "gate": 85,
+     "diff": 100,
+     "chanceGM": 0.55,
+     "excGM": 0.25
+    },
+    {
+     "mat": "heartwood",
+     "gate": 95,
+     "diff": 100,
+     "chanceGM": 0.55,
+     "excGM": 0.15
+    },
+    {
+     "mat": "bloodwood",
+     "gate": 95,
+     "diff": 100,
+     "chanceGM": 0.55,
+     "excGM": 0.15
+    },
+    {
+     "mat": "frostwood",
+     "gate": 95,
+     "diff": 100,
+     "chanceGM": 0.55,
+     "excGM": 0.15
+    }
+   ],
    "secondary": [],
    "chanceAtMin": 0.33,
    "chanceGM": 0.98,
@@ -18571,12 +19179,62 @@
      "price": 2
     }
    ],
-   "prim": null,
-   "defMat": null,
+   "prim": "wood",
+   "defMat": "pine",
    "fixedMat": null,
    "sec": null,
    "defSec": null,
-   "materials": [],
+   "materials": [
+    {
+     "mat": "pine",
+     "gate": 0,
+     "diff": 60,
+     "chanceGM": 0.98,
+     "excGM": 0.45
+    },
+    {
+     "mat": "oak",
+     "gate": 65,
+     "diff": 80,
+     "chanceGM": 0.8,
+     "excGM": 0.45
+    },
+    {
+     "mat": "ash",
+     "gate": 75,
+     "diff": 90,
+     "chanceGM": 0.68,
+     "excGM": 0.35
+    },
+    {
+     "mat": "yew",
+     "gate": 85,
+     "diff": 100,
+     "chanceGM": 0.55,
+     "excGM": 0.25
+    },
+    {
+     "mat": "heartwood",
+     "gate": 95,
+     "diff": 100,
+     "chanceGM": 0.55,
+     "excGM": 0.15
+    },
+    {
+     "mat": "bloodwood",
+     "gate": 95,
+     "diff": 100,
+     "chanceGM": 0.55,
+     "excGM": 0.15
+    },
+    {
+     "mat": "frostwood",
+     "gate": 95,
+     "diff": 100,
+     "chanceGM": 0.55,
+     "excGM": 0.15
+    }
+   ],
    "secondary": [],
    "chanceAtMin": 0.33,
    "chanceGM": 0.98,
@@ -18633,12 +19291,62 @@
      "price": 3
     }
    ],
-   "prim": null,
-   "defMat": null,
+   "prim": "wood",
+   "defMat": "pine",
    "fixedMat": null,
    "sec": null,
    "defSec": null,
-   "materials": [],
+   "materials": [
+    {
+     "mat": "pine",
+     "gate": 0,
+     "diff": 60,
+     "chanceGM": 0.98,
+     "excGM": 0.45
+    },
+    {
+     "mat": "oak",
+     "gate": 65,
+     "diff": 80,
+     "chanceGM": 0.8,
+     "excGM": 0.45
+    },
+    {
+     "mat": "ash",
+     "gate": 75,
+     "diff": 90,
+     "chanceGM": 0.68,
+     "excGM": 0.35
+    },
+    {
+     "mat": "yew",
+     "gate": 85,
+     "diff": 100,
+     "chanceGM": 0.55,
+     "excGM": 0.25
+    },
+    {
+     "mat": "heartwood",
+     "gate": 95,
+     "diff": 100,
+     "chanceGM": 0.55,
+     "excGM": 0.15
+    },
+    {
+     "mat": "bloodwood",
+     "gate": 95,
+     "diff": 100,
+     "chanceGM": 0.55,
+     "excGM": 0.15
+    },
+    {
+     "mat": "frostwood",
+     "gate": 95,
+     "diff": 100,
+     "chanceGM": 0.55,
+     "excGM": 0.15
+    }
+   ],
    "secondary": [],
    "chanceAtMin": 0.33,
    "chanceGM": 0.98,
@@ -18695,12 +19403,62 @@
      "price": 3
     }
    ],
-   "prim": null,
-   "defMat": null,
+   "prim": "wood",
+   "defMat": "pine",
    "fixedMat": null,
    "sec": null,
    "defSec": null,
-   "materials": [],
+   "materials": [
+    {
+     "mat": "pine",
+     "gate": 0,
+     "diff": 65,
+     "chanceGM": 0.98,
+     "excGM": 0.45
+    },
+    {
+     "mat": "oak",
+     "gate": 65,
+     "diff": 80,
+     "chanceGM": 0.8,
+     "excGM": 0.45
+    },
+    {
+     "mat": "ash",
+     "gate": 75,
+     "diff": 90,
+     "chanceGM": 0.68,
+     "excGM": 0.35
+    },
+    {
+     "mat": "yew",
+     "gate": 85,
+     "diff": 100,
+     "chanceGM": 0.55,
+     "excGM": 0.25
+    },
+    {
+     "mat": "heartwood",
+     "gate": 95,
+     "diff": 100,
+     "chanceGM": 0.55,
+     "excGM": 0.15
+    },
+    {
+     "mat": "bloodwood",
+     "gate": 95,
+     "diff": 100,
+     "chanceGM": 0.55,
+     "excGM": 0.15
+    },
+    {
+     "mat": "frostwood",
+     "gate": 95,
+     "diff": 100,
+     "chanceGM": 0.55,
+     "excGM": 0.15
+    }
+   ],
    "secondary": [],
    "chanceAtMin": 0.33,
    "chanceGM": 0.98,
@@ -18757,12 +19515,62 @@
      "price": 3
     }
    ],
-   "prim": null,
-   "defMat": null,
+   "prim": "wood",
+   "defMat": "pine",
    "fixedMat": null,
    "sec": null,
    "defSec": null,
-   "materials": [],
+   "materials": [
+    {
+     "mat": "pine",
+     "gate": 0,
+     "diff": 70,
+     "chanceGM": 0.93,
+     "excGM": 0.45
+    },
+    {
+     "mat": "oak",
+     "gate": 65,
+     "diff": 80,
+     "chanceGM": 0.8,
+     "excGM": 0.45
+    },
+    {
+     "mat": "ash",
+     "gate": 75,
+     "diff": 90,
+     "chanceGM": 0.68,
+     "excGM": 0.35
+    },
+    {
+     "mat": "yew",
+     "gate": 85,
+     "diff": 100,
+     "chanceGM": 0.55,
+     "excGM": 0.25
+    },
+    {
+     "mat": "heartwood",
+     "gate": 95,
+     "diff": 100,
+     "chanceGM": 0.55,
+     "excGM": 0.15
+    },
+    {
+     "mat": "bloodwood",
+     "gate": 95,
+     "diff": 100,
+     "chanceGM": 0.55,
+     "excGM": 0.15
+    },
+    {
+     "mat": "frostwood",
+     "gate": 95,
+     "diff": 100,
+     "chanceGM": 0.55,
+     "excGM": 0.15
+    }
+   ],
    "secondary": [],
    "chanceAtMin": 0.32,
    "chanceGM": 0.93,
@@ -18819,12 +19627,62 @@
      "price": 3
     }
    ],
-   "prim": null,
-   "defMat": null,
+   "prim": "wood",
+   "defMat": "pine",
    "fixedMat": null,
    "sec": null,
    "defSec": null,
-   "materials": [],
+   "materials": [
+    {
+     "mat": "pine",
+     "gate": 0,
+     "diff": 75,
+     "chanceGM": 0.86,
+     "excGM": 0.45
+    },
+    {
+     "mat": "oak",
+     "gate": 65,
+     "diff": 80,
+     "chanceGM": 0.8,
+     "excGM": 0.45
+    },
+    {
+     "mat": "ash",
+     "gate": 75,
+     "diff": 90,
+     "chanceGM": 0.68,
+     "excGM": 0.35
+    },
+    {
+     "mat": "yew",
+     "gate": 85,
+     "diff": 100,
+     "chanceGM": 0.55,
+     "excGM": 0.25
+    },
+    {
+     "mat": "heartwood",
+     "gate": 95,
+     "diff": 100,
+     "chanceGM": 0.55,
+     "excGM": 0.15
+    },
+    {
+     "mat": "bloodwood",
+     "gate": 95,
+     "diff": 100,
+     "chanceGM": 0.55,
+     "excGM": 0.15
+    },
+    {
+     "mat": "frostwood",
+     "gate": 95,
+     "diff": 100,
+     "chanceGM": 0.55,
+     "excGM": 0.15
+    }
+   ],
    "secondary": [],
    "chanceAtMin": 0.32,
    "chanceGM": 0.86,
@@ -18887,12 +19745,62 @@
      "price": 2
     }
    ],
-   "prim": null,
-   "defMat": null,
+   "prim": "wood",
+   "defMat": "pine",
    "fixedMat": null,
    "sec": null,
    "defSec": null,
-   "materials": [],
+   "materials": [
+    {
+     "mat": "pine",
+     "gate": 0,
+     "diff": 75,
+     "chanceGM": 0.86,
+     "excGM": 0.45
+    },
+    {
+     "mat": "oak",
+     "gate": 65,
+     "diff": 80,
+     "chanceGM": 0.8,
+     "excGM": 0.45
+    },
+    {
+     "mat": "ash",
+     "gate": 75,
+     "diff": 90,
+     "chanceGM": 0.68,
+     "excGM": 0.35
+    },
+    {
+     "mat": "yew",
+     "gate": 85,
+     "diff": 100,
+     "chanceGM": 0.55,
+     "excGM": 0.25
+    },
+    {
+     "mat": "heartwood",
+     "gate": 95,
+     "diff": 100,
+     "chanceGM": 0.55,
+     "excGM": 0.15
+    },
+    {
+     "mat": "bloodwood",
+     "gate": 95,
+     "diff": 100,
+     "chanceGM": 0.55,
+     "excGM": 0.15
+    },
+    {
+     "mat": "frostwood",
+     "gate": 95,
+     "diff": 100,
+     "chanceGM": 0.55,
+     "excGM": 0.15
+    }
+   ],
    "secondary": [],
    "chanceAtMin": 0.32,
    "chanceGM": 0.86,
@@ -18955,12 +19863,62 @@
      "price": 2
     }
    ],
-   "prim": null,
-   "defMat": null,
+   "prim": "wood",
+   "defMat": "pine",
    "fixedMat": null,
    "sec": null,
    "defSec": null,
-   "materials": [],
+   "materials": [
+    {
+     "mat": "pine",
+     "gate": 0,
+     "diff": 80,
+     "chanceGM": 0.8,
+     "excGM": 0.45
+    },
+    {
+     "mat": "oak",
+     "gate": 65,
+     "diff": 80,
+     "chanceGM": 0.8,
+     "excGM": 0.45
+    },
+    {
+     "mat": "ash",
+     "gate": 75,
+     "diff": 90,
+     "chanceGM": 0.68,
+     "excGM": 0.35
+    },
+    {
+     "mat": "yew",
+     "gate": 85,
+     "diff": 100,
+     "chanceGM": 0.55,
+     "excGM": 0.25
+    },
+    {
+     "mat": "heartwood",
+     "gate": 95,
+     "diff": 100,
+     "chanceGM": 0.55,
+     "excGM": 0.15
+    },
+    {
+     "mat": "bloodwood",
+     "gate": 95,
+     "diff": 100,
+     "chanceGM": 0.55,
+     "excGM": 0.15
+    },
+    {
+     "mat": "frostwood",
+     "gate": 95,
+     "diff": 100,
+     "chanceGM": 0.55,
+     "excGM": 0.15
+    }
+   ],
    "secondary": [],
    "chanceAtMin": 0.32,
    "chanceGM": 0.8,
@@ -19023,12 +19981,62 @@
      "price": 2
     }
    ],
-   "prim": null,
-   "defMat": null,
+   "prim": "wood",
+   "defMat": "pine",
    "fixedMat": null,
    "sec": null,
    "defSec": null,
-   "materials": [],
+   "materials": [
+    {
+     "mat": "pine",
+     "gate": 0,
+     "diff": 90,
+     "chanceGM": 0.68,
+     "excGM": 0.4
+    },
+    {
+     "mat": "oak",
+     "gate": 65,
+     "diff": 90,
+     "chanceGM": 0.68,
+     "excGM": 0.4
+    },
+    {
+     "mat": "ash",
+     "gate": 75,
+     "diff": 90,
+     "chanceGM": 0.68,
+     "excGM": 0.35
+    },
+    {
+     "mat": "yew",
+     "gate": 85,
+     "diff": 100,
+     "chanceGM": 0.55,
+     "excGM": 0.25
+    },
+    {
+     "mat": "heartwood",
+     "gate": 95,
+     "diff": 100,
+     "chanceGM": 0.55,
+     "excGM": 0.15
+    },
+    {
+     "mat": "bloodwood",
+     "gate": 95,
+     "diff": 100,
+     "chanceGM": 0.55,
+     "excGM": 0.15
+    },
+    {
+     "mat": "frostwood",
+     "gate": 95,
+     "diff": 100,
+     "chanceGM": 0.55,
+     "excGM": 0.15
+    }
+   ],
    "secondary": [],
    "chanceAtMin": 0.31,
    "chanceGM": 0.68,
@@ -19393,6 +20401,4932 @@
    "tested": true
   },
   {
+   "id": "fn_bench_garden",
+   "out": "fn_bench_garden",
+   "name": "Garden bench",
+   "item": "Garden bench",
+   "skill": "carpentry",
+   "cat": "Furniture",
+   "itemCat": "furniture",
+   "min": 12,
+   "diff": 27,
+   "station": "bench",
+   "tool": "knife",
+   "qty": 1,
+   "inputs": [
+    {
+     "id": "pine",
+     "qty": 5,
+     "failLoss": 2,
+     "price": 3
+    }
+   ],
+   "prim": "wood",
+   "defMat": "pine",
+   "fixedMat": null,
+   "sec": null,
+   "defSec": null,
+   "materials": [
+    {
+     "mat": "pine",
+     "gate": 0,
+     "diff": 27,
+     "chanceGM": 0.98,
+     "excGM": 0.45
+    },
+    {
+     "mat": "oak",
+     "gate": 65,
+     "diff": 80,
+     "chanceGM": 0.8,
+     "excGM": 0.45
+    },
+    {
+     "mat": "ash",
+     "gate": 75,
+     "diff": 90,
+     "chanceGM": 0.68,
+     "excGM": 0.35
+    },
+    {
+     "mat": "yew",
+     "gate": 85,
+     "diff": 100,
+     "chanceGM": 0.55,
+     "excGM": 0.25
+    },
+    {
+     "mat": "heartwood",
+     "gate": 95,
+     "diff": 100,
+     "chanceGM": 0.55,
+     "excGM": 0.15
+    },
+    {
+     "mat": "bloodwood",
+     "gate": 95,
+     "diff": 100,
+     "chanceGM": 0.55,
+     "excGM": 0.15
+    },
+    {
+     "mat": "frostwood",
+     "gate": 95,
+     "diff": 100,
+     "chanceGM": 0.55,
+     "excGM": 0.15
+    }
+   ],
+   "secondary": [],
+   "chanceAtMin": 0.4,
+   "chanceGM": 0.98,
+   "quality": true,
+   "excGM": 0.45,
+   "failLossShare": 0.25,
+   "seconds": 1.5,
+   "toolWear": 1,
+   "kg": 7,
+   "qualityEffects": {
+    "durMul": 1.1,
+    "protMul": 1.08,
+    "valMul": 1.5
+   },
+   "makersMark": true,
+   "creatorRecorded": true,
+   "stack": false,
+   "npcSoldBy": [],
+   "npcPrice": 50,
+   "npcBuyback": null,
+   "trade": true,
+   "nosell": true,
+   "insc": null,
+   "online": true,
+   "offline": true,
+   "costs": {
+    "inputsAtList": 15,
+    "expectedPerSuccessGM": 15.12,
+    "listValueOfOutput": 50,
+    "buybackOfOutput": null,
+    "costOverList": 0.3,
+    "buybackMargin": null
+   },
+   "tested": false
+  },
+  {
+   "id": "fn_armchair",
+   "out": "fn_armchair",
+   "name": "Fireside armchair",
+   "item": "Fireside armchair",
+   "skill": "carpentry",
+   "cat": "Furniture",
+   "itemCat": "furniture",
+   "min": 42,
+   "diff": 62,
+   "station": "bench",
+   "tool": "knife",
+   "qty": 1,
+   "inputs": [
+    {
+     "id": "pine",
+     "qty": 6,
+     "failLoss": 2,
+     "price": 3
+    },
+    {
+     "id": "cloth",
+     "qty": 3,
+     "failLoss": 1,
+     "price": 2
+    }
+   ],
+   "prim": "wood",
+   "defMat": "pine",
+   "fixedMat": null,
+   "sec": null,
+   "defSec": null,
+   "materials": [
+    {
+     "mat": "pine",
+     "gate": 0,
+     "diff": 62,
+     "chanceGM": 0.98,
+     "excGM": 0.45
+    },
+    {
+     "mat": "oak",
+     "gate": 65,
+     "diff": 80,
+     "chanceGM": 0.8,
+     "excGM": 0.45
+    },
+    {
+     "mat": "ash",
+     "gate": 75,
+     "diff": 90,
+     "chanceGM": 0.68,
+     "excGM": 0.35
+    },
+    {
+     "mat": "yew",
+     "gate": 85,
+     "diff": 100,
+     "chanceGM": 0.55,
+     "excGM": 0.25
+    },
+    {
+     "mat": "heartwood",
+     "gate": 95,
+     "diff": 100,
+     "chanceGM": 0.55,
+     "excGM": 0.15
+    },
+    {
+     "mat": "bloodwood",
+     "gate": 95,
+     "diff": 100,
+     "chanceGM": 0.55,
+     "excGM": 0.15
+    },
+    {
+     "mat": "frostwood",
+     "gate": 95,
+     "diff": 100,
+     "chanceGM": 0.55,
+     "excGM": 0.15
+    }
+   ],
+   "secondary": [],
+   "chanceAtMin": 0.33,
+   "chanceGM": 0.98,
+   "quality": true,
+   "excGM": 0.45,
+   "failLossShare": 0.25,
+   "seconds": 1.5,
+   "toolWear": 1,
+   "kg": 10,
+   "qualityEffects": {
+    "durMul": 1.1,
+    "protMul": 1.08,
+    "valMul": 1.5
+   },
+   "makersMark": true,
+   "creatorRecorded": true,
+   "stack": false,
+   "npcSoldBy": [],
+   "npcPrice": 98,
+   "npcBuyback": null,
+   "trade": true,
+   "nosell": true,
+   "insc": null,
+   "online": true,
+   "offline": true,
+   "costs": {
+    "inputsAtList": 24,
+    "expectedPerSuccessGM": 24.16,
+    "listValueOfOutput": 98,
+    "buybackOfOutput": null,
+    "costOverList": 0.25,
+    "buybackMargin": null
+   },
+   "tested": false
+  },
+  {
+   "id": "fn_table_trestle",
+   "out": "fn_table_trestle",
+   "name": "Trestle table",
+   "item": "Trestle table",
+   "skill": "carpentry",
+   "cat": "Furniture",
+   "itemCat": "furniture",
+   "min": 28,
+   "diff": 48,
+   "station": "bench",
+   "tool": "knife",
+   "qty": 1,
+   "inputs": [
+    {
+     "id": "pine",
+     "qty": 8,
+     "failLoss": 2,
+     "price": 3
+    }
+   ],
+   "prim": "wood",
+   "defMat": "pine",
+   "fixedMat": null,
+   "sec": null,
+   "defSec": null,
+   "materials": [
+    {
+     "mat": "pine",
+     "gate": 0,
+     "diff": 48,
+     "chanceGM": 0.98,
+     "excGM": 0.45
+    },
+    {
+     "mat": "oak",
+     "gate": 65,
+     "diff": 80,
+     "chanceGM": 0.8,
+     "excGM": 0.45
+    },
+    {
+     "mat": "ash",
+     "gate": 75,
+     "diff": 90,
+     "chanceGM": 0.68,
+     "excGM": 0.35
+    },
+    {
+     "mat": "yew",
+     "gate": 85,
+     "diff": 100,
+     "chanceGM": 0.55,
+     "excGM": 0.25
+    },
+    {
+     "mat": "heartwood",
+     "gate": 95,
+     "diff": 100,
+     "chanceGM": 0.55,
+     "excGM": 0.15
+    },
+    {
+     "mat": "bloodwood",
+     "gate": 95,
+     "diff": 100,
+     "chanceGM": 0.55,
+     "excGM": 0.15
+    },
+    {
+     "mat": "frostwood",
+     "gate": 95,
+     "diff": 100,
+     "chanceGM": 0.55,
+     "excGM": 0.15
+    }
+   ],
+   "secondary": [],
+   "chanceAtMin": 0.33,
+   "chanceGM": 0.98,
+   "quality": true,
+   "excGM": 0.45,
+   "failLossShare": 0.25,
+   "seconds": 1.5,
+   "toolWear": 1,
+   "kg": 12,
+   "qualityEffects": {
+    "durMul": 1.1,
+    "protMul": 1.08,
+    "valMul": 1.5
+   },
+   "makersMark": true,
+   "creatorRecorded": true,
+   "stack": false,
+   "npcSoldBy": [],
+   "npcPrice": 84,
+   "npcBuyback": null,
+   "trade": true,
+   "nosell": true,
+   "insc": null,
+   "online": true,
+   "offline": true,
+   "costs": {
+    "inputsAtList": 24,
+    "expectedPerSuccessGM": 24.12,
+    "listValueOfOutput": 84,
+    "buybackOfOutput": null,
+    "costOverList": 0.29,
+    "buybackMargin": null
+   },
+   "tested": false
+  },
+  {
+   "id": "fn_high_seat",
+   "out": "fn_high_seat",
+   "name": "High-backed seat",
+   "item": "High-backed seat",
+   "skill": "carpentry",
+   "cat": "Furniture",
+   "itemCat": "furniture",
+   "min": 75,
+   "diff": 92,
+   "station": "bench",
+   "tool": "knife",
+   "qty": 1,
+   "inputs": [
+    {
+     "id": "pine",
+     "qty": 14,
+     "failLoss": 4,
+     "price": 3
+    },
+    {
+     "id": "cloth",
+     "qty": 4,
+     "failLoss": 1,
+     "price": 2
+    },
+    {
+     "id": "ironshard",
+     "qty": 4,
+     "failLoss": 1,
+     "price": 1
+    }
+   ],
+   "prim": "wood",
+   "defMat": "pine",
+   "fixedMat": null,
+   "sec": null,
+   "defSec": null,
+   "materials": [
+    {
+     "mat": "pine",
+     "gate": 0,
+     "diff": 92,
+     "chanceGM": 0.65,
+     "excGM": 0.35
+    },
+    {
+     "mat": "oak",
+     "gate": 65,
+     "diff": 92,
+     "chanceGM": 0.65,
+     "excGM": 0.35
+    },
+    {
+     "mat": "ash",
+     "gate": 75,
+     "diff": 92,
+     "chanceGM": 0.65,
+     "excGM": 0.35
+    },
+    {
+     "mat": "yew",
+     "gate": 85,
+     "diff": 100,
+     "chanceGM": 0.55,
+     "excGM": 0.25
+    },
+    {
+     "mat": "heartwood",
+     "gate": 95,
+     "diff": 100,
+     "chanceGM": 0.55,
+     "excGM": 0.15
+    },
+    {
+     "mat": "bloodwood",
+     "gate": 95,
+     "diff": 100,
+     "chanceGM": 0.55,
+     "excGM": 0.15
+    },
+    {
+     "mat": "frostwood",
+     "gate": 95,
+     "diff": 100,
+     "chanceGM": 0.55,
+     "excGM": 0.15
+    }
+   ],
+   "secondary": [],
+   "chanceAtMin": 0.35,
+   "chanceGM": 0.65,
+   "quality": true,
+   "excGM": 0.35,
+   "failLossShare": 0.25,
+   "seconds": 1.5,
+   "toolWear": 1,
+   "kg": 18,
+   "qualityEffects": {
+    "durMul": 1.1,
+    "protMul": 1.08,
+    "valMul": 1.5
+   },
+   "makersMark": true,
+   "creatorRecorded": true,
+   "stack": false,
+   "npcSoldBy": [],
+   "npcPrice": 173,
+   "npcBuyback": null,
+   "trade": true,
+   "nosell": true,
+   "insc": null,
+   "online": true,
+   "offline": true,
+   "costs": {
+    "inputsAtList": 54,
+    "expectedPerSuccessGM": 62.08,
+    "listValueOfOutput": 173,
+    "buybackOfOutput": null,
+    "costOverList": 0.36,
+    "buybackMargin": null
+   },
+   "tested": false
+  },
+  {
+   "id": "fn_wardrobe",
+   "out": "fn_wardrobe",
+   "name": "Tall wardrobe",
+   "item": "Tall wardrobe",
+   "skill": "carpentry",
+   "cat": "Furniture",
+   "itemCat": "furniture",
+   "min": 48,
+   "diff": 68,
+   "station": "bench",
+   "tool": "knife",
+   "qty": 1,
+   "inputs": [
+    {
+     "id": "pine",
+     "qty": 11,
+     "failLoss": 3,
+     "price": 3
+    }
+   ],
+   "prim": "wood",
+   "defMat": "pine",
+   "fixedMat": null,
+   "sec": null,
+   "defSec": null,
+   "materials": [
+    {
+     "mat": "pine",
+     "gate": 0,
+     "diff": 68,
+     "chanceGM": 0.95,
+     "excGM": 0.45
+    },
+    {
+     "mat": "oak",
+     "gate": 65,
+     "diff": 80,
+     "chanceGM": 0.8,
+     "excGM": 0.45
+    },
+    {
+     "mat": "ash",
+     "gate": 75,
+     "diff": 90,
+     "chanceGM": 0.68,
+     "excGM": 0.35
+    },
+    {
+     "mat": "yew",
+     "gate": 85,
+     "diff": 100,
+     "chanceGM": 0.55,
+     "excGM": 0.25
+    },
+    {
+     "mat": "heartwood",
+     "gate": 95,
+     "diff": 100,
+     "chanceGM": 0.55,
+     "excGM": 0.15
+    },
+    {
+     "mat": "bloodwood",
+     "gate": 95,
+     "diff": 100,
+     "chanceGM": 0.55,
+     "excGM": 0.15
+    },
+    {
+     "mat": "frostwood",
+     "gate": 95,
+     "diff": 100,
+     "chanceGM": 0.55,
+     "excGM": 0.15
+    }
+   ],
+   "secondary": [],
+   "chanceAtMin": 0.32,
+   "chanceGM": 0.95,
+   "quality": true,
+   "excGM": 0.45,
+   "failLossShare": 0.25,
+   "seconds": 1.5,
+   "toolWear": 1,
+   "kg": 18,
+   "qualityEffects": {
+    "durMul": 1.1,
+    "protMul": 1.08,
+    "valMul": 1.5
+   },
+   "makersMark": true,
+   "creatorRecorded": true,
+   "stack": false,
+   "npcSoldBy": [],
+   "npcPrice": 118,
+   "npcBuyback": null,
+   "trade": true,
+   "nosell": true,
+   "insc": null,
+   "online": true,
+   "offline": true,
+   "costs": {
+    "inputsAtList": 33,
+    "expectedPerSuccessGM": 33.47,
+    "listValueOfOutput": 118,
+    "buybackOfOutput": null,
+    "costOverList": 0.28,
+    "buybackMargin": null
+   },
+   "tested": true
+  },
+  {
+   "id": "fn_linen_press",
+   "out": "fn_linen_press",
+   "name": "Linen press",
+   "item": "Linen press",
+   "skill": "carpentry",
+   "cat": "Furniture",
+   "itemCat": "furniture",
+   "min": 42,
+   "diff": 62,
+   "station": "bench",
+   "tool": "knife",
+   "qty": 1,
+   "inputs": [
+    {
+     "id": "pine",
+     "qty": 8,
+     "failLoss": 2,
+     "price": 3
+    },
+    {
+     "id": "cloth",
+     "qty": 2,
+     "failLoss": 1,
+     "price": 2
+    }
+   ],
+   "prim": "wood",
+   "defMat": "pine",
+   "fixedMat": null,
+   "sec": null,
+   "defSec": null,
+   "materials": [
+    {
+     "mat": "pine",
+     "gate": 0,
+     "diff": 62,
+     "chanceGM": 0.98,
+     "excGM": 0.45
+    },
+    {
+     "mat": "oak",
+     "gate": 65,
+     "diff": 80,
+     "chanceGM": 0.8,
+     "excGM": 0.45
+    },
+    {
+     "mat": "ash",
+     "gate": 75,
+     "diff": 90,
+     "chanceGM": 0.68,
+     "excGM": 0.35
+    },
+    {
+     "mat": "yew",
+     "gate": 85,
+     "diff": 100,
+     "chanceGM": 0.55,
+     "excGM": 0.25
+    },
+    {
+     "mat": "heartwood",
+     "gate": 95,
+     "diff": 100,
+     "chanceGM": 0.55,
+     "excGM": 0.15
+    },
+    {
+     "mat": "bloodwood",
+     "gate": 95,
+     "diff": 100,
+     "chanceGM": 0.55,
+     "excGM": 0.15
+    },
+    {
+     "mat": "frostwood",
+     "gate": 95,
+     "diff": 100,
+     "chanceGM": 0.55,
+     "excGM": 0.15
+    }
+   ],
+   "secondary": [],
+   "chanceAtMin": 0.33,
+   "chanceGM": 0.98,
+   "quality": true,
+   "excGM": 0.45,
+   "failLossShare": 0.25,
+   "seconds": 1.5,
+   "toolWear": 1,
+   "kg": 14,
+   "qualityEffects": {
+    "durMul": 1.1,
+    "protMul": 1.08,
+    "valMul": 1.5
+   },
+   "makersMark": true,
+   "creatorRecorded": true,
+   "stack": false,
+   "npcSoldBy": [],
+   "npcPrice": 104,
+   "npcBuyback": null,
+   "trade": true,
+   "nosell": true,
+   "insc": null,
+   "online": true,
+   "offline": true,
+   "costs": {
+    "inputsAtList": 28,
+    "expectedPerSuccessGM": 28.16,
+    "listValueOfOutput": 104,
+    "buybackOfOutput": null,
+    "costOverList": 0.27,
+    "buybackMargin": null
+   },
+   "tested": false
+  },
+  {
+   "id": "fn_apothecary_shelf",
+   "out": "fn_apothecary_shelf",
+   "name": "Apothecary shelf",
+   "item": "Apothecary shelf",
+   "skill": "carpentry",
+   "cat": "Furniture",
+   "itemCat": "furniture",
+   "min": 45,
+   "diff": 65,
+   "station": "bench",
+   "tool": "knife",
+   "qty": 1,
+   "inputs": [
+    {
+     "id": "pine",
+     "qty": 8,
+     "failLoss": 2,
+     "price": 3
+    },
+    {
+     "id": "vial",
+     "qty": 2,
+     "failLoss": 1,
+     "price": 3
+    }
+   ],
+   "prim": "wood",
+   "defMat": "pine",
+   "fixedMat": null,
+   "sec": null,
+   "defSec": null,
+   "materials": [
+    {
+     "mat": "pine",
+     "gate": 0,
+     "diff": 65,
+     "chanceGM": 0.98,
+     "excGM": 0.45
+    },
+    {
+     "mat": "oak",
+     "gate": 65,
+     "diff": 80,
+     "chanceGM": 0.8,
+     "excGM": 0.45
+    },
+    {
+     "mat": "ash",
+     "gate": 75,
+     "diff": 90,
+     "chanceGM": 0.68,
+     "excGM": 0.35
+    },
+    {
+     "mat": "yew",
+     "gate": 85,
+     "diff": 100,
+     "chanceGM": 0.55,
+     "excGM": 0.25
+    },
+    {
+     "mat": "heartwood",
+     "gate": 95,
+     "diff": 100,
+     "chanceGM": 0.55,
+     "excGM": 0.15
+    },
+    {
+     "mat": "bloodwood",
+     "gate": 95,
+     "diff": 100,
+     "chanceGM": 0.55,
+     "excGM": 0.15
+    },
+    {
+     "mat": "frostwood",
+     "gate": 95,
+     "diff": 100,
+     "chanceGM": 0.55,
+     "excGM": 0.15
+    }
+   ],
+   "secondary": [],
+   "chanceAtMin": 0.33,
+   "chanceGM": 0.98,
+   "quality": true,
+   "excGM": 0.45,
+   "failLossShare": 0.25,
+   "seconds": 1.5,
+   "toolWear": 1,
+   "kg": 12,
+   "qualityEffects": {
+    "durMul": 1.1,
+    "protMul": 1.08,
+    "valMul": 1.5
+   },
+   "makersMark": true,
+   "creatorRecorded": true,
+   "stack": false,
+   "npcSoldBy": [],
+   "npcPrice": 110,
+   "npcBuyback": null,
+   "trade": true,
+   "nosell": true,
+   "insc": null,
+   "online": true,
+   "offline": true,
+   "costs": {
+    "inputsAtList": 30,
+    "expectedPerSuccessGM": 30.18,
+    "listValueOfOutput": 110,
+    "buybackOfOutput": null,
+    "costOverList": 0.27,
+    "buybackMargin": null
+   },
+   "tested": false
+  },
+  {
+   "id": "fn_dresser",
+   "out": "fn_dresser",
+   "name": "Chest of drawers",
+   "item": "Chest of drawers",
+   "skill": "carpentry",
+   "cat": "Furniture",
+   "itemCat": "furniture",
+   "min": 32,
+   "diff": 52,
+   "station": "bench",
+   "tool": "knife",
+   "qty": 1,
+   "inputs": [
+    {
+     "id": "pine",
+     "qty": 7,
+     "failLoss": 2,
+     "price": 3
+    }
+   ],
+   "prim": "wood",
+   "defMat": "pine",
+   "fixedMat": null,
+   "sec": null,
+   "defSec": null,
+   "materials": [
+    {
+     "mat": "pine",
+     "gate": 0,
+     "diff": 52,
+     "chanceGM": 0.98,
+     "excGM": 0.45
+    },
+    {
+     "mat": "oak",
+     "gate": 65,
+     "diff": 80,
+     "chanceGM": 0.8,
+     "excGM": 0.45
+    },
+    {
+     "mat": "ash",
+     "gate": 75,
+     "diff": 90,
+     "chanceGM": 0.68,
+     "excGM": 0.35
+    },
+    {
+     "mat": "yew",
+     "gate": 85,
+     "diff": 100,
+     "chanceGM": 0.55,
+     "excGM": 0.25
+    },
+    {
+     "mat": "heartwood",
+     "gate": 95,
+     "diff": 100,
+     "chanceGM": 0.55,
+     "excGM": 0.15
+    },
+    {
+     "mat": "bloodwood",
+     "gate": 95,
+     "diff": 100,
+     "chanceGM": 0.55,
+     "excGM": 0.15
+    },
+    {
+     "mat": "frostwood",
+     "gate": 95,
+     "diff": 100,
+     "chanceGM": 0.55,
+     "excGM": 0.15
+    }
+   ],
+   "secondary": [],
+   "chanceAtMin": 0.33,
+   "chanceGM": 0.98,
+   "quality": true,
+   "excGM": 0.45,
+   "failLossShare": 0.25,
+   "seconds": 1.5,
+   "toolWear": 1,
+   "kg": 12,
+   "qualityEffects": {
+    "durMul": 1.1,
+    "protMul": 1.08,
+    "valMul": 1.5
+   },
+   "makersMark": true,
+   "creatorRecorded": true,
+   "stack": false,
+   "npcSoldBy": [],
+   "npcPrice": 84,
+   "npcBuyback": null,
+   "trade": true,
+   "nosell": true,
+   "insc": null,
+   "online": true,
+   "offline": true,
+   "costs": {
+    "inputsAtList": 21,
+    "expectedPerSuccessGM": 21.12,
+    "listValueOfOutput": 84,
+    "buybackOfOutput": null,
+    "costOverList": 0.25,
+    "buybackMargin": null
+   },
+   "tested": false
+  },
+  {
+   "id": "fn_strongbox",
+   "out": "fn_strongbox",
+   "name": "Iron-bound strongbox",
+   "item": "Iron-bound strongbox",
+   "skill": "carpentry",
+   "cat": "Furniture",
+   "itemCat": "furniture",
+   "min": 40,
+   "diff": 60,
+   "station": "bench",
+   "tool": "knife",
+   "qty": 1,
+   "inputs": [
+    {
+     "id": "pine",
+     "qty": 6,
+     "failLoss": 2,
+     "price": 3
+    },
+    {
+     "id": "ironbar",
+     "qty": 2,
+     "failLoss": 1,
+     "price": 16
+    }
+   ],
+   "prim": "wood",
+   "defMat": "pine",
+   "fixedMat": null,
+   "sec": null,
+   "defSec": null,
+   "materials": [
+    {
+     "mat": "pine",
+     "gate": 0,
+     "diff": 60,
+     "chanceGM": 0.98,
+     "excGM": 0.45
+    },
+    {
+     "mat": "oak",
+     "gate": 65,
+     "diff": 80,
+     "chanceGM": 0.8,
+     "excGM": 0.45
+    },
+    {
+     "mat": "ash",
+     "gate": 75,
+     "diff": 90,
+     "chanceGM": 0.68,
+     "excGM": 0.35
+    },
+    {
+     "mat": "yew",
+     "gate": 85,
+     "diff": 100,
+     "chanceGM": 0.55,
+     "excGM": 0.25
+    },
+    {
+     "mat": "heartwood",
+     "gate": 95,
+     "diff": 100,
+     "chanceGM": 0.55,
+     "excGM": 0.15
+    },
+    {
+     "mat": "bloodwood",
+     "gate": 95,
+     "diff": 100,
+     "chanceGM": 0.55,
+     "excGM": 0.15
+    },
+    {
+     "mat": "frostwood",
+     "gate": 95,
+     "diff": 100,
+     "chanceGM": 0.55,
+     "excGM": 0.15
+    }
+   ],
+   "secondary": [],
+   "chanceAtMin": 0.33,
+   "chanceGM": 0.98,
+   "quality": true,
+   "excGM": 0.45,
+   "failLossShare": 0.25,
+   "seconds": 1.5,
+   "toolWear": 1,
+   "kg": 12,
+   "qualityEffects": {
+    "durMul": 1.1,
+    "protMul": 1.08,
+    "valMul": 1.5
+   },
+   "makersMark": true,
+   "creatorRecorded": true,
+   "stack": false,
+   "npcSoldBy": [],
+   "npcPrice": 135,
+   "npcBuyback": null,
+   "trade": true,
+   "nosell": true,
+   "insc": null,
+   "online": true,
+   "offline": true,
+   "costs": {
+    "inputsAtList": 50,
+    "expectedPerSuccessGM": 50.45,
+    "listValueOfOutput": 135,
+    "buybackOfOutput": null,
+    "costOverList": 0.37,
+    "buybackMargin": null
+   },
+   "tested": false
+  },
+  {
+   "id": "fn_cask_rack",
+   "out": "fn_cask_rack",
+   "name": "Cask rack",
+   "item": "Cask rack",
+   "skill": "carpentry",
+   "cat": "Furniture",
+   "itemCat": "furniture",
+   "min": 38,
+   "diff": 58,
+   "station": "bench",
+   "tool": "knife",
+   "qty": 1,
+   "inputs": [
+    {
+     "id": "pine",
+     "qty": 10,
+     "failLoss": 3,
+     "price": 3
+    },
+    {
+     "id": "ironshard",
+     "qty": 2,
+     "failLoss": 1,
+     "price": 1
+    }
+   ],
+   "prim": "wood",
+   "defMat": "pine",
+   "fixedMat": null,
+   "sec": null,
+   "defSec": null,
+   "materials": [
+    {
+     "mat": "pine",
+     "gate": 0,
+     "diff": 58,
+     "chanceGM": 0.98,
+     "excGM": 0.45
+    },
+    {
+     "mat": "oak",
+     "gate": 65,
+     "diff": 80,
+     "chanceGM": 0.8,
+     "excGM": 0.45
+    },
+    {
+     "mat": "ash",
+     "gate": 75,
+     "diff": 90,
+     "chanceGM": 0.68,
+     "excGM": 0.35
+    },
+    {
+     "mat": "yew",
+     "gate": 85,
+     "diff": 100,
+     "chanceGM": 0.55,
+     "excGM": 0.25
+    },
+    {
+     "mat": "heartwood",
+     "gate": 95,
+     "diff": 100,
+     "chanceGM": 0.55,
+     "excGM": 0.15
+    },
+    {
+     "mat": "bloodwood",
+     "gate": 95,
+     "diff": 100,
+     "chanceGM": 0.55,
+     "excGM": 0.15
+    },
+    {
+     "mat": "frostwood",
+     "gate": 95,
+     "diff": 100,
+     "chanceGM": 0.55,
+     "excGM": 0.15
+    }
+   ],
+   "secondary": [],
+   "chanceAtMin": 0.33,
+   "chanceGM": 0.98,
+   "quality": true,
+   "excGM": 0.45,
+   "failLossShare": 0.25,
+   "seconds": 1.5,
+   "toolWear": 1,
+   "kg": 16,
+   "qualityEffects": {
+    "durMul": 1.1,
+    "protMul": 1.08,
+    "valMul": 1.5
+   },
+   "makersMark": true,
+   "creatorRecorded": true,
+   "stack": false,
+   "npcSoldBy": [],
+   "npcPrice": 106,
+   "npcBuyback": null,
+   "trade": true,
+   "nosell": true,
+   "insc": null,
+   "online": true,
+   "offline": true,
+   "costs": {
+    "inputsAtList": 32,
+    "expectedPerSuccessGM": 32.2,
+    "listValueOfOutput": 106,
+    "buybackOfOutput": null,
+    "costOverList": 0.3,
+    "buybackMargin": null
+   },
+   "tested": false
+  },
+  {
+   "id": "fn_firewood",
+   "out": "fn_firewood",
+   "name": "Firewood stack",
+   "item": "Firewood stack",
+   "skill": "carpentry",
+   "cat": "Furniture",
+   "itemCat": "furniture",
+   "min": 0,
+   "diff": 12,
+   "station": "bench",
+   "tool": "knife",
+   "qty": 1,
+   "inputs": [
+    {
+     "id": "pine",
+     "qty": 4,
+     "failLoss": 1,
+     "price": 3
+    }
+   ],
+   "prim": "wood",
+   "defMat": "pine",
+   "fixedMat": null,
+   "sec": null,
+   "defSec": null,
+   "materials": [
+    {
+     "mat": "pine",
+     "gate": 0,
+     "diff": 12,
+     "chanceGM": 0.98,
+     "excGM": 0.45
+    },
+    {
+     "mat": "oak",
+     "gate": 65,
+     "diff": 80,
+     "chanceGM": 0.8,
+     "excGM": 0.45
+    },
+    {
+     "mat": "ash",
+     "gate": 75,
+     "diff": 90,
+     "chanceGM": 0.68,
+     "excGM": 0.35
+    },
+    {
+     "mat": "yew",
+     "gate": 85,
+     "diff": 100,
+     "chanceGM": 0.55,
+     "excGM": 0.25
+    },
+    {
+     "mat": "heartwood",
+     "gate": 95,
+     "diff": 100,
+     "chanceGM": 0.55,
+     "excGM": 0.15
+    },
+    {
+     "mat": "bloodwood",
+     "gate": 95,
+     "diff": 100,
+     "chanceGM": 0.55,
+     "excGM": 0.15
+    },
+    {
+     "mat": "frostwood",
+     "gate": 95,
+     "diff": 100,
+     "chanceGM": 0.55,
+     "excGM": 0.15
+    }
+   ],
+   "secondary": [],
+   "chanceAtMin": 0.45,
+   "chanceGM": 0.98,
+   "quality": true,
+   "excGM": 0.45,
+   "failLossShare": 0.25,
+   "seconds": 1.5,
+   "toolWear": 1,
+   "kg": 8,
+   "qualityEffects": {
+    "durMul": 1.1,
+    "protMul": 1.08,
+    "valMul": 1.5
+   },
+   "makersMark": true,
+   "creatorRecorded": true,
+   "stack": false,
+   "npcSoldBy": [],
+   "npcPrice": 30,
+   "npcBuyback": null,
+   "trade": true,
+   "nosell": true,
+   "insc": null,
+   "online": true,
+   "offline": true,
+   "costs": {
+    "inputsAtList": 12,
+    "expectedPerSuccessGM": 12.06,
+    "listValueOfOutput": 30,
+    "buybackOfOutput": null,
+    "costOverList": 0.4,
+    "buybackMargin": null
+   },
+   "tested": false
+  },
+  {
+   "id": "fn_fish_crates",
+   "out": "fn_fish_crates",
+   "name": "Fish crates",
+   "item": "Fish crates",
+   "skill": "carpentry",
+   "cat": "Furniture",
+   "itemCat": "furniture",
+   "min": 8,
+   "diff": 23,
+   "station": "bench",
+   "tool": "knife",
+   "qty": 1,
+   "inputs": [
+    {
+     "id": "pine",
+     "qty": 5,
+     "failLoss": 2,
+     "price": 3
+    }
+   ],
+   "prim": "wood",
+   "defMat": "pine",
+   "fixedMat": null,
+   "sec": null,
+   "defSec": null,
+   "materials": [
+    {
+     "mat": "pine",
+     "gate": 0,
+     "diff": 23,
+     "chanceGM": 0.98,
+     "excGM": 0.45
+    },
+    {
+     "mat": "oak",
+     "gate": 65,
+     "diff": 80,
+     "chanceGM": 0.8,
+     "excGM": 0.45
+    },
+    {
+     "mat": "ash",
+     "gate": 75,
+     "diff": 90,
+     "chanceGM": 0.68,
+     "excGM": 0.35
+    },
+    {
+     "mat": "yew",
+     "gate": 85,
+     "diff": 100,
+     "chanceGM": 0.55,
+     "excGM": 0.25
+    },
+    {
+     "mat": "heartwood",
+     "gate": 95,
+     "diff": 100,
+     "chanceGM": 0.55,
+     "excGM": 0.15
+    },
+    {
+     "mat": "bloodwood",
+     "gate": 95,
+     "diff": 100,
+     "chanceGM": 0.55,
+     "excGM": 0.15
+    },
+    {
+     "mat": "frostwood",
+     "gate": 95,
+     "diff": 100,
+     "chanceGM": 0.55,
+     "excGM": 0.15
+    }
+   ],
+   "secondary": [],
+   "chanceAtMin": 0.41,
+   "chanceGM": 0.98,
+   "quality": true,
+   "excGM": 0.45,
+   "failLossShare": 0.25,
+   "seconds": 1.5,
+   "toolWear": 1,
+   "kg": 8,
+   "qualityEffects": {
+    "durMul": 1.1,
+    "protMul": 1.08,
+    "valMul": 1.5
+   },
+   "makersMark": true,
+   "creatorRecorded": true,
+   "stack": false,
+   "npcSoldBy": [],
+   "npcPrice": 46,
+   "npcBuyback": null,
+   "trade": true,
+   "nosell": true,
+   "insc": null,
+   "online": true,
+   "offline": true,
+   "costs": {
+    "inputsAtList": 15,
+    "expectedPerSuccessGM": 15.12,
+    "listValueOfOutput": 46,
+    "buybackOfOutput": null,
+    "costOverList": 0.33,
+    "buybackMargin": null
+   },
+   "tested": false
+  },
+  {
+   "id": "fn_handcart",
+   "out": "fn_handcart",
+   "name": "Handcart",
+   "item": "Handcart",
+   "skill": "carpentry",
+   "cat": "Furniture",
+   "itemCat": "furniture",
+   "min": 55,
+   "diff": 75,
+   "station": "bench",
+   "tool": "knife",
+   "qty": 1,
+   "inputs": [
+    {
+     "id": "pine",
+     "qty": 12,
+     "failLoss": 3,
+     "price": 3
+    },
+    {
+     "id": "ironshard",
+     "qty": 4,
+     "failLoss": 1,
+     "price": 1
+    }
+   ],
+   "prim": "wood",
+   "defMat": "pine",
+   "fixedMat": null,
+   "sec": null,
+   "defSec": null,
+   "materials": [
+    {
+     "mat": "pine",
+     "gate": 0,
+     "diff": 75,
+     "chanceGM": 0.86,
+     "excGM": 0.45
+    },
+    {
+     "mat": "oak",
+     "gate": 65,
+     "diff": 80,
+     "chanceGM": 0.8,
+     "excGM": 0.45
+    },
+    {
+     "mat": "ash",
+     "gate": 75,
+     "diff": 90,
+     "chanceGM": 0.68,
+     "excGM": 0.35
+    },
+    {
+     "mat": "yew",
+     "gate": 85,
+     "diff": 100,
+     "chanceGM": 0.55,
+     "excGM": 0.25
+    },
+    {
+     "mat": "heartwood",
+     "gate": 95,
+     "diff": 100,
+     "chanceGM": 0.55,
+     "excGM": 0.15
+    },
+    {
+     "mat": "bloodwood",
+     "gate": 95,
+     "diff": 100,
+     "chanceGM": 0.55,
+     "excGM": 0.15
+    },
+    {
+     "mat": "frostwood",
+     "gate": 95,
+     "diff": 100,
+     "chanceGM": 0.55,
+     "excGM": 0.15
+    }
+   ],
+   "secondary": [],
+   "chanceAtMin": 0.32,
+   "chanceGM": 0.86,
+   "quality": true,
+   "excGM": 0.45,
+   "failLossShare": 0.25,
+   "seconds": 1.5,
+   "toolWear": 1,
+   "kg": 20,
+   "qualityEffects": {
+    "durMul": 1.1,
+    "protMul": 1.08,
+    "valMul": 1.5
+   },
+   "makersMark": true,
+   "creatorRecorded": true,
+   "stack": false,
+   "npcSoldBy": [],
+   "npcPrice": 135,
+   "npcBuyback": null,
+   "trade": true,
+   "nosell": true,
+   "insc": null,
+   "online": true,
+   "offline": true,
+   "costs": {
+    "inputsAtList": 40,
+    "expectedPerSuccessGM": 41.59,
+    "listValueOfOutput": 135,
+    "buybackOfOutput": null,
+    "costOverList": 0.31,
+    "buybackMargin": null
+   },
+   "tested": false
+  },
+  {
+   "id": "fn_sacks",
+   "out": "fn_sacks",
+   "name": "Grain sacks",
+   "item": "Grain sacks",
+   "skill": "tailoring",
+   "cat": "Furniture",
+   "itemCat": "furniture",
+   "min": 10,
+   "diff": 28,
+   "station": "bench",
+   "tool": "sewkit",
+   "qty": 1,
+   "inputs": [
+    {
+     "id": "cloth",
+     "qty": 5,
+     "failLoss": 2,
+     "price": 2
+    }
+   ],
+   "prim": null,
+   "defMat": null,
+   "fixedMat": null,
+   "sec": null,
+   "defSec": null,
+   "materials": [],
+   "secondary": [],
+   "chanceAtMin": 0.35,
+   "chanceGM": 0.98,
+   "quality": true,
+   "excGM": 0.45,
+   "failLossShare": 0.25,
+   "seconds": 1.5,
+   "toolWear": 1,
+   "kg": 6,
+   "qualityEffects": {
+    "durMul": 1.1,
+    "protMul": 1.08,
+    "valMul": 1.5
+   },
+   "makersMark": true,
+   "creatorRecorded": true,
+   "stack": false,
+   "npcSoldBy": [],
+   "npcPrice": 43,
+   "npcBuyback": null,
+   "trade": true,
+   "nosell": true,
+   "insc": null,
+   "online": true,
+   "offline": true,
+   "costs": {
+    "inputsAtList": 10,
+    "expectedPerSuccessGM": 10.08,
+    "listValueOfOutput": 43,
+    "buybackOfOutput": null,
+    "costOverList": 0.23,
+    "buybackMargin": null
+   },
+   "tested": false
+  },
+  {
+   "id": "fn_weapon_rack",
+   "out": "fn_weapon_rack",
+   "name": "Weapon rack",
+   "item": "Weapon rack",
+   "skill": "carpentry",
+   "cat": "Furniture",
+   "itemCat": "furniture",
+   "min": 35,
+   "diff": 55,
+   "station": "bench",
+   "tool": "knife",
+   "qty": 1,
+   "inputs": [
+    {
+     "id": "pine",
+     "qty": 8,
+     "failLoss": 2,
+     "price": 3
+    },
+    {
+     "id": "ironshard",
+     "qty": 2,
+     "failLoss": 1,
+     "price": 1
+    }
+   ],
+   "prim": "wood",
+   "defMat": "pine",
+   "fixedMat": null,
+   "sec": null,
+   "defSec": null,
+   "materials": [
+    {
+     "mat": "pine",
+     "gate": 0,
+     "diff": 55,
+     "chanceGM": 0.98,
+     "excGM": 0.45
+    },
+    {
+     "mat": "oak",
+     "gate": 65,
+     "diff": 80,
+     "chanceGM": 0.8,
+     "excGM": 0.45
+    },
+    {
+     "mat": "ash",
+     "gate": 75,
+     "diff": 90,
+     "chanceGM": 0.68,
+     "excGM": 0.35
+    },
+    {
+     "mat": "yew",
+     "gate": 85,
+     "diff": 100,
+     "chanceGM": 0.55,
+     "excGM": 0.25
+    },
+    {
+     "mat": "heartwood",
+     "gate": 95,
+     "diff": 100,
+     "chanceGM": 0.55,
+     "excGM": 0.15
+    },
+    {
+     "mat": "bloodwood",
+     "gate": 95,
+     "diff": 100,
+     "chanceGM": 0.55,
+     "excGM": 0.15
+    },
+    {
+     "mat": "frostwood",
+     "gate": 95,
+     "diff": 100,
+     "chanceGM": 0.55,
+     "excGM": 0.15
+    }
+   ],
+   "secondary": [],
+   "chanceAtMin": 0.33,
+   "chanceGM": 0.98,
+   "quality": true,
+   "excGM": 0.45,
+   "failLossShare": 0.25,
+   "seconds": 1.5,
+   "toolWear": 1,
+   "kg": 14,
+   "qualityEffects": {
+    "durMul": 1.1,
+    "protMul": 1.08,
+    "valMul": 1.5
+   },
+   "makersMark": true,
+   "creatorRecorded": true,
+   "stack": false,
+   "npcSoldBy": [],
+   "npcPrice": 94,
+   "npcBuyback": null,
+   "trade": true,
+   "nosell": true,
+   "insc": null,
+   "online": true,
+   "offline": true,
+   "costs": {
+    "inputsAtList": 26,
+    "expectedPerSuccessGM": 26.14,
+    "listValueOfOutput": 94,
+    "buybackOfOutput": null,
+    "costOverList": 0.28,
+    "buybackMargin": null
+   },
+   "tested": false
+  },
+  {
+   "id": "fn_polearm_rack",
+   "out": "fn_polearm_rack",
+   "name": "Polearm rack",
+   "item": "Polearm rack",
+   "skill": "carpentry",
+   "cat": "Furniture",
+   "itemCat": "furniture",
+   "min": 40,
+   "diff": 60,
+   "station": "bench",
+   "tool": "knife",
+   "qty": 1,
+   "inputs": [
+    {
+     "id": "pine",
+     "qty": 9,
+     "failLoss": 3,
+     "price": 3
+    },
+    {
+     "id": "ironshard",
+     "qty": 2,
+     "failLoss": 1,
+     "price": 1
+    }
+   ],
+   "prim": "wood",
+   "defMat": "pine",
+   "fixedMat": null,
+   "sec": null,
+   "defSec": null,
+   "materials": [
+    {
+     "mat": "pine",
+     "gate": 0,
+     "diff": 60,
+     "chanceGM": 0.98,
+     "excGM": 0.45
+    },
+    {
+     "mat": "oak",
+     "gate": 65,
+     "diff": 80,
+     "chanceGM": 0.8,
+     "excGM": 0.45
+    },
+    {
+     "mat": "ash",
+     "gate": 75,
+     "diff": 90,
+     "chanceGM": 0.68,
+     "excGM": 0.35
+    },
+    {
+     "mat": "yew",
+     "gate": 85,
+     "diff": 100,
+     "chanceGM": 0.55,
+     "excGM": 0.25
+    },
+    {
+     "mat": "heartwood",
+     "gate": 95,
+     "diff": 100,
+     "chanceGM": 0.55,
+     "excGM": 0.15
+    },
+    {
+     "mat": "bloodwood",
+     "gate": 95,
+     "diff": 100,
+     "chanceGM": 0.55,
+     "excGM": 0.15
+    },
+    {
+     "mat": "frostwood",
+     "gate": 95,
+     "diff": 100,
+     "chanceGM": 0.55,
+     "excGM": 0.15
+    }
+   ],
+   "secondary": [],
+   "chanceAtMin": 0.33,
+   "chanceGM": 0.98,
+   "quality": true,
+   "excGM": 0.45,
+   "failLossShare": 0.25,
+   "seconds": 1.5,
+   "toolWear": 1,
+   "kg": 14,
+   "qualityEffects": {
+    "durMul": 1.1,
+    "protMul": 1.08,
+    "valMul": 1.5
+   },
+   "makersMark": true,
+   "creatorRecorded": true,
+   "stack": false,
+   "npcSoldBy": [],
+   "npcPrice": 104,
+   "npcBuyback": null,
+   "trade": true,
+   "nosell": true,
+   "insc": null,
+   "online": true,
+   "offline": true,
+   "costs": {
+    "inputsAtList": 29,
+    "expectedPerSuccessGM": 29.2,
+    "listValueOfOutput": 104,
+    "buybackOfOutput": null,
+    "costOverList": 0.28,
+    "buybackMargin": null
+   },
+   "tested": false
+  },
+  {
+   "id": "fn_bow_rack",
+   "out": "fn_bow_rack",
+   "name": "Bow rack",
+   "item": "Bow rack",
+   "skill": "carpentry",
+   "cat": "Furniture",
+   "itemCat": "furniture",
+   "min": 35,
+   "diff": 55,
+   "station": "bench",
+   "tool": "knife",
+   "qty": 1,
+   "inputs": [
+    {
+     "id": "pine",
+     "qty": 7,
+     "failLoss": 2,
+     "price": 3
+    }
+   ],
+   "prim": "wood",
+   "defMat": "pine",
+   "fixedMat": null,
+   "sec": null,
+   "defSec": null,
+   "materials": [
+    {
+     "mat": "pine",
+     "gate": 0,
+     "diff": 55,
+     "chanceGM": 0.98,
+     "excGM": 0.45
+    },
+    {
+     "mat": "oak",
+     "gate": 65,
+     "diff": 80,
+     "chanceGM": 0.8,
+     "excGM": 0.45
+    },
+    {
+     "mat": "ash",
+     "gate": 75,
+     "diff": 90,
+     "chanceGM": 0.68,
+     "excGM": 0.35
+    },
+    {
+     "mat": "yew",
+     "gate": 85,
+     "diff": 100,
+     "chanceGM": 0.55,
+     "excGM": 0.25
+    },
+    {
+     "mat": "heartwood",
+     "gate": 95,
+     "diff": 100,
+     "chanceGM": 0.55,
+     "excGM": 0.15
+    },
+    {
+     "mat": "bloodwood",
+     "gate": 95,
+     "diff": 100,
+     "chanceGM": 0.55,
+     "excGM": 0.15
+    },
+    {
+     "mat": "frostwood",
+     "gate": 95,
+     "diff": 100,
+     "chanceGM": 0.55,
+     "excGM": 0.15
+    }
+   ],
+   "secondary": [],
+   "chanceAtMin": 0.33,
+   "chanceGM": 0.98,
+   "quality": true,
+   "excGM": 0.45,
+   "failLossShare": 0.25,
+   "seconds": 1.5,
+   "toolWear": 1,
+   "kg": 10,
+   "qualityEffects": {
+    "durMul": 1.1,
+    "protMul": 1.08,
+    "valMul": 1.5
+   },
+   "makersMark": true,
+   "creatorRecorded": true,
+   "stack": false,
+   "npcSoldBy": [],
+   "npcPrice": 87,
+   "npcBuyback": null,
+   "trade": true,
+   "nosell": true,
+   "insc": null,
+   "online": true,
+   "offline": true,
+   "costs": {
+    "inputsAtList": 21,
+    "expectedPerSuccessGM": 21.12,
+    "listValueOfOutput": 87,
+    "buybackOfOutput": null,
+    "costOverList": 0.24,
+    "buybackMargin": null
+   },
+   "tested": false
+  },
+  {
+   "id": "fn_shield_display",
+   "out": "fn_shield_display",
+   "name": "Shield display",
+   "item": "Shield display",
+   "skill": "carpentry",
+   "cat": "Furniture",
+   "itemCat": "furniture",
+   "min": 38,
+   "diff": 58,
+   "station": "bench",
+   "tool": "knife",
+   "qty": 1,
+   "inputs": [
+    {
+     "id": "pine",
+     "qty": 7,
+     "failLoss": 2,
+     "price": 3
+    },
+    {
+     "id": "ironshard",
+     "qty": 2,
+     "failLoss": 1,
+     "price": 1
+    }
+   ],
+   "prim": "wood",
+   "defMat": "pine",
+   "fixedMat": null,
+   "sec": null,
+   "defSec": null,
+   "materials": [
+    {
+     "mat": "pine",
+     "gate": 0,
+     "diff": 58,
+     "chanceGM": 0.98,
+     "excGM": 0.45
+    },
+    {
+     "mat": "oak",
+     "gate": 65,
+     "diff": 80,
+     "chanceGM": 0.8,
+     "excGM": 0.45
+    },
+    {
+     "mat": "ash",
+     "gate": 75,
+     "diff": 90,
+     "chanceGM": 0.68,
+     "excGM": 0.35
+    },
+    {
+     "mat": "yew",
+     "gate": 85,
+     "diff": 100,
+     "chanceGM": 0.55,
+     "excGM": 0.25
+    },
+    {
+     "mat": "heartwood",
+     "gate": 95,
+     "diff": 100,
+     "chanceGM": 0.55,
+     "excGM": 0.15
+    },
+    {
+     "mat": "bloodwood",
+     "gate": 95,
+     "diff": 100,
+     "chanceGM": 0.55,
+     "excGM": 0.15
+    },
+    {
+     "mat": "frostwood",
+     "gate": 95,
+     "diff": 100,
+     "chanceGM": 0.55,
+     "excGM": 0.15
+    }
+   ],
+   "secondary": [],
+   "chanceAtMin": 0.33,
+   "chanceGM": 0.98,
+   "quality": true,
+   "excGM": 0.45,
+   "failLossShare": 0.25,
+   "seconds": 1.5,
+   "toolWear": 1,
+   "kg": 10,
+   "qualityEffects": {
+    "durMul": 1.1,
+    "protMul": 1.08,
+    "valMul": 1.5
+   },
+   "makersMark": true,
+   "creatorRecorded": true,
+   "stack": false,
+   "npcSoldBy": [],
+   "npcPrice": 93,
+   "npcBuyback": null,
+   "trade": true,
+   "nosell": true,
+   "insc": null,
+   "online": true,
+   "offline": true,
+   "costs": {
+    "inputsAtList": 23,
+    "expectedPerSuccessGM": 23.14,
+    "listValueOfOutput": 93,
+    "buybackOfOutput": null,
+    "costOverList": 0.25,
+    "buybackMargin": null
+   },
+   "tested": false
+  },
+  {
+   "id": "fn_armour_stand",
+   "out": "fn_armour_stand",
+   "name": "Armour stand",
+   "item": "Armour stand",
+   "skill": "carpentry",
+   "cat": "Furniture",
+   "itemCat": "furniture",
+   "min": 45,
+   "diff": 65,
+   "station": "bench",
+   "tool": "knife",
+   "qty": 1,
+   "inputs": [
+    {
+     "id": "pine",
+     "qty": 7,
+     "failLoss": 2,
+     "price": 3
+    },
+    {
+     "id": "cloth",
+     "qty": 2,
+     "failLoss": 1,
+     "price": 2
+    }
+   ],
+   "prim": "wood",
+   "defMat": "pine",
+   "fixedMat": null,
+   "sec": null,
+   "defSec": null,
+   "materials": [
+    {
+     "mat": "pine",
+     "gate": 0,
+     "diff": 65,
+     "chanceGM": 0.98,
+     "excGM": 0.45
+    },
+    {
+     "mat": "oak",
+     "gate": 65,
+     "diff": 80,
+     "chanceGM": 0.8,
+     "excGM": 0.45
+    },
+    {
+     "mat": "ash",
+     "gate": 75,
+     "diff": 90,
+     "chanceGM": 0.68,
+     "excGM": 0.35
+    },
+    {
+     "mat": "yew",
+     "gate": 85,
+     "diff": 100,
+     "chanceGM": 0.55,
+     "excGM": 0.25
+    },
+    {
+     "mat": "heartwood",
+     "gate": 95,
+     "diff": 100,
+     "chanceGM": 0.55,
+     "excGM": 0.15
+    },
+    {
+     "mat": "bloodwood",
+     "gate": 95,
+     "diff": 100,
+     "chanceGM": 0.55,
+     "excGM": 0.15
+    },
+    {
+     "mat": "frostwood",
+     "gate": 95,
+     "diff": 100,
+     "chanceGM": 0.55,
+     "excGM": 0.15
+    }
+   ],
+   "secondary": [],
+   "chanceAtMin": 0.33,
+   "chanceGM": 0.98,
+   "quality": true,
+   "excGM": 0.45,
+   "failLossShare": 0.25,
+   "seconds": 1.5,
+   "toolWear": 1,
+   "kg": 12,
+   "qualityEffects": {
+    "durMul": 1.1,
+    "protMul": 1.08,
+    "valMul": 1.5
+   },
+   "makersMark": true,
+   "creatorRecorded": true,
+   "stack": false,
+   "npcSoldBy": [],
+   "npcPrice": 103,
+   "npcBuyback": null,
+   "trade": true,
+   "nosell": true,
+   "insc": null,
+   "online": true,
+   "offline": true,
+   "costs": {
+    "inputsAtList": 25,
+    "expectedPerSuccessGM": 25.16,
+    "listValueOfOutput": 103,
+    "buybackOfOutput": null,
+    "costOverList": 0.24,
+    "buybackMargin": null
+   },
+   "tested": false
+  },
+  {
+   "id": "fn_jewel_table",
+   "out": "fn_jewel_table",
+   "name": "Jeweller's display table",
+   "item": "Jeweller's display table",
+   "skill": "carpentry",
+   "cat": "Furniture",
+   "itemCat": "furniture",
+   "min": 55,
+   "diff": 75,
+   "station": "bench",
+   "tool": "knife",
+   "qty": 1,
+   "inputs": [
+    {
+     "id": "pine",
+     "qty": 9,
+     "failLoss": 3,
+     "price": 3
+    },
+    {
+     "id": "cloth",
+     "qty": 2,
+     "failLoss": 1,
+     "price": 2
+    }
+   ],
+   "prim": "wood",
+   "defMat": "pine",
+   "fixedMat": null,
+   "sec": null,
+   "defSec": null,
+   "materials": [
+    {
+     "mat": "pine",
+     "gate": 0,
+     "diff": 75,
+     "chanceGM": 0.86,
+     "excGM": 0.45
+    },
+    {
+     "mat": "oak",
+     "gate": 65,
+     "diff": 80,
+     "chanceGM": 0.8,
+     "excGM": 0.45
+    },
+    {
+     "mat": "ash",
+     "gate": 75,
+     "diff": 90,
+     "chanceGM": 0.68,
+     "excGM": 0.35
+    },
+    {
+     "mat": "yew",
+     "gate": 85,
+     "diff": 100,
+     "chanceGM": 0.55,
+     "excGM": 0.25
+    },
+    {
+     "mat": "heartwood",
+     "gate": 95,
+     "diff": 100,
+     "chanceGM": 0.55,
+     "excGM": 0.15
+    },
+    {
+     "mat": "bloodwood",
+     "gate": 95,
+     "diff": 100,
+     "chanceGM": 0.55,
+     "excGM": 0.15
+    },
+    {
+     "mat": "frostwood",
+     "gate": 95,
+     "diff": 100,
+     "chanceGM": 0.55,
+     "excGM": 0.15
+    }
+   ],
+   "secondary": [],
+   "chanceAtMin": 0.32,
+   "chanceGM": 0.86,
+   "quality": true,
+   "excGM": 0.45,
+   "failLossShare": 0.25,
+   "seconds": 1.5,
+   "toolWear": 1,
+   "kg": 12,
+   "qualityEffects": {
+    "durMul": 1.1,
+    "protMul": 1.08,
+    "valMul": 1.5
+   },
+   "makersMark": true,
+   "creatorRecorded": true,
+   "stack": false,
+   "npcSoldBy": [],
+   "npcPrice": 122,
+   "npcBuyback": null,
+   "trade": true,
+   "nosell": true,
+   "insc": null,
+   "online": true,
+   "offline": true,
+   "costs": {
+    "inputsAtList": 31,
+    "expectedPerSuccessGM": 32.75,
+    "listValueOfOutput": 122,
+    "buybackOfOutput": null,
+    "costOverList": 0.27,
+    "buybackMargin": null
+   },
+   "tested": false
+  },
+  {
+   "id": "fn_instrument_stand",
+   "out": "fn_instrument_stand",
+   "name": "Instrument stand",
+   "item": "Instrument stand",
+   "skill": "carpentry",
+   "cat": "Furniture",
+   "itemCat": "furniture",
+   "min": 40,
+   "diff": 60,
+   "station": "bench",
+   "tool": "knife",
+   "qty": 1,
+   "inputs": [
+    {
+     "id": "pine",
+     "qty": 6,
+     "failLoss": 2,
+     "price": 3
+    }
+   ],
+   "prim": "wood",
+   "defMat": "pine",
+   "fixedMat": null,
+   "sec": null,
+   "defSec": null,
+   "materials": [
+    {
+     "mat": "pine",
+     "gate": 0,
+     "diff": 60,
+     "chanceGM": 0.98,
+     "excGM": 0.45
+    },
+    {
+     "mat": "oak",
+     "gate": 65,
+     "diff": 80,
+     "chanceGM": 0.8,
+     "excGM": 0.45
+    },
+    {
+     "mat": "ash",
+     "gate": 75,
+     "diff": 90,
+     "chanceGM": 0.68,
+     "excGM": 0.35
+    },
+    {
+     "mat": "yew",
+     "gate": 85,
+     "diff": 100,
+     "chanceGM": 0.55,
+     "excGM": 0.25
+    },
+    {
+     "mat": "heartwood",
+     "gate": 95,
+     "diff": 100,
+     "chanceGM": 0.55,
+     "excGM": 0.15
+    },
+    {
+     "mat": "bloodwood",
+     "gate": 95,
+     "diff": 100,
+     "chanceGM": 0.55,
+     "excGM": 0.15
+    },
+    {
+     "mat": "frostwood",
+     "gate": 95,
+     "diff": 100,
+     "chanceGM": 0.55,
+     "excGM": 0.15
+    }
+   ],
+   "secondary": [],
+   "chanceAtMin": 0.33,
+   "chanceGM": 0.98,
+   "quality": true,
+   "excGM": 0.45,
+   "failLossShare": 0.25,
+   "seconds": 1.5,
+   "toolWear": 1,
+   "kg": 8,
+   "qualityEffects": {
+    "durMul": 1.1,
+    "protMul": 1.08,
+    "valMul": 1.5
+   },
+   "makersMark": true,
+   "creatorRecorded": true,
+   "stack": false,
+   "npcSoldBy": [],
+   "npcPrice": 87,
+   "npcBuyback": null,
+   "trade": true,
+   "nosell": true,
+   "insc": null,
+   "online": true,
+   "offline": true,
+   "costs": {
+    "inputsAtList": 18,
+    "expectedPerSuccessGM": 18.12,
+    "listValueOfOutput": 87,
+    "buybackOfOutput": null,
+    "costOverList": 0.21,
+    "buybackMargin": null
+   },
+   "tested": false
+  },
+  {
+   "id": "fn_butcher_block",
+   "out": "fn_butcher_block",
+   "name": "Butcher's block",
+   "item": "Butcher's block",
+   "skill": "carpentry",
+   "cat": "Furniture",
+   "itemCat": "furniture",
+   "min": 25,
+   "diff": 45,
+   "station": "bench",
+   "tool": "knife",
+   "qty": 1,
+   "inputs": [
+    {
+     "id": "pine",
+     "qty": 10,
+     "failLoss": 3,
+     "price": 3
+    },
+    {
+     "id": "ironshard",
+     "qty": 2,
+     "failLoss": 1,
+     "price": 1
+    }
+   ],
+   "prim": "wood",
+   "defMat": "pine",
+   "fixedMat": null,
+   "sec": null,
+   "defSec": null,
+   "materials": [
+    {
+     "mat": "pine",
+     "gate": 0,
+     "diff": 45,
+     "chanceGM": 0.98,
+     "excGM": 0.45
+    },
+    {
+     "mat": "oak",
+     "gate": 65,
+     "diff": 80,
+     "chanceGM": 0.8,
+     "excGM": 0.45
+    },
+    {
+     "mat": "ash",
+     "gate": 75,
+     "diff": 90,
+     "chanceGM": 0.68,
+     "excGM": 0.35
+    },
+    {
+     "mat": "yew",
+     "gate": 85,
+     "diff": 100,
+     "chanceGM": 0.55,
+     "excGM": 0.25
+    },
+    {
+     "mat": "heartwood",
+     "gate": 95,
+     "diff": 100,
+     "chanceGM": 0.55,
+     "excGM": 0.15
+    },
+    {
+     "mat": "bloodwood",
+     "gate": 95,
+     "diff": 100,
+     "chanceGM": 0.55,
+     "excGM": 0.15
+    },
+    {
+     "mat": "frostwood",
+     "gate": 95,
+     "diff": 100,
+     "chanceGM": 0.55,
+     "excGM": 0.15
+    }
+   ],
+   "secondary": [],
+   "chanceAtMin": 0.34,
+   "chanceGM": 0.98,
+   "quality": true,
+   "excGM": 0.45,
+   "failLossShare": 0.25,
+   "seconds": 1.5,
+   "toolWear": 1,
+   "kg": 20,
+   "qualityEffects": {
+    "durMul": 1.1,
+    "protMul": 1.08,
+    "valMul": 1.5
+   },
+   "makersMark": true,
+   "creatorRecorded": true,
+   "stack": false,
+   "npcSoldBy": [],
+   "npcPrice": 93,
+   "npcBuyback": null,
+   "trade": true,
+   "nosell": true,
+   "insc": null,
+   "online": true,
+   "offline": true,
+   "costs": {
+    "inputsAtList": 32,
+    "expectedPerSuccessGM": 32.2,
+    "listValueOfOutput": 93,
+    "buybackOfOutput": null,
+    "costOverList": 0.35,
+    "buybackMargin": null
+   },
+   "tested": false
+  },
+  {
+   "id": "fn_stall_bread",
+   "out": "fn_stall_bread",
+   "name": "Bread stall",
+   "item": "Bread stall",
+   "skill": "carpentry",
+   "cat": "Furniture",
+   "itemCat": "furniture",
+   "min": 45,
+   "diff": 65,
+   "station": "bench",
+   "tool": "knife",
+   "qty": 1,
+   "inputs": [
+    {
+     "id": "pine",
+     "qty": 12,
+     "failLoss": 3,
+     "price": 3
+    },
+    {
+     "id": "cloth",
+     "qty": 4,
+     "failLoss": 1,
+     "price": 2
+    }
+   ],
+   "prim": "wood",
+   "defMat": "pine",
+   "fixedMat": null,
+   "sec": null,
+   "defSec": null,
+   "materials": [
+    {
+     "mat": "pine",
+     "gate": 0,
+     "diff": 65,
+     "chanceGM": 0.98,
+     "excGM": 0.45
+    },
+    {
+     "mat": "oak",
+     "gate": 65,
+     "diff": 80,
+     "chanceGM": 0.8,
+     "excGM": 0.45
+    },
+    {
+     "mat": "ash",
+     "gate": 75,
+     "diff": 90,
+     "chanceGM": 0.68,
+     "excGM": 0.35
+    },
+    {
+     "mat": "yew",
+     "gate": 85,
+     "diff": 100,
+     "chanceGM": 0.55,
+     "excGM": 0.25
+    },
+    {
+     "mat": "heartwood",
+     "gate": 95,
+     "diff": 100,
+     "chanceGM": 0.55,
+     "excGM": 0.15
+    },
+    {
+     "mat": "bloodwood",
+     "gate": 95,
+     "diff": 100,
+     "chanceGM": 0.55,
+     "excGM": 0.15
+    },
+    {
+     "mat": "frostwood",
+     "gate": 95,
+     "diff": 100,
+     "chanceGM": 0.55,
+     "excGM": 0.15
+    }
+   ],
+   "secondary": [],
+   "chanceAtMin": 0.33,
+   "chanceGM": 0.98,
+   "quality": true,
+   "excGM": 0.45,
+   "failLossShare": 0.25,
+   "seconds": 1.5,
+   "toolWear": 1,
+   "kg": 24,
+   "qualityEffects": {
+    "durMul": 1.1,
+    "protMul": 1.08,
+    "valMul": 1.5
+   },
+   "makersMark": true,
+   "creatorRecorded": true,
+   "stack": false,
+   "npcSoldBy": [],
+   "npcPrice": 131,
+   "npcBuyback": null,
+   "trade": true,
+   "nosell": true,
+   "insc": null,
+   "online": true,
+   "offline": true,
+   "costs": {
+    "inputsAtList": 44,
+    "expectedPerSuccessGM": 44.22,
+    "listValueOfOutput": 131,
+    "buybackOfOutput": null,
+    "costOverList": 0.34,
+    "buybackMargin": null
+   },
+   "tested": false
+  },
+  {
+   "id": "fn_stall_produce",
+   "out": "fn_stall_produce",
+   "name": "Produce stall",
+   "item": "Produce stall",
+   "skill": "carpentry",
+   "cat": "Furniture",
+   "itemCat": "furniture",
+   "min": 45,
+   "diff": 65,
+   "station": "bench",
+   "tool": "knife",
+   "qty": 1,
+   "inputs": [
+    {
+     "id": "pine",
+     "qty": 12,
+     "failLoss": 3,
+     "price": 3
+    },
+    {
+     "id": "cloth",
+     "qty": 4,
+     "failLoss": 1,
+     "price": 2
+    }
+   ],
+   "prim": "wood",
+   "defMat": "pine",
+   "fixedMat": null,
+   "sec": null,
+   "defSec": null,
+   "materials": [
+    {
+     "mat": "pine",
+     "gate": 0,
+     "diff": 65,
+     "chanceGM": 0.98,
+     "excGM": 0.45
+    },
+    {
+     "mat": "oak",
+     "gate": 65,
+     "diff": 80,
+     "chanceGM": 0.8,
+     "excGM": 0.45
+    },
+    {
+     "mat": "ash",
+     "gate": 75,
+     "diff": 90,
+     "chanceGM": 0.68,
+     "excGM": 0.35
+    },
+    {
+     "mat": "yew",
+     "gate": 85,
+     "diff": 100,
+     "chanceGM": 0.55,
+     "excGM": 0.25
+    },
+    {
+     "mat": "heartwood",
+     "gate": 95,
+     "diff": 100,
+     "chanceGM": 0.55,
+     "excGM": 0.15
+    },
+    {
+     "mat": "bloodwood",
+     "gate": 95,
+     "diff": 100,
+     "chanceGM": 0.55,
+     "excGM": 0.15
+    },
+    {
+     "mat": "frostwood",
+     "gate": 95,
+     "diff": 100,
+     "chanceGM": 0.55,
+     "excGM": 0.15
+    }
+   ],
+   "secondary": [],
+   "chanceAtMin": 0.33,
+   "chanceGM": 0.98,
+   "quality": true,
+   "excGM": 0.45,
+   "failLossShare": 0.25,
+   "seconds": 1.5,
+   "toolWear": 1,
+   "kg": 24,
+   "qualityEffects": {
+    "durMul": 1.1,
+    "protMul": 1.08,
+    "valMul": 1.5
+   },
+   "makersMark": true,
+   "creatorRecorded": true,
+   "stack": false,
+   "npcSoldBy": [],
+   "npcPrice": 131,
+   "npcBuyback": null,
+   "trade": true,
+   "nosell": true,
+   "insc": null,
+   "online": true,
+   "offline": true,
+   "costs": {
+    "inputsAtList": 44,
+    "expectedPerSuccessGM": 44.22,
+    "listValueOfOutput": 131,
+    "buybackOfOutput": null,
+    "costOverList": 0.34,
+    "buybackMargin": null
+   },
+   "tested": false
+  },
+  {
+   "id": "fn_stall_fish",
+   "out": "fn_stall_fish",
+   "name": "Fishmonger stall",
+   "item": "Fishmonger stall",
+   "skill": "carpentry",
+   "cat": "Furniture",
+   "itemCat": "furniture",
+   "min": 45,
+   "diff": 65,
+   "station": "bench",
+   "tool": "knife",
+   "qty": 1,
+   "inputs": [
+    {
+     "id": "pine",
+     "qty": 12,
+     "failLoss": 3,
+     "price": 3
+    },
+    {
+     "id": "cloth",
+     "qty": 4,
+     "failLoss": 1,
+     "price": 2
+    }
+   ],
+   "prim": "wood",
+   "defMat": "pine",
+   "fixedMat": null,
+   "sec": null,
+   "defSec": null,
+   "materials": [
+    {
+     "mat": "pine",
+     "gate": 0,
+     "diff": 65,
+     "chanceGM": 0.98,
+     "excGM": 0.45
+    },
+    {
+     "mat": "oak",
+     "gate": 65,
+     "diff": 80,
+     "chanceGM": 0.8,
+     "excGM": 0.45
+    },
+    {
+     "mat": "ash",
+     "gate": 75,
+     "diff": 90,
+     "chanceGM": 0.68,
+     "excGM": 0.35
+    },
+    {
+     "mat": "yew",
+     "gate": 85,
+     "diff": 100,
+     "chanceGM": 0.55,
+     "excGM": 0.25
+    },
+    {
+     "mat": "heartwood",
+     "gate": 95,
+     "diff": 100,
+     "chanceGM": 0.55,
+     "excGM": 0.15
+    },
+    {
+     "mat": "bloodwood",
+     "gate": 95,
+     "diff": 100,
+     "chanceGM": 0.55,
+     "excGM": 0.15
+    },
+    {
+     "mat": "frostwood",
+     "gate": 95,
+     "diff": 100,
+     "chanceGM": 0.55,
+     "excGM": 0.15
+    }
+   ],
+   "secondary": [],
+   "chanceAtMin": 0.33,
+   "chanceGM": 0.98,
+   "quality": true,
+   "excGM": 0.45,
+   "failLossShare": 0.25,
+   "seconds": 1.5,
+   "toolWear": 1,
+   "kg": 24,
+   "qualityEffects": {
+    "durMul": 1.1,
+    "protMul": 1.08,
+    "valMul": 1.5
+   },
+   "makersMark": true,
+   "creatorRecorded": true,
+   "stack": false,
+   "npcSoldBy": [],
+   "npcPrice": 131,
+   "npcBuyback": null,
+   "trade": true,
+   "nosell": true,
+   "insc": null,
+   "online": true,
+   "offline": true,
+   "costs": {
+    "inputsAtList": 44,
+    "expectedPerSuccessGM": 44.22,
+    "listValueOfOutput": 131,
+    "buybackOfOutput": null,
+    "costOverList": 0.34,
+    "buybackMargin": null
+   },
+   "tested": false
+  },
+  {
+   "id": "fn_stall_meat",
+   "out": "fn_stall_meat",
+   "name": "Butcher stall",
+   "item": "Butcher stall",
+   "skill": "carpentry",
+   "cat": "Furniture",
+   "itemCat": "furniture",
+   "min": 48,
+   "diff": 68,
+   "station": "bench",
+   "tool": "knife",
+   "qty": 1,
+   "inputs": [
+    {
+     "id": "pine",
+     "qty": 12,
+     "failLoss": 3,
+     "price": 3
+    },
+    {
+     "id": "cloth",
+     "qty": 4,
+     "failLoss": 1,
+     "price": 2
+    }
+   ],
+   "prim": "wood",
+   "defMat": "pine",
+   "fixedMat": null,
+   "sec": null,
+   "defSec": null,
+   "materials": [
+    {
+     "mat": "pine",
+     "gate": 0,
+     "diff": 68,
+     "chanceGM": 0.95,
+     "excGM": 0.45
+    },
+    {
+     "mat": "oak",
+     "gate": 65,
+     "diff": 80,
+     "chanceGM": 0.8,
+     "excGM": 0.45
+    },
+    {
+     "mat": "ash",
+     "gate": 75,
+     "diff": 90,
+     "chanceGM": 0.68,
+     "excGM": 0.35
+    },
+    {
+     "mat": "yew",
+     "gate": 85,
+     "diff": 100,
+     "chanceGM": 0.55,
+     "excGM": 0.25
+    },
+    {
+     "mat": "heartwood",
+     "gate": 95,
+     "diff": 100,
+     "chanceGM": 0.55,
+     "excGM": 0.15
+    },
+    {
+     "mat": "bloodwood",
+     "gate": 95,
+     "diff": 100,
+     "chanceGM": 0.55,
+     "excGM": 0.15
+    },
+    {
+     "mat": "frostwood",
+     "gate": 95,
+     "diff": 100,
+     "chanceGM": 0.55,
+     "excGM": 0.15
+    }
+   ],
+   "secondary": [],
+   "chanceAtMin": 0.32,
+   "chanceGM": 0.95,
+   "quality": true,
+   "excGM": 0.45,
+   "failLossShare": 0.25,
+   "seconds": 1.5,
+   "toolWear": 1,
+   "kg": 24,
+   "qualityEffects": {
+    "durMul": 1.1,
+    "protMul": 1.08,
+    "valMul": 1.5
+   },
+   "makersMark": true,
+   "creatorRecorded": true,
+   "stack": false,
+   "npcSoldBy": [],
+   "npcPrice": 134,
+   "npcBuyback": null,
+   "trade": true,
+   "nosell": true,
+   "insc": null,
+   "online": true,
+   "offline": true,
+   "costs": {
+    "inputsAtList": 44,
+    "expectedPerSuccessGM": 44.58,
+    "listValueOfOutput": 134,
+    "buybackOfOutput": null,
+    "costOverList": 0.33,
+    "buybackMargin": null
+   },
+   "tested": false
+  },
+  {
+   "id": "fn_stall_cloth",
+   "out": "fn_stall_cloth",
+   "name": "Cloth stall",
+   "item": "Cloth stall",
+   "skill": "carpentry",
+   "cat": "Furniture",
+   "itemCat": "furniture",
+   "min": 50,
+   "diff": 70,
+   "station": "bench",
+   "tool": "knife",
+   "qty": 1,
+   "inputs": [
+    {
+     "id": "pine",
+     "qty": 12,
+     "failLoss": 3,
+     "price": 3
+    },
+    {
+     "id": "cloth",
+     "qty": 6,
+     "failLoss": 2,
+     "price": 2
+    }
+   ],
+   "prim": "wood",
+   "defMat": "pine",
+   "fixedMat": null,
+   "sec": null,
+   "defSec": null,
+   "materials": [
+    {
+     "mat": "pine",
+     "gate": 0,
+     "diff": 70,
+     "chanceGM": 0.93,
+     "excGM": 0.45
+    },
+    {
+     "mat": "oak",
+     "gate": 65,
+     "diff": 80,
+     "chanceGM": 0.8,
+     "excGM": 0.45
+    },
+    {
+     "mat": "ash",
+     "gate": 75,
+     "diff": 90,
+     "chanceGM": 0.68,
+     "excGM": 0.35
+    },
+    {
+     "mat": "yew",
+     "gate": 85,
+     "diff": 100,
+     "chanceGM": 0.55,
+     "excGM": 0.25
+    },
+    {
+     "mat": "heartwood",
+     "gate": 95,
+     "diff": 100,
+     "chanceGM": 0.55,
+     "excGM": 0.15
+    },
+    {
+     "mat": "bloodwood",
+     "gate": 95,
+     "diff": 100,
+     "chanceGM": 0.55,
+     "excGM": 0.15
+    },
+    {
+     "mat": "frostwood",
+     "gate": 95,
+     "diff": 100,
+     "chanceGM": 0.55,
+     "excGM": 0.15
+    }
+   ],
+   "secondary": [],
+   "chanceAtMin": 0.32,
+   "chanceGM": 0.93,
+   "quality": true,
+   "excGM": 0.45,
+   "failLossShare": 0.25,
+   "seconds": 1.5,
+   "toolWear": 1,
+   "kg": 24,
+   "qualityEffects": {
+    "durMul": 1.1,
+    "protMul": 1.08,
+    "valMul": 1.5
+   },
+   "makersMark": true,
+   "creatorRecorded": true,
+   "stack": false,
+   "npcSoldBy": [],
+   "npcPrice": 142,
+   "npcBuyback": null,
+   "trade": true,
+   "nosell": true,
+   "insc": null,
+   "online": true,
+   "offline": true,
+   "costs": {
+    "inputsAtList": 48,
+    "expectedPerSuccessGM": 49.05,
+    "listValueOfOutput": 142,
+    "buybackOfOutput": null,
+    "costOverList": 0.35,
+    "buybackMargin": null
+   },
+   "tested": false
+  },
+  {
+   "id": "fn_stall_pottery",
+   "out": "fn_stall_pottery",
+   "name": "Pottery stall",
+   "item": "Pottery stall",
+   "skill": "carpentry",
+   "cat": "Furniture",
+   "itemCat": "furniture",
+   "min": 50,
+   "diff": 70,
+   "station": "bench",
+   "tool": "knife",
+   "qty": 1,
+   "inputs": [
+    {
+     "id": "pine",
+     "qty": 12,
+     "failLoss": 3,
+     "price": 3
+    },
+    {
+     "id": "cloth",
+     "qty": 4,
+     "failLoss": 1,
+     "price": 2
+    }
+   ],
+   "prim": "wood",
+   "defMat": "pine",
+   "fixedMat": null,
+   "sec": null,
+   "defSec": null,
+   "materials": [
+    {
+     "mat": "pine",
+     "gate": 0,
+     "diff": 70,
+     "chanceGM": 0.93,
+     "excGM": 0.45
+    },
+    {
+     "mat": "oak",
+     "gate": 65,
+     "diff": 80,
+     "chanceGM": 0.8,
+     "excGM": 0.45
+    },
+    {
+     "mat": "ash",
+     "gate": 75,
+     "diff": 90,
+     "chanceGM": 0.68,
+     "excGM": 0.35
+    },
+    {
+     "mat": "yew",
+     "gate": 85,
+     "diff": 100,
+     "chanceGM": 0.55,
+     "excGM": 0.25
+    },
+    {
+     "mat": "heartwood",
+     "gate": 95,
+     "diff": 100,
+     "chanceGM": 0.55,
+     "excGM": 0.15
+    },
+    {
+     "mat": "bloodwood",
+     "gate": 95,
+     "diff": 100,
+     "chanceGM": 0.55,
+     "excGM": 0.15
+    },
+    {
+     "mat": "frostwood",
+     "gate": 95,
+     "diff": 100,
+     "chanceGM": 0.55,
+     "excGM": 0.15
+    }
+   ],
+   "secondary": [],
+   "chanceAtMin": 0.32,
+   "chanceGM": 0.93,
+   "quality": true,
+   "excGM": 0.45,
+   "failLossShare": 0.25,
+   "seconds": 1.5,
+   "toolWear": 1,
+   "kg": 24,
+   "qualityEffects": {
+    "durMul": 1.1,
+    "protMul": 1.08,
+    "valMul": 1.5
+   },
+   "makersMark": true,
+   "creatorRecorded": true,
+   "stack": false,
+   "npcSoldBy": [],
+   "npcPrice": 136,
+   "npcBuyback": null,
+   "trade": true,
+   "nosell": true,
+   "insc": null,
+   "online": true,
+   "offline": true,
+   "costs": {
+    "inputsAtList": 44,
+    "expectedPerSuccessGM": 44.89,
+    "listValueOfOutput": 136,
+    "buybackOfOutput": null,
+    "costOverList": 0.33,
+    "buybackMargin": null
+   },
+   "tested": false
+  },
+  {
+   "id": "fn_signpost",
+   "out": "fn_signpost",
+   "name": "Signpost",
+   "item": "Signpost",
+   "skill": "carpentry",
+   "cat": "Furniture",
+   "itemCat": "furniture",
+   "min": 8,
+   "diff": 23,
+   "station": "bench",
+   "tool": "knife",
+   "qty": 1,
+   "inputs": [
+    {
+     "id": "pine",
+     "qty": 4,
+     "failLoss": 1,
+     "price": 3
+    }
+   ],
+   "prim": "wood",
+   "defMat": "pine",
+   "fixedMat": null,
+   "sec": null,
+   "defSec": null,
+   "materials": [
+    {
+     "mat": "pine",
+     "gate": 0,
+     "diff": 23,
+     "chanceGM": 0.98,
+     "excGM": 0.45
+    },
+    {
+     "mat": "oak",
+     "gate": 65,
+     "diff": 80,
+     "chanceGM": 0.8,
+     "excGM": 0.45
+    },
+    {
+     "mat": "ash",
+     "gate": 75,
+     "diff": 90,
+     "chanceGM": 0.68,
+     "excGM": 0.35
+    },
+    {
+     "mat": "yew",
+     "gate": 85,
+     "diff": 100,
+     "chanceGM": 0.55,
+     "excGM": 0.25
+    },
+    {
+     "mat": "heartwood",
+     "gate": 95,
+     "diff": 100,
+     "chanceGM": 0.55,
+     "excGM": 0.15
+    },
+    {
+     "mat": "bloodwood",
+     "gate": 95,
+     "diff": 100,
+     "chanceGM": 0.55,
+     "excGM": 0.15
+    },
+    {
+     "mat": "frostwood",
+     "gate": 95,
+     "diff": 100,
+     "chanceGM": 0.55,
+     "excGM": 0.15
+    }
+   ],
+   "secondary": [],
+   "chanceAtMin": 0.41,
+   "chanceGM": 0.98,
+   "quality": true,
+   "excGM": 0.45,
+   "failLossShare": 0.25,
+   "seconds": 1.5,
+   "toolWear": 1,
+   "kg": 8,
+   "qualityEffects": {
+    "durMul": 1.1,
+    "protMul": 1.08,
+    "valMul": 1.5
+   },
+   "makersMark": true,
+   "creatorRecorded": true,
+   "stack": false,
+   "npcSoldBy": [],
+   "npcPrice": 41,
+   "npcBuyback": null,
+   "trade": true,
+   "nosell": true,
+   "insc": null,
+   "online": true,
+   "offline": true,
+   "costs": {
+    "inputsAtList": 12,
+    "expectedPerSuccessGM": 12.06,
+    "listValueOfOutput": 41,
+    "buybackOfOutput": null,
+    "costOverList": 0.29,
+    "buybackMargin": null
+   },
+   "tested": false
+  },
+  {
+   "id": "fn_hanging_sign",
+   "out": "fn_hanging_sign",
+   "name": "Hanging shop sign",
+   "item": "Hanging shop sign",
+   "skill": "carpentry",
+   "cat": "Furniture",
+   "itemCat": "furniture",
+   "min": 30,
+   "diff": 50,
+   "station": "bench",
+   "tool": "knife",
+   "qty": 1,
+   "inputs": [
+    {
+     "id": "pine",
+     "qty": 4,
+     "failLoss": 1,
+     "price": 3
+    },
+    {
+     "id": "ironshard",
+     "qty": 2,
+     "failLoss": 1,
+     "price": 1
+    }
+   ],
+   "prim": "wood",
+   "defMat": "pine",
+   "fixedMat": null,
+   "sec": null,
+   "defSec": null,
+   "materials": [
+    {
+     "mat": "pine",
+     "gate": 0,
+     "diff": 50,
+     "chanceGM": 0.98,
+     "excGM": 0.45
+    },
+    {
+     "mat": "oak",
+     "gate": 65,
+     "diff": 80,
+     "chanceGM": 0.8,
+     "excGM": 0.45
+    },
+    {
+     "mat": "ash",
+     "gate": 75,
+     "diff": 90,
+     "chanceGM": 0.68,
+     "excGM": 0.35
+    },
+    {
+     "mat": "yew",
+     "gate": 85,
+     "diff": 100,
+     "chanceGM": 0.55,
+     "excGM": 0.25
+    },
+    {
+     "mat": "heartwood",
+     "gate": 95,
+     "diff": 100,
+     "chanceGM": 0.55,
+     "excGM": 0.15
+    },
+    {
+     "mat": "bloodwood",
+     "gate": 95,
+     "diff": 100,
+     "chanceGM": 0.55,
+     "excGM": 0.15
+    },
+    {
+     "mat": "frostwood",
+     "gate": 95,
+     "diff": 100,
+     "chanceGM": 0.55,
+     "excGM": 0.15
+    }
+   ],
+   "secondary": [],
+   "chanceAtMin": 0.33,
+   "chanceGM": 0.98,
+   "quality": true,
+   "excGM": 0.45,
+   "failLossShare": 0.25,
+   "seconds": 1.5,
+   "toolWear": 1,
+   "kg": 6,
+   "qualityEffects": {
+    "durMul": 1.1,
+    "protMul": 1.08,
+    "valMul": 1.5
+   },
+   "makersMark": true,
+   "creatorRecorded": true,
+   "stack": false,
+   "npcSoldBy": [],
+   "npcPrice": 71,
+   "npcBuyback": null,
+   "trade": true,
+   "nosell": true,
+   "insc": null,
+   "online": true,
+   "offline": true,
+   "costs": {
+    "inputsAtList": 14,
+    "expectedPerSuccessGM": 14.08,
+    "listValueOfOutput": 71,
+    "buybackOfOutput": null,
+    "costOverList": 0.2,
+    "buybackMargin": null
+   },
+   "tested": false
+  },
+  {
+   "id": "fn_notice_board",
+   "out": "fn_notice_board",
+   "name": "Notice board",
+   "item": "Notice board",
+   "skill": "carpentry",
+   "cat": "Furniture",
+   "itemCat": "furniture",
+   "min": 25,
+   "diff": 45,
+   "station": "bench",
+   "tool": "knife",
+   "qty": 1,
+   "inputs": [
+    {
+     "id": "pine",
+     "qty": 8,
+     "failLoss": 2,
+     "price": 3
+    },
+    {
+     "id": "ironshard",
+     "qty": 1,
+     "failLoss": 1,
+     "price": 1
+    }
+   ],
+   "prim": "wood",
+   "defMat": "pine",
+   "fixedMat": null,
+   "sec": null,
+   "defSec": null,
+   "materials": [
+    {
+     "mat": "pine",
+     "gate": 0,
+     "diff": 45,
+     "chanceGM": 0.98,
+     "excGM": 0.45
+    },
+    {
+     "mat": "oak",
+     "gate": 65,
+     "diff": 80,
+     "chanceGM": 0.8,
+     "excGM": 0.45
+    },
+    {
+     "mat": "ash",
+     "gate": 75,
+     "diff": 90,
+     "chanceGM": 0.68,
+     "excGM": 0.35
+    },
+    {
+     "mat": "yew",
+     "gate": 85,
+     "diff": 100,
+     "chanceGM": 0.55,
+     "excGM": 0.25
+    },
+    {
+     "mat": "heartwood",
+     "gate": 95,
+     "diff": 100,
+     "chanceGM": 0.55,
+     "excGM": 0.15
+    },
+    {
+     "mat": "bloodwood",
+     "gate": 95,
+     "diff": 100,
+     "chanceGM": 0.55,
+     "excGM": 0.15
+    },
+    {
+     "mat": "frostwood",
+     "gate": 95,
+     "diff": 100,
+     "chanceGM": 0.55,
+     "excGM": 0.15
+    }
+   ],
+   "secondary": [],
+   "chanceAtMin": 0.34,
+   "chanceGM": 0.98,
+   "quality": true,
+   "excGM": 0.45,
+   "failLossShare": 0.25,
+   "seconds": 1.5,
+   "toolWear": 1,
+   "kg": 12,
+   "qualityEffects": {
+    "durMul": 1.1,
+    "protMul": 1.08,
+    "valMul": 1.5
+   },
+   "makersMark": true,
+   "creatorRecorded": true,
+   "stack": false,
+   "npcSoldBy": [],
+   "npcPrice": 83,
+   "npcBuyback": null,
+   "trade": true,
+   "nosell": true,
+   "insc": null,
+   "online": true,
+   "offline": true,
+   "costs": {
+    "inputsAtList": 25,
+    "expectedPerSuccessGM": 25.14,
+    "listValueOfOutput": 83,
+    "buybackOfOutput": null,
+    "costOverList": 0.3,
+    "buybackMargin": null
+   },
+   "tested": false
+  },
+  {
+   "id": "fn_planter",
+   "out": "fn_planter",
+   "name": "Planter box",
+   "item": "Planter box",
+   "skill": "carpentry",
+   "cat": "Furniture",
+   "itemCat": "furniture",
+   "min": 10,
+   "diff": 25,
+   "station": "bench",
+   "tool": "knife",
+   "qty": 1,
+   "inputs": [
+    {
+     "id": "pine",
+     "qty": 5,
+     "failLoss": 2,
+     "price": 3
+    }
+   ],
+   "prim": "wood",
+   "defMat": "pine",
+   "fixedMat": null,
+   "sec": null,
+   "defSec": null,
+   "materials": [
+    {
+     "mat": "pine",
+     "gate": 0,
+     "diff": 25,
+     "chanceGM": 0.98,
+     "excGM": 0.45
+    },
+    {
+     "mat": "oak",
+     "gate": 65,
+     "diff": 80,
+     "chanceGM": 0.8,
+     "excGM": 0.45
+    },
+    {
+     "mat": "ash",
+     "gate": 75,
+     "diff": 90,
+     "chanceGM": 0.68,
+     "excGM": 0.35
+    },
+    {
+     "mat": "yew",
+     "gate": 85,
+     "diff": 100,
+     "chanceGM": 0.55,
+     "excGM": 0.25
+    },
+    {
+     "mat": "heartwood",
+     "gate": 95,
+     "diff": 100,
+     "chanceGM": 0.55,
+     "excGM": 0.15
+    },
+    {
+     "mat": "bloodwood",
+     "gate": 95,
+     "diff": 100,
+     "chanceGM": 0.55,
+     "excGM": 0.15
+    },
+    {
+     "mat": "frostwood",
+     "gate": 95,
+     "diff": 100,
+     "chanceGM": 0.55,
+     "excGM": 0.15
+    }
+   ],
+   "secondary": [],
+   "chanceAtMin": 0.4,
+   "chanceGM": 0.98,
+   "quality": true,
+   "excGM": 0.45,
+   "failLossShare": 0.25,
+   "seconds": 1.5,
+   "toolWear": 1,
+   "kg": 10,
+   "qualityEffects": {
+    "durMul": 1.1,
+    "protMul": 1.08,
+    "valMul": 1.5
+   },
+   "makersMark": true,
+   "creatorRecorded": true,
+   "stack": false,
+   "npcSoldBy": [],
+   "npcPrice": 48,
+   "npcBuyback": null,
+   "trade": true,
+   "nosell": true,
+   "insc": null,
+   "online": true,
+   "offline": true,
+   "costs": {
+    "inputsAtList": 15,
+    "expectedPerSuccessGM": 15.12,
+    "listValueOfOutput": 48,
+    "buybackOfOutput": null,
+    "costOverList": 0.32,
+    "buybackMargin": null
+   },
+   "tested": false
+  },
+  {
+   "id": "fn_flowerpots",
+   "out": "fn_flowerpots",
+   "name": "Flower pots",
+   "item": "Flower pots",
+   "skill": "carpentry",
+   "cat": "Furniture",
+   "itemCat": "furniture",
+   "min": 5,
+   "diff": 20,
+   "station": "bench",
+   "tool": "knife",
+   "qty": 1,
+   "inputs": [
+    {
+     "id": "pine",
+     "qty": 3,
+     "failLoss": 1,
+     "price": 3
+    }
+   ],
+   "prim": "wood",
+   "defMat": "pine",
+   "fixedMat": null,
+   "sec": null,
+   "defSec": null,
+   "materials": [
+    {
+     "mat": "pine",
+     "gate": 0,
+     "diff": 20,
+     "chanceGM": 0.98,
+     "excGM": 0.45
+    },
+    {
+     "mat": "oak",
+     "gate": 65,
+     "diff": 80,
+     "chanceGM": 0.8,
+     "excGM": 0.45
+    },
+    {
+     "mat": "ash",
+     "gate": 75,
+     "diff": 90,
+     "chanceGM": 0.68,
+     "excGM": 0.35
+    },
+    {
+     "mat": "yew",
+     "gate": 85,
+     "diff": 100,
+     "chanceGM": 0.55,
+     "excGM": 0.25
+    },
+    {
+     "mat": "heartwood",
+     "gate": 95,
+     "diff": 100,
+     "chanceGM": 0.55,
+     "excGM": 0.15
+    },
+    {
+     "mat": "bloodwood",
+     "gate": 95,
+     "diff": 100,
+     "chanceGM": 0.55,
+     "excGM": 0.15
+    },
+    {
+     "mat": "frostwood",
+     "gate": 95,
+     "diff": 100,
+     "chanceGM": 0.55,
+     "excGM": 0.15
+    }
+   ],
+   "secondary": [],
+   "chanceAtMin": 0.41,
+   "chanceGM": 0.98,
+   "quality": true,
+   "excGM": 0.45,
+   "failLossShare": 0.25,
+   "seconds": 1.5,
+   "toolWear": 1,
+   "kg": 6,
+   "qualityEffects": {
+    "durMul": 1.1,
+    "protMul": 1.08,
+    "valMul": 1.5
+   },
+   "makersMark": true,
+   "creatorRecorded": true,
+   "stack": false,
+   "npcSoldBy": [],
+   "npcPrice": 34,
+   "npcBuyback": null,
+   "trade": true,
+   "nosell": true,
+   "insc": null,
+   "online": true,
+   "offline": true,
+   "costs": {
+    "inputsAtList": 9,
+    "expectedPerSuccessGM": 9.06,
+    "listValueOfOutput": 34,
+    "buybackOfOutput": null,
+    "costOverList": 0.27,
+    "buybackMargin": null
+   },
+   "tested": false
+  },
+  {
+   "id": "fn_trough",
+   "out": "fn_trough",
+   "name": "Water trough",
+   "item": "Water trough",
+   "skill": "carpentry",
+   "cat": "Furniture",
+   "itemCat": "furniture",
+   "min": 12,
+   "diff": 27,
+   "station": "bench",
+   "tool": "knife",
+   "qty": 1,
+   "inputs": [
+    {
+     "id": "pine",
+     "qty": 7,
+     "failLoss": 2,
+     "price": 3
+    }
+   ],
+   "prim": "wood",
+   "defMat": "pine",
+   "fixedMat": null,
+   "sec": null,
+   "defSec": null,
+   "materials": [
+    {
+     "mat": "pine",
+     "gate": 0,
+     "diff": 27,
+     "chanceGM": 0.98,
+     "excGM": 0.45
+    },
+    {
+     "mat": "oak",
+     "gate": 65,
+     "diff": 80,
+     "chanceGM": 0.8,
+     "excGM": 0.45
+    },
+    {
+     "mat": "ash",
+     "gate": 75,
+     "diff": 90,
+     "chanceGM": 0.68,
+     "excGM": 0.35
+    },
+    {
+     "mat": "yew",
+     "gate": 85,
+     "diff": 100,
+     "chanceGM": 0.55,
+     "excGM": 0.25
+    },
+    {
+     "mat": "heartwood",
+     "gate": 95,
+     "diff": 100,
+     "chanceGM": 0.55,
+     "excGM": 0.15
+    },
+    {
+     "mat": "bloodwood",
+     "gate": 95,
+     "diff": 100,
+     "chanceGM": 0.55,
+     "excGM": 0.15
+    },
+    {
+     "mat": "frostwood",
+     "gate": 95,
+     "diff": 100,
+     "chanceGM": 0.55,
+     "excGM": 0.15
+    }
+   ],
+   "secondary": [],
+   "chanceAtMin": 0.4,
+   "chanceGM": 0.98,
+   "quality": true,
+   "excGM": 0.45,
+   "failLossShare": 0.25,
+   "seconds": 1.5,
+   "toolWear": 1,
+   "kg": 14,
+   "qualityEffects": {
+    "durMul": 1.1,
+    "protMul": 1.08,
+    "valMul": 1.5
+   },
+   "makersMark": true,
+   "creatorRecorded": true,
+   "stack": false,
+   "npcSoldBy": [],
+   "npcPrice": 59,
+   "npcBuyback": null,
+   "trade": true,
+   "nosell": true,
+   "insc": null,
+   "online": true,
+   "offline": true,
+   "costs": {
+    "inputsAtList": 21,
+    "expectedPerSuccessGM": 21.12,
+    "listValueOfOutput": 59,
+    "buybackOfOutput": null,
+    "costOverList": 0.36,
+    "buybackMargin": null
+   },
+   "tested": false
+  },
+  {
+   "id": "fn_herb_rack",
+   "out": "fn_herb_rack",
+   "name": "Herb drying rack",
+   "item": "Herb drying rack",
+   "skill": "carpentry",
+   "cat": "Furniture",
+   "itemCat": "furniture",
+   "min": 20,
+   "diff": 40,
+   "station": "bench",
+   "tool": "knife",
+   "qty": 1,
+   "inputs": [
+    {
+     "id": "pine",
+     "qty": 5,
+     "failLoss": 2,
+     "price": 3
+    }
+   ],
+   "prim": "wood",
+   "defMat": "pine",
+   "fixedMat": null,
+   "sec": null,
+   "defSec": null,
+   "materials": [
+    {
+     "mat": "pine",
+     "gate": 0,
+     "diff": 40,
+     "chanceGM": 0.98,
+     "excGM": 0.45
+    },
+    {
+     "mat": "oak",
+     "gate": 65,
+     "diff": 80,
+     "chanceGM": 0.8,
+     "excGM": 0.45
+    },
+    {
+     "mat": "ash",
+     "gate": 75,
+     "diff": 90,
+     "chanceGM": 0.68,
+     "excGM": 0.35
+    },
+    {
+     "mat": "yew",
+     "gate": 85,
+     "diff": 100,
+     "chanceGM": 0.55,
+     "excGM": 0.25
+    },
+    {
+     "mat": "heartwood",
+     "gate": 95,
+     "diff": 100,
+     "chanceGM": 0.55,
+     "excGM": 0.15
+    },
+    {
+     "mat": "bloodwood",
+     "gate": 95,
+     "diff": 100,
+     "chanceGM": 0.55,
+     "excGM": 0.15
+    },
+    {
+     "mat": "frostwood",
+     "gate": 95,
+     "diff": 100,
+     "chanceGM": 0.55,
+     "excGM": 0.15
+    }
+   ],
+   "secondary": [],
+   "chanceAtMin": 0.34,
+   "chanceGM": 0.98,
+   "quality": true,
+   "excGM": 0.45,
+   "failLossShare": 0.25,
+   "seconds": 1.5,
+   "toolWear": 1,
+   "kg": 8,
+   "qualityEffects": {
+    "durMul": 1.1,
+    "protMul": 1.08,
+    "valMul": 1.5
+   },
+   "makersMark": true,
+   "creatorRecorded": true,
+   "stack": false,
+   "npcSoldBy": [],
+   "npcPrice": 63,
+   "npcBuyback": null,
+   "trade": true,
+   "nosell": true,
+   "insc": null,
+   "online": true,
+   "offline": true,
+   "costs": {
+    "inputsAtList": 15,
+    "expectedPerSuccessGM": 15.12,
+    "listValueOfOutput": 63,
+    "buybackOfOutput": null,
+    "costOverList": 0.24,
+    "buybackMargin": null
+   },
+   "tested": false
+  },
+  {
+   "id": "fn_hide_frame",
+   "out": "fn_hide_frame",
+   "name": "Hide stretching frame",
+   "item": "Hide stretching frame",
+   "skill": "carpentry",
+   "cat": "Furniture",
+   "itemCat": "furniture",
+   "min": 22,
+   "diff": 42,
+   "station": "bench",
+   "tool": "knife",
+   "qty": 1,
+   "inputs": [
+    {
+     "id": "pine",
+     "qty": 6,
+     "failLoss": 2,
+     "price": 3
+    }
+   ],
+   "prim": "wood",
+   "defMat": "pine",
+   "fixedMat": null,
+   "sec": null,
+   "defSec": null,
+   "materials": [
+    {
+     "mat": "pine",
+     "gate": 0,
+     "diff": 42,
+     "chanceGM": 0.98,
+     "excGM": 0.45
+    },
+    {
+     "mat": "oak",
+     "gate": 65,
+     "diff": 80,
+     "chanceGM": 0.8,
+     "excGM": 0.45
+    },
+    {
+     "mat": "ash",
+     "gate": 75,
+     "diff": 90,
+     "chanceGM": 0.68,
+     "excGM": 0.35
+    },
+    {
+     "mat": "yew",
+     "gate": 85,
+     "diff": 100,
+     "chanceGM": 0.55,
+     "excGM": 0.25
+    },
+    {
+     "mat": "heartwood",
+     "gate": 95,
+     "diff": 100,
+     "chanceGM": 0.55,
+     "excGM": 0.15
+    },
+    {
+     "mat": "bloodwood",
+     "gate": 95,
+     "diff": 100,
+     "chanceGM": 0.55,
+     "excGM": 0.15
+    },
+    {
+     "mat": "frostwood",
+     "gate": 95,
+     "diff": 100,
+     "chanceGM": 0.55,
+     "excGM": 0.15
+    }
+   ],
+   "secondary": [],
+   "chanceAtMin": 0.34,
+   "chanceGM": 0.98,
+   "quality": true,
+   "excGM": 0.45,
+   "failLossShare": 0.25,
+   "seconds": 1.5,
+   "toolWear": 1,
+   "kg": 10,
+   "qualityEffects": {
+    "durMul": 1.1,
+    "protMul": 1.08,
+    "valMul": 1.5
+   },
+   "makersMark": true,
+   "creatorRecorded": true,
+   "stack": false,
+   "npcSoldBy": [],
+   "npcPrice": 69,
+   "npcBuyback": null,
+   "trade": true,
+   "nosell": true,
+   "insc": null,
+   "online": true,
+   "offline": true,
+   "costs": {
+    "inputsAtList": 18,
+    "expectedPerSuccessGM": 18.12,
+    "listValueOfOutput": 69,
+    "buybackOfOutput": null,
+    "costOverList": 0.26,
+    "buybackMargin": null
+   },
+   "tested": false
+  },
+  {
+   "id": "fn_hitching_rail",
+   "out": "fn_hitching_rail",
+   "name": "Hitching rail",
+   "item": "Hitching rail",
+   "skill": "carpentry",
+   "cat": "Furniture",
+   "itemCat": "furniture",
+   "min": 12,
+   "diff": 27,
+   "station": "bench",
+   "tool": "knife",
+   "qty": 1,
+   "inputs": [
+    {
+     "id": "pine",
+     "qty": 6,
+     "failLoss": 2,
+     "price": 3
+    }
+   ],
+   "prim": "wood",
+   "defMat": "pine",
+   "fixedMat": null,
+   "sec": null,
+   "defSec": null,
+   "materials": [
+    {
+     "mat": "pine",
+     "gate": 0,
+     "diff": 27,
+     "chanceGM": 0.98,
+     "excGM": 0.45
+    },
+    {
+     "mat": "oak",
+     "gate": 65,
+     "diff": 80,
+     "chanceGM": 0.8,
+     "excGM": 0.45
+    },
+    {
+     "mat": "ash",
+     "gate": 75,
+     "diff": 90,
+     "chanceGM": 0.68,
+     "excGM": 0.35
+    },
+    {
+     "mat": "yew",
+     "gate": 85,
+     "diff": 100,
+     "chanceGM": 0.55,
+     "excGM": 0.25
+    },
+    {
+     "mat": "heartwood",
+     "gate": 95,
+     "diff": 100,
+     "chanceGM": 0.55,
+     "excGM": 0.15
+    },
+    {
+     "mat": "bloodwood",
+     "gate": 95,
+     "diff": 100,
+     "chanceGM": 0.55,
+     "excGM": 0.15
+    },
+    {
+     "mat": "frostwood",
+     "gate": 95,
+     "diff": 100,
+     "chanceGM": 0.55,
+     "excGM": 0.15
+    }
+   ],
+   "secondary": [],
+   "chanceAtMin": 0.4,
+   "chanceGM": 0.98,
+   "quality": true,
+   "excGM": 0.45,
+   "failLossShare": 0.25,
+   "seconds": 1.5,
+   "toolWear": 1,
+   "kg": 10,
+   "qualityEffects": {
+    "durMul": 1.1,
+    "protMul": 1.08,
+    "valMul": 1.5
+   },
+   "makersMark": true,
+   "creatorRecorded": true,
+   "stack": false,
+   "npcSoldBy": [],
+   "npcPrice": 54,
+   "npcBuyback": null,
+   "trade": true,
+   "nosell": true,
+   "insc": null,
+   "online": true,
+   "offline": true,
+   "costs": {
+    "inputsAtList": 18,
+    "expectedPerSuccessGM": 18.12,
+    "listValueOfOutput": 54,
+    "buybackOfOutput": null,
+    "costOverList": 0.34,
+    "buybackMargin": null
+   },
+   "tested": false
+  },
+  {
+   "id": "fn_cart_wheel",
+   "out": "fn_cart_wheel",
+   "name": "Cart wheel",
+   "item": "Cart wheel",
+   "skill": "carpentry",
+   "cat": "Furniture",
+   "itemCat": "furniture",
+   "min": 30,
+   "diff": 50,
+   "station": "bench",
+   "tool": "knife",
+   "qty": 1,
+   "inputs": [
+    {
+     "id": "pine",
+     "qty": 4,
+     "failLoss": 1,
+     "price": 3
+    },
+    {
+     "id": "ironshard",
+     "qty": 2,
+     "failLoss": 1,
+     "price": 1
+    }
+   ],
+   "prim": "wood",
+   "defMat": "pine",
+   "fixedMat": null,
+   "sec": null,
+   "defSec": null,
+   "materials": [
+    {
+     "mat": "pine",
+     "gate": 0,
+     "diff": 50,
+     "chanceGM": 0.98,
+     "excGM": 0.45
+    },
+    {
+     "mat": "oak",
+     "gate": 65,
+     "diff": 80,
+     "chanceGM": 0.8,
+     "excGM": 0.45
+    },
+    {
+     "mat": "ash",
+     "gate": 75,
+     "diff": 90,
+     "chanceGM": 0.68,
+     "excGM": 0.35
+    },
+    {
+     "mat": "yew",
+     "gate": 85,
+     "diff": 100,
+     "chanceGM": 0.55,
+     "excGM": 0.25
+    },
+    {
+     "mat": "heartwood",
+     "gate": 95,
+     "diff": 100,
+     "chanceGM": 0.55,
+     "excGM": 0.15
+    },
+    {
+     "mat": "bloodwood",
+     "gate": 95,
+     "diff": 100,
+     "chanceGM": 0.55,
+     "excGM": 0.15
+    },
+    {
+     "mat": "frostwood",
+     "gate": 95,
+     "diff": 100,
+     "chanceGM": 0.55,
+     "excGM": 0.15
+    }
+   ],
+   "secondary": [],
+   "chanceAtMin": 0.33,
+   "chanceGM": 0.98,
+   "quality": true,
+   "excGM": 0.45,
+   "failLossShare": 0.25,
+   "seconds": 1.5,
+   "toolWear": 1,
+   "kg": 8,
+   "qualityEffects": {
+    "durMul": 1.1,
+    "protMul": 1.08,
+    "valMul": 1.5
+   },
+   "makersMark": true,
+   "creatorRecorded": true,
+   "stack": false,
+   "npcSoldBy": [],
+   "npcPrice": 71,
+   "npcBuyback": null,
+   "trade": true,
+   "nosell": true,
+   "insc": null,
+   "online": true,
+   "offline": true,
+   "costs": {
+    "inputsAtList": 14,
+    "expectedPerSuccessGM": 14.08,
+    "listValueOfOutput": 71,
+    "buybackOfOutput": null,
+    "costOverList": 0.2,
+    "buybackMargin": null
+   },
+   "tested": false
+  },
+  {
+   "id": "fn_dummy",
+   "out": "fn_dummy",
+   "name": "Training dummy",
+   "item": "Training dummy",
+   "skill": "carpentry",
+   "cat": "Furniture",
+   "itemCat": "furniture",
+   "min": 20,
+   "diff": 40,
+   "station": "bench",
+   "tool": "knife",
+   "qty": 1,
+   "inputs": [
+    {
+     "id": "pine",
+     "qty": 8,
+     "failLoss": 2,
+     "price": 3
+    },
+    {
+     "id": "cloth",
+     "qty": 2,
+     "failLoss": 1,
+     "price": 2
+    }
+   ],
+   "prim": "wood",
+   "defMat": "pine",
+   "fixedMat": null,
+   "sec": null,
+   "defSec": null,
+   "materials": [
+    {
+     "mat": "pine",
+     "gate": 0,
+     "diff": 40,
+     "chanceGM": 0.98,
+     "excGM": 0.45
+    },
+    {
+     "mat": "oak",
+     "gate": 65,
+     "diff": 80,
+     "chanceGM": 0.8,
+     "excGM": 0.45
+    },
+    {
+     "mat": "ash",
+     "gate": 75,
+     "diff": 90,
+     "chanceGM": 0.68,
+     "excGM": 0.35
+    },
+    {
+     "mat": "yew",
+     "gate": 85,
+     "diff": 100,
+     "chanceGM": 0.55,
+     "excGM": 0.25
+    },
+    {
+     "mat": "heartwood",
+     "gate": 95,
+     "diff": 100,
+     "chanceGM": 0.55,
+     "excGM": 0.15
+    },
+    {
+     "mat": "bloodwood",
+     "gate": 95,
+     "diff": 100,
+     "chanceGM": 0.55,
+     "excGM": 0.15
+    },
+    {
+     "mat": "frostwood",
+     "gate": 95,
+     "diff": 100,
+     "chanceGM": 0.55,
+     "excGM": 0.15
+    }
+   ],
+   "secondary": [],
+   "chanceAtMin": 0.34,
+   "chanceGM": 0.98,
+   "quality": true,
+   "excGM": 0.45,
+   "failLossShare": 0.25,
+   "seconds": 1.5,
+   "toolWear": 1,
+   "kg": 14,
+   "qualityEffects": {
+    "durMul": 1.1,
+    "protMul": 1.08,
+    "valMul": 1.5
+   },
+   "makersMark": true,
+   "creatorRecorded": true,
+   "stack": false,
+   "npcSoldBy": [],
+   "npcPrice": 82,
+   "npcBuyback": null,
+   "trade": true,
+   "nosell": true,
+   "insc": null,
+   "online": true,
+   "offline": true,
+   "costs": {
+    "inputsAtList": 28,
+    "expectedPerSuccessGM": 28.16,
+    "listValueOfOutput": 82,
+    "buybackOfOutput": null,
+    "costOverList": 0.34,
+    "buybackMargin": null
+   },
+   "tested": false
+  },
+  {
+   "id": "fn_lantern_stand",
+   "out": "fn_lantern_stand",
+   "name": "Standing lantern",
+   "item": "Standing lantern",
+   "skill": "tinkering",
+   "cat": "Furniture",
+   "itemCat": "furniture",
+   "min": 25,
+   "diff": 45,
+   "station": "bench",
+   "tool": "tongs",
+   "qty": 1,
+   "inputs": [
+    {
+     "id": "ironbar",
+     "qty": 2,
+     "failLoss": 1,
+     "price": 16
+    },
+    {
+     "id": "ironshard",
+     "qty": 1,
+     "failLoss": 1,
+     "price": 1
+    }
+   ],
+   "prim": null,
+   "defMat": null,
+   "fixedMat": null,
+   "sec": null,
+   "defSec": null,
+   "materials": [],
+   "secondary": [],
+   "chanceAtMin": 0.34,
+   "chanceGM": 0.98,
+   "quality": true,
+   "excGM": 0.45,
+   "failLossShare": 0.25,
+   "seconds": 1.5,
+   "toolWear": 1,
+   "kg": 6,
+   "qualityEffects": {
+    "durMul": 1.1,
+    "protMul": 1.08,
+    "valMul": 1.5
+   },
+   "makersMark": true,
+   "creatorRecorded": true,
+   "stack": false,
+   "npcSoldBy": [],
+   "npcPrice": 95,
+   "npcBuyback": null,
+   "trade": true,
+   "nosell": true,
+   "insc": null,
+   "online": true,
+   "offline": true,
+   "costs": {
+    "inputsAtList": 33,
+    "expectedPerSuccessGM": 33.35,
+    "listValueOfOutput": 95,
+    "buybackOfOutput": null,
+    "costOverList": 0.35,
+    "buybackMargin": null
+   },
+   "tested": false
+  },
+  {
+   "id": "fn_lantern_double",
+   "out": "fn_lantern_double",
+   "name": "Double lantern post",
+   "item": "Double lantern post",
+   "skill": "tinkering",
+   "cat": "Furniture",
+   "itemCat": "furniture",
+   "min": 40,
+   "diff": 60,
+   "station": "bench",
+   "tool": "tongs",
+   "qty": 1,
+   "inputs": [
+    {
+     "id": "ironbar",
+     "qty": 3,
+     "failLoss": 1,
+     "price": 16
+    },
+    {
+     "id": "ironshard",
+     "qty": 2,
+     "failLoss": 1,
+     "price": 1
+    }
+   ],
+   "prim": null,
+   "defMat": null,
+   "fixedMat": null,
+   "sec": null,
+   "defSec": null,
+   "materials": [],
+   "secondary": [],
+   "chanceAtMin": 0.33,
+   "chanceGM": 0.98,
+   "quality": true,
+   "excGM": 0.45,
+   "failLossShare": 0.25,
+   "seconds": 1.5,
+   "toolWear": 1,
+   "kg": 9,
+   "qualityEffects": {
+    "durMul": 1.1,
+    "protMul": 1.08,
+    "valMul": 1.5
+   },
+   "makersMark": true,
+   "creatorRecorded": true,
+   "stack": false,
+   "npcSoldBy": [],
+   "npcPrice": 135,
+   "npcBuyback": null,
+   "trade": true,
+   "nosell": true,
+   "insc": null,
+   "online": true,
+   "offline": true,
+   "costs": {
+    "inputsAtList": 50,
+    "expectedPerSuccessGM": 50.35,
+    "listValueOfOutput": 135,
+    "buybackOfOutput": null,
+    "costOverList": 0.37,
+    "buybackMargin": null
+   },
+   "tested": false
+  },
+  {
+   "id": "fn_torch_post",
+   "out": "fn_torch_post",
+   "name": "Torch post",
+   "item": "Torch post",
+   "skill": "tinkering",
+   "cat": "Furniture",
+   "itemCat": "furniture",
+   "min": 20,
+   "diff": 40,
+   "station": "bench",
+   "tool": "tongs",
+   "qty": 1,
+   "inputs": [
+    {
+     "id": "ironbar",
+     "qty": 2,
+     "failLoss": 1,
+     "price": 16
+    },
+    {
+     "id": "pine",
+     "qty": 2,
+     "failLoss": 1,
+     "price": 3
+    }
+   ],
+   "prim": null,
+   "defMat": null,
+   "fixedMat": null,
+   "sec": null,
+   "defSec": null,
+   "materials": [],
+   "secondary": [],
+   "chanceAtMin": 0.34,
+   "chanceGM": 0.98,
+   "quality": true,
+   "excGM": 0.45,
+   "failLossShare": 0.25,
+   "seconds": 1.5,
+   "toolWear": 1,
+   "kg": 8,
+   "qualityEffects": {
+    "durMul": 1.1,
+    "protMul": 1.08,
+    "valMul": 1.5
+   },
+   "makersMark": true,
+   "creatorRecorded": true,
+   "stack": false,
+   "npcSoldBy": [],
+   "npcPrice": 97,
+   "npcBuyback": null,
+   "trade": true,
+   "nosell": true,
+   "insc": null,
+   "online": true,
+   "offline": true,
+   "costs": {
+    "inputsAtList": 38,
+    "expectedPerSuccessGM": 38.39,
+    "listValueOfOutput": 97,
+    "buybackOfOutput": null,
+    "costOverList": 0.4,
+    "buybackMargin": null
+   },
+   "tested": false
+  },
+  {
+   "id": "fn_brazier",
+   "out": "fn_brazier",
+   "name": "Iron brazier",
+   "item": "Iron brazier",
+   "skill": "tinkering",
+   "cat": "Furniture",
+   "itemCat": "furniture",
+   "min": 35,
+   "diff": 55,
+   "station": "bench",
+   "tool": "tongs",
+   "qty": 1,
+   "inputs": [
+    {
+     "id": "ironbar",
+     "qty": 3,
+     "failLoss": 1,
+     "price": 16
+    }
+   ],
+   "prim": null,
+   "defMat": null,
+   "fixedMat": null,
+   "sec": null,
+   "defSec": null,
+   "materials": [],
+   "secondary": [],
+   "chanceAtMin": 0.33,
+   "chanceGM": 0.98,
+   "quality": true,
+   "excGM": 0.45,
+   "failLossShare": 0.25,
+   "seconds": 1.5,
+   "toolWear": 1,
+   "kg": 12,
+   "qualityEffects": {
+    "durMul": 1.1,
+    "protMul": 1.08,
+    "valMul": 1.5
+   },
+   "makersMark": true,
+   "creatorRecorded": true,
+   "stack": false,
+   "npcSoldBy": [],
+   "npcPrice": 127,
+   "npcBuyback": null,
+   "trade": true,
+   "nosell": true,
+   "insc": null,
+   "online": true,
+   "offline": true,
+   "costs": {
+    "inputsAtList": 48,
+    "expectedPerSuccessGM": 48.33,
+    "listValueOfOutput": 127,
+    "buybackOfOutput": null,
+    "costOverList": 0.38,
+    "buybackMargin": null
+   },
+   "tested": false
+  },
+  {
+   "id": "fn_curtain",
+   "out": "fn_curtain",
+   "name": "Heavy curtain",
+   "item": "Heavy curtain",
+   "skill": "tailoring",
+   "cat": "Furniture",
+   "itemCat": "furniture",
+   "min": 35,
+   "diff": 55,
+   "station": "bench",
+   "tool": "sewkit",
+   "qty": 1,
+   "inputs": [
+    {
+     "id": "cloth",
+     "qty": 8,
+     "failLoss": 2,
+     "price": 2
+    }
+   ],
+   "prim": null,
+   "defMat": null,
+   "fixedMat": null,
+   "sec": null,
+   "defSec": null,
+   "materials": [],
+   "secondary": [],
+   "chanceAtMin": 0.32,
+   "chanceGM": 0.98,
+   "quality": true,
+   "excGM": 0.45,
+   "failLossShare": 0.25,
+   "seconds": 1.5,
+   "toolWear": 1,
+   "kg": 5,
+   "qualityEffects": {
+    "durMul": 1.1,
+    "protMul": 1.08,
+    "valMul": 1.5
+   },
+   "makersMark": true,
+   "creatorRecorded": true,
+   "stack": false,
+   "npcSoldBy": [],
+   "npcPrice": 79,
+   "npcBuyback": null,
+   "trade": true,
+   "nosell": true,
+   "insc": null,
+   "online": true,
+   "offline": true,
+   "costs": {
+    "inputsAtList": 16,
+    "expectedPerSuccessGM": 16.08,
+    "listValueOfOutput": 79,
+    "buybackOfOutput": null,
+    "costOverList": 0.2,
+    "buybackMargin": null
+   },
+   "tested": false
+  },
+  {
+   "id": "fn_banner_blue",
+   "out": "fn_banner_blue",
+   "name": "Blue house banner",
+   "item": "Blue house banner",
+   "skill": "tailoring",
+   "cat": "Furniture",
+   "itemCat": "furniture",
+   "min": 30,
+   "diff": 50,
+   "station": "bench",
+   "tool": "sewkit",
+   "qty": 1,
+   "inputs": [
+    {
+     "id": "cloth",
+     "qty": 6,
+     "failLoss": 2,
+     "price": 2
+    },
+    {
+     "id": "pine",
+     "qty": 1,
+     "failLoss": 1,
+     "price": 3
+    }
+   ],
+   "prim": null,
+   "defMat": null,
+   "fixedMat": null,
+   "sec": null,
+   "defSec": null,
+   "materials": [],
+   "secondary": [],
+   "chanceAtMin": 0.32,
+   "chanceGM": 0.98,
+   "quality": true,
+   "excGM": 0.45,
+   "failLossShare": 0.25,
+   "seconds": 1.5,
+   "toolWear": 1,
+   "kg": 4,
+   "qualityEffects": {
+    "durMul": 1.1,
+    "protMul": 1.08,
+    "valMul": 1.5
+   },
+   "makersMark": true,
+   "creatorRecorded": true,
+   "stack": false,
+   "npcSoldBy": [],
+   "npcPrice": 73,
+   "npcBuyback": null,
+   "trade": true,
+   "nosell": true,
+   "insc": null,
+   "online": true,
+   "offline": true,
+   "costs": {
+    "inputsAtList": 15,
+    "expectedPerSuccessGM": 15.14,
+    "listValueOfOutput": 73,
+    "buybackOfOutput": null,
+    "costOverList": 0.21,
+    "buybackMargin": null
+   },
+   "tested": false
+  },
+  {
+   "id": "fn_banner_red",
+   "out": "fn_banner_red",
+   "name": "Red house banner",
+   "item": "Red house banner",
+   "skill": "tailoring",
+   "cat": "Furniture",
+   "itemCat": "furniture",
+   "min": 30,
+   "diff": 50,
+   "station": "bench",
+   "tool": "sewkit",
+   "qty": 1,
+   "inputs": [
+    {
+     "id": "cloth",
+     "qty": 6,
+     "failLoss": 2,
+     "price": 2
+    },
+    {
+     "id": "pine",
+     "qty": 1,
+     "failLoss": 1,
+     "price": 3
+    }
+   ],
+   "prim": null,
+   "defMat": null,
+   "fixedMat": null,
+   "sec": null,
+   "defSec": null,
+   "materials": [],
+   "secondary": [],
+   "chanceAtMin": 0.32,
+   "chanceGM": 0.98,
+   "quality": true,
+   "excGM": 0.45,
+   "failLossShare": 0.25,
+   "seconds": 1.5,
+   "toolWear": 1,
+   "kg": 4,
+   "qualityEffects": {
+    "durMul": 1.1,
+    "protMul": 1.08,
+    "valMul": 1.5
+   },
+   "makersMark": true,
+   "creatorRecorded": true,
+   "stack": false,
+   "npcSoldBy": [],
+   "npcPrice": 73,
+   "npcBuyback": null,
+   "trade": true,
+   "nosell": true,
+   "insc": null,
+   "online": true,
+   "offline": true,
+   "costs": {
+    "inputsAtList": 15,
+    "expectedPerSuccessGM": 15.14,
+    "listValueOfOutput": 73,
+    "buybackOfOutput": null,
+    "costOverList": 0.21,
+    "buybackMargin": null
+   },
+   "tested": false
+  },
+  {
    "id": "fn_forge",
    "out": "fn_forge",
    "name": "Small forge",
@@ -19554,12 +25488,62 @@
      "price": 1
     }
    ],
-   "prim": null,
-   "defMat": null,
+   "prim": "wood",
+   "defMat": "pine",
    "fixedMat": null,
    "sec": null,
    "defSec": null,
-   "materials": [],
+   "materials": [
+    {
+     "mat": "pine",
+     "gate": 0,
+     "diff": 60,
+     "chanceGM": 0.98,
+     "excGM": 0.45
+    },
+    {
+     "mat": "oak",
+     "gate": 65,
+     "diff": 80,
+     "chanceGM": 0.8,
+     "excGM": 0.45
+    },
+    {
+     "mat": "ash",
+     "gate": 75,
+     "diff": 90,
+     "chanceGM": 0.68,
+     "excGM": 0.35
+    },
+    {
+     "mat": "yew",
+     "gate": 85,
+     "diff": 100,
+     "chanceGM": 0.55,
+     "excGM": 0.25
+    },
+    {
+     "mat": "heartwood",
+     "gate": 95,
+     "diff": 100,
+     "chanceGM": 0.55,
+     "excGM": 0.15
+    },
+    {
+     "mat": "bloodwood",
+     "gate": 95,
+     "diff": 100,
+     "chanceGM": 0.55,
+     "excGM": 0.15
+    },
+    {
+     "mat": "frostwood",
+     "gate": 95,
+     "diff": 100,
+     "chanceGM": 0.55,
+     "excGM": 0.15
+    }
+   ],
    "secondary": [],
    "chanceAtMin": 0.33,
    "chanceGM": 0.98,
@@ -19702,12 +25686,62 @@
      "price": 16
     }
    ],
-   "prim": null,
-   "defMat": null,
+   "prim": "wood",
+   "defMat": "pine",
    "fixedMat": null,
    "sec": null,
    "defSec": null,
-   "materials": [],
+   "materials": [
+    {
+     "mat": "pine",
+     "gate": 0,
+     "diff": 80,
+     "chanceGM": 0.8,
+     "excGM": 0.45
+    },
+    {
+     "mat": "oak",
+     "gate": 65,
+     "diff": 80,
+     "chanceGM": 0.8,
+     "excGM": 0.45
+    },
+    {
+     "mat": "ash",
+     "gate": 75,
+     "diff": 90,
+     "chanceGM": 0.68,
+     "excGM": 0.35
+    },
+    {
+     "mat": "yew",
+     "gate": 85,
+     "diff": 100,
+     "chanceGM": 0.55,
+     "excGM": 0.25
+    },
+    {
+     "mat": "heartwood",
+     "gate": 95,
+     "diff": 100,
+     "chanceGM": 0.55,
+     "excGM": 0.15
+    },
+    {
+     "mat": "bloodwood",
+     "gate": 95,
+     "diff": 100,
+     "chanceGM": 0.55,
+     "excGM": 0.15
+    },
+    {
+     "mat": "frostwood",
+     "gate": 95,
+     "diff": 100,
+     "chanceGM": 0.55,
+     "excGM": 0.15
+    }
+   ],
    "secondary": [],
    "chanceAtMin": 0.32,
    "chanceGM": 0.8,
