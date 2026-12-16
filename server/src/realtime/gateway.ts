@@ -142,6 +142,7 @@ export class Gateway implements PageWorld, GuideWorld {
     world.onInventory = (a: Actor, ground?: boolean) => { const p = this.saveItems(a, !!ground); if (this.cur && this.cur.id === a.characterId) this.cur.writes.push(p); };
     world.onGroundSink = g => this.log.info({ realm: g.realmId, remains: g.id, kind: g.kind, items: g.items, gold: g.gold, itemDefs: g.itemDefs }, 'ground decay: items left the world');
     world.onUndoFailed = (id: string, e: Error) => { this.undone(id, e); };   // MP-05-04: a stroke is a command run by the world tick
+    world.valueTask = (id, what, run) => this.taskValue(id, what, run);   // CRAFT-19a: a crafting attempt is confirmed after commit
     world.onPair = (a: Actor, b: Actor, what: 'trade' | 'steal') => this.tradeDone(a, b, what);   // MP-05-08b: a theft between characters is written the same way   // MP-06-02: a completed trade, both characters as one write
     world.pairBlock = (a: Actor, b: Actor) => this.pairBlocked(a, b);
     world.houseAwayCheck = id => {   // MP-08h-06 (review H1): a house offered in a trade: the receiver's houses in other realms read again
@@ -564,6 +565,30 @@ export class Gateway implements PageWorld, GuideWorld {
       }
       this.nextValue(id);
     });
+  }
+  /* CRAFT-19a: a value change the world tick makes for a character (a crafting attempt or repair: not a client request, so it has
+     no request id) is held to MP-02-03 as a command is. It runs only when the character has no change in flight (undefined: the
+     world tries again next tick), so an attempt never overtakes a write the character is waiting for; while its own write is in
+     flight the character's item and counter commands wait (v.busy), so a piece just made cannot be traded, banked or dropped
+     before the database holds it; it is confirmed (combat { k: 'saved', what }) after commit, or told 'unsaved' at once and
+     confirmed late, as any command. A crash before the commit loses that attempt only: the database still has the inputs. */
+  private taskValue(id: string, what: string, run: () => string | null): string | null | undefined {
+    const v = this.valueOf(id);
+    if (v.busy) return undefined;
+    if (v.failed || this.fenced || this.stopping) return SAVING;
+    const cur = this.cur = { id, writes: [] as Promise<boolean>[] }, after = this.jobSeq, t0 = Date.now();
+    let why: string | null;
+    try { why = run(); } finally { this.cur = null; }
+    if (!cur.writes.length) return why;
+    v.busy = true;
+    void Promise.all(cur.writes).then(oks => {
+      v.busy = false;
+      if (oks.every(Boolean)) { const ms = Date.now() - t0; this.counters.valueSaved++; this.counters.ackMsTotal += ms; if (ms > this.counters.ackMsMax) this.counters.ackMsMax = ms; this.toChar(id, { k: 'saved', what }); }
+      else if (!v.failed && this.committedAfter(id, after)) this.toChar(id, { k: 'saved', what });   // a later write of the character already holds it
+      else { this.counters.valueUnsaved++; v.failed = true; v.awaiting.push({ id: undefined, what }); this.toChar(id, { k: 'unsaved', what, reason: 'The server could not save that yet. It is trying again; until it is saved, items and gold wait.' }); }
+      this.nextValue(id);
+    });
+    return why;
   }
   /* MP-01-04 (R-10): the command runs in World.command, which puts everything back if it throws. If even that fails, memory
      is not trusted any more: this process stops serving and saving at once, exactly as when it loses the realm (fencing), so

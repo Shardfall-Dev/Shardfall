@@ -8,7 +8,7 @@ Status words: done · in PR · ready (dependencies met) · blocked (names the bl
 | # | Task | Stage | Model, effort | Needs first | Branch idea | Deliverable |
 |---:|---|---|---|---|---|---|
 | 1 | Quality profiles for every product (`SF.QPROFILE`, stack rule, tooltips, server item-shape checks); effects for gear, garment, food, placeable; heal effects wait for #6 | CRAFT-03 | Opus, medium | this PR merged | `claude/craft-03-quality` | src + tests + manifests regenerated |
-| 2 | Crafting commit window proof: kill the server between a craft's tell and its commit (conservation harness), review every multi-output path | CRAFT-19a | Opus, medium | — | `claude/craft-19a-commit` | tests (+ fix if it finds one) |
+| 2 | Crafting commit window proof: kill the server between a craft's tell and its commit (conservation harness), review every multi-output path | CRAFT-19a | Opus, medium | — | `claude/project-thread-0fvcg2` | **in PR** (tests + fix) |
 | 3 | UO:R parity item by item, verify the rows marked *verify*, sources | CRAFT-02 | Sonnet, medium | — | `claude/craft-02-parity` | docs only (no bump) |
 | 4 | Recipes for the 7 shop/loot-only weapons (battle axe, glaive, kryss, spear, mace, war axe, war hammer) and 2–3 cheap high-difficulty smithing products (CR-EC-05); salvage action verified | CRAFT-05a | Sonnet, medium | — | `claude/craft-05a-weapons` | src + tests; weapon balance tools green |
 | 5 | Material tools: `maxu`, material, quality, migration without refill, `sellPrice` by uses/maxu (CR-QA-005), recipes for the 6 work tools | CRAFT-04 | Opus, medium | #1 merged | `claude/craft-04-tools` | src + tests |
@@ -44,7 +44,7 @@ medium), 22 wiki (Sonnet, low), 23 gate (Opus, medium).
 | CRAFT-16 | Player economy | P0 | 01 | 16a needs owner calls | Opus | — | design `PLAYER_ECONOMY_ARCHITECTURE.md` | 0 buy-back faucets; NPC = safety net; sinks 25–40 % |
 | CRAFT-17 | Player vendors | P0 | 03, 19 | later | Opus arch, Sonnet impl | — | vendors exist (UOR-4a); add filters, history, tool/durability display | buyers can tell every variant apart |
 | CRAFT-18 | Commissions and purchase orders | P0 | 03, 19 | later | Opus | — | contracts with escrow exist (SBX-4) | exact item matching; atomic pay; no double pay |
-| CRAFT-19 | Server authority and persistence | P0 | 01 | 19a ready | Opus | — | CR-QA-001 fixed in #566; tell-before-commit window declared, untested | kill tests prove no dup, no lost properties |
+| CRAFT-19 | Server authority and persistence | P0 | 01 | 19a in PR | Opus | — | CR-QA-001 fixed in #566; 19a: kill tests prove no dup and no lost properties; craft now confirmed after commit, failed write told, piece held until committed | kill tests prove no dup, no lost properties |
 | CRAFT-20 | Adversarial QA | P0 | 17, 18, 19, 14 | later | Opus + Sonnet | — | — | full recipe and lifecycle matrices pass |
 | CRAFT-21 | Population sims 20–3,000 × 7/30/90 days | P0 | 05–12, 16 | later | Opus | — | no share-by-value today (CR-EC-06) | published seeds, scripts, outputs |
 | CRAFT-22 | Wiki from the registry | P1 | 21 | later | Sonnet | — | wiki generator exists (`tools/wiki/build_wiki.js`) | only merged recipes, current values |

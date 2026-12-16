@@ -210,6 +210,15 @@ Progress saves to the browser's local storage. If a save cannot be read, the sta
 - `tests/gm-smoke/clips.py` — gear graphics beyond idle (Stage 6b) in Chrome: every weapon, armour set, clip, direction and body through the real renderer; art gaps graded against `tests/gm-smoke/clips_baseline.json`: `python3 tests/gm-smoke/clips.py Shardfall_v0.131.html [chrome] [--shots DIR] [--update-baseline]`
 - `tests/los-smoke/run.py` — line of sight in Chrome through real mouse, touch and key events at desktop and phone sizes: a held spell (at a creature and at the ground), a bow shot, the Attack button's aim assist and the Q target cycle are refused behind a wall and work in the open, with the wall both placed by the test and a real building wall found in the world: `python3 tests/los-smoke/run.py Shardfall_v0.120.html`
 
+## vNEXT — Online crafting confirmed after commit (CRAFT-19a)
+
+- **Fix (CRAFT-19a)**: an online crafting attempt or repair is now held to the same rule as an item command (MP-02-03). It is
+  confirmed (`combat { k: 'saved', what: 'craft' }`) only once its write has committed; a failed write is told at once
+  (`'unsaved'`, then a late `'saved'`); while the write is in flight the character's item and counter commands wait, so a piece
+  just made cannot be dropped, traded or banked before the database holds it; an attempt never starts while an earlier change is
+  still being written. A crash between the tell and the commit loses that one attempt only (inputs, tool and skill back; no
+  piece, no lockbox key). Gateway `taskValue`, `World.valueTask`. Kill tests in `tests/server/craft-crash.test.ts`.
+
 ## vNEXT — Crafting Master Plan V2.0 step 1, and the lockbox key fix
 
 - **Crafting audit and plan** (docs and a read-only tool): `tools/crafting/registry.js` writes the runtime recipe and item

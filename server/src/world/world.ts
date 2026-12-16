@@ -367,6 +367,10 @@ export class World {
   onInventory: (a: Actor, ground?: boolean) => void = () => {};
   /* MP-06-02: a trade completed between a and b: both characters' items must be written in ONE transaction (the gateway links
      them until that write commits). Without a gateway each is saved on its own. */
+  /* CRAFT-19a: a value change the world tick makes for a character (a crafting attempt or repair) runs through here, so the gateway
+     confirms it after commit as it does a client's item command (MP-02-03): undefined = not now (the character's last change is
+     still being written: try again next tick); otherwise the command's answer */
+  valueTask: (characterId: string, what: string, run: () => string | null) => string | null | undefined = (_id, _what, run) => run();
   onPair: (a: Actor, b: Actor, what: 'trade' | 'steal') => void = (a, b) => { this.onInventory(a); this.onInventory(b); };   // MP-05-08b: a theft between characters is written as a trade is
   /* MP-06-02: why the two characters cannot complete a trade right now (the gateway: a write still being saved), or null */
   pairBlock: (a: Actor, b: Actor) => string | null = () => null;
@@ -5662,8 +5666,11 @@ export class World {
     if (b.op === 'repair') {
       const it = this.craftItemOf(a.ch, b.item), no = refuseRepair(SF, a.ch, it, st, a.s.x, a.s.y); if (no) return this.endCraft(a, no);
       let o: Repaired | null = null, why: string | null;
-      try { why = this.command(a.characterId, () => { o = this.repairCommand(a, it); return o.ok ? null : o.why || null; }); }
+      let w: string | null | undefined;
+      try { w = this.valueTask(a.characterId, 'craft', () => this.command(a.characterId, () => { o = this.repairCommand(a, it); return o.ok ? null : o.why || null; })); }
       catch (e) { if (!(e instanceof UndoFailed)) throw e; a.craft = null; this.onUndoFailed(a.characterId, e); return; }
+      if (w === undefined) return;   // CRAFT-19a: the last change is still being written; the repair waits a tick
+      why = w;
       const r = o as Repaired | null; if (!r || !r.ok) return this.endCraft(a, why || null);
       this.stats.repairs++;
       this.sink(a, 'craft', { k: 'repaired', item: b.item, itemDef: it.id, success: r.success, maxc: r.maxc ?? null, lost: r.lost ?? 0 });
@@ -5673,8 +5680,11 @@ export class World {
     if (typeof p === 'string') return this.endCraft(a, p);
     const sn = this.stationForA(a, st, p.r), no = refuseCraft(SF, a.ch, p, sn, a.mana, this.tongsLent(a, sn)); if (no) return this.endCraft(a, 'Stopped: ' + no);
     let o: Attempt | null = null, why: string | null;
-    try { why = this.command(a.characterId, () => { o = this.craftCommand(a, p, b.mark, this.tongsLent(a, sn)); return o.ok ? null : o.why || null; }); }
+    let w: string | null | undefined;
+    try { w = this.valueTask(a.characterId, 'craft', () => this.command(a.characterId, () => { o = this.craftCommand(a, p, b.mark, this.tongsLent(a, sn)); return o.ok ? null : o.why || null; })); }
     catch (e) { if (!(e instanceof UndoFailed)) throw e; a.craft = null; this.onUndoFailed(a.characterId, e); return; }
+    if (w === undefined) return;   // CRAFT-19a: the character's last change is still being written; the attempt waits a tick (nothing ran)
+    why = w;
     const r = o as Attempt | null; if (!r || !r.ok) return this.endCraft(a, why ? 'Stopped: ' + why : null);
     if (r.mana) { a.mana = Math.max(0, a.mana - r.mana); a.dirty = true; }   // v0.68.1: once per real attempt, after every check passed
     this.stats.crafts++; b.left--; if (r.success) b.made++;
