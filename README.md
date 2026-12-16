@@ -221,6 +221,10 @@ Progress saves to the browser's local storage. If a save cannot be read, the sta
 - **Fix (CR-QA-004)**: offline, a crafted trapped practice box is armed with its maker's Tinkering power again, as online (the line
   had slipped into a comment).
 
+## vNEXT — Every shop weapon can be crafted (CRAFT-05a)
+
+- Battle axe, glaive, kryss, spear, mace, war axe and war hammer now have Blacksmithy recipes (any metal, the same weight-based rule as the other weapons). New cheap high-skill smithing products: clasps (skill 50) and buckles (skill 65). Offline and online share the rules; `server/data` re-exported by hand for the two prices, manifests regenerated. No save change.
+
 ## vNEXT — Realm behind Cloudflare, and a deploy you can start from a phone
 
 Server and deploy only; the browser build is unchanged. For the launch hosting the owner approved on 2026-12-15 (`docs/server/LAUNCH.md`).

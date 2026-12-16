@@ -1455,6 +1455,8 @@
   "hide_troll": 10,
   "hide_wolf": 6,
   "hinge": 4,
+  "clasp": 3,
+  "buckle": 4,
   "ingot_agapite": 16,
   "ingot_bronze": 16,
   "ingot_copper": 16,

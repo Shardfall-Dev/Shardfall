@@ -1,11 +1,11 @@
 {
  "note": "Generated.",
  "summary": {
-  "recipes": 240,
-  "baseRecipes": 237,
-  "items": 386,
+  "recipes": 249,
+  "baseRecipes": 246,
+  "items": 388,
   "bySkill": {
-   "blacksmithy": 65,
+   "blacksmithy": 74,
    "tailoring": 32,
    "bowcraft": 7,
    "carpentry": 29,
@@ -16,11 +16,11 @@
    "cartography": 4,
    "inscription": 65
   },
-  "combos": 1262,
-  "qualityRecipes": 92,
-  "costOverList": 65,
-  "positiveBuyback": 74,
-  "untested": 81,
+  "combos": 1352,
+  "qualityRecipes": 99,
+  "costOverList": 69,
+  "positiveBuyback": 75,
+  "untested": 83,
   "noRouteItems": [
    "journal",
    "garment",
