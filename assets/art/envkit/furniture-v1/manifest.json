@@ -1,0 +1,922 @@
+{
+ "atlases": {
+  "furniture": "assets/art/envkit/furniture-v1/atlas_furniture.png"
+ },
+ "colliders": {},
+ "contract": "ENV_SPR [atlas, sx, sy, w, h, pivotX, pivotY]; pivot = the game point (tile corner or prop foot) in sprite pixels",
+ "kinds": {
+  "fw_armchair_ash": "prop",
+  "fw_armchair_bloodwood": "prop",
+  "fw_armchair_frostwood": "prop",
+  "fw_armchair_heartwood": "prop",
+  "fw_armchair_oak": "prop",
+  "fw_armchair_pine": "prop",
+  "fw_armchair_yew": "prop",
+  "fw_bookcase_tall_ash": "prop",
+  "fw_bookcase_tall_bloodwood": "prop",
+  "fw_bookcase_tall_frostwood": "prop",
+  "fw_bookcase_tall_heartwood": "prop",
+  "fw_bookcase_tall_oak": "prop",
+  "fw_bookcase_tall_pine": "prop",
+  "fw_bookcase_tall_yew": "prop",
+  "fw_dresser_ash": "prop",
+  "fw_dresser_bloodwood": "prop",
+  "fw_dresser_frostwood": "prop",
+  "fw_dresser_heartwood": "prop",
+  "fw_dresser_oak": "prop",
+  "fw_dresser_pine": "prop",
+  "fw_dresser_yew": "prop",
+  "fw_firewood_ash": "prop",
+  "fw_firewood_bloodwood": "prop",
+  "fw_firewood_frostwood": "prop",
+  "fw_firewood_heartwood": "prop",
+  "fw_firewood_oak": "prop",
+  "fw_firewood_pine": "prop",
+  "fw_firewood_yew": "prop",
+  "fw_linen_press_ash": "prop",
+  "fw_linen_press_bloodwood": "prop",
+  "fw_linen_press_frostwood": "prop",
+  "fw_linen_press_heartwood": "prop",
+  "fw_linen_press_oak": "prop",
+  "fw_linen_press_pine": "prop",
+  "fw_linen_press_yew": "prop",
+  "fw_notice_board_ash": "prop",
+  "fw_notice_board_bloodwood": "prop",
+  "fw_notice_board_frostwood": "prop",
+  "fw_notice_board_heartwood": "prop",
+  "fw_notice_board_oak": "prop",
+  "fw_notice_board_pine": "prop",
+  "fw_notice_board_yew": "prop",
+  "fw_planter_ash": "prop",
+  "fw_planter_bloodwood": "prop",
+  "fw_planter_frostwood": "prop",
+  "fw_planter_heartwood": "prop",
+  "fw_planter_oak": "prop",
+  "fw_planter_pine": "prop",
+  "fw_planter_yew": "prop",
+  "fw_signpost_ash": "prop",
+  "fw_signpost_bloodwood": "prop",
+  "fw_signpost_frostwood": "prop",
+  "fw_signpost_heartwood": "prop",
+  "fw_signpost_oak": "prop",
+  "fw_signpost_pine": "prop",
+  "fw_signpost_yew": "prop",
+  "fw_stall_ash": "prop",
+  "fw_stall_bloodwood": "prop",
+  "fw_stall_frostwood": "prop",
+  "fw_stall_heartwood": "prop",
+  "fw_stall_oak": "prop",
+  "fw_stall_pine": "prop",
+  "fw_stall_yew": "prop",
+  "fw_trestle_ash": "prop",
+  "fw_trestle_bloodwood": "prop",
+  "fw_trestle_frostwood": "prop",
+  "fw_trestle_heartwood": "prop",
+  "fw_trestle_oak": "prop",
+  "fw_trestle_pine": "prop",
+  "fw_trestle_yew": "prop",
+  "fw_trough_ash": "prop",
+  "fw_trough_bloodwood": "prop",
+  "fw_trough_frostwood": "prop",
+  "fw_trough_heartwood": "prop",
+  "fw_trough_oak": "prop",
+  "fw_trough_pine": "prop",
+  "fw_trough_yew": "prop",
+  "fw_wardrobe_ash": "prop",
+  "fw_wardrobe_bloodwood": "prop",
+  "fw_wardrobe_frostwood": "prop",
+  "fw_wardrobe_heartwood": "prop",
+  "fw_wardrobe_oak": "prop",
+  "fw_wardrobe_pine": "prop",
+  "fw_wardrobe_yew": "prop",
+  "fw_weapon_rack_ash": "prop",
+  "fw_weapon_rack_bloodwood": "prop",
+  "fw_weapon_rack_frostwood": "prop",
+  "fw_weapon_rack_heartwood": "prop",
+  "fw_weapon_rack_oak": "prop",
+  "fw_weapon_rack_pine": "prop",
+  "fw_weapon_rack_yew": "prop"
+ },
+ "kit": "furniture-v1",
+ "sprites": {
+  "fw_armchair_ash": [
+   "furniture",
+   765,
+   396,
+   56,
+   58,
+   21,
+   48
+  ],
+  "fw_armchair_bloodwood": [
+   "furniture",
+   823,
+   396,
+   56,
+   58,
+   21,
+   48
+  ],
+  "fw_armchair_frostwood": [
+   "furniture",
+   881,
+   396,
+   56,
+   58,
+   21,
+   48
+  ],
+  "fw_armchair_heartwood": [
+   "furniture",
+   939,
+   396,
+   56,
+   58,
+   21,
+   48
+  ],
+  "fw_armchair_oak": [
+   "furniture",
+   2,
+   465,
+   56,
+   58,
+   21,
+   48
+  ],
+  "fw_armchair_pine": [
+   "furniture",
+   60,
+   465,
+   56,
+   58,
+   21,
+   48
+  ],
+  "fw_armchair_yew": [
+   "furniture",
+   118,
+   465,
+   56,
+   58,
+   21,
+   48
+  ],
+  "fw_bookcase_tall_ash": [
+   "furniture",
+   191,
+   120,
+   61,
+   88,
+   21,
+   77
+  ],
+  "fw_bookcase_tall_bloodwood": [
+   "furniture",
+   254,
+   120,
+   61,
+   88,
+   21,
+   77
+  ],
+  "fw_bookcase_tall_frostwood": [
+   "furniture",
+   317,
+   120,
+   61,
+   88,
+   21,
+   77
+  ],
+  "fw_bookcase_tall_heartwood": [
+   "furniture",
+   380,
+   120,
+   61,
+   88,
+   21,
+   77
+  ],
+  "fw_bookcase_tall_oak": [
+   "furniture",
+   443,
+   120,
+   61,
+   88,
+   21,
+   77
+  ],
+  "fw_bookcase_tall_pine": [
+   "furniture",
+   506,
+   120,
+   61,
+   88,
+   21,
+   77
+  ],
+  "fw_bookcase_tall_yew": [
+   "furniture",
+   569,
+   120,
+   61,
+   88,
+   21,
+   77
+  ],
+  "fw_dresser_ash": [
+   "furniture",
+   296,
+   396,
+   65,
+   62,
+   25,
+   51
+  ],
+  "fw_dresser_bloodwood": [
+   "furniture",
+   363,
+   396,
+   65,
+   62,
+   25,
+   51
+  ],
+  "fw_dresser_frostwood": [
+   "furniture",
+   430,
+   396,
+   65,
+   62,
+   25,
+   51
+  ],
+  "fw_dresser_heartwood": [
+   "furniture",
+   497,
+   396,
+   65,
+   62,
+   25,
+   51
+  ],
+  "fw_dresser_oak": [
+   "furniture",
+   564,
+   396,
+   65,
+   62,
+   25,
+   51
+  ],
+  "fw_dresser_pine": [
+   "furniture",
+   631,
+   396,
+   65,
+   62,
+   25,
+   51
+  ],
+  "fw_dresser_yew": [
+   "furniture",
+   698,
+   396,
+   65,
+   62,
+   25,
+   51
+  ],
+  "fw_firewood_ash": [
+   "furniture",
+   176,
+   465,
+   73,
+   55,
+   33,
+   38
+  ],
+  "fw_firewood_bloodwood": [
+   "furniture",
+   251,
+   465,
+   73,
+   55,
+   33,
+   38
+  ],
+  "fw_firewood_frostwood": [
+   "furniture",
+   326,
+   465,
+   73,
+   55,
+   33,
+   38
+  ],
+  "fw_firewood_heartwood": [
+   "furniture",
+   401,
+   465,
+   73,
+   55,
+   33,
+   38
+  ],
+  "fw_firewood_oak": [
+   "furniture",
+   476,
+   465,
+   73,
+   55,
+   33,
+   38
+  ],
+  "fw_firewood_pine": [
+   "furniture",
+   551,
+   465,
+   73,
+   55,
+   33,
+   38
+  ],
+  "fw_firewood_yew": [
+   "furniture",
+   626,
+   465,
+   73,
+   55,
+   33,
+   38
+  ],
+  "fw_linen_press_ash": [
+   "furniture",
+   611,
+   222,
+   59,
+   82,
+   24,
+   71
+  ],
+  "fw_linen_press_bloodwood": [
+   "furniture",
+   672,
+   222,
+   59,
+   82,
+   24,
+   71
+  ],
+  "fw_linen_press_frostwood": [
+   "furniture",
+   733,
+   222,
+   59,
+   82,
+   24,
+   71
+  ],
+  "fw_linen_press_heartwood": [
+   "furniture",
+   794,
+   222,
+   59,
+   82,
+   24,
+   71
+  ],
+  "fw_linen_press_oak": [
+   "furniture",
+   855,
+   222,
+   59,
+   82,
+   24,
+   71
+  ],
+  "fw_linen_press_pine": [
+   "furniture",
+   916,
+   222,
+   59,
+   82,
+   24,
+   71
+  ],
+  "fw_linen_press_yew": [
+   "furniture",
+   2,
+   312,
+   59,
+   82,
+   24,
+   71
+  ],
+  "fw_notice_board_ash": [
+   "furniture",
+   632,
+   120,
+   68,
+   88,
+   23,
+   77
+  ],
+  "fw_notice_board_bloodwood": [
+   "furniture",
+   702,
+   120,
+   68,
+   88,
+   23,
+   77
+  ],
+  "fw_notice_board_frostwood": [
+   "furniture",
+   72,
+   222,
+   68,
+   87,
+   23,
+   77
+  ],
+  "fw_notice_board_heartwood": [
+   "furniture",
+   772,
+   120,
+   68,
+   88,
+   23,
+   77
+  ],
+  "fw_notice_board_oak": [
+   "furniture",
+   842,
+   120,
+   68,
+   88,
+   23,
+   77
+  ],
+  "fw_notice_board_pine": [
+   "furniture",
+   912,
+   120,
+   68,
+   88,
+   23,
+   77
+  ],
+  "fw_notice_board_yew": [
+   "furniture",
+   2,
+   222,
+   68,
+   88,
+   23,
+   77
+  ],
+  "fw_planter_ash": [
+   "furniture",
+   358,
+   525,
+   64,
+   44,
+   25,
+   32
+  ],
+  "fw_planter_bloodwood": [
+   "furniture",
+   424,
+   525,
+   64,
+   44,
+   25,
+   32
+  ],
+  "fw_planter_frostwood": [
+   "furniture",
+   490,
+   525,
+   64,
+   44,
+   25,
+   32
+  ],
+  "fw_planter_heartwood": [
+   "furniture",
+   556,
+   525,
+   64,
+   44,
+   25,
+   32
+  ],
+  "fw_planter_oak": [
+   "furniture",
+   622,
+   525,
+   64,
+   44,
+   25,
+   32
+  ],
+  "fw_planter_pine": [
+   "furniture",
+   688,
+   525,
+   64,
+   44,
+   25,
+   32
+  ],
+  "fw_planter_yew": [
+   "furniture",
+   754,
+   525,
+   64,
+   44,
+   25,
+   32
+  ],
+  "fw_signpost_ash": [
+   "furniture",
+   63,
+   312,
+   79,
+   81,
+   4,
+   76
+  ],
+  "fw_signpost_bloodwood": [
+   "furniture",
+   144,
+   312,
+   79,
+   80,
+   4,
+   76
+  ],
+  "fw_signpost_frostwood": [
+   "furniture",
+   225,
+   312,
+   79,
+   80,
+   4,
+   76
+  ],
+  "fw_signpost_heartwood": [
+   "furniture",
+   306,
+   312,
+   79,
+   80,
+   4,
+   76
+  ],
+  "fw_signpost_oak": [
+   "furniture",
+   387,
+   312,
+   79,
+   80,
+   4,
+   76
+  ],
+  "fw_signpost_pine": [
+   "furniture",
+   468,
+   312,
+   79,
+   80,
+   4,
+   76
+  ],
+  "fw_signpost_yew": [
+   "furniture",
+   549,
+   312,
+   79,
+   80,
+   4,
+   76
+  ],
+  "fw_stall_ash": [
+   "furniture",
+   332,
+   2,
+   108,
+   115,
+   43,
+   98
+  ],
+  "fw_stall_bloodwood": [
+   "furniture",
+   2,
+   2,
+   108,
+   116,
+   43,
+   98
+  ],
+  "fw_stall_frostwood": [
+   "furniture",
+   442,
+   2,
+   108,
+   115,
+   43,
+   98
+  ],
+  "fw_stall_heartwood": [
+   "furniture",
+   552,
+   2,
+   108,
+   115,
+   43,
+   98
+  ],
+  "fw_stall_oak": [
+   "furniture",
+   112,
+   2,
+   108,
+   116,
+   43,
+   98
+  ],
+  "fw_stall_pine": [
+   "furniture",
+   662,
+   2,
+   108,
+   115,
+   43,
+   98
+  ],
+  "fw_stall_yew": [
+   "furniture",
+   222,
+   2,
+   108,
+   116,
+   43,
+   98
+  ],
+  "fw_trestle_ash": [
+   "furniture",
+   630,
+   312,
+   96,
+   67,
+   41,
+   51
+  ],
+  "fw_trestle_bloodwood": [
+   "furniture",
+   728,
+   312,
+   96,
+   67,
+   41,
+   51
+  ],
+  "fw_trestle_frostwood": [
+   "furniture",
+   826,
+   312,
+   96,
+   67,
+   41,
+   51
+  ],
+  "fw_trestle_heartwood": [
+   "furniture",
+   924,
+   312,
+   96,
+   67,
+   41,
+   51
+  ],
+  "fw_trestle_oak": [
+   "furniture",
+   2,
+   396,
+   96,
+   67,
+   41,
+   51
+  ],
+  "fw_trestle_pine": [
+   "furniture",
+   100,
+   396,
+   96,
+   67,
+   41,
+   51
+  ],
+  "fw_trestle_yew": [
+   "furniture",
+   198,
+   396,
+   96,
+   67,
+   41,
+   51
+  ],
+  "fw_trough_ash": [
+   "furniture",
+   701,
+   465,
+   87,
+   54,
+   34,
+   37
+  ],
+  "fw_trough_bloodwood": [
+   "furniture",
+   790,
+   465,
+   87,
+   54,
+   34,
+   37
+  ],
+  "fw_trough_frostwood": [
+   "furniture",
+   879,
+   465,
+   87,
+   54,
+   34,
+   37
+  ],
+  "fw_trough_heartwood": [
+   "furniture",
+   2,
+   525,
+   87,
+   54,
+   34,
+   37
+  ],
+  "fw_trough_oak": [
+   "furniture",
+   91,
+   525,
+   87,
+   54,
+   34,
+   37
+  ],
+  "fw_trough_pine": [
+   "furniture",
+   180,
+   525,
+   87,
+   54,
+   34,
+   37
+  ],
+  "fw_trough_yew": [
+   "furniture",
+   269,
+   525,
+   87,
+   54,
+   34,
+   37
+  ],
+  "fw_wardrobe_ash": [
+   "furniture",
+   772,
+   2,
+   61,
+   100,
+   26,
+   88
+  ],
+  "fw_wardrobe_bloodwood": [
+   "furniture",
+   835,
+   2,
+   61,
+   100,
+   26,
+   88
+  ],
+  "fw_wardrobe_frostwood": [
+   "furniture",
+   898,
+   2,
+   61,
+   100,
+   26,
+   88
+  ],
+  "fw_wardrobe_heartwood": [
+   "furniture",
+   961,
+   2,
+   61,
+   100,
+   26,
+   88
+  ],
+  "fw_wardrobe_oak": [
+   "furniture",
+   2,
+   120,
+   61,
+   100,
+   26,
+   88
+  ],
+  "fw_wardrobe_pine": [
+   "furniture",
+   65,
+   120,
+   61,
+   100,
+   26,
+   88
+  ],
+  "fw_wardrobe_yew": [
+   "furniture",
+   128,
+   120,
+   61,
+   100,
+   26,
+   88
+  ],
+  "fw_weapon_rack_ash": [
+   "furniture",
+   142,
+   222,
+   65,
+   83,
+   25,
+   70
+  ],
+  "fw_weapon_rack_bloodwood": [
+   "furniture",
+   209,
+   222,
+   65,
+   83,
+   25,
+   70
+  ],
+  "fw_weapon_rack_frostwood": [
+   "furniture",
+   276,
+   222,
+   65,
+   83,
+   25,
+   70
+  ],
+  "fw_weapon_rack_heartwood": [
+   "furniture",
+   343,
+   222,
+   65,
+   83,
+   25,
+   70
+  ],
+  "fw_weapon_rack_oak": [
+   "furniture",
+   410,
+   222,
+   65,
+   83,
+   25,
+   70
+  ],
+  "fw_weapon_rack_pine": [
+   "furniture",
+   477,
+   222,
+   65,
+   83,
+   25,
+   70
+  ],
+  "fw_weapon_rack_yew": [
+   "furniture",
+   544,
+   222,
+   65,
+   83,
+   25,
+   70
+  ]
+ }
+}
