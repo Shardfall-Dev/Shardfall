@@ -210,6 +210,17 @@ Progress saves to the browser's local storage. If a save cannot be read, the sta
 - `tests/gm-smoke/clips.py` — gear graphics beyond idle (Stage 6b) in Chrome: every weapon, armour set, clip, direction and body through the real renderer; art gaps graded against `tests/gm-smoke/clips_baseline.json`: `python3 tests/gm-smoke/clips.py Shardfall_v0.131.html [chrome] [--shots DIR] [--update-baseline]`
 - `tests/los-smoke/run.py` — line of sight in Chrome through real mouse, touch and key events at desktop and phone sizes: a held spell (at a creature and at the ground), a bow shot, the Attack button's aim assist and the Q target cycle are refused behind a wall and work in the open, with the wall both placed by the test and a real building wall found in the world: `python3 tests/los-smoke/run.py Shardfall_v0.120.html`
 
+## vNEXT — Crafting Master Plan V2.0 step 1, and the lockbox key fix
+
+- **Crafting audit and plan** (docs and a read-only tool): `tools/crafting/registry.js` writes the runtime recipe and item
+  registry to `docs/crafting/manifests/`; audits in `docs/audits/CRAFTING_*.md`; designs, plan and stage tracker in
+  `docs/design/CRAFTING_*.md` and `docs/design/PLAYER_ECONOMY_ARCHITECTURE.md`.
+- **Fix (CR-QA-001)**: a tinker's lockbox and its key now pass one capacity check, online (`server/src/world/craft.ts`
+  `byproductRoom`) and offline; a pack with room for the box but not the key refuses the attempt and keeps everything, instead of
+  ending over its limit. Test in `tests/server/unit/craft.test.ts`.
+- **Fix (CR-QA-004)**: offline, a crafted trapped practice box is armed with its maker's Tinkering power again, as online (the line
+  had slipped into a comment).
+
 ## vNEXT — Realm behind Cloudflare, and a deploy you can start from a phone
 
 Server and deploy only; the browser build is unchanged. For the launch hosting the owner approved on 2026-12-15 (`docs/server/LAUNCH.md`).

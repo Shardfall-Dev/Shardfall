@@ -196,3 +196,24 @@ test('every recipe of the registry can be made online: with its inputs, tool, st
   }
   assert.ok(made >= 140, made + ' recipes');
 });
+
+test('CR-QA-001: the lockbox and its key pass one capacity check; a pack with room for the box but not the key refuses and keeps everything', () => {
+  const make = (spare: number) => {
+    const skills = SF.newSkills(); skills.tinkering.v = 1000;
+    const ch: any = { name: 'Tink', id: 'tink', str: 40, dex: 40, int: 40, skills, statLocks: {}, equip: {}, pack: SF.newContainer('pack', 'p1') };
+    for (const s of SF.EQ.SLOT_IDS) ch.equip[s] = null;
+    ch.pack.items.push(SF.newItem('tongs', 1, null), SF.newItem('ironbar', 2, null), SF.newItem('pine', 2, null));
+    const cap = SF.EQ.capFor(ch).kg, inKg = 2 * SF.ITEMS.ironbar.kg + 2 * SF.ITEMS.pine.kg;
+    const fill = cap - SF.containerKg(ch.pack) + inKg - SF.ITEMS.lockbox.kg - spare;   // the pack is exactly full with the box, plus `spare`
+    ch.pack.items.push(Object.assign(SF.newItem('ore', 1, null), { kgMul: fill / SF.ITEMS.ore.kg }));
+    return { ch, cap };
+  };
+  const full = make(0), p1 = planFor(SF, full.ch, { op: 'make', rid: 'lockbox' }) as any, before = JSON.stringify(full.ch.pack.items);
+  const a1 = attempt(SF, full.ch, p1, () => 0, 0, false);
+  assert.equal(a1.ok, false); assert.match(String(a1.why), /heavy/i);
+  assert.equal(JSON.stringify(full.ch.pack.items), before, 'a refused attempt costs nothing');
+  const room = make(SF.ITEMS.key.kg), p2 = planFor(SF, room.ch, { op: 'make', rid: 'lockbox' }) as any;
+  const a2 = attempt(SF, room.ch, p2, () => 0, 0, false);
+  assert.equal(a2.ok, true); assert.equal((a2.items || []).map((i: any) => i.id).join(','), 'lockbox,key');
+  assert.ok(SF.containerKg(room.ch.pack) <= room.cap + 1e-9, 'never over capacity');
+});

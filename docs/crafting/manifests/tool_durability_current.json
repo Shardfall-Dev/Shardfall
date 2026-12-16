@@ -1,0 +1,332 @@
+{
+ "note": "Generated. Tools as the rules have them today (before CRAFT-04).",
+ "tools": {
+  "WORK_TOOLS": {
+   "hatchet": 1,
+   "pickaxe": 1,
+   "rod": 1,
+   "tongs": 1,
+   "sewkit": 1,
+   "knife": 1
+  },
+  "TOOL_USES": 100,
+  "rule": "one use per resolved attempt that needs the tool, at 0 the tool is removed (SF.spendTool); a worn tool sells in proportion to uses left (SF.sellPrice)",
+  "tools": [
+   {
+    "id": "hatchet",
+    "n": "Hatchet",
+    "worksAsCounted": true,
+    "price": 20,
+    "soldBy": [
+     "carpenter",
+     "outfitter",
+     "provisioner",
+     "tinker",
+     "trader"
+    ],
+    "recipe": [],
+    "usedBy": []
+   },
+   {
+    "id": "pickaxe",
+    "n": "Pickaxe",
+    "worksAsCounted": true,
+    "price": 24,
+    "soldBy": [
+     "miner",
+     "provisioner",
+     "tinker",
+     "trader"
+    ],
+    "recipe": [],
+    "usedBy": []
+   },
+   {
+    "id": "knife",
+    "n": "Skinning knife",
+    "worksAsCounted": true,
+    "price": 8,
+    "soldBy": [
+     "butcher",
+     "fletcher",
+     "outfitter",
+     "outlaw",
+     "provisioner",
+     "ranger",
+     "tanner",
+     "tinker"
+    ],
+    "recipe": [],
+    "usedBy": [
+     "bowcraft",
+     "carpentry",
+     "tinkering"
+    ]
+   },
+   {
+    "id": "rod",
+    "n": "Fishing rod",
+    "worksAsCounted": true,
+    "price": 12,
+    "soldBy": [
+     "fishmonger",
+     "outfitter",
+     "provisioner",
+     "tinker",
+     "trader"
+    ],
+    "recipe": [],
+    "usedBy": []
+   },
+   {
+    "id": "tongs",
+    "n": "Smith tongs",
+    "worksAsCounted": true,
+    "price": 15,
+    "soldBy": [
+     "miner",
+     "provisioner",
+     "tinker",
+     "weighmaster"
+    ],
+    "recipe": [],
+    "usedBy": [
+     "blacksmithy",
+     "tinkering"
+    ]
+   },
+   {
+    "id": "sewkit",
+    "n": "Sewing kit",
+    "worksAsCounted": true,
+    "price": 6,
+    "soldBy": [
+     "provisioner",
+     "tailor"
+    ],
+    "recipe": [],
+    "usedBy": [
+     "tailoring"
+    ]
+   },
+   {
+    "id": "lockpick",
+    "n": "Lockpick",
+    "worksAsCounted": false,
+    "price": 4,
+    "soldBy": [
+     "outlaw",
+     "provisioner",
+     "tinker"
+    ],
+    "recipe": [
+     "lockpick"
+    ],
+    "usedBy": []
+   },
+   {
+    "id": "trapkit",
+    "n": "Snare kit",
+    "worksAsCounted": false,
+    "price": 20,
+    "soldBy": [
+     "outlaw",
+     "ranger",
+     "tinker",
+     "workshop"
+    ],
+    "recipe": [
+     "trapkit"
+    ],
+    "usedBy": []
+   },
+   {
+    "id": "repairkit",
+    "n": "Repair kit",
+    "worksAsCounted": false,
+    "price": 30,
+    "soldBy": [
+     "armourer",
+     "carpenter",
+     "miner",
+     "provisioner",
+     "tinker",
+     "workshop"
+    ],
+    "recipe": [
+     "repairkit"
+    ],
+    "usedBy": []
+   },
+   {
+    "id": "lute",
+    "n": "Reed lute",
+    "worksAsCounted": false,
+    "price": 40,
+    "soldBy": [
+     "musician",
+     "provisioner"
+    ],
+    "recipe": [],
+    "usedBy": []
+   },
+   {
+    "id": "lockbox",
+    "n": "Tinker's lockbox",
+    "worksAsCounted": false,
+    "price": 40,
+    "soldBy": [
+     "tinker"
+    ],
+    "recipe": [
+     "lockbox"
+    ],
+    "usedBy": []
+   },
+   {
+    "id": "trapbox",
+    "n": "Trapped practice box",
+    "worksAsCounted": false,
+    "price": 45,
+    "soldBy": [
+     "tinker"
+    ],
+    "recipe": [
+     "trapbox"
+    ],
+    "usedBy": []
+   },
+   {
+    "id": "key",
+    "n": "Key",
+    "worksAsCounted": false,
+    "price": 2,
+    "soldBy": [],
+    "recipe": [],
+    "usedBy": []
+   },
+   {
+    "id": "sextant",
+    "n": "Sextant",
+    "worksAsCounted": false,
+    "price": 70,
+    "soldBy": [],
+    "recipe": [
+     "sextant"
+    ],
+    "usedBy": []
+   },
+   {
+    "id": "spyglass",
+    "n": "Spyglass",
+    "worksAsCounted": false,
+    "price": 90,
+    "soldBy": [],
+    "recipe": [
+     "spyglass"
+    ],
+    "usedBy": []
+   },
+   {
+    "id": "clockwork",
+    "n": "Clockwork movement",
+    "worksAsCounted": false,
+    "price": 140,
+    "soldBy": [],
+    "recipe": [
+     "clockwork"
+    ],
+    "usedBy": []
+   },
+   {
+    "id": "mappen",
+    "n": "Mapmaker's pen",
+    "worksAsCounted": false,
+    "price": 10,
+    "soldBy": [
+     "tinker"
+    ],
+    "recipe": [
+     "mappen"
+    ],
+    "usedBy": [
+     "cartography"
+    ]
+   },
+   {
+    "id": "scribepen",
+    "n": "Scribe's pen",
+    "worksAsCounted": false,
+    "price": 10,
+    "soldBy": [
+     "mage",
+     "tinker"
+    ],
+    "recipe": [
+     "scribepen"
+    ],
+    "usedBy": [
+     "inscription"
+    ]
+   },
+   {
+    "id": "crook",
+    "n": "Shepherd's crook",
+    "worksAsCounted": false,
+    "price": 15,
+    "soldBy": [
+     "provisioner"
+    ],
+    "recipe": [
+     "crook"
+    ],
+    "usedBy": []
+   },
+   {
+    "id": "bedroll",
+    "n": "Bedroll",
+    "worksAsCounted": false,
+    "price": 25,
+    "soldBy": [
+     "outfitter",
+     "provisioner"
+    ],
+    "recipe": [],
+    "usedBy": []
+   },
+   {
+    "id": "dye_tub",
+    "n": "Dye tub",
+    "worksAsCounted": false,
+    "price": 120,
+    "soldBy": [
+     "tailor"
+    ],
+    "recipe": [],
+    "usedBy": []
+   },
+   {
+    "id": "disguise_kit",
+    "n": "Disguise kit",
+    "worksAsCounted": false,
+    "price": 240,
+    "soldBy": [
+     "tailor"
+    ],
+    "recipe": [],
+    "usedBy": []
+   },
+   {
+    "id": "survey_rod",
+    "n": "Surveyor's rod",
+    "worksAsCounted": false,
+    "price": 60,
+    "soldBy": [
+     "architect"
+    ],
+    "recipe": [],
+    "usedBy": []
+   }
+  ]
+ }
+}

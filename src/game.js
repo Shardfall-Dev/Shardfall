@@ -4595,13 +4595,15 @@ function finishCraft(t) {
   if (!stn.st) { P.batch = null; return log(stn.why, '#ffb070'); }
   if (!tool.ok) { P.batch = null; return log(tool.t + '.', '#ffb070'); }
   const isp = r.insc && SF.MAGERY.SPELL[r.insc]; if (isp && P.mana < isp.mp) { P.batch = null; return log(`You need ${isp.mp} mana to scribe ${isp.n}.`, '#ffb070'); }
-  const p = SF.craftPlan(P, P.pack, r, t.mat, t.sec), res = SF.craftAttempt(P, P.pack, p, R, cap(), { mark: !!P.cx.mark });
+  const c0 = cap(), keyRoom = r.out === 'lockbox' ? SF.ITEMS[SF_LOCKS.KEY].kg : 0;   // CR-QA-001: the lockbox's key is inside the one capacity check (server craft.ts byproductRoom)
+  const p = SF.craftPlan(P, P.pack, r, t.mat, t.sec), res = SF.craftAttempt(P, P.pack, p, R, keyRoom ? { slots: c0.slots - 1, kg: c0.kg - keyRoom } : c0, { mark: !!P.cx.mark });
   if (!res.ok) { P.batch = null; log('Stopped: ' + res.reason + '.', '#ffb070'); renderPanel(); return; }   // a refused attempt (materials gone, no room) costs nothing
   if (isp) P.mana -= isp.mp;   // v0.68.1: Inscription spends the spell's mana once per real attempt (success or failed roll), after every check passed
   craftSound(r, res.success);
   skillUse(r.skill, p.chance, res.success, null, SF.SK.CRAFT_WINDOW(p.diff));   // every attempt teaches while the recipe is still a challenge
   if (tool.it && spendTool(tool.it)) log('Your ' + SF.ITEMS[r.tool].n.toLowerCase() + ' wear out and break.', '#ff6a5a');
-  if (res.success) { const it = res.items[0]; b.made++; if (it.id === 'lockbox') SF.addItem(P.pack, SF.newItem(SF_LOCKS.KEY, 1, SF_LOCKS.fit(it, sv('tinkering'), R, 'lockbox')), null);   // its own key comes with it (shared/locks.js) if (it.id === 'trapbox') Object.assign(it, { power: Math.max(1, Math.round(sv('tinkering'))), armed: true });   // a tinker's box is as hard as its maker was skilled
+  if (res.success) { const it = res.items[0]; b.made++; if (it.id === 'lockbox') SF.addItem(P.pack, SF.newItem(SF_LOCKS.KEY, 1, SF_LOCKS.fit(it, sv('tinkering'), R, 'lockbox')), null);   // its own key comes with it (shared/locks.js)
+    if (it.id === 'trapbox') Object.assign(it, { power: Math.max(1, Math.round(sv('tinkering'))), armed: true });   // a tinker's box is as hard as its maker was skilled
     log(`You make ${it.qty > 1 ? it.qty + ' × ' : ''}${SF.itemName(it).toLowerCase()}${res.exceptional ? ' — exceptional work!' : '.'}`, res.exceptional ? '#ffe08a' : '#e8e2d2');
     questEvent({ type: recipeCat(r) === 'Smelt' ? 'smelt' : 'make', rid: r.id, out: r.out, mat: SF.matOf(it), qty: it.qty, exceptional: res.exceptional, uid: it.uid, stn: stn.st.k, town: stn.st.town || null });
     simEmit('ItemCrafted', { actor: aidOf(P), recipe: r.id, item: it.id, qty: it.qty, uid: it.uid, exceptional: !!res.exceptional }); }
