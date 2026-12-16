@@ -212,6 +212,12 @@ Progress saves to the browser's local storage. If a save cannot be read, the sta
 - `tests/craft-ui-smoke/run.py` — the crafting window (CRAFT-14a) in Chrome: desktop two panes, outcome and odds equal to the rules, tool uses, maker's mark, search over the whole catalogue, favourites, Ready, last made, HUD clear, WASD; landscape and upright phones (one pane, Back); Steam Deck with its controller at Handheld and Normal sizes: `python3 tests/craft-ui-smoke/run.py Shardfall_v0.311.html [chrome] [--shots DIR]`
 - `tests/los-smoke/run.py` — line of sight in Chrome through real mouse, touch and key events at desktop and phone sizes: a held spell (at a creature and at the ground), a bow shot, the Attack button's aim assist and the Q target cycle are refused behind a wall and work in the open, with the wall both placed by the test and a real building wall found in the world: `python3 tests/los-smoke/run.py Shardfall_v0.120.html`
 
+## vNEXT — Bank journal rows match what was saved (QA v0.311 P2)
+
+- Online, the economy journal row of a bank move now records the units that actually moved, under the source stack's id, with `into` naming the saved stack that holds them (the same id, the stack it merged into, or a part's new id). Before, a part withdrawn was journaled as the remainder left behind, and a stack merged away (the last unit out, one unit back onto a bank stack) was not journaled at all: 6 of the playtest's 16 operations. Items and gold themselves were always right; net gold of a bank move stays zero.
+- Deposit all gold and deposit a worn item are journaled the same way (they recorded no items before).
+- `server/src/world/world.ts` (`bankBefore` / `bankMoved`), `ItemMove.into` in `server/src/world/ledger.ts`. Test: `tests/server/bank-journal.test.ts` (the 16 operations, refusals, a failed write's retry, the same key again and after a restart).
+
 ## vNEXT — One crafting window with search, favourites and the outcome side by side (CRAFT-14a)
 
 - The station window is one window: on a computer the recipes sit on the left and the chosen recipe on the right; on a phone and on the Steam Deck at Handheld size it is one pane with Back. It never covers the player frame, minimap or action buttons when there is room beside them.

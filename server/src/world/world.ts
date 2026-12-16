@@ -7576,6 +7576,7 @@ export class World {
     const SF = this.SF, seq = this.invSeq, g0 = goldOf(SF, a.ch), p0 = SF.count(a.ch.pack, 'gold'), sold = cmd.op === 'sell' && cmd.item ? findSid(a.ch.pack.items, cmd.item) : null;
     const soldDef = sold ? sold.id : null, soldQ0 = sold ? sold.qty : 0, k = this.keeperAt(a.realmId, cmd.at);
     const cashed = cmd.op === 'cash' && cmd.item ? findSid(a.ch.pack.items, cmd.item) || findSid(a.ch.bank.items, cmd.item) : null, noteVal = cashed ? SF.noteValue(cashed) : 0;   // UOR-1a
+    const bank0 = this.bankBefore(a.ch, cmd);   // QA v0.311 P2: what a bank move takes, read before it happens
     const why = this.counterOp(characterId, cmd);
     if (!why && this.invSeq !== seq) {
       const d = goldOf(SF, a.ch) - g0, dp = SF.count(a.ch.pack, 'gold') - p0;
@@ -7584,17 +7585,45 @@ export class World {
       if (k && (k.post.kind as string) === 'ship' && category) category = cmd.op === 'buy' ? 'ship_buy' : 'ship_sell';   // UOR-6: a deed bought from the shipwright (a sink), one sold back (a source)
       const items: ItemMove[] = cmd.op === 'buy' ? [{ def: String(cmd.itemDef), qty: cmd.qty ?? 1, to: characterId }]
         : cmd.op === 'sell' && soldDef ? [{ sid: cmd.item, def: soldDef, qty: a.ch.pack.items.includes(sold) ? soldQ0 - sold.qty : soldQ0, from: characterId }]   // QA #492: what was sold (a short purse buys part of a stack: economy.ts sell), not what was asked
-        : cmd.op === 'deposit' || cmd.op === 'withdraw' ? this.bankMove(a.ch, cmd) : cmd.op === 'quest' ? this.questMoves
+        : bank0 ? this.bankMoved(a.ch, bank0) : cmd.op === 'quest' ? this.questMoves
         : cmd.op === 'repair' && cmd.item ? [] : cmd.op === 'order' ? this.orderMoves : cmd.op === 'note' ? [{ def: 'bank_note', qty: 1, to: characterId }] : cmd.op === 'cash' && cashed ? [{ sid: cmd.item, def: 'bank_note', qty: 1, from: characterId }] : [];
       this.ledger.character(characterId, { realm: a.realmId, op: 'counter.' + cmd.op, category: category && d ? category : null, gold: category ? d : 0, moves: { [characterId]: d }, items,
         detail: Object.assign({ keeper: k ? k.post.key : null }, cmd.op === 'charter' ? { guild: this.lastCharter } : {}, dp !== d ? { pack: dp, bank: d - dp } : {}, cmd.op === 'train' && cmd.skill ? { skill: cmd.skill } : {}, cmd.op === 'quest' ? { quest: cmd.quest, act: cmd.act } : {}, cmd.op === 'depositworn' && cmd.slot ? { slot: cmd.slot } : {}, cmd.op === 'repair' ? { item: cmd.item } : {}, cmd.op === 'note' || cmd.op === 'cash' ? { note: cmd.op === 'note' ? -d : noteVal } : {}, (cmd.op === 'stable' || cmd.op === 'claim' || cmd.op === 'beast') && this.stableNote ? this.stableNote : {}) });
     }
     return why;
   }
-  private bankMove(ch: any, cmd: CounterCmd): ItemMove[] {
-    if (!cmd.item) return [];
-    const it = findSid(ch.bank.items, cmd.item) || findSid(ch.pack.items, cmd.item);
-    return it ? [{ sid: cmd.item, def: it.id, qty: cmd.op === 'withdraw' && cmd.qty !== undefined ? Math.min(cmd.qty, it.qty) : it.qty, from: cmd.op === 'withdraw' ? 'bank' : 'pack', to: cmd.op === 'withdraw' ? 'pack' : 'bank' }] : [];
+  /* QA v0.311 P2: a bank move's journal items are read from the stacks as they were BEFORE the move and as they are after it, never
+     from the command alone: a part withdrawn leaves a smaller remainder behind its id, and a stack merged away retires its id. One
+     item per source stack that moved: sid = the source's id, qty = the units that actually moved, into = the id of the stack they
+     are in now (the same id for a whole stack that moved, the stack it merged into, or a part's new id). deposit / withdraw /
+     depositgold / depositworn; anything else is not a bank move (null). */
+  private bankBefore(ch: any, cmd: CounterCmd): { from: 'pack' | 'bank' | 'worn'; to: 'pack' | 'bank'; src: { it: any; sid: string; def: string; qty: number }[]; dest: Map<any, number> } | null {
+    if (!ch) return null;
+    const one = (it: any) => it ? [{ it, sid: String(it.sid), def: String(it.id), qty: it.qty | 0 }] : [];
+    let from: 'pack' | 'bank' | 'worn', to: 'pack' | 'bank', src: { it: any; sid: string; def: string; qty: number }[];
+    if (cmd.op === 'deposit') { from = 'pack'; to = 'bank'; src = one(cmd.item ? findSid(ch.pack.items, cmd.item) : null); }
+    else if (cmd.op === 'withdraw') { from = 'bank'; to = 'pack'; src = one(cmd.item ? findSid(ch.bank.items, cmd.item) : null); }
+    else if (cmd.op === 'depositgold') { from = 'pack'; to = 'bank'; src = ch.pack.items.filter((i: any) => i.id === 'gold').flatMap(one); }
+    else if (cmd.op === 'depositworn') { from = 'worn'; to = 'bank'; src = one(cmd.slot && Object.hasOwn(ch.equip, cmd.slot) ? ch.equip[cmd.slot] : null); }
+    else return null;
+    const defs = new Set(src.map(x => x.def)), dest = new Map<any, number>();
+    for (const it of ch[to].items) if (defs.has(it.id)) dest.set(it, it.qty);
+    return { from, to, src, dest };
+  }
+  private bankMoved(ch: any, b: NonNullable<ReturnType<World['bankBefore']>>): ItemMove[] {
+    const out: ItemMove[] = [], claimed = new Map<any, number>();
+    const still = (it: any) => b.from === 'worn' ? Object.values(ch.equip).includes(it) : ch[b.from].items.includes(it);
+    for (const s of b.src) {
+      const n = still(s.it) ? s.qty - s.it.qty : s.qty; if (!(n > 0)) continue;
+      // where the units are now: the same object moved whole, else a stack of the def that grew (or is new) by at least n units
+      // not yet claimed by another source (two pack gold stacks may merge into one bank stack)
+      const grew = (o: any) => o.qty - (b.dest.get(o) ?? 0) - (claimed.get(o) ?? 0);
+      const into: any = ch[b.to].items.includes(s.it) ? s.it : ch[b.to].items.find((o: any) => o.id === s.def && grew(o) >= n) || null;
+      if (into) claimed.set(into, (claimed.get(into) ?? 0) + n);
+      const m: ItemMove = { sid: s.sid, def: s.def, qty: n, from: b.from, to: b.to }; if (into && typeof into.sid === 'string') m.into = into.sid;
+      out.push(m);
+    }
+    return out;
   }
   private counterOp(characterId: string, cmd: CounterCmd): string | null {
     const a = this.actors.get(characterId); if (!a || !a.ch || !this.eco) return 'Counters are not available.';
