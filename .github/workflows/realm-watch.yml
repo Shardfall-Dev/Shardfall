@@ -9,9 +9,6 @@
 name: Realm watch
 
 on:
-  push:   # TEMPORARY: first run from the launch-lead branch; removed before merge
-    branches: [claude/project-thread-f9skyd-ops]
-    paths: ['.github/workflows/realm-watch.yml', 'server/deploy/realm-watch.sh']
   schedule:
     - cron: '*/10 * * * *'
   workflow_dispatch:
