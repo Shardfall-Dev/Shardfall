@@ -44,7 +44,7 @@ medium), 22 wiki (Sonnet, low), 23 gate (Opus, medium).
 | CRAFT-16 | Player economy | P0 | 01 | 16a needs owner calls | Opus | — | design `PLAYER_ECONOMY_ARCHITECTURE.md` | 0 buy-back faucets; NPC = safety net; sinks 25–40 % |
 | CRAFT-17 | Player vendors | P0 | 03, 19 | later | Opus arch, Sonnet impl | — | vendors exist (UOR-4a); add filters, history, tool/durability display | buyers can tell every variant apart |
 | CRAFT-18 | Commissions and purchase orders | P0 | 03, 19 | later | Opus | — | contracts with escrow exist (SBX-4) | exact item matching; atomic pay; no double pay |
-| CRAFT-19 | Server authority and persistence | P0 | 01 | 19a ready | Opus | — | CR-QA-001 fixed in the lockbox PR; tell-before-commit window declared, untested | kill tests prove no dup, no lost properties |
+| CRAFT-19 | Server authority and persistence | P0 | 01 | 19a ready | Opus | — | CR-QA-001 fixed in #566; tell-before-commit window declared, untested | kill tests prove no dup, no lost properties |
 | CRAFT-20 | Adversarial QA | P0 | 17, 18, 19, 14 | later | Opus + Sonnet | — | — | full recipe and lifecycle matrices pass |
 | CRAFT-21 | Population sims 20–3,000 × 7/30/90 days | P0 | 05–12, 16 | later | Opus | — | no share-by-value today (CR-EC-06) | published seeds, scripts, outputs |
 | CRAFT-22 | Wiki from the registry | P1 | 21 | later | Sonnet | — | wiki generator exists (`tools/wiki/build_wiki.js`) | only merged recipes, current values |
@@ -54,7 +54,7 @@ medium), 22 wiki (Sonnet, low), 23 gate (Opus, medium).
 
 | Id | State | PR |
 |---|---|---|
-| CR-QA-001 lockbox key outside the capacity check (online and offline) | fix PR from the lead thread | see the thread report |
-| CR-QA-004 offline trapped box never gets its maker's power (code inside a comment) | same fix PR | |
+| CR-QA-001 lockbox key outside the capacity check (online and offline) | fixed | #566 (with this plan) |
+| CR-QA-004 offline trapped box never gets its maker's power (code inside a comment) | fixed | #566 |
 | CR-QA-005 fine tool sells as 3× a new tool | CRAFT-04 | |
 | CR-QA-006 iron smelting is Blacksmithy, coloured smelting Mining | design call in CRAFT-05 | |

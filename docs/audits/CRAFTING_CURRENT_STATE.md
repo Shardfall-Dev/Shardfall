@@ -85,8 +85,8 @@ core modules only; the extra 30 are furniture and home stations (SBX-1, 30) and 
 
 | Id | Bug | Evidence | Fix |
 |---|---|---|---|
-| CR-QA-001 | Online, the lockbox's key is added after the capacity-checked transaction: a pack exactly full with the box goes 0.1 kg over | Reproduced: pack cap 72 kg, after crafting `packKg 72.1` (`/tmp` script on `craft.ts attempt`, recipe in [tools/crafting/README.md](../../tools/crafting/README.md)) | Small fix PR from this thread: the attempt reserves room for the key before the roll (server and game) |
-| CR-QA-004 | Offline, a crafted trapped box is never armed with its maker's power: the line that does it sits inside a `//` comment in `src/game.js` (finishCraft) | Read in `src/game.js` (the `trapbox` statement follows the lockbox comment); arming later uses the default power 20 | Same fix PR |
+| CR-QA-001 | Online, the lockbox's key is added after the capacity-checked transaction: a pack exactly full with the box goes 0.1 kg over | Reproduced: pack cap 72 kg, after crafting `packKg 72.1` (script on `craft.ts attempt`; now the test in `tests/server/unit/craft.test.ts`, which fails without the fix) | Fixed in this PR: the attempt reserves room for the key before the roll (`craft.ts byproductRoom`, and `game.js` offline); regression test in `tests/server/unit/craft.test.ts` |
+| CR-QA-004 | Offline, a crafted trapped box is never armed with its maker's power: the line that does it sits inside a `//` comment in `src/game.js` (finishCraft) | Read in `src/game.js` (the `trapbox` statement follows the lockbox comment); arming later uses the default power 20 | Fixed in this PR |
 | CR-QA-005 | A work-order "fine" tool (300 uses) sells as 3× a new tool, because `SF.sellPrice` divides uses by `SF.TOOL_USES` (100) | `SF.sellPrice` in `src/rules.js`; `fine()` in `src/workorders.js` | Fold into CRAFT-04 (max uses per tool) |
 | CR-QA-006 | Basic iron smelting is Blacksmithy (`ironbar`, forge) while coloured smelting is Mining | `SF.RECIPES` ironbar vs `smelt_*` | Design call in CRAFT-05 (not a crash; affects who can bootstrap) |
 

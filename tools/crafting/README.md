@@ -30,4 +30,4 @@ tool (after `SF.SK.addInscription()`). To repeat: open the newest build with Pla
 
 With `npm ci` done, a character with Tinkering 100, tongs, 2 iron bars and 2 pine, and the pack filled so it is exactly full once
 the lockbox is in: `attempt()` from `server/src/world/craft.ts` with a roll of 0 makes the box and its key and leaves the pack 0.1 kg
-over its capacity. The regression test is in `tests/server/unit/craft.test.ts` in the fix PR.
+over its capacity. The regression test is in `tests/server/unit/craft.test.ts` (it fails without the fix).
