@@ -185,12 +185,17 @@ def bisect(ts, t):
     return lo
 
 
-def clip_to_action(arm, A0, path, name, anim_index=0, pin_root=False, extra=(0.0, 0.0), cycle=True):
+def clip_to_action(arm, A0, path, name, anim_index=0, pin_root=False, extra=(0.0, 0.0), cycle=True, stay=False):
     """key arm's pose bones so each joint deforms as in the clip: P = D @ R, D = the joint's world motion from rest.
     pin_root keeps the root bone over its first-frame ground position (a death that falls 1 m backwards would leave the
     160 px cell in the E and W rows), then slides the body as it drops so the final pose is centred on the pivot."""
     rest, frames, fps = sample_clip(path, anim_index)
     bones = [b for b in arm.data.bones if b.name in rest]
+    if stay:   # a lunge keeps its arms but not its travel: the root stays over its first-frame ground position (the sprite cell is fixed)
+        root = next(b.name for b in bones if not b.parent); p0 = frames[0][root].to_translation()
+        for G in frames:
+            d = G[root].to_translation() - p0; T = Matrix.Translation(Vector((d.x, 0.0, d.z)))
+            for k in G: G[k] = T.inverted() @ G[k]
     if pin_root:
         root = next(b.name for b in bones if not b.parent); p0 = frames[0][root].to_translation()
         for G in frames:
@@ -397,7 +402,7 @@ def main():
             for x in objs2: bpy.data.objects.remove(x, do_unlink=True)   # keep the action, drop the duplicate rig
             clips[game_name] = {'source': os.path.basename(path), 'mode': 'importer'}
         else:
-            a, ci = clip_to_action(arm, A0, path, game_name, pin_root=pin, cycle='nocycle' not in flags)
+            a, ci = clip_to_action(arm, A0, path, game_name, pin_root=pin, cycle='nocycle' not in flags, stay='stay' in flags)
             if pin: a = centre_corpse(arm, A0, meshes, path, game_name, a, ci)
             named.append(game_name); ci['pin_root'] = pin
             clips[game_name] = dict(ci, source=os.path.basename(path), mode='converted')
