@@ -212,6 +212,12 @@ Progress saves to the browser's local storage. If a save cannot be read, the sta
 - `tests/craft-ui-smoke/run.py` — the crafting window (CRAFT-14a) in Chrome: desktop two panes, outcome and odds equal to the rules, tool uses, maker's mark, search over the whole catalogue, favourites, Ready, last made, HUD clear, WASD; landscape and upright phones (one pane, Back); Steam Deck with its controller at Handheld and Normal sizes: `python3 tests/craft-ui-smoke/run.py Shardfall_v0.311.html [chrome] [--shots DIR]`
 - `tests/los-smoke/run.py` — line of sight in Chrome through real mouse, touch and key events at desktop and phone sizes: a held spell (at a creature and at the ground), a bow shot, the Attack button's aim assist and the Q target cycle are refused behind a wall and work in the open, with the wall both placed by the test and a real building wall found in the world: `python3 tests/los-smoke/run.py Shardfall_v0.120.html`
 
+## vNEXT — The architect checks what you can carry (QA v0.311 P2)
+
+- Buying a house deed checks the backpack as it will be once the coins paid from it are gone, before anything is charged: 79,000 gold carried at STR 45 (197.5 of 197.5 wt) now buys a 30,000 cottage and leaves 122.75 wt, instead of "Too heavy to carry". A backpack too full for the deed is refused with nothing taken from the pack or the bank (offline it was charged).
+- Selling a deed back still pays 70 %, but the coins the character cannot carry go straight into the bank instead of leaving them Immobile (the corner longhouse's 98,000 gold is 245 wt). Call taken for the owner; see `docs/design/HOUSING.md`.
+- `server/src/world/economy.ts` (`buyDeed`, `sell`, `deedPayPack`), `src/housing-offline.js`. Tests: `tests/server/unit/deed-capacity.test.ts`, `tests/housing-smoke/deed-buyback.py`.
+
 ## vNEXT — One crafting window with search, favourites and the outcome side by side (CRAFT-14a)
 
 - The station window is one window: on a computer the recipes sit on the left and the chosen recipe on the right; on a phone and on the Steam Deck at Handheld size it is one pane with Back. It never covers the player frame, minimap or action buttons when there is room beside them.
