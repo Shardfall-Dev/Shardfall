@@ -681,6 +681,97 @@
     "expectedCostGM": 19.39
    },
    {
+    "out": "battleaxe",
+    "skill": "blacksmithy",
+    "posts": 5,
+    "shelfTarget": 1,
+    "unitsPerRealHourMax": 15,
+    "npcPrice": 85,
+    "priceBand": [
+     72,
+     128
+    ],
+    "expectedCostGM": 83.71
+   },
+   {
+    "out": "glaive",
+    "skill": "blacksmithy",
+    "posts": 5,
+    "shelfTarget": 1,
+    "unitsPerRealHourMax": 15,
+    "npcPrice": 110,
+    "priceBand": [
+     93,
+     165
+    ],
+    "expectedCostGM": 93.9
+   },
+   {
+    "out": "kryss",
+    "skill": "blacksmithy",
+    "posts": 5,
+    "shelfTarget": 1,
+    "unitsPerRealHourMax": 15,
+    "npcPrice": 70,
+    "priceBand": [
+     59,
+     105
+    ],
+    "expectedCostGM": 19.39
+   },
+   {
+    "out": "spear",
+    "skill": "blacksmithy",
+    "posts": 5,
+    "shelfTarget": 1,
+    "unitsPerRealHourMax": 15,
+    "npcPrice": 65,
+    "priceBand": [
+     55,
+     98
+    ],
+    "expectedCostGM": 67.39
+   },
+   {
+    "out": "mace",
+    "skill": "blacksmithy",
+    "posts": 5,
+    "shelfTarget": 1,
+    "unitsPerRealHourMax": 15,
+    "npcPrice": 60,
+    "priceBand": [
+     51,
+     90
+    ],
+    "expectedCostGM": 67.39
+   },
+   {
+    "out": "waraxe",
+    "skill": "blacksmithy",
+    "posts": 5,
+    "shelfTarget": 1,
+    "unitsPerRealHourMax": 15,
+    "npcPrice": 75,
+    "priceBand": [
+     63,
+     113
+    ],
+    "expectedCostGM": 67.39
+   },
+   {
+    "out": "hammer",
+    "skill": "blacksmithy",
+    "posts": 7,
+    "shelfTarget": 1,
+    "unitsPerRealHourMax": 21,
+    "npcPrice": 75,
+    "priceBand": [
+     63,
+     113
+    ],
+    "expectedCostGM": 72.92
+   },
+   {
     "out": "poison_lesser",
     "skill": "alchemy",
     "posts": 2,
@@ -2128,7 +2219,7 @@
    "miner": {
     "posts": 2,
     "items": 9,
-    "crafted": 5,
+    "crafted": 6,
     "ids": [
      "pickaxe",
      "tongs",
@@ -2272,7 +2363,7 @@
    "smith": {
     "posts": 4,
     "items": 56,
-    "crafted": 49,
+    "crafted": 56,
     "ids": [
      "dagger",
      "kryss",
@@ -2437,7 +2528,7 @@
    "weaponsmith": {
     "posts": 1,
     "items": 10,
-    "crafted": 3,
+    "crafted": 10,
     "ids": [
      "dagger",
      "kryss",

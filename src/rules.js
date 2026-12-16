@@ -674,8 +674,10 @@ for (const Wd of SF.WOODS.slice(1).map(a => SF.WOOD[a[0]])) { SF.ITEMS[SF.logId(
 Object.assign(SF.ITEMS, {
   rivet: { id: 'rivet', n: 'Rivet', base: 'rivet', kg: .1, stack: 1, cat: 'fitting', matItem: 'metal', trade: true },
   nail:  { id: 'nail', n: 'Nail', base: 'nail', kg: .06, stack: 1, cat: 'fitting', matItem: 'metal', trade: true },
-  hinge: { id: 'hinge', n: 'Hinge', base: 'hinge', kg: .3, stack: 1, cat: 'fitting', matItem: 'metal', trade: true } });
-Object.assign(SF.PRICES, { rivet: 1, nail: 1, hinge: 4 });
+  hinge: { id: 'hinge', n: 'Hinge', base: 'hinge', kg: .3, stack: 1, cat: 'fitting', matItem: 'metal', trade: true },
+  clasp: { id: 'clasp', n: 'Clasp', base: 'clasp', kg: .1, stack: 1, cat: 'fitting', matItem: 'metal', trade: true },
+  buckle: { id: 'buckle', n: 'Buckle', base: 'buckle', kg: .15, stack: 1, cat: 'fitting', matItem: 'metal', trade: true } });
+Object.assign(SF.PRICES, { rivet: 1, nail: 1, hinge: 4, clasp: 3, buckle: 4 });
 // metal-primary equipment: a neutral base name; legacy pieces with no recorded metal are iron
 for (const [id, base] of [['dagger', 'dagger'], ['sword', 'longsword'], ['hammer', 'war hammer'], ['glaive', 'glaive'], ['battleaxe', 'battle axe'], ['mace', 'mace'], ['waraxe', 'war axe'], ['kryss', 'kryss'], ['spear', 'spear'], ['chain', 'chain armor'], ['plate', 'plate armor']]) Object.assign(SF.ITEMS[id], { base, prim: 'metal' });
 for (const id of SF.WEAPON_NEW) { const w = SF.WEAPONS[id]; if (w.mat === 'metal') Object.assign(SF.ITEMS[id], { base: w.n.toLowerCase().replace(/^executioner's/, "executioner's"), prim: 'metal' }); else SF.ITEMS[id].prim = 'wood'; }
@@ -888,18 +890,22 @@ for (const [id, n, nm] of [['dagger', 1, 'Dagger'], ['sword', 3, 'longsword']]) 
 SF.RECIPES.push(
   { id: 'rivets', name: 'Mooring rivets', out: 'rivet', qty: 8, skill: 'blacksmithy', min: 0, station: 'anvil', tool: 'tongs', prim: 'metal', defMat: 'iron', cat: 'Fittings', lines: [{ form: 'ingot', qty: 1 }] },
   { id: 'nails', name: 'Nail strip', out: 'nail', qty: 12, skill: 'blacksmithy', min: 0, station: 'anvil', tool: 'tongs', prim: 'metal', defMat: 'iron', cat: 'Fittings', lines: [{ form: 'ingot', qty: 1 }] },
+  { id: 'clasps', name: 'Clasps', out: 'clasp', qty: 4, skill: 'blacksmithy', min: 50, diff: 70, station: 'anvil', tool: 'tongs', prim: 'metal', defMat: 'iron', cat: 'Fittings', lines: [{ form: 'ingot', qty: 1 }] },
+  { id: 'buckles', name: 'Buckles', out: 'buckle', qty: 4, skill: 'blacksmithy', min: 65, diff: 85, station: 'anvil', tool: 'tongs', prim: 'metal', defMat: 'iron', cat: 'Fittings', lines: [{ form: 'ingot', qty: 1 }] },
   { id: 'hinges', name: 'Hinge pair', out: 'hinge', qty: 2, skill: 'blacksmithy', min: 10, station: 'anvil', tool: 'tongs', prim: 'metal', defMat: 'iron', cat: 'Fittings', lines: [{ form: 'ingot', qty: 1 }, { item: 'rivet', qty: 4, match: true }] });
 for (const M of SF.METALS.slice(1).map(a => SF.METAL[a[0]])) SF.RECIPES.push({ id: 'smelt_' + M.id, name: 'Smelt ' + M.n.toLowerCase(), out: SF.ingotId(M.id), qty: 1, skill: 'mining', min: M.mine, diff: M.mine, station: 'forge', fixedMat: M.id, cat: 'Smelt', inputs: { [SF.oreId(M.id)]: 3 } });
 SF.reindexRecipes = () => { for (const k in SF.RECIPE) delete SF.RECIPE[k]; for (const r of SF.RECIPES) SF.RECIPE[r.id] = r; };
 SF.reindexRecipes();
-/* V1.1: each of the 33 new weapons can be made. Existing weapons keep their recipes, or the lack of one (the battle axe, kryss, spear, mace
-   and war axe stay shop and loot weapons, as since v0.30). Metal weapons at the anvil (Blacksmithy, any metal),
+/* V1.1: each of the 33 new weapons can be made. Existing weapons keep their recipes; the seven that were shop and loot only since v0.30 (battle axe, glaive, kryss, spear, mace,
+   war axe, war hammer) were given recipes by CRAFT-05a. Metal weapons at the anvil (Blacksmithy, any metal),
    staves and clubs at the bench (Carpentry, any wood), bows and crossbows by Bowcraft. The minimum skill follows the STR requirement;
    inputs follow the weight. The bow, crossbows and crook keep their recipes in src/skills.js. Shardfall choice, tuned by tests. */
 SF.WEAPON_RECIPE_ELSEWHERE = ['shortbow', 'crossbow', 'heavycrossbow', 'crook'];
-for (const id of SF.WEAPON_NEW) {
+/* CRAFT-05a: the seven shop and loot weapons get recipes too (every ordinary tool and weapon has a player route, master plan principle 6) */
+SF.WEAPON_LEGACY_SHOP = ['battleaxe', 'glaive', 'kryss', 'spear', 'mace', 'waraxe', 'hammer'];
+for (const id of SF.WEAPON_NEW.concat(SF.WEAPON_LEGACY_SHOP)) {
   const w = SF.WEAPONS[id]; if (SF.RECIPE[id] || SF.WEAPON_RECIPE_ELSEWHERE.includes(id) || !SF.ITEMS[id]) continue;
-  const kg = SF.ITEMS[id].kg, min = Math.max(0, Math.min(90, Math.round(w.str * 1.1 - 15))), base = { id, name: w.n, out: id, qty: 1, min, diff: Math.min(100, min + 15), cat: 'Weapons', gen: 'v1.1' };
+  const kg = SF.ITEMS[id].kg, min = Math.max(0, Math.min(90, Math.round(w.str * 1.1 - 15))), base = { id, name: w.n, out: id, qty: 1, min, diff: Math.min(100, min + 15), cat: 'Weapons', gen: SF.WEAPON_LEGACY_SHOP.includes(id) ? 'craft05a' : 'v1.1' };
   if (w.ammo) SF.RECIPES.push(Object.assign(base, { skill: 'bowcraft', station: 'bench', tool: 'knife', prim: 'wood', defMat: 'pine', lines: [{ form: 'log', qty: Math.max(4, Math.round(kg * 2)) }, { item: 'sinew', qty: 2 }] }));
   else if (w.mat === 'wood') SF.RECIPES.push(Object.assign(base, { skill: 'carpentry', station: 'bench', tool: 'knife', prim: 'wood', defMat: 'pine', lines: [{ form: 'log', qty: Math.max(2, Math.round(kg * 1.5)) }] }));
   else SF.RECIPES.push(Object.assign(base, { skill: 'blacksmithy', station: 'anvil', tool: 'tongs', prim: 'metal', defMat: 'iron', lines: [{ form: 'ingot', qty: Math.max(1, Math.round(kg * 1.2)) }, { item: 'strap', qty: 1 }] }));

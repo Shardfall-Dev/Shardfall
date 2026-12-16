@@ -1150,8 +1150,11 @@
    "trade": true,
    "nosell": false,
    "price": 75,
-   "recipes": [],
+   "recipes": [
+    "hammer"
+   ],
    "routes": [
+    "craftable",
     "npc",
     "player-trade"
    ],
@@ -1161,9 +1164,10 @@
     "weaponsmith"
    ],
    "mentions": [],
-   "noProductionRoute": true,
+   "noProductionRoute": false,
    "note": null,
    "acquisition": [
+    "craftable",
     "npc"
    ]
   },
@@ -1176,8 +1180,11 @@
    "trade": true,
    "nosell": false,
    "price": 110,
-   "recipes": [],
+   "recipes": [
+    "glaive"
+   ],
    "routes": [
+    "craftable",
     "npc",
     "loot",
     "player-trade"
@@ -1189,9 +1196,10 @@
    "mentions": [
     "loot"
    ],
-   "noProductionRoute": true,
+   "noProductionRoute": false,
    "note": null,
    "acquisition": [
+    "craftable",
     "npc",
     "loot"
    ]
@@ -1295,8 +1303,11 @@
    "trade": true,
    "nosell": false,
    "price": 85,
-   "recipes": [],
+   "recipes": [
+    "battleaxe"
+   ],
    "routes": [
+    "craftable",
     "npc",
     "loot",
     "player-trade"
@@ -1308,9 +1319,10 @@
    "mentions": [
     "loot"
    ],
-   "noProductionRoute": true,
+   "noProductionRoute": false,
    "note": "shop and loot weapon since v0.30 (src/rules.js comment)",
    "acquisition": [
+    "craftable",
     "npc",
     "loot"
    ]
@@ -1324,8 +1336,11 @@
    "trade": true,
    "nosell": false,
    "price": 60,
-   "recipes": [],
+   "recipes": [
+    "mace"
+   ],
    "routes": [
+    "craftable",
     "npc",
     "loot",
     "player-trade"
@@ -1337,9 +1352,10 @@
    "mentions": [
     "loot"
    ],
-   "noProductionRoute": true,
+   "noProductionRoute": false,
    "note": "shop and loot weapon since v0.30",
    "acquisition": [
+    "craftable",
     "npc",
     "loot"
    ]
@@ -1353,8 +1369,11 @@
    "trade": true,
    "nosell": false,
    "price": 75,
-   "recipes": [],
+   "recipes": [
+    "waraxe"
+   ],
    "routes": [
+    "craftable",
     "npc",
     "loot",
     "player-trade"
@@ -1366,9 +1385,10 @@
    "mentions": [
     "loot"
    ],
-   "noProductionRoute": true,
+   "noProductionRoute": false,
    "note": "shop and loot weapon since v0.30",
    "acquisition": [
+    "craftable",
     "npc",
     "loot"
    ]
@@ -1382,8 +1402,11 @@
    "trade": true,
    "nosell": false,
    "price": 70,
-   "recipes": [],
+   "recipes": [
+    "kryss"
+   ],
    "routes": [
+    "craftable",
     "npc",
     "loot",
     "player-trade"
@@ -1395,9 +1418,10 @@
    "mentions": [
     "loot"
    ],
-   "noProductionRoute": true,
+   "noProductionRoute": false,
    "note": "shop and loot weapon since v0.30",
    "acquisition": [
+    "craftable",
     "npc",
     "loot"
    ]
@@ -1411,8 +1435,11 @@
    "trade": true,
    "nosell": false,
    "price": 65,
-   "recipes": [],
+   "recipes": [
+    "spear"
+   ],
    "routes": [
+    "craftable",
     "npc",
     "loot",
     "player-trade"
@@ -1424,9 +1451,10 @@
    "mentions": [
     "loot"
    ],
-   "noProductionRoute": true,
+   "noProductionRoute": false,
    "note": "shop and loot weapon since v0.30",
    "acquisition": [
+    "craftable",
     "npc",
     "loot"
    ]
@@ -3502,6 +3530,54 @@
    "price": 4,
    "recipes": [
     "hinges"
+   ],
+   "routes": [
+    "craftable",
+    "player-trade"
+   ],
+   "soldBy": [],
+   "mentions": [],
+   "noProductionRoute": false,
+   "note": null,
+   "acquisition": [
+    "craftable"
+   ]
+  },
+  {
+   "id": "clasp",
+   "n": "Clasp",
+   "cat": "fitting",
+   "stack": true,
+   "kg": 0.1,
+   "trade": true,
+   "nosell": false,
+   "price": 3,
+   "recipes": [
+    "clasps"
+   ],
+   "routes": [
+    "craftable",
+    "player-trade"
+   ],
+   "soldBy": [],
+   "mentions": [],
+   "noProductionRoute": false,
+   "note": null,
+   "acquisition": [
+    "craftable"
+   ]
+  },
+  {
+   "id": "buckle",
+   "n": "Buckle",
+   "cat": "fitting",
+   "stack": true,
+   "kg": 0.15,
+   "trade": true,
+   "nosell": false,
+   "price": 4,
+   "recipes": [
+    "buckles"
    ],
    "routes": [
     "craftable",

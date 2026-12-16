@@ -1823,6 +1823,264 @@
    "tested": false
   },
   {
+   "id": "clasps",
+   "out": "clasp",
+   "name": "Clasps",
+   "item": "Clasp",
+   "skill": "blacksmithy",
+   "cat": "Fittings",
+   "itemCat": "fitting",
+   "min": 50,
+   "diff": 70,
+   "station": "anvil",
+   "tool": "tongs",
+   "qty": 4,
+   "inputs": [
+    {
+     "id": "ironbar",
+     "qty": 1,
+     "failLoss": 1,
+     "price": 16
+    }
+   ],
+   "prim": "metal",
+   "defMat": "iron",
+   "fixedMat": null,
+   "sec": null,
+   "defSec": null,
+   "materials": [
+    {
+     "mat": "iron",
+     "gate": 0,
+     "diff": 70,
+     "chanceGM": 0.93,
+     "excGM": 0
+    },
+    {
+     "mat": "dull_copper",
+     "gate": 40,
+     "diff": 70,
+     "chanceGM": 0.93,
+     "excGM": 0
+    },
+    {
+     "mat": "shadow_iron",
+     "gate": 45,
+     "diff": 70,
+     "chanceGM": 0.93,
+     "excGM": 0
+    },
+    {
+     "mat": "copper",
+     "gate": 50,
+     "diff": 70,
+     "chanceGM": 0.93,
+     "excGM": 0
+    },
+    {
+     "mat": "bronze",
+     "gate": 60,
+     "diff": 75,
+     "chanceGM": 0.86,
+     "excGM": 0
+    },
+    {
+     "mat": "golden",
+     "gate": 65,
+     "diff": 80,
+     "chanceGM": 0.8,
+     "excGM": 0
+    },
+    {
+     "mat": "agapite",
+     "gate": 75,
+     "diff": 90,
+     "chanceGM": 0.68,
+     "excGM": 0
+    },
+    {
+     "mat": "verite",
+     "gate": 85,
+     "diff": 100,
+     "chanceGM": 0.55,
+     "excGM": 0
+    },
+    {
+     "mat": "valorite",
+     "gate": 95,
+     "diff": 100,
+     "chanceGM": 0.55,
+     "excGM": 0
+    },
+    {
+     "mat": "mithril",
+     "gate": 98,
+     "diff": 100,
+     "chanceGM": 0.55,
+     "excGM": 0
+    }
+   ],
+   "secondary": [],
+   "chanceAtMin": 0.32,
+   "chanceGM": 0.93,
+   "quality": false,
+   "excGM": 0,
+   "failLossShare": 0.25,
+   "seconds": 1.5,
+   "toolWear": 1,
+   "kg": 0.4,
+   "qualityEffects": null,
+   "makersMark": false,
+   "creatorRecorded": false,
+   "stack": true,
+   "npcSoldBy": [],
+   "npcPrice": 3,
+   "npcBuyback": 4,
+   "trade": true,
+   "nosell": false,
+   "insc": null,
+   "online": true,
+   "offline": true,
+   "costs": {
+    "inputsAtList": 16,
+    "expectedPerSuccessGM": 17.3,
+    "listValueOfOutput": 12,
+    "buybackOfOutput": 4,
+    "costOverList": 1.44,
+    "buybackMargin": -13.3
+   },
+   "tested": false
+  },
+  {
+   "id": "buckles",
+   "out": "buckle",
+   "name": "Buckles",
+   "item": "Buckle",
+   "skill": "blacksmithy",
+   "cat": "Fittings",
+   "itemCat": "fitting",
+   "min": 65,
+   "diff": 85,
+   "station": "anvil",
+   "tool": "tongs",
+   "qty": 4,
+   "inputs": [
+    {
+     "id": "ironbar",
+     "qty": 1,
+     "failLoss": 1,
+     "price": 16
+    }
+   ],
+   "prim": "metal",
+   "defMat": "iron",
+   "fixedMat": null,
+   "sec": null,
+   "defSec": null,
+   "materials": [
+    {
+     "mat": "iron",
+     "gate": 0,
+     "diff": 85,
+     "chanceGM": 0.74,
+     "excGM": 0
+    },
+    {
+     "mat": "dull_copper",
+     "gate": 40,
+     "diff": 85,
+     "chanceGM": 0.74,
+     "excGM": 0
+    },
+    {
+     "mat": "shadow_iron",
+     "gate": 45,
+     "diff": 85,
+     "chanceGM": 0.74,
+     "excGM": 0
+    },
+    {
+     "mat": "copper",
+     "gate": 50,
+     "diff": 85,
+     "chanceGM": 0.74,
+     "excGM": 0
+    },
+    {
+     "mat": "bronze",
+     "gate": 60,
+     "diff": 85,
+     "chanceGM": 0.74,
+     "excGM": 0
+    },
+    {
+     "mat": "golden",
+     "gate": 65,
+     "diff": 85,
+     "chanceGM": 0.74,
+     "excGM": 0
+    },
+    {
+     "mat": "agapite",
+     "gate": 75,
+     "diff": 90,
+     "chanceGM": 0.68,
+     "excGM": 0
+    },
+    {
+     "mat": "verite",
+     "gate": 85,
+     "diff": 100,
+     "chanceGM": 0.55,
+     "excGM": 0
+    },
+    {
+     "mat": "valorite",
+     "gate": 95,
+     "diff": 100,
+     "chanceGM": 0.55,
+     "excGM": 0
+    },
+    {
+     "mat": "mithril",
+     "gate": 98,
+     "diff": 100,
+     "chanceGM": 0.55,
+     "excGM": 0
+    }
+   ],
+   "secondary": [],
+   "chanceAtMin": 0.32,
+   "chanceGM": 0.74,
+   "quality": false,
+   "excGM": 0,
+   "failLossShare": 0.25,
+   "seconds": 1.5,
+   "toolWear": 1,
+   "kg": 0.6,
+   "qualityEffects": null,
+   "makersMark": false,
+   "creatorRecorded": false,
+   "stack": true,
+   "npcSoldBy": [],
+   "npcPrice": 4,
+   "npcBuyback": 4,
+   "trade": true,
+   "nosell": false,
+   "insc": null,
+   "online": true,
+   "offline": true,
+   "costs": {
+    "inputsAtList": 16,
+    "expectedPerSuccessGM": 21.69,
+    "listValueOfOutput": 16,
+    "buybackOfOutput": 4,
+    "costOverList": 1.36,
+    "buybackMargin": -17.69
+   },
+   "tested": false
+  },
+  {
    "id": "hinges",
    "out": "hinge",
    "name": "Hinge pair",
@@ -7086,6 +7344,1015 @@
     "buybackOfOutput": 6,
     "costOverList": 1.29,
     "buybackMargin": -13.39
+   },
+   "tested": true
+  },
+  {
+   "id": "battleaxe",
+   "out": "battleaxe",
+   "name": "Battle Axe",
+   "item": "Battle axe",
+   "skill": "blacksmithy",
+   "cat": "Weapons",
+   "itemCat": "weapon",
+   "min": 46,
+   "diff": 61,
+   "station": "anvil",
+   "tool": "tongs",
+   "qty": 1,
+   "inputs": [
+    {
+     "id": "ironbar",
+     "qty": 5,
+     "failLoss": 2,
+     "price": 16
+    },
+    {
+     "id": "strap",
+     "qty": 1,
+     "failLoss": 1,
+     "price": 3
+    }
+   ],
+   "prim": "metal",
+   "defMat": "iron",
+   "fixedMat": null,
+   "sec": null,
+   "defSec": null,
+   "materials": [
+    {
+     "mat": "iron",
+     "gate": 0,
+     "diff": 61,
+     "chanceGM": 0.98,
+     "excGM": 0.45
+    },
+    {
+     "mat": "dull_copper",
+     "gate": 40,
+     "diff": 61,
+     "chanceGM": 0.98,
+     "excGM": 0.45
+    },
+    {
+     "mat": "shadow_iron",
+     "gate": 45,
+     "diff": 61,
+     "chanceGM": 0.98,
+     "excGM": 0.45
+    },
+    {
+     "mat": "copper",
+     "gate": 50,
+     "diff": 65,
+     "chanceGM": 0.98,
+     "excGM": 0.45
+    },
+    {
+     "mat": "bronze",
+     "gate": 60,
+     "diff": 75,
+     "chanceGM": 0.86,
+     "excGM": 0.45
+    },
+    {
+     "mat": "golden",
+     "gate": 65,
+     "diff": 80,
+     "chanceGM": 0.8,
+     "excGM": 0.45
+    },
+    {
+     "mat": "agapite",
+     "gate": 75,
+     "diff": 90,
+     "chanceGM": 0.68,
+     "excGM": 0.35
+    },
+    {
+     "mat": "verite",
+     "gate": 85,
+     "diff": 100,
+     "chanceGM": 0.55,
+     "excGM": 0.25
+    },
+    {
+     "mat": "valorite",
+     "gate": 95,
+     "diff": 100,
+     "chanceGM": 0.55,
+     "excGM": 0.15
+    },
+    {
+     "mat": "mithril",
+     "gate": 98,
+     "diff": 100,
+     "chanceGM": 0.55,
+     "excGM": 0.12
+    }
+   ],
+   "secondary": [],
+   "chanceAtMin": 0.39,
+   "chanceGM": 0.98,
+   "quality": true,
+   "excGM": 0.45,
+   "failLossShare": 0.25,
+   "seconds": 2,
+   "toolWear": 1,
+   "kg": 4,
+   "qualityEffects": {
+    "durMul": 1.1,
+    "protMul": 1.08,
+    "valMul": 1.5,
+    "omaxNormal": 100,
+    "omaxExceptional": 110
+   },
+   "makersMark": true,
+   "creatorRecorded": true,
+   "stack": false,
+   "npcSoldBy": [
+    "smith",
+    "weaponsmith"
+   ],
+   "npcPrice": 85,
+   "npcBuyback": 34,
+   "trade": true,
+   "nosell": false,
+   "insc": null,
+   "online": true,
+   "offline": true,
+   "costs": {
+    "inputsAtList": 83,
+    "expectedPerSuccessGM": 83.71,
+    "listValueOfOutput": 85,
+    "buybackOfOutput": 34,
+    "costOverList": 0.98,
+    "buybackMargin": -49.71
+   },
+   "tested": true
+  },
+  {
+   "id": "glaive",
+   "out": "glaive",
+   "name": "Halberd",
+   "item": "Glaive",
+   "skill": "blacksmithy",
+   "cat": "Weapons",
+   "itemCat": "weapon",
+   "min": 68,
+   "diff": 83,
+   "station": "anvil",
+   "tool": "tongs",
+   "qty": 1,
+   "inputs": [
+    {
+     "id": "ironbar",
+     "qty": 5,
+     "failLoss": 2,
+     "price": 16
+    },
+    {
+     "id": "strap",
+     "qty": 1,
+     "failLoss": 1,
+     "price": 3
+    }
+   ],
+   "prim": "metal",
+   "defMat": "iron",
+   "fixedMat": null,
+   "sec": null,
+   "defSec": null,
+   "materials": [
+    {
+     "mat": "iron",
+     "gate": 0,
+     "diff": 83,
+     "chanceGM": 0.76,
+     "excGM": 0.42
+    },
+    {
+     "mat": "dull_copper",
+     "gate": 40,
+     "diff": 83,
+     "chanceGM": 0.76,
+     "excGM": 0.42
+    },
+    {
+     "mat": "shadow_iron",
+     "gate": 45,
+     "diff": 83,
+     "chanceGM": 0.76,
+     "excGM": 0.42
+    },
+    {
+     "mat": "copper",
+     "gate": 50,
+     "diff": 83,
+     "chanceGM": 0.76,
+     "excGM": 0.42
+    },
+    {
+     "mat": "bronze",
+     "gate": 60,
+     "diff": 83,
+     "chanceGM": 0.76,
+     "excGM": 0.42
+    },
+    {
+     "mat": "golden",
+     "gate": 65,
+     "diff": 83,
+     "chanceGM": 0.76,
+     "excGM": 0.42
+    },
+    {
+     "mat": "agapite",
+     "gate": 75,
+     "diff": 90,
+     "chanceGM": 0.68,
+     "excGM": 0.35
+    },
+    {
+     "mat": "verite",
+     "gate": 85,
+     "diff": 100,
+     "chanceGM": 0.55,
+     "excGM": 0.25
+    },
+    {
+     "mat": "valorite",
+     "gate": 95,
+     "diff": 100,
+     "chanceGM": 0.55,
+     "excGM": 0.15
+    },
+    {
+     "mat": "mithril",
+     "gate": 98,
+     "diff": 100,
+     "chanceGM": 0.55,
+     "excGM": 0.12
+    }
+   ],
+   "secondary": [],
+   "chanceAtMin": 0.38,
+   "chanceGM": 0.76,
+   "quality": true,
+   "excGM": 0.42,
+   "failLossShare": 0.25,
+   "seconds": 2,
+   "toolWear": 1,
+   "kg": 4,
+   "qualityEffects": {
+    "durMul": 1.1,
+    "protMul": 1.08,
+    "valMul": 1.5,
+    "omaxNormal": 100,
+    "omaxExceptional": 110
+   },
+   "makersMark": true,
+   "creatorRecorded": true,
+   "stack": false,
+   "npcSoldBy": [
+    "smith",
+    "weaponsmith"
+   ],
+   "npcPrice": 110,
+   "npcBuyback": 44,
+   "trade": true,
+   "nosell": false,
+   "insc": null,
+   "online": true,
+   "offline": true,
+   "costs": {
+    "inputsAtList": 83,
+    "expectedPerSuccessGM": 93.9,
+    "listValueOfOutput": 110,
+    "buybackOfOutput": 44,
+    "costOverList": 0.85,
+    "buybackMargin": -49.9
+   },
+   "tested": true
+  },
+  {
+   "id": "kryss",
+   "out": "kryss",
+   "name": "Kryss",
+   "item": "Kryss",
+   "skill": "blacksmithy",
+   "cat": "Weapons",
+   "itemCat": "weapon",
+   "min": 7,
+   "diff": 22,
+   "station": "anvil",
+   "tool": "tongs",
+   "qty": 1,
+   "inputs": [
+    {
+     "id": "ironbar",
+     "qty": 1,
+     "failLoss": 1,
+     "price": 16
+    },
+    {
+     "id": "strap",
+     "qty": 1,
+     "failLoss": 1,
+     "price": 3
+    }
+   ],
+   "prim": "metal",
+   "defMat": "iron",
+   "fixedMat": null,
+   "sec": null,
+   "defSec": null,
+   "materials": [
+    {
+     "mat": "iron",
+     "gate": 0,
+     "diff": 22,
+     "chanceGM": 0.98,
+     "excGM": 0.45
+    },
+    {
+     "mat": "dull_copper",
+     "gate": 40,
+     "diff": 55,
+     "chanceGM": 0.98,
+     "excGM": 0.45
+    },
+    {
+     "mat": "shadow_iron",
+     "gate": 45,
+     "diff": 60,
+     "chanceGM": 0.98,
+     "excGM": 0.45
+    },
+    {
+     "mat": "copper",
+     "gate": 50,
+     "diff": 65,
+     "chanceGM": 0.98,
+     "excGM": 0.45
+    },
+    {
+     "mat": "bronze",
+     "gate": 60,
+     "diff": 75,
+     "chanceGM": 0.86,
+     "excGM": 0.45
+    },
+    {
+     "mat": "golden",
+     "gate": 65,
+     "diff": 80,
+     "chanceGM": 0.8,
+     "excGM": 0.45
+    },
+    {
+     "mat": "agapite",
+     "gate": 75,
+     "diff": 90,
+     "chanceGM": 0.68,
+     "excGM": 0.35
+    },
+    {
+     "mat": "verite",
+     "gate": 85,
+     "diff": 100,
+     "chanceGM": 0.55,
+     "excGM": 0.25
+    },
+    {
+     "mat": "valorite",
+     "gate": 95,
+     "diff": 100,
+     "chanceGM": 0.55,
+     "excGM": 0.15
+    },
+    {
+     "mat": "mithril",
+     "gate": 98,
+     "diff": 100,
+     "chanceGM": 0.55,
+     "excGM": 0.12
+    }
+   ],
+   "secondary": [],
+   "chanceAtMin": 0.41,
+   "chanceGM": 0.98,
+   "quality": true,
+   "excGM": 0.45,
+   "failLossShare": 0.25,
+   "seconds": 2,
+   "toolWear": 1,
+   "kg": 1,
+   "qualityEffects": {
+    "durMul": 1.1,
+    "protMul": 1.08,
+    "valMul": 1.5,
+    "omaxNormal": 100,
+    "omaxExceptional": 110
+   },
+   "makersMark": true,
+   "creatorRecorded": true,
+   "stack": false,
+   "npcSoldBy": [
+    "smith",
+    "weaponsmith"
+   ],
+   "npcPrice": 70,
+   "npcBuyback": 28,
+   "trade": true,
+   "nosell": false,
+   "insc": null,
+   "online": true,
+   "offline": true,
+   "costs": {
+    "inputsAtList": 19,
+    "expectedPerSuccessGM": 19.39,
+    "listValueOfOutput": 70,
+    "buybackOfOutput": 28,
+    "costOverList": 0.28,
+    "buybackMargin": 8.61
+   },
+   "tested": true
+  },
+  {
+   "id": "spear",
+   "out": "spear",
+   "name": "Spear",
+   "item": "Spear",
+   "skill": "blacksmithy",
+   "cat": "Weapons",
+   "itemCat": "weapon",
+   "min": 35,
+   "diff": 50,
+   "station": "anvil",
+   "tool": "tongs",
+   "qty": 1,
+   "inputs": [
+    {
+     "id": "ironbar",
+     "qty": 4,
+     "failLoss": 1,
+     "price": 16
+    },
+    {
+     "id": "strap",
+     "qty": 1,
+     "failLoss": 1,
+     "price": 3
+    }
+   ],
+   "prim": "metal",
+   "defMat": "iron",
+   "fixedMat": null,
+   "sec": null,
+   "defSec": null,
+   "materials": [
+    {
+     "mat": "iron",
+     "gate": 0,
+     "diff": 50,
+     "chanceGM": 0.98,
+     "excGM": 0.45
+    },
+    {
+     "mat": "dull_copper",
+     "gate": 40,
+     "diff": 55,
+     "chanceGM": 0.98,
+     "excGM": 0.45
+    },
+    {
+     "mat": "shadow_iron",
+     "gate": 45,
+     "diff": 60,
+     "chanceGM": 0.98,
+     "excGM": 0.45
+    },
+    {
+     "mat": "copper",
+     "gate": 50,
+     "diff": 65,
+     "chanceGM": 0.98,
+     "excGM": 0.45
+    },
+    {
+     "mat": "bronze",
+     "gate": 60,
+     "diff": 75,
+     "chanceGM": 0.86,
+     "excGM": 0.45
+    },
+    {
+     "mat": "golden",
+     "gate": 65,
+     "diff": 80,
+     "chanceGM": 0.8,
+     "excGM": 0.45
+    },
+    {
+     "mat": "agapite",
+     "gate": 75,
+     "diff": 90,
+     "chanceGM": 0.68,
+     "excGM": 0.35
+    },
+    {
+     "mat": "verite",
+     "gate": 85,
+     "diff": 100,
+     "chanceGM": 0.55,
+     "excGM": 0.25
+    },
+    {
+     "mat": "valorite",
+     "gate": 95,
+     "diff": 100,
+     "chanceGM": 0.55,
+     "excGM": 0.15
+    },
+    {
+     "mat": "mithril",
+     "gate": 98,
+     "diff": 100,
+     "chanceGM": 0.55,
+     "excGM": 0.12
+    }
+   ],
+   "secondary": [],
+   "chanceAtMin": 0.39,
+   "chanceGM": 0.98,
+   "quality": true,
+   "excGM": 0.45,
+   "failLossShare": 0.25,
+   "seconds": 2,
+   "toolWear": 1,
+   "kg": 3.5,
+   "qualityEffects": {
+    "durMul": 1.1,
+    "protMul": 1.08,
+    "valMul": 1.5,
+    "omaxNormal": 100,
+    "omaxExceptional": 110
+   },
+   "makersMark": true,
+   "creatorRecorded": true,
+   "stack": false,
+   "npcSoldBy": [
+    "smith",
+    "weaponsmith"
+   ],
+   "npcPrice": 65,
+   "npcBuyback": 26,
+   "trade": true,
+   "nosell": false,
+   "insc": null,
+   "online": true,
+   "offline": true,
+   "costs": {
+    "inputsAtList": 67,
+    "expectedPerSuccessGM": 67.39,
+    "listValueOfOutput": 65,
+    "buybackOfOutput": 26,
+    "costOverList": 1.04,
+    "buybackMargin": -41.39
+   },
+   "tested": true
+  },
+  {
+   "id": "mace",
+   "out": "mace",
+   "name": "Mace",
+   "item": "Mace",
+   "skill": "blacksmithy",
+   "cat": "Weapons",
+   "itemCat": "weapon",
+   "min": 18,
+   "diff": 33,
+   "station": "anvil",
+   "tool": "tongs",
+   "qty": 1,
+   "inputs": [
+    {
+     "id": "ironbar",
+     "qty": 4,
+     "failLoss": 1,
+     "price": 16
+    },
+    {
+     "id": "strap",
+     "qty": 1,
+     "failLoss": 1,
+     "price": 3
+    }
+   ],
+   "prim": "metal",
+   "defMat": "iron",
+   "fixedMat": null,
+   "sec": null,
+   "defSec": null,
+   "materials": [
+    {
+     "mat": "iron",
+     "gate": 0,
+     "diff": 33,
+     "chanceGM": 0.98,
+     "excGM": 0.45
+    },
+    {
+     "mat": "dull_copper",
+     "gate": 40,
+     "diff": 55,
+     "chanceGM": 0.98,
+     "excGM": 0.45
+    },
+    {
+     "mat": "shadow_iron",
+     "gate": 45,
+     "diff": 60,
+     "chanceGM": 0.98,
+     "excGM": 0.45
+    },
+    {
+     "mat": "copper",
+     "gate": 50,
+     "diff": 65,
+     "chanceGM": 0.98,
+     "excGM": 0.45
+    },
+    {
+     "mat": "bronze",
+     "gate": 60,
+     "diff": 75,
+     "chanceGM": 0.86,
+     "excGM": 0.45
+    },
+    {
+     "mat": "golden",
+     "gate": 65,
+     "diff": 80,
+     "chanceGM": 0.8,
+     "excGM": 0.45
+    },
+    {
+     "mat": "agapite",
+     "gate": 75,
+     "diff": 90,
+     "chanceGM": 0.68,
+     "excGM": 0.35
+    },
+    {
+     "mat": "verite",
+     "gate": 85,
+     "diff": 100,
+     "chanceGM": 0.55,
+     "excGM": 0.25
+    },
+    {
+     "mat": "valorite",
+     "gate": 95,
+     "diff": 100,
+     "chanceGM": 0.55,
+     "excGM": 0.15
+    },
+    {
+     "mat": "mithril",
+     "gate": 98,
+     "diff": 100,
+     "chanceGM": 0.55,
+     "excGM": 0.12
+    }
+   ],
+   "secondary": [],
+   "chanceAtMin": 0.4,
+   "chanceGM": 0.98,
+   "quality": true,
+   "excGM": 0.45,
+   "failLossShare": 0.25,
+   "seconds": 2,
+   "toolWear": 1,
+   "kg": 3,
+   "qualityEffects": {
+    "durMul": 1.1,
+    "protMul": 1.08,
+    "valMul": 1.5,
+    "omaxNormal": 100,
+    "omaxExceptional": 110
+   },
+   "makersMark": true,
+   "creatorRecorded": true,
+   "stack": false,
+   "npcSoldBy": [
+    "smith",
+    "weaponsmith"
+   ],
+   "npcPrice": 60,
+   "npcBuyback": 24,
+   "trade": true,
+   "nosell": false,
+   "insc": null,
+   "online": true,
+   "offline": true,
+   "costs": {
+    "inputsAtList": 67,
+    "expectedPerSuccessGM": 67.39,
+    "listValueOfOutput": 60,
+    "buybackOfOutput": 24,
+    "costOverList": 1.12,
+    "buybackMargin": -43.39
+   },
+   "tested": true
+  },
+  {
+   "id": "waraxe",
+   "out": "waraxe",
+   "name": "War Axe",
+   "item": "War axe",
+   "skill": "blacksmithy",
+   "cat": "Weapons",
+   "itemCat": "weapon",
+   "min": 35,
+   "diff": 50,
+   "station": "anvil",
+   "tool": "tongs",
+   "qty": 1,
+   "inputs": [
+    {
+     "id": "ironbar",
+     "qty": 4,
+     "failLoss": 1,
+     "price": 16
+    },
+    {
+     "id": "strap",
+     "qty": 1,
+     "failLoss": 1,
+     "price": 3
+    }
+   ],
+   "prim": "metal",
+   "defMat": "iron",
+   "fixedMat": null,
+   "sec": null,
+   "defSec": null,
+   "materials": [
+    {
+     "mat": "iron",
+     "gate": 0,
+     "diff": 50,
+     "chanceGM": 0.98,
+     "excGM": 0.45
+    },
+    {
+     "mat": "dull_copper",
+     "gate": 40,
+     "diff": 55,
+     "chanceGM": 0.98,
+     "excGM": 0.45
+    },
+    {
+     "mat": "shadow_iron",
+     "gate": 45,
+     "diff": 60,
+     "chanceGM": 0.98,
+     "excGM": 0.45
+    },
+    {
+     "mat": "copper",
+     "gate": 50,
+     "diff": 65,
+     "chanceGM": 0.98,
+     "excGM": 0.45
+    },
+    {
+     "mat": "bronze",
+     "gate": 60,
+     "diff": 75,
+     "chanceGM": 0.86,
+     "excGM": 0.45
+    },
+    {
+     "mat": "golden",
+     "gate": 65,
+     "diff": 80,
+     "chanceGM": 0.8,
+     "excGM": 0.45
+    },
+    {
+     "mat": "agapite",
+     "gate": 75,
+     "diff": 90,
+     "chanceGM": 0.68,
+     "excGM": 0.35
+    },
+    {
+     "mat": "verite",
+     "gate": 85,
+     "diff": 100,
+     "chanceGM": 0.55,
+     "excGM": 0.25
+    },
+    {
+     "mat": "valorite",
+     "gate": 95,
+     "diff": 100,
+     "chanceGM": 0.55,
+     "excGM": 0.15
+    },
+    {
+     "mat": "mithril",
+     "gate": 98,
+     "diff": 100,
+     "chanceGM": 0.55,
+     "excGM": 0.12
+    }
+   ],
+   "secondary": [],
+   "chanceAtMin": 0.39,
+   "chanceGM": 0.98,
+   "quality": true,
+   "excGM": 0.45,
+   "failLossShare": 0.25,
+   "seconds": 2,
+   "toolWear": 1,
+   "kg": 3.3,
+   "qualityEffects": {
+    "durMul": 1.1,
+    "protMul": 1.08,
+    "valMul": 1.5,
+    "omaxNormal": 100,
+    "omaxExceptional": 110
+   },
+   "makersMark": true,
+   "creatorRecorded": true,
+   "stack": false,
+   "npcSoldBy": [
+    "smith",
+    "weaponsmith"
+   ],
+   "npcPrice": 75,
+   "npcBuyback": 30,
+   "trade": true,
+   "nosell": false,
+   "insc": null,
+   "online": true,
+   "offline": true,
+   "costs": {
+    "inputsAtList": 67,
+    "expectedPerSuccessGM": 67.39,
+    "listValueOfOutput": 75,
+    "buybackOfOutput": 30,
+    "costOverList": 0.9,
+    "buybackMargin": -37.39
+   },
+   "tested": true
+  },
+  {
+   "id": "hammer",
+   "out": "hammer",
+   "name": "War Hammer",
+   "item": "War hammer",
+   "skill": "blacksmithy",
+   "cat": "Weapons",
+   "itemCat": "weapon",
+   "min": 68,
+   "diff": 83,
+   "station": "anvil",
+   "tool": "tongs",
+   "qty": 1,
+   "inputs": [
+    {
+     "id": "ironbar",
+     "qty": 4,
+     "failLoss": 1,
+     "price": 16
+    },
+    {
+     "id": "strap",
+     "qty": 1,
+     "failLoss": 1,
+     "price": 3
+    }
+   ],
+   "prim": "metal",
+   "defMat": "iron",
+   "fixedMat": null,
+   "sec": null,
+   "defSec": null,
+   "materials": [
+    {
+     "mat": "iron",
+     "gate": 0,
+     "diff": 83,
+     "chanceGM": 0.76,
+     "excGM": 0.42
+    },
+    {
+     "mat": "dull_copper",
+     "gate": 40,
+     "diff": 83,
+     "chanceGM": 0.76,
+     "excGM": 0.42
+    },
+    {
+     "mat": "shadow_iron",
+     "gate": 45,
+     "diff": 83,
+     "chanceGM": 0.76,
+     "excGM": 0.42
+    },
+    {
+     "mat": "copper",
+     "gate": 50,
+     "diff": 83,
+     "chanceGM": 0.76,
+     "excGM": 0.42
+    },
+    {
+     "mat": "bronze",
+     "gate": 60,
+     "diff": 83,
+     "chanceGM": 0.76,
+     "excGM": 0.42
+    },
+    {
+     "mat": "golden",
+     "gate": 65,
+     "diff": 83,
+     "chanceGM": 0.76,
+     "excGM": 0.42
+    },
+    {
+     "mat": "agapite",
+     "gate": 75,
+     "diff": 90,
+     "chanceGM": 0.68,
+     "excGM": 0.35
+    },
+    {
+     "mat": "verite",
+     "gate": 85,
+     "diff": 100,
+     "chanceGM": 0.55,
+     "excGM": 0.25
+    },
+    {
+     "mat": "valorite",
+     "gate": 95,
+     "diff": 100,
+     "chanceGM": 0.55,
+     "excGM": 0.15
+    },
+    {
+     "mat": "mithril",
+     "gate": 98,
+     "diff": 100,
+     "chanceGM": 0.55,
+     "excGM": 0.12
+    }
+   ],
+   "secondary": [],
+   "chanceAtMin": 0.38,
+   "chanceGM": 0.76,
+   "quality": true,
+   "excGM": 0.42,
+   "failLossShare": 0.25,
+   "seconds": 2,
+   "toolWear": 1,
+   "kg": 3.2,
+   "qualityEffects": {
+    "durMul": 1.1,
+    "protMul": 1.08,
+    "valMul": 1.5,
+    "omaxNormal": 100,
+    "omaxExceptional": 110
+   },
+   "makersMark": true,
+   "creatorRecorded": true,
+   "stack": false,
+   "npcSoldBy": [
+    "miner",
+    "smith",
+    "weaponsmith"
+   ],
+   "npcPrice": 75,
+   "npcBuyback": 30,
+   "trade": true,
+   "nosell": false,
+   "insc": null,
+   "online": true,
+   "offline": true,
+   "costs": {
+    "inputsAtList": 67,
+    "expectedPerSuccessGM": 72.92,
+    "listValueOfOutput": 75,
+    "buybackOfOutput": 30,
+    "costOverList": 0.97,
+    "buybackMargin": -42.92
    },
    "tested": true
   },
