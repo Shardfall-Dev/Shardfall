@@ -9,7 +9,7 @@ Status words: done · in PR · ready (dependencies met) · blocked (names the bl
 |---:|---|---|---|---|---|---|
 | 1 | Quality profiles for every product (`SF.QPROFILE`, stack rule, tooltips, server item-shape checks); effects for gear, garment, food, placeable; heal effects wait for #6 | CRAFT-03 | Opus, medium | this PR merged | `claude/craft-03-quality` | src + tests + manifests regenerated |
 | 2 | Crafting commit window proof: kill the server between a craft's tell and its commit (conservation harness), review every multi-output path | CRAFT-19a | Opus, medium | — | `claude/craft-19a-commit` | tests (+ fix if it finds one) |
-| 3 | UO:R parity item by item (done, in PR stacked on #566) | CRAFT-02 | Sonnet, medium | — | `claude/craft-02-parity` | docs only (no bump) |
+| 3 | UO:R parity item by item (done, PR #568) | CRAFT-02 | Sonnet, medium | — | `claude/craft-02-parity` | docs only (no bump) |
 | 4 | Recipes for the 7 shop/loot-only weapons (battle axe, glaive, kryss, spear, mace, war axe, war hammer) and 2–3 cheap high-difficulty smithing products (CR-EC-05); salvage action verified | CRAFT-05a | Sonnet, medium | — | `claude/craft-05a-weapons` | src + tests; weapon balance tools green |
 | 5 | Material tools: `maxu`, material, quality, migration without refill, `sellPrice` by uses/maxu (CR-QA-005), recipes for the 6 work tools | CRAFT-04 | Opus, medium | #1 merged | `claude/craft-04-tools` | src + tests |
 | 6 | Alchemy families and the PvP review of exceptional heal/cure/poison/ammunition/scroll effects | CRAFT-09 | Opus, medium | #1 merged | `claude/craft-09-alchemy` | design + src |
@@ -27,7 +27,7 @@ medium), 22 wiki (Sonnet, low), 23 gate (Opus, medium).
 | Stage | Description | Priority | Depends on | Status | Model | Branch / PR | Findings / blockers | Acceptance |
 |---|---|---|---|---|---|---|---|---|
 | CRAFT-01 | Runtime inventory, manifests, audit reproduction | P0 | — | in PR (this) | Opus | `claude/project-thread-l3nn7o` | 240 recipes / 386 items, matched to the browser game; CR-QA-001/004/005/006; CR-EC-01..06 | manifests generate and `--check` passes |
-| CRAFT-02 | UO:R parity matrix, item by item | P0 | 01 | in PR (stacked on #566) | Sonnet, Opus review | `claude/craft-02-parity` | all verify rows resolved from uo.com publish notes (P1, P5, P7, P14, P16); corrections: rune tome era, salvage and make-last post-era; 240-recipe appendix | every row sourced or marked as our choice |
+| CRAFT-02 | UO:R parity matrix, item by item | P0 | 01 | done (PR #568) | Sonnet, Opus review | `claude/craft-02-parity` | all verify rows resolved from uo.com publish notes (P1, P5, P7, P14, P16); rune tome era, salvage and make-last post-era; 240-recipe appendix in `audits/CRAFTING_UOR_PARITY.md` | every row sourced or marked as our choice |
 | CRAFT-03 | Universal quality profiles + provenance | P0 | 01 | ready | Opus | — | design `CRAFTING_QUALITY_ARCHITECTURE.md` | every product except profile `none` can be exceptional; no stack mixing; old saves unchanged; balance tools green |
 | CRAFT-04 | Material tools, uses, migration | P0 | 03 | blocked by 03 | Opus (impl, persistence) | — | design `CRAFTING_TOOL_SYSTEM.md`, `CRAFTING_MATERIAL_SYSTEM.md` | maxu per material/quality, no refill anywhere, yields unchanged by tool |
 | CRAFT-05 | Blacksmithing and mining | P0 | 03, 16 | 05a ready | Sonnet | — | 7 weapons without recipes; iron vs coloured smelting skill (CR-QA-006); no cheap high-skill items | every metal weapon/armour craftable; every metal has a job |
