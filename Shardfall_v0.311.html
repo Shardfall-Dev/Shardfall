@@ -2315,6 +2315,9 @@ ITEM('lockbox', { n: 'Tinker\'s lockbox', kg: 3, cat: 'tool', lockable: true });
 ITEM('trapbox', { n: 'Trapped practice box', kg: 3, cat: 'tool', trappable: true });
 ITEM('key', { n: 'Key', kg: .1, cat: 'tool' });   // shared/locks.js: { keyId, lbl }; never stacks (each opens its own lock)
 { const keyless = SF.itemName; SF.itemName = it => it.id === 'key' ? (it.lbl ? it.lbl.charAt(0).toUpperCase() + it.lbl.slice(1) + ' key' : 'Key') : keyless(it); }
+// CRAFT-08: tinker's components. One item id each, the metal rides on the stack (like rivets and hinges).
+ITEM('gear', { n: 'Gear', base: 'gear', kg: .2, stack: 1, cat: 'fitting', matItem: 'metal', trade: true });
+ITEM('spring', { n: 'Spring', base: 'spring', kg: .1, stack: 1, cat: 'fitting', matItem: 'metal', trade: true });
 ITEM('sextant', { n: 'Sextant', kg: 1, stack: 1, cat: 'tool' });
 ITEM('spyglass', { n: 'Spyglass', kg: 1, stack: 1, cat: 'tool' });
 ITEM('clockwork', { n: 'Clockwork movement', kg: 1.5, stack: 1, cat: 'tool' });
@@ -2331,7 +2334,7 @@ ITEM('map_world', { n: 'World map', kg: .05, stack: 1, cat: 'scroll' });
 ITEM('blankscroll', { n: 'Blank scroll', kg: .05, stack: 1, cat: 'scroll' });
 ITEM('kindling', { n: 'Kindling', kg: .5, stack: 1, cat: 'timber' });
 ITEM('bedroll', { n: 'Bedroll', kg: 2, cat: 'tool' });
-PRICE({ poison_lesser: 12, poison_greater: 45, poison_deadly: 90, greater_draught: 60, fishstew: 12, meatpie: 18, feast: 45, lockbox: 40, key: 2, trapbox: 45, sextant: 70, spyglass: 90, clockwork: 140,
+PRICE({ gear: 2, spring: 3, poison_lesser: 12, poison_greater: 45, poison_deadly: 90, greater_draught: 60, fishstew: 12, meatpie: 18, feast: 45, lockbox: 40, key: 2, trapbox: 45, sextant: 70, spyglass: 90, clockwork: 140,
   mappen: 10, scribepen: 10, crook: 15, blankmap: 4, map_local: 18, map_city: 35, map_sea: 60, map_world: 110, blankscroll: 3, kindling: 2, bedroll: 25 });
 const RX = o => SF.RECIPES.push(o);
 RX({ id: 'poison_lesser', out: 'poison_lesser', qty: 1, skill: 'alchemy', min: 0, diff: 15, station: 'still', inputs: { blacksalt: 1, vial: 1 } });
@@ -2349,9 +2352,9 @@ RX({ id: 'lockbox', name: 'Tinker\'s lockbox', out: 'lockbox', qty: 1, skill: 't
 RX({ id: 'trapbox', name: 'Trapped practice box', out: 'trapbox', qty: 1, skill: 'tinkering', min: 30, diff: 55, station: 'bench', tool: 'tongs', inputs: { ironbar: 2, pine: 2, ironshard: 3 } });
 RX({ id: 'mappen', name: 'Mapmaker\'s pen', out: 'mappen', qty: 1, skill: 'tinkering', min: 0, diff: 20, station: 'bench', tool: 'tongs', inputs: { ironshard: 2 } });
 RX({ id: 'scribepen', name: 'Scribe\'s pen', out: 'scribepen', qty: 1, skill: 'tinkering', min: 0, diff: 20, station: 'bench', tool: 'tongs', inputs: { ironshard: 2 } });
-RX({ id: 'sextant', name: 'Sextant', out: 'sextant', qty: 1, skill: 'tinkering', min: 50, diff: 70, station: 'bench', tool: 'tongs', inputs: { ironbar: 3, ironshard: 2 } });
-RX({ id: 'spyglass', name: 'Spyglass', out: 'spyglass', qty: 1, skill: 'tinkering', min: 65, diff: 82, station: 'bench', tool: 'tongs', inputs: { ironbar: 2, bellshard: 1, ironshard: 2 } });
-RX({ id: 'clockwork', name: 'Clockwork movement', out: 'clockwork', qty: 1, skill: 'tinkering', min: 80, diff: 95, station: 'bench', tool: 'tongs', inputs: { ironbar: 4, bellshard: 2, ironshard: 4 } });
+RX({ id: 'sextant', name: 'Sextant', out: 'sextant', qty: 1, skill: 'tinkering', min: 50, diff: 70, station: 'bench', tool: 'tongs', inputs: { ironbar: 2, gear: 2, ironshard: 2 } });
+RX({ id: 'spyglass', name: 'Spyglass', out: 'spyglass', qty: 1, skill: 'tinkering', min: 65, diff: 82, station: 'bench', tool: 'tongs', inputs: { ironbar: 2, gear: 3, spring: 1, ironshard: 2 } });
+RX({ id: 'clockwork', name: 'Clockwork movement', out: 'clockwork', qty: 1, skill: 'tinkering', min: 80, diff: 95, station: 'bench', tool: 'tongs', inputs: { ironbar: 2, gear: 6, spring: 4, ironshard: 2 } });
 /* CRAFT-04 (docs/design/CRAFTING_TOOL_SYSTEM.md section 3): the six work tools are player-made. Metal tools take any metal for the
    head (the handle is plain pine), the rod any wood; the material only sets maximum uses and weight (SF.TOOL_DEF, SF.toolMaxFor). */
 RX({ id: 'tool_pickaxe', name: 'Pickaxe', out: 'pickaxe', qty: 1, skill: 'tinkering', min: 20, diff: 40, station: 'bench', tool: 'tongs', cat: 'Tools', prim: 'metal', defMat: 'iron', lines: [{ form: 'ingot', qty: 1 }, { item: 'pine', qty: 1 }] });
@@ -2363,6 +2366,11 @@ RX({ id: 'tool_rod', name: 'Fishing rod', out: 'rod', qty: 1, skill: 'bowcraft',
 RX({ id: 'crook', name: 'Shepherd\'s crook', out: 'crook', qty: 1, skill: 'carpentry', min: 0, diff: 20, station: 'bench', tool: 'knife', inputs: { pine: 3 } });
 // the shortbow becomes a wood-primary recipe like the crossbows, so rarer woods make harder, better bows
 { const sb = SF.RECIPES.find(r => r.id === 'shortbow'); Object.assign(sb, { name: 'Bow', prim: 'wood', defMat: 'pine', lines: [{ form: 'log', qty: 4 }, { item: 'sinew', qty: 1 }] }); delete sb.inputs; }
+/* CRAFT-08 (docs/design/CRAFTING_TINKERING.md): the industrial backbone. Gears and springs (any metal) and a tinker's own hinges feed the
+   instruments; the top of the skill (spyglass, clockwork) no longer needs loot-only bell-bronze shards, so Tinkering trains to 100 on ordinary iron. */
+RX({ id: 'tink_gear', name: 'Gears', out: 'gear', qty: 4, skill: 'tinkering', min: 20, diff: 45, station: 'bench', tool: 'tongs', cat: 'Components', prim: 'metal', defMat: 'iron', lines: [{ form: 'ingot', qty: 1 }] });
+RX({ id: 'tink_spring', name: 'Springs', out: 'spring', qty: 4, skill: 'tinkering', min: 35, diff: 60, station: 'bench', tool: 'tongs', cat: 'Components', prim: 'metal', defMat: 'iron', lines: [{ form: 'ingot', qty: 1 }] });
+RX({ id: 'tink_hinges', name: 'Hinges', out: 'hinge', qty: 4, skill: 'tinkering', min: 10, diff: 35, station: 'bench', tool: 'tongs', cat: 'Components', prim: 'metal', defMat: 'iron', lines: [{ form: 'ingot', qty: 1 }] });
 SF.reindexRecipes();
 
 /* ================= Phase D: the ten skills the Second Age had and Shardfall lacked ================= */
@@ -29997,7 +30005,7 @@ if (typeof window !== 'undefined' && window.__GM) Object.assign(window.__GM, { i
   };
   return M;
 });
-const SF_RELEASE = {"build":"0.311","protocol":8,"rules":"64cb2a81e7e86dcaf3bb324b681731a5951a0065bb5d86205be64cf9eb54d354"};
+const SF_RELEASE = {"build":"0.311","protocol":8,"rules":"1de791d25bdfcc8955df2647b51fb285e8ac07ec1239bbd97dcc7a1bebc43691"};
 /* ---------- online play (Server Foundation v1): accounts, the online roster and the alpha presence lobby ----------
    The title screen offers Play Offline (the single-player game, saved in this browser, exactly as before) and Play Online.
    Online talks to the Shardfall server on the same origin (server/; docs/server/). It never reads or writes the offline save

@@ -68,7 +68,7 @@
     {
      "seed": 1,
      "attempts": 5458,
-     "gold": 56399,
+     "gold": 55661,
      "reached": 100,
      "top": [
       "fn_dress_form",
@@ -78,8 +78,8 @@
     },
     {
      "seed": 2,
-     "attempts": 5026,
-     "gold": 51036,
+     "attempts": 5214,
+     "gold": 53053,
      "reached": 100,
      "top": [
       "fn_dress_form",
@@ -89,8 +89,8 @@
     },
     {
      "seed": 3,
-     "attempts": 5196,
-     "gold": 52920,
+     "attempts": 5393,
+     "gold": 55028,
      "reached": 100,
      "top": [
       "fn_dress_form",
@@ -101,7 +101,7 @@
     {
      "seed": 4,
      "attempts": 4956,
-     "gold": 50249,
+     "gold": 49155,
      "reached": 100,
      "top": [
       "fn_dress_form",
@@ -111,8 +111,8 @@
     },
     {
      "seed": 5,
-     "attempts": 5139,
-     "gold": 52561,
+     "attempts": 5156,
+     "gold": 51738,
      "reached": 100,
      "top": [
       "fn_dress_form",
@@ -121,16 +121,16 @@
      ]
     }
    ],
-   "avgAttempts": 5155,
-   "avgGold": 52633,
+   "avgAttempts": 5235,
+   "avgGold": 52927,
    "allReachedGM": true
   },
   "bowcraft": {
    "runs": [
     {
      "seed": 1,
-     "attempts": 3888,
-     "gold": 61363,
+     "attempts": 3956,
+     "gold": 59676,
      "reached": 100,
      "top": [
       "heavycrossbow",
@@ -140,8 +140,8 @@
     },
     {
      "seed": 2,
-     "attempts": 4033,
-     "gold": 65233,
+     "attempts": 4162,
+     "gold": 64454,
      "reached": 100,
      "top": [
       "heavycrossbow",
@@ -151,8 +151,8 @@
     },
     {
      "seed": 3,
-     "attempts": 4107,
-     "gold": 66487,
+     "attempts": 4197,
+     "gold": 65203,
      "reached": 100,
      "top": [
       "heavycrossbow",
@@ -162,8 +162,8 @@
     },
     {
      "seed": 4,
-     "attempts": 3837,
-     "gold": 58153,
+     "attempts": 4097,
+     "gold": 60120,
      "reached": 100,
      "top": [
       "heavycrossbow",
@@ -173,8 +173,8 @@
     },
     {
      "seed": 5,
-     "attempts": 4049,
-     "gold": 62583,
+     "attempts": 4113,
+     "gold": 60224,
      "reached": 100,
      "top": [
       "heavycrossbow",
@@ -183,8 +183,8 @@
      ]
     }
    ],
-   "avgAttempts": 3983,
-   "avgGold": 62764,
+   "avgAttempts": 4105,
+   "avgGold": 61935,
    "allReachedGM": true
   },
   "carpentry": {
@@ -377,62 +377,62 @@
    "runs": [
     {
      "seed": 1,
-     "attempts": 4423,
-     "gold": 100916,
+     "attempts": 4804,
+     "gold": 78315,
      "reached": 100,
      "top": [
-      "fn_mirror",
+      "tink_spring",
       "mappen",
-      "trapkit"
+      "clockwork"
      ]
     },
     {
      "seed": 2,
-     "attempts": 4255,
-     "gold": 92673,
+     "attempts": 4573,
+     "gold": 72338,
      "reached": 100,
      "top": [
-      "fn_mirror",
+      "tink_spring",
       "mappen",
-      "trapkit"
+      "clockwork"
      ]
     },
     {
      "seed": 3,
-     "attempts": 4499,
-     "gold": 104889,
+     "attempts": 4860,
+     "gold": 80437,
      "reached": 100,
      "top": [
-      "fn_mirror",
+      "tink_spring",
       "mappen",
-      "trapkit"
+      "clockwork"
      ]
     },
     {
      "seed": 4,
-     "attempts": 4117,
-     "gold": 88784,
+     "attempts": 4518,
+     "gold": 71544,
      "reached": 100,
      "top": [
-      "fn_mirror",
+      "tink_spring",
       "mappen",
-      "trapkit"
+      "clockwork"
      ]
     },
     {
      "seed": 5,
-     "attempts": 4308,
-     "gold": 96997,
+     "attempts": 4552,
+     "gold": 72347,
      "reached": 100,
      "top": [
-      "fn_mirror",
+      "tink_spring",
       "mappen",
-      "trapkit"
+      "clockwork"
      ]
     }
    ],
-   "avgAttempts": 4320,
-   "avgGold": 96852,
+   "avgAttempts": 4661,
+   "avgGold": 74996,
    "allReachedGM": true
   },
   "mining": {

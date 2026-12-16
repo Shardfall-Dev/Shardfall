@@ -3565,7 +3565,8 @@
    "nosell": false,
    "price": 4,
    "recipes": [
-    "hinges"
+    "hinges",
+    "tink_hinges"
    ],
    "routes": [
     "craftable",
@@ -3899,6 +3900,54 @@
    "note": null,
    "acquisition": [
     "quest"
+   ]
+  },
+  {
+   "id": "gear",
+   "n": "Gear",
+   "cat": "fitting",
+   "stack": true,
+   "kg": 0.2,
+   "trade": true,
+   "nosell": false,
+   "price": 2,
+   "recipes": [
+    "tink_gear"
+   ],
+   "routes": [
+    "craftable",
+    "player-trade"
+   ],
+   "soldBy": [],
+   "mentions": [],
+   "noProductionRoute": false,
+   "note": null,
+   "acquisition": [
+    "craftable"
+   ]
+  },
+  {
+   "id": "spring",
+   "n": "Spring",
+   "cat": "fitting",
+   "stack": true,
+   "kg": 0.1,
+   "trade": true,
+   "nosell": false,
+   "price": 3,
+   "recipes": [
+    "tink_spring"
+   ],
+   "routes": [
+    "craftable",
+    "player-trade"
+   ],
+   "soldBy": [],
+   "mentions": [],
+   "noProductionRoute": false,
+   "note": null,
+   "acquisition": [
+    "craftable"
    ]
   },
   {
