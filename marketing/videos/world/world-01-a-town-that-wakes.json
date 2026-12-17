@@ -10,7 +10,7 @@
   { "at": 0.6, "text": "Remember when MMORPGs were worlds, not theme parks?", "say": "Remember when M M O R P Gs were worlds, not theme parks?" },
   { "at": 6.2, "text": "In Abeerdoom, the day begins whether you are there or not." },
   { "at": 11.6, "text": "Smiths work. Traders cross the bridge. Guards keep the peace." },
-  { "at": 17.4, "text": "And when night falls, the lamps are all you have." }
+  { "at": 21.9, "text": "And when night falls, the lamps are all you have." }
  ],
  "shots": [
   { "id": "exchange-morning", "from": "abeerdoom-exchange-market", "hour": 7.5, "seconds": 6, "route": [[436, 1046], [446, 1050]], "loadout": "ringmail-bronze" },
