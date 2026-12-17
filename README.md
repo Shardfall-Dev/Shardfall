@@ -214,7 +214,7 @@ Progress saves to the browser's local storage. If a save cannot be read, the sta
 
 ## vNEXT — Dungeon entrances worth finding
 
-The overworld mouths of all six dungeons are now Ludo 3D landmarks rendered through the envkit instead of the old procedural stub: a drowned chapel arch with its bell (Sunken Bell, which also loses its stone-block ring), the masked gatehouse (Liar's Keep), the timber-braced mine adit with its ore cart (Hollowdeep), the golden serpent's jaws (Gilt Maw), the weeping-angel mausoleum (Sorrowstone) and the black dragon-skull gate (Wyrmhold). Each stands behind its stair tile with a collider, so nothing about entering changes. Pieces `en_*` live in the existing kits (`PASS4` in `tools/envkit/kit_blender.py`, GLBs in `assets/art/ludo/dungeons/v4/`, 27 Ludo credits); placement is `DG_ENTRANCE` in `src/frontier.js` and `genBellSite` in `src/game.js`.
+The overworld mouths of all six dungeons are now Ludo 3D landmarks rendered through the envkit instead of the old procedural stub: a drowned chapel arch with its bell (Sunken Bell, inside its old ruined enclosure), the masked gatehouse (Liar's Keep), the timber-braced mine adit with its ore cart (Hollowdeep), the golden serpent's jaws (Gilt Maw), the weeping-angel mausoleum (Sorrowstone) and the black dragon-skull gate (Wyrmhold). Each stands behind its stair tile with a collider, so nothing about entering changes. Pieces `en_*` live in the existing kits (`PASS4` in `tools/envkit/kit_blender.py`, GLBs in `assets/art/ludo/dungeons/v4/`, 27 Ludo credits); placement is `DG_ENTRANCE` in `src/frontier.js` and `genBellSite` in `src/game.js`.
 
 ## vNEXT — Website fixes from the launch audit (no game change)
 

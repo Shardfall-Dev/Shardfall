@@ -1,7 +1,7 @@
 {
  "format": 1,
  "build": "0.312",
- "world": "22163d03",
+ "world": "3b744084",
  "W": 2620,
  "H": 1520,
  "nodes": 74162,
@@ -4624,19 +4624,19 @@
  "housing": {
   "W": 2620,
   "H": 1520,
-  "sha256": "0f53164ec0664fd08a6eb41af3694bf75e43ad8bb88452aa1a5ae931d92bc14c",
+  "sha256": "4b37f711c4010db387bf0bc2a19db24bed5463003fd227d15205da698e26bb4d",
   "count": {
    "water": 1719989,
    "pocket": 216609,
    "island": 161995,
    "node": 165185,
-   "ground": 190797,
+   "ground": 190820,
    "ok": 690556,
    "spawn": 359781,
    "road": 119315,
    "town": 232951,
    "site": 9037,
-   "starter": 116185
+   "starter": 116162
   },
   "spots": 117647
  },

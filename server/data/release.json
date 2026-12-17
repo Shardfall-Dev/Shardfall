@@ -33,13 +33,13 @@
     ]
   },
   "world": {
-    "hash": "22163d03",
-    "sha256": "9027dcb411b484e84614d602f615b35d278c437dcdeb5dbc7bedcc267baffa1c"
+    "hash": "3b744084",
+    "sha256": "dddbada65040a50bbcc61c2c20a8bab64469f6ef4f8da9639433541475799852"
   },
   "content": {
-    "population": "bf4361023fbe88416fd590c31b59dce28042d05d029692c372ac7ef3d68f492e",
-    "ground": "0736d50874291db665920a34ecc03864eae1a54ed989990573f832ee8f67b62c",
-    "economy": "18e2d8d5401180def8b947d87e833685ff62f68883763d916a88b268ae861640"
+    "population": "3e2377196e74d2045f3479ee7206d96675f665dccfef75596e170cb23f0a36b5",
+    "ground": "050b968d9a1847dafa2d5826e8900f8174a89c940f556d3157d14c44a53f5aff",
+    "economy": "de8505cdc1c1dc0d9b54fce749b331c084a5f1fc9825871a64e43863c1d30828"
   },
   "schema": {
     "latest": "20261214090000",
