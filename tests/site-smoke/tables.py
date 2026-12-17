@@ -13,7 +13,7 @@ if '--shots' in args: i = args.index('--shots'); shots = args[i + 1]; del args[i
 chrome = args[1] if len(args) > 1 else os.environ.get('CHROME', '/usr/bin/google-chrome')
 repo = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 root = tempfile.mkdtemp(prefix='site-tables-')
-subprocess.run(['node', 'tools/site/build_site.js', os.path.join(root, 'launch')], cwd=repo, check=True, stdout=subprocess.DEVNULL)
+subprocess.run(['node', 'tools/site/build_site.js', root], cwd=repo, check=True, stdout=subprocess.DEVNULL)
 subprocess.run(['node', 'tools/wiki/build_wiki.js', os.path.join(root, 'wiki')], cwd=repo, check=True, stdout=subprocess.DEVNULL)
 pages = sorted(os.path.relpath(os.path.join(d, f), root) for d, _, fs in os.walk(root) for f in fs
                if f.endswith('.html') and '<table' in open(os.path.join(d, f), encoding='utf8').read())
