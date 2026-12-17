@@ -219,6 +219,12 @@ The realm saved every character, trade, ground and world change one at a time, s
 - `tests/server/unit/savequeue.test.ts` — the queue alone: overlap, per-key order with failures, two-key jobs, barriers, lanes, requeue, idle and drain (in `npm run test:unit`).
 - `tests/server/save-lanes.test.ts` — on a real database: one character's write stuck in the database does not hold up another's, its own later writes land in order, a world save waits for it, and repeats join the waiting write.
 
+## vNEXT — Every new character starts in Abeerdoom
+
+- The creator has no start-town step any more: its last step is **Review**, which says every traveller begins in Abeerdoom, the royal capital (owner, 2026-12-17). Offline and online.
+- Online the server ignores any town a client sends and creates the character in Abeerdoom (`START_TOWN`, default `abeerdoom`; any other value except `chosen` in the test suite refuses to start). Existing characters keep their town and position. No save change.
+- Tests: `tests/server/start-town.test.ts` (a sent town is ignored, a missing town is fine, an existing character keeps its town, production refuses `chosen`); `tests/creation-smoke/run.py` (no town choice, the new character is bound to Abeerdoom).
+
 ## vNEXT — Server security updates: web framework and WebSocket library (launch PL-05-01)
 
 - `fastify` 5.8.5 → 5.12.10, `ws` 8.21.3 → 8.23.3, `@fastify/static` 8.2.0 → 11.0.0: clears all 3 high and 2 moderate `npm audit --omit=dev` advisories (one is a memory-exhaustion attack on WebSocket servers). Nothing changes for players.
