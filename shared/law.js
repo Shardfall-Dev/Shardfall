@@ -54,7 +54,7 @@
         const lawful = o.human === false || L.lawfulAttack(a, v, t, owner), selfDefence = o.human !== false && L.rights(who, v, t);
         let rec = recs.find(r => r.attacker === a && r.victim === v && t < r.expires), fresh = !rec;
         if (rec) { rec.expires = t + C.aggression; rec.t = t; if (!lawful && rec.lawful) { rec.lawful = false; fresh = true; } }
-        else { rec = { attacker: a, victim: v, owner, victimOwner: o.victimOwner || null, t, region: o.region || null, lawful, selfDefence, expires: t + C.aggression }; recs.push(rec); if (recs.length > C.maxRecords) recs.shift(); }
+        else { rec = { attacker: a, victim: v, owner, victimOwner: o.victimOwner || null, t, region: o.region || null, lawful, selfDefence, expires: t + C.aggression }; recs.push(rec); if (recs.length > C.maxRecords) { recs = recs.filter(r => t < r.expires); if (recs.length > C.maxRecords) recs.shift(); } }   // GA2-W1: over the cap, the expired go first; a live record is dropped only when every one is live
         stats.aggressions += fresh ? 1 : 0;
         if (!lawful) { if (fresh) stats.unlawful++; flags[who] = Math.max(fin(flags[who]), t + C.criminal); }
         return { rec, crime: !lawful, fresh };

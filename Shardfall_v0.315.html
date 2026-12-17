@@ -7686,7 +7686,7 @@ const ENV_COL={"wall_saltstone_x": [[0, -0.075, 1, 0.075]], "wall_saltstone_z": 
         const lawful = o.human === false || L.lawfulAttack(a, v, t, owner), selfDefence = o.human !== false && L.rights(who, v, t);
         let rec = recs.find(r => r.attacker === a && r.victim === v && t < r.expires), fresh = !rec;
         if (rec) { rec.expires = t + C.aggression; rec.t = t; if (!lawful && rec.lawful) { rec.lawful = false; fresh = true; } }
-        else { rec = { attacker: a, victim: v, owner, victimOwner: o.victimOwner || null, t, region: o.region || null, lawful, selfDefence, expires: t + C.aggression }; recs.push(rec); if (recs.length > C.maxRecords) recs.shift(); }
+        else { rec = { attacker: a, victim: v, owner, victimOwner: o.victimOwner || null, t, region: o.region || null, lawful, selfDefence, expires: t + C.aggression }; recs.push(rec); if (recs.length > C.maxRecords) { recs = recs.filter(r => t < r.expires); if (recs.length > C.maxRecords) recs.shift(); } }   // GA2-W1: over the cap, the expired go first; a live record is dropped only when every one is live
         stats.aggressions += fresh ? 1 : 0;
         if (!lawful) { if (fresh) stats.unlawful++; flags[who] = Math.max(fin(flags[who]), t + C.criminal); }
         return { rec, crime: !lawful, fresh };
@@ -30722,7 +30722,7 @@ if (typeof window !== 'undefined' && window.__GM) Object.assign(window.__GM, { i
   };
   return M;
 });
-const SF_RELEASE = {"build":"0.315","protocol":8,"rules":"29b22e2e4764d579e1100ee8b473b45134818f0c1d10b07f5f28d6eac61d6ca3"};
+const SF_RELEASE = {"build":"0.315","protocol":8,"rules":"7959e823f614abb07b916b46e66d09fe95d1a33aeb38571f03aba02787e1be04"};
 /* ---------- online play (Server Foundation v1): accounts, the online roster and the alpha presence lobby ----------
    The title screen offers Play Offline (the single-player game, saved in this browser, exactly as before) and Play Online.
    Online talks to the Shardfall server on the same origin (server/; docs/server/). It never reads or writes the offline save

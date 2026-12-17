@@ -4,6 +4,15 @@
 
 A T2A-era Ultima Online-style 2.5D isometric sandbox RPG for phones, built as a single-file web game.
 
+## vNEXT — Murders stay reportable in busy realms (gameplay audit II, GA2-W1)
+
+The online law kept only 96 fight records for the whole realm, a limit sized for one offline player. With more than about 96 fights going on at once, the oldest live records were dropped. A defender's answer then counted as giving its attacker the right to fight back, so killing the defender was no longer a murder and could not be reported. In the 200-mage campaign 8 of 21 defenders who died could not report their killer.
+
+- `server/src/world/law.ts`: `REALM_LAW` gives a realm's law 20,000 fight records and 8,192 remembered deaths. A record lasts 120 s and a death matters for the 300 s report window.
+- `shared/law.js`: a law over its limit now drops expired records before any live one (offline too).
+- Measured: the 200-mage campaign (`tests/qa/2026-12-17-ga2-magic-pvp.test.ts`, PR #641) goes from 8 of 21 defenders unreportable to 0 of 21 (21 reported). The audit's probe `tests/qa/2026-12-17-ga2-findings.test.ts` fails before and passes after.
+- Tests: `tests/server/unit/law-capacity.test.ts` (1,000 fights at once stay murders; the old limit loses them; expired records go first; 3,000 deaths are remembered).
+
 ## v0.315 — Security audit fixes (PL-05-02)
 
 The launch security audit's confirmed findings, fixed with regression tests (`tests/server/pl05-security.test.ts`, all seven fail on the old code). Full report: `docs/security/PL05_AUDIT_2026-12-17.md`.
