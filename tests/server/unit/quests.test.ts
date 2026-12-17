@@ -273,10 +273,10 @@ test('the starter lessons: the bank, the counter, the bandage and a paid lesson 
   /* A Fair Price: a purchase and a sale at Hal's counter */
   { const { a, k } = beside(w, 'Wren2', 'Hal Brightwater'); const g0 = SF.count(a.ch.pack, 'gold');
     assert.equal(ask(w, a, k, 'FP1', 'accept'), null);
-    assert.equal(w.counter('Wren2', { op: 'buy', at: k.nid, itemDef: 'bandage', qty: 1 }), null); assert.equal(q(a, 'FP1').p[0], 1);
+    assert.equal(w.counter('Wren2', { op: 'buy', at: k.nid, itemDef: 'bandage', qty: 2 }), null); assert.equal(q(a, 'FP1').p[0], 1);
     assert.equal(currentStep(SF, B, a.ch, 'FP1'), 1);
     const it = a.ch.pack.items.find((i: any) => i.id === 'bandage' && !i.starter); assert.ok(it, 'a bought bandage');
-    assert.equal(w.counter('Wren2', { op: 'sell', at: k.nid, item: it.sid, qty: 1 }), null); assert.equal(q(a, 'FP1').p[1], 1);
+    assert.equal(w.counter('Wren2', { op: 'sell', at: k.nid, item: it.sid, qty: 1 }), SF.lotLine(it), 'GP-01: one bandage is under a coin'); assert.equal(w.counter('Wren2', { op: 'sell', at: k.nid, item: it.sid, qty: it.qty }), null); assert.equal(q(a, 'FP1').p[1], 1);
     assert.equal(ask(w, a, k, 'FP1', 'claim'), null); assert.equal(q(a, 'FP1').s, 'done'); assert.ok(SF.count(a.ch.pack, 'gold') >= g0 + 20 + 10 - 5); }
   /* Binding Wounds: only a finished 'heal' treatment counts, twice */
   { const { a, k } = beside(w, 'Wren3', 'Brother Cael');

@@ -43,7 +43,7 @@ test('a shop: the keeper is in view, buying and selling at the build’s prices 
   const inv = await w.wait(m => m.type === 'inv' && m.p.pack.some((i: any) => i.itemDef === 'bandage' && i.qty === b0 + 5));
   const band = inv.p.pack.find((i: any) => i.itemDef === 'bandage');
   assert.equal(await cmd(w, { op: 'sell', at: gus.p.nid, item: band.id, qty: 2 }), null); await sleep(300);
-  assert.equal(await units(a.ch.id, 'gold'), g0 - SF.PRICES.bandage * 5 + Math.max(1, Math.floor(SF.PRICES.bandage * .4)) * 2);
+  assert.equal(await units(a.ch.id, 'gold'), g0 - SF.PRICES.bandage * 5 + SF.lotGold({ id: 'bandage' }, 2, Math.max(1, Math.floor(SF.PRICES.bandage * .4))));   // GP-01: bandages are sold by the lot
   assert.equal(await units(a.ch.id, 'bandage'), b0 + 3);
   w.close(); await sleep(200);
 });

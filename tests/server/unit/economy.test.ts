@@ -203,8 +203,9 @@ test('gold is conserved through the bank and only buying and selling change it, 
   const { w } = world(); const s = beside(w, 'Ledger', 'Gus, provisioner'); const g0 = gold(s.a.ch.pack) + gold(s.a.ch.bank);
   w.counter('Ledger', { op: 'buy', at: s.k.nid, itemDef: 'bandage', qty: 3 }); w.counter('Ledger', { op: 'buy', at: s.k.nid, itemDef: 'cloth', qty: 2 });
   const spent = SF.PRICES.bandage * 3 + SF.PRICES.cloth * 2;
-  const band = s.a.ch.pack.items.find((i: any) => i.id === 'bandage'); w.counter('Ledger', { op: 'sell', at: s.k.nid, item: band.sid, qty: 1 });
-  const got = SF.capBuyback('bandage', Math.max(1, Math.floor(SF.basePrice('bandage') * .4)));
+  const band = s.a.ch.pack.items.find((i: any) => i.id === 'bandage'), nb = band.qty; w.counter('Ledger', { op: 'sell', at: s.k.nid, item: band.sid, qty: nb });
+  const got = SF.lotGold(band, nb, SF.capBuyback('bandage', Math.max(1, Math.floor(SF.basePrice('bandage') * .4))));   // GP-01: bandages are sold by the lot
+  assert.ok(got >= 1, 'the lot pays');
   assert.equal(gold(s.a.ch.pack) + gold(s.a.ch.bank), g0 - spent + got);
 });
 

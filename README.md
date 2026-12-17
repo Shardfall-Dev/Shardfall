@@ -4,9 +4,14 @@
 
 A T2A-era Ultima Online-style 2.5D isometric sandbox RPG for phones, built as a single-file web game.
 
-## vNEXT — Gameplay audit fixes: shop weight after paying, Greenhands leave outlaw parties
+## vNEXT — Gameplay audit fixes: shops buy cheap goods by the lot, weight after paying, Greenhands leave outlaw parties
 
-Two defects from the 2026-12-17 gameplay audit (PR #631), fixed on the server with regression tests. Nothing changes offline.
+**GP-01, shops buy goods under a coin each by the lot.** The 2026-12-17 gameplay audit (PR #631, GP-01) found a recipe that made gold from shops alone: 2 cloth bought at 2 gold make 5 bandages, which a shop paid a whole coin each for (+141 gold over 200 crafts), though `src/pricing.js` promises no recipe makes gold that way. The cause was the one-coin floor for goods worth under a coin to make. Owner call ("Shops pay per lot"): such goods (bandages, cloth, lockpicks, nails) are now bought by the lot at `SF.LOT_RATE` a unit, the cap share of their GM input cost (bandage 0.565), the lot rounded down. A lot worth under a coin is not bought ("Merchants buy these by the lot, at least 2 at a time."). Everything else sells exactly as before, and player-to-player sales are untouched.
+
+- Rules: `SF.LOT_RATE`, `SF.lotGold`, `SF.lotFor`, `SF.lotMin`, `SF.lotLine` in `src/pricing.js`. Online `server/src/world/economy.ts` `sell` (purse pays the lot it covers); offline `src/market.js` `mktSell` and the Sell tab (`src/game.js`: "N gp for M" and a Sell all button for these goods).
+- Tests: `tests/server/unit/lot-pricing.test.ts` (the audit's 200-cycle loop now loses gold; every recipe in every town at that town's prices pays no more than its inputs; lot, short purse and ordinary goods). Tests and bots that sold one bandage now sell a lot: the unit/DB ledger and economy tests, the FP1 "A Fair Price" quest test and Abeerdoom smoke (buy 2, sell both), the load trader role.
+
+Two more defects from the 2026-12-17 gameplay audit (PR #631), fixed on the server with regression tests. Nothing changes offline.
 
 - **GP-02: a purchase is weighed after paying** (`server/src/world/economy.ts` `buy`). The server checked the new good against the pack before the coins left it, so a pack full of coins could not buy a light good it would carry after paying (a 0.05 kg scroll refused at 79 kg of gold, 78.94 kg after). It now pays first and checks the pack as it will be, as the game's own `ACT.buy` always did. A refusal puts the coins, the pack's order, the shelf and the purse back exactly. Tests: `tests/server/unit/buy-weight.test.ts`.
 - **GP-03: a Greenhand leaves a party when another member turns grey or red** (`World.partyLaw`, `greenhandsToDrop` in `server/src/world/party.ts`). Before, a veteran who turned criminal inside a Greenhand's party stayed in it, party looting included. Now party looting between a Greenhand and a grey or red is refused at once, and within 2 s the Greenhand leaves the party, told why. The Greenhand standing is never revoked by this; veterans keep the party. Tests: `tests/server/unit/party-greenhand-law.test.ts` (a real attack turns the veteran grey; reds, two Greenhands, a party of two, a pending invitation, a party of veterans).

@@ -4974,11 +4974,24 @@ SF.applyRefPrices = () => {
     for (const id in ref) { const n = Number.isFinite(ref[id]) ? Math.max(B[id], Math.round(ref[id] * R.markup)) : B[id]; if (n !== P[id]) { P[id] = n; moved++; } }
     if (!moved) break;
   }
-  SF.REF_COST = {}; SF.BUYBACK_CAP = {};
+  SF.REF_COST = {}; SF.BUYBACK_CAP = {}; SF.LOT_RATE = {};
   for (const id in ref) { SF.PRICES[id] = P[id]; if (!Number.isFinite(gm[id])) continue;
     SF.REF_COST[id] = { ref: Math.round(ref[id] * 100) / 100, gm: Math.round(gm[id] * 100) / 100 };
-    const c = Math.floor(gm[id] * R.capShare); SF.BUYBACK_CAP[id] = c >= 1 ? c : gm[id] >= R.coinFloor ? 1 : 0; }   // a shop pays at least a coin; 0: under half a coin to make, so no shop buys it (arrows, bolts)
+    const c = Math.floor(gm[id] * R.capShare); SF.BUYBACK_CAP[id] = c >= 1 ? c : gm[id] >= R.coinFloor ? 1 : 0;   // a shop pays at least a coin; 0: under half a coin to make, so no shop buys it (arrows, bolts)
+    if (c < 1 && gm[id] >= R.coinFloor) SF.LOT_RATE[id] = Math.floor(gm[id] * R.capShare * 1000) / 1000; }   // GP-01: under a coin each, paid by the lot
 };
+/* GP-01 (gameplay audit 2026-12-17; owner call "shops pay per lot"): a good worth under a coin to make at GM (bandages, cloth, lockpicks,
+   nails) was paid a whole coin each, so 2 cloth bought at 2 gold made 5 bandages sold for 5. Now a shop pays for such a good by the
+   lot: SF.LOT_RATE[id] gold a unit (its cap share of the GM input cost, under 1), the lot rounded down, never over a coin a unit; a
+   lot worth under a coin is not bought. Every other good pays each × n as before. lotGold: gold for n at `each`; lotMin: the
+   smallest lot a shop buys; lotFor: how many of n a purse of `gold` pays for. Magic and charmed pieces keep their own price. */
+SF.LOT_RATE = SF.LOT_RATE || {};
+const lotRate = it => it && !(it.magic || it.charm) ? SF.LOT_RATE[it.id] : undefined;
+SF.lotGold = (it, n, each) => { const r = lotRate(it); return r === undefined ? each * n : Math.floor(n * Math.min(each, r) + 1e-9); };
+SF.lotMin = it => { const r = lotRate(it); return r === undefined ? 1 : Math.ceil(1 / r - 1e-9); };
+SF.lotFor = (it, n, each, gold) => { const r = lotRate(it); if (r === undefined) return each > 0 ? Math.min(n, Math.floor(gold / each)) : n;
+  let k = Math.min(n, Math.floor((gold + 1) / Math.min(each, r))); while (k > 0 && SF.lotGold(it, k, each) > gold) k--; return Math.max(0, k); };
+SF.lotLine = it => 'Merchants buy these by the lot, at least ' + SF.lotMin(it) + ' at a time.';
 /* what a shop pays for one unit, capped (callers apply it after their curve and town factor too) */
 SF.capBuyback = (id, each, it) => { const c = it ? SF.capFor(it) : SF.BUYBACK_CAP[id]; return c !== null && c !== undefined && each > c ? c : each; };
 SF.npcBuys = id => SF.BUYBACK_CAP[id] !== 0;
@@ -18534,7 +18547,12 @@ function mktSell(n, it, qty) {
     if (q.qty < 1) { MKT.stats.broke++; return { ok: false, reason: 'I cannot afford that. Come back when I have sold some.' }; }
     s.g = Math.max(0, s.g - q.gold); MKT_TT.demandAdd(MKT.demand, town, it.id, q.qty, GT, mktHourLen()); MKT.stats.sold += q.qty; MKT.stats.cargo = (MKT.stats.cargo || 0) + q.qty;
     return { ok: true, qty: q.qty, gold: q.gold, short: q.qty < qty }; }
-  const each = mktSellPrice(n, it); if (!MKT.on) return { ok: true, qty, gold: each * qty };
+  const each = mktSellPrice(n, it); if (SF.lotGold(it, qty, each) < 1) return { ok: false, reason: SF.lotLine(it) };   // GP-01: under a coin each, by the lot (src/pricing.js)
+  if (!MKT.on) return { ok: true, qty, gold: SF.lotGold(it, qty, each) };
+  if (SF.LOT_RATE[it.id] !== undefined && !(it.magic || it.charm)) { const s = mktShop(n), d = mktDef(n, it.id), k = SF.lotFor(it, qty, each, Math.floor(s.g || 0)), g = SF.lotGold(it, k, each);
+    if (k < 1 || g < 1) { MKT.stats.broke++; return { ok: false, reason: 'I cannot afford that. Come back when I have sold some.' }; }
+    s.g = Math.max(0, (s.g || 0) - g); if (d) s.s[it.id] = (s.s[it.id] ?? SIM.mktTarget(d.price, d.stack)) + k;   // as SIM.mktSell: onto the shelf of a keeper who sells it
+    MKT.stats.sold += k; return { ok: true, qty: k, gold: g, short: k < qty }; }
   const s = mktShop(n), d = mktDef(n, it.id) || { id: it.id, price: SF.PRICES[it.id] || 1, stack: !!SF.ITEMS[it.id].stack, untracked: true };
   const st = d.untracked ? s.s[it.id] : undefined, r = SIM.mktSell(s, d, qty, each, MKT.cfg); if (d.untracked) { if (st === undefined) delete s.s[it.id]; else s.s[it.id] = st; }   // only what the keeper sells is tracked
   if (!r.ok) { MKT.stats.broke++; return { ok: false, reason: 'I cannot afford that. Come back when I have sold some.' }; }
@@ -23062,7 +23080,7 @@ const PANELS = {
     else if (tab === 'orders') h += woRows(n);   // crafting work orders (SBX-3, src/workorders-ui.js)
     else if (tab === 'repair') h += mypRepairRows();   // paid repairs at a crafting keeper (SF.NPC_REPAIR; src/mynoc-people.js)
     else if (tab === 'buy') for (const id of oc && oc.stock ? oc.stock.map(r => r.itemDef) : stock) { const p = oc && oc.stock ? oc.stock.find(r => r.itemDef === id).price : mktPriceOf(n, id), left = oc && oc.stock ? (oc.stock.find(r => r.itemDef === id).left || '') : mktLeft(n, id), out = left === 'sold out'; const st = SF.ITEMS[id].stack; h += `<div class="row">${rowIcon({ id })}<span class="nm">${esc(SF.itemName({ id, qty: 1 }))}${SF.shopPoor(id) ? ' <span class="note">Poor, shop-made</span>' : ''}${left ? ` <span class="note">${left}</span>` : ''}</span><span class="v">${p} gp</span>${out ? '' : btn('buy', 'Buy', { id, n: 1 })}${st && !out ? btn('buy', '×10', { id, n: 10 }) : ''}</div>`; }   // v0.92: today's price and what is left (src/market.js); online the server's shelf (MP-04-01)
-    else for (const it of P.pack.items) { if (!SF.ITEMS[it.id].trade || it.id === 'gold' || SF.ITEMS[it.id].nosell || SF.ITEMS[it.id].deed || !SF.npcBuys(it.id)) continue; const p = oc && oc.offers ? oc.offers[it.sid] : mktSellPrice(n, it); if (p === undefined) continue; h += `<div class="row">${rowIcon(it)}<span class="nm">${esc(iname(it))}</span><span class="v">${p} gp ea</span>${btn('sell', 'Sell 1', { u: it.uid })}${it.qty > 1 ? btn('sell', 'All', { u: it.uid, all: 1 }) : ''}</div>`; }
+    else for (const it of P.pack.items) { if (!SF.ITEMS[it.id].trade || it.id === 'gold' || SF.ITEMS[it.id].nosell || SF.ITEMS[it.id].deed || !SF.npcBuys(it.id)) continue; const p = oc && oc.offers ? oc.offers[it.sid] : mktSellPrice(n, it); if (p === undefined) continue; h += `<div class="row">${rowIcon(it)}<span class="nm">${esc(iname(it))}</span>${SF.LOT_RATE[it.id] !== undefined && !(it.magic || it.charm) ? `<span class="v">${SF.lotGold(it, it.qty, p)} gp for ${it.qty}</span>${SF.lotGold(it, it.qty, p) >= 1 ? btn('sell', 'All', { u: it.uid, all: 1 }) : ''}` : `<span class="v">${p} gp ea</span>${btn('sell', 'Sell 1', { u: it.uid })}${it.qty > 1 ? btn('sell', 'All', { u: it.uid, all: 1 }) : ''}`}</div>`; }   // GP-01: a good under a coin each is sold by the lot
     return [n.name, h]; },
   trainer: () => trainerPanel(),
   log: () => ['Combat and system log', LOG.slice(-150).reverse().map(l => `<div style="color:${l.c};padding:2px 0">${esc(l.t)}</div>`).join('')],
@@ -23148,7 +23166,7 @@ const ACT = {
   statlock: d => { const k = d.k; if (!SF.STATS.KEYS.includes(k)) return; const cur = (P.statLocks || SF.STATS.newLocks())[k]; SF.STATS.setLock(P, k, SF.STATS.cycleLock(cur)); save(); eqChanged(); renderPanel(); },
   nrepair: d => { mypRepair(d); renderPanel(); },
   wotake: () => { woTake(); renderPanel(); }, wofill: d => { woFill(d); renderPanel(); },   // work orders (SBX-3, src/workorders-ui.js)
-  sell: d => { const it = findU(P.pack, d.u); if (!it) return; if (it.starter) return log('Merchants do not buy back starter gear.', '#ffb070'); if (SF.ITEMS[it.id].nosell) return log('Merchants will not buy that. Any banker cashes a bank note.', '#ffb070'); if (SF.ITEMS[it.id].deed) return log('Only the architect buys back a house deed (Oswin Marl, Mynoc).', '#ffb070'); if (!SF.npcBuys(it.id)) return log('Merchants will not buy that.', '#ffb070');   /* CRAFT-16a, as online */ /* as online (economy.ts sellPrice): no keeper buys a deed */ const want = d.all ? it.qty : 1, heavy = SF.EQ.payRefused(P, it, want, mktSellPrice(P.talkTo, it) * want); if (heavy) return log(heavy, '#ffb070');   /* QA 12-17 F3 ('refuse' policy only): before the market moves */ const q = mktSell(P.talkTo, it, want); if (!q.ok) { say(P.talkTo, q.reason); return log(q.reason, '#ffb070'); } const n = q.qty, g = q.gold; if (q.short) say(P.talkTo, 'That is all I can pay for today.'); it.qty -= n; if (it.qty <= 0) P.pack.items.splice(P.pack.items.indexOf(it), 1); P.pack.ver++; const paid = SF.EQ.payGold(P, g); if (paid.bank) log(SF.EQ.payNote(paid), '#ffe08a'); snd('loot.coin');   /* QA launch 2026-12-17 finding 3: never past the carrying limit (SF.PAYOUT_OVERFLOW, src/equipment.js) */ questEvent({ type: 'trade', op: 'sell' }); renderPanel(); },
+  sell: d => { const it = findU(P.pack, d.u); if (!it) return; if (it.starter) return log('Merchants do not buy back starter gear.', '#ffb070'); if (SF.ITEMS[it.id].nosell) return log('Merchants will not buy that. Any banker cashes a bank note.', '#ffb070'); if (SF.ITEMS[it.id].deed) return log('Only the architect buys back a house deed (Oswin Marl, Mynoc).', '#ffb070'); if (!SF.npcBuys(it.id)) return log('Merchants will not buy that.', '#ffb070');   /* CRAFT-16a, as online */ /* as online (economy.ts sellPrice): no keeper buys a deed */ const want = d.all ? it.qty : 1, heavy = SF.EQ.payRefused(P, it, want, SF.lotGold(it, want, mktSellPrice(P.talkTo, it))); if (heavy) return log(heavy, '#ffb070');   /* QA 12-17 F3 ('refuse' policy only): before the market moves */ const q = mktSell(P.talkTo, it, want); if (!q.ok) { say(P.talkTo, q.reason); return log(q.reason, '#ffb070'); } const n = q.qty, g = q.gold; if (q.short) say(P.talkTo, 'That is all I can pay for today.'); it.qty -= n; if (it.qty <= 0) P.pack.items.splice(P.pack.items.indexOf(it), 1); P.pack.ver++; const paid = SF.EQ.payGold(P, g); if (paid.bank) log(SF.EQ.payNote(paid), '#ffe08a'); snd('loot.coin');   /* QA launch 2026-12-17 finding 3: never past the carrying limit (SF.PAYOUT_OVERFLOW, src/equipment.js) */ questEvent({ type: 'trade', op: 'sell' }); renderPanel(); },
   train: d => { const n = P.talkTo; if (!n || dist(n, P) > 4 || !(SF.SK.TRAINERS[trainerRole(n)] || []).includes(d.k)) return log('Speak to a teacher of that skill.', '#ffb070');
     if (d.t !== undefined) TRUI[d.k] = +d.t;
     const free = P.freeLessons > 0, q = SF.SK.train(P, d.k, SF.count(P.pack, 'gold'), free, trainTo(d.k)); if (!q.ok) { say(n, q.reason); log(q.reason, '#ffb070'); return renderPanel(); }
@@ -30722,7 +30740,7 @@ if (typeof window !== 'undefined' && window.__GM) Object.assign(window.__GM, { i
   };
   return M;
 });
-const SF_RELEASE = {"build":"0.315","protocol":8,"rules":"29b22e2e4764d579e1100ee8b473b45134818f0c1d10b07f5f28d6eac61d6ca3"};
+const SF_RELEASE = {"build":"0.315","protocol":8,"rules":"e74e95a6d1fa78396d3da5218992d3432bf1b809a6ace5acfc035aaf76c68408"};
 /* ---------- online play (Server Foundation v1): accounts, the online roster and the alpha presence lobby ----------
    The title screen offers Play Offline (the single-player game, saved in this browser, exactly as before) and Play Online.
    Online talks to the Shardfall server on the same origin (server/; docs/server/). It never reads or writes the offline save
