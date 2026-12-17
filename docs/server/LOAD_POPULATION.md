@@ -149,3 +149,28 @@ Over the run: 1 775 saves confirmed, none unsaved; 34 deaths, 119 loots, 297 str
 Not run here: the 2 h and 24 h soaks. A cloud thread cannot hold a process that long. The 2 h soak runs from the
 `Soak (manual)` workflow (GitHub runners stop a job at 6 h). The 24 h soak needs a machine that stays up: the staging host
 (MP-09-01, the owner's choice) or a local PC, with the external target above.
+
+### Hosted staging, 2026-12-17 (PL-04)
+
+The staging realm (Fly `shared-cpu-1x`, 512 MB, Frankfurt, build 0.311, commit a91e82d4; database Supabase through its pooler),
+played from a GitHub runner (4 cores, AMD EPYC 9V74) by `.github/workflows/load-staging.yml`, launch mix, seed 1, 120 s a stage.
+Raw reports with every sample: [docs/launch/load/](../launch/load/).
+
+| Bots | Tick avg | p99 | Over 50 ms | Saves: deepest queue / oldest wait | Out | RSS | Login p95 | Fly CPU busy | Quota balance | Verdict |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| 25 | 3.6 ms | 14.3 ms | 0.16 % (4 / 2 429) | 9 / 3.2 s | 235 kB/s | 224 MB | 265 ms | 14 % | 4 621 → 3 601 in 2.5 min | pass |
+| 100 | 11.0 ms | 37.5 ms | 0.5 % (13 / 2 400) | 194 / 59.5 s | 1.7 MB/s | 233 MB | 474 ms | 31 % | 4 502 → 1 227 in 2 min | **fail**: saves |
+
+No disconnects, no world errors, no protocol errors, no failed saves, no items quarantined, nothing told unsaved at either size.
+
+- The tick holds 100 players inside the gates (avg < 15 ms, p99 < 40 ms, < 1 % over 50 ms), close to the p99 limit.
+- **Saves fall behind at 100.** The ordered save queue finished about 3.6 jobs a second (a job's p99 490 ms; database p99 45-54 ms
+  per query from Fly to the Supabase pooler), so it grew to 194 jobs and a change waited up to 59 s for its confirmation. Nothing
+  was lost, but a crash in that window would have lost up to a minute of play. Throughput of the save path against the hosted
+  database is the first thing to fix before 100 concurrent players.
+- **The shared CPU's burst credit drains.** Fly's baseline for a shared-cpu-1x is 6.25 %. The realm used about 8-10 % idle,
+  14 % with 25 bots and 31 % with 100; the quota balance fell about 400 a minute at 25 and about 1 600 a minute at 100, so 100
+  players would be throttled within about 3 minutes and 25 players within about 10-15 (not yet observed: throttling stayed 0 in
+  these short stages). A capacity claim needs a longer run and a performance CPU, or a larger shared one; that is the owner's call
+  (cost).
+

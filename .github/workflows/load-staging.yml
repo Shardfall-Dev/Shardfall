@@ -11,9 +11,6 @@
 name: Load test staging (PL-04)
 
 on:
-  push:   # TEMPORARY (first runs before merge; removed before the PR is merged)
-    branches: [claude/project-thread-86r2xq]
-    paths: ['.github/workflows/load-staging.yml', 'tests/server/load/**']
   workflow_dispatch:
     inputs:
       mode:
@@ -62,7 +59,7 @@ jobs:
       FLY_APP: ${{ vars.FLY_APP || 'anniabreen-test' }}
       FLY_ORG: ${{ vars.FLY_ORG || 'personal' }}
       MODE: ${{ inputs.mode || 'ramp' }}
-      STAGES: ${{ inputs.stages || '100' }}
+      STAGES: ${{ inputs.stages || '25,100' }}
       STAGE_SECONDS: ${{ inputs.stage_seconds || '120' }}
       BOTS: ${{ inputs.bots || '100' }}
       HOURS: ${{ inputs.hours || '1' }}
