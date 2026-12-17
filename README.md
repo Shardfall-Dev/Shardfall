@@ -218,6 +218,27 @@ Progress saves to the browser's local storage. If a save cannot be read, the sta
 
 The overworld mouths of all six dungeons are now Ludo 3D landmarks rendered through the envkit instead of the old procedural stub: a drowned chapel arch with its bell (Sunken Bell, inside its old ruined enclosure), the masked gatehouse (Liar's Keep), the timber-braced mine adit with its ore cart (Hollowdeep), the golden serpent's jaws (Gilt Maw), the weeping-angel mausoleum (Sorrowstone) and the black dragon-skull gate (Wyrmhold). Each stands behind its stair tile with a collider, so nothing about entering changes. Pieces `en_*` live in the existing kits (`PASS4` in `tools/envkit/kit_blender.py`, GLBs in `assets/art/ludo/dungeons/v4/`, 27 Ludo credits); placement is `DG_ENTRANCE` in `src/frontier.js` and `genBellSite` in `src/game.js`.
 
+## vNEXT — Weapons sit in the hand (re-rendered, the code shift removed)
+
+The weapons that floated beside the body (scimitar, sai, maul, staffs and others) had been rendered against the old Idle, Walk and Run animations. Every weapon sheet is re-rendered in Blender on both bodies against the current ones (`build_hero3d.py`, weapon jobs, `--force`), so the runtime shift (`src/weapon-grip.js`, `tools/art-pipeline/fit_weapon_grip.py`) is gone. Idle weapon frames off the hand are back to the longsword's level (about 12%, grips hidden behind the body).
+
+## vNEXT — Male trousers close at the knee
+
+Art only. A bare band showed at the knee of the male trousers: the hidden body core used for layer stacking has a wide band at the knee that stuck out through the trouser leg and cut a hole in it. The `legs` piece slot no longer uses the core as a holdout (`pieces.no_core_slots` in `hero3d_v1.json`, read by `build_hero3d.py`); every male leg piece was re-rendered. Before/after: `docs/art/knee/`.
+
+
+## vNEXT — Lunge clips stay inside the sprite cell
+
+Art only. `Thrust1h` and `Polearm` carried the body out of its 128 px cell in every outfit (mostly on the female body). The importer has a new `#stay` flag on a clip (`import_ludo_base.py`): the root keeps its first-frame ground position, the arms still lunge. Both clips use it on both bodies, and every outfit, helmet, shield and piece sheet was re-rendered (`build_hero3d.py --clips Thrust1h,Polearm --force`). Long polearm weapon sheets (spear, pike, lance, staves) still touch the cell edge because the weapon itself is longer than the cell; that needs a bigger cell and is left alone.
+
+
+## vNEXT — A real bow draw and release
+
+Art only. The archer now plays a proper Ludo-animated draw instead of the old single-pose Bow clip, on both bodies: notch, draw, hold, release, return, with the bow in the left hand (`hand: "L"` in `armor_sets_v1.json`, new `hand` key in `make_armor_set.py`). No limb is drawn in code.
+
+- Clip: three Ludo presets (`bow_notch_quaternius`, `bow_aim_neutral_quaternius`, `bow_shoot_quaternius`, 1.5 credits) in `assets/art/ludo/hero-male-clips/v1.3.0`, played in order by `import_ludo_base.py` (`+` joins files, `file@a:b` keeps seconds a to b). The female body reuses them (same skeleton).
+- Re-rendered with `build_hero3d.py --clips Bow --force` on the owner's PC: every outfit, helmet, shield, piece and the bow weapons, both bodies. Before/after: `docs/art/bow/`.
+
 ## vNEXT — Painted paper doll in game; the creator preview follows hair and skin
 
 - **Creator preview:** the small world figure in character creation now follows your hair colour, a bald head and your skin tone (it used to draw one fixed figure with only the shirt tinted). Your own figure in the world gets the same hair, bald and skin look. The 3D sheets have one hairstyle and no beards, so other hairstyles and beards are not in the world figures yet (the creator says so); they need hair and beard renders in Blender on the owner's PC.

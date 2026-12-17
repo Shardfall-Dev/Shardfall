@@ -84,7 +84,7 @@ def jobs_for(C, o, body):
 def render_config(C, o, body, job, layer, clips):
     cfg = dict(C['render']); W = o['work']
     if layer == 'piece':
-        P = C['pieces']; cfg.update(P.get('render') or {}); cfg['layers'] = [{'id': 'body'}, {'id': 'core'}] + [{'id': sl, 'slot': sl, 'holdout': ['core']} for sl in piece_slots(C, job)]
+        P = C['pieces']; cfg.update(P.get('render') or {}); cfg['layers'] = [{'id': 'body'}, {'id': 'core'}] + [{'id': sl, 'slot': sl, 'holdout': [] if sl in P.get('no_core_slots', []) else ['core']} for sl in piece_slots(C, job)]
     else: cfg['layers'] = [{'id': 'body'}, {'id': 'outfit', 'slot': 'outfit', 'z': 5, 'holdout': []}] if layer == 'outfit' else \
                     [{'id': 'body'}, {'id': 'head', 'slot': 'head', 'z': 18, 'holdout': ['body']}] if layer == 'helm' else \
                     [{'id': 'body'}, {'id': 'shield', 'slot': 'shield', 'z': 14, 'holdout': ['body']}] if layer == 'shield' else \
