@@ -87,6 +87,7 @@ jobs:
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
           SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
           CF_ORIGIN_SECRET: ${{ secrets.CF_ORIGIN_SECRET }}
+          METRICS_TOKEN: ${{ secrets.METRICS_TOKEN }}   # optional repository secret; realm-watch.yml reads it too
           ALLOWED_ORIGINS: ${{ vars.ALLOWED_ORIGINS }}
           GM_PASSWORD_HASH: ${{ secrets.GM_PASSWORD_HASH }}
           GM_ACCOUNT_IDS: ${{ secrets.GM_ACCOUNT_IDS }}

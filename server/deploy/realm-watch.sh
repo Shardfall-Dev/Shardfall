@@ -4,6 +4,7 @@
 set -uo pipefail
 RUN_URL="${GITHUB_SERVER_URL:-https://github.com}/${GH_REPO:-}/actions/runs/${GITHUB_RUN_ID:-0}"
 gh label create realm-alert --color B60205 --description "Hosted realm unwell (realm-watch.yml)" >/dev/null 2>&1 || true
+gh label create suspicion-alert --color D93F0B --description "Suspicious-activity flags raised on a realm (realm-watch.yml)" >/dev/null 2>&1 || true
 
 notify() {  # text
   [ -n "${OPS_ALERT_WEBHOOK:-}" ] || return 0
@@ -40,6 +41,39 @@ for entry in "${realms[@]}"; do
     line="$line, cpu balance ${bal:-?}, throttle ${thr:-?}, memory free ${avail:-?}"
     if [ -n "$thr" ] && awk "BEGIN{exit !($thr > 0)}"; then problems+=("Fly is throttling the CPU (quota balance ${bal:-?}): the world tick slows down. See docs/launch/RISK_REGISTER.md LR-01."); fi
     if [ -n "$avail" ] && awk "BEGIN{exit !($avail < 0.10)}"; then problems+=("memory nearly full: $(awk "BEGIN{printf \"%.0f\", $avail*100}") % free"); fi
+  fi
+  if [ -n "${METRICS_TOKEN:-}" ]; then
+    : > /tmp/m; mcode=$(curl -sS -m 10 -o /tmp/m -w '%{http_code}' -H "Authorization: Bearer $METRICS_TOKEN" "$url/api/metrics" 2>/dev/null) || mcode=000
+    if [ "$mcode" = 200 ]; then
+      m="$(cat /tmp/m)"
+      dup=$(echo "$m" | jq -r '.integrity.dupIds // 0'); quar=$(echo "$m" | jq -r '.integrity.quarantined // 0')
+      sq=$(echo "$m" | jq -r '.saveQueue.oldestAgeMs // 0')
+      line="$line, save queue oldest ${sq} ms, quarantined $quar, dup ids $dup"
+      [ "$dup" != 0 ] && problems+=("duplicate item ids reissued since start: $dup (docs/server/ITEM_INTEGRITY.md)")
+      awk "BEGIN{exit !($sq > 30000)}" && problems+=("oldest unsaved change is $((sq/1000)) s old (save queue backed up)")
+      if echo "$m" | jq -e '.suspicion' >/dev/null 2>&1; then   # PL-03-06 (docs/server/SUSPICIOUS_ACTIVITY.md); counts only
+        flags=$(echo "$m" | jq -r '.suspicion.flags // 0'); secret=$(echo "$m" | jq -r '.suspicion.secretThresholds')
+        sig=$(echo "$m" | jq -r '[.suspicion.bySignal // {} | to_entries[] | select(.value > 0) | "\(.key) \(.value)"] | join(", ")')
+        line="$line, suspicion flags $flags${sig:+ ($sig)}"
+        case "$name" in *-test) ;; *) [ "$secret" = true ] || problems+=("suspicious-activity limits are the public defaults: set the Fly secret SUSPICION_THRESHOLDS");; esac
+        stitle="Suspicious activity: $name"
+        sopen=$(gh issue list --label suspicion-alert --state open --json number,title --jq ".[] | select(.title | startswith(\"$stitle \")) | \"\(.number) \(.title)\"" 2>/dev/null | head -1)
+        snum="${sopen%% *}"; sprev=$(echo "$sopen" | sed -n 's/.*(\([0-9]*\) flags)$/\1/p')
+        if [ "$flags" -gt 0 ] 2>/dev/null; then
+          if [ -z "$sopen" ]; then
+            gh issue create --label suspicion-alert --title "$stitle ($flags flags)" --body "Flags since the realm started: $flags${sig:+ ($sig)}. Review them in the GM panel (Suspicious activity); counts only here, nothing about a player. Close this issue once reviewed. Run: $RUN_URL" >/dev/null \
+              && notify "🟠 $stitle: $flags flags${sig:+ ($sig)}. Review in the GM panel."$'\n'"$RUN_URL"
+          elif [ "$flags" != "$sprev" ]; then
+            gh issue edit "$snum" --title "$stitle ($flags flags)" >/dev/null
+            if [ "$flags" -gt "${sprev:-0}" ] 2>/dev/null; then
+              gh issue comment "$snum" --body "Now $flags flags${sig:+ ($sig)}. Run: $RUN_URL" >/dev/null && notify "🟠 $stitle: now $flags flags${sig:+ ($sig)}"
+            fi
+          fi
+        fi
+      fi
+    else
+      line="$line, metrics $mcode"
+    fi
   fi
   echo "$line"
   title="Realm alert: $name"

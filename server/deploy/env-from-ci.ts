@@ -5,6 +5,8 @@
    stdout: the secrets in `fly secrets import` form. <check-file>: the same as a dotenv file for check-env.ts.
    SESSION_ENCRYPTION_KEY and METRICS_TOKEN are made here once (random) and never replaced: when the app already holds one,
    it is left alone, and the check file gets a throwaway stand-in so the server's own config check can still run.
+   Exception: a METRICS_TOKEN given in the GitHub secrets (one repository secret, so the realm watch can read /api/metrics
+   with the same value) is used and replaces the one on Fly.
    DATABASE_SSL follows DATABASE_CA_CERT: verify with the certificate, no-verify (still encrypted) without it.
    Prints names only on stderr, never values. */
 import crypto = require('node:crypto');
@@ -23,6 +25,8 @@ vars.DATABASE_SSL = vars.DATABASE_CA_CERT ? 'verify' : 'no-verify';
 const made: string[] = [];
 const check: Record<string, string> = { ...vars };
 for (const [k, gen] of [['SESSION_ENCRYPTION_KEY', () => crypto.randomBytes(32).toString('base64')], ['METRICS_TOKEN', () => crypto.randomBytes(24).toString('hex')]] as const) {
+  const given = k === 'METRICS_TOKEN' ? (process.env.METRICS_TOKEN || '').trim() : '';
+  if (given) { vars[k] = check[k] = given; continue; }   // from GitHub (realm watch reads the same secret)
   if (have.has(k)) { check[k] = gen(); continue; }   // stand-in for the check only; the app keeps its own
   vars[k] = check[k] = gen(); made.push(k);
 }
