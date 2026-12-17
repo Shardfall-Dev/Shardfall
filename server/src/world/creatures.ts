@@ -152,7 +152,7 @@ export interface Creature {
   kind: 'creature'; nid: number; id: string; realmId: string; type: string; sp: Spawner; d: Species;
   s: { x: number; y: number; sect: number }; home: { x: number; y: number };
   hp: number; max: number; speed: number; changed: boolean; cell: number; slot: number;
-  state: CreatureState; act: string; target: number; threat: number; fleeUntil: number; fleeT0: number; preyTired: number;
+  state: CreatureState; act: string; target: number; threat: number; fleeUntil: number; fleeT0: number; preyTired: number; fleeSide?: number; fleeSideT?: number;
   crowd?: MV.CrowdState;   // crowd steering (townsfolk.ts crowdDir), never saved
   chaseNav?: { clear: boolean; clearAt: number; path: number[][] | null; wi: number; gx: number; gy: number; planAt: number; failT: number; seenAt: number; sp: { t: number; x: number; y: number } | null; stalls?: number };   // game.js monChaseStep (never saved)
   wx: number; wy: number; wt: number; wStuck: number; thinkAt: number; leader: Creature | null; seenAt: number; why: string;
@@ -680,6 +680,7 @@ export class Population {
       }
       case 'tele': {
         const p = this.quarry(c.target); if (p && c.mode !== 'aoe') this.face(c, p.s.x, p.s.y);
+        if (p && c.mode === 'melee' && this.wild(c.target) && Math.hypot(p.s.x - c.s.x, p.s.y - c.s.y) > (d.reach || 1.2) * .6) { this.stepTo(c, p.s.x, p.s.y, d.speed * 1.25); this.face(c, p.s.x, p.s.y); }   // 2026-12-17 (game.js aiMon 'tele'): a pounce, a creature keeps after fleeing creature prey through its wind-up (prey that turns along a river no longer waits pinned for the blow)
         if (c.mode === 'r2' && d.ranged2) {   // the bolt flies to where it was aimed; it lands later (bolts) and hits only a target still there
           if (this.t - c.st < d.ranged2.tele) break;
           c.state = 'rec'; c.st = this.t; c.act = 'striking'; c.mode = 'melee'; c.r2At = this.t + BOLT_EVERY; this.stats.bolts++;
@@ -722,7 +723,10 @@ export class Population {
           const since = this.t - c.fleeT0, fresh = !(c.preyTired > this.t); if (!fresh || since >= MV.PREY.burstT) c.preyTired = this.t + MV.PREY.rest;
           fs = MV.preyFlee(d.speed, since, fresh, c.hp < c.max * .5);
         }
-        this.stepTo(c, p.s.x, p.s.y, fs, true);
+        const ax = c.s.x - p.s.x, ay = c.s.y - p.s.y, al = Math.hypot(ax, ay);   // 2026-12-17 (game.js aiMon 'flee'): at a river or a wall it turns along it, or darts past out of a corner (shared/movement.js fleeWay)
+        const w = al > .05 ? MV.fleeWay(ax / al, ay / al, (ox, oy) => this.foot(c, c.s.x + ox, c.s.y + oy), (c.fleeSideT || 0) > this.t ? c.fleeSide || 0 : 0) : null;
+        if (w && w[2]) { c.fleeSide = w[2]; c.fleeSideT = this.t + MV.FLEE.hold; }
+        if (w) this.stepTo(c, c.s.x - w[0] * 10, c.s.y - w[1] * 10, fs, true); else this.stepTo(c, p.s.x, p.s.y, fs, true);
         if (Math.hypot(c.s.x - x0, c.s.y - y0) < .01) this.stepTo(c, c.home.x, c.home.y, Math.min(d.speed, fs * 1.1));     // cornered: break for home
         c.act = 'fleeing'; break;
       }
