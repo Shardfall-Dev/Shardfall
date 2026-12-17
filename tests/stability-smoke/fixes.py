@@ -170,13 +170,14 @@ with sync_playwright() as p:
   ctx = b.new_context(viewport={'width': 1280, 'height': 720}); errs = []
   pg = new_page(ctx, errs); J(pg, 'localStorage.clear()'); pg.reload(); pg.wait_for_selector('[data-c=new]'); make(pg, 'Dram')
   DRINK = """() => { const S = __SF, P = S.P, SF = S.SF; SF.addItem(P.pack, SF.newItem('draught', 5)); P.hp = 5; P.hotbar[0] = { k: 'item', id: 'draught' }; P.hbPage = 0; const n0 = SF.count(P.pack, 'draught'); S.useSlot(0); return { n0, n: SF.count(P.pack, 'draught'), left: (P.cd && P.cd.heal || 0) - S.GT, gap: (P.consumeGap || 0) - S.GT }; }"""
-  TRY = """() => { const S = __SF, P = S.P, SF = S.SF; P.hp = 5; P.hotbar[0] = { k: 'item', id: 'draught' }; P.hbPage = 0; const n0 = SF.count(P.pack, 'draught'); S.useSlot(0); return { drank: SF.count(P.pack, 'draught') < n0, left: Math.round(((P.cd && P.cd.heal) || 0) - S.GT), gap: Math.round(((P.consumeGap || 0) - S.GT) * 10) / 10 }; }"""
+  TRY = """() => { const S = __SF, P = S.P, SF = S.SF; P.hp = 5; P.hotbar[0] = { k: 'item', id: 'draught' }; P.hbPage = 0; const n0 = SF.count(P.pack, 'draught'); S.useSlot(0); return { drank: SF.count(P.pack, 'draught') < n0, left: Math.round(((P.cd && P.cd.heal) || 0) - S.GT), gap: Math.round(((P.consumeGap || 0) - S.GT) * 10) / 10, due: (P.cd && P.cd.heal) || 0, gt: S.GT }; }"""
   J(pg, RUN, 12); r = J(pg, DRINK); check(r['n'] == r['n0'] - 1 and abs(r['left'] - 16) < 1e-6, 'a healing draught is drunk and starts its 16 s cooldown', r)
   J(pg, RUN, 4)   # the autosave (every 15 s of game time) falls inside these 4 s; nothing calls save() by hand
-  st = (json.loads(J(pg, f"() => localStorage.getItem('{KEY}')"))['char'].get('consumeCd') or {}).get('heal')
+  sv = json.loads(J(pg, f"() => localStorage.getItem('{KEY}')")); st = (sv['char'].get('consumeCd') or {}).get('heal'); sgt = sv.get('gt') or 0
   check(st is not None and 12 <= st < 16, 'the autosave wrote the draught cooldown as seconds left', st)
-  # a reload runs a few real-time frames before the checks, so the seconds left are read with a small allowance below the saved value
-  cont(pg); r = J(pg, TRY); check(not r['drank'] and st is not None and st - 4 <= r['left'] <= st + .5, 'after an autosave and reload, a second draught is refused with the seconds that were left', [r, st])
+  # the reload restores the game clock to the save's (gt), so the cooldown must end exactly the saved seconds after it, however many
+  # real-time frames the page ran before this check (a slow runner ran 4 s of them: judged by frames, the check failed by timing)
+  cont(pg); r = J(pg, TRY); check(not r['drank'] and st is not None and r['gt'] >= sgt and abs(r['due'] - sgt - st) < .02 and r['due'] > r['gt'], 'after an autosave and reload, a second draught is refused with the seconds that were left', [r, st, sgt])
   J(pg, '__SF.save()'); st = json.loads(J(pg, f"() => localStorage.getItem('{KEY}')"))['char']['consumeCd'].get('heal')
   cont(pg); r = J(pg, TRY); check(not r['drank'] and st - 4 <= r['left'] <= st + .5, 'after a manual save and reload, the same cooldown keeps counting down', [r, st])
   # exact expiry, stepped inside one call so no real-time frame slips in
