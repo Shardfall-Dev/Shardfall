@@ -123,7 +123,9 @@ test('journey: a party delves Liar’s Keep to the False King, loots him, climbs
     const c = cs[0]; mark(c); const hp0 = c.hp; const spot = COL.nearestStand(W, c.s.x + 1.1, c.s.y, 4)!; assert.ok(spot);
     who.forEach((a, i) => { const s = COL.nearestStand(W, spot.x + i * .4, spot.y, 3) || spot; moveTo(w, a, s.x, s.y); full(a); });
     for (const a of who) { assert.equal(w.setWar(a.characterId, true), null); assert.equal(w.target(a.characterId, c.nid), null); }
-    const before = poolUnits(), had = new Set(w.remains.values()); let steps = 0; while (!c.dead && steps++ < 20 * 90) { w.step(); if (steps % 40 === 0) for (const a of party) if (!a.ghost && a.hp < SF.maxHp(a.ch) * .5) full(a); }
+    const before = poolUnits(), had = new Set(w.remains.values()); let steps = 0; while (!c.dead && steps++ < 20 * 90) { w.step(); if (steps % 40 === 0) { for (const a of party) if (!a.ghost && a.hp < SF.maxHp(a.ch) * .5) full(a);
+      /* the walk is not simulated: a creature that wandered off while idle gets the fighters set down beside it again */
+      if (!c.dead && who.some(a => Math.hypot(a.s.x - c.s.x, a.s.y - c.s.y) > 2.5)) { const sp = COL.nearestStand(W, c.s.x + 1.1, c.s.y, 4); if (sp) who.forEach((a, i) => { const s = COL.nearestStand(W, sp.x + i * .4, sp.y, 3) || sp; moveTo(w, a, s.x, s.y); }); } } }
     for (const a of who) w.setWar(a.characterId, false);
     assert.ok(c.dead, `${c.type} falls (hp ${hp0} → ${c.hp}): ${party.map(a => a.hp).join(',')}`); assert.ok(party.every(a => !a.ghost), 'nobody fell');
     assert.deepEqual(sorted(poolUnits()), sorted(before), 'a kill takes nothing from the party');
@@ -145,7 +147,7 @@ test('journey: a party delves Liar’s Keep to the False King, loots him, climbs
       assert.equal(w.openRemains(a.characterId, r.nid), 'A Greenhand made that kill; only they may loot it.');
       if (r.cont.items.length) assert.equal(w.item(a.characterId, { op: 'takeall', from: r.nid }), 'A Greenhand made that kill; only they may loot it.');
       assert.deepEqual(units([a]), b, 'a refusal moves nothing'); }
-    moveTo(w, cy, r.s.x, r.s.y + .5); assert.equal(w.openRemains(cy.characterId, r.nid), null); const before = units([cy]), body = unitsOn(r.cont.items);
+    const bs = COL.nearestStand(W, r.s.x, r.s.y + .5, 3) || { x: r.s.x, y: r.s.y + .5 }; moveTo(w, cy, bs.x, bs.y); assert.equal(w.openRemains(cy.characterId, r.nid), null); const before = units([cy]), body = unitsOn(r.cont.items);
     if (r.cont.items.length) { assert.equal(w.item(cy.characterId, { op: 'takeall', from: r.nid }), null); assert.deepEqual(sorted(units([cy])), sorted(sum(before, body))); }
     assert.ok(canWalk(w, cy));
   });

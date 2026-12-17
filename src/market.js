@@ -90,7 +90,7 @@ function mktBuy(n, id, qty, gold) {
    goes into the rate, before SF.sellPrice rounds, so cheap raw goods (ore, fish, logs) still show the gap */
 function mktSellPrice(n, it) { const w = mktWant(n, it.id); if (w) return MKT_TT.cargoEach(SF.PRICES[it.id], w, MKT_TT.demandOf(MKT.demand, mktTownOf(n), it.id, GT, mktHourLen()));   // a trade good where it is wanted
   const base = SF.sellPrice(it, mypSellRate(n.role, it.id) * (MKT.on ? mktTownMul(mktTownOf(n), it.id) : 1)); if (!MKT.on) return base; const d = mktDef(n, it.id); if (!d) return base;
-  return Math.max(1, Math.floor(base * SIM.mktSellMul(mktShop(n), d, MKT.cfg))); }
+  return SF.capBuyback(it.id, Math.max(1, Math.floor(base * SIM.mktSellMul(mktShop(n), d, MKT.cfg))), it); }   // CRAFT-16a: never over the buy-back cap (src/pricing.js)
 /* selling: how many the keeper takes (its purse limits it) */
 function mktSell(n, it, qty) {
   const w = mktWant(n, it.id);

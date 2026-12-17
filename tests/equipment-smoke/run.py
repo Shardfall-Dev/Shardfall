@@ -188,8 +188,8 @@ with sync_playwright() as p:
     check(all(s in tl['subs'] for s in ['Cloth', 'Leather', 'Studded leather', 'Bone']) and tl['mats'] == 8 and tl['secs'] == 10, 'workbench Armor: tailoring families; studded asks for a hide and a stud metal', tl)
     J(pg, "__SF.ACT.close()")
     # vendor sells pieces, never dragon armor; a bought piece is a proper instance
-    sh = J(pg, "(() => { const S = __SF; const all = Object.values(S.SHOPS || {}).flat(); return { plate: all.includes('plate_chest'), dragon: all.some(id => /dragon/.test(id)), legacy: all.some(id => ['plate', 'chain', 'leather', 'clothvest'].includes(id)) }; })()")
-    check(sh.get('plate') and not sh.get('dragon') and not sh.get('legacy'), 'vendors sell pieces, no dragon scale, no old suits', sh)
+    sh = J(pg, "(() => { const S = __SF; const all = Object.values(S.SHOPS || {}).flat(); return { plate: all.includes('plate_chest'), mail: all.includes('ringmail_tunic'), dragon: all.some(id => /dragon/.test(id)), legacy: all.some(id => ['plate', 'chain', 'leather', 'clothvest'].includes(id)) }; })()")
+    check(sh.get('mail') and not sh.get('plate') and not sh.get('dragon') and not sh.get('legacy'), 'vendors sell pieces (CRAFT-16a: mail, never plate), no dragon scale, no old suits', sh)
     # save and reload: equipment persists, penalties apply once
     J(pg, "__SF.save()"); before = J(pg, EQS); stam_cap = J(pg, "__SF.SF.maxStam(__SF.P)")
     pg.reload(); pg.wait_for_timeout(600); pg.click('[data-c=cont]'); pg.wait_for_timeout(900)

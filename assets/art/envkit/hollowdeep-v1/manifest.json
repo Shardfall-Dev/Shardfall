@@ -3,6 +3,14 @@
   "hollowdeep": "assets/art/envkit/hollowdeep-v1/atlas_hollowdeep.png"
  },
  "colliders": {
+  "en_hollow": [
+   [
+    -3.1,
+    -3.0,
+    3.1,
+    3.0
+   ]
+  ],
   "hd_beam_fallen": [
    [
     -0.6,
@@ -192,6 +200,7 @@
  },
  "contract": "ENV_SPR [atlas, sx, sy, w, h, pivotX, pivotY]; pivot = the game point (tile corner or prop foot) in sprite pixels",
  "kinds": {
+  "en_hollow": "prop",
   "ground_hd_floor_1": "ground",
   "ground_hd_floor_2": "ground",
   "ground_hd_floor_3": "ground",
@@ -239,10 +248,19 @@
   "hd_vein_c": "assets/art/envkit/hollowdeep-v1/masks/hd_vein_c_r.png"
  },
  "sprites": {
+  "en_hollow": [
+   "hollowdeep",
+   2,
+   2,
+   413,
+   289,
+   137,
+   222
+  ],
   "ground_hd_floor_1": [
    "hollowdeep",
-   901,
-   113,
+   399,
+   377,
    64,
    32,
    32,
@@ -250,8 +268,8 @@
   ],
   "ground_hd_floor_2": [
    "hollowdeep",
-   2,
-   180,
+   465,
+   377,
    64,
    32,
    32,
@@ -259,8 +277,8 @@
   ],
   "ground_hd_floor_3": [
    "hollowdeep",
-   68,
-   180,
+   531,
+   377,
    64,
    32,
    32,
@@ -268,8 +286,8 @@
   ],
   "ground_hd_floor_4": [
    "hollowdeep",
-   134,
-   180,
+   597,
+   377,
    64,
    32,
    32,
@@ -277,8 +295,8 @@
   ],
   "ground_hd_floor_wet_1": [
    "hollowdeep",
-   200,
-   180,
+   663,
+   377,
    64,
    32,
    32,
@@ -286,8 +304,8 @@
   ],
   "ground_hd_floor_wet_2": [
    "hollowdeep",
-   266,
-   180,
+   729,
+   377,
    64,
    32,
    32,
@@ -295,8 +313,8 @@
   ],
   "ground_hd_floor_wet_3": [
    "hollowdeep",
-   332,
-   180,
+   795,
+   377,
    64,
    32,
    32,
@@ -304,8 +322,8 @@
   ],
   "ground_hd_floor_wet_4": [
    "hollowdeep",
-   398,
-   180,
+   861,
+   377,
    64,
    32,
    32,
@@ -313,8 +331,8 @@
   ],
   "hd_beam_fallen": [
    "hollowdeep",
-   657,
-   113,
+   155,
+   377,
    74,
    48,
    22,
@@ -322,8 +340,8 @@
   ],
   "hd_bones": [
    "hollowdeep",
-   710,
-   180,
+   200,
+   436,
    39,
    18,
    24,
@@ -331,8 +349,8 @@
   ],
   "hd_cage": [
    "hollowdeep",
-   539,
    2,
+   293,
    111,
    82,
    30,
@@ -340,8 +358,8 @@
   ],
   "hd_cart": [
    "hollowdeep",
-   504,
-   113,
+   2,
+   377,
    88,
    57,
    29,
@@ -349,8 +367,8 @@
   ],
   "hd_cart_tipped": [
    "hollowdeep",
-   92,
-   113,
+   569,
+   293,
    91,
    64,
    44,
@@ -358,8 +376,8 @@
   ],
   "hd_crates": [
    "hollowdeep",
-   430,
-   113,
+   907,
+   293,
    72,
    58,
    27,
@@ -367,8 +385,8 @@
   ],
   "hd_crusher": [
    "hollowdeep",
-   652,
-   2,
+   115,
+   293,
    107,
    80,
    37,
@@ -376,8 +394,8 @@
   ],
   "hd_crystals": [
    "hollowdeep",
-   594,
-   113,
+   92,
+   377,
    61,
    55,
    19,
@@ -385,17 +403,17 @@
   ],
   "hd_forge": [
    "hollowdeep",
-   761,
-   2,
-   94,
+   224,
+   293,
+   95,
    79,
-   31,
+   32,
    64
   ],
   "hd_fungus_a": [
    "hollowdeep",
-   733,
-   113,
+   231,
+   377,
    52,
    36,
    19,
@@ -403,8 +421,8 @@
   ],
   "hd_fungus_b": [
    "hollowdeep",
-   847,
-   113,
+   345,
+   377,
    52,
    34,
    23,
@@ -412,7 +430,7 @@
   ],
   "hd_lantern": [
    "hollowdeep",
-   445,
+   860,
    2,
    92,
    86,
@@ -421,8 +439,8 @@
   ],
   "hd_miner_remains": [
    "hollowdeep",
-   464,
-   180,
+   2,
+   436,
    54,
    29,
    21,
@@ -430,17 +448,17 @@
   ],
   "hd_ore_pile": [
    "hollowdeep",
-   520,
-   180,
-   46,
-   29,
-   22,
-   17
+   927,
+   377,
+   47,
+   30,
+   23,
+   18
   ],
   "hd_pick_rack": [
    "hollowdeep",
-   857,
-   2,
+   321,
+   293,
    84,
    67,
    22,
@@ -448,8 +466,8 @@
   ],
   "hd_puddle": [
    "hollowdeep",
-   673,
-   180,
+   163,
+   436,
    35,
    19,
    19,
@@ -457,8 +475,8 @@
   ],
   "hd_rails_x": [
    "hollowdeep",
-   568,
-   180,
+   58,
+   436,
    50,
    28,
    25,
@@ -466,8 +484,8 @@
   ],
   "hd_rails_y": [
    "hollowdeep",
-   620,
-   180,
+   110,
+   436,
    51,
    28,
    25,
@@ -475,8 +493,8 @@
   ],
   "hd_spoil": [
    "hollowdeep",
-   787,
-   113,
+   285,
+   377,
    58,
    36,
    24,
@@ -484,8 +502,8 @@
   ],
   "hd_stalagmites": [
    "hollowdeep",
-   943,
-   2,
+   407,
+   293,
    70,
    66,
    25,
@@ -493,7 +511,7 @@
   ],
   "hd_support": [
    "hollowdeep",
-   278,
+   693,
    2,
    67,
    92,
@@ -502,7 +520,7 @@
   ],
   "hd_timber_set": [
    "hollowdeep",
-   2,
+   417,
    2,
    136,
    109,
@@ -511,7 +529,7 @@
   ],
   "hd_timber_set_y": [
    "hollowdeep",
-   140,
+   555,
    2,
    136,
    109,
@@ -520,8 +538,8 @@
   ],
   "hd_vein_a": [
    "hollowdeep",
-   185,
-   113,
+   662,
+   293,
    80,
    64,
    28,
@@ -529,8 +547,8 @@
   ],
   "hd_vein_b": [
    "hollowdeep",
-   267,
-   113,
+   744,
+   293,
    79,
    64,
    27,
@@ -538,8 +556,8 @@
   ],
   "hd_vein_c": [
    "hollowdeep",
-   2,
-   113,
+   479,
+   293,
    88,
    65,
    31,
@@ -547,8 +565,8 @@
   ],
   "hd_vein_spent": [
    "hollowdeep",
-   348,
-   113,
+   825,
+   293,
    80,
    64,
    28,
@@ -556,7 +574,7 @@
   ],
   "hd_winch": [
    "hollowdeep",
-   347,
+   762,
    2,
    96,
    89,

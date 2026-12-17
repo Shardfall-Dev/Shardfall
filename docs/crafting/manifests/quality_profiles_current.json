@@ -44,6 +44,10 @@
     "recipes": 41,
     "quality": 41
    },
+   "cloth": {
+    "recipes": 4,
+    "quality": 4
+   },
    "clothing": {
     "recipes": 8,
     "quality": 8
@@ -57,8 +61,8 @@
     "quality": 8
    },
    "furniture": {
-    "recipes": 76,
-    "quality": 76
+    "recipes": 78,
+    "quality": 78
    },
    "hide": {
     "recipes": 1,
@@ -92,9 +96,13 @@
     "recipes": 5,
     "quality": 5
    },
+   "timber": {
+    "recipes": 1,
+    "quality": 1
+   },
    "tool": {
-    "recipes": 17,
-    "quality": 17
+    "recipes": 19,
+    "quality": 19
    },
    "weapon": {
     "recipes": 45,

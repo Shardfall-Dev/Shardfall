@@ -1,8 +1,8 @@
 {
  "format": 1,
- "build": "0.311",
- "world": "9b5db30f",
- "groundSha256": "99b6064c8d8c15a6bb5dc1960a02c7b8750dafbe2d4280ded4adda3fa00c7e57",
+ "build": "0.313",
+ "world": "3b744084",
+ "groundSha256": "34b711395f8ade86168d0bac4f6323c412fc84f4c198faa8e27e3d264e18171e",
  "sightBlock": [
   3,
   7,
@@ -2407,6 +2407,10 @@
     "meat": [
      1,
      2
+    ],
+    "feather": [
+     10,
+     20
     ]
    },
    "f": "harpies",
@@ -3665,6 +3669,10 @@
     "sinew": [
      1,
      1
+    ],
+    "wool": [
+     2,
+     3
     ]
    },
    "f": "wildlife",
@@ -4289,6 +4297,10 @@
     "meat": [
      1,
      1
+    ],
+    "feather": [
+     10,
+     20
     ]
    },
    "f": "harpies",

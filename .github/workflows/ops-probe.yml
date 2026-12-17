@@ -1,0 +1,94 @@
+# Launch masterplan PL-01 / PL-02 (docs/launch/LAUNCH_TRACKER.md): a read-only look at a hosted realm, from GitHub, because the
+# cloud sandbox cannot reach fly.dev. Manual only. Prints aggregates, never secrets, and uploads a report artifact.
+#  - probe: the Fly app and Machine (size, state, image), /api/health, /api/ready and /api/metrics read inside the Machine,
+#           Fly's own CPU and memory metrics for the last 24 h (shared CPUs run on a 6.25 % baseline with a burst balance),
+#           and npm run db:status against the realm's database
+#  - drill: npm run db:drill against the realm's database: a one-snapshot backup, restored into an empty PostgreSQL on the
+#           runner and compared table by table with its manifest (docs/server/BACKUPS.md). Only the manifest is uploaded.
+# Production is allowed but its environment asks the owner to approve every run.
+name: Ops probe and restore drill
+
+on:
+  workflow_dispatch:
+    inputs:
+      target:
+        description: Realm
+        type: choice
+        options: [staging, production]
+        default: staging
+      job:
+        description: What to run
+        type: choice
+        options: [probe, drill, both]
+        default: both
+
+permissions:
+  contents: read
+
+jobs:
+  ops:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    environment: ${{ inputs.target || 'staging' }}
+    env:
+      TARGET: ${{ inputs.target || 'staging' }}
+      JOB: ${{ inputs.job || 'both' }}
+      PG_MAJOR: ${{ vars.PG_MAJOR || '17' }}
+    services:
+      scratch:
+        image: mirror.gcr.io/library/postgres:17
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports: ['5432:5432']
+        options: --health-cmd pg_isready --health-interval 5s --health-retries 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci --no-audit --no-fund
+      - uses: superfly/flyctl-actions/setup-flyctl@master
+      - name: PostgreSQL client
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq postgresql-common >/dev/null
+          sudo /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y >/dev/null
+          sudo apt-get install -y -qq "postgresql-client-$PG_MAJOR" >/dev/null
+      - name: Probe the Fly app and the realm
+        if: env.JOB != 'drill'
+        env:
+          FLY_API_TOKEN: ${{ secrets.FLY_API_TOKEN }}
+          FLY_APP: ${{ vars.FLY_APP }}
+          FLY_ORG: ${{ vars.FLY_ORG }}
+        run: server/deploy/ops-probe.sh probe reports
+      - name: Database status
+        if: env.JOB != 'drill'
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          DATABASE_SSL: ${{ vars.DATABASE_SSL || (secrets.DATABASE_CA_CERT != '' && 'verify' || 'no-verify') }}
+          DATABASE_CA_CERT: ${{ secrets.DATABASE_CA_CERT }}
+        run: |
+          if [ -n "$DATABASE_CA_CERT" ]; then printf '%s\n' "$DATABASE_CA_CERT" > "$RUNNER_TEMP/db-ca.pem"; export NODE_EXTRA_CA_CERTS="$RUNNER_TEMP/db-ca.pem" PGSSLROOTCERT="$RUNNER_TEMP/db-ca.pem"; fi
+          export PG_DUMP=/usr/lib/postgresql/$PG_MAJOR/bin/pg_dump PG_RESTORE=/usr/lib/postgresql/$PG_MAJOR/bin/pg_restore PSQL=/usr/lib/postgresql/$PG_MAJOR/bin/psql
+          npm run -s db:status | tee reports/db-status.txt
+      - name: Restore drill into an empty database on the runner
+        if: env.JOB != 'probe'
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          DATABASE_SSL: ${{ vars.DATABASE_SSL || (secrets.DATABASE_CA_CERT != '' && 'verify' || 'no-verify') }}
+          DATABASE_CA_CERT: ${{ secrets.DATABASE_CA_CERT }}
+          RESTORE_DATABASE_URL: postgres://postgres:postgres@localhost:5432/postgres
+        run: |
+          if [ -n "$DATABASE_CA_CERT" ]; then printf '%s\n' "$DATABASE_CA_CERT" > "$RUNNER_TEMP/db-ca.pem"; export NODE_EXTRA_CA_CERTS="$RUNNER_TEMP/db-ca.pem" PGSSLROOTCERT="$RUNNER_TEMP/db-ca.pem"; fi
+          export PG_DUMP=/usr/lib/postgresql/$PG_MAJOR/bin/pg_dump PG_RESTORE=/usr/lib/postgresql/$PG_MAJOR/bin/pg_restore PSQL=/usr/lib/postgresql/$PG_MAJOR/bin/psql
+          mkdir -p reports
+          npm run -s db:drill -- --out "$RUNNER_TEMP/drill" 2>&1 | tee reports/drill.txt
+          for d in "$RUNNER_TEMP"/drill/*/; do cp "$d/manifest.json" "reports/drill-manifest-$(basename "$d").json"; done
+          # the log keeps the evidence too (artifacts expire): row counts per table and the realm audit, no row data
+          jq -c '.fingerprint | {tables: (.tables // {} | map_values(.rows? // .)), realms}' reports/drill-manifest-*.json | cut -c1-6000
+          echo "Restore drill ($TARGET): $(tail -1 reports/drill.txt)" >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ops-${{ inputs.target || 'staging' }}-${{ github.run_id }}
+          path: reports/
+          if-no-files-found: warn

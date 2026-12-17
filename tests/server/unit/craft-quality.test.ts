@@ -31,7 +31,7 @@ test('gear keeps its old numbers (cap .45, the same plan)', () => {
 });
 
 test('exceptional stackables: own stack, no creator, mark only where the profile allows and with the same maker', () => {
-  const ch = gm('bowcraft'), pack = SF.newContainer('pack', 'c1'); SF.addItem(pack, SF.newItem('pine', 50)); SF.addItem(pack, SF.newItem('ironshard', 50));
+  const ch = gm('bowcraft'), pack = SF.newContainer('pack', 'c1'); SF.addItem(pack, SF.newItem('shaft', 50)); SF.addItem(pack, SF.newItem('feather', 500)); SF.addItem(pack, SF.newItem('ironshard', 50));
   const r = SF.RECIPE.arrows, p = SF.craftPlan(ch, pack, r); assert.ok(p.ok, p.reason);
   const ex = SF.craftAttempt(ch, pack, p, seq([0, 0]), { slots: 99, kg: 999 }, { mark: true }); assert.equal(ex.exceptional, true);
   const it = ex.items[0]; assert.equal(it.quality, 'exceptional'); assert.equal(it.creatorId, undefined); assert.equal(it.maker, 'Aldric');

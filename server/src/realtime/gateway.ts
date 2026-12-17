@@ -72,6 +72,7 @@ import HS = require('../../../shared/housing');   // MP-08h-02
 import WX = require('../../../shared/weather');   // UOR-9a: the welcome carries the server's wall clock (src/weather.js wxSync)
 import { isHouseTaken, type House, type HouseStore, type HouseItemWrite } from '../world/housing';
 import type { Entry as JournalRow } from '../world/ledger';
+import { SaveQueue, Requeue } from './savequeue';   // PL-04-08
 import { SHIPS } from '../world/ships';   // UOR-6 step 2
 import { HELP, cleanText, pageRefusal, stuckRefusal, hear, heardFor, pageView, type Heard } from '../world/help';   // MP-08d
 import type { HelpPages, PageWorld } from '../gm/pages';
@@ -93,6 +94,9 @@ const wornOf = (ch: any) => { const o: Record<string, any> = {}; for (const i of
 /* SF-QA-021: the per-tick queue is bounded by bytes, not by a message count. It is emptied every tick (50 ms), so it only ever
    holds one tick's worth; a crowd's first view (paced by the world, ENTER_PER_TICK) or a burst of fights is many small messages,
    never a slow consumer. A client that really cannot keep up is caught by the socket's own buffer (MAX_BUFFERED) in write(). */
+/* PL-04-08: item and position writes running side by side (the pool has 10 connections: two stay for logins, reads and the
+   world's own saves); the realm's key in the save queue */
+export const SAVE_LANES = 8, REALM_KEY = 'realm:';
 const BUCKET = 40, REFILL_PER_S = 20, MAX_OUTBOX_BYTES = 1 << 20, MAX_BUFFERED = 1 << 20, SESSION_CHECK_MS = 30_000, SAVE_MS = 30_000, GROUND_OP_MS = 100;
 /* SF-QA-021 (tick cost): a 'state' is written as text by hand so that its move rows, which the world shares between every viewer
    of a body that moved (World.moveRow), are turned into text once a tick instead of once per viewer. The result is exactly
@@ -129,7 +133,7 @@ export class Gateway implements PageWorld, GuideWorld {
   private living: Living | null = null;
   private ledger: Ledger | null = null;
   private fenced = false;
-  counters = { opened: 0, closed: 0, rejectedUpgrades: 0, takeovers: 0, reconnects: 0, lingered: 0, refused: 0, fencedWrites: 0, releaseRefused: 0,
+  counters = { saveJoined: 0, opened: 0, closed: 0, rejectedUpgrades: 0, takeovers: 0, reconnects: 0, lingered: 0, refused: 0, fencedWrites: 0, releaseRefused: 0,
     refusedFull: 0, refusedAccount: 0, refusedIp: 0, helloTimeouts: 0,
     valueCmds: 0, valueUndone: 0, undoFailed: 0, valueSaved: 0, valueUnsaved: 0, valueLate: 0, valueReplayed: 0, valueRefusedSaving: 0, itemWriteFailures: 0, ackMsTotal: 0, ackMsMax: 0,
     helpPages: 0, helpStuck: 0, guideCalls: 0, guideSteps: 0 };   // UOR-9c: calls for a guide, guides' steps to a Greenhand   // MP-08d: help pages filed, self-help journeys taken
@@ -137,6 +141,7 @@ export class Gateway implements PageWorld, GuideWorld {
   constructor(private cfg: Config, private sessions: Sessions, private chars: Characters, private world: World, private log: any, readonly release: Release) {
     world.charterBlocked = id => this.links.has(id);   // MP-08c: a pair write (trade, theft) cannot carry the guilds row
     world.onFlush(() => this.flush());
+    this.saves = new SaveQueue(SAVE_LANES, j => world.metrics.saveJob(j));
     world.metrics.gauge('realtime', () => this.metricsGauge());
     world.setSink((a: Actor, type: string, payload: object) => { const e = this.presence.get(a.characterId); if (e && e.conn) this.send(e.conn, type, payload); });
     world.onInventory = (a: Actor, ground?: boolean) => { const p = this.saveItems(a, !!ground); if (this.cur && this.cur.id === a.characterId) this.cur.writes.push(p); };
@@ -202,23 +207,47 @@ export class Gateway implements PageWorld, GuideWorld {
      hello for a character that is not in the world waits for that character's own writes (and only when it has some) before it
      reads the database. A write that fails is retried: on the live actor through its dirty flags, and for a character that has
      already left the world through `unsaved`, which the periodic save, the next hello and shutdown retry. */
-  private itemQueue: Promise<void> = Promise.resolve();
-  private pending = new Map<string, Promise<void>>();
+  /* PL-04-08: the queue is ordered per key (savequeue.ts): a job waits only for the jobs queued before it on the same
+     character or the same realm's rows, so unrelated characters save side by side (SAVE_LANES at once). Every rule above
+     holds per key, which is where it matters: a character's writes in order, and anything that passes between characters
+     (the ground, a trade, a vendor, a house) goes through the realm's key, in the order it happened. */
+  private saves: SaveQueue;
+  /* every save queued until now has ended (the tests' and shutdown's "settle"); never rejects */
+  get itemQueue(): Promise<void> { return this.saves.idle(); }
+  private pending = new Map<string, Set<Promise<void>>>();
   private unsaved = new Map<string, { a: Actor; items: boolean; pos: boolean }>();
   private removals = new Map<string, number>();
-  private queue(ids: string[], job: () => Promise<unknown>, failed: (e: Error) => void, done: () => void) {
-    const p = this.itemQueue.then(this.world.metrics.saveJob(job)).then(done, e => failed(e as Error));
-    this.itemQueue = p;
-    for (const id of ids) { this.pending.set(id, p); void p.then(() => { if (this.pending.get(id) === p) this.pending.delete(id); }); }
+  private queue(ids: string[], job: (held: ReadonlySet<string>) => Promise<unknown>, failed: (e: Error) => void, done: () => void) {
+    /* done and failed run before the job lets go of its keys, as they ran before the next job in the one-line queue */
+    const p = this.saves.run(ids, job, (ok, v) => {
+      try { if (ok) done(); else failed(v as Error); } catch (e) { this.log.error({ err: (e as Error).message }, 'after a save: a listener failed'); }
+    }).then(() => undefined, () => undefined);
+    for (const id of ids) {
+      if (id.startsWith(REALM_KEY)) continue;
+      let s = this.pending.get(id); if (!s) this.pending.set(id, s = new Set()); s.add(p);
+      void p.then(() => { const t = this.pending.get(id); if (t) { t.delete(p); if (!t.size) this.pending.delete(id); } });
+    }
     return p;
   }
-  /* MP-02-02: the world's own saves (Living's opts.queue) wait in the same queue, so the ground and the characters' items are
-     always written in the order things happened. A job that fails never stops the queue. Not refused while stopping: the
-     last world save runs after the gateway's own shutdown. */
+  /* MP-02-02: the world's own saves (Living's opts.queue) wait in the same queue as a barrier: each waits for every save
+     queued before it and every later one waits for it, so the ground and the characters' items are always written in the
+     order things happened. A job that fails never stops the queue. Not refused while stopping: the last world save runs
+     after the gateway's own shutdown. */
   enqueue(job: () => Promise<void>): Promise<void> {
-    const p = this.itemQueue.then(this.world.metrics.saveJob(job)).then(() => undefined, e => { this.log.error({ err: (e as Error).message }, 'a queued world save failed'); });
-    this.itemQueue = p; return p;
+    return this.saves.barrier(job).then(() => undefined, e => { this.log.error({ err: (e as Error).message }, 'a queued world save failed'); });
   }
+  /* the keys an item write of this character needs at this instant: its own, its trade partner's while a trade is owed, and the
+     realm's when it carries any of the realm's rows (decided again at its turn: Requeue when it needs more than it holds) */
+  private itemKeys(a: Actor): string[] {
+    const id = a.characterId, link = this.links.get(id);
+    if (link) { const b = link.a.characterId === id ? link.b : link.a; return [id, b.characterId, REALM_KEY + a.realmId]; }
+    const w = this.world;
+    const realm = (this.groundDue.get(id) ?? 0) > 0 || this.groundRetry.has(id) || w.hasTransit(id) || w.guildDue(id) || w.bannerDue(id) || w.heraldDue(id) || w.vendorDue(id)
+      || w.contractDue(id) || w.houseDebtDue(id) || w.houseWrites(id).length > 0 || w.houseItemsDue(id) || w.houseDeletes(id).length > 0;
+    return realm ? [id, REALM_KEY + a.realmId] : [id];
+  }
+  /* PL-04-08: an item write queued and not yet started, per character: a later ask joins it (it snapshots at its turn anyway) */
+  private itemWaiting = new Map<string, { a: Actor; p: Promise<boolean> }>();
   /* characters whose last save with the ground failed: their next save takes the ground with it again. While any is waiting,
      the realm's world save keeps the last committed ground (Living.holdGround), so the ground never runs ahead of a
      character whose items did not move with it. */
@@ -274,7 +303,7 @@ export class Gateway implements PageWorld, GuideWorld {
   private houseRealmWrite(realmId: string, id: string): Promise<unknown> {
     const store = this.houseStore!, key = 'house:' + id; let snap: ReturnType<World['houseRealmSnap']> = null, journal: JournalRow[] = [];
     const mine = () => snap ? [{ id, realmId, rev: snap.h.rev, up: snap.up }] : [];
-    return this.queue([], async () => {
+    return this.queue([REALM_KEY + realmId], async () => {
       const fence = this.fenceOf(realmId); if (!fence) throw new Error('a house write needs the realm\'s epoch');
       snap = this.world.houseRealmSnap(realmId, id); if (!snap) return;   // it fell (its fall write takes the rows) or waits on its placer
       journal = this.ledger ? this.ledger.takeSys(realmId, key) : [];
@@ -288,7 +317,7 @@ export class Gateway implements PageWorld, GuideWorld {
   private houseFallWrite(f: HouseFall & { queued?: boolean }): Promise<unknown> {
     if (f.queued) return Promise.resolve(); f.queued = true;
     const store = this.houseStore!; let g: ReturnType<Living['capture']> = null, journal: JournalRow[] = []; const ctx: SnapCtx = { writer: f.key };
-    return this.queue([], async () => {
+    return this.queue([REALM_KEY + f.realmId], async () => {
       const fence = this.fenceOf(f.realmId); if (!fence || !this.living) throw new Error('a fallen house needs a write under the realm\'s epoch');
       g = this.living.capture(f.realmId, ['ground', 'housedebts'], ctx); if (!g) throw new Error('the ground could not be captured: the fall is written at the next pass');
       g.snap!(); journal = this.ledger ? this.ledger.takeSys(f.realmId, f.key) : [];
@@ -323,6 +352,9 @@ export class Gateway implements PageWorld, GuideWorld {
     /* MP-02-03: a change between the character and the ground (drop, take, death) is remembered by a number until a write
        that carries the ground and was snapshotted after it commits; every write of the character until then carries it */
     if (ground) this.groundDue.set(id, ++this.groundSeq);
+    /* PL-04-08: a write of this character already queued and not started yet takes this change too (everything about it is
+       snapshotted at its turn), so a busy character never piles up repeats in the queue */
+    const waiting = this.itemWaiting.get(id); if (waiting && waiting.a === a) { this.counters.saveJoined++; return waiting.p; }
     this.itemJobs.set(id, (this.itemJobs.get(id) || 0) + 1);
     const left = () => { const n = (this.itemJobs.get(id) || 1) - 1; if (n > 0) this.itemJobs.set(id, n); else this.itemJobs.delete(id); };
     let ok = false, g: ReturnType<Living['capture']> = null; const ctx: SnapCtx = { writer: id }; let due = 0, stamp = 0, journal: JournalEntry[] = [];
@@ -331,7 +363,9 @@ export class Gateway implements PageWorld, GuideWorld {
        and a write queued earlier (this character's or anyone's) has committed or failed by then */
     let link: Link | null = null, b: Actor | null = null, journalB: JournalEntry[] = [], withGuild = false, withBanner = false, withVendors = false, withContracts = false, withDebts = false, withHerald = false;
     let hgone: { id: string; realmId: string; owner: string }[] = []; let houses: { h: House; insert: boolean }[] = [], hitems: HouseItemWrite[] = [], hjournal: { realm: string; key: string; rows: JournalRow[] }[] = [];   // MP-08h-04: hitems, the house items this write carries   // MP-08h-02: the houses this write carries (copies; the live ones are marked written on commit); MP-08h-03: a new one is inserted, a changed one updated
-    return this.queue([id], () => {
+    const p = this.queue(this.itemKeys(a), held => {
+      if (this.itemWaiting.get(id)?.p === p) this.itemWaiting.delete(id);
+      const need = this.itemKeys(a); if (!need.every(k => held.has(k))) throw new Requeue(need);   // PL-04-08: it carries more than it was queued for
       const fence = this.fenceOf(a.realmId);
       if (fence === false) throw new Error('this process does not own the realm');
       /* MP-06-02: a completed trade not yet in the database: this write carries both traders (decided when its turn comes, like
@@ -405,6 +439,8 @@ export class Gateway implements PageWorld, GuideWorld {
           if ((this.groundDue.get(other.characterId) ?? 0) > 0 || this.world.hasTransit(other.characterId)) void this.saveItems(other);
         }
       }).then(() => ok);
+    this.itemWaiting.set(id, { a, p });
+    return p;
   }
   /* ---------- MP-06-02: a completed trade is written as one transaction ----------
      links: both traders of a completed trade whose write has not committed yet. While a link stands, any item write of either
@@ -681,7 +717,7 @@ export class Gateway implements PageWorld, GuideWorld {
     for (let i = 0; i < 3; i++) {
       if (this.unsaved.has(characterId)) this.retryUnsaved(characterId);
       const p = this.pending.get(characterId); if (!p) break;
-      await p;
+      await Promise.all(p);
     }
     return !this.unsaved.has(characterId) && !this.pending.has(characterId);
   }
@@ -1516,7 +1552,7 @@ export class Gateway implements PageWorld, GuideWorld {
     }
     let intents = 0, intentsMax = 0; for (const a of this.world.actors.values()) { const n = a.inputs.length; intents += n; if (n > intentsMax) intentsMax = n; }
     rates.sort((x, y) => y - x); const sum = rates.reduce((x, y) => x + y, 0), n = rates.length;
-    return { connections: this.conns.size, present: this.presence.size, inWorld: this.world.actors.size, outbox, outboxKB: Math.round(outboxBytes / 1024), outboxMaxKB: Math.round(outboxBytesMax / 1024), outboxLimitKB: MAX_OUTBOX_BYTES >> 10, socketBufferedBytes: buffered, socketBufferedMax: bufferedMax,
+    return { connections: this.conns.size, present: this.presence.size, inWorld: this.world.actors.size, saveLanes: { lanes: this.saves.lanes, running: this.saves.busy, peak: this.saves.peakRunning, requeued: this.saves.requeued }, outbox, outboxKB: Math.round(outboxBytes / 1024), outboxMaxKB: Math.round(outboxBytesMax / 1024), outboxLimitKB: MAX_OUTBOX_BYTES >> 10, socketBufferedBytes: buffered, socketBufferedMax: bufferedMax,
       intentsQueued: intents, intentsQueuedMax: intentsMax, bytesOutPerConnectionPerS: { avg: n ? Math.round(sum / n) : 0, p95: n ? Math.round(rates[Math.floor(n * .05)]) : 0, max: n ? Math.round(rates[0]) : 0 }, counters: { ...this.counters } };
   }
   stats() { return { connections: this.conns.size, present: this.presence.size, inWorld: this.world.actors.size, tick: this.world.tick, ...this.counters }; }
@@ -1528,7 +1564,7 @@ export class Gateway implements PageWorld, GuideWorld {
     for (const id of [...this.stuck.keys()]) this.stopStuck(id, null);   // MP-08d
     for (const a of this.world.actors.values()) if (a.ch) void this.saveItems(a);
     this.retryUnsaved();   // characters that left with a failed write (SF-QA-018)
-    await this.persist([...this.world.actors.values()]); await this.itemQueue; this.stopping = true;   // everything is saved; late socket closes save nothing more
+    await this.persist([...this.world.actors.values()]); await this.saves.drain(); this.stopping = true;   // everything is saved; late socket closes save nothing more
     for (const e of this.presence.values()) if (e.graceTimer) clearTimeout(e.graceTimer);
     for (const c of [...this.conns]) { c.noGrace = true; this.send(c, 'kicked', { reason: 'server_restart' }, undefined, true); try { c.socket.close(P.CLOSE.GOING_AWAY, 'server restart'); } catch { /* */ } }
   }
