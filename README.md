@@ -23,6 +23,41 @@ Owner calls of 2026-12-17 on the PL-05 security audit (O-01, O-02, O-03; full te
 - **Town walls and shut doors stop sight** (O-01): the town kit's walls and corner posts (`SF_COLLISION.SIGHT_WALL`) and closed doors now block line of sight in the game (`los`) and on the server (`Population.los`) through one shared test, `SF_COLLISION.sightCut`. Spells, arrows, melee and Blink Step no longer pass through buildings online, and creatures no longer see through them. The exported world carries which colliders are sight walls (`sight` in the world header, part of the hash), so `server/data/` is re-exported (`tools/export-world.py`, world hash changes; nothing else moved) and `tools/release-manifest.js` rerun.
 - Tests: `tests/server/unit/pvp-rules-pl05.test.ts` (heal/boon/bandage refused with the prompt, trade and party both ways, walls and doors stop the server's sight, a bolt across a wall is refused), `tests/greenhand.test.js` and `tests/greenhand-smoke/run.py` updated for the new line and the aid rule.
 
+## vNEXT — A suspicious-activity log for moderators (online)
+
+Launch row PL-03-06. Moderators had no way to see a cheat in progress. The server now flags activity worth a look and never acts
+by itself (`server/src/gm/watch.ts`, `server/src/gm/suspicions.ts`, docs `docs/server/SUSPICIOUS_ACTIVITY.md`, additive migration
+`20261217040000_suspicious_activity.sql`). Built on the sanctions of PL-11-01 below.
+
+- **Signals**, each a count in a sliding window, one flag when it passes its limit: gold gained fast (net of gold put down),
+  items gained from elsewhere fast, skill gains by use, many trades and vendor deals, movement intents faster than the tick (a
+  speed hack's only way in), actions over the rate limit, failed sign-ins from one address, wrong Game Master passwords or codes,
+  many accounts from one address. Addresses are kept only as a keyed hash.
+- **The limits are a host secret** (`SUSPICION_THRESHOLDS`); the public defaults are for development, and the server says so in
+  its log, `/api/metrics` and the GM panel when the secret is missing.
+- **GM panel**: a "Suspicious activity" list (observers read; moderators mark a flag reviewed with a note, and "Mute or suspend…"
+  fills the character into the sanctions form). Every read and review is audited. Each flag is a warn log line and counts in
+  `/api/metrics` (`suspicion`, aggregates only) for the realm watch's alerts.
+- The bot soak fails if any flag is raised.
+- Tests: `tests/server/unit/suspicion-watch.test.ts`, `tests/server/suspicions.test.ts` (new).
+
+## vNEXT — Bans, suspensions, mutes and Game Master two-factor sign-in (online)
+
+Launch rows PL-11-01 and PL-11-02. The online realm had no way to keep a harasser or a cheater out, and a Game Master needed only
+a password.
+
+- **Sanctions on an account** (`server/src/gm/sanctions.ts`, docs `docs/server/SANCTIONS.md`, additive migration
+  `20261217030000_account_sanctions.sql`): a moderator mutes (up to 30 days) or suspends (up to 365 days), an admin bans for good,
+  always with a reason the player is shown. A mute refuses overhead speech and notice-board posts; a suspension or ban refuses
+  sign-in, ends every session and removes the player from the world at once with the reason. Lifting keeps the record. Everything
+  is in the audit log for the GM and for the player's account, and it all survives a restart (the server reads the table).
+  The online GM panel has a form and the list of sanctions in force.
+- **Two-factor for Game Masters** (PL-11-02): with `GM_REQUIRE_MFA` (always on in production and staging; the server refuses to
+  start with it off there) every GM route needs the session at Supabase assurance level aal2. The GM panel sets up an
+  authenticator app once and then takes its 6-digit code with the GM password. No code, no authenticator, a wrong code, an
+  unreadable token or an unreachable sign-in service all refuse (fail closed).
+- Tests: `tests/server/sanctions.test.ts` (new), `tests/server/unit/gm-roles.test.ts`.
+
 ## v0.314 — the horse's fall fits its cell
 
 The mounted and wild horse sheets (`horse`, `horse_over`) are re-rendered so no frame is cut by the 160 px cell: the dying horse no longer slides out of its frame as it rolls onto its side, and two walk frames no longer touch the bottom. `tools/sprites3d/sf_render.py` gains `recentre` (keeps a falling body over its anchor), `recentre_nudge` and `shift_back_m` (set for the horse in `configs/horse_ride.json`). Before and after: `docs/art/horse/death_cell_fit.png` (the odd rows are before). The bestiary smoke test allows no border touches again.
@@ -213,6 +248,7 @@ Progress saves to the browser's local storage. If a save cannot be read, the sta
 - `tests/e2e/network_flow.py` — a desktop and a phone player against the real stack, the phone behind a bad network (a proxy in the script: 100/200/400 ms latency, a silent network switch, offline/online, short and long background): correct resume, each player seen once, a gold drop applied exactly once: `python3 tests/e2e/network_flow.py` (`E2E_WEBKIT=1` for the iPhone 13 profile in WebKit)
 - `tests/gm-smoke/run.py` — Game Master in Chrome, desktop and phone: a wrong password refused, a test hash accepted, the shipped hash is a hash; every creature, role and item in the menu, armor by family; spawning mobs and NPCs and removing them; a whole valorite platemail set; 100 bandages by search; all skills to 100 and one to any value; stats within the cap; god mode, unseen, heal, gold, teleport; the save holds no GM flags and reloads: `python3 tests/gm-smoke/run.py Shardfall_v0.113.html [chrome] [--shots DIR]`
 - `tests/server/gm.test.ts`, `tests/server/unit/gm.test.ts` — Game Master on the server: hashing and config, sign-in needs a session and the password (CSRF, audit, never logged), the allow-list, rate limit, elevation ending with the session, GM tools and a player refused.
+- `tests/server/suspicions.test.ts`, `tests/server/unit/suspicion-watch.test.ts` — the suspicious-activity log (PL-03-06): every signal flags once at its limit, net gold, hashed addresses, the limits from the host secret, moderators review and observers read, audit, metrics carry counts only.
 - `tests/server/sanctions.test.ts` — bans, suspensions and mutes (PL-11-01) and GM two-factor (PL-11-02) against the real server and local Supabase Auth: speech and board posts refused, the player in the world removed with the reason, sign-in refused, admin-only bans, lifting, audit rows, a restart, the GM sign-in stepped up to aal2 with a TOTP code, fail closed.
 - `tests/abeerdoom-smoke/run.py` — Abeerdoom in Chrome: the plan as built, the Crownlands added without moving old towns, every interior, door and anchor reachable on foot, bridges with no water walking, the five timed walks, a deposit at West Bank withdrawn at East Bank after a reload (one copy), Lord Scottish's audience, keepers and guards, old saves in place, drawing cost against Mynoc: `python3 tests/abeerdoom-smoke/run.py Shardfall_v0.113.html`.
 - `tests/chat-smoke/run.py` — overhead chat in Chrome: Enter opens the one-line input, typing never moves or acts, Enter says it over your head, Escape cancels, expiry, burst limit, 100-character cut, a server line over the right character, the phone Say button: `python3 tests/chat-smoke/run.py Shardfall_v0.113.html`
@@ -239,24 +275,6 @@ Progress saves to the browser's local storage. If a save cannot be read, the sta
 - `tests/craft-ui-smoke/run.py` — the crafting window (CRAFT-14a) in Chrome: desktop two panes, outcome and odds equal to the rules, tool uses, maker's mark, search over the whole catalogue, favourites, Ready, last made, HUD clear, WASD; landscape and upright phones (one pane, Back); Steam Deck with its controller at Handheld and Normal sizes: `python3 tests/craft-ui-smoke/run.py Shardfall_v0.314.html [chrome] [--shots DIR]`
 - `tests/los-smoke/run.py` — line of sight in Chrome through real mouse, touch and key events at desktop and phone sizes: a held spell (at a creature and at the ground), a bow shot, the Attack button's aim assist and the Q target cycle are refused behind a wall and work in the open, with the wall both placed by the test and a real building wall found in the world: `python3 tests/los-smoke/run.py Shardfall_v0.120.html`
 
-## vNEXT — Bans, suspensions, mutes and Game Master two-factor sign-in (online)
-
-Launch rows PL-11-01 and PL-11-02. The online realm had no way to keep a harasser or a cheater out, and a Game Master needed only
-a password.
-
-- **Sanctions on an account** (`server/src/gm/sanctions.ts`, docs `docs/server/SANCTIONS.md`, additive migration
-  `20261217030000_account_sanctions.sql`): a moderator mutes (up to 30 days) or suspends (up to 365 days), an admin bans for good,
-  always with a reason the player is shown. A mute refuses overhead speech and notice-board posts; a suspension or ban refuses
-  sign-in, ends every session and removes the player from the world at once with the reason. Lifting keeps the record. Everything
-  is in the audit log for the GM and for the player's account, and it all survives a restart (the server reads the table).
-  The online GM panel has a form and the list of sanctions in force.
-- **Two-factor for Game Masters** (PL-11-02): with `GM_REQUIRE_MFA` (always on in production and staging; the server refuses to
-  start with it off there) every GM route needs the session at Supabase assurance level aal2. The GM panel sets up an
-  authenticator app once and then takes its 6-digit code with the GM password. No code, no authenticator, a wrong code, an
-  unreadable token or an unreachable sign-in service all refuse (fail closed).
-- Tests: `tests/server/sanctions.test.ts` (new), `tests/server/unit/gm-roles.test.ts`.
-
-## vNEXT — Website fixes from the launch audit (no game change)
 ## v0.314 — Lord Scottish's royal armour, and jewellery on the paper doll
 
 Lord Scottish wears his own armour: blackened plate with gilded edges, a crimson cape, a white fur collar and a gold crown (`tools/art-pipeline/blender/make_royal.py`, sheets `outfit_royal`). It is looks only: no item exists, so nobody else can own it. His paper doll (second click on him) is painted too: the armour, cape and crown as their own layers for both bodies, with a gauntleted fist for a held weapon (`gear/<m|f>-{suit-royal,helm-royal_crown,fist-royal}.webp`). Rings, bracelets and necklaces now show in gold on the painted paper doll when armour does not cover them; they are too small to show on the world figure.

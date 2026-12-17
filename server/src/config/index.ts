@@ -4,6 +4,8 @@ import fs = require('node:fs');
 import path = require('node:path');
 import { parseGmHash, type GmHash } from '../gm/password';
 import { parseGmRoles, type GmRole } from '../gm/roles';
+import { parseThresholds, type Thresholds } from '../gm/watch';   // PL-03-06
+import crypto = require('node:crypto');
 
 export interface Config {
   env: 'development' | 'test' | 'production';
@@ -38,6 +40,9 @@ export interface Config {
   creatures: boolean;
   hearthwake: 'auto' | 'on' | 'off';   // the Hearthwake winter event at start (shared/hearthwake.js): auto follows the calendar; a GM can change it live
   gm: { hash: GmHash | null; accounts: Set<string> | null; roles: Map<string, GmRole>; sessionMs: number; loginPerWindow: number; adminFreshMs: number; requireMfa: boolean };   // Game Master (v0.44): off unless GM_PASSWORD_HASH is set
+  /* PL-03-06 (gm/watch.ts): the suspicious-activity limits (SUSPICION_THRESHOLDS, a host secret; secret false = the public
+     development defaults) and the key addresses are hashed under (SUSPICION_ADDR_SECRET, else BANNER_ADDR_SECRET, else random) */
+  suspicion: { table: Thresholds; secret: boolean; addrSecret: string };
 }
 
 export function findRepoRoot(from = __dirname): string {
@@ -91,6 +96,7 @@ export function loadConfig(e: NodeJS.ProcessEnv = process.env): Config {
   // PL-11-02: GM powers need the session at Supabase assurance level aal2 (a verified authenticator code). Always on in production
   // (staging too): turning it off there stops the server rather than quietly weakening GM sign-in. Development and tests may choose.
   const gmMfa = bool(e.GM_REQUIRE_MFA, env === 'production');
+  const susp = parseThresholds(e.SUSPICION_THRESHOLDS);   // PL-03-06: throws on a malformed table
   if (env === 'production' && !gmMfa) throw new Error('GM_REQUIRE_MFA cannot be off in production: Game Masters must sign in with an authenticator code');
   if (env === 'production' && gmHash && !gmIds.length) throw new Error('GM_PASSWORD_HASH is set but GM_ACCOUNT_IDS is not — in production the Game Master must be limited to named accounts (comma-separated account UUIDs); unset GM_PASSWORD_HASH to keep GM off');
   return {
@@ -129,5 +135,6 @@ export function loadConfig(e: NodeJS.ProcessEnv = process.env): Config {
     gm: { hash: gmHash, accounts: gmIds.length ? new Set(gmIds) : null, roles: gmRoles,
       adminFreshMs: num(e.GM_ADMIN_FRESH_MINUTES, 15, 1, 24 * 60, 'GM_ADMIN_FRESH_MINUTES') * 60_000, sessionMs: num(e.GM_SESSION_MINUTES, 120, 5, 24 * 60, 'GM_SESSION_MINUTES') * 60_000,
       loginPerWindow: num(e.GM_LOGIN_ATTEMPTS_PER_15_MINUTES, 5, 1, 1000, 'GM_LOGIN_ATTEMPTS_PER_15_MINUTES'), requireMfa: gmMfa },
+    suspicion: { table: susp.table, secret: susp.secret, addrSecret: e.SUSPICION_ADDR_SECRET || e.BANNER_ADDR_SECRET || crypto.randomBytes(32).toString('hex') },
   };
 }

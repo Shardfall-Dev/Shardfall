@@ -79,6 +79,7 @@ import type { HelpPages, PageWorld } from '../gm/pages';
 const GM_PASSIVE = new Set(['move', 'ignore', 'help', 'guide']);   // SBX-8: what a Game Master unseen may send and stay unseen
 import { GUIDE, LINES as GUIDE_LINES, GuideDesk, callRefusal, guideRefusal, stepRefusal, callView, listView, type Call as GuideCall } from '../world/guides';   // UOR-9c
 import type { GuideBook, GuideWorld } from '../gm/guides';
+import type { SuspicionWatch } from '../gm/watch';   // PL-03-06
 
 interface Conn {
   id: number; socket: WebSocket; sessionId: string; sessionToken: string; accountId: string; characterId: string | null; realmId: string | null; joining: string | null;
@@ -132,6 +133,7 @@ export class Gateway implements PageWorld, GuideWorld {
   private stopping = false;
   private living: Living | null = null;
   private ledger: Ledger | null = null;
+  watch: SuspicionWatch | null = null;   // PL-03-06: action floods and accounts per address
   private fenced = false;
   counters = { saveJoined: 0, opened: 0, closed: 0, rejectedUpgrades: 0, takeovers: 0, reconnects: 0, lingered: 0, refused: 0, fencedWrites: 0, releaseRefused: 0,
     refusedFull: 0, refusedAccount: 0, refusedIp: 0, helloTimeouts: 0,
@@ -795,7 +797,7 @@ export class Gateway implements PageWorld, GuideWorld {
     if (c.closed) return;
     const size = isBinary ? (data as Buffer).length : Buffer.byteLength(data as any); c.bytesIn += size; this.world.metrics.in(size);
     if (this.fenced) { if (!c.noGrace) this.refuseFenced(c); return; }   // told once; the socket is closing
-    if (!this.take(c)) { this.error(c, 'rate_limited', 'Too many messages.'); if (++c.violations > 5) this.close(c, P.CLOSE.RATE_LIMIT, 'rate limit', true); return; }
+    if (!this.take(c)) { if (this.watch && c.accountId) this.watch.note('action_flood', c.accountId, 1, { accountId: c.accountId, characterId: c.characterId || null }); this.error(c, 'rate_limited', 'Too many messages.'); if (++c.violations > 5) this.close(c, P.CLOSE.RATE_LIMIT, 'rate limit', true); return; }
     if (isBinary) { this.error(c, 'bad_frame', 'Text frames only.'); if (++c.violations > 5) this.close(c, P.CLOSE.PROTOCOL, 'protocol', true); return; }
     const r = P.parseClient(data.toString('utf8'));
     if (!r.ok) {
@@ -1080,6 +1082,7 @@ export class Gateway implements PageWorld, GuideWorld {
     const { actor, resumed: inWorld } = this.world.add({ characterId, accountId: c.accountId, realmId: ch.realmId, ctx, stam: ch.vitals.stam, greenhand, guide,
       ch: rc, hp: ch.vitals.hp, mana: ch.vitals.mana, ghost: !!ch.ghost, bound: ch.boundShrine, pets: ch.pets, law: (ch as any).law,
       position: ch.position, info: { characterId, name: ch.name, body: ch.body, appearance: ch.appearance, title: ch.title, town: ch.startingTown, equip: wornOf(ch) } });
+    if (this.watch) this.watch.entered(c.accountId, c.ip, characterId);   // PL-03-06: accounts per address (hashed)
     this.world.bannerAddress(characterId, c.ip);   // BW-05: the anti-farm address rule (hashed; never kept in the clear)
     const t = this.world.terrain!;
     if (actor.hotbar) ch.hotbar = actor.hotbar;
