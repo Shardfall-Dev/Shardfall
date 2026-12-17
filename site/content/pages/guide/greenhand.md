@@ -33,8 +33,11 @@ wake yourself, such as a mimic.
 Five hours of **play**, counted only while you are playing. Online it belongs to your **account**: a second character on an old
 account is not a Greenhand. Offline it belongs to the character, since each save is one character.
 
-You can also give it up early. Say *I renounce my Greenhand standing* twice within thirty seconds. You might do that to
-join a guild or swear to a side in the banner war, because a Greenhand cannot swear.
+You can also give it up early. Say *I WANT TO REVOKE MY GREENHAND STATUS* twice within thirty seconds. Once revoked it is
+gone for good. You might do that to swear to a side in the banner war, because a Greenhand cannot swear.
+
+A Greenhand also cannot help criminals or murderers: no healing, curing, blessing, bandaging or bringing them back to life,
+and no trading or partying with them. If you try, you are told to revoke your Greenhand status first.
 
 ## Helping hands
 

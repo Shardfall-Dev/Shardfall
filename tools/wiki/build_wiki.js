@@ -237,8 +237,9 @@ ${table(['Item', 'Effect', 'Repeat delay'], Object.values(SF.CONSUMABLES).map(c 
 <ul><li>Creatures that would attack on sight leave you be, unless you strike them first. Your journal tells you when one holds back, so you learn which ones are dangerous.</li>
 <li>When you die you keep all your belongings, and your spirit is carried to the nearest healer or shrine.</li>
 <li>Other players cannot harm you, and you cannot harm other players or innocent townsfolk. You cannot steal.</li>
-<li>Nobody else may loot a creature you killed. You may loot a creature someone else killed only two minutes after it fell.</li></ul>
-<p>After 5 hours of play the standing ends and the full-loot rules of Anniabreen apply to you as to everyone. To give it up early, say <i>I renounce my Greenhand standing</i> twice within 30 seconds.</p>
+<li>Nobody else may loot a creature you killed. You may loot a creature someone else killed only two minutes after it fell.</li>
+<li>You cannot help criminals (grey) or murderers (red): no healing, curing, blessing, bandaging or bringing them back to life, and no trading or partying with them.</li></ul>
+<p>After 5 hours of play the standing ends and the full-loot rules of Anniabreen apply to you as to everyone. To give it up early, say <i>I WANT TO REVOKE MY GREENHAND STATUS</i> twice within 30 seconds. It is gone for good.</p>
 <h3>Guides</h3>
 <p><i>Online only.</i> <b>Guides</b> are experienced players a Game Master has asked to help newcomers; their names carry the tag (guide). As a Greenhand, open <b>Help</b> and press <b>Call a guide</b>, with a few words on what you need if you like. Every guide in the realm sees your call, and you are told who is coming. A guide may step to your side once per call, and you keep one call at a time; it ends after a quarter of an hour if nobody comes. A guide answers calls from the same Help window: <b>Answer</b>, <b>Step to their side</b> (out of combat, never into a dungeon level, an upper floor, a deck or someone else's house), <b>Step back</b> within ten minutes, and <b>Finish</b>.</p>
 <h2>The law</h2>

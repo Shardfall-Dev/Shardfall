@@ -1,4 +1,4 @@
-export interface World { W: number; H: number; tiles: Uint8Array; blk: Uint8Array; soft: Float32Array; rects: number[][]; ecol: Map<number, number[][]>; stairs: Stair[]; stairK: Map<number, Stair>; doors: Door[]; doorK: Map<number, number[]>; shut: Uint8Array; over: Map<number, number>; fld?: Map<number, number>; hcol?: Map<number, number[][]>; hin?: Map<number, number>; wade?: number[][]; deck?: (x: number, y: number) => boolean; meta: Record<string, unknown> }
+export interface World { W: number; H: number; tiles: Uint8Array; blk: Uint8Array; soft: Float32Array; rects: number[][]; ecol: Map<number, number[][]>; stairs: Stair[]; stairK: Map<number, Stair>; doors: Door[]; doorK: Map<number, number[]>; shut: Uint8Array; over: Map<number, number>; fld?: Map<number, number>; hcol?: Map<number, number[][]>; hin?: Map<number, number>; sight?: number[]; scol?: Map<number, number[][]>; nShut?: number; doorBox?: number[][]; wade?: number[][]; deck?: (x: number, y: number) => boolean; meta: Record<string, unknown> }
 /** [x, y, toX, toY, kind]: kind 0 a dungeon stair, 1 a house stair */
 export type Stair = [number, number, number, number, number];
 /** [x, y, axis, x0, y0, x1, y1]: axis 0 an X-wall door, 1 a Z-wall door; x0..y1 the closed leaf's collider */
@@ -6,7 +6,7 @@ export type Door = [number, number, number, number, number, number, number];
 export declare const FORMAT: number;
 export declare const BODY: number;
 export declare const WATER: number;
-export declare function makeWorld(o: { W: number; H: number; tiles: Uint8Array; blk: ArrayLike<number>; soft: ArrayLike<number>; rects: number[][]; stairs?: number[][]; doors?: number[][]; meta?: Record<string, unknown> }): World;
+export declare function makeWorld(o: { W: number; H: number; tiles: Uint8Array; blk: ArrayLike<number>; soft: ArrayLike<number>; rects: number[][]; stairs?: number[][]; doors?: number[][]; sight?: number[]; meta?: Record<string, unknown> }): World;
 export declare function tileAt(w: World, x: number, y: number): number;
 export declare function stairAt(w: World, x: number, y: number): Stair | null;
 export declare function canStand(w: World, x: number, y: number): boolean;
@@ -34,3 +34,9 @@ export declare function fieldAt(w: World, x: number, y: number): number;
 /** MP-05-09g: the boxes [[x0, y0, x1, y1], …] that slow a wader (Wyrmhold's blood channels); wadeAt: does (x, y) stand in one */
 export declare function setWades(w: World, list: number[][]): number;
 export declare function wadeAt(w: World, x: number, y: number): boolean;
+/** O-01: the town kit's sight walls (shared/collision.js) */
+export declare function bucket(m: Map<number, number[][]>, W: number, r: number[]): void;
+export declare function SIGHT_WALL(id: string): boolean;
+export declare function segBox(ax: number, ay: number, bx: number, by: number, r: number[]): boolean;
+export declare function sightCut(W: number, scol: Map<number, number[][]> | null | undefined, shutAt: ((k: number) => number[][] | null) | null, ax: number, ay: number, bx: number, by: number): boolean;
+export declare function sightWall(w: World, ax: number, ay: number, bx: number, by: number): boolean;
