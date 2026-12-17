@@ -1,7 +1,8 @@
 # Launch PL-04: resize the staging Machine for a load test and put it back afterwards. Staging only (no production option):
 # the owner approves each resize and its cost first (performance-1x 2 GB in fra is about $0.05 an hour, billed per second).
 # Production's size lives in server/deploy/fly.production.toml and changes only at the production setup step with the owner.
-# Note: a "Deploy server" run puts the size back to fly.staging.toml's.
+# Note: a "Deploy server" run puts the size back to fly.staging.toml's. `restart` keeps the size and restarts the Machine
+# (a recovery check between load runs: the realm must come back healthy with its world and saves intact).
 name: Staging machine size
 
 on:
@@ -10,7 +11,7 @@ on:
       size:
         description: 'staging Machine size'
         type: choice
-        options: [shared-cpu-1x 512, performance-1x 2048]
+        options: [shared-cpu-1x 512, performance-1x 2048, restart]
         default: shared-cpu-1x 512
   workflow_call:
     inputs:
@@ -39,6 +40,16 @@ jobs:
         run: |
           set -euo pipefail
           case "$FLY_APP" in *-test) ;; *) echo "::error::staging only (app $FLY_APP)"; exit 1;; esac
+          if [ "$SIZE" = restart ]; then
+            flyctl machine list -a "$FLY_APP" --json > m.json
+            [ "$(jq length m.json)" = 1 ] || { echo "::error::expected exactly one Machine (one per realm)"; exit 1; }
+            id=$(jq -r '.[0].id' m.json); echo "before=$(jq -r '.[0].config.guest | "\(.cpu_kind)-cpu-\(.cpus)x \(.memory_mb)"' m.json | sed 's/^performance-cpu-/performance-/')" >> "$GITHUB_OUTPUT"
+            t0=$(date +%s); flyctl machine restart "$id" -a "$FLY_APP"
+            url="https://$FLY_APP.fly.dev"
+            for i in $(seq 1 90); do s=$(curl -s -o /dev/null -w '%{http_code}' "$url/api/ready" || true); [ "$s" = 200 ] && break; sleep 5; done
+            echo "ready $s after $(( $(date +%s) - t0 )) s"; curl -s "$url/api/health" | jq -c '{ok, errors, uptimeS: (.uptimeS // .uptime // null)}' || true
+            [ "$s" = 200 ]; exit 0
+          fi
           vm=${SIZE% *}; mem=${SIZE#* }
           case "$vm $mem" in "shared-cpu-1x 512"|"shared-cpu-1x 1024"|"performance-1x 2048") ;; *) echo "::error::size not on the list: $SIZE"; exit 1;; esac
           flyctl machine list -a "$FLY_APP" --json > m.json
