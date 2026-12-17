@@ -164,12 +164,20 @@ export function buyDeed(SF: any, ch: any, post: Post, id: string, n: number): Re
      in coin is 30 kg. counter() journals the pack and bank parts (detail { pack, bank }) */
   const inPack = SF.count(ch.pack, 'gold'), inBank = ch.bank ? SF.count(ch.bank, 'gold') : 0;
   if (inPack + inBank < price) return { ok: false, reason: 'Not enough gold. A ' + plan.n.toLowerCase() + ' costs ' + price.toLocaleString('en-GB') + ' gold, from your backpack, then your bank.' };
-  const it = SF.newItem(id, 1, null);
-  const r = SF.addItem(ch.pack, it, SF.EQ.capFor(ch)); if (!r.ok) return { ok: false, reason: cap1(r) };
-  const fp = Math.min(inPack, price);
+  const it = SF.newItem(id, 1, null), fp = Math.min(inPack, price);
+  /* QA v0.311 P2: the carrying check is on the backpack as it will be, after the coins paid from it are gone (79,000 carried at STR 45
+     is 197.5 of 197.5 wt; paying 30,000 of it leaves room for the deed). Checked before anything changes, so a refusal moves nothing */
+  const room = SF.EQ.capFor(ch).kg - (SF.containerKg(ch.pack) - fp * SF.ITEMS.gold.kg);
+  if (SF.itemKg(it) > room + 1e-9) return { ok: false, reason: 'Too heavy to carry.' };
+  const r = SF.addItem(ch.pack, it); if (!r.ok) return { ok: false, reason: cap1(r) };
   if (fp && !SF.removeQty(ch.pack, 'gold', fp)) { SF.removeQty(ch.pack, id, 1); return { ok: false, reason: 'Not enough gold.' }; }   // cannot happen after the count; never a deed unpaid
   if (price - fp && !SF.removeQty(ch.bank, 'gold', price - fp)) { if (fp) SF.addItem(ch.pack, SF.newItem('gold', fp, null)); SF.removeQty(ch.pack, id, 1); return { ok: false, reason: 'Not enough gold.' }; }
   return { ok: true, gold: -price, note: contract ? 'Use the contract inside your house, where the vendor should stand.' : 'Choose your land well: use the deed where the house should stand.' };
+}
+/* QA v0.311 P2: how much of a deed's buy-back fits in the backpack (the rest goes to the bank; src/housing-offline.js hoSell the same) */
+export function deedPayPack(SF: any, ch: any, gold: number): number {
+  const room = SF.EQ.capFor(ch).kg - SF.containerKg(ch.pack), each = SF.ITEMS.gold.kg;
+  return each > 0 ? Math.max(0, Math.min(gold, Math.floor((room + 1e-9) / each))) : gold;
 }
 /* sell qty of one backpack item to any shop (game.js ACT.sell) */
 /* D-03 (docs/server/SHOP_PURSES.md): with a purse, the keeper pays out of it: as many as it covers, none when it covers not one */

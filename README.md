@@ -10,6 +10,12 @@ A T2A-era Ultima Online-style 2.5D isometric sandbox RPG for phones, built as a 
 - The hold counts weight in the backpack's unit (wt), not stones; the shipwright's deeds do too. On a landscape phone the helm bar is hidden while the hold is open (the hide rule lost to the bar's inline style before).
 - `SF.fitQty` (src/rules.js), `partField` / `partQty` (src/game.js), src/packbeasts.js, src/ships.js, src/online.js. Tests: `tests/cargo-smoke/run.py` (desktop and 844×390 touch), `tests/server/unit/stables.test.ts` (an oversized merged pack unloaded by qty online).
 
+## vNEXT — The architect checks what you can carry (QA v0.311 P2)
+
+- Buying a house deed checks the backpack as it will be once the coins paid from it are gone, before anything is charged: 79,000 gold carried at STR 45 (197.5 of 197.5 wt) now buys a 30,000 cottage and leaves 122.75 wt, instead of "Too heavy to carry". A backpack too full for the deed is refused with nothing taken from the pack or the bank (offline it was charged).
+- Selling a deed back still pays 70 %, but the coins the character cannot carry go straight into the bank instead of leaving them Immobile (the corner longhouse's 98,000 gold is 245 wt). Call taken for the owner; see `docs/design/HOUSING.md`.
+- `server/src/world/economy.ts` (`buyDeed`, `sell`, `deedPayPack`), `src/housing-offline.js`. Tests: `tests/server/unit/deed-capacity.test.ts`, `tests/housing-smoke/deed-buyback.py`.
+
 ## v0.315 — Security audit fixes (PL-05-02)
 
 The launch security audit's confirmed findings, fixed with regression tests (`tests/server/pl05-security.test.ts`, all seven fail on the old code). Full report: `docs/security/PL05_AUDIT_2026-12-17.md`.
