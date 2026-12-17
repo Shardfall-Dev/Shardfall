@@ -292,6 +292,14 @@ Progress saves to the browser's local storage. If a save cannot be read, the sta
 - `tests/cargo-smoke/run.py` — QA v0.311 P1 in Chrome at 1280×800 and 844×390 touch: a merged load too heavy to lift comes out of a pack horse, a pack mule and an offline sloop's hold in parts (Take field defaulting to what fits), nonsense and stale amounts move nothing, units conserved and ids distinct after every trip, also after save and reload; then stable and dry-dock; the hold in wt; the helm bar hidden over the open hold on a phone: `python3 tests/cargo-smoke/run.py Shardfall_v0.311.html`
 - `tests/los-smoke/run.py` — line of sight in Chrome through real mouse, touch and key events at desktop and phone sizes: a held spell (at a creature and at the ground), a bow shot, the Attack button's aim assist and the Q target cycle are refused behind a wall and work in the open, with the wall both placed by the test and a real building wall found in the world: `python3 tests/los-smoke/run.py Shardfall_v0.120.html`
 
+## vNEXT — Bank journal rows match what was saved (QA v0.311 P2)
+
+- Online, the economy journal row of a bank move now records the units that actually moved, under the source stack's id, with `into` naming the saved stack that holds them (the same id, the stack it merged into, or a part's new id). Before, a part withdrawn was journaled as the remainder left behind, and a stack merged away (the last unit out, one unit back onto a bank stack) was not journaled at all: 6 of the playtest's 16 operations. Items and gold themselves were always right; net gold of a bank move stays zero.
+- Deposit all gold and deposit a worn item are journaled the same way (they recorded no items before).
+- `server/src/world/world.ts` (`bankBefore` / `bankMoved`), `ItemMove.into` in `server/src/world/ledger.ts`. Test: `tests/server/bank-journal.test.ts` (the 16 operations, refusals, a failed write's retry, the same key again and after a restart).
+
+## vNEXT — One crafting window with search, favourites and the outcome side by side (CRAFT-14a)
+
 ## v0.314 — Lord Scottish's royal armour, and jewellery on the paper doll
 
 Lord Scottish wears his own armour: blackened plate with gilded edges, a crimson cape, a white fur collar and a gold crown (`tools/art-pipeline/blender/make_royal.py`, sheets `outfit_royal`). It is looks only: no item exists, so nobody else can own it. His paper doll (second click on him) is painted too: the armour, cape and crown as their own layers for both bodies, with a gauntleted fist for a held weapon (`gear/<m|f>-{suit-royal,helm-royal_crown,fist-royal}.webp`). Rings, bracelets and necklaces now show in gold on the painted paper doll when armour does not cover them; they are too small to show on the world figure.
