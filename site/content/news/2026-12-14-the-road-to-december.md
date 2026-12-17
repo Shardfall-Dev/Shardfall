@@ -20,15 +20,14 @@ og_image: shots/dispatch-december
 {.dropcap}
 The Clerk lists only what has a name and an open pull request, and lists it as **coming**, not done.
 
-- **Weapon balance, second pass** (#528): every weapon is to have a place and none to rule them all.
-- **Disguise kits for everyone** (#535).
-- **Pilgrims that find their way round fences and walls** (#534).
-- **Formal gardens in Abeerdoom**: a gazebo, hedges and a sundial (#532).
+- **Weapon balance, second pass**: every weapon is to have a place and none to rule them all.
+- **Disguise kits for everyone**.
+- **Pilgrims that find their way round fences and walls**.
+- **Formal gardens in Abeerdoom**: a gazebo, hedges and a sundial.
 - **Controller support** passes its tests and awaits a trial on real handheld hardware.
 - **Keeps, towers and castles** and **player settlements** are plans only.
 
 The largest item is the public realm itself. Its server, backups and launch checklist are written, and the choice of where it
 will run has not been made. The announced season remains **December 2026**.
 
-> **Box. What this means.** Nothing in this list may be counted on until a later dispatch says it has landed. *(rows D11, G2,
-> G4, G7)*
+> **What this means.** Nothing in this list may be counted on until a later dispatch says it has landed.

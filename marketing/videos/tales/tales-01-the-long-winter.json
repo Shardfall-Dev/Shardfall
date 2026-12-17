@@ -1,0 +1,87 @@
+{
+ "slug": "tales-01-the-long-winter",
+ "series": "tales",
+ "pillar": "A world with a history",
+ "phase": "a",
+ "title": "The Long Winter — Anniabreen Online",
+ "hook": "Every king has a song.",
+ "truth": [
+  "A2"
+ ],
+ "music": {
+  "cue": "s2-court",
+  "start": 2,
+  "gain": 0.45
+ },
+ "voice": {
+  "name": "am_michael",
+  "speed": 0.92
+ },
+ "lines": [
+  {
+   "at": 0.6,
+   "text": "They called the first years of Lord Scottish’s reign the plain years."
+  },
+  {
+   "at": 6.4,
+   "text": "Then came the Long Winter. The river froze, and the king opened the royal stores."
+  },
+  {
+   "at": 13.4,
+   "text": "The bards still sing of it. The towns still remember who paid."
+  }
+ ],
+ "shots": [
+  {
+   "id": "great-hall",
+   "from": "great-hall",
+   "seconds": 6
+  },
+  {
+   "id": "dusk",
+   "from": "about-abeerdoom-dusk",
+   "seconds": 5.5,
+   "dissolve": true
+  },
+  {
+   "id": "bridge",
+   "from": "abeerdoom-exchange-bridge",
+   "hour": 18.5,
+   "seconds": 6,
+   "route": [
+    [
+     470,
+     1052.4
+    ],
+    [
+     458,
+     1052.4
+    ]
+   ],
+   "dissolve": true
+  }
+ ],
+ "thumb": {
+  "shot": "great-hall",
+  "t": 3.0,
+  "text": "The Long Winter"
+ },
+ "end": {
+  "line": "Coming December 2026",
+  "seconds": 3
+ },
+ "copy": {
+  "youtube_title": "The Long Winter | Anniabreen Online",
+  "short_title": "Every king has a song. #AnniabreenOnline",
+  "description": "A tale of Lord Scottish, King of Anniabreen, and the Long Winter. Filmed in Abeerdoom in the game. Coming December 2026.",
+  "caption": "Every king has a song. Anniabreen Online, a classic isometric sandbox MMORPG in your browser. Coming December 2026.",
+  "post": "Lord Scottish and the Long Winter, a tale of Anniabreen, filmed in the game.",
+  "hashtags": [
+   "#AnniabreenOnline",
+   "#MMORPG",
+   "#sandbox",
+   "#indiegame",
+   "#lore"
+  ]
+ }
+}

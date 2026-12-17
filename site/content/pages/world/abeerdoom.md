@@ -19,7 +19,7 @@ and what to do on your first day, is on [the town page](towns/abeerdoom.html).*
 {.dropcap}
 Abeerdoom is the royal capital of Anniabreen, and the place most new lives begin. The River Abbe divides it into the West Bank
 and the East Bank, joined by five bridges: the North Bridge, the Crown Bridge, the Exchange Bridge, the Dock Bridge and the West
-Bridge. The castle of Lord Scottish stands behind a moat and the royal drawbridge, with Crown Green before it. *(row A2)*
+Bridge. The castle of Lord Scottish stands behind a moat and the royal drawbridge, with Crown Green before it.
 
 :::figure The Great Hall of Abeerdoom, where Lord Scottish holds court. Captured in the single-player game, v0.309.
 ![The Great Hall: the throne, courtiers and Lord Scottish](media/shots/great-hall-800.webp)
@@ -36,13 +36,13 @@ where a merchant expects to be robbed by a customs officer rather than a bandit,
 quieter and closer to the castle. The East Bank is louder, newer and richer. Each thinks the other lives on its money.
 
 The city makes little of its own except law, coin and ships. Its iron comes from Mynoc, its oak from the Kingswood, and, as
-the shipwright will tell you, its pitch from Vespar. *(row A2)*
+the shipwright will tell you, its pitch from Vespar.
 
 ## Its watch
 
 Royal guards hold the castle and the drawbridge. The Abeerdoom watch holds everywhere else, keeps the peace in the king's city,
 fights criminals and murderers on sight and shuts the gates at dusk "by order of Lord Scottish", as the crier calls it. The
-cemetery past the north road is not guarded, and the herald says so plainly. *(row D2)*
+cemetery past the north road is not guarded, and the herald says so plainly.
 
 ## Greymantle Hold
 
@@ -54,7 +54,7 @@ shut their gate on the king himself. Whether any Greymantle still lives there, n
 
 Lord Scottish is King of Anniabreen. He speaks in the royal "we". He holds court in the Great Hall from nine bells until six,
 and receives any traveller who asks, even a ghost: "Even the departed find the throne's mercy." His court officers are
-Chamberlain Aldric Vane and Herald Wyn Colbert. *(row A2)*
+Chamberlain Aldric Vane and Herald Wyn Colbert.
 
 > *"Beyond the walls, the realm is wild, and it is yours to make."*
 > *"A crown is a promise kept every day. We keep ours. Keep yours."*
@@ -84,8 +84,8 @@ bridge at dice. Both stories are told on Exchange Row, and neither has been conf
 
 ## What is playable
 
-| | Single-player | Online | Rows |
-| --- | --- | --- | --- |
-| The city, its districts and its king | **Playable** | **Online · verified** | A2 |
-| The starter lessons that teach by short quests | **Playable** | **Online · verified** | A3 |
-| Guards, healers and banks | **Playable** | **Online · verified** | D2, C9, F2 |
+| | Single-player | Online |
+| --- | --- | --- |
+| The city, its districts and its king | **Playable** | **Online · verified** |
+| The starter lessons that teach by short quests | **Playable** | **Online · verified** |
+| Guards, healers and banks | **Playable** | **Online · verified** |

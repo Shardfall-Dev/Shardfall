@@ -24,7 +24,7 @@ standfirst: Tier 4. A collapsed treasury swallowed by a serpent nest, in the cli
 A collapsed treasury swallowed by a serpent nest, in the old sealed cave in the north-east cliffs above Vespar. Three levels: the
 counting rooms, the vault coils and the hoard. Gold lies everywhere, and nearly all of it is trapped or guarded. Take too much
 and the Maw curses you. On the hoard, coiled, is the **Gilded Wyrm**, a giant serpent painted gold. It is the fourth of six and the
-first that punishes the greedy. *(rows E2, B3)*
+first that punishes the greedy.
 
 ## What the factors say
 
@@ -42,12 +42,11 @@ Whose vaults they were before ours, nobody knows. Why the serpents grow so large
 
 :::aside
 **Box. The Gilt Maw.** Tier 4, three levels, ore veins on each, better ore deeper. Nothing here says how much is too much.
-*(rows E2, B3)*
 :::
 
 ## What is playable
 
-| | Single-player | Online | Rows |
-| --- | --- | --- | --- |
-| The dungeon, its traps, hoards and boss | **Playable** | **Online · verified** | E2 |
-| Mining veins | **Playable** | **Online · verified** | B3 |
+| | Single-player | Online |
+| --- | --- | --- |
+| The dungeon, its traps, hoards and boss | **Playable** | **Online · verified** |
+| Mining veins | **Playable** | **Online · verified** |

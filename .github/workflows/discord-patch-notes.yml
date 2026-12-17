@@ -1,0 +1,36 @@
+# Posts the patch notes of one version to #dev-log through a Discord webhook (tools/discord/patch-notes.mjs). Run by hand only, so every
+# post is the owner's choice: Actions → "Discord patch notes" → version (e.g. v0.312); leave "post" unticked first to read the text in the log.
+# Needs the repository secret DISCORD_DEVLOG_WEBHOOK (#dev-log → Edit Channel → Integrations → Webhooks → New Webhook → Copy URL).
+name: Discord patch notes
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Version, e.g. v0.312"
+        required: true
+        type: string
+      post:
+        description: "Send it (unticked = only print the text)"
+        required: false
+        type: boolean
+        default: false
+permissions:
+  contents: read
+jobs:
+  notes:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Patch notes
+        env:
+          DISCORD_DEVLOG_WEBHOOK: ${{ secrets.DISCORD_DEVLOG_WEBHOOK }}
+          VERSION: ${{ inputs.version }}
+          POST: ${{ inputs.post }}
+          NOTES_URL: ${{ vars.PATCH_NOTES_URL }}
+        run: |
+          case "$VERSION" in v[0-9]*.[0-9]*) ;; *) echo "bad version"; exit 2;; esac
+          if [ "$POST" = "true" ]; then node tools/discord/patch-notes.mjs "$VERSION" --post; else node tools/discord/patch-notes.mjs "$VERSION"; fi

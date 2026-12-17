@@ -224,6 +224,42 @@ Progress saves to the browser's local storage. If a save cannot be read, the sta
 - A crafted good's list price now follows its materials (`SF.applyRefPrices`, never below the old price): a ringmail tunic 362, a bascinet 302, a knife 24. Shops still pay from the old price and never more than 70 % of what the materials cost a grandmaster, so maps, high-circle scrolls and cooked food no longer make gold at a shop; arrows and bolts are not bought.
 - Nothing a player already owns changes. Offline and online use the same rules (`src/pricing.js`); `node tools/crafting/registry.js --gate`; test `tests/server/unit/pricing.test.ts`; design `docs/design/PLAYER_ECONOMY_ARCHITECTURE.md` section 8.
 
+## vNEXT — Website fixes from the launch audit (no game change)
+
+Website and wiki only. The launch website audit of 2026-12-16 (branch `qa/launch-website-audit-2026-12-16`,
+`docs/audits/LAUNCH_WEBSITE_QA_2026-12-16.md`) found the site pointing search engines at the old development host, an empty
+gallery, dead links, a drawer that would not close and internal references in the text.
+
+- One public address, `site/content/site.json` (`https://anniabreen.com/`): canonical links, Open Graph (with image size and
+  alt), Twitter cards, structured data (WebSite + VideoGame on home, NewsArticle on dispatches) and both sitemaps come from it;
+  `--origin=` builds a preview. `tools/site/root_files.js` writes the root `robots.txt`, a sitemap index and a root 404 page
+  (`pages.yml`).
+- The screenshot gallery is built from all 45 records of `site/content/screenshots.json` (subject filter, a viewer that closes
+  on Escape and gives focus back, staged scenes labelled); the home page leads with the trailer, three calls to action, a short
+  pitch and four pictures from the game; the Mage and Tamer cards link to their guides; the law card shows Greenhand.
+- The trailer keeps its 16:9 box while loading and, if the video fails, brings the poster back with a message and a direct link.
+  The phone contents drawer has a close button, closes on Escape or a tap outside, keeps focus inside while open.
+- Copy checked against the code: the creator's starting town (Abeerdoom by default, others selectable), "up to three" starting
+  skills, Greenhand (account-wide online, no stealing either way), the offline build vs the online realm (FAQ). Feature-row
+  ids, PR numbers and repository paths removed from every public page; status tables lose their "Rows" column.
+- Release gate: `--release=fixture.json` builds a gate state without touching `release.json`; an open gate needs an
+  `https://` play address, an unknown state fails the build.
+- Tests: `tests/check-site.py` gains checks for the host of every canonical/OG URL and sitemap entry, internal references,
+  row-id columns, the news archive, the gallery count, the four cards' links, one h1 per page, doubled titles, and open/closed
+  gate fixtures. New browser suite `tests/site-smoke/pages.py` (CI `sitepages`): every site and wiki page at 1366 and 390 px
+  with no page error, console error, failed request or sideways scroll; a crawl of every local link; seven screen sizes; the
+  drawer, the gallery and the trailer (playing and failing).
+- Website at the domain root (owner, 2026-12-17): `anniabreen.com/` is the website, the wiki stays at `/wiki/`, and the
+  offline single-player build moves to `/play/` (the playtest link is now `anniabreen.com/play/`). Old `/launch/…` pages and
+  the old root `Shardfall_v….html` redirect (stub pages plus the root 404), `robots.txt` keeps search engines out of `/play/`.
+  The online Play button stays off until the owner opens the realm. `check-site.py` and `pages.py` check the redirects, the
+  `/play/` build and that no page links the game.
+- The published game is locked (owner, 2026-12-17: nobody may play it while the website is shown): `tools/site/lock_game.js`
+  gzips and encrypts the build (AES-256-GCM, PBKDF2-SHA-256 key) into `play/game.bin` behind a small password page that
+  decrypts it in the browser and remembers the key on that device. The password is the repository secret `PLAY_PASSWORD`
+  (never committed); without it Pages publishes a closed page and no game. The site has no offline button while it is locked.
+  Limit: the repository is public and holds the built game, so this closes the website, not GitHub.
+
 ## vNEXT — Website and wiki tables fit the page
 
 Website and wiki only (no game change). The owner saw Magery's spell rows hundreds of pixels tall and other tables scrolling sideways.
@@ -237,6 +273,14 @@ Website and wiki only (no game change). The owner saw Magery's spell rows hundre
 - A spinning wheel turns 1 wool into 3 balls of yarn or 1 flax into 3 spools of linen thread; a loom weaves 4 of either into 6 cloth, the same cloth every garment takes. Both are home stations (`spin`, `loom`) like the SBX-1b forge: Carpentry makes them of any wood, the tailor sells them (300 and 500 gold), and locked down they work for the house's owner, co-owners and friends.
 - New recipes: the bedroll (Tailoring 20, six cloth and two straps) and the dye tub (Carpentry 40, pine and iron). Neither pays more at a keeper than its inputs cost. The keepers still sell cloth, bedrolls and tubs (CRAFT-16 is the owner's call).
 - Bags (containers inside the backpack) are left for CRAFT-06b. Stand-in art until the owner's Blender pieces (`TEXTILES.md` §6). Tests: `tests/server/unit/textiles.test.ts`, the home-station test in `housing.test.ts`; `server/data` re-exported.
+
+## vNEXT — A news panel for the website (anniabreen.com/admin)
+
+Website only (no game change). Owner, 2026-12-16: edit the website news himself, from a phone.
+
+- `site/admin/`: Sveltia CMS (free, git-based). Publish commits the dispatch to `site/content/news/` on `main` and Pages rebuilds the site. Sign-in with a GitHub token (no setup) or a free Cloudflare Worker later (`site/admin/README.md`). Published at `/admin/` by `pages.yml`.
+- `.github/workflows/news-discord.yml` + `tools/site/news_discord.js`: a new dispatch is announced on Discord once the secret `DISCORD_NEWS_WEBHOOK` is set.
+- The site's front matter reader takes the YAML the panel writes (quoted text, block lists, folded lines); `check-site.py` checks it. Fixed on the way: `news/index.md` was listed as a dispatch called "index" on the home page, and a quoted title showed its quotes (Greenhand guide).
 
 ## vNEXT — One crafting window with search, favourites and the outcome side by side (CRAFT-14a)
 
