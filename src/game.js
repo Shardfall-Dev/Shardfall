@@ -19,7 +19,7 @@ Object.assign(MON, {
   giant_spider:    { n: 'giant spider',    size: 1.2, h: 66,  hp: 75,  atk: 62, def: 55, dmg: [8, 12],  reach: 1.3, tele: .55, rec: 1.2, speed: 4.2, aggro: 7,  leash: 20, armor: 12, diff: 65, poison: [2, .35], loot: { silk: [3, 6] }, skin: { sinew: [1, 2] } },
   orc:             { n: 'orc',             size: 1.05, h: 82, hp: 80,  atk: 60, def: 55, dmg: [9, 14],  reach: 1.4, tele: .6,  rec: 1.3, speed: 4.0, aggro: 8,  leash: 22, armor: 22, diff: 60, loot: { gold: [10, 30], bandage: [0, 2] } },
   lizardman:       { n: 'lizardman',       size: 1,   h: 92,  hp: 75,  atk: 62, def: 60, dmg: [8, 13],  reach: 1.6, tele: .55, rec: 1.2, speed: 4.3, aggro: 8,  leash: 22, armor: 18, diff: 60, loot: { gold: [8, 24] }, skin: { hide_spined: [2, 3] } },
-  harpy:           { n: 'harpy',           size: 1.05, h: 84, hp: 65,  atk: 60, def: 62, dmg: [7, 11],  reach: 1.3, tele: .5,  rec: 1.1, speed: 4.8, aggro: 9,  leash: 24, armor: 8,  diff: 60, loot: { gold: [5, 20] }, skin: { meat: [1, 2] } },
+  harpy:           { n: 'harpy',           size: 1.05, h: 84, hp: 65,  atk: 60, def: 62, dmg: [7, 11],  reach: 1.3, tele: .5,  rec: 1.1, speed: 4.8, aggro: 9,  leash: 24, armor: 8,  diff: 60, loot: { gold: [5, 20] }, skin: { meat: [1, 2], feather: [10, 20] } },
   gargoyle:        { n: 'gargoyle',        size: 1.2, h: 78,  hp: 110, atk: 68, def: 68, dmg: [11, 16], reach: 1.4, tele: .75, rec: 1.6, speed: 3.8, aggro: 8,  leash: 18, armor: 36, diff: 72, loot: { gold: [20, 50], ironbar: [0, 2] }, skin: { hide_barbed: [1, 3] } },
   troll:           { n: 'troll',           size: 1.8, h: 125, artScale: 1.3,  hp: 160, atk: 70, def: 60, dmg: [14, 20], reach: 1.6, tele: .9,  rec: 1.8, speed: 3.6, aggro: 7,  leash: 18, armor: 24, diff: 78, loot: { gold: [25, 60] }, skin: { hide_troll: [4, 5], meat: [3, 4], bone: [2, 3] } },
   ettin:           { n: 'ettin',           size: 2, h: 141, artScale: 1.5,  hp: 190, atk: 72, def: 62, dmg: [15, 22], reach: 1.7, tele: 1.0, rec: 2.0, speed: 3.4, aggro: 7,  leash: 18, armor: 26, diff: 80, loot: { gold: [30, 70] }, skin: { hide_horned: [2, 4], bone: [2, 4] } },
@@ -1139,10 +1139,10 @@ function interact() {
   if (sel && sel.kind === 'node') { const d = Math.hypot(sel.x + .5 - P.x, sel.y + .5 - P.y); if (d <= (sel.skill === 'fishing' ? 8 : 2)) return startGather(sel); }   // out of reach: fall through to what is next to you
   // nearest thing in reach
   const near = ents.filter(e => !e.gone && ((e.kind === 'corpse' && dist(e, P) <= 2) || (e.kind === 'npc' && dist(e, P) <= 2.5))).sort((a, b) => dist(a, P) - dist(b, P))[0];
-  const stn0 = nearestStation(['forge', 'anvil', 'bench', 'still', 'fire']);
+  const stn0 = nearestStation(['forge', 'anvil', 'bench', 'still', 'fire', 'spin', 'loom']);
   if (near && !(stn0 && near.kind === 'npc' && Math.hypot(stn0.x + .5 - P.x, stn0.y + .5 - P.y) < dist(near, P))) { P.sel = near; return near.kind === 'corpse' ? openCorpse(near) : talk(near); }
   for (const s of SHRINES) if (Math.hypot(s.x + .5 - P.x, s.y + .5 - P.y) <= 2.2) { P.bound = s.id; log('Your soul is bound to the ' + s.n + '.', '#ffe08a'); return; }
-  const st = nearestStation(['forge', 'anvil', 'bench', 'still', 'fire']); if (st) return openCraft(st.k, !!st.home);
+  const st = nearestStation(['forge', 'anvil', 'bench', 'still', 'fire', 'spin', 'loom']); if (st) return openCraft(st.k, !!st.home);
   if (typeof fnStationRefused === 'function' && fnStationRefused()) return;   // SBX-1b: someone else's house station
   for (let r = 1; r <= 2; r++) for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) { const n = nodeAt(Math.floor(P.x) + dx, Math.floor(P.y) + dy); if (n && n.skill !== 'fishing' && Math.hypot(n.x + .5 - P.x, n.y + .5 - P.y) <= 2) { P.sel = n; return startGather(n); } }
   for (let r = 1; r <= 7; r++) for (let k = 0; k < 16; k++) { const a = k / 16 * Math.PI * 2, x = Math.floor(P.x + Math.cos(a) * r), y = Math.floor(P.y + Math.sin(a) * r); if (tAt(x, y) === T.WA && SF.count(P.pack, 'rod')) { const n = { kind: 'node', x, y, t: T.WA, skill: 'fishing', name: 'fishing water' }; P.sel = n; return startGather(n); } }
@@ -1237,6 +1237,7 @@ Object.assign(SHOPS, ANN_SHOPS);
 /* v0.30 skill supplies: kindling and bedrolls, blank maps and scrolls, pens, crooks, poisons and the practice boxes */
 for (const [role, ids] of [['provisioner', ['kindling', 'bedroll', 'crook', 'blankmap']], ['scholar', ['blankmap', 'mappen', 'blankscroll', 'scribepen']], ['mage', ['blankscroll', 'scribepen']], ['reagents', ['blankscroll']],
   ['tinker', ['mappen', 'scribepen', 'lockbox', 'trapbox', 'lockpick']], ['apothecary', ['poison_lesser', 'venom']], ['outlaw', ['lockpick', 'poison_lesser', 'venom']]]) if (SHOPS[role]) for (const id of ids) if (!SHOPS[role].includes(id)) SHOPS[role].push(id);
+for (const role in SHOPS) SHOPS[role] = SF.npcStock(SHOPS[role]);   // CRAFT-16a (owner 2026-12-16): plate, chain tunics and leggings, closed helms and great weapons come from players only
 SF.SK.addInscription();   // one Inscription recipe per Magery spell (needs src/magery.js, loaded before the game)
 
 /* ---------- main tick ---------- */
@@ -2486,6 +2487,9 @@ const riverX = y => 420 + Math.round(7 * Math.sin(y / 23));
 T.BC = 30; T.BS = 31; BLK[T.BC] = 1; BLK[T.BS] = 1;
 /* Anniabreen tiles (v0.20): cliff, stone bridge deck, grave, crop rows */
 T.CL = 32; T.SBR = 33; T.GV = 34; T.CP = 35; BLK[T.CL] = 1; LOSB[T.CL] = 1;
+/* CRAFT-06 (src/textiles.js): the farms' crop rows are flax, picked like a reed bed (forage: no skill, no tool); online the server reads
+   what a forage ground gives from resources.json forage, exported from NODE / NODE_OUT (src/online.js onResourceSource) */
+NODE[T.CP] = 'forage'; NODE_OUT[T.CP] = 'flax'; NODE_NAME[T.CP] = 'flax row';
 /* Abeerdoom (v0.77): castle curtain wall, tall dressed grey stone (src/abeerdoom.js draws it) */
 T.CW = 36; BLK[T.CW] = 1; LOSB[T.CW] = 1; BLK[T.GV] = 1;
 const QUEST_CRAB = { x: LM.beacon.x + 4.5, y: LM.beacon.y + 4.5 };
@@ -3770,8 +3774,8 @@ const PANELS = {
     else if (tab === 'learn') h += trainerRows(n);
     else if (tab === 'orders') h += woRows(n);   // crafting work orders (SBX-3, src/workorders-ui.js)
     else if (tab === 'repair') h += mypRepairRows();   // paid repairs at a crafting keeper (SF.NPC_REPAIR; src/mynoc-people.js)
-    else if (tab === 'buy') for (const id of oc && oc.stock ? oc.stock.map(r => r.itemDef) : stock) { const p = oc && oc.stock ? oc.stock.find(r => r.itemDef === id).price : mktPriceOf(n, id), left = oc && oc.stock ? (oc.stock.find(r => r.itemDef === id).left || '') : mktLeft(n, id), out = left === 'sold out'; const st = SF.ITEMS[id].stack; h += `<div class="row">${rowIcon({ id })}<span class="nm">${esc(SF.itemName({ id, qty: 1 }))}${left ? ` <span class="note">${left}</span>` : ''}</span><span class="v">${p} gp</span>${out ? '' : btn('buy', 'Buy', { id, n: 1 })}${st && !out ? btn('buy', '×10', { id, n: 10 }) : ''}</div>`; }   // v0.92: today's price and what is left (src/market.js); online the server's shelf (MP-04-01)
-    else for (const it of P.pack.items) { if (!SF.ITEMS[it.id].trade || it.id === 'gold' || SF.ITEMS[it.id].nosell || SF.ITEMS[it.id].deed) continue; const p = oc && oc.offers ? oc.offers[it.sid] : mktSellPrice(n, it); if (p === undefined) continue; h += `<div class="row">${rowIcon(it)}<span class="nm">${esc(iname(it))}</span><span class="v">${p} gp ea</span>${btn('sell', 'Sell 1', { u: it.uid })}${it.qty > 1 ? btn('sell', 'All', { u: it.uid, all: 1 }) : ''}</div>`; }
+    else if (tab === 'buy') for (const id of oc && oc.stock ? oc.stock.map(r => r.itemDef) : stock) { const p = oc && oc.stock ? oc.stock.find(r => r.itemDef === id).price : mktPriceOf(n, id), left = oc && oc.stock ? (oc.stock.find(r => r.itemDef === id).left || '') : mktLeft(n, id), out = left === 'sold out'; const st = SF.ITEMS[id].stack; h += `<div class="row">${rowIcon({ id })}<span class="nm">${esc(SF.itemName({ id, qty: 1 }))}${SF.shopPoor(id) ? ' <span class="note">Poor, shop-made</span>' : ''}${left ? ` <span class="note">${left}</span>` : ''}</span><span class="v">${p} gp</span>${out ? '' : btn('buy', 'Buy', { id, n: 1 })}${st && !out ? btn('buy', '×10', { id, n: 10 }) : ''}</div>`; }   // v0.92: today's price and what is left (src/market.js); online the server's shelf (MP-04-01)
+    else for (const it of P.pack.items) { if (!SF.ITEMS[it.id].trade || it.id === 'gold' || SF.ITEMS[it.id].nosell || SF.ITEMS[it.id].deed || !SF.npcBuys(it.id)) continue; const p = oc && oc.offers ? oc.offers[it.sid] : mktSellPrice(n, it); if (p === undefined) continue; h += `<div class="row">${rowIcon(it)}<span class="nm">${esc(iname(it))}</span><span class="v">${p} gp ea</span>${btn('sell', 'Sell 1', { u: it.uid })}${it.qty > 1 ? btn('sell', 'All', { u: it.uid, all: 1 }) : ''}</div>`; }
     return [n.name, h]; },
   trainer: () => trainerPanel(),
   log: () => ['Combat and system log', LOG.slice(-150).reverse().map(l => `<div style="color:${l.c};padding:2px 0">${esc(l.t)}</div>`).join('')],
@@ -3849,7 +3853,7 @@ const ACT = {
   notecash: d => { const from = findU(P.pack, d.u) ? P.pack : P.bank, it = findU(from, d.u); const r = SF.cashNote(from, it, P.bank); if (!r.ok) { log(r.reason, '#ffb070'); return; } questEvent({ type: 'trade', op: 'cash' }); log(`The banker cashes your note: ${SF.goldText(r.gold)} gold into your bank.`, '#ffe08a'); snd('loot.coin'); save(); renderPanel(); },
   wd: d => { const it = findU(P.bank, d.u); if (!it) return; const n = bankTakeQty(it, d); if (n === null) return; const r = SF.transfer(P.bank, P.pack, it.uid, n, { cap: cap() }); if (!r.ok) log(r.reason, '#ffb070'); else questEvent({ type: 'trade', op: 'withdraw' }); save(); renderPanel(); },
   tab: d => { PTAB = d.t; renderPanel(true); snd('ui.page'); },
-  buy: d => { const q = mktBuy(P.talkTo, d.id, +d.n, SF.count(P.pack, 'gold')); if (!q.ok) { renderPanel(); return log(q.reason, '#ffb070'); } const p = q.cost; const it = SF.EQ.isGear(d.id) || (SF.WEARABLE(d.id) && !SF.ITEMS[d.id].stack) ? SF.EQ.make(d.id, { origin: 'npc' }) : SF.newItem(d.id, +d.n, SF.ITEMS[d.id].stack ? null : { cond: 100 }); // v0.92: from the keeper's real stock at today's price (src/market.js); v0.68.1: pay first, then check the pack as it will really be (the coins weigh too); both happen or neither does
+  buy: d => { const q = mktBuy(P.talkTo, d.id, +d.n, SF.count(P.pack, 'gold')); if (!q.ok) { renderPanel(); return log(q.reason, '#ffb070'); } const p = q.cost; const it = SF.shopItem(d.id, +d.n); // CRAFT-16a: shop gear and work tools are Poor and shop-made (src/pricing.js); v0.92: from the keeper's real stock at today's price (src/market.js); v0.68.1: pay first, then check the pack as it will really be (the coins weigh too); both happen or neither does
     const pk = P.pack, order = pk.items.slice(), coins = order.filter(i => i.id === 'gold').map(i => [i, i.qty]);
     if (!SF.removeQty(pk, 'gold', p)) { if (q.undo) q.undo(); return log('Not enough gold.', '#ffb070'); }
     const r = SF.addItem(pk, it, cap()); if (!r.ok) { for (const [i, n] of coins) i.qty = n; pk.items.length = 0; pk.items.push(...order); pk.ver++; if (q.undo) q.undo(); return log(r.reason, '#ffb070'); }
@@ -3857,7 +3861,7 @@ const ACT = {
   statlock: d => { const k = d.k; if (!SF.STATS.KEYS.includes(k)) return; const cur = (P.statLocks || SF.STATS.newLocks())[k]; SF.STATS.setLock(P, k, SF.STATS.cycleLock(cur)); save(); eqChanged(); renderPanel(); },
   nrepair: d => { mypRepair(d); renderPanel(); },
   wotake: () => { woTake(); renderPanel(); }, wofill: d => { woFill(d); renderPanel(); },   // work orders (SBX-3, src/workorders-ui.js)
-  sell: d => { const it = findU(P.pack, d.u); if (!it) return; if (it.starter) return log('Merchants do not buy back starter gear.', '#ffb070'); if (SF.ITEMS[it.id].nosell) return log('Merchants will not buy that. Any banker cashes a bank note.', '#ffb070'); if (SF.ITEMS[it.id].deed) return log('Only the architect buys back a house deed (Oswin Marl, Mynoc).', '#ffb070'); /* as online (economy.ts sellPrice): no keeper buys a deed */ const q = mktSell(P.talkTo, it, d.all ? it.qty : 1); if (!q.ok) { say(P.talkTo, q.reason); return log(q.reason, '#ffb070'); } const n = q.qty, g = q.gold; if (q.short) say(P.talkTo, 'That is all I can pay for today.'); it.qty -= n; if (it.qty <= 0) P.pack.items.splice(P.pack.items.indexOf(it), 1); P.pack.ver++; SF.addItem(P.pack, SF.newItem('gold', g)); snd('loot.coin'); questEvent({ type: 'trade', op: 'sell' }); renderPanel(); },
+  sell: d => { const it = findU(P.pack, d.u); if (!it) return; if (it.starter) return log('Merchants do not buy back starter gear.', '#ffb070'); if (SF.ITEMS[it.id].nosell) return log('Merchants will not buy that. Any banker cashes a bank note.', '#ffb070'); if (SF.ITEMS[it.id].deed) return log('Only the architect buys back a house deed (Oswin Marl, Mynoc).', '#ffb070'); if (!SF.npcBuys(it.id)) return log('Merchants will not buy that.', '#ffb070');   /* CRAFT-16a, as online */ /* as online (economy.ts sellPrice): no keeper buys a deed */ const q = mktSell(P.talkTo, it, d.all ? it.qty : 1); if (!q.ok) { say(P.talkTo, q.reason); return log(q.reason, '#ffb070'); } const n = q.qty, g = q.gold; if (q.short) say(P.talkTo, 'That is all I can pay for today.'); it.qty -= n; if (it.qty <= 0) P.pack.items.splice(P.pack.items.indexOf(it), 1); P.pack.ver++; SF.addItem(P.pack, SF.newItem('gold', g)); snd('loot.coin'); questEvent({ type: 'trade', op: 'sell' }); renderPanel(); },
   train: d => { const n = P.talkTo; if (!n || dist(n, P) > 4 || !(SF.SK.TRAINERS[trainerRole(n)] || []).includes(d.k)) return log('Speak to a teacher of that skill.', '#ffb070');
     if (d.t !== undefined) TRUI[d.k] = +d.t;
     const free = P.freeLessons > 0, q = SF.SK.train(P, d.k, SF.count(P.pack, 'gold'), free, trainTo(d.k)); if (!q.ok) { say(n, q.reason); log(q.reason, '#ffb070'); return renderPanel(); }
@@ -3927,7 +3931,7 @@ const anvilHasForge = a => STATIONS.some(s => s.k === 'forge' && (!s.home || fnS
 function craftStation(r) {
   if (r.station === 'any') { if (r.insc) { const sp = SF.MAGERY.SPELL[r.insc]; if (!SF.MAGERY.bookSpells(P.pack).has(r.insc)) return { st: null, why: 'That spell is not in your spellbook.', short: 'not in your book' }; if (P.mana < sp.mp) return { st: null, why: `You need ${sp.mp} mana to scribe it.`, short: sp.mp + ' mana' }; } return { st: { k: 'any', x: Math.floor(P.x), y: Math.floor(P.y) } }; }
   if (r.station === 'anvil') { const a = nearestStation(['anvil']); if (!a) return { st: null, why: typeof fnStationRefused === 'function' && fnStationRefused(['anvil'], true) || 'Move next to an anvil.' }; if (!anvilHasForge(a)) return { st: null, why: 'This anvil needs a forge burning within 2 m.' }; return { st: a }; }
-  const s = nearestStation([r.station]); return s ? { st: s } : { st: null, why: typeof fnStationRefused === 'function' && fnStationRefused([r.station], true) || 'Move next to the ' + ({ forge: 'forge', bench: 'workbench', still: 'alchemy still', fire: 'cooking fire' }[r.station] || r.station) + '.' };
+  const s = nearestStation([r.station]); return s ? { st: s } : { st: null, why: typeof fnStationRefused === 'function' && fnStationRefused([r.station], true) || 'Move next to the ' + ({ forge: 'forge', bench: 'workbench', still: 'alchemy still', fire: 'cooking fire', spin: 'spinning wheel', loom: 'loom' }[r.station] || r.station) + '.' };
 }
 const QUAY_ANVIL = () => STATIONS.find(s => s.k === 'anvil');
 const QUAY_FORGE = () => STATIONS.find(s => s.k === 'forge');
@@ -4034,7 +4038,7 @@ const GUILDS = [
   { k: 'vssupply', n: 'Adda’s Supplies', npc: 'provisioner', town: 'vespar', who: 'Adda, supplies', where: 'at Adda’s supplies in Vespar', buys: 'Sells tools and supplies, and buys what you carry in.', q: ['VS1'], road: true },
   { k: 'vstailor', n: 'Merrin’s Needle', npc: 'tailor', town: 'vespar', who: 'Merrin, tailor', where: 'at Merrin’s shop in Vespar', buys: 'Sells cloth goods and teaches Tailoring.', q: ['VS2'], road: true },
   { k: 'vshouse', n: 'Brother Lune’s House', npc: 'healer', town: 'vespar', who: 'Brother Lune, healer', where: 'at the Vespar healing house', buys: 'Teaches healing and tends the hurt.', q: ['VS3'], road: true },
-  { k: 'brfletch', n: 'Ash the Fletcher', npc: 'fletcher', town: 'skara', who: 'Ash, fletcher', where: 'at Ash’s fletchery in Brackenwold', buys: 'Sells bows and arrows, and buys good shafts.', q: ['BR1'], road: true },
+  { k: 'brfletch', n: 'Ash the Fletcher', npc: 'fletcher', town: 'skara', who: 'Ash, fletcher', where: 'at Ash’s fletchery in Brackenwold', buys: 'Sells bows, arrows and feathers for fletching.', q: ['BR1'], road: true },
   { k: 'mgorrin', n: 'The Moonglen College', npc: 'mage', town: 'moonglen', who: 'Magister Orrin, mage', where: 'at the Moonglen college', buys: 'Teaches Magery and sells spell scrolls.', q: ['ML1'], road: true },
   { k: 'mining', n: 'Mining', npc: 'assay', who: 'Dena, assaymaster', buys: 'Buys named ore and ingots, and pays for prospecting.', q: ['M1'] },
   { k: 'smithing', n: 'Blacksmithing', npc: 'qsmith', who: 'Mara, quay smith', buys: 'Buys fittings and arms, and orders repairs.', q: ['S1'] },
@@ -4352,10 +4356,10 @@ const GQD = {
     reward: { gold: 40, items: [{ id: 'bandage', qty: 5, n: '5 bandages' }] }, done: '“Rest well, poor souls. Take these; you will bleed more than you think.”',
     next: 'More road work opens in a later build.' },
   BR1: { id: 'BR1', guild: 'brfletch', npc: 'fletcher', town: 'skara', giver: 'Ash', skill: 'bowcraft', min: 10, n: 'Arrows for the Wardens',
-    say: '“The wardens of the Brackenwold road shoot faster than I fletch. Twenty arrows to the bundle at a workbench, a knife and shafts and shards, and fifteen of them come to me. The rest are yours to loose at whatever deserves it.”',
-    grant: [{ id: 'knife', qty: 1, ifNone: true }],
+    say: '“The wardens of the Brackenwold road shoot faster than I fletch. Forty arrows to the batch at a workbench: a knife, a bundle of shafts cut from a log, ten feathers and a shard for the heads, and fifteen of them come to me. The rest are yours to loose at whatever deserves it.”',
+    grant: [{ id: 'knife', qty: 1, ifNone: true }, { id: 'feather', qty: 10, ifNone: true }],
     steps: [
-      { t: 'Make 20 arrows at a workbench (pine and iron shards; a knife is lent if you have none)', short: 'Make 20 arrows', need: 20, ev: e => e.type === 'make' && e.out === 'arrow' ? e.qty : 0, at: () => gqNpc(GQD.BR1) },
+      { t: 'Make 20 arrows at a workbench (cut a bundle of shafts from a pine log, then 10 feathers and an iron shard; a knife and feathers are lent if you have none)', short: 'Make 20 arrows', need: 20, ev: e => e.type === 'make' && e.out === 'arrow' ? e.qty : 0, at: () => gqNpc(GQD.BR1) },
       { t: 'Give Ash 15 arrows (keep the rest)', short: 'Give Ash 15 arrows', deliver: { id: 'arrow', n: 15 }, at: () => gqNpc(GQD.BR1) }],
     reward: { gold: 40 }, done: '“Straight, and well fletched. The wardens will be glad of them.”',
     next: 'More road work opens in a later build.' },
@@ -4588,9 +4592,9 @@ function guildJournal() {
 
 /* ---------- crafting: category → recipe → detail with the full preview (§4.1, §10 compact mobile) ---------- */
 let CUI = null;
-const FAMILY = { forge: ['forge', 'anvil'], anvil: ['forge', 'anvil'], bench: ['bench'], still: ['still'], fire: ['fire'], map: ['any'], scribe: ['any'] };
+const FAMILY = { forge: ['forge', 'anvil'], anvil: ['forge', 'anvil'], bench: ['bench'], still: ['still'], fire: ['fire'], spin: ['spin'], loom: ['loom'], map: ['any'], scribe: ['any'] };   // spin, loom: CRAFT-06 home stations (src/textiles.js)
 const FAMILY_SKILL = { map: 'cartography', scribe: 'inscription' };
-const STATION_N = { forge: 'Public forge and anvil', anvil: 'Public forge and anvil', bench: 'Workbench', still: 'Alchemy still', fire: 'Cooking fire', map: 'Cartography', scribe: 'Inscription' };
+const STATION_N = { forge: 'Public forge and anvil', anvil: 'Public forge and anvil', bench: 'Workbench', still: 'Alchemy still', fire: 'Cooking fire', spin: 'Spinning wheel', loom: 'Loom', map: 'Cartography', scribe: 'Inscription' };
 const recipeCat = r => r.cat || SF.SKILL[r.skill].n;
 const recipeName = r => r.name || SF.ITEMS[r.out].n;
 function openCraft(k, home) { CUI = { st: k, cat: null, rid: null, mat: null, n: 10, x0: P.x, y0: P.y, home: !!home }; openPanel('craft'); }

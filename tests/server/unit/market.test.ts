@@ -64,9 +64,9 @@ test('essentials never run out: below a few the keeper sells from emergency stoc
 
 test('a purchase the backpack refuses puts the goods back on the shelf; the purse takes what a buyer pays', () => {
   const { w } = world(); const { a, k } = beside(w, 'Laden', 'Harl, smith'); const m = w.marketOf('realm')!, s = m.shelf(k.post);
-  s.s.plate_chest = 40; let why: string | null = null, bought = 0;
-  for (let i = 0; i < 40 && !why; i++) { why = w.counter('Laden', { op: 'buy', at: k.nid, itemDef: 'plate_chest' }); if (!why) bought++; }
-  assert.match(why!, /too heavy/i); assert.equal(Math.round(s.s.plate_chest), 40 - bought, 'the refused one is still on the shelf');
+  SF.addItem(a.ch.pack, SF.newItem('gold', 8000)); s.s.ringmail_tunic = 40; let why: string | null = null, bought = 0;   // CRAFT-16a: no shop sells plate; mail at its reference price
+  for (let i = 0; i < 40 && !why; i++) { why = w.counter('Laden', { op: 'buy', at: k.nid, itemDef: 'ringmail_tunic' }); if (!why) bought++; }
+  assert.match(why!, /too heavy/i); assert.equal(Math.round(s.s.ringmail_tunic), 40 - bought, 'the refused one is still on the shelf');
   const purse = w.pursesOf('realm')!; purse.of(k.post.key).g = 0; const g0 = gold(a.ch.pack);
   SF.removeQty(a.ch.pack, 'plate_chest', 99); w.inventoryChanged(a, false);
   assert.equal(w.counter('Laden', { op: 'buy', at: k.nid, itemDef: 'dagger' }), null); assert.equal(purse.gold(k.post.key), g0 - gold(a.ch.pack));
@@ -89,15 +89,15 @@ test('restock on the world clock: a quarter of the target a game hour; goods mad
   const gus = keeper(w, 'Gus, provisioner'), brega = keeper(w, 'Brega, forgemistress'), ash = keeper(w, 'Ash, fletcher');
   assert.equal(m.inputOf('plate_chest', 'mynoc'), 'forge', 'Mynoc’s smith works from the forge yard'); assert.equal(m.inputOf('pine', 'skara'), 'pine'); assert.equal(m.inputOf('plate_chest', 'abeerdoom'), null, 'Abeerdoom is supplied from afar');
   const g = m.shelf(gus.post), b = m.shelf(brega.post), f = m.shelf(ash.post);
-  const tgLute = SIM.mktTarget(SF.PRICES.lute, false), tgPine = SIM.mktTarget(SF.PRICES.pine, true), tgPlate = SIM.mktTarget(SF.PRICES.plate_chest, false);
-  g.s.lute = 0; b.s.plate_chest = 0; f.s.pine = 0; m.stores.mynoc.forge = 0; m.stores.skara.pine = 1000;
+  const tgLute = SIM.mktTarget(SF.PRICES.lute, false), tgPine = SIM.mktTarget(SF.PRICES.pine, true), tgPlate = SIM.mktTarget(SF.PRICES.ringmail_tunic, false);   // CRAFT-16a: mail, since no shop sells plate
+  g.s.lute = 0; b.s.ringmail_tunic = 0; f.s.pine = 0; m.stores.mynoc.forge = 0; m.stores.skara.pine = 1000;
   w.tick += HOUR; m.shelf(gus.post); m.shelf(brega.post); m.shelf(ash.post);
   assert.ok(Math.abs(g.s.lute - tgLute * C.restock) < 1e-6, 'from afar: a quarter an hour ' + g.s.lute);
-  assert.ok(Math.abs(b.s.plate_chest - tgPlate * C.restock * C.trickle) < 1e-6, 'no ore at the forge yard: a trickle ' + b.s.plate_chest);
+  assert.ok(Math.abs(b.s.ringmail_tunic - tgPlate * C.restock * C.trickle) < 1e-6, 'no ore at the forge yard: a trickle ' + b.s.ringmail_tunic);
   assert.ok(Math.abs(f.s.pine - tgPine * C.restock) < 1e-6, 'logs in store: a quarter an hour'); assert.ok(m.stores.skara.pine < 1000, 'the logs are used: ' + m.stores.skara.pine);
   m.stores.mynoc.forge = 500; w.tick += HOUR * 10; m.shelf(brega.post);
-  assert.equal(b.s.plate_chest, tgPlate, 'full again, never past the target'); assert.ok(m.stores.mynoc.forge < 500);
-  b.s.plate_chest = tgPlate + 4; w.tick += HOUR; m.shelf(brega.post); assert.ok(b.s.plate_chest < tgPlate + 4 && b.s.plate_chest > tgPlate, 'a glut is sold off slowly');
+  assert.equal(b.s.ringmail_tunic, tgPlate, 'full again, never past the target'); assert.ok(m.stores.mynoc.forge < 500);
+  b.s.ringmail_tunic = tgPlate + 4; w.tick += HOUR; m.shelf(brega.post); assert.ok(b.s.ringmail_tunic < tgPlate + 4 && b.s.ringmail_tunic > tgPlate, 'a glut is sold off slowly');
 });
 
 test('the townsfolk fill the stores: Mynoc’s piles are the market’s, a haul sold goes into its town’s stores, only a material the town keeps', () => {

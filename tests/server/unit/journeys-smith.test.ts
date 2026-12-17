@@ -96,7 +96,7 @@ test('journey 2: a miner becomes a blacksmith and sells his work: ore, bars, a f
   assert.equal(w.counter('Garrick', { op: 'buy', at: greta.nid, itemDef: 'repairkit', qty: 2 }), null); ledgerStep('buying repair kits', [-2 * gp('repairkit'), -4 * gp('repairkit')]);
   if (!SF.findTool(ch.pack, 'tongs')) { assert.equal(w.counter('Garrick', { op: 'buy', at: greta.nid, itemDef: 'tongs', qty: 1 }), null); ledgerStep('buying tongs', -gp('tongs')); }
   const pick = ch.pack.items.find((i: any) => i.id === 'pickaxe' && !i.starter) || ch.pack.items.find((i: any) => i.id === 'pickaxe'); assert.ok(pick && pick.sid, 'a pickaxe with its persistent id');
-  assert.equal(SF.toolUses(pick), SF.TOOL_USES, 'a new pick has all its uses');
+  assert.equal(SF.toolUses(pick), SF.toolMaxFor('pickaxe', 'iron', 'low'), 'a new pick has all its uses (CRAFT-16a: a shop pick is Poor, 75)'); assert.equal(pick.quality, 'low');
   /* a bought tool is not "starter gear": the merchant would take it back, the starter one is refused */
   const starter = ch.pack.items.find((i: any) => i.starter && i.id === 'pickaxe');
   if (starter) assert.match(w.counter('Garrick', { op: 'sell', at: greta.nid, item: starter.sid })!, /starter/);

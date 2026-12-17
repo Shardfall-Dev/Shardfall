@@ -9,7 +9,7 @@ Two small pleasures of the realm, the same offline and online.
 
 ## Dye tubs
 
-Every tailor sells a **dye tub** (120 gold) and **pots of dye** (18 gold each) in 16 colours: madder red, rose, rust orange, saffron, weld yellow, lichen green, fern green, sea green, teal, woad blue, indigo, heather, plum, walnut brown, clay and ash grey.
+Every tailor sells a **dye tub** (120 gold; a carpenter can make one at a workbench from pine and iron) and **pots of dye** (18 gold each) in 16 colours: madder red, rose, rust orange, saffron, weld yellow, lichen green, fern green, sea green, teal, woad blue, indigo, heather, plum, walnut brown, clay and ash grey.
 
 - **Fill the tub.** Open the tub and pour in a pot: the tub takes that colour and holds 4 uses (at most 12). A tub holds one colour at a time, so use it up before pouring another.
 - **Dye a piece.** Each use dyes one piece of cloth, carried or worn: shirt, trousers, robe, cloak, tabard, cloth cap or cloth gloves. Other players see a worn dyed piece. Nothing else about the piece changes: no stat, no price, no durability.

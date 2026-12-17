@@ -291,7 +291,7 @@ SF.NPC_REPAIR = { skill: 95, perPoint: 1 / 200, minPerPoint: .1, min: 2,
     fletcher: ['bowcraft'], ranger: ['bowcraft'], workshop: ['bowcraft', 'carpentry'], carpenter: ['carpentry'] } };
 SF.npcRepairs = (role, it) => !!(it && SF.ITEMS[it.id] && SF.WEARABLE(it.id) && (SF.NPC_REPAIR.roles[role] || []).includes(SF.repairSkill(it.id)));
 SF.npcRepairCost = it => { const R = SF.NPC_REPAIR, mx = it.maxc === undefined ? 100 : it.maxc, lost = Math.max(0, mx - (it.cond === undefined ? mx : it.cond));
-  return Math.max(R.min, Math.ceil(lost * Math.max(R.minPerPoint, (SF.PRICES[it.id] || 20) * R.perPoint))); };
+  return Math.max(R.min, Math.ceil(lost * Math.max(R.minPerPoint, ((SF.basePrice ? SF.basePrice(it.id) : SF.PRICES[it.id]) || 20) * R.perPoint))); };   // CRAFT-16a: from the hand price, so the gold sinks keep their owner-set size
 
 /* ---------------- character totals ---------------- */
 EQ.equipKg = ch => { let k = 0; for (const s in ch.equip || {}) if (ch.equip[s]) k += SF.itemKg(ch.equip[s]) + (ch.equip[s].items ? SF.containerKg(ch.equip[s]) : 0); return k; };
