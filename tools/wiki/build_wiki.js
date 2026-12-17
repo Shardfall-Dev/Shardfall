@@ -79,20 +79,20 @@ const TT = require('../../shared/towntrade.js');
 function tradeTable() {
   const names = { abeerdoom: 'Abeerdoom', vespar: 'Vespar', mynoc: 'Mynoc', skara: 'Brackenwold', moonglen: 'Moonglen' };
   const word = f => f <= .85 ? 'plenty (cheap)' : f < 1 ? 'some (a little cheaper)' : f >= 1.15 ? 'wanted (dear, pays well)' : 'a little short';
-  let h = '<table><thead><tr><th>Town</th><th>Has plenty of</th><th>Wants</th></tr></thead><tbody>';
+  let h = '<div class="tw"><table><thead><tr><th>Town</th><th>Has plenty of</th><th>Wants</th></tr></thead><tbody>';
   for (const t of Object.keys(names)) { const P = TT.TOWNS[t] || {}, lo = Object.keys(P).filter(k => P[k] < 1).sort((a, b) => P[a] - P[b]), hi = Object.keys(P).filter(k => P[k] > 1).sort((a, b) => P[b] - P[a]);
     h += `<tr><td>${names[t]}</td><td>${lo.map(k => TT.KINDS[k] + ' <span class="note">' + word(P[k]) + '</span>').join('<br>') || '—'}</td><td>${hi.map(k => TT.KINDS[k] + ' <span class="note">' + word(P[k]) + '</span>').join('<br>') || '—'}</td></tr>`; }
-  return h + '</tbody></table>';
+  return h + '</tbody></table></div>';
 }
 /* trade goods (docs/design/TOWN_TRADE.md "Trade goods"): who sells each, what it weighs, who wants it */
 function cargoTable() {
   const names = { abeerdoom: 'Abeerdoom', vespar: 'Vespar', mynoc: 'Mynoc', skara: 'Brackenwold', moonglen: 'Moonglen' };
   const word = w => w >= 1.55 ? 'pays very well' : w >= 1.4 ? 'pays well' : 'pays a little more';
-  let h = '<table><thead><tr><th>Good</th><th>Made in (keeper)</th><th>Weight</th><th>Wanted in</th></tr></thead><tbody>';
+  let h = '<div class="tw"><table><thead><tr><th>Good</th><th>Made in (keeper)</th><th>Weight</th><th>Wanted in</th></tr></thead><tbody>';
   for (const id of Object.keys(TT.CARGO)) { const c = TT.CARGO[id], d = SF.ITEMS[id]; if (!d) continue;
     const want = Object.keys(c.want).sort((a, b) => c.want[b] - c.want[a]).map(t => names[t] + ' <span class="note">' + word(c.want[t]) + '</span>').join('<br>');
     h += `<tr><td>${esc(d.n)}</td><td>${names[c.home]} (${esc(c.role)})</td><td>${d.kg} kg</td><td>${want}</td></tr>`; }
-  return h + '</tbody></table>';
+  return h + '</tbody></table></div>';
 }
 const pages = {};
 const add = (id, title, body, desc) => { pages[id] = layout(id, title, body, desc); };
