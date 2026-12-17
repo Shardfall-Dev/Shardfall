@@ -14,7 +14,7 @@
  ],
  "shots": [
   { "id": "exchange-morning", "from": "abeerdoom-exchange-market", "hour": 7.5, "seconds": 6, "route": [[436, 1046], [446, 1050]], "loadout": "ringmail-bronze" },
-  { "id": "bridge-crossing", "from": "abeerdoom-exchange-bridge", "hour": 9.5, "seconds": 5.5, "route": [[470, 1052.4], [458, 1052.4]], "dissolve": true },
+  { "id": "bridge-crossing", "from": "abeerdoom-exchange-bridge", "hour": 9.5, "seconds": 5.5, "at": [492, 1047.5], "route": [[490, 1047.5], [474, 1047.5]], "dissolve": true },
   { "id": "mynoc-forge", "from": "mynoc-forge", "hour": 11, "seconds": 5 },
   { "id": "forest-road", "from": "wild-forest", "hour": 17.5, "seconds": 5, "route": [[328, 206], [338, 212]], "dissolve": true },
   { "id": "night-lamps", "from": "abeerdoom-night-lamps", "hour": 22, "seconds": 5.5, "route": [[412, 1004], [420, 1008]], "dissolve": true }
