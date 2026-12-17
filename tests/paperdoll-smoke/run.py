@@ -57,6 +57,8 @@ with sync_playwright() as p:
         pg.evaluate("e => { __SF.P.equip = e; }", VAL); pg.wait_for_timeout(1500)
         pg.evaluate("() => { __SF.P.ghost = true; }"); pg.keyboard.press('c'); pg.wait_for_timeout(300); pg.keyboard.press('c'); pg.wait_for_timeout(1500)
         ok(pg.evaluate(STATS) is not None, '%s: a ghost still gets a doll' % body)
+        gaps = pg.evaluate("() => { const S = __SF.SF, A = S.PAPERDOLL_ART.layers; return S.WEAPON_ROWS.map(r => r[0]).filter(id => { const W = S.PD_WEAPON_FAMILY; return !W[id] || !A.m['weapon_' + W[id]] || !A.f['weapon_' + W[id]]; }); }")
+        ok(not gaps, '%s: every weapon has a painted held weapon with a gripping fist, both bodies %s' % (body, gaps))
         # someone else's paper doll: the nearest townsperson, then the window closes with Escape
         who = pg.evaluate("""() => { const S = __SF, P = S.P; const c = S.ents.filter(e => e.kind === 'npc' && e.actorId).sort((a, b) => S.dist(a, P) - S.dist(b, P)); return c.length && openPaperdoll(c[0]) ? c[0].name : null; }""")
         ok(who is not None, '%s: a townsperson\'s paper doll opens (%s)' % (body, who))

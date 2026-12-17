@@ -80,7 +80,19 @@
    "studded_feet",
    "studded_hands",
    "studded_legs",
-   "studded_neck"
+   "studded_neck",
+   "weapon_axe",
+   "weapon_bow",
+   "weapon_crossbow",
+   "weapon_curved",
+   "weapon_dagger",
+   "weapon_greataxe",
+   "weapon_hammer",
+   "weapon_mace",
+   "weapon_polearm",
+   "weapon_spear",
+   "weapon_staff",
+   "weapon_sword"
   ],
   "f": [
    "bone_arms",
@@ -138,7 +150,19 @@
    "studded_feet",
    "studded_hands",
    "studded_legs",
-   "studded_neck"
+   "studded_neck",
+   "weapon_axe",
+   "weapon_bow",
+   "weapon_crossbow",
+   "weapon_curved",
+   "weapon_dagger",
+   "weapon_greataxe",
+   "weapon_hammer",
+   "weapon_mace",
+   "weapon_polearm",
+   "weapon_spear",
+   "weapon_staff",
+   "weapon_sword"
   ]
  }
 }

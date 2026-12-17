@@ -22,10 +22,11 @@ function pdArtLoad(done) {
   const A = SF.PAPERDOLL_ART, jobs = [];
   const img = (b64, mime) => new Promise(res => { const im = new Image(); im.onload = () => res(im); im.onerror = () => res(null); im.src = 'data:' + mime + ';base64,' + b64; });
   for (const b of Object.keys(A.layers)) { const T = PDA.L[b] = {};
-    for (const [k, e] of Object.entries(A.layers[b])) jobs.push(Promise.all([img(e.img, 'image/webp'), e.erase ? img(e.erase, 'image/png') : null]).then(([im, er]) => {
+    for (const [k, e] of Object.entries(A.layers[b])) jobs.push(Promise.all([img(e.img, 'image/webp'), e.erase ? img(e.erase, 'image/png') : null, e.skin ? img(e.skin, 'image/png') : null, e.cloth ? img(e.cloth, 'image/png') : null]).then(([im, er, skm, clm]) => {
       if (!im) return; let ec = null;
       if (er) { ec = document.createElement('canvas'); ec.width = e.w; ec.height = e.h; const g = ec.getContext('2d'); g.drawImage(er, 0, 0); const d = g.getImageData(0, 0, e.w, e.h); for (let i = 0; i < d.data.length; i += 4) d.data[i + 3] = d.data[i] > 127 ? 255 : 0; g.putImageData(d, 0, 0); }   // white = erase → alpha
-      T[k] = { x: e.x, y: e.y, w: e.w, h: e.h, im, er: ec };
+      const bits = m => { if (!m) return null; const cv = document.createElement('canvas'); cv.width = e.w; cv.height = e.h; const g = cv.getContext('2d'); g.drawImage(m, 0, 0); const d = g.getImageData(0, 0, e.w, e.h).data, o = new Uint8Array(d.length); for (let i = 0; i < d.length; i += 4) o[i] = d[i] > 127 ? 1 : 0; return o; };   // per-pixel flags at RGBA stride
+      T[k] = { x: e.x, y: e.y, w: e.w, h: e.h, im, er: ec, skin: bits(skm), cloth: bits(clm) };
     })); }
   Promise.all(jobs).then(() => { PDA.st = 2; const w = PDA.wait; PDA.wait = []; for (const f of w) try { f(); } catch (_) { } });
   return false;
@@ -53,6 +54,33 @@ function pdLayerCanvas(L, k, it) {
   const key = k + '|' + spec.key; let c = PDA.tint.get(key); if (c) return c;
   c = document.createElement('canvas'); c.width = L.w; c.height = L.h; const g = c.getContext('2d'); g.drawImage(L.im, 0, 0);
   try { const d = g.getImageData(0, 0, L.w, L.h); matTintPixels(d.data, spec); g.putImageData(d, 0, 0); } catch (_) { return L.im; }
+  if (PDA.tint.size > 160) PDA.tint.delete(PDA.tint.keys().next().value); PDA.tint.set(key, c); return c;
+}
+/* the painted held weapons: one painting per family with the figure's own fist closed round the grip (weapon_<family> layers) */
+const PD_WFAM = { sword: 'broadsword sword vikingsword cutlass boneharvester crescentblade', curved: 'katana scimitar', dagger: 'dagger kryss sai butcherknife knife',
+  axe: 'hatchet waraxe cleaver', greataxe: 'axe battleaxe doubleaxe largebattleaxe twohandedaxe executionersaxe', mace: 'club mace warmace scepter',
+  hammer: 'maul hammerpick hammer pickaxe tetsubo', polearm: 'bardiche glaive scythe halberd', spear: 'shortspear spear pike warfork lance',
+  staff: 'quarterstaff blackstaff gnarledstaff doublestaff crook', bow: 'shortbow compositebow', crossbow: 'crossbow heavycrossbow repeatingcrossbow' };
+const PD_WOF = SF.PD_WEAPON_FAMILY = {}; for (const [f, ids] of Object.entries(PD_WFAM)) for (const id of ids.split(' ')) PD_WOF[id] = f;
+const pdLum = c => .299 * c[0] + .587 * c[1] + .114 * c[2];
+/* the mean colour of a drawn layer (a worn glove or arm piece in its metal): the fist or sleeve of a weapon painting takes it */
+function pdMean(cv) { const d = cv.getContext ? cv.getContext('2d').getImageData(0, 0, cv.width, cv.height).data : null; if (!d) return null; let r = 0, g = 0, b = 0, n = 0;
+  for (let i = 0; i < d.length; i += 4) if (d[i + 3] > 200) { r += d[i]; g += d[i + 1]; b += d[i + 2]; n++; } return n ? [r / n, g / n, b / n] : null; }
+function pdLayerOnCanvas(L) { if (L.im.getContext) return L.im; const c = document.createElement('canvas'); c.width = L.w; c.height = L.h; c.getContext('2d').drawImage(L.im, 0, 0); return c; }
+/* the weapon layer for this item and character: the metal tinted, the fist in the skin tone (or the worn glove's colour), a moved sleeve in the shirt colour (or the arm piece's) */
+function pdWeaponPainted(L, k, it, look, glove, arm) {
+  const key = k + '|' + (it.mat || '') + (it.sec || '') + '|' + look.skinTone + '|' + look.clothingColor + '|' + (glove || '') + '|' + (arm || ''); let c = PDA.tint.get(key); if (c) return c;
+  const B = typeof CCA !== 'undefined' && CCA.B && CCA.B[look.body === 'female' ? 'f' : 'm'];
+  c = document.createElement('canvas'); c.width = L.w; c.height = L.h; const g = c.getContext('2d'); g.drawImage(L.im, 0, 0);
+  try {
+    const d = g.getImageData(0, 0, L.w, L.h), a = d.data, orig = new Uint8ClampedArray(a), spec = typeof matTintSpec === 'function' ? matTintSpec(it) : null;
+    if (spec) matTintPixels(a, spec);
+    const recol = (mask, col, ref) => { if (!mask || !col) return; const lr = Math.max(1, ref); for (let i = 0; i < a.length; i += 4) { if (!mask[i]) continue; const l = pdLum([orig[i], orig[i + 1], orig[i + 2]]) / lr; for (let q = 0; q < 3; q++) a[i + q] = Math.min(255, col[q] * l); } };
+    const sk = ccHex((CR.SKIN_ID[look.skinTone] || CR.SKIN[1]).hex), cl = ccHex((CR.CLOTH_ID[look.clothingColor] || CR.CLOTHING[0]).hex);
+    if (L.skin) recol(L.skin, glove || sk, B ? pdLum(B.skinMean) : 150);   // the painted shading kept: a pixel as bright as the painting's mean skin gets the colour itself
+    if (L.cloth) recol(L.cloth, arm || cl, B ? pdLum(B.clothMean) : 170);
+    g.putImageData(d, 0, 0);
+  } catch (_) { }
   if (PDA.tint.size > 160) PDA.tint.delete(PDA.tint.keys().next().value); PDA.tint.set(key, c); return c;
 }
 /* the weapon in the figure's right hand (the viewer's left), from the equipment art, hilt in the fist and point down */
@@ -87,9 +115,14 @@ function pdCompose(ch, onReady) {
   const c = document.createElement('canvas'); c.width = A.w; c.height = A.h; const g = c.getContext('2d'); g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high';
   g.drawImage(base, 0, 0, A.w, A.h);
   g.globalCompositeOperation = 'destination-out'; for (const o of plan.layers) { const L = T[o.k]; if (L && L.er) g.drawImage(L.er, L.x, L.y); }   // slimmer armour: no linen sticking out
-  g.globalCompositeOperation = 'source-over';
-  for (const o of plan.layers) { const L = T[o.k]; if (L) g.drawImage(pdLayerCanvas(L, o.k, o.it), L.x, L.y); else plan.missing.push(SF.itemName ? SF.itemName(o.it) : o.k); }
-  const q = ch.equip || {}; if (q.weapon && !pdWeapon(g, b, q.weapon, look)) plan.missing.push(SF.itemName ? SF.itemName(q.weapon) : q.weapon.id);
+  g.globalCompositeOperation = 'source-over'; const drawnL = {};
+  for (const o of plan.layers) { const L = T[o.k]; if (L) g.drawImage(drawnL[o.k.replace(/^[a-z]+_/, '')] = pdLayerCanvas(L, o.k, o.it), L.x, L.y); else plan.missing.push(SF.itemName ? SF.itemName(o.it) : o.k); }
+  const q = ch.equip || {}, wf = q.weapon && PD_WOF[q.weapon.id], WL = wf && T['weapon_' + wf];
+  if (WL) {   // the painted weapon, gripped: the old open hand (and a glove on it) goes first, then the fist and weapon
+    if (WL.er) { g.globalCompositeOperation = 'destination-out'; g.drawImage(WL.er, WL.x, WL.y); g.globalCompositeOperation = 'source-over'; }
+    const mean = cv => cv ? pdMean(pdLayerOnCanvas({ im: cv, w: cv.width, h: cv.height })) : null, gl = mean(drawnL.hands), ar = mean(drawnL.arms);
+    g.drawImage(pdWeaponPainted(WL, 'weapon_' + wf, q.weapon, look, gl, ar), WL.x, WL.y);
+  } else if (q.weapon && !pdWeapon(g, b, q.weapon, look)) plan.missing.push(SF.itemName ? SF.itemName(q.weapon) : q.weapon.id);
   if (ch.ghost) { const d = g.getImageData(0, 0, A.w, A.h), a = d.data; for (let i = 0; i < a.length; i += 4) { if (!a[i + 3]) continue; const l = (a[i] + a[i + 1] + a[i + 2]) / 3; a[i] = l * .7 + 40; a[i + 1] = l * .8 + 55; a[i + 2] = l + 80; a[i + 3] *= .7; } g.putImageData(d, 0, 0); }
   return { canvas: c, missing: plan.missing };
 }
