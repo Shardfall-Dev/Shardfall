@@ -38,6 +38,7 @@ import type { WorldSystem } from './living';
 import type { Fighter, Blow } from './merchant';
 import { newFolk, type Folk, type FolkData, type Spot } from './townsfolk';
 import { Expeditions, type ExpData, type ExpMember } from './expeditions';
+import { roundStep, freeLine, type RoundNav, type RoundCtx } from './walkround';   // 2026-12-17 (AI audit stage 6)
 
 export interface GroundData { x: number; y: number; key: string; type: string | null; diff: number; road?: boolean; path: Spot[] }
 export interface AdvData { id: string; name: string; style: string; town: string; courage: number; body: string; cloth: string; home: Spot; grounds: GroundData[]; crim: 'murderer' | 'thief' | null }
@@ -139,7 +140,7 @@ export interface Adv {
   help: { x: number; y: number } | null; helpAt: number; anchor: { x: number; y: number } | null;   // the cry it answers; where it left its way
   foeAt: number; mana: number; sup: Supplies; gold: number;
   tend: { kind: string; t1: number; slips: number } | null; prep: { id: string; t1: number; t: number; self: boolean } | null; castReady: number; potAt: number;
-  prog: { t: number; d: number }; sayAt: number; townAt: number; safeAt: number;
+  prog: { t: number; d: number }; nav?: RoundNav; sayAt: number; townAt: number; safeAt: number;
   rec: { kills: number; deaths: number; trips: number; casts: number; bandages: number; helps: number; flees: number; loots: number; earned: number; sold: number; spent: number;
     gains: number; repairs: number; moves: number; rises: number; reclaimed: number };
   /* MP-04-04e: its pack of loot to sell (plain items, no server id), its bank, loose reagents (a set is one of each its spells need),
@@ -165,6 +166,7 @@ export interface BodyView { key: string; x: number; y: number; dist: number; ite
 export interface AdvHost {
   now(): number; hour(): number;
   world(realmId: string): COL.World;
+  round?(realmId: string): RoundCtx;   // 2026-12-17 (stage 6): a walk round what is in its way, in sight (walkround.ts)
   nextNid(): number; place(f: Folk): void; unplace(f: Folk): void;
   seen(realmId: string, x: number, y: number): boolean;
   hears(realmId: string, x: number, y: number, r: number): boolean;
@@ -442,11 +444,19 @@ export class Adventurers {
     const f = a.f, dx = x - f.s.x, dy = y - f.s.y, l = Math.hypot(dx, dy); if (l <= near) return false;
     const v = this.walkSpeed * pace * MV.MOVE_SCALE, sp = Math.min(l - near * .5, v * dt); if (sp <= 0) return false;
     const x0 = f.s.x, y0 = f.s.y;
-    if (!this.seen(a)) { f.s.x += dx / l * sp; f.s.y += dy / l * sp; }
+    if (!this.seen(a)) { f.s.x += dx / l * sp; f.s.y += dy / l * sp; a.nav = undefined; }
     else {
-      COL.moveBy(this.host.world(this.realmId), f.s, dx / l * sp, dy / l * sp);
-      const now = this.host.now(); if (l < a.prog.d - .2) a.prog = { t: now, d: l };
-      else if (now - a.prog.t > ADVENT.stuckS) { this.stats.unstuck++; COL.moveBy(this.host.world(this.realmId), f.s, -dy / l * sp, dx / l * sp); a.prog = { t: now, d: l }; }
+      /* 2026-12-17 (AI audit stage 6): in sight, round what is in its way on a tile path (walkround.ts: judged by ground gained over a
+         second, sliced from the realm's small walk-round budget) rather than sliding along it until it gives its target up */
+      const w = this.host.world(this.realmId), now = this.host.now(), R = this.host.round ? this.host.round(this.realmId) : null;
+      let tx = x, ty = y;
+      if (R) { const N = a.nav || (a.nav = { prog: null, route: false, path: null, wi: 0, search: null, planAt: 0, gx: x, gy: y });
+        if (N.prog && now - N.prog.t > 3) { N.prog = null; N.route = false; N.path = null; N.search = null; }   // a walk begun afresh
+        [tx, ty] = roundStep(N, f.s.x, f.s.y, x, y, now, R.B, R.route, freeLine((px, py) => COL.canStand(w, px, py))); }
+      const ex = tx - f.s.x, ey = ty - f.s.y, el = Math.hypot(ex, ey) || 1, en = Math.min(sp, el);
+      const mv = COL.moveBy(w, f.s, ex / el * en, ey / el * en), routing = !!(a.nav && a.nav.route && a.nav.path);
+      if (l < a.prog.d - .2 || (routing && mv > en * .5)) a.prog = { t: now, d: l };   // on a route round, walking it is getting on
+      else if (now - a.prog.t > ADVENT.stuckS) { this.stats.unstuck++; COL.moveBy(w, f.s, -ey / el * en, ex / el * en); a.prog = { t: now, d: l }; }
     }
     const m = Math.hypot(f.s.x - x0, f.s.y - y0); if (!m) return false;
     f.speed = m / dt; f.s.sect = MV.facing(f.s.sect, dx, dy) ?? f.s.sect; f.changed = true; this.host.place(f); return true;
