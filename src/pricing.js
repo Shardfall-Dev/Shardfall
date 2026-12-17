@@ -38,11 +38,24 @@ SF.applyRefPrices = () => {
     for (const id in ref) { const n = Number.isFinite(ref[id]) ? Math.max(B[id], Math.round(ref[id] * R.markup)) : B[id]; if (n !== P[id]) { P[id] = n; moved++; } }
     if (!moved) break;
   }
-  SF.REF_COST = {}; SF.BUYBACK_CAP = {};
+  SF.REF_COST = {}; SF.BUYBACK_CAP = {}; SF.LOT_RATE = {};
   for (const id in ref) { SF.PRICES[id] = P[id]; if (!Number.isFinite(gm[id])) continue;
     SF.REF_COST[id] = { ref: Math.round(ref[id] * 100) / 100, gm: Math.round(gm[id] * 100) / 100 };
-    const c = Math.floor(gm[id] * R.capShare); SF.BUYBACK_CAP[id] = c >= 1 ? c : gm[id] >= R.coinFloor ? 1 : 0; }   // a shop pays at least a coin; 0: under half a coin to make, so no shop buys it (arrows, bolts)
+    const c = Math.floor(gm[id] * R.capShare); SF.BUYBACK_CAP[id] = c >= 1 ? c : gm[id] >= R.coinFloor ? 1 : 0;   // a shop pays at least a coin; 0: under half a coin to make, so no shop buys it (arrows, bolts)
+    if (c < 1 && gm[id] >= R.coinFloor) SF.LOT_RATE[id] = Math.floor(gm[id] * R.capShare * 1000) / 1000; }   // GP-01: under a coin each, paid by the lot
 };
+/* GP-01 (gameplay audit 2026-12-17; owner call "shops pay per lot"): a good worth under a coin to make at GM (bandages, cloth, lockpicks,
+   nails) was paid a whole coin each, so 2 cloth bought at 2 gold made 5 bandages sold for 5. Now a shop pays for such a good by the
+   lot: SF.LOT_RATE[id] gold a unit (its cap share of the GM input cost, under 1), the lot rounded down, never over a coin a unit; a
+   lot worth under a coin is not bought. Every other good pays each × n as before. lotGold: gold for n at `each`; lotMin: the
+   smallest lot a shop buys; lotFor: how many of n a purse of `gold` pays for. Magic and charmed pieces keep their own price. */
+SF.LOT_RATE = SF.LOT_RATE || {};
+const lotRate = it => it && !(it.magic || it.charm) ? SF.LOT_RATE[it.id] : undefined;
+SF.lotGold = (it, n, each) => { const r = lotRate(it); return r === undefined ? each * n : Math.floor(n * Math.min(each, r) + 1e-9); };
+SF.lotMin = it => { const r = lotRate(it); return r === undefined ? 1 : Math.ceil(1 / r - 1e-9); };
+SF.lotFor = (it, n, each, gold) => { const r = lotRate(it); if (r === undefined) return each > 0 ? Math.min(n, Math.floor(gold / each)) : n;
+  let k = Math.min(n, Math.floor((gold + 1) / Math.min(each, r))); while (k > 0 && SF.lotGold(it, k, each) > gold) k--; return Math.max(0, k); };
+SF.lotLine = it => 'Merchants buy these by the lot, at least ' + SF.lotMin(it) + ' at a time.';
 /* what a shop pays for one unit, capped (callers apply it after their curve and town factor too) */
 SF.capBuyback = (id, each, it) => { const c = it ? SF.capFor(it) : SF.BUYBACK_CAP[id]; return c !== null && c !== undefined && each > c ? c : each; };
 SF.npcBuys = id => SF.BUYBACK_CAP[id] !== 0;
