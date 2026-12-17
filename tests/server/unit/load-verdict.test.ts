@@ -7,7 +7,7 @@ import fs = require('node:fs');
 import os = require('node:os');
 import path = require('node:path');
 import cp = require('node:child_process');
-import { judge, workload, type Sample, type Limits } from '../load/verdict';
+import { judge, workload, suspicionFlags, type Sample, type Limits } from '../load/verdict';
 const J = require('../load/soak-join.js');
 
 const ROOT = path.join(__dirname, '..', '..', '..');
@@ -137,4 +137,19 @@ test('LV11: a working role that keeps trying but gets nothing confirmed late in 
   const strict: string[] = []; judge('w', ss[0], ss[8], ss, played(0), played(50), [40], strict, { ...L, failIdleRoles: true }); has(strict, /nothing confirmed in the last quarter.*crafter/);
   const gaveUp = [0, 1, 2, 3, 4].map(k => ({ ...mk(k * 15000), work: { pvp: { tries: Math.min(k, 2), done: Math.min(k, 2) * 4, refused: 0 } } }));
   assert.deepEqual(workload(gaveUp)!.idleInLastQuarter, ['pvp']);   // stopped trying altogether
+});
+
+/* PR B of the 24 h staging soak (run 50067276536): every hosted bot connects from the one runner address, so accounts_per_ip flags the
+   runner. Set aside for a hosted target only; every other signal, and every signal on a local target, still fails the window */
+test('suspicion: accounts_per_ip is set aside for a hosted target only; anything else still fails (fails closed)', () => {
+  const withSus = (sus: any) => { const ss = [mk(0), mk(60000), mk(120000)]; ss[2].m.suspicion = sus; return ss; };
+  const go = (sus: any, hosted: boolean) => { const fails: string[] = []; const ss = withSus(sus); judge('w', ss[0], ss[2], ss, played(0), played(50), [40], fails, { ...L, hosted }); return fails; };
+  const runner = { flags: 1, bySignal: { accounts_per_ip: 1 } };
+  assert.deepEqual(go(runner, true), []);                                                   // the staging soak's one flag: the runner's address
+  has(go(runner, false), /suspicious-activity flags.*accounts_per_ip/);                     // local or in-process: still a failure
+  has(go({ flags: 3, bySignal: { accounts_per_ip: 1, gold_gain: 2 } }, true), /suspicious-activity flags.*gold_gain/);   // other signals still fail hosted
+  has(go({ flags: 2, bySignal: { accounts_per_ip: 1 } }, true), /suspicious-activity flags/);   // flags the signals do not explain: fail
+  has(go({ flags: 1 }, true), /suspicious-activity flags/);                                // no per-signal counts: cannot tell, fail
+  assert.equal(suspicionFlags({ flags: 1, bySignal: { accounts_per_ip: 1 } }, true).flags, 0);
+  assert.equal(suspicionFlags({ flags: 1, bySignal: { accounts_per_ip: 1 } }, false).flags, 1);
 });
