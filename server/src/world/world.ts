@@ -1316,6 +1316,7 @@ export class World {
     if (!tp && !tc) { const hg = this.bannerGuardOf(a.realmId, nid!); if (hg) return this.castAtGuard(a, sp, hg); }   // BW-07: a side's hired guard (its sworn enemies only)
     if (!tp && !tc) return (this.petOf(a, nid!) ? `${sp.n} cannot be cast on your own pet.` : `${sp.n} needs a living target.`) + ' The spell is still held.';
     if (tc && tc.c.pet && !FRIEND_TGT.has(sp.tgt)) { const no = this.petShield(a, tc.c); if (no) return no + ' The spell is still held.'; }
+    if (tp && tp !== a && !sp.hostile) { const no = this.ghAid(a, tp); if (no) return 'The spell is still held. ' + no; }   // owner 2026-12-17: a Greenhand helps no grey or red (heal, cure, boons, Night Sight, the veil, Restore Life)
     if (sp.effect === 'resurrection') return this.restoreLife(a, sp, tp);   // MP-05-06b: Restore Life names a ghost (provisions.ts)
     if (tp && tp.ghost) return `${sp.n} needs a living target. The spell is still held.`;
     const hostile = !!tp && tp !== a && sp.tgt === 'living';   // the PvP law, part 3: a harmful spell at another character (docs/design/PVP_LAW.md)
@@ -1521,7 +1522,7 @@ export class World {
     const seen = (bx: number, by: number) => !p || p.los(x, y, bx, by);
     const tally = (nid: number, res: 'ok' | 'fail' | 'none') => { if (res === 'ok') cured.push(nid); else if (res === 'fail') failed.push(nid); };
     const ps: Actor[] = [], cs: Creature[] = [];
-    this.host.playersNear(a.realmId, x, y, r, b => { const o = b as Actor; if (o.ch && !o.ghost && Math.hypot(o.s.x - x, o.s.y - y) <= r && seen(o.s.x, o.s.y)) ps.push(o); });
+    this.host.playersNear(a.realmId, x, y, r, b => { const o = b as Actor; if (o.ch && !o.ghost && Math.hypot(o.s.x - x, o.s.y - y) <= r && seen(o.s.x, o.s.y) && !this.ghAid(a, o)) ps.push(o); });   // a Greenhand's ring passes over a grey or red
     if (p) this.host.creaturesNear(a.realmId, x, y, r, b => { const c = b as Creature; if (!c.dead && Math.hypot(c.s.x - x, c.s.y - y) <= r && seen(c.s.x, c.s.y)) cs.push(c); });
     for (const o of ps) tally(o.nid, this.cureOn(o, null, M, .2));
     for (const c of cs) tally(c.nid, this.cureOn(null, { p: p!, c }, M, .2));
@@ -1629,7 +1630,7 @@ export class World {
   /* Circle of Protection (magic.js area_armor_boon): every living character and pet within the radius of the anchor and in its sight */
   private protectArea(a: Actor, sp: any, M: number, x: number, y: number, anchor: number) {
     const SF = this.SF, p = this.populations.get(a.realmId), r = sp.radius || 3, warded: Actor[] = [];
-    this.host.playersNear(a.realmId, x, y, r, b => { const o = b as Actor; if (o.ch && !o.ghost && Math.hypot(o.s.x - x, o.s.y - y) <= r && (!p || p.los(x, y, o.s.x, o.s.y))) warded.push(o); });
+    this.host.playersNear(a.realmId, x, y, r, b => { const o = b as Actor; if (o.ch && !o.ghost && Math.hypot(o.s.x - x, o.s.y - y) <= r && (!p || p.los(x, y, o.s.x, o.s.y)) && !this.ghAid(a, o)) warded.push(o); });   // a Greenhand's ring passes over a grey or red
     const pets: Creature[] = [];   // MP-05-07c: magic.js livingNear(e.kind !== 'mon'): the pets inside are warded too, never a wild creature
     if (p) this.host.creaturesNear(a.realmId, x, y, r, b => { const c = b as Creature; if (!c.dead && c.pet && Math.hypot(c.s.x - x, c.s.y - y) <= r && p.los(x, y, c.s.x, c.s.y)) pets.push(c); });
     let v = 0; for (const o of warded) { v = armorBoon(SF, o.mg, M, this.now); this.restat(o, true); }
@@ -3396,6 +3397,14 @@ export class World {
      stats when it is restored. Taking from an innocent's body in its first SF.LOOT_RIGHTS seconds is a crime. Guards: part 2, MP-04-03 (watch.ts, placeWatch). */
   lawOf(realmId: string): LAWC.Law { let L = this.laws.get(realmId); if (!L) { this.laws.set(realmId, L = newRealmLaw()); const G = this.guildsOf(realmId), BB = this.bannerOf(realmId); L.atWar = (a: string, v: string) => G.atWar(a, v) || BB.enemies(a, v); } return L; }   // MP-08c: guild wars are lawful; BW-04: so are enemies in the banner war
   private notoOf(a: Actor): Noto { return this.lawOf(a.realmId).notoriety(a.characterId, this.now); }
+  /* owner, 2026-12-17 (PL-05 O-03): a Greenhand may not help a criminal or a murderer: no heal, cure, boon, ward, bandage or return
+     to life (shared/greenhand.js aidRefusal). null when a may help t, else the prompt (say the revoking line twice) */
+  private ghAid(a: Actor, t: Actor): string | null { return t === a || !GH.active(a.gh) ? null : GH.aidRefusal(true, this.notoOf(t)); }
+  /* the same for dealing both ways (a trade, a party): a Greenhand with a grey or red, whichever of the two asks */
+  private ghDeal(a: Actor, b: Actor): string | null {
+    if (!GH.active(a.gh) && !GH.active(b.gh)) return null;
+    return GH.dealRefusal({ meGh: GH.active(a.gh), meNoto: this.notoOf(a), themGh: GH.active(b.gh), themNoto: this.notoOf(b) });
+  }
   /* the law row the gateway writes with the position: live while the character is in the world, else what it took out with it */
   lawRow(a: Actor): LawState { return this.actors.get(a.characterId) === a ? this.lawOf(a.realmId).actorState(a.characterId, this.now) : (a.law || { flag: 0, counts: [] }); }
   /* MP-07-01: a crime or a murder count goes to the database at once, with the character's items and progress (the gateway's
@@ -5172,6 +5181,7 @@ export class World {
         const c = SF.firstAidCheck(this.patientOf(t), { self, dist: d, bandages: SF.count(ch.pack, 'bandage'), busy: !!(u.band && u.band.healer === a.nid) });
         if (!c.ok) return c.reason;
         if (!self && !this.sightOf(a, t)) return 'You cannot reach your patient from here.';
+        if (!self) { const no = this.ghAid(a, t); if (no) return no; }   // owner 2026-12-17: a Greenhand tends no grey or red
         this.useUp(a, it);
         u.band = { id: (u.band ? u.band.id : 0) + 1, healer: a.nid, on: t.nid, self, kind: c.kind, t0: now, t1: now + c.time, slips: 0 }; u.hp = a.hp;
         const who = self ? 'yourself' : t.info.name;
@@ -5279,6 +5289,7 @@ export class World {
     const tell = (msg: string, x: object = {}) => this.sink(a, 'combat', Object.assign({ k: 'use', id: 'bandage', ph: 'done', kind: b.kind, msg }, x));
     if (!t) return tell('Your patient is gone; the bandage is wasted.');
     const who = b.self ? 'yourself' : t.info.name, Who = capFirst(who);
+    if (!b.self && this.ghAid(a, t)) return tell(GH.LINES.aid);   // the patient turned grey or red while being tended: the bandage is wasted
     if (!b.self && (Math.hypot(t.s.x - a.s.x, t.s.y - a.s.y) > SF.FIRST_AID.range + USE.reachLag || !this.sightOf(a, t))) return tell(`${Who} moved out of reach; the ${FA_WORD[b.kind]} is wasted.`);
     const st = this.patientOf(t), now = SF.firstAidKind(st);
     if (now !== b.kind) return tell(b.kind === 'res' ? `${Who} is no longer a ghost.` : now === 'res' ? `${Who} died before you finished.` : now === 'cure' ? `${Who} was poisoned before you finished; this bandage was for wounds.` : now === 'heal' ? 'The poison is already gone; this bandage was for poison.' : `${Who} no longer needs treatment.`);
@@ -7910,6 +7921,7 @@ export class World {
         const b = p.nid !== undefined ? this.byNid.get(p.nid) : undefined;
         if (!b || b.kind !== 'player' || b === a || b.realmId !== a.realmId || !a.known.has(b)) return 'Choose another player to invite.';
         const why = inviteRefusal(mine, characterId, this.partyBy.get(b.characterId)); if (why) return why;
+        { const no = this.ghDeal(a, b); if (no) return no; }   // owner 2026-12-17: a Greenhand joins no grey or red
         if (!b.viewing) return `${this.tradeName(b)} cannot answer right now.`;
         const cd = this.partyCds.get(characterId) ?? -1e9; if (this.now < cd) return 'Wait a moment before you invite again.';
         this.partyCds.set(characterId, this.now + PARTY.inviteCd);
@@ -7931,6 +7943,7 @@ export class World {
         let pt = this.partyBy.get(inv.from);
         if ((inv.party && (!pt || pt.id !== inv.party)) || (pt && pt.leader !== inv.from)) return 'That invitation is no longer good.';   // the party it was for is gone, or the inviter no longer leads one
         if (pt && pt.members.length >= P.PARTY_MAX) return 'That party is full.';
+        for (const m of pt ? pt.members : [{ id: inv.from }]) { const o = this.actors.get(m.id); const no = o ? this.ghDeal(a, o) : null; if (no) return no; }   // owner 2026-12-17: no Greenhand in a party with a grey or red
         if (!pt) { pt = { id: ++this.partySeq, realmId: a.realmId, leader: inv.from, members: [{ id: inv.from, loot: false }] }; this.parties.set(pt.id, pt); this.partyBy.set(inv.from, pt); this.stats.partiesFormed++; }
         pt.members.push({ id: characterId, loot: false }); this.partyBy.set(characterId, pt); this.stats.partyJoins++;
         this.questHappened(a, { type: 'party', op: 'join' }); this.questHappened(from, { type: 'party', op: 'join' });   // Stage 8: Shoulder to Shoulder (the joiner and the one who asked)
@@ -9264,6 +9277,7 @@ export class World {
     if (!b || b.kind !== 'player' || b === a || b.realmId !== a.realmId || !a.known.has(b)) return 'Choose another player to trade with.';
     if (b.ghost) return 'You cannot trade with a ghost.';
     if (!b.known.has(a) || a.hidden) return 'They cannot see you.';
+    { const no = this.ghDeal(a, b); if (no) return no; }   // owner 2026-12-17: a Greenhand deals with no grey or red
     if ((this.tradeSnubs.get(b.characterId + '|' + a.characterId) ?? -1e9) > this.now) return `${this.tradeName(b)} does not want to trade right now.`;
     if (!b.ch || !b.viewing) return `${this.tradeName(b)} cannot trade right now.`;
     if (this.tradeBy.has(b.characterId)) return `${this.tradeName(b)} is already trading.`;
@@ -9347,6 +9361,7 @@ export class World {
     let snapA: any = null, snapB: any = null, marks: ReturnType<Ledger['mark']>[] = [];
     try {
       const block = this.pairBlock(A, B); if (block) return undoAccept(block);
+      { const no = this.ghDeal(A, B); if (no) { this.tradeEnd(t, no); return null; } }   // one of them turned grey or red with the window open
       if (tradeRecheck(SF, A.ch, t.a) || tradeRecheck(SF, B.ch, t.b) || this.petOffersRecheck(t) || this.houseOffersRecheck(t)) { this.tradeChanged(t); return 'The offer changed. Look again before you accept.'; }
       /* MP-08h-06: a house on either side: every check of a transfer again (nothing owed or unsaved, no vendors, the receiver's
          account owns no house), now, with both standing here */

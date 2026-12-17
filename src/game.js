@@ -325,7 +325,10 @@ function moveBy(e, dx, dy) { let moved = 0; if (canStand(e, e.x + dx, e.y)) { e.
 /* a long move in short pieces (v0.97): an actor stepped with a long dt (tier B, the creature pace) slides round a fence or wall
    instead of jumping across it; a normal 50 ms step is one piece, exactly moveBy */
 function moveSplit(e, dx, dy) { const l = Math.hypot(dx, dy); if (l <= .3) return moveBy(e, dx, dy); const n = Math.ceil(l / .3); let mv = 0; for (let k = 0; k < n; k++) mv += moveBy(e, dx / n, dy / n); return mv; }
-function los(a, b) { const d = Math.hypot(b.x - a.x, b.y - a.y), n = Math.ceil(d / .25); for (let i = 1; i < n; i++) { const x = a.x + (b.x - a.x) * i / n, y = a.y + (b.y - a.y) * i / n; if (LOSB[tAt(Math.floor(x), Math.floor(y))]) return false; if (FIELDS.length && fieldBlocksSight(x, y)) return false; for (const f of EFX) if (f.k === 'cloud' && Math.hypot(x - f.x, y - f.y) < f.r && !(Math.hypot(a.x - f.x, a.y - f.y) < f.r && Math.hypot(b.x - f.x, b.y - f.y) < f.r)) return false; } return true; }
+function los(a, b) { const d = Math.hypot(b.x - a.x, b.y - a.y), n = Math.ceil(d / .25); for (let i = 1; i < n; i++) { const x = a.x + (b.x - a.x) * i / n, y = a.y + (b.y - a.y) * i / n; if (LOSB[tAt(Math.floor(x), Math.floor(y))]) return false; if (FIELDS.length && fieldBlocksSight(x, y)) return false; for (const f of EFX) if (f.k === 'cloud' && Math.hypot(x - f.x, y - f.y) < f.r && !(Math.hypot(a.x - f.x, a.y - f.y) < f.r && Math.hypot(b.x - f.x, b.y - f.y) < f.r)) return false; }
+  return !SF_COLLISION.sightCut(W, SCOL, DOORS_SHUT > 0 ? losShutAt : null, a.x, a.y, b.x, b.y, SMASK); }   // O-01: town walls and shut doors (the server's Population.los asks the same)
+/* the closed doors' leaves on tile k (los), or null */
+function losShutAt(k) { const ds = DOORK.get(k); if (!ds) return null; let o = null; for (const d of ds) if (!d.open) (o || (o = [])).push(d.col); return o; }
 function moveIntent() {
   let vx = 0, vy = 0, want = 0;
   if (JOY.on && !P.dead) { const jx = JOY.x - JOY.x0, jy = JOY.y - JOY.y0, m = Math.hypot(jx, jy); if (m > 10) { const tx = jx / HW + jy / HH, ty = jy / HH - jx / HW, tm = Math.hypot(tx, ty); vx = tx / tm; vy = ty / tm; want = Math.min(1, m / 56); JOY.sprint = !!P.sprintOn || (SETTINGS.stickSprint && m > 70); } }
@@ -980,6 +983,7 @@ function firstAid(e) {
   const c = SF.firstAidCheck(st, { self, dist: self ? 0 : dist(P, e), bandages: SF.count(P.pack, 'bandage'), busy: !!P.bandage });
   if (!c.ok) return log(c.reason, '#ffb070');
   if (!self && !los(P, e)) return log('You cannot reach your patient from here.', '#ffb070');
+  if (!self) { const no = ghAidRefusal(e); if (no) return log(no, '#ffb070'); }   // owner 2026-12-17: a Greenhand tends no grey or red (src/greenhand.js)
   SF.removeQty(P.pack, 'bandage', 1); snd('item.bandage', { key: 'P' }); P.bandSeq = (P.bandSeq || 0) + 1;
   P.bandage = { id: P.bandSeq, e, kind: c.kind, self, t0: GT, t1: GT + c.time, slips: 0 };
   log(`You begin applying a ${FA_WORD[c.kind]} to ${patientName(e)} (${c.time} s).`, '#9fe0a8');
@@ -1487,6 +1491,7 @@ function genWorld() {
   genStoreys();   // two-storey buildings: upper floors in sealed sea pockets, stairs, lifted roofs (src/storeys.js; fixed data, no dice, after everything else)
   genStrongholds();   // BW-02: the banner war's two strongholds and the four town standards (src/banner.js; last of all, nothing else moves)
   genAltars();   // SBX-10: the four blood altars' stones (src/altars.js; props only, nothing blocks, no tile changes, after everything else)
+  scolBuild();   // O-01: the sight walls where they finally stand
   for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const t = map[y * W + x]; if (t === T.LP) LIGHTS.push({ x, y, r: 5 }); if (t === T.FG) LIGHTS.push({ x, y, r: 4 }); if (t === T.AK) LIGHTS.push({ x, y, r: 4 }); }
 }
 const RES = new Map();
@@ -1589,10 +1594,16 @@ function envDrawFlip(g, im, s, X, Y, alpha) {
 }
 /* ---- edge colliders (walls, props) bucketed per tile ---- */
 const ECOL = new Map();
-function addCol(x0, y0, x1, y1) { const r = [x0, y0, x1, y1]; for (let y = Math.floor(y0 - .5); y <= Math.floor(y1 + .5); y++) for (let x = Math.floor(x0 - .5); x <= Math.floor(x1 + .5); x++) { const k = y * W + x; let a = ECOL.get(k); if (!a) ECOL.set(k, a = []); a.push(r); } }
+function addCol(x0, y0, x1, y1) { const r = [x0, y0, x1, y1]; for (let y = Math.floor(y0 - .5); y <= Math.floor(y1 + .5); y++) for (let x = Math.floor(x0 - .5); x <= Math.floor(x1 + .5); x++) { const k = y * W + x; let a = ECOL.get(k); if (!a) ECOL.set(k, a = []); a.push(r); } return r; }
 function colBlocked(x, y, r) { const k = Math.floor(y) * W + Math.floor(x), a = ECOL.get(k); if (a) for (const c of a) if (x + r > c[0] && x - r < c[2] && y + r > c[1] && y - r < c[3]) return true;
   const ds = DOORK.get(k); if (ds) for (const d of ds) { const c = d.col; if (!d.open && x + r > c[0] && x - r < c[2] && y + r > c[1] && y - r < c[3]) return true; } return false; }
-function addSprCol(id, ax, ay) { const m = ENV_COL[id]; if (m) for (const c of m) addCol(ax + c[0], ay + c[1], ax + c[2], ay + c[3]); }
+function addSprCol(id, ax, ay) { const m = ENV_COL[id]; if (!m) return; const wall = SF_COLLISION.SIGHT_WALL(id); for (const c of m) { const r = addCol(ax + c[0], ay + c[1], ax + c[2], ay + c[3]); if (wall) SIGHT_R.add(r); } }
+/* O-01 (PL-05 audit, 2026-12-17): the town kit's walls and corner posts stop sight as they stop walking (SF_COLLISION.SIGHT_WALL);
+   SIGHT_R marks them (for the export too: src/online.js onWorldSource, the world's sight list); SCOL buckets them per tile for
+   los, built once the world stands (genWorld's end: the Anniabreen stretch moves colliders after they are placed) */
+const SCOL = new Map(), SIGHT_R = new Set();
+let SMASK = null, DOORS_SHUT = 0;   // SMASK: 1 on every tile with a sight wall bucketed; DOORS_SHUT: closed doors (setDoor), 0 = los skips doors
+function scolBuild() { SCOL.clear(); SMASK = new Uint8Array(W * H); for (const r of SIGHT_R) SF_COLLISION.bucket(SCOL, W, r, SMASK); }
 /* ---- placed pieces bucketed per tile; each has its own sort depth ---- */
 const PIECES = new Map();
 function place(id, x, y, o) { o = o || {}; const p = { id, x, y, h: o.h || 0, d: o.d !== undefined ? o.d : x + y, grp: o.grp || null, near: !!o.near, roof: !!o.roof }; const bx = o.bx !== undefined ? o.bx : x, by = o.by !== undefined ? o.by : y; const k = Math.floor(by) * W + Math.floor(bx); let a = PIECES.get(k); if (!a) PIECES.set(k, a = []); a.push(p); if (o.col) addSprCol(id, x, y); return p; }
@@ -1607,7 +1618,7 @@ function regDoor(x, y, leaf, mat, axis) {
 }
 /* the middle of a doorway: an X-wall door spans x..x+1 on its edge y; a Z-wall door (east or west wall) spans y..y+1 on its edge x */
 const doorMid = d => d.axis === 'z' ? [d.x, d.y + .5] : [d.x + .5, d.y];
-function setDoor(d, open) { if (d.open !== open) NAV.epoch++; d.open = open; d.leaf.id = open ? d.openId : 'door_closed_' + (d.axis || 'x'); if (P && P.cx) { P.cx.doors = P.cx.doors || {}; if (open) delete P.cx.doors[d.key]; else P.cx.doors[d.key] = 0; } }
+function setDoor(d, open) { if (d.open !== open) { NAV.epoch++; DOORS_SHUT += open ? -1 : 1; } d.open = open; d.leaf.id = open ? d.openId : 'door_closed_' + (d.axis || 'x'); if (P && P.cx) { P.cx.doors = P.cx.doors || {}; if (open) delete P.cx.doors[d.key]; else P.cx.doors[d.key] = 0; } }
 function applyDoorState() { const st = (P.cx && P.cx.doors) || {}; for (const d of DOORS) setDoor(d, st[d.key] !== 0); }
 const doorDist = d => { const [mx, my] = doorMid(d); return Math.hypot(mx - P.x, my - P.y); };
 function nearDoor(r) { let best = null, bd = r || 1.6; for (const d of DOORS) { const dd = doorDist(d); if (dd < bd) { bd = dd; best = d; } } return best; }

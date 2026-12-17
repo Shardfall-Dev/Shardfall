@@ -12,9 +12,11 @@ eq(G.leftText(g), 'under a minute', 'the time left reads plainly'); eq(G.leftTex
 eq(G.tick(g, 60), true, 'the tick that reaches 5 hours ends it, once'); eq(g.end, 'time', 'ended by time'); eq(G.tick(g, 60), false, 'an ended standing never ends again');
 eq(G.active(g), false, 'and is no longer active');
 
-eq(G.isRenounce('I renounce my Greenhand standing'), true, 'the renouncing line');
-eq(G.isRenounce('  i RENOUNCE my greenhand status. '), true, 'case, spacing, a stop and "status" are forgiven');
-eq(G.isRenounce('I renounce my Greenhand standing, friend'), false, 'the line must be said on its own');
+eq(G.RENOUNCE_LINE, 'I WANT TO REVOKE MY GREENHAND STATUS', 'the owner\'s revoking line (2026-12-17)');
+eq(G.isRenounce('I WANT TO REVOKE MY GREENHAND STATUS'), true, 'the revoking line');
+eq(G.isRenounce('  i want to revoke my  greenhand status. '), true, 'case, spacing and a stop are forgiven');
+eq(G.isRenounce('I WANT TO REVOKE MY GREENHAND STATUS, friend'), false, 'the line must be said on its own');
+eq(G.isRenounce('I renounce my Greenhand standing'), false, 'the old renouncing line no longer works');
 const r = G.fresh(); eq(G.renounce(r, 100, null), 'armed', 'the first line only arms it'); eq(G.active(r), true, 'still a Greenhand');
 eq(G.renounce(r, 140, 100), 'armed', 'said again after 30 s: armed afresh, not renounced'); eq(G.renounce(r, 150, 140), 'renounced', 'said again within 30 s: renounced');
 eq(r.end === 'renounced' && !G.active(r), true, 'renounced for good'); eq(G.renounce(r, 151, 150), null, 'a veteran has nothing to renounce');
@@ -35,6 +37,14 @@ eq(!!L({ looterGh: true, ago: 119 }), true, 'a Greenhand waits two minutes for a
 eq(L({ looterGh: true, ago: 120 }), null, 'and may loot it after');
 eq(L({ looterGh: true, killer: null }), null, 'a creature the wild killed is anyone\'s');
 eq(!!G.stealRefusal(true) && G.stealRefusal(false) === null, true, 'a Greenhand may not steal');
+eq(G.aidRefusal(true, 'innocent'), null, 'a Greenhand may help an innocent');
+eq(G.aidRefusal(true, 'criminal') === G.LINES.aid && G.aidRefusal(true, 'murderer') === G.LINES.aid, true, 'but not a grey or a red (owner, 2026-12-17)');
+eq(G.aidRefusal(false, 'murderer'), null, 'a veteran may help anyone');
+eq(G.LINES.aid.includes(G.RENOUNCE_LINE) && /twice/.test(G.LINES.aid), true, 'the refusal tells how to revoke the status (the prompt)');
+const D = o => G.dealRefusal(Object.assign({ meGh: false, meNoto: 'innocent', themGh: false, themNoto: 'innocent' }, o));
+eq(D({ meGh: true, themNoto: 'murderer' }), G.LINES.aid, 'a Greenhand may not trade or party with a red');
+eq(D({ themGh: true, meNoto: 'criminal' }), G.LINES.aidThem, 'nor a grey ask a Greenhand to');
+eq(D({ meGh: true, themGh: true }), null, 'two innocents deal freely');
 eq(/5 hours/.test(G.LINES.welcome) && G.LINES.welcome.includes(G.RENOUNCE_LINE), true, 'the welcome says how long and how to renounce');
 eq(/Young|Trammel|Felucca|Britannia/.test(JSON.stringify(G.LINES) + G.TAG + G.RENOUNCE_LINE), false, 'only the game\'s own names in the text');
 console.log(fails ? fails + ' FAILED' : 'ALL PASS'); process.exit(fails ? 1 : 0);

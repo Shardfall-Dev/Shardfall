@@ -69,7 +69,7 @@ Asmax: "Can we move Sunken Bell closer to Aberdoom? As starter island is abandon
 ## Full loot, except the Greenhand's first 5 hours (owner, 2026-12-06)
 Asmax, word for word: "Full loot is full loot period", then "Maybe no full loot for first 5hrs of gameplay. Green name", then "Oh yeah, lets fully copy young status changed into greenhand here".
 - PvP in Anniabreen is full loot. The only exception is the **Greenhand** standing: a full copy of the classic new-player status under the game's own name and text, lasting 5 hours of play (the owner's number, in place of the original 40 hours).
-- A Greenhand has a green name with "(Greenhand)". Creatures that would attack on sight hold back unless struck first, and the journal says so. Death keeps the belongings and carries the ghost to the nearest healer or shrine. No player may harm a Greenhand, and a Greenhand may harm no player (offline: no innocent townsperson either). A Greenhand may not steal. Nobody else may loot a Greenhand's kill, and a Greenhand may loot another's kill only after two minutes. A Greenhand leaves the world at once on logout. Saying "I renounce my Greenhand standing" twice within 30 seconds gives it up for good.
+- A Greenhand has a green name with "(Greenhand)". Creatures that would attack on sight hold back unless struck first, and the journal says so. Death keeps the belongings and carries the ghost to the nearest healer or shrine. No player may harm a Greenhand, and a Greenhand may harm no player (offline: no innocent townsperson either). A Greenhand may not steal. Nobody else may loot a Greenhand's kill, and a Greenhand may loot another's kill only after two minutes. A Greenhand leaves the world at once on logout. Saying "I WANT TO REVOKE MY GREENHAND STATUS" twice within 30 seconds gives it up for good (owner's wording, 2026-12-17; it replaced "I renounce my Greenhand standing"). A Greenhand may not help a criminal or a murderer (owner, 2026-12-17, below).
 - Online the standing is the account's, so a new character on an old account is not a Greenhand. Offline it is the character's. Characters and accounts from before the rule are veterans. Details: `docs/design/GREENHAND.md`.
 
 ## The law: PvP as in the old days (owner, 2026-12-06)
@@ -226,6 +226,14 @@ are a safety net, not the competitor; every manufactured product supports Except
 every ordinary tool has a player route; properties survive every transfer; the server is authoritative; no minigames, energy,
 daily profession quests, profession classes, soulbinding or buff stacking; no recursive quality; original art only; depth over
 catalogue size. Recipe, item and price changes regenerate `docs/crafting/manifests/` with `node tools/crafting/registry.js`.
+
+## PvP rules before launch (owner, 2026-12-17, PL-05 audit O-02 and O-03)
+
+Asmax, word for word: "You should be able to escape through moongate. Otherwise moongates can be spawn killed non stop. Yeah green hand cant interract with criminals and murderers. Should be prompt if you want to do it u have to say I WANT TO REVOKE MY GREENHAND STATUS twice"
+
+- **Moongates and gates stay open in a fight.** No PvP travel lock on the public moongates, a Rune Gate or Rune Recall, offline or online. Boats and ferries still refuse a traveller fresh from a fight (`VOYAGE.IN_COMBAT`, unchanged). Rooted (Paralyzing Bind), too heavy, a ghost, or carrying a banner-war standard still refuse travel. The Rune Recall text no longer promises a travel lock.
+- **A Greenhand cannot help criminals or murderers** (grey or red), offline and online: no heal, cure, boon, ward, Night Sight, veil, bandage or return to life on them (a friendly area spell passes over them), and no trade window or party with them either way. The refusal is the prompt: "To do it you must give up your Greenhand status for good: say "I WANT TO REVOKE MY GREENHAND STATUS" twice." Rules in `shared/greenhand.js` (`aidRefusal`, `dealRefusal`).
+- **Revoking:** say "I WANT TO REVOKE MY GREENHAND STATUS" twice within 30 seconds (any case). It is gone for good. The old line no longer works.
 
 ## NPC shops are a safety net: Poor goods, player-only plate, prices from inputs (owner, 2026-12-16)
 Asmax pressed "Yes, all three (recommended)" (2026-12-16 21:45 UTC) on the three calls in `docs/design/PLAYER_ECONOMY_ARCHITECTURE.md`

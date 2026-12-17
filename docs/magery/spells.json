@@ -1414,7 +1414,7 @@
         "mandrake_root": 1
       },
       "potency": "Move caster to bound coordinates",
-      "description": "The rune pulls its bearer to its saved location. Check the origin, destination, encumbrance and 25 s PvP travel lock on release. The rune stays in the pack and can be used again.",
+      "description": "The rune pulls its bearer to its saved location. Check the origin, destination and encumbrance on release; a fight does not hold you back. The rune stays in the pack and can be used again.",
       "damage": {
         "kind": "none",
         "formula": "0",

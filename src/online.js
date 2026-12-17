@@ -407,7 +407,8 @@ function onWorldSource() {
   const stairs = []; for (const o of STAIRS) { const k = o.y * W + o.x, house = STOREY_STAIRK.size && STOREY_STAIRK.get(k) === o; if (house || map[k] === T.SD || map[k] === T.SU) stairs.push([o.x, o.y, o.to.x, o.to.y, house ? 1 : 0]); }
   stairs.sort((a, b) => b[4] - a[4]);   // stable: house stairs first, each kind in STAIRS order
   const doors = DOORS.map(d => [d.x, d.y, d.axis === 'z' ? 1 : 0, d.col[0], d.col[1], d.col[2], d.col[3]]);
-  return { W, H, tiles: map, blk: BLK, soft: SOFT, rects, stairs, doors, ecol: ECOL, setDoors: open => { for (const d of DOORS) setDoor(d, open); }, shrines: SHRINES.map(s => ({ id: s.id, x: s.x, y: s.y })),
+  const sight = []; rects.forEach((r, i) => { if (SIGHT_R.has(r)) sight.push(i); });   // O-01: the colliders that are sight walls (town kit walls and corners)
+  return { W, H, tiles: map, blk: BLK, soft: SOFT, rects, stairs, doors, sight, ecol: ECOL, setDoors: open => { for (const d of DOORS) setDoor(d, open); }, shrines: SHRINES.map(s => ({ id: s.id, x: s.x, y: s.y })),
     gameStand: (x, y) => canStand({ kind: 'player' }, x, y),
     monStand: (x, y) => canStand({ kind: 'mon' }, x, y),
     population: onPopulationSource,

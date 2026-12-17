@@ -66,11 +66,50 @@
         const k = y * W + x; let l = doorK.get(k); if (!l) doorK.set(k, l = []); l.push(i);
       }
     }
-    return { W: o.W, H: o.H, tiles: o.tiles, blk, soft, rects: o.rects, ecol, stairs, stairK, doors, doorK, shut: new Uint8Array(doors.length), over: new Map(), meta: o.meta || {} };
+    const sight = [], scol = new Map(), smask = new Uint8Array(o.sight && o.sight.length ? W * o.H : 0);   // O-01 (PL-05, 2026-12-17): the town kit's walls and corners stop sight as they stop walking
+    for (const i of o.sight || []) { const r = o.rects[i]; if (!Number.isInteger(i) || !r) continue; sight.push(i); C.bucket(scol, W, r, smask); }
+    return { W: o.W, H: o.H, tiles: o.tiles, blk, soft, rects: o.rects, ecol, stairs, stairK, doors, doorK, shut: new Uint8Array(doors.length), nShut: 0, doorBox: [], over: new Map(), sight, scol, smask, meta: o.meta || {} };
+  };
+  /* bucket(map, W, rect) — a rectangle into every tile key it may touch, with half a tile to spare (addCol's buckets) */
+  C.bucket = function (m, W, r, mask) {
+    for (let y = Math.floor(r[1] - .5); y <= Math.floor(r[3] + .5); y++) for (let x = Math.floor(r[0] - .5); x <= Math.floor(r[2] + .5); x++) { const k = y * W + x; let a = m.get(k); if (!a) m.set(k, a = []); a.push(r); if (mask && k >= 0 && k < mask.length) mask[k] = 1; }
+  };
+  /* SIGHT_WALL(id) — O-01: is a placed piece of this id a sight wall? Every kit wall (doorframes and windows too) and corner post;
+     never a fence, a railing, a gate, a prop or a tree. The game (src/game.js place) and the export use this one rule. */
+  C.SIGHT_WALL = id => /^(wall|corner)_/.test(String(id || ''));
+  /* segBox(ax, ay, bx, by, r) — does the segment a→b meet the box r [x0, y0, x1, y1]? (a slab test) */
+  C.segBox = function (ax, ay, bx, by, r) {
+    let t0 = 0, t1 = 1; const dx = bx - ax, dy = by - ay;
+    for (const [p0, dd, lo, hi] of [[ax, dx, r[0], r[2]], [ay, dy, r[1], r[3]]]) {
+      if (Math.abs(dd) < 1e-12) { if (p0 < lo || p0 > hi) return false; continue; }
+      let u0 = (lo - p0) / dd, u1 = (hi - p0) / dd; if (u0 > u1) { const t = u0; u0 = u1; u1 = t; }
+      t0 = Math.max(t0, u0); t1 = Math.min(t1, u1); if (t0 > t1) return false;
+    }
+    return true;
+  };
+  /* sightCut(W, scol, shutAt, ax, ay, bx, by) — O-01: does the line a→b pass through a sight wall (scol: tile key → wall boxes,
+     bucketed by bucket) or a shut door (shutAt(k): the closed leaves' boxes on tile k, or null)? The tiles along the line are
+     visited every half tile (the buckets spare half a tile, so no wall the line crosses is missed) and each box met is tested
+     exactly against the segment. One function for the game (src/game.js los) and the server (sightWall), so both see alike. */
+  C.sightCut = function (W, scol, shutAt, ax, ay, bx, by, mask) {
+    const anyWall = scol && scol.size; if (!anyWall && !shutAt) return false;
+    const dx = bx - ax, dy = by - ay, n = Math.max(1, Math.ceil(Math.hypot(dx, dy) / .5)); let seen = null, last = -1;
+    for (let i = 0; i <= n; i++) {
+      const k = Math.floor(ay + dy * i / n) * W + Math.floor(ax + dx * i / n); if (k === last) continue; last = k;
+      if (mask && !shutAt && !mask[k]) continue;   // mask: one byte per tile, 1 where a wall is bucketed (the wild costs one array read a step)
+      const a = anyWall ? scol.get(k) : null, d = shutAt ? shutAt(k) : null; if (!a && !d) continue;
+      for (const l of [a, d]) if (l) for (const r of l) { if (seen && seen.has(r)) continue; (seen || (seen = new Set())).add(r); if (C.segBox(ax, ay, bx, by, r)) return true; }
+    }
+    return false;
+  };
+  /* sightWall(world, ax, ay, bx, by) — sightCut on an exported world: its town walls and the realm's shut doors */
+  C.sightWall = function (w, ax, ay, bx, by) {
+    const anyShut = (w.nShut || 0) > 0 && !!w.doorK;   // setDoor keeps the count, so an all-open realm pays nothing for doors
+    return C.sightCut(w.W, w.scol, anyShut ? k => { const l = w.doorK.get(k); if (!l) return null; let o = null; for (const i of l) if (w.shut[i]) (o || (o = [])).push(w.doorBox[i] || (w.doorBox[i] = w.doors[i].slice(3, 7))); return o; } : null, ax, ay, bx, by, w.smask && w.smask.length ? w.smask : null);
   };
   /* view(world) — the same ground with its own door state (all open): one per realm on the server, so a door shut in one realm
      is open in another. Everything but shut is shared. */
-  C.view = function (w) { return Object.assign({}, w, { shut: new Uint8Array(w.doors ? w.doors.length : 0), over: new Map(), fld: new Map(), hcol: new Map(), hin: new Map() }); };
+  C.view = function (w) { return Object.assign({}, w, { shut: new Uint8Array(w.doors ? w.doors.length : 0), nShut: 0, over: new Map(), fld: new Map(), hcol: new Map(), hin: new Map() }); };
   /* setHouses(world, list) — MP-08h-02: the houses standing now, [{ walls: [[x0, y0, x1, y1], …], floor: [[x0, y0, x1, y1], …] }, …]
      (shared/housing.js walls and rects); replaces the last list. houseAt(world, x, y): does (x, y) stand on a house's floor? */
   C.setHouses = function (w, list) {
@@ -101,14 +140,7 @@
     const d = Math.hypot(bx - ax, by - ay), n = Math.max(1, Math.ceil(d / .5)), seen = new Set(), dx = bx - ax, dy = by - ay;
     for (let i = 0; i <= n; i++) {
       const a = w.hcol.get(Math.floor(ay + dy * i / n) * w.W + Math.floor(ax + dx * i / n)); if (!a) continue;
-      for (const r of a) { if (seen.has(r)) continue; seen.add(r);
-        let t0 = 0, t1 = 1, hit = true;   // slab test of the segment against the wall's box
-        for (const [p0, dd, lo, hi] of [[ax, dx, r[0], r[2]], [ay, dy, r[1], r[3]]]) {
-          if (Math.abs(dd) < 1e-12) { if (p0 < lo || p0 > hi) { hit = false; break; } continue; }
-          let u0 = (lo - p0) / dd, u1 = (hi - p0) / dd; if (u0 > u1) { const t = u0; u0 = u1; u1 = t; }
-          t0 = Math.max(t0, u0); t1 = Math.min(t1, u1); if (t0 > t1) { hit = false; break; }
-        }
-        if (hit) return true; }
+      for (const r of a) { if (seen.has(r)) continue; seen.add(r); if (C.segBox(ax, ay, bx, by, r)) return true; }   // slab test of the segment against the wall's box
     }
     return false;
   };
@@ -138,7 +170,7 @@
     if (t === null || t === undefined || t === w.tiles[k]) w.over.delete(k); else w.over.set(k, t); return true;
   };
   /* setDoor(world, i, open) — open or close door i; false if there is no such door */
-  C.setDoor = function (w, i, open) { if (!w.doors || !Number.isInteger(i) || i < 0 || i >= w.doors.length) return false; w.shut[i] = open ? 0 : 1; return true; };
+  C.setDoor = function (w, i, open) { if (!w.doors || !Number.isInteger(i) || i < 0 || i >= w.doors.length) return false; const v = open ? 0 : 1; if (w.shut[i] !== v) w.nShut = (w.nShut || 0) + (v ? 1 : -1); w.shut[i] = v; return true; };
   C.doorOpen = (w, i) => !w.shut[i];
   /* doorMid(door) — the middle of the doorway (game.js doorMid): an X-wall door spans x..x+1 on its edge y, a Z-wall door y..y+1 on x */
   C.doorMid = d => d[2] ? [d[0], d[1] + .5] : [d[0] + .5, d[1]];
@@ -195,13 +227,14 @@
     for (const r of w.rects) for (let j = 0; j < 4; j++) { f[0] = r[j]; for (let k = 0; k < 8; k++) mix(b[k]); }
     for (const r of w.stairs || []) for (let j = 0; j < 5; j++) { f[0] = r[j]; for (let k = 0; k < 8; k++) mix(b[k]); }
     for (const r of w.doors || []) for (let j = 0; j < 7; j++) { f[0] = r[j]; for (let k = 0; k < 8; k++) mix(b[k]); }
+    if (w.sight && w.sight.length) { mix(83); for (const i of w.sight) { mix(i & 255); mix((i >>> 8) & 255); mix((i >>> 16) & 255); } }   // O-01: which colliders are sight walls (a world without any hashes as before)
     return ('0000000' + h.toString(16)).slice(-8);
   };
 
   /* binary format (before compression): "SFW1" | u32 header length | header JSON | tiles W×H | f64 rects ×4.
-     header: { format, W, H, blk[64], soft[64], rects: count, stairs, doors, meta } */
+     header: { format, W, H, blk[64], soft[64], rects: count, stairs, doors, sight (O-01: indices of the rects that are sight walls), meta } */
   C.encode = function (w) {
-    const header = JSON.stringify({ format: C.FORMAT, W: w.W, H: w.H, blk: Array.from(w.blk), soft: Array.from(w.soft, v => Math.round(v * 1e6) / 1e6), rects: w.rects.length, stairs: w.stairs || [], doors: w.doors || [], meta: w.meta || {} });
+    const header = JSON.stringify({ format: C.FORMAT, W: w.W, H: w.H, blk: Array.from(w.blk), soft: Array.from(w.soft, v => Math.round(v * 1e6) / 1e6), rects: w.rects.length, stairs: w.stairs || [], doors: w.doors || [], sight: w.sight || [], meta: w.meta || {} });
     const hb = new TextEncoder().encode(header);
     const out = new Uint8Array(8 + hb.length + w.tiles.length + w.rects.length * 32);
     out.set([83, 70, 87, 49]); new DataView(out.buffer).setUint32(4, hb.length, true); out.set(hb, 8); out.set(w.tiles, 8 + hb.length);
@@ -218,7 +251,7 @@
     const tiles = new Uint8Array(u.subarray(8 + hl, 8 + hl + h.W * h.H));
     const rects = []; const ro = 8 + hl + h.W * h.H;
     for (let i = 0; i < h.rects; i++) { const r = []; for (let j = 0; j < 4; j++) r.push(dv.getFloat64(ro + (i * 4 + j) * 8, true)); rects.push(r); }
-    return C.makeWorld({ W: h.W, H: h.H, tiles, blk: h.blk, soft: h.soft, rects, stairs: h.stairs || [], doors: h.doors || [], meta: h.meta });
+    return C.makeWorld({ W: h.W, H: h.H, tiles, blk: h.blk, soft: h.soft, rects, stairs: h.stairs || [], doors: h.doors || [], sight: h.sight || [], meta: h.meta });
   };
   return C;
 });

@@ -3,6 +3,7 @@
    play. Offline the standing is the character's (P.greenhand, saved with the character); online it is the account's and the
    server's word (src/online.js copies it from `you.gh`), so nothing here counts time online.
    Hooks: ecoSeesPlayer / ecoTargetable and the ambush (creatures hold back), damageMon (a blow struck first is self-defence),
+   releaseHeld / effectOn / firstAid (no help for a grey or red: ghAidRefusal),
    playerDies (belongings kept, the ghost carried to a healer), lootGuard (another's kill), stealStart, armOn and legalAttack
    (no harming innocents), chatSay (renouncing), npRel (the green name), the Character page (time left). */
 const GH = SF_GREENHAND;
@@ -38,7 +39,15 @@ function ghHarmRefusal(t) {
   if (!lawHuman(t) || notoOf(t) !== 'innocent' || LAW.rights(aidOf(P), aidOf(t), GT)) return '';
   return 'A Greenhand may not attack the innocent.';
 }
-/* the renouncing line (chatSay): said twice within 30 s; offline decided here, online by the server. true when the line was the renouncing one */
+/* owner, 2026-12-17: a Greenhand may not help a criminal or a murderer (heal, cure, boon, ward, bandage, return to life). '' when
+   you may; else the prompt (how to give the standing up), told in the journal and over your head */
+function ghAidRefusal(t) {
+  if (!ghActive() || !t || t === P || t.kind === 'mon' || t.kind === 'pet' || t.summon) return '';
+  const why = GH.aidRefusal(true, notoOf(t)); if (!why) return '';
+  if (typeof floater === 'function') floater(P.x, P.y, 'Greenhand', GH.COLOR);
+  return why;
+}
+/* the revoking line (chatSay): said twice within 30 s; offline decided here, online by the server. true when the line was the renouncing one */
 function ghSaid(text) {
   if (!GH.isRenounce(text)) return false;
   if (ONW) { if (CHAT.net) CHAT.net(String(text)); return true; }   // online the server hears it (server/src/realtime/gateway.ts) and answers; past the repeat guard, as it is said twice
@@ -50,9 +59,9 @@ function ghSaid(text) {
 /* the Character page line */
 function ghLine() {
   if (!P || !P.greenhand) return '';
-  if (ghActive()) return `<div class="note" style="color:${GH.COLOR}">Greenhand: ${GH.leftText(P.greenhand)} of protection left. Say “${GH.RENOUNCE_LINE}” to give it up.</div>`;
+  if (ghActive()) return `<div class="note" style="color:${GH.COLOR}">Greenhand: ${GH.leftText(P.greenhand)} of protection left. Say “${GH.RENOUNCE_LINE}” twice to give it up for good.</div>`;
   return '';
 }
 /* load: a save from before the rule is a veteran; a damaged value never grants protection */
 function ghLoad(c) { P.greenhand = c && c.greenhand !== undefined ? GH.clean(c.greenhand) : GH.veteran(); }
-window.__GH = { ghActive, ghHeld, ghTick, ghLootRefusal, ghSaid, ghHarmRefusal, GHS };   // tests (tests/greenhand-smoke)
+window.__GH = { ghActive, ghHeld, ghTick, ghLootRefusal, ghSaid, ghHarmRefusal, ghAidRefusal, GHS };   // tests (tests/greenhand-smoke)
