@@ -154,6 +154,12 @@ export class Gateway implements PageWorld, GuideWorld {
       const a = world.actors.get(id), store = this.houseStore; if (!a || !store) return;
       store.elsewhere(a.accountId, a.realmId).then(n => { if (world.actors.get(id) === a) world.setHouseAway(id, n); }, e => this.log.warn({ err: (e as Error).message, character: id }, 'reading the account\'s houses failed'));
     };
+    /* PL-05-02: a murder reported after the killer left the world: one count on its row, in the save queue behind its own writes
+       (a hello waits for them), so the next time it comes in it carries the count */
+    world.offlineCount = (id, realmId) => {
+      const fence = this.fenceOf(realmId); if (fence === false) { this.log.error({ character: id, realm: realmId }, 'murder count not saved: this process does not own the realm'); return; }
+      void this.queue([id], () => this.chars.addLawCount(id, realmId, fence), e => this.log.error({ err: e.message, character: id }, 'saving a reported murder count failed'), () => {});
+    };
     world.charBusy = id => this.links.has(id);   // MP-08h-05 (review L1): the upkeep pass leaves an owner with an unsaved trade for the next hour
     world.onTrade = t => this.log.info({ character: t.characterId, op: t.op, keeper: t.keeper, itemDef: t.itemDef, qty: t.qty, gold: t.gold }, 'counter');
   }
@@ -1429,7 +1435,9 @@ export class Gateway implements PageWorld, GuideWorld {
   }
 
   private beat() { for (const c of this.conns) { if (!c.alive) { c.log.info('heartbeat missed'); c.socket.terminate(); continue; } c.alive = false; try { c.socket.ping(); } catch { /* closing */ } } }
-  private async checkSessions() { for (const c of [...this.conns]) { const s = await this.sessions.lookup(c.sessionToken); if (!s) this.endConn(c, 'session_ended'); } }
+  /* PL-05-02: an open socket also rechecks its session with Supabase Auth (throttled to PROVIDER_RECHECK_MINUTES by recheck itself):
+     a player banned, deleted or signed out everywhere at Supabase no longer plays on until the session's absolute end */
+  private async checkSessions() { for (const c of [...this.conns]) { if (c.closed) continue; const s = await this.sessions.lookup(c.sessionToken); if (!s) { this.endConn(c, 'session_ended'); continue; } try { if ((await this.sessions.recheck(s as any)) === 'revoked') this.endConn(c, 'session_ended'); } catch { /* the provider check is retried next sweep */ } } }
   /* a sign-out (session_ended) is a logout (D-05): the character leaves by the logout rule; a closed account or a deleted character
      leaves at once */
   private endConn(c: Conn, reason: string) { this.send(c, 'kicked', { reason }, undefined, true); const out = reason === 'session_ended' && this.lingerOn; if (out) c.leaving = true; this.close(c, P.CLOSE.SESSION_ENDED, reason, !out); }
@@ -1437,6 +1445,14 @@ export class Gateway implements PageWorld, GuideWorld {
   /* hooks for the HTTP side */
   closeSessions(ids: string[]) { const set = new Set(ids); for (const c of [...this.conns]) if (set.has(c.sessionId)) this.endConn(c, 'session_ended'); }
   closeAccount(accountId: string) { for (const c of [...this.conns]) if (c.accountId === accountId) this.endConn(c, 'account_closed'); }
+  /* PL-05-02: why a character cannot be deleted now, or null. A character the gateway still holds (playing, joining, lingering
+     after a logout, in its reconnect grace) or whose writes have not all committed (queued, unsaved, a trade's pair write) keeps
+     its row: deleting it pulled the body out of the world at once (no linger, no corpse) and a restore brought it back whole. */
+  deleteRefusal(characterId: string): string | null {
+    if (this.presence.has(characterId) || this.world.actors.has(characterId) || [...this.conns].some(c => c.characterId === characterId || c.joining === characterId)) return 'in_world';
+    if (this.pending.has(characterId) || this.unsaved.has(characterId) || this.links.has(characterId) || (this.itemJobs.get(characterId) || 0) > 0) return 'saving';
+    return null;
+  }
   closeCharacter(characterId: string) {
     for (const c of [...this.conns]) if (c.characterId === characterId || c.joining === characterId) this.endConn(c, 'character_deleted');
     const e = this.presence.get(characterId); if (e && !e.conn) this.removeEntry(e);

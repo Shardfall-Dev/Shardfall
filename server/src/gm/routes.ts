@@ -51,6 +51,7 @@ export function registerGmRoutes(app: FastifyInstance, cfg: Config, db: Db, sess
     return { gm: on, until: on ? new Date(new Date(s.gm_at!).getTime() + cfg.gm.sessionMs).toISOString() : null, role: r, can: permissionsOf(r) };
   });
 
+  let hashing = false;   // PL-05-02: one GM password check at a time
   app.post<{ Body: { password: string } }>('/api/gm/login', {
     preHandler: guards.requireSession(),
     config: { rateLimit: { max: cfg.gm.loginPerWindow, timeWindow: '15 minutes' } },
@@ -59,7 +60,13 @@ export function registerGmRoutes(app: FastifyInstance, cfg: Config, db: Db, sess
     if (!enabled()) throw off();
     const s = req.sess!;
     const allowed = !cfg.gm.accounts || cfg.gm.accounts.has(s.account_id);
-    const ok = (await verifyGmPassword(req.body.password, cfg.gm.hash)) && allowed;   // always run the hash: same timing either way
+    /* PL-05-02: the hash is a 128 MiB scrypt. An account off the allow-list is refused without one (the timing tells it only that
+       it is not a Game Master), and one hash runs at a time: parallel guesses from any number of accounts and addresses cannot
+       fill the server's memory or its thread pool (sign-ins and file reads share it) */
+    if (!allowed) { await audit(db, s.account_id, 'gm.login_failed', { allowed }); throw fail(403, 'gm_denied', 'That Game Master password is not right.'); }
+    if (hashing) throw fail(429, 'gm_busy', 'A Game Master sign-in is already being checked. Try again in a moment.');
+    hashing = true;
+    let ok: boolean; try { ok = await verifyGmPassword(req.body.password, cfg.gm.hash); } finally { hashing = false; }
     if (!ok) { await audit(db, s.account_id, 'gm.login_failed', { allowed }); throw fail(403, 'gm_denied', 'That Game Master password is not right.'); }
     await sessions.setGm(s.id, true); await audit(db, s.account_id, 'gm.login', { role: roleOf(cfg.gm, s.account_id) });
     req.log.info({ account: s.account_id }, 'game master signed in');

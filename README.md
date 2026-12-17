@@ -4,6 +4,15 @@
 
 A T2A-era Ultima Online-style 2.5D isometric sandbox RPG for phones, built as a single-file web game.
 
+## vNEXT — Security audit fixes (PL-05-02)
+
+The launch security audit's confirmed findings, fixed with regression tests (`tests/server/pl05-security.test.ts`, all seven fail on the old code). Full report: `docs/security/PL05_AUDIT_2026-12-17.md`.
+
+- A character in the world (playing, lingering after a logout, in its reconnect grace) or still being saved cannot be deleted (409 `in_world` / `saving`). Every item write locks its characters' rows first and is refused whole if one was deleted.
+- A murder reported after the killer left the world (an inn, its own secure camp) is still counted, once, on the killer's row.
+- The Game Master password hash runs only for allow-listed accounts and one at a time; `/api/ready` shares one probe for 5 s; character creation is limited per address, not per cookie.
+- New character names cannot pass for staff or the king ("Game Master", "GM …", "Admin", "Lord Scottish", "Seer"…) or mix Latin with Cyrillic or Greek letters. House names drop bidi and zero-width characters. Rune tome commands check their item ids. A hidden character opening a door is no longer named to watchers. Open sockets recheck their session with Supabase Auth. The dev compose services listen on 127.0.0.1 only.
+
 ## v0.314 — the horse's fall fits its cell
 
 The mounted and wild horse sheets (`horse`, `horse_over`) are re-rendered so no frame is cut by the 160 px cell: the dying horse no longer slides out of its frame as it rolls onto its side, and two walk frames no longer touch the bottom. `tools/sprites3d/sf_render.py` gains `recentre` (keeps a falling body over its anchor), `recentre_nudge` and `shift_back_m` (set for the horse in `configs/horse_ride.json`). Before and after: `docs/art/horse/death_cell_fit.png` (the odd rows are before). The bestiary smoke test allows no border touches again.
@@ -283,7 +292,6 @@ The horse is re-rendered in Blender at real proportions (2.1 m to the ears besid
 Spells land with pixel-art flipbooks over the existing effects: rolling fire bursts (Fireball, Explosion, Flamestrike, meteor), a forked bolt from the sky (Lightning, Chain Lightning), rising healing light, sharp impact stars (Magic Arrow, Harm, Energy Bolt) and a churning orb for spells in flight. The sheets are made by `tools/art-pipeline/make_vfx.py` (no Ludo) and recoloured with each spell's palette. Presentation only; hits and timers are unchanged.
 
 ## v0.314 — Painted paper doll in game; the creator preview follows hair and skin
-=======
 ## v0.313 — Painted paper doll in game; the creator preview follows hair and skin
 
 - **Creator preview:** the small world figure in character creation now follows your hair colour, a bald head and your skin tone (it used to draw one fixed figure with only the shirt tinted). Your own figure in the world gets the same hair, bald and skin look. The 3D sheets have one hairstyle and no beards, so other hairstyles and beards are not in the world figures yet (the creator says so); they need hair and beard renders in Blender on the owner's PC.

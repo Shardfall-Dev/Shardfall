@@ -12,7 +12,7 @@ import H = require('../../shared/housing');
 import LOCKS = require('../../shared/locks');
 import { loadTerrain } from '../../server/src/world/terrain';
 import { loadHousingMask, listRef } from '../../server/src/world/housing';
-import { ADMIN_DB, startServer, creation, WsClient, Client, sleep, type TestServer } from './helpers';
+import { ADMIN_DB, startServer, creation, WsClient, Client, sleep, untilDeletable, type TestServer } from './helpers';
 
 const ROOT = path.join(__dirname, '..', '..'); const T = loadTerrain(ROOT); const M = loadHousingMask(ROOT, T.hash);
 const RT = '/api/realms/anniabreen/characters';
@@ -84,8 +84,8 @@ test('a house, its keys, a friend, a rekey and a rename reach the database with 
   assert.equal((await srv.db.query('select name from game.houses where id = $1', [houseId])).rows[0].name, 'Hearth Rest');
   // a stranger cannot change anything (refused before any write)
   assert.match((await house(wF, { op: 'rekey', id: houseId }))!, /owner/);
-  // the owner and a co-owner cannot be deleted
-  const del = await O.c.post(`/api/characters/${O.ch.id}/delete`, { confirmName: O.name }); assert.equal(del.status, 409, del.text); assert.equal(del.json.error?.code ?? del.json.code, 'owns_house');
+  // the owner and a co-owner cannot be deleted (here: not while in the world, PL-05-02; the house rule is checked after the restart)
+  const del = await O.c.post(`/api/characters/${O.ch.id}/delete`, { confirmName: O.name }); assert.equal(del.status, 409, del.text);
   assert.equal(await house(wO, { op: 'list', id: houseId, list: 'coowners', nid: f.nid }), null);
   const del2 = await F.c.post(`/api/characters/${F.ch.id}/delete`, { confirmName: F.name }); assert.equal(del2.status, 409, del2.text);
   crash(srv);
@@ -96,10 +96,13 @@ test('after a restart the house stands with its lists, name and lock; the door i
   const h = W.housesOf('anniabreen').get(houseId)!; assert.ok(h, 'loaded');
   assert.equal(h.name, 'Hearth Rest'); assert.deepEqual(h.lists.coowners, [friendId]); assert.equal(h.flags.keyId, keyAfter); assert.equal(h.doorOpen, false);
   const door = H.doorOf(h.plan, h.x, h.y, h.side)!; assert.equal(COL.canStand(W.worldOf('anniabreen'), door.x + .5, door.y), false, 'shut at start');
+  // out of the world, the owner and the co-owner are refused by the house rule
+  const delO = await O.c.post(`/api/characters/${ownerId}/delete`, { confirmName: O.name }); assert.equal(delO.status, 409, delO.text); assert.equal(delO.json.error?.code ?? delO.json.code, 'owns_house');
+  const delF = await F.c.post(`/api/characters/${friendId}/delete`, { confirmName: F.name }); assert.equal(delF.status, 409, delF.text); assert.equal(delF.json.error?.code ?? delF.json.code, 'owns_house');
   const wF = await join(srv, F.c, friendId);
   assert.equal(await house(wF, { op: 'unlist', id: houseId, list: 'coowners', ref: listRef(houseId, friendId) }), null, 'the co-owner leaves');
   assert.deepEqual((await srv.db.query('select lists from game.houses where id = $1', [houseId])).rows[0].lists.coowners, []);
-  wF.close(); await sleep(300);
+  wF.close(); await untilDeletable(srv, friendId);
   const del = await F.c.post(`/api/characters/${friendId}/delete`, { confirmName: F.name }); assert.equal(del.status, 200, del.text);
   assert.ok(ownerId);
 });

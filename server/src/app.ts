@@ -148,7 +148,7 @@ export async function buildApp(cfg: Config, opts: { db?: Db } = {}): Promise<App
   registerAuthRoutes(app, cfg, db, sessions, guards, endSessions);
   registerAccountRoutes(app, cfg, db, sessions, guards, endSessions, id => gateway.closeAccount(id));
   chars.sworn = id => world.bannerHolds(id);   // BW-03: a sworn character is not deleted
-  registerCharacterRoutes(app, chars, rules, guards, id => gateway.closeCharacter(id));
+  registerCharacterRoutes(app, chars, rules, guards, id => gateway.closeCharacter(id), id => gateway.deleteRefusal(id));
   const pages = new HelpPages(db); gateway.attachHelp(pages);   // MP-08d: the help queue
   const guides = new GuideBook(db); gateway.attachGuides(guides);   // UOR-9c: Greenhand guides
   registerGmRoutes(app, cfg, db, sessions, guards, gateway, () => living ? [...living.realms.keys()] : [], pages, guides);
@@ -169,10 +169,22 @@ export async function buildApp(cfg: Config, opts: { db?: Db } = {}): Promise<App
     }
     return reply.send(world.metrics.snapshot());
   });
+  /* PL-05-02: the database and Supabase Auth probes are shared for READY_PROBE_MS: /api/ready is open (no rate limit, reachable
+     past the origin lock), so a flood of it must not fill the pool the saves use or call Supabase once per request */
+  let probe: { at: number; p: Promise<{ db: boolean; auth: boolean }> } | null = null;
+  const READY_PROBE_MS = 5000;
+  const probeNow = (log: any) => {
+    if (probe && Date.now() - probe.at < READY_PROBE_MS) return probe.p;
+    const p = (async () => {
+      const r = { db: false, auth: false };
+      try { await db.query('select 1 from game.realms limit 1'); r.db = true; } catch (e) { log.warn({ err: (e as Error).message }, 'db not ready'); }
+      try { await auth.health(); r.auth = true; } catch { /* reported below */ }
+      return r;
+    })();
+    probe = { at: Date.now(), p }; return p;
+  };
   app.get('/api/ready', { config: { rateLimit: false } }, async (req, reply) => {
-    const out: Record<string, unknown> = { db: false, auth: false };
-    try { await db.query('select 1 from game.realms limit 1'); out.db = true; } catch (e) { req.log.warn({ err: (e as Error).message }, 'db not ready'); }
-    try { await auth.health(); out.auth = true; } catch { /* reported below */ }
+    const out: Record<string, unknown> = Object.assign({}, await probeNow(req.log));
     out.realtime = gateway.stats(); out.world = world.stats; out.living = living ? living.info() : null;
     out.saving = gateway.degraded();
     out.ledger = ledger ? ledger.info() : null;   // MP-02-04: journal rows recorded, written, waiting   // MP-02-03: characters whose item write failed and is being retried (their item and counter commands wait)
