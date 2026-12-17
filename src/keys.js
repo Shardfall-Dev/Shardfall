@@ -11,7 +11,7 @@
    hotbar slots) stay fixed and cannot be assigned. Shift is also the run key: Shift with a key that has no Shift binding of its
    own runs that key's plain binding, so running never blocks the hotbar; a Shift binding, when there is one, wins alone. */
 const KB = { listen: null, conflict: null, cache: null, key: null, msg: '' };
-const INPUT = { trace: [], last: null };   // trace: the last 60 intents { id, src, online, t } (tests and the dev console read it)
+const INPUT = { trace: [], last: null, down: new Set() };   // down: the keys held now that ran an action (by kbBase), so one press is one intent   // trace: the last 60 intents { id, src, online, t } (tests and the dev console read it)
 const kbListening = () => { if (KB.listen && PANEL !== 'keys') { KB.listen = null; KB.conflict = null; } return !!KB.listen; };
 const KB_MOVE = new Set(['w', 'a', 's', 'd']);   // never a base key, with or without modifiers (Shift+W is running north)
 const KB_RESERVED = new Set([' ', 'tab', '1', '2', '3']);   // fixed keys (bare); their Ctrl / Alt / Shift chords are free
@@ -99,8 +99,13 @@ function inputResolve(e) {
 }
 function keyDispatch(e) {   // true when the key was a binding and has been used (a held key's repeats are swallowed and run nothing)
   const id = inputResolve(e); if (!id) return false;
-  e.preventDefault(); if (!e.repeat) inputRun(id, 'key'); return true;
+  e.preventDefault(); const k = kbBase(e);
+  if (e.repeat || INPUT.down.has(k)) return true;   // still held: a repeat, or a second keydown before its keyup (one physical press)
+  INPUT.down.add(k); inputRun(id, 'key'); return true;
 }
+addEventListener('keyup', e => { INPUT.down.delete(kbBase(e)); }, true);
+addEventListener('blur', () => INPUT.down.clear());
+document.addEventListener('visibilitychange', () => { if (document.hidden) INPUT.down.clear(); });
 /* ---------- one intent: the same adapter for a key, a controller button, a hotbar slot ---------- */
 function inputRun(id, src) {
   if (typeof P === 'undefined' || !P || typeof id !== 'string') return false;
