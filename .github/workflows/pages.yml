@@ -24,7 +24,7 @@ permissions:
 
 concurrency:
   group: pages
-  cancel-in-progress: true
+  cancel-in-progress: false   # never kill a deploy half way: a newer push waits, and the newest waiting one wins
 
 jobs:
   checks:   # every check, browser suites and soak included, must pass before a deploy (v0.33.1: no advisory smoke)
