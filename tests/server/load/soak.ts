@@ -113,7 +113,7 @@ async function hosted(): Promise<Target & { close(): Promise<void>; info: any }>
   const probe = await make('loadbot:probe:0');
   const cookie = new URL(base).protocol === 'https:' ? '__Host-sf_session' : 'sf_session';   // a secure realm prefixes its cookie (cookiePrefix)
   const r = await fetch(base + '/api/account', { headers: { ...headers, cookie: cookie + '=' + probe.token, origin: base } });
-  if (r.status !== 200) { await db.end(); throw new Error(`refused: the server at ${base} does not accept a session written to this database (GET /api/account ${r.status}): SERVER_URL and DATABASE_URL are not the same realm`); }
+  if (r.status !== 200) { await db.end(); throw new Error(`refused: the server at ${base} does not accept a session written to this database (GET /api/account ${r.status} ${(await r.text().catch(() => '')).slice(0, 160)}): SERVER_URL and DATABASE_URL are not the same realm`); }
   /* 3. the release the realm's page was built from: the bots say it in their hello, as the page does */
   let release: { build?: string; rules: string } | undefined;
   try { const html = await (await fetch(base + '/', { headers })).text(); const m = /const SF_RELEASE = (\{[^;]*\});/.exec(html); if (m) { const x = JSON.parse(m[1]); release = { build: x.build, rules: x.rules }; } } catch { /* the checkout's own */ }
