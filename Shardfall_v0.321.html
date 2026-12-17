@@ -19995,7 +19995,7 @@ function setWar(on, why) {
   on = !!on; if (on && P.ghost) return false; if (!!P.war === on) return true;
   P.war = on; P.warAt = GT; if (why !== 'quiet') questEvent({ type: 'war', on });   // Stage 5: Stand Easy counts the stance the player chose
   if (on) { const w = wDef(); if (!P.drawn && w.fam !== 'Unarmed') snd('weapon.draw', { key: 'Pdraw', gain: .7 }); P.drawn = true; P.drawing = 0; if (why !== 'quiet') log('War mode.', '#ff9a7a'); }
-  else { P.armed = false; P.armConfirm = null; P.calmOn = null; stowWeapon(); if (why !== 'quiet') log('Peace mode.', '#9fd0ff'); }
+  else { P.armed = false; P.armT = null; P.armConfirm = null; P.calmOn = null; stowWeapon(); if (why !== 'quiet') log('Peace mode.', '#9fd0ff'); }
   return true;
 }
 function toggleWar() { if (P.ghost) return; setWar(!P.war); }
@@ -20006,12 +20006,12 @@ function armOn(t) {
   if (t.kind === 'npc' && notoOf(t) === 'innocent' && !LAW.rights(aidOf(P), aidOf(t), GT)) {
     if (!(P.armConfirm && P.armConfirm.t === t && GT < P.armConfirm.until)) { P.armConfirm = { t, until: GT + 4 }; log(`Attacking ${t.name.split(',')[0]} is a crime: you will be a criminal and the guards will come. Press Attack again to do it.`, '#ffb070'); return false; }
   }
-  setWar(true, 'quiet'); P.sel = t; P.armConfirm = null; P.calmOn = null; P.armed = true; log('Attack armed on ' + t.name + '.'); return true;
+  setWar(true, 'quiet'); P.sel = t; P.armT = t; P.armConfirm = null; P.calmOn = null; P.armed = true; log('Attack armed on ' + t.name + '.'); return true;
 }
 /* Attack (Space, the HUD button): in peace mode it takes the combat stance first, then engages */
 function toggleArm() {
   if (P.ghost) return;
-  if (P.armed) { P.calmOn = P.sel; P.armed = false; log('Attack disarmed.'); return; }
+  if (P.armed) { P.calmOn = P.armT || P.sel; P.armed = false; P.armT = null; log('Attack disarmed.'); return; }
   const t = autoTarget();
   if (!t) { log('No creature in sight to attack.', '#ffb070'); return; }
   armOn(t);
@@ -20022,7 +20022,7 @@ function warDefend(src) {
   if (!(src.kind === 'mon' || src.kind === 'npc') || !fighterAlive(src) || src.hidden || isAlly(src)) return;
   if (src === P.calmOn) return;                                                            // you called off the attack on this one yourself (Attack, Escape, Cancel, ×): it stays off until you engage again
   if (P.sel && P.sel !== src && fighterAlive(P.sel) && P.sel.kind !== 'corpse') return;   // you chose someone else: keep them
-  P.sel = src; P.armed = true;
+  P.sel = src; P.armT = src; P.armed = true;
 }
 /* presentation-only one-shot clip; simulation timing stays authoritative */
 function playOnce(clip, contactIn) { P.once = { clip, t0: GT, tc: GT + (contactIn || 0) }; }
@@ -20030,9 +20030,9 @@ function stowWeapon() { if (!P.drawn) return 0; if (wDef().fam !== 'Unarmed') sn
 function weaponChanged() { SF.swingEquip(P.sw, GT, P.stam, wDef(), dexOf(P), maxStamOf(P)); SF.PROC.swapped(procCdOf(P), GT); P.drawn = false; }   // a swap never resets proc cooldowns and locks procs briefly
 function attackTick() {
   SF.swingTick(P.sw, GT, P.stam, wDef(), dexOf(P), maxStamOf(P));
-  if (!P.armed || P.ghost) return; const t = P.sel;
+  if (!P.armed || P.ghost) return; const t = P.armT || P.sel;   // controls C8: the swing keeps the target you armed it on while the selection moves (src/targeting.js)
   if (!P.war) setWar(true, 'quiet');                                                     // armed implies the combat stance: nobody swings from peace
-  if (!fighterAlive(t) || (t.kind !== 'mon' && !npcUp(t)) || t.hidden) { P.armed = false; return; }
+  if (!fighterAlive(t) || (t.kind !== 'mon' && !npcUp(t)) || t.hidden) { P.armed = false; P.armT = null; return; }   // never moves on to someone else
   if (P.prep || P.opening) return;
   swingAt(P, t);
 }
@@ -20073,7 +20073,7 @@ function killMon(m, src, hx) {
   if (corpse && src && src.adv && !m.pHit) { corpse.advKill = src.actorId; src.adv.rec.kills++; ADV.stats.kills++; }   // its own kill: it may loot it (src/adventurers.js)
   if (corpse && (P.sel === m || src === P) && mine) { P.sel = corpse; if (!P.lootHinted) { P.lootHinted = true; log('Tap the bones (or press Interact) beside them to loot.', '#ffe08a'); } }
   for (const e of ents) if (e.target === m) { e.target = null; if (e.kind === 'mon') e.state = 'return'; }
-  if (P.sel === m) { P.sel = mine ? null : corpse; P.armed = false; }
+  if (P.sel === m) { P.sel = mine ? null : corpse; if (!P.armT || P.armT === m) P.armed = false; }   // a swing armed on someone else (controls C8) goes on
   if (mine) { log((d.boss ? 'You have felled ' : 'You slay the ') + (typeof m.quest === 'string' && m.name || d.n) + '.', '#ffe08a'); if (d.boss) { say(P, d.fallLine || 'The bell falls silent.'); } }
   else if (src && src.kind === 'mon' && dist(m, P) < 22) log(`A ${MON[src.type].n} kills a ${d.n}.`, '#b6a68a');
   else if (src && src.kind === 'npc' && dist(m, P) < 22) log(`${(src.name || 'A guard').split(',')[0]} kills the ${d.n}.`, '#b6a68a');   // guards fight back (phase 5)   // creatures fight each other (Living World phase 3)
@@ -22583,7 +22583,7 @@ function drawEnt(e) {
    keeps the ground ring. The sprite is drawn into a scratch canvas with the back buffer's own transform, its silhouette is laid
    down in red one back-buffer pixel out in all eight directions, then the sprite goes on top. Overhead-name heights are still measured (offset back). */
 const OUTL = { c: null, g: null, s: null, sg: null, ox: 0, oy: 0, W: 384, H: 384, col: '#ff2a1a', k: [[-1, 0], [1, 0], [0, -1], [0, 1], [-1, -1], [1, -1], [-1, 1], [1, 1]] };
-function attackOutlined(e) { return !!P && P.armed && P.sel === e && e !== P && !P.ghost && !e.gone; }
+function attackOutlined(e) { return !!P && P.armed && (P.armT || P.sel) === e && e !== P && !P.ghost && !e.gone; }
 function olBegin(g0, x, y) {
   const O = OUTL; if (!O.c) { O.c = document.createElement('canvas'); O.c.width = O.W; O.c.height = O.H; O.g = O.c.getContext('2d'); O.s = document.createElement('canvas'); O.s.width = O.W; O.s.height = O.H; O.sg = O.s.getContext('2d');
     O.g.drawImage = function () { if (NPM.on) npTrack(this, arguments); return npDraw.apply(this, arguments); }; }   // name heights keep tracking inside the scratch canvas
@@ -22610,6 +22610,7 @@ function drawEnt0(e) {
   if (e.ward > 0) { g.strokeStyle = 'rgba(255,220,120,.8)'; g.lineWidth = 2; g.beginPath(); g.ellipse(x, y - 20 * big, 22 * big, 30 * big, 0, 0, 7); g.stroke(); }
   if (e.kind === 'pet') { g.strokeStyle = '#5aa8ff'; g.lineWidth = 1.5; g.beginPath(); g.ellipse(x, y, 14 * big, 7 * big, 0, 0, 7); g.stroke(); }
   if (P.sel === e && !P.ghost) { g.strokeStyle = relColor(e); g.lineWidth = 2; g.beginPath(); g.ellipse(x, y, 20 * big, 10 * big, 0, 0, 7); g.stroke(); }
+  else if (!P.ghost && typeof tgtIsLast === 'function' && tgtIsLast(e)) { g.save(); g.strokeStyle = relColor(e); g.globalAlpha = .7; g.lineWidth = 1.5; g.setLineDash([4, 4]); g.beginPath(); g.ellipse(x, y, 20 * big, 10 * big, 0, 0, 7); g.stroke(); g.restore(); }   // controls C8: your last target, a dashed ring
   const ol = attackOutlined(e) && ctx === lbx; if (ol) { g = ctx = olBegin(g0, x, y); }   // the attacked target: sprite into the scratch canvas (ctx too: some renderers draw on ctx)
   const rt = (e === P || e.kind === 'remote') && typeof rideTypeOf === 'function' ? rideTypeOf(e) : null, rs = rt ? rideSeat(g, e, rt, x, y) : null;   // UOR-5c: a rider: the horse, then the rider in its saddle (src/mounts.js)
   if ((e.kind === 'player' || e.kind === 'remote') && drawForm(g, e, x, y)) { }
@@ -23119,7 +23120,7 @@ const PANELS = {
   picker: () => ['Which one?', PICK.map((e, i) => `<div class="row"><span class="nm">${esc(e.name)}</span><span class="v">${dist(e, P).toFixed(1)} m</span>${btn('pick', 'Select', { i })}</div>`).join('')],
   menu: () => optionsPanel(),
   quest: () => questPanel(), journal: () => journalPanel(),
-  help: () => ['How to play', `<p><b>Move</b> with the floating stick on the left. Press <b>Sprint</b> to run faster; it drains ${SF.SPRINT_DRAIN} stamina a second and switches off when you run out. Tapping the world never moves you.</p><p><b>Target</b> by tapping a creature, person, corpse or resource, or press <b>Target</b> to cycle nearby creatures. Tap your portrait to target yourself.</p><p><b>Attack</b> arms your basic attack on the selected creature or person; with nothing selected it picks the nearest creature you can see (never a person). Enemy spells do the same. You swing whenever it is in reach and your weapon is ready. It never chases, picks targets, casts or loots for you. <b>Cancel</b> disarms and stops actions.</p><p><b>Combat</b> follows the Second Age rules: your weapon skill against the defender's sets the hit chance; Tactics, Anatomy and Strength set the damage; armor absorbs part of each blow; a shield parries with half your Parrying as a percent. Swing speed comes from the weapon and your current stamina. Bows and crossbows reload while you move, but you must stand still to aim, and the shot lands a second later.</p><p><b>First Aid</b>: the bandage slot treats you (15 s; poison 18 s). Tap an ally or a ghost and press <b>Bandage</b> to treat them (5 s; poison 6 s; resurrection 10 s at 80 Healing and Anatomy). Being hit makes your fingers slip and the bandage heal less. Wren, a sellsword by the plaza, will follow you if asked.</p><p><b>Spells</b>: tap a spell slot to prepare (stand still), it is then held for 3 s; tap a target or tap the slot again to release. Ground spells need a tap on the ground. Casting stows your weapon.</p><p><b>Interact</b> gathers, opens bodies and chests, disarms revealed snares, talks and uses stations in reach. The Sunken Bell, a drowned ruin on the shore just south-west of Abeerdoom's West Gate, leads down three levels to the Bellkeeper (an old hatch in north Ashfen still reaches its upper vault). Hollowdeep, the old mine in the Northern Ridge, goes three levels down to the Hollow Mother: each level is harder than the one above, and its rock faces hold better ore. The miners' old camp by its stairs still has a forge and an anvil.</p><p><b>Menu → Abilities</b> holds every skill you can use: Detect Hidden, Animal Taming, pet care, the bardic skills, Stealing, Poisoning and more. <b>Bar</b> cycles through three pages of three slots.</p><p><b>Law</b>: your name is blue while innocent, grey while a criminal and red as a murderer. Attacking an innocent townsperson (press Attack twice to confirm) or being caught stealing makes you a criminal for two minutes: witnesses shout for the guards, and guards fight criminals and murderers inside their town. Anyone who attacks you first may be fought back lawfully. Killing an innocent is reported as a murder; five murders within 40 hours of play make you red, and townsfolk will not deal with you. The dead leave a body with what they carried: taking from an innocent's body in its first 90 seconds is a crime too. Townsfolk who die are back home ten minutes later. Beware the outlaws of the Ashfen camp: a cutthroat who preys on lone travellers in the wild, and a cutpurse who robs the dead. Once they are grey or red, anyone may fight them.</p><p><b>Death</b> in the wilderness leaves tradeable gear on your body for 12 minutes. On protected roads you keep your gear. Walk to a shrine or healer, or wait 12 s to return to your bound shrine. Bank what you cannot afford to lose.</p><p><b>Crafting</b>: Interact at the forge, anvil, bench, still or fire. Pick a category, then a recipe: the detail shows every input, the metal, your odds and what a failure costs before you commit. Mining and Blacksmithy mentors stand by the public forge.</p><p><b>Skills</b> are the 49 of the Second Age. They rise from real use while the task is still a challenge for you, to 100 each and 700 in all; set one to Lower to make room at the cap. Your Strength, Dexterity and Intelligence grow with the skills that use them (225 in all). Townsfolk teach their trades up to ${f1(SF.SK.TRAIN_CAP)} for a gold piece a tenth: tap a teacher, choose how far to learn (2.0, 20.0, 33.0…) and see the price before you pay. ${esc(trainerHint(true))}</p><p class="note">Keyboard and mouse: WASD/arrows move, or hold the right mouse button to walk toward the pointer; Shift runs. A selected target has a ring at its feet; the one you are attacking is outlined in red. Keys: Space attack, Tab war or peace, Q next target, Enter chat, E interact, F bandage self, 1–3 current bar slots, Esc cancel. Windows: C character, B backpack, L journal, P spellbook, K skills, M map, O options. Options &gt; Key bindings lets you give any spell or ability its own key.</p>`] };
+  help: () => ['How to play', `<p><b>Move</b> with the floating stick on the left. Press <b>Sprint</b> to run faster; it drains ${SF.SPRINT_DRAIN} stamina a second and switches off when you run out. Tapping the world never moves you.</p><p><b>Target</b> by tapping a creature, person, corpse or resource, or press <b>Target</b> to cycle nearby creatures. Tap your portrait to target yourself.</p><p><b>Attack</b> arms your basic attack on the selected creature or person; with nothing selected it picks the nearest creature you can see (never a person). Enemy spells do the same. You swing whenever it is in reach and your weapon is ready. It never chases, picks targets, casts or loots for you. <b>Cancel</b> disarms and stops actions.</p><p><b>Combat</b> follows the Second Age rules: your weapon skill against the defender's sets the hit chance; Tactics, Anatomy and Strength set the damage; armor absorbs part of each blow; a shield parries with half your Parrying as a percent. Swing speed comes from the weapon and your current stamina. Bows and crossbows reload while you move, but you must stand still to aim, and the shot lands a second later.</p><p><b>First Aid</b>: the bandage slot treats you (15 s; poison 18 s). Tap an ally or a ghost and press <b>Bandage</b> to treat them (5 s; poison 6 s; resurrection 10 s at 80 Healing and Anatomy). Being hit makes your fingers slip and the bandage heal less. Wren, a sellsword by the plaza, will follow you if asked.</p><p><b>Spells</b>: tap a spell slot to prepare (stand still), it is then held for 3 s; tap a target or tap the slot again to release. Ground spells need a tap on the ground. Casting stows your weapon.</p><p><b>Interact</b> gathers, opens bodies and chests, disarms revealed snares, talks and uses stations in reach. The Sunken Bell, a drowned ruin on the shore just south-west of Abeerdoom's West Gate, leads down three levels to the Bellkeeper (an old hatch in north Ashfen still reaches its upper vault). Hollowdeep, the old mine in the Northern Ridge, goes three levels down to the Hollow Mother: each level is harder than the one above, and its rock faces hold better ore. The miners' old camp by its stairs still has a forge and an anvil.</p><p><b>Menu → Abilities</b> holds every skill you can use: Detect Hidden, Animal Taming, pet care, the bardic skills, Stealing, Poisoning and more. <b>Bar</b> cycles through three pages of three slots.</p><p><b>Law</b>: your name is blue while innocent, grey while a criminal and red as a murderer. Attacking an innocent townsperson (press Attack twice to confirm) or being caught stealing makes you a criminal for two minutes: witnesses shout for the guards, and guards fight criminals and murderers inside their town. Anyone who attacks you first may be fought back lawfully. Killing an innocent is reported as a murder; five murders within 40 hours of play make you red, and townsfolk will not deal with you. The dead leave a body with what they carried: taking from an innocent's body in its first 90 seconds is a crime too. Townsfolk who die are back home ten minutes later. Beware the outlaws of the Ashfen camp: a cutthroat who preys on lone travellers in the wild, and a cutpurse who robs the dead. Once they are grey or red, anyone may fight them.</p><p><b>Death</b> in the wilderness leaves tradeable gear on your body for 12 minutes. On protected roads you keep your gear. Walk to a shrine or healer, or wait 12 s to return to your bound shrine. Bank what you cannot afford to lose.</p><p><b>Crafting</b>: Interact at the forge, anvil, bench, still or fire. Pick a category, then a recipe: the detail shows every input, the metal, your odds and what a failure costs before you commit. Mining and Blacksmithy mentors stand by the public forge.</p><p><b>Skills</b> are the 49 of the Second Age. They rise from real use while the task is still a challenge for you, to 100 each and 700 in all; set one to Lower to make room at the cap. Your Strength, Dexterity and Intelligence grow with the skills that use them (225 in all). Townsfolk teach their trades up to ${f1(SF.SK.TRAIN_CAP)} for a gold piece a tenth: tap a teacher, choose how far to learn (2.0, 20.0, 33.0…) and see the price before you pay. ${esc(trainerHint(true))}</p><p class="note">Keyboard and mouse: WASD/arrows move, or hold the right mouse button to walk toward the pointer; Shift runs. A selected target has a ring at its feet; the one you are attacking is outlined in red. Keys: Space attack, Tab war or peace, Q / Shift+Q next / previous hostile (selects only), T releases a held spell on the selection, G on your last target (or selects it), Shift+G on yourself, Enter chat, E interact, F bandage self, 1–3 current bar slots, Esc cancel. Windows: C character, B backpack, L journal, P spellbook, K skills, M map, O options. Options &gt; Key bindings lets you give any spell or ability its own key.</p>`] };
 /* Options (v0.64): grouped settings; every earlier switch is still here with the same action */
 function optionsPanel() {
   const seg = (a, cur, opts) => `<span class="seg" role="group">${opts.map(([v, l]) => btn(a, l, { v }, String(cur) === String(v) ? 'ac' : '')).join('')}</span>`;
@@ -23164,7 +23165,7 @@ const ACT = {
     snd('quest.complete'); log('Quest complete: A Light for the Quay.', '#7ee08a'); payBeacon(true); log('Brine Road runs east to the gate. Past the gate pillars, full-loot wilderness rules begin.', '#ffb070'); save(); renderPanel(true); },
   qpay: () => { if (!atBrann()) return; payBeacon(); save(); renderPanel(true); },
   atk: toggleArm, war: () => toggleWar(), interact, bandother: () => firstAidOther(), allycmd: d => allyCommand(d.c),
-  pool: d => { const n = SF.assignPool(P, d.k, 10); if (n) { log(`${SF.SKILL[d.k].n} +${f1(n)} from the skill reform (${f1(P.skillPool)} left).`, '#7fd4ff'); save(); } else log('That skill or your total is at its cap.', '#ffb070'); renderPanel(); }, cancel: () => { if (P.armed) P.calmOn = P.sel; P.armed = false; if (P.prep || P.held) cancelCast(); AIM = null; if (PICKT) { PICKT = null; log("Targeting cancelled."); } P.batch = null; if (P.task) { log(P.task.label + ' cancelled.'); P.task = null; } P.meditating = null; },
+  pool: d => { const n = SF.assignPool(P, d.k, 10); if (n) { log(`${SF.SKILL[d.k].n} +${f1(n)} from the skill reform (${f1(P.skillPool)} left).`, '#7fd4ff'); save(); } else log('That skill or your total is at its cap.', '#ffb070'); renderPanel(); }, cancel: () => { if (P.armed) P.calmOn = P.armT || P.sel; P.armed = false; P.armT = null; if (P.prep || P.held) cancelCast(); AIM = null; if (PICKT) { PICKT = null; log("Targeting cancelled."); } P.batch = null; if (P.task) { log(P.task.label + ' cancelled.'); P.task = null; } P.meditating = null; },
   cycle: () => { const L = ents.filter(e => e.kind === 'mon' && alive(e) && dist(e, P) < 16 && los(P, e)).sort((a, b) => dist(a, P) - dist(b, P)); if (!L.length) return log('No creatures in sight.'); const i = L.indexOf(P.sel); P.sel = L[(i + 1) % L.length]; },
   slot: d => useSlot(+d.i + (P.hbPage || 0) * 3), page: () => { P.hbPage = ((P.hbPage || 0) + 1) % HOTBAR_PAGES; },
   abil: d => { useAbility(d.id); },
@@ -23173,7 +23174,7 @@ const ACT = {
   stealit: d => { const e = SNOOP; if (!e) return; const it = npcPack(e).items.find(i => i.uid === +d.u); if (it) stealStart(e, it); },
   skitem: d => itemSkill(d.k, +d.u), petcmd: d => petCommand(d.c), appraise: d => { const it = findU(P.pack, d.u); if (!it) return; closePanel(); P.task = { kind: 'appraise', item: it, label: 'Appraising', t0: GT, t1: GT + SF.APPRAISE_TIME, still: true, x0: P.x, y0: P.y }; },
   repair: d => { const it = findU(P.pack, d.u) || Object.values(P.equip).find(e => e && e.uid === +d.u); if (!it) return; const k = SF.repairSkill(it.id); const st = nearestStation(k === 'blacksmithy' ? ['anvil', 'forge'] : ['bench']); if (!st) return log(k === 'blacksmithy' ? 'Repair metal at the smithy anvil.' : 'Repair this at a workbench.', '#ffb070'); if (!SF.count(P.pack, 'repairkit')) return log('You need a repair kit.', '#ffb070'); const rp = SF.repairPlan(it); if (!rp.ok) return log(cap1(rp.reason), '#ffb070'); P.task = { kind: 'repair', item: it, label: 'Repairing', t0: GT, t1: GT + SF.CRAFT_TIME, still: true, x0: P.x, y0: P.y }; }, self: () => { P.sel = P; if (P.held && SF.SPELL[P.held.sp.id].t === 'ally') releaseHeld(P); },
-  desel: () => { if (P.armed) P.calmOn = P.sel; P.sel = null; P.armed = false; }, report: () => { lawReport(); refreshHud(); }, ghostret: () => { if (GT - P.ghostAt >= 12) { const s = SHRINES.find(z => z.id === P.bound); resurrect({ x: s.x + .5, y: s.y + .5 }); } },
+  desel: () => { if (P.armed) P.calmOn = P.armT || P.sel; P.sel = null; P.armed = false; P.armT = null; }, report: () => { lawReport(); refreshHud(); }, ghostret: () => { if (GT - P.ghostAt >= 12) { const s = SHRINES.find(z => z.id === P.bound); resurrect({ x: s.x + .5, y: s.y + .5 }); } },
   equip: d => { equipUid(d.u, d.slot); renderPanel(); },
   uneq: d => { unequipTo(d.s); renderPanel(); }, useitem: d => { const def = SF.ITEMS[d.id]; if (!def) return; if (d.id === 'bandage') firstAid(P); else if (def.use === 'eat') eat(d.id, d.u ? +d.u : undefined); else useConsumable(d.id, d.u ? +d.u : undefined); renderPanel(); },   // u: the backpack stack chosen (v0.61.3)
   drop: d => { const r = SF.EQ.dropItem(P, { uid: d.u, qty: d.q ? +d.q : undefined }, it => { dropPile(it); return true; }); if (!r.ok) log(cap1(r.reason) + '.', '#ffb070'); else { if (r.from !== 'pack' && r.from === 'weapon') weaponChanged(); snd('loot.rummage'); bagUid = null; eqChanged(); } renderPanel(); },
@@ -24199,7 +24200,7 @@ function tapWorld(sx, sy) {
   if (hits.length) { if (hits[0].kind === 'corpse') { P.sel = hits[0]; if (dist(hits[0], P) <= 2.2) return interact(); return log('Walk next to the remains to loot them.'); }
     const again = P.sel === hits[0], quick = performance.now() - (P._selAt || 0) < 700; P.sel = hits[0]; P._selAt = performance.now(); if (P.sel.kind === 'mon') P.sel.nameUntil = GT + 3;
     if (again && quick && !P.war && typeof openPaperdoll === 'function' && openPaperdoll(hits[0])) return;   // in peace, the classic double-click on a person opens their paper doll (src/paperdoll.js)
-    if (again && P.war && !P.armed && (hits[0].kind === 'mon' && alive(hits[0]) && !isAlly(hits[0]) || hits[0].kind === 'npc' && npcUp(hits[0]))) armOn(hits[0]);   // war mode: the second tap attacks (the classic double-click); in peace a tap only selects
+    if (again && P.war && !(P.armed && (P.armT || P.sel) === hits[0]) && (hits[0].kind === 'mon' && alive(hits[0]) && !isAlly(hits[0]) || hits[0].kind === 'npc' && npcUp(hits[0]))) armOn(hits[0]);   // war mode: the second tap attacks (the classic double-click); in peace a tap only selects
     return; }
   if (typeof shipTap === 'function' && shipTap(w)) return;   // a tap on a ship's deck (src/ships.js)
   const dr = doorAtScreen(w.wx, w.wy); if (dr) { if (doorDist(dr) <= 2.2) return useDoor(dr); return log('Walk up to the door.'); }
@@ -28537,7 +28538,7 @@ const KB_MOVE = new Set(['w', 'a', 's', 'd']);   // never a base key, with or wi
 const KB_RESERVED = new Set([' ', 'tab', '1', '2', '3']);   // fixed keys (bare); their Ctrl / Alt / Shift chords are free
 const KB_BROWSER = new Set(['ctrl+w', 'ctrl+t', 'ctrl+n', 'ctrl+q', 'ctrl+r', 'ctrl+l', 'ctrl+tab', 'ctrl+shift+w', 'ctrl+shift+t', 'ctrl+shift+n', 'ctrl+shift+q', 'ctrl+shift+i', 'ctrl+shift+j', 'ctrl+shift+c', 'ctrl+shift+r', 'alt+f4', 'f5', 'f11', 'f12', 'shift+f5', 'ctrl+f5', 'ctrl+shift+tab']);   // the browser or the system keeps these (Shift+F5 is the GM menu)
 const KB_WIN = [['ui:character', 'Character (paper doll)', 'c'], ['ui:bag', 'Backpack', 'b'], ['ui:journal', 'Journal and quests', 'l'], ['ui:spells', 'Spellbook', 'p'], ['ui:skills', 'Skills', 'k'], ['ui:map', 'World map', 'm'], ['ui:menu', 'Options', 'o'], ['ui:log', 'Event log', null]];
-const KB_ACT = [['act:cycle', 'Next target', 'q'], ['act:interact', 'Interact (talk, gather, loot)', 'e'], ['act:firstaid', 'Bandage yourself', 'f'], ['act:ride', 'Mount or dismount your horse', 'r']];
+const KB_ACT = [['act:cycle', 'Next hostile target', 'q'], ['act:interact', 'Interact (talk, gather, loot)', 'e'], ['act:firstaid', 'Bandage yourself', 'f'], ['act:ride', 'Mount or dismount your horse', 'r']];
 const KB_FIXED = [['act:arm', 'Attack (arm your swings)', ' '], ['act:war', 'War / Peace', 'tab'], ['vis:1', 'Hotbar: first visible slot', '1'], ['vis:2', 'Hotbar: second visible slot', '2'], ['vis:3', 'Hotbar: third visible slot', '3']];
 const KB_UIOPEN = { 'ui:bag': 'bag', 'ui:journal': 'journal', 'ui:spells': 'spells', 'ui:skills': 'skills', 'ui:menu': 'menu', 'ui:log': 'log' };
 const KB_CODE = { Minus: '-', Equal: '=', BracketLeft: '[', BracketRight: ']', Semicolon: ';', Quote: "'", Comma: ',', Period: '.', Slash: '/', Backslash: '\\', Backquote: '`', Space: ' ', Tab: 'tab', NumpadAdd: 'num+', NumpadSubtract: 'num-', NumpadMultiply: 'num*', NumpadDivide: 'num/', NumpadDecimal: 'num.' };
@@ -28569,7 +28570,7 @@ function kbLabel(v) {   // 'shift+g' -> 'Shift+G', 'num4' -> 'Num 4', ' ' -> 'Sp
 function kbStoreKey() { return P ? 'shardfall.keys.v1.' + String(P.charId || P.name || 'player').slice(0, 80) : null; }
 function kbLoad() {
   const k = kbStoreKey(); if (!k) return {}; if (KB.cache && KB.key === k) return KB.cache; KB.key = k; KB.cache = {};
-  try { const o = JSON.parse(localStorage.getItem(k) || 'null'); if (o && o.v === 1 && o.b && typeof o.b === 'object') for (const [id, v] of Object.entries(o.b)) if (/^(ui|act|spell|slot):[\w-]{1,40}$/.test(id) && (v === null || kbOk(v))) KB.cache[id] = v; } catch (_) { }
+  try { const o = JSON.parse(localStorage.getItem(k) || 'null'); if (o && o.v === 1 && o.b && typeof o.b === 'object') for (const [id, v] of Object.entries(o.b)) if (/^(ui|act|spell|slot|tgt):[\w-]{1,40}$/.test(id) && (v === null || kbOk(v))) KB.cache[id] = v; } catch (_) { }
   return KB.cache;
 }
 function kbSave() {   // false when the browser refused the write (storage full or blocked): the change works until a reload, and the panel says so
@@ -28580,6 +28581,7 @@ function kbDefs() {   // every bindable action: [id, name, defaultKey, group, fi
   const out = [...KB_WIN.map(a => [...a, 'Windows']), ...KB_ACT.map(a => [...a, 'Actions']), ...KB_FIXED.map(a => [...a, 'Fixed keys', true])];
   for (let i = 1; i <= HOTBAR_SLOTS; i++) out.push(['slot:' + i, 'Hotbar slot ' + i + ' (bar ' + Math.ceil(i / 3) + ', ' + ((i - 1) % 3 + 1) + ')', null, 'Hotbar']);
   try { for (const sp of MG.SPELLS) if (knownSpells().has(sp.id)) out.push(['spell:' + sp.id, sp.n, null, 'Spells']); } catch (_) { }
+  if (typeof tgtDefs === 'function') out.push(...tgtDefs());   // controls C8 + C9 (src/targeting.js)
   try { for (const [id, n] of ABIL_LIST) if (ABIL[id] || ['hide', 'track', 'meditate'].includes(id)) out.push(['act:' + id, n.replace(/ \(.*\)$/, ''), null, 'Abilities']); } catch (_) { }
   return out;
 }
@@ -28644,7 +28646,8 @@ function inputOffline(id) {
   if (id === 'act:arm') return toggleArm();
   if (kind === 'vis') return useSlot(inputVis(+what));
   if (kind === 'slot') return useSlot(+what - 1);
-  if (id === 'act:cycle') return ACT.cycle();
+  if (id === 'act:cycle') return tgtRun('nexthostile');
+  if (kind === 'tgt') return tgtRun(what);   // targeting and precast (src/targeting.js)
   if (id === 'act:interact') return interact();
   if (id === 'act:firstaid') return firstAid(P);
   if (id === 'act:ride') return rideToggle();   // UOR-5c (src/mounts.js)
@@ -28660,7 +28663,8 @@ function inputOnline(id) {
   if (SCREEN) return;
   if (id === 'act:arm') return ONW.combat ? owToggleArm() : inputNo('Attack');
   if (kind === 'vis' || kind === 'slot') { if (!ONW.items) return inputNo('The hotbar'); return owUseSlot(kind === 'vis' ? inputVis(+what) : +what - 1); }
-  if (id === 'act:cycle') return ACT.cycle();   // the selection is this page's own; acting on it asks the server
+  if (id === 'act:cycle') return tgtRun('nexthostile');   // the selection is this page's own; acting on it asks the server
+  if (kind === 'tgt') return tgtRun(what);   // src/targeting.js: releases go through owRelease, attacks through owToggleArm
   if (id === 'act:interact') return owInteractNear();
   if (id === 'act:firstaid') return ONW.items ? owUse('bandage') : inputNo('Bandaging');
   if (id === 'act:ride') return ONW.pets ? rideToggle() : inputNo('Riding');
@@ -28706,6 +28710,258 @@ Object.assign(ACT, {
 /* leaving the panel or switching character drops any half-finished choice */
 { const base = closePanel; closePanel = function () { KB.listen = null; KB.conflict = null; KB.msg = ''; return base.apply(this, arguments); }; }
 if (window.__SF) Object.assign(window.__SF, { KB, INPUT, kbMap, kbAssign, kbKeyOf, kbLoad, kbDefs, kbChord, kbLabel, kbOk, inputResolve, inputRun });
+/* ---------- classic targeting and precast with Last Target (controls programme stages C8 + C9, docs/design/CONTROLS_PROGRAMME.md;
+   owner brief 2026-12-17 §9–10; audit docs/audits/CONTROLS-ACTION-BAR-2026-12-17.md §6) ----------
+   Every command here is an action id 'tgt:<what>' run through src/keys.js inputRun (a key, a controller button, a hotbar slot and
+   the HUD all end in tgtRun). Rules:
+   - Separate state: the selection (P.sel), the previous selection, the armed swing target (P.armT, see src/game.js attackTick),
+     the last committed target and the last hostile and last friendly ones. Only a deliberate action that was accepted (a spell
+     released at someone, an attack armed, a bandage begun, a skill cursor answered) or Set Last Target writes the history; cycling,
+     hovering, clicking, ground spells and anything done to yourself never do, so healing yourself keeps your hostile history.
+   - Cycling only moves the selection: it never arms, swings, releases a held spell or changes the last target. A swing that was
+     armed keeps its own target while you cycle (P.armT).
+   - Identity is the entity object itself, checked against the live world (offline `ents`; online ONW.remotes by nid): a removed,
+     reconnected or re-used id is a different object and fails, so a stale record never points at a newcomer. Hidden and invisible
+     actors are never listed, and a Last Target that went out of sight says only that it cannot be seen.
+   - Precast: Last Target / Target Current / Target Self hand a held spell (or a skill cursor) to that entity through the game's own
+     release path (offline releaseHeld, online owRelease: range, sight, spell kind, Greenhand and PvP law with its second press on an
+     innocent). An invalid target says why and keeps the spell held: no fallback to the selection, yourself or the nearest one.
+     Pressing these never starts a cast; a spell still being prepared is not queued. Ground, field, chest and rune spells keep
+     their own cursor. The hold (SF.MAGERY.HOLD), timers and recovery are unchanged.
+   Online the page keeps only the selection and the history; every action still asks the server, which decides. */
+const TG = { prev: null, last: null, lastHostile: null, lastFriend: null, cyc: null, confirm: null, shown: '', asked: [] };   // asked: the last 20 releases these commands requested { e, how, ok } (tests, support)
+const TGT_RANGE = 16, TGT_BURST = 2000;   // metres a target may be listed at (the old Next target's reach); ms a cycle keeps its order
+const TGT_DEFS = [
+  ['tgt:prevhostile', 'Previous hostile', 'shift+q'], ['tgt:nearesthostile', 'Nearest hostile', null],
+  ['tgt:nextfriend', 'Next friendly', null], ['tgt:prevfriend', 'Previous friendly', null], ['tgt:nextcreature', 'Next creature (any)', null],
+  ['tgt:party', 'Next party member or companion', null], ['tgt:pet', 'Next pet of yours', null],
+  ['tgt:current', 'Target current (release on the selection)', 't'], ['tgt:last', 'Last target (release on it, or select it)', 'g'],
+  ['tgt:self', 'Target self (release on yourself, or select yourself)', 'shift+g'], ['tgt:setlast', 'Set last target to the selection', null],
+  ['tgt:lasthostile', 'Select last hostile', null], ['tgt:lastfriend', 'Select last friendly', null], ['tgt:prevsel', 'Previous selection (swap)', null],
+  ['tgt:attacklast', 'Attack last hostile', null], ['tgt:cancel', 'Cancel target (one step)', null], ['tgt:clear', 'Clear selection', null]];
+function tgtDefs() { return TGT_DEFS.map(d => [d[0], d[1], d[2], 'Targeting']); }   // src/keys.js kbDefs lists these
+const tgtOnline = () => typeof ONW !== 'undefined' && !!ONW;
+const tgtScope = () => (tgtOnline() ? 'on:' + (ONW.charId || '') : 'off:') + ':' + (P ? String(P.charId || P.name || '') : '');
+const tgtName = e => !e ? 'nothing' : e === P ? 'yourself' : String(e.name || (typeof MON !== 'undefined' && MON[e.type] && MON[e.type].n) || 'it').split(',')[0];
+function tgtRec(e) { return e && (e === P || e.kind) ? { e, scope: tgtScope() } : null; }
+/* is this entity still the same live one in the world now? (never trusts a stored position or id alone) */
+function tgtExists(e) {
+  if (!e) return false; if (e === P) return !!P;
+  if (e.gone || e.dead) return false;
+  if (tgtOnline()) return !!(e.nid && ONW.remotes && ONW.remotes.get(e.nid) === e);
+  return ents.includes(e);
+}
+const tgtHidden = e => !!e && e !== P && !!(e.hidden || e.hid || (e.mg && e.mg.invis > GT && e !== P) || e.invis);
+function tgtLive(r) { return !!r && r.scope === tgtScope() && tgtExists(r.e); }
+const tgtUp = e => e === P ? !P.ghost : tgtOnline() ? (e.hp === undefined || e.hp > 0) && !e.ghost : (typeof fighterAlive === 'function' && fighterAlive(e)) || (typeof isLiving === 'function' && isLiving(e));
+/* how an entity stands to you: 'hostile', 'friend', 'neutral', or null (not a target: remains, resources, ships, the dead) */
+function tgtClass(e) {
+  if (!e || e === P || !e.kind || e.kind === 'corpse' || e.kind === 'node' || e.kind === 'ship') return null;
+  if (tgtOnline()) {
+    if (e.kind === 'pet') return e.foreign ? 'neutral' : 'friend';
+    if (e.kind === 'mon') return e.ownedBy ? 'neutral' : 'hostile';   // someone's pet is never "hostile" by default (the law decides when you strike it)
+    if (e.kind === 'remote') {
+      if (e.ghost) return null;
+      const party = typeof owPartyMember === 'function' && ONW.party && ONW.party.members && ONW.party.members.some(m => m.nid === e.nid);
+      const st = typeof owGuildStanding === 'function' ? owGuildStanding(e) : null;
+      if (party || st === 'guild' || st === 'ally') return 'friend';
+      if (e.gh) return 'neutral';   // a Greenhand neither harms nor is harmed
+      if (st === 'enemy') return 'hostile';
+      const n = e.noto || 'innocent'; return n === 'criminal' || n === 'murderer' ? 'hostile' : 'neutral';   // never every stranger
+    }
+    if (e.kind === 'npc') { const n = e.noto || 'innocent'; return e.fights && (n === 'criminal' || n === 'murderer') ? 'hostile' : 'neutral'; }
+    return null;
+  }
+  if (e.kind === 'pet' || (e.kind === 'ally' && !e.ghost)) return 'friend';
+  if (e.kind === 'mon') return 'hostile';
+  if (e.kind === 'npc') {
+    if (typeof npcUp === 'function' && !npcUp(e)) return 'neutral';
+    const n = typeof notoOf === 'function' ? notoOf(e) : null; if (n === 'criminal' || n === 'murderer') return 'hostile';
+    return e.target === P ? 'hostile' : 'neutral';   // someone fighting you may be fought back
+  }
+  return null;
+}
+/* may this entity be listed now: alive, in the world, seen, within reach and in sight */
+function tgtVisible(e) {
+  if (!tgtExists(e) || e === P || tgtHidden(e) || !tgtUp(e)) return false;
+  if (dist(e, P) > TGT_RANGE) return false;
+  return !(typeof los === 'function') || los(P, e);
+}
+const TGT_FILTER = {
+  hostile: e => tgtClass(e) === 'hostile',
+  friend: e => tgtClass(e) === 'friend',
+  creature: e => e.kind === 'mon' || e.kind === 'pet',
+  party: e => tgtOnline() ? e.kind === 'remote' && !!(ONW.party && ONW.party.members && ONW.party.members.some(m => m.nid === e.nid)) : e.kind === 'ally',
+  pet: e => e.kind === 'pet' && !e.foreign,
+};
+const tgtKey = e => tgtOnline() ? 'n' + e.nid : 'o' + e.id;
+function tgtCandidates(kind) {   // nearest first, ties by identity: a stable order
+  const f = TGT_FILTER[kind], pool = tgtOnline() ? [...ONW.remotes.values()] : ents, out = [];
+  for (const e of pool) if (f(e) && tgtVisible(e)) out.push(e);
+  return out.sort((a, b) => (dist(a, P) - dist(b, P)) || (tgtKey(a) < tgtKey(b) ? -1 : 1));
+}
+/* the list one press of a cycle walks: inside a burst the order stays (so a target that moves never makes you skip or repeat
+   someone); after it, it is the nearest first again */
+function tgtList(kind) {
+  const now = performance.now(), c = TG.cyc, fresh = tgtCandidates(kind);
+  let L = fresh;
+  if (c && c.kind === kind && c.scope === tgtScope() && now - c.t < TGT_BURST) { const kept = c.list.filter(e => fresh.includes(e)); L = kept.concat(fresh.filter(e => !kept.includes(e))); }
+  TG.cyc = { kind, list: L, t: now, scope: tgtScope() }; return L;
+}
+/* move the selection only (never the swing, a held spell or the last target) */
+function tgtSelect(e) {
+  if (!e || P.sel === e) { if (e && e !== P) e.nameUntil = GT + 3; return; }
+  if (P.armed && !P.armT && P.sel && P.sel !== P) P.armT = P.sel;   // the swing stays on whom you armed it
+  if (P.sel && (P.sel === P || P.sel.kind && P.sel.kind !== 'node')) TG.prev = tgtRec(P.sel);
+  P.sel = e; if (e !== P) e.nameUntil = GT + 3;
+}
+const TGT_NONE = { hostile: 'No hostile in sight.', friend: 'No friend in sight.', creature: 'No creature in sight.', party: 'No party member or companion in sight.', pet: 'No pet of yours in sight.' };
+function tgtCycle(kind, step) {
+  const L = tgtList(kind); if (!L.length) return log(TGT_NONE[kind], '#b6a68a');
+  const i = L.indexOf(P.sel); tgtSelect(step === 0 ? L[0] : i < 0 ? (step > 0 ? L[0] : L[L.length - 1]) : L[(i + step + L.length) % L.length]);
+}
+/* the history: written only by an accepted deliberate action on someone else (never yourself) or Set Last Target */
+function tgtCommit(e, hostile) {
+  if (!e || e === P || !e.kind || e.kind === 'node' || e.kind === 'corpse') return;
+  const r = tgtRec(e); TG.last = r;
+  if (hostile === true) TG.lastHostile = r; else if (hostile === false) TG.lastFriend = r;
+}
+function tgtIsLast(e) { return !!(e && TG.last && TG.last.e === e && e !== P && tgtLive(TG.last)); }   // src/game.js drawEnt marks it
+/* what a Last / Current / Self press would act on: a held spell, or a skill waiting for its target (offline PICKT) */
+function tgtPending() {
+  if (P.held) return { kind: 'spell', sp: P.held.sp };
+  if (!tgtOnline() && typeof PICKT !== 'undefined' && PICKT && GT <= PICKT.until) return { kind: 'cursor' };
+  return null;
+}
+const TGT_POINT = new Set(['ground', 'adjacent', 'container', 'object', 'field', 'rune']);
+const tgtHeldMsg = m => { log(m + ' The spell is still held.', '#ffb070'); return false; };
+/* hand the pending action to e (how: 'last' | 'current' | 'self'). Never picks anyone else. */
+function tgtApply(pend, e, how) {
+  if (pend.kind === 'cursor') {
+    if (!e) return log('Select a target first. ' + PICKT.prompt, '#ffb070');
+    if (e !== P && (!tgtExists(e) || tgtHidden(e))) return log((how === 'last' ? 'Your last target' : 'That target') + ' is not here. ' + PICKT.prompt, '#ffb070');
+    if (!PICKT.ok(e)) return log('That is not a valid target. ' + PICKT.prompt, '#ffb070');
+    const f = PICKT.fn; PICKT = null; f(e); return true;   // the selection stays where it is (B stays selected)
+  }
+  const sp = pend.sp;
+  if (TGT_POINT.has(sp.tgt)) return tgtHeldMsg(`${sp.n} needs ${typeof TGT_TEXT !== 'undefined' && TGT_TEXT[sp.tgt] || 'its own target'}: tap it.`);
+  if (!e) return tgtHeldMsg(how === 'last' ? 'You have no last target.' : 'Select a target first.');
+  if (e === P) {
+    if (how !== 'self') return tgtHeldMsg('That is you.');
+    if (sp.hostile) return tgtHeldMsg(`You will not cast ${sp.n} on yourself.`);
+    if (sp.tgt === 'ghost' || sp.tgt === 'summon') return tgtHeldMsg(`${sp.n} cannot be cast on yourself.`);
+  } else {
+    if (sp.tgt === 'self') return tgtHeldMsg(`${sp.n} works only on yourself.`);
+    if (!tgtExists(e)) return tgtHeldMsg(`${how === 'last' ? 'Your last target' : cap1(tgtName(e))} is no longer here.`);
+    if (tgtHidden(e)) return tgtHeldMsg(`You cannot see ${how === 'last' ? 'your last target' : tgtName(e)}.`);
+    if (sp.tgt !== 'ghost' && !tgtUp(e)) return tgtHeldMsg(`${cap1(tgtName(e))} is dead.`);
+  }
+  const ask = ok => { TG.asked.push({ e, how, ok: !!ok }); if (TG.asked.length > 20) TG.asked.shift(); return ok; };
+  if (tgtOnline()) return ask(owRelease(e));   // range, Greenhand, the PvP law (an innocent asks twice): the server decides the rest
+  if (e !== P && sp.hostile && e.kind === 'npc' && typeof notoOf === 'function' && notoOf(e) === 'innocent' && !(typeof LAW !== 'undefined' && LAW.rights(aidOf(P), aidOf(e), GT))) {
+    if (!(TG.confirm && TG.confirm.e === e && TG.confirm.sp === sp && GT < TG.confirm.until)) { TG.confirm = { e, sp, until: GT + 4 }; return tgtHeldMsg(`Casting ${sp.n} on ${tgtName(e)} is a crime: you will be a criminal. Press again to do it.`); }
+    TG.confirm = null;
+  }
+  return ask(releaseHeld(e));   // range, sight and the spell's own target rules, as a tap on the world
+}
+function tgtWhich(r, none) {
+  if (!r) { log(none, '#b6a68a'); return null; }
+  if (!tgtLive(r)) { log(cap1(tgtName(r.e)) + ' is no longer here.', '#b6a68a'); return null; }
+  if (tgtHidden(r.e)) { log('You cannot see ' + tgtName(r.e) + '.', '#b6a68a'); return null; }
+  return r.e;
+}
+function tgtAttack(e) {   // Attack Last Hostile: the ordinary attack, with its checks (an innocent asks twice)
+  if (P.armed && (P.armT || P.sel) === e) return;
+  P.sel = e;
+  if (!tgtOnline()) return armOn(e);
+  if (!ONW.combat) return log('Attack is not available online yet.', '#ffb070');
+  const was = P.armed; P.armed = false; owToggleArm(); if (!P.armed) P.armed = was;
+}
+function tgtCancel() {   // one layer per press; the history is never touched
+  if (!tgtOnline() && typeof PICKT !== 'undefined' && PICKT) { PICKT = null; return log('Targeting cancelled.'); }
+  if (typeof AIM !== 'undefined' && AIM && !(P.held || P.prep)) { AIM = null; return log('Targeting cancelled.'); }
+  if (P.prep || P.held) return cancelCast();
+  if (P.armed) { if (tgtOnline()) { if (ONW.combat) owToggleArm(); } else toggleArm(); return; }
+  if (P.sel) { P.sel = null; }
+}
+function tgtRun(what) {
+  if (!P || P.ghost && !['cancel', 'clear'].includes(what)) return;
+  const pend = tgtPending();
+  switch (what) {
+    case 'nexthostile': return tgtCycle('hostile', 1);
+    case 'prevhostile': return tgtCycle('hostile', -1);
+    case 'nearesthostile': return tgtCycle('hostile', 0);
+    case 'nextfriend': return tgtCycle('friend', 1);
+    case 'prevfriend': return tgtCycle('friend', -1);
+    case 'nextcreature': return tgtCycle('creature', 1);
+    case 'party': return tgtCycle('party', 1);
+    case 'pet': return tgtCycle('pet', 1);
+    case 'current': {
+      if (P.prep && !P.held) return log('You are still preparing ' + P.prep.sp.n + '.', '#b6a68a');
+      const s = P.sel && P.sel.kind !== 'node' ? P.sel : null;
+      if (pend) return tgtApply(pend, s, s === P ? 'self' : 'current');
+      if (!P.sel) return log('Nothing is selected.', '#b6a68a');
+      if (P.sel !== P) P.sel.nameUntil = GT + 3; return log('Selected: ' + tgtName(P.sel) + '.', '#9fd0ff');
+    }
+    case 'last': {
+      if (P.prep && !P.held) return log('You are still preparing ' + P.prep.sp.n + '.', '#b6a68a');
+      if (pend) return tgtApply(pend, TG.last ? (TG.last.scope === tgtScope() ? TG.last.e : null) : null, 'last');
+      const e = tgtWhich(TG.last, 'You have no last target.'); if (e) tgtSelect(e); return;
+    }
+    case 'self': {
+      if (P.prep && !P.held) return log('You are still preparing ' + P.prep.sp.n + '.', '#b6a68a');
+      if (pend) return tgtApply(pend, P, 'self');
+      return tgtSelect(P);
+    }
+    case 'setlast': {
+      const e = P.sel; if (!e || e === P || !tgtClass(e) && e.kind !== 'npc') return log('Select someone else first.', '#b6a68a');
+      tgtCommit(e, tgtClass(e) === 'hostile' ? true : tgtClass(e) === 'friend' ? false : null); return log('Last target: ' + tgtName(e) + '.', '#9fd0ff');
+    }
+    case 'lasthostile': { const e = tgtWhich(TG.lastHostile, 'You have no last hostile target.'); if (e) tgtSelect(e); return; }
+    case 'lastfriend': { const e = tgtWhich(TG.lastFriend, 'You have no last friendly target.'); if (e) tgtSelect(e); return; }
+    case 'prevsel': { const e = tgtWhich(TG.prev, 'There is no previous selection.'); if (e) tgtSelect(e); return; }
+    case 'attacklast': { const e = tgtWhich(TG.lastHostile, 'You have no last hostile target.'); if (e) tgtAttack(e); return; }
+    case 'cancel': return tgtCancel();
+    case 'clear': { if (P.sel && P.armed && !P.armT) P.armT = P.sel; P.sel = null; return; }
+  }
+}
+/* ---------- the history is written where the game accepts a deliberate action (wrapping its own functions, offline and online) ---------- */
+{
+  if (typeof releaseHeld === 'function') { const base = releaseHeld; releaseHeld = function (t) { const sp = P.held && P.held.sp, ok = base.apply(this, arguments); if (ok && sp && t && t !== P && t.kind) tgtCommit(t, !!sp.hostile); return ok; }; }
+  if (typeof armOn === 'function') { const base = armOn; armOn = function (t) { const ok = base.apply(this, arguments); if (ok) tgtCommit(t, true); return ok; }; }
+  if (typeof firstAid === 'function') { const base = firstAid; firstAid = function (e) { const was = P.bandage && P.bandage.id, r = base.apply(this, arguments); if (e && e !== P && P.bandage && P.bandage.id !== was && P.bandage.e === e) tgtCommit(e, false); return r; }; }
+  if (typeof pickTarget === 'function') { const base = pickTarget; pickTarget = function (prompt, ok, fn, useSel) { return base.call(this, prompt, ok, e => { tgtCommit(e, null); return fn(e); }, useSel); }; }
+  if (typeof owSend === 'function') { const base = owSend; owSend = function (type, p) {   // online: the command the page sends is the deliberate act; the server still decides
+    const ok = base.apply(this, arguments);
+    try { if (ok && p && ONW) {
+      if (type === 'target' && p.nid) tgtCommit(ONW.remotes.get(p.nid), true);
+      else if (type === 'cast' && p.op === 'release' && p.nid && p.nid !== ONW.nid) tgtCommit(ONW.remotes.get(p.nid), P.held ? !!P.held.sp.hostile : null);
+      else if (type === 'item' && p.op === 'use' && p.on && p.on !== ONW.nid) tgtCommit(ONW.remotes.get(p.on), false);
+    } } catch (_) { }
+    return ok;
+  }; }
+  ACT.cycle = () => tgtRun('nexthostile');   // the HUD's Target button: Next hostile, the same as Q
+}
+/* ---------- the prepared-spell indicator: spell, time left, the selection and the last target, and the keys that release it ---------- */
+function tgtIndicator() {
+  if (!P) return; let el = document.getElementById('tgtcast');
+  const pend = P.ghost ? null : P.held ? 'spell' : P.prep ? 'prep' : (!tgtOnline() && typeof PICKT !== 'undefined' && PICKT && GT <= PICKT.until) ? 'cursor' : null;
+  if (!pend) { if (el && !el.hidden) { el.hidden = true; TG.shown = ''; } return; }
+  if (!el) { el = document.createElement('div'); el.id = 'tgtcast'; el.setAttribute('role', 'status'); el.setAttribute('aria-live', 'off');
+    el.style.cssText = 'position:fixed;left:50%;bottom:calc(112px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);z-index:30;pointer-events:none;max-width:min(92vw,460px);padding:5px 12px;border:1px solid #8a6a3a;border-radius:6px;background:linear-gradient(#2a1d12ee,#1a120bee);box-shadow:0 2px 8px #0008,inset 0 1px 0 #c9a46a33;color:#f0e0c0;font:12px/1.35 Georgia,serif;text-align:center;text-shadow:0 1px 1px #000';
+    document.body.appendChild(el); }
+  const k = id => { const v = typeof kbKeyOf === 'function' ? kbKeyOf(id, (TGT_DEFS.find(d => d[0] === id) || [])[2]) : null; return v ? kbLabel(v) : null; };
+  const live = r => r && tgtLive(r) && !tgtHidden(r.e) ? r.e : null, lt = live(TG.last), cur = P.sel && P.sel.kind !== 'node' ? P.sel : null;
+  let head;
+  if (pend === 'cursor') head = '<b>' + esc(PICKT.prompt) + '</b>';
+  else { const x = pend === 'spell' ? P.held : P.prep, left = Math.max(0, (pend === 'spell' ? x.until : x.t1) - GT);
+    head = `<b style="color:#ffe08a">${esc(x.sp.n)}</b> ${pend === 'spell' ? 'held' : 'preparing'} <b>${left.toFixed(pend === 'spell' ? 0 : 1)} s</b>`; }
+  const keys = [['tgt:current', 'current'], ['tgt:last', 'last'], ['tgt:self', 'self']].map(([id, n]) => k(id) ? `<span style="color:#c9a46a">${esc(k(id))}</span> ${n}` : '').filter(Boolean).join(' · ');
+  const h = `${head}<br>Selected: ${esc(cur ? tgtName(cur) : 'none')} · Last: ${esc(lt ? tgtName(lt) : 'none')}${keys && pend !== 'prep' ? '<br>' + keys : ''}`;
+  if (h !== TG.shown) { el.innerHTML = h; TG.shown = h; } el.hidden = false;
+}
+setInterval(() => { try { tgtIndicator(); } catch (_) { } }, 200);
+if (window.__SF) Object.assign(window.__SF, { TG, tgtRun, tgtCandidates, tgtClass, tgtCommit, tgtIsLast, tgtDefs, tgtRemotes: () => tgtOnline() ? ONW.remotes : null });
 /* ---------- controllers (Steam Deck and any standard gamepad), presentation and input only ----------
    The Gamepad API in the UO spirit: the left stick walks (the same intent as the touch stick, so online play sends the same
    moves), and every button runs the same action as the key the game already has for it (src/keys.js inputRun: one adapter,
@@ -32339,7 +32595,7 @@ function owSummonNews(p, a, t, me) {
 const owEnt = nid => nid === (ONW && ONW.nid) ? P : ONW && ONW.remotes.get(nid);
 function owVitals(y) {
   const W = ONW, was = P.ghost; owGhSelf(y); owNotoSelf(y); P.hp = y.hp; if (Number.isFinite(y.mana)) P.mana = y.mana; /* MP-05-06: mana is the server's */ if (y.hpMax) P.max = y.hpMax; P.ghost = !!y.ghost; P.armed = !!y.armed; const fresh = performance.now() - (ONW.warAt || 0) < 1500; if (typeof y.war === 'boolean' && !fresh) { if (P.war !== y.war) { P.war = y.war; P.drawn = y.war; } } else if (fresh) { if (!P.war) P.armed = false; } else if (P.armed) P.war = true; if (P.ghost) P.war = false; P.hidden = !!y.hid; P.stepBudget = y.hid ? (y.qs || 0) : 0; if (y.iv || (P.mg && P.mg.invis)) (P.mg || (P.mg = {})).invis = y.iv ? GT + y.iv : 0;   /* MP-05-06b: iv, the veil's seconds left (magicChips: 'invisible') */   /* MP-05-08a: hidden is the server's */ // v0.81: the server's stance wins, except just after a local toggle (a state sent before the server heard it)
-  if (P.armed && (!P.sel || P.sel.nid !== y.armed)) { const e = W.remotes.get(y.armed); if (e) P.sel = e; }
+  if (P.armed) { const e = W.remotes.get(y.armed); P.armT = e || null; if (e && !P.sel) P.sel = e; } else P.armT = null;   // controls C8: the server's swing target is its own (P.armT, the red outline); cycling the selection never snaps back or moves it (src/targeting.js)
   if (P.ghost !== was) { W.ctx = Object.assign(SF_MOVEMENT.ctxFor(SF, P), { ghost: P.ghost }); if (!P.ghost) { P.ghostAt = 0; P.report = null; log('You are restored to life at 25% health.', '#ffe08a'); try { snd('player.revive'); } catch (e) { } } else P.ghostAt = GT; owBar(); refreshHud(); }
 }
 /* the Greenhand standing online: the server's word. you.gh = minutes left while it lasts; combat { k: 'gh', ph, msg, t } tells the

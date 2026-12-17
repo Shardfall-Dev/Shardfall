@@ -45,8 +45,8 @@ trigger CI once and stop.
 | C5 | Bottom action bar: 12 slots, keys 1..0 - =, drag/drop/swap/lock/scale/position, picker, extra bars, slot states, touch long-press; legacy pages kept (§6) | Sonnet medium (UI) | C1 | queued |
 | C6 | Action coverage: every skill, spell, usable item, profession, pet command, window as a registry entry with name, category, icon, target mode, availability reason, online adapter; coverage matrix (§7) | Opus medium (adapters) + Haiku (matrix) | C1 | queued |
 | C7 | Weapon and item switching by exact instance: hotbar entry for an owned item, server-validated, stale and missing handled, replenishing stacks (§8) | Opus medium + security review (items) | C5, C6 | queued |
-| C8 | Classic targeting: next/prev/nearest hostile, friendly, creature, party, pet, self, current, last, last hostile/friendly, previous selection, set last, attack last hostile, cancel, clear; separate histories; legal and visibility checks (§9) | Opus medium | C1 | queued |
-| C9 | Precast with Last Target / Target Current / Target Self, compatible cursors (bandage, taming, pet commands), prepared-spell indicator (§10) | Opus medium | C8 | queued |
+| C8 | Classic targeting: next/prev/nearest hostile, friendly, creature, party, pet, self, current, last, last hostile/friendly, previous selection, set last, attack last hostile, cancel, clear; separate histories; legal and visibility checks (§9) | Opus medium | C1 | PR open with C9 (`src/targeting.js`) |
+| C9 | Precast with Last Target / Target Current / Target Self, compatible cursors (bandage, taming, pet commands), prepared-spell indicator (§10) | Opus medium | C8 | PR open with C8 |
 | C10 | Gamepad: two diamonds, LT / RT / LT+RT layers, 3 sets × 28 = 84 positions, bumper chords, hysteresis, controller quick bind, Legacy profile, controller navigation of every window, 1280×800 (§11–14) | Opus medium (input state) + Sonnet (HUD) | C1, C8, C9 | queued |
 | C11 | Profiles: create/save as/rename/duplicate/delete/switch/copy to character/restore; TXT and JSON export/import with preview and selective import; clipboard; sanitising; previous-setup recovery (§15–16, audit §5) | Opus medium (format, validation, migration) + Sonnet (manager UI) | C3, C5, C10 | queued |
 | C12 | Mobile and responsive: compact bar, touch assignment, adjustable position/scale, safe areas, external keyboard and controllers (§17) | Sonnet medium | C5 | queued |
@@ -82,3 +82,15 @@ browser gameplay offline, local multiplayer (real server), real hardware. Hardwa
   answers. Also passing on the C1 build (browser, offline): keys, gamepad, controls, backpack, chat, craft-ui, death, housing,
   magery, pets, skills, stability, stability fixes, ui, ui-shell, gm, loot, combat (all its scenarios; its v0.16 save-migration
   step needs an old build this container did not have). Not yet run: real server, real controller.
+- C8 + C9: `tests/keys-smoke/targeting.py` (run by `tests/keys-smoke/run.py`): 41 checks, all pass. Offline (browser, the game's
+  own release path, two frozen rats): cycling selects only; commit on A, select B, G releases once at A with B still selected; T
+  releases at B; Shift+G mends yourself and keeps Last Hostile; a harmful spell is never put on yourself; Last Target out of range,
+  hidden, despawned or replaced under its old id releases nothing and keeps the spell held; an armed swing keeps its target while
+  Q moves the selection; Attack last hostile arms through the ordinary attack; the indicator shows. Online (automated simulation:
+  commands captured, no server): hostiles exclude innocents, Greenhands and the hidden; cycling sends nothing; T / G / Shift+G
+  send exactly one release at the intended nid; an innocent asks twice; a Greenhand is never harmed; a gone or re-used nid sends
+  nothing. Also passing on this build: keys (with input.py), magery, controls, gamepad, greenhand, pets, stability, combat (every
+  scenario, the v0.16 save migration too). Not run: real server,
+  two real clients, real controller. Known gaps: online, Last Target is recorded when the page sends the release or the attack (the
+  server's refusal does not undo it); skill cursors (taming, Anatomy ...) take Last / Current / Self offline only, as online they act
+  on the selection already; the controller has no default buttons for T / G / Shift+G until stage C10.
