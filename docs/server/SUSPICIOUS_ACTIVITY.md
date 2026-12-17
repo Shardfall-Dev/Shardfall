@@ -82,3 +82,7 @@ account's rows go when the account is deleted.
 
 The acceptance asks for no false positives in a 2 h bot soak (`npm run test:soak -- --mode soak --bots 100 --hours 2`). The
 soak reads `/api/metrics`; its report now carries `suspicion` (flags by signal) and the run fails if any flag is raised.
+Against a hosted staging realm (`load-staging.yml`, `soak-staging.yml`) every bot connects from the one GitHub runner, so
+`accounts_per_ip` flags the runner's address, not the bots' play: for a hosted target only, the verdict sets that one signal
+aside (it stays in the report). Every other signal, flags the per-signal counts do not explain, and every flag on a local or
+in-process target still fail the run (`tests/server/load/verdict.ts` `suspicionFlags`, `tests/server/unit/load-verdict.test.ts`).
