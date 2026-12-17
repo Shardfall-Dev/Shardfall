@@ -21,7 +21,7 @@ get there. Every trade in the realm is some answer to that.
 
 > **Box. How far from a town.** Inside a day's walk of Abeerdoom the creatures are starter-fair and the roads are busy.
 > Farther out the land grows hungrier with every mile from the nearest town shrine, and camps, packs and ambushes become
-> usual. *(rows E4, E5)*
+> usual.
 
 ## A factor of Vespar speaks
 
@@ -39,7 +39,7 @@ of the stranger.
 > **Box. Trade.** Shops in Anniabreen buy and sell at two prices, and prices move with stock. Goods are worth more in some towns
 > than others. A trading route is a bet, not a promise: in the project's own 30-day economy simulation no regional trade route turned a profit, so
 > treat price gaps as an open question, not a promise. Notice boards in the banks list escorts, work orders and contracts for people who
-> would rather be paid for the walking. *(rows F1, F4, F5, E12)*
+> would rather be paid for the walking.
 
 ## A miner of Mynoc speaks
 
@@ -53,7 +53,7 @@ Bank before you dig. If you cannot bank, don't dig with your whole purse on you.
 a fortune. Not one of us knows a miner who kept it without a friend at his back.
 
 > **Box. Mining.** Mining is gated by skill: better ore needs more of it. Each dungeon has veins, and the deeper the level, the
-> better the ore. The bank keeps what you put in it, and what you carry, you can lose. *(rows B3, F2, D3)*
+> better the ore. The bank keeps what you put in it, and what you carry, you can lose.
 
 ## An outlaw speaks
 
@@ -70,7 +70,7 @@ I'm not telling you it's a good life. I'm telling you it's an honest description
 
 > **Box. The other half of the law.** Anyone may steal from anyone, and a theft that is seen turns the thief grey. A red may
 > have a bounty on their head, and bounties are for reds only. Guards fight greys and reds inside a town and not outside it.
-> Shopkeepers and trainers will not deal with a red. *(rows B8, D1, D2, D10)*
+> Shopkeepers and trainers will not deal with a red.
 
 ## The road rules
 
@@ -86,10 +86,10 @@ I'm not telling you it's a good life. I'm telling you it's an honest description
 
 ## What is playable
 
-| | Single-player | Online | Rows |
-| --- | --- | --- | --- |
-| Road life: pilgrims, pedlars, ambushes, travelling bards, criers | **Playable** | **Online · verified** | E5 |
-| Shops, prices that move, price gaps between towns | **Playable** | **Online · verified** | F1, F4 |
-| Notice boards, escorts, work orders | **Playable** | **Online · verified** | E12, F5 |
-| Bounties on reds, player contracts | **Playable** (read the board) | **Online · verified** (post and claim) | D10 |
-| Stealing | **Playable** | **Online · verified** | B8 |
+| | Single-player | Online |
+| --- | --- | --- |
+| Road life: pilgrims, pedlars, ambushes, travelling bards, criers | **Playable** | **Online · verified** |
+| Shops, prices that move, price gaps between towns | **Playable** | **Online · verified** |
+| Notice boards, escorts, work orders | **Playable** | **Online · verified** |
+| Bounties on reds, player contracts | **Playable** (read the board) | **Online · verified** (post and claim) |
+| Stealing | **Playable** | **Online · verified** |

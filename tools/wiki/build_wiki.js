@@ -40,15 +40,17 @@ const PAGES = [
 ].filter(([id, t]) => t);
 
 // The wiki wears the site's shell (S5-3): the same masthead, contents, rail and footer, from site/src/partials, with the site's
-// CSS, fonts and images linked from the site folder beside it (/launch/ now; one constant to flip on launch day).
-const SITE = (process.argv.find(a => a.startsWith('--site=')) || '--site=../launch/').slice(7);
-const SITE_URL = 'https://shardfall-dev.github.io/Shardfall/', WIKI_URL = SITE_URL + 'wiki/';
+// CSS, fonts and images linked from the site one level up (the wiki is the site's wiki/ folder since 2026-12-17).
+const SITE = (process.argv.find(a => a.startsWith('--site=')) || '--site=../').slice(7);
+const SITE_CFG = JSON.parse(fs.readFileSync(path.join(ROOT, 'site', 'content', 'site.json'), 'utf8'));   // the public address, one place
+const ORIGIN = ((process.argv.find(a => a.startsWith('--origin=')) || '').slice(9) || SITE_CFG.origin).replace(/\/?$/, '/');
+const LAUNCH_URL = ORIGIN + SITE_CFG.launch, WIKI_URL = ORIGIN + SITE_CFG.wiki;
 const readP = n => fs.readFileSync(path.join(ROOT, 'site', 'src', 'partials', n + '.html'), 'utf8');
 const NAV = JSON.parse(fs.readFileSync(path.join(ROOT, 'site', 'content', 'nav.json'), 'utf8'));
 const RELEASE = JSON.parse(fs.readFileSync(path.join(ROOT, 'site', 'content', 'release.json'), 'utf8'));
 const fill = (tpl, vars) => tpl.replace(/\{\{(\w+)\}\}/g, (_, k) => vars[k] === undefined ? '' : vars[k]);
-// Links written for a page of the site (prefix + "../wiki/x.html") become plain wiki-relative links here.
-const toWiki = h => h.split(SITE + '../wiki/').join('');
+// Links written for a page of the site (prefix + "wiki/x.html") become plain wiki-relative links here.
+const toWiki = h => h.split(SITE + 'wiki/').join('');
 const navItem = n => {
   const here = n.id === 'wiki', href = n.id === 'wiki' ? 'index.html' : SITE + n.href;
   const ic = n.icon === 'q' ? '<span class="qmark" aria-hidden="true">?</span>' : `<img src="${SITE}assets/img/${n.icon === 'mark' ? 'logo-mark.svg' : 'icon-' + n.icon + '.webp'}" alt="" width="26" height="26">`;
@@ -59,17 +61,18 @@ const stripLinks = ['news', 'world', 'guide', 'wiki'].map(id => { const n = NAV.
 function layout(id, title, body, desc) {
   const wikiNav = PAGES.map(([p, t]) => `<a href="${p === 'index' ? './' : p + '.html'}"${p === id ? ' aria-current="page"' : ''}>${esc(t)}</a>`).join('');
   const crumb = id === 'index' ? '' : `<nav class="crumbs" aria-label="Breadcrumb"><a href="${SITE}index.html">Home</a> › <a href="./">Wiki</a> › <span aria-current="page">${esc(title)}</span></nav>`;
-  const playBtn = RELEASE.gate === 'closed' ? `<span class="btn off" role="link" aria-disabled="true">Play: ${esc(RELEASE.message)}</span>` : `<a class="btn" href="${esc(RELEASE.playUrl)}">Play now</a>`;
+  const off = RELEASE.offline && RELEASE.offline.href ? `<a class="btn offline" href="${SITE}${esc(RELEASE.offline.href)}">${esc(RELEASE.offline.label || 'Single-player test build')}</a><p class="small offline-note">${esc(RELEASE.offline.note || '')}</p>` : '';
+  const playBtn = (RELEASE.gate === 'closed' ? `<span class="btn off" role="link" aria-disabled="true">Play online: ${esc(RELEASE.message)}</span>` : `<a class="btn" href="${esc(RELEASE.playUrl)}">Play now</a>`) + off;
   const vars = { prefix: SITE, version: 'v' + G.version, message: esc(RELEASE.message) };
   const rail = fill(readP('rail'), Object.assign({}, vars, { play: playBtn, featured: '', dispatches: '' }));
   const description = desc || `${title}: the Anniabreen Online player wiki, written from the game's own data (build v${G.version}).`;
   body = body.replace(/<h([23])>([^<]*)<\/h\1>/g, (m, l, t) => `<h${l} id="${slug(t.replace(/&amp;/g, ' '))}">${t}</h${l}>`);
   const main = `<div class="page wiki">${crumb}<h1>${esc(title)}</h1><nav class="wikinav" aria-label="Wiki pages">${wikiNav}</nav>\n${body}\n<p class="checked">Generated from game build v${esc(G.version)}. <a href="coming-soon.html">What is still in the works</a>.</p></div>`;
   const html = fill(readP('layout'), {
-    prefix: SITE, title: esc(title + ' · Anniabreen Online Wiki'), description: esc(description), canonical: WIKI_URL + (id === 'index' ? '' : id + '.html'),
-    og_title: esc(title), og_image: SITE_URL + 'launch/assets/img/og-card.jpg', robots: '', jsonld: '', bodyclass: 'inner wikibody',
+    prefix: SITE, title: esc(/Anniabreen Online Wiki/.test(title) ? title : title + ' · Anniabreen Online Wiki'), description: esc(description), canonical: WIKI_URL + (id === 'index' ? '' : id + '.html'),
+    og_title: esc(title), og_type: 'website', og_image: LAUNCH_URL + 'assets/img/og-card.jpg', og_image_meta: '<meta property="og:image:width" content="1200">\n<meta property="og:image:height" content="630">\n<meta property="og:image:alt" content="Anniabreen Online">\n', robots: '', jsonld: '', bodyclass: 'inner wikibody',
     strip: stripLinks, nav: NAV.map(navItem).join(''), rail, footer: fill(readP('footer'), vars),
-    masthead: `<header class="masthead slim"><a href="${SITE}index.html" class="mast-logo"><img src="${SITE}assets/img/logo-horizontal.svg" alt="Anniabreen Online" width="300" height="121"></a></header>`,
+    masthead: `<div class="masthead slim" role="region" aria-label="Anniabreen Online"><a href="${SITE}index.html" class="mast-logo"><img src="${SITE}assets/img/logo-horizontal.svg" alt="Anniabreen Online" width="300" height="121"></a></div>`,
     main,
   });
   return toWiki(html).replace('</head>', `<link rel="stylesheet" href="wiki.css">\n</head>`).replace('</body>', '<script src="wiki.js" defer></script>\n</body>');
@@ -101,7 +104,7 @@ const add = (id, title, body, desc) => { pages[id] = layout(id, title, body, des
 add('index', 'Anniabreen Online Wiki', `
 <p class="lead">Anniabreen Online is a sandbox adventure in the spirit of the classic isometric online worlds: no classes, no levels, only skills you raise by doing. It runs in your browser and on your phone, and its setting is the realm of <b>Anniabreen</b>.</p>
 <div class="cards">
-<a class="card" href="getting-started.html"><b>Getting started</b><span>Make a character, pick a town, take your first steps.</span></a>
+<a class="card" href="getting-started.html"><b>Getting started</b><span>Make a character, start in Abeerdoom, take your first steps.</span></a>
 <a class="card" href="controls.html"><b>Controls</b><span>Keyboard on a computer, touch on a phone, a controller or Steam Deck.</span></a>
 <a class="card" href="combat.html"><b>Combat</b><span>Hit chance, damage, armour, healing, spells in battle.</span></a>
 <a class="card" href="skills.html"><b>Skills</b><span>All ${SF.SKILL_DEFS.length} skills, what they do and who trains them.</span></a>
@@ -131,15 +134,16 @@ add('getting-started', 'Getting started', `
 <p><b>Disguise kits</b>: every tailor sells a disguise kit (240 gold, five uses). A use gives you another name and face for 30 minutes (hair, beard and name change; your guild tag and banner badge are hidden), on and offline. Anyone may use one; a Greenhand, a criminal, a standard bearer or someone in a fight cannot. A disguise changes your face, not what you have done: your blue, grey or red still shows, guards still know a criminal, and murder counts and bounties stay yours. It slips when you attack a person or a guard strikes you, and ends at death or when you take it off. Stealing keeps it, so the one you rob learns only the borrowed name. Offline, townsfolk who saw your crime know you again only by the face they saw.</p>
 <p><b>Help</b> (online, on the bottom bar and in Options): page a Game Master when you are stuck, someone is harassing you, or something is broken. Choose what it is about, add a few words and send it; you keep one page at a time and are told when a Game Master has it and when it is closed. To report a player, choose them, press ⋯ and <b>Report</b>: what was said near you in the last few minutes (only lines you saw) goes with the report. Stuck somewhere? <b>Help me to a town</b>: stand still for 30 seconds, out of combat and not a criminal, and you are taken to the nearest town (from a dungeon level, Abeerdoom), once every 6 hours.</p>
 <h2>Making a character</h2>
-<p>The creator has four steps: identity and look, starting profession, stats and skills, and starting town. There are no classes. A profession is only a starting bundle of skills and stats; you can change it freely or build your own.</p>
+<p>The creator has three steps: identity and look, starting profession, and stats and skills. There are no classes. A profession is only a starting bundle of skills and stats; you can change it freely or build your own.</p>
 <ul>
 <li>You spread <b>${SK.CREATE.stats}</b> stat points over Strength, Dexterity and Intelligence (each ${SK.CREATE.statMin}–${SK.CREATE.statMax}).</li>
-<li>You choose <b>${SK.CREATE.count}</b> starting skills and share <b>${SK.CREATE.skills}</b> points between them (up to ${SK.CREATE.skillMax} each).</li>
-<li>Every skill, including the other ${SF.SKILL_DEFS.length - SK.CREATE.count}, starts at 0 and rises as you use it.</li>
+<li>You choose up to <b>${SK.CREATE.count}</b> starting skills and share <b>${SK.CREATE.skills}</b> points between them (up to ${SK.CREATE.skillMax} each).</li>
+<li>Every other skill starts at 0 and rises as you use it.</li>
+<li>Every new character begins in Abeerdoom, the capital, where the first lessons are.</li>
 </ul>
 <h3>Starting templates</h3>
-${table(['Profession', 'Style', 'Skills', 'STR / DEX / INT', 'Town'], tpl)}
-<h3>Starting towns</h3>
+${table(['Profession', 'Style', 'Skills', 'STR / DEX / INT'], tpl.map(r => r.slice(0, 4)))}
+<h3>Towns you can visit</h3>
 ${table(['Town', 'About', 'Services'], CR.TOWNS.map(t => [`<b>${esc(t.n)}</b>`, esc(t.d), esc((t.services || []).join(', '))]))}
 <h2>Banks and bank notes</h2>
 <p>Every bank is one account: what you deposit in one town waits for you at all of them, and nothing in the bank is lost when you die. A stack in the bank comes out whole or in part: type how many and press Take, so a heap too heavy for your backpack can be carried out in loads. A banker also writes <b>bank notes</b>: a note for ${SF.goldText(SF.NOTE.MIN)} to ${SF.goldText(SF.NOTE.MAX)} gold, taken from your bank. A note weighs next to nothing, can be traded, carried or banked like any item, and any banker cashes it back into the bank of whoever brings it. Like gold, a note in your pack lies on your body if you fall. Merchants do not buy notes.</p>
@@ -328,7 +332,7 @@ const ingr = r => {
 };
 const cats = {};
 for (const r of SF.RECIPES) (cats[r.cat || 'Other'] = cats[r.cat || 'Other'] || []).push(r);
-let cr = `<p>Crafting uses a skill, a station (forge, anvil, bench…) and often a tool. Success depends on your skill against the recipe's difficulty; failure costs part of the materials. Anything a crafter makes can come out <b>Exceptional</b>: weapons, armour, clothes, tools, food, potions, arrows, scrolls, furniture and refined goods. Exceptional gear lasts longer and protects or hits a little better; an exceptional work tool has half again as many uses; exceptional food keeps you well fed a quarter longer; for the rest it is a mark of fine work that players pay for (shopkeepers pay the plain price for anything but gear). Exceptional and plain goods never share a stack. Raw resources (ore, logs, hides, reagents) have no quality. Higher-tier metals and woods need more skill, and your maker's mark shows once you are skilled enough. A full guide is in the repository (<code>docs/Shardfall_Crafting_Guide.md</code>).</p>
+let cr = `<p>Crafting uses a skill, a station (forge, anvil, bench…) and often a tool. Success depends on your skill against the recipe's difficulty; failure costs part of the materials. Anything a crafter makes can come out <b>Exceptional</b>: weapons, armour, clothes, tools, food, potions, arrows, scrolls, furniture and refined goods. Exceptional gear lasts longer and protects or hits a little better; an exceptional work tool has half again as many uses; exceptional food keeps you well fed a quarter longer; for the rest it is a mark of fine work that players pay for (shopkeepers pay the plain price for anything but gear). Exceptional and plain goods never share a stack. Raw resources (ore, logs, hides, reagents) have no quality. Higher-tier metals and woods need more skill, and your maker's mark shows once you are skilled enough.</p>
 ${filterBox('rt')}<div id="rt">`;
 for (const [c, rs] of Object.entries(cats)) cr += `<h2>${esc(c)}</h2>` + table(['Recipe', 'Skill', 'Min', 'Station', 'Materials', 'Makes'], rs.map(r => [`<b>${esc(r.name || itemName(r.out))}</b>`, esc(skName(r.skill)), r.min || 0, esc([r.station, r.tool && itemName(r.tool)].filter(Boolean).join(' + ')), esc(ingr(r)), (r.qty || 1) + '× ' + esc(itemName(r.out))]));
 cr += '</div>';
@@ -383,7 +387,7 @@ const ROLE = { banker: 'Banker', boat: 'Boat captain', ferry: 'Ferry', fishmonge
 const TOWN = { abeerdoom: 'Abeerdoom', vespar: 'Vespar', mynoc: 'Mynoc', skara: 'Brackenwold', skaraland: 'Brackenwold landing', moonglen: 'Moonglen' };
 const townNames = Object.assign({}, TOWN);
 let wd = `<p>Anniabreen is an original realm: a mainland of forest, ridge and river, a string of river islands, and a handful of towns joined by roads, ferries and packet boats. Towns are protected ground: guards fight there. Wilderness between them is not.</p>\n<p><b>Abeerdoom</b> is the royal capital and the town new characters start in. It stands in the Crownlands, west of the old mainland, on both banks of the River Abbe: West Bank on Exchange Square beside the moated Royal Castle, East Bank across the water (both banks share one ledger), five bridges, the Royal Docks with a packet to Vespar, and a moongate outside the East Gate. Lord Scottish, King of Anniabreen, holds court in the Great Hall from 9 to 18. The cemetery beyond the north-west corner is unguarded: inside its iron fence lie the Royal Mausoleum, the Chapel of Rest, a crypt and rows of graves, and its dead are easy first loot, with more rising at night. North-east of the city is the King’s Mine, where you can mine the mountain face and the whole cave floor (the back of the cave holds better ore); outside it are a forge and anvil, a smith who trains, the mine foreman, and Hammer &amp; Mail for armour and weapons.</p>
-<h2>Starting towns</h2>${table(['Town', 'About', 'Services'], CR.TOWNS.map(t => [`<b>${esc(t.n)}</b>`, esc(t.d), esc((t.services || []).join(', '))]))}
+<h2>Towns</h2>${table(['Town', 'About', 'Services'], CR.TOWNS.map(t => [`<b>${esc(t.n)}</b>`, esc(t.d), esc((t.services || []).join(', '))]))}
 <h2>Shops and prices</h2><p>Every shopkeeper has real stock and a purse. What you buy leaves the shelf, and when a keeper's swords are gone they are gone until more are made from the town's own ore, logs or fish, so a town whose miners are idle runs short of metal goods. Scarce goods cost up to half again the usual price and a glut sells cheaper. A keeper pays you only from the purse, which refills through the day, so sell a big haul across several shops. Online, each shop's purse is shared by everyone playing: it holds 1,000 gold and refills about 150 gold an hour, and what players spend there tops it up. Bandages, arrows, reagents, food and basic tools never run out, though they cost more when stock is low. The travelling merchant's cargo restocks the town he reaches, unless raiders take it on the road.</p>
 <h2>Trade between towns</h2><p>Every town has goods of its own and goods it lacks, and its keepers price them so: what the town has plenty of costs less there and sells for less, what it lacks costs more and is paid for better (never past half again the usual price). Carry fish inland from the port, ore and ingots out of the mining town, timber and bows out of the forest, and you are paid more than at home. Each keeper pays only from its purse, so a big haul is sold across several shops and towns. A shop's Buy and Sell tabs say what its town has plenty of and what it wants. Buying ordinary shop goods from one shop to sell to another never pays: that trade is in what you gather and make yourself.</p>
 ${tradeTable()}
@@ -441,6 +445,7 @@ for (const p of MDPAGES) {
 fs.mkdirSync(OUT, { recursive: true });
 for (const [id, html] of Object.entries(pages)) fs.writeFileSync(path.join(OUT, id + '.html'), html);
 for (const f of ['wiki.css', 'wiki.js']) fs.copyFileSync(path.join(__dirname, 'assets', f), path.join(OUT, f));
+fs.writeFileSync(path.join(OUT, 'sitemap.xml'), `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${Object.keys(pages).map(id => `<url><loc>${WIKI_URL}${id === 'index' ? '' : id + '.html'}</loc></url>`).join('\n')}\n</urlset>\n`);
 
 // Safety check: nothing from the classic games' IP may leak out of the data fields.
 const banned = /britannia|ultima|origin systems|\bclumsy\b|uus jux|\bGM password\b/i;

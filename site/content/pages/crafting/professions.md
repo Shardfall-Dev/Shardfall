@@ -55,7 +55,7 @@ needs a woodsman and an ironworker. An alchemist's draughts keep the same hunter
 design: a character who does only one of them is easy to rob and hard to feed.
 
 :::aside
-**Status.** All of the above are **Playable** in single-player and **Online · verified** (rows B3, B4, B5, F7, F8, F10).
+**Status.** All of the above are **Playable** in single-player and **Online · verified**.
 Housing and furniture work in both. Hired vendors, who stand in your house and sell your goods, are online only.
 :::
 
