@@ -137,6 +137,15 @@ day from every segment's raw samples: segments s1–s5 once each, one realm, bui
 keeping pace with the clock, and at least 23.5 h (of the 24 h plan) with every steady bot on and the realm healthy, counted only
 between samples at most 5 minutes apart. `tests/server/unit/load-verdict.test.ts` holds the negative controls.
 
+Workload (LV11): each window reports `workload.roles`: per role the messages that were work, the outcomes the server confirmed
+back to that bot (a value command answered `saved`, a stroke that gave ore, a piece made, a spell released, a pet tamed, a theft
+that took something, a blow between fighters) and refusals, with the confirmed count in the window's first and last quarter.
+`workload.idleInLastQuarter` names working roles that confirmed nothing in the last quarter (still trying into refusals, or given
+up). It is logged and reported; `--fail-idle-roles` / `FAIL_IDLE_ROLES=1` makes it fail the window. It is off by default
+because today's roles run out of inputs within minutes (a 7-minute 30-bot soak: crafters, miners, PvP and tamers idle by the last
+quarter), so a long soak measures less play than its bot count says until the roles restock. Per-message rate limits are counted
+apart (`tally.rateLimited`), not as protocol errors.
+
 ## The report
 
 `--report file.json`: options and limits, the role counts, node version and CPU, one window per stage (or the soak) with tick

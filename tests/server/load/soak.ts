@@ -63,6 +63,7 @@ const LIMITS = {
   ackMaxMs: +arg('max-ack-ms', 'MAX_ACK_MS', '15000'),            // a confirmed command's 'saved' answer, end to end (LV07; the save queue's own 15 s)
   dbErrors: +arg('max-db-errors', 'MAX_DB_ERRORS', '0'),          // database errors in a window (LV06; this runner plans no faults)
   drainMs: +arg('max-drain-ms', 'MAX_DRAIN_MS', '60000'),         // after the bots stop: the save queue empty within this (LV10)
+  failIdleRoles: argv.includes('--fail-idle-roles') || process.env.FAIL_IDLE_ROLES === '1',   // LV11: a working role with nothing confirmed late in a window fails it
 };
 if (!['ramp', 'soak', 'storm'].includes(O.mode)) throw new Error('--mode is ramp, soak or storm');
 let mix: Record<Role, number> = MIX;
@@ -152,7 +153,7 @@ async function sample(tg: Target, pop: Population): Promise<Sample> {
   const H = tg.headers || {}, mh = process.env.METRICS_TOKEN ? { ...H, authorization: 'Bearer ' + process.env.METRICS_TOKEN } : H;
   const get = async (p: string, h: Record<string, string>) => { const r = await fetch(tg.base + p, { headers: h }); if (!r.ok && r.status !== 503) throw new Error(`${p}: ${r.status}`); return r.json(); };
   const [m, h, fly] = await Promise.all([get('/api/metrics', mh), get('/api/health', H), flyNow()]);
-  return { at: Date.now(), bots: pop.bots.length, connected: pop.connected(), steady: pop.steady(), m, health: h, fly };
+  return { at: Date.now(), bots: pop.bots.length, connected: pop.connected(), steady: pop.steady(), work: JSON.parse(JSON.stringify(pop.t.roles)), m, health: h, fly };
 }
 const tallyCopy = (t: Tally) => JSON.parse(JSON.stringify({ ...t, welcomeMs: undefined, createMs: undefined, closed: t.closed.length })) as any;
 /* the verdict on a window (and its negative controls): tests/server/load/verdict.ts */
@@ -168,7 +169,7 @@ const judge = (name: string, s0: Sample, s1: Sample, samples: Sample[], before: 
   const pop = new Population(tg, { seed: O.seed, mix });
   const fails: string[] = []; const windows: any[] = []; const series: any[] = [];
   const keep = (s: Sample) => series.push({ t: Math.round((s.at - t0) / 1000), bots: s.bots, connected: s.connected, tickAvg: s.m.tick.window.avg, tickP99: s.m.tick.window.p99, overruns: s.m.tick.overruns,
-    ticks: s.m.tick.ticks, uptimeS: s.m.uptimeS, healthOk: s.health.ok !== false && !s.health.fenced, saveAgeMs: s.m.saveQueue.oldestAgeMs, steadyOn: s.steady ? s.steady.on : null, steadyOf: s.steady ? s.steady.of : null, rssMB: s.m.memory.rssMB, heapMB: s.m.memory.heapUsedMB, saveDepth: s.m.saveQueue.depth, cmdP99: s.m.commands.window.p99, dbP99: s.m.db.latency.p99, errors: s.health.errors,
+    ticks: s.m.tick.ticks, uptimeS: s.m.uptimeS, healthOk: s.health.ok !== false && !s.health.fenced, saveAgeMs: s.m.saveQueue.oldestAgeMs, steadyOn: s.steady ? s.steady.on : null, steadyOf: s.steady ? s.steady.of : null, work: s.work ? Object.fromEntries(Object.entries(s.work).map(([r, v]) => [r, [v.tries, v.done, v.refused]])) : null, rssMB: s.m.memory.rssMB, heapMB: s.m.memory.heapUsedMB, saveDepth: s.m.saveQueue.depth, cmdP99: s.m.commands.window.p99, dbP99: s.m.db.latency.p99, errors: s.health.errors,
     ...(s.fly ? { flyBusy: s.fly.busy, flyBalance: s.fly.balance, flyThrottle: s.fly.throttle, flyMemAvailMB: s.fly.memAvailMB } : {}) });
   let storm: any = null;
   let integrity0: any = null; let save0 = { failed: 0, dbErrors: 0, worldErrors: 0 };
@@ -206,6 +207,7 @@ const judge = (name: string, s0: Sample, s1: Sample, samples: Sample[], before: 
           balanceStart: v('balance')[0] ?? null, balanceEnd: v('balance').slice(-1)[0] ?? null, balanceMin: v('balance').length ? Math.min(...v('balance')) : null, baseline: v('baseline')[0] ?? null,
           throttleMax: v('throttle').length ? Math.max(...v('throttle')) : null, memAvailMinMB: v('memAvailMB').length ? Math.min(...v('memAvailMB')) : null, netTxKBsMax: v('netTxKBs').length ? Math.max(...v('netTxKBs')) : null };
         if (w.fly.throttleMax) log(`${w.name}: Fly throttled the CPU (max ${w.fly.throttleMax} s/s); quota balance ${w.fly.balanceStart} → ${w.fly.balanceEnd}`); }
+      if (w.workload && w.workload.idleInLastQuarter.length) log(`${w.name}: roles with nothing confirmed in the last quarter (workload decayed): ${w.workload.idleInLastQuarter.join(', ')}`);
       windows.push(w);
       if (O.stopOnFail && fails.length > f0 && O.mode === 'ramp') { log(`${w.name} failed: stopping the ramp here (--stop-on-fail)`); break; }
       if (!w.invalid) log(`${w.name}: tick avg ${w.tick.avgMs} p99 ${w.tick.p99Ms} max ${w.tick.maxMs} ms, overruns ${w.tick.overruns}/${w.ticks}; cmd p99 ${w.commands.p99Ms} ms; save depth ≤ ${w.saveQueue.maxDepth}; ${w.net.kBOutPerSecond} kB/s out; rss ${w.memory.rssMB} MB`);

@@ -7,12 +7,33 @@ export interface Sample {
   at: number; bots: number; connected: number; m: any; health: any; fly: Record<string, number | null> | null;
   /* bots that must be on: every bot but churners (who are between logins for a few seconds every minute or two) */
   steady?: { on: number; of: number };
+  /* QA audit LV11: per role, cumulative since the run began: messages that were work, outcomes the server confirmed, refusals */
+  work?: Record<string, { tries: number; done: number; refused: number }>;
 }
 export interface Limits {
   avgMs: number; p99Ms: number; overrunShare: number; cmdP99Ms: number; saveDepth: number; saveAgeMs: number; welcomeP95Ms: number;
   minTickRate: number;   // ticks a second over the window (the world runs 20; a stalled or starved clock is not a pass)
   ackMaxMs: number;      // a confirmed-value command answered 'saved' this long after it arrived (the save queue's 15 s ceiling)
   dbErrors: number;      // database errors in the window (0: this runner plans no database faults)
+  failIdleRoles?: boolean;   // a working role that confirmed nothing in the window's last quarter fails it (off by default: report only)
+}
+/* roles whose work the server confirms (walkers, talkers and churners only move, speak and log in) */
+export const WORKING_ROLES = ['hunter', 'miner', 'trader', 'banker', 'crafter', 'mage', 'tamer', 'thief', 'pvp'];
+
+/* per role over the window: tries, confirmed, refused, and confirmed in the first and last quarter (LV11: a workload that decays into
+   refusals and no-ops while the server stays green) */
+export function workload(samples: Sample[]) {
+  const ws = samples.filter(s => s.work); if (ws.length < 2) return null;
+  const at = (s: Sample, r: string) => (s.work && s.work[r]) || { tries: 0, done: 0, refused: 0 };
+  const q = Math.max(1, Math.floor((ws.length - 1) / 4)), a = ws[0], b = ws[ws.length - 1], aq = ws[q], bq = ws[ws.length - 1 - q];
+  const roles = [...new Set(ws.flatMap(s => Object.keys(s.work || {})))].sort(), out: Record<string, any> = {}, idle: string[] = [];
+  for (const r of roles) {
+    const tries = at(b, r).tries - at(a, r).tries, done = at(b, r).done - at(a, r).done, refused = at(b, r).refused - at(a, r).refused;
+    const firstQ = at(aq, r).done - at(a, r).done, lastQ = at(b, r).done - at(bq, r).done, lastTries = at(b, r).tries - at(bq, r).tries;
+    out[r] = { tries, done, refused, doneFirstQuarter: firstQ, doneLastQuarter: lastQ, lastOverFirst: firstQ ? +(lastQ / firstQ).toFixed(2) : null };
+    if (WORKING_ROLES.includes(r) && (lastTries > 0 || firstQ > 0) && lastQ === 0) idle.push(r);   // still trying, or gave up, and nothing confirmed
+  }
+  return { roles: out, idleInLastQuarter: idle };
 }
 
 export const pct = (a: number[], p: number) => { if (!a.length) return 0; const s = a.slice().sort((x, y) => x - y); return s[Math.min(s.length - 1, Math.floor(p * s.length))]; };
@@ -68,6 +89,7 @@ export function judge(name: string, s0: Sample, s1: Sample, samples: Sample[], b
     net: { kBOutPerSecond: secs > 0 ? +(((s1.m.net.bytesOut || 0) - (s0.m.net.bytesOut || 0)) / secs / 1024).toFixed(1) : null, kBInPerSecond: secs > 0 ? +(((s1.m.net.bytesIn || 0) - (s0.m.net.bytesIn || 0)) / secs / 1024).toFixed(1) : null, slowConsumers: slow, realtime: s1.m.realtime },
     memory: s1.m.memory, eventLoop: s1.m.eventLoop, cpu: s1.m.cpu, gc: s1.m.gc,
     welcomeMs: { n: welcome.length, p50: pct(welcome, .5), p95: pct(welcome, .95), max: Math.max(0, ...welcome) },
+    workload: workload(all),
     worldErrors: errs, unhealthySamples: unhealthy.length, botActions: acts, bots_: d,
     suspicion: s1.m.suspicion ? { flags: s1.m.suspicion.flags, bySignal: s1.m.suspicion.bySignal } : null,   // PL-03-06: since the server started
   };
@@ -108,6 +130,7 @@ export function judge(name: string, s0: Sample, s1: Sample, samples: Sample[], b
   if (ack && ack.newMaxInWindow && ack.maxSinceStartMs > L.ackMaxMs) f(`a confirmed command waited ${ack.maxSinceStartMs} ms for its save (> ${L.ackMaxMs} ms)`);
   if (out.welcomeMs.p95 > L.welcomeP95Ms) f(`welcome p95 ${out.welcomeMs.p95} ms > ${L.welcomeP95Ms} ms`);
   const protoErrs = Object.entries(d.errors || {}).filter(([, n]) => (n as number) > 0); if (protoErrs.length) f(`protocol errors ${JSON.stringify(Object.fromEntries(protoErrs))}`);
+  if (out.workload && out.workload.idleInLastQuarter.length && L.failIdleRoles) f(`working roles with nothing confirmed in the last quarter of the window (workload decayed into refusals or no-ops): ${out.workload.idleInLastQuarter.join(', ')}`);
   /* a window in which nothing was played proves nothing (LV08) */
   const byType = !!(s1.m.commands && s1.m.commands.byType);
   if (s1.bots > 0 && !(byType ? out.commands.handled > 0 : s1.m.commands.window.n > 0)) f('INVALID: the server handled no commands in the window');
