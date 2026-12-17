@@ -7,12 +7,15 @@
 <meta name="description" content="{{description}}">
 <link rel="canonical" href="{{canonical}}">
 {{robots}}<meta property="og:site_name" content="Anniabreen Online">
-<meta property="og:type" content="website">
+<meta property="og:type" content="{{og_type}}">
 <meta property="og:title" content="{{og_title}}">
 <meta property="og:description" content="{{description}}">
 <meta property="og:url" content="{{canonical}}">
 <meta property="og:image" content="{{og_image}}">
-<meta name="twitter:card" content="summary_large_image">
+{{og_image_meta}}<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="{{og_title}}">
+<meta name="twitter:description" content="{{description}}">
+<meta name="twitter:image" content="{{og_image}}">
 <meta name="theme-color" content="#2a241e">
 <link rel="icon" href="{{prefix}}assets/img/favicon.ico" sizes="any">
 <link rel="icon" href="{{prefix}}assets/img/logo-mark.svg" type="image/svg+xml">
@@ -31,7 +34,7 @@
 {{masthead}}
 <div class="cols">
   <nav id="contents" class="side" aria-label="Contents">
-    <p class="side-head">Contents</p>
+    <p class="side-head">Contents <a class="side-close" href="#main">Close<span aria-hidden="true"> ✕</span></a></p>
     <ul>{{nav}}</ul>
   </nav>
   <main id="main" class="article" tabindex="-1">

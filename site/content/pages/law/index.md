@@ -37,13 +37,12 @@ people who have decided what it is worth to them. This section explains the law 
 - **Grey.** A criminal for a short time. Anyone may fight a grey, and guards inside a town will.
 - **Red.** A murderer. Anyone may fight a red and loot a red; guards inside a town attack a red on sight, and shopkeepers
   and trainers will not deal with one.
-- **Green.** A Greenhand, a newcomer in their first five hours. Nobody may harm a Greenhand, and a Greenhand may harm no
-  player.
+- **Green.** A Greenhand, a newcomer in their first five hours of play (online, of the account). No player may harm or rob
+  a Greenhand, and a Greenhand may harm or rob no player.
 
 ## The rules at a glance
 
-*Plain facts, out of the world. Every one is in the game's law file (`shared/law.js`) and its design note
-(`docs/design/PVP_LAW.md`); the numbers are the ones the game uses today.*
+*Plain facts, out of the world: the numbers are the ones the game uses today.*
 
 | Rule | Value |
 | --- | --- |
@@ -59,13 +58,13 @@ people who have decided what it is worth to them. This section explains the law 
 
 ## What is playable
 
-| Part of the law | Single-player | Online | Rows |
-| --- | --- | --- | --- |
-| Notoriety and murder counts | **Playable** (applies to townsfolk, adventurers and outlaws) | **Online · verified** | D1 |
-| Guards | **Playable** | **Online · verified** | D2 |
-| Full loot of bodies | **Playable** | **Online · verified** | D3 |
-| Player-versus-player fights | not applicable (nobody else to fight) | **Online · verified** | D4 |
-| Leaving the world, the 5-minute rule | not applicable | **Online · verified** | D5 |
-| Greenhand | **Playable** | **Online · verified** | A4 |
+| Part of the law | Single-player | Online |
+| --- | --- | --- |
+| Notoriety and murder counts | **Playable** (applies to townsfolk, adventurers and outlaws) | **Online · verified** |
+| Guards | **Playable** | **Online · verified** |
+| Full loot of bodies | **Playable** | **Online · verified** |
+| Player-versus-player fights | not applicable (nobody else to fight) | **Online · verified** |
+| Leaving the world, the 5-minute rule | not applicable | **Online · verified** |
+| Greenhand | **Playable** | **Online · verified** |
 
 The online parts are in the game and tested on the server. No public realm is running yet; the realm opens in December 2026.
