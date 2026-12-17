@@ -1,11 +1,11 @@
 {
  "format": 1,
- "build": "0.312",
- "world": "9b5db30f",
+ "build": "0.313",
+ "world": "3b744084",
  "W": 2620,
  "H": 1520,
- "nodes": 75465,
- "sha256": "0dcd93ec24bd8501b88002597e0c1602b52da85a243b458fe9403b545c34f8f9",
+ "nodes": 75447,
+ "sha256": "c79ae2d6af10717c1fa4d35599f1095640cbd650a6c3d844a8b2c460a639822a",
  "levels": [
   [
    10,
@@ -4630,19 +4630,19 @@
  "housing": {
   "W": 2620,
   "H": 1520,
-  "sha256": "d717842aa2c7c6e9e9f236f33044aa5043f2da80b6bd24c0338811ecc743ca3e",
+  "sha256": "4b37f711c4010db387bf0bc2a19db24bed5463003fd227d15205da698e26bb4d",
   "count": {
-   "water": 1719990,
+   "water": 1719989,
    "pocket": 216609,
    "island": 161995,
-   "node": 165218,
-   "ground": 190640,
+   "node": 165185,
+   "ground": 190820,
    "ok": 690556,
-   "spawn": 359865,
-   "road": 119332,
+   "spawn": 359781,
+   "road": 119315,
    "town": 232951,
    "site": 9037,
-   "starter": 116207
+   "starter": 116162
   },
   "spots": 117647
  },

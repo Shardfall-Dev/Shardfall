@@ -784,7 +784,8 @@ test('MP-08h-06: a house is given away: offer, decline, accept; new lock and key
   assert.equal(store.rows[0].owner_id, 'Pal'); assert.equal(store.rows[0].account_id, 'acc-Pal'); assert.equal(h.xfer, null);
   assert.equal(store.rows[0].name, H.defaultName('Pal', h.plan), 'the new name is written with the owner');
   // an account that owns a house cannot be offered another
-  const s2 = spot(59), b = hjoin(w, 'Bea', s2.st.x, s2.st.y); b.peaceAt = w.now - 20; const d2 = giveDeed(b);
+  const s2 = spot(59), pop2 = (w as any).populations.get('realm'); if (pop2) for (const c of [...pop2.creatures]) if (Math.hypot(c.s.x - s2.x - 4, c.s.y - s2.y - 4) < 14) pop2.banish(c);   // no wandering creature on the second plot either
+  const b = hjoin(w, 'Bea', s2.st.x, s2.st.y); b.peaceAt = w.now - 20; const d2 = giveDeed(b);
   assert.equal(w.house('Bea', { op: 'place', deed: d2.sid, x: s2.x, y: s2.y, side: 'S' }), null); w.housesWritten(w.houseWrites('Bea'));
   b.s.x = pal.s.x + .5; b.s.y = pal.s.y; (w as any).place(b);
   assert.match(w.house('Pal', { op: 'transfer', id: h.id, nid: b.nid })!, /cannot take a house/);
