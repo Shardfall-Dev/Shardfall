@@ -27,6 +27,12 @@ Two more defects from the 2026-12-17 gameplay audit (PR #631), fixed on the serv
 
 - **GP-02: a purchase is weighed after paying** (`server/src/world/economy.ts` `buy`). The server checked the new good against the pack before the coins left it, so a pack full of coins could not buy a light good it would carry after paying (a 0.05 kg scroll refused at 79 kg of gold, 78.94 kg after). It now pays first and checks the pack as it will be, as the game's own `ACT.buy` always did. A refusal puts the coins, the pack's order, the shelf and the purse back exactly. Tests: `tests/server/unit/buy-weight.test.ts`.
 - **GP-03: a Greenhand leaves a party when another member turns grey or red** (`World.partyLaw`, `greenhandsToDrop` in `server/src/world/party.ts`). Before, a veteran who turned criminal inside a Greenhand's party stayed in it, party looting included. Now party looting between a Greenhand and a grey or red is refused at once, and within 2 s the Greenhand leaves the party, told why. The Greenhand standing is never revoked by this; veterans keep the party. Tests: `tests/server/unit/party-greenhand-law.test.ts` (a real attack turns the veteran grey; reds, two Greenhands, a party of two, a pending invitation, a party of veterans).
+## vNEXT — Stealing weighs the real item (gameplay audit II, GA2-01)
+
+Stealing judged a crafted piece by its plain iron or leather weight. A golden ringmail tunic (13 stones) could be stolen past the 10-stone limit, and a mithril plate chest (6.3 stones) was refused as "too heavy". Now the 10-stone limit, the difficulty and the weight in the snoop window all use the item's real weight (its material, a keg's potions), online and offline. Nothing else about stealing changes: it stays open to everyone.
+
+- `SF.unitWt(item)` (`src/equipment.js`): the weight of one, from the item's own data. Used by `server/src/world/theft.ts` (`stealPick`, `packView`) and the offline game (`TASKS.steal`, snoop panel).
+- Tests: `tests/server/unit/theft-material.test.ts` (every recipe output in every legal material, secondary and quality, 3,752 pieces; all wearable gear in every material and quality; the 10-stone boundary; stacks; kegs; the World path: snoop weight, a refusal changes nothing, a theft moves the piece once and is journaled once). 6 of its 9 tests fail on the old code. Offline: `tests/magery-smoke/theft.js`.
 
 ## v0.315 — Security audit fixes (PL-05-02)
 

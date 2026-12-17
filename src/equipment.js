@@ -280,6 +280,10 @@ SF.GEAR_SELL = { step: .2, cap: 2 };
       wear = it.cond === undefined ? 1 : .5 + .5 * clamp(0, 1, it.cond / (it.maxc || 1));
     return Math.max(1, Math.floor(p * prem * wear)); }; }
 SF.itemWt = it => SF.itemKg(it) * SF.WU;
+/* GA2-01: what ONE of an item really weighs, in stones: its own data (a material's kgMul, a keg's potions) at qty 1, plus whatever a
+   container holds. Stealing's 10-stone cap and difficulty and the snoop panel use it, so a mithril plate chest weighs what it
+   weighs and a golden ringmail tunic is not stolen as if it were iron. */
+SF.unitWt = it => (SF.itemKg(Object.assign({}, it, { qty: 1 })) + (it.items ? SF.containerKg(it) : 0)) * SF.WU;
 SF.repairSkill = id => { const d = SF.ITEMS[id]; if (d.repair) return d.repair; if (d.fam && EQ.FAMILIES[d.fam].repair) return EQ.FAMILIES[d.fam].repair;
   const w = d.wpn && SF.WEAPONS[d.wpn]; if (w && w.ammo) return 'bowcraft'; if (w && w.mat === 'wood') return 'carpentry'; if (d.armor === 'cloth' || d.armor === 'leather') return 'tailoring'; return 'blacksmithy'; };
 /* Paid repairs at a keeper's counter (gold sinks, owner go-ahead 2026-12-12, docs/design/GOLD_SINKS.md): the keepers who work a craft
