@@ -1,0 +1,9 @@
+{
+ "pipeline": "tools/art-pipeline 1.0.0",
+ "about": "Bow draw and release (2026-12-16, owner OK 1.5 credits): three Ludo library presets on the male base via animate3DModelPreset (0.5 each, in_place). The importer plays them in order, 'notch + aim + shoot' (import_ludo_base.py, '+' in a clip path). The female body reuses them: same 52-joint skeleton.",
+ "clips": {
+  "bow_notch": {"preset_id": "bow_notch_quaternius", "jobs": [{"tool": "animate3DModelPreset", "id": "fa192dd2-3543-443c-b32f-7a68bdf99cba", "credits": 0.5}], "path": "clips/bow_notch.glb"},
+  "bow_aim": {"preset_id": "bow_aim_neutral_quaternius", "jobs": [{"tool": "animate3DModelPreset", "id": "c1b27123-dd3c-4656-beb0-88f940f78eb4", "credits": 0.5}], "path": "clips/bow_aim.glb"},
+  "bow_shoot": {"preset_id": "bow_shoot_quaternius", "jobs": [{"tool": "animate3DModelPreset", "id": "700d436c-5da9-4bd0-a259-521033173cf5", "credits": 0.5}], "path": "clips/bow_shoot.glb"}
+ }
+}

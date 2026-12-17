@@ -2725,9 +2725,10 @@ def wh_cauldron(seed):
 
 # ---------------------------------------------------------------- Dungeon art pass 3: Ludo-made props (GLB in assets/art/ludo/dungeons/v3) rendered with the kit camera
 LUDO_DG3 = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'assets', 'art', 'ludo', 'dungeons', 'v3')
-def ludo_prop(name, height, rot=0.0, shift=(0.0, 0.0)):
+LUDO_DG4 = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'assets', 'art', 'ludo', 'dungeons', 'v4')
+def ludo_prop(name, height, rot=0.0, shift=(0.0, 0.0), src=None):
     """import <name>.glb, stand it on z 0 centred on the origin, scaled to `height` metres, turned `rot` degrees about z"""
-    bpy.ops.import_scene.gltf(filepath=os.path.join(LUDO_DG3, name + '.glb'))
+    bpy.ops.import_scene.gltf(filepath=os.path.join(src or LUDO_DG3, name + '.glb'))
     ms = [o for o in bpy.context.scene.objects if o.type == 'MESH']
     for o in ms:
         mw = o.matrix_world.copy(); o.parent = None; o.matrix_world = mw
@@ -2739,7 +2740,8 @@ def ludo_prop(name, height, rot=0.0, shift=(0.0, 0.0)):
     bpy.ops.object.transform_apply(location=True, rotation=True, scale=True)
     pts = [o.matrix_world @ v.co for o in ms for v in o.data.vertices]
     mn = Vector((min(p.x for p in pts), min(p.y for p in pts), min(p.z for p in pts))); mx = Vector((max(p.x for p in pts), max(p.y for p in pts), max(p.z for p in pts)))
-    k = height / (mx.z - mn.z); c = (mn + mx) / 2; ca, sa = math.cos(math.radians(rot)), math.sin(math.radians(rot))
+    k = height / (mx.z - mn.z); c = (mn + mx) / 2; print('PROPDIM', name, round((mx.x - mn.x) * k, 2), round((mx.y - mn.y) * k, 2), height, flush=True)
+    ca, sa = math.cos(math.radians(rot)), math.sin(math.radians(rot))
     for o in ms:
         for v in o.data.vertices:
             x, y, z = (v.co.x - c.x) * k, (v.co.y - c.y) * k, (v.co.z - mn.z) * k
@@ -2770,6 +2772,15 @@ PASS3 = {
   'keep-v1': {'gm_serpent_throne': (lambda: ludo_prop('gilt_throne', 1.9, 0), 130, 190, 65, 140, 'prop'),
               'kp_gilt_mirror': (lambda: ludo_prop('keep_mirror', 2.1, 0), 120, 200, 60, 150, 'prop')},
   'hollowdeep-v1': {'hd_crusher': (lambda: ludo_prop('hollow_crusher', 1.3, 0), 140, 140, 70, 100, 'prop')},
+}
+# Dungeon entrances (v4): one Ludo landmark per overworld mouth, 6 m wide or so, standing behind the stair tile
+PASS4 = {
+  'bell-v1': {'en_bell': (lambda: ludo_prop('entrance_bell', 4.6, 0, src=LUDO_DG4), 520, 440, 260, 360, 'prop')},
+  'keep-v1': {'en_keep': (lambda: ludo_prop('entrance_keep', 6.0, 0, src=LUDO_DG4), 560, 520, 280, 430, 'prop'),
+              'en_gilt': (lambda: ludo_prop('entrance_gilt', 3.8, 0, src=LUDO_DG4), 560, 440, 280, 340, 'prop')},
+  'hollowdeep-v1': {'en_hollow': (lambda: ludo_prop('entrance_hollow', 5.2, 0, src=LUDO_DG4), 560, 460, 280, 370, 'prop')},
+  'crypt-v1': {'en_sorrow': (lambda: ludo_prop('entrance_sorrow', 5.4, 0, src=LUDO_DG4), 520, 480, 260, 400, 'prop')},
+  'tithe-v1': {'en_wyrm': (lambda: ludo_prop('entrance_wyrm', 5.6, 0, src=LUDO_DG4), 560, 480, 280, 400, 'prop')},
 }
 # ---------------------------------------------------------------- Furniture kit (furniture-v1): CRAFT-07 housing goods in every wood
 # Twelve wooden pieces, each rendered in the seven woods of SF.WOODS (pine, oak, ash, yew, heartwood, bloodwood, frostwood): ids
@@ -3146,7 +3157,7 @@ def main(argv):
     a = ap.parse_args(argv); os.makedirs(a.out, exist_ok=True)
     # hash() of tuples of str is salted per process; make seeds stable
     import builtins; builtins.hash = lambda o: int.from_bytes(__import__('hashlib').md5(repr(o).encode()).digest()[:4], 'little')
-    K = {**KITS, **EXTRA_KITS}[a.kit](); K.update(PASS2.get(a.kit, {})); K.update(PASS3.get(a.kit, {})); only = set(filter(None, a.only.split(',')))
+    K = {**KITS, **EXTRA_KITS}[a.kit](); K.update(PASS2.get(a.kit, {})); K.update(PASS3.get(a.kit, {})); K.update(PASS4.get(a.kit, {})); only = set(filter(None, a.only.split(',')))
     meta_p = os.path.join(a.out, 'raw.json'); meta = json.load(open(meta_p)) if os.path.exists(meta_p) else {}
     for pid, (fn, W, H, ax, ay, kind) in K.items():
         if only and pid not in only: continue

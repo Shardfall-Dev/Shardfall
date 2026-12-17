@@ -1,14 +1,14 @@
 {
  "note": "Generated.",
  "summary": {
-  "recipes": 317,
-  "baseRecipes": 313,
-  "items": 446,
+  "recipes": 326,
+  "baseRecipes": 321,
+  "items": 454,
   "bySkill": {
    "blacksmithy": 74,
-   "tailoring": 37,
-   "bowcraft": 8,
-   "carpentry": 68,
+   "tailoring": 42,
+   "bowcraft": 9,
+   "carpentry": 71,
    "alchemy": 20,
    "cooking": 8,
    "tinkering": 24,
@@ -16,11 +16,11 @@
    "cartography": 4,
    "inscription": 65
   },
-  "combos": 1849,
-  "qualityRecipes": 317,
-  "costOverList": 73,
-  "positiveBuyback": 75,
-  "untested": 124,
+  "combos": 1876,
+  "qualityRecipes": 326,
+  "costOverList": 2,
+  "positiveBuyback": 3,
+  "untested": 126,
   "noRouteItems": [
    "journal",
    "garment",
@@ -66,6 +66,15 @@
    "vendor_contract",
    "shipdeed_sloop",
    "shipdeed_caravel"
+  ],
+  "priceGate": 0,
+  "raisedToReference": 106,
+  "npcPlayerOnly": 31,
+  "noShopBuys": [
+   "arrow",
+   "bolt",
+   "thread",
+   "yarn"
   ]
  }
 }

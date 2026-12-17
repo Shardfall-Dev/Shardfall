@@ -434,11 +434,12 @@ def ludo_piece(rig, S, key, layer_override=None):
             a, b = bb()
         me.transform(Matrix.Scale(s, 4))
         if 'width_scale' in D: me.transform(Matrix.Diagonal((D['width_scale'], D['width_scale'], 1.0, 1.0)))
-        w0, w1 = H['R_Wrist'], rig.end('R_Wrist'); f = (w0 - H['R_Elbow']).normalized()
+        sd = D.get('hand', 'R')   # which hand holds it: 'L' for a bow (the bow hand), else the right
+        w0, w1 = H[sd + '_Wrist'], rig.end(sd + '_Wrist'); f = (w0 - H[sd + '_Elbow']).normalized()
         hand = w0 + (w1 - w0).normalized() * 0.07
         fwd = Vector((0, -1, 0)); fwd = (fwd - f * fwd.dot(f)).normalized()
         t = math.radians(D.get('tilt_deg', 30)); blade = (fwd * math.cos(t) + f * math.sin(t)).normalized()
-        if 'aim' in D: blade = aim_in_rest(rig.arm, 'R_Wrist', D['aim'])
+        if 'aim' in D: blade = aim_in_rest(rig.arm, sd + '_Wrist', D['aim'])
         th = Vector((1, 0, 0)); th = (th - blade * th.dot(blade)).normalized(); wd = th.cross(blade).normalized()
         me.transform(frame_matrix(wd, th, blade, hand)); fitinfo = {'hand': [round(x, 3) for x in hand], 'blade_dir': [round(x, 3) for x in blade]}
     elif fit == 'shield':

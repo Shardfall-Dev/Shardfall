@@ -56,19 +56,19 @@ test('the gaps: Vespar sells fish cheap and pays little for it, Mynoc pays well;
   const vFish = post('Old Cray, fishmonger'), aFish = post('Dunstan Reel, fishmonger');
   assert.ok(m.price(vFish, 'fish')! <= m.price(aFish, 'fish')!, 'fish no dearer at the port');
   const mySmith = post('Brega, forgemistress'), abSmith = post('Bertram Stoneharrow, royal smith');
-  assert.ok(m.price(mySmith, 'plate_chest')! < m.price(abSmith, 'plate_chest')!, 'plate cheaper at the mining town: ' + m.price(mySmith, 'plate_chest') + ' vs ' + m.price(abSmith, 'plate_chest'));
-  assert.equal(m.price(mySmith, 'plate_chest'), Math.round(SF.PRICES.plate_chest * TT.mul('mynoc', 'metal')));
+  assert.ok(m.price(mySmith, 'ringmail_tunic')! < m.price(abSmith, 'ringmail_tunic')!, 'mail cheaper at the mining town (CRAFT-16a: no shop sells plate): ' + m.price(mySmith, 'ringmail_tunic') + ' vs ' + m.price(abSmith, 'ringmail_tunic'));
+  assert.equal(m.price(mySmith, 'ringmail_tunic'), Math.round(SF.PRICES.ringmail_tunic * TT.mul('mynoc', 'metal')));
   const pay = (p: Post, id: string, qty = 1) => sellPrice(SF, ECO, SF.newItem(id, qty, null), m.def(p, id) ? m.sellMul(p, id) : 1, m.townMul(p, id))!;
   const myTanner = shops.find(p => p.town === 'mynoc' && p.role === 'tanner')!, vTailor = post('Merrin, tailor'), mgMage = post('Magister Orrin');
-  assert.ok(pay(myTanner, 'seasteak') > pay(vTailor, 'seasteak'), 'sea steak pays better inland than at the port');
+  assert.ok(pay(myTanner, 'silverjack') > pay(vTailor, 'silverjack'), 'sea fish pays better inland than at the port');   // CRAFT-16a: a cooked steak is held to its buy-back cap
   assert.ok(pay(vTailor, 'ingot_copper') > pay(myTanner, 'ingot_copper'), 'ingots pay better at the port than at the mines: ' + pay(vTailor, 'ingot_copper') + ' vs ' + pay(myTanner, 'ingot_copper'));
-  assert.ok(pay(vTailor, 'plate_chest') > pay(mySmith, 'plate_chest'), 'plate pays better far from the forges');
-  assert.ok(pay(mgMage, 'scroll.40') < pay(vTailor, 'scroll.40'), 'scrolls pay least in the mage town');
+  assert.ok(pay(vTailor, 'ringmail_tunic') > pay(mySmith, 'ringmail_tunic'), 'plate pays better far from the forges');
+  assert.ok(pay(mgMage, 'scroll.01') < pay(vTailor, 'scroll.01'), 'scrolls pay least in the mage town');   // CRAFT-16a: a first-circle scroll, under its buy-back cap
   /* scarce in a town that lacks it: dear twice over, never past the curve's top */
-  m.shelf(abSmith).s.plate_chest = 0; m.shelf(post('Harl, smith')).s.plate_chest = 0;
+  m.shelf(abSmith).s.ringmail_tunic = 0; m.shelf(post('Harl, smith')).s.ringmail_tunic = 0;
   const vespSmithLike = { key: 'x', role: 'smith', kind: 'shop', name: 'x', x: 0, y: 0, town: 'vespar' } as Post;
-  m.shelf(vespSmithLike).s.plate_chest = 0; assert.equal(m.price(vespSmithLike, 'plate_chest'), Math.round(SF.PRICES.plate_chest * C.hi), 'capped at ×1.5');
-  m.gaps = false; const m2 = market(); m2.gaps = false; assert.equal(m2.price(mySmith, 'plate_chest'), SF.PRICES.plate_chest, 'off: the list price');
+  m.shelf(vespSmithLike).s.ringmail_tunic = 0; assert.equal(m.price(vespSmithLike, 'ringmail_tunic'), Math.round(SF.PRICES.ringmail_tunic * C.hi), 'capped at ×1.5');
+  m.gaps = false; const m2 = market(); m2.gaps = false; assert.equal(m2.price(mySmith, 'ringmail_tunic'), SF.PRICES.ringmail_tunic, 'off: the list price');
 });
 
 test('a hauler is bounded by the purse: a thousand ingots carried to the port fetch at most what the keeper holds', () => {

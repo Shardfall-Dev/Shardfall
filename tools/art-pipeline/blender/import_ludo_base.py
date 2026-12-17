@@ -123,7 +123,14 @@ def node_rest(nd):
 
 
 def sample_clip(path, anim_index=0):
-    """{node name: [global glTF matrix per frame]} and rest globals, sampled at the scene fps"""
+    """{node name: [global glTF matrix per frame]} and rest globals, sampled at the scene fps.
+    "a.glb+b.glb+c.glb" plays the files one after the other (the bow: notch, aim, shoot); a file listed twice holds longer."""
+    if '+' in path:
+        parts = [sample_clip(q, anim_index) for q in path.split('+')]   # "file@a:b" keeps seconds a to b of that file
+        return parts[0][0], [f for r, fr, _ in parts for f in fr], parts[0][2]
+    if '@' in path:
+        f, rng = path.rsplit('@', 1); a, b = [float(x) for x in rng.split(':')]; rest, fr, fps = sample_clip(f, anim_index)
+        return rest, fr[int(round(a * fps)):int(round(b * fps)) + 1], fps
     g, acc = read_glb(path); nodes = g['nodes']; A = g['animations'][anim_index]
     parent = {c: i for i, nd in enumerate(nodes) for c in nd.get('children', [])}
     tracks = {}
@@ -178,12 +185,32 @@ def bisect(ts, t):
     return lo
 
 
-def clip_to_action(arm, A0, path, name, anim_index=0, pin_root=False, extra=(0.0, 0.0), cycle=True):
+def pose_action(arm, name, path, n=8):
+    """A mount_pose.py JSON as an action: its frames (the riding seat over one gait cycle of the horse), or one held pose; keyed on frames 1..n+1, closing the loop."""
+    J = json.load(open(path)); F = J.get('frames') or [J] * n; a = bpy.data.actions.new(name); a.use_fake_user = True
+    if not arm.animation_data: arm.animation_data_create()
+    arm.animation_data.action = a
+    for f in range(len(F) + 1):
+        P = F[f % len(F)]
+        for pb in arm.pose.bones:
+            q = P['bones'].get(pb.name)
+            if q is None: continue
+            pb.rotation_mode = 'QUATERNION'; pb.rotation_quaternion = q; pb.keyframe_insert('rotation_quaternion', frame=f + 1)
+            if pb.name == 'Pelvis': pb.location = P['pelvis_loc']; pb.keyframe_insert('location', frame=f + 1)
+    return a
+
+
+def clip_to_action(arm, A0, path, name, anim_index=0, pin_root=False, extra=(0.0, 0.0), cycle=True, stay=False):
     """key arm's pose bones so each joint deforms as in the clip: P = D @ R, D = the joint's world motion from rest.
     pin_root keeps the root bone over its first-frame ground position (a death that falls 1 m backwards would leave the
     160 px cell in the E and W rows), then slides the body as it drops so the final pose is centred on the pivot."""
     rest, frames, fps = sample_clip(path, anim_index)
     bones = [b for b in arm.data.bones if b.name in rest]
+    if stay:   # a lunge keeps its arms but not its travel: the root stays over its first-frame ground position (the sprite cell is fixed)
+        root = next(b.name for b in bones if not b.parent); p0 = frames[0][root].to_translation()
+        for G in frames:
+            d = G[root].to_translation() - p0; T = Matrix.Translation(Vector((d.x, 0.0, d.z)))
+            for k in G: G[k] = T.inverted() @ G[k]
     if pin_root:
         root = next(b.name for b in bones if not b.parent); p0 = frames[0][root].to_translation()
         for G in frames:
@@ -382,7 +409,10 @@ def main():
         if check > 0.02: raise SystemExit('import_ludo_base: the clip conversion is off by %.3f m on the master\'s own animation' % check)
     for game_name, path in o['anim_glb']:
         flags = path.split('#')[1:]; path = path.split('#')[0]; pin = 'pin_root' in flags   # flags: #pin_root, #nocycle
-        g, _ = read_glb(path)
+        if path.startswith('pose:'):    # a static pose from tools/art-pipeline/blender/mount_pose.py (the riding seat): the same pose on every frame
+            pose_action(arm, game_name, path[5:]); named.append(game_name); clips[game_name] = {'source': os.path.basename(path), 'mode': 'pose'}
+            print('import_ludo_base: %s <- pose %s' % (game_name, os.path.basename(path))); continue
+        g, _ = read_glb(path.split('+')[0].split('@')[0])
         if not g.get('animations'): print('import_ludo_base: WARNING %s has no animation' % path); continue
         if g.get('skins'):          # a full rigged GLB: the importer makes a real bone action
             objs2, acts2 = import_glb(path)
@@ -390,7 +420,7 @@ def main():
             for x in objs2: bpy.data.objects.remove(x, do_unlink=True)   # keep the action, drop the duplicate rig
             clips[game_name] = {'source': os.path.basename(path), 'mode': 'importer'}
         else:
-            a, ci = clip_to_action(arm, A0, path, game_name, pin_root=pin, cycle='nocycle' not in flags)
+            a, ci = clip_to_action(arm, A0, path, game_name, pin_root=pin, cycle='nocycle' not in flags, stay='stay' in flags)
             if pin: a = centre_corpse(arm, A0, meshes, path, game_name, a, ci)
             named.append(game_name); ci['pin_root'] = pin
             clips[game_name] = dict(ci, source=os.path.basename(path), mode='converted')

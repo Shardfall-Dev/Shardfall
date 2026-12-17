@@ -88,7 +88,7 @@ W.offer = (who, c, sk, now) => {
   return Object.assign(o, { pay: W.pay(o), name: W.title(o) });
 };
 /* the gold a complete order pays */
-W.pay = o => { let g = 0; for (const l of o.lines) g += o.q * (SF.PRICES[l.i] || 1) * .5;
+W.pay = o => { let g = 0; for (const l of o.lines) g += o.q * ((SF.basePrice ? SF.basePrice(l.i) : SF.PRICES[l.i]) || 1) * .5;   // CRAFT-16a: from the hand price (pay unchanged)
   g *= (o.x ? 1.5 : 1) * (o.m ? 1 + .15 * rank(o.m) : 1) * (o.k === 'l' ? 1.25 : 1);
   return Math.max(W.PAY_MIN, Math.min(W.PAY_MAX, Math.round(g / 5) * 5)); };
 const pieceName = (id, m) => { const d = SF.ITEMS[id]; return ((m ? SF.matName(m) + ' ' : '') + (d.base || d.n)).toLowerCase(); };

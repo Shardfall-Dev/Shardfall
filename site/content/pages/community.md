@@ -19,7 +19,7 @@ exists and what does not, and has no links that are not real.
 
 - **The player wiki**, generated from the game: [open the wiki](../wiki/index.html).
 - **Royal Dispatches**, the news page: [read the dispatches](news/index.html).
-- **The in-game Help menu and player reports**, which belong to the online world and need a running realm. *(rows A5, G4)*
+- **The in-game Help menu and player reports**, which belong to the online world and need a running realm.
 
 ## What is planned and not here yet
 
