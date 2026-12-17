@@ -1328,6 +1328,7 @@ export class World {
     if (GUISE_EFFECTS.has(sp.effect)) return this.guise(a, sp, cmd);   // MP-05-06b: Veiled Identity, Borrowed Form (yourself)
     if (sp.effect === 'provision') return this.conjureRations(a, sp);   // MP-05-06b: Conjure Rations (a full pack keeps it held)
     if (sp.effect === 'concealment' && !tp) return VEIL_LINES.creature;   // MP-05-06b: the veil is for characters online (veil.ts)
+    if (sp.effect === 'concealment' && this.stdCarrier(tp)) return 'A standard bearer cannot be hidden. The spell is still held.';   // BW-06; audit III A3-01: refused before the spell is spent, so it stays held for another target
     const tx = tp ? tp.s.x : tc!.c.s.x, ty = tp ? tp.s.y : tc!.c.s.y;
     if (tp !== a) {
       const rng = sp.range || SF.SPELL_RANGE; if (Math.hypot(tx - a.s.x, ty - a.s.y) > rng + .5) return `Out of range (${rng} m). The spell is still held.`;   // +0.5: what the client shows trails the server a little
@@ -1357,7 +1358,7 @@ export class World {
     if (sp.effect === 'area_armor_boon') { this.protectArea(a, sp, M, tx, ty, nid!); return null; }
     if (WARD_EFFECTS.has(sp.effect)) { this.ward(a, sp, M); return null; }   // MP-05-06b: Rebounding Armor, Mirror Ward
     if (sp.effect === 'vision') { this.nightSight(a, sp, M, tp, tx, ty, nid!); return null; }   // MP-05-06b: Night Sight
-    if (sp.effect === 'concealment') { if (this.stdCarrier(tp!)) return 'A standard bearer cannot be hidden. The spell is still held.'; this.veilOn(a, sp, M, tp!); return null; }   // BW-06   // MP-05-06b: Veil of Invisibility
+    if (sp.effect === 'concealment') { this.veilOn(a, sp, M, tp!); return null; }   // MP-05-06b: Veil of Invisibility (a standard bearer was refused above, before the spell was spent)
     if (tc) a.lastCombat = now;
     if (sp.effect === 'stat_penalty') { this.hex(a, sp, M, tp, tc); return null; }
     if (sp.effect === 'stat_penalty_area') { this.hexArea(a, sp, M, tx, ty, nid!); return null; }
