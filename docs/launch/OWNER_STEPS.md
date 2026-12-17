@@ -47,7 +47,7 @@ Do it after step 4: Access only sees traffic on **orange-cloud** records.
   offline game (HOSTING_HANDOFF §1). If `pages.yml` still publishes it anywhere else, that copy is ungated. The marketing PR #587
   moves it; check its published paths before step 4b.
 - **`shardfall-dev.github.io/Shardfall/...`** redirects to the custom domain (GitHub does this once a custom domain is set), so it
-  lands on Cloudflare and Access. Checked when the domain was set up; re-check after step 4b.
+  lands on Cloudflare and Access. Not yet checked by the lead (the sandbox cannot reach Pages): checked after step 4b.
 - **GitHub Pages certificate renewal behind orange cloud.** GitHub renews the Pages certificate over plain HTTP; Cloudflare passes
   that through, but if GitHub ever shows "certificate error" for the domain, set the `@`/`www` records grey for an hour, let it
   renew, then orange again. With Full (strict) a lapsed origin certificate shows players a 526 error, so the realm watch (or the
