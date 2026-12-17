@@ -117,3 +117,10 @@ the script allows.
 purse, purchases filling to the cap, refill by the hour and never past the baseline, the living system's save, restore with the
 downtime refilled, bad rows and gone shops dropped; MP-06-01: the gear premium and wear online.
 `tests/server/unit/living.test.ts` and `tests/server/living.test.ts`: the `purses` row with the realm's others.
+
+## Payouts and carrying weight (launch QA 2026-12-17, finding 3)
+
+A sale's gold is paid through `SF.EQ.payGold` (src/equipment.js): with `SF.PAYOUT_OVERFLOW = 'bank'` (default, the recommended answer
+on the owner's card, as the deed buy-back in #596) the coins that fit go to the backpack and the rest to the bank; the purse pays the
+same, and the `shop_sell` journal row keeps the whole payout with `detail { pack, bank }`. `'refuse'` refuses a sale whose coins could not
+be carried, checked before the purse, market, stock or item move (`SF.EQ.payRefused`). Tests: `tests/server/unit/sell-capacity.test.ts`.

@@ -299,6 +299,29 @@ EQ.totalWt = ch => (SF.containerKg(ch.pack) + EQ.equipKg(ch)) * SF.WU;
 EQ.capWt = ch => SF.carryCap(ch);
 /* the pack's room left (kg) for addItem/transfer: equipped weight is counted, so moving gear in or out never changes the total */
 EQ.capFor = ch => ({ slots: Infinity, kg: SF.carryKg(ch) - EQ.equipKg(ch) });
+/* QA launch 2026-12-17 finding 3: a merchant's payout never takes a character past the carrying limit. The policy is one switch:
+   'bank' (owner card, recommended; as the architect's deed buy-back, PR #596): the coins that fit go into the backpack, the rest into
+   the bank, the sale itself unchanged; 'refuse': a sale whose coins would not fit is refused before anything moves.
+   Game (game.js ACT.sell) and server (economy.ts sell) both pay through EQ.payGold and ask EQ.payRefused first. */
+SF.PAYOUT_OVERFLOW = 'bank';
+/* how many coins still fit in the backpack (0 when it is already at or past the limit) */
+EQ.goldRoom = ch => { const each = SF.ITEMS.gold.kg, room = EQ.capFor(ch).kg - SF.containerKg(ch.pack); return each > 0 ? Math.max(0, Math.floor((room + 1e-9) / each)) : Infinity; };
+/* pay g coins of a sale: { pack, bank } is where they went (pack + bank === g) */
+EQ.payGold = (ch, g) => {
+  if (!(g > 0)) return { pack: 0, bank: 0 };
+  const p = SF.PAYOUT_OVERFLOW === 'bank' && ch.bank ? Math.min(g, EQ.goldRoom(ch)) : g;
+  if (p) SF.addItem(ch.pack, SF.newItem('gold', p)); if (g - p) SF.addItem(ch.bank, SF.newItem('gold', g - p));
+  return { pack: p, bank: g - p };
+};
+/* 'refuse' only: the reason to refuse selling n of it for at most maxGold, judged before anything changes (the n sold leave the pack
+   first, so selling heavy goods makes room for their price); null when the sale may go ahead */
+EQ.payRefused = (ch, it, n, maxGold) => {
+  if (SF.PAYOUT_OVERFLOW !== 'refuse' || !(maxGold > 0)) return null;
+  const freed = SF.ITEMS[it.id].kg * (it.kgMul || 1) * n + (it.items && n >= it.qty ? SF.containerKg(it) : 0), each = SF.ITEMS.gold.kg;
+  return maxGold * each > EQ.capFor(ch).kg - SF.containerKg(ch.pack) + freed + 1e-9 ? 'You could not carry that much gold. Bank some first.' : null;
+};
+/* the line telling the seller where the coins went (empty when all of them are in the backpack) */
+EQ.payNote = r => r && r.bank ? r.bank.toLocaleString('en-GB') + ' gold, more than you can carry, goes into your bank.' : '';
 EQ.ENCUMBRANCE = [
   { upTo: .75, n: 'Unburdened', stam: 1, speed: 1, run: true },
   { upTo: 1.00, n: 'Burdened', stam: 1.5, speed: 1, run: true },            // more stamina per sprinted second

@@ -215,6 +215,11 @@ Progress saves to the browser's local storage. If a save cannot be read, the sta
 - `tests/craft-ui-smoke/run.py` — the crafting window (CRAFT-14a) in Chrome: desktop two panes, outcome and odds equal to the rules, tool uses, maker's mark, search over the whole catalogue, favourites, Ready, last made, HUD clear, WASD; landscape and upright phones (one pane, Back); Steam Deck with its controller at Handheld and Normal sizes: `python3 tests/craft-ui-smoke/run.py Shardfall_v0.313.html [chrome] [--shots DIR]`
 - `tests/los-smoke/run.py` — line of sight in Chrome through real mouse, touch and key events at desktop and phone sizes: a held spell (at a creature and at the ground), a bow shot, the Attack button's aim assist and the Q target cycle are refused behind a wall and work in the open, with the wall both placed by the test and a real building wall found in the world: `python3 tests/los-smoke/run.py Shardfall_v0.120.html`
 
+## vNEXT — Merchant payouts never carry you past your limit (launch QA 12-17, finding 3)
+
+- Selling to a keeper used to add its gold to the backpack with no carrying check, offline (market on and off) and online. Now the full payout still arrives, but the coins that fit go to the backpack and the rest straight into the bank, with a line saying so (the architect's deed buy-back rule, #596). One switch, `SF.PAYOUT_OVERFLOW` in `src/equipment.js` (`'bank'` default, `'refuse'` refuses the sale before anything moves); game `ACT.sell` and server `economy.ts sell` (plain and trade-good paths) both use `EQ.payGold` / `EQ.payRefused`.
+- Tests: `tests/server/unit/sell-capacity.test.ts` (6, red on main), `tests/backpack-smoke/sell-weight.py` (runs in the backpack job); the D-03 purse test now counts pack + bank.
+
 ## v0.313 — Bowcraft and fletching: shafts, feathers, arrows (CRAFT-10)
 
 - Fletching is a chain now: cut a log into a **bundle of shafts** at a workbench, then a bundle, **10 feathers** and an iron shard make **40 arrows or bolts**. Feathers come from carving harpies (10–20) and every fletcher sells them; Ash's arrow lesson lends ten.

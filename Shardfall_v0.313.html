@@ -3075,6 +3075,29 @@ EQ.totalWt = ch => (SF.containerKg(ch.pack) + EQ.equipKg(ch)) * SF.WU;
 EQ.capWt = ch => SF.carryCap(ch);
 /* the pack's room left (kg) for addItem/transfer: equipped weight is counted, so moving gear in or out never changes the total */
 EQ.capFor = ch => ({ slots: Infinity, kg: SF.carryKg(ch) - EQ.equipKg(ch) });
+/* QA launch 2026-12-17 finding 3: a merchant's payout never takes a character past the carrying limit. The policy is one switch:
+   'bank' (owner card, recommended; as the architect's deed buy-back, PR #596): the coins that fit go into the backpack, the rest into
+   the bank, the sale itself unchanged; 'refuse': a sale whose coins would not fit is refused before anything moves.
+   Game (game.js ACT.sell) and server (economy.ts sell) both pay through EQ.payGold and ask EQ.payRefused first. */
+SF.PAYOUT_OVERFLOW = 'bank';
+/* how many coins still fit in the backpack (0 when it is already at or past the limit) */
+EQ.goldRoom = ch => { const each = SF.ITEMS.gold.kg, room = EQ.capFor(ch).kg - SF.containerKg(ch.pack); return each > 0 ? Math.max(0, Math.floor((room + 1e-9) / each)) : Infinity; };
+/* pay g coins of a sale: { pack, bank } is where they went (pack + bank === g) */
+EQ.payGold = (ch, g) => {
+  if (!(g > 0)) return { pack: 0, bank: 0 };
+  const p = SF.PAYOUT_OVERFLOW === 'bank' && ch.bank ? Math.min(g, EQ.goldRoom(ch)) : g;
+  if (p) SF.addItem(ch.pack, SF.newItem('gold', p)); if (g - p) SF.addItem(ch.bank, SF.newItem('gold', g - p));
+  return { pack: p, bank: g - p };
+};
+/* 'refuse' only: the reason to refuse selling n of it for at most maxGold, judged before anything changes (the n sold leave the pack
+   first, so selling heavy goods makes room for their price); null when the sale may go ahead */
+EQ.payRefused = (ch, it, n, maxGold) => {
+  if (SF.PAYOUT_OVERFLOW !== 'refuse' || !(maxGold > 0)) return null;
+  const freed = SF.ITEMS[it.id].kg * (it.kgMul || 1) * n + (it.items && n >= it.qty ? SF.containerKg(it) : 0), each = SF.ITEMS.gold.kg;
+  return maxGold * each > EQ.capFor(ch).kg - SF.containerKg(ch.pack) + freed + 1e-9 ? 'You could not carry that much gold. Bank some first.' : null;
+};
+/* the line telling the seller where the coins went (empty when all of them are in the backpack) */
+EQ.payNote = r => r && r.bank ? r.bank.toLocaleString('en-GB') + ' gold, more than you can carry, goes into your bank.' : '';
 EQ.ENCUMBRANCE = [
   { upTo: .75, n: 'Unburdened', stam: 1, speed: 1, run: true },
   { upTo: 1.00, n: 'Burdened', stam: 1.5, speed: 1, run: true },            // more stamina per sprinted second
@@ -23050,7 +23073,7 @@ const ACT = {
   statlock: d => { const k = d.k; if (!SF.STATS.KEYS.includes(k)) return; const cur = (P.statLocks || SF.STATS.newLocks())[k]; SF.STATS.setLock(P, k, SF.STATS.cycleLock(cur)); save(); eqChanged(); renderPanel(); },
   nrepair: d => { mypRepair(d); renderPanel(); },
   wotake: () => { woTake(); renderPanel(); }, wofill: d => { woFill(d); renderPanel(); },   // work orders (SBX-3, src/workorders-ui.js)
-  sell: d => { const it = findU(P.pack, d.u); if (!it) return; if (it.starter) return log('Merchants do not buy back starter gear.', '#ffb070'); if (SF.ITEMS[it.id].nosell) return log('Merchants will not buy that. Any banker cashes a bank note.', '#ffb070'); if (SF.ITEMS[it.id].deed) return log('Only the architect buys back a house deed (Oswin Marl, Mynoc).', '#ffb070'); if (!SF.npcBuys(it.id)) return log('Merchants will not buy that.', '#ffb070');   /* CRAFT-16a, as online */ /* as online (economy.ts sellPrice): no keeper buys a deed */ const q = mktSell(P.talkTo, it, d.all ? it.qty : 1); if (!q.ok) { say(P.talkTo, q.reason); return log(q.reason, '#ffb070'); } const n = q.qty, g = q.gold; if (q.short) say(P.talkTo, 'That is all I can pay for today.'); it.qty -= n; if (it.qty <= 0) P.pack.items.splice(P.pack.items.indexOf(it), 1); P.pack.ver++; SF.addItem(P.pack, SF.newItem('gold', g)); snd('loot.coin'); questEvent({ type: 'trade', op: 'sell' }); renderPanel(); },
+  sell: d => { const it = findU(P.pack, d.u); if (!it) return; if (it.starter) return log('Merchants do not buy back starter gear.', '#ffb070'); if (SF.ITEMS[it.id].nosell) return log('Merchants will not buy that. Any banker cashes a bank note.', '#ffb070'); if (SF.ITEMS[it.id].deed) return log('Only the architect buys back a house deed (Oswin Marl, Mynoc).', '#ffb070'); if (!SF.npcBuys(it.id)) return log('Merchants will not buy that.', '#ffb070');   /* CRAFT-16a, as online */ /* as online (economy.ts sellPrice): no keeper buys a deed */ const want = d.all ? it.qty : 1, heavy = SF.EQ.payRefused(P, it, want, mktSellPrice(P.talkTo, it) * want); if (heavy) return log(heavy, '#ffb070');   /* QA 12-17 F3 ('refuse' policy only): before the market moves */ const q = mktSell(P.talkTo, it, want); if (!q.ok) { say(P.talkTo, q.reason); return log(q.reason, '#ffb070'); } const n = q.qty, g = q.gold; if (q.short) say(P.talkTo, 'That is all I can pay for today.'); it.qty -= n; if (it.qty <= 0) P.pack.items.splice(P.pack.items.indexOf(it), 1); P.pack.ver++; const paid = SF.EQ.payGold(P, g); if (paid.bank) log(SF.EQ.payNote(paid), '#ffe08a'); snd('loot.coin');   /* QA launch 2026-12-17 finding 3: never past the carrying limit (SF.PAYOUT_OVERFLOW, src/equipment.js) */ questEvent({ type: 'trade', op: 'sell' }); renderPanel(); },
   train: d => { const n = P.talkTo; if (!n || dist(n, P) > 4 || !(SF.SK.TRAINERS[trainerRole(n)] || []).includes(d.k)) return log('Speak to a teacher of that skill.', '#ffb070');
     if (d.t !== undefined) TRUI[d.k] = +d.t;
     const free = P.freeLessons > 0, q = SF.SK.train(P, d.k, SF.count(P.pack, 'gold'), free, trainTo(d.k)); if (!q.ok) { say(n, q.reason); log(q.reason, '#ffb070'); return renderPanel(); }
@@ -30588,7 +30611,7 @@ if (typeof window !== 'undefined' && window.__GM) Object.assign(window.__GM, { i
   };
   return M;
 });
-const SF_RELEASE = {"build":"0.313","protocol":8,"rules":"ac740c7945a5f5691971d0fa3f088bb6d04316af8ed686bb61c460b753996c35"};
+const SF_RELEASE = {"build":"0.313","protocol":8,"rules":"5565c430f7c4a885217cb36713083eb9d46282df8209dc8d6847bad07ac428dd"};
 /* ---------- online play (Server Foundation v1): accounts, the online roster and the alpha presence lobby ----------
    The title screen offers Play Offline (the single-player game, saved in this browser, exactly as before) and Play Online.
    Online talks to the Shardfall server on the same origin (server/; docs/server/). It never reads or writes the offline save

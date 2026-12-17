@@ -189,22 +189,28 @@ export function sell(SF: any, eco: EconomyData, ch: any, post: Post, it: any, qt
   if (market && market.want(post, it.id) > 0 && SF.ITEMS[it.id] && SF.ITEMS[it.id].trade) {
     const n = qty === undefined ? 1 : qty; if (!SF.validQty(n) || n > it.qty) return { ok: false, reason: 'You do not have that many.' };
     const q = market.cargoQuote(post, it.id, n, purse ? purse.g : undefined); if (q.qty < 1) return { ok: false, reason: SHORT_PURSE };
+    const heavy = SF.EQ.payRefused(ch, it, q.qty, q.gold); if (heavy) return { ok: false, reason: heavy };   // QA 12-17 F3: before anything moves
     if (purse) purse.g = Math.max(0, purse.g - q.gold);
     market.cargoSold(post, it.id, q.qty);
     it.qty -= q.qty; if (it.qty <= 0) ch.pack.items.splice(ch.pack.items.indexOf(it), 1); ch.pack.ver++;
-    SF.addItem(ch.pack, SF.newItem('gold', q.gold));
-    return q.qty < n ? { ok: true, gold: q.gold, note: PART_PURSE } : { ok: true, gold: q.gold };
+    const note = payNote(SF, SF.EQ.payGold(ch, q.gold), q.qty < n ? PART_PURSE : undefined);
+    return note ? { ok: true, gold: q.gold, note } : { ok: true, gold: q.gold };
   }
   const each = sellPrice(SF, eco, it, market && it.id !== 'gold' ? market.sellMul(post, it.id) : 1, market && it.id !== 'gold' ? market.townMul(post, it.id) : 1); if (each === null) return { ok: false, reason: 'Merchants will not buy that.' };
   let n = qty === undefined ? 1 : qty; if (!SF.validQty(n) || n > it.qty) return { ok: false, reason: 'You do not have that many.' };
   let note: string | undefined;
   if (purse) { const afford = Math.floor(Math.max(0, purse.g) / each); if (afford < 1) return { ok: false, reason: SHORT_PURSE };
     if (afford < n) { n = afford; note = PART_PURSE; } }
-  const g = each * n; if (purse) purse.g = Math.max(0, purse.g - g);
+  const g = each * n, heavy = SF.EQ.payRefused(ch, it, n, g); if (heavy) return { ok: false, reason: heavy };   // QA 12-17 F3: before anything moves
+  if (purse) purse.g = Math.max(0, purse.g - g);
   if (market) market.sold(post, it.id, n);
   it.qty -= n; if (it.qty <= 0) ch.pack.items.splice(ch.pack.items.indexOf(it), 1); ch.pack.ver++;
-  SF.addItem(ch.pack, SF.newItem('gold', g));
+  note = payNote(SF, SF.EQ.payGold(ch, g), note);   // QA launch 2026-12-17 finding 3: coins past the carrying limit go into the bank (SF.PAYOUT_OVERFLOW)
   return note ? { ok: true, gold: g, note } : { ok: true, gold: g };
+}
+/* a sale's line: the purse's word, then where the coins went when some went to the bank */
+function payNote(SF: any, paid: { pack: number; bank: number }, note?: string): string | undefined {
+  const b = SF.EQ.payNote(paid); return b ? (note ? note + ' ' : '') + b : note;
 }
 /* the bank (game.js ACT.dep / depgold / depeq / wd) */
 export function deposit(SF: any, ch: any, it: any): Result {
