@@ -247,8 +247,8 @@ export class Characters {
   async saveInventory(characterId: string, rows: ItemRow[], progress: Progress | undefined, fence: Fence | null, also?: (c: Tx) => Promise<void>, journal: Entry[] = [],
     record?: (c: Tx) => Promise<void>) {   // MP-09-02: a GM command's audit row, committed with the change
     await writeTx(this.db, async c => {
-      await this.liveRows(c, [characterId]);
       if (fence) await this.homeCheck(c, fence, [characterId]);
+      await this.liveRows(c, [characterId]);
       if (also) { if (!fence) throw new Error('a ground write needs the realm epoch'); await also(c); }
       await this.writeProgress(c, characterId, progress);
       await insertEntries(c, journal);   // MP-02-04: the economy rows of what this write holds, committed with it or not at all
@@ -263,8 +263,8 @@ export class Characters {
   async saveTrade(sides: { id: string; rows: ItemRow[]; progress: Progress | undefined }[], fence: Fence | null, also?: (c: Tx) => Promise<void>, journal: Entry[] = []) {
     if (sides.length !== 2 || sides[0].id === sides[1].id) throw new Error('a trade write is two different characters');
     await writeTx(this.db, async c => {
-      await this.liveRows(c, sides.map(x => x.id));
       if (fence) await this.homeCheck(c, fence, sides.map(x => x.id));
+      await this.liveRows(c, sides.map(x => x.id));
       if (also) { if (!fence) throw new Error('a ground write needs the realm epoch'); await also(c); }
       for (const x of sides) await this.writeProgress(c, x.id, x.progress);
       await insertEntries(c, journal);
@@ -285,7 +285,8 @@ export class Characters {
   /* PL-05-02: an item write locks its characters' rows first and is refused whole if one was deleted. Without it a delete that
      committed while the write waited on the row lock skipped the write's progress updates (deleted_at is null) but let its items
      through, so the items and the pets, quests or work orders they were saved with came apart (a duplicate after a restore).
-     Locked in id order, so two writes that share a character cannot deadlock. */
+     Locked in id order, so two writes that share a character cannot deadlock; after the realm check, so a write for a character
+     that is not in the realm keeps that error. */
   private async liveRows(c: Tx, ids: string[]) {
     const r = await c.query('select id from game.characters where id = any($1::uuid[]) and deleted_at is null order by id for update', [ids]);
     if (r.rowCount !== new Set(ids).size) throw new Error(`character ${ids.join(', ')} was deleted: its item write is refused whole`);

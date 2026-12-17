@@ -46,9 +46,12 @@ test('an oath reaches the database at once, survives a restart with its account 
   assert.equal(m.p.k, 'banner', JSON.stringify(m.p)); assert.equal(m.p.b.side, 'pact');
   let saved: any = null; for (let i = 0; i < 40 && !saved?.members?.length; i++) { await sleep(100); saved = await row(srv); }
   assert.equal(saved.members.length, 1, 'written at once, not at the next minute'); assert.equal(saved.members[0].id, A.ch.id);
-  const del = await A.c.post(`/api/characters/${A.ch.id}/delete`, { confirmName: A.name }); assert.equal(del.status, 409, del.text); assert.equal(del.json.error?.code ?? del.json.code, 'sworn');
+  // PL-05-02: while it is in the world the delete is refused before the oath is even looked at
+  const inWorld = await A.c.post(`/api/characters/${A.ch.id}/delete`, { confirmName: A.name }); assert.equal(inWorld.status, 409, inWorld.text); assert.equal(inWorld.json.error?.code ?? inWorld.json.code, 'in_world');
   w.close(); crash(srv);
   srv = await boot(dbUrl);
   const BB = srv.app.world.bannerOf(realm); assert.equal(BB.sideOf(A.ch.id), 'pact', 'the side survives a restart');
   assert.equal(BB.accountSworn(saved.members[0].acc, 'someone-else'), true, 'and the account lock');
+  // out of the world after the restart, the oath itself keeps it from deletion
+  const del = await as(srv, A.c).post(`/api/characters/${A.ch.id}/delete`, { confirmName: A.name }); assert.equal(del.status, 409, del.text); assert.equal(del.json.error?.code ?? del.json.code, 'sworn');
 });
