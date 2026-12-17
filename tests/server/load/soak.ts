@@ -173,9 +173,22 @@ const judge = (name: string, s0: Sample, s1: Sample, samples: Sample[], before: 
   const fly0 = await flyNow(); if (fly0) log(`fly before: ${JSON.stringify(fly0)}`);
   const pop = new Population(tg, { seed: O.seed, mix });
   const fails: string[] = []; const windows: any[] = []; const series: any[] = [];
-  const keep = (s: Sample) => series.push({ t: Math.round((s.at - t0) / 1000), bots: s.bots, connected: s.connected, tickAvg: s.m.tick.window.avg, tickP99: s.m.tick.window.p99, overruns: s.m.tick.overruns,
+  /* per sample (#655 soak drift): each system's ms a tick since the previous sample and its worst single call in the last minute or two,
+     and the size of everything the world holds (GET /api/metrics `world`), so a soak shows which system slows and what grows with it */
+  let sysPrev: Record<string, any> | null = null, ticksPrev = 0;
+  const sysOf = (s: Sample) => {
+    const sys = s.m.tick.systems || {}, dt = Math.max(1, s.m.tick.ticks - ticksPrev), per: Record<string, number> = {}, max: Record<string, number> = {};
+    for (const [k, v] of Object.entries<any>(sys)) {
+      const ms = (v.totalMs - (sysPrev && sysPrev[k] ? sysPrev[k].totalMs : 0)) / dt; if (ms >= .02) per[k] = +ms.toFixed(3);
+      if ((v.recentMaxMs ?? 0) >= 2) max[k] = v.recentMaxMs;
+    }
+    sysPrev = sys; ticksPrev = s.m.tick.ticks; return { per, max };
+  };
+  const top = (o: Record<string, number>, n: number) => Object.entries(o).sort((a, b) => b[1] - a[1]).slice(0, n).map(([k, v]) => `${k} ${v}`).join(', ');
+  const keep = (s: Sample) => { const sy = sysOf(s); s.sys = sy; series.push({ t: Math.round((s.at - t0) / 1000), bots: s.bots, connected: s.connected, tickAvg: s.m.tick.window.avg, tickP99: s.m.tick.window.p99, overruns: s.m.tick.overruns,
     ticks: s.m.tick.ticks, uptimeS: s.m.uptimeS, healthOk: s.health.ok !== false && !s.health.fenced, saveAgeMs: s.m.saveQueue.oldestAgeMs, steadyOn: s.steady ? s.steady.on : null, steadyOf: s.steady ? s.steady.of : null, work: s.work ? Object.fromEntries(Object.entries(s.work).map(([r, v]) => [r, [v.tries, v.done, v.refused]])) : null, rssMB: s.m.memory.rssMB, heapMB: s.m.memory.heapUsedMB, saveDepth: s.m.saveQueue.depth, cmdP99: s.m.commands.window.p99, dbP99: s.m.db.latency.p99, errors: s.health.errors,
-    ...(s.fly ? { flyBusy: s.fly.busy, flyBalance: s.fly.balance, flyThrottle: s.fly.throttle, flyMemAvailMB: s.fly.memAvailMB } : {}) });
+    sysMsPerTick: sy.per, sysRecentMaxMs: sy.max, world: s.m.world || null, gcMajor: s.m.gc ? s.m.gc.major : null, gcMs: s.m.gc ? s.m.gc.totalMs : null,
+    ...(s.fly ? { flyBusy: s.fly.busy, flyBalance: s.fly.balance, flyThrottle: s.fly.throttle, flyMemAvailMB: s.fly.memAvailMB } : {}) }); };
   let storm: any = null;
   let integrity0: any = null; let save0 = { failed: 0, dbErrors: 0, worldErrors: 0 };
   let audit0: AuditStart | null = null, dbAudit: any = null;
@@ -203,7 +216,11 @@ const judge = (name: string, s0: Sample, s1: Sample, samples: Sample[], before: 
       while (Date.now() < end) {
         await sleep(Math.min(every * 1000, Math.max(0, end - Date.now())));
         const s = await sample(tg, pop); samples.push(s); keep(s);
-        if (O.mode === 'soak') log(`${s.connected}/${s.bots} on; tick avg ${s.m.tick.window.avg} p99 ${s.m.tick.window.p99} ms; rss ${s.m.memory.rssMB} MB; save depth ${s.m.saveQueue.depth}; errors ${s.health.errors}`);
+        if (O.mode === 'soak') {
+          log(`${s.connected}/${s.bots} on; tick avg ${s.m.tick.window.avg} p99 ${s.m.tick.window.p99} ms; rss ${s.m.memory.rssMB} MB; save depth ${s.m.saveQueue.depth}; errors ${s.health.errors}`);
+          const w = s.m.world || {}, k = ['creatures*', 'creaturesActive*', 'gridDead*', 'remains', 'groundItems*', 'roadEncounters*', 'roadBodies*', 'lawRecords*', 'actors'];
+          log(`  systems ms/tick: ${top(s.sys!.per, 5)} | worst call: ${top(s.sys!.max, 4) || '-'} | world: ${k.filter(x => x in w).map(x => `${x.replace('*', '')} ${w[x]}`).join(', ')}`);
+        }
       }
       const s1 = samples[samples.length - 1];
       const f0 = fails.length;

@@ -4,6 +4,16 @@
 
 A T2A-era Ultima Online-style 2.5D isometric sandbox RPG for phones, built as a single-file web game.
 
+## v0.320 — Creatures killed mid-tick no longer linger on the map (server slowdown after hours)
+
+- Server: a creature killed by another creature during the creatures' step (a bite, a camp fight) was still stepped later in that
+  tick and put back on the world grid, where it stayed for good: an undead body that was stepped, pushed apart and shown to everyone
+  near every tick. Dozens piled up over hours; the creatures' step cost doubled in an accelerated 4 h run, the likely cause of the
+  24 h staging soak's slowdown from 4.5 h. Fixed in `Population.step` (`server/src/world/creatures.ts`), test
+  `tests/server/unit/creature-dead-grid.test.ts`.
+- Soak reports: every sample now carries each system's ms a tick and its worst call of the last minute or two
+  (`recentMaxMs`), and the size of everything the world holds (`GET /api/metrics` `world`, incl. `gridDead*`, which must stay 0);
+  the soak log prints the top ones each sample.
 ## v0.319 — Pets, escorted travellers and Hale walk round fences instead of jumping (AI audit stage 5)
 
 - Online, a pet or summon following its owner (or sent at a creature) that is held by a fence now walks round it: judged by ground gained over 1 s (along its path once it has one), with a tile route from the walks-home search budget (sliced, not raised). The Mynoc cemetery case: before, it stayed pressed 3.95 m from its owner until they were 24 m off; now it is beside them in about 13 s. The 24 m catch-up (stairs, a recall) is unchanged.
@@ -361,7 +371,7 @@ Progress saves to the browser's local storage. If a save cannot be read, the sta
 - `tests/nameplate-smoke/run.py` — overhead names in Chrome: every drawn actor named with nothing selected, measured heights (rat, person, troll, boss), notoriety, hostility and ownership colours and tags, zoom, six overlapping rats, deterministic layout, selection, hidden / invisible / not drawn, ghost, Menu → Names, phone portrait and landscape, save and reload: `python3 tests/nameplate-smoke/run.py Shardfall_v0.113.html [chrome] [screenshot-dir]`
 - `tests/controls-smoke/run.py` — v0.82 movement and targeting in Chrome: the one world speed constant (walk 4.1, run 5.3 tiles a second, shared with the online step), sprint drain 5 a second, holding the right mouse button walks toward the pointer (Shift runs, the pointer steers, release stops, no browser menu over the world, no drift on your own feet), keyboard walking, left click still selects, and the red outline on the creature you attack (a selected one keeps its ring only; name height still measured): `python3 tests/controls-smoke/run.py Shardfall_v0.113.html`
 - `tests/gm-smoke/clips.py` — gear graphics beyond idle (Stage 6b) in Chrome: every weapon, armour set, clip, direction and body through the real renderer; art gaps graded against `tests/gm-smoke/clips_baseline.json`: `python3 tests/gm-smoke/clips.py Shardfall_v0.131.html [chrome] [--shots DIR] [--update-baseline]`
-- `tests/craft-ui-smoke/run.py` — the crafting window (CRAFT-14a) in Chrome: desktop two panes, outcome and odds equal to the rules, tool uses, maker's mark, search over the whole catalogue, favourites, Ready, last made, HUD clear, WASD; landscape and upright phones (one pane, Back); Steam Deck with its controller at Handheld and Normal sizes: `python3 tests/craft-ui-smoke/run.py Shardfall_v0.319.html [chrome] [--shots DIR]`
+- `tests/craft-ui-smoke/run.py` — the crafting window (CRAFT-14a) in Chrome: desktop two panes, outcome and odds equal to the rules, tool uses, maker's mark, search over the whole catalogue, favourites, Ready, last made, HUD clear, WASD; landscape and upright phones (one pane, Back); Steam Deck with its controller at Handheld and Normal sizes: `python3 tests/craft-ui-smoke/run.py Shardfall_v0.320.html [chrome] [--shots DIR]`
 - `tests/cargo-smoke/run.py` — QA v0.311 P1 in Chrome at 1280×800 and 844×390 touch: a merged load too heavy to lift comes out of a pack horse, a pack mule and an offline sloop's hold in parts (Take field defaulting to what fits), nonsense and stale amounts move nothing, units conserved and ids distinct after every trip, also after save and reload; then stable and dry-dock; the hold in wt; the helm bar hidden over the open hold on a phone: `python3 tests/cargo-smoke/run.py Shardfall_v0.311.html`
 - `tests/los-smoke/run.py` — line of sight in Chrome through real mouse, touch and key events at desktop and phone sizes: a held spell (at a creature and at the ground), a bow shot, the Attack button's aim assist and the Q target cycle are refused behind a wall and work in the open, with the wall both placed by the test and a real building wall found in the world: `python3 tests/los-smoke/run.py Shardfall_v0.120.html`
 

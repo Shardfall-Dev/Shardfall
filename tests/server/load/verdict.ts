@@ -5,6 +5,7 @@
 
 export interface Sample {
   at: number; bots: number; connected: number; m: any; health: any; fly: Record<string, number | null> | null;
+  sys?: { per: Record<string, number>; max: Record<string, number> };   // soak.ts: systems ms a tick since the previous sample and their recent worst call
   /* bots that must be on: every bot but churners (who are between logins for a few seconds every minute or two) */
   steady?: { on: number; of: number };
   /* QA audit LV11: per role, cumulative since the run began: messages that were work, outcomes the server confirmed, refusals */
