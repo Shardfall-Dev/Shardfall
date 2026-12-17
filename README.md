@@ -4,19 +4,19 @@
 
 A T2A-era Ultima Online-style 2.5D isometric sandbox RPG for phones, built as a single-file web game.
 
-## vNEXT — Cargo comes back out of pack animals and ships in parts (QA v0.311 P1)
+## v0.316 — Cargo comes back out of pack animals and ships in parts (QA v0.311 P1)
 
 - A pack horse, a pack mule and a ship's hold now offer Take (and Load / Stow) for part of a stack: a number field set to what fits, a button for that many and one for the whole stack, on phones too. A load that merged into one stack too heavy to lift at once (four batches of 60 bars on a horse, five of 45 in a sloop's hold) comes out in legal trips, also on saves made before this build, so the animal can be stabled and the ship dry-docked again. Online the amount goes to the server as `qty` (already supported there). Nonsense or stale amounts are refused with nothing moved.
 - The hold counts weight in the backpack's unit (wt), not stones; the shipwright's deeds do too. On a landscape phone the helm bar is hidden while the hold is open (the hide rule lost to the bar's inline style before).
 - `SF.fitQty` (src/rules.js), `partField` / `partQty` (src/game.js), src/packbeasts.js, src/ships.js, src/online.js. Tests: `tests/cargo-smoke/run.py` (desktop and 844×390 touch), `tests/server/unit/stables.test.ts` (an oversized merged pack unloaded by qty online).
 
-## vNEXT — The architect checks what you can carry (QA v0.311 P2)
+## v0.316 — The architect checks what you can carry (QA v0.311 P2)
 
 - Buying a house deed checks the backpack as it will be once the coins paid from it are gone, before anything is charged: 79,000 gold carried at STR 45 (197.5 of 197.5 wt) now buys a 30,000 cottage and leaves 122.75 wt, instead of "Too heavy to carry". A backpack too full for the deed is refused with nothing taken from the pack or the bank (offline it was charged).
 - Selling a deed back still pays 70 %, but the coins the character cannot carry go straight into the bank instead of leaving them Immobile (the corner longhouse's 98,000 gold is 245 wt). Call taken for the owner; see `docs/design/HOUSING.md`.
 - `server/src/world/economy.ts` (`buyDeed`, `sell`, `deedPayPack`), `src/housing-offline.js`. Tests: `tests/server/unit/deed-capacity.test.ts`, `tests/housing-smoke/deed-buyback.py`.
 
-## vNEXT — Gameplay audit fixes: shops buy cheap goods by the lot, weight after paying, Greenhands leave outlaw parties
+## v0.316 — Gameplay audit fixes: shops buy cheap goods by the lot, weight after paying, Greenhands leave outlaw parties
 
 **GP-01, shops buy goods under a coin each by the lot.** The 2026-12-17 gameplay audit (PR #631, GP-01) found a recipe that made gold from shops alone: 2 cloth bought at 2 gold make 5 bandages, which a shop paid a whole coin each for (+141 gold over 200 crafts), though `src/pricing.js` promises no recipe makes gold that way. The cause was the one-coin floor for goods worth under a coin to make. Owner call ("Shops pay per lot"): such goods (bandages, cloth, lockpicks, nails) are now bought by the lot at `SF.LOT_RATE` a unit, the cap share of their GM input cost (bandage 0.565), the lot rounded down. A lot worth under a coin is not bought ("Merchants buy these by the lot, at least 2 at a time."). Everything else sells exactly as before, and player-to-player sales are untouched.
 
@@ -306,17 +306,17 @@ Progress saves to the browser's local storage. If a save cannot be read, the sta
 - `tests/nameplate-smoke/run.py` — overhead names in Chrome: every drawn actor named with nothing selected, measured heights (rat, person, troll, boss), notoriety, hostility and ownership colours and tags, zoom, six overlapping rats, deterministic layout, selection, hidden / invisible / not drawn, ghost, Menu → Names, phone portrait and landscape, save and reload: `python3 tests/nameplate-smoke/run.py Shardfall_v0.113.html [chrome] [screenshot-dir]`
 - `tests/controls-smoke/run.py` — v0.82 movement and targeting in Chrome: the one world speed constant (walk 4.1, run 5.3 tiles a second, shared with the online step), sprint drain 5 a second, holding the right mouse button walks toward the pointer (Shift runs, the pointer steers, release stops, no browser menu over the world, no drift on your own feet), keyboard walking, left click still selects, and the red outline on the creature you attack (a selected one keeps its ring only; name height still measured): `python3 tests/controls-smoke/run.py Shardfall_v0.113.html`
 - `tests/gm-smoke/clips.py` — gear graphics beyond idle (Stage 6b) in Chrome: every weapon, armour set, clip, direction and body through the real renderer; art gaps graded against `tests/gm-smoke/clips_baseline.json`: `python3 tests/gm-smoke/clips.py Shardfall_v0.131.html [chrome] [--shots DIR] [--update-baseline]`
-- `tests/craft-ui-smoke/run.py` — the crafting window (CRAFT-14a) in Chrome: desktop two panes, outcome and odds equal to the rules, tool uses, maker's mark, search over the whole catalogue, favourites, Ready, last made, HUD clear, WASD; landscape and upright phones (one pane, Back); Steam Deck with its controller at Handheld and Normal sizes: `python3 tests/craft-ui-smoke/run.py Shardfall_v0.315.html [chrome] [--shots DIR]`
+- `tests/craft-ui-smoke/run.py` — the crafting window (CRAFT-14a) in Chrome: desktop two panes, outcome and odds equal to the rules, tool uses, maker's mark, search over the whole catalogue, favourites, Ready, last made, HUD clear, WASD; landscape and upright phones (one pane, Back); Steam Deck with its controller at Handheld and Normal sizes: `python3 tests/craft-ui-smoke/run.py Shardfall_v0.316.html [chrome] [--shots DIR]`
 - `tests/cargo-smoke/run.py` — QA v0.311 P1 in Chrome at 1280×800 and 844×390 touch: a merged load too heavy to lift comes out of a pack horse, a pack mule and an offline sloop's hold in parts (Take field defaulting to what fits), nonsense and stale amounts move nothing, units conserved and ids distinct after every trip, also after save and reload; then stable and dry-dock; the hold in wt; the helm bar hidden over the open hold on a phone: `python3 tests/cargo-smoke/run.py Shardfall_v0.311.html`
 - `tests/los-smoke/run.py` — line of sight in Chrome through real mouse, touch and key events at desktop and phone sizes: a held spell (at a creature and at the ground), a bow shot, the Attack button's aim assist and the Q target cycle are refused behind a wall and work in the open, with the wall both placed by the test and a real building wall found in the world: `python3 tests/los-smoke/run.py Shardfall_v0.120.html`
 
-## vNEXT — Bank journal rows match what was saved (QA v0.311 P2)
+## v0.316 — Bank journal rows match what was saved (QA v0.311 P2)
 
 - Online, the economy journal row of a bank move now records the units that actually moved, under the source stack's id, with `into` naming the saved stack that holds them (the same id, the stack it merged into, or a part's new id). Before, a part withdrawn was journaled as the remainder left behind, and a stack merged away (the last unit out, one unit back onto a bank stack) was not journaled at all: 6 of the playtest's 16 operations. Items and gold themselves were always right; net gold of a bank move stays zero.
 - Deposit all gold and deposit a worn item are journaled the same way (they recorded no items before).
 - `server/src/world/world.ts` (`bankBefore` / `bankMoved`), `ItemMove.into` in `server/src/world/ledger.ts`. Test: `tests/server/bank-journal.test.ts` (the 16 operations, refusals, a failed write's retry, the same key again and after a restart).
 
-## vNEXT — One crafting window with search, favourites and the outcome side by side (CRAFT-14a)
+## v0.316 — One crafting window with search, favourites and the outcome side by side (CRAFT-14a)
 
 ## v0.314 — Lord Scottish's royal armour, and jewellery on the paper doll
 
