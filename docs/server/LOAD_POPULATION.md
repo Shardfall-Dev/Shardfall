@@ -83,7 +83,8 @@ server's death message for its target) counts as confirmed work, as a dungeon bo
 Gain pace (LV11): the server flags a character that gains skills and stats by use faster than its review limit (`gm/watch.ts`
 `skill_gain`, 300 an hour by default), and the judge fails a run on any flag on an ordinary bot. A bot playing for hours keeps
 under it as a player would by pausing: each working role has a budget of 20 gains that refills 4.5 a minute (so no hour holds
-more than 290); with none left it leaves war mode and rests near its post until one is back (`tally.gains`, `tally.rests`).
+more than 290); with none left it leaves war mode and rests near its post until one is back (`tally.gains`, `tally.rests`). Trade
+pairs wait 65–80 s after each completed trade (about 50 an hour) for the same reason (`trade_churn`, 60 an hour).
 
 New characters are Greenhands (no stealing, no PvP), so thieves, PvP fighters and resurrect bots say the renouncing line twice on
 their first login, as a player would. `LOAD_DEBUG_ROLE=<role>` prints what that role's bots are told (not states or views).

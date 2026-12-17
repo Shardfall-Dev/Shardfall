@@ -29,7 +29,7 @@ import fs = require('node:fs');
 import path = require('node:path');
 import crypto = require('node:crypto');
 import pg = require('pg');
-import { Population, MIX, MIXES, ROLES, REALM, type Role, type Target, type Tally } from './population';
+import { Population, MIX, MIXES, ROLES, REALM, places, type Role, type Target, type Tally } from './population';
 import { auditStart, auditEnd, AUDIT_GOODS, type AuditStart } from './gameplay';
 import { refuseHosted } from './hosted-guard';
 import { judge as judgeWindow, pct, type Sample } from './verdict';
@@ -167,6 +167,7 @@ const judge = (name: string, s0: Sample, s1: Sample, samples: Sample[], before: 
 (async () => {
   const url = process.env.SERVER_URL, local = !!url && ['localhost', '127.0.0.1', '[::1]'].includes(new URL(url).hostname);
   const kind = !url ? 'in-process' : local ? 'external' : 'hosted';
+  places();   // LV11: the bots' places and walking fields (seconds of work) are laid out before an in-process server starts, never on its event loop
   const tg: Target & { close(): Promise<void>; info?: any } = kind === 'hosted' ? await hosted() : kind === 'external' ? await external() : await inProcess();
   log(`target ${tg.base} (${kind}); mode ${O.mode}; seed ${O.seed}; mix ${O.mix || 'default'}${tg.release ? '; release ' + (tg.release.build || '?') + ' rules ' + tg.release.rules.slice(0, 12) : ''}`);
   const fly0 = await flyNow(); if (fly0) log(`fly before: ${JSON.stringify(fly0)}`);

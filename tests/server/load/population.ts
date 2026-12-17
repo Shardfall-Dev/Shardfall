@@ -267,7 +267,7 @@ export class Bot {
      face it mines and the faces it gave up on; since when nothing to fight or tame was in sight, and on which ground; a spell of fighting
      for gold (a trader or mage with nothing left to buy with) */
   pl: Places | null = null; errand: { who: string; at: XY; jobs: Job[]; until: number } | null = null; nextErr = 0; soldAt = 0; restockAt = 0;
-  face: Face | null = null; badFaces = new Set<string>(); gainBudget = GAIN_CAP; gainAt = 0; resting = false; quietSince = 0; ground = 0; huntSpot: XY | null = null; spots: XY[] | null = null; earning = false; earnUntil = 0; post: XY | null = null; heavy = false;
+  face: Face | null = null; badFaces = new Set<string>(); gainBudget = GAIN_CAP; gainAt = 0; resting = false; quietSince = 0; ground = 0; huntSpot: XY | null = null; field: { at: XY | null; f: ReturnType<typeof flowTo> | null } = { at: null, f: null }; spots: XY[] | null = null; earning = false; earnUntil = 0; post: XY | null = null; heavy = false;
   shut = new Set<number>(); doorAt = 0; shelf = new Map<string, { have: number; price: number }>();   // the realm's closed doors (welcome, door messages): a bot opens one in its way, as a player does
   constructor(public i: number, public role: Role, public characterId: string, public cookie: string, public base: string, public r: Rng, public t: Tally,
     public home: { x: number; y: number; face?: { tx: number; ty: number } }) { this.dir = r.next() * Math.PI * 2; }
@@ -340,7 +340,7 @@ export class Bot {
         else if (p.k === 'theft') { if (p.ph === 'done') { this.busy = false; if (p.ok) { this.t.stolen++; this.work().done++; } } else if (p.ph === 'stop') this.busy = false; }
         else if (p.k === 'meditate' && p.ph !== 'begin') this.busy = false;
         else if (p.k === 'spell' && p.ph === 'released') this.work().done++;   // the server let the spell go (reagents and mana taken)
-        else if (p.pvp && this.role === 'pvp') { this.t.pvpBlows++; this.work().done++; }
+        else if (p.pvp && this.role === 'pvp') { this.t.pvpBlows++; this.work().done++; this.aim = Date.now() + 20_000; }
         else if (p.k === 'death' && p.t && p.t === this.target && this.role === 'dungeon') { this.t.dungeonKills++; this.work().done++; this.target = 0; }
         else if (p.k === 'death' && p.t && p.t === this.target && this.role === 'hunter') { this.t.huntKills++; this.work().done++; }   // LV11: the server says its quarry died (as a dungeon bot's); the loot is a second outcome
         else if (p.k === 'ship') { const s = p.nid && this.seen.get(p.nid); if (s && s.ship) { const { k: _k, nid: _n, ...v } = p; Object.assign(s.ship, v); }
@@ -485,7 +485,11 @@ export class Bot {
 
   /* ---------- gameplay roles ---------- */
   /* LV11: a creature it can walk to from its hunting ground (not across water or behind a wall it would press against until it gave up) */
-  private onFoot(s: { x: number; y: number }) { return !this.huntSpot || flowTo(this.pl!.T, this.huntSpot.x, this.huntSpot.y, HUNT_R).dist(s.x, s.y) >= 0; }
+  private onFoot(s: { x: number; y: number }) {
+    if (!this.huntSpot) return true;
+    if (this.field.at !== this.huntSpot) this.field = { at: this.huntSpot, f: flowTo(this.pl!.T, this.huntSpot.x, this.huntSpot.y, HUNT_R) };   // asked for every creature in sight, every beat: kept
+    return this.field.f!.dist(s.x, s.y) >= 0;
+  }
   /* LV11: strayed off its ground's field (wandered or chased out of it): back along the field */
   private strayed(T: Terrain) {
     if (!this.huntSpot || flowTo(T, this.huntSpot.x, this.huntSpot.y, HUNT_R).dist(this.x, this.y) >= 0) return false;
@@ -633,7 +637,7 @@ export class Bot {
       }
       const both = ((mine.items || []).length || mine.gold) && ((theirs.items || []).length || theirs.gold);
       this.acceptAt = both && !mine.ok ? Date.now() + 1800 : 0;
-    } else if (p.k === 'done') { this.t.trades++; this.tradeId = 0; this.offered = false; this.acceptAt = 0; this.nextAct = Date.now() + 10000 + this.r.int(0, 15000); }
+    } else if (p.k === 'done') { this.t.trades++; this.tradeId = 0; this.offered = false; this.acceptAt = 0; this.nextAct = Date.now() + 65_000 + this.r.int(0, 15_000); }   // LV11: under the review limit for trades (gm/watch.ts trade_churn, 60 an hour): about 50 an hour
     else if (p.k === 'closed') { this.tradeId = 0; this.offered = false; this.acceptAt = 0; this.nextAct = Date.now() + 5000; }
   }
   /* resurrect: fight stronger creatures near home with no healing until dead; after the shrine, back to the body and everything off it */
@@ -753,7 +757,7 @@ export class Bot {
     if (this.target && now > this.aim) { this.avoid.set(this.target, now + 60_000); this.target = 0; }   // LV11: not reached or tamed in 25 s: another
     if (!this.target || !this.seen.has(this.target)) { this.target = this.nearest(s => s.kind === 'creature' && !s.owner && TAMABLE.has(String(s.type)) && this.onFoot(s), 25, now); this.aim = now + 25_000; }
     const tg = this.target && this.seen.get(this.target);
-    if (!tg) { if (!this.strayed(T) && !this.goHome(T, 8)) this.wander(T, 25); this.nextGround(now, this.pl!.tames, 6); return; }
+    if (!tg) { if (!this.strayed(T) && !(this.huntSpot ? this.goTo(T, this.huntSpot.x, this.huntSpot.y, 8, HUNT_R) : this.goHome(T, 8))) this.wander(T, 25); this.nextGround(now, this.pl!.tames, 6); return; }   // LV11: back along its field, not into a wall
     this.quietSince = now;
     const d = Math.hypot(tg.x - this.x, tg.y - this.y);
     if (d > 2) { const [x, y] = this.steer(T, tg.x, tg.y, 1.6); this.walk(x, y); return; }
@@ -778,11 +782,12 @@ export class Bot {
       const band = this.pack.find(it => it.itemDef === 'bandage'); if (band) { this.send('item', { op: 'use', item: band.id }); this.t.bandages++; } this.nextHeal = now + 8000;
     }
     if (Math.hypot(this.home.x - this.x, this.home.y - this.y) > 40) { this.target = 0; this.goHome(T, 8); return; }
+    if (this.target && now > this.aim) { this.target = 0; this.war = false; }   // LV11: no blow either way in 20 s: pick again and say war mode again
     let tg = this.target ? this.seen.get(this.target) : undefined;
     if (!tg && this.restockPvp(now)) return;
     if (!tg) {
       this.target = this.nearest(s => s.kind === 'player' && !!s.characterId && !!this.foes && this.foes.has(s.characterId), 30, now); tg = this.target ? this.seen.get(this.target) : undefined;
-      if (tg) { if (!this.war) { this.send('war', { on: true }); this.war = true; } this.send('target', { nid: this.target }); this.t.pvpEngages++; }
+      if (tg) { if (!this.war) { this.send('war', { on: true }); this.war = true; } this.send('target', { nid: this.target }); this.t.pvpEngages++; this.aim = now + 20_000; }
     }
     if (tg) { const [x, y] = this.steer(T, tg.x, tg.y, 1.2); this.walk(x, y); } else if (!this.goHome(T, 6)) this.wander(T, 8);
   }
