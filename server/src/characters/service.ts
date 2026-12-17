@@ -29,7 +29,7 @@ export type Progress = { hp: number; mana: number; ghost: boolean; skills: any; 
 export class Characters {
   /* BW-03: the live banner registry (World.bannerHolds), asked before the saved row, which can lag a moment behind an oath */
   sworn: ((id: string) => boolean) | null = null;
-  constructor(private db: Db, private rules: RulesApi, private purgeDays: number) {}
+  constructor(private db: Db, private rules: RulesApi, private purgeDays: number, private startTown: string | null = 'abeerdoom') {}
   get SF() { return this.rules.SF; }
 
   async realmFor(realmId: string) {
@@ -59,6 +59,8 @@ export class Characters {
      Quota: the account row is locked for the transaction, so parallel requests are counted one at a time.
      Names: unique per realm by name_key (a unique index — the database settles races). */
   async create(accountId: string, realmId: string, payload: unknown, creationKey: string | null): Promise<{ character: any; replayed: boolean; notes?: string[] }> {
+    // every new character starts in Abeerdoom (owner, 2026-12-17): a town the client sends is ignored, whatever it says
+    if (this.startTown && payload && typeof payload === 'object' && !Array.isArray(payload)) payload = Object.assign({}, payload, { town: this.startTown });
     const v = this.rules.validateCreation(payload);
     if (!v.ok) throw Object.assign(fail(400, 'invalid_character', v.errors[0] || 'The character is not valid.'), { details: v.field });
     const built = this.rules.buildCharacter(v.value);
