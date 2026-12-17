@@ -603,6 +603,10 @@ export class Population {
     if (this.ticks % SEEN_EVERY === 1) this.host.activeCreatures(this.realmId, SEEN_RADIUS, c => { c.inView = this.ticks; });   // MP-04-04b: who could be seen
     let active = 0;
     this.host.activeCreatures(this.realmId, ACTIVE_RADIUS, c => {
+      /* the list is gathered before anyone steps: one killed earlier in this tick (bitten by another creature, a camp fight) is skipped,
+         never stepped and never put back on the grid. Put back, it lingered there for good, an undead body that stepped, chased and
+         was seen every tick, one more every few minutes; after hours the creatures' step cost doubled (24 h staging soak, 4.5 h) */
+      if (c.dead) return;
       active++; c.liveTick = this.ticks; c.lone = 0;
       /* MP-04-04b (src/tiers.js tier B): one near a character but out of anyone's sight (beyond SEEN_RADIUS) does not roam: at rest
          it waits as the creatures farther off do, and it notices a character long before that character could reach it; chasing,
@@ -623,6 +627,7 @@ export class Population {
       }
       const still = c.s.x === x0 && c.s.y === y0; if (!still || (this.ticks + c.nid) % 4 === 0) this.separate(c, still ? 4 : 1);   // MP-04-04b: one standing still is pushed apart every fourth tick, four times as far (the same pace, a quarter of the looking)
       c.changed = c.s.x !== x0 || c.s.y !== y0 || c.s.sect !== sect0 || (c.speed === 0) !== (sp0 === 0);
+      if (c.dead) return;   // it died in its own turn (a blow it drew): already off the grid
       if (c.s.x !== x0 || c.s.y !== y0) { c.movedAt = this.t; this.host.place(c); }
     });
     this.mul = 1;

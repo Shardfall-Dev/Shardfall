@@ -487,6 +487,7 @@ export class World {
 
   constructor(public terrain: Terrain | null, opts: { viewRadius?: number; creatures?: CreatureOpts | null; combat?: CombatOpts | null; economy?: EconomyData | null; resources?: ResourceData | null; townsfolk?: TownsfolkData | null } = {}) {
     this.viewRadius = opts.viewRadius || P.VIEW_RADIUS; this.creatureOpts = opts.creatures || null;
+    this.metrics.gauge('world', () => this.sizes());   // soak diagnostics: what the world holds, per sample
     if (opts.economy && opts.combat) this.eco = opts.economy;
     if (opts.resources && opts.combat) this.res = opts.resources;
     if (opts.townsfolk && opts.creatures) this.folkData = opts.townsfolk;
@@ -877,6 +878,25 @@ export class World {
     let row = this.rows.get(o);
     if (row === undefined) { row = [o.nid, r3(o.s.x), r3(o.s.y), o.s.sect ?? 0, r3(o.speed)]; this.rows.set(o, row); }
     return row;
+  }
+  /* soak diagnostics (GET /api/metrics `world`): the size of every collection the world holds, and the counts that live a level down
+     (creatures, ground items, the road's passers-by, aggression records), so a long run shows whatever keeps growing. Read once a
+     sample, never in the tick; an object that is not a Map, Set or array is skipped */
+  sizes(): Record<string, number> {
+    const o: Record<string, number> = {};
+    const add = (obj: any, pre: string) => { if (!obj) return; for (const k of Object.keys(obj)) { const v = obj[k]; const n = v instanceof Map || v instanceof Set ? v.size : Array.isArray(v) ? v.length : -1; if (n > 0) o[pre + k] = (o[pre + k] || 0) + n; } };
+    add(this, '');
+    for (const p of this.populations.values()) add(p, 'pop.');   // a level down: each realm's creatures, townsfolk, road and living world
+    for (const f of this.folk.values()) { add(f, 'folk.'); add(f.roadlife, 'road.'); }
+    if (this.living) add(this.living, 'living.');
+    let creatures = 0, items = 0, road = 0, roadBodies = 0, folk = 0, laws = 0;
+    for (const p of this.populations.values()) creatures += p.creatures.size;
+    for (const r of this.remains.values()) items += r.cont && Array.isArray(r.cont.items) ? r.cont.items.length : 0;
+    for (const f of this.folk.values()) { folk += (f as any).list ? (f as any).list.length : 0; const RL = f.roadlife; if (RL) { road += RL.enc.length; for (const E of RL.enc as any[]) roadBodies += E.members ? E.members.length : 0; } }
+    for (const L of this.laws.values()) { try { laws += (L as any).records().length; } catch { /* */ } }
+    let gridDead = 0; for (const g of this.grid.values()) for (const b of g) if (b.kind === 'creature' && (b as Creature).dead) gridDead++;   // must stay 0 (a dead creature left on the grid is stepped for ever)
+    Object.assign(o, { 'creatures*': creatures, 'creaturesActive*': this.stats.creaturesActive, 'groundItems*': items, 'roadEncounters*': road, 'roadBodies*': roadBodies, 'folk*': folk, 'lawRecords*': laws, 'gridDead*': gridDead });
+    return o;
   }
   get now() { return this.tick * MV.STEP; }
   get combatOn() { return !!this.SF; }
