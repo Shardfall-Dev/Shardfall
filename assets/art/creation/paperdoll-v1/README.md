@@ -13,7 +13,7 @@ Owner approval: up to 60 credits (thread decision, 2026-11-29). Spent about 19.
 
 ## Gear layers (in-game paper doll, 2026-12-16)
 
-Owner approval: "Yes, full set (~30 credits)" (thread decision card, 2026-12-16), weapons accepted too. Spent about 32 on armour and about 21 on held weapons (about 53 in all).
+Owner approval: "Yes, full set (~30 credits)" (thread decision card, 2026-12-16), weapons accepted too. Spent about 32 on armour and about 28 on held weapons (about 60 in all).
 
 | Step | Tool | Credits | Notes |
 |---|---|---|---|
@@ -22,6 +22,6 @@ Owner approval: "Yes, full set (~30 credits)" (thread decision card, 2026-12-16)
 | Suit redos | mask moved below the chin (a second head was painted) | 3 | m leather, m studded, f bone |
 | Helmets | `editImage`, `masks/mask_head_<m|f>.png`, 10 per body | 10 | `gear/<m|f>-helm-<model>.webp` |
 | Shields | `editImage`, `masks/mask_shield_<m|f>.png`, 4 per body | 4 | `gear/<m|f>-shield-<model>.webp` |
-| Held weapons | `editImage`, `masks/mask_weapon_<m|f>.png`: the right fist closed round a weapon, 12 families per body (the owner: weapons not held properly, "yeah use it") | 21 | `gear/<m|f>-weapon-<family>.webp`; 42 results with retries (small weapons kept coming back zoomed in). No dagger came out at the figure's scale after three tries: the dagger layer is the sword's with the blade shortened. `gear/fists.json` marks each fist so it takes the skin tone or the glove colour |
+| Held weapons | `editImage`, `masks/mask_weapon_<m|f>.png`: the right fist closed round a weapon, 12 families per body (the owner: weapons not held properly, "yeah use it") | 28 | `gear/<m|f>-weapon-<family>.webp`; 56 results with retries (small weapons kept coming back zoomed in, and some raised the arm, which doubled it over arm armour). No dagger, bow or crossbow came out at the figure's scale: the dagger is the sword's layer with the blade shortened; bows and crossbows (and the female mace) are the gear art held in the sword painting's fist (`weapon_grip`); the female staff is her spear without its head. `gear/fists.json` marks each fist so it takes the skin tone or the glove colour |
 
 Rebuild: `python3 tools/art-pipeline/build_paperdoll_gear.py --embed` (writes `gear-pack/` and `src/paperdoll-art.js`). Not painted yet: robes, cloaks, tabards, aprons, jewellery.

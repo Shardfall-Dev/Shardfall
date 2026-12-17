@@ -76,6 +76,8 @@ def changed(body, name, base_rgb, F, region, whole):
     fg = np.array(fl) != 128
     fg = np.array(Image.fromarray((fg * 255).astype(np.uint8)).filter(ImageFilter.MedianFilter(5))) > 127
     d = np.abs(v - base_rgb).sum(2)
+    if whole is True:   # inside the body a suit is always suit: dark leather that matches the backdrop must not read as a gap (it showed see-through)
+        fg = fg | (np.array(Image.fromarray((F['a'] * 255).astype(np.uint8)).filter(ImageFilter.MinFilter(9))) > 127)
     # a suit replaces the whole body under its mask (its own trousers and boots included, even where they look like the base's);
     # a helmet or shield is only what the edit changed. Bare skin the edit left alone stays the base's, so the skin tone applies.
     weapon = whole == 'weapon'; whole = whole is True
@@ -88,6 +90,8 @@ def changed(body, name, base_rgb, F, region, whole):
         r, g, b = v[..., 0], v[..., 1], v[..., 2]; mx = v.max(2); sat = (mx - v.min(2)) / np.maximum(mx, 1)
         paint &= ~((r > g) & (g > b) & (sat > .22) & (sat < .62) & (mx > 95) & (r - b > 45) & (F['skin'] > .3))
     paint = ccpd.close(paint, 5)
+    if not weapon and not whole:   # a shield or helmet painted close to the linen under it: fill its enclosed holes over the body
+        paint = paint | (fill_holes(paint) & region & (F['a'] | ('shield' in name)))   # a shield's own outline closes its holes (its grey paint matched the backdrop)
     paint = np.array(Image.fromarray((paint * 255).astype(np.uint8)).filter(ImageFilter.MinFilter(3)).filter(ImageFilter.MaxFilter(3))) > 127   # drop specks
     a = np.array(Image.fromarray((paint * 255).astype(np.uint8)).filter(ImageFilter.GaussianBlur(.9))).astype(np.float32) / 255 * fg
     erase = F['a'] & ~fg & region   # the base figure showed here, the edit shows background: hide the base
@@ -95,6 +99,14 @@ def changed(body, name, base_rgb, F, region, whole):
     if weapon:   # backdrop shut in between the haft, a raised arm and the body is backdrop too (the flood fill cannot reach it)
         fg = fg & ~((near > 0) & region & (d > 36))
     return (v, a, erase, fg) if weapon else (v, a, erase)
+
+
+def fill_holes(m):
+    """the pixels enclosed by m (not reachable from the frame's edge without crossing it)"""
+    im = Image.fromarray(np.where(m, 0, 255).astype(np.uint8)).copy(); h, w = m.shape
+    for seed in [(0, 0), (w - 1, 0), (0, h - 1), (w - 1, h - 1)]:
+        if im.getpixel(seed) == 255: ImageDraw.floodfill(im, seed, 128)
+    return np.array(im) == 255
 
 
 def skin_ref_of(F, base_rgb):
@@ -118,6 +130,23 @@ def shorten(e, cut, k):
     for m in ('skin', 'cloth'):
         if m in e: o[m] = base64.b64encode(ccpd.png(sq(e[m], 'L').point(lambda v: 255 if v > 127 else 0).convert('1'))).decode()
     return o
+
+
+def grip_only(e, fx, fy, r):
+    """a copy of weapon layer e keeping only the fist (and the arm it hangs from): pixels within r of the fist, or skin or sleeve"""
+    im = Image.open(io.BytesIO(base64.b64decode(e['img']))).convert('RGBA'); a = np.array(im); h, w = a.shape[:2]
+    Y, X = np.mgrid[0:h, 0:w]; keep = (Y + e['y'] - fy) ** 2 + (X + e['x'] - fx) ** 2 < r * r
+    for m in ('skin', 'cloth'):
+        if m in e: keep |= np.array(Image.open(io.BytesIO(base64.b64decode(e[m]))).convert('L')) > 127
+    keep |= (Y + e['y']) > fy - r * .2   # nothing of the blade below the fist either (the pommel goes with the hand)
+    keep &= ~((Y + e['y']) > fy + r * .9)
+    a[..., 3] = np.where(keep, a[..., 3], 0); o = dict(e); o['img'] = base64.b64encode(webp(Image.fromarray(a, 'RGBA'))).decode(); return o
+
+
+def behead(e, k):
+    """a copy of layer e without its top k of rows (a spear's head), the shaft's end rounded off by a dark cap"""
+    im = Image.open(io.BytesIO(base64.b64decode(e['img']))).convert('RGBA'); a = np.array(im); c = int(a.shape[0] * k); a[:c, :, 3] = 0
+    o = dict(e); o['img'] = base64.b64encode(webp(Image.fromarray(a, 'RGBA'))).decode(); return o
 
 
 def pack_layer(v, a, erase, box, sel):
@@ -163,12 +192,12 @@ def main():
                 # the old open hand goes: anything in the hand band the edit turned to background (a worn glove's edge included)
                 hh, top = F['h'], F['top']; Y = np.mgrid[0:a.shape[0], 0:a.shape[1]][0]; band = ((Y - top) / hh >= .42) & ((Y - top) / hh < .7)
                 grow = np.array(Image.fromarray((F['a'] * 255).astype(np.uint8)).filter(ImageFilter.MaxFilter(13))) > 127
-                er = er | (region & grow & ~fgn)   # also the whole old arm where the edit moved it (an arm piece drawn there goes too)
+                er = er | (region & (grow | band) & ~fgn)   # also the whole old arm where the edit moved it (an arm piece drawn there goes too)
                 e, im = pack_layer(v, a, er, box, np.ones(a.shape, bool))
                 if e:   # skin pixels (the fist): the game gives them the character's tone, or a worn glove's colour
                     fx, fy = FISTS[body][model]; cx2, cy = box[0] + fx / sx, box[1] + fy / sy   # the fist, marked by hand in gear/fists.json
                     Y, X = np.mgrid[0:a.shape[0], 0:a.shape[1]]
-                    sk = skin_like(v, skin_ref, .035) & (a > .3) & ((Y - cy) ** 2 + (X - cx2) ** 2 < (.045 * F['h']) ** 2)
+                    sk = skin_like(v, skin_ref, .05) & (a > .3) & ((Y - cy) ** 2 + (X - cx2) ** 2 < (.045 * F['h']) ** 2)
                     r_, g_, b_ = v[..., 0], v[..., 1], v[..., 2]; mx_ = v.max(2); sat_ = (mx_ - v.min(2)) / np.maximum(mx_, 1)
                     cloth = (.299 * r_ + .587 * g_ + .114 * b_ > 70) & (sat_ > .09) & (sat_ < .42) & (a > .3) & ~sk & ~skin_like(v, skin_ref, .03) & (X > cx2 - .01 * F['h']) & ((Y - cy) ** 2 + (X - cx2) ** 2 < (.16 * F['h']) ** 2)
                     cm = np.array(Image.fromarray((cloth * 255).astype(np.uint8)).crop(box).resize((W, H), Image.BILINEAR)) > 100   # the moved sleeve: tunic colour or the arm piece's
@@ -176,8 +205,12 @@ def main():
                     skm = np.array(Image.fromarray((sk * 255).astype(np.uint8)).crop(box).resize((W, H), Image.BILINEAR)) > 100
                     e['skin'] = base64.b64encode(ccpd.png(Image.fromarray((skm * 255).astype(np.uint8)).crop((e['x'], e['y'], e['x'] + e['w'], e['y'] + e['h'])).convert('1'))).decode()
                     L[kind + '_' + model] = e; im.save(os.path.join(OUT, f'{body}-{kind}_{model}.webp'))
-                    if model == 'sword':   # no edit painted a dagger at the figure's scale: it is the sword with its blade shortened to 45%
-                        L['weapon_dagger'] = shorten(e, FISTS[body]['sword'][1] - e['y'] - 12, .45)
+                    e['fist'] = [fx, fy]
+                    if body == 'f' and model == 'spear':   # every female staff painting raised the arm: her staff is the spear's shaft without its head
+                        L['weapon_staff'] = behead(e, .13)
+                    if model == 'sword':   # no edit painted a dagger (or a bow or crossbow) at the figure's scale: the dagger is the sword with its
+                        L['weapon_dagger'] = shorten(e, FISTS[body]['sword'][1] - e['y'] - 12, .45)   # blade shortened to 45%; 'grip' is its fist
+                        L['weapon_grip'] = grip_only(e, fx, fy, .05 * F['h'] * sx)   # alone, drawn over a bow or crossbow from the gear art
             elif kind in ('helm', 'shield'):
                 region = np.array(Image.open(os.path.join(PD, 'masks', f'mask_{"head" if kind == "helm" else "shield"}_{body}.png')).convert('L')) > 127
                 v, a, er = changed(body, name, base_rgb, F, region, False)
