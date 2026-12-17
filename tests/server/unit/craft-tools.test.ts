@@ -55,9 +55,9 @@ test('legacy tools: no refill, fine tools read 300, buy-back by uses / maxu (CR-
   const fresh = { id: 'pickaxe', qty: 1 }; assert.equal(SF.toolUses(fresh), 100);
   const oldFine = { id: 'tongs', qty: 1, uses: 300, fine: 1 }; assert.equal(SF.toolMaxUses(oldFine), 300); assert.equal(SF.toolUses(oldFine), 300);
   const odd = { id: 'tongs', qty: 1, uses: 140 }; assert.equal(SF.toolMaxUses(odd), 140, 'more uses than the default never shrink or grow');
-  const list = Math.floor(SF.PRICES.tongs * .4);
+  const list = Math.floor(SF.basePrice('tongs') * .4);   // CRAFT-16a: shops pay from the hand price
   assert.equal(SF.sellPrice(oldFine), list, 'a full fine tool sells as one tool, not three');
-  assert.equal(SF.sellPrice({ id: 'tongs', qty: 1, uses: 150, maxu: 300, fine: 1 }), Math.max(1, Math.floor(SF.PRICES.tongs * .4 * .5)));
+  assert.equal(SF.sellPrice({ id: 'tongs', qty: 1, uses: 150, maxu: 300, fine: 1 }), Math.max(1, Math.floor(SF.basePrice('tongs') * .4 * .5)));
   // spending: one use, breaks at 0, never raised
   const pack = SF.newContainer('pack', 'c1'); const t = SF.newItem('pickaxe', 1, { uses: 2, maxu: 200, material: 'valorite' }); SF.addItem(pack, t);
   assert.equal(SF.spendTool(pack, t), false); assert.equal(t.uses, 1); assert.equal(SF.spendTool(pack, t), true); assert.equal(pack.items.length, 0);

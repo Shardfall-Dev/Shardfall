@@ -23,7 +23,7 @@ standfirst: Tier 1. A drowned salvage ruin of brine and rust on the harbour shor
 
 A drowned salvage ruin, brine and rust, on the harbour shore south-west of Abeerdoom's West Gate. Three levels: the upper vault,
 the drowned nave, the bell chamber. The **Bellkeeper** waits at the bottom. Drowned skeletons walk out of the cemetery earth and
-the lower stairs. It is the first and the easiest of the six, and it is still full loot. *(row E2)*
+the lower stairs. It is the first and the easiest of the six, and it is still full loot.
 
 ## What the fishers say
 
@@ -45,12 +45,12 @@ keeps, nobody who knows has come back to say.
 
 :::aside
 **Box. The Sunken Bell.** Tier 1, three levels. Mining veins on each level, better ore deeper. Nothing here will tell you how to
-beat the Bellkeeper. *(rows E2, B3)*
+beat the Bellkeeper.
 :::
 
 ## What is playable
 
-| | Single-player | Online | Rows |
-| --- | --- | --- | --- |
-| The dungeon, its levels and its boss | **Playable** | **Online · verified** | E2 |
-| Mining veins | **Playable** | **Online · verified** | B3 |
+| | Single-player | Online |
+| --- | --- | --- |
+| The dungeon, its levels and its boss | **Playable** | **Online · verified** |
+| Mining veins | **Playable** | **Online · verified** |

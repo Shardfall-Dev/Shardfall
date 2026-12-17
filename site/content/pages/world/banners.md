@@ -81,15 +81,15 @@ the law does. Members of both sides can be criminals.
 :::aside
 **Box. The banner war.** Two sworn sides, online only. The standards of four towns, Mynoc, Vespar, Brackenwold and Moonglen, may
 be stolen and turned. A side that holds a town names its sheriff and steward and may set a tax on its shopkeepers. Abeerdoom has
-no standard. Enemies are lawful targets for each other. The rules, ranks and war marks are written up in the wiki. *(row D6)*
+no standard. Enemies are lawful targets for each other. The rules, ranks and war marks are written up in the wiki.
 :::
 
 ## What is playable
 
-| | Single-player | Online | Rows |
-| --- | --- | --- | --- |
-| The banner war: banner stones, standards, ranks, war marks | — | **Online · verified** | D6 |
-| Guilds, which may swear together and war on one another | — | **Online · verified** | D8 |
-| Notoriety, which both sides remain subject to | **Playable** | **Online · verified** | D1 |
+| | Single-player | Online |
+| --- | --- | --- |
+| The banner war: banner stones, standards, ranks, war marks | — | **Online · verified** |
+| Guilds, which may swear together and war on one another | — | **Online · verified** |
+| Notoriety, which both sides remain subject to | **Playable** | **Online · verified** |
 
 *"Online · verified" means the server code and its tests are finished. A public realm opens in December 2026.*

@@ -1,0 +1,131 @@
+# Launch PL-04 / gate G6: the 24-hour soak on the hosted STAGING realm. A GitHub job lasts at most 6 h, so the bots play in
+# segments of load-staging.yml (soak mode, at most 5 h each) back to back while the realm itself keeps running the whole day:
+# the per-address caps are raised once by the first segment and put back by the last job, so the Machine restarts only then.
+# Optionally the Machine is resized for the run (the owner approves the cost first) and put back to its old size at the end,
+# even after a failure or a cancel. A last job joins the segments' reports into one 24 h verdict (aggregates only, in the log).
+# Don't deploy staging while this runs: a deploy restarts the realm and resets its size.
+name: Soak staging 24 h (PL-04)
+
+on:
+  workflow_dispatch:
+    inputs:
+      bots:
+        description: 'bots for the whole soak (beta size 50)'
+        default: '50'
+      segment_hours:
+        description: 'hours per segment, 5 segments (5,5,5,5,4 = 24 h; for a dry run try 0.25 → 1.25 h)'
+        default: '5'
+      last_segment_hours:
+        default: '4'
+      resize:
+        description: 'run on performance-1x 2 GB (owner OK for the cost: about $0.05/h)'
+        type: boolean
+        default: false
+      mix:
+        default: launch
+      seed:
+        default: '1'
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: load-staging
+  cancel-in-progress: false
+
+jobs:
+  size-up:
+    if: inputs.resize
+    uses: ./.github/workflows/staging-size.yml
+    with: { size: 'performance-1x 2048' }
+    secrets: inherit
+  s1:
+    needs: size-up
+    if: ${{ !cancelled() && (needs.size-up.result == 'success' || needs.size-up.result == 'skipped') }}
+    uses: ./.github/workflows/load-staging.yml
+    with: { mode: soak, bots: '${{ inputs.bots }}', hours: '${{ inputs.segment_hours }}', mix: '${{ inputs.mix }}', seed: '${{ inputs.seed }}', large: true, tag: s1, restore_caps: false }
+    secrets: inherit
+  s2:
+    needs: s1
+    if: ${{ !cancelled() && needs.s1.result != 'skipped' }}
+    uses: ./.github/workflows/load-staging.yml
+    with: { mode: soak, bots: '${{ inputs.bots }}', hours: '${{ inputs.segment_hours }}', mix: '${{ inputs.mix }}', seed: '${{ inputs.seed }}', large: true, tag: s2, restore_caps: false }
+    secrets: inherit
+  s3:
+    needs: s2
+    if: ${{ !cancelled() && needs.s2.result != 'skipped' }}
+    uses: ./.github/workflows/load-staging.yml
+    with: { mode: soak, bots: '${{ inputs.bots }}', hours: '${{ inputs.segment_hours }}', mix: '${{ inputs.mix }}', seed: '${{ inputs.seed }}', large: true, tag: s3, restore_caps: false }
+    secrets: inherit
+  s4:
+    needs: s3
+    if: ${{ !cancelled() && needs.s3.result != 'skipped' }}
+    uses: ./.github/workflows/load-staging.yml
+    with: { mode: soak, bots: '${{ inputs.bots }}', hours: '${{ inputs.segment_hours }}', mix: '${{ inputs.mix }}', seed: '${{ inputs.seed }}', large: true, tag: s4, restore_caps: false }
+    secrets: inherit
+  s5:
+    needs: s4
+    if: ${{ !cancelled() && needs.s4.result != 'skipped' }}
+    uses: ./.github/workflows/load-staging.yml
+    with: { mode: soak, bots: '${{ inputs.bots }}', hours: '${{ inputs.last_segment_hours }}', mix: '${{ inputs.mix }}', seed: '${{ inputs.seed }}', large: true, tag: s5, restore_caps: false }
+    secrets: inherit
+
+  verdict:
+    needs: [s1, s2, s3, s4, s5]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: load-staging-${{ github.run_id }}-s*
+          path: reports
+      - name: Join the segments (24 h verdict)
+        shell: bash   # -eo pipefail: the joiner's exit 1 (FAIL) turns the job red through the tee
+        env:
+          JOIN_BOTS: ${{ inputs.bots }}
+          JOIN_SEGMENTS: '5'
+          SEG_H: ${{ inputs.segment_hours }}
+          LAST_H: ${{ inputs.last_segment_hours }}
+        run: |
+          # every steady bot on and the realm healthy for the whole plan but half an hour (23.5 h of 5,5,5,5,4)
+          export JOIN_MIN_HOURS=$(awk -v s="$SEG_H" -v l="$LAST_H" 'BEGIN { m = 4 * s + l - 0.5; print (m > 0 ? m : (4 * s + l) * 0.9) }')
+          node tests/server/load/soak-join.js reports | tee -a "$GITHUB_STEP_SUMMARY"
+
+  put-back:
+    needs: [size-up, s1, s5, verdict]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment: staging
+    env:
+      FLY_APP: ${{ vars.FLY_APP || 'anniabreen-test' }}
+      RAISED: ${{ needs.s1.outputs.caps_raised }}
+      OLD_WS: ${{ needs.s1.outputs.old_ws_max_per_ip }}
+      OLD_RL: ${{ needs.s1.outputs.old_rate_limit }}
+      BEFORE: ${{ needs.size-up.outputs.before }}
+    steps:
+      - uses: superfly/flyctl-actions/setup-flyctl@master
+      - name: Per-address caps back (one restart)
+        if: env.RAISED != ''
+        env:
+          FLY_API_TOKEN: ${{ secrets.FLY_API_TOKEN }}
+        run: |
+          set -u; restore=(); unset_=()
+          for kv in $RAISED; do k=${kv%%=*}; old=""; [ "$k" = WS_MAX_PER_IP ] && old="$OLD_WS"; [ "$k" = RATE_LIMIT_PER_MINUTE ] && old="$OLD_RL"
+            if [ -n "$old" ]; then restore+=("$k=$old"); else unset_+=("$k"); fi; done
+          [ ${#restore[@]} -eq 0 ] || flyctl secrets set -a "$FLY_APP" "${restore[@]}"
+          [ ${#unset_[@]} -eq 0 ] || flyctl secrets unset -a "$FLY_APP" "${unset_[@]}"
+          echo "caps back: ${restore[*]:-} ${unset_[*]:+unset ${unset_[*]}}"
+      - name: Machine size back
+        if: env.BEFORE != '' && env.BEFORE != 'performance-1x 2048'
+        env:
+          FLY_API_TOKEN: ${{ secrets.FLY_API_TOKEN }}
+        run: |
+          set -euo pipefail
+          id=$(flyctl machine list -a "$FLY_APP" --json | jq -r '.[0].id')
+          flyctl machine update "$id" -a "$FLY_APP" --vm-size "${BEFORE% *}" --vm-memory "${BEFORE#* }" --yes
+          for i in $(seq 1 60); do s=$(curl -s -o /dev/null -w '%{http_code}' "https://$FLY_APP.fly.dev/api/health" || true); [ "$s" = 200 ] && break; sleep 5; done
+          flyctl machine list -a "$FLY_APP" --json | jq -r '.[0].config.guest | "now: \(.cpu_kind) \(.cpus)x \(.memory_mb) MB"'; echo "health $s"

@@ -9,6 +9,8 @@
      node tools/crafting/registry.js            write docs/crafting/manifests/*.json and print the summary
      node tools/crafting/registry.js --check    exit 1 if the committed manifests differ from the rules (no writes)
      node tools/crafting/registry.js --progress also run the seeded GM progression runs (5 seeds per crafting skill, ~1 min)
+     node tools/crafting/registry.js --gate     exit 1 if a crafted good breaks the CRAFT-16a price rules (docs/design/PLAYER_ECONOMY_ARCHITECTURE.md
+                                                section 6): a shop pays more for it than its expected input cost at GM, or an NPC sells it under that cost
    Prices: the cost of an input is its NPC list price (SF.PRICES), the same yardstick the independent audit used. That is a
    proxy, not a market price; docs/audits/CRAFTING_ECONOMY_AUDIT.md says what it does and does not show. */
 const fs = require('fs'), path = require('path');
@@ -78,6 +80,7 @@ for (const r of SF.RECIPES) {
     qualityEffects: p.quality ? { durMul: SF.EQ.QUALITY.exceptional.dur, protMul: SF.EQ.QUALITY.exceptional.prot, valMul: SF.EQ.QUALITY.exceptional.val, omaxNormal: sample.omax, omaxExceptional: sampleX && sampleX.omax } : null,
     makersMark: !!(sampleX && sampleX.maker), creatorRecorded: !!sample.creatorId, stack: !!d.stack,
     npcSoldBy: soldBy[r.out] || (furnShop.has(r.out) ? ['furniture keeper'] : []), npcPrice: unit, npcBuyback: buyback, trade: !!d.trade, nosell: !!d.nosell,
+    basePrice: SF.BASE_PRICES[r.out] !== undefined ? SF.BASE_PRICES[r.out] : null, buybackCap: SF.BUYBACK_CAP[r.out] !== undefined ? SF.BUYBACK_CAP[r.out] : null,
     insc: r.insc || null, online: true, offline: true,
     costs: { inputsAtList: r2(inCost), expectedPerSuccessGM: r2(expCost), listValueOfOutput: unit !== null ? unit * outQty : null, buybackOfOutput: buyback,
       costOverList: unit ? r2(expCost / (unit * outQty)) : null, buybackMargin: buyback !== null ? r2(buyback - expCost) : null },
@@ -168,7 +171,21 @@ const summary = { recipes: recipes.length, baseRecipes: new Set(recipes.map(r =>
   positiveBuyback: recipes.filter(r => r.costs.buybackMargin !== null && r.costs.buybackMargin > 0).length,
   untested: recipes.filter(r => !r.tested).length,
   noRouteItems: items.filter(i => i.acquisition[0] === 'unobtainable-or-unlisted').map(i => i.id) };
+/* CRAFT-16a price rules: the most a shop can pay for one unit (exceptional, the highest buy-back premium, the curve's top and the
+   richest town factor, then the cap) never reaches the expected input cost at GM; every crafted good an NPC sells has a list price at
+   or above it, both against the good's cheapest recipe (SF.REF_COST). A good no shop buys (cap 0) passes, and so does the least payment, one coin,
+   for a good that costs at least SF.REF.coinFloor to make (under that no shop buys it). */
+const gate = [];
+for (const r of recipes) {
+  if (!r.trade || r.nosell || r.npcPrice === null) continue;
+  const unit = SF.REF_COST[r.out] ? SF.REF_COST[r.out].gm : r.costs.expectedPerSuccessGM / r.qty, top = r.buybackCap === 0 ? 0 : SF.capBuyback(r.out, Math.ceil((r.npcBuyback / r.qty) * SF.GEAR_SELL.cap * SIM.MKT_CFG.hi * 1.25));
+  if (top > unit && !(top === 1 && unit >= SF.REF.coinFloor)) gate.push(`${r.id}: a shop can pay ${top} for what costs ${r2(unit)} at GM`);
+  if (r.npcSoldBy.length && r.npcSoldBy[0] !== 'furniture keeper' && r.npcPrice < unit) gate.push(`${r.id}: NPCs sell it at ${r.npcPrice}, under its ${r2(unit)} input cost at GM`);
+}
+summary.priceGate = gate.length; summary.raisedToReference = Object.keys(SF.BASE_PRICES).filter(id => SF.PRICES[id] !== SF.BASE_PRICES[id] && SF.ITEMS[id]).length;
+summary.npcPlayerOnly = Object.keys(SF.ITEMS).filter(id => SF.npcPlayerOnly(id)).length; summary.noShopBuys = Object.keys(SF.BUYBACK_CAP).filter(id => SF.BUYBACK_CAP[id] === 0).sort();
 files['summary.json'] = { note: 'Generated.', summary };
+if (args.has('--gate')) { for (const g of gate) console.error('FAIL ' + g); if (gate.length) process.exit(1); console.log('ok   CRAFT-16a price rules: no shop buy-back over GM input cost, no NPC sale under it'); if (!args.has('--check')) process.exit(0); }
 if (args.has('--progress')) files['progression.json'] = progression();
 if (args.has('--check')) {
   let bad = 0; for (const [f, v] of Object.entries(files)) { if (f === 'progression.json') continue; const p = path.join(OUT, f); const now = JSON.stringify(v, null, 1) + '\n'; if (!fs.existsSync(p) || fs.readFileSync(p, 'utf8') !== now) { console.error('stale: ' + f); bad++; } }

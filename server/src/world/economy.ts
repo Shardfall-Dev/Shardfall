@@ -66,12 +66,12 @@ export function stockOf(SF: any, eco: EconomyData, post: Post, market?: Market |
 /* tf (SBX-5, shared/towntrade.js): the keeper's town's factor for this good, in the rate itself before SF.sellPrice rounds (as the
    offline src/market.js mktSellPrice), so cheap raw goods still show the gap */
 export function sellPrice(SF: any, eco: EconomyData, it: any, mul = 1, tf = 1): number | null {
-  const d = SF.ITEMS[it.id]; if (!d || !d.trade || d.nosell || d.deed || it.id === 'gold' || it.starter) return null;   // nosell: a bank note (UOR-1a) is cashed at a bank, never sold; MP-08h-02: no shop buys a house deed (the architect's buy-back is MP-08h-06)
+  const d = SF.ITEMS[it.id]; if (!d || !d.trade || d.nosell || d.deed || it.id === 'gold' || it.starter || !SF.npcBuys(it.id)) return null;   // CRAFT-16a: a good worth under a coin to make is not bought   // nosell: a bank note (UOR-1a) is cashed at a bank, never sold; MP-08h-02: no shop buys a house deed (the architect's buy-back is MP-08h-06)
   /* MP-06-01: SF.sellPrice is the game's own buy-back: 40 % of the price (a work tool by its uses left), and for gear the owner's
      modest premium for material and quality (SF.GEAR_SELL, at most ×2) reduced by wear (src/equipment.js). The server's price
      list is the build's (tested), so the rule reads SF.PRICES. */
   void eco; const base = SF.sellPrice(it, ECONOMY.sellRate * (tf > 0 ? tf : 1));
-  return mul === 1 ? base : Math.max(1, Math.floor(base * mul));
+  return SF.capBuyback(it.id, mul === 1 ? base : Math.max(1, Math.floor(base * mul)), it);   // CRAFT-16a: never over the good's buy-back cap, after the curve
 }
 /* the sale prices of everything in the backpack a shop would buy, by server id */
 export function offersFor(SF: any, eco: EconomyData, ch: any, mul?: (id: string) => number, post?: Post, tf?: (id: string) => number, cargo?: (id: string) => number | null): Record<string, number> {
@@ -125,7 +125,7 @@ export function train(SF: any, ch: any, post: Post, k: string, upTo?: number): R
    the buyer paid of the shop's own price */
 export function buy(SF: any, eco: EconomyData, ch: any, post: Post, id: string, n: number, purse?: Purse, market?: Market | null, tax?: { pct: number; canFund: (g: number) => boolean }): Result {
   if (post.kind !== 'shop') return { ok: false, reason: 'This keeper sells nothing.' };
-  if (!((eco.shops[post.role] || []).includes(id) || TT.cargoFor(post.town, post.role).includes(id)) || !SF.ITEMS[id] || eco.prices[id] === undefined) return { ok: false, reason: 'That is not for sale here.' };   // a trade good only at its home keeper
+  if (!((eco.shops[post.role] || []).includes(id) || TT.cargoFor(post.town, post.role).includes(id)) || !SF.ITEMS[id] || eco.prices[id] === undefined || SF.npcPlayerOnly(id)) return { ok: false, reason: 'That is not for sale here.' };   // a trade good only at its home keeper; CRAFT-16a: never a player-only good
   if (!SF.validQty(n) || n > ECONOMY.maxBuy) return { ok: false, reason: 'That is not for sale here.' };
   const gear = isGearLike(SF, id); if ((gear || !SF.ITEMS[id].stack) && n !== 1) return { ok: false, reason: 'Buy that one at a time.' };
   const gold = SF.count(ch.pack, 'gold'), m = market ? market.buy(post, id, n, gold) : null;
@@ -134,7 +134,7 @@ export function buy(SF: any, eco: EconomyData, ch: any, post: Post, id: string, 
   let t = tax && tax.pct ? BN.taxOn(base, tax.pct) : 0; if (t < 0 && !tax!.canFund(-t)) t = 0;
   const price = base + t;
   if (gold < price) { undo(); return { ok: false, reason: 'Not enough gold.' }; }
-  const it = gear ? SF.EQ.make(id, { origin: 'npc' }) : SF.newItem(id, n, SF.ITEMS[id].stack ? null : { cond: 100 });
+  const it = SF.shopItem(id, n);   // CRAFT-16a (src/pricing.js): shop gear and work tools are Poor and shop-made, as offline
   const r = SF.addItem(ch.pack, it, SF.EQ.capFor(ch)); if (!r.ok) { undo(); return { ok: false, reason: cap1(r) }; }   // the shelf keeps what the pack refused
   if (!SF.removeQty(ch.pack, 'gold', price)) { SF.removeQty(ch.pack, id, n); undo(); return { ok: false, reason: 'Not enough gold.' }; }   // cannot happen after the count; never leaves goods unpaid
   if (purse) purse.g = Math.min(PURSES.cap, purse.g + Math.min(base, price));   // D-03: the price goes into the keeper's purse, up to its cap (the rest leaves the economy); BW-07: never the tax
@@ -181,30 +181,37 @@ export function sell(SF: any, eco: EconomyData, ch: any, post: Post, it: any, qt
   const back = deedBack(SF, post, it);   // MP-08h-06: the architect's buy-back of a deed, outside the purse and the market
   if (back !== null) {
     if (qty !== undefined && qty !== 1) return { ok: false, reason: 'Deeds are sold one at a time.' };
+    const heavy = SF.EQ.payRefused(ch, it, 1, back); if (heavy) return { ok: false, reason: heavy };   // QA 12-17 F3 ('refuse' policy only)
     ch.pack.items.splice(ch.pack.items.indexOf(it), 1); ch.pack.ver++;
-    SF.addItem(ch.pack, SF.newItem('gold', back));
-    return { ok: true, gold: back, note: 'The architect buys the deed back for ' + back.toLocaleString('en-GB') + ' gold.' };
+    const paid = SF.EQ.payGold(ch, back);   // never past the carrying limit: the overflow goes to the bank (SF.PAYOUT_OVERFLOW)
+    return { ok: true, gold: back, note: payNote(SF, paid, 'The architect buys the deed back for ' + back.toLocaleString('en-GB') + ' gold.') };
   }
   /* a trade good in a town that wants it: unit by unit at the town's demand, out of the purse, and the town wants the next one less */
   if (market && market.want(post, it.id) > 0 && SF.ITEMS[it.id] && SF.ITEMS[it.id].trade) {
     const n = qty === undefined ? 1 : qty; if (!SF.validQty(n) || n > it.qty) return { ok: false, reason: 'You do not have that many.' };
     const q = market.cargoQuote(post, it.id, n, purse ? purse.g : undefined); if (q.qty < 1) return { ok: false, reason: SHORT_PURSE };
+    const heavy = SF.EQ.payRefused(ch, it, q.qty, q.gold); if (heavy) return { ok: false, reason: heavy };   // QA 12-17 F3: before anything moves
     if (purse) purse.g = Math.max(0, purse.g - q.gold);
     market.cargoSold(post, it.id, q.qty);
     it.qty -= q.qty; if (it.qty <= 0) ch.pack.items.splice(ch.pack.items.indexOf(it), 1); ch.pack.ver++;
-    SF.addItem(ch.pack, SF.newItem('gold', q.gold));
-    return q.qty < n ? { ok: true, gold: q.gold, note: PART_PURSE } : { ok: true, gold: q.gold };
+    const note = payNote(SF, SF.EQ.payGold(ch, q.gold), q.qty < n ? PART_PURSE : undefined);
+    return note ? { ok: true, gold: q.gold, note } : { ok: true, gold: q.gold };
   }
   const each = sellPrice(SF, eco, it, market && it.id !== 'gold' ? market.sellMul(post, it.id) : 1, market && it.id !== 'gold' ? market.townMul(post, it.id) : 1); if (each === null) return { ok: false, reason: 'Merchants will not buy that.' };
   let n = qty === undefined ? 1 : qty; if (!SF.validQty(n) || n > it.qty) return { ok: false, reason: 'You do not have that many.' };
   let note: string | undefined;
   if (purse) { const afford = Math.floor(Math.max(0, purse.g) / each); if (afford < 1) return { ok: false, reason: SHORT_PURSE };
     if (afford < n) { n = afford; note = PART_PURSE; } }
-  const g = each * n; if (purse) purse.g = Math.max(0, purse.g - g);
+  const g = each * n, heavy = SF.EQ.payRefused(ch, it, n, g); if (heavy) return { ok: false, reason: heavy };   // QA 12-17 F3: before anything moves
+  if (purse) purse.g = Math.max(0, purse.g - g);
   if (market) market.sold(post, it.id, n);
   it.qty -= n; if (it.qty <= 0) ch.pack.items.splice(ch.pack.items.indexOf(it), 1); ch.pack.ver++;
-  SF.addItem(ch.pack, SF.newItem('gold', g));
+  note = payNote(SF, SF.EQ.payGold(ch, g), note);   // QA launch 2026-12-17 finding 3: coins past the carrying limit go into the bank (SF.PAYOUT_OVERFLOW)
   return note ? { ok: true, gold: g, note } : { ok: true, gold: g };
+}
+/* a sale's line: the purse's word, then where the coins went when some went to the bank */
+function payNote(SF: any, paid: { pack: number; bank: number }, note?: string): string | undefined {
+  const b = SF.EQ.payNote(paid); return b ? (note ? note + ' ' : '') + b : note;
 }
 /* the bank (game.js ACT.dep / depgold / depeq / wd) */
 export function deposit(SF: any, ch: any, it: any): Result {

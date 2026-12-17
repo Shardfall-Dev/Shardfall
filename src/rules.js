@@ -768,7 +768,9 @@ SF.toolMaxUses = it => it.maxu || Math.max(it.fine ? SF.TOOL_LEGACY_FINE : SF.TO
 SF.toolUses = it => it.uses === undefined ? SF.toolMaxUses(it) : it.uses;
 /* what a shopkeeper pays for one of an item (the one figure both the Sell tab shows and the sale pays): `rate` of its price (40% unless the keeper pays more, src/mynoc-people.js mypSellRate),
    a worn work tool in proportion to the uses it has left, never under 1 gold */
-SF.sellPrice = (it, rate = .4) => Math.max(1, Math.floor((SF.PRICES[it.id] || 1) * rate * (SF.WORK_TOOLS[it.id] && !SF.ITEMS[it.id].stack ? Math.min(1, SF.toolUses(it) / SF.toolMaxUses(it)) : 1)));
+/* CRAFT-16a: a shop pays from the old hand price (SF.BASE_PRICES, src/pricing.js), never from a derived reference price */
+SF.basePrice = id => (SF.BASE_PRICES && SF.BASE_PRICES[id] !== undefined ? SF.BASE_PRICES[id] : SF.PRICES[id]);
+SF.sellPrice = (it, rate = .4) => Math.max(1, Math.floor((SF.basePrice(it.id) || 1) * rate * (SF.WORK_TOOLS[it.id] && !SF.ITEMS[it.id].stack ? Math.min(1, SF.toolUses(it) / SF.toolMaxUses(it)) : 1)));
 SF.findTool = (c, id) => c.items.find(it => it.id === id && SF.toolUses(it) > 0) || null;
 SF.spendTool = (c, it) => { if (!it) return false; it.uses = SF.toolUses(it) - 1; if (it.uses <= 0) { const i = c.items.indexOf(it); if (i >= 0) c.items.splice(i, 1); c.ver++; return true; } return false; };
 

@@ -29,7 +29,7 @@ export type Progress = { hp: number; mana: number; ghost: boolean; skills: any; 
 export class Characters {
   /* BW-03: the live banner registry (World.bannerHolds), asked before the saved row, which can lag a moment behind an oath */
   sworn: ((id: string) => boolean) | null = null;
-  constructor(private db: Db, private rules: RulesApi, private purgeDays: number) {}
+  constructor(private db: Db, private rules: RulesApi, private purgeDays: number, private startTown: string | null = 'abeerdoom') {}
   get SF() { return this.rules.SF; }
 
   async realmFor(realmId: string) {
@@ -59,6 +59,8 @@ export class Characters {
      Quota: the account row is locked for the transaction, so parallel requests are counted one at a time.
      Names: unique per realm by name_key (a unique index — the database settles races). */
   async create(accountId: string, realmId: string, payload: unknown, creationKey: string | null): Promise<{ character: any; replayed: boolean; notes?: string[] }> {
+    // every new character starts in Abeerdoom (owner, 2026-12-17): a town the client sends is ignored, whatever it says
+    if (this.startTown && payload && typeof payload === 'object' && !Array.isArray(payload)) payload = Object.assign({}, payload, { town: this.startTown });
     const v = this.rules.validateCreation(payload);
     if (!v.ok) throw Object.assign(fail(400, 'invalid_character', v.errors[0] || 'The character is not valid.'), { details: v.field });
     const built = this.rules.buildCharacter(v.value);
@@ -246,6 +248,7 @@ export class Characters {
     record?: (c: Tx) => Promise<void>) {   // MP-09-02: a GM command's audit row, committed with the change
     await writeTx(this.db, async c => {
       if (fence) await this.homeCheck(c, fence, [characterId]);
+      await this.liveRows(c, [characterId]);
       if (also) { if (!fence) throw new Error('a ground write needs the realm epoch'); await also(c); }
       await this.writeProgress(c, characterId, progress);
       await insertEntries(c, journal);   // MP-02-04: the economy rows of what this write holds, committed with it or not at all
@@ -261,11 +264,32 @@ export class Characters {
     if (sides.length !== 2 || sides[0].id === sides[1].id) throw new Error('a trade write is two different characters');
     await writeTx(this.db, async c => {
       if (fence) await this.homeCheck(c, fence, sides.map(x => x.id));
+      await this.liveRows(c, sides.map(x => x.id));
       if (also) { if (!fence) throw new Error('a ground write needs the realm epoch'); await also(c); }
       for (const x of sides) await this.writeProgress(c, x.id, x.progress);
       await insertEntries(c, journal);
       for (const x of sides) await this.writeItems(c, x.id, x.rows);
     });
+  }
+  /* PL-05-02: a murder count reported while the killer is out of the world: one count, zero seconds old, added to its law row
+     (the next hello adopts it, LAW.cleanState keeps the newest MAX_COUNTS). A deleted character's row takes it too, so a restore
+     brings it back with the count. */
+  async addLawCount(id: string, realmId: string, fence: Fence | null) {
+    return writeTx(this.db, async c => {
+      if (fence) await assertOwner(c, fence);
+      const r = await c.query(`update game.characters set law = coalesce(law, '{}'::jsonb) || jsonb_build_object('counts', coalesce(case when jsonb_typeof(law -> 'counts') = 'array' then law -> 'counts' end, '[]'::jsonb) || '[0]'::jsonb), updated_at = now()
+        where id = $1 and realm_id = $2`, [id, realmId]);
+      return r.rowCount || 0;
+    });
+  }
+  /* PL-05-02: an item write locks its characters' rows first and is refused whole if one was deleted. Without it a delete that
+     committed while the write waited on the row lock skipped the write's progress updates (deleted_at is null) but let its items
+     through, so the items and the pets, quests or work orders they were saved with came apart (a duplicate after a restore).
+     Locked in id order, so two writes that share a character cannot deadlock; after the realm check, so a write for a character
+     that is not in the realm keeps that error. */
+  private async liveRows(c: Tx, ids: string[]) {
+    const r = await c.query('select id from game.characters where id = any($1::uuid[]) and deleted_at is null order by id for update', [ids]);
+    if (r.rowCount !== new Set(ids).size) throw new Error(`character ${ids.join(', ')} was deleted: its item write is refused whole`);
   }
   private async homeCheck(c: Tx, fence: Fence, ids: string[]) {
     await assertOwner(c, fence);

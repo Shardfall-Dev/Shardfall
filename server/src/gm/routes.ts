@@ -10,7 +10,12 @@
    removing a character from the realm. In-world GM powers (teleport, spawn, items) come with server-authoritative gameplay.
    MP-09-02: every route needs a permission of the GM's role (gm/roles.ts: observer reads, moderator also notices and kicks,
    admin also compensates), refused 403 gm_forbidden otherwise; compensations (gm/commands.ts) also need a fresh GM sign-in.
-   SBX-8: live events in the world (gm/eventroutes.ts): moderators run them ('event'); event chests and loot need an admin. */
+   SBX-8: live events in the world (gm/eventroutes.ts): moderators run them ('event'); event chests and loot need an admin.
+   PL-11-02: with GM_REQUIRE_MFA (always on in production) every GM route, the GM sign-in included, needs the session at Supabase
+   assurance level aal2: a code from the GM's authenticator app (TOTP) verified in this session. The GM sign-in takes the code
+   with the password and steps the session up; /api/gm/mfa/enroll + /confirm set the authenticator up (an allowed account that
+   signed in again recently). Without aal2 nothing GM works: no token, no factor or an unreachable provider all refuse (fail closed).
+   PL-11-01: bans, suspensions and mutes (gm/sanctions.ts). */
 import type { FastifyInstance } from 'fastify';
 import type { Config } from '../config';
 import type { Db } from '../db/pool';
@@ -25,6 +30,9 @@ import { registerNoticeRoutes } from './notices';   // UOR-9b
 import { registerHeraldRoutes } from './heralds';   // SBX-7
 import { registerGuideRoutes, type GuideBook } from './guides';   // UOR-9c
 import { registerEventRoutes } from './eventroutes';   // SBX-8: live events
+import { registerSanctionRoutes } from './sanctions';   // PL-11-01: bans, suspensions, mutes
+import { registerSuspicionRoutes } from './suspicions';   // PL-03-06: the suspicious-activity log
+import { AuthError } from '../auth/supabase';
 import { GRANT_SCHEMA, REVOKE_SCHEMA, cleanReason, gmKey, normalise, fingerprint, type GmCmd } from './commands';
 
 export function registerGmRoutes(app: FastifyInstance, cfg: Config, db: Db, sessions: Sessions, guards: ReturnType<typeof makeGuards>, gateway: Gateway, realms: () => string[] = () => [], pages?: HelpPages, guides?: GuideBook) {
@@ -33,6 +41,30 @@ export function registerGmRoutes(app: FastifyInstance, cfg: Config, db: Db, sess
   const requireGm = async (req: any) => {
     if (!enabled()) throw off();
     if (!req.sess || !sessions.isGm(req.sess)) throw fail(403, 'gm_required', 'Game Master sign-in required.');
+    if (cfg.gm.requireMfa && (await sessions.aal(req.sess.id)) !== 'aal2') {   // PL-11-02: fail closed
+      await audit(db, req.sess.account_id, 'gm.mfa_refused', { url: String(req.url).slice(0, 120) });
+      throw fail(403, 'gm_mfa_required', 'Enter the code from your authenticator app to use Game Master tools.');
+    }
+  };
+  /* PL-11-02: step this session up to aal2 with a TOTP code of the account's verified factor; returns a refusal code or null */
+  const stepUp = async (s: any, code: string): Promise<string | null> => {
+    try {
+      const tok = await sessions.accessToken(s.id);
+      const u = await sessions.auth.getUser(tok);
+      const f = (u.factors || []).find(x => x.status === 'verified' && (x.factor_type || 'totp') === 'totp');
+      if (!f) return 'gm_mfa_setup';
+      const ch = await sessions.auth.mfaChallenge(tok, f.id);
+      const out = await sessions.auth.mfaVerify(tok, f.id, ch.id, code);
+      if (!out.user || out.user.id !== s.auth_subject) return 'gm_mfa_denied';
+      await sessions.replaceTokens(s.id, out);
+      return null;
+    } catch (e) { return e instanceof AuthError && e.unavailable ? 'auth_unavailable' : 'gm_mfa_denied'; }
+  };
+  const MFA_WHY: Record<string, [number, string]> = {
+    gm_mfa_required: [403, 'Enter the code from your authenticator app as well.'],
+    gm_mfa_setup: [403, 'Set up an authenticator app for this account first (Set up authenticator).'],
+    gm_mfa_denied: [403, 'That authenticator code is not right, or it has expired.'],
+    auth_unavailable: [503, 'The sign-in service is unreachable. Try again shortly.'],
   };
   const role = (req: any) => roleOf(cfg.gm, req.sess!.account_id);
   const need = (p: GmPermission) => async (req: any) => {
@@ -48,20 +80,38 @@ export function registerGmRoutes(app: FastifyInstance, cfg: Config, db: Db, sess
     if (!enabled()) throw off();
     const s = req.sess!; const on = sessions.isGm(s);
     const r = on ? roleOf(cfg.gm, s.account_id) : null;
-    return { gm: on, until: on ? new Date(new Date(s.gm_at!).getTime() + cfg.gm.sessionMs).toISOString() : null, role: r, can: permissionsOf(r) };
+    const aal = cfg.gm.requireMfa ? await sessions.aal(s.id) : null;
+    const mfaOk = !cfg.gm.requireMfa || aal === 'aal2';
+    return { gm: on && mfaOk, until: on && mfaOk ? new Date(new Date(s.gm_at!).getTime() + cfg.gm.sessionMs).toISOString() : null, role: on && mfaOk ? r : null, can: on && mfaOk ? permissionsOf(r) : [],
+      mfa: { required: cfg.gm.requireMfa, aal } };   // PL-11-02
   });
 
-  app.post<{ Body: { password: string } }>('/api/gm/login', {
+  let hashing = false;   // PL-05-02: one GM password check at a time
+  app.post<{ Body: { password: string; code?: string } }>('/api/gm/login', {
     preHandler: guards.requireSession(),
     config: { rateLimit: { max: cfg.gm.loginPerWindow, timeWindow: '15 minutes' } },
-    schema: { body: { type: 'object', additionalProperties: false, required: ['password'], properties: { password: { type: 'string', minLength: 1, maxLength: 256 } } } },
+    schema: { body: { type: 'object', additionalProperties: false, required: ['password'], properties: { password: { type: 'string', minLength: 1, maxLength: 256 }, code: { type: 'string', pattern: '^[0-9]{6}$' } } } },
   }, async req => {
     if (!enabled()) throw off();
     const s = req.sess!;
     const allowed = !cfg.gm.accounts || cfg.gm.accounts.has(s.account_id);
-    const ok = (await verifyGmPassword(req.body.password, cfg.gm.hash)) && allowed;   // always run the hash: same timing either way
-    if (!ok) { await audit(db, s.account_id, 'gm.login_failed', { allowed }); throw fail(403, 'gm_denied', 'That Game Master password is not right.'); }
-    await sessions.setGm(s.id, true); await audit(db, s.account_id, 'gm.login', { role: roleOf(cfg.gm, s.account_id) });
+    const watchFail = (extra: Record<string, unknown>) => { if (gateway.watch) gateway.watch.note('gm_signin_failed', s.account_id, 1, { accountId: s.account_id }, Object.assign({ allowed }, extra)); };   // PL-03-06
+    /* PL-05-02: the hash is a 128 MiB scrypt. An account off the allow-list is refused without one (the timing tells it only that
+       it is not a Game Master), and one hash runs at a time: parallel guesses from any number of accounts and addresses cannot
+       fill the server's memory or its thread pool (sign-ins and file reads share it) */
+    if (!allowed) { watchFail({}); await audit(db, s.account_id, 'gm.login_failed', { allowed }); throw fail(403, 'gm_denied', 'That Game Master password is not right.'); }
+    if (hashing) throw fail(429, 'gm_busy', 'A Game Master sign-in is already being checked. Try again in a moment.');
+    hashing = true;
+    let ok: boolean; try { ok = await verifyGmPassword(req.body.password, cfg.gm.hash); } finally { hashing = false; }
+    if (!ok) { watchFail({}); await audit(db, s.account_id, 'gm.login_failed', { allowed }); throw fail(403, 'gm_denied', 'That Game Master password is not right.'); }
+    if (cfg.gm.requireMfa && (await sessions.aal(s.id)) !== 'aal2') {   // PL-11-02: the password is right; now the authenticator code
+      const why = req.body.code ? await stepUp(s, req.body.code) : 'gm_mfa_required';
+      const still = why || (await sessions.aal(s.id)) !== 'aal2' ? (why || 'gm_mfa_denied') : null;
+      if (still) { if (still === 'gm_mfa_denied') watchFail({ mfa: still });   // a wrong code (not a missing one or an authenticator not set up yet)
+        await audit(db, s.account_id, 'gm.login_failed', { allowed, mfa: still }); const [st, msg] = MFA_WHY[still]; throw fail(st, still, msg); }
+      await audit(db, s.account_id, 'gm.mfa_verified', {});
+    }
+    await sessions.setGm(s.id, true); await audit(db, s.account_id, 'gm.login', { role: roleOf(cfg.gm, s.account_id), mfa: cfg.gm.requireMfa ? 'aal2' : 'off' });
     req.log.info({ account: s.account_id }, 'game master signed in');
     const r = roleOf(cfg.gm, s.account_id);
     return { gm: true, until: new Date(Date.now() + cfg.gm.sessionMs).toISOString(), role: r, can: permissionsOf(r) };
@@ -73,6 +123,49 @@ export function registerGmRoutes(app: FastifyInstance, cfg: Config, db: Db, sess
     gateway.gmHide(req.sess!.account_id, false);   // SBX-8: leaving GM shows a character left unseen
     return { gm: false };
   });
+
+  /* PL-11-02: set up the authenticator (TOTP) of an allowed GM account. Needs a recent sign-in (account password again), so a
+     stolen session cookie alone cannot attach the thief's authenticator. Old unfinished set-ups are removed first. */
+  const allowedGm = async (req: any) => {
+    if (!enabled()) throw off();
+    if (roleOf(cfg.gm, req.sess!.account_id) === null) { await audit(db, req.sess!.account_id, 'gm.mfa_enroll_refused', {}); throw fail(403, 'gm_denied', 'This account is not a Game Master account.'); }
+  };
+  app.post('/api/gm/mfa/enroll', { preHandler: [guards.requireSession(), allowedGm, guards.requireRecentAuth] }, async req => {
+    const s = req.sess!;
+    try {
+      const tok = await sessions.accessToken(s.id), u = await sessions.auth.getUser(tok);
+      for (const f of u.factors || []) if (f.status !== 'verified') await sessions.auth.mfaUnenroll(tok, f.id).catch(() => undefined);
+      const f = await sessions.auth.mfaEnroll(tok, 'Anniabreen GM ' + new Date().toISOString().slice(0, 16));
+      await audit(db, s.account_id, 'gm.mfa_enroll_started', { factor: f.id });
+      return { factorId: f.id, secret: f.totp?.secret, uri: f.totp?.uri, qr: f.totp?.qr_code };
+    } catch (e) {
+      if (e instanceof AuthError && e.unavailable) throw fail(503, 'auth_unavailable', MFA_WHY.auth_unavailable[1]);
+      req.log.warn({ code: (e as AuthError).code }, 'mfa enroll refused'); await audit(db, s.account_id, 'gm.mfa_enroll_refused', { code: (e as AuthError).code });
+      throw fail(409, 'mfa_enroll_refused', 'The authenticator could not be set up (an account that already has one must enter its code first).');
+    }
+  });
+  app.post<{ Body: { factorId: string; code: string } }>('/api/gm/mfa/confirm', {
+    preHandler: [guards.requireSession(), allowedGm],
+    config: { rateLimit: { max: cfg.gm.loginPerWindow, timeWindow: '15 minutes' } },
+    schema: { body: { type: 'object', additionalProperties: false, required: ['factorId', 'code'], properties: { factorId: { type: 'string', format: 'uuid' }, code: { type: 'string', pattern: '^[0-9]{6}$' } } } },
+  }, async req => {
+    const s = req.sess!;
+    try {
+      const tok = await sessions.accessToken(s.id);
+      const ch = await sessions.auth.mfaChallenge(tok, req.body.factorId);
+      const out = await sessions.auth.mfaVerify(tok, req.body.factorId, ch.id, req.body.code);
+      if (!out.user || out.user.id !== s.auth_subject) throw new AuthError(403, 'mismatch', 'user mismatch');
+      await sessions.replaceTokens(s.id, out);
+    } catch (e) {
+      if (e instanceof AuthError && e.unavailable) throw fail(503, 'auth_unavailable', MFA_WHY.auth_unavailable[1]);
+      await audit(db, s.account_id, 'gm.mfa_enroll_failed', { factor: req.body.factorId }); throw fail(403, 'gm_mfa_denied', MFA_WHY.gm_mfa_denied[1]);
+    }
+    await audit(db, s.account_id, 'gm.mfa_enrolled', { factor: req.body.factorId });
+    return { ok: true, aal: await sessions.aal(s.id) };
+  });
+
+  registerSanctionRoutes(app, cfg, db, sessions, gateway, pre);   // PL-11-01
+  registerSuspicionRoutes(app, db, gateway.watch, pre);   // PL-03-06
 
   app.get('/api/gm/players', { preHandler: pre('read') }, async () => ({ players: gateway.gmPlayers(), stats: gateway.stats() }));
 

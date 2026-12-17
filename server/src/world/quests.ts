@@ -259,8 +259,9 @@ export function claim(SF: any, B: QuestBook, ch: any, id: string): QResult {
   }
   c0.ver++;
   const L = d.reward.items.slice(); if (d.reward.gold) L.push({ id: 'gold', qty: d.reward.gold });
-  const g = grantAll(SF, ch, L);
+  const g = grantAll(SF, ch, d.reward.items.slice());   // the goods must fit; the purse never blocks a claim (QA 12-17 F3: coins past the limit go to the bank)
   if (!g.ok) { put(); return { ok: false, reason: 'Your pack is too full for the reward. Make room, then claim it.' }; }
+  if (d.reward.gold) SF.EQ.payFound(ch, d.reward.gold);
   q.s = 'done'; q.p = q.p.slice(); delete q.own; delete q.more;
   const what = d.reward.items.map(i => ' and ' + (i.qty > 1 ? i.qty + ' ' + SF.ITEMS[i.id].n.toLowerCase() + 's' : (/^[aeiou]/i.test(SF.ITEMS[i.id].n) ? 'an ' : 'a ') + SF.ITEMS[i.id].n.toLowerCase()));
   return { ok: true, msg: `Quest complete: ${d.n}. +${d.reward.gold} gold${what.join('')}.`, given: L, taken, gold: d.reward.gold };

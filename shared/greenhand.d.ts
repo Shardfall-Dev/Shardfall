@@ -6,6 +6,7 @@ export declare const CONFIRM_S: number;
 export declare const COLOR: string;
 export declare const TAG: string;
 export declare const RENOUNCE_LINE: string;
+export declare const AID_NOTO: string[];
 export declare function fresh(): Greenhand;
 export declare function veteran(): Greenhand;
 export declare function clean(g: unknown): Greenhand;
@@ -18,4 +19,8 @@ export declare function renounce(g: Greenhand, now: number, pending: number | nu
 export declare function harmRefusal(attackerGh: boolean, victimGh: boolean): string | null;
 export declare function lootRefusal(o: { looter: string; looterGh: boolean; killer: string | null; killerGh: boolean; ago: number }): string | null;
 export declare function stealRefusal(gh: boolean): string | null;
-export declare const LINES: { welcome: string; held(n: string): string; death: string; armed: string; renounced: string; ended: string; notOne: string };
+/** owner 2026-12-17: a Greenhand may not help a grey or red; null when allowed, else the prompt (LINES.aid) */
+export declare function aidRefusal(helperGh: boolean, noto: string | null | undefined): string | null;
+/** a two-way dealing (trade, party): me a Greenhand and them grey/red → LINES.aid; them a Greenhand and me grey/red → LINES.aidThem */
+export declare function dealRefusal(o: { meGh: boolean; meNoto: string | null | undefined; themGh: boolean; themNoto: string | null | undefined }): string | null;
+export declare const LINES: { welcome: string; held(n: string): string; death: string; armed: string; renounced: string; ended: string; notOne: string; aid: string; aidThem: string };

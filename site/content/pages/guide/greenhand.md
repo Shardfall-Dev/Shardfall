@@ -21,7 +21,7 @@ of a new player's play. That standing is called **Greenhand**, and while you hav
 - **If you fall, you keep everything.** No body is left behind, and your ghost goes to the nearest healer or shrine to be
   restored at once.
 - **No player may harm you, and you may harm no player.** Offline, a Greenhand cannot attack an innocent townsperson either.
-- **You cannot steal.**
+- **You cannot steal, and no player can steal from you.**
 - **Loot rules on kills.** You may loot something another hunter killed only after two minutes. Nobody else may loot your kills.
 - **Leave at once.** Online, a Greenhand leaves the world immediately on logging out, from anywhere, with no five-minute linger.
 
@@ -33,8 +33,11 @@ wake yourself, such as a mimic.
 Five hours of **play**, counted only while you are playing. Online it belongs to your **account**: a second character on an old
 account is not a Greenhand. Offline it belongs to the character, since each save is one character.
 
-You can also give it up early. Say *I renounce my Greenhand standing* twice within thirty seconds. You might do that to
-join a guild or swear to a side in the banner war, because a Greenhand cannot swear.
+You can also give it up early. Say *I WANT TO REVOKE MY GREENHAND STATUS* twice within thirty seconds. Once revoked it is
+gone for good. You might do that to swear to a side in the banner war, because a Greenhand cannot swear.
+
+A Greenhand also cannot help criminals or murderers: no healing, curing, blessing, bandaging or bringing them back to life,
+and no trading or partying with them. If you try, you are told to revoke your Greenhand status first.
 
 ## Helping hands
 
