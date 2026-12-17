@@ -26,4 +26,6 @@ Owner approval: "Yes, full set (~30 credits)" (thread decision card, 2026-12-16)
 | Fists | `editImage`, `masks/mask_fist_<m|f>.png` (the right hand only): the hanging hand closed into an empty fist, once on each base and on each suit (16 picks; a first round round a rod was dropped) | 17 + 17 | `gear/<m|f>-fist-<set>.webp`; `gear/fists.json` lists the bare hands (their skin takes the character's tone, and they go with any arm piece when no gloves are worn) |
 | Held weapons | `createImage`, one upright painting per family, shared by both bodies | 12 | `gear/held-<family>.webp`; `gear/held.json`: where the fist closes, head or point down, length against the figure |
 
+Lord Scottish's set (2026-12-17, about 5 credits): `editImage` of each base with `masks/mask_royal_<m|f>.png` (the suit mask widened for the cape), the crown with `mask_head`, the gauntlet fist with `mask_fist`, and `removeBackground` to flatten the backdrop. Looks only, not an item.
+
 Rebuild: `python3 tools/art-pipeline/build_paperdoll_gear.py --embed` (writes `gear-pack/` and `src/paperdoll-art.js`). Not painted yet: robes, cloaks, tabards, aprons, jewellery.

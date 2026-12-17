@@ -39,7 +39,9 @@ function pdArtLoad(done) {
 const PD_SET = id => /^plate/.test(id) ? 'plate' : /^chain/.test(id) ? 'chain' : /^ringmail/.test(id) ? 'ring' : /^studded/.test(id) ? 'studded' : /^leather/.test(id) ? 'leather' : /^bone/.test(id) ? 'bone' : /^dragon/.test(id) ? 'dragon' : null;
 const PD_BASE = new Set(['weapon', 'shirt', 'trousers', 'belt']);   // the weapon is drawn on its own; the painting already wears a shirt (in the creator's colour), trousers, a belt and boots
 /* what to draw for an outfit: [{ k: layer id, it: the item for its material }] back to front, and the worn pieces with no painting */
-function pdPlan(equip) {
+const PD_ROYAL = ['royal_legs', 'royal_feet', 'royal_chest', 'royal_neck', 'royal_arms', 'royal_hands', 'helm_royal_crown'];   // Lord Scottish's armour, cape and crown: painted, not items (AB_ROYAL in src/abeerdoom.js)
+function pdPlan(equip, royal) {
+  if (royal) return { layers: PD_ROYAL.map(k => ({ k, it: null })), missing: [] };   // it replaces whatever his royal outfit would draw
   const q = equip || {}, out = [], missing = [], body = (s, it) => { const set = it && PD_SET(it.id); return set ? set + '_' + s : null; };
   const add = (k, it) => { if (k) out.push({ k, it }); };
   const legs = body('legs', q.legs), chest = body('chest', q.chest);
@@ -55,7 +57,7 @@ function pdPlan(equip) {
 }
 /* a layer in its item's material, cached (the tint is a pixel pass over the layer's own box) */
 function pdLayerCanvas(L, k, it) {
-  const spec = typeof matTintSpec === 'function' ? matTintSpec(it) : null; if (!spec) return L.im;
+  const spec = it && typeof matTintSpec === 'function' ? matTintSpec(it) : null; if (!spec) return L.im;
   const key = k + '|' + spec.key; let c = PDA.tint.get(key); if (c) return c;
   c = document.createElement('canvas'); c.width = L.w; c.height = L.h; const g = c.getContext('2d'); g.drawImage(L.im, 0, 0);
   try { const d = g.getImageData(0, 0, L.w, L.h); matTintPixels(d.data, spec); g.putImageData(d, 0, 0); } catch (_) { return L.im; }
@@ -139,7 +141,7 @@ function pdCompose(ch, onReady) {
   if (!pdArtLoad(onReady) || typeof ccPaperCanvas !== 'function') return null;
   const look = SF.CREATION.normalizeLook(ch.look || {}), b = look.body === 'female' ? 'f' : 'm', hm = ch.equip && ch.equip.head && typeof HERO3D !== 'undefined' && HERO3D.helmets && HERO3D.helmets[ch.equip.head.id];
   const base = ccPaperCanvas(hm ? Object.assign({}, look, { hairStyle: 'bald' }) : look, onReady); if (!base) return null;   // under a helmet the painted hair is left off, so long hair never shows through the metal (the beard stays)
-  const A = SF.PAPERDOLL_ART, T = PDA.L[b] || {}, plan = pdPlan(ch.equip);
+  const A = SF.PAPERDOLL_ART, T = PDA.L[b] || {}, plan = pdPlan(ch.equip, ch.royal);
   const c = document.createElement('canvas'); c.width = A.w; c.height = A.h; const g = c.getContext('2d'); g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high';
   g.drawImage(base, 0, 0, A.w, A.h);
   g.globalCompositeOperation = 'destination-out'; for (const o of plan.layers) { const L = T[o.k]; if (L && L.er) g.drawImage(L.er, L.x, L.y); }   // slimmer armour: no linen sticking out
@@ -148,8 +150,8 @@ function pdCompose(ch, onReady) {
   const q = ch.equip || {}, wf = q.weapon && PD_WOF[q.weapon.id], HW = wf && PDA.H && PDA.H[wf];
   if (HW) {   // the weapon hangs from the right hand (the viewer's left), closed into a fist round its grip: the worn glove's fist, else a bare one
     const hs = q.hands && PD_SET(q.hands.id), as = q.arms && PD_SET(q.arms.id), cs = q.chest && PD_SET(q.chest.id);
-    const fk = hs && T['fist_' + hs] ? hs : [as, cs].find(x => x && T['fist_' + x] && T['fist_' + x].bare) || 'base', FL = T['fist_' + fk];
-    const fit = fk === hs ? q.hands : fk === as ? q.arms : fk === cs ? q.chest : null;
+    const fk = ch.royal && T.fist_royal ? 'royal' : hs && T['fist_' + hs] ? hs : [as, cs].find(x => x && T['fist_' + x] && T['fist_' + x].bare) || 'base', FL = T['fist_' + fk];
+    const fit = fk === 'royal' ? null : fk === hs ? q.hands : fk === as ? q.arms : fk === cs ? q.chest : null;
     if (FL && FL.grip) {
       if (FL.er) { g.globalCompositeOperation = 'destination-out'; g.drawImage(FL.er, FL.x, FL.y); g.globalCompositeOperation = 'source-over'; }   // the open hand goes
       const k = HW.len * (A.figh[b] || 400) / HW.h, wc = document.createElement('canvas'); wc.width = A.w; wc.height = A.h; const wg = wc.getContext('2d'); wg.imageSmoothingQuality = 'high';
@@ -159,7 +161,7 @@ function pdCompose(ch, onReady) {
       g.drawImage(pdWeaponPainted(FL, 'fist_' + fk, fit, look, null, null), FL.x, FL.y);   // the fingers over the grip, in the glove's material or the skin tone
     }
   } else if (q.weapon && !pdWeapon(g, b, q.weapon, look)) plan.missing.push(SF.itemName ? SF.itemName(q.weapon) : q.weapon.id);
-  pdJewels(g, b, q);
+  if (!ch.royal) pdJewels(g, b, q);
   if (ch.ghost) { const d = g.getImageData(0, 0, A.w, A.h), a = d.data; for (let i = 0; i < a.length; i += 4) { if (!a[i + 3]) continue; const l = (a[i] + a[i + 1] + a[i + 2]) / 3; a[i] = l * .7 + 40; a[i + 1] = l * .8 + 55; a[i + 2] = l + 80; a[i + 3] *= .7; } g.putImageData(d, 0, 0); }
   return { canvas: c, missing: plan.missing };
 }
@@ -183,7 +185,7 @@ function pdCharOf(e) {
   }
   const D = SF.WARDROBE && SF.WARDROBE.resolve(e, wdCtx(e)); if (!D) return null;
   const look = wdLook(D); if (D.palette && D.palette.p) look.clothingColor = pdNearestCloth(D.palette.p);
-  return { look, equip: wdEquip(D), ghost: false, name: e.name, title: e.title || pdRoleName(D.role, D.rank) };
+  return { look, equip: wdEquip(D), royal: e.role === 'king', ghost: false, name: e.name, title: e.title || pdRoleName(D.role, D.rank) };
 }
 const pdRoleName = (r, rank) => { const s = String(rank || r || '').replace(/[_-]+/g, ' ').trim(); return s ? s[0].toUpperCase() + s.slice(1) : ''; };
 function pdNearestCloth(hex) {   // the wardrobe's palette colour → the closest creator shirt colour (the painting's tunic recolour takes creator ids)
@@ -200,11 +202,11 @@ function renderPdWin() {
   if (!el) { el = document.createElement('div'); el.id = 'pdwin'; el.className = 'sfwin'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-label', 'Paper doll'); document.body.appendChild(el);
     el.addEventListener('click', ev => { if (ev.target.closest('[data-pdx]')) { ev.stopPropagation(); closePaperdoll(); } }); }
   const ch = pdCharOf(e); if (!ch) return closePaperdoll();
-  const sig = JSON.stringify([ch.name, ch.title, SF.CREATION.lookKey(SF.CREATION.normalizeLook(ch.look || {})), ch.ghost, Object.entries(ch.equip || {}).map(([k, i]) => i ? [k, i.id, i.material, i.sec, i.dye] : 0)]);
+  const sig = JSON.stringify([ch.name, ch.title, SF.CREATION.lookKey(SF.CREATION.normalizeLook(ch.look || {})), ch.ghost, !!ch.royal, Object.entries(ch.equip || {}).map(([k, i]) => i ? [k, i.id, i.material, i.sec, i.dye] : 0)]);
   if (sig === PDW.sig && !el.hidden) return; PDW.sig = sig;
-  const worn = Object.entries(ch.equip || {}).filter(([, i]) => i && SF.ITEMS[i.id]);
+  const worn = ch.royal ? [] : Object.entries(ch.equip || {}).filter(([, i]) => i && SF.ITEMS[i.id]);
   el.innerHTML = `<div class="pdh sfh"><b>${esc(ch.name || 'Someone')}</b><button class="x" data-pdx aria-label="Close paper doll">×</button></div>
-    <div class="pdfig"><canvas id="pdwcv" width="300" height="420" role="img" aria-label="${esc((ch.name || 'Someone') + (worn.length ? ' wearing ' + worn.map(([, i]) => SF.itemName(i)).join(', ') : ''))}"></canvas></div>
+    <div class="pdfig"><canvas id="pdwcv" width="300" height="420" role="img" aria-label="${esc((ch.name || 'Someone') + (ch.royal ? ' in royal armour, a crimson cape and a gold crown' : worn.length ? ' wearing ' + worn.map(([, i]) => SF.itemName(i)).join(', ') : ''))}"></canvas></div>
     <div class="pdname">${esc(ch.name || '')}${ch.title ? ' <span>' + esc(ch.title) + '</span>' : ''}</div>
     <div class="pdworn">${worn.map(([, i]) => `<span title="${esc(SF.itemName(i))}">${bagIcon(i, 26)}</span>`).join('')}</div><p class="note pdmiss" id="pdwmiss"></p>`;
   el.hidden = false; if (typeof winOpened === 'function') winOpened('pdwin');
