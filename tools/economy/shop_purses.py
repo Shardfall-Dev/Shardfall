@@ -57,7 +57,14 @@ town = Counter(p['town'] or 'quay' for p in shops); BUSIEST, NB = town.most_comm
 # and the vendor contract is no gear, so it gets no material/quality premium. Only the rest is the dearest piece a purse must cover.
 OFF_PURSE = lambda k: k.startswith('deed_') or k.startswith('shipdeed_')
 CONTRACT = 'vendor_contract'
-max_item = max(v for k, v in P.items() if k != 'gold' and not OFF_PURSE(k) and k != CONTRACT)
+# What a shop pays from (CRAFT-16a, src/pricing.js): the hand price (a crafted good's list price is now its reference price, but
+# shops buy back from SF.BASE_PRICES), and nothing marked nosell (furniture, bank notes) is ever bought. Both from the generated
+# crafting manifests (docs/crafting/manifests/, node tools/crafting/registry.js).
+_MAN = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'docs', 'crafting', 'manifests')
+_ITEMS = {i['id']: i for i in json.load(open(os.path.join(_MAN, 'items.json')))['items']}
+_BASE = {r['out']: r['basePrice'] for r in json.load(open(os.path.join(_MAN, 'recipes.json')))['recipes'] if r.get('basePrice') is not None}
+BOUGHT = lambda k: k in _ITEMS and _ITEMS[k]['trade'] and not _ITEMS[k]['nosell']
+max_item = max(_BASE.get(k, v) for k, v in P.items() if k != 'gold' and not OFF_PURSE(k) and k != CONTRACT and BOUGHT(k))
 contract_back = P.get(CONTRACT, 0) * SELL
 
 # C1 a full purse buys any single piece at its best (GEAR_SELL x2) price, twice over (a vendor contract: its plain 40 %, twice over), and a mid hunter's hour of loot sold

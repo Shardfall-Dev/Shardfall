@@ -227,6 +227,13 @@ every ordinary tool has a player route; properties survive every transfer; the s
 daily profession quests, profession classes, soulbinding or buff stacking; no recursive quality; original art only; depth over
 catalogue size. Recipe, item and price changes regenerate `docs/crafting/manifests/` with `node tools/crafting/registry.js`.
 
+## NPC shops are a safety net: Poor goods, player-only plate, prices from inputs (owner, 2026-12-16)
+Asmax pressed "Yes, all three (recommended)" (2026-12-16 21:45 UTC) on the three calls in `docs/design/PLAYER_ECONOMY_ARCHITECTURE.md`
+section 7: (1) weapons, armour, clothes and work tools that NPC shops sell are Poor and shop-made (`EQ.QUALITY.low`, iron where
+metal; a Poor work tool has 75 uses); (2) plate armour and great weapons leave NPC shops (keep the chain coif, ringmail, leather,
+studded, the bascinet, shields and the simple weapons); (3) a crafted good's list price is derived from its recipe inputs and no shop
+pays more for a crafted good than its materials cost a grandmaster. Built in CRAFT-16a (`src/pricing.js`; checked by
+`node tools/crafting/registry.js --gate`). Items players already own are never changed.
 
 ## Paper dolls: the painted figure, for everyone (owner, 2026-12-16)
 
