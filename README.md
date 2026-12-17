@@ -4,6 +4,13 @@
 
 A T2A-era Ultima Online-style 2.5D isometric sandbox RPG for phones, built as a single-file web game.
 
+## vNEXT — Stealing weighs the real item (gameplay audit II, GA2-01)
+
+Stealing judged a crafted piece by its plain iron or leather weight. A golden ringmail tunic (13 stones) could be stolen past the 10-stone limit, and a mithril plate chest (6.3 stones) was refused as "too heavy". Now the 10-stone limit, the difficulty and the weight in the snoop window all use the item's real weight (its material, a keg's potions), online and offline. Nothing else about stealing changes: it stays open to everyone.
+
+- `SF.unitWt(item)` (`src/equipment.js`): the weight of one, from the item's own data. Used by `server/src/world/theft.ts` (`stealPick`, `packView`) and the offline game (`TASKS.steal`, snoop panel).
+- Tests: `tests/server/unit/theft-material.test.ts` (every recipe output in every legal material, secondary and quality, 3,752 pieces; all wearable gear in every material and quality; the 10-stone boundary; stacks; kegs; the World path: snoop weight, a refusal changes nothing, a theft moves the piece once and is journaled once). 6 of its 9 tests fail on the old code. Offline: `tests/magery-smoke/theft.js`.
+
 ## v0.315 — Security audit fixes (PL-05-02)
 
 The launch security audit's confirmed findings, fixed with regression tests (`tests/server/pl05-security.test.ts`, all seven fail on the old code). Full report: `docs/security/PL05_AUDIT_2026-12-17.md`.
