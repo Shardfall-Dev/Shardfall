@@ -18,11 +18,11 @@ standfirst: An outpost on the southern road with a shrine, a crier and a gate. I
 {.dropcap}
 Southwatch is an outpost on the southern road, in the Southern Reach, with a shrine. It was a royal waypost, built where the road
 leaves the heath, in the years when the crown meant to ward every road in Anniabreen. It was meant to hold a company. It holds a
-crier, a shrine and a gate. *(row E1)*
+crier, a shrine and a gate.
 
 There are no town guards here. The zone is wilderness. Teodric Dale cries the hours and the same three calls: *the watch needs
 riders for the southern road*, *water and bread for travellers at the gate*, *beasts on the heath, travel in company*. The bard
-Quentin Fennick sings *The Watch on the Southern Road* and *The Heath at Midnight*. *(row E5)*
+Quentin Fennick sings *The Watch on the Southern Road* and *The Heath at Midnight*.
 
 ## The heath at midnight
 
@@ -34,10 +34,10 @@ never walked the heath at night.
 
 The heath and its beasts. **Mirefen** and **Sorrowstone** to the west. The **Ashen Barrows** south, opened long ago and found
 empty; they are not empty now. **Kragmaw Camp**, where orcs live, and **Greyspine** with **Wyrmhold**, to the east. Lizardfolk at
-**Scalemire**. The Long Causeway across the Southern Reach. *(rows E4, E2)*
+**Scalemire**. The Long Causeway across the Southern Reach.
 
 ## What is playable
 
-| | Single-player | Online | Rows |
-| --- | --- | --- | --- |
-| The outpost and the southern road | **Playable** | **Online · verified** | E1, E5 |
+| | Single-player | Online |
+| --- | --- | --- |
+| The outpost and the southern road | **Playable** | **Online · verified** |

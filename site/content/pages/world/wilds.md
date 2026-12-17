@@ -22,7 +22,7 @@ standfirst: The roads, the camps and the regions between the towns, and what the
 {.dropcap}
 The farther from a town shrine, the wilder the land. That is the first rule, and it is the one the game keeps. Inside a day's
 walk of a town the roads are well travelled and mostly safe. Beyond that the King's peace is a rumour: wardened in name, empty
-in fact, and everyone who walks the roads knows the difference. *(rows A6, E4)*
+in fact, and everyone who walks the roads knows the difference.
 
 Merchants go in company. Miners put their ore in the bank's hands, not their own, if they can. Pilgrims go anyway.
 
@@ -31,10 +31,10 @@ Merchants go in company. Miners put their ore in the bank's hands, not their own
 Pilgrims on their summers, pedlars with news, lost travellers, herds, wolf packs and bandits. Bards pass along the roads, and
 criers in every town call the hour, ships due in port and fresh news: raids, camps cleared, beasts slain, murders, adventurers
 back from the deeps. A bandit says *"Your purse or your life!"* or *"Stand and deliver!"* or, more rudely, *"Nice boots. Hand
-them over."* *(row E5)*
+them over."*
 
 The wilds are filled in every region, with animals, hostile and friendly people, camps and random spawns. The land by the
-gates is gentle on purpose. *(rows E1, E4)*
+gates is gentle on purpose.
 
 ## The regions
 
@@ -52,7 +52,7 @@ gates is gentle on purpose. *(rows E1, E4)*
 ## The camps
 
 Each camp is a place with something in it, and the creatures at each camp keep it until someone clears it. Cleared camps are
-announced by the criers. *(row E4)*
+announced by the criers.
 
 | Camp | What lives there |
 | --- | --- |
@@ -85,12 +85,12 @@ announced by the criers. *(row E4)*
 > 6. Lights on the heath at night are not your business.
 > 7. Nothing in the Maw is free. Nothing in the Bell is yours. Nothing in Ashfen was ever lost.
 
-More of how the road pays and how it costs is in [Risk and reward on the road](../law/roads.html). *(rows E5, B3)*
+More of how the road pays and how it costs is in [Risk and reward on the road](../law/roads.html).
 
 ## What is playable
 
-| | Single-player | Online | Rows |
-| --- | --- | --- | --- |
-| Danger that grows with distance; camps in every region | **Playable** | **Online · verified** | A6, E1, E4 |
-| Road life: pilgrims, pedlars, ambushes, bards, criers | **Playable** | **Online · verified** | E5 |
-| Weather, day and night | **Playable** | **Online · verified** | E6 |
+| | Single-player | Online |
+| --- | --- | --- |
+| Danger that grows with distance; camps in every region | **Playable** | **Online · verified** |
+| Road life: pilgrims, pedlars, ambushes, bards, criers | **Playable** | **Online · verified** |
+| Weather, day and night | **Playable** | **Online · verified** |

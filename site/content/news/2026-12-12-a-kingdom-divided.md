@@ -26,8 +26,8 @@ Each of the four old towns, Mynoc, Vespar, Brackenwold and Moonglen, now has a *
 your standard flies over the town. Sworn players earn ranks and war marks, commanders can be named, and tinkers on either
 side may lay traps. The strongholds, Oathwatch and the Scarlet Spire, anchor the two sides.
 
-> **Box. What this means.** The banner war is **online only**. Its rules and server tests are in the build (merged on
+> **What this means.** The banner war is **online only**. Its rules and server tests are in the build (merged on
 > 12 December, v0.266 and the traps from v0.267), but with no public realm yet nobody can sign up for a side today.
-> Abeerdoom itself flies no standard. *(rows D6, D7, G4)*
+> Abeerdoom itself flies no standard.
 
 Players who do not wish to take part may ignore the war entirely.

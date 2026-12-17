@@ -23,10 +23,10 @@ Six dungeons lie under Anniabreen: the **Sunken Bell**, **Liar's Keep**, **Hollo
 and a boss waits at the bottom.
 
 Miners are drawn down by the veins. Better ore lies deeper, though a miner's skill still decides what can be dug, and the
-rarest ore stays rare. On 13 December another pass of hand-made props went in for four of the dungeons (#477).
+rarest ore stays rare. On 13 December another pass of hand-made props went in for four of the dungeons.
 
 Wyrmhold is the grim one. A **Reduced gore** setting in the game's options turns heads into effigies and blood into dark
 water, for those who want the dungeon without the horror.
 
-> **Box. What this means.** All six dungeons play offline and have server support. Go deeper only with healing, a way home,
-> and a plan: full loot applies in the dungeons as it does on the road. *(rows E2, E3, B3)*
+> **What this means.** All six dungeons play offline and have server support. Go deeper only with healing, a way home,
+> and a plan: full loot applies in the dungeons as it does on the road.

@@ -1,0 +1,77 @@
+{
+ "slug": "craft-01-ore-to-blade",
+ "series": "craft",
+ "pillar": "Crafting is a pillar",
+ "phase": "a",
+ "title": "From Ore to Blade — Anniabreen Online",
+ "hook": "From ore to blade, by hand.",
+ "truth": [
+  "B3",
+  "B4",
+  "E6"
+ ],
+ "music": {
+  "cue": "s2-city-mynoc",
+  "start": 2,
+  "gain": 0.45
+ },
+ "voice": {
+  "name": "am_michael",
+  "speed": 0.92
+ },
+ "lines": [
+  {
+   "at": 0.6,
+   "text": "Every blade in Anniabreen starts as ore in a mountain."
+  },
+  {
+   "at": 5.8,
+   "text": "A miner digs it out. A smith shapes it at the forge."
+  },
+  {
+   "at": 11.0,
+   "text": "The finest work is Exceptional, and carries its maker’s name."
+  }
+ ],
+ "shots": [
+  {
+   "id": "mining",
+   "from": "craft-mining",
+   "seconds": 5.5
+  },
+  {
+   "id": "forge",
+   "from": "craft-smithing",
+   "seconds": 5
+  },
+  {
+   "id": "forge-yard",
+   "from": "mynoc-forge",
+   "seconds": 5,
+   "dissolve": true
+  }
+ ],
+ "thumb": {
+  "shot": "forge-yard",
+  "t": 2.0,
+  "text": "Made by hand"
+ },
+ "end": {
+  "line": "Coming December 2026",
+  "seconds": 3
+ },
+ "copy": {
+  "youtube_title": "From Ore to Blade | Anniabreen Online",
+  "short_title": "From ore to blade, by hand. #AnniabreenOnline",
+  "description": "Mining at the Abeerdoom mine and smithing at the Mynoc forge. In Anniabreen Online every crafted item can be Exceptional and carries the name of the player who made it. Filmed in the game. Coming December 2026.",
+  "caption": "From ore to blade, by hand. Anniabreen Online, a classic isometric sandbox MMORPG in your browser. Coming December 2026.",
+  "post": "Every blade starts as ore in a mountain. Mining and smithing in Anniabreen, filmed in the game.",
+  "hashtags": [
+   "#AnniabreenOnline",
+   "#MMORPG",
+   "#sandbox",
+   "#indiegame",
+   "#crafting"
+  ]
+ }
+}
