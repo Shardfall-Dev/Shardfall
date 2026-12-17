@@ -4,6 +4,33 @@
 
 A T2A-era Ultima Online-style 2.5D isometric sandbox RPG for phones, built as a single-file web game.
 
+## vNEXT — Controls stages 8 and 9: classic targeting and precasting with Last Target
+
+Stages C8 and C9 of the controls overhaul (plan: `docs/design/CONTROLS_PROGRAMME.md`; code: `src/targeting.js`, after
+`src/keys.js`). Stacked on stage 1.
+
+- Targeting commands, every one bindable (Options > Key bindings, "Targeting"): next / previous / nearest hostile, next / previous
+  friendly, next creature, party member or companion, pet, Target Current (T), Last Target (G), Target Self (Shift+G), Set Last
+  Target, Last Hostile, Last Friendly, Previous Selection, Attack Last Hostile, Cancel Target (one step at a time), Clear Selection.
+  Q is Next hostile (the old Next target; your own key for it is kept), Shift+Q previous hostile. A key you already gave to
+  something else keeps it: the new defaults only take free keys.
+- Separate state: the selection, the previous selection, the armed swing target, the last target, the last hostile and the last
+  friendly one. Only an accepted deliberate act on someone else (a spell released at them, an attack armed, a bandage begun, a skill
+  cursor answered) or Set Last Target changes the history; cycling, hovering, clicks and anything done to yourself never do.
+- Cycling only selects: it never attacks, releases a spell or changes the last target. An armed swing keeps its own target while
+  the selection moves (offline it used to follow the selection; online the selection snapped back to the swing target).
+- Hostile lists hold wild creatures and greys, reds and enemy guilds or banner sides online; never an innocent stranger, a
+  Greenhand, someone's pet, the hidden or the invisible. Order is nearest first and stays put during a quick run of presses.
+- Precast: hold a spell, select B, press G and it goes to A (your last target); T sends it to B; Shift+G puts a helpful spell on you
+  and never a harmful one. A last target that is gone, replaced under its old id, hidden, dead, out of range or out of sight gets a
+  reason and the spell stays held: no fallback to the selection, yourself or the nearest one. Harmful spells on an innocent ask
+  twice (offline too now when released this way); Greenhands are never harmed. Ground, field, chest and rune spells keep their own
+  tap. The ~30 s hold, preparation, mana, reagents, recovery and swing timers are unchanged; the keys never start a cast.
+- A dashed ring marks your last target; a small panel above the hotbar shows the held spell, its time left, the selection, the last
+  target and the keys.
+- Test: `tests/keys-smoke/targeting.py` (run by `tests/keys-smoke/run.py`): the brief's mage-PvP scenario offline (the game's own
+  release path) and online (stand-in session: commands captured, no server).
+
 ## vNEXT — Controls stage 1: every key, button and slot goes through one input resolver
 
 First stage of the controls, targeting, action bar and gamepad overhaul (plan and tracker: `docs/design/CONTROLS_PROGRAMME.md`;

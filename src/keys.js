@@ -17,7 +17,7 @@ const KB_MOVE = new Set(['w', 'a', 's', 'd']);   // never a base key, with or wi
 const KB_RESERVED = new Set([' ', 'tab', '1', '2', '3']);   // fixed keys (bare); their Ctrl / Alt / Shift chords are free
 const KB_BROWSER = new Set(['ctrl+w', 'ctrl+t', 'ctrl+n', 'ctrl+q', 'ctrl+r', 'ctrl+l', 'ctrl+tab', 'ctrl+shift+w', 'ctrl+shift+t', 'ctrl+shift+n', 'ctrl+shift+q', 'ctrl+shift+i', 'ctrl+shift+j', 'ctrl+shift+c', 'ctrl+shift+r', 'alt+f4', 'f5', 'f11', 'f12', 'shift+f5', 'ctrl+f5', 'ctrl+shift+tab']);   // the browser or the system keeps these (Shift+F5 is the GM menu)
 const KB_WIN = [['ui:character', 'Character (paper doll)', 'c'], ['ui:bag', 'Backpack', 'b'], ['ui:journal', 'Journal and quests', 'l'], ['ui:spells', 'Spellbook', 'p'], ['ui:skills', 'Skills', 'k'], ['ui:map', 'World map', 'm'], ['ui:menu', 'Options', 'o'], ['ui:log', 'Event log', null]];
-const KB_ACT = [['act:cycle', 'Next target', 'q'], ['act:interact', 'Interact (talk, gather, loot)', 'e'], ['act:firstaid', 'Bandage yourself', 'f'], ['act:ride', 'Mount or dismount your horse', 'r']];
+const KB_ACT = [['act:cycle', 'Next hostile target', 'q'], ['act:interact', 'Interact (talk, gather, loot)', 'e'], ['act:firstaid', 'Bandage yourself', 'f'], ['act:ride', 'Mount or dismount your horse', 'r']];
 const KB_FIXED = [['act:arm', 'Attack (arm your swings)', ' '], ['act:war', 'War / Peace', 'tab'], ['vis:1', 'Hotbar: first visible slot', '1'], ['vis:2', 'Hotbar: second visible slot', '2'], ['vis:3', 'Hotbar: third visible slot', '3']];
 const KB_UIOPEN = { 'ui:bag': 'bag', 'ui:journal': 'journal', 'ui:spells': 'spells', 'ui:skills': 'skills', 'ui:menu': 'menu', 'ui:log': 'log' };
 const KB_CODE = { Minus: '-', Equal: '=', BracketLeft: '[', BracketRight: ']', Semicolon: ';', Quote: "'", Comma: ',', Period: '.', Slash: '/', Backslash: '\\', Backquote: '`', Space: ' ', Tab: 'tab', NumpadAdd: 'num+', NumpadSubtract: 'num-', NumpadMultiply: 'num*', NumpadDivide: 'num/', NumpadDecimal: 'num.' };
@@ -49,7 +49,7 @@ function kbLabel(v) {   // 'shift+g' -> 'Shift+G', 'num4' -> 'Num 4', ' ' -> 'Sp
 function kbStoreKey() { return P ? 'shardfall.keys.v1.' + String(P.charId || P.name || 'player').slice(0, 80) : null; }
 function kbLoad() {
   const k = kbStoreKey(); if (!k) return {}; if (KB.cache && KB.key === k) return KB.cache; KB.key = k; KB.cache = {};
-  try { const o = JSON.parse(localStorage.getItem(k) || 'null'); if (o && o.v === 1 && o.b && typeof o.b === 'object') for (const [id, v] of Object.entries(o.b)) if (/^(ui|act|spell|slot):[\w-]{1,40}$/.test(id) && (v === null || kbOk(v))) KB.cache[id] = v; } catch (_) { }
+  try { const o = JSON.parse(localStorage.getItem(k) || 'null'); if (o && o.v === 1 && o.b && typeof o.b === 'object') for (const [id, v] of Object.entries(o.b)) if (/^(ui|act|spell|slot|tgt):[\w-]{1,40}$/.test(id) && (v === null || kbOk(v))) KB.cache[id] = v; } catch (_) { }
   return KB.cache;
 }
 function kbSave() {   // false when the browser refused the write (storage full or blocked): the change works until a reload, and the panel says so
@@ -60,6 +60,7 @@ function kbDefs() {   // every bindable action: [id, name, defaultKey, group, fi
   const out = [...KB_WIN.map(a => [...a, 'Windows']), ...KB_ACT.map(a => [...a, 'Actions']), ...KB_FIXED.map(a => [...a, 'Fixed keys', true])];
   for (let i = 1; i <= HOTBAR_SLOTS; i++) out.push(['slot:' + i, 'Hotbar slot ' + i + ' (bar ' + Math.ceil(i / 3) + ', ' + ((i - 1) % 3 + 1) + ')', null, 'Hotbar']);
   try { for (const sp of MG.SPELLS) if (knownSpells().has(sp.id)) out.push(['spell:' + sp.id, sp.n, null, 'Spells']); } catch (_) { }
+  if (typeof tgtDefs === 'function') out.push(...tgtDefs());   // controls C8 + C9 (src/targeting.js)
   try { for (const [id, n] of ABIL_LIST) if (ABIL[id] || ['hide', 'track', 'meditate'].includes(id)) out.push(['act:' + id, n.replace(/ \(.*\)$/, ''), null, 'Abilities']); } catch (_) { }
   return out;
 }
@@ -129,7 +130,8 @@ function inputOffline(id) {
   if (id === 'act:arm') return toggleArm();
   if (kind === 'vis') return useSlot(inputVis(+what));
   if (kind === 'slot') return useSlot(+what - 1);
-  if (id === 'act:cycle') return ACT.cycle();
+  if (id === 'act:cycle') return tgtRun('nexthostile');
+  if (kind === 'tgt') return tgtRun(what);   // targeting and precast (src/targeting.js)
   if (id === 'act:interact') return interact();
   if (id === 'act:firstaid') return firstAid(P);
   if (id === 'act:ride') return rideToggle();   // UOR-5c (src/mounts.js)
@@ -145,7 +147,8 @@ function inputOnline(id) {
   if (SCREEN) return;
   if (id === 'act:arm') return ONW.combat ? owToggleArm() : inputNo('Attack');
   if (kind === 'vis' || kind === 'slot') { if (!ONW.items) return inputNo('The hotbar'); return owUseSlot(kind === 'vis' ? inputVis(+what) : +what - 1); }
-  if (id === 'act:cycle') return ACT.cycle();   // the selection is this page's own; acting on it asks the server
+  if (id === 'act:cycle') return tgtRun('nexthostile');   // the selection is this page's own; acting on it asks the server
+  if (kind === 'tgt') return tgtRun(what);   // src/targeting.js: releases go through owRelease, attacks through owToggleArm
   if (id === 'act:interact') return owInteractNear();
   if (id === 'act:firstaid') return ONW.items ? owUse('bandage') : inputNo('Bandaging');
   if (id === 'act:ride') return ONW.pets ? rideToggle() : inputNo('Riding');

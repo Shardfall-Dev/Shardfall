@@ -51,7 +51,8 @@ with sync_playwright() as p:
     # --- 7. chords: Shift+G and G are different keys; Ctrl chords bind; Shift with an unbound chord runs the plain key ---
     spell = ev("() => [...__SF.SF.MAGERY.SPELLS].find(s => s.circle === 1) ? [...__SF.SF.MAGERY.SPELLS].find(s => s.circle === 1).id : null") if ev("() => !!(__SF.SF.MAGERY && __SF.SF.MAGERY.SPELLS)") else None
     ev("() => { __SF.KB.cache = null; }")
-    r1 = ev("() => __SF.kbAssign('act:hide', 'g')"); r2 = ev("() => __SF.kbAssign('act:track', 'shift+g')"); r3 = ev("() => __SF.kbAssign('act:meditate', 'ctrl+alt+m')")
+    # G and Shift+G are Last target / Target self by default since controls C8: the test takes them over on purpose (force)
+    r1 = ev("() => __SF.kbAssign('act:hide', 'g', true)"); r2 = ev("() => __SF.kbAssign('act:track', 'shift+g', true)"); r3 = ev("() => __SF.kbAssign('act:meditate', 'ctrl+alt+m')")
     check(r1 == '' and r2 == '' and r3 == '', 'G, Shift+G and Ctrl+Alt+M can all be bound', [r1, r2, r3])
     clear(); k.press('Shift+G'); pg.wait_for_timeout(100); check(trace() == ['act:track/key'], 'Shift+G runs only its own action', trace())
     clear(); k.press('g'); pg.wait_for_timeout(100); check(trace() == ['act:hide/key'], 'G runs only the plain action', trace())
@@ -81,13 +82,13 @@ with sync_playwright() as p:
       const ws = { readyState: 1, send: m => window.__sent.push(JSON.parse(m)) };
       S.owStdOnw({ L: { ws, status: 'connected' }, combat: true, items: true, magic: true, pets: true, gather: true, craft: true, chests: true, stealth: true, lore: true, track: true, bard: true, theft: true, remotes: new Map(), ctx: {}, ps: {}, pending: [], batch: [], uidOf: new Map(), pstat: new Map() });
       const m = { kind: 'mon', online: true, id: 1e6 + 77, nid: 77, type: 'deer', name: 'a deer', x: S.P.x + 1.5, y: S.P.y + .5, sect: 0, hp: 20, max: 20, state: 'idle', buf: [] };
-      S.ents.push(m); window.__deer = m; }""")
+      S.ents.push(m); window.__SF.tgtRemotes && __SF.tgtRemotes().set(77, m); window.__deer = m; }""")   # a server creature is in the session's remotes
     sent = lambda: ev("() => window.__sent.map(m => m.type + ':' + (m.p && (m.p.op || m.p.id || m.p.spell) || ''))")
     sclear = lambda: ev("() => { window.__sent.length = 0; }")
     ev("() => { __SF.KB.cache = null; __SF.P.sel = null; __SF.P.bandage = null; __SF.P.task = null; __SF.P.hidden = false; let n = 9000; for (const it of __SF.P.pack.items) it.sid = ++n; if (!__SF.P.pack.items.some(i => i.id === 'bandage')) __SF.SF.addItem(__SF.P.pack, Object.assign(__SF.SF.newItem('bandage', 5), { sid: 8999 })); }")
     if spell:
         ev("s => __SF.kbAssign('spell:' + s, 'g', true)", spell)
-    ev("() => { __SF.kbAssign('act:tame', 't'); }")
+    ev("() => { __SF.kbAssign('act:tame', 't', true); }")
     sclear(); clear(); k.press('q'); pg.wait_for_timeout(100)
     check(ev("() => __SF.P.sel === window.__deer"), 'online: Q selects the next target', trace())
     sclear(); clear(); k.press('t'); pg.wait_for_timeout(100)
