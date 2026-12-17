@@ -1,5 +1,5 @@
 # Launch masterplan PL-04: the bot population against the hosted STAGING realm (docs/server/LOAD_POPULATION.md, "Hosted staging").
-# Manual only. Staging only: the job runs in the `staging` environment, and tests/server/load/hosted-guard.ts refuses any host that is
+# Manual only (workflow_dispatch). Staging only: the job runs in the `staging` environment, and tests/server/load/hosted-guard.ts refuses any host that is
 # not on the staging list, any production host, a realm with more than 20 characters that are not bots, and a database whose
 # sessions the server does not accept. There is no production option.
 # What it does: reads the Machine (size, image) and the realm's own keys from inside it (masked at once, never printed or stored),
