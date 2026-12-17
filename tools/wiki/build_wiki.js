@@ -40,8 +40,8 @@ const PAGES = [
 ].filter(([id, t]) => t);
 
 // The wiki wears the site's shell (S5-3): the same masthead, contents, rail and footer, from site/src/partials, with the site's
-// CSS, fonts and images linked from the site folder beside it (/launch/ now; one constant to flip on launch day).
-const SITE = (process.argv.find(a => a.startsWith('--site=')) || '--site=../launch/').slice(7);
+// CSS, fonts and images linked from the site one level up (the wiki is the site's wiki/ folder since 2026-12-17).
+const SITE = (process.argv.find(a => a.startsWith('--site=')) || '--site=../').slice(7);
 const SITE_CFG = JSON.parse(fs.readFileSync(path.join(ROOT, 'site', 'content', 'site.json'), 'utf8'));   // the public address, one place
 const ORIGIN = ((process.argv.find(a => a.startsWith('--origin=')) || '').slice(9) || SITE_CFG.origin).replace(/\/?$/, '/');
 const LAUNCH_URL = ORIGIN + SITE_CFG.launch, WIKI_URL = ORIGIN + SITE_CFG.wiki;
@@ -49,8 +49,8 @@ const readP = n => fs.readFileSync(path.join(ROOT, 'site', 'src', 'partials', n 
 const NAV = JSON.parse(fs.readFileSync(path.join(ROOT, 'site', 'content', 'nav.json'), 'utf8'));
 const RELEASE = JSON.parse(fs.readFileSync(path.join(ROOT, 'site', 'content', 'release.json'), 'utf8'));
 const fill = (tpl, vars) => tpl.replace(/\{\{(\w+)\}\}/g, (_, k) => vars[k] === undefined ? '' : vars[k]);
-// Links written for a page of the site (prefix + "../wiki/x.html") become plain wiki-relative links here.
-const toWiki = h => h.split(SITE + '../wiki/').join('');
+// Links written for a page of the site (prefix + "wiki/x.html") become plain wiki-relative links here.
+const toWiki = h => h.split(SITE + 'wiki/').join('');
 const navItem = n => {
   const here = n.id === 'wiki', href = n.id === 'wiki' ? 'index.html' : SITE + n.href;
   const ic = n.icon === 'q' ? '<span class="qmark" aria-hidden="true">?</span>' : `<img src="${SITE}assets/img/${n.icon === 'mark' ? 'logo-mark.svg' : 'icon-' + n.icon + '.webp'}" alt="" width="26" height="26">`;
@@ -61,7 +61,8 @@ const stripLinks = ['news', 'world', 'guide', 'wiki'].map(id => { const n = NAV.
 function layout(id, title, body, desc) {
   const wikiNav = PAGES.map(([p, t]) => `<a href="${p === 'index' ? './' : p + '.html'}"${p === id ? ' aria-current="page"' : ''}>${esc(t)}</a>`).join('');
   const crumb = id === 'index' ? '' : `<nav class="crumbs" aria-label="Breadcrumb"><a href="${SITE}index.html">Home</a> › <a href="./">Wiki</a> › <span aria-current="page">${esc(title)}</span></nav>`;
-  const playBtn = RELEASE.gate === 'closed' ? `<span class="btn off" role="link" aria-disabled="true">Play: ${esc(RELEASE.message)}</span>` : `<a class="btn" href="${esc(RELEASE.playUrl)}">Play now</a>`;
+  const off = RELEASE.offline && RELEASE.offline.href ? `<a class="btn offline" href="${SITE}${esc(RELEASE.offline.href)}">${esc(RELEASE.offline.label || 'Single-player test build')}</a><p class="small offline-note">${esc(RELEASE.offline.note || '')}</p>` : '';
+  const playBtn = (RELEASE.gate === 'closed' ? `<span class="btn off" role="link" aria-disabled="true">Play online: ${esc(RELEASE.message)}</span>` : `<a class="btn" href="${esc(RELEASE.playUrl)}">Play now</a>`) + off;
   const vars = { prefix: SITE, version: 'v' + G.version, message: esc(RELEASE.message) };
   const rail = fill(readP('rail'), Object.assign({}, vars, { play: playBtn, featured: '', dispatches: '' }));
   const description = desc || `${title}: the Anniabreen Online player wiki, written from the game's own data (build v${G.version}).`;

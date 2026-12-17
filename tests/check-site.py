@@ -24,18 +24,23 @@ import json
 gate = json.load(open(os.path.join(root, 'site/content/release.json')))
 check(gate['gate'] == 'closed' and not gate.get('playUrl'), 'release gate is closed in site/content/release.json')
 def to_game(p, h):
+  # Owner 2026-12-17: the website is the domain root and the offline test build is at /play/. The only allowed link into play/
+  # is the labelled "offline" button from release.json (class "btn offline"); nothing links a game build file or says "Play now".
   hits = []
-  for u in re.findall(r'<a\b[^>]*href="([^"#]*)"', h):
+  for m in re.finditer(r'<a\b([^>]*)href="([^"#]*)"', h):
+    attrs, u = m.group(1), m.group(2)
     if re.match(r'(https?:|mailto:)', u) or u == '': continue
-    t = os.path.normpath(os.path.join(os.path.dirname(p), u))
-    if t.startswith('..') and re.fullmatch(r'(\.\./)+(index\.html)?', u + ('' if u.endswith('/') or u.endswith('.html') else '/')) and not u.rstrip('/').endswith('wiki'): hits.append(u)
-    if re.search(r'Shardfall_v|(^|/)play/', u): hits.append(u)
+    t = os.path.normpath(os.path.join(os.path.dirname(p), u)).replace(os.sep, '/')
+    if re.search(r'Shardfall_v', u) or t.startswith('..'): hits.append(u)
+    elif re.match(r'play(/|$)', t) and 'btn offline' not in attrs: hits.append(u)
   return hits
 bad = {p: to_game(p, h) for p, h in pages.items()}
-check(not any(bad.values()), 'no page links to the game (Pages root, /play/, Shardfall_v*.html) ' + str({k: v for k, v in bad.items() if v}))
+check(not any(bad.values()), 'no page links to the game (play/, Shardfall_v*.html) except the labelled offline test-build button ' + str({k: v for k, v in bad.items() if v}))
 check(all('Coming December 2026' in h for h in pages.values()), 'every page carries "Coming December 2026"')
 check(all(not re.search(r'Play now|\bfree[- ]to[- ]play\b|\bfor free\b|\bfree (game|in your browser|to play)\b|\bfree\b[^.<]{0,20}\b(download|account)', re.sub(r'<script.*?</script>', '', h, flags=re.S), re.I) for h in pages.values()), 'no "Play now" and no "Free" pricing wording')
-check('../wiki/' in pages['index.html'], 'the home page links the player wiki')
+check('href="wiki/index.html"' in pages['index.html'], 'the home page links the player wiki')
+offb = re.findall(r'<a class="btn offline" href="([^"]+)">([^<]+)</a>', pages['index.html'])
+check(gate.get('offline') is None or (offb and offb[0][0] == 'play/' and 'single-player' in offb[0][1].lower() and 'play now' not in offb[0][1].lower()), 'the offline test build has one labelled link (play/, says single-player, never "Play now") ' + str(offb[:1]))
 home = pages['index.html']
 # Owner decision 2026-12-14: pages may name "Ultima Online" / "UO" descriptively and must say the game is independent.
 check('Ultima Online' in home, 'the home page names Ultima Online as the inspiration')
@@ -75,7 +80,7 @@ try:
   r = subprocess.run(['node', os.path.join(root, 'tools', 'wiki', 'build_wiki.js'), wd], capture_output=True, text=True)
   check(r.returncode == 0, 'the wiki builds ' + (r.stderr or '')[:200])
   wpages = {f: open(os.path.join(wd, f), encoding='utf8').read() for f in os.listdir(wd) if f.endswith('.html')} if r.returncode == 0 else {}
-  check(wpages and not any(re.search(r'<a\b[^>]*href="\.\./?(index\.html)?"', h) for h in wpages.values()), 'no wiki page links to the game (release gate)')
+  check(wpages and not any(re.search(r'<a\b(?![^>]*btn offline)[^>]*href="[^"]*(?:play/|Shardfall_v)', h) for h in wpages.values()), 'no wiki page links to the game except the labelled offline button (release gate)')
   check(wpages and not any(re.search(r'\bPlay now\b|Play the game|\bfree (to play|in your|forever|download)|free-to-play|unofficial|fan-built', re.sub(r'<table.*?</table>', '', h, flags=re.S), re.I) for h in wpages.values()), 'no "Play now", "Free to play" or "unofficial" wording in the wiki')
   check(wpages and not any(re.search(r'despise|destard|deceit', h, re.I) for h in wpages.values()), 'no classic dungeon names in the wiki')
   m = re.search(r'(\d+) creatures', wpages.get('index.html', ''))
@@ -147,4 +152,16 @@ check(r.returncode != 0, 'open-gate fixture with a non-HTTPS play URL fails the 
 r, fx = build_fixture({'gate': 'ajar', 'message': 'x', 'playUrl': None})
 check(r.returncode != 0, 'an unknown gate state fails the build')
 shutil.rmtree(wd, ignore_errors=True)
+
+# Owner 2026-12-17: site at the root, old /launch/ addresses and the old root game file redirect (tools/site/root_files.js).
+rf = subprocess.run(['node', os.path.join(root, 'tools/site/root_files.js'), out], capture_output=True, text=True)
+lr = os.path.join(out, 'launch')
+stub = open(os.path.join(lr, 'faq.html'), encoding='utf8').read() if os.path.exists(os.path.join(lr, 'faq.html')) else ''
+check(rf.returncode == 0 and f'url={SITE}faq.html' in stub and 'noindex' in stub and os.path.exists(os.path.join(lr, 'index.html')), 'old /launch/ pages redirect to the same page at the root (launch/faq.html -> /faq.html)')
+gstubs = [f for f in os.listdir(out) if f.startswith('Shardfall_v')]
+check(gstubs and all('/play/' in open(os.path.join(out, f)).read() for f in gstubs), 'the old root game file redirects to /play/ ' + str(gstubs))
+rb = open(os.path.join(out, 'robots.txt')).read() if os.path.exists(os.path.join(out, 'robots.txt')) else ''
+check(f'Sitemap: {SITE}sitemap.xml' in rb and 'Disallow: /play/' in rb, 'robots.txt lists the sitemaps and keeps search engines out of /play/')
+nf = open(os.path.join(out, '404.html'), encoding='utf8').read()
+check('<base href="/">' in nf and "location.replace('/play/'" in nf, 'the root 404 page resolves its assets from / and forwards old game and /launch/ addresses')
 sys.exit(1 if fails else 0)

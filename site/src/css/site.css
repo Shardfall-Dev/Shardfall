@@ -220,3 +220,5 @@ dialog.lightbox button{float:right;font:600 15px/1 var(--display);padding:9px 14
 .glance ul{margin:.4em 0;padding-left:1.2em}.glance li{margin:.35em 0}
 .home-strip{grid-template-columns:repeat(4,1fr)}
 @media (max-width:759px){.home-strip{grid-template-columns:repeat(2,1fr)}}
+.btn.offline{margin-top:10px;font-size:13px;background:#2a241e}
+.offline-note{margin:.4em 0 0}

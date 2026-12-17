@@ -16,7 +16,7 @@
     "stub": { "title": "Guilds and Factions", "blurb": "Guilds, parties, and the banner war between the Crown's Oath and the Scarlet Pact." } },
   { "id": "screens", "label": "Screenshots", "href": "screenshots/index.html", "icon": "atlas", "chapter": "atlas",
     "stub": { "title": "Screenshots", "blurb": "Pictures taken in the real game, with the place, the build and whether the scene was staged." } },
-  { "id": "wiki", "label": "Wiki", "href": "../wiki/index.html", "icon": "wiki" },
+  { "id": "wiki", "label": "Wiki", "href": "wiki/index.html", "icon": "wiki" },
   { "id": "community", "label": "Community", "href": "community.html", "icon": "community" },
   { "id": "faq", "label": "FAQ", "href": "faq.html", "icon": "q" }
 ]

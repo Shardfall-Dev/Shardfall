@@ -3,7 +3,7 @@
 // Used by .github/workflows/news-discord.yml. No dependencies. With DRY_RUN=1 it prints the messages instead of sending them.
 const fs = require('fs'), path = require('path');
 const md = require('./markdown');
-const site = (process.env.SITE_URL || 'https://anniabreen.com/launch/').replace(/\/?$/, '/');
+const site = (process.env.SITE_URL || 'https://anniabreen.com/').replace(/\/?$/, '/');
 (async () => {
   let failed = 0;
   for (const f of process.argv.slice(2)) {

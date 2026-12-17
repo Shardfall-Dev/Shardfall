@@ -46,7 +46,7 @@ Session-by-session usage is the cost that matters.
 - A PR merged by hand gets its number the same way, at merge time: the next free number after `main`, README section, file names and PR title updated.
 - To ship a build by hand, follow the `shardfall-shipping-checklist` skill. Its only copy is `.claude/skills/shardfall-shipping-checklist/SKILL.md`; change it in a PR, not in an account or chat copy.
 - CI runs the browser suites in parallel jobs. Add a suite as one more `run` line in `ci.yml`; add a world-smoke file to the list in `tests/world-smoke/run.py`. The repo is public: don't attach a self-hosted runner without the owner accepting that risk.
-- A merge to `main` publishes the newest build to https://shardfall-dev.github.io/Shardfall/ through `.github/workflows/pages.yml`. The owner's son playtests from that link on a Mac, so it has to keep working.
+- A merge to `main` publishes through `.github/workflows/pages.yml`: the website at the domain root (https://anniabreen.com/), the wiki at `/wiki/`, and the newest offline build at `/play/` (owner, 2026-12-17; old `/launch/` links and the old root game file redirect, `tools/site/root_files.js`). The owner's son playtests the offline build on a Mac, now at https://anniabreen.com/play/, so it has to keep working.
 - Old saves must keep loading. Change the save format only with a version bump, a migration, a backup and a test.
 
 ## Standing decisions (one line each; the full text is in docs/STANDING_DECISIONS.md and binds exactly as written)

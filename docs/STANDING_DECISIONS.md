@@ -161,6 +161,16 @@ Asmax's "official website master project" brief (project thread "Build the offic
 - The wiki is the definitive player encyclopedia: every gameplay claim traceable to code, a spec or verified behaviour; nothing
   about GM commands, passwords, private APIs or exploitable weaknesses.
 
+## Website at the domain root, offline build at /play/ (owner, 2026-12-17)
+
+- Asmax, 2026-12-17: "im wondering just domain should be main page and /launch to play. its weird way around". The website is the
+  home page of https://anniabreen.com/; the offline single-player build moves to `/play/` (the coordinator chose `/play/` as
+  the clear name). Old `/launch/…` addresses and the old root game file redirect (`tools/site/root_files.js`). The online
+  realm's Play button stays behind the release gate; a clearly labelled link to the offline test build is allowed until launch
+  day (`site/content/release.json` "offline", checked by `tests/check-site.py`).
+- Asmax, 2026-12-17 ("Aberdoom"): every new character starts in Abeerdoom; the start-town choice leaves the creator. Site and wiki
+  say so.
+
 ## Marketing (owner brief, 2026-12-16)
 Asmax's "Anniabreen Online — Marketing Masterplan" brief (project thread "Build the pre-launch marketing machine"; plans in
 `marketing/`). Rules it sets for every video, post, press text and outreach message:

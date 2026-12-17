@@ -46,6 +46,7 @@ const LAYOUT = partial('layout'), RAIL = partial('rail'), FOOT = partial('footer
 if (!['closed', 'open'].includes(release.gate)) fail(`release.json: gate must be "closed" or "open", not "${release.gate}"`);
 if (release.gate === 'open' && !release.playUrl) fail('release.json: gate is open but playUrl is empty');
 if (release.gate === 'open' && release.playUrl && !/^https:\/\/[^/\s]+\//.test(release.playUrl)) fail('release.json: playUrl must be an https:// address');
+if (release.offline && !/^play\/$/.test(release.offline.href || '')) fail('release.json: offline.href must be "play/" (the offline test build)');
 
 // ---- pages --------------------------------------------------------------------------------------------------------------
 const pages = new Map();   // out path (law/index.html) -> page
@@ -78,12 +79,13 @@ function linker(rel) {
   return href => {
     if (/^(https?:|mailto:|#)/.test(href)) return { href };
     const [pth, hash] = href.split('#');
-    // The wiki lives beside the site (/wiki/ next to /launch/), so any "../wiki/…" link means it, whatever the page depth.
-    const wk = /^(?:\.\.\/)+wiki\/(.*)$/.exec(pth);
-    if (wk) return { href: prefixOf(rel) + '../wiki/' + (wk[1] || 'index.html') + (hash ? '#' + hash : '') };
+    // The wiki lives in the site's wiki/ folder (built by tools/wiki), so any "../wiki/…" or "wiki/…" link means it, whatever the page depth.
+    const wk = /^(?:\.\.\/)*wiki\/(.*)$/.exec(pth);
+    if (wk) return { href: prefixOf(rel) + 'wiki/' + (wk[1] || 'index.html') + (hash ? '#' + hash : '') };
     const target = path.posix.normalize(path.posix.join(path.posix.dirname(rel), pth));
-    // The gate: a link that leaves the site root (the game sits one level up) or names a game build is refused while closed.
-    if (release.gate === 'closed' && (/Shardfall_v/.test(pth) || /^(\.\.\/?)+(index\.html)?$/.test(target))) { fail(`${rel}: a link to the game while the gate is closed (${href})`); return { pending: true }; }
+    // The gate: a link into the game (play/) or to a game build is refused in page text while closed; the one labelled link to
+    // the offline test build comes from release.json "offline" and is drawn by the rail, not written in a page.
+    if (release.gate === 'closed' && (/Shardfall_v/.test(pth) || /^play(\/|$)/.test(target) || /^(\.\.\/?)+(index\.html)?$/.test(target))) { fail(`${rel}: a link to the game while the gate is closed (${href})`); return { pending: true }; }
     if (target.startsWith('../')) return { href };                      // out of the site
     if (!pages.has(target) && !fs.existsSync(path.join(S, 'img', target))) { pending.add(`${rel} -> ${target}`); return { pending: true }; }
     return { href: pth + (hash ? '#' + hash : '') };
@@ -102,8 +104,11 @@ function navHtml(rel, pre) {
 }
 const stripHtml = pre => ['news', 'world', 'guide', 'wiki'].map(id => { const n = NAV.find(x => x.id === id); return `<a href="${pre}${n.href}">${esc(n.label.replace('The ', ''))}</a>`; }).join('');
 function playButton(pre) {
-  if (release.gate === 'closed') return `<span class="btn off" role="link" aria-disabled="true">Play: ${esc(release.message)}</span>`;
-  return `<a class="btn" href="${esc(release.playUrl)}">Play now</a>`;
+  // The online realm's Play button follows the gate. The offline test build (owner, 2026-12-17) gets its own labelled link while
+  // release.json "offline" names it; it never says "Play now" and never stands for the online realm.
+  const off = release.offline && release.offline.href ? `<a class="btn offline" href="${pre}${esc(release.offline.href)}">${esc(release.offline.label || 'Single-player test build')}</a><p class="small offline-note">${esc(release.offline.note || '')}</p>` : '';
+  if (release.gate === 'closed') return `<span class="btn off" role="link" aria-disabled="true">Play online: ${esc(release.message)}</span>` + off;
+  return `<a class="btn" href="${esc(release.playUrl)}">Play now</a>` + off;
 }
 function masthead(rel, pre, page) {
   const home = !!page.home;
@@ -200,7 +205,7 @@ function newsIndexBody(pre) {
 
 function stubBody(n, pre) {
   return `<h1>${esc(n.stub.title)}</h1><p class="standfirst">${esc(n.stub.blurb)}</p><p class="prep"><strong>This chapter is in preparation.</strong> The clerks of Abeerdoom are still writing it, and it will be bound into the book before the gates open in December 2026.</p>` +
-    `<p>In the meantime: <a href="${pre}law/index.html">The Law of Anniabreen</a>, <a href="${pre}faq.html">the FAQ</a> and <a href="${pre}../wiki/index.html">the Wiki</a>.</p>`;
+    `<p>In the meantime: <a href="${pre}law/index.html">The Law of Anniabreen</a>, <a href="${pre}faq.html">the FAQ</a> and <a href="${pre}wiki/index.html">the Wiki</a>.</p>`;
 }
 function notFoundBody(pre) {
   return `<h1>This road is not on any map</h1><figure class="chapter"><img src="${pre}assets/img/chapter-notfound.webp" alt="" width="720" height="540"></figure><p>The clerks have searched every ledger and found no page by that name. Choose a road from the contents, or start again from the <a href="${pre}index.html">gate</a>.</p>`;
@@ -287,7 +292,7 @@ for (const [rel, html] of rendered) {
   for (const m of html.matchAll(/(?:src|href)="([^"#:]+?)(?:#[^"]*)?"/g)) {
     const u = m[1]; if (/^(https?|mailto)/.test(u) || u === '') continue;
     const f = path.normalize(path.join(OUT, path.dirname(rel), u.endsWith('/') ? u + 'index.html' : u));
-    if (!f.startsWith(OUT)) continue;   // ../wiki/…: lives beside the site, built by tools/wiki
+    if (!f.startsWith(OUT) || f.startsWith(path.join(OUT, 'wiki') + path.sep) || f.startsWith(path.join(OUT, 'play') + path.sep)) continue;   // wiki/ and play/ are built after the site (tools/wiki, pages.yml)
     if (!fs.existsSync(f)) fail(`${rel}: missing local file ${u}`);
   }
 }

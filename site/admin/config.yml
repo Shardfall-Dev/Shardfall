@@ -13,9 +13,9 @@ backend:
     uploadMedia: 'Website news: picture {{path}} (no bump)'
     deleteMedia: 'Website news: remove picture {{path}} (no bump)'
 
-site_url: https://anniabreen.com/launch/
-display_url: https://anniabreen.com/launch/
-logo_url: /launch/assets/img/logo-horizontal.svg
+site_url: https://anniabreen.com/
+display_url: https://anniabreen.com/
+logo_url: /assets/img/logo-horizontal.svg
 media_folder: site/src/img/news
 public_folder: ../assets/img/news
 

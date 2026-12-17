@@ -20,9 +20,17 @@ chrome = args[1] if len(args) > 1 else os.environ.get('CHROME', '/usr/bin/google
 if not os.path.exists(chrome): chrome = '/opt/pw-browsers/chromium' if os.path.isfile('/opt/pw-browsers/chromium') else None
 repo = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 root = tempfile.mkdtemp(prefix='site-pages-')
-subprocess.run(['node', 'tools/site/build_site.js', os.path.join(root, 'launch'), '--strict'], cwd=repo, check=True, stdout=subprocess.DEVNULL)
+subprocess.run(['node', 'tools/site/build_site.js', root, '--strict'], cwd=repo, check=True, stdout=subprocess.DEVNULL)
 subprocess.run(['node', 'tools/wiki/build_wiki.js', os.path.join(root, 'wiki')], cwd=repo, check=True, stdout=subprocess.DEVNULL)
-pages = sorted(os.path.relpath(os.path.join(d, f), root).replace(os.sep, '/') for d, _, fs in os.walk(root) for f in fs if f.endswith('.html'))
+# play/: the offline build laid out as pages.yml does (links instead of copies), so the site's offline button and the game's own
+# relative asset paths are tested in their new place.
+play = os.path.join(root, 'play'); os.makedirs(os.path.join(play, 'assets', 'audio'), exist_ok=True); os.makedirs(os.path.join(play, 'assets', 'music', 'v1.0.0'), exist_ok=True); os.makedirs(os.path.join(play, 'assets', 'art', 'blender'), exist_ok=True)
+game = sorted((f for f in os.listdir(repo) if f.startswith('Shardfall_v') and f.endswith('.html') and '_offline' not in f), key=lambda f: [int(x) for x in re.findall(r'\d+', f)])[-1]
+for src, dst in ((game, 'index.html'), ('assets/audio/web', 'assets/audio/web'), ('assets/audio/sfx', 'assets/audio/sfx'), ('assets/audio/manifest.json', 'assets/audio/manifest.json'),
+                 ('assets/music/v1.0.0/MP3', 'assets/music/v1.0.0/MP3'), ('assets/art/blender/hero3d', 'assets/art/blender/hero3d')):
+    os.symlink(os.path.join(repo, src), os.path.join(play, dst))
+subprocess.run(['node', 'tools/site/root_files.js', root], cwd=repo, check=True, stdout=subprocess.DEVNULL)
+pages = sorted(os.path.relpath(os.path.join(d, f), root).replace(os.sep, '/') for d, _, fs in os.walk(root) for f in fs if f.endswith('.html') and not os.path.relpath(d, root).replace(os.sep, '/').split('/')[0] in ('play', 'launch') and not f.startswith('Shardfall_v'))
 
 class Quiet(http.server.SimpleHTTPRequestHandler):
     def log_message(self, *a): pass
@@ -75,15 +83,15 @@ with sync_playwright() as p:
     sizes = [(1920, 1080), (1366, 768), (1280, 800), (768, 1024), (390, 844), (360, 800), (320, 640)]
     for vw, vh in sizes:
         ctx = b.new_context(viewport={'width': vw, 'height': vh}); pg = ctx.new_page(); bad = []
-        for rel in ('launch/index.html', 'launch/screenshots/index.html', 'launch/news/index.html', 'wiki/weapons.html'):
+        for rel in ('index.html', 'screenshots/index.html', 'news/index.html', 'wiki/weapons.html'):
             pg.goto(base + rel, wait_until='load')
             if pg.evaluate(WIDE): bad.append(rel)
-            if shots and rel == 'launch/index.html': os.makedirs(shots, exist_ok=True); pg.screenshot(path=os.path.join(shots, f'home-{vw}x{vh}.png'))
+            if shots and rel == 'index.html': os.makedirs(shots, exist_ok=True); pg.screenshot(path=os.path.join(shots, f'home-{vw}x{vh}.png'))
         check(not bad, f'{vw}x{vh}: home, gallery, news and a wiki table page fit the screen ' + str(bad))
         ctx.close()
 
     # 3. the contents drawer on a phone
-    ctx = b.new_context(viewport={'width': 390, 'height': 844}); pg = ctx.new_page(); pg.goto(base + 'launch/law/index.html')
+    ctx = b.new_context(viewport={'width': 390, 'height': 844}); pg = ctx.new_page(); pg.goto(base + 'law/index.html')
     btn = pg.locator('.contents-btn'); side = pg.locator('#contents')
     btn.click(); ok_open = side.is_visible() and btn.get_attribute('aria-expanded') == 'true'
     pg.locator('.side-close').click(); ok_close = not side.is_visible() and btn.get_attribute('aria-expanded') == 'false'
@@ -97,7 +105,7 @@ with sync_playwright() as p:
     ctx.close()
 
     # 4. the gallery
-    ctx = b.new_context(viewport={'width': 1366, 'height': 900}); pg = ctx.new_page(); pg.goto(base + 'launch/screenshots/index.html')
+    ctx = b.new_context(viewport={'width': 1366, 'height': 900}); pg = ctx.new_page(); pg.goto(base + 'screenshots/index.html')
     groups = pg.locator('.gal-group').count(); fb = pg.locator('.gal-filter button').nth(1)
     fb.click(); shown = pg.evaluate("[...document.querySelectorAll('.gal-group')].filter(g => !g.hidden).length")
     pg.locator('.gal-filter button').first.click(); allshown = pg.evaluate("[...document.querySelectorAll('.gal-group')].filter(g => !g.hidden).length")
@@ -112,7 +120,7 @@ with sync_playwright() as p:
     for broken_video in (False, True):
         ctx = b.new_context(viewport={'width': 1366, 'height': 900}); pg = ctx.new_page()
         if broken_video: pg.route('**/trailer.mp4', lambda r: r.fulfill(status=404, body='gone'))
-        pg.goto(base + 'launch/index.html'); box = pg.locator('.video').first
+        pg.goto(base + 'index.html'); box = pg.locator('.video').first
         h0 = box.bounding_box()['height']; pg.locator('.play-tr').click(); pg.wait_for_timeout(1500)
         h1 = box.bounding_box()['height']
         if not broken_video:
@@ -122,6 +130,15 @@ with sync_playwright() as p:
             msg = pg.locator('.vid-msg').count() == 1 and pg.locator('.video img').count() == 1 and pg.locator('.vid-msg a').count() == 1
             check(msg and abs(h1 - h0) < 60, f'trailer error: the poster comes back with a message and a direct link {msg} (height {h0:.0f} -> {h1:.0f} px)')
         ctx.close()
+    # 6. the offline build at /play/: loads with every asset found; old addresses forward to the new places
+    ctx = b.new_context(viewport={'width': 1366, 'height': 768}); pg = ctx.new_page(); errs = []; watch(pg, errs)
+    pg.goto(base + 'play/', wait_until='load'); pg.wait_for_timeout(4000)
+    title = pg.title(); errs = [e for e in errs if not e.startswith('console:')]
+    check('Anniabreen' in title and not errs, f'offline build at /play/ loads ("{title}") with no failed request or page error ' + str(errs[:5]))
+    pg.goto(base + 'launch/faq.html'); pg.wait_for_timeout(500); moved = pg.url.endswith('/faq.html') and '/launch/' not in pg.url
+    pg.goto(base + game); pg.wait_for_timeout(500); gmoved = pg.url.rstrip('/').endswith('/play')
+    check(moved and gmoved, f'old addresses forward: /launch/faq.html -> {pg.url if not moved else "/faq.html"}, /{game} -> /play/ {gmoved}')
+    ctx.close()
     b.close()
 srv.shutdown()
 print(f'{len(fails)} failure(s)')

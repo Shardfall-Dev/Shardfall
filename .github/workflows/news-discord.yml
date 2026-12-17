@@ -1,7 +1,7 @@
 # Announces a NEW Royal Dispatch on Discord (owner, 2026-12-16: news from the panel at /admin). Runs when a push to main adds a
 # file under site/content/news/. Does nothing until the repository secret DISCORD_NEWS_WEBHOOK holds an announcements-channel
 # webhook URL (Discord: channel → Edit → Integrations → Webhooks → New Webhook → Copy URL). Optional repository variable
-# SITE_URL (default https://anniabreen.com/launch/). Edits and deletions are not announced.
+# SITE_URL (default https://anniabreen.com/). Edits and deletions are not announced.
 name: News to Discord
 
 on:
@@ -23,7 +23,7 @@ jobs:
       - name: Post new dispatches
         env:
           WEBHOOK: ${{ secrets.DISCORD_NEWS_WEBHOOK }}
-          SITE_URL: ${{ vars.SITE_URL || 'https://anniabreen.com/launch/' }}
+          SITE_URL: ${{ vars.SITE_URL || 'https://anniabreen.com/' }}
           BEFORE: ${{ github.event.before }}
           AFTER: ${{ github.sha }}
         run: |

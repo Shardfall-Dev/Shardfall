@@ -1,5 +1,5 @@
 # Publish the game on GitHub Pages every time main changes, after every check in ci.yml has passed (browser suites included).
-# The official website (tools/site/build_site.js, from site/content and site/src) is published at /launch/ until launch day.
+# The official website (tools/site/build_site.js, from site/content and site/src) is published at the domain root; the offline test build at /play/ (owner, 2026-12-17).
 # The player wiki (tools/wiki/build_wiki.js, generated from the game's own data) is published beside it at /wiki/.
 # The newest Shardfall_vX.Y.Z.html becomes the site's front page (index.html); the sound and music it loads go beside it.
 # One-time setup by the repository owner: Settings → Pages → Source: "GitHub Actions". On a private repository owned by a
@@ -46,31 +46,33 @@ jobs:
           else echo "enabled=false" >> "$GITHUB_OUTPUT"; echo "::warning::GitHub Pages is not enabled for this repository (Settings → Pages → Source: GitHub Actions). The checks passed; nothing was published."; fi
       - uses: actions/checkout@v5
         if: steps.pages.outputs.enabled == 'true'
-      - name: Assemble the site
-        if: steps.pages.outputs.enabled == 'true'
-        run: |
-          GAME=$(ls Shardfall_v*.html | grep -v _offline | sort -V | tail -n 1)
-          mkdir -p _site/assets/audio _site/assets/music/v1.0.0
-          cp "$GAME" _site/index.html
-          cp "$GAME" "_site/$GAME"
-          cp -r assets/audio/web assets/audio/sfx assets/audio/manifest.json _site/assets/audio/
-          cp -r assets/music/v1.0.0/MP3 _site/assets/music/v1.0.0/
-          mkdir -p _site/assets/art/blender && cp -r assets/art/blender/hero3d _site/assets/art/blender/   # the 3D player sheets the game loads beside it
-          mkdir -p _site/admin && cp site/admin/index.html site/admin/config.yml _site/admin/   # the news panel (site/admin/README.md)
-          echo "Publishing $GAME"; du -sh _site
       - uses: actions/setup-node@v5
         if: steps.pages.outputs.enabled == 'true'
         with:
           node-version: 22
-      - name: Build the website (/launch/)
+      # Owner 2026-12-17: the website is the domain's home page, the offline test build lives at /play/, old /launch/ links and the
+      # old root game file redirect (tools/site/root_files.js). The website build empties its folder, so it runs first.
+      - name: Build the website (/)
         if: steps.pages.outputs.enabled == 'true'
-        run: node tools/site/build_site.js _site/launch
+        run: node tools/site/build_site.js _site
       - name: Build the player wiki (/wiki/)
         if: steps.pages.outputs.enabled == 'true'
         run: node tools/wiki/build_wiki.js _site/wiki
-      - name: Root robots.txt and sitemap index (both sitemaps; address from site/content/site.json)
+      - name: Add the offline test build (/play/)
         if: steps.pages.outputs.enabled == 'true'
-        run: node tools/site/root_files.js _site
+        run: |
+          GAME=$(ls Shardfall_v*.html | grep -v _offline | sort -V | tail -n 1)
+          P=_site/play
+          mkdir -p $P/assets/audio $P/assets/music/v1.0.0 $P/assets/art/blender
+          cp "$GAME" $P/index.html
+          cp -r assets/audio/web assets/audio/sfx assets/audio/manifest.json $P/assets/audio/
+          cp -r assets/music/v1.0.0/MP3 $P/assets/music/v1.0.0/
+          cp -r assets/art/blender/hero3d $P/assets/art/blender/   # the 3D player sheets the game loads beside it
+          mkdir -p _site/admin && cp site/admin/index.html site/admin/config.yml _site/admin/   # the news panel (site/admin/README.md)
+          echo "Publishing $GAME at /play/"
+      - name: Root files (robots.txt, redirects from /launch/ and the old game file, 404)
+        if: steps.pages.outputs.enabled == 'true'
+        run: node tools/site/root_files.js _site && du -sh _site
       - uses: actions/configure-pages@v5
         if: steps.pages.outputs.enabled == 'true'
       - uses: actions/upload-pages-artifact@v3
