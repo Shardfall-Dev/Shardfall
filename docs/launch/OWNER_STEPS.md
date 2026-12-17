@@ -20,6 +20,7 @@ is the same order with the Cloudflare Access gate fitted in (owner "yes", 2026-1
 | 9 | Discord announcements webhook | Discord channel → Integrations | secret `DISCORD_NEWS_WEBHOOK` saved |
 | 10 | Production (launch only, after his go) | GitHub production env, Actions → Deploy → production | — |
 | + | Off-site backups (R2 bucket + age key pair) | Cloudflare R2, his PC once | `backup.yml` backup and drill runs green |
+| + | Suspicious-activity thresholds (after #613): JSON from the lead into Fly secret `SUSPICION_THRESHOLDS` on staging and production (never in the repo) | Fly → app → Secrets (or a workflow) | `/api/metrics` shows `suspicion.secretThresholds: true` |
 | + | Realm watch alerts | `fly tokens create readonly` → repo secret `FLY_WATCH_TOKEN`; Discord webhook → `OPS_ALERT_WEBHOOK` | watch run shows CPU balance; a test alert arrives |
 
 ## Step 4b: Cloudflare Access on `/play` (free Zero Trust plan, up to 50 users)
