@@ -212,6 +212,10 @@ Progress saves to the browser's local storage. If a save cannot be read, the sta
 - `tests/craft-ui-smoke/run.py` — the crafting window (CRAFT-14a) in Chrome: desktop two panes, outcome and odds equal to the rules, tool uses, maker's mark, search over the whole catalogue, favourites, Ready, last made, HUD clear, WASD; landscape and upright phones (one pane, Back); Steam Deck with its controller at Handheld and Normal sizes: `python3 tests/craft-ui-smoke/run.py Shardfall_v0.312.html [chrome] [--shots DIR]`
 - `tests/los-smoke/run.py` — line of sight in Chrome through real mouse, touch and key events at desktop and phone sizes: a held spell (at a creature and at the ground), a bow shot, the Attack button's aim assist and the Q target cycle are refused behind a wall and work in the open, with the wall both placed by the test and a real building wall found in the world: `python3 tests/los-smoke/run.py Shardfall_v0.120.html`
 
+## vNEXT — Weapons sit in the hand (re-rendered, the code shift removed)
+
+The weapons that floated beside the body (scimitar, sai, maul, staffs and others) had been rendered against the old Idle, Walk and Run animations. Every weapon sheet is re-rendered in Blender on both bodies against the current ones (`build_hero3d.py`, weapon jobs, `--force`), so the runtime shift (`src/weapon-grip.js`, `tools/art-pipeline/fit_weapon_grip.py`) is gone. Idle weapon frames off the hand are back to the longsword's level (about 12%, grips hidden behind the body).
+
 ## vNEXT — Male trousers close at the knee
 
 Art only. A bare band showed at the knee of the male trousers: the hidden body core used for layer stacking has a wide band at the knee that stuck out through the trouser leg and cut a hole in it. The `legs` piece slot no longer uses the core as a holdout (`pieces.no_core_slots` in `hero3d_v1.json`, read by `build_hero3d.py`); every male leg piece was re-rendered. Before/after: `docs/art/knee/`.
