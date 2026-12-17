@@ -418,7 +418,7 @@ const TOOLS: Partial<Record<Role, [string, number][]>> = {
   thief: [['gold', 150], ['bandage', 5]], pvp: [['bandage', 30]],
 };
 export class Population {
-  bots: Bot[] = []; t = newTally(); private timer: NodeJS.Timeout | null = null; private P = places();
+  bots: Bot[] = []; t = newTally(); private timer: NodeJS.Timeout | null = null; private stopped = false; private later = new Set<NodeJS.Timeout>(); private P = places();
   /* PvP sides (groups of four, two a side, by order of arrival) and the thieves' marks: characters that renounce the Greenhand standing */
   private pvpSide = new Map<string, number>(); private marks = new Set<string>();
   constructor(public target: Target, public o: PopulationOptions) {}
@@ -512,9 +512,12 @@ export class Population {
     const [lo, hi] = this.o.churnSeconds || [60, 120];
     b.nextChurn = Date.now() + 1000 * (lo + b.r.next() * (hi - lo));
     b.leave(); this.t.reconnects++;
-    setTimeout(() => { b.connect().then(ok => { if (!ok) this.t.errors['churn_no_welcome'] = (this.t.errors['churn_no_welcome'] || 0) + 1; }); }, 1500 + b.r.int(0, 2000));
+    const t = setTimeout(() => { this.later.delete(t); if (this.stopped) return; b.connect().then(ok => { if (!ok && !this.stopped) this.t.errors['churn_no_welcome'] = (this.t.errors['churn_no_welcome'] || 0) + 1; }); }, 1500 + b.r.int(0, 2000));
+    this.later.add(t);
   }
   connected() { return this.bots.filter(b => b.ready).length; }
+  /* the bots that must be on at any moment: all but churners, who are between logins a few seconds every minute or two (QA audit LV04) */
+  steady() { const s = this.bots.filter(b => b.role !== 'churner'); return { on: s.filter(b => b.ready).length, of: s.length }; }
   roles() { const o: Record<string, number> = {}; for (const b of this.bots) o[b.role] = (o[b.role] || 0) + 1; return o; }
-  async stop() { if (this.timer) clearInterval(this.timer); this.timer = null; for (const b of this.bots) b.leave(); await sleep(300); }
+  async stop() { this.stopped = true; for (const t of this.later) clearTimeout(t); this.later.clear(); if (this.timer) clearInterval(this.timer); this.timer = null; for (const b of this.bots) b.leave(); await sleep(300); }
 }
