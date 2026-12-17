@@ -20,7 +20,7 @@ type Pocket = [number, number, number, string];
 /* ---------- walking: a breadth-first distance field towards one tile, over a square of radius R round it ----------
    Greedy steering (population.ts steer) gets stuck behind a dungeon wall or a river bend; a field is computed once per goal and
    shared by every bot walking there. Stair tiles are never stepped on (they would carry a bot away), except the goal itself. */
-export interface Flow { gx: number; gy: number; next(x: number, y: number): XY | null; reached: number }
+export interface Flow { gx: number; gy: number; next(x: number, y: number): XY | null; reached: number; dist(x: number, y: number): number }   // dist: steps to the goal, -1 off the field or cut off
 const flows = new Map<string, Flow>();
 export function flowTo(T: Terrain, gx: number, gy: number, R: number): Flow {
   const tx0 = Math.floor(gx), ty0 = Math.floor(gy), key = `${tx0},${ty0},${R}`;
@@ -40,12 +40,14 @@ export function flowTo(T: Terrain, gx: number, gy: number, R: number): Flow {
     for (const [dx, dy] of D8) {
       const nx = cx + dx, ny = cy + dy; if (!ok(nx, ny)) continue;
       if (dx && dy && (!ok(cx + dx, cy) || !ok(cx, cy + dy))) continue;   // never cut a corner
+      if (!COL.canStand(W, cx + .5 + dx / 2, cy + .5 + dy / 2)) continue;   // LV11: nor walk through a thin wall between two open tiles (a smithy's)
       const j = (ny - y0) * N + (nx - x0); if (dist[j] >= 0) continue;
       dist[j] = dist[i] + 1; q[t++] = j;
     }
   }
   const at = (tx: number, ty: number) => tx < x0 || ty < y0 || tx >= x0 + N || ty >= y0 + N ? -1 : dist[(ty - y0) * N + (tx - x0)];
   const f: Flow = { gx: tx0 + .5, gy: ty0 + .5, reached,
+    dist(x: number, y: number) { return at(Math.floor(x), Math.floor(y)); },
     next(x: number, y: number) {
       let cx = Math.floor(x), cy = Math.floor(y), d = at(cx, cy);
       if (d < 0) {   // standing off the grid (a tile edge, a doorway): the nearest known tile within 2

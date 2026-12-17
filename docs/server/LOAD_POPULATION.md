@@ -60,6 +60,32 @@ start plus what was seeded; and every bot's character logs in again and receives
 looks 10 s apart. The report carries it as `dbAudit`; a failure fails the run. What the population puts in packs before the first
 login is recorded: gold as an economy-journal source (`op 'loadbot.seed'`, category `loadbot`), everything in `tally.seeded`.
 
+Restock loops (LV11): a role whose work runs out does what a player does, at the Quay's keepers (every shop buys any trade good,
+paid from its D-03 purse; nothing is put in a pack after the first login, no database top-ups mid-run):
+
+| Role | What runs out | Its loop |
+| --- | --- | --- |
+| crafter | iron bars, pine, tongs | a tinker: mines its own ore at the grade-1 faces nearest the Quay forge (seeded pick, Mining 20), smelts it at the forge (three ore a bar), buys pine from Pell, makes lockboxes; sells them to a keeper while its gold is under 150 (else, and what no purse pays for, it leaves them by the bench as before); a worn-out pick or tongs it buys again from Gus |
+| miner | the face, the pick | on an emptied face (or one beyond its skill: grade 3 and 4 faces are no longer picked) it moves to another; sells ore to a keeper while its gold is under 200 (else drops it now and then, as before); a worn-out pick it buys from Gus |
+| mage | reagents | loots its kills; under six Arcane Arrows' worth it sells what it looted to Sorrel and buys pearls, nightshade and the mending reagents; with none and no gold it fights with its fists for gold for up to five minutes |
+| hunter, mage, tamer | the ground's spawns | aims only at creatures it can walk to from its ground (the ground's distance field, not across water or behind a wall) and gives one up after 25 s; 45 s with nothing in sight: on to one of the three nearest other grounds within 230 m; strayed off the ground's field, back along a 240 m field (laid out at start, as every field the bots walk). A tamer waits out Animal Taming's own delay (the refusal says how long) |
+| pvp | bandages | takes what lies on a fallen fighter's body nearby (full loot); with none left buys more from Gus |
+| trader | gold (each buy and sell loses 60 %) | buys only with 15 gold to spare and sells down a pile; spent out, fights for gold at the nearest hunting ground until it has 120 |
+| dungeon | health | its bandages when under half (Healing 20) |
+
+Errands go one at a time, 1.3 s between counter commands, a different keeper each time it sells (so no one purse is emptied);
+a keeper away from its counter is given up after two minutes (`tally.errandsLost`). Bots open a closed door in their way (`door
+{ i, open }`, as the page does), and the walking fields (`gameplay.ts flowTo`) no longer step through a thin wall between two open
+tiles. `tally.restock` counts each purchase and sale by role and good, with `smelts`, `moved` (another face or ground) and `earning`
+(spells of fighting for gold). Sailors, housers, trade pairs, bankers and resurrect bots use nothing up. A hunter's kill (the
+server's death message for its target) counts as confirmed work, as a dungeon bot's does; its loot is a second outcome.
+
+Gain pace (LV11): the server flags a character that gains skills and stats by use faster than its review limit (`gm/watch.ts`
+`skill_gain`, 300 an hour by default), and the judge fails a run on any flag on an ordinary bot. A bot playing for hours keeps
+under it as a player would by pausing: each working role has a budget of 20 gains that refills 4.5 a minute (so no hour holds
+more than 290); with none left it leaves war mode and rests near its post until one is back (`tally.gains`, `tally.rests`). Trade
+pairs wait 65–80 s after each completed trade (about 50 an hour) for the same reason (`trade_churn`, 60 an hour).
+
 New characters are Greenhands (no stealing, no PvP), so thieves, PvP fighters and resurrect bots say the renouncing line twice on
 their first login, as a player would. `LOAD_DEBUG_ROLE=<role>` prints what that role's bots are told (not states or views).
 
@@ -164,11 +190,14 @@ between samples at most 5 minutes apart. `tests/server/unit/load-verdict.test.ts
 
 Workload (LV11): each window reports `workload.roles`: per role the messages that were work, the outcomes the server confirmed
 back to that bot (a value command answered `saved`, a stroke that gave ore, a piece made, a spell released, a pet tamed, a theft
-that took something, a blow between fighters) and refusals, with the confirmed count in the window's first and last quarter.
+that took something, a blow between fighters, a hunter's quarry killed) and refusals, with the confirmed count in the window's first and last quarter.
 `workload.idleInLastQuarter` names working roles that confirmed nothing in the last quarter (still trying into refusals, or given
-up). It is logged and reported; `--fail-idle-roles` / `FAIL_IDLE_ROLES=1` makes it fail the window. It is off by default
-because today's roles run out of inputs within minutes (a 7-minute 30-bot soak: crafters, miners, PvP and tamers idle by the last
-quarter), so a long soak measures less play than its bot count says until the roles restock. Per-message rate limits are counted
+up). It is logged and reported; `--fail-idle-roles` / `FAIL_IDLE_ROLES=1` makes it fail the window. Before the restock loops the
+roles ran out of inputs within minutes (a 7-minute 30-bot soak: crafters, miners, PvP and tamers idle by the last quarter). With
+them (2026-12-17, local, in-process, 30 minutes each, `--fail-idle-roles`): 30 bots of the launch mix and 80 of the gameplay mix
+left no working role idle in the last quarter and raised no suspicious-activity flag (the 80-bot audit clean); both runs still
+failed on the tick in their first two to four minutes (p99 45 and 85 ms; the old bots showed 114 and 116 ms there) and the 80-bot
+run on its world clock (18.7 ticks a second), which are the server's, not the bots'. The switch stays off by default. Per-message rate limits are counted
 apart (`tally.rateLimited`), not as protocol errors.
 
 ## The report
