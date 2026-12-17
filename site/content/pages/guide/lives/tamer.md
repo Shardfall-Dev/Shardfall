@@ -37,5 +37,5 @@ A bard's **Discordance** (Enticement's second song) weakens one creature, a boss
 secure trade window online.
 
 :::aside
-**Status.** Everything on this page is **Playable** in single-player and **Online · verified**. No public online realm is open yet. Rows B6, E10, A6.
+**Status.** Everything on this page is **Playable** in single-player and **Online · verified**. No public online realm is open yet.
 :::
