@@ -326,7 +326,7 @@ function moveBy(e, dx, dy) { let moved = 0; if (canStand(e, e.x + dx, e.y)) { e.
    instead of jumping across it; a normal 50 ms step is one piece, exactly moveBy */
 function moveSplit(e, dx, dy) { const l = Math.hypot(dx, dy); if (l <= .3) return moveBy(e, dx, dy); const n = Math.ceil(l / .3); let mv = 0; for (let k = 0; k < n; k++) mv += moveBy(e, dx / n, dy / n); return mv; }
 function los(a, b) { const d = Math.hypot(b.x - a.x, b.y - a.y), n = Math.ceil(d / .25); for (let i = 1; i < n; i++) { const x = a.x + (b.x - a.x) * i / n, y = a.y + (b.y - a.y) * i / n; if (LOSB[tAt(Math.floor(x), Math.floor(y))]) return false; if (FIELDS.length && fieldBlocksSight(x, y)) return false; for (const f of EFX) if (f.k === 'cloud' && Math.hypot(x - f.x, y - f.y) < f.r && !(Math.hypot(a.x - f.x, a.y - f.y) < f.r && Math.hypot(b.x - f.x, b.y - f.y) < f.r)) return false; }
-  return !SF_COLLISION.sightCut(W, SCOL, losShutAt, a.x, a.y, b.x, b.y); }   // O-01: town walls and shut doors (the server's Population.los asks the same)
+  return !SF_COLLISION.sightCut(W, SCOL, DOORS_SHUT > 0 ? losShutAt : null, a.x, a.y, b.x, b.y, SMASK); }   // O-01: town walls and shut doors (the server's Population.los asks the same)
 /* the closed doors' leaves on tile k (los), or null */
 function losShutAt(k) { const ds = DOORK.get(k); if (!ds) return null; let o = null; for (const d of ds) if (!d.open) (o || (o = [])).push(d.col); return o; }
 function moveIntent() {
@@ -1600,7 +1600,8 @@ function addSprCol(id, ax, ay) { const m = ENV_COL[id]; if (!m) return; const wa
    SIGHT_R marks them (for the export too: src/online.js onWorldSource, the world's sight list); SCOL buckets them per tile for
    los, built once the world stands (genWorld's end: the Anniabreen stretch moves colliders after they are placed) */
 const SCOL = new Map(), SIGHT_R = new Set();
-function scolBuild() { SCOL.clear(); for (const r of SIGHT_R) SF_COLLISION.bucket(SCOL, W, r); }
+let SMASK = null, DOORS_SHUT = 0;   // SMASK: 1 on every tile with a sight wall bucketed; DOORS_SHUT: closed doors (setDoor), 0 = los skips doors
+function scolBuild() { SCOL.clear(); SMASK = new Uint8Array(W * H); for (const r of SIGHT_R) SF_COLLISION.bucket(SCOL, W, r, SMASK); }
 /* ---- placed pieces bucketed per tile; each has its own sort depth ---- */
 const PIECES = new Map();
 function place(id, x, y, o) { o = o || {}; const p = { id, x, y, h: o.h || 0, d: o.d !== undefined ? o.d : x + y, grp: o.grp || null, near: !!o.near, roof: !!o.roof }; const bx = o.bx !== undefined ? o.bx : x, by = o.by !== undefined ? o.by : y; const k = Math.floor(by) * W + Math.floor(bx); let a = PIECES.get(k); if (!a) PIECES.set(k, a = []); a.push(p); if (o.col) addSprCol(id, x, y); return p; }
@@ -1615,7 +1616,7 @@ function regDoor(x, y, leaf, mat, axis) {
 }
 /* the middle of a doorway: an X-wall door spans x..x+1 on its edge y; a Z-wall door (east or west wall) spans y..y+1 on its edge x */
 const doorMid = d => d.axis === 'z' ? [d.x, d.y + .5] : [d.x + .5, d.y];
-function setDoor(d, open) { if (d.open !== open) NAV.epoch++; d.open = open; d.leaf.id = open ? d.openId : 'door_closed_' + (d.axis || 'x'); if (P && P.cx) { P.cx.doors = P.cx.doors || {}; if (open) delete P.cx.doors[d.key]; else P.cx.doors[d.key] = 0; } }
+function setDoor(d, open) { if (d.open !== open) { NAV.epoch++; DOORS_SHUT += open ? -1 : 1; } d.open = open; d.leaf.id = open ? d.openId : 'door_closed_' + (d.axis || 'x'); if (P && P.cx) { P.cx.doors = P.cx.doors || {}; if (open) delete P.cx.doors[d.key]; else P.cx.doors[d.key] = 0; } }
 function applyDoorState() { const st = (P.cx && P.cx.doors) || {}; for (const d of DOORS) setDoor(d, st[d.key] !== 0); }
 const doorDist = d => { const [mx, my] = doorMid(d); return Math.hypot(mx - P.x, my - P.y); };
 function nearDoor(r) { let best = null, bd = r || 1.6; for (const d of DOORS) { const dd = doorDist(d); if (dd < bd) { bd = dd; best = d; } } return best; }

@@ -66,13 +66,13 @@
         const k = y * W + x; let l = doorK.get(k); if (!l) doorK.set(k, l = []); l.push(i);
       }
     }
-    const sight = [], scol = new Map();   // O-01 (PL-05, 2026-12-17): the town kit's walls and corners stop sight as they stop walking
-    for (const i of o.sight || []) { const r = o.rects[i]; if (!Number.isInteger(i) || !r) continue; sight.push(i); C.bucket(scol, W, r); }
-    return { W: o.W, H: o.H, tiles: o.tiles, blk, soft, rects: o.rects, ecol, stairs, stairK, doors, doorK, shut: new Uint8Array(doors.length), nShut: 0, doorBox: [], over: new Map(), sight, scol, meta: o.meta || {} };
+    const sight = [], scol = new Map(), smask = new Uint8Array(o.sight && o.sight.length ? W * o.H : 0);   // O-01 (PL-05, 2026-12-17): the town kit's walls and corners stop sight as they stop walking
+    for (const i of o.sight || []) { const r = o.rects[i]; if (!Number.isInteger(i) || !r) continue; sight.push(i); C.bucket(scol, W, r, smask); }
+    return { W: o.W, H: o.H, tiles: o.tiles, blk, soft, rects: o.rects, ecol, stairs, stairK, doors, doorK, shut: new Uint8Array(doors.length), nShut: 0, doorBox: [], over: new Map(), sight, scol, smask, meta: o.meta || {} };
   };
   /* bucket(map, W, rect) — a rectangle into every tile key it may touch, with half a tile to spare (addCol's buckets) */
-  C.bucket = function (m, W, r) {
-    for (let y = Math.floor(r[1] - .5); y <= Math.floor(r[3] + .5); y++) for (let x = Math.floor(r[0] - .5); x <= Math.floor(r[2] + .5); x++) { const k = y * W + x; let a = m.get(k); if (!a) m.set(k, a = []); a.push(r); }
+  C.bucket = function (m, W, r, mask) {
+    for (let y = Math.floor(r[1] - .5); y <= Math.floor(r[3] + .5); y++) for (let x = Math.floor(r[0] - .5); x <= Math.floor(r[2] + .5); x++) { const k = y * W + x; let a = m.get(k); if (!a) m.set(k, a = []); a.push(r); if (mask && k >= 0 && k < mask.length) mask[k] = 1; }
   };
   /* SIGHT_WALL(id) — O-01: is a placed piece of this id a sight wall? Every kit wall (doorframes and windows too) and corner post;
      never a fence, a railing, a gate, a prop or a tree. The game (src/game.js place) and the export use this one rule. */
@@ -91,11 +91,12 @@
      bucketed by bucket) or a shut door (shutAt(k): the closed leaves' boxes on tile k, or null)? The tiles along the line are
      visited every half tile (the buckets spare half a tile, so no wall the line crosses is missed) and each box met is tested
      exactly against the segment. One function for the game (src/game.js los) and the server (sightWall), so both see alike. */
-  C.sightCut = function (W, scol, shutAt, ax, ay, bx, by) {
+  C.sightCut = function (W, scol, shutAt, ax, ay, bx, by, mask) {
     const anyWall = scol && scol.size; if (!anyWall && !shutAt) return false;
     const dx = bx - ax, dy = by - ay, n = Math.max(1, Math.ceil(Math.hypot(dx, dy) / .5)); let seen = null, last = -1;
     for (let i = 0; i <= n; i++) {
       const k = Math.floor(ay + dy * i / n) * W + Math.floor(ax + dx * i / n); if (k === last) continue; last = k;
+      if (mask && !shutAt && !mask[k]) continue;   // mask: one byte per tile, 1 where a wall is bucketed (the wild costs one array read a step)
       const a = anyWall ? scol.get(k) : null, d = shutAt ? shutAt(k) : null; if (!a && !d) continue;
       for (const l of [a, d]) if (l) for (const r of l) { if (seen && seen.has(r)) continue; (seen || (seen = new Set())).add(r); if (C.segBox(ax, ay, bx, by, r)) return true; }
     }
@@ -104,7 +105,7 @@
   /* sightWall(world, ax, ay, bx, by) — sightCut on an exported world: its town walls and the realm's shut doors */
   C.sightWall = function (w, ax, ay, bx, by) {
     const anyShut = (w.nShut || 0) > 0 && !!w.doorK;   // setDoor keeps the count, so an all-open realm pays nothing for doors
-    return C.sightCut(w.W, w.scol, anyShut ? k => { const l = w.doorK.get(k); if (!l) return null; let o = null; for (const i of l) if (w.shut[i]) (o || (o = [])).push(w.doorBox[i] || (w.doorBox[i] = w.doors[i].slice(3, 7))); return o; } : null, ax, ay, bx, by);
+    return C.sightCut(w.W, w.scol, anyShut ? k => { const l = w.doorK.get(k); if (!l) return null; let o = null; for (const i of l) if (w.shut[i]) (o || (o = [])).push(w.doorBox[i] || (w.doorBox[i] = w.doors[i].slice(3, 7))); return o; } : null, ax, ay, bx, by, w.smask && w.smask.length ? w.smask : null);
   };
   /* view(world) — the same ground with its own door state (all open): one per realm on the server, so a door shut in one realm
      is open in another. Everything but shut is shared. */

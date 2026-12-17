@@ -19341,7 +19341,7 @@ function moveBy(e, dx, dy) { let moved = 0; if (canStand(e, e.x + dx, e.y)) { e.
    instead of jumping across it; a normal 50 ms step is one piece, exactly moveBy */
 function moveSplit(e, dx, dy) { const l = Math.hypot(dx, dy); if (l <= .3) return moveBy(e, dx, dy); const n = Math.ceil(l / .3); let mv = 0; for (let k = 0; k < n; k++) mv += moveBy(e, dx / n, dy / n); return mv; }
 function los(a, b) { const d = Math.hypot(b.x - a.x, b.y - a.y), n = Math.ceil(d / .25); for (let i = 1; i < n; i++) { const x = a.x + (b.x - a.x) * i / n, y = a.y + (b.y - a.y) * i / n; if (LOSB[tAt(Math.floor(x), Math.floor(y))]) return false; if (FIELDS.length && fieldBlocksSight(x, y)) return false; for (const f of EFX) if (f.k === 'cloud' && Math.hypot(x - f.x, y - f.y) < f.r && !(Math.hypot(a.x - f.x, a.y - f.y) < f.r && Math.hypot(b.x - f.x, b.y - f.y) < f.r)) return false; }
-  return !SF_COLLISION.sightCut(W, SCOL, losShutAt, a.x, a.y, b.x, b.y); }   // O-01: town walls and shut doors (the server's Population.los asks the same)
+  return !SF_COLLISION.sightCut(W, SCOL, DOORS_SHUT > 0 ? losShutAt : null, a.x, a.y, b.x, b.y, SMASK); }   // O-01: town walls and shut doors (the server's Population.los asks the same)
 /* the closed doors' leaves on tile k (los), or null */
 function losShutAt(k) { const ds = DOORK.get(k); if (!ds) return null; let o = null; for (const d of ds) if (!d.open) (o || (o = [])).push(d.col); return o; }
 function moveIntent() {
@@ -20615,7 +20615,8 @@ function addSprCol(id, ax, ay) { const m = ENV_COL[id]; if (!m) return; const wa
    SIGHT_R marks them (for the export too: src/online.js onWorldSource, the world's sight list); SCOL buckets them per tile for
    los, built once the world stands (genWorld's end: the Anniabreen stretch moves colliders after they are placed) */
 const SCOL = new Map(), SIGHT_R = new Set();
-function scolBuild() { SCOL.clear(); for (const r of SIGHT_R) SF_COLLISION.bucket(SCOL, W, r); }
+let SMASK = null, DOORS_SHUT = 0;   // SMASK: 1 on every tile with a sight wall bucketed; DOORS_SHUT: closed doors (setDoor), 0 = los skips doors
+function scolBuild() { SCOL.clear(); SMASK = new Uint8Array(W * H); for (const r of SIGHT_R) SF_COLLISION.bucket(SCOL, W, r, SMASK); }
 /* ---- placed pieces bucketed per tile; each has its own sort depth ---- */
 const PIECES = new Map();
 function place(id, x, y, o) { o = o || {}; const p = { id, x, y, h: o.h || 0, d: o.d !== undefined ? o.d : x + y, grp: o.grp || null, near: !!o.near, roof: !!o.roof }; const bx = o.bx !== undefined ? o.bx : x, by = o.by !== undefined ? o.by : y; const k = Math.floor(by) * W + Math.floor(bx); let a = PIECES.get(k); if (!a) PIECES.set(k, a = []); a.push(p); if (o.col) addSprCol(id, x, y); return p; }
@@ -20630,7 +20631,7 @@ function regDoor(x, y, leaf, mat, axis) {
 }
 /* the middle of a doorway: an X-wall door spans x..x+1 on its edge y; a Z-wall door (east or west wall) spans y..y+1 on its edge x */
 const doorMid = d => d.axis === 'z' ? [d.x, d.y + .5] : [d.x + .5, d.y];
-function setDoor(d, open) { if (d.open !== open) NAV.epoch++; d.open = open; d.leaf.id = open ? d.openId : 'door_closed_' + (d.axis || 'x'); if (P && P.cx) { P.cx.doors = P.cx.doors || {}; if (open) delete P.cx.doors[d.key]; else P.cx.doors[d.key] = 0; } }
+function setDoor(d, open) { if (d.open !== open) { NAV.epoch++; DOORS_SHUT += open ? -1 : 1; } d.open = open; d.leaf.id = open ? d.openId : 'door_closed_' + (d.axis || 'x'); if (P && P.cx) { P.cx.doors = P.cx.doors || {}; if (open) delete P.cx.doors[d.key]; else P.cx.doors[d.key] = 0; } }
 function applyDoorState() { const st = (P.cx && P.cx.doors) || {}; for (const d of DOORS) setDoor(d, st[d.key] !== 0); }
 const doorDist = d => { const [mx, my] = doorMid(d); return Math.hypot(mx - P.x, my - P.y); };
 function nearDoor(r) { let best = null, bd = r || 1.6; for (const d of DOORS) { const dd = doorDist(d); if (dd < bd) { bd = dd; best = d; } } return best; }
@@ -30045,13 +30046,13 @@ if (typeof window !== 'undefined' && window.__GM) Object.assign(window.__GM, { i
         const k = y * W + x; let l = doorK.get(k); if (!l) doorK.set(k, l = []); l.push(i);
       }
     }
-    const sight = [], scol = new Map();   // O-01 (PL-05, 2026-12-17): the town kit's walls and corners stop sight as they stop walking
-    for (const i of o.sight || []) { const r = o.rects[i]; if (!Number.isInteger(i) || !r) continue; sight.push(i); C.bucket(scol, W, r); }
-    return { W: o.W, H: o.H, tiles: o.tiles, blk, soft, rects: o.rects, ecol, stairs, stairK, doors, doorK, shut: new Uint8Array(doors.length), nShut: 0, doorBox: [], over: new Map(), sight, scol, meta: o.meta || {} };
+    const sight = [], scol = new Map(), smask = new Uint8Array(o.sight && o.sight.length ? W * o.H : 0);   // O-01 (PL-05, 2026-12-17): the town kit's walls and corners stop sight as they stop walking
+    for (const i of o.sight || []) { const r = o.rects[i]; if (!Number.isInteger(i) || !r) continue; sight.push(i); C.bucket(scol, W, r, smask); }
+    return { W: o.W, H: o.H, tiles: o.tiles, blk, soft, rects: o.rects, ecol, stairs, stairK, doors, doorK, shut: new Uint8Array(doors.length), nShut: 0, doorBox: [], over: new Map(), sight, scol, smask, meta: o.meta || {} };
   };
   /* bucket(map, W, rect) — a rectangle into every tile key it may touch, with half a tile to spare (addCol's buckets) */
-  C.bucket = function (m, W, r) {
-    for (let y = Math.floor(r[1] - .5); y <= Math.floor(r[3] + .5); y++) for (let x = Math.floor(r[0] - .5); x <= Math.floor(r[2] + .5); x++) { const k = y * W + x; let a = m.get(k); if (!a) m.set(k, a = []); a.push(r); }
+  C.bucket = function (m, W, r, mask) {
+    for (let y = Math.floor(r[1] - .5); y <= Math.floor(r[3] + .5); y++) for (let x = Math.floor(r[0] - .5); x <= Math.floor(r[2] + .5); x++) { const k = y * W + x; let a = m.get(k); if (!a) m.set(k, a = []); a.push(r); if (mask && k >= 0 && k < mask.length) mask[k] = 1; }
   };
   /* SIGHT_WALL(id) — O-01: is a placed piece of this id a sight wall? Every kit wall (doorframes and windows too) and corner post;
      never a fence, a railing, a gate, a prop or a tree. The game (src/game.js place) and the export use this one rule. */
@@ -30070,11 +30071,12 @@ if (typeof window !== 'undefined' && window.__GM) Object.assign(window.__GM, { i
      bucketed by bucket) or a shut door (shutAt(k): the closed leaves' boxes on tile k, or null)? The tiles along the line are
      visited every half tile (the buckets spare half a tile, so no wall the line crosses is missed) and each box met is tested
      exactly against the segment. One function for the game (src/game.js los) and the server (sightWall), so both see alike. */
-  C.sightCut = function (W, scol, shutAt, ax, ay, bx, by) {
+  C.sightCut = function (W, scol, shutAt, ax, ay, bx, by, mask) {
     const anyWall = scol && scol.size; if (!anyWall && !shutAt) return false;
     const dx = bx - ax, dy = by - ay, n = Math.max(1, Math.ceil(Math.hypot(dx, dy) / .5)); let seen = null, last = -1;
     for (let i = 0; i <= n; i++) {
       const k = Math.floor(ay + dy * i / n) * W + Math.floor(ax + dx * i / n); if (k === last) continue; last = k;
+      if (mask && !shutAt && !mask[k]) continue;   // mask: one byte per tile, 1 where a wall is bucketed (the wild costs one array read a step)
       const a = anyWall ? scol.get(k) : null, d = shutAt ? shutAt(k) : null; if (!a && !d) continue;
       for (const l of [a, d]) if (l) for (const r of l) { if (seen && seen.has(r)) continue; (seen || (seen = new Set())).add(r); if (C.segBox(ax, ay, bx, by, r)) return true; }
     }
@@ -30083,7 +30085,7 @@ if (typeof window !== 'undefined' && window.__GM) Object.assign(window.__GM, { i
   /* sightWall(world, ax, ay, bx, by) — sightCut on an exported world: its town walls and the realm's shut doors */
   C.sightWall = function (w, ax, ay, bx, by) {
     const anyShut = (w.nShut || 0) > 0 && !!w.doorK;   // setDoor keeps the count, so an all-open realm pays nothing for doors
-    return C.sightCut(w.W, w.scol, anyShut ? k => { const l = w.doorK.get(k); if (!l) return null; let o = null; for (const i of l) if (w.shut[i]) (o || (o = [])).push(w.doorBox[i] || (w.doorBox[i] = w.doors[i].slice(3, 7))); return o; } : null, ax, ay, bx, by);
+    return C.sightCut(w.W, w.scol, anyShut ? k => { const l = w.doorK.get(k); if (!l) return null; let o = null; for (const i of l) if (w.shut[i]) (o || (o = [])).push(w.doorBox[i] || (w.doorBox[i] = w.doors[i].slice(3, 7))); return o; } : null, ax, ay, bx, by, w.smask && w.smask.length ? w.smask : null);
   };
   /* view(world) — the same ground with its own door state (all open): one per realm on the server, so a door shut in one realm
      is open in another. Everything but shut is shared. */
@@ -30366,7 +30368,7 @@ if (typeof window !== 'undefined' && window.__GM) Object.assign(window.__GM, { i
   };
   return M;
 });
-const SF_RELEASE = {"build":"0.312","protocol":8,"rules":"c8fd9df03977803de16588ca9df85b76a94d4513ccf08d16e6f068f32985227c"};
+const SF_RELEASE = {"build":"0.312","protocol":8,"rules":"4f6c28ea5a6194d59fdee62d9b4f7390803242f130e095b11545d196da7762b7"};
 /* ---------- online play (Server Foundation v1): accounts, the online roster and the alpha presence lobby ----------
    The title screen offers Play Offline (the single-player game, saved in this browser, exactly as before) and Play Online.
    Online talks to the Shardfall server on the same origin (server/; docs/server/). It never reads or writes the offline save
@@ -34020,7 +34022,7 @@ function hsRecollide() {
   SF_COLLISION.setHouses(ONW.world, [...HSU.houses.values()].map(r => ({ walls: SF_HOUSING.walls(r.v.plan, r.v.x, r.v.y, r.v.side, !r.v.door), floor: r.rs })));   // MP-08h-03: a shut door walls the doorway, as on the server
 }
 /* MP-08h-03: the kit door's leaf shows whether the server has the door open */
-function hsDoorShow(rec) { const d = rec && rec.door; if (!d || !d.leaf) return; const open = !!rec.v.door; d.open = open; d.leaf.id = open ? d.openId : 'door_closed_' + (d.axis || 'x'); try { NAV.epoch++; } catch (e) { } }
+function hsDoorShow(rec) { const d = rec && rec.door; if (!d || !d.leaf) return; const open = !!rec.v.door; if (d.open !== open && typeof DOORS_SHUT === 'number') DOORS_SHUT += open ? -1 : 1; d.open = open; d.leaf.id = open ? d.openId : 'door_closed_' + (d.axis || 'x'); try { NAV.epoch++; } catch (e) { } }
 function hsAdd(v, quiet) {
   if (!v || typeof v.id !== 'string') return; const old = HSU.houses.get(v.id);
   if (old) { if (old.v.plan === v.plan && old.v.x === v.x && old.v.y === v.y && old.v.side === v.side) { const dc = !old.v.door !== !v.door; old.v = v; if (dc) { hsDoorShow(old); if (!quiet) hsRecollide(); } return; } hsUnbuild(old); HSU.houses.delete(v.id); }
