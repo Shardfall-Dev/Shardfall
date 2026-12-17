@@ -12,7 +12,7 @@
        the hand closed into a fist round the grip (a fist painted per glove set, or a bare one in the skin tone). The arm stays
        the suit's own, so a sleeve, a gauntlet or bare skin always matches what is worn. Weapons outside the families fall back
        to the medieval equipment art (src/equipment-art.js).
-   Not painted yet (listed under the portrait, never drawn wrong): cloaks, robes, tabards, aprons and jewellery; a shirt,
+   Not painted yet (listed under the portrait, never drawn wrong): cloaks, robes, tabards and aprons; a shirt,
    trousers, belt and boots are the painting's own (the shirt in the creator's colour; dyes are not shown). Drawn to a 300 × 420 canvas.
 
    Where it shows: the Character window (the big portrait; the small 3D figure stays beside it as the world view), and the paper
@@ -49,7 +49,7 @@ function pdPlan(equip) {
   add(body('neck', q.neck), q.neck); add(body('arms', q.arms), q.arms); add(body('hands', q.hands), q.hands);
   const hm = q.head && typeof HERO3D !== 'undefined' && HERO3D.helmets && HERO3D.helmets[q.head.id]; add(hm ? 'helm_' + hm : null, q.head);
   const two = q.weapon && EQ.twoHanded(q.weapon), sm = !two && q.shield && typeof HERO3D !== 'undefined' && HERO3D.shields && HERO3D.shields[q.shield.id]; add(sm ? 'shield_' + sm : null, q.shield);
-  const drawn = new Set(out.map(o => o.it));
+  const drawn = new Set(out.map(o => o.it)); for (const s of ['ring', 'bracelet', 'necklace']) if (q[s]) drawn.add(q[s]);   // gold jewellery, painted by pdJewels
   for (const s of Object.keys(q)) { const it = q[s]; if (!it || !SF.ITEMS[it.id] || drawn.has(it) || PD_BASE.has(s) || (s === 'feet' && /^(boots|shoes|sandals)/.test(it.id))) continue; if (s === 'shield' && two) continue; missing.push(SF.itemName ? SF.itemName(it) : it.id); }
   return { layers: out, missing };
 }
@@ -122,6 +122,18 @@ function pdWeaponIcon(g, b, it) {
     PDA.tint.set(key, c); }
   const hand = SF.PAPERDOLL_ART.hands[b].right, s = 150; g.save(); g.imageSmoothingQuality = 'high'; g.drawImage(c, hand[0] - s * .2, hand[1] - s * .8, s, s); g.restore(); return true;
 }
+/* gold jewellery on the painted figure (too small to show on the world figure). A piece covered by armour is not drawn. */
+const PD_JEWEL = { m: { neck: [140, 161, 81, 105], wrist: [199, 214, 215], finger: [206, 236] }, f: { neck: [140, 161, 84, 107], wrist: [202, 214, 209], finger: [208, 228] } };
+function pdJewels(g, b, q) {
+  const J = PD_JEWEL[b], gold = '#e8bc48', dark = '#6a4a12', lite = '#fff0b0';
+  const line = (path, w) => { g.lineCap = 'round'; for (const [c, lw] of [[dark, w + 1.4], [gold, w]]) { g.strokeStyle = c; g.lineWidth = lw; g.beginPath(); path(); g.stroke(); } };
+  const bead = (x, y, r) => { g.fillStyle = dark; g.beginPath(); g.arc(x, y, r + .8, 0, 7); g.fill(); g.fillStyle = gold; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); g.fillStyle = lite; g.fillRect(x - 1, y - 1, 1.2, 1.2); };
+  g.save();
+  if (q.necklace && !q.chest && !q.neck) { const [x0, x1, y0, y1] = J.neck, mx = (x0 + x1) / 2; line(() => { g.moveTo(x0, y0); g.quadraticCurveTo(mx, 2 * y1 - y0, x1, y0); }, 1.6); bead(mx, y1 + 2.5, 3); }
+  if (q.bracelet && !q.hands && !q.arms) { const [x0, x1, y] = J.wrist; line(() => { g.moveTo(x0, y); g.quadraticCurveTo((x0 + x1) / 2, y + 3, x1, y - 1); }, 2.6); }
+  if (q.ring && !q.hands) { const [x, y] = J.finger; bead(x, y, 1.6); }
+  g.restore();
+}
 /* ch = { look, equip, ghost } → { canvas (300 × 420), missing: [names] } or null while the art decodes */
 function pdCompose(ch, onReady) {
   if (!pdArtLoad(onReady) || typeof ccPaperCanvas !== 'function') return null;
@@ -147,6 +159,7 @@ function pdCompose(ch, onReady) {
       g.drawImage(pdWeaponPainted(FL, 'fist_' + fk, fit, look, null, null), FL.x, FL.y);   // the fingers over the grip, in the glove's material or the skin tone
     }
   } else if (q.weapon && !pdWeapon(g, b, q.weapon, look)) plan.missing.push(SF.itemName ? SF.itemName(q.weapon) : q.weapon.id);
+  pdJewels(g, b, q);
   if (ch.ghost) { const d = g.getImageData(0, 0, A.w, A.h), a = d.data; for (let i = 0; i < a.length; i += 4) { if (!a[i + 3]) continue; const l = (a[i] + a[i + 1] + a[i + 2]) / 3; a[i] = l * .7 + 40; a[i + 1] = l * .8 + 55; a[i + 2] = l + 80; a[i + 3] *= .7; } g.putImageData(d, 0, 0); }
   return { canvas: c, missing: plan.missing };
 }

@@ -479,10 +479,9 @@ function abPeople() {
 }
 
 /* ---------------- talk: the king's audience, the chamberlain, the herald, the royal packet and the trades with no shop ---------------- */
-/* HOOK (owner, 2026-11-29): Lord Scottish will wear a unique top-tier armour set that no one else in the realm can own
-   ("TOP OF THE TOPS"). It is a later task. When it exists, put its item ids in AB_ROYAL.armour: the king is dressed from it,
-   nothing in SHOPS, loot or the GM spawn lists may hand those ids out, and his royal outfit (ROLES.royal) stays the fallback. */
-const AB_ROYAL = { npc: 'Lord Scottish', armour: null, unique: true };
+/* Owner, 2026-11-29: Lord Scottish wears a unique top-tier armour that no one else in the realm can own ("TOP OF THE TOPS").
+   If it ever becomes items, nothing in SHOPS, loot or the GM spawn lists may hand them out; his royal outfit (ROLES.royal) stays the fallback. */
+const AB_ROYAL = { npc: 'Lord Scottish', armour: 'royal', unique: true };   // the outfit_royal sheets (tools/art-pipeline/blender/make_royal.py): looks only, no item exists, so nobody can own it
 const AB_COURT = { open: 9, close: 18 };   // the king holds court in the great hall from 09:00 to 18:00 (game hours)
 const AB_SAY = {
   herald: () => [abCourtOpen() ? 'Hear ye! Lord Scottish holds court in the Great Hall today. All may seek an audience: through the gate, across the courtyard.' : 'Hear ye! The court rises at dusk and sits again at nine bells. Lord Scottish will hear the realm’s travellers then.',

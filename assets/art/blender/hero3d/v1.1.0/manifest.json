@@ -782,6 +782,23 @@
     "WarRun",
     "WarWalk"
    ],
+   "outfit_royal": [
+    "Bash1h",
+    "Bow",
+    "Cast1h",
+    "Crossbow",
+    "Death",
+    "Hit",
+    "Idle",
+    "Polearm",
+    "Run",
+    "Slash1h",
+    "Thrust1h",
+    "Walk",
+    "WarIdle",
+    "WarRun",
+    "WarWalk"
+   ],
    "outfit_tabard": [
     "Bash1h",
     "Bow",
