@@ -4,10 +4,11 @@
 
 A T2A-era Ultima Online-style 2.5D isometric sandbox RPG for phones, built as a single-file web game.
 
-## vNEXT — A Veil refused on a standard bearer stays held (gameplay audit III, A3-01)
+## vNEXT — A Veil refused on a standard bearer stays held; Greenhands don't help outlaws' pets (gameplay audit III)
 
 - Veil of Invisibility aimed at a standard bearer (another one, or yourself while carrying) is now refused before the spell is spent: it stays held, the hands do not start to recover and no "released" is sent, so the same Veil goes to a valid target next. Before, the refusal came after the spell had been let go, so the Veil, its reagents and mana were lost and the page dropped its held spell. Book, scroll and a worn veil charm's charge alike; the bearer still can never be hidden.
 - `server/src/world/world.ts` (`release`: the bearer check moved into the preflight with the other target checks). Tests: `tests/server/unit/veil.test.ts` (new case: book, scroll, self, worn charm, out of range), and the audit's probes `tests/qa/2026-12-17-audit3-magic.test.ts` / `-pets.test.ts` (report `docs/qa/2026-12-17-gameplay-audit-iii.md`).
+- Owner, 2026-12-17: a Greenhand cannot help a criminal's or murderer's pet either. Heal, cure, boon, ward, Night Sight and veil at such a pet are refused with the revoke prompt and stay held, and Circle of Cure / Circle of Protection pass over those pets (`World.ghAidPet`). Test: `tests/server/unit/pvp-rules-pl05.test.ts`. Wiki Greenhand page and `docs/STANDING_DECISIONS.md` updated.
 
 ## v0.316 — Cargo comes back out of pack animals and ships in parts (QA v0.311 P1)
 
