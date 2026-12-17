@@ -94,3 +94,15 @@ test('a requeue after a barrier never deadlocks with it; idle and drain settle a
   assert.equal(q.size, 0); assert.equal(q.busy, 0);
   await q.idle();   // nothing queued: settles at once
 });
+
+test('after runs before the job lets go of its keys: the next job on them sees what it recorded', async () => {
+  const q = new SaveQueue(8), seen: string[] = []; let committed = 'none';
+  const p1 = q.run(['realm:r'], async () => { await tick(); return 'w1'; }, ok => { committed = ok ? 'w1' : 'failed'; });
+  const p2 = q.run(['realm:r'], async () => { seen.push(committed); throw new Error('db'); }, (ok, e) => { committed = ok ? 'w2' : 'w2 failed: ' + (e as Error).message; });
+  const p3 = q.run(['realm:r'], async () => { seen.push(committed); });
+  assert.equal(await p1, 'w1'); await assert.rejects(p2, /db/); await p3;
+  assert.deepEqual(seen, ['w1', 'w2 failed: db']);
+  /* a requeued job reports once, when it finally ends */
+  let n = 0; const r = q.run(['ch:1'], async held => { if (!held.has('realm:r')) throw new Requeue(['realm:r']); return 1; }, () => { n++; });
+  assert.equal(await r, 1); assert.equal(n, 1);
+});

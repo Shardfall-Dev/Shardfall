@@ -36,9 +36,11 @@ export class SaveQueue {
   get busy() { return this.running; }
   get size() { return this.outer.size; }
 
-  /* queue a job on these keys; job(held) gets the keys it holds and may throw Requeue to come back with more */
-  run<T>(keys: string[], job: (held: ReadonlySet<string>) => Promise<T>): Promise<T> {
-    const p = this.attempt(new Set(keys), job);
+  /* queue a job on these keys; job(held) gets the keys it holds and may throw Requeue to come back with more. after (if given)
+     runs once the job has ended, BEFORE its keys are let go: what it records about the write (settled transit, a committed
+     ground, a cleared retry) is in place before the next job on those keys takes its snapshot */
+  run<T>(keys: string[], job: (held: ReadonlySet<string>) => Promise<T>, after?: (ok: boolean, v: T | Error) => void): Promise<T> {
+    const p = this.attempt(new Set(keys), job, after);
     this.outer.add(p); const drop = () => { this.outer.delete(p); }; p.then(drop, drop);
     return p;
   }
@@ -57,7 +59,7 @@ export class SaveQueue {
   /* settles once nothing is queued at all (shutdown) */
   async drain() { while (this.outer.size) await this.idle(); }
 
-  private attempt<T>(held: Set<string>, job: (held: ReadonlySet<string>) => Promise<T>): Promise<T> {
+  private attempt<T>(held: Set<string>, job: (held: ReadonlySet<string>) => Promise<T>, after?: (ok: boolean, v: T | Error) => void): Promise<T> {
     const deps: Promise<void>[] = [this.gate];
     let end!: () => void; const ended = new Promise<void>(r => { end = r; });
     for (const k of held) { const t = this.tails.get(k); if (t) deps.push(t); this.tails.set(k, ended); }
@@ -68,10 +70,11 @@ export class SaveQueue {
       try { return { v: await job(held) }; }
       catch (e) { if (e instanceof Requeue) return { more: e.keys }; throw e; }
     }));
-    return Promise.all(deps).then(run).finally(end).then(r => {
+    const settle = (ok: boolean, v: T | Error) => { if (after) try { after(ok, v); } catch { /* a listener never holds the queue */ } };
+    return Promise.all(deps).then(run).then(r => { if ('v' in r) settle(true, r.v); return r; }, e => { settle(false, e as Error); throw e; }).finally(end).then(r => {
       if ('v' in r) return r.v;
       this.requeued++;
-      return this.attempt(new Set([...held, ...r.more]), job);
+      return this.attempt(new Set([...held, ...r.more]), job, after);
     });
   }
   private async inLane<T>(job: () => Promise<T>): Promise<T> {

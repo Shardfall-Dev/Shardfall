@@ -218,7 +218,10 @@ export class Gateway implements PageWorld, GuideWorld {
   private unsaved = new Map<string, { a: Actor; items: boolean; pos: boolean }>();
   private removals = new Map<string, number>();
   private queue(ids: string[], job: (held: ReadonlySet<string>) => Promise<unknown>, failed: (e: Error) => void, done: () => void) {
-    const p = this.saves.run(ids, job).then(done, e => failed(e as Error));
+    /* done and failed run before the job lets go of its keys, as they ran before the next job in the one-line queue */
+    const p = this.saves.run(ids, job, (ok, v) => {
+      try { if (ok) done(); else failed(v as Error); } catch (e) { this.log.error({ err: (e as Error).message }, 'after a save: a listener failed'); }
+    }).then(() => undefined, () => undefined);
     for (const id of ids) {
       if (id.startsWith(REALM_KEY)) continue;
       let s = this.pending.get(id); if (!s) this.pending.set(id, s = new Set()); s.add(p);
