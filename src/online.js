@@ -2795,8 +2795,10 @@ function owPackAct(a, d) {
   if (P.ghost) return log('Ghosts cannot do that.', '#ffb070');
   if (a === 'beastopen') { const e = P.sel; if (!e || e.kind !== 'pet' || !e.online || e.foreign || !isPackBeast(e)) return log('Tap one of your pack animals first.', '#ffb070'); return owSend('pet', { op: 'pack', nid: e.nid }); }
   const B = ONW.beastPack, e = PACKUI; if (!B || !e || e.nid !== B.nid) { closePanel(); return; }
-  if (a === 'beastput') { const sid = owSidOf(d.u); if (sid) owSend('pet', { op: 'load', nid: B.nid, item: sid }); return; }
-  const it = B.items.find(i => i.uid === +d.u); if (it) owSend('pet', { op: 'unload', nid: B.nid, item: it.sid });
+  /* QA v0.311 P1: a part (the window's number field) goes as qty; the server's World.packOp moves exactly that many or nothing */
+  const it = a === 'beastput' ? P.pack.items.find(i => i.uid === +d.u) : B.items.find(i => i.uid === +d.u); if (!it || !it.sid) return;
+  const q = partQty(a, it, d); if (q === null) return;
+  owSend('pet', Object.assign({ op: a === 'beastput' ? 'load' : 'unload', nid: B.nid, item: it.sid }, q === undefined ? {} : { qty: q }));
 }
 function owPackNews(p, t) {
   if (!t) return; ONW.beastPack = { nid: p.t, items: (p.items || []).map(owItem), kg: +p.kg || 0, cap: +p.cap || 0 };

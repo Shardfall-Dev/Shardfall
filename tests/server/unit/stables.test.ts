@@ -172,3 +172,35 @@ test('a saved pack is cleaned on load: unknown items, coin and too many stacks a
   assert.equal(rows[0].pack!.length, SF.SK.PACK_STACKS); assert.ok(rows[0].pack!.every(i => i.id === 'ironbar' && i.qty === 1));
   assert.equal(cleanRows(SF, DATA.species, [{ id: 'mon:boar:1', type: 'boar', hp: 9, order: 'follow', x: 1, y: 1, loyal: 10, pack: [{ id: 'ironbar', qty: 1 }] }])[0].pack, undefined, 'only a pack animal has a pack');
 });
+
+/* QA v0.311 P1 (docs/qa/2026-12-15-v0311): a merged load heavier than its owner can lift comes off in parts (the window's Take field
+   sends qty), every part with its own id, nonsense and stale amounts refused with nothing moved; emptied, the animal stables */
+test('an oversized merged pack comes off in legal trips by qty, ids stay distinct, stale amounts change nothing, then it stables', () => {
+  const { w, out } = world();
+  const { a, k } = beside(w, 'Dorna', /Rolf/, []); const ch = a.ch; setGold(ch.pack, 2000); setGold(ch.bank, 2000);
+  assert.equal(w.counter('Dorna', { op: 'beast', at: k.nid, itemDef: 'pack_horse' }), null);
+  const horse = live(w, a)[0]; horse.s.x = a.s.x + .8; horse.s.y = a.s.y;
+  for (let i = 0; i < 4; i++) { const it = SF.newItem('ironbar', 60); SF.addItem(ch.pack, it, { slots: Infinity, kg: Infinity }); w.inventoryChanged(a, true);
+    assert.equal(w.pet('Dorna', { op: 'load', nid: horse.nid, item: ch.pack.items.find((x: any) => x.id === 'ironbar').sid }), null); }
+  const pk = () => ({ items: horse.pet!.pack as any[] }), units = () => SF.count(pk(), 'ironbar') + SF.count(ch.pack, 'ironbar') + SF.count(ch.bank, 'ironbar');
+  assert.equal(pk().items.length, 1); assert.equal(SF.count(pk(), 'ironbar'), 240, 'four loads merged into one stack of 240');
+  const sids = () => [...pk().items, ...ch.pack.items, ...ch.bank.items].map((i: any) => i.sid);
+  const stack = () => pk().items[0];
+  assert.match(String(w.pet('Dorna', { op: 'unload', nid: horse.nid, item: stack().sid })), /heavy/, 'the whole stack is too heavy');
+  assert.equal(SF.count(pk(), 'ironbar'), 240); assert.equal(SF.count(ch.pack, 'ironbar'), 0);
+  for (const q of [0, -3, 241, 1.5, '7']) assert.ok(w.pet('Dorna', { op: 'unload', nid: horse.nid, item: stack().sid, qty: q as any }) !== null, 'qty ' + q + ' refused');
+  assert.equal(SF.count(pk(), 'ironbar'), 240, 'nothing moved by a refused amount');
+  let trips = 0;
+  while (pk().items.length && trips < 20) {
+    const it = stack(), fit = SF.fitQty(ch.pack, it, SF.EQ.capFor(ch)); assert.ok(fit > 0, 'something fits on trip ' + (trips + 1));
+    if (trips === 0) assert.ok(w.pet('Dorna', { op: 'unload', nid: horse.nid, item: it.sid, qty: it.qty + 1 }) !== null, 'stale: more than is left');
+    assert.equal(w.pet('Dorna', { op: 'unload', nid: horse.nid, item: it.sid, qty: fit }), null);
+    if (trips === 0) assert.match(String(w.pet('Dorna', { op: 'unload', nid: horse.nid, item: stack().sid, qty: fit })), /heavy/, 'a repeated tap finds the pack full');
+    assert.equal(units(), 240); const s = sids(); assert.equal(new Set(s).size, s.length, 'live ids distinct after trip ' + (trips + 1)); assert.ok(s.every(x => typeof x === 'string'));
+    for (const b of ch.pack.items.filter((i: any) => i.id === 'ironbar').slice()) SF.transfer(ch.pack, ch.bank, b.uid);   // a trip to the bank
+    w.inventoryChanged(a, true); trips++;
+  }
+  assert.equal(SF.count(pk(), 'ironbar'), 0); assert.equal(SF.count(ch.bank, 'ironbar'), 240); assert.ok(trips >= 2, 'it took ' + trips + ' trips');
+  assert.equal(w.counter('Dorna', { op: 'stable', at: k.nid, pet: horse.nid }), null, 'emptied, it stables');
+  assert.equal(live(w, a).length, 0); void out;
+});
