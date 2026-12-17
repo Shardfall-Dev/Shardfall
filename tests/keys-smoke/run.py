@@ -93,4 +93,6 @@ with sync_playwright() as p:
 import subprocess
 r = subprocess.run([sys.executable, os.path.join(os.path.dirname(os.path.abspath(__file__)), 'input.py'), f, chrome])
 check(r.returncode == 0, 'tests/keys-smoke/input.py passes')
+r = subprocess.run([sys.executable, os.path.join(os.path.dirname(os.path.abspath(__file__)), 'actionbar.py'), f, chrome])
+check(r.returncode == 0, 'tests/keys-smoke/actionbar.py passes')
 print('FAIL: ' + '; '.join(fails) if fails else 'ALL OK'); sys.exit(1 if fails else 0)

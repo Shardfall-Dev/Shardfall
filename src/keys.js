@@ -14,11 +14,12 @@ const KB = { listen: null, conflict: null, cache: null, key: null, msg: '' };
 const INPUT = { trace: [], last: null };   // trace: the last 60 intents { id, src, online, t } (tests and the dev console read it)
 const kbListening = () => { if (KB.listen && PANEL !== 'keys') { KB.listen = null; KB.conflict = null; } return !!KB.listen; };
 const KB_MOVE = new Set(['w', 'a', 's', 'd']);   // never a base key, with or without modifiers (Shift+W is running north)
-const KB_RESERVED = new Set([' ', 'tab', '1', '2', '3']);   // fixed keys (bare); their Ctrl / Alt / Shift chords are free
+const KB_RESERVED = new Set([' ', 'tab']);   // fixed keys (bare); their Ctrl / Alt / Shift chords are free
 const KB_BROWSER = new Set(['ctrl+w', 'ctrl+t', 'ctrl+n', 'ctrl+q', 'ctrl+r', 'ctrl+l', 'ctrl+tab', 'ctrl+shift+w', 'ctrl+shift+t', 'ctrl+shift+n', 'ctrl+shift+q', 'ctrl+shift+i', 'ctrl+shift+j', 'ctrl+shift+c', 'ctrl+shift+r', 'alt+f4', 'f5', 'f11', 'f12', 'shift+f5', 'ctrl+f5', 'ctrl+shift+tab']);   // the browser or the system keeps these (Shift+F5 is the GM menu)
 const KB_WIN = [['ui:character', 'Character (paper doll)', 'c'], ['ui:bag', 'Backpack', 'b'], ['ui:journal', 'Journal and quests', 'l'], ['ui:spells', 'Spellbook', 'p'], ['ui:skills', 'Skills', 'k'], ['ui:map', 'World map', 'm'], ['ui:menu', 'Options', 'o'], ['ui:log', 'Event log', null]];
 const KB_ACT = [['act:cycle', 'Next target', 'q'], ['act:interact', 'Interact (talk, gather, loot)', 'e'], ['act:firstaid', 'Bandage yourself', 'f'], ['act:ride', 'Mount or dismount your horse', 'r']];
-const KB_FIXED = [['act:arm', 'Attack (arm your swings)', ' '], ['act:war', 'War / Peace', 'tab'], ['vis:1', 'Hotbar: first visible slot', '1'], ['vis:2', 'Hotbar: second visible slot', '2'], ['vis:3', 'Hotbar: third visible slot', '3']];
+const KB_FIXED = [['act:arm', 'Attack (arm your swings)', ' '], ['act:war', 'War / Peace', 'tab']];
+const KB_SLOT_KEYS = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '0', '-', '='];   // the bottom action bar's twelve slots (src/actionbar.js); a slot key is a position binding, rebindable like any other
 const KB_UIOPEN = { 'ui:bag': 'bag', 'ui:journal': 'journal', 'ui:spells': 'spells', 'ui:skills': 'skills', 'ui:menu': 'menu', 'ui:log': 'log' };
 const KB_CODE = { Minus: '-', Equal: '=', BracketLeft: '[', BracketRight: ']', Semicolon: ';', Quote: "'", Comma: ',', Period: '.', Slash: '/', Backslash: '\\', Backquote: '`', Space: ' ', Tab: 'tab', NumpadAdd: 'num+', NumpadSubtract: 'num-', NumpadMultiply: 'num*', NumpadDivide: 'num/', NumpadDecimal: 'num.' };
 /* the key itself, without what Shift does to it: the digit row and punctuation by their place (Shift+1 is '1', not '!'), letters
@@ -58,7 +59,7 @@ function kbSave() {   // false when the browser refused the write (storage full 
 }
 function kbDefs() {   // every bindable action: [id, name, defaultKey, group, fixed]
   const out = [...KB_WIN.map(a => [...a, 'Windows']), ...KB_ACT.map(a => [...a, 'Actions']), ...KB_FIXED.map(a => [...a, 'Fixed keys', true])];
-  for (let i = 1; i <= HOTBAR_SLOTS; i++) out.push(['slot:' + i, 'Hotbar slot ' + i + ' (bar ' + Math.ceil(i / 3) + ', ' + ((i - 1) % 3 + 1) + ')', null, 'Hotbar']);
+  for (let i = 1; i <= HOTBAR_SLOTS; i++) out.push(['slot:' + i, 'Action bar slot ' + i, KB_SLOT_KEYS[i - 1] || null, 'Action bar']);
   try { for (const sp of MG.SPELLS) if (knownSpells().has(sp.id)) out.push(['spell:' + sp.id, sp.n, null, 'Spells']); } catch (_) { }
   try { for (const [id, n] of ABIL_LIST) if (ABIL[id] || ['hide', 'track', 'meditate'].includes(id)) out.push(['act:' + id, n.replace(/ \(.*\)$/, ''), null, 'Abilities']); } catch (_) { }
   return out;
@@ -164,7 +165,7 @@ addEventListener('keydown', e => {
   if (PANEL === 'keys') renderPanel();
 }, true);
 function keysPanel() {
-  const defs = kbDefs(); let h = `<p class="note">Choose a key for a window, a spell, a skill ability or a hotbar slot. Click a key box, then press the key you want; Shift, Ctrl and Alt combinations work (Shift+G). Backspace clears it, Escape cancels. Keys are saved for this character on this device and never work while you type. Fixed: W A S D and arrows move, Shift runs, Space arms, Tab switches War/Peace, 1 2 3 use the visible hotbar slots. Next target: ${kbKeyOf('act:cycle', 'q') ? esc(kbLabel(kbKeyOf('act:cycle', 'q'))) : 'no key'} (change it below).</p>`;
+  const defs = kbDefs(); let h = `<p class="note">Choose a key for a window, a spell, a skill ability or a hotbar slot. Click a key box, then press the key you want; Shift, Ctrl and Alt combinations work (Shift+G). Backspace clears it, Escape cancels. Keys are saved for this character on this device and never work while you type. Fixed: W A S D and arrows move, Shift runs, Space arms, Tab switches War/Peace, 1 2 3 4 5 6 7 8 9 0 - = use the twelve action bar slots (change them under Action bar). Next target: ${kbKeyOf('act:cycle', 'q') ? esc(kbLabel(kbKeyOf('act:cycle', 'q'))) : 'no key'} (change it below).</p>`;
   if (KB.msg) h += `<p class="note warn" role="alert">${esc(KB.msg)}</p>`;
   let g = '';
   for (const [id, n, def, grp, fixed] of defs) {
