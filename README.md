@@ -4,6 +4,12 @@
 
 A T2A-era Ultima Online-style 2.5D isometric sandbox RPG for phones, built as a single-file web game.
 
+## vNEXT — Creatures find their way home round fences, and a bind no longer moves their home (AI audit stage 1)
+
+- Online, a creature walking home after a chase (or back to its trip) is judged by ground gained toward home every 1.5 s, not by one step's movement. A window with no ground gained routes it round on a short tile path (the chase's own search, box and per-tick budget, legs of at most 50 m), planned again when it still gains nothing. Its home never moves because it is stuck (the old rule wrote its home where it stood after 4 s without moving), and after 8 windows without ground and out of everyone's sight it is put back home, as offline (game.js `retStuck`). Audit AI-01: the Mynoc cemetery skeleton that chased over the fence stalled 3.9 m from home for 80 s; it is now home by the gate in about 14 s.
+- A creature held where it stands (Paralyzing Bind, a Paralyzing Blow, a tamer's hold) is not stuck: the window waits while it is held and it walks home once it can move. Audit AI-02: a bound hound had its home rewritten 5 s into the bind; its home now stays put through repeated binds.
+- `RETURN`, `returnTo`, `immobile` and stats `retPlans`, `retNoPath`, `retStalls`, `stuckHomes` in server/src/world/creatures.ts. Tests: `tests/server/unit/ai-nav-creatures.test.ts` (fence return, repeated bind, open ground costs no search); the audit's probes `tests/qa/2026-12-17-ai-creatures.test.ts` and `-ai-bind.test.ts` (PR #646) pass.
+
 ## v0.316 — Cargo comes back out of pack animals and ships in parts (QA v0.311 P1)
 
 - A pack horse, a pack mule and a ship's hold now offer Take (and Load / Stow) for part of a stack: a number field set to what fits, a button for that many and one for the whole stack, on phones too. A load that merged into one stack too heavy to lift at once (four batches of 60 bars on a horse, five of 45 in a sloop's hold) comes out in legal trips, also on saves made before this build, so the animal can be stabled and the ship dry-docked again. Online the amount goes to the server as `qty` (already supported there). Nonsense or stale amounts are refused with nothing moved.

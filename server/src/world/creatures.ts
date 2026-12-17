@@ -154,6 +154,7 @@ export interface Creature {
   hp: number; max: number; speed: number; changed: boolean; cell: number; slot: number;
   state: CreatureState; act: string; target: number; threat: number; fleeUntil: number; fleeT0: number; preyTired: number;
   crowd?: MV.CrowdState;   // crowd steering (townsfolk.ts crowdDir), never saved
+  retNav?: RetNav;   // 2026-12-17: walking home round a fence (never saved)
   chaseNav?: { clear: boolean; clearAt: number; path: number[][] | null; wi: number; gx: number; gy: number; planAt: number; failT: number; seenAt: number; sp: { t: number; x: number; y: number } | null; stalls?: number };   // game.js monChaseStep (never saved)
   wx: number; wy: number; wt: number; wStuck: number; thinkAt: number; leader: Creature | null; seenAt: number; why: string;
   led?: true;   // GA2 tick spikes: it has been some creature's leader (or a trip's), so its removal must clear the references to it
@@ -218,6 +219,13 @@ export const ACTIVE_RADIUS = 56;          // tiles: creatures this close to a pl
 const SPAWN_GAP = 22, BOOT_GAP = 12;      // no spawning within this distance of a player (ecology.js ECO_SPAWN_GAP)
 const SINK_GAP = 18;                      // extra night dead sink only this far from everyone
 const CHASE = { recheck: .25, replan: 1, moved: 2, pad: 24, nodes: 12000, giveUp: 4, perTick: 8 };   // a chase round a fence or a wall (chaseTo; game.js MON_CHASE)
+/* 2026-12-17 (AI-01/AI-02, game.js aiMon 'return'): walking home is judged by ground gained toward home over a window, never by
+   one step's movement (a sidestep along a fence moves it and gains nothing). A window with less than `gain` m gained routes it round
+   on a tile path (legs of at most `leg` m, the chase's search box and budget); a plan that finds no way is tried again after `retry` s;
+   after `putBack` windows without ground and out of everyone's sight it is put back home (game.js retStuck >= 8). Its home never moves
+   because it is stuck, and a creature held where it stands (a bind, a Paralyzing Blow, a tamer) is not stuck. */
+export const RETURN = { window: 1.5, gain: .3, leg: 50, retry: 6, putBack: 8 };
+interface RetNav { path: number[][] | null; wi: number; planAt: number; route: boolean; prog: { t: number; d: number } | null; stuck: number; gx: number; gy: number }
 const THINK_TICKS = 9;                    // ~0.45 s between looks (ecoThink)
 const SPAWN_EVERY = 20;                   // spawners are checked once a second
 const PLAYER_FACTION = 'adventurers';
@@ -266,7 +274,10 @@ export class Population {
        (hunts: a predator after prey), fights settled at a distance and who died or fled in them */
     trips: 0, patrols: 0, haunts: 0, lurks: 0, scouts: 0, huntTrips: 0, tripsHome: 0, tripsFallen: 0, tripSkips: 0, hunts: 0, mvm: 0, fightsSettled: 0, fightDead: 0, fightFled: 0,
     /* MP-04-04c: creatures that went into hiding, came out of it, and ambushes sprung on characters */
-    hid: 0, unhid: 0, ambushes: 0 };
+    hid: 0, unhid: 0, ambushes: 0,
+    /* 2026-12-17 (AI-01/AI-02): walking home: route plans made, plans that found no way, windows with no ground gained (held
+       creatures not counted), and ones put back home out of everyone's sight after RETURN.putBack such windows (game.js stuckHomes) */
+    retPlans: 0, retNoPath: 0, retStalls: 0, stuckHomes: 0 };
   /* MP-04-04b: each camp's trip under way and when it may send the next; trips and settled fights draw from their own stream
      (src/patrols.js: SIM.stream 'patrols'), so they shift no other dice */
   readonly trips = new Map<string, Trip>();
@@ -369,6 +380,36 @@ export class Population {
     const [wx, wy] = P[Math.min(C.wi, P.length - 1)]; return this.stepTo(c, wx, wy, spd);
   }
   private freeFor(c: Creature, ax: number, ay: number, bx: number, by: number) { const n = Math.max(1, Math.ceil(Math.hypot(bx - ax, by - ay) * 6)); for (let i = 1; i <= n; i++) if (!this.foot(c, ax + (bx - ax) * i / n, ay + (by - ay) * i / n)) return false; return true; }
+  /* held where it stands on purpose: a bind or a Paralyzing Blow (rootUntil), a tamer's hold (held). Not a navigation failure. */
+  private immobile(c: Creature) { return !!((c.rootUntil && c.rootUntil > this.t) || (c.held && c.held > this.t)); }
+  /* 2026-12-17 (AI-01/AI-02): one step home (or back to its trip's anchor). Straight while that gains ground; round on a tile path
+     once a window gains none (RETURN). The window pauses while the creature is held, so a bind never counts as stuck. */
+  private returnTo(c: Creature, bx: number, by: number, hd: number, spd: number) {
+    const R = c.retNav || (c.retNav = { path: null, wi: 1, planAt: 0, route: false, prog: null, stuck: 0, gx: bx, gy: by });
+    if (R.gx !== bx || R.gy !== by || (R.prog && this.t - R.prog.t > RETURN.window * 3)) { R.gx = bx; R.gy = by; R.path = null; R.route = false; R.prog = null; R.stuck = 0; }   // a new goal (a trip's anchor), or a walk home begun afresh
+    if (this.immobile(c)) { R.prog = null; return; }   // held: the clock starts again once it can move
+    if (!R.prog) R.prog = { t: this.t, d: hd };
+    else if (this.t - R.prog.t >= RETURN.window) {
+      if (hd < R.prog.d - RETURN.gain) R.stuck = 0;
+      else { R.stuck++; this.stats.retStalls++; if (!R.route) { R.route = true; R.planAt = 0; } else if (R.path) R.planAt = Math.min(R.planAt, this.t); }   // on a route and still nothing: plan again from here
+      R.prog = { t: this.t, d: hd };
+    }
+    if (R.stuck >= RETURN.putBack && !this.seen(c) && this.stand(bx, by)) {   // out of everyone's sight, as game.js: back where it belongs
+      c.s.x = bx; c.s.y = by; c.retNav = undefined; this.stats.stuckHomes++; return; }
+    if (!R.route) { this.stepTo(c, bx, by, spd); return; }
+    if (this.t >= R.planAt && this.chasePlans < CHASE.perTick) {
+      const k = hd > RETURN.leg ? RETURN.leg / hd : 1, gx = c.s.x + (bx - c.s.x) * k, gy = c.s.y + (by - c.s.y) * k;   // a long way home goes in legs
+      R.path = this.pathFor(c, gx, gy); R.wi = 1; this.chasePlans++; this.stats.retPlans++;
+      if (R.path) R.planAt = this.t + RETURN.retry * 4; else { R.planAt = this.t + RETURN.retry; this.stats.retNoPath++; }
+    }
+    const P = R.path;
+    if (!P) { this.stepTo(c, bx, by, spd); return; }
+    while (R.wi < P.length - 1) { const l = Math.hypot(P[R.wi][0] - c.s.x, P[R.wi][1] - c.s.y); if (l < .05 || (l < .35 && this.freeFor(c, c.s.x, c.s.y, P[R.wi + 1][0], P[R.wi + 1][1]))) R.wi++; else break; }
+    const last = P[P.length - 1];
+    if (R.wi >= P.length - 1 && Math.hypot(last[0] - c.s.x, last[1] - c.s.y) < .35) {   // the leg is walked: straight again (a new window decides)
+      R.path = null; R.route = hd > 1.2 && Math.hypot(last[0] - bx, last[1] - by) > 1; R.planAt = 0; this.stepTo(c, bx, by, spd); return; }
+    const [wx, wy] = P[Math.min(R.wi, P.length - 1)]; this.stepTo(c, wx, wy, spd);
+  }
   private pathFor(c: Creature, tx: number, ty: number): number[][] | null {
     const G = groundOf(this.terrain.world), [sx, sy] = G.snap(c.s.x, c.s.y), [gx, gy] = G.snap(tx, ty), pad = CHASE.pad, W = G.w.W, H = G.w.H;
     const S = this.SIM.newSearch({ sx, sy, gx, gy, passable: (x, y) => G.passable(x, y) && this.foot(c, x + .5, y + .5), canStep: G.canStep, minCost: 1, maxNodes: CHASE.nodes, goalR: 1.5,
@@ -733,12 +774,10 @@ export class Population {
         c.act = 'fleeing'; break;
       }
       case 'return': {   // home, or (MP-04-04b) back to where it left its trip or its meal
-        if (homeD < 1.2) { c.state = 'idle'; c.act = 'idle'; c.why = ''; c.fleeDone = false; if (!c.trip) c.anchor = null; if (!c.anchor && this.t - c.lastHurt > 8) { c.hp = c.max; c.ward = c.d.ward || 0; }
+        if (homeD < 1.2) { c.retNav = undefined; c.state = 'idle'; c.act = 'idle'; c.why = ''; c.fleeDone = false; if (!c.trip) c.anchor = null; if (!c.anchor && this.t - c.lastHurt > 8) { c.hp = c.max; c.ward = c.d.ward || 0; }
           if (!c.trip && !c.pet && d.hideChance && this.hrng() < d.hideChance) this.conceal(c);   // MP-04-04c (game.js aiMon 'return'): home again, it may hide
           break; }
-        const x0 = c.s.x, y0 = c.s.y; this.stepTo(c, base.x, base.y, d.speed);
-        if (Math.hypot(c.s.x - x0, c.s.y - y0) < .002) { c.wStuck += STEP * this.mul; if (c.wStuck > 4) { if (c.anchor) c.anchor = { x: c.s.x, y: c.s.y }; else c.home = { x: c.s.x, y: c.s.y }; c.wStuck = 0; } }   // cannot get there from here: this will do
-        c.act = 'returning'; break;
+        this.returnTo(c, base.x, base.y, homeD, d.speed); c.act = 'returning'; break;
       }
       default: if (!(c.raid && this.host.raidIdle && this.host.raidIdle(c))) this.idle(c, period);   // MP-04-01c: a raider at rest goes where the raid sends it
     }
