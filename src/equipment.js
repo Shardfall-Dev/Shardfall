@@ -313,6 +313,14 @@ EQ.payGold = (ch, g) => {
   if (p) SF.addItem(ch.pack, SF.newItem('gold', p)); if (g - p) SF.addItem(ch.bank, SF.newItem('gold', g - p));
   return { pack: p, bank: g - p };
 };
+/* gold that is found or given rather than traded for (a hoard, alms, a fee, a quest purse, a contract reward): it never takes the character
+   past the limit under either policy and is never refused for weight: the coins that fit go in the backpack, the rest into the bank */
+EQ.payFound = (ch, g) => {
+  if (!(g > 0)) return { pack: 0, bank: 0 };
+  const p = ch.bank ? Math.min(g, EQ.goldRoom(ch)) : g;
+  if (p) SF.addItem(ch.pack, SF.newItem('gold', p)); if (g - p) SF.addItem(ch.bank, SF.newItem('gold', g - p));
+  return { pack: p, bank: g - p };
+};
 /* 'refuse' only: the reason to refuse selling n of it for at most maxGold, judged before anything changes (the n sold leave the pack
    first, so selling heavy goods makes room for their price); null when the sale may go ahead */
 EQ.payRefused = (ch, it, n, maxGold) => {

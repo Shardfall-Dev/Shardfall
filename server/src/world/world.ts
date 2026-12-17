@@ -4813,8 +4813,9 @@ export class World {
     if (cmd.op === 'sell') {
       const it = cmd.item ? findSid(ch.pack.items, cmd.item) : null, kid = it && SHX.kindOfDeed(it.id); if (!it || !kid) return 'Bram buys back only an unplaced ship deed from your backpack.';
       const g = Math.floor(SHX.kind(kid)!.price * SHX.BUY_BACK);
-      ch.pack.items.splice(ch.pack.items.indexOf(it), 1); ch.pack.ver = (ch.pack.ver || 0) + 1; SF.addItem(ch.pack, SF.newItem('gold', g));
-      this.inventoryChanged(a, true); this.sink(a, 'counter', Object.assign(view(), { say: `I will take her back for ${g} gold.` }));
+      const heavy = SF.EQ.payRefused(ch, it, 1, g); if (heavy) return heavy;   // QA 12-17 F3 ('refuse' policy only)
+      ch.pack.items.splice(ch.pack.items.indexOf(it), 1); ch.pack.ver = (ch.pack.ver || 0) + 1; const paid = SF.EQ.payGold(ch, g);   // never past the carrying limit: overflow to the bank
+      this.inventoryChanged(a, true); this.sink(a, 'counter', Object.assign(view(), { say: `I will take her back for ${g} gold.` + (paid.bank ? ' ' + SF.EQ.payNote(paid) : '') }));
       this.onTrade({ characterId: a.characterId, op: 'sell', keeper: k.post.key, itemDef: it.id, qty: 1, gold: g }); return null;
     }
     return 'Bram builds and buys back ships; that is all.';
@@ -6107,7 +6108,7 @@ export class World {
     const r = this.loreRoll(a, 'begging', 'beg', () => {
       if (!p.gold) return false;
       g = SF.SK.begAmount(SF.SK.value(a.ch, 'begging'), p.gold, this.rng);
-      SF.addItem(a.ch.pack, SF.newItem('gold', g));   // gold always fits (game.js give)
+      SF.EQ.payFound(a.ch, g);   // QA 12-17 F3: never past the carrying limit, the overflow goes to the bank
       if (this.ledger) this.ledger.character(a.characterId, { realm: a.realmId, op: 'beg', category: 'begging', gold: g, moves: { [a.characterId]: g }, items: [{ def: 'gold', qty: g, to: a.characterId }], detail: { folk: f.d.id } });
       return true;
     });
@@ -6847,7 +6848,7 @@ export class World {
     const F = this.res!.fixtures, pay = fixtureReward(F, f, this.rng), left: any[] = [];
     const no = this.command(characterId, () => {
       const SF = this.SF, ch = a.ch, moved: ItemMove[] = [];
-      if (pay.gold) { SF.addItem(ch.pack, SF.newItem('gold', pay.gold)); moved.push({ def: 'gold', qty: pay.gold, to: characterId }); }   // gold always fits (game.js give)
+      if (pay.gold) { SF.EQ.payFound(ch, pay.gold); moved.push({ def: 'gold', qty: pay.gold, to: characterId }); }   // QA 12-17 F3: never past the carrying limit, the overflow goes to the bank
       for (const [id, q] of pay.goods) { const it = SF.newItem(id, q); if (SF.addItem(ch.pack, it, SF.EQ.capFor(ch)).ok) moved.push({ def: id, qty: q, to: characterId }); else left.push(SF.newItem(id, q)); }
       if (this.ledger) this.ledger.character(characterId, { realm: a.realmId, op: 'fixture.' + f.kind, category: 'loot', gold: pay.gold, moves: { [characterId]: pay.gold }, items: moved, detail: { i, zone: f.zone } });
       this.inventoryChanged(a, true);
@@ -8316,9 +8317,9 @@ export class World {
     }
     const near = !!j && Math.hypot(j.f.s.x - a.s.x, j.f.s.y - a.s.y) <= E.NEAR;
     const why = E.claimRefusal(j ? j.st : null, now, town, near); if (why) return why;
-    const fee = E.fee(j!.st), r = SF.addItem(a.ch.pack, SF.newItem('gold', fee), SF.EQ.capFor(a.ch)); if (!r.ok) return 'Your pack is too full to take the fee. Make room.';
+    const fee = E.fee(j!.st), paid = SF.EQ.payFound(a.ch, fee);   // QA 12-17 F3: what does not fit goes to the bank, never past the limit
     this.inventoryChanged(a, true); const nm = j!.st.name; this.folkSay(j!.f, E.LINES.thanks); this.escortEnd(a.characterId, 'claimed'); this.questHappened(a, { type: 'escort', op: 'done' });
-    this.sink(a, 'combat', this.boardView(a, town, `${nm} is safely in ${E.TOWNS[town].n}. The clerk counts out ${fee} gold.`)); return null;
+    this.sink(a, 'combat', this.boardView(a, town, `${nm} is safely in ${E.TOWNS[town].n}. The clerk counts out ${fee} gold.${paid.bank ? ' ' + SF.EQ.payNote(paid) : ''}`)); return null;
   }
   /* end a journey: its traveller leaves the grid. why: 'claimed' | 'dropped' | a SF.ESCORT.END key | null (the character is leaving: nobody to tell) */
   escortEnd(characterId: string, why: string | null): boolean {

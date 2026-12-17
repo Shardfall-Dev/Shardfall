@@ -124,3 +124,11 @@ A sale's gold is paid through `SF.EQ.payGold` (src/equipment.js): with `SF.PAYOU
 on the owner's card, as the deed buy-back in #596) the coins that fit go to the backpack and the rest to the bank; the purse pays the
 same, and the `shop_sell` journal row keeps the whole payout with `detail { pack, bank }`. `'refuse'` refuses a sale whose coins could not
 be carried, checked before the purse, market, stock or item move (`SF.EQ.payRefused`). Tests: `tests/server/unit/sell-capacity.test.ts`.
+
+### The other payouts (same finding, stacked on that PR)
+
+Two kinds. Gold from a deal (the architect's and the shipwright's deed buy-backs, offline and online) follows the same switch: `payRefused`
+first, then `payGold`. Gold that is found or given (a dungeon hoard, begging, an escort fee, a contract reward, a quest purse) is paid by
+`SF.EQ.payFound`: the coins that fit go to the backpack, the rest to the bank, under either policy, and a purse never blocks a claim.
+Paths that already refused for weight (the work order's reward goods, a quest's goods) are unchanged; contract rewards and parcels online
+already pay into the bank. Tests: `tests/server/unit/payout-capacity.test.ts`, `tests/backpack-smoke/payout-weight.py`.

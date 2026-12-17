@@ -826,10 +826,10 @@ test('deed buy-back: all six deeds pay 70 % of the price online, journalled, nev
   const k = [...w.keepers.values()].find(k => k.post.role === 'architect')!; const p = COL.nearestStand(TT.world, k.s.x, k.s.y + 1.2, 6)!; const a = hjoin(w, 'Estate', p.x, p.y);
   const plans = Object.keys(H.PLANS).filter(id => !H.PLANS[id].later); assert.equal(plans.length, 6);
   for (const pid of plans) {
-    const d = giveDeed(a, pid), g0 = SF.count(a.ch.pack, 'gold'), want = H.PLANS[pid].price * 7 / 10;
+    const both = () => SF.count(a.ch.pack, 'gold') + SF.count(a.ch.bank, 'gold'), d = giveDeed(a, pid), g0 = both(), want = H.PLANS[pid].price * 7 / 10;
     assert.ok(Number.isSafeInteger(want)); assert.equal(H.buyBack(pid), want, pid); assert.equal(deedBack(SF, k.post, d), want, pid);
     assert.equal(w.counter('Estate', { op: 'sell', at: k.nid, item: d.sid }), null, pid);
-    assert.equal(SF.count(a.ch.pack, 'gold') - g0, want, pid + ' paid'); assert.equal(SF.count(a.ch.pack, 'deed_' + pid), 0);
+    assert.equal(both() - g0, want, pid + ' paid in full (QA 12-17 F3: what the backpack cannot carry goes to the bank)'); assert.ok(SF.EQ.capFor(a.ch).kg - SF.containerKg(a.ch.pack) >= -1e-9, pid + ': never past the limit'); assert.equal(SF.count(a.ch.pack, 'deed_' + pid), 0);
     assert.ok(H.PLANS[pid].price - want > 0, pid + ': buying then selling loses gold');
     const j = L.takeCharacter('Estate').filter(e => e.op === 'counter.sell'); assert.equal(j.length, 1); assert.equal(j[0].category, 'shop_sell'); assert.equal(j[0].gold, want);
   }

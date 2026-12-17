@@ -131,4 +131,6 @@ with sync_playwright() as p:
     b.close()
 # QA launch 2026-12-17 finding 3: a keeper's payout never carries the seller past the limit; runs in the same job (sell-weight.py)
 if subprocess.call([sys.executable, os.path.join(os.path.dirname(os.path.abspath(__file__)), 'sell-weight.py'), os.path.abspath(sys.argv[1] if len(sys.argv) > 1 else 'Shardfall_v0.313.html'), sys.argv[2] if len(sys.argv) > 2 else os.environ.get('CHROME', '/usr/bin/google-chrome')]): fails.append('merchant payout vs carry weight (sell-weight.py)')
+# the other payouts (deed buy-backs, found gold) stacked on it: payout-weight.py
+if subprocess.call([sys.executable, os.path.join(os.path.dirname(os.path.abspath(__file__)), 'payout-weight.py'), os.path.abspath(sys.argv[1] if len(sys.argv) > 1 else 'Shardfall_v0.313.html'), sys.argv[2] if len(sys.argv) > 2 else os.environ.get('CHROME', '/usr/bin/google-chrome')]): fails.append('other payouts vs carry weight (payout-weight.py)')
 print('ALL PASS' if not fails else f'{len(fails)} FAILED'); sys.exit(1 if fails else 0)

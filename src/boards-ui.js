@@ -100,8 +100,8 @@ function bdTfAct(a, id) {
   }
 }
 function bdTfPay(c, st, take) {
-  const r = SF.addItem(P.pack, SF.newItem('gold', c.reward), cap()); if (!r.ok) { BDS.msg = 'Your pack is too full to take the reward. Make room.'; return renderPanel(true); }
-  take(); st.done[c.id] = 1; BDS.msg = `${c.by} is grateful. The clerk counts out ${bdGold(c.reward)} gold.`; snd('loot.coin'); log(`Contract: +${c.reward} gold.`, '#ffe08a'); save(); renderPanel(true);
+  take(); const paid = SF.EQ.payFound(P, c.reward);   // QA 12-17 F3: never past the carrying limit, the overflow goes to the bank
+  st.done[c.id] = 1; BDS.msg = `${c.by} is grateful. The clerk counts out ${bdGold(c.reward)} gold.${paid.bank ? ' ' + SF.EQ.payNote(paid) : ''}`; snd('loot.coin'); log(`Contract: +${c.reward} gold.`, '#ffe08a'); save(); renderPanel(true);
 }
 /* a creature you killed counts for the hunts you took up (game.js questEvent 'kill') */
 function bdTfKill(mon) {
@@ -135,8 +135,8 @@ function bdOffTake(offerId) {
 function bdOffClaim() {
   const J = BDS.esc, n = P.talkTo, town = bdTown(n), E = SF.ESCORT; if (!town) return;
   const near = !!J && dist(J.e, P) <= E.NEAR, why = E.claimRefusal(J && J.st, Date.now(), town, near); if (why) { BDS.msg = why; return renderPanel(true); }
-  const fee = E.fee(J.st), r = SF.addItem(P.pack, SF.newItem('gold', fee), cap()); if (!r.ok) { BDS.msg = 'Your pack is too full to take the fee. Make room.'; return renderPanel(true); }
-  const nm = J.st.name; say(J.e, E.LINES.thanks, 3); bdOffEnd('claimed'); questEvent({ type: 'escort', op: 'done' }); BDS.msg = `${nm} is safely in ${E.TOWNS[town].n}. The clerk counts out ${fee} gold.`; snd('loot.coin'); log(`Escort fee: +${fee} gold.`, '#ffe08a'); save(); renderPanel(true);
+  const fee = E.fee(J.st), paid = SF.EQ.payFound(P, fee);   // QA 12-17 F3: never past the carrying limit, the overflow goes to the bank
+  const nm = J.st.name; say(J.e, E.LINES.thanks, 3); bdOffEnd('claimed'); questEvent({ type: 'escort', op: 'done' }); BDS.msg = `${nm} is safely in ${E.TOWNS[town].n}. The clerk counts out ${fee} gold.${paid.bank ? ' ' + SF.EQ.payNote(paid) : ''}`; snd('loot.coin'); log(`Escort fee: +${fee} gold.`, '#ffe08a'); save(); renderPanel(true);
 }
 function bdOffDrop() { const J = BDS.esc; if (!J) return; const nm = J.st.name; bdOffEnd('dropped'); BDS.msg = `You send ${nm} on their own way.`; renderPanel(true); }
 /* end the journey: the traveller walks off and is gone a few seconds later. why: claimed | dropped | late | nerve | lost */

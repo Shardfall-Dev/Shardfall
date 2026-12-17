@@ -3089,6 +3089,14 @@ EQ.payGold = (ch, g) => {
   if (p) SF.addItem(ch.pack, SF.newItem('gold', p)); if (g - p) SF.addItem(ch.bank, SF.newItem('gold', g - p));
   return { pack: p, bank: g - p };
 };
+/* gold that is found or given rather than traded for (a hoard, alms, a fee, a quest purse, a contract reward): it never takes the character
+   past the limit under either policy and is never refused for weight: the coins that fit go in the backpack, the rest into the bank */
+EQ.payFound = (ch, g) => {
+  if (!(g > 0)) return { pack: 0, bank: 0 };
+  const p = ch.bank ? Math.min(g, EQ.goldRoom(ch)) : g;
+  if (p) SF.addItem(ch.pack, SF.newItem('gold', p)); if (g - p) SF.addItem(ch.bank, SF.newItem('gold', g - p));
+  return { pack: p, bank: g - p };
+};
 /* 'refuse' only: the reason to refuse selling n of it for at most maxGold, judged before anything changes (the n sold leave the pack
    first, so selling heavy goods makes room for their price); null when the sale may go ahead */
 EQ.payRefused = (ch, it, n, maxGold) => {
@@ -11495,8 +11503,8 @@ function bdTfAct(a, id) {
   }
 }
 function bdTfPay(c, st, take) {
-  const r = SF.addItem(P.pack, SF.newItem('gold', c.reward), cap()); if (!r.ok) { BDS.msg = 'Your pack is too full to take the reward. Make room.'; return renderPanel(true); }
-  take(); st.done[c.id] = 1; BDS.msg = `${c.by} is grateful. The clerk counts out ${bdGold(c.reward)} gold.`; snd('loot.coin'); log(`Contract: +${c.reward} gold.`, '#ffe08a'); save(); renderPanel(true);
+  take(); const paid = SF.EQ.payFound(P, c.reward);   // QA 12-17 F3: never past the carrying limit, the overflow goes to the bank
+  st.done[c.id] = 1; BDS.msg = `${c.by} is grateful. The clerk counts out ${bdGold(c.reward)} gold.${paid.bank ? ' ' + SF.EQ.payNote(paid) : ''}`; snd('loot.coin'); log(`Contract: +${c.reward} gold.`, '#ffe08a'); save(); renderPanel(true);
 }
 /* a creature you killed counts for the hunts you took up (game.js questEvent 'kill') */
 function bdTfKill(mon) {
@@ -11530,8 +11538,8 @@ function bdOffTake(offerId) {
 function bdOffClaim() {
   const J = BDS.esc, n = P.talkTo, town = bdTown(n), E = SF.ESCORT; if (!town) return;
   const near = !!J && dist(J.e, P) <= E.NEAR, why = E.claimRefusal(J && J.st, Date.now(), town, near); if (why) { BDS.msg = why; return renderPanel(true); }
-  const fee = E.fee(J.st), r = SF.addItem(P.pack, SF.newItem('gold', fee), cap()); if (!r.ok) { BDS.msg = 'Your pack is too full to take the fee. Make room.'; return renderPanel(true); }
-  const nm = J.st.name; say(J.e, E.LINES.thanks, 3); bdOffEnd('claimed'); questEvent({ type: 'escort', op: 'done' }); BDS.msg = `${nm} is safely in ${E.TOWNS[town].n}. The clerk counts out ${fee} gold.`; snd('loot.coin'); log(`Escort fee: +${fee} gold.`, '#ffe08a'); save(); renderPanel(true);
+  const fee = E.fee(J.st), paid = SF.EQ.payFound(P, fee);   // QA 12-17 F3: never past the carrying limit, the overflow goes to the bank
+  const nm = J.st.name; say(J.e, E.LINES.thanks, 3); bdOffEnd('claimed'); questEvent({ type: 'escort', op: 'done' }); BDS.msg = `${nm} is safely in ${E.TOWNS[town].n}. The clerk counts out ${fee} gold.${paid.bank ? ' ' + SF.EQ.payNote(paid) : ''}`; snd('loot.coin'); log(`Escort fee: +${fee} gold.`, '#ffe08a'); save(); renderPanel(true);
 }
 function bdOffDrop() { const J = BDS.esc; if (!J) return; const nm = J.st.name; bdOffEnd('dropped'); BDS.msg = `You send ${nm} on their own way.`; renderPanel(true); }
 /* end the journey: the traveller walks off and is gone a few seconds later. why: claimed | dropped | late | nerve | lost */
@@ -23711,7 +23719,7 @@ const gqOwed = id => { const q = gq(id); return !!(q.pending || (q.pendingItems 
 /* each part of the reward leaves the owed list only once it is in the pack, so a full pack never loses it and a second claim pays nothing */
 function payPending(id, quiet) { const q = gq(id); if (!gqOwed(id)) return; let full = false;
   while (q.pendingItems && q.pendingItems.length) { const w = q.pendingItems[0], it = SF.newItem(w.id, w.qty || 1); if (w.starter) it.starter = true; const r = SF.addItem(P.pack, it, cap()); if (!r.ok) { full = true; break; } q.pendingItems.shift(); if (!quiet) snd('loot.coin'); }
-  if (!full && q.pending) { const r = SF.addItem(P.pack, SF.newItem('gold', q.pending), cap()); if (r.ok) { q.pending = 0; if (!quiet) snd('loot.coin'); } else full = true; }
+  if (!full && q.pending) { const r = SF.EQ.payFound(P, q.pending); q.pending = 0; if (!quiet) snd('loot.coin'); if (r.bank && !quiet) log(SF.EQ.payNote(r), '#ffe08a'); }   // QA 12-17 F3: the purse never blocks a claim and never passes the limit; the overflow goes to the bank
   if (full) log('Your pack is full. Collect the reward from the mentor when you have room.', '#ffb070'); }
 const PIN_AT = { abmine: () => Object.assign({ n: 'King’s Mine face' }, abMineFace()), abforge: () => Object.assign({ n: 'Mine forge' }, abMineForge()), quarry: () => ({ n: 'Quay quarry', x: 75.5, y: 282.5 }), forge: () => ({ n: 'Public forge', x: QUAY_FORGE().x, y: QUAY_FORGE().y }), anvil: () => ({ n: 'Mara\'s anvil', x: QUAY_ANVIL().x, y: QUAY_ANVIL().y }) };
 function addPin(k) { P.cx.pins = P.cx.pins || []; if (!P.cx.pins.some(p => p.k === k)) { const o = PIN_AT[k](); P.cx.pins.push({ k, n: o.n, x: o.x, y: o.y }); } }
@@ -26480,8 +26488,9 @@ function shipBuy(id) {
 function shipSell(u) {
   if (ONW) return owCounterAct('sell', { u });
   const n = P.talkTo, it = findU(P.pack, u), kid = it && SHX.kindOfDeed(it.id); if (!kid || !npcAvail(n) || dist(n, P) > 4 || n.role !== 'shipwright') return;
-  const g = Math.floor(SHX.kind(kid).price * SHX.BUY_BACK); P.pack.items.splice(P.pack.items.indexOf(it), 1); P.pack.ver++; SF.addItem(P.pack, SF.newItem('gold', g));
-  log(`Bram buys the deed back for ${g} gold.`, '#ffe08a'); snd('loot.coin'); save(); renderPanel();
+  const g = Math.floor(SHX.kind(kid).price * SHX.BUY_BACK), heavy = SF.EQ.payRefused(P, it, 1, g); if (heavy) return log(heavy, '#ffb070');   /* QA 12-17 F3 ('refuse' policy only) */
+  P.pack.items.splice(P.pack.items.indexOf(it), 1); P.pack.ver++; const paid = SF.EQ.payGold(P, g);   /* never past the carrying limit: the overflow goes to the bank */
+  log(`Bram buys the deed back for ${g} gold.`, '#ffe08a'); if (paid.bank) log(SF.EQ.payNote(paid), '#ffe08a'); snd('loot.coin'); save(); renderPanel();
 }
 
 /* ---- placing a ship from its deed ---- */
@@ -30611,7 +30620,7 @@ if (typeof window !== 'undefined' && window.__GM) Object.assign(window.__GM, { i
   };
   return M;
 });
-const SF_RELEASE = {"build":"0.313","protocol":8,"rules":"5565c430f7c4a885217cb36713083eb9d46282df8209dc8d6847bad07ac428dd"};
+const SF_RELEASE = {"build":"0.313","protocol":8,"rules":"b33f134146d91b9a822a1f8ba6eb3ac0472335b90e42fcd415dc0fd3f80ec5e8"};
 /* ---------- online play (Server Foundation v1): accounts, the online roster and the alpha presence lobby ----------
    The title screen offers Play Offline (the single-player game, saved in this browser, exactly as before) and Play Online.
    Online talks to the Shardfall server on the same origin (server/; docs/server/). It never reads or writes the offline save
@@ -34875,8 +34884,9 @@ function hoSell(u) {
   /* the server's number (SF_HOUSING.buyBack, economy.ts deedBack): 70 % of the plan's price, outside the keeper's purse and the market.
      Never a deed for less than its worth: anything but a whole positive sum refuses the sale and keeps the deed (bug 2026-12-14: 1 gold) */
   const g = HOX.buyBack(k); if (!Number.isSafeInteger(g) || g <= 0) return log('Oswin cannot price that deed. Keep it.', '#ffb070');
-  P.pack.items.splice(P.pack.items.indexOf(it), 1); P.pack.ver++; SF.addItem(P.pack, SF.newItem('gold', g));
-  log(`Oswin buys the deed back for ${gb(g)} gold.`, '#ffe08a'); snd('loot.coin'); save(); renderPanel(true);
+  const heavy = SF.EQ.payRefused(P, it, 1, g); if (heavy) return log(heavy, '#ffb070');   // QA 12-17 F3 ('refuse' policy only)
+  P.pack.items.splice(P.pack.items.indexOf(it), 1); P.pack.ver++; const paid = SF.EQ.payGold(P, g);   // never past the carrying limit: the overflow goes to the bank
+  log(`Oswin buys the deed back for ${gb(g)} gold.`, '#ffe08a'); if (paid.bank) log(SF.EQ.payNote(paid), '#ffe08a'); snd('loot.coin'); save(); renderPanel(true);
 }
 
 /* ---- the save (format 11: `houses`) ---- */
