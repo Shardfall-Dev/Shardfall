@@ -58,13 +58,18 @@ jobs:
       - name: Build the player wiki (/wiki/)
         if: steps.pages.outputs.enabled == 'true'
         run: node tools/wiki/build_wiki.js _site/wiki
-      - name: Add the offline test build (/play/)
+      # Owner 2026-12-17: nobody may play the published build yet. The game is published only encrypted (game.bin) behind a
+      # password page (tools/site/lock_game.js); the password is the PLAY_PASSWORD secret and is never in the repository.
+      # Without the secret the page says the test is closed and no game is published.
+      - name: Add the locked offline test build (/play/)
         if: steps.pages.outputs.enabled == 'true'
+        env:
+          PLAY_PASSWORD: ${{ secrets.PLAY_PASSWORD }}
         run: |
           GAME=$(ls Shardfall_v*.html | grep -v _offline | sort -V | tail -n 1)
           P=_site/play
           mkdir -p $P/assets/audio $P/assets/music/v1.0.0 $P/assets/art/blender
-          cp "$GAME" $P/index.html
+          node tools/site/lock_game.js "$GAME" $P
           cp -r assets/audio/web assets/audio/sfx assets/audio/manifest.json $P/assets/audio/
           cp -r assets/music/v1.0.0/MP3 $P/assets/music/v1.0.0/
           cp -r assets/art/blender/hero3d $P/assets/art/blender/   # the 3D player sheets the game loads beside it

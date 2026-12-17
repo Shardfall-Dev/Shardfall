@@ -168,6 +168,11 @@ Asmax's "official website master project" brief (project thread "Build the offic
   the clear name). Old `/launch/…` addresses and the old root game file redirect (`tools/site/root_files.js`). The online
   realm's Play button stays behind the release gate; a clearly labelled link to the offline test build is allowed until launch
   day (`site/content/release.json` "offline", checked by `tests/check-site.py`).
+- Asmax, 2026-12-17: "Right now we have to protect the game. Make fix that noone is able to play it, cause i want to show
+  website to people." The published game at `/play/` is locked behind a tester password: Pages publishes it only encrypted
+  (`tools/site/lock_game.js`, AES-GCM, key from the password by PBKDF2) and the password lives only in the repository secret
+  `PLAY_PASSWORD`, never in the repository or a PR. Without the secret no game is published. The site shows no offline button
+  while the lock is on. This closes the website only: the repository is public and holds the built game file.
 - Asmax, 2026-12-17 ("Aberdoom"): every new character starts in Abeerdoom; the start-town choice leaves the creator. Site and wiki
   say so.
 

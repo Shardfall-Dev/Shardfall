@@ -26,7 +26,8 @@ subprocess.run(['node', 'tools/wiki/build_wiki.js', os.path.join(root, 'wiki')],
 # relative asset paths are tested in their new place.
 play = os.path.join(root, 'play'); os.makedirs(os.path.join(play, 'assets', 'audio'), exist_ok=True); os.makedirs(os.path.join(play, 'assets', 'music', 'v1.0.0'), exist_ok=True); os.makedirs(os.path.join(play, 'assets', 'art', 'blender'), exist_ok=True)
 game = sorted((f for f in os.listdir(repo) if f.startswith('Shardfall_v') and f.endswith('.html') and '_offline' not in f), key=lambda f: [int(x) for x in re.findall(r'\d+', f)])[-1]
-for src, dst in ((game, 'index.html'), ('assets/audio/web', 'assets/audio/web'), ('assets/audio/sfx', 'assets/audio/sfx'), ('assets/audio/manifest.json', 'assets/audio/manifest.json'),
+subprocess.run(['node', 'tools/site/lock_game.js', game, play], cwd=repo, check=True, stdout=subprocess.DEVNULL, env=dict(os.environ, PLAY_PASSWORD='pages-smoke-test'))
+for src, dst in (('assets/audio/web', 'assets/audio/web'), ('assets/audio/sfx', 'assets/audio/sfx'), ('assets/audio/manifest.json', 'assets/audio/manifest.json'),
                  ('assets/music/v1.0.0/MP3', 'assets/music/v1.0.0/MP3'), ('assets/art/blender/hero3d', 'assets/art/blender/hero3d')):
     os.symlink(os.path.join(repo, src), os.path.join(play, dst))
 subprocess.run(['node', 'tools/site/root_files.js', root], cwd=repo, check=True, stdout=subprocess.DEVNULL)
@@ -132,9 +133,14 @@ with sync_playwright() as p:
         ctx.close()
     # 6. the offline build at /play/: loads with every asset found; old addresses forward to the new places
     ctx = b.new_context(viewport={'width': 1366, 'height': 768}); pg = ctx.new_page(); errs = []; watch(pg, errs)
-    pg.goto(base + 'play/', wait_until='load'); pg.wait_for_timeout(4000)
+    pg.goto(base + 'play/', wait_until='load'); locked = pg.locator('canvas').count() == 0 and pg.locator('#pw').count() == 1
+    pg.fill('#pw', 'not-the-password'); pg.click('#go'); pg.wait_for_timeout(2500); refused = 'not right' in pg.inner_text('#msg')
+    check(locked and refused, f'/play/ is locked: a password page, no game, a wrong password refused (locked {locked}, refused {refused})')
+    pg.fill('#pw', 'pages-smoke-test'); pg.click('#go'); pg.wait_for_timeout(12000)
     title = pg.title(); errs = [e for e in errs if not e.startswith('console:')]
-    check('Anniabreen' in title and not errs, f'offline build at /play/ loads ("{title}") with no failed request or page error ' + str(errs[:5]))
+    check('Anniabreen Online v' in title and pg.locator('canvas').count() > 0 and not errs, f'with the password the offline build at /play/ opens ("{title}") with no failed request or page error ' + str(errs[:5]))
+    pg.goto(base + 'play/', wait_until='load'); pg.wait_for_timeout(10000)
+    check(pg.locator('canvas').count() > 0, 'the browser remembers the password on the next visit')
     pg.goto(base + 'launch/faq.html'); pg.wait_for_timeout(500); moved = pg.url.endswith('/faq.html') and '/launch/' not in pg.url
     pg.goto(base + game); pg.wait_for_timeout(500); gmoved = pg.url.rstrip('/').endswith('/play')
     check(moved and gmoved, f'old addresses forward: /launch/faq.html -> {pg.url if not moved else "/faq.html"}, /{game} -> /play/ {gmoved}')

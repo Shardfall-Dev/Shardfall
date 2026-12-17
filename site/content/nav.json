@@ -3,7 +3,7 @@
   { "id": "news", "label": "News", "href": "news/index.html", "icon": "news", "chapter": "news",
     "stub": { "title": "Royal Dispatches", "blurb": "The clerks of Abeerdoom write up each milestone of the realm here, with its date and what it means for a traveller." } },
   { "id": "about", "label": "About the Game", "href": "about/index.html", "icon": "houses", "chapter": "guide",
-    "stub": { "title": "About the Game", "blurb": "What Anniabreen Online is, what it is not, and what can be played today." } },
+    "stub": { "title": "About the Game", "blurb": "What Anniabreen Online is, what it is not, and what already works." } },
   { "id": "world", "label": "The World", "href": "world/index.html", "icon": "world", "chapter": "world",
     "stub": { "title": "The World", "blurb": "Abeerdoom, its towns, its dungeons and the wilds between them, set down for new adventurers." } },
   { "id": "guide", "label": "Game Guide", "href": "guide/index.html", "icon": "guide", "chapter": "guide",

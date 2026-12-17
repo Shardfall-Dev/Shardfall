@@ -240,8 +240,13 @@ gallery, dead links, a drawer that would not close and internal references in th
 - Website at the domain root (owner, 2026-12-17): `anniabreen.com/` is the website, the wiki stays at `/wiki/`, and the
   offline single-player build moves to `/play/` (the playtest link is now `anniabreen.com/play/`). Old `/launch/…` pages and
   the old root `Shardfall_v….html` redirect (stub pages plus the root 404), `robots.txt` keeps search engines out of `/play/`.
-  The site shows one clearly labelled "Single-player test build" button; the online Play button stays off until the owner
-  opens the realm. `check-site.py` and `pages.py` check the redirects, the `/play/` build and that no other page links the game.
+  The online Play button stays off until the owner opens the realm. `check-site.py` and `pages.py` check the redirects, the
+  `/play/` build and that no page links the game.
+- The published game is locked (owner, 2026-12-17: nobody may play it while the website is shown): `tools/site/lock_game.js`
+  gzips and encrypts the build (AES-256-GCM, PBKDF2-SHA-256 key) into `play/game.bin` behind a small password page that
+  decrypts it in the browser and remembers the key on that device. The password is the repository secret `PLAY_PASSWORD`
+  (never committed); without it Pages publishes a closed page and no game. The site has no offline button while it is locked.
+  Limit: the repository is public and holds the built game, so this closes the website, not GitHub.
 
 ## vNEXT — Website and wiki tables fit the page
 

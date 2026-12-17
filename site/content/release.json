@@ -1,6 +1,5 @@
 {
   "gate": "closed",
   "message": "Coming December 2026",
-  "playUrl": null,
-  "offline": { "href": "play/", "label": "Single-player test build", "note": "Offline: it runs in your browser and saves there. It is not the online realm." }
+  "playUrl": null
 }

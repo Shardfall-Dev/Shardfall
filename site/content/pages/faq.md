@@ -30,8 +30,8 @@ by Electronic Arts, Broadside Entertainment or the makers of Ultima Online, and 
 ### Can I play it now?
 Not the shared world yet. There are two different things:
 
-- **The single-player build** runs in a browser and on a phone (the *Single-player test build* button beside every page). It is how the world is built and tested; your character is
-  saved in your own browser and is never uploaded, and nobody else is in your world. Features that work there are marked
+- **The single-player build** runs in a browser and on a phone. It is how the world is built and tested, and for now it is
+  open only to our testers; a tester's character is saved in their own browser and is never uploaded, and nobody else is in your world. Features that work there are marked
   **Playable** on this site.
 - **The online realm** is the MMORPG itself: one shared world held on our servers, where your character, belongings and
   houses live. It is built and tested on test servers (marked **Online · verified**), but no public realm is open yet, so

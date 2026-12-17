@@ -164,4 +164,17 @@ rb = open(os.path.join(out, 'robots.txt')).read() if os.path.exists(os.path.join
 check(f'Sitemap: {SITE}sitemap.xml' in rb and 'Disallow: /play/' in rb, 'robots.txt lists the sitemaps and keeps search engines out of /play/')
 nf = open(os.path.join(out, '404.html'), encoding='utf8').read()
 check('<base href="/">' in nf and "location.replace('/play/'" in nf, 'the root 404 page resolves its assets from / and forwards old game and /launch/ addresses')
+# Owner 2026-12-17 ("noone is able to play it"): Pages publishes the game only encrypted behind a password page; the password is
+# the PLAY_PASSWORD secret, never in the repository; without it no game is published at all.
+py = open(os.path.join(root, '.github/workflows/pages.yml'), encoding='utf8').read()
+check('tools/site/lock_game.js' in py and 'secrets.PLAY_PASSWORD' in py and not re.search(r'cp "\$GAME"|cp \$GAME', py), 'pages.yml publishes the game only through the password lock (secret PLAY_PASSWORD)')
+gfile = sorted(f for f in os.listdir(root) if f.startswith('Shardfall_v') and f.endswith('.html') and '_offline' not in f)[-1]
+lk = tempfile.mkdtemp(prefix='lock-')
+env0 = {k: v for k, v in os.environ.items() if k != 'PLAY_PASSWORD'}
+subprocess.run(['node', os.path.join(root, 'tools/site/lock_game.js'), os.path.join(root, gfile), os.path.join(lk, 'closed')], env=env0, capture_output=True, check=True)
+subprocess.run(['node', os.path.join(root, 'tools/site/lock_game.js'), os.path.join(root, gfile), os.path.join(lk, 'open')], env=dict(env0, PLAY_PASSWORD='check-site-test'), capture_output=True, check=True)
+ci, oi = (open(os.path.join(lk, d, 'index.html'), encoding='utf8').read() for d in ('closed', 'open'))
+gb = open(os.path.join(lk, 'open', 'game.bin'), 'rb').read()
+check(not os.path.exists(os.path.join(lk, 'closed', 'game.bin')) and 'game.bin' not in ci, 'without a password the lock publishes a closed page and no game')
+check(len(ci) < 20000 and len(oi) < 20000 and 'check-site-test' not in oi and b'Anniabreen' not in gb and 'noindex' in oi, 'the locked page holds no game and no password; game.bin is encrypted')
 sys.exit(1 if fails else 0)
