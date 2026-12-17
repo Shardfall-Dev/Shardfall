@@ -836,20 +836,21 @@ export class Bot {
   private beast(T: Terrain, now: number) {
     if (this.busy && now < this.busyUntil) return; this.busy = false;
     if (this.spirit && now >= this.reviveAt && this.has('bandage')) { this.send('pet', { op: 'revive' }); this.g2n('reviveTries'); this.busy = true; this.busyUntil = now + 15_000; this.reviveAt = now + 25_000; return; }
-    if (this.lootNear(now)) return;
+    if (this.lootNear(now) || this.patch(now, .7)) return;
     const pet = this.nearest(s => s.kind === 'creature' && s.owner === this.characterId, 30, now);
+    if (!pet && !this.target && this.strayed(T)) return;   // off its ground (restored at a shrine, or led away): back along a laid-out field
     if (!pet) {
       if (now - this.tamedAt < 8000) return;   // a pet just tamed: its view is on its way
       if (this.target && now > this.aim) { this.avoid.set(this.target, now + 60_000); this.target = 0; }
       if (!this.target || !this.seen.has(this.target)) { this.target = this.nearest(s => s.kind === 'creature' && !s.owner && BEASTS.has(String(s.type)) && this.onFoot(s), 25, now); this.aim = now + 25_000; }
       const tg = this.target && this.seen.get(this.target);
-      if (!tg) { if (!(this.huntSpot ? this.goTo(T, this.huntSpot.x, this.huntSpot.y, 6, HUNT_R) : this.goHome(T, 6))) { this.wander(T, 12); this.nextGround(now, this.pl!.g2.petGrounds, 8); } return; }
+      if (!tg) { if (!(this.toGround(T))) { this.wander(T, 12); this.nextGround(now, this.pl!.g2.petGrounds, 8); } return; }
       if (Math.hypot(tg.x - this.x, tg.y - this.y) > 2) { const [x, y] = this.steer(T, tg.x, tg.y, 1.6); this.walk(x, y); return; }
       if (now < this.nextAct) return;
       this.send('pet', { op: 'tame', nid: this.target }); this.t.tames++; this.taming = this.target; this.busy = true; this.busyUntil = now + 15_000; this.nextAct = now + 3000; return;
     }
     const ps = this.seen.get(pet)!;
-    if (Math.hypot(this.home.x - this.x, this.home.y - this.y) > 35) { this.prey = 0; if (this.huntSpot) this.goTo(T, this.huntSpot.x, this.huntSpot.y, 6, HUNT_R); else this.goHome(T, 6); return; }
+    if (Math.hypot(this.home.x - this.x, this.home.y - this.y) > 35) { this.prey = 0; this.toGround(T); return; }
     if (now < this.nextAct) { if (this.prey) { const q = this.seen.get(this.prey); if (q && Math.hypot(q.x - this.x, q.y - this.y) > 7) { const [x, y] = this.steer(T, q.x, q.y, 5); this.walk(x, y); } } return; }
     if (now >= this.feedAt) { this.feedAt = now + 300_000; const food = this.pack.find(it => it.itemDef === 'meat' || it.itemDef === 'cookedmeat' || it.itemDef === 'travelloaf'); if (food) { this.send('pet', { op: 'feed', nid: pet }); this.g2n('feeds'); this.nextAct = now + 1500; return; } }
     const mp = this.mate ? this.nearest(s => s.kind === 'creature' && s.owner === this.mate, 14, now) : 0;
@@ -1137,13 +1138,15 @@ export class Bot {
     this.quietSince = now;
     /* one of the three nearest other grounds within 230 m of where it stands (walked along that ground's HUNT_FAR field: farther is a walk
        greedy steering cannot make and a field too large to lay out mid-run) */
-    const P = this.pl!, spots = grounds === P.hunts ? P.huntAt : grounds === P.tames ? P.tameAt : null;   // its field: only a ground it can walk to
+    const P = this.pl!, spots = grounds === P.hunts ? P.huntAt : grounds === P.tames ? P.tameAt : grounds === P.g2.petGrounds ? grounds : null;   // its field: only a ground it can walk to
     const near = grounds.map((g, k) => ({ g, k, d: Math.hypot(g.x - this.x, g.y - this.y) })).filter(o => o.d > 20 && o.d < 230 && (!spots || flowTo(P.T, spots[o.k].x, spots[o.k].y, HUNT_FAR).dist(this.x, this.y) >= 0)).sort((a, b) => a.d - b.d).slice(0, 3);
     if (!near.length) return;
     const pick = near[this.r.int(0, near.length - 1)]; this.ground = pick.k; const g = pick.g;
     if (spots) this.huntSpot = spots[pick.k];
     this.home = COL.nearestStand(this.pl!.T.world, g.x + this.r.int(-jitter, jitter), g.y + this.r.int(-jitter, jitter), 10) || { x: g.x, y: g.y }; this.t.moved++;
   }
+  /* a pet fighter back to its ground, along the ground's field (laid out before the run: 60 m near, 240 m from farther) */
+  private toGround(T: Terrain) { const h = this.huntSpot; if (!h) return this.goHome(T, 6); return this.goTo(T, h.x, h.y, 6, Math.hypot(h.x - this.x, h.y - this.y) < 50 ? HUNT_R : HUNT_FAR); }
   private goHome(T: Terrain, reach: number) { const d = Math.hypot(this.home.x - this.x, this.home.y - this.y); if (d <= reach) return false; const [x, y] = this.steer(T, this.home.x, this.home.y, reach * .6); this.walk(x, y, d > 25); return true; }
   private nearest(pred: (s: Seen, nid: number) => boolean, within: number, now: number) {
     let best = 0, bd = within; for (const [nid, s] of this.seen) { if ((this.avoid.get(nid) || 0) > now || !pred(s, nid)) continue; const d = Math.hypot(s.x - this.x, s.y - this.y); if (d < bd) { bd = d; best = nid; } }
@@ -1529,7 +1532,7 @@ export class Population {
     if (GROUP[role]) {   // GA2: the pair or group (each member learns who the others are, as players who agreed to play together)
       b.leader = slot === 0; b.gp = P.gp; b.deckSpot = deckSpot; b.raid = raid; b.raider = role === 'deckhand' && slot >= 3;
       if (shrineAt) b.shrine = shrineAt;
-      if (ground) { b.huntSpot = { x: ground.x, y: ground.y }; }
+      if (ground) { b.huntSpot = { x: ground.x, y: ground.y }; b.spots = G2.petGrounds; }
       const key = role + ':' + g, grp = this.groups.get(key) || { bots: [] as Bot[], est: { house: null, vendor: g % 2 === 0 } };
       this.groups.set(key, grp); grp.bots[slot] = b;
       if (role === 'estate') { b.est = grp.est; b.estOwner = estOwner; if (house) grp.est.house = { id: house.id, plan: house.plan, x: house.x, y: house.y, side: house.side }; b.site = site; }
