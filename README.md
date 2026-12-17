@@ -4,6 +4,13 @@
 
 A T2A-era Ultima Online-style 2.5D isometric sandbox RPG for phones, built as a single-file web game.
 
+## vNEXT — Gameplay audit fixes: shop weight after paying, Greenhands leave outlaw parties
+
+Two defects from the 2026-12-17 gameplay audit (PR #631), fixed on the server with regression tests. Nothing changes offline.
+
+- **GP-02: a purchase is weighed after paying** (`server/src/world/economy.ts` `buy`). The server checked the new good against the pack before the coins left it, so a pack full of coins could not buy a light good it would carry after paying (a 0.05 kg scroll refused at 79 kg of gold, 78.94 kg after). It now pays first and checks the pack as it will be, as the game's own `ACT.buy` always did. A refusal puts the coins, the pack's order, the shelf and the purse back exactly. Tests: `tests/server/unit/buy-weight.test.ts`.
+- **GP-03: a Greenhand leaves a party when another member turns grey or red** (`World.partyLaw`, `greenhandsToDrop` in `server/src/world/party.ts`). Before, a veteran who turned criminal inside a Greenhand's party stayed in it, party looting included. Now party looting between a Greenhand and a grey or red is refused at once, and within 2 s the Greenhand leaves the party, told why. The Greenhand standing is never revoked by this; veterans keep the party. Tests: `tests/server/unit/party-greenhand-law.test.ts` (a real attack turns the veteran grey; reds, two Greenhands, a party of two, a pending invitation, a party of veterans).
+
 ## v0.315 — Security audit fixes (PL-05-02)
 
 The launch security audit's confirmed findings, fixed with regression tests (`tests/server/pl05-security.test.ts`, all seven fail on the old code). Full report: `docs/security/PL05_AUDIT_2026-12-17.md`.

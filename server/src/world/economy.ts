@@ -135,8 +135,12 @@ export function buy(SF: any, eco: EconomyData, ch: any, post: Post, id: string, 
   const price = base + t;
   if (gold < price) { undo(); return { ok: false, reason: 'Not enough gold.' }; }
   const it = SF.shopItem(id, n);   // CRAFT-16a (src/pricing.js): shop gear and work tools are Poor and shop-made, as offline
-  const r = SF.addItem(ch.pack, it, SF.EQ.capFor(ch)); if (!r.ok) { undo(); return { ok: false, reason: cap1(r) }; }   // the shelf keeps what the pack refused
-  if (!SF.removeQty(ch.pack, 'gold', price)) { SF.removeQty(ch.pack, id, n); undo(); return { ok: false, reason: 'Not enough gold.' }; }   // cannot happen after the count; never leaves goods unpaid
+  /* GP-02 (gameplay audit 2026-12-17): pay first, then check the pack as it will really be (the coins weigh too), as the game's
+     ACT.buy does; both happen or neither does: on a refusal the coins and the pack's order are put back exactly as they were */
+  const pk = ch.pack, order = pk.items.slice(), coins = order.filter((i: any) => i.id === 'gold').map((i: any) => [i, i.qty] as [any, number]);
+  const restore = () => { for (const [i, q] of coins) i.qty = q; pk.items.length = 0; pk.items.push(...order); pk.ver++; };
+  if (!SF.removeQty(pk, 'gold', price)) { undo(); return { ok: false, reason: 'Not enough gold.' }; }   // cannot happen after the count
+  const r = SF.addItem(pk, it, SF.EQ.capFor(ch)); if (!r.ok) { restore(); undo(); return { ok: false, reason: cap1(r) }; }   // the shelf keeps what the pack refused
   if (purse) purse.g = Math.min(PURSES.cap, purse.g + Math.min(base, price));   // D-03: the price goes into the keeper's purse, up to its cap (the rest leaves the economy); BW-07: never the tax
   return t ? { ok: true, gold: -price, tax: t } : { ok: true, gold: -price };
 }

@@ -29,7 +29,16 @@ export const LINES = {
   declined: (n: string) => `${n} declines to join your party.`,
   lootOn: 'Your party may now loot your body.',
   lootOff: 'Your party may no longer loot your body.',
+  greenhandLeft: 'You leave the party: a Greenhand may not party with criminals or murderers.',
 };
+
+/* GP-03 (gameplay audit 2026-12-17; owner 2026-12-17, no Greenhand in a party with a grey or red): when a member turns grey or red, the
+   party's Greenhands leave it (their standing is kept; the others play on). bad(id): the member is a criminal or a murderer now;
+   gh(id): the member is a Greenhand now. The ids that must leave, none when the party is lawful. */
+export function greenhandsToDrop(p: Party, gh: (id: string) => boolean, bad: (id: string) => boolean): string[] {
+  if (!p.members.some(m => bad(m.id))) return [];
+  return p.members.filter(m => gh(m.id) && !bad(m.id)).map(m => m.id);
+}
 
 /* may `self` (in party `p`, or none) invite someone in `targetParty` (or none)? null when allowed */
 export function inviteRefusal(p: Party | undefined, self: string, targetParty: Party | undefined): string | null {
