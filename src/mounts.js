@@ -69,12 +69,14 @@ function rideSeat(g, e, type, x, y) {
   if (h.type !== type) { h.type = type; delete h.vari; }
   const mv = e === P && P.mount && P.mount.vari; if (Number.isSafeInteger(mv)) h.vari = mv;   // offline: the coat of the horse you mounted
   h.x = e.x; h.y = e.y; h.sect = e.sect || 0; h.speed = Math.max(e.speed || 0, e === P && P.sprinting ? 2 : 0);
+  h.run = e === P ? !!P.sprinting : (e.speed || 0) > 4.5;   // the gallop sheets (horse and rider) when the rider runs
   if (!(BSL[type] || bsLoad(type), BSI[type])) return null;
   const over = RIDE_ART.over[type]; if (over && !BSL[over]) bsLoad(over);
   if (!drawBestiary(g, h, x, y)) return null;
   const sv = { speed: e.speed, sprinting: e.sprinting, h, x, y, over };
   if (typeof HERO3D !== 'undefined' && HERO3D.clips && HERO3D.clips.Ride) {   // the rider sheets: a Blender riding seat on the horse's own scale (same camera, same ground point), no clipping
-    sv.ride = true; sv.clipAt = e.clipAt; e._rideOn = true; if (e === P) e.clipAt = ['Ride', 0];
+    const p = h.pose, clip = p && p.ph === 'run' && HERO3D.clips.RideRun ? ['RideRun', p.step] : ['Ride', p && p.ph === 'walk' ? p.step : 0];   // the rider's frame is the horse's frame of the same cycle
+    sv.ride = true; sv.clipAt = e.clipAt; e._rideOn = clip; if (e === P) e.clipAt = clip;
     g.save(); e.speed = 0; e.sprinting = false; return sv;
   }
   const s = (MON[type].artScale || 1) / 1.3, seat = RIDE_ART.seat * s, lift = seat - RIDE_ART.hip;

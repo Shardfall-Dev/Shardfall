@@ -10,7 +10,7 @@ from mathutils import Matrix, Quaternion, Vector
 
 def args():
     a = sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else []
-    o = {'hero': None, 'out': None, 'preview': None, 'frame': None, 'seat': None, 'save': None}
+    o = {'hero': None, 'out': None, 'preview': None, 'frame': None, 'seat': None, 'save': None, 'act': None}
     for i in range(0, len(a) - 1, 2): o[a[i].lstrip('-')] = a[i + 1]
     return o
 
@@ -42,32 +42,64 @@ def two_bone(arm, root, mid, end, target, pole):
     pv = (pole - pole.dot(dn) * dn).normalized(); mid_t = r + dn * a + pv * h
     swing(arm, root, mid, mid_t); swing(arm, mid, end, end_t)
 
-def main():
-    o = args(); S = dict(SEAT)
-    if o['seat']: S.update(json.loads(o['seat']))
-    H = append_hero(o['hero']); arm = H['ARMATURE']; hero = H['MESH']
-    horse_arm = [x for x in bpy.data.objects if x.type == 'ARMATURE' and x is not arm][0]
-    if o['frame']:
-        act, fr = o['frame'].split(':'); horse_arm.animation_data.action = bpy.data.actions[act]; bpy.context.scene.frame_set(int(fr))
+GAITS = {   # per horse gait: how far the rider leans forward, how much the hips leave the saddle, where the hands go (all on top of SEAT)
+    'Walk': dict(lean=3.0, lift=0.0, hand=(0.0, 0.0, 0.0), follow=1.0),
+    'Run': dict(lean=24.0, lift=0.09, hand=(0.0, -0.14, 0.02), follow=1.0)}
+N = 8   # rider frames per gait cycle (the horse's keyed cycles are 24 frames: every third one)
+
+def horse_frame(horse_arm, act, f):
+    ad = horse_arm.animation_data; a = bpy.data.actions[act]; ad.action = a
+    if getattr(a, 'slots', None): ad.action_slot = a.slots[0]
+    bpy.context.scene.frame_set(f); upd()
+
+def back_track(horse_arm, act, at):
+    """how the horse's back under the saddle moves over one cycle: the offset of the body vertex nearest the seat, about its mean"""
+    hm = [x for x in bpy.data.objects if x.type == 'MESH' and x.parent == horse_arm or x.type == 'MESH' and any(m.type == 'ARMATURE' and m.object == horse_arm for m in x.modifiers)][0]
+    pos = []; idx = None
+    for i in range(N):
+        horse_frame(horse_arm, act, i * 3); e = hm.evaluated_get(bpy.context.evaluated_depsgraph_get()); me = e.to_mesh()
+        if idx is None: idx = min(range(len(me.vertices)), key=lambda k: (e.matrix_world @ me.vertices[k].co - at).length)
+        pos.append((e.matrix_world @ me.vertices[idx].co).copy()); e.to_mesh_clear()
+    mean = sum(pos, Vector()) / N
+    return [Vector((0, p.y - mean.y, p.z - mean.z)) for p in pos]
+
+def solve(arm, S, G, d):
     for pb in arm.pose.bones: pb.rotation_mode = 'QUATERNION'; pb.rotation_quaternion = (1, 0, 0, 0); pb.location = (0, 0, 0)
-    arm.animation_data_clear(); upd()
-    # pelvis: put the hip joints at the seat
-    hl, hr = hw(arm, 'L_Hip'), hw(arm, 'R_Hip'); mid = (hl + hr) / 2; want = Vector(S['hip']); delta = want - mid
+    upd()
+    hl, hr = hw(arm, 'L_Hip'), hw(arm, 'R_Hip'); mid = (hl + hr) / 2; want = Vector(S['hip']) + d + Vector((0, 0, G['lift'])); delta = want - mid
     pel = arm.pose.bones['Pelvis']; pel.location = pel.bone.matrix_local.to_3x3().inverted() @ (arm.matrix_world.to_3x3().inverted() @ delta); upd()
+    sp = arm.pose.bones['Spine1']; M = arm.matrix_world @ sp.matrix; h = M.translation.copy()
+    sp.matrix = arm.matrix_world.inverted() @ (Matrix.Translation(h) @ Matrix.Rotation(math.radians(G['lean']), 4, 'X') @ M.to_3x3().to_4x4()); upd()
     ax, ay, az = S['ankle']; side = {'L': 1, 'R': -1}
     for sd, sg in side.items():
-        tgt = Vector((sg * S['ankle_x'], ay, az)); pole = Vector((sg * 0.35, -1.0, 0.0))
+        tgt = Vector((sg * S['ankle_x'], ay, az)) + d * 0.5; pole = Vector((sg * 0.35, -1.0, 0.0))
         two_bone(arm, sd + '_Hip', sd + '_Knee', sd + '_Ankle', tgt, pole)
-        # foot: toes forward, heel down a little
         ank = hw(arm, sd + '_Ankle'); toe = ank + Vector((sg * 0.02, -0.16, -S['toe_drop'])); swing(arm, sd + '_Ankle', sd + '_Foot', toe)
     hx, hy, hz = S['hand']
     for sd, sg in side.items():
-        tgt = Vector((sg * hx, hy, hz)); pole = Vector((sg * 0.6, 0.5, -0.6))
+        tgt = Vector((sg * hx, hy, hz)) + d + Vector(G['hand']); pole = Vector((sg * 0.6, 0.5, -0.6))
         two_bone(arm, sd + '_Shoulder', sd + '_Elbow', sd + '_Wrist', tgt, pole)
-    out = {'pelvis_loc': list(pel.location), 'bones': {pb.name: list(pb.rotation_quaternion) for pb in arm.pose.bones}}
-    if o['out']: json.dump(out, open(o['out'], 'w'), indent=1)
+    return {'pelvis_loc': list(arm.pose.bones['Pelvis'].location), 'bones': {pb.name: list(pb.rotation_quaternion) for pb in arm.pose.bones}}
+
+def main():
+    o = args(); S = dict(SEAT); act = o['act'] or 'Walk'; G = GAITS[act]
+    if o['seat']: S.update(json.loads(o['seat']))
+    H = append_hero(o['hero']); arm = H['ARMATURE']; hero = H['MESH']
+    horse_arm = [x for x in bpy.data.objects if x.type == 'ARMATURE' and x is not arm][0]
+    arm.animation_data_clear()
+    track = back_track(horse_arm, act, Vector((0.0, S['hip'][1] + 0.05, S['hip'][2] - 0.1)))
+    frames = [solve(arm, S, G, track[i]) for i in range(N)]
+    if o['out']: json.dump({'frames': frames}, open(o['out'], 'w'))
+    a = bpy.data.actions.new('rider_' + act); a.use_fake_user = True; arm.animation_data_create(); arm.animation_data.action = a
+    for i in range(N + 1):   # keyed on the horse's own frame numbers, so the holdout rider moves with the horse in sf_render
+        P = frames[i % N]
+        for pb in arm.pose.bones:
+            pb.rotation_quaternion = P['bones'][pb.name]; pb.keyframe_insert('rotation_quaternion', frame=i * 3)
+            if pb.name == 'Pelvis': pb.location = P['pelvis_loc']; pb.keyframe_insert('location', frame=i * 3)
+    horse_frame(horse_arm, act, 0)
     if o['save']: setup_layers(o['save'], arm, hero, horse_arm)
-    if o['preview']: preview(o['preview'], arm, horse_arm)
+    if o['preview']:
+        horse_frame(horse_arm, act, int((o['frame'] or '0')) * 3); preview(o['preview'], arm, horse_arm)
 
 def setup_layers(path, arm, hero, horse_arm):
     """Collections for sf_render: horse (the horse alone), rider (the posed hero, only ever a holdout) and horse_over (a second copy of the horse

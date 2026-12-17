@@ -138,54 +138,62 @@ def main():
     report = {'facing_vector': [round(fwd_w.x, 3), round(fwd_w.y, 3)],
               'height_m': round(height, 3), 'width_m': round(width, 3)}
 
-    # ---------------- walk ----------------
-    WK = Q.get('walk', {}); N = int(WK.get('frames', 24)); duty = WK.get('duty', 0.6)
-    stride = WK.get('stride_m', 0.5 * height) * s_arm; lift = WK.get('lift_m', 0.12 * height) * s_arm
-    bob = WK.get('bob_m', 0.03 * height) * s_arm; sway = math.radians(WK.get('sway_deg', 3)); tail_sway = math.radians(WK.get('tail_deg', 10))
-    nod = math.radians(WK.get('nod_deg', 3))
-    hop = WK.get('gait') == 'hop'; hop_h = WK.get('hop_m', 0.25 * height) * s_arm; pitch = math.radians(WK.get('pitch_deg', 14))
-    air = WK.get('air', [0.35, 0.65]); gather = WK.get('gather', [0.85, 1.0])
-    def arc(t, w):                                                  # 0..1..0 over the window w of the cycle
-        return math.sin(math.pi * (t - w[0]) / (w[1] - w[0])) if w[0] < t < w[1] else 0.0
-    empties = {}; cons = []
-    for key, L in legs.items():
-        last = L['chain'][-1]; b = arm.data.bones[last]
-        e = bpy.data.objects.new('_ik_' + key, None); sc.collection.objects.link(e); empties[key] = (e, b.tail_local.copy())
-        c = arm.pose.bones[last].constraints.new('IK'); c.target = e; c.chain_count = len(L['chain']); c.use_tail = True
-        c.use_stretch = False; cons.append((last, c))
-        for n in L['chain']: arm.pose.bones[n].ik_stretch = 0.0
-    walk_mats = []
-    for f in range(N + 1):
-        t0 = f / N; reset_pose(arm)
-        pb = arm.pose.bones[root]; br = arm.data.bones[root]
-        dz = -bob * (0.5 - 0.5 * math.cos(4 * math.pi * t0))
-        if hop: dz = hop_h * (arc(t0, air) + arc(t0, gather) / 3)
-        pb.location = br.matrix_local.to_3x3().inverted() @ (up * dz)
-        if hop: set_rel_rot(arm, root, lat, pitch * math.sin(2 * math.pi * (t0 - (air[0] + air[1]) / 2 + 0.5)))
-        for i, n in enumerate(Q.get('spine', [])): set_rel_rot(arm, n, up, sway * math.sin(2 * math.pi * t0 - 0.4 * i))
-        set_rel_rot(arm, Q['head'], up, -sway * 1.5 * math.sin(2 * math.pi * t0)); set_rel_rot(arm, Q['head'], lat, nod * math.sin(4 * math.pi * t0))
-        for i, n in enumerate(Q.get('tail', [])): set_rel_rot(arm, n, up, tail_sway * math.sin(2 * math.pi * t0 - 0.6 * (i + 1)) / (1 + 0.3 * i))
+    def gait(spec, name, rkey):
+        # ---------------- walk ----------------
+        WK = spec; N = int(WK.get('frames', 24)); duty = WK.get('duty', 0.6)
+        stride = WK.get('stride_m', 0.5 * height) * s_arm; lift = WK.get('lift_m', 0.12 * height) * s_arm
+        bob = WK.get('bob_m', 0.03 * height) * s_arm; sway = math.radians(WK.get('sway_deg', 3)); tail_sway = math.radians(WK.get('tail_deg', 10))
+        nod = math.radians(WK.get('nod_deg', 3))
+        hop = WK.get('gait') == 'hop'; hop_h = WK.get('hop_m', 0.25 * height) * s_arm; pitch = math.radians(WK.get('pitch_deg', 14))
+        air = WK.get('air', [0.35, 0.65]); gather = WK.get('gather', [0.85, 1.0])
+        def arc(t, w):                                                  # 0..1..0 over the window w of the cycle
+            return math.sin(math.pi * (t - w[0]) / (w[1] - w[0])) if w[0] < t < w[1] else 0.0
+        empties = {}; cons = []
         for key, L in legs.items():
-            e, base = empties[key]; t = (t0 + L.get('phase', 0.0)) % 1.0
-            if t < duty: off = stride / 2 - stride * (t / duty); z = 0.0
-            else:
-                u = (t - duty) / (1 - duty); off = -stride / 2 + stride * smooth(u); z = lift * math.sin(math.pi * u)
-            e.location = W @ (base + fwd * off + up * z)
-        bpy.context.view_layer.update()
-        M = {p.name: p.matrix.copy() for p in arm.pose.bones}
-        for key, L in legs.items():                                   # paws stay level with the ground (rest attitude)
-            paw = L.get('paw')
-            if paw: M[paw] = Matrix.Translation(M[L['chain'][-1]] @ Vector((0, arm.data.bones[L['chain'][-1]].length, 0))) @ arm.data.bones[paw].matrix_local.to_3x3().to_4x4()
-        walk_mats.append(M)
-    for n, c in cons: arm.pose.bones[n].constraints.remove(c)
-    for e, _ in empties.values(): bpy.data.objects.remove(e, do_unlink=True)
-    walk_mats = walk_mats[:N] + [walk_mats[0]]                         # the loop closes exactly
-    act = bpy.data.actions.new(Q.get('walk_action', 'Walk')); act.use_fake_user = True
-    key_from_matrices(arm, act, walk_mats, root); act.use_frame_range = True; act.frame_start = 0; act.frame_end = N
-    stride_m = WK.get('cycle_m', stride / s_arm / duty) if hop else stride / s_arm; px_per_m = cfg['figure_px'] / cfg['figure_height_m']
-    report['walk'] = {'action': act.name, 'frames': N, 'duty': duty, 'stride_m': round(stride_m, 3), 'lift_m': round(lift / s_arm, 3),
-                      'stride_px': round(stride_m * px_per_m, 1), 'stride_tiles': round(stride_m * px_per_m / TILE_PX, 3),
-                      'phases': {k: L.get('phase', 0.0) for k, L in legs.items()}}
+            last = L['chain'][-1]; b = arm.data.bones[last]
+            e = bpy.data.objects.new('_ik_' + key, None); sc.collection.objects.link(e); empties[key] = (e, b.tail_local.copy())
+            c = arm.pose.bones[last].constraints.new('IK'); c.target = e; c.chain_count = len(L['chain']); c.use_tail = True
+            c.use_stretch = False; cons.append((last, c))
+            for n in L['chain']: arm.pose.bones[n].ik_stretch = 0.0
+        walk_mats = []
+        for f in range(N + 1):
+            t0 = f / N; reset_pose(arm)
+            pb = arm.pose.bones[root]; br = arm.data.bones[root]
+            dz = -bob * (0.5 - 0.5 * math.cos(4 * math.pi * t0))
+            if hop: dz = hop_h * (arc(t0, air) + arc(t0, gather) / 3)
+            pb.location = br.matrix_local.to_3x3().inverted() @ (up * dz)
+            rock = math.radians(WK.get('rock_deg', 0)); rise = WK.get('rise_m', 0.0) * s_arm
+            if rise or rock:                                             # gallop: the body rises in the suspension and rocks nose-up / nose-down once a stride
+                pb.location = br.matrix_local.to_3x3().inverted() @ (up * (rise * math.sin(2 * math.pi * (t0 - 0.35))))
+                set_rel_rot(arm, root, lat, rock * math.sin(2 * math.pi * t0))
+            if hop: set_rel_rot(arm, root, lat, pitch * math.sin(2 * math.pi * (t0 - (air[0] + air[1]) / 2 + 0.5)))
+            for i, n in enumerate(Q.get('spine', [])): set_rel_rot(arm, n, up, sway * math.sin(2 * math.pi * t0 - 0.4 * i))
+            set_rel_rot(arm, Q['head'], up, -sway * 1.5 * math.sin(2 * math.pi * t0)); set_rel_rot(arm, Q['head'], lat, nod * math.sin(4 * math.pi * t0))
+            for i, n in enumerate(Q.get('tail', [])): set_rel_rot(arm, n, up, tail_sway * math.sin(2 * math.pi * t0 - 0.6 * (i + 1)) / (1 + 0.3 * i))
+            for key, L in legs.items():
+                e, base = empties[key]; t = (t0 + WK.get('phases', {}).get(key, L.get('phase', 0.0))) % 1.0
+                if t < duty: off = stride / 2 - stride * (t / duty); z = 0.0
+                else:
+                    u = (t - duty) / (1 - duty); off = -stride / 2 + stride * smooth(u); z = lift * math.sin(math.pi * u)
+                e.location = W @ (base + fwd * off + up * z)
+            bpy.context.view_layer.update()
+            M = {p.name: p.matrix.copy() for p in arm.pose.bones}
+            for key, L in legs.items():                                   # paws stay level with the ground (rest attitude)
+                paw = L.get('paw')
+                if paw: M[paw] = Matrix.Translation(M[L['chain'][-1]] @ Vector((0, arm.data.bones[L['chain'][-1]].length, 0))) @ arm.data.bones[paw].matrix_local.to_3x3().to_4x4()
+            walk_mats.append(M)
+        for n, c in cons: arm.pose.bones[n].constraints.remove(c)
+        for e, _ in empties.values(): bpy.data.objects.remove(e, do_unlink=True)
+        walk_mats = walk_mats[:N] + [walk_mats[0]]                         # the loop closes exactly
+        act = bpy.data.actions.new(name); act.use_fake_user = True
+        key_from_matrices(arm, act, walk_mats, root); act.use_frame_range = True; act.frame_start = 0; act.frame_end = N
+        stride_m = WK.get('cycle_m', stride / s_arm / duty) if hop else stride / s_arm; px_per_m = cfg['figure_px'] / cfg['figure_height_m']
+        report[rkey] = {'action': act.name, 'frames': N, 'duty': duty, 'stride_m': round(stride_m, 3), 'lift_m': round(lift / s_arm, 3),
+                          'stride_px': round(stride_m * px_per_m, 1), 'stride_tiles': round(stride_m * px_per_m / TILE_PX, 3),
+                          'phases': {k: WK.get('phases', {}).get(k, L.get('phase', 0.0)) for k, L in legs.items()}}
+
+    gait(Q.get('walk', {}), Q.get('walk_action', 'Walk'), 'walk')
+    if Q.get('run'): gait(Q['run'], Q.get('run_action', 'Run'), 'run')
 
     # ---------------- death ----------------
     DK = Q.get('death', {}); ND = int(DK.get('frames', 20)); side = 1 if DK.get('side', 'right') == 'right' else -1
@@ -226,7 +234,7 @@ def main():
     report['death'] = {'action': act.name, 'frames': ND, 'roll_deg': math.degrees(roll), 'side': 'right' if side > 0 else 'left'}
 
     arm.animation_data.action = bpy.data.actions.get(Q.get('walk_action', 'Walk'))
-    info = json.loads(sc.get('sf_master', '{}')); info.setdefault('actions', []); info['actions'] += [report['walk']['action'], report['death']['action']]
+    info = json.loads(sc.get('sf_master', '{}')); info.setdefault('actions', []); info['actions'] += [report[k]['action'] for k in ('walk', 'run', 'death') if k in report]
     info['quadruped_keys'] = report; sc['sf_master'] = json.dumps(info)
     bpy.ops.wm.save_as_mainfile(filepath=os.path.abspath(o['out']), compress=True)
     if o['report']: json.dump(report, open(o['report'], 'w'), indent=1)

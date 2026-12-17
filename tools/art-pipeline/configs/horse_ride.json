@@ -125,6 +125,25 @@
    "height_units": 0.685,
    "legs_found": 4,
    "top_joint": "bone_6"
+  },
+  "run": {
+   "frames": 24,
+   "duty": 0.32,
+   "stride_m": 1.9,
+   "cycle_m": 3.6,
+   "lift_m": 0.3,
+   "bob_m": 0.0,
+   "rise_m": 0.09,
+   "rock_deg": 6,
+   "sway_deg": 1,
+   "tail_deg": 14,
+   "nod_deg": 7,
+   "phases": {
+    "LH": 0.0,
+    "RH": 0.12,
+    "LF": 0.45,
+    "RF": 0.57
+   }
   }
  },
  "actions": [
@@ -137,6 +156,12 @@
   {
    "name": "Walk",
    "action": "Walk",
+   "frames": 8,
+   "fps": 12
+  },
+  {
+   "name": "Run",
+   "action": "Run",
    "frames": 8,
    "fps": 12
   },
@@ -176,6 +201,13 @@
     "pick": "all",
     "strideTiles": 0.5,
     "loop": true
+   },
+   "run": {
+    "action": "Run",
+    "pick": "all",
+    "strideTiles": 1.5,
+    "loop": true,
+    "durationMs": 70
    },
    "attack": {
     "action": "Attack",

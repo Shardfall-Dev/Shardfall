@@ -179,16 +179,17 @@ def bisect(ts, t):
 
 
 def pose_action(arm, name, path, n=8):
-    """A held pose as an action: every bone's local quaternion (and the pelvis' offset) from a mount_pose.py JSON, keyed on frames 1 and n."""
-    P = json.load(open(path)); a = bpy.data.actions.new(name); a.use_fake_user = True
+    """A mount_pose.py JSON as an action: its frames (the riding seat over one gait cycle of the horse), or one held pose; keyed on frames 1..n+1, closing the loop."""
+    J = json.load(open(path)); F = J.get('frames') or [J] * n; a = bpy.data.actions.new(name); a.use_fake_user = True
     if not arm.animation_data: arm.animation_data_create()
     arm.animation_data.action = a
-    for f in (1, n):
+    for f in range(len(F) + 1):
+        P = F[f % len(F)]
         for pb in arm.pose.bones:
             q = P['bones'].get(pb.name)
             if q is None: continue
-            pb.rotation_mode = 'QUATERNION'; pb.rotation_quaternion = q; pb.keyframe_insert('rotation_quaternion', frame=f)
-            if pb.name == 'Pelvis': pb.location = P['pelvis_loc']; pb.keyframe_insert('location', frame=f)
+            pb.rotation_mode = 'QUATERNION'; pb.rotation_quaternion = q; pb.keyframe_insert('rotation_quaternion', frame=f + 1)
+            if pb.name == 'Pelvis': pb.location = P['pelvis_loc']; pb.keyframe_insert('location', frame=f + 1)
     return a
 
 

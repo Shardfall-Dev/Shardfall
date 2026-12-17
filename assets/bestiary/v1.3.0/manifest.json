@@ -2455,6 +2455,14 @@
      "walk:Walk05",
      "walk:Walk06",
      "walk:Walk07",
+     "run:Run00",
+     "run:Run01",
+     "run:Run02",
+     "run:Run03",
+     "run:Run04",
+     "run:Run05",
+     "run:Run06",
+     "run:Run07",
      "attack:Attack00",
      "attack:Attack01",
      "attack:Attack02",
@@ -2521,7 +2529,7 @@
       "loop": true,
       "strideTiles": 1.414
      },
-     "attack": {
+     "run": {
       "frames": [
        14,
        15,
@@ -2531,6 +2539,30 @@
        19,
        20,
        21
+      ],
+      "durationMs": [
+       70,
+       70,
+       70,
+       70,
+       70,
+       70,
+       70,
+       70
+      ],
+      "loop": true,
+      "strideTiles": 2.8
+     },
+     "attack": {
+      "frames": [
+       22,
+       23,
+       24,
+       25,
+       26,
+       27,
+       28,
+       29
       ],
       "durationMs": [
        110,
@@ -2547,11 +2579,11 @@
      },
      "hit": {
       "frames": [
-       22,
-       23,
-       24,
-       25,
-       26
+       30,
+       31,
+       32,
+       33,
+       34
       ],
       "durationMs": [
        70,
@@ -2564,14 +2596,14 @@
      },
      "death": {
       "frames": [
-       27,
-       28,
-       29,
-       30,
-       31,
-       32,
-       33,
-       34
+       35,
+       36,
+       37,
+       38,
+       39,
+       40,
+       41,
+       42
       ],
       "durationMs": [
        100,
@@ -5045,6 +5077,14 @@
      "walk:Walk05",
      "walk:Walk06",
      "walk:Walk07",
+     "run:Run00",
+     "run:Run01",
+     "run:Run02",
+     "run:Run03",
+     "run:Run04",
+     "run:Run05",
+     "run:Run06",
+     "run:Run07",
      "attack:Attack00",
      "attack:Attack01",
      "attack:Attack02",
@@ -5111,7 +5151,7 @@
       "loop": true,
       "strideTiles": 1.414
      },
-     "attack": {
+     "run": {
       "frames": [
        14,
        15,
@@ -5121,6 +5161,30 @@
        19,
        20,
        21
+      ],
+      "durationMs": [
+       70,
+       70,
+       70,
+       70,
+       70,
+       70,
+       70,
+       70
+      ],
+      "loop": true,
+      "strideTiles": 2.8
+     },
+     "attack": {
+      "frames": [
+       22,
+       23,
+       24,
+       25,
+       26,
+       27,
+       28,
+       29
       ],
       "durationMs": [
        110,
@@ -5137,11 +5201,11 @@
      },
      "hit": {
       "frames": [
-       22,
-       23,
-       24,
-       25,
-       26
+       30,
+       31,
+       32,
+       33,
+       34
       ],
       "durationMs": [
        70,
@@ -5154,14 +5218,14 @@
      },
      "death": {
       "frames": [
-       27,
-       28,
-       29,
-       30,
-       31,
-       32,
-       33,
-       34
+       35,
+       36,
+       37,
+       38,
+       39,
+       40,
+       41,
+       42
       ],
       "durationMs": [
        100,
