@@ -72,8 +72,10 @@ overflow sale survives kill -9 and a restart with the same ids and one `shop_sel
 Conservation: `conservation.test.ts` 12/12, plus the harness with kill -9, DB drops and write failures at seeds 1, 7, 42, 617
 and 2026, all OK. Restart suites (economy, trade, craft-crash, kill-loot, join-race, save-order, ack-commit, ground, ledger,
 lost-commit) 51/51. W3 added seeds 31884 and 7, both OK.
-Still open: other payouts that add gold without a carry check (work orders, quest purses, escort fees, ship deed buy-back,
-contracts, vendor collections). Follow-up W5 has been requested but not started. Low risk: overweight is the only effect, nothing is lost.
+Other payouts: PR #626 (in v0.315) applies the same switch to the architect and shipwright deed buy-backs, and to found or given
+gold (hoards, begging, escort fees, offline contract rewards, quest purses). Work-order and quest goods already refused
+for weight, and online contract rewards and vendor collections already paid to the bank. Tests: `tests/server/unit/payout-capacity.test.ts`,
+`tests/backpack-smoke/payout-weight.py`.
 
 ## 4. Remaining test programme (item 4)
 
@@ -102,9 +104,9 @@ bandage on a grey; real email/Google sign-in under load (LV12); hosted restore i
 | G2 Authentication | unverified | real mail and Google runs on staging; sign-in under load (LV12) |
 | G3 Backups | partly | hosted property restore drill (#602 open) |
 | G4 Security | **passes once #597's criteria are re-checked**: #599 and #603 are merged (v0.315), the walls finding was fixed in #607 (v0.315) | lead confirms |
-| G5 Persistence | **evidence green**: conservation at 7 seeds with crash injection, 51 restart suites, load runs with 0 dupes or losses, 3 property-loss bugs fixed (#623, #624, #625) | still open from v0.311 QA: #590, #595, #596 are unmerged |
+| G5 Persistence | **evidence green**: conservation at 7 seeds with crash injection, 51 restart suites, load runs with 0 dupes or losses, property-loss and weight bugs fixed (#623, #624, #625, #626) | still open from v0.311 QA: #590, #595, #596 are unmerged |
 | G6 Capacity | **150 passes, 200 fails**; ~105 certified on perf-1x; 24 h soak and 2 h hold not yet run | soak on v0.315; optimise interest for 200 |
-| G7 Economy | partly: payouts fixed; GP-01 money loop open | owner call on GP-01; W5 payouts; CRAFT-23 |
+| G7 Economy | partly: every gold payout respects carry weight (#623, #626); GP-01 money loop open | owner call on GP-01; CRAFT-23 |
 | G8 Gameplay | journeys pass offline and on local server; staging 15 min / 1 h / 5 h journeys not run | staging journeys |
 | G9 Cross-platform | open | owner hardware results |
 | G10 Moderation | code live (#612, #613 in v0.315); rules publication not verified | lead |
@@ -115,7 +117,7 @@ bandage on a grey; real email/Google sign-in under load (LV12); hosted restore i
 1. 24 h soak on v0.315, and a 2 h hold at the certified size (G6).
 2. 200-player headroom: tick average and storm save backlog. Optimise interest, or cap admission at about 150 per realm for launch (owner call).
 3. Unmerged QA fixes from v0.311: #590 (live pack and hold parts), #595 (bank journal rows), #596 (architect weight).
-4. GP-01 money loop (owner decision) and the W5 payout paths.
+4. GP-01 money loop (owner decision); GP-02/GP-03 (#634) to land.
 5. Hosted restore with full property (#602), real-mail auth, production infrastructure, real hardware, community channels,
    release candidate and rollback, owner sign-off.
 
