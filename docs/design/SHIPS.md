@@ -61,7 +61,8 @@ turn carries each to the same place on the turned deck.
 - After **9 days** unused she sinks with her hold; anyone aboard is put on the nearest land. (Offline the days are play time, as
   housing; online they are realm time and downtime never counts.)
 - **Dry dock**: the key holder, by a plank beside land, with an empty hold and nobody else aboard, turns her back into her deed;
-  her keys are removed.
+  her keys are removed. A body or pile on her deck that still holds items blocks it; an emptied one does not and is set down on
+  the shore by the plank (owner, 2026-12-17).
 
 ## 5. Offline save
 

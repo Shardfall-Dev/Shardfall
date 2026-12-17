@@ -4,6 +4,12 @@
 
 A T2A-era Ultima Online-style 2.5D isometric sandbox RPG for phones, built as a single-file web game.
 
+## vNEXT — Emptied bodies no longer stop a ship from dry-docking (owner, 2026-12-17)
+
+After a fight on deck, a looted body kept a ship from being turned back into her deed until it decayed (the gameplay audit's ship campaign: 0 of 36 ships could dock). The owner chose: an emptied body or pile on deck no longer blocks dry-docking and is set down on the shore beside the plank; one still holding items keeps blocking, so loot never vanishes with her. Online only (offline ships have no deck bodies from other players).
+
+- `server/src/world/world.ts` `shipDock`. Test: `tests/server/unit/ships.test.ts` (fails on the old code). The ship campaign (`tests/qa/2026-12-17-ga2-ships.test.ts`, #641) now docks 36 of 36.
+
 ## v0.315 — Security audit fixes (PL-05-02)
 
 The launch security audit's confirmed findings, fixed with regression tests (`tests/server/pl05-security.test.ts`, all seven fail on the old code). Full report: `docs/security/PL05_AUDIT_2026-12-17.md`.

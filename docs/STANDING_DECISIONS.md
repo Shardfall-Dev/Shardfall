@@ -250,3 +250,7 @@ The horse is drawn at real proportions beside a person (about 1.6 m at the withe
 ## Paper dolls: the painted figure, for everyone (owner, 2026-12-16)
 
 Owner, on the creator's painted paperdoll: "paperdoll here is perfect but we dont have this paperdoll in game with all armors", and with a classic paperdoll as a layout reference only: "we should dbl click other characters or npc and same thing should be visible". So the Character window shows the painted creation figure wearing the worn gear (`src/paperdoll.js`, layers in `src/paperdoll-art.js`), and double-clicking another player or an NPC in peace opens the same painted paper doll with their worn gear, offline and online. Weapons are shown too (owner: "i accept anyway we need that"). Layout reference only: never another game's art or names.
+
+## Dry-docking after a deck fight (owner, 2026-12-17)
+
+Asked whether an emptied body on a ship's deck should stop blocking dry-docking (gameplay audit II, #641: 0 of 36 ships could dock after deck fights), the owner chose "Empty bodies don't block": an emptied, looted body on deck no longer blocks dry-docking and is set down on the shore by the plank; a body or pile that still holds items keeps blocking, so nothing on deck vanishes with the ship (`World.shipDock`).

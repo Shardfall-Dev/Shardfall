@@ -278,6 +278,24 @@ test('a body and a pile on deck ride with her; a stair, a spell or a shrine taki
   a.s.x = SPOT.lx; a.s.y = SPOT.ly; ticks(w, .1); assert.equal(a.ship, undefined, 'off her hull: no longer aboard');
 });
 
+test('owner 2026-12-17: an emptied body on her deck no longer blocks dry-docking (set down ashore); a body still holding items does', () => {
+  const { w } = world(); w.openRealm(REALM, false); const a = join(w, 'Mara'), r = launch(w, a), sh = r.ship!;
+  assert.equal(w.ship('Mara', { op: 'board' }), null);
+  const pl = SHX.plankAt(sh, 0), pl1 = SHX.plankAt(sh, 1), land0 = SHX.landNear(pl[0], pl[1], SHX.LAND_REACH, stand), use = land0 ? pl : pl1;
+  const spot = SHX.boardSpot(sh, use[0], use[1])!; a.s.x = spot[0]; a.s.y = spot[1];
+  /* two bodies of a deck fight, on her deck away from the plank: one looted bare, one still holding its gold */
+  const mid = SHX.boardSpot(sh, sh.x, sh.y) || [sh.x, sh.y];
+  const bare = (w as any).addRemains(REALM, { name: 'Bryn\'s body', items: [], x: mid[0], y: mid[1], sect: 0, life: 600, owner: 'Bryn', ownerName: 'Bryn' });
+  const full = (w as any).addRemains(REALM, { name: 'Tess\'s body', items: [Object.assign(SF.newItem('gold', 40), { sid: crypto.randomUUID() })], x: mid[0] + .3, y: mid[1], sect: 0, life: 600, owner: 'Tess', ownerName: 'Tess' });
+  assert.ok(!stand(bare.s.x, bare.s.y), 'the bodies lie on her deck, over water');
+  assert.equal(w.shipValue('Mara', { op: 'dock' }), 'Clear her deck first.', 'a body still holding items blocks');
+  assert.equal(w.ships.size, 1);
+  full.cont.items = [];   // looted bare too
+  assert.equal(w.shipValue('Mara', { op: 'dock' }), null, 'emptied bodies do not block');
+  assert.equal(w.ships.size, 0); assert.ok(a.ch.pack.items.some((i: any) => i.id === 'shipdeed_sloop'));
+  for (const b of [bare, full]) { assert.ok(w.remains.has(b.nid), 'the body stays in the world'); assert.ok(stand(b.s.x, b.s.y), 'set down on the shore'); assert.ok(Math.hypot(b.s.x - a.s.x, b.s.y - a.s.y) < 4, 'beside the plank'); }
+});
+
 /* the security review's findings (docs/server/SHIPS.md, "Security review") */
 test('review: key ids come from the system\'s randomness (never the same on two boots) and are never shown; only a tag is', () => {
   const ids = [0, 1].map(() => { const { w } = world(); w.openRealm(REALM, false); const a = join(w, 'Mara'); return launch(w, a); });
