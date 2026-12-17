@@ -30,8 +30,8 @@ The first five hours of a new life are different. A **Greenhand** has a green na
 is lost at death, and no player may harm one or be harmed by one. The standing ends after five hours of play, or sooner if the
 traveller renounces it.
 
-> **Box. What this means.** Full loot and open fights are the rule once the Greenhand standing ends. The law is in the
-> single-player game and has passed its server tests; there is no public realm yet where players meet. *(rows A4, D1 to D5)*
+> **What this means.** Full loot and open fights are the rule once the Greenhand standing ends. The law is in the
+> single-player game and has passed its server tests; there is no public realm yet where players meet.
 
-The parts were merged between 6 and 7 December (#346 to #351): Greenhand, players against players, the town watch, then spells
+The parts were merged between 6 and 7 December: Greenhand, players against players, the town watch, then spells
 and pets turned on people.

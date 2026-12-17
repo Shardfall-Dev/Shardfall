@@ -30,7 +30,7 @@ How the .blend must be organised (see tools/sprites3d/README.md):
 The camera, lights and render settings are created by this script; nothing in your scene is overwritten except the
 armature's rotation and action while rendering (restored at the end)."""
 import bpy, json, math, os, sys
-from mathutils import Vector
+from mathutils import Matrix, Vector
 
 DIRS = ['S', 'SW', 'W', 'NW', 'N', 'NE', 'E', 'SE']
 # rotation of the character about Z for each direction, degrees. S = facing the camera (Blender -Y); positive = counter-clockwise
@@ -310,6 +310,18 @@ def attach_rigid(arm):
     if n: print('sf_render: attached %d rigid piece(s) to bones' % n)
 
 
+def ground_centre(objs):
+    """Middle of the posed meshes' footprint on the ground (x, y), for "recentre"."""
+    deps = bpy.context.evaluated_depsgraph_get(); xs, ys = [], []
+    for o in objs:
+        if o.type != 'MESH': continue
+        e = o.evaluated_get(deps); me = e.to_mesh()
+        for v in me.vertices:
+            p = e.matrix_world @ v.co; xs.append(p.x); ys.append(p.y)
+        e.to_mesh_clear()
+    return Vector(((min(xs) + max(xs)) / 2, (min(ys) + max(ys)) / 2, 0.0))
+
+
 def render_to(sc, path):
     os.makedirs(os.path.dirname(path), exist_ok=True); sc.render.filepath = path
     bpy.ops.render.render(write_still=True)
@@ -334,6 +346,16 @@ def main():
     actions = [A for A in c['actions'] if not o['actions'] or A['name'] in o['actions']]
     dirs = [d for d in DIRS if not o['dirs'] or d in o['dirs']]
     total = 0
+    falls = {}   # "recentre": per frame, how far the body's ground centre has left its first place (a side fall throws a horse 1.4 m off its anchor)
+    for A in actions:
+        if not A.get('recentre'): continue
+        body = layer_objects_any(sc, c, c['layers'][0]); act = set_action(arm, A.get('action', A['name']))
+        arm.data.pose_position = 'POSE'; table.rotation_euler = (0.0, 0.0, 0.0); table.location = (0.0, 0.0, 0.0)
+        mids = []
+        for t in frame_times(act, A):
+            sc.frame_set(int(math.floor(t)), subframe=t - math.floor(t)); mids.append(ground_centre(body))
+        falls[A['name']] = [m - mids[0] for m in mids]
+        print('recentre', A['name'], tuple(round(v, 3) for v in falls[A['name']][-1]))
     try:
         for L in layers:
             show_only(sc, c, L); objs = layer_objects_any(sc, c, L); warm = True
@@ -353,7 +375,9 @@ def main():
                         # "drift_back_m": a falling body slides away from the camera (up the cell) as it goes down, full by
                         # half way: a 3 m corpse lying towards the camera had only the 23 px below the pivot (orc run 6)
                         u = min(1.0, fi / max(1, (len(times) - 1) * 0.5)); u = u * u * (3 - 2 * u)
-                        table.location = (0.0, A.get('drift_back_m', 0.0) * u, 0.0)
+                        table.location = (0.0, A.get('drift_back_m', 0.0) * u + A.get('shift_back_m', 0.0), 0.0)
+                        if A['name'] in falls:
+                            table.location -= Matrix.Rotation(table.rotation_euler.z, 3, 'Z') @ (falls[A['name']][fi] + Vector((*A.get('recentre_nudge', (0.0, 0.0)), 0.0)) * u)
                         base = os.path.join(c['out'], L['id'], A['name'], d, '%02d' % fi)
                         if warm:   # EEVEE's first render after a layer switch can use half-built shaders: the first mask came
                             warm = False   # out with R/G blends on material seams (Blender 5.3). Render once and throw it away.

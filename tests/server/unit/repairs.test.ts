@@ -37,7 +37,7 @@ test('the rule: crafting keepers mend their own craft, at the condition missing 
   assert.ok(SF.npcRepairs('armourer', { id: 'plate_chest' }) && SF.npcRepairs('smith', { id: 'sword' }) && SF.npcRepairs('tailor', { id: 'leather_tunic' }) && SF.npcRepairs('fletcher', { id: 'shortbow' }));
   assert.ok(!SF.npcRepairs('armourer', { id: 'shortbow' }) && !SF.npcRepairs('tailor', { id: 'plate_chest' }) && !SF.npcRepairs('innkeeper', { id: 'sword' }) && !SF.npcRepairs('smith', { id: 'bandage' }));
   const R0 = SF.NPC_REPAIR, cost = (id: string, cond: number) => SF.npcRepairCost({ id, cond, maxc: 100 });
-  assert.equal(cost('plate_chest', 40), Math.ceil(60 * Math.max(R0.minPerPoint, SF.PRICES.plate_chest * R0.perPoint)));
+  assert.equal(cost('plate_chest', 40), Math.ceil(60 * Math.max(R0.minPerPoint, SF.basePrice('plate_chest') * R0.perPoint)));
   assert.equal(cost('dagger', 99), R0.min, 'never under the floor');
   assert.ok(cost('plate_chest', 0) > cost('plate_chest', 50), 'more wear, more gold');
   assert.ok(P.COUNTER_OPS.includes('repair'));

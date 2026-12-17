@@ -1,0 +1,55 @@
+# The news panel (site/admin, Sveltia CMS). Publishing commits the dispatch straight to main; the Pages workflow rebuilds the
+# site (about two minutes) and .github/workflows/news-discord.yml announces a new dispatch on Discord when its webhook is set.
+# The dispatch format is the one in site/content/README.md; the clerks' extra fields are kept but optional here.
+backend:
+  name: github
+  repo: Shardfall-Dev/Shardfall
+  branch: main
+  # base_url: https://<your-worker>.workers.dev   # optional "Sign in with GitHub" through a free Cloudflare Worker (site/admin/README.md)
+  commit_messages:
+    create: 'Website news: {{slug}} (no bump)'
+    update: 'Website news: update {{slug}} (no bump)'
+    delete: 'Website news: remove {{slug}} (no bump)'
+    uploadMedia: 'Website news: picture {{path}} (no bump)'
+    deleteMedia: 'Website news: remove picture {{path}} (no bump)'
+
+site_url: https://anniabreen.com/
+display_url: https://anniabreen.com/
+logo_url: /assets/img/logo-horizontal.svg
+media_folder: site/src/img/news
+public_folder: ../assets/img/news
+
+collections:
+  - name: news
+    label: Royal Dispatches
+    label_singular: Dispatch
+    description: News for the website. Publish puts it on anniabreen.com within about two minutes.
+    folder: site/content/news
+    extension: md
+    format: frontmatter
+    create: true
+    delete: true
+    slug: '{{year}}-{{month}}-{{day}}-{{slug}}'
+    summary: '{{date}} · {{title}}'
+    sortable_fields: [date, title]
+    preview_path: 'news/{{filename}}.html'
+    fields:
+      - { label: Title, name: title, widget: string }
+      - { label: Date, name: date, widget: datetime, format: YYYY-MM-DD, date_format: YYYY-MM-DD, time_format: false, picker_utc: true }
+      - { label: Written by, name: voice, widget: string, default: Clerk of the Royal Dispatches, required: false }
+      - { label: 'Summary (one or two sentences, shown in the news list)', name: standfirst, widget: text }
+      - label: Text
+        name: body
+        widget: markdown
+        modes: [rich_text, raw]
+        buttons: [bold, italic, link, heading-two, heading-three, quote, bulleted-list, numbered-list]
+        editor_components: []
+      # the clerks' fields below are optional; a dispatch needs only the four above and its text
+      - { label: Feature badges, name: status, widget: list, required: false, hint: 'playable-offline, online-verified, coming-soon' }
+      - { label: Feature rows, name: rows, widget: list, required: false, hint: 'ids from docs/website/FEATURE_STATUS.md' }
+      - { label: Sources, name: sources, widget: list, required: false }
+      - { label: Pull requests, name: prs, widget: list, required: false }
+      - { label: Checked against build, name: checked, widget: string, required: false }
+      - { label: Wiki pages, name: wiki, widget: list, required: false }
+      - { label: Share picture, name: og_image, widget: string, required: false, hint: 'shots/<id> from site/content/screenshots.json' }
+      - { label: Short name, name: slug, widget: string, required: false }

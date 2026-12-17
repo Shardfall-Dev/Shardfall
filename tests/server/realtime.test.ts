@@ -2,7 +2,7 @@
 import test, { before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import crypto = require('node:crypto');
-import { startServer, signUp, creation, WsClient, Client, sleep, type TestServer } from './helpers';
+import { startServer, signUp, creation, WsClient, Client, sleep, untilDeletable, type TestServer } from './helpers';
 import P = require('../../shared/protocol');
 
 let srv: TestServer;
@@ -143,12 +143,17 @@ test('a dropped connection reconnects within the grace period without a leave; a
   O.w.close();
 });
 
-test('deleting a character ends its connection and its presence at once', async () => {
+test('a character in the world cannot be deleted (PL-05-02); once it has left, it can', async () => {
   const a = await player('Doomed'), o = await player('Mourn');
   const O = await join(o); const A = await join(a); await O.w.wait(m => m.type === 'presence.join' && m.p.character.characterId === a.ch.id);
+  const del = await a.c.post(`/api/characters/${a.ch.id}/delete`, { confirmName: a.ch.name });
+  assert.equal(del.status, 409, del.text); assert.equal(del.json.error.code, 'in_world');
+  await sleep(200); assert.equal(A.w.closed, null, 'still playing'); assert.ok(srv.app.world.actors.has(a.ch.id));
+  A.w.close();   // the reconnect grace keeps the body a while: still refused
+  assert.equal((await a.c.post(`/api/characters/${a.ch.id}/delete`, { confirmName: a.ch.name })).json.error.code, 'in_world');
+  await O.w.wait(m => m.type === 'presence.leave' && m.p.characterId === a.ch.id, P.RECONNECT_GRACE_MS + 3000);
+  await untilDeletable(srv, a.ch.id);
   assert.equal((await a.c.post(`/api/characters/${a.ch.id}/delete`, { confirmName: a.ch.name })).status, 200);
-  assert.equal((await A.w.wait(m => m.type === 'kicked')).p.reason, 'character_deleted');
-  await O.w.wait(m => m.type === 'presence.leave' && m.p.characterId === a.ch.id);
   O.w.close();
 });
 

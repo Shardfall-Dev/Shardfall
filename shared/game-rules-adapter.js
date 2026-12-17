@@ -13,8 +13,8 @@ const path = require('path');
 const vm = require('vm');
 
 const SRC = path.join(__dirname, '..', 'src');
-// load order is build.sh's: rules → procs → skills → magery → equipment → stats → creation → dyebooks → disguise → boards → workorders → furniture → alchemy
-const MODULES = ['rules.js', 'procs.js', 'skills.js', 'magery.js', 'equipment.js', 'stats.js', 'creation.js', 'dyebooks.js', 'disguise.js', 'boards.js', 'workorders.js', 'furniture.js', 'alchemy.js'];
+// load order is build.sh's: rules → procs → skills → magery → equipment → stats → creation → dyebooks → disguise → boards → workorders → furniture → alchemy → textiles → pricing
+const MODULES = ['rules.js', 'procs.js', 'skills.js', 'magery.js', 'equipment.js', 'stats.js', 'creation.js', 'dyebooks.js', 'disguise.js', 'boards.js', 'workorders.js', 'furniture.js', 'alchemy.js', 'textiles.js', 'pricing.js'];
 
 let cached = null;
 function load(srcDir) {
@@ -37,6 +37,7 @@ function load(srcDir) {
   /* UOR-6: ship deeds (shared/ships.js), registered exactly as the game's src/ships.js does (the client module is not loaded here) */
   for (const d of require('./ships.js').ITEMS()) { SF.ITEMS[d.id] = { id: d.id, n: d.n, kg: d.kg, cat: 'deed', trade: true, nosell: true, shipKind: d.shipKind }; SF.PRICES[d.id] = d.price; }
   if (!SF || !SF.CREATION || !SF.EQ || !SF.SK || !SF.STATS || !SF.MAGERY) throw new Error('game rules did not load');
+  SF.SK.addInscription();   // the Inscription recipes, as the game adds them at load (src/game.js) and world.ts does; CRAFT-16a: so the scrolls' and the rune tome's reference prices (src/pricing.js) are the build's from the start
   const api = makeApi(SF);
   if (!srcDir) cached = api;
   return api;
@@ -56,7 +57,21 @@ function makeApi(SF) {
   function validateCreation(payload) {
     if (!payload || typeof payload !== 'object' || Array.isArray(payload)) return CR.validate(null);
     const p = { name: payload.name, look: payload.look, str: payload.str, dex: payload.dex, int: payload.int, skills: payload.skills, town: payload.town };
-    return CR.validate(p);
+    const out = CR.validate(p);
+    const why = !out.field.name.length ? nameRefusal(p.name) : null;   // PL-05-02: online names others will read
+    if (why) { out.field.name.push(why); out.errors.unshift(why); out.ok = false; out.value = null; }
+    return out;
+  }
+  /* PL-05-02: an online character's name may not pass for staff or the king (Game Master, GM, Admin, Lord Scottish…), nor mix
+     Latin letters with Cyrillic or Greek look-alikes ("Аsmax" with a Cyrillic А) to pass for another player. Names already
+     taken are not touched; this is checked when a character is made. */
+  const RESERVED_NAME = /(^|[\s'-])(gm|game ?master|gamemaster|admin|administrator|moderator|staff|seer|counselor|scottish)($|[\s'-])/i;
+  function nameRefusal(name) {
+    const n = String(name || '').normalize('NFKC');
+    if (RESERVED_NAME.test(n)) return 'That name belongs to the realm\'s staff or its king. Choose another.';
+    const latin = /\p{Script=Latin}/u.test(n), other = /[\p{Script=Cyrillic}\p{Script=Greek}]/u.test(n);
+    if (latin && other) return 'A name may not mix Latin letters with Cyrillic or Greek ones. Choose another.';
+    return null;
   }
 
   /* itemRecord(it) → { item_def, qty, props } for an item made by the rules (props: every other field, JSON-clean) */

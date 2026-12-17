@@ -50,7 +50,7 @@ jobs:
       - name: Back up, verify, encrypt, upload, prune
         env:
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
-          DATABASE_SSL: ${{ vars.DATABASE_SSL || 'verify' }}
+          DATABASE_SSL: ${{ vars.DATABASE_SSL || (secrets.DATABASE_CA_CERT != '' && 'verify' || 'no-verify') }}   # like the server (env-from-ci.ts)
           DATABASE_CA_CERT: ${{ secrets.DATABASE_CA_CERT }}
           BACKUP_AGE_RECIPIENT: ${{ vars.BACKUP_AGE_RECIPIENT }}
           AWS_ACCESS_KEY_ID: ${{ secrets.BACKUP_S3_ACCESS_KEY_ID }}

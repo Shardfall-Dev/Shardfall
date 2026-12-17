@@ -19,7 +19,7 @@ The Quay is a fishing harbour that became a landing for everyone who could not a
 it. Sister Maud heals, Mara and Harl smith, Dena is the assaymaster, Odile the banker, Master Vey the trainer, Pell the bowyer,
 Sorrel the apothecary and Gus the provisioner. Wren is a sellsword who works the quay. Hob Saltry cries the hour and tells
 everyone to bind at the shrine before they sail. A packet boat runs to Vespar and the *Saltwind* to Abeerdoom. New characters
-may still choose the Quay as their start. *(rows E1, E8)*
+begin in Abeerdoom and can sail here.
 
 ## The beacon
 
@@ -31,7 +31,7 @@ storm drowned its wick. Nobody sails when the beacon is dark.
 Past the Brine Road Gate, full-loot wilderness rules apply. The wetlands beyond are **Ashfen**: an outlaw camp with its own
 shrine, its own healer, Old Fenna, its own strongbox, Crow's, and its own fence, Mags. The crown has never sent the watch into
 Ashfen, and the outlaws have never come into the Quay armed. Both sides call this an arrangement and neither calls it a
-treaty. *(rows D1, B8)*
+treaty.
 
 Out in the wetlands stands the old bell ruin. Its stair is rubble. The bell that gave the **Sunken Bell** its name hung there
 first, the fishers say.
@@ -46,8 +46,8 @@ The outlaws keep no Hearthwake feast.
 
 ## What is playable
 
-| | Single-player | Online | Rows |
-| --- | --- | --- | --- |
-| The harbour, the boats and the Quay start | **Playable** | **Online · verified** | E1, E8 |
-| Criminals and murderers, bounties on reds | **Playable** | **Online · verified** | D1, D10 |
-| The Sunken Bell dungeon | **Playable** | **Online · verified** | E2 |
+| | Single-player | Online |
+| --- | --- | --- |
+| The harbour, the boats and the Quay start | **Playable** | **Online · verified** |
+| Criminals and murderers, bounties on reds | **Playable** | **Online · verified** |
+| The Sunken Bell dungeon | **Playable** | **Online · verified** |

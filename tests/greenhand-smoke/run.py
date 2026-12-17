@@ -63,10 +63,16 @@ with sync_playwright() as p:
   r = ev("out.gh = __SF.P.greenhand; out.active = G.ghActive()")
   check(r['active'] and 3600 <= r['gh']['s'] < 3700, 'the standing and its time survive a reload', r)
 
-  # renouncing: the line twice
-  r = ev("S.chatSay('I renounce my Greenhand standing'); out.after1 = G.ghActive(); out.log1 = logs(); S.chatSay('I renounce my Greenhand standing'); out.after2 = G.ghActive(); out.end = P.greenhand.end; out.log2 = logs(); out.name = document.querySelector('#pname').textContent")
+  # owner 2026-12-17: no help for a grey or red; the refusal is the prompt to revoke
+  r = ev("out.red = G.ghAidRefusal({ kind: 'npc', role: 'outlaw', x: P.x + 1, y: P.y, name: 'Outlaw' }); out.self = G.ghAidRefusal(P)")
+  check('I WANT TO REVOKE MY GREENHAND STATUS' in (r['red'] or '') and not r['self'], 'a Greenhand may not help a murderer, and is told how to revoke', r)
+  r = ev("S.chatSay('I renounce my Greenhand standing'); out.old = G.ghActive()")
+  check(r['old'], 'the old renouncing line does nothing any more', r)
+
+  # revoking: the owner's line twice
+  r = ev("S.chatSay('I WANT TO REVOKE MY GREENHAND STATUS'); out.after1 = G.ghActive(); out.log1 = logs(); S.chatSay('i want to revoke my greenhand status'); out.after2 = G.ghActive(); out.end = P.greenhand.end; out.log2 = logs(); out.name = document.querySelector('#pname').textContent")
   check(r['after1'] and 'once more' in r['log1'], 'the first renouncing line only asks again', r)
-  check(not r['after2'] and r['end'] == 'renounced' and 'renounced' in r['log2'], 'the second ends the standing for good', r)
+  check(not r['after2'] and r['end'] == 'renounced' and 'revoked' in r['log2'], 'the second ends the standing for good', r)
   r = ev(WILD + """const m = S.spawnMon('orc', 1.6, 0); m.hp = m.max = 500; out.sees = S.ecoSeesPlayer(m); S.rmEnt(m);""")
   check(r['sees'], 'a renounced Greenhand is fair game for the orc', r)
 

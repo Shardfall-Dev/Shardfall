@@ -5,6 +5,8 @@
                    answers players' help pages (MP-08d, gm/pages.ts: claim, go to, send to a town, close), and runs live events in the
                    world (SBX-8, gm/events.ts: start and stop an event, spawn and despawn groups of existing creatures that drop
                    nothing, heralds, temporary decor, going unseen);
+     · PL-11-01 (gm/sanctions.ts): moderators also mute and suspend accounts ('sanction'); only an admin bans for good or lifts
+       a ban ('ban');
      · admin     — a moderator who also runs compensating transactions (grant, revoke: gm/commands.ts), which change what a
                    character holds. Admin commands also need a fresh GM sign-in (GM_ADMIN_FRESH_MINUTES, default 15).
    GM_ROLES is `uuid=role` pairs, comma-separated. An account in GM_ACCOUNT_IDS without a GM_ROLES entry is a moderator (what
@@ -14,11 +16,11 @@
 
 export type GmRole = 'observer' | 'moderator' | 'admin';
 export const GM_ROLES: readonly GmRole[] = ['observer', 'moderator', 'admin'];
-export type GmPermission = 'read' | 'notice' | 'kick' | 'help' | 'event' | 'compensate';
+export type GmPermission = 'read' | 'notice' | 'kick' | 'help' | 'event' | 'sanction' | 'ban' | 'compensate';
 const CAN: Record<GmRole, ReadonlySet<GmPermission>> = {
   observer: new Set(['read']),
-  moderator: new Set(['read', 'notice', 'kick', 'help', 'event']),
-  admin: new Set(['read', 'notice', 'kick', 'help', 'event', 'compensate']),
+  moderator: new Set(['read', 'notice', 'kick', 'help', 'event', 'sanction']),
+  admin: new Set(['read', 'notice', 'kick', 'help', 'event', 'sanction', 'ban', 'compensate']),
 };
 export const DEFAULT_ROLE: GmRole = 'moderator';
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;

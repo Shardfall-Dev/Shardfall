@@ -55,7 +55,7 @@ function hsRecollide() {
   SF_COLLISION.setHouses(ONW.world, [...HSU.houses.values()].map(r => ({ walls: SF_HOUSING.walls(r.v.plan, r.v.x, r.v.y, r.v.side, !r.v.door), floor: r.rs })));   // MP-08h-03: a shut door walls the doorway, as on the server
 }
 /* MP-08h-03: the kit door's leaf shows whether the server has the door open */
-function hsDoorShow(rec) { const d = rec && rec.door; if (!d || !d.leaf) return; const open = !!rec.v.door; d.open = open; d.leaf.id = open ? d.openId : 'door_closed_' + (d.axis || 'x'); try { NAV.epoch++; } catch (e) { } }
+function hsDoorShow(rec) { const d = rec && rec.door; if (!d || !d.leaf) return; const open = !!rec.v.door; if (d.open !== open && typeof DOORS_SHUT === 'number') DOORS_SHUT += open ? -1 : 1; d.open = open; d.leaf.id = open ? d.openId : 'door_closed_' + (d.axis || 'x'); try { NAV.epoch++; } catch (e) { } }
 function hsAdd(v, quiet) {
   if (!v || typeof v.id !== 'string') return; const old = HSU.houses.get(v.id);
   if (old) { if (old.v.plan === v.plan && old.v.x === v.x && old.v.y === v.y && old.v.side === v.side) { const dc = !old.v.door !== !v.door; old.v = v; if (dc) { hsDoorShow(old); if (!quiet) hsRecollide(); } return; } hsUnbuild(old); HSU.houses.delete(v.id); }

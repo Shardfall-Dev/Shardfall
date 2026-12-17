@@ -965,7 +965,7 @@ SIM.tendPick = (cands, range, cfg) => {
 SIM.MKT_VERSION = 1;
 SIM.MKT_CFG = { restock: .25, decay: .1, lo: .85, hi: 1.5, slope: .5, sellLo: .6, sellHi: 1.1, sellSlope: .4, min: 3, minStack: 10, trickle: .2,
   purse: 600, purseCap: 1500, purseRefill: .2, perInput: 4 };
-SIM.MKT_ESSENTIAL = { bandage: 1, arrow: 1, bolt: 1, cookedmeat: 1, fish: 1, vial: 1, draught: 1, pickaxe: 1, hatchet: 1, knife: 1, rod: 1, tongs: 1, sewkit: 1, blankscroll: 1, reagent: 1 };
+SIM.MKT_ESSENTIAL = { bandage: 1, arrow: 1, bolt: 1, cookedmeat: 1, fish: 1, vial: 1, draught: 1, pickaxe: 1, hatchet: 1, knife: 1, rod: 1, tongs: 1, sewkit: 1, blankscroll: 1, reagent: 1, feather: 1 };
 /* raw material each kind of good is made from (the town's stores, LIFE.stock): ore → metal goods, pine → wood goods, fish → fish */
 SIM.mktInput = (it) => { if (!it) return null; if (it.id === 'fish' || it.id === 'cookedfish') return 'fish'; if (it.mat === 'metal' || it.metal || it.id === 'ironbar') return 'ore'; if (it.mat === 'wood' || it.ammo || it.id === 'pine' || it.id === 'arrow' || it.id === 'bolt') return 'pine'; return null; };
 SIM.mktTarget = (price, stack) => { const p = Math.max(1, price || 1); return stack ? Math.max(10, Math.min(120, Math.round(240 / p))) : Math.max(1, Math.min(6, Math.round(60 / p))); };

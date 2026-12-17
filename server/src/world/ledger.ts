@@ -54,6 +54,8 @@ export class Ledger {
   private grounds = new Map<string, Entry[]>();
   /* the value command being applied right now (Gateway.runValue): its retry key goes on what it records */
   context: { req?: string } | null = null;
+  /* PL-03-06: told every character row as it is recorded (gm/watch.ts journalGains: gold and item gains, trades, vendor deals) */
+  observe: ((e: Entry) => void) | null = null;
   stats = { recorded: 0, written: 0, putBack: 0, failures: 0, opened: 0, reconciled: 0, undone: 0 };
   constructor(private now: () => number = Date.now) {}
 
@@ -68,6 +70,7 @@ export class Ledger {
   /* a character's transaction: written with that character's next item write */
   character(characterId: string, e: NewEntry): Entry {
     const x = this.entry(Object.assign({ actor: characterId }, e)); this.stats.recorded++;
+    if (this.observe) try { this.observe(x); } catch { /* the watch never stops a transaction */ }
     let l = this.chars.get(characterId); if (!l) this.chars.set(characterId, l = []); l.push(x); return x;
   }
   /* the ground's own transaction: written with the next write that carries the realm's ground row */

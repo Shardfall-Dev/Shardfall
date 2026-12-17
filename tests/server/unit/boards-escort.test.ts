@@ -221,3 +221,16 @@ test('online escort: a journey set down when the character leaves comes back wit
   sys3.restore({ version: 1, data: { rows: [{ c: 'Bob', st: { kind: 'x' }, at: 0 }, 7, null] } }, 0); assert.equal(w3.escorts.parked.size, 0); assert.throws(() => sys3.restore({ version: 2, data: {} }, 0), /unknown version/);
   assert.deepEqual(sys3.snapshot(), { rows: [] });
 });
+
+test('online escort fee at the carrying limit (QA 12-17 F3): the claim is never blocked by weight, every coin arrives, the pack stays within the limit and the overflow is in the bank', () => {
+  const { w, out, ledger, clock } = world(); const from = bankIn('vespar')!; const { a, k } = atBank(w, 'Ann', from, 'acc-ann');
+  a.ch.str = 50; for (const s in a.ch.equip) a.ch.equip[s] = null;
+  w.board('Ann', { op: 'read', at: k.nid }); const t0 = last(out, 'Ann', 'board').trips[0]; assert.equal(w.counter('Ann', { op: 'escort', at: k.nid, act: 'take', offer: t0.id }), null);
+  const j = w.escorts.journeys.get('Ann')!, dest = bankIn(t0.to, /./), dk = [...w.keepers.values()].find(x => x.post.key === dest.key)!, p2 = COL.nearestStand(T.world, dk.s.x, dk.s.y + 1.2, 6)!;
+  a.s.x = p2.x; a.s.y = p2.y; j.f.s.x = p2.x + 3; j.f.s.y = p2.y; j.st.deadline = clock() + 60000;
+  const EQ = SF.EQ, room = () => EQ.capFor(a.ch).kg - SF.containerKg(a.ch.pack); SF.addItem(a.ch.pack, SF.newItem('gold', EQ.goldRoom(a.ch), null)); assert.ok(room() >= -1e-9 && room() < SF.ITEMS.gold.kg);
+  const g0 = goldOf(SF, a.ch), fee = E.fee(j.st); ledger.takeCharacter('Ann');
+  assert.equal(w.counter('Ann', { op: 'escort', at: dk.nid, act: 'claim' }), null);
+  assert.equal(goldOf(SF, a.ch) - g0, fee, 'the whole fee'); assert.ok(room() >= -1e-9, 'never past the limit: ' + room()); assert.ok(SF.count(a.ch.bank, 'gold') > 0, 'the overflow is in the bank');
+  assert.match(last(out, 'Ann', 'escort')?.msg || out.filter(m => m[0] === a && m[1] === 'combat').map(m => m[2].msg).join(' '), /counts out/);
+});

@@ -20,19 +20,19 @@ walk out of it. It keeps no secrets from you because it knows none worth the kee
 You come to Anniabreen the way most people do: with little in your pack and nobody waiting for you. Most newcomers walk in
 through the gates of **Abeerdoom**, the royal capital, a walled city on both banks of the River Abbe. Its guards keep the peace
 inside the walls and its banks keep your gold. Its king, **Lord Scottish**, holds court in the Great Hall from nine bells until
-six, and any traveller may ask for an audience. *(rows A2)*
+six, and any traveller may ask for an audience.
 
 ## Before the gate closes behind you
 
 - **Nobody will tell you who to be.** There is no class to choose. You become a smith by smithing, a mage by casting, a thief by
   stealing, and you can stop being any of them.
 - **What you carry, you can lose.** Die in the wilds and your belongings stay with your body for whoever finds it, friend or
-  not. The bank is the only safe place for what you cannot bear to lose. *(row D3)*
+  not. The bank is the only safe place for what you cannot bear to lose.
 - **For your first hours, the land is kind.** People call newcomers *Greenhands*: the beasts hold back unless struck, other
   travellers may not harm you, and death does not take your belongings. It ends by itself after five hours of play, and you may
-  give it up early. *(row A4)*
+  give it up early.
 - **A name is earned.** Strike an innocent and the watch will know you as a criminal for a time. Kill one, and the dead may name
-  you; enough names and you are counted a murderer, and every guard in every town will treat you so. *(row D1)*
+  you; enough names and you are counted a murderer, and every guard in every town will treat you so.
 - **The towns are not alike.** Mynoc digs, Vespar trades, Brackenwold hunts, Moonglen studies. Each has its own healers,
   bankers and ways.
 - **The old places are older than anyone remembers.** Below the hills and the shore lie halls nobody living built. You may go
@@ -44,12 +44,12 @@ Bring bandages. Bind at a shrine before you travel far. Tell someone where you a
 
 Abeerdoom teaches by short lessons: the watch sergeant on the law, the healers on binding a wound, the banker on why gold in
 the bank is worth more than gold in your pocket. Every city keeps a cemetery of the restless dead, and every town keeps a
-shrine where the fallen are raised. *(rows A3, C9)*
+shrine where the fallen are raised.
 
 ## Outside the walls
 
 Within a short walk of Abeerdoom's gates the creatures are the gentle kind: hares, rats, deer. Farther out, the land grows
-hungrier with every mile from the nearest town shrine, and camps, packs and ambushes become usual. *(rows A6, E4)*
+hungrier with every mile from the nearest town shrine, and camps, packs and ambushes become usual.
 
 :::figure A street in Abeerdoom at dusk, from the real game. Single-player build v0.309.
 ![A street in Abeerdoom at dusk, townsfolk about their business](media/shots/about-abeerdoom-dusk-800.webp)
@@ -70,12 +70,12 @@ hungrier with every mile from the nearest town shrine, and camps, packs and ambu
 
 ## What is playable
 
-| | Single-player | Online | Rows |
-| --- | --- | --- | --- |
-| Abeerdoom, the lessons and the start of every new character | **Playable** | **Online · verified** | A2, A3 |
-| Greenhand protection for the first five hours | **Playable** | **Online · verified** | A4 |
-| The towns, roads and wilds, filled in every region | **Playable** | **Online · verified** | E1, E4, A6 |
-| Six dungeons | **Playable** | **Online · verified** | E2 |
+| | Single-player | Online |
+| --- | --- | --- |
+| Abeerdoom, the lessons and the start of every new character | **Playable** | **Online · verified** |
+| Greenhand protection for the first five hours | **Playable** | **Online · verified** |
+| The towns, roads and wilds, filled in every region | **Playable** | **Online · verified** |
+| Six dungeons | **Playable** | **Online · verified** |
 
 *"Online · verified" means the server code and its tests are finished. It does not mean a public realm is open. The realm
 opens in December 2026.*

@@ -4,6 +4,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import Fastify from 'fastify';
 import { loadConfig } from '../../../server/src/config';
+import { fastifyTrustProxy } from '../../../server/src/config/trust-proxy';
 import { installOriginLock, originMatches } from '../../../server/src/ops/origin';
 
 const BASE = { PUBLIC_URL: 'http://localhost:8787', DATABASE_URL: 'postgres://x@localhost/x', SUPABASE_AUTH_URL: 'http://localhost:9999', SUPABASE_ANON_KEY: 'anon', SESSION_ENCRYPTION_KEY: Buffer.alloc(32, 7).toString('base64') };
@@ -35,7 +36,7 @@ test('origin lock: refuses requests without the secret, keeps health and readine
 
 test('behind Cloudflare and Fly, the player address is the one Cloudflare appended', async () => {
   const c = loadConfig({ ...BASE, TRUST_PROXY: '1', CF_ORIGIN_SECRET: SECRET });
-  const app = Fastify({ trustProxy: c.trustProxy }); app.get('/', async req => req.ip);
+  const app = Fastify({ trustProxy: fastifyTrustProxy(c.trustProxy) }); app.get('/', async req => req.ip);
   // the player wrote 6.6.6.6; Cloudflare appended the player 203.0.113.7; Fly appended Cloudflare's edge 172.70.1.1
   const r = await app.inject({ url: '/', remoteAddress: '172.16.0.9', headers: { 'x-forwarded-for': '6.6.6.6, 203.0.113.7, 172.70.1.1' } });
   assert.equal(r.body, '203.0.113.7');

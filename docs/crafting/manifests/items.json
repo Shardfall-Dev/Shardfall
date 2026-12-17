@@ -170,7 +170,7 @@
    "kg": 0.05,
    "trade": true,
    "nosell": false,
-   "price": 1,
+   "price": 3,
    "recipes": [
     "ironshard"
    ],
@@ -287,8 +287,12 @@
    "trade": true,
    "nosell": false,
    "price": 2,
-   "recipes": [],
+   "recipes": [
+    "weave_wool",
+    "weave_linen"
+   ],
    "routes": [
+    "craftable",
     "npc",
     "loot",
     "player-trade"
@@ -302,9 +306,10 @@
    "mentions": [
     "loot"
    ],
-   "noProductionRoute": true,
+   "noProductionRoute": false,
    "note": null,
    "acquisition": [
+    "craftable",
     "npc",
     "loot"
    ]
@@ -896,7 +901,7 @@
    "kg": 1.5,
    "trade": true,
    "nosell": false,
-   "price": 20,
+   "price": 24,
    "recipes": [
     "tool_hatchet"
    ],
@@ -976,7 +981,7 @@
    "kg": 0.3,
    "trade": true,
    "nosell": false,
-   "price": 8,
+   "price": 24,
    "recipes": [
     "tool_knife"
    ],
@@ -1015,7 +1020,7 @@
    "kg": 1,
    "trade": true,
    "nosell": false,
-   "price": 12,
+   "price": 14,
    "recipes": [
     "tool_rod"
    ],
@@ -1054,7 +1059,7 @@
    "kg": 1,
    "trade": true,
    "nosell": false,
-   "price": 15,
+   "price": 21,
    "recipes": [
     "tool_tongs"
    ],
@@ -1089,7 +1094,7 @@
    "kg": 0.3,
    "trade": true,
    "nosell": false,
-   "price": 6,
+   "price": 13,
    "recipes": [
     "tool_sewkit"
    ],
@@ -1185,26 +1190,20 @@
    "kg": 3.2,
    "trade": true,
    "nosell": false,
-   "price": 75,
+   "price": 98,
    "recipes": [
     "hammer"
    ],
    "routes": [
     "craftable",
-    "npc",
     "player-trade"
    ],
-   "soldBy": [
-    "miner",
-    "smith",
-    "weaponsmith"
-   ],
+   "soldBy": [],
    "mentions": [],
    "noProductionRoute": false,
    "note": null,
    "acquisition": [
-    "craftable",
-    "npc"
+    "craftable"
    ]
   },
   {
@@ -1215,20 +1214,16 @@
    "kg": 4,
    "trade": true,
    "nosell": false,
-   "price": 110,
+   "price": 131,
    "recipes": [
     "glaive"
    ],
    "routes": [
     "craftable",
-    "npc",
     "loot",
     "player-trade"
    ],
-   "soldBy": [
-    "smith",
-    "weaponsmith"
-   ],
+   "soldBy": [],
    "mentions": [
     "loot"
    ],
@@ -1236,7 +1231,6 @@
    "note": null,
    "acquisition": [
     "craftable",
-    "npc",
     "loot"
    ]
   },
@@ -1338,20 +1332,16 @@
    "kg": 4,
    "trade": true,
    "nosell": false,
-   "price": 85,
+   "price": 115,
    "recipes": [
     "battleaxe"
    ],
    "routes": [
     "craftable",
-    "npc",
     "loot",
     "player-trade"
    ],
-   "soldBy": [
-    "smith",
-    "weaponsmith"
-   ],
+   "soldBy": [],
    "mentions": [
     "loot"
    ],
@@ -1359,7 +1349,6 @@
    "note": "shop and loot weapon since v0.30 (src/rules.js comment)",
    "acquisition": [
     "craftable",
-    "npc",
     "loot"
    ]
   },
@@ -1371,7 +1360,7 @@
    "kg": 3,
    "trade": true,
    "nosell": false,
-   "price": 60,
+   "price": 84,
    "recipes": [
     "mace"
    ],
@@ -1404,7 +1393,7 @@
    "kg": 3.3,
    "trade": true,
    "nosell": false,
-   "price": 75,
+   "price": 85,
    "recipes": [
     "waraxe"
    ],
@@ -1470,7 +1459,7 @@
    "kg": 3.5,
    "trade": true,
    "nosell": false,
-   "price": 65,
+   "price": 85,
    "recipes": [
     "spear"
    ],
@@ -1998,7 +1987,7 @@
    "kg": 3,
    "trade": true,
    "nosell": false,
-   "price": 70,
+   "price": 84,
    "recipes": [
     "broadsword"
    ],
@@ -2026,7 +2015,7 @@
    "kg": 3.5,
    "trade": true,
    "nosell": false,
-   "price": 85,
+   "price": 87,
    "recipes": [
     "vikingsword"
    ],
@@ -2110,7 +2099,7 @@
    "kg": 2.5,
    "trade": true,
    "nosell": false,
-   "price": 60,
+   "price": 64,
    "recipes": [
     "cutlass"
    ],
@@ -2138,7 +2127,7 @@
    "kg": 3,
    "trade": true,
    "nosell": false,
-   "price": 80,
+   "price": 84,
    "recipes": [
     "boneharvester"
    ],
@@ -2166,7 +2155,7 @@
    "kg": 4,
    "trade": true,
    "nosell": false,
-   "price": 100,
+   "price": 107,
    "recipes": [
     "crescentblade"
    ],
@@ -2194,7 +2183,7 @@
    "kg": 4,
    "trade": true,
    "nosell": false,
-   "price": 70,
+   "price": 105,
    "recipes": [
     "axe"
    ],
@@ -2222,24 +2211,20 @@
    "kg": 4.5,
    "trade": true,
    "nosell": false,
-   "price": 100,
+   "price": 120,
    "recipes": [
     "doubleaxe"
    ],
    "routes": [
     "craftable",
-    "npc",
     "player-trade"
    ],
-   "soldBy": [
-    "smith"
-   ],
+   "soldBy": [],
    "mentions": [],
    "noProductionRoute": false,
    "note": null,
    "acquisition": [
-    "craftable",
-    "npc"
+    "craftable"
    ]
   },
   {
@@ -2250,24 +2235,20 @@
    "kg": 4.5,
    "trade": true,
    "nosell": false,
-   "price": 110,
+   "price": 126,
    "recipes": [
     "executionersaxe"
    ],
    "routes": [
     "craftable",
-    "npc",
     "player-trade"
    ],
-   "soldBy": [
-    "smith"
-   ],
+   "soldBy": [],
    "mentions": [],
    "noProductionRoute": false,
    "note": null,
    "acquisition": [
-    "craftable",
-    "npc"
+    "craftable"
    ]
   },
   {
@@ -2278,24 +2259,20 @@
    "kg": 5,
    "trade": true,
    "nosell": false,
-   "price": 115,
+   "price": 151,
    "recipes": [
     "largebattleaxe"
    ],
    "routes": [
     "craftable",
-    "npc",
     "player-trade"
    ],
-   "soldBy": [
-    "smith"
-   ],
+   "soldBy": [],
    "mentions": [],
    "noProductionRoute": false,
    "note": null,
    "acquisition": [
-    "craftable",
-    "npc"
+    "craftable"
    ]
   },
   {
@@ -2306,24 +2283,20 @@
    "kg": 4.5,
    "trade": true,
    "nosell": false,
-   "price": 100,
+   "price": 120,
    "recipes": [
     "twohandedaxe"
    ],
    "routes": [
     "craftable",
-    "npc",
     "player-trade"
    ],
-   "soldBy": [
-    "smith"
-   ],
+   "soldBy": [],
    "mentions": [],
    "noProductionRoute": false,
    "note": null,
    "acquisition": [
-    "craftable",
-    "npc"
+    "craftable"
    ]
   },
   {
@@ -2334,25 +2307,20 @@
    "kg": 5,
    "trade": true,
    "nosell": false,
-   "price": 100,
+   "price": 146,
    "recipes": [
     "bardiche"
    ],
    "routes": [
     "craftable",
-    "npc",
     "player-trade"
    ],
-   "soldBy": [
-    "smith",
-    "weaponsmith"
-   ],
+   "soldBy": [],
    "mentions": [],
    "noProductionRoute": false,
    "note": null,
    "acquisition": [
-    "craftable",
-    "npc"
+    "craftable"
    ]
   },
   {
@@ -2363,7 +2331,7 @@
    "kg": 5,
    "trade": true,
    "nosell": false,
-   "price": 80,
+   "price": 130,
    "recipes": [
     "scythe"
    ],
@@ -2391,7 +2359,7 @@
    "kg": 4,
    "trade": true,
    "nosell": false,
-   "price": 70,
+   "price": 105,
    "recipes": [
     "warfork"
    ],
@@ -2419,7 +2387,7 @@
    "kg": 3,
    "trade": true,
    "nosell": false,
-   "price": 60,
+   "price": 84,
    "recipes": [
     "shortspear"
    ],
@@ -2447,7 +2415,7 @@
    "kg": 5,
    "trade": true,
    "nosell": false,
-   "price": 90,
+   "price": 130,
    "recipes": [
     "pike"
    ],
@@ -2475,7 +2443,7 @@
    "kg": 6,
    "trade": true,
    "nosell": false,
-   "price": 100,
+   "price": 155,
    "recipes": [
     "lance"
    ],
@@ -2559,7 +2527,7 @@
    "kg": 3,
    "trade": true,
    "nosell": false,
-   "price": 15,
+   "price": 19,
    "recipes": [
     "club"
    ],
@@ -2587,7 +2555,7 @@
    "kg": 5,
    "trade": true,
    "nosell": false,
-   "price": 70,
+   "price": 127,
    "recipes": [
     "maul"
    ],
@@ -2615,7 +2583,7 @@
    "kg": 5.5,
    "trade": true,
    "nosell": false,
-   "price": 85,
+   "price": 150,
    "recipes": [
     "warmace"
    ],
@@ -2643,7 +2611,7 @@
    "kg": 4,
    "trade": true,
    "nosell": false,
-   "price": 75,
+   "price": 105,
    "recipes": [
     "hammerpick"
    ],
@@ -2671,7 +2639,7 @@
    "kg": 3,
    "trade": true,
    "nosell": false,
-   "price": 75,
+   "price": 84,
    "recipes": [
     "scepter"
    ],
@@ -2783,24 +2751,20 @@
    "kg": 6,
    "trade": true,
    "nosell": false,
-   "price": 110,
+   "price": 171,
    "recipes": [
     "tetsubo"
    ],
    "routes": [
     "craftable",
-    "npc",
     "player-trade"
    ],
-   "soldBy": [
-    "smith"
-   ],
+   "soldBy": [],
    "mentions": [],
    "noProductionRoute": false,
    "note": null,
    "acquisition": [
-    "craftable",
-    "npc"
+    "craftable"
    ]
   },
   {
@@ -2867,7 +2831,7 @@
    "kg": 1.5,
    "trade": true,
    "nosell": false,
-   "price": 25,
+   "price": 44,
    "recipes": [
     "cleaver"
    ],
@@ -2895,7 +2859,7 @@
    "kg": 0.8,
    "trade": true,
    "nosell": false,
-   "price": 15,
+   "price": 24,
    "recipes": [
     "butcherknife"
    ],
@@ -3142,7 +3106,7 @@
    "kg": 0.8,
    "trade": true,
    "nosell": false,
-   "price": 16,
+   "price": 17,
    "recipes": [
     "smelt_golden"
    ],
@@ -3193,7 +3157,7 @@
    "kg": 0.8,
    "trade": true,
    "nosell": false,
-   "price": 16,
+   "price": 17,
    "recipes": [
     "smelt_agapite"
    ],
@@ -3244,7 +3208,7 @@
    "kg": 0.8,
    "trade": true,
    "nosell": false,
-   "price": 16,
+   "price": 18,
    "recipes": [
     "smelt_verite"
    ],
@@ -3295,7 +3259,7 @@
    "kg": 0.8,
    "trade": true,
    "nosell": false,
-   "price": 16,
+   "price": 19,
    "recipes": [
     "smelt_valorite"
    ],
@@ -3343,7 +3307,7 @@
    "kg": 0.8,
    "trade": true,
    "nosell": false,
-   "price": 16,
+   "price": 19,
    "recipes": [
     "smelt_mithril"
    ],
@@ -3511,7 +3475,7 @@
    "kg": 0.1,
    "trade": true,
    "nosell": false,
-   "price": 1,
+   "price": 3,
    "recipes": [
     "rivets"
    ],
@@ -3539,7 +3503,7 @@
    "kg": 0.06,
    "trade": true,
    "nosell": false,
-   "price": 1,
+   "price": 2,
    "recipes": [
     "nails"
    ],
@@ -3563,7 +3527,7 @@
    "kg": 0.3,
    "trade": true,
    "nosell": false,
-   "price": 4,
+   "price": 5,
    "recipes": [
     "hinges",
     "tink_hinges"
@@ -3588,7 +3552,7 @@
    "kg": 0.1,
    "trade": true,
    "nosell": false,
-   "price": 3,
+   "price": 7,
    "recipes": [
     "clasps"
    ],
@@ -3612,7 +3576,7 @@
    "kg": 0.15,
    "trade": true,
    "nosell": false,
-   "price": 4,
+   "price": 9,
    "recipes": [
     "buckles"
    ],
@@ -3830,7 +3794,7 @@
    "kg": 3,
    "trade": true,
    "nosell": false,
-   "price": 40,
+   "price": 48,
    "recipes": [
     "lockbox"
    ],
@@ -3858,7 +3822,7 @@
    "kg": 3,
    "trade": true,
    "nosell": false,
-   "price": 45,
+   "price": 63,
    "recipes": [
     "trapbox"
    ],
@@ -3910,7 +3874,7 @@
    "kg": 0.2,
    "trade": true,
    "nosell": false,
-   "price": 2,
+   "price": 5,
    "recipes": [
     "tink_gear"
    ],
@@ -3934,7 +3898,7 @@
    "kg": 0.1,
    "trade": true,
    "nosell": false,
-   "price": 3,
+   "price": 6,
    "recipes": [
     "tink_spring"
    ],
@@ -3958,7 +3922,7 @@
    "kg": 1,
    "trade": true,
    "nosell": false,
-   "price": 70,
+   "price": 74,
    "recipes": [
     "sextant"
    ],
@@ -3982,7 +3946,7 @@
    "kg": 1,
    "trade": true,
    "nosell": false,
-   "price": 90,
+   "price": 99,
    "recipes": [
     "spyglass"
    ],
@@ -4006,7 +3970,7 @@
    "kg": 1.5,
    "trade": true,
    "nosell": false,
-   "price": 140,
+   "price": 143,
    "recipes": [
     "clockwork"
    ],
@@ -4294,8 +4258,11 @@
    "trade": true,
    "nosell": false,
    "price": 25,
-   "recipes": [],
+   "recipes": [
+    "bedroll"
+   ],
    "routes": [
+    "craftable",
     "npc",
     "quest",
     "player-trade"
@@ -4307,9 +4274,65 @@
    "mentions": [
     "quest"
    ],
+   "noProductionRoute": false,
+   "note": null,
+   "acquisition": [
+    "craftable",
+    "npc",
+    "quest"
+   ]
+  },
+  {
+   "id": "shaft",
+   "n": "Bundle of shafts",
+   "cat": "timber",
+   "stack": true,
+   "kg": 0.4,
+   "trade": true,
+   "nosell": false,
+   "price": 4,
+   "recipes": [
+    "shafts"
+   ],
+   "routes": [
+    "craftable",
+    "player-trade"
+   ],
+   "soldBy": [],
+   "mentions": [],
+   "noProductionRoute": false,
+   "note": null,
+   "acquisition": [
+    "craftable"
+   ]
+  },
+  {
+   "id": "feather",
+   "n": "Feather",
+   "cat": "hide",
+   "stack": true,
+   "kg": 0.01,
+   "trade": true,
+   "nosell": false,
+   "price": 1,
+   "recipes": [],
+   "routes": [
+    "gatherable",
+    "npc",
+    "quest",
+    "player-trade"
+   ],
+   "soldBy": [
+    "fletcher"
+   ],
+   "mentions": [
+    "quest",
+    "skinning"
+   ],
    "noProductionRoute": true,
    "note": null,
    "acquisition": [
+    "gatherable",
     "npc",
     "quest"
    ]
@@ -4833,7 +4856,7 @@
    "kg": 0.05,
    "trade": true,
    "nosell": false,
-   "price": 10,
+   "price": 14,
    "recipes": [
     "insc_magery_01"
    ],
@@ -4862,7 +4885,7 @@
    "kg": 0.05,
    "trade": true,
    "nosell": false,
-   "price": 10,
+   "price": 15,
    "recipes": [
     "insc_magery_02"
    ],
@@ -4891,7 +4914,7 @@
    "kg": 0.05,
    "trade": true,
    "nosell": false,
-   "price": 10,
+   "price": 11,
    "recipes": [
     "insc_magery_03"
    ],
@@ -4920,7 +4943,7 @@
    "kg": 0.05,
    "trade": true,
    "nosell": false,
-   "price": 10,
+   "price": 15,
    "recipes": [
     "insc_magery_04"
    ],
@@ -4949,7 +4972,7 @@
    "kg": 0.05,
    "trade": true,
    "nosell": false,
-   "price": 10,
+   "price": 14,
    "recipes": [
     "insc_magery_05"
    ],
@@ -4978,7 +5001,7 @@
    "kg": 0.05,
    "trade": true,
    "nosell": false,
-   "price": 10,
+   "price": 11,
    "recipes": [
     "insc_magery_06"
    ],
@@ -5007,7 +5030,7 @@
    "kg": 0.05,
    "trade": true,
    "nosell": false,
-   "price": 10,
+   "price": 15,
    "recipes": [
     "insc_magery_07"
    ],
@@ -5036,7 +5059,7 @@
    "kg": 0.05,
    "trade": true,
    "nosell": false,
-   "price": 10,
+   "price": 11,
    "recipes": [
     "insc_magery_08"
    ],
@@ -6565,7 +6588,7 @@
    "kg": 1,
    "trade": true,
    "nosell": false,
-   "price": 250,
+   "price": 486,
    "recipes": [
     "insc_rune_tome"
    ],
@@ -7047,7 +7070,7 @@
    "kg": 0.4,
    "trade": true,
    "nosell": false,
-   "price": 14,
+   "price": 20,
    "recipes": [
     "leather_gorget"
    ],
@@ -7076,7 +7099,7 @@
    "kg": 2.4,
    "trade": true,
    "nosell": false,
-   "price": 40,
+   "price": 61,
    "recipes": [
     "leather_tunic"
    ],
@@ -7105,7 +7128,7 @@
    "kg": 0.8,
    "trade": true,
    "nosell": false,
-   "price": 26,
+   "price": 40,
    "recipes": [
     "leather_sleeves"
    ],
@@ -7163,7 +7186,7 @@
    "kg": 1.2,
    "trade": true,
    "nosell": false,
-   "price": 30,
+   "price": 50,
    "recipes": [
     "leather_leggings"
    ],
@@ -7192,7 +7215,7 @@
    "kg": 0.8,
    "trade": true,
    "nosell": false,
-   "price": 18,
+   "price": 20,
    "recipes": [
     "boots"
    ],
@@ -7251,7 +7274,7 @@
    "kg": 0.2,
    "trade": true,
    "nosell": false,
-   "price": 8,
+   "price": 10,
    "recipes": [
     "belt"
    ],
@@ -7279,7 +7302,7 @@
    "kg": 0.6,
    "trade": true,
    "nosell": false,
-   "price": 22,
+   "price": 40,
    "recipes": [
     "studded_gorget"
    ],
@@ -7303,7 +7326,7 @@
    "kg": 3.2,
    "trade": true,
    "nosell": false,
-   "price": 60,
+   "price": 105,
    "recipes": [
     "studded_tunic"
    ],
@@ -7335,7 +7358,7 @@
    "kg": 1.6,
    "trade": true,
    "nosell": false,
-   "price": 38,
+   "price": 71,
    "recipes": [
     "studded_sleeves"
    ],
@@ -7359,7 +7382,7 @@
    "kg": 0.4,
    "trade": true,
    "nosell": false,
-   "price": 22,
+   "price": 50,
    "recipes": [
     "studded_gloves"
    ],
@@ -7383,7 +7406,7 @@
    "kg": 2,
    "trade": true,
    "nosell": false,
-   "price": 44,
+   "price": 82,
    "recipes": [
     "studded_leggings"
    ],
@@ -7411,7 +7434,7 @@
    "kg": 1.2,
    "trade": true,
    "nosell": false,
-   "price": 34,
+   "price": 39,
    "recipes": [
     "bone_helm"
    ],
@@ -7435,7 +7458,7 @@
    "kg": 2.4,
    "trade": true,
    "nosell": false,
-   "price": 80,
+   "price": 81,
    "recipes": [
     "bone_chest"
    ],
@@ -7459,7 +7482,7 @@
    "kg": 0.8,
    "trade": true,
    "nosell": false,
-   "price": 48,
+   "price": 58,
    "recipes": [
     "bone_arms"
    ],
@@ -7507,7 +7530,7 @@
    "kg": 1.2,
    "trade": true,
    "nosell": false,
-   "price": 54,
+   "price": 63,
    "recipes": [
     "bone_legs"
    ],
@@ -7531,7 +7554,7 @@
    "kg": 4,
    "trade": true,
    "nosell": false,
-   "price": 55,
+   "price": 362,
    "recipes": [
     "ringmail_tunic"
    ],
@@ -7560,7 +7583,7 @@
    "kg": 1.6,
    "trade": true,
    "nosell": false,
-   "price": 35,
+   "price": 282,
    "recipes": [
     "ringmail_sleeves"
    ],
@@ -7589,7 +7612,7 @@
    "kg": 0.8,
    "trade": true,
    "nosell": false,
-   "price": 22,
+   "price": 201,
    "recipes": [
     "ringmail_gloves"
    ],
@@ -7618,7 +7641,7 @@
    "kg": 2.4,
    "trade": true,
    "nosell": false,
-   "price": 40,
+   "price": 322,
    "recipes": [
     "ringmail_leggings"
    ],
@@ -7651,7 +7674,7 @@
    "kg": 0.8,
    "trade": true,
    "nosell": false,
-   "price": 30,
+   "price": 201,
    "recipes": [
     "chain_coif"
    ],
@@ -7680,20 +7703,16 @@
    "kg": 4.8,
    "trade": true,
    "nosell": false,
-   "price": 80,
+   "price": 418,
    "recipes": [
     "chain_tunic"
    ],
    "routes": [
     "craftable",
-    "npc",
     "loot",
     "player-trade"
    ],
-   "soldBy": [
-    "armourer",
-    "smith"
-   ],
+   "soldBy": [],
    "mentions": [
     "loot"
    ],
@@ -7701,7 +7720,6 @@
    "note": null,
    "acquisition": [
     "craftable",
-    "npc",
     "loot"
    ]
   },
@@ -7713,25 +7731,20 @@
    "kg": 3.2,
    "trade": true,
    "nosell": false,
-   "price": 60,
+   "price": 372,
    "recipes": [
     "chain_leggings"
    ],
    "routes": [
     "craftable",
-    "npc",
     "player-trade"
    ],
-   "soldBy": [
-    "armourer",
-    "smith"
-   ],
+   "soldBy": [],
    "mentions": [],
    "noProductionRoute": false,
    "note": null,
    "acquisition": [
-    "craftable",
-    "npc"
+    "craftable"
    ]
   },
   {
@@ -7742,25 +7755,20 @@
    "kg": 0.8,
    "trade": true,
    "nosell": false,
-   "price": 35,
+   "price": 228,
    "recipes": [
     "plate_gorget"
    ],
    "routes": [
     "craftable",
-    "npc",
     "player-trade"
    ],
-   "soldBy": [
-    "armourer",
-    "smith"
-   ],
+   "soldBy": [],
    "mentions": [],
    "noProductionRoute": false,
    "note": null,
    "acquisition": [
-    "craftable",
-    "npc"
+    "craftable"
    ]
   },
   {
@@ -7771,25 +7779,20 @@
    "kg": 5.6,
    "trade": true,
    "nosell": false,
-   "price": 95,
+   "price": 588,
    "recipes": [
     "plate_chest"
    ],
    "routes": [
     "craftable",
-    "npc",
     "player-trade"
    ],
-   "soldBy": [
-    "armourer",
-    "smith"
-   ],
+   "soldBy": [],
    "mentions": [],
    "noProductionRoute": false,
    "note": null,
    "acquisition": [
-    "craftable",
-    "npc"
+    "craftable"
    ]
   },
   {
@@ -7800,20 +7803,16 @@
    "kg": 2,
    "trade": true,
    "nosell": false,
-   "price": 60,
+   "price": 422,
    "recipes": [
     "plate_arms"
    ],
    "routes": [
     "craftable",
-    "npc",
     "loot",
     "player-trade"
    ],
-   "soldBy": [
-    "armourer",
-    "smith"
-   ],
+   "soldBy": [],
    "mentions": [
     "loot"
    ],
@@ -7821,7 +7820,6 @@
    "note": null,
    "acquisition": [
     "craftable",
-    "npc",
     "loot"
    ]
   },
@@ -7833,25 +7831,20 @@
    "kg": 0.8,
    "trade": true,
    "nosell": false,
-   "price": 40,
+   "price": 273,
    "recipes": [
     "plate_gauntlets"
    ],
    "routes": [
     "craftable",
-    "npc",
     "player-trade"
    ],
-   "soldBy": [
-    "armourer",
-    "smith"
-   ],
+   "soldBy": [],
    "mentions": [],
    "noProductionRoute": false,
    "note": null,
    "acquisition": [
-    "craftable",
-    "npc"
+    "craftable"
    ]
   },
   {
@@ -7862,25 +7855,20 @@
    "kg": 2.8,
    "trade": true,
    "nosell": false,
-   "price": 70,
+   "price": 462,
    "recipes": [
     "plate_leggings"
    ],
    "routes": [
     "craftable",
-    "npc",
     "player-trade"
    ],
-   "soldBy": [
-    "armourer",
-    "smith"
-   ],
+   "soldBy": [],
    "mentions": [],
    "noProductionRoute": false,
    "note": null,
    "acquisition": [
-    "craftable",
-    "npc"
+    "craftable"
    ]
   },
   {
@@ -7891,7 +7879,7 @@
    "kg": 1.2,
    "trade": true,
    "nosell": false,
-   "price": 30,
+   "price": 302,
    "recipes": [
     "bascinet"
    ],
@@ -7920,25 +7908,20 @@
    "kg": 1.6,
    "trade": true,
    "nosell": false,
-   "price": 38,
+   "price": 302,
    "recipes": [
     "open_helm"
    ],
    "routes": [
     "craftable",
-    "npc",
     "player-trade"
    ],
-   "soldBy": [
-    "armourer",
-    "smith"
-   ],
+   "soldBy": [],
    "mentions": [],
    "noProductionRoute": false,
    "note": null,
    "acquisition": [
-    "craftable",
-    "npc"
+    "craftable"
    ]
   },
   {
@@ -7949,7 +7932,7 @@
    "kg": 2,
    "trade": true,
    "nosell": false,
-   "price": 44,
+   "price": 312,
    "recipes": [
     "norse_helm"
    ],
@@ -7977,20 +7960,16 @@
    "kg": 2,
    "trade": true,
    "nosell": false,
-   "price": 48,
+   "price": 319,
    "recipes": [
     "closed_helm"
    ],
    "routes": [
     "craftable",
-    "npc",
     "loot",
     "player-trade"
    ],
-   "soldBy": [
-    "armourer",
-    "smith"
-   ],
+   "soldBy": [],
    "mentions": [
     "loot"
    ],
@@ -7998,7 +7977,6 @@
    "note": null,
    "acquisition": [
     "craftable",
-    "npc",
     "loot"
    ]
   },
@@ -8010,25 +7988,20 @@
    "kg": 2,
    "trade": true,
    "nosell": false,
-   "price": 50,
+   "price": 349,
    "recipes": [
     "plate_helm"
    ],
    "routes": [
     "craftable",
-    "npc",
     "player-trade"
    ],
-   "soldBy": [
-    "armourer",
-    "smith"
-   ],
+   "soldBy": [],
    "mentions": [],
    "noProductionRoute": false,
    "note": null,
    "acquisition": [
-    "craftable",
-    "npc"
+    "craftable"
    ]
   },
   {
@@ -8039,7 +8012,7 @@
    "kg": 2.8,
    "trade": true,
    "nosell": false,
-   "price": 60,
+   "price": 422,
    "recipes": [
     "great_helm"
    ],
@@ -8063,7 +8036,7 @@
    "kg": 1.6,
    "trade": true,
    "nosell": false,
-   "price": 220,
+   "price": 1883,
    "recipes": [
     "dragon_helm"
    ],
@@ -8087,7 +8060,7 @@
    "kg": 4,
    "trade": true,
    "nosell": false,
-   "price": 520,
+   "price": 4065,
    "recipes": [
     "dragon_chest"
    ],
@@ -8111,7 +8084,7 @@
    "kg": 1.6,
    "trade": true,
    "nosell": false,
-   "price": 300,
+   "price": 2609,
    "recipes": [
     "dragon_arms"
    ],
@@ -8135,7 +8108,7 @@
    "kg": 0.8,
    "trade": true,
    "nosell": false,
-   "price": 180,
+   "price": 1456,
    "recipes": [
     "dragon_gloves"
    ],
@@ -8159,7 +8132,7 @@
    "kg": 2.4,
    "trade": true,
    "nosell": false,
-   "price": 360,
+   "price": 3339,
    "recipes": [
     "dragon_legs"
    ],
@@ -8212,7 +8185,7 @@
    "kg": 2.4,
    "trade": true,
    "nosell": false,
-   "price": 60,
+   "price": 285,
    "recipes": [
     "metal_shield"
    ],
@@ -8241,7 +8214,7 @@
    "kg": 2.8,
    "trade": true,
    "nosell": false,
-   "price": 90,
+   "price": 344,
    "recipes": [
     "kite_shield"
    ],
@@ -8274,7 +8247,7 @@
    "kg": 3.2,
    "trade": true,
    "nosell": false,
-   "price": 120,
+   "price": 431,
    "recipes": [
     "heater_shield"
    ],
@@ -8326,7 +8299,7 @@
    "kg": 0.08,
    "trade": true,
    "nosell": false,
-   "price": 24,
+   "price": 40,
    "recipes": [
     "bracelet"
    ],
@@ -8354,7 +8327,7 @@
    "kg": 0.08,
    "trade": true,
    "nosell": false,
-   "price": 26,
+   "price": 40,
    "recipes": [
     "necklace"
    ],
@@ -8788,8 +8761,11 @@
    "trade": true,
    "nosell": false,
    "price": 120,
-   "recipes": [],
+   "recipes": [
+    "dye_tub"
+   ],
    "routes": [
+    "craftable",
     "npc",
     "player-trade"
    ],
@@ -8797,9 +8773,10 @@
     "tailor"
    ],
    "mentions": [],
-   "noProductionRoute": true,
+   "noProductionRoute": false,
    "note": null,
    "acquisition": [
+    "craftable",
     "npc"
    ]
   },
@@ -10828,6 +10805,62 @@
    ]
   },
   {
+   "id": "fn_spinwheel",
+   "n": "Spinning wheel",
+   "cat": "furniture",
+   "stack": false,
+   "kg": 9,
+   "trade": true,
+   "nosell": true,
+   "price": 300,
+   "recipes": [
+    "fn_spinwheel"
+   ],
+   "routes": [
+    "craftable",
+    "npc",
+    "player-trade"
+   ],
+   "soldBy": [
+    "tailor"
+   ],
+   "mentions": [],
+   "noProductionRoute": false,
+   "note": null,
+   "acquisition": [
+    "craftable",
+    "npc"
+   ]
+  },
+  {
+   "id": "fn_loom",
+   "n": "Loom",
+   "cat": "furniture",
+   "stack": false,
+   "kg": 22,
+   "trade": true,
+   "nosell": true,
+   "price": 500,
+   "recipes": [
+    "fn_loom"
+   ],
+   "routes": [
+    "craftable",
+    "npc",
+    "player-trade"
+   ],
+   "soldBy": [
+    "tailor"
+   ],
+   "mentions": [],
+   "noProductionRoute": false,
+   "note": null,
+   "acquisition": [
+    "craftable",
+    "npc"
+   ]
+  },
+  {
    "id": "rare_drowned_bell",
    "n": "Drowned chapel bell",
    "cat": "furniture",
@@ -11453,6 +11486,102 @@
    "price": 60,
    "recipes": [
     "potion_keg"
+   ],
+   "routes": [
+    "craftable",
+    "player-trade"
+   ],
+   "soldBy": [],
+   "mentions": [],
+   "noProductionRoute": false,
+   "note": null,
+   "acquisition": [
+    "craftable"
+   ]
+  },
+  {
+   "id": "wool",
+   "n": "Wool",
+   "cat": "cloth",
+   "stack": true,
+   "kg": 0.3,
+   "trade": true,
+   "nosell": false,
+   "price": 1,
+   "recipes": [],
+   "routes": [
+    "gatherable",
+    "player-trade"
+   ],
+   "soldBy": [],
+   "mentions": [
+    "skinning"
+   ],
+   "noProductionRoute": true,
+   "note": null,
+   "acquisition": [
+    "gatherable"
+   ]
+  },
+  {
+   "id": "flax",
+   "n": "Flax",
+   "cat": "cloth",
+   "stack": true,
+   "kg": 0.2,
+   "trade": true,
+   "nosell": false,
+   "price": 1,
+   "recipes": [],
+   "routes": [
+    "gatherable",
+    "player-trade"
+   ],
+   "soldBy": [],
+   "mentions": [
+    "gather"
+   ],
+   "noProductionRoute": true,
+   "note": null,
+   "acquisition": [
+    "gatherable"
+   ]
+  },
+  {
+   "id": "yarn",
+   "n": "Ball of yarn",
+   "cat": "cloth",
+   "stack": true,
+   "kg": 0.1,
+   "trade": true,
+   "nosell": false,
+   "price": 1,
+   "recipes": [
+    "spin_yarn"
+   ],
+   "routes": [
+    "craftable",
+    "player-trade"
+   ],
+   "soldBy": [],
+   "mentions": [],
+   "noProductionRoute": false,
+   "note": null,
+   "acquisition": [
+    "craftable"
+   ]
+  },
+  {
+   "id": "thread",
+   "n": "Spool of linen thread",
+   "cat": "cloth",
+   "stack": true,
+   "kg": 0.05,
+   "trade": true,
+   "nosell": false,
+   "price": 1,
+   "recipes": [
+    "spin_thread"
    ],
    "routes": [
     "craftable",

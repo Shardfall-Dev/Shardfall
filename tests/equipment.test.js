@@ -220,4 +220,39 @@ eq(EQ.DEFS.filter(d => d.rare).every(d => d.fam === 'dragon'), true, 'only drago
   eq(SF.sellPrice(EQ.make('shortbow', { material: 'yew', quality: 'exceptional' })) > SF.sellPrice(EQ.make('shortbow', { material: 'pine', quality: 'normal' })), true, 'wood weapons price too');
   eq(SF.sellPrice(EQ.make('plate_chest', { material: 'valorite', quality: 'exceptional' })) > SF.sellPrice(EQ.make('plate_chest')), true, 'armour keeps its premium');
 }
+// launch QA 12-17 (W1): a merged stack heavier than you can carry (a dead pack animal's pile) comes up in legal trips:
+// EQ.pickupMost takes what was asked, or the most of it that fits; never more than asked, nothing when not one unit fits
+{
+  const ore = SF.ITEMS.ore.kg, who = () => { const c = mk({ str: 50 }); c.pack.items = []; return c; };
+  const pileOf = qty => { const p = SF.newContainer('pile'); SF.addItem(p, SF.newItem('ore', qty)); return p; };
+  const units = (...cs) => SF.unitsOf(cs).ore || 0;
+  let ch = who(), pile = pileOf(300), room = Math.floor((EQ.capFor(ch).kg + 1e-9) / ore);
+  eq(room > 0 && room < 150, true, 'STR 50 cannot lift 300 ore, nor half of it (' + room + ' fit)');
+  eq(EQ.pickupItem(ch, pile, { uid: pile.items[0].uid }).ok, false, 'pickupItem still refuses the whole stack');
+  let r = EQ.pickupMost(ch, pile, { uid: pile.items[0].uid, qty: 60 });
+  eq([r.ok, r.qty, !!r.partial, SF.count(ch.pack, 'ore'), SF.count(pile, 'ore')], [true, 60, false, 60, 240], 'exact amount: 60 asked, 60 taken');
+  ch = who(); pile = pileOf(300); const u0 = pile.items[0].uid;
+  r = EQ.pickupMost(ch, pile, { uid: u0 });
+  eq([r.ok, r.qty, r.partial, r.asked, SF.count(ch.pack, 'ore'), SF.count(pile, 'ore')], [true, room, true, 300, room, 300 - room], 'Take: the most that fits');
+  eq(SF.containerKg(ch.pack) <= EQ.capFor(ch).kg + 1e-9, true, 'never over the carrying limit');
+  eq(pile.items[0].uid, u0, 'what stays on the ground keeps its id; the part taken is a new stack');
+  eq(units(ch.pack, pile), 300, 'conservation: 300 ore before and after');
+  r = EQ.pickupMost(ch, pile, { uid: u0 });
+  eq([r.ok, /too heavy/.test(r.reason), SF.count(ch.pack, 'ore'), SF.count(pile, 'ore')], [false, true, room, 300 - room], 'zero fit: refused, nothing moves');
+  ch = who(); pile = pileOf(300); r = EQ.pickupMost(ch, pile, { uid: pile.items[0].uid, qty: 150 });
+  eq([r.ok, r.qty, SF.count(pile, 'ore')], [true, room, 300 - room], 'Half (150): the most of that half that fits');
+  ch = who(); pile = pileOf(300); r = EQ.pickupMost(ch, pile, { uid: 999999 });
+  eq([r.ok, r.reason, SF.count(pile, 'ore')], [false, 'item is gone', 300], 'stale selection: an item no longer there is refused');
+  r = EQ.pickupMost(ch, pile, { uid: pile.items[0].uid, qty: 301 });
+  eq([r.ok, SF.count(pile, 'ore')], [false, 300], 'more than the stack: refused');
+  r = EQ.pickupMost(ch, pile, { uid: pile.items[0].uid, qty: 0 });
+  eq([r.ok, SF.count(pile, 'ore')], [false, 300], 'zero: refused');
+  // a non-stacking item too heavy to lift is never split
+  ch = who(); const big = SF.newContainer('pile'), anvil = EQ.make('plate_chest'); SF.addItem(big, anvil); ch.pack.items = [SF.newItem('ore', room)];
+  r = EQ.pickupMost(ch, big, { uid: anvil.uid }); eq([r.ok, big.items.length], [false, 1], 'a whole item that does not fit stays whole');
+  // two looters share one pile, each up to their own limit, and nothing is made or lost
+  const a1 = who(), a2 = who(); pile = pileOf(300); const u = pile.items[0].uid;
+  EQ.pickupMost(a1, pile, { uid: u }); EQ.pickupMost(a2, pile, { uid: u });
+  eq([SF.count(a1.pack, 'ore'), SF.count(a2.pack, 'ore'), units(a1.pack, a2.pack, pile)], [room, room, 300], 'two looters: each takes what fits, units conserved');
+}
 console.log(fails ? fails + ' FAILED' : 'ALL PASS'); process.exit(fails ? 1 : 0);

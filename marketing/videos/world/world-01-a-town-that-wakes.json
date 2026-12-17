@@ -1,0 +1,32 @@
+{
+ "slug": "world-01-a-town-that-wakes",
+ "series": "world", "pillar": "A world, not a theme park", "phase": "a",
+ "title": "A Town That Wakes Without You — Anniabreen Online",
+ "hook": "Remember when MMORPGs were worlds?",
+ "truth": ["A2", "E1", "E4", "E5", "E6", "B4"],
+ "music": { "cue": "s2-town-day", "start": 4, "gain": 0.5 },
+ "voice": { "name": "am_michael", "speed": 0.92 },
+ "lines": [
+  { "at": 0.6, "text": "Remember when MMORPGs were worlds, not theme parks?", "say": "Remember when M M O R P Gs were worlds, not theme parks?" },
+  { "at": 6.2, "text": "In Abeerdoom, the day begins whether you are there or not." },
+  { "at": 11.6, "text": "Smiths work. Traders cross the bridge. Guards keep the peace." },
+  { "at": 21.9, "text": "And when night falls, the lamps are all you have." }
+ ],
+ "shots": [
+  { "id": "exchange-morning", "from": "abeerdoom-exchange-market", "hour": 7.5, "seconds": 6, "route": [[436, 1046], [446, 1050]], "loadout": "ringmail-bronze" },
+  { "id": "bridge-crossing", "from": "abeerdoom-exchange-bridge", "hour": 9.5, "seconds": 5.5, "at": [492, 1047.5], "route": [[490, 1047.5], [474, 1047.5]], "dissolve": true },
+  { "id": "mynoc-forge", "from": "mynoc-forge", "hour": 11, "seconds": 5 },
+  { "id": "forest-road", "from": "wild-forest", "hour": 17.5, "seconds": 5, "route": [[328, 206], [338, 212]], "dissolve": true },
+  { "id": "night-lamps", "from": "abeerdoom-night-lamps", "hour": 22, "seconds": 5.5, "route": [[412, 1004], [420, 1008]], "dissolve": true }
+ ],
+ "thumb": { "shot": "exchange-morning", "t": 3.0, "text": "A world, not a theme park" },
+ "end": { "line": "Coming December 2026", "seconds": 3 },
+ "copy": {
+  "youtube_title": "A Town That Wakes Without You | Anniabreen Online",
+  "short_title": "Remember when MMORPGs were worlds? #AnniabreenOnline",
+  "description": "Abeerdoom, the royal capital of Anniabreen, from morning to night: townsfolk at work, the Mynoc forge, the forest road, the lamps after dark. Anniabreen Online is a classic-inspired isometric sandbox MMORPG that runs in your browser. Coming December 2026.",
+  "caption": "A town that wakes without you. Anniabreen Online, a classic isometric sandbox MMORPG in your browser. Coming December 2026.",
+  "post": "Remember when MMORPGs were worlds, not theme parks? Morning to night in Abeerdoom, filmed in the game.",
+  "hashtags": ["#AnniabreenOnline", "#MMORPG", "#sandbox", "#indiegame"]
+ }
+}
