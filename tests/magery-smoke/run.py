@@ -31,6 +31,9 @@ EXPECT = {
   'disguise.js': {'tailorStock': True, 'worn': True, 'kitName': True, 'overhead': True, 'ownKept': True, 'newFace': True, 'uses': 4, 'kitLabel': 'Disguise kit (4 uses)',
                   'knownInDisguise': True, 'off': True, 'unknownBarefaced': True, 'unknownNewFace': True, 'woreOff': True, 'guardTore': True, 'wornAgain': True, 'slipped': True,
                   'criminal': True, 'criminalRefused': True, 'usesLeft': 1},
+  # GA2-01: offline Stealing weighs the actual crafted piece (material mass), as the server does
+  'theft.js': {'golden_ringmail_tunic': {'stones': 13, 'heavy': True, 'stolen': False, 'once': True}, 'mithril_plate_chest': {'stones': 6.3, 'heavy': False, 'stolen': True, 'once': True},
+               'iron_ringmail_tunic': {'stones': 10, 'heavy': False, 'stolen': True, 'once': True}, 'iron_plate_chest': {'stones': 14, 'heavy': True, 'stolen': False, 'once': True}},
   # UOR-9b / UOR-1d: the bank's notice board (pin, take down) and an escorted traveller who follows and pays at the destination
   'contracts.js': {'three': True, 'listed': True, 'noPostForm': True, 'notBefore': True, 'take': True, 'taken': True, 'counted': True, 'claim': True, 'huntPaid': True, 'huntGone': True, 'refused': True, 'deliver': True, 'dlvPaid': True, 'kept': True},
   'boards.js': {'town': True, 'bankHasBoard': True, 'open': True, 'panel': 'board', 'pin': True, 'listed': True, 'mine': True, 'removed': True, 'take': True, 'traveller': True, 'followed': True, 'close': True, 'claim': True, 'over': True, 'feePositive': True, 'isles': True, 'again': True, 'spot': True, 'ferried': True, 'saved': True, 'resumed': True, 'hurt': True, 'slain': True, 'noRest': True, 'cleared': True},
