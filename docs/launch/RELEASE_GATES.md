@@ -9,9 +9,9 @@ persistent realm, 20–50 players) and **Public launch**. Rows: [LAUNCH_TRACKER.
 | G1 Infrastructure | Production certified | staging through Cloudflare with origin lock; production deployed with same config | PL-01-03..12 rows verified; probe + smoke runs | open |
 | G2 Authentication | Real registration and recovery tested | email sign-up, confirm, reset, Google; limits known | staging runs with real mail | unverified |
 | G3 Backups | Successful hosted restoration drill | off-site backups on, property drill passed, RPO/RTO set | PL-02-01..06 | partly (empty-realm drill passed) |
-| G4 Security | No unresolved critical or high release blockers | audit done; highs fixed with tests; deps 0 high | PL-05 | in PR: audit #603 (0 critical, highs fixed), deps #599; passes when both merge and the walls finding is fixed or accepted |
+| G4 Security | No unresolved critical or high release blockers | audit done; highs fixed with tests; deps 0 high | PL-05 | #599, #603, #607 merged (v0.315): 0 critical, highs fixed with tests, deps 0 high, walls finding fixed. Passes pending the second audit at RC (PL-05-06) |
 | G5 Persistence | No demonstrated duplication or property loss | lifecycle matrix with failure injection green | PL-06 | partly |
-| G6 Capacity | Sustainable population certified by load and soak | hosted ramp + 2 h hold at beta size, CPU quota stable; 24 h soak before launch | PL-04 reports | open |
+| G6 Capacity | Sustainable population certified by load and soak | hosted ramp + 2 h hold at beta size, CPU quota stable; 24 h soak before launch | PL-04 reports | hosted ramp 12-17 on perf-1x: 150 within every gate, 200 fails (tick avg 16.3; saves 17 s after a 200 login storm). Proposed certified ≈ 105. Open: fixed-judge re-run, 2 h hold, 24 h soak (running since 13:45 UTC 12-17) |
 | G7 Economy | Crafting and economic release gates passed | not required for a wiped beta; required for the permanent realm | CRAFT-23 + PL-07 | waits crafting |
 | G8 Gameplay | Core multiplayer journeys passed | 15 min / 1 h / 5 h journeys pass on staging | PL-09 | open |
 | G9 Cross-platform | Actual supported hardware verified | Windows + one phone verified | PL-10 owner results | open |
