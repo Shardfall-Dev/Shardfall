@@ -421,6 +421,32 @@ EQ.unequipItem = (ch, a) => EQ.tx(ch, () => { const it = ch.equip[a.slot]; if (!
 /* moveItem / pickupItem: container to container through the conserving transfer, with the carrying-capacity check when cap is given */
 EQ.moveItem = (from, to, a) => SF.transfer(from, to, +a.uid, a.qty, { cap: a.cap, fromVer: a.fromVer });
 EQ.pickupItem = (ch, from, a) => { if (a.qty !== undefined && !(a.qty > 0)) return { ok: false, reason: 'nothing to take' }; return SF.transfer(from, ch.pack, +a.uid, a.qty, { cap: EQ.capFor(ch) }); };
+/* takeAll (launch QA 12-17): Take all from a pile or body. A refusal no longer stops it: every stack that fits whole comes first, in
+   order (so a light valuable behind a heavy stack is not left), then the most of each stack still there that fits. Returns
+   { took: [{ uid, id, qty, item }], why } (why: the first refusal, '' when everything came). item: the stack as it was (whole) or the
+   part's source (partial), for the server's ledger. Game and server. */
+EQ.takeAll = (ch, from, mayTake) => {
+  const took = [], refused = []; let why = '';
+  for (const it of from.items.slice()) { if (mayTake && !mayTake(it)) continue; const q = it.qty, r = EQ.pickupItem(ch, from, { uid: it.uid }); if (r.ok) took.push({ uid: it.uid, id: it.id, qty: q, item: it }); else { refused.push(it); if (!why) why = r.reason; } }
+  for (const it of refused) { if (!from.items.includes(it)) continue; const r = EQ.pickupMost(ch, from, { uid: it.uid }); if (r.ok) took.push({ uid: it.uid, id: it.id, qty: r.qty, item: it, partial: !!r.partial }); }
+  if (refused.every(it => !from.items.includes(it))) why = '';
+  return { took, why };
+};
+/* pickupMost (launch QA 12-17): what pickupItem would take, or, when that stack is too heavy to lift whole, the most of it that fits
+   (a merged load from a dead or released pack animal comes up in legal trips). Never more than asked, never over the carrying limit,
+   nothing when not one unit fits, and a non-stacking item never splits. { ok, qty, partial, asked } on success. Game and server. */
+EQ.pickupMost = (ch, from, a) => {
+  const r = EQ.pickupItem(ch, from, a); if (r.ok || !/too heavy/.test(r.reason || '')) return r;
+  const it = from.items.find(i => i.uid === +a.uid); if (!it || !SF.ITEMS[it.id] || !SF.ITEMS[it.id].stack) return r;
+  const want = a.qty === undefined ? it.qty : a.qty, cap = EQ.capFor(ch), unit = SF.itemKg(Object.assign({}, it, { qty: 1 }));
+  if (!(unit > 0)) return r;
+  let n = Math.min(want - 1, Math.floor((cap.kg - SF.containerKg(ch.pack)) / unit + 1e-9));
+  for (let k = 0; k < 4 && n >= 1; k++, n--) {   // the float edge: one or two fewer at most
+    const t = SF.transfer(from, ch.pack, it.uid, n, { cap }); if (t.ok) return Object.assign(t, { partial: true, asked: want });
+    if (!/too heavy/.test(t.reason || '')) return t;
+  }
+  return r;
+};
 /* dropItem: out of the pack or a slot; place(item) puts it in the world and must return true, or the drop is undone.
    Validate → stage (pack/equip change) → audit pack, bank, equipment → commit (place) last, so a refused drop never reaches
    the world and a placed item is never also left behind. An item whose uid is repeated anywhere is not dropped at all. */

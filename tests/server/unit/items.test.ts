@@ -105,7 +105,13 @@ test('split and merge inside the backpack, and the capacity check on taking', ()
   pop(w).clear(); const heavy = SF.newItem('ironbar', 5000); assert.ok(SF.ITEMS.ironbar);
   const pile = (w as any).addRemains('realm', { name: 'dropped items', items: [heavy], x: a.s.x, y: a.s.y, sect: 0, life: 600, pile: true });
   const r = w.item('Stack', { op: 'take', from: pile.nid, item: heavy.sid });
-  assert.ok(r, 'refused: too heavy'); assert.equal(pile.cont.items[0].qty, 5000, 'nothing taken, nothing lost');
+  /* launch QA 12-17 (W1): it used to refuse and take nothing, which left a dead pack animal's merged load stuck; now it takes the most
+     that fits (EQ.pickupMost), says so, never goes over the limit and loses nothing */
+  const got = SF.count(a.ch.pack, 'ironbar'), room = Math.floor((SF.EQ.capFor(a.ch).kg - (SF.containerKg(a.ch.pack) - got * SF.ITEMS.ironbar.kg)) / SF.ITEMS.ironbar.kg + 1e-9);
+  assert.match(String(r), /You take \d+ of 5000: the rest is too heavy/); assert.ok(got > 0 && got === room, 'the most that fits (' + got + ' of ' + room + ')');
+  assert.ok(SF.containerKg(a.ch.pack) <= SF.EQ.capFor(a.ch).kg + 1e-9, 'never over the carrying limit');
+  assert.equal(pile.cont.items[0].qty + got, 5000, 'nothing lost'); assert.equal(pile.cont.items[0].sid, heavy.sid, 'what stays keeps its id');
+  assert.match(String(w.item('Stack', { op: 'take', from: pile.nid, item: heavy.sid })), /heavy/, 'full: refused, nothing more moves'); assert.equal(pile.cont.items[0].qty + got, 5000);
 });
 
 test('a creature killed online leaves remains with its species’ loot; its killer can take it', () => {
