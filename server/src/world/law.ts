@@ -12,7 +12,12 @@ export interface Report { key: string; at: number; list: { id: string; name: str
 
 export const LAW = { reportSeconds: 300 };   // a ghost may report its murderers for five minutes, or until it is restored to life
 
-export const newRealmLaw = () => LAWC.newLaw(null);
+/* GA2-W1 (gameplay audit II, PR #641): the core's caps (96 aggression records, 256 death keys) are sized for one offline player. A realm
+   holds every character's fights: with more than ~96 fights under way the oldest live records fell out, so a defender's lawful answer
+   gave its aggressor a right over it and killing the defender stopped being a murder. A record lives 120 s and a death key matters for
+   the 300 s report window; these caps cover thousands of fights and deaths in that time (about 150 bytes a record). */
+export const REALM_LAW = { maxRecords: 20_000, maxDeaths: 8_192 };
+export const newRealmLaw = () => LAWC.newLaw(null, REALM_LAW);
 export const cleanLaw = (s: unknown): LawState => LAWC.cleanState(s);
 /* the one letter a public face carries: absent for an innocent */
 export const notoShort = (n: Noto) => n === 'innocent' ? undefined : LAWC.SHORT[n];

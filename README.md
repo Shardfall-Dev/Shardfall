@@ -41,6 +41,14 @@ The gameplay audit's 200-actor PvE run showed tick spikes when many creatures di
 - Measured (native runner, this container): 200 deaths in one tick on a full realm cost 0.053–0.070 ms each before, 0.023–0.029 ms after. In the audit's PvE campaign (200 warriors, 200 rats) the tick where all the rats die spent 32.6–34.8 ms in fights before (3 runs) and 19.8 ms or less after; that campaign's p99 tick went from 15.3–24.8 ms to 11.2–18.3 ms (6 runs each).
 - Not changed: the campaigns' largest tick (40–60 ms at tick 20) is their own set-up, which empties the realm and lets every spawner refill in one pulse. On a live server that happens once, at start; the respawn at dusk (94 creatures) costs about 3 ms.
 - Tests: `tests/server/unit/creature-death-refs.test.ts` (no living creature or trip points at a dead leader after a realm-wide massacre with trips under way, after a save restore, and a cemetery's dead still carry its loot).
+## vNEXT — Murders stay reportable in busy realms (gameplay audit II, GA2-W1)
+
+The online law kept only 96 fight records for the whole realm, a limit sized for one offline player. With more than about 96 fights going on at once, the oldest live records were dropped. A defender's answer then counted as giving its attacker the right to fight back, so killing the defender was no longer a murder and could not be reported. In the 200-mage campaign 8 of 21 defenders who died could not report their killer.
+
+- `server/src/world/law.ts`: `REALM_LAW` gives a realm's law 20,000 fight records and 8,192 remembered deaths. A record lasts 120 s and a death matters for the 300 s report window.
+- `shared/law.js`: a law over its limit now drops expired records before any live one (offline too).
+- Measured: the 200-mage campaign (`tests/qa/2026-12-17-ga2-magic-pvp.test.ts`, PR #641) goes from 8 of 21 defenders unreportable to 0 of 21 (21 reported). The audit's probe `tests/qa/2026-12-17-ga2-findings.test.ts` fails before and passes after.
+- Tests: `tests/server/unit/law-capacity.test.ts` (1,000 fights at once stay murders; the old limit loses them; expired records go first; 3,000 deaths are remembered).
 
 ## v0.315 — Security audit fixes (PL-05-02)
 
