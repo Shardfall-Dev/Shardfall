@@ -42,7 +42,7 @@ trigger CI once and stop.
 | C2 | Movement: rebindable directions and sprint, primary + secondary, toggle sprint, pad dead zones, RMB released outside the window, focus loss, controller unplug (§3) | Sonnet medium | C1 | queued |
 | C3 | Controls panel in Options: searchable categories, primary/secondary, mouse middle/side buttons, Replace/Cancel conflicts, reset category/all, search by key (§4) | Sonnet medium | C1 (with C2 in one thread) | queued |
 | C4 | Quick Bind (ElvUI hover-to-bind) from bar, spellbook, skills, bag, paper doll, pet commands, action catalogue; Save/Cancel/Undo; keyboard focus (§5) | Sonnet medium | C3, C5 | queued |
-| C5 | Bottom action bar: 12 slots, keys 1..0 - =, drag/drop/swap/lock/scale/position, picker, extra bars, slot states, touch long-press; legacy pages kept (§6) | Sonnet medium (UI) | C1 | queued |
+| C5 | Bottom action bar: 12 slots, keys 1..0 - =, drag/drop/swap/lock/scale/position, picker, extra bars, slot states, touch long-press; legacy pages kept (§6) | Sonnet medium (UI) | C1 | PR open (hold), see C5 notes below |
 | C6 | Action coverage: every skill, spell, usable item, profession, pet command, window as a registry entry with name, category, icon, target mode, availability reason, online adapter; coverage matrix (§7) | Opus medium (adapters) + Haiku (matrix) | C1 | queued |
 | C7 | Weapon and item switching by exact instance: hotbar entry for an owned item, server-validated, stale and missing handled, replenishing stacks (§8) | Opus medium + security review (items) | C5, C6 | queued |
 | C8 | Classic targeting: next/prev/nearest hostile, friendly, creature, party, pet, self, current, last, last hostile/friendly, previous selection, set last, attack last hostile, cancel, clear; separate histories; legal and visibility checks (§9) | Opus medium | C1 | PR open with C9 (`src/targeting.js`) |
@@ -94,3 +94,24 @@ browser gameplay offline, local multiplayer (real server), real hardware. Hardwa
   two real clients, real controller. Known gaps: online, Last Target is recorded when the page sends the release or the attack (the
   server's refusal does not undo it); skill cursors (taming, Anatomy ...) take Last / Current / Self offline only, as online they act
   on the selection already; the controller has no default buttons for T / G / Shift+G until stage C10.
+
+## C5 notes: the bottom action bar (`src/actionbar.js`)
+
+- Twelve slots, bottom centre, default keys `1 2 3 4 5 6 7 8 9 0 - =` (`KB_SLOT_KEYS` in `src/keys.js`; they are the position bindings
+  `slot:1`..`slot:12`, rebindable in Options, Keys, group "Action bar"). The old fixed `vis:1..3` keys are gone; the round three-slot
+  bar and its page button stay in the page, hidden, because older code and the gamepad (`vis:N`) still address them.
+- A slot is `P.hotbar[i]` = `{ k: 'spell' | 'item' | 'act', id }`, the entry the server already holds; pressing one is
+  `inputRun('slot:N', 'bar')`, the same intent as its key. Online the page's existing hotbar sync sends all 12 positions.
+- Setting a slot: drag a spell sign from the spellbook, drag a usable backpack item onto it (creates a shortcut to the kind; the item
+  never moves or is used up; gear is refused until C7), drag slot to slot (swap), drag a slot off the bar (clear), click an empty
+  slot or right-click / long-press any slot for the searchable picker (spells in the book, abilities, usable items).
+- Slot states: icon (spell signs, backpack icons, a lettered medallion for abilities until art exists), key label, quantity,
+  cooldown (only real cooldowns: consumable families and abilities that already have one), not enough mana, missing (no scroll / book,
+  none left), active (hidden, meditating, bandage), pending (just used and waiting for a target), prepared and held spell.
+  Tooltip on hover and on keyboard focus. Not yet drawn: equipped indicator (C7), controller prompts (C10).
+- Layout (gear button): scale (six steps), compact slots, hide empty slots, lock layout (blocks drag and rearranging, not use),
+  drag the grip to move, reset. Stored per character on this device (`shardfall.abar.v1.<char>`), not in the save and not synced.
+  On a phone held sideways the slots shrink and the bar slides left of the Attack button.
+- Not in this PR (later stages): extra bars, Quick Bind (C4), equipped-item slots (C7), profile storage (C11), controller layers (C10).
+- Tests: `tests/keys-smoke/actionbar.py` (called from `run.py`), 45 checks: browser gameplay offline plus an online stand-in session
+  (commands captured, no server). Screenshots: project files `controls-c5/` (PNGs are gitignored). Not run: real server, real touch device, real controller.

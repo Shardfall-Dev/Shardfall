@@ -95,4 +95,6 @@ r = subprocess.run([sys.executable, os.path.join(os.path.dirname(os.path.abspath
 check(r.returncode == 0, 'tests/keys-smoke/input.py passes')
 r = subprocess.run([sys.executable, os.path.join(os.path.dirname(os.path.abspath(__file__)), 'targeting.py'), f, chrome])   # controls C8 + C9: targeting and precast
 check(r.returncode == 0, 'tests/keys-smoke/targeting.py passes')
+r = subprocess.run([sys.executable, os.path.join(os.path.dirname(os.path.abspath(__file__)), 'actionbar.py'), f, chrome])
+check(r.returncode == 0, 'tests/keys-smoke/actionbar.py passes')
 print('FAIL: ' + '; '.join(fails) if fails else 'ALL OK'); sys.exit(1 if fails else 0)

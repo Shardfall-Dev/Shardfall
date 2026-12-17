@@ -43,7 +43,7 @@ with sync_playwright() as p:
     # --- 6. a held hotbar key runs once ---
     ev("() => { const S = __SF; S.P.hotbar[0] = { k: 'act', id: 'meditate' }; S.P.hbPage = 0; }"); clear()
     ev("() => { const o = { key: '1', code: 'Digit1', bubbles: true, cancelable: true }; document.body.dispatchEvent(new KeyboardEvent('keydown', o)); for (let i = 0; i < 4; i++) document.body.dispatchEvent(new KeyboardEvent('keydown', Object.assign({ repeat: true }, o))); document.body.dispatchEvent(new KeyboardEvent('keyup', o)); }")
-    check(trace() == ['vis:1/key'], 'key 1 held with four repeats: one intent', trace())
+    check(trace() == ['slot:1/key'], 'key 1 held with four repeats: one intent', trace())
     armed0 = ev("() => !!__SF.P.armed"); clear()
     ev("() => { const o = { key: ' ', code: 'Space', bubbles: true, cancelable: true }; document.body.dispatchEvent(new KeyboardEvent('keydown', o)); for (let i = 0; i < 3; i++) document.body.dispatchEvent(new KeyboardEvent('keydown', Object.assign({ repeat: true }, o))); document.body.dispatchEvent(new KeyboardEvent('keyup', o)); }")
     check(trace() == ['act:arm/key'], 'Space held: one arm intent, repeats do nothing', trace())
