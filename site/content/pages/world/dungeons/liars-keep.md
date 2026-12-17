@@ -23,7 +23,7 @@ standfirst: Tier 2. A ruined tower of illusions at the north tip of Moonglen's i
 
 A ruined tower of illusions at the island's north tip. Three levels: the gatehall, the mirror stair and the throne of lies.
 Cracked mirrors, masks and drapes fill it. Not every chest is a chest. On the throne at the bottom sits the **False King**, a crowned mummy painted gold, who has more than one face to show
-you. It is the second tier, harder than the Bell and gentler than Hollowdeep. *(row E2)*
+you. It is the second tier, harder than the Bell and gentler than Hollowdeep.
 
 ## What the college says
 
@@ -42,12 +42,12 @@ sealed it to keep him in or others out, we do not say.
 
 :::aside
 **Box. Liar's Keep.** Tier 2, three levels, with ore veins on each. Some of what is in the keep is not what it looks like.
-Nothing here says which, or how to find out. *(rows E2, B3)*
+Nothing here says which, or how to find out.
 :::
 
 ## What is playable
 
-| | Single-player | Online | Rows |
-| --- | --- | --- | --- |
-| The dungeon, its levels and its boss | **Playable** | **Online · verified** | E2 |
-| Mining veins | **Playable** | **Online · verified** | B3 |
+| | Single-player | Online |
+| --- | --- | --- |
+| The dungeon, its levels and its boss | **Playable** | **Online · verified** |
+| Mining veins | **Playable** | **Online · verified** |

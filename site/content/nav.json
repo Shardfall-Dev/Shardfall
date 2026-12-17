@@ -3,7 +3,7 @@
   { "id": "news", "label": "News", "href": "news/index.html", "icon": "news", "chapter": "news",
     "stub": { "title": "Royal Dispatches", "blurb": "The clerks of Abeerdoom write up each milestone of the realm here, with its date and what it means for a traveller." } },
   { "id": "about", "label": "About the Game", "href": "about/index.html", "icon": "houses", "chapter": "guide",
-    "stub": { "title": "About the Game", "blurb": "What Anniabreen Online is, what it is not, and what can be played today." } },
+    "stub": { "title": "About the Game", "blurb": "What Anniabreen Online is, what it is not, and what already works." } },
   { "id": "world", "label": "The World", "href": "world/index.html", "icon": "world", "chapter": "world",
     "stub": { "title": "The World", "blurb": "Abeerdoom, its towns, its dungeons and the wilds between them, set down for new adventurers." } },
   { "id": "guide", "label": "Game Guide", "href": "guide/index.html", "icon": "guide", "chapter": "guide",
@@ -16,7 +16,7 @@
     "stub": { "title": "Guilds and Factions", "blurb": "Guilds, parties, and the banner war between the Crown's Oath and the Scarlet Pact." } },
   { "id": "screens", "label": "Screenshots", "href": "screenshots/index.html", "icon": "atlas", "chapter": "atlas",
     "stub": { "title": "Screenshots", "blurb": "Pictures taken in the real game, with the place, the build and whether the scene was staged." } },
-  { "id": "wiki", "label": "Wiki", "href": "../wiki/index.html", "icon": "wiki" },
+  { "id": "wiki", "label": "Wiki", "href": "wiki/index.html", "icon": "wiki" },
   { "id": "community", "label": "Community", "href": "community.html", "icon": "community" },
   { "id": "faq", "label": "FAQ", "href": "faq.html", "icon": "q" }
 ]

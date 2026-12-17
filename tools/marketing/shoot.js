@@ -1,0 +1,82 @@
+#!/usr/bin/env node
+/* Marketing video factory, step 1: film every shot of one episode from the real built game (dev tool, never shipped).
+   node tools/marketing/shoot.js marketing/videos/<series>/<episode>.json [--work DIR] [--aspects land,vert] [--only shotId,shotId]
+   Each shot is filmed twice on the virtual clock (tools/trailer/lib/capture.js): 'land' 1920x1080 and 'vert' 1080x1920, so the 9:16 cut is a
+   real vertical view of the world, not a crop and never an upscale. Same seed and script, so both takes show the same action.
+   Shot fields (a superset of tools/site/capture/shots.json recipes; "from": "<shots.json id>" copies one as the base):
+     loadout (tools/site/capture/loadouts or tools/trailer/loadouts), hero {name,template,look}, at [x,y], hour, zoom (land) / vzoom (vert),
+     pre [js], spawn [{type,dx,dy,scale,hostile,name}], war, arm (index into spawn: the hero attacks it, as a player double-click does),
+     post [js] (window.__sp[i] = spawned ids), after (virtual frames after post), post2 [js], settle (virtual frames before filming), seconds, route [[x,y]..] + run, dolly [[x,y]..],
+     beats [{at: seconds, js}] (staging during the take), hud (true: page with interface), staged ("how it was staged" or false), note.
+   Output: WORK/<aspect>/<shot id>/frame_#####.jpg, WORK/<aspect>/<shot id>.audio.json, WORK/shots.json (what was filmed, with build + commit). */
+const fs = require('fs'), path = require('path');
+const { Cap, PRESETS, ROOT } = require('../trailer/lib/capture');
+PRESETS.land = { w: 800, h: 450, dsf: 2.4, out: '1920x1080' };
+PRESETS.vert = { w: 450, h: 800, dsf: 2.4, out: '1080x1920' };
+const a = process.argv.slice(2), arg = (k, d) => { const i = a.indexOf('--' + k); return i < 0 ? d : (a[i + 1] && !a[i + 1].startsWith('--') ? a[i + 1] : true); };
+const epFile = a.find(x => x.endsWith('.json')); if (!epFile) { console.error('usage: shoot.js episode.json [--work DIR]'); process.exit(2); }
+const ep = JSON.parse(fs.readFileSync(epFile, 'utf8'));
+const work = arg('work', path.join(ROOT, 'work', 'marketing', ep.slug)), aspects = String(arg('aspects', 'land,vert')).split(','), only = arg('only', '') ? String(arg('only')).split(',') : null;
+const SITE = JSON.parse(fs.readFileSync(path.join(ROOT, 'tools/site/capture/shots.json'), 'utf8'));
+function loadout(name) {
+  for (const d of ['tools/site/capture/loadouts', 'tools/trailer/loadouts']) { const f = path.join(ROOT, d, name + '.json'); if (fs.existsSync(f)) return JSON.parse(fs.readFileSync(f, 'utf8')); }
+  throw new Error('no loadout ' + name);
+}
+function recipe(s) { const base = s.from ? SITE.find(x => x.id === s.from) : null; if (s.from && !base) throw new Error('no shots.json recipe ' + s.from); return Object.assign({}, base || {}, s); }
+
+async function take(s, aspect) {
+  const c = await Cap.open({ preset: aspect, fps: ep.fps || 30 });
+  try {
+    const lo = s.loadout ? loadout(s.loadout) : null;
+    await c.newHero(Object.assign({ name: 'Aldric', template: 'swordsman', town: 'abeerdoom' }, lo ? { name: lo.name, template: lo.template, look: lo.look } : {}, s.hero || {}));
+    await c.seed(s.seed || ep.seed || 7);
+    if (lo) { const r = await c.dress(lo); const bad = r.filter(x => x.error || x.worn === false); if (bad.length) console.warn(s.id, 'loadout problems', JSON.stringify(bad)); }
+    for (const e of s.pre || []) await c.eval(e);
+    if (s.at) await c.tp(s.at[0], s.at[1]);
+    if (s.hour !== undefined) await c.hour(s.hour);
+    const z = aspect === 'vert' ? (s.vzoom || s.zoom) : s.zoom; if (z) await c.zoom(z);
+    await c.settle(s.settle === undefined ? 40 : s.settle, 50);
+    await c.eval('window.__sp = []');
+    for (const m of s.spawn || []) { const r = await c.spawn(m.type, m.dx, m.dy, m); await c.eval(id => window.__sp.push(id), r && r.id); }
+    if (s.war) await c.war(true);
+    if (s.arm !== undefined) await c.eval(i => { const S = __SF, m = S.ents.find(e => e.id === window.__sp[i]); return m ? S.armOn(m) : false; }, s.arm);
+    for (const e of s.post || []) await c.eval(e);
+    if (s.after) await c.settle(s.after, 20);   // virtual frames after post (as in shots.json), then post2
+    for (const e of s.post2 || []) await c.eval(e);
+    if (s.hud) await c.eval(() => { const st = document.createElement('style'); st.textContent = '#log{display:none !important} #gph{display:none !important}'; document.head.appendChild(st); });
+    await c.hud(!!s.hud);
+    await c.eval('__TR.audio.length = 0; __TR.t0 = __TR.vt');
+    const dir = path.join(work, aspect, s.id); fs.rmSync(dir, { recursive: true, force: true }); fs.mkdirSync(dir, { recursive: true });
+    const beats = (s.beats || []).slice().sort((x, y) => x.at - y.at), fps = c.fps, n = Math.round((s.seconds || 5) * fps);
+    const beat = async (cc, i) => { while (beats.length && beats[0].at * fps <= i) { const b = beats.shift(); await cc.eval(b.js); } };
+    let frames;
+    if (s.route) {   // the hero walks the waypoints like a player on the stick (real walk animation, the camera follows; the stick sits off screen); filming stops at `seconds`
+      let wp = 0; frames = 0;
+      for (let i = 0; i < n; i++) {
+        wp = await c.eval(([pts, wp, run]) => { const S = __SF, P = S.P; while (wp < pts.length && Math.hypot(pts[wp][0] - P.x, pts[wp][1] - P.y) < .7) wp++;
+          if (wp >= pts.length) { S.JOY.on = false; P.sprintOn = false; return wp; }
+          const a = S.screenOf(P), b = S.screenOf({ x: pts[wp][0], y: pts[wp][1] }), dx = b.x - a.x, dy = b.y - a.y, m = Math.hypot(dx, dy) || 1;
+          S.JOY.on = true; S.JOY.x0 = -9999; S.JOY.y0 = -9999; S.JOY.x = -9999 + dx / m * 60; S.JOY.y = -9999 + dy / m * 60; P.sprintOn = !!run; return wp; }, [s.route, wp, !!s.run]);
+        await beat(c, i); await c.step(); await c.grab(path.join(dir, `frame_${String(i + 1).padStart(5, '0')}.jpg`)); frames++;
+      }
+      await c.eval(() => { __SF.JOY.on = false; __SF.P.sprintOn = false; });
+    } else if (s.dolly) frames = await c.dolly(dir, s.dolly, s.seconds || 5, beat);
+    else frames = await c.film(dir, s.seconds || 5, beat);
+    fs.writeFileSync(path.join(work, aspect, s.id + '.audio.json'), JSON.stringify({ t0: await c.eval('__TR.t0'), fps, events: await c.audioLog() }));
+    return { frames, build: c.build, commit: c.sha.slice(0, 10), errors: c.errors.slice(0, 3) };
+  } finally { await c.close(); }
+}
+(async () => {
+  fs.mkdirSync(work, { recursive: true });
+  const recFile = path.join(work, 'shots.json'), rec = fs.existsSync(recFile) ? JSON.parse(fs.readFileSync(recFile, 'utf8')) : {};
+  for (const raw of ep.shots) {
+    if (only && !only.includes(raw.id)) continue;
+    const s = recipe(raw);
+    for (const asp of aspects) {
+      const t = Date.now(), r = await take(s, asp);
+      rec[s.id + '/' + asp] = { shot: s.id, aspect: asp, frames: r.frames, build: r.build, commit: r.commit, staged: s.staged || false, hud: !!s.hud, captured_utc: new Date().toISOString().slice(0, 19) + 'Z', errors: r.errors };
+      console.log(`${s.id} ${asp}: ${r.frames} frames, ${((Date.now() - t) / 1000).toFixed(1)} s${r.errors.length ? '  PAGE ERRORS: ' + r.errors.join(' | ') : ''}`);
+      fs.writeFileSync(recFile, JSON.stringify(rec, null, 1));
+    }
+  }
+})().catch(e => { console.error(e); process.exit(1); });
