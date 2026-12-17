@@ -119,7 +119,7 @@
      0,
      2
     ],
-    "expectedCostGM": 6.12
+    "expectedCostGM": 17.2
    },
    {
     "out": "draught",
@@ -678,7 +678,7 @@
      0,
      2
     ],
-    "expectedCostGM": 6.12
+    "expectedCostGM": 17.2
    },
    {
     "out": "crossbow",
@@ -2075,11 +2075,12 @@
    },
    "fletcher": {
     "posts": 2,
-    "items": 5,
+    "items": 6,
     "crafted": 4,
     "ids": [
      "arrow",
      "bolt",
+     "feather",
      "pine",
      "knife",
      "strap"

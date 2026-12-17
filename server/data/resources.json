@@ -1785,6 +1785,11 @@
       "id": "knife",
       "qty": 1,
       "ifNone": true
+     },
+     {
+      "id": "feather",
+      "qty": 10,
+      "ifNone": true
      }
     ],
     "reward": {

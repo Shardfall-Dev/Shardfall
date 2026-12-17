@@ -1,13 +1,13 @@
 {
  "note": "Generated.",
  "summary": {
-  "recipes": 317,
-  "baseRecipes": 313,
-  "items": 446,
+  "recipes": 318,
+  "baseRecipes": 314,
+  "items": 448,
   "bySkill": {
    "blacksmithy": 74,
    "tailoring": 37,
-   "bowcraft": 8,
+   "bowcraft": 9,
    "carpentry": 68,
    "alchemy": 20,
    "cooking": 8,
@@ -16,8 +16,8 @@
    "cartography": 4,
    "inscription": 65
   },
-  "combos": 1849,
-  "qualityRecipes": 317,
+  "combos": 1856,
+  "qualityRecipes": 318,
   "costOverList": 2,
   "positiveBuyback": 1,
   "untested": 126,
@@ -68,7 +68,7 @@
    "shipdeed_caravel"
   ],
   "priceGate": 0,
-  "raisedToReference": 105,
+  "raisedToReference": 106,
   "npcPlayerOnly": 31,
   "noShopBuys": [
    "arrow",

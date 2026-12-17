@@ -4283,6 +4283,61 @@
    ]
   },
   {
+   "id": "shaft",
+   "n": "Bundle of shafts",
+   "cat": "timber",
+   "stack": true,
+   "kg": 0.4,
+   "trade": true,
+   "nosell": false,
+   "price": 4,
+   "recipes": [
+    "shafts"
+   ],
+   "routes": [
+    "craftable",
+    "player-trade"
+   ],
+   "soldBy": [],
+   "mentions": [],
+   "noProductionRoute": false,
+   "note": null,
+   "acquisition": [
+    "craftable"
+   ]
+  },
+  {
+   "id": "feather",
+   "n": "Feather",
+   "cat": "hide",
+   "stack": true,
+   "kg": 0.01,
+   "trade": true,
+   "nosell": false,
+   "price": 1,
+   "recipes": [],
+   "routes": [
+    "gatherable",
+    "npc",
+    "quest",
+    "player-trade"
+   ],
+   "soldBy": [
+    "fletcher"
+   ],
+   "mentions": [
+    "quest",
+    "skinning"
+   ],
+   "noProductionRoute": true,
+   "note": null,
+   "acquisition": [
+    "gatherable",
+    "npc",
+    "quest"
+   ]
+  },
+  {
    "id": "tmap",
    "n": "Tattered treasure map",
    "cat": "scroll",

@@ -502,6 +502,19 @@ RX({ id: 'tool_rod', name: 'Fishing rod', out: 'rod', qty: 1, skill: 'bowcraft',
 RX({ id: 'crook', name: 'Shepherd\'s crook', out: 'crook', qty: 1, skill: 'carpentry', min: 0, diff: 20, station: 'bench', tool: 'knife', inputs: { pine: 3 } });
 // the shortbow becomes a wood-primary recipe like the crossbows, so rarer woods make harder, better bows
 { const sb = SF.RECIPES.find(r => r.id === 'shortbow'); Object.assign(sb, { name: 'Bow', prim: 'wood', defMat: 'pine', lines: [{ form: 'log', qty: 4 }, { item: 'sinew', qty: 1 }] }); delete sb.inputs; }
+/* CRAFT-10 (docs/design/CRAFTING_BOWCRAFT.md): fletching becomes a chain. A log of any wood is cut into a bundle of forty shafts; a bundle,
+   ten feathers (each split into the vanes of four arrows) and an iron shard for the heads make 40 arrows or bolts. Feathers come from
+   carving harpies, and fletchers keep them on the shelf as the safety net for crafters who never fight. The bundle takes no material (any
+   log does; the wood gate still applies, so pine is the sensible log) and is a commodity: an exceptional bundle is prestige only, never a
+   better arrow. Ammunition stays prestige only when exceptional (SF.QPROFILE consumable_combat). Shafts come in bundles because a price
+   is whole gold: one shaft at a gold would make an arrow cost two. At GM forty arrows cost under twenty gold of inputs, so no shop buys
+   them back (src/pricing.js coinFloor) and the list price stays 1. Icons are stand-ins until the owner's art. */
+SF.FLETCH = { OUT: 40, BUNDLES: 1, FEATHERS: 10, HEADS: 1 };
+ITEM('shaft', { n: 'Bundle of shafts', kg: .4, stack: 1, cat: 'timber', icon: 'kindling', qp: 'commodity' });
+ITEM('feather', { n: 'Feather', kg: .01, stack: 1, cat: 'hide', icon: 'scribepen' });
+PRICE({ shaft: 3, feather: 1 });
+RX({ id: 'shafts', name: 'Bundle of shafts', out: 'shaft', qty: 1, skill: 'bowcraft', min: 0, diff: 10, station: 'bench', tool: 'knife', cat: 'Fletching', prim: 'wood', defMat: 'pine', lines: [{ form: 'log', qty: 1 }] });
+for (const id of ['arrows', 'bolts']) { const r = SF.RECIPES.find(x => x.id === id); Object.assign(r, { name: id === 'arrows' ? 'Arrows' : 'Bolts', cat: 'Fletching', qty: SF.FLETCH.OUT, inputs: { shaft: SF.FLETCH.BUNDLES, feather: SF.FLETCH.FEATHERS, ironshard: SF.FLETCH.HEADS } }); }
 /* CRAFT-08 (docs/design/CRAFTING_TINKERING.md): the industrial backbone. Gears and springs (any metal) and a tinker's own hinges feed the
    instruments; the top of the skill (spyglass, clockwork) no longer needs loot-only bell-bronze shards, so Tinkering trains to 100 on ordinary iron. */
 RX({ id: 'tink_gear', name: 'Gears', out: 'gear', qty: 4, skill: 'tinkering', min: 20, diff: 45, station: 'bench', tool: 'tongs', cat: 'Components', prim: 'metal', defMat: 'iron', lines: [{ form: 'ingot', qty: 1 }] });

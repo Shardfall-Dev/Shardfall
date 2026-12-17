@@ -958,6 +958,7 @@
   "fletcher": [
    "arrow",
    "bolt",
+   "feather",
    "pine",
    "knife",
    "strap"
@@ -1378,6 +1379,7 @@
   "elixir_str_greater": 40,
   "executionersaxe": 126,
   "feast": 45,
+  "feather": 1,
   "fish": 3,
   "fishstew": 12,
   "fn_alchemy": 450,
@@ -1662,6 +1664,7 @@
   "seasteak": 16,
   "sewkit": 13,
   "sextant": 74,
+  "shaft": 4,
   "shelldust": 2,
   "shipdeed_caravel": 9500,
   "shipdeed_sloop": 7500,
