@@ -245,8 +245,8 @@ export class Characters {
   async saveInventory(characterId: string, rows: ItemRow[], progress: Progress | undefined, fence: Fence | null, also?: (c: Tx) => Promise<void>, journal: Entry[] = [],
     record?: (c: Tx) => Promise<void>) {   // MP-09-02: a GM command's audit row, committed with the change
     await writeTx(this.db, async c => {
-      await this.liveRows(c, [characterId]);
       if (fence) await this.homeCheck(c, fence, [characterId]);
+      await this.liveRows(c, [characterId]);
       if (also) { if (!fence) throw new Error('a ground write needs the realm epoch'); await also(c); }
       await this.writeProgress(c, characterId, progress);
       await insertEntries(c, journal);   // MP-02-04: the economy rows of what this write holds, committed with it or not at all
@@ -261,8 +261,8 @@ export class Characters {
   async saveTrade(sides: { id: string; rows: ItemRow[]; progress: Progress | undefined }[], fence: Fence | null, also?: (c: Tx) => Promise<void>, journal: Entry[] = []) {
     if (sides.length !== 2 || sides[0].id === sides[1].id) throw new Error('a trade write is two different characters');
     await writeTx(this.db, async c => {
-      await this.liveRows(c, sides.map(x => x.id));
       if (fence) await this.homeCheck(c, fence, sides.map(x => x.id));
+      await this.liveRows(c, sides.map(x => x.id));
       if (also) { if (!fence) throw new Error('a ground write needs the realm epoch'); await also(c); }
       for (const x of sides) await this.writeProgress(c, x.id, x.progress);
       await insertEntries(c, journal);

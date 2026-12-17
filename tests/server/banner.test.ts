@@ -46,9 +46,10 @@ test('an oath reaches the database at once, survives a restart with its account 
   assert.equal(m.p.k, 'banner', JSON.stringify(m.p)); assert.equal(m.p.b.side, 'pact');
   let saved: any = null; for (let i = 0; i < 40 && !saved?.members?.length; i++) { await sleep(100); saved = await row(srv); }
   assert.equal(saved.members.length, 1, 'written at once, not at the next minute'); assert.equal(saved.members[0].id, A.ch.id);
-  const del = await A.c.post(`/api/characters/${A.ch.id}/delete`, { confirmName: A.name }); assert.equal(del.status, 409, del.text); assert.equal(del.json.error?.code ?? del.json.code, 'sworn');
+  const del = await A.c.post(`/api/characters/${A.ch.id}/delete`, { confirmName: A.name }); assert.equal(del.status, 409, del.text); assert.equal(del.json.error?.code ?? del.json.code, 'in_world', 'PL-05-02: not while in the world');
   w.close(); crash(srv);
   srv = await boot(dbUrl);
+  const del2 = await as(srv, A.c).post(`/api/characters/${A.ch.id}/delete`, { confirmName: A.name }); assert.equal(del2.status, 409, del2.text); assert.equal(del2.json.error?.code ?? del2.json.code, 'sworn', 'out of the world, the oath keeps it');
   const BB = srv.app.world.bannerOf(realm); assert.equal(BB.sideOf(A.ch.id), 'pact', 'the side survives a restart');
   assert.equal(BB.accountSworn(saved.members[0].acc, 'someone-else'), true, 'and the account lock');
 });
