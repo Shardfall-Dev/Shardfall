@@ -160,6 +160,8 @@ jobs:
           run sitepages   python3 tests/site-smoke/pages.py "$G"
           run gm          python3 tests/gm-smoke/run.py "$G"
           run gm-inspect  python3 tests/gm-smoke/inspector.py "$G"
+          run abeerlife   python3 tests/abeerdoom-smoke/life.py "$G"
+          # keep abeerlife last: adding it anywhere else would move every later suite onto another shard
           exit $fail
 
   world:
