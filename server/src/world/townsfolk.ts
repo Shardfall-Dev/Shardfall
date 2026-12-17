@@ -82,11 +82,13 @@ export const FOLK = {
   budgetMs: 1.5,        // and at most this long: a search over new ground (nothing cached yet) costs far more per node
   slice: 48,            // nodes per slice between two looks at the time
   /* 2026-12-17 (AI-04): the tick's budget is shared out fairly. Every walker waiting on a search joins the realm's queue; each tick
-     the queue is served round-robin from where the last tick stopped, `quantum` nodes each, until the budget (nodes or time) is
-     spent, so no walker waits more than a few ticks for its next share however many set out at once (before, the first in the list
+     the queue is served round-robin from where the last tick stopped, the budget over the number waiting (at least `minShare`, at most
+     `quantum` nodes each), until `fairPart` of the budget (nodes and time) is spent; the rest goes to the shortest walk waiting. So no
+     walker waits more than a few ticks for its next share however many set out at once (at least 1/roundTicks of the queue is given
+     minShare nodes every tick, past the time by graceMs at most if the clock ran out first), and short walks set out first (before, the first in the list
      took the whole budget and later walkers got nothing for 40 to 50 s). Walkers setting out from the same tile to the same stop share
      one search (a schedule change sends a household out together). `waits` completed searches are kept for the telemetry. */
-  quantum: 64, waits: 256,
+  quantum: 64, minShare: 12, fairPart: .8, roundTicks: 16, graceMs: .25, waits: 256,
   maxNodes: 120000,     // one search (game.js lifeGo); Abeerdoom's long walks round its river take more and a wider box
   bigNodes: 400000, pad: 40, bigPad: 130, bigWalk: 90,
   stuckS: 1.5,          // no ground gained for this long: sidestep; twice: plan again; four times: give up (game.js navStep)
@@ -374,20 +376,43 @@ export class Townsfolk {
   /* 2026-12-17 (AI-04): the tick's search budget, shared round-robin over the walkers waiting on a search, FOLK.quantum nodes each,
      from where the last tick stopped. A walker whose search is gone (a new goal, a jump, a fright) leaves the queue when it comes up. */
   private serve() {
-    const Q = this.queue, now = this.host.now(), left0 = this.left; let i = this.cursor; if (!Q.length) return;
-    const t0 = performance.now();
-    while (Q.length && this.left > 0 && performance.now() < this.until) {
+    const Q = this.queue, now = this.host.now(), left0 = this.left; if (!Q.length) return;
+    const t0 = performance.now(), until = this.until, fairUntil = t0 + (until - t0) * FOLK.fairPart, fairLeft = Math.floor(this.left * FOLK.fairPart);
+    /* first, the fair round: the fair part of the budget spread over everyone waiting, from where the last tick stopped (each a
+       little when many wait; nobody goes long without nodes) */
+    let i = this.cursor, spent = 0, served = 0; const share = Math.max(FOLK.minShare, Math.min(FOLK.quantum, Math.floor(fairLeft / Q.length)));
+    const need = Math.ceil(Q.length / FOLK.roundTicks), hard = until + FOLK.graceMs;   // at least this many served a tick, whatever the clock says: the whole queue within roundTicks
+    while (Q.length && this.left > 0 && ((spent < fairLeft && performance.now() < fairUntil) || (served < need && performance.now() < hard))) {
       if (i >= Q.length) i = 0;
-      const f = Q[i], S = f.search;
-      if (!S || S.status !== 'running' || f.nav !== 'queued') { Q.splice(i, 1); if (f.nav === 'queued' && !S) { f.nav = 'idle'; this.stats.cancelled++; } continue; }
-      let q = Math.min(FOLK.quantum, this.left), st: string = S.status;
-      while (st === 'running' && q > 0 && performance.now() < this.until) { const before = S.expanded; st = S.step(Math.min(FOLK.slice, q)); const used = Math.max(1, S.expanded - before); q -= used; this.left -= used; f.qNodes += used; }
-      f.qServed = now;
-      if (st !== 'running') { Q.splice(i, 1); this.done(f, now); continue; }   // walkStep takes the path (or the failure) this tick
+      const f = Q[i]; if (this.drop(Q, i, f)) continue;
+      const mine = served < need ? Math.min(FOLK.minShare, this.left) : Math.min(share, this.left), used = this.give(f, mine, served < need ? hard : fairUntil); spent += used; served++;
+      if (f.search!.status !== 'running') { Q.splice(i, 1); this.done(f, now); continue; }   // walkStep takes the path (or the failure) this tick
       i++;
     }
     this.cursor = Q.length ? i % Q.length : 0;
+    /* then the rest to the shortest walk waiting (its search is the likeliest to finish soon): most walkers, whose trips are short,
+       set out in a second or two while the long walks across the city still get their fair share */
+    while (Q.length && this.left > 0 && performance.now() < until) {
+      for (let k = Q.length - 1; k >= 0; k--) this.drop(Q, k, Q[k]);   // gone or over: out first (the indices below stay put)
+      let bi = -1, bd = Infinity;
+      for (let k = 0; k < Q.length; k++) { const f = Q[k], g = f.goal!, d = Math.abs(g.x - f.s.x) + Math.abs(g.y - f.s.y); if (d < bd) { bd = d; bi = k; } }
+      if (bi < 0) break;
+      const f = Q[bi]; this.give(f, this.left, until);
+      if (f.search!.status !== 'running') { Q.splice(bi, 1); this.done(f, now); } else break;   // the budget or the time ran out on it
+    }
+    if (this.cursor >= Q.length) this.cursor = 0;
     this.stats.nodes += left0 - this.left; this.stats.searchMs += performance.now() - t0; if (this.left <= 0) this.stats.fullTicks++; else if (Q.length) this.stats.timeTicks++;   // the budget's use: nodes, time, ticks it ran out by nodes or by time
+  }
+  /* a queued walker whose search is gone or over leaves the queue (true) */
+  private drop(Q: Folk[], i: number, f: Folk) {
+    const S = f.search; if (S && S.status === 'running' && f.nav === 'queued') return false;
+    Q.splice(i, 1); if (f.nav === 'queued' && !S) { f.nav = 'idle'; this.stats.cancelled++; } return true;
+  }
+  /* up to n nodes of f's search, in slices, before `until`; the nodes used */
+  private give(f: Folk, n: number, until: number) {
+    const S = f.search!; let q = n, st: string = S.status, used = 0;
+    while (st === 'running' && q > 0 && performance.now() < until) { const before = S.expanded; st = S.step(Math.min(FOLK.slice, q)); const u = Math.max(1, S.expanded - before); q -= u; used += u; }
+    this.left -= used; f.qNodes += used; f.qServed = this.host.now(); return used;
   }
   private done(f: Folk, now: number) {
     f.nav = 'walking'; for (const [k, S] of this.inflight) if (S === f.search) { this.inflight.delete(k); break; } const W = FOLK.waits;

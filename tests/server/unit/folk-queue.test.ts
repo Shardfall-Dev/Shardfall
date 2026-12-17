@@ -41,6 +41,7 @@ test('AI-04: a schedule change sends many out at once; every waiting walker gets
       for (const p of f.list) if (p.goal && p.search && p.search.status === 'running' && p.nav !== 'queued') wrong++;   // waiting is not walking
     }
   }
+  console.log('FOLK_QUEUE', JSON.stringify({ worstStarveS: +worst.toFixed(2), peakQueue, waitP95: f.stats.waitP95, waitMax: f.stats.waitMax }));
   assert.ok(peakQueue >= 10, 'many waited at once: ' + peakQueue);
   assert.ok(worst <= 2, 'no waiting walker went more than 2 s without nodes: ' + worst.toFixed(2) + ' s');
   assert.equal(wrong, 0);
