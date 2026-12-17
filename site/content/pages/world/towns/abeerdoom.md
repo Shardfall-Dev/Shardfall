@@ -26,7 +26,7 @@ Abeerdoom stands on both banks of the River Abbe. Places a traveller will know b
 - **To learn the law:** Sergeant-at-arms Roderic Hale, at the watch.
 - **To be healed or raised:** the House of the White Hand (Brother Cael), Mercy House (Sister Ilse), the Hall of Lanterns
   (Mother Hildreth).
-- **To bank:** the West Bank and the East Bank, which keep one ledger for the whole realm. *(row F2)*
+- **To bank:** the West Bank and the East Bank, which keep one ledger for the whole realm.
 - **To trade:** Exchange Square and Exchange Hall, Brightwater Provisions, the Customs House.
 - **To make:** the Kingsforge, Hammer & Mail and the Steelward Armoury; Oakheart Joinery; Hidewater Tannery; Weft & Warp.
 - **To study:** the Council Chamber and Royal Library, the Azure Spire and the Abeerdoom Conservatory.
@@ -34,19 +34,19 @@ Abeerdoom stands on both banks of the River Abbe. Places a traveller will know b
 - **To sail:** the Royal Docks, Kingsway Shipwrights, the Harbourmaster's House.
 - **To be heard:** the Great Hall, where Lord Scottish receives any traveller from nine bells until six.
 
-Every bank keeps a notice board with escorts and work for those who would rather be paid for walking. *(row E12)*
+Every bank keeps a notice board with escorts and work for those who would rather be paid for walking.
 
 ## The first day
 
 Present yourself at court, bank what you cannot bear to lose, and take the short lessons the teachers offer. They cover
-fighting, binding a wound, trade, mining, cooking and casting, and they stop where a trainer stops, at 33 points. *(row A3)*
+fighting, binding a wound, trade, mining, cooking and casting, and they stop where a trainer stops, at 33 points.
 
 ## Dangers
 
 None inside the walls: the watch fights criminals and murderers on sight. Past the gates the starter grounds are gentle, with
 hares, rats and deer; footpads wait past them, between the gates and the first farms. The **Sunken Bell** lies on the shore
 south-west of the West Gate. The **cemetery** past the north road is not guarded, and the dead do not rest there. A moongate
-shimmers east of the East Gate. *(rows A6, D2)*
+shimmers east of the East Gate.
 
 ## Banner standard
 
@@ -54,8 +54,8 @@ Abeerdoom has none. The King's peace is its own.
 
 ## What is playable
 
-| | Single-player | Online | Rows |
-| --- | --- | --- | --- |
-| The city, its teachers, banks and boards | **Playable** | **Online · verified** | A2, A3, F2, E12 |
-| Guards and healers | **Playable** | **Online · verified** | D2, C9 |
-| House deeds (sold in Mynoc, built on open land) | **Playable** | **Online · verified** | F7 |
+| | Single-player | Online |
+| --- | --- | --- |
+| The city, its teachers, banks and boards | **Playable** | **Online · verified** |
+| Guards and healers | **Playable** | **Online · verified** |
+| House deeds (sold in Mynoc, built on open land) | **Playable** | **Online · verified** |

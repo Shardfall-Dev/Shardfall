@@ -31,5 +31,4 @@ and the danger grows the farther you walk from a town. The maps were turned to m
 
 ![The court of Lord Scottish, King of Anniabreen](media/shots/great-hall-800.webp)
 
-> **Box. What this means.** All of this plays in the single-player build today and was carried online in the weeks after.
-> *(rows C1, C3, C7, A2, E1, E4)*
+> **What this means.** All of this plays in the single-player build today and was carried online in the weeks after.

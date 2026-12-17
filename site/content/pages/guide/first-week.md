@@ -23,10 +23,12 @@ The creator has four steps: your name and look, a starting profession, your stat
 your own with the *Advanced* choice.
 
 - You spread **80** stat points over Strength, Dexterity and Intelligence (10 to 60 each at the start).
-- You pick **three** starting skills and share **100** points between them, up to 50 in each.
+- You pick up to **three** starting skills and share **100** points between them, up to 50 in each.
 - Every other skill starts at 0 and rises as you use it.
 
-Every new character begins in **Abeerdoom**, the capital, and binds to its shrine. Whatever happens, a healer is near.
+**Abeerdoom**, the capital, is the starting town the creator picks for you and the one with the first lessons. You may choose
+another town in the last step (Vespar, Mynoc, Moonglen, Brackenwold or the small harbour of Saltmarsh Quay); wherever you
+start, you bind to its shrine and a healer is near.
 
 ## The first hour
 

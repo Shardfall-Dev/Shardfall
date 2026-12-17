@@ -15,11 +15,14 @@ const { esc } = md;
 const ROOT = path.resolve(__dirname, '..', '..');
 const OUT = path.resolve(process.argv[2] || path.join(ROOT, '_site', 'launch'));
 const STRICT = process.argv.includes('--strict');
-const SITE_URL = 'https://shardfall-dev.github.io/Shardfall/launch/';
 const read = p => fs.readFileSync(p, 'utf8');
 const readJson = p => JSON.parse(read(p));
 const C = path.join(ROOT, 'site', 'content'), S = path.join(ROOT, 'site', 'src');
 const errors = [], warnings = [];
+// Public address (site/content/site.json); --origin=URL builds a preview with another host.
+const SITE_CFG = readJson(path.join(C, 'site.json'));
+const ORIGIN = ((process.argv.find(a => a.startsWith('--origin=')) || '').slice(9) || SITE_CFG.origin).replace(/\/?$/, '/');
+const SITE_URL = ORIGIN + SITE_CFG.launch, WIKI_URL = ORIGIN + SITE_CFG.wiki;
 const fail = m => errors.push(m);
 
 function walk(dir, ext) {
@@ -30,7 +33,7 @@ const copyTree = (from, to) => { fs.mkdirSync(to, { recursive: true }); for (con
 const fill = (tpl, vars) => tpl.replace(/\{\{(\w+)\}\}/g, (_, k) => vars[k] === undefined ? '' : vars[k]);
 
 // ---- inputs -------------------------------------------------------------------------------------------------------------
-const release = readJson(path.join(C, 'release.json'));
+const release = readJson((process.argv.find(a => a.startsWith('--release=')) || '').slice(10) || path.join(C, 'release.json'));   // --release=fixture.json: test the open gate without touching the real file
 const NAV = readJson(path.join(C, 'nav.json'));
 const SHOTS = readJson(path.join(C, 'screenshots.json'));
 const FEATURED = readJson(path.join(C, 'featured.json'));
@@ -40,7 +43,9 @@ const statusFile = path.join(ROOT, 'docs', 'website', 'FEATURE_STATUS.md');
 const ROWS = new Set(fs.existsSync(statusFile) ? [...read(statusFile).matchAll(/^\|\s*([A-Z]\d+)\s*\|/gm)].map(m => m[1]) : []);
 const partial = n => read(path.join(S, 'partials', n + '.html'));
 const LAYOUT = partial('layout'), RAIL = partial('rail'), FOOT = partial('footer');
-if (release.gate !== 'closed' && !release.playUrl) fail('release.json: gate is open but playUrl is empty');
+if (!['closed', 'open'].includes(release.gate)) fail(`release.json: gate must be "closed" or "open", not "${release.gate}"`);
+if (release.gate === 'open' && !release.playUrl) fail('release.json: gate is open but playUrl is empty');
+if (release.gate === 'open' && release.playUrl && !/^https:\/\/[^/\s]+\//.test(release.playUrl)) fail('release.json: playUrl must be an https:// address');
 
 // ---- pages --------------------------------------------------------------------------------------------------------------
 const pages = new Map();   // out path (law/index.html) -> page
@@ -102,10 +107,10 @@ function playButton(pre) {
 }
 function masthead(rel, pre, page) {
   const home = !!page.home;
-  if (!home) return `<header class="masthead slim"><a href="${pre}index.html" class="mast-logo"><img src="${pre}assets/img/logo-horizontal.svg" alt="Anniabreen Online" width="300" height="121"></a></header>`;
-  return `<header class="masthead"><div class="mast-inner"><h1 class="mast-h1"><img class="mast-logo-big" src="${pre}assets/img/logo.svg" alt="Anniabreen Online" width="360" height="145"></h1>` +
+  if (!home) return `<div class="masthead slim" role="region" aria-label="Anniabreen Online"><a href="${pre}index.html" class="mast-logo"><img src="${pre}assets/img/logo-horizontal.svg" alt="Anniabreen Online" width="300" height="121"></a></div>`;
+  return `<div class="masthead" role="region" aria-label="Anniabreen Online"><div class="mast-inner"><h1 class="mast-h1"><img class="mast-logo-big" src="${pre}assets/img/logo.svg" alt="Anniabreen Online" width="360" height="145"></h1>` +
     `<p class="tagline">${esc(page.mast.tagline || 'A world worth living in. A world worth dying for.')}</p><p class="lede">${esc(page.mast.lede || '')}</p>` +
-    `<p class="seal"><img src="${pre}assets/img/seal-1.webp" alt="" width="64" height="64"><span>${esc(page.mast.seal || release.message)}</span></p></div></header>`;
+    `<p class="seal"><img src="${pre}assets/img/seal-1.webp" alt="" width="64" height="64"><span>${esc(page.mast.seal || release.message)}</span></p></div></div>`;
 }
 function shot(id) { return SHOTS.find(s => s.id === id); }
 function featuredHtml(pre) {
@@ -151,16 +156,21 @@ function homeBody(page, pre) {
   const secs = homeSections(page.body), opts = { link: linker('index.html'), image: imgMap('index.html') };
   page.mast = {}; for (const l of (secs['Masthead'] || '').split('\n')) { const m = /^(tagline|lede|seal):\s*(.*)$/.exec(l); if (m) page.mast[m[1]] = m[2]; }
   let h = '';
-  // Royal Dispatches
+  const cap = /A walk through Abeerdoom[^\n]*/.exec(secs['Step into Abeerdoom'] || '');
+  // Real gameplay first: the trailer, then the pitch and pictures from the game, then the news.
+  h += `<section class="block trailer" aria-labelledby="t-h"><h2 id="t-h">Step into Abeerdoom</h2><div class="video" data-src="${pre}assets/media/launch/trailer.mp4" data-label="Trailer: a walk through Abeerdoom"><img src="${pre}assets/media/launch/poster.jpg" alt="Opening frame of the trailer, filmed in Abeerdoom" width="1100" height="619" fetchpriority="high"><button type="button" class="play-tr" hidden>Watch the trailer</button><noscript><a href="${pre}assets/media/launch/trailer.mp4">Watch the trailer (MP4)</a></noscript></div><p class="caption">${esc(cap ? cap[0].replace(/\*/g, '') : 'A walk through Abeerdoom.')} Filmed in the game.</p>` +
+    `<p class="ctas"><a class="btn" href="${pre}guide/index.html">Read the handbook</a> <a class="btn alt" href="${pre}screenshots/index.html">See the screenshots</a> <a class="btn alt" href="${pre}news/index.html">Follow the dispatches</a></p></section>`;
+  if (secs['At a glance']) h += `<section class="block glance"><h2>At a glance</h2>${md.render(secs['At a glance'], opts).html}</section>`;
+  const strip = ['combat-war-mode', 'craft-smithing', 'royal-docks', 'dungeon-hollowdeep'].map(shot).filter(Boolean);
+  if (strip.length) h += `<section class="block"><h2>From the game</h2><div class="gallery home-strip">${strip.map(s => { const f = shotFiles(s); return `<figure class="shot"><a href="${pre}screenshots/index.html"><img src="${pre}assets/media/${esc(f.thumb)}"${f.srcset.length > 1 ? ` srcset="${f.srcset.map(x => pre + 'assets/media/' + esc(x)).join(', ')}" sizes="(max-width: 700px) 46vw, 220px"` : ''} alt="${esc(s.caption)}" width="${f.tw}" height="${Math.round(s.h * f.tw / s.w)}" loading="lazy" decoding="async"></a><figcaption>${esc(s.title)}${s.staged ? '<span class="staged">Staged scene</span>' : ''}</figcaption></figure>`; }).join('')}</div><p><a href="${pre}screenshots/index.html">All ${SHOTS.length} screenshots »</a></p></section>`;
+  h += `<hr class="orn">`;
+  if (secs['In Anniabreen']) h += `<section class="block"><h2>In Anniabreen</h2>${md.render(secs['In Anniabreen'], opts).html}</section><hr class="orn">`;
   h += `<section class="block" aria-labelledby="d-h"><h2 id="d-h">Royal Dispatches</h2>`;
-  h += newsList.length ? newsList.slice(0, 4).map(n => `<article class="dispatch"><p class="date">${esc(n.date)}</p><h3><a href="${pre}${n.rel}">${esc(n.fm.title)}</a></h3><p>${esc(n.fm.standfirst || '')}</p></article>`).join('') + `<p><a href="${pre}news/index.html">All dispatches »</a></p>`
+  h += newsList.length ? newsList.slice(0, 3).map(n => `<article class="dispatch"><p class="date">${esc(n.date)}</p><h3><a href="${pre}${n.rel}">${esc(n.fm.title)}</a></h3><p>${esc(n.fm.standfirst || '')}</p></article>`).join('') + `<p><a href="${pre}news/index.html">All ${newsList.length} dispatches »</a></p>`
     : `<p class="quiet">The clerks have not yet sealed the first dispatch. Each will carry the date its change reached the game.</p>`;
   h += `</section><hr class="orn">`;
-  if (secs['In Anniabreen']) h += `<section class="block"><h2>In Anniabreen</h2>${md.render(secs['In Anniabreen'], opts).html}</section><hr class="orn">`;
   if (secs['Four ways to live']) h += fourWays(secs['Four ways to live'], opts, pre) + `<hr class="orn">`;
-  if (secs['The law in one picture']) h += lawPicture(secs['The law in one picture'], opts, pre) + `<hr class="orn">`;
-  const cap = /A walk through Abeerdoom[^\n]*/.exec(secs['Step into Abeerdoom'] || '');
-  h += `<section class="block trailer"><h2>Step into Abeerdoom</h2><div class="video" data-src="${pre}assets/media/launch/trailer.mp4" data-label="Trailer: a walk through Abeerdoom"><img src="${pre}assets/media/launch/poster.jpg" alt="Poster of the trailer: Abeerdoom from the west road" width="1100" height="619" loading="lazy"><button type="button" class="play-tr" hidden>Watch the trailer</button><noscript><a href="${pre}assets/media/launch/trailer.mp4">Watch the trailer (MP4)</a></noscript></div><p class="caption">${esc(cap ? cap[0].replace(/\*/g, '') : 'A walk through Abeerdoom.')}</p></section>`;
+  if (secs['The law in one picture']) h += lawPicture(secs['The law in one picture'], opts, pre);
   return h;
 }
 function tableRows(text) { const lines = text.split('\n').filter(l => /^\s*\|/.test(l)); return lines.slice(2).map(l => { let t = l.trim().replace(/^\|/, '').replace(/\|$/, ''); return t.split('|').map(c => c.trim()); }); }
@@ -179,7 +189,7 @@ function lawPicture(text, opts, pre) {
   const rows = tableRows(stripAuthorNotes(text));
   const lk = /\[([^\]]+)\]\(([^)]+)\)/.exec(text);
   const l = lk ? opts.link(lk[2]) : null;
-  return `<section class="block"><h2>The law in one picture</h2><div class="noto">${rows.map(([n, s]) => `<div class="noto-${n.toLowerCase()}"><p class="noto-name">${esc(n)}</p><p>${md.inline(s, opts)}</p></div>`).join('')}</div>` + (l && l.href ? `<p><a href="${pre}${esc(l.href)}">The Law of Anniabreen »</a></p>` : '') + `</section>`;
+  return `<section class="block"><h2>The law in one picture</h2><div class="noto">${rows.map(([n, s]) => `<div class="noto-${n.toLowerCase()}"><p class="noto-name">${esc(n)}</p><p>${md.inline(s, opts)}</p></div>`).join('')}</div>` + (() => { const rest = stripAuthorNotes(text).split('\n').filter(l => !/^\s*\|/.test(l)).join('\n').trim(); return rest ? md.render(rest, opts).html : ''; })() + (l && l.href ? `<p><a href="${pre}${esc(l.href)}">The Law of Anniabreen »</a></p>` : '') + `</section>`;
 }
 function newsListHtml(pre) {
   return (newsList.length ? newsList.map(n => `<article class="dispatch"><p class="date">${esc(n.date)}</p><h3><a href="${pre}${n.rel}">${esc(n.fm.title)}</a></h3><p>${esc(n.fm.standfirst || '')}</p></article>`).join('') : `<p class="quiet">The clerks have not yet sealed the first dispatch.</p>`);
@@ -195,6 +205,28 @@ function stubBody(n, pre) {
 function notFoundBody(pre) {
   return `<h1>This road is not on any map</h1><figure class="chapter"><img src="${pre}assets/img/chapter-notfound.webp" alt="" width="720" height="540"></figure><p>The clerks have searched every ledger and found no page by that name. Choose a road from the contents, or start again from the <a href="${pre}index.html">gate</a>.</p>`;
 }
+// ---- the screenshot gallery (site/content/screenshots.json; every record is a capture of the real game) ---------------------
+const CHAPTERS = { world: 'Towns', civilization: 'Towns', wilderness: 'The wilds', combat: 'Combat', law: 'Law and death', professions: 'Trades and homes', devices: 'Devices', figures: 'Characters' };
+function shotFiles(s) {
+  if (!(s.sizes && s.sizes.length)) return { thumb: s.file, full: s.file, tw: s.w, srcset: '' };
+  const base = s.file.replace(/-\d+\.webp$/, ''), sz = s.sizes.slice().sort((x, y) => x - y), small = sz.filter(x => x <= 800);
+  return { thumb: `${base}-${sz[0]}.webp`, full: `${base}-${sz[sz.length - 1]}.webp`, tw: sz[0], srcset: small.map(x => `${base}-${x}.webp ${x}w`) };
+}
+function galleryHtml(pre) {
+  const seen = new Set(), groups = new Map();
+  for (const s of SHOTS) {
+    if (seen.has(s.id)) { fail(`screenshots.json: duplicate id ${s.id}`); continue; } seen.add(s.id);
+    const f = shotFiles(s);
+    for (const x of new Set([f.thumb, f.full])) if (!fs.existsSync(path.join(ROOT, 'site', 'media', x))) fail(`screenshots.json: ${s.id}: missing file site/media/${x}`);
+    const ch = CHAPTERS[s.chapter] || 'Other'; if (!groups.has(ch)) groups.set(ch, []); groups.get(ch).push(Object.assign({}, s, f));
+  }
+  const th = s => Math.round(s.h * s.tw / s.w);
+  const note = s => [s.staged ? 'Staged scene' + (s.staging_note ? ': ' + s.staging_note.replace(/\.?$/, '.') : '.') : '', s.label || ''].filter(Boolean).join(' ');
+  const filters = `<div class="gal-filter" role="group" aria-label="Show pictures of" hidden><button type="button" aria-pressed="true" data-f="">All (${seen.size})</button>${[...groups].map(([g, l]) => `<button type="button" aria-pressed="false" data-f="${esc(g)}">${esc(g)} (${l.length})</button>`).join('')}</div>`;
+  return filters + [...groups].map(([g, list]) => `<section class="gal-group" data-g="${esc(g)}"><h2>${esc(g)}</h2><div class="gallery">` + list.map(s =>
+    `<figure class="shot"><a href="${pre}assets/media/${esc(s.full)}" class="shot-link" data-caption="${esc(s.title + ' · ' + s.place + '. ' + s.caption + (note(s) ? ' ' + note(s) : ''))}"><img src="${pre}assets/media/${esc(s.thumb)}"${s.srcset.length > 1 ? ` srcset="${s.srcset.map(x => pre + 'assets/media/' + esc(x)).join(', ')}" sizes="(max-width: 700px) 92vw, 300px"` : ''} alt="${esc(s.caption)}" width="${s.tw}" height="${th(s)}" loading="lazy" decoding="async"></a>` +
+    `<figcaption><strong>${esc(s.title)}</strong> · ${esc(s.place)}${note(s) ? `<span class="staged">${esc(note(s))}</span>` : ''}</figcaption></figure>`).join('') + `</div></section>`).join('');
+}
 function pageBody(page, pre) {
   const opts = { link: linker(page.rel), image: imgMap(page.rel) };
   const r = md.render(page.body, opts);
@@ -203,7 +235,7 @@ function pageBody(page, pre) {
   const first = html.indexOf('</h1>') + 5;
   const extra = (page.news ? `<p class="date">${esc(page.date)}</p>` : '') + badgeRow(page.fm) + (page.news ? '' : chapterFig(page.rel, pre)) + tocHtml(r.headings);
   html = html.slice(0, first) + extra + html.slice(first);
-  return html + checkedLine(page.fm);
+  return html + (page.fm.gallery ? galleryHtml(pre) : '') + checkedLine(page.fm);
 }
 
 // ---- render -------------------------------------------------------------------------------------------------------------
@@ -215,16 +247,25 @@ function render(page) {
   else if (page.newsIndex) main = newsIndexBody(pre);
   else if (page.stub) main = stubBody(page.stub, pre);
   else if (page.notFound) main = notFoundBody(pre);
-  else main = pageBody(page, pre) + (page.newsArchive ? newsListHtml(pre) : '');
+  else main = pageBody(page, pre) + (page.newsArchive ? `<h2>All dispatches</h2>` + newsListHtml(pre) : '');
   const desc = page.fm.description || page.fm.standfirst || (page.home ? 'Anniabreen Online, the spiritual successor to Ultima Online: an old-school sandbox MMORPG with full loot, open PvP under an old-school law, no classes and a world that keeps moving. Coming December 2026.' : plainText(main).slice(0, 170).replace(/\s\S*$/, '') + '…');
   const title = page.home ? 'Anniabreen Online: the spiritual successor to Ultima Online' : `${page.fm.title} · Anniabreen Online`;
-  const og = (() => { const m = /^shots\/(.+)$/.exec(page.fm.og_image || ''); const s = m && shot(m[1]); return SITE_URL + (s ? 'assets/media/' + s.file : 'assets/img/og-card.jpg'); })();
-  const jsonld = page.home ? `<script type="application/ld+json">${JSON.stringify({ '@context': 'https://schema.org', '@type': 'VideoGame', name: 'Anniabreen Online', genre: ['MMORPG', 'Sandbox'], gamePlatform: 'Web browser', description: desc, url: SITE_URL, image: SITE_URL + 'assets/img/og-card.jpg' })}</script>\n` : '';
+  const ogShot = (() => { const m = /^shots\/(.+)$/.exec(page.fm.og_image || ''); return m && shot(m[1]); })();
+  const og = SITE_URL + (ogShot ? 'assets/media/' + ogShot.file : 'assets/img/og-card.jpg');
+  const ogDims = ogShot ? [ogShot.w, ogShot.h] : [1200, 630];
+  const ogAlt = ogShot ? ogShot.caption : 'Anniabreen Online';
+  const og_image_meta = `<meta property="og:image:width" content="${ogDims[0]}">\n<meta property="og:image:height" content="${ogDims[1]}">\n<meta property="og:image:alt" content="${esc(ogAlt)}">\n`;
+  const canonical = SITE_URL + rel.replace(/index\.html$/, '');
+  const ld = page.home ? [
+    { '@context': 'https://schema.org', '@type': 'WebSite', name: 'Anniabreen Online', url: SITE_URL },
+    { '@context': 'https://schema.org', '@type': 'VideoGame', name: 'Anniabreen Online', genre: ['MMORPG', 'Sandbox'], gamePlatform: 'Web browser', playMode: 'MultiPlayer', description: desc, url: SITE_URL, image: SITE_URL + 'assets/img/og-card.jpg' },
+  ] : page.news ? [{ '@context': 'https://schema.org', '@type': 'NewsArticle', headline: page.fm.title, datePublished: page.date, description: desc, url: canonical, image: og, author: { '@type': 'Organization', name: 'Anniabreen Online' }, publisher: { '@type': 'Organization', name: 'Anniabreen Online', logo: { '@type': 'ImageObject', url: SITE_URL + 'assets/img/logo-mark-180.png' } } }] : [];
+  const jsonld = ld.map(o => `<script type="application/ld+json">${JSON.stringify(o).replace(/</g, '\\u003c')}</script>\n`).join('');
   const vars = { prefix: pre, version: VERSION, message: esc(release.message) };
   const rail = fill(RAIL, Object.assign({}, vars, { play: playButton(pre), featured: featuredHtml(pre), dispatches: dispatchesRail(pre) }));
   const stubOrDead = page.stub || page.notFound || page.newsIndex && !newsList.length;
   return fill(LAYOUT, {
-    prefix: pre, title: esc(title), description: esc(desc), canonical: SITE_URL + rel.replace(/index\.html$/, ''), og_title: esc(page.home ? 'Anniabreen Online' : page.fm.title),
+    prefix: pre, title: esc(title), description: esc(desc), canonical, og_type: page.news ? 'article' : 'website', og_image_meta, og_title: esc(page.home ? 'Anniabreen Online' : page.fm.title),
     og_image: og, robots: stubOrDead ? '<meta name="robots" content="noindex">\n' : '', jsonld, bodyclass: page.home ? 'home' : 'inner',
     strip: stripHtml(pre), masthead: masthead(rel, pre, page), nav: navHtml(rel, pre),
     main: `<div class="page">${crumbs(rel, page.fm.title, pre)}${main}</div>`, rail, footer: fill(FOOT, vars),

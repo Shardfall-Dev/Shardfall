@@ -28,5 +28,5 @@ economy simulation of thirty game days checked where the gold comes from and whe
 
 ![The Royal Docks of Abeerdoom](media/shots/royal-docks-800.webp)
 
-> **Box. What this means.** All of this works single-player and on the test server. Shop purses and prices may be tuned
-> before the gates open. *(rows E4, E5, F1, F3, B7, B8, F11)*
+> **What this means.** All of this works single-player and on the test server. Shop purses and prices may be tuned
+> before the gates open.

@@ -29,5 +29,5 @@ skills from forty-nine, and set your look. Skills rise by use, and nothing is lo
 
 ![A mage of Anniabreen releases a prepared spell (staged in a test build)](media/shots/combat-mage-cast-800.webp)
 
-> **Box. What this means.** Everything in this dispatch can be played today in the single-player build that runs in your
-> browser. Numbers have been tuned many times since. *(rows A1, B1, C2, C5, C6, E4, E14)*
+> **What this means.** Everything in this dispatch can be played today in the single-player build that runs in your
+> browser. Numbers have been tuned many times since.

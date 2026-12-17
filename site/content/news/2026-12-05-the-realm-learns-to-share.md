@@ -28,5 +28,5 @@ Abeerdoom and the Quay.
 
 ![Down in Hollowdeep (a creature placed in a test build)](media/shots/dungeon-hollowdeep-800.webp)
 
-> **Box. What this means.** These work on our test server and in its tests, with test players only. The public realm is
-> **not open yet**. *(rows G3, G4, G6, E2, C6, B3, B6)*
+> **What this means.** These work on our test server and in its tests, with test players only. The public realm is
+> **not open yet**.

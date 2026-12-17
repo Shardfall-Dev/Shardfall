@@ -85,7 +85,7 @@ hands in four squares. Strangers arrive at the gate every day. You are one.
 **Box. What this page is.** The history above is how the college and the heralds remember it. It is written for atmosphere:
 the game does not require you to know any of it, and no quest asks you to believe it. What the game does fix is named in the
 other chapters: Lord Scottish is King of Anniabreen, ruling from Abeerdoom, and the banner war is fought between two sworn
-sides. *(rows A2, D6)*
+sides.
 :::
 
 ## Still unknown

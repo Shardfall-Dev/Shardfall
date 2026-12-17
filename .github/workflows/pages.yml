@@ -68,6 +68,9 @@ jobs:
       - name: Build the player wiki (/wiki/)
         if: steps.pages.outputs.enabled == 'true'
         run: node tools/wiki/build_wiki.js _site/wiki
+      - name: Root robots.txt and sitemap index (both sitemaps; address from site/content/site.json)
+        if: steps.pages.outputs.enabled == 'true'
+        run: node tools/site/root_files.js _site
       - uses: actions/configure-pages@v5
         if: steps.pages.outputs.enabled == 'true'
       - uses: actions/upload-pages-artifact@v3

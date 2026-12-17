@@ -1,0 +1,6 @@
+{
+  "_comment": "Public address of the website and wiki. Canonical links, Open Graph, structured data and sitemaps are built from this one place. A preview build may pass --origin=https://example.test/ to tools/site/build_site.js and tools/wiki/build_wiki.js; the production build must use this origin (tests/check-site.py).",
+  "origin": "https://anniabreen.com/",
+  "launch": "launch/",
+  "wiki": "wiki/"
+}

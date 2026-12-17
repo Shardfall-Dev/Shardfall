@@ -31,5 +31,5 @@ work is worth making.
 
 ![Smithing at the Mynoc forge](media/shots/craft-smithing-800.webp)
 
-> **Box. What this means.** Exceptional goods, crafted tools, the new carpentry, alchemy and the crafting window are in the
-> game today. The tailoring, bowcraft and price changes are **coming soon**. *(rows B4, B3, F8)*
+> **What this means.** Exceptional goods, crafted tools, the new carpentry, alchemy and the crafting window are in the
+> game today. The tailoring, bowcraft and price changes are **coming soon**.

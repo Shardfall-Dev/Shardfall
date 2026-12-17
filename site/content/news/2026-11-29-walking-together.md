@@ -28,5 +28,5 @@ world itself began to **live with nobody logged in** and to survive a restart.
 
 ![Midday on the Exchange, the market of Abeerdoom](media/shots/abeerdoom-exchange-market-800.webp)
 
-> **Box. What this means.** The online realm is built and tested on our own test servers. There is **no public realm yet**:
-> a test realm is being prepared, and we will say here when you can join it. *(rows G3, G4, G5)*
+> **What this means.** The online realm is built and tested on our own test servers. There is **no public realm yet**:
+> a test realm is being prepared, and we will say here when you can join it.

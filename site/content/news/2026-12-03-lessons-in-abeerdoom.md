@@ -30,5 +30,4 @@ first **two-storey** buildings went up. Roofs and walls fade when you walk behin
 
 ![The Exchange Bridge over the River Abbe at dusk](media/shots/abeerdoom-exchange-bridge-800.webp)
 
-> **Box. What this means.** The lessons, trainers and the busy capital are in the game today, single-player and online.
-> *(rows A2, A3, B2, C4, E13)*
+> **What this means.** The lessons, trainers and the busy capital are in the game today, single-player and online.

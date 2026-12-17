@@ -30,5 +30,5 @@ written for Anniabreen.
 
 ![A street in Moonglen](media/shots/moonglen-street-800.webp)
 
-> **Box. What this means.** These work single-player and on the test server; guild wars, parties and reports matter most
-> once the public realm opens. *(rows D8, D9, F2, F10, E11, A5, G5)*
+> **What this means.** These work single-player and on the test server; guild wars, parties and reports matter most
+> once the public realm opens.

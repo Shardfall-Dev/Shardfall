@@ -42,7 +42,9 @@ const PAGES = [
 // The wiki wears the site's shell (S5-3): the same masthead, contents, rail and footer, from site/src/partials, with the site's
 // CSS, fonts and images linked from the site folder beside it (/launch/ now; one constant to flip on launch day).
 const SITE = (process.argv.find(a => a.startsWith('--site=')) || '--site=../launch/').slice(7);
-const SITE_URL = 'https://shardfall-dev.github.io/Shardfall/', WIKI_URL = SITE_URL + 'wiki/';
+const SITE_CFG = JSON.parse(fs.readFileSync(path.join(ROOT, 'site', 'content', 'site.json'), 'utf8'));   // the public address, one place
+const ORIGIN = ((process.argv.find(a => a.startsWith('--origin=')) || '').slice(9) || SITE_CFG.origin).replace(/\/?$/, '/');
+const LAUNCH_URL = ORIGIN + SITE_CFG.launch, WIKI_URL = ORIGIN + SITE_CFG.wiki;
 const readP = n => fs.readFileSync(path.join(ROOT, 'site', 'src', 'partials', n + '.html'), 'utf8');
 const NAV = JSON.parse(fs.readFileSync(path.join(ROOT, 'site', 'content', 'nav.json'), 'utf8'));
 const RELEASE = JSON.parse(fs.readFileSync(path.join(ROOT, 'site', 'content', 'release.json'), 'utf8'));
@@ -66,10 +68,10 @@ function layout(id, title, body, desc) {
   body = body.replace(/<h([23])>([^<]*)<\/h\1>/g, (m, l, t) => `<h${l} id="${slug(t.replace(/&amp;/g, ' '))}">${t}</h${l}>`);
   const main = `<div class="page wiki">${crumb}<h1>${esc(title)}</h1><nav class="wikinav" aria-label="Wiki pages">${wikiNav}</nav>\n${body}\n<p class="checked">Generated from game build v${esc(G.version)}. <a href="coming-soon.html">What is still in the works</a>.</p></div>`;
   const html = fill(readP('layout'), {
-    prefix: SITE, title: esc(title + ' · Anniabreen Online Wiki'), description: esc(description), canonical: WIKI_URL + (id === 'index' ? '' : id + '.html'),
-    og_title: esc(title), og_image: SITE_URL + 'launch/assets/img/og-card.jpg', robots: '', jsonld: '', bodyclass: 'inner wikibody',
+    prefix: SITE, title: esc(/Anniabreen Online Wiki/.test(title) ? title : title + ' · Anniabreen Online Wiki'), description: esc(description), canonical: WIKI_URL + (id === 'index' ? '' : id + '.html'),
+    og_title: esc(title), og_type: 'website', og_image: LAUNCH_URL + 'assets/img/og-card.jpg', og_image_meta: '<meta property="og:image:width" content="1200">\n<meta property="og:image:height" content="630">\n<meta property="og:image:alt" content="Anniabreen Online">\n', robots: '', jsonld: '', bodyclass: 'inner wikibody',
     strip: stripLinks, nav: NAV.map(navItem).join(''), rail, footer: fill(readP('footer'), vars),
-    masthead: `<header class="masthead slim"><a href="${SITE}index.html" class="mast-logo"><img src="${SITE}assets/img/logo-horizontal.svg" alt="Anniabreen Online" width="300" height="121"></a></header>`,
+    masthead: `<div class="masthead slim" role="region" aria-label="Anniabreen Online"><a href="${SITE}index.html" class="mast-logo"><img src="${SITE}assets/img/logo-horizontal.svg" alt="Anniabreen Online" width="300" height="121"></a></div>`,
     main,
   });
   return toWiki(html).replace('</head>', `<link rel="stylesheet" href="wiki.css">\n</head>`).replace('</body>', '<script src="wiki.js" defer></script>\n</body>');
@@ -101,7 +103,7 @@ const add = (id, title, body, desc) => { pages[id] = layout(id, title, body, des
 add('index', 'Anniabreen Online Wiki', `
 <p class="lead">Anniabreen Online is a sandbox adventure in the spirit of the classic isometric online worlds: no classes, no levels, only skills you raise by doing. It runs in your browser and on your phone, and its setting is the realm of <b>Anniabreen</b>.</p>
 <div class="cards">
-<a class="card" href="getting-started.html"><b>Getting started</b><span>Make a character, pick a town, take your first steps.</span></a>
+<a class="card" href="getting-started.html"><b>Getting started</b><span>Make a character, start in Abeerdoom, take your first steps.</span></a>
 <a class="card" href="controls.html"><b>Controls</b><span>Keyboard on a computer, touch on a phone, a controller or Steam Deck.</span></a>
 <a class="card" href="combat.html"><b>Combat</b><span>Hit chance, damage, armour, healing, spells in battle.</span></a>
 <a class="card" href="skills.html"><b>Skills</b><span>All ${SF.SKILL_DEFS.length} skills, what they do and who trains them.</span></a>
@@ -134,8 +136,9 @@ add('getting-started', 'Getting started', `
 <p>The creator has four steps: identity and look, starting profession, stats and skills, and starting town. There are no classes. A profession is only a starting bundle of skills and stats; you can change it freely or build your own.</p>
 <ul>
 <li>You spread <b>${SK.CREATE.stats}</b> stat points over Strength, Dexterity and Intelligence (each ${SK.CREATE.statMin}–${SK.CREATE.statMax}).</li>
-<li>You choose <b>${SK.CREATE.count}</b> starting skills and share <b>${SK.CREATE.skills}</b> points between them (up to ${SK.CREATE.skillMax} each).</li>
-<li>Every skill, including the other ${SF.SKILL_DEFS.length - SK.CREATE.count}, starts at 0 and rises as you use it.</li>
+<li>You choose up to <b>${SK.CREATE.count}</b> starting skills and share <b>${SK.CREATE.skills}</b> points between them (up to ${SK.CREATE.skillMax} each).</li>
+<li>Every other skill starts at 0 and rises as you use it.</li>
+<li>Abeerdoom is the starting town the creator picks for you, and the one with the first lessons; you may choose another below.</li>
 </ul>
 <h3>Starting templates</h3>
 ${table(['Profession', 'Style', 'Skills', 'STR / DEX / INT', 'Town'], tpl)}
@@ -326,7 +329,7 @@ const ingr = r => {
 };
 const cats = {};
 for (const r of SF.RECIPES) (cats[r.cat || 'Other'] = cats[r.cat || 'Other'] || []).push(r);
-let cr = `<p>Crafting uses a skill, a station (forge, anvil, bench…) and often a tool. Success depends on your skill against the recipe's difficulty; failure costs part of the materials. Anything a crafter makes can come out <b>Exceptional</b>: weapons, armour, clothes, tools, food, potions, arrows, scrolls, furniture and refined goods. Exceptional gear lasts longer and protects or hits a little better; an exceptional work tool has half again as many uses; exceptional food keeps you well fed a quarter longer; for the rest it is a mark of fine work that players pay for (shopkeepers pay the plain price for anything but gear). Exceptional and plain goods never share a stack. Raw resources (ore, logs, hides, reagents) have no quality. Higher-tier metals and woods need more skill, and your maker's mark shows once you are skilled enough. A full guide is in the repository (<code>docs/Shardfall_Crafting_Guide.md</code>).</p>
+let cr = `<p>Crafting uses a skill, a station (forge, anvil, bench…) and often a tool. Success depends on your skill against the recipe's difficulty; failure costs part of the materials. Anything a crafter makes can come out <b>Exceptional</b>: weapons, armour, clothes, tools, food, potions, arrows, scrolls, furniture and refined goods. Exceptional gear lasts longer and protects or hits a little better; an exceptional work tool has half again as many uses; exceptional food keeps you well fed a quarter longer; for the rest it is a mark of fine work that players pay for (shopkeepers pay the plain price for anything but gear). Exceptional and plain goods never share a stack. Raw resources (ore, logs, hides, reagents) have no quality. Higher-tier metals and woods need more skill, and your maker's mark shows once you are skilled enough.</p>
 ${filterBox('rt')}<div id="rt">`;
 for (const [c, rs] of Object.entries(cats)) cr += `<h2>${esc(c)}</h2>` + table(['Recipe', 'Skill', 'Min', 'Station', 'Materials', 'Makes'], rs.map(r => [`<b>${esc(r.name || itemName(r.out))}</b>`, esc(skName(r.skill)), r.min || 0, esc([r.station, r.tool && itemName(r.tool)].filter(Boolean).join(' + ')), esc(ingr(r)), (r.qty || 1) + '× ' + esc(itemName(r.out))]));
 cr += '</div>';
@@ -439,6 +442,7 @@ for (const p of MDPAGES) {
 fs.mkdirSync(OUT, { recursive: true });
 for (const [id, html] of Object.entries(pages)) fs.writeFileSync(path.join(OUT, id + '.html'), html);
 for (const f of ['wiki.css', 'wiki.js']) fs.copyFileSync(path.join(__dirname, 'assets', f), path.join(OUT, f));
+fs.writeFileSync(path.join(OUT, 'sitemap.xml'), `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${Object.keys(pages).map(id => `<url><loc>${WIKI_URL}${id === 'index' ? '' : id + '.html'}</loc></url>`).join('\n')}\n</urlset>\n`);
 
 // Safety check: nothing from the classic games' IP may leak out of the data fields.
 const banned = /britannia|ultima|origin systems|\bclumsy\b|uus jux|\bGM password\b/i;

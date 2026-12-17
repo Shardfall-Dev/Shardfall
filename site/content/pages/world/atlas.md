@@ -20,7 +20,7 @@ that it matches the angle you see the world from in the game. North is up and to
 :::
 
 The chart shows the mainland. The harbour of Saltmarsh Quay lies across the water and is not drawn on it. The dungeons below
-the ground are not drawn either, only their doors. *(row E1)*
+the ground are not drawn either, only their doors.
 
 ## Where things are
 
@@ -53,17 +53,17 @@ The Sunken Bell, the first dungeon, lies on the harbour shore beyond the West Ga
 ### Camps
 
 Cutpurse Hollow, Greywolf Den, Silkwood, Trollgate, Harpy Roost, Kragmaw Camp, Scalemire, Ashen Barrows and Brigand's Rest.
-See [Beyond the walls](wilds.html) for what lives at each. *(row E4)*
+See [Beyond the walls](wilds.html) for what lives at each.
 
 ### The two strongholds
 
 **Oathwatch**, the Crown's Oath's royal hill fort, and **Scarlet Spire**, the Scarlet Pact's ruined tower fort. See
-[the two banners](banners.html). *(row D6)*
+[the two banners](banners.html).
 
 ## What is playable
 
-| | Single-player | Online | Rows |
-| --- | --- | --- | --- |
-| The realm, its towns and its wilds | **Playable** | **Online · verified** | E1, E4 |
-| Six dungeons | **Playable** | **Online · verified** | E2 |
-| The banner strongholds | — | **Online · verified** | D6 |
+| | Single-player | Online |
+| --- | --- | --- |
+| The realm, its towns and its wilds | **Playable** | **Online · verified** |
+| Six dungeons | **Playable** | **Online · verified** |
+| The banner strongholds | — | **Online · verified** |

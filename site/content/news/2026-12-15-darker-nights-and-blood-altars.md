@@ -25,8 +25,9 @@ night for those who want it. **Rain puts out campfires.**
 
 Far out in the wilds, four ruined **blood altars** wait. Step onto the stones and the rite begins: four waves of the
 creatures of that land, then a boss. What falls there is full loot, open to all. Weapons sit properly in the hand again,
-and walkers step round each other in crowds.
+and walkers step round each other in crowds. The disguise kits mentioned as still in the works on 14 December are now in
+the game for everyone.
 
 ![A town street at night, lamps lit](media/shots/abeerdoom-night-lamps-800.webp)
 
-> **Box. What this means.** All of it plays single-player and on the test server. *(rows C6, C2, E6, E1, C3)*
+> **What this means.** All of it plays single-player and on the test server.

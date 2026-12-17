@@ -28,5 +28,5 @@ hit. Ships now carry everyone on deck and leave nobody in the open sea.
 
 ![The full interface on a computer](media/shots/device-desktop-ui-800.webp)
 
-> **Box. What this means.** These tests run on our own servers with test bots, not real players. Phones are tested;
-> controllers and the Steam Deck are **experimental**. *(rows G5, G6, G1, G2)*
+> **What this means.** These tests run on our own servers with test bots, not real players. Phones are tested;
+> controllers and the Steam Deck are **experimental**.
